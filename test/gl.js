@@ -25,8 +25,10 @@ function el(tag) { const e = { tag, style: {}, hidden: false, textContent: '', c
   getContext: (k) => k === 'webgl2' ? gl : ctx2d, getBoundingClientRect: () => ({ width: 400, height: 720, top: 0, left: 0 }), width: 0, height: 0 }; return e; }
 const els = {}, listeners = {};
 const win = { devicePixelRatio: 2, addEventListener: (t, f) => (listeners[t] = listeners[t] || []).push(f), matchMedia: () => ({ matches: false }) };
+// a stand-in Image that 'loads' at once, so the sprite path is drawn too
+class Image { set src(v) { this._s = v; this.naturalWidth = this.width = 64; this.naturalHeight = this.height = 64; if (this.onload) this.onload(); } get src() { return this._s; } }
 const sandbox = { window: win, WebGL2RenderingContext, location: { search: '' }, document: { getElementById: id => (els[id] = els[id] || el('canvas')), createElement: el, addEventListener: noop, fonts: { load: () => Promise.resolve() }, hidden: false },
-  localStorage: { getItem: () => null, setItem: noop }, performance: { now: () => Date.now() }, requestAnimationFrame: noop, matchMedia: win.matchMedia, console, Math, Object, Array, String, parseInt, Promise, Float32Array, Map, RegExp };
+  localStorage: { getItem: () => null, setItem: noop }, performance: { now: () => Date.now() }, requestAnimationFrame: noop, matchMedia: win.matchMedia, Image, console, Math, Object, Array, String, parseInt, Promise, Float32Array, Map, RegExp };
 win.window = win; vm.createContext(sandbox);
 vm.runInContext(js.replace(/window\.__graft = \{/, 'globalThis.__graft = { GL, loop, wave,'), sandbox);
 const g = sandbox.__graft;

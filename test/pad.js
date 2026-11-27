@@ -20,7 +20,7 @@ frame(5); console.log('title', g.state, 'mode', g.mode);
 pad.axes[0] = 1; frame(2); pad.axes[0] = 0; frame(2); console.log('stick right -> mode', g.mode);
 btn(15, true); frame(2); btn(15, false); frame(2); console.log('dpad right -> mode', g.mode);
 btn(0, true); frame(1); btn(0, false); frame(1); console.log('cross ->', g.state);
-frame(60); const x0 = g.player.x; pad.axes[0] = -0.5; frame(30); console.log('half stick left moved', (x0 - g.player.x).toFixed(1));
+frame(200); const x0 = g.player.x; pad.axes[0] = -0.5; frame(30); console.log('half stick left moved', (x0 - g.player.x).toFixed(1));
 pad.axes[0] = -1; const x1 = g.player.x; frame(30); console.log('full stick left moved', (x1 - g.player.x).toFixed(1)); pad.axes[0] = 0;
 btn(5, true); const x2 = g.player.x; btn(15, true); frame(30); btn(15, false); btn(5, false); console.log('R1 + dpad right moved', (g.player.x - x2).toFixed(1));
 btn(9, true); frame(1); btn(9, false); frame(1); console.log('options ->', g.state);

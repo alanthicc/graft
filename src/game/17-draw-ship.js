@@ -19,6 +19,10 @@ function drawShip(x, y, s) {
     ctx.fillStyle = eg; ctx.beginPath(); ctx.moveTo(ex - 1.8, 13); ctx.lineTo(ex + 1.8, 13); ctx.lineTo(ex, 13 + fl); ctx.closePath(); ctx.fill();
   }
   ctx.globalCompositeOperation = 'source-over';
+  // the rendered hull (art/sprites/ship.png); the code-drawn hull below is the fallback
+  const art = spr('ship', 0, 0, 1);
+  if (art) for (const sd of [-1, 1]) { const blink = Math.floor(t * 2.5 + (sd > 0 ? 0.5 : 0)) % 2 === 0; if (blink) glowDot(sd * 16, 7.6, 3, 'rgba(140,250,255,0.9)'); }
+  if (!art) {
   // swept wings with angled tips
   for (const sd of [-1, 1]) {
     ctx.save(); ctx.scale(sd, 1);
@@ -71,6 +75,7 @@ function drawShip(x, y, s) {
   ctx.strokeStyle = '#b4566f'; ctx.lineWidth = 1.6; ctx.lineCap = 'round';
   ctx.beginPath(); ctx.moveTo(-4, 3); ctx.bezierCurveTo(-7, 2, -9, 5.5, -11.5, 4.6); ctx.bezierCurveTo(-13, 4, -12, 7.4, -9.6, 7.2); ctx.stroke();
   ctx.lineCap = 'butt';
+  }
   // veins into the hull and wing, glowing with how much is grafted
   ctx.globalCompositeOperation = 'lighter';
   const va = 0.25 + hot * 0.55 + beat * 0.2;

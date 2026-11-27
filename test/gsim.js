@@ -7,8 +7,10 @@ const ctx = new Proxy({}, { get(o, k) { if (k in o) return o[k]; if (/^create/.t
 function el() { return { style: {}, hidden: false, textContent: '', classList: { toggle: noop, add: noop, remove: noop }, addEventListener: noop, setAttribute: noop, setPointerCapture: noop, blur: noop, getContext: () => ctx, getBoundingClientRect: () => ({ width: 400, height: 720 }), width: 0, height: 0 }; }
 const els = {}; const listeners = {};
 const win = { devicePixelRatio: 2, addEventListener: (t, f) => (listeners[t] = listeners[t] || []).push(f), matchMedia: () => ({ matches: false }) };
-const sandbox = { window: win, document: { getElementById: id => (els[id] = els[id] || el()), addEventListener: noop, fonts: { load: () => Promise.resolve() }, hidden: false },
-  localStorage: { getItem: () => null, setItem: noop }, performance: { now: () => Date.now() }, requestAnimationFrame: noop, matchMedia: win.matchMedia, console, Math, Object, Array, String, parseInt, Promise };
+// a stand-in Image that 'loads' at once, so the sprite path is drawn too
+class Image { set src(v) { this._s = v; this.naturalWidth = this.width = 64; this.naturalHeight = this.height = 64; if (this.onload) this.onload(); } get src() { return this._s; } }
+const sandbox = { window: win, document: { getElementById: id => (els[id] = els[id] || el()), createElement: el, addEventListener: noop, fonts: { load: () => Promise.resolve() }, hidden: false },
+  localStorage: { getItem: () => null, setItem: noop }, performance: { now: () => Date.now() }, requestAnimationFrame: noop, matchMedia: win.matchMedia, Image, console, Math, Object, Array, String, parseInt, Promise };
 win.window = win;
 vm.createContext(sandbox);
 vm.runInContext(js.replace(/window\.__graft/, 'globalThis.__graft'), sandbox);

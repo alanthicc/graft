@@ -13,6 +13,7 @@ function glowDot(x, y, r, rgba) {
 }
 // spore pod with three flagella
 function drawDrone(e) {
+  if (spr('drone', e.x, e.y, 0.62, Math.sin(e.t * 3) * 0.08)) { glowDot(e.x, e.y + 1.5, 7, 'rgba(255,120,180,' + (0.35 + 0.2 * Math.sin(e.t * 7)).toFixed(2) + ')'); return; }
   ctx.save(); ctx.translate(e.x, e.y);
   ctx.strokeStyle = fc('rgba(150,190,160,0.7)'); ctx.lineWidth = 1.2;
   for (let i = -1; i <= 1; i++) {
@@ -29,13 +30,18 @@ function drawDrone(e) {
 // bell-shaped sower with frills and hanging tendrils
 function drawSower(e) {
   ctx.save(); ctx.translate(e.x, e.y);
-  const pulse = 1 + Math.sin(e.t * 3) * 0.06;
+  const pulse = 1 + Math.sin(e.t * 3) * 0.06, art = artOk('sower');
   ctx.strokeStyle = fc('rgba(255,170,210,0.45)'); ctx.lineWidth = 1.3;
   for (let i = 0; i < 6; i++) {
     const x0 = -10 + i * 4;
     ctx.beginPath(); ctx.moveTo(x0, 6);
     ctx.bezierCurveTo(x0 + Math.sin(e.t * 2 + i) * 4, 14, x0 - Math.sin(e.t * 2 + i) * 4, 22, x0 + Math.sin(e.t * 2.3 + i) * 3, 30);
     ctx.stroke();
+  }
+  if (art) {
+    ctx.save(); ctx.scale(pulse, 1 / pulse); spr('sower', 0, -1, 0.85); ctx.restore();
+    glowDot(0, 0, 12, 'rgba(255,110,180,' + (0.3 + 0.2 * Math.sin(t * 6)).toFixed(2) + ')');
+    ctx.restore(); return;
   }
   ctx.save(); ctx.scale(pulse, 1 / pulse);
   const bg = ctx.createRadialGradient(-4, -6, 2, 0, 0, 18);
@@ -54,8 +60,15 @@ function drawSower(e) {
 // chitin wasp dart, stinger down
 function drawNeedler(e) {
   ctx.save(); ctx.translate(e.x, e.y);
-  ctx.fillStyle = fc('rgba(200,230,255,0.28)');
   const fl = Math.sin(t * 50) * 0.3;
+  if (spr('needler', 0, 0, 0.78)) {
+    ctx.fillStyle = fc('rgba(200,230,255,0.22)');
+    ctx.beginPath(); ctx.ellipse(-7, -3, 7, 2.4, -0.5 + fl, 0, TAU); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(7, -3, 7, 2.4, 0.5 - fl, 0, TAU); ctx.fill();
+    if (e.phase === 1 && e.t < 0.35 && Math.floor(t * 20) % 2) glowDot(0, 14, 9, 'rgba(255,80,90,0.9)');
+    ctx.restore(); return;
+  }
+  ctx.fillStyle = fc('rgba(200,230,255,0.28)');
   ctx.beginPath(); ctx.ellipse(-7, -4, 7, 2.6, -0.5 + fl, 0, TAU); ctx.fill();
   ctx.beginPath(); ctx.ellipse(7, -4, 7, 2.6, 0.5 - fl, 0, TAU); ctx.fill();
   membrane(0, -7, 3.2, 3.2, '#8a6a5c', '#2a1a1c');
@@ -70,6 +83,7 @@ function drawNeedler(e) {
 }
 // a bud of five petals around a glowing core
 function drawBloom(e) {
+  if (spr('bloom', e.x, e.y, 0.75, e.t * 0.8)) { glowDot(e.x, e.y, 9, 'rgba(255,180,220,' + (0.3 + 0.25 * Math.sin(t * 8 + e.x)).toFixed(2) + ')'); return; }
   ctx.save(); ctx.translate(e.x, e.y); ctx.rotate(e.t * 0.8);
   for (let i = 0; i < 5; i++) {
     ctx.save(); ctx.rotate(i * TAU / 5);
@@ -86,6 +100,12 @@ function drawBloom(e) {
 function drawHusk(e) {
   ctx.save(); ctx.translate(e.x, e.y);
   ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.beginPath(); ctx.ellipse(3, 4, 19, 17, 0, 0, TAU); ctx.fill();
+  if (spr('husk', 0, 0, 1.05)) {
+    const a = aim(e.x, e.y), hot = thornsOn(), ix = Math.cos(a) * 2.6, iy = Math.sin(a) * 2.6;
+    glowDot(ix, iy, 9, hot ? 'rgba(255,60,80,0.75)' : 'rgba(255,140,190,0.6)');
+    ctx.fillStyle = fc(hot ? '#ff3b4e' : '#ff8fbf'); ctx.beginPath(); ctx.ellipse(ix, iy, 3, 1.4, a + Math.PI / 2, 0, TAU); ctx.fill();
+    ctx.restore(); return;
+  }
   const hg = ctx.createRadialGradient(-6, -6, 2, 0, 0, 20);
   hg.addColorStop(0, fc('#8a7a5a')); hg.addColorStop(1, fc('#2a2418'));
   ctx.fillStyle = hg; ctx.beginPath();
@@ -103,6 +123,13 @@ function drawHusk(e) {
 // the Pollen Gate: a giant iris of two counter-turning petal rings
 function drawGate(e) {
   ctx.save(); ctx.translate(e.x, e.y);
+  if (artOk('gate_blade') && artOk('gate_petal') && artOk('gate_core')) {
+    for (let i = 0; i < 9; i++) spr('gate_blade', 0, 0, 1, e.spin + i * TAU / 9, 26);
+    for (let i = 0; i < 9; i++) spr('gate_petal', 0, 0, 1, -1.3 * e.spin + i * TAU / 9 + 0.3, 18);
+    spr('gate_core', 0, 0, 1, e.spin * 2);
+    glowDot(0, 0, 22, 'rgba(255,140,190,' + (0.3 + 0.25 * Math.sin(t * 5)).toFixed(2) + ')');
+    ctx.restore(); return;
+  }
   for (let layer = 0; layer < 2; layer++) {
     const n = 9, R = layer ? 30 : 46, rot = (layer ? -1.3 : 1) * e.spin;
     for (let i = 0; i < n; i++) {
@@ -134,6 +161,7 @@ function drawWarden(e) {
     ctx.strokeStyle = fc(k ? '#3a5040' : '#4c6a54'); ctx.lineWidth = 5; ctx.lineJoin = 'round';
     ctx.beginPath(); pts.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.closePath(); ctx.stroke();
     ctx.strokeStyle = fc(hot ? 'rgba(255,170,110,0.5)' : 'rgba(120,255,190,0.35)'); ctx.lineWidth = 1.2; ctx.stroke();
+    if (artOk('warden_knot')) { for (const p of pts) spr('warden_knot', p[0], p[1], 0.9 - k * 0.15, -e.spin * (k ? -0.6 : 0.4) + t * 0.5); ctx.restore(); continue; }
     ctx.fillStyle = fc('#2a3a2e');
     for (let i = 0; i < 6; i++) {
       const p = pts[i], q = pts[(i + 1) % 6], mx = (p[0] + q[0]) / 2, my = (p[1] + q[1]) / 2, a = Math.atan2(my, mx);
@@ -144,6 +172,10 @@ function drawWarden(e) {
   ctx.strokeStyle = fc('rgba(90,140,110,0.5)'); ctx.lineWidth = 1.5;
   for (let i = 0; i < 6; i++) { const a = i * TAU / 6 + e.spin * 0.4; ctx.beginPath(); ctx.moveTo(0, 0); ctx.quadraticCurveTo(Math.cos(a + 0.3) * 24, Math.sin(a + 0.3) * 20, Math.cos(a) * 46, Math.sin(a) * 36); ctx.stroke(); }
   const beat = 1 + 0.08 * Math.max(0, Math.sin(t * (hot ? 9 : 5)));
+  if (spr(calc ? 'warden_calc' : hot ? 'warden_hot' : 'warden_heart', 0, 0, 1.05 * beat)) {
+    if (!calc) glowDot(0, 0, 34, hot ? 'rgba(255,150,90,' + (0.22 + 0.2 * Math.sin(t * 9)).toFixed(2) + ')' : 'rgba(255,120,170,0.2)');
+    ctx.restore(); return;
+  }
   ctx.save(); ctx.scale(beat, beat);
   if (calc) membrane(0, 0, 22, 20, '#d4e8ec', '#3a5258');
   else if (hot) membrane(0, 0, 22, 20, '#fff1d0', '#7a1a2a');
@@ -158,11 +190,15 @@ function drawWarden(e) {
 function drawNode(n) {
   ctx.save(); ctx.translate(n.x, n.y); ctx.rotate(n.t * 2);
   glowDot(0, 0, 16, n.needRelease ? 'rgba(120,220,255,0.35)' : 'rgba(255,200,120,0.35)');
+  if (spr(n.needRelease ? 'node_cyan' : 'node_amber', 0, 0, 1)) { ctx.restore(); drawNodeTag(n); return; }
   const cg = ctx.createLinearGradient(0, -12, 0, 12);
   cg.addColorStop(0, fc('#e4f8ff')); cg.addColorStop(1, fc(n.needRelease ? '#3a7a8a' : '#8a6a3a'));
   ctx.fillStyle = cg; ctx.beginPath(); ctx.moveTo(0, -12); ctx.lineTo(8, 0); ctx.lineTo(0, 12); ctx.lineTo(-8, 0); ctx.closePath(); ctx.fill();
   ctx.strokeStyle = fc('rgba(30,70,80,0.8)'); ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(0, -10); ctx.lineTo(0, 10); ctx.moveTo(0, -2); ctx.lineTo(5, 2); ctx.moveTo(0, 3); ctx.lineTo(-5, 6); ctx.stroke();
   ctx.restore();
+  drawNodeTag(n);
+}
+function drawNodeTag(n) {
   ctx.font = '600 8px ' + FM; ctx.textAlign = 'center'; ctx.fillStyle = 'rgba(255,215,154,0.85)';
   if (n.needRelease) ctx.fillText('12+', n.x, n.y + 24);
 }
