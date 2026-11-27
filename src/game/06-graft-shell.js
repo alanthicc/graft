@@ -1,0 +1,106 @@
+// ---------- the graft shell ----------
+const RING_N = [6, 12, 18], RING_R = [14, 22, 30], RING_SPIN = [1.7, -1.1, 0.65], GRAZE_R = 18, RIPE_TIME = 4;
+const rings = [new Array(6).fill(null), new Array(12).fill(null), new Array(18).fill(null)];
+const ringRot = [0, 0, 0];
+let shellK = 1, focusing = false, touchFocus = false;
+const ripeOf = (g) => 1 + 2 * Math.min(1, g.age / RIPE_TIME);
+function graftCount() { let n = 0; for (const r of rings) for (const g of r) if (g) n++; return n; }
+function ringCount(i) { let n = 0; for (const g of rings[i]) if (g) n++; return n; }
+function ringsStarted() { let n = 0; for (let i = 0; i < 3; i++) if (ringCount(i)) n++; return n; }
+function slotPos(ri, si) {
+  const a = si * TAU / RING_N[ri] + ringRot[ri], r = RING_R[ri] * shellK;
+  return [player.x + Math.cos(a) * r, player.y + Math.sin(a) * r];
+}
+function graftPos(g) {
+  const [x, y] = slotPos(g.ring, g.slot);
+  if (g.fly > 0) { const k = 1 - g.fly / 0.18; return [g.fx + (x - g.fx) * k, g.fy + (y - g.fy) * k]; }
+  return [x, y];
+}
+function addGraft(bx, by) {
+  for (let ri = 0; ri < 3; ri++) {
+    const ring = rings[ri], n = RING_N[ri];
+    if (ring.every(Boolean)) continue;
+    const ang = Math.atan2(by - player.y, bx - player.x) - ringRot[ri];
+    let best = -1, bd = 1e9;
+    for (let si = 0; si < n; si++) {
+      if (ring[si]) continue;
+      let d = Math.abs(((si * TAU / n - ang) % TAU + TAU + Math.PI) % TAU - Math.PI);
+      if (d < bd) { bd = d; best = si; }
+    }
+    ring[best] = { ring: ri, slot: best, age: 0, fly: 0.18, fx: bx, fy: by };
+    return true;
+  }
+  return false;
+}
+function clearShell(burst) {
+  for (let ri = 0; ri < 3; ri++) for (let si = 0; si < RING_N[ri]; si++) {
+    const g = rings[ri][si]; if (!g) continue;
+    if (burst) { const [x, y] = graftPos(g); spark(x, y, 4, '#b8ffcf', 120); }
+    rings[ri][si] = null;
+  }
+}
+function breakGraft(ri, si) {
+  const before = ringCount(ri);
+  const kill = [si];
+  if (ri === 2 && MODE.cracks) { kill.push((si + 1) % 18, (si + 17) % 18); }
+  for (const k of kill) {
+    const g = rings[ri][k]; if (!g) continue;
+    const [x, y] = graftPos(g);
+    spark(x, y, 5, '#ffd0d0', 140);
+    rings[ri][k] = null;
+  }
+  sfx.crack(); shake = Math.max(shake, 0.06);
+  if (before > 0 && ringCount(ri) === 0 && chain > 0) { chain--; sfx.chainDown(); popup(player.x, player.y - 40, 'CHAIN -1', '#ff8f8f'); }
+}
+function graftColor(g, a) {
+  const k = Math.min(1, g.age / RIPE_TIME);
+  const r = Math.round(184 + (255 - 184) * k), gg = Math.round(255 + (179 - 255) * k), b = Math.round(207 + (71 - 207) * k);
+  return 'rgba(' + r + ',' + gg + ',' + b + ',' + (a === undefined ? 1 : a) + ')';
+}
+
+function pickRelease(all) {
+  const list = [];
+  if (all) { for (const r of rings) for (const g of r) if (g) list.push(g); }
+  else { for (let ri = 2; ri >= 0 && !list.length; ri--) for (const g of rings[ri]) if (g) list.push(g); }
+  return list;
+}
+function previewRelease(all) {
+  const list = pickRelease(all);
+  let v = 0; for (const g of list) v += 50 * ripeOf(g);
+  return { n: list.length, pts: Math.round(v * chainMult() * MODE.scoreK) };
+}
+function release(all) {
+  const p = player;
+  if (!p.alive || state !== 'play' || p.enter > 0) return;
+  const list = pickRelease(all);
+  if (!list.length) return;
+  stats.releases++;
+  const N = list.length, relMult = 1 + N / 6;
+  wave(p.x, p.y, 0.5 + N / 30, 0.5 + N / 60);
+  const overgrowth = all && N === 36 && list.every(g => g.age >= RIPE_TIME && g.fly <= 0);
+  let value = 0;
+  for (const g of list) {
+    value += 50 * ripeOf(g);
+    const [x, y] = graftPos(g), a = Math.atan2(y - p.y, x - p.x);
+    shards.push({ x, y, vx: Math.cos(a) * 200, vy: Math.sin(a) * 200 - 80, t: 0, life: 2.6, relMult, relN: N, ripe: Math.min(1, g.age / RIPE_TIME) });
+    rings[g.ring][g.slot] = null;
+  }
+  const pts = Math.round(value * chainMult());
+  addScore(pts);
+  popup(p.x, p.y - 46, '+' + pts + (N > 1 ? '  x' + relMult.toFixed(1) : ''), '#ffd79a');
+  bestRelease = Math.max(bestRelease, N);
+  if (N >= 12) { chain = Math.min(10, chain + 1); bestChain = Math.max(bestChain, chain); popup(p.x, p.y - 60, 'CHAIN ' + chain, '#b8ffcf'); }
+  const R = 40 + 4 * N;
+  for (const b of eBullets) if ((b.x - p.x) ** 2 + (b.y - p.y) ** 2 < R * R) { b.life = 0; spark(b.x, b.y, 2, b.thorn ? '#ff8080' : '#ffc4dc', 60); }
+  parts.push({ x: p.x, y: p.y, vx: 0, vy: 0, life: 0.4, max: 0.4, size: R, kind: 'wave' });
+  shake = Math.max(shake, 0.05 + N * 0.006);
+  if (overgrowth) {
+    stats.overgrowths++;
+    for (const b of eBullets) { b.life = 0; spark(b.x, b.y, 2, '#ffe48a', 60); }
+    const ob = 10000 * Math.max(1, chain);
+    addScore(ob); flash = 0.4; hitStop = 0.12;
+    showBanner('OVERGROWTH', '+' + ob, '#ffb347', 2.2); sfx.overgrowth();
+  }
+  sfx.release(N);
+}
+

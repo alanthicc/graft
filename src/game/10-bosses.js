@@ -1,0 +1,85 @@
+// ---------- bosses ----------
+function startMidboss() {
+  holdTimeline = true;
+  showBanner('WARNING', 'THE POLLEN GATE IS OPENING', '#ff6b7e', 2.4); sfx.alarm();
+  later(2.2, () => {
+    bossRef = spawn({ type: 'gate', name: 'POLLEN GATE', x: 180, y: -70, hp: 300, armor: true, boss: true, big: true, score: 8000, phase: 'enter', pat: 0, patT: 0, shotT: 0, thornT: 0, spin: 0, life: 0, childMax: 0,
+      boxes: [[0, 0, 30]],
+      update(e, dt) {
+        e.t += dt; e.spin += dt * 0.9;
+        if (e.phase === 'enter') { e.y += (122 - e.y) * Math.min(1, dt * 1.5); if (e.y > 114) { e.phase = 'fight'; e.patT = 0; } return; }
+        if (e.phase === 'leave') { e.y -= 70 * dt; if (e.y < -90) { e.gone = true; bossRef = null; holdTimeline = false; showToast('THE GATE WITHDREW', '#7f9c94'); } return; }
+        e.life += dt; e.patT += dt; e.shotT -= dt; e.thornT -= dt;
+        e.x = 180 + Math.sin(e.life * 0.5) * 55;
+        if (e.pat === 0) {
+          if (e.shotT <= 0) { e.shotT = 0.08; for (let k = 0; k < 2; k++) eshot(e.x, e.y, e.spin * 3 + k * Math.PI, 95); }
+        } else if (e.pat === 1) {
+          if (e.shotT <= 0) { e.shotT = 0.75; const off = rand(0, TAU); for (let k = 0; k < 18; k++) eshot(e.x, e.y, off + k * TAU / 18, 80); }
+          if (e.thornT <= 0) { e.thornT = 0.6; const c = aim(e.x, e.y); for (const o of [-0.15, 0, 0.15]) eshot(e.x, e.y + 20, c + o, 210, true); }
+        } else {
+          if (e.shotT <= 0) { e.shotT = 0.11; eshot(e.x + rand(-20, 20), e.y + 20, rand(Math.PI * 0.25, Math.PI * 0.75), rand(95, 140)); }
+          if (e.thornT <= 0) { e.thornT = 1.0; const c = aim(e.x, e.y); for (let k = -2; k <= 2; k++) eshot(e.x, e.y + 20, c + k * 0.2, 190, true); }
+        }
+        if (e.patT > 4.4) { e.pat = (e.pat + 1) % 3; e.patT = 0; e.shotT = 0.4; e.thornT = 0.5; }
+        if (e.life > 55) e.phase = 'leave';
+      },
+      onDeath(e) { bigBlast(e.x, e.y, 28, 7); cancelBullets(); bossRef = null; later(1.5, () => { holdTimeline = false; showBanner('GATE DOWN', '', '#ffb347', 2); }); },
+      draw: drawGate });
+  });
+}
+function startBoss() {
+  holdTimeline = true;
+  const w = spawn({ type: 'warden', name: 'LATTICE WARDEN', x: 180, y: -90, hp: 260, boss: true, big: true, score: 30000, phase: 'enter', stage: 1, shotT: 1, t2: 0, t3: 0, spin: 0, childMax: 0,
+    boxes: [[0, 0, 26]],
+    update(e, dt) {
+      e.t += dt; e.spin += dt * (e.stage === 3 ? 1.6 : 0.7);
+      if (e.phase === 'enter') { e.y += (140 - e.y) * Math.min(1, dt * 1.2); if (e.y > 132) { e.phase = 'fight'; e.t = 0; } return; }
+      e.x = 180 + Math.sin(e.t * 0.45) * (e.stage === 2 ? 30 : 70);
+      e.y = 140 + Math.sin(e.t * 0.7) * 18;
+      e.shotT -= dt; e.t2 -= dt; e.t3 -= dt;
+      if (e.stage === 1) {
+        if (e.shotT <= 0) { e.shotT = 0.9; const off = e.spin; for (let k = 0; k < 20; k++) eshot(e.x, e.y, off + k * TAU / 20, 75); }
+        if (e.t2 <= 0) { e.t2 = 1.6; const c = aim(e.x, e.y); for (let k = -3; k <= 3; k++) eshot(e.x, e.y + 20, c + k * 0.13, 105); }
+      } else if (e.stage === 2) {
+        e.p2t = (e.p2t || 0) + dt;
+        if (e.p2t > 40 && !e.wilted) { e.wilted = true; for (const o of enemies) if (o.parent === e) o.needRelease = false; showToast('THE NODES ARE WILTING. ANY SHOT HURTS THEM NOW', '#ffd79a'); }
+        if (e.shotT <= 0) { e.shotT = 0.1; for (let k = 0; k < 3; k++) eshot(e.x, e.y, e.spin * 2.5 + k * TAU / 3, 78); }
+      } else {
+        if (e.shotT <= 0) { e.shotT = 0.1; for (let k = 0; k < 3; k++) eshot(e.x, e.y, e.spin * 2 + k * TAU / 3, 100); }
+        if (e.t2 <= 0) { e.t2 = 0.95; const off = rand(0, TAU); for (let k = 0; k < 10; k++) eshot(e.x, e.y, off + k * TAU / 10, 130, true); }
+        if (e.t3 <= 0) { e.t3 = 2.2; const c = aim(e.x, e.y); for (let k = -2; k <= 2; k++) eshot(e.x, e.y + 20, c + k * 0.16, 210, true); }
+      }
+    },
+    onZero(e) {
+      if (e.stage !== 1) return false;
+      e.stage = 2; e.invuln = true; e.hp = 0; e.maxhp = 0; e.childMax = 4 * 36;
+      cancelBullets(); explode(e.x, e.y, 1.5);
+      showBanner('PHASE 2', 'NODES BREAK ONLY TO RELEASES OF 12+', '#ffb347', 2.6);
+      for (let i = 0; i < 4; i++) spawn({ type: 'node', part: true, parent: e, a0: i * TAU / 4, x: e.x, y: e.y, hp: 36, needRelease: true, score: 2500, big: false, fireT: 1.5 + i * 0.65, boxes: [[0, 0, 11]],
+        update(n, dt) {
+          const c = n.parent; n.t += dt;
+          const a = n.a0 + c.spin * 0.8;
+          n.x = c.x + Math.cos(a) * 68; n.y = c.y + Math.sin(a) * 52;
+          n.fireT -= dt;
+          if (n.fireT <= 0) { n.fireT = 2.6; eshot(n.x, n.y, aim(n.x, n.y), 190, true); }
+        },
+        onDeath(n) {
+          explode(n.x, n.y, 1.4, '#c9f6ff');
+          const c = n.parent;
+          if (!enemies.some(o => o.parent === c && !o.dead && o !== n)) {
+            c.invuln = false; c.stage = 3; c.childMax = 0; c.hp = c.maxhp = 340; c.armor = false; c.shotT = 0.8; c.t2 = 1.2; c.t3 = 2;
+            showBanner('PHASE 3', 'THE CORE IS OPEN', '#ff6b7e', 2);
+          }
+        },
+        draw: drawNode });
+      return true;
+    },
+    onDeath(e) {
+      for (const o of enemies) if (o.parent === e && !o.dead) { o.dead = true; explode(o.x, o.y, 1.2); }
+      bigBlast(e.x, e.y, 36, 12); cancelBullets(); bossRef = null;
+      later(2.6, () => stageClear());
+    },
+    draw: drawWarden });
+  bossRef = w;
+}
+

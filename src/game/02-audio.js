@@ -1,0 +1,42 @@
+// ---------- audio ----------
+let actx = null, master = null, musicGain = null, noiseBuf = null;
+const MUSIC_VOL = 0.5;
+const lastSfx = {};
+function gate(name, ms) { const n = performance.now(); if (n - (lastSfx[name] || 0) < ms) return false; lastSfx[name] = n; return true; }
+function ensureAudio() {
+  if (actx) { if (actx.state === 'suspended') actx.resume(); return; }
+  try {
+    actx = new (window.AudioContext || window.webkitAudioContext)();
+    const limiter = actx.createDynamicsCompressor();
+    limiter.threshold.value = -6; limiter.knee.value = 2; limiter.ratio.value = 12; limiter.attack.value = 0.003; limiter.release.value = 0.15;
+    limiter.connect(actx.destination);
+    master = actx.createGain(); master.gain.value = muted ? 0 : 0.45; master.connect(limiter);
+    const glue = actx.createDynamicsCompressor();
+    glue.threshold.value = -20; glue.knee.value = 8; glue.ratio.value = 4; glue.attack.value = 0.01; glue.release.value = 0.2;
+    musicGain = actx.createGain(); musicGain.gain.value = musicOn ? MUSIC_VOL : 0; musicGain.connect(glue); glue.connect(master);
+    noiseBuf = actx.createBuffer(1, actx.sampleRate, actx.sampleRate);
+    const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    buildSfxBus();
+    buildMusicBus();
+    setInterval(musicTick, 25);
+  } catch (e) { actx = null; }
+}
+function tone(freq, dur, type, vol, slide, delay, dest, at) {
+  if (!actx || muted) return;
+  const t0 = at !== undefined ? at : actx.currentTime + (delay || 0);
+  const o = actx.createOscillator(), g = actx.createGain();
+  o.type = type || 'square'; o.frequency.setValueAtTime(freq, t0);
+  if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(20, freq * slide), t0 + dur);
+  g.gain.setValueAtTime(vol || 0.1, t0); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+  o.connect(g); g.connect(dest || sfxBus || master); o.start(t0); o.stop(t0 + dur + 0.03);
+}
+function noise(dur, vol, cutoff, delay, dest, at, high) {
+  if (!actx || muted || !noiseBuf) return;
+  const t0 = at !== undefined ? at : actx.currentTime + (delay || 0);
+  const s = actx.createBufferSource(); s.buffer = noiseBuf;
+  const f = actx.createBiquadFilter();
+  if (high) { f.type = 'highpass'; f.frequency.setValueAtTime(high, t0); }
+  else { f.type = 'lowpass'; f.frequency.setValueAtTime(cutoff || 1200, t0); f.frequency.exponentialRampToValueAtTime(80, t0 + dur); }
+  const g = actx.createGain(); g.gain.setValueAtTime(vol || 0.3, t0); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+  s.connect(f); f.connect(g); g.connect(dest || master); s.start(t0); s.stop(t0 + dur + 0.05);
+}

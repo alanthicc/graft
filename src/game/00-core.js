@@ -1,0 +1,36 @@
+const W = 360, H = 640;
+// The visible canvas. With WebGL2 the game draws into an offscreen 2D canvas and the GPU post pass
+// (00b-post.js) composites it with bloom and shockwaves; without WebGL2 the game draws straight to it.
+const cvs = document.getElementById('game');
+const GL = createPost(cvs);
+const ctx = cvs.getContext('2d');
+const viewEl = () => (GL && GL.live ? GL.canvas : cvs);
+const frame = document.getElementById('frame');
+const wrap = document.getElementById('wrap');
+const touchUI = document.getElementById('touch');
+const btnMute = document.getElementById('btnMute');
+const btnMusic = document.getElementById('btnMusic');
+const btnPause = document.getElementById('btnPause');
+const btnRelease = document.getElementById('btnRelease');
+const btnFocus = document.getElementById('btnFocus');
+const FD = '"Unbounded", "Arial Black", system-ui, sans-serif';
+const FM = '"IBM Plex Mono", ui-monospace, Menlo, monospace';
+const RM = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+const TAU = Math.PI * 2;
+const rand = (a, b) => a + Math.random() * (b - a);
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+
+function store(k, v) {
+  try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) {}
+  return null;
+}
+const MODES = {
+  arcade: { key: 'arcade', name: 'ARCADE', lives: 3, bspd: 1, scoreK: 1, cracks: true, desc: '3 ships. The game as designed.' },
+  casual: { key: 'casual', name: 'CASUAL', lives: 5, bspd: 0.82, scoreK: 0.5, cracks: false, desc: '5 ships, slower bullets, softer cracks, half score.' },
+};
+let MODE = store('graft.mode') === 'casual' ? MODES.casual : MODES.arcade;
+const hiKey = () => MODE.key === 'arcade' ? 'graft.hi' : 'graft.hi.casual';
+let hiscore = parseInt(store(hiKey()) || '0', 10) || 0;
+let muted = store('graft.mute') === '1';
+let musicOn = store('graft.music') !== '0';
+

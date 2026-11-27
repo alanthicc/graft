@@ -1,0 +1,77 @@
+<title>GRAFT</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@600;800&family=IBM+Plex+Mono:wght@500;600&display=swap">
+<style>
+/* Layout: a portrait arcade screen, centred and scaled to fit. On touch it rides at the top with RELEASE and FOCUS under it. One dark look on purpose. */
+:root {
+  --bg: #030d0d;
+  --panel: #0b1a1a;
+  --fg: #e6f2ea;
+  --dim: #7f9c94;
+  --seed: #ff8fbf;
+  --graft: #b8ffcf;
+  --ripe: #ffb347;
+  --line: #1f3a36;
+  --display: "Unbounded", "Arial Black", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+  color-scheme: dark;
+}
+html, body { height: 100%; }
+body {
+  background: var(--bg); color: var(--fg); font-family: var(--mono);
+  box-sizing: border-box; overflow: hidden; touch-action: none;
+  user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 0;
+}
+#wrap { height: 100%; display: flex; align-items: center; justify-content: center; }
+#wrap.touch { align-items: flex-start; padding-top: 8px; box-sizing: border-box; }
+#frame { position: relative; flex: none; border-radius: 6px; overflow: hidden; background: #000; box-shadow: 0 0 0 1px var(--line), 0 20px 60px rgba(0,0,0,.65); }
+#game { display: block; width: 100%; height: 100%; }
+#tools { position: absolute; top: 6px; right: 6px; display: flex; gap: 5px; }
+#tools button {
+  font: 600 10px/1 var(--mono); letter-spacing: .06em; color: var(--fg);
+  background: rgba(11,26,26,.75); border: 1px solid var(--line); border-radius: 4px;
+  padding: 6px 7px; cursor: pointer;
+}
+#tools button[aria-pressed="false"] { color: var(--dim); text-decoration: line-through; }
+button:focus-visible { outline: 2px solid var(--ripe); outline-offset: 2px; }
+#touch {
+  position: fixed; left: 0; right: 0;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 14px);
+  padding-left: max(22px, env(safe-area-inset-left, 0px));
+  padding-right: max(22px, env(safe-area-inset-right, 0px));
+  display: flex; justify-content: space-between; align-items: flex-end; pointer-events: none;
+}
+#touch button {
+  pointer-events: auto; font: 600 12px/1.1 var(--mono); letter-spacing: .08em; color: var(--fg);
+  border-radius: 50%; border: 2px solid; touch-action: none; cursor: pointer; -webkit-tap-highlight-color: transparent;
+}
+#touch small { display: block; font-size: 8px; font-weight: 500; color: var(--dim); letter-spacing: .02em; margin-top: 2px; }
+#btnFocus { width: 68px; height: 68px; background: rgba(11,26,26,.6); border-color: #3c6a62; }
+#btnFocus[aria-pressed="true"] { background: rgba(184,255,207,.22); border-color: var(--graft); }
+#btnRelease { width: 92px; height: 92px; background: rgba(255,179,71,.15); border-color: var(--ripe); }
+#btnRelease.down { background: rgba(255,179,71,.45); }
+</style>
+
+<div id="wrap">
+  <div id="frame">
+    <canvas id="game" aria-label="GRAFT game screen"></canvas>
+    <div id="tools">
+      <button id="btnMusic" type="button" aria-pressed="true">MUSIC</button>
+      <button id="btnMute" type="button" aria-pressed="true">SOUND</button>
+      <button id="btnPause" type="button">PAUSE</button>
+    </div>
+  </div>
+</div>
+<div id="touch" hidden>
+  <button id="btnFocus" type="button" aria-pressed="false">FOCUS<small>slow</small></button>
+  <button id="btnRelease" type="button">RELEASE<small>hold: all</small></button>
+</div>
+
+<script>
+/*GAME*/
+</script>

@@ -1,0 +1,11 @@
+// ---------- state ----------
+let state = 'title', t = 0, stageT = 0, stateT = 0, score = 0, lives = 3, nextExtra = 150000;
+let scroll = 0, scrollV = 60, shake = 0, flash = 0, hitStop = 0, bossRef = null, holdTimeline = false, evIdx = 0;
+let chain = 0, bestChain = 0, bonus = 0, banner = null, toast = null, bestRelease = 0;
+let streak = 0, streakT = 0, stats = { grafts: 0, releases: 0, overgrowths: 0, bestStreak: 0 };
+const STREAK_TIME = 1.1;
+const streakMult = () => 1 + Math.min(streak, 30) / 10;
+let shots = [], shards = [], eBullets = [], enemies = [], parts = [], delayed = [];
+const player = { x: 180, y: 560, alive: true, inv: 0, respawn: 0, fireCd: 0, enter: 0, nearD: 99 };
+const chainMult = () => 1 + chain * 0.5;
+
