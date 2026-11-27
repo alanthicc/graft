@@ -61,6 +61,28 @@ function drawSower(e) {
 function drawNeedler(e) {
   ctx.save(); ctx.translate(e.x, e.y);
   const fl = Math.sin(t * 50) * 0.3;
+  // Pat's painted wasp (art/source/needler_parts.jpg): one wing image used four times, buzzing, over the body
+  if (artOk('needler_body') && artOk('needler_wing')) {
+    const sc = 0.9, ph = t * 31 + e.x * 0.1, warn = e.phase === 1 && e.t < 0.35;
+    // [root x, root y, rest angle, flap, length] for the left side; the right side is a mirror
+    const WINGS = [[-4.0, -9.4, 0.47, 0.32, 1], [-4.2, -7.8, -0.32, 0.28, 0.82]];
+    for (const side of [-1, 1]) {
+      ctx.save(); ctx.scale(-side, 1);
+      for (let i = 0; i < 2; i++) {
+        const [rx, ry, a0, fa, len] = WINGS[i];
+        for (const [off, al] of [[Math.PI, 0.3], [0, 0.85]]) {          // a faint ghost at the other end of the beat
+          const f = Math.sin(ph + off + i * 1.7);
+          ctx.save(); ctx.globalAlpha *= al; ctx.translate(rx * sc, ry * sc); ctx.rotate(a0 + f * fa); ctx.scale(1 - 0.18 * Math.abs(f), 1);
+          spr('needler_wing', 0, 0, sc * len); ctx.restore();
+        }
+      }
+      ctx.restore();
+    }
+    spr('needler_body', 0, Math.sin(e.t * 4) * 0.4, sc);
+    sprGlow('needler_body_glow', 0, Math.sin(e.t * 4) * 0.4, sc, 0, 0.55 + 0.35 * Math.sin(e.t * 6) + (warn ? 0.8 : 0));
+    if (warn && Math.floor(t * 20) % 2) glowDot(0, 17, 9, 'rgba(255,80,90,0.9)');
+    ctx.restore(); return;
+  }
   if (spr('needler', 0, 0, 0.78)) {
     ctx.fillStyle = fc('rgba(200,230,255,0.22)');
     ctx.beginPath(); ctx.ellipse(-7, -3, 7, 2.4, -0.5 + fl, 0, TAU); ctx.fill();

@@ -10,18 +10,26 @@ function drawShip(x, y, s) {
   const hot = Math.min(1, fill + fullGlow * 0.6);
   const beatRate = 1.6 + hot * 1.6 + fullGlow;
   const ph = (t * beatRate) % 1, beat = Math.exp(-Math.pow((ph - 0.08) / 0.05, 2)) + 0.6 * Math.exp(-Math.pow((ph - 0.26) / 0.05, 2));
+  // Pat's painted hull (art/source/ship_whole.jpg) in three layers: hull, a beating organ, and pulsing glow.
+  // The code-drawn hull further down is the fallback.
+  const art = artOk('ship_hull');
   // plasma engines
+  const EX = art ? 5.4 : 4, EY = art ? 15 : 13, EW = art ? 2.2 : 1.8;
   ctx.globalCompositeOperation = 'lighter';
-  for (const ex of [-4, 4]) {
-    const fl = 9 + Math.sin(t * 40 + ex) * 1.5 + Math.random() * 2;
-    const eg = ctx.createLinearGradient(0, 13, 0, 13 + fl);
+  for (const ex of [-EX, EX]) {
+    const fl = (art ? 12 : 9) + Math.sin(t * 40 + ex) * 1.5 + Math.random() * 2;
+    const eg = ctx.createLinearGradient(0, EY, 0, EY + fl);
     eg.addColorStop(0, 'rgba(220,250,255,0.95)'); eg.addColorStop(0.35, 'rgba(90,200,255,0.75)'); eg.addColorStop(1, 'rgba(40,90,255,0)');
-    ctx.fillStyle = eg; ctx.beginPath(); ctx.moveTo(ex - 1.8, 13); ctx.lineTo(ex + 1.8, 13); ctx.lineTo(ex, 13 + fl); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = eg; ctx.beginPath(); ctx.moveTo(ex - EW, EY); ctx.lineTo(ex + EW, EY); ctx.lineTo(ex, EY + fl); ctx.closePath(); ctx.fill();
   }
   ctx.globalCompositeOperation = 'source-over';
-  // the rendered hull (art/sprites/ship.png); the code-drawn hull below is the fallback
-  const art = spr('ship', 0, 0, 1);
-  if (art) for (const sd of [-1, 1]) { const blink = Math.floor(t * 2.5 + (sd > 0 ? 0.5 : 0)) % 2 === 0; if (blink) glowDot(sd * 16, 7.6, 3, 'rgba(140,250,255,0.9)'); }
+  if (art) {
+    spr('ship_hull', 0, 0, 1);
+    const od = ART_DIM.ship_organ;
+    if (od) spr('ship_organ', od.ax, od.ay, 1 + beat * 0.07 + fullGlow * 0.04);
+    sprGlow('ship_hull_glow', 0, 0, 1, 0, 0.35 + hot * 0.6 + beat * 0.35 + fullGlow * 0.8);
+    for (const sd of [-1, 1]) { const blink = Math.floor(t * 2.5 + (sd > 0 ? 0.5 : 0)) % 2 === 0; if (blink) glowDot(sd * 17.6, 13, 3, 'rgba(140,250,255,0.9)'); }
+  }
   if (!art) {
   // swept wings with angled tips
   for (const sd of [-1, 1]) {
@@ -76,8 +84,9 @@ function drawShip(x, y, s) {
   ctx.beginPath(); ctx.moveTo(-4, 3); ctx.bezierCurveTo(-7, 2, -9, 5.5, -11.5, 4.6); ctx.bezierCurveTo(-13, 4, -12, 7.4, -9.6, 7.2); ctx.stroke();
   ctx.lineCap = 'butt';
   }
-  // veins into the hull and wing, glowing with how much is grafted
+  // veins into the hull and wing, glowing with how much is grafted (the painted hull has its own)
   ctx.globalCompositeOperation = 'lighter';
+  if (!art) {
   const va = 0.25 + hot * 0.55 + beat * 0.2;
   ctx.strokeStyle = 'rgba(255,120,170,' + Math.min(1, va).toFixed(2) + ')'; ctx.lineWidth = 0.8;
   ctx.beginPath();
@@ -86,10 +95,11 @@ function drawShip(x, y, s) {
   ctx.moveTo(-1, 6); ctx.quadraticCurveTo(-3, 9, -4, 12.6);
   ctx.moveTo(0.6, -3.6); ctx.quadraticCurveTo(1.4, -7, 0.6, -9.6);
   ctx.stroke();
+  }
   // nodules on the right wing light up ring by ring
   const rc = state !== 'title' && typeof ringCount === 'function' ? [ringCount(0) > 0, ringCount(1) > 0, ringCount(2) > 0] : [true, false, false];
-  [[9.6, 4.6], [12, 6.2], [14.2, 7.6]].forEach(([nx, ny], i) => {
-    const on = rc[i] || fullGlow > 0;
+  (art ? [[6.5, -1.3], [6.5, 0.8], [6.2, 4.1], [4.4, -3.9]] : [[9.6, 4.6], [12, 6.2], [14.2, 7.6]]).forEach(([nx, ny], i) => {
+    const on = (i < 3 && rc[i]) || fullGlow > 0;
     const ng = ctx.createRadialGradient(nx, ny, 0, nx, ny, on ? 3.4 : 1.6);
     ng.addColorStop(0, on ? 'rgba(255,215,140,0.95)' : 'rgba(150,80,90,0.5)'); ng.addColorStop(1, 'rgba(255,140,80,0)');
     ctx.fillStyle = ng; ctx.beginPath(); ctx.arc(nx, ny, on ? 3.4 : 1.6, 0, TAU); ctx.fill();
