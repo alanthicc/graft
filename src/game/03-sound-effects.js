@@ -40,13 +40,35 @@ const sfx = {
   // your gun: a soft hiss and a tiny pluck, quiet because it never stops
   shot() { if (!gate('shot', 110)) return; sn(0.035, 0.035, 'bandpass', 3200, 1800, { q: 1.5 }); sv('sine', 900, 480, 0.035, 0.018); },
   // a seed taking root: a wet squelch, a pitch chirp and a pentatonic pluck that climbs as the shell fills
+  // a graft taking hold: a servo clamp and metal tick (tech) fused with a wet bio squelch and thump (organic),
+  // tuned to a pentatonic note so a fast graze streak plays a rising phrase
   graft(n) {
     if (!gate('graft', 30)) return;
     const idx = Math.max(0, n - 1), m = 66 + PENT[idx % 5] + 12 * (Math.floor(idx / 5) % 3), f = midi(m);
-    sn(0.06, 0.07, 'bandpass', 900, 2600, { q: 5 });
-    sv('sine', f * 0.5, f, 0.05, 0.06);
-    sv('triangle', f, f, 0.22, 0.07, { verb: 0.5 });
-    sv('sine', f * 2, f * 2, 0.12, 0.02, { verb: 0.4 });
+    sv('square', f * 4, f * 1.5, 0.035, 0.022, { lp: 5000 });                 // servo clamp
+    sn(0.012, 0.05, 'bandpass', 5200, 0, { q: 9 });                           // metal tick
+    sn(0.07, 0.07, 'bandpass', 420, 1900, { q: 6, delay: 0.008 });            // squelch
+    sv('sawtooth', 140, 520, 0.06, 0.035, { lp: 700, lp1: 1600, q: 7, delay: 0.01 }); // wet "glup"
+    sv('sine', 130, 70, 0.07, 0.07, { delay: 0.012 });                        // bio thump
+    sv('triangle', f, f, 0.24, 0.06, { verb: 0.5, delay: 0.02 });             // the note
+    sv('sine', f * 2.01, f * 2, 0.14, 0.018, { verb: 0.4, delay: 0.02 });
+  },
+  // the whole shell is grafted: a ~1.7 s signature. A rising bio-mechanical swell, a two-stage metal lock,
+  // a heartbeat, then a shimmering chord over a sub drop.
+  fullGraft() {
+    if (!gate('fullGraft', 600)) return;
+    sn(0.6, 0.09, 'bandpass', 300, 5200, { q: 2.5, attack: 0.45 });                 // swell
+    sv('sawtooth', 55, 220, 0.6, 0.05, { lp: 400, lp1: 3000, q: 6, attack: 0.5 });  // rising organ growl
+    for (const d of [0.6, 0.72]) {                                                   // lock, lock
+      sn(0.05, 0.16, 'bandpass', 2300, 1800, { q: 10, delay: d });
+      sv('square', 880, 220, 0.05, 0.05, { lp: 3000, delay: d });
+      crackle(3, 0.02, 0.08, d);
+    }
+    for (const d of [0.78, 0.98]) sv('sine', 95, 45, 0.18, 0.22, { delay: d });      // lub-dub
+    sv('sine', 80, 38, 1.1, 0.2, { delay: 0.6 });                                    // sub drop
+    const notes = [66, 69, 71, 73, 78, 81];                                           // F# pentatonic climb into the chord
+    notes.forEach((m, i) => sv('triangle', midi(m), midi(m), 1.1 - i * 0.08, 0.05, { verb: 0.8, delay: 0.62 + i * 0.045 }));
+    for (const m of [78, 85, 90]) sv('sine', midi(m) * 1.003, midi(m), 1.3, 0.025, { verb: 0.9, delay: 0.9, attack: 0.08 });
   },
   graze() { if (gate('graze', 50)) sn(0.025, 0.04, 'highpass', 6500, 9000); },
   // a graft breaking: brittle crunch grains, a glassy ring and a dull knock
@@ -85,6 +107,12 @@ const sfx = {
     sv('sine', big ? 120 : 160, 32, big ? 0.9 : 0.35, big ? 0.6 : 0.35);
     sn(0.18, big ? 0.22 : 0.14, 'bandpass', 650, 280, { q: 2 });
     crackle(big ? 14 : 5, big ? 0.7 : 0.25, big ? 0.14 : 0.1, 0.03);
+  },
+  // the carrier catapult: a turbine spooling up, then the shuttle's kick, a sub hit and a long air tear
+  spool() { sv('sawtooth', 160, 1200, 1.2, 0.025, { lp: 700, lp1: 4200, sweep: 1.15, attack: 0.6 }); sv('sine', 80, 330, 1.2, 0.05, { sweep: 1.15, attack: 0.5 }); sn(1.15, 0.035, 'bandpass', 300, 2400, { q: 2, attack: 0.6 }); },
+  launch() {
+    sn(0.06, 0.32, 'lowpass', 2600, 300); sv('sine', 130, 34, 0.55, 0.38, { verb: 0.5 }); sv('square', 240, 60, 0.28, 0.06, { lp: 900 });
+    sn(1.5, 0.14, 'bandpass', 3200, 420, { q: 0.8, verb: 0.6 }); sv('sawtooth', 1200, 300, 1.2, 0.02, { lp: 2400, verb: 0.5 }); crackle(8, 0.35, 0.06);
   },
   // losing your ship: the explosion plus a long wilting glide down
   die() {

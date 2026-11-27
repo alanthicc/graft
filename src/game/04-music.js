@@ -1,32 +1,113 @@
 // ---------- music: an original prog-metal sequencer ----------
-// Synth "guitars" (detuned saws into a shared distortion and cab EQ, double tracked hard left and right),
-// a sub bass, a synthesized drum kit and a delayed lead. Songs are 4-bar sections on a 16th-note grid.
+// A virtual band built from Web Audio nodes:
+//   rhythm guitars: four tracks (two per side) of plucked-string tones into a two-stage amp and a 4x12 cab model,
+//   bass: a gritty DI bass blended with a clean sub,
+//   lead guitar: its own amp, cab, delay and room, with pick scoops, slides and vibrato,
+//   clean guitar: chorused arpeggios with a ping-pong delay for the airy Sithu Aye-style layer,
+//   pad: a soft string bed that glues the chords together,
+//   drums: kick with beater click, two-tone snare, toms for fills, hats, crash and a shared drum room.
+// Songs are 4-bar sections on a 16th-note grid.
 const midi = (n) => 440 * Math.pow(2, (n - 69) / 12);
-let gtrIn = null, leadBus = null, drumBus = null, leadDelay = null;
-function shaperCurve(k) { const n = 2048, c = new Float32Array(n); for (let i = 0; i < n; i++) { const x = i * 2 / n - 1; c[i] = Math.tanh(k * x) / Math.tanh(k); } return c; }
+let gtrIn = null, leadBus = null, drumBus = null, leadDelay = null, cleanBus = null, bassIn = null, padBus = null, roomSend = null;
+let PLUCK = null, PLUCK_SOFT = null;
+function shaperCurve(k, asym) {
+  const n = 4096, c = new Float32Array(n);
+  for (let i = 0; i < n; i++) { const x = i * 2 / n - 1, y = x + (asym || 0) * x * x; c[i] = Math.tanh(k * y) / Math.tanh(k); }
+  return c;
+}
+// the spectrum of a plucked string: harmonics fall off as 1/n and the pluck point notches some out
+function pluckWave(pos, tilt, n) {
+  const re = new Float32Array(n + 1), im = new Float32Array(n + 1);
+  for (let k = 1; k <= n; k++) im[k] = Math.abs(Math.sin(k * Math.PI * pos)) / Math.pow(k, tilt);
+  return actx.createPeriodicWave(re, im);
+}
+function biq(type, f, q, gain) { const b = actx.createBiquadFilter(); b.type = type; b.frequency.value = f; if (q != null) b.Q.value = q; if (gain != null) b.gain.value = gain; return b; }
+function wire(...nodes) { for (let i = 0; i < nodes.length - 1; i++) nodes[i].connect(nodes[i + 1]); return nodes; }
+function panTo(node, pan, dest) {
+  if (actx.createStereoPanner) { const p = actx.createStereoPanner(); p.pan.value = pan; node.connect(p); p.connect(dest); }
+  else node.connect(dest);
+}
+// 4x12 cabinet and close mic: low resonance, mud cut, presence, steep top roll-off, a little mic comb
+function cab(input) {
+  const [, , , , , lp2] = wire(input, biq('highpass', 75, 0.7), biq('peaking', 115, 1.2, 4), biq('peaking', 420, 1, -4.5),
+    biq('peaking', 2700, 1.1, 4), biq('lowpass', 5600, 0.75));
+  const lp3 = biq('lowpass', 6400, 0.6), notch = biq('notch', 7800, 2);
+  wire(lp2, lp3, notch);
+  const out = actx.createGain(), comb = actx.createDelay(0.01), cg = actx.createGain();
+  comb.delayTime.value = 0.00031; cg.gain.value = 0.28;
+  notch.connect(out); notch.connect(comb); comb.connect(cg); cg.connect(out);
+  return out;
+}
+// tight high-gain amp: pre-boost into two clipping stages
+function amp(input, gain, asym) {
+  const [, , , drive1, sh1, mid, drive2, sh2] = wire(input, biq('highpass', 120, 0.7), biq('peaking', 760, 0.9, 7), actx.createGain(), actx.createWaveShaper(),
+    biq('lowpass', 7000, 0.7), actx.createGain(), actx.createWaveShaper());
+  drive1.gain.value = gain; sh1.curve = shaperCurve(2.2, asym); sh1.oversample = '4x';
+  drive2.gain.value = 3.2; sh2.curve = shaperCurve(3.4, 0); sh2.oversample = '4x';
+  return sh2;
+}
+function makeRoomIR(sec, decay, bright) {
+  const len = Math.floor(actx.sampleRate * sec), buf = actx.createBuffer(2, len, actx.sampleRate);
+  for (let ch = 0; ch < 2; ch++) {
+    const d = buf.getChannelData(ch); let lp = 0;
+    for (let i = 0; i < len; i++) { const k = i / len; lp += (Math.random() * 2 - 1 - lp) * (bright * (1 - k * 0.7)); d[i] = lp * Math.pow(1 - k, decay); }
+  }
+  return buf;
+}
 function buildMusicBus() {
-  const curve = shaperCurve(4);
-  gtrIn = [-0.75, 0.75].map((pan) => {
+  PLUCK = pluckWave(0.17, 1.05, 48); PLUCK_SOFT = pluckWave(0.3, 1.6, 24);
+  // a shared room for the whole band
+  const room = actx.createConvolver(); room.buffer = makeRoomIR(2.2, 3.2, 0.55);
+  roomSend = actx.createGain(); roomSend.gain.value = 1;
+  const roomOut = biq('lowpass', 5200, 0.6), roomHp = biq('highpass', 220, 0.7), roomG = actx.createGain(); roomG.gain.value = 0.32;
+  wire(roomSend, room, roomHp, roomOut, roomG, musicGain);
+  // rhythm guitars: four takes, two per side
+  gtrIn = [-0.92, 0.92, -0.55, 0.55].map((pan, i) => {
     const inp = actx.createGain();
-    const pre = actx.createBiquadFilter(); pre.type = 'highpass'; pre.frequency.value = 85;
-    const drive = actx.createGain(); drive.gain.value = 10;
-    const sh = actx.createWaveShaper(); sh.curve = curve; sh.oversample = '2x';
-    const scoop = actx.createBiquadFilter(); scoop.type = 'peaking'; scoop.frequency.value = 650; scoop.Q.value = 0.9; scoop.gain.value = -7;
-    const bite = actx.createBiquadFilter(); bite.type = 'peaking'; bite.frequency.value = 2500; bite.Q.value = 1.1; bite.gain.value = 5;
-    const cab = actx.createBiquadFilter(); cab.type = 'lowpass'; cab.frequency.value = 5000; cab.Q.value = 0.8;
-    const out = actx.createGain(); out.gain.value = 0.42;
-    inp.connect(pre); pre.connect(drive); drive.connect(sh); sh.connect(scoop); scoop.connect(bite); bite.connect(cab); cab.connect(out);
-    if (actx.createStereoPanner) { const p = actx.createStereoPanner(); p.pan.value = pan; out.connect(p); p.connect(musicGain); }
-    else out.connect(musicGain);
+    const out = cab(amp(inp, i < 2 ? 9 : 7, i % 2 ? 0.12 : 0.08));
+    const lvl = actx.createGain(); lvl.gain.value = i < 2 ? 0.3 : 0.2;
+    out.connect(lvl); panTo(lvl, pan, musicGain);
+    const s = actx.createGain(); s.gain.value = 0.05; lvl.connect(s); s.connect(roomSend);
     return inp;
   });
-  leadBus = actx.createGain(); leadBus.gain.value = 0.8; leadBus.connect(musicGain);
+  // bass: DI grit through a gentle amp, blended with the sub that rides in gtr()
+  bassIn = actx.createGain();
+  const bsh = actx.createWaveShaper(); bsh.curve = shaperCurve(2.5, 0.05);
+  const [, , , , bOut] = wire(bassIn, biq('lowpass', 1400, 0.8), bsh, biq('peaking', 900, 1, 3), biq('lowpass', 3200, 0.7));
+  const bG = actx.createGain(); bG.gain.value = 0.34; bOut.connect(bG); bG.connect(musicGain);
+  // lead guitar rig: amp, cab, tempo delay and a big room
+  leadBus = actx.createGain(); leadBus.gain.value = 1;
+  const lOut = cab(amp(leadBus, 6, 0.1));
+  const lLvl = actx.createGain(); lLvl.gain.value = 0.62; lOut.connect(lLvl); lLvl.connect(musicGain);
   leadDelay = actx.createDelay(1.5); leadDelay.delayTime.value = 0.32;
-  const fb = actx.createGain(); fb.gain.value = 0.33;
-  const dlp = actx.createBiquadFilter(); dlp.type = 'lowpass'; dlp.frequency.value = 2600;
-  const wet = actx.createGain(); wet.gain.value = 0.4;
-  leadBus.connect(leadDelay); leadDelay.connect(dlp); dlp.connect(fb); fb.connect(leadDelay); dlp.connect(wet); wet.connect(musicGain);
+  const fb = actx.createGain(); fb.gain.value = 0.34;
+  const dlp = biq('lowpass', 2600, 0.7);
+  const wet = actx.createGain(); wet.gain.value = 0.3;
+  lLvl.connect(leadDelay); leadDelay.connect(dlp); dlp.connect(fb); fb.connect(leadDelay); dlp.connect(wet); panTo(wet, -0.35, musicGain);
+  const ls = actx.createGain(); ls.gain.value = 0.35; lLvl.connect(ls); ls.connect(roomSend);
+  // clean guitar: compressor, chorus (two modulated short delays panned apart) and a ping-pong delay
+  cleanBus = actx.createGain();
+  const comp = actx.createDynamicsCompressor(); comp.threshold.value = -24; comp.ratio.value = 4;
+  const cHp = biq('highpass', 180, 0.7), cTone = biq('peaking', 3200, 0.9, 3);
+  wire(cleanBus, cHp, comp, cTone);
+  for (const [pan, rate, base] of [[-0.6, 0.6, 0.009], [0.6, 0.83, 0.012]]) {
+    const d = actx.createDelay(0.05); d.delayTime.value = base;
+    const lfo = actx.createOscillator(); lfo.frequency.value = rate; const lg = actx.createGain(); lg.gain.value = 0.0025;
+    lfo.connect(lg); lg.connect(d.delayTime); lfo.start();
+    const g = actx.createGain(); g.gain.value = 0.38; cTone.connect(d); d.connect(g); panTo(g, pan, musicGain);
+  }
+  const pdL = actx.createDelay(1), pdR = actx.createDelay(1), pfb = actx.createGain(), pw = actx.createGain();
+  pdL.delayTime.value = 0.32; pdR.delayTime.value = 0.32; pfb.gain.value = 0.42; pw.gain.value = 0.28;
+  cTone.connect(pw); pw.connect(pdL); pdL.connect(pdR); pdR.connect(pfb); pfb.connect(pdL);
+  panTo(pdL, -0.8, musicGain); panTo(pdR, 0.8, musicGain);
+  const cs = actx.createGain(); cs.gain.value = 0.4; cTone.connect(cs); cs.connect(roomSend);
+  // pad
+  padBus = actx.createGain(); padBus.gain.value = 0.5;
+  const padLp = biq('lowpass', 2200, 0.5); padBus.connect(padLp); padLp.connect(musicGain);
+  const ps = actx.createGain(); ps.gain.value = 0.6; padLp.connect(ps); ps.connect(roomSend);
+  // drums
   drumBus = actx.createGain(); drumBus.gain.value = 0.85; drumBus.connect(musicGain);
+  const ds = actx.createGain(); ds.gain.value = 0.16; drumBus.connect(ds); ds.connect(roomSend);
 }
 function nz(at, dur, vol, type, freq, q, dest) {
   const s = actx.createBufferSource(); s.buffer = noiseBuf;
@@ -43,62 +124,86 @@ function osc(type, freq, at, dur, vol, dest, filt, attack) {
   head.connect(g); g.connect(dest); o.start(at); o.stop(at + dur + 0.03);
   return o;
 }
-// one guitar hit: palm-muted chug or open power chord, double tracked
+// a plucked string voice into `dest`: string tone, brightness that decays like a real string, optional pick click
+function string(m, at, dur, vol, dest, o) {
+  const f = actx.createBiquadFilter(); f.type = 'lowpass'; f.Q.value = o.q || 0.9;
+  f.frequency.setValueAtTime(o.f0, at); f.frequency.exponentialRampToValueAtTime(o.f1, at + (o.fall || dur));
+  const g = actx.createGain(); g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(vol, at + 0.003);
+  g.gain.exponentialRampToValueAtTime(Math.max(0.0001, vol * (o.sus == null ? 0.45 : o.sus)), at + Math.max(0.01, dur * 0.85));
+  g.gain.exponentialRampToValueAtTime(0.0001, at + dur + 0.02);
+  f.connect(g); g.connect(dest);
+  for (const iv of o.ivs || [0]) {
+    const s = actx.createOscillator(); s.setPeriodicWave(o.wave || PLUCK);
+    const fq = midi(m + iv) * (o.det || 1);
+    if (o.scoop) { s.frequency.setValueAtTime(fq * o.scoop, at); s.frequency.exponentialRampToValueAtTime(fq, at + 0.03); } else s.frequency.setValueAtTime(fq, at);
+    if (o.lfo) o.lfo.connect(s.frequency);
+    s.connect(f); s.start(at); s.stop(at + dur + 0.05);
+  }
+}
+// one rhythm-guitar hit on all four takes, plus bass. Palm mutes are dark and short, open chords ring.
 function gtr(root, at, dur, open, accent) {
   const ivs = open ? [0, 7, 12] : [0, 7];
-  for (let side = 0; side < 2; side++) {
-    const t0 = at + side * 0.007, det = side ? 1.004 : 0.996;
-    const f = actx.createBiquadFilter(); f.type = 'lowpass';
-    f.frequency.setValueAtTime(open ? 3200 : 1500, t0);
-    f.frequency.exponentialRampToValueAtTime(open ? 1800 : 380, t0 + (open ? dur : 0.07));
-    const g = actx.createGain(); const v = (accent ? 0.3 : 0.22) * (open ? 0.8 : 1);
-    g.gain.setValueAtTime(v, t0); g.gain.exponentialRampToValueAtTime(open ? v * 0.5 : 0.0001, t0 + (open ? dur * 0.8 : Math.min(dur, 0.11)));
-    if (open) g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-    f.connect(g); g.connect(gtrIn[side]);
-    for (const iv of ivs) {
-      const o = actx.createOscillator(); o.type = 'sawtooth'; o.frequency.setValueAtTime(midi(root + iv) * det, t0);
-      o.connect(f); o.start(t0); o.stop(t0 + dur + 0.03);
-    }
+  for (let tk = 0, nt = touchMode ? 2 : 4; tk < nt; tk++) {
+    const human = (tk * 0.0041 + Math.random() * 0.004), det = 1 + (tk - 1.5) * 0.0019 + (Math.random() - 0.5) * 0.0012;
+    const v = (accent ? 0.34 : 0.27) * (open ? 0.85 : 1) * (0.92 + Math.random() * 0.12);
+    string(root, at + human, open ? dur : Math.min(dur, 0.16), v, gtrIn[tk], open
+      ? { ivs, det, f0: 5200, f1: 1900, fall: dur, sus: 0.5, q: 0.8 }
+      : { ivs, det, f0: accent ? 1900 : 1500, f1: 420, fall: 0.06, sus: 0.08, q: 1.3 });
   }
-  osc('sine', midi(root), at, open ? dur : Math.min(dur, 0.14), open ? 0.3 : 0.38, musicGain); // sub bass
+  // pick attack into the front pair
+  nz(at, 0.008, accent ? 0.16 : 0.1, 'bandpass', 3200, 1.2, gtrIn[0]); nz(at + 0.005, 0.008, accent ? 0.14 : 0.09, 'bandpass', 3400, 1.2, gtrIn[1]);
+  // bass: DI layer an octave down plus a clean sub
+  const bd = open ? dur : Math.min(dur, 0.16);
+  string(root - 12, at, bd, 0.5, bassIn, { ivs: [0], f0: open ? 1600 : 1100, f1: 300, fall: 0.12, sus: open ? 0.6 : 0.2 });
+  osc('sine', midi(root), at, bd, open ? 0.24 : 0.3, musicGain);
 }
 function kick(at, v) {
+  v = v || 1;
   const o = actx.createOscillator(), g = actx.createGain();
-  o.frequency.setValueAtTime(170, at); o.frequency.exponentialRampToValueAtTime(44, at + 0.08);
-  g.gain.setValueAtTime(0.95 * (v || 1), at); g.gain.exponentialRampToValueAtTime(0.0001, at + 0.22);
-  o.connect(g); g.connect(drumBus); o.start(at); o.stop(at + 0.25);
-  nz(at, 0.012, 0.22 * (v || 1), 'highpass', 3500, 0, drumBus);
+  o.frequency.setValueAtTime(150, at); o.frequency.exponentialRampToValueAtTime(48, at + 0.06);
+  g.gain.setValueAtTime(0.9 * v, at); g.gain.exponentialRampToValueAtTime(0.0001, at + 0.26);
+  o.connect(g); g.connect(drumBus); o.start(at); o.stop(at + 0.28);
+  osc('sine', 52, at, 0.3, 0.45 * v, drumBus, 0, 0.006);            // sub tail
+  nz(at, 0.01, 0.34 * v, 'bandpass', 4200, 1.5, drumBus);            // beater click
 }
 function snare(at, v) {
   v = v || 1;
-  nz(at, 0.17, 0.55 * v, 'bandpass', 1900, 0.7, drumBus);
-  nz(at, 0.08, 0.25 * v, 'highpass', 6000, 0, drumBus);
-  osc('triangle', 210, at, 0.09, 0.35 * v, drumBus);
+  osc('triangle', 185, at, 0.11, 0.32 * v, drumBus); osc('triangle', 330, at, 0.07, 0.18 * v, drumBus);
+  nz(at, 0.2, 0.5 * v, 'bandpass', 2100, 0.6, drumBus);
+  nz(at, 0.09, 0.26 * v, 'highpass', 6500, 0, drumBus);
 }
-function hat(at, open, v) { nz(at, open ? 0.2 : 0.035, (open ? 0.13 : 0.1) * (v || 1), 'highpass', 8500, 0, drumBus); }
-function crash(at) { nz(at, 1.5, 0.24, 'highpass', 4800, 0, drumBus); nz(at, 0.6, 0.12, 'bandpass', 9000, 0.5, drumBus); }
-function lead(m, at, dur, vol, type) { osc(type || 'sawtooth', midi(m), at, dur, vol, leadBus, type === 'square' ? 2400 : 3200, 0.006); }
-// the singing lead: two detuned saws and a square an octave down, a bright filter snap, a scoop into the note and vibrato on long notes
-function leadVoice(m, at, dur, vol) {
-  const f = actx.createBiquadFilter(); f.type = 'lowpass'; f.Q.value = 2.5;
-  f.frequency.setValueAtTime(5200, at); f.frequency.exponentialRampToValueAtTime(2200, at + Math.min(0.25, dur));
-  const drive = actx.createWaveShaper(); drive.curve = LEAD_CURVE;
-  const g = actx.createGain(); g.gain.setValueAtTime(0.0001, at);
-  g.gain.exponentialRampToValueAtTime(vol, at + 0.012); g.gain.setValueAtTime(vol, at + Math.max(0.02, dur * 0.7)); g.gain.exponentialRampToValueAtTime(0.0001, at + dur + 0.06);
-  f.connect(drive); drive.connect(g); g.connect(leadBus);
-  let lfo = null;
-  if (dur > 0.22) { lfo = actx.createOscillator(); lfo.frequency.value = 5.8; const lg = actx.createGain(); lg.gain.setValueAtTime(0, at); lg.gain.linearRampToValueAtTime(midi(m) * 0.012, at + dur * 0.6); lfo.connect(lg); lfo.start(at); lfo.stop(at + dur + 0.1); lfo.gain = lg; }
-  const voices = [[1, 'sawtooth', 0.5], [1.006, 'sawtooth', 0.5], [0.5, 'square', 0.32]];
-  for (const [mul, type, lv] of voices) {
-    const o = actx.createOscillator(); o.type = type;
-    const fq = midi(m) * mul;
-    o.frequency.setValueAtTime(fq * 0.944, at); o.frequency.exponentialRampToValueAtTime(fq, at + 0.035);
-    if (lfo) lfo.gain.connect(o.frequency);
-    const vg = actx.createGain(); vg.gain.value = lv; o.connect(vg); vg.connect(f);
-    o.start(at); o.stop(at + dur + 0.1);
+function tom(at, f, v) {
+  const o = actx.createOscillator(), g = actx.createGain();
+  o.frequency.setValueAtTime(f * 1.6, at); o.frequency.exponentialRampToValueAtTime(f, at + 0.05);
+  g.gain.setValueAtTime(0.55 * (v || 1), at); g.gain.exponentialRampToValueAtTime(0.0001, at + 0.32);
+  o.connect(g); g.connect(drumBus); o.start(at); o.stop(at + 0.34);
+  nz(at, 0.03, 0.12 * (v || 1), 'bandpass', 2500, 1, drumBus);
+}
+function hat(at, open, v) { nz(at, open ? 0.22 : 0.035, (open ? 0.12 : 0.09) * (v || 1), 'highpass', 8200, 0, drumBus); nz(at, 0.02, 0.03 * (v || 1), 'bandpass', 11000, 1, drumBus); }
+function crash(at) { nz(at, 1.8, 0.22, 'highpass', 4600, 0, drumBus); nz(at, 0.7, 0.12, 'bandpass', 8500, 0.5, drumBus); nz(at, 0.05, 0.14, 'bandpass', 3000, 0.8, drumBus); }
+// clean guitar note for the arpeggio layer
+function clean(m, at, dur, vol) { string(m, at, dur, vol, cleanBus, { ivs: [0], wave: PLUCK, f0: 4200, f1: 1500, fall: dur, sus: 0.3 }); }
+function lead(m, at, dur, vol) { clean(m, at, dur, vol); }
+// pad chord: root, fifth and the scale's ninth, slow swell
+function padChord(root, at, dur, song) {
+  const third = song.scale && song.scale.includes(3) ? 3 : 4;
+  for (const iv of [12, 19, 24 + third, 26]) {
+    for (const d of [0.997, 1.003]) {
+      const o = actx.createOscillator(); o.type = 'sawtooth'; o.frequency.setValueAtTime(midi(root + iv) * d, at);
+      const g = actx.createGain(); g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(0.022, at + dur * 0.35);
+      g.gain.setValueAtTime(0.022, at + dur * 0.8); g.gain.exponentialRampToValueAtTime(0.0001, at + dur + 0.3);
+      o.connect(g); g.connect(padBus); o.start(at); o.stop(at + dur + 0.35);
+    }
   }
 }
-const LEAD_CURVE = (() => { const n = 1024, c = new Float32Array(n); for (let i = 0; i < n; i++) { const x = i * 2 / n - 1; c[i] = Math.tanh(1.8 * x) / Math.tanh(1.8); } return c; })();
+// the singing lead guitar: plucked tone into its own amp, scoop into the note, vibrato that blooms on long notes
+function leadVoice(m, at, dur, vol, slideFrom) {
+  let lfo = null;
+  if (dur > 0.22) { lfo = actx.createOscillator(); lfo.frequency.value = 5.6; const lg = actx.createGain(); lg.gain.setValueAtTime(0, at); lg.gain.linearRampToValueAtTime(midi(m) * 0.014, at + dur * 0.7); lfo.connect(lg); lfo.start(at); lfo.stop(at + dur + 0.1); lfo = lg; }
+  const scoop = slideFrom ? midi(slideFrom) / midi(m) : 0.955;
+  string(m, at, dur, vol, leadBus, { ivs: [0], det: 1.002, f0: 4800, f1: 2600, fall: Math.min(0.4, dur), sus: 0.75, scoop, lfo, q: 1.4 });
+  string(m, at + 0.006, dur, vol * 0.6, leadBus, { ivs: [0], det: 0.997, f0: 4200, f1: 2400, fall: Math.min(0.4, dur), sus: 0.75, scoop, lfo, q: 1.2 });
+}
 // a diatonic third below, for harmony lines
 function harm(m, song) {
   const sc = song.scale, pc = ((m - song.root) % 12 + 12) % 12, i = sc.indexOf(pc);
@@ -110,17 +215,17 @@ function harm(m, song) {
 const ARP = [0, 7, 12, 14, 19, 14, 12, 7, 0, 7, 12, 14, 19, 21, 19, 14];
 const ARP_DARK = [0, 3, 7, 12, 15, 12, 7, 3, 0, 6, 12, 15, 18, 15, 12, 6];
 const SECTIONS = {
-  intro:   { riff: 'O...............', ring: 14, kick: 'x.........x.....', snare: '........x.......', hats: 8, arps: 0.1, crash: true },
-  verse:   { riff: 'X.xx.x..x.xx.o..', kick: 'follow', snare: 'back', hats: 8, arps: 0.06, lead: 'hook', crash: true },
-  chorus:  { riff: 'O.....O...O...xx', ring: 5, kick: 'gallop', snare: 'back', hats: 8, lead: 'melody', crash: true, fill: true },
-  chorus2: { riff: 'O.....O...O...xx', ring: 5, kick: 'gallop', snare: 'back', hats: 8, arps: 0.05, lead: 'harm', octave: 12, crash: true, fill: true },
+  intro:   { pad: true, riff: 'O...............', ring: 14, kick: 'x.........x.....', snare: '........x.......', hats: 8, arps: 0.1, crash: true },
+  verse:   { pad: true, riff: 'X.xx.x..x.xx.o..', kick: 'follow', snare: 'back', hats: 8, arps: 0.06, lead: 'hook', crash: true },
+  chorus:  { pad: true, riff: 'O.....O...O...xx', ring: 5, kick: 'gallop', snare: 'back', hats: 8, lead: 'melody', crash: true, fill: true },
+  chorus2: { pad: true, riff: 'O.....O...O...xx', ring: 5, kick: 'gallop', snare: 'back', hats: 8, arps: 0.05, lead: 'harm', octave: 12, crash: true, fill: true },
   poly:    { cell: 'X.xx.o.', kick: 'follow', snare: 'back', hats: 4, arps: 0.05, tap: true, crash: true },
-  break:   { riff: 'X..x..X.x..x.O..', ring: 3, kick: 'follow', snare: 'half', hats: 4, crash: true, fill: true },
+  break:   { pad: true, riff: 'X..x..X.x..x.O..', ring: 3, kick: 'follow', snare: 'half', hats: 4, crash: true, fill: true },
   bintro:  { riff: 'X.x.x.x.xxxxxxxx', kick: 'follow', snare: '............xxxx', hats: 8, arps: 0.08, crash: true },
   briff:   { riff: 'Xx.x.xx.x.xXo.x.', kick: 'double', snare: 'back', hats: 8, arps: 0.05, lead: 'hook', crash: true },
   bpoly:   { cell: 'Xx.o.', kick: 'double', snare: 'back', hats: 4, tap: true, crash: true },
-  bchorus: { riff: 'O.......O...O...', ring: 7, kick: 'double', snare: 'back', hats: 8, lead: 'melody', crash: true, fill: true },
-  bchorus2:{ riff: 'O.......O...O...', ring: 7, kick: 'double', snare: 'back', hats: 8, arps: 0.05, lead: 'harm', octave: 12, crash: true, fill: true },
+  bchorus: { pad: true, riff: 'O.......O...O...', ring: 7, kick: 'double', snare: 'back', hats: 8, lead: 'melody', crash: true, fill: true },
+  bchorus2:{ pad: true, riff: 'O.......O...O...', ring: 7, kick: 'double', snare: 'back', hats: 8, arps: 0.05, lead: 'harm', octave: 12, crash: true, fill: true },
 };
 const SONGS = {
   title: { bpm: 140, root: 35, prog: [0, 8, 10, 5], form: ['intro'], arp: ARP, vol: 0.6 },
@@ -167,22 +272,24 @@ function playStep(song, step, at, sd) {
   else if (sec.kick === 'gallop') { if (s16 % 4 !== 1) kick(at, s16 % 4 ? 0.75 : 1); }
   else if (sec.kick[s16] === 'x') kick(at, vol);
   const fillNow = sec.fill && bar === 3 && s16 >= 12;
-  if (fillNow) snare(at, 0.5 + (s16 - 12) * 0.15);
+  if (fillNow) { if (s16 < 14) snare(at, 0.5 + (s16 - 12) * 0.15); else tom(at, s16 === 14 ? 140 : 95, 0.9); if (s16 % 2) tom(at + sd * 0.5, s16 === 13 ? 180 : 110, 0.7); }
   else if (sec.snare === 'back') { if (s16 === 4 || s16 === 12) snare(at); }
   else if (sec.snare === 'half') { if (s16 === 8) snare(at); }
   else if (sec.snare[s16] === 'x') snare(at, s16 >= 12 ? 0.5 + (s16 - 12) * 0.15 : 0.8);
   if (sec.hats === 8 && s16 % 2 === 0) hat(at, false, s16 % 4 ? 0.7 : 1);
   else if (sec.hats === 4 && s16 % 4 === 0) hat(at, s16 === 8, 1);
   // tapped arpeggio and lead
-  if (sec.arps) lead(song.root + 24 + song.prog[bar] + song.arp[s16], at, sd * 0.9, sec.arps * vol, 'square');
+  if (sec.arps) clean(song.root + 24 + song.prog[bar] + song.arp[s16], at, sd * 3, sec.arps * 2.6 * vol);
+  if (sec.pad && s16 === 0) padChord(root, at, sd * 16, song);
   if (sec.lead) {
     const line = sec.lead === 'hook' ? song.hook : song.melody, up = sec.octave || 0;
     if (line) for (const n of line[bar]) if (n[0] === s16) {
       const len = sd * n[2] * 0.95;
-      leadVoice(n[1] + up - (sec.lead === 'hook' ? 0 : 0), at, len, sec.lead === 'hook' ? 0.2 : 0.24);
-      if (sec.lead === 'harm') leadVoice(harm(n[1] + up, song), at + 0.004, len, 0.15);
+      const prev = line[bar][line[bar].indexOf(n) - 1], slide = prev && n[2] >= 4 && Math.abs(prev[1] - n[1]) <= 2 ? prev[1] + up : 0;
+      leadVoice(n[1] + up, at, len, sec.lead === 'hook' ? 0.26 : 0.3, slide);
+      if (sec.lead === 'harm' || sec.lead === 'melody') leadVoice(harm(n[1] + up, song), at + 0.009, len, sec.lead === 'harm' ? 0.2 : 0.12, slide ? harm(slide, song) : 0);
     }
   }
-  if (sec.tap && bar >= 2) lead(song.root + 36 + song.prog[bar] + song.arp[(s16 * 3) % 16], at, sd * 0.85, 0.11, 'sawtooth');
+  if (sec.tap && bar >= 2) leadVoice(song.root + 36 + song.prog[bar] + song.arp[(s16 * 3) % 16], at, sd * 0.9, 0.13);
 }
 

@@ -10,7 +10,8 @@ class AC {
   get currentTime() { return now; }
   resume() {}
   createGain() { return node({ gain: param(1) }); }
-  createOscillator() { return node({ type: '', frequency: param(440) }); }
+  createOscillator() { return node({ type: '', frequency: param(440), setPeriodicWave(w) { if (!w || !w.periodic) errors.push('bad periodic wave'); } }); }
+  createPeriodicWave(re, im) { if (re.length !== im.length) errors.push('periodic length'); for (const v of im) chk('wave', v); return { periodic: true }; }
   createBiquadFilter() { return node({ type: '', frequency: param(350), Q: param(1), gain: param(0) }); }
   createBuffer(c, n) { const d = new Float32Array(n); return { getChannelData: () => d }; }
   createBufferSource() { return node({ buffer: null }); }

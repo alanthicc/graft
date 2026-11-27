@@ -1,47 +1,100 @@
 // ---------- drawing: ship, core and shell ----------
 let FL = false;
 const fc = (c) => FL ? '#ffffff' : c;
+// The GRAFT fighter: a sleek interceptor whose plating has been torn open by a grafted alien organ.
+// The organ wraps the core (drawn on top by drawCore), beats like a heart and sends glowing veins into the hull.
+// The more of the shell is grafted, the brighter the veins burn; a full graft makes the whole organ flare.
 function drawShip(x, y, s) {
   ctx.save(); ctx.translate(x, y); if (s) ctx.scale(s, s);
-  // bioluminescent thrust sac
+  const fill = (typeof graftCount === 'function' && state !== 'title') ? graftCount() / 36 : 0.35;
+  const hot = Math.min(1, fill + fullGlow * 0.6);
+  const beatRate = 1.6 + hot * 1.6 + fullGlow;
+  const ph = (t * beatRate) % 1, beat = Math.exp(-Math.pow((ph - 0.08) / 0.05, 2)) + 0.6 * Math.exp(-Math.pow((ph - 0.26) / 0.05, 2));
+  // plasma engines
   ctx.globalCompositeOperation = 'lighter';
-  const fl = 8 + Math.sin(t * 30) * 2 + Math.random() * 2;
-  const eg = ctx.createRadialGradient(0, 12, 0, 0, 13, fl);
-  eg.addColorStop(0, 'rgba(170,255,215,0.95)'); eg.addColorStop(0.5, 'rgba(60,220,160,0.5)'); eg.addColorStop(1, 'rgba(40,160,120,0)');
-  ctx.fillStyle = eg; ctx.beginPath(); ctx.ellipse(0, 13 + fl * 0.3, 4, fl, 0, 0, TAU); ctx.fill();
+  for (const ex of [-4, 4]) {
+    const fl = 9 + Math.sin(t * 40 + ex) * 1.5 + Math.random() * 2;
+    const eg = ctx.createLinearGradient(0, 13, 0, 13 + fl);
+    eg.addColorStop(0, 'rgba(220,250,255,0.95)'); eg.addColorStop(0.35, 'rgba(90,200,255,0.75)'); eg.addColorStop(1, 'rgba(40,90,255,0)');
+    ctx.fillStyle = eg; ctx.beginPath(); ctx.moveTo(ex - 1.8, 13); ctx.lineTo(ex + 1.8, 13); ctx.lineTo(ex, 13 + fl); ctx.closePath(); ctx.fill();
+  }
   ctx.globalCompositeOperation = 'source-over';
-  // membrane wings with vein ribs, flexing
-  const flex = 1 + Math.sin(t * 6) * 0.06;
+  // swept wings with angled tips
   for (const sd of [-1, 1]) {
     ctx.save(); ctx.scale(sd, 1);
-    ctx.fillStyle = 'rgba(80,190,150,0.35)';
-    ctx.beginPath(); ctx.moveTo(3, -3); ctx.quadraticCurveTo(15 * flex, -2, 15 * flex, 9); ctx.quadraticCurveTo(9, 7, 3, 9); ctx.closePath(); ctx.fill();
-    ctx.strokeStyle = 'rgba(190,255,220,0.55)'; ctx.lineWidth = 0.8;
-    ctx.beginPath(); ctx.moveTo(3, -1); ctx.lineTo(14 * flex, 7); ctx.moveTo(3, 3); ctx.lineTo(10 * flex, 8); ctx.moveTo(3, -2); ctx.quadraticCurveTo(15 * flex, -2, 15 * flex, 9); ctx.stroke();
-    ctx.fillStyle = '#ffcf7a'; ctx.beginPath(); ctx.arc(14.5 * flex, 8.5, 1.3, 0, TAU); ctx.fill();
+    const wg = ctx.createLinearGradient(4, 0, 17, 8);
+    wg.addColorStop(0, '#7d8a9a'); wg.addColorStop(1, '#3b4552');
+    ctx.fillStyle = wg; ctx.beginPath(); ctx.moveTo(4.2, -2); ctx.lineTo(17, 6.5); ctx.lineTo(16.2, 10); ctx.lineTo(6, 8.5); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = 'rgba(230,240,250,0.55)'; ctx.lineWidth = 0.7; ctx.beginPath(); ctx.moveTo(4.2, -2); ctx.lineTo(17, 6.5); ctx.stroke();
+    ctx.strokeStyle = 'rgba(10,16,22,0.6)'; ctx.beginPath(); ctx.moveTo(8, 2.5); ctx.lineTo(9, 8.8); ctx.stroke();
+    // canards
+    ctx.fillStyle = '#9aa7b6'; ctx.beginPath(); ctx.moveTo(2.8, -10); ctx.lineTo(7, -6.5); ctx.lineTo(3.4, -5.5); ctx.closePath(); ctx.fill();
+    // wingtip running light
+    const blink = Math.floor(t * 2.5 + (sd > 0 ? 0.5 : 0)) % 2 === 0;
+    ctx.fillStyle = blink ? '#8ff6ff' : '#2c6f7a'; ctx.fillRect(15.6, 6.6, 1.4, 1.4);
     ctx.restore();
   }
-  // chitin carapace in three plates
+  // engine nacelles
+  ctx.fillStyle = '#4a5562';
+  for (const ex of [-4, 4]) { ctx.beginPath(); ctx.moveTo(ex - 2.4, 6); ctx.lineTo(ex + 2.4, 6); ctx.lineTo(ex + 2, 13.5); ctx.lineTo(ex - 2, 13.5); ctx.closePath(); ctx.fill(); }
+  ctx.fillStyle = '#9fe8ff'; for (const ex of [-4, 4]) ctx.fillRect(ex - 1.6, 12.6, 3.2, 1);
+  // fuselage
   const hg = ctx.createLinearGradient(-6, 0, 6, 0);
-  hg.addColorStop(0, '#7f9688'); hg.addColorStop(0.45, '#f1ead6'); hg.addColorStop(1, '#748a7e');
+  hg.addColorStop(0, '#46525f'); hg.addColorStop(0.42, '#e8eef4'); hg.addColorStop(0.6, '#c6d0da'); hg.addColorStop(1, '#3e4955');
   ctx.fillStyle = hg;
-  ctx.beginPath(); ctx.ellipse(0, -8, 3.6, 7, 0, 0, TAU); ctx.fill();
-  ctx.beginPath(); ctx.ellipse(0, 1, 5.4, 6, 0, 0, TAU); ctx.fill();
-  ctx.beginPath(); ctx.ellipse(0, 8.5, 4, 4, 0, 0, TAU); ctx.fill();
-  ctx.strokeStyle = 'rgba(20,40,32,0.7)'; ctx.lineWidth = 1;
-  ctx.beginPath(); ctx.moveTo(-3.4, -3); ctx.quadraticCurveTo(0, -1.5, 3.4, -3); ctx.moveTo(-3.6, 5.5); ctx.quadraticCurveTo(0, 7, 3.6, 5.5); ctx.stroke();
-  // front prongs
-  ctx.fillStyle = '#d8d0b8';
-  ctx.beginPath(); ctx.moveTo(-2, -13); ctx.lineTo(-1, -18); ctx.lineTo(-0.3, -13); ctx.fill();
-  ctx.beginPath(); ctx.moveTo(2, -13); ctx.lineTo(1, -18); ctx.lineTo(0.3, -13); ctx.fill();
-  // glowing veins
+  ctx.beginPath(); ctx.moveTo(0, -21); ctx.lineTo(2.8, -12); ctx.lineTo(4.6, -2); ctx.lineTo(6, 8); ctx.lineTo(3.4, 13); ctx.lineTo(-3.4, 13); ctx.lineTo(-6, 8); ctx.lineTo(-4.6, -2); ctx.lineTo(-2.8, -12); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = 'rgba(12,18,24,0.55)'; ctx.lineWidth = 0.6;
+  ctx.beginPath(); ctx.moveTo(-3.6, -6); ctx.lineTo(3.6, -6); ctx.moveTo(-5.6, 9); ctx.lineTo(5.6, 9); ctx.moveTo(0, -18); ctx.lineTo(0, -14); ctx.stroke();
+  // canopy
+  const cg = ctx.createLinearGradient(0, -15, 0, -8);
+  cg.addColorStop(0, '#0d2633'); cg.addColorStop(1, '#16495c');
+  ctx.fillStyle = cg; ctx.beginPath(); ctx.ellipse(0, -11.5, 1.9, 4, 0, 0, TAU); ctx.fill();
+  ctx.fillStyle = 'rgba(160,240,255,0.8)'; ctx.fillRect(-0.9, -14, 0.8, 2.2);
+  // torn plating around the organ
+  ctx.fillStyle = '#151b21';
+  ctx.beginPath();
+  const tear = [[-5.6, 1], [-4.2, -3.6], [-2.2, -2.4], [-1, -5.2], [1.2, -3], [3.4, -4.4], [4.4, -0.6], [6, 2.4], [4.6, 5], [5.2, 7.6], [2, 6.4], [0.4, 8.8], [-1.8, 6.6], [-4, 8], [-4.4, 4.6], [-6.4, 4]];
+  tear.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.closePath(); ctx.fill();
+  // the organ, beating
+  const sc = 1 + beat * 0.07;
+  ctx.save(); ctx.translate(0, 1.6); ctx.scale(sc, sc);
+  const og = ctx.createRadialGradient(-1.2, -1.6, 0.5, 0, 0, 6.2);
+  og.addColorStop(0, '#ffd2dc'); og.addColorStop(0.45, '#e2708f'); og.addColorStop(1, '#5e1a33');
+  ctx.fillStyle = og;
+  ctx.beginPath(); ctx.moveTo(-4.6, -0.5);
+  ctx.bezierCurveTo(-4.8, -4.6, -0.8, -5.4, 0.4, -3.6); ctx.bezierCurveTo(1.6, -5.6, 5.4, -4, 4.8, 0);
+  ctx.bezierCurveTo(5, 3.6, 2, 5.6, 0, 5.4); ctx.bezierCurveTo(-2.4, 5.6, -4.8, 3.2, -4.6, -0.5); ctx.fill();
+  ctx.strokeStyle = 'rgba(80,10,30,0.7)'; ctx.lineWidth = 0.6;
+  ctx.beginPath(); ctx.moveTo(-2.6, -3); ctx.quadraticCurveTo(-1, 0, -2.2, 3.6); ctx.moveTo(2.8, -2.6); ctx.quadraticCurveTo(1.4, 0.6, 2.4, 3.8); ctx.stroke();
+  ctx.restore();
+  // tendril gripping the left wing root
+  ctx.strokeStyle = '#b4566f'; ctx.lineWidth = 1.6; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(-4, 3); ctx.bezierCurveTo(-7, 2, -9, 5.5, -11.5, 4.6); ctx.bezierCurveTo(-13, 4, -12, 7.4, -9.6, 7.2); ctx.stroke();
+  ctx.lineCap = 'butt';
+  // veins into the hull and wing, glowing with how much is grafted
   ctx.globalCompositeOperation = 'lighter';
-  const vp = 0.5 + 0.3 * Math.sin(t * 4);
-  ctx.strokeStyle = 'rgba(90,255,190,' + vp.toFixed(2) + ')'; ctx.lineWidth = 0.9;
-  ctx.beginPath(); ctx.moveTo(0, -13); ctx.lineTo(0, 10); ctx.moveTo(0, -2); ctx.quadraticCurveTo(-3, 0, -4.5, 3); ctx.moveTo(0, -2); ctx.quadraticCurveTo(3, 0, 4.5, 3); ctx.stroke();
+  const va = 0.25 + hot * 0.55 + beat * 0.2;
+  ctx.strokeStyle = 'rgba(255,120,170,' + Math.min(1, va).toFixed(2) + ')'; ctx.lineWidth = 0.8;
+  ctx.beginPath();
+  ctx.moveTo(3.4, 0); ctx.quadraticCurveTo(7, 1, 10, 4.4); ctx.lineTo(13.5, 7.4);
+  ctx.moveTo(8, 2.6); ctx.quadraticCurveTo(9, 6, 8, 8.4);
+  ctx.moveTo(-1, 6); ctx.quadraticCurveTo(-3, 9, -4, 12.6);
+  ctx.moveTo(0.6, -3.6); ctx.quadraticCurveTo(1.4, -7, 0.6, -9.6);
+  ctx.stroke();
+  // nodules on the right wing light up ring by ring
+  const rc = state !== 'title' && typeof ringCount === 'function' ? [ringCount(0) > 0, ringCount(1) > 0, ringCount(2) > 0] : [true, false, false];
+  [[9.6, 4.6], [12, 6.2], [14.2, 7.6]].forEach(([nx, ny], i) => {
+    const on = rc[i] || fullGlow > 0;
+    const ng = ctx.createRadialGradient(nx, ny, 0, nx, ny, on ? 3.4 : 1.6);
+    ng.addColorStop(0, on ? 'rgba(255,215,140,0.95)' : 'rgba(150,80,90,0.5)'); ng.addColorStop(1, 'rgba(255,140,80,0)');
+    ctx.fillStyle = ng; ctx.beginPath(); ctx.arc(nx, ny, on ? 3.4 : 1.6, 0, TAU); ctx.fill();
+  });
+  // organ glow: steady with the graft level, flaring on a full graft
+  const gr = 7 + hot * 6 + fullGlow * 10 + beat * 2;
+  const gg = ctx.createRadialGradient(0, 1.6, 0, 0, 1.6, gr);
+  gg.addColorStop(0, 'rgba(255,130,175,' + (0.22 + hot * 0.3 + fullGlow * 0.3).toFixed(2) + ')'); gg.addColorStop(1, 'rgba(255,80,140,0)');
+  ctx.fillStyle = gg; ctx.beginPath(); ctx.arc(0, 1.6, gr, 0, TAU); ctx.fill();
   ctx.globalCompositeOperation = 'source-over';
-  ctx.fillStyle = '#10241c'; ctx.beginPath(); ctx.arc(0, 0, 4.2, 0, TAU); ctx.fill();
-  ctx.strokeStyle = 'rgba(90,255,190,0.5)'; ctx.lineWidth = 0.8; ctx.beginPath(); ctx.arc(0, 0, 4.2, 0, TAU); ctx.stroke();
   ctx.restore();
 }
 function drawShellAt(cx, cy, list, k) {

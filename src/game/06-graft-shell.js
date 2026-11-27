@@ -104,3 +104,13 @@ function release(all) {
   sfx.release(N);
 }
 
+
+// all 36 slots filled: a moment of payoff. Sound, shockwave, flash, banner, and the ship's organ flares.
+let fullGlow = 0, fullShown = false;
+function fullGraftEvent() {
+  if (fullShown) return;
+  fullShown = true; fullGlow = 1.6;
+  sfx.fullGraft(); wave(player.x, player.y, 1.4, 0.9); flash = Math.max(flash, 0.18);
+  later(0.6, () => { wave(player.x, player.y, 0.9, 0.6); shake = Math.max(shake, 0.25); });
+  showToast('FULL GRAFT', '#ffcf7a');
+}

@@ -189,7 +189,56 @@ void main() {
   o = vec4(c, 1.0);
 }`;
 
-  let progs, vao, scene, A, B, sw = 1, sh = 1, dead = false;
+  // The Stage 1 sky, seen from above: an ocean far below, a sunlit cloud deck that scrolls with the stage,
+  // the shadows of high wisps on it, and thin speed-stretched wisps on top. mood turns the dawn light to the
+  // hive's red and lets its glow show up through the gaps. Rendered at half size; the game is laid over it.
+  const FS_SKY = `#version 300 es
+precision highp float;
+in vec2 uv; out vec4 o;
+uniform vec2 res, off; uniform float t, sc, mood;
+float h12(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+float vn(vec2 p) {
+  vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(h12(i), h12(i + vec2(1.0, 0.0)), f.x), mix(h12(i + vec2(0.0, 1.0)), h12(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+float fbm(vec2 p, int n) {
+  float a = 0.5, s = 0.0;
+  for (int i = 0; i < 5; i++) { if (i >= n) break; s += a * vn(p); p = mat2(1.6, 1.2, -1.2, 1.6) * p + 7.13; a *= 0.5; }
+  return s;
+}
+void main() {
+  vec2 g = vec2(uv.x * res.x, (1.0 - uv.y) * res.y) - off;     // game units, y down
+  vec3 sunC = mix(vec3(1.0, 0.78, 0.56), vec3(1.0, 0.38, 0.6), mood);
+  vec3 skyC = mix(vec3(0.2, 0.3, 0.46), vec3(0.26, 0.12, 0.3), mood);
+  float top = 1.0 - g.y / res.y;
+  // ocean far below, with sun glints on the swell
+  vec2 q = vec2(g.x, g.y - sc * 0.1) / 26.0;
+  float sw = vn(q * vec2(1.0, 2.4) + vec2(0.0, t * 0.35)) * vn(q * 1.7 - vec2(t * 0.22, 0.0));
+  vec3 col = mix(vec3(0.016, 0.05, 0.09), vec3(0.035, 0.016, 0.06), mood) + sunC * pow(sw, 5.0) * 0.28 * (0.4 + 0.6 * top);
+  float hl = smoothstep(0.55, 0.85, vn(vec2(g.x, g.y - sc * 0.1) / 150.0 + 3.0));
+  col += vec3(0.42, 0.06, 0.26) * hl * mood * (0.7 + 0.3 * sin(t * 2.1));
+  col = mix(col, skyC * 0.45, 0.22);
+  // the low deck, lit from the upper left
+  vec2 lp = vec2(g.x, g.y - sc * 0.38) / 110.0 + vec2(t * 0.012, 0.0);
+  float d = fbm(lp, 5);
+  float cov = smoothstep(0.43, 0.6, d);
+  float lit = clamp((d - fbm(lp + vec2(0.05, 0.07), 4)) * 7.0 + 0.55, 0.0, 1.0);
+  float hsh = smoothstep(0.5, 0.75, fbm(vec2((g.x - 24.0) / 70.0, (g.y - 34.0 - sc * 0.95) / 210.0), 3));
+  vec3 cl = mix(skyC * 0.5, skyC * 0.75 + sunC * 0.22 * (0.75 + 0.25 * top), lit) * (1.0 - hsh * 0.35);
+  cl += sunC * 0.05 * (1.0 - smoothstep(0.45, 0.6, d)) * cov;              // a little light through thin edges
+  col = mix(col, cl, cov);
+  // high wisps, stretched by speed
+  float w = fbm(vec2(g.x / 70.0, (g.y - sc * 0.95) / 210.0), 4);
+  col = mix(col, skyC * 0.8 + sunC * 0.2, smoothstep(0.52, 0.8, w) * 0.45);
+  o = vec4(col, 1.0);
+}`;
+  // lays the game's 2D frame (transparent where the sky shows) over the sky
+  const FS_MIX = `#version 300 es
+precision mediump float;
+in vec2 uv; uniform sampler2D s, k; out vec4 o;
+void main() { vec4 a = texture(s, uv); o = vec4(mix(texture(k, uv).rgb, a.rgb, a.a), 1.0); }`;
+
+  let progs, vao, scene, A, B, K = null, S = null, sw = 1, sh = 1, dead = false;
   const loc = new Map();
   function compile(type, src) {
     const sh = gl.createShader(type); gl.shaderSource(sh, src); gl.compileShader(sh);
@@ -223,7 +272,8 @@ void main() {
   function freeTarget(r) { if (r) { gl.deleteTexture(r.t); gl.deleteFramebuffer(r.f); } }
   function init() {
     loc.clear();
-    progs = { bright: program(FS_BRIGHT), blur: program(FS_BLUR), comp: program(FS_COMP) };
+    progs = { bright: program(FS_BRIGHT), blur: program(FS_BLUR), comp: program(FS_COMP), sky: null, mix: null };
+    try { progs.sky = program(FS_SKY); progs.mix = program(FS_MIX); } catch (e) { progs.sky = null; try { console.warn('GRAFT: GPU sky off,', e.message); } catch (e2) {} }
     vao = gl.createVertexArray(); gl.bindVertexArray(vao);
     const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf);
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
@@ -237,13 +287,15 @@ void main() {
     [A, B].forEach(pair => pair && pair.forEach(freeTarget));
     const aw = Math.max(1, sw >> 2), ah = Math.max(1, sh >> 2), bw = Math.max(1, sw >> 3), bh = Math.max(1, sh >> 3);
     A = [target(aw, ah), target(aw, ah)]; B = [target(bw, bh), target(bw, bh)];
+    freeTarget(K); freeTarget(S); K = S = null;
+    if (progs.sky) { K = target(Math.max(1, sw >> 1), Math.max(1, sh >> 1)); S = target(sw, sh); }
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   }
   function pass(p, dst, srcTex, setU) {
     gl.useProgram(p);
     gl.bindFramebuffer(gl.FRAMEBUFFER, dst ? dst.f : null);
     gl.viewport(0, 0, dst ? dst.w : sw, dst ? dst.h : sh);
-    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, srcTex); gl.uniform1i(U(p, 's'), 0);
+    if (srcTex) { gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, srcTex); gl.uniform1i(U(p, 's'), 0); }
     if (setU) setU(p);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
@@ -260,8 +312,18 @@ void main() {
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, canvas);
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+    // sky under the game, then everything below works on the combined frame
+    let src = scene;
+    if (progs.sky && K) {
+      pass(progs.sky, K, null, p => {
+        gl.uniform2f(U(p, 'res'), W, H); gl.uniform2f(U(p, 'off'), shX, shY);
+        gl.uniform1f(U(p, 't'), t); gl.uniform1f(U(p, 'sc'), scroll % 40000); gl.uniform1f(U(p, 'mood'), skyMood);
+      });
+      pass(progs.mix, S, scene, p => { gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, K.t); gl.uniform1i(U(p, 'k'), 1); });
+      src = S.t;
+    }
     // bloom: bright pass to 1/4, blur; downsample-blur to 1/8 twice for the wide halo
-    pass(progs.bright, A[0], scene, p => gl.uniform2f(U(p, 'px'), 1 / sw, 1 / sh));
+    pass(progs.bright, A[0], src, p => gl.uniform2f(U(p, 'px'), 1 / sw, 1 / sh));
     blur(A[0], A[0], A[1], 1);
     blur(A[0], B[0], B[1], 1.4);
     blur(B[0], B[0], B[1], 2.2);
@@ -274,7 +336,7 @@ void main() {
       if (++n >= 8) break;
     }
     const fl = Math.min(1, flash * 2);
-    pass(progs.comp, null, scene, p => {
+    pass(progs.comp, null, src, p => {
       gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, A[0].t); gl.uniform1i(U(p, 'b0'), 1);
       gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, B[0].t); gl.uniform1i(U(p, 'b1'), 2);
       gl.uniform4fv(U(p, 'wv'), wvBuf); gl.uniform1i(U(p, 'nw'), n);
@@ -293,7 +355,7 @@ void main() {
   // if the GPU drops out, put the 2D canvas back on screen until it returns
   view.addEventListener('webglcontextlost', (e) => { e.preventDefault(); dead = true; view.replaceWith(orig); }, false);
   view.addEventListener('webglcontextrestored', () => { try { init(); dead = false; orig.replaceWith(view); } catch (e) { dead = true; } }, false);
-  return { frame, resize, canvas: view, get live() { return !dead; } };
+  return { frame, resize, canvas: view, get live() { return !dead; }, get sky() { return !dead && !!(progs && progs.sky); } };
 }
 
 // == 01-layout.js ==
@@ -401,13 +463,35 @@ const sfx = {
   // your gun: a soft hiss and a tiny pluck, quiet because it never stops
   shot() { if (!gate('shot', 110)) return; sn(0.035, 0.035, 'bandpass', 3200, 1800, { q: 1.5 }); sv('sine', 900, 480, 0.035, 0.018); },
   // a seed taking root: a wet squelch, a pitch chirp and a pentatonic pluck that climbs as the shell fills
+  // a graft taking hold: a servo clamp and metal tick (tech) fused with a wet bio squelch and thump (organic),
+  // tuned to a pentatonic note so a fast graze streak plays a rising phrase
   graft(n) {
     if (!gate('graft', 30)) return;
     const idx = Math.max(0, n - 1), m = 66 + PENT[idx % 5] + 12 * (Math.floor(idx / 5) % 3), f = midi(m);
-    sn(0.06, 0.07, 'bandpass', 900, 2600, { q: 5 });
-    sv('sine', f * 0.5, f, 0.05, 0.06);
-    sv('triangle', f, f, 0.22, 0.07, { verb: 0.5 });
-    sv('sine', f * 2, f * 2, 0.12, 0.02, { verb: 0.4 });
+    sv('square', f * 4, f * 1.5, 0.035, 0.022, { lp: 5000 });                 // servo clamp
+    sn(0.012, 0.05, 'bandpass', 5200, 0, { q: 9 });                           // metal tick
+    sn(0.07, 0.07, 'bandpass', 420, 1900, { q: 6, delay: 0.008 });            // squelch
+    sv('sawtooth', 140, 520, 0.06, 0.035, { lp: 700, lp1: 1600, q: 7, delay: 0.01 }); // wet "glup"
+    sv('sine', 130, 70, 0.07, 0.07, { delay: 0.012 });                        // bio thump
+    sv('triangle', f, f, 0.24, 0.06, { verb: 0.5, delay: 0.02 });             // the note
+    sv('sine', f * 2.01, f * 2, 0.14, 0.018, { verb: 0.4, delay: 0.02 });
+  },
+  // the whole shell is grafted: a ~1.7 s signature. A rising bio-mechanical swell, a two-stage metal lock,
+  // a heartbeat, then a shimmering chord over a sub drop.
+  fullGraft() {
+    if (!gate('fullGraft', 600)) return;
+    sn(0.6, 0.09, 'bandpass', 300, 5200, { q: 2.5, attack: 0.45 });                 // swell
+    sv('sawtooth', 55, 220, 0.6, 0.05, { lp: 400, lp1: 3000, q: 6, attack: 0.5 });  // rising organ growl
+    for (const d of [0.6, 0.72]) {                                                   // lock, lock
+      sn(0.05, 0.16, 'bandpass', 2300, 1800, { q: 10, delay: d });
+      sv('square', 880, 220, 0.05, 0.05, { lp: 3000, delay: d });
+      crackle(3, 0.02, 0.08, d);
+    }
+    for (const d of [0.78, 0.98]) sv('sine', 95, 45, 0.18, 0.22, { delay: d });      // lub-dub
+    sv('sine', 80, 38, 1.1, 0.2, { delay: 0.6 });                                    // sub drop
+    const notes = [66, 69, 71, 73, 78, 81];                                           // F# pentatonic climb into the chord
+    notes.forEach((m, i) => sv('triangle', midi(m), midi(m), 1.1 - i * 0.08, 0.05, { verb: 0.8, delay: 0.62 + i * 0.045 }));
+    for (const m of [78, 85, 90]) sv('sine', midi(m) * 1.003, midi(m), 1.3, 0.025, { verb: 0.9, delay: 0.9, attack: 0.08 });
   },
   graze() { if (gate('graze', 50)) sn(0.025, 0.04, 'highpass', 6500, 9000); },
   // a graft breaking: brittle crunch grains, a glassy ring and a dull knock
@@ -447,6 +531,12 @@ const sfx = {
     sn(0.18, big ? 0.22 : 0.14, 'bandpass', 650, 280, { q: 2 });
     crackle(big ? 14 : 5, big ? 0.7 : 0.25, big ? 0.14 : 0.1, 0.03);
   },
+  // the carrier catapult: a turbine spooling up, then the shuttle's kick, a sub hit and a long air tear
+  spool() { sv('sawtooth', 160, 1200, 1.2, 0.025, { lp: 700, lp1: 4200, sweep: 1.15, attack: 0.6 }); sv('sine', 80, 330, 1.2, 0.05, { sweep: 1.15, attack: 0.5 }); sn(1.15, 0.035, 'bandpass', 300, 2400, { q: 2, attack: 0.6 }); },
+  launch() {
+    sn(0.06, 0.32, 'lowpass', 2600, 300); sv('sine', 130, 34, 0.55, 0.38, { verb: 0.5 }); sv('square', 240, 60, 0.28, 0.06, { lp: 900 });
+    sn(1.5, 0.14, 'bandpass', 3200, 420, { q: 0.8, verb: 0.6 }); sv('sawtooth', 1200, 300, 1.2, 0.02, { lp: 2400, verb: 0.5 }); crackle(8, 0.35, 0.06);
+  },
   // losing your ship: the explosion plus a long wilting glide down
   die() {
     this.boom(true);
@@ -476,34 +566,115 @@ setMuted(muted); setMusic(musicOn);
 
 // == 04-music.js ==
 // ---------- music: an original prog-metal sequencer ----------
-// Synth "guitars" (detuned saws into a shared distortion and cab EQ, double tracked hard left and right),
-// a sub bass, a synthesized drum kit and a delayed lead. Songs are 4-bar sections on a 16th-note grid.
+// A virtual band built from Web Audio nodes:
+//   rhythm guitars: four tracks (two per side) of plucked-string tones into a two-stage amp and a 4x12 cab model,
+//   bass: a gritty DI bass blended with a clean sub,
+//   lead guitar: its own amp, cab, delay and room, with pick scoops, slides and vibrato,
+//   clean guitar: chorused arpeggios with a ping-pong delay for the airy Sithu Aye-style layer,
+//   pad: a soft string bed that glues the chords together,
+//   drums: kick with beater click, two-tone snare, toms for fills, hats, crash and a shared drum room.
+// Songs are 4-bar sections on a 16th-note grid.
 const midi = (n) => 440 * Math.pow(2, (n - 69) / 12);
-let gtrIn = null, leadBus = null, drumBus = null, leadDelay = null;
-function shaperCurve(k) { const n = 2048, c = new Float32Array(n); for (let i = 0; i < n; i++) { const x = i * 2 / n - 1; c[i] = Math.tanh(k * x) / Math.tanh(k); } return c; }
+let gtrIn = null, leadBus = null, drumBus = null, leadDelay = null, cleanBus = null, bassIn = null, padBus = null, roomSend = null;
+let PLUCK = null, PLUCK_SOFT = null;
+function shaperCurve(k, asym) {
+  const n = 4096, c = new Float32Array(n);
+  for (let i = 0; i < n; i++) { const x = i * 2 / n - 1, y = x + (asym || 0) * x * x; c[i] = Math.tanh(k * y) / Math.tanh(k); }
+  return c;
+}
+// the spectrum of a plucked string: harmonics fall off as 1/n and the pluck point notches some out
+function pluckWave(pos, tilt, n) {
+  const re = new Float32Array(n + 1), im = new Float32Array(n + 1);
+  for (let k = 1; k <= n; k++) im[k] = Math.abs(Math.sin(k * Math.PI * pos)) / Math.pow(k, tilt);
+  return actx.createPeriodicWave(re, im);
+}
+function biq(type, f, q, gain) { const b = actx.createBiquadFilter(); b.type = type; b.frequency.value = f; if (q != null) b.Q.value = q; if (gain != null) b.gain.value = gain; return b; }
+function wire(...nodes) { for (let i = 0; i < nodes.length - 1; i++) nodes[i].connect(nodes[i + 1]); return nodes; }
+function panTo(node, pan, dest) {
+  if (actx.createStereoPanner) { const p = actx.createStereoPanner(); p.pan.value = pan; node.connect(p); p.connect(dest); }
+  else node.connect(dest);
+}
+// 4x12 cabinet and close mic: low resonance, mud cut, presence, steep top roll-off, a little mic comb
+function cab(input) {
+  const [, , , , , lp2] = wire(input, biq('highpass', 75, 0.7), biq('peaking', 115, 1.2, 4), biq('peaking', 420, 1, -4.5),
+    biq('peaking', 2700, 1.1, 4), biq('lowpass', 5600, 0.75));
+  const lp3 = biq('lowpass', 6400, 0.6), notch = biq('notch', 7800, 2);
+  wire(lp2, lp3, notch);
+  const out = actx.createGain(), comb = actx.createDelay(0.01), cg = actx.createGain();
+  comb.delayTime.value = 0.00031; cg.gain.value = 0.28;
+  notch.connect(out); notch.connect(comb); comb.connect(cg); cg.connect(out);
+  return out;
+}
+// tight high-gain amp: pre-boost into two clipping stages
+function amp(input, gain, asym) {
+  const [, , , drive1, sh1, mid, drive2, sh2] = wire(input, biq('highpass', 120, 0.7), biq('peaking', 760, 0.9, 7), actx.createGain(), actx.createWaveShaper(),
+    biq('lowpass', 7000, 0.7), actx.createGain(), actx.createWaveShaper());
+  drive1.gain.value = gain; sh1.curve = shaperCurve(2.2, asym); sh1.oversample = '4x';
+  drive2.gain.value = 3.2; sh2.curve = shaperCurve(3.4, 0); sh2.oversample = '4x';
+  return sh2;
+}
+function makeRoomIR(sec, decay, bright) {
+  const len = Math.floor(actx.sampleRate * sec), buf = actx.createBuffer(2, len, actx.sampleRate);
+  for (let ch = 0; ch < 2; ch++) {
+    const d = buf.getChannelData(ch); let lp = 0;
+    for (let i = 0; i < len; i++) { const k = i / len; lp += (Math.random() * 2 - 1 - lp) * (bright * (1 - k * 0.7)); d[i] = lp * Math.pow(1 - k, decay); }
+  }
+  return buf;
+}
 function buildMusicBus() {
-  const curve = shaperCurve(4);
-  gtrIn = [-0.75, 0.75].map((pan) => {
+  PLUCK = pluckWave(0.17, 1.05, 48); PLUCK_SOFT = pluckWave(0.3, 1.6, 24);
+  // a shared room for the whole band
+  const room = actx.createConvolver(); room.buffer = makeRoomIR(2.2, 3.2, 0.55);
+  roomSend = actx.createGain(); roomSend.gain.value = 1;
+  const roomOut = biq('lowpass', 5200, 0.6), roomHp = biq('highpass', 220, 0.7), roomG = actx.createGain(); roomG.gain.value = 0.32;
+  wire(roomSend, room, roomHp, roomOut, roomG, musicGain);
+  // rhythm guitars: four takes, two per side
+  gtrIn = [-0.92, 0.92, -0.55, 0.55].map((pan, i) => {
     const inp = actx.createGain();
-    const pre = actx.createBiquadFilter(); pre.type = 'highpass'; pre.frequency.value = 85;
-    const drive = actx.createGain(); drive.gain.value = 10;
-    const sh = actx.createWaveShaper(); sh.curve = curve; sh.oversample = '2x';
-    const scoop = actx.createBiquadFilter(); scoop.type = 'peaking'; scoop.frequency.value = 650; scoop.Q.value = 0.9; scoop.gain.value = -7;
-    const bite = actx.createBiquadFilter(); bite.type = 'peaking'; bite.frequency.value = 2500; bite.Q.value = 1.1; bite.gain.value = 5;
-    const cab = actx.createBiquadFilter(); cab.type = 'lowpass'; cab.frequency.value = 5000; cab.Q.value = 0.8;
-    const out = actx.createGain(); out.gain.value = 0.42;
-    inp.connect(pre); pre.connect(drive); drive.connect(sh); sh.connect(scoop); scoop.connect(bite); bite.connect(cab); cab.connect(out);
-    if (actx.createStereoPanner) { const p = actx.createStereoPanner(); p.pan.value = pan; out.connect(p); p.connect(musicGain); }
-    else out.connect(musicGain);
+    const out = cab(amp(inp, i < 2 ? 9 : 7, i % 2 ? 0.12 : 0.08));
+    const lvl = actx.createGain(); lvl.gain.value = i < 2 ? 0.3 : 0.2;
+    out.connect(lvl); panTo(lvl, pan, musicGain);
+    const s = actx.createGain(); s.gain.value = 0.05; lvl.connect(s); s.connect(roomSend);
     return inp;
   });
-  leadBus = actx.createGain(); leadBus.gain.value = 0.8; leadBus.connect(musicGain);
+  // bass: DI grit through a gentle amp, blended with the sub that rides in gtr()
+  bassIn = actx.createGain();
+  const bsh = actx.createWaveShaper(); bsh.curve = shaperCurve(2.5, 0.05);
+  const [, , , , bOut] = wire(bassIn, biq('lowpass', 1400, 0.8), bsh, biq('peaking', 900, 1, 3), biq('lowpass', 3200, 0.7));
+  const bG = actx.createGain(); bG.gain.value = 0.34; bOut.connect(bG); bG.connect(musicGain);
+  // lead guitar rig: amp, cab, tempo delay and a big room
+  leadBus = actx.createGain(); leadBus.gain.value = 1;
+  const lOut = cab(amp(leadBus, 6, 0.1));
+  const lLvl = actx.createGain(); lLvl.gain.value = 0.62; lOut.connect(lLvl); lLvl.connect(musicGain);
   leadDelay = actx.createDelay(1.5); leadDelay.delayTime.value = 0.32;
-  const fb = actx.createGain(); fb.gain.value = 0.33;
-  const dlp = actx.createBiquadFilter(); dlp.type = 'lowpass'; dlp.frequency.value = 2600;
-  const wet = actx.createGain(); wet.gain.value = 0.4;
-  leadBus.connect(leadDelay); leadDelay.connect(dlp); dlp.connect(fb); fb.connect(leadDelay); dlp.connect(wet); wet.connect(musicGain);
+  const fb = actx.createGain(); fb.gain.value = 0.34;
+  const dlp = biq('lowpass', 2600, 0.7);
+  const wet = actx.createGain(); wet.gain.value = 0.3;
+  lLvl.connect(leadDelay); leadDelay.connect(dlp); dlp.connect(fb); fb.connect(leadDelay); dlp.connect(wet); panTo(wet, -0.35, musicGain);
+  const ls = actx.createGain(); ls.gain.value = 0.35; lLvl.connect(ls); ls.connect(roomSend);
+  // clean guitar: compressor, chorus (two modulated short delays panned apart) and a ping-pong delay
+  cleanBus = actx.createGain();
+  const comp = actx.createDynamicsCompressor(); comp.threshold.value = -24; comp.ratio.value = 4;
+  const cHp = biq('highpass', 180, 0.7), cTone = biq('peaking', 3200, 0.9, 3);
+  wire(cleanBus, cHp, comp, cTone);
+  for (const [pan, rate, base] of [[-0.6, 0.6, 0.009], [0.6, 0.83, 0.012]]) {
+    const d = actx.createDelay(0.05); d.delayTime.value = base;
+    const lfo = actx.createOscillator(); lfo.frequency.value = rate; const lg = actx.createGain(); lg.gain.value = 0.0025;
+    lfo.connect(lg); lg.connect(d.delayTime); lfo.start();
+    const g = actx.createGain(); g.gain.value = 0.38; cTone.connect(d); d.connect(g); panTo(g, pan, musicGain);
+  }
+  const pdL = actx.createDelay(1), pdR = actx.createDelay(1), pfb = actx.createGain(), pw = actx.createGain();
+  pdL.delayTime.value = 0.32; pdR.delayTime.value = 0.32; pfb.gain.value = 0.42; pw.gain.value = 0.28;
+  cTone.connect(pw); pw.connect(pdL); pdL.connect(pdR); pdR.connect(pfb); pfb.connect(pdL);
+  panTo(pdL, -0.8, musicGain); panTo(pdR, 0.8, musicGain);
+  const cs = actx.createGain(); cs.gain.value = 0.4; cTone.connect(cs); cs.connect(roomSend);
+  // pad
+  padBus = actx.createGain(); padBus.gain.value = 0.5;
+  const padLp = biq('lowpass', 2200, 0.5); padBus.connect(padLp); padLp.connect(musicGain);
+  const ps = actx.createGain(); ps.gain.value = 0.6; padLp.connect(ps); ps.connect(roomSend);
+  // drums
   drumBus = actx.createGain(); drumBus.gain.value = 0.85; drumBus.connect(musicGain);
+  const ds = actx.createGain(); ds.gain.value = 0.16; drumBus.connect(ds); ds.connect(roomSend);
 }
 function nz(at, dur, vol, type, freq, q, dest) {
   const s = actx.createBufferSource(); s.buffer = noiseBuf;
@@ -520,62 +691,86 @@ function osc(type, freq, at, dur, vol, dest, filt, attack) {
   head.connect(g); g.connect(dest); o.start(at); o.stop(at + dur + 0.03);
   return o;
 }
-// one guitar hit: palm-muted chug or open power chord, double tracked
+// a plucked string voice into `dest`: string tone, brightness that decays like a real string, optional pick click
+function string(m, at, dur, vol, dest, o) {
+  const f = actx.createBiquadFilter(); f.type = 'lowpass'; f.Q.value = o.q || 0.9;
+  f.frequency.setValueAtTime(o.f0, at); f.frequency.exponentialRampToValueAtTime(o.f1, at + (o.fall || dur));
+  const g = actx.createGain(); g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(vol, at + 0.003);
+  g.gain.exponentialRampToValueAtTime(Math.max(0.0001, vol * (o.sus == null ? 0.45 : o.sus)), at + Math.max(0.01, dur * 0.85));
+  g.gain.exponentialRampToValueAtTime(0.0001, at + dur + 0.02);
+  f.connect(g); g.connect(dest);
+  for (const iv of o.ivs || [0]) {
+    const s = actx.createOscillator(); s.setPeriodicWave(o.wave || PLUCK);
+    const fq = midi(m + iv) * (o.det || 1);
+    if (o.scoop) { s.frequency.setValueAtTime(fq * o.scoop, at); s.frequency.exponentialRampToValueAtTime(fq, at + 0.03); } else s.frequency.setValueAtTime(fq, at);
+    if (o.lfo) o.lfo.connect(s.frequency);
+    s.connect(f); s.start(at); s.stop(at + dur + 0.05);
+  }
+}
+// one rhythm-guitar hit on all four takes, plus bass. Palm mutes are dark and short, open chords ring.
 function gtr(root, at, dur, open, accent) {
   const ivs = open ? [0, 7, 12] : [0, 7];
-  for (let side = 0; side < 2; side++) {
-    const t0 = at + side * 0.007, det = side ? 1.004 : 0.996;
-    const f = actx.createBiquadFilter(); f.type = 'lowpass';
-    f.frequency.setValueAtTime(open ? 3200 : 1500, t0);
-    f.frequency.exponentialRampToValueAtTime(open ? 1800 : 380, t0 + (open ? dur : 0.07));
-    const g = actx.createGain(); const v = (accent ? 0.3 : 0.22) * (open ? 0.8 : 1);
-    g.gain.setValueAtTime(v, t0); g.gain.exponentialRampToValueAtTime(open ? v * 0.5 : 0.0001, t0 + (open ? dur * 0.8 : Math.min(dur, 0.11)));
-    if (open) g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-    f.connect(g); g.connect(gtrIn[side]);
-    for (const iv of ivs) {
-      const o = actx.createOscillator(); o.type = 'sawtooth'; o.frequency.setValueAtTime(midi(root + iv) * det, t0);
-      o.connect(f); o.start(t0); o.stop(t0 + dur + 0.03);
-    }
+  for (let tk = 0, nt = touchMode ? 2 : 4; tk < nt; tk++) {
+    const human = (tk * 0.0041 + Math.random() * 0.004), det = 1 + (tk - 1.5) * 0.0019 + (Math.random() - 0.5) * 0.0012;
+    const v = (accent ? 0.34 : 0.27) * (open ? 0.85 : 1) * (0.92 + Math.random() * 0.12);
+    string(root, at + human, open ? dur : Math.min(dur, 0.16), v, gtrIn[tk], open
+      ? { ivs, det, f0: 5200, f1: 1900, fall: dur, sus: 0.5, q: 0.8 }
+      : { ivs, det, f0: accent ? 1900 : 1500, f1: 420, fall: 0.06, sus: 0.08, q: 1.3 });
   }
-  osc('sine', midi(root), at, open ? dur : Math.min(dur, 0.14), open ? 0.3 : 0.38, musicGain); // sub bass
+  // pick attack into the front pair
+  nz(at, 0.008, accent ? 0.16 : 0.1, 'bandpass', 3200, 1.2, gtrIn[0]); nz(at + 0.005, 0.008, accent ? 0.14 : 0.09, 'bandpass', 3400, 1.2, gtrIn[1]);
+  // bass: DI layer an octave down plus a clean sub
+  const bd = open ? dur : Math.min(dur, 0.16);
+  string(root - 12, at, bd, 0.5, bassIn, { ivs: [0], f0: open ? 1600 : 1100, f1: 300, fall: 0.12, sus: open ? 0.6 : 0.2 });
+  osc('sine', midi(root), at, bd, open ? 0.24 : 0.3, musicGain);
 }
 function kick(at, v) {
+  v = v || 1;
   const o = actx.createOscillator(), g = actx.createGain();
-  o.frequency.setValueAtTime(170, at); o.frequency.exponentialRampToValueAtTime(44, at + 0.08);
-  g.gain.setValueAtTime(0.95 * (v || 1), at); g.gain.exponentialRampToValueAtTime(0.0001, at + 0.22);
-  o.connect(g); g.connect(drumBus); o.start(at); o.stop(at + 0.25);
-  nz(at, 0.012, 0.22 * (v || 1), 'highpass', 3500, 0, drumBus);
+  o.frequency.setValueAtTime(150, at); o.frequency.exponentialRampToValueAtTime(48, at + 0.06);
+  g.gain.setValueAtTime(0.9 * v, at); g.gain.exponentialRampToValueAtTime(0.0001, at + 0.26);
+  o.connect(g); g.connect(drumBus); o.start(at); o.stop(at + 0.28);
+  osc('sine', 52, at, 0.3, 0.45 * v, drumBus, 0, 0.006);            // sub tail
+  nz(at, 0.01, 0.34 * v, 'bandpass', 4200, 1.5, drumBus);            // beater click
 }
 function snare(at, v) {
   v = v || 1;
-  nz(at, 0.17, 0.55 * v, 'bandpass', 1900, 0.7, drumBus);
-  nz(at, 0.08, 0.25 * v, 'highpass', 6000, 0, drumBus);
-  osc('triangle', 210, at, 0.09, 0.35 * v, drumBus);
+  osc('triangle', 185, at, 0.11, 0.32 * v, drumBus); osc('triangle', 330, at, 0.07, 0.18 * v, drumBus);
+  nz(at, 0.2, 0.5 * v, 'bandpass', 2100, 0.6, drumBus);
+  nz(at, 0.09, 0.26 * v, 'highpass', 6500, 0, drumBus);
 }
-function hat(at, open, v) { nz(at, open ? 0.2 : 0.035, (open ? 0.13 : 0.1) * (v || 1), 'highpass', 8500, 0, drumBus); }
-function crash(at) { nz(at, 1.5, 0.24, 'highpass', 4800, 0, drumBus); nz(at, 0.6, 0.12, 'bandpass', 9000, 0.5, drumBus); }
-function lead(m, at, dur, vol, type) { osc(type || 'sawtooth', midi(m), at, dur, vol, leadBus, type === 'square' ? 2400 : 3200, 0.006); }
-// the singing lead: two detuned saws and a square an octave down, a bright filter snap, a scoop into the note and vibrato on long notes
-function leadVoice(m, at, dur, vol) {
-  const f = actx.createBiquadFilter(); f.type = 'lowpass'; f.Q.value = 2.5;
-  f.frequency.setValueAtTime(5200, at); f.frequency.exponentialRampToValueAtTime(2200, at + Math.min(0.25, dur));
-  const drive = actx.createWaveShaper(); drive.curve = LEAD_CURVE;
-  const g = actx.createGain(); g.gain.setValueAtTime(0.0001, at);
-  g.gain.exponentialRampToValueAtTime(vol, at + 0.012); g.gain.setValueAtTime(vol, at + Math.max(0.02, dur * 0.7)); g.gain.exponentialRampToValueAtTime(0.0001, at + dur + 0.06);
-  f.connect(drive); drive.connect(g); g.connect(leadBus);
-  let lfo = null;
-  if (dur > 0.22) { lfo = actx.createOscillator(); lfo.frequency.value = 5.8; const lg = actx.createGain(); lg.gain.setValueAtTime(0, at); lg.gain.linearRampToValueAtTime(midi(m) * 0.012, at + dur * 0.6); lfo.connect(lg); lfo.start(at); lfo.stop(at + dur + 0.1); lfo.gain = lg; }
-  const voices = [[1, 'sawtooth', 0.5], [1.006, 'sawtooth', 0.5], [0.5, 'square', 0.32]];
-  for (const [mul, type, lv] of voices) {
-    const o = actx.createOscillator(); o.type = type;
-    const fq = midi(m) * mul;
-    o.frequency.setValueAtTime(fq * 0.944, at); o.frequency.exponentialRampToValueAtTime(fq, at + 0.035);
-    if (lfo) lfo.gain.connect(o.frequency);
-    const vg = actx.createGain(); vg.gain.value = lv; o.connect(vg); vg.connect(f);
-    o.start(at); o.stop(at + dur + 0.1);
+function tom(at, f, v) {
+  const o = actx.createOscillator(), g = actx.createGain();
+  o.frequency.setValueAtTime(f * 1.6, at); o.frequency.exponentialRampToValueAtTime(f, at + 0.05);
+  g.gain.setValueAtTime(0.55 * (v || 1), at); g.gain.exponentialRampToValueAtTime(0.0001, at + 0.32);
+  o.connect(g); g.connect(drumBus); o.start(at); o.stop(at + 0.34);
+  nz(at, 0.03, 0.12 * (v || 1), 'bandpass', 2500, 1, drumBus);
+}
+function hat(at, open, v) { nz(at, open ? 0.22 : 0.035, (open ? 0.12 : 0.09) * (v || 1), 'highpass', 8200, 0, drumBus); nz(at, 0.02, 0.03 * (v || 1), 'bandpass', 11000, 1, drumBus); }
+function crash(at) { nz(at, 1.8, 0.22, 'highpass', 4600, 0, drumBus); nz(at, 0.7, 0.12, 'bandpass', 8500, 0.5, drumBus); nz(at, 0.05, 0.14, 'bandpass', 3000, 0.8, drumBus); }
+// clean guitar note for the arpeggio layer
+function clean(m, at, dur, vol) { string(m, at, dur, vol, cleanBus, { ivs: [0], wave: PLUCK, f0: 4200, f1: 1500, fall: dur, sus: 0.3 }); }
+function lead(m, at, dur, vol) { clean(m, at, dur, vol); }
+// pad chord: root, fifth and the scale's ninth, slow swell
+function padChord(root, at, dur, song) {
+  const third = song.scale && song.scale.includes(3) ? 3 : 4;
+  for (const iv of [12, 19, 24 + third, 26]) {
+    for (const d of [0.997, 1.003]) {
+      const o = actx.createOscillator(); o.type = 'sawtooth'; o.frequency.setValueAtTime(midi(root + iv) * d, at);
+      const g = actx.createGain(); g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(0.022, at + dur * 0.35);
+      g.gain.setValueAtTime(0.022, at + dur * 0.8); g.gain.exponentialRampToValueAtTime(0.0001, at + dur + 0.3);
+      o.connect(g); g.connect(padBus); o.start(at); o.stop(at + dur + 0.35);
+    }
   }
 }
-const LEAD_CURVE = (() => { const n = 1024, c = new Float32Array(n); for (let i = 0; i < n; i++) { const x = i * 2 / n - 1; c[i] = Math.tanh(1.8 * x) / Math.tanh(1.8); } return c; })();
+// the singing lead guitar: plucked tone into its own amp, scoop into the note, vibrato that blooms on long notes
+function leadVoice(m, at, dur, vol, slideFrom) {
+  let lfo = null;
+  if (dur > 0.22) { lfo = actx.createOscillator(); lfo.frequency.value = 5.6; const lg = actx.createGain(); lg.gain.setValueAtTime(0, at); lg.gain.linearRampToValueAtTime(midi(m) * 0.014, at + dur * 0.7); lfo.connect(lg); lfo.start(at); lfo.stop(at + dur + 0.1); lfo = lg; }
+  const scoop = slideFrom ? midi(slideFrom) / midi(m) : 0.955;
+  string(m, at, dur, vol, leadBus, { ivs: [0], det: 1.002, f0: 4800, f1: 2600, fall: Math.min(0.4, dur), sus: 0.75, scoop, lfo, q: 1.4 });
+  string(m, at + 0.006, dur, vol * 0.6, leadBus, { ivs: [0], det: 0.997, f0: 4200, f1: 2400, fall: Math.min(0.4, dur), sus: 0.75, scoop, lfo, q: 1.2 });
+}
 // a diatonic third below, for harmony lines
 function harm(m, song) {
   const sc = song.scale, pc = ((m - song.root) % 12 + 12) % 12, i = sc.indexOf(pc);
@@ -587,17 +782,17 @@ function harm(m, song) {
 const ARP = [0, 7, 12, 14, 19, 14, 12, 7, 0, 7, 12, 14, 19, 21, 19, 14];
 const ARP_DARK = [0, 3, 7, 12, 15, 12, 7, 3, 0, 6, 12, 15, 18, 15, 12, 6];
 const SECTIONS = {
-  intro:   { riff: 'O...............', ring: 14, kick: 'x.........x.....', snare: '........x.......', hats: 8, arps: 0.1, crash: true },
-  verse:   { riff: 'X.xx.x..x.xx.o..', kick: 'follow', snare: 'back', hats: 8, arps: 0.06, lead: 'hook', crash: true },
-  chorus:  { riff: 'O.....O...O...xx', ring: 5, kick: 'gallop', snare: 'back', hats: 8, lead: 'melody', crash: true, fill: true },
-  chorus2: { riff: 'O.....O...O...xx', ring: 5, kick: 'gallop', snare: 'back', hats: 8, arps: 0.05, lead: 'harm', octave: 12, crash: true, fill: true },
+  intro:   { pad: true, riff: 'O...............', ring: 14, kick: 'x.........x.....', snare: '........x.......', hats: 8, arps: 0.1, crash: true },
+  verse:   { pad: true, riff: 'X.xx.x..x.xx.o..', kick: 'follow', snare: 'back', hats: 8, arps: 0.06, lead: 'hook', crash: true },
+  chorus:  { pad: true, riff: 'O.....O...O...xx', ring: 5, kick: 'gallop', snare: 'back', hats: 8, lead: 'melody', crash: true, fill: true },
+  chorus2: { pad: true, riff: 'O.....O...O...xx', ring: 5, kick: 'gallop', snare: 'back', hats: 8, arps: 0.05, lead: 'harm', octave: 12, crash: true, fill: true },
   poly:    { cell: 'X.xx.o.', kick: 'follow', snare: 'back', hats: 4, arps: 0.05, tap: true, crash: true },
-  break:   { riff: 'X..x..X.x..x.O..', ring: 3, kick: 'follow', snare: 'half', hats: 4, crash: true, fill: true },
+  break:   { pad: true, riff: 'X..x..X.x..x.O..', ring: 3, kick: 'follow', snare: 'half', hats: 4, crash: true, fill: true },
   bintro:  { riff: 'X.x.x.x.xxxxxxxx', kick: 'follow', snare: '............xxxx', hats: 8, arps: 0.08, crash: true },
   briff:   { riff: 'Xx.x.xx.x.xXo.x.', kick: 'double', snare: 'back', hats: 8, arps: 0.05, lead: 'hook', crash: true },
   bpoly:   { cell: 'Xx.o.', kick: 'double', snare: 'back', hats: 4, tap: true, crash: true },
-  bchorus: { riff: 'O.......O...O...', ring: 7, kick: 'double', snare: 'back', hats: 8, lead: 'melody', crash: true, fill: true },
-  bchorus2:{ riff: 'O.......O...O...', ring: 7, kick: 'double', snare: 'back', hats: 8, arps: 0.05, lead: 'harm', octave: 12, crash: true, fill: true },
+  bchorus: { pad: true, riff: 'O.......O...O...', ring: 7, kick: 'double', snare: 'back', hats: 8, lead: 'melody', crash: true, fill: true },
+  bchorus2:{ pad: true, riff: 'O.......O...O...', ring: 7, kick: 'double', snare: 'back', hats: 8, arps: 0.05, lead: 'harm', octave: 12, crash: true, fill: true },
 };
 const SONGS = {
   title: { bpm: 140, root: 35, prog: [0, 8, 10, 5], form: ['intro'], arp: ARP, vol: 0.6 },
@@ -644,23 +839,25 @@ function playStep(song, step, at, sd) {
   else if (sec.kick === 'gallop') { if (s16 % 4 !== 1) kick(at, s16 % 4 ? 0.75 : 1); }
   else if (sec.kick[s16] === 'x') kick(at, vol);
   const fillNow = sec.fill && bar === 3 && s16 >= 12;
-  if (fillNow) snare(at, 0.5 + (s16 - 12) * 0.15);
+  if (fillNow) { if (s16 < 14) snare(at, 0.5 + (s16 - 12) * 0.15); else tom(at, s16 === 14 ? 140 : 95, 0.9); if (s16 % 2) tom(at + sd * 0.5, s16 === 13 ? 180 : 110, 0.7); }
   else if (sec.snare === 'back') { if (s16 === 4 || s16 === 12) snare(at); }
   else if (sec.snare === 'half') { if (s16 === 8) snare(at); }
   else if (sec.snare[s16] === 'x') snare(at, s16 >= 12 ? 0.5 + (s16 - 12) * 0.15 : 0.8);
   if (sec.hats === 8 && s16 % 2 === 0) hat(at, false, s16 % 4 ? 0.7 : 1);
   else if (sec.hats === 4 && s16 % 4 === 0) hat(at, s16 === 8, 1);
   // tapped arpeggio and lead
-  if (sec.arps) lead(song.root + 24 + song.prog[bar] + song.arp[s16], at, sd * 0.9, sec.arps * vol, 'square');
+  if (sec.arps) clean(song.root + 24 + song.prog[bar] + song.arp[s16], at, sd * 3, sec.arps * 2.6 * vol);
+  if (sec.pad && s16 === 0) padChord(root, at, sd * 16, song);
   if (sec.lead) {
     const line = sec.lead === 'hook' ? song.hook : song.melody, up = sec.octave || 0;
     if (line) for (const n of line[bar]) if (n[0] === s16) {
       const len = sd * n[2] * 0.95;
-      leadVoice(n[1] + up - (sec.lead === 'hook' ? 0 : 0), at, len, sec.lead === 'hook' ? 0.2 : 0.24);
-      if (sec.lead === 'harm') leadVoice(harm(n[1] + up, song), at + 0.004, len, 0.15);
+      const prev = line[bar][line[bar].indexOf(n) - 1], slide = prev && n[2] >= 4 && Math.abs(prev[1] - n[1]) <= 2 ? prev[1] + up : 0;
+      leadVoice(n[1] + up, at, len, sec.lead === 'hook' ? 0.26 : 0.3, slide);
+      if (sec.lead === 'harm' || sec.lead === 'melody') leadVoice(harm(n[1] + up, song), at + 0.009, len, sec.lead === 'harm' ? 0.2 : 0.12, slide ? harm(slide, song) : 0);
     }
   }
-  if (sec.tap && bar >= 2) lead(song.root + 36 + song.prog[bar] + song.arp[(s16 * 3) % 16], at, sd * 0.85, 0.11, 'sawtooth');
+  if (sec.tap && bar >= 2) leadVoice(song.root + 36 + song.prog[bar] + song.arp[(s16 * 3) % 16], at, sd * 0.9, 0.13);
 }
 
 // == 05-state.js ==
@@ -782,6 +979,16 @@ function release(all) {
   sfx.release(N);
 }
 
+
+// all 36 slots filled: a moment of payoff. Sound, shockwave, flash, banner, and the ship's organ flares.
+let fullGlow = 0, fullShown = false;
+function fullGraftEvent() {
+  if (fullShown) return;
+  fullShown = true; fullGlow = 1.6;
+  sfx.fullGraft(); wave(player.x, player.y, 1.4, 0.9); flash = Math.max(flash, 0.18);
+  later(0.6, () => { wave(player.x, player.y, 0.9, 0.6); shake = Math.max(shake, 0.25); });
+  showToast('FULL GRAFT', '#ffcf7a');
+}
 // == 07-helpers.js ==
 // ---------- helpers ----------
 function addScore(n) {
@@ -1011,7 +1218,7 @@ function startBoss() {
 // == 11-stage-timeline.js ==
 // ---------- stage timeline ----------
 const TIMELINE = [
-  [1.0, () => showBanner('STAGE 1', 'THE SEED VAULT', '#e6f2ea', 2.6)],
+  [1.0, () => showBanner('STAGE 1', 'FIRST LIGHT', '#e6f2ea', 2.6)],
   [2.6, () => showToast(touchMode ? 'BRUSH PAST PINK SEEDS TO GRAFT THEM' : 'BRUSH PAST PINK SEEDS TO GRAFT THEM', '#ff8fbf')],
   [3, () => droneWave('left')],
   [6, () => droneWave('right')],
@@ -1039,7 +1246,7 @@ const TIMELINE = [
   [98, () => { husk(70); husk(290); sower(180, { ty: 110 }); }],
   [104, () => { needlerSquad(5); droneWave('center', 5); }],
   [109, () => { sower(100); sower(260); bloomLine(3); }],
-  [115, () => { showBanner('WARNING', 'SOMETHING IS GROWING IN THE VAULT', '#ff6b7e', 2.8); sfx.alarm(); }],
+  [115, () => { showBanner('WARNING', 'A HIVE SHIP IS DESCENDING', '#ff6b7e', 2.8); sfx.alarm(); }],
   [118, () => startBoss()],
 ];
 
@@ -1056,7 +1263,7 @@ function startGame() {
   score = 0; lives = MODE.lives; nextExtra = 150000; bestChain = 0; bestRelease = 0; bonus = 0;
   streak = 0; streakT = 0; stats = { grafts: 0, releases: 0, overgrowths: 0, bestStreak: 0 };
   Object.assign(player, { x: 180, y: H + 30, alive: true, inv: 2, respawn: 0, fireCd: 0, enter: 0.9 });
-  state = 'play'; btnPause.textContent = 'PAUSE';
+  state = 'play'; skyMood = 0; startLaunch(); btnPause.textContent = 'PAUSE';
 }
 function gameOver() { state = 'over'; stateT = 0; saveHi(); }
 function stageClear() { bonus = lives * 10000; addScore(bonus); state = 'clear'; stateT = 0; saveHi(); sfx.oneup(); }
@@ -1174,6 +1381,10 @@ function update(dt) {
   const vT = state === 'clear' ? 520 : state === 'play' ? (bossRef ? 115 : 175) : state === 'paused' ? 0 : 70;
   scrollV += (vT - scrollV) * Math.min(1, dt * 1.6);
   scroll += scrollV * dt;
+  // the sky turns from dawn to the hive's red light as the boss closes in, and back once it is beaten
+  const moodT = state === 'play' || state === 'paused' ? (bossRef ? 1 : clamp((stageT - 70) / 45, 0, 1)) : 0;
+  skyMood += (moodT - skyMood) * Math.min(1, dt * 0.5);
+  if (state === 'play') updateLaunch(dt); else if (state !== 'paused') launch = null;
   if (banner) { banner.t += dt; if (banner.t > banner.dur) banner = null; }
   if (toast) { toast.t += dt; if (toast.t > 2.8) toast = null; }
   shake = Math.max(0, shake - dt * 1.5); flash = Math.max(0, flash - dt);
@@ -1196,6 +1407,7 @@ function update(dt) {
 
 function updatePlayer(dt) {
   const p = player;
+  fullGlow = Math.max(0, fullGlow - dt); if (fullShown && graftCount() < 36) fullShown = false;
   focusing = !!(keys.focus || touchFocus || padFocus);
   shellK += ((focusing ? 0.74 : 1) - shellK) * Math.min(1, dt * 10);
   for (const ring of rings) for (const g of ring) if (g) {
@@ -1209,7 +1421,7 @@ function updatePlayer(dt) {
   }
   p.inv = Math.max(0, p.inv - dt); p.fireCd -= dt;
   if (state === 'clear') { if (stateT > 1.2) p.y -= (60 + stateT * 220) * dt; touchDX = touchDY = 0; return; }
-  if (p.enter > 0) { p.enter -= dt; p.y += (560 - p.y) * Math.min(1, dt * 5); touchDX = touchDY = 0; return; }
+  if (p.enter > 0) { p.enter -= dt; if (launch && launch.t < 3) launchMove(p, dt); else p.y += (560 - p.y) * Math.min(1, dt * 5); touchDX = touchDY = 0; return; }
   let mx = (keys.right ? 1 : 0) - (keys.left ? 1 : 0), my = (keys.down ? 1 : 0) - (keys.up ? 1 : 0);
   if (mx && my) { mx *= 0.7071; my *= 0.7071; }
   if (!mx && !my) { mx = padAx; my = padAy; }
@@ -1331,7 +1543,7 @@ function updateEnemyBullets(dt) {
     else if (b.grazed) {
       b.grazed = false;
       if (b.thorn) { bumpStreak(); addScore(5 * chainMult() * streakMult()); spark(b.x, b.y, 2, '#ff9a9a', 50); }
-      else if (addGraft(b.x, b.y)) { b.life = 0; bumpStreak(); stats.grafts++; addScore(10 * chainMult() * streakMult()); sfx.graft(graftCount()); }
+      else if (addGraft(b.x, b.y)) { b.life = 0; bumpStreak(); stats.grafts++; addScore(10 * chainMult() * streakMult()); sfx.graft(graftCount()); if (graftCount() === 36) fullGraftEvent(); }
       else if (!b.scored) { b.scored = true; bumpStreak(); addScore(10 * chainMult() * streakMult()); }
     }
   }
@@ -1348,143 +1560,376 @@ function updateParts(dt) {
 }
 
 // == 16-background.js ==
-// ---------- background: the living vault ----------
-// A seed bank that has grown into its own hull: flesh walls with ribs and glowing veins, seed pods, drifting spores
+// ---------- background: the opening sky ----------
+// Stage 1 is the first hour of the assault, high above a sea of clouds at dawn. With the GPU on, the cloud
+// sea is a shader (FS_SKY in 00b-post.js) and this file paints only what sits above it: the carrier you
+// launch from, distant hive ships, falling wrecks, flak, seed rain and speed streaks. Without the GPU the
+// same sky is painted here from cached cloud sprites.
 function hash(n) { n = (n ^ 61) ^ (n >>> 16); n = n + (n << 3); n = n ^ (n >>> 4); n = Math.imul(n, 0x27d4eb2d); n = n ^ (n >>> 15); return (n >>> 0) / 4294967296; }
-const SPORES = Array.from({ length: 46 }, (_, i) => ({ x: rand(0, W), y: rand(0, H), s: rand(0.6, 2.2), d: rand(0.2, 1), ph: rand(0, TAU), hue: Math.random() < 0.7 ? 0 : 1 }));
-const RUSH = Array.from({ length: 22 }, () => ({ x: rand(30, W - 30), y: rand(0, H), k: rand(1.6, 2.8), a: rand(0.05, 0.16) }));
-const ROOTS = Array.from({ length: 7 }, (_, i) => ({ side: i % 2, y: i * 260 + rand(0, 120), len: rand(50, 120), bend: rand(-40, 40) }));
-function wallX(side, wy) {
-  const k = side ? 2.1 : 0;
-  return 26 + 12 * Math.sin(wy * 0.011 + k) + 7 * Math.sin(wy * 0.027 + 1.3 + k) + 3.5 * Math.sin(wy * 0.071 + k * 2);
+let launch = null;           // { t, fired } while the carrier launch plays at the start of a run
+let skyMood = 0;             // 0 = dawn, 1 = the hive has arrived (alien red light)
+let shX = 0, shY = 0;        // this frame's screen shake, shared with the GPU sky
+const skyGL = () => !!(GL && GL.live && GL.sky);
+const RUSH = Array.from({ length: 24 }, () => ({ x: rand(10, W - 10), y: rand(0, H), k: rand(1.6, 2.8) }));
+const RAIN = Array.from({ length: 28 }, () => ({ x: rand(-60, W), y: rand(0, H), k: rand(1.3, 2.1), len: rand(18, 46) }));
+const HIVES = [{ x: 70, y: 0, s: 1.0 }, { x: 290, y: 700, s: 1.35 }, { x: 160, y: 1300, s: 0.8 }];
+const WRECKS = [{ x: 250, y: 200, k: 0.62, dx: -9 }, { x: 60, y: 900, k: 0.55, dx: 12 }];
+const LO = Array.from({ length: 16 }, (_, i) => ({ x: rand(-40, W + 40), y: i * 76 + rand(0, 40), s: rand(1.1, 1.8), v: i % 6 }));
+const HI = Array.from({ length: 9 }, (_, i) => ({ x: rand(-30, W + 30), y: i * 150 + rand(0, 60), s: rand(0.9, 1.4), v: (i + 3) % 6 }));
+let cloudSprites = null;
+// soft cloud puffs, lit from the upper left, drawn once into small canvases for the 2D fallback
+function makeClouds() {
+  cloudSprites = [];
+  try {
+    for (let v = 0; v < 6; v++) {
+      const c = document.createElement('canvas'); c.width = 160; c.height = 110;
+      const g = c.getContext && c.getContext('2d'); if (!g) { cloudSprites = []; return; }
+      for (let i = 0; i < 16; i++) {
+        const a = hash(v * 97 + i * 13) * TAU, r = hash(v * 31 + i * 7) * 34, bx = 80 + Math.cos(a) * r * 1.4, by = 55 + Math.sin(a) * r * 0.7, br = 16 + hash(v * 11 + i) * 22;
+        const rg = g.createRadialGradient(bx - br * 0.3, by - br * 0.35, 1, bx, by, br);
+        rg.addColorStop(0, 'rgba(150,158,176,0.9)'); rg.addColorStop(0.55, 'rgba(84,98,126,0.75)'); rg.addColorStop(1, 'rgba(40,56,84,0)');
+        g.fillStyle = rg; g.beginPath(); g.arc(bx, by, br, 0, TAU); g.fill();
+      }
+      cloudSprites.push(c);
+    }
+  } catch (e) { cloudSprites = []; }
+}
+function drawCloudLayer(list, k, span, alpha, stretch) {
+  if (!cloudSprites) makeClouds();
+  ctx.globalAlpha = alpha;
+  for (const c of list) {
+    const y = ((c.y + scroll * k) % span + span) % span - 120; if (y < -140 || y > H + 80) continue;
+    const w = 160 * c.s, h = 110 * c.s * stretch;
+    if (cloudSprites.length) ctx.drawImage(cloudSprites[c.v], c.x - w / 2, y - h / 2, w, h);
+    else { ctx.fillStyle = 'rgba(90,104,132,0.6)'; ctx.beginPath(); ctx.ellipse(c.x, y, w * 0.4, h * 0.3, 0, 0, TAU); ctx.fill(); }
+  }
+  ctx.globalAlpha = 1;
+}
+function drawSky2D() {
+  const g = ctx.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0, '#0d2034'); g.addColorStop(1, '#06111e');
+  ctx.fillStyle = g; ctx.fillRect(-20, -20, W + 40, H + 40);
+  drawCloudLayer(LO, 0.38, 1300, 0.85, 1);
+  drawCloudLayer(HI, 0.95, 1450, 0.3, 2.2);
+  if (skyMood > 0.02) { ctx.fillStyle = 'rgba(120,20,70,' + (0.2 * skyMood).toFixed(3) + ')'; ctx.fillRect(-20, -20, W + 40, H + 40); }
+}
+// a hive ship far below: a ridged organic hull with pink lights along its spine and trailing tendrils
+function drawHive(x, y, s, a) {
+  ctx.save(); ctx.translate(x, y); ctx.scale(s, s); ctx.globalAlpha = a;
+  ctx.strokeStyle = 'rgba(70,20,50,0.7)'; ctx.lineWidth = 3;
+  for (let i = -2; i <= 2; i++) { ctx.beginPath(); ctx.moveTo(i * 9, 40); ctx.bezierCurveTo(i * 12 + Math.sin(t + i) * 8, 80, i * 6 - Math.sin(t * 0.8 + i) * 10, 110, i * 10, 140); ctx.stroke(); }
+  ctx.fillStyle = '#24101e'; ctx.beginPath(); ctx.moveTo(0, -70); ctx.bezierCurveTo(46, -50, 40, 30, 0, 52); ctx.bezierCurveTo(-40, 30, -46, -50, 0, -70); ctx.fill();
+  ctx.strokeStyle = 'rgba(0,0,0,0.45)'; ctx.lineWidth = 2;
+  for (let i = -3; i <= 3; i++) { ctx.beginPath(); ctx.moveTo(-34 + Math.abs(i) * 3, i * 14); ctx.quadraticCurveTo(0, i * 14 + 8, 34 - Math.abs(i) * 3, i * 14); ctx.stroke(); }
+  ctx.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < 6; i++) {
+    const on = 0.5 + 0.5 * Math.sin(t * 2.4 - i * 0.7), yy = -50 + i * 18;
+    const rg = ctx.createRadialGradient(0, yy, 0, 0, yy, 9);
+    rg.addColorStop(0, 'rgba(255,110,190,' + (0.35 + 0.45 * on).toFixed(2) + ')'); rg.addColorStop(1, 'rgba(255,60,150,0)');
+    ctx.fillStyle = rg; ctx.fillRect(-9, yy - 9, 18, 18);
+  }
+  ctx.globalCompositeOperation = 'source-over'; ctx.restore();
+}
+// a burning ship falling behind, its smoke streaming back up the screen
+function drawWreck(w) {
+  const span = 1500, y = ((w.y + scroll * w.k) % span + span) % span - 200, x = w.x + (y / H) * w.dx;
+  if (y < -60 || y > H + 220) return;
+  for (let i = 12; i >= 1; i--) {
+    const r = 3 + i * 1.6, a = 0.24 * (1 - i / 13);
+    ctx.fillStyle = 'rgba(52,50,58,' + a.toFixed(3) + ')';
+    ctx.beginPath(); ctx.arc(x - (w.dx * i) / 12 + Math.sin(t * 1.3 + i) * 2, y - i * 13, r, 0, TAU); ctx.fill();
+  }
+  ctx.globalCompositeOperation = 'lighter';
+  const f = 0.7 + 0.3 * Math.sin(t * 23 + w.x);
+  const rg = ctx.createRadialGradient(x, y, 0, x, y, 9 * f);
+  rg.addColorStop(0, 'rgba(255,230,170,0.9)'); rg.addColorStop(0.4, 'rgba(255,120,40,0.55)'); rg.addColorStop(1, 'rgba(255,60,20,0)');
+  ctx.fillStyle = rg; ctx.fillRect(x - 10, y - 10, 20, 20);
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.fillStyle = '#15171c'; ctx.beginPath(); ctx.moveTo(x, y + 6); ctx.lineTo(x + 5, y - 2); ctx.lineTo(x - 5, y - 2); ctx.fill();
 }
 function drawBackground() {
-  const g = ctx.createLinearGradient(0, 0, 0, H);
-  g.addColorStop(0, '#020a09'); g.addColorStop(0.55, '#04140f'); g.addColorStop(1, '#081d16');
-  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
-  // deep membrane: a slow scrolling cell lattice
-  const cy0 = (scroll * 0.12) % 52;
-  ctx.strokeStyle = 'rgba(120,220,170,0.045)'; ctx.lineWidth = 1; ctx.beginPath();
-  for (let row = -1; row < H / 26 + 2; row++) {
-    const yy = row * 26 + cy0 - 52, off = (row & 1) ? 15 : 0;
-    for (let x = -30 + off; x < W + 30; x += 30) { ctx.moveTo(x - 8.5, yy); ctx.lineTo(x - 4.3, yy - 7.4); ctx.lineTo(x + 4.3, yy - 7.4); ctx.lineTo(x + 8.5, yy); }
+  if (skyGL()) { ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cvs.width, cvs.height); ctx.restore(); }
+  else drawSky2D();
+  const m = skyMood;
+  // hive ships, far below and slowly overtaken
+  for (const h of HIVES) {
+    const y = ((h.y + scroll * 0.2) % 1800 + 1800) % 1800 - 220;
+    if (y > -180 && y < H + 180) drawHive(h.x + Math.sin(t * 0.2 + h.y) * 10, y, h.s * 0.7, 0.35 + 0.35 * m);
   }
-  ctx.stroke();
-  // bioluminescent haze
-  for (let i = 0; i < 3; i++) {
-    const ny = ((i * 260 + scroll * 0.08) % (H + 300)) - 150, nx = [90, 270, 180][i];
-    const ng = ctx.createRadialGradient(nx, ny, 10, nx, ny, 170);
-    ng.addColorStop(0, ['rgba(40,160,110,0.14)', 'rgba(30,110,120,0.12)', 'rgba(150,60,110,0.08)'][i]); ng.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.fillStyle = ng; ctx.fillRect(nx - 170, ny - 170, 340, 340);
-  }
-  // drifting spores
+  // flak far below: brief orange pops
   ctx.globalCompositeOperation = 'lighter';
-  for (const s of SPORES) {
-    const y = (s.y + scroll * (0.3 + s.d * 0.9)) % (H + 10) - 5, x = s.x + Math.sin(t * 0.7 + s.ph) * 6 * s.d;
-    ctx.fillStyle = s.hue ? 'rgba(255,170,210,' + (0.18 + 0.2 * s.d).toFixed(2) + ')' : 'rgba(170,255,210,' + (0.15 + 0.25 * s.d).toFixed(2) + ')';
-    ctx.beginPath(); ctx.arc(x, y, s.s, 0, TAU); ctx.fill();
+  for (let i = 0; i < 5; i++) {
+    const ft = t * 3 + i * 0.37, slot = Math.floor(ft), ph = ft - slot;
+    if (hash(slot * 7 + i) < 0.55) continue;
+    const fx = 20 + hash(slot * 13 + i) * (W - 40), fy = hash(slot * 17 + i) * H + ph * 18, r = 2 + ph * 7;
+    ctx.fillStyle = 'rgba(255,170,90,' + (0.5 * (1 - ph)).toFixed(3) + ')';
+    ctx.beginPath(); ctx.arc(fx, fy, r, 0, TAU); ctx.fill();
   }
-  // rush streaks: thin fluid lines that stretch with speed
+  ctx.globalCompositeOperation = 'source-over';
+  for (const w of WRECKS) drawWreck(w);
+  // seed rain: the hive seeding the world below, thicker as it closes in
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.lineWidth = 1.2; ctx.beginPath();
+  for (const r of RAIN) {
+    const y = ((r.y + scroll * r.k + t * 60) % (H + 80)) - 40, x = r.x + y * 0.18;
+    ctx.moveTo(x, y); ctx.lineTo(x - r.len * 0.18, y - r.len);
+  }
+  ctx.strokeStyle = 'rgba(255,120,190,' + (0.07 + 0.2 * m).toFixed(3) + ')'; ctx.stroke();
+  // rush streaks that stretch with speed
   const sl = clamp((scrollV - 60) / 140, 0, 2.5);
   if (sl > 0.05) {
     ctx.lineWidth = 1; ctx.beginPath();
     for (const r of RUSH) { const y = (r.y + scroll * r.k) % (H + 60) - 30; ctx.moveTo(r.x, y); ctx.lineTo(r.x, y - 10 - 26 * sl * r.k); }
-    ctx.strokeStyle = 'rgba(150,255,210,' + (0.1 * Math.min(1.6, sl)).toFixed(3) + ')'; ctx.stroke();
+    ctx.strokeStyle = 'rgba(200,230,255,' + (0.09 * Math.min(1.6, sl)).toFixed(3) + ')'; ctx.stroke();
   }
   ctx.globalCompositeOperation = 'source-over';
-  // hanging roots between the walls
-  for (const r of ROOTS) {
-    const y = ((r.y + scroll * 1.15) % 1820) - 120, x0 = r.side ? W - 30 : 30;
-    if (y < -150 || y > H + 20) continue;
-    ctx.strokeStyle = 'rgba(70,90,70,0.5)'; ctx.lineWidth = 3;
-    ctx.beginPath(); ctx.moveTo(x0, y); ctx.quadraticCurveTo(x0 + (r.side ? -1 : 1) * r.len * 0.6, y + r.bend, x0 + (r.side ? -1 : 1) * r.len, y + 40 + Math.sin(t + r.y) * 4); ctx.stroke();
-    ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(120,255,190,0.18)'; ctx.stroke();
-  }
-  // flesh walls
-  for (const side of [0, 1]) {
-    const pts = [];
-    for (let y = -16; y <= H + 16; y += 8) { const wx = wallX(side, y - scroll); pts.push([side ? W - wx : wx, y, wx]); }
-    const wg = ctx.createLinearGradient(side ? W : 0, 0, side ? W - 46 : 46, 0);
-    wg.addColorStop(0, '#0d1c16'); wg.addColorStop(0.6, '#1b2e25'); wg.addColorStop(1, '#2b3d31');
-    ctx.fillStyle = wg; ctx.beginPath(); ctx.moveTo(side ? W : 0, -16);
-    for (const p of pts) ctx.lineTo(p[0], p[1]);
-    ctx.lineTo(side ? W : 0, H + 16); ctx.closePath(); ctx.fill();
-    // ribs
-    ctx.strokeStyle = 'rgba(0,0,0,0.32)'; ctx.lineWidth = 2; ctx.beginPath();
-    const r0 = ((scroll % 34) + 34) % 34;
-    for (let y = r0 - 34; y < H + 34; y += 34) { const wx = wallX(side, y - scroll); const ex = side ? W - wx : wx; ctx.moveTo(side ? W : 0, y - 6); ctx.quadraticCurveTo((side ? W : 0) + (ex - (side ? W : 0)) * 0.6, y + 5, ex, y); }
-    ctx.stroke();
-    // membrane edge
-    ctx.strokeStyle = 'rgba(214,230,200,0.22)'; ctx.lineWidth = 1.5; ctx.beginPath();
-    pts.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.stroke();
-    // glowing veins
-    ctx.globalCompositeOperation = 'lighter';
-    const pulse = 0.45 + 0.3 * Math.sin(t * 2.2 + side);
-    ctx.strokeStyle = 'rgba(90,255,190,' + (0.16 * pulse + 0.08).toFixed(3) + ')'; ctx.lineWidth = 1.2; ctx.beginPath();
-    pts.forEach((p, i) => { const vx = side ? W - p[2] * 0.55 : p[2] * 0.55; const wob = Math.sin((p[1] - scroll) * 0.05 + side) * 3; i ? ctx.lineTo(vx + wob, p[1]) : ctx.moveTo(vx + wob, p[1]); });
-    ctx.stroke();
-    ctx.globalCompositeOperation = 'source-over';
-    // seed pods in the wall
-    const pod0 = ((scroll % 150) + 150) % 150;
-    for (let y = pod0 - 150; y < H + 150; y += 150) {
-      const wy = y - scroll, id = Math.floor(-wy / 150) * 2 + side;
-      if (hash(id + 7) < 0.45) continue;
-      const wx = wallX(side, wy), px = side ? W - wx * 0.5 : wx * 0.5;
-      ctx.fillStyle = '#0a1410'; ctx.beginPath(); ctx.ellipse(px, y, 6, 10, 0, 0, TAU); ctx.fill();
-      const on = 0.5 + 0.5 * Math.sin(t * 2 + id);
-      const pg = ctx.createRadialGradient(px, y, 0, px, y, 9);
-      pg.addColorStop(0, 'rgba(255,200,110,' + (0.5 + 0.4 * on).toFixed(2) + ')'); pg.addColorStop(1, 'rgba(255,140,60,0)');
-      ctx.fillStyle = pg; ctx.beginPath(); ctx.ellipse(px, y, 4, 7, 0, 0, TAU); ctx.fill();
-      ctx.strokeStyle = 'rgba(214,230,200,0.25)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.ellipse(px, y, 6, 10, 0, 0, TAU); ctx.stroke();
-    }
-  }
+  if (launch) drawLaunch();
 }
 
+// ---------- the carrier launch ----------
+// The run opens on the deck of a flying carrier. The ship sits on the catapult while it spools, the shuttle
+// throws it off the bow, two wingmen follow, and the carrier drops away into the clouds.
+const LAUNCH_FIRE = 1.15;
+function startLaunch() {
+  launch = { t: 0, fired: false };
+  Object.assign(player, { x: 180, y: 560, inv: 0, enter: 2.5 });
+  scrollV = 140;
+  sfx.spool();
+}
+function updateLaunch(dt) {
+  if (!launch) return;
+  launch.t += dt;
+  if (!launch.fired && launch.t >= LAUNCH_FIRE) {
+    launch.fired = true; sfx.launch();
+    shake = Math.max(shake, 0.45); flash = Math.max(flash, 0.12); scrollV = 560;
+    wave(player.x, player.y, 0.9, 0.6);
+    for (let i = 0; i < 18; i++) parts.push({ x: 180 + rand(-10, 10), y: 575 + rand(0, 30), vx: rand(-60, 60), vy: rand(40, 160), life: rand(0.3, 0.8), max: 0.8, size: rand(2, 4), kind: 'spark', color: '#cfe6ff' });
+  }
+  if (launch.t > 7) launch = null;
+}
+// where the ship is during the launch (called from updatePlayer while it is entering)
+function launchMove(p, dt) {
+  const L = launch.t;
+  p.x = 180;
+  if (L < LAUNCH_FIRE) p.y = 560 + Math.sin(L * 40) * 0.4 * (L / LAUNCH_FIRE);
+  else if (L < LAUNCH_FIRE + 0.42) { const u = (L - LAUNCH_FIRE) / 0.42; p.y = 560 - 270 * u * u; }
+  else p.y += (540 - p.y) * Math.min(1, dt * 2.6);
+}
+function carrierPose() {
+  const L = launch.t;
+  if (L < LAUNCH_FIRE) return { y: 560, s: 1, a: 1 };
+  const u = L - LAUNCH_FIRE;
+  return { y: 560 + 40 * u + 120 * u * u, s: Math.max(0.55, 1 - 0.1 * u), a: Math.max(0, 1 - u * 0.12) };
+}
+function drawLaunch() {
+  const L = launch.t, c = carrierPose();
+  if (c.y - 270 * c.s < H + 40) drawCarrier(180, c.y, c.s, c.a, L);
+  // wingmen off the side catapults
+  for (const [side, t0] of [[-1, 1.5], [1, 1.78]]) {
+    const u = L - t0, s = c.s, x0 = 180 + side * 40 * s;
+    let y = c.y + 70 * s, x = x0;
+    if (u > 0) { y = c.y + 70 * s - 520 * u * u - 80 * u; x = x0 + side * 30 * u; }
+    if (y < -40 || y > H + 40) continue;
+    drawWingman(x, y, u > 0 ? 1 : s, u > 0);
+  }
+}
+function drawWingman(x, y, s, burn) {
+  ctx.save(); ctx.translate(x, y); ctx.scale(s * 0.62, s * 0.62);
+  if (burn) {
+    ctx.globalCompositeOperation = 'lighter';
+    const fl = ctx.createLinearGradient(0, 8, 0, 44); fl.addColorStop(0, 'rgba(140,210,255,0.9)'); fl.addColorStop(1, 'rgba(60,120,255,0)');
+    ctx.fillStyle = fl; ctx.beginPath(); ctx.moveTo(-4, 8); ctx.lineTo(4, 8); ctx.lineTo(0, 44 + Math.random() * 8); ctx.fill();
+    ctx.globalCompositeOperation = 'source-over';
+  }
+  ctx.fillStyle = '#5a6672'; ctx.beginPath(); ctx.moveTo(0, -20); ctx.lineTo(16, 10); ctx.lineTo(5, 8); ctx.lineTo(0, 12); ctx.lineTo(-5, 8); ctx.lineTo(-16, 10); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#9fd8ff'; ctx.beginPath(); ctx.ellipse(0, -6, 2.5, 5, 0, 0, TAU); ctx.fill();
+  ctx.restore();
+}
+// the carrier, top down: an armoured flight deck held up by four lift fans, an island tower to starboard,
+// one catapult on the centreline and two for wingmen, and a fire burning aft where it has already been hit
+const HULL = [[0, -264], [22, -252], [46, -204], [60, -124], [66, -24], [66, 200], [60, 310], [-60, 310], [-66, 200], [-66, -24], [-60, -124], [-46, -204], [-22, -252]];
+function hullPath(k, ox, oy) { ctx.beginPath(); HULL.forEach((p, i) => i ? ctx.lineTo(p[0] * k + ox, p[1] * k + oy) : ctx.moveTo(p[0] * k + ox, p[1] * k + oy)); ctx.closePath(); }
+function drawCarrier(cx, cy, s, a, L) {
+  ctx.save(); ctx.translate(cx, cy); ctx.scale(s, s); ctx.globalAlpha = a;
+  const fans = [[-1, -96], [1, -96], [-1, 150], [1, 150]];
+  // shadow on the clouds
+  ctx.fillStyle = 'rgba(0,4,12,0.32)'; hullPath(1.02, 26, 34); ctx.fill();
+  for (const [fx, fy] of fans) { ctx.beginPath(); ctx.arc(fx * 100 + 26, fy + 34, 38, 0, TAU); ctx.fill(); }
+  // lift fan pods on pylons
+  for (const [fx, fy] of fans) {
+    const px = fx * 100;
+    ctx.fillStyle = '#2a3038'; ctx.fillRect(fx > 0 ? 60 : -100, fy - 9, 40, 18);
+    const rg = ctx.createRadialGradient(px - 10, fy - 12, 4, px, fy, 38);
+    rg.addColorStop(0, '#59626e'); rg.addColorStop(1, '#22272f');
+    ctx.fillStyle = rg; ctx.beginPath(); ctx.arc(px, fy, 37, 0, TAU); ctx.fill();
+    ctx.fillStyle = '#0b0f15'; ctx.beginPath(); ctx.arc(px, fy, 29, 0, TAU); ctx.fill();
+    ctx.globalCompositeOperation = 'lighter';
+    const tg = ctx.createRadialGradient(px, fy, 0, px, fy, 28);
+    tg.addColorStop(0, 'rgba(120,200,255,0.55)'); tg.addColorStop(0.5, 'rgba(40,110,220,0.22)'); tg.addColorStop(1, 'rgba(20,60,160,0)');
+    ctx.fillStyle = tg; ctx.beginPath(); ctx.arc(px, fy, 28, 0, TAU); ctx.fill();
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.strokeStyle = 'rgba(150,170,190,0.28)'; ctx.lineWidth = 3;
+    const sp = t * 22 * fx;
+    for (let b = 0; b < 5; b++) { const ang = sp + b * TAU / 5; ctx.beginPath(); ctx.moveTo(px + Math.cos(ang) * 6, fy + Math.sin(ang) * 6); ctx.lineTo(px + Math.cos(ang + 0.3) * 27, fy + Math.sin(ang + 0.3) * 27); ctx.stroke(); }
+    ctx.fillStyle = '#3a424c'; ctx.beginPath(); ctx.arc(px, fy, 6, 0, TAU); ctx.fill();
+    ctx.strokeStyle = 'rgba(200,215,230,0.35)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(px, fy, 37, Math.PI * 1.05, Math.PI * 1.7); ctx.stroke();
+  }
+  // hull and deck
+  const hg = ctx.createLinearGradient(-66, 0, 66, 0);
+  hg.addColorStop(0, '#2c333c'); hg.addColorStop(0.5, '#4a535e'); hg.addColorStop(1, '#262c34');
+  ctx.fillStyle = hg; hullPath(1, 0, 0); ctx.fill();
+  ctx.strokeStyle = 'rgba(210,225,240,0.3)'; ctx.lineWidth = 1.2; ctx.stroke();
+  ctx.fillStyle = '#1b2026'; hullPath(0.9, 0, 6); ctx.fill();
+  // panel seams and elevators
+  ctx.strokeStyle = 'rgba(255,255,255,0.06)'; ctx.lineWidth = 1; ctx.beginPath();
+  for (let y = -200; y < 300; y += 40) { ctx.moveTo(-54, y); ctx.lineTo(54, y); }
+  ctx.stroke();
+  ctx.strokeStyle = 'rgba(255,220,120,0.35)'; ctx.strokeRect(-54, 96, 26, 30); ctx.strokeRect(28, 160, 26, 30);
+  // catapult tracks: wingmen at the sides, ours on the centreline with lights chasing toward the bow
+  for (const x of [-40, 40]) { ctx.fillStyle = '#0d1014'; ctx.fillRect(x - 2.5, -150, 5, 240); ctx.fillStyle = 'rgba(255,200,90,0.45)'; ctx.fillRect(x - 0.5, -150, 1, 240); }
+  ctx.fillStyle = '#0a0d11'; ctx.fillRect(-4, -236, 8, 268);
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.fillStyle = 'rgba(90,220,255,0.55)'; ctx.fillRect(-0.8, -236, 1.6, 268);
+  const pre = L < LAUNCH_FIRE, chase = pre ? (L * 5) % 1 : 0, lk = pre ? 0.25 + 0.75 * (L / LAUNCH_FIRE) : 0.12;
+  ctx.fillStyle = 'rgba(120,235,255,' + lk.toFixed(2) + ')';
+  for (let i = 0; i < 12; i++) { const yy = 24 - i * 22 - chase * 22; ctx.fillRect(-6, yy, 2.5, 3); ctx.fillRect(3.5, yy, 2.5, 3); }
+  // the shuttle: under the ship until it fires, then parked at the bow
+  const shy = pre ? 0 : -232;
+  const sg = ctx.createRadialGradient(0, shy, 0, 0, shy, 14);
+  sg.addColorStop(0, 'rgba(160,240,255,0.9)'); sg.addColorStop(1, 'rgba(60,160,255,0)');
+  ctx.fillStyle = sg; ctx.fillRect(-14, shy - 14, 28, 28);
+  // deck edge lights
+  for (let y = -190; y < 300; y += 26) {
+    ctx.fillStyle = ((Math.floor(t * 4) + y / 26) & 1) ? 'rgba(255,190,90,0.85)' : 'rgba(255,190,90,0.3)';
+    ctx.fillRect(-58, y, 2, 2); ctx.fillRect(56, y, 2, 2);
+  }
+  ctx.fillStyle = 'rgba(120,255,160,0.8)'; ctx.fillRect(-1.5, -258, 3, 3);
+  ctx.globalCompositeOperation = 'source-over';
+  // centreline and bow number
+  ctx.strokeStyle = 'rgba(235,240,245,0.4)'; ctx.lineWidth = 1.5; ctx.setLineDash([10, 10]);
+  ctx.beginPath(); ctx.moveTo(0, 60); ctx.lineTo(0, 290); ctx.stroke(); ctx.setLineDash([]);
+  ctx.fillStyle = 'rgba(235,240,245,0.38)'; ctx.font = '700 20px "IBM Plex Mono", monospace'; ctx.textAlign = 'center';
+  ctx.fillText('07', 0, -170);
+  // island tower to starboard, with a turning radar bar and its shadow on the deck
+  ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fillRect(46, -36, 18, 74);
+  const ig = ctx.createLinearGradient(38, 0, 62, 0); ig.addColorStop(0, '#5a6470'); ig.addColorStop(1, '#2c333c');
+  ctx.fillStyle = ig; ctx.fillRect(38, -60, 22, 80);
+  ctx.fillStyle = '#7fd4ff'; ctx.fillRect(40, -56, 18, 4);
+  ctx.save(); ctx.translate(49, -22); ctx.rotate(t * 3); ctx.fillStyle = '#c8d2dc'; ctx.fillRect(-10, -1.5, 20, 3); ctx.restore();
+  ctx.fillStyle = Math.sin(t * 5) > 0 ? 'rgba(255,80,80,0.9)' : 'rgba(255,80,80,0.25)'; ctx.fillRect(48, 14, 3, 3);
+  // battle damage: scorch and a fire aft, its smoke torn back by the wind
+  ctx.fillStyle = 'rgba(5,5,6,0.6)'; ctx.beginPath(); ctx.ellipse(-30, 216, 18, 12, 0.4, 0, TAU); ctx.fill();
+  for (let i = 0; i < 9; i++) {
+    const k = (t * 1.6 + i / 9) % 1;
+    ctx.fillStyle = 'rgba(40,40,46,' + (0.4 * (1 - k)).toFixed(3) + ')';
+    ctx.beginPath(); ctx.arc(-30 + Math.sin(i * 3 + t) * 4 + k * 10, 214 + k * 90, 4 + k * 16, 0, TAU); ctx.fill();
+  }
+  ctx.globalCompositeOperation = 'lighter';
+  const fr = 0.7 + 0.3 * Math.sin(t * 19);
+  const fg = ctx.createRadialGradient(-30, 214, 0, -30, 214, 12 * fr);
+  fg.addColorStop(0, 'rgba(255,230,160,0.9)'); fg.addColorStop(0.5, 'rgba(255,110,40,0.5)'); fg.addColorStop(1, 'rgba(255,60,20,0)');
+  ctx.fillStyle = fg; ctx.fillRect(-44, 200, 28, 28);
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.restore();
+}
 // == 17-draw-ship.js ==
 // ---------- drawing: ship, core and shell ----------
 let FL = false;
 const fc = (c) => FL ? '#ffffff' : c;
+// The GRAFT fighter: a sleek interceptor whose plating has been torn open by a grafted alien organ.
+// The organ wraps the core (drawn on top by drawCore), beats like a heart and sends glowing veins into the hull.
+// The more of the shell is grafted, the brighter the veins burn; a full graft makes the whole organ flare.
 function drawShip(x, y, s) {
   ctx.save(); ctx.translate(x, y); if (s) ctx.scale(s, s);
-  // bioluminescent thrust sac
+  const fill = (typeof graftCount === 'function' && state !== 'title') ? graftCount() / 36 : 0.35;
+  const hot = Math.min(1, fill + fullGlow * 0.6);
+  const beatRate = 1.6 + hot * 1.6 + fullGlow;
+  const ph = (t * beatRate) % 1, beat = Math.exp(-Math.pow((ph - 0.08) / 0.05, 2)) + 0.6 * Math.exp(-Math.pow((ph - 0.26) / 0.05, 2));
+  // plasma engines
   ctx.globalCompositeOperation = 'lighter';
-  const fl = 8 + Math.sin(t * 30) * 2 + Math.random() * 2;
-  const eg = ctx.createRadialGradient(0, 12, 0, 0, 13, fl);
-  eg.addColorStop(0, 'rgba(170,255,215,0.95)'); eg.addColorStop(0.5, 'rgba(60,220,160,0.5)'); eg.addColorStop(1, 'rgba(40,160,120,0)');
-  ctx.fillStyle = eg; ctx.beginPath(); ctx.ellipse(0, 13 + fl * 0.3, 4, fl, 0, 0, TAU); ctx.fill();
+  for (const ex of [-4, 4]) {
+    const fl = 9 + Math.sin(t * 40 + ex) * 1.5 + Math.random() * 2;
+    const eg = ctx.createLinearGradient(0, 13, 0, 13 + fl);
+    eg.addColorStop(0, 'rgba(220,250,255,0.95)'); eg.addColorStop(0.35, 'rgba(90,200,255,0.75)'); eg.addColorStop(1, 'rgba(40,90,255,0)');
+    ctx.fillStyle = eg; ctx.beginPath(); ctx.moveTo(ex - 1.8, 13); ctx.lineTo(ex + 1.8, 13); ctx.lineTo(ex, 13 + fl); ctx.closePath(); ctx.fill();
+  }
   ctx.globalCompositeOperation = 'source-over';
-  // membrane wings with vein ribs, flexing
-  const flex = 1 + Math.sin(t * 6) * 0.06;
+  // swept wings with angled tips
   for (const sd of [-1, 1]) {
     ctx.save(); ctx.scale(sd, 1);
-    ctx.fillStyle = 'rgba(80,190,150,0.35)';
-    ctx.beginPath(); ctx.moveTo(3, -3); ctx.quadraticCurveTo(15 * flex, -2, 15 * flex, 9); ctx.quadraticCurveTo(9, 7, 3, 9); ctx.closePath(); ctx.fill();
-    ctx.strokeStyle = 'rgba(190,255,220,0.55)'; ctx.lineWidth = 0.8;
-    ctx.beginPath(); ctx.moveTo(3, -1); ctx.lineTo(14 * flex, 7); ctx.moveTo(3, 3); ctx.lineTo(10 * flex, 8); ctx.moveTo(3, -2); ctx.quadraticCurveTo(15 * flex, -2, 15 * flex, 9); ctx.stroke();
-    ctx.fillStyle = '#ffcf7a'; ctx.beginPath(); ctx.arc(14.5 * flex, 8.5, 1.3, 0, TAU); ctx.fill();
+    const wg = ctx.createLinearGradient(4, 0, 17, 8);
+    wg.addColorStop(0, '#7d8a9a'); wg.addColorStop(1, '#3b4552');
+    ctx.fillStyle = wg; ctx.beginPath(); ctx.moveTo(4.2, -2); ctx.lineTo(17, 6.5); ctx.lineTo(16.2, 10); ctx.lineTo(6, 8.5); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = 'rgba(230,240,250,0.55)'; ctx.lineWidth = 0.7; ctx.beginPath(); ctx.moveTo(4.2, -2); ctx.lineTo(17, 6.5); ctx.stroke();
+    ctx.strokeStyle = 'rgba(10,16,22,0.6)'; ctx.beginPath(); ctx.moveTo(8, 2.5); ctx.lineTo(9, 8.8); ctx.stroke();
+    // canards
+    ctx.fillStyle = '#9aa7b6'; ctx.beginPath(); ctx.moveTo(2.8, -10); ctx.lineTo(7, -6.5); ctx.lineTo(3.4, -5.5); ctx.closePath(); ctx.fill();
+    // wingtip running light
+    const blink = Math.floor(t * 2.5 + (sd > 0 ? 0.5 : 0)) % 2 === 0;
+    ctx.fillStyle = blink ? '#8ff6ff' : '#2c6f7a'; ctx.fillRect(15.6, 6.6, 1.4, 1.4);
     ctx.restore();
   }
-  // chitin carapace in three plates
+  // engine nacelles
+  ctx.fillStyle = '#4a5562';
+  for (const ex of [-4, 4]) { ctx.beginPath(); ctx.moveTo(ex - 2.4, 6); ctx.lineTo(ex + 2.4, 6); ctx.lineTo(ex + 2, 13.5); ctx.lineTo(ex - 2, 13.5); ctx.closePath(); ctx.fill(); }
+  ctx.fillStyle = '#9fe8ff'; for (const ex of [-4, 4]) ctx.fillRect(ex - 1.6, 12.6, 3.2, 1);
+  // fuselage
   const hg = ctx.createLinearGradient(-6, 0, 6, 0);
-  hg.addColorStop(0, '#7f9688'); hg.addColorStop(0.45, '#f1ead6'); hg.addColorStop(1, '#748a7e');
+  hg.addColorStop(0, '#46525f'); hg.addColorStop(0.42, '#e8eef4'); hg.addColorStop(0.6, '#c6d0da'); hg.addColorStop(1, '#3e4955');
   ctx.fillStyle = hg;
-  ctx.beginPath(); ctx.ellipse(0, -8, 3.6, 7, 0, 0, TAU); ctx.fill();
-  ctx.beginPath(); ctx.ellipse(0, 1, 5.4, 6, 0, 0, TAU); ctx.fill();
-  ctx.beginPath(); ctx.ellipse(0, 8.5, 4, 4, 0, 0, TAU); ctx.fill();
-  ctx.strokeStyle = 'rgba(20,40,32,0.7)'; ctx.lineWidth = 1;
-  ctx.beginPath(); ctx.moveTo(-3.4, -3); ctx.quadraticCurveTo(0, -1.5, 3.4, -3); ctx.moveTo(-3.6, 5.5); ctx.quadraticCurveTo(0, 7, 3.6, 5.5); ctx.stroke();
-  // front prongs
-  ctx.fillStyle = '#d8d0b8';
-  ctx.beginPath(); ctx.moveTo(-2, -13); ctx.lineTo(-1, -18); ctx.lineTo(-0.3, -13); ctx.fill();
-  ctx.beginPath(); ctx.moveTo(2, -13); ctx.lineTo(1, -18); ctx.lineTo(0.3, -13); ctx.fill();
-  // glowing veins
+  ctx.beginPath(); ctx.moveTo(0, -21); ctx.lineTo(2.8, -12); ctx.lineTo(4.6, -2); ctx.lineTo(6, 8); ctx.lineTo(3.4, 13); ctx.lineTo(-3.4, 13); ctx.lineTo(-6, 8); ctx.lineTo(-4.6, -2); ctx.lineTo(-2.8, -12); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = 'rgba(12,18,24,0.55)'; ctx.lineWidth = 0.6;
+  ctx.beginPath(); ctx.moveTo(-3.6, -6); ctx.lineTo(3.6, -6); ctx.moveTo(-5.6, 9); ctx.lineTo(5.6, 9); ctx.moveTo(0, -18); ctx.lineTo(0, -14); ctx.stroke();
+  // canopy
+  const cg = ctx.createLinearGradient(0, -15, 0, -8);
+  cg.addColorStop(0, '#0d2633'); cg.addColorStop(1, '#16495c');
+  ctx.fillStyle = cg; ctx.beginPath(); ctx.ellipse(0, -11.5, 1.9, 4, 0, 0, TAU); ctx.fill();
+  ctx.fillStyle = 'rgba(160,240,255,0.8)'; ctx.fillRect(-0.9, -14, 0.8, 2.2);
+  // torn plating around the organ
+  ctx.fillStyle = '#151b21';
+  ctx.beginPath();
+  const tear = [[-5.6, 1], [-4.2, -3.6], [-2.2, -2.4], [-1, -5.2], [1.2, -3], [3.4, -4.4], [4.4, -0.6], [6, 2.4], [4.6, 5], [5.2, 7.6], [2, 6.4], [0.4, 8.8], [-1.8, 6.6], [-4, 8], [-4.4, 4.6], [-6.4, 4]];
+  tear.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.closePath(); ctx.fill();
+  // the organ, beating
+  const sc = 1 + beat * 0.07;
+  ctx.save(); ctx.translate(0, 1.6); ctx.scale(sc, sc);
+  const og = ctx.createRadialGradient(-1.2, -1.6, 0.5, 0, 0, 6.2);
+  og.addColorStop(0, '#ffd2dc'); og.addColorStop(0.45, '#e2708f'); og.addColorStop(1, '#5e1a33');
+  ctx.fillStyle = og;
+  ctx.beginPath(); ctx.moveTo(-4.6, -0.5);
+  ctx.bezierCurveTo(-4.8, -4.6, -0.8, -5.4, 0.4, -3.6); ctx.bezierCurveTo(1.6, -5.6, 5.4, -4, 4.8, 0);
+  ctx.bezierCurveTo(5, 3.6, 2, 5.6, 0, 5.4); ctx.bezierCurveTo(-2.4, 5.6, -4.8, 3.2, -4.6, -0.5); ctx.fill();
+  ctx.strokeStyle = 'rgba(80,10,30,0.7)'; ctx.lineWidth = 0.6;
+  ctx.beginPath(); ctx.moveTo(-2.6, -3); ctx.quadraticCurveTo(-1, 0, -2.2, 3.6); ctx.moveTo(2.8, -2.6); ctx.quadraticCurveTo(1.4, 0.6, 2.4, 3.8); ctx.stroke();
+  ctx.restore();
+  // tendril gripping the left wing root
+  ctx.strokeStyle = '#b4566f'; ctx.lineWidth = 1.6; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(-4, 3); ctx.bezierCurveTo(-7, 2, -9, 5.5, -11.5, 4.6); ctx.bezierCurveTo(-13, 4, -12, 7.4, -9.6, 7.2); ctx.stroke();
+  ctx.lineCap = 'butt';
+  // veins into the hull and wing, glowing with how much is grafted
   ctx.globalCompositeOperation = 'lighter';
-  const vp = 0.5 + 0.3 * Math.sin(t * 4);
-  ctx.strokeStyle = 'rgba(90,255,190,' + vp.toFixed(2) + ')'; ctx.lineWidth = 0.9;
-  ctx.beginPath(); ctx.moveTo(0, -13); ctx.lineTo(0, 10); ctx.moveTo(0, -2); ctx.quadraticCurveTo(-3, 0, -4.5, 3); ctx.moveTo(0, -2); ctx.quadraticCurveTo(3, 0, 4.5, 3); ctx.stroke();
+  const va = 0.25 + hot * 0.55 + beat * 0.2;
+  ctx.strokeStyle = 'rgba(255,120,170,' + Math.min(1, va).toFixed(2) + ')'; ctx.lineWidth = 0.8;
+  ctx.beginPath();
+  ctx.moveTo(3.4, 0); ctx.quadraticCurveTo(7, 1, 10, 4.4); ctx.lineTo(13.5, 7.4);
+  ctx.moveTo(8, 2.6); ctx.quadraticCurveTo(9, 6, 8, 8.4);
+  ctx.moveTo(-1, 6); ctx.quadraticCurveTo(-3, 9, -4, 12.6);
+  ctx.moveTo(0.6, -3.6); ctx.quadraticCurveTo(1.4, -7, 0.6, -9.6);
+  ctx.stroke();
+  // nodules on the right wing light up ring by ring
+  const rc = state !== 'title' && typeof ringCount === 'function' ? [ringCount(0) > 0, ringCount(1) > 0, ringCount(2) > 0] : [true, false, false];
+  [[9.6, 4.6], [12, 6.2], [14.2, 7.6]].forEach(([nx, ny], i) => {
+    const on = rc[i] || fullGlow > 0;
+    const ng = ctx.createRadialGradient(nx, ny, 0, nx, ny, on ? 3.4 : 1.6);
+    ng.addColorStop(0, on ? 'rgba(255,215,140,0.95)' : 'rgba(150,80,90,0.5)'); ng.addColorStop(1, 'rgba(255,140,80,0)');
+    ctx.fillStyle = ng; ctx.beginPath(); ctx.arc(nx, ny, on ? 3.4 : 1.6, 0, TAU); ctx.fill();
+  });
+  // organ glow: steady with the graft level, flaring on a full graft
+  const gr = 7 + hot * 6 + fullGlow * 10 + beat * 2;
+  const gg = ctx.createRadialGradient(0, 1.6, 0, 0, 1.6, gr);
+  gg.addColorStop(0, 'rgba(255,130,175,' + (0.22 + hot * 0.3 + fullGlow * 0.3).toFixed(2) + ')'); gg.addColorStop(1, 'rgba(255,80,140,0)');
+  ctx.fillStyle = gg; ctx.beginPath(); ctx.arc(0, 1.6, gr, 0, TAU); ctx.fill();
   ctx.globalCompositeOperation = 'source-over';
-  ctx.fillStyle = '#10241c'; ctx.beginPath(); ctx.arc(0, 0, 4.2, 0, TAU); ctx.fill();
-  ctx.strokeStyle = 'rgba(90,255,190,0.5)'; ctx.lineWidth = 0.8; ctx.beginPath(); ctx.arc(0, 0, 4.2, 0, TAU); ctx.stroke();
   ctx.restore();
 }
 function drawShellAt(cx, cy, list, k) {
@@ -1882,7 +2327,7 @@ function drawOver() {
 function drawClear() {
   if (stateT < 1.2) return;
   dim(clamp(stateT - 1.2, 0, 1) * 0.55);
-  txt('VAULT CLEAR', W / 2, 236, 28, '#ffb347', 'center', FD, 800);
+  txt('SKY HELD', W / 2, 236, 28, '#ffb347', 'center', FD, 800);
   txt('SHIP BONUS ' + lives + ' x 10000 = ' + bonus, W / 2, 266, 10, '#c8dcd4', 'center', FM, 500);
   drawStats(284, '#c8dcd4');
   txt('SCORE ' + pad(score, 8) + (score >= hiscore ? '  NEW BEST' : ''), W / 2, 344, 13, '#e6f2ea', 'center');
@@ -1902,7 +2347,8 @@ function drawPaused() {
 
 function render() {
   ctx.setTransform(sx, 0, 0, sy, 0, 0);
-  if (shake > 0 && !RM) ctx.translate(rand(-1, 1) * shake * 9, rand(-1, 1) * shake * 9);
+  shX = shY = 0;
+  if (shake > 0 && !RM) { shX = rand(-1, 1) * shake * 9; shY = rand(-1, 1) * shake * 9; ctx.translate(shX, shY); }
   drawBackground();
   if (state !== 'title') {
     for (const e of enemies) if (e.ground) { FL = e.flashT > 0; e.draw(e); }

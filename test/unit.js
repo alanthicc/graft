@@ -10,7 +10,7 @@ const sb = { window: win, document: { getElementById: id => (els[id] = els[id] |
 win.window = win; vm.createContext(sb); vm.runInContext(js.replace(/window\.__graft/, 'globalThis.__graft'), sb);
 const g = sb.__graft, key = (c, d) => (L[d ? 'keydown' : 'keyup'] || []).forEach(f => f({ code: c, preventDefault: noop, repeat: false }));
 g.toggleMode(); console.log('mode', g.mode); g.toggleMode(); console.log('mode', g.mode); g.toggleMode(); g.render(); console.log('frame', els.frame.style.width, els.frame.style.height, 'touch', touch);
-key('Enter', true); for (let i = 0; i < 90; i++) g.update(1 / 60);
+key('Enter', true); for (let i = 0; i < 180; i++) g.update(1 / 60);
 g.fill(1); console.log('filled', g.graftCount());
 key('KeyX', true); for (let i = 0; i < 5; i++) g.update(1 / 60); key('KeyX', false);
 console.log('after tap', g.graftCount(), 'rings', g.ring(0), g.ring(1), g.ring(2), 'chain', g.chain, 'score', g.score);

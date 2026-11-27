@@ -94,7 +94,7 @@ function drawOver() {
 function drawClear() {
   if (stateT < 1.2) return;
   dim(clamp(stateT - 1.2, 0, 1) * 0.55);
-  txt('VAULT CLEAR', W / 2, 236, 28, '#ffb347', 'center', FD, 800);
+  txt('SKY HELD', W / 2, 236, 28, '#ffb347', 'center', FD, 800);
   txt('SHIP BONUS ' + lives + ' x 10000 = ' + bonus, W / 2, 266, 10, '#c8dcd4', 'center', FM, 500);
   drawStats(284, '#c8dcd4');
   txt('SCORE ' + pad(score, 8) + (score >= hiscore ? '  NEW BEST' : ''), W / 2, 344, 13, '#e6f2ea', 'center');
@@ -114,7 +114,8 @@ function drawPaused() {
 
 function render() {
   ctx.setTransform(sx, 0, 0, sy, 0, 0);
-  if (shake > 0 && !RM) ctx.translate(rand(-1, 1) * shake * 9, rand(-1, 1) * shake * 9);
+  shX = shY = 0;
+  if (shake > 0 && !RM) { shX = rand(-1, 1) * shake * 9; shY = rand(-1, 1) * shake * 9; ctx.translate(shX, shY); }
   drawBackground();
   if (state !== 'title') {
     for (const e of enemies) if (e.ground) { FL = e.flashT > 0; e.draw(e); }

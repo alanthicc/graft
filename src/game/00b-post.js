@@ -74,7 +74,56 @@ void main() {
   o = vec4(c, 1.0);
 }`;
 
-  let progs, vao, scene, A, B, sw = 1, sh = 1, dead = false;
+  // The Stage 1 sky, seen from above: an ocean far below, a sunlit cloud deck that scrolls with the stage,
+  // the shadows of high wisps on it, and thin speed-stretched wisps on top. mood turns the dawn light to the
+  // hive's red and lets its glow show up through the gaps. Rendered at half size; the game is laid over it.
+  const FS_SKY = `#version 300 es
+precision highp float;
+in vec2 uv; out vec4 o;
+uniform vec2 res, off; uniform float t, sc, mood;
+float h12(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+float vn(vec2 p) {
+  vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(h12(i), h12(i + vec2(1.0, 0.0)), f.x), mix(h12(i + vec2(0.0, 1.0)), h12(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+float fbm(vec2 p, int n) {
+  float a = 0.5, s = 0.0;
+  for (int i = 0; i < 5; i++) { if (i >= n) break; s += a * vn(p); p = mat2(1.6, 1.2, -1.2, 1.6) * p + 7.13; a *= 0.5; }
+  return s;
+}
+void main() {
+  vec2 g = vec2(uv.x * res.x, (1.0 - uv.y) * res.y) - off;     // game units, y down
+  vec3 sunC = mix(vec3(1.0, 0.78, 0.56), vec3(1.0, 0.38, 0.6), mood);
+  vec3 skyC = mix(vec3(0.2, 0.3, 0.46), vec3(0.26, 0.12, 0.3), mood);
+  float top = 1.0 - g.y / res.y;
+  // ocean far below, with sun glints on the swell
+  vec2 q = vec2(g.x, g.y - sc * 0.1) / 26.0;
+  float sw = vn(q * vec2(1.0, 2.4) + vec2(0.0, t * 0.35)) * vn(q * 1.7 - vec2(t * 0.22, 0.0));
+  vec3 col = mix(vec3(0.016, 0.05, 0.09), vec3(0.035, 0.016, 0.06), mood) + sunC * pow(sw, 5.0) * 0.28 * (0.4 + 0.6 * top);
+  float hl = smoothstep(0.55, 0.85, vn(vec2(g.x, g.y - sc * 0.1) / 150.0 + 3.0));
+  col += vec3(0.42, 0.06, 0.26) * hl * mood * (0.7 + 0.3 * sin(t * 2.1));
+  col = mix(col, skyC * 0.45, 0.22);
+  // the low deck, lit from the upper left
+  vec2 lp = vec2(g.x, g.y - sc * 0.38) / 110.0 + vec2(t * 0.012, 0.0);
+  float d = fbm(lp, 5);
+  float cov = smoothstep(0.43, 0.6, d);
+  float lit = clamp((d - fbm(lp + vec2(0.05, 0.07), 4)) * 7.0 + 0.55, 0.0, 1.0);
+  float hsh = smoothstep(0.5, 0.75, fbm(vec2((g.x - 24.0) / 70.0, (g.y - 34.0 - sc * 0.95) / 210.0), 3));
+  vec3 cl = mix(skyC * 0.5, skyC * 0.75 + sunC * 0.22 * (0.75 + 0.25 * top), lit) * (1.0 - hsh * 0.35);
+  cl += sunC * 0.05 * (1.0 - smoothstep(0.45, 0.6, d)) * cov;              // a little light through thin edges
+  col = mix(col, cl, cov);
+  // high wisps, stretched by speed
+  float w = fbm(vec2(g.x / 70.0, (g.y - sc * 0.95) / 210.0), 4);
+  col = mix(col, skyC * 0.8 + sunC * 0.2, smoothstep(0.52, 0.8, w) * 0.45);
+  o = vec4(col, 1.0);
+}`;
+  // lays the game's 2D frame (transparent where the sky shows) over the sky
+  const FS_MIX = `#version 300 es
+precision mediump float;
+in vec2 uv; uniform sampler2D s, k; out vec4 o;
+void main() { vec4 a = texture(s, uv); o = vec4(mix(texture(k, uv).rgb, a.rgb, a.a), 1.0); }`;
+
+  let progs, vao, scene, A, B, K = null, S = null, sw = 1, sh = 1, dead = false;
   const loc = new Map();
   function compile(type, src) {
     const sh = gl.createShader(type); gl.shaderSource(sh, src); gl.compileShader(sh);
@@ -108,7 +157,8 @@ void main() {
   function freeTarget(r) { if (r) { gl.deleteTexture(r.t); gl.deleteFramebuffer(r.f); } }
   function init() {
     loc.clear();
-    progs = { bright: program(FS_BRIGHT), blur: program(FS_BLUR), comp: program(FS_COMP) };
+    progs = { bright: program(FS_BRIGHT), blur: program(FS_BLUR), comp: program(FS_COMP), sky: null, mix: null };
+    try { progs.sky = program(FS_SKY); progs.mix = program(FS_MIX); } catch (e) { progs.sky = null; try { console.warn('GRAFT: GPU sky off,', e.message); } catch (e2) {} }
     vao = gl.createVertexArray(); gl.bindVertexArray(vao);
     const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf);
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
@@ -122,13 +172,15 @@ void main() {
     [A, B].forEach(pair => pair && pair.forEach(freeTarget));
     const aw = Math.max(1, sw >> 2), ah = Math.max(1, sh >> 2), bw = Math.max(1, sw >> 3), bh = Math.max(1, sh >> 3);
     A = [target(aw, ah), target(aw, ah)]; B = [target(bw, bh), target(bw, bh)];
+    freeTarget(K); freeTarget(S); K = S = null;
+    if (progs.sky) { K = target(Math.max(1, sw >> 1), Math.max(1, sh >> 1)); S = target(sw, sh); }
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   }
   function pass(p, dst, srcTex, setU) {
     gl.useProgram(p);
     gl.bindFramebuffer(gl.FRAMEBUFFER, dst ? dst.f : null);
     gl.viewport(0, 0, dst ? dst.w : sw, dst ? dst.h : sh);
-    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, srcTex); gl.uniform1i(U(p, 's'), 0);
+    if (srcTex) { gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, srcTex); gl.uniform1i(U(p, 's'), 0); }
     if (setU) setU(p);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
@@ -145,8 +197,18 @@ void main() {
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, canvas);
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+    // sky under the game, then everything below works on the combined frame
+    let src = scene;
+    if (progs.sky && K) {
+      pass(progs.sky, K, null, p => {
+        gl.uniform2f(U(p, 'res'), W, H); gl.uniform2f(U(p, 'off'), shX, shY);
+        gl.uniform1f(U(p, 't'), t); gl.uniform1f(U(p, 'sc'), scroll % 40000); gl.uniform1f(U(p, 'mood'), skyMood);
+      });
+      pass(progs.mix, S, scene, p => { gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, K.t); gl.uniform1i(U(p, 'k'), 1); });
+      src = S.t;
+    }
     // bloom: bright pass to 1/4, blur; downsample-blur to 1/8 twice for the wide halo
-    pass(progs.bright, A[0], scene, p => gl.uniform2f(U(p, 'px'), 1 / sw, 1 / sh));
+    pass(progs.bright, A[0], src, p => gl.uniform2f(U(p, 'px'), 1 / sw, 1 / sh));
     blur(A[0], A[0], A[1], 1);
     blur(A[0], B[0], B[1], 1.4);
     blur(B[0], B[0], B[1], 2.2);
@@ -159,7 +221,7 @@ void main() {
       if (++n >= 8) break;
     }
     const fl = Math.min(1, flash * 2);
-    pass(progs.comp, null, scene, p => {
+    pass(progs.comp, null, src, p => {
       gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, A[0].t); gl.uniform1i(U(p, 'b0'), 1);
       gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, B[0].t); gl.uniform1i(U(p, 'b1'), 2);
       gl.uniform4fv(U(p, 'wv'), wvBuf); gl.uniform1i(U(p, 'nw'), n);
@@ -178,6 +240,6 @@ void main() {
   // if the GPU drops out, put the 2D canvas back on screen until it returns
   view.addEventListener('webglcontextlost', (e) => { e.preventDefault(); dead = true; view.replaceWith(orig); }, false);
   view.addEventListener('webglcontextrestored', () => { try { init(); dead = false; orig.replaceWith(view); } catch (e) { dead = true; } }, false);
-  return { frame, resize, canvas: view, get live() { return !dead; } };
+  return { frame, resize, canvas: view, get live() { return !dead; }, get sky() { return !dead && !!(progs && progs.sky); } };
 }
 

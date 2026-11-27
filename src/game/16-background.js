@@ -1,92 +1,272 @@
-// ---------- background: the living vault ----------
-// A seed bank that has grown into its own hull: flesh walls with ribs and glowing veins, seed pods, drifting spores
+// ---------- background: the opening sky ----------
+// Stage 1 is the first hour of the assault, high above a sea of clouds at dawn. With the GPU on, the cloud
+// sea is a shader (FS_SKY in 00b-post.js) and this file paints only what sits above it: the carrier you
+// launch from, distant hive ships, falling wrecks, flak, seed rain and speed streaks. Without the GPU the
+// same sky is painted here from cached cloud sprites.
 function hash(n) { n = (n ^ 61) ^ (n >>> 16); n = n + (n << 3); n = n ^ (n >>> 4); n = Math.imul(n, 0x27d4eb2d); n = n ^ (n >>> 15); return (n >>> 0) / 4294967296; }
-const SPORES = Array.from({ length: 46 }, (_, i) => ({ x: rand(0, W), y: rand(0, H), s: rand(0.6, 2.2), d: rand(0.2, 1), ph: rand(0, TAU), hue: Math.random() < 0.7 ? 0 : 1 }));
-const RUSH = Array.from({ length: 22 }, () => ({ x: rand(30, W - 30), y: rand(0, H), k: rand(1.6, 2.8), a: rand(0.05, 0.16) }));
-const ROOTS = Array.from({ length: 7 }, (_, i) => ({ side: i % 2, y: i * 260 + rand(0, 120), len: rand(50, 120), bend: rand(-40, 40) }));
-function wallX(side, wy) {
-  const k = side ? 2.1 : 0;
-  return 26 + 12 * Math.sin(wy * 0.011 + k) + 7 * Math.sin(wy * 0.027 + 1.3 + k) + 3.5 * Math.sin(wy * 0.071 + k * 2);
+let launch = null;           // { t, fired } while the carrier launch plays at the start of a run
+let skyMood = 0;             // 0 = dawn, 1 = the hive has arrived (alien red light)
+let shX = 0, shY = 0;        // this frame's screen shake, shared with the GPU sky
+const skyGL = () => !!(GL && GL.live && GL.sky);
+const RUSH = Array.from({ length: 24 }, () => ({ x: rand(10, W - 10), y: rand(0, H), k: rand(1.6, 2.8) }));
+const RAIN = Array.from({ length: 28 }, () => ({ x: rand(-60, W), y: rand(0, H), k: rand(1.3, 2.1), len: rand(18, 46) }));
+const HIVES = [{ x: 70, y: 0, s: 1.0 }, { x: 290, y: 700, s: 1.35 }, { x: 160, y: 1300, s: 0.8 }];
+const WRECKS = [{ x: 250, y: 200, k: 0.62, dx: -9 }, { x: 60, y: 900, k: 0.55, dx: 12 }];
+const LO = Array.from({ length: 16 }, (_, i) => ({ x: rand(-40, W + 40), y: i * 76 + rand(0, 40), s: rand(1.1, 1.8), v: i % 6 }));
+const HI = Array.from({ length: 9 }, (_, i) => ({ x: rand(-30, W + 30), y: i * 150 + rand(0, 60), s: rand(0.9, 1.4), v: (i + 3) % 6 }));
+let cloudSprites = null;
+// soft cloud puffs, lit from the upper left, drawn once into small canvases for the 2D fallback
+function makeClouds() {
+  cloudSprites = [];
+  try {
+    for (let v = 0; v < 6; v++) {
+      const c = document.createElement('canvas'); c.width = 160; c.height = 110;
+      const g = c.getContext && c.getContext('2d'); if (!g) { cloudSprites = []; return; }
+      for (let i = 0; i < 16; i++) {
+        const a = hash(v * 97 + i * 13) * TAU, r = hash(v * 31 + i * 7) * 34, bx = 80 + Math.cos(a) * r * 1.4, by = 55 + Math.sin(a) * r * 0.7, br = 16 + hash(v * 11 + i) * 22;
+        const rg = g.createRadialGradient(bx - br * 0.3, by - br * 0.35, 1, bx, by, br);
+        rg.addColorStop(0, 'rgba(150,158,176,0.9)'); rg.addColorStop(0.55, 'rgba(84,98,126,0.75)'); rg.addColorStop(1, 'rgba(40,56,84,0)');
+        g.fillStyle = rg; g.beginPath(); g.arc(bx, by, br, 0, TAU); g.fill();
+      }
+      cloudSprites.push(c);
+    }
+  } catch (e) { cloudSprites = []; }
+}
+function drawCloudLayer(list, k, span, alpha, stretch) {
+  if (!cloudSprites) makeClouds();
+  ctx.globalAlpha = alpha;
+  for (const c of list) {
+    const y = ((c.y + scroll * k) % span + span) % span - 120; if (y < -140 || y > H + 80) continue;
+    const w = 160 * c.s, h = 110 * c.s * stretch;
+    if (cloudSprites.length) ctx.drawImage(cloudSprites[c.v], c.x - w / 2, y - h / 2, w, h);
+    else { ctx.fillStyle = 'rgba(90,104,132,0.6)'; ctx.beginPath(); ctx.ellipse(c.x, y, w * 0.4, h * 0.3, 0, 0, TAU); ctx.fill(); }
+  }
+  ctx.globalAlpha = 1;
+}
+function drawSky2D() {
+  const g = ctx.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0, '#0d2034'); g.addColorStop(1, '#06111e');
+  ctx.fillStyle = g; ctx.fillRect(-20, -20, W + 40, H + 40);
+  drawCloudLayer(LO, 0.38, 1300, 0.85, 1);
+  drawCloudLayer(HI, 0.95, 1450, 0.3, 2.2);
+  if (skyMood > 0.02) { ctx.fillStyle = 'rgba(120,20,70,' + (0.2 * skyMood).toFixed(3) + ')'; ctx.fillRect(-20, -20, W + 40, H + 40); }
+}
+// a hive ship far below: a ridged organic hull with pink lights along its spine and trailing tendrils
+function drawHive(x, y, s, a) {
+  ctx.save(); ctx.translate(x, y); ctx.scale(s, s); ctx.globalAlpha = a;
+  ctx.strokeStyle = 'rgba(70,20,50,0.7)'; ctx.lineWidth = 3;
+  for (let i = -2; i <= 2; i++) { ctx.beginPath(); ctx.moveTo(i * 9, 40); ctx.bezierCurveTo(i * 12 + Math.sin(t + i) * 8, 80, i * 6 - Math.sin(t * 0.8 + i) * 10, 110, i * 10, 140); ctx.stroke(); }
+  ctx.fillStyle = '#24101e'; ctx.beginPath(); ctx.moveTo(0, -70); ctx.bezierCurveTo(46, -50, 40, 30, 0, 52); ctx.bezierCurveTo(-40, 30, -46, -50, 0, -70); ctx.fill();
+  ctx.strokeStyle = 'rgba(0,0,0,0.45)'; ctx.lineWidth = 2;
+  for (let i = -3; i <= 3; i++) { ctx.beginPath(); ctx.moveTo(-34 + Math.abs(i) * 3, i * 14); ctx.quadraticCurveTo(0, i * 14 + 8, 34 - Math.abs(i) * 3, i * 14); ctx.stroke(); }
+  ctx.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < 6; i++) {
+    const on = 0.5 + 0.5 * Math.sin(t * 2.4 - i * 0.7), yy = -50 + i * 18;
+    const rg = ctx.createRadialGradient(0, yy, 0, 0, yy, 9);
+    rg.addColorStop(0, 'rgba(255,110,190,' + (0.35 + 0.45 * on).toFixed(2) + ')'); rg.addColorStop(1, 'rgba(255,60,150,0)');
+    ctx.fillStyle = rg; ctx.fillRect(-9, yy - 9, 18, 18);
+  }
+  ctx.globalCompositeOperation = 'source-over'; ctx.restore();
+}
+// a burning ship falling behind, its smoke streaming back up the screen
+function drawWreck(w) {
+  const span = 1500, y = ((w.y + scroll * w.k) % span + span) % span - 200, x = w.x + (y / H) * w.dx;
+  if (y < -60 || y > H + 220) return;
+  for (let i = 12; i >= 1; i--) {
+    const r = 3 + i * 1.6, a = 0.24 * (1 - i / 13);
+    ctx.fillStyle = 'rgba(52,50,58,' + a.toFixed(3) + ')';
+    ctx.beginPath(); ctx.arc(x - (w.dx * i) / 12 + Math.sin(t * 1.3 + i) * 2, y - i * 13, r, 0, TAU); ctx.fill();
+  }
+  ctx.globalCompositeOperation = 'lighter';
+  const f = 0.7 + 0.3 * Math.sin(t * 23 + w.x);
+  const rg = ctx.createRadialGradient(x, y, 0, x, y, 9 * f);
+  rg.addColorStop(0, 'rgba(255,230,170,0.9)'); rg.addColorStop(0.4, 'rgba(255,120,40,0.55)'); rg.addColorStop(1, 'rgba(255,60,20,0)');
+  ctx.fillStyle = rg; ctx.fillRect(x - 10, y - 10, 20, 20);
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.fillStyle = '#15171c'; ctx.beginPath(); ctx.moveTo(x, y + 6); ctx.lineTo(x + 5, y - 2); ctx.lineTo(x - 5, y - 2); ctx.fill();
 }
 function drawBackground() {
-  const g = ctx.createLinearGradient(0, 0, 0, H);
-  g.addColorStop(0, '#020a09'); g.addColorStop(0.55, '#04140f'); g.addColorStop(1, '#081d16');
-  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
-  // deep membrane: a slow scrolling cell lattice
-  const cy0 = (scroll * 0.12) % 52;
-  ctx.strokeStyle = 'rgba(120,220,170,0.045)'; ctx.lineWidth = 1; ctx.beginPath();
-  for (let row = -1; row < H / 26 + 2; row++) {
-    const yy = row * 26 + cy0 - 52, off = (row & 1) ? 15 : 0;
-    for (let x = -30 + off; x < W + 30; x += 30) { ctx.moveTo(x - 8.5, yy); ctx.lineTo(x - 4.3, yy - 7.4); ctx.lineTo(x + 4.3, yy - 7.4); ctx.lineTo(x + 8.5, yy); }
+  if (skyGL()) { ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cvs.width, cvs.height); ctx.restore(); }
+  else drawSky2D();
+  const m = skyMood;
+  // hive ships, far below and slowly overtaken
+  for (const h of HIVES) {
+    const y = ((h.y + scroll * 0.2) % 1800 + 1800) % 1800 - 220;
+    if (y > -180 && y < H + 180) drawHive(h.x + Math.sin(t * 0.2 + h.y) * 10, y, h.s * 0.7, 0.35 + 0.35 * m);
   }
-  ctx.stroke();
-  // bioluminescent haze
-  for (let i = 0; i < 3; i++) {
-    const ny = ((i * 260 + scroll * 0.08) % (H + 300)) - 150, nx = [90, 270, 180][i];
-    const ng = ctx.createRadialGradient(nx, ny, 10, nx, ny, 170);
-    ng.addColorStop(0, ['rgba(40,160,110,0.14)', 'rgba(30,110,120,0.12)', 'rgba(150,60,110,0.08)'][i]); ng.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.fillStyle = ng; ctx.fillRect(nx - 170, ny - 170, 340, 340);
-  }
-  // drifting spores
+  // flak far below: brief orange pops
   ctx.globalCompositeOperation = 'lighter';
-  for (const s of SPORES) {
-    const y = (s.y + scroll * (0.3 + s.d * 0.9)) % (H + 10) - 5, x = s.x + Math.sin(t * 0.7 + s.ph) * 6 * s.d;
-    ctx.fillStyle = s.hue ? 'rgba(255,170,210,' + (0.18 + 0.2 * s.d).toFixed(2) + ')' : 'rgba(170,255,210,' + (0.15 + 0.25 * s.d).toFixed(2) + ')';
-    ctx.beginPath(); ctx.arc(x, y, s.s, 0, TAU); ctx.fill();
+  for (let i = 0; i < 5; i++) {
+    const ft = t * 3 + i * 0.37, slot = Math.floor(ft), ph = ft - slot;
+    if (hash(slot * 7 + i) < 0.55) continue;
+    const fx = 20 + hash(slot * 13 + i) * (W - 40), fy = hash(slot * 17 + i) * H + ph * 18, r = 2 + ph * 7;
+    ctx.fillStyle = 'rgba(255,170,90,' + (0.5 * (1 - ph)).toFixed(3) + ')';
+    ctx.beginPath(); ctx.arc(fx, fy, r, 0, TAU); ctx.fill();
   }
-  // rush streaks: thin fluid lines that stretch with speed
+  ctx.globalCompositeOperation = 'source-over';
+  for (const w of WRECKS) drawWreck(w);
+  // seed rain: the hive seeding the world below, thicker as it closes in
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.lineWidth = 1.2; ctx.beginPath();
+  for (const r of RAIN) {
+    const y = ((r.y + scroll * r.k + t * 60) % (H + 80)) - 40, x = r.x + y * 0.18;
+    ctx.moveTo(x, y); ctx.lineTo(x - r.len * 0.18, y - r.len);
+  }
+  ctx.strokeStyle = 'rgba(255,120,190,' + (0.07 + 0.2 * m).toFixed(3) + ')'; ctx.stroke();
+  // rush streaks that stretch with speed
   const sl = clamp((scrollV - 60) / 140, 0, 2.5);
   if (sl > 0.05) {
     ctx.lineWidth = 1; ctx.beginPath();
     for (const r of RUSH) { const y = (r.y + scroll * r.k) % (H + 60) - 30; ctx.moveTo(r.x, y); ctx.lineTo(r.x, y - 10 - 26 * sl * r.k); }
-    ctx.strokeStyle = 'rgba(150,255,210,' + (0.1 * Math.min(1.6, sl)).toFixed(3) + ')'; ctx.stroke();
+    ctx.strokeStyle = 'rgba(200,230,255,' + (0.09 * Math.min(1.6, sl)).toFixed(3) + ')'; ctx.stroke();
   }
   ctx.globalCompositeOperation = 'source-over';
-  // hanging roots between the walls
-  for (const r of ROOTS) {
-    const y = ((r.y + scroll * 1.15) % 1820) - 120, x0 = r.side ? W - 30 : 30;
-    if (y < -150 || y > H + 20) continue;
-    ctx.strokeStyle = 'rgba(70,90,70,0.5)'; ctx.lineWidth = 3;
-    ctx.beginPath(); ctx.moveTo(x0, y); ctx.quadraticCurveTo(x0 + (r.side ? -1 : 1) * r.len * 0.6, y + r.bend, x0 + (r.side ? -1 : 1) * r.len, y + 40 + Math.sin(t + r.y) * 4); ctx.stroke();
-    ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(120,255,190,0.18)'; ctx.stroke();
-  }
-  // flesh walls
-  for (const side of [0, 1]) {
-    const pts = [];
-    for (let y = -16; y <= H + 16; y += 8) { const wx = wallX(side, y - scroll); pts.push([side ? W - wx : wx, y, wx]); }
-    const wg = ctx.createLinearGradient(side ? W : 0, 0, side ? W - 46 : 46, 0);
-    wg.addColorStop(0, '#0d1c16'); wg.addColorStop(0.6, '#1b2e25'); wg.addColorStop(1, '#2b3d31');
-    ctx.fillStyle = wg; ctx.beginPath(); ctx.moveTo(side ? W : 0, -16);
-    for (const p of pts) ctx.lineTo(p[0], p[1]);
-    ctx.lineTo(side ? W : 0, H + 16); ctx.closePath(); ctx.fill();
-    // ribs
-    ctx.strokeStyle = 'rgba(0,0,0,0.32)'; ctx.lineWidth = 2; ctx.beginPath();
-    const r0 = ((scroll % 34) + 34) % 34;
-    for (let y = r0 - 34; y < H + 34; y += 34) { const wx = wallX(side, y - scroll); const ex = side ? W - wx : wx; ctx.moveTo(side ? W : 0, y - 6); ctx.quadraticCurveTo((side ? W : 0) + (ex - (side ? W : 0)) * 0.6, y + 5, ex, y); }
-    ctx.stroke();
-    // membrane edge
-    ctx.strokeStyle = 'rgba(214,230,200,0.22)'; ctx.lineWidth = 1.5; ctx.beginPath();
-    pts.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.stroke();
-    // glowing veins
-    ctx.globalCompositeOperation = 'lighter';
-    const pulse = 0.45 + 0.3 * Math.sin(t * 2.2 + side);
-    ctx.strokeStyle = 'rgba(90,255,190,' + (0.16 * pulse + 0.08).toFixed(3) + ')'; ctx.lineWidth = 1.2; ctx.beginPath();
-    pts.forEach((p, i) => { const vx = side ? W - p[2] * 0.55 : p[2] * 0.55; const wob = Math.sin((p[1] - scroll) * 0.05 + side) * 3; i ? ctx.lineTo(vx + wob, p[1]) : ctx.moveTo(vx + wob, p[1]); });
-    ctx.stroke();
-    ctx.globalCompositeOperation = 'source-over';
-    // seed pods in the wall
-    const pod0 = ((scroll % 150) + 150) % 150;
-    for (let y = pod0 - 150; y < H + 150; y += 150) {
-      const wy = y - scroll, id = Math.floor(-wy / 150) * 2 + side;
-      if (hash(id + 7) < 0.45) continue;
-      const wx = wallX(side, wy), px = side ? W - wx * 0.5 : wx * 0.5;
-      ctx.fillStyle = '#0a1410'; ctx.beginPath(); ctx.ellipse(px, y, 6, 10, 0, 0, TAU); ctx.fill();
-      const on = 0.5 + 0.5 * Math.sin(t * 2 + id);
-      const pg = ctx.createRadialGradient(px, y, 0, px, y, 9);
-      pg.addColorStop(0, 'rgba(255,200,110,' + (0.5 + 0.4 * on).toFixed(2) + ')'); pg.addColorStop(1, 'rgba(255,140,60,0)');
-      ctx.fillStyle = pg; ctx.beginPath(); ctx.ellipse(px, y, 4, 7, 0, 0, TAU); ctx.fill();
-      ctx.strokeStyle = 'rgba(214,230,200,0.25)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.ellipse(px, y, 6, 10, 0, 0, TAU); ctx.stroke();
-    }
-  }
+  if (launch) drawLaunch();
 }
 
+// ---------- the carrier launch ----------
+// The run opens on the deck of a flying carrier. The ship sits on the catapult while it spools, the shuttle
+// throws it off the bow, two wingmen follow, and the carrier drops away into the clouds.
+const LAUNCH_FIRE = 1.15;
+function startLaunch() {
+  launch = { t: 0, fired: false };
+  Object.assign(player, { x: 180, y: 560, inv: 0, enter: 2.5 });
+  scrollV = 140;
+  sfx.spool();
+}
+function updateLaunch(dt) {
+  if (!launch) return;
+  launch.t += dt;
+  if (!launch.fired && launch.t >= LAUNCH_FIRE) {
+    launch.fired = true; sfx.launch();
+    shake = Math.max(shake, 0.45); flash = Math.max(flash, 0.12); scrollV = 560;
+    wave(player.x, player.y, 0.9, 0.6);
+    for (let i = 0; i < 18; i++) parts.push({ x: 180 + rand(-10, 10), y: 575 + rand(0, 30), vx: rand(-60, 60), vy: rand(40, 160), life: rand(0.3, 0.8), max: 0.8, size: rand(2, 4), kind: 'spark', color: '#cfe6ff' });
+  }
+  if (launch.t > 7) launch = null;
+}
+// where the ship is during the launch (called from updatePlayer while it is entering)
+function launchMove(p, dt) {
+  const L = launch.t;
+  p.x = 180;
+  if (L < LAUNCH_FIRE) p.y = 560 + Math.sin(L * 40) * 0.4 * (L / LAUNCH_FIRE);
+  else if (L < LAUNCH_FIRE + 0.42) { const u = (L - LAUNCH_FIRE) / 0.42; p.y = 560 - 270 * u * u; }
+  else p.y += (540 - p.y) * Math.min(1, dt * 2.6);
+}
+function carrierPose() {
+  const L = launch.t;
+  if (L < LAUNCH_FIRE) return { y: 560, s: 1, a: 1 };
+  const u = L - LAUNCH_FIRE;
+  return { y: 560 + 40 * u + 120 * u * u, s: Math.max(0.55, 1 - 0.1 * u), a: Math.max(0, 1 - u * 0.12) };
+}
+function drawLaunch() {
+  const L = launch.t, c = carrierPose();
+  if (c.y - 270 * c.s < H + 40) drawCarrier(180, c.y, c.s, c.a, L);
+  // wingmen off the side catapults
+  for (const [side, t0] of [[-1, 1.5], [1, 1.78]]) {
+    const u = L - t0, s = c.s, x0 = 180 + side * 40 * s;
+    let y = c.y + 70 * s, x = x0;
+    if (u > 0) { y = c.y + 70 * s - 520 * u * u - 80 * u; x = x0 + side * 30 * u; }
+    if (y < -40 || y > H + 40) continue;
+    drawWingman(x, y, u > 0 ? 1 : s, u > 0);
+  }
+}
+function drawWingman(x, y, s, burn) {
+  ctx.save(); ctx.translate(x, y); ctx.scale(s * 0.62, s * 0.62);
+  if (burn) {
+    ctx.globalCompositeOperation = 'lighter';
+    const fl = ctx.createLinearGradient(0, 8, 0, 44); fl.addColorStop(0, 'rgba(140,210,255,0.9)'); fl.addColorStop(1, 'rgba(60,120,255,0)');
+    ctx.fillStyle = fl; ctx.beginPath(); ctx.moveTo(-4, 8); ctx.lineTo(4, 8); ctx.lineTo(0, 44 + Math.random() * 8); ctx.fill();
+    ctx.globalCompositeOperation = 'source-over';
+  }
+  ctx.fillStyle = '#5a6672'; ctx.beginPath(); ctx.moveTo(0, -20); ctx.lineTo(16, 10); ctx.lineTo(5, 8); ctx.lineTo(0, 12); ctx.lineTo(-5, 8); ctx.lineTo(-16, 10); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#9fd8ff'; ctx.beginPath(); ctx.ellipse(0, -6, 2.5, 5, 0, 0, TAU); ctx.fill();
+  ctx.restore();
+}
+// the carrier, top down: an armoured flight deck held up by four lift fans, an island tower to starboard,
+// one catapult on the centreline and two for wingmen, and a fire burning aft where it has already been hit
+const HULL = [[0, -264], [22, -252], [46, -204], [60, -124], [66, -24], [66, 200], [60, 310], [-60, 310], [-66, 200], [-66, -24], [-60, -124], [-46, -204], [-22, -252]];
+function hullPath(k, ox, oy) { ctx.beginPath(); HULL.forEach((p, i) => i ? ctx.lineTo(p[0] * k + ox, p[1] * k + oy) : ctx.moveTo(p[0] * k + ox, p[1] * k + oy)); ctx.closePath(); }
+function drawCarrier(cx, cy, s, a, L) {
+  ctx.save(); ctx.translate(cx, cy); ctx.scale(s, s); ctx.globalAlpha = a;
+  const fans = [[-1, -96], [1, -96], [-1, 150], [1, 150]];
+  // shadow on the clouds
+  ctx.fillStyle = 'rgba(0,4,12,0.32)'; hullPath(1.02, 26, 34); ctx.fill();
+  for (const [fx, fy] of fans) { ctx.beginPath(); ctx.arc(fx * 100 + 26, fy + 34, 38, 0, TAU); ctx.fill(); }
+  // lift fan pods on pylons
+  for (const [fx, fy] of fans) {
+    const px = fx * 100;
+    ctx.fillStyle = '#2a3038'; ctx.fillRect(fx > 0 ? 60 : -100, fy - 9, 40, 18);
+    const rg = ctx.createRadialGradient(px - 10, fy - 12, 4, px, fy, 38);
+    rg.addColorStop(0, '#59626e'); rg.addColorStop(1, '#22272f');
+    ctx.fillStyle = rg; ctx.beginPath(); ctx.arc(px, fy, 37, 0, TAU); ctx.fill();
+    ctx.fillStyle = '#0b0f15'; ctx.beginPath(); ctx.arc(px, fy, 29, 0, TAU); ctx.fill();
+    ctx.globalCompositeOperation = 'lighter';
+    const tg = ctx.createRadialGradient(px, fy, 0, px, fy, 28);
+    tg.addColorStop(0, 'rgba(120,200,255,0.55)'); tg.addColorStop(0.5, 'rgba(40,110,220,0.22)'); tg.addColorStop(1, 'rgba(20,60,160,0)');
+    ctx.fillStyle = tg; ctx.beginPath(); ctx.arc(px, fy, 28, 0, TAU); ctx.fill();
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.strokeStyle = 'rgba(150,170,190,0.28)'; ctx.lineWidth = 3;
+    const sp = t * 22 * fx;
+    for (let b = 0; b < 5; b++) { const ang = sp + b * TAU / 5; ctx.beginPath(); ctx.moveTo(px + Math.cos(ang) * 6, fy + Math.sin(ang) * 6); ctx.lineTo(px + Math.cos(ang + 0.3) * 27, fy + Math.sin(ang + 0.3) * 27); ctx.stroke(); }
+    ctx.fillStyle = '#3a424c'; ctx.beginPath(); ctx.arc(px, fy, 6, 0, TAU); ctx.fill();
+    ctx.strokeStyle = 'rgba(200,215,230,0.35)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(px, fy, 37, Math.PI * 1.05, Math.PI * 1.7); ctx.stroke();
+  }
+  // hull and deck
+  const hg = ctx.createLinearGradient(-66, 0, 66, 0);
+  hg.addColorStop(0, '#2c333c'); hg.addColorStop(0.5, '#4a535e'); hg.addColorStop(1, '#262c34');
+  ctx.fillStyle = hg; hullPath(1, 0, 0); ctx.fill();
+  ctx.strokeStyle = 'rgba(210,225,240,0.3)'; ctx.lineWidth = 1.2; ctx.stroke();
+  ctx.fillStyle = '#1b2026'; hullPath(0.9, 0, 6); ctx.fill();
+  // panel seams and elevators
+  ctx.strokeStyle = 'rgba(255,255,255,0.06)'; ctx.lineWidth = 1; ctx.beginPath();
+  for (let y = -200; y < 300; y += 40) { ctx.moveTo(-54, y); ctx.lineTo(54, y); }
+  ctx.stroke();
+  ctx.strokeStyle = 'rgba(255,220,120,0.35)'; ctx.strokeRect(-54, 96, 26, 30); ctx.strokeRect(28, 160, 26, 30);
+  // catapult tracks: wingmen at the sides, ours on the centreline with lights chasing toward the bow
+  for (const x of [-40, 40]) { ctx.fillStyle = '#0d1014'; ctx.fillRect(x - 2.5, -150, 5, 240); ctx.fillStyle = 'rgba(255,200,90,0.45)'; ctx.fillRect(x - 0.5, -150, 1, 240); }
+  ctx.fillStyle = '#0a0d11'; ctx.fillRect(-4, -236, 8, 268);
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.fillStyle = 'rgba(90,220,255,0.55)'; ctx.fillRect(-0.8, -236, 1.6, 268);
+  const pre = L < LAUNCH_FIRE, chase = pre ? (L * 5) % 1 : 0, lk = pre ? 0.25 + 0.75 * (L / LAUNCH_FIRE) : 0.12;
+  ctx.fillStyle = 'rgba(120,235,255,' + lk.toFixed(2) + ')';
+  for (let i = 0; i < 12; i++) { const yy = 24 - i * 22 - chase * 22; ctx.fillRect(-6, yy, 2.5, 3); ctx.fillRect(3.5, yy, 2.5, 3); }
+  // the shuttle: under the ship until it fires, then parked at the bow
+  const shy = pre ? 0 : -232;
+  const sg = ctx.createRadialGradient(0, shy, 0, 0, shy, 14);
+  sg.addColorStop(0, 'rgba(160,240,255,0.9)'); sg.addColorStop(1, 'rgba(60,160,255,0)');
+  ctx.fillStyle = sg; ctx.fillRect(-14, shy - 14, 28, 28);
+  // deck edge lights
+  for (let y = -190; y < 300; y += 26) {
+    ctx.fillStyle = ((Math.floor(t * 4) + y / 26) & 1) ? 'rgba(255,190,90,0.85)' : 'rgba(255,190,90,0.3)';
+    ctx.fillRect(-58, y, 2, 2); ctx.fillRect(56, y, 2, 2);
+  }
+  ctx.fillStyle = 'rgba(120,255,160,0.8)'; ctx.fillRect(-1.5, -258, 3, 3);
+  ctx.globalCompositeOperation = 'source-over';
+  // centreline and bow number
+  ctx.strokeStyle = 'rgba(235,240,245,0.4)'; ctx.lineWidth = 1.5; ctx.setLineDash([10, 10]);
+  ctx.beginPath(); ctx.moveTo(0, 60); ctx.lineTo(0, 290); ctx.stroke(); ctx.setLineDash([]);
+  ctx.fillStyle = 'rgba(235,240,245,0.38)'; ctx.font = '700 20px "IBM Plex Mono", monospace'; ctx.textAlign = 'center';
+  ctx.fillText('07', 0, -170);
+  // island tower to starboard, with a turning radar bar and its shadow on the deck
+  ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fillRect(46, -36, 18, 74);
+  const ig = ctx.createLinearGradient(38, 0, 62, 0); ig.addColorStop(0, '#5a6470'); ig.addColorStop(1, '#2c333c');
+  ctx.fillStyle = ig; ctx.fillRect(38, -60, 22, 80);
+  ctx.fillStyle = '#7fd4ff'; ctx.fillRect(40, -56, 18, 4);
+  ctx.save(); ctx.translate(49, -22); ctx.rotate(t * 3); ctx.fillStyle = '#c8d2dc'; ctx.fillRect(-10, -1.5, 20, 3); ctx.restore();
+  ctx.fillStyle = Math.sin(t * 5) > 0 ? 'rgba(255,80,80,0.9)' : 'rgba(255,80,80,0.25)'; ctx.fillRect(48, 14, 3, 3);
+  // battle damage: scorch and a fire aft, its smoke torn back by the wind
+  ctx.fillStyle = 'rgba(5,5,6,0.6)'; ctx.beginPath(); ctx.ellipse(-30, 216, 18, 12, 0.4, 0, TAU); ctx.fill();
+  for (let i = 0; i < 9; i++) {
+    const k = (t * 1.6 + i / 9) % 1;
+    ctx.fillStyle = 'rgba(40,40,46,' + (0.4 * (1 - k)).toFixed(3) + ')';
+    ctx.beginPath(); ctx.arc(-30 + Math.sin(i * 3 + t) * 4 + k * 10, 214 + k * 90, 4 + k * 16, 0, TAU); ctx.fill();
+  }
+  ctx.globalCompositeOperation = 'lighter';
+  const fr = 0.7 + 0.3 * Math.sin(t * 19);
+  const fg = ctx.createRadialGradient(-30, 214, 0, -30, 214, 12 * fr);
+  fg.addColorStop(0, 'rgba(255,230,160,0.9)'); fg.addColorStop(0.5, 'rgba(255,110,40,0.5)'); fg.addColorStop(1, 'rgba(255,60,20,0)');
+  ctx.fillStyle = fg; ctx.fillRect(-44, 200, 28, 28);
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.restore();
+}

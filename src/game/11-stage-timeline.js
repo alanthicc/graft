@@ -1,6 +1,6 @@
 // ---------- stage timeline ----------
 const TIMELINE = [
-  [1.0, () => showBanner('STAGE 1', 'THE SEED VAULT', '#e6f2ea', 2.6)],
+  [1.0, () => showBanner('STAGE 1', 'FIRST LIGHT', '#e6f2ea', 2.6)],
   [2.6, () => showToast(touchMode ? 'BRUSH PAST PINK SEEDS TO GRAFT THEM' : 'BRUSH PAST PINK SEEDS TO GRAFT THEM', '#ff8fbf')],
   [3, () => droneWave('left')],
   [6, () => droneWave('right')],
@@ -28,7 +28,7 @@ const TIMELINE = [
   [98, () => { husk(70); husk(290); sower(180, { ty: 110 }); }],
   [104, () => { needlerSquad(5); droneWave('center', 5); }],
   [109, () => { sower(100); sower(260); bloomLine(3); }],
-  [115, () => { showBanner('WARNING', 'SOMETHING IS GROWING IN THE VAULT', '#ff6b7e', 2.8); sfx.alarm(); }],
+  [115, () => { showBanner('WARNING', 'A HIVE SHIP IS DESCENDING', '#ff6b7e', 2.8); sfx.alarm(); }],
   [118, () => startBoss()],
 ];
 

@@ -9,6 +9,10 @@ function update(dt) {
   const vT = state === 'clear' ? 520 : state === 'play' ? (bossRef ? 115 : 175) : state === 'paused' ? 0 : 70;
   scrollV += (vT - scrollV) * Math.min(1, dt * 1.6);
   scroll += scrollV * dt;
+  // the sky turns from dawn to the hive's red light as the boss closes in, and back once it is beaten
+  const moodT = state === 'play' || state === 'paused' ? (bossRef ? 1 : clamp((stageT - 70) / 45, 0, 1)) : 0;
+  skyMood += (moodT - skyMood) * Math.min(1, dt * 0.5);
+  if (state === 'play') updateLaunch(dt); else if (state !== 'paused') launch = null;
   if (banner) { banner.t += dt; if (banner.t > banner.dur) banner = null; }
   if (toast) { toast.t += dt; if (toast.t > 2.8) toast = null; }
   shake = Math.max(0, shake - dt * 1.5); flash = Math.max(0, flash - dt);
@@ -31,6 +35,7 @@ function update(dt) {
 
 function updatePlayer(dt) {
   const p = player;
+  fullGlow = Math.max(0, fullGlow - dt); if (fullShown && graftCount() < 36) fullShown = false;
   focusing = !!(keys.focus || touchFocus || padFocus);
   shellK += ((focusing ? 0.74 : 1) - shellK) * Math.min(1, dt * 10);
   for (const ring of rings) for (const g of ring) if (g) {
@@ -44,7 +49,7 @@ function updatePlayer(dt) {
   }
   p.inv = Math.max(0, p.inv - dt); p.fireCd -= dt;
   if (state === 'clear') { if (stateT > 1.2) p.y -= (60 + stateT * 220) * dt; touchDX = touchDY = 0; return; }
-  if (p.enter > 0) { p.enter -= dt; p.y += (560 - p.y) * Math.min(1, dt * 5); touchDX = touchDY = 0; return; }
+  if (p.enter > 0) { p.enter -= dt; if (launch && launch.t < 3) launchMove(p, dt); else p.y += (560 - p.y) * Math.min(1, dt * 5); touchDX = touchDY = 0; return; }
   let mx = (keys.right ? 1 : 0) - (keys.left ? 1 : 0), my = (keys.down ? 1 : 0) - (keys.up ? 1 : 0);
   if (mx && my) { mx *= 0.7071; my *= 0.7071; }
   if (!mx && !my) { mx = padAx; my = padAy; }
@@ -166,7 +171,7 @@ function updateEnemyBullets(dt) {
     else if (b.grazed) {
       b.grazed = false;
       if (b.thorn) { bumpStreak(); addScore(5 * chainMult() * streakMult()); spark(b.x, b.y, 2, '#ff9a9a', 50); }
-      else if (addGraft(b.x, b.y)) { b.life = 0; bumpStreak(); stats.grafts++; addScore(10 * chainMult() * streakMult()); sfx.graft(graftCount()); }
+      else if (addGraft(b.x, b.y)) { b.life = 0; bumpStreak(); stats.grafts++; addScore(10 * chainMult() * streakMult()); sfx.graft(graftCount()); if (graftCount() === 36) fullGraftEvent(); }
       else if (!b.scored) { b.scored = true; bumpStreak(); addScore(10 * chainMult() * streakMult()); }
     }
   }
