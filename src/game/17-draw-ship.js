@@ -12,12 +12,12 @@ function drawShip(x, y, s) {
   const ph = (t * beatRate) % 1, beat = Math.exp(-Math.pow((ph - 0.08) / 0.05, 2)) + 0.6 * Math.exp(-Math.pow((ph - 0.26) / 0.05, 2));
   // Pat's painted hull (art/source/ship_whole.jpg) in three layers: hull, a beating organ, and pulsing glow.
   // The code-drawn hull further down is the fallback.
-  const art = artOk('ship_hull');
+  const steel = artOk('st_ship'), art = !steel && artOk('ship_hull');
   // plasma engines
-  const EX = art ? 5.4 : 4, EY = art ? 15 : 13, EW = art ? 2.2 : 1.8;
+  const EX = steel ? 2.4 : art ? 5.4 : 4, EY = steel ? 18 : art ? 15 : 13, EW = steel ? 1.5 : art ? 2.2 : 1.8;
   ctx.globalCompositeOperation = 'lighter';
   for (const ex of [-EX, EX]) {
-    const fl = (art ? 12 : 9) + Math.sin(t * 40 + ex) * 1.5 + Math.random() * 2;
+    const fl = (art || steel ? 12 : 9) + Math.sin(t * 40 + ex) * 1.5 + Math.random() * 2;
     if (PIX) {
       // pixel flame: rows one pixel tall, narrowing and cooling from white through cyan to deep blue
       const rows = Math.round(fl * PXS), p = 1 / PXS;
@@ -34,6 +34,15 @@ function drawShip(x, y, s) {
     ctx.fillStyle = eg; ctx.beginPath(); ctx.moveTo(ex - EW, EY); ctx.lineTo(ex + EW, EY); ctx.lineTo(ex, EY + fl); ctx.closePath(); ctx.fill();
   }
   ctx.globalCompositeOperation = 'source-over';
+  if (steel) {
+    // v19 steel hull with an open chamber; the heart beats inside it, around the hitbox core
+    spr('st_ship', 0, 0, 1);
+    sprGlow('st_ship_glow', 0, 0, 1, 0, 0.45 + hot * 0.6 + beat * 0.3 + fullGlow * 0.8);
+    spr('st_heart', 0, 0, 1 + beat * 0.2 + fullGlow * 0.06);
+    sprGlow('st_heart_glow', 0, 0, 1 + beat * 0.2, 0, 0.35 + hot * 0.4 + beat * 0.55 + fullGlow * 0.6);
+    for (const sd of [-1, 1]) { const blink = Math.floor(t * 2.5 + (sd > 0 ? 0.5 : 0)) % 2 === 0; if (blink) glowDot(sd * 13.9, 7.8, 2.6, 'rgba(140,250,255,0.9)'); }
+    ctx.restore(); return;
+  }
   if (art) {
     spr('ship_hull', 0, 0, 1);
     const od = ART_DIM.ship_organ;
@@ -127,6 +136,7 @@ function drawShip(x, y, s) {
   ctx.restore();
 }
 function drawShellAt(cx, cy, list, k) {
+  if (artOk('st_ship')) { drawTendrils(cx, cy, list, k || 1); return drawSeedShards(cx, cy, list); }
   if (PIX) return drawShellPix(cx, cy, list, k || 1);
   drawTendrils(cx, cy, list, k || 1);
   // glow
@@ -173,10 +183,13 @@ function drawCore() {
   const p = player;
   if (!p.alive || state === 'title') return;
   const glow = clamp(1 - (p.nearD - 6) / 34, 0, 1);
+  // with the steel ship the core is a small hard dot so the heart around it still shows
+  const st = artOk('st_ship'), dr = st ? 1.5 : 2.4, ga = st ? 0.22 : 0.5;
   if (PIX) {
-    pxGlow(p.x, p.y, 9 + glow * 7, 'rgba(230,255,245,' + (0.5 + glow * 0.4).toFixed(2) + ')');
-    ctx.fillStyle = '#ffffff'; pxDisc(p.x, p.y, 2.4);
-    ctx.fillStyle = 'rgba(255,255,255,0.85)'; pxDisc(p.x, p.y, 5, 1);
+    pxGlow(p.x, p.y, (st ? 7 : 9) + glow * 7, 'rgba(230,255,245,' + (ga + glow * 0.4).toFixed(2) + ')');
+    ctx.fillStyle = st ? '#0c0e12' : '#ffffff'; if (st) pxDisc(p.x, p.y, dr + 0.5);
+    ctx.fillStyle = '#ffffff'; pxDisc(p.x, p.y, dr);
+    ctx.fillStyle = st ? 'rgba(255,255,255,0.45)' : 'rgba(255,255,255,0.85)'; pxDisc(p.x, p.y, st ? 5.2 : 5, 1);
     if (focusing) {
       ctx.fillStyle = 'rgba(184,255,207,0.8)';
       for (let i = 0; i < 8; i++) pxArc(p.x, p.y, 10, i * TAU / 8, i * TAU / 8 + TAU / 16, 1);
@@ -186,11 +199,12 @@ function drawCore() {
   }
   ctx.globalCompositeOperation = 'lighter';
   const cg = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, 9 + glow * 7);
-  cg.addColorStop(0, 'rgba(255,255,255,' + (0.5 + glow * 0.4).toFixed(2) + ')'); cg.addColorStop(1, 'rgba(160,255,220,0)');
+  cg.addColorStop(0, 'rgba(255,255,255,' + (ga + glow * 0.4).toFixed(2) + ')'); cg.addColorStop(1, 'rgba(160,255,220,0)');
   ctx.fillStyle = cg; ctx.beginPath(); ctx.arc(p.x, p.y, 9 + glow * 7, 0, TAU); ctx.fill();
   ctx.globalCompositeOperation = 'source-over';
-  ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(p.x, p.y, 2.4, 0, TAU); ctx.fill();
-  ctx.strokeStyle = 'rgba(255,255,255,0.85)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(p.x, p.y, 4.6, 0, TAU); ctx.stroke();
+  if (st) { ctx.fillStyle = '#0c0e12'; ctx.beginPath(); ctx.arc(p.x, p.y, dr + 0.6, 0, TAU); ctx.fill(); }
+  ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(p.x, p.y, dr, 0, TAU); ctx.fill();
+  ctx.strokeStyle = st ? 'rgba(255,255,255,0.45)' : 'rgba(255,255,255,0.85)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(p.x, p.y, st ? 5.2 : 4.6, 0, TAU); ctx.stroke();
   if (focusing) {
     ctx.strokeStyle = 'rgba(184,255,207,0.8)'; ctx.setLineDash([3, 3]);
     ctx.beginPath(); ctx.arc(p.x, p.y, 10, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
@@ -247,7 +261,8 @@ function drawTendrils(cx, cy, list, k) {
       pts.push([rx + dx * u + nx * off, ry + dy * u + ny * off]);
     }
     const ripe = g.age >= RIPE_TIME;
-    for (const [c, w0, w1] of [['#24081c', 1.5, 0.8], [ripe ? '#c95a7a' : '#8c2862', 0.75, 0.4]]) {
+    const stl = artOk('st_ship'); if (stl) ctx.globalAlpha = g.ring === 0 ? 0.5 : 0.7;
+    for (const [c, w0, w1] of stl ? [['#1e070c', 1.1, 0.6], [ripe ? '#ff5a6e' : '#7d1b2b', 0.55, 0.3]] : [['#24081c', 1.5, 0.8], [ripe ? '#c95a7a' : '#8c2862', 0.75, 0.4]]) {
       ctx.fillStyle = fc(c);
       for (let i = 0; i < n; i++) tLine(pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1], w0 + (w1 - w0) * i / n);
     }
@@ -266,5 +281,6 @@ function drawTendrils(cx, cy, list, k) {
       const i = Math.min(n, Math.floor((1 - ph) * n)), [px, py] = pts[i];
       ctx.fillStyle = graftColor(g, 0.9); tDisc(px, py, 0.9);
     }
+    ctx.globalAlpha = 1;
   }
 }

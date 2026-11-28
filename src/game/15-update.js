@@ -66,7 +66,28 @@ function updatePlayer(dt) {
     const sp2 = focusing ? 3 : 6;
     shots.push({ x: p.x - sp2, y: p.y - 14, vy: -760, dmg: 1 });
     shots.push({ x: p.x + sp2, y: p.y - 14, vy: -760, dmg: 1 });
+    fireArray(p);
     sfx.shot();
+  }
+}
+// The firing array grows with the graft, to make up for the weight of the shell:
+// 6+ seeds add wing guns, 18+ a wider pair, 30+ a heavy centre lance, and every ripe seed takes turns firing a needle.
+// Focus pulls the spread in tight.
+function fireTier() { const n = graftCount(); return n >= 30 ? 3 : n >= 18 ? 2 : n >= 6 ? 1 : 0; }
+function angShot(x, y, a, dmg, kind) { shots.push({ x, y, vx: Math.sin(a) * 760, vy: -Math.cos(a) * 760, dmg, kind }); }
+function fireArray(p) {
+  const tier = fireTier(), fk = focusing ? 0.3 : 1;
+  p.vol = (p.vol || 0) + 1;
+  if (tier >= 1) for (const sd of [-1, 1]) angShot(p.x + sd * 11 * (focusing ? 0.6 : 1), p.y - 2, sd * 0.13 * fk, 0.5, 'wing');
+  if (tier >= 2 && p.vol % 2 === 0) for (const sd of [-1, 1]) angShot(p.x + sd * 7, p.y - 6, sd * 0.3 * fk, 0.5, 'wing');
+  if (tier >= 3 && p.vol % 2 === 1) shots.push({ x: p.x, y: p.y - 22, vy: -900, dmg: 1.6, kind: 'lance' });
+  // ripe seeds fire needles in turn, two per volley at most
+  const ripe = [];
+  for (const ring of rings) for (const g of ring) if (g && g.fly <= 0 && g.age >= RIPE_TIME) ripe.push(g);
+  for (let k = 0; k < Math.min(2, ripe.length); k++) {
+    const g = ripe[(p.vol * 2 + k) % ripe.length], [x, y] = slotPos(g.ring, g.slot);
+    const ox = x - p.x, oy = y - p.y, d = Math.hypot(ox, oy) || 1;
+    angShot(x, y, Math.atan2(ox / d * 0.35 * fk, 1), 0.35, 'needle');
   }
 }
 function nearestTarget(x, y, relN) {
@@ -79,8 +100,8 @@ function nearestTarget(x, y, relN) {
   return best;
 }
 function updateShots(dt) {
-  for (const s of shots) s.y += s.vy * dt;
-  shots = shots.filter(s => s.y > -20 && !s.hit);
+  for (const s of shots) { s.y += s.vy * dt; if (s.vx) s.x += s.vx * dt; }
+  shots = shots.filter(s => s.y > -20 && s.x > -20 && s.x < W + 20 && !s.hit);
   for (const s of shards) {
     s.t += dt; s.life -= dt;
     let spd = Math.hypot(s.vx, s.vy);
@@ -109,7 +130,7 @@ function hitEnemies() {
       if (hitsBox(e, s.x, s.y, 2)) {
         s.hit = true;
         if (e.invuln || e.needRelease) { sfx.ping(); parts.push({ x: s.x, y: s.y, vx: rand(-60, 60), vy: 60, life: 0.15, max: 0.15, size: 2, kind: 'spark', color: '#9fd8ff' }); }
-        else { damage(e, e.armor ? 0.25 : 1, 1); hitKick(e, 0, -0.9, s.x, s.y); }
+        else { damage(e, (e.armor ? 0.25 : 1) * (s.dmg || 1), 1); hitKick(e, 0, -0.9, s.x, s.y); }
         break;
       }
     }

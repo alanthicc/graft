@@ -1,0 +1,26 @@
+t = 2.3; FL = false; state = 'play';
+ctx.setTransform(PXS, 0, 0, PXS, 0, 0);
+ctx.fillStyle = '#1a2230'; ctx.fillRect(0, 0, 360, 640);
+Object.assign(player, { x: 180, y: 585, alive: true, nearD: 40, inv: 0 });
+drawDrone({ x: 40, y: 50, t: 1.1, x0: 50 });
+drawDrone({ x: 100, y: 55, t: 1.35, x0: 120 });
+drawSower({ x: 175, y: 60, t: 0.7, shotT: 0.3 });
+drawNeedler({ x: 250, y: 55, t: 0.2, phase: 0 });
+drawNeedler({ x: 320, y: 60, t: 0.2, phase: 1 });
+drawBloom({ x: 30, y: 135, t: 0.5, x0: 40 });
+drawBloom({ x: 70, y: 140, t: 1.5, x0: 80 });
+drawHusk({ x: 130, y: 140, t: 0.5 });
+drawNode({ x: 190, y: 135, t: 0.3, a0: 0, needRelease: true });
+drawNode({ x: 220, y: 135, t: 0.9, a0: 1, needRelease: false });
+drawGate({ x: 300, y: 165, t: 0.5, spin: 0.4 });
+drawWarden({ x: 90, y: 280, t: 0.5, spin: 0.3, stage: 1 });
+drawWarden({ x: 270, y: 300, t: 0.5, spin: 0.9, stage: 2, invuln: true });
+const w = { x: -900, y: 300, t: 0.5, spin: 0.9, stage: 2, invuln: true }; drawWarden(w);
+w.stage = 3; w.invuln = false; t = 2.6; drawWarden(w); w.x = 95; w.y = 470; t = 3.1; drawWarden(w);
+drawWarden({ x: 270, y: 500, t: 0.5, spin: 0.9, stage: 3 });
+t = 2.3;
+const list = [];
+for (let ri = 0; ri < 3; ri++) for (let si = 0; si < RING_N[ri]; si += (ri === 2 ? 2 : 1)) { const a = si * TAU / RING_N[ri] + ri * 0.3, r = RING_R[ri]; list.push({ ring: ri, slot: si, age: (si % 3) ? 5 : 1, fly: 0, pos: [180 + Math.cos(a) * r, 585 + Math.sin(a) * r] }); }
+drawShip(180, 585); drawShellAt(180, 585, list, 1); drawCore();
+drawShip(60, 600);
+Object.assign(player, { x: 60, y: 600 }); drawCore();

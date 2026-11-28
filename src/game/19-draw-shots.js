@@ -2,7 +2,11 @@
 function drawShots() {
   ctx.globalCompositeOperation = 'lighter';
   if (pixBullets()) {
-    for (const s of shots) pixDraw(PB.shot, s.x, s.y);
+    for (const s of shots) {
+      if (s.kind === 'needle') { ctx.fillStyle = '#ffb347'; pxLine(s.x, s.y - 2, s.x - s.vx * 0.004, s.y + 2, 0.5); continue; }
+      pixDraw(PB.shot, s.x, s.y);
+      if (s.kind === 'lance') { pixDraw(PB.shot, s.x, s.y + 7); ctx.fillStyle = '#ff5a6e'; pxLine(s.x, s.y - 6, s.x, s.y + 12, 0.5); }
+    }
     for (const s of shards) pixDraw(PB.shard[s.ripe > 0.99 ? 1 : 0][dir16(s.vx, s.vy)], s.x, s.y);
     ctx.globalCompositeOperation = 'source-over';
     return;
