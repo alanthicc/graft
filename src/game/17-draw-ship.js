@@ -111,19 +111,23 @@ function drawShip(x, y, s) {
   const rc = state !== 'title' && typeof ringCount === 'function' ? [ringCount(0) > 0, ringCount(1) > 0, ringCount(2) > 0] : [true, false, false];
   (art ? [[6.5, -1.3], [6.5, 0.8], [6.2, 4.1], [4.4, -3.9]] : [[9.6, 4.6], [12, 6.2], [14.2, 7.6]]).forEach(([nx, ny], i) => {
     const on = (i < 3 && rc[i]) || fullGlow > 0;
+    if (PIX) { pxGlow(nx, ny, on ? 3.4 : 1.8, on ? 'rgba(255,215,140,0.95)' : 'rgba(150,80,90,0.5)'); return; }
     const ng = ctx.createRadialGradient(nx, ny, 0, nx, ny, on ? 3.4 : 1.6);
     ng.addColorStop(0, on ? 'rgba(255,215,140,0.95)' : 'rgba(150,80,90,0.5)'); ng.addColorStop(1, 'rgba(255,140,80,0)');
     ctx.fillStyle = ng; ctx.beginPath(); ctx.arc(nx, ny, on ? 3.4 : 1.6, 0, TAU); ctx.fill();
   });
   // organ glow: steady with the graft level, flaring on a full graft
   const gr = 7 + hot * 6 + fullGlow * 10 + beat * 2;
+  if (PIX) pxGlow(0, 1.6, gr, 'rgba(255,130,175,' + (0.22 + hot * 0.3 + fullGlow * 0.3).toFixed(2) + ')'); else {
   const gg = ctx.createRadialGradient(0, 1.6, 0, 0, 1.6, gr);
   gg.addColorStop(0, 'rgba(255,130,175,' + (0.22 + hot * 0.3 + fullGlow * 0.3).toFixed(2) + ')'); gg.addColorStop(1, 'rgba(255,80,140,0)');
   ctx.fillStyle = gg; ctx.beginPath(); ctx.arc(0, 1.6, gr, 0, TAU); ctx.fill();
+  }
   ctx.globalCompositeOperation = 'source-over';
   ctx.restore();
 }
 function drawShellAt(cx, cy, list, k) {
+  if (PIX) return drawShellPix(cx, cy, list);
   // root tendrils: each graft is tied back to the ship
   ctx.lineWidth = 0.8;
   for (const g of list) {
@@ -165,7 +169,8 @@ function drawPlayer() {
   if (relHeld && !relDone && relHeldT > 0.08 && graftCount()) {
     const k = clamp(relHeldT / 0.4, 0, 1);
     ctx.strokeStyle = '#ffb347'; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.arc(p.x, p.y, 38 * shellK, -Math.PI / 2, -Math.PI / 2 + k * TAU); ctx.stroke();
+    if (PIX) { ctx.fillStyle = '#ffb347'; pxArc(p.x, p.y, 38 * shellK, -Math.PI / 2, -Math.PI / 2 + k * TAU, 1.5); }
+    else { ctx.beginPath(); ctx.arc(p.x, p.y, 38 * shellK, -Math.PI / 2, -Math.PI / 2 + k * TAU); ctx.stroke(); }
     const pv = previewRelease(true);
     txt('+' + pv.pts + (pv.n >= 12 ? '  CHAIN+' : ''), p.x, p.y - 44 * shellK, 9, pv.n >= 12 ? '#b8ffcf' : '#ffd79a', 'center');
   }
@@ -174,6 +179,17 @@ function drawCore() {
   const p = player;
   if (!p.alive || state === 'title') return;
   const glow = clamp(1 - (p.nearD - 6) / 34, 0, 1);
+  if (PIX) {
+    pxGlow(p.x, p.y, 9 + glow * 7, 'rgba(230,255,245,' + (0.5 + glow * 0.4).toFixed(2) + ')');
+    ctx.fillStyle = '#ffffff'; pxDisc(p.x, p.y, 2.4);
+    ctx.fillStyle = 'rgba(255,255,255,0.85)'; pxDisc(p.x, p.y, 5, 1);
+    if (focusing) {
+      ctx.fillStyle = 'rgba(184,255,207,0.8)';
+      for (let i = 0; i < 8; i++) pxArc(p.x, p.y, 10, i * TAU / 8, i * TAU / 8 + TAU / 16, 1);
+      ctx.fillRect(p.x - 15, p.y - 0.5, 4, 1); ctx.fillRect(p.x + 11, p.y - 0.5, 4, 1); ctx.fillRect(p.x - 0.5, p.y - 15, 1, 4); ctx.fillRect(p.x - 0.5, p.y + 11, 1, 4);
+    }
+    return;
+  }
   ctx.globalCompositeOperation = 'lighter';
   const cg = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, 9 + glow * 7);
   cg.addColorStop(0, 'rgba(255,255,255,' + (0.5 + glow * 0.4).toFixed(2) + ')'); cg.addColorStop(1, 'rgba(160,255,220,0)');
@@ -189,3 +205,20 @@ function drawCore() {
   }
 }
 
+// pixel mode: grafts as pixel cells tied back to the ship by pixel tendrils
+function drawShellPix(cx, cy, list) {
+  for (const g of list) {
+    const [x, y] = g.pos, mx = (cx + x) / 2 + Math.sin(t * 3 + g.slot) * 2.5, my = (cy + y) / 2 + Math.cos(t * 3 + g.slot) * 2.5;
+    ctx.fillStyle = graftColor(g, 0.2 + g.ring * 0.04); pxQuad(cx, cy, mx, my, x, y, 0.5);
+  }
+  ctx.globalCompositeOperation = 'lighter';
+  for (const g of list) { const [x, y] = g.pos, ripe = g.age >= RIPE_TIME; ctx.fillStyle = graftColor(g, ripe ? 0.3 + 0.15 * Math.sin(t * 8 + g.slot) : 0.18); pxDisc(x, y, ripe ? 6.5 : 5.2); }
+  ctx.globalCompositeOperation = 'source-over';
+  for (const g of list) {
+    const [x, y] = g.pos, ripe = g.age >= RIPE_TIME, r = ripe ? 3.9 : 3.4, a = Math.atan2(y - cy, x - cx);
+    ctx.fillStyle = 'rgba(240,255,240,0.75)'; pxDisc(x, y, r + 0.5);
+    ctx.fillStyle = graftColor(g, 1); pxDisc(x, y, r);
+    ctx.fillStyle = ripe ? '#a85a12' : '#2f7a52'; pxDisc(x + Math.cos(a) * 0.8, y + Math.sin(a) * 0.8, r * 0.45);
+    ctx.fillStyle = 'rgba(255,255,255,0.8)'; pxDisc(x - r * 0.45, y - r * 0.5, 0.6);
+  }
+}

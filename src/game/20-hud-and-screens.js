@@ -1,5 +1,6 @@
 // ---------- HUD and screens ----------
 function txt(s, x, y, size, color, align, font, weight) {
+  if (PIX) return pixText(s, x, y, size, color || '#e6f2ea', align || 'left', (weight || 600) >= 700 || font === FD);
   ctx.font = (weight || 600) + ' ' + size + 'px ' + (font || FM); ctx.textAlign = align || 'left'; ctx.textBaseline = 'alphabetic';
   ctx.fillStyle = color || '#e6f2ea'; ctx.fillText(s, x, y);
 }
@@ -62,7 +63,7 @@ function drawTitle() {
   const cx = W / 2, cy = 268 + Math.sin(t * 1.6) * 4;
   drawShip(cx, cy, 1.3);
   drawShellAt(cx, cy, DEMO.map(g => { const a = g.slot * TAU / RING_N[g.ring] + ringRot[g.ring], r = RING_R[g.ring] * 1.4; return Object.assign({ pos: [cx + Math.cos(a) * r, cy + Math.sin(a) * r] }, g); }), 1.4);
-  ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(cx, cy, 2.6, 0, TAU); ctx.fill();
+  ctx.fillStyle = '#fff'; if (PIX) pxDisc(cx, cy, 2.6); else { ctx.beginPath(); ctx.arc(cx, cy, 2.6, 0, TAU); ctx.fill(); }
   const lines = [
     ['Only the white core kills you.', '#e6f2ea'],
     ['Brush past pink seeds to graft them on.', '#ff8fbf'],

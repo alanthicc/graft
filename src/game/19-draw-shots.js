@@ -61,6 +61,7 @@ function drawEBullets() {
   }
 }
 function drawParts() {
+  if (PIX) return drawPartsPix();
   for (const q of parts) if (q.kind === 'goo') { const k = q.life / q.max; q.vy += 3; ctx.fillStyle = 'rgba(120,220,160,' + (0.7 * k).toFixed(2) + ')'; ctx.beginPath(); ctx.ellipse(q.x, q.y, q.size * 0.7, q.size, Math.atan2(q.vy, q.vx) + Math.PI / 2, 0, TAU); ctx.fill(); }
   for (const q of parts) if (q.kind === 'smoke') { const k = q.life / q.max; ctx.fillStyle = 'rgba(24,44,34,' + (0.45 * k).toFixed(2) + ')'; ctx.beginPath(); ctx.arc(q.x, q.y, q.size * (1.6 - k * 0.6), 0, TAU); ctx.fill(); }
   ctx.globalCompositeOperation = 'lighter';
@@ -76,3 +77,20 @@ function drawParts() {
   ctx.globalAlpha = 1;
 }
 
+// pixel mode: the same particles on the pixel grid, with stepped fades
+function drawPartsPix() {
+  for (const q of parts) if (q.kind === 'goo') { const k = q.life / q.max; q.vy += 3; ctx.fillStyle = '#78dca0'; ctx.globalAlpha = 0.7 * k; pxDisc(q.x, q.y, q.size * 0.85); }
+  for (const q of parts) if (q.kind === 'smoke') { const k = q.life / q.max; ctx.fillStyle = '#182c22'; ctx.globalAlpha = 0.45 * k; pxDisc(q.x, q.y, q.size * (1.6 - k * 0.6)); }
+  ctx.globalAlpha = 1;
+  ctx.globalCompositeOperation = 'lighter';
+  for (const q of parts) {
+    const k = q.life / q.max;
+    if (q.kind === 'spark') { ctx.globalAlpha = qa(k); ctx.fillStyle = q.color; const z = Math.max(1, Math.round(q.size * PXS * 0.75)) / PXS; ctx.fillRect(Math.round((q.x - z / 2) * PXS) / PXS, Math.round((q.y - z / 2) * PXS) / PXS, z, z); }
+    else if (q.kind === 'ring') { ctx.globalAlpha = k; ctx.fillStyle = '#c8ffd8'; pxDisc(q.x, q.y, q.size * (1.2 - k), 1.5); }
+    else if (q.kind === 'muzzle') { ctx.globalAlpha = k; ctx.fillStyle = q.color; pxDisc(q.x, q.y, q.size * (1.4 - k * 0.6)); }
+    else if (q.kind === 'wave') { ctx.globalAlpha = k * 0.7; ctx.fillStyle = '#ffd79a'; pxDisc(player.x, player.y, q.size * (1.05 - k * 0.6), 1.5 + 3 * k); }
+  }
+  ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+  for (const q of parts) if (q.kind === 'text') { ctx.globalAlpha = clamp(q.life / q.max * 2, 0, 1); txt(q.txt, q.x, q.y, 10, q.color, 'center', FM, 600); }
+  ctx.globalAlpha = 1;
+}

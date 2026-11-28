@@ -65,7 +65,39 @@ function drawSky2D() {
   if (skyMood > 0.02) { ctx.fillStyle = 'rgba(120,20,70,' + (0.2 * skyMood).toFixed(3) + ')'; ctx.fillRect(-20, -20, W + 40, H + 40); }
 }
 // a hive ship far below: a ridged organic hull with pink lights along its spine and trailing tendrils
+const HIVE_SPR = new Map();
+function drawHivePix(x, y, s, a) {
+  const key = Math.round(s * 20);
+  let c = HIVE_SPR.get(key);
+  if (c === undefined) {
+    // the ridged hull, baked once per size with a few flat tones
+    c = pixBake(96 * s, 128 * s, g => {
+      g.scale(s, s); g.translate(0, 9);
+      g.fillStyle = '#24101e'; g.beginPath(); g.moveTo(0, -70); g.bezierCurveTo(46, -50, 40, 30, 0, 52); g.bezierCurveTo(-40, 30, -46, -50, 0, -70); g.fill();
+      g.fillStyle = '#3a1a30'; g.beginPath(); g.moveTo(0, -66); g.bezierCurveTo(30, -50, 26, 0, 4, 40); g.bezierCurveTo(20, -10, 14, -48, 0, -66); g.fill();
+      g.strokeStyle = '#120810'; g.lineWidth = 2.4;
+      for (let i = -3; i <= 3; i++) { g.beginPath(); g.moveTo(-34 + Math.abs(i) * 3, i * 14); g.quadraticCurveTo(0, i * 14 + 8, 34 - Math.abs(i) * 3, i * 14); g.stroke(); }
+    }, ['#24101e', '#3a1a30', '#120810']);
+    HIVE_SPR.set(key, c);
+  }
+  if (!c) return false;
+  ctx.globalAlpha = a;
+  ctx.fillStyle = 'rgba(70,20,50,0.7)';
+  for (let i = -2; i <= 2; i++) {
+    let px = x + i * 9 * s, py = y + 40 * s;
+    for (let k = 1; k <= 6; k++) {
+      const u = k / 6, v = 1 - u, bx = [i * 9, i * 12 + Math.sin(t + i) * 8, i * 6 - Math.sin(t * 0.8 + i) * 10, i * 10], by = [40, 80, 110, 140];
+      const nx = x + s * (v * v * v * bx[0] + 3 * v * v * u * bx[1] + 3 * v * u * u * bx[2] + u * u * u * bx[3]), ny = y + s * (v * v * v * by[0] + 3 * v * v * u * by[1] + 3 * v * u * u * by[2] + u * u * u * by[3]);
+      pxLine(px, py, nx, ny, 3 * s); px = nx; py = ny;
+    }
+  }
+  pixDraw(c, x, y - 9 * s);
+  for (let i = 0; i < 6; i++) { const on = 0.5 + 0.5 * Math.sin(t * 2.4 - i * 0.7); pxGlow(x, y + (-50 + i * 18) * s, 9 * s, 'rgba(255,110,190,' + (0.35 + 0.45 * on).toFixed(2) + ')'); }
+  ctx.globalAlpha = 1;
+  return true;
+}
 function drawHive(x, y, s, a) {
+  if (PIX && drawHivePix(x, y, s, a)) return;
   ctx.save(); ctx.translate(x, y); ctx.scale(s, s); ctx.globalAlpha = a;
   ctx.strokeStyle = 'rgba(70,20,50,0.7)'; ctx.lineWidth = 3;
   for (let i = -2; i <= 2; i++) { ctx.beginPath(); ctx.moveTo(i * 9, 40); ctx.bezierCurveTo(i * 12 + Math.sin(t + i) * 8, 80, i * 6 - Math.sin(t * 0.8 + i) * 10, 110, i * 10, 140); ctx.stroke(); }
@@ -85,6 +117,15 @@ function drawHive(x, y, s, a) {
 function drawWreck(w) {
   const span = 1500, y = ((w.y + scroll * w.k) % span + span) % span - 200, x = w.x + (y / H) * w.dx;
   if (y < -60 || y > H + 220) return;
+  if (PIX) {
+    ctx.fillStyle = '#34323a';
+    for (let i = 12; i >= 1; i--) { ctx.globalAlpha = 0.3 * (1 - i / 13); pxDisc(x - (w.dx * i) / 12 + Math.sin(t * 1.3 + i) * 2, y - i * 13, 3 + i * 1.6); }
+    ctx.globalAlpha = 1;
+    const f = 0.7 + 0.3 * Math.sin(t * 23 + w.x);
+    pxGlow(x, y, 10 * f, 'rgba(255,120,40,0.75)'); pxGlow(x, y, 4 * f, 'rgba(255,230,170,0.9)');
+    ctx.fillStyle = '#15171c'; ctx.fillRect(Math.round(x * 2) / 2 - 4, Math.round(y * 2) / 2 - 2, 8, 2); ctx.fillRect(Math.round(x * 2) / 2 - 2.5, Math.round(y * 2) / 2, 5, 2); ctx.fillRect(Math.round(x * 2) / 2 - 1, Math.round(y * 2) / 2 + 2, 2, 3);
+    return;
+  }
   for (let i = 12; i >= 1; i--) {
     const r = 3 + i * 1.6, a = 0.24 * (1 - i / 13);
     ctx.fillStyle = 'rgba(52,50,58,' + a.toFixed(3) + ')';
@@ -114,7 +155,8 @@ function drawBackground() {
     if (hash(slot * 7 + i) < 0.55) continue;
     const fx = 20 + hash(slot * 13 + i) * (W - 40), fy = hash(slot * 17 + i) * H + ph * 18, r = 2 + ph * 7;
     ctx.fillStyle = 'rgba(255,170,90,' + (0.5 * (1 - ph)).toFixed(3) + ')';
-    ctx.beginPath(); ctx.arc(fx, fy, r, 0, TAU); ctx.fill();
+    if (PIX) { ctx.fillStyle = '#ffaa5a'; ctx.globalAlpha = 0.55 * (1 - ph); pxDisc(fx, fy, r, ph > 0.4 ? 1.5 : 0); ctx.globalAlpha = 1; }
+    else { ctx.beginPath(); ctx.arc(fx, fy, r, 0, TAU); ctx.fill(); }
   }
   ctx.globalCompositeOperation = 'source-over';
   for (const w of WRECKS) drawWreck(w);
@@ -129,6 +171,15 @@ function drawBackground() {
   }
   // seed rain: the hive seeding the world below, thicker as it closes in
   ctx.globalCompositeOperation = 'lighter';
+  if (PIX) {
+    ctx.fillStyle = 'rgba(255,120,190,' + qa(0.1 + 0.25 * m).toFixed(3) + ')';
+    for (const r of RAIN) { const y = ((r.y + scroll * r.k + t * 60) % (H + 80)) - 40, x = r.x + y * 0.18; pxLine(x, y, x - r.len * 0.18, y - r.len, 0.5); }
+    const sl = clamp((scrollV - 60) / 140, 0, 2.5);
+    if (sl > 0.05) { ctx.fillStyle = 'rgba(200,230,255,' + qa(0.12 * Math.min(1.6, sl)).toFixed(3) + ')'; for (const r of RUSH) { const y = (r.y + scroll * r.k) % (H + 60) - 30; pxLine(r.x, y, r.x, y - 10 - 26 * sl * r.k, 0.5); } }
+    ctx.globalCompositeOperation = 'source-over';
+    if (launch) drawLaunch();
+    return;
+  }
   ctx.lineWidth = 1.2; ctx.beginPath();
   for (const r of RAIN) {
     const y = ((r.y + scroll * r.k + t * 60) % (H + 80)) - 40, x = r.x + y * 0.18;
@@ -185,15 +236,26 @@ function drawLaunch() {
   const L = launch.t, c = carrierPose();
   if (c.y - 270 * c.s < H + 40) drawCarrier(180, c.y, c.s, c.a, L);
   // wingmen off the side catapults
+  const rx = artOk('carrier') ? 30 : 40;
   for (const [side, t0] of [[-1, 1.5], [1, 1.78]]) {
-    const u = L - t0, s = c.s, x0 = 180 + side * 40 * s;
+    const u = L - t0, s = c.s, x0 = 180 + side * rx * s;
     let y = c.y + 70 * s, x = x0;
     if (u > 0) { y = c.y + 70 * s - 520 * u * u - 80 * u; x = x0 + side * 30 * u; }
     if (y < -40 || y > H + 40) continue;
     drawWingman(x, y, u > 0 ? 1 : s, u > 0);
   }
 }
+let wingSpr = null;
 function drawWingman(x, y, s, burn) {
+  if (PIX) {
+    // pixel wingman: baked once from the shape below, with a pixel flame
+    if (wingSpr === null) wingSpr = pixBake(22, 28, g => { g.scale(0.62, 0.62); wingShape(g); }, ['#5a6672', '#9fd8ff', '#3a434e', '#c6ced8', '#0b0e16']) || false;
+    if (wingSpr) {
+      if (burn) { const fl = 14 + Math.random() * 6; ctx.globalCompositeOperation = 'lighter'; for (let i = 0; i < fl * PXS; i++) { const k = i / (fl * PXS); ctx.fillStyle = k < 0.3 ? '#dff6ff' : k < 0.6 ? '#5ac8ff' : '#2f6bff'; const hw = Math.max(0.5, Math.round((1 - k) * 2.5 * PXS) / PXS); ctx.fillRect(Math.round((x - hw) * PXS) / PXS, Math.round((y + 6 * s) * PXS) / PXS + i / PXS, hw * 2, 1 / PXS); } ctx.globalCompositeOperation = 'source-over'; }
+      ctx.save(); ctx.translate(x, y); if (s !== 1) ctx.scale(s, s); pixDraw(wingSpr, 0, 0); ctx.restore();
+      return;
+    }
+  }
   ctx.save(); ctx.translate(x, y); ctx.scale(s * 0.62, s * 0.62);
   if (burn) {
     ctx.globalCompositeOperation = 'lighter';
@@ -201,15 +263,62 @@ function drawWingman(x, y, s, burn) {
     ctx.fillStyle = fl; ctx.beginPath(); ctx.moveTo(-4, 8); ctx.lineTo(4, 8); ctx.lineTo(0, 44 + Math.random() * 8); ctx.fill();
     ctx.globalCompositeOperation = 'source-over';
   }
-  ctx.fillStyle = '#5a6672'; ctx.beginPath(); ctx.moveTo(0, -20); ctx.lineTo(16, 10); ctx.lineTo(5, 8); ctx.lineTo(0, 12); ctx.lineTo(-5, 8); ctx.lineTo(-16, 10); ctx.closePath(); ctx.fill();
-  ctx.fillStyle = '#9fd8ff'; ctx.beginPath(); ctx.ellipse(0, -6, 2.5, 5, 0, 0, TAU); ctx.fill();
+  wingShape(ctx);
   ctx.restore();
+}
+function wingShape(g) {
+  g.fillStyle = '#5a6672'; g.beginPath(); g.moveTo(0, -20); g.lineTo(16, 10); g.lineTo(5, 8); g.lineTo(0, 12); g.lineTo(-5, 8); g.lineTo(-16, 10); g.closePath(); g.fill();
+  g.strokeStyle = '#c6ced8'; g.lineWidth = 1.2; g.beginPath(); g.moveTo(0, -20); g.lineTo(16, 10); g.stroke();
+  g.fillStyle = '#9fd8ff'; g.beginPath(); g.ellipse(0, -6, 2.5, 5, 0, 0, TAU); g.fill();
 }
 // the carrier, top down: an armoured flight deck held up by four lift fans, an island tower to starboard,
 // one catapult on the centreline and two for wingmen, and a fire burning aft where it has already been hit
 const HULL = [[0, -264], [22, -252], [46, -204], [60, -124], [66, -24], [66, 200], [60, 310], [-60, 310], [-66, 200], [-66, -24], [-60, -124], [-46, -204], [-22, -252]];
 function hullPath(k, ox, oy) { ctx.beginPath(); HULL.forEach((p, i) => i ? ctx.lineTo(p[0] * k + ox, p[1] * k + oy) : ctx.moveTo(p[0] * k + ox, p[1] * k + oy)); ctx.closePath(); }
+// pixel mode: the futuristic carrier from tools/art/carrier.py, with its lights pulsing, the rail lights
+// chasing toward the bow while the catapult charges, blinking deck lights and a pixel fire aft
+function drawCarrierPix(cx, cy, s, a, L) {
+  const pre = L < LAUNCH_FIRE;
+  ctx.save(); ctx.globalAlpha = a * 0.34; spr('carrier_shadow', cx + 26 * s, cy + 34 * s, s); ctx.globalAlpha = a;
+  spr('carrier', cx, cy, s);
+  sprGlow('carrier_glow', cx, cy, s, 0, a * (0.75 + 0.25 * Math.sin(t * 3) + (pre ? 0.7 * L / LAUNCH_FIRE : 0)));
+  ctx.translate(cx, cy); ctx.scale(s, s);
+  const q = (v) => Math.round(v * PXS) / PXS, p = 1 / PXS;
+  ctx.globalCompositeOperation = 'lighter';
+  // the rail's emitters light up in sequence toward the bow, faster as the catapult charges
+  const chase = pre ? (L * (4 + 8 * L)) % 1 : 0, lk = pre ? 0.3 + 0.7 * (L / LAUNCH_FIRE) : 0.15;
+  for (let i = 0; i < 13; i++) {
+    const on = pre ? Math.max(0, 1 - Math.abs(((i / 13 - chase) % 1 + 1) % 1 - 0) * 6) : 0.2;
+    ctx.fillStyle = 'rgba(140,240,255,' + (lk * (0.25 + 0.75 * on)).toFixed(2) + ')';
+    const y = 24 - i * 22; ctx.fillRect(-8, y, 2, 3); ctx.fillRect(6, y, 2, 3);
+  }
+  // the shuttle: a hot spot under the ship until it fires, then parked at the bow
+  const shy = pre ? 0 : -250;
+  ctx.fillStyle = '#5ac8ff'; ctx.fillRect(-4, shy - 3, 8, 6); ctx.fillStyle = '#dff6ff'; ctx.fillRect(-2, shy - 1.5, 4, 3);
+  // deck edge lights, blinking in a run
+  for (let y = -160; y < 280; y += 26) {
+    ctx.fillStyle = ((Math.floor(t * 5) + y / 26) & 1) ? '#ffb347' : 'rgba(255,179,71,0.25)';
+    ctx.fillRect(-60 + (y < -60 ? 12 : 0), y, 1.5, 1.5); ctx.fillRect(58.5 - (y < -60 ? 12 : 0), y, 1.5, 1.5);
+  }
+  ctx.fillStyle = Math.sin(t * 6) > 0 ? '#ff4a5a' : 'rgba(255,74,90,0.2)'; ctx.fillRect(55, 12, 2, 2);
+  // a fire burning in the scorch aft
+  const fx = -34, fy = 222;
+  for (let i = 0; i < 7; i++) {
+    const h = 2 + Math.random() * 6, w = 2 + Math.random() * 2, x = fx - 5 + i * 1.5 + Math.random() - 0.5;
+    ctx.fillStyle = '#ff6a2a'; ctx.fillRect(q(x), q(fy - h * 0.2), w, q(h));
+    ctx.fillStyle = '#ffd27a'; ctx.fillRect(q(x + 0.5), q(fy), w * 0.5, q(h * 0.5));
+  }
+  ctx.globalCompositeOperation = 'source-over';
+  // its smoke, torn back by the wind in square puffs
+  for (let i = 0; i < 9; i++) {
+    const k = (t * 1.6 + i / 9) % 1, r = q(2 + k * 9);
+    ctx.fillStyle = 'rgba(38,40,48,' + (0.55 * (1 - k)).toFixed(3) + ')';
+    ctx.fillRect(q(fx + Math.sin(i * 3 + t) * 3 + k * 10 - r), q(fy + k * 90 - r), r * 2, r * 2);
+  }
+  ctx.restore();
+}
 function drawCarrier(cx, cy, s, a, L) {
+  if (PIX && artOk('carrier')) return drawCarrierPix(cx, cy, s, a, L);
   ctx.save(); ctx.translate(cx, cy); ctx.scale(s, s); ctx.globalAlpha = a;
   const fans = [[-1, -96], [1, -96], [-1, 150], [1, 150]];
   // shadow on the clouds

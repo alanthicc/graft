@@ -73,3 +73,78 @@ function pixBullets() {
   PB.ok = all.every(Boolean);
   return PB.ok;
 }
+
+// ---------- pixel mode: discs, rings and glows ----------
+// Soft round shapes are drawn on the device pixel grid: discs and rings row by row with fillRect, glows as baked
+// sprites with stepped, dithered falloff. Each maps its centre through the current transform first, so they
+// stay on whole pixels inside translated, scaled or rotated drawing too. Alphas are stepped to eighths.
+const qa = (a) => Math.round(clamp(a, 0, 1) * 8) / 8;
+function devPt(x, y) { const m = ctx.getTransform && ctx.getTransform(); if (!m || m.a === undefined) return [x * PXS, y * PXS, PXS]; return [m.a * x + m.c * y + m.e, m.b * x + m.d * y + m.f, Math.hypot(m.a, m.b)]; }
+function rowSpans(R, inner, fn) {
+  const n = Math.ceil(R);
+  for (let dy = -n; dy < n; dy++) {
+    const yy = dy + 0.5, o = R * R - yy * yy; if (o <= 0) continue;
+    const ho = Math.round(Math.sqrt(o)); if (ho <= 0) continue;
+    const ii = inner > 0 && inner * inner - yy * yy > 0 ? Math.round(Math.sqrt(inner * inner - yy * yy)) : 0;
+    if (ii > 0) { fn(dy, -ho, ho - ii); fn(dy, ii, ho - ii); } else fn(dy, -ho, ho * 2);
+  }
+}
+// a filled disc (or a ring of width w when w > 0) in the current fillStyle
+function pxDisc(x, y, r, w) {
+  const [dx, dy, s] = devPt(x, y), R = Math.max(0.6, r * s), cx = Math.round(dx), cy = Math.round(dy);
+  const a0 = ctx.globalAlpha; ctx.globalAlpha = qa(a0);
+  ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
+  rowSpans(R, w > 0 ? Math.max(0, R - Math.max(1, w * s)) : 0, (yy, x0, len) => ctx.fillRect(cx + x0, cy + yy, len, 1));
+  ctx.restore(); ctx.globalAlpha = a0;
+}
+const GLOWS = new Map();
+function parseRGBA(s) { const m = /rgba?\(([^)]+)\)/.exec(s); if (!m) return [255, 255, 255, 1]; const p = m[1].split(',').map(Number); return [p[0] | 0, p[1] | 0, p[2] | 0, p[3] === undefined ? 1 : p[3]]; }
+const toHex = (r, g, b) => '#' + [r, g, b].map(v => Math.max(0, Math.min(255, v | 0)).toString(16).padStart(2, '0')).join('');
+// a glow of radius r in colour rgba, drawn additively; returns false if it couldn't be baked
+function pxGlow(x, y, r, rgba) {
+  const [cr, cg, cb, ca] = parseRGBA(rgba), [dx, dy, s] = devPt(x, y), R = Math.max(2, Math.round(r * s));
+  const key = cr + ',' + cg + ',' + cb + ',' + R;
+  let c = GLOWS.get(key);
+  if (c === undefined) {
+    const hex = toHex(cr, cg, cb);
+    c = pixBake(R * 2 / PXS, R * 2 / PXS, g => { const rg = g.createRadialGradient(0, 0, 0, 0, 0, R / PXS); rg.addColorStop(0, 'rgba(' + cr + ',' + cg + ',' + cb + ',1)'); rg.addColorStop(0.45, 'rgba(' + cr + ',' + cg + ',' + cb + ',0.42)'); rg.addColorStop(1, 'rgba(' + cr + ',' + cg + ',' + cb + ',0)'); g.fillStyle = rg; g.fillRect(-R, -R, R * 2, R * 2); }, [hex], [0, 0.14, 0.32, 0.58, 1]);
+    if (GLOWS.size > 400) GLOWS.clear();
+    GLOWS.set(key, c);
+  }
+  if (!c) return false;
+  const a0 = ctx.globalAlpha, op = ctx.globalCompositeOperation;
+  ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = qa(a0 * ca);
+  ctx.drawImage(c, Math.round(dx - c.width / 2), Math.round(dy - c.height / 2));
+  ctx.restore(); ctx.globalAlpha = a0; ctx.globalCompositeOperation = op;
+  return true;
+}
+// a line of square pixels from (x0,y0) to (x1,y1), w pixels wide, in the current fillStyle
+function pxLine(x0, y0, x1, y1, w) {
+  const [ax, ay, s] = devPt(x0, y0), [bx, by] = devPt(x1, y1), n = Math.max(1, Math.round(Math.max(Math.abs(bx - ax), Math.abs(by - ay)))), ww = Math.max(1, Math.round((w || 1) * s));
+  ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
+  // runs of pixels that share a column (steep lines) or a row (shallow lines) become one rect
+  const steep = Math.abs(by - ay) >= Math.abs(bx - ax);
+  let rx = null, ry = null, run = 0;
+  const flush = () => { if (run) ctx.fillRect(rx, ry, steep ? ww : run, steep ? run : ww); run = 0; };
+  for (let i = 0; i <= n; i++) {
+    const px = Math.round(ax + (bx - ax) * i / n - ww / 2), py = Math.round(ay + (by - ay) * i / n - ww / 2);
+    if (run && (steep ? px === rx && py === ry + run : py === ry && px === rx + run)) { run++; continue; }
+    if (run && (steep ? px === rx && py === ry - 1 : py === ry && px === rx - 1)) { if (steep) ry = py; else rx = px; run++; continue; }
+    flush(); rx = px; ry = py; run = 1;
+  }
+  flush();
+  ctx.restore();
+}
+// an arc of square pixels, w wide, from angle a0 to a1
+function pxArc(x, y, r, a0, a1, w) {
+  const [cx, cy, s] = devPt(x, y), R = r * s, ww = Math.max(1, Math.round((w || 1) * s)), n = Math.max(2, Math.ceil(Math.abs(a1 - a0) * R));
+  ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
+  let lx = null, ly = null;
+  for (let i = 0; i <= n; i++) { const a = a0 + (a1 - a0) * i / n, px = Math.round(cx + Math.cos(a) * R - ww / 2), py = Math.round(cy + Math.sin(a) * R - ww / 2); if (px === lx && py === ly) continue; ctx.fillRect(px, py, ww, ww); lx = px; ly = py; }
+  ctx.restore();
+}
+// a quadratic curve as pixels
+function pxQuad(x0, y0, qx, qy, x1, y1, w) {
+  let px = x0, py = y0;
+  for (let i = 1; i <= 6; i++) { const u = i / 6, v = 1 - u, nx = v * v * x0 + 2 * v * u * qx + u * u * x1, ny = v * v * y0 + 2 * v * u * qy + u * u * y1; pxLine(px, py, nx, ny, w); px = nx; py = ny; }
+}

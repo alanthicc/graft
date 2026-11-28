@@ -5,6 +5,7 @@ function membrane(x, y, rx, ry, c0, c1, rot) {
   ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(x, y, rx, ry, rot || 0, 0, TAU); ctx.fill();
 }
 function glowDot(x, y, r, rgba) {
+  if (PIX && pxGlow(x, y, r, rgba)) return;
   ctx.globalCompositeOperation = 'lighter';
   const g = ctx.createRadialGradient(x, y, 0, x, y, r);
   g.addColorStop(0, rgba); g.addColorStop(1, 'rgba(0,0,0,0)');
@@ -34,6 +35,13 @@ function drawSower(e) {
   ctx.strokeStyle = fc('rgba(255,170,210,0.45)'); ctx.lineWidth = 1.3;
   for (let i = 0; i < 6; i++) {
     const x0 = -10 + i * 4;
+    if (PIX) {
+      ctx.fillStyle = fc('rgba(255,170,210,0.5)');
+      const bx = [x0, x0 + Math.sin(e.t * 2 + i) * 4, x0 - Math.sin(e.t * 2 + i) * 4, x0 + Math.sin(e.t * 2.3 + i) * 3], by = [6, 14, 22, 30];
+      let px = bx[0], py = by[0];
+      for (let k = 1; k <= 5; k++) { const u = k / 5, v = 1 - u, w0 = v * v * v, w1 = 3 * v * v * u, w2 = 3 * v * u * u, w3 = u * u * u, nx = w0 * bx[0] + w1 * bx[1] + w2 * bx[2] + w3 * bx[3], ny = w0 * by[0] + w1 * by[1] + w2 * by[2] + w3 * by[3]; pxLine(px, py, nx, ny, 1); px = nx; py = ny; }
+      continue;
+    }
     ctx.beginPath(); ctx.moveTo(x0, 6);
     ctx.bezierCurveTo(x0 + Math.sin(e.t * 2 + i) * 4, 14, x0 - Math.sin(e.t * 2 + i) * 4, 22, x0 + Math.sin(e.t * 2.3 + i) * 3, 30);
     ctx.stroke();
@@ -116,16 +124,18 @@ function drawBloom(e) {
   }
   ctx.restore();
   glowDot(e.x, e.y, 9, 'rgba(255,180,220,' + (0.4 + 0.3 * Math.sin(t * 8 + e.x)).toFixed(2) + ')');
-  ctx.fillStyle = fc('#ffe0ee'); ctx.beginPath(); ctx.arc(e.x, e.y, 2.6, 0, TAU); ctx.fill();
+  ctx.fillStyle = fc('#ffe0ee'); if (PIX) pxDisc(e.x, e.y, 2.6); else { ctx.beginPath(); ctx.arc(e.x, e.y, 2.6, 0, TAU); ctx.fill(); }
 }
 // a hard, cracked seed husk with an iris that tracks you
 function drawHusk(e) {
   ctx.save(); ctx.translate(e.x, e.y);
-  ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.beginPath(); ctx.ellipse(3, 4, 19, 17, 0, 0, TAU); ctx.fill();
+  ctx.fillStyle = 'rgba(0,0,0,0.35)'; if (PIX) pxDisc(3, 4, 18); else { ctx.beginPath(); ctx.ellipse(3, 4, 19, 17, 0, 0, TAU); ctx.fill(); }
   if (spr('husk', 0, 0, 1.05)) {
     const a = aim(e.x, e.y), hot = thornsOn(), ix = Math.cos(a) * 2.6, iy = Math.sin(a) * 2.6;
     glowDot(ix, iy, 9, hot ? 'rgba(255,60,80,0.75)' : 'rgba(255,140,190,0.6)');
-    ctx.fillStyle = fc(hot ? '#ff3b4e' : '#ff8fbf'); ctx.beginPath(); ctx.ellipse(ix, iy, 3, 1.4, a + Math.PI / 2, 0, TAU); ctx.fill();
+    ctx.fillStyle = fc(hot ? '#ff3b4e' : '#ff8fbf');
+    if (PIX) { const sx = -Math.sin(a) * 2.2, sy = Math.cos(a) * 2.2; pxLine(ix - sx, iy - sy, ix + sx, iy + sy, 1.2); pxDisc(ix, iy, 1.2); }
+    else { ctx.beginPath(); ctx.ellipse(ix, iy, 3, 1.4, a + Math.PI / 2, 0, TAU); ctx.fill(); }
     ctx.restore(); return;
   }
   const hg = ctx.createRadialGradient(-6, -6, 2, 0, 0, 20);
@@ -180,9 +190,14 @@ function drawWarden(e) {
     ctx.save(); ctx.rotate(e.spin * (k ? -0.6 : 0.4));
     const rx = 46 + k * 12, ry = 36 + k * 9, pts = [];
     for (let i = 0; i < 6; i++) { const a = i * TAU / 6; pts.push([Math.cos(a) * rx, Math.sin(a) * ry]); }
+    if (PIX) {
+      ctx.fillStyle = fc(k ? '#3a5040' : '#4c6a54'); for (let i = 0; i < 6; i++) { const p = pts[i], q = pts[(i + 1) % 6]; pxLine(p[0], p[1], q[0], q[1], 4.5); }
+      ctx.fillStyle = fc(hot ? 'rgba(255,170,110,0.55)' : 'rgba(120,255,190,0.4)'); for (let i = 0; i < 6; i++) { const p = pts[i], q = pts[(i + 1) % 6]; pxLine(p[0], p[1], q[0], q[1], 1); }
+    } else {
     ctx.strokeStyle = fc(k ? '#3a5040' : '#4c6a54'); ctx.lineWidth = 5; ctx.lineJoin = 'round';
     ctx.beginPath(); pts.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.closePath(); ctx.stroke();
     ctx.strokeStyle = fc(hot ? 'rgba(255,170,110,0.5)' : 'rgba(120,255,190,0.35)'); ctx.lineWidth = 1.2; ctx.stroke();
+    }
     if (artOk('warden_knot')) { for (const p of pts) spr('warden_knot', p[0], p[1], 0.9 - k * 0.15, -e.spin * (k ? -0.6 : 0.4) + t * 0.5); ctx.restore(); continue; }
     ctx.fillStyle = fc('#2a3a2e');
     for (let i = 0; i < 6; i++) {
@@ -192,7 +207,8 @@ function drawWarden(e) {
     ctx.restore();
   }
   ctx.strokeStyle = fc('rgba(90,140,110,0.5)'); ctx.lineWidth = 1.5;
-  for (let i = 0; i < 6; i++) { const a = i * TAU / 6 + e.spin * 0.4; ctx.beginPath(); ctx.moveTo(0, 0); ctx.quadraticCurveTo(Math.cos(a + 0.3) * 24, Math.sin(a + 0.3) * 20, Math.cos(a) * 46, Math.sin(a) * 36); ctx.stroke(); }
+  if (PIX) { ctx.fillStyle = fc('rgba(90,140,110,0.55)'); for (let i = 0; i < 6; i++) { const a = i * TAU / 6 + e.spin * 0.4; pxQuad(0, 0, Math.cos(a + 0.3) * 24, Math.sin(a + 0.3) * 20, Math.cos(a) * 46, Math.sin(a) * 36, 1.5); } }
+  else for (let i = 0; i < 6; i++) { const a = i * TAU / 6 + e.spin * 0.4; ctx.beginPath(); ctx.moveTo(0, 0); ctx.quadraticCurveTo(Math.cos(a + 0.3) * 24, Math.sin(a + 0.3) * 20, Math.cos(a) * 46, Math.sin(a) * 36); ctx.stroke(); }
   const beat = 1 + 0.08 * Math.max(0, Math.sin(t * (hot ? 9 : 5)));
   if (spr(calc ? 'warden_calc' : hot ? 'warden_hot' : 'warden_heart', 0, 0, 1.05 * beat)) {
     if (!calc) glowDot(0, 0, 34, hot ? 'rgba(255,150,90,' + (0.22 + 0.2 * Math.sin(t * 9)).toFixed(2) + ')' : 'rgba(255,120,170,0.2)');
@@ -222,6 +238,6 @@ function drawNode(n) {
 }
 function drawNodeTag(n) {
   ctx.font = '600 8px ' + FM; ctx.textAlign = 'center'; ctx.fillStyle = 'rgba(255,215,154,0.85)';
-  if (n.needRelease) ctx.fillText('12+', n.x, n.y + 24);
+  if (n.needRelease) { if (PIX) pixText('12+', n.x, n.y + 27, 8, 'rgba(255,215,154,0.85)', 'center'); else ctx.fillText('12+', n.x, n.y + 24); }
 }
 
