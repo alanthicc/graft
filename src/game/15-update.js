@@ -177,6 +177,7 @@ function updateEnemyBullets(dt) {
   if (live) for (let ri = 0; ri < 3; ri++) for (let si = 0; si < RING_N[ri]; si++) { const g = rings[ri][si]; if (g && g.fly <= 0) { const [x, y] = slotPos(ri, si); gp.push(x, y, ri, si); } }
   let nearD = 99;
   for (const b of eBullets) {
+    if (b.mv) bulletMove(b, dt);
     b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt;
     if (!live || b.life <= 0) continue;
     const dx = b.x - p.x, dy = b.y - p.y, d2 = dx * dx + dy * dy;
@@ -213,6 +214,10 @@ function updateParts(dt) {
     else if (q.kind === 'debris') {
       q.vx *= 0.975; q.vy *= 0.975;
       if (q.burn && q.life > q.max * 0.3 && Math.random() < 0.3) add.push({ x: q.x, y: q.y, vx: rand(-8, 8), vy: rand(8, 20), life: rand(0.25, 0.45), max: 0.45, size: q.size * rand(0.7, 1.2), kind: 'smoke' });
+    }
+    else if (q.kind === 'plate') {
+      q.vx *= 0.965; q.vy = q.vy * 0.965 + 1.5; q.rot += q.vr * dt; q.vr *= 0.985;
+      if (q.burn && q.life > q.max * 0.5 && Math.random() < 0.25) add.push({ x: q.x, y: q.y, vx: rand(-8, 8), vy: rand(8, 20), life: rand(0.25, 0.4), max: 0.4, size: 2.5 * q.size, kind: 'smoke' });
     }
     else if (q.kind !== 'text' && q.kind !== 'wave') { q.vx *= 0.95; q.vy *= 0.95; }
   }

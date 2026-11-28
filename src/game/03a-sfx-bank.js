@@ -145,6 +145,28 @@ function renderGraft(seed, sr) {
   for (let i = n - Math.floor(0.03 * sr); i < n; i++) L[i] *= (n - i) / (0.03 * sr);
   return [L, L];
 }
+// a thorn hitting your armour: a hard steel clang. Inharmonic bell partials, a sharp crack on the front, glassy
+// grains as the plate splinters, and a low knock so it lands in the chest as well as the ear.
+function renderArmor(seed, sr) {
+  const rnd = mulberry(seed), n = Math.floor(0.5 * sr), L = new Float32Array(n), R = new Float32Array(n);
+  const wn = new Float32Array(n); for (let i = 0; i < n; i++) wn[i] = rnd() * 2 - 1;
+  const crack = svf(wn, (i) => 5200 * Math.exp(-i / sr / 0.03) + 1600, 1.2, 1, sr);
+  const glass = svf(wn, () => 3000 + rnd() * 4000, 6, 1, sr);
+  const det = 1 + (rnd() - 0.5) * 0.04;
+  const parts = [[1120, 0.5, 0.22], [1890, 0.38, 0.16], [2950, 0.28, 0.1], [4420, 0.2, 0.06], [620, 0.3, 0.2]];
+  const ph = parts.map(() => rnd() * 6.28); let kp = 0;
+  for (let i = 0; i < n; i++) {
+    const t = i / sr; let bell = 0;
+    parts.forEach((q, j) => { bell += Math.sin(ph[j] + 2 * Math.PI * q[0] * det * t * (1 + 0.003 * Math.sin(t * 30))) * q[1] * Math.exp(-t / q[2]); });
+    kp += 2 * Math.PI * (160 * Math.exp(-t / 0.04) + 60) / sr;
+    const knock = Math.sin(kp) * Math.exp(-t / 0.06) * 0.9;
+    const front = crack[i] * Math.exp(-t / 0.012) * 2.6 + (t < 0.002 ? wn[i] * 1.5 : 0);
+    const grains = glass[i] * Math.exp(-t / 0.07) * (rnd() < 0.04 ? 3 : 0.5);
+    const v = Math.tanh(bell * 1.4 + knock + front + grains * 0.6);
+    L[i] = v; R[i] = Math.tanh(bell * 1.4 * (1 + 0.1 * Math.sin(t * 40)) + knock + front + grains * 0.6);
+  }
+  return [L, R];
+}
 function buildBank() {
   if (!actx || bankQ) return;
   const sr = actx.sampleRate;
@@ -154,6 +176,7 @@ function buildBank() {
     ['graft', () => renderGraft(61, sr)], ['graft', () => renderGraft(62, sr)], ['graft', () => renderGraft(63, sr)],
     ['strike', () => renderStrike(71, sr)], ['strike', () => renderStrike(72, sr)], ['strike', () => renderStrike(73, sr)],
     ['blastS', () => renderBlast(0.3, 1.0, 31, sr)], ['blastS', () => renderBlast(0.36, 1.1, 32, sr)], ['blastS', () => renderBlast(0.32, 1.0, 33, sr)],
+    ['armor', () => renderArmor(81, sr)], ['armor', () => renderArmor(82, sr)], ['armor', () => renderArmor(83, sr)],
     ['klaxon', () => renderKlaxon(sr)],
     ['blastM', () => renderBlast(0.62, 1.9, 41, sr)], ['blastM', () => renderBlast(0.68, 2.0, 42, sr)],
     ['blastL', () => renderBlast(1, 3.4, 51, sr)], ['blastL', () => renderBlast(0.95, 3.2, 52, sr)],

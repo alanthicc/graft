@@ -5,7 +5,7 @@ function drone(x0, o) {
     update(e, dt) {
       e.t += dt; e.y += e.vy * dt; e.x = e.x0 + e.vx * e.t + Math.sin(e.t * e.freq) * e.amp;
       e.shotT -= dt;
-      if (e.shots > 0 && e.shotT <= 0 && e.y > 30 && e.y < 380) { e.shots--; e.shotT = 0.9; eshot(e.x, e.y + 6, aim(e.x, e.y), 115); }
+      if (e.shots > 0 && e.shotT <= 0 && e.y > 30 && e.y < 380) { e.shots--; e.shotT = 0.9; rod(e.x, e.y + 6, aim(e.x, e.y), 2, 105, 135); }
       if (e.y > H + 30 || e.x < -40 || e.x > W + 40) e.gone = true;
     }, draw: drawDrone });
 }
@@ -26,9 +26,11 @@ function sower(x, o) {
       else e.y -= 70 * dt;
       e.shotT -= dt;
       if (e.shotT <= 0 && e.t > 0.8 && e.t < 8) {
-        e.shotT = 1.25; e.alt++;
-        if (e.alt % 2) { const c = aim(e.x, e.y); for (let k = -4; k <= 4; k++) eshot(e.x, e.y + 8, c + k * 0.17, 85); }
-        else { const off = rand(0, TAU); for (let k = 0; k < 14; k++) eshot(e.x, e.y, off + k * TAU / 14, 70); }
+        e.shotT = 1.3; e.alt++;
+        const m = e.alt % 3;
+        if (m === 1) rodFan(e.x, e.y + 8, aim(e.x, e.y), 5, 0.3, 4, 70, 125);
+        else if (m === 2) lattice(e.x, e.y, 16, 68, rand(0, TAU), 0.55);
+        else stopAim(e.x, e.y, 12, 110, rand(0, TAU), 0.85, 118);
         if (thornsOn() && e.alt % 3 === 0) eshot(e.x, e.y + 8, aim(e.x, e.y), 190, true);
       }
       if (e.y < -60) e.gone = true;
@@ -40,7 +42,7 @@ function needler(x, delay) {
       e.t += dt;
       if (e.phase === 0) { e.y += (e.ty - e.y) * Math.min(1, dt * 4); if (e.ty - e.y < 3) { e.phase = 1; e.t = 0; } }
       else if (e.phase === 1) {
-        if (e.t > 0.35 && !e.fired) { e.fired = true; const c = aim(e.x, e.y); for (const o of [-0.13, 0, 0.13]) eshot(e.x, e.y + 8, c + o, 230, true); }
+        if (e.t > 0.35 && !e.fired) { e.fired = true; const c = aim(e.x, e.y); rod(e.x, e.y + 8, c, 2, 215, 255, true); eshot(e.x, e.y + 8, c - 0.14, 230, true); eshot(e.x, e.y + 8, c + 0.14, 230, true); }
         if (e.t > 0.7) { e.phase = 2; e.vx = e.x < 180 ? -190 : 190; e.vy = 210; }
       } else { e.x += e.vx * dt; e.y += e.vy * dt; if (e.y > H + 30 || e.x < -30 || e.x > W + 30) e.gone = true; }
     }, draw: drawNeedler });
@@ -50,7 +52,7 @@ function needlerSquad(n) { n += heatExtra(2); for (let i = 0; i < n; i++) needle
 function bloom(x) {
   return spawn({ type: 'bloom', small: true, x, x0: x, y: -16, hp: 2, score: 50, boxes: [[0, 0, 10.5]],
     update(e, dt) { e.t += dt; e.y += 62 * dt; e.x = e.x0 + Math.sin(e.t * 1.6) * 18; if (e.y > H + 20) e.gone = true; },
-    onDeath(e) { const off = rand(0, TAU); for (let k = 0; k < 12; k++) eshot(e.x, e.y, off + k * TAU / 12, 72); sfx.bloom(); },
+    onDeath(e) { petals(e.x, e.y, 6, 70, rand(0, TAU)); sfx.bloom(); },
     draw: drawBloom });
 }
 function bloomLine(n) { n += heatExtra(n); for (let i = 0; i < n; i++) later(i * 0.28, () => bloom(50 + Math.random() * 260)); }
@@ -60,7 +62,7 @@ function husk(x) {
       e.t += dt; e.y += 58 * dt;
       if (e.y > 30 && e.y < 520) {
         e.ringT -= dt; e.thornT -= dt;
-        if (e.ringT <= 0) { e.ringT = 2.2; const off = rand(0, TAU); for (let k = 0; k < 10; k++) eshot(e.x, e.y, off + k * TAU / 10, 72); }
+        if (e.ringT <= 0) { e.ringT = 2.2; e.alt = (e.alt || 0) + 1; if (e.alt % 2) lattice(e.x, e.y, 10, 68, rand(0, TAU), 0.7); else stopAim(e.x, e.y, 10, 100, rand(0, TAU), 0.8, 115); }
         if (thornsOn() && e.thornT <= 0) { e.thornT = 1.7; const c = aim(e.x, e.y); eshot(e.x, e.y, c - 0.08, 200, true); eshot(e.x, e.y, c + 0.08, 200, true); }
       }
       if (e.y > H + 40) e.gone = true;

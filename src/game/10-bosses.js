@@ -12,15 +12,23 @@ function startMidboss() {
         e.life += dt; e.patT += dt; e.shotT -= dt; e.thornT -= dt;
         e.x = 180 + Math.sin(e.life * 0.5) * 55;
         if (e.pat === 0) {
-          if (e.shotT <= 0) { e.shotT = 0.08; for (let k = 0; k < 2; k++) eshot(e.x, e.y, e.spin * 3 + k * Math.PI, 95); }
+          // three coiling arms, with rods aimed either side of you
+          if (e.shotT <= 0) { e.shotT = 0.09; for (let k = 0; k < 3; k++) eshotX(e.x, e.y, e.spin * 2.2 + k * TAU / 3, 90, { av: 0.5, avT: 2.5 }); }
+          if (e.thornT <= 0) { e.thornT = 1.1; const c = aim(e.x, e.y); rod(e.x, e.y + 20, c - 0.35, 4, 110, 170); rod(e.x, e.y + 20, c + 0.35, 4, 110, 170); }
         } else if (e.pat === 1) {
-          if (e.shotT <= 0) { e.shotT = 0.75; const off = rand(0, TAU); for (let k = 0; k < 18; k++) eshot(e.x, e.y, off + k * TAU / 18, 80); }
-          if (e.thornT <= 0) { e.thornT = 0.6; const c = aim(e.x, e.y); for (const o of [-0.15, 0, 0.15]) eshot(e.x, e.y + 20, c + o, 210, true); }
+          // crossing lattice rings, thorn triples
+          if (e.shotT <= 0) { e.shotT = 0.85; lattice(e.x, e.y, 20, 78, rand(0, TAU), 0.6); }
+          if (e.thornT <= 0) { e.thornT = 0.9; const c = aim(e.x, e.y); for (const o of [-0.15, 0, 0.15]) eshot(e.x, e.y + 20, c + o, 210, true); }
+        } else if (e.pat === 2) {
+          // falling walls with one gap, a thorn fan to push you out of it
+          if (e.shotT <= 0) { e.shotT = 1.5; gapWall(e.y + 30, 66, 48); }
+          if (e.thornT <= 0) { e.thornT = 1.3; const c = aim(e.x, e.y); for (let k = -2; k <= 2; k++) eshot(e.x, e.y + 20, c + k * 0.2, 190, true); }
         } else {
-          if (e.shotT <= 0) { e.shotT = 0.11; eshot(e.x + rand(-20, 20), e.y + 20, rand(Math.PI * 0.25, Math.PI * 0.75), rand(95, 140)); }
-          if (e.thornT <= 0) { e.thornT = 1.0; const c = aim(e.x, e.y); for (let k = -2; k <= 2; k++) eshot(e.x, e.y + 20, c + k * 0.2, 190, true); }
+          // two weaving streams and a burst that stops and turns on you
+          if (e.shotT <= 0) { e.shotT = 0.1; e.wk = (e.wk || 0) + 1; for (const s of [-1, 1]) weave(e.x + s * 30, e.y + 18, Math.PI / 2 - s * 0.25, 105, 2.6, 4, s > 0 ? 0 : Math.PI / 4); }
+          if (e.thornT <= 0) { e.thornT = 1.8; stopAim(e.x, e.y, 14, 120, rand(0, TAU), 0.8, 125); }
         }
-        if (e.patT > 4.4) { e.pat = (e.pat + 1) % 3; e.patT = 0; e.shotT = 0.4; e.thornT = 0.5; }
+        if (e.patT > 4.4) { e.pat = (e.pat + 1) % 4; e.patT = 0; e.shotT = 0.4; e.thornT = 0.5; }
         if (e.life > 55) e.phase = 'leave';
       },
       onDeath(e) { bigBlast(e.x, e.y, 28, 7); cancelBullets(); bossRef = null; later(1.5, () => { holdTimeline = false; showBanner('GATE DOWN', '', '#ffb347', 2); }); },
@@ -38,21 +46,22 @@ function startBoss() {
       e.y = 140 + Math.sin(e.t * 0.7) * 18;
       e.shotT -= dt; e.t2 -= dt; e.t3 -= dt;
       if (e.stage === 1) {
-        if (e.shotT <= 0) { e.shotT = 0.9; const off = e.spin; for (let k = 0; k < 20; k++) eshot(e.x, e.y, off + k * TAU / 20, 75); }
-        if (e.t2 <= 0) { e.t2 = 1.6; const c = aim(e.x, e.y); for (let k = -3; k <= 3; k++) eshot(e.x, e.y + 20, c + k * 0.13, 105); }
+        if (e.shotT <= 0) { e.shotT = 0.95; lattice(e.x, e.y, 18, 72, e.spin, 0.45); }
+        if (e.t2 <= 0) { e.t2 = 1.6; rodFan(e.x, e.y + 20, aim(e.x, e.y), 3, 0.3, 4, 100, 150); }
       } else if (e.stage === 2) {
         e.p2t = (e.p2t || 0) + dt;
         if (e.p2t > 40 && !e.wilted) { e.wilted = true; for (const o of enemies) if (o.parent === e) o.needRelease = false; showToast('THE NODES ARE WILTING. ANY SHOT HURTS THEM NOW', '#ffd79a'); }
-        if (e.shotT <= 0) { e.shotT = 0.1; for (let k = 0; k < 3; k++) eshot(e.x, e.y, e.spin * 2.5 + k * TAU / 3, 78); }
+        if (e.shotT <= 0) { e.shotT = 0.11; for (let k = 0; k < 3; k++) eshotX(e.x, e.y, e.spin * 2.5 + k * TAU / 3, 78, { av: 0.35, avT: 3 }); }
+        if (e.t2 <= 0) { e.t2 = 2.8; gapWall(e.y + 40, 62, 52); }
       } else {
-        if (e.shotT <= 0) { e.shotT = 0.1; for (let k = 0; k < 3; k++) eshot(e.x, e.y, e.spin * 2 + k * TAU / 3, 100); }
-        if (e.t2 <= 0) { e.t2 = 0.95; const off = rand(0, TAU); for (let k = 0; k < 10; k++) eshot(e.x, e.y, off + k * TAU / 10, 130, true); }
+        if (e.shotT <= 0) { e.shotT = 0.1; for (let k = 0; k < 3; k++) eshotX(e.x, e.y, e.spin * 2 + k * TAU / 3, 100, { av: -0.4, avT: 2.5 }); }
+        if (e.t2 <= 0) { e.t2 = 0.95; lattice(e.x, e.y, 10, 125, rand(0, TAU), 0.8, true); }
         if (e.t3 <= 0) { e.t3 = 2.2; const c = aim(e.x, e.y); for (let k = -2; k <= 2; k++) eshot(e.x, e.y + 20, c + k * 0.16, 210, true); }
       }
     },
     onZero(e) {
       if (e.stage !== 1) return false;
-      e.stage = 2; e.invuln = true; e.hp = 0; e.maxhp = 0; e.childMax = 4 * 36;
+      e.stage = 2; e.t2 = 2.2; e.invuln = true; e.hp = 0; e.maxhp = 0; e.childMax = 4 * 36;
       cancelBullets(); explode(e.x, e.y, 1.5);
       showBanner('PHASE 2', 'ONLY RELEASED SEEDS BREAK THE NODES', '#ffb347', 2.6);
       for (let i = 0; i < 4; i++) spawn({ type: 'node', part: true, parent: e, a0: i * TAU / 4, x: e.x, y: e.y, hp: 36, needRelease: true, score: 2500, big: false, fireT: 1.5 + i * 0.65, boxes: [[0, 0, 11]],

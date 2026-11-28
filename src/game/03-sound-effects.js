@@ -118,6 +118,12 @@ const sfx = {
     sv('sine', 2350, 2200, 0.09, 0.05, { verb: 0.6 });
     sv('triangle', 190, 90, 0.08, 0.12);
   },
+  // a thorn breaking a graft on your armour: a loud steel clang you can't miss
+  armor(x) {
+    if (!gate('armor', 60)) return;
+    if (!bank('armor', 0.8, { pan: panX(x), vary: 0.06, verb: 0.2 })) { sfx.crack(); sv('triangle', 1120, 1080, 0.3, 0.12, { verb: 0.5 }); sv('sine', 1890, 1860, 0.22, 0.08); }
+    sv('sine', 150, 50, 0.12, 0.25);
+  },
   // firing the shell: a rising whoosh, a sub drop and a shimmer that grows with the size of the release
   release(n) {
     const k = clamp(n / 36, 0, 1), d = 0.3 + k * 0.45;

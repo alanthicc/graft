@@ -278,6 +278,46 @@ def w_heart(kind):
         s.dot(x, y, F[6], F[5], 2 if kind == 'open' else 1)
     return s
 
+# ---------------- v20: background ships, wrecks and the plates that fly off a kill ----------------
+def bg_cruiser():
+    # a long warship far below, nose down, plated in rows, its spine lit by red veins
+    s = K(54, 116, 2); c = 27
+    s.p(ell(c, 60, 9, 40), 'flesh', 1, rim=False)
+    s.sym([(c, 116), (c - 5, 96), (c - 9, 60), (c - 8, 22), (c - 4, 6), (c, 4)], 'gun', 4)        # keel
+    for k in range(5):                                                                           # rows of side armour, layered
+        y = 18 + k * 17
+        s.sym(blade((c - 7, y), (c - 7.5, y + 14), (c - 25 + k * 2.2, y - 4 + k * 1.5), (c - 18, y - 2), (c - 16, y + 12), 8), 'steel', 3 + (k % 2))
+        s.sym(blade((c - 7.5, y + 3), (c - 8, y + 11), (c - 19 + k * 2, y + 1 + k), (c - 14, y + 2), (c - 13, y + 10), 6), 'steel', 5 + (k % 2))
+    s.sym(ell(c - 6, 8, 3, 6), 'gun', 3)                                                         # engine pods at the stern
+    for k in range(4):                                                                           # spine plates
+        y = 26 + k * 18
+        s.sym([(c, y), (c - 4, y + 4), (c - 3.5, y + 12), (c, y + 15)], 'steel', 4)
+    s.line([(c, 16), (c, 108)], F[4], F[3])
+    for y in (30, 48, 66, 84, 100): s.dot(c, y, F[5], F[4], 0.8)
+    s.dot(c - 6, 2, C[3], C[2], 0, mirror=True)
+    return s
+def bg_wreck():
+    s = K(18, 16, 2)
+    s.p([(2, 5), (9, 1), (16, 4), (13, 9), (15, 14), (8, 12), (4, 15), (5, 9)], 'steel', 3)
+    s.p([(5, 6), (9, 3.5), (13, 5.5), (10, 9)], 'steel', 5)
+    s.p([(8, 9), (12, 10), (11, 13), (7, 12)], 'gun', 2)
+    s.line([(4, 7), (12, 11)], F[4], None)
+    return s
+PLATES = [
+    lambda: [(0, 0), (9, 2), (7, 6), (1, 5)],
+    lambda: blade((0, 1), (2, 6), (10, 3), (5, 0), (6, 6), 6),
+    lambda: [(0, 3), (6, 0), (8, 5), (3, 8)],
+    lambda: sector(5, 9, -0.7, 0.7, 6, 0.2),
+    lambda: [(0, 0), (7, 1), (3, 4)],
+]
+def plate(i):
+    pts = PLATES[i](); x0 = min(x for x, y in pts); y0 = min(y for x, y in pts)
+    pts = [(x - x0 + 1, y - y0 + 1) for x, y in pts]
+    w = max(x for x, y in pts) + 1; h = max(y for x, y in pts) + 1
+    s = K(w, h, 2); s.p(pts, 'steel', 4 + i % 3)
+    if i in (1, 3): s.line([pts[0], pts[len(pts) // 2]], F[5], None)
+    return s, w / 2, h / 2
+
 def main():
     os.makedirs(OUT, exist_ok=True)
     export('st_ship', ship(), HX, HY, blur=2.0)
@@ -308,6 +348,10 @@ def main():
     export('st_w_outer', w_outer(), 15, 8)
     export('st_w_turret', w_turret(), 12, 12)
     for k in ('closed', 'seal', 'open'): export('st_w_heart_' + k, w_heart(k), 15, 15)
+    export('st_bg_cruiser', bg_cruiser(), 27, 58, glow=True)
+    export('st_bg_wreck', bg_wreck(), 9, 8, glow=False)
+    for i in range(len(PLATES)):
+        sp, ax, ay = plate(i); export('st_plate%d' % i, sp, ax, ay, pad=2, glow=False)
     mp = os.path.join(OUT, 'manifest.json')
     man = json.load(open(mp)) if os.path.exists(mp) else {}
     for k in [k for k in man if k.startswith('st_')]: del man[k]

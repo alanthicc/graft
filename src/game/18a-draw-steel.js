@@ -175,8 +175,13 @@ function drawSeedShards(cx, cy, list) {
     ctx.fillStyle = fc(ripe ? '#fff1d6' : '#eafff1'); tDisc(x + c * (L1 - 0.4), y + s * (L1 - 0.4), 0.5);
     ctx.globalAlpha = 1;
   }
-  // ripe seeds glint at the tip
-  ctx.globalCompositeOperation = 'lighter';
-  for (const g of list) if (g.age >= RIPE_TIME) { const [x, y] = g.pos, a = Math.atan2(y - cy, x - cx); ctx.fillStyle = graftColor(g, 0.35 + 0.25 * Math.sin(t * 8 + g.slot)); tDisc(x + Math.cos(a) * 3.6, y + Math.sin(a) * 3.6, 1.3); }
+  // every shard carries one point of light at its tip: green while fresh, a pulsing amber once ripe
+  for (const g of list) {
+    const [x, y] = g.pos, a = Math.atan2(y - cy, x - cx), ripe = g.age >= RIPE_TIME, L = ripe ? 4.2 : 3.4;
+    const tx = x + Math.cos(a) * L, ty = y + Math.sin(a) * L, pu = ripe ? 0.75 + 0.25 * Math.sin(t * 8 + g.slot) : 0.8;
+    glowDot(tx, ty, ripe ? 5.5 : 4.2, ripe ? `rgba(255,190,90,${0.55 * pu})` : `rgba(120,255,170,${0.45 * pu})`);
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.fillStyle = ripe ? '#ffe2a8' : '#c8ffdc'; tDisc(tx, ty, ripe ? 1.1 : 0.9);
+  }
   ctx.globalCompositeOperation = 'source-over';
 }

@@ -96,7 +96,22 @@ function drawHivePix(x, y, s, a) {
   ctx.globalAlpha = 1;
   return true;
 }
+// a steel warship far below: dimmed by the haze, its spine veins pulsing red from nose to tail
+function drawCruiser(x, y, s, a) {
+  if (!artOk('st_bg_cruiser')) return false;
+  ctx.globalAlpha = a; spr('st_bg_cruiser', x, y, s); ctx.globalAlpha = 1;
+  const spine = [-28, -10, 8, 26, 42];
+  for (let i = 0; i < spine.length; i++) {
+    const on = 0.5 + 0.5 * Math.sin(t * 2.4 - i * 0.8);
+    glowDot(x, y + spine[i] * s, 6 * s, 'rgba(255,70,100,' + ((0.15 + 0.35 * on) * a * 1.6).toFixed(3) + ')');
+  }
+  const f = 0.7 + 0.3 * Math.sin(t * 9 + x);
+  glowDot(x - 9 * s, y - 56 * s, 5 * s * f, 'rgba(120,220,255,' + (0.4 * a).toFixed(3) + ')');
+  glowDot(x + 9 * s, y - 56 * s, 5 * s * f, 'rgba(120,220,255,' + (0.4 * a).toFixed(3) + ')');
+  return true;
+}
 function drawHive(x, y, s, a) {
+  if (drawCruiser(x, y, s * 1.3, a * 0.85)) return;
   if (PIX && drawHivePix(x, y, s, a)) return;
   ctx.save(); ctx.translate(x, y); ctx.scale(s, s); ctx.globalAlpha = a;
   ctx.strokeStyle = 'rgba(70,20,50,0.7)'; ctx.lineWidth = 3;
@@ -123,6 +138,7 @@ function drawWreck(w) {
     ctx.globalAlpha = 1;
     const f = 0.7 + 0.3 * Math.sin(t * 23 + w.x);
     pxGlow(x, y, 10 * f, 'rgba(255,120,40,0.75)'); pxGlow(x, y, 4 * f, 'rgba(255,230,170,0.9)');
+    if (artOk('st_bg_wreck')) { spr('st_bg_wreck', x, y, 0.75, t * 0.6 + w.x); pxGlow(x, y, 5 * f, 'rgba(255,150,60,0.6)'); return; }
     ctx.fillStyle = '#15171c'; ctx.fillRect(Math.round(x * 2) / 2 - 4, Math.round(y * 2) / 2 - 2, 8, 2); ctx.fillRect(Math.round(x * 2) / 2 - 2.5, Math.round(y * 2) / 2, 5, 2); ctx.fillRect(Math.round(x * 2) / 2 - 1, Math.round(y * 2) / 2 + 2, 2, 3);
     return;
   }
@@ -137,6 +153,7 @@ function drawWreck(w) {
   rg.addColorStop(0, 'rgba(255,230,170,0.9)'); rg.addColorStop(0.4, 'rgba(255,120,40,0.55)'); rg.addColorStop(1, 'rgba(255,60,20,0)');
   ctx.fillStyle = rg; ctx.fillRect(x - 10, y - 10, 20, 20);
   ctx.globalCompositeOperation = 'source-over';
+  if (spr('st_bg_wreck', x, y, 0.75, t * 0.6 + w.x)) return;
   ctx.fillStyle = '#15171c'; ctx.beginPath(); ctx.moveTo(x, y + 6); ctx.lineTo(x + 5, y - 2); ctx.lineTo(x - 5, y - 2); ctx.fill();
 }
 function drawBackground() {

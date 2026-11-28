@@ -79,6 +79,12 @@ function drawBlasts(disc, dot) {
     const k = q.life / q.max; ctx.globalAlpha = Math.min(1, k * 3); ctx.fillStyle = q.color; dot(q.x, q.y, q.size);
     if (q.burn && k > 0.35) { ctx.fillStyle = k > 0.7 ? '#ffe48a' : '#ff8a2a'; dot(q.x, q.y, Math.max(0.5, q.size * 0.5)); }
   }
+  for (const q of parts) if (q.kind === 'plate') {
+    const k = q.life / q.max; ctx.globalAlpha = Math.min(1, k * 2.5); spr(q.key, q.x, q.y, q.size, q.rot);
+  }
+  ctx.globalCompositeOperation = 'lighter';
+  for (const q of parts) if (q.kind === 'plate') { const k = q.life / q.max; if (k > 0.55) { ctx.globalAlpha = (k - 0.55) / 0.45 * 0.7; ctx.fillStyle = '#ff9a40'; disc(q.x, q.y, 2.2 * q.size); } }
+  ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
   for (const q of parts) if (q.kind === 'fire' && !(q.wait > 0)) {
     const a = 1 - q.life / q.max, r = q.size * (0.55 + 0.9 * Math.sqrt(a));
     ctx.globalAlpha = a > 0.78 ? (1 - a) / 0.22 : 1;
