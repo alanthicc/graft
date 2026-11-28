@@ -38,7 +38,7 @@ function laser(src, o) {
     update(h, dt) {
       if (h.src.dead || h.src.gone) { h.dead = true; return; }
       const [x, y] = h.pos();
-      if (h.t < h.warn) { if (h.track && h.t < h.warn * 0.7) h.a = lerpAng(h.a, aim(x, y), Math.min(1, dt * 5)); return; }
+      if (h.t < h.warn) { if (h.track && h.t < h.warn * 0.85) h.a = lerpAng(h.a, aim(x, y), Math.min(1, dt * 8)); return; }
       if (!h.lit) { h.lit = true; tone(1400, 0.25, 'sawtooth', 0.025); tone(700, 0.3, 'square', 0.02); shake = Math.max(shake, 0.12); }
       if (h.t < h.warn + h.burn) { h.a += h.av * dt; const [x1, y1] = h.end(); if (beamHits(x, y, x1, y1, h.w)) playerHit(); }
       else h.dead = true;
@@ -66,10 +66,10 @@ function laser(src, o) {
 // 'fan': three that open out from one point. 'sweep': two that sweep in from the sides like closing scissors.
 function lancer(x, o) {
   o = o || {};
-  return spawn({ type: 'lancer', x, y: -20, ty: o.ty || rand(100, 170), hp: o.hp || 12, score: 600, mode: o.mode || 'aim', shotT: 0.8, life: o.life || 9, boxes: [[0, 0, 11]],
+  return spawn({ type: 'lancer', x, y: -20, ty: o.ty || rand(100, 170), hp: o.hp || 18, score: 600, mode: o.mode || 'aim', shotT: 0.8, life: o.life || 9, boxes: [[0, 0, 11]],
     update(e, dt) {
       e.t += dt;
-      if (e.t < e.life) { e.y += (e.ty - e.y) * Math.min(1, dt * 2); e.x += Math.sin(e.t * 0.7) * 10 * dt; }
+      if (e.t < e.life) { e.y += (e.ty - e.y) * Math.min(1, dt * 2); if (!hazards.some(h => h.src === e)) e.x += Math.sin(e.t * 0.7) * 10 * dt; }
       else { e.y -= 80 * dt; if (e.y < -40) e.gone = true; return; }
       e.shotT -= dt;
       if (e.shotT <= 0 && e.t > 1) {
