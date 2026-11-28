@@ -6,7 +6,8 @@ const grad = { addColorStop: noop };
 const ctx = new Proxy({}, { get(o, k) { if (k in o) return o[k]; if (/^create/.test(k)) return () => grad; return (...a) => { for (const v of a) if (typeof v === 'number' && !isFinite(v)) throw new Error('non-finite arg to ' + k); }; }, set(o, k, v) { o[k] = v; return true; } });
 function el() { return { style: {}, hidden: false, textContent: '', classList: { toggle: noop, add: noop, remove: noop }, addEventListener: noop, setAttribute: noop, setPointerCapture: noop, blur: noop, getContext: () => ctx, getBoundingClientRect: () => ({ width: 400, height: 720 }), width: 0, height: 0 }; }
 const els = {}, listeners = {};
-const pad = { id: 'DualSense Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 0ce6)', connected: true, axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) };
+const fx = []; // rumble effects the game asked for
+const pad = { id: 'DualSense Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 0ce6)', connected: true, index: 1, vibrationActuator: { type: 'dual-rumble', playEffect: (t, p) => { fx.push([t, p.strongMagnitude, p.weakMagnitude, p.duration]); return Promise.resolve('complete'); } }, axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) };
 let plugged = true;
 const win = { devicePixelRatio: 2, addEventListener: (t, f) => (listeners[t] = listeners[t] || []).push(f), matchMedia: () => ({ matches: false }) };
 const sandbox = { window: win, navigator: { getGamepads: () => [null, plugged ? pad : null] }, document: { getElementById: id => (els[id] = els[id] || el()), addEventListener: noop, fonts: { load: () => Promise.resolve() }, hidden: false },
@@ -27,6 +28,8 @@ btn(9, true); frame(1); btn(9, false); frame(1); console.log('options ->', g.sta
 btn(9, true); frame(1); btn(9, false); frame(1); console.log('options ->', g.state);
 let rel = 0; const orig = sandbox.release; 
 btn(0, true); frame(2); btn(0, false); frame(2); console.log('cross tap in play: state', g.state, 'stats', JSON.stringify(g.stats));
+console.log('rumble effects so far', fx.length, fx.length ? 'first ' + JSON.stringify(fx[0]) : '');
+const nf = fx.length; btn(11, true); frame(1); btn(11, false); frame(1); console.log('R3 -> rumble off; toggle buzz', fx.length - nf);
 plugged = false; frame(3); console.log('unplugged ok', g.state);
 if (g.fill) { plugged = true; g.fill(5); frame(1); btn(0, true); frame(2); btn(0, false); frame(2); console.log('pad tap with full shell -> rings', g.ring(0), g.ring(1), g.ring(2), 'releases', g.stats.releases);
   g.fill(5); btn(2, true); frame(90); btn(2, false); frame(2); console.log('pad hold square -> overgrowths', g.stats.overgrowths, 'rings', g.ring(0), g.ring(1), g.ring(2)); }

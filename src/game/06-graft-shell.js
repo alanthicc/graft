@@ -49,7 +49,7 @@ function breakGraft(ri, si) {
     spark(x, y, 5, '#ffd0d0', 140);
     rings[ri][k] = null;
   }
-  sfx.crack(); shake = Math.max(shake, 0.06);
+  sfx.crack(); impact('crack');
   if (before > 0 && ringCount(ri) === 0 && chain > 0) { chain--; sfx.chainDown(); popup(player.x, player.y - 40, 'CHAIN -1', '#ff8f8f'); }
 }
 function graftColor(g, a) {
@@ -94,11 +94,12 @@ function release(all) {
   for (const b of eBullets) if ((b.x - p.x) ** 2 + (b.y - p.y) ** 2 < R * R) { b.life = 0; spark(b.x, b.y, 2, b.thorn ? '#ff8080' : '#ffc4dc', 60); }
   parts.push({ x: p.x, y: p.y, vx: 0, vy: 0, life: 0.4, max: 0.4, size: R, kind: 'wave' });
   shake = Math.max(shake, 0.05 + N * 0.006);
+  rumble(0.15 + N / 50, 0.3 + N / 60, 120 + N * 8);
   if (overgrowth) {
     stats.overgrowths++;
     for (const b of eBullets) { b.life = 0; spark(b.x, b.y, 2, '#ffe48a', 60); }
     const ob = 10000 * Math.max(1, chain);
-    addScore(ob); flash = 0.4; hitStop = 0.12;
+    addScore(ob); flash = 0.4; hitStop = 0.12; rumble(1, 1, 900);
     showBanner('OVERGROWTH', '+' + ob, '#ffb347', 2.2); sfx.overgrowth();
   }
   sfx.release(N);
@@ -111,6 +112,7 @@ function fullGraftEvent() {
   if (fullShown) return;
   fullShown = true; fullGlow = 1.6;
   sfx.fullGraft(); wave(player.x, player.y, 1.4, 0.9); flash = Math.max(flash, 0.18);
-  later(0.6, () => { wave(player.x, player.y, 0.9, 0.6); shake = Math.max(shake, 0.25); });
+  later(0.6, () => { wave(player.x, player.y, 0.9, 0.6); shake = Math.max(shake, 0.25); rumble(0.9, 0.6, 140); });
+  later(0.78, () => rumble(0.8, 0.3, 120)); later(0.98, () => rumble(0.6, 0.2, 140));   // the heartbeat, in your hands
   showToast('FULL GRAFT', '#ffcf7a');
 }

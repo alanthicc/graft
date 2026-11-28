@@ -160,7 +160,7 @@ function updateLaunch(dt) {
   if (!launch) return;
   launch.t += dt;
   if (!launch.fired && launch.t >= LAUNCH_FIRE) {
-    launch.fired = true; sfx.launch();
+    launch.fired = true; sfx.launch(); rumble(1, 0.7, 500);
     shake = Math.max(shake, 0.45); flash = Math.max(flash, 0.12); scrollV = 560;
     wave(player.x, player.y, 0.9, 0.6);
     for (let i = 0; i < 18; i++) parts.push({ x: 180 + rand(-10, 10), y: 575 + rand(0, 30), vx: rand(-60, 60), vy: rand(40, 160), life: rand(0.3, 0.8), max: 0.8, size: rand(2, 4), kind: 'spark', color: '#cfe6ff' });

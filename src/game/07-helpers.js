@@ -29,13 +29,13 @@ function explode(x, y, s, hue) {
   parts.push({ x, y, vx: 0, vy: 0, life: 0.35, max: 0.35, size: 24 * s, kind: 'ring' });
   for (let i = 0; i < Math.round(5 * s); i++) { const a = rand(0, TAU), v = rand(30, 110) * s; parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: rand(0.5, 0.9), max: 0.9, size: rand(2, 4) * Math.sqrt(s), kind: 'goo' }); }
   if (parts.length > 700) parts.splice(0, parts.length - 700);
-  shake = Math.max(shake, 0.1 * s);
   sfx.boom(s > 1.6);
+  impact(s > 1.6 ? 'blast' : 'kill', s > 1.6 ? Math.min(1.3, s / 2) : Math.min(1.2, s));
 }
 function popup(x, y, txt, color) { parts.push({ x: clamp(x, 40, W - 40), y, vx: 0, vy: -32, life: 1, max: 1, kind: 'text', txt, color: color || '#e6f2ea' }); }
 function bigBlast(x, y, spread, count) {
   for (let i = 0; i < count; i++) later(i * 0.1, () => explode(x + rand(-spread, spread), y + rand(-spread, spread), rand(1.2, 2)));
-  later(count * 0.1, () => { explode(x, y, 3); flash = 0.35; });
+  later(count * 0.1, () => { explode(x, y, 3); sfx.bossDeath(); impact('boss'); });
 }
 function cancelBullets() {
   let n = 0;

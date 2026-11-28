@@ -3,7 +3,7 @@ const fs = require('fs'), vm = require('vm');
 const js = fs.readFileSync(process.argv[2], 'utf8').match(/<script>([\s\S]*)<\/script>/)[1];
 const noop = () => {}; let nodes = 0, now = 0, errors = [];
 function chk(name, v, t) { if (typeof v !== 'number' || !isFinite(v)) errors.push(name + ' non-finite ' + v); if (t !== undefined && (!isFinite(t) || t < now - 0.001)) errors.push(name + ' bad time ' + t + ' now ' + now); }
-function param(v) { return { value: v, setValueAtTime(x, t) { chk('set', x, t); }, exponentialRampToValueAtTime(x, t) { chk('exp', x, t); if (x <= 0) errors.push('exp ramp to ' + x); }, linearRampToValueAtTime(x, t) { chk('lin', x, t); } }; }
+function param(v) { return { value: v, setValueAtTime(x, t) { chk('set', x, t); }, exponentialRampToValueAtTime(x, t) { chk('exp', x, t); if (x <= 0) errors.push('exp ramp to ' + x); }, linearRampToValueAtTime(x, t) { chk('lin', x, t); }, cancelScheduledValues() {}, setTargetAtTime(x, t) { chk('tgt', x, t); } }; }
 function node(extra) { nodes++; return Object.assign({ connect(d) { if (!d) errors.push('connect to undefined'); return d; }, start(t) { if (t !== undefined) chk('start', t, t); }, stop(t) { chk('stop', t); } }, extra); }
 class AC {
   constructor() { this.sampleRate = 48000; this.state = 'running'; this.destination = node({}); }

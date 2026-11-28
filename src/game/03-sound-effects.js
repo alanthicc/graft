@@ -1,17 +1,45 @@
-// ---------- sound effects: layered, filtered and sent into a small room ----------
-let sfxBus = null, verbSend = null;
+// ---------- sound effects: layered, saturated and sent into a small room ----------
+// Every effect goes through sfxBus -> a soft saturator (adds harmonics so hits cut through the guitars on any
+// speaker) -> a punch compressor -> master. Explosions also feed the "dirt" bus, a hard overdrive, so their
+// low end growls instead of thudding politely. Big hits duck the music for a moment.
+let sfxBus = null, verbSend = null, dirtBus = null;
+function curve(k) { const n = 1024, c = new Float32Array(n); for (let i = 0; i < n; i++) { const x = i / (n - 1) * 2 - 1; c[i] = Math.tanh(x * k) / Math.tanh(k); } return c; }
 function buildSfxBus() {
-  sfxBus = actx.createGain(); sfxBus.gain.value = 1; sfxBus.connect(master);
+  const comp = actx.createDynamicsCompressor();
+  comp.threshold.value = -16; comp.knee.value = 6; comp.ratio.value = 5; comp.attack.value = 0.002; comp.release.value = 0.12;
+  const sat = actx.createWaveShaper(); sat.curve = curve(1.6); sat.oversample = '2x';
+  const out = actx.createGain(); out.gain.value = 1.35;
+  sfxBus = actx.createGain(); sfxBus.gain.value = 1;
+  sfxBus.connect(sat); sat.connect(comp); comp.connect(out); out.connect(master);
+  // the dirt bus: driven hard into a steep curve, then darkened so the fizz stays out of the way
+  const drive = actx.createWaveShaper(); drive.curve = curve(5); drive.oversample = '4x';
+  const dl = actx.createBiquadFilter(); dl.type = 'lowpass'; dl.frequency.value = 6500;
+  dirtBus = actx.createGain(); dirtBus.gain.value = 1.6;
+  const dOut = actx.createGain(); dOut.gain.value = 0.5;
+  dirtBus.connect(drive); drive.connect(dl); dl.connect(dOut); dOut.connect(sfxBus);
   // a short, dark generated room so hits have space around them
-  const len = Math.floor(actx.sampleRate * 1.3), ir = actx.createBuffer(2, len, actx.sampleRate);
+  const len = Math.floor(actx.sampleRate * 1.6), ir = actx.createBuffer(2, len, actx.sampleRate);
   for (let ch = 0; ch < 2; ch++) { const d = ir.getChannelData(ch); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3.2); }
   const conv = actx.createConvolver(); conv.buffer = ir;
   const tone2 = actx.createBiquadFilter(); tone2.type = 'lowpass'; tone2.frequency.value = 4200;
-  verbSend = actx.createGain(); verbSend.gain.value = 0.22;
+  verbSend = actx.createGain(); verbSend.gain.value = 0.26;
   verbSend.connect(conv); conv.connect(tone2); tone2.connect(master);
 }
+// dip the music to `depth` of its level at once, hold, then let it swell back over `rel` seconds
+function duck(depth, hold, rel) {
+  if (!actx || !musicGain || !musicOn) return;
+  const g = musicGain.gain, at = actx.currentTime;
+  try {
+    if (g.cancelScheduledValues) g.cancelScheduledValues(at);
+    g.setValueAtTime(Math.min(g.value, MUSIC_VOL), at);
+    g.linearRampToValueAtTime(MUSIC_VOL * depth, at + 0.015);
+    g.setValueAtTime(MUSIC_VOL * depth, at + 0.015 + hold);
+    g.linearRampToValueAtTime(MUSIC_VOL, at + 0.015 + hold + rel);
+  } catch (e) {}
+}
 function now0(delay) { return actx.currentTime + (delay || 0); }
-// oscillator voice: pitch sweep f0 -> f1, optional filter, optional room send
+const busOf = (o) => (o.dirt ? dirtBus : sfxBus);
+// oscillator voice: pitch sweep f0 -> f1, optional filter, optional room send, o.dirt for the overdrive bus
 function sv(type, f0, f1, dur, vol, o) {
   if (!actx || muted || !sfxBus) return;
   o = o || {};
@@ -21,24 +49,30 @@ function sv(type, f0, f1, dur, vol, o) {
   g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(vol, at + (o.attack || 0.003)); g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
   let head = osc;
   if (o.lp) { const f = actx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.setValueAtTime(o.lp, at); if (o.lp1) f.frequency.exponentialRampToValueAtTime(o.lp1, at + dur); if (o.q) f.Q.value = o.q; head.connect(f); head = f; }
-  head.connect(g); g.connect(sfxBus); if (o.verb) { const s = actx.createGain(); s.gain.value = o.verb; g.connect(s); s.connect(verbSend); }
+  head.connect(g); g.connect(busOf(o)); if (o.verb) { const s = actx.createGain(); s.gain.value = o.verb; g.connect(s); s.connect(verbSend); }
   osc.start(at); osc.stop(at + dur + 0.05);
 }
-// noise voice: filter type, frequency sweep f0 -> f1
+// noise voice: filter type, frequency sweep f0 -> f1; o.brown uses the deep rumble noise
 function sn(dur, vol, type, f0, f1, o) {
   if (!actx || muted || !sfxBus || !noiseBuf) return;
   o = o || {};
-  const at = now0(o.delay), src = actx.createBufferSource(); src.buffer = noiseBuf;
+  const at = now0(o.delay), src = actx.createBufferSource(), buf = o.brown && brownBuf ? brownBuf : noiseBuf; src.buffer = buf;
   const f = actx.createBiquadFilter(); f.type = type; f.frequency.setValueAtTime(f0, at); if (f1 && f1 !== f0) f.frequency.exponentialRampToValueAtTime(f1, at + dur); if (o.q) f.Q.value = o.q;
   const g = actx.createGain(); g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(vol, at + (o.attack || 0.002)); g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
-  src.connect(f); f.connect(g); g.connect(sfxBus); if (o.verb) { const s = actx.createGain(); s.gain.value = o.verb; g.connect(s); s.connect(verbSend); }
-  src.start(at, Math.random() * 0.6); src.stop(at + dur + 0.05);
+  src.connect(f); f.connect(g); g.connect(busOf(o)); if (o.verb) { const s = actx.createGain(); s.gain.value = o.verb; g.connect(s); s.connect(verbSend); }
+  src.start(at, Math.random() * Math.max(0.01, buf.duration - dur - 0.1)); src.stop(at + dur + 0.05);
 }
 const PENT = [0, 3, 5, 7, 10];
 function crackle(n, spread, vol, delay) { for (let i = 0; i < n; i++) sn(0.012 + Math.random() * 0.02, vol * (0.5 + Math.random() * 0.5), 'bandpass', 1500 + Math.random() * 4000, 0, { q: 2, delay: (delay || 0) + Math.random() * spread }); }
 const sfx = {
   // your gun: a soft hiss and a tiny pluck, quiet because it never stops
-  shot() { if (!gate('shot', 110)) return; sn(0.035, 0.035, 'bandpass', 3200, 1800, { q: 1.5 }); sv('sine', 900, 480, 0.035, 0.018); },
+  // your gun: a tight, punchy pulse with a little kick under it, short so it never smears
+  shot() {
+    if (!gate('shot', 100)) return;
+    sn(0.04, 0.09, 'bandpass', 2600, 1300, { q: 1.8 });
+    sv('square', 1500, 320, 0.045, 0.035, { lp: 3600 });
+    sv('sine', 210, 90, 0.04, 0.09);
+  },
   // a seed taking root: a wet squelch, a pitch chirp and a pentatonic pluck that climbs as the shell fills
   // a graft taking hold: a servo clamp and metal tick (tech) fused with a wet bio squelch and thump (organic),
   // tuned to a pentatonic note so a fast graze streak plays a rising phrase
@@ -74,7 +108,8 @@ const sfx = {
   // a graft breaking: brittle crunch grains, a glassy ring and a dull knock
   crack() {
     if (!gate('crack', 45)) return;
-    crackle(4, 0.025, 0.22);
+    crackle(5, 0.025, 0.3);
+    sv('square', 260, 90, 0.07, 0.07, { dirt: true });
     sn(0.09, 0.16, 'bandpass', 4200, 2200, { q: 3 });
     sv('sine', 2350, 2200, 0.09, 0.05, { verb: 0.6 });
     sv('triangle', 190, 90, 0.08, 0.12);
@@ -84,7 +119,8 @@ const sfx = {
     const k = clamp(n / 36, 0, 1), d = 0.3 + k * 0.45;
     sn(d, 0.18 + k * 0.22, 'bandpass', 380, 4200, { q: 1.4, attack: 0.03, verb: 0.5 });
     sn(0.06, 0.25, 'highpass', 1500, 0);
-    sv('sine', 95, 34, 0.5 + k * 0.6, 0.45 + k * 0.25, { attack: 0.01 });
+    sv('sine', 95, 34, 0.5 + k * 0.6, 0.55 + k * 0.3, { attack: 0.01, dirt: true });
+    if (k > 0.4) duck(0.6 - k * 0.3, 0.05, 0.4);
     sv('sawtooth', 190, 60, 0.3 + k * 0.3, 0.08 + k * 0.08, { lp: 900, lp1: 200 });
     const layers = 1 + Math.floor(k * 5);
     for (let i = 0; i < layers; i++) sv('triangle', midi(71 + [0, 7, 12, 15, 19, 24][i]), 0, 0.35 + k * 0.4, 0.05, { delay: i * 0.045, verb: 0.8 });
@@ -95,36 +131,74 @@ const sfx = {
     sn(1.6, 0.25, 'highpass', 3000, 8000, { attack: 0.4, verb: 1 });
   },
   // gun hitting an enemy: a chitin tick
-  hit() { if (!gate('hit', 55)) return; sn(0.025, 0.07, 'bandpass', 3600, 2400, { q: 5 }); sv('square', 520, 300, 0.025, 0.012, { lp: 2000 }); },
+  // gun hitting an enemy: a hard chitin crack with a little meat behind it
+  hit() {
+    if (!gate('hit', 55)) return;
+    sn(0.04, 0.16, 'bandpass', 3000, 1500, { q: 3 });
+    sv('square', 340, 110, 0.05, 0.05, { dirt: true });
+    sn(0.012, 0.12, 'highpass', 5000, 0);
+  },
   // shots bouncing off something you can't hurt yet: a hard metallic ring
   ping() { if (!gate('ping', 70)) return; sv('sine', 2400, 2300, 0.12, 0.035, { verb: 0.5 }); sv('sine', 3620, 3500, 0.08, 0.02); sn(0.015, 0.06, 'highpass', 5000, 0); },
-  // explosions: a crack, a body that closes down, a sub thump, crackle and a wet splat
+  // explosions. Small (a drone, a sower): a cracking transient, an overdriven body that closes down, a hard
+  // sub kick and debris. Big (a husk, a boss part): the same with a long brown-noise rumble, a second blast,
+  // metal debris ringing out, and the music pulled down for a second so it lands.
   boom(big) {
-    if (!big && !gate('boom', 45)) return;
-    const d = big ? 1.3 : 0.5;
-    sn(0.05, big ? 0.5 : 0.32, 'highpass', 1200, 0);
-    sn(d, big ? 0.55 : 0.32, 'lowpass', big ? 2600 : 3200, 160, { verb: big ? 0.9 : 0.4 });
-    sv('sine', big ? 120 : 160, 32, big ? 0.9 : 0.35, big ? 0.6 : 0.35);
-    sn(0.18, big ? 0.22 : 0.14, 'bandpass', 650, 280, { q: 2 });
-    crackle(big ? 14 : 5, big ? 0.7 : 0.25, big ? 0.14 : 0.1, 0.03);
+    if (!big && !gate('boom', 40)) return;
+    if (big) return this.boomBig();
+    sn(0.03, 0.55, 'highpass', 2200, 0);
+    sv('square', 1900, 80, 0.07, 0.16, { dirt: true });
+    sn(0.5, 0.6, 'lowpass', 5200, 170, { dirt: true, verb: 0.4 });
+    sv('sine', 160, 38, 0.32, 0.8, { dirt: true });
+    sn(0.35, 0.3, 'lowpass', 600, 90, { brown: true });
+    crackle(6, 0.25, 0.14, 0.03);
+    duck(0.65, 0.04, 0.3);
+  },
+  boomBig(d0) {
+    d0 = d0 || 0;
+    if (!d0 && !gate('boomBig', 70)) return;
+    const D = (o) => Object.assign(o || {}, { delay: ((o && o.delay) || 0) + d0 });
+    sn(0.035, 0.7, 'highpass', 1800, 0, D());
+    sv('square', 2200, 60, 0.1, 0.2, D({ dirt: true }));
+    sn(1.4, 0.75, 'lowpass', 6000, 140, D({ dirt: true, verb: 0.9 }));
+    sn(0.9, 0.5, 'lowpass', 2400, 120, D({ dirt: true, delay: 0.09 }));            // the second blast
+    sv('sine', 120, 28, 1.1, 1.0, D({ dirt: true }));
+    sv('sine', 70, 26, 1.6, 0.5, D({ delay: 0.05 }));
+    sn(2.0, 0.65, 'lowpass', 420, 60, D({ brown: true, attack: 0.02 }));           // rumble
+    crackle(18, 0.9, 0.16, 0.04 + d0);
+    for (let i = 0; i < 4; i++) sv('triangle', 900 + Math.random() * 1600, 0, 0.3 + Math.random() * 0.4, 0.03, D({ delay: 0.1 + Math.random() * 0.6, verb: 0.7 })); // debris
+    if (!d0) duck(0.3, 0.25, 1.1);
+  },
+  // a boss's last blast: two huge detonations, a long collapse and a low metal groan
+  bossDeath() {
+    if (!actx || muted) return;
+    this.boomBig();
+    this.boomBig(0.18);
+    sn(3.2, 0.7, 'lowpass', 700, 50, { brown: true, attack: 0.05, delay: 0.1 });
+    sv('sawtooth', 110, 36, 2.6, 0.18, { lp: 900, lp1: 120, q: 4, verb: 1, delay: 0.2 });
+    sv('sawtooth', 111.5, 36.4, 2.6, 0.14, { lp: 900, lp1: 120, q: 4, verb: 1, delay: 0.2 });
+    sn(2.4, 0.18, 'bandpass', 2600, 500, { q: 1, verb: 1, delay: 0.3, attack: 0.2 });
+    duck(0.15, 0.9, 2.2);
   },
   // the carrier catapult: a turbine spooling up, then the shuttle's kick, a sub hit and a long air tear
   spool() { sv('sawtooth', 160, 1200, 1.2, 0.025, { lp: 700, lp1: 4200, sweep: 1.15, attack: 0.6 }); sv('sine', 80, 330, 1.2, 0.05, { sweep: 1.15, attack: 0.5 }); sn(1.15, 0.035, 'bandpass', 300, 2400, { q: 2, attack: 0.6 }); },
   launch() {
-    sn(0.06, 0.32, 'lowpass', 2600, 300); sv('sine', 130, 34, 0.55, 0.38, { verb: 0.5 }); sv('square', 240, 60, 0.28, 0.06, { lp: 900 });
+    sn(0.06, 0.45, 'lowpass', 2600, 300, { dirt: true }); sv('sine', 130, 34, 0.55, 0.6, { verb: 0.5, dirt: true }); duck(0.5, 0.15, 0.8); sv('square', 240, 60, 0.28, 0.06, { lp: 900 });
     sn(1.5, 0.14, 'bandpass', 3200, 420, { q: 0.8, verb: 0.6 }); sv('sawtooth', 1200, 300, 1.2, 0.02, { lp: 2400, verb: 0.5 }); crackle(8, 0.35, 0.06);
   },
-  // losing your ship: the explosion plus a long wilting glide down
+  // losing your ship: a big blast, a shrieking wilt down through the range, and a hollow sub hit
   die() {
-    this.boom(true);
-    sv('sawtooth', 520, 45, 1.4, 0.12, { lp: 2400, lp1: 160, q: 6, verb: 0.8 });
-    sv('sawtooth', 524, 46, 1.4, 0.08, { lp: 2400, lp1: 160, q: 6 });
+    lastSfx.boomBig = 0; this.boomBig();
+    sv('sawtooth', 620, 40, 1.5, 0.16, { lp: 3000, lp1: 140, q: 7, verb: 0.9 });
+    sv('sawtooth', 628, 41, 1.5, 0.11, { lp: 3000, lp1: 140, q: 7 });
+    sv('sine', 55, 30, 1.4, 0.6, { delay: 0.12 });
+    duck(0.15, 0.6, 1.8);
   },
   // warning: an organic two-tone siren through a resonant filter
   alarm() { for (let i = 0; i < 3; i++) { sv('sawtooth', 600, 620, 0.24, 0.07, { delay: i * 0.5, lp: 2600, q: 8, verb: 0.6 }); sv('sawtooth', 405, 415, 0.24, 0.07, { delay: i * 0.5 + 0.25, lp: 1800, q: 8, verb: 0.6 }); } },
   oneup() { [71, 78, 83, 90].forEach((m, i) => { sv('triangle', midi(m), 0, 0.3, 0.07, { delay: i * 0.07, verb: 0.8 }); sv('sine', midi(m + 12), 0, 0.2, 0.025, { delay: i * 0.07 }); }); },
   // a bloom mine bursting: a pop and a spray of seeds
-  bloom() { sn(0.04, 0.3, 'highpass', 900, 0); sv('sine', 220, 520, 0.18, 0.12, { verb: 0.5 }); crackle(6, 0.12, 0.08); },
+  bloom() { sn(0.04, 0.4, 'highpass', 900, 0); sv('sine', 140, 50, 0.2, 0.4, { dirt: true }); sv('sine', 220, 520, 0.18, 0.12, { verb: 0.5 }); crackle(6, 0.12, 0.08); },
   // an enemy firing thorns: a sharp rising zip
   thorn() { if (!gate('thorn', 90)) return; sn(0.07, 0.07, 'highpass', 3000, 7000); sv('square', 900, 2100, 0.06, 0.02, { lp: 3000 }); },
   chainDown() { sv('square', 420, 180, 0.3, 0.05, { lp: 1600, lp1: 300 }); sv('square', 424, 182, 0.3, 0.04, { lp: 1600, lp1: 300 }); },
@@ -136,7 +210,7 @@ function setMuted(m) {
 }
 function setMusic(on) {
   musicOn = on; store('graft.music', on ? '1' : '0');
-  if (musicGain) musicGain.gain.value = on ? MUSIC_VOL : 0;
+  if (musicGain) { try { if (musicGain.gain.cancelScheduledValues) musicGain.gain.cancelScheduledValues(0); } catch (e) {} musicGain.gain.value = on ? MUSIC_VOL : 0; }
   btnMusic.setAttribute('aria-pressed', on ? 'true' : 'false');
 }
 setMuted(muted); setMusic(musicOn);

@@ -135,7 +135,7 @@ function playerHit() {
   if (chain > 0) popup(p.x, p.y - 30, 'CHAIN LOST', '#ff8f8f');
   chain = 0; relHeld = false; streak = 0; streakT = 0;
   clearShell(true);
-  explode(p.x, p.y, 1.8, '#e6fff4'); sfx.die(); shake = 0.6; flash = 0.25;
+  explode(p.x, p.y, 1.8, '#e6fff4'); sfx.die(); impact('player');
 }
 function bumpStreak() {
   streak++; streakT = STREAK_TIME;
@@ -171,7 +171,7 @@ function updateEnemyBullets(dt) {
     else if (b.grazed) {
       b.grazed = false;
       if (b.thorn) { bumpStreak(); addScore(5 * chainMult() * streakMult()); spark(b.x, b.y, 2, '#ff9a9a', 50); }
-      else if (addGraft(b.x, b.y)) { b.life = 0; bumpStreak(); stats.grafts++; addScore(10 * chainMult() * streakMult()); sfx.graft(graftCount()); if (graftCount() === 36) fullGraftEvent(); }
+      else if (addGraft(b.x, b.y)) { b.life = 0; bumpStreak(); stats.grafts++; addScore(10 * chainMult() * streakMult()); sfx.graft(graftCount()); impact('graft'); if (graftCount() === 36) fullGraftEvent(); }
       else if (!b.scored) { b.scored = true; bumpStreak(); addScore(10 * chainMult() * streakMult()); }
     }
   }

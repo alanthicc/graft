@@ -1,12 +1,48 @@
 // ---------- gamepad (PS / Xbox / any standard pad) ----------
 // Left stick or d-pad moves, Cross/Square release (tap) or overgrow (hold), L1/R1/L2/R2 focus, Options pauses, Share toggles music
-let padMode = false, padPS = true, padPrev = [], padPrevAx = 0, padAx = 0, padAy = 0, padFocus = false;
+let padMode = false, padPS = true, padPrev = [], padPrevAx = 0, padAx = 0, padAy = 0, padFocus = false, padIdx = -1;
+// ---------- rumble ----------
+// The pad's two motors: strong is the heavy low motor, weak the fast buzzy one (0..1 each), for ms milliseconds.
+// A new effect replaces the running one, so a small buzz never cuts off a bigger rumble still playing.
+// Works where the browser supports it (Chrome and Edge with a DualShock 4, DualSense or Xbox pad). R3 turns it off.
+let rumbleOn = store('graft.rumble') !== '0', rumbleEnd = 0, rumbleLvl = 0;
+function rumble(strong, weak, ms) {
+  if (!rumbleOn || !padMode || padIdx < 0 || typeof navigator === 'undefined' || !navigator.getGamepads) return;
+  const now = performance.now(), lvl = Math.max(strong, weak);
+  if (now < rumbleEnd && lvl < rumbleLvl * 0.8) return;
+  try {
+    const gp = navigator.getGamepads()[padIdx], a = gp && gp.vibrationActuator;
+    if (a && a.playEffect) { const p = a.playEffect('dual-rumble', { startDelay: 0, duration: ms, strongMagnitude: clamp(strong, 0, 1), weakMagnitude: clamp(weak, 0, 1) }); if (p && p.catch) p.catch(() => {}); }
+    else if (gp && gp.hapticActuators && gp.hapticActuators[0] && gp.hapticActuators[0].pulse) gp.hapticActuators[0].pulse(lvl, ms);
+    else return;
+    rumbleEnd = now + ms; rumbleLvl = lvl;
+  } catch (e) {}
+}
+// ---------- impacts ----------
+// One place for how hard each kind of moment hits: a freeze of the action (hit-stop), screen shake, a flash,
+// the controller's rumble. The sounds are played by the code that calls it.
+const IMPACT = {
+  kill:   { stop: 0,    shake: 0.1,  flash: 0,    rs: 0.25, rw: 0.45, ms: 90 },
+  big:    { stop: 0.06, shake: 0.32, flash: 0.06, rs: 0.6,  rw: 0.7,  ms: 260 },
+  blast:  { stop: 0.03, shake: 0.4,  flash: 0.08, rs: 0.8,  rw: 0.6,  ms: 300 },
+  boss:   { stop: 0.3,  shake: 0.9,  flash: 0.45, rs: 1,    rw: 1,    ms: 1400 },
+  player: { stop: 0.18, shake: 0.7,  flash: 0.3,  rs: 1,    rw: 0.8,  ms: 700 },
+  crack:  { stop: 0,    shake: 0.06, flash: 0,    rs: 0.35, rw: 0.2,  ms: 110 },
+  graft:  { stop: 0,    shake: 0,    flash: 0,    rs: 0,    rw: 0.18, ms: 35 },
+};
+function impact(kind, k) {
+  const m = IMPACT[kind]; if (!m) return; k = k === undefined ? 1 : k;
+  if (m.stop) hitStop = Math.max(hitStop, m.stop * k);
+  if (m.shake) shake = Math.max(shake, m.shake * k);
+  if (m.flash) flash = Math.max(flash, m.flash * k);
+  if (m.ms) rumble(m.rs * k, m.rw * k, m.ms * Math.max(0.5, k));
+}
 function padName(id) { return /054c|dualsense|dualshock|wireless controller|playstation/i.test(id || ''); }
 window.addEventListener('gamepadconnected', (e) => { padPS = padName(e.gamepad && e.gamepad.id); showToast('CONTROLLER READY', '#7fe0b0'); });
 function pollPad() {
   if (typeof navigator === 'undefined' || !navigator.getGamepads) return;
   let gp = null;
-  try { for (const g of navigator.getGamepads()) if (g && g.connected !== false && g.buttons && g.buttons.length) { gp = g; break; } } catch (err) { return; }
+  try { const all = navigator.getGamepads(); for (let i = 0; i < all.length; i++) { const g = all[i]; if (g && g.connected !== false && g.buttons && g.buttons.length) { gp = g; padIdx = g.index !== undefined ? g.index : i; break; } } } catch (err) { return; }
   if (!gp) { if (padPrev.length) { padPrev = []; padAx = padAy = 0; padFocus = false; if (relHeld) relUp(); } return; }
   const now = gp.buttons.map((bt) => !!bt && (bt.pressed || bt.value > 0.5));
   const down = (i) => now[i] && !padPrev[i], up = (i) => !now[i] && padPrev[i];
@@ -22,6 +58,7 @@ function pollPad() {
   if (down(9)) { if (state === 'play' || state === 'paused') togglePause(); else primaryAction(); }
   else if (down(0) && state !== 'play') primaryAction();
   if (down(8)) setMusic(!musicOn);
+  if (down(11)) { rumbleOn = !rumbleOn; store('graft.rumble', rumbleOn ? '1' : '0'); showToast(rumbleOn ? 'RUMBLE ON' : 'RUMBLE OFF', '#7fe0b0'); if (rumbleOn) rumble(0.5, 0.5, 160); }
   if (state === 'title' && ((ax < -0.6 && padPrevAx >= -0.6) || (ax > 0.6 && padPrevAx <= 0.6))) toggleMode();
   padPrev = now; padPrevAx = ax;
 }

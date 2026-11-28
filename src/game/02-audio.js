@@ -1,6 +1,7 @@
 // ---------- audio ----------
-let actx = null, master = null, musicGain = null, noiseBuf = null;
-const MUSIC_VOL = 0.5;
+let actx = null, master = null, musicGain = null, noiseBuf = null, brownBuf = null;
+// the music sits a little under the effects, and dips for a moment under big hits (duck() below)
+const MUSIC_VOL = 0.4;
 const lastSfx = {};
 function gate(name, ms) { const n = performance.now(); if (n - (lastSfx[name] || 0) < ms) return false; lastSfx[name] = n; return true; }
 function ensureAudio() {
@@ -16,6 +17,9 @@ function ensureAudio() {
     musicGain = actx.createGain(); musicGain.gain.value = musicOn ? MUSIC_VOL : 0; musicGain.connect(glue); glue.connect(master);
     noiseBuf = actx.createBuffer(1, actx.sampleRate, actx.sampleRate);
     const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    // brown noise (integrated white noise): the deep rumble under explosions
+    brownBuf = actx.createBuffer(1, actx.sampleRate * 2, actx.sampleRate);
+    const bd = brownBuf.getChannelData(0); let lb = 0; for (let i = 0; i < bd.length; i++) { lb = (lb + 0.02 * (Math.random() * 2 - 1)) / 1.02; bd[i] = lb * 3.5; }
     buildSfxBus();
     buildMusicBus();
     setInterval(musicTick, 25);
