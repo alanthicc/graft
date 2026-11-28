@@ -5,112 +5,167 @@ function txt(s, x, y, size, color, align, font, weight) {
   ctx.fillStyle = color || '#e6f2ea'; ctx.fillText(s, x, y);
 }
 const pad = (n, l) => String(Math.floor(n)).padStart(l, '0');
+// the HUD and menus share the ships' look: dark steel plates with chamfered corners, bevelled edges, rivets and a
+// red vein with a beating node. Everything is drawn in half-unit rows so it lands on the pixel grid.
+const UI = { bg: 'rgba(10,12,16,0.84)', edge: '#05070a', hi: '#7f8a98', lo: '#262b33', txt: '#e8edf2', sub: '#9ea8b5', soft: '#c3cad3', mute: '#5d6672',
+  red: '#ff5a6e', vein: '#8f1d2f', amber: '#ffb347', seed: '#8affb8', well: '#171b22' };
+function uiRows(x, y, w, h, c, col) {
+  const p = 0.5; ctx.fillStyle = col;
+  for (let yy = 0; yy < h - 0.01; yy += p) { const li = Math.max(0, c - yy), ri = Math.max(0, c - (h - p - yy)); ctx.fillRect(x + li, y + yy, Math.max(0, w - li - ri), p); }
+}
+function uiNode(x, y, r) {
+  const b = 0.5 + 0.5 * Math.sin(t * 5.2);
+  glowDot(x, y, r * 3.2, 'rgba(255,70,100,' + (0.25 + 0.35 * b).toFixed(2) + ')');
+  ctx.fillStyle = UI.vein; tDisc(x, y, r + 0.5); ctx.fillStyle = b > 0.6 ? '#ffb0b8' : UI.red; tDisc(x, y, r);
+}
+function plate(x, y, w, h, o) {
+  o = o || {}; const c = o.c ?? 4;
+  uiRows(x - 0.5, y - 0.5, w + 1, h + 1, c + 0.5, UI.edge);
+  uiRows(x, y, w, h, c, o.bg || UI.bg);
+  ctx.globalAlpha *= 0.7; ctx.fillStyle = UI.hi;
+  ctx.fillRect(x + c, y, w - c, 0.5); ctx.fillRect(x, y + c, 0.5, h - c);
+  for (let yy = 0; yy < c; yy += 0.5) ctx.fillRect(x + c - yy - 0.5, y + yy, 0.5, 0.5);
+  ctx.fillStyle = UI.lo; ctx.fillRect(x, y + h - 0.5, w - c, 0.5); ctx.fillRect(x + w - 0.5, y, 0.5, h - c);
+  ctx.globalAlpha /= 0.7;
+  if (o.rivets !== false && w > 30) { ctx.fillStyle = UI.hi; for (const [rx, ry] of [[x + w - 3, y + 2], [x + 2.5, y + h - 3]]) ctx.fillRect(rx, ry, 1, 1); }
+  if (o.vein) {
+    const vy = y + h - 2.5, x0 = x + c + 3, x1 = x + w - c - 3;
+    ctx.fillStyle = UI.vein; ctx.fillRect(x0, vy, x1 - x0, 0.5);
+    const k = (t * 0.35 + (o.ph || 0)) % 1; ctx.fillStyle = UI.red; ctx.fillRect(x0 + (x1 - x0) * k - 3, vy, 6, 0.5);
+    uiNode(o.node ?? x0, vy + 0.25, 1);
+  }
+}
+// big lettering cast in steel: a dark drop shadow, a mid-steel body, a bright upper half and a red seam
+function steelText(str, x, y, size, top, body, seam) {
+  const u = PIX ? fontPx(size) / PXS : size / 9.5, gt = Math.round(y * PXS) / PXS - 7 * u;   // glyph top; glyphs are 7 rows tall
+  txt(str, x, y, size, body || '#7f8a98', 'center', FD, 800);
+  ctx.save(); ctx.beginPath(); ctx.rect(0, gt - u, W, u * 4.4); ctx.clip();
+  txt(str, x, y, size, top || '#e8edf2', 'center', FD, 800); ctx.restore();
+  if (seam) { ctx.save(); ctx.beginPath(); ctx.rect(0, gt + u * 3.4, W, u); ctx.clip(); txt(str, x, y, size, seam, 'center', FD, 800); ctx.restore(); }
+}
+function chevron(x, y, dir, col) { ctx.fillStyle = col; for (let i = 0; i < 4; i++) { ctx.fillRect(x + dir * i * 0.5, y - 2 + i * 0.5, 1, 0.5); ctx.fillRect(x + dir * i * 0.5, y + 1.5 - i * 0.5, 1, 0.5); } }
+function diamond(x, y, r, col) { ctx.fillStyle = col; for (let i = -r; i < r; i += 0.5) { const hw = r - Math.abs(i + 0.25); ctx.fillRect(x - hw, y + i, hw * 2, 0.5); } }
 function drawHUD() {
-  txt(pad(score, 8), 10, 20, 15, '#e6f2ea');
-  txt('HI ' + pad(Math.max(hiscore, score), 8), 10, 33, 9, '#7f9c94', 'left', FM, 500);
-  const cm = chainMult();
-  txt('CHAIN ' + chain, 10, 49, 10, chain ? '#b8ffcf' : '#56706a');
-  txt('x' + cm.toFixed(1), 70, 49, 10, chain ? '#ffd79a' : '#56706a');
-  if (streak >= 3) { ctx.globalAlpha = 0.5 + 0.5 * clamp(streakT / STREAK_TIME, 0, 1); txt('STREAK ' + streak + '  x' + streakMult().toFixed(1), 108, 49, 10, '#ff9cc8'); ctx.globalAlpha = 1; }
-  if (MODE.key !== 'arcade') txt(MODE.name, W - 10, 40, 8, '#7f9c94', 'right', FM, 500);
-  for (let i = 0; i < Math.min(lives - 1, 6); i++) drawShip(16 + i * 16, 64, 0.5);
+  const cm = chainMult(), st = streak >= 3;
+  plate(5, 5, st ? 198 : 148, 50, { vein: true, node: 12 });
+  txt(pad(score, 8), 12, 21, 15, UI.txt);
+  txt('HI ' + pad(Math.max(hiscore, score), 8), 12, 33, 9, UI.sub, 'left', FM, 500);
+  txt('CHAIN ' + chain, 12, 46, 10, chain ? UI.seed : UI.mute);
+  txt('x' + cm.toFixed(1), 72, 46, 10, chain ? UI.amber : UI.mute);
+  if (st) { ctx.globalAlpha = 0.5 + 0.5 * clamp(streakT / STREAK_TIME, 0, 1); txt('STREAK ' + streak + ' x' + streakMult().toFixed(1), 110, 46, 10, '#ff9cc8'); ctx.globalAlpha = 1; }
+  for (let i = 0; i < Math.min(lives - 1, 6); i++) drawShip(W - 16 - i * 16, 17, 0.45);
+  if (MODE.key !== 'arcade') txt(MODE.name, W - 10, 40, 8, UI.sub, 'right', FM, 500);
   if (bossRef && !bossRef.dead && bossRef.phase !== 'enter') {
     let hp = Math.max(0, bossRef.hp), max = bossRef.maxhp + (bossRef.childMax || 0);
     for (const e of enemies) if (e.parent === bossRef && !e.dead) hp += Math.max(0, e.hp);
-    const phase = bossRef.stage ? '  PHASE ' + bossRef.stage + '/3' : '';
-    txt(bossRef.name + phase, W / 2, 86, 9, '#ff9aa8', 'center');
-    ctx.fillStyle = 'rgba(6,16,16,0.75)'; ctx.fillRect(30, 90, W - 60, 5);
-    ctx.fillStyle = '#ff5d7a'; ctx.fillRect(31, 91, (W - 62) * clamp(hp / max, 0, 1), 3);
+    txt(bossRef.name, W / 2, 72, 9, '#ff9aa8', 'center');
+    if (bossRef.stage) for (let i = 0; i < 3; i++) diamond(W / 2 - 6 + i * 6, 78, 2, i < bossRef.stage ? UI.red : UI.lo);
+    plate(24, 83, W - 48, 9, { c: 3, rivets: false });
+    const x0 = 28, bw = W - 56, f = clamp(hp / max, 0, 1);
+    ctx.fillStyle = UI.well; ctx.fillRect(x0, 86, bw, 3);
+    ctx.fillStyle = '#b3243a'; ctx.fillRect(x0, 86, bw * f, 3);
+    ctx.fillStyle = UI.red; ctx.fillRect(x0, 86, bw * f, 1);
+    ctx.fillStyle = UI.edge; for (let i = 1; i < 20; i++) ctx.fillRect(x0 + bw * i / 20, 86, 0.5, 3);
+    if (f > 0) uiNode(x0 + bw * f, 87.5, 1.2);
   }
-  // shell panel
+  // the shell panel: one cell per seed, green when fresh, amber when ripe
   const n = graftCount(), rs = ringsStarted();
-  let ripe = 0; for (const r of rings) for (const g of r) if (g) ripe += Math.min(1, g.age / RIPE_TIME);
+  let ripe = 0; for (const r of rings) for (const g of r) if (g && g.age >= RIPE_TIME) ripe++;
   const y = H - 14;
-  ctx.fillStyle = 'rgba(6,16,16,0.6)'; ctx.fillRect(6, y - 22, 172, 28);
-  txt('SHELL', 12, y - 9, 9, '#7f9c94');
-  txt(n + '/36', 48, y - 9, 11, n === 36 ? '#ffb347' : '#e6f2ea');
-  for (let i = 0; i < 3; i++) { ctx.fillStyle = ringCount(i) === RING_N[i] ? '#ffb347' : ringCount(i) ? '#b8ffcf' : 'rgba(184,255,207,0.15)'; ctx.fillRect(98 + i * 9, y - 16, 6, 6); }
-  txt(rs ? '-' + rs * 8 + '% SPD' : 'FULL SPD', 128, y - 9, 8, rs ? '#ffd79a' : '#56706a', 'left', FM, 500);
-  ctx.fillStyle = 'rgba(184,255,207,0.12)'; ctx.fillRect(12, y - 3, 160, 3);
-  ctx.fillStyle = '#b8ffcf'; ctx.fillRect(12, y - 3, 160 * n / 36, 3);
-  if (n) { ctx.fillStyle = '#ffb347'; ctx.fillRect(12, y - 3, 160 * ripe / 36, 3); }
-  ctx.fillStyle = 'rgba(6,16,16,0.6)'; ctx.fillRect(184, y - 22, 170, 28);
+  plate(5, y - 23, 174, 31, { vein: false, c: 5 });
+  txt('SHELL', 12, y - 10, 9, UI.sub);
+  txt(n + '/36', 46, y - 10, 11, n === 36 ? UI.amber : UI.txt);
+  for (let i = 0; i < 3; i++) diamond(96 + i * 8, y - 13, 2.5, ringCount(i) === RING_N[i] ? UI.amber : ringCount(i) ? UI.seed : UI.lo);
+  txt(rs ? '-' + rs * 8 + '% SPD' : 'FULL SPD', 124, y - 10, 8, rs ? '#ffd79a' : UI.mute, 'left', FM, 500);
+  for (let i = 0; i < 36; i++) { ctx.fillStyle = i < ripe ? UI.amber : i < n ? UI.seed : UI.well; ctx.fillRect(12 + i * 160 / 36, y - 2, 3.5, 3); }
+  plate(185, y - 23, 170, 31, { vein: true, node: 192, ph: 0.4, c: 5 });
   if (n) {
     const ph = previewRelease(true), pt = previewRelease(false);
-    txt((touchMode ? 'HOLD ' : 'HOLD X ') + '+' + ph.pts, 190, y - 9, 9, ph.n >= 12 ? '#b8ffcf' : '#ffd79a');
-    txt(ph.n >= 12 ? 'CHAIN+' : (12 - ph.n) + ' TO CHAIN', 348, y - 9, 8, ph.n >= 12 ? '#b8ffcf' : '#56706a', 'right', FM, 500);
-    txt((padMode ? (padPS ? 'TAP CROSS ' : 'TAP A ') : touchMode ? 'TAP ' : 'TAP X ') + '+' + pt.pts + ' (' + pt.n + ')', 190, y + 2, 8, pt.n >= 12 ? '#b8ffcf' : '#a9c4bb', 'left', FM, 500);
-  } else txt('GRAZE SEEDS TO GROW', 190, y - 4, 9, '#56706a');
-  if (toast) { const a = clamp(Math.min(toast.t * 6, (2.8 - toast.t) * 3), 0, 1); ctx.globalAlpha = a; txt(toast.text, W / 2, H - 48, 9, toast.color, 'center'); ctx.globalAlpha = 1; }
+    txt((touchMode ? 'HOLD ' : 'HOLD X ') + '+' + ph.pts, 192, y - 10, 9, ph.n >= 12 ? UI.seed : '#ffd79a');
+    txt(ph.n >= 12 ? 'CHAIN+' : (12 - ph.n) + ' TO CHAIN', 349, y - 10, 8, ph.n >= 12 ? UI.seed : UI.mute, 'right', FM, 500);
+    txt((padMode ? (padPS ? 'TAP CROSS ' : 'TAP A ') : touchMode ? 'TAP ' : 'TAP X ') + '+' + pt.pts + ' (' + pt.n + ')', 192, y + 1, 8, pt.n >= 12 ? UI.seed : UI.soft, 'left', FM, 500);
+  } else txt('GRAZE SEEDS TO GROW', 192, y - 4, 9, UI.mute);
+  if (toast) { const a = clamp(Math.min(toast.t * 6, (2.8 - toast.t) * 3), 0, 1); ctx.globalAlpha = a; txt(toast.text, W / 2, H - 50, 9, toast.color, 'center'); ctx.globalAlpha = 1; }
 }
 function drawBanner() {
   if (!banner) return;
   const b = banner, a = clamp(Math.min(b.t * 4, (b.dur - b.t) * 3), 0, 1), y = 270;
   ctx.globalAlpha = a;
-  ctx.fillStyle = 'rgba(3,13,13,0.6)'; ctx.fillRect(0, y - 34, W, 54);
-  ctx.fillStyle = b.color; ctx.fillRect(0, y - 34, W, 1); ctx.fillRect(0, y + 19, W, 1);
-  txt(b.text, W / 2, y - 2, 22, b.color, 'center', FD, 800);
-  if (b.sub) txt(b.sub, W / 2, y + 12, 9, '#c8dcd4', 'center', FM, 500);
+  uiRows(0, y - 36, W, 58, 8, 'rgba(8,10,14,0.78)');
+  ctx.fillStyle = UI.hi; ctx.globalAlpha = a * 0.6; ctx.fillRect(8, y - 36, W - 8, 0.5); ctx.globalAlpha = a;
+  ctx.fillStyle = UI.vein; ctx.fillRect(14, y - 31, W - 28, 0.5); ctx.fillRect(14, y + 17, W - 28, 0.5);
+  ctx.fillStyle = b.color; const sw = (t * 120) % (W - 60); ctx.fillRect(14 + sw, y - 31, 30, 0.5); ctx.fillRect(W - 44 - sw, y + 17, 30, 0.5);
+  for (const sd of [-1, 1]) for (let i = 0; i < 3; i++) chevron(W / 2 + sd * (128 + i * 6), y - 9, -sd, b.color);
+  txt(b.text, W / 2 + 1, y - 1, 22, '#05070a', 'center', FD, 800); txt(b.text, W / 2, y - 2, 22, b.color, 'center', FD, 800);
+  if (b.sub) txt(b.sub, W / 2, y + 11, 9, UI.soft, 'center', FM, 500);
   ctx.globalAlpha = 1;
 }
-function dim(a) { ctx.fillStyle = 'rgba(3,13,13,' + a + ')'; ctx.fillRect(0, 0, W, H); }
+function dim(a) { ctx.fillStyle = 'rgba(5,6,9,' + a + ')'; ctx.fillRect(0, 0, W, H); }
 const DEMO = (() => { const l = []; for (let ri = 0; ri < 3; ri++) for (let si = 0; si < RING_N[ri]; si++) if ((ri < 2) || si % 3 !== 1) l.push({ ring: ri, slot: si, age: ri === 0 ? 9 : ri === 1 ? 2.5 : 0.8 }); return l; })();
 function drawTitle() {
-  dim(0.3);
-  txt('GRAFT', W / 2, 150, 54, '#f2ecdc', 'center', FD, 800);
-  ctx.fillStyle = '#ffb347'; ctx.fillRect(W / 2 - 70, 164, 140, 2);
-  txt('A VERTICAL SHOOTER  ·  STAGE 1', W / 2, 184, 9, '#a9c4bb', 'center', FM, 500);
-  const cx = W / 2, cy = 268 + Math.sin(t * 1.6) * 4;
+  dim(0.35);
+  steelText('GRAFT', W / 2, 150, 54, '#eef1f5', '#7f8a98', UI.red);
+  plate(W / 2 - 84, 160, 168, 6, { c: 2, rivets: false });
+  ctx.fillStyle = UI.vein; ctx.fillRect(W / 2 - 78, 162.5, 156, 0.5); uiNode(W / 2, 162.75, 1.6);
+  txt('A VERTICAL SHOOTER  ·  STAGE 1', W / 2, 184, 9, UI.sub, 'center', FM, 500);
+  const cx = W / 2, cy = 262 + Math.sin(t * 1.6) * 4;
   drawShip(cx, cy, 1.3);
-  drawShellAt(cx, cy, DEMO.map(g => { const a = g.slot * TAU / RING_N[g.ring] + ringRot[g.ring], r = RING_R[g.ring] * 1.4; return Object.assign({ pos: [cx + Math.cos(a) * r, cy + Math.sin(a) * r] }, g); }), 1.4);
-  ctx.fillStyle = '#fff'; if (PIX) pxDisc(cx, cy, 2.6); else { ctx.beginPath(); ctx.arc(cx, cy, 2.6, 0, TAU); ctx.fill(); }
+  drawShellAt(cx, cy, DEMO.map(g => { const a = g.slot * TAU / RING_N[g.ring] + ringRot[g.ring], r = RING_R[g.ring] * 1.3; return Object.assign({ pos: [cx + Math.cos(a) * r, cy + Math.sin(a) * r] }, g); }), 1.3);
+  ctx.fillStyle = '#fff'; if (PIX) pxDisc(cx, cy, 2.2); else { ctx.beginPath(); ctx.arc(cx, cy, 2.2, 0, TAU); ctx.fill(); }
   const lines = [
-    ['Only the white core kills you.', '#e6f2ea'],
+    ['Only the white core kills you.', UI.txt],
     ['Brush past pink seeds to graft them on.', '#ff8fbf'],
     ['Grafts ripen to amber and score more.', '#ffd79a'],
-    ['Each ring you grow slows you down.', '#a9c4bb'],
-    [padMode ? (padPS ? 'CROSS: tap sheds the outer ring,' : 'A: tap sheds the outer ring,') : touchMode ? 'RELEASE: tap sheds the outer ring,' : 'X: tap sheds the outer ring,', '#a9c4bb'],
-    ['hold fires the whole shell. 12+ builds chain.', '#a9c4bb'],
-    ['Red thorns crack grafts. Dodge them.', '#ff6b7e'],
-    [padMode ? (padPS ? 'Stick or d-pad flies. Hold R1 to focus.' : 'Stick or d-pad flies. Hold RB to focus.') : touchMode ? 'Drag to fly. FOCUS slows you down.' : 'Arrows or WASD fly. Hold Shift to focus.', '#a9c4bb'],
+    ['Each ring you grow slows you down.', UI.soft],
+    [padMode ? (padPS ? 'CROSS: tap sheds the outer ring,' : 'A: tap sheds the outer ring,') : touchMode ? 'RELEASE: tap sheds the outer ring,' : 'X: tap sheds the outer ring,', UI.soft],
+    ['hold fires the whole shell. 12+ builds chain.', UI.soft],
+    ['Red thorns crack grafts. Dodge them.', UI.red],
+    [padMode ? (padPS ? 'Stick or d-pad flies. Hold R1 to focus.' : 'Stick or d-pad flies. Hold RB to focus.') : touchMode ? 'Drag to fly. FOCUS slows you down.' : 'Arrows or WASD fly. Hold Shift to focus.', UI.soft],
   ];
-  lines.forEach((l, i) => txt(l[0], W / 2, 352 + i * 16, 10, l[1], 'center', FM, 500));
-  ctx.fillStyle = 'rgba(11,26,26,0.8)'; ctx.fillRect(56, 478, 248, 34);
-  ctx.strokeStyle = '#1f3a36'; ctx.lineWidth = 1; ctx.strokeRect(56.5, 478.5, 247, 33);
-  txt('<', 70, 499, 13, '#7f9c94', 'center', FD, 600); txt('>', 290, 499, 13, '#7f9c94', 'center', FD, 600);
-  txt(MODE.name, W / 2, 495, 12, MODE.key === 'arcade' ? '#ffb347' : '#b8ffcf', 'center', FD, 600);
-  txt(MODE.desc, W / 2, 507, 7, '#a9c4bb', 'center', FM, 500);
-  if (Math.floor(t * 2) % 2 === 0) txt(prompt2('TO LAUNCH'), W / 2, 538, 13, '#ffb347', 'center', FD, 600);
-  txt('HI ' + pad(hiscore, 8) + '  ' + MODE.name, W / 2, 560, 10, '#7f9c94', 'center');
-  txt(padMode ? (padPS ? 'D-PAD: MODE   SHARE: MUSIC   OPTIONS: PAUSE' : 'D-PAD: MODE   VIEW: MUSIC   MENU: PAUSE') : touchMode ? 'Tap the box to change mode' : 'LEFT/RIGHT: MODE   M: SOUND   N: MUSIC   V: VOICE   P: PAUSE', W / 2, 578, 8, '#56706a', 'center', FM, 500);
+  plate(26, 334, W - 52, 138, { c: 7, vein: true, node: 40, ph: 0.2 });
+  lines.forEach((l, i) => txt(l[0], W / 2, 352 + i * 14.5, 10, l[1], 'center', FM, 500));
+  plate(56, 480, 248, 34, { c: 5 });
+  const pl = 0.5 + 0.5 * Math.sin(t * 4);
+  for (let i = 0; i < 2; i++) { chevron(72 - i * 4, 496, -1, i ? UI.vein : UI.red); chevron(288 + i * 4, 496, 1, i ? UI.vein : UI.red); }
+  txt(MODE.name, W / 2, 497, 12, MODE.key === 'arcade' ? UI.amber : UI.seed, 'center', FD, 600);
+  txt(MODE.desc, W / 2, 509, 7, UI.soft, 'center', FM, 500);
+  ctx.globalAlpha = 0.55 + 0.45 * pl; txt(prompt2('TO LAUNCH'), W / 2, 540, 13, UI.amber, 'center', FD, 600); ctx.globalAlpha = 1;
+  txt('HI ' + pad(hiscore, 8) + '  ' + MODE.name, W / 2, 562, 10, UI.sub, 'center');
+  txt(padMode ? (padPS ? 'D-PAD: MODE   SHARE: MUSIC   OPTIONS: PAUSE' : 'D-PAD: MODE   VIEW: MUSIC   MENU: PAUSE') : touchMode ? 'Tap the box to change mode' : 'LEFT/RIGHT: MODE   M: SOUND   N: MUSIC   V: VOICE   P: PAUSE', W / 2, 580, 7, UI.mute, 'center', FM, 500);
 }
+// a centred steel card for the end and pause screens
+function card(y, h) { plate(30, y, W - 60, h, { c: 8, vein: true, node: W / 2 }); }
+function blinkPrompt(s, y) { ctx.globalAlpha = 0.55 + 0.45 * Math.sin(t * 4); txt(s, W / 2, y, 12, UI.amber, 'center', FD, 600); ctx.globalAlpha = 1; }
 function drawOver() {
   dim(clamp(stateT, 0, 1) * 0.6);
   if (stateT < 0.6) return;
-  txt('WITHERED', W / 2, 250, 30, '#ff6b7e', 'center', FD, 800);
-  txt('SCORE ' + pad(score, 8) + (score >= hiscore && score > 0 ? '  NEW BEST' : ''), W / 2, 280, 11, '#e6f2ea', 'center');
-  drawStats(300, '#a9c4bb');
-  if (stateT > 1.2 && Math.floor(t * 2) % 2 === 0) txt(prompt2('TO TRY AGAIN'), W / 2, 360, 12, '#ffb347', 'center', FD, 600);
+  card(214, 172);
+  steelText('WITHERED', W / 2, 252, 30, '#ffb0b8', '#b3243a');
+  txt('SCORE ' + pad(score, 8) + (score >= hiscore && score > 0 ? '  NEW BEST' : ''), W / 2, 280, 11, UI.txt, 'center');
+  drawStats(300, UI.soft);
+  if (stateT > 1.2) blinkPrompt(prompt2('TO TRY AGAIN'), 362);
 }
 function drawClear() {
   if (stateT < 1.2) return;
   dim(clamp(stateT - 1.2, 0, 1) * 0.55);
-  txt('SKY HELD', W / 2, 236, 28, '#ffb347', 'center', FD, 800);
-  txt('SHIP BONUS ' + lives + ' x 10000 = ' + bonus, W / 2, 266, 10, '#c8dcd4', 'center', FM, 500);
-  drawStats(284, '#c8dcd4');
-  txt('SCORE ' + pad(score, 8) + (score >= hiscore ? '  NEW BEST' : ''), W / 2, 344, 13, '#e6f2ea', 'center');
-  txt('Stage 2 is still growing.', W / 2, 368, 10, '#7f9c94', 'center', FM, 500);
-  if (stateT > 3 && Math.floor(t * 2) % 2 === 0) txt(prompt2('FOR TITLE'), W / 2, 398, 12, '#ffb347', 'center', FD, 600);
+  card(200, 214);
+  steelText('SKY HELD', W / 2, 238, 28, '#ffe2a8', '#c8781e');
+  txt('SHIP BONUS ' + lives + ' x 10000 = ' + bonus, W / 2, 266, 10, UI.soft, 'center', FM, 500);
+  drawStats(284, UI.soft);
+  txt('SCORE ' + pad(score, 8) + (score >= hiscore ? '  NEW BEST' : ''), W / 2, 344, 13, UI.txt, 'center');
+  txt('Stage 2 is still growing.', W / 2, 366, 10, UI.sub, 'center', FM, 500);
+  if (stateT > 3) blinkPrompt(prompt2('FOR TITLE'), 394);
 }
 function drawStats(y, c) {
   txt('GRAFTED ' + stats.grafts + '   RELEASES ' + stats.releases + '   OVERGROWTHS ' + stats.overgrowths, W / 2, y, 9, c, 'center', FM, 500);
   txt('BEST CHAIN ' + bestChain + '   BEST STREAK ' + stats.bestStreak + '   BIGGEST RELEASE ' + bestRelease, W / 2, y + 16, 9, c, 'center', FM, 500);
-  if (MODE.key !== 'arcade') txt(MODE.name + ' MODE', W / 2, y + 32, 8, '#7f9c94', 'center', FM, 500);
+  if (MODE.key !== 'arcade') txt(MODE.name + ' MODE', W / 2, y + 32, 8, UI.sub, 'center', FM, 500);
 }
 function drawPaused() {
   dim(0.6);
-  txt('PAUSED', W / 2, 300, 26, '#e6f2ea', 'center', FD, 800);
-  txt(padMode ? (padPS ? 'Press Options or Cross to resume' : 'Press Menu or A to resume') : touchMode ? 'Tap to resume' : 'Press P or Enter to resume', W / 2, 324, 10, '#a9c4bb', 'center', FM, 500);
+  plate(60, 266, W - 120, 74, { c: 7, vein: true, node: W / 2 });
+  steelText('PAUSED', W / 2, 300, 26);
+  txt(padMode ? (padPS ? 'Press Options or Cross to resume' : 'Press Menu or A to resume') : touchMode ? 'Tap to resume' : 'Press P or Enter to resume', W / 2, 322, 10, UI.soft, 'center', FM, 500);
 }
 
 // an enemy, pushed back by its knockback (by whole pixels in pixel mode), with its armour cracks on top

@@ -80,16 +80,15 @@ const sfx = {
   graft(n, x) {
     if (!gate('graft', 30)) return;
     const idx = Math.max(0, n - 1), m = 66 + PENT[idx % 5] + 12 * (Math.floor(idx / 5) % 3), f = midi(m);
-    if (!bank('graft', 0.55, { pan: panX(x), vary: 0.07, verb: 0.12 })) {
-      sv('square', f * 4, f * 1.5, 0.035, 0.022, { lp: 5000 });                 // servo clamp
-      sn(0.012, 0.05, 'bandpass', 5200, 0, { q: 9 });                           // metal tick
-      sn(0.07, 0.07, 'bandpass', 420, 1900, { q: 6, delay: 0.008 });            // squelch
-      sv('sawtooth', 140, 520, 0.06, 0.035, { lp: 700, lp1: 1600, q: 7, delay: 0.01 }); // wet "glup"
+    if (!bank('graft', 0.62, { pan: panX(x), vary: 0.05, verb: 0.06 })) {
+      sn(0.035, 0.05, 'bandpass', 700, 3800, { q: 5 });                          // suction pull
+      sn(0.008, 0.12, 'bandpass', 3400, 0, { q: 7, delay: 0.035 });              // pre-click
+      sn(0.02, 0.25, 'bandpass', 1600, 0, { q: 3, delay: 0.048 });               // the lock
+      sv('sine', 280, 170, 0.05, 0.16, { delay: 0.048 });
     }
-    sv('sine', 120, 48, 0.12, 0.14, { delay: 0.008 });                        // deep bio thump
-    sv('triangle', f, f, 0.3, 0.075, { verb: 0.5, delay: 0.02 });             // the note
-    sv('sawtooth', f, f, 0.18, 0.02, { lp: 1800, lp1: 600, delay: 0.02 });    // body under the note
-    sv('sine', f * 2.01, f * 2, 0.16, 0.022, { verb: 0.4, delay: 0.02 });
+    // the climbing note, landing with the lock: a short bright pluck so a run of grafts still plays a scale
+    sv('triangle', f, f, 0.16, 0.05, { verb: 0.35, delay: 0.048 });
+    sv('sine', f * 2.01, f * 2, 0.1, 0.018, { verb: 0.3, delay: 0.048 });
   },
   // the whole shell is grafted: a ~1.7 s signature. A rising bio-mechanical swell, a two-stage metal lock,
   // a heartbeat, then a shimmering chord over a sub drop.

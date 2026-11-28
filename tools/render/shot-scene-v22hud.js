@@ -1,0 +1,10 @@
+t = 2.3; FL = false; state = 'play';
+ctx.setTransform(PXS, 0, 0, PXS, 0, 0);
+ctx.fillStyle = '#1a2230'; ctx.fillRect(0, 0, 360, 640);
+score = 1234560; hiscore = 2000000; chain = 4; streak = 6; streakT = 2; lives = 3;
+rings[0] = rings[0].map((g, i) => ({ age: i < 3 ? 6 : 1, fly: 0 })); rings[1] = rings[1].map((g, i) => i < 7 ? { age: i < 2 ? 6 : 1, fly: 0 } : null);
+bossRef = { name: 'LATTICE WARDEN', hp: 120, maxhp: 260, childMax: 0, stage: 2, phase: 'fight', dead: false };
+banner = { text: 'WARNING', sub: 'THE POLLEN GATE IS OPENING', color: '#ff6b7e', t: 1, dur: 2.4 };
+toast = { text: 'THE NODES ARE WILTING', color: '#ffd79a', t: 1 };
+drawHUD(); drawBanner();
+bossRef = null; banner = null; toast = null;

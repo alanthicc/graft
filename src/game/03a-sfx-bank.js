@@ -129,21 +129,32 @@ function renderStrike(seed, sr) {
   return [L, R];
 }
 // a graft taking hold: a wet meaty thunk, a resonant squelch that opens up, and a hard servo clamp on top
+// a seed latching on: a short suction pull that rises into a two-stage mechanical lock, a light pre-click then a
+// heavy chunk with a low body under it, and a couple of tiny settling ticks as the clamp seats
 function renderGraft(seed, sr) {
-  const rnd = mulberry(seed), n = Math.floor(0.3 * sr), L = new Float32Array(n);
+  const rnd = mulberry(seed), n = Math.floor(0.26 * sr), L = new Float32Array(n), R = new Float32Array(n);
   const wn = new Float32Array(n); for (let i = 0; i < n; i++) wn[i] = rnd() * 2 - 1;
-  const sq = svf(wn, (i) => 260 + 1900 * (1 - Math.exp(-i / sr / 0.03)) * Math.exp(-i / sr / 0.12), 7, 2, sr);
-  const clampF = [1650 + rnd() * 200, 2870 + rnd() * 300, 4310 + rnd() * 300];
-  const f0 = 95 + rnd() * 15; let ph = 0;
+  const T1 = 0.034 + rnd() * 0.004, T2 = T1 + 0.012 + rnd() * 0.003;
+  const zip = svf(wn, (i) => 700 + 3200 * Math.min(1, i / sr / T1), 5, 1, sr);
+  const tick = svf(wn, () => 3300 + rnd() * 400, 7, 1, sr), chunk = svf(wn, () => 1500 + rnd() * 200, 3, 1, sr);
+  const lowF = 175 + rnd() * 25; let ph = 0, ph2 = 0;
+  const settle = [T2 + 0.03 + rnd() * 0.01, T2 + 0.052 + rnd() * 0.012];
   for (let i = 0; i < n; i++) {
-    const t = i / sr;
-    ph += 2 * Math.PI * (f0 + 120 * Math.exp(-t / 0.018)) / sr;
-    let c = 0; for (const f of clampF) c += Math.sin(2 * Math.PI * f * t) * Math.exp(-t / 0.014);
-    const glup = Math.sin(2 * Math.PI * (180 + 600 * Math.min(1, t / 0.06)) * t) * Math.exp(-t / 0.05) * 0.35;
-    L[i] = Math.tanh(Math.sin(ph) * Math.exp(-t / 0.08) * 1.6 + sq[i] * Math.exp(-t / 0.07) * 0.9 + glup + c * 0.3 + (t < 0.002 ? wn[i] : 0));
+    const t = i / sr, u1 = t - T1, u2 = t - T2;
+    let v = 0;
+    if (t < T1) v += zip[i] * Math.pow(t / T1, 2) * 0.55;                                   // suction pull
+    if (u1 >= 0) v += tick[i] * Math.exp(-u1 / 0.004) * 1.4 + (u1 < 0.0008 ? wn[i] : 0);    // pre-click
+    if (u2 >= 0) {
+      ph += 2 * Math.PI * lowF * (1 + 0.6 * Math.exp(-u2 / 0.01)) / sr; ph2 += 2 * Math.PI * 68 / sr;
+      v += chunk[i] * Math.exp(-u2 / 0.011) * 2.4 + (u2 < 0.0012 ? wn[i] * 1.6 : 0);         // the lock
+      v += Math.sin(ph) * Math.exp(-u2 / 0.035) * 1.2 + Math.sin(ph2) * Math.exp(-u2 / 0.07) * 0.8; // body and seat
+    }
+    for (const st of settle) { const u = t - st; if (u >= 0 && u < 0.02) v += tick[i] * Math.exp(-u / 0.003) * 0.35; }
+    const o = Math.tanh(v * 1.3);
+    L[i] = o; R[i] = Math.tanh(v * 1.3 * (t < T1 ? 0.85 : 1));
   }
-  for (let i = n - Math.floor(0.03 * sr); i < n; i++) L[i] *= (n - i) / (0.03 * sr);
-  return [L, L];
+  for (let i = n - Math.floor(0.02 * sr); i < n; i++) { const k = (n - i) / (0.02 * sr); L[i] *= k; R[i] *= k; }
+  return [L, R];
 }
 // a thorn hitting your armour: a hard, dry hit on a steel plate. A sharp noise crack, a crunch of torn metal,
 // a short low body that rings for a moment without any pitch you could hum, and a heavy saturated thud.

@@ -321,6 +321,16 @@ def plate(i):
     if i in (1, 3): s.line([pts[0], pts[len(pts) // 2]], F[5], None)
     return s, w / 2, h / 2
 
+# ---------------- v22: organic boss parts (boss22.py) ----------------
+import boss22
+def gate_blade(): return boss22.gate_blade(K, F)
+def gate_petal(): return boss22.gate_petal(K, F)
+def gate_core(): return boss22.gate_core(K, F, G)
+def w_seg(lv): return boss22.w_seg(K, F, lv)
+def w_outer(): return boss22.w_outer(K, F)
+def w_turret(): return boss22.w_turret(K, F, G)
+def w_heart(kind): return boss22.w_heart(K, F, kind)
+
 PS, ES = 1.15, 1.3   # player and enemy scale; the game's SHIP_S and ENEMY_S must match
 def main():
     global SC
