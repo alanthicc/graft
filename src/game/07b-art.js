@@ -44,9 +44,10 @@ function snapPx(x0, y0) {
   ctx.translate((Math.round(ex) - ex) / m.a, (Math.round(ey) - ey) / m.d);
 }
 // an additive glow layer (NAME_glow.png) at the given strength, so veins, eyes and engines can pulse
-function sprGlow(k, x, y, sc, rot, a) {
+function sprGlow(k, x, y, sc, rot, a, oy) {
   if (!artOk(k) || !(a > 0)) return false;
   const s = SPR[k], d = ART_DIM[k], w = s.w * sc, h = s.h * sc;
+  if (oy) { x -= Math.sin(rot || 0) * oy; y += Math.cos(rot || 0) * oy; }
   ctx.save(); ctx.translate(x, y); if (rot) ctx.rotate(rot);
   if (PIX && !rot) snapPx(-w / 2 - (d.px || 0) * sc, -h / 2 - (d.py || 0) * sc);
   ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha *= Math.min(1, a);

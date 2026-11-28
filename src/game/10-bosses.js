@@ -4,7 +4,7 @@ function startMidboss() {
   showBanner('WARNING', 'THE POLLEN GATE IS OPENING', '#ff6b7e', 2.4); sfx.alarm();
   later(2.2, () => {
     bossRef = spawn({ type: 'gate', name: 'POLLEN GATE', x: 180, y: -70, hp: 300, armor: true, boss: true, big: true, score: 8000, phase: 'enter', pat: 0, patT: 0, shotT: 0, thornT: 0, spin: 0, life: 0, childMax: 0,
-      boxes: [[0, 0, 30]],
+      boxes: [[0, 0, 34]],
       update(e, dt) {
         e.t += dt; e.spin += dt * 0.9;
         if (e.phase === 'enter') { e.y += (122 - e.y) * Math.min(1, dt * 1.5); if (e.y > 114) { e.phase = 'fight'; e.patT = 0; } return; }
@@ -30,7 +30,7 @@ function startMidboss() {
 function startBoss() {
   holdTimeline = true;
   const w = spawn({ type: 'warden', name: 'LATTICE WARDEN', x: 180, y: -90, hp: 260, boss: true, big: true, score: 30000, phase: 'enter', stage: 1, shotT: 1, t2: 0, t3: 0, spin: 0, childMax: 0,
-    boxes: [[0, 0, 26]],
+    boxes: [[0, 0, 30]],
     update(e, dt) {
       e.t += dt; e.spin += dt * (e.stage === 3 ? 1.6 : 0.7);
       if (e.phase === 'enter') { e.y += (140 - e.y) * Math.min(1, dt * 1.2); if (e.y > 132) { e.phase = 'fight'; e.t = 0; } return; }

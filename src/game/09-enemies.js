@@ -1,7 +1,7 @@
 // ---------- enemies ----------
 function drone(x0, o) {
   o = o || {};
-  return spawn({ type: 'drone', x: x0, y: -20, x0, hp: 3, score: 100, vx: o.vx || 0, vy: o.vy || 120, amp: o.amp ?? 0, freq: o.freq ?? 2, shotT: rand(0.5, 1.5), shots: o.shots ?? 1, boxes: [[0, 0, 10]],
+  return spawn({ type: 'drone', x: x0, y: -20, x0, hp: 3, score: 100, vx: o.vx || 0, vy: o.vy || 120, amp: o.amp ?? 0, freq: o.freq ?? 2, shotT: rand(0.5, 1.5), shots: o.shots ?? 1, boxes: [[0, 0, 13]],
     update(e, dt) {
       e.t += dt; e.y += e.vy * dt; e.x = e.x0 + e.vx * e.t + Math.sin(e.t * e.freq) * e.amp;
       e.shotT -= dt;
@@ -19,7 +19,7 @@ function droneWave(side, n) {
 }
 function sower(x, o) {
   o = o || {};
-  return spawn({ type: 'sower', x, y: -40, ty: o.ty || rand(100, 140), hp: 18, score: 500, shotT: 0.9, alt: 0, boxes: [[0, 0, 16]],
+  return spawn({ type: 'sower', x, y: -40, ty: o.ty || rand(100, 140), hp: 18, score: 500, shotT: 0.9, alt: 0, boxes: [[0, 0, 21]],
     update(e, dt) {
       e.t += dt;
       if (e.t < 8) e.y += (e.ty - e.y) * Math.min(1, dt * 2);
@@ -35,7 +35,7 @@ function sower(x, o) {
     }, draw: drawSower });
 }
 function needler(x, delay) {
-  const make = () => spawn({ type: 'needler', x, y: -24, ty: rand(110, 200), hp: 6, score: 300, phase: 0, boxes: [[0, 0, 9]],
+  const make = () => spawn({ type: 'needler', x, y: -24, ty: rand(110, 200), hp: 6, score: 300, phase: 0, boxes: [[0, 0, 12]],
     update(e, dt) {
       e.t += dt;
       if (e.phase === 0) { e.y += (e.ty - e.y) * Math.min(1, dt * 4); if (e.ty - e.y < 3) { e.phase = 1; e.t = 0; } }
@@ -48,14 +48,14 @@ function needler(x, delay) {
 }
 function needlerSquad(n) { n += heatExtra(2); for (let i = 0; i < n; i++) needler(40 + i * (280 / Math.max(1, n - 1)), i * 0.18); }
 function bloom(x) {
-  return spawn({ type: 'bloom', small: true, x, x0: x, y: -16, hp: 2, score: 50, boxes: [[0, 0, 9]],
+  return spawn({ type: 'bloom', small: true, x, x0: x, y: -16, hp: 2, score: 50, boxes: [[0, 0, 10.5]],
     update(e, dt) { e.t += dt; e.y += 62 * dt; e.x = e.x0 + Math.sin(e.t * 1.6) * 18; if (e.y > H + 20) e.gone = true; },
     onDeath(e) { const off = rand(0, TAU); for (let k = 0; k < 12; k++) eshot(e.x, e.y, off + k * TAU / 12, 72); sfx.bloom(); },
     draw: drawBloom });
 }
 function bloomLine(n) { n += heatExtra(n); for (let i = 0; i < n; i++) later(i * 0.28, () => bloom(50 + Math.random() * 260)); }
 function husk(x) {
-  return spawn({ type: 'husk', ground: true, armor: true, x, y: -30, hp: 40, score: 1500, ringT: rand(0.8, 1.6), thornT: 1.2, boxes: [[0, 0, 16]],
+  return spawn({ type: 'husk', ground: true, armor: true, x, y: -30, hp: 40, score: 1500, ringT: rand(0.8, 1.6), thornT: 1.2, boxes: [[0, 0, 20]],
     update(e, dt) {
       e.t += dt; e.y += 58 * dt;
       if (e.y > 30 && e.y < 520) {

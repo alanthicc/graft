@@ -1,0 +1,45 @@
+import json, sys, base64, io, numpy as np
+from PIL import Image
+d = json.load(open(sys.argv[1])); W, H = int(sys.argv[3]), int(sys.argv[4]); K = int(sys.argv[5]) if len(sys.argv) > 5 else 1
+bg = Image.new('RGBA', (W, H), (22, 14, 30, 255)); cache = {}
+def img(i):
+    if i not in cache: cache[i] = Image.open(io.BytesIO(base64.b64decode(d['srcs'][i].split(',', 1)[1]))).convert('RGBA')
+    return cache[i]
+def col(s):
+    s = s.strip()
+    if s.startswith('#'):
+        h = s[1:]; h = ''.join(c * 2 for c in h) if len(h) == 3 else h
+        return tuple(int(h[i:i + 2], 16) for i in (0, 2, 4)) + (1.0,)
+    if s.startswith('rgb'):
+        p = [float(v) for v in s[s.index('(') + 1:-1].split(',')]; return (int(p[0]), int(p[1]), int(p[2]), p[3] if len(p) > 3 else 1.0)
+    return (255, 0, 255, 1.0)
+def paste(layer, comp):
+    global bg
+    if comp == 'lighter':
+        a = np.asarray(bg).astype(np.int32); b = np.asarray(layer).astype(np.int32)
+        a[..., :3] = np.minimum(255, a[..., :3] + b[..., :3] * b[..., 3:4] // 255); bg = Image.fromarray(a.astype(np.uint8))
+    else: bg.alpha_composite(layer)
+for op in d['ops']:
+    if op[0] == 'r':
+        _, m, x, y, w, h, fs, ga, comp = op
+        r, g, b, a = col(fs); a = a * ga
+        if a <= 0: continue
+        # assume axis-aligned transform for rects
+        x0, y0 = m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]; x1, y1 = m[0] * (x + w) + m[2] * (y + h) + m[4], m[1] * (x + w) + m[3] * (y + h) + m[5]
+        x0, x1 = sorted((x0, x1)); y0, y1 = sorted((y0, y1))
+        L = Image.new('RGBA', (W, H), (0, 0, 0, 0)); ix0, iy0, ix1, iy1 = round(x0), round(y0), round(x1), round(y1)
+        if ix1 <= ix0 or iy1 <= iy0: continue
+        L.paste((r, g, b, int(255 * min(1, a))), (ix0, iy0, ix1, iy1)); paste(L, comp)
+    else:
+        _, m, i, x, y, w, h, ga, comp = op
+        im = img(i).resize((max(1, im.width), max(1, im.height))) if False else img(i)
+        # map image pixel (u,v) -> local (x + u*w/iw, y + v*h/ih) -> device via m; need inverse for PIL
+        sx, sy = w / im.width, h / im.height
+        A = np.array([[m[0] * sx, m[2] * sy, m[0] * x + m[2] * y + m[4]], [m[1] * sx, m[3] * sy, m[1] * x + m[3] * y + m[5]], [0, 0, 1]])
+        inv = np.linalg.inv(A)
+        L = im.transform((W, H), Image.AFFINE, tuple(inv[:2].flatten()), resample=Image.NEAREST)
+        if ga < 1:
+            arr = np.asarray(L).copy(); arr[..., 3] = (arr[..., 3] * ga).astype(np.uint8); L = Image.fromarray(arr)
+        paste(L, comp)
+if K > 1: bg = bg.resize((W * K, H * K), Image.NEAREST)
+bg.save(sys.argv[2])
