@@ -7,7 +7,7 @@
 // volley it fires a short aimed beam instead.
 function prism(x, o) {
   o = o || {};
-  return spawn({ type: 'prism', x, y: -24, x0: x, ty: o.ty || rand(90, 190), hp: o.hp || 14, score: 500, shotT: rand(0.6, 1.2), alt: 0, spin: rand(0, TAU), sides: o.sides || (Math.random() < 0.5 ? 3 : 4), life: o.life || 7.5, boxes: [[0, 0, 12]],
+  return spawn({ type: 'prism', x, y: -24, x0: x, ty: o.ty || 90 + Math.abs(x - 180) * 0.55, hp: o.hp || 14, score: 500, shotT: 0.6 + (x / W) * 0.6, alt: 0, spin: 0, sides: o.sides || (x < 180 ? 3 : 4), life: o.life || 7.5, boxes: [[0, 0, 12]],
     update(e, dt) {
       e.t += dt; e.spin += dt * 0.8;
       if (e.t < e.life) { e.y += (e.ty - e.y) * Math.min(1, dt * 1.6); if (!hazards.some(h => h.src === e)) e.x = e.x0 + Math.sin(e.t * 0.8) * 22; }
@@ -25,8 +25,8 @@ function prismLine(n, y, o) { for (let i = 0; i < n; i++) later(i * 0.3, () => p
 // when it reaches the middle of the screen
 function shard(x, o) {
   o = o || {};
-  const a = o.a ?? Math.PI / 2 + rand(-0.3, 0.3);
-  return spawn({ type: 'shard', small: true, x, y: -14, a, sp: o.sp || 190, hp: 2, score: 120, boxes: [[0, 0, 7]], burst: o.burst ?? rand(250, 380),
+  const a = o.a ?? Math.PI / 2;
+  return spawn({ type: 'shard', small: true, x, y: -14, a, sp: o.sp || 190, hp: 2, score: 120, boxes: [[0, 0, 7]], burst: o.burst ?? 260 + Math.abs(x - 180) * 0.7,
     update(e, dt) {
       e.t += dt; e.x += Math.cos(e.a) * e.sp * dt; e.y += Math.sin(e.a) * e.sp * dt;
       if (!e.popped && e.y > e.burst) { e.popped = true; damage(e, 99); return; }
@@ -38,15 +38,17 @@ function shard(x, o) {
 function shardRain(n, side) {
   n = (n || 6) + heatExtra(n || 6);
   for (let i = 0; i < n; i++) later(i * 0.22, () => {
-    const x = side === 'left' ? rand(20, 150) : side === 'right' ? rand(210, 340) : rand(30, W - 30);
-    shard(x, { a: Math.PI / 2 + (x < 180 ? 1 : -1) * rand(0.05, 0.3) });
+    // in lanes, left to right, each angled in toward the middle by the same amount
+    const lo = side === 'left' ? 24 : side === 'right' ? 214 : 36, hi = side === 'left' ? 146 : side === 'right' ? 336 : W - 36;
+    const x = lo + (hi - lo) * (n > 1 ? (i % n) / (n - 1) : 0.5);
+    shard(x, { a: Math.PI / 2 + (x < 180 ? 1 : -1) * 0.18 });
   });
 }
 // a seer: an eye of the mind. It hangs, opens, and sings in shapes: a star, a rose, then a pair of beams that
 // cross on you. Tough, worth a lot.
 function seer(x, o) {
   o = o || {};
-  return spawn({ type: 'seer', big: true, x, y: -30, ty: o.ty || rand(110, 170), hp: o.hp || 30, score: 1500, shotT: 1.2, alt: 0, spin: 0, life: o.life || 10, open: 0, boxes: [[0, 0, 15]],
+  return spawn({ type: 'seer', big: true, x, y: -30, ty: o.ty || 140, hp: o.hp || 30, score: 1500, shotT: 1.2, alt: 0, spin: 0, life: o.life || 10, open: 0, boxes: [[0, 0, 15]],
     update(e, dt) {
       e.t += dt; e.spin += dt * 0.5;
       if (e.t < e.life) e.y += (e.ty - e.y) * Math.min(1, dt * 1.3);
@@ -112,7 +114,7 @@ function startTesseract() {
         } else {
           e.rv = 1.1;
           if (e.shotT <= 0) { e.shotT = 1.15; e.alt = (e.alt || 0) + 1; if (e.alt % 2) starRing(e.x, e.y, 4, 4, 95, e.ra, 0.4); else mandala(e.x, e.y, 12, 95, e.rb, 0.9); }
-          if (e.t2 <= 0) { e.t2 = 2.6; stopAim(e.x, e.y, 12, 120, rand(0, TAU), 0.7, 135); }
+          if (e.t2 <= 0) { e.t2 = 2.6; stopAim(e.x, e.y, 12, 120, gapOn(e.x, e.y, 12), 0.7, 135); }
         }
         if (e.patT > 6) { e.pat = (e.pat + 1) % 3; e.patT = 0; e.shotT = 0.6; e.t2 = 0.8; }
         if (e.life > 56) e.phase = 'leave';
@@ -182,10 +184,10 @@ function startRoot() {
         if (e.patT > 7) { e.pat = (e.pat + 1) % 4; e.patT = 0; e.shotT = 0.6; e.t2 = 1; e.t3 = 1.2; }
         if (e.pat === 0) {
           if (e.shotT <= 0) { e.shotT = 1.0; spinPoly(e.x, e.y, 6, 3, 90, e.spin, 0.6); }
-          if (e.t2 <= 0) { e.t2 = 2.6; stopAim(e.x, e.y, 14, 120, rand(0, TAU), 0.7, 140); }
+          if (e.t2 <= 0) { e.t2 = 2.6; stopAim(e.x, e.y, 14, 120, gapOn(e.x, e.y, 14), 0.7, 140); }
         } else if (e.pat === 1) {
           if (e.t2 <= 0) { e.t2 = 3.4; laserBars(9, { col: '#a98bff', burn: 0.9 }); }
-          if (e.shotT <= 0) { e.shotT = 1.3; hatch(72, 48, rand(0, 24)); }
+          if (e.shotT <= 0) { e.shotT = 1.3; hatch(72, 48, (e.hk = ((e.hk ?? -12) + 12) % 36)); }
         } else if (e.pat === 2) {
           if (e.shotT <= 0) { e.shotT = 0.95; e.alt = (e.alt || 0) + 1; if (e.alt % 2) mandala(e.x, e.y, 14, 95, e.spin, 0.8); else roseRing(e.x, e.y, 7, 35, 100, -e.spin); }
           if (e.t3 <= 0) { e.t3 = 2; const c = aim(e.x, e.y); for (let i = -2; i <= 2; i++) eshot(e.x, e.y + 20, c + i * 0.18, 200, true); }
@@ -203,7 +205,7 @@ function startRoot() {
           for (let i = 0; i < 4; i++) laser(e, { a: e.crossA + i * Math.PI / 2, av: dir * 0.22, warn: 1.3, burn: 3, w: 5, col: '#f6f0ff', quiet: i > 0 });
           e.crossA += dir * 0.22 * 3 + Math.PI / 4;
         }
-        if (e.shotT <= 0) { e.shotT = 1.0; e.alt = (e.alt || 0) + 1; if (e.alt % 3 === 0) stopAim(e.x, e.y, 12, 110, rand(0, TAU), 0.7, 135); else starRing(e.x, e.y, 5, 4, 85, e.spin * 2, 0.45); }
+        if (e.shotT <= 0) { e.shotT = 1.0; e.alt = (e.alt || 0) + 1; if (e.alt % 3 === 0) stopAim(e.x, e.y, 12, 110, gapOn(e.x, e.y, 12), 0.7, 135); else starRing(e.x, e.y, 5, 4, 85, e.spin * 2, 0.45); }
         if (e.t3 <= 0) { e.t3 = 0.14; eshotX(e.x, e.y, e.t * 2.7, 95, { av: -0.3, avT: 2 }); }
       }
     },

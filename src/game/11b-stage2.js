@@ -28,7 +28,7 @@ function lamprey(x0, o) {
       while (e.segs > want) { const p = pos[e.segs - 1]; if (p) { explode(p[0], p[1], 0.9); shatter({ x: p[0], y: p[1], small: true }); } e.segs--; }
       e.fireT -= dt; e.rodT -= dt;
       if (e.y > 20 && e.y < 460) {
-        if (e.fireT <= 0 && e.segs) { e.fireT = 1.15; e.side = -e.side; const p = pos[Math.floor(Math.random() * e.segs)]; eshot(p[0], p[1], p[2] + e.side * Math.PI / 2, 95); eshot(p[0], p[1], p[2] + e.side * Math.PI / 2 + 0.25, 85); }
+        if (e.fireT <= 0 && e.segs) { e.fireT = 1.15; e.side = -e.side; e.segI = ((e.segI ?? -1) + 1) % e.segs; const p = pos[e.segI]; eshot(p[0], p[1], p[2] + e.side * Math.PI / 2, 95); eshot(p[0], p[1], p[2] + e.side * Math.PI / 2 + 0.25, 85); }
         if (e.rodT <= 0) { e.rodT = 2.1; rod(e.x, e.y + 10, aim(e.x, e.y), 3, 130, 190, thornsOn()); }
       }
       const tail = pos[e.segs - 1] || [e.x, e.y];
@@ -38,7 +38,7 @@ function lamprey(x0, o) {
 // a turret grown into the hull: it scrolls with the floor, tracks you, and alternates aimed rods with rings
 function turret(x, o) {
   o = o || {};
-  return spawn({ type: 'turret', ground: true, armor: true, x, y: -24, hp: 26, score: 1200, gunA: Math.PI / 2, fireT: rand(0.6, 1.4), alt: 0, boxes: [[0, 0, 15]],
+  return spawn({ type: 'turret', ground: true, armor: true, x, y: -24, hp: 26, score: 1200, gunA: Math.PI / 2, fireT: 0.6 + (x / W) * 0.8, alt: 0, boxes: [[0, 0, 15]],
     update(e, dt) {
       e.t += dt; e.y += scrollV * HULL_K * dt;
       e.gunA = lerpAng(e.gunA, aim(e.x, e.y), Math.min(1, dt * 2.5));
@@ -48,17 +48,19 @@ function turret(x, o) {
         const mx = e.x + Math.cos(e.gunA) * 24, my = e.y + Math.sin(e.gunA) * 24;
         if (e.alt % 4 === 0) laser(e, { ox: Math.cos(e.gunA) * 24, oy: Math.sin(e.gunA) * 24, warn: 1.1, burn: 0.5, w: 2.5 });
         else if (e.alt % 3) { rod(mx, my, e.gunA, 3, 120, 175); if (thornsOn() && e.alt % 3 === 2) eshot(mx, my, e.gunA, 215, true); }
-        else ringX(e.x, e.y, 10, 82, rand(0, TAU));
+        else ringX(e.x, e.y, 10, 82, gapOn(e.x, e.y, 10));
         e.recoil = 1;
       }
       e.recoil = Math.max(0, (e.recoil || 0) - dt * 5);
       if (e.y > H + 40) e.gone = true;
     }, draw: drawTurret });
 }
+// two mites in three spit, the first soon and the second a little later
+let miteN = 0;
 // mites: tiny, quick, swooping in curves; each spits one seed, so they feed the shell
 function mite(x0, side, o) {
   o = o || {};
-  return spawn({ type: 'mite', small: true, x: x0, y: -12, x0, side, hp: 1, score: 60, spit: Math.random() < 0.6 ? rand(0.5, 1.4) : -1, boxes: [[0, 0, 7]],
+  return spawn({ type: 'mite', small: true, x: x0, y: -12, x0, side, hp: 1, score: 60, spit: (miteN = (miteN + 1) % 3) === 2 ? -1 : 0.7 + miteN * 0.35, boxes: [[0, 0, 7]],
     update(e, dt) {
       e.t += dt; const px = e.x, py = e.y;
       e.y = -12 + (o.vy || 165) * e.t; e.x = e.x0 + e.side * Math.sin(e.t * 2.3) * (o.amp || 110);
@@ -142,7 +144,7 @@ function startSpindle() {
           if (e.t2 <= 0) { e.t2 = 1.6; rodFan(e.x, e.y + 16, aim(e.x, e.y), 3, 0.28, 3, 120, 170); }
         } else if (e.pat === 1) {
           e.spinV = -0.6;
-          if (e.shotT <= 0) { e.shotT = 1.1; e.alt = (e.alt || 0) + 1; if (e.alt % 2) stopAim(e.x, e.y, 16, 120, rand(0, TAU), 0.8, 130); else spinPoly(e.x, e.y, 4, 5, 105, e.spin, e.spinV * 0.8); }
+          if (e.shotT <= 0) { e.shotT = 1.1; e.alt = (e.alt || 0) + 1; if (e.alt % 2) stopAim(e.x, e.y, 16, 120, gapOn(e.x, e.y, 16), 0.8, 130); else spinPoly(e.x, e.y, 4, 5, 105, e.spin, e.spinV * 0.8); }
           if (e.t2 <= 0) { e.t2 = 0.7; for (let i = 0; i < 3; i++) { const [x, y] = spindleTip(e, i); eshot(x, y, aim(x, y), 170, thornsOn() && i === 0); } }
         } else {
           e.spinV = 1.8;
@@ -189,7 +191,7 @@ function startMatriarch() {
               if (c.fireT <= 0) {
                 c.fireT = 1.5; c.alt++; c.snap = 0.35;
                 if (c.alt % 2) rodFan(P.tx, P.ty, aim(P.tx, P.ty), 3, 0.24, 3, 110, 160);
-                else { petals(P.tx, P.ty, 8, 80, rand(0, TAU)); if (thornsOn()) eshot(P.tx, P.ty, aim(P.tx, P.ty), 205, true); }
+                else { petals(P.tx, P.ty, 8, 80, gapOn(P.tx, P.ty, 8)); if (thornsOn()) eshot(P.tx, P.ty, aim(P.tx, P.ty), 205, true); }
               }
             },
             onDeath(c) {
@@ -215,7 +217,7 @@ function startMatriarch() {
         if (e.t2 <= 0) { e.t2 = 3.2; gapWall(e.y + 40, 60, 52); }
         if (e.t3 <= 0) { e.t3 = 4.5; for (let i = 0; i < 4; i++) later(i * 0.15, () => mite(e.x + (i % 2 ? 40 : -40), i % 2 ? 1 : -1, { vy: 140, amp: 90 })); for (const s of [-1, 1]) for (let i = 0; i < 6; i++) later(i * 0.1, () => weave(e.x + s * 30, my, Math.PI / 2 - s * 0.3, 100, 2.4, 4)); }
       } else {
-        if (e.shotT <= 0) { e.shotT = 0.95; lattice(mx, my, 12, 115, rand(0, TAU), 0.9, true); starRing(mx, my, 5, 4, 100, e.spin, 0.5); }
+        if (e.shotT <= 0) { e.shotT = 0.95; lattice(mx, my, 12, 115, turnBy(e, 0.3), 0.9, true); starRing(mx, my, 5, 4, 100, e.spin, 0.5); }
         if (e.t2 <= 0) { e.t2 = 2; const c = aim(mx, my); for (let i = -3; i <= 3; i++) eshot(mx, my, c + i * 0.14, 200, true); }
         if (e.t3 <= 0) { e.t3 = 0.09; eshotX(mx, my, -e.spin * 3, 105, { av: -0.3, avT: 2 }); }
       }

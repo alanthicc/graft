@@ -15,7 +15,7 @@ function onBeat(e, every) {
 // it and runs. Shoot it on the way in. With nothing on your shell to eat, it just harries you.
 function antibody(x, o) {
   o = o || {};
-  return spawn({ type: 'antibody', small: true, x, y: -12, hp: 2, score: 150, state: 'hunt', life: o.life || 7, spin: rand(0, TAU), shotT: rand(0.8, 1.6), vx: 0, vy: 0, boxes: [[0, 0, 7]],
+  return spawn({ type: 'antibody', small: true, x, y: -12, hp: 2, score: 150, state: 'hunt', life: o.life || 7, spin: 0, shotT: 0.8 + (x / W) * 0.8, vx: 0, vy: 0, boxes: [[0, 0, 7]],
     update(e, dt) {
       e.t += dt; e.spin += dt * 6;
       if (e.state === 'flee') {
@@ -26,7 +26,7 @@ function antibody(x, o) {
       // pick a graft to eat, nearest the outside of the shell
       if (!e.tgt || !rings[e.tgt[0]][e.tgt[1]]) {
         e.tgt = null;
-        for (let ri = 2; ri >= 0 && !e.tgt; ri--) { const opts = []; rings[ri].forEach((g, si) => { if (g) opts.push(si); }); if (opts.length) e.tgt = [ri, opts[Math.floor(Math.random() * opts.length)]]; }
+        for (let ri = 2; ri >= 0 && !e.tgt; ri--) { const opts = []; rings[ri].forEach((g, si) => { if (g) opts.push(si); }); if (opts.length) { let best = opts[0], bd = 1e9; for (const si of opts) { const [gx, gy] = graftPos(rings[ri][si]), d = Math.hypot(gx - e.x, gy - e.y); if (d < bd) { bd = d; best = si; } } e.tgt = [ri, best]; } }
       }
       let tx, ty;
       if (e.tgt && player.alive) { const g = rings[e.tgt[0]][e.tgt[1]]; [tx, ty] = graftPos(g); }
@@ -44,7 +44,9 @@ function antibody(x, o) {
 }
 function antibodySwarm(n, side) {
   n = (n || 4) + heatExtra(n || 4);
-  for (let i = 0; i < n; i++) later(i * 0.3, () => antibody(side === 'left' ? rand(20, 120) : side === 'right' ? rand(240, 340) : rand(30, W - 30)));
+  // they come in evenly spaced across their side, in order
+  const lo = side === 'left' ? 24 : side === 'right' ? 236 : 36, hi = side === 'left' ? 124 : side === 'right' ? 336 : W - 36;
+  for (let i = 0; i < n; i++) { const x = lo + (hi - lo) * (n > 1 ? ((i * 2) % n + (i * 2 >= n ? 0.5 : 0)) / n : 0.5); later(i * 0.3, () => antibody(x)); }
 }
 // a clot: a throbbing lump that drifts down and fires on the beat. Break it and it splits in two, and the
 // halves split again.
@@ -52,7 +54,7 @@ const CLOT_HP = [3, 7, 16], CLOT_K = [0.5, 0.72, 1];
 function clot(x, o) {
   o = o || {};
   const sz = o.sz ?? 2;
-  return spawn({ type: 'clot', big: sz === 2, small: sz === 0, sz, x, y: o.y ?? -24, vx: o.vx || 0, vy: o.vy || (34 + (2 - sz) * 14), hp: CLOT_HP[sz], score: [80, 200, 500][sz], spin: rand(0, TAU), boxes: [[0, 0, 15 * CLOT_K[sz]]],
+  return spawn({ type: 'clot', big: sz === 2, small: sz === 0, sz, x, y: o.y ?? -24, vx: o.vx || 0, vy: o.vy || (34 + (2 - sz) * 14), hp: CLOT_HP[sz], score: [80, 200, 500][sz], spin: 0, boxes: [[0, 0, 15 * CLOT_K[sz]]],
     update(e, dt) {
       e.t += dt; e.x += e.vx * dt; e.y += e.vy * dt; e.spin += dt * (0.6 + (2 - e.sz) * 0.5);
       e.vx *= Math.pow(0.4, dt); if (e.x < 16 || e.x > W - 16) e.vx = -e.vx;
@@ -72,7 +74,7 @@ function clot(x, o) {
 // from its lip. Armoured; it scrolls with the wall. They come in mirrored pairs.
 function valve(side, o) {
   o = o || {};
-  return spawn({ type: 'valve', ground: true, armor: true, side, x: side < 0 ? 0 : W, y: o.y ?? -40, hp: o.hp || 30, score: 1500, clamp: 0, shotT: rand(0.6, 1.4), boxes: [[side * 34, 0, 16]],
+  return spawn({ type: 'valve', ground: true, armor: true, side, x: side < 0 ? 0 : W, y: o.y ?? -40, hp: o.hp || 30, score: 1500, clamp: 0, shotT: side < 0 ? 0.8 : 1.2, boxes: [[side * 34, 0, 16]],
     update(e, dt) {
       e.t += dt; e.y += scrollV * DEEP_K * dt;
       if (onBeat(e)) e.squeeze = 1;
@@ -132,7 +134,7 @@ function startChoir() {
           e.shotT -= dt; e.t2 -= dt;
           if (e.shotT <= 0) { e.shotT = 0.14; for (const s of [-1, 1]) weave(e.x + s * 20, e.y + 16, Math.PI / 2 + s * 0.35, 105, 2.2, 4.5, s > 0 ? 0 : 0.5); }
           // seeds on every beat, so there is always something to graft and throw back at it
-          if (onBeat(e)) { if (e.beatN % 4 === 0) stopAim(e.x, e.y, 14, 120, rand(0, TAU), 0.7, 135); else if (e.beatN % 4 === 2) starRing(e.x, e.y + 10, 5, 4, 80, e.beatN * 0.3, 0.5); else ringX(e.x, e.y + 10, 10, 75, e.beatN * 0.3); }
+          if (onBeat(e)) { if (e.beatN % 4 === 0) stopAim(e.x, e.y, 14, 120, gapOn(e.x, e.y, 14), 0.7, 135); else if (e.beatN % 4 === 2) starRing(e.x, e.y + 10, 5, 4, 80, e.beatN * 0.3, 0.5); else ringX(e.x, e.y + 10, 10, 75, e.beatN * 0.3); }
         }
         if (e.life > 60 && !e.scream) e.phase = 'leave';   // once it screams it fights to the end
       },
@@ -182,7 +184,7 @@ function startFirstGraft() {
         if (onBeat(e)) {
           const n = e.beatN;
           if (n % 2) ringX(e.x, e.y, 14, 85, n * 0.11); else polyRing(e.x, e.y, 4, 4, 85, n * 0.2);
-          if (n % 4 === 0) stopAim(e.x, e.y, 12, 120, rand(0, TAU), 0.6, 150);
+          if (n % 4 === 0) stopAim(e.x, e.y, 12, 120, gapOn(e.x, e.y, 12), 0.6, 150);
           if (n % 8 === 4) { for (const s of [-1, 1]) rod(e.x + s * 20, e.y, aim(e.x + s * 20, e.y), 3, 120, 180, thornsOn()); }
           if (n % 16 === 8) { const c = Math.PI / 2; if (n % 32 === 8) { laser(e, { a: c - 1.1, av: 0.8, warn: 1.2, burn: 1.3, w: 4 }); laser(e, { a: c + 1.1, av: -0.8, warn: 1.2, burn: 1.3, w: 4 }); } else laserSpokes(e, 3, { a: c + Math.PI / 3, av: 0.5, burn: 2.4, w: 4 }); }
         }

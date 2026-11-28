@@ -68,7 +68,7 @@ function laser(src, o) {
 // 'spokes': n beams turning around it like a wheel, with seeds sown into the gaps.
 function lancer(x, o) {
   o = o || {};
-  return spawn({ type: 'lancer', x, y: -20, ty: o.ty || rand(100, 170), hp: o.hp || 18, score: 600, mode: o.mode || 'aim', n: o.n, shotT: 0.8, life: o.life || 9, boxes: [[0, 0, 11]],
+  return spawn({ type: 'lancer', x, y: -20, ty: o.ty || 100 + Math.abs(x - 180) * 0.4, hp: o.hp || 18, score: 600, mode: o.mode || 'aim', n: o.n, shotT: 0.8, life: o.life || 9, boxes: [[0, 0, 11]],
     update(e, dt) {
       e.t += dt;
       if (e.t < e.life) { e.y += (e.ty - e.y) * Math.min(1, dt * 2); if (!hazards.some(h => h.src === e)) e.x += Math.sin(e.t * 0.7) * 10 * dt; }
@@ -97,7 +97,7 @@ function lancer(x, o) {
 // away every bullet in the band and scorches enemies, and it will take your ship too.
 function flare(y, o) {
   o = o || {};
-  const warn = o.warn || 1.5, burn = o.burn || 0.7, hw = (o.h || 44) / 2, dir = o.dir || (Math.random() < 0.5 ? 1 : -1);
+  const warn = o.warn || 1.5, burn = o.burn || 0.7, hw = (o.h || 44) / 2, dir = o.dir || (player.x < W / 2 ? 1 : -1);
   sfx.alarm && tone(220, 0.4, 'sawtooth', 0.03);
   if (!o.quiet) showToast('FLARE', '#ffb347');
   hazards.push({ t: 0, y, hw, dir, warn, burn,
@@ -142,7 +142,7 @@ function flare(y, o) {
 // a moth: glides in on its sails, hangs in the light and throws sun petals, then lifts away
 function moth(x, o) {
   o = o || {};
-  return spawn({ type: 'moth', x, y: -24, x0: x, ty: o.ty || rand(90, 170), hp: 10, score: 400, shotT: rand(0.8, 1.4), alt: 0, life: o.life || 7, boxes: [[0, 0, 12], [-14, -4, 8], [14, -4, 8]],
+  return spawn({ type: 'moth', x, y: -24, x0: x, ty: o.ty || 90 + Math.abs(x - 180) * 0.45, hp: 10, score: 400, shotT: 0.8 + (x / W) * 0.6, alt: 0, life: o.life || 7, boxes: [[0, 0, 12], [-14, -4, 8], [14, -4, 8]],
     update(e, dt) {
       e.t += dt;
       if (e.t < e.life) { e.y += (e.ty - e.y) * Math.min(1, dt * 1.4); e.x = e.x0 + Math.sin(e.t * 0.9) * 34; }
@@ -161,7 +161,7 @@ function mothLine(n, y) { for (let i = 0; i < n; i++) later(i * 0.25, () => moth
 // a spore mine: drifts down slowly turning. Shot or left alone too long, it bursts into a ring
 function mine(x, o) {
   o = o || {};
-  return spawn({ type: 'mine', x, y: -16, vx: o.vx || 0, vy: o.vy || 42, hp: 6, score: 200, fuse: o.fuse || 6.5, spin: rand(0, TAU), boxes: [[0, 0, 11]],
+  return spawn({ type: 'mine', x, y: -16, vx: o.vx || 0, vy: o.vy || 42, hp: 6, score: 200, fuse: o.fuse || 6.5, spin: 0, boxes: [[0, 0, 11]],
     update(e, dt) {
       e.t += dt; e.y += e.vy * dt; e.x += e.vx * dt; e.spin += dt * 1.4;
       if (e.t > e.fuse && e.y > 30) { damage(e, 99); return; }
@@ -170,13 +170,14 @@ function mine(x, o) {
     onDeath(e) { polyRing(e.x, e.y, 6, 2, 72, e.spin); sfx.bloom && sfx.bloom(); },
     draw: drawMine });
 }
-function mineField(n) { for (let i = 0; i < n; i++) later(i * 0.35, () => mine(rand(40, W - 40), { vy: rand(36, 52), fuse: rand(5, 7.5) })); }
+// mines come down in a zigzag across the screen, all at one speed, so the field drifts down as a lattice
+function mineField(n) { for (let i = 0; i < n; i++) { const x = 60 + ((i * 3) % 5) * 60; later(i * 0.35, () => mine(x, { vy: 44, fuse: 6.2 })); } }
 // weavers: two small craft that spin a burning thread between them. Kill either one and the thread is cut.
 // 'bar': a pair enter wide apart and sink down the screen, the thread a wall with open ends.
 // 'spin': a pair turn about a point as they fall, the thread a turning blade.
 function weaverPair(mode, x, o) {
   o = o || {};
-  const make = (side) => spawn({ type: 'weaver', small: false, x, y: -20, side, hp: 5, score: 350, shotT: rand(1, 2), boxes: [[0, 0, 9]],
+  const make = (side) => spawn({ type: 'weaver', small: false, x, y: -20, side, hp: 5, score: 350, shotT: side < 0 ? 1.2 : 1.7, boxes: [[0, 0, 9]],
     update(e, dt) {
       e.t += dt; const P = e.pair;
       if (mode === 'bar') {
@@ -227,7 +228,7 @@ function startLoom() {
         } else {
           e.rays = 0; e.spinV = -0.8;
           if (e.shotT <= 0) { e.shotT = 0.12; for (const s of [-1, 1]) weave(e.x + s * 34, e.y + 20, Math.PI / 2 - s * 0.2, 100, 2.4, 4, s > 0 ? 0 : 0.6); }
-          if (e.t2 <= 0) { e.t2 = 2.2; stopAim(e.x, e.y, 12, 120, rand(0, TAU), 0.8, 130); }
+          if (e.t2 <= 0) { e.t2 = 2.2; stopAim(e.x, e.y, 12, 120, gapOn(e.x, e.y, 12), 0.8, 130); }
         }
         if (e.patT > (e.pat === 0 ? 7 : 5)) { e.pat = (e.pat + 1) % 3; e.patT = 0; e.shotT = 0.5; e.t2 = 0.8; }
         if (e.life > 52) e.phase = 'leave';
@@ -280,11 +281,11 @@ function startCorona() {
       e.shotT -= dt; e.t2 -= dt; e.t3 -= dt;
       if (e.stage === 1) {
         if (e.shotT <= 0) { e.shotT = 0.22; eshotX(e.x, e.y, e.spin * 3, 80, { av: 0.15, avT: 2 }); eshotX(e.x, e.y, e.spin * 3 + Math.PI, 80, { av: 0.15, avT: 2 }); }
-        if (e.t2 <= 0) { e.t2 = 7; flare(clamp(player.y + rand(-30, 30), 300, 590), { quiet: true }); }
+        if (e.t2 <= 0) { e.t2 = 7; flare(clamp(player.y, 300, 590), { quiet: true }); }
       } else if (e.stage === 2) {
-        if (e.shotT <= 0) { e.shotT = 1.1; e.alt = (e.alt || 0) + 1; if (e.alt % 2) lattice(e.x, e.y, 14, 90, rand(0, TAU), 0.8, thornsOn()); else starRing(e.x, e.y, 6, 4, 95, e.spin, 0.5); }
-        if (e.t2 <= 0) { e.t2 = 4.2; flare(clamp(player.y + rand(-20, 20), 280, 600), { quiet: true }); }
-        if (e.t3 <= 0) { e.t3 = 2.4; stopAim(e.x, e.y, 16, 120, rand(0, TAU), 0.7, 135); }
+        if (e.shotT <= 0) { e.shotT = 1.1; e.alt = (e.alt || 0) + 1; if (e.alt % 2) lattice(e.x, e.y, 14, 90, turnBy(e, 0.3), 0.8, thornsOn()); else starRing(e.x, e.y, 6, 4, 95, e.spin, 0.5); }
+        if (e.t2 <= 0) { e.t2 = 4.2; flare(clamp(player.y, 280, 600), { quiet: true }); }
+        if (e.t3 <= 0) { e.t3 = 2.4; stopAim(e.x, e.y, 16, 120, gapOn(e.x, e.y, 16), 0.7, 135); }
         e.lzT = (e.lzT ?? 3) - dt;
         if (e.lzT <= 0) {
           e.lzT = 6.5; e.lzN = (e.lzN || 0) + 1; const c = aim(e.x, e.y);
@@ -294,7 +295,7 @@ function startCorona() {
         }
       } else {
         if (e.shotT <= 0) { e.shotT = 0.85; e.alt = (e.alt || 0) + 1; if (e.alt % 2) mandala(e.x, e.y, 14, 100, e.spin, 0.8); else roseRing(e.x, e.y, 6, 30, 110, e.spin); }
-        if (e.t2 <= 0) { e.t2 = 3; flare(clamp(player.y + rand(-20, 20), 260, 600), { quiet: true, warn: 1.2 }); }
+        if (e.t2 <= 0) { e.t2 = 3; flare(clamp(player.y, 260, 600), { quiet: true, warn: 1.2 }); }
         if (e.t3 <= 0) { e.t3 = 0.1; eshotX(e.x, e.y, -e.spin * 4, 110, { av: -0.25, avT: 2 }); }
       }
     },

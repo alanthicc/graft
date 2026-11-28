@@ -1,4 +1,9 @@
 // ---------- bullet patterns ----------
+// Nothing here aims at random. A volley either lines up on you (gapOn puts you in the middle of a gap, so the
+// shape opens around you), or turns a set step from the same enemy's last volley (turnBy), so a turret's rings
+// visibly rotate. The same enemy does the same thing at the same moment every run, so patterns can be learned.
+function gapOn(x, y, n) { return aim(x, y) + Math.PI / n; }
+function turnBy(e, step) { e.vr = (e.vr ?? Math.PI / 2) + step; return e.vr; }
 // Shots can bend (av, rad/s), speed up or slow down (acc, held between minS and maxS), weave (wv, wf), and stop
 // to re-aim at you (stop: seconds until they turn, goS: the speed they leave at). Patterns are built from these so
 // they read as shapes: rods, lattices, petals, walls with a gap, coiling arms. The gaps are where you graft.
@@ -37,9 +42,9 @@ function petals(x, y, n, spd, off) {
 }
 // a burst that slows to a halt, hangs, then every shot turns on you at once
 function stopAim(x, y, n, spd, off, wait, goS) { for (let i = 0; i < n; i++) eshotX(x, y, off + i * TAU / n, spd, { acc: -spd / (wait * 0.7), minS: 0, stop: wait, goS }); }
-// a wall across the screen, falling, with a gap around where you are now
+// a wall across the screen, falling, with a gap just to the middle side of where you are now
 function gapWall(y, spd, gapW) {
-  const gx = clamp(player.x + rand(-40, 40), 40, W - 40);
+  const gx = clamp(player.x + (player.x < W / 2 ? 28 : -28), 40, W - 40);
   for (let x = 14; x <= W - 14; x += 17) if (Math.abs(x - gx) > gapW / 2) eshotX(x, y, Math.PI / 2, spd, { acc: 18, maxS: spd * 1.6 });
 }
 // a weaving stream
@@ -91,7 +96,7 @@ function hatch(spd, step, off) {
 // between them, you dodge the spokes by riding the gap around.
 function laserSpokes(src, n, o) {
   o = o || {};
-  const a0 = o.a ?? rand(0, TAU), av = o.av ?? 0.5;
+  const a0 = o.a ?? gapOn(src.x + (o.ox || 0), src.y + (o.oy || 0), n), av = o.av ?? 0.5;
   for (let i = 0; i < n; i++) laser(src, { ox: o.ox, oy: o.oy, a: a0 + i * TAU / n, av, warn: o.warn ?? 1.1, burn: o.burn ?? 2.2, w: o.w || 3, col: o.col, quiet: i > 0 });
   return { a0, av };
 }
@@ -99,7 +104,7 @@ function laserSpokes(src, n, o) {
 // follow with the gap moved, so you slide from one to the next.
 function laserBars(n, o) {
   o = o || {};
-  const step = W / n, gap = o.gap ?? clamp(Math.floor(player.x / step) + (Math.random() < 0.5 ? -1 : 1), 0, n - 1);
+  const step = W / n, k = clamp(Math.floor(player.x / step), 0, n - 1), gap = o.gap ?? clamp(k + (k < (n - 1) / 2 ? 1 : -1), 0, n - 1);
   for (let i = 0; i < n; i++) {
     if (i === gap) continue;
     laser({ x: (i + 0.5) * step, y: -12 }, { a: Math.PI / 2, warn: o.warn ?? 1.2, burn: o.burn ?? 0.8, w: o.w || 3, col: o.col, quiet: i !== (gap === 0 ? 1 : 0) });

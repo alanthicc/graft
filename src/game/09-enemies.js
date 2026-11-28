@@ -1,7 +1,7 @@
 // ---------- enemies ----------
 function drone(x0, o) {
   o = o || {};
-  return spawn({ type: 'drone', x: x0, y: -20, x0, hp: 3, score: 100, vx: o.vx || 0, vy: o.vy || 120, amp: o.amp ?? 0, freq: o.freq ?? 2, shotT: rand(0.5, 1.5), shots: o.shots ?? 1, boxes: [[0, 0, 13]],
+  return spawn({ type: 'drone', x: x0, y: -20, x0, hp: 3, score: 100, vx: o.vx || 0, vy: o.vy || 120, amp: o.amp ?? 0, freq: o.freq ?? 2, shotT: 0.55 + (x0 / W) * 0.8, shots: o.shots ?? 1, boxes: [[0, 0, 13]],
     update(e, dt) {
       e.t += dt; e.y += e.vy * dt; e.x = e.x0 + e.vx * e.t + Math.sin(e.t * e.freq) * e.amp;
       e.shotT -= dt;
@@ -19,7 +19,7 @@ function droneWave(side, n) {
 }
 function sower(x, o) {
   o = o || {};
-  return spawn({ type: 'sower', x, y: -40, ty: o.ty || rand(100, 140), hp: 18, score: 500, shotT: 0.9, alt: 0, boxes: [[0, 0, 21]],
+  return spawn({ type: 'sower', x, y: -40, ty: o.ty || 120, hp: 18, score: 500, shotT: 0.9, alt: 0, boxes: [[0, 0, 21]],
     update(e, dt) {
       e.t += dt;
       if (e.t < 8) e.y += (e.ty - e.y) * Math.min(1, dt * 2);
@@ -29,15 +29,15 @@ function sower(x, o) {
         e.shotT = 1.3; e.alt++;
         const m = e.alt % 3;
         if (m === 1) rodFan(e.x, e.y + 8, aim(e.x, e.y), 5, 0.3, 4, 70, 125);
-        else if (m === 2) lattice(e.x, e.y, 16, 68, rand(0, TAU), 0.55);
-        else stopAim(e.x, e.y, 12, 110, rand(0, TAU), 0.85, 118);
+        else if (m === 2) lattice(e.x, e.y, 16, 68, turnBy(e, 0.3), 0.55);
+        else stopAim(e.x, e.y, 12, 110, gapOn(e.x, e.y, 12), 0.85, 118);
         if (thornsOn() && e.alt % 3 === 0) eshot(e.x, e.y + 8, aim(e.x, e.y), 190, true);
       }
       if (e.y < -60) e.gone = true;
     }, draw: drawSower });
 }
 function needler(x, delay) {
-  const make = () => spawn({ type: 'needler', x, y: -24, ty: rand(110, 200), hp: 6, score: 300, phase: 0, boxes: [[0, 0, 12]],
+  const make = () => spawn({ type: 'needler', x, y: -24, ty: 110 + Math.abs(x - 180) * 0.6, hp: 6, score: 300, phase: 0, boxes: [[0, 0, 12]],
     update(e, dt) {
       e.t += dt;
       if (e.phase === 0) { e.y += (e.ty - e.y) * Math.min(1, dt * 4); if (e.ty - e.y < 3) { e.phase = 1; e.t = 0; } }
@@ -52,17 +52,19 @@ function needlerSquad(n) { n += heatExtra(2); for (let i = 0; i < n; i++) needle
 function bloom(x) {
   return spawn({ type: 'bloom', small: true, x, x0: x, y: -16, hp: 2, score: 50, boxes: [[0, 0, 10.5]],
     update(e, dt) { e.t += dt; e.y += 62 * dt; e.x = e.x0 + Math.sin(e.t * 1.6) * 18; if (e.y > H + 20) e.gone = true; },
-    onDeath(e) { petals(e.x, e.y, 6, 70, rand(0, TAU)); sfx.bloom(); },
+    onDeath(e) { petals(e.x, e.y, 6, 70, gapOn(e.x, e.y, 6)); sfx.bloom(); },
     draw: drawBloom });
 }
-function bloomLine(n) { n += heatExtra(n); for (let i = 0; i < n; i++) later(i * 0.28, () => bloom(50 + Math.random() * 260)); }
+// a line of blooms that sweeps across the screen, the other way each time
+let bloomFlip = 1;
+function bloomLine(n) { n += heatExtra(n); bloomFlip = -bloomFlip; for (let i = 0; i < n; i++) { const u = n > 1 ? i / (n - 1) : 0.5; later(i * 0.28, () => bloom(180 + bloomFlip * (u - 0.5) * 260)); } }
 function husk(x) {
-  return spawn({ type: 'husk', ground: true, armor: true, x, y: -30, hp: 40, score: 1500, ringT: rand(0.8, 1.6), thornT: 1.2, boxes: [[0, 0, 20]],
+  return spawn({ type: 'husk', ground: true, armor: true, x, y: -30, hp: 40, score: 1500, ringT: 1.2, thornT: 1.2, boxes: [[0, 0, 20]],
     update(e, dt) {
       e.t += dt; e.y += 58 * dt;
       if (e.y > 30 && e.y < 520) {
         e.ringT -= dt; e.thornT -= dt;
-        if (e.ringT <= 0) { e.ringT = 2.2; e.alt = (e.alt || 0) + 1; if (e.alt % 2) lattice(e.x, e.y, 10, 68, rand(0, TAU), 0.7); else stopAim(e.x, e.y, 10, 100, rand(0, TAU), 0.8, 115); }
+        if (e.ringT <= 0) { e.ringT = 2.2; e.alt = (e.alt || 0) + 1; if (e.alt % 2) lattice(e.x, e.y, 10, 68, turnBy(e, 0.4), 0.7); else stopAim(e.x, e.y, 10, 100, gapOn(e.x, e.y, 10), 0.8, 115); }
         if (thornsOn() && e.thornT <= 0) { e.thornT = 1.7; const c = aim(e.x, e.y); eshot(e.x, e.y, c - 0.08, 200, true); eshot(e.x, e.y, c + 0.08, 200, true); }
       }
       if (e.y > H + 40) e.gone = true;

@@ -2096,6 +2096,11 @@ function pixText(s, x, y, size, color, align, bold) {
 }
 // == 07e-patterns.js ==
 // ---------- bullet patterns ----------
+// Nothing here aims at random. A volley either lines up on you (gapOn puts you in the middle of a gap, so the
+// shape opens around you), or turns a set step from the same enemy's last volley (turnBy), so a turret's rings
+// visibly rotate. The same enemy does the same thing at the same moment every run, so patterns can be learned.
+function gapOn(x, y, n) { return aim(x, y) + Math.PI / n; }
+function turnBy(e, step) { e.vr = (e.vr ?? Math.PI / 2) + step; return e.vr; }
 // Shots can bend (av, rad/s), speed up or slow down (acc, held between minS and maxS), weave (wv, wf), and stop
 // to re-aim at you (stop: seconds until they turn, goS: the speed they leave at). Patterns are built from these so
 // they read as shapes: rods, lattices, petals, walls with a gap, coiling arms. The gaps are where you graft.
@@ -2134,9 +2139,9 @@ function petals(x, y, n, spd, off) {
 }
 // a burst that slows to a halt, hangs, then every shot turns on you at once
 function stopAim(x, y, n, spd, off, wait, goS) { for (let i = 0; i < n; i++) eshotX(x, y, off + i * TAU / n, spd, { acc: -spd / (wait * 0.7), minS: 0, stop: wait, goS }); }
-// a wall across the screen, falling, with a gap around where you are now
+// a wall across the screen, falling, with a gap just to the middle side of where you are now
 function gapWall(y, spd, gapW) {
-  const gx = clamp(player.x + rand(-40, 40), 40, W - 40);
+  const gx = clamp(player.x + (player.x < W / 2 ? 28 : -28), 40, W - 40);
   for (let x = 14; x <= W - 14; x += 17) if (Math.abs(x - gx) > gapW / 2) eshotX(x, y, Math.PI / 2, spd, { acc: 18, maxS: spd * 1.6 });
 }
 // a weaving stream
@@ -2188,7 +2193,7 @@ function hatch(spd, step, off) {
 // between them, you dodge the spokes by riding the gap around.
 function laserSpokes(src, n, o) {
   o = o || {};
-  const a0 = o.a ?? rand(0, TAU), av = o.av ?? 0.5;
+  const a0 = o.a ?? gapOn(src.x + (o.ox || 0), src.y + (o.oy || 0), n), av = o.av ?? 0.5;
   for (let i = 0; i < n; i++) laser(src, { ox: o.ox, oy: o.oy, a: a0 + i * TAU / n, av, warn: o.warn ?? 1.1, burn: o.burn ?? 2.2, w: o.w || 3, col: o.col, quiet: i > 0 });
   return { a0, av };
 }
@@ -2196,7 +2201,7 @@ function laserSpokes(src, n, o) {
 // follow with the gap moved, so you slide from one to the next.
 function laserBars(n, o) {
   o = o || {};
-  const step = W / n, gap = o.gap ?? clamp(Math.floor(player.x / step) + (Math.random() < 0.5 ? -1 : 1), 0, n - 1);
+  const step = W / n, k = clamp(Math.floor(player.x / step), 0, n - 1), gap = o.gap ?? clamp(k + (k < (n - 1) / 2 ? 1 : -1), 0, n - 1);
   for (let i = 0; i < n; i++) {
     if (i === gap) continue;
     laser({ x: (i + 0.5) * step, y: -12 }, { a: Math.PI / 2, warn: o.warn ?? 1.2, burn: o.burn ?? 0.8, w: o.w || 3, col: o.col, quiet: i !== (gap === 0 ? 1 : 0) });
@@ -2436,7 +2441,7 @@ function drawBuds() {
 // ---------- enemies ----------
 function drone(x0, o) {
   o = o || {};
-  return spawn({ type: 'drone', x: x0, y: -20, x0, hp: 3, score: 100, vx: o.vx || 0, vy: o.vy || 120, amp: o.amp ?? 0, freq: o.freq ?? 2, shotT: rand(0.5, 1.5), shots: o.shots ?? 1, boxes: [[0, 0, 13]],
+  return spawn({ type: 'drone', x: x0, y: -20, x0, hp: 3, score: 100, vx: o.vx || 0, vy: o.vy || 120, amp: o.amp ?? 0, freq: o.freq ?? 2, shotT: 0.55 + (x0 / W) * 0.8, shots: o.shots ?? 1, boxes: [[0, 0, 13]],
     update(e, dt) {
       e.t += dt; e.y += e.vy * dt; e.x = e.x0 + e.vx * e.t + Math.sin(e.t * e.freq) * e.amp;
       e.shotT -= dt;
@@ -2454,7 +2459,7 @@ function droneWave(side, n) {
 }
 function sower(x, o) {
   o = o || {};
-  return spawn({ type: 'sower', x, y: -40, ty: o.ty || rand(100, 140), hp: 18, score: 500, shotT: 0.9, alt: 0, boxes: [[0, 0, 21]],
+  return spawn({ type: 'sower', x, y: -40, ty: o.ty || 120, hp: 18, score: 500, shotT: 0.9, alt: 0, boxes: [[0, 0, 21]],
     update(e, dt) {
       e.t += dt;
       if (e.t < 8) e.y += (e.ty - e.y) * Math.min(1, dt * 2);
@@ -2464,15 +2469,15 @@ function sower(x, o) {
         e.shotT = 1.3; e.alt++;
         const m = e.alt % 3;
         if (m === 1) rodFan(e.x, e.y + 8, aim(e.x, e.y), 5, 0.3, 4, 70, 125);
-        else if (m === 2) lattice(e.x, e.y, 16, 68, rand(0, TAU), 0.55);
-        else stopAim(e.x, e.y, 12, 110, rand(0, TAU), 0.85, 118);
+        else if (m === 2) lattice(e.x, e.y, 16, 68, turnBy(e, 0.3), 0.55);
+        else stopAim(e.x, e.y, 12, 110, gapOn(e.x, e.y, 12), 0.85, 118);
         if (thornsOn() && e.alt % 3 === 0) eshot(e.x, e.y + 8, aim(e.x, e.y), 190, true);
       }
       if (e.y < -60) e.gone = true;
     }, draw: drawSower });
 }
 function needler(x, delay) {
-  const make = () => spawn({ type: 'needler', x, y: -24, ty: rand(110, 200), hp: 6, score: 300, phase: 0, boxes: [[0, 0, 12]],
+  const make = () => spawn({ type: 'needler', x, y: -24, ty: 110 + Math.abs(x - 180) * 0.6, hp: 6, score: 300, phase: 0, boxes: [[0, 0, 12]],
     update(e, dt) {
       e.t += dt;
       if (e.phase === 0) { e.y += (e.ty - e.y) * Math.min(1, dt * 4); if (e.ty - e.y < 3) { e.phase = 1; e.t = 0; } }
@@ -2487,17 +2492,19 @@ function needlerSquad(n) { n += heatExtra(2); for (let i = 0; i < n; i++) needle
 function bloom(x) {
   return spawn({ type: 'bloom', small: true, x, x0: x, y: -16, hp: 2, score: 50, boxes: [[0, 0, 10.5]],
     update(e, dt) { e.t += dt; e.y += 62 * dt; e.x = e.x0 + Math.sin(e.t * 1.6) * 18; if (e.y > H + 20) e.gone = true; },
-    onDeath(e) { petals(e.x, e.y, 6, 70, rand(0, TAU)); sfx.bloom(); },
+    onDeath(e) { petals(e.x, e.y, 6, 70, gapOn(e.x, e.y, 6)); sfx.bloom(); },
     draw: drawBloom });
 }
-function bloomLine(n) { n += heatExtra(n); for (let i = 0; i < n; i++) later(i * 0.28, () => bloom(50 + Math.random() * 260)); }
+// a line of blooms that sweeps across the screen, the other way each time
+let bloomFlip = 1;
+function bloomLine(n) { n += heatExtra(n); bloomFlip = -bloomFlip; for (let i = 0; i < n; i++) { const u = n > 1 ? i / (n - 1) : 0.5; later(i * 0.28, () => bloom(180 + bloomFlip * (u - 0.5) * 260)); } }
 function husk(x) {
-  return spawn({ type: 'husk', ground: true, armor: true, x, y: -30, hp: 40, score: 1500, ringT: rand(0.8, 1.6), thornT: 1.2, boxes: [[0, 0, 20]],
+  return spawn({ type: 'husk', ground: true, armor: true, x, y: -30, hp: 40, score: 1500, ringT: 1.2, thornT: 1.2, boxes: [[0, 0, 20]],
     update(e, dt) {
       e.t += dt; e.y += 58 * dt;
       if (e.y > 30 && e.y < 520) {
         e.ringT -= dt; e.thornT -= dt;
-        if (e.ringT <= 0) { e.ringT = 2.2; e.alt = (e.alt || 0) + 1; if (e.alt % 2) lattice(e.x, e.y, 10, 68, rand(0, TAU), 0.7); else stopAim(e.x, e.y, 10, 100, rand(0, TAU), 0.8, 115); }
+        if (e.ringT <= 0) { e.ringT = 2.2; e.alt = (e.alt || 0) + 1; if (e.alt % 2) lattice(e.x, e.y, 10, 68, turnBy(e, 0.4), 0.7); else stopAim(e.x, e.y, 10, 100, gapOn(e.x, e.y, 10), 0.8, 115); }
         if (thornsOn() && e.thornT <= 0) { e.thornT = 1.7; const c = aim(e.x, e.y); eshot(e.x, e.y, c - 0.08, 200, true); eshot(e.x, e.y, c + 0.08, 200, true); }
       }
       if (e.y > H + 40) e.gone = true;
@@ -2526,7 +2533,7 @@ function startMidboss() {
           if (e.thornT <= 0) { e.thornT = 1.1; const c = aim(e.x, e.y); rod(e.x, e.y + 20, c - 0.35, 4, 110, 170); rod(e.x, e.y + 20, c + 0.35, 4, 110, 170); }
         } else if (e.pat === 1) {
           // crossing lattice rings, thorn triples
-          if (e.shotT <= 0) { e.shotT = 0.85; lattice(e.x, e.y, 20, 78, rand(0, TAU), 0.6); }
+          if (e.shotT <= 0) { e.shotT = 0.85; lattice(e.x, e.y, 20, 78, turnBy(e, 0.25), 0.6); }
           if (e.thornT <= 0) { e.thornT = 0.9; const c = aim(e.x, e.y); for (const o of [-0.15, 0, 0.15]) eshot(e.x, e.y + 20, c + o, 210, true); }
         } else if (e.pat === 2) {
           // falling walls with one gap, a thorn fan to push you out of it
@@ -2535,7 +2542,7 @@ function startMidboss() {
         } else {
           // two weaving streams and a burst that stops and turns on you
           if (e.shotT <= 0) { e.shotT = 0.1; e.wk = (e.wk || 0) + 1; for (const s of [-1, 1]) weave(e.x + s * 30, e.y + 18, Math.PI / 2 - s * 0.25, 105, 2.6, 4, s > 0 ? 0 : Math.PI / 4); }
-          if (e.thornT <= 0) { e.thornT = 1.8; stopAim(e.x, e.y, 14, 120, rand(0, TAU), 0.8, 125); }
+          if (e.thornT <= 0) { e.thornT = 1.8; stopAim(e.x, e.y, 14, 120, gapOn(e.x, e.y, 14), 0.8, 125); }
         }
         if (e.patT > 4.4) { e.pat = (e.pat + 1) % 4; e.patT = 0; e.shotT = 0.4; e.thornT = 0.5; }
         if (e.life > 55) e.phase = 'leave';
@@ -2564,7 +2571,7 @@ function startBoss() {
         if (e.t2 <= 0) { e.t2 = 2.8; gapWall(e.y + 40, 62, 52); }
       } else {
         if (e.shotT <= 0) { e.shotT = 0.1; for (let k = 0; k < 3; k++) eshotX(e.x, e.y, e.spin * 2 + k * TAU / 3, 100, { av: -0.4, avT: 2.5 }); }
-        if (e.t2 <= 0) { e.t2 = 0.95; lattice(e.x, e.y, 10, 125, rand(0, TAU), 0.8, true); }
+        if (e.t2 <= 0) { e.t2 = 0.95; lattice(e.x, e.y, 10, 125, turnBy(e, 0.35), 0.8, true); }
         if (e.t3 <= 0) { e.t3 = 2.2; const c = aim(e.x, e.y); for (let k = -2; k <= 2; k++) eshot(e.x, e.y + 20, c + k * 0.16, 210, true); }
       }
     },
@@ -2673,7 +2680,7 @@ function lamprey(x0, o) {
       while (e.segs > want) { const p = pos[e.segs - 1]; if (p) { explode(p[0], p[1], 0.9); shatter({ x: p[0], y: p[1], small: true }); } e.segs--; }
       e.fireT -= dt; e.rodT -= dt;
       if (e.y > 20 && e.y < 460) {
-        if (e.fireT <= 0 && e.segs) { e.fireT = 1.15; e.side = -e.side; const p = pos[Math.floor(Math.random() * e.segs)]; eshot(p[0], p[1], p[2] + e.side * Math.PI / 2, 95); eshot(p[0], p[1], p[2] + e.side * Math.PI / 2 + 0.25, 85); }
+        if (e.fireT <= 0 && e.segs) { e.fireT = 1.15; e.side = -e.side; e.segI = ((e.segI ?? -1) + 1) % e.segs; const p = pos[e.segI]; eshot(p[0], p[1], p[2] + e.side * Math.PI / 2, 95); eshot(p[0], p[1], p[2] + e.side * Math.PI / 2 + 0.25, 85); }
         if (e.rodT <= 0) { e.rodT = 2.1; rod(e.x, e.y + 10, aim(e.x, e.y), 3, 130, 190, thornsOn()); }
       }
       const tail = pos[e.segs - 1] || [e.x, e.y];
@@ -2683,7 +2690,7 @@ function lamprey(x0, o) {
 // a turret grown into the hull: it scrolls with the floor, tracks you, and alternates aimed rods with rings
 function turret(x, o) {
   o = o || {};
-  return spawn({ type: 'turret', ground: true, armor: true, x, y: -24, hp: 26, score: 1200, gunA: Math.PI / 2, fireT: rand(0.6, 1.4), alt: 0, boxes: [[0, 0, 15]],
+  return spawn({ type: 'turret', ground: true, armor: true, x, y: -24, hp: 26, score: 1200, gunA: Math.PI / 2, fireT: 0.6 + (x / W) * 0.8, alt: 0, boxes: [[0, 0, 15]],
     update(e, dt) {
       e.t += dt; e.y += scrollV * HULL_K * dt;
       e.gunA = lerpAng(e.gunA, aim(e.x, e.y), Math.min(1, dt * 2.5));
@@ -2693,17 +2700,19 @@ function turret(x, o) {
         const mx = e.x + Math.cos(e.gunA) * 24, my = e.y + Math.sin(e.gunA) * 24;
         if (e.alt % 4 === 0) laser(e, { ox: Math.cos(e.gunA) * 24, oy: Math.sin(e.gunA) * 24, warn: 1.1, burn: 0.5, w: 2.5 });
         else if (e.alt % 3) { rod(mx, my, e.gunA, 3, 120, 175); if (thornsOn() && e.alt % 3 === 2) eshot(mx, my, e.gunA, 215, true); }
-        else ringX(e.x, e.y, 10, 82, rand(0, TAU));
+        else ringX(e.x, e.y, 10, 82, gapOn(e.x, e.y, 10));
         e.recoil = 1;
       }
       e.recoil = Math.max(0, (e.recoil || 0) - dt * 5);
       if (e.y > H + 40) e.gone = true;
     }, draw: drawTurret });
 }
+// two mites in three spit, the first soon and the second a little later
+let miteN = 0;
 // mites: tiny, quick, swooping in curves; each spits one seed, so they feed the shell
 function mite(x0, side, o) {
   o = o || {};
-  return spawn({ type: 'mite', small: true, x: x0, y: -12, x0, side, hp: 1, score: 60, spit: Math.random() < 0.6 ? rand(0.5, 1.4) : -1, boxes: [[0, 0, 7]],
+  return spawn({ type: 'mite', small: true, x: x0, y: -12, x0, side, hp: 1, score: 60, spit: (miteN = (miteN + 1) % 3) === 2 ? -1 : 0.7 + miteN * 0.35, boxes: [[0, 0, 7]],
     update(e, dt) {
       e.t += dt; const px = e.x, py = e.y;
       e.y = -12 + (o.vy || 165) * e.t; e.x = e.x0 + e.side * Math.sin(e.t * 2.3) * (o.amp || 110);
@@ -2787,7 +2796,7 @@ function startSpindle() {
           if (e.t2 <= 0) { e.t2 = 1.6; rodFan(e.x, e.y + 16, aim(e.x, e.y), 3, 0.28, 3, 120, 170); }
         } else if (e.pat === 1) {
           e.spinV = -0.6;
-          if (e.shotT <= 0) { e.shotT = 1.1; e.alt = (e.alt || 0) + 1; if (e.alt % 2) stopAim(e.x, e.y, 16, 120, rand(0, TAU), 0.8, 130); else spinPoly(e.x, e.y, 4, 5, 105, e.spin, e.spinV * 0.8); }
+          if (e.shotT <= 0) { e.shotT = 1.1; e.alt = (e.alt || 0) + 1; if (e.alt % 2) stopAim(e.x, e.y, 16, 120, gapOn(e.x, e.y, 16), 0.8, 130); else spinPoly(e.x, e.y, 4, 5, 105, e.spin, e.spinV * 0.8); }
           if (e.t2 <= 0) { e.t2 = 0.7; for (let i = 0; i < 3; i++) { const [x, y] = spindleTip(e, i); eshot(x, y, aim(x, y), 170, thornsOn() && i === 0); } }
         } else {
           e.spinV = 1.8;
@@ -2834,7 +2843,7 @@ function startMatriarch() {
               if (c.fireT <= 0) {
                 c.fireT = 1.5; c.alt++; c.snap = 0.35;
                 if (c.alt % 2) rodFan(P.tx, P.ty, aim(P.tx, P.ty), 3, 0.24, 3, 110, 160);
-                else { petals(P.tx, P.ty, 8, 80, rand(0, TAU)); if (thornsOn()) eshot(P.tx, P.ty, aim(P.tx, P.ty), 205, true); }
+                else { petals(P.tx, P.ty, 8, 80, gapOn(P.tx, P.ty, 8)); if (thornsOn()) eshot(P.tx, P.ty, aim(P.tx, P.ty), 205, true); }
               }
             },
             onDeath(c) {
@@ -2860,7 +2869,7 @@ function startMatriarch() {
         if (e.t2 <= 0) { e.t2 = 3.2; gapWall(e.y + 40, 60, 52); }
         if (e.t3 <= 0) { e.t3 = 4.5; for (let i = 0; i < 4; i++) later(i * 0.15, () => mite(e.x + (i % 2 ? 40 : -40), i % 2 ? 1 : -1, { vy: 140, amp: 90 })); for (const s of [-1, 1]) for (let i = 0; i < 6; i++) later(i * 0.1, () => weave(e.x + s * 30, my, Math.PI / 2 - s * 0.3, 100, 2.4, 4)); }
       } else {
-        if (e.shotT <= 0) { e.shotT = 0.95; lattice(mx, my, 12, 115, rand(0, TAU), 0.9, true); starRing(mx, my, 5, 4, 100, e.spin, 0.5); }
+        if (e.shotT <= 0) { e.shotT = 0.95; lattice(mx, my, 12, 115, turnBy(e, 0.3), 0.9, true); starRing(mx, my, 5, 4, 100, e.spin, 0.5); }
         if (e.t2 <= 0) { e.t2 = 2; const c = aim(mx, my); for (let i = -3; i <= 3; i++) eshot(mx, my, c + i * 0.14, 200, true); }
         if (e.t3 <= 0) { e.t3 = 0.09; eshotX(mx, my, -e.spin * 3, 105, { av: -0.3, avT: 2 }); }
       }
@@ -2988,7 +2997,7 @@ function laser(src, o) {
 // 'spokes': n beams turning around it like a wheel, with seeds sown into the gaps.
 function lancer(x, o) {
   o = o || {};
-  return spawn({ type: 'lancer', x, y: -20, ty: o.ty || rand(100, 170), hp: o.hp || 18, score: 600, mode: o.mode || 'aim', n: o.n, shotT: 0.8, life: o.life || 9, boxes: [[0, 0, 11]],
+  return spawn({ type: 'lancer', x, y: -20, ty: o.ty || 100 + Math.abs(x - 180) * 0.4, hp: o.hp || 18, score: 600, mode: o.mode || 'aim', n: o.n, shotT: 0.8, life: o.life || 9, boxes: [[0, 0, 11]],
     update(e, dt) {
       e.t += dt;
       if (e.t < e.life) { e.y += (e.ty - e.y) * Math.min(1, dt * 2); if (!hazards.some(h => h.src === e)) e.x += Math.sin(e.t * 0.7) * 10 * dt; }
@@ -3017,7 +3026,7 @@ function lancer(x, o) {
 // away every bullet in the band and scorches enemies, and it will take your ship too.
 function flare(y, o) {
   o = o || {};
-  const warn = o.warn || 1.5, burn = o.burn || 0.7, hw = (o.h || 44) / 2, dir = o.dir || (Math.random() < 0.5 ? 1 : -1);
+  const warn = o.warn || 1.5, burn = o.burn || 0.7, hw = (o.h || 44) / 2, dir = o.dir || (player.x < W / 2 ? 1 : -1);
   sfx.alarm && tone(220, 0.4, 'sawtooth', 0.03);
   if (!o.quiet) showToast('FLARE', '#ffb347');
   hazards.push({ t: 0, y, hw, dir, warn, burn,
@@ -3062,7 +3071,7 @@ function flare(y, o) {
 // a moth: glides in on its sails, hangs in the light and throws sun petals, then lifts away
 function moth(x, o) {
   o = o || {};
-  return spawn({ type: 'moth', x, y: -24, x0: x, ty: o.ty || rand(90, 170), hp: 10, score: 400, shotT: rand(0.8, 1.4), alt: 0, life: o.life || 7, boxes: [[0, 0, 12], [-14, -4, 8], [14, -4, 8]],
+  return spawn({ type: 'moth', x, y: -24, x0: x, ty: o.ty || 90 + Math.abs(x - 180) * 0.45, hp: 10, score: 400, shotT: 0.8 + (x / W) * 0.6, alt: 0, life: o.life || 7, boxes: [[0, 0, 12], [-14, -4, 8], [14, -4, 8]],
     update(e, dt) {
       e.t += dt;
       if (e.t < e.life) { e.y += (e.ty - e.y) * Math.min(1, dt * 1.4); e.x = e.x0 + Math.sin(e.t * 0.9) * 34; }
@@ -3081,7 +3090,7 @@ function mothLine(n, y) { for (let i = 0; i < n; i++) later(i * 0.25, () => moth
 // a spore mine: drifts down slowly turning. Shot or left alone too long, it bursts into a ring
 function mine(x, o) {
   o = o || {};
-  return spawn({ type: 'mine', x, y: -16, vx: o.vx || 0, vy: o.vy || 42, hp: 6, score: 200, fuse: o.fuse || 6.5, spin: rand(0, TAU), boxes: [[0, 0, 11]],
+  return spawn({ type: 'mine', x, y: -16, vx: o.vx || 0, vy: o.vy || 42, hp: 6, score: 200, fuse: o.fuse || 6.5, spin: 0, boxes: [[0, 0, 11]],
     update(e, dt) {
       e.t += dt; e.y += e.vy * dt; e.x += e.vx * dt; e.spin += dt * 1.4;
       if (e.t > e.fuse && e.y > 30) { damage(e, 99); return; }
@@ -3090,13 +3099,14 @@ function mine(x, o) {
     onDeath(e) { polyRing(e.x, e.y, 6, 2, 72, e.spin); sfx.bloom && sfx.bloom(); },
     draw: drawMine });
 }
-function mineField(n) { for (let i = 0; i < n; i++) later(i * 0.35, () => mine(rand(40, W - 40), { vy: rand(36, 52), fuse: rand(5, 7.5) })); }
+// mines come down in a zigzag across the screen, all at one speed, so the field drifts down as a lattice
+function mineField(n) { for (let i = 0; i < n; i++) { const x = 60 + ((i * 3) % 5) * 60; later(i * 0.35, () => mine(x, { vy: 44, fuse: 6.2 })); } }
 // weavers: two small craft that spin a burning thread between them. Kill either one and the thread is cut.
 // 'bar': a pair enter wide apart and sink down the screen, the thread a wall with open ends.
 // 'spin': a pair turn about a point as they fall, the thread a turning blade.
 function weaverPair(mode, x, o) {
   o = o || {};
-  const make = (side) => spawn({ type: 'weaver', small: false, x, y: -20, side, hp: 5, score: 350, shotT: rand(1, 2), boxes: [[0, 0, 9]],
+  const make = (side) => spawn({ type: 'weaver', small: false, x, y: -20, side, hp: 5, score: 350, shotT: side < 0 ? 1.2 : 1.7, boxes: [[0, 0, 9]],
     update(e, dt) {
       e.t += dt; const P = e.pair;
       if (mode === 'bar') {
@@ -3147,7 +3157,7 @@ function startLoom() {
         } else {
           e.rays = 0; e.spinV = -0.8;
           if (e.shotT <= 0) { e.shotT = 0.12; for (const s of [-1, 1]) weave(e.x + s * 34, e.y + 20, Math.PI / 2 - s * 0.2, 100, 2.4, 4, s > 0 ? 0 : 0.6); }
-          if (e.t2 <= 0) { e.t2 = 2.2; stopAim(e.x, e.y, 12, 120, rand(0, TAU), 0.8, 130); }
+          if (e.t2 <= 0) { e.t2 = 2.2; stopAim(e.x, e.y, 12, 120, gapOn(e.x, e.y, 12), 0.8, 130); }
         }
         if (e.patT > (e.pat === 0 ? 7 : 5)) { e.pat = (e.pat + 1) % 3; e.patT = 0; e.shotT = 0.5; e.t2 = 0.8; }
         if (e.life > 52) e.phase = 'leave';
@@ -3200,11 +3210,11 @@ function startCorona() {
       e.shotT -= dt; e.t2 -= dt; e.t3 -= dt;
       if (e.stage === 1) {
         if (e.shotT <= 0) { e.shotT = 0.22; eshotX(e.x, e.y, e.spin * 3, 80, { av: 0.15, avT: 2 }); eshotX(e.x, e.y, e.spin * 3 + Math.PI, 80, { av: 0.15, avT: 2 }); }
-        if (e.t2 <= 0) { e.t2 = 7; flare(clamp(player.y + rand(-30, 30), 300, 590), { quiet: true }); }
+        if (e.t2 <= 0) { e.t2 = 7; flare(clamp(player.y, 300, 590), { quiet: true }); }
       } else if (e.stage === 2) {
-        if (e.shotT <= 0) { e.shotT = 1.1; e.alt = (e.alt || 0) + 1; if (e.alt % 2) lattice(e.x, e.y, 14, 90, rand(0, TAU), 0.8, thornsOn()); else starRing(e.x, e.y, 6, 4, 95, e.spin, 0.5); }
-        if (e.t2 <= 0) { e.t2 = 4.2; flare(clamp(player.y + rand(-20, 20), 280, 600), { quiet: true }); }
-        if (e.t3 <= 0) { e.t3 = 2.4; stopAim(e.x, e.y, 16, 120, rand(0, TAU), 0.7, 135); }
+        if (e.shotT <= 0) { e.shotT = 1.1; e.alt = (e.alt || 0) + 1; if (e.alt % 2) lattice(e.x, e.y, 14, 90, turnBy(e, 0.3), 0.8, thornsOn()); else starRing(e.x, e.y, 6, 4, 95, e.spin, 0.5); }
+        if (e.t2 <= 0) { e.t2 = 4.2; flare(clamp(player.y, 280, 600), { quiet: true }); }
+        if (e.t3 <= 0) { e.t3 = 2.4; stopAim(e.x, e.y, 16, 120, gapOn(e.x, e.y, 16), 0.7, 135); }
         e.lzT = (e.lzT ?? 3) - dt;
         if (e.lzT <= 0) {
           e.lzT = 6.5; e.lzN = (e.lzN || 0) + 1; const c = aim(e.x, e.y);
@@ -3214,7 +3224,7 @@ function startCorona() {
         }
       } else {
         if (e.shotT <= 0) { e.shotT = 0.85; e.alt = (e.alt || 0) + 1; if (e.alt % 2) mandala(e.x, e.y, 14, 100, e.spin, 0.8); else roseRing(e.x, e.y, 6, 30, 110, e.spin); }
-        if (e.t2 <= 0) { e.t2 = 3; flare(clamp(player.y + rand(-20, 20), 260, 600), { quiet: true, warn: 1.2 }); }
+        if (e.t2 <= 0) { e.t2 = 3; flare(clamp(player.y, 260, 600), { quiet: true, warn: 1.2 }); }
         if (e.t3 <= 0) { e.t3 = 0.1; eshotX(e.x, e.y, -e.spin * 4, 110, { av: -0.25, avT: 2 }); }
       }
     },
@@ -3286,7 +3296,7 @@ function onBeat(e, every) {
 // it and runs. Shoot it on the way in. With nothing on your shell to eat, it just harries you.
 function antibody(x, o) {
   o = o || {};
-  return spawn({ type: 'antibody', small: true, x, y: -12, hp: 2, score: 150, state: 'hunt', life: o.life || 7, spin: rand(0, TAU), shotT: rand(0.8, 1.6), vx: 0, vy: 0, boxes: [[0, 0, 7]],
+  return spawn({ type: 'antibody', small: true, x, y: -12, hp: 2, score: 150, state: 'hunt', life: o.life || 7, spin: 0, shotT: 0.8 + (x / W) * 0.8, vx: 0, vy: 0, boxes: [[0, 0, 7]],
     update(e, dt) {
       e.t += dt; e.spin += dt * 6;
       if (e.state === 'flee') {
@@ -3297,7 +3307,7 @@ function antibody(x, o) {
       // pick a graft to eat, nearest the outside of the shell
       if (!e.tgt || !rings[e.tgt[0]][e.tgt[1]]) {
         e.tgt = null;
-        for (let ri = 2; ri >= 0 && !e.tgt; ri--) { const opts = []; rings[ri].forEach((g, si) => { if (g) opts.push(si); }); if (opts.length) e.tgt = [ri, opts[Math.floor(Math.random() * opts.length)]]; }
+        for (let ri = 2; ri >= 0 && !e.tgt; ri--) { const opts = []; rings[ri].forEach((g, si) => { if (g) opts.push(si); }); if (opts.length) { let best = opts[0], bd = 1e9; for (const si of opts) { const [gx, gy] = graftPos(rings[ri][si]), d = Math.hypot(gx - e.x, gy - e.y); if (d < bd) { bd = d; best = si; } } e.tgt = [ri, best]; } }
       }
       let tx, ty;
       if (e.tgt && player.alive) { const g = rings[e.tgt[0]][e.tgt[1]]; [tx, ty] = graftPos(g); }
@@ -3315,7 +3325,9 @@ function antibody(x, o) {
 }
 function antibodySwarm(n, side) {
   n = (n || 4) + heatExtra(n || 4);
-  for (let i = 0; i < n; i++) later(i * 0.3, () => antibody(side === 'left' ? rand(20, 120) : side === 'right' ? rand(240, 340) : rand(30, W - 30)));
+  // they come in evenly spaced across their side, in order
+  const lo = side === 'left' ? 24 : side === 'right' ? 236 : 36, hi = side === 'left' ? 124 : side === 'right' ? 336 : W - 36;
+  for (let i = 0; i < n; i++) { const x = lo + (hi - lo) * (n > 1 ? ((i * 2) % n + (i * 2 >= n ? 0.5 : 0)) / n : 0.5); later(i * 0.3, () => antibody(x)); }
 }
 // a clot: a throbbing lump that drifts down and fires on the beat. Break it and it splits in two, and the
 // halves split again.
@@ -3323,7 +3335,7 @@ const CLOT_HP = [3, 7, 16], CLOT_K = [0.5, 0.72, 1];
 function clot(x, o) {
   o = o || {};
   const sz = o.sz ?? 2;
-  return spawn({ type: 'clot', big: sz === 2, small: sz === 0, sz, x, y: o.y ?? -24, vx: o.vx || 0, vy: o.vy || (34 + (2 - sz) * 14), hp: CLOT_HP[sz], score: [80, 200, 500][sz], spin: rand(0, TAU), boxes: [[0, 0, 15 * CLOT_K[sz]]],
+  return spawn({ type: 'clot', big: sz === 2, small: sz === 0, sz, x, y: o.y ?? -24, vx: o.vx || 0, vy: o.vy || (34 + (2 - sz) * 14), hp: CLOT_HP[sz], score: [80, 200, 500][sz], spin: 0, boxes: [[0, 0, 15 * CLOT_K[sz]]],
     update(e, dt) {
       e.t += dt; e.x += e.vx * dt; e.y += e.vy * dt; e.spin += dt * (0.6 + (2 - e.sz) * 0.5);
       e.vx *= Math.pow(0.4, dt); if (e.x < 16 || e.x > W - 16) e.vx = -e.vx;
@@ -3343,7 +3355,7 @@ function clot(x, o) {
 // from its lip. Armoured; it scrolls with the wall. They come in mirrored pairs.
 function valve(side, o) {
   o = o || {};
-  return spawn({ type: 'valve', ground: true, armor: true, side, x: side < 0 ? 0 : W, y: o.y ?? -40, hp: o.hp || 30, score: 1500, clamp: 0, shotT: rand(0.6, 1.4), boxes: [[side * 34, 0, 16]],
+  return spawn({ type: 'valve', ground: true, armor: true, side, x: side < 0 ? 0 : W, y: o.y ?? -40, hp: o.hp || 30, score: 1500, clamp: 0, shotT: side < 0 ? 0.8 : 1.2, boxes: [[side * 34, 0, 16]],
     update(e, dt) {
       e.t += dt; e.y += scrollV * DEEP_K * dt;
       if (onBeat(e)) e.squeeze = 1;
@@ -3403,7 +3415,7 @@ function startChoir() {
           e.shotT -= dt; e.t2 -= dt;
           if (e.shotT <= 0) { e.shotT = 0.14; for (const s of [-1, 1]) weave(e.x + s * 20, e.y + 16, Math.PI / 2 + s * 0.35, 105, 2.2, 4.5, s > 0 ? 0 : 0.5); }
           // seeds on every beat, so there is always something to graft and throw back at it
-          if (onBeat(e)) { if (e.beatN % 4 === 0) stopAim(e.x, e.y, 14, 120, rand(0, TAU), 0.7, 135); else if (e.beatN % 4 === 2) starRing(e.x, e.y + 10, 5, 4, 80, e.beatN * 0.3, 0.5); else ringX(e.x, e.y + 10, 10, 75, e.beatN * 0.3); }
+          if (onBeat(e)) { if (e.beatN % 4 === 0) stopAim(e.x, e.y, 14, 120, gapOn(e.x, e.y, 14), 0.7, 135); else if (e.beatN % 4 === 2) starRing(e.x, e.y + 10, 5, 4, 80, e.beatN * 0.3, 0.5); else ringX(e.x, e.y + 10, 10, 75, e.beatN * 0.3); }
         }
         if (e.life > 60 && !e.scream) e.phase = 'leave';   // once it screams it fights to the end
       },
@@ -3453,7 +3465,7 @@ function startFirstGraft() {
         if (onBeat(e)) {
           const n = e.beatN;
           if (n % 2) ringX(e.x, e.y, 14, 85, n * 0.11); else polyRing(e.x, e.y, 4, 4, 85, n * 0.2);
-          if (n % 4 === 0) stopAim(e.x, e.y, 12, 120, rand(0, TAU), 0.6, 150);
+          if (n % 4 === 0) stopAim(e.x, e.y, 12, 120, gapOn(e.x, e.y, 12), 0.6, 150);
           if (n % 8 === 4) { for (const s of [-1, 1]) rod(e.x + s * 20, e.y, aim(e.x + s * 20, e.y), 3, 120, 180, thornsOn()); }
           if (n % 16 === 8) { const c = Math.PI / 2; if (n % 32 === 8) { laser(e, { a: c - 1.1, av: 0.8, warn: 1.2, burn: 1.3, w: 4 }); laser(e, { a: c + 1.1, av: -0.8, warn: 1.2, burn: 1.3, w: 4 }); } else laserSpokes(e, 3, { a: c + Math.PI / 3, av: 0.5, burn: 2.4, w: 4 }); }
         }
@@ -3532,7 +3544,7 @@ const TL4 = [
 // volley it fires a short aimed beam instead.
 function prism(x, o) {
   o = o || {};
-  return spawn({ type: 'prism', x, y: -24, x0: x, ty: o.ty || rand(90, 190), hp: o.hp || 14, score: 500, shotT: rand(0.6, 1.2), alt: 0, spin: rand(0, TAU), sides: o.sides || (Math.random() < 0.5 ? 3 : 4), life: o.life || 7.5, boxes: [[0, 0, 12]],
+  return spawn({ type: 'prism', x, y: -24, x0: x, ty: o.ty || 90 + Math.abs(x - 180) * 0.55, hp: o.hp || 14, score: 500, shotT: 0.6 + (x / W) * 0.6, alt: 0, spin: 0, sides: o.sides || (x < 180 ? 3 : 4), life: o.life || 7.5, boxes: [[0, 0, 12]],
     update(e, dt) {
       e.t += dt; e.spin += dt * 0.8;
       if (e.t < e.life) { e.y += (e.ty - e.y) * Math.min(1, dt * 1.6); if (!hazards.some(h => h.src === e)) e.x = e.x0 + Math.sin(e.t * 0.8) * 22; }
@@ -3550,8 +3562,8 @@ function prismLine(n, y, o) { for (let i = 0; i < n; i++) later(i * 0.3, () => p
 // when it reaches the middle of the screen
 function shard(x, o) {
   o = o || {};
-  const a = o.a ?? Math.PI / 2 + rand(-0.3, 0.3);
-  return spawn({ type: 'shard', small: true, x, y: -14, a, sp: o.sp || 190, hp: 2, score: 120, boxes: [[0, 0, 7]], burst: o.burst ?? rand(250, 380),
+  const a = o.a ?? Math.PI / 2;
+  return spawn({ type: 'shard', small: true, x, y: -14, a, sp: o.sp || 190, hp: 2, score: 120, boxes: [[0, 0, 7]], burst: o.burst ?? 260 + Math.abs(x - 180) * 0.7,
     update(e, dt) {
       e.t += dt; e.x += Math.cos(e.a) * e.sp * dt; e.y += Math.sin(e.a) * e.sp * dt;
       if (!e.popped && e.y > e.burst) { e.popped = true; damage(e, 99); return; }
@@ -3563,15 +3575,17 @@ function shard(x, o) {
 function shardRain(n, side) {
   n = (n || 6) + heatExtra(n || 6);
   for (let i = 0; i < n; i++) later(i * 0.22, () => {
-    const x = side === 'left' ? rand(20, 150) : side === 'right' ? rand(210, 340) : rand(30, W - 30);
-    shard(x, { a: Math.PI / 2 + (x < 180 ? 1 : -1) * rand(0.05, 0.3) });
+    // in lanes, left to right, each angled in toward the middle by the same amount
+    const lo = side === 'left' ? 24 : side === 'right' ? 214 : 36, hi = side === 'left' ? 146 : side === 'right' ? 336 : W - 36;
+    const x = lo + (hi - lo) * (n > 1 ? (i % n) / (n - 1) : 0.5);
+    shard(x, { a: Math.PI / 2 + (x < 180 ? 1 : -1) * 0.18 });
   });
 }
 // a seer: an eye of the mind. It hangs, opens, and sings in shapes: a star, a rose, then a pair of beams that
 // cross on you. Tough, worth a lot.
 function seer(x, o) {
   o = o || {};
-  return spawn({ type: 'seer', big: true, x, y: -30, ty: o.ty || rand(110, 170), hp: o.hp || 30, score: 1500, shotT: 1.2, alt: 0, spin: 0, life: o.life || 10, open: 0, boxes: [[0, 0, 15]],
+  return spawn({ type: 'seer', big: true, x, y: -30, ty: o.ty || 140, hp: o.hp || 30, score: 1500, shotT: 1.2, alt: 0, spin: 0, life: o.life || 10, open: 0, boxes: [[0, 0, 15]],
     update(e, dt) {
       e.t += dt; e.spin += dt * 0.5;
       if (e.t < e.life) e.y += (e.ty - e.y) * Math.min(1, dt * 1.3);
@@ -3637,7 +3651,7 @@ function startTesseract() {
         } else {
           e.rv = 1.1;
           if (e.shotT <= 0) { e.shotT = 1.15; e.alt = (e.alt || 0) + 1; if (e.alt % 2) starRing(e.x, e.y, 4, 4, 95, e.ra, 0.4); else mandala(e.x, e.y, 12, 95, e.rb, 0.9); }
-          if (e.t2 <= 0) { e.t2 = 2.6; stopAim(e.x, e.y, 12, 120, rand(0, TAU), 0.7, 135); }
+          if (e.t2 <= 0) { e.t2 = 2.6; stopAim(e.x, e.y, 12, 120, gapOn(e.x, e.y, 12), 0.7, 135); }
         }
         if (e.patT > 6) { e.pat = (e.pat + 1) % 3; e.patT = 0; e.shotT = 0.6; e.t2 = 0.8; }
         if (e.life > 56) e.phase = 'leave';
@@ -3707,10 +3721,10 @@ function startRoot() {
         if (e.patT > 7) { e.pat = (e.pat + 1) % 4; e.patT = 0; e.shotT = 0.6; e.t2 = 1; e.t3 = 1.2; }
         if (e.pat === 0) {
           if (e.shotT <= 0) { e.shotT = 1.0; spinPoly(e.x, e.y, 6, 3, 90, e.spin, 0.6); }
-          if (e.t2 <= 0) { e.t2 = 2.6; stopAim(e.x, e.y, 14, 120, rand(0, TAU), 0.7, 140); }
+          if (e.t2 <= 0) { e.t2 = 2.6; stopAim(e.x, e.y, 14, 120, gapOn(e.x, e.y, 14), 0.7, 140); }
         } else if (e.pat === 1) {
           if (e.t2 <= 0) { e.t2 = 3.4; laserBars(9, { col: '#a98bff', burn: 0.9 }); }
-          if (e.shotT <= 0) { e.shotT = 1.3; hatch(72, 48, rand(0, 24)); }
+          if (e.shotT <= 0) { e.shotT = 1.3; hatch(72, 48, (e.hk = ((e.hk ?? -12) + 12) % 36)); }
         } else if (e.pat === 2) {
           if (e.shotT <= 0) { e.shotT = 0.95; e.alt = (e.alt || 0) + 1; if (e.alt % 2) mandala(e.x, e.y, 14, 95, e.spin, 0.8); else roseRing(e.x, e.y, 7, 35, 100, -e.spin); }
           if (e.t3 <= 0) { e.t3 = 2; const c = aim(e.x, e.y); for (let i = -2; i <= 2; i++) eshot(e.x, e.y + 20, c + i * 0.18, 200, true); }
@@ -3728,7 +3742,7 @@ function startRoot() {
           for (let i = 0; i < 4; i++) laser(e, { a: e.crossA + i * Math.PI / 2, av: dir * 0.22, warn: 1.3, burn: 3, w: 5, col: '#f6f0ff', quiet: i > 0 });
           e.crossA += dir * 0.22 * 3 + Math.PI / 4;
         }
-        if (e.shotT <= 0) { e.shotT = 1.0; e.alt = (e.alt || 0) + 1; if (e.alt % 3 === 0) stopAim(e.x, e.y, 12, 110, rand(0, TAU), 0.7, 135); else starRing(e.x, e.y, 5, 4, 85, e.spin * 2, 0.45); }
+        if (e.shotT <= 0) { e.shotT = 1.0; e.alt = (e.alt || 0) + 1; if (e.alt % 3 === 0) stopAim(e.x, e.y, 12, 110, gapOn(e.x, e.y, 12), 0.7, 135); else starRing(e.x, e.y, 5, 4, 85, e.spin * 2, 0.45); }
         if (e.t3 <= 0) { e.t3 = 0.14; eshotX(e.x, e.y, e.t * 2.7, 95, { av: -0.3, avT: 2 }); }
       }
     },
