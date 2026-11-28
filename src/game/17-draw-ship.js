@@ -6,6 +6,7 @@ const fc = (c) => FL ? '#ffffff' : c;
 // The more of the shell is grafted, the brighter the veins burn; a full graft makes the whole organ flare.
 function drawShip(x, y, s) {
   ctx.save(); ctx.translate(x, y); if (s) ctx.scale(s, s);
+  const SS = artOk('st_ship') ? SHIP_S : 1, PQ = PXS * SS; if (SS !== 1) ctx.scale(SS, SS);
   const fill = (typeof graftCount === 'function' && state !== 'title') ? graftCount() / 36 : 0.35;
   const hot = Math.min(1, fill + fullGlow * 0.6);
   const beatRate = 1.6 + hot * 1.6 + fullGlow;
@@ -20,12 +21,12 @@ function drawShip(x, y, s) {
     const fl = (art || steel ? 12 : 9) + Math.sin(t * 40 + ex) * 1.5 + Math.random() * 2;
     if (PIX) {
       // pixel flame: rows one pixel tall, narrowing and cooling from white through cyan to deep blue
-      const rows = Math.round(fl * PXS), p = 1 / PXS;
+      const rows = Math.round(fl * PQ), p = 1 / PQ;
       for (let i = 0; i < rows; i++) {
-        const k = i / rows, hw = Math.max(p / 2, Math.round(EW * (1 - k) * PXS) / PXS);
+        const k = i / rows, hw = Math.max(p / 2, Math.round(EW * (1 - k) * PQ) / PQ);
         ctx.fillStyle = k < 0.22 ? '#eafcff' : k < 0.5 ? '#5ac8ff' : k < 0.78 ? '#2f6bff' : '#1b2fa8';
         if (k > 0.78 && (i + Math.floor(t * 30)) % 2) continue;
-        ctx.fillRect(Math.round((ex - hw) * PXS) / PXS, Math.round(EY * PXS) / PXS + i * p, Math.max(p, hw * 2), p);
+        ctx.fillRect(Math.round((ex - hw) * PQ) / PQ, Math.round(EY * PQ) / PQ + i * p, Math.max(p, hw * 2), p);
       }
       continue;
     }

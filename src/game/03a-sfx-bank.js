@@ -145,25 +145,24 @@ function renderGraft(seed, sr) {
   for (let i = n - Math.floor(0.03 * sr); i < n; i++) L[i] *= (n - i) / (0.03 * sr);
   return [L, L];
 }
-// a thorn hitting your armour: a hard steel clang. Inharmonic bell partials, a sharp crack on the front, glassy
-// grains as the plate splinters, and a low knock so it lands in the chest as well as the ear.
+// a thorn hitting your armour: a hard, dry hit on a steel plate. A sharp noise crack, a crunch of torn metal,
+// a short low body that rings for a moment without any pitch you could hum, and a heavy saturated thud.
 function renderArmor(seed, sr) {
-  const rnd = mulberry(seed), n = Math.floor(0.5 * sr), L = new Float32Array(n), R = new Float32Array(n);
+  const rnd = mulberry(seed), n = Math.floor(0.32 * sr), L = new Float32Array(n), R = new Float32Array(n);
   const wn = new Float32Array(n); for (let i = 0; i < n; i++) wn[i] = rnd() * 2 - 1;
-  const crack = svf(wn, (i) => 5200 * Math.exp(-i / sr / 0.03) + 1600, 1.2, 1, sr);
-  const glass = svf(wn, () => 3000 + rnd() * 4000, 6, 1, sr);
-  const det = 1 + (rnd() - 0.5) * 0.04;
-  const parts = [[1120, 0.5, 0.22], [1890, 0.38, 0.16], [2950, 0.28, 0.1], [4420, 0.2, 0.06], [620, 0.3, 0.2]];
-  const ph = parts.map(() => rnd() * 6.28); let kp = 0;
+  const crack = svf(wn, () => 6500, 0.9, 2, sr);                                          // highpass snap
+  const crunch = svf(wn, (i) => 3200 * Math.exp(-i / sr / 0.05) + 900, 1.6, 1, sr);         // torn metal
+  const body = svf(wn, () => 430 + rnd() * 60, 4, 1, sr), body2 = svf(wn, () => 760 + rnd() * 90, 4, 1, sr), body3 = svf(wn, () => 1250 + rnd() * 150, 4, 1, sr); // plate body, no single pitch
+  const f0 = 95 + rnd() * 15; let ph = 0;
   for (let i = 0; i < n; i++) {
-    const t = i / sr; let bell = 0;
-    parts.forEach((q, j) => { bell += Math.sin(ph[j] + 2 * Math.PI * q[0] * det * t * (1 + 0.003 * Math.sin(t * 30))) * q[1] * Math.exp(-t / q[2]); });
-    kp += 2 * Math.PI * (160 * Math.exp(-t / 0.04) + 60) / sr;
-    const knock = Math.sin(kp) * Math.exp(-t / 0.06) * 0.9;
-    const front = crack[i] * Math.exp(-t / 0.012) * 2.6 + (t < 0.002 ? wn[i] * 1.5 : 0);
-    const grains = glass[i] * Math.exp(-t / 0.07) * (rnd() < 0.04 ? 3 : 0.5);
-    const v = Math.tanh(bell * 1.4 + knock + front + grains * 0.6);
-    L[i] = v; R[i] = Math.tanh(bell * 1.4 * (1 + 0.1 * Math.sin(t * 40)) + knock + front + grains * 0.6);
+    const t = i / sr;
+    ph += 2 * Math.PI * (f0 * (1 + 1.5 * Math.exp(-t / 0.012))) / sr;
+    const thud = Math.sin(ph) * Math.exp(-t / 0.07) * 1.1;
+    const snap = crack[i] * Math.exp(-t / 0.006) * 2.5;
+    const crn = crunch[i] * Math.exp(-t / 0.035) * 2.2 * (0.6 + 0.4 * (rnd() < 0.3 ? 1 : 0));
+    const ring = (body[i] * 1.3 + body2[i] * 1.1 + body3[i] * 0.9) * Math.exp(-t / 0.055);
+    const v = Math.tanh((snap + crn + ring + thud) * 1.6);
+    L[i] = v; R[i] = Math.tanh((snap + crn * 0.9 + ring * 1.05 + thud) * 1.6);
   }
   return [L, R];
 }

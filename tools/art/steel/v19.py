@@ -12,9 +12,11 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..', '..')
 OUT = os.path.join(ROOT, 'art', 'pixel')
 MAN = {}
 
+SC = 1.0   # render scale: the game draws these sprites under the same scale, so the manifest stays in unscaled units
 class K(Spr):
-    """A sprite drawn in design units and rendered at k pixels per unit."""
+    """A sprite drawn in design units and rendered at k * SC pixels per unit."""
     def __init__(s, w, h, k):
+        k = k * SC; s.sc = SC
         s.k, s.dw, s.dh = k, w, h
         super().__init__(int(math.ceil(w * k - 1e-6)), int(math.ceil(h * k - 1e-6)))
     def p(s, poly, ramp, lv, rim=True):
@@ -35,8 +37,9 @@ def export(name, s, ax, ay, pad=4, glow=True, blur=2.2, gscale=1.0):
     W, H = im.size[0] + pad * 2, im.size[1] + pad * 2
     base = Image.new('RGBA', (W, H), (0, 0, 0, 0)); base.alpha_composite(im, (pad, pad))
     base.save(os.path.join(OUT, name + '.png'))
-    wu, hu = W / 2, H / 2
-    axu, ayu = (ax * s.k + pad) / 2, (ay * s.k + pad) / 2
+    sc = getattr(s, 'sc', 1.0)
+    wu, hu = W / (2 * sc), H / (2 * sc)
+    axu, ayu = (ax * s.k + pad) / (2 * sc), (ay * s.k + pad) / (2 * sc)
     d = {'w': wu, 'h': hu, 'px': round(axu - wu / 2, 3), 'py': round(ayu - hu / 2, 3)}
     MAN[name] = d
     if glow and np.array(gl)[..., 3].any():
@@ -318,8 +321,11 @@ def plate(i):
     if i in (1, 3): s.line([pts[0], pts[len(pts) // 2]], F[5], None)
     return s, w / 2, h / 2
 
+PS, ES = 1.15, 1.3   # player and enemy scale; the game's SHIP_S and ENEMY_S must match
 def main():
+    global SC
     os.makedirs(OUT, exist_ok=True)
+    SC = PS
     export('st_ship', ship(), HX, HY, blur=2.0)
     export('st_heart', heart(), 5, 5.8, glow=False)
     # the heart's own glow: its silhouette, blurred
@@ -327,7 +333,8 @@ def main():
     g = np.zeros_like(a); g[a[..., 3] > 0] = list(F[5]) + [255]
     pad = 6; gim = Image.new('RGBA', (im.size[0] + pad * 2, im.size[1] + pad * 2), (0, 0, 0, 0)); gim.alpha_composite(Image.fromarray(g), (pad, pad))
     gim = gim.filter(ImageFilter.GaussianBlur(2.6)); gim.save(os.path.join(OUT, 'st_heart_glow.png'))
-    W, H = gim.size; MAN['st_heart_glow'] = {'w': W / 2, 'h': H / 2, 'px': round((5 * KP + pad) / 2 - W / 4, 3), 'py': round((5.8 * KP + pad) / 2 - H / 4, 3)}
+    W, H = gim.size; MAN['st_heart_glow'] = {'w': W / (2 * PS), 'h': H / (2 * PS), 'px': round((5 * KP * PS + pad) / (2 * PS) - W / (4 * PS), 3), 'py': round((5.8 * KP * PS + pad) / (2 * PS) - H / (4 * PS), 3)}
+    SC = ES
     export('st_drone', drone(), 18, 19.5)
     export('st_sower_core', sower_core(), 24, 24)
     export('st_sower_plL', sower_plates(-1), 24, 24)
@@ -348,6 +355,7 @@ def main():
     export('st_w_outer', w_outer(), 15, 8)
     export('st_w_turret', w_turret(), 12, 12)
     for k in ('closed', 'seal', 'open'): export('st_w_heart_' + k, w_heart(k), 15, 15)
+    SC = 1.0
     export('st_bg_cruiser', bg_cruiser(), 27, 58, glow=True)
     export('st_bg_wreck', bg_wreck(), 9, 8, glow=False)
     for i in range(len(PLATES)):

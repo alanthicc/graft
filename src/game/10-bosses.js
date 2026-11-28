@@ -68,7 +68,7 @@ function startBoss() {
         update(n, dt) {
           const c = n.parent; n.t += dt;
           const a = n.a0 + c.spin * 0.8;
-          n.x = c.x + Math.cos(a) * 68; n.y = c.y + Math.sin(a) * 52;
+          n.x = c.x + Math.cos(a) * 68 * ENEMY_S; n.y = c.y + Math.sin(a) * 52 * ENEMY_S;
           n.fireT -= dt;
           if (n.fireT <= 0) { n.fireT = 2.6; eshot(n.x, n.y, aim(n.x, n.y), 190, true); }
         },

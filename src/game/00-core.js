@@ -20,6 +20,8 @@ const FD = '"Unbounded", "Arial Black", system-ui, sans-serif';
 const FM = '"IBM Plex Mono", ui-monospace, Menlo, monospace';
 const RM = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
 const TAU = Math.PI * 2;
+// ships are drawn bigger than their design size (bullets keep theirs); art/steel sprites are rendered at this scale
+const SHIP_S = 1.15, ENEMY_S = 1.3;
 const rand = (a, b) => a + Math.random() * (b - a);
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 

@@ -14,7 +14,7 @@ function glowDot(x, y, r, rgba) {
 }
 // spore pod with three flagella
 function drawDrone(e) {
-  if (steelDrone(e) || bioDrone(e)) return;
+  if (scaledAt(e.x, e.y, ENEMY_S, () => steelDrone(e)) || bioDrone(e)) return;
   if (spr('drone', e.x, e.y, 0.62, Math.sin(e.t * 3) * 0.08)) { glowDot(e.x, e.y + 1.5, 7, 'rgba(255,120,180,' + (0.35 + 0.2 * Math.sin(e.t * 7)).toFixed(2) + ')'); return; }
   ctx.save(); ctx.translate(e.x, e.y);
   ctx.strokeStyle = fc('rgba(150,190,160,0.7)'); ctx.lineWidth = 1.2;
@@ -31,7 +31,7 @@ function drawDrone(e) {
 }
 // bell-shaped sower with frills and hanging tendrils
 function drawSower(e) {
-  if (steelSower(e) || bioSower(e)) return;
+  if (scaledAt(e.x, e.y, ENEMY_S, () => steelSower(e)) || bioSower(e)) return;
   ctx.save(); ctx.translate(e.x, e.y);
   const pulse = 1 + Math.sin(e.t * 3) * 0.06, art = artOk('sower');
   ctx.strokeStyle = fc('rgba(255,170,210,0.45)'); ctx.lineWidth = 1.3;
@@ -69,7 +69,7 @@ function drawSower(e) {
 }
 // chitin wasp dart, stinger down
 function drawNeedler(e) {
-  if (steelNeedler(e) || bioNeedler(e)) return;
+  if (scaledAt(e.x, e.y, ENEMY_S, () => steelNeedler(e)) || bioNeedler(e)) return;
   ctx.save(); ctx.translate(e.x, e.y);
   const fl = Math.sin(t * 50) * 0.3;
   // Pat's painted wasp (art/source/needler_parts.jpg): one wing image used four times, buzzing, over the body
@@ -116,7 +116,7 @@ function drawNeedler(e) {
 }
 // a bud of five petals around a glowing core
 function drawBloom(e) {
-  if (steelBloom(e) || bioBloom(e)) return;
+  if (scaledAt(e.x, e.y, ENEMY_S, () => steelBloom(e)) || bioBloom(e)) return;
   if (spr('bloom', e.x, e.y, 0.75, e.t * 0.8)) { glowDot(e.x, e.y, 9, 'rgba(255,180,220,' + (0.3 + 0.25 * Math.sin(t * 8 + e.x)).toFixed(2) + ')'); return; }
   ctx.save(); ctx.translate(e.x, e.y); ctx.rotate(e.t * 0.8);
   for (let i = 0; i < 5; i++) {
@@ -132,7 +132,7 @@ function drawBloom(e) {
 }
 // a hard, cracked seed husk with an iris that tracks you
 function drawHusk(e) {
-  if (steelHusk(e) || bioHusk(e)) return;
+  if (scaledAt(e.x, e.y, ENEMY_S, () => steelHusk(e)) || bioHusk(e)) return;
   ctx.save(); ctx.translate(e.x, e.y);
   ctx.fillStyle = 'rgba(0,0,0,0.35)'; if (PIX) pxDisc(3, 4, 18); else { ctx.beginPath(); ctx.ellipse(3, 4, 19, 17, 0, 0, TAU); ctx.fill(); }
   if (spr('husk', 0, 0, 1.05)) {
@@ -159,7 +159,7 @@ function drawHusk(e) {
 }
 // the Pollen Gate: a giant iris of two counter-turning petal rings
 function drawGate(e) {
-  if (steelGate(e) || bioGate(e)) return;
+  if (scaledAt(e.x, e.y, ENEMY_S, () => steelGate(e)) || bioGate(e)) return;
   ctx.save(); ctx.translate(e.x, e.y);
   if (artOk('gate_blade') && artOk('gate_petal') && artOk('gate_core')) {
     for (let i = 0; i < 9; i++) spr('gate_blade', 0, 0, 1, e.spin + i * TAU / 9, 26);
@@ -190,7 +190,7 @@ function drawGate(e) {
 }
 // the Lattice Warden: a frame of thorned vines around a beating heart
 function drawWarden(e) {
-  if (steelWarden(e) || bioWarden(e)) return;
+  if (scaledAt(e.x, e.y, ENEMY_S, () => steelWarden(e)) || bioWarden(e)) return;
   ctx.save(); ctx.translate(e.x, e.y);
   const hot = e.stage === 3, calc = e.invuln;
   for (let k = 0; k < 2; k++) {
@@ -233,7 +233,7 @@ function drawWarden(e) {
 }
 // warden nodes: veined seed crystals
 function drawNode(n) {
-  if (steelNode(n)) return;
+  if (scaledAt(n.x, n.y, ENEMY_S, () => steelNode(n))) return;
   ctx.save(); ctx.translate(n.x, n.y); ctx.rotate(n.t * 2);
   glowDot(0, 0, 16, n.needRelease ? 'rgba(120,220,255,0.35)' : 'rgba(255,200,120,0.35)');
   if (spr(n.needRelease ? 'node_cyan' : 'node_amber', 0, 0, 1)) { ctx.restore(); drawNodeTag(n); return; }

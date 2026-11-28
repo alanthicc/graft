@@ -6,13 +6,15 @@ function addScore(n) {
 function showBanner(text, sub, color, dur) { voiceFor(text); banner = { text, sub: sub || '', t: 0, dur: dur || 2.6, color: color || '#e6f2ea' }; }
 function showToast(text, color) { voiceFor(text); toast = { text, t: 0, color: color || '#ffd79a' }; }
 function later(s, fn) { delayed.push({ t: s, fn }); }
-function spawn(e) { e.t = e.t || 0; e.flashT = 0; e.dead = false; e.gone = false; e.maxhp = e.maxhp || e.hp; enemies.push(e); return e; }
+function spawn(e) { if (e.boxes) e.boxes = e.boxes.map(b => [b[0] * ENEMY_S, b[1] * ENEMY_S, b[2] * ENEMY_S]); e.t = e.t || 0; e.flashT = 0; e.dead = false; e.gone = false; e.maxhp = e.maxhp || e.hp; enemies.push(e); return e; }
 function eshot(x, y, a, spd, thorn, r) {
   spd *= MODE.bspd * heatSpd();
   if (Math.random() < 0.25) parts.push({ x, y, vx: 0, vy: 0, life: 0.12, max: 0.12, size: thorn ? 7 : 5, kind: 'muzzle', color: thorn ? '#ff5d6c' : '#ff9cc8' });
   eBullets.push({ x, y, vx: Math.cos(a) * spd, vy: Math.sin(a) * spd, r: r || (thorn ? 3.2 : 4), thorn: !!thorn, life: 12, grazed: false, scored: false });
   if (thorn) sfx.thorn();
 }
+// draw fn() scaled about (x, y)
+function scaledAt(x, y, k, fn) { ctx.save(); ctx.translate(x, y); ctx.scale(k, k); ctx.translate(-x, -y); const r = fn(); ctx.restore(); return r; }
 const aim = (x, y) => Math.atan2(player.y - y, player.x - x);
 function spark(x, y, n, color, v) {
   for (let i = 0; i < n; i++) { const a = rand(0, TAU), s = rand(0.3, 1) * (v || 120); parts.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: rand(0.15, 0.4), max: 0.4, size: rand(1.5, 2.8), kind: 'spark', color }); }

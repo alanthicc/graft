@@ -1,5 +1,5 @@
 // ---------- the graft shell ----------
-const RING_N = [6, 12, 18], RING_R = [16, 24, 32], RING_SPIN = [0.5, 0.36, 0.24], GRAZE_R = 18, RIPE_TIME = 4;
+const RING_N = [6, 12, 18], RING_R = [18, 27, 36], RING_SPIN = [0.5, 0.36, 0.24], GRAZE_R = 18, RIPE_TIME = 4;
 // a grafted seed is caught by a tendril: it lashes out for GRAFT_REACH of GRAFT_FLY seconds, then reels the seed in
 const GRAFT_FLY = 0.26, GRAFT_REACH = 0.4;
 const rings = [new Array(6).fill(null), new Array(12).fill(null), new Array(18).fill(null)];

@@ -118,11 +118,11 @@ const sfx = {
     sv('sine', 2350, 2200, 0.09, 0.05, { verb: 0.6 });
     sv('triangle', 190, 90, 0.08, 0.12);
   },
-  // a thorn breaking a graft on your armour: a loud steel clang you can't miss
+  // a thorn breaking a graft on your armour: a hard, dry hit on steel
   armor(x) {
     if (!gate('armor', 60)) return;
-    if (!bank('armor', 0.8, { pan: panX(x), vary: 0.06, verb: 0.2 })) { sfx.crack(); sv('triangle', 1120, 1080, 0.3, 0.12, { verb: 0.5 }); sv('sine', 1890, 1860, 0.22, 0.08); }
-    sv('sine', 150, 50, 0.12, 0.25);
+    if (!bank('armor', 0.85, { pan: panX(x), vary: 0.05, verb: 0.08 })) { sfx.crack(); sn(0.06, 0.3, 'bandpass', 2400, 900, { q: 1.5 }); }
+    sv('sine', 110, 40, 0.1, 0.22, { dirt: true });
   },
   // firing the shell: a rising whoosh, a sub drop and a shimmer that grows with the size of the release
   release(n) {
