@@ -422,6 +422,7 @@ function ensureAudio() {
     brownBuf = actx.createBuffer(1, actx.sampleRate * 2, actx.sampleRate);
     const bd = brownBuf.getChannelData(0); let lb = 0; for (let i = 0; i < bd.length; i++) { lb = (lb + 0.02 * (Math.random() * 2 - 1)) / 1.02; bd[i] = lb * 3.5; }
     buildSfxBus();
+    buildBank();
     buildMusicBus();
     setInterval(musicTick, 25);
   } catch (e) { actx = null; }
@@ -517,6 +518,7 @@ const sfx = {
   // your gun: a tight, punchy pulse with a little kick under it, short so it never smears
   shot() {
     if (!gate('shot', 100)) return;
+    if (bank('shot', 0.13, { lp: 5200, vary: 0.08 })) return;
     sn(0.04, 0.09, 'bandpass', 2600, 1300, { q: 1.8 });
     sv('square', 1500, 320, 0.045, 0.035, { lp: 3600 });
     sv('sine', 210, 90, 0.04, 0.09);
@@ -580,8 +582,9 @@ const sfx = {
   },
   // gun hitting an enemy: a chitin tick
   // gun hitting an enemy: a hard chitin crack with a little meat behind it
-  hit() {
+  hit(x) {
     if (!gate('hit', 55)) return;
+    if (bank('impact', 0.42, { pan: panX(x), vary: 0.12 })) return;
     sn(0.04, 0.16, 'bandpass', 3000, 1500, { q: 3 });
     sv('square', 340, 110, 0.05, 0.05, { dirt: true });
     sn(0.012, 0.12, 'highpass', 5000, 0);
@@ -591,9 +594,10 @@ const sfx = {
   // explosions. Small (a drone, a sower): a cracking transient, an overdriven body that closes down, a hard
   // sub kick and debris. Big (a husk, a boss part): the same with a long brown-noise rumble, a second blast,
   // metal debris ringing out, and the music pulled down for a second so it lands.
-  boom(big) {
+  boom(big, x) {
     if (!big && !gate('boom', 40)) return;
-    if (big) return this.boomBig();
+    if (big) return this.boomBig(0, x);
+    if (bank('blastS', 0.95, { pan: panX(x), verb: 0.35, vary: 0.1 })) { sv('sine', 120, 40, 0.22, 0.45, { dirt: true }); duck(0.6, 0.05, 0.35); return; }
     sn(0.03, 0.55, 'highpass', 2200, 0);
     sv('square', 1900, 80, 0.07, 0.16, { dirt: true });
     sn(0.5, 0.6, 'lowpass', 5200, 170, { dirt: true, verb: 0.4 });
@@ -602,9 +606,14 @@ const sfx = {
     crackle(6, 0.25, 0.14, 0.03);
     duck(0.65, 0.04, 0.3);
   },
-  boomBig(d0) {
+  boomBig(d0, x) {
     d0 = d0 || 0;
     if (!d0 && !gate('boomBig', 70)) return;
+    if (bank('blastM', 1.0, { pan: panX(x), verb: 0.6, delay: d0, vary: 0.08 })) {
+      sv('sine', 90, 28, 0.9, 0.7, { dirt: true, delay: d0 });
+      if (!d0) duck(0.3, 0.25, 1.1);
+      return;
+    }
     const D = (o) => Object.assign(o || {}, { delay: ((o && o.delay) || 0) + d0 });
     sn(0.035, 0.7, 'highpass', 1800, 0, D());
     sv('square', 2200, 60, 0.1, 0.2, D({ dirt: true }));
@@ -618,10 +627,10 @@ const sfx = {
     if (!d0) duck(0.3, 0.25, 1.1);
   },
   // a boss's last blast: two huge detonations, a long collapse and a low metal groan
-  bossDeath() {
+  bossDeath(x) {
     if (!actx || muted) return;
-    this.boomBig();
-    this.boomBig(0.18);
+    if (bank('blastL', 1.1, { pan: panX(x) * 0.5, verb: 1, vary: 0.04 })) { bank('blastM', 0.8, { delay: 0.22, pan: -panX(x) * 0.5, verb: 0.8, rate: 0.8 }); bank('blastL', 0.7, { delay: 0.6, rate: 0.7, verb: 1 }); }
+    else { this.boomBig(); this.boomBig(0.18); }
     sn(3.2, 0.7, 'lowpass', 700, 50, { brown: true, attack: 0.05, delay: 0.1 });
     sv('sawtooth', 110, 36, 2.6, 0.18, { lp: 900, lp1: 120, q: 4, verb: 1, delay: 0.2 });
     sv('sawtooth', 111.5, 36.4, 2.6, 0.14, { lp: 900, lp1: 120, q: 4, verb: 1, delay: 0.2 });
@@ -635,21 +644,35 @@ const sfx = {
     sn(1.5, 0.14, 'bandpass', 3200, 420, { q: 0.8, verb: 0.6 }); sv('sawtooth', 1200, 300, 1.2, 0.02, { lp: 2400, verb: 0.5 }); crackle(8, 0.35, 0.06);
   },
   // losing your ship: a big blast, a shrieking wilt down through the range, and a hollow sub hit
-  die() {
-    lastSfx.boomBig = 0; this.boomBig();
+  die(x) {
+    lastSfx.boomBig = 0;
+    if (!bank('blastL', 1.1, { pan: panX(x), verb: 0.9, rate: 1.15, vary: 0.03 })) this.boomBig();
     sv('sawtooth', 620, 40, 1.5, 0.16, { lp: 3000, lp1: 140, q: 7, verb: 0.9 });
     sv('sawtooth', 628, 41, 1.5, 0.11, { lp: 3000, lp1: 140, q: 7 });
     sv('sine', 55, 30, 1.4, 0.6, { delay: 0.12 });
     duck(0.15, 0.6, 1.8);
   },
   // warning: an organic two-tone siren through a resonant filter
-  alarm() { for (let i = 0; i < 3; i++) { sv('sawtooth', 600, 620, 0.24, 0.07, { delay: i * 0.5, lp: 2600, q: 8, verb: 0.6 }); sv('sawtooth', 405, 415, 0.24, 0.07, { delay: i * 0.5 + 0.25, lp: 1800, q: 8, verb: 0.6 }); } },
+  // a boss is coming: three klaxon blasts over a low, swelling danger drone
+  alarm() {
+    if ((BANK.klaxon || []).length) {
+      for (let i = 0; i < 3; i++) bank('klaxon', 0.55, { delay: i * 0.95, verb: 0.9, vary: 0 });
+      sv('sawtooth', 55, 52, 3, 0.09, { lp: 220, lp1: 600, q: 6, attack: 1.2, verb: 0.6 });
+      sv('sawtooth', 55.6, 52.4, 3, 0.07, { lp: 220, lp1: 600, q: 6, attack: 1.2 });
+      sn(2.8, 0.06, 'bandpass', 200, 1400, { q: 3, attack: 2 });
+      duck(0.45, 2.4, 0.8);
+      return;
+    }
+    for (let i = 0; i < 3; i++) { sv('sawtooth', 600, 620, 0.24, 0.07, { delay: i * 0.5, lp: 2600, q: 8, verb: 0.6 }); sv('sawtooth', 405, 415, 0.24, 0.07, { delay: i * 0.5 + 0.25, lp: 1800, q: 8, verb: 0.6 }); }
+  },
+  // something's wrong with your ship (heat critical, last ship): one short klaxon blast
+  danger() { if (!gate('danger', 1500)) return; if (!bank('klaxon', 0.35, { rate: 1.12, vary: 0, verb: 0.5 })) sv('sawtooth', 520, 540, 0.3, 0.06, { lp: 2000, q: 6 }); },
   oneup() { [71, 78, 83, 90].forEach((m, i) => { sv('triangle', midi(m), 0, 0.3, 0.07, { delay: i * 0.07, verb: 0.8 }); sv('sine', midi(m + 12), 0, 0.2, 0.025, { delay: i * 0.07 }); }); },
   // a bloom mine bursting: a pop and a spray of seeds
   bloom() { sn(0.04, 0.4, 'highpass', 900, 0); sv('sine', 140, 50, 0.2, 0.4, { dirt: true }); sv('sine', 220, 520, 0.18, 0.12, { verb: 0.5 }); crackle(6, 0.12, 0.08); },
   // an enemy firing thorns: a sharp rising zip
-  thorn() { if (!gate('thorn', 90)) return; sn(0.07, 0.07, 'highpass', 3000, 7000); sv('square', 900, 2100, 0.06, 0.02, { lp: 3000 }); },
-  chainDown() { sv('square', 420, 180, 0.3, 0.05, { lp: 1600, lp1: 300 }); sv('square', 424, 182, 0.3, 0.04, { lp: 1600, lp1: 300 }); },
+  thorn() { if (!gate('thorn', 90)) return; sn(0.09, 0.08, 'bandpass', 1800, 6500, { q: 1.2 }); sn(0.03, 0.05, 'highpass', 5000, 0); },
+  chainDown() { sv('sawtooth', 220, 70, 0.45, 0.07, { lp: 1200, lp1: 200, q: 4 }); sv('sawtooth', 223, 71, 0.45, 0.05, { lp: 1200, lp1: 200, q: 4 }); sn(0.4, 0.06, 'lowpass', 1500, 200); },
 };
 function setMuted(m) {
   muted = m; store('graft.mute', m ? '1' : '0');
@@ -663,6 +686,157 @@ function setMusic(on) {
 }
 setMuted(muted); setMusic(musicOn);
 
+// == 03a-sfx-bank.js ==
+// ---------- sound bank: real-sounding effects rendered once into buffers ----------
+// Oscillator beeps can't sound like a ship tearing apart, so the heavy effects are built sample by sample when the
+// audio starts: turbulent filtered noise for the fireball, a pitched sub thump for the pressure wave, sparse
+// crackles and metal debris for the tail, and a distorted klaxon for alarms. Each effect has a few variations,
+// played at a random speed and panned to where it happened, so no two blasts sound the same.
+const BANK = {};
+let bankQ = null;
+// a seeded random so each variation is fixed but different
+function mulberry(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+// state-variable filter run over a whole array, cutoff given per sample by fc(i) (Hz); mode 0 low, 1 band, 2 high
+function svf(x, fc, q, mode, sr) {
+  const y = new Float32Array(x.length); let lo = 0, bd = 0, f = 0; const damp = 1 / (q || 0.7);
+  for (let i = 0; i < x.length; i++) {
+    if ((i & 15) === 0) f = 2 * Math.sin(Math.PI * Math.min(0.24, fc(i) / sr));
+    lo += f * bd; const hi = x[i] - lo - damp * bd; bd += f * hi;
+    y[i] = mode === 0 ? lo : mode === 1 ? bd : hi;
+  }
+  return y;
+}
+// smoothed random wobble around 1, for turbulence: rate in Hz, depth 0..1
+function wobble(n, rate, depth, rnd, sr) {
+  const y = new Float32Array(n), step = Math.max(1, Math.floor(sr / rate)); let a = rnd(), b = rnd();
+  for (let i = 0; i < n; i++) { if (i % step === 0) { a = b; b = rnd(); } const u = (i % step) / step, s = u * u * (3 - 2 * u); y[i] = 1 - depth + depth * 2 * (a + (b - a) * s); }
+  return y;
+}
+// an explosion of size k (0.3 small .. 1 huge), stereo, `dur` seconds
+function renderBlast(k, dur, seed, sr) {
+  const rnd = mulberry(seed), n = Math.floor(dur * sr), out = [new Float32Array(n), new Float32Array(n)];
+  const T = (i) => i / sr;
+  const tBody = 0.12 + 0.45 * k, tTail = 0.5 + 1.6 * k, fall = 0.04 + 0.18 * k;
+  // the pressure wave: a sub thump that drops in pitch, shared by both sides
+  const sub = new Float32Array(n); let ph = 0;
+  for (let i = 0; i < n; i++) { const t = T(i), f = 34 + (95 + 40 * (1 - k) - 34) * Math.exp(-t / (0.06 + 0.06 * k)); ph += 2 * Math.PI * f / sr; sub[i] = Math.sin(ph) * Math.exp(-t / (0.18 + 0.4 * k)) * Math.min(1, t / 0.002); }
+  // crackles: a burst of sharp grains thinning out over the tail
+  const crk = new Float32Array(n), nc = Math.floor(40 + 260 * k);
+  for (let c = 0; c < nc; c++) { const t0 = -Math.log(1 - rnd() * 0.98) * tTail * 0.35 + 0.01, i0 = Math.floor(t0 * sr), a = (0.4 + rnd()) * Math.exp(-t0 / tTail), w = 2 + Math.floor(rnd() * 10); for (let j = 0; j < w && i0 + j < n; j++) crk[i0 + j] += (rnd() * 2 - 1) * a; }
+  const crkF = svf(crk, () => 2600, 0.9, 2, sr);
+  // metal debris: a few short resonant rings landing after the blast
+  const deb = new Float32Array(n);
+  if (k > 0.45) for (let d = 0; d < Math.floor(3 + 8 * k); d++) {
+    const t0 = 0.08 + rnd() * tTail * 0.6, i0 = Math.floor(t0 * sr), f = 700 + rnd() * 2600, dec = 0.05 + rnd() * 0.18, a = 0.12 * (0.5 + rnd());
+    for (let i = i0; i < n && i < i0 + dec * 5 * sr; i++) { const t = (i - i0) / sr; deb[i] += Math.sin(2 * Math.PI * f * t + Math.sin(2 * Math.PI * f * 1.41 * t) * 1.5) * a * Math.exp(-t / dec); }
+  }
+  // secondary blasts inside a big fireball
+  const kicks = [0]; if (k > 0.55) for (let s = 0; s < Math.floor(1 + 3 * k); s++) kicks.push(0.07 + rnd() * 0.45 * k);
+  for (let ch = 0; ch < 2; ch++) {
+    const wn = new Float32Array(n); for (let i = 0; i < n; i++) wn[i] = rnd() * 2 - 1;
+    const turb = wobble(n, 18 + 30 * rnd(), 0.55, rnd, sr), turb2 = wobble(n, 70 + 60 * rnd(), 0.35, rnd, sr);
+    // the fireball roar: noise whose brightness closes down as it burns out
+    const body = svf(wn, (i) => 140 + (5200 + 2500 * (1 - k)) * Math.exp(-T(i) / fall), 0.8, 0, sr);
+    // the deep rumble: brown-ish noise from a second low filter
+    const rum = svf(wn, (i) => 90 + 160 * Math.exp(-T(i) / (tTail * 0.5)), 0.6, 0, sr);
+    const o = out[ch];
+    for (let i = 0; i < n; i++) {
+      const t = T(i); let env = 0;
+      for (const kt of kicks) { const u = t - kt; if (u >= 0) env += (kt ? 0.55 : 1) * Math.min(1, u / 0.003) * (Math.exp(-u / tBody) * 0.8 + Math.exp(-u / tTail) * 0.32); }
+      const crack = t < 0.012 ? wn[i] * (1 - t / 0.012) * 1.4 : 0;
+      o[i] = body[i] * env * turb[i] * turb2[i] * 2.2 + rum[i] * Math.min(1, t / 0.03) * Math.exp(-t / tTail) * (1.8 + 2 * k) * turb[i]
+        + crack + sub[i] * (0.9 + 0.5 * k) + crkF[i] * 0.38 + deb[i];
+    }
+  }
+  // grit, then normalise
+  const drive = 1.4 + k * 1.2; let pk = 0;
+  for (const o of out) for (let i = 0; i < n; i++) { o[i] = Math.tanh(o[i] * drive); pk = Math.max(pk, Math.abs(o[i])); }
+  const fadeN = Math.floor(0.05 * sr);
+  for (const o of out) for (let i = 0; i < n; i++) { o[i] *= 0.92 / (pk || 1); if (i > n - fadeN) o[i] *= (n - i) / fadeN; }
+  return out;
+}
+// a bullet tearing into a hull: a meaty thud, a chitin crunch and a little metal
+function renderImpact(seed, sr) {
+  const rnd = mulberry(seed), n = Math.floor(0.16 * sr), L = new Float32Array(n);
+  const wn = new Float32Array(n); for (let i = 0; i < n; i++) wn[i] = rnd() * 2 - 1;
+  const crunch = svf(wn, () => 1800 + rnd() * 1500, 1.4, 1, sr), thud = svf(wn, (i) => 900 * Math.exp(-i / sr / 0.02) + 120, 0.7, 0, sr);
+  const f0 = 150 + rnd() * 60, mf = 1500 + rnd() * 2000; let ph = 0;
+  for (let i = 0; i < n; i++) {
+    const t = i / sr; ph += 2 * Math.PI * (f0 * Math.exp(-t / 0.03) + 50) / sr;
+    L[i] = Math.tanh(crunch[i] * Math.exp(-t / 0.018) * 3 + thud[i] * Math.exp(-t / 0.035) * 3 + Math.sin(ph) * Math.exp(-t / 0.04) * 0.8 + Math.sin(2 * Math.PI * mf * t) * Math.exp(-t / 0.012) * 0.15 + (t < 0.003 ? wn[i] : 0));
+  }
+  return [L, L];
+}
+// your gun: a compressed-air chuff with a low punch and a bolt click
+function renderShot(seed, sr) {
+  const rnd = mulberry(seed), n = Math.floor(0.09 * sr), L = new Float32Array(n);
+  const wn = new Float32Array(n); for (let i = 0; i < n; i++) wn[i] = rnd() * 2 - 1;
+  const chuff = svf(wn, (i) => 3200 * Math.exp(-i / sr / 0.025) + 500, 1.1, 1, sr);
+  let ph = 0;
+  for (let i = 0; i < n; i++) {
+    const t = i / sr; ph += 2 * Math.PI * (120 * Math.exp(-t / 0.015) + 55) / sr;
+    L[i] = Math.tanh(chuff[i] * Math.exp(-t / 0.02) * 2.4 + Math.sin(ph) * Math.exp(-t / 0.025) * 0.9 + (t < 0.0015 ? wn[i] * 0.8 : 0));
+  }
+  return [L, L];
+}
+// a distorted klaxon blast: a horn that lifts in pitch, rough with tremolo, through two vocal-ish formants
+function renderKlaxon(sr) {
+  const dur = 0.85, n = Math.floor(dur * sr), L = new Float32Array(n), R = new Float32Array(n);
+  let p1 = 0, p2 = 0;
+  const raw = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    const t = i / sr, f = 300 + 130 * Math.min(1, t / 0.12);
+    p1 = (p1 + f / sr) % 1; p2 = (p2 + f * 1.007 / sr) % 1;
+    const saw = (p1 * 2 - 1) + (p2 * 2 - 1), pulse = (p1 < 0.3 ? 1 : -1);
+    const env = Math.min(1, t / 0.03) * (t > dur - 0.12 ? (dur - t) / 0.12 : 1);
+    raw[i] = (saw * 0.6 + pulse * 0.5) * env * (0.75 + 0.25 * Math.sin(2 * Math.PI * 31 * t));
+  }
+  const fA = svf(raw, () => 750, 3, 1, sr), fB = svf(raw, () => 1350, 4, 1, sr), body = svf(raw, () => 2600, 0.7, 0, sr);
+  for (let i = 0; i < n; i++) { const v = Math.tanh((fA[i] * 1.4 + fB[i] * 1.0 + body[i] * 0.35) * 2.2) * 0.85; L[i] = v; R[i] = v; }
+  return [L, R];
+}
+// build the bank a buffer at a time, between frames, so starting the audio never stalls the game
+function buildBank() {
+  if (!actx || bankQ) return;
+  const sr = actx.sampleRate;
+  const jobs = [
+    ['shot', () => renderShot(11, sr)], ['shot', () => renderShot(12, sr)], ['shot', () => renderShot(13, sr)],
+    ['impact', () => renderImpact(21, sr)], ['impact', () => renderImpact(22, sr)], ['impact', () => renderImpact(23, sr)], ['impact', () => renderImpact(24, sr)],
+    ['blastS', () => renderBlast(0.3, 1.0, 31, sr)], ['blastS', () => renderBlast(0.36, 1.1, 32, sr)], ['blastS', () => renderBlast(0.32, 1.0, 33, sr)],
+    ['klaxon', () => renderKlaxon(sr)],
+    ['blastM', () => renderBlast(0.62, 1.9, 41, sr)], ['blastM', () => renderBlast(0.68, 2.0, 42, sr)],
+    ['blastL', () => renderBlast(1, 3.4, 51, sr)], ['blastL', () => renderBlast(0.95, 3.2, 52, sr)],
+  ];
+  bankQ = jobs;
+  const step = () => {
+    const j = bankQ.shift(); if (!j) return;
+    try {
+      const [l, r] = j[1](), b = actx.createBuffer(2, l.length, sr);
+      b.getChannelData(0).set(l); b.getChannelData(1).set(r);
+      (BANK[j[0]] = BANK[j[0]] || []).push(b);
+    } catch (e) {}
+    setTimeout(step, 0);
+  };
+  setTimeout(step, 0);
+}
+// play one of a bank's variations: vol, o.rate (speed/pitch), o.pan (-1..1), o.verb, o.delay, o.lp (Hz); false if not ready
+function bank(name, vol, o) {
+  const list = BANK[name]; if (!actx || muted || !sfxBus || !list || !list.length) return false;
+  o = o || {};
+  const at = actx.currentTime + (o.delay || 0), src = actx.createBufferSource();
+  src.buffer = list[Math.floor(Math.random() * list.length)];
+  src.playbackRate.value = (o.rate || 1) * (1 + (Math.random() * 2 - 1) * (o.vary === undefined ? 0.06 : o.vary));
+  const g = actx.createGain(); g.gain.value = vol;
+  let head = src;
+  if (o.lp) { const f = actx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = o.lp; head.connect(f); head = f; }
+  head.connect(g); let tail = g;
+  if (o.pan && actx.createStereoPanner) { const p = actx.createStereoPanner(); p.pan.value = clamp(o.pan, -1, 1); g.connect(p); tail = p; }
+  tail.connect(sfxBus);
+  if (o.verb && verbSend) { const s = actx.createGain(); s.gain.value = o.verb; tail.connect(s); s.connect(verbSend); }
+  src.start(at);
+  return true;
+}
+const panX = (x) => x === undefined ? 0 : clamp((x - W / 2) / (W / 2), -1, 1) * 0.6;
 // == 03b-voice.js ==
 // ---------- the announcer: a female voice calls out the big moments ----------
 // Uses the browser's own speech voices (no files to download). Picks a female English voice where the system
@@ -699,7 +873,7 @@ function setVoice(on) { voiceOn = on; try { localStorage.setItem('graft.voice', 
 const VOICE_LINES = {
   'OVERGROWTH': ['Overgrowth!', 5], 'FULL GRAFT': ['Full graft.', 4], 'EXTRA SHIP': ['Extra ship.', 3],
   'WARNING': ['Warning.', 4], 'GATE DOWN': ['Gate down.', 4], 'PHASE 2': ['Phase two.', 4], 'PHASE 3': ['Phase three.', 4],
-  'STAGE 1': ['Stage one. First light.', 3], 'THORNS': ['Thorns.', 3], 'HEAT CRITICAL': ['Heat critical.', 2], 'HEAT HIGH': ['Heat high.', 1],
+  'STAGE 1': ['Stage one. First light.', 3], 'THORNS': ['Thorns.', 3], 'HEAT CRITICAL': ['Heat critical.', 2], 'LAST SHIP': ['Last ship.', 2], 'HEAT HIGH': ['Heat high.', 1],
 };
 const CHAIN_WORDS = ['', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'max'];
 function voiceFor(text) { const v = VOICE_LINES[text]; if (v) say(v[0], v[1]); }
@@ -1167,22 +1341,40 @@ function spark(x, y, n, color, v) {
 function explode(x, y, s, hue) {
   s = s || 1;
   if (s >= 1.2) wave(x, y, Math.min(1.5, s * 0.4), 0.35 + s * 0.08);
-  const n = Math.min(36, Math.round(14 * s));
-  for (let i = 0; i < n; i++) {
-    const a = rand(0, TAU), v = rand(40, 240) * s;
-    parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: rand(0.25, 0.7), max: 0.7, size: rand(1.5, 3.2) * Math.sqrt(s), kind: 'spark', color: hue || ['#d8ff9a', '#ffcf7a', '#7fe0b0', '#ff9cc8'][Math.floor(Math.random() * 4)] });
+  const rs = Math.sqrt(s);
+  // a white-hot flash, then a fireball of puffs that burn white -> yellow -> orange -> red -> soot
+  parts.push({ x, y, vx: 0, vy: 0, life: 0.1 + 0.03 * s, max: 0.1 + 0.03 * s, size: 9 * s, kind: 'flash' });
+  const nf = Math.min(30, Math.round(6 + 7 * s));
+  for (let i = 0; i < nf; i++) {
+    const a = rand(0, TAU), d = rand(0, 7) * s, v = rand(15, 85) * rs, L = rand(0.4, 0.75) * (0.8 + 0.25 * s);
+    parts.push({ x: x + Math.cos(a) * d, y: y + Math.sin(a) * d, vx: Math.cos(a) * v, vy: Math.sin(a) * v + 5, life: L, max: L, size: rand(3.5, 7) * rs, kind: 'fire', wait: i > nf * 0.6 ? rand(0, 0.12 * s) : 0 });
   }
-  for (let i = 0; i < Math.round(4 * s); i++) { const a = rand(0, TAU), v = rand(10, 60) * s; parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v + 30, life: rand(0.5, 1), max: 1, size: rand(5, 12) * s, kind: 'smoke' }); }
-  parts.push({ x, y, vx: 0, vy: 0, life: 0.35, max: 0.35, size: 24 * s, kind: 'ring' });
-  for (let i = 0; i < Math.round(5 * s); i++) { const a = rand(0, TAU), v = rand(30, 110) * s; parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: rand(0.5, 0.9), max: 0.9, size: rand(2, 4) * Math.sqrt(s), kind: 'goo' }); }
-  if (parts.length > 700) parts.splice(0, parts.length - 700);
-  sfx.boom(s > 1.6);
+  // torn chunks of hull flung out, some still burning and trailing smoke
+  for (let i = 0; i < Math.round(3 + 4 * s); i++) {
+    const a = rand(0, TAU), v = rand(70, 230) * rs, L = rand(0.5, 1.1);
+    parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: L, max: L, size: rand(1.2, 2.6) * rs, kind: 'debris', burn: Math.random() < 0.65, color: ['#3a2b3f', '#5a4560', '#241a2a', '#6c768c'][Math.floor(Math.random() * 4)] });
+  }
+  // embers and sparks
+  const n = Math.min(30, Math.round(10 * s));
+  for (let i = 0; i < n; i++) {
+    const a = rand(0, TAU), v = rand(60, 260) * s;
+    parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: rand(0.25, 0.7), max: 0.7, size: rand(1.2, 2.6) * rs, kind: 'spark', color: hue || ['#fff4c0', '#ffcf5a', '#ff8a2a', '#ffb0d0'][Math.floor(Math.random() * 4)] });
+  }
+  // smoke that hangs for a moment as the wreck burns out, drifting back down the screen
+  for (let i = 0; i < Math.round(4 + 4 * s); i++) {
+    const a = rand(0, TAU), d = rand(0, 9) * s, v = rand(5, 35) * rs, L = rand(1.1, 2.0) * (0.85 + 0.2 * s);
+    parts.push({ x: x + Math.cos(a) * d, y: y + Math.sin(a) * d, vx: Math.cos(a) * v, vy: Math.sin(a) * v + 18, life: L, max: L, size: rand(4, 8) * Math.pow(s, 0.7), kind: 'smoke', wait: rand(0.08, 0.3) });
+  }
+  parts.push({ x, y, vx: 0, vy: 0, life: 0.3, max: 0.3, size: 22 * s, kind: 'ring' });
+  for (let i = 0; i < Math.round(2.5 * s); i++) { const a = rand(0, TAU), v = rand(30, 110) * s; parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: rand(0.5, 0.9), max: 0.9, size: rand(2, 3.5) * rs, kind: 'goo' }); }
+  if (parts.length > 1200) parts.splice(0, parts.length - 1200);
+  sfx.boom(s > 1.6, x);
   impact(s > 1.6 ? 'blast' : 'kill', s > 1.6 ? Math.min(1.3, s / 2) : Math.min(1.2, s));
 }
 function popup(x, y, txt, color) { parts.push({ x: clamp(x, 40, W - 40), y, vx: 0, vy: -32, life: 1, max: 1, kind: 'text', txt, color: color || '#e6f2ea' }); }
 function bigBlast(x, y, spread, count) {
   for (let i = 0; i < count; i++) later(i * 0.1, () => explode(x + rand(-spread, spread), y + rand(-spread, spread), rand(1.2, 2)));
-  later(count * 0.1, () => { explode(x, y, 3); sfx.bossDeath(); impact('boss'); });
+  later(count * 0.1, () => { explode(x, y, 3); sfx.bossDeath(x); impact('boss'); });
 }
 function cancelBullets() {
   let n = 0;
@@ -1460,7 +1652,7 @@ function damage(e, d, mult) {
   if (e.invuln || e.dead) return false;
   e.hp -= d; e.flashT = 0.07;
   if (e.hp <= 0) { if (e.onZero && e.onZero(e)) return true; kill(e, mult || 1); }
-  else sfx.hit();
+  else sfx.hit(e.x);
   return true;
 }
 function kill(e, mult) {
@@ -1491,7 +1683,7 @@ const heatExtra = (n) => Math.round(n * 0.5 * heat);
 function heatAdd(d) {
   heat = clamp(heat + d, 0, heatCap());
   const step = Math.floor(heat * 4 + 1e-6);
-  if (step > heatStep && state === 'play') showToast(['', 'HEAT RISING', 'HEAT HIGH', 'HEAT CRITICAL', 'HEAT CRITICAL'][step], ['', '#ffcf7a', '#ff9a4a', '#ff5d6c', '#ff5d6c'][step]);
+  if (step > heatStep && state === 'play') { showToast(['', 'HEAT RISING', 'HEAT HIGH', 'HEAT CRITICAL', 'HEAT CRITICAL'][step], ['', '#ffcf7a', '#ff9a4a', '#ff5d6c', '#ff5d6c'][step]); if (step >= 3) sfx.danger(); }
   heatStep = step;
 }
 function heatTick(dt) { if (state === 'play' && player.alive && !launch && !bossRef) heatAdd(dt * 0.002); }
@@ -1833,12 +2025,12 @@ function rumble(strong, weak, ms) {
 // One place for how hard each kind of moment hits: a freeze of the action (hit-stop), screen shake, a flash,
 // the controller's rumble. The sounds are played by the code that calls it.
 const IMPACT = {
-  kill:   { stop: 0.016, shake: 0.12,  flash: 0,    rs: 0.25, rw: 0.45, ms: 90 },
-  big:    { stop: 0.06, shake: 0.32, flash: 0.06, rs: 0.6,  rw: 0.7,  ms: 260 },
-  blast:  { stop: 0.03, shake: 0.4,  flash: 0.08, rs: 0.8,  rw: 0.6,  ms: 300 },
-  boss:   { stop: 0.3,  shake: 0.9,  flash: 0.45, rs: 1,    rw: 1,    ms: 1400 },
-  player: { stop: 0.18, shake: 0.7,  flash: 0.3,  rs: 1,    rw: 0.8,  ms: 700 },
-  crack:  { stop: 0,    shake: 0.06, flash: 0,    rs: 0.35, rw: 0.2,  ms: 110 },
+  kill:   { stop: 0.02, shake: 0.22,  flash: 0,    rs: 0.3,  rw: 0.5,  ms: 110 },
+  big:    { stop: 0.07, shake: 0.55, flash: 0.08, rs: 0.7,  rw: 0.8,  ms: 320 },
+  blast:  { stop: 0.04, shake: 0.65,  flash: 0.1,  rs: 0.85, rw: 0.7,  ms: 360 },
+  boss:   { stop: 0.32, shake: 1.35, flash: 0.5,  rs: 1,    rw: 1,    ms: 1600 },
+  player: { stop: 0.2,  shake: 1.05,  flash: 0.35, rs: 1,    rw: 0.9,  ms: 800 },
+  crack:  { stop: 0,    shake: 0.1,  flash: 0,    rs: 0.35, rw: 0.2,  ms: 110 },
   graft:  { stop: 0,    shake: 0,    flash: 0,    rs: 0,    rw: 0.18, ms: 35 },
 };
 function impact(kind, k) {
@@ -2046,7 +2238,8 @@ function playerHit() {
   if (chain > 0) { popup(p.x, p.y - 30, 'CHAIN LOST', '#ff8f8f'); say('Chain lost.', 3); }
   chain = 0; relHeld = false; streak = 0; streakT = 0;
   clearShell(true);
-  explode(p.x, p.y, 1.8, '#e6fff4'); sfx.die(); impact('player');
+  explode(p.x, p.y, 1.8, '#e6fff4'); sfx.die(p.x); impact('player');
+  if (lives === 1) later(1.7, () => { if (state === 'play') { showToast('LAST SHIP', '#ff5d6c'); sfx.danger(); } });
 }
 function bumpStreak() {
   streak++; streakT = STREAK_TIME;
@@ -2091,11 +2284,20 @@ function updateEnemyBullets(dt) {
   if (eBullets.length > 900) eBullets.splice(0, eBullets.length - 900);
 }
 function updateParts(dt) {
+  const add = [];
   for (const q of parts) {
+    if (q.wait > 0) { q.wait -= dt; continue; }
     q.life -= dt; q.x += q.vx * dt; q.y += q.vy * dt;
-    if (q.kind !== 'text' && q.kind !== 'wave') { q.vx *= 0.95; q.vy *= 0.95; }
+    if (q.kind === 'smoke') { q.vx *= 0.97; q.vy = q.vy * 0.97 + 1.2; q.x += Math.sin(q.life * 3 + q.size) * 6 * dt; }
+    else if (q.kind === 'fire') { q.vx *= 0.9; q.vy = q.vy * 0.9 + 0.6; }
+    else if (q.kind === 'debris') {
+      q.vx *= 0.975; q.vy *= 0.975;
+      if (q.burn && q.life > q.max * 0.3 && Math.random() < 0.3) add.push({ x: q.x, y: q.y, vx: rand(-8, 8), vy: rand(8, 20), life: rand(0.25, 0.45), max: 0.45, size: q.size * rand(0.7, 1.2), kind: 'smoke' });
+    }
+    else if (q.kind !== 'text' && q.kind !== 'wave') { q.vx *= 0.95; q.vy *= 0.95; }
   }
   parts = parts.filter(q => q.life > 0);
+  if (add.length && parts.length < 1200) for (const q of add) parts.push(q);
 }
 
 // == 16-background.js ==
@@ -3241,10 +3443,36 @@ function drawEBullets() {
     ctx.restore();
   }
 }
+// explosion colours: a fireball puff's age 0..1 picks how hot it still is
+const FIRE = ['#fffbe8', '#ffe48a', '#ffa040', '#e8521e', '#8a2416', '#3a2224'];
+const FIRE_AT = [0.1, 0.24, 0.42, 0.6, 0.78, 1.01];
+function fireCol(a, hot) { let i = 0; while (a > FIRE_AT[i]) i++; return FIRE[Math.max(0, i - (hot || 0))]; }
+// smoke, debris and fireballs, shared by both drawing modes; disc(x, y, r) draws a filled circle
+function drawBlasts(disc, dot) {
+  for (const q of parts) if (q.kind === 'smoke' && !(q.wait > 0)) {
+    const a = 1 - q.life / q.max, r = q.size * (0.9 + 1.3 * Math.sqrt(a)), al = Math.min(1, a * 6) * (1 - a);
+    ctx.globalAlpha = 0.55 * al; ctx.fillStyle = '#2e2a34'; disc(q.x, q.y, r);
+    ctx.globalAlpha = 0.4 * al; ctx.fillStyle = '#4c4652'; disc(q.x - r * 0.25, q.y - r * 0.3, r * 0.6);
+  }
+  for (const q of parts) if (q.kind === 'debris') {
+    const k = q.life / q.max; ctx.globalAlpha = Math.min(1, k * 3); ctx.fillStyle = q.color; dot(q.x, q.y, q.size);
+    if (q.burn && k > 0.35) { ctx.fillStyle = k > 0.7 ? '#ffe48a' : '#ff8a2a'; dot(q.x, q.y, Math.max(0.5, q.size * 0.5)); }
+  }
+  for (const q of parts) if (q.kind === 'fire' && !(q.wait > 0)) {
+    const a = 1 - q.life / q.max, r = q.size * (0.55 + 0.9 * Math.sqrt(a));
+    ctx.globalAlpha = a > 0.78 ? (1 - a) / 0.22 : 1;
+    ctx.fillStyle = fireCol(a); disc(q.x, q.y, r);
+    if (a < 0.62) { ctx.fillStyle = fireCol(a, 1); disc(q.x - r * 0.22, q.y - r * 0.25, r * 0.55); }
+  }
+  ctx.globalCompositeOperation = 'lighter';
+  for (const q of parts) if (q.kind === 'fire' && !(q.wait > 0)) { const a = 1 - q.life / q.max; if (a < 0.35) { ctx.globalAlpha = 0.35 * (1 - a / 0.35); ctx.fillStyle = '#ff9a40'; disc(q.x, q.y, q.size * 1.7); } }
+  for (const q of parts) if (q.kind === 'flash') { const a = 1 - q.life / q.max; ctx.globalAlpha = 1 - a; ctx.fillStyle = '#fff6dc'; disc(q.x, q.y, q.size * (0.5 + 0.9 * a)); }
+  ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
+}
 function drawParts() {
   if (PIX) return drawPartsPix();
   for (const q of parts) if (q.kind === 'goo') { const k = q.life / q.max; q.vy += 3; ctx.fillStyle = 'rgba(120,220,160,' + (0.7 * k).toFixed(2) + ')'; ctx.beginPath(); ctx.ellipse(q.x, q.y, q.size * 0.7, q.size, Math.atan2(q.vy, q.vx) + Math.PI / 2, 0, TAU); ctx.fill(); }
-  for (const q of parts) if (q.kind === 'smoke') { const k = q.life / q.max; ctx.fillStyle = 'rgba(24,44,34,' + (0.45 * k).toFixed(2) + ')'; ctx.beginPath(); ctx.arc(q.x, q.y, q.size * (1.6 - k * 0.6), 0, TAU); ctx.fill(); }
+  drawBlasts((x, y, r) => { ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill(); }, (x, y, z) => ctx.fillRect(x - z / 2, y - z / 2, z, z));
   ctx.globalCompositeOperation = 'lighter';
   for (const q of parts) {
     const k = q.life / q.max;
@@ -3261,7 +3489,7 @@ function drawParts() {
 // pixel mode: the same particles on the pixel grid, with stepped fades
 function drawPartsPix() {
   for (const q of parts) if (q.kind === 'goo') { const k = q.life / q.max; q.vy += 3; ctx.fillStyle = '#78dca0'; ctx.globalAlpha = 0.7 * k; pxDisc(q.x, q.y, q.size * 0.85); }
-  for (const q of parts) if (q.kind === 'smoke') { const k = q.life / q.max; ctx.fillStyle = '#182c22'; ctx.globalAlpha = 0.45 * k; pxDisc(q.x, q.y, q.size * (1.6 - k * 0.6)); }
+  drawBlasts((x, y, r) => pxDisc(x, y, r), (x, y, z) => { z = Math.max(1, Math.round(z * PXS)) / PXS; ctx.fillRect(Math.round((x - z / 2) * PXS) / PXS, Math.round((y - z / 2) * PXS) / PXS, z, z); });
   ctx.globalAlpha = 1;
   ctx.globalCompositeOperation = 'lighter';
   for (const q of parts) {
@@ -3399,6 +3627,19 @@ function drawEnemy(e) {
   if (kx || ky) { ctx.save(); ctx.translate(kx, ky); e.draw(e); FL = false; drawCracks(e); ctx.restore(); }
   else { e.draw(e); FL = false; drawCracks(e); }
 }
+// danger: the screen's edges pulse red while a boss warning sounds, and throb on heat critical or your last ship
+function drawDanger() {
+  let a = 0;
+  if (banner && banner.text === 'WARNING' && banner.t < banner.dur) a = 0.55 * (0.5 + 0.5 * Math.sin(banner.t * TAU * 1.05 - 1.2));
+  else if (state === 'play' && player.alive && (heatStep >= 3 || lives === 1)) a = 0.16 * Math.max(0, Math.sin(t * TAU * 0.9));
+  if (a <= 0.01 || RM) return;
+  const bands = PIX ? 6 : 10;
+  for (let i = 0; i < bands; i++) {
+    const w = 4 + i * 4; ctx.fillStyle = 'rgba(255,40,56,' + (a * (1 - i / bands) * 0.5).toFixed(3) + ')';
+    ctx.fillRect(-20, -20, W + 40, w + 20); ctx.fillRect(-20, H - w, W + 40, w + 20);
+    ctx.fillRect(-20, -20, w + 20, H + 40); ctx.fillRect(W - w, -20, w + 20, H + 40);
+  }
+}
 function render() {
   ctx.setTransform(sx, 0, 0, sy, 0, 0);
   if (PIX) ctx.imageSmoothingEnabled = false;
@@ -3419,6 +3660,7 @@ function render() {
     drawEBullets();
     drawCore();
   } else drawParts();
+  drawDanger();
   const fa = flash * (RM ? 0.5 : 1);
   if (fa > 0) { ctx.fillStyle = 'rgba(255,245,225,' + Math.min(0.6, fa * 2).toFixed(2) + ')'; ctx.fillRect(-20, -20, W + 40, H + 40); }
   ctx.setTransform(sx, 0, 0, sy, 0, 0);

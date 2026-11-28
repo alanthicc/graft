@@ -121,6 +121,19 @@ function drawEnemy(e) {
   if (kx || ky) { ctx.save(); ctx.translate(kx, ky); e.draw(e); FL = false; drawCracks(e); ctx.restore(); }
   else { e.draw(e); FL = false; drawCracks(e); }
 }
+// danger: the screen's edges pulse red while a boss warning sounds, and throb on heat critical or your last ship
+function drawDanger() {
+  let a = 0;
+  if (banner && banner.text === 'WARNING' && banner.t < banner.dur) a = 0.55 * (0.5 + 0.5 * Math.sin(banner.t * TAU * 1.05 - 1.2));
+  else if (state === 'play' && player.alive && (heatStep >= 3 || lives === 1)) a = 0.16 * Math.max(0, Math.sin(t * TAU * 0.9));
+  if (a <= 0.01 || RM) return;
+  const bands = PIX ? 6 : 10;
+  for (let i = 0; i < bands; i++) {
+    const w = 4 + i * 4; ctx.fillStyle = 'rgba(255,40,56,' + (a * (1 - i / bands) * 0.5).toFixed(3) + ')';
+    ctx.fillRect(-20, -20, W + 40, w + 20); ctx.fillRect(-20, H - w, W + 40, w + 20);
+    ctx.fillRect(-20, -20, w + 20, H + 40); ctx.fillRect(W - w, -20, w + 20, H + 40);
+  }
+}
 function render() {
   ctx.setTransform(sx, 0, 0, sy, 0, 0);
   if (PIX) ctx.imageSmoothingEnabled = false;
@@ -141,6 +154,7 @@ function render() {
     drawEBullets();
     drawCore();
   } else drawParts();
+  drawDanger();
   const fa = flash * (RM ? 0.5 : 1);
   if (fa > 0) { ctx.fillStyle = 'rgba(255,245,225,' + Math.min(0.6, fa * 2).toFixed(2) + ')'; ctx.fillRect(-20, -20, W + 40, H + 40); }
   ctx.setTransform(sx, 0, 0, sy, 0, 0);

@@ -20,22 +20,40 @@ function spark(x, y, n, color, v) {
 function explode(x, y, s, hue) {
   s = s || 1;
   if (s >= 1.2) wave(x, y, Math.min(1.5, s * 0.4), 0.35 + s * 0.08);
-  const n = Math.min(36, Math.round(14 * s));
-  for (let i = 0; i < n; i++) {
-    const a = rand(0, TAU), v = rand(40, 240) * s;
-    parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: rand(0.25, 0.7), max: 0.7, size: rand(1.5, 3.2) * Math.sqrt(s), kind: 'spark', color: hue || ['#d8ff9a', '#ffcf7a', '#7fe0b0', '#ff9cc8'][Math.floor(Math.random() * 4)] });
+  const rs = Math.sqrt(s);
+  // a white-hot flash, then a fireball of puffs that burn white -> yellow -> orange -> red -> soot
+  parts.push({ x, y, vx: 0, vy: 0, life: 0.1 + 0.03 * s, max: 0.1 + 0.03 * s, size: 9 * s, kind: 'flash' });
+  const nf = Math.min(30, Math.round(6 + 7 * s));
+  for (let i = 0; i < nf; i++) {
+    const a = rand(0, TAU), d = rand(0, 7) * s, v = rand(15, 85) * rs, L = rand(0.4, 0.75) * (0.8 + 0.25 * s);
+    parts.push({ x: x + Math.cos(a) * d, y: y + Math.sin(a) * d, vx: Math.cos(a) * v, vy: Math.sin(a) * v + 5, life: L, max: L, size: rand(3.5, 7) * rs, kind: 'fire', wait: i > nf * 0.6 ? rand(0, 0.12 * s) : 0 });
   }
-  for (let i = 0; i < Math.round(4 * s); i++) { const a = rand(0, TAU), v = rand(10, 60) * s; parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v + 30, life: rand(0.5, 1), max: 1, size: rand(5, 12) * s, kind: 'smoke' }); }
-  parts.push({ x, y, vx: 0, vy: 0, life: 0.35, max: 0.35, size: 24 * s, kind: 'ring' });
-  for (let i = 0; i < Math.round(5 * s); i++) { const a = rand(0, TAU), v = rand(30, 110) * s; parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: rand(0.5, 0.9), max: 0.9, size: rand(2, 4) * Math.sqrt(s), kind: 'goo' }); }
-  if (parts.length > 700) parts.splice(0, parts.length - 700);
-  sfx.boom(s > 1.6);
+  // torn chunks of hull flung out, some still burning and trailing smoke
+  for (let i = 0; i < Math.round(3 + 4 * s); i++) {
+    const a = rand(0, TAU), v = rand(70, 230) * rs, L = rand(0.5, 1.1);
+    parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: L, max: L, size: rand(1.2, 2.6) * rs, kind: 'debris', burn: Math.random() < 0.65, color: ['#3a2b3f', '#5a4560', '#241a2a', '#6c768c'][Math.floor(Math.random() * 4)] });
+  }
+  // embers and sparks
+  const n = Math.min(30, Math.round(10 * s));
+  for (let i = 0; i < n; i++) {
+    const a = rand(0, TAU), v = rand(60, 260) * s;
+    parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: rand(0.25, 0.7), max: 0.7, size: rand(1.2, 2.6) * rs, kind: 'spark', color: hue || ['#fff4c0', '#ffcf5a', '#ff8a2a', '#ffb0d0'][Math.floor(Math.random() * 4)] });
+  }
+  // smoke that hangs for a moment as the wreck burns out, drifting back down the screen
+  for (let i = 0; i < Math.round(4 + 4 * s); i++) {
+    const a = rand(0, TAU), d = rand(0, 9) * s, v = rand(5, 35) * rs, L = rand(1.1, 2.0) * (0.85 + 0.2 * s);
+    parts.push({ x: x + Math.cos(a) * d, y: y + Math.sin(a) * d, vx: Math.cos(a) * v, vy: Math.sin(a) * v + 18, life: L, max: L, size: rand(4, 8) * Math.pow(s, 0.7), kind: 'smoke', wait: rand(0.08, 0.3) });
+  }
+  parts.push({ x, y, vx: 0, vy: 0, life: 0.3, max: 0.3, size: 22 * s, kind: 'ring' });
+  for (let i = 0; i < Math.round(2.5 * s); i++) { const a = rand(0, TAU), v = rand(30, 110) * s; parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: rand(0.5, 0.9), max: 0.9, size: rand(2, 3.5) * rs, kind: 'goo' }); }
+  if (parts.length > 1200) parts.splice(0, parts.length - 1200);
+  sfx.boom(s > 1.6, x);
   impact(s > 1.6 ? 'blast' : 'kill', s > 1.6 ? Math.min(1.3, s / 2) : Math.min(1.2, s));
 }
 function popup(x, y, txt, color) { parts.push({ x: clamp(x, 40, W - 40), y, vx: 0, vy: -32, life: 1, max: 1, kind: 'text', txt, color: color || '#e6f2ea' }); }
 function bigBlast(x, y, spread, count) {
   for (let i = 0; i < count; i++) later(i * 0.1, () => explode(x + rand(-spread, spread), y + rand(-spread, spread), rand(1.2, 2)));
-  later(count * 0.1, () => { explode(x, y, 3); sfx.bossDeath(); impact('boss'); });
+  later(count * 0.1, () => { explode(x, y, 3); sfx.bossDeath(x); impact('boss'); });
 }
 function cancelBullets() {
   let n = 0;

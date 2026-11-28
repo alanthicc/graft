@@ -22,12 +22,12 @@ function rumble(strong, weak, ms) {
 // One place for how hard each kind of moment hits: a freeze of the action (hit-stop), screen shake, a flash,
 // the controller's rumble. The sounds are played by the code that calls it.
 const IMPACT = {
-  kill:   { stop: 0.016, shake: 0.12,  flash: 0,    rs: 0.25, rw: 0.45, ms: 90 },
-  big:    { stop: 0.06, shake: 0.32, flash: 0.06, rs: 0.6,  rw: 0.7,  ms: 260 },
-  blast:  { stop: 0.03, shake: 0.4,  flash: 0.08, rs: 0.8,  rw: 0.6,  ms: 300 },
-  boss:   { stop: 0.3,  shake: 0.9,  flash: 0.45, rs: 1,    rw: 1,    ms: 1400 },
-  player: { stop: 0.18, shake: 0.7,  flash: 0.3,  rs: 1,    rw: 0.8,  ms: 700 },
-  crack:  { stop: 0,    shake: 0.06, flash: 0,    rs: 0.35, rw: 0.2,  ms: 110 },
+  kill:   { stop: 0.02, shake: 0.22,  flash: 0,    rs: 0.3,  rw: 0.5,  ms: 110 },
+  big:    { stop: 0.07, shake: 0.55, flash: 0.08, rs: 0.7,  rw: 0.8,  ms: 320 },
+  blast:  { stop: 0.04, shake: 0.65,  flash: 0.1,  rs: 0.85, rw: 0.7,  ms: 360 },
+  boss:   { stop: 0.32, shake: 1.35, flash: 0.5,  rs: 1,    rw: 1,    ms: 1600 },
+  player: { stop: 0.2,  shake: 1.05,  flash: 0.35, rs: 1,    rw: 0.9,  ms: 800 },
+  crack:  { stop: 0,    shake: 0.1,  flash: 0,    rs: 0.35, rw: 0.2,  ms: 110 },
   graft:  { stop: 0,    shake: 0,    flash: 0,    rs: 0,    rw: 0.18, ms: 35 },
 };
 function impact(kind, k) {

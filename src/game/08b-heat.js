@@ -10,7 +10,7 @@ const heatExtra = (n) => Math.round(n * 0.5 * heat);
 function heatAdd(d) {
   heat = clamp(heat + d, 0, heatCap());
   const step = Math.floor(heat * 4 + 1e-6);
-  if (step > heatStep && state === 'play') showToast(['', 'HEAT RISING', 'HEAT HIGH', 'HEAT CRITICAL', 'HEAT CRITICAL'][step], ['', '#ffcf7a', '#ff9a4a', '#ff5d6c', '#ff5d6c'][step]);
+  if (step > heatStep && state === 'play') { showToast(['', 'HEAT RISING', 'HEAT HIGH', 'HEAT CRITICAL', 'HEAT CRITICAL'][step], ['', '#ffcf7a', '#ff9a4a', '#ff5d6c', '#ff5d6c'][step]); if (step >= 3) sfx.danger(); }
   heatStep = step;
 }
 function heatTick(dt) { if (state === 'play' && player.alive && !launch && !bossRef) heatAdd(dt * 0.002); }

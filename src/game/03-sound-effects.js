@@ -69,6 +69,7 @@ const sfx = {
   // your gun: a tight, punchy pulse with a little kick under it, short so it never smears
   shot() {
     if (!gate('shot', 100)) return;
+    if (bank('shot', 0.13, { lp: 5200, vary: 0.08 })) return;
     sn(0.04, 0.09, 'bandpass', 2600, 1300, { q: 1.8 });
     sv('square', 1500, 320, 0.045, 0.035, { lp: 3600 });
     sv('sine', 210, 90, 0.04, 0.09);
@@ -132,8 +133,9 @@ const sfx = {
   },
   // gun hitting an enemy: a chitin tick
   // gun hitting an enemy: a hard chitin crack with a little meat behind it
-  hit() {
+  hit(x) {
     if (!gate('hit', 55)) return;
+    if (bank('impact', 0.42, { pan: panX(x), vary: 0.12 })) return;
     sn(0.04, 0.16, 'bandpass', 3000, 1500, { q: 3 });
     sv('square', 340, 110, 0.05, 0.05, { dirt: true });
     sn(0.012, 0.12, 'highpass', 5000, 0);
@@ -143,9 +145,10 @@ const sfx = {
   // explosions. Small (a drone, a sower): a cracking transient, an overdriven body that closes down, a hard
   // sub kick and debris. Big (a husk, a boss part): the same with a long brown-noise rumble, a second blast,
   // metal debris ringing out, and the music pulled down for a second so it lands.
-  boom(big) {
+  boom(big, x) {
     if (!big && !gate('boom', 40)) return;
-    if (big) return this.boomBig();
+    if (big) return this.boomBig(0, x);
+    if (bank('blastS', 0.95, { pan: panX(x), verb: 0.35, vary: 0.1 })) { sv('sine', 120, 40, 0.22, 0.45, { dirt: true }); duck(0.6, 0.05, 0.35); return; }
     sn(0.03, 0.55, 'highpass', 2200, 0);
     sv('square', 1900, 80, 0.07, 0.16, { dirt: true });
     sn(0.5, 0.6, 'lowpass', 5200, 170, { dirt: true, verb: 0.4 });
@@ -154,9 +157,14 @@ const sfx = {
     crackle(6, 0.25, 0.14, 0.03);
     duck(0.65, 0.04, 0.3);
   },
-  boomBig(d0) {
+  boomBig(d0, x) {
     d0 = d0 || 0;
     if (!d0 && !gate('boomBig', 70)) return;
+    if (bank('blastM', 1.0, { pan: panX(x), verb: 0.6, delay: d0, vary: 0.08 })) {
+      sv('sine', 90, 28, 0.9, 0.7, { dirt: true, delay: d0 });
+      if (!d0) duck(0.3, 0.25, 1.1);
+      return;
+    }
     const D = (o) => Object.assign(o || {}, { delay: ((o && o.delay) || 0) + d0 });
     sn(0.035, 0.7, 'highpass', 1800, 0, D());
     sv('square', 2200, 60, 0.1, 0.2, D({ dirt: true }));
@@ -170,10 +178,10 @@ const sfx = {
     if (!d0) duck(0.3, 0.25, 1.1);
   },
   // a boss's last blast: two huge detonations, a long collapse and a low metal groan
-  bossDeath() {
+  bossDeath(x) {
     if (!actx || muted) return;
-    this.boomBig();
-    this.boomBig(0.18);
+    if (bank('blastL', 1.1, { pan: panX(x) * 0.5, verb: 1, vary: 0.04 })) { bank('blastM', 0.8, { delay: 0.22, pan: -panX(x) * 0.5, verb: 0.8, rate: 0.8 }); bank('blastL', 0.7, { delay: 0.6, rate: 0.7, verb: 1 }); }
+    else { this.boomBig(); this.boomBig(0.18); }
     sn(3.2, 0.7, 'lowpass', 700, 50, { brown: true, attack: 0.05, delay: 0.1 });
     sv('sawtooth', 110, 36, 2.6, 0.18, { lp: 900, lp1: 120, q: 4, verb: 1, delay: 0.2 });
     sv('sawtooth', 111.5, 36.4, 2.6, 0.14, { lp: 900, lp1: 120, q: 4, verb: 1, delay: 0.2 });
@@ -187,21 +195,35 @@ const sfx = {
     sn(1.5, 0.14, 'bandpass', 3200, 420, { q: 0.8, verb: 0.6 }); sv('sawtooth', 1200, 300, 1.2, 0.02, { lp: 2400, verb: 0.5 }); crackle(8, 0.35, 0.06);
   },
   // losing your ship: a big blast, a shrieking wilt down through the range, and a hollow sub hit
-  die() {
-    lastSfx.boomBig = 0; this.boomBig();
+  die(x) {
+    lastSfx.boomBig = 0;
+    if (!bank('blastL', 1.1, { pan: panX(x), verb: 0.9, rate: 1.15, vary: 0.03 })) this.boomBig();
     sv('sawtooth', 620, 40, 1.5, 0.16, { lp: 3000, lp1: 140, q: 7, verb: 0.9 });
     sv('sawtooth', 628, 41, 1.5, 0.11, { lp: 3000, lp1: 140, q: 7 });
     sv('sine', 55, 30, 1.4, 0.6, { delay: 0.12 });
     duck(0.15, 0.6, 1.8);
   },
   // warning: an organic two-tone siren through a resonant filter
-  alarm() { for (let i = 0; i < 3; i++) { sv('sawtooth', 600, 620, 0.24, 0.07, { delay: i * 0.5, lp: 2600, q: 8, verb: 0.6 }); sv('sawtooth', 405, 415, 0.24, 0.07, { delay: i * 0.5 + 0.25, lp: 1800, q: 8, verb: 0.6 }); } },
+  // a boss is coming: three klaxon blasts over a low, swelling danger drone
+  alarm() {
+    if ((BANK.klaxon || []).length) {
+      for (let i = 0; i < 3; i++) bank('klaxon', 0.55, { delay: i * 0.95, verb: 0.9, vary: 0 });
+      sv('sawtooth', 55, 52, 3, 0.09, { lp: 220, lp1: 600, q: 6, attack: 1.2, verb: 0.6 });
+      sv('sawtooth', 55.6, 52.4, 3, 0.07, { lp: 220, lp1: 600, q: 6, attack: 1.2 });
+      sn(2.8, 0.06, 'bandpass', 200, 1400, { q: 3, attack: 2 });
+      duck(0.45, 2.4, 0.8);
+      return;
+    }
+    for (let i = 0; i < 3; i++) { sv('sawtooth', 600, 620, 0.24, 0.07, { delay: i * 0.5, lp: 2600, q: 8, verb: 0.6 }); sv('sawtooth', 405, 415, 0.24, 0.07, { delay: i * 0.5 + 0.25, lp: 1800, q: 8, verb: 0.6 }); }
+  },
+  // something's wrong with your ship (heat critical, last ship): one short klaxon blast
+  danger() { if (!gate('danger', 1500)) return; if (!bank('klaxon', 0.35, { rate: 1.12, vary: 0, verb: 0.5 })) sv('sawtooth', 520, 540, 0.3, 0.06, { lp: 2000, q: 6 }); },
   oneup() { [71, 78, 83, 90].forEach((m, i) => { sv('triangle', midi(m), 0, 0.3, 0.07, { delay: i * 0.07, verb: 0.8 }); sv('sine', midi(m + 12), 0, 0.2, 0.025, { delay: i * 0.07 }); }); },
   // a bloom mine bursting: a pop and a spray of seeds
   bloom() { sn(0.04, 0.4, 'highpass', 900, 0); sv('sine', 140, 50, 0.2, 0.4, { dirt: true }); sv('sine', 220, 520, 0.18, 0.12, { verb: 0.5 }); crackle(6, 0.12, 0.08); },
   // an enemy firing thorns: a sharp rising zip
-  thorn() { if (!gate('thorn', 90)) return; sn(0.07, 0.07, 'highpass', 3000, 7000); sv('square', 900, 2100, 0.06, 0.02, { lp: 3000 }); },
-  chainDown() { sv('square', 420, 180, 0.3, 0.05, { lp: 1600, lp1: 300 }); sv('square', 424, 182, 0.3, 0.04, { lp: 1600, lp1: 300 }); },
+  thorn() { if (!gate('thorn', 90)) return; sn(0.09, 0.08, 'bandpass', 1800, 6500, { q: 1.2 }); sn(0.03, 0.05, 'highpass', 5000, 0); },
+  chainDown() { sv('sawtooth', 220, 70, 0.45, 0.07, { lp: 1200, lp1: 200, q: 4 }); sv('sawtooth', 223, 71, 0.45, 0.05, { lp: 1200, lp1: 200, q: 4 }); sn(0.4, 0.06, 'lowpass', 1500, 200); },
 };
 function setMuted(m) {
   muted = m; store('graft.mute', m ? '1' : '0');

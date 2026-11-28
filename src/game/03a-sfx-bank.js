@@ -1,0 +1,150 @@
+// ---------- sound bank: real-sounding effects rendered once into buffers ----------
+// Oscillator beeps can't sound like a ship tearing apart, so the heavy effects are built sample by sample when the
+// audio starts: turbulent filtered noise for the fireball, a pitched sub thump for the pressure wave, sparse
+// crackles and metal debris for the tail, and a distorted klaxon for alarms. Each effect has a few variations,
+// played at a random speed and panned to where it happened, so no two blasts sound the same.
+const BANK = {};
+let bankQ = null;
+// a seeded random so each variation is fixed but different
+function mulberry(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+// state-variable filter run over a whole array, cutoff given per sample by fc(i) (Hz); mode 0 low, 1 band, 2 high
+function svf(x, fc, q, mode, sr) {
+  const y = new Float32Array(x.length); let lo = 0, bd = 0, f = 0; const damp = 1 / (q || 0.7);
+  for (let i = 0; i < x.length; i++) {
+    if ((i & 15) === 0) f = 2 * Math.sin(Math.PI * Math.min(0.24, fc(i) / sr));
+    lo += f * bd; const hi = x[i] - lo - damp * bd; bd += f * hi;
+    y[i] = mode === 0 ? lo : mode === 1 ? bd : hi;
+  }
+  return y;
+}
+// smoothed random wobble around 1, for turbulence: rate in Hz, depth 0..1
+function wobble(n, rate, depth, rnd, sr) {
+  const y = new Float32Array(n), step = Math.max(1, Math.floor(sr / rate)); let a = rnd(), b = rnd();
+  for (let i = 0; i < n; i++) { if (i % step === 0) { a = b; b = rnd(); } const u = (i % step) / step, s = u * u * (3 - 2 * u); y[i] = 1 - depth + depth * 2 * (a + (b - a) * s); }
+  return y;
+}
+// an explosion of size k (0.3 small .. 1 huge), stereo, `dur` seconds
+function renderBlast(k, dur, seed, sr) {
+  const rnd = mulberry(seed), n = Math.floor(dur * sr), out = [new Float32Array(n), new Float32Array(n)];
+  const T = (i) => i / sr;
+  const tBody = 0.12 + 0.45 * k, tTail = 0.5 + 1.6 * k, fall = 0.04 + 0.18 * k;
+  // the pressure wave: a sub thump that drops in pitch, shared by both sides
+  const sub = new Float32Array(n); let ph = 0;
+  for (let i = 0; i < n; i++) { const t = T(i), f = 34 + (95 + 40 * (1 - k) - 34) * Math.exp(-t / (0.06 + 0.06 * k)); ph += 2 * Math.PI * f / sr; sub[i] = Math.sin(ph) * Math.exp(-t / (0.18 + 0.4 * k)) * Math.min(1, t / 0.002); }
+  // crackles: a burst of sharp grains thinning out over the tail
+  const crk = new Float32Array(n), nc = Math.floor(40 + 260 * k);
+  for (let c = 0; c < nc; c++) { const t0 = -Math.log(1 - rnd() * 0.98) * tTail * 0.35 + 0.01, i0 = Math.floor(t0 * sr), a = (0.4 + rnd()) * Math.exp(-t0 / tTail), w = 2 + Math.floor(rnd() * 10); for (let j = 0; j < w && i0 + j < n; j++) crk[i0 + j] += (rnd() * 2 - 1) * a; }
+  const crkF = svf(crk, () => 2600, 0.9, 2, sr);
+  // metal debris: a few short resonant rings landing after the blast
+  const deb = new Float32Array(n);
+  if (k > 0.45) for (let d = 0; d < Math.floor(3 + 8 * k); d++) {
+    const t0 = 0.08 + rnd() * tTail * 0.6, i0 = Math.floor(t0 * sr), f = 700 + rnd() * 2600, dec = 0.05 + rnd() * 0.18, a = 0.12 * (0.5 + rnd());
+    for (let i = i0; i < n && i < i0 + dec * 5 * sr; i++) { const t = (i - i0) / sr; deb[i] += Math.sin(2 * Math.PI * f * t + Math.sin(2 * Math.PI * f * 1.41 * t) * 1.5) * a * Math.exp(-t / dec); }
+  }
+  // secondary blasts inside a big fireball
+  const kicks = [0]; if (k > 0.55) for (let s = 0; s < Math.floor(1 + 3 * k); s++) kicks.push(0.07 + rnd() * 0.45 * k);
+  for (let ch = 0; ch < 2; ch++) {
+    const wn = new Float32Array(n); for (let i = 0; i < n; i++) wn[i] = rnd() * 2 - 1;
+    const turb = wobble(n, 18 + 30 * rnd(), 0.55, rnd, sr), turb2 = wobble(n, 70 + 60 * rnd(), 0.35, rnd, sr);
+    // the fireball roar: noise whose brightness closes down as it burns out
+    const body = svf(wn, (i) => 140 + (5200 + 2500 * (1 - k)) * Math.exp(-T(i) / fall), 0.8, 0, sr);
+    // the deep rumble: brown-ish noise from a second low filter
+    const rum = svf(wn, (i) => 90 + 160 * Math.exp(-T(i) / (tTail * 0.5)), 0.6, 0, sr);
+    const o = out[ch];
+    for (let i = 0; i < n; i++) {
+      const t = T(i); let env = 0;
+      for (const kt of kicks) { const u = t - kt; if (u >= 0) env += (kt ? 0.55 : 1) * Math.min(1, u / 0.003) * (Math.exp(-u / tBody) * 0.8 + Math.exp(-u / tTail) * 0.32); }
+      const crack = t < 0.012 ? wn[i] * (1 - t / 0.012) * 1.4 : 0;
+      o[i] = body[i] * env * turb[i] * turb2[i] * 2.2 + rum[i] * Math.min(1, t / 0.03) * Math.exp(-t / tTail) * (1.8 + 2 * k) * turb[i]
+        + crack + sub[i] * (0.9 + 0.5 * k) + crkF[i] * 0.38 + deb[i];
+    }
+  }
+  // grit, then normalise
+  const drive = 1.4 + k * 1.2; let pk = 0;
+  for (const o of out) for (let i = 0; i < n; i++) { o[i] = Math.tanh(o[i] * drive); pk = Math.max(pk, Math.abs(o[i])); }
+  const fadeN = Math.floor(0.05 * sr);
+  for (const o of out) for (let i = 0; i < n; i++) { o[i] *= 0.92 / (pk || 1); if (i > n - fadeN) o[i] *= (n - i) / fadeN; }
+  return out;
+}
+// a bullet tearing into a hull: a meaty thud, a chitin crunch and a little metal
+function renderImpact(seed, sr) {
+  const rnd = mulberry(seed), n = Math.floor(0.16 * sr), L = new Float32Array(n);
+  const wn = new Float32Array(n); for (let i = 0; i < n; i++) wn[i] = rnd() * 2 - 1;
+  const crunch = svf(wn, () => 1800 + rnd() * 1500, 1.4, 1, sr), thud = svf(wn, (i) => 900 * Math.exp(-i / sr / 0.02) + 120, 0.7, 0, sr);
+  const f0 = 150 + rnd() * 60, mf = 1500 + rnd() * 2000; let ph = 0;
+  for (let i = 0; i < n; i++) {
+    const t = i / sr; ph += 2 * Math.PI * (f0 * Math.exp(-t / 0.03) + 50) / sr;
+    L[i] = Math.tanh(crunch[i] * Math.exp(-t / 0.018) * 3 + thud[i] * Math.exp(-t / 0.035) * 3 + Math.sin(ph) * Math.exp(-t / 0.04) * 0.8 + Math.sin(2 * Math.PI * mf * t) * Math.exp(-t / 0.012) * 0.15 + (t < 0.003 ? wn[i] : 0));
+  }
+  return [L, L];
+}
+// your gun: a compressed-air chuff with a low punch and a bolt click
+function renderShot(seed, sr) {
+  const rnd = mulberry(seed), n = Math.floor(0.09 * sr), L = new Float32Array(n);
+  const wn = new Float32Array(n); for (let i = 0; i < n; i++) wn[i] = rnd() * 2 - 1;
+  const chuff = svf(wn, (i) => 3200 * Math.exp(-i / sr / 0.025) + 500, 1.1, 1, sr);
+  let ph = 0;
+  for (let i = 0; i < n; i++) {
+    const t = i / sr; ph += 2 * Math.PI * (120 * Math.exp(-t / 0.015) + 55) / sr;
+    L[i] = Math.tanh(chuff[i] * Math.exp(-t / 0.02) * 2.4 + Math.sin(ph) * Math.exp(-t / 0.025) * 0.9 + (t < 0.0015 ? wn[i] * 0.8 : 0));
+  }
+  return [L, L];
+}
+// a distorted klaxon blast: a horn that lifts in pitch, rough with tremolo, through two vocal-ish formants
+function renderKlaxon(sr) {
+  const dur = 0.85, n = Math.floor(dur * sr), L = new Float32Array(n), R = new Float32Array(n);
+  let p1 = 0, p2 = 0;
+  const raw = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    const t = i / sr, f = 300 + 130 * Math.min(1, t / 0.12);
+    p1 = (p1 + f / sr) % 1; p2 = (p2 + f * 1.007 / sr) % 1;
+    const saw = (p1 * 2 - 1) + (p2 * 2 - 1), pulse = (p1 < 0.3 ? 1 : -1);
+    const env = Math.min(1, t / 0.03) * (t > dur - 0.12 ? (dur - t) / 0.12 : 1);
+    raw[i] = (saw * 0.6 + pulse * 0.5) * env * (0.75 + 0.25 * Math.sin(2 * Math.PI * 31 * t));
+  }
+  const fA = svf(raw, () => 750, 3, 1, sr), fB = svf(raw, () => 1350, 4, 1, sr), body = svf(raw, () => 2600, 0.7, 0, sr);
+  for (let i = 0; i < n; i++) { const v = Math.tanh((fA[i] * 1.4 + fB[i] * 1.0 + body[i] * 0.35) * 2.2) * 0.85; L[i] = v; R[i] = v; }
+  return [L, R];
+}
+// build the bank a buffer at a time, between frames, so starting the audio never stalls the game
+function buildBank() {
+  if (!actx || bankQ) return;
+  const sr = actx.sampleRate;
+  const jobs = [
+    ['shot', () => renderShot(11, sr)], ['shot', () => renderShot(12, sr)], ['shot', () => renderShot(13, sr)],
+    ['impact', () => renderImpact(21, sr)], ['impact', () => renderImpact(22, sr)], ['impact', () => renderImpact(23, sr)], ['impact', () => renderImpact(24, sr)],
+    ['blastS', () => renderBlast(0.3, 1.0, 31, sr)], ['blastS', () => renderBlast(0.36, 1.1, 32, sr)], ['blastS', () => renderBlast(0.32, 1.0, 33, sr)],
+    ['klaxon', () => renderKlaxon(sr)],
+    ['blastM', () => renderBlast(0.62, 1.9, 41, sr)], ['blastM', () => renderBlast(0.68, 2.0, 42, sr)],
+    ['blastL', () => renderBlast(1, 3.4, 51, sr)], ['blastL', () => renderBlast(0.95, 3.2, 52, sr)],
+  ];
+  bankQ = jobs;
+  const step = () => {
+    const j = bankQ.shift(); if (!j) return;
+    try {
+      const [l, r] = j[1](), b = actx.createBuffer(2, l.length, sr);
+      b.getChannelData(0).set(l); b.getChannelData(1).set(r);
+      (BANK[j[0]] = BANK[j[0]] || []).push(b);
+    } catch (e) {}
+    setTimeout(step, 0);
+  };
+  setTimeout(step, 0);
+}
+// play one of a bank's variations: vol, o.rate (speed/pitch), o.pan (-1..1), o.verb, o.delay, o.lp (Hz); false if not ready
+function bank(name, vol, o) {
+  const list = BANK[name]; if (!actx || muted || !sfxBus || !list || !list.length) return false;
+  o = o || {};
+  const at = actx.currentTime + (o.delay || 0), src = actx.createBufferSource();
+  src.buffer = list[Math.floor(Math.random() * list.length)];
+  src.playbackRate.value = (o.rate || 1) * (1 + (Math.random() * 2 - 1) * (o.vary === undefined ? 0.06 : o.vary));
+  const g = actx.createGain(); g.gain.value = vol;
+  let head = src;
+  if (o.lp) { const f = actx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = o.lp; head.connect(f); head = f; }
+  head.connect(g); let tail = g;
+  if (o.pan && actx.createStereoPanner) { const p = actx.createStereoPanner(); p.pan.value = clamp(o.pan, -1, 1); g.connect(p); tail = p; }
+  tail.connect(sfxBus);
+  if (o.verb && verbSend) { const s = actx.createGain(); s.gain.value = o.verb; tail.connect(s); s.connect(verbSend); }
+  src.start(at);
+  return true;
+}
+const panX = (x) => x === undefined ? 0 : clamp((x - W / 2) / (W / 2), -1, 1) * 0.6;

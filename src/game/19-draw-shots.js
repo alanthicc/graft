@@ -60,10 +60,36 @@ function drawEBullets() {
     ctx.restore();
   }
 }
+// explosion colours: a fireball puff's age 0..1 picks how hot it still is
+const FIRE = ['#fffbe8', '#ffe48a', '#ffa040', '#e8521e', '#8a2416', '#3a2224'];
+const FIRE_AT = [0.1, 0.24, 0.42, 0.6, 0.78, 1.01];
+function fireCol(a, hot) { let i = 0; while (a > FIRE_AT[i]) i++; return FIRE[Math.max(0, i - (hot || 0))]; }
+// smoke, debris and fireballs, shared by both drawing modes; disc(x, y, r) draws a filled circle
+function drawBlasts(disc, dot) {
+  for (const q of parts) if (q.kind === 'smoke' && !(q.wait > 0)) {
+    const a = 1 - q.life / q.max, r = q.size * (0.9 + 1.3 * Math.sqrt(a)), al = Math.min(1, a * 6) * (1 - a);
+    ctx.globalAlpha = 0.55 * al; ctx.fillStyle = '#2e2a34'; disc(q.x, q.y, r);
+    ctx.globalAlpha = 0.4 * al; ctx.fillStyle = '#4c4652'; disc(q.x - r * 0.25, q.y - r * 0.3, r * 0.6);
+  }
+  for (const q of parts) if (q.kind === 'debris') {
+    const k = q.life / q.max; ctx.globalAlpha = Math.min(1, k * 3); ctx.fillStyle = q.color; dot(q.x, q.y, q.size);
+    if (q.burn && k > 0.35) { ctx.fillStyle = k > 0.7 ? '#ffe48a' : '#ff8a2a'; dot(q.x, q.y, Math.max(0.5, q.size * 0.5)); }
+  }
+  for (const q of parts) if (q.kind === 'fire' && !(q.wait > 0)) {
+    const a = 1 - q.life / q.max, r = q.size * (0.55 + 0.9 * Math.sqrt(a));
+    ctx.globalAlpha = a > 0.78 ? (1 - a) / 0.22 : 1;
+    ctx.fillStyle = fireCol(a); disc(q.x, q.y, r);
+    if (a < 0.62) { ctx.fillStyle = fireCol(a, 1); disc(q.x - r * 0.22, q.y - r * 0.25, r * 0.55); }
+  }
+  ctx.globalCompositeOperation = 'lighter';
+  for (const q of parts) if (q.kind === 'fire' && !(q.wait > 0)) { const a = 1 - q.life / q.max; if (a < 0.35) { ctx.globalAlpha = 0.35 * (1 - a / 0.35); ctx.fillStyle = '#ff9a40'; disc(q.x, q.y, q.size * 1.7); } }
+  for (const q of parts) if (q.kind === 'flash') { const a = 1 - q.life / q.max; ctx.globalAlpha = 1 - a; ctx.fillStyle = '#fff6dc'; disc(q.x, q.y, q.size * (0.5 + 0.9 * a)); }
+  ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
+}
 function drawParts() {
   if (PIX) return drawPartsPix();
   for (const q of parts) if (q.kind === 'goo') { const k = q.life / q.max; q.vy += 3; ctx.fillStyle = 'rgba(120,220,160,' + (0.7 * k).toFixed(2) + ')'; ctx.beginPath(); ctx.ellipse(q.x, q.y, q.size * 0.7, q.size, Math.atan2(q.vy, q.vx) + Math.PI / 2, 0, TAU); ctx.fill(); }
-  for (const q of parts) if (q.kind === 'smoke') { const k = q.life / q.max; ctx.fillStyle = 'rgba(24,44,34,' + (0.45 * k).toFixed(2) + ')'; ctx.beginPath(); ctx.arc(q.x, q.y, q.size * (1.6 - k * 0.6), 0, TAU); ctx.fill(); }
+  drawBlasts((x, y, r) => { ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill(); }, (x, y, z) => ctx.fillRect(x - z / 2, y - z / 2, z, z));
   ctx.globalCompositeOperation = 'lighter';
   for (const q of parts) {
     const k = q.life / q.max;
@@ -80,7 +106,7 @@ function drawParts() {
 // pixel mode: the same particles on the pixel grid, with stepped fades
 function drawPartsPix() {
   for (const q of parts) if (q.kind === 'goo') { const k = q.life / q.max; q.vy += 3; ctx.fillStyle = '#78dca0'; ctx.globalAlpha = 0.7 * k; pxDisc(q.x, q.y, q.size * 0.85); }
-  for (const q of parts) if (q.kind === 'smoke') { const k = q.life / q.max; ctx.fillStyle = '#182c22'; ctx.globalAlpha = 0.45 * k; pxDisc(q.x, q.y, q.size * (1.6 - k * 0.6)); }
+  drawBlasts((x, y, r) => pxDisc(x, y, r), (x, y, z) => { z = Math.max(1, Math.round(z * PXS)) / PXS; ctx.fillRect(Math.round((x - z / 2) * PXS) / PXS, Math.round((y - z / 2) * PXS) / PXS, z, z); });
   ctx.globalAlpha = 1;
   ctx.globalCompositeOperation = 'lighter';
   for (const q of parts) {

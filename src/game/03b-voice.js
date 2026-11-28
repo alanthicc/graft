@@ -33,7 +33,7 @@ function setVoice(on) { voiceOn = on; try { localStorage.setItem('graft.voice', 
 const VOICE_LINES = {
   'OVERGROWTH': ['Overgrowth!', 5], 'FULL GRAFT': ['Full graft.', 4], 'EXTRA SHIP': ['Extra ship.', 3],
   'WARNING': ['Warning.', 4], 'GATE DOWN': ['Gate down.', 4], 'PHASE 2': ['Phase two.', 4], 'PHASE 3': ['Phase three.', 4],
-  'STAGE 1': ['Stage one. First light.', 3], 'THORNS': ['Thorns.', 3], 'HEAT CRITICAL': ['Heat critical.', 2], 'HEAT HIGH': ['Heat high.', 1],
+  'STAGE 1': ['Stage one. First light.', 3], 'THORNS': ['Thorns.', 3], 'HEAT CRITICAL': ['Heat critical.', 2], 'LAST SHIP': ['Last ship.', 2], 'HEAT HIGH': ['Heat high.', 1],
 };
 const CHAIN_WORDS = ['', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'max'];
 function voiceFor(text) { const v = VOICE_LINES[text]; if (v) say(v[0], v[1]); }

@@ -137,7 +137,8 @@ function playerHit() {
   if (chain > 0) { popup(p.x, p.y - 30, 'CHAIN LOST', '#ff8f8f'); say('Chain lost.', 3); }
   chain = 0; relHeld = false; streak = 0; streakT = 0;
   clearShell(true);
-  explode(p.x, p.y, 1.8, '#e6fff4'); sfx.die(); impact('player');
+  explode(p.x, p.y, 1.8, '#e6fff4'); sfx.die(p.x); impact('player');
+  if (lives === 1) later(1.7, () => { if (state === 'play') { showToast('LAST SHIP', '#ff5d6c'); sfx.danger(); } });
 }
 function bumpStreak() {
   streak++; streakT = STREAK_TIME;
@@ -182,10 +183,19 @@ function updateEnemyBullets(dt) {
   if (eBullets.length > 900) eBullets.splice(0, eBullets.length - 900);
 }
 function updateParts(dt) {
+  const add = [];
   for (const q of parts) {
+    if (q.wait > 0) { q.wait -= dt; continue; }
     q.life -= dt; q.x += q.vx * dt; q.y += q.vy * dt;
-    if (q.kind !== 'text' && q.kind !== 'wave') { q.vx *= 0.95; q.vy *= 0.95; }
+    if (q.kind === 'smoke') { q.vx *= 0.97; q.vy = q.vy * 0.97 + 1.2; q.x += Math.sin(q.life * 3 + q.size) * 6 * dt; }
+    else if (q.kind === 'fire') { q.vx *= 0.9; q.vy = q.vy * 0.9 + 0.6; }
+    else if (q.kind === 'debris') {
+      q.vx *= 0.975; q.vy *= 0.975;
+      if (q.burn && q.life > q.max * 0.3 && Math.random() < 0.3) add.push({ x: q.x, y: q.y, vx: rand(-8, 8), vy: rand(8, 20), life: rand(0.25, 0.45), max: 0.45, size: q.size * rand(0.7, 1.2), kind: 'smoke' });
+    }
+    else if (q.kind !== 'text' && q.kind !== 'wave') { q.vx *= 0.95; q.vy *= 0.95; }
   }
   parts = parts.filter(q => q.life > 0);
+  if (add.length && parts.length < 1200) for (const q of add) parts.push(q);
 }
 
