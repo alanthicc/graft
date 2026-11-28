@@ -36,7 +36,7 @@ key('Enter', true); key('Enter', false);
 for (let i = 0; i < 40; i++) g.player.inv = 99;
 run(60, 'stage');
 console.log('state', g.state, 'stageT', g.stageT.toFixed(1));
-for (const name of ['vault', 'hive', 'corona', 'heart', 'boss', 'bwarden', 'bmatriarch', 'bcorona', 'bfirst', 'title']) {
+for (const name of ['vault', 'hive', 'corona', 'heart', 'root', 'boss', 'bwarden', 'bmatriarch', 'bcorona', 'bfirst', 'broot', 'title']) {
   const s = g.songs[name], sd = 60 / s.bpm / 4, steps = s.form.length * 64; const n0 = nodes;
   for (let i = 0; i < steps; i++) { now += sd; g.playStep(s, i, now + 0.05, sd); }
   console.log(name, 'loop', (steps * sd).toFixed(1) + 's', 'nodes/sec', Math.round((nodes - n0) / (steps * sd)), 'errors', errors.length, errors.slice(0, 3));

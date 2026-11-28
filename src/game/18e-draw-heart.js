@@ -53,9 +53,9 @@ function drawFirstGraft(e) {
   if (st === 2) {
     // its own grafted shell: a ring of cyan cells the colour of the ones you release
     ctx.fillStyle = '#9fd8ff';
-    for (let i = 0; i < 18; i++) { const a = e.t * 0.6 + i * TAU / 18; ctx.globalAlpha = 0.55 + 0.3 * Math.sin(t * 5 + i); if (PIX) pxDisc(e.x + Math.cos(a) * 46, e.y + Math.sin(a) * 42, 1.5); }
+    for (let i = 0; i < 18; i++) { const a = e.t * 0.6 + i * TAU / 18; ctx.globalAlpha = 0.55 + 0.3 * Math.sin(t * 5 + i); if (PIX) pxDisc(e.x + Math.cos(a) * 46 * BOSS_GROW, e.y + Math.sin(a) * 42 * BOSS_GROW, 1.5); }
     ctx.globalAlpha = 1;
-    if (PIX) { ctx.globalAlpha = 0.6 + 0.3 * Math.sin(t * 4); pixText('RELEASE', e.x, e.y + 66, 8, 'rgba(255,215,154,0.9)', 'center'); ctx.globalAlpha = 1; }
+    if (PIX) { ctx.globalAlpha = 0.6 + 0.3 * Math.sin(t * 4); pixText('RELEASE', e.x, e.y + 66 * BOSS_GROW, 8, 'rgba(255,215,154,0.9)', 'center'); ctx.globalAlpha = 1; }
   }
   if (st === 1 && PIX) {
     // where it is aiming: a faint line down from its guns

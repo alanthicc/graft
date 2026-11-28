@@ -72,8 +72,6 @@ function drawCoronaBg() {
   }
   // dim it so bullets read, then the comb nest drifts past in silhouette
   ctx.fillStyle = 'rgba(20,4,2,0.35)'; ctx.fillRect(-20, -20, W + 40, H + 40);
-  deepTile('sun_near', DEEP_K);
-  if (artOk('sun_glow')) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.4 + 0.3 * Math.sin(t * 3); skyTile('sun_glow', DEEP_K); ctx.restore(); }
   if (skyMood > 0.02) { ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = 'rgba(80,10,0,' + (0.3 * skyMood).toFixed(3) + ')'; ctx.fillRect(-20, -20, W + 40, H + 40); ctx.globalCompositeOperation = 'source-over'; }
   speedLines(a => 'rgba(255,200,150,' + a.toFixed(3) + ')');
 }
@@ -97,10 +95,84 @@ function drawHeartBg() {
   ctx.globalAlpha = 0.12 * beatPulse; ctx.fillStyle = '#ff2040'; ctx.fillRect(-20, -20, W + 40, H + 40);
   ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
   ctx.fillStyle = 'rgba(10,2,4,0.45)'; ctx.fillRect(-20, -20, W + 40, H + 40);
-  deepTile('vein_near', DEEP_K);
-  if (artOk('vein_glow')) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.25 + 0.6 * beatPulse; skyTile('vein_glow', DEEP_K); ctx.restore(); }
   speedLines(a => 'rgba(255,170,190,' + a.toFixed(3) + ')');
 }
 function drawDeepBackground() {
-  if (stageN === 2) drawOrbit(); else if (stageN === 3) drawCoronaBg(); else drawHeartBg();
+  if (stageN === 2) drawOrbit(); else if (stageN === 3) drawCoronaBg(); else if (stageN === 5) drawRootBg(); else drawHeartBg();
+}
+// Stage 5: the root. A void where the hive grows thought as crystal: a faint triangular lattice streams past
+// below you, and far behind it a great figure of light turns slowly, circles and stars nested in each other.
+// Nothing crowds the edges.
+// The Root's backdrop is mostly fixed geometry, so it is baked into canvases instead of drawn pixel by pixel each frame:
+// the lattice once, the circles once, and the turning stars a few times a second (they tick round like a mechanism).
+const ROOT_BG = { lat: null, ring: null, star: null, tick: -1, per: 104 };
+function bakeCanvas(wu, hu) { const c = document.createElement('canvas'); c.width = Math.ceil(wu * PXS); c.height = Math.ceil(hu * PXS); const g = c.getContext('2d'); return g && g.fillRect ? [c, g] : [null, null]; }
+// a one-pixel line in device pixels on g, runs merged into single rects
+function bakeLine(g, x0, y0, x1, y1) {
+  x0 *= PXS; y0 *= PXS; x1 *= PXS; y1 *= PXS;
+  const n = Math.max(1, Math.round(Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)))), steep = Math.abs(y1 - y0) >= Math.abs(x1 - x0);
+  let rx = null, ry = null, run = 0;
+  for (let i = 0; i <= n; i++) {
+    const px = Math.round(x0 + (x1 - x0) * i / n), py = Math.round(y0 + (y1 - y0) * i / n);
+    if (run && (steep ? px === rx && py === ry + run : py === ry && px === rx + run)) { run++; continue; }
+    if (run) g.fillRect(rx, ry, steep ? 1 : run, steep ? run : 1);
+    rx = px; ry = py; run = 1;
+  }
+  if (run) g.fillRect(rx, ry, steep ? 1 : run, steep ? run : 1);
+}
+function bakeArc(g, cx, cy, r) {
+  const R = r * PXS, n = Math.ceil(TAU * R); let lx = null, ly = null;
+  for (let i = 0; i <= n; i++) { const a = i / n * TAU, px = Math.round(cx * PXS + Math.cos(a) * R), py = Math.round(cy * PXS + Math.sin(a) * R); if (px !== lx || py !== ly) g.fillRect(px, py, 1, 1); lx = px; ly = py; }
+}
+const ROOT_FIG = 160;   // half the figure canvas, in game units
+function rootBgBake() {
+  if (ROOT_BG.lat !== null) return ROOT_BG.lat;
+  ROOT_BG.lat = false;
+  try {
+    // the lattice: an equilateral grid that repeats every 104 units down the screen
+    const sp = 52, per = ROOT_BG.per, tn = Math.tan(Math.PI / 3), dx = 2 * sp / tn, hu = H + per + 20, wu = W + 40;
+    const [lc, lg] = bakeCanvas(wu, hu); if (!lc) return false;
+    lg.fillStyle = '#5a32b0';
+    for (let y = 0; y < hu; y += sp) bakeLine(lg, 0, y, wu, y);
+    for (let k = -14; k < 16; k++) { const x0 = k * dx; bakeLine(lg, x0, 0, x0 + hu / tn, hu); bakeLine(lg, x0 + hu / tn, 0, x0, hu); }
+    const [rc, rg] = bakeCanvas(ROOT_FIG * 2, ROOT_FIG * 2); if (!rc) return false;
+    rg.fillStyle = '#7f5ae0';
+    for (const [r, al] of [[150, 0.08], [112, 0.1], [64, 0.12]]) { rg.globalAlpha = al / 0.12; bakeArc(rg, ROOT_FIG, ROOT_FIG, r); }
+    const [sc] = bakeCanvas(ROOT_FIG * 2, ROOT_FIG * 2); if (!sc) return false;
+    ROOT_BG.ring = rc; ROOT_BG.star = sc; ROOT_BG.lat = lc;
+  } catch (e) { ROOT_BG.lat = false; }
+  return ROOT_BG.lat;
+}
+// the two counter-turning hexagrams and the ring of spokes at time tt
+function rootStarBake(tt) {
+  const c = ROOT_BG.star, g = c.getContext('2d'), C = ROOT_FIG, a0 = tt * 0.05, a1 = -tt * 0.08;
+  g.clearRect(0, 0, c.width, c.height); g.fillStyle = '#7f5ae0';
+  const star = (r, a, al) => { g.globalAlpha = al; for (let i = 0; i < 6; i++) { const p = a + i * TAU / 6, q = a + (i + 2) * TAU / 6; bakeLine(g, C + Math.cos(p) * r, C + Math.sin(p) * r, C + Math.cos(q) * r, C + Math.sin(q) * r); } };
+  star(150, a0, 0.11 / 0.12); star(112, a1, 1);
+  g.fillStyle = '#a98bff'; g.globalAlpha = 0.06 / 0.12;
+  for (let i = 0; i < 12; i++) { const a = a1 * 0.5 + i * TAU / 12; bakeLine(g, C + Math.cos(a) * 64, C + Math.sin(a) * 64, C + Math.cos(a) * 150, C + Math.sin(a) * 150); }
+  g.globalAlpha = 1;
+}
+function drawRootBg() {
+  ctx.fillStyle = '#05030e'; ctx.fillRect(-20, -20, W + 40, H + 40);
+  deepTile('space_far', 0.04);
+  ctx.fillStyle = 'rgba(40,16,90,0.35)'; ctx.fillRect(-20, -20, W + 40, H + 40);
+  if (!PIX || !rootBgBake()) return;
+  const snap = (v) => Math.round(v * PXS) / PXS, per = ROOT_BG.per;
+  ctx.globalCompositeOperation = 'lighter';
+  // the lattice scrolling with you
+  const off = (scroll * 0.18) % per;
+  ctx.globalAlpha = 0.07; ctx.drawImage(ROOT_BG.lat, -20, snap(-per + off), W + 40, ROOT_BG.lat.height / PXS);
+  // the figure: nested circles, two counter-turning hexagrams and a ring of spokes
+  const cx = W / 2, cy = 250, tick = Math.floor(t * 6);
+  if (tick !== ROOT_BG.tick) { ROOT_BG.tick = tick; rootStarBake(tick / 6); }
+  ctx.globalAlpha = 0.12;
+  ctx.drawImage(ROOT_BG.ring, snap(cx - ROOT_FIG), snap(cy - ROOT_FIG), ROOT_FIG * 2, ROOT_FIG * 2);
+  ctx.drawImage(ROOT_BG.star, snap(cx - ROOT_FIG), snap(cy - ROOT_FIG), ROOT_FIG * 2, ROOT_FIG * 2);
+  // thoughts: sparks running round the outer circle
+  ctx.fillStyle = '#d6c8ff';
+  for (let i = 0; i < 5; i++) { const a = t * (0.3 + i * 0.07) + i * 1.3; ctx.globalAlpha = 0.35; pxDisc(cx + Math.cos(a) * 150, cy + Math.sin(a) * 150, 1); }
+  ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+  if (skyMood > 0.02) { ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = 'rgba(40,10,80,' + (0.3 * skyMood).toFixed(3) + ')'; ctx.fillRect(-20, -20, W + 40, H + 40); ctx.globalCompositeOperation = 'source-over'; }
+  speedLines(a => 'rgba(200,180,255,' + a.toFixed(3) + ')');
 }

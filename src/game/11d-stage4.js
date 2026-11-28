@@ -57,7 +57,7 @@ function clot(x, o) {
       e.t += dt; e.x += e.vx * dt; e.y += e.vy * dt; e.spin += dt * (0.6 + (2 - e.sz) * 0.5);
       e.vx *= Math.pow(0.4, dt); if (e.x < 16 || e.x > W - 16) e.vx = -e.vx;
       if (e.y > 20 && e.y < 460 && onBeat(e, e.sz === 2 ? 4 : e.sz === 1 ? 6 : 0)) {
-        if (e.sz === 2) ringX(e.x, e.y, 10, 70, e.spin);
+        if (e.sz === 2) { e.alt = (e.alt || 0) + 1; if (e.alt % 2) polyRing(e.x, e.y, 5, 2, 70, e.spin); else ringX(e.x, e.y, 10, 70, e.spin); }
         else if (e.sz === 1) eshot(e.x, e.y, aim(e.x, e.y), 110);
       }
       if (e.y > H + 30) e.gone = true;
@@ -104,13 +104,14 @@ function startChoir() {
           e.y += (130 - e.y) * Math.min(1, dt * 1.4);
           if (e.y > 122) {
             e.phase = 'fight';
-            for (let i = 0; i < 3; i++) spawn({ type: 'choirhead', part: true, parent: e, i, x: e.x, y: e.y, hp: 60, score: 3000, boxes: [[0, 0, 12]], sing: 0,
+            for (let i = 0; i < 3; i++) spawn({ type: 'choirhead', part: true, bigPart: true, parent: e, i, x: e.x, y: e.y, hp: 60, score: 3000, boxes: [[0, 0, 12]], sing: 0,
               update(h, dt) {
                 h.t += dt; const P = choirHeadPos(h); h.x = P.x; h.y = P.y; h.sing = Math.max(0, h.sing - dt * 3);
                 if (!onBeat(h)) return;
                 const n = h.beatN, m = h.parent;
                 if (h.i === 0 && n % 2 === 0) { petals(h.x, h.y + 8, 7, 80, m.t); h.sing = 1; }
                 else if (h.i === 1 && n % 3 === 1) { if (n % 12 === 10) laser(h, { oy: 8, warn: 1, burn: 0.6 }); else rod(h.x, h.y + 8, aim(h.x, h.y), 4, 110, 180, thornsOn()); h.sing = 1; }
+                else if (h.i === 2 && n % 8 === 0) { roseRing(h.x, h.y + 6, 4, 16, 85, m.t); h.sing = 1; }
                 else if (h.i === 2) { eshotX(h.x, h.y + 6, m.t * 2.4, 90, { av: 0.35, avT: 1.8 }); eshotX(h.x, h.y + 6, m.t * 2.4 + Math.PI, 90, { av: 0.35, avT: 1.8 }); h.sing = 0.6; }
               },
               onDeath(h) {
@@ -131,7 +132,7 @@ function startChoir() {
           e.shotT -= dt; e.t2 -= dt;
           if (e.shotT <= 0) { e.shotT = 0.14; for (const s of [-1, 1]) weave(e.x + s * 20, e.y + 16, Math.PI / 2 + s * 0.35, 105, 2.2, 4.5, s > 0 ? 0 : 0.5); }
           // seeds on every beat, so there is always something to graft and throw back at it
-          if (onBeat(e)) { if (e.beatN % 4 === 0) stopAim(e.x, e.y, 14, 120, rand(0, TAU), 0.7, 135); else ringX(e.x, e.y + 10, 10, 75, e.beatN * 0.3); }
+          if (onBeat(e)) { if (e.beatN % 4 === 0) stopAim(e.x, e.y, 14, 120, rand(0, TAU), 0.7, 135); else if (e.beatN % 4 === 2) starRing(e.x, e.y + 10, 5, 4, 80, e.beatN * 0.3, 0.5); else ringX(e.x, e.y + 10, 10, 75, e.beatN * 0.3); }
         }
         if (e.life > 60 && !e.scream) e.phase = 'leave';   // once it screams it fights to the end
       },
@@ -150,7 +151,7 @@ function startChoir() {
 // so standing in the middle is death. Phase 2, the shell: it wraps itself in grafts of its own, and only your
 // released grafts get through. Phase 3, the heart: the shell is gone and the heart inside fires on every beat.
 const FG_PLATES = 6, FG_K = 1.7;   // the First Graft is your hull grown 1.7 times over
-function fgPlatePos(c) { const m = c.parent, a = m.t * 0.9 + c.i * TAU / FG_PLATES, r = 62 + 4 * beatPulse; return { x: m.x + Math.cos(a) * r, y: m.y + Math.sin(a) * r * 0.8, a }; }
+function fgPlatePos(c) { const m = c.parent, a = m.t * 0.9 + c.i * TAU / FG_PLATES, r = (62 + 4 * beatPulse) * BOSS_GROW; return { x: m.x + Math.cos(a) * r, y: m.y + Math.sin(a) * r * 0.8, a }; }
 function startFirstGraft() {
   holdTimeline = true;
   const m = spawn({ type: 'firstgraft', name: 'THE FIRST GRAFT', song: 'bfirst', x: 180, y: -140, hp: 360, maxhp: 360, boss: true, big: true, score: 80000, phase: 'enter', stage: 1, shotT: 1, t2: 2, t3: 1, burst: 0, mirX: 180,
@@ -166,24 +167,24 @@ function startFirstGraft() {
       if (e.stage === 1) {
         // across from you, lagging a little, and firing your twin streams straight down
         e.mirX += ((W - player.x) - e.mirX) * Math.min(1, dt * 2.2);
-        e.x = clamp(e.mirX, 40, W - 40); e.y = 140 + Math.sin(e.t * 1.2) * 10;
+        e.x = clamp(e.mirX, 64, W - 64); e.y = 140 + Math.sin(e.t * 1.2) * 10;
         e.burst = (e.t % 2.2) < 1.3;
         if (e.burst && e.shotT <= 0) { e.shotT = 0.13; for (const s of [-9, 9]) eshotX(e.x + s, e.y + 40, Math.PI / 2, 250, null); }
         if (e.t2 <= 0) { e.t2 = 2.6; e.alt = (e.alt || 0) + 1; if (e.alt % 3 === 0) laser(e, { oy: 40, warn: 1, burn: 0.5 }); else rodFan(e.x, e.y + 20, aim(e.x, e.y), 5, 0.22, 2, 120, 160); }
       } else if (e.stage === 2) {
         e.x = 180 + Math.sin(e.t * 0.5) * 60; e.y = 150 + Math.sin(e.t * 0.9) * 14;
         // dense, slow rings: food for your shell, which is the only thing that can hurt it now
-        if (e.shotT <= 0) { e.shotT = 1.0; ringX(e.x, e.y, 16, 70, e.t); }
+        if (e.shotT <= 0) { e.shotT = 1.0; e.alt = (e.alt || 0) + 1; if (e.alt % 2) ringX(e.x, e.y, 16, 70, e.t); else spinPoly(e.x, e.y, 6, 3, 72, e.t, 0.6); }
         if (e.t2 <= 0) { e.t2 = 3.2; antibody(e.x - 30); antibody(e.x + 30); }
         if (e.t3 <= 0) { e.t3 = 2.2; rod(e.x, e.y, aim(e.x, e.y), 4, 110, 170, thornsOn()); }
       } else {
         e.x = 180 + Math.sin(e.t * 0.7) * 50; e.y = 160 + Math.sin(e.t * 1.4) * 12;
         if (onBeat(e)) {
           const n = e.beatN;
-          ringX(e.x, e.y, 14, 85, n * 0.11);
+          if (n % 2) ringX(e.x, e.y, 14, 85, n * 0.11); else polyRing(e.x, e.y, 4, 4, 85, n * 0.2);
           if (n % 4 === 0) stopAim(e.x, e.y, 12, 120, rand(0, TAU), 0.6, 150);
           if (n % 8 === 4) { for (const s of [-1, 1]) rod(e.x + s * 20, e.y, aim(e.x + s * 20, e.y), 3, 120, 180, thornsOn()); }
-          if (n % 16 === 8) { const c = Math.PI / 2; laser(e, { a: c - 1.1, av: 0.8, warn: 1.2, burn: 1.3, w: 4 }); laser(e, { a: c + 1.1, av: -0.8, warn: 1.2, burn: 1.3, w: 4 }); }
+          if (n % 16 === 8) { const c = Math.PI / 2; if (n % 32 === 8) { laser(e, { a: c - 1.1, av: 0.8, warn: 1.2, burn: 1.3, w: 4 }); laser(e, { a: c + 1.1, av: -0.8, warn: 1.2, burn: 1.3, w: 4 }); } else laserSpokes(e, 3, { a: c + Math.PI / 3, av: 0.5, burn: 2.4, w: 4 }); }
         }
         if (e.t3 <= 0) { e.t3 = 0.12; eshotX(e.x, e.y, e.t * 3.1, 100, { av: -0.3, avT: 2 }); }
       }
@@ -217,35 +218,35 @@ function startFirstGraft() {
     },
     draw: drawFirstGraft });
   bossRef = m;
-  bossIntro(m, 'FINAL GUARDIAN', 'The first ship the hive ever grafted', '#ff6b7e');
+  bossIntro(m, 'STAGE 4 GUARDIAN', 'The first ship the hive ever grafted', '#ff6b7e');
 }
 
 // ---------- Stage 4 timeline ----------
 const TL4 = [
-  [1.0, () => showBanner('FINAL STAGE', 'THE FIRST GRAFT', '#ff5a6e', 2.6)],
+  [1.0, () => showBanner('STAGE 4', 'THE FIRST GRAFT', '#ff5a6e', 2.6)],
   [3.0, () => { clot(120); clot(240); }],
   [6.0, () => { showBanner('ANTIBODIES', 'THEY EAT YOUR GRAFTS. SHOOT THEM FIRST', '#ff8f8f', 2.6); antibodySwarm(4); }],
-  [10, () => { valvePair(); droneWave('left', 5); }],
+  [10, () => { clot(100, { vy: 30 }); clot(260, { vy: 30 }); droneWave('left', 5); }],
   [13.5, () => { clot(180, { vy: 40 }); antibodySwarm(3, 'right'); }],
   [17, () => { needlerSquad(4); clot(70); clot(290); }],
-  [20.5, () => { valvePair(); antibodySwarm(4, 'left'); }],
+  [20.5, () => { lancer(180, { mode: 'spokes', n: 3, ty: 120, life: 7 }); antibodySwarm(4, 'left'); }],
   [24, () => { husk(180); clot(100); lancer(260, { mode: 'aim' }); }],
   [27.5, () => { droneWave('center', 6); antibodySwarm(4); }],
-  [31, () => { valvePair({ hp: 40 }); clot(180); }],
+  [31, () => { laserBars(8, { col: '#ff5a6e' }); clot(180); later(2.4, () => laserBars(8, { col: '#ff5a6e' })); }],
   [35, () => { sower(90); sower(270); antibodySwarm(3); }],
   [39, () => { clot(80); clot(180); clot(280); }],
-  [43, () => { needlerSquad(5); valvePair(); }],
+  [43, () => { needlerSquad(5); hatch(70, 46); }],
   [47, () => { antibodySwarm(6); }],
   [50, () => startChoir()],
   [52, () => { clot(90); clot(270); }],
-  [55.5, () => { valvePair({ hp: 40 }); antibodySwarm(4); }],
+  [55.5, () => { lancer(90, { mode: 'spokes', n: 4, ty: 140, life: 7 }); antibodySwarm(4); }],
   [59, () => { husk(90); husk(270); lancer(180, { mode: 'sweep', ty: 110 }); }],
   [63, () => { clot(120); clot(240); droneWave('right', 6); }],
   [67, () => { antibodySwarm(6); needlerSquad(4); }],
-  [71, () => { valvePair({ hp: 45 }); clot(180, { vy: 30 }); }],
+  [71, () => { laserBars(8, { col: '#ff5a6e' }); clot(180, { vy: 30 }); later(2.2, () => hatch(75, 44, 22)); }],
   [75, () => { sower(180, { ty: 120 }); antibodySwarm(4, 'left'); antibodySwarm(4, 'right'); }],
   [79.5, () => { clot(60); clot(150); clot(240); clot(300); }],
-  [84, () => { valvePair({ hp: 45 }); lancer(110, { mode: 'fan' }); lancer(250, { mode: 'fan' }); }],
+  [84, () => { clot(180, { vy: 26 }); lancer(110, { mode: 'fan' }); lancer(250, { mode: 'fan' }); }],
   [88, () => { antibodySwarm(8); husk(180); }],
   [93, () => { showBanner('WARNING', 'THE HEART IS AWAKE', '#ff5a6e', 2.8); sfx.alarm(); }],
   [96, () => startFirstGraft()],

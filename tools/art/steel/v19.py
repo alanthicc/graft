@@ -397,6 +397,17 @@ def main():
     export('st_cor_core', s34.cor_core(K, F, G), 30, 30)
     export('st_choir_head', s34.choir_head(K, F, G), 14, 12)
     export('st_choir_body', s34.choir_body(K, F, G), 40, 18)
+    # v28: Stage 5, the Root
+    import stage5 as s5
+    SC = ES
+    export('st_prism', s5.prism(K, F, G), 16, 17)
+    export('st_shard', s5.shard(K, F, G), 7, 11)
+    export('st_seer', s5.seer(K, F, G), 18, 18)
+    SC = ES * BS
+    export('st_tess_node', s5.tess_node(K, F, G), 9, 9)
+    export('st_tess_core', s5.tess_core(K, F, G), 20, 20)
+    export('st_root_core', s5.root_core(K, F, G), 36, 36)
+    export('st_root_petal', s5.root_petal(K, F, G), 13, 6)
     # the First Graft: your own ship and heart, drawn again at three times the detail
     SC = PS * 3
     export('st_fg_ship', ship(), HX, HY, blur=3.0)

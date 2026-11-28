@@ -78,6 +78,10 @@ function previewRelease(all) {
   let v = 0; for (const g of list) v += 50 * ripeOf(g);
   return { n: list.length, pts: Math.round(v * chainMult() * MODE.scoreK) };
 }
+// clears enemy bullets within r of (x, y), with a spark where each one breaks
+function haloSweep(x, y, r) {
+  for (const b of eBullets) if (b.life > 0 && (b.x - x) ** 2 + (b.y - y) ** 2 < r * r) { b.life = 0; spark(b.x, b.y, 2, b.thorn ? '#ff8080' : '#ffc4dc', 60); }
+}
 function release(all) {
   const p = player;
   if (!p.alive || state !== 'play' || p.enter > 0) return;
@@ -101,8 +105,9 @@ function release(all) {
   if (N >= 6) heatAdd(0.006 + N * 0.0008);
   if (N >= 12) { chain = Math.min(10, chain + 1); bestChain = Math.max(bestChain, chain); popup(p.x, p.y - 60, 'CHAIN ' + chain, '#b8ffcf'); if (!(all && N === 36)) say(chain >= 10 ? 'Max chain!' : 'Chain ' + CHAIN_WORDS[chain] + '.', 2); }
   const R = 40 + 4 * N;
-  for (const b of eBullets) if ((b.x - p.x) ** 2 + (b.y - p.y) ** 2 < R * R) { b.life = 0; spark(b.x, b.y, 2, b.thorn ? '#ff8080' : '#ffc4dc', 60); }
-  parts.push({ x: p.x, y: p.y, vx: 0, vy: 0, life: 0.4, max: 0.4, size: R, kind: 'wave' });
+  // the halo bursts out from the ship and wipes out every enemy bullet it passes over (15-update.js sweeps it each frame)
+  haloSweep(p.x, p.y, R * 0.45 + 4);
+  parts.push({ x: p.x, y: p.y, vx: 0, vy: 0, life: 0.4, max: 0.4, size: R, kind: 'wave', clear: true });
   shake = Math.max(shake, 0.05 + N * 0.006);
   rumble(0.15 + N / 50, 0.3 + N / 60, 120 + N * 8);
   if (overgrowth) {

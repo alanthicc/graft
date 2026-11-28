@@ -142,7 +142,7 @@ function startSpindle() {
           if (e.t2 <= 0) { e.t2 = 1.6; rodFan(e.x, e.y + 16, aim(e.x, e.y), 3, 0.28, 3, 120, 170); }
         } else if (e.pat === 1) {
           e.spinV = -0.6;
-          if (e.shotT <= 0) { e.shotT = 1.1; stopAim(e.x, e.y, 16, 120, rand(0, TAU), 0.8, 130); }
+          if (e.shotT <= 0) { e.shotT = 1.1; e.alt = (e.alt || 0) + 1; if (e.alt % 2) stopAim(e.x, e.y, 16, 120, rand(0, TAU), 0.8, 130); else spinPoly(e.x, e.y, 4, 5, 105, e.spin, e.spinV * 0.8); }
           if (e.t2 <= 0) { e.t2 = 0.7; for (let i = 0; i < 3; i++) { const [x, y] = spindleTip(e, i); eshot(x, y, aim(x, y), 170, thornsOn() && i === 0); } }
         } else {
           e.spinV = 1.8;
@@ -180,10 +180,10 @@ function startMatriarch() {
         e.y += (135 - e.y) * Math.min(1, dt * 1.1);
         if (e.y > 127) {
           e.phase = 'fight'; e.t = 0; e.invuln = true; e.hp = 0; e.maxhp = 0; e.childMax = 2 * 95;
-          for (const side of [-1, 1]) spawn({ type: 'claw', part: true, parent: e, side, x: e.x, y: e.y, hp: 95, score: 4000, fireT: 1 + (side > 0 ? 0.6 : 0), alt: 0, boxes: [[0, 0, 13]],
+          for (const side of [-1, 1]) spawn({ type: 'claw', part: true, bigPart: true, parent: e, side, x: e.x, y: e.y, hp: 95, score: 4000, fireT: 1 + (side > 0 ? 0.6 : 0), alt: 0, boxes: [[0, 0, 13]],
             update(c, dt) {
               c.t += dt; const P = clawPose(c);
-              c.x = (P.sx + P.tx) / 2; c.y = (P.sy + P.ty) / 2; c.boxes = [[P.tx - c.x, P.ty - c.y, 13 * ENEMY_S], [0, 0, 11 * ENEMY_S]];
+              c.x = (P.sx + P.tx) / 2; c.y = (P.sy + P.ty) / 2; c.boxes = [[P.tx - c.x, P.ty - c.y, 13 * ENEMY_S * BOSS_GROW], [0, 0, 11 * ENEMY_S * BOSS_GROW]];
               c.snap = Math.max(0, (c.snap || 0) - dt * 2.5);
               c.fireT -= dt;
               if (c.fireT <= 0) {
@@ -209,13 +209,13 @@ function startMatriarch() {
       e.shotT -= dt; e.t2 -= dt; e.t3 -= dt;
       const k = ENEMY_S * BOSS_S, mx = e.x, my = e.y + 19 * k;
       if (e.stage === 1) {
-        if (e.shotT <= 0) { e.shotT = 1.4; ringX(e.x, e.y, 14, 72, e.spin); }
+        if (e.shotT <= 0) { e.shotT = 1.4; e.alt = (e.alt || 0) + 1; if (e.alt % 2) ringX(e.x, e.y, 14, 72, e.spin); else polyRing(e.x, e.y, 5, 4, 78, e.spin); }
       } else if (e.stage === 2) {
         if (e.shotT <= 0) { e.shotT = 0.1; for (let i = 0; i < 2; i++) eshotX(mx, my, e.spin * 2.4 + i * Math.PI, 88, { av: 0.3, avT: 2.4 }); }
         if (e.t2 <= 0) { e.t2 = 3.2; gapWall(e.y + 40, 60, 52); }
         if (e.t3 <= 0) { e.t3 = 4.5; for (let i = 0; i < 4; i++) later(i * 0.15, () => mite(e.x + (i % 2 ? 40 : -40), i % 2 ? 1 : -1, { vy: 140, amp: 90 })); for (const s of [-1, 1]) for (let i = 0; i < 6; i++) later(i * 0.1, () => weave(e.x + s * 30, my, Math.PI / 2 - s * 0.3, 100, 2.4, 4)); }
       } else {
-        if (e.shotT <= 0) { e.shotT = 0.95; lattice(mx, my, 12, 115, rand(0, TAU), 0.9, true); lattice(mx, my, 12, 95, rand(0, TAU), -0.7); }
+        if (e.shotT <= 0) { e.shotT = 0.95; lattice(mx, my, 12, 115, rand(0, TAU), 0.9, true); starRing(mx, my, 5, 4, 100, e.spin, 0.5); }
         if (e.t2 <= 0) { e.t2 = 2; const c = aim(mx, my); for (let i = -3; i <= 3; i++) eshot(mx, my, c + i * 0.14, 200, true); }
         if (e.t3 <= 0) { e.t3 = 0.09; eshotX(mx, my, -e.spin * 3, 105, { av: -0.3, avT: 2 }); }
       }
@@ -264,7 +264,7 @@ const TL2 = [
   [64, () => { miteSwarm('center', 12); lancer(180, { mode: 'fan' }); }],
   [67.5, () => { husk(80); husk(280); turret(180); leech(140); leech(220); }],
   [71, () => { lamprey(90, { n: 7 }); lamprey(270, { n: 7, amp: -95 }); droneWave('center', 5); }],
-  [75, () => { turret(60); turret(300); miteSwarm('left', 8); bloomLine(4); }],
+  [75, () => { lancer(180, { mode: 'spokes', n: 3, ty: 120, life: 8 }); miteSwarm('left', 8); }],
   [78.5, () => { sower(180, { ty: 110 }); leech(50); leech(310); needler(120, 0.6); needler(240, 0.9); }],
   [82.5, () => { miteSwarm('right', 10); lamprey(200, { n: 8 }); lancer(80, { mode: 'sweep', ty: 120 }); }],
   [86, () => { husk(120); husk(240); leech(60); leech(180); leech(300); }],

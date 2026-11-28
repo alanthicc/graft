@@ -44,3 +44,65 @@ function gapWall(y, spd, gapW) {
 }
 // a weaving stream
 function weave(x, y, a, spd, amp, f, ph) { eshotX(x, y, a, spd, { wv: amp, wf: f, age: ph || 0 }); }
+
+// ---------- geometric shapes (v28) ----------
+// Each of these launches every shot from one point, but at the speed that keeps the whole volley on the
+// outline of a shape as it grows: a polygon, a star, a rose. So it flies out as a widening figure with clear
+// gaps between its points, which is what you thread.
+function shapeShot(x, y, pts, spd, o, thorn) { for (const [a, r] of pts) eshotX(x, y, a, spd * r, o || null, thorn); }
+// the outline of a regular polygon with n sides and `per` shots to a side, turned by rot
+function polyPts(n, per, rot, inner) {
+  const vs = [], out = [];
+  const m = inner ? n * 2 : n;
+  for (let k = 0; k < m; k++) { const a = rot + k * TAU / m, r = inner && k % 2 ? inner : 1; vs.push([Math.cos(a) * r, Math.sin(a) * r]); }
+  for (let k = 0; k < m; k++) {
+    const A = vs[k], B = vs[(k + 1) % m], q = inner ? Math.max(1, Math.round(per / 2)) : per;
+    for (let i = 0; i < q; i++) { const u = i / q, px = A[0] + (B[0] - A[0]) * u, py = A[1] + (B[1] - A[1]) * u; out.push([Math.atan2(py, px), Math.hypot(px, py)]); }
+  }
+  return out;
+}
+function polyRing(x, y, n, per, spd, rot, o, thorn) { shapeShot(x, y, polyPts(n, per, rot), spd, o, thorn); }
+function starRing(x, y, n, per, spd, rot, inner, o, thorn) { shapeShot(x, y, polyPts(n, per, rot, inner || 0.45), spd, o, thorn); }
+// a rose: k petals of shots, r = |cos(k a / 2)|, never quite to the centre so each petal reads
+function roseRing(x, y, k, count, spd, rot, o) {
+  const pts = [];
+  for (let i = 0; i < count; i++) { const a = rot + i * TAU / count, r = 0.35 + 0.65 * Math.abs(Math.cos(k * (a - rot) / 2)); pts.push([a, r]); }
+  shapeShot(x, y, pts, spd, o);
+}
+// a mandala: three rings at once, the outer two turning against each other and settling, a straight one between
+function mandala(x, y, n, spd, off, av) {
+  ringX(x, y, n, spd, off, { av, avT: 1.4 });
+  ringX(x, y, n, spd * 0.8, off + Math.PI / n, { av: -av, avT: 1.4 });
+  ringX(x, y, Math.max(4, n >> 1), spd * 0.6, off);
+}
+// a polygon that spins as it grows: every shot bends the same way for a moment, so the figure turns
+function spinPoly(x, y, n, per, spd, rot, av, thorn) { polyRing(x, y, n, per, spd, rot, { av, avT: 1.6 }, thorn); }
+// a cross-hatch: two sheets of shots falling on the diagonals from the top corners. The gaps form diamonds
+function hatch(spd, step, off) {
+  off = off || 0;
+  for (let x = -W * 0.4 + off; x < W * 1.4; x += step) {
+    eshotX(x, -10, Math.PI / 2 - 0.55, spd);
+    eshotX(x + step / 2, -10, Math.PI / 2 + 0.55, spd);
+  }
+}
+
+// ---------- laser figures (v28) ----------
+// spokes: n lasers from one source, evenly spaced and turning together. With seeds fired in the gaps
+// between them, you dodge the spokes by riding the gap around.
+function laserSpokes(src, n, o) {
+  o = o || {};
+  const a0 = o.a ?? rand(0, TAU), av = o.av ?? 0.5;
+  for (let i = 0; i < n; i++) laser(src, { ox: o.ox, oy: o.oy, a: a0 + i * TAU / n, av, warn: o.warn ?? 1.1, burn: o.burn ?? 2.2, w: o.w || 3, col: o.col, quiet: i > 0 });
+  return { a0, av };
+}
+// bars: straight beams falling from the top edge with one gap you have to be in. A second set of bars can
+// follow with the gap moved, so you slide from one to the next.
+function laserBars(n, o) {
+  o = o || {};
+  const step = W / n, gap = o.gap ?? clamp(Math.floor(player.x / step) + (Math.random() < 0.5 ? -1 : 1), 0, n - 1);
+  for (let i = 0; i < n; i++) {
+    if (i === gap) continue;
+    laser({ x: (i + 0.5) * step, y: -12 }, { a: Math.PI / 2, warn: o.warn ?? 1.2, burn: o.burn ?? 0.8, w: o.w || 3, col: o.col, quiet: i !== (gap === 0 ? 1 : 0) });
+  }
+  return gap;
+}

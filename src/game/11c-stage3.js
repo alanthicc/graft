@@ -32,6 +32,7 @@ function drawBeam(x0, y0, x1, y1, hot, col, core) {
 function laser(src, o) {
   o = o || {};
   const warn = o.warn ?? 0.9, burn = o.burn ?? 0.7, w = o.w || 3, len = o.len || 760, col = o.col || '#ff5ad2';
+  if (!o.quiet) sfx.laserCharge(warn);
   const h = { t: 0, src, ox: o.ox || 0, oy: o.oy || 0, a: o.a ?? aim(src.x + (o.ox || 0), src.y + (o.oy || 0)), av: o.av || 0, track: o.track ?? (o.a === undefined), warn, burn, w, len, col, laser: true,
     pos() { return [this.src.x + this.ox, this.src.y + this.oy]; },
     end() { const [x, y] = this.pos(); return [x + Math.cos(this.a) * this.len, y + Math.sin(this.a) * this.len]; },
@@ -39,7 +40,7 @@ function laser(src, o) {
       if (h.src.dead || h.src.gone) { h.dead = true; return; }
       const [x, y] = h.pos();
       if (h.t < h.warn) { if (h.track && h.t < h.warn * 0.85) h.a = lerpAng(h.a, aim(x, y), Math.min(1, dt * 8)); return; }
-      if (!h.lit) { h.lit = true; tone(1400, 0.25, 'sawtooth', 0.025); tone(700, 0.3, 'square', 0.02); shake = Math.max(shake, 0.12); }
+      if (!h.lit) { h.lit = true; if (!o.quiet) sfx.laserFire(h.burn, h.w); shake = Math.max(shake, 0.12); }
       if (h.t < h.warn + h.burn) { h.a += h.av * dt; const [x1, y1] = h.end(); if (beamHits(x, y, x1, y1, h.w)) playerHit(); }
       else h.dead = true;
     },
@@ -64,9 +65,10 @@ function laser(src, o) {
 }
 // a lancer: a small craft that hangs in place and throws lasers. 'aim': one tracking laser at a time.
 // 'fan': three that open out from one point. 'sweep': two that sweep in from the sides like closing scissors.
+// 'spokes': n beams turning around it like a wheel, with seeds sown into the gaps.
 function lancer(x, o) {
   o = o || {};
-  return spawn({ type: 'lancer', x, y: -20, ty: o.ty || rand(100, 170), hp: o.hp || 18, score: 600, mode: o.mode || 'aim', shotT: 0.8, life: o.life || 9, boxes: [[0, 0, 11]],
+  return spawn({ type: 'lancer', x, y: -20, ty: o.ty || rand(100, 170), hp: o.hp || 18, score: 600, mode: o.mode || 'aim', n: o.n, shotT: 0.8, life: o.life || 9, boxes: [[0, 0, 11]],
     update(e, dt) {
       e.t += dt;
       if (e.t < e.life) { e.y += (e.ty - e.y) * Math.min(1, dt * 2); if (!hazards.some(h => h.src === e)) e.x += Math.sin(e.t * 0.7) * 10 * dt; }
@@ -76,7 +78,17 @@ function lancer(x, o) {
         e.charge = 1;
         if (e.mode === 'aim') { e.shotT = 2.4; laser(e, { oy: 10 }); }
         else if (e.mode === 'fan') { e.shotT = 3.2; const c = aim(e.x, e.y); for (const k of [-0.5, 0, 0.5]) laser(e, { oy: 10, a: c + k, warn: 1.1, burn: 0.6 }); }
+        else if (e.mode === 'spokes') {
+          // three or four turning spokes, and seeds sown into the gaps between them as they turn
+          e.shotT = 4.6; e.dir = -(e.dir || 1);
+          e.spk = laserSpokes(e, e.n || 3, { av: e.dir * 0.55, burn: 2.4, warn: 1.1 }); e.spkS = e.t; e.sowT = 0;
+        }
         else { e.shotT = 3.6; const c = aim(e.x, e.y); laser(e, { oy: 10, a: c - 0.9, av: 0.9, warn: 1, burn: 1.1 }); laser(e, { oy: 10, a: c + 0.9, av: -0.9, warn: 1, burn: 1.1 }); }
+      }
+      if (e.spk) {
+        const u = e.t - e.spkS - 1.1;
+        if (u > 2.4) e.spk = null;
+        else if (u > 0 && (e.sowT -= dt) <= 0) { e.sowT = 0.32; const n = e.n || 3; ringX(e.x, e.y, n, 95, e.spk.a0 + e.spk.av * u + Math.PI / n); }
       }
       e.charge = Math.max(0, (e.charge || 0) - dt);
     }, draw: drawLancer });
@@ -138,7 +150,8 @@ function moth(x, o) {
       e.shotT -= dt;
       if (e.shotT <= 0 && e.t > 0.9 && e.t < e.life) {
         e.shotT = 1.5; e.alt++;
-        if (e.alt % 2) petals(e.x, e.y + 6, 6, 85, e.t);
+        if (e.alt % 3 === 1) petals(e.x, e.y + 6, 6, 85, e.t);
+        else if (e.alt % 3 === 0) starRing(e.x, e.y + 6, 5, 3, 80, e.t, 0.45);
         else { const c = aim(e.x, e.y); for (const k of [-0.22, 0, 0.22]) eshot(e.x, e.y + 8, c + k, 125, thornsOn() && !k); }
       }
       if (e.y < -50 && e.t > e.life) e.gone = true;
@@ -154,7 +167,7 @@ function mine(x, o) {
       if (e.t > e.fuse && e.y > 30) { damage(e, 99); return; }
       if (e.y > H + 20) e.gone = true;
     },
-    onDeath(e) { ringX(e.x, e.y, 12, 72, e.spin); sfx.bloom && sfx.bloom(); },
+    onDeath(e) { polyRing(e.x, e.y, 6, 2, 72, e.spin); sfx.bloom && sfx.bloom(); },
     draw: drawMine });
 }
 function mineField(n) { for (let i = 0; i < n; i++) later(i * 0.35, () => mine(rand(40, W - 40), { vy: rand(36, 52), fuse: rand(5, 7.5) })); }
@@ -210,7 +223,7 @@ function startLoom() {
         } else if (e.pat === 1) {
           e.rays = 0; e.spinV = 1.4;
           if (e.shotT <= 0) { e.shotT = 0.16; for (let i = 0; i < 4; i++) { const [x, y, a] = loomTip(e, i); eshotX(x, y, a, 95, { av: 0.2, avT: 2 }); } }
-          if (e.t2 <= 0) { e.t2 = 1.4; const c = aim(e.x, e.y); rodFan(e.x, e.y, c, 3, 0.3, 3, 120, 170); }
+          if (e.t2 <= 0) { e.t2 = 1.4; e.alt = (e.alt || 0) + 1; if (e.alt % 2) { const c = aim(e.x, e.y); rodFan(e.x, e.y, c, 3, 0.3, 3, 120, 170); } else spinPoly(e.x, e.y, 6, 3, 95, e.spin, 0.7); }
         } else {
           e.rays = 0; e.spinV = -0.8;
           if (e.shotT <= 0) { e.shotT = 0.12; for (const s of [-1, 1]) weave(e.x + s * 34, e.y + 20, Math.PI / 2 - s * 0.2, 100, 2.4, 4, s > 0 ? 0 : 0.6); }
@@ -231,7 +244,7 @@ function startLoom() {
 // A shard of the star held in a cage, ringed by six armour segments that turn around it. Phase 1: break the
 // ring, piece by piece, while it fires through the gaps. Phase 2: the shard is bare; it calls flares and spins
 // lattices of sunlight. Phase 3: supernova, everything at once, faster.
-const COR_N = 6, COR_R = 54;
+const COR_N = 6, COR_R = 46;
 function corSegPos(c) {
   const m = c.parent, k = ENEMY_S * BOSS_S, a = m.spin + c.i * TAU / COR_N;
   return { x: m.x + Math.cos(a) * COR_R * k, y: m.y + Math.sin(a) * COR_R * k, a };
@@ -246,7 +259,7 @@ function startCorona() {
         e.y += (150 - e.y) * Math.min(1, dt * 0.9); e.invuln = true;
         if (e.y > 142 && !(cine && cine.t < CINE_LEN)) {
           e.phase = 'fight'; e.t = 0; e.hp = 0; e.maxhp = 0; e.childMax = COR_N * 55;
-          for (let i = 0; i < COR_N; i++) spawn({ type: 'corseg', part: true, parent: e, i, x: e.x, y: e.y, hp: 55, armor: false, score: 3000, fireT: 1 + i * 0.25, boxes: [[0, 0, 13]],
+          for (let i = 0; i < COR_N; i++) spawn({ type: 'corseg', part: true, bigPart: true, parent: e, i, x: e.x, y: e.y, hp: 55, armor: false, score: 3000, fireT: 1 + i * 0.25, boxes: [[0, 0, 13]],
             update(c, dt) {
               c.t += dt; const P = corSegPos(c); c.x = P.x; c.y = P.y; c.fireT -= dt;
               if (c.fireT <= 0 && c.y < 360) { c.fireT = 2.4; const o = Math.cos(c.parent.spin * 2 + c.i) > 0; if (o) rod(c.x, c.y, aim(c.x, c.y), 3, 110, 160); else eshotX(c.x, c.y, P.a, 100, { av: 0.4, avT: 1.6 }); }
@@ -269,13 +282,18 @@ function startCorona() {
         if (e.shotT <= 0) { e.shotT = 0.22; eshotX(e.x, e.y, e.spin * 3, 80, { av: 0.15, avT: 2 }); eshotX(e.x, e.y, e.spin * 3 + Math.PI, 80, { av: 0.15, avT: 2 }); }
         if (e.t2 <= 0) { e.t2 = 7; flare(clamp(player.y + rand(-30, 30), 300, 590), { quiet: true }); }
       } else if (e.stage === 2) {
-        if (e.shotT <= 0) { e.shotT = 1.1; lattice(e.x, e.y, 14, 90, rand(0, TAU), 0.8, thornsOn()); }
+        if (e.shotT <= 0) { e.shotT = 1.1; e.alt = (e.alt || 0) + 1; if (e.alt % 2) lattice(e.x, e.y, 14, 90, rand(0, TAU), 0.8, thornsOn()); else starRing(e.x, e.y, 6, 4, 95, e.spin, 0.5); }
         if (e.t2 <= 0) { e.t2 = 4.2; flare(clamp(player.y + rand(-20, 20), 280, 600), { quiet: true }); }
         if (e.t3 <= 0) { e.t3 = 2.4; stopAim(e.x, e.y, 16, 120, rand(0, TAU), 0.7, 135); }
         e.lzT = (e.lzT ?? 3) - dt;
-        if (e.lzT <= 0) { e.lzT = 6.5; const c = aim(e.x, e.y); laser(e, { a: c - 1, av: 0.7, warn: 1.1, burn: 1.4, w: 4, col: '#ffb347' }); laser(e, { a: c + 1, av: -0.7, warn: 1.1, burn: 1.4, w: 4, col: '#ffb347' }); }
+        if (e.lzT <= 0) {
+          e.lzT = 6.5; e.lzN = (e.lzN || 0) + 1; const c = aim(e.x, e.y);
+          // scissors closing on you, then a turning wheel of four sunbeams
+          if (e.lzN % 2) { laser(e, { a: c - 1, av: 0.7, warn: 1.1, burn: 1.4, w: 4, col: '#ffb347' }); laser(e, { a: c + 1, av: -0.7, warn: 1.1, burn: 1.4, w: 4, col: '#ffb347' }); }
+          else laserSpokes(e, 4, { a: c + Math.PI / 4, av: (e.lzN % 4 ? 1 : -1) * 0.45, burn: 2.6, w: 4, col: '#ffb347' });
+        }
       } else {
-        if (e.shotT <= 0) { e.shotT = 0.85; ringX(e.x, e.y, 18, 100, e.spin); ringX(e.x, e.y, 18, 75, -e.spin); }
+        if (e.shotT <= 0) { e.shotT = 0.85; e.alt = (e.alt || 0) + 1; if (e.alt % 2) mandala(e.x, e.y, 14, 100, e.spin, 0.8); else roseRing(e.x, e.y, 6, 30, 110, e.spin); }
         if (e.t2 <= 0) { e.t2 = 3; flare(clamp(player.y + rand(-20, 20), 260, 600), { quiet: true, warn: 1.2 }); }
         if (e.t3 <= 0) { e.t3 = 0.1; eshotX(e.x, e.y, -e.spin * 4, 110, { av: -0.25, avT: 2 }); }
       }
@@ -315,7 +333,7 @@ const TL3 = [
   [35, () => { weaverPair('bar', 150, { w: 100 }); weaverPair('bar', 210, { w: 60, vy: 44 }); }],
   [39, () => { husk(90); husk(270); moth(180, { ty: 90 }); }],
   [43, () => { flare(300); later(1.8, () => flare(500)); mineField(4); }],
-  [47, () => { droneWave('center', 6); mothLine(3, 130); }],
+  [47, () => { lancer(180, { mode: 'spokes', n: 3, ty: 130, life: 8 }); mothLine(2, 110); }],
   [51, () => startLoom()],
   [53, () => { mine(80); mine(280); }],
   [56, () => { weaverPair('spin', 110, { r: 55, av: 1.4 }); weaverPair('spin', 250, { r: 55, av: -1.4 }); }],
@@ -323,7 +341,7 @@ const TL3 = [
   [64, () => { sower(90); sower(270); mineField(4); lancer(180, { mode: 'sweep', ty: 110 }); }],
   [68, () => { weaverPair('bar', 180, { w: 120, vy: 30 }); needlerSquad(5); }],
   [72, () => { flare(350, { dir: 1 }); later(1.2, () => flare(520, { dir: -1, quiet: true })); mothLine(3, 140); }],
-  [76.5, () => { husk(180); mineField(6); droneWave('right', 6); }],
+  [76.5, () => { lancer(90, { mode: 'spokes', n: 4, ty: 120, life: 8 }); mineField(4); later(2.5, () => lancer(270, { mode: 'spokes', n: 3, ty: 170, life: 6 })); }],
   [80.5, () => { weaverPair('spin', 180, { r: 80, av: 0.9 }); moth(70, { ty: 100 }); moth(290, { ty: 100 }); }],
   [85, () => { mineField(8); flare(440); }],
   [89, () => { needlerSquad(5); lancer(80, { mode: 'fan' }); lancer(280, { mode: 'fan' }); }],

@@ -1,6 +1,6 @@
 // ---------- the announcer: a female voice calls out the big moments ----------
 // Uses the browser's own speech voices (no files to download). Picks a female English voice where the system
-// has one, speaks low and steady (pitch 0.45; browsers allow 0 to 2), and ducks the music under each line. V turns it off and on.
+// has one, speaks very low and slow (pitch 0.15, rate 0.74; browsers allow 0 to 2), and ducks the music under each line. V turns it off and on.
 let voiceOn = (() => { try { return localStorage.getItem('graft.voice') !== '0'; } catch (e) { return true; } })();
 let voicePick = null, voiceBusyT = 0;
 const VOICE_PREF = /samantha|google us english|zira|aria|jenny|ava|allison|susan|victoria|karen|moira|tessa|serena|fiona|female|libby|sonia|natasha/i;
@@ -22,7 +22,7 @@ function say(text, pri) {
     if (!voicePick) findVoice();
     const u = new SpeechSynthesisUtterance(text);
     if (voicePick) { u.voice = voicePick; u.lang = voicePick.lang; }
-    u.rate = 0.92; u.pitch = 0.45; u.volume = 1;
+    u.rate = 0.74; u.pitch = 0.15; u.volume = 1;
     u.onstart = () => { if (musicGain && musicOn && actx) { const g = musicGain.gain, at = actx.currentTime; g.cancelScheduledValues(at); g.setTargetAtTime(MUSIC_VOL * 0.55, at, 0.05); } };
     u.onend = u.onerror = () => { voiceBusyT = 0; if (musicGain && musicOn && actx) { const g = musicGain.gain, at = actx.currentTime; g.cancelScheduledValues(at); g.setTargetAtTime(MUSIC_VOL, at, 0.25); } };
     voiceBusyT = pri; speechSynthesis.speak(u);
@@ -33,7 +33,7 @@ function setVoice(on) { voiceOn = on; try { localStorage.setItem('graft.voice', 
 const VOICE_LINES = {
   'OVERGROWTH': ['Overgrowth!', 5], 'FULL GRAFT': ['Full graft.', 4], 'EXTRA SHIP': ['Extra ship.', 3],
   'WARNING': ['Warning.', 4], 'GATE DOWN': ['Gate down.', 4], 'PHASE 2': ['Phase two.', 4], 'PHASE 3': ['Phase three.', 4],
-  'STAGE 1': ['Stage one. First light.', 3], 'STAGE 2': ['Stage two. High orbit.', 3], 'STAGE 3': ['Stage three. The corona.', 3], 'FINAL STAGE': ['Final stage. The first graft.', 3], 'OVERGROWTH READY': ['Overgrowth ready.', 4], 'FLARE': ['Solar flare.', 3], 'WEAVERS': ['Weavers.', 3], 'ANTIBODIES': ['Antibodies.', 3], 'LASERS': ['Lasers.', 3], 'LEECHES': ['Leeches.', 3],
+  'STAGE 1': ['Stage one. First light.', 3], 'STAGE 2': ['Stage two. High orbit.', 3], 'STAGE 3': ['Stage three. The corona.', 3], 'STAGE 4': ['Stage four. The first graft.', 3], 'FINAL STAGE': ['Final stage. The root.', 3], 'THE CROWN': ['Break the crown.', 4], 'THE MIND': ['The mind is open.', 4], 'THE ROOT': ['The root.', 4], 'TESSERACT DOWN': ['Tesseract down.', 4], 'OVERGROWTH READY': ['Overgrowth ready.', 4], 'FLARE': ['Solar flare.', 3], 'WEAVERS': ['Weavers.', 3], 'ANTIBODIES': ['Antibodies.', 3], 'LASERS': ['Lasers.', 3], 'LEECHES': ['Leeches.', 3],
   'SPINDLE DOWN': ['Spindle down.', 4], 'CLAWS DOWN': ['Claws down.', 4], 'MAW OPEN': ['The maw is open.', 4], 'RAGE': ['She is enraged.', 4], 'THORNS': ['Thorns.', 3], 'HEAT CRITICAL': ['Heat critical.', 2], 'LAST SHIP': ['Last ship.', 2], 'HEAT HIGH': ['Heat high.', 1],
 };
 const CHAIN_WORDS = ['', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'max'];

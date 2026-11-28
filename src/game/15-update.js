@@ -223,7 +223,8 @@ function updateParts(dt) {
       q.vx *= 0.965; q.vy = q.vy * 0.965 + 1.5; q.rot += q.vr * dt; q.vr *= 0.985;
       if (q.burn && q.life > q.max * 0.5 && Math.random() < 0.25) add.push({ x: q.x, y: q.y, vx: rand(-8, 8), vy: rand(8, 20), life: rand(0.25, 0.4), max: 0.4, size: 2.5 * q.size, kind: 'smoke' });
     }
-    else if (q.kind !== 'text' && q.kind !== 'wave') { q.vx *= 0.95; q.vy *= 0.95; }
+    else if (q.kind === 'wave') { if (q.clear && q.life > 0) haloSweep(player.x, player.y, q.size * (1.05 - 0.6 * q.life / q.max) + 4); }
+    else if (q.kind !== 'text') { q.vx *= 0.95; q.vy *= 0.95; }
   }
   parts = parts.filter(q => q.life > 0);
   if (add.length && parts.length < 1200) for (const q of add) parts.push(q);

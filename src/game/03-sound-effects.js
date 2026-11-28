@@ -246,6 +246,27 @@ const sfx = {
   budLost() { sv('sine', midi(76), midi(64), 0.22, 0.035, { sweep: 0.2 }); },
   oneup() { [71, 78, 83, 90].forEach((m, i) => { sv('triangle', midi(m), 0, 0.3, 0.07, { delay: i * 0.07, verb: 0.8 }); sv('sine', midi(m + 12), 0, 0.2, 0.025, { delay: i * 0.07 }); }); },
   // a bloom mine bursting: a pop and a spray of seeds
+  // a laser charging: a low thrum that swells and tightens as it aims (no beeps), a growl of rumble under it
+  laserCharge(dur) {
+    if (!gate('lzc', 260)) return;
+    dur = Math.max(0.35, dur || 0.9); const a = dur * 0.9;
+    sv('sawtooth', 36, 58, dur, 0.07, { lp: 110, lp1: 700, q: 7, attack: a, sweep: dur, dirt: true });
+    sv('sawtooth', 36.6, 58.9, dur, 0.05, { lp: 110, lp1: 700, q: 7, attack: a, sweep: dur });
+    sv('sine', 44, 66, dur, 0.16, { attack: a, sweep: dur });
+    sn(dur, 0.12, 'lowpass', 90, 520, { brown: true, attack: a });
+  },
+  // a laser firing: a heavy low thoom, then the beam's own buzz held for as long as it burns
+  laserFire(burn, w) {
+    if (!gate('lzf', 160)) return;
+    const k = Math.min(1.4, 0.7 + (w || 3) * 0.12), b = Math.max(0.3, burn || 0.7);
+    sv('sine', 120, 30, 0.7, 0.55 * k, { dirt: true, sweep: 0.4 });
+    sn(0.7, 0.45 * k, 'lowpass', 700, 60, { brown: true, verb: 0.5 });
+    sn(0.12, 0.12 * k, 'lowpass', 2200, 300, { dirt: true });
+    sv('sawtooth', 52, 47, b + 0.2, 0.06 * k, { lp: 380, lp1: 140, q: 3, attack: 0.03, dirt: true });
+    sv('sawtooth', 52.7, 47.5, b + 0.2, 0.05 * k, { lp: 380, lp1: 140, q: 3, attack: 0.03 });
+    sn(b + 0.15, 0.08 * k, 'bandpass', 240, 160, { brown: true, q: 1.5, attack: 0.03 });
+    duck(0.75, 0.05, 0.3);
+  },
   bloom() { sn(0.04, 0.4, 'highpass', 900, 0); sv('sine', 140, 50, 0.2, 0.4, { dirt: true }); sv('sine', 220, 520, 0.18, 0.12, { verb: 0.5 }); crackle(6, 0.12, 0.08); },
   // an enemy firing thorns: a sharp rising zip
   thorn() { if (!gate('thorn', 90)) return; sn(0.09, 0.08, 'bandpass', 1800, 6500, { q: 1.2 }); sn(0.03, 0.05, 'highpass', 5000, 0); },
