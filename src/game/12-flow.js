@@ -10,6 +10,7 @@ function startGame() {
   score = 0; lives = MODE.lives; nextExtra = 150000; bestChain = 0; bestRelease = 0; bonus = 0;
   streak = 0; streakT = 0; stats = { grafts: 0, releases: 0, overgrowths: 0, bestStreak: 0 };
   Object.assign(player, { x: 180, y: H + 30, alive: true, inv: 2, respawn: 0, fireCd: 0, enter: 0.9 });
+  heatReset();
   state = 'play'; skyMood = 0; startLaunch(); btnPause.textContent = 'PAUSE';
 }
 function gameOver() { state = 'over'; stateT = 0; saveHi(); }

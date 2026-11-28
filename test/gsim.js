@@ -40,7 +40,7 @@ for (let i = 0; i < 60 * 600 && g.state !== 'clear'; i++) {
   if (i % 2 === 0) g.render();
   for (const e of g.enemies) seen[e.type] = 1;
   maxEB = Math.max(maxEB, g.eBullets.length); maxChain = Math.max(maxChain, g.chain);
-  if (i % 1800 === 0) console.log('t', (i / 60).toFixed(0), g.state, 'stageT', g.stageT.toFixed(1), 'enemies', g.enemies.length, 'bullets', g.eBullets.length, 'grafts', n, 'chain', g.chain, 'score', g.score);
+  if (i % 1800 === 0) console.log('t', (i / 60).toFixed(0), g.state, 'stageT', g.stageT.toFixed(1), 'enemies', g.enemies.length, 'bullets', g.eBullets.length, 'grafts', n, 'chain', g.chain, 'score', g.score, 'heat', (g.heat || 0).toFixed(2), 'lives', g.lives);
 }
 console.log('run1', g.state, 'stageT', g.stageT.toFixed(1), 'score', g.score, 'types', Object.keys(seen).join(','), 'maxGrafts', maxG, 'releases', releases, 'bestRelease', g.bestRelease, 'maxChain', maxChain, 'maxBullets', maxEB, 'ms', Date.now() - t0);
 for (let i = 0; i < 60 * 4; i++) { g.update(1 / 60); g.render(); }

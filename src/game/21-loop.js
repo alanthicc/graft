@@ -16,5 +16,5 @@ function loop(now) {
 if (document.fonts && document.fonts.load) { document.fonts.load('800 20px "Unbounded"').catch(() => {}); document.fonts.load('600 12px "IBM Plex Mono"').catch(() => {}); }
 window.__graft = { render, update, startGame, release, keys, player, graftCount,
   get state() { return state; }, get stageT() { return stageT; }, get enemies() { return enemies; }, get eBullets() { return eBullets; },
-  get score() { return score; }, get lives() { return lives; }, get chain() { return chain; }, get bestRelease() { return bestRelease; }, get streak() { return streak; }, get stats() { return stats; }, get mode() { return MODE.key; }, toggleMode };
+  get score() { return score; }, get lives() { return lives; }, get chain() { return chain; }, get bestRelease() { return bestRelease; }, get streak() { return streak; }, get stats() { return stats; }, get mode() { return MODE.key; }, get heat() { return heat; }, toggleMode };
 requestAnimationFrame(loop);

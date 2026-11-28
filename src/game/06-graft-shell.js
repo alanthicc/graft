@@ -41,6 +41,7 @@ function clearShell(burst) {
 }
 function breakGraft(ri, si) {
   const before = ringCount(ri);
+  heatAdd(-0.01);
   const kill = [si];
   if (ri === 2 && MODE.cracks) { kill.push((si + 1) % 18, (si + 17) % 18); }
   for (const k of kill) {
@@ -89,6 +90,7 @@ function release(all) {
   addScore(pts);
   popup(p.x, p.y - 46, '+' + pts + (N > 1 ? '  x' + relMult.toFixed(1) : ''), '#ffd79a');
   bestRelease = Math.max(bestRelease, N);
+  if (N >= 6) heatAdd(0.006 + N * 0.0008);
   if (N >= 12) { chain = Math.min(10, chain + 1); bestChain = Math.max(bestChain, chain); popup(p.x, p.y - 60, 'CHAIN ' + chain, '#b8ffcf'); }
   const R = 40 + 4 * N;
   for (const b of eBullets) if ((b.x - p.x) ** 2 + (b.y - p.y) ** 2 < R * R) { b.life = 0; spark(b.x, b.y, 2, b.thorn ? '#ff8080' : '#ffc4dc', 60); }

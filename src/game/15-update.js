@@ -10,7 +10,7 @@ function update(dt) {
   scrollV += (vT - scrollV) * Math.min(1, dt * 1.6);
   scroll += scrollV * dt;
   // the sky turns from dawn to the hive's red light as the boss closes in, and back once it is beaten
-  const moodT = state === 'play' || state === 'paused' ? (bossRef ? 1 : clamp((stageT - 70) / 45, 0, 1)) : 0;
+  const moodT = state === 'play' || state === 'paused' ? (bossRef ? 1 : clamp((stageT - 56) / 38, 0, 1)) : 0;
   skyMood += (moodT - skyMood) * Math.min(1, dt * 0.5);
   if (state === 'play') updateLaunch(dt); else if (state !== 'paused') launch = null;
   if (banner) { banner.t += dt; if (banner.t > banner.dur) banner = null; }
@@ -25,7 +25,9 @@ function update(dt) {
   if (relHeld) { relHeldT += dt; if (!relDone && relHeldT >= 0.4) { relDone = true; release(true); } }
   updatePlayer(dt);
   updateShots(dt);
-  for (const e of enemies) { e.update(e, dt); if (e.flashT > 0) e.flashT -= dt; }
+  const pace = heatPace();
+  for (const e of enemies) { e.update(e, e.boss || e.part ? dt : dt * pace); if (e.flashT > 0) e.flashT -= dt; kickDecay(e, dt); }
+  heatTick(dt);
   hitEnemies();
   updateEnemyBullets(dt);
   updateParts(dt);
@@ -71,7 +73,7 @@ function nearestTarget(x, y, relN) {
   let best = null, bd = 1e9;
   for (const e of enemies) {
     if (e.dead || e.invuln || e.y < -10) continue;
-    if (e.needRelease && relN < 12) continue;
+    if (e.needRelease && !(relN >= 1)) continue;
     const d = (e.x - x) ** 2 + (e.y - y) ** 2; if (d < bd) { bd = d; best = e; }
   }
   return best;
@@ -107,7 +109,7 @@ function hitEnemies() {
       if (hitsBox(e, s.x, s.y, 2)) {
         s.hit = true;
         if (e.invuln || e.needRelease) { sfx.ping(); parts.push({ x: s.x, y: s.y, vx: rand(-60, 60), vy: 60, life: 0.15, max: 0.15, size: 2, kind: 'spark', color: '#9fd8ff' }); }
-        else { damage(e, e.armor ? 0.25 : 1, 1); if (Math.random() < 0.4) parts.push({ x: s.x, y: s.y, vx: rand(-50, 50), vy: rand(20, 80), life: 0.12, max: 0.12, size: 2, kind: 'spark', color: e.armor ? '#a8b8b4' : '#d8fff0' }); }
+        else { damage(e, e.armor ? 0.25 : 1, 1); hitKick(e, 0, -0.9, s.x, s.y); }
         break;
       }
     }
@@ -117,8 +119,8 @@ function hitEnemies() {
       if (e.dead || e.y < -20) continue;
       if (hitsBox(e, s.x, s.y, 3)) {
         s.hit = true;
-        if (e.invuln || (e.needRelease && s.relN < 12)) { sfx.ping(); spark(s.x, s.y, 3, '#9fd8ff', 80); }
-        else { damage(e, 4, s.relMult); spark(s.x, s.y, 3, '#ffd79a', 90); }
+        if (e.invuln || (e.needRelease && !(s.relN >= 1))) { sfx.ping(); spark(s.x, s.y, 3, '#9fd8ff', 80); }
+        else { const v = Math.hypot(s.vx, s.vy) || 1; damage(e, 4, s.relMult); hitKick(e, s.vx / v * 2.2, s.vy / v * 2.2, s.x, s.y); spark(s.x, s.y, 4, '#ffd79a', 110); }
         break;
       }
     }
@@ -131,7 +133,7 @@ function hitEnemies() {
 function playerHit() {
   const p = player;
   if (!p.alive || p.inv > 0 || p.enter > 0 || state !== 'play') return;
-  p.alive = false; lives--; p.respawn = 1.6;
+  p.alive = false; lives--; p.respawn = 1.6; heatAdd(-0.3);
   if (chain > 0) popup(p.x, p.y - 30, 'CHAIN LOST', '#ff8f8f');
   chain = 0; relHeld = false; streak = 0; streakT = 0;
   clearShell(true);

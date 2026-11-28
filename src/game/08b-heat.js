@@ -1,0 +1,72 @@
+// ---------- heat, point-blank kills, hit feedback ----------
+// Heat is a 0..1 difficulty level that follows how you play. It creeps up while you stay alive and rises with
+// kills, big releases and full Grafts; losing a ship or a graft cools it. Hotter means faster bullets, faster
+// enemies and a few more of them in each wave. Casual mode never runs hotter than about half.
+let heat = 0, heatStep = 0;
+const heatCap = () => MODE.key === 'casual' ? 0.45 : 1;
+const heatSpd = () => 1 + 0.28 * heat;
+const heatPace = () => 1 + 0.2 * heat;
+const heatExtra = (n) => Math.round(n * 0.5 * heat);
+function heatAdd(d) {
+  heat = clamp(heat + d, 0, heatCap());
+  const step = Math.floor(heat * 4 + 1e-6);
+  if (step > heatStep && state === 'play') showToast(['', 'HEAT RISING', 'HEAT HIGH', 'HEAT CRITICAL', 'HEAT CRITICAL'][step], ['', '#ffcf7a', '#ff9a4a', '#ff5d6c', '#ff5d6c'][step]);
+  heatStep = step;
+}
+function heatTick(dt) { if (state === 'play' && player.alive && !launch && !bossRef) heatAdd(dt * 0.002); }
+function heatReset() { heat = 0; heatStep = 0; }
+
+// a kill close to the ship scores more and shakes loose a few seeds to graft
+const PB_NEAR = 48, PB_FAR = 80;
+function pointBlank(e) {
+  const p = player;
+  if (!p.alive || e.boss || e.part || state !== 'play') return 1;
+  const d = Math.hypot(e.x - p.x, e.y - p.y);
+  if (d >= PB_FAR) return 1;
+  const near = d < PB_NEAR, k = near ? 2 : 1.5;
+  popup(e.x, e.y - 22, near ? 'POINT BLANK x2' : 'CLOSE x1.5', near ? '#ffe48a' : '#ffd79a');
+  spark(e.x, e.y, near ? 10 : 6, '#ffe48a', 160);
+  const away = Math.atan2(e.y - p.y, e.x - p.x), n = near ? 3 : 2;
+  for (let i = 0; i < n; i++) {
+    const a = away + (i - (n - 1) / 2) * 0.7, v = 38 + i * 6;
+    eBullets.push({ x: e.x, y: e.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v + 18, r: 4, thorn: false, life: 6, grazed: false, scored: false });
+  }
+  if (near) { hitStop = Math.max(hitStop, 0.03); shake = Math.max(shake, 0.18); }
+  return k;
+}
+
+// every hit kicks the enemy back a little and throws sparks; armour throws chips
+function hitKick(e, kx, ky, x, y) {
+  const m = e.boss ? 0.25 : e.part ? 0.4 : e.big ? 0.5 : e.armor ? 0.45 : 1;
+  e.kbx = clamp((e.kbx || 0) + kx * m, -6, 6); e.kby = clamp((e.kby || 0) + ky * m, -6, 6);
+  parts.push({ x, y, vx: 0, vy: 0, life: 0.06, max: 0.06, size: e.armor ? 3 : 4, kind: 'muzzle', color: '#ffffff' });
+  if (e.armor) {
+    if (Math.random() < 0.55) for (let i = 0; i < 2; i++) parts.push({ x, y, vx: rand(-90, 90), vy: rand(30, 140), life: rand(0.25, 0.5), max: 0.5, size: rand(1.8, 3), kind: 'spark', color: ['#8a7a5a', '#c8b48a', '#5a4a32'][i + (Math.random() < 0.5 ? 1 : 0)] });
+  } else for (let i = 0; i < 2; i++) parts.push({ x, y, vx: rand(-70, 70), vy: rand(10, 110), life: rand(0.1, 0.2), max: 0.2, size: rand(1.5, 2.4), kind: 'spark', color: i ? '#d8fff0' : '#ffcf7a' });
+}
+function kickDecay(e, dt) { if (e.kbx || e.kby) { const k = Math.exp(-dt * 16); e.kbx *= k; e.kby *= k; if (Math.abs(e.kbx) + Math.abs(e.kby) < 0.05) e.kbx = e.kby = 0; } }
+
+// armour cracks open as it loses health: up to four jagged cracks, glowing hot near the end
+function drawCracks(e) {
+  if (!e.armor || !(e.maxhp > 0) || e.invuln) return;
+  const lv = Math.min(4, Math.floor((1 - e.hp / e.maxhp) * 5));
+  if (lv <= 0) return;
+  const R = e.boxes[0][2], seed = e.crk || (e.crk = 1 + Math.floor(Math.random() * 997));
+  ctx.save(); ctx.translate(e.x, e.y);
+  for (let pass = 0; pass < 2; pass++) {
+    if (pass && lv < 3) break;
+    ctx.fillStyle = ctx.strokeStyle = pass ? 'rgba(255,150,70,0.85)' : 'rgba(20,12,6,0.9)';
+    ctx.lineWidth = pass ? 0.6 : 1.4;
+    for (let i = 0; i < lv; i++) {
+      const a = hash(seed + i * 31) * TAU; let r0 = R * 0.2, px = Math.cos(a) * r0, py = Math.sin(a) * r0;
+      if (!PIX) { ctx.beginPath(); ctx.moveTo(px, py); }
+      for (let k = 1; k <= 3; k++) {
+        const rr = R * (0.2 + 0.27 * k), aa = a + (hash(seed + i * 31 + k) - 0.5) * 0.7, nx = Math.cos(aa) * rr, ny = Math.sin(aa) * rr;
+        if (PIX) pxLine(px, py, nx, ny, pass ? 0.5 : 1); else ctx.lineTo(nx, ny);
+        px = nx; py = ny;
+      }
+      if (!PIX) ctx.stroke();
+    }
+  }
+  ctx.restore();
+}

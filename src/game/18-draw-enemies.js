@@ -238,6 +238,6 @@ function drawNode(n) {
 }
 function drawNodeTag(n) {
   ctx.font = '600 8px ' + FM; ctx.textAlign = 'center'; ctx.fillStyle = 'rgba(255,215,154,0.85)';
-  if (n.needRelease) { if (PIX) pixText('12+', n.x, n.y + 27, 8, 'rgba(255,215,154,0.85)', 'center'); else ctx.fillText('12+', n.x, n.y + 24); }
+  if (n.needRelease) { if (PIX) pixText('RELEASE', n.x, n.y + 27, 8, 'rgba(255,215,154,0.85)', 'center'); else ctx.fillText('RELEASE', n.x, n.y + 24); }
 }
 

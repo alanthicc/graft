@@ -113,6 +113,14 @@ function drawPaused() {
   txt(padMode ? (padPS ? 'Press Options or Cross to resume' : 'Press Menu or A to resume') : touchMode ? 'Tap to resume' : 'Press P or Enter to resume', W / 2, 324, 10, '#a9c4bb', 'center', FM, 500);
 }
 
+// an enemy, pushed back by its knockback (by whole pixels in pixel mode), with its armour cracks on top
+function drawEnemy(e) {
+  let kx = e.kbx || 0, ky = e.kby || 0;
+  if (PIX) { kx = Math.round(kx * PXS) / PXS; ky = Math.round(ky * PXS) / PXS; }
+  FL = e.flashT > 0;
+  if (kx || ky) { ctx.save(); ctx.translate(kx, ky); e.draw(e); FL = false; drawCracks(e); ctx.restore(); }
+  else { e.draw(e); FL = false; drawCracks(e); }
+}
 function render() {
   ctx.setTransform(sx, 0, 0, sy, 0, 0);
   if (PIX) ctx.imageSmoothingEnabled = false;
@@ -124,8 +132,8 @@ function render() {
   }
   drawBackground();
   if (state !== 'title') {
-    for (const e of enemies) if (e.ground) { FL = e.flashT > 0; e.draw(e); }
-    for (const e of enemies) if (!e.ground) { FL = e.flashT > 0; e.draw(e); }
+    for (const e of enemies) if (e.ground) drawEnemy(e);
+    for (const e of enemies) if (!e.ground) drawEnemy(e);
     FL = false;
     drawShots();
     drawPlayer();

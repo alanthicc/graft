@@ -1,7 +1,7 @@
 // ---------- enemies ----------
 function drone(x0, o) {
   o = o || {};
-  return spawn({ type: 'drone', x: x0, y: -20, x0, hp: 3, score: 100, vx: o.vx || 0, vy: o.vy || 95, amp: o.amp ?? 0, freq: o.freq ?? 2, shotT: rand(0.5, 1.5), shots: o.shots ?? 1, boxes: [[0, 0, 10]],
+  return spawn({ type: 'drone', x: x0, y: -20, x0, hp: 3, score: 100, vx: o.vx || 0, vy: o.vy || 120, amp: o.amp ?? 0, freq: o.freq ?? 2, shotT: rand(0.5, 1.5), shots: o.shots ?? 1, boxes: [[0, 0, 10]],
     update(e, dt) {
       e.t += dt; e.y += e.vy * dt; e.x = e.x0 + e.vx * e.t + Math.sin(e.t * e.freq) * e.amp;
       e.shotT -= dt;
@@ -10,11 +10,11 @@ function drone(x0, o) {
     }, draw: drawDrone });
 }
 function droneWave(side, n) {
-  n = n || 6;
-  for (let i = 0; i < n; i++) later(i * 0.22, () => {
-    if (side === 'left') drone(50, { vx: 55, vy: 105 });
-    else if (side === 'right') drone(310, { vx: -55, vy: 105 });
-    else drone(180, { amp: 90, freq: 1.8, vy: 90 });
+  n = (n || 6) + heatExtra(n || 6);
+  for (let i = 0; i < n; i++) later(i * 0.17, () => {
+    if (side === 'left') drone(50, { vx: 70, vy: 135 });
+    else if (side === 'right') drone(310, { vx: -70, vy: 135 });
+    else drone(180, { amp: 95, freq: 2.1, vy: 118 });
   });
 }
 function sower(x, o) {
@@ -41,23 +41,23 @@ function needler(x, delay) {
       if (e.phase === 0) { e.y += (e.ty - e.y) * Math.min(1, dt * 4); if (e.ty - e.y < 3) { e.phase = 1; e.t = 0; } }
       else if (e.phase === 1) {
         if (e.t > 0.35 && !e.fired) { e.fired = true; const c = aim(e.x, e.y); for (const o of [-0.13, 0, 0.13]) eshot(e.x, e.y + 8, c + o, 230, true); }
-        if (e.t > 0.8) { e.phase = 2; e.vx = e.x < 180 ? -150 : 150; e.vy = 160; }
+        if (e.t > 0.7) { e.phase = 2; e.vx = e.x < 180 ? -190 : 190; e.vy = 210; }
       } else { e.x += e.vx * dt; e.y += e.vy * dt; if (e.y > H + 30 || e.x < -30 || e.x > W + 30) e.gone = true; }
     }, draw: drawNeedler });
   if (delay) later(delay, make); else make();
 }
-function needlerSquad(n) { for (let i = 0; i < n; i++) needler(40 + i * (280 / Math.max(1, n - 1)), i * 0.18); }
+function needlerSquad(n) { n += heatExtra(2); for (let i = 0; i < n; i++) needler(40 + i * (280 / Math.max(1, n - 1)), i * 0.18); }
 function bloom(x) {
   return spawn({ type: 'bloom', small: true, x, x0: x, y: -16, hp: 2, score: 50, boxes: [[0, 0, 9]],
-    update(e, dt) { e.t += dt; e.y += 48 * dt; e.x = e.x0 + Math.sin(e.t * 1.6) * 18; if (e.y > H + 20) e.gone = true; },
+    update(e, dt) { e.t += dt; e.y += 62 * dt; e.x = e.x0 + Math.sin(e.t * 1.6) * 18; if (e.y > H + 20) e.gone = true; },
     onDeath(e) { const off = rand(0, TAU); for (let k = 0; k < 12; k++) eshot(e.x, e.y, off + k * TAU / 12, 72); sfx.bloom(); },
     draw: drawBloom });
 }
-function bloomLine(n) { for (let i = 0; i < n; i++) later(i * 0.35, () => bloom(50 + Math.random() * 260)); }
+function bloomLine(n) { n += heatExtra(n); for (let i = 0; i < n; i++) later(i * 0.28, () => bloom(50 + Math.random() * 260)); }
 function husk(x) {
   return spawn({ type: 'husk', ground: true, armor: true, x, y: -30, hp: 40, score: 1500, ringT: rand(0.8, 1.6), thornT: 1.2, boxes: [[0, 0, 16]],
     update(e, dt) {
-      e.t += dt; e.y += 50 * dt;
+      e.t += dt; e.y += 58 * dt;
       if (e.y > 30 && e.y < 520) {
         e.ringT -= dt; e.thornT -= dt;
         if (e.ringT <= 0) { e.ringT = 2.2; const off = rand(0, TAU); for (let k = 0; k < 10; k++) eshot(e.x, e.y, off + k * TAU / 10, 72); }

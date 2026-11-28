@@ -54,7 +54,7 @@ function startBoss() {
       if (e.stage !== 1) return false;
       e.stage = 2; e.invuln = true; e.hp = 0; e.maxhp = 0; e.childMax = 4 * 36;
       cancelBullets(); explode(e.x, e.y, 1.5);
-      showBanner('PHASE 2', 'NODES BREAK ONLY TO RELEASES OF 12+', '#ffb347', 2.6);
+      showBanner('PHASE 2', 'ONLY RELEASED SEEDS BREAK THE NODES', '#ffb347', 2.6);
       for (let i = 0; i < 4; i++) spawn({ type: 'node', part: true, parent: e, a0: i * TAU / 4, x: e.x, y: e.y, hp: 36, needRelease: true, score: 2500, big: false, fireT: 1.5 + i * 0.65, boxes: [[0, 0, 11]],
         update(n, dt) {
           const c = n.parent; n.t += dt;

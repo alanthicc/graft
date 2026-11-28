@@ -8,7 +8,7 @@ function showToast(text, color) { toast = { text, t: 0, color: color || '#ffd79a
 function later(s, fn) { delayed.push({ t: s, fn }); }
 function spawn(e) { e.t = e.t || 0; e.flashT = 0; e.dead = false; e.gone = false; e.maxhp = e.maxhp || e.hp; enemies.push(e); return e; }
 function eshot(x, y, a, spd, thorn, r) {
-  spd *= MODE.bspd;
+  spd *= MODE.bspd * heatSpd();
   if (Math.random() < 0.25) parts.push({ x, y, vx: 0, vy: 0, life: 0.12, max: 0.12, size: thorn ? 7 : 5, kind: 'muzzle', color: thorn ? '#ff5d6c' : '#ff9cc8' });
   eBullets.push({ x, y, vx: Math.cos(a) * spd, vy: Math.sin(a) * spd, r: r || (thorn ? 3.2 : 4), thorn: !!thorn, life: 12, grazed: false, scored: false });
   if (thorn) sfx.thorn();
