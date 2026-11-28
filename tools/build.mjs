@@ -6,11 +6,13 @@ import { fileURLToPath } from 'node:url';
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const dir = join(root, 'src', 'game');
 const files = readdirSync(dir).filter(f => f.endsWith('.js')).sort();
-// rendered sprites: art/sprites/manifest.json lists {name: {w, h}} in game units; each PNG is inlined as a data URL
-const artDir = join(root, 'art', 'sprites'), man = existsSync(join(artDir, 'manifest.json')) ? JSON.parse(readFileSync(join(artDir, 'manifest.json'), 'utf8')) : {};
+// sprites: art/pixel (the pixel-art set, made by tools/art/pixelize.py) or, with --painted or when it is missing,
+// art/sprites (the painted set). manifest.json lists {name: {w, h, px, py}} in game units; each PNG is inlined as a data URL
+const pixDir = join(root, 'art', 'pixel'), painted = process.argv.includes('--painted') || !existsSync(join(pixDir, 'manifest.json'));
+const artDir = painted ? join(root, 'art', 'sprites') : pixDir, man = existsSync(join(artDir, 'manifest.json')) ? JSON.parse(readFileSync(join(artDir, 'manifest.json'), 'utf8')) : {};
 const src = {}, dim = {};
 for (const [k, d] of Object.entries(man)) { const f = join(artDir, k + '.png'); if (!existsSync(f)) continue; src[k] = 'data:image/png;base64,' + readFileSync(f).toString('base64'); dim[k] = d; }
-const art = `// == art (${Object.keys(src).length} sprites) ==\nconst ART_SRC = ${JSON.stringify(src)};\nconst ART_DIM = ${JSON.stringify(dim)};\n`;
+const art = `// == art (${Object.keys(src).length} ${painted ? 'painted' : 'pixel'} sprites) ==\nconst ART_PIX = ${!painted};\nconst ART_SRC = ${JSON.stringify(src)};\nconst ART_DIM = ${JSON.stringify(dim)};\n`;
 const js = '(() => {\n"use strict";\n' + art + files.map(f => `// == ${f} ==\n` + readFileSync(join(dir, f), 'utf8')).join('') + '})();\n';
 const shell = readFileSync(join(root, 'src', 'shell.html'), 'utf8');
 if (!shell.includes('/*GAME*/')) throw new Error('shell.html is missing the /*GAME*/ marker');

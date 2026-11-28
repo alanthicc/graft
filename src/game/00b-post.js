@@ -49,8 +49,16 @@ precision highp float;
 in vec2 uv; out vec4 o;
 uniform sampler2D s, b0, b1;
 uniform vec4 wv[8]; uniform int nw;
-uniform float ab, t, bloomK, aspect, grain;
+uniform float ab, t, bloomK, aspect, grain, pk;
+uniform vec2 tsz;
 float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+// pixel mode: keep each art pixel square and hard-edged at any screen size, blending only the one screen
+// pixel where two art pixels meet (pk = screen pixels per art pixel; 0 = ordinary smooth sampling)
+vec2 sharp(vec2 u) {
+  if (pk <= 0.0) return u;
+  vec2 p = u * tsz, i = floor(p) + 0.5;
+  return (i + clamp((p - i) * max(pk, 1.0), -0.5, 0.5)) / tsz;
+}
 void main() {
   vec2 u = uv;
   for (int i = 0; i < 8; i++) {
@@ -63,14 +71,14 @@ void main() {
     if (r > 0.0001) u -= vec2(d.x / aspect, d.y) / r * f * 0.022;
   }
   vec2 cd = u - 0.5;
-  vec3 c = vec3(texture(s, u + cd * ab).r, texture(s, u).g, texture(s, u - cd * ab).b);
+  vec3 c = vec3(texture(s, sharp(u + cd * ab)).r, texture(s, sharp(u)).g, texture(s, sharp(u - cd * ab)).b);
   vec3 bl = texture(b0, u).rgb * 0.85 + texture(b1, u).rgb * 1.25;
   c += bl * bloomK;
   c += vec3(0.0, 0.014, 0.012) * (1.0 - c);       // teal lift in the shadows
   c = c / (1.0 + c * 0.2) * 1.14;                  // soft roll-off so bloom never clips flat
   float v = 1.0 - smoothstep(0.32, 1.2, length(cd * vec2(1.0, 0.82)));
   c *= mix(0.6, 1.0, v);
-  c += (hash(uv * 977.0 + fract(t)) - 0.5) * grain;
+  c += (hash((pk > 0.0 ? floor(uv * tsz) / tsz : uv) * 977.0 + fract(t)) - 0.5) * grain;
   o = vec4(c, 1.0);
 }`;
 
@@ -173,7 +181,7 @@ void main() { vec4 a = texture(s, uv); o = vec4(mix(texture(k, uv).rgb, a.rgb, a
     const aw = Math.max(1, sw >> 2), ah = Math.max(1, sh >> 2), bw = Math.max(1, sw >> 3), bh = Math.max(1, sh >> 3);
     A = [target(aw, ah), target(aw, ah)]; B = [target(bw, bh), target(bw, bh)];
     freeTarget(K); freeTarget(S); K = S = null;
-    if (progs.sky) { K = target(Math.max(1, sw >> 1), Math.max(1, sh >> 1)); S = target(sw, sh); }
+    if (progs.sky && !PIX) { K = target(Math.max(1, sw >> 1), Math.max(1, sh >> 1)); S = target(sw, sh); }
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   }
   function pass(p, dst, srcTex, setU) {
@@ -229,7 +237,8 @@ void main() { vec4 a = texture(s, uv); o = vec4(mix(texture(k, uv).rgb, a.rgb, a
       gl.uniform1f(U(p, 'bloomK'), 0.62 + fl * 0.5);
       gl.uniform1f(U(p, 'aspect'), W / H);
       gl.uniform1f(U(p, 't'), t);
-      gl.uniform1f(U(p, 'grain'), RM ? 0 : 0.022);
+      gl.uniform1f(U(p, 'grain'), RM ? 0 : PIX ? 0.014 : 0.022);
+      gl.uniform1f(U(p, 'pk'), PIX ? sw / canvas.width : 0); gl.uniform2f(U(p, 'tsz'), canvas.width, canvas.height);
     });
     gl.activeTexture(gl.TEXTURE0);
   }
@@ -240,6 +249,6 @@ void main() { vec4 a = texture(s, uv); o = vec4(mix(texture(k, uv).rgb, a.rgb, a
   // if the GPU drops out, put the 2D canvas back on screen until it returns
   view.addEventListener('webglcontextlost', (e) => { e.preventDefault(); dead = true; view.replaceWith(orig); }, false);
   view.addEventListener('webglcontextrestored', () => { try { init(); dead = false; orig.replaceWith(view); } catch (e) { dead = true; } }, false);
-  return { frame, resize, canvas: view, get live() { return !dead; }, get sky() { return !dead && !!(progs && progs.sky); } };
+  return { frame, resize, canvas: view, get live() { return !dead; }, get sky() { return !dead && !PIX && !!(progs && progs.sky); } };
 }
 

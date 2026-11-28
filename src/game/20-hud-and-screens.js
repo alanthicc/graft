@@ -114,8 +114,13 @@ function drawPaused() {
 
 function render() {
   ctx.setTransform(sx, 0, 0, sy, 0, 0);
+  if (PIX) ctx.imageSmoothingEnabled = false;
   shX = shY = 0;
-  if (shake > 0 && !RM) { shX = rand(-1, 1) * shake * 9; shY = rand(-1, 1) * shake * 9; ctx.translate(shX, shY); }
+  if (shake > 0 && !RM) {
+    shX = rand(-1, 1) * shake * 9; shY = rand(-1, 1) * shake * 9;
+    if (PIX) { shX = Math.round(shX * PXS) / PXS; shY = Math.round(shY * PXS) / PXS; }  // shake by whole pixels
+    ctx.translate(shX, shY);
+  }
   drawBackground();
   if (state !== 'title') {
     for (const e of enemies) if (e.ground) { FL = e.flashT > 0; e.draw(e); }

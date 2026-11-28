@@ -1,6 +1,12 @@
 // ---------- drawing: shots, bullets, particles ----------
 function drawShots() {
   ctx.globalCompositeOperation = 'lighter';
+  if (pixBullets()) {
+    for (const s of shots) pixDraw(PB.shot, s.x, s.y);
+    for (const s of shards) pixDraw(PB.shard[s.ripe > 0.99 ? 1 : 0][dir16(s.vx, s.vy)], s.x, s.y);
+    ctx.globalCompositeOperation = 'source-over';
+    return;
+  }
   ctx.fillStyle = 'rgba(90,255,190,0.45)';
   for (const s of shots) { ctx.beginPath(); ctx.ellipse(s.x, s.y, 2.2, 7, 0, 0, TAU); ctx.fill(); }
   ctx.fillStyle = '#eafff4';
@@ -16,6 +22,17 @@ function drawShots() {
   ctx.globalCompositeOperation = 'source-over';
 }
 function drawEBullets() {
+  if (pixBullets()) {
+    ctx.globalCompositeOperation = 'lighter';
+    for (const b of eBullets) pixDraw(b.thorn ? PB.thornHalo : PB.seedHalo, b.x, b.y);
+    ctx.globalCompositeOperation = 'source-over';
+    for (const b of eBullets) {
+      if (b.thorn) { pixDraw(PB.thorn[dir16(b.vx, b.vy)], b.x, b.y); continue; }
+      pixDraw(PB.seedBody, b.x, b.y);
+      pixDraw(PB.nucleus, b.x + Math.sin(b.life * 7) * 0.8, b.y + Math.cos(b.life * 7) * 0.8);
+    }
+    return;
+  }
   // seeds: soft spore cells with a nucleus. Thorns: dark barbed spines.
   ctx.globalCompositeOperation = 'lighter';
   ctx.fillStyle = 'rgba(255,110,170,0.4)'; ctx.beginPath();

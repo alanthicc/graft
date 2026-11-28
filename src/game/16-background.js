@@ -43,7 +43,20 @@ function drawCloudLayer(list, k, span, alpha, stretch) {
   }
   ctx.globalAlpha = 1;
 }
+// pixel mode: the sky is three hand-made pixel layers (tools/art/pixelize.py), each a seamless 360x640 tile
+// that scrolls at its own speed: the sea far below, a pale far cloud deck, and bright near clouds that pass
+// over the hive ships. Each layer moves by whole pixels.
+const pixSky = () => PIX && artOk('sky_sea') && artOk('sky_far') && artOk('sky_near');
+function skyTile(k, speed) {
+  let y = ((scroll * speed) % H + H) % H; y = Math.round(y * PXS) / PXS;
+  ctx.drawImage(SPR[k].im, 0, y - H, W, H); ctx.drawImage(SPR[k].im, 0, y, W, H);
+}
 function drawSky2D() {
+  if (pixSky()) {
+    ctx.fillStyle = '#081428'; ctx.fillRect(-20, -20, W + 40, H + 40);
+    skyTile('sky_sea', 0.12); skyTile('sky_far', 0.3);
+    return;
+  }
   const g = ctx.createLinearGradient(0, 0, 0, H);
   g.addColorStop(0, '#0d2034'); g.addColorStop(1, '#06111e');
   ctx.fillStyle = g; ctx.fillRect(-20, -20, W + 40, H + 40);
@@ -105,6 +118,15 @@ function drawBackground() {
   }
   ctx.globalCompositeOperation = 'source-over';
   for (const w of WRECKS) drawWreck(w);
+  if (pixSky()) {
+    skyTile('sky_near', 0.7);
+    // the hive's arrival turns the whole sky toward its red light
+    if (m > 0.02) {
+      ctx.globalCompositeOperation = 'multiply'; ctx.fillStyle = 'rgba(200,70,120,' + (0.55 * m).toFixed(3) + ')'; ctx.fillRect(-20, -20, W + 40, H + 40);
+      ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = 'rgba(70,0,40,' + (0.25 * m).toFixed(3) + ')'; ctx.fillRect(-20, -20, W + 40, H + 40);
+      ctx.globalCompositeOperation = 'source-over';
+    }
+  }
   // seed rain: the hive seeding the world below, thicker as it closes in
   ctx.globalCompositeOperation = 'lighter';
   ctx.lineWidth = 1.2; ctx.beginPath();

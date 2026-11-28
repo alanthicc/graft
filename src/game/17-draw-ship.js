@@ -18,6 +18,17 @@ function drawShip(x, y, s) {
   ctx.globalCompositeOperation = 'lighter';
   for (const ex of [-EX, EX]) {
     const fl = (art ? 12 : 9) + Math.sin(t * 40 + ex) * 1.5 + Math.random() * 2;
+    if (PIX) {
+      // pixel flame: rows one pixel tall, narrowing and cooling from white through cyan to deep blue
+      const rows = Math.round(fl * PXS), p = 1 / PXS;
+      for (let i = 0; i < rows; i++) {
+        const k = i / rows, hw = Math.max(p / 2, Math.round(EW * (1 - k) * PXS) / PXS);
+        ctx.fillStyle = k < 0.22 ? '#eafcff' : k < 0.5 ? '#5ac8ff' : k < 0.78 ? '#2f6bff' : '#1b2fa8';
+        if (k > 0.78 && (i + Math.floor(t * 30)) % 2) continue;
+        ctx.fillRect(Math.round((ex - hw) * PXS) / PXS, Math.round(EY * PXS) / PXS + i * p, Math.max(p, hw * 2), p);
+      }
+      continue;
+    }
     const eg = ctx.createLinearGradient(0, EY, 0, EY + fl);
     eg.addColorStop(0, 'rgba(220,250,255,0.95)'); eg.addColorStop(0.35, 'rgba(90,200,255,0.75)'); eg.addColorStop(1, 'rgba(40,90,255,0)');
     ctx.fillStyle = eg; ctx.beginPath(); ctx.moveTo(ex - EW, EY); ctx.lineTo(ex + EW, EY); ctx.lineTo(ex, EY + fl); ctx.closePath(); ctx.fill();

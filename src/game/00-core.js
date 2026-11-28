@@ -2,6 +2,9 @@ const W = 360, H = 640;
 // The visible canvas. With WebGL2 the game draws into an offscreen 2D canvas and the GPU post pass
 // (00b-post.js) composites it with bloom and shockwaves; without WebGL2 the game draws straight to it.
 const cvs = document.getElementById('game');
+// pixel mode: the game draws on a fixed 720x1280 canvas (2 pixels per game unit) that is scaled up crisply.
+// It is on when the build carries the pixel-art set; ?pix=0 turns it off.
+const PXS = 2, PIX = (typeof ART_PIX !== 'undefined' && ART_PIX) && (() => { try { return !/[?&]pix=0\b/.test(location.search || ''); } catch (e) { return true; } })();
 const GL = createPost(cvs);
 const ctx = cvs.getContext('2d');
 const viewEl = () => (GL && GL.live ? GL.canvas : cvs);
