@@ -12,6 +12,7 @@ const chainMult = () => 1 + chain * 0.5;
 let stageN = 1, startStage = 1, victory = null, stageStats = null;
 let optFrom = 'title';   // where the options screen was opened from
 const onTitle = () => state === 'title' || (state === 'options' && optFrom === 'title');
+const menuBg = () => onTitle() || state === 'names' || state === 'scores';
 const frozen = () => state === 'paused' || (state === 'options' && optFrom === 'paused');
 const STAGE_NAMES = { 1: 'FIRST LIGHT', 2: 'HIGH ORBIT', 3: 'THE CORONA', 4: 'THE FIRST GRAFT', 5: 'THE ROOT' }, LAST_STAGE = 5;
 

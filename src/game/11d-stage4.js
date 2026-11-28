@@ -90,14 +90,14 @@ function valvePair(o) { valve(-1, o); valve(1, o); }
 // A yoke of scaled crests carrying three heads. Each head sings its own part, in time with the heart: the left
 // throws petals, the middle aims, the right spins. Silence all three and the body screams until it dies or
 // leaves.
-const CHOIR_HEADS = [[-30, 2, 0], [0, -10, 1], [30, 2, 2]];
+const CHOIR_HEADS = [[-30, 2, 0], [0, 26, 1], [30, 2, 2]];
 function choirHeadPos(h) { const m = h.parent, k = ENEMY_S * BOSS_S, d = CHOIR_HEADS[h.i]; return { x: m.x + d[0] * k + Math.sin(m.t * 2 + h.i) * 2, y: m.y + d[1] * k * 0.8 }; }
 function startChoir() {
   holdTimeline = true;
   showBanner('WARNING', 'SOMETHING IS SINGING', '#ff9cc8', 2.4); sfx.alarm();
   later(2.2, () => {
     const m = bossRef = spawn({ type: 'choir', name: 'THE CHOIR', x: 180, y: -80, hp: 0, maxhp: 0, armor: true, boss: true, big: true, invuln: true, score: 12000, phase: 'enter', life: 0, shotT: 1, t2: 2, childMax: 3 * 60, scream: false,
-      boxes: [[0, 6, 22]],
+      boxes: [[0, -2, 18]],
       update(e, dt) {
         e.t += dt;
         if (e.phase === 'enter') {

@@ -5,6 +5,15 @@ function relPress() { if (relHeld) return; relHeld = true; relHeldT = 0; relDone
 function relUp() { if (relHeld && !relDone) release(false); relHeld = false; }
 window.addEventListener('keydown', (e) => {
   if (state === 'options') { ensureAudio(); optKey(e); return; }
+  if (state === 'names') { ensureAudio(); namesKey(e); return; }
+  if (state === 'scores') { e.preventDefault(); if (!e.repeat && stateT > 0.3) closeScores(); return; }
+  if (talk || state === 'ending' || state === 'credits') {
+    const a2 = KEYMAP[e.code]; if (a2) { e.preventDefault(); keys[a2] = true; }
+    if (talk && isPauseKey(e.code)) { e.preventDefault(); if (!e.repeat) talkSkip(); return; }
+    if (!e.repeat && (e.code === 'Enter' || e.code === 'NumpadEnter' || e.code === 'Space' || e.code === 'KeyZ' || a2 === 'release')) { e.preventDefault(); ensureAudio(); if (talk) talkNext(); else primaryAction(); }
+    return;
+  }
+  if (state === 'title' && e.code === 'KeyH' && !e.repeat) { openScores(); return; }
   const act = KEYMAP[e.code];
   if (act) { e.preventDefault(); keys[act] = true; if (act === 'release' && !e.repeat && state === 'play') relPress(); if (state === 'title' && !e.repeat && (act === 'left' || act === 'right')) toggleMode(act === 'left' ? -1 : 1); if (state === 'title' && !e.repeat && (act === 'up' || act === 'down')) toggleStage(act === 'up' ? -1 : 1); if (state === 'paused' && !e.repeat && (act === 'up' || act === 'down')) pauseMove(act === 'up' ? -1 : 1); }
   if (e.code === 'KeyO' && (state === 'title' || state === 'paused') && !e.repeat) { e.preventDefault(); openOptions(state); return; }

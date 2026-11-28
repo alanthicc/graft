@@ -133,12 +133,13 @@ function drawTitle() {
   // the stage pick, for testing and for jumping back in
   plate(76, 516, 208, 24, { c: 4 });
   diamond(90, 528, 2.5, UI.red); diamond(270, 528, 2.5, UI.red);
-  const gr = store('graft.grade.' + MODE.key + '.' + startStage);
-  txt('STAGE ' + startStage + '  ·  ' + STAGE_NAMES[startStage], W / 2, 531, 10, startStage === 1 ? UI.txt : '#ff9cc8', 'center', FD, 600);
-  if (gr) txt(gr, 260, 531, 9, GRADE_COL[gr] || UI.soft, 'right', FD, 600);
+  const gr = startKind !== 'run' && store('graft.grade.' + MODE.key + '.' + startStage);
+  txt(stagePickLabel(), W / 2, 531, startKind === 'run' ? 10 : 9, startKind === 'run' ? UI.txt : startKind === 'boss' ? UI.amber : '#ff9cc8', 'center', FD, 600);
+  if (gr) txt(gr, 278, 531, 9, GRADE_COL[gr] || UI.soft, 'right', FD, 600);
   ctx.globalAlpha = 0.55 + 0.45 * pl; txt(prompt2('TO LAUNCH'), W / 2, 560, 13, UI.amber, 'center', FD, 600); ctx.globalAlpha = 1;
-  txt('HI ' + pad(hiscore, 8) + '  ' + MODE.name, W / 2, 580, 10, UI.sub, 'center');
-  txt(padMode ? 'D-PAD: DIFFICULTY / STAGE' : touchMode ? 'Tap a box to change difficulty or stage' : 'LEFT/RIGHT: DIFFICULTY   UP/DOWN: STAGE   M: SOUND   N: MUSIC', W / 2, 595, 7, UI.mute, 'center', FM, 500);
+  const top = topList()[0];
+  txt('HI ' + pad(top ? Math.max(top.s, hiscore) : hiscore, 8) + '  ' + (top ? top.n + '  ' : '') + MODE.name, W / 2, 580, 10, UI.sub, 'center');
+  txt(padMode ? (padPS ? 'D-PAD: DIFFICULTY / STAGE   SQUARE: TOP TEN' : 'D-PAD: DIFFICULTY / STAGE   X: TOP TEN') : touchMode ? 'Tap a box to change it.  Tap HI for the top ten.' : 'LEFT/RIGHT: DIFFICULTY   UP/DOWN: STAGE   H: TOP TEN', W / 2, 595, 7, UI.mute, 'center', FM, 500);
   plate(124, 603, 112, 20, { c: 4, rivets: false });
   txt('OPTIONS', W / 2, 616, 9, UI.soft, 'center', FD, 600);
   txt(padMode ? (padPS ? 'TRIANGLE' : 'Y') : touchMode ? '' : 'O', 228, 616, 7, UI.mute, 'right', FM, 500);
@@ -153,7 +154,7 @@ function drawOver() {
   steelText('WITHERED', W / 2, 252, 30, '#ffb0b8', '#b3243a');
   txt('SCORE ' + pad(score, 8) + (score >= hiscore && score > 0 ? '  NEW BEST' : ''), W / 2, 280, 11, UI.txt, 'center');
   drawStats(300, UI.soft);
-  if (stateT > 1.2) blinkPrompt(prompt2('TO TRY AGAIN'), 362);
+  if (stateT > 1.2) blinkPrompt(prompt2(!practice && scoreQualifies(score) ? 'TO ENTER YOUR NAME' : 'TO TRY AGAIN'), 362);
 }
 // the stage results: each line ticks in, then the grade stamps down
 const RES_ROWS = 7, RES_T0 = 1.4, RES_DT = 0.26, RES_STAMP = RES_T0 + RES_ROWS * RES_DT + 0.35, RESULT_READY = RES_STAMP + 0.5;
@@ -207,7 +208,7 @@ function drawClear() {
     txt(stageStats.total + ' / 100', W / 2 + 54, gy - 10, 9, UI.sub, 'center', FM, 500);
     if (g === 'S') { ctx.globalAlpha = 0.5 + 0.5 * Math.sin(t * 6); txt('FLAWLESS GROWTH', W / 2, gy + 24, 9, col, 'center', FD, 600); ctx.globalAlpha = 1; }
   }
-  if (stateT > RESULT_READY) blinkPrompt(prompt2(last ? 'FOR TITLE' : 'FOR STAGE ' + (stageN + 1)), 466);
+  if (stateT > RESULT_READY) blinkPrompt(prompt2(practice ? 'FOR TITLE' : last ? 'TO CONTINUE' : 'FOR STAGE ' + (stageN + 1)), 466);
   if (last && stateT > RESULT_READY) txt('ALL CLEAR  ·  THANK YOU FOR PLAYING', W / 2, 482, 8, UI.amber, 'center', FM, 500);
 }
 function drawStats(y, c) {
@@ -259,8 +260,13 @@ function render() {
     if (PIX) { shX = Math.round(shX * PXS) / PXS; shY = Math.round(shY * PXS) / PXS; }  // shake by whole pixels
     ctx.translate(shX, shY);
   }
+  if (state === 'ending' || state === 'credits') {
+    drawEnding();
+    const ef = flash * (RM ? 0.5 : 1); if (ef > 0) { ctx.fillStyle = 'rgba(255,255,255,' + Math.min(0.8, ef * 2).toFixed(2) + ')'; ctx.fillRect(-20, -20, W + 40, H + 40); }
+    ctx.setTransform(sx, 0, 0, sy, 0, 0); drawTalk(); return;
+  }
   drawBackground();
-  if (!onTitle()) {
+  if (!menuBg()) {
     for (const e of enemies) if (e.ground) drawEnemy(e);
     for (const e of enemies) if (!e.ground && !e.onTop) drawEnemy(e);
     for (const e of enemies) if (e.onTop) drawEnemy(e);
@@ -280,8 +286,10 @@ function render() {
   ctx.setTransform(sx, 0, 0, sy, 0, 0);
   if (state === 'title') drawTitle();
   else if (onTitle()) { dim(0.35); drawOptions(); }
+  else if (state === 'names') drawNames();
+  else if (state === 'scores') drawScores();
   else {
-    drawCine(); drawHUD(); drawBanner();
+    drawCine(); drawHUD(); drawLesson(); drawBanner(); drawTalk();
     if (state === 'options') drawOptions();
     else if (state === 'over') drawOver();
     else if (state === 'clear') drawClear();

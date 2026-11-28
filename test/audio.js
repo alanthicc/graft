@@ -26,7 +26,7 @@ const ctx = new Proxy({}, { get(o, k) { if (k in o) return o[k]; if (/^create/.t
 function el() { return { style: {}, classList: { toggle: noop, add: noop, remove: noop }, addEventListener: noop, setAttribute: noop, blur: noop, getContext: () => ctx, getBoundingClientRect: () => ({ width: 400, height: 720, top: 0 }) }; }
 const els = {}, L = {}; let intervalFn = null;
 const win = { devicePixelRatio: 1, addEventListener: (t, f) => (L[t] = L[t] || []).push(f), matchMedia: () => ({ matches: false }), AudioContext: AC };
-const sb = { window: win, document: { getElementById: id => (els[id] = els[id] || el()), addEventListener: noop, fonts: { load: () => Promise.resolve() } }, localStorage: { getItem: () => null, setItem: noop }, performance: { now: () => now * 1000 }, requestAnimationFrame: noop, matchMedia: win.matchMedia, setInterval: (f) => { intervalFn = f; }, console, Math, Object, Array, String, parseInt, Promise, Float32Array };
+const sb = { window: win, document: { getElementById: id => (els[id] = els[id] || el()), addEventListener: noop, fonts: { load: () => Promise.resolve() } }, localStorage: { getItem: (k) => (k === 'graft.story' ? '0' : k === 'graft.lesson' ? '1' : null), setItem: noop }, performance: { now: () => now * 1000 }, requestAnimationFrame: noop, matchMedia: win.matchMedia, setInterval: (f) => { intervalFn = f; }, console, Math, Object, Array, String, parseInt, Promise, Float32Array };
 win.window = win; vm.createContext(sb); vm.runInContext(js.replace(/window\.__graft/, 'globalThis.__graft'), sb);
 const g = sb.__graft, key = (c, d) => (L[d ? 'keydown' : 'keyup'] || []).forEach(f => f({ code: c, preventDefault: noop, repeat: false }));
 key('KeyA', true); key('KeyA', false); // starts audio on title

@@ -60,6 +60,14 @@ for (const lab of ['run1c', 'run1d', 'run1e']) {
   console.log('results', JSON.stringify(g.stageStats));
 }
 key('Enter', true); key('Enter', false); console.log('from final clear ->', g.state);
+// the ending: let it play with a press now and then (each press finishes a line or skips the credits), through to the name entry
+{ const seen = new Set(); let n = 0;
+  for (let i = 0; i < 60 * 240 && (g.state === 'ending' || g.state === 'credits'); i++) { g.update(1 / 60); if (i % 3 === 0) g.render(); seen.add(g.state); if (i % 240 === 239) { key('Enter', true); key('Enter', false); n++; } }
+  console.log('ending went through', [...seen].join(' > '), '->', g.state, 'presses', n); }
+for (let i = 0; i < 30; i++) { g.update(1 / 60); g.render(); }
+key('Enter', true); key('Enter', false); console.log('name kept ->', g.state);
+for (let i = 0; i < 60; i++) { g.update(1 / 60); g.render(); }
+key('Enter', true); key('Enter', false); console.log('scores ->', g.state);
 key('ArrowDown', true); key('ArrowDown', false); console.log('stage pick ->', g.startStage);
 for (let i = 0; i < 30; i++) { g.update(1 / 60); g.render(); }
 key('Enter', true); key('Enter', false); console.log('title ->', g.state, 'stage', g.stageN);

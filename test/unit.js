@@ -6,7 +6,7 @@ const ctx = new Proxy({}, { get(o, k) { if (k in o) return o[k]; if (/^create/.t
 function el() { return { style: {}, hidden: false, classList: { toggle: noop, add: noop, remove: noop }, addEventListener: noop, setAttribute: noop, setPointerCapture: noop, blur: noop, getContext: () => ctx, getBoundingClientRect: () => ({ width: 390, height: 780 }) }; }
 const els = {}, L = {};
 const win = { devicePixelRatio: 3, addEventListener: (t, f) => (L[t] = L[t] || []).push(f), matchMedia: () => ({ matches: touch }) };
-const sb = { window: win, document: { getElementById: id => (els[id] = els[id] || el()), addEventListener: noop, fonts: { load: () => Promise.resolve() } }, localStorage: { getItem: () => null, setItem: noop }, performance: { now: () => Date.now() }, requestAnimationFrame: noop, matchMedia: win.matchMedia, console, Math, Object, Array, String, parseInt, Promise };
+const sb = { window: win, document: { getElementById: id => (els[id] = els[id] || el()), addEventListener: noop, fonts: { load: () => Promise.resolve() } }, localStorage: { getItem: (k) => (k === 'graft.story' ? '0' : k === 'graft.lesson' ? '1' : null), setItem: noop }, performance: { now: () => Date.now() }, requestAnimationFrame: noop, matchMedia: win.matchMedia, console, Math, Object, Array, String, parseInt, Promise };
 win.window = win; vm.createContext(sb); vm.runInContext(js.replace(/window\.__graft/, 'globalThis.__graft'), sb);
 const g = sb.__graft, key = (c, d) => (L[d ? 'keydown' : 'keyup'] || []).forEach(f => f({ code: c, preventDefault: noop, repeat: false }));
 g.toggleMode(); console.log('mode', g.mode); g.toggleMode(); console.log('mode', g.mode); g.toggleMode(); g.render(); console.log('frame', els.frame.style.width, els.frame.style.height, 'touch', touch);

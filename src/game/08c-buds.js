@@ -52,32 +52,46 @@ function updateBuds(dt) {
 }
 // medals: each one takes its metal when it drops and keeps it. Bronze drops first; once the medal value reaches 300
 // (four catches in a row) new drops are silver, and from 1000 (eight in a row) they are gold. Miss one and it starts over at bronze.
-const MEDAL = [['#4a2610', '#b0662e', '#ffc08a'], ['#3a4450', '#aab6c2', '#ffffff'], ['#5a3a08', '#e8a823', '#fff3b0']];
+// [rim, face, highlight, ribbon]: bright, saturated metals so they read against every background
+const MEDAL = [['#8a3c10', '#f08a3c', '#ffe0b8', '#2f9a52'], ['#566474', '#e4edf6', '#ffffff', '#2f74d8'], ['#a8620a', '#ffcc22', '#fffbd8', '#e0283e']];
 function medalTier(lv) { return lv >= 8 ? 2 : lv >= 4 ? 1 : 0; }
-// the medal's look, painted onto any 2D context g: black outline, dark rim, metal face, a lit upper bevel, a raised inner hex
-function paintMedal(g, tier, a0) {
-  const [dk, mid, hi] = MEDAL[tier], R = 5 + tier * 0.6, bevel = mixHex(mid, hi, 0.45);
-  const hex = (r) => { g.beginPath(); for (let i = 0; i < 6; i++) { const a = a0 + i * Math.PI / 3; g.lineTo(Math.cos(a) * r, Math.sin(a) * r); } g.closePath(); g.fill(); };
-  g.fillStyle = '#0c0e12'; hex(R + 1.2);
+const medalR = (tier) => 5.4 + tier * 0.7;
+// one frame of a hexagonal medal turning on its ribbon: w is how wide it looks (1 = face on), front says which side shows
+function paintMedal(g, tier, w, front) {
+  const [dk, mid, hi, rib] = MEDAL[tier], R = medalR(tier), face = front ? mid : mixHex(dk, mid, 0.45);
+  const hex = (r, oy) => { g.beginPath(); for (let i = 0; i < 6; i++) { const a = -Math.PI / 2 + i * Math.PI / 3; g.lineTo(Math.cos(a) * r * w, (oy || 0) + Math.sin(a) * r); } g.closePath(); g.fill(); };
+  // the ribbon: two tails above the medal, always face on
+  g.fillStyle = '#0c0e12'; g.fillRect(-3.4, -R - 4.6, 6.8, 4.4);
+  g.fillStyle = rib; g.fillRect(-2.6, -R - 4, 2.2, 3.6); g.fillRect(0.4, -R - 4, 2.2, 3.6);
+  g.fillStyle = mixHex(rib, '#ffffff', 0.5); g.fillRect(-2.6, -R - 4, 0.8, 3.6); g.fillRect(0.4, -R - 4, 0.8, 3.6);
+  g.fillStyle = '#0c0e12'; hex(R + 1.1);
   g.fillStyle = dk; hex(R);
-  g.fillStyle = mid; hex(R - 1.2);
-  g.fillStyle = bevel; g.beginPath();
-  for (let i = 3; i <= 6; i++) { const a = a0 + i * Math.PI / 3; g.lineTo(Math.cos(a) * (R - 1.2), Math.sin(a) * (R - 1.2)); }
+  g.fillStyle = face; hex(R - 1.1);
+  if (!front) return;
+  // a bright bevel on the lit upper-left faces, a raised star, and a hot specular streak
+  g.fillStyle = mixHex(mid, hi, 0.55); g.beginPath();
+  for (let i = 3; i <= 6; i++) { const a = -Math.PI / 2 + i * Math.PI / 3; g.lineTo(Math.cos(a) * (R - 1.1) * w, Math.sin(a) * (R - 1.1)); }
   g.lineTo(0, 0); g.closePath(); g.fill();
-  g.fillStyle = dk; hex(R * 0.5);
-  g.fillStyle = tier ? hi : mid; hex(R * 0.5 - 0.9);
+  g.fillStyle = dk; g.beginPath();
+  for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? 1.3 : 3 + tier * 0.3; g.lineTo(Math.cos(a) * r * w, Math.sin(a) * r + 0.5); }
+  g.closePath(); g.fill();
+  g.fillStyle = hi; g.beginPath();
+  for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? 1.2 : 2.8 + tier * 0.3; g.lineTo(Math.cos(a) * r * w, Math.sin(a) * r); }
+  g.closePath(); g.fill();
+  if (w > 0.45) { g.fillStyle = '#ffffff'; g.fillRect((-R * 0.55) * w, -R * 0.62, 1.2 * w, 1.2); g.fillRect((-R * 0.55 + 1.2) * w, -R * 0.62 + 1.2, 0.9 * w, 0.9); }
 }
 function mixHex(a, b, k) { const A = hexRGB(a), B = hexRGB(b); return '#' + A.map((v, i) => Math.round(v + (B[i] - v) * k).toString(16).padStart(2, '0')).join(''); }
-// in pixel mode each tier is baked once at 9 tilts, quantised to its own palette so every edge is a hard pixel
-const MEDAL_TILTS = 9, MB = { ok: null, im: [] };
+// the turn: 16 frames around a full spin, each tier baked once to its own palette so every edge is a hard pixel
+const MEDAL_SPIN = 16, MB = { ok: null, im: [] };
+const medalFrame = (k) => { const c = Math.cos(k / MEDAL_SPIN * TAU); return { w: Math.max(0.16, Math.abs(c)), front: c >= 0 }; };
 function medalBakes() {
   if (MB.ok !== null) return MB.ok;
   MB.ok = false;
   if (!PIX) return false;
   for (let tier = 0; tier < 3; tier++) {
-    const [dk, mid, hi] = MEDAL[tier], pal = ['#0c0e12', dk, mid, mixHex(mid, hi, 0.45), hi], row = [];
-    for (let k = 0; k < MEDAL_TILTS; k++) {
-      const c = pixBake(16, 16, g => paintMedal(g, tier, -0.35 + 0.7 * k / (MEDAL_TILTS - 1)), pal, [0, 0.5]);
+    const [dk, mid, hi, rib] = MEDAL[tier], pal = ['#0c0e12', dk, mixHex(dk, mid, 0.45), mid, mixHex(mid, hi, 0.55), hi, '#ffffff', rib, mixHex(rib, '#ffffff', 0.5)], row = [];
+    for (let k = 0; k < MEDAL_SPIN; k++) {
+      const f = medalFrame(k), c = pixBake(18, 24, g => paintMedal(g, tier, f.w, f.front), pal, [0, 0.5]);
       if (!c) return false;
       row.push(c);
     }
@@ -89,10 +103,17 @@ function drawBuds() {
   if (!buds.length) return;
   const baked = medalBakes();
   for (const b of buds) {
-    const tier = b.tier || 0, R = 5 + tier * 0.6, a0 = Math.sin(b.r * 0.7) * 0.35;
-    if (baked) pixDraw(MB.im[tier][Math.round((a0 + 0.35) / 0.7 * (MEDAL_TILTS - 1))], b.x, b.y);
-    else { ctx.save(); ctx.translate(Math.round(b.x), Math.round(b.y)); paintMedal(ctx, tier, a0); ctx.restore(); }
-    // a glint that runs across now and then
-    if ((b.t * 1.5) % 2 < 0.12) { ctx.fillStyle = '#ffffff'; ctx.fillRect(Math.round((b.x - R * 0.4) * PXS) / PXS, Math.round((b.y - R * 0.55) * PXS) / PXS, 1, 1); }
+    const tier = b.tier || 0, R = medalR(tier), k = ((Math.floor(b.r * 1.8 / TAU * MEDAL_SPIN) % MEDAL_SPIN) + MEDAL_SPIN) % MEDAL_SPIN, f = medalFrame(k);
+    const pulse = 0.75 + 0.25 * Math.sin(b.t * 7);
+    // a soft glow in the medal's metal so it pops off the background
+    ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = (0.22 + 0.1 * tier) * pulse; ctx.fillStyle = MEDAL[tier][1];
+    ctx.beginPath(); ctx.arc(b.x, b.y, R + 4.5, 0, TAU); ctx.fill(); ctx.restore();
+    if (baked) pixDraw(MB.im[tier][k], b.x, b.y);
+    else { ctx.save(); ctx.translate(Math.round(b.x), Math.round(b.y)); paintMedal(ctx, tier, f.w, f.front); ctx.restore(); }
+    // a four-point sparkle that flashes across the face as it turns toward you
+    if (f.front && f.w > 0.9 && (b.t * 2) % 2 < 0.3) {
+      const sx = Math.round((b.x + R * 0.35) * PXS) / PXS, sy = Math.round((b.y - R * 0.45) * PXS) / PXS, L = 1 + tier * 0.5;
+      ctx.fillStyle = '#ffffff'; ctx.fillRect(sx - 0.5, sy - 0.5 - L, 1, 1 + 2 * L); ctx.fillRect(sx - 0.5 - L, sy - 0.5, 1 + 2 * L, 1);
+    }
   }
 }

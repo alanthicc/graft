@@ -70,6 +70,7 @@ function bossIntro(boss, kicker, epithet, color) {
   cancelBullets(); hazards = [];
   cine = { t: 0, name: boss.name, kicker, epithet, color: color || '#ff6b7e', boss };
   sfx.boomBig && sfx.boomBig(180); shake = Math.max(shake, 0.35); rumble(0.7, 0.5, 600);
+  storyTalk(boss.type);
   later(0.05, () => say(boss.name.replace(/^THE /, 'The ').toLowerCase().replace(/(^|\s)\w/g, m => m.toUpperCase()) + '.', 5));
 }
 function updateCine(dt) {

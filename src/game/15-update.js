@@ -4,6 +4,8 @@ function update(dt) {
   if (frozen()) return;
   if (hitStop > 0) { hitStop -= dt; return; }
   stateT += dt;
+  if (state === 'ending' || state === 'credits') { updateTalk(dt); updateEnding(dt); updateParts(dt); flash = Math.max(0, flash - dt); shake = Math.max(0, shake - dt * 1.5); return; }
+  if (talk) { updateTalk(dt); return; }
   for (let i = waves.length - 1; i >= 0; i--) if ((waves[i].t += dt) >= waves[i].life) waves.splice(i, 1);
   // speed: fast cruise, eases off for bosses, surges when the stage is cleared
   const vT = state === 'clear' ? 520 : state === 'play' ? (victory ? 330 : bossRef ? 185 : 280) : state === 'paused' ? 0 : 70;
@@ -19,13 +21,13 @@ function update(dt) {
   if (streakT > 0 && state === 'play') { streakT -= dt; if (streakT <= 0) endStreak(); }
   if (stageStats && state === 'play') { stageStats.chain = Math.max(stageStats.chain, chain); stageStats.t += dt; }
   for (let i = 0; i < 3; i++) ringRot[i] += RING_SPIN[i] * dt;
-  if (onTitle()) { updateParts(dt); return; }
+  if (menuBg()) { updateParts(dt); return; }
 
   for (let i = delayed.length - 1; i >= 0; i--) { delayed[i].t -= dt; if (delayed[i].t <= 0) { const fn = delayed[i].fn; delayed.splice(i, 1); fn(); } }
   if (state === 'play' || state === 'clear') bgT += dt;
   if (state === 'play' && !holdTimeline) { stageT += dt; while (evIdx < TIMELINE.length && TIMELINE[evIdx][0] <= stageT) TIMELINE[evIdx++][1](); }
   if (relHeld) { relHeldT += dt; if (!relDone && relHeldT >= 0.4) { relDone = true; release(true); } }
-  updatePlayer(dt); updateOgReady(dt);
+  updatePlayer(dt); updateOgReady(dt); updateLesson(dt);
   updateShots(dt);
   const pace = heatPace();
   for (const e of enemies) { e.update(e, e.boss || e.part ? dt : dt * pace); if (e.flashT > 0) e.flashT -= dt; kickDecay(e, dt); }
@@ -127,28 +129,33 @@ function hitsBox(e, x, y, r) {
   for (const bx of e.boxes) { const dx = e.x + bx[0] - x, dy = e.y + bx[1] - y, rr = bx[2] + r; if (dx * dx + dy * dy < rr * rr) return true; }
   return false;
 }
+// the enemy a shot strikes: the first box it touches, except that a live, hittable part (a head, a turret)
+// wins over a shielded body it overlaps, so armour never swallows shots meant for the weak point in front of it
+function shotTarget(x, y, r, blocked) {
+  let first = null;
+  for (const e of enemies) {
+    if (e.dead || e.y < -20 || !hitsBox(e, x, y, r)) continue;
+    if (!blocked(e)) { if (!first || e.part) return e; }
+    if (!first) first = e;
+  }
+  return first;
+}
 function hitEnemies() {
+  const shotBlocked = (e) => e.invuln || e.needRelease;
   for (const s of shots) {
-    for (const e of enemies) {
-      if (e.dead || e.y < -20) continue;
-      if (hitsBox(e, s.x, s.y, 2)) {
-        s.hit = true;
-        if (e.invuln || e.needRelease) { sfx.ping(); parts.push({ x: s.x, y: s.y, vx: rand(-60, 60), vy: 60, life: 0.15, max: 0.15, size: 2, kind: 'spark', color: '#9fd8ff' }); }
-        else { damage(e, (e.armor ? 0.25 : 1) * (s.dmg || 1), 1); hitKick(e, 0, -0.9, s.x, s.y); }
-        break;
-      }
-    }
+    const e = shotTarget(s.x, s.y, 2, shotBlocked);
+    if (!e) continue;
+    s.hit = true;
+    if (shotBlocked(e)) { sfx.ping(); parts.push({ x: s.x, y: s.y, vx: rand(-60, 60), vy: 60, life: 0.15, max: 0.15, size: 2, kind: 'spark', color: '#9fd8ff' }); }
+    else { damage(e, (e.armor ? 0.25 : 1) * (s.dmg || 1), 1); hitKick(e, 0, -0.9, s.x, s.y); }
   }
   for (const s of shards) {
-    for (const e of enemies) {
-      if (e.dead || e.y < -20) continue;
-      if (hitsBox(e, s.x, s.y, 3)) {
-        s.hit = true;
-        if (e.invuln || (e.needRelease && !(s.relN >= 1))) { sfx.ping(); spark(s.x, s.y, 3, '#9fd8ff', 80); }
-        else { const v = Math.hypot(s.vx, s.vy) || 1; damage(e, 4, s.relMult); hitKick(e, s.vx / v * 2.2, s.vy / v * 2.2, s.x, s.y); spark(s.x, s.y, 4, '#ffd79a', 110); sfx.seedHit(s.x, s.relN, s.ripe); }
-        break;
-      }
-    }
+    const blocked = (e) => e.invuln || (e.needRelease && !(s.relN >= 1));
+    const e = shotTarget(s.x, s.y, 3, blocked);
+    if (!e) continue;
+    s.hit = true;
+    if (blocked(e)) { sfx.ping(); spark(s.x, s.y, 3, '#9fd8ff', 80); }
+    else { const v = Math.hypot(s.vx, s.vy) || 1; damage(e, 4, s.relMult); hitKick(e, s.vx / v * 2.2, s.vy / v * 2.2, s.x, s.y); spark(s.x, s.y, 4, '#ffd79a', 110); sfx.seedHit(s.x, s.relN, s.ripe); }
   }
   const p = player;
   if (p.alive && p.inv <= 0 && p.enter <= 0 && state === 'play') {

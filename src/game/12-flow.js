@@ -15,16 +15,20 @@ function startGame() {
   streak = 0; streakT = 0; stats = { grafts: 0, releases: 0, overgrowths: 0, bestStreak: 0 };
   Object.assign(player, { x: 180, y: H + 30, alive: true, inv: 2, respawn: 0, fireCd: 0, enter: 0.9, roll: 0, spin: 0 });
   heatReset();
-  beginStage(startStage);
-  state = 'play'; skyMood = 0; btnPause.textContent = 'PAUSE';
-  if (stageN === 1) startLaunch(); else stageEntry();
+  practice = startKind === 'run' ? null : { kind: startKind };
+  beginStage(practice ? startStage : 1);
+  state = 'play'; skyMood = 0; btnPause.textContent = 'PAUSE'; talk = null; lesson = null; ending = null;
+  if (practice && practice.kind === 'boss') { skipToGuardian(); stageEntry(); }
+  else if (stageN === 1) startLaunch(); else stageEntry();
+  markReached(stageN); storyTalk('s' + stageN); startLesson();
 }
 // the next stage follows straight on: score, ships and the grafted shell carry over, and the ship flies back in
 function nextStage() {
   clearField(true); beginStage(stageN + 1);
   heat *= 0.5; heatStep = Math.floor(heat * 4 + 1e-6);   // a breather: the new stage starts cooler
   Object.assign(player, { alive: true, inv: 2, respawn: 0, fireCd: 0, roll: 0, spin: 0 });
-  state = 'play'; skyMood = 0; stageEntry();
+  state = 'play'; skyMood = 0; stageEntry(); lesson = null;
+  markReached(stageN); storyTalk('s' + stageN);
 }
 function stageEntry() { launch = null; Object.assign(player, { x: 180, y: H + 40, enter: 1.4, inv: 2.4 }); scrollV = 420; }
 function gameOver() { state = 'over'; stateT = 0; saveHi(); }
@@ -41,7 +45,7 @@ function stageClear() {
   bonus = lives * 10000; addScore(bonus); gradeStage();
   state = 'clear'; stateT = 0; saveHi(); sfx.oneup(); say(stageN >= LAST_STAGE ? 'The hive is broken.' : 'Stage clear.', 5);
 }
-function saveHi() { if (score > hiscore) { hiscore = score; store(hiKey(), String(hiscore)); } }
+function saveHi() { if (!practice && score > hiscore) { hiscore = score; store(hiKey(), String(hiscore)); } }
 function toggleMode(d) {
   MODE = MODES[MODE_ORDER[(MODE_ORDER.indexOf(MODE.key) + (d || 1) + MODE_ORDER.length) % MODE_ORDER.length]];
   store('graft.mode', MODE.key);
@@ -49,8 +53,9 @@ function toggleMode(d) {
   ensureAudio(); tone(MODE.key === 'hard' ? 880 : MODE.key === 'arcade' ? 660 : 440, 0.08, 'triangle', 0.06);
 }
 function toggleStage(d) {
-  startStage = ((startStage - 1 + (d || 1) + LAST_STAGE) % LAST_STAGE) + 1;
-  ensureAudio(); tone(startStage === 1 ? 520 : 780, 0.08, 'triangle', 0.06);
+  const l = stagePicks(); let i = l.findIndex(p => p.st === startStage && p.kind === startKind); if (i < 0) i = 0;
+  const p = l[(i + (d || 1) + l.length) % l.length]; startStage = p.st; startKind = p.kind;
+  ensureAudio(); tone(startKind === 'run' ? 520 : 780, 0.08, 'triangle', 0.06);
 }
 // the pause menu: resume, options, or quit to the title (quitting asks once more)
 const PAUSE_ROWS = ['resume', 'options', 'quit'];
@@ -65,7 +70,7 @@ function pauseSelect(row) {
   else quitToTitle();
 }
 function quitToTitle() {
-  saveHi(); clearField(); parts = []; state = 'title'; stateT = 0; quitArm = false; pauseRow = 0;
+  saveHi(); clearField(); parts = []; state = 'title'; stateT = 0; quitArm = false; pauseRow = 0; talk = null; lesson = null; ending = null; practice = null;
   btnPause.textContent = 'PAUSE'; tone(520, 0.08, 'triangle', 0.06);
 }
 function togglePause() {
@@ -76,9 +81,12 @@ function primaryAction() {
   ensureAudio();
   if (state === 'title') startGame();
   else if (state === 'paused') pauseSelect();
-  else if (state === 'over' && stateT > 1.2) startGame();
+  else if (state === 'over' && stateT > 1.2) { if (!practice && scoreQualifies(score)) startNames(String(stageN)); else startGame(); }
+  else if (state === 'ending' || state === 'credits') endingPress();
+  else if (state === 'names') nameConfirm();
+  else if (state === 'scores' && stateT > 0.4) closeScores();
   else if (state === 'clear' && stateT > RES_T0 && stateT < RESULT_READY) stateT = RESULT_READY;   // skip the count-up
-  else if (state === 'clear' && stateT > RESULT_READY) { if (stageN < LAST_STAGE) nextStage(); else { state = 'title'; stateT = 0; } }
+  else if (state === 'clear' && stateT > RESULT_READY) { if (practice) quitToTitle(); else if (stageN < LAST_STAGE) nextStage(); else startEnding(); }
 }
 
 // ---------- the victory roll ----------

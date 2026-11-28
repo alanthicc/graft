@@ -471,11 +471,24 @@ Object.assign(SONGS, {
     bridge: [[[0, 71, 4], [4, 76, 4], [8, 79, 8]], [[0, 78, 4], [4, 74, 4], [8, 71, 8]],
              [[0, 72, 4], [4, 76, 4], [8, 79, 8]], [[0, 78, 6], [6, 76, 2], [8, 74, 8]]] },
 });
+// the ending: E major at last, after the root's E minor. Clean and slow while Wren lets go, then a big chorus for the credits
+mpSections('e', { verse: 'X.......X...x...', cell: 'X...x..', chorus: 'O.......O...O...', tap: TAPS_SUS, solo: TAPS_WIDE,
+  mods: { intro: { tapS: null }, chorus: { kick: 'x.......x...x...' }, chorus2: { kick: 'x.......x...x...' } } });
+SONGS.ending = { bpm: 92, root: 40, prog: [0, 9, 5, 7], cprog: [5, 7, 9, 4], scale: [0, 2, 4, 5, 7, 9, 11], arp: ARP, arpS: ARPS_MAJ9, vol: 0.85,
+  form: ['eintro', 'eclean', 'eclean', 'eswell', 'echorus', 'echorus2', 'eclean', 'elift'],
+  // E C#m A B under the verse, A B C#m G#m under the chorus
+  hook: [[[8, 80, 2], [10, 83, 2], [12, 88, 4]], [[8, 85, 2], [10, 83, 2], [12, 80, 4]], [[8, 81, 2], [10, 85, 2], [12, 88, 4]], [[4, 87, 2], [6, 85, 2], [8, 83, 8]]],
+  melody: [[[0, 85, 3], [3, 83, 3], [6, 81, 2], [8, 80, 4], [12, 81, 4]],
+           [[0, 83, 6], [6, 87, 2], [8, 90, 4], [12, 87, 4]],
+           [[0, 88, 3], [3, 87, 3], [6, 85, 2], [8, 80, 6], [14, 83, 2]],
+           [[0, 87, 4], [4, 83, 2], [6, 80, 2], [8, 83, 8]]],
+  bridge: [[[0, 76, 4], [4, 80, 4], [8, 83, 8]], [[0, 85, 4], [4, 83, 4], [8, 80, 8]],
+           [[0, 81, 4], [4, 80, 2], [6, 78, 2], [8, 76, 8]], [[0, 78, 6], [6, 80, 2], [8, 83, 8]]] };
 const mus = { next: 0, step: 0, song: null };
 function musicTick() {
   if (!actx || actx.state !== 'running' || !gtrIn) return;
   const bs = bossRef && bossRef.song && SONGS[bossRef.song] ? bossRef.song : 'boss', ss = ['vault', 'vault', 'hive', 'corona', 'heart', 'root'][stageN] || 'vault';
-  const want = state === 'play' ? (bossRef ? bs : SONGS[ss] ? ss : 'vault') : onTitle() ? 'title' : null;
+  const want = state === 'play' ? (bossRef ? bs : SONGS[ss] ? ss : 'vault') : state === 'ending' || state === 'credits' ? 'ending' : menuBg() ? 'title' : null;
   if (!want || !musicOn || muted) { mus.song = null; return; }
   if (want !== mus.song) {
     mus.song = want; mus.step = 0; mus.next = actx.currentTime + 0.06;

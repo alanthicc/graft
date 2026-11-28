@@ -246,15 +246,33 @@ const sfx = {
   budLost() { sv('sine', midi(76), midi(64), 0.22, 0.035, { sweep: 0.2 }); },
   oneup() { [71, 78, 83, 90].forEach((m, i) => { sv('triangle', midi(m), 0, 0.3, 0.07, { delay: i * 0.07, verb: 0.8 }); sv('sine', midi(m + 12), 0, 0.2, 0.025, { delay: i * 0.07 }); }); },
   // a bloom mine bursting: a pop and a spray of seeds
-  // a laser charging: a low thrum that swells and tightens as it aims (no beeps), a growl of rumble under it
+  // a laser charging: a big rising "vrrrooOOOO". Detuned saws climb two octaves while a resonant filter opens,
+  // a tremolo speeds up from a rattle to a scream, and the music dips under it so it reads on phone speakers.
   laserCharge(dur) {
     if (!gate('lzc', 260)) return;
-    dur = Math.max(0.35, dur || 0.9); const a = dur * 0.9;
-    sv('sawtooth', 36, 58, dur, 0.07, { lp: 110, lp1: 700, q: 7, attack: a, sweep: dur, dirt: true });
-    sv('sawtooth', 36.6, 58.9, dur, 0.05, { lp: 110, lp1: 700, q: 7, attack: a, sweep: dur });
-    sv('sine', 44, 66, dur, 0.16, { attack: a, sweep: dur });
-    sn(dur, 0.12, 'lowpass', 90, 520, { brown: true, attack: a });
+    if (!actx || muted || !sfxBus) return;
+    dur = Math.max(0.35, dur || 0.9);
+    const at = now0(), end = at + dur;
+    const trem = actx.createGain(); trem.gain.setValueAtTime(0.0001, at); trem.gain.exponentialRampToValueAtTime(0.5, at + dur * 0.25); trem.gain.exponentialRampToValueAtTime(1, end); trem.gain.linearRampToValueAtTime(0.0001, end + 0.06);
+    const am = actx.createGain(); am.gain.value = 0.65;
+    const lfo = actx.createOscillator(), lfoG = actx.createGain(); lfo.type = 'triangle';
+    lfo.frequency.setValueAtTime(9, at); lfo.frequency.exponentialRampToValueAtTime(34, end); lfoG.gain.value = 0.35;
+    lfo.connect(lfoG); lfoG.connect(am.gain);
+    const f = actx.createBiquadFilter(); f.type = 'lowpass'; f.Q.value = 7;
+    f.frequency.setValueAtTime(260, at); f.frequency.exponentialRampToValueAtTime(2800, end);
+    f.connect(am); am.connect(trem); trem.connect(sfxBus);
+    const d = actx.createGain(); d.gain.value = 0.45; trem.connect(d); d.connect(dirtBus);
+    const vs = actx.createGain(); vs.gain.value = 0.3; trem.connect(vs); vs.connect(verbSend);
+    const voice = (type, f0, f1, v) => { const o = actx.createOscillator(), g = actx.createGain(); o.type = type; o.frequency.setValueAtTime(f0, at); o.frequency.exponentialRampToValueAtTime(f1, end); g.gain.value = v; o.connect(g); g.connect(f); o.start(at); o.stop(end + 0.1); };
+    voice('sawtooth', 65, 210, 0.16); voice('sawtooth', 66.2, 213, 0.14); voice('sawtooth', 64.1, 207, 0.12);
+    voice('square', 130, 420, 0.05);
+    lfo.start(at); lfo.stop(end + 0.1);
+    sv('sine', 55, 105, dur, 0.22, { attack: dur * 0.7, sweep: dur });
+    sn(dur, 0.14, 'lowpass', 120, 900, { brown: true, attack: dur * 0.8 });
+    duck(0.45, dur, 0.35);
   },
+  // a line of dialogue typing out: a soft blip, higher for Maro
+  blip(who) { if (!gate('blip', 45)) return; sv('square', who === 'maro' ? 740 : 494, 0, 0.035, 0.022, { lp: 2400 }); },
   // a laser firing: a heavy low thoom, then the beam's own buzz held for as long as it burns
   laserFire(burn, w) {
     if (!gate('lzf', 160)) return;

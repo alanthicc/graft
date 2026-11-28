@@ -703,15 +703,33 @@ const sfx = {
   budLost() { sv('sine', midi(76), midi(64), 0.22, 0.035, { sweep: 0.2 }); },
   oneup() { [71, 78, 83, 90].forEach((m, i) => { sv('triangle', midi(m), 0, 0.3, 0.07, { delay: i * 0.07, verb: 0.8 }); sv('sine', midi(m + 12), 0, 0.2, 0.025, { delay: i * 0.07 }); }); },
   // a bloom mine bursting: a pop and a spray of seeds
-  // a laser charging: a low thrum that swells and tightens as it aims (no beeps), a growl of rumble under it
+  // a laser charging: a big rising "vrrrooOOOO". Detuned saws climb two octaves while a resonant filter opens,
+  // a tremolo speeds up from a rattle to a scream, and the music dips under it so it reads on phone speakers.
   laserCharge(dur) {
     if (!gate('lzc', 260)) return;
-    dur = Math.max(0.35, dur || 0.9); const a = dur * 0.9;
-    sv('sawtooth', 36, 58, dur, 0.07, { lp: 110, lp1: 700, q: 7, attack: a, sweep: dur, dirt: true });
-    sv('sawtooth', 36.6, 58.9, dur, 0.05, { lp: 110, lp1: 700, q: 7, attack: a, sweep: dur });
-    sv('sine', 44, 66, dur, 0.16, { attack: a, sweep: dur });
-    sn(dur, 0.12, 'lowpass', 90, 520, { brown: true, attack: a });
+    if (!actx || muted || !sfxBus) return;
+    dur = Math.max(0.35, dur || 0.9);
+    const at = now0(), end = at + dur;
+    const trem = actx.createGain(); trem.gain.setValueAtTime(0.0001, at); trem.gain.exponentialRampToValueAtTime(0.5, at + dur * 0.25); trem.gain.exponentialRampToValueAtTime(1, end); trem.gain.linearRampToValueAtTime(0.0001, end + 0.06);
+    const am = actx.createGain(); am.gain.value = 0.65;
+    const lfo = actx.createOscillator(), lfoG = actx.createGain(); lfo.type = 'triangle';
+    lfo.frequency.setValueAtTime(9, at); lfo.frequency.exponentialRampToValueAtTime(34, end); lfoG.gain.value = 0.35;
+    lfo.connect(lfoG); lfoG.connect(am.gain);
+    const f = actx.createBiquadFilter(); f.type = 'lowpass'; f.Q.value = 7;
+    f.frequency.setValueAtTime(260, at); f.frequency.exponentialRampToValueAtTime(2800, end);
+    f.connect(am); am.connect(trem); trem.connect(sfxBus);
+    const d = actx.createGain(); d.gain.value = 0.45; trem.connect(d); d.connect(dirtBus);
+    const vs = actx.createGain(); vs.gain.value = 0.3; trem.connect(vs); vs.connect(verbSend);
+    const voice = (type, f0, f1, v) => { const o = actx.createOscillator(), g = actx.createGain(); o.type = type; o.frequency.setValueAtTime(f0, at); o.frequency.exponentialRampToValueAtTime(f1, end); g.gain.value = v; o.connect(g); g.connect(f); o.start(at); o.stop(end + 0.1); };
+    voice('sawtooth', 65, 210, 0.16); voice('sawtooth', 66.2, 213, 0.14); voice('sawtooth', 64.1, 207, 0.12);
+    voice('square', 130, 420, 0.05);
+    lfo.start(at); lfo.stop(end + 0.1);
+    sv('sine', 55, 105, dur, 0.22, { attack: dur * 0.7, sweep: dur });
+    sn(dur, 0.14, 'lowpass', 120, 900, { brown: true, attack: dur * 0.8 });
+    duck(0.45, dur, 0.35);
   },
+  // a line of dialogue typing out: a soft blip, higher for Maro
+  blip(who) { if (!gate('blip', 45)) return; sv('square', who === 'maro' ? 740 : 494, 0, 0.035, 0.022, { lp: 2400 }); },
   // a laser firing: a heavy low thoom, then the beam's own buzz held for as long as it burns
   laserFire(burn, w) {
     if (!gate('lzf', 160)) return;
@@ -1477,11 +1495,24 @@ Object.assign(SONGS, {
     bridge: [[[0, 71, 4], [4, 76, 4], [8, 79, 8]], [[0, 78, 4], [4, 74, 4], [8, 71, 8]],
              [[0, 72, 4], [4, 76, 4], [8, 79, 8]], [[0, 78, 6], [6, 76, 2], [8, 74, 8]]] },
 });
+// the ending: E major at last, after the root's E minor. Clean and slow while Wren lets go, then a big chorus for the credits
+mpSections('e', { verse: 'X.......X...x...', cell: 'X...x..', chorus: 'O.......O...O...', tap: TAPS_SUS, solo: TAPS_WIDE,
+  mods: { intro: { tapS: null }, chorus: { kick: 'x.......x...x...' }, chorus2: { kick: 'x.......x...x...' } } });
+SONGS.ending = { bpm: 92, root: 40, prog: [0, 9, 5, 7], cprog: [5, 7, 9, 4], scale: [0, 2, 4, 5, 7, 9, 11], arp: ARP, arpS: ARPS_MAJ9, vol: 0.85,
+  form: ['eintro', 'eclean', 'eclean', 'eswell', 'echorus', 'echorus2', 'eclean', 'elift'],
+  // E C#m A B under the verse, A B C#m G#m under the chorus
+  hook: [[[8, 80, 2], [10, 83, 2], [12, 88, 4]], [[8, 85, 2], [10, 83, 2], [12, 80, 4]], [[8, 81, 2], [10, 85, 2], [12, 88, 4]], [[4, 87, 2], [6, 85, 2], [8, 83, 8]]],
+  melody: [[[0, 85, 3], [3, 83, 3], [6, 81, 2], [8, 80, 4], [12, 81, 4]],
+           [[0, 83, 6], [6, 87, 2], [8, 90, 4], [12, 87, 4]],
+           [[0, 88, 3], [3, 87, 3], [6, 85, 2], [8, 80, 6], [14, 83, 2]],
+           [[0, 87, 4], [4, 83, 2], [6, 80, 2], [8, 83, 8]]],
+  bridge: [[[0, 76, 4], [4, 80, 4], [8, 83, 8]], [[0, 85, 4], [4, 83, 4], [8, 80, 8]],
+           [[0, 81, 4], [4, 80, 2], [6, 78, 2], [8, 76, 8]], [[0, 78, 6], [6, 80, 2], [8, 83, 8]]] };
 const mus = { next: 0, step: 0, song: null };
 function musicTick() {
   if (!actx || actx.state !== 'running' || !gtrIn) return;
   const bs = bossRef && bossRef.song && SONGS[bossRef.song] ? bossRef.song : 'boss', ss = ['vault', 'vault', 'hive', 'corona', 'heart', 'root'][stageN] || 'vault';
-  const want = state === 'play' ? (bossRef ? bs : SONGS[ss] ? ss : 'vault') : onTitle() ? 'title' : null;
+  const want = state === 'play' ? (bossRef ? bs : SONGS[ss] ? ss : 'vault') : state === 'ending' || state === 'credits' ? 'ending' : menuBg() ? 'title' : null;
   if (!want || !musicOn || muted) { mus.song = null; return; }
   if (want !== mus.song) {
     mus.song = want; mus.step = 0; mus.next = actx.currentTime + 0.06;
@@ -1582,6 +1613,7 @@ const chainMult = () => 1 + chain * 0.5;
 let stageN = 1, startStage = 1, victory = null, stageStats = null;
 let optFrom = 'title';   // where the options screen was opened from
 const onTitle = () => state === 'title' || (state === 'options' && optFrom === 'title');
+const menuBg = () => onTitle() || state === 'names' || state === 'scores';
 const frozen = () => state === 'paused' || (state === 'options' && optFrom === 'paused');
 const STAGE_NAMES = { 1: 'FIRST LIGHT', 2: 'HIGH ORBIT', 3: 'THE CORONA', 4: 'THE FIRST GRAFT', 5: 'THE ROOT' }, LAST_STAGE = 5;
 
@@ -2335,32 +2367,46 @@ function updateBuds(dt) {
 }
 // medals: each one takes its metal when it drops and keeps it. Bronze drops first; once the medal value reaches 300
 // (four catches in a row) new drops are silver, and from 1000 (eight in a row) they are gold. Miss one and it starts over at bronze.
-const MEDAL = [['#4a2610', '#b0662e', '#ffc08a'], ['#3a4450', '#aab6c2', '#ffffff'], ['#5a3a08', '#e8a823', '#fff3b0']];
+// [rim, face, highlight, ribbon]: bright, saturated metals so they read against every background
+const MEDAL = [['#8a3c10', '#f08a3c', '#ffe0b8', '#2f9a52'], ['#566474', '#e4edf6', '#ffffff', '#2f74d8'], ['#a8620a', '#ffcc22', '#fffbd8', '#e0283e']];
 function medalTier(lv) { return lv >= 8 ? 2 : lv >= 4 ? 1 : 0; }
-// the medal's look, painted onto any 2D context g: black outline, dark rim, metal face, a lit upper bevel, a raised inner hex
-function paintMedal(g, tier, a0) {
-  const [dk, mid, hi] = MEDAL[tier], R = 5 + tier * 0.6, bevel = mixHex(mid, hi, 0.45);
-  const hex = (r) => { g.beginPath(); for (let i = 0; i < 6; i++) { const a = a0 + i * Math.PI / 3; g.lineTo(Math.cos(a) * r, Math.sin(a) * r); } g.closePath(); g.fill(); };
-  g.fillStyle = '#0c0e12'; hex(R + 1.2);
+const medalR = (tier) => 5.4 + tier * 0.7;
+// one frame of a hexagonal medal turning on its ribbon: w is how wide it looks (1 = face on), front says which side shows
+function paintMedal(g, tier, w, front) {
+  const [dk, mid, hi, rib] = MEDAL[tier], R = medalR(tier), face = front ? mid : mixHex(dk, mid, 0.45);
+  const hex = (r, oy) => { g.beginPath(); for (let i = 0; i < 6; i++) { const a = -Math.PI / 2 + i * Math.PI / 3; g.lineTo(Math.cos(a) * r * w, (oy || 0) + Math.sin(a) * r); } g.closePath(); g.fill(); };
+  // the ribbon: two tails above the medal, always face on
+  g.fillStyle = '#0c0e12'; g.fillRect(-3.4, -R - 4.6, 6.8, 4.4);
+  g.fillStyle = rib; g.fillRect(-2.6, -R - 4, 2.2, 3.6); g.fillRect(0.4, -R - 4, 2.2, 3.6);
+  g.fillStyle = mixHex(rib, '#ffffff', 0.5); g.fillRect(-2.6, -R - 4, 0.8, 3.6); g.fillRect(0.4, -R - 4, 0.8, 3.6);
+  g.fillStyle = '#0c0e12'; hex(R + 1.1);
   g.fillStyle = dk; hex(R);
-  g.fillStyle = mid; hex(R - 1.2);
-  g.fillStyle = bevel; g.beginPath();
-  for (let i = 3; i <= 6; i++) { const a = a0 + i * Math.PI / 3; g.lineTo(Math.cos(a) * (R - 1.2), Math.sin(a) * (R - 1.2)); }
+  g.fillStyle = face; hex(R - 1.1);
+  if (!front) return;
+  // a bright bevel on the lit upper-left faces, a raised star, and a hot specular streak
+  g.fillStyle = mixHex(mid, hi, 0.55); g.beginPath();
+  for (let i = 3; i <= 6; i++) { const a = -Math.PI / 2 + i * Math.PI / 3; g.lineTo(Math.cos(a) * (R - 1.1) * w, Math.sin(a) * (R - 1.1)); }
   g.lineTo(0, 0); g.closePath(); g.fill();
-  g.fillStyle = dk; hex(R * 0.5);
-  g.fillStyle = tier ? hi : mid; hex(R * 0.5 - 0.9);
+  g.fillStyle = dk; g.beginPath();
+  for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? 1.3 : 3 + tier * 0.3; g.lineTo(Math.cos(a) * r * w, Math.sin(a) * r + 0.5); }
+  g.closePath(); g.fill();
+  g.fillStyle = hi; g.beginPath();
+  for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? 1.2 : 2.8 + tier * 0.3; g.lineTo(Math.cos(a) * r * w, Math.sin(a) * r); }
+  g.closePath(); g.fill();
+  if (w > 0.45) { g.fillStyle = '#ffffff'; g.fillRect((-R * 0.55) * w, -R * 0.62, 1.2 * w, 1.2); g.fillRect((-R * 0.55 + 1.2) * w, -R * 0.62 + 1.2, 0.9 * w, 0.9); }
 }
 function mixHex(a, b, k) { const A = hexRGB(a), B = hexRGB(b); return '#' + A.map((v, i) => Math.round(v + (B[i] - v) * k).toString(16).padStart(2, '0')).join(''); }
-// in pixel mode each tier is baked once at 9 tilts, quantised to its own palette so every edge is a hard pixel
-const MEDAL_TILTS = 9, MB = { ok: null, im: [] };
+// the turn: 16 frames around a full spin, each tier baked once to its own palette so every edge is a hard pixel
+const MEDAL_SPIN = 16, MB = { ok: null, im: [] };
+const medalFrame = (k) => { const c = Math.cos(k / MEDAL_SPIN * TAU); return { w: Math.max(0.16, Math.abs(c)), front: c >= 0 }; };
 function medalBakes() {
   if (MB.ok !== null) return MB.ok;
   MB.ok = false;
   if (!PIX) return false;
   for (let tier = 0; tier < 3; tier++) {
-    const [dk, mid, hi] = MEDAL[tier], pal = ['#0c0e12', dk, mid, mixHex(mid, hi, 0.45), hi], row = [];
-    for (let k = 0; k < MEDAL_TILTS; k++) {
-      const c = pixBake(16, 16, g => paintMedal(g, tier, -0.35 + 0.7 * k / (MEDAL_TILTS - 1)), pal, [0, 0.5]);
+    const [dk, mid, hi, rib] = MEDAL[tier], pal = ['#0c0e12', dk, mixHex(dk, mid, 0.45), mid, mixHex(mid, hi, 0.55), hi, '#ffffff', rib, mixHex(rib, '#ffffff', 0.5)], row = [];
+    for (let k = 0; k < MEDAL_SPIN; k++) {
+      const f = medalFrame(k), c = pixBake(18, 24, g => paintMedal(g, tier, f.w, f.front), pal, [0, 0.5]);
       if (!c) return false;
       row.push(c);
     }
@@ -2372,11 +2418,18 @@ function drawBuds() {
   if (!buds.length) return;
   const baked = medalBakes();
   for (const b of buds) {
-    const tier = b.tier || 0, R = 5 + tier * 0.6, a0 = Math.sin(b.r * 0.7) * 0.35;
-    if (baked) pixDraw(MB.im[tier][Math.round((a0 + 0.35) / 0.7 * (MEDAL_TILTS - 1))], b.x, b.y);
-    else { ctx.save(); ctx.translate(Math.round(b.x), Math.round(b.y)); paintMedal(ctx, tier, a0); ctx.restore(); }
-    // a glint that runs across now and then
-    if ((b.t * 1.5) % 2 < 0.12) { ctx.fillStyle = '#ffffff'; ctx.fillRect(Math.round((b.x - R * 0.4) * PXS) / PXS, Math.round((b.y - R * 0.55) * PXS) / PXS, 1, 1); }
+    const tier = b.tier || 0, R = medalR(tier), k = ((Math.floor(b.r * 1.8 / TAU * MEDAL_SPIN) % MEDAL_SPIN) + MEDAL_SPIN) % MEDAL_SPIN, f = medalFrame(k);
+    const pulse = 0.75 + 0.25 * Math.sin(b.t * 7);
+    // a soft glow in the medal's metal so it pops off the background
+    ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = (0.22 + 0.1 * tier) * pulse; ctx.fillStyle = MEDAL[tier][1];
+    ctx.beginPath(); ctx.arc(b.x, b.y, R + 4.5, 0, TAU); ctx.fill(); ctx.restore();
+    if (baked) pixDraw(MB.im[tier][k], b.x, b.y);
+    else { ctx.save(); ctx.translate(Math.round(b.x), Math.round(b.y)); paintMedal(ctx, tier, f.w, f.front); ctx.restore(); }
+    // a four-point sparkle that flashes across the face as it turns toward you
+    if (f.front && f.w > 0.9 && (b.t * 2) % 2 < 0.3) {
+      const sx = Math.round((b.x + R * 0.35) * PXS) / PXS, sy = Math.round((b.y - R * 0.45) * PXS) / PXS, L = 1 + tier * 0.5;
+      ctx.fillStyle = '#ffffff'; ctx.fillRect(sx - 0.5, sy - 0.5 - L, 1, 1 + 2 * L); ctx.fillRect(sx - 0.5 - L, sy - 0.5, 1 + 2 * L, 1);
+    }
   }
 }
 // == 09-enemies.js ==
@@ -3308,14 +3361,14 @@ function valvePair(o) { valve(-1, o); valve(1, o); }
 // A yoke of scaled crests carrying three heads. Each head sings its own part, in time with the heart: the left
 // throws petals, the middle aims, the right spins. Silence all three and the body screams until it dies or
 // leaves.
-const CHOIR_HEADS = [[-30, 2, 0], [0, -10, 1], [30, 2, 2]];
+const CHOIR_HEADS = [[-30, 2, 0], [0, 26, 1], [30, 2, 2]];
 function choirHeadPos(h) { const m = h.parent, k = ENEMY_S * BOSS_S, d = CHOIR_HEADS[h.i]; return { x: m.x + d[0] * k + Math.sin(m.t * 2 + h.i) * 2, y: m.y + d[1] * k * 0.8 }; }
 function startChoir() {
   holdTimeline = true;
   showBanner('WARNING', 'SOMETHING IS SINGING', '#ff9cc8', 2.4); sfx.alarm();
   later(2.2, () => {
     const m = bossRef = spawn({ type: 'choir', name: 'THE CHOIR', x: 180, y: -80, hp: 0, maxhp: 0, armor: true, boss: true, big: true, invuln: true, score: 12000, phase: 'enter', life: 0, shotT: 1, t2: 2, childMax: 3 * 60, scream: false,
-      boxes: [[0, 6, 22]],
+      boxes: [[0, -2, 18]],
       update(e, dt) {
         e.t += dt;
         if (e.phase === 'enter') {
@@ -3744,16 +3797,20 @@ function startGame() {
   streak = 0; streakT = 0; stats = { grafts: 0, releases: 0, overgrowths: 0, bestStreak: 0 };
   Object.assign(player, { x: 180, y: H + 30, alive: true, inv: 2, respawn: 0, fireCd: 0, enter: 0.9, roll: 0, spin: 0 });
   heatReset();
-  beginStage(startStage);
-  state = 'play'; skyMood = 0; btnPause.textContent = 'PAUSE';
-  if (stageN === 1) startLaunch(); else stageEntry();
+  practice = startKind === 'run' ? null : { kind: startKind };
+  beginStage(practice ? startStage : 1);
+  state = 'play'; skyMood = 0; btnPause.textContent = 'PAUSE'; talk = null; lesson = null; ending = null;
+  if (practice && practice.kind === 'boss') { skipToGuardian(); stageEntry(); }
+  else if (stageN === 1) startLaunch(); else stageEntry();
+  markReached(stageN); storyTalk('s' + stageN); startLesson();
 }
 // the next stage follows straight on: score, ships and the grafted shell carry over, and the ship flies back in
 function nextStage() {
   clearField(true); beginStage(stageN + 1);
   heat *= 0.5; heatStep = Math.floor(heat * 4 + 1e-6);   // a breather: the new stage starts cooler
   Object.assign(player, { alive: true, inv: 2, respawn: 0, fireCd: 0, roll: 0, spin: 0 });
-  state = 'play'; skyMood = 0; stageEntry();
+  state = 'play'; skyMood = 0; stageEntry(); lesson = null;
+  markReached(stageN); storyTalk('s' + stageN);
 }
 function stageEntry() { launch = null; Object.assign(player, { x: 180, y: H + 40, enter: 1.4, inv: 2.4 }); scrollV = 420; }
 function gameOver() { state = 'over'; stateT = 0; saveHi(); }
@@ -3770,7 +3827,7 @@ function stageClear() {
   bonus = lives * 10000; addScore(bonus); gradeStage();
   state = 'clear'; stateT = 0; saveHi(); sfx.oneup(); say(stageN >= LAST_STAGE ? 'The hive is broken.' : 'Stage clear.', 5);
 }
-function saveHi() { if (score > hiscore) { hiscore = score; store(hiKey(), String(hiscore)); } }
+function saveHi() { if (!practice && score > hiscore) { hiscore = score; store(hiKey(), String(hiscore)); } }
 function toggleMode(d) {
   MODE = MODES[MODE_ORDER[(MODE_ORDER.indexOf(MODE.key) + (d || 1) + MODE_ORDER.length) % MODE_ORDER.length]];
   store('graft.mode', MODE.key);
@@ -3778,8 +3835,9 @@ function toggleMode(d) {
   ensureAudio(); tone(MODE.key === 'hard' ? 880 : MODE.key === 'arcade' ? 660 : 440, 0.08, 'triangle', 0.06);
 }
 function toggleStage(d) {
-  startStage = ((startStage - 1 + (d || 1) + LAST_STAGE) % LAST_STAGE) + 1;
-  ensureAudio(); tone(startStage === 1 ? 520 : 780, 0.08, 'triangle', 0.06);
+  const l = stagePicks(); let i = l.findIndex(p => p.st === startStage && p.kind === startKind); if (i < 0) i = 0;
+  const p = l[(i + (d || 1) + l.length) % l.length]; startStage = p.st; startKind = p.kind;
+  ensureAudio(); tone(startKind === 'run' ? 520 : 780, 0.08, 'triangle', 0.06);
 }
 // the pause menu: resume, options, or quit to the title (quitting asks once more)
 const PAUSE_ROWS = ['resume', 'options', 'quit'];
@@ -3794,7 +3852,7 @@ function pauseSelect(row) {
   else quitToTitle();
 }
 function quitToTitle() {
-  saveHi(); clearField(); parts = []; state = 'title'; stateT = 0; quitArm = false; pauseRow = 0;
+  saveHi(); clearField(); parts = []; state = 'title'; stateT = 0; quitArm = false; pauseRow = 0; talk = null; lesson = null; ending = null; practice = null;
   btnPause.textContent = 'PAUSE'; tone(520, 0.08, 'triangle', 0.06);
 }
 function togglePause() {
@@ -3805,9 +3863,12 @@ function primaryAction() {
   ensureAudio();
   if (state === 'title') startGame();
   else if (state === 'paused') pauseSelect();
-  else if (state === 'over' && stateT > 1.2) startGame();
+  else if (state === 'over' && stateT > 1.2) { if (!practice && scoreQualifies(score)) startNames(String(stageN)); else startGame(); }
+  else if (state === 'ending' || state === 'credits') endingPress();
+  else if (state === 'names') nameConfirm();
+  else if (state === 'scores' && stateT > 0.4) closeScores();
   else if (state === 'clear' && stateT > RES_T0 && stateT < RESULT_READY) stateT = RESULT_READY;   // skip the count-up
-  else if (state === 'clear' && stateT > RESULT_READY) { if (stageN < LAST_STAGE) nextStage(); else { state = 'title'; stateT = 0; } }
+  else if (state === 'clear' && stateT > RESULT_READY) { if (practice) quitToTitle(); else if (stageN < LAST_STAGE) nextStage(); else startEnding(); }
 }
 
 // ---------- the victory roll ----------
@@ -3884,7 +3945,7 @@ function keyName(code) {
     .replace('ControlLeft', 'L-CTRL').replace('ControlRight', 'R-CTRL').replace('AltLeft', 'L-ALT').replace('AltRight', 'R-ALT').replace('Space', 'SPACE').toUpperCase();
 }
 const SHAKE_NAMES = ['OFF', 'HALF', 'FULL'];
-const OPT_ROWS = ['mode', 'music', 'sfx', 'voice', 'shake', 'rumble', 'controls', 'back'];
+const OPT_ROWS = ['mode', 'music', 'sfx', 'voice', 'shake', 'rumble', 'story', 'lesson', 'controls', 'back'];
 const CTL_ROWS = ['up', 'down', 'left', 'right', 'focus', 'release', 'pause', 'reset', 'back'];
 const opt = { page: 'main', row: 0, col: 0, listen: null, t: 0 };
 function openOptions(from) { optFrom = from; state = 'options'; opt.page = 'main'; opt.row = 0; opt.listen = null; opt.t = 0; ensureAudio(); uiTick(1); }
@@ -3903,6 +3964,8 @@ function optChange(d) {
   else if (r === 'sfx') { setSfxVol(sfxVol + d); sfx.bud(sfxVol); return; }
   else if (r === 'voice') { setVoice(!voiceOn); if (voiceOn) say('Voice on.', 5); }
   else if (r === 'shake') { shakeLvl = (shakeLvl + d + 3) % 3; store('graft.shake', String(shakeLvl)); shake = 0.5; }
+  else if (r === 'story') { storyOn = !storyOn; store('graft.story', storyOn ? '1' : '0'); }
+  else if (r === 'lesson') { lessonOn = !lessonOn; store('graft.lesson', lessonOn ? '0' : '1'); }
   else if (r === 'rumble') { rumbleOn = !rumbleOn; store('graft.rumble', rumbleOn ? '1' : '0'); if (rumbleOn) rumble(0.5, 0.5, 160); }
   else return;
   uiTick(1);
@@ -3954,7 +4017,7 @@ function optPad(now, prev, ax, ay) {
   if (now[0] && !prev[0]) optSelect();
   if ((now[1] && !prev[1]) || (now[3] && !prev[3])) optBack();
 }
-const OPT_Y0 = 214, OPT_DY = 26;
+const OPT_Y0 = 196, OPT_DY = 26;
 function optTap(gx, gy) {
   if (opt.listen) { opt.listen = null; return; }
   const i = Math.floor((gy - OPT_Y0 + OPT_DY / 2) / OPT_DY);
@@ -3972,9 +4035,11 @@ function optValue(r) {
   if (r === 'voice') return voiceOn ? 'ON' : 'OFF';
   if (r === 'shake') return SHAKE_NAMES[shakeLvl];
   if (r === 'rumble') return rumbleOn ? 'ON' : 'OFF';
+  if (r === 'story') return storyOn ? 'ON' : 'OFF';
+  if (r === 'lesson') return lessonOn ? 'ON' : 'OFF';
   return '';
 }
-const OPT_LABEL = { mode: 'DIFFICULTY', music: 'MUSIC', sfx: 'EFFECTS', voice: 'ANNOUNCER', shake: 'SCREEN SHAKE', rumble: 'RUMBLE', controls: 'CONTROLS', back: 'BACK',
+const OPT_LABEL = { mode: 'DIFFICULTY', music: 'MUSIC', sfx: 'EFFECTS', voice: 'ANNOUNCER', shake: 'SCREEN SHAKE', rumble: 'RUMBLE', story: 'STORY SCENES', lesson: 'HOW TO PLAY', controls: 'CONTROLS', back: 'BACK',
   up: 'UP', down: 'DOWN', left: 'LEFT', right: 'RIGHT', focus: 'FOCUS', release: 'RELEASE', pause: 'PAUSE', reset: 'RESET TO DEFAULTS' };
 function drawOptions() {
   opt.t += 1 / 60;
@@ -4012,7 +4077,237 @@ function drawOptions() {
     : padMode ? (padPS ? 'STICK: MOVE / CHANGE   CROSS: PICK   CIRCLE: BACK' : 'STICK: MOVE / CHANGE   A: PICK   B: BACK')
     : opt.page === 'main' ? 'UP/DOWN: MOVE   LEFT/RIGHT: CHANGE   ENTER: PICK   ESC: BACK' : 'LEFT/RIGHT: KEY OR PAD   ENTER: REBIND   ESC: BACK';
   txt(hint, W / 2, hy, 7, UI.mute, 'center', FM, 500);
+  if (opt.page === 'main' && OPT_ROWS[opt.row] === 'lesson') txt('Maro walks you through the ship at the start of Stage 1.', W / 2, hy + 12, 7, UI.soft, 'center', FM, 500);
   if (opt.page === 'main' && OPT_ROWS[opt.row] === 'mode') txt(optFrom === 'paused' ? 'Difficulty changes between runs.' : MODE.desc, W / 2, hy + 12, 7, UI.soft, 'center', FM, 500);
+}
+// == 12c-story.js ==
+// ---------- the story: Wren and Maro ----------
+// A few lines in a black bar before each stage and each stage guardian, an ending after the Root, then credits.
+// The game holds still while they talk. A press shows the whole line, a second press moves on, the pause button
+// skips the scene; left alone, each line moves on by itself once it has been on screen long enough to read.
+// Wren flies the GRAFT. Maro guides him from the ground, and grew his ship from a cutting of the Root.
+// mood 0 is calm; 1 is Wren set on something, or Maro afraid for him. fx 'static' breaks the picture up.
+const STORY = {
+  s1: [['maro', 0, 'The growth reached the city overnight. The sky has gone green.'],
+       ['wren', 1, "Then I'll cut a hole in it."],
+       ['maro', 0, 'Let their shots pass close. This ship keeps what it touches.']],
+  warden: [['maro', 0, 'Something big is sealing the way up.'],
+           ['wren', 1, 'Not for long.']],
+  s2: [['wren', 0, 'It followed us all the way up here?'],
+       ['maro', 0, 'No. It came from up here.']],
+  matriarch: [['maro', 0, "That's a queen. Everything you've shot came out of her."],
+              ['wren', 1, 'Then it ends with her.']],
+  s3: [['wren', 0, "There's machinery in the crust. Pipes, veins... it's grown right into the star."],
+       ['maro', 0, 'And it is feeding on it. Stay out of the flares.']],
+  corona: [['wren', 0, "It's wearing the sun like a crown."],
+           ['maro', 0, 'Then take the crown.']],
+  s4: [['maro', 0, 'This is where it began. The first thing it ever grafted.'],
+       ['wren', 0, "You talk like you've been here before."]],
+  firstgraft: [['maro', 1, "Wren, whatever it says to you, don't listen."]],
+  s5: [['wren', 0, 'This ship grows the same way they do. Why?'],
+       ['maro', 0, 'Because I grew it from a cutting of the Root.'],
+       ['wren', 1, "Then it's the only thing that can reach the heart of it."],
+       ['maro', 1, "If you graft into the Root, you won't come back out."],
+       ['wren', 1, 'I know. Keep the light on for everyone else.']],
+  root: [['wren', 0, "It's speaking in your voice."],
+         ['maro', 1, 'Please, Wren. There has to be another way.'],
+         ['wren', 1, "There isn't. Thank you for the ship, Maro."]],
+  end: [['wren', 1, "I'm inside. Everything I grafted is letting go."],
+        ['maro', 1, "Wren, your signal's breaking up!"],
+        ['wren', 0, "The sky's turning blue. Tell them it's over.", 'static'],
+        ['maro', 1, 'Wren? ...Wren.']],
+  post: [['wren', 0, '...Maro? I can see the sky.', 'static']],
+};
+const NAMES = { wren: 'WREN', maro: 'MARO' }, VOICE_COL = { wren: '#8fd8ff', maro: '#d6b8ff' };
+let storyOn = store('graft.story') !== '0';
+let talk = null;
+const TALK_CPS = 42;
+function talkWrap(s, n) {
+  const out = []; let line = '';
+  for (const w of s.split(' ')) { if ((line + ' ' + w).trim().length > n) { out.push(line); line = w; } else line = (line + ' ' + w).trim(); }
+  if (line) out.push(line);
+  return out;
+}
+// start a scene by its key; done runs when it ends (skipped or not). Returns false when there is nothing to show.
+function storyTalk(key, done, force) {
+  const lines = STORY[key];
+  if (!lines || (!force && (!storyOn || practice))) { if (done) done(); return false; }
+  talk = { key, lines, i: 0, n: 0, t: 0, hold: 0, done, wrap: talkWrap(lines[0][2], 40), blip: 0 };
+  relHeld = false; for (const k in keys) keys[k] = false;
+  return true;
+}
+function talkLine() { return talk.lines[talk.i]; }
+function talkFull() { return talk.n >= talkLine()[2].length; }
+function talkNext() {
+  if (!talk) return;
+  if (!talkFull()) { talk.n = talkLine()[2].length; return; }
+  talk.i++; talk.n = 0; talk.t = 0; talk.hold = 0;
+  if (talk.i >= talk.lines.length) { talkEnd(); return; }
+  talk.wrap = talkWrap(talkLine()[2], 40);
+  tone(660, 0.03, 'triangle', 0.03);
+}
+function talkSkip() { if (talk) talkEnd(); }
+function talkEnd() { const d = talk && talk.done; talk = null; if (d) d(); }
+function updateTalk(dt) {
+  if (!talk) return;
+  talk.t += dt;
+  const L = talkLine(), len = L[2].length;
+  if (talk.t > 0.35 && talk.n < len) {
+    const was = Math.floor(talk.n); talk.n = Math.min(len, talk.n + TALK_CPS * dt);
+    if (Math.floor(talk.n) !== was && L[2][Math.floor(talk.n) - 1] !== ' ' && (talk.blip = (talk.blip + 1) % 2) === 0) sfx.blip && sfx.blip(L[0]);
+  } else if (talk.n >= len) {
+    talk.hold += dt;
+    if (talk.hold > 1.6 + len * 0.045) talkNext();
+  }
+}
+
+// ---------- practice ----------
+// The stage box on the title picks a full run from stage 1, or practice: any stage you have reached, played on its
+// own, or just its guardian. Practice skips the story and the lesson, and keeps no score.
+let practice = null, startKind = 'run';
+function reachedStage() {
+  let r = parseInt(store('graft.reach') || '1', 10) || 1;
+  for (const m of MODE_ORDER) for (let s = 1; s <= LAST_STAGE; s++) if (store('graft.grade.' + m + '.' + s)) r = Math.max(r, Math.min(LAST_STAGE, s + 1));
+  return clamp(r, 1, LAST_STAGE);
+}
+function markReached(n) { if (!practice && n > reachedStage()) store('graft.reach', String(n)); }
+function stagePicks() {
+  const l = [{ st: 1, kind: 'run' }], r = reachedStage();
+  for (let s = 1; s <= r; s++) { l.push({ st: s, kind: 'stage' }); l.push({ st: s, kind: 'boss' }); }
+  return l;
+}
+function stagePickLabel() {
+  if (startKind === 'run') return 'FULL RUN  ·  STAGE 1';
+  return (startKind === 'boss' ? 'GUARDIAN ' : 'PRACTICE ') + startStage + '  ·  ' + STAGE_NAMES[startStage];
+}
+// jump a stage's timeline to just before its guardian arrives
+function skipToGuardian() {
+  const names = ['startBoss', 'startMatriarch', 'startCorona', 'startFirstGraft', 'startRoot'];
+  for (let i = 0; i < TIMELINE.length; i++) {
+    const src = String(TIMELINE[i][1]);
+    if (names.some(n => src.includes(n + '('))) { evIdx = i; stageT = Math.max(0, TIMELINE[i][0] - 2.5); bgT = stageT; return; }
+  }
+}
+
+// ---------- the ending ----------
+// The Root dies, the results come up, and then: Wren inside the Root as the ship sheds everything it grafted, a white
+// flash, a clear blue sky, the credits, and after them one seed coming down onto the grass.
+let ending = null;
+function startEnding() {
+  clearField(true); parts = [];
+  state = 'ending'; stateT = 0;
+  ending = { t: 0, phase: 'inside', flashAt: -1, sky: 0, roll: 0, post: 0, seedY: -20, sprout: 0, done: false, talked: false };
+  later(1.2, () => storyTalk('end', () => { ending.flashAt = ending.t; }, true));
+}
+function updateEnding(dt) {
+  const e = ending; if (!e) return;
+  e.t += dt;
+  for (let i = delayed.length - 1; i >= 0; i--) { delayed[i].t -= dt; if (delayed[i].t <= 0) { const fn = delayed[i].fn; delayed.splice(i, 1); fn(); } }
+  if (e.phase === 'inside') {
+    // the shell lets go: grafts peel off the ship and tumble away into the light
+    const n = e.flashAt < 0 ? 3 : 0;
+    for (let i = 0; i < n; i++) { const a = rand(0, TAU), r = rand(10, 30); parts.push({ x: 180 + Math.cos(a) * r, y: 380 + Math.sin(a) * r, vx: Math.cos(a) * rand(30, 90), vy: Math.sin(a) * rand(30, 90) + 30, life: rand(0.8, 1.6), max: 1.6, size: rand(1.6, 3), kind: 'spark', color: Math.random() < 0.5 ? '#ff8fbf' : '#ffd79a' }); }
+    if (e.flashAt >= 0 && e.t - e.flashAt > 0.5) { e.phase = 'sky'; e.sky = 0; parts = []; flash = 0.6; sfx.boom && sfx.boom(true, W / 2); }
+  } else if (e.phase === 'sky') {
+    e.sky += dt;
+    if (e.sky > 4) { e.phase = 'credits'; state = 'credits'; e.roll = 0; }
+  } else if (e.phase === 'credits') {
+    e.roll += dt * (keys.down || keys.release ? 90 : 26);
+    if (e.roll > creditsLen() + 40) { e.phase = 'post'; e.post = 0; }
+  } else if (e.phase === 'post') {
+    e.post += dt;
+    if (e.seedY < 528) e.seedY = Math.min(528, e.seedY + dt * 34);
+    else { e.sprout = Math.min(1, e.sprout + dt * 0.5); if (e.sprout > 0.6 && !e.talked) { e.talked = true; storyTalk('post', () => { e.done = true; e.doneT = e.post; }, true); } }
+  }
+}
+function endingPress() {
+  const e = ending; if (!e) return;
+  if (talk) { talkNext(); return; }
+  if (e.phase === 'credits') { e.roll = creditsLen() + 41; return; }
+  if (e.phase === 'post' && e.done && e.post - e.doneT > 1.2) finishRun(true);
+}
+// after the ending, or a game over: a name for the top ten if the score made it, then the scores
+function finishRun(cleared) {
+  ending = null; talk = null;
+  if (!practice && scoreQualifies(score)) startNames(cleared ? 'ALL' : String(stageN));
+  else { clearField(); parts = []; state = 'title'; stateT = 0; }
+}
+// == 12d-scores.js ==
+// ---------- the top ten ----------
+// Ten best runs for each difficulty, kept in the browser: three initials, the score, and how far the run got.
+const topKey = () => 'graft.top.' + MODE.key;
+function topList() { try { const l = JSON.parse(store(topKey()) || '[]'); return Array.isArray(l) ? l.filter(r => r && typeof r.s === 'number').slice(0, 10) : []; } catch (e) { return []; } }
+function scoreQualifies(s) { const l = topList(); return s > 0 && (l.length < 10 || s > l[l.length - 1].s); }
+const NAME_CH = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ.-*0123456789 ';
+let names = null, scoresView = null;
+function startNames(reached) {
+  const last = (store('graft.initials') || 'AAA').toUpperCase().padEnd(3, 'A').slice(0, 3);
+  names = { ch: last.split('').map(c => Math.max(0, NAME_CH.indexOf(c))), i: 0, reached, t: 0 };
+  state = 'names'; stateT = 0; sfx.oneup();
+}
+function nameStr() { return names.ch.map(i => NAME_CH[i]).join(''); }
+function nameSpin(d) { names.ch[names.i] = (names.ch[names.i] + d + NAME_CH.length) % NAME_CH.length; tone(600 + names.ch[names.i] * 6, 0.04, 'triangle', 0.04); }
+function nameMove(d) { names.i = clamp(names.i + d, 0, 2); tone(720, 0.04, 'triangle', 0.04); }
+function nameType(c) { const k = NAME_CH.indexOf(c); if (k < 0) return; names.ch[names.i] = k; if (names.i < 2) names.i++; tone(760, 0.04, 'triangle', 0.04); }
+function nameConfirm() {
+  const n = nameStr(), l = topList(), row = { n, s: Math.floor(score), st: names.reached };
+  l.push(row); l.sort((a, b) => b.s - a.s);
+  const keep = l.slice(0, 10); store(topKey(), JSON.stringify(keep)); store('graft.initials', n);
+  scoresView = { mark: keep.indexOf(row), from: 'names' }; names = null;
+  clearField(); parts = []; state = 'scores'; stateT = 0; sfx.armor && sfx.armor();
+}
+function openScores() { scoresView = { mark: -1, from: 'title' }; state = 'scores'; stateT = 0; tone(720, 0.05, 'triangle', 0.05); }
+function closeScores() { scoresView = null; state = 'title'; stateT = 0; tone(520, 0.05, 'triangle', 0.05); }
+// keys on the name screen: type letters, arrows to change and move, Backspace back, Enter to keep it
+function namesKey(e) {
+  e.preventDefault(); if (e.repeat && !/Arrow/.test(e.code)) return;
+  const act = KEYMAP[e.code];
+  if (e.code === 'Enter' || e.code === 'NumpadEnter') nameConfirm();
+  else if (e.code === 'Backspace') nameMove(-1);
+  else if (act === 'up') nameSpin(-1); else if (act === 'down') nameSpin(1);
+  else if (act === 'left' || e.code === 'ArrowLeft') nameMove(-1); else if (act === 'right' || e.code === 'ArrowRight') nameMove(1);
+  else if (/^Key[A-Z]$/.test(e.code)) nameType(e.code.slice(3));
+  else if (/^Digit[0-9]$/.test(e.code)) nameType(e.code.slice(5));
+  else if (e.code === 'Period') nameType('.'); else if (e.code === 'Minus') nameType('-'); else if (e.code === 'Space') nameType(' ');
+}
+const NAME_X = [W / 2 - 40, W / 2, W / 2 + 40], NAME_Y = 300;
+function namesTap(gx, gy) {
+  if (gy > NAME_Y + 56 && gy < NAME_Y + 92) { nameConfirm(); return; }
+  for (let k = 0; k < 3; k++) if (Math.abs(gx - NAME_X[k]) < 20) {
+    names.i = k;
+    if (gy < NAME_Y - 14 && gy > NAME_Y - 52) nameSpin(-1); else if (gy > NAME_Y + 10 && gy < NAME_Y + 48) nameSpin(1);
+    return;
+  }
+}
+// == 12e-lesson.js ==
+// ---------- how to play ----------
+// The first time you play, Maro talks you through the ship in a small panel at the top while Stage 1 runs: fly,
+// graft seeds by brushing past them, release them, and keep away from red thorns. Each tip waits until you have done
+// it (or until enough time has gone by), then the next one comes up. It can be turned back on in the options.
+let lessonOn = store('graft.lesson') !== '1', lesson = null;
+const relName = () => padMode ? (padPS ? 'CROSS' : 'A') : touchMode ? 'RELEASE' : keyName(BIND.release[0]);
+const LESSON = [
+  { say: () => padMode ? 'Fly with the stick. Only the white core at your center can be hit.' : touchMode ? 'Drag anywhere to fly. Only the white core at your center can be hit.' : 'Fly with the arrows or WASD. Only the white core at your center can be hit.',
+    done: (l) => l.moved > 90, min: 3, max: 9 },
+  { say: () => 'Brush past pink seeds. They stick to your ship as grafts, and grafts are armor.', done: (l) => stats.grafts - l.g0 >= 6, min: 3, max: 30 },
+  { say: () => 'Grafts ripen from pink to amber. Ripe ones are worth much more.', done: () => false, min: 4.5, max: 4.5 },
+  { say: () => 'Tap ' + relName() + ' to fire your outer ring of grafts as a seed burst.', done: (l) => stats.releases > l.r1, min: 2.5, max: 25 },
+  { say: () => 'Hold ' + relName() + ' to fire the whole shell. Twelve seeds or more builds your chain.', done: (l) => stats.releases > l.r1, min: 3, max: 18 },
+  { say: () => 'Red thorns crack grafts. Dodge them. Good luck, Wren.', done: () => false, min: 4.5, max: 4.5 },
+];
+function startLesson() {
+  if (!lessonOn || practice || stageN !== 1) return;
+  lesson = { i: 0, t: 0, moved: 0, px: player.x, py: player.y, g0: stats.grafts, r0: stats.releases, r1: stats.releases, out: 0 };
+}
+function updateLesson(dt) {
+  const l = lesson; if (!l || state !== 'play') return;
+  if (launch || player.enter > 0) { l.px = player.x; l.py = player.y; return; }
+  l.t += dt; l.moved += Math.hypot(player.x - l.px, player.y - l.py); l.px = player.x; l.py = player.y;
+  const s = LESSON[l.i];
+  if (l.t >= s.max || (l.t >= s.min && s.done(l))) {
+    l.i++; l.t = 0; l.g0 = stats.grafts; l.r1 = stats.releases; tone(880, 0.05, 'triangle', 0.04);
+    if (l.i >= LESSON.length) { lesson = null; lessonOn = false; store('graft.lesson', '1'); }
+  }
 }
 // == 13-input.js ==
 // ---------- input ----------
@@ -4022,6 +4317,15 @@ function relPress() { if (relHeld) return; relHeld = true; relHeldT = 0; relDone
 function relUp() { if (relHeld && !relDone) release(false); relHeld = false; }
 window.addEventListener('keydown', (e) => {
   if (state === 'options') { ensureAudio(); optKey(e); return; }
+  if (state === 'names') { ensureAudio(); namesKey(e); return; }
+  if (state === 'scores') { e.preventDefault(); if (!e.repeat && stateT > 0.3) closeScores(); return; }
+  if (talk || state === 'ending' || state === 'credits') {
+    const a2 = KEYMAP[e.code]; if (a2) { e.preventDefault(); keys[a2] = true; }
+    if (talk && isPauseKey(e.code)) { e.preventDefault(); if (!e.repeat) talkSkip(); return; }
+    if (!e.repeat && (e.code === 'Enter' || e.code === 'NumpadEnter' || e.code === 'Space' || e.code === 'KeyZ' || a2 === 'release')) { e.preventDefault(); ensureAudio(); if (talk) talkNext(); else primaryAction(); }
+    return;
+  }
+  if (state === 'title' && e.code === 'KeyH' && !e.repeat) { openScores(); return; }
   const act = KEYMAP[e.code];
   if (act) { e.preventDefault(); keys[act] = true; if (act === 'release' && !e.repeat && state === 'play') relPress(); if (state === 'title' && !e.repeat && (act === 'left' || act === 'right')) toggleMode(act === 'left' ? -1 : 1); if (state === 'title' && !e.repeat && (act === 'up' || act === 'down')) toggleStage(act === 'up' ? -1 : 1); if (state === 'paused' && !e.repeat && (act === 'up' || act === 'down')) pauseMove(act === 'up' ? -1 : 1); }
   if (e.code === 'KeyO' && (state === 'title' || state === 'paused') && !e.repeat) { e.preventDefault(); openOptions(state); return; }
@@ -4094,6 +4398,16 @@ function pollPad() {
   if (any && !padMode) { padMode = true; padPS = padName(gp.id); }
   if (any) ensureAudio();
   if (state === 'options') { optPad(now, padPrev, ax, ay); padPrev = now; padPrevAx = ax; padPrevAy = ay; return; }
+  if (state === 'names' || state === 'scores' || talk || state === 'ending' || state === 'credits') {
+    const eU = ay < -0.6 && padPrevAy >= -0.6, eD = ay > 0.6 && padPrevAy <= 0.6, eL = ax < -0.6 && padPrevAx >= -0.6, eR = ax > 0.6 && padPrevAx <= 0.6;
+    if (state === 'names') { if (eU) nameSpin(-1); if (eD) nameSpin(1); if (eL) nameMove(-1); if (eR) nameMove(1); if (down(0)) { if (names.i < 2) nameMove(1); else nameConfirm(); } else if (down(1)) nameMove(-1); else if (down(9)) nameConfirm(); }
+    else if (state === 'scores') { if ((down(0) || down(1)) && stateT > 0.3) closeScores(); }
+    else if (talk && padDown('pause', now, padPrev)) talkSkip();
+    else if (down(0) || padDown('release', now, padPrev)) { if (talk) talkNext(); else primaryAction(); }
+    keys.down = state === 'credits' && ay > 0.5;
+    padPrev = now; padPrevAx = ax; padPrevAy = ay; return;
+  }
+  if (state === 'title' && down(2)) { openScores(); padPrev = now; return; }
   if (state === 'play' && padDown('release', now, padPrev)) relPress();
   if (relHeld && !padHas('release', now) && PADBIND.release.some(i => padPrev[i])) relUp();
   if ((state === 'title' || state === 'paused') && down(3)) { openOptions(state); padPrev = now; return; }
@@ -4117,10 +4431,14 @@ window.addEventListener('pointerdown', (e) => {
   ensureAudio();
   const vr = viewEl().getBoundingClientRect(), gy = (e.clientY - vr.top) / Math.max(1, vr.height) * H, gx = (e.clientX - vr.left) / Math.max(1, vr.width) * W;
   if (state === 'options') { optTap(gx, gy); return; }
+  if (state === 'names') { namesTap(gx, gy); return; }
+  if (state === 'scores') { if (stateT > 0.3) closeScores(); return; }
+  if (talk && state === 'play') { talkNext(); return; }
   if (state === 'title') {
     if (gy > 470 && gy < 512) { toggleMode(1); return; }
     if (gy >= 512 && gy < 546) { toggleStage(1); return; }
     if (gy >= 600 && gy < 626) { openOptions('title'); return; }
+    if (gy >= 566 && gy < 590) { openScores(); return; }
   }
   if (state === 'paused') { const i = Math.floor((gy - PAUSE_Y0 + PAUSE_DY / 2) / PAUSE_DY); if (i >= 0 && i < PAUSE_ROWS.length) pauseSelect(i); else togglePause(); return; }
   if (state !== 'play') { primaryAction(); return; }
@@ -4135,14 +4453,14 @@ function endMove(e) { if (e.pointerId === movePtr) movePtr = null; }
 window.addEventListener('pointerup', endMove);
 window.addEventListener('pointercancel', endMove);
 window.addEventListener('contextmenu', (e) => e.preventDefault());
-btnRelease.addEventListener('pointerdown', (e) => { e.preventDefault(); enableTouch(); ensureAudio(); if (state === 'play') relPress(); btnRelease.classList.add('down'); try { btnRelease.setPointerCapture(e.pointerId); } catch (err) {} });
+btnRelease.addEventListener('pointerdown', (e) => { e.preventDefault(); enableTouch(); ensureAudio(); if (talk) talkNext(); else if (state === 'play') relPress(); btnRelease.classList.add('down'); try { btnRelease.setPointerCapture(e.pointerId); } catch (err) {} });
 const relBtnUp = () => { relUp(); btnRelease.classList.remove('down'); };
 btnRelease.addEventListener('pointerup', relBtnUp);
 btnRelease.addEventListener('pointercancel', () => { relHeld = false; btnRelease.classList.remove('down'); });
 btnFocus.addEventListener('pointerdown', (e) => { e.preventDefault(); enableTouch(); touchFocus = !touchFocus; btnFocus.setAttribute('aria-pressed', touchFocus ? 'true' : 'false'); });
 btnMute.addEventListener('click', () => { ensureAudio(); setMuted(!muted); btnMute.blur(); });
 btnMusic.addEventListener('click', () => { ensureAudio(); setMusic(!musicOn); btnMusic.blur(); });
-btnPause.addEventListener('click', () => { if (state === 'play' || state === 'paused') togglePause(); else primaryAction(); btnPause.blur(); });
+btnPause.addEventListener('click', () => { if (talk) { talkSkip(); btnPause.blur(); return; } if (state === 'play' || state === 'paused') togglePause(); else primaryAction(); btnPause.blur(); });
 
 // == 15-update.js ==
 // ---------- update ----------
@@ -4151,6 +4469,8 @@ function update(dt) {
   if (frozen()) return;
   if (hitStop > 0) { hitStop -= dt; return; }
   stateT += dt;
+  if (state === 'ending' || state === 'credits') { updateTalk(dt); updateEnding(dt); updateParts(dt); flash = Math.max(0, flash - dt); shake = Math.max(0, shake - dt * 1.5); return; }
+  if (talk) { updateTalk(dt); return; }
   for (let i = waves.length - 1; i >= 0; i--) if ((waves[i].t += dt) >= waves[i].life) waves.splice(i, 1);
   // speed: fast cruise, eases off for bosses, surges when the stage is cleared
   const vT = state === 'clear' ? 520 : state === 'play' ? (victory ? 330 : bossRef ? 185 : 280) : state === 'paused' ? 0 : 70;
@@ -4166,13 +4486,13 @@ function update(dt) {
   if (streakT > 0 && state === 'play') { streakT -= dt; if (streakT <= 0) endStreak(); }
   if (stageStats && state === 'play') { stageStats.chain = Math.max(stageStats.chain, chain); stageStats.t += dt; }
   for (let i = 0; i < 3; i++) ringRot[i] += RING_SPIN[i] * dt;
-  if (onTitle()) { updateParts(dt); return; }
+  if (menuBg()) { updateParts(dt); return; }
 
   for (let i = delayed.length - 1; i >= 0; i--) { delayed[i].t -= dt; if (delayed[i].t <= 0) { const fn = delayed[i].fn; delayed.splice(i, 1); fn(); } }
   if (state === 'play' || state === 'clear') bgT += dt;
   if (state === 'play' && !holdTimeline) { stageT += dt; while (evIdx < TIMELINE.length && TIMELINE[evIdx][0] <= stageT) TIMELINE[evIdx++][1](); }
   if (relHeld) { relHeldT += dt; if (!relDone && relHeldT >= 0.4) { relDone = true; release(true); } }
-  updatePlayer(dt); updateOgReady(dt);
+  updatePlayer(dt); updateOgReady(dt); updateLesson(dt);
   updateShots(dt);
   const pace = heatPace();
   for (const e of enemies) { e.update(e, e.boss || e.part ? dt : dt * pace); if (e.flashT > 0) e.flashT -= dt; kickDecay(e, dt); }
@@ -4274,28 +4594,33 @@ function hitsBox(e, x, y, r) {
   for (const bx of e.boxes) { const dx = e.x + bx[0] - x, dy = e.y + bx[1] - y, rr = bx[2] + r; if (dx * dx + dy * dy < rr * rr) return true; }
   return false;
 }
+// the enemy a shot strikes: the first box it touches, except that a live, hittable part (a head, a turret)
+// wins over a shielded body it overlaps, so armour never swallows shots meant for the weak point in front of it
+function shotTarget(x, y, r, blocked) {
+  let first = null;
+  for (const e of enemies) {
+    if (e.dead || e.y < -20 || !hitsBox(e, x, y, r)) continue;
+    if (!blocked(e)) { if (!first || e.part) return e; }
+    if (!first) first = e;
+  }
+  return first;
+}
 function hitEnemies() {
+  const shotBlocked = (e) => e.invuln || e.needRelease;
   for (const s of shots) {
-    for (const e of enemies) {
-      if (e.dead || e.y < -20) continue;
-      if (hitsBox(e, s.x, s.y, 2)) {
-        s.hit = true;
-        if (e.invuln || e.needRelease) { sfx.ping(); parts.push({ x: s.x, y: s.y, vx: rand(-60, 60), vy: 60, life: 0.15, max: 0.15, size: 2, kind: 'spark', color: '#9fd8ff' }); }
-        else { damage(e, (e.armor ? 0.25 : 1) * (s.dmg || 1), 1); hitKick(e, 0, -0.9, s.x, s.y); }
-        break;
-      }
-    }
+    const e = shotTarget(s.x, s.y, 2, shotBlocked);
+    if (!e) continue;
+    s.hit = true;
+    if (shotBlocked(e)) { sfx.ping(); parts.push({ x: s.x, y: s.y, vx: rand(-60, 60), vy: 60, life: 0.15, max: 0.15, size: 2, kind: 'spark', color: '#9fd8ff' }); }
+    else { damage(e, (e.armor ? 0.25 : 1) * (s.dmg || 1), 1); hitKick(e, 0, -0.9, s.x, s.y); }
   }
   for (const s of shards) {
-    for (const e of enemies) {
-      if (e.dead || e.y < -20) continue;
-      if (hitsBox(e, s.x, s.y, 3)) {
-        s.hit = true;
-        if (e.invuln || (e.needRelease && !(s.relN >= 1))) { sfx.ping(); spark(s.x, s.y, 3, '#9fd8ff', 80); }
-        else { const v = Math.hypot(s.vx, s.vy) || 1; damage(e, 4, s.relMult); hitKick(e, s.vx / v * 2.2, s.vy / v * 2.2, s.x, s.y); spark(s.x, s.y, 4, '#ffd79a', 110); sfx.seedHit(s.x, s.relN, s.ripe); }
-        break;
-      }
-    }
+    const blocked = (e) => e.invuln || (e.needRelease && !(s.relN >= 1));
+    const e = shotTarget(s.x, s.y, 3, blocked);
+    if (!e) continue;
+    s.hit = true;
+    if (blocked(e)) { sfx.ping(); spark(s.x, s.y, 3, '#9fd8ff', 80); }
+    else { const v = Math.hypot(s.vx, s.vy) || 1; damage(e, 4, s.relMult); hitKick(e, s.vx / v * 2.2, s.vy / v * 2.2, s.x, s.y); spark(s.x, s.y, 4, '#ffd79a', 110); sfx.seedHit(s.x, s.relN, s.ripe); }
   }
   const p = player;
   if (p.alive && p.inv <= 0 && p.enter <= 0 && state === 'play') {
@@ -4925,13 +5250,16 @@ function drawOrbit() {
 // Stage 3: the corona
 function drawCoronaBg() {
   ctx.fillStyle = '#1a0402'; ctx.fillRect(-20, -20, W + 40, H + 40);
-  deepTile('sun_far', 0.07);
+  // the crust covers the whole screen, so it goes down first and the heat and flares go over it
+  drawCrust();
   // the surface boils: a slow throb of light and a heat wash from below
   ctx.globalCompositeOperation = 'lighter';
   ctx.globalAlpha = 0.1 + 0.06 * Math.sin(t * 0.9); ctx.fillStyle = '#ff7a20'; ctx.fillRect(-20, -20, W + 40, H + 40);
   const g = ctx.createLinearGradient(0, H, 0, H * 0.4); g.addColorStop(0, 'rgba(255,120,40,0.25)'); g.addColorStop(1, 'rgba(255,120,40,0)');
   ctx.globalAlpha = 1; ctx.fillStyle = g; ctx.fillRect(-20, -20, W + 40, H + 40);
   ctx.globalCompositeOperation = 'source-over';
+  // dim it so bullets read
+  ctx.fillStyle = 'rgba(20,4,2,0.38)'; ctx.fillRect(-20, -20, W + 40, H + 40);
   // prominences: loops of fire rising off the surface and falling back
   for (let i = 0; i < 2; i++) {
     const per = 7 + i * 3, ph = ((t + i * 4) / per) % 1, slot = Math.floor((t + i * 4) / per);
@@ -4940,10 +5268,116 @@ function drawCoronaBg() {
     if (PIX) pxArc(cx, cy, r, Math.PI, TAU, 1.5);
     ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
   }
-  // dim it so bullets read, then the comb nest drifts past in silhouette
-  ctx.fillStyle = 'rgba(20,4,2,0.35)'; ctx.fillRect(-20, -20, W + 40, H + 40);
   if (skyMood > 0.02) { ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = 'rgba(80,10,0,' + (0.3 * skyMood).toFixed(3) + ')'; ctx.fillRect(-20, -20, W + 40, H + 40); ctx.globalCompositeOperation = 'source-over'; }
   speedLines(a => 'rgba(255,200,150,' + a.toFixed(3) + ')');
+}
+// the dying star's crust: cracked plates over glowing magma, with the hive's work threaded all through it: steel
+// pipes and buried machines, and fleshy tubes with swollen sacs that pulse. It is baked once into a tile that repeats
+// every CRUST.per units and scrolls slower than the field, and only the glows are drawn live.
+const CRUST = { im: null, per: 360, sacs: [], vents: [] };
+const CRUST_PAL = ['#2a0805', '#3a1008', '#4e1a0e', '#260805', '#b83a14', '#ff8a2a', '#ffd070', '#141418', '#4c525e', '#9aa2b2', '#6a7080',
+  '#2a0408', '#7a1424', '#c03a50', '#e0607a', '#5a0c18', '#3a3e48', '#ffb347'];
+function crustBake() {
+  if (CRUST.im !== null) return CRUST.im;
+  CRUST.im = false;
+  if (!PIX) return false;
+  const per = CRUST.per, wu = W + 40, rnd = mulberry(7319), R = (a, b) => a + (b - a) * rnd();
+  const sacs = [], vents = [];
+  const paint = (g) => {
+    g.translate(-wu / 2, -per / 2);
+    // each thing is drawn at y, y - per and y + per so the tile wraps without a seam
+    const wrap = (fn) => { for (const o of [-per, 0, per]) { g.save(); g.translate(0, o); fn(); g.restore(); } };
+    const poly = (pts, c) => { g.fillStyle = c; g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath(); g.fill(); };
+    g.fillStyle = '#b83a14'; g.fillRect(0, 0, wu, per);
+    // crust plates: jittered hexes a little smaller than their spacing, so magma shows in the cracks
+    const plates = [];
+    for (let row = 0; row < per / 36; row++) for (let col = -1; col < wu / 42 + 1; col++) {
+      const cx = col * 42 + (row % 2) * 21 + R(-5, 5), cy = row * 36 + R(-4, 4), r = R(18, 22), a0 = R(0, 1);
+      plates.push(Array.from({ length: 6 }, (_, i) => { const a = a0 + i * Math.PI / 3, rr = r * R(0.85, 1.05); return [cx + Math.cos(a) * rr, cy + Math.sin(a) * rr]; }));
+    }
+    wrap(() => {
+      for (const P of plates) {
+        poly(P, '#3a1008');
+        const c = P.reduce((m, p) => [m[0] + p[0] / 6, m[1] + p[1] / 6], [0, 0]);
+        poly([P[3], P[4], P[5], c], '#4e1a0e');
+        poly([P[0], P[1], P[2], c], '#260805');
+      }
+    });
+    // bright seams of magma along a few of the cracks
+    g.strokeStyle = '#ff8a2a'; g.lineWidth = 1;
+    wrap(() => { for (let i = 0; i < 26; i++) { const P = plates[Math.floor(R(0, plates.length))], k = Math.floor(R(0, 6)); g.beginPath(); g.moveTo(P[k][0], P[k][1]); g.lineTo(P[(k + 1) % 6][0], P[(k + 1) % 6][1]); g.stroke(); } });
+    // fleshy tubes winding down through the crust, swelling and thinning, with sacs along them
+    const tube = (x0, A, k, ph, w0) => {
+      const pts = []; for (let y = -10; y <= per + 10; y += 3) pts.push([x0 + A * Math.sin(TAU * k * y / per + ph), y, w0 * (0.75 + 0.35 * Math.sin(TAU * 3 * y / per + ph * 2))]);
+      return pts;
+    };
+    const tubes = [tube(R(40, 90), R(18, 30), 1, R(0, TAU), 7), tube(R(250, 320), R(16, 26), 2, R(0, TAU), 6), tube(R(150, 210), R(30, 46), 1, R(0, TAU), 4.5)];
+    const strokeTube = (pts, wAdd, c) => { g.fillStyle = c; for (const [x, y, w] of pts) { g.beginPath(); g.ellipse(x, y, Math.max(0.5, w + wAdd), Math.max(0.5, w + wAdd) * 0.9, 0, 0, TAU); g.fill(); } };
+    wrap(() => {
+      for (const T of tubes) {
+        // thin veins branching off into the crust
+        g.strokeStyle = '#5a0c18'; g.lineWidth = 1;
+        for (let i = 6; i < T.length - 6; i += 9) { const [x, y] = T[i], d = (i % 18 ? 1 : -1); g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + d * 14, y + 4, x + d * 24, y + 14); g.stroke(); }
+        strokeTube(T, 1.4, '#2a0408'); strokeTube(T, 0, '#7a1424');
+        g.fillStyle = '#c03a50'; for (const [x, y, w] of T) g.fillRect(x - w * 0.55, y - 0.6, Math.max(0.6, w * 0.3), 1.2);
+      }
+    });
+    for (const T of tubes) for (let i = 0; i < 3; i++) { const [x, y, w] = T[Math.floor(R(4, T.length - 4))]; sacs.push([x, y, w + R(4, 7)]); }
+    wrap(() => {
+      for (const [x, y, r] of sacs) {
+        g.fillStyle = '#2a0408'; g.beginPath(); g.ellipse(x, y, r + 1.2, r * 0.85 + 1.2, 0, 0, TAU); g.fill();
+        g.fillStyle = '#7a1424'; g.beginPath(); g.ellipse(x, y, r, r * 0.85, 0, 0, TAU); g.fill();
+        g.fillStyle = '#c03a50'; g.beginPath(); g.ellipse(x - r * 0.25, y - r * 0.25, r * 0.55, r * 0.4, 0, 0, TAU); g.fill();
+        g.fillStyle = '#e0607a'; g.beginPath(); g.ellipse(x - r * 0.4, y - r * 0.4, r * 0.2, r * 0.15, 0, 0, TAU); g.fill();
+      }
+    });
+    // steel pipes: two long runs top to bottom, flanged every so often, crossing the tubes
+    const pipe = (x0, A, ph) => { const pts = []; for (let y = -10; y <= per + 10; y += 4) pts.push([x0 + A * Math.sin(TAU * y / per + ph), y]); return pts; };
+    const pipes = [pipe(R(110, 140), R(10, 20), R(0, TAU)), pipe(R(215, 245), R(10, 20), R(0, TAU))];
+    const line = (pts, w, c, dx) => { g.strokeStyle = c; g.lineWidth = w; g.lineJoin = 'round'; g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x + (dx || 0), y) : g.moveTo(x + (dx || 0), y))); g.stroke(); };
+    wrap(() => {
+      for (const P of pipes) {
+        line(P, 9, '#141418'); line(P, 7, '#4c525e'); line(P, 1.6, '#9aa2b2', -2); line(P, 1.2, '#3a3e48', 2.2);
+        for (let i = 4; i < P.length; i += 8) { const [x, y] = P[i]; g.fillStyle = '#141418'; g.fillRect(x - 6.5, y - 2.2, 13, 4.4); g.fillStyle = '#6a7080'; g.fillRect(x - 5.5, y - 1.5, 11, 3); g.fillStyle = '#9aa2b2'; g.fillRect(x - 5.5, y - 1.5, 11, 0.8); }
+      }
+    });
+    // buried machines: steel housings with glowing vents, and a half-sunk gear
+    const machines = [[R(20, 60), R(40, 100)], [R(290, 350), R(170, 230)], [R(160, 220), R(280, 330)]];
+    wrap(() => {
+      for (const [mx, my] of machines) {
+        g.fillStyle = '#141418'; g.fillRect(mx - 17, my - 11, 34, 22);
+        g.fillStyle = '#3a3e48'; g.fillRect(mx - 16, my - 10, 32, 20);
+        g.fillStyle = '#4c525e'; g.fillRect(mx - 16, my - 10, 32, 3);
+        for (let k = 0; k < 4; k++) { g.fillStyle = '#141418'; g.fillRect(mx - 12 + k * 7, my - 3, 4, 10); g.fillStyle = '#ffb347'; g.fillRect(mx - 11.5 + k * 7, my - 2, 3, 8); }
+        g.fillStyle = '#9aa2b2'; g.fillRect(mx - 15, my - 9, 1, 1); g.fillRect(mx + 14, my - 9, 1, 1);
+      }
+      const gx = R(80, 120), gy = R(200, 250);
+      g.fillStyle = '#141418'; g.beginPath(); g.arc(gx, gy, 19, 0, TAU); g.fill();
+      for (let k = 0; k < 10; k++) { const a = k / 10 * TAU; g.save(); g.translate(gx + Math.cos(a) * 18, gy + Math.sin(a) * 18); g.rotate(a); g.fillStyle = '#4c525e'; g.fillRect(-2.5, -3, 5, 6); g.restore(); }
+      g.fillStyle = '#4c525e'; g.beginPath(); g.arc(gx, gy, 16, 0, TAU); g.fill();
+      g.fillStyle = '#3a1008'; g.beginPath(); g.arc(gx, gy, 9, 0, TAU); g.fill();
+      g.fillStyle = '#6a7080'; g.beginPath(); g.arc(gx, gy, 4, 0, TAU); g.fill();
+    });
+    for (const [mx, my] of machines) vents.push([mx, my + 2]);
+  };
+  CRUST.im = pixBake(wu, per, paint, CRUST_PAL, [0, 0.5]) || false;
+  CRUST.sacs = sacs; CRUST.vents = vents;
+  return CRUST.im;
+}
+function drawCrust() {
+  const im = crustBake(); if (!im) return;
+  const per = CRUST.per, off = (scroll * 0.16) % per;
+  for (let k = -1; k <= 1; k++) ctx.drawImage(im, -20, Math.round((off + k * per) * PXS) / PXS, im.width / PXS, im.height / PXS);
+  // live glows: the sacs swell and brighten in turn, the vents and cracks flicker with heat
+  ctx.globalCompositeOperation = 'lighter';
+  CRUST.sacs.forEach(([x, y, r], i) => {
+    const p = 0.5 + 0.5 * Math.sin(t * 2.4 + i * 1.7);
+    for (let k = -1; k <= 1; k++) { const yy = y + off + k * per; if (yy < -30 || yy > H + 30) continue; ctx.globalAlpha = 0.12 + 0.2 * p; glowDot(x - 20, yy, Math.round(r * (1.4 + 0.3 * p)), 'rgba(255,80,120,0.6)'); }
+  });
+  CRUST.vents.forEach(([x, y], i) => {
+    for (let k = -1; k <= 1; k++) { const yy = y + off + k * per; if (yy < -30 || yy > H + 30) continue; ctx.globalAlpha = 0.2 + 0.15 * Math.sin(t * 9 + i * 3); glowDot(x - 20, yy, 22, 'rgba(255,170,60,0.5)'); }
+  });
+  ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
 }
 // Stage 4: the heart. Everything swells on the beat.
 let beatPulse = 0;
@@ -6102,6 +6536,7 @@ function bossIntro(boss, kicker, epithet, color) {
   cancelBullets(); hazards = [];
   cine = { t: 0, name: boss.name, kicker, epithet, color: color || '#ff6b7e', boss };
   sfx.boomBig && sfx.boomBig(180); shake = Math.max(shake, 0.35); rumble(0.7, 0.5, 600);
+  storyTalk(boss.type);
   later(0.05, () => say(boss.name.replace(/^THE /, 'The ').toLowerCase().replace(/(^|\s)\w/g, m => m.toUpperCase()) + '.', 5));
 }
 function updateCine(dt) {
@@ -6576,12 +7011,13 @@ function drawTitle() {
   // the stage pick, for testing and for jumping back in
   plate(76, 516, 208, 24, { c: 4 });
   diamond(90, 528, 2.5, UI.red); diamond(270, 528, 2.5, UI.red);
-  const gr = store('graft.grade.' + MODE.key + '.' + startStage);
-  txt('STAGE ' + startStage + '  ·  ' + STAGE_NAMES[startStage], W / 2, 531, 10, startStage === 1 ? UI.txt : '#ff9cc8', 'center', FD, 600);
-  if (gr) txt(gr, 260, 531, 9, GRADE_COL[gr] || UI.soft, 'right', FD, 600);
+  const gr = startKind !== 'run' && store('graft.grade.' + MODE.key + '.' + startStage);
+  txt(stagePickLabel(), W / 2, 531, startKind === 'run' ? 10 : 9, startKind === 'run' ? UI.txt : startKind === 'boss' ? UI.amber : '#ff9cc8', 'center', FD, 600);
+  if (gr) txt(gr, 278, 531, 9, GRADE_COL[gr] || UI.soft, 'right', FD, 600);
   ctx.globalAlpha = 0.55 + 0.45 * pl; txt(prompt2('TO LAUNCH'), W / 2, 560, 13, UI.amber, 'center', FD, 600); ctx.globalAlpha = 1;
-  txt('HI ' + pad(hiscore, 8) + '  ' + MODE.name, W / 2, 580, 10, UI.sub, 'center');
-  txt(padMode ? 'D-PAD: DIFFICULTY / STAGE' : touchMode ? 'Tap a box to change difficulty or stage' : 'LEFT/RIGHT: DIFFICULTY   UP/DOWN: STAGE   M: SOUND   N: MUSIC', W / 2, 595, 7, UI.mute, 'center', FM, 500);
+  const top = topList()[0];
+  txt('HI ' + pad(top ? Math.max(top.s, hiscore) : hiscore, 8) + '  ' + (top ? top.n + '  ' : '') + MODE.name, W / 2, 580, 10, UI.sub, 'center');
+  txt(padMode ? (padPS ? 'D-PAD: DIFFICULTY / STAGE   SQUARE: TOP TEN' : 'D-PAD: DIFFICULTY / STAGE   X: TOP TEN') : touchMode ? 'Tap a box to change it.  Tap HI for the top ten.' : 'LEFT/RIGHT: DIFFICULTY   UP/DOWN: STAGE   H: TOP TEN', W / 2, 595, 7, UI.mute, 'center', FM, 500);
   plate(124, 603, 112, 20, { c: 4, rivets: false });
   txt('OPTIONS', W / 2, 616, 9, UI.soft, 'center', FD, 600);
   txt(padMode ? (padPS ? 'TRIANGLE' : 'Y') : touchMode ? '' : 'O', 228, 616, 7, UI.mute, 'right', FM, 500);
@@ -6596,7 +7032,7 @@ function drawOver() {
   steelText('WITHERED', W / 2, 252, 30, '#ffb0b8', '#b3243a');
   txt('SCORE ' + pad(score, 8) + (score >= hiscore && score > 0 ? '  NEW BEST' : ''), W / 2, 280, 11, UI.txt, 'center');
   drawStats(300, UI.soft);
-  if (stateT > 1.2) blinkPrompt(prompt2('TO TRY AGAIN'), 362);
+  if (stateT > 1.2) blinkPrompt(prompt2(!practice && scoreQualifies(score) ? 'TO ENTER YOUR NAME' : 'TO TRY AGAIN'), 362);
 }
 // the stage results: each line ticks in, then the grade stamps down
 const RES_ROWS = 7, RES_T0 = 1.4, RES_DT = 0.26, RES_STAMP = RES_T0 + RES_ROWS * RES_DT + 0.35, RESULT_READY = RES_STAMP + 0.5;
@@ -6650,7 +7086,7 @@ function drawClear() {
     txt(stageStats.total + ' / 100', W / 2 + 54, gy - 10, 9, UI.sub, 'center', FM, 500);
     if (g === 'S') { ctx.globalAlpha = 0.5 + 0.5 * Math.sin(t * 6); txt('FLAWLESS GROWTH', W / 2, gy + 24, 9, col, 'center', FD, 600); ctx.globalAlpha = 1; }
   }
-  if (stateT > RESULT_READY) blinkPrompt(prompt2(last ? 'FOR TITLE' : 'FOR STAGE ' + (stageN + 1)), 466);
+  if (stateT > RESULT_READY) blinkPrompt(prompt2(practice ? 'FOR TITLE' : last ? 'TO CONTINUE' : 'FOR STAGE ' + (stageN + 1)), 466);
   if (last && stateT > RESULT_READY) txt('ALL CLEAR  ·  THANK YOU FOR PLAYING', W / 2, 482, 8, UI.amber, 'center', FM, 500);
 }
 function drawStats(y, c) {
@@ -6702,8 +7138,13 @@ function render() {
     if (PIX) { shX = Math.round(shX * PXS) / PXS; shY = Math.round(shY * PXS) / PXS; }  // shake by whole pixels
     ctx.translate(shX, shY);
   }
+  if (state === 'ending' || state === 'credits') {
+    drawEnding();
+    const ef = flash * (RM ? 0.5 : 1); if (ef > 0) { ctx.fillStyle = 'rgba(255,255,255,' + Math.min(0.8, ef * 2).toFixed(2) + ')'; ctx.fillRect(-20, -20, W + 40, H + 40); }
+    ctx.setTransform(sx, 0, 0, sy, 0, 0); drawTalk(); return;
+  }
   drawBackground();
-  if (!onTitle()) {
+  if (!menuBg()) {
     for (const e of enemies) if (e.ground) drawEnemy(e);
     for (const e of enemies) if (!e.ground && !e.onTop) drawEnemy(e);
     for (const e of enemies) if (e.onTop) drawEnemy(e);
@@ -6723,8 +7164,10 @@ function render() {
   ctx.setTransform(sx, 0, 0, sy, 0, 0);
   if (state === 'title') drawTitle();
   else if (onTitle()) { dim(0.35); drawOptions(); }
+  else if (state === 'names') drawNames();
+  else if (state === 'scores') drawScores();
   else {
-    drawCine(); drawHUD(); drawBanner();
+    drawCine(); drawHUD(); drawLesson(); drawBanner(); drawTalk();
     if (state === 'options') drawOptions();
     else if (state === 'over') drawOver();
     else if (state === 'clear') drawClear();
@@ -6732,6 +7175,279 @@ function render() {
   }
 }
 
+// == 20c-story-draw.js ==
+// ---------- portraits ----------
+// Wren and Maro as pixel anime faces, painted with paths and baked to their own palettes like every other sprite.
+// Each has 8 frames: mouth shut or open, eyes open or shut, calm or set (Wren) / afraid (Maro).
+const FACE_PAL = {
+  wren: ['#140c10', '#f7f4f2', '#f3cfae', '#d9a07e', '#a8674e', '#1d2338', '#2f3a5c', '#5a6c9c', '#226a78', '#3fa3b0', '#123e48', '#2a3f6e', '#6f9ad8', '#2b2f38', '#4fd0c8', '#5a1f24', '#c9606a'],
+  maro: ['#140c10', '#f7f4f2', '#f6d9c3', '#dcab90', '#ae7a64', '#c7cde0', '#8e95b3', '#f0f3fb', '#e3e8ee', '#aab3c0', '#3a3550', '#7553b5', '#b399ee', '#4a4258', '#c97b84', '#c84f7a', '#5a1f24', '#f6f8fb'],
+};
+function facePoly(g, pts, c) { g.fillStyle = c; g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath(); g.fill(); }
+function faceOval(g, x, y, rx, ry, c) { g.fillStyle = c; g.beginPath(); g.ellipse(x, y, rx, ry, 0, 0, TAU); g.fill(); }
+function faceEyes(g, f, o) {
+  for (const s of [-1, 1]) {
+    const cx = s * 5.6, cy = 3;
+    if (f.blink) { g.fillStyle = o.line; g.fillRect(cx - 3.6, cy + 0.6, 7.2, 1.1); g.fillRect(cx + s * 3.2, cy + 0.2, s * 1.2, 0.8); continue; }
+    facePoly(g, [[cx - 3.6, cy - 1.7], [cx + 3.6, cy - 1.7], [cx + 3.1, cy + o.eh], [cx - 3.1, cy + o.eh]], '#f7f4f2');
+    const look = f.mood && o.down ? 0.9 : 0;
+    faceOval(g, cx, cy + 0.6 + look, 2.2, 2.9, o.iris);
+    faceOval(g, cx, cy + 1.8 + look, 1.6, 1.1, o.irisH);
+    faceOval(g, cx, cy + 0.4 + look, 1, 1.6, o.line);
+    faceOval(g, cx - 0.9, cy - 0.5 + look, 0.8, 0.8, '#f7f4f2');
+    // the upper lash: a thick dark line with a flick at the outer corner
+    facePoly(g, [[cx - 4.2, cy - 1.2], [cx - 3, cy - 2.7], [cx + 3.2, cy - 2.6], [cx + 4.3, cy - 1.1], [cx + 3.3, cy - 1.5], [cx - 3, cy - 1.6]], o.line);
+    facePoly(g, [[cx + s * 3.6, cy - 2.2], [cx + s * (5 + o.flick), cy - 3.4 - o.flick * 0.4], [cx + s * 3.9, cy - 0.9]], o.line);
+    // the brow: calm, set (inner end down), or afraid (inner end up)
+    const inner = cx - s * 3.6, outer = cx + s * 3.6;
+    const iy = o.brow === 'set' && f.mood ? cy - 3.9 : o.brow === 'fear' && f.mood ? cy - 6.6 : cy - 5.2, oy = o.brow === 'fear' && f.mood ? cy - 4.6 : o.brow === 'set' && f.mood ? cy - 5.8 : cy - 5.3;
+    facePoly(g, [[inner, iy], [outer, oy], [outer, oy - 1.2], [inner, iy - 1.2]], o.browC);
+  }
+}
+function faceMouth(g, f, o, y) {
+  if (f.mouth) { faceOval(g, 0, y + 0.5, 2, 1.4, '#5a1f24'); faceOval(g, 0, y + 1.1, 1.3, 0.6, o.tongue); }
+  else { g.fillStyle = o.lip; g.fillRect(-2.2, y, 4.4, 0.7); }
+}
+function paintWren(g, f) {
+  // spiky hair behind the head, the flight suit, neck, face
+  facePoly(g, [[-15, 6], [-16, -6], [-14, -15], [-8, -21], [0, -23], [8, -21], [14, -15], [16, -6], [15, 6], [13, -2], [-13, -2]], '#1d2338');
+  facePoly(g, [[-31, 31], [-27, 22], [-14, 17], [-6, 20], [0, 26], [6, 20], [14, 17], [27, 22], [31, 31]], '#226a78');
+  facePoly(g, [[14, 17], [27, 22], [31, 31], [17, 31]], '#123e48');
+  facePoly(g, [[-22, 31], [-19, 21], [-16.5, 20], [-19.5, 31]], '#123e48');
+  facePoly(g, [[-27, 22], [-14, 17], [-13, 18.5], [-25, 23.5]], '#3fa3b0');
+  facePoly(g, [[-5, 10], [5, 10], [5.5, 20], [0, 24], [-5.5, 20]], '#d9a07e');
+  facePoly(g, [[-9, 17.5], [0, 26], [9, 17.5], [6.5, 16.5], [0, 22.5], [-6.5, 16.5]], '#3fa3b0');
+  faceOval(g, -13, 1, 2.2, 3.4, '#f3cfae'); faceOval(g, 13, 1, 2.2, 3.4, '#d9a07e');
+  facePoly(g, [[-12.5, -8], [-12.5, 5], [-10, 11], [-4, 17], [0, 18.5], [4, 17], [10, 11], [12.5, 5], [12.5, -8]], '#f3cfae');
+  facePoly(g, [[8, -8], [12.5, -8], [12.5, 5], [10, 11], [4, 17], [7.5, 9]], '#d9a07e');
+  faceEyes(g, f, { line: '#140c10', iris: '#2a3f6e', irisH: '#6f9ad8', eh: 2.6, flick: 0, brow: 'set', browC: '#1d2338' });
+  facePoly(g, [[0.6, 7], [1.6, 9.6], [0, 10]], '#a8674e');
+  faceMouth(g, f, { lip: '#5a1f24', tongue: '#c9606a' }, 13.2);
+  // bangs in sharp locks over the forehead, spikes standing up, a little shine
+  facePoly(g, [[-14, -2], [-14.5, -10], [-11, -17], [-4, -21], [4, -21], [11, -17], [14.5, -10], [14, -2], [12, -6], [10, 0], [7.5, -7], [4.5, -1.5], [1.5, -8], [-1.5, -1], [-4.5, -8], [-7.5, -2], [-10, -7], [-12, 1]], '#1d2338');
+  for (const p of [[[-12, -15], [-18, -25], [-6, -20]], [[-4, -20], [-2, -30], [4, -21]], [[5, -20], [14, -27], [12, -15]], [[13, -12], [21, -14], [15, -5]], [[-14, -9], [-22, -10], [-15, -3]]]) facePoly(g, p, '#1d2338');
+  facePoly(g, [[-9, -15], [-3, -18.5], [-2, -17], [-8, -13.5]], '#5a6c9c');
+  facePoly(g, [[2, -18.5], [8, -16], [7, -14.5], [1.5, -17]], '#2f3a5c');
+  facePoly(g, [[-2, -28], [0, -22], [-1, -21.5]], '#2f3a5c');
+  // the headset: an earpiece with a teal light and a mic boom
+  faceOval(g, -13.8, 1, 3.3, 3.6, '#2b2f38'); faceOval(g, -13.8, 1, 1.3, 1.3, '#4fd0c8');
+  facePoly(g, [[-13.2, 3.6], [-12, 3.6], [-5, 12.6], [-6.2, 13.3]], '#2b2f38'); faceOval(g, -5.6, 13, 1.2, 1.1, '#2b2f38');
+}
+function paintMaro(g, f) {
+  // long silver hair behind, the lab coat, neck, locks over the shoulders, face
+  facePoly(g, [[-19, -12], [-15, -20], [-6, -24], [6, -24], [15, -20], [19, -12], [21, 4], [23, 31], [-23, 31], [-21, 4]], '#8e95b3');
+  facePoly(g, [[-31, 31], [-26, 21], [-13, 17], [13, 17], [26, 21], [31, 31]], '#e3e8ee');
+  facePoly(g, [[13, 17], [26, 21], [31, 31], [16, 31]], '#aab3c0');
+  facePoly(g, [[-7, 18], [0, 31], [7, 18], [0, 22]], '#3a3550');
+  facePoly(g, [[-13, 17], [-7, 18], [0, 31], [-5, 31], [-11.5, 22]], '#f6f8fb');
+  facePoly(g, [[13, 17], [7, 18], [0, 31], [5, 31], [11.5, 22]], '#aab3c0');
+  facePoly(g, [[-4.5, 10], [4.5, 10], [5, 19], [0, 22], [-5, 19]], '#dcab90');
+  facePoly(g, [[-17, 0], [-13.5, 14], [-16, 29], [-21, 25], [-20, 8]], '#c7cde0');
+  facePoly(g, [[17, 0], [13.5, 14], [16, 29], [21, 25], [20, 8]], '#8e95b3');
+  facePoly(g, [[-12, -8], [-12, 5], [-9, 11], [-3.5, 16], [0, 17], [3.5, 16], [9, 11], [12, 5], [12, -8]], '#f6d9c3');
+  facePoly(g, [[8, -8], [12, -8], [12, 5], [9, 11], [3.5, 16], [7, 9]], '#dcab90');
+  faceEyes(g, f, { line: '#140c10', iris: '#7553b5', irisH: '#b399ee', eh: 2.2, flick: 1, brow: 'fear', browC: '#8e95b3', down: true });
+  // thin glasses with a glint on the left lens
+  g.fillStyle = '#4a4258';
+  for (const s of [-1, 1]) { const cx = s * 5.6; g.fillRect(cx - 4.9, -0.6, 9.8, 0.55); g.fillRect(cx - 4.9, 6.9, 9.8, 0.5); g.fillRect(cx - 4.9, -0.6, 0.5, 8); g.fillRect(cx + 4.4, -0.6, 0.5, 8); }
+  g.fillRect(-0.9, 1.4, 1.8, 0.5);
+  facePoly(g, [[-8.6, 1], [-7.4, 1], [-9.6, 4.4], [-10.4, 4.4]], '#f7f4f2');
+  facePoly(g, [[0.5, 7.4], [1.3, 9.4], [0, 9.6]], '#ae7a64');
+  faceMouth(g, f, { lip: '#c97b84', tongue: '#c97b84' }, 12.6);
+  // side-swept bangs, framing locks, a shine and a hair clip
+  facePoly(g, [[-13, -2], [-13.5, -10], [-10, -17], [-3, -20.5], [5, -20.5], [11, -17], [13.5, -10], [13, -1], [10.5, -7], [6, -9.5], [0, -6.5], [-5, -3], [-9, -0.5]], '#c7cde0');
+  facePoly(g, [[-13, -6], [-11, 6], [-12.5, 19], [-15.5, 10], [-15.5, -4]], '#c7cde0');
+  facePoly(g, [[13, -6], [11, 6], [12.5, 19], [15.5, 10], [15.5, -4]], '#8e95b3');
+  facePoly(g, [[-8, -16], [0, -19.5], [1, -18], [-7, -14.5]], '#f0f3fb');
+  facePoly(g, [[6, -9.5], [10.5, -7], [9.5, -5], [5, -8]], '#8e95b3');
+  faceOval(g, 9.5, -12.5, 1.8, 1.2, '#c84f7a');
+}
+const FACES = { ok: null, im: {} };
+const faceIdx = (f) => (f.mouth ? 1 : 0) + (f.blink ? 2 : 0) + (f.mood ? 4 : 0);
+function faceBakes() {
+  if (FACES.ok !== null) return FACES.ok;
+  FACES.ok = false;
+  if (!PIX) return false;
+  for (const who of ['wren', 'maro']) {
+    FACES.im[who] = [];
+    for (let k = 0; k < 8; k++) {
+      const f = { mouth: k & 1, blink: k & 2, mood: k & 4 };
+      const c = pixBake(64, 64, g => (who === 'wren' ? paintWren : paintMaro)(g, f), FACE_PAL[who], [0, 0.5]);
+      if (!c) return false;
+      FACES.im[who].push(c);
+    }
+  }
+  return (FACES.ok = true);
+}
+// a portrait in a steel frame; x, y is the frame's top left, 64 units square
+function drawFace(who, f, x, y, fx) {
+  plate(x - 2, y - 2, 68, 68, { c: 4, bg: who === 'wren' ? '#0d1a22' : '#16121f', rivets: false });
+  ctx.save(); ctx.beginPath(); ctx.rect(x, y, 64, 64); ctx.clip();
+  // a soft backdrop glow in the speaker's colour
+  ctx.globalAlpha = 0.18; ctx.fillStyle = VOICE_COL[who]; ctx.fillRect(x, y + 34, 64, 30); ctx.globalAlpha = 1;
+  const glitch = fx === 'static';
+  if (glitch && Math.random() < 0.18) { ctx.restore(); drawStatic(x, y, 64, 64, 1); return; }
+  if (faceBakes()) pixDraw(FACES.im[who][faceIdx(f)], x + 32 + (glitch && Math.random() < 0.3 ? rand(-3, 3) : 0), y + 32);
+  else { ctx.translate(x + 32, y + 32); (who === 'wren' ? paintWren : paintMaro)(ctx, f); ctx.setTransform(sx, 0, 0, sy, 0, 0); }
+  ctx.restore();
+  if (glitch) drawStatic(x, y, 64, 64, 0.35);
+}
+function drawStatic(x, y, w, h, a) {
+  ctx.globalAlpha = a;
+  for (let yy = 0; yy < h; yy += 1) { if (Math.random() < 0.5) continue; ctx.fillStyle = Math.random() < 0.5 ? '#c8d4e0' : '#3a4250'; ctx.fillRect(x + rand(0, w * 0.6), y + yy, rand(4, w * 0.5), 0.5); }
+  ctx.globalAlpha = 1;
+}
+
+// ---------- the talk bar ----------
+function drawTalk() {
+  if (!talk) return;
+  const L = talkLine(), who = L[0], col = VOICE_COL[who], a = clamp(talk.t / 0.25, 0, 1);
+  const y0 = H - 150, h = 124;
+  // film bars: a thin one up top, the speech bar along the bottom
+  ctx.globalAlpha = 0.55 * a; ctx.fillStyle = '#020305'; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = a;
+  ctx.fillStyle = '#020305'; ctx.fillRect(0, 0, W, 34); ctx.fillRect(0, y0, W, h + 26);
+  ctx.fillStyle = col; ctx.fillRect(0, y0, W, 0.5); ctx.fillRect(0, 34, W, 0.5);
+  const talking = !talkFull() && talk.t > 0.35, f = { mouth: talking && Math.floor(talk.t * 9) % 2, blink: (talk.t + (who === 'maro' ? 1.3 : 0)) % 3.4 < 0.12, mood: L[1] };
+  const left = who === 'wren', fx0 = left ? 12 : W - 76;
+  drawFace(who, f, fx0, y0 + 14, L[3]);
+  const tx = left ? 92 : 16, tw = W - 108;
+  txt(NAMES[who], tx, y0 + 24, 11, col, 'left', FD, 700);
+  ctx.fillStyle = col; ctx.globalAlpha = a * 0.5; ctx.fillRect(tx, y0 + 28, 34, 0.5); ctx.globalAlpha = a;
+  let left2 = Math.floor(talk.n);
+  talk.wrap.forEach((ln, i) => {
+    if (left2 <= 0) return;
+    const s = ln.slice(0, left2); left2 -= ln.length + 1;
+    txt(s, tx, y0 + 46 + i * 13, 10, UI.txt, 'left', FM, 500);
+  });
+  if (talkFull() && Math.sin(t * 6) > 0) { ctx.fillStyle = col; const ax = left ? W - 18 : W - 92, ay = y0 + h - 14; ctx.fillRect(ax, ay, 5, 1); ctx.fillRect(ax + 1, ay + 1, 3, 1); ctx.fillRect(ax + 2, ay + 2, 1, 1); }
+  txt(touchMode && !padMode ? 'TAP: NEXT   PAUSE: SKIP' : padMode ? (padPS ? 'CROSS: NEXT   OPTIONS: SKIP' : 'A: NEXT   MENU: SKIP') : 'ENTER: NEXT   ESC: SKIP', W / 2, H - 10, 7, UI.mute, 'center', FM, 500);
+  ctx.globalAlpha = 1;
+}
+
+// ---------- the lesson panel ----------
+function drawLesson() {
+  const l = lesson; if (!l || state !== 'play' || talk || launch || player.enter > 0) return;
+  const s = LESSON[l.i], a = clamp(l.t / 0.3, 0, 1) * clamp((s.max - l.t) / 0.3 + (s.done(l) ? 0 : 1), 0, 1);
+  if (a <= 0) return;
+  ctx.globalAlpha = a;
+  const y = 62, lines = talkWrap(s.say(), 38);
+  plate(12, y, W - 24, 26 + lines.length * 12, { c: 5, bg: 'rgba(14,10,22,0.88)', rivets: false });
+  txt('MARO  ·  ' + (l.i + 1) + '/' + LESSON.length, 22, y + 13, 8, VOICE_COL.maro, 'left', FD, 700);
+  lines.forEach((ln, i) => txt(ln, 22, y + 28 + i * 12, 9, UI.txt, 'left', FM, 500));
+  ctx.globalAlpha = 1;
+}
+
+// ---------- the ending ----------
+const CREDITS = () => [
+  ['GRAFT', 'big'], ['', ''], ['A STORY OF WREN AND MARO', 'sub'], ['', ''], ['', ''],
+  ['DESIGN AND DIRECTION', 'head'], ['PAT', 'name'], ['', ''],
+  ['CODE, ART AND MUSIC', 'head'], ['MADE WITH CLAUDE', 'name'], ['', ''], ['', ''],
+  ['THE STAGES', 'head'], ['FIRST LIGHT', 'name'], ['HIGH ORBIT', 'name'], ['THE CORONA', 'name'], ['THE FIRST GRAFT', 'name'], ['THE ROOT', 'name'], ['', ''],
+  ['THE GUARDIANS', 'head'], ['LATTICE WARDEN', 'name'], ['HIVE MATRIARCH', 'name'], ['THE CORONA', 'name'], ['THE FIRST GRAFT', 'name'], ['THE ROOT', 'name'], ['', ''], ['', ''],
+  ['FINAL SCORE', 'head'], [pad(score, 8), 'name'], [MODE.name, 'sub'], ['', ''], ['', ''], ['', ''],
+  ['THANK YOU FOR PLAYING', 'big2'],
+];
+const CRED_DY = 18;
+function creditsLen() { return CREDITS().length * CRED_DY + H * 0.5; }
+function drawSkyScene(k) {
+  // a clear blue sky over green hills: the first one in a long time
+  const g = ctx.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0, '#2f7fe0'); g.addColorStop(0.62, '#9fd2ff'); g.addColorStop(0.78, '#e6f4ff');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  ctx.globalAlpha = 0.9; ctx.fillStyle = '#fff6d8'; if (PIX) pxDisc(268, 120, 16); else { ctx.beginPath(); ctx.arc(268, 120, 16, 0, TAU); ctx.fill(); }
+  ctx.globalAlpha = 0.25; if (PIX) pxDisc(268, 120, 26); ctx.globalAlpha = 1;
+  for (let i = 0; i < 7; i++) {
+    const cx = ((i * 97 + k * (6 + i * 2)) % (W + 120)) - 60, cy = 70 + i * 52 % 300, w = 30 + (i * 37) % 40;
+    ctx.fillStyle = '#ffffff'; ctx.globalAlpha = 0.85;
+    ctx.fillRect(cx - w / 2, cy, w, 6); ctx.fillRect(cx - w / 3, cy - 4, w * 0.55, 5); ctx.fillRect(cx - w / 2 + 4, cy + 6, w - 8, 2);
+  }
+  ctx.globalAlpha = 1;
+  const hill = (y0, amp, ph, col) => { ctx.fillStyle = col; for (let x = 0; x < W; x += 2) { const y = y0 + Math.sin(x * 0.018 + ph) * amp + Math.sin(x * 0.047 + ph * 2) * amp * 0.4; ctx.fillRect(x, Math.round(y), 2, H - y); } };
+  hill(500, 10, 0.4, '#6fb56a'); hill(530, 12, 2.2, '#4f9a52'); hill(572, 8, 4.1, '#3b7e44');
+  // seeds of fluff drifting up, the last of the hive going quiet
+  ctx.fillStyle = '#ffffff';
+  for (let i = 0; i < 18; i++) { const x = (i * 53 + Math.sin(k * 0.6 + i) * 20) % W, y = H - ((k * (14 + i % 5 * 4) + i * 71) % (H + 40)); ctx.globalAlpha = 0.6; ctx.fillRect(x, y, 1.5, 1.5); }
+  ctx.globalAlpha = 1;
+}
+function drawEnding() {
+  const e = ending; if (!e) return;
+  if (e.phase === 'inside') {
+    // inside the Root: a violet dark with a white light swelling at its heart, the ship rising into it
+    const glow = clamp(e.t / 14, 0, 1), g = ctx.createRadialGradient(180, 300, 10, 180, 300, 420);
+    g.addColorStop(0, mixHex('#3a2a6a', '#fff8f0', glow)); g.addColorStop(0.35, mixHex('#1a1030', '#b9a2ff', glow * 0.7)); g.addColorStop(1, '#05030a');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    ctx.globalAlpha = 0.12 + 0.1 * glow; ctx.fillStyle = '#ffffff';
+    for (let i = 0; i < 12; i++) { const a = i / 12 * TAU + e.t * 0.08; for (let r = 30; r < 360; r += 6) ctx.fillRect(180 + Math.cos(a) * r, 300 + Math.sin(a) * r, 1, 1); }
+    ctx.globalAlpha = 1;
+    drawParts();
+    drawShip(180, 380 - Math.min(80, e.t * 4) + Math.sin(e.t * 2) * 2, 1.2);
+  } else drawSkyScene(e.t);
+  if (e.phase === 'credits') {
+    const y0 = H - e.roll + 40;
+    CREDITS().forEach((c, i) => {
+      const y = y0 + i * CRED_DY; if (y < -30 || y > H + 30) return;
+      const fade = clamp(Math.min(y - 20, H - 40 - y) / 60, 0, 1); ctx.globalAlpha = fade;
+      if (c[1] === 'big') steelText(c[0], W / 2, y + 10, 36, '#eef1f5', '#7f8a98', UI.red);
+      else if (c[1] === 'big2') steelText(c[0], W / 2, y + 6, 15, '#ffffff', '#9aa6b4', UI.red);
+      else if (c[1] === 'head') txt(c[0], W / 2, y, 8, '#1d3a66', 'center', FD, 700);
+      else if (c[1] === 'name') txt(c[0], W / 2, y, 11, '#0c1a30', 'center', FD, 700);
+      else if (c[1] === 'sub') txt(c[0], W / 2, y, 9, '#24467a', 'center', FM, 600);
+    });
+    ctx.globalAlpha = 1;
+  }
+  if (e.phase === 'post') {
+    // close on the grass: one glowing seed comes down and puts out a shoot
+    const k = clamp(e.post / 1.5, 0, 1);
+    ctx.globalAlpha = k; ctx.fillStyle = '#3b7e44'; ctx.fillRect(0, 528, W, H - 528);
+    ctx.fillStyle = '#4f9a52'; for (let x = 0; x < W; x += 3) ctx.fillRect(x, 522 + ((x * 7) % 5), 1, 8);
+    ctx.globalAlpha = 1;
+    const sx = 180 + Math.sin(e.post * 1.4) * (528 - e.seedY) * 0.08;
+    glowDot(sx, e.seedY, 9, 'rgba(255,190,220,0.5)'); ctx.fillStyle = '#ffd0e4'; if (PIX) pxDisc(sx, e.seedY, 2); else ctx.fillRect(sx - 2, e.seedY - 2, 4, 4);
+    if (e.sprout > 0) {
+      const h = 22 * e.sprout; ctx.fillStyle = '#6fd07a'; ctx.fillRect(179.5, 528 - h, 1.5, h);
+      if (e.sprout > 0.4) { const s = clamp((e.sprout - 0.4) / 0.6, 0, 1); facePoly(ctx, [[180, 528 - h + 4], [180 - 9 * s, 528 - h - 1], [180 - 4 * s, 528 - h + 5]], '#8fe39a'); facePoly(ctx, [[181, 528 - h + 2], [181 + 8 * s, 528 - h - 4], [181 + 4 * s, 528 - h + 4]], '#6fd07a'); }
+    }
+    if (e.done) { ctx.globalAlpha = clamp((e.post - e.doneT) / 1, 0, 1); steelText('THE END', W / 2, 200, 26, '#ffffff', '#9aa6b4', UI.red); if (e.post - e.doneT > 1.2) blinkPrompt(prompt2('TO CONTINUE'), 250); ctx.globalAlpha = 1; }
+  }
+  if (e.phase === 'sky' && e.sky < 2.5) { ctx.fillStyle = '#ffffff'; ctx.globalAlpha = clamp(1 - e.sky / 2.5, 0, 1); ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 1; }
+  if (e.phase === 'inside' && e.flashAt >= 0) { ctx.fillStyle = '#ffffff'; ctx.globalAlpha = clamp((e.t - e.flashAt) / 0.5, 0, 1); ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 1; }
+}
+
+// ---------- the name and the top ten ----------
+function drawNames() {
+  dim(0.7);
+  card(196, 236);
+  steelText('NEW HIGH SCORE', W / 2, 232, 20, '#ffe6a8', '#c8902a', UI.red);
+  txt(pad(score, 8) + '  ·  ' + MODE.name, W / 2, 252, 10, UI.txt, 'center', FD, 600);
+  for (let k = 0; k < 3; k++) {
+    const x = NAME_X[k], sel = k === names.i;
+    plate(x - 15, NAME_Y - 16, 30, 30, { c: 4, rivets: false, bg: sel ? 'rgba(60,24,34,0.95)' : UI.bg });
+    txt(NAME_CH[names.ch[k]] === ' ' ? '_' : NAME_CH[names.ch[k]], x, NAME_Y + 6, 18, sel ? UI.amber : UI.txt, 'center', FD, 800);
+    ctx.fillStyle = sel ? UI.red : UI.mute;
+    ctx.fillRect(x - 4, NAME_Y - 30, 8, 1); ctx.fillRect(x - 2, NAME_Y - 32, 4, 1); ctx.fillRect(x - 0.5, NAME_Y - 33, 1, 1);
+    ctx.fillRect(x - 4, NAME_Y + 26, 8, 1); ctx.fillRect(x - 2, NAME_Y + 28, 4, 1); ctx.fillRect(x - 0.5, NAME_Y + 29, 1, 1);
+  }
+  plate(W / 2 - 50, NAME_Y + 58, 100, 30, { c: 4 });
+  txt('KEEP IT', W / 2, NAME_Y + 77, 11, UI.amber, 'center', FD, 700);
+  txt(touchMode && !padMode ? 'Tap the arrows to change a letter.' : padMode ? 'D-PAD: CHANGE   ' + (padPS ? 'CROSS' : 'A') + ': NEXT / KEEP' : 'TYPE YOUR INITIALS   ENTER: KEEP', W / 2, NAME_Y + 108, 7, UI.mute, 'center', FM, 500);
+}
+function drawScores() {
+  dim(0.75);
+  card(118, 400);
+  steelText('TOP TEN', W / 2, 156, 26, '#eef1f5', '#7f8a98', UI.red);
+  txt(MODE.name, W / 2, 174, 9, MODE.key === 'arcade' ? UI.amber : UI.seed, 'center', FD, 600);
+  const l = topList();
+  if (!l.length) txt('No runs yet. Go and set one.', W / 2, 300, 10, UI.soft, 'center', FM, 500);
+  l.forEach((r, i) => {
+    const y = 204 + i * 26, me = scoresView && i === scoresView.mark, c = me ? UI.amber : i === 0 ? '#ffd76a' : UI.txt;
+    if (me) plate(44, y - 13, W - 88, 20, { c: 3, rivets: false, bg: 'rgba(60,24,34,0.9)' });
+    txt(String(i + 1).padStart(2, ' '), 62, y + 2, 10, me ? UI.amber : UI.sub, 'right', FD, 600);
+    txt(r.n || '---', 76, y + 2, 11, c, 'left', FD, 700);
+    txt(pad(r.s, 8), 240, y + 2, 11, c, 'right', FD, 600);
+    txt(r.st === 'ALL' ? 'CLEAR' : 'ST ' + r.st, 300, y + 2, 8, r.st === 'ALL' ? '#ffd76a' : UI.soft, 'right', FM, 600);
+  });
+  if (stateT > 0.6) blinkPrompt(prompt2('TO GO BACK'), 488);
+}
 // == 21-loop.js ==
 // ---------- loop ----------
 let lastTime = performance.now(), acc = 0;

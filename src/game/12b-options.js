@@ -21,7 +21,7 @@ function keyName(code) {
     .replace('ControlLeft', 'L-CTRL').replace('ControlRight', 'R-CTRL').replace('AltLeft', 'L-ALT').replace('AltRight', 'R-ALT').replace('Space', 'SPACE').toUpperCase();
 }
 const SHAKE_NAMES = ['OFF', 'HALF', 'FULL'];
-const OPT_ROWS = ['mode', 'music', 'sfx', 'voice', 'shake', 'rumble', 'controls', 'back'];
+const OPT_ROWS = ['mode', 'music', 'sfx', 'voice', 'shake', 'rumble', 'story', 'lesson', 'controls', 'back'];
 const CTL_ROWS = ['up', 'down', 'left', 'right', 'focus', 'release', 'pause', 'reset', 'back'];
 const opt = { page: 'main', row: 0, col: 0, listen: null, t: 0 };
 function openOptions(from) { optFrom = from; state = 'options'; opt.page = 'main'; opt.row = 0; opt.listen = null; opt.t = 0; ensureAudio(); uiTick(1); }
@@ -40,6 +40,8 @@ function optChange(d) {
   else if (r === 'sfx') { setSfxVol(sfxVol + d); sfx.bud(sfxVol); return; }
   else if (r === 'voice') { setVoice(!voiceOn); if (voiceOn) say('Voice on.', 5); }
   else if (r === 'shake') { shakeLvl = (shakeLvl + d + 3) % 3; store('graft.shake', String(shakeLvl)); shake = 0.5; }
+  else if (r === 'story') { storyOn = !storyOn; store('graft.story', storyOn ? '1' : '0'); }
+  else if (r === 'lesson') { lessonOn = !lessonOn; store('graft.lesson', lessonOn ? '0' : '1'); }
   else if (r === 'rumble') { rumbleOn = !rumbleOn; store('graft.rumble', rumbleOn ? '1' : '0'); if (rumbleOn) rumble(0.5, 0.5, 160); }
   else return;
   uiTick(1);
@@ -91,7 +93,7 @@ function optPad(now, prev, ax, ay) {
   if (now[0] && !prev[0]) optSelect();
   if ((now[1] && !prev[1]) || (now[3] && !prev[3])) optBack();
 }
-const OPT_Y0 = 214, OPT_DY = 26;
+const OPT_Y0 = 196, OPT_DY = 26;
 function optTap(gx, gy) {
   if (opt.listen) { opt.listen = null; return; }
   const i = Math.floor((gy - OPT_Y0 + OPT_DY / 2) / OPT_DY);
@@ -109,9 +111,11 @@ function optValue(r) {
   if (r === 'voice') return voiceOn ? 'ON' : 'OFF';
   if (r === 'shake') return SHAKE_NAMES[shakeLvl];
   if (r === 'rumble') return rumbleOn ? 'ON' : 'OFF';
+  if (r === 'story') return storyOn ? 'ON' : 'OFF';
+  if (r === 'lesson') return lessonOn ? 'ON' : 'OFF';
   return '';
 }
-const OPT_LABEL = { mode: 'DIFFICULTY', music: 'MUSIC', sfx: 'EFFECTS', voice: 'ANNOUNCER', shake: 'SCREEN SHAKE', rumble: 'RUMBLE', controls: 'CONTROLS', back: 'BACK',
+const OPT_LABEL = { mode: 'DIFFICULTY', music: 'MUSIC', sfx: 'EFFECTS', voice: 'ANNOUNCER', shake: 'SCREEN SHAKE', rumble: 'RUMBLE', story: 'STORY SCENES', lesson: 'HOW TO PLAY', controls: 'CONTROLS', back: 'BACK',
   up: 'UP', down: 'DOWN', left: 'LEFT', right: 'RIGHT', focus: 'FOCUS', release: 'RELEASE', pause: 'PAUSE', reset: 'RESET TO DEFAULTS' };
 function drawOptions() {
   opt.t += 1 / 60;
@@ -149,5 +153,6 @@ function drawOptions() {
     : padMode ? (padPS ? 'STICK: MOVE / CHANGE   CROSS: PICK   CIRCLE: BACK' : 'STICK: MOVE / CHANGE   A: PICK   B: BACK')
     : opt.page === 'main' ? 'UP/DOWN: MOVE   LEFT/RIGHT: CHANGE   ENTER: PICK   ESC: BACK' : 'LEFT/RIGHT: KEY OR PAD   ENTER: REBIND   ESC: BACK';
   txt(hint, W / 2, hy, 7, UI.mute, 'center', FM, 500);
+  if (opt.page === 'main' && OPT_ROWS[opt.row] === 'lesson') txt('Maro walks you through the ship at the start of Stage 1.', W / 2, hy + 12, 7, UI.soft, 'center', FM, 500);
   if (opt.page === 'main' && OPT_ROWS[opt.row] === 'mode') txt(optFrom === 'paused' ? 'Difficulty changes between runs.' : MODE.desc, W / 2, hy + 12, 7, UI.soft, 'center', FM, 500);
 }
