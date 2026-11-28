@@ -89,6 +89,7 @@ function startBoss() {
       startVictory(e);
     },
     draw: drawWarden });
-  bossRef = w;
+  bossRef = w; w.song = 'bwarden';
+  bossIntro(w, 'STAGE 1 GUARDIAN', 'The lattice that holds the sky', '#ff6b7e');
 }
 

@@ -13,5 +13,5 @@ let stageN = 1, startStage = 1, victory = null, stageStats = null;
 let optFrom = 'title';   // where the options screen was opened from
 const onTitle = () => state === 'title' || (state === 'options' && optFrom === 'title');
 const frozen = () => state === 'paused' || (state === 'options' && optFrom === 'paused');
-const STAGE_NAMES = { 1: 'FIRST LIGHT', 2: 'THE HIVE' }, LAST_STAGE = 2;
+const STAGE_NAMES = { 1: 'FIRST LIGHT', 2: 'HIGH ORBIT', 3: 'THE CORONA', 4: 'THE FIRST GRAFT' }, LAST_STAGE = 4;
 

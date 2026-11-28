@@ -170,7 +170,9 @@ function withPose(fn) {
   const p = player, r = p.roll || 0, s = p.spin || 0;
   if (!r && !s) return fn();
   ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(s);
-  const c = Math.cos(r); ctx.scale(Math.sign(c || 1) * Math.max(0.16, Math.abs(c)), 1);
+  // the roll narrows the ship to its edge and opens it again mirrored, like a coin turning; the body thickens a
+  // touch at the edge so it reads as a solid twisting, not a flat card flipping
+  const c = Math.cos(r); ctx.scale(Math.sign(c || 1) * Math.max(0.12, Math.abs(c)), 1 + 0.06 * (1 - Math.abs(c)));
   ctx.translate(-p.x, -p.y); fn(); ctx.restore();
 }
 function drawPlayer() {
@@ -179,7 +181,11 @@ function drawPlayer() {
   if (p.inv > 0 && Math.floor(t * 18) % 2 === 0) ctx.globalAlpha = 0.4;
   withPose(() => drawShip(p.x, p.y));
   ctx.globalAlpha = 1;
+  // a glint runs down the hull each time it rolls edge-on
+  if (p.roll) { const e = 1 - Math.abs(Math.cos(p.roll)); if (e > 0.6 && PIX) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = (e - 0.6) * 2; ctx.fillStyle = '#e8f6ff'; pxLine(p.x, p.y - 19, p.x, p.y + 15, 1); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; } }
   withPose(() => drawShellAt(p.x, p.y, liveShell(), shellK));
+  // overgrowth ready: a gold ring breathing round the full shell
+  if (ogReady && PIX) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.35 + 0.25 * Math.sin(t * 6) + ogReadyT * 0.6; ctx.fillStyle = '#ffc04a'; pxArc(p.x, p.y, (RING_R[2] + 7) * shellK, 0, TAU, 1); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; }
   if (relHeld && !relDone && relHeldT > 0.08 && graftCount()) {
     const k = clamp(relHeldT / 0.4, 0, 1);
     ctx.strokeStyle = '#ffb347'; ctx.lineWidth = 2;

@@ -1,0 +1,91 @@
+// ---------- drawing: the stages above the sky ----------
+function sg(k, x, y, sc, rot, ga) { spr(k, x, y, sc, rot); if (ga) sprGlow(k + '_glow', x, y, sc, rot, ga); }
+function drawMoth(e) {
+  if (!artOk('st_moth')) { fallbackBlob(e.x, e.y, 12, '#b05424'); return; }
+  const flap = 0.8 + 0.2 * Math.sin(e.t * 6 + e.x0);
+  scaledAt(e.x, e.y, ENEMY_S, () => {
+    ctx.save(); ctx.translate(e.x, e.y); ctx.scale(flap, 1); ctx.translate(-e.x, -e.y);
+    sg('st_moth', e.x, e.y, 1, 0, 0.5 + 0.4 * Math.sin(e.t * 5) + (e.shotT < 0.3 ? 0.6 : 0));
+    ctx.restore();
+  });
+  glowDot(e.x, e.y + 1, 9, 'rgba(255,190,90,' + (0.3 + 0.2 * Math.sin(e.t * 5)).toFixed(2) + ')');
+}
+function drawMine(e) {
+  if (!artOk('st_mine')) { fallbackBlob(e.x, e.y, 10, '#b05a10'); return; }
+  const late = e.t > e.fuse - 1.2, bl = late && Math.floor(t * 12) % 2;
+  scaledAt(e.x, e.y, ENEMY_S, () => sg('st_mine', e.x, e.y, 1, e.spin, 0.5 + (bl ? 1 : 0.3 * Math.sin(e.t * 4))));
+  if (bl) glowDot(e.x, e.y, 10, 'rgba(255,200,120,0.8)');
+}
+function drawWeaver(e) {
+  const P = e.pair;
+  if (e.side < 0 && P && !P.dead && !P.gone) drawBeam(e.x, e.y, P.x, P.y, Math.min(1, e.t / 1.2), '#ff8a20');
+  if (!artOk('st_weaver')) { fallbackBlob(e.x, e.y, 8, '#e08a20'); return; }
+  scaledAt(e.x, e.y, ENEMY_S, () => sg('st_weaver', e.x, e.y, 1, Math.sin(e.t * 3) * 0.1 + 0.0001, 0.7 + 0.3 * Math.sin(e.t * 9)));
+}
+function drawLoom(e) {
+  const k = BOSS_S;
+  if (e.rays > 0) for (const i of [0, 2]) { const [x, y, a] = loomTip(e, i); drawBeam(x, y, x + Math.cos(a) * 520, y + Math.sin(a) * 520, e.rays, '#ff9a30'); }
+  if (!artOk('st_loom_ring')) { fallbackBlob(e.x, e.y, 30, '#7a3a0a'); return; }
+  scaledAt(e.x, e.y, ENEMY_S * k, () => {
+    sg('st_loom_ring', e.x, e.y, 1, e.spin + 0.0001, 0.6);
+    sg('st_loom_core', e.x, e.y, 1, Math.sin(e.t) * 0.2 + 0.0001, 0.6 + 0.4 * Math.sin(e.t * 4));
+  });
+  heartGlow(e.x, e.y, 12, 0.3);
+}
+function drawCorSeg(c) {
+  if (!artOk('st_cor_seg')) { fallbackBlob(c.x, c.y, 12, '#e08a20'); return; }
+  const P = corSegPos(c);
+  scaledAt(c.x, c.y, ENEMY_S * BOSS_S, () => sg('st_cor_seg', c.x, c.y, 1, P.a + Math.PI / 2, 0.5 + 0.4 * Math.sin(t * 4 + c.i)));
+}
+function drawCorona(e) {
+  const k = ENEMY_S * BOSS_S, hot = e.stage === 3 ? 1 : e.stage === 2 ? 0.6 : 0.3;
+  // the star's light: a wide breathing glow and slow rays turning behind the cage
+  ctx.globalCompositeOperation = 'lighter';
+  if (PIX) {
+    pxGlow(e.x, e.y, (60 + 20 * hot + 6 * Math.sin(t * 3)) * k * 0.6, 'rgba(255,170,60,' + (0.35 + 0.3 * hot).toFixed(2) + ')');
+    ctx.fillStyle = '#ffc04a';
+    for (let i = 0; i < 10; i++) { const a = e.spin * 0.6 + i * TAU / 10; ctx.globalAlpha = 0.12 + 0.12 * hot; pxLine(e.x + Math.cos(a) * 26 * k, e.y + Math.sin(a) * 26 * k, e.x + Math.cos(a) * (60 + 30 * hot) * k, e.y + Math.sin(a) * (60 + 30 * hot) * k, 1.5); }
+  }
+  ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+  if (!artOk('st_cor_core')) { fallbackBlob(e.x, e.y, 26, '#ffc04a'); return; }
+  const pulse = 1 + 0.04 * Math.sin(t * (e.stage === 3 ? 14 : 5));
+  scaledAt(e.x, e.y, k * pulse, () => sg('st_cor_core', e.x, e.y, 1, -e.spin * 0.4 + 0.0001, 0.7 + 0.5 * hot));
+  if (e.stage === 1) { ctx.globalAlpha = 0.25 + 0.1 * Math.sin(t * 6); ctx.fillStyle = '#9fd8ff'; if (PIX) pxArc(e.x, e.y, 20 * k, 0, TAU, 1); ctx.globalAlpha = 1; }   // sealed while the ring holds
+}
+
+// ---------- boss entrances ----------
+// When a stage's guardian arrives, the field clears, black bars close in like a film, its name is stamped in
+// steel with a line about it, and its own song starts. It cannot be hurt until the bars open.
+let cine = null;
+const CINE_LEN = 3.4;
+const cineLocked = (e) => !!cine && (e === cine.boss || e.parent === cine.boss);
+function bossIntro(boss, kicker, epithet, color) {
+  cancelBullets(); hazards = [];
+  cine = { t: 0, name: boss.name, kicker, epithet, color: color || '#ff6b7e', boss };
+  sfx.boomBig && sfx.boomBig(180); shake = Math.max(shake, 0.35); rumble(0.7, 0.5, 600);
+  later(0.05, () => say(boss.name.replace(/^THE /, 'The ').toLowerCase().replace(/(^|\s)\w/g, m => m.toUpperCase()) + '.', 5));
+}
+function updateCine(dt) {
+  if (!cine) return;
+  cine.t += dt;
+  if (cine.t >= CINE_LEN) cine = null;
+}
+function drawCine() {
+  if (!cine) return;
+  const c = cine, inA = clamp(c.t / 0.5, 0, 1), outA = clamp((CINE_LEN - c.t) / 0.5, 0, 1), a = Math.min(inA, outA);
+  const bar = 54 * (1 - Math.pow(1 - a, 3));
+  ctx.fillStyle = '#020305'; ctx.fillRect(0, 0, W, bar); ctx.fillRect(0, H - bar, W, bar);
+  ctx.fillStyle = c.color; ctx.globalAlpha = a; ctx.fillRect(0, bar - 0.5, W, 0.5); ctx.fillRect(0, H - bar, W, 0.5);
+  // the name, stamped in: it drops from a little too big and settles
+  const nt = clamp((c.t - 0.45) / 0.35, 0, 1);
+  if (nt > 0) {
+    ctx.globalAlpha = a * nt;
+    txt(c.kicker, W / 2, H - 94, 9, c.color, 'center', FM, 600);
+    const sz = 26 + 10 * (1 - nt);
+    steelText(c.name, W / 2, H - 70, sz, '#ffffff', '#9aa6b4', c.color);
+    if (c.t > 1.1) { ctx.globalAlpha = a * clamp((c.t - 1.1) / 0.4, 0, 1); txt(c.epithet.toUpperCase(), W / 2, H - 54, 8, UI.soft, 'center', FM, 500); }
+    const sw = clamp((c.t - 0.45) / 0.5, 0, 1); ctx.globalAlpha = a; ctx.fillStyle = c.color;
+    ctx.fillRect(W / 2 - 150 * sw, H - 64, 300 * sw, 0.5);
+  }
+  ctx.globalAlpha = 1;
+}

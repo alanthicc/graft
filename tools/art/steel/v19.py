@@ -380,6 +380,27 @@ def main():
     export('st_leech', stage2.leech(K, F), 8, 12)
     export('st_node_cyan', node(True), 8.5, 12)
     export('st_node_amber', node(False), 8.5, 12)
+    # v26: the stages above the sky
+    import stage34 as s34
+    SC = ES
+    export('st_rock', s34.rock(K, F, G), 24, 20, glow=True)
+    export('st_moth', s34.moth(K, F, G), 28, 14)
+    export('st_mine', s34.mine(K, F, G), 13, 13)
+    export('st_weaver', s34.weaver(K, F, G), 11, 10)
+    export('st_antibody', s34.antibody(K, F, G), 10, 10)
+    export('st_clot', s34.clot(K, F, G), 18, 18)
+    export('st_valve', s34.valve(K, F, G), 4, 32)
+    SC = ES * BS
+    export('st_loom_ring', s34.loom_ring(K, F, G), 40, 40)
+    export('st_loom_core', s34.loom_core(K, F, G), 16, 16)
+    export('st_cor_seg', s34.cor_seg(K, F, G), 20, 22)
+    export('st_cor_core', s34.cor_core(K, F, G), 30, 30)
+    export('st_choir_head', s34.choir_head(K, F, G), 14, 12)
+    export('st_choir_body', s34.choir_body(K, F, G), 40, 18)
+    # the First Graft: your own ship and heart, drawn again at three times the detail
+    SC = PS * 3
+    export('st_fg_ship', ship(), HX, HY, blur=3.0)
+    export('st_fg_heart', heart(), 5, 5.8, blur=3.0)
     SC = 1.0
     export('st_bg_cruiser', bg_cruiser(), 27, 58, glow=True)
     export('st_bg_wreck', bg_wreck(), 9, 8, glow=False)

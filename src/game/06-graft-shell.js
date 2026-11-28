@@ -106,6 +106,7 @@ function release(all) {
   shake = Math.max(shake, 0.05 + N * 0.006);
   rumble(0.15 + N / 50, 0.3 + N / 60, 120 + N * 8);
   if (overgrowth) {
+    ogReady = false;
     stats.overgrowths++;
     for (const b of eBullets) { b.life = 0; spark(b.x, b.y, 2, '#ffe48a', 60); }
     const ob = 10000 * Math.max(1, chain);
@@ -116,6 +117,18 @@ function release(all) {
 }
 
 
+// all 36 ripe: overgrowth is ready. Say so once, and keep a gold ring round the shell while it holds
+let ogReady = false, ogReadyT = 0;
+function shellRipe() {
+  if (graftCount() !== 36) return false;
+  for (const r of rings) for (const g of r) if (!g || g.age < RIPE_TIME || g.fly > 0) return false;
+  return true;
+}
+function updateOgReady(dt) {
+  const now = player.alive && state === 'play' && shellRipe();
+  if (now && !ogReady) { ogReadyT = 1; showToast('OVERGROWTH READY', '#ffb347'); tone(990, 0.12, 'triangle', 0.07); later(0.12, () => tone(1320, 0.18, 'triangle', 0.07)); wave(player.x, player.y, 0.8, 0.5); }
+  ogReady = now; ogReadyT = Math.max(0, ogReadyT - dt);
+}
 // all 36 slots filled: a moment of payoff. Sound, shockwave, flash, banner, and the ship's organ flares.
 let fullGlow = 0, fullShown = false;
 function fullGraftEvent() {

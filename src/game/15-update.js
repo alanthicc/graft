@@ -22,9 +22,10 @@ function update(dt) {
   if (onTitle()) { updateParts(dt); return; }
 
   for (let i = delayed.length - 1; i >= 0; i--) { delayed[i].t -= dt; if (delayed[i].t <= 0) { const fn = delayed[i].fn; delayed.splice(i, 1); fn(); } }
+  if (state === 'play' || state === 'clear') bgT += dt;
   if (state === 'play' && !holdTimeline) { stageT += dt; while (evIdx < TIMELINE.length && TIMELINE[evIdx][0] <= stageT) TIMELINE[evIdx++][1](); }
   if (relHeld) { relHeldT += dt; if (!relDone && relHeldT >= 0.4) { relDone = true; release(true); } }
-  updatePlayer(dt);
+  updatePlayer(dt); updateOgReady(dt);
   updateShots(dt);
   const pace = heatPace();
   for (const e of enemies) { e.update(e, e.boss || e.part ? dt : dt * pace); if (e.flashT > 0) e.flashT -= dt; kickDecay(e, dt); }
@@ -32,7 +33,7 @@ function update(dt) {
   hitEnemies();
   updateEnemyBullets(dt);
   updateParts(dt);
-  updateBuds(dt);
+  updateBuds(dt); updateHazards(dt); updateCine(dt);
   enemies = enemies.filter(e => !e.dead && !e.gone);
   if (state === 'play' && lives <= 0 && !player.alive && player.respawn <= 0) gameOver();
 }

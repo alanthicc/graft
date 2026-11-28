@@ -1,4 +1,4 @@
-// ---------- buds: score drops ----------
+// ---------- medals (buds in the code): score drops ----------
 // Shot-down enemies shed buds that float down the screen. Each one you catch is worth more than the last, up to a cap;
 // let one fall off the bottom and the value drops back to the start. Flying in close to collect them is the risk.
 const BUD_V = [50, 100, 150, 200, 300, 400, 600, 800, 1000, 1500, 2000];
@@ -16,9 +16,9 @@ function dropBuds(e) {
 }
 function catchBud(b) {
   const v = budValue(); addScore(v);
-  popup(b.x, b.y - 8, budLv === BUD_V.length - 1 ? 'MAX ' + v : String(v), budColor(budLv, 70));
+  popup(b.x, b.y - 8, budLv === BUD_V.length - 1 ? 'MAX ' + v : String(v), MEDAL[medalTier(budLv)][2]);
   sfx.bud(budLv);
-  for (let i = 0; i < 5; i++) { const a = rand(0, TAU); parts.push({ x: b.x, y: b.y, vx: Math.cos(a) * 60, vy: Math.sin(a) * 60, life: 0.25, max: 0.25, size: 1.6, kind: 'spark', color: budColor(budLv, 74) }); }
+  for (let i = 0; i < 5; i++) { const a = rand(0, TAU); parts.push({ x: b.x, y: b.y, vx: Math.cos(a) * 60, vy: Math.sin(a) * 60, life: 0.25, max: 0.25, size: 1.6, kind: 'spark', color: MEDAL[medalTier(budLv)][1] }); }
   budLv = Math.min(BUD_V.length - 1, budLv + 1); budBest = Math.max(budBest, budLv);
   if (stageStats) stageStats.buds = (stageStats.buds || 0) + 1;
 }
@@ -44,32 +44,37 @@ function updateBuds(dt) {
     if (b.x < 6) { b.x = 6; b.vx = Math.abs(b.vx); } else if (b.x > W - 6) { b.x = W - 6; b.vx = -Math.abs(b.vx); }
     if (b.y > H + 10 && !b.got) {
       b.lost = true;
-      if (budLv > 0) { popup(b.x, H - 70, 'BUD LOST', '#8a96a6'); sfx.budLost(); }
+      if (budLv > 0) { popup(b.x, H - 70, 'MEDAL LOST', '#8a96a6'); sfx.budLost(); }
       budLv = 0;
     }
   }
   buds = buds.filter(b => !b.got && !b.lost);
 }
+// medals: bronze for the first catches, silver once the streak builds, gold at the top values
+const MEDAL = [['#8a4a20', '#c8763a', '#ffc08a'], ['#6a7684', '#c3ced9', '#ffffff'], ['#a0661a', '#ffc83a', '#fff3b0']];
+function medalTier(lv) { return lv >= 8 ? 2 : lv >= 4 ? 1 : 0; }
 function drawBuds() {
   if (!buds.length) return;
-  const col = budColor(budLv), hot = budColor(budLv, 80), open = 0.35 + 0.65 * budLv / (BUD_V.length - 1);
+  const tier = medalTier(budLv), [dk, mid, hi] = MEDAL[tier], R = 4.2 + tier * 0.6;
   for (const b of buds) {
-    const pulse = 0.75 + 0.25 * Math.sin(b.t * 7);
+    const pulse = 0.75 + 0.25 * Math.sin(b.t * 7), sx = Math.cos(b.r * 1.8), w = Math.max(0.18, Math.abs(sx));
     ctx.save(); ctx.translate(b.x, b.y);
-    ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.28 * pulse; ctx.fillStyle = col;
-    ctx.beginPath(); ctx.arc(0, 0, 8 + 2 * open, 0, TAU); ctx.fill();
+    ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = (0.18 + 0.1 * tier) * pulse; ctx.fillStyle = mid;
+    ctx.beginPath(); ctx.arc(0, 0, R + 4, 0, TAU); ctx.fill();
     ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
-    ctx.rotate(Math.sin(b.r) * 0.35);
-    // petals that open wider as the value climbs
-    ctx.fillStyle = col;
-    for (let i = 0; i < 4; i++) {
-      ctx.save(); ctx.rotate(i * TAU / 4 + Math.PI / 4); ctx.translate(0, -2.2 - 1.6 * open);
-      ctx.beginPath(); ctx.ellipse(0, 0, 1.6 + open * 0.8, 2.6 + open * 1.2, 0, 0, TAU); ctx.fill(); ctx.restore();
+    // a short ribbon above the coin
+    ctx.fillStyle = tier === 2 ? '#c8243a' : tier === 1 ? '#2f6bbf' : '#3a7a4a';
+    ctx.fillRect(-2.2 * w, -R - 3.4, 1.8 * w, 3.6); ctx.fillRect(0.4 * w, -R - 3.4, 1.8 * w, 3.6);
+    ctx.scale(w, 1);
+    // the coin turning: rim, face, a raised star, and a glint
+    ctx.fillStyle = dk; ctx.beginPath(); ctx.arc(0, 0, R, 0, TAU); ctx.fill();
+    ctx.fillStyle = sx >= 0 ? mid : dk; ctx.beginPath(); ctx.arc(0, 0, R - 1.1, 0, TAU); ctx.fill();
+    if (sx >= 0) {
+      ctx.fillStyle = hi; ctx.beginPath();
+      for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? 1.1 : 2.6 + tier * 0.3; ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r); }
+      ctx.closePath(); ctx.fill();
     }
-    // the pod and its bright heart
-    ctx.fillStyle = '#16202a'; ctx.beginPath(); ctx.ellipse(0, 0.4, 2.8, 3.6, 0, 0, TAU); ctx.fill();
-    ctx.fillStyle = hot; ctx.beginPath(); ctx.ellipse(0, 0, 2, 2.8, 0, 0, TAU); ctx.fill();
-    ctx.fillStyle = '#ffffff'; ctx.fillRect(-0.6, -1.4, 1.2, 1.2);
     ctx.restore();
+    if (w > 0.85 && (b.t * 3) % 2 < 0.25) { ctx.fillStyle = '#ffffff'; ctx.fillRect(b.x - R * 0.5, b.y - R * 0.6, 1, 1); }
   }
 }

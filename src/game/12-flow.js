@@ -1,12 +1,12 @@
 // ---------- flow ----------
 function clearField(keepShell) {
   bossRef = null; ogFx = null; holdTimeline = false; banner = null; toast = null; flash = 0; shake = 0; hitStop = 0; victory = null;
-  shots = []; shards = []; eBullets = []; enemies = []; delayed = []; buds = [];
+  shots = []; shards = []; eBullets = []; enemies = []; delayed = []; buds = []; hazards = []; cine = null;
   stageT = 0; stateT = 0; evIdx = 0; chain = 0; thornsFlag = false;
   if (!keepShell) clearShell(false);
 }
 function beginStage(n) {
-  stageN = n; TIMELINE = n === 2 ? TL2 : TL1; thornsFlag = n >= 2;
+  stageN = n; TIMELINE = n === 2 ? TL2 : n === 3 ? TL3 : n === 4 ? TL4 : TL1; thornsFlag = n >= 2; bgT = 0;
   stageStats = { score: score, grafts: stats.grafts, lost: 0, chain: 0, rel: 0, t: 0, grade: null };
 }
 function startGame() {
@@ -119,12 +119,13 @@ function updateVictory(p, dt) {
     const u = (v.t - V_BURST) / (V_END - V_BURST), cx = Math.max(70, Math.min(W - 70, v.bx));
     if (u < V_BACK) {
       const s = ease(u / V_BACK);
-      p.x = v.bx + (cx - v.bx) * s + Math.sin(s * Math.PI) * 26; p.y = v.by + (V_LOW - v.by) * s;
-      p.roll = s * Math.PI; p.spin = Math.sin(s * Math.PI) * 0.5;
+      p.x = v.bx + (cx - v.bx) * s; p.y = v.by + (V_LOW - v.by) * s;
+      p.roll = 0; p.spin = 0;
     } else {
-      const s = (u - V_BACK) / (1 - V_BACK), k = ease(s);
-      p.roll = Math.PI + k * TAU * 3; p.spin = ease(s * 1.3) * TAU;
-      p.x = cx + Math.sin(p.roll) * 24 * (1 - k * 0.6);
+      // a twist in place: nose straight up, rolling about its own length at a steady rate, three full turns
+      const s = (u - V_BACK) / (1 - V_BACK), spinUp = Math.min(1, s / 0.15);
+      v.rollA = (v.rollA || 0) + TAU * 3.6 * spinUp * dt / ((V_END - V_BURST) * (1 - V_BACK));
+      p.roll = v.rollA; p.spin = 0; p.x = cx;
       p.y = V_LOW - (V_LOW + 60) * Math.pow(s, 2.2);
     }
     if (v.t >= V_END || p.y < -40) stageClear();

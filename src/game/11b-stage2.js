@@ -232,12 +232,13 @@ function startMatriarch() {
       startVictory(e);
     },
     draw: drawMatriarch });
-  bossRef = m;
+  bossRef = m; m.song = 'bmatriarch';
+  bossIntro(m, 'STAGE 2 GUARDIAN', 'Mother of the swarm, waiting in orbit', '#ff9cc8');
 }
 
 // ---------- Stage 2 timeline ----------
 const TL2 = [
-  [1.0, () => showBanner('STAGE 2', 'THE HIVE', '#ff9cc8', 2.6)],
+  [1.0, () => showBanner('STAGE 2', 'HIGH ORBIT', '#9fd8ff', 2.6)],
   [2.6, () => miteSwarm('left', 8)],
   [4.0, () => miteSwarm('right', 8)],
   [5.6, () => { turret(80); turret(280); }],

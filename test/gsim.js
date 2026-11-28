@@ -53,6 +53,12 @@ key('Enter', true); key('Enter', false); console.log('from clear ->', g.state, '
 runBot('run1b');
 for (let i = 0; i < 60 * 6; i++) { g.update(1 / 60); g.render(); }
 console.log('results', JSON.stringify(g.stageStats));
+for (const lab of ['run1c', 'run1d']) {
+  key('Enter', true); key('Enter', false); console.log('from clear ->', g.state, 'stage', g.stageN);
+  runBot(lab);
+  for (let i = 0; i < 60 * 6; i++) { g.update(1 / 60); g.render(); }
+  console.log('results', JSON.stringify(g.stageStats));
+}
 key('Enter', true); key('Enter', false); console.log('from final clear ->', g.state);
 key('ArrowDown', true); key('ArrowDown', false); console.log('stage pick ->', g.startStage);
 for (let i = 0; i < 30; i++) { g.update(1 / 60); g.render(); }

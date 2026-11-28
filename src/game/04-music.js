@@ -313,6 +313,26 @@ const SECTIONS = {
   hchorus2:{ pad: true, legato: true, hi: true, big: true, cprog: true, riff: 'O.......O...O.o.', kick: 'drive', snare: 'back', ride: true, arps: 0.05, lead: 'harm', octave: 12, crash: true, fill: true },
   hsolo:   { pad: true, legato: true, hi: true, big: true, riff: 'O..o..o.O..o..o.', kick: 'drive', snare: 'back', ride: true, lead: 'solo', solo: 2, crash: true, fill: true },
   hswell:  { pad: true, legato: true, cprog: true, riffs: ['S...............', 'S...............', 'S.......S.......', 'S...S...S...S...'], kick: 'x...............', snare: '................', arps: 0.11, lead: 'clean', build: true, riser: true, crash: true },
+  // stage 3's song: the band at full gallop across the face of a star. D minor, a galloping verse, a chorus that climbs
+  cintro:  { pad: true, legato: true, riffs: ['S...............', 'S.......S.......', 'O.......O.......', 'X.xxX.xxX.xxX.xx'], kick: 'x.......x.......', snare: '................', arps: 0.1, crash: true, riser: true },
+  cverse:  { legato: true, riff: 'X.xxX.xxX.xxX.xx', kick: 'x.xxx.xxx.xxx.xx', snare: 'back', hats: 8, arps: 0.05, lead: 'hook', crash: true },
+  cchorus: { pad: true, legato: true, hi: true, big: true, cprog: true, riff: 'O.......O...O...', kick: 'drive', snare: 'back', ride: true, lead: 'melody', crash: true, fill: true },
+  cchorus2:{ pad: true, legato: true, hi: true, big: true, cprog: true, riff: 'O.......O...O...', kick: 'drive', snare: 'back', ride: true, arps: 0.05, lead: 'harm', octave: 12, crash: true, fill: true },
+  csolo:   { pad: true, legato: true, hi: true, big: true, riff: 'X.xxX.xxO...O...', kick: 'drive', snare: 'back', ride: true, lead: 'solo', solo: 3, crash: true, fill: true },
+  cswell:  { pad: true, legato: true, cprog: true, riffs: ['S...............', 'S...............', 'S.......S.......', 'S...S...S...S...'], kick: 'x...............', snare: '................', arps: 0.11, lead: 'clean', build: true, riser: true, crash: true },
+  // boss gallop for the Corona
+  kriff:   { riff: 'X.xxX.xxX.xxXxXx', kick: 'double', snare: 'back', hats: 8, arps: 0.05, lead: 'hook', crash: true },
+  // the Warden's march: stop-start chugs
+  wriff:   { riff: 'X..xX..xXx.xX.x.', kick: 'x..xx..xxx.xx.x.', snare: 'back', hats: 8, arps: 0.05, lead: 'hook', crash: true },
+  // the First Graft: a wall of sixteenths under a choir pad
+  friff:   { pad: true, riff: 'X.xxXx.xX.xxXxXx', kick: 'double', snare: 'back', hats: 8, arps: 0.06, lead: 'hook', crash: true },
+  // stage 4's song: slower and heavier, and the kick is the heart itself, lub-dub on every bar's beats
+  tintro:  { pad: true, legato: true, riffs: ['S...............', 'S...............', 'S.......S.......', 'O.......O...O...'], kick: 'x..x....x..x....', snare: '................', arps: 0.12, crash: true, riser: true },
+  tverse:  { legato: true, riff: 'X...x.x.X...x.x.', kick: 'x..x....x..x....', snare: 'back', hats: 8, arps: 0.05, lead: 'hook', crash: true },
+  tchorus: { pad: true, legato: true, hi: true, big: true, cprog: true, riff: 'O.......O...O...', kick: 'x..x..x.x..x..x.', snare: 'back', ride: true, lead: 'melody', crash: true, fill: true },
+  tchorus2:{ pad: true, legato: true, hi: true, big: true, cprog: true, riff: 'O.......O...O...', kick: 'x..x..x.x..x..x.', snare: 'back', ride: true, arps: 0.05, lead: 'harm', octave: 12, crash: true, fill: true },
+  tsolo:   { pad: true, legato: true, hi: true, big: true, riff: 'X...x.x.O...O...', kick: 'x..x..x.x..x..x.', snare: 'back', ride: true, lead: 'solo', solo: 4, crash: true, fill: true },
+  tswell:  { pad: true, legato: true, cprog: true, riffs: ['S...............', 'S...............', 'S.......S.......', 'S...S...S...S...'], kick: 'x..x............', snare: '................', arps: 0.11, lead: 'clean', build: true, riser: true, crash: true },
 };
 // guitar solos: [step, midi, length in steps, bend up from this note]. They stay in the song's middle register and grow
 // out of its chorus melody, so they sing along with the band instead of shredding over it.
@@ -332,8 +352,56 @@ const SOLOS = [
    [[0, 77, 4], [4, 76, 2], [6, 74, 2], [8, 72, 4], [12, 74, 4, 72]],
    [[0, 74, 2], [2, 76, 2], [4, 79, 4], [8, 83, 6, 81], [14, 81, 2]],
    [[0, 80, 4], [4, 77, 2], [6, 76, 2], [8, 71, 2], [10, 74, 2], [12, 80, 4, 79]]],
+  // stage 3 (D5 Bb5 F5 C5, D minor): the chorus's climb, sung back down
+  [[[0, 86, 6, 84], [6, 84, 2], [8, 81, 2], [10, 82, 2], [12, 81, 4]],
+   [[0, 82, 4], [4, 81, 2], [6, 79, 2], [8, 77, 4], [12, 79, 4, 77]],
+   [[0, 77, 2], [2, 79, 2], [4, 81, 4], [8, 84, 6, 82], [14, 86, 2]],
+   [[0, 88, 4], [4, 86, 2], [6, 84, 2], [8, 81, 8, 79]]],
+  // stage 4 (C5 Ab5 Eb5 Bb5, C minor)
+  [[[0, 84, 6, 82], [6, 82, 2], [8, 79, 2], [10, 80, 2], [12, 79, 4]],
+   [[0, 80, 4], [4, 79, 2], [6, 77, 2], [8, 75, 4], [12, 77, 4, 75]],
+   [[0, 75, 2], [2, 77, 2], [4, 79, 4], [8, 82, 6, 80], [14, 84, 2]],
+   [[0, 86, 4], [4, 84, 2], [6, 82, 2], [8, 79, 8, 77]]],
 ];
 const SONGS = {
+  corona: { bpm: 152, root: 38, prog: [0, 8, 3, 10], cprog: [3, 10, 8, 7], form: ['cintro', 'cverse', 'cverse', 'cchorus', 'csolo', 'cverse', 'cchorus2', 'cswell', 'cchorus2'], arp: ARP, scale: [0, 2, 3, 5, 7, 8, 10],
+    // D minor over D5 Bb5 F5 C5 in the verse, F5 C5 Bb5 A5 in the chorus
+    hook: [[[8, 81, 2], [10, 82, 2], [12, 86, 4]], [[8, 86, 2], [10, 84, 2], [12, 82, 2], [14, 81, 2]], [[8, 77, 2], [10, 81, 2], [12, 84, 4]], [[4, 82, 2], [6, 81, 2], [8, 79, 8]]],
+    melody: [[[0, 81, 4], [4, 77, 2], [6, 81, 2], [8, 84, 6], [14, 82, 2]],
+             [[0, 84, 4], [4, 79, 2], [6, 84, 2], [8, 88, 6], [14, 86, 2]],
+             [[0, 86, 4], [4, 82, 2], [6, 86, 2], [8, 89, 6], [14, 88, 2]],
+             [[0, 88, 6], [6, 85, 2], [8, 81, 8]]] },
+  heart: { bpm: 132, root: 36, prog: [0, 8, 3, 10], cprog: [8, 10, 0, 7], form: ['tintro', 'tverse', 'tverse', 'tchorus', 'tsolo', 'tverse', 'tchorus2', 'tswell', 'tchorus2'], arp: ARP, scale: [0, 2, 3, 5, 7, 8, 10],
+    hook: [[[8, 79, 2], [10, 80, 2], [12, 84, 4]], [[8, 84, 2], [10, 82, 2], [12, 80, 2], [14, 79, 2]], [[8, 75, 2], [10, 79, 2], [12, 82, 4]], [[4, 80, 2], [6, 79, 2], [8, 77, 8]]],
+    melody: [[[0, 79, 4], [4, 75, 2], [6, 79, 2], [8, 84, 6], [14, 82, 2]],
+             [[0, 84, 4], [4, 80, 2], [6, 84, 2], [8, 87, 6], [14, 86, 2]],
+             [[0, 87, 4], [4, 82, 2], [6, 87, 2], [8, 91, 6], [14, 89, 2]],
+             [[0, 86, 6], [6, 83, 2], [8, 79, 8]]] },
+  // the guardians' own songs
+  bwarden: { bpm: 160, root: 35, prog: [0, 8, 5, 7], form: ['bintro', 'wriff', 'wriff', 'bchorus', 'bpoly', 'bchorus2', 'break', 'wriff'], arp: ARP_DARK, scale: [0, 2, 3, 5, 7, 8, 11],
+    hook: [[[8, 78, 2], [10, 79, 2], [12, 83, 4]], [[8, 83, 2], [10, 79, 2], [12, 74, 4]], [[8, 76, 2], [10, 79, 2], [12, 83, 4]], [[8, 82, 2], [10, 85, 2], [12, 90, 4]]],
+    melody: [[[0, 83, 4], [4, 78, 2], [6, 83, 2], [8, 86, 6], [14, 85, 2]],
+             [[0, 86, 4], [4, 83, 2], [6, 79, 2], [8, 83, 6], [14, 79, 2]],
+             [[0, 79, 4], [4, 83, 2], [6, 86, 2], [8, 88, 6], [14, 86, 2]],
+             [[0, 85, 6], [6, 82, 2], [8, 78, 8]]] },
+  bfirst: { bpm: 172, root: 36, prog: [0, 1, 8, 7], form: ['bintro', 'friff', 'friff', 'bchorus', 'bpoly', 'bchorus2', 'break', 'friff'], arp: ARP_DARK, scale: [0, 2, 3, 5, 7, 8, 11],
+    hook: [[[8, 79, 2], [10, 80, 2], [12, 84, 4]], [[8, 80, 2], [10, 77, 2], [12, 77, 4]], [[8, 75, 2], [10, 80, 2], [12, 84, 4]], [[8, 83, 2], [10, 86, 2], [12, 91, 4]]],
+    melody: [[[0, 84, 4], [4, 83, 2], [6, 84, 2], [8, 87, 6], [14, 86, 2]],
+             [[0, 84, 4], [4, 80, 2], [6, 77, 2], [8, 80, 6], [14, 77, 2]],
+             [[0, 80, 4], [4, 84, 2], [6, 87, 2], [8, 87, 6], [14, 86, 2]],
+             [[0, 86, 6], [6, 83, 2], [8, 79, 8]]] },
+  bmatriarch: { bpm: 164, root: 33, prog: [0, 1, 0, 8], form: ['bintro', 'briff', 'briff', 'bchorus', 'bpoly', 'bchorus2', 'break', 'briff'], arp: ARP_DARK, scale: [0, 2, 3, 5, 7, 8, 11],
+    hook: [[[8, 81, 2], [10, 82, 2], [12, 84, 4]], [[8, 82, 2], [10, 81, 2], [12, 80, 4]], [[8, 81, 2], [10, 84, 2], [12, 88, 4]], [[8, 89, 2], [10, 88, 2], [12, 86, 2], [14, 84, 2]]],
+    melody: [[[0, 81, 2], [2, 80, 2], [4, 81, 4], [8, 84, 6], [14, 82, 2]],
+             [[0, 82, 4], [4, 81, 2], [6, 80, 2], [8, 77, 4], [12, 76, 4]],
+             [[0, 81, 2], [2, 84, 2], [4, 88, 4], [8, 89, 6], [14, 88, 2]],
+             [[0, 89, 4], [4, 88, 4], [8, 84, 4], [12, 80, 4]]] },
+  bcorona: { bpm: 168, root: 38, prog: [0, 8, 10, 7], form: ['bintro', 'kriff', 'kriff', 'bchorus', 'bpoly', 'bchorus2', 'break', 'kriff'], arp: ARP_DARK, scale: [0, 2, 3, 5, 7, 8, 11],
+    hook: [[[8, 74, 2], [10, 76, 2], [12, 77, 4]], [[8, 77, 2], [10, 76, 2], [12, 74, 4]], [[8, 72, 2], [10, 74, 2], [12, 76, 4]], [[8, 73, 2], [10, 76, 2], [12, 81, 4]]],
+    melody: [[[0, 74, 4], [4, 72, 2], [6, 74, 2], [8, 77, 6], [14, 76, 2]],
+             [[0, 74, 4], [4, 70, 2], [6, 74, 2], [8, 77, 6], [14, 74, 2]],
+             [[0, 72, 4], [4, 76, 2], [6, 79, 2], [8, 76, 6], [14, 72, 2]],
+             [[0, 73, 6], [6, 76, 2], [8, 81, 8]]] },
   hive: { bpm: 150, root: 33, prog: [0, 8, 10, 7], cprog: [8, 10, 0, 7], form: ['hintro', 'hverse', 'hverse', 'hchorus', 'hsolo', 'hverse', 'hchorus2', 'hswell', 'hchorus2'], arp: ARP, scale: [0, 2, 3, 5, 7, 8, 11],
     // A minor over A5 F5 G5 E5 in the verse, F5 G5 A5 E5 in the chorus
     hook: [[[8, 76, 2], [10, 77, 2], [12, 81, 4]], [[8, 81, 2], [10, 79, 2], [12, 77, 2], [14, 76, 2]], [[8, 74, 2], [10, 76, 2], [12, 79, 4]], [[4, 77, 2], [6, 76, 2], [8, 80, 8]]],
@@ -359,7 +427,8 @@ const SONGS = {
 const mus = { next: 0, step: 0, song: null };
 function musicTick() {
   if (!actx || actx.state !== 'running' || !gtrIn) return;
-  const want = state === 'play' ? (bossRef ? 'boss' : stageN === 2 ? 'hive' : 'vault') : onTitle() ? 'title' : null;
+  const bs = bossRef && bossRef.song && SONGS[bossRef.song] ? bossRef.song : 'boss', ss = ['vault', 'vault', 'hive', 'corona', 'heart'][stageN] || 'vault';
+  const want = state === 'play' ? (bossRef ? bs : SONGS[ss] ? ss : 'vault') : onTitle() ? 'title' : null;
   if (!want || !musicOn || muted) { mus.song = null; return; }
   if (want !== mus.song) {
     mus.song = want; mus.step = 0; mus.next = actx.currentTime + 0.06;

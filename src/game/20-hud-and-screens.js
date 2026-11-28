@@ -50,7 +50,7 @@ function drawHUD() {
   plate(5, 5, st ? 198 : 148, 50, { vein: true, node: 12 });
   txt(pad(score, 8), 12, 21, 15, UI.txt);
   txt('HI ' + pad(Math.max(hiscore, score), 8), 12, 33, 9, UI.sub, 'left', FM, 500);
-  txt('BUD ' + budValue(), 146, 33, 9, budLv ? budColor(budLv, 66) : UI.mute, 'right', FM, 500);
+  txt('MEDAL ' + budValue(), 146, 33, 9, budLv ? MEDAL[medalTier(budLv)][1] : UI.mute, 'right', FM, 500);
   txt('CHAIN ' + chain, 12, 46, 10, chain ? UI.seed : UI.mute);
   txt('x' + cm.toFixed(1), 72, 46, 10, chain ? UI.amber : UI.mute);
   if (st) { ctx.globalAlpha = 0.5 + 0.5 * clamp(streakT / STREAK_TIME, 0, 1); txt('STREAK ' + streak + ' x' + streakMult().toFixed(1), 110, 46, 10, '#ff9cc8'); ctx.globalAlpha = 1; }
@@ -267,6 +267,7 @@ function render() {
     FL = false;
     drawShots();
     drawBuds();
+    drawHazards();
     drawPlayer();
     drawParts();
     drawOvergrowthFx();
@@ -280,7 +281,7 @@ function render() {
   if (state === 'title') drawTitle();
   else if (onTitle()) { dim(0.35); drawOptions(); }
   else {
-    drawHUD(); drawBanner();
+    drawCine(); drawHUD(); drawBanner();
     if (state === 'options') drawOptions();
     else if (state === 'over') drawOver();
     else if (state === 'clear') drawClear();

@@ -1,0 +1,274 @@
+// ---------- hazards: beams and flares that are not bullets ----------
+// A hazard is a burning line or band with a warm-up you can see. While it burns, touching it costs a ship.
+let hazards = [];
+function segDist(px, py, x0, y0, x1, y1) {
+  const dx = x1 - x0, dy = y1 - y0, L = dx * dx + dy * dy || 1, u = clamp(((px - x0) * dx + (py - y0) * dy) / L, 0, 1);
+  return Math.hypot(px - (x0 + dx * u), py - (y0 + dy * u));
+}
+function beamHits(x0, y0, x1, y1, w) {
+  const p = player;
+  return p.alive && p.inv <= 0 && p.enter <= 0 && state === 'play' && !victory && segDist(p.x, p.y, x0, y0, x1, y1) < w + 1.5;
+}
+function updateHazards(dt) {
+  for (const h of hazards) { h.t += dt; h.update(h, dt); }
+  hazards = hazards.filter(h => !h.dead);
+}
+function drawHazards() { for (const h of hazards) h.draw(h); }
+// draw a burning thread: a flicker while it warms, then a hot core in a wide glow
+function drawBeam(x0, y0, x1, y1, hot, col, core) {
+  if (!PIX) return;
+  ctx.globalCompositeOperation = 'lighter';
+  if (hot < 1) { ctx.globalAlpha = 0.25 + 0.35 * hot * (Math.floor(t * 30) % 2); ctx.fillStyle = col; pxLine(x0, y0, x1, y1, 0.5); }
+  else {
+    ctx.globalAlpha = 0.35 + 0.15 * Math.sin(t * 40); ctx.fillStyle = col; pxLine(x0, y0, x1, y1, 2.5);
+    ctx.globalAlpha = 1; ctx.fillStyle = core || '#fff3c8'; pxLine(x0, y0, x1, y1, 0.8);
+  }
+  ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+}
+// a solar flare: a band across the screen glows for a moment of warning, then fire sweeps through it. It burns
+// away every bullet in the band and scorches enemies, and it will take your ship too.
+function flare(y, o) {
+  o = o || {};
+  const warn = o.warn || 1.5, burn = o.burn || 0.7, hw = (o.h || 44) / 2, dir = o.dir || (Math.random() < 0.5 ? 1 : -1);
+  sfx.alarm && tone(220, 0.4, 'sawtooth', 0.03);
+  if (!o.quiet) showToast('FLARE', '#ffb347');
+  hazards.push({ t: 0, y, hw, dir, warn, burn,
+    update(h, dt) {
+      if (h.t > warn && !h.lit) { h.lit = true; sfx.boom(true, 180); shake = Math.max(shake, 0.25); rumble(0.5, 0.4, 300); }
+      if (h.lit && h.t < warn + burn) {
+        const front = (h.t - warn) / (burn * 0.45), fx = h.dir > 0 ? -20 + front * (W + 40) : W + 20 - front * (W + 40);
+        const lo = Math.min(fx, h.dir > 0 ? -20 : W + 20), hi = Math.max(fx, h.dir > 0 ? -20 : W + 20);
+        for (const b of eBullets) if (Math.abs(b.y - h.y) < h.hw && b.x > lo && b.x < hi) { b.life = 0; if (Math.random() < 0.3) spark(b.x, b.y, 1, '#ffd79a', 50); }
+        for (const e of enemies) if (!e.dead && !e.boss && !e.part && Math.abs(e.y - h.y) < h.hw && e.x > lo && e.x < hi && !e.flared) { e.flared = true; damage(e, 6); }
+        const p = player;
+        if (p.alive && p.inv <= 0 && p.enter <= 0 && state === 'play' && !victory && Math.abs(p.y - h.y) < h.hw - 3 && p.x > lo && p.x < hi) playerHit();
+      }
+      if (h.t > warn + burn + 0.3) h.dead = true;
+    },
+    draw(h) {
+      if (!PIX) return;
+      ctx.globalCompositeOperation = 'lighter';
+      if (!h.lit) {
+        const k = h.t / warn, bl = Math.floor(t * (8 + 14 * k)) % 2;
+        ctx.globalAlpha = 0.06 + 0.12 * k; ctx.fillStyle = '#ff7a20'; ctx.fillRect(-20, h.y - h.hw, W + 40, h.hw * 2);
+        ctx.globalAlpha = 0.3 + 0.5 * bl * k; ctx.fillStyle = '#ffb347'; pxLine(0, h.y - h.hw, W, h.y - h.hw, 0.5); pxLine(0, h.y + h.hw, W, h.y + h.hw, 0.5);
+        // arrows showing which way it will sweep
+        ctx.globalAlpha = 0.5 * k; for (let i = 0; i < 4; i++) { const x = ((i * 90 + t * 120 * h.dir) % W + W) % W; pxLine(x, h.y - 4, x + 6 * h.dir, h.y, 1); pxLine(x, h.y + 4, x + 6 * h.dir, h.y, 1); }
+      } else {
+        const u = (h.t - warn), front = u / (burn * 0.45), fade = clamp(1 - (u - burn) / 0.3, 0, 1);
+        const fx = h.dir > 0 ? -20 + front * (W + 40) : W + 20 - front * (W + 40), x0 = h.dir > 0 ? -20 : Math.min(W + 20, fx), x1 = h.dir > 0 ? Math.max(-20, fx) : W + 20;
+        ctx.globalAlpha = 0.55 * fade; ctx.fillStyle = '#ff6a1a'; ctx.fillRect(Math.min(x0, x1), h.y - h.hw, Math.abs(x1 - x0), h.hw * 2);
+        ctx.globalAlpha = 0.8 * fade; ctx.fillStyle = '#ffd27a'; ctx.fillRect(Math.min(x0, x1), h.y - h.hw * 0.45, Math.abs(x1 - x0), h.hw * 0.9);
+        ctx.globalAlpha = fade; ctx.fillStyle = '#fff6dc'; ctx.fillRect(Math.min(x0, x1), h.y - 2, Math.abs(x1 - x0), 4);
+        if (front < 1.05) pxGlow(fx, h.y, h.hw * 1.4, 'rgba(255,230,170,0.9)');
+      }
+      ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+    } });
+}
+
+// ---------- Stage 3: THE CORONA ----------
+// The hive's nest feeds on a dying red star. Solar-sail moths glide in on its light, spore mines drift on the
+// wind off it, and weavers string burning threads between them. Flares sweep the screen: they clear every
+// bullet they touch and kill anything they catch, you included.
+
+// a moth: glides in on its sails, hangs in the light and throws sun petals, then lifts away
+function moth(x, o) {
+  o = o || {};
+  return spawn({ type: 'moth', x, y: -24, x0: x, ty: o.ty || rand(90, 170), hp: 10, score: 400, shotT: rand(0.8, 1.4), alt: 0, life: o.life || 7, boxes: [[0, 0, 12], [-14, -4, 8], [14, -4, 8]],
+    update(e, dt) {
+      e.t += dt;
+      if (e.t < e.life) { e.y += (e.ty - e.y) * Math.min(1, dt * 1.4); e.x = e.x0 + Math.sin(e.t * 0.9) * 34; }
+      else { e.y -= 90 * dt; e.x += Math.sin(e.t * 2) * 30 * dt; }
+      e.shotT -= dt;
+      if (e.shotT <= 0 && e.t > 0.9 && e.t < e.life) {
+        e.shotT = 1.5; e.alt++;
+        if (e.alt % 2) petals(e.x, e.y + 6, 6, 85, e.t);
+        else { const c = aim(e.x, e.y); for (const k of [-0.22, 0, 0.22]) eshot(e.x, e.y + 8, c + k, 125, thornsOn() && !k); }
+      }
+      if (e.y < -50 && e.t > e.life) e.gone = true;
+    }, draw: drawMoth });
+}
+function mothLine(n, y) { for (let i = 0; i < n; i++) later(i * 0.25, () => moth(50 + i * (260 / Math.max(1, n - 1)), { ty: y || 110 + (i % 2) * 40 })); }
+// a spore mine: drifts down slowly turning. Shot or left alone too long, it bursts into a ring
+function mine(x, o) {
+  o = o || {};
+  return spawn({ type: 'mine', x, y: -16, vx: o.vx || 0, vy: o.vy || 42, hp: 6, score: 200, fuse: o.fuse || 6.5, spin: rand(0, TAU), boxes: [[0, 0, 11]],
+    update(e, dt) {
+      e.t += dt; e.y += e.vy * dt; e.x += e.vx * dt; e.spin += dt * 1.4;
+      if (e.t > e.fuse && e.y > 30) { damage(e, 99); return; }
+      if (e.y > H + 20) e.gone = true;
+    },
+    onDeath(e) { ringX(e.x, e.y, 12, 72, e.spin); sfx.bloom && sfx.bloom(); },
+    draw: drawMine });
+}
+function mineField(n) { for (let i = 0; i < n; i++) later(i * 0.35, () => mine(rand(40, W - 40), { vy: rand(36, 52), fuse: rand(5, 7.5) })); }
+// weavers: two small craft that spin a burning thread between them. Kill either one and the thread is cut.
+// 'bar': a pair enter wide apart and sink down the screen, the thread a wall with open ends.
+// 'spin': a pair turn about a point as they fall, the thread a turning blade.
+function weaverPair(mode, x, o) {
+  o = o || {};
+  const make = (side) => spawn({ type: 'weaver', small: false, x, y: -20, side, hp: 5, score: 350, shotT: rand(1, 2), boxes: [[0, 0, 9]],
+    update(e, dt) {
+      e.t += dt; const P = e.pair;
+      if (mode === 'bar') {
+        e.y = -20 + Math.min(e.t, 2) * 60 + Math.max(0, e.t - 2) * (o.vy || 36);
+        e.x = x + side * (o.w || 110) + Math.sin(e.t * 1.1) * 12 * side;
+      } else {
+        const cy = -40 + e.t * (o.vy || 40), a = e.t * (o.av || 1.1) + (side > 0 ? 0 : Math.PI), r = o.r || 70;
+        e.x = x + Math.cos(a) * r; e.y = cy + Math.sin(a) * r * 0.9;
+      }
+      e.shotT -= dt;
+      if (e.shotT <= 0 && e.y > 30 && e.y < 420) { e.shotT = 2.2; eshot(e.x, e.y, aim(e.x, e.y), 120); }
+      // the leader burns the thread
+      if (side < 0 && P && !P.dead && !P.gone && e.t > 1.2) {
+        if (beamHits(e.x, e.y, P.x, P.y, 2.5)) playerHit();
+      }
+      if (e.y > H + 60) e.gone = true;
+    }, draw: drawWeaver });
+  const a = make(-1), b = make(1); a.pair = b; b.pair = a;
+  return a;
+}
+
+// ---------- the Loom: Stage 3's mid-boss ----------
+// A turning frame with four spinnerets. It casts two long burning threads that sweep round like a lighthouse,
+// warming up before each turn, and fills the gaps with petals and weaving streams.
+const LOOM_R = 30;
+function loomTip(e, i) { const a = e.spin + i * Math.PI / 2 + 0.18, k = ENEMY_S * BOSS_S; return [e.x + Math.cos(a) * 15.5 * k, e.y + Math.sin(a) * 15.5 * k, a]; }
+function startLoom() {
+  holdTimeline = true;
+  showBanner('WARNING', 'THE LOOM IS SPINNING', '#ffb347', 2.4); sfx.alarm();
+  later(2.2, () => {
+    bossRef = spawn({ type: 'loom', name: 'THE LOOM', x: 180, y: -80, hp: 320, armor: true, boss: true, big: true, score: 10000, phase: 'enter', pat: 0, patT: 0, shotT: 0, t2: 0, spin: 0, spinV: 0.6, life: 0, childMax: 0, rays: 0,
+      boxes: [[0, 0, 18]],
+      update(e, dt) {
+        e.t += dt; e.spin += dt * e.spinV;
+        if (e.phase === 'enter') { e.y += (140 - e.y) * Math.min(1, dt * 1.5); if (e.y > 132) { e.phase = 'fight'; e.patT = 0; } return; }
+        if (e.phase === 'leave') { e.rays = 0; e.y -= 70 * dt; if (e.y < -110) { e.gone = true; bossRef = null; holdTimeline = false; showToast('THE LOOM WITHDREW', '#7f9c94'); } return; }
+        e.life += dt; e.patT += dt; e.shotT -= dt; e.t2 -= dt;
+        e.x = 180 + Math.sin(e.life * 0.35) * 50; e.y = 140 + Math.sin(e.life * 0.8) * 8;
+        if (e.pat === 0) {
+          // two threads cast from opposite spinnerets, sweeping slowly round
+          e.spinV = 0.42; e.rays = Math.min(1, e.patT / 1.4);
+          if (e.rays >= 1) for (const i of [0, 2]) { const [x, y, a] = loomTip(e, i); if (beamHits(x, y, x + Math.cos(a) * 520, y + Math.sin(a) * 520, 3)) playerHit(); }
+          if (e.shotT <= 0) { e.shotT = 1.3; petals(e.x, e.y, 8, 70, e.spin); }
+        } else if (e.pat === 1) {
+          e.rays = 0; e.spinV = 1.4;
+          if (e.shotT <= 0) { e.shotT = 0.16; for (let i = 0; i < 4; i++) { const [x, y, a] = loomTip(e, i); eshotX(x, y, a, 95, { av: 0.2, avT: 2 }); } }
+          if (e.t2 <= 0) { e.t2 = 1.4; const c = aim(e.x, e.y); rodFan(e.x, e.y, c, 3, 0.3, 3, 120, 170); }
+        } else {
+          e.rays = 0; e.spinV = -0.8;
+          if (e.shotT <= 0) { e.shotT = 0.12; for (const s of [-1, 1]) weave(e.x + s * 34, e.y + 20, Math.PI / 2 - s * 0.2, 100, 2.4, 4, s > 0 ? 0 : 0.6); }
+          if (e.t2 <= 0) { e.t2 = 2.2; stopAim(e.x, e.y, 12, 120, rand(0, TAU), 0.8, 130); }
+        }
+        if (e.patT > (e.pat === 0 ? 7 : 5)) { e.pat = (e.pat + 1) % 3; e.patT = 0; e.shotT = 0.5; e.t2 = 0.8; }
+        if (e.life > 52) e.phase = 'leave';
+      },
+      onDeath(e) {
+        for (let i = 0; i < 4; i++) { const [x, y] = loomTip(e, i); later(i * 0.1, () => explode(x, y, 1.4)); }
+        bigBlast(e.x, e.y, 30, 8); cancelBullets(); bossRef = null; later(1.5, () => { holdTimeline = false; showBanner('LOOM DOWN', '', '#ffb347', 2); });
+      },
+      draw: drawLoom });
+  });
+}
+
+// ---------- the Corona: Stage 3's boss ----------
+// A shard of the star held in a cage, ringed by six armour segments that turn around it. Phase 1: break the
+// ring, piece by piece, while it fires through the gaps. Phase 2: the shard is bare; it calls flares and spins
+// lattices of sunlight. Phase 3: supernova, everything at once, faster.
+const COR_N = 6, COR_R = 54;
+function corSegPos(c) {
+  const m = c.parent, k = ENEMY_S * BOSS_S, a = m.spin + c.i * TAU / COR_N;
+  return { x: m.x + Math.cos(a) * COR_R * k, y: m.y + Math.sin(a) * COR_R * k, a };
+}
+function startCorona() {
+  holdTimeline = true;
+  const m = spawn({ type: 'corona', name: 'THE CORONA', song: 'bcorona', x: 180, y: -120, hp: 260, boss: true, big: true, score: 50000, phase: 'enter', stage: 1, shotT: 1, t2: 0, t3: 0, spin: 0, childMax: 0,
+    boxes: [[0, 0, 20]],
+    update(e, dt) {
+      e.t += dt; e.spin += dt * (e.stage === 1 ? 0.5 : e.stage === 2 ? 0.9 : 1.6);
+      if (e.phase === 'enter') {
+        e.y += (150 - e.y) * Math.min(1, dt * 0.9); e.invuln = true;
+        if (e.y > 142 && !(cine && cine.t < CINE_LEN)) {
+          e.phase = 'fight'; e.t = 0; e.hp = 0; e.maxhp = 0; e.childMax = COR_N * 55;
+          for (let i = 0; i < COR_N; i++) spawn({ type: 'corseg', part: true, parent: e, i, x: e.x, y: e.y, hp: 55, armor: false, score: 3000, fireT: 1 + i * 0.25, boxes: [[0, 0, 13]],
+            update(c, dt) {
+              c.t += dt; const P = corSegPos(c); c.x = P.x; c.y = P.y; c.fireT -= dt;
+              if (c.fireT <= 0 && c.y < 360) { c.fireT = 2.4; const o = Math.cos(c.parent.spin * 2 + c.i) > 0; if (o) rod(c.x, c.y, aim(c.x, c.y), 3, 110, 160); else eshotX(c.x, c.y, P.a, 100, { av: 0.4, avT: 1.6 }); }
+            },
+            onDeath(c) {
+              explode(c.x, c.y, 1.6); const mm = c.parent;
+              if (!enemies.some(o => o.parent === mm && !o.dead && o !== c)) {
+                mm.invuln = false; mm.stage = 2; mm.childMax = 0; mm.hp = mm.maxhp = 260; mm.shotT = 1; mm.t2 = 2; mm.t3 = 3;
+                cancelBullets(); showBanner('THE SHARD IS BARE', 'STRIKE THE STAR', '#ffb347', 2.2);
+              } else showToast('RING BREAKING', '#ffb347');
+            },
+            draw: drawCorSeg });
+        }
+        return;
+      }
+      e.x = 180 + Math.sin(e.t * 0.35) * (e.stage === 1 ? 30 : 55);
+      e.y = 150 + Math.sin(e.t * 0.6) * 12;
+      e.shotT -= dt; e.t2 -= dt; e.t3 -= dt;
+      if (e.stage === 1) {
+        if (e.shotT <= 0) { e.shotT = 0.22; eshotX(e.x, e.y, e.spin * 3, 80, { av: 0.15, avT: 2 }); eshotX(e.x, e.y, e.spin * 3 + Math.PI, 80, { av: 0.15, avT: 2 }); }
+        if (e.t2 <= 0) { e.t2 = 7; flare(clamp(player.y + rand(-30, 30), 300, 590), { quiet: true }); }
+      } else if (e.stage === 2) {
+        if (e.shotT <= 0) { e.shotT = 1.1; lattice(e.x, e.y, 14, 90, rand(0, TAU), 0.8, thornsOn()); }
+        if (e.t2 <= 0) { e.t2 = 4.2; flare(clamp(player.y + rand(-20, 20), 280, 600), { quiet: true }); }
+        if (e.t3 <= 0) { e.t3 = 2.4; stopAim(e.x, e.y, 16, 120, rand(0, TAU), 0.7, 135); }
+      } else {
+        if (e.shotT <= 0) { e.shotT = 0.85; ringX(e.x, e.y, 18, 100, e.spin); ringX(e.x, e.y, 18, 75, -e.spin); }
+        if (e.t2 <= 0) { e.t2 = 3; flare(clamp(player.y + rand(-20, 20), 260, 600), { quiet: true, warn: 1.2 }); }
+        if (e.t3 <= 0) { e.t3 = 0.1; eshotX(e.x, e.y, -e.spin * 4, 110, { av: -0.25, avT: 2 }); }
+      }
+    },
+    onZero(e) {
+      if (e.stage !== 2) return false;
+      e.stage = 3; e.hp = e.maxhp = 220; e.shotT = 0.8; e.t2 = 1.5; e.t3 = 1;
+      cancelBullets(); hazards = []; flash = Math.max(flash, 0.4); shake = Math.max(shake, 0.5);
+      showBanner('SUPERNOVA', 'IT IS BURNING OUT', '#fff0b0', 2.2);
+      return true;
+    },
+    onDeath(e) {
+      for (const o of enemies) if (o !== e && !o.dead) { o.dead = true; explode(o.x, o.y, o.big ? 1.4 : 0.8); }
+      hazards = []; flash = Math.max(flash, 0.8);
+      bigBlast(e.x, e.y, 46, 16); cancelBullets(); bossRef = null;
+      startVictory(e);
+    },
+    draw: drawCorona });
+  bossRef = m;
+  bossIntro(m, 'STAGE 3 GUARDIAN', 'A star the hive is eating', '#ffb347');
+}
+
+// ---------- Stage 3 timeline ----------
+const TL3 = [
+  [1.0, () => showBanner('STAGE 3', 'THE CORONA', '#ffb347', 2.6)],
+  [2.8, () => mothLine(3, 100)],
+  [5.0, () => mineField(5)],
+  [7.5, () => { droneWave('left', 5); moth(270, { ty: 150 }); }],
+  [10, () => { showBanner('FLARE', 'BANDS OF FIRE SWEEP THE SCREEN. MOVE OUT OF THEM', '#ffb347', 2.6); }],
+  [11.5, () => flare(470)],
+  [14, () => { mothLine(4, 120); mineField(3); }],
+  [17.5, () => { showBanner('WEAVERS', 'KILL EITHER ONE TO CUT THE THREAD', '#ffd27a', 2.4); weaverPair('bar', 180); }],
+  [21.5, () => { needlerSquad(4); mine(90); mine(270); }],
+  [24.5, () => { flare(380); weaverPair('spin', 180, { r: 60 }); }],
+  [28, () => { sower(180, { ty: 120 }); mothLine(2, 170); }],
+  [31.5, () => { mineField(6); flare(520, { dir: 1 }); }],
+  [35, () => { weaverPair('bar', 150, { w: 100 }); weaverPair('bar', 210, { w: 60, vy: 44 }); }],
+  [39, () => { husk(90); husk(270); moth(180, { ty: 90 }); }],
+  [43, () => { flare(300); later(1.8, () => flare(500)); mineField(4); }],
+  [47, () => { droneWave('center', 6); mothLine(3, 130); }],
+  [51, () => startLoom()],
+  [53, () => { mine(80); mine(280); }],
+  [56, () => { weaverPair('spin', 110, { r: 55, av: 1.4 }); weaverPair('spin', 250, { r: 55, av: -1.4 }); }],
+  [60.5, () => { mothLine(4, 110); flare(480); }],
+  [64, () => { sower(90); sower(270); mineField(4); }],
+  [68, () => { weaverPair('bar', 180, { w: 120, vy: 30 }); needlerSquad(5); }],
+  [72, () => { flare(350, { dir: 1 }); later(1.2, () => flare(520, { dir: -1, quiet: true })); mothLine(3, 140); }],
+  [76.5, () => { husk(180); mineField(6); droneWave('right', 6); }],
+  [80.5, () => { weaverPair('spin', 180, { r: 80, av: 0.9 }); moth(70, { ty: 100 }); moth(290, { ty: 100 }); }],
+  [85, () => { mineField(8); flare(440); }],
+  [89, () => { needlerSquad(5); mothLine(4, 120); }],
+  [94, () => { showBanner('WARNING', 'THE STAR IS AWAKE', '#ffb347', 2.8); sfx.alarm(); }],
+  [97, () => startCorona()],
+];
