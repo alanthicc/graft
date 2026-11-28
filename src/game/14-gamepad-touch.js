@@ -63,6 +63,8 @@ function pollPad() {
   if (down(11)) { rumbleOn = !rumbleOn; store('graft.rumble', rumbleOn ? '1' : '0'); showToast(rumbleOn ? 'RUMBLE ON' : 'RUMBLE OFF', '#7fe0b0'); if (rumbleOn) rumble(0.5, 0.5, 160); }
   if (state === 'title' && ((ax < -0.6 && padPrevAx >= -0.6) || (ax > 0.6 && padPrevAx <= 0.6))) toggleMode(ax < 0 ? -1 : 1);
   if (state === 'title' && ((ay < -0.6 && padPrevAy >= -0.6) || (ay > 0.6 && padPrevAy <= 0.6))) toggleStage(ay < 0 ? -1 : 1);
+  if (state === 'paused' && ((ay < -0.6 && padPrevAy >= -0.6) || (ay > 0.6 && padPrevAy <= 0.6))) pauseMove(ay < 0 ? -1 : 1);
+  if (state === 'paused' && down(1)) togglePause();
   padPrev = now; padPrevAx = ax; padPrevAy = ay;
 }
 function prompt2(rest) { return (touchMode && !padMode ? 'TAP ' : padMode ? (padPS ? 'PRESS CROSS ' : 'PRESS A ') : 'PRESS ENTER ') + rest; }
@@ -80,7 +82,7 @@ window.addEventListener('pointerdown', (e) => {
     if (gy >= 512 && gy < 546) { toggleStage(1); return; }
     if (gy >= 600 && gy < 626) { openOptions('title'); return; }
   }
-  if (state === 'paused' && gy > 330 && gy < 356) { openOptions('paused'); return; }
+  if (state === 'paused') { const i = Math.floor((gy - PAUSE_Y0 + PAUSE_DY / 2) / PAUSE_DY); if (i >= 0 && i < PAUSE_ROWS.length) pauseSelect(i); else togglePause(); return; }
   if (state !== 'play') { primaryAction(); return; }
   if (movePtr === null) { movePtr = e.pointerId; lastPX = e.clientX; lastPY = e.clientY; }
 });

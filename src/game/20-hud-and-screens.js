@@ -215,14 +215,18 @@ function drawStats(y, c) {
   txt('BEST CHAIN ' + bestChain + '   BEST STREAK ' + stats.bestStreak + '   BIGGEST RELEASE ' + bestRelease, W / 2, y + 16, 9, c, 'center', FM, 500);
   if (MODE.key !== 'arcade') txt(MODE.name + ' MODE', W / 2, y + 32, 8, UI.sub, 'center', FM, 500);
 }
+const PAUSE_Y0 = 302, PAUSE_DY = 26;
 function drawPaused() {
   dim(0.6);
-  plate(60, 266, W - 120, 96, { c: 7, vein: true, node: W / 2 });
-  steelText('PAUSED', W / 2, 300, 26);
-  txt(padMode ? (padPS ? 'Press Options or Cross to resume' : 'Press Menu or A to resume') : touchMode ? 'Tap to resume' : 'Press P or Enter to resume', W / 2, 322, 10, UI.soft, 'center', FM, 500);
-  plate(124, 333, 112, 20, { c: 4, rivets: false });
-  txt('OPTIONS', W / 2, 346, 9, UI.soft, 'center', FD, 600);
-  txt(padMode ? (padPS ? 'TRIANGLE' : 'Y') : touchMode ? '' : 'O', 228, 346, 7, UI.mute, 'right', FM, 500);
+  plate(60, 236, W - 120, 160, { c: 7, vein: true, node: W / 2 });
+  steelText('PAUSED', W / 2, 270, 26);
+  const names = { resume: 'RESUME', options: 'OPTIONS', quit: quitArm ? 'QUIT? PICK AGAIN' : 'QUIT TO TITLE' };
+  PAUSE_ROWS.forEach((r, i) => {
+    const y = PAUSE_Y0 + i * PAUSE_DY, sel = i === pauseRow;
+    if (sel) { plate(88, y - 11, W - 176, 20, { c: 3, rivets: false }); chevron(98, y - 1, 1, UI.red); chevron(262, y - 1, -1, UI.red); }
+    txt(names[r], W / 2, y + 3, 11, sel ? (r === 'quit' && quitArm ? UI.red : UI.amber) : UI.soft, 'center', FD, 600);
+  });
+  txt(padMode ? (padPS ? 'STICK: MOVE   CROSS: PICK   CIRCLE: RESUME' : 'STICK: MOVE   A: PICK   B: RESUME') : touchMode ? 'Tap a choice' : 'UP/DOWN: MOVE   ENTER: PICK   P / ESC: RESUME', W / 2, 384, 7, UI.mute, 'center', FM, 500);
 }
 
 // an enemy, pushed back by its knockback (by whole pixels in pixel mode), with its armour cracks on top

@@ -2669,14 +2669,30 @@ function toggleStage(d) {
   startStage = ((startStage - 1 + (d || 1) + LAST_STAGE) % LAST_STAGE) + 1;
   ensureAudio(); tone(startStage === 1 ? 520 : 780, 0.08, 'triangle', 0.06);
 }
+// the pause menu: resume, options, or quit to the title (quitting asks once more)
+const PAUSE_ROWS = ['resume', 'options', 'quit'];
+let pauseRow = 0, quitArm = false;
+function pauseMove(d) { pauseRow = (pauseRow + d + PAUSE_ROWS.length) % PAUSE_ROWS.length; quitArm = false; tone(720, 0.05, 'triangle', 0.05); }
+function pauseSelect(row) {
+  if (row !== undefined) { if (row !== pauseRow) quitArm = false; pauseRow = row; }
+  const r = PAUSE_ROWS[pauseRow];
+  if (r === 'resume') togglePause();
+  else if (r === 'options') openOptions('paused');
+  else if (!quitArm) { quitArm = true; tone(440, 0.08, 'triangle', 0.06); }
+  else quitToTitle();
+}
+function quitToTitle() {
+  saveHi(); clearField(); parts = []; state = 'title'; stateT = 0; quitArm = false; pauseRow = 0;
+  btnPause.textContent = 'PAUSE'; tone(520, 0.08, 'triangle', 0.06);
+}
 function togglePause() {
-  if (state === 'play') { state = 'paused'; btnPause.textContent = 'RESUME'; }
+  if (state === 'play') { state = 'paused'; pauseRow = 0; quitArm = false; btnPause.textContent = 'RESUME'; }
   else if (state === 'paused') { state = 'play'; btnPause.textContent = 'PAUSE'; }
 }
 function primaryAction() {
   ensureAudio();
   if (state === 'title') startGame();
-  else if (state === 'paused') togglePause();
+  else if (state === 'paused') pauseSelect();
   else if (state === 'over' && stateT > 1.2) startGame();
   else if (state === 'clear' && stateT > RES_T0 && stateT < RESULT_READY) stateT = RESULT_READY;   // skip the count-up
   else if (state === 'clear' && stateT > RESULT_READY) { if (stageN < LAST_STAGE) nextStage(); else { state = 'title'; stateT = 0; } }
@@ -2894,7 +2910,7 @@ function relUp() { if (relHeld && !relDone) release(false); relHeld = false; }
 window.addEventListener('keydown', (e) => {
   if (state === 'options') { ensureAudio(); optKey(e); return; }
   const act = KEYMAP[e.code];
-  if (act) { e.preventDefault(); keys[act] = true; if (act === 'release' && !e.repeat && state === 'play') relPress(); if (state === 'title' && !e.repeat && (act === 'left' || act === 'right')) toggleMode(act === 'left' ? -1 : 1); if (state === 'title' && !e.repeat && (act === 'up' || act === 'down')) toggleStage(act === 'up' ? -1 : 1); }
+  if (act) { e.preventDefault(); keys[act] = true; if (act === 'release' && !e.repeat && state === 'play') relPress(); if (state === 'title' && !e.repeat && (act === 'left' || act === 'right')) toggleMode(act === 'left' ? -1 : 1); if (state === 'title' && !e.repeat && (act === 'up' || act === 'down')) toggleStage(act === 'up' ? -1 : 1); if (state === 'paused' && !e.repeat && (act === 'up' || act === 'down')) pauseMove(act === 'up' ? -1 : 1); }
   if (e.code === 'KeyO' && (state === 'title' || state === 'paused') && !e.repeat) { e.preventDefault(); openOptions(state); return; }
   if (e.code === 'Enter' || e.code === 'NumpadEnter' || ((e.code === 'Space' || e.code === 'KeyZ') && state !== 'play')) { e.preventDefault(); if (!e.repeat) primaryAction(); }
   else if (e.code === 'Space') e.preventDefault();
@@ -2974,6 +2990,8 @@ function pollPad() {
   if (down(11)) { rumbleOn = !rumbleOn; store('graft.rumble', rumbleOn ? '1' : '0'); showToast(rumbleOn ? 'RUMBLE ON' : 'RUMBLE OFF', '#7fe0b0'); if (rumbleOn) rumble(0.5, 0.5, 160); }
   if (state === 'title' && ((ax < -0.6 && padPrevAx >= -0.6) || (ax > 0.6 && padPrevAx <= 0.6))) toggleMode(ax < 0 ? -1 : 1);
   if (state === 'title' && ((ay < -0.6 && padPrevAy >= -0.6) || (ay > 0.6 && padPrevAy <= 0.6))) toggleStage(ay < 0 ? -1 : 1);
+  if (state === 'paused' && ((ay < -0.6 && padPrevAy >= -0.6) || (ay > 0.6 && padPrevAy <= 0.6))) pauseMove(ay < 0 ? -1 : 1);
+  if (state === 'paused' && down(1)) togglePause();
   padPrev = now; padPrevAx = ax; padPrevAy = ay;
 }
 function prompt2(rest) { return (touchMode && !padMode ? 'TAP ' : padMode ? (padPS ? 'PRESS CROSS ' : 'PRESS A ') : 'PRESS ENTER ') + rest; }
@@ -2991,7 +3009,7 @@ window.addEventListener('pointerdown', (e) => {
     if (gy >= 512 && gy < 546) { toggleStage(1); return; }
     if (gy >= 600 && gy < 626) { openOptions('title'); return; }
   }
-  if (state === 'paused' && gy > 330 && gy < 356) { openOptions('paused'); return; }
+  if (state === 'paused') { const i = Math.floor((gy - PAUSE_Y0 + PAUSE_DY / 2) / PAUSE_DY); if (i >= 0 && i < PAUSE_ROWS.length) pauseSelect(i); else togglePause(); return; }
   if (state !== 'play') { primaryAction(); return; }
   if (movePtr === null) { movePtr = e.pointerId; lastPX = e.clientX; lastPY = e.clientY; }
 });
@@ -5109,14 +5127,18 @@ function drawStats(y, c) {
   txt('BEST CHAIN ' + bestChain + '   BEST STREAK ' + stats.bestStreak + '   BIGGEST RELEASE ' + bestRelease, W / 2, y + 16, 9, c, 'center', FM, 500);
   if (MODE.key !== 'arcade') txt(MODE.name + ' MODE', W / 2, y + 32, 8, UI.sub, 'center', FM, 500);
 }
+const PAUSE_Y0 = 302, PAUSE_DY = 26;
 function drawPaused() {
   dim(0.6);
-  plate(60, 266, W - 120, 96, { c: 7, vein: true, node: W / 2 });
-  steelText('PAUSED', W / 2, 300, 26);
-  txt(padMode ? (padPS ? 'Press Options or Cross to resume' : 'Press Menu or A to resume') : touchMode ? 'Tap to resume' : 'Press P or Enter to resume', W / 2, 322, 10, UI.soft, 'center', FM, 500);
-  plate(124, 333, 112, 20, { c: 4, rivets: false });
-  txt('OPTIONS', W / 2, 346, 9, UI.soft, 'center', FD, 600);
-  txt(padMode ? (padPS ? 'TRIANGLE' : 'Y') : touchMode ? '' : 'O', 228, 346, 7, UI.mute, 'right', FM, 500);
+  plate(60, 236, W - 120, 160, { c: 7, vein: true, node: W / 2 });
+  steelText('PAUSED', W / 2, 270, 26);
+  const names = { resume: 'RESUME', options: 'OPTIONS', quit: quitArm ? 'QUIT? PICK AGAIN' : 'QUIT TO TITLE' };
+  PAUSE_ROWS.forEach((r, i) => {
+    const y = PAUSE_Y0 + i * PAUSE_DY, sel = i === pauseRow;
+    if (sel) { plate(88, y - 11, W - 176, 20, { c: 3, rivets: false }); chevron(98, y - 1, 1, UI.red); chevron(262, y - 1, -1, UI.red); }
+    txt(names[r], W / 2, y + 3, 11, sel ? (r === 'quit' && quitArm ? UI.red : UI.amber) : UI.soft, 'center', FD, 600);
+  });
+  txt(padMode ? (padPS ? 'STICK: MOVE   CROSS: PICK   CIRCLE: RESUME' : 'STICK: MOVE   A: PICK   B: RESUME') : touchMode ? 'Tap a choice' : 'UP/DOWN: MOVE   ENTER: PICK   P / ESC: RESUME', W / 2, 384, 7, UI.mute, 'center', FM, 500);
 }
 
 // an enemy, pushed back by its knockback (by whole pixels in pixel mode), with its armour cracks on top

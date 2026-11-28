@@ -52,14 +52,30 @@ function toggleStage(d) {
   startStage = ((startStage - 1 + (d || 1) + LAST_STAGE) % LAST_STAGE) + 1;
   ensureAudio(); tone(startStage === 1 ? 520 : 780, 0.08, 'triangle', 0.06);
 }
+// the pause menu: resume, options, or quit to the title (quitting asks once more)
+const PAUSE_ROWS = ['resume', 'options', 'quit'];
+let pauseRow = 0, quitArm = false;
+function pauseMove(d) { pauseRow = (pauseRow + d + PAUSE_ROWS.length) % PAUSE_ROWS.length; quitArm = false; tone(720, 0.05, 'triangle', 0.05); }
+function pauseSelect(row) {
+  if (row !== undefined) { if (row !== pauseRow) quitArm = false; pauseRow = row; }
+  const r = PAUSE_ROWS[pauseRow];
+  if (r === 'resume') togglePause();
+  else if (r === 'options') openOptions('paused');
+  else if (!quitArm) { quitArm = true; tone(440, 0.08, 'triangle', 0.06); }
+  else quitToTitle();
+}
+function quitToTitle() {
+  saveHi(); clearField(); parts = []; state = 'title'; stateT = 0; quitArm = false; pauseRow = 0;
+  btnPause.textContent = 'PAUSE'; tone(520, 0.08, 'triangle', 0.06);
+}
 function togglePause() {
-  if (state === 'play') { state = 'paused'; btnPause.textContent = 'RESUME'; }
+  if (state === 'play') { state = 'paused'; pauseRow = 0; quitArm = false; btnPause.textContent = 'RESUME'; }
   else if (state === 'paused') { state = 'play'; btnPause.textContent = 'PAUSE'; }
 }
 function primaryAction() {
   ensureAudio();
   if (state === 'title') startGame();
-  else if (state === 'paused') togglePause();
+  else if (state === 'paused') pauseSelect();
   else if (state === 'over' && stateT > 1.2) startGame();
   else if (state === 'clear' && stateT > RES_T0 && stateT < RESULT_READY) stateT = RESULT_READY;   // skip the count-up
   else if (state === 'clear' && stateT > RESULT_READY) { if (stageN < LAST_STAGE) nextStage(); else { state = 'title'; stateT = 0; } }
