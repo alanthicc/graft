@@ -526,16 +526,19 @@ const sfx = {
   // a seed taking root: a wet squelch, a pitch chirp and a pentatonic pluck that climbs as the shell fills
   // a graft taking hold: a servo clamp and metal tick (tech) fused with a wet bio squelch and thump (organic),
   // tuned to a pentatonic note so a fast graze streak plays a rising phrase
-  graft(n) {
+  graft(n, x) {
     if (!gate('graft', 30)) return;
     const idx = Math.max(0, n - 1), m = 66 + PENT[idx % 5] + 12 * (Math.floor(idx / 5) % 3), f = midi(m);
-    sv('square', f * 4, f * 1.5, 0.035, 0.022, { lp: 5000 });                 // servo clamp
-    sn(0.012, 0.05, 'bandpass', 5200, 0, { q: 9 });                           // metal tick
-    sn(0.07, 0.07, 'bandpass', 420, 1900, { q: 6, delay: 0.008 });            // squelch
-    sv('sawtooth', 140, 520, 0.06, 0.035, { lp: 700, lp1: 1600, q: 7, delay: 0.01 }); // wet "glup"
-    sv('sine', 130, 70, 0.07, 0.07, { delay: 0.012 });                        // bio thump
-    sv('triangle', f, f, 0.24, 0.06, { verb: 0.5, delay: 0.02 });             // the note
-    sv('sine', f * 2.01, f * 2, 0.14, 0.018, { verb: 0.4, delay: 0.02 });
+    if (!bank('graft', 0.55, { pan: panX(x), vary: 0.07, verb: 0.12 })) {
+      sv('square', f * 4, f * 1.5, 0.035, 0.022, { lp: 5000 });                 // servo clamp
+      sn(0.012, 0.05, 'bandpass', 5200, 0, { q: 9 });                           // metal tick
+      sn(0.07, 0.07, 'bandpass', 420, 1900, { q: 6, delay: 0.008 });            // squelch
+      sv('sawtooth', 140, 520, 0.06, 0.035, { lp: 700, lp1: 1600, q: 7, delay: 0.01 }); // wet "glup"
+    }
+    sv('sine', 120, 48, 0.12, 0.14, { delay: 0.008 });                        // deep bio thump
+    sv('triangle', f, f, 0.3, 0.075, { verb: 0.5, delay: 0.02 });             // the note
+    sv('sawtooth', f, f, 0.18, 0.02, { lp: 1800, lp1: 600, delay: 0.02 });    // body under the note
+    sv('sine', f * 2.01, f * 2, 0.16, 0.022, { verb: 0.4, delay: 0.02 });
   },
   // the whole shell is grafted: a ~1.7 s signature. A rising bio-mechanical swell, a two-stage metal lock,
   // a heartbeat, then a shimmering chord over a sub drop.
@@ -588,6 +591,22 @@ const sfx = {
     sn(0.04, 0.16, 'bandpass', 3000, 1500, { q: 3 });
     sv('square', 340, 110, 0.05, 0.05, { dirt: true });
     sn(0.012, 0.12, 'highpass', 5000, 0);
+  },
+  // a salvo seed striking a ship: a heavy armour-crunch every hit, and the first strike of a burst lands like a shell
+  seedHit(x, n, ripe) {
+    if (!gate('seedHit', 38)) return;
+    const k = clamp((n || 1) / 24, 0, 1), first = gate('seedHitBig', 260);
+    if (bank('strike', 0.6 + k * 0.35, { pan: panX(x), vary: 0.1, rate: 1.05 - k * 0.15 + (ripe > 0.99 ? -0.05 : 0), verb: 0.25 })) {
+      if (first) {
+        bank('blastS', 0.45 + k * 0.4, { pan: panX(x), rate: 1.35 - k * 0.25, verb: 0.3 });
+        sv('sine', 110, 32, 0.35 + k * 0.25, 0.4 + k * 0.25, { dirt: true });
+        duck(0.7 - k * 0.2, 0.03, 0.25);
+      }
+      return;
+    }
+    sv('sine', 120, 40, 0.18, 0.3, { dirt: true });
+    sn(0.08, 0.25, 'bandpass', 2400, 900, { q: 2 });
+    sv('square', 420, 140, 0.06, 0.06, { dirt: true });
   },
   // shots bouncing off something you can't hurt yet: a hard metallic ring
   ping() { if (!gate('ping', 70)) return; sv('sine', 2400, 2300, 0.12, 0.035, { verb: 0.5 }); sv('sine', 3620, 3500, 0.08, 0.02); sn(0.015, 0.06, 'highpass', 5000, 0); },
@@ -796,12 +815,52 @@ function renderKlaxon(sr) {
   return [L, R];
 }
 // build the bank a buffer at a time, between frames, so starting the audio never stalls the game
+// a salvo seed slamming into a hull: a heavy chest thump, a torn-metal crunch, an inharmonic clang and a short rattle tail
+function renderStrike(seed, sr) {
+  const rnd = mulberry(seed), n = Math.floor(0.62 * sr), L = new Float32Array(n), R = new Float32Array(n);
+  const wn = new Float32Array(n); for (let i = 0; i < n; i++) wn[i] = rnd() * 2 - 1;
+  const crunch = svf(wn, (i) => 2600 * Math.exp(-i / sr / 0.05) + 700, 1.1, 2, sr);
+  const body = svf(wn, (i) => 1600 * Math.exp(-i / sr / 0.06) + 160, 0.8, 0, sr);
+  const parts = [[1, 0], [1.71, 0], [2.63, 0], [3.9, 0]].map(([r]) => [(380 + rnd() * 120) * r, rnd() * 6]);
+  const f0 = 70 + rnd() * 14; let ph = 0;
+  const rat = []; for (let k = 0; k < 7; k++) rat.push([0.03 + rnd() * 0.25, 1200 + rnd() * 3000, 0.25 + rnd() * 0.5]);
+  for (let i = 0; i < n; i++) {
+    const t = i / sr;
+    ph += 2 * Math.PI * (f0 + 90 * Math.exp(-t / 0.025)) / sr;
+    let clang = 0; for (const [f, p0] of parts) clang += Math.sin(2 * Math.PI * f * t + p0) * Math.exp(-t / (0.05 + 30 / f));
+    let r = 0; for (const [d, f, a] of rat) { const u = t - d; if (u > 0 && u < 0.04) r += Math.sin(2 * Math.PI * f * u) * Math.exp(-u / 0.008) * a; }
+    const thump = Math.sin(ph) * Math.exp(-t / 0.13) * 1.5;
+    const mid = crunch[i] * Math.exp(-t / 0.045) * 2.2 + body[i] * Math.exp(-t / 0.09) * 2 + clang * 0.22 + (t < 0.004 ? wn[i] * 1.3 : 0);
+    L[i] = Math.tanh(thump + mid + r * 0.5) * 0.9; R[i] = Math.tanh(thump + mid * 0.9 + crunch[(i + 37) % n] * Math.exp(-t / 0.045) * 0.4 - r * 0.5) * 0.9;
+  }
+  for (let i = n - Math.floor(0.05 * sr); i < n; i++) { const k = (n - i) / (0.05 * sr); L[i] *= k; R[i] *= k; }
+  return [L, R];
+}
+// a graft taking hold: a wet meaty thunk, a resonant squelch that opens up, and a hard servo clamp on top
+function renderGraft(seed, sr) {
+  const rnd = mulberry(seed), n = Math.floor(0.3 * sr), L = new Float32Array(n);
+  const wn = new Float32Array(n); for (let i = 0; i < n; i++) wn[i] = rnd() * 2 - 1;
+  const sq = svf(wn, (i) => 260 + 1900 * (1 - Math.exp(-i / sr / 0.03)) * Math.exp(-i / sr / 0.12), 7, 2, sr);
+  const clampF = [1650 + rnd() * 200, 2870 + rnd() * 300, 4310 + rnd() * 300];
+  const f0 = 95 + rnd() * 15; let ph = 0;
+  for (let i = 0; i < n; i++) {
+    const t = i / sr;
+    ph += 2 * Math.PI * (f0 + 120 * Math.exp(-t / 0.018)) / sr;
+    let c = 0; for (const f of clampF) c += Math.sin(2 * Math.PI * f * t) * Math.exp(-t / 0.014);
+    const glup = Math.sin(2 * Math.PI * (180 + 600 * Math.min(1, t / 0.06)) * t) * Math.exp(-t / 0.05) * 0.35;
+    L[i] = Math.tanh(Math.sin(ph) * Math.exp(-t / 0.08) * 1.6 + sq[i] * Math.exp(-t / 0.07) * 0.9 + glup + c * 0.3 + (t < 0.002 ? wn[i] : 0));
+  }
+  for (let i = n - Math.floor(0.03 * sr); i < n; i++) L[i] *= (n - i) / (0.03 * sr);
+  return [L, L];
+}
 function buildBank() {
   if (!actx || bankQ) return;
   const sr = actx.sampleRate;
   const jobs = [
     ['shot', () => renderShot(11, sr)], ['shot', () => renderShot(12, sr)], ['shot', () => renderShot(13, sr)],
     ['impact', () => renderImpact(21, sr)], ['impact', () => renderImpact(22, sr)], ['impact', () => renderImpact(23, sr)], ['impact', () => renderImpact(24, sr)],
+    ['graft', () => renderGraft(61, sr)], ['graft', () => renderGraft(62, sr)], ['graft', () => renderGraft(63, sr)],
+    ['strike', () => renderStrike(71, sr)], ['strike', () => renderStrike(72, sr)], ['strike', () => renderStrike(73, sr)],
     ['blastS', () => renderBlast(0.3, 1.0, 31, sr)], ['blastS', () => renderBlast(0.36, 1.1, 32, sr)], ['blastS', () => renderBlast(0.32, 1.0, 33, sr)],
     ['klaxon', () => renderKlaxon(sr)],
     ['blastM', () => renderBlast(0.62, 1.9, 41, sr)], ['blastM', () => renderBlast(0.68, 2.0, 42, sr)],
@@ -885,7 +944,7 @@ function voiceFor(text) { const v = VOICE_LINES[text]; if (v) say(v[0], v[1]); }
 //   lead guitar: its own amp, cab, delay and room, with pick scoops, slides and vibrato,
 //   clean guitar: chorused arpeggios with a ping-pong delay for the airy Sithu Aye-style layer,
 //   pad: a soft string bed that glues the chords together,
-//   drums: kick with beater click, two-tone snare, toms for fills, hats, crash and a shared drum room.
+//   drums: kick with beater click, a tight double-bass kick for 16th runs, two-tone snare, toms for fills, hats, crash and a shared drum room.
 // Songs are 4-bar sections on a 16th-note grid.
 const midi = (n) => 440 * Math.pow(2, (n - 69) / 12);
 let gtrIn = null, leadBus = null, drumBus = null, leadDelay = null, cleanBus = null, bassIn = null, padBus = null, roomSend = null;
@@ -910,8 +969,8 @@ function panTo(node, pan, dest) {
 // 4x12 cabinet and close mic: low resonance, mud cut, presence, steep top roll-off, a little mic comb
 function cab(input) {
   const [, , , , , lp2] = wire(input, biq('highpass', 85, 0.7), biq('peaking', 115, 1.2, 1.5), biq('peaking', 420, 1, -4),
-    biq('peaking', 2700, 1.1, 2.5), biq('lowpass', 4800, 0.7));
-  const lp3 = biq('lowpass', 5800, 0.6), notch = biq('notch', 7800, 2);
+    biq('peaking', 2700, 1.1, 1.5), biq('lowpass', 4300, 0.6));
+  const lp3 = biq('lowpass', 5000, 0.55), notch = biq('notch', 7800, 2);
   wire(lp2, lp3, notch);
   const out = actx.createGain(), comb = actx.createDelay(0.01), cg = actx.createGain();
   comb.delayTime.value = 0.00031; cg.gain.value = 0.28;
@@ -921,10 +980,12 @@ function cab(input) {
 // tight high-gain amp: pre-boost into two clipping stages
 function amp(input, gain, asym) {
   const [, , , drive1, sh1, mid, drive2, sh2] = wire(input, biq('highpass', 120, 0.7), biq('peaking', 760, 0.9, 5), actx.createGain(), actx.createWaveShaper(),
-    biq('lowpass', 6000, 0.7), actx.createGain(), actx.createWaveShaper());
-  drive1.gain.value = gain; sh1.curve = shaperCurve(2.2, asym); sh1.oversample = '4x';
-  drive2.gain.value = 1.9; sh2.curve = shaperCurve(2.4, 0); sh2.oversample = '4x';
-  return sh2;
+    biq('lowpass', 4200, 0.6), actx.createGain(), actx.createWaveShaper());
+  drive1.gain.value = gain; sh1.curve = shaperCurve(1.8, asym); sh1.oversample = '4x';
+  drive2.gain.value = 1.35; sh2.curve = shaperCurve(1.9, 0); sh2.oversample = '4x';
+  // smooth the fizz the clipping adds above the cab's range
+  const post = biq('lowpass', 7000, 0.5); sh2.connect(post);
+  return post;
 }
 function makeRoomIR(sec, decay, bright) {
   const len = Math.floor(actx.sampleRate * sec), buf = actx.createBuffer(2, len, actx.sampleRate);
@@ -944,20 +1005,20 @@ function buildMusicBus() {
   // rhythm guitars: four takes, two per side
   gtrIn = [-0.92, 0.92, -0.55, 0.55].map((pan, i) => {
     const inp = actx.createGain();
-    const out = cab(amp(inp, i < 2 ? 9 : 7, i % 2 ? 0.12 : 0.08));
-    const lvl = actx.createGain(); lvl.gain.value = i < 2 ? 0.3 : 0.2;
+    const out = cab(amp(inp, i < 2 ? 6 : 4.8, i % 2 ? 0.12 : 0.08));
+    const lvl = actx.createGain(); lvl.gain.value = i < 2 ? 0.36 : 0.24;
     out.connect(lvl); panTo(lvl, pan, musicGain);
     const s = actx.createGain(); s.gain.value = 0.05; lvl.connect(s); s.connect(roomSend);
     return inp;
   });
   // bass: DI grit through a gentle amp, blended with the sub that rides in gtr()
   bassIn = actx.createGain();
-  const bsh = actx.createWaveShaper(); bsh.curve = shaperCurve(2.5, 0.05);
+  const bsh = actx.createWaveShaper(); bsh.curve = shaperCurve(2, 0.05); bsh.oversample = '4x';
   const [, , , , bOut] = wire(bassIn, biq('lowpass', 1400, 0.8), bsh, biq('peaking', 900, 1, 3), biq('lowpass', 3200, 0.7));
   const bG = actx.createGain(); bG.gain.value = 0.34; bOut.connect(bG); bG.connect(musicGain);
   // lead guitar rig: amp, cab, tempo delay and a big room
   leadBus = actx.createGain(); leadBus.gain.value = 1;
-  const lOut = cab(amp(leadBus, 6, 0.1));
+  const lOut = cab(amp(leadBus, 4.5, 0.1));
   const lLvl = actx.createGain(); lLvl.gain.value = 0.62; lOut.connect(lLvl); lLvl.connect(musicGain);
   leadDelay = actx.createDelay(1.5); leadDelay.delayTime.value = 0.32;
   const fb = actx.createGain(); fb.gain.value = 0.34;
@@ -1031,7 +1092,7 @@ function gtr(root, at, dur, open, accent) {
       : { ivs, det, f0: accent ? 1900 : 1500, f1: 520, fall: 0.12, sus: accent ? 0.34 : 0.24, q: 1.1 });
   }
   // pick attack into the front pair
-  nz(at, 0.008, accent ? 0.16 : 0.1, 'bandpass', 3200, 1.2, gtrIn[0]); nz(at + 0.005, 0.008, accent ? 0.14 : 0.09, 'bandpass', 3400, 1.2, gtrIn[1]);
+  nz(at, 0.008, accent ? 0.1 : 0.065, 'bandpass', 2800, 1, gtrIn[0]); nz(at + 0.005, 0.008, accent ? 0.09 : 0.06, 'bandpass', 3000, 1, gtrIn[1]);
   // bass: DI layer an octave down plus a clean sub
   const bd = open ? dur : Math.min(dur, 0.45);
   string(root - 12, at, bd, 0.42, bassIn, { ivs: [0], f0: open ? 1600 : 1100, f1: 300, fall: 0.14, sus: open ? 0.6 : 0.3 });
@@ -1045,6 +1106,18 @@ function kick(at, v) {
   o.connect(g); g.connect(drumBus); o.start(at); o.stop(at + 0.28);
   osc('sine', 52, at, 0.3, 0.45 * v, drumBus, 0, 0.006);            // sub tail
   nz(at, 0.01, 0.34 * v, 'bandpass', 4200, 1.5, drumBus);            // beater click
+}
+// double-bass kick: a short, tight drum with a hard beater click, so 16th notes stay clean instead of blurring into a drone.
+// Feet alternate right-left with a touch of drift in timing and weight.
+function kick2(at, v, left) {
+  v = (v || 1) * (left ? 0.86 : 1) * (0.93 + Math.random() * 0.1); at += (Math.random() - 0.5) * 0.003;
+  const o = actx.createOscillator(), g = actx.createGain();
+  o.frequency.setValueAtTime(175, at); o.frequency.exponentialRampToValueAtTime(54, at + 0.035);
+  g.gain.setValueAtTime(0.78 * v, at); g.gain.exponentialRampToValueAtTime(0.0001, at + 0.14);
+  o.connect(g); g.connect(drumBus); o.start(at); o.stop(at + 0.16);
+  osc('sine', 56, at, 0.13, 0.26 * v, drumBus, 0, 0.004);          // short sub
+  nz(at, 0.007, 0.3 * v, 'bandpass', 3600, 1.4, drumBus);           // beater click
+  nz(at, 0.004, 0.1 * v, 'highpass', 7000, 0, drumBus);
 }
 function snare(at, v) {
   v = v || 1;
@@ -1096,11 +1169,11 @@ const ARP = [0, 7, 12, 14, 19, 14, 12, 7, 0, 7, 12, 14, 19, 21, 19, 14];
 const ARP_DARK = [0, 3, 7, 12, 15, 12, 7, 3, 0, 6, 12, 15, 18, 15, 12, 6];
 const SECTIONS = {
   intro:   { pad: true, riff: 'O...............', ring: 14, kick: 'x.........x.....', snare: '........x.......', hats: 8, arps: 0.1, crash: true },
-  verse:   { pad: true, riff: 'X.xx.x..x.xx.o..', kick: 'follow', snare: 'back', hats: 8, arps: 0.06, lead: 'hook', crash: true },
-  chorus:  { pad: true, riff: 'O.....O...O...xx', ring: 5, kick: 'gallop', snare: 'back', hats: 8, lead: 'melody', crash: true, fill: true },
-  chorus2: { pad: true, riff: 'O.....O...O...xx', ring: 5, kick: 'gallop', snare: 'back', hats: 8, arps: 0.05, lead: 'harm', octave: 12, crash: true, fill: true },
-  poly:    { cell: 'X.xx.o.', kick: 'follow', snare: 'back', hats: 4, arps: 0.05, tap: true, crash: true },
-  break:   { pad: true, riff: 'X..x..X.x..x.O..', ring: 3, kick: 'follow', snare: 'half', hats: 4, crash: true, fill: true },
+  verse:   { pad: true, riff: 'X.xx.x..x.xx.o..', kick: 'follow', roll: true, snare: 'back', hats: 8, arps: 0.06, lead: 'hook', crash: true },
+  chorus:  { pad: true, riff: 'O.....O...O...xx', ring: 5, kick: 'double', snare: 'back', hats: 8, lead: 'melody', crash: true, fill: true },
+  chorus2: { pad: true, riff: 'O.....O...O...xx', ring: 5, kick: 'double', snare: 'back', hats: 8, arps: 0.05, lead: 'harm', octave: 12, crash: true, fill: true },
+  poly:    { cell: 'X.xx.o.', kick: 'double', snare: 'back', hats: 4, arps: 0.05, tap: true, crash: true },
+  break:   { pad: true, riff: 'X..x..X.x..x.O..', ring: 3, kick: 'double', snare: 'half', hats: 4, crash: true, fill: true },
   bintro:  { riff: 'X.x.x.x.xxxxxxxx', kick: 'follow', snare: '............xxxx', hats: 8, arps: 0.08, crash: true },
   briff:   { riff: 'Xx.x.xx.x.xXo.x.', kick: 'double', snare: 'back', hats: 8, arps: 0.05, lead: 'hook', crash: true },
   bpoly:   { cell: 'Xx.o.', kick: 'double', snare: 'back', hats: 4, tap: true, crash: true },
@@ -1153,8 +1226,11 @@ function playStep(song, step, at, sd) {
   else if (c === 'O') { gtr(root, at, sd * (sec.ring || 6), true, true); hit = true; }
   // drums
   if (inSec === 0 && sec.crash) crash(at);
-  if (sec.kick === 'follow') { if (hit) kick(at, c === 'x' ? 0.8 : 1); }
-  else if (sec.kick === 'double') kick(at, s16 % 2 ? 0.7 : 1);
+  if (sec.kick === 'follow') {
+    if (sec.roll && bar % 2 === 1 && s16 >= 12) kick2(at, 0.85 + (s16 - 12) * 0.05, s16 % 2);
+    else if (hit) kick(at, c === 'x' ? 0.8 : 1);
+  }
+  else if (sec.kick === 'double') kick2(at, s16 % 4 === 0 ? 1.08 : s16 % 2 ? 0.74 : 0.86, s16 % 2);
   else if (sec.kick === 'gallop') { if (s16 % 4 !== 1) kick(at, s16 % 4 ? 0.75 : 1); }
   else if (sec.kick[s16] === 'x') kick(at, vol);
   const fillNow = sec.fill && bar === 3 && s16 >= 12;
@@ -2025,7 +2101,7 @@ function rumble(strong, weak, ms) {
 // One place for how hard each kind of moment hits: a freeze of the action (hit-stop), screen shake, a flash,
 // the controller's rumble. The sounds are played by the code that calls it.
 const IMPACT = {
-  kill:   { stop: 0.02, shake: 0.22,  flash: 0,    rs: 0.3,  rw: 0.5,  ms: 110 },
+  kill:   { stop: 0.016, shake: 0.17, flash: 0,    rs: 0.26, rw: 0.45, ms: 100 },
   big:    { stop: 0.07, shake: 0.55, flash: 0.08, rs: 0.7,  rw: 0.8,  ms: 320 },
   blast:  { stop: 0.04, shake: 0.65,  flash: 0.1,  rs: 0.85, rw: 0.7,  ms: 360 },
   boss:   { stop: 0.32, shake: 1.35, flash: 0.5,  rs: 1,    rw: 1,    ms: 1600 },
@@ -2221,7 +2297,7 @@ function hitEnemies() {
       if (hitsBox(e, s.x, s.y, 3)) {
         s.hit = true;
         if (e.invuln || (e.needRelease && !(s.relN >= 1))) { sfx.ping(); spark(s.x, s.y, 3, '#9fd8ff', 80); }
-        else { const v = Math.hypot(s.vx, s.vy) || 1; damage(e, 4, s.relMult); hitKick(e, s.vx / v * 2.2, s.vy / v * 2.2, s.x, s.y); spark(s.x, s.y, 4, '#ffd79a', 110); }
+        else { const v = Math.hypot(s.vx, s.vy) || 1; damage(e, 4, s.relMult); hitKick(e, s.vx / v * 2.2, s.vy / v * 2.2, s.x, s.y); spark(s.x, s.y, 4, '#ffd79a', 110); sfx.seedHit(s.x, s.relN, s.ripe); }
         break;
       }
     }
@@ -2275,7 +2351,7 @@ function updateEnemyBullets(dt) {
     else if (b.grazed) {
       b.grazed = false;
       if (b.thorn) { bumpStreak(); addScore(5 * chainMult() * streakMult()); spark(b.x, b.y, 2, '#ff9a9a', 50); }
-      else if (addGraft(b.x, b.y)) { b.life = 0; bumpStreak(); stats.grafts++; addScore(10 * chainMult() * streakMult()); sfx.graft(graftCount()); impact('graft'); if (graftCount() === 36) fullGraftEvent(); }
+      else if (addGraft(b.x, b.y)) { b.life = 0; bumpStreak(); stats.grafts++; addScore(10 * chainMult() * streakMult()); sfx.graft(graftCount(), b.x); impact('graft'); if (graftCount() === 36) fullGraftEvent(); }
       else if (!b.scored) { b.scored = true; bumpStreak(); addScore(10 * chainMult() * streakMult()); }
     }
   }

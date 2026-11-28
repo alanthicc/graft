@@ -77,16 +77,19 @@ const sfx = {
   // a seed taking root: a wet squelch, a pitch chirp and a pentatonic pluck that climbs as the shell fills
   // a graft taking hold: a servo clamp and metal tick (tech) fused with a wet bio squelch and thump (organic),
   // tuned to a pentatonic note so a fast graze streak plays a rising phrase
-  graft(n) {
+  graft(n, x) {
     if (!gate('graft', 30)) return;
     const idx = Math.max(0, n - 1), m = 66 + PENT[idx % 5] + 12 * (Math.floor(idx / 5) % 3), f = midi(m);
-    sv('square', f * 4, f * 1.5, 0.035, 0.022, { lp: 5000 });                 // servo clamp
-    sn(0.012, 0.05, 'bandpass', 5200, 0, { q: 9 });                           // metal tick
-    sn(0.07, 0.07, 'bandpass', 420, 1900, { q: 6, delay: 0.008 });            // squelch
-    sv('sawtooth', 140, 520, 0.06, 0.035, { lp: 700, lp1: 1600, q: 7, delay: 0.01 }); // wet "glup"
-    sv('sine', 130, 70, 0.07, 0.07, { delay: 0.012 });                        // bio thump
-    sv('triangle', f, f, 0.24, 0.06, { verb: 0.5, delay: 0.02 });             // the note
-    sv('sine', f * 2.01, f * 2, 0.14, 0.018, { verb: 0.4, delay: 0.02 });
+    if (!bank('graft', 0.55, { pan: panX(x), vary: 0.07, verb: 0.12 })) {
+      sv('square', f * 4, f * 1.5, 0.035, 0.022, { lp: 5000 });                 // servo clamp
+      sn(0.012, 0.05, 'bandpass', 5200, 0, { q: 9 });                           // metal tick
+      sn(0.07, 0.07, 'bandpass', 420, 1900, { q: 6, delay: 0.008 });            // squelch
+      sv('sawtooth', 140, 520, 0.06, 0.035, { lp: 700, lp1: 1600, q: 7, delay: 0.01 }); // wet "glup"
+    }
+    sv('sine', 120, 48, 0.12, 0.14, { delay: 0.008 });                        // deep bio thump
+    sv('triangle', f, f, 0.3, 0.075, { verb: 0.5, delay: 0.02 });             // the note
+    sv('sawtooth', f, f, 0.18, 0.02, { lp: 1800, lp1: 600, delay: 0.02 });    // body under the note
+    sv('sine', f * 2.01, f * 2, 0.16, 0.022, { verb: 0.4, delay: 0.02 });
   },
   // the whole shell is grafted: a ~1.7 s signature. A rising bio-mechanical swell, a two-stage metal lock,
   // a heartbeat, then a shimmering chord over a sub drop.
@@ -139,6 +142,22 @@ const sfx = {
     sn(0.04, 0.16, 'bandpass', 3000, 1500, { q: 3 });
     sv('square', 340, 110, 0.05, 0.05, { dirt: true });
     sn(0.012, 0.12, 'highpass', 5000, 0);
+  },
+  // a salvo seed striking a ship: a heavy armour-crunch every hit, and the first strike of a burst lands like a shell
+  seedHit(x, n, ripe) {
+    if (!gate('seedHit', 38)) return;
+    const k = clamp((n || 1) / 24, 0, 1), first = gate('seedHitBig', 260);
+    if (bank('strike', 0.6 + k * 0.35, { pan: panX(x), vary: 0.1, rate: 1.05 - k * 0.15 + (ripe > 0.99 ? -0.05 : 0), verb: 0.25 })) {
+      if (first) {
+        bank('blastS', 0.45 + k * 0.4, { pan: panX(x), rate: 1.35 - k * 0.25, verb: 0.3 });
+        sv('sine', 110, 32, 0.35 + k * 0.25, 0.4 + k * 0.25, { dirt: true });
+        duck(0.7 - k * 0.2, 0.03, 0.25);
+      }
+      return;
+    }
+    sv('sine', 120, 40, 0.18, 0.3, { dirt: true });
+    sn(0.08, 0.25, 'bandpass', 2400, 900, { q: 2 });
+    sv('square', 420, 140, 0.06, 0.06, { dirt: true });
   },
   // shots bouncing off something you can't hurt yet: a hard metallic ring
   ping() { if (!gate('ping', 70)) return; sv('sine', 2400, 2300, 0.12, 0.035, { verb: 0.5 }); sv('sine', 3620, 3500, 0.08, 0.02); sn(0.015, 0.06, 'highpass', 5000, 0); },

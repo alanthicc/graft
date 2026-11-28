@@ -107,12 +107,52 @@ function renderKlaxon(sr) {
   return [L, R];
 }
 // build the bank a buffer at a time, between frames, so starting the audio never stalls the game
+// a salvo seed slamming into a hull: a heavy chest thump, a torn-metal crunch, an inharmonic clang and a short rattle tail
+function renderStrike(seed, sr) {
+  const rnd = mulberry(seed), n = Math.floor(0.62 * sr), L = new Float32Array(n), R = new Float32Array(n);
+  const wn = new Float32Array(n); for (let i = 0; i < n; i++) wn[i] = rnd() * 2 - 1;
+  const crunch = svf(wn, (i) => 2600 * Math.exp(-i / sr / 0.05) + 700, 1.1, 2, sr);
+  const body = svf(wn, (i) => 1600 * Math.exp(-i / sr / 0.06) + 160, 0.8, 0, sr);
+  const parts = [[1, 0], [1.71, 0], [2.63, 0], [3.9, 0]].map(([r]) => [(380 + rnd() * 120) * r, rnd() * 6]);
+  const f0 = 70 + rnd() * 14; let ph = 0;
+  const rat = []; for (let k = 0; k < 7; k++) rat.push([0.03 + rnd() * 0.25, 1200 + rnd() * 3000, 0.25 + rnd() * 0.5]);
+  for (let i = 0; i < n; i++) {
+    const t = i / sr;
+    ph += 2 * Math.PI * (f0 + 90 * Math.exp(-t / 0.025)) / sr;
+    let clang = 0; for (const [f, p0] of parts) clang += Math.sin(2 * Math.PI * f * t + p0) * Math.exp(-t / (0.05 + 30 / f));
+    let r = 0; for (const [d, f, a] of rat) { const u = t - d; if (u > 0 && u < 0.04) r += Math.sin(2 * Math.PI * f * u) * Math.exp(-u / 0.008) * a; }
+    const thump = Math.sin(ph) * Math.exp(-t / 0.13) * 1.5;
+    const mid = crunch[i] * Math.exp(-t / 0.045) * 2.2 + body[i] * Math.exp(-t / 0.09) * 2 + clang * 0.22 + (t < 0.004 ? wn[i] * 1.3 : 0);
+    L[i] = Math.tanh(thump + mid + r * 0.5) * 0.9; R[i] = Math.tanh(thump + mid * 0.9 + crunch[(i + 37) % n] * Math.exp(-t / 0.045) * 0.4 - r * 0.5) * 0.9;
+  }
+  for (let i = n - Math.floor(0.05 * sr); i < n; i++) { const k = (n - i) / (0.05 * sr); L[i] *= k; R[i] *= k; }
+  return [L, R];
+}
+// a graft taking hold: a wet meaty thunk, a resonant squelch that opens up, and a hard servo clamp on top
+function renderGraft(seed, sr) {
+  const rnd = mulberry(seed), n = Math.floor(0.3 * sr), L = new Float32Array(n);
+  const wn = new Float32Array(n); for (let i = 0; i < n; i++) wn[i] = rnd() * 2 - 1;
+  const sq = svf(wn, (i) => 260 + 1900 * (1 - Math.exp(-i / sr / 0.03)) * Math.exp(-i / sr / 0.12), 7, 2, sr);
+  const clampF = [1650 + rnd() * 200, 2870 + rnd() * 300, 4310 + rnd() * 300];
+  const f0 = 95 + rnd() * 15; let ph = 0;
+  for (let i = 0; i < n; i++) {
+    const t = i / sr;
+    ph += 2 * Math.PI * (f0 + 120 * Math.exp(-t / 0.018)) / sr;
+    let c = 0; for (const f of clampF) c += Math.sin(2 * Math.PI * f * t) * Math.exp(-t / 0.014);
+    const glup = Math.sin(2 * Math.PI * (180 + 600 * Math.min(1, t / 0.06)) * t) * Math.exp(-t / 0.05) * 0.35;
+    L[i] = Math.tanh(Math.sin(ph) * Math.exp(-t / 0.08) * 1.6 + sq[i] * Math.exp(-t / 0.07) * 0.9 + glup + c * 0.3 + (t < 0.002 ? wn[i] : 0));
+  }
+  for (let i = n - Math.floor(0.03 * sr); i < n; i++) L[i] *= (n - i) / (0.03 * sr);
+  return [L, L];
+}
 function buildBank() {
   if (!actx || bankQ) return;
   const sr = actx.sampleRate;
   const jobs = [
     ['shot', () => renderShot(11, sr)], ['shot', () => renderShot(12, sr)], ['shot', () => renderShot(13, sr)],
     ['impact', () => renderImpact(21, sr)], ['impact', () => renderImpact(22, sr)], ['impact', () => renderImpact(23, sr)], ['impact', () => renderImpact(24, sr)],
+    ['graft', () => renderGraft(61, sr)], ['graft', () => renderGraft(62, sr)], ['graft', () => renderGraft(63, sr)],
+    ['strike', () => renderStrike(71, sr)], ['strike', () => renderStrike(72, sr)], ['strike', () => renderStrike(73, sr)],
     ['blastS', () => renderBlast(0.3, 1.0, 31, sr)], ['blastS', () => renderBlast(0.36, 1.1, 32, sr)], ['blastS', () => renderBlast(0.32, 1.0, 33, sr)],
     ['klaxon', () => renderKlaxon(sr)],
     ['blastM', () => renderBlast(0.62, 1.9, 41, sr)], ['blastM', () => renderBlast(0.68, 2.0, 42, sr)],

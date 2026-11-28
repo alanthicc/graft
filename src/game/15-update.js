@@ -120,7 +120,7 @@ function hitEnemies() {
       if (hitsBox(e, s.x, s.y, 3)) {
         s.hit = true;
         if (e.invuln || (e.needRelease && !(s.relN >= 1))) { sfx.ping(); spark(s.x, s.y, 3, '#9fd8ff', 80); }
-        else { const v = Math.hypot(s.vx, s.vy) || 1; damage(e, 4, s.relMult); hitKick(e, s.vx / v * 2.2, s.vy / v * 2.2, s.x, s.y); spark(s.x, s.y, 4, '#ffd79a', 110); }
+        else { const v = Math.hypot(s.vx, s.vy) || 1; damage(e, 4, s.relMult); hitKick(e, s.vx / v * 2.2, s.vy / v * 2.2, s.x, s.y); spark(s.x, s.y, 4, '#ffd79a', 110); sfx.seedHit(s.x, s.relN, s.ripe); }
         break;
       }
     }
@@ -174,7 +174,7 @@ function updateEnemyBullets(dt) {
     else if (b.grazed) {
       b.grazed = false;
       if (b.thorn) { bumpStreak(); addScore(5 * chainMult() * streakMult()); spark(b.x, b.y, 2, '#ff9a9a', 50); }
-      else if (addGraft(b.x, b.y)) { b.life = 0; bumpStreak(); stats.grafts++; addScore(10 * chainMult() * streakMult()); sfx.graft(graftCount()); impact('graft'); if (graftCount() === 36) fullGraftEvent(); }
+      else if (addGraft(b.x, b.y)) { b.life = 0; bumpStreak(); stats.grafts++; addScore(10 * chainMult() * streakMult()); sfx.graft(graftCount(), b.x); impact('graft'); if (graftCount() === 36) fullGraftEvent(); }
       else if (!b.scored) { b.scored = true; bumpStreak(); addScore(10 * chainMult() * streakMult()); }
     }
   }
