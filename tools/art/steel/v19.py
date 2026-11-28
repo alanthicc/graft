@@ -331,7 +331,8 @@ def w_outer(): return boss22.w_outer(K, F)
 def w_turret(): return boss22.w_turret(K, F, G)
 def w_heart(kind): return boss22.w_heart(K, F, kind)
 
-PS, ES = 1.15, 1.3   # player and enemy scale; the game's SHIP_S and ENEMY_S must match
+import stage2
+PS, ES, BS = 1.15, 1.3, 1.15   # player, enemy and extra boss scale; the game's SHIP_S, ENEMY_S and BOSS_S must match
 def main():
     global SC
     os.makedirs(OUT, exist_ok=True)
@@ -355,16 +356,30 @@ def main():
     export('st_bloom', bloom(), 13, 13)
     export('st_husk', husk(), 24, 24)
     export('st_husk_gun', husk_gun(), 12, 12)
+    SC = ES * BS
     export('st_gate_blade', gate_blade(), 11, 27)
     export('st_gate_petal', gate_petal(), 8, 15)
     export('st_gate_core', gate_core(), 21, 21)
-    export('st_node_cyan', node(True), 8.5, 12)
-    export('st_node_amber', node(False), 8.5, 12)
     export('st_w_seg', w_seg(4), 13, 12)
     export('st_w_seg2', w_seg(5), 13, 12)
     export('st_w_outer', w_outer(), 15, 8)
     export('st_w_turret', w_turret(), 12, 12)
     for k in ('closed', 'seal', 'open'): export('st_w_heart_' + k, w_heart(k), 15, 15)
+    export('st_sp_core', stage2.sp_core(K, F, G), 20, 20)
+    export('st_sp_arm', stage2.sp_arm(K, F, G), 9, 3)
+    export('st_m_body', stage2.m_body(K, F, G), 44, 32)
+    export('st_m_claw', stage2.m_claw(K, F, G), 18, 4)
+    for k in ('closed', 'open'): export('st_m_maw_' + k, stage2.m_maw(K, F, k), 14, 13)
+    SC = ES
+    export('st_lam_head', stage2.lam_head(K, F, G), 12, 13)
+    export('st_lam_seg', stage2.lam_seg(K, F, 4), 10, 8)
+    export('st_lam_seg2', stage2.lam_seg(K, F, 5), 10, 8)
+    export('st_tur_base', stage2.tur_base(K, F, G), 16, 16)
+    export('st_tur_gun', stage2.tur_gun(K, F, G), 7, 7)
+    export('st_mite', stage2.mite(K, F), 8, 8)
+    export('st_leech', stage2.leech(K, F), 8, 12)
+    export('st_node_cyan', node(True), 8.5, 12)
+    export('st_node_amber', node(False), 8.5, 12)
     SC = 1.0
     export('st_bg_cruiser', bg_cruiser(), 27, 58, glow=True)
     export('st_bg_wreck', bg_wreck(), 9, 8, glow=False)

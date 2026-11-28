@@ -8,4 +8,7 @@ const streakMult = () => 1 + Math.min(streak, 30) / 10;
 let shots = [], shards = [], eBullets = [], enemies = [], parts = [], delayed = [];
 const player = { x: 180, y: 560, alive: true, inv: 0, respawn: 0, fireCd: 0, enter: 0, nearD: 99 };
 const chainMult = () => 1 + chain * 0.5;
+// stages: which one is running, which the title will start, the victory roll after a stage boss, and this stage's tally
+let stageN = 1, startStage = 1, victory = null, stageStats = null;
+const STAGE_NAMES = { 1: 'FIRST LIGHT', 2: 'THE HIVE' }, LAST_STAGE = 2;
 

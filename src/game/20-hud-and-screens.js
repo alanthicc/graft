@@ -107,7 +107,7 @@ function drawTitle() {
   steelText('GRAFT', W / 2, 150, 54, '#eef1f5', '#7f8a98', UI.red);
   plate(W / 2 - 84, 160, 168, 6, { c: 2, rivets: false });
   ctx.fillStyle = UI.vein; ctx.fillRect(W / 2 - 78, 162.5, 156, 0.5); uiNode(W / 2, 162.75, 1.6);
-  txt('A VERTICAL SHOOTER  ·  STAGE 1', W / 2, 184, 9, UI.sub, 'center', FM, 500);
+  txt('A VERTICAL SHOOTER  ·  ' + LAST_STAGE + ' STAGES', W / 2, 184, 9, UI.sub, 'center', FM, 500);
   const cx = W / 2, cy = 262 + Math.sin(t * 1.6) * 4;
   drawShip(cx, cy, 1.3);
   drawShellAt(cx, cy, DEMO.map(g => { const a = g.slot * TAU / RING_N[g.ring] + ringRot[g.ring], r = RING_R[g.ring] * 1.3; return Object.assign({ pos: [cx + Math.cos(a) * r, cy + Math.sin(a) * r] }, g); }), 1.3);
@@ -124,14 +124,20 @@ function drawTitle() {
   ];
   plate(26, 334, W - 52, 138, { c: 7, vein: true, node: 40, ph: 0.2 });
   lines.forEach((l, i) => txt(l[0], W / 2, 352 + i * 14.5, 10, l[1], 'center', FM, 500));
-  plate(56, 480, 248, 34, { c: 5 });
+  plate(56, 478, 248, 32, { c: 5 });
   const pl = 0.5 + 0.5 * Math.sin(t * 4);
-  for (let i = 0; i < 2; i++) { chevron(72 - i * 4, 496, -1, i ? UI.vein : UI.red); chevron(288 + i * 4, 496, 1, i ? UI.vein : UI.red); }
-  txt(MODE.name, W / 2, 497, 12, MODE.key === 'arcade' ? UI.amber : UI.seed, 'center', FD, 600);
-  txt(MODE.desc, W / 2, 509, 7, UI.soft, 'center', FM, 500);
-  ctx.globalAlpha = 0.55 + 0.45 * pl; txt(prompt2('TO LAUNCH'), W / 2, 540, 13, UI.amber, 'center', FD, 600); ctx.globalAlpha = 1;
-  txt('HI ' + pad(hiscore, 8) + '  ' + MODE.name, W / 2, 562, 10, UI.sub, 'center');
-  txt(padMode ? (padPS ? 'D-PAD: MODE   SHARE: MUSIC   OPTIONS: PAUSE' : 'D-PAD: MODE   VIEW: MUSIC   MENU: PAUSE') : touchMode ? 'Tap the box to change mode' : 'LEFT/RIGHT: MODE   M: SOUND   N: MUSIC   V: VOICE   P: PAUSE', W / 2, 580, 7, UI.mute, 'center', FM, 500);
+  for (let i = 0; i < 2; i++) { chevron(72 - i * 4, 494, -1, i ? UI.vein : UI.red); chevron(288 + i * 4, 494, 1, i ? UI.vein : UI.red); }
+  txt(MODE.name, W / 2, 494, 12, MODE.key === 'arcade' ? UI.amber : UI.seed, 'center', FD, 600);
+  txt(MODE.desc, W / 2, 505, 7, UI.soft, 'center', FM, 500);
+  // the stage pick, for testing and for jumping back in
+  plate(76, 516, 208, 24, { c: 4 });
+  diamond(90, 528, 2.5, UI.red); diamond(270, 528, 2.5, UI.red);
+  const gr = store('graft.grade.' + MODE.key + '.' + startStage);
+  txt('STAGE ' + startStage + '  ·  ' + STAGE_NAMES[startStage], W / 2, 531, 10, startStage === 1 ? UI.txt : '#ff9cc8', 'center', FD, 600);
+  if (gr) txt(gr, 260, 531, 9, GRADE_COL[gr] || UI.soft, 'right', FD, 600);
+  ctx.globalAlpha = 0.55 + 0.45 * pl; txt(prompt2('TO LAUNCH'), W / 2, 560, 13, UI.amber, 'center', FD, 600); ctx.globalAlpha = 1;
+  txt('HI ' + pad(hiscore, 8) + '  ' + MODE.name, W / 2, 580, 10, UI.sub, 'center');
+  txt(padMode ? (padPS ? 'D-PAD: MODE / STAGE   SHARE: MUSIC   OPTIONS: PAUSE' : 'D-PAD: MODE / STAGE   VIEW: MUSIC   MENU: PAUSE') : touchMode ? 'Tap a box to change mode or stage' : 'LEFT/RIGHT: MODE   UP/DOWN: STAGE   M: SOUND   N: MUSIC   V: VOICE', W / 2, 597, 7, UI.mute, 'center', FM, 500);
 }
 // a centred steel card for the end and pause screens
 function card(y, h) { plate(30, y, W - 60, h, { c: 8, vein: true, node: W / 2 }); }
@@ -145,16 +151,60 @@ function drawOver() {
   drawStats(300, UI.soft);
   if (stateT > 1.2) blinkPrompt(prompt2('TO TRY AGAIN'), 362);
 }
+// the stage results: each line ticks in, then the grade stamps down
+const RES_ROWS = 7, RES_T0 = 1.4, RES_DT = 0.26, RES_STAMP = RES_T0 + RES_ROWS * RES_DT + 0.35, RESULT_READY = RES_STAMP + 0.5;
+const GRADE_COL = { S: '#ffd76a', A: '#b8ffcf', B: '#9fe6ff', C: '#cdd3da', D: '#ff8f9a' };
+function resultRows() {
+  const s = stageStats || { g: 0, chain: 0, lost: 0, rel: 0, pts: [0, 0, 0], score: 0 };
+  return [
+    ['GRAFTED', s.g, '+' + s.pts[0]], ['BEST CHAIN', s.chain, '+' + s.pts[1]], ['SHIPS LOST', s.lost, '+' + s.pts[2]],
+    ['BIGGEST RELEASE', s.rel, ''], ['SHIPS LEFT', lives + ' x 10000', '+' + bonus],
+    ['STAGE SCORE', pad(Math.max(0, score - s.score), 8), ''], ['TOTAL', pad(score, 8), score >= hiscore && score > 0 ? 'BEST' : ''],
+  ];
+}
+function updateResults() {
+  if (state !== 'clear' || !stageStats) return;
+  const n = Math.floor((stateT - RES_T0) / RES_DT) + 1, shown = clamp(n, 0, RES_ROWS);
+  if (shown > (stageStats.shown || 0)) { stageStats.shown = shown; tone(380 + shown * 70, 0.05, 'square', 0.04); }
+  if (stateT >= RES_STAMP && !stageStats.stamped) {
+    stageStats.stamped = true; shake = Math.max(shake, 0.35); flash = Math.max(flash, 0.2); sfx.armor(); sfx.boom(true, W / 2);
+    if (stageStats.grade === 'S' || stageStats.grade === 'A') later(0.25, () => sfx.oneup());
+    say('Grade ' + stageStats.grade + '.', 4);
+  }
+}
 function drawClear() {
-  if (stateT < 1.2) return;
-  dim(clamp(stateT - 1.2, 0, 1) * 0.55);
-  card(200, 214);
-  steelText('SKY HELD', W / 2, 238, 28, '#ffe2a8', '#c8781e');
-  txt('SHIP BONUS ' + lives + ' x 10000 = ' + bonus, W / 2, 266, 10, UI.soft, 'center', FM, 500);
-  drawStats(284, UI.soft);
-  txt('SCORE ' + pad(score, 8) + (score >= hiscore ? '  NEW BEST' : ''), W / 2, 344, 13, UI.txt, 'center');
-  txt('Stage 2 is still growing.', W / 2, 366, 10, UI.sub, 'center', FM, 500);
-  if (stateT > 3) blinkPrompt(prompt2('FOR TITLE'), 394);
+  if (stateT < 1.0) return;
+  dim(clamp(stateT - 1.0, 0, 1) * 0.62);
+  const last = stageN >= LAST_STAGE;
+  card(140, 352);
+  steelText(last ? 'HIVE BROKEN' : 'SKY HELD', W / 2, 178, last ? 24 : 28, '#ffe2a8', '#c8781e');
+  txt('STAGE ' + stageN + '  ·  ' + STAGE_NAMES[stageN] + '  ·  CLEAR', W / 2, 198, 9, UI.sub, 'center', FM, 500);
+  ctx.fillStyle = UI.vein; ctx.fillRect(54, 208, W - 108, 0.5);
+  const rows = resultRows(), shown = clamp(Math.floor((stateT - RES_T0) / RES_DT) + 1, 0, RES_ROWS);
+  for (let i = 0; i < shown; i++) {
+    const y = 226 + i * 19, r = rows[i], big = i === RES_ROWS - 1, a = clamp((stateT - RES_T0 - i * RES_DT) / 0.15, 0, 1);
+    if (i === 5) { ctx.fillStyle = UI.vein; ctx.fillRect(54, y - 11, W - 108, 0.5); }
+    ctx.globalAlpha = a;
+    txt(r[0], 56, y, big ? 11 : 10, big ? UI.txt : UI.soft, 'left', FM, 500);
+    txt(String(r[1]), 252, y, big ? 12 : 10, UI.txt, 'right', FM, 600);
+    if (r[2]) txt(r[2], 304, y, 9, r[2] === 'BEST' ? UI.amber : UI.seed, 'right', FM, 500);
+    ctx.globalAlpha = 1;
+  }
+  if (stateT >= RES_STAMP && stageStats) {
+    // the grade lands like a stamp: big, then settles, with a ring flaring out behind it
+    const g = stageStats.grade, u = clamp((stateT - RES_STAMP) / 0.22, 0, 1), sc = 1 + (1 - u) * 1.6, col = GRADE_COL[g];
+    const gy = 400;
+    const rk = clamp((stateT - RES_STAMP) / 0.6, 0, 1);
+    if (rk < 1) { ctx.globalAlpha = 1 - rk; ctx.strokeStyle = col; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(W / 2, gy - 12, 26 + rk * 60, 0, TAU); ctx.stroke(); ctx.globalAlpha = 1; }
+    txt('GRADE', W / 2 - 54, gy - 10, 9, UI.sub, 'center', FM, 500);
+    ctx.save(); ctx.translate(W / 2, gy - 12); ctx.scale(sc, sc); ctx.globalAlpha = u;
+    steelText(g, 0, 14, 40, '#ffffff', col, UI.red);
+    ctx.restore(); ctx.globalAlpha = 1;
+    txt(stageStats.total + ' / 100', W / 2 + 54, gy - 10, 9, UI.sub, 'center', FM, 500);
+    if (g === 'S') { ctx.globalAlpha = 0.5 + 0.5 * Math.sin(t * 6); txt('FLAWLESS GROWTH', W / 2, gy + 24, 9, col, 'center', FD, 600); ctx.globalAlpha = 1; }
+  }
+  if (stateT > RESULT_READY) blinkPrompt(prompt2(last ? 'FOR TITLE' : 'FOR STAGE ' + (stageN + 1)), 466);
+  if (last && stateT > RESULT_READY) txt('ALL CLEAR  ·  THANK YOU FOR PLAYING', W / 2, 482, 8, UI.amber, 'center', FM, 500);
 }
 function drawStats(y, c) {
   txt('GRAFTED ' + stats.grafts + '   RELEASES ' + stats.releases + '   OVERGROWTHS ' + stats.overgrowths, W / 2, y, 9, c, 'center', FM, 500);
@@ -201,11 +251,13 @@ function render() {
   drawBackground();
   if (state !== 'title') {
     for (const e of enemies) if (e.ground) drawEnemy(e);
-    for (const e of enemies) if (!e.ground) drawEnemy(e);
+    for (const e of enemies) if (!e.ground && !e.onTop) drawEnemy(e);
+    for (const e of enemies) if (e.onTop) drawEnemy(e);
     FL = false;
     drawShots();
     drawPlayer();
     drawParts();
+    drawOvergrowthFx();
     drawEBullets();
     drawCore();
   } else drawParts();

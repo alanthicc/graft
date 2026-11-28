@@ -159,7 +159,7 @@ function drawHusk(e) {
 }
 // the Pollen Gate: a giant iris of two counter-turning petal rings
 function drawGate(e) {
-  if (scaledAt(e.x, e.y, ENEMY_S, () => steelGate(e)) || bioGate(e)) return;
+  if (scaledAt(e.x, e.y, ENEMY_S * BOSS_S, () => steelGate(e)) || bioGate(e)) return;
   ctx.save(); ctx.translate(e.x, e.y);
   if (artOk('gate_blade') && artOk('gate_petal') && artOk('gate_core')) {
     for (let i = 0; i < 9; i++) spr('gate_blade', 0, 0, 1, e.spin + i * TAU / 9, 26);
@@ -190,7 +190,7 @@ function drawGate(e) {
 }
 // the Lattice Warden: a frame of thorned vines around a beating heart
 function drawWarden(e) {
-  if (scaledAt(e.x, e.y, ENEMY_S, () => steelWarden(e)) || bioWarden(e)) return;
+  if (scaledAt(e.x, e.y, ENEMY_S * BOSS_S, () => steelWarden(e)) || bioWarden(e)) return;
   ctx.save(); ctx.translate(e.x, e.y);
   const hot = e.stage === 3, calc = e.invuln;
   for (let k = 0; k < 2; k++) {

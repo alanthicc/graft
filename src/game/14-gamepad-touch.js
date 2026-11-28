@@ -1,6 +1,6 @@
 // ---------- gamepad (PS / Xbox / any standard pad) ----------
 // Left stick or d-pad moves, Cross/Square release (tap) or overgrow (hold), L1/R1/L2/R2 focus, Options pauses, Share toggles music
-let padMode = false, padPS = true, padPrev = [], padPrevAx = 0, padAx = 0, padAy = 0, padFocus = false, padIdx = -1;
+let padMode = false, padPS = true, padPrev = [], padPrevAx = 0, padPrevAy = 0, padAx = 0, padAy = 0, padFocus = false, padIdx = -1;
 // ---------- rumble ----------
 // The pad's two motors: strong is the heavy low motor, weak the fast buzzy one (0..1 each), for ms milliseconds.
 // A new effect replaces the running one, so a small buzz never cuts off a bigger rumble still playing.
@@ -60,7 +60,8 @@ function pollPad() {
   if (down(8)) setMusic(!musicOn);
   if (down(11)) { rumbleOn = !rumbleOn; store('graft.rumble', rumbleOn ? '1' : '0'); showToast(rumbleOn ? 'RUMBLE ON' : 'RUMBLE OFF', '#7fe0b0'); if (rumbleOn) rumble(0.5, 0.5, 160); }
   if (state === 'title' && ((ax < -0.6 && padPrevAx >= -0.6) || (ax > 0.6 && padPrevAx <= 0.6))) toggleMode();
-  padPrev = now; padPrevAx = ax;
+  if (state === 'title' && ((ay < -0.6 && padPrevAy >= -0.6) || (ay > 0.6 && padPrevAy <= 0.6))) toggleStage(ay < 0 ? -1 : 1);
+  padPrev = now; padPrevAx = ax; padPrevAy = ay;
 }
 function prompt2(rest) { return (touchMode && !padMode ? 'TAP ' : padMode ? (padPS ? 'PRESS CROSS ' : 'PRESS A ') : 'PRESS ENTER ') + rest; }
 
@@ -72,7 +73,8 @@ window.addEventListener('pointerdown', (e) => {
   ensureAudio();
   if (state === 'title') {
     const r = viewEl().getBoundingClientRect(), gy = (e.clientY - r.top) / Math.max(1, r.height) * H;
-    if (gy > 470 && gy < 520) { toggleMode(); return; }
+    if (gy > 470 && gy < 512) { toggleMode(); return; }
+    if (gy >= 512 && gy < 546) { toggleStage(1); return; }
   }
   if (state !== 'play') { primaryAction(); return; }
   if (movePtr === null) { movePtr = e.pointerId; lastPX = e.clientX; lastPY = e.clientY; }

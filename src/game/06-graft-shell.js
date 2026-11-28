@@ -97,7 +97,7 @@ function release(all) {
   const pts = Math.round(value * chainMult());
   addScore(pts);
   popup(p.x, p.y - 46, '+' + pts + (N > 1 ? '  x' + relMult.toFixed(1) : ''), '#ffd79a');
-  bestRelease = Math.max(bestRelease, N);
+  bestRelease = Math.max(bestRelease, N); if (stageStats) stageStats.rel = Math.max(stageStats.rel, N);
   if (N >= 6) heatAdd(0.006 + N * 0.0008);
   if (N >= 12) { chain = Math.min(10, chain + 1); bestChain = Math.max(bestChain, chain); popup(p.x, p.y - 60, 'CHAIN ' + chain, '#b8ffcf'); if (!(all && N === 36)) say(chain >= 10 ? 'Max chain!' : 'Chain ' + CHAIN_WORDS[chain] + '.', 2); }
   const R = 40 + 4 * N;
@@ -109,7 +109,7 @@ function release(all) {
     stats.overgrowths++;
     for (const b of eBullets) { b.life = 0; spark(b.x, b.y, 2, '#ffe48a', 60); }
     const ob = 10000 * Math.max(1, chain);
-    addScore(ob); flash = 0.4; hitStop = 0.12; rumble(1, 1, 900);
+    addScore(ob); overgrowthFx(p.x, p.y); rumble(1, 1, 900);
     showBanner('OVERGROWTH', '+' + ob, '#ffb347', 2.2); sfx.overgrowth();
   }
   sfx.release(N);

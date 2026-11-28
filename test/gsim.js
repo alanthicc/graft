@@ -20,7 +20,9 @@ g.render();
 key('Enter', true); key('Enter', false);
 console.log('state after Enter:', g.state);
 const seen = {}; let maxG = 0, releases = 0, holdT = 0, maxEB = 0, maxChain = 0;
-const t0 = Date.now();
+let t0 = Date.now();
+function runBot(label) {
+  t0 = Date.now(); maxG = 0; releases = 0;
 for (let i = 0; i < 60 * 600 && g.state !== 'clear'; i++) {
   g.player.inv = 5;
   // bot: drift toward a point 12px beside the nearest seed coming at us
@@ -42,10 +44,19 @@ for (let i = 0; i < 60 * 600 && g.state !== 'clear'; i++) {
   maxEB = Math.max(maxEB, g.eBullets.length); maxChain = Math.max(maxChain, g.chain);
   if (i % 1800 === 0) console.log('t', (i / 60).toFixed(0), g.state, 'stageT', g.stageT.toFixed(1), 'enemies', g.enemies.length, 'bullets', g.eBullets.length, 'grafts', n, 'chain', g.chain, 'score', g.score, 'heat', (g.heat || 0).toFixed(2), 'lives', g.lives);
 }
-console.log('run1', g.state, 'stageT', g.stageT.toFixed(1), 'score', g.score, 'types', Object.keys(seen).join(','), 'maxGrafts', maxG, 'releases', releases, 'bestRelease', g.bestRelease, 'maxChain', maxChain, 'maxBullets', maxEB, 'ms', Date.now() - t0);
-for (let i = 0; i < 60 * 4; i++) { g.update(1 / 60); g.render(); }
-key('Enter', true); key('Enter', false); console.log('from clear ->', g.state);
-key('Enter', true); key('Enter', false); console.log('title ->', g.state);
+console.log(label, g.state, 'stage', g.stageN, 'stageT', g.stageT.toFixed(1), 'score', g.score, 'types', Object.keys(seen).join(','), 'maxGrafts', maxG, 'releases', releases, 'bestRelease', g.bestRelease, 'maxChain', maxChain, 'maxBullets', maxEB, 'ms', Date.now() - t0);
+}
+runBot('run1');
+for (let i = 0; i < 60 * 6; i++) { g.update(1 / 60); g.render(); }
+console.log('results', JSON.stringify(g.stageStats));
+key('Enter', true); key('Enter', false); console.log('from clear ->', g.state, 'stage', g.stageN);
+runBot('run1b');
+for (let i = 0; i < 60 * 6; i++) { g.update(1 / 60); g.render(); }
+console.log('results', JSON.stringify(g.stageStats));
+key('Enter', true); key('Enter', false); console.log('from final clear ->', g.state);
+key('ArrowDown', true); key('ArrowDown', false); console.log('stage pick ->', g.startStage);
+for (let i = 0; i < 30; i++) { g.update(1 / 60); g.render(); }
+key('Enter', true); key('Enter', false); console.log('title ->', g.state, 'stage', g.stageN);
 // tap release test
 for (let i = 0; i < 600; i++) g.update(1 / 60);
 for (let i = 0; i < 60 * 300 && g.state === 'play'; i++) { g.update(1 / 60); if (i % 5 === 0) g.render(); }

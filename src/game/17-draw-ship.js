@@ -164,13 +164,22 @@ function liveShell() {
   for (const ring of rings) for (const g of ring) if (g) list.push({ ring: g.ring, slot: g.slot, age: g.age, fly: g.fly, fx: g.fx, fy: g.fy, pos: graftPos(g) });
   return list;
 }
+// the victory roll: a barrel roll squashes the ship across its width, a spin turns it about its centre
+function shipHidden() { return victory && victory.t >= V_DIVE && victory.t < V_BURST; }
+function withPose(fn) {
+  const p = player, r = p.roll || 0, s = p.spin || 0;
+  if (!r && !s) return fn();
+  ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(s);
+  const c = Math.cos(r); ctx.scale(Math.sign(c || 1) * Math.max(0.16, Math.abs(c)), 1);
+  ctx.translate(-p.x, -p.y); fn(); ctx.restore();
+}
 function drawPlayer() {
   const p = player;
-  if (!p.alive) return;
+  if (!p.alive || shipHidden()) return;
   if (p.inv > 0 && Math.floor(t * 18) % 2 === 0) ctx.globalAlpha = 0.4;
-  drawShip(p.x, p.y);
+  withPose(() => drawShip(p.x, p.y));
   ctx.globalAlpha = 1;
-  drawShellAt(p.x, p.y, liveShell(), shellK);
+  withPose(() => drawShellAt(p.x, p.y, liveShell(), shellK));
   if (relHeld && !relDone && relHeldT > 0.08 && graftCount()) {
     const k = clamp(relHeldT / 0.4, 0, 1);
     ctx.strokeStyle = '#ffb347'; ctx.lineWidth = 2;
@@ -180,7 +189,8 @@ function drawPlayer() {
     txt('+' + pv.pts + (pv.n >= 12 ? '  CHAIN+' : ''), p.x, p.y - 44 * shellK, 9, pv.n >= 12 ? '#b8ffcf' : '#ffd79a', 'center');
   }
 }
-function drawCore() {
+function drawCore() { if (shipHidden()) return; withPose(drawCoreRaw); }
+function drawCoreRaw() {
   const p = player;
   if (!p.alive || state === 'title') return;
   const glow = clamp(1 - (p.nearD - 6) / 34, 0, 1);

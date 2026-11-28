@@ -6,7 +6,7 @@ function update(dt) {
   stateT += dt;
   for (let i = waves.length - 1; i >= 0; i--) if ((waves[i].t += dt) >= waves[i].life) waves.splice(i, 1);
   // speed: fast cruise, eases off for bosses, surges when the stage is cleared
-  const vT = state === 'clear' ? 520 : state === 'play' ? (bossRef ? 185 : 280) : state === 'paused' ? 0 : 70;
+  const vT = state === 'clear' ? 520 : state === 'play' ? (victory ? 330 : bossRef ? 185 : 280) : state === 'paused' ? 0 : 70;
   scrollV += (vT - scrollV) * Math.min(1, dt * 1.6);
   scroll += scrollV * dt;
   // the sky turns from dawn to the hive's red light as the boss closes in, and back once it is beaten
@@ -15,8 +15,9 @@ function update(dt) {
   if (state === 'play') updateLaunch(dt); else if (state !== 'paused') launch = null;
   if (banner) { banner.t += dt; if (banner.t > banner.dur) banner = null; }
   if (toast) { toast.t += dt; if (toast.t > 2.8) toast = null; }
-  shake = Math.max(0, shake - dt * 1.5); flash = Math.max(0, flash - dt);
+  shake = Math.max(0, shake - dt * 1.5); flash = Math.max(0, flash - dt); updateOvergrowthFx(dt); updateResults();
   if (streakT > 0 && state === 'play') { streakT -= dt; if (streakT <= 0) endStreak(); }
+  if (stageStats && state === 'play') { stageStats.chain = Math.max(stageStats.chain, chain); stageStats.t += dt; }
   for (let i = 0; i < 3; i++) ringRot[i] += RING_SPIN[i] * dt;
   if (state === 'title') { updateParts(dt); return; }
 
@@ -50,7 +51,8 @@ function updatePlayer(dt) {
     touchDX = touchDY = 0; return;
   }
   p.inv = Math.max(0, p.inv - dt); p.fireCd -= dt;
-  if (state === 'clear') { if (stateT > 1.2) p.y -= (60 + stateT * 220) * dt; touchDX = touchDY = 0; return; }
+  if (victory) { updateVictory(p, dt); touchDX = touchDY = 0; return; }
+  if (state === 'clear') { p.roll = 0; p.spin = 0; if (stateT > 1.2) p.y -= (60 + stateT * 220) * dt; touchDX = touchDY = 0; return; }
   if (p.enter > 0) { p.enter -= dt; if (launch && launch.t < 3) launchMove(p, dt); else p.y += (560 - p.y) * Math.min(1, dt * 5); touchDX = touchDY = 0; return; }
   let mx = (keys.right ? 1 : 0) - (keys.left ? 1 : 0), my = (keys.down ? 1 : 0) - (keys.up ? 1 : 0);
   if (mx && my) { mx *= 0.7071; my *= 0.7071; }
@@ -153,8 +155,8 @@ function hitEnemies() {
 }
 function playerHit() {
   const p = player;
-  if (!p.alive || p.inv > 0 || p.enter > 0 || state !== 'play') return;
-  p.alive = false; lives--; p.respawn = 1.6; heatAdd(-0.3);
+  if (!p.alive || p.inv > 0 || p.enter > 0 || state !== 'play' || victory) return;
+  p.alive = false; lives--; p.respawn = 1.6; heatAdd(-0.3); if (stageStats) stageStats.lost++;
   if (chain > 0) { popup(p.x, p.y - 30, 'CHAIN LOST', '#ff8f8f'); say('Chain lost.', 3); }
   chain = 0; relHeld = false; streak = 0; streakT = 0;
   clearShell(true);

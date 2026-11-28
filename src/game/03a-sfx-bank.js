@@ -131,29 +131,26 @@ function renderStrike(seed, sr) {
 // a graft taking hold: a wet meaty thunk, a resonant squelch that opens up, and a hard servo clamp on top
 // a seed latching on: a short suction pull that rises into a two-stage mechanical lock, a light pre-click then a
 // heavy chunk with a low body under it, and a couple of tiny settling ticks as the clamp seats
+// a seed latching into the shell: a crisp digital click, not a thump. A faint pre-tick, then a bit-crushed
+// square-wave click and a higher confirm click a beat later, like a part snapping into a slot. No low body.
 function renderGraft(seed, sr) {
-  const rnd = mulberry(seed), n = Math.floor(0.26 * sr), L = new Float32Array(n), R = new Float32Array(n);
+  const rnd = mulberry(seed), n = Math.floor(0.11 * sr), L = new Float32Array(n), R = new Float32Array(n);
   const wn = new Float32Array(n); for (let i = 0; i < n; i++) wn[i] = rnd() * 2 - 1;
-  const T1 = 0.034 + rnd() * 0.004, T2 = T1 + 0.012 + rnd() * 0.003;
-  const zip = svf(wn, (i) => 700 + 3200 * Math.min(1, i / sr / T1), 5, 1, sr);
-  const tick = svf(wn, () => 3300 + rnd() * 400, 7, 1, sr), chunk = svf(wn, () => 1500 + rnd() * 200, 3, 1, sr);
-  const lowF = 175 + rnd() * 25; let ph = 0, ph2 = 0;
-  const settle = [T2 + 0.03 + rnd() * 0.01, T2 + 0.052 + rnd() * 0.012];
+  const hiss = svf(wn, () => 5200 + rnd() * 600, 6, 1, sr);
+  const T1 = 0.016 + rnd() * 0.003, T2 = T1 + 0.021 + rnd() * 0.004;
+  const f1 = 2100 + rnd() * 250, f2 = f1 * 1.5, hold = Math.max(1, Math.round(sr / 12000));   // crushed to ~12 kHz
+  let held = 0;
   for (let i = 0; i < n; i++) {
     const t = i / sr, u1 = t - T1, u2 = t - T2;
     let v = 0;
-    if (t < T1) v += zip[i] * Math.pow(t / T1, 2) * 0.55;                                   // suction pull
-    if (u1 >= 0) v += tick[i] * Math.exp(-u1 / 0.004) * 1.4 + (u1 < 0.0008 ? wn[i] : 0);    // pre-click
-    if (u2 >= 0) {
-      ph += 2 * Math.PI * lowF * (1 + 0.6 * Math.exp(-u2 / 0.01)) / sr; ph2 += 2 * Math.PI * 68 / sr;
-      v += chunk[i] * Math.exp(-u2 / 0.011) * 2.4 + (u2 < 0.0012 ? wn[i] * 1.6 : 0);         // the lock
-      v += Math.sin(ph) * Math.exp(-u2 / 0.035) * 1.2 + Math.sin(ph2) * Math.exp(-u2 / 0.07) * 0.8; // body and seat
-    }
-    for (const st of settle) { const u = t - st; if (u >= 0 && u < 0.02) v += tick[i] * Math.exp(-u / 0.003) * 0.35; }
-    const o = Math.tanh(v * 1.3);
-    L[i] = o; R[i] = Math.tanh(v * 1.3 * (t < T1 ? 0.85 : 1));
+    if (t < 0.006) v += hiss[i] * Math.exp(-t / 0.0015) * 0.35;                                   // pre-tick
+    if (u1 >= 0) v += Math.sign(Math.sin(2 * Math.PI * f1 * u1)) * Math.exp(-u1 / 0.0055) * 0.9 + (u1 < 0.0004 ? 1.2 : 0);   // the click
+    if (u2 >= 0) v += Math.sign(Math.sin(2 * Math.PI * f2 * u2)) * Math.exp(-u2 / 0.0035) * 0.55 + hiss[i] * Math.exp(-u2 / 0.003) * 0.3;  // confirm
+    if (i % hold === 0) held = Math.round(v * 12) / 12;   // sample-and-hold plus a few bits gone: the digital edge
+    const o = Math.tanh(held * 1.1);
+    L[i] = o; R[i] = i > 12 ? Math.tanh(L[i - 12] * 1.0) : 0;   // a hair of stereo width
   }
-  for (let i = n - Math.floor(0.02 * sr); i < n; i++) { const k = (n - i) / (0.02 * sr); L[i] *= k; R[i] *= k; }
+  for (let i = n - Math.floor(0.01 * sr); i < n; i++) { const k = (n - i) / (0.01 * sr); L[i] *= k; R[i] *= k; }
   return [L, R];
 }
 // a thorn hitting your armour: a hard, dry hit on a steel plate. A sharp noise crack, a crunch of torn metal,

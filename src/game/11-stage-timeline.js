@@ -1,7 +1,7 @@
 // ---------- stage timeline ----------
 // Waves overlap and come quickly, with three short breathers: before the thorns, before the Pollen Gate and
 // before the hive ship descends.
-const TIMELINE = [
+const TL1 = [
   [1.0, () => showBanner('STAGE 1', 'FIRST LIGHT', '#e6f2ea', 2.6)],
   [2.6, () => showToast('BRUSH PAST PINK SEEDS TO GRAFT THEM', '#ff8fbf')],
   [2.8, () => droneWave('left')],
@@ -36,3 +36,4 @@ const TIMELINE = [
   [94, () => { showBanner('WARNING', 'A HIVE SHIP IS DESCENDING', '#ff6b7e', 2.8); sfx.alarm(); }],
   [97, () => startBoss()],
 ];
+let TIMELINE = TL1;

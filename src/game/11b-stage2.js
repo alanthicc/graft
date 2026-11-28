@@ -1,0 +1,272 @@
+// ---------- Stage 2: THE HIVE ----------
+// Deeper in: the sky gives way to the inside of the hive, a cavern of ribs and plates. New things live here:
+// lampreys that lose segments as you shoot them, turrets grown into the hull, mite swarms, and leeches that
+// graft themselves onto other ships, plating them and lending them a gun until you shoot the leech off.
+const HULL_K = 0.45;   // the near hull layer's scroll speed; ground things move with it
+
+// a lamprey: a head trailing ribbed segments along a snaking path. One pool of health; each time it drops
+// past a share, the tail segment bursts off.
+function lamprey(x0, o) {
+  o = o || {};
+  const N = o.n || 6, segHp = 5;
+  return spawn({ type: 'lamprey', x: x0, y: -30, x0, hp: 8 + N * segHp, segHp, nSeg: N, segs: N, score: 900, big: true, trail: [], amp: o.amp ?? 95, freq: o.freq ?? 1.3, vy: o.vy || 78,
+    fireT: 1.2, rodT: 1.6, side: 1, segPos: [], boxes: [[0, 0, 11]],
+    update(e, dt) {
+      e.t += dt; e.y += e.vy * dt; e.x = clamp(e.x0 + Math.sin(e.t * e.freq) * e.amp, 26, W - 26);
+      e.trail.unshift([e.x, e.y]); if (e.trail.length > 240) e.trail.pop();
+      // place segments every SP units back along the trail
+      const SP = 13 * ENEMY_S, pos = []; let acc = 0, need = SP, i = 1;
+      for (; i < e.trail.length && pos.length < e.segs; i++) {
+        const [ax, ay] = e.trail[i - 1], [bx, by] = e.trail[i], d = Math.hypot(bx - ax, by - ay); acc += d;
+        if (acc >= need) { pos.push([bx, by, Math.atan2(ay - by, ax - bx)]); need += SP; }
+      }
+      while (pos.length < e.segs) { const l = pos[pos.length - 1] || [e.x, e.y - 1, Math.PI / 2]; pos.push([l[0], l[1] - SP, Math.PI / 2]); }
+      e.segPos = pos;
+      e.boxes = [[0, 0, 11 * ENEMY_S]].concat(pos.map(p => [p[0] - e.x, p[1] - e.y, 9 * ENEMY_S]));
+      // lose the tail as health drops
+      const want = clamp(Math.ceil((e.hp - 8) / e.segHp), 0, e.nSeg);
+      while (e.segs > want) { const p = pos[e.segs - 1]; if (p) { explode(p[0], p[1], 0.9); shatter({ x: p[0], y: p[1], small: true }); } e.segs--; }
+      e.fireT -= dt; e.rodT -= dt;
+      if (e.y > 20 && e.y < 460) {
+        if (e.fireT <= 0 && e.segs) { e.fireT = 1.15; e.side = -e.side; const p = pos[Math.floor(Math.random() * e.segs)]; eshot(p[0], p[1], p[2] + e.side * Math.PI / 2, 95); eshot(p[0], p[1], p[2] + e.side * Math.PI / 2 + 0.25, 85); }
+        if (e.rodT <= 0) { e.rodT = 2.1; rod(e.x, e.y + 10, aim(e.x, e.y), 3, 130, 190, thornsOn()); }
+      }
+      const tail = pos[e.segs - 1] || [e.x, e.y];
+      if (tail[1] > H + 40 || e.y > H + 260) e.gone = true;
+    }, draw: drawLamprey });
+}
+// a turret grown into the hull: it scrolls with the floor, tracks you, and alternates aimed rods with rings
+function turret(x, o) {
+  o = o || {};
+  return spawn({ type: 'turret', ground: true, armor: true, x, y: -24, hp: 26, score: 1200, gunA: Math.PI / 2, fireT: rand(0.6, 1.4), alt: 0, boxes: [[0, 0, 15]],
+    update(e, dt) {
+      e.t += dt; e.y += scrollV * HULL_K * dt;
+      e.gunA = lerpAng(e.gunA, aim(e.x, e.y), Math.min(1, dt * 2.5));
+      e.fireT -= dt;
+      if (e.y > 24 && e.y < 500 && e.fireT <= 0) {
+        e.fireT = 1.7; e.alt++;
+        const mx = e.x + Math.cos(e.gunA) * 24, my = e.y + Math.sin(e.gunA) * 24;
+        if (e.alt % 3) { rod(mx, my, e.gunA, 3, 120, 175); if (thornsOn() && e.alt % 3 === 2) eshot(mx, my, e.gunA, 215, true); }
+        else ringX(e.x, e.y, 10, 82, rand(0, TAU));
+        e.recoil = 1;
+      }
+      e.recoil = Math.max(0, (e.recoil || 0) - dt * 5);
+      if (e.y > H + 40) e.gone = true;
+    }, draw: drawTurret });
+}
+// mites: tiny, quick, swooping in curves; each spits one seed, so they feed the shell
+function mite(x0, side, o) {
+  o = o || {};
+  return spawn({ type: 'mite', small: true, x: x0, y: -12, x0, side, hp: 1, score: 60, spit: Math.random() < 0.6 ? rand(0.5, 1.4) : -1, boxes: [[0, 0, 7]],
+    update(e, dt) {
+      e.t += dt; const px = e.x, py = e.y;
+      e.y = -12 + (o.vy || 165) * e.t; e.x = e.x0 + e.side * Math.sin(e.t * 2.3) * (o.amp || 110);
+      e.ang = Math.atan2(e.y - py, e.x - px);
+      if (e.spit > 0 && e.t > e.spit) { e.spit = -1; eshot(e.x, e.y, aim(e.x, e.y), 115); }
+      if (e.y > H + 20) e.gone = true;
+    }, draw: drawMite });
+}
+function miteSwarm(side, n) {
+  n = (n || 8) + heatExtra(n || 8);
+  const x0 = side === 'left' ? 70 : side === 'right' ? 290 : 180, s = side === 'right' ? -1 : 1;
+  for (let i = 0; i < n; i++) later(i * 0.12, () => mite(x0, side === 'center' ? (i % 2 ? 1 : -1) : s));
+}
+// a leech: it hunts the nearest ship it can latch onto and grafts itself to its underside. While it holds on,
+// the host is plated (armoured) and the leech shoots for it. Kill the leech and the host is bare again.
+function leechHost(e) {
+  let best = null, bd = 1e9;
+  for (const o of enemies) {
+    if (o === e || o.dead || o.gone || o.boss || o.part || o.type === 'leech' || o.type === 'mite' || o.leech || o.type === 'bloom') continue;
+    if (o.y < 20 || o.y > 430) continue;
+    const d = (o.x - e.x) ** 2 + (o.y - e.y) ** 2; if (d < bd) { bd = d; best = o; }
+  }
+  return best;
+}
+function leech(x, o) {
+  o = o || {};
+  return spawn({ type: 'leech', small: true, x, y: -16, hp: 7, score: 700, host: null, mode: 'seek', fireT: 1.2, ang: Math.PI / 2, boxes: [[0, 0, 9]],
+    update(e, dt) {
+      e.t += dt;
+      if (e.mode === 'seek') {
+        const h = leechHost(e);
+        if (h) {
+          const r = (h.boxes && h.boxes[0] ? h.boxes[0][2] : 14), tx = h.x, ty = h.y + r + 6, dx = tx - e.x, dy = ty - e.y, d = Math.hypot(dx, dy) || 1;
+          const sp = Math.min(d / dt, 175); e.x += dx / d * sp * dt; e.y += dy / d * sp * dt; e.ang = Math.atan2(dy, dx);
+          if (d < 6) {
+            // latch: the host gets plating and an extra gun, and the leech moves to the front of the queue so shots meet it first
+            e.mode = 'latched'; e.host = h; h.leech = e; h.armorWas = !!h.armor; h.armor = true; h.hp += 6;
+            const i = enemies.indexOf(e); if (i > 0) { enemies.splice(i, 1); enemies.unshift(e); }
+            e.onTop = true; sfx.graft(); spark(e.x, e.y - 6, 8, '#ff5a6e', 90); popup(h.x, h.y - 20, 'GRAFTED', '#ff8f9a');
+          }
+        } else { e.y += 70 * dt; e.x += Math.sin(e.t * 3) * 30 * dt; e.ang = Math.PI / 2; }
+      } else {
+        const h = e.host;
+        if (!h || h.dead || h.gone) { e.mode = 'seek'; e.host = null; e.onTop = false; }
+        else {
+          const r = (h.boxes && h.boxes[0] ? h.boxes[0][2] : 14);
+          e.x = h.x + Math.sin(e.t * 3) * 2; e.y = h.y + r + 6; e.ang = -Math.PI / 2;
+          e.fireT -= dt;
+          if (e.fireT <= 0 && e.y > 20 && e.y < 470) { e.fireT = 1.35; const c = aim(e.x, e.y); eshot(e.x, e.y + 6, c, 190, thornsOn()); eshot(e.x, e.y + 6, c - 0.3, 120); eshot(e.x, e.y + 6, c + 0.3, 120); }
+        }
+      }
+      if (e.y > H + 30) e.gone = true;
+    },
+    onDeath(e) {
+      const h = e.host;
+      if (h && !h.dead) { h.armor = h.armorWas; h.leech = null; popup(h.x, h.y - 20, 'UNGRAFTED', '#b8ffcf'); spark(h.x, h.y, 10, '#b8ffcf', 120); }
+    },
+    draw: drawLeech });
+}
+
+// ---------- the Spindle: Stage 2's mid-boss ----------
+// A plated core turning three gun arms. Arm tips throw sprinkler spirals; the core answers with bursts that
+// stop and turn on you, and curtains with one gap.
+const SPINDLE_ARM = 42;
+function spindleTip(e, i) { const r = e.spin + i * TAU / 3, k = ENEMY_S * BOSS_S; return [e.x - Math.sin(r) * SPINDLE_ARM * k, e.y + Math.cos(r) * SPINDLE_ARM * k, r + Math.PI / 2]; }
+function startSpindle() {
+  holdTimeline = true;
+  showBanner('WARNING', 'THE SPINDLE IS TURNING', '#ff6b7e', 2.4); sfx.alarm();
+  later(2.2, () => {
+    bossRef = spawn({ type: 'spindle', name: 'SPINDLE', x: 180, y: -70, hp: 280, armor: true, boss: true, big: true, score: 9000, phase: 'enter', pat: 0, patT: 0, shotT: 0, t2: 0, spin: 0, spinV: 0.8, life: 0, childMax: 0,
+      boxes: [[0, 0, 20]],
+      update(e, dt) {
+        e.t += dt; e.spin += dt * e.spinV;
+        if (e.phase === 'enter') { e.y += (130 - e.y) * Math.min(1, dt * 1.5); if (e.y > 122) { e.phase = 'fight'; e.patT = 0; } return; }
+        if (e.phase === 'leave') { e.y -= 70 * dt; e.spinV += dt; if (e.y < -100) { e.gone = true; bossRef = null; holdTimeline = false; showToast('THE SPINDLE WITHDREW', '#7f9c94'); } return; }
+        e.life += dt; e.patT += dt; e.shotT -= dt; e.t2 -= dt;
+        e.x = 180 + Math.sin(e.life * 0.4) * 60; e.y = 130 + Math.sin(e.life * 0.9) * 10;
+        if (e.pat === 0) {
+          e.spinV = 1.1;
+          if (e.shotT <= 0) { e.shotT = 0.12; for (let i = 0; i < 3; i++) { const [x, y, a] = spindleTip(e, i); eshotX(x, y, a, 92, { av: 0.25, avT: 2 }); } }
+          if (e.t2 <= 0) { e.t2 = 1.6; rodFan(e.x, e.y + 16, aim(e.x, e.y), 3, 0.28, 3, 120, 170); }
+        } else if (e.pat === 1) {
+          e.spinV = -0.6;
+          if (e.shotT <= 0) { e.shotT = 1.1; stopAim(e.x, e.y, 16, 120, rand(0, TAU), 0.8, 130); }
+          if (e.t2 <= 0) { e.t2 = 0.7; for (let i = 0; i < 3; i++) { const [x, y] = spindleTip(e, i); eshot(x, y, aim(x, y), 170, thornsOn() && i === 0); } }
+        } else {
+          e.spinV = 1.8;
+          if (e.shotT <= 0) { e.shotT = 1.6; gapWall(e.y + 30, 64, 50); }
+          if (e.t2 <= 0) { e.t2 = 0.2; for (let i = 0; i < 3; i++) { const [x, y, a] = spindleTip(e, i); eshotX(x, y, a, 70); } }
+        }
+        if (e.patT > 5) { e.pat = (e.pat + 1) % 3; e.patT = 0; e.shotT = 0.5; e.t2 = 0.6; }
+        if (e.life > 50) e.phase = 'leave';
+      },
+      onDeath(e) {
+        for (let i = 0; i < 3; i++) { const [x, y] = spindleTip(e, i); later(i * 0.12, () => explode(x, y, 1.5)); }
+        bigBlast(e.x, e.y, 26, 7); cancelBullets(); bossRef = null; later(1.5, () => { holdTimeline = false; showBanner('SPINDLE DOWN', '', '#ffb347', 2); });
+      },
+      draw: drawSpindle });
+  });
+}
+
+// ---------- the Hive Matriarch: Stage 2's boss ----------
+// Phase 1: two great claws guard her and must be broken; her body is plated shut. Phase 2: the maw opens and
+// she sprays spirals, weaving streams and mites. Phase 3: rage, dense counter-turning lattices and thorn fans.
+const M_SHOULDER = [34, 10], M_CLAW_LEN = 50;
+function clawPose(c) {
+  const m = c.parent, k = ENEMY_S * BOSS_S, sx = m.x + c.side * M_SHOULDER[0] * k, sy = m.y + M_SHOULDER[1] * k;
+  const a = c.side * (0.35 + 0.28 * Math.sin(m.t * 1.3 + (c.side > 0 ? 0 : 1.6))) + (c.snap || 0) * c.side;
+  return { sx, sy, a, tx: sx - Math.sin(a) * M_CLAW_LEN * k, ty: sy + Math.cos(a) * M_CLAW_LEN * k };
+}
+function startMatriarch() {
+  holdTimeline = true;
+  const m = spawn({ type: 'matriarch', name: 'HIVE MATRIARCH', x: 180, y: -110, hp: 240, boss: true, big: true, score: 40000, phase: 'enter', stage: 1, shotT: 1, t2: 0, t3: 0, spin: 0, maw: 0, childMax: 0,
+    boxes: [[0, -4, 30], [0, 16, 14]],
+    update(e, dt) {
+      e.t += dt; e.spin += dt * (e.stage === 3 ? 1.5 : 0.8);
+      e.maw += ((e.stage >= 2 ? 1 : 0) - e.maw) * Math.min(1, dt * 3);
+      if (e.phase === 'enter') {
+        e.y += (135 - e.y) * Math.min(1, dt * 1.1);
+        if (e.y > 127) {
+          e.phase = 'fight'; e.t = 0; e.invuln = true; e.hp = 0; e.maxhp = 0; e.childMax = 2 * 95;
+          for (const side of [-1, 1]) spawn({ type: 'claw', part: true, parent: e, side, x: e.x, y: e.y, hp: 95, score: 4000, fireT: 1 + (side > 0 ? 0.6 : 0), alt: 0, boxes: [[0, 0, 13]],
+            update(c, dt) {
+              c.t += dt; const P = clawPose(c);
+              c.x = (P.sx + P.tx) / 2; c.y = (P.sy + P.ty) / 2; c.boxes = [[P.tx - c.x, P.ty - c.y, 13 * ENEMY_S], [0, 0, 11 * ENEMY_S]];
+              c.snap = Math.max(0, (c.snap || 0) - dt * 2.5);
+              c.fireT -= dt;
+              if (c.fireT <= 0) {
+                c.fireT = 1.5; c.alt++; c.snap = 0.35;
+                if (c.alt % 2) rodFan(P.tx, P.ty, aim(P.tx, P.ty), 3, 0.24, 3, 110, 160);
+                else { petals(P.tx, P.ty, 8, 80, rand(0, TAU)); if (thornsOn()) eshot(P.tx, P.ty, aim(P.tx, P.ty), 205, true); }
+              }
+            },
+            onDeath(c) {
+              const P = clawPose(c); explode(P.tx, P.ty, 1.8); explode(P.sx, P.sy, 1.2);
+              const mm = c.parent;
+              if (!enemies.some(o => o.parent === mm && !o.dead && o !== c)) {
+                mm.invuln = false; mm.stage = 2; mm.childMax = 0; mm.hp = mm.maxhp = 230; mm.shotT = 1; mm.t2 = 1.8; mm.t3 = 3;
+                cancelBullets(); showBanner('MAW OPEN', 'STRIKE THE OPEN MAW', '#ff6b7e', 2.2);
+              } else showToast('CLAWS DOWN: ONE LEFT', '#ffb347');
+            },
+            draw: drawClawPart });
+        }
+        return;
+      }
+      e.x = 180 + Math.sin(e.t * 0.4) * (e.stage === 1 ? 40 : 60);
+      e.y = 135 + Math.sin(e.t * 0.65) * 14;
+      e.shotT -= dt; e.t2 -= dt; e.t3 -= dt;
+      const k = ENEMY_S * BOSS_S, mx = e.x, my = e.y + 19 * k;
+      if (e.stage === 1) {
+        if (e.shotT <= 0) { e.shotT = 1.4; ringX(e.x, e.y, 14, 72, e.spin); }
+      } else if (e.stage === 2) {
+        if (e.shotT <= 0) { e.shotT = 0.1; for (let i = 0; i < 2; i++) eshotX(mx, my, e.spin * 2.4 + i * Math.PI, 88, { av: 0.3, avT: 2.4 }); }
+        if (e.t2 <= 0) { e.t2 = 3.2; gapWall(e.y + 40, 60, 52); }
+        if (e.t3 <= 0) { e.t3 = 4.5; for (let i = 0; i < 4; i++) later(i * 0.15, () => mite(e.x + (i % 2 ? 40 : -40), i % 2 ? 1 : -1, { vy: 140, amp: 90 })); for (const s of [-1, 1]) for (let i = 0; i < 6; i++) later(i * 0.1, () => weave(e.x + s * 30, my, Math.PI / 2 - s * 0.3, 100, 2.4, 4)); }
+      } else {
+        if (e.shotT <= 0) { e.shotT = 0.95; lattice(mx, my, 12, 115, rand(0, TAU), 0.9, true); lattice(mx, my, 12, 95, rand(0, TAU), -0.7); }
+        if (e.t2 <= 0) { e.t2 = 2; const c = aim(mx, my); for (let i = -3; i <= 3; i++) eshot(mx, my, c + i * 0.14, 200, true); }
+        if (e.t3 <= 0) { e.t3 = 0.09; eshotX(mx, my, -e.spin * 3, 105, { av: -0.3, avT: 2 }); }
+      }
+    },
+    onZero(e) {
+      if (e.stage !== 2) return false;
+      e.stage = 3; e.hp = e.maxhp = 210; e.shotT = 0.8; e.t2 = 1.2; e.t3 = 1;
+      cancelBullets(); explode(e.x, e.y + 20, 1.6); shake = Math.max(shake, 0.4);
+      showBanner('RAGE', 'SHE WILL NOT DIE QUIETLY', '#ff6b7e', 2.2);
+      return true;
+    },
+    onDeath(e) {
+      for (const o of enemies) if (o !== e && !o.dead) { o.dead = true; explode(o.x, o.y, o.big ? 1.4 : 0.8); }
+      bigBlast(e.x, e.y, 40, 14); cancelBullets(); bossRef = null;
+      startVictory(e);
+    },
+    draw: drawMatriarch });
+  bossRef = m;
+}
+
+// ---------- Stage 2 timeline ----------
+const TL2 = [
+  [1.0, () => showBanner('STAGE 2', 'THE HIVE', '#ff9cc8', 2.6)],
+  [2.6, () => miteSwarm('left', 8)],
+  [4.0, () => miteSwarm('right', 8)],
+  [5.6, () => { turret(80); turret(280); }],
+  [7.5, () => { lamprey(120); droneWave('right', 4); }],
+  [10.5, () => { miteSwarm('center', 10); bloom(90); bloom(270); }],
+  [13, () => { showBanner('LEECHES', 'THEY GRAFT ONTO SHIPS. SHOOT THEM OFF', '#ff5a6e', 2.6); sower(180, { ty: 120 }); }],
+  [14.5, () => { leech(60); leech(300); }],
+  [17.5, () => { turret(130); turret(230); miteSwarm('left', 6); }],
+  [20, () => { lamprey(240, { amp: 80 }); needler(80); needler(280, 0.3); }],
+  [23.5, () => { husk(90); husk(270); leech(180); }],
+  [27, () => { miteSwarm('right', 8); droneWave('left', 5); }],
+  [29.5, () => { lamprey(100, { n: 7 }); lamprey(260, { n: 7, amp: -95 }); }],
+  [33.5, () => { sower(100); sower(260); leech(40); leech(320); }],
+  [37, () => { turret(60); turret(180); turret(300); bloomLine(4); }],
+  [40.5, () => { needlerSquad(5); miteSwarm('center', 8); }],
+  [44, () => { husk(180); leech(80); leech(280); droneWave('right', 5); }],
+  [48, () => { miteSwarm('left', 8); miteSwarm('right', 8); }],
+  [52, () => startSpindle()],
+  [54, () => { turret(90); turret(270); }],
+  [57, () => { lamprey(180, { n: 8, amp: 110 }); leech(60); }],
+  [60.5, () => { sower(90); sower(270); leech(180); leech(300); }],
+  [64, () => { miteSwarm('center', 12); needlerSquad(4); }],
+  [67.5, () => { husk(80); husk(280); turret(180); leech(140); leech(220); }],
+  [71, () => { lamprey(90, { n: 7 }); lamprey(270, { n: 7, amp: -95 }); droneWave('center', 5); }],
+  [75, () => { turret(60); turret(300); miteSwarm('left', 8); bloomLine(4); }],
+  [78.5, () => { sower(180, { ty: 110 }); leech(50); leech(310); needler(120, 0.6); needler(240, 0.9); }],
+  [82.5, () => { miteSwarm('right', 10); lamprey(200, { n: 8 }); }],
+  [86, () => { husk(120); husk(240); leech(60); leech(180); leech(300); }],
+  [90, () => { needlerSquad(5); miteSwarm('center', 8); }],
+  [95, () => { showBanner('WARNING', 'THE MATRIARCH STIRS', '#ff6b7e', 2.8); sfx.alarm(); }],
+  [98, () => startMatriarch()],
+];

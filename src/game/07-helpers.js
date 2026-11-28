@@ -6,7 +6,7 @@ function addScore(n) {
 function showBanner(text, sub, color, dur) { voiceFor(text); banner = { text, sub: sub || '', t: 0, dur: dur || 2.6, color: color || '#e6f2ea' }; }
 function showToast(text, color) { voiceFor(text); toast = { text, t: 0, color: color || '#ffd79a' }; }
 function later(s, fn) { delayed.push({ t: s, fn }); }
-function spawn(e) { if (e.boxes) e.boxes = e.boxes.map(b => [b[0] * ENEMY_S, b[1] * ENEMY_S, b[2] * ENEMY_S]); e.t = e.t || 0; e.flashT = 0; e.dead = false; e.gone = false; e.maxhp = e.maxhp || e.hp; enemies.push(e); return e; }
+function spawn(e) { if (e.boxes) { const k = ENEMY_S * (e.boss ? BOSS_S : 1); e.boxes = e.boxes.map(b => [b[0] * k, b[1] * k, b[2] * k]); } e.t = e.t || 0; e.flashT = 0; e.dead = false; e.gone = false; e.maxhp = e.maxhp || e.hp; enemies.push(e); return e; }
 function eshot(x, y, a, spd, thorn, r) {
   spd *= MODE.bspd * heatSpd();
   if (Math.random() < 0.25) parts.push({ x, y, vx: 0, vy: 0, life: 0.12, max: 0.12, size: thorn ? 7 : 5, kind: 'muzzle', color: thorn ? '#ff5d6c' : '#ff9cc8' });

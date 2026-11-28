@@ -80,15 +80,14 @@ const sfx = {
   graft(n, x) {
     if (!gate('graft', 30)) return;
     const idx = Math.max(0, n - 1), m = 66 + PENT[idx % 5] + 12 * (Math.floor(idx / 5) % 3), f = midi(m);
-    if (!bank('graft', 0.62, { pan: panX(x), vary: 0.05, verb: 0.06 })) {
-      sn(0.035, 0.05, 'bandpass', 700, 3800, { q: 5 });                          // suction pull
-      sn(0.008, 0.12, 'bandpass', 3400, 0, { q: 7, delay: 0.035 });              // pre-click
-      sn(0.02, 0.25, 'bandpass', 1600, 0, { q: 3, delay: 0.048 });               // the lock
-      sv('sine', 280, 170, 0.05, 0.16, { delay: 0.048 });
+    if (!bank('graft', 0.5, { pan: panX(x), vary: 0.05, verb: 0.06 })) {
+      sv('square', 2200, 2200, 0.008, 0.07, { delay: 0.018 });                   // the click
+      sv('square', 3300, 3300, 0.005, 0.04, { delay: 0.04 });                    // confirm
+      sn(0.004, 0.06, 'highpass', 5000, 0, { q: 1 });                            // pre-tick
     }
     // the climbing note, landing with the lock: a short bright pluck so a run of grafts still plays a scale
-    sv('triangle', f, f, 0.16, 0.05, { verb: 0.35, delay: 0.048 });
-    sv('sine', f * 2.01, f * 2, 0.1, 0.018, { verb: 0.3, delay: 0.048 });
+    sv('square', f * 2, f * 2, 0.06, 0.022, { lp: 5000, verb: 0.25, delay: 0.04 });
+    sv('sine', f * 4.01, f * 4, 0.05, 0.012, { verb: 0.2, delay: 0.04 });
   },
   // the whole shell is grafted: a ~1.7 s signature. A rising bio-mechanical swell, a two-stage metal lock,
   // a heartbeat, then a shimmering chord over a sub drop.

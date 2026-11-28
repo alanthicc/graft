@@ -146,7 +146,8 @@ def wisps(name, seed, count, Lr, Wr, tones, amax, ang):
             w = wmax * np.sin(np.pi * u) ** 0.5 + PXS * 0.5
             prof = np.where(inside, np.exp(-(across / w) ** 2) * np.sin(np.pi * u) ** 1.6 * amp, 0)
             np.add.at(D, (Y % H, X % W), prof)
-    comb = wnoise(rng, 2, 60, 3, 0.6)                                 # lengthwise striations (they run across)
+    vert = abs(np.sin(np.radians(ang))) > 0.7
+    comb = wnoise(rng, 60, 3, 3, 0.6) if vert else wnoise(rng, 2, 60, 3, 0.6)   # lengthwise striations
     fray = wnoise(rng, 8, 14, 3, 0.5)
     D = D * (0.25 + 1.1 * comb ** 1.3) * (0.6 + 0.6 * fray)
     al = np.clip((D - 0.1) / 0.75, 0, 1)
@@ -161,13 +162,14 @@ def wisps(name, seed, count, Lr, Wr, tones, amax, ang):
     q = Image.fromarray((np.clip(img, 0, 1) * 255 + 0.5).astype(np.uint8), 'RGBA')
     q.quantize(colors=64, method=Image.Quantize.FASTOCTREE, dither=Image.Dither.NONE).save(os.path.join(OUT, name + '.png'), optimize=True)
 
-def main(style='wisps'):
+def main(style='wisps'):   # wisps run at the angle given: near-vertical since v23
     if style == 'puffs':
         layer('sky_far', 11, (4, 7), (26, 40), 0.75, ('162c52', '1d3a68', '27507f', '33639a', '4675ab'), '081428', '5a88bd')
         layer('sky_near', 23, (2, 5), (44, 66), 0.72, ('3a5f96', '5a83bb', '82a9d8', 'b2d2f0', 'e4f2fd'), '0a1830', 'ffffff')
     else:
-        wisps('sky_far', 5, 22, (140, 280), (3, 7), ('172f57', '1e3c69', '27497a', '33598c'), 0.8, -14)
-        wisps('sky_near', 9, 10, (220, 420), (5, 12), ('25466f', '305a88', '3d6a9c', '4e7cae'), 0.62, -18)
+        # v23: the clouds tower and stream down the screen, like the ship is diving through a battle's smoke
+        wisps('sky_far', 5, 26, (220, 420), (4, 9), ('172f57', '1e3c69', '27497a', '33598c'), 0.8, 86)
+        wisps('sky_near', 9, 12, (360, 620), (7, 15), ('25466f', '305a88', '3d6a9c', '4e7cae'), 0.62, 94)
     print('clouds:', style)
 
 if __name__ == '__main__':

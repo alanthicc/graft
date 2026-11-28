@@ -7,7 +7,7 @@ function relPress() { if (relHeld) return; relHeld = true; relHeldT = 0; relDone
 function relUp() { if (relHeld && !relDone) release(false); relHeld = false; }
 window.addEventListener('keydown', (e) => {
   const act = KEYMAP[e.code];
-  if (act) { e.preventDefault(); keys[act] = true; if (act === 'release' && !e.repeat && state === 'play') relPress(); if (state === 'title' && !e.repeat && (act === 'left' || act === 'right')) toggleMode(); }
+  if (act) { e.preventDefault(); keys[act] = true; if (act === 'release' && !e.repeat && state === 'play') relPress(); if (state === 'title' && !e.repeat && (act === 'left' || act === 'right')) toggleMode(); if (state === 'title' && !e.repeat && (act === 'up' || act === 'down')) toggleStage(act === 'up' ? -1 : 1); }
   if (e.code === 'Enter' || e.code === 'NumpadEnter' || ((e.code === 'Space' || e.code === 'KeyZ') && state !== 'play')) { e.preventDefault(); if (!e.repeat) primaryAction(); }
   else if (e.code === 'Space') e.preventDefault();
   else if (e.code === 'KeyP' || e.code === 'Escape') togglePause();

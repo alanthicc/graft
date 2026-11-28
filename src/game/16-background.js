@@ -11,7 +11,7 @@ const skyGL = () => !!(GL && GL.live && GL.sky);
 const RUSH = Array.from({ length: 24 }, () => ({ x: rand(10, W - 10), y: rand(0, H), k: rand(1.6, 2.8) }));
 const RAIN = Array.from({ length: 28 }, () => ({ x: rand(-60, W), y: rand(0, H), k: rand(1.3, 2.1), len: rand(18, 46) }));
 const HIVES = [{ x: 70, y: 0, s: 1.0 }, { x: 290, y: 700, s: 1.35 }, { x: 160, y: 1300, s: 0.8 }];
-const WRECKS = [{ x: 250, y: 200, k: 0.62, dx: -9 }, { x: 60, y: 900, k: 0.55, dx: 12 }];
+const WRECKS = [{ x: 250, y: 200, k: 0.62, dx: -18, s: 1.9 }, { x: 60, y: 900, k: 0.55, dx: 24, s: 1.5 }, { x: 300, y: 1250, k: 0.7, dx: -30, s: 2.4 }, { x: 140, y: 560, k: 0.48, dx: 14, s: 1.2 }];
 const LO = Array.from({ length: 16 }, (_, i) => ({ x: rand(-40, W + 40), y: i * 76 + rand(0, 40), s: rand(1.1, 1.8), v: i % 6 }));
 const HI = Array.from({ length: 9 }, (_, i) => ({ x: rand(-30, W + 30), y: i * 150 + rand(0, 60), s: rand(0.9, 1.4), v: (i + 3) % 6 }));
 let cloudSprites = null;
@@ -130,33 +130,84 @@ function drawHive(x, y, s, a) {
 }
 // a burning ship falling behind, its smoke streaming back up the screen
 function drawWreck(w) {
-  const span = 1500, y = ((w.y + scroll * w.k) % span + span) % span - 200, x = w.x + (y / H) * w.dx;
-  if (y < -60 || y > H + 220) return;
-  if (PIX) {
-    ctx.fillStyle = '#34323a';
-    for (let i = 12; i >= 1; i--) { ctx.globalAlpha = 0.3 * (1 - i / 13); pxDisc(x - (w.dx * i) / 12 + Math.sin(t * 1.3 + i) * 2, y - i * 13, 3 + i * 1.6); }
-    ctx.globalAlpha = 1;
-    const f = 0.7 + 0.3 * Math.sin(t * 23 + w.x);
-    pxGlow(x, y, 10 * f, 'rgba(255,120,40,0.75)'); pxGlow(x, y, 4 * f, 'rgba(255,230,170,0.9)');
-    if (artOk('st_bg_wreck')) { spr('st_bg_wreck', x, y, 0.75, t * 0.6 + w.x); pxGlow(x, y, 5 * f, 'rgba(255,150,60,0.6)'); return; }
-    ctx.fillStyle = '#15171c'; ctx.fillRect(Math.round(x * 2) / 2 - 4, Math.round(y * 2) / 2 - 2, 8, 2); ctx.fillRect(Math.round(x * 2) / 2 - 2.5, Math.round(y * 2) / 2, 5, 2); ctx.fillRect(Math.round(x * 2) / 2 - 1, Math.round(y * 2) / 2 + 2, 2, 3);
-    return;
+  const span = 1600, ws = w.s || 1, y = ((w.y + scroll * w.k) % span + span) % span - 260, x = w.x + (y / H) * w.dx;
+  if (y < -80 || y > H + 300) return;
+  const f = 0.7 + 0.3 * Math.sin(t * 23 + w.x), N = 18;
+  // a thick smoke trail climbing behind it, oily black near the fire and greyer and wider as it rises
+  for (let i = N; i >= 1; i--) {
+    const k = i / N, px = x - (w.dx * i) / N * 1.4 + Math.sin(t * 1.1 + i * 0.7 + w.x) * 3 * k * ws, py = y - i * 11 * ws, r = (3 + i * 1.5) * ws;
+    ctx.globalAlpha = 0.42 * (1 - k * 0.9); ctx.fillStyle = i < 4 ? '#1c1a20' : i < 10 ? '#2c2a32' : '#3e3c46';
+    if (PIX) pxDisc(px, py, r); else { ctx.beginPath(); ctx.arc(px, py, r, 0, TAU); ctx.fill(); }
   }
-  for (let i = 12; i >= 1; i--) {
-    const r = 3 + i * 1.6, a = 0.24 * (1 - i / 13);
-    ctx.fillStyle = 'rgba(52,50,58,' + a.toFixed(3) + ')';
-    ctx.beginPath(); ctx.arc(x - (w.dx * i) / 12 + Math.sin(t * 1.3 + i) * 2, y - i * 13, r, 0, TAU); ctx.fill();
-  }
+  // flames licking back along the trail
   ctx.globalCompositeOperation = 'lighter';
-  const f = 0.7 + 0.3 * Math.sin(t * 23 + w.x);
-  const rg = ctx.createRadialGradient(x, y, 0, x, y, 9 * f);
-  rg.addColorStop(0, 'rgba(255,230,170,0.9)'); rg.addColorStop(0.4, 'rgba(255,120,40,0.55)'); rg.addColorStop(1, 'rgba(255,60,20,0)');
-  ctx.fillStyle = rg; ctx.fillRect(x - 10, y - 10, 20, 20);
-  ctx.globalCompositeOperation = 'source-over';
-  if (spr('st_bg_wreck', x, y, 0.75, t * 0.6 + w.x)) return;
-  ctx.fillStyle = '#15171c'; ctx.beginPath(); ctx.moveTo(x, y + 6); ctx.lineTo(x + 5, y - 2); ctx.lineTo(x - 5, y - 2); ctx.fill();
+  for (let i = 0; i < 4; i++) {
+    const px = x - w.dx * i / N * 1.4 + Math.sin(t * 17 + i * 2 + w.x) * 1.5, py = y - i * 6 * ws, r = (6 - i * 1.2) * ws * f;
+    ctx.globalAlpha = 0.7 - i * 0.15; ctx.fillStyle = i ? '#ff7a2a' : '#ffd27a';
+    if (PIX) pxDisc(px, py, r); else { ctx.beginPath(); ctx.arc(px, py, r, 0, TAU); ctx.fill(); }
+  }
+  ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+  if (PIX) { pxGlow(x, y, 16 * f * ws, 'rgba(255,120,40,0.7)'); pxGlow(x, y, 6 * f * ws, 'rgba(255,230,170,0.9)'); }
+  // embers shed off the hull
+  ctx.fillStyle = '#ffb35a';
+  for (let i = 0; i < 5; i++) { const ph = (t * 0.9 + i * 0.21 + w.x) % 1, ex = x + Math.sin(i * 9.1 + w.x) * 14 * ph * ws, ey = y - ph * 40 * ws; ctx.globalAlpha = 1 - ph; ctx.fillRect(Math.round(ex * PXS) / PXS, Math.round(ey * PXS) / PXS, 1, 1); }
+  ctx.globalAlpha = 1;
+  if (spr('st_bg_wreck', x, y, 0.75 * ws, t * 0.6 + w.x)) { if (PIX) pxGlow(x, y, 5 * f * ws, 'rgba(255,150,60,0.6)'); return; }
+  ctx.fillStyle = '#15171c'; ctx.fillRect(x - 4 * ws, y - 2 * ws, 8 * ws, 2 * ws); ctx.fillRect(x - 2.5 * ws, y, 5 * ws, 2 * ws);
+}
+// ground blasts on the sea far below. Each slot of time may hold a blast at a fixed spot; it flashes, throws a
+// fireball and a ring, then a dark column of smoke rises and drifts as the sea scrolls by.
+const GB_SLOT = 0.42, GB_LIFE = 2.6;
+function drawGroundBlasts() {
+  const now = Math.floor(t / GB_SLOT), sea = 0.16 * (scrollV || 0);
+  for (let sI = now - Math.ceil(GB_LIFE / GB_SLOT); sI <= now; sI++) {
+    if (hash(sI * 7 + 3) < 0.45) continue;
+    const age = t - sI * GB_SLOT; if (age < 0 || age > GB_LIFE) continue;
+    const big = hash(sI * 29 + 5) > 0.7, S = (big ? 1.7 : 1) * (0.8 + hash(sI * 31) * 0.5);
+    const x = 16 + hash(sI * 13 + 1) * (W - 32), y = hash(sI * 17 + 2) * (H - 40) + age * sea;
+    const u = age / GB_LIFE;
+    // smoke column, under the fire
+    if (age > 0.15) {
+      for (let i = 0; i < 6; i++) {
+        const k = i / 6, rise = (age - 0.15) * (18 + i * 6) * S, px = x + Math.sin(i * 1.7 + sI) * 4 * S + rise * 0.15, py = y - rise, r = (4 + i * 1.2 + age * 3) * S;
+        ctx.globalAlpha = Math.max(0, 0.38 * (1 - u) * (1 - k * 0.5)); ctx.fillStyle = i < 2 ? '#2a1e1e' : '#3c3640';
+        if (PIX) pxDisc(px, py, r); else { ctx.beginPath(); ctx.arc(px, py, r, 0, TAU); ctx.fill(); }
+      }
+    }
+    ctx.globalCompositeOperation = 'lighter';
+    // ring racing out across the water
+    if (age < 0.7) { const k = age / 0.7; ctx.globalAlpha = 0.5 * (1 - k); ctx.fillStyle = '#ffd9a0'; if (PIX) pxDisc(x, y, (6 + 40 * k) * S, 1); else { ctx.strokeStyle = '#ffd9a0'; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(x, y, (6 + 40 * k) * S, 0, TAU); ctx.stroke(); } }
+    // fireball: white-hot, then orange, then a dull red glow
+    const fb = Math.max(0, 1 - age / 1.1), fr = (5 + 14 * Math.sqrt(Math.min(1, age / 0.5))) * S;
+    if (fb > 0) {
+      ctx.globalAlpha = 0.85 * fb; ctx.fillStyle = age < 0.15 ? '#fff6dc' : age < 0.45 ? '#ffb347' : '#ff5a2a';
+      if (PIX) pxDisc(x, y, fr); else { ctx.beginPath(); ctx.arc(x, y, fr, 0, TAU); ctx.fill(); }
+      ctx.globalAlpha = 0.9 * fb * fb; ctx.fillStyle = '#fff3c8';
+      if (PIX) pxDisc(x, y, fr * 0.45); else { ctx.beginPath(); ctx.arc(x, y, fr * 0.45, 0, TAU); ctx.fill(); }
+    }
+    if (age < 0.12) { ctx.globalAlpha = 1 - age / 0.12; if (PIX) pxGlow(x, y, 34 * S, 'rgba(255,220,170,0.7)'); }
+    // a few burning chunks thrown up
+    if (big && age < 1.2) { ctx.fillStyle = '#ffcf7a'; for (let i = 0; i < 6; i++) { const a = -Math.PI / 2 + (hash(sI * 3 + i) - 0.5) * 2.2, v = 30 + hash(sI * 5 + i) * 40, px = x + Math.cos(a) * v * age, py = y + Math.sin(a) * v * age + 30 * age * age; ctx.globalAlpha = 1 - age / 1.2; ctx.fillRect(Math.round(px * PXS) / PXS, Math.round(py * PXS) / PXS, 1, 1); } }
+    ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+  }
+}
+// anti-air tracers: dotted streams of fire climbing at a slant from somewhere below, in short bursts
+function drawTracers() {
+  ctx.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < 3; i++) {
+    const per = 3.4 + i * 1.3, slot = Math.floor((t + i * 1.7) / per), ph = ((t + i * 1.7) / per) % 1;
+    if (ph > 0.45 || hash(slot * 11 + i) < 0.3) continue;
+    const x0 = hash(slot * 19 + i) * W, ang = -Math.PI / 2 + (hash(slot * 23 + i) - 0.5) * 0.9, dx = Math.cos(ang), dy = Math.sin(ang);
+    for (let j = 0; j < 9; j++) {
+      const d = ((ph * 2.2 + j * 0.11) % 1) * (H + 80), px = x0 + dx * d, py = H + 20 + dy * d;
+      ctx.globalAlpha = 0.55 * (1 - ph / 0.45); ctx.fillStyle = j % 3 ? '#ffb347' : '#fff0c0';
+      if (PIX) pxLine(px, py, px - dx * 6, py - dy * 6, 0.5); else ctx.fillRect(px, py, 1, 4);
+    }
+  }
+  ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
 }
 function drawBackground() {
+  if (stageN === 2 && state !== 'title' && artOk('hull_far') && artOk('hull_near')) { drawHull(); return; }
   if (skyGL()) { ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cvs.width, cvs.height); ctx.restore(); }
   else drawSky2D();
   const m = skyMood;
@@ -165,17 +216,9 @@ function drawBackground() {
     const y = ((h.y + scroll * 0.2) % 1800 + 1800) % 1800 - 220;
     if (y > -180 && y < H + 180) drawHive(h.x + Math.sin(t * 0.2 + h.y) * 10, y, h.s * 0.7, 0.35 + 0.35 * m);
   }
-  // flak far below: brief orange pops
-  ctx.globalCompositeOperation = 'lighter';
-  for (let i = 0; i < 5; i++) {
-    const ft = t * 3 + i * 0.37, slot = Math.floor(ft), ph = ft - slot;
-    if (hash(slot * 7 + i) < 0.55) continue;
-    const fx = 20 + hash(slot * 13 + i) * (W - 40), fy = hash(slot * 17 + i) * H + ph * 18, r = 2 + ph * 7;
-    ctx.fillStyle = 'rgba(255,170,90,' + (0.5 * (1 - ph)).toFixed(3) + ')';
-    if (PIX) { ctx.fillStyle = '#ffaa5a'; ctx.globalAlpha = 0.55 * (1 - ph); pxDisc(fx, fy, r, ph > 0.4 ? 1.5 : 0); ctx.globalAlpha = 1; }
-    else { ctx.beginPath(); ctx.arc(fx, fy, r, 0, TAU); ctx.fill(); }
-  }
-  ctx.globalCompositeOperation = 'source-over';
+  // the war below: ground blasts on the sea far beneath, tracers climbing, burning wrecks falling past
+  drawGroundBlasts();
+  drawTracers();
   for (const w of WRECKS) drawWreck(w);
   if (pixSky()) {
     skyTile('sky_near', 0.95);
@@ -417,4 +460,30 @@ function drawCarrier(cx, cy, s, a, L) {
   ctx.fillStyle = fg; ctx.fillRect(-44, 200, 28, 28);
   ctx.globalCompositeOperation = 'source-over';
   ctx.restore();
+}
+
+// Stage 2: inside the hive. A far cavern of ribs and vertebrae, a near hull of thorned ribs and a scaled keel,
+// and its veins glowing on a slow pulse. All of it opaque, so it covers the open sky.
+function drawHull() {
+  ctx.fillStyle = '#10050b'; ctx.fillRect(-20, -20, W + 40, H + 40);
+  skyTile('hull_far', 0.15);
+  ctx.fillStyle = 'rgba(12,3,9,0.5)'; ctx.fillRect(-20, -20, W + 40, H + 40);   // keep the far cavern deep so pink seeds read
+  // embers drifting up through the cavern
+  ctx.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < 14; i++) {
+    const ph = (t * 0.07 + hash(i * 3.1)) % 1, x = hash(i * 7.7) * W + Math.sin(t + i) * 8, y = H - ph * (H + 40);
+    ctx.globalAlpha = 0.5 * Math.sin(ph * Math.PI); ctx.fillStyle = i % 3 ? '#ff6a4a' : '#ff9cc8';
+    if (PIX) pxDisc(x, y, 1); else { ctx.beginPath(); ctx.arc(x, y, 1, 0, TAU); ctx.fill(); }
+  }
+  ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+  skyTile('hull_near', HULL_K);
+  ctx.fillStyle = 'rgba(12,3,9,0.22)'; ctx.fillRect(-20, -20, W + 40, H + 40);
+  if (artOk('hull_glow')) {
+    ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.45 + 0.35 * Math.max(0, Math.sin(t * 2.4)) + 0.25 * skyMood;
+    skyTile('hull_glow', HULL_K); ctx.restore();
+  }
+  if (skyMood > 0.02) { ctx.globalCompositeOperation = 'multiply'; ctx.fillStyle = 'rgba(220,90,120,' + (0.4 * skyMood).toFixed(3) + ')'; ctx.fillRect(-20, -20, W + 40, H + 40); ctx.globalCompositeOperation = 'source-over'; }
+  // speed lines when the hull rushes past
+  const sl = clamp((scrollV - 60) / 140, 0, 2.5);
+  if (sl > 0.05 && PIX) { ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = 'rgba(255,190,210,' + qa(0.1 * Math.min(1.6, sl)).toFixed(3) + ')'; for (const r of RUSH) { const y = (r.y + scroll * r.k) % (H + 60) - 30; pxLine(r.x, y, r.x, y - 10 - 26 * sl * r.k, 0.5); } ctx.globalCompositeOperation = 'source-over'; }
 }
