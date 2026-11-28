@@ -6,7 +6,7 @@ function update(dt) {
   stateT += dt;
   for (let i = waves.length - 1; i >= 0; i--) if ((waves[i].t += dt) >= waves[i].life) waves.splice(i, 1);
   // speed: fast cruise, eases off for bosses, surges when the stage is cleared
-  const vT = state === 'clear' ? 520 : state === 'play' ? (bossRef ? 115 : 175) : state === 'paused' ? 0 : 70;
+  const vT = state === 'clear' ? 520 : state === 'play' ? (bossRef ? 185 : 280) : state === 'paused' ? 0 : 70;
   scrollV += (vT - scrollV) * Math.min(1, dt * 1.6);
   scroll += scrollV * dt;
   // the sky turns from dawn to the hive's red light as the boss closes in, and back once it is beaten

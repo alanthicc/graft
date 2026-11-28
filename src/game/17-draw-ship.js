@@ -127,14 +127,8 @@ function drawShip(x, y, s) {
   ctx.restore();
 }
 function drawShellAt(cx, cy, list, k) {
-  if (PIX) return drawShellPix(cx, cy, list);
-  // root tendrils: each graft is tied back to the ship
-  ctx.lineWidth = 0.8;
-  for (const g of list) {
-    const [x, y] = g.pos, mx = (cx + x) / 2 + Math.sin(t * 3 + g.slot) * 2.5, my = (cy + y) / 2 + Math.cos(t * 3 + g.slot) * 2.5;
-    ctx.strokeStyle = graftColor(g, 0.16 + g.ring * 0.03);
-    ctx.beginPath(); ctx.moveTo(cx, cy); ctx.quadraticCurveTo(mx, my, x, y); ctx.stroke();
-  }
+  if (PIX) return drawShellPix(cx, cy, list, k || 1);
+  drawTendrils(cx, cy, list, k || 1);
   // glow
   ctx.globalCompositeOperation = 'lighter';
   for (const g of list) {
@@ -156,7 +150,7 @@ function drawShellAt(cx, cy, list, k) {
 }
 function liveShell() {
   const list = [];
-  for (const ring of rings) for (const g of ring) if (g) list.push({ ring: g.ring, slot: g.slot, age: g.age, pos: graftPos(g) });
+  for (const ring of rings) for (const g of ring) if (g) list.push({ ring: g.ring, slot: g.slot, age: g.age, fly: g.fly, fx: g.fx, fy: g.fy, pos: graftPos(g) });
   return list;
 }
 function drawPlayer() {
@@ -206,11 +200,8 @@ function drawCore() {
 }
 
 // pixel mode: grafts as pixel cells tied back to the ship by pixel tendrils
-function drawShellPix(cx, cy, list) {
-  for (const g of list) {
-    const [x, y] = g.pos, mx = (cx + x) / 2 + Math.sin(t * 3 + g.slot) * 2.5, my = (cy + y) / 2 + Math.cos(t * 3 + g.slot) * 2.5;
-    ctx.fillStyle = graftColor(g, 0.2 + g.ring * 0.04); pxQuad(cx, cy, mx, my, x, y, 0.5);
-  }
+function drawShellPix(cx, cy, list, k) {
+  drawTendrils(cx, cy, list, k);
   ctx.globalCompositeOperation = 'lighter';
   for (const g of list) { const [x, y] = g.pos, ripe = g.age >= RIPE_TIME; ctx.fillStyle = graftColor(g, ripe ? 0.3 + 0.15 * Math.sin(t * 8 + g.slot) : 0.18); pxDisc(x, y, ripe ? 6.5 : 5.2); }
   ctx.globalCompositeOperation = 'source-over';
@@ -220,5 +211,60 @@ function drawShellPix(cx, cy, list) {
     ctx.fillStyle = graftColor(g, 1); pxDisc(x, y, r);
     ctx.fillStyle = ripe ? '#a85a12' : '#2f7a52'; pxDisc(x + Math.cos(a) * 0.8, y + Math.sin(a) * 0.8, r * 0.45);
     ctx.fillStyle = 'rgba(255,255,255,0.8)'; pxDisc(x - r * 0.45, y - r * 0.5, 0.6);
+  }
+}
+
+// ---------- graft tendrils ----------
+// Each seed is held by a thin, wet tendril rooted on the hull. A new graft makes its tendril lash out to the
+// grazed bullet, clasp it and reel it in; a ripe seed sends pulses of light down its tendril into the ship.
+const T_ROOTS = [[0, -15], [-5, -8], [5, -8], [-9, 1], [9, 1], [-16.5, 10], [16.5, 10], [-5.5, 14], [5.5, 14]];
+function tendrilRoot(cx, cy, x, y, k) {
+  let best = T_ROOTS[0], bd = 1e9;
+  for (const r of T_ROOTS) { const d = (cx + r[0] * k - x) ** 2 + (cy + r[1] * k - y) ** 2; if (d < bd) { bd = d; best = r; } }
+  return [cx + best[0] * k, cy + best[1] * k];
+}
+function tLine(x0, y0, x1, y1, w) {
+  if (PIX) pxLine(x0, y0, x1, y1, w);
+  else { ctx.lineWidth = w; ctx.strokeStyle = ctx.fillStyle; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke(); }
+}
+function tDisc(x, y, r) { if (PIX) pxDisc(x, y, r); else { ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill(); } }
+function drawTendrils(cx, cy, list, k) {
+  for (const g of list) {
+    const [sx, sy] = g.pos, [rx, ry] = tendrilRoot(cx, cy, sx, sy, k);
+    // while lashing out, the tip runs from the root to the bullet; after that it holds the seed
+    let tx = sx, ty = sy, reach = 1;
+    if (g.fly > 0) {
+      const u = 1 - g.fly / GRAFT_FLY;
+      if (u < GRAFT_REACH) { reach = u / GRAFT_REACH; reach = 1 - (1 - reach) ** 3; tx = rx + (g.fx - rx) * reach; ty = ry + (g.fy - ry) * reach; }
+    }
+    const dx = tx - rx, dy = ty - ry, L = Math.hypot(dx, dy) || 1, nx = -dy / L, ny = dx / L;
+    const n = Math.max(4, Math.min(12, Math.round(L / 3))), pts = [];
+    const whip = g.fly > 0 ? 3.5 : 1.6;
+    for (let i = 0; i <= n; i++) {
+      const u = i / n, bow = Math.sin(u * Math.PI);
+      // a gentle S-curve plus a wave that travels out along the tendril
+      const off = bow * (Math.sin(g.slot * 1.7 + g.ring) * 2.2 + Math.sin(t * 5 - u * 7 + g.slot) * whip * (0.4 + u * 0.6));
+      pts.push([rx + dx * u + nx * off, ry + dy * u + ny * off]);
+    }
+    const ripe = g.age >= RIPE_TIME;
+    for (const [c, w0, w1] of [['#24081c', 1.5, 0.8], [ripe ? '#c95a7a' : '#8c2862', 0.75, 0.4]]) {
+      ctx.fillStyle = fc(c);
+      for (let i = 0; i < n; i++) tLine(pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1], w0 + (w1 - w0) * i / n);
+    }
+    // the root bulb where it grows out of the hull
+    ctx.fillStyle = fc('#3a0f2c'); tDisc(rx, ry, 1.1); ctx.fillStyle = fc('#b8447e'); tDisc(rx - 0.3, ry - 0.3, 0.45);
+    // a clasp of three little hooks at the tip
+    const ang = Math.atan2(dy, dx), cr = g.fly > 0 && reach < 1 ? 2 : 3.9;
+    ctx.fillStyle = fc('#24081c');
+    for (const da of [-0.9, 0, 0.9]) {
+      const a = ang + Math.PI + da, hx = tx + Math.cos(a) * cr, hy = ty + Math.sin(a) * cr;
+      tLine(pts[n - 1][0], pts[n - 1][1], hx, hy, 0.6);
+    }
+    // ripe seeds feed the ship: a pulse of light runs down the tendril
+    if (ripe && g.fly <= 0) {
+      const ph = ((t * 0.9 + g.slot * 0.137 + g.ring * 0.31) % 1);
+      const i = Math.min(n, Math.floor((1 - ph) * n)), [px, py] = pts[i];
+      ctx.fillStyle = graftColor(g, 0.9); tDisc(px, py, 0.9);
+    }
   }
 }

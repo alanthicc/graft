@@ -29,9 +29,9 @@ function panTo(node, pan, dest) {
 }
 // 4x12 cabinet and close mic: low resonance, mud cut, presence, steep top roll-off, a little mic comb
 function cab(input) {
-  const [, , , , , lp2] = wire(input, biq('highpass', 75, 0.7), biq('peaking', 115, 1.2, 4), biq('peaking', 420, 1, -4.5),
-    biq('peaking', 2700, 1.1, 4), biq('lowpass', 5600, 0.75));
-  const lp3 = biq('lowpass', 6400, 0.6), notch = biq('notch', 7800, 2);
+  const [, , , , , lp2] = wire(input, biq('highpass', 85, 0.7), biq('peaking', 115, 1.2, 1.5), biq('peaking', 420, 1, -4),
+    biq('peaking', 2700, 1.1, 2.5), biq('lowpass', 4800, 0.7));
+  const lp3 = biq('lowpass', 5800, 0.6), notch = biq('notch', 7800, 2);
   wire(lp2, lp3, notch);
   const out = actx.createGain(), comb = actx.createDelay(0.01), cg = actx.createGain();
   comb.delayTime.value = 0.00031; cg.gain.value = 0.28;
@@ -40,10 +40,10 @@ function cab(input) {
 }
 // tight high-gain amp: pre-boost into two clipping stages
 function amp(input, gain, asym) {
-  const [, , , drive1, sh1, mid, drive2, sh2] = wire(input, biq('highpass', 120, 0.7), biq('peaking', 760, 0.9, 7), actx.createGain(), actx.createWaveShaper(),
-    biq('lowpass', 7000, 0.7), actx.createGain(), actx.createWaveShaper());
+  const [, , , drive1, sh1, mid, drive2, sh2] = wire(input, biq('highpass', 120, 0.7), biq('peaking', 760, 0.9, 5), actx.createGain(), actx.createWaveShaper(),
+    biq('lowpass', 6000, 0.7), actx.createGain(), actx.createWaveShaper());
   drive1.gain.value = gain; sh1.curve = shaperCurve(2.2, asym); sh1.oversample = '4x';
-  drive2.gain.value = 3.2; sh2.curve = shaperCurve(3.4, 0); sh2.oversample = '4x';
+  drive2.gain.value = 1.9; sh2.curve = shaperCurve(2.4, 0); sh2.oversample = '4x';
   return sh2;
 }
 function makeRoomIR(sec, decay, bright) {
@@ -146,16 +146,16 @@ function gtr(root, at, dur, open, accent) {
   for (let tk = 0, nt = touchMode ? 2 : 4; tk < nt; tk++) {
     const human = (tk * 0.0041 + Math.random() * 0.004), det = 1 + (tk - 1.5) * 0.0019 + (Math.random() - 0.5) * 0.0012;
     const v = (accent ? 0.34 : 0.27) * (open ? 0.85 : 1) * (0.92 + Math.random() * 0.12);
-    string(root, at + human, open ? dur : Math.min(dur, 0.16), v, gtrIn[tk], open
-      ? { ivs, det, f0: 5200, f1: 1900, fall: dur, sus: 0.5, q: 0.8 }
-      : { ivs, det, f0: accent ? 1900 : 1500, f1: 420, fall: 0.06, sus: 0.08, q: 1.3 });
+    string(root, at + human, open ? dur : Math.min(dur, 0.45), v, gtrIn[tk], open
+      ? { ivs, det, f0: 5200, f1: 1900, fall: dur, sus: 0.68, q: 0.8 }
+      : { ivs, det, f0: accent ? 1900 : 1500, f1: 520, fall: 0.12, sus: accent ? 0.34 : 0.24, q: 1.1 });
   }
   // pick attack into the front pair
   nz(at, 0.008, accent ? 0.16 : 0.1, 'bandpass', 3200, 1.2, gtrIn[0]); nz(at + 0.005, 0.008, accent ? 0.14 : 0.09, 'bandpass', 3400, 1.2, gtrIn[1]);
   // bass: DI layer an octave down plus a clean sub
-  const bd = open ? dur : Math.min(dur, 0.16);
-  string(root - 12, at, bd, 0.5, bassIn, { ivs: [0], f0: open ? 1600 : 1100, f1: 300, fall: 0.12, sus: open ? 0.6 : 0.2 });
-  osc('sine', midi(root), at, bd, open ? 0.24 : 0.3, musicGain);
+  const bd = open ? dur : Math.min(dur, 0.45);
+  string(root - 12, at, bd, 0.42, bassIn, { ivs: [0], f0: open ? 1600 : 1100, f1: 300, fall: 0.14, sus: open ? 0.6 : 0.3 });
+  osc('sine', midi(root), at, bd, open ? 0.16 : 0.19, musicGain);
 }
 function kick(at, v) {
   v = v || 1;
@@ -255,6 +255,12 @@ function musicTick() {
   const song = SONGS[mus.song], sd = 60 / song.bpm / 4;
   while (mus.next < actx.currentTime + 0.12) { playStep(song, mus.step, mus.next, sd); mus.next += sd; mus.step++; }
 }
+// how many steps a hit can ring: itself plus the rests after it, up to max
+function ringGap(sec, inSec, max) {
+  let n = 1;
+  for (let i = 1; i < max; i++) { const j = inSec + i, ch = sec.cell ? sec.cell[j % sec.cell.length] : sec.riff[j % 16]; if (ch !== '.') break; n++; }
+  return n;
+}
 function playStep(song, step, at, sd) {
   const sIdx = Math.floor(step / 64) % song.form.length, sec = SECTIONS[song.form[sIdx]];
   const inSec = step % 64, bar = Math.floor(inSec / 16), s16 = inSec % 16;
@@ -262,7 +268,7 @@ function playStep(song, step, at, sd) {
   // guitars
   const c = sec.cell ? sec.cell[inSec % sec.cell.length] : sec.riff[s16];
   let hit = false;
-  if (c === 'x' || c === 'X') { gtr(root, at, sd * 0.95, false, c === 'X'); hit = true; }
+  if (c === 'x' || c === 'X') { gtr(root, at, sd * 0.95 * ringGap(sec, inSec, c === 'X' ? 4 : 2), false, c === 'X'); hit = true; }
   else if (c === 'o') { gtr(root, at, sd * 2, true, true); hit = true; }
   else if (c === 'O') { gtr(root, at, sd * (sec.ring || 6), true, true); hit = true; }
   // drums

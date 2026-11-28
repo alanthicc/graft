@@ -54,7 +54,7 @@ function skyTile(k, speed) {
 function drawSky2D() {
   if (pixSky()) {
     ctx.fillStyle = '#081428'; ctx.fillRect(-20, -20, W + 40, H + 40);
-    skyTile('sky_sea', 0.12); skyTile('sky_far', 0.3);
+    skyTile('sky_sea', 0.16); skyTile('sky_far', 0.42);
     return;
   }
   const g = ctx.createLinearGradient(0, 0, 0, H);
@@ -161,7 +161,7 @@ function drawBackground() {
   ctx.globalCompositeOperation = 'source-over';
   for (const w of WRECKS) drawWreck(w);
   if (pixSky()) {
-    skyTile('sky_near', 0.7);
+    skyTile('sky_near', 0.95);
     // the hive's arrival turns the whole sky toward its red light
     if (m > 0.02) {
       ctx.globalCompositeOperation = 'multiply'; ctx.fillStyle = 'rgba(200,70,120,' + (0.55 * m).toFixed(3) + ')'; ctx.fillRect(-20, -20, W + 40, H + 40);

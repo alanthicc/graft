@@ -1,5 +1,7 @@
 // ---------- the graft shell ----------
-const RING_N = [6, 12, 18], RING_R = [14, 22, 30], RING_SPIN = [1.7, -1.1, 0.65], GRAZE_R = 18, RIPE_TIME = 4;
+const RING_N = [6, 12, 18], RING_R = [14, 22, 30], RING_SPIN = [0.22, -0.15, 0.1], GRAZE_R = 18, RIPE_TIME = 4;
+// a grafted seed is caught by a tendril: it lashes out for GRAFT_REACH of GRAFT_FLY seconds, then reels the seed in
+const GRAFT_FLY = 0.26, GRAFT_REACH = 0.4;
 const rings = [new Array(6).fill(null), new Array(12).fill(null), new Array(18).fill(null)];
 const ringRot = [0, 0, 0];
 let shellK = 1, focusing = false, touchFocus = false;
@@ -13,7 +15,11 @@ function slotPos(ri, si) {
 }
 function graftPos(g) {
   const [x, y] = slotPos(g.ring, g.slot);
-  if (g.fly > 0) { const k = 1 - g.fly / 0.18; return [g.fx + (x - g.fx) * k, g.fy + (y - g.fy) * k]; }
+  if (g.fly > 0) {
+    const u = 1 - g.fly / GRAFT_FLY; if (u < GRAFT_REACH) return [g.fx, g.fy];
+    const v = (u - GRAFT_REACH) / (1 - GRAFT_REACH), k = 1 - (1 - v) * (1 - v);
+    return [g.fx + (x - g.fx) * k, g.fy + (y - g.fy) * k];
+  }
   return [x, y];
 }
 function addGraft(bx, by) {
@@ -27,7 +33,7 @@ function addGraft(bx, by) {
       let d = Math.abs(((si * TAU / n - ang) % TAU + TAU + Math.PI) % TAU - Math.PI);
       if (d < bd) { bd = d; best = si; }
     }
-    ring[best] = { ring: ri, slot: best, age: 0, fly: 0.18, fx: bx, fy: by };
+    ring[best] = { ring: ri, slot: best, age: 0, fly: GRAFT_FLY, fx: bx, fy: by };
     return true;
   }
   return false;

@@ -13,8 +13,10 @@ function ensureAudio() {
     limiter.connect(actx.destination);
     master = actx.createGain(); master.gain.value = muted ? 0 : 0.45; master.connect(limiter);
     const glue = actx.createDynamicsCompressor();
-    glue.threshold.value = -20; glue.knee.value = 8; glue.ratio.value = 4; glue.attack.value = 0.01; glue.release.value = 0.2;
-    musicGain = actx.createGain(); musicGain.gain.value = musicOn ? MUSIC_VOL : 0; musicGain.connect(glue); glue.connect(master);
+    glue.threshold.value = -16; glue.knee.value = 10; glue.ratio.value = 2.5; glue.attack.value = 0.02; glue.release.value = 0.25;
+    // trim the rumble below the low strings so the band doesn't push the speaker into flapping
+    const musHp = actx.createBiquadFilter(); musHp.type = 'highpass'; musHp.frequency.value = 38; musHp.Q.value = 0.7;
+    musicGain = actx.createGain(); musicGain.gain.value = musicOn ? MUSIC_VOL : 0; musicGain.connect(musHp); musHp.connect(glue); glue.connect(master);
     noiseBuf = actx.createBuffer(1, actx.sampleRate, actx.sampleRate);
     const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     // brown noise (integrated white noise): the deep rumble under explosions

@@ -114,8 +114,8 @@ def sky(PAL):
         edge = m & ~np.roll(m, -PXS, 0)                                   # a dark underside line
         img[edge, :3] = c[0] * 0.8
         save(name, img)
-    clouds('sky_far', 5, 8, 0.62, ('1c3a66', '274d80', '33619a', '4875b0'))
-    clouds('sky_near', 3, 5, 0.73, ('3a659e', '5584bd', '79a6d6', 'a9cdeb'))
+    import clouds as fluffy                                             # the cloud layers live in clouds.py
+    fluffy.main()
 
 if __name__ == '__main__':
     main()
