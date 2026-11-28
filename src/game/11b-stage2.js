@@ -46,7 +46,8 @@ function turret(x, o) {
       if (e.y > 24 && e.y < 500 && e.fireT <= 0) {
         e.fireT = 1.7; e.alt++;
         const mx = e.x + Math.cos(e.gunA) * 24, my = e.y + Math.sin(e.gunA) * 24;
-        if (e.alt % 3) { rod(mx, my, e.gunA, 3, 120, 175); if (thornsOn() && e.alt % 3 === 2) eshot(mx, my, e.gunA, 215, true); }
+        if (e.alt % 4 === 0) laser(e, { ox: Math.cos(e.gunA) * 24, oy: Math.sin(e.gunA) * 24, warn: 1.1, burn: 0.5, w: 2.5 });
+        else if (e.alt % 3) { rod(mx, my, e.gunA, 3, 120, 175); if (thornsOn() && e.alt % 3 === 2) eshot(mx, my, e.gunA, 215, true); }
         else ringX(e.x, e.y, 10, 82, rand(0, TAU));
         e.recoil = 1;
       }
@@ -247,7 +248,7 @@ const TL2 = [
   [13, () => { showBanner('LEECHES', 'THEY GRAFT ONTO SHIPS. SHOOT THEM OFF', '#ff5a6e', 2.6); sower(180, { ty: 120 }); }],
   [14.5, () => { leech(60); leech(300); }],
   [17.5, () => { turret(130); turret(230); miteSwarm('left', 6); }],
-  [20, () => { lamprey(240, { amp: 80 }); needler(80); needler(280, 0.3); }],
+  [20, () => { showBanner('LASERS', 'WATCH THE SIGHT LINE. GET OUT OF ITS PATH', '#ff5ad2', 2.6); lancer(90, { mode: 'aim' }); lamprey(240, { amp: 80 }); }],
   [23.5, () => { husk(90); husk(270); leech(180); }],
   [27, () => { miteSwarm('right', 8); droneWave('left', 5); }],
   [29.5, () => { lamprey(100, { n: 7 }); lamprey(260, { n: 7, amp: -95 }); }],
@@ -260,12 +261,12 @@ const TL2 = [
   [54, () => { turret(90); turret(270); }],
   [57, () => { lamprey(180, { n: 8, amp: 110 }); leech(60); }],
   [60.5, () => { sower(90); sower(270); leech(180); leech(300); }],
-  [64, () => { miteSwarm('center', 12); needlerSquad(4); }],
+  [64, () => { miteSwarm('center', 12); lancer(180, { mode: 'fan' }); }],
   [67.5, () => { husk(80); husk(280); turret(180); leech(140); leech(220); }],
   [71, () => { lamprey(90, { n: 7 }); lamprey(270, { n: 7, amp: -95 }); droneWave('center', 5); }],
   [75, () => { turret(60); turret(300); miteSwarm('left', 8); bloomLine(4); }],
   [78.5, () => { sower(180, { ty: 110 }); leech(50); leech(310); needler(120, 0.6); needler(240, 0.9); }],
-  [82.5, () => { miteSwarm('right', 10); lamprey(200, { n: 8 }); }],
+  [82.5, () => { miteSwarm('right', 10); lamprey(200, { n: 8 }); lancer(80, { mode: 'sweep', ty: 120 }); }],
   [86, () => { husk(120); husk(240); leech(60); leech(180); leech(300); }],
   [90, () => { needlerSquad(5); miteSwarm('center', 8); }],
   [95, () => { showBanner('WARNING', 'THE MATRIARCH STIRS', '#ff6b7e', 2.8); sfx.alarm(); }],

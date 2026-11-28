@@ -30,19 +30,18 @@ function drawOrbit() {
   drawHive(250, 120 + 10 * Math.sin(t * 0.2), 0.5 + 0.5 * nestK, 0.15 + 0.35 * nestK);
   // the world falling away below
   if (artOk('planet') && bgT < 14) {
-    const y = 300 + 18 * bgT + 9 * bgT * bgT;
-    if (y < H + 10) ctx.drawImage(SPR.planet.im, -20, Math.round(y * PXS) / PXS, W + 40, 220);
+    // the whole world fills the bottom of the screen at first, then drops away as you climb
+    const y = 230 + 18 * bgT + 9 * bgT * bgT;
+    if (y < H + 10) ctx.drawImage(SPR.planet.im, -20, Math.round(y * PXS) / PXS, W + 40, (W + 40) * 500 / 360);
     // flashes of the war on the surface
     ctx.globalCompositeOperation = 'lighter';
     for (let i = 0; i < 4; i++) {
       const ph = (t * 0.7 + i * 0.37) % 1; if (ph > 0.18) continue;
-      const fx = hash(Math.floor(t * 0.7 + i * 0.37) * 7 + i) * W, fy = y + 110 + hash(i * 3 + Math.floor(t * 0.7)) * 90;
+      const fx = hash(Math.floor(t * 0.7 + i * 0.37) * 7 + i) * W, fy = y + 100 + hash(i * 3 + Math.floor(t * 0.7)) * 300;
       if (fy < H) { ctx.globalAlpha = 1 - ph / 0.18; pxGlow(fx, fy, 6, 'rgba(255,170,90,0.8)'); }
     }
     ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
   }
-  deepTile('space_near', DEEP_K);
-  if (artOk('space_glow')) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.35 + 0.3 * Math.max(0, Math.sin(t * 2)) + 0.2 * skyMood; skyTile('space_glow', DEEP_K); ctx.restore(); }
   if (skyMood > 0.02) { ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = 'rgba(60,0,30,' + (0.3 * skyMood).toFixed(3) + ')'; ctx.fillRect(-20, -20, W + 40, H + 40); ctx.globalCompositeOperation = 'source-over'; }
   // the last of the air: the sky's blue thins to black over the first seconds
   const air = clamp(1 - bgT / 4, 0, 1);

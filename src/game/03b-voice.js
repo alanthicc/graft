@@ -33,7 +33,7 @@ function setVoice(on) { voiceOn = on; try { localStorage.setItem('graft.voice', 
 const VOICE_LINES = {
   'OVERGROWTH': ['Overgrowth!', 5], 'FULL GRAFT': ['Full graft.', 4], 'EXTRA SHIP': ['Extra ship.', 3],
   'WARNING': ['Warning.', 4], 'GATE DOWN': ['Gate down.', 4], 'PHASE 2': ['Phase two.', 4], 'PHASE 3': ['Phase three.', 4],
-  'STAGE 1': ['Stage one. First light.', 3], 'STAGE 2': ['Stage two. High orbit.', 3], 'STAGE 3': ['Stage three. The corona.', 3], 'FINAL STAGE': ['Final stage. The first graft.', 3], 'OVERGROWTH READY': ['Overgrowth ready.', 4], 'FLARE': ['Solar flare.', 3], 'WEAVERS': ['Weavers.', 3], 'ANTIBODIES': ['Antibodies.', 3], 'LEECHES': ['Leeches.', 3],
+  'STAGE 1': ['Stage one. First light.', 3], 'STAGE 2': ['Stage two. High orbit.', 3], 'STAGE 3': ['Stage three. The corona.', 3], 'FINAL STAGE': ['Final stage. The first graft.', 3], 'OVERGROWTH READY': ['Overgrowth ready.', 4], 'FLARE': ['Solar flare.', 3], 'WEAVERS': ['Weavers.', 3], 'ANTIBODIES': ['Antibodies.', 3], 'LASERS': ['Lasers.', 3], 'LEECHES': ['Leeches.', 3],
   'SPINDLE DOWN': ['Spindle down.', 4], 'CLAWS DOWN': ['Claws down.', 4], 'MAW OPEN': ['The maw is open.', 4], 'RAGE': ['She is enraged.', 4], 'THORNS': ['Thorns.', 3], 'HEAT CRITICAL': ['Heat critical.', 2], 'LAST SHIP': ['Last ship.', 2], 'HEAT HIGH': ['Heat high.', 1],
 };
 const CHAIN_WORDS = ['', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'max'];

@@ -110,13 +110,13 @@ function startChoir() {
                 if (!onBeat(h)) return;
                 const n = h.beatN, m = h.parent;
                 if (h.i === 0 && n % 2 === 0) { petals(h.x, h.y + 8, 7, 80, m.t); h.sing = 1; }
-                else if (h.i === 1 && n % 3 === 1) { rod(h.x, h.y + 8, aim(h.x, h.y), 4, 110, 180, thornsOn()); h.sing = 1; }
+                else if (h.i === 1 && n % 3 === 1) { if (n % 12 === 10) laser(h, { oy: 8, warn: 1, burn: 0.6 }); else rod(h.x, h.y + 8, aim(h.x, h.y), 4, 110, 180, thornsOn()); h.sing = 1; }
                 else if (h.i === 2) { eshotX(h.x, h.y + 6, m.t * 2.4, 90, { av: 0.35, avT: 1.8 }); eshotX(h.x, h.y + 6, m.t * 2.4 + Math.PI, 90, { av: 0.35, avT: 1.8 }); h.sing = 0.6; }
               },
               onDeath(h) {
                 explode(h.x, h.y, 1.6); const mm = h.parent;
                 if (!enemies.some(o => o.parent === mm && !o.dead && o !== h)) {
-                  mm.invuln = false; mm.scream = true; mm.childMax = 0; mm.hp = mm.maxhp = 150; mm.shotT = 0.5; mm.t2 = 1;
+                  mm.invuln = false; mm.armor = false; mm.scream = true; mm.childMax = 0; mm.hp = mm.maxhp = 150; mm.shotT = 0.5; mm.t2 = 1;
                   cancelBullets(); showBanner('THE CHOIR IS SILENCED', 'BUT THE BODY SCREAMS', '#ff9cc8', 2.2);
                 } else showToast('A VOICE FALLS SILENT', '#ff9cc8');
               },
@@ -130,9 +130,10 @@ function startChoir() {
         if (e.scream) {
           e.shotT -= dt; e.t2 -= dt;
           if (e.shotT <= 0) { e.shotT = 0.14; for (const s of [-1, 1]) weave(e.x + s * 20, e.y + 16, Math.PI / 2 + s * 0.35, 105, 2.2, 4.5, s > 0 ? 0 : 0.5); }
-          if (onBeat(e, 4)) stopAim(e.x, e.y, 14, 120, rand(0, TAU), 0.7, 135);
+          // seeds on every beat, so there is always something to graft and throw back at it
+          if (onBeat(e)) { if (e.beatN % 4 === 0) stopAim(e.x, e.y, 14, 120, rand(0, TAU), 0.7, 135); else ringX(e.x, e.y + 10, 10, 75, e.beatN * 0.3); }
         }
-        if (e.life > 50) e.phase = 'leave';
+        if (e.life > 60 && !e.scream) e.phase = 'leave';   // once it screams it fights to the end
       },
       onDeath(e) {
         bigBlast(e.x, e.y, 30, 8); cancelBullets(); bossRef = null;
@@ -168,7 +169,7 @@ function startFirstGraft() {
         e.x = clamp(e.mirX, 40, W - 40); e.y = 140 + Math.sin(e.t * 1.2) * 10;
         e.burst = (e.t % 2.2) < 1.3;
         if (e.burst && e.shotT <= 0) { e.shotT = 0.13; for (const s of [-9, 9]) eshotX(e.x + s, e.y + 40, Math.PI / 2, 250, null); }
-        if (e.t2 <= 0) { e.t2 = 2.6; rodFan(e.x, e.y + 20, aim(e.x, e.y), 5, 0.22, 2, 120, 160); }
+        if (e.t2 <= 0) { e.t2 = 2.6; e.alt = (e.alt || 0) + 1; if (e.alt % 3 === 0) laser(e, { oy: 40, warn: 1, burn: 0.5 }); else rodFan(e.x, e.y + 20, aim(e.x, e.y), 5, 0.22, 2, 120, 160); }
       } else if (e.stage === 2) {
         e.x = 180 + Math.sin(e.t * 0.5) * 60; e.y = 150 + Math.sin(e.t * 0.9) * 14;
         // dense, slow rings: food for your shell, which is the only thing that can hurt it now
@@ -182,6 +183,7 @@ function startFirstGraft() {
           ringX(e.x, e.y, 14, 85, n * 0.11);
           if (n % 4 === 0) stopAim(e.x, e.y, 12, 120, rand(0, TAU), 0.6, 150);
           if (n % 8 === 4) { for (const s of [-1, 1]) rod(e.x + s * 20, e.y, aim(e.x + s * 20, e.y), 3, 120, 180, thornsOn()); }
+          if (n % 16 === 8) { const c = Math.PI / 2; laser(e, { a: c - 1.1, av: 0.8, warn: 1.2, burn: 1.3, w: 4 }); laser(e, { a: c + 1.1, av: -0.8, warn: 1.2, burn: 1.3, w: 4 }); }
         }
         if (e.t3 <= 0) { e.t3 = 0.12; eshotX(e.x, e.y, e.t * 3.1, 100, { av: -0.3, avT: 2 }); }
       }
@@ -227,7 +229,7 @@ const TL4 = [
   [13.5, () => { clot(180, { vy: 40 }); antibodySwarm(3, 'right'); }],
   [17, () => { needlerSquad(4); clot(70); clot(290); }],
   [20.5, () => { valvePair(); antibodySwarm(4, 'left'); }],
-  [24, () => { husk(180); clot(100); }],
+  [24, () => { husk(180); clot(100); lancer(260, { mode: 'aim' }); }],
   [27.5, () => { droneWave('center', 6); antibodySwarm(4); }],
   [31, () => { valvePair({ hp: 40 }); clot(180); }],
   [35, () => { sower(90); sower(270); antibodySwarm(3); }],
@@ -237,13 +239,13 @@ const TL4 = [
   [50, () => startChoir()],
   [52, () => { clot(90); clot(270); }],
   [55.5, () => { valvePair({ hp: 40 }); antibodySwarm(4); }],
-  [59, () => { husk(90); husk(270); }],
+  [59, () => { husk(90); husk(270); lancer(180, { mode: 'sweep', ty: 110 }); }],
   [63, () => { clot(120); clot(240); droneWave('right', 6); }],
   [67, () => { antibodySwarm(6); needlerSquad(4); }],
   [71, () => { valvePair({ hp: 45 }); clot(180, { vy: 30 }); }],
   [75, () => { sower(180, { ty: 120 }); antibodySwarm(4, 'left'); antibodySwarm(4, 'right'); }],
   [79.5, () => { clot(60); clot(150); clot(240); clot(300); }],
-  [84, () => { valvePair({ hp: 45 }); droneWave('center', 6); }],
+  [84, () => { valvePair({ hp: 45 }); lancer(110, { mode: 'fan' }); lancer(250, { mode: 'fan' }); }],
   [88, () => { antibodySwarm(8); husk(180); }],
   [93, () => { showBanner('WARNING', 'THE HEART IS AWAKE', '#ff5a6e', 2.8); sfx.alarm(); }],
   [96, () => startFirstGraft()],

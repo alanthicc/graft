@@ -22,6 +22,13 @@ function drawWeaver(e) {
   if (!artOk('st_weaver')) { fallbackBlob(e.x, e.y, 8, '#e08a20'); return; }
   scaledAt(e.x, e.y, ENEMY_S, () => sg('st_weaver', e.x, e.y, 1, Math.sin(e.t * 3) * 0.1 + 0.0001, 0.7 + 0.3 * Math.sin(e.t * 9)));
 }
+function drawLancer(e) {
+  // a small spinneret core, its lens flaring as it fires
+  const c = e.charge || 0;
+  if (!artOk('st_loom_core')) { fallbackBlob(e.x, e.y, 9, '#c04aa0'); return; }
+  scaledAt(e.x, e.y, ENEMY_S * 0.85, () => sg('st_loom_core', e.x, e.y, 1, e.t * 0.8 + 0.0001, 0.5 + c));
+  glowDot(e.x, e.y + 8, 6 + 6 * c, 'rgba(255,90,210,' + (0.35 + 0.5 * c).toFixed(2) + ')');
+}
 function drawLoom(e) {
   const k = BOSS_S;
   if (e.rays > 0) for (const i of [0, 2]) { const [x, y, a] = loomTip(e, i); drawBeam(x, y, x + Math.cos(a) * 520, y + Math.sin(a) * 520, e.rays, '#ff9a30'); }

@@ -25,6 +25,62 @@ function drawBeam(x0, y0, x1, y1, hot, col, core) {
   }
   ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
 }
+// a laser: not a bullet but a line of light from its source. A thin flickering sight line shows where it will
+// fire (it follows you while it aims, if it tracks), it locks, then burns for a moment and can sweep while it
+// burns. You can't weave through it like darts: you have to be out of its line, or out of its sweep.
+// src is the thing that fires it (it moves with its source, and dies with it) or a fixed {x, y}.
+function laser(src, o) {
+  o = o || {};
+  const warn = o.warn ?? 0.9, burn = o.burn ?? 0.7, w = o.w || 3, len = o.len || 760, col = o.col || '#ff5ad2';
+  const h = { t: 0, src, ox: o.ox || 0, oy: o.oy || 0, a: o.a ?? aim(src.x + (o.ox || 0), src.y + (o.oy || 0)), av: o.av || 0, track: o.track ?? (o.a === undefined), warn, burn, w, len, col, laser: true,
+    pos() { return [this.src.x + this.ox, this.src.y + this.oy]; },
+    end() { const [x, y] = this.pos(); return [x + Math.cos(this.a) * this.len, y + Math.sin(this.a) * this.len]; },
+    update(h, dt) {
+      if (h.src.dead || h.src.gone) { h.dead = true; return; }
+      const [x, y] = h.pos();
+      if (h.t < h.warn) { if (h.track && h.t < h.warn * 0.7) h.a = lerpAng(h.a, aim(x, y), Math.min(1, dt * 5)); return; }
+      if (!h.lit) { h.lit = true; tone(1400, 0.25, 'sawtooth', 0.025); tone(700, 0.3, 'square', 0.02); shake = Math.max(shake, 0.12); }
+      if (h.t < h.warn + h.burn) { h.a += h.av * dt; const [x1, y1] = h.end(); if (beamHits(x, y, x1, y1, h.w)) playerHit(); }
+      else h.dead = true;
+    },
+    draw(h) {
+      if (!PIX) return;
+      const [x, y] = h.pos(), [x1, y1] = h.end();
+      ctx.globalCompositeOperation = 'lighter';
+      if (h.t < h.warn) {
+        const k = h.t / h.warn; ctx.globalAlpha = 0.2 + 0.5 * k * (Math.floor(t * (16 + 30 * k)) % 2); ctx.fillStyle = h.col; pxLine(x, y, x1, y1, 0.5);
+        ctx.globalAlpha = 0.5 * k; pxGlow(x, y, 4 + 6 * k, 'rgba(255,140,230,0.9)');
+      } else {
+        const u = (h.t - h.warn) / h.burn, swell = u < 0.15 ? u / 0.15 : u > 0.8 ? (1 - u) / 0.2 : 1;
+        ctx.globalAlpha = 0.35 * swell; ctx.fillStyle = h.col; pxLine(x, y, x1, y1, h.w * 2.6);
+        ctx.globalAlpha = 0.8 * swell; pxLine(x, y, x1, y1, h.w * 1.3);
+        ctx.globalAlpha = swell; ctx.fillStyle = '#fff0fb'; pxLine(x, y, x1, y1, h.w * 0.5);
+        pxGlow(x, y, 10, 'rgba(255,170,240,0.9)');
+      }
+      ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+    } };
+  hazards.push(h);
+  return h;
+}
+// a lancer: a small craft that hangs in place and throws lasers. 'aim': one tracking laser at a time.
+// 'fan': three that open out from one point. 'sweep': two that sweep in from the sides like closing scissors.
+function lancer(x, o) {
+  o = o || {};
+  return spawn({ type: 'lancer', x, y: -20, ty: o.ty || rand(100, 170), hp: o.hp || 12, score: 600, mode: o.mode || 'aim', shotT: 0.8, life: o.life || 9, boxes: [[0, 0, 11]],
+    update(e, dt) {
+      e.t += dt;
+      if (e.t < e.life) { e.y += (e.ty - e.y) * Math.min(1, dt * 2); e.x += Math.sin(e.t * 0.7) * 10 * dt; }
+      else { e.y -= 80 * dt; if (e.y < -40) e.gone = true; return; }
+      e.shotT -= dt;
+      if (e.shotT <= 0 && e.t > 1) {
+        e.charge = 1;
+        if (e.mode === 'aim') { e.shotT = 2.4; laser(e, { oy: 10 }); }
+        else if (e.mode === 'fan') { e.shotT = 3.2; const c = aim(e.x, e.y); for (const k of [-0.5, 0, 0.5]) laser(e, { oy: 10, a: c + k, warn: 1.1, burn: 0.6 }); }
+        else { e.shotT = 3.6; const c = aim(e.x, e.y); laser(e, { oy: 10, a: c - 0.9, av: 0.9, warn: 1, burn: 1.1 }); laser(e, { oy: 10, a: c + 0.9, av: -0.9, warn: 1, burn: 1.1 }); }
+      }
+      e.charge = Math.max(0, (e.charge || 0) - dt);
+    }, draw: drawLancer });
+}
 // a solar flare: a band across the screen glows for a moment of warning, then fire sweeps through it. It burns
 // away every bullet in the band and scorches enemies, and it will take your ship too.
 function flare(y, o) {
@@ -39,7 +95,7 @@ function flare(y, o) {
         const front = (h.t - warn) / (burn * 0.45), fx = h.dir > 0 ? -20 + front * (W + 40) : W + 20 - front * (W + 40);
         const lo = Math.min(fx, h.dir > 0 ? -20 : W + 20), hi = Math.max(fx, h.dir > 0 ? -20 : W + 20);
         for (const b of eBullets) if (Math.abs(b.y - h.y) < h.hw && b.x > lo && b.x < hi) { b.life = 0; if (Math.random() < 0.3) spark(b.x, b.y, 1, '#ffd79a', 50); }
-        for (const e of enemies) if (!e.dead && !e.boss && !e.part && Math.abs(e.y - h.y) < h.hw && e.x > lo && e.x < hi && !e.flared) { e.flared = true; damage(e, 6); }
+        for (const e of enemies) if (!e.dead && !e.boss && !e.part && Math.abs(e.y - h.y) < h.hw && e.x > lo && e.x < hi && !e.flared) { e.flared = true; damage(e, 999); }
         const p = player;
         if (p.alive && p.inv <= 0 && p.enter <= 0 && state === 'play' && !victory && Math.abs(p.y - h.y) < h.hw - 3 && p.x > lo && p.x < hi) playerHit();
       }
@@ -216,6 +272,8 @@ function startCorona() {
         if (e.shotT <= 0) { e.shotT = 1.1; lattice(e.x, e.y, 14, 90, rand(0, TAU), 0.8, thornsOn()); }
         if (e.t2 <= 0) { e.t2 = 4.2; flare(clamp(player.y + rand(-20, 20), 280, 600), { quiet: true }); }
         if (e.t3 <= 0) { e.t3 = 2.4; stopAim(e.x, e.y, 16, 120, rand(0, TAU), 0.7, 135); }
+        e.lzT = (e.lzT ?? 3) - dt;
+        if (e.lzT <= 0) { e.lzT = 6.5; const c = aim(e.x, e.y); laser(e, { a: c - 1, av: 0.7, warn: 1.1, burn: 1.4, w: 4, col: '#ffb347' }); laser(e, { a: c + 1, av: -0.7, warn: 1.1, burn: 1.4, w: 4, col: '#ffb347' }); }
       } else {
         if (e.shotT <= 0) { e.shotT = 0.85; ringX(e.x, e.y, 18, 100, e.spin); ringX(e.x, e.y, 18, 75, -e.spin); }
         if (e.t2 <= 0) { e.t2 = 3; flare(clamp(player.y + rand(-20, 20), 260, 600), { quiet: true, warn: 1.2 }); }
@@ -252,7 +310,7 @@ const TL3 = [
   [17.5, () => { showBanner('WEAVERS', 'KILL EITHER ONE TO CUT THE THREAD', '#ffd27a', 2.4); weaverPair('bar', 180); }],
   [21.5, () => { needlerSquad(4); mine(90); mine(270); }],
   [24.5, () => { flare(380); weaverPair('spin', 180, { r: 60 }); }],
-  [28, () => { sower(180, { ty: 120 }); mothLine(2, 170); }],
+  [28, () => { sower(180, { ty: 120 }); mothLine(2, 170); lancer(70, { mode: 'aim' }); }],
   [31.5, () => { mineField(6); flare(520, { dir: 1 }); }],
   [35, () => { weaverPair('bar', 150, { w: 100 }); weaverPair('bar', 210, { w: 60, vy: 44 }); }],
   [39, () => { husk(90); husk(270); moth(180, { ty: 90 }); }],
@@ -262,13 +320,13 @@ const TL3 = [
   [53, () => { mine(80); mine(280); }],
   [56, () => { weaverPair('spin', 110, { r: 55, av: 1.4 }); weaverPair('spin', 250, { r: 55, av: -1.4 }); }],
   [60.5, () => { mothLine(4, 110); flare(480); }],
-  [64, () => { sower(90); sower(270); mineField(4); }],
+  [64, () => { sower(90); sower(270); mineField(4); lancer(180, { mode: 'sweep', ty: 110 }); }],
   [68, () => { weaverPair('bar', 180, { w: 120, vy: 30 }); needlerSquad(5); }],
   [72, () => { flare(350, { dir: 1 }); later(1.2, () => flare(520, { dir: -1, quiet: true })); mothLine(3, 140); }],
   [76.5, () => { husk(180); mineField(6); droneWave('right', 6); }],
   [80.5, () => { weaverPair('spin', 180, { r: 80, av: 0.9 }); moth(70, { ty: 100 }); moth(290, { ty: 100 }); }],
   [85, () => { mineField(8); flare(440); }],
-  [89, () => { needlerSquad(5); mothLine(4, 120); }],
+  [89, () => { needlerSquad(5); lancer(80, { mode: 'fan' }); lancer(280, { mode: 'fan' }); }],
   [94, () => { showBanner('WARNING', 'THE STAR IS AWAKE', '#ffb347', 2.8); sfx.alarm(); }],
   [97, () => startCorona()],
 ];

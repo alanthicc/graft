@@ -106,9 +106,9 @@ def space_near():
     return im, glow
 
 def planet():
-    # the top of a world seen from orbit: a 720 x 420 limb. The sphere's edge runs across the top third,
-    # sea and cloud below it, the blue line of the air above it, and hive-red blight spreading across the sea.
-    W, H = 720, 420; R = 1500.0; cx, cy = W / 2, 150 + R
+    # the top of a world seen from orbit: a 720 x 1000 limb, tall enough to fill the screen below the curve.
+    # Sea and cloud below the edge, the blue line of the air above it, and hive-red blight spreading across the sea.
+    W, H = 720, 1000; R = 1500.0; cx, cy = W / 2, 150 + R
     yy, xx = np.mgrid[0:H, 0:W].astype(np.float64)
     d = np.hypot(xx - cx, yy - cy)
     inside = d <= R
@@ -253,7 +253,7 @@ def main():
     vein_far().save(os.path.join(OUT, 'vein_far.png'))
     n, g = vein_near(); n.save(os.path.join(OUT, 'vein_near.png')); glowify(g, 2.6).save(os.path.join(OUT, 'vein_glow.png'))
     for k in ('space_far', 'space_near', 'space_glow', 'sun_far', 'sun_near', 'sun_glow', 'vein_far', 'vein_near', 'vein_glow'): man_add[k] = {'w': 360, 'h': 640}
-    man_add['planet'] = {'w': 360, 'h': 210}
+    man_add['planet'] = {'w': 360, 'h': 500}
     mp = os.path.join(OUT, 'manifest.json'); man = json.load(open(mp)); man.update(man_add)
     json.dump(man, open(mp, 'w'), indent=1, sort_keys=True)
     print('space tiles written')
