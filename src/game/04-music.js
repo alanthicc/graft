@@ -177,7 +177,13 @@ function gtr(root, at, dur, mode, accent, hi) {
   osc('sine', midi(root), at, bd, mute ? 0.19 : 0.16, musicGain, 0, swell ? dur * 0.5 : 0.004);
 }
 // the high voicing for the inner guitars: fifth, octave and the scale's third an octave up
-function hiVoicing(song) { return [12, 19, 24 + (song.scale && song.scale.includes(3) ? 3 : 4)]; }
+function hiVoicing(song, deg) { return [12, 19, 24 + diaThird(song, deg)]; }
+// the third above a chord's root that stays in the song's scale (deg: the chord root, in semitones above the key)
+function diaThird(song, deg) {
+  const sc = song.scale; if (!sc) return 4;
+  const i = sc.indexOf(((deg || 0) % 12 + 12) % 12);
+  return i < 0 ? (sc.includes(3) ? 3 : 4) : ((sc[(i + 2) % 7] - sc[i]) + 12) % 12;
+}
 function kick(at, v) {
   v = v || 1;
   const o = actx.createOscillator(), g = actx.createGain();
@@ -247,7 +253,7 @@ function clean(m, at, dur, vol) { string(m, at, dur, vol, cleanBus, { ivs: [0], 
 function lead(m, at, dur, vol) { clean(m, at, dur, vol); }
 // pad chord: root, fifth and the scale's ninth, slow swell
 function padChord(root, at, dur, song) {
-  const third = song.scale && song.scale.includes(3) ? 3 : 4;
+  const third = diaThird(song, root - song.root);
   for (const iv of [12, 19, 24 + third, 26]) {
     for (const [d, pan] of [[0.997, -0.6], [1.003, 0.6]]) {
       const o = actx.createOscillator(); o.type = 'sawtooth'; o.frequency.setValueAtTime(midi(root + iv) * d, at);
@@ -259,13 +265,14 @@ function padChord(root, at, dur, song) {
 }
 // the singing lead guitar: plucked tone into its own amp, scoop into the note, vibrato that blooms on long notes.
 // slideFrom bends or slides up from that note (over bendT seconds when given, a quick scoop otherwise); dest picks the rig.
-function leadVoice(m, at, dur, vol, slideFrom, dest, bendT) {
+function leadVoice(m, at, dur, vol, slideFrom, dest, bendT, soft) {
   dest = dest || leadBus;
   let lfo = null;
-  if (dur > 0.22) { lfo = actx.createOscillator(); lfo.frequency.value = 5.6; const lg = actx.createGain(); lg.gain.setValueAtTime(0, at + (bendT || 0)); lg.gain.linearRampToValueAtTime(midi(m) * 0.014, at + dur * 0.7); lfo.connect(lg); lfo.start(at); lfo.stop(at + dur + 0.1); lfo = lg; }
+  if (dur > 0.22) { lfo = actx.createOscillator(); lfo.frequency.value = 5.6; const lg = actx.createGain(); lg.gain.setValueAtTime(0, at + (bendT || 0)); lg.gain.linearRampToValueAtTime(midi(m) * (soft ? 0.009 : 0.014), at + dur * 0.7); lfo.connect(lg); lfo.start(at); lfo.stop(at + dur + 0.1); lfo = lg; }
   const scoop = slideFrom ? midi(slideFrom) / midi(m) : 0.955, scoopT = bendT || 0.03;
-  string(m, at, dur, vol, dest, { ivs: [0], det: 1.002, f0: 4800, f1: 2600, fall: Math.min(0.4, dur), sus: 0.75, scoop, scoopT, lfo, q: 1.4 });
-  string(m, at + 0.006, dur, vol * 0.6, dest, { ivs: [0], det: 0.997, f0: 4200, f1: 2400, fall: Math.min(0.4, dur), sus: 0.75, scoop, scoopT, lfo, q: 1.2 });
+  const tk = soft ? 0.7 : 1;
+  string(m, at, dur, vol, dest, { ivs: [0], det: 1.002, f0: 4800 * tk, f1: 2600 * tk, fall: Math.min(0.4, dur), sus: 0.75, scoop, scoopT, lfo, q: 1.4 });
+  string(m, at + 0.006, dur, vol * 0.6, dest, { ivs: [0], det: 0.997, f0: 4200 * tk, f1: 2400 * tk, fall: Math.min(0.4, dur), sus: 0.75, scoop, scoopT, lfo, q: 1.2 });
 }
 // a diatonic third below, for harmony lines
 function harm(m, song) {
@@ -299,21 +306,41 @@ const SECTIONS = {
   vsolo:   { pad: true, legato: true, hi: true, big: true, riff: 'O...O...O...O.O.', kick: 'drive', snare: 'back', ride: true, lead: 'solo', solo: 0, crash: true, fill: true },
   vswell:  { pad: true, legato: true, riffs: ['S...............', 'S...............', 'S.......S.......', 'S...S...S...S...'], kick: 'x...............', snare: '................', arps: 0.11, lead: 'clean', build: true, riser: true, crash: true },
   vsoloB:  { pad: true, legato: true, hi: true, big: true, riff: 'O.o.o.o.O.o.o.o.', kick: 'drive', snare: 'back', ride: true, lead: 'solo', solo: 1, crash: true, fill: true },
+  // stage 2's song: the same band in the hive. A harmonic minor, a 3-3-2 ringing verse, a chorus on its own chords (cprog)
+  hintro:  { pad: true, legato: true, riffs: ['S...............', 'S.......S.......', 'S...............', 'O.......O...O...'], kick: 'x.......x.......', snare: '................', arps: 0.12, crash: true, riser: true },
+  hverse:  { legato: true, riff: 'X..x..x.X..x..x.', kick: 'x..x..x.x..x..x.', snare: 'back', hats: 8, arps: 0.05, lead: 'hook', crash: true },
+  hchorus: { pad: true, legato: true, hi: true, big: true, cprog: true, riff: 'O.......O...O.o.', kick: 'drive', snare: 'back', ride: true, lead: 'melody', crash: true, fill: true },
+  hchorus2:{ pad: true, legato: true, hi: true, big: true, cprog: true, riff: 'O.......O...O.o.', kick: 'drive', snare: 'back', ride: true, arps: 0.05, lead: 'harm', octave: 12, crash: true, fill: true },
+  hsolo:   { pad: true, legato: true, hi: true, big: true, riff: 'O..o..o.O..o..o.', kick: 'drive', snare: 'back', ride: true, lead: 'solo', solo: 2, crash: true, fill: true },
+  hswell:  { pad: true, legato: true, cprog: true, riffs: ['S...............', 'S...............', 'S.......S.......', 'S...S...S...S...'], kick: 'x...............', snare: '................', arps: 0.11, lead: 'clean', build: true, riser: true, crash: true },
 };
-// guitar solos over the verse chords (B5 G5 A5 E5, B minor): [step, midi, length in steps, bend up from this note]
+// guitar solos: [step, midi, length in steps, bend up from this note]. They stay in the song's middle register and grow
+// out of its chorus melody, so they sing along with the band instead of shredding over it.
 const SOLOS = [
-  // a singing solo: long bent notes, a climb through the A chord, a sigh back down
-  [[[0, 78, 6, 76], [6, 79, 2], [8, 81, 2], [10, 83, 6]],
+  // stage 1, first solo (B5 G5 A5 E5): the chorus melody, varied and answered
+  [[[0, 78, 4], [4, 76, 2], [6, 78, 2], [8, 81, 4], [12, 83, 4, 81]],
+   [[0, 79, 4], [4, 78, 2], [6, 76, 2], [8, 74, 6], [14, 76, 2]],
+   [[0, 73, 2], [2, 74, 2], [4, 76, 4], [8, 78, 4], [12, 81, 4]],
+   [[0, 79, 4], [4, 78, 2], [6, 76, 2], [8, 78, 8, 76]]],
+  // stage 1, second solo: the same idea a step higher, still in reach of the melody
+  [[[0, 83, 6, 81], [6, 81, 2], [8, 78, 2], [10, 81, 2], [12, 83, 4]],
    [[0, 86, 4, 84], [4, 83, 2], [6, 81, 2], [8, 79, 4], [12, 78, 2], [14, 79, 2]],
-   [[0, 81, 2], [2, 83, 2], [4, 85, 2], [6, 86, 2], [8, 88, 6, 86], [14, 86, 2]],
-   [[0, 83, 3], [3, 81, 1], [4, 79, 2], [6, 78, 2], [8, 76, 4], [12, 78, 4, 76]]],
-  // the climax: a 16th run up, a screaming bend, a sweep through the A chord and a long held bend over the turnaround
-  [[[0, 71, 1], [1, 73, 1], [2, 74, 1], [3, 76, 1], [4, 78, 1], [5, 79, 1], [6, 81, 1], [7, 83, 1], [8, 86, 4, 84], [12, 85, 1], [13, 83, 1], [14, 81, 1], [15, 79, 1]],
-   [[0, 78, 2], [2, 79, 2], [4, 83, 4], [8, 79, 1], [9, 81, 1], [10, 83, 1], [11, 86, 1], [12, 91, 4, 89]],
-   [[0, 81, 1], [1, 85, 1], [2, 88, 1], [3, 93, 1], [4, 88, 1], [5, 85, 1], [6, 81, 1], [7, 85, 1], [8, 88, 1], [9, 93, 1], [10, 88, 1], [11, 85, 1], [12, 90, 4, 88]],
-   [[0, 88, 4], [4, 86, 2], [6, 83, 2], [8, 90, 8, 88]]],
+   [[0, 81, 2], [2, 79, 2], [4, 78, 2], [6, 76, 2], [8, 81, 4], [12, 85, 4]],
+   [[0, 83, 4], [4, 81, 2], [6, 79, 2], [8, 78, 8, 76]]],
+  // stage 2 (A5 F5 G5 E5, A harmonic minor): a dark, singing line that leans on the G sharp over E
+  [[[0, 76, 6, 74], [6, 77, 2], [8, 76, 2], [10, 72, 6]],
+   [[0, 77, 4], [4, 76, 2], [6, 74, 2], [8, 72, 4], [12, 74, 4, 72]],
+   [[0, 74, 2], [2, 76, 2], [4, 79, 4], [8, 83, 6, 81], [14, 81, 2]],
+   [[0, 80, 4], [4, 77, 2], [6, 76, 2], [8, 71, 2], [10, 74, 2], [12, 80, 4, 79]]],
 ];
 const SONGS = {
+  hive: { bpm: 150, root: 33, prog: [0, 8, 10, 7], cprog: [8, 10, 0, 7], form: ['hintro', 'hverse', 'hverse', 'hchorus', 'hsolo', 'hverse', 'hchorus2', 'hswell', 'hchorus2'], arp: ARP, scale: [0, 2, 3, 5, 7, 8, 11],
+    // A minor over A5 F5 G5 E5 in the verse, F5 G5 A5 E5 in the chorus
+    hook: [[[8, 76, 2], [10, 77, 2], [12, 81, 4]], [[8, 81, 2], [10, 79, 2], [12, 77, 2], [14, 76, 2]], [[8, 74, 2], [10, 76, 2], [12, 79, 4]], [[4, 77, 2], [6, 76, 2], [8, 80, 8]]],
+    melody: [[[0, 77, 4], [4, 76, 2], [6, 74, 2], [8, 72, 6], [14, 74, 2]],
+             [[0, 74, 4], [4, 76, 2], [6, 77, 2], [8, 79, 6], [14, 77, 2]],
+             [[0, 76, 4], [4, 72, 2], [6, 76, 2], [8, 81, 6], [14, 79, 2]],
+             [[0, 80, 6], [6, 76, 2], [8, 83, 4], [12, 80, 4]]] },
   title: { bpm: 140, root: 35, prog: [0, 8, 10, 5], form: ['vintro'], arp: ARP, vol: 0.6, scale: [0, 2, 3, 5, 7, 8, 10] },
   vault: { bpm: 140, root: 35, prog: [0, 8, 10, 5], form: ['vintro', 'vverse', 'vverse', 'vchorus', 'vsolo', 'vverse', 'vchorus2', 'vswell', 'vsoloB', 'vchorus2'], arp: ARP, scale: [0, 2, 3, 5, 7, 8, 10],
     hook: [[[8, 78, 2], [10, 81, 2], [12, 83, 4]], [[8, 83, 2], [10, 81, 2], [12, 79, 2], [14, 78, 2]], [[8, 76, 2], [10, 78, 2], [12, 81, 4]], [[4, 79, 2], [6, 78, 2], [8, 76, 8]]],
@@ -332,7 +359,7 @@ const SONGS = {
 const mus = { next: 0, step: 0, song: null };
 function musicTick() {
   if (!actx || actx.state !== 'running' || !gtrIn) return;
-  const want = state === 'play' ? (bossRef ? 'boss' : 'vault') : state === 'title' ? 'title' : null;
+  const want = state === 'play' ? (bossRef ? 'boss' : stageN === 2 ? 'hive' : 'vault') : state === 'title' ? 'title' : null;
   if (!want || !musicOn || muted) { mus.song = null; return; }
   if (want !== mus.song) {
     mus.song = want; mus.step = 0; mus.next = actx.currentTime + 0.06;
@@ -352,12 +379,12 @@ function playStep(song, step, at, sd) {
   const sIdx = Math.floor(step / 64) % song.form.length, sec = SECTIONS[song.form[sIdx]];
   const next = SECTIONS[song.form[(sIdx + 1) % song.form.length]];
   const inSec = step % 64, bar = Math.floor(inSec / 16), s16 = inSec % 16;
-  const root = song.root + song.prog[bar], vol = song.vol || 1;
+  const prog = (sec.cprog && song.cprog) || song.prog, root = song.root + prog[bar], vol = song.vol || 1;
   // guitars
   const c = riffAt(sec, inSec);
   let hit = false;
   if (sec.legato) {
-    if (c !== '.') { gtr(root, at, sd * ringGap(sec, inSec, 16) + 0.05, c === 'S' ? 'swell' : 'ring', c === 'X' || c === 'O' || c === 'S', sec.hi ? hiVoicing(song) : null); hit = true; }
+    if (c !== '.') { gtr(root, at, sd * ringGap(sec, inSec, 16) + 0.05, c === 'S' ? 'swell' : 'ring', c === 'X' || c === 'O' || c === 'S', sec.hi ? hiVoicing(song, prog[bar]) : null); hit = true; }
   }
   else if (c === 'x' || c === 'X') { gtr(root, at, sd * 0.95 * ringGap(sec, inSec, c === 'X' ? 4 : 2), false, c === 'X'); hit = true; }
   else if (c === 'o') { gtr(root, at, sd * 2, true, true); hit = true; }
@@ -385,7 +412,7 @@ function playStep(song, step, at, sd) {
   else if (sec.hats === 8 && s16 % 2 === 0) hat(at, false, s16 % 4 ? 0.7 : 1);
   else if (sec.hats === 4 && s16 % 4 === 0) hat(at, s16 === 8, 1);
   // tapped arpeggio and lead
-  if (sec.arps) clean(song.root + 24 + song.prog[bar] + song.arp[s16], at, sd * 3, sec.arps * 2.6 * vol);
+  if (sec.arps) clean(song.root + 24 + prog[bar] + song.arp[s16], at, sd * 3, sec.arps * 2.6 * vol);
   if (sec.pad && s16 === 0) padChord(root, at, sd * 16, song);
   if (sec.lead === 'solo') {
     const line = SOLOS[sec.solo][bar];
@@ -393,9 +420,9 @@ function playStep(song, step, at, sd) {
       const len = sd * n[2] * 0.97, bend = n[3] || 0;
       const prev = line[line.indexOf(n) - 1], slide = bend || (prev && n[2] >= 2 && Math.abs(prev[1] - n[1]) <= 2 ? prev[1] : n[2] <= 1 ? n[1] : 0);
       const bt = bend ? Math.min(0.18, len * 0.4) : 0;
-      leadVoice(n[1], at, len, n[2] <= 1 ? 0.24 : 0.3, slide, leadBus, bt);
-      // the twin guitar harmonises the long notes a third below, and the whole last bar of the climax
-      if (n[2] >= 4 || (sec.solo === 1 && bar === 3)) leadVoice(harm(n[1], song), at + 0.009, len, 0.19, slide ? harm(slide, song) : 0, harmBus, bt);
+      leadVoice(n[1], at, len, 0.2, slide, leadBus, bt, true);
+      // the twin guitar harmonises the long notes a third below, softly
+      if (n[2] >= 4) leadVoice(harm(n[1], song), at + 0.009, len, 0.12, slide ? harm(slide, song) : 0, harmBus, bt, true);
     }
   }
   else if (sec.lead === 'clean') {
@@ -410,5 +437,5 @@ function playStep(song, step, at, sd) {
       if (sec.lead === 'harm' || sec.lead === 'melody') leadVoice(harm(n[1] + up, song), at + 0.009, len, sec.lead === 'harm' ? 0.2 : 0.14, slide ? harm(slide, song) : 0, harmBus);
     }
   }
-  if (sec.tap && bar >= 2) leadVoice(song.root + 36 + song.prog[bar] + song.arp[(s16 * 3) % 16], at, sd * 0.9, 0.13);
+  if (sec.tap && bar >= 2) leadVoice(song.root + 36 + prog[bar] + song.arp[(s16 * 3) % 16], at, sd * 0.9, 0.13);
 }
