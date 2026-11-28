@@ -13,6 +13,7 @@ window.addEventListener('keydown', (e) => {
   else if (e.code === 'KeyP' || e.code === 'Escape') togglePause();
   else if (e.code === 'KeyM') setMuted(!muted);
   else if (e.code === 'KeyN') setMusic(!musicOn);
+  else if (e.code === 'KeyV') { setVoice(!voiceOn); showToast(voiceOn ? 'VOICE ON' : 'VOICE OFF', '#7fe0b0'); if (voiceOn) say('Voice on.', 5); }
   if (act) ensureAudio();
 });
 window.addEventListener('keyup', (e) => { const act = KEYMAP[e.code]; if (act) { keys[act] = false; if (act === 'release') relUp(); } });

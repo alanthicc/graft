@@ -97,7 +97,7 @@ function release(all) {
   popup(p.x, p.y - 46, '+' + pts + (N > 1 ? '  x' + relMult.toFixed(1) : ''), '#ffd79a');
   bestRelease = Math.max(bestRelease, N);
   if (N >= 6) heatAdd(0.006 + N * 0.0008);
-  if (N >= 12) { chain = Math.min(10, chain + 1); bestChain = Math.max(bestChain, chain); popup(p.x, p.y - 60, 'CHAIN ' + chain, '#b8ffcf'); }
+  if (N >= 12) { chain = Math.min(10, chain + 1); bestChain = Math.max(bestChain, chain); popup(p.x, p.y - 60, 'CHAIN ' + chain, '#b8ffcf'); if (!(all && N === 36)) say(chain >= 10 ? 'Max chain!' : 'Chain ' + CHAIN_WORDS[chain] + '.', 2); }
   const R = 40 + 4 * N;
   for (const b of eBullets) if ((b.x - p.x) ** 2 + (b.y - p.y) ** 2 < R * R) { b.life = 0; spark(b.x, b.y, 2, b.thorn ? '#ff8080' : '#ffc4dc', 60); }
   parts.push({ x: p.x, y: p.y, vx: 0, vy: 0, life: 0.4, max: 0.4, size: R, kind: 'wave' });

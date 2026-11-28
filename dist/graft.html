@@ -663,6 +663,46 @@ function setMusic(on) {
 }
 setMuted(muted); setMusic(musicOn);
 
+// == 03b-voice.js ==
+// ---------- the announcer: a female voice calls out the big moments ----------
+// Uses the browser's own speech voices (no files to download). Picks a female English voice where the system
+// has one, speaks a little low and steady, and ducks the music under each line. V turns it off and on.
+let voiceOn = (() => { try { return localStorage.getItem('graft.voice') !== '0'; } catch (e) { return true; } })();
+let voicePick = null, voiceBusyT = 0;
+const VOICE_PREF = /samantha|google us english|zira|aria|jenny|ava|allison|susan|victoria|karen|moira|tessa|serena|fiona|female|libby|sonia|natasha/i;
+function findVoice() {
+  try {
+    const vs = (window.speechSynthesis && speechSynthesis.getVoices()) || [];
+    const en = vs.filter(v => /^en/i.test(v.lang || ''));
+    voicePick = en.find(v => VOICE_PREF.test(v.name)) || en[0] || null;
+  } catch (e) { voicePick = null; }
+}
+try { if (window.speechSynthesis) { findVoice(); speechSynthesis.onvoiceschanged = findVoice; } } catch (e) {}
+// say a line; a higher pri cuts off a lower one that's still talking, an equal or lower one waits its turn or is skipped
+function say(text, pri) {
+  pri = pri || 1;
+  if (!voiceOn || muted || typeof window === 'undefined' || !window.speechSynthesis || typeof SpeechSynthesisUtterance === 'undefined') return;
+  try {
+    const now = performance.now();
+    if (speechSynthesis.speaking) { if (pri <= voiceBusyT) return; speechSynthesis.cancel(); }
+    if (!voicePick) findVoice();
+    const u = new SpeechSynthesisUtterance(text);
+    if (voicePick) { u.voice = voicePick; u.lang = voicePick.lang; }
+    u.rate = 1.0; u.pitch = 0.82; u.volume = 1;
+    u.onstart = () => { if (musicGain && musicOn && actx) { const g = musicGain.gain, at = actx.currentTime; g.cancelScheduledValues(at); g.setTargetAtTime(MUSIC_VOL * 0.55, at, 0.05); } };
+    u.onend = u.onerror = () => { voiceBusyT = 0; if (musicGain && musicOn && actx) { const g = musicGain.gain, at = actx.currentTime; g.cancelScheduledValues(at); g.setTargetAtTime(MUSIC_VOL, at, 0.25); } };
+    voiceBusyT = pri; speechSynthesis.speak(u);
+  } catch (e) {}
+}
+function setVoice(on) { voiceOn = on; try { localStorage.setItem('graft.voice', on ? '1' : '0'); } catch (e) {} if (!on) try { speechSynthesis.cancel(); } catch (e) {} }
+// the on-screen callouts the announcer reads out, with how much each one matters
+const VOICE_LINES = {
+  'OVERGROWTH': ['Overgrowth!', 5], 'FULL GRAFT': ['Full graft.', 4], 'EXTRA SHIP': ['Extra ship.', 3],
+  'WARNING': ['Warning.', 4], 'GATE DOWN': ['Gate down.', 4], 'PHASE 2': ['Phase two.', 4], 'PHASE 3': ['Phase three.', 4],
+  'STAGE 1': ['Stage one. First light.', 3], 'THORNS': ['Thorns.', 3], 'HEAT CRITICAL': ['Heat critical.', 2], 'HEAT HIGH': ['Heat high.', 1],
+};
+const CHAIN_WORDS = ['', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'max'];
+function voiceFor(text) { const v = VOICE_LINES[text]; if (v) say(v[0], v[1]); }
 // == 04-music.js ==
 // ---------- music: an original prog-metal sequencer ----------
 // A virtual band built from Web Audio nodes:
@@ -1077,7 +1117,7 @@ function release(all) {
   popup(p.x, p.y - 46, '+' + pts + (N > 1 ? '  x' + relMult.toFixed(1) : ''), '#ffd79a');
   bestRelease = Math.max(bestRelease, N);
   if (N >= 6) heatAdd(0.006 + N * 0.0008);
-  if (N >= 12) { chain = Math.min(10, chain + 1); bestChain = Math.max(bestChain, chain); popup(p.x, p.y - 60, 'CHAIN ' + chain, '#b8ffcf'); }
+  if (N >= 12) { chain = Math.min(10, chain + 1); bestChain = Math.max(bestChain, chain); popup(p.x, p.y - 60, 'CHAIN ' + chain, '#b8ffcf'); if (!(all && N === 36)) say(chain >= 10 ? 'Max chain!' : 'Chain ' + CHAIN_WORDS[chain] + '.', 2); }
   const R = 40 + 4 * N;
   for (const b of eBullets) if ((b.x - p.x) ** 2 + (b.y - p.y) ** 2 < R * R) { b.life = 0; spark(b.x, b.y, 2, b.thorn ? '#ff8080' : '#ffc4dc', 60); }
   parts.push({ x: p.x, y: p.y, vx: 0, vy: 0, life: 0.4, max: 0.4, size: R, kind: 'wave' });
@@ -1110,8 +1150,8 @@ function addScore(n) {
   score += Math.round(n * MODE.scoreK);
   while (score >= nextExtra) { nextExtra = nextExtra < 400000 ? 400000 : nextExtra + 400000; lives++; sfx.oneup(); showToast('EXTRA SHIP', '#b8ffcf'); }
 }
-function showBanner(text, sub, color, dur) { banner = { text, sub: sub || '', t: 0, dur: dur || 2.6, color: color || '#e6f2ea' }; }
-function showToast(text, color) { toast = { text, t: 0, color: color || '#ffd79a' }; }
+function showBanner(text, sub, color, dur) { voiceFor(text); banner = { text, sub: sub || '', t: 0, dur: dur || 2.6, color: color || '#e6f2ea' }; }
+function showToast(text, color) { voiceFor(text); toast = { text, t: 0, color: color || '#ffd79a' }; }
 function later(s, fn) { delayed.push({ t: s, fn }); }
 function spawn(e) { e.t = e.t || 0; e.flashT = 0; e.dead = false; e.gone = false; e.maxhp = e.maxhp || e.hp; enemies.push(e); return e; }
 function eshot(x, y, a, spd, thorn, r) {
@@ -1725,7 +1765,7 @@ function startGame() {
   state = 'play'; skyMood = 0; startLaunch(); btnPause.textContent = 'PAUSE';
 }
 function gameOver() { state = 'over'; stateT = 0; saveHi(); }
-function stageClear() { bonus = lives * 10000; addScore(bonus); state = 'clear'; stateT = 0; saveHi(); sfx.oneup(); }
+function stageClear() { bonus = lives * 10000; addScore(bonus); state = 'clear'; stateT = 0; saveHi(); sfx.oneup(); say('Stage clear.', 5); }
 function saveHi() { if (score > hiscore) { hiscore = score; store(hiKey(), String(hiscore)); } }
 function toggleMode() {
   MODE = MODE.key === 'arcade' ? MODES.casual : MODES.arcade;
@@ -1761,6 +1801,7 @@ window.addEventListener('keydown', (e) => {
   else if (e.code === 'KeyP' || e.code === 'Escape') togglePause();
   else if (e.code === 'KeyM') setMuted(!muted);
   else if (e.code === 'KeyN') setMusic(!musicOn);
+  else if (e.code === 'KeyV') { setVoice(!voiceOn); showToast(voiceOn ? 'VOICE ON' : 'VOICE OFF', '#7fe0b0'); if (voiceOn) say('Voice on.', 5); }
   if (act) ensureAudio();
 });
 window.addEventListener('keyup', (e) => { const act = KEYMAP[e.code]; if (act) { keys[act] = false; if (act === 'release') relUp(); } });
@@ -2002,7 +2043,7 @@ function playerHit() {
   const p = player;
   if (!p.alive || p.inv > 0 || p.enter > 0 || state !== 'play') return;
   p.alive = false; lives--; p.respawn = 1.6; heatAdd(-0.3);
-  if (chain > 0) popup(p.x, p.y - 30, 'CHAIN LOST', '#ff8f8f');
+  if (chain > 0) { popup(p.x, p.y - 30, 'CHAIN LOST', '#ff8f8f'); say('Chain lost.', 3); }
   chain = 0; relHeld = false; streak = 0; streakT = 0;
   clearShell(true);
   explode(p.x, p.y, 1.8, '#e6fff4'); sfx.die(); impact('player');
@@ -3319,7 +3360,7 @@ function drawTitle() {
   txt(MODE.desc, W / 2, 507, 7, '#a9c4bb', 'center', FM, 500);
   if (Math.floor(t * 2) % 2 === 0) txt(prompt2('TO LAUNCH'), W / 2, 538, 13, '#ffb347', 'center', FD, 600);
   txt('HI ' + pad(hiscore, 8) + '  ' + MODE.name, W / 2, 560, 10, '#7f9c94', 'center');
-  txt(padMode ? (padPS ? 'D-PAD: MODE   SHARE: MUSIC   OPTIONS: PAUSE' : 'D-PAD: MODE   VIEW: MUSIC   MENU: PAUSE') : touchMode ? 'Tap the box to change mode' : 'LEFT/RIGHT: MODE   M: SOUND   N: MUSIC   P: PAUSE', W / 2, 578, 8, '#56706a', 'center', FM, 500);
+  txt(padMode ? (padPS ? 'D-PAD: MODE   SHARE: MUSIC   OPTIONS: PAUSE' : 'D-PAD: MODE   VIEW: MUSIC   MENU: PAUSE') : touchMode ? 'Tap the box to change mode' : 'LEFT/RIGHT: MODE   M: SOUND   N: MUSIC   V: VOICE   P: PAUSE', W / 2, 578, 8, '#56706a', 'center', FM, 500);
 }
 function drawOver() {
   dim(clamp(stateT, 0, 1) * 0.6);

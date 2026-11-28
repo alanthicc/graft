@@ -134,7 +134,7 @@ function playerHit() {
   const p = player;
   if (!p.alive || p.inv > 0 || p.enter > 0 || state !== 'play') return;
   p.alive = false; lives--; p.respawn = 1.6; heatAdd(-0.3);
-  if (chain > 0) popup(p.x, p.y - 30, 'CHAIN LOST', '#ff8f8f');
+  if (chain > 0) { popup(p.x, p.y - 30, 'CHAIN LOST', '#ff8f8f'); say('Chain lost.', 3); }
   chain = 0; relHeld = false; streak = 0; streakT = 0;
   clearShell(true);
   explode(p.x, p.y, 1.8, '#e6fff4'); sfx.die(); impact('player');

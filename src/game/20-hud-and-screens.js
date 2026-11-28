@@ -82,7 +82,7 @@ function drawTitle() {
   txt(MODE.desc, W / 2, 507, 7, '#a9c4bb', 'center', FM, 500);
   if (Math.floor(t * 2) % 2 === 0) txt(prompt2('TO LAUNCH'), W / 2, 538, 13, '#ffb347', 'center', FD, 600);
   txt('HI ' + pad(hiscore, 8) + '  ' + MODE.name, W / 2, 560, 10, '#7f9c94', 'center');
-  txt(padMode ? (padPS ? 'D-PAD: MODE   SHARE: MUSIC   OPTIONS: PAUSE' : 'D-PAD: MODE   VIEW: MUSIC   MENU: PAUSE') : touchMode ? 'Tap the box to change mode' : 'LEFT/RIGHT: MODE   M: SOUND   N: MUSIC   P: PAUSE', W / 2, 578, 8, '#56706a', 'center', FM, 500);
+  txt(padMode ? (padPS ? 'D-PAD: MODE   SHARE: MUSIC   OPTIONS: PAUSE' : 'D-PAD: MODE   VIEW: MUSIC   MENU: PAUSE') : touchMode ? 'Tap the box to change mode' : 'LEFT/RIGHT: MODE   M: SOUND   N: MUSIC   V: VOICE   P: PAUSE', W / 2, 578, 8, '#56706a', 'center', FM, 500);
 }
 function drawOver() {
   dim(clamp(stateT, 0, 1) * 0.6);

@@ -14,7 +14,7 @@ function startGame() {
   state = 'play'; skyMood = 0; startLaunch(); btnPause.textContent = 'PAUSE';
 }
 function gameOver() { state = 'over'; stateT = 0; saveHi(); }
-function stageClear() { bonus = lives * 10000; addScore(bonus); state = 'clear'; stateT = 0; saveHi(); sfx.oneup(); }
+function stageClear() { bonus = lives * 10000; addScore(bonus); state = 'clear'; stateT = 0; saveHi(); sfx.oneup(); say('Stage clear.', 5); }
 function saveHi() { if (score > hiscore) { hiscore = score; store(hiKey(), String(hiscore)); } }
 function toggleMode() {
   MODE = MODE.key === 'arcade' ? MODES.casual : MODES.arcade;
