@@ -114,10 +114,61 @@ def layer(name, seed, count, Rr, flat, tones, shadow, rim):
     q = Image.fromarray((np.clip(img, 0, 1) * 255 + 0.5).astype(np.uint8), 'RGBA')
     q.quantize(colors=64, method=Image.Quantize.FASTOCTREE, dither=Image.Dither.NONE).save(os.path.join(OUT, name + '.png'), optimize=True)
 
-def main():
-    layer('sky_far', 11, (4, 7), (26, 40), 0.75, ('162c52', '1d3a68', '27507f', '33639a', '4675ab'), '081428', '5a88bd')
-    layer('sky_near', 23, (2, 5), (44, 66), 0.72, ('3a5f96', '5a83bb', '82a9d8', 'b2d2f0', 'e4f2fd'), '0a1830', 'ffffff')
-    print('clouds: sky_far, sky_near')
+def wnoise(rng, cx, cy, octaves=4, gain=0.5):
+    """seamless fbm stretched along y: cx cells across, cy cells down (few cells down = long streaks)"""
+    out = np.zeros((H, W), np.float32); amp, tot = 1.0, 0.0
+    for k in range(octaves):
+        g = rng.random((cy, cx)); g3 = np.tile(g, (3, 3))
+        big = np.asarray(Image.fromarray((g3 * 255).astype(np.uint8)).resize((W * 3, H * 3), Image.BICUBIC)).astype(np.float32) / 255
+        out += big[H:2 * H, W:2 * W] * amp; tot += amp; amp *= gain; cx *= 2; cy *= 2
+    return out / tot
+
+def wisps(name, seed, count, Lr, Wr, tones, amax, ang):
+    """long, stretched-out wisps of cloud lying across the sky (ang degrees from horizontal): each is a few soft
+    ribbons that swell in the middle and fade to feathery tails, combed with fine lengthwise striations; kept dim
+    so seeds and bullets stay readable over them"""
+    rng = np.random.default_rng(seed)
+    D = np.zeros((H, W), np.float32)
+    for k in range(count):
+        x0, y0 = rng.uniform(0, W), rng.uniform(0, H)
+        L = rng.uniform(*Lr) * PXS; a = np.radians(ang + rng.uniform(-6, 6)); bend = rng.uniform(-10, 10) * PXS
+        d = np.array([np.cos(a), np.sin(a)]); n = np.array([-d[1], d[0]])
+        for r in range(rng.integers(3, 7)):                            # a few ribbons side by side
+            off = rng.uniform(-14, 14) * PXS; sl = rng.uniform(-0.2, 0.2) * L
+            Lr_ = L * rng.uniform(0.5, 1.0); wmax = rng.uniform(*Wr) * PXS; amp = rng.uniform(0.5, 1.0)
+            cx, cy = x0 + d[0] * sl + n[0] * off, y0 + d[1] * sl + n[1] * off
+            R = Lr_ / 2 + wmax * 3 + abs(bend)
+            xs = np.arange(int(cx - R), int(cx + R)); ys = np.arange(int(cy - R * abs(d[1]) - wmax * 4 - abs(bend)), int(cy + R * abs(d[1]) + wmax * 4 + abs(bend)))
+            X, Y = np.meshgrid(xs, ys)
+            along = (X - cx) * d[0] + (Y - cy) * d[1]; u = np.clip(along / Lr_ + 0.5, 0, 1)
+            inside = (along > -Lr_ / 2) & (along < Lr_ / 2)
+            across = (X - cx) * n[0] + (Y - cy) * n[1] - bend * np.sin(np.pi * u)
+            w = wmax * np.sin(np.pi * u) ** 0.5 + PXS * 0.5
+            prof = np.where(inside, np.exp(-(across / w) ** 2) * np.sin(np.pi * u) ** 1.6 * amp, 0)
+            np.add.at(D, (Y % H, X % W), prof)
+    comb = wnoise(rng, 2, 60, 3, 0.6)                                 # lengthwise striations (they run across)
+    fray = wnoise(rng, 8, 14, 3, 0.5)
+    D = D * (0.25 + 1.1 * comb ** 1.3) * (0.6 + 0.6 * fray)
+    al = np.clip((D - 0.1) / 0.75, 0, 1)
+    lit = np.clip(al - np.roll(np.roll(al, 3 * PXS, 0), 2 * PXS, 1), -1, 1)
+    v = np.clip(al * 0.85 + lit * 1.2, 0, 0.999)
+    c = np.array([hexrgb(t) for t in tones], np.float32)
+    f = v * (len(c) - 1); i0 = np.floor(f).astype(int)
+    idx = np.clip(i0 + ((f - i0) > B), 0, len(c) - 1)
+    A = np.floor(np.clip(al ** 0.8 * amax * 4 + B * 0.999, 0, 4)) / 4
+    img = np.zeros((H, W, 4), np.float32)
+    img[..., :3] = c[idx]; img[..., 3] = A
+    q = Image.fromarray((np.clip(img, 0, 1) * 255 + 0.5).astype(np.uint8), 'RGBA')
+    q.quantize(colors=64, method=Image.Quantize.FASTOCTREE, dither=Image.Dither.NONE).save(os.path.join(OUT, name + '.png'), optimize=True)
+
+def main(style='wisps'):
+    if style == 'puffs':
+        layer('sky_far', 11, (4, 7), (26, 40), 0.75, ('162c52', '1d3a68', '27507f', '33639a', '4675ab'), '081428', '5a88bd')
+        layer('sky_near', 23, (2, 5), (44, 66), 0.72, ('3a5f96', '5a83bb', '82a9d8', 'b2d2f0', 'e4f2fd'), '0a1830', 'ffffff')
+    else:
+        wisps('sky_far', 5, 22, (140, 280), (3, 7), ('172f57', '1e3c69', '27497a', '33598c'), 0.8, -14)
+        wisps('sky_near', 9, 10, (220, 420), (5, 12), ('25466f', '305a88', '3d6a9c', '4e7cae'), 0.62, -18)
+    print('clouds:', style)
 
 if __name__ == '__main__':
     main()
