@@ -192,7 +192,7 @@ function drawPlayer() {
 function drawCore() { if (shipHidden()) return; withPose(drawCoreRaw); }
 function drawCoreRaw() {
   const p = player;
-  if (!p.alive || state === 'title') return;
+  if (!p.alive || onTitle()) return;
   const glow = clamp(1 - (p.nearD - 6) / 34, 0, 1);
   // with the steel ship the core is a small hard dot so the heart around it still shows
   const st = artOk('st_ship'), dr = st ? 1.5 : 2.4, ga = st ? 0.22 : 0.5;

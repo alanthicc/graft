@@ -1,7 +1,7 @@
 // ---------- update ----------
 function update(dt) {
   t += dt;
-  if (state === 'paused') return;
+  if (frozen()) return;
   if (hitStop > 0) { hitStop -= dt; return; }
   stateT += dt;
   for (let i = waves.length - 1; i >= 0; i--) if ((waves[i].t += dt) >= waves[i].life) waves.splice(i, 1);
@@ -19,7 +19,7 @@ function update(dt) {
   if (streakT > 0 && state === 'play') { streakT -= dt; if (streakT <= 0) endStreak(); }
   if (stageStats && state === 'play') { stageStats.chain = Math.max(stageStats.chain, chain); stageStats.t += dt; }
   for (let i = 0; i < 3; i++) ringRot[i] += RING_SPIN[i] * dt;
-  if (state === 'title') { updateParts(dt); return; }
+  if (onTitle()) { updateParts(dt); return; }
 
   for (let i = delayed.length - 1; i >= 0; i--) { delayed[i].t -= dt; if (delayed[i].t <= 0) { const fn = delayed[i].fn; delayed.splice(i, 1); fn(); } }
   if (state === 'play' && !holdTimeline) { stageT += dt; while (evIdx < TIMELINE.length && TIMELINE[evIdx][0] <= stageT) TIMELINE[evIdx++][1](); }
@@ -32,6 +32,7 @@ function update(dt) {
   hitEnemies();
   updateEnemyBullets(dt);
   updateParts(dt);
+  updateBuds(dt);
   enemies = enemies.filter(e => !e.dead && !e.gone);
   if (state === 'play' && lives <= 0 && !player.alive && player.respawn <= 0) gameOver();
 }

@@ -9,7 +9,7 @@ function buildSfxBus() {
   comp.threshold.value = -16; comp.knee.value = 6; comp.ratio.value = 5; comp.attack.value = 0.002; comp.release.value = 0.12;
   const sat = actx.createWaveShaper(); sat.curve = curve(1.6); sat.oversample = '2x';
   const out = actx.createGain(); out.gain.value = 1.35;
-  sfxBus = actx.createGain(); sfxBus.gain.value = 1;
+  sfxBus = actx.createGain(); sfxBus.gain.value = sfxVol / 10;
   sfxBus.connect(sat); sat.connect(comp); comp.connect(out); out.connect(master);
   // the dirt bus: driven hard into a steep curve, then darkened so the fizz stays out of the way
   const drive = actx.createWaveShaper(); drive.curve = curve(5); drive.oversample = '4x';
@@ -241,6 +241,9 @@ const sfx = {
   },
   // something's wrong with your ship (heat critical, last ship): one short klaxon blast
   danger() { if (!gate('danger', 1500)) return; if (!bank('klaxon', 0.35, { rate: 1.12, vary: 0, verb: 0.5 })) sv('sawtooth', 520, 540, 0.3, 0.06, { lp: 2000, q: 6 }); },
+  // catching a bud: a bright bell that climbs a pentatonic step with each catch in the run
+  bud(lv) { const m = 84 + [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24][(lv | 0) % 11]; sv('triangle', midi(m), 0, 0.16, 0.05, { verb: 0.5 }); sv('sine', midi(m + 12), 0, 0.09, 0.02, { delay: 0.012 }); },
+  budLost() { sv('sine', midi(76), midi(64), 0.22, 0.035, { sweep: 0.2 }); },
   oneup() { [71, 78, 83, 90].forEach((m, i) => { sv('triangle', midi(m), 0, 0.3, 0.07, { delay: i * 0.07, verb: 0.8 }); sv('sine', midi(m + 12), 0, 0.2, 0.025, { delay: i * 0.07 }); }); },
   // a bloom mine bursting: a pop and a spray of seeds
   bloom() { sn(0.04, 0.4, 'highpass', 900, 0); sv('sine', 140, 50, 0.2, 0.4, { dirt: true }); sv('sine', 220, 520, 0.18, 0.12, { verb: 0.5 }); crackle(6, 0.12, 0.08); },

@@ -21,7 +21,7 @@ const FM = '"IBM Plex Mono", ui-monospace, Menlo, monospace';
 const RM = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
 const TAU = Math.PI * 2;
 // ships are drawn bigger than their design size (bullets keep theirs); art/steel sprites are rendered at this scale
-const SHIP_S = 1.15, ENEMY_S = 1.3, BOSS_S = 1.15;   // bosses get BOSS_S on top of ENEMY_S
+const SHIP_S = 1.15, ENEMY_S = 1.3, BOSS_S = 1.4;    // bosses get BOSS_S on top of ENEMY_S
 const rand = (a, b) => a + Math.random() * (b - a);
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 
@@ -32,9 +32,14 @@ function store(k, v) {
 const MODES = {
   arcade: { key: 'arcade', name: 'ARCADE', lives: 3, bspd: 1, scoreK: 1, cracks: true, desc: '3 ships. The game as designed.' },
   casual: { key: 'casual', name: 'CASUAL', lives: 5, bspd: 0.82, scoreK: 0.5, cracks: false, desc: '5 ships, slower bullets, softer cracks, half score.' },
+  hard:   { key: 'hard', name: 'HARD', lives: 3, bspd: 1.15, scoreK: 1.5, cracks: true, desc: '3 ships, faster bullets, 1.5x score.' },
 };
-let MODE = store('graft.mode') === 'casual' ? MODES.casual : MODES.arcade;
-const hiKey = () => MODE.key === 'arcade' ? 'graft.hi' : 'graft.hi.casual';
+const MODE_ORDER = ['casual', 'arcade', 'hard'];
+let MODE = MODES[store('graft.mode')] || MODES.arcade;
+const hiKey = () => MODE.key === 'arcade' ? 'graft.hi' : 'graft.hi.' + MODE.key;
+// settings from the options screen: volumes 0-10 and screen shake 0 off, 1 half, 2 full
+const numSetting = (k, d) => { const v = parseInt(store(k), 10); return isNaN(v) ? d : v; };
+let musVol = numSetting('graft.musvol', 10), sfxVol = numSetting('graft.sfxvol', 10), shakeLvl = numSetting('graft.shake', 2);
 let hiscore = parseInt(store(hiKey()) || '0', 10) || 0;
 let muted = store('graft.mute') === '1';
 let musicOn = store('graft.music') !== '0';

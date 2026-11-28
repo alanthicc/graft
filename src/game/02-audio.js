@@ -1,7 +1,7 @@
 // ---------- audio ----------
 let actx = null, master = null, musicGain = null, noiseBuf = null, brownBuf = null;
 // the music sits a little under the effects, and dips for a moment under big hits (duck() below)
-const MUSIC_VOL = 0.4;
+let MUSIC_VOL = 0.4 * musVol / 10;
 const lastSfx = {};
 function gate(name, ms) { const n = performance.now(); if (n - (lastSfx[name] || 0) < ms) return false; lastSfx[name] = n; return true; }
 function ensureAudio() {

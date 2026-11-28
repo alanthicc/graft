@@ -207,7 +207,7 @@ function drawTracers() {
   ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
 }
 function drawBackground() {
-  if (stageN === 2 && state !== 'title' && artOk('hull_far') && artOk('hull_near')) { drawHull(); return; }
+  if (stageN === 2 && !onTitle() && artOk('hull_far') && artOk('hull_near')) { drawHull(); return; }
   if (skyGL()) { ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cvs.width, cvs.height); ctx.restore(); }
   else drawSky2D();
   const m = skyMood;

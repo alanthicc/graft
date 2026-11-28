@@ -27,6 +27,7 @@ function kill(e, mult) {
   }
   if (!e.boss) explode(e.x, e.y, e.big ? 1.7 : (e.small ? 0.6 : 1));
   shatter(e);
+  dropBuds(e);
   if (e.big && !e.boss) impact('big');
   if (e.boss) impact('blast', 1.2);
   if (e.onDeath) e.onDeath(e);

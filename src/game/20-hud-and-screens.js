@@ -50,6 +50,7 @@ function drawHUD() {
   plate(5, 5, st ? 198 : 148, 50, { vein: true, node: 12 });
   txt(pad(score, 8), 12, 21, 15, UI.txt);
   txt('HI ' + pad(Math.max(hiscore, score), 8), 12, 33, 9, UI.sub, 'left', FM, 500);
+  txt('BUD ' + budValue(), 146, 33, 9, budLv ? budColor(budLv, 66) : UI.mute, 'right', FM, 500);
   txt('CHAIN ' + chain, 12, 46, 10, chain ? UI.seed : UI.mute);
   txt('x' + cm.toFixed(1), 72, 46, 10, chain ? UI.amber : UI.mute);
   if (st) { ctx.globalAlpha = 0.5 + 0.5 * clamp(streakT / STREAK_TIME, 0, 1); txt('STREAK ' + streak + ' x' + streakMult().toFixed(1), 110, 46, 10, '#ff9cc8'); ctx.globalAlpha = 1; }
@@ -137,7 +138,10 @@ function drawTitle() {
   if (gr) txt(gr, 260, 531, 9, GRADE_COL[gr] || UI.soft, 'right', FD, 600);
   ctx.globalAlpha = 0.55 + 0.45 * pl; txt(prompt2('TO LAUNCH'), W / 2, 560, 13, UI.amber, 'center', FD, 600); ctx.globalAlpha = 1;
   txt('HI ' + pad(hiscore, 8) + '  ' + MODE.name, W / 2, 580, 10, UI.sub, 'center');
-  txt(padMode ? (padPS ? 'D-PAD: MODE / STAGE   SHARE: MUSIC   OPTIONS: PAUSE' : 'D-PAD: MODE / STAGE   VIEW: MUSIC   MENU: PAUSE') : touchMode ? 'Tap a box to change mode or stage' : 'LEFT/RIGHT: MODE   UP/DOWN: STAGE   M: SOUND   N: MUSIC   V: VOICE', W / 2, 597, 7, UI.mute, 'center', FM, 500);
+  txt(padMode ? 'D-PAD: DIFFICULTY / STAGE' : touchMode ? 'Tap a box to change difficulty or stage' : 'LEFT/RIGHT: DIFFICULTY   UP/DOWN: STAGE   M: SOUND   N: MUSIC', W / 2, 595, 7, UI.mute, 'center', FM, 500);
+  plate(124, 603, 112, 20, { c: 4, rivets: false });
+  txt('OPTIONS', W / 2, 616, 9, UI.soft, 'center', FD, 600);
+  txt(padMode ? (padPS ? 'TRIANGLE' : 'Y') : touchMode ? '' : 'O', 228, 616, 7, UI.mute, 'right', FM, 500);
 }
 // a centred steel card for the end and pause screens
 function card(y, h) { plate(30, y, W - 60, h, { c: 8, vein: true, node: W / 2 }); }
@@ -213,9 +217,12 @@ function drawStats(y, c) {
 }
 function drawPaused() {
   dim(0.6);
-  plate(60, 266, W - 120, 74, { c: 7, vein: true, node: W / 2 });
+  plate(60, 266, W - 120, 96, { c: 7, vein: true, node: W / 2 });
   steelText('PAUSED', W / 2, 300, 26);
   txt(padMode ? (padPS ? 'Press Options or Cross to resume' : 'Press Menu or A to resume') : touchMode ? 'Tap to resume' : 'Press P or Enter to resume', W / 2, 322, 10, UI.soft, 'center', FM, 500);
+  plate(124, 333, 112, 20, { c: 4, rivets: false });
+  txt('OPTIONS', W / 2, 346, 9, UI.soft, 'center', FD, 600);
+  txt(padMode ? (padPS ? 'TRIANGLE' : 'Y') : touchMode ? '' : 'O', 228, 346, 7, UI.mute, 'right', FM, 500);
 }
 
 // an enemy, pushed back by its knockback (by whole pixels in pixel mode), with its armour cracks on top
@@ -243,18 +250,19 @@ function render() {
   ctx.setTransform(sx, 0, 0, sy, 0, 0);
   if (PIX) ctx.imageSmoothingEnabled = false;
   shX = shY = 0;
-  if (shake > 0 && !RM) {
-    shX = rand(-1, 1) * shake * 9; shY = rand(-1, 1) * shake * 9;
+  if (shake > 0 && !RM && shakeLvl > 0) {
+    const sk = shake * 9 * shakeLvl / 2; shX = rand(-1, 1) * sk; shY = rand(-1, 1) * sk;
     if (PIX) { shX = Math.round(shX * PXS) / PXS; shY = Math.round(shY * PXS) / PXS; }  // shake by whole pixels
     ctx.translate(shX, shY);
   }
   drawBackground();
-  if (state !== 'title') {
+  if (!onTitle()) {
     for (const e of enemies) if (e.ground) drawEnemy(e);
     for (const e of enemies) if (!e.ground && !e.onTop) drawEnemy(e);
     for (const e of enemies) if (e.onTop) drawEnemy(e);
     FL = false;
     drawShots();
+    drawBuds();
     drawPlayer();
     drawParts();
     drawOvergrowthFx();
@@ -266,9 +274,11 @@ function render() {
   if (fa > 0) { ctx.fillStyle = 'rgba(255,245,225,' + Math.min(0.6, fa * 2).toFixed(2) + ')'; ctx.fillRect(-20, -20, W + 40, H + 40); }
   ctx.setTransform(sx, 0, 0, sy, 0, 0);
   if (state === 'title') drawTitle();
+  else if (onTitle()) { dim(0.35); drawOptions(); }
   else {
     drawHUD(); drawBanner();
-    if (state === 'over') drawOver();
+    if (state === 'options') drawOptions();
+    else if (state === 'over') drawOver();
     else if (state === 'clear') drawClear();
     else if (state === 'paused') drawPaused();
   }

@@ -33,3 +33,11 @@ const nf = fx.length; btn(11, true); frame(1); btn(11, false); frame(1); console
 plugged = false; frame(3); console.log('unplugged ok', g.state);
 if (g.fill) { plugged = true; g.fill(5); frame(1); btn(0, true); frame(2); btn(0, false); frame(2); console.log('pad tap with full shell -> rings', g.ring(0), g.ring(1), g.ring(2), 'releases', g.stats.releases);
   g.fill(5); btn(2, true); frame(90); btn(2, false); frame(2); console.log('pad hold square -> overgrowths', g.stats.overgrowths, 'rings', g.ring(0), g.ring(1), g.ring(2)); }
+// options: open from pause with Triangle, turn the music down, rebind release to Triangle, back out
+const tap = (i) => { btn(i, true); frame(1); btn(i, false); frame(1); };
+if (g.state !== 'paused') { tap(9); }
+tap(3); console.log('triangle on pause ->', g.state, 'row', g.opt.row);
+tap(13); tap(14); tap(14); tap(14); console.log('music row', g.opt.row, 'music vol', g.musVol);
+for (let i = 0; i < 5; i++) tap(13); console.log('row', g.opt.row); tap(0); console.log('page', g.opt.page, 'col', g.opt.col);
+for (let i = 0; i < 5; i++) tap(13); tap(0); console.log('listening', JSON.stringify(g.opt.listen)); tap(3); console.log('release pad ->', JSON.stringify(g.padBind.release), 'listen', g.opt.listen);
+tap(1); tap(1); console.log('back ->', g.state);

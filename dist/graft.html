@@ -103,7 +103,7 @@ const FM = '"IBM Plex Mono", ui-monospace, Menlo, monospace';
 const RM = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
 const TAU = Math.PI * 2;
 // ships are drawn bigger than their design size (bullets keep theirs); art/steel sprites are rendered at this scale
-const SHIP_S = 1.15, ENEMY_S = 1.3, BOSS_S = 1.15;   // bosses get BOSS_S on top of ENEMY_S
+const SHIP_S = 1.15, ENEMY_S = 1.3, BOSS_S = 1.4;    // bosses get BOSS_S on top of ENEMY_S
 const rand = (a, b) => a + Math.random() * (b - a);
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 
@@ -114,9 +114,14 @@ function store(k, v) {
 const MODES = {
   arcade: { key: 'arcade', name: 'ARCADE', lives: 3, bspd: 1, scoreK: 1, cracks: true, desc: '3 ships. The game as designed.' },
   casual: { key: 'casual', name: 'CASUAL', lives: 5, bspd: 0.82, scoreK: 0.5, cracks: false, desc: '5 ships, slower bullets, softer cracks, half score.' },
+  hard:   { key: 'hard', name: 'HARD', lives: 3, bspd: 1.15, scoreK: 1.5, cracks: true, desc: '3 ships, faster bullets, 1.5x score.' },
 };
-let MODE = store('graft.mode') === 'casual' ? MODES.casual : MODES.arcade;
-const hiKey = () => MODE.key === 'arcade' ? 'graft.hi' : 'graft.hi.casual';
+const MODE_ORDER = ['casual', 'arcade', 'hard'];
+let MODE = MODES[store('graft.mode')] || MODES.arcade;
+const hiKey = () => MODE.key === 'arcade' ? 'graft.hi' : 'graft.hi.' + MODE.key;
+// settings from the options screen: volumes 0-10 and screen shake 0 off, 1 half, 2 full
+const numSetting = (k, d) => { const v = parseInt(store(k), 10); return isNaN(v) ? d : v; };
+let musVol = numSetting('graft.musvol', 10), sfxVol = numSetting('graft.sfxvol', 10), shakeLvl = numSetting('graft.shake', 2);
 let hiscore = parseInt(store(hiKey()) || '0', 10) || 0;
 let muted = store('graft.mute') === '1';
 let musicOn = store('graft.music') !== '0';
@@ -402,7 +407,7 @@ layout();
 // ---------- audio ----------
 let actx = null, master = null, musicGain = null, noiseBuf = null, brownBuf = null;
 // the music sits a little under the effects, and dips for a moment under big hits (duck() below)
-const MUSIC_VOL = 0.4;
+let MUSIC_VOL = 0.4 * musVol / 10;
 const lastSfx = {};
 function gate(name, ms) { const n = performance.now(); if (n - (lastSfx[name] || 0) < ms) return false; lastSfx[name] = n; return true; }
 function ensureAudio() {
@@ -460,7 +465,7 @@ function buildSfxBus() {
   comp.threshold.value = -16; comp.knee.value = 6; comp.ratio.value = 5; comp.attack.value = 0.002; comp.release.value = 0.12;
   const sat = actx.createWaveShaper(); sat.curve = curve(1.6); sat.oversample = '2x';
   const out = actx.createGain(); out.gain.value = 1.35;
-  sfxBus = actx.createGain(); sfxBus.gain.value = 1;
+  sfxBus = actx.createGain(); sfxBus.gain.value = sfxVol / 10;
   sfxBus.connect(sat); sat.connect(comp); comp.connect(out); out.connect(master);
   // the dirt bus: driven hard into a steep curve, then darkened so the fizz stays out of the way
   const drive = actx.createWaveShaper(); drive.curve = curve(5); drive.oversample = '4x';
@@ -692,6 +697,9 @@ const sfx = {
   },
   // something's wrong with your ship (heat critical, last ship): one short klaxon blast
   danger() { if (!gate('danger', 1500)) return; if (!bank('klaxon', 0.35, { rate: 1.12, vary: 0, verb: 0.5 })) sv('sawtooth', 520, 540, 0.3, 0.06, { lp: 2000, q: 6 }); },
+  // catching a bud: a bright bell that climbs a pentatonic step with each catch in the run
+  bud(lv) { const m = 84 + [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24][(lv | 0) % 11]; sv('triangle', midi(m), 0, 0.16, 0.05, { verb: 0.5 }); sv('sine', midi(m + 12), 0, 0.09, 0.02, { delay: 0.012 }); },
+  budLost() { sv('sine', midi(76), midi(64), 0.22, 0.035, { sweep: 0.2 }); },
   oneup() { [71, 78, 83, 90].forEach((m, i) => { sv('triangle', midi(m), 0, 0.3, 0.07, { delay: i * 0.07, verb: 0.8 }); sv('sine', midi(m + 12), 0, 0.2, 0.025, { delay: i * 0.07 }); }); },
   // a bloom mine bursting: a pop and a spray of seeds
   bloom() { sn(0.04, 0.4, 'highpass', 900, 0); sv('sine', 140, 50, 0.2, 0.4, { dirt: true }); sv('sine', 220, 520, 0.18, 0.12, { verb: 0.5 }); crackle(6, 0.12, 0.08); },
@@ -1335,7 +1343,7 @@ const SONGS = {
 const mus = { next: 0, step: 0, song: null };
 function musicTick() {
   if (!actx || actx.state !== 'running' || !gtrIn) return;
-  const want = state === 'play' ? (bossRef ? 'boss' : stageN === 2 ? 'hive' : 'vault') : state === 'title' ? 'title' : null;
+  const want = state === 'play' ? (bossRef ? 'boss' : stageN === 2 ? 'hive' : 'vault') : onTitle() ? 'title' : null;
   if (!want || !musicOn || muted) { mus.song = null; return; }
   if (want !== mus.song) {
     mus.song = want; mus.step = 0; mus.next = actx.currentTime + 0.06;
@@ -1428,6 +1436,9 @@ const player = { x: 180, y: 560, alive: true, inv: 0, respawn: 0, fireCd: 0, ent
 const chainMult = () => 1 + chain * 0.5;
 // stages: which one is running, which the title will start, the victory roll after a stage boss, and this stage's tally
 let stageN = 1, startStage = 1, victory = null, stageStats = null;
+let optFrom = 'title';   // where the options screen was opened from
+const onTitle = () => state === 'title' || (state === 'options' && optFrom === 'title');
+const frozen = () => state === 'paused' || (state === 'options' && optFrom === 'paused');
 const STAGE_NAMES = { 1: 'FIRST LIGHT', 2: 'THE HIVE' }, LAST_STAGE = 2;
 
 // == 06-graft-shell.js ==
@@ -1966,6 +1977,7 @@ function kill(e, mult) {
   }
   if (!e.boss) explode(e.x, e.y, e.big ? 1.7 : (e.small ? 0.6 : 1));
   shatter(e);
+  dropBuds(e);
   if (e.big && !e.boss) impact('big');
   if (e.boss) impact('blast', 1.2);
   if (e.onDeath) e.onDeath(e);
@@ -2043,6 +2055,82 @@ function drawCracks(e) {
     }
   }
   ctx.restore();
+}
+// == 08c-buds.js ==
+// ---------- buds: score drops ----------
+// Shot-down enemies shed buds that float down the screen. Each one you catch is worth more than the last, up to a cap;
+// let one fall off the bottom and the value drops back to the start. Flying in close to collect them is the risk.
+const BUD_V = [50, 100, 150, 200, 300, 400, 600, 800, 1000, 1500, 2000];
+const BUD_MAG = 54, BUD_GET = 16, BUD_FALL = 58;
+let buds = [], budLv = 0, budBest = 0;
+function budValue() { return BUD_V[budLv]; }
+function budColor(lv, l) { const k = lv / (BUD_V.length - 1); return 'hsl(' + Math.round(130 - 88 * k) + ',' + Math.round(85 + 10 * k) + '%,' + Math.round((l || 62) + 18 * k) + '%)'; }
+function dropBuds(e) {
+  if (!e.score || e.noBuds) return;
+  const n = e.boss ? 22 : e.part ? 6 : e.big ? 4 : e.small ? (Math.random() < 0.5 ? 1 : 0) : 1;
+  for (let i = 0; i < n; i++) {
+    const a = rand(-Math.PI * 0.95, -Math.PI * 0.05), s = n > 1 ? rand(40, e.boss ? 170 : 110) : rand(10, 40);
+    buds.push({ x: e.x + rand(-6, 6), y: e.y + rand(-6, 6), vx: Math.cos(a) * s, vy: Math.sin(a) * s, t: rand(0, 6), r: rand(0, TAU), pull: 0 });
+  }
+}
+function catchBud(b) {
+  const v = budValue(); addScore(v);
+  popup(b.x, b.y - 8, budLv === BUD_V.length - 1 ? 'MAX ' + v : String(v), budColor(budLv, 70));
+  sfx.bud(budLv);
+  for (let i = 0; i < 5; i++) { const a = rand(0, TAU); parts.push({ x: b.x, y: b.y, vx: Math.cos(a) * 60, vy: Math.sin(a) * 60, life: 0.25, max: 0.25, size: 1.6, kind: 'spark', color: budColor(budLv, 74) }); }
+  budLv = Math.min(BUD_V.length - 1, budLv + 1); budBest = Math.max(budBest, budLv);
+  if (stageStats) stageStats.buds = (stageStats.buds || 0) + 1;
+}
+function updateBuds(dt) {
+  const p = player, home = !!victory || state === 'clear';
+  for (const b of buds) {
+    b.t += dt; b.r += dt * 1.6;
+    const dx = p.x - b.x, dy = p.y - b.y, d = Math.hypot(dx, dy) || 1;
+    if (home || (p.alive && d < BUD_MAG + (b.pull ? 30 : 0))) {
+      // drawn in toward the ship, faster the longer it is pulled
+      b.pull = Math.min(1, b.pull + dt * 3);
+      const acc = (home ? 900 : 700) * (0.4 + b.pull);
+      b.vx += dx / d * acc * dt; b.vy += dy / d * acc * dt;
+      b.vx *= 1 - dt * 3; b.vy *= 1 - dt * 3;
+      if (d < BUD_GET && (p.alive || home)) { b.got = true; catchBud(b); }
+    } else {
+      // drift down with a gentle sway
+      b.pull = 0;
+      b.vx += (Math.sin(b.t * 2.1) * 14 - b.vx) * Math.min(1, dt * 2);
+      b.vy += (BUD_FALL - b.vy) * Math.min(1, dt * 1.6);
+    }
+    b.x += b.vx * dt; b.y += b.vy * dt;
+    if (b.x < 6) { b.x = 6; b.vx = Math.abs(b.vx); } else if (b.x > W - 6) { b.x = W - 6; b.vx = -Math.abs(b.vx); }
+    if (b.y > H + 10 && !b.got) {
+      b.lost = true;
+      if (budLv > 0) { popup(b.x, H - 70, 'BUD LOST', '#8a96a6'); sfx.budLost(); }
+      budLv = 0;
+    }
+  }
+  buds = buds.filter(b => !b.got && !b.lost);
+}
+function drawBuds() {
+  if (!buds.length) return;
+  const col = budColor(budLv), hot = budColor(budLv, 80), open = 0.35 + 0.65 * budLv / (BUD_V.length - 1);
+  for (const b of buds) {
+    const pulse = 0.75 + 0.25 * Math.sin(b.t * 7);
+    ctx.save(); ctx.translate(b.x, b.y);
+    ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.28 * pulse; ctx.fillStyle = col;
+    ctx.beginPath(); ctx.arc(0, 0, 8 + 2 * open, 0, TAU); ctx.fill();
+    ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
+    ctx.rotate(Math.sin(b.r) * 0.35);
+    // petals that open wider as the value climbs
+    ctx.fillStyle = col;
+    for (let i = 0; i < 4; i++) {
+      ctx.save(); ctx.rotate(i * TAU / 4 + Math.PI / 4); ctx.translate(0, -2.2 - 1.6 * open);
+      ctx.beginPath(); ctx.ellipse(0, 0, 1.6 + open * 0.8, 2.6 + open * 1.2, 0, 0, TAU); ctx.fill(); ctx.restore();
+    }
+    // the pod and its bright heart
+    ctx.fillStyle = '#16202a'; ctx.beginPath(); ctx.ellipse(0, 0.4, 2.8, 3.6, 0, 0, TAU); ctx.fill();
+    ctx.fillStyle = hot; ctx.beginPath(); ctx.ellipse(0, 0, 2, 2.8, 0, 0, TAU); ctx.fill();
+    ctx.fillStyle = '#ffffff'; ctx.fillRect(-0.6, -1.4, 1.2, 1.2);
+    ctx.restore();
+  }
 }
 // == 09-enemies.js ==
 // ---------- enemies ----------
@@ -2530,7 +2618,7 @@ const TL2 = [
 // ---------- flow ----------
 function clearField(keepShell) {
   bossRef = null; ogFx = null; holdTimeline = false; banner = null; toast = null; flash = 0; shake = 0; hitStop = 0; victory = null;
-  shots = []; shards = []; eBullets = []; enemies = []; delayed = [];
+  shots = []; shards = []; eBullets = []; enemies = []; delayed = []; buds = [];
   stageT = 0; stateT = 0; evIdx = 0; chain = 0; thornsFlag = false;
   if (!keepShell) clearShell(false);
 }
@@ -2539,7 +2627,7 @@ function beginStage(n) {
   stageStats = { score: score, grafts: stats.grafts, lost: 0, chain: 0, rel: 0, t: 0, grade: null };
 }
 function startGame() {
-  ensureAudio(); clearField(); parts = [];
+  ensureAudio(); clearField(); parts = []; budLv = 0; budBest = 0;
   score = 0; lives = MODE.lives; nextExtra = 150000; bestChain = 0; bestRelease = 0; bonus = 0;
   streak = 0; streakT = 0; stats = { grafts: 0, releases: 0, overgrowths: 0, bestStreak: 0 };
   Object.assign(player, { x: 180, y: H + 30, alive: true, inv: 2, respawn: 0, fireCd: 0, enter: 0.9, roll: 0, spin: 0 });
@@ -2571,11 +2659,11 @@ function stageClear() {
   state = 'clear'; stateT = 0; saveHi(); sfx.oneup(); say(stageN >= LAST_STAGE ? 'The hive is broken.' : 'Stage clear.', 5);
 }
 function saveHi() { if (score > hiscore) { hiscore = score; store(hiKey(), String(hiscore)); } }
-function toggleMode() {
-  MODE = MODE.key === 'arcade' ? MODES.casual : MODES.arcade;
+function toggleMode(d) {
+  MODE = MODES[MODE_ORDER[(MODE_ORDER.indexOf(MODE.key) + (d || 1) + MODE_ORDER.length) % MODE_ORDER.length]];
   store('graft.mode', MODE.key);
   hiscore = parseInt(store(hiKey()) || '0', 10) || 0;
-  ensureAudio(); tone(MODE.key === 'arcade' ? 660 : 440, 0.08, 'triangle', 0.06);
+  ensureAudio(); tone(MODE.key === 'hard' ? 880 : MODE.key === 'arcade' ? 660 : 440, 0.08, 'triangle', 0.06);
 }
 function toggleStage(d) {
   startStage = ((startStage - 1 + (d || 1) + LAST_STAGE) % LAST_STAGE) + 1;
@@ -2604,7 +2692,7 @@ function startVictory(e) {
   victory = { t: 0, bx: e.x, by: e.y, x0: p.x, y0: p.y, burst: false, out: false };
   p.inv = 0; p.enter = 0; p.roll = 0; p.spin = 0; relHeld = false;
 }
-const V_LINE = 0.9, V_DIVE = 1.35, V_BURST = 2.0, V_END = 3.5;
+const V_LINE = 0.9, V_DIVE = 1.35, V_BURST = 2.0, V_END = 5.0, V_BACK = 0.28, V_LOW = 440;
 function updateVictory(p, dt) {
   const v = victory; v.t += dt;
   const ease = (u) => u < 0 ? 0 : u > 1 ? 1 : 1 - Math.pow(1 - u, 3);
@@ -2627,30 +2715,190 @@ function updateVictory(p, dt) {
       sfx.boom(true, v.bx); rumble(0.8, 0.9, 400);
       for (let i = 0; i < 26; i++) { const a = rand(0, TAU), s = rand(80, 260); parts.push({ x: v.bx, y: v.by, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: rand(0.4, 0.8), max: 0.8, size: rand(1.5, 3), kind: 'spark', color: i % 3 ? '#ffd79a' : '#eafcff' }); }
     }
-    // corkscrew out of the top: three barrel rolls and one full turn, slowing as it levels out
-    const u = (v.t - V_BURST) / (V_END - V_BURST), k = ease(u);
-    p.roll = k * TAU * 3; p.spin = ease(u * 1.4) * TAU;
-    p.x = v.bx + Math.sin(p.roll) * 16 * (1 - k);
-    p.y = v.by - (40 * u + 260 * u * u * u);
-    if (Math.random() < 0.9) parts.push({ x: p.x + rand(-4, 4), y: p.y + 10, vx: rand(-12, 12), vy: rand(20, 50), life: rand(0.4, 0.7), max: 0.7, size: rand(2.2, 4), kind: 'smoke' });
-    if (Math.random() < 0.6) { const a = p.roll + Math.PI / 2; parts.push({ x: p.x + Math.cos(a) * 14, y: p.y + 6, vx: Math.cos(a) * 40, vy: 70, life: 0.35, max: 0.35, size: 2, kind: 'spark', color: '#ffb347' }); }
+    // blown back out of the fire to the lower middle of the screen, then a long corkscrew climb up through the whole
+    // screen where it is easy to watch: three barrel rolls and one full turn, slow at first and accelerating away
+    const u = (v.t - V_BURST) / (V_END - V_BURST), cx = Math.max(70, Math.min(W - 70, v.bx));
+    if (u < V_BACK) {
+      const s = ease(u / V_BACK);
+      p.x = v.bx + (cx - v.bx) * s + Math.sin(s * Math.PI) * 26; p.y = v.by + (V_LOW - v.by) * s;
+      p.roll = s * Math.PI; p.spin = Math.sin(s * Math.PI) * 0.5;
+    } else {
+      const s = (u - V_BACK) / (1 - V_BACK), k = ease(s);
+      p.roll = Math.PI + k * TAU * 3; p.spin = ease(s * 1.3) * TAU;
+      p.x = cx + Math.sin(p.roll) * 24 * (1 - k * 0.6);
+      p.y = V_LOW - (V_LOW + 60) * Math.pow(s, 2.2);
+    }
     if (v.t >= V_END || p.y < -40) stageClear();
   }
+}
+// == 12b-options.js ==
+// ---------- options ----------
+// Difficulty, music and effects volume, the announcer, screen shake, rumble, and remappable keys and pad buttons.
+// Opened from the title (O, Triangle / Y, or the OPTIONS box) and from the pause screen. Settings are saved in the browser.
+const KEY_DEFAULT = { up: ['ArrowUp', 'KeyW'], down: ['ArrowDown', 'KeyS'], left: ['ArrowLeft', 'KeyA'], right: ['ArrowRight', 'KeyD'],
+  focus: ['ShiftLeft', 'ShiftRight'], release: ['KeyX', 'KeyK'], pause: ['KeyP'] };
+const PAD_DEFAULT = { focus: [4, 5, 6, 7], release: [0, 2], pause: [9] };
+const loadJSON = (k, d) => { try { const v = JSON.parse(store(k)); if (v && typeof v === 'object') return Object.assign(JSON.parse(JSON.stringify(d)), v); } catch (e) {} return JSON.parse(JSON.stringify(d)); };
+let BIND = loadJSON('graft.keys', KEY_DEFAULT), PADBIND = loadJSON('graft.pad', PAD_DEFAULT);
+let KEYMAP = {};
+function rebuildKeymap() { KEYMAP = {}; for (const act of Object.keys(BIND)) if (act !== 'pause') for (const c of BIND[act]) KEYMAP[c] = act; }
+rebuildKeymap();
+const isPauseKey = (code) => code === 'Escape' || BIND.pause.includes(code);
+const padHas = (act, now) => PADBIND[act].some(i => now[i]);
+const padDown = (act, now, prev) => PADBIND[act].some(i => now[i] && !prev[i]);
+const PAD_NAMES_PS = ['CROSS', 'CIRCLE', 'SQUARE', 'TRIANGLE', 'L1', 'R1', 'L2', 'R2', 'SHARE', 'OPTIONS', 'L3', 'R3', 'UP', 'DOWN', 'LEFT', 'RIGHT', 'PS', 'PAD'];
+const PAD_NAMES_X = ['A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT', 'VIEW', 'MENU', 'LS', 'RS', 'UP', 'DOWN', 'LEFT', 'RIGHT', 'HOME', 'PAD'];
+const padBtnName = (i) => (padPS ? PAD_NAMES_PS : PAD_NAMES_X)[i] || 'B' + i;
+function keyName(code) {
+  if (!code) return '-';
+  return code.replace(/^Key/, '').replace(/^Digit/, '').replace(/^Arrow(.*)/, (m, d) => d.toUpperCase()).replace('ShiftLeft', 'L-SHIFT').replace('ShiftRight', 'R-SHIFT')
+    .replace('ControlLeft', 'L-CTRL').replace('ControlRight', 'R-CTRL').replace('AltLeft', 'L-ALT').replace('AltRight', 'R-ALT').replace('Space', 'SPACE').toUpperCase();
+}
+const SHAKE_NAMES = ['OFF', 'HALF', 'FULL'];
+const OPT_ROWS = ['mode', 'music', 'sfx', 'voice', 'shake', 'rumble', 'controls', 'back'];
+const CTL_ROWS = ['up', 'down', 'left', 'right', 'focus', 'release', 'pause', 'reset', 'back'];
+const opt = { page: 'main', row: 0, col: 0, listen: null, t: 0 };
+function openOptions(from) { optFrom = from; state = 'options'; opt.page = 'main'; opt.row = 0; opt.listen = null; opt.t = 0; ensureAudio(); uiTick(1); }
+function closeOptions() { state = optFrom; opt.listen = null; uiTick(0); }
+function uiTick(k) { tone(k ? 720 : 520, 0.05, 'triangle', 0.05); }
+function setMusicVol(v) { musVol = clamp(v, 0, 10); store('graft.musvol', String(musVol)); MUSIC_VOL = 0.4 * musVol / 10; if (musicGain && musicOn) { try { musicGain.gain.cancelScheduledValues(0); } catch (e) {} musicGain.gain.value = MUSIC_VOL; } }
+function setSfxVol(v) { sfxVol = clamp(v, 0, 10); store('graft.sfxvol', String(sfxVol)); if (sfxBus) sfxBus.gain.value = sfxVol / 10; }
+function optRows() { return opt.page === 'main' ? OPT_ROWS : CTL_ROWS; }
+function optMove(d) { const n = optRows().length; opt.row = (opt.row + d + n) % n; uiTick(1); }
+// change the selected setting left (-1) or right (+1)
+function optChange(d) {
+  if (opt.page === 'controls') { opt.col = opt.col ? 0 : 1; uiTick(1); return; }
+  const r = OPT_ROWS[opt.row];
+  if (r === 'mode') { if (optFrom === 'paused') { tone(200, 0.08, 'square', 0.04); return; } toggleMode(d); return; }
+  if (r === 'music') setMusicVol(musVol + d);
+  else if (r === 'sfx') { setSfxVol(sfxVol + d); sfx.bud(sfxVol); return; }
+  else if (r === 'voice') { setVoice(!voiceOn); if (voiceOn) say('Voice on.', 5); }
+  else if (r === 'shake') { shakeLvl = (shakeLvl + d + 3) % 3; store('graft.shake', String(shakeLvl)); shake = 0.5; }
+  else if (r === 'rumble') { rumbleOn = !rumbleOn; store('graft.rumble', rumbleOn ? '1' : '0'); if (rumbleOn) rumble(0.5, 0.5, 160); }
+  else return;
+  uiTick(1);
+}
+function optSelect() {
+  const r = optRows()[opt.row];
+  if (opt.page === 'main') {
+    if (r === 'controls') { opt.page = 'controls'; opt.row = 0; opt.col = padMode ? 1 : 0; uiTick(1); }
+    else if (r === 'back') closeOptions();
+    else optChange(1);
+    return;
+  }
+  if (r === 'back') { opt.page = 'main'; opt.row = OPT_ROWS.indexOf('controls'); uiTick(0); return; }
+  if (r === 'reset') { BIND = loadJSON('', KEY_DEFAULT); PADBIND = loadJSON('', PAD_DEFAULT); saveBinds(); showToast('CONTROLS RESET', '#7fe0b0'); uiTick(1); return; }
+  if (opt.col === 1 && !PADBIND[r]) { tone(200, 0.08, 'square', 0.04); return; }   // movement is always the stick and d-pad
+  opt.listen = { act: r, pad: opt.col === 1, t: 0 }; uiTick(1);
+}
+function optBack() { if (opt.listen) { opt.listen = null; return; } if (opt.page === 'controls') { opt.page = 'main'; opt.row = OPT_ROWS.indexOf('controls'); uiTick(0); } else closeOptions(); }
+function saveBinds() { store('graft.keys', JSON.stringify(BIND)); store('graft.pad', JSON.stringify(PADBIND)); rebuildKeymap(); }
+// a key pressed while waiting for a new binding: it becomes the action's main key, and leaves any action that had it
+function bindKey(code) {
+  const act = opt.listen.act;
+  if (code === 'Escape' || code === 'Enter') { opt.listen = null; return; }
+  for (const a of Object.keys(BIND)) BIND[a] = BIND[a].filter(c => c !== code);
+  BIND[act] = [code].concat(BIND[act].slice(0, 1).filter(c => c !== code));
+  opt.listen = null; saveBinds(); uiTick(1);
+}
+function bindPad(btn) {
+  const act = opt.listen.act;
+  if (btn >= 12 && btn <= 15) return;                 // the d-pad steers
+  for (const a of Object.keys(PADBIND)) PADBIND[a] = PADBIND[a].filter(i => i !== btn);
+  PADBIND[act] = [btn];
+  opt.listen = null; saveBinds(); uiTick(1);
+}
+function optKey(e) {
+  e.preventDefault(); if (e.repeat) return;
+  if (opt.listen) { if (!opt.listen.pad) bindKey(e.code); else if (e.code === 'Escape') opt.listen = null; return; }
+  const act = KEYMAP[e.code];
+  if (act === 'up') optMove(-1); else if (act === 'down') optMove(1);
+  else if (act === 'left') optChange(-1); else if (act === 'right') optChange(1);
+  else if (e.code === 'Enter' || e.code === 'NumpadEnter' || e.code === 'Space' || e.code === 'KeyZ') optSelect();
+  else if (e.code === 'Escape' || e.code === 'Backspace' || e.code === 'KeyO') optBack();
+}
+// the pad on the options screen: stick or d-pad moves and changes, Cross picks, Circle goes back
+function optPad(now, prev, ax, ay) {
+  if (opt.listen) { if (opt.listen.pad) for (let i = 0; i < now.length; i++) if (now[i] && !prev[i]) { bindPad(i); return; } return; }
+  if (ay < -0.6 && padPrevAy >= -0.6) optMove(-1); else if (ay > 0.6 && padPrevAy <= 0.6) optMove(1);
+  if (ax < -0.6 && padPrevAx >= -0.6) optChange(-1); else if (ax > 0.6 && padPrevAx <= 0.6) optChange(1);
+  if (now[0] && !prev[0]) optSelect();
+  if ((now[1] && !prev[1]) || (now[3] && !prev[3])) optBack();
+}
+const OPT_Y0 = 214, OPT_DY = 26;
+function optTap(gx, gy) {
+  if (opt.listen) { opt.listen = null; return; }
+  const i = Math.floor((gy - OPT_Y0 + OPT_DY / 2) / OPT_DY);
+  if (i < 0 || i >= optRows().length) { optBack(); return; }
+  opt.row = i;
+  const r = optRows()[i];
+  if (opt.page === 'main' && ['mode', 'music', 'sfx', 'shake'].includes(r)) optChange(gx < W / 2 + 40 ? -1 : 1);
+  else if (opt.page === 'controls' && CTL_ROWS.slice(0, 7).includes(r)) { opt.col = gx > 250 ? 1 : 0; optSelect(); }
+  else optSelect();
+}
+function optValue(r) {
+  if (r === 'mode') return MODE.name;
+  if (r === 'music') return musVol;
+  if (r === 'sfx') return sfxVol;
+  if (r === 'voice') return voiceOn ? 'ON' : 'OFF';
+  if (r === 'shake') return SHAKE_NAMES[shakeLvl];
+  if (r === 'rumble') return rumbleOn ? 'ON' : 'OFF';
+  return '';
+}
+const OPT_LABEL = { mode: 'DIFFICULTY', music: 'MUSIC', sfx: 'EFFECTS', voice: 'ANNOUNCER', shake: 'SCREEN SHAKE', rumble: 'RUMBLE', controls: 'CONTROLS', back: 'BACK',
+  up: 'UP', down: 'DOWN', left: 'LEFT', right: 'RIGHT', focus: 'FOCUS', release: 'RELEASE', pause: 'PAUSE', reset: 'RESET TO DEFAULTS' };
+function drawOptions() {
+  opt.t += 1 / 60;
+  if (optFrom === 'paused') dim(0.6);
+  const rows = optRows(), h = 96 + rows.length * OPT_DY;
+  plate(24, OPT_Y0 - 66, W - 48, h, { c: 8, vein: true, node: W / 2 });
+  steelText(opt.page === 'main' ? 'OPTIONS' : 'CONTROLS', W / 2, OPT_Y0 - 30, 24);
+  if (opt.page === 'controls') { txt('KEY', 214, OPT_Y0 - 12, 8, opt.col ? UI.mute : UI.amber, 'center', FD, 600); txt('PAD', 290, OPT_Y0 - 12, 8, opt.col ? UI.amber : UI.mute, 'center', FD, 600); }
+  rows.forEach((r, i) => {
+    const y = OPT_Y0 + i * OPT_DY, sel = i === opt.row, lock = r === 'mode' && optFrom === 'paused';
+    if (sel) { plate(36, y - 11, W - 72, 20, { c: 3, rivets: false }); chevron(46, y - 1, 1, UI.red); }
+    const lc = lock ? UI.mute : sel ? UI.txt : UI.soft;
+    txt(OPT_LABEL[r], 56, y + 3, 10, lc, 'left', FD, 600);
+    if (opt.page === 'main') {
+      const v = optValue(r);
+      if (r === 'music' || r === 'sfx') {
+        for (let k = 0; k < 10; k++) { ctx.fillStyle = k < v ? (sel ? UI.amber : UI.seed) : UI.lo; ctx.fillRect(196 + k * 10, y - 4, 8, 7); }
+        txt(String(v), 316, y + 3, 9, lc, 'right', FD, 600);
+      } else if (v !== '') {
+        txt(String(v), 316, y + 3, 10, lock ? UI.mute : sel ? UI.amber : UI.soft, 'right', FD, 600);
+        if (sel && !lock && r !== 'controls' && r !== 'back') { chevron(236, y - 1, -1, UI.vein); chevron(322, y - 1, 1, UI.vein); }
+      }
+      if (r === 'controls' || r === 'back') txt('>', 316, y + 3, 10, sel ? UI.amber : UI.mute, 'right', FD, 600);
+    } else if (CTL_ROWS.indexOf(r) < 7) {
+      const wait = opt.listen && opt.listen.act === r, blink = Math.sin(opt.t * 10) > 0;
+      const kv = wait && !opt.listen.pad ? (blink ? 'PRESS A KEY' : '') : keyName(BIND[r][0]);
+      const pv = wait && opt.listen.pad ? (blink ? 'PRESS' : '') : PADBIND[r] ? padBtnName(PADBIND[r][0]) : 'STICK';
+      txt(kv, 214, y + 3, 9, sel && opt.col === 0 ? UI.amber : UI.soft, 'center', FD, 600);
+      txt(pv, 290, y + 3, 9, sel && opt.col === 1 ? UI.amber : PADBIND[r] ? UI.soft : UI.mute, 'center', FD, 600);
+    }
+  });
+  const hy = OPT_Y0 + rows.length * OPT_DY + 12;
+  const hint = opt.listen ? (opt.listen.pad ? 'Press a pad button.  ESC cancels.' : 'Press a key.  ESC cancels.')
+    : touchMode && !padMode ? 'Tap a row to change it.  Tap outside to go back.'
+    : padMode ? (padPS ? 'STICK: MOVE / CHANGE   CROSS: PICK   CIRCLE: BACK' : 'STICK: MOVE / CHANGE   A: PICK   B: BACK')
+    : opt.page === 'main' ? 'UP/DOWN: MOVE   LEFT/RIGHT: CHANGE   ENTER: PICK   ESC: BACK' : 'LEFT/RIGHT: KEY OR PAD   ENTER: REBIND   ESC: BACK';
+  txt(hint, W / 2, hy, 7, UI.mute, 'center', FM, 500);
+  if (opt.page === 'main' && OPT_ROWS[opt.row] === 'mode') txt(optFrom === 'paused' ? 'Difficulty changes between runs.' : MODE.desc, W / 2, hy + 12, 7, UI.soft, 'center', FM, 500);
 }
 // == 13-input.js ==
 // ---------- input ----------
 const keys = {};
-const KEYMAP = { ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right',
-  ShiftLeft: 'focus', ShiftRight: 'focus', KeyX: 'release', KeyK: 'release' };
 let relHeld = false, relHeldT = 0, relDone = false;
 function relPress() { if (relHeld) return; relHeld = true; relHeldT = 0; relDone = false; }
 function relUp() { if (relHeld && !relDone) release(false); relHeld = false; }
 window.addEventListener('keydown', (e) => {
+  if (state === 'options') { ensureAudio(); optKey(e); return; }
   const act = KEYMAP[e.code];
-  if (act) { e.preventDefault(); keys[act] = true; if (act === 'release' && !e.repeat && state === 'play') relPress(); if (state === 'title' && !e.repeat && (act === 'left' || act === 'right')) toggleMode(); if (state === 'title' && !e.repeat && (act === 'up' || act === 'down')) toggleStage(act === 'up' ? -1 : 1); }
+  if (act) { e.preventDefault(); keys[act] = true; if (act === 'release' && !e.repeat && state === 'play') relPress(); if (state === 'title' && !e.repeat && (act === 'left' || act === 'right')) toggleMode(act === 'left' ? -1 : 1); if (state === 'title' && !e.repeat && (act === 'up' || act === 'down')) toggleStage(act === 'up' ? -1 : 1); }
+  if (e.code === 'KeyO' && (state === 'title' || state === 'paused') && !e.repeat) { e.preventDefault(); openOptions(state); return; }
   if (e.code === 'Enter' || e.code === 'NumpadEnter' || ((e.code === 'Space' || e.code === 'KeyZ') && state !== 'play')) { e.preventDefault(); if (!e.repeat) primaryAction(); }
   else if (e.code === 'Space') e.preventDefault();
-  else if (e.code === 'KeyP' || e.code === 'Escape') togglePause();
+  else if (isPauseKey(e.code)) togglePause();
   else if (e.code === 'KeyM') setMuted(!muted);
   else if (e.code === 'KeyN') setMusic(!musicOn);
   else if (e.code === 'KeyV') { setVoice(!voiceOn); showToast(voiceOn ? 'VOICE ON' : 'VOICE OFF', '#7fe0b0'); if (voiceOn) say('Voice on.', 5); }
@@ -2712,17 +2960,19 @@ function pollPad() {
   let ax = +gp.axes[0] || 0, ay = +gp.axes[1] || 0; const m = Math.hypot(ax, ay);
   if (m < 0.2) ax = ay = 0; else { const k = Math.min(1, (m - 0.2) / 0.7) / m; ax *= k; ay *= k; }
   if (now[14]) ax = -1; if (now[15]) ax = 1; if (now[12]) ay = -1; if (now[13]) ay = 1;
-  padAx = ax; padAy = ay; padFocus = !!(now[4] || now[5] || now[6] || now[7]);
+  padAx = ax; padAy = ay; padFocus = padHas('focus', now);
   const any = now.some(Boolean) || m > 0.5;
   if (any && !padMode) { padMode = true; padPS = padName(gp.id); }
   if (any) ensureAudio();
-  if (state === 'play' && (down(0) || down(2))) relPress();
-  if ((up(0) || up(2)) && !now[0] && !now[2]) relUp();
-  if (down(9)) { if (state === 'play' || state === 'paused') togglePause(); else primaryAction(); }
+  if (state === 'options') { optPad(now, padPrev, ax, ay); padPrev = now; padPrevAx = ax; padPrevAy = ay; return; }
+  if (state === 'play' && padDown('release', now, padPrev)) relPress();
+  if (relHeld && !padHas('release', now) && PADBIND.release.some(i => padPrev[i])) relUp();
+  if ((state === 'title' || state === 'paused') && down(3)) { openOptions(state); padPrev = now; return; }
+  if (padDown('pause', now, padPrev)) { if (state === 'play' || state === 'paused') togglePause(); else primaryAction(); }
   else if (down(0) && state !== 'play') primaryAction();
   if (down(8)) setMusic(!musicOn);
   if (down(11)) { rumbleOn = !rumbleOn; store('graft.rumble', rumbleOn ? '1' : '0'); showToast(rumbleOn ? 'RUMBLE ON' : 'RUMBLE OFF', '#7fe0b0'); if (rumbleOn) rumble(0.5, 0.5, 160); }
-  if (state === 'title' && ((ax < -0.6 && padPrevAx >= -0.6) || (ax > 0.6 && padPrevAx <= 0.6))) toggleMode();
+  if (state === 'title' && ((ax < -0.6 && padPrevAx >= -0.6) || (ax > 0.6 && padPrevAx <= 0.6))) toggleMode(ax < 0 ? -1 : 1);
   if (state === 'title' && ((ay < -0.6 && padPrevAy >= -0.6) || (ay > 0.6 && padPrevAy <= 0.6))) toggleStage(ay < 0 ? -1 : 1);
   padPrev = now; padPrevAx = ax; padPrevAy = ay;
 }
@@ -2734,11 +2984,14 @@ window.addEventListener('pointerdown', (e) => {
   if (e.pointerType === 'touch' || e.pointerType === 'pen') enableTouch();
   if (e.target.closest && e.target.closest('button')) return;
   ensureAudio();
+  const vr = viewEl().getBoundingClientRect(), gy = (e.clientY - vr.top) / Math.max(1, vr.height) * H, gx = (e.clientX - vr.left) / Math.max(1, vr.width) * W;
+  if (state === 'options') { optTap(gx, gy); return; }
   if (state === 'title') {
-    const r = viewEl().getBoundingClientRect(), gy = (e.clientY - r.top) / Math.max(1, r.height) * H;
-    if (gy > 470 && gy < 512) { toggleMode(); return; }
+    if (gy > 470 && gy < 512) { toggleMode(1); return; }
     if (gy >= 512 && gy < 546) { toggleStage(1); return; }
+    if (gy >= 600 && gy < 626) { openOptions('title'); return; }
   }
+  if (state === 'paused' && gy > 330 && gy < 356) { openOptions('paused'); return; }
   if (state !== 'play') { primaryAction(); return; }
   if (movePtr === null) { movePtr = e.pointerId; lastPX = e.clientX; lastPY = e.clientY; }
 });
@@ -2764,7 +3017,7 @@ btnPause.addEventListener('click', () => { if (state === 'play' || state === 'pa
 // ---------- update ----------
 function update(dt) {
   t += dt;
-  if (state === 'paused') return;
+  if (frozen()) return;
   if (hitStop > 0) { hitStop -= dt; return; }
   stateT += dt;
   for (let i = waves.length - 1; i >= 0; i--) if ((waves[i].t += dt) >= waves[i].life) waves.splice(i, 1);
@@ -2782,7 +3035,7 @@ function update(dt) {
   if (streakT > 0 && state === 'play') { streakT -= dt; if (streakT <= 0) endStreak(); }
   if (stageStats && state === 'play') { stageStats.chain = Math.max(stageStats.chain, chain); stageStats.t += dt; }
   for (let i = 0; i < 3; i++) ringRot[i] += RING_SPIN[i] * dt;
-  if (state === 'title') { updateParts(dt); return; }
+  if (onTitle()) { updateParts(dt); return; }
 
   for (let i = delayed.length - 1; i >= 0; i--) { delayed[i].t -= dt; if (delayed[i].t <= 0) { const fn = delayed[i].fn; delayed.splice(i, 1); fn(); } }
   if (state === 'play' && !holdTimeline) { stageT += dt; while (evIdx < TIMELINE.length && TIMELINE[evIdx][0] <= stageT) TIMELINE[evIdx++][1](); }
@@ -2795,6 +3048,7 @@ function update(dt) {
   hitEnemies();
   updateEnemyBullets(dt);
   updateParts(dt);
+  updateBuds(dt);
   enemies = enemies.filter(e => !e.dead && !e.gone);
   if (state === 'play' && lives <= 0 && !player.alive && player.respawn <= 0) gameOver();
 }
@@ -3200,7 +3454,7 @@ function drawTracers() {
   ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
 }
 function drawBackground() {
-  if (stageN === 2 && state !== 'title' && artOk('hull_far') && artOk('hull_near')) { drawHull(); return; }
+  if (stageN === 2 && !onTitle() && artOk('hull_far') && artOk('hull_near')) { drawHull(); return; }
   if (skyGL()) { ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cvs.width, cvs.height); ctx.restore(); }
   else drawSky2D();
   const m = skyMood;
@@ -3675,7 +3929,7 @@ function drawPlayer() {
 function drawCore() { if (shipHidden()) return; withPose(drawCoreRaw); }
 function drawCoreRaw() {
   const p = player;
-  if (!p.alive || state === 'title') return;
+  if (!p.alive || onTitle()) return;
   const glow = clamp(1 - (p.nearD - 6) / 34, 0, 1);
   // with the steel ship the core is a small hard dot so the heart around it still shows
   const st = artOk('st_ship'), dr = st ? 1.5 : 2.4, ga = st ? 0.22 : 0.5;
@@ -4593,20 +4847,13 @@ function drawPartsPix() {
 // == 19b-overgrowth-fx.js ==
 // ---------- the overgrowth burst ----------
 // Filling all 36 slots and letting the whole shell go is the game's biggest moment, so it gets its own effect:
-// the screen bleaches gold, god-rays fan out from the ship, three shockwaves roll out one after another, a storm
-// of seed petals blows to the screen edges, and golden vines grow in from every edge and wither away.
+// the screen bleaches gold, three shockwaves roll out one after another and a storm of seed petals blows to the edges.
 let ogFx = null;
 const OG_LIFE = 2.2;
 function overgrowthFx(x, y) {
-  const petals = [], vines = [];
+  const petals = [];
   for (let i = 0; i < 64; i++) petals.push({ a: i / 64 * TAU + rand(-0.05, 0.05), v: rand(0.65, 1.15), s: rand(2.4, 4.6), spin: rand(-8, 8), hue: i % 4 });
-  for (let i = 0; i < 14; i++) {
-    // each vine starts on a screen edge and reaches toward the ship with a curl
-    const e = i % 4, u = rand(0.08, 0.92);
-    const sx = e === 0 ? u * W : e === 1 ? W + 6 : e === 2 ? u * W : -6, sy = e === 0 ? -6 : e === 1 ? u * H : e === 2 ? H + 6 : u * H;
-    vines.push({ sx, sy, curl: rand(-1, 1) * 90, reach: rand(0.45, 0.75), w: rand(1.6, 3.2), d: rand(0, 0.18) });
-  }
-  ogFx = { x, y, t: 0, petals, vines };
+  ogFx = { x, y, t: 0, petals };
   flash = Math.max(flash, 0.75); hitStop = 0.2; shake = Math.max(shake, 0.75);
   wave(x, y, 2.2, 0.9);
   later(0.14, () => { wave(x, y, 1.6, 0.8); shake = Math.max(shake, 0.5); });
@@ -4621,20 +4868,9 @@ function drawOvergrowthFx() {
   const t = f.t, k = t / OG_LIFE, ease = 1 - Math.pow(1 - Math.min(1, t / 0.9), 3);
   ctx.save();
   // golden wash over the whole field, strongest at the start, with a slow pulse
-  ctx.globalAlpha = Math.max(0, 0.42 * (1 - k) * (0.8 + 0.2 * Math.sin(t * 18)));
+  ctx.globalAlpha = Math.max(0, 0.5 * (1 - k) * (0.8 + 0.2 * Math.sin(t * 18)));
   ctx.fillStyle = '#ffb347'; ctx.fillRect(-20, -20, W + 40, H + 40);
   ctx.globalCompositeOperation = 'lighter';
-  // god-rays: long thin wedges turning slowly around the ship
-  const rays = 16, ra = Math.max(0, 1 - t / 1.3);
-  if (ra > 0) {
-    for (let i = 0; i < rays; i++) {
-      const a = i / rays * TAU + t * 0.6, w = 0.07 + 0.03 * Math.sin(i * 2.3), L = 760;
-      ctx.globalAlpha = ra * (i % 2 ? 0.22 : 0.36); ctx.fillStyle = i % 3 ? '#ffd76a' : '#fff6dc';
-      ctx.beginPath(); ctx.moveTo(f.x, f.y);
-      ctx.lineTo(f.x + Math.cos(a - w) * L, f.y + Math.sin(a - w) * L); ctx.lineTo(f.x + Math.cos(a + w) * L, f.y + Math.sin(a + w) * L);
-      ctx.closePath(); ctx.fill();
-    }
-  }
   // a hot core flare and two bright rings chasing the shockwaves
   const cf = Math.max(0, 1 - t / 0.5);
   if (cf > 0) { ctx.globalAlpha = cf; ctx.fillStyle = '#fffbe8'; ogDisc(f.x, f.y, 30 + 90 * (1 - cf)); }
@@ -4645,22 +4881,6 @@ function drawOvergrowthFx() {
     ctx.beginPath(); ctx.arc(f.x, f.y, r, 0, TAU); ctx.stroke();
   }
   ctx.globalCompositeOperation = 'source-over';
-  // golden vines growing in from the screen edges, then withering
-  const grow = Math.min(1, t / 0.7), wither = Math.max(0, (t - 1.2) / 1.0);
-  for (const v of f.vines) {
-    const g = Math.min(1, Math.max(0, (t - v.d) / 0.7)); if (g <= 0) continue;
-    const ex = v.sx + (f.x - v.sx) * v.reach, ey = v.sy + (f.y - v.sy) * v.reach;
-    const mx = (v.sx + ex) / 2 + v.curl * Math.sign(ey - v.sy || 1), my = (v.sy + ey) / 2 - v.curl * Math.sign(ex - v.sx || 1);
-    const n = 18, upto = Math.ceil(n * g * grow + 0.0001);
-    ctx.globalAlpha = Math.max(0, 0.9 * (1 - wither)); ctx.strokeStyle = '#ffcf5a'; ctx.lineCap = 'round';
-    let px = v.sx, py = v.sy;
-    for (let i = 1; i <= Math.min(n, upto); i++) {
-      const u = i / n, x = (1 - u) * (1 - u) * v.sx + 2 * u * (1 - u) * mx + u * u * ex, y = (1 - u) * (1 - u) * v.sy + 2 * u * (1 - u) * my + u * u * ey;
-      ctx.lineWidth = v.w * (1.4 - u); ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(x, y); ctx.stroke();
-      if (i % 4 === 0) { ctx.fillStyle = '#c8ffb0'; ogDisc(x + Math.sin(i + v.curl) * 4, y + Math.cos(i) * 4, 1.6 + v.w * 0.5); }
-      px = x; py = y;
-    }
-  }
   // a storm of seed petals blown out to the edges, tumbling as they go
   const pa = Math.max(0, 1 - Math.max(0, t - 0.9) / 1.1);
   for (const p of f.petals) {
@@ -4724,6 +4944,7 @@ function drawHUD() {
   plate(5, 5, st ? 198 : 148, 50, { vein: true, node: 12 });
   txt(pad(score, 8), 12, 21, 15, UI.txt);
   txt('HI ' + pad(Math.max(hiscore, score), 8), 12, 33, 9, UI.sub, 'left', FM, 500);
+  txt('BUD ' + budValue(), 146, 33, 9, budLv ? budColor(budLv, 66) : UI.mute, 'right', FM, 500);
   txt('CHAIN ' + chain, 12, 46, 10, chain ? UI.seed : UI.mute);
   txt('x' + cm.toFixed(1), 72, 46, 10, chain ? UI.amber : UI.mute);
   if (st) { ctx.globalAlpha = 0.5 + 0.5 * clamp(streakT / STREAK_TIME, 0, 1); txt('STREAK ' + streak + ' x' + streakMult().toFixed(1), 110, 46, 10, '#ff9cc8'); ctx.globalAlpha = 1; }
@@ -4811,7 +5032,10 @@ function drawTitle() {
   if (gr) txt(gr, 260, 531, 9, GRADE_COL[gr] || UI.soft, 'right', FD, 600);
   ctx.globalAlpha = 0.55 + 0.45 * pl; txt(prompt2('TO LAUNCH'), W / 2, 560, 13, UI.amber, 'center', FD, 600); ctx.globalAlpha = 1;
   txt('HI ' + pad(hiscore, 8) + '  ' + MODE.name, W / 2, 580, 10, UI.sub, 'center');
-  txt(padMode ? (padPS ? 'D-PAD: MODE / STAGE   SHARE: MUSIC   OPTIONS: PAUSE' : 'D-PAD: MODE / STAGE   VIEW: MUSIC   MENU: PAUSE') : touchMode ? 'Tap a box to change mode or stage' : 'LEFT/RIGHT: MODE   UP/DOWN: STAGE   M: SOUND   N: MUSIC   V: VOICE', W / 2, 597, 7, UI.mute, 'center', FM, 500);
+  txt(padMode ? 'D-PAD: DIFFICULTY / STAGE' : touchMode ? 'Tap a box to change difficulty or stage' : 'LEFT/RIGHT: DIFFICULTY   UP/DOWN: STAGE   M: SOUND   N: MUSIC', W / 2, 595, 7, UI.mute, 'center', FM, 500);
+  plate(124, 603, 112, 20, { c: 4, rivets: false });
+  txt('OPTIONS', W / 2, 616, 9, UI.soft, 'center', FD, 600);
+  txt(padMode ? (padPS ? 'TRIANGLE' : 'Y') : touchMode ? '' : 'O', 228, 616, 7, UI.mute, 'right', FM, 500);
 }
 // a centred steel card for the end and pause screens
 function card(y, h) { plate(30, y, W - 60, h, { c: 8, vein: true, node: W / 2 }); }
@@ -4887,9 +5111,12 @@ function drawStats(y, c) {
 }
 function drawPaused() {
   dim(0.6);
-  plate(60, 266, W - 120, 74, { c: 7, vein: true, node: W / 2 });
+  plate(60, 266, W - 120, 96, { c: 7, vein: true, node: W / 2 });
   steelText('PAUSED', W / 2, 300, 26);
   txt(padMode ? (padPS ? 'Press Options or Cross to resume' : 'Press Menu or A to resume') : touchMode ? 'Tap to resume' : 'Press P or Enter to resume', W / 2, 322, 10, UI.soft, 'center', FM, 500);
+  plate(124, 333, 112, 20, { c: 4, rivets: false });
+  txt('OPTIONS', W / 2, 346, 9, UI.soft, 'center', FD, 600);
+  txt(padMode ? (padPS ? 'TRIANGLE' : 'Y') : touchMode ? '' : 'O', 228, 346, 7, UI.mute, 'right', FM, 500);
 }
 
 // an enemy, pushed back by its knockback (by whole pixels in pixel mode), with its armour cracks on top
@@ -4917,18 +5144,19 @@ function render() {
   ctx.setTransform(sx, 0, 0, sy, 0, 0);
   if (PIX) ctx.imageSmoothingEnabled = false;
   shX = shY = 0;
-  if (shake > 0 && !RM) {
-    shX = rand(-1, 1) * shake * 9; shY = rand(-1, 1) * shake * 9;
+  if (shake > 0 && !RM && shakeLvl > 0) {
+    const sk = shake * 9 * shakeLvl / 2; shX = rand(-1, 1) * sk; shY = rand(-1, 1) * sk;
     if (PIX) { shX = Math.round(shX * PXS) / PXS; shY = Math.round(shY * PXS) / PXS; }  // shake by whole pixels
     ctx.translate(shX, shY);
   }
   drawBackground();
-  if (state !== 'title') {
+  if (!onTitle()) {
     for (const e of enemies) if (e.ground) drawEnemy(e);
     for (const e of enemies) if (!e.ground && !e.onTop) drawEnemy(e);
     for (const e of enemies) if (e.onTop) drawEnemy(e);
     FL = false;
     drawShots();
+    drawBuds();
     drawPlayer();
     drawParts();
     drawOvergrowthFx();
@@ -4940,9 +5168,11 @@ function render() {
   if (fa > 0) { ctx.fillStyle = 'rgba(255,245,225,' + Math.min(0.6, fa * 2).toFixed(2) + ')'; ctx.fillRect(-20, -20, W + 40, H + 40); }
   ctx.setTransform(sx, 0, 0, sy, 0, 0);
   if (state === 'title') drawTitle();
+  else if (onTitle()) { dim(0.35); drawOptions(); }
   else {
     drawHUD(); drawBanner();
-    if (state === 'over') drawOver();
+    if (state === 'options') drawOptions();
+    else if (state === 'over') drawOver();
     else if (state === 'clear') drawClear();
     else if (state === 'paused') drawPaused();
   }
@@ -4967,7 +5197,7 @@ function loop(now) {
 if (document.fonts && document.fonts.load) { document.fonts.load('800 20px "Unbounded"').catch(() => {}); document.fonts.load('600 12px "IBM Plex Mono"').catch(() => {}); }
 window.__graft = { render, update, startGame, release, keys, player, graftCount,
   get state() { return state; }, get stageT() { return stageT; }, get enemies() { return enemies; }, get eBullets() { return eBullets; },
-  get score() { return score; }, get lives() { return lives; }, get chain() { return chain; }, get bestRelease() { return bestRelease; }, get streak() { return streak; }, get stats() { return stats; }, get mode() { return MODE.key; }, get stageN() { return stageN; }, get stageStats() { return stageStats; }, get startStage() { return startStage; }, get heat() { return heat; }, toggleMode };
+  get score() { return score; }, get lives() { return lives; }, get chain() { return chain; }, get bestRelease() { return bestRelease; }, get streak() { return streak; }, get stats() { return stats; }, get mode() { return MODE.key; }, get stageN() { return stageN; }, get stageStats() { return stageStats; }, get startStage() { return startStage; }, get heat() { return heat; }, get opt() { return opt; }, get padBind() { return PADBIND; }, get keyBind() { return BIND; }, get musVol() { return musVol; }, get buds() { return buds; }, get budLv() { return budLv; }, toggleMode, openOptions };
 requestAnimationFrame(loop);
 })();
 </script>

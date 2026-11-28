@@ -359,7 +359,7 @@ const SONGS = {
 const mus = { next: 0, step: 0, song: null };
 function musicTick() {
   if (!actx || actx.state !== 'running' || !gtrIn) return;
-  const want = state === 'play' ? (bossRef ? 'boss' : stageN === 2 ? 'hive' : 'vault') : state === 'title' ? 'title' : null;
+  const want = state === 'play' ? (bossRef ? 'boss' : stageN === 2 ? 'hive' : 'vault') : onTitle() ? 'title' : null;
   if (!want || !musicOn || muted) { mus.song = null; return; }
   if (want !== mus.song) {
     mus.song = want; mus.step = 0; mus.next = actx.currentTime + 0.06;

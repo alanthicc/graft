@@ -1,7 +1,7 @@
 // ---------- flow ----------
 function clearField(keepShell) {
   bossRef = null; ogFx = null; holdTimeline = false; banner = null; toast = null; flash = 0; shake = 0; hitStop = 0; victory = null;
-  shots = []; shards = []; eBullets = []; enemies = []; delayed = [];
+  shots = []; shards = []; eBullets = []; enemies = []; delayed = []; buds = [];
   stageT = 0; stateT = 0; evIdx = 0; chain = 0; thornsFlag = false;
   if (!keepShell) clearShell(false);
 }
@@ -10,7 +10,7 @@ function beginStage(n) {
   stageStats = { score: score, grafts: stats.grafts, lost: 0, chain: 0, rel: 0, t: 0, grade: null };
 }
 function startGame() {
-  ensureAudio(); clearField(); parts = [];
+  ensureAudio(); clearField(); parts = []; budLv = 0; budBest = 0;
   score = 0; lives = MODE.lives; nextExtra = 150000; bestChain = 0; bestRelease = 0; bonus = 0;
   streak = 0; streakT = 0; stats = { grafts: 0, releases: 0, overgrowths: 0, bestStreak: 0 };
   Object.assign(player, { x: 180, y: H + 30, alive: true, inv: 2, respawn: 0, fireCd: 0, enter: 0.9, roll: 0, spin: 0 });
@@ -42,11 +42,11 @@ function stageClear() {
   state = 'clear'; stateT = 0; saveHi(); sfx.oneup(); say(stageN >= LAST_STAGE ? 'The hive is broken.' : 'Stage clear.', 5);
 }
 function saveHi() { if (score > hiscore) { hiscore = score; store(hiKey(), String(hiscore)); } }
-function toggleMode() {
-  MODE = MODE.key === 'arcade' ? MODES.casual : MODES.arcade;
+function toggleMode(d) {
+  MODE = MODES[MODE_ORDER[(MODE_ORDER.indexOf(MODE.key) + (d || 1) + MODE_ORDER.length) % MODE_ORDER.length]];
   store('graft.mode', MODE.key);
   hiscore = parseInt(store(hiKey()) || '0', 10) || 0;
-  ensureAudio(); tone(MODE.key === 'arcade' ? 660 : 440, 0.08, 'triangle', 0.06);
+  ensureAudio(); tone(MODE.key === 'hard' ? 880 : MODE.key === 'arcade' ? 660 : 440, 0.08, 'triangle', 0.06);
 }
 function toggleStage(d) {
   startStage = ((startStage - 1 + (d || 1) + LAST_STAGE) % LAST_STAGE) + 1;
@@ -75,7 +75,7 @@ function startVictory(e) {
   victory = { t: 0, bx: e.x, by: e.y, x0: p.x, y0: p.y, burst: false, out: false };
   p.inv = 0; p.enter = 0; p.roll = 0; p.spin = 0; relHeld = false;
 }
-const V_LINE = 0.9, V_DIVE = 1.35, V_BURST = 2.0, V_END = 3.5;
+const V_LINE = 0.9, V_DIVE = 1.35, V_BURST = 2.0, V_END = 5.0, V_BACK = 0.28, V_LOW = 440;
 function updateVictory(p, dt) {
   const v = victory; v.t += dt;
   const ease = (u) => u < 0 ? 0 : u > 1 ? 1 : 1 - Math.pow(1 - u, 3);
@@ -98,13 +98,19 @@ function updateVictory(p, dt) {
       sfx.boom(true, v.bx); rumble(0.8, 0.9, 400);
       for (let i = 0; i < 26; i++) { const a = rand(0, TAU), s = rand(80, 260); parts.push({ x: v.bx, y: v.by, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: rand(0.4, 0.8), max: 0.8, size: rand(1.5, 3), kind: 'spark', color: i % 3 ? '#ffd79a' : '#eafcff' }); }
     }
-    // corkscrew out of the top: three barrel rolls and one full turn, slowing as it levels out
-    const u = (v.t - V_BURST) / (V_END - V_BURST), k = ease(u);
-    p.roll = k * TAU * 3; p.spin = ease(u * 1.4) * TAU;
-    p.x = v.bx + Math.sin(p.roll) * 16 * (1 - k);
-    p.y = v.by - (40 * u + 260 * u * u * u);
-    if (Math.random() < 0.9) parts.push({ x: p.x + rand(-4, 4), y: p.y + 10, vx: rand(-12, 12), vy: rand(20, 50), life: rand(0.4, 0.7), max: 0.7, size: rand(2.2, 4), kind: 'smoke' });
-    if (Math.random() < 0.6) { const a = p.roll + Math.PI / 2; parts.push({ x: p.x + Math.cos(a) * 14, y: p.y + 6, vx: Math.cos(a) * 40, vy: 70, life: 0.35, max: 0.35, size: 2, kind: 'spark', color: '#ffb347' }); }
+    // blown back out of the fire to the lower middle of the screen, then a long corkscrew climb up through the whole
+    // screen where it is easy to watch: three barrel rolls and one full turn, slow at first and accelerating away
+    const u = (v.t - V_BURST) / (V_END - V_BURST), cx = Math.max(70, Math.min(W - 70, v.bx));
+    if (u < V_BACK) {
+      const s = ease(u / V_BACK);
+      p.x = v.bx + (cx - v.bx) * s + Math.sin(s * Math.PI) * 26; p.y = v.by + (V_LOW - v.by) * s;
+      p.roll = s * Math.PI; p.spin = Math.sin(s * Math.PI) * 0.5;
+    } else {
+      const s = (u - V_BACK) / (1 - V_BACK), k = ease(s);
+      p.roll = Math.PI + k * TAU * 3; p.spin = ease(s * 1.3) * TAU;
+      p.x = cx + Math.sin(p.roll) * 24 * (1 - k * 0.6);
+      p.y = V_LOW - (V_LOW + 60) * Math.pow(s, 2.2);
+    }
     if (v.t >= V_END || p.y < -40) stageClear();
   }
 }

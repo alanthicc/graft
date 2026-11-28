@@ -10,5 +10,8 @@ const player = { x: 180, y: 560, alive: true, inv: 0, respawn: 0, fireCd: 0, ent
 const chainMult = () => 1 + chain * 0.5;
 // stages: which one is running, which the title will start, the victory roll after a stage boss, and this stage's tally
 let stageN = 1, startStage = 1, victory = null, stageStats = null;
+let optFrom = 'title';   // where the options screen was opened from
+const onTitle = () => state === 'title' || (state === 'options' && optFrom === 'title');
+const frozen = () => state === 'paused' || (state === 'options' && optFrom === 'paused');
 const STAGE_NAMES = { 1: 'FIRST LIGHT', 2: 'THE HIVE' }, LAST_STAGE = 2;
 

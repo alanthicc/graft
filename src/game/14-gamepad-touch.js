@@ -49,17 +49,19 @@ function pollPad() {
   let ax = +gp.axes[0] || 0, ay = +gp.axes[1] || 0; const m = Math.hypot(ax, ay);
   if (m < 0.2) ax = ay = 0; else { const k = Math.min(1, (m - 0.2) / 0.7) / m; ax *= k; ay *= k; }
   if (now[14]) ax = -1; if (now[15]) ax = 1; if (now[12]) ay = -1; if (now[13]) ay = 1;
-  padAx = ax; padAy = ay; padFocus = !!(now[4] || now[5] || now[6] || now[7]);
+  padAx = ax; padAy = ay; padFocus = padHas('focus', now);
   const any = now.some(Boolean) || m > 0.5;
   if (any && !padMode) { padMode = true; padPS = padName(gp.id); }
   if (any) ensureAudio();
-  if (state === 'play' && (down(0) || down(2))) relPress();
-  if ((up(0) || up(2)) && !now[0] && !now[2]) relUp();
-  if (down(9)) { if (state === 'play' || state === 'paused') togglePause(); else primaryAction(); }
+  if (state === 'options') { optPad(now, padPrev, ax, ay); padPrev = now; padPrevAx = ax; padPrevAy = ay; return; }
+  if (state === 'play' && padDown('release', now, padPrev)) relPress();
+  if (relHeld && !padHas('release', now) && PADBIND.release.some(i => padPrev[i])) relUp();
+  if ((state === 'title' || state === 'paused') && down(3)) { openOptions(state); padPrev = now; return; }
+  if (padDown('pause', now, padPrev)) { if (state === 'play' || state === 'paused') togglePause(); else primaryAction(); }
   else if (down(0) && state !== 'play') primaryAction();
   if (down(8)) setMusic(!musicOn);
   if (down(11)) { rumbleOn = !rumbleOn; store('graft.rumble', rumbleOn ? '1' : '0'); showToast(rumbleOn ? 'RUMBLE ON' : 'RUMBLE OFF', '#7fe0b0'); if (rumbleOn) rumble(0.5, 0.5, 160); }
-  if (state === 'title' && ((ax < -0.6 && padPrevAx >= -0.6) || (ax > 0.6 && padPrevAx <= 0.6))) toggleMode();
+  if (state === 'title' && ((ax < -0.6 && padPrevAx >= -0.6) || (ax > 0.6 && padPrevAx <= 0.6))) toggleMode(ax < 0 ? -1 : 1);
   if (state === 'title' && ((ay < -0.6 && padPrevAy >= -0.6) || (ay > 0.6 && padPrevAy <= 0.6))) toggleStage(ay < 0 ? -1 : 1);
   padPrev = now; padPrevAx = ax; padPrevAy = ay;
 }
@@ -71,11 +73,14 @@ window.addEventListener('pointerdown', (e) => {
   if (e.pointerType === 'touch' || e.pointerType === 'pen') enableTouch();
   if (e.target.closest && e.target.closest('button')) return;
   ensureAudio();
+  const vr = viewEl().getBoundingClientRect(), gy = (e.clientY - vr.top) / Math.max(1, vr.height) * H, gx = (e.clientX - vr.left) / Math.max(1, vr.width) * W;
+  if (state === 'options') { optTap(gx, gy); return; }
   if (state === 'title') {
-    const r = viewEl().getBoundingClientRect(), gy = (e.clientY - r.top) / Math.max(1, r.height) * H;
-    if (gy > 470 && gy < 512) { toggleMode(); return; }
+    if (gy > 470 && gy < 512) { toggleMode(1); return; }
     if (gy >= 512 && gy < 546) { toggleStage(1); return; }
+    if (gy >= 600 && gy < 626) { openOptions('title'); return; }
   }
+  if (state === 'paused' && gy > 330 && gy < 356) { openOptions('paused'); return; }
   if (state !== 'play') { primaryAction(); return; }
   if (movePtr === null) { movePtr = e.pointerId; lastPX = e.clientX; lastPY = e.clientY; }
 });
