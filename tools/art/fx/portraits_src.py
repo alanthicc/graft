@@ -1,6 +1,6 @@
 # GRAFT v36: the talk-bar portraits pixelated from Pat's painted 80s-anime busts (art/portrait-src/<who>.png).
 # The flat background is flooded out from the edges, the painting is cut to the cel flats (a small palette per face),
-# then brought down to 144 x 264 pixels (two to a game unit, so 72 x 132 units like before): each pixel takes the
+# then brought down to 144 x 144 pixels (two to a game unit, so a 72 x 72 unit square): each pixel takes the
 # flat colour most of its block shows, and any block with enough ink in it stays ink, so the line work survives the
 # shrink. Mouth, blink and mood frames are painted onto the small image afterwards.
 #   python3 tools/art/fx/portraits_src.py outdir         (writes src_<who>_<k>.png to look at)
@@ -21,11 +21,13 @@ def _dilate(m, n=1):
     return np.array(im) > 127
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..', '..'))
-TW, TH = 144, 264
+TW, TH = 144, 144   # v36: square portraits (72 x 72 game units)
 # per face: the crop box in the source (x0, y0, x1, y1), aspect 144:264, and the palette size
-CROP = {'wren': (100, 30, 100 + 638, 30 + 1170), 'maro': (150, 30, 150 + 638, 30 + 1170)}
+CROP = {'wren': (0, 90, 896, 986), 'maro': (0, 60, 896, 956)}   # the whole width: head, shoulders and chest
+# the frame spots below were measured on the old tall 144 x 264 crops; they are mapped onto the square crop
+OLD_CROP = {'wren': (100, 30, 638, 1170), 'maro': (120, 25, 638, 1170)}
 NCOL = 22
-TOL = {'wren': 34, 'maro': 15}   # Maro's silver hair is only a little greyer than the backdrop
+TOL = {'wren': 34, 'maro': 11}   # Maro's silver hair is only a little greyer than the backdrop
 
 def bg_mask(rgb, tol=34):
     """True where the flat blue backdrop is: flood from the border through pixels near the backdrop colour"""
@@ -87,8 +89,67 @@ def pixelate(who):
     out[edge, :3] = INK
     return out
 
-if __name__ == '__main__':
-    od = sys.argv[1]
+# where the eyes and the mouth land on the 144 x 264 image: eye boxes (x0, x1, y0, y1, lid row), the skin sample
+# point, the mouth line (x0, x1, y) and the mood touches
+FACE = {
+    'wren': dict(eyes=[(76, 91, 87, 92, 90), (106, 115, 89, 93, 92)], skin=(95, 100), mouth=(87, 103, 120)),
+    'maro': dict(eyes=[(32, 44, 85, 94, 90), (70, 87, 84, 94, 90)], skin=(60, 115), mouth=(49, 62, 124)),
+}
+INKC = (22, 16, 26); LIPC = (110, 34, 40)
+
+def remap(who):
+    ox, oy, ow, oh = OLD_CROP[who]; x0, y0, x1, y1 = CROP[who]
+    fx = lambda x: int(round((ox + (x + 0.5) * ow / 144 - x0) * TW / (x1 - x0) - 0.5))
+    fy = lambda y: int(round((oy + (y + 0.5) * oh / 264 - y0) * TH / (y1 - y0) - 0.5))
+    F = FACE[who]
+    return dict(eyes=[(fx(a), fx(b), fy(c), fy(d), fy(e)) for (a, b, c, d, e) in F['eyes']], skin=(fx(F['skin'][0]), fy(F['skin'][1])),
+                mouth=(fx(F['mouth'][0]), fx(F['mouth'][1]), fy(F['mouth'][2])), fx=fx, fy=fy)
+
+def frame(base, who, mouth, blink, mood):
+    im = base.copy(); F = remap(who); fx, fy = F['fx'], F['fy']
+    sk = tuple(int(v) for v in im[F['skin'][1], F['skin'][0], :3])
+    def px(x, y, c): im[y, x, :3] = c; im[y, x, 3] = 255
+    if blink:
+        for (x0, x1, y0, y1, ly) in F['eyes']:
+            for y in range(y0, y1 + 1):
+                for x in range(x0, x1 + 1):
+                    if im[y, x, 3]: px(x, y, sk)
+            for x in range(x0, x1 + 1):   # the closed lid: a line that dips in the middle
+                mid = x0 + 2 < x < x1 - 2
+                px(x, ly + (1 if mid else 0), INKC)
+                if mid: px(x, ly, INKC)
+    mx0, mx1, my = F['mouth']
+    if mouth:
+        w = mx1 - mx0
+        for x in range(mx0 + 2, mx1 - 1): px(x, my + 1, LIPC)
+        for x in range(mx0 + 3, mx1 - 2): px(x, my + 2, LIPC)
+        for x in range(mx0 + w // 4 + 1, mx1 - w // 4): px(x, my + 3, INKC)
+    if mood:
+        if who == 'wren':   # grim: a crease between the brows and the corners of the mouth turned down
+            for y in (84, 85, 86): px(fx(98), fy(y), INKC)
+            px(mx0 - 1, my + 1, INKC); px(mx1 + 1, my + 1, INKC)
+        else:               # afraid: a bead of sweat at the temple
+            drop = [(97, 70), (96, 71), (97, 71), (98, 71), (95, 72), (96, 72), (97, 72), (98, 72), (99, 72), (95, 73), (96, 73), (97, 73), (98, 73), (99, 73), (96, 74), (97, 74), (98, 74)]
+            dx, dy = fx(97) - 97, fy(72) - 72
+            for (x, y) in drop: px(x + dx, y + dy, (159, 216, 255))
+            for (x, y) in [(97, 69), (96, 70), (98, 70), (95, 71), (99, 71), (94, 72), (100, 72), (94, 73), (100, 73), (95, 74), (99, 74), (96, 75), (97, 75), (98, 75)]: px(x + dx, y + dy, INKC)
+            px(96 + dx, 72 + dy, (255, 255, 255))
+    return im
+
+def frames():
+    res = {}
     for who in ('wren', 'maro'):
-        Image.fromarray(pixelate(who), 'RGBA').save(os.path.join(od, f'src_{who}_0.png'))
-    print('ok')
+        base = pixelate(who)
+        for k in range(8): res[(who, k)] = Image.fromarray(frame(base, who, bool(k & 1), bool(k & 2), bool(k & 4)), 'RGBA')
+    return res
+
+if __name__ == '__main__':
+    if sys.argv[1] == '--install':
+        out = os.path.join(ROOT, 'art', 'pixel'); man_p = os.path.join(out, 'manifest.json'); man = json.load(open(man_p))
+        for (who, k), im in frames().items():
+            im.save(os.path.join(out, f'pf_{who}_{k}.png')); man[f'pf_{who}_{k}'] = {'w': 72, 'h': 72, 'px': 0, 'py': 0}
+        json.dump(man, open(man_p, 'w'), indent=1, sort_keys=True); print('installed')
+    else:
+        od = sys.argv[1]
+        for (who, k), im in frames().items(): im.save(os.path.join(od, f'src_{who}_{k}.png'))
+        print('ok')

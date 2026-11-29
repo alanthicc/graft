@@ -3,7 +3,7 @@
 // big glossy eyes under heavy lids, hair in sharp inked clumps with a sheen. Painted with paths in a 72 x 132 box
 // centred on (0, 0) and baked to each character's palette. 8 frames each: mouth shut or open, eyes open or shut,
 // calm or set (Wren) / afraid, with a sweat drop (Maro).
-const FACE_W = 72, FACE_H = 132;
+const FACE_W = 72, FACE_H = 72;   // v36: square portraits
 const FACE_PAL = {
   wren: ['#160d14', '#f7f4f2', '#f2cfb0', '#d49c7e', '#a86650', '#20283e', '#121626', '#4a5c88', '#2a6f7c', '#174450', '#4fa5b0', '#d08a2a', '#6a8f80', '#3c5a50', '#2b2f38', '#4fd0c8', '#5a1f24', '#c9606a', '#8a4a40'],
   maro: ['#160d14', '#f7f4f2', '#f5d8c2', '#d8a68e', '#ac785f', '#cfd3e6', '#9a9fbf', '#6e7296', '#f2f4fa', '#e2e6ee', '#a6aec0', '#2e2a40', '#7553b5', '#b399ee', '#4a4258', '#c84f7a', '#5a1f24', '#c97b84', '#9fd8ff']
@@ -221,25 +221,25 @@ function drawStatic(x, y, w, h, a) {
 function drawTalk() {
   if (!talk) return;
   const L = talkLine(), who = L[0], col = VOICE_COL[who], a = clamp(talk.t / 0.25, 0, 1);
-  const y0 = H - 150, h = 124;
+  const y0 = H - 96, h = 96;   // v36: a slimmer bar with a square portrait
   // film bars: a thin one up top, the speech bar along the bottom
   ctx.globalAlpha = 0.55 * a; ctx.fillStyle = '#020305'; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = a;
-  ctx.fillStyle = '#020305'; ctx.fillRect(0, 0, W, 34); ctx.fillRect(0, y0, W, h + 26);
+  ctx.fillStyle = '#020305'; ctx.fillRect(0, 0, W, 34); ctx.fillRect(0, y0, W, h);
   ctx.fillStyle = col; ctx.fillRect(0, y0, W, 0.5); ctx.fillRect(0, 34, W, 0.5);
   const talking = !talkFull() && talk.t > 0.35, f = { mouth: talking && Math.floor(talk.t * 9) % 2, blink: (talk.t + (who === 'maro' ? 1.3 : 0)) % 3.4 < 0.12, mood: L[1] };
   const left = who === 'wren', fx0 = left ? 10 : W - 10 - FACE_W;
-  drawFace(who, f, fx0, y0 + 96 - FACE_H, L[3]);
+  drawFace(who, f, fx0, y0 + 9, L[3]);
   const tx = left ? 92 : 16, tw = W - 108;
-  txt(NAMES[who], tx, y0 + 24, 11, col, 'left', FD, 700);
-  ctx.fillStyle = col; ctx.globalAlpha = a * 0.5; ctx.fillRect(tx, y0 + 28, 34, 0.5); ctx.globalAlpha = a;
+  txt(NAMES[who], tx, y0 + 17, 11, col, 'left', FD, 700);
+  ctx.fillStyle = col; ctx.globalAlpha = a * 0.5; ctx.fillRect(tx, y0 + 21, 34, 0.5); ctx.globalAlpha = a;
   let left2 = Math.floor(talk.n);
   talk.wrap.forEach((ln, i) => {
     if (left2 <= 0) return;
     const s = ln.slice(0, left2); left2 -= ln.length + 1;
-    txt(s, tx, y0 + 46 + i * 13, 10, UI.txt, 'left', FM, 500);
+    txt(s, tx, y0 + 36 + i * 12, 10, UI.txt, 'left', FM, 500);
   });
-  if (talkFull() && Math.sin(t * 6) > 0) { ctx.fillStyle = col; const ax = left ? W - 18 : W - 92, ay = y0 + h - 14; ctx.fillRect(ax, ay, 5, 1); ctx.fillRect(ax + 1, ay + 1, 3, 1); ctx.fillRect(ax + 2, ay + 2, 1, 1); }
-  txt(touchMode && !padMode ? 'TAP: NEXT   PAUSE: SKIP' : padMode ? (padPS ? 'CROSS: NEXT   OPTIONS: SKIP' : 'A: NEXT   MENU: SKIP') : 'ENTER: NEXT   ESC: SKIP', W / 2, H - 10, 7, UI.mute, 'center', FM, 500);
+  if (talkFull() && Math.sin(t * 6) > 0) { ctx.fillStyle = col; const ax = left ? W - 18 : W - 92, ay = y0 + h - 18; ctx.fillRect(ax, ay, 5, 1); ctx.fillRect(ax + 1, ay + 1, 3, 1); ctx.fillRect(ax + 2, ay + 2, 1, 1); }
+  txt(touchMode && !padMode ? 'TAP: NEXT   PAUSE: SKIP' : padMode ? (padPS ? 'CROSS: NEXT   OPTIONS: SKIP' : 'A: NEXT   MENU: SKIP') : 'ENTER: NEXT   ESC: SKIP', W / 2, H - 6, 7, UI.mute, 'center', FM, 500);
   ctx.globalAlpha = 1;
 }
 
