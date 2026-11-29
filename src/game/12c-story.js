@@ -14,7 +14,7 @@ const STORY = {
        ['maro', 0, 'No. It came from up here.']],
   matriarch: [['maro', 0, "That's a queen. Everything you've shot came out of her."],
               ['wren', 1, 'Then it ends with her.']],
-  s3: [['wren', 0, "There's machinery in the crust. Pipes, veins... it's grown right into the star."],
+  s3: [['wren', 0, "There's machinery down in those canyons. Pipes, pylons... it's grown right into the rock."],
        ['maro', 0, 'And it is feeding on it. Stay out of the flares.']],
   corona: [['wren', 0, "It's wearing the sun like a crown."],
            ['maro', 0, 'Then take the crown.']],

@@ -203,7 +203,10 @@ function drawFace(who, f, x, y, fx) {
   const glitch = fx === 'static';
   if (glitch && Math.random() < 0.18) { ctx.restore(); drawStatic(x, y, FACE_W, FACE_H, 1); return; }
   const cx = x + FACE_W / 2 + (glitch && Math.random() < 0.3 ? rand(-3, 3) : 0), cy = y + FACE_H / 2;
-  if (faceBakes()) pixDraw(FACES.im[who][faceIdx(f)], cx, cy);
+  // v35: the hand-built pixel portraits (tools/art/fx/portraits.py) when they loaded; the painted busts otherwise
+  const pk = 'pf_' + who + '_' + faceIdx(f);
+  if (artOk(pk)) { SPR[pk].pulse = false; spr(pk, cx, cy, 1); }
+  else if (faceBakes()) pixDraw(FACES.im[who][faceIdx(f)], cx, cy);
   else { ctx.translate(cx, cy); (who === 'wren' ? paintWren : paintMaro)(ctx, f); ctx.setTransform(sx, 0, 0, sy, 0, 0); }
   ctx.restore();
   if (glitch) drawStatic(x, y, FACE_W, FACE_H, 0.35);
