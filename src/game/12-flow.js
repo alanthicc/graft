@@ -102,7 +102,10 @@ function startVictory(e) {
   victory = { t: 0, bx: e.x, by: e.y, x0: p.x, y0: p.y, burst: false, out: false };
   p.inv = 0; p.enter = 0; p.roll = 0; p.spin = 0; relHeld = false;
 }
-const V_LINE = 0.9, V_DIVE = 1.35, V_BURST = 2.0, V_END = 5.0, V_BACK = 0.28, V_LOW = 440;
+// v36: after the burst the ship clears the smoke, swings wide and comes back low in the middle of the screen,
+// holds there a beat, then corkscrews away; the swing shows off the hard banks of the new roll frames
+const V_LINE = 0.9, V_DIVE = 1.35, V_BURST = 2.0, V_OUT = 0.45, V_SWOOP = 1.2, V_SETTLE = 0.6, V_CORK = 2.4;
+const V_END = V_BURST + V_OUT + V_SWOOP + V_SETTLE + V_CORK, V_LOW = H - 104;
 function updateVictory(p, dt) {
   const v = victory; v.t += dt;
   const ease = (u) => u < 0 ? 0 : u > 1 ? 1 : 1 - Math.pow(1 - u, 3);
@@ -125,18 +128,31 @@ function updateVictory(p, dt) {
       sfx.boom(true, v.bx); rumble(0.8, 0.9, 400);
       for (let i = 0; i < 26; i++) { const a = rand(0, TAU), s = rand(80, 260); parts.push({ x: v.bx, y: v.by, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: rand(0.4, 0.8), max: 0.8, size: rand(1.5, 3), kind: 'spark', color: i % 3 ? '#ffd79a' : '#eafcff' }); }
     }
-    // blown back out of the fire to the lower middle of the screen, then a long corkscrew climb up through the whole
-    // screen where it is easy to watch: three barrel rolls and one full turn, slow at first and accelerating away
-    const u = (v.t - V_BURST) / (V_END - V_BURST), cx = Math.max(70, Math.min(W - 70, v.bx));
-    if (u < V_BACK) {
-      const s = ease(u / V_BACK);
-      p.x = v.bx + (cx - v.bx) * s; p.y = v.by + (V_LOW - v.by) * s;
-      p.roll = 0; p.spin = 0;
+    const u = v.t - V_BURST, CX = W / 2, side = v.bx < CX - 20 ? -1 : 1;
+    const ox = v.bx + side * 14, oy = v.by - 84;
+    if (u < V_OUT) {
+      // punched out of the top of the fireball, slowing as it clears the smoke, already tipping into the turn
+      const s = ease(u / V_OUT);
+      p.x = v.bx + (ox - v.bx) * s; p.y = v.by + (oy - v.by) * s; p.roll = side * 0.4 * s; p.spin = 0;
+      if (Math.random() < 0.6) parts.push({ x: p.x + rand(-4, 4), y: p.y + 14, vx: rand(-30, 30), vy: rand(40, 120), life: 0.4, max: 0.4, size: rand(1.5, 2.6), kind: 'spark', color: '#ffd79a' });
+    } else if (u < V_OUT + V_SWOOP) {
+      // a wide arc out to the side and back down to the middle, low: banked hard into the turn, rolling level as it lands
+      const s = (u - V_OUT) / V_SWOOP, e = s * s * (3 - 2 * s), q = 1 - e;
+      const mx = clamp(v.bx + side * 130, 40, W - 40), my = (oy + V_LOW) / 2 - 30;
+      const nx = q * q * ox + 2 * q * e * mx + e * e * CX, ny = q * q * oy + 2 * q * e * my + e * e * V_LOW;
+      const vx = (nx - p.x) / Math.max(dt, 1e-3);
+      p.x = nx; p.y = ny; p.spin = 0;
+      p.roll += (clamp(vx / 160, -1, 1) * 1.15 - p.roll) * Math.min(1, dt * 10);
+    } else if (u < V_OUT + V_SWOOP + V_SETTLE) {
+      // settled low and centred: level out and hold a beat before the climb
+      const s = (u - V_OUT - V_SWOOP) / V_SETTLE;
+      p.x = CX; p.y = V_LOW + Math.sin(s * Math.PI) * 4; p.roll *= Math.max(0, 1 - dt * 12); p.spin = 0;
+      if (s > 0.9) p.roll = 0;
     } else {
-      // a twist in place: nose straight up, rolling about its own length at a steady rate, three full turns
-      const s = (u - V_BACK) / (1 - V_BACK), spinUp = Math.min(1, s / 0.15);
-      v.rollA = (v.rollA || 0) + TAU * 3.6 * spinUp * dt / ((V_END - V_BURST) * (1 - V_BACK));
-      p.roll = v.rollA; p.spin = 0; p.x = cx;
+      // the corkscrew: nose straight up, rolling about its own length, three and a half turns, slow then fast
+      const s = (u - V_OUT - V_SWOOP - V_SETTLE) / V_CORK, spinUp = Math.min(1, s / 0.15);
+      v.rollA = (v.rollA || 0) + TAU * 3.6 * spinUp * dt / V_CORK;
+      p.roll = v.rollA; p.spin = 0; p.x = CX;
       p.y = V_LOW - (V_LOW + 60) * Math.pow(s, 2.2);
     }
     if (v.t >= V_END || p.y < -40) stageClear();

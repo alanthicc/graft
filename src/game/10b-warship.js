@@ -1,17 +1,19 @@
-// ---------- the Lattice Warden, v35: a possessed warship ----------
+// ---------- the Hollow Dreadnought (was the Lattice Warden), v35: a possessed warship ----------
 // A steel gunship the organism has half eaten. Its fight is built only from things a warship would fire:
 //  phase 1, the guns: the right wing turret hoses a sweeping spray, and the tumour that swallowed the left turret
 //    lobs flak shells that burst into rings with a gap facing you. Both are separate parts you can shoot off.
 //  phase 2, the broadside: the guns are torn away, the eye is plated shut and four locks hold the plating, which
-//    only released seeds break. Ports along both wings fire combs root to tip, and the nose lens sweeps a wide
+//    only released seeds break (v36: shots now fly over the plated hull to reach them). Ports along both wings fire combs root to tip, and the nose lens sweeps a wide
 //    beam across your half of the screen, so you cross to the other side through the comb.
 //  phase 3, the eye: the plating opens. Tendrils lash from the wounds in curling whips, the beam comes faster, the
 //    eye spits flak, and when it is nearly dead it throws a burst of flak in every direction.
 // Positions are in game units from the ship's centre (the sprite is drawn 1 texel = 1 unit; design units * 0.78).
-const WS_K = ENEMY_S * BOSS_S;
+// v36: drawn a quarter bigger than the other bosses (WS_G); every position and hit box grows with it
+const WS_G = 1.25, WS_B = ENEMY_S * BOSS_S, WS_K = WS_B * WS_G;
 const WS = { tur: [31, -8], tum: [-31, -6], eye: [0, 12.5], nose: [0, 50], gunL: [-50, -23], gunR: [50, -23] };
+for (const k in WS) WS[k] = [WS[k][0] * WS_G, WS[k][1] * WS_G];
 // ports along the forward edge of each wing, root to tip
-const WS_PORTS = []; for (let i = 0; i < 8; i++) { const u = i / 7; WS_PORTS.push([22 + u * 72, 34 - u * 70]); }
+const WS_PORTS = []; for (let i = 0; i < 8; i++) { const u = i / 7; WS_PORTS.push([(22 + u * 72) * WS_G, (34 - u * 70) * WS_G]); }
 function wsAt(e, p, sx) { return [e.x + p[0] * (sx || 1), e.y + p[1]]; }
 // a flak shell: a slow pod that brakes to a stop, then bursts into a ring with one gap turned toward you
 function wsFlak(x, y, a, n, spd) {
@@ -33,15 +35,15 @@ function wsBeam(e, fast) {
 }
 function startBoss() {
   holdTimeline = true;
-  const w = spawn({ type: 'warship', name: 'LATTICE WARDEN', x: 180, y: -120, hp: 260, boss: true, big: true, score: 30000, phase: 'enter', stage: 1, childMax: 0,
+  const w = spawn({ type: 'warship', name: 'HOLLOW DREADNOUGHT', x: 180, y: -120, hp: 260, boss: true, big: true, score: 30000, phase: 'enter', stage: 1, childMax: 0,
     hoseT: 0, hoseOn: 0, flakT: 1.6, stumpT: 2, gunT: 1.2, combT: 1.5, beamT: 3.5, whipT: 1.4, eyeT: 2, flakN: 0,
     // the hull is wide: the core and the wing roots take hits; the wing tips stay clear of shots and of you
-    boxes: [[0, 4 / WS_K, 34 / WS_K], [-52 / WS_K, -16 / WS_K, 20 / WS_K], [52 / WS_K, -16 / WS_K, 20 / WS_K], [0, 44 / WS_K, 10 / WS_K]],
+    boxes: [[0, 4 / WS_B, 34 / WS_B], [-52 / WS_B, -16 / WS_B, 20 / WS_B], [52 / WS_B, -16 / WS_B, 20 / WS_B], [0, 44 / WS_B, 10 / WS_B]].map(b => b.map(v => v * WS_G)),
     update(e, dt) {
       e.t += dt;
-      if (e.phase === 'enter') { e.y += (150 - e.y) * Math.min(1, dt * 1.1); if (e.y > 142) { e.phase = 'fight'; e.t = 0; } return; }
-      e.x = 180 + Math.sin(e.t * 0.38) * (e.stage === 2 ? 22 : 38);
-      e.y = 150 + Math.sin(e.t * 0.6) * 9;
+      if (e.phase === 'enter') { e.y += (160 - e.y) * Math.min(1, dt * 1.1); if (e.y > 152) { e.phase = 'fight'; e.t = 0; } return; }
+      e.x = 180 + Math.sin(e.t * 0.38) * (e.stage === 2 ? 14 : 24);
+      e.y = 160 + Math.sin(e.t * 0.6) * 9;
       const tur = e.turRef && !e.turRef.dead ? e.turRef : null, tum = e.tumRef && !e.tumRef.dead ? e.tumRef : null;
       if (e.stage === 1) {
         // the wing turret's hose: 2.4 s of spray sweeping either side of you, then a breath
@@ -97,7 +99,7 @@ function startBoss() {
       for (const p of [e.turRef, e.tumRef]) if (p && !p.dead) { p.dead = true; bigBlast(p.x, p.y, 12, 4); }
       cancelBullets(); explode(e.x, e.y, 1.5); shake = Math.max(shake, 0.5);
       showBanner('PHASE 2', 'ONLY RELEASED SEEDS BREAK THE LOCKS', '#ffb347', 2.6);
-      [WS.gunL, WS.tum, WS.tur, WS.gunR].forEach((p, i) => spawn({ type: 'node', part: true, parent: e, a0: i * 1.3, x: e.x + p[0], y: e.y + p[1], hp: 36, needRelease: true, score: 2500, big: false, boxes: [[0, 0, 11]],
+      [WS.gunL, WS.tum, WS.tur, WS.gunR].forEach((p, i) => spawn({ type: 'node', part: true, parent: e, a0: i * 1.3, x: e.x + p[0], y: e.y + p[1], hp: 36, needRelease: true, score: 2500, big: false, boxes: [[0, 0, 11 * WS_G]],
         update(n, dt) { n.t += dt; n.x = n.parent.x + p[0]; n.y = n.parent.y + p[1]; },
         onDeath(n) {
           explode(n.x, n.y, 1.4, '#c9f6ff');
@@ -118,11 +120,11 @@ function startBoss() {
     },
     draw: drawWarship });
   // the two guns on the wings are parts of their own, drawn over the hull
-  w.turRef = spawn({ type: 'ws_tur', part: true, bigPart: true, parent: w, x: w.x, y: w.y, hp: 70, score: 4000, gunA: Math.PI / 2, boxes: [[0, 0, 11 / WS_K]],
+  w.turRef = spawn({ type: 'ws_tur', part: true, bigPart: true, parent: w, x: w.x, y: w.y, hp: 70, score: 4000, gunA: Math.PI / 2, boxes: [[0, 0, 11 / WS_B * WS_G]],
     update(n, dt) { n.t += dt; n.x = n.parent.x + WS.tur[0]; n.y = n.parent.y + WS.tur[1]; },
     onDeath(n) { bigBlast(n.x, n.y, 10, 4); showToast('THE TURRET IS DOWN', '#ffd79a'); },
     draw: drawWsTurret });
-  w.tumRef = spawn({ type: 'ws_tum', part: true, bigPart: true, parent: w, x: w.x, y: w.y, hp: 80, score: 4000, spit: 0, boxes: [[0, 0, 15 / WS_K]],
+  w.tumRef = spawn({ type: 'ws_tum', part: true, bigPart: true, parent: w, x: w.x, y: w.y, hp: 80, score: 4000, spit: 0, boxes: [[0, 0, 15 / WS_B * WS_G]],
     update(n, dt) { n.t += dt; n.spit = Math.max(0, n.spit - dt); n.x = n.parent.x + WS.tum[0]; n.y = n.parent.y + WS.tum[1]; },
     onDeath(n) { bigBlast(n.x, n.y, 12, 5); showToast('THE GROWTH IS TORN OFF', '#ffd79a'); },
     draw: drawWsTumor });

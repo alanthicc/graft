@@ -262,7 +262,7 @@ const CREDITS = () => [
   ['DESIGN AND DIRECTION', 'head'], ['PAT', 'name'], ['', ''],
   ['CODE, ART AND MUSIC', 'head'], ['MADE WITH CLAUDE', 'name'], ['', ''], ['', ''],
   ['THE STAGES', 'head'], ['FIRST LIGHT', 'name'], ['HIGH ORBIT', 'name'], ['THE CORONA', 'name'], ['THE FIRST GRAFT', 'name'], ['THE ROOT', 'name'], ['', ''],
-  ['THE GUARDIANS', 'head'], ['LATTICE WARDEN', 'name'], ['HIVE MATRIARCH', 'name'], ['THE CORONA', 'name'], ['THE FIRST GRAFT', 'name'], ['THE ROOT', 'name'], ['', ''], ['', ''],
+  ['THE GUARDIANS', 'head'], ['HOLLOW DREADNOUGHT', 'name'], ['HIVE MATRIARCH', 'name'], ['THE CORONA', 'name'], ['THE FIRST GRAFT', 'name'], ['THE ROOT', 'name'], ['', ''], ['', ''],
   ['FINAL SCORE', 'head'], [pad(score, 8), 'name'], [MODE.name, 'sub'], ['', ''], ['', ''], ['', ''],
   ['THANK YOU FOR PLAYING', 'big2'],
 ];

@@ -216,7 +216,7 @@ function clawPose(c) {
 function startMatriarch() {
   holdTimeline = true;
   const m = spawn({ type: 'matriarch', name: 'HIVE MATRIARCH', x: 180, y: -110, hp: 240, boss: true, big: true, score: 40000, phase: 'enter', stage: 1, shotT: 1, t2: 0, t3: 0, spin: 0, maw: 0, childMax: 0,
-    boxes: [[0, -4, 30], [0, 16, 14]],
+    boxes: [[0, -6, 32], [0, 19, 12]],
     update(e, dt) {
       e.t += dt; e.spin += dt * (e.stage === 3 ? 1.5 : 0.8);
       e.maw += ((e.stage >= 2 ? 1 : 0) - e.maw) * Math.min(1, dt * 3);

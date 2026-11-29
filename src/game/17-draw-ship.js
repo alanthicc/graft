@@ -9,6 +9,17 @@ const fc = (c) => FL ? '#ffffff' : c;
 // catches the light. SHIP_BANK (-2..2) picks the frame and is set only while the player's own ship is drawn.
 let SHIP_BANK = 0;
 const BANK_DEG = 15;
+// v36: roll frames (tools/art/steel/roll.py) turn the hull about its long axis in 15 degree steps, level to
+// belly-up, mirrored for the other way. SHIP_ROLL (radians) picks one: banks go to 60 degrees at full slide, and the
+// victory corkscrew runs through the whole set. Set only while the player's own ship is drawn.
+let SHIP_ROLL = 0;
+const BANK_MAX = Math.PI / 3, ROLL_STEP = Math.PI / 12;
+function rollArt() { return artOk(shipKey() + '_r1'); }
+function rollPick(a) {
+  a = ((a % TAU) + TAU) % TAU; if (a > Math.PI) a -= TAU;
+  const i = Math.min(12, Math.round(Math.abs(a) / ROLL_STEP)), th = i * ROLL_STEP;
+  return { i, mir: a < 0, th, c: Math.cos(th), sn: Math.sin(th) };
+}
 // v35: the jet is clean in Stage 1 and the graft takes more of it each stage (tools/art/fx/possessed.py jet_stages)
 function shipKey() { const n = (state === 'title' || state === 'attract') ? 1 : clamp(stageN | 0, 1, 5); return n > 1 && artOk('st_ship_s' + n) ? 'st_ship_s' + n : 'st_ship'; }
 function bankKey(L) { return shipKey() + '_b' + (L < 0 ? 'm' : 'p') + Math.abs(L); }
@@ -53,7 +64,8 @@ function drawShip(x, y, s) {
   // The code-drawn hull further down is the fallback.
   const steel = artOk('st_ship'), art = !steel && artOk('ship_hull');
   // plasma engines
-  const EX = steel ? 2.4 : art ? 5.4 : 4, EY = steel ? 18 : art ? 15 : 13, EW = steel ? 1.5 : art ? 2.2 : 1.8;
+  const RP = steel && SHIP_ROLL && rollArt() ? rollPick(SHIP_ROLL) : null;
+  const EX = (steel ? 2.4 : art ? 5.4 : 4) * (RP ? Math.max(0.15, Math.abs(RP.c)) * (RP.mir ? -1 : 1) : 1), EY = steel ? 18 : art ? 15 : 13, EW = steel ? 1.5 : art ? 2.2 : 1.8;
   ctx.globalCompositeOperation = 'lighter';
   for (const ex of [-EX, EX]) {
     const fl = (art || steel ? 12 : 9) + Math.sin(t * 40 + ex) * 1.5 + Math.random() * 2;
@@ -75,6 +87,21 @@ function drawShip(x, y, s) {
   ctx.globalCompositeOperation = 'source-over';
   if (steel) {
     // v19 steel hull with an open chamber; the heart beats inside it, around the hitbox core
+    if (RP) {
+      // a rolled frame; the glow and heart sit on the raised spine, so they slide toward the far side and narrow,
+      // and they are hidden once the belly comes round
+      const K = shipKey();
+      if (RP.mir) ctx.scale(-1, 1);
+      spr(RP.i ? K + '_r' + RP.i : K, 0, 0, 1);
+      if (RP.c > 0.2) {
+        ctx.translate(3.4 * RP.sn, 0); ctx.scale(RP.c, 1);
+        sprGlow('st_ship_glow', 0, 0, 1, 0, (0.45 + hot * 0.6 + beat * 0.3 + fullGlow * 0.8) * (0.5 + 0.5 * RP.c));
+        spr('st_heart', 0, 0, 1 + beat * 0.2 + fullGlow * 0.06);
+        sprGlow('st_heart_glow', 0, 0, 1 + beat * 0.2, 0, 0.35 + hot * 0.4 + beat * 0.55 + fullGlow * 0.6);
+        for (const sd of [-1, 1]) { const blink = Math.floor(t * 2.5 + (sd > 0 ? 0.5 : 0)) % 2 === 0; if (blink) glowDot(sd * 13.9, 7.8, 2.6, 'rgba(140,250,255,0.9)'); }
+      }
+      ctx.restore(); return;
+    }
     shipBankArt();
     const L = SHIP_BANK && artOk(bankKey(SHIP_BANK)) ? SHIP_BANK : 0, bc = Math.cos(L * BANK_DEG * Math.PI / 180);
     spr(L ? bankKey(L) : shipKey(), 0, 0, 1);
@@ -209,8 +236,8 @@ function liveShell() {
 }
 // the victory roll: a barrel roll squashes the ship across its width, a spin turns it about its centre
 function shipHidden() { return victory && victory.t >= V_DIVE && victory.t < V_BURST; }
-function withPose(fn) {
-  const p = player, r = p.roll || 0, s = p.spin || 0;
+function withPose(fn, flat) {
+  const p = player, r = flat ? 0 : p.roll || 0, s = p.spin || 0;
   if (!r && !s) return fn();
   ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(s);
   // the roll narrows the ship to its edge and opens it again mirrored, like a coin turning; the body thickens a
@@ -223,8 +250,9 @@ function drawPlayer() {
   if (!p.alive || shipHidden()) return;
   if (p.inv > 0 && Math.floor(t * 18) % 2 === 0) ctx.globalAlpha = 0.4;
   SHIP_BANK = p.roll || p.spin ? 0 : Math.round(clamp(p.bank || 0, -1, 1) * 2);
-  withPose(() => drawShip(p.x, p.y));
-  SHIP_BANK = 0;
+  const RA = rollArt(); SHIP_ROLL = RA ? (p.roll || clamp(p.bank || 0, -1, 1) * BANK_MAX) : 0;
+  withPose(() => drawShip(p.x, p.y), RA);
+  SHIP_BANK = 0; SHIP_ROLL = 0;
   ctx.globalAlpha = 1;
   // a glint runs down the hull each time it rolls edge-on
   if (p.roll) { const e = 1 - Math.abs(Math.cos(p.roll)); if (e > 0.6 && PIX) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = (e - 0.6) * 2; ctx.fillStyle = '#e8f6ff'; pxLine(p.x, p.y - 19, p.x, p.y + 15, 1); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; } }

@@ -624,6 +624,10 @@ for _k, (_f, _) in REG.items(): pass
 PIV = {'m_body': (-0.147, -3.117), 'm_claw': (0.943, -25.097), 'cor_seg': (-0.067, 7.953), 'choir_body': (-0.134, -4.074),
        'choir_head': (-0.047, -5.057), 'root_petal': (-0.043, -24.1)}
 def jobs(E, B):
+    # v36: the Matriarch is redrawn in matriarch.py (imported here so the old functions stay for reference)
+    import matriarch as MQ
+    ALL.update({'m_body': MQ.m_body, 'm_claw': MQ.m_claw, 'm_maw_closed': MQ.m_maw, 'm_maw_open': lambda: MQ.m_maw(True)})
+    PIV.update({'m_body': (0.0, 0.0), 'm_claw': (0.0, -70 * Z * 2 / B)})
     for k, fn in ALL.items():
         if k == 'fg_ship': continue
         px, py = PIV.get(k, (0.0, 0.0))

@@ -201,6 +201,48 @@ function renderArmor(seed, sr) {
   }
   return [L, R];
 }
+// v36: Pat's latch voices for a seed grafting onto a bullet (ported from Pat's latch_sfx Python script). Each is one
+// hit at C5; the game plays it faster or slower to climb a C major pentatonic as a graze streak runs, and adds a
+// bright major-chord flourish on the twelfth link. Three voices, picked in Options (GRAFT SOUND):
+//  clamp:  a sharp ratchet click and a crisp FM metallic lock
+//  siphon: a fast upward pitch sweep and a bright harmonic ping
+//  arc:    a crisp static snap and a punchy sine pop
+const LATCH_F = 523.25;
+function latchDecay(t, d, c) { if (t < 0 || t >= d) return 0; const u = t / d; return Math.exp(-c * u) * (1 - u); }
+function renderLatch(kind, seed, sr) {
+  const rnd = mulberry(seed), f = LATCH_F, d = kind === 'clamp' ? 0.085 : kind === 'siphon' ? 0.095 : 0.09, n = Math.floor(d * sr);
+  const L = new Float32Array(n), R = new Float32Array(n), TAUS = 2 * Math.PI;
+  let pc = 0, pm = 0, p2 = 0, prev = 0;
+  for (let i = 0; i < n; i++) {
+    const t = i / sr; let v = 0;
+    if (kind === 'clamp') {
+      let click = 0;
+      if (t < 0.012) { const e = Math.pow(1 - t / 0.012, 3); click = ((rnd() * 2 - 1) * 0.65 + Math.sin(TAUS * 2400 * t) * 0.35) * e; }
+      const snap = 1 + 0.25 * Math.exp(-t * 95), idx = 4.5 * Math.exp(-t * 55);
+      pm += f * 2.5 * snap / sr; pc += f * snap / sr;
+      v = 0.55 * click + 0.7 * Math.sin(TAUS * pc + idx * Math.sin(TAUS * pm)) * latchDecay(t, d, 6.5);
+    } else if (kind === 'siphon') {
+      pc += f * (1 + 0.75 * Math.min(1, t / 0.065)) / sr;
+      const tri = Math.sin(TAUS * pc) - Math.sin(3 * TAUS * pc) / 9 + Math.sin(5 * TAUS * pc) / 25;
+      p2 += f * 3 / sr;
+      const sp = t >= 0.025 ? latchDecay(t - 0.025, 0.07, 7) : 0, mn = (rnd() * 2 - 1) * 0.08 * latchDecay(t, 0.015, 6);
+      v = 0.65 * tri * latchDecay(t, d, 5) + 0.25 * Math.sin(TAUS * p2) * sp + mn;
+    } else {
+      const raw = rnd() * 2 - 1, hp = raw - prev; prev = raw;
+      const se = t < 0.014 ? latchDecay(t, 0.014, 5) : 0, pop = 1 + 0.18 * Math.exp(-t * 80);
+      pc += f * pop / sr; p2 += f * 2 * pop / sr;
+      v = 0.5 * hp * se + 0.78 * (0.75 * Math.sin(TAUS * pc) + 0.22 * Math.sin(TAUS * p2)) * latchDecay(t, d, 5.5);
+    }
+    L[i] = v * 0.9; R[i] = i > 9 ? L[i - 9] : 0;
+  }
+  return [L, R];
+}
+// the flourish on the twelfth link: a major triad on the top note of the scale
+function renderLatchChord(sr) {
+  const n = Math.floor(0.22 * sr), L = new Float32Array(n), R = new Float32Array(n), top = 1567.98;
+  for (let i = 0; i < n; i++) { const t = i / sr, e = latchDecay(t, 0.22, 4) * 0.28; let v = 0; for (const r of [1, 1.25, 1.5]) v += Math.sin(2 * Math.PI * top * r * t) * e; L[i] = v; R[i] = v; }
+  return [L, R];
+}
 function buildBank() {
   if (!actx || bankQ) return;
   const sr = actx.sampleRate;
@@ -208,6 +250,9 @@ function buildBank() {
     ['shot', () => renderShot(11, sr)], ['shot', () => renderShot(12, sr)], ['shot', () => renderShot(13, sr)],
     ['impact', () => renderImpact(21, sr)], ['impact', () => renderImpact(22, sr)], ['impact', () => renderImpact(23, sr)], ['impact', () => renderImpact(24, sr)],
     ['chack', () => renderChack(91, sr)], ['chack', () => renderChack(92, sr)], ['chack', () => renderChack(93, sr)], ['chack', () => renderChack(94, sr)],
+    ['latch_clamp', () => renderLatch('clamp', 11, sr)], ['latch_clamp', () => renderLatch('clamp', 12, sr)],
+    ['latch_siphon', () => renderLatch('siphon', 11, sr)], ['latch_siphon', () => renderLatch('siphon', 12, sr)],
+    ['latch_arc', () => renderLatch('arc', 11, sr)], ['latch_arc', () => renderLatch('arc', 12, sr)], ['latchChord', () => renderLatchChord(sr)],
     ['strike', () => renderStrike(71, sr)], ['strike', () => renderStrike(72, sr)], ['strike', () => renderStrike(73, sr)],
     ['blastS', () => renderBlast(0.3, 1.0, 31, sr)], ['blastS', () => renderBlast(0.36, 1.1, 32, sr)], ['blastS', () => renderBlast(0.32, 1.0, 33, sr)],
     ['armor', () => renderArmor(81, sr)], ['armor', () => renderArmor(82, sr)], ['armor', () => renderArmor(83, sr)],

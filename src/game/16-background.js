@@ -133,6 +133,23 @@ function drawHive(x, y, s, a) {
   }
   ctx.globalCompositeOperation = 'source-over'; ctx.restore();
 }
+// pixel smoke and fire: lobed puffs and flame blobs from tools/art/steel/stage1bg.py, in sizes from a wisp to a
+// billow. The size nearest the radius asked for is drawn, scaled the little that is left, so the pixels stay close
+// to the grid everything else is drawn on. v picks one of three shapes, so a column of them doesn't repeat.
+const PUFF_SZ = [['s', 2.5], ['m', 4.5], ['l', 7], ['x', 12], ['y', 20], ['z', 32]], FLAME_SZ = [['s', 2], ['m', 3.6], ['l', 5.6], ['x', 9.6]];
+function bgBlob(base, tab, x, y, r, v) {
+  let b = 0, bd = 1e9;
+  for (let i = 0; i < tab.length; i++) { const d = Math.abs(Math.log(r / tab[i][1])); if (d < bd) { bd = d; b = i; } }
+  return spr(base + tab[b][0] + (((v | 0) % 3) + 3) % 3, x, y, r / tab[b][1]);
+}
+const bgPuff = (x, y, r, v) => artOk('st_puff_m0') && bgBlob('st_puff_', PUFF_SZ, x, y, r, v);
+const bgFlame = (x, y, r, v) => artOk('st_flame_m0') && bgBlob('st_flame_', FLAME_SZ, x, y, r, v);
+// one of the explosion animations, at age `age` seconds, centred on x,y at scale sc; false once it has played out
+function bgBlast(sz, v, age, x, y, sc) {
+  const B = BLAST_SIZES.find(b => b[0] === sz); if (!B) return false;
+  const f = Math.floor(age / B[2]); if (f < 0 || f >= B[1]) return false;
+  return spr('xp_' + sz + (((v | 0) % BLAST_VARS) + BLAST_VARS) % BLAST_VARS + '_' + f, x, y, sc);
+}
 // a burning ship falling behind, its smoke streaming back up the screen
 function drawWreck(w) {
   const span = 1600, ws = (w.s || 1) * 1.4, y = ((w.y + scroll * w.k) % span + span) % span - 260, x = w.x + (y / H) * w.dx;
@@ -142,22 +159,26 @@ function drawWreck(w) {
   for (let i = N; i >= 1; i--) {
     const k = i / N, px = x - (w.dx * i) / N * 1.4 + Math.sin(t * 1.1 + i * 0.7 + w.x) * 3 * k * ws, py = y - i * 11 * ws, r = (3 + i * 1.5) * ws;
     ctx.globalAlpha = 0.42 * (1 - k * 0.9); ctx.fillStyle = i < 4 ? '#1c1a20' : i < 10 ? '#2c2a32' : '#3e3c46';
+    if (PIX && bgPuff(px, py, r * 0.95, i + w.x)) continue;
     if (PIX) pxDisc(px, py, r); else { ctx.beginPath(); ctx.arc(px, py, r, 0, TAU); ctx.fill(); }
   }
+  ctx.globalAlpha = 1;
   // flames licking back along the trail
-  ctx.globalCompositeOperation = 'lighter';
-  for (let i = 0; i < 4; i++) {
+  const fl = PIX && artOk('st_flame_m0');
+  if (!fl) ctx.globalCompositeOperation = 'lighter';
+  for (let i = 3; i >= 0; i--) {
     const px = x - w.dx * i / N * 1.4 + Math.sin(t * 17 + i * 2 + w.x) * 1.5, py = y - i * 6 * ws, r = (6 - i * 1.2) * ws * f;
+    if (fl) { ctx.globalAlpha = 1 - i * 0.18; bgFlame(px, py, r * 0.9, Math.floor(t * 12) + i); continue; }
     ctx.globalAlpha = 0.7 - i * 0.15; ctx.fillStyle = i ? '#ff7a2a' : '#ffd27a';
     if (PIX) pxDisc(px, py, r); else { ctx.beginPath(); ctx.arc(px, py, r, 0, TAU); ctx.fill(); }
   }
   ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
-  if (PIX) { pxGlow(x, y, 16 * f * ws, 'rgba(255,120,40,0.7)'); pxGlow(x, y, 6 * f * ws, 'rgba(255,230,170,0.9)'); }
+  if (PIX && !fl) { pxGlow(x, y, 16 * f * ws, 'rgba(255,120,40,0.7)'); pxGlow(x, y, 6 * f * ws, 'rgba(255,230,170,0.9)'); }
   // embers shed off the hull
   ctx.fillStyle = '#ffb35a';
   for (let i = 0; i < 5; i++) { const ph = (t * 0.9 + i * 0.21 + w.x) % 1, ex = x + Math.sin(i * 9.1 + w.x) * 14 * ph * ws, ey = y - ph * 40 * ws; ctx.globalAlpha = 1 - ph; ctx.fillRect(Math.round(ex * PXS) / PXS, Math.round(ey * PXS) / PXS, 1, 1); }
   ctx.globalAlpha = 1;
-  if (spr('st_bg_wreck', x, y, 0.75 * ws, t * 0.6 + w.x)) { if (PIX) pxGlow(x, y, 5 * f * ws, 'rgba(255,150,60,0.6)'); return; }
+  if (spr('st_bg_wreck', x, y, 0.75 * ws, t * 0.6 + w.x)) { if (fl) bgFlame(x, y, 2.6 * f * ws, Math.floor(t * 10) + 1); else if (PIX) pxGlow(x, y, 5 * f * ws, 'rgba(255,150,60,0.6)'); return; }
   ctx.fillStyle = '#15171c'; ctx.fillRect(x - 4 * ws, y - 2 * ws, 8 * ws, 2 * ws); ctx.fillRect(x - 2.5 * ws, y, 5 * ws, 2 * ws);
 }
 // a capital ship going down: whole and burning as it comes in, struck along its length, then it snaps in two at yb
@@ -179,6 +200,7 @@ function drawCapital(c) {
     for (let i = 12; i >= 1; i--) {
       const k = i / 12, px = px0 + Math.sin(t * 0.9 + i * 0.6 + c.x) * 5 * k * s + i * 1.2 * c.dir, py = py0 - i * 16 * s, rr = (6 + i * 2.6) * s;
       ctx.globalAlpha = (0.34 + 0.12 * Math.min(1, d * 4)) * (1 - k * 0.85) * Math.max(hit, 0.4); ctx.fillStyle = i < 4 ? '#17161b' : i < 8 ? '#26252c' : '#36353e';
+      if (PIX && bgPuff(px, py, rr * 0.9, i + c.x + px0)) continue;
       if (PIX) pxDisc(px, py, rr); else { ctx.beginPath(); ctx.arc(px, py, rr, 0, TAU); ctx.fill(); }
     }
   }
@@ -196,6 +218,7 @@ function drawCapital(c) {
       const along = (hash(slot * 5 + i * 11 + c.x) - 0.5) * 120 * s, half = along > seam, rr = half ? rb : rs;
       const ox = d > 0 ? (half ? bx : sx) : x, oy = d > 0 ? (half ? by : sy) : y;
       const px = ox + Math.sin(rr) * along, py = oy - Math.cos(rr) * along, f = 1 - ph;
+      if (PIX && artOk('xp_s0_0')) { ctx.globalAlpha = 0.9; ctx.globalCompositeOperation = 'source-over'; bgBlast('s', slot + i, ph * 0.58, px, py, 0.55 * s); ctx.globalCompositeOperation = 'lighter'; continue; }
       ctx.globalAlpha = 0.8 * f; ctx.fillStyle = ph < 0.25 ? '#fff0c8' : '#ff9a3a';
       if (PIX) { pxDisc(px, py, (3 + 5 * ph) * s); pxGlow(px, py, 14 * s * f, 'rgba(255,140,50,0.8)'); }
       else { ctx.beginPath(); ctx.arc(px, py, (3 + 5 * ph) * s, 0, TAU); ctx.fill(); }
@@ -204,9 +227,20 @@ function drawCapital(c) {
   // the snap: a white flash and a fireball where the hull tears, then the torn ends burn
   if (d > 0) {
     const fl = clamp(1 - d / 0.07, 0, 1);
-    if (fl > 0 && PIX) { ctx.globalAlpha = fl; pxGlow(x, y, 70 * s, 'rgba(255,220,160,0.85)'); pxDisc(x, y, (10 + 30 * (1 - fl)) * s); }
     const f = 0.7 + 0.3 * Math.sin(t * 19 + c.x);
-    for (const [px, py] of srcs) { ctx.globalAlpha = 0.75; if (PIX) { pxGlow(px, py, 22 * s * f, 'rgba(255,120,40,0.75)'); pxGlow(px, py, 8 * s * f, 'rgba(255,230,170,0.9)'); } }
+    if (PIX && artOk('xp_l0_0')) {
+      // the snap: a big blast where the hull tears, two smaller ones thrown off it, then the torn ends burn
+      ctx.globalCompositeOperation = 'source-over';
+      const age = (y - c.yb) / Math.max(1, Math.abs(scrollV || 1) * c.k);
+      ctx.globalAlpha = 1;
+      bgBlast('m', c.x + 1, age - 0.12, x - 18 * s, y + 10 * s, 0.8 * s);
+      bgBlast('m', c.x + 2, age - 0.2, x + 16 * s, y - 12 * s, 0.7 * s);
+      bgBlast('l', c.x, age, x, y, 1.1 * s);
+      for (let j = 0; j < srcs.length; j++) { const [px, py] = srcs[j]; bgFlame(px, py, 5.2 * s * f, Math.floor(t * 11) + j * 2); bgFlame(px + 3 * s, py - 4 * s, 3.2 * s * f, Math.floor(t * 13) + j); }
+    } else {
+      if (fl > 0 && PIX) { ctx.globalAlpha = fl; pxGlow(x, y, 70 * s, 'rgba(255,220,160,0.85)'); pxDisc(x, y, (10 + 30 * (1 - fl)) * s); }
+      for (const [px, py] of srcs) { ctx.globalAlpha = 0.75; if (PIX) { pxGlow(px, py, 22 * s * f, 'rgba(255,120,40,0.75)'); pxGlow(px, py, 8 * s * f, 'rgba(255,230,170,0.9)'); } }
+    }
   }
   ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
 }
@@ -221,6 +255,19 @@ function drawGroundBlasts() {
     const big = hash(sI * 29 + 5) > 0.7, S = (big ? 1.7 : 1) * (0.8 + hash(sI * 31) * 0.5);
     const x = 16 + hash(sI * 13 + 1) * (W - 32), y = hash(sI * 17 + 2) * (H - 40) + age * sea;
     const u = age / GB_LIFE;
+    if (PIX && artOk('xp_s0_0') && artOk('st_puff_m0')) {
+      // pixel: a small blast animation, far below so a little dimmed, then a column of smoke puffs drifting up
+      if (age > 0.25) {
+        for (let i = 5; i >= 0; i--) {
+          const k = i / 6, rise = (age - 0.25) * (16 + i * 6) * S, px = x + Math.sin(i * 1.7 + sI) * 4 * S + rise * 0.15, py = y - rise, r = (3 + i * 1.1 + age * 2.4) * S;
+          ctx.globalAlpha = Math.max(0, 0.5 * (1 - u) * (1 - k * 0.5)); bgPuff(px, py, r, sI + i);
+        }
+      }
+      ctx.globalAlpha = 0.82; bgBlast(big ? 'm' : 's', sI, age, x, y, (big ? 0.42 : 0.5) * S);
+      if (big && age < 1.2) { ctx.fillStyle = '#ffcf7a'; for (let i = 0; i < 6; i++) { const a = -Math.PI / 2 + (hash(sI * 3 + i) - 0.5) * 2.2, v = 30 + hash(sI * 5 + i) * 40, px = x + Math.cos(a) * v * age, py = y + Math.sin(a) * v * age + 30 * age * age; ctx.globalAlpha = 1 - age / 1.2; ctx.fillRect(Math.round(px * PXS) / PXS, Math.round(py * PXS) / PXS, 1, 1); } }
+      ctx.globalAlpha = 1;
+      continue;
+    }
     // smoke column, under the fire
     if (age > 0.15) {
       for (let i = 0; i < 6; i++) {
@@ -353,7 +400,22 @@ function carrierPose() {
 function drawLaunch() {
   const L = launch.t, c = carrierPose();
   if (c.y - 270 * c.s < H + 40) drawCarrier(180, c.y, c.s, c.a, L);
-  // wingmen off the side catapults
+  // wingmen off the side catapults. With the pixel carrier they sit on its rails behind you, fire off one after
+  // the other, form up either side of you for a few seconds, then peel away to the flanks
+  if (PIX && artOk('st_carrier') && artOk('st_wing')) {
+    for (const [side, t0] of [[-1, 1.5], [1, 1.78]]) {
+      const u = L - t0, s = c.s, rx = 180 + side * 30 * s, ry = c.y + 12 * s;
+      if (u <= 0) { if (ry < H + 30) drawWingman(rx, ry, s * 0.9, false); continue; }
+      const fx = player.x + side * 64, fy = player.y + 18 + Math.sin(L * 2.4 + side) * 3;
+      let x, y, rot = 0;
+      if (u < 0.55) { const k = u / 0.55, e = 1 - (1 - k) * (1 - k) * (1 - k); x = rx + (fx - rx) * e; y = ry - 120 * Math.sin(k * Math.PI) * 0.8 + (fy - ry) * e; rot = side * 0.25 * Math.sin(k * Math.PI); }
+      else if (u < 2.6) { x = fx; y = fy; }
+      else { const k = u - 2.6; x = fx + side * (70 * k + 60 * k * k); y = fy - 140 * k - 260 * k * k; rot = side * Math.min(0.7, k * 1.4); }
+      if (y < -40 || y > H + 40) continue;
+      drawWingman(x, y, 0.9, true, rot);
+    }
+    return;
+  }
   const rx = artOk('carrier') ? 30 : 40;
   for (const [side, t0] of [[-1, 1.5], [1, 1.78]]) {
     const u = L - t0, s = c.s, x0 = 180 + side * rx * s;
@@ -364,7 +426,20 @@ function drawLaunch() {
   }
 }
 let wingSpr = null;
-function drawWingman(x, y, s, burn) {
+function drawWingman(x, y, s, burn, rot) {
+  if (PIX && artOk('st_wing')) {
+    // the pixel interceptor, with a blue pixel flame out of each of its two nozzles
+    if (burn) {
+      ctx.save(); ctx.translate(x, y); if (rot) ctx.rotate(rot); ctx.globalCompositeOperation = 'lighter';
+      for (const nx of [-2, 2]) {
+        const fl = (9 + Math.random() * 5) * s;
+        for (let i = 0; i < fl * PXS; i++) { const k = i / (fl * PXS); ctx.fillStyle = k < 0.3 ? '#dff6ff' : k < 0.6 ? '#5ac8ff' : '#2f6bff'; const hw = Math.max(0.5, Math.round((1 - k) * 1.5 * PXS) / PXS); ctx.fillRect(nx * s - hw, 17 * s + i / PXS, hw * 2, 1 / PXS); }
+      }
+      ctx.restore();
+    }
+    spr('st_wing', x, y, s, rot || 0);
+    return;
+  }
   if (PIX) {
     // pixel wingman: baked once from the shape below, with a pixel flame
     if (wingSpr === null) wingSpr = pixBake(22, 28, g => { g.scale(0.62, 0.62); wingShape(g); }, ['#5a6672', '#9fd8ff', '#3a434e', '#c6ced8', '#0b0e16']) || false;
@@ -396,23 +471,57 @@ function hullPath(k, ox, oy) { ctx.beginPath(); HULL.forEach((p, i) => i ? ctx.l
 // pixel mode: the futuristic carrier from tools/art/carrier.py, with its lights pulsing, the rail lights
 // chasing toward the bow while the catapult charges, blinking deck lights and a pixel fire aft
 function drawCarrierPix(cx, cy, s, a, L) {
-  const pre = L < LAUNCH_FIRE;
-  ctx.save(); ctx.globalAlpha = a * 0.34; spr('carrier_shadow', cx + 26 * s, cy + 34 * s, s); ctx.globalAlpha = a;
-  spr('carrier', cx, cy, s);
-  sprGlow('carrier_glow', cx, cy, s, 0, a * (0.75 + 0.25 * Math.sin(t * 3) + (pre ? 0.7 * L / LAUNCH_FIRE : 0)));
+  const pre = L < LAUNCH_FIRE, NEW = artOk('st_carrier'), K = NEW ? 'st_carrier' : 'carrier';
+  ctx.save(); ctx.globalAlpha = a * 0.34; spr(K + '_shadow', cx + 26 * s, cy + 34 * s, s); ctx.globalAlpha = a;
+  spr(K, cx, cy, s);
+  sprGlow(K + '_glow', cx, cy, s, 0, a * (0.75 + 0.25 * Math.sin(t * 3) + (pre ? 0.7 * L / LAUNCH_FIRE : 0)));
   ctx.translate(cx, cy); ctx.scale(s, s);
-  const q = (v) => Math.round(v * PXS) / PXS, p = 1 / PXS;
+  const q = (v) => Math.round(v * PXS) / PXS;
   ctx.globalCompositeOperation = 'lighter';
   // the rail's emitters light up in sequence toward the bow, faster as the catapult charges
   const chase = pre ? (L * (4 + 8 * L)) % 1 : 0, lk = pre ? 0.3 + 0.7 * (L / LAUNCH_FIRE) : 0.15;
   for (let i = 0; i < 13; i++) {
     const on = pre ? Math.max(0, 1 - Math.abs(((i / 13 - chase) % 1 + 1) % 1 - 0) * 6) : 0.2;
     ctx.fillStyle = 'rgba(140,240,255,' + (lk * (0.25 + 0.75 * on)).toFixed(2) + ')';
-    const y = 24 - i * 22; ctx.fillRect(-8, y, 2, 3); ctx.fillRect(6, y, 2, 3);
+    const y = 24 - i * 22; if (NEW) { ctx.fillRect(-7, y, 2, 3); ctx.fillRect(5, y, 2, 3); } else { ctx.fillRect(-8, y, 2, 3); ctx.fillRect(6, y, 2, 3); }
   }
   // the shuttle: a hot spot under the ship until it fires, then parked at the bow
-  const shy = pre ? 0 : -250;
+  const shy = pre ? 0 : NEW ? -244 : -250;
   ctx.fillStyle = '#5ac8ff'; ctx.fillRect(-4, shy - 3, 8, 6); ctx.fillStyle = '#dff6ff'; ctx.fillRect(-2, shy - 1.5, 4, 3);
+  if (NEW) {
+    // the wingman rails light up behind each wingman as its catapult charges
+    for (const [sd, t0] of [[-1, 1.5], [1, 1.78]]) {
+      const u = L - (t0 - 0.9); if (u < 0 || u > 1.2) continue;
+      const ch = (u * (3 + 6 * u)) % 1;
+      for (let i = 0; i < 11; i++) {
+        const on = u < 0.9 ? Math.max(0, 1 - Math.abs((((i / 11) - ch) % 1 + 1) % 1) * 5) : 0;
+        ctx.fillStyle = 'rgba(255,190,90,' + (0.2 + 0.8 * on).toFixed(2) + ')'; ctx.fillRect(sd * 30 - 1, 86 - i * 12, 2, 2);
+      }
+    }
+    // deck edge lights, blinking in a run, and the island's red beacon
+    for (let y = -104; y < 296; y += 24) {
+      ctx.fillStyle = ((Math.floor(t * 5) + y / 24) & 1) ? '#ffb347' : 'rgba(255,179,71,0.25)';
+      ctx.fillRect(-61, y, 2, 2); ctx.fillRect(59, y, 2, 2);
+    }
+    ctx.fillStyle = Math.sin(t * 6) > 0 ? '#ff4a5a' : 'rgba(255,74,90,0.2)'; ctx.fillRect(52, -48, 2, 2);
+    // the lift fans' rims pulse cyan as they hold it up
+    for (const [fx, fy] of [[-88, -96], [88, -96], [-88, 186], [88, 186]]) {
+      const ph = t * 4 + fx * 0.03 + fy * 0.01;
+      for (let k = 0; k < 8; k++) { const an = k * Math.PI / 4 + t * 2.2 * Math.sign(fx); ctx.fillStyle = 'rgba(120,220,255,' + (0.35 + 0.3 * Math.sin(ph + k)).toFixed(2) + ')'; ctx.fillRect(q(fx + Math.cos(an) * 17.5) - 1, q(fy + Math.sin(an) * 17.5) - 1, 2, 2); }
+    }
+    ctx.globalCompositeOperation = 'source-over';
+    // a fire burning in the scorch aft, its smoke torn back by the wind
+    const fx = -34, fy = 222;
+    for (let i = 0; i < 8; i++) {
+      const k = (t * 1.3 + i / 8) % 1;
+      ctx.globalAlpha = a * 0.7 * (1 - k); bgPuff(fx + Math.sin(i * 3 + t) * 3 + k * 12, fy + 4 + k * 100, 2.5 + k * 9, i);
+    }
+    ctx.globalAlpha = a;
+    const fl = 0.75 + 0.25 * Math.sin(t * 21);
+    bgFlame(fx - 3, fy - 1, 4.2 * fl, Math.floor(t * 12)); bgFlame(fx + 4, fy + 2, 3 * fl, Math.floor(t * 12) + 1); bgFlame(fx, fy - 5, 2.2 * fl, Math.floor(t * 9) + 2);
+    ctx.restore();
+    return;
+  }
   // deck edge lights, blinking in a run
   for (let y = -160; y < 280; y += 26) {
     ctx.fillStyle = ((Math.floor(t * 5) + y / 26) & 1) ? '#ffb347' : 'rgba(255,179,71,0.25)';
@@ -436,7 +545,7 @@ function drawCarrierPix(cx, cy, s, a, L) {
   ctx.restore();
 }
 function drawCarrier(cx, cy, s, a, L) {
-  if (PIX && artOk('carrier')) return drawCarrierPix(cx, cy, s, a, L);
+  if (PIX && (artOk('st_carrier') || artOk('carrier'))) return drawCarrierPix(cx, cy, s, a, L);
   ctx.save(); ctx.translate(cx, cy); ctx.scale(s, s); ctx.globalAlpha = a;
   const fans = [[-1, -96], [1, -96], [-1, 150], [1, 150]];
   // shadow on the clouds

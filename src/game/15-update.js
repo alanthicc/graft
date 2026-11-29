@@ -76,7 +76,7 @@ function updatePlayer(dt) {
   touchDX = touchDY = 0;
   p.x = clamp(p.x, 10, W - 10); p.y = clamp(p.y, 90, H - 14);
   // the ship rolls into a sideways slide and levels out when it stops
-  p.bank = (p.bank || 0) + (clamp((p.x - bx0) / Math.max(dt, 1e-3) / 190, -1, 1) - (p.bank || 0)) * Math.min(1, dt * 9);
+  p.bank = (p.bank || 0) + (clamp((p.x - bx0) / Math.max(dt, 1e-3) / 150, -1, 1) - (p.bank || 0)) * Math.min(1, dt * 11);   // v36: harder and quicker into the bank
   if (state === 'play' && p.fireCd <= 0) {
     p.fireCd = 0.07;
     const sp2 = focusing ? 3 : 6;
@@ -150,11 +150,14 @@ function shotTarget(x, y, r, blocked) {
   }
   return first;
 }
+// v36: a shielded body whose own parts can still be hit lets shots fly on over it, so a part sitting inside the
+// body's outline (the Warden's locks) can't be screened off by the hull around it
+function passOver(e, blocked) { return blocked(e) && enemies.some(o => o.parent === e && !o.dead && !blocked(o)); }
 function hitEnemies() {
   const shotBlocked = (e) => e.invuln || e.needRelease;
   for (const s of shots) {
     const e = shotTarget(s.x, s.y, 2, shotBlocked);
-    if (!e) continue;
+    if (!e || passOver(e, shotBlocked)) continue;
     s.hit = true;
     if (shotBlocked(e)) { sfx.ping(); parts.push({ x: s.x, y: s.y, vx: rand(-60, 60), vy: 60, life: 0.15, max: 0.15, size: 2, kind: 'spark', color: '#9fd8ff' }); }
     else { damage(e, (e.armor ? 0.25 : 1) * (s.dmg || 1), 1); hitKick(e, 0, -0.9, s.x, s.y); }
@@ -162,7 +165,7 @@ function hitEnemies() {
   for (const s of shards) {
     const blocked = (e) => e.invuln || (e.needRelease && !(s.relN >= 1));
     const e = shotTarget(s.x, s.y, 3, blocked);
-    if (!e) continue;
+    if (!e || passOver(e, blocked)) continue;
     s.hit = true;
     if (blocked(e)) { sfx.ping(); spark(s.x, s.y, 3, '#9fd8ff', 80); }
     else { const v = Math.hypot(s.vx, s.vy) || 1; damage(e, 4, s.relMult); hitKick(e, s.vx / v * 2.2, s.vy / v * 2.2, s.x, s.y); spark(s.x, s.y, 4, '#ffd79a', 110); sfx.seedHit(s.x, s.relN, s.ripe); }

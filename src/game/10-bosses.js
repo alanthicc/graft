@@ -37,7 +37,7 @@ function startMidboss() {
 }
 function startBossV34() {
   holdTimeline = true;
-  const w = spawn({ type: 'warden', name: 'LATTICE WARDEN', x: 180, y: -90, hp: 260, boss: true, big: true, score: 30000, phase: 'enter', stage: 1, shotT: 1, t2: 0, t3: 0, spin: 0, childMax: 0,
+  const w = spawn({ type: 'warden', name: 'HOLLOW DREADNOUGHT', x: 180, y: -90, hp: 260, boss: true, big: true, score: 30000, phase: 'enter', stage: 1, shotT: 1, t2: 0, t3: 0, spin: 0, childMax: 0,
     boxes: [[0, 0, 30]],
     update(e, dt) {
       e.t += dt; e.spin += dt * (e.stage === 3 ? 1.6 : 0.7);

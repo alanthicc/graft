@@ -21,7 +21,7 @@ function keyName(code) {
     .replace('ControlLeft', 'L-CTRL').replace('ControlRight', 'R-CTRL').replace('AltLeft', 'L-ALT').replace('AltRight', 'R-ALT').replace('Space', 'SPACE').toUpperCase();
 }
 const SHAKE_NAMES = ['OFF', 'HALF', 'FULL'];
-const OPT_ROWS = ['mode', 'music', 'sfx', 'voice', 'shake', 'rumble', 'story', 'lesson', 'controls', 'back'];
+const OPT_ROWS = ['mode', 'music', 'sfx', 'graftsnd', 'voice', 'shake', 'rumble', 'story', 'lesson', 'controls', 'back'];
 const CTL_ROWS = ['up', 'down', 'left', 'right', 'focus', 'release', 'pause', 'reset', 'back'];
 const opt = { page: 'main', row: 0, col: 0, listen: null, t: 0 };
 function openOptions(from) { optFrom = from; state = 'options'; opt.page = 'main'; opt.row = 0; opt.listen = null; opt.t = 0; ensureAudio(); uiTick(1); }
@@ -38,6 +38,7 @@ function optChange(d) {
   if (r === 'mode') { if (optFrom === 'paused') { tone(200, 0.08, 'square', 0.04); return; } toggleMode(d); return; }
   if (r === 'music') setMusicVol(musVol + d);
   else if (r === 'sfx') { setSfxVol(sfxVol + d); sfx.bud(sfxVol); return; }
+  else if (r === 'graftsnd') { graftSnd = (graftSnd + d + GRAFT_SNDS.length) % GRAFT_SNDS.length; store('graft.graftsnd', String(graftSnd)); for (let i = 0; i < 6; i++) sfx.graft(i, W / 2); return; }
   else if (r === 'voice') { setVoice(!voiceOn); if (voiceOn) say('Voice on.', 5); }
   else if (r === 'shake') { shakeLvl = (shakeLvl + d + 3) % 3; store('graft.shake', String(shakeLvl)); shake = 0.5; }
   else if (r === 'story') { storyOn = !storyOn; store('graft.story', storyOn ? '1' : '0'); }
@@ -100,7 +101,7 @@ function optTap(gx, gy) {
   if (i < 0 || i >= optRows().length) { optBack(); return; }
   opt.row = i;
   const r = optRows()[i];
-  if (opt.page === 'main' && ['mode', 'music', 'sfx', 'shake'].includes(r)) optChange(gx < W / 2 + 40 ? -1 : 1);
+  if (opt.page === 'main' && ['mode', 'music', 'sfx', 'graftsnd', 'shake'].includes(r)) optChange(gx < W / 2 + 40 ? -1 : 1);
   else if (opt.page === 'controls' && CTL_ROWS.slice(0, 7).includes(r)) { opt.col = gx > 250 ? 1 : 0; optSelect(); }
   else optSelect();
 }
@@ -108,6 +109,7 @@ function optValue(r) {
   if (r === 'mode') return MODE.name;
   if (r === 'music') return musVol;
   if (r === 'sfx') return sfxVol;
+  if (r === 'graftsnd') return GRAFT_SNDS[graftSnd];
   if (r === 'voice') return voiceOn ? 'ON' : 'OFF';
   if (r === 'shake') return SHAKE_NAMES[shakeLvl];
   if (r === 'rumble') return rumbleOn ? 'ON' : 'OFF';
@@ -115,7 +117,7 @@ function optValue(r) {
   if (r === 'lesson') return lessonOn ? 'ON' : 'OFF';
   return '';
 }
-const OPT_LABEL = { mode: 'DIFFICULTY', music: 'MUSIC', sfx: 'EFFECTS', voice: 'ANNOUNCER', shake: 'SCREEN SHAKE', rumble: 'RUMBLE', story: 'STORY SCENES', lesson: 'HOW TO PLAY', controls: 'CONTROLS', back: 'BACK',
+const OPT_LABEL = { mode: 'DIFFICULTY', music: 'MUSIC', sfx: 'EFFECTS', graftsnd: 'GRAFT SOUND', voice: 'ANNOUNCER', shake: 'SCREEN SHAKE', rumble: 'RUMBLE', story: 'STORY SCENES', lesson: 'HOW TO PLAY', controls: 'CONTROLS', back: 'BACK',
   up: 'UP', down: 'DOWN', left: 'LEFT', right: 'RIGHT', focus: 'FOCUS', release: 'RELEASE', pause: 'PAUSE', reset: 'RESET TO DEFAULTS' };
 function drawOptions() {
   opt.t += 1 / 60;
@@ -153,6 +155,7 @@ function drawOptions() {
     : padMode ? (padPS ? 'STICK: MOVE / CHANGE   CROSS: PICK   CIRCLE: BACK' : 'STICK: MOVE / CHANGE   A: PICK   B: BACK')
     : opt.page === 'main' ? 'UP/DOWN: MOVE   LEFT/RIGHT: CHANGE   ENTER: PICK   ESC: BACK' : 'LEFT/RIGHT: KEY OR PAD   ENTER: REBIND   ESC: BACK';
   txt(hint, W / 2, hy, 7, UI.mute, 'center', FM, 500);
+  if (opt.page === 'main' && OPT_ROWS[opt.row] === 'graftsnd') txt('The sound when a seed grafts onto a bullet.', W / 2, hy + 12, 7, UI.soft, 'center', FM, 500);
   if (opt.page === 'main' && OPT_ROWS[opt.row] === 'lesson') txt('Maro walks you through the ship at the start of Stage 1.', W / 2, hy + 12, 7, UI.soft, 'center', FM, 500);
   if (opt.page === 'main' && OPT_ROWS[opt.row] === 'mode') txt(optFrom === 'paused' ? 'Difficulty changes between runs.' : MODE.desc, W / 2, hy + 12, 7, UI.soft, 'center', FM, 500);
 }
