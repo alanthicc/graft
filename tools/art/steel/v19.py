@@ -156,10 +156,10 @@ def needler_wing(side):
     if side > 0: e = [(24 - x, y) for x, y in e]
     s.line(e, F[5], F[4])
     return s
-def bloom():
+def bloom(a0=0.0):
     s = K(26, 26, 2); c = 13
     for i in range(5):
-        a = -math.pi / 2 + i * 2 * math.pi / 5
+        a = -math.pi / 2 + i * 2 * math.pi / 5 + a0
         b = blade((0, -2.6), (2.6, 0), (11.5, -6.5), (5, -5.5), (9, -1.5), 8)
         s.p(xf(b, a, c, c), 'steel', 5 + (i % 2))
         ins = blade((1.5, -2.4), (3, -1), (9, -5.4), (5, -4.2), (7.4, -2.2), 6)
@@ -169,7 +169,7 @@ def bloom():
     s.p(ell(c, c, 2.8, 2.8), 'flesh', 4)
     s.dot(c - 0.8, c - 0.8, F[6], F[5], 0.6)
     return s
-def husk():
+def husk(ring=0.0):
     s = K(48, 48, 2); c = 24
     s.p(ell(c, c, 23, 23), 'gun', 1, rim=False)
     for i in range(8):
@@ -178,8 +178,8 @@ def husk():
         s.p([(c + x, c + y) for x, y in sec], 'steel', 4 + (i % 2))
         ins = sector(17.5, 21, a0 + 0.08, a1 - 0.08, 6, 0.2)
         s.p([(c + x, c + y) for x, y in ins], 'steel', 6 + (i % 2))
-    for i in range(6):
-        a0 = i * math.pi / 3 + 0.1; a1 = (i + 1) * math.pi / 3 - 0.1
+    for i in range(6):   # the inner gun ring; ring turns it (v34 animation frames)
+        a0 = i * math.pi / 3 + 0.1 + ring; a1 = (i + 1) * math.pi / 3 - 0.1 + ring
         sec = sector(9.5, 14.5, a0, a1, 6, 0.2)
         s.p([(c + x, c + y) for x, y in sec], 'gun', 4)
     s.p(ell(c, c, 8.8, 8.8), 'flesh', 1, rim=False)
@@ -332,6 +332,7 @@ def w_turret(): return boss22.w_turret(K, F, G)
 def w_heart(kind): return boss22.w_heart(K, F, kind)
 
 import stage2
+BLOOM_FR, HUSK_FR = 15, 8   # the game's BLOOM_FR and HUSK_FR must match
 PS, ES, BS = 1.15, 1.3, 1.15   # player, enemy and extra boss scale; the game's SHIP_S, ENEMY_S and BOSS_S must match
 def main():
     global SC
@@ -355,6 +356,10 @@ def main():
     export('st_needler_wR', needler_wing(1), 14.4, 18.5)
     export('st_bloom', bloom(), 13, 13)
     export('st_husk', husk(), 24, 24)
+    # v34: drawn frames instead of rotating a bitmap. The bloom spins: 15 frames across its 72-degree symmetry.
+    # The husk's inner gun ring turns: 8 frames across its 60-degree symmetry. Glows stay on the base sprites.
+    for i in range(BLOOM_FR): export('st_bloom_r%d' % i, bloom(i * 2 * math.pi / 5 / BLOOM_FR), 13, 13, glow=False)
+    for i in range(HUSK_FR): export('st_husk_f%d' % i, husk(i * math.pi / 3 / HUSK_FR), 24, 24, glow=False)
     export('st_husk_gun', husk_gun(), 12, 12)
     SC = ES * BS
     export('st_gate_blade', gate_blade(), 11, 27)
@@ -419,7 +424,7 @@ def main():
         sp, ax, ay = plate(i); export('st_plate%d' % i, sp, ax, ay, pad=2, glow=False)
     mp = os.path.join(OUT, 'manifest.json')
     man = json.load(open(mp)) if os.path.exists(mp) else {}
-    for k in [k for k in man if k.startswith('st_')]: del man[k]
+    for k in [k for k in man if k.startswith('st_') and not k.startswith('st_bg_cap')]: del man[k]   # capital.py owns st_bg_cap*
     man.update(MAN)
     json.dump(man, open(mp, 'w'), indent=1, sort_keys=True)
     print(len(MAN), 'sprites')

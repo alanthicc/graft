@@ -9,11 +9,13 @@ function vein(x0, y0, x1, y1, w, ph) {
 }
 function heartGlow(x, y, r, a) { glowDot(x, y, r, 'rgba(255,90,110,' + clamp(a, 0, 1).toFixed(2) + ')'); }
 
+const BLOOM_FR = 15, HUSK_FR = 8;   // drawn frames, must match tools/art/steel/v19.py
 function steelDrone(e) {
   if (!artOk('st_drone')) return false;
-  const ph = e.x0 || 0, rot = Math.sin(e.t * 3 + ph) * 0.06;
-  spr('st_drone', e.x, e.y, 1, rot || 0.0001);
-  sprGlow('st_drone_glow', e.x, e.y, 1, rot || 0.0001, 0.5 + 0.4 * Math.sin(e.t * 7 + ph));
+  // v34: drawn upright and pixel-snapped, so its edges stay steady; it bobs a pixel instead of tilting
+  const ph = e.x0 || 0, by = Math.round(Math.sin(e.t * 3 + ph) * 0.9) * 0.5;
+  spr('st_drone', e.x, e.y + by, 1, 0);
+  sprGlow('st_drone_glow', e.x, e.y + by, 1, 0, 0.5 + 0.4 * Math.sin(e.t * 7 + ph));
   heartGlow(e.x, e.y, 6, 0.35 + 0.25 * Math.sin(e.t * 7 + ph));
   return true;
 }
@@ -42,8 +44,10 @@ function steelNeedler(e) {
 }
 function steelBloom(e) {
   if (!artOk('st_bloom')) return false;
-  spr('st_bloom', e.x, e.y, 1, e.t * 2.2);
-  sprGlow('st_bloom_glow', e.x, e.y, 1, e.t * 2.2, 0.6 + 0.3 * Math.sin(t * 8 + e.x));
+  // v34: the spin plays drawn frames (one per BLOOM_FR step of its 72-degree symmetry) instead of rotating a bitmap
+  const fr = Math.floor(e.t * 2.2 / (TAU / 5) * BLOOM_FR) % BLOOM_FR, rot = fr * TAU / 5 / BLOOM_FR, key = 'st_bloom_r' + fr;
+  if (artOk(key)) spr(key, e.x, e.y, 1, 0); else spr('st_bloom', e.x, e.y, 1, e.t * 2.2);
+  sprGlow('st_bloom_glow', e.x, e.y, 1, rot || 0.0001, 0.6 + 0.3 * Math.sin(t * 8 + e.x));
   heartGlow(e.x, e.y, 6, 0.3 + 0.2 * Math.sin(t * 8 + e.x));
   return true;
 }
@@ -51,7 +55,8 @@ function steelHusk(e) {
   if (!artOk('st_husk')) return false;
   ctx.save(); ctx.translate(e.x, e.y);
   ctx.fillStyle = 'rgba(0,0,0,0.35)'; bioDisc(3, 4, 23);
-  spr('st_husk', 0, 0, 1);
+  const hk = 'st_husk_f' + (Math.floor((e.t || 0) * 0.6 / (TAU / 6) * HUSK_FR) % HUSK_FR);   // v34: the inner gun ring turns
+  spr(artOk(hk) ? hk : 'st_husk', 0, 0, 1);
   sprGlow('st_husk_glow', 0, 0, 1, 0, 0.45 + 0.3 * Math.sin(t * 3 + e.x));
   const a = aim(e.x, e.y), hot = thornsOn(), ix = Math.cos(a) * 2.2, iy = Math.sin(a) * 2.2;
   glowDot(ix, iy, 11, hot ? 'rgba(255,60,80,0.8)' : 'rgba(255,90,110,0.6)');

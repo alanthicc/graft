@@ -87,6 +87,9 @@ function drawBlasts(disc, dot) {
     ctx.globalAlpha = 0.55 * al; ctx.fillStyle = '#2e2a34'; disc(q.x, q.y, r);
     ctx.globalAlpha = 0.4 * al; ctx.fillStyle = '#4c4652'; disc(q.x - r * 0.25, q.y - r * 0.3, r * 0.6);
   }
+  ctx.globalAlpha = 1;
+  for (const q of parts) if (q.kind === 'xp' && !(q.wait > 0)) spr(q.key + Math.min(q.n - 1, Math.floor((1 - q.life / q.max) * q.n)), q.x, q.y, 1, 0);
+  ctx.globalAlpha = 1;
   for (const q of parts) if (q.kind === 'debris') {
     const k = q.life / q.max; ctx.globalAlpha = Math.min(1, k * 3); ctx.fillStyle = q.color; dot(q.x, q.y, q.size);
     if (q.burn && k > 0.35) { ctx.fillStyle = k > 0.7 ? '#ffe48a' : '#ff8a2a'; dot(q.x, q.y, Math.max(0.5, q.size * 0.5)); }

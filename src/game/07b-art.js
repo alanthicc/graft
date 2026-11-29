@@ -11,6 +11,34 @@ function whiteOf(im) {
     return c;
   } catch (e) { return null; }
 }
+// v34 heartbeat: every steel sprite's flesh (cores, veins, graft strips) steps one or two shades up its ramp on a
+// shared lub-dub, from recoloured copies made the first time each sprite pulses. Backdrops and plates don't beat.
+const FLESH_RAMP = ['1e070c', '3a0d16', '5a1420', '7d1b2b', 'b3243a', 'ff5a6e', 'ffb0b8'].map(h => [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16)));
+function pulseOf(im, k) {
+  if (!/^st_/.test(k) || /^st_(bg_|plate|fg_)/.test(k)) return false;
+  try {
+    const w = im.naturalWidth || im.width, h = im.naturalHeight || im.height, out = [];
+    const c0 = document.createElement('canvas'); c0.width = w; c0.height = h; const x0 = c0.getContext('2d'); x0.drawImage(im, 0, 0);
+    const src = x0.getImageData(0, 0, w, h), d = src.data, lv = new Int8Array(w * h).fill(-1); let any = false;
+    for (let i = 0, p = 0; i < d.length; i += 4, p++) {
+      if (!d[i + 3]) continue;
+      for (let j = 0; j < FLESH_RAMP.length; j++) { const f = FLESH_RAMP[j]; if (d[i] === f[0] && d[i + 1] === f[1] && d[i + 2] === f[2]) { lv[p] = j; any = true; break; } }
+    }
+    if (!any) return false;
+    for (const sh of [1, 2]) {
+      const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'), o = x.createImageData(w, h), e = o.data;
+      e.set(d);
+      for (let p = 0; p < lv.length; p++) if (lv[p] >= 0) { const f = FLESH_RAMP[Math.min(FLESH_RAMP.length - 1, lv[p] + sh)]; e[p * 4] = f[0]; e[p * 4 + 1] = f[1]; e[p * 4 + 2] = f[2]; }
+      x.putImageData(o, 0, 0); out.push(c);
+    }
+    return out;
+  } catch (e) { return false; }
+}
+function beatLvl() {
+  if (RM) return 0;
+  const p = ((typeof t === 'number' ? t : 0) * 1.05) % 1;
+  return p < 0.06 ? 1 : p < 0.14 ? 2 : p < 0.2 ? 1 : p < 0.26 ? 0 : p < 0.31 ? 1 : p < 0.38 ? 2 : p < 0.46 ? 1 : 0;
+}
 function loadArt() {
   if (ART_OFF || typeof Image === 'undefined' || typeof ART_SRC === 'undefined') return;
   for (const k in ART_SRC) {
@@ -31,7 +59,9 @@ function spr(k, x, y, sc, rot, oy) {
   if (m && m.a > 0 && m.d > 0 && !m.b && !m.c) { w = Math.max(1, Math.round(w * m.a)) / m.a; h = Math.max(1, Math.round(h * m.d)) / m.d; }
   const x0 = -w / 2 - (d.px || 0) * sc, y0 = (oy || 0) - h / 2 - (d.py || 0) * sc;
   if (PIX && !rot) snapPx(x0, y0);
-  ctx.drawImage(s.im, x0, y0, w, h);
+  let img = s.im; const L = s.pulse === false ? 0 : beatLvl();
+  if (L) { if (s.pulse === undefined) s.pulse = pulseOf(s.im, k); if (s.pulse) img = s.pulse[L - 1]; }
+  ctx.drawImage(img, x0, y0, w, h);
   if (FL && s.white) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha *= 0.85; ctx.drawImage(s.white, x0, y0, w, h); }
   ctx.restore();
   return true;

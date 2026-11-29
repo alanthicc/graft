@@ -22,13 +22,24 @@ const aim = (x, y) => Math.atan2(player.y - y, player.x - x);
 function spark(x, y, n, color, v) {
   for (let i = 0; i < n; i++) { const a = rand(0, TAU), s = rand(0.3, 1) * (v || 120); parts.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: rand(0.15, 0.4), max: 0.4, size: rand(1.5, 2.8), kind: 'spark', color }); }
 }
+// v34: hand-drawn blasts (tools/art/fx/explosions.py): size letter, frames, seconds per frame, by strength
+const BLAST_SIZES = [['s', 14, 0.042], ['m', 16, 0.048], ['l', 18, 0.055]], BLAST_VARS = 3;
+function blastSprite(x, y, s, wait) {
+  const [k, n, dt] = BLAST_SIZES[s < 1.1 ? 0 : s < 2 ? 1 : 2], key = 'xp_' + k + Math.floor(Math.random() * BLAST_VARS) + '_';
+  if (!artOk(key + '0')) return false;
+  const L = n * dt; parts.push({ x, y, vx: rand(-4, 4), vy: 12, life: L, max: L, kind: 'xp', key, n, wait: wait || 0 });
+  return true;
+}
 function explode(x, y, s, hue) {
   s = s || 1;
   if (s >= 1.2) wave(x, y, Math.min(1.5, s * 0.4), 0.35 + s * 0.08);
   const rs = Math.sqrt(s);
-  // a white-hot flash, then a fireball of puffs that burn white -> yellow -> orange -> red -> soot
-  parts.push({ x, y, vx: 0, vy: 0, life: 0.1 + 0.03 * s, max: 0.1 + 0.03 * s, size: 9 * s, kind: 'flash' });
-  const nf = Math.min(30, Math.round(6 + 7 * s));
+  // the drawn blast carries its own flash, fireball and smoke; bigger kills pop a few smaller blasts around it
+  const drawn = blastSprite(x, y, s);
+  if (drawn && s >= 1.2) for (let i = 0, m = s < 2 ? 2 : 4; i < m; i++) { const a = rand(0, TAU), d = rand(8, 16) * rs; blastSprite(x + Math.cos(a) * d, y + Math.sin(a) * d, 0.7, 0.07 + i * rand(0.05, 0.1)); }
+  // otherwise: a white-hot flash, then a fireball of puffs that burn white -> yellow -> orange -> red -> soot
+  if (!drawn) parts.push({ x, y, vx: 0, vy: 0, life: 0.1 + 0.03 * s, max: 0.1 + 0.03 * s, size: 9 * s, kind: 'flash' });
+  const nf = drawn ? 0 : Math.min(30, Math.round(6 + 7 * s));
   for (let i = 0; i < nf; i++) {
     const a = rand(0, TAU), d = rand(0, 7) * s, v = rand(15, 85) * rs, L = rand(0.4, 0.75) * (0.8 + 0.25 * s);
     parts.push({ x: x + Math.cos(a) * d, y: y + Math.sin(a) * d, vx: Math.cos(a) * v, vy: Math.sin(a) * v + 5, life: L, max: L, size: rand(3.5, 7) * rs, kind: 'fire', wait: i > nf * 0.6 ? rand(0, 0.12 * s) : 0 });
@@ -45,11 +56,11 @@ function explode(x, y, s, hue) {
     parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: rand(0.25, 0.7), max: 0.7, size: rand(1.2, 2.6) * rs, kind: 'spark', color: hue || ['#fff4c0', '#ffcf5a', '#ff8a2a', '#ffb0d0'][Math.floor(Math.random() * 4)] });
   }
   // smoke that hangs for a moment as the wreck burns out, drifting back down the screen
-  for (let i = 0; i < Math.round(4 + 4 * s); i++) {
+  for (let i = 0, m = drawn ? 0 : Math.round(4 + 4 * s); i < m; i++) {
     const a = rand(0, TAU), d = rand(0, 9) * s, v = rand(5, 35) * rs, L = rand(1.1, 2.0) * (0.85 + 0.2 * s);
     parts.push({ x: x + Math.cos(a) * d, y: y + Math.sin(a) * d, vx: Math.cos(a) * v, vy: Math.sin(a) * v + 18, life: L, max: L, size: rand(4, 8) * Math.pow(s, 0.7), kind: 'smoke', wait: rand(0.08, 0.3) });
   }
-  parts.push({ x, y, vx: 0, vy: 0, life: 0.3, max: 0.3, size: 22 * s, kind: 'ring' });
+  if (!drawn) parts.push({ x, y, vx: 0, vy: 0, life: 0.3, max: 0.3, size: 22 * s, kind: 'ring' });
   for (let i = 0; i < Math.round(2.5 * s); i++) { const a = rand(0, TAU), v = rand(30, 110) * s; parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: rand(0.5, 0.9), max: 0.9, size: rand(2, 3.5) * rs, kind: 'goo' }); }
   if (parts.length > 1200) parts.splice(0, parts.length - 1200);
   sfx.boom(s > 1.6, x);

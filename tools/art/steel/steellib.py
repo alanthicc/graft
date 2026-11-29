@@ -10,6 +10,23 @@ RAMPS = {
  'cyan':  [hx(c) for c in ['#0f2f3a', '#1b4a5a', '#2f7f99', '#3fa6c7', '#7fe3ff', '#f4fbff']],
 }
 OUTLINE = hx('#0c0e12')
+# v34 clean pixels: plates shade in smooth bands with no checker dither or grain, and lone pixels are tidied away
+CLEAN = True
+def tidy(im):
+    """A pixel unlike all four neighbours, where three of them agree, takes their colour. Flesh and cyan pixels are
+    left alone: veins, cores and lights are drawn one pixel wide on purpose."""
+    a = np.array(im); H, W = a.shape[:2]; b = a.copy()
+    keep = set(map(tuple, RAMPS['flesh'] + RAMPS['cyan']))
+    for y in range(1, H - 1):
+        for x in range(1, W - 1):
+            if a[y, x, 3] == 0: continue
+            me = tuple(a[y, x])
+            if tuple(me[:3]) in keep: continue
+            nb = [tuple(a[y + dy, x + dx]) for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))]
+            if me in nb: continue
+            for c in set(nb):
+                if nb.count(c) >= 3 and c[3] == 255: b[y, x] = c; break
+    return Image.fromarray(b, 'RGBA')
 def circ(cx, cy, r, n=28, a0=0): return [(cx + r * math.cos(a0 + i * 2 * math.pi / n), cy + r * math.sin(a0 + i * 2 * math.pi / n)) for i in range(n)]
 class Spr:
     def __init__(s, w, h):
@@ -78,9 +95,9 @@ class Spr:
                 u = (x - bx[0]) / max(1, w - 1) - 0.5; v = (y - bx[1]) / max(1, h - 1) - 0.5
                 big = min(1.0, max(w, h) / 9.0)
                 f = -(u * 1.1 + v * 1.7) * big * (1.0 if len(R) > 6 else 0.8)
-                if ramp in ('steel', 'gun'): f += (grain(x, y) - 0.5) * 0.55
+                if ramp in ('steel', 'gun') and not CLEAN: f += (grain(x, y) - 0.5) * 0.55
                 if dist[y, x] < 99 and edge == 0: f -= 0.9 / dist[y, x]
-                q = L + f + BAY[y & 3][x & 3] / 16.0 - 0.5
+                q = L + f + (0.0 if CLEAN else BAY[y & 3][x & 3] / 16.0 - 0.5)
                 L = int(math.floor(q + 0.5))
                 if rim and edge == 1 and u < -0.15 and v < -0.15 and big >= 0.6:
                     sc = -(u + v); c = spec.get(i)
@@ -112,6 +129,7 @@ class Spr:
             else: d.point((x, y), fill=col + (255,))
             if g: gd.ellipse([x - r - 2, y - r - 2, x + r + 2, y + r + 2], fill=g + (255,))
         s.ids = ids
+        if CLEAN: im = tidy(im)
         return im, glow
 def compose(base, spr_im, glow, x, y, k):
     # paste a 1x sprite scaled k (nearest), with its glow blurred and added
