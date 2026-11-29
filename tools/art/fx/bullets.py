@@ -1,0 +1,111 @@
+# GRAFT v35 pixel bullets: chunky hand-pixelled shots at one texel per game unit (drawn 2x2 on the 2-pixel grid).
+# Every shot has a one-texel dark outline so it reads on any background, hard colour bands from a fixed palette
+# (no dither, no blur), and a few shimmer frames: a glint that walks round the rim and a nucleus that turns.
+#   python3 tools/art/fx/bullets.py      (writes art/pixel/pb_*.png and merges them into manifest.json)
+import json, math, os
+import numpy as np
+from PIL import Image
+ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..', '..'))
+OUT = os.path.join(ROOT, 'art', 'pixel')
+def hx(h): return (int(h[1:3], 16), int(h[3:5], 16), int(h[5:7], 16), 255)
+SEED = {'ol': hx('#3a0a22'), 'dk': hx('#a8407a'), 'md': hx('#e98ab4'), 'lt': hx('#ffc6dd'), 'gl': hx('#fff0f6'), 'nu': hx('#5e1238')}
+THORN = {'ol': hx('#1e0004'), 'dk': hx('#8e0f1c'), 'md': hx('#d4202f'), 'lt': hx('#ff6a72'), 'gl': hx('#ffd0d4')}
+SHOT = {'ol': hx('#0e3a2c'), 'dk': hx('#2fa77c'), 'md': hx('#5affbe'), 'lt': hx('#b8ffe2'), 'gl': hx('#ffffff')}
+SS = 6  # supersampling per texel when rasterising a shape
+
+def raster(n, inside):
+    """n x n texel mask from a point test in texel units centred on the grid (coverage >= half)."""
+    o = (np.arange(n * SS) + 0.5) / SS - n / 2
+    X, Y = np.meshgrid(o, o)
+    m = inside(X, Y).astype(np.float32)
+    return m.reshape(n, SS, n, SS).mean(axis=(1, 3)) >= 0.5
+
+def outline(mask):
+    p = np.pad(mask, 1)
+    near = p[:-2, 1:-1] | p[2:, 1:-1] | p[1:-1, :-2] | p[1:-1, 2:]
+    return near & ~mask
+
+def to_png(rgba, name, out):
+    im = Image.fromarray(rgba, 'RGBA').resize((rgba.shape[1] * 2, rgba.shape[0] * 2), Image.NEAREST)
+    im.save(os.path.join(OUT, name + '.png')); out[name] = {'w': float(rgba.shape[1]), 'h': float(rgba.shape[0])}
+
+def sphere(n, r, frame, nf, pal, nucleus=True, ring=False):
+    """A lit ball: outline, three bands lit from the upper left, a glint walking round the rim, a turning nucleus."""
+    body = raster(n, lambda X, Y: X * X + Y * Y <= r * r)
+    img = np.zeros((n, n, 4), np.uint8)
+    c = (n - 1) / 2
+    for y in range(n):
+        for x in range(n):
+            if not body[y, x]: continue
+            dx, dy = (x - c) / r, (y - c) / r
+            lit = -0.62 * dx - 0.62 * dy + 0.35 * (1 - min(1, dx * dx + dy * dy))
+            img[y, x] = pal['lt'] if lit > 0.42 else pal['md'] if lit > -0.18 else pal['dk']
+    img[outline(body)] = pal['ol']
+    # the glint: a 1-texel spark that walks round the lit half of the rim
+    a = math.pi * 1.25 + math.sin(frame / nf * 2 * math.pi) * 0.7
+    gx, gy = int(round(c + math.cos(a) * (r - 1.3))), int(round(c + math.sin(a) * (r - 1.3)))
+    if body[gy, gx]: img[gy, gx] = pal['gl']
+    hx_, hy_ = int(round(c - r * 0.45)), int(round(c - r * 0.45))
+    if body[hy_, hx_]: img[hy_, hx_] = pal['gl']
+    if nucleus:
+        na = frame / nf * 2 * math.pi; nx, ny = c + math.cos(na) * r * 0.25 + 0.3, c + math.sin(na) * r * 0.25 + 0.3
+        for (ox, oy) in ((0, 0), (1, 0), (0, 1), (1, 1)) if r >= 4.5 else ((0, 0),):
+            px, py = int(nx) + ox, int(ny) + oy
+            if body[py, px]: img[py, px] = pal['nu']
+    if ring:
+        rr = r * (0.45 + 0.2 * math.sin(frame / nf * 2 * math.pi))
+        rm = raster(n, lambda X, Y: np.abs(np.sqrt(X * X + Y * Y) - rr) < 0.55) & body
+        img[rm & ~(img[:, :, 0] == pal['gl'][0])] = pal['lt']
+    return img
+
+def poly_inside(pts):
+    pts = np.array(pts)
+    def f(X, Y):
+        ins = np.zeros_like(X, bool); j = len(pts) - 1
+        for i in range(len(pts)):
+            xi, yi = pts[i]; xj, yj = pts[j]
+            ins ^= ((yi > Y) != (yj > Y)) & (X < (xj - xi) * (Y - yi) / (yj - yi + 1e-9) + xi); j = i
+        return ins
+    return f
+
+def rotated(n, shape_pts, a, pal, frame, glint_line):
+    ca, sa = math.cos(a), math.sin(a)
+    pts = [(x * ca - y * sa, x * sa + y * ca) for x, y in shape_pts]
+    body = raster(n, poly_inside(pts))
+    img = np.zeros((n, n, 4), np.uint8)
+    c = (n - 1) / 2
+    for y in range(n):
+        for x in range(n):
+            if not body[y, x]: continue
+            u = (x - c) * ca + (y - c) * sa; v = -(x - c) * sa + (y - c) * ca   # along / across the shot
+            img[y, x] = pal['dk'] if v > 0.6 else pal['lt'] if v < -0.6 and u > -1 else pal['md']
+    img[outline(body)] = pal['ol']
+    # a bright line down the spine, flickering between two lengths
+    L = glint_line[frame % len(glint_line)]
+    for k in np.linspace(glint_line[-1] * -0.2, L, 12):
+        gx, gy = int(round(c + ca * k)), int(round(c + sa * k))
+        if 0 <= gx < n and 0 <= gy < n and body[gy, gx]: img[gy, gx] = pal['gl']
+    return img
+
+def main():
+    os.makedirs(OUT, exist_ok=True)
+    man_p = os.path.join(OUT, 'manifest.json'); man = json.load(open(man_p))
+    for k in [k for k in man if k.startswith('pb_')]: del man[k]
+    out = {}
+    for f in range(4):
+        to_png(sphere(11, 4.4, f, 4, SEED), 'pb_seed_%d' % f, out)          # round seed cell
+        to_png(sphere(15, 6.2, f, 4, SEED, ring=True), 'pb_orb_%d' % f, out)  # slow fat pod
+    rice = [(6.4, 0), (3.5, -2.2), (-4.5, -2.0), (-6.2, 0), (-4.5, 2.0), (3.5, 2.2)]
+    thorn = [(7.4, 0), (0, -2.3), (-2.4, -4.6), (-1.6, -1.4), (-6.2, 0), (-1.6, 1.4), (-2.4, 4.6), (0, 2.3)]
+    for d in range(16):
+        a = d * 2 * math.pi / 16
+        for f in range(2):
+            if d < 8: to_png(rotated(15, rice, d * math.pi / 8, SEED, f, [3.5, 1.8]), 'pb_rice%d_%d' % (d, f), out)
+            to_png(rotated(17, thorn, a, THORN, f, [4.5, 2.5]), 'pb_thorn%d_%d' % (d, f), out)
+    needle = [(0, -7.2), (1.6, -3), (1.6, 4.5), (0, 6.5), (-1.6, 4.5), (-1.6, -3)]
+    for f in range(2):
+        to_png(rotated(15, [(y, -x) for x, y in needle], -math.pi / 2, SHOT, f, [5, 3]), 'pb_shot_%d' % f, out)
+    man.update(out); json.dump(man, open(man_p, 'w'), indent=1, sort_keys=True)
+    print('wrote', len(out), 'bullet frames')
+
+if __name__ == '__main__': main()

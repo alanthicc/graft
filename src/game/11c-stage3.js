@@ -39,7 +39,7 @@ function laser(src, o) {
     update(h, dt) {
       if (h.src.dead || h.src.gone) { h.dead = true; return; }
       const [x, y] = h.pos();
-      if (h.t < h.warn) { if (h.track && h.t < h.warn * 0.85) h.a = lerpAng(h.a, aim(x, y), Math.min(1, dt * 8)); return; }
+      if (h.t < h.warn) { if (h.track && h.t < (o.lock ?? h.warn * 0.85)) h.a = lerpAng(h.a, aim(x, y), Math.min(1, dt * 8)); return; }
       if (!h.lit) { h.lit = true; if (!o.quiet) sfx.laserFire(h.burn, h.w); shake = Math.max(shake, 0.12); }
       // a beam given stopA fades out once it turns within gap of that angle, so two closing beams never meet
       if (h.fade) { h.fade += dt; if (h.fade > 0.3) h.dead = true; return; }

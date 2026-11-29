@@ -1,6 +1,6 @@
 // Build: stitch src/game/*.js (in file-name order) into one IIFE inside src/shell.html -> dist/graft.html.
 // No dependencies; run with `node tools/build.mjs`.
-import { readFileSync, writeFileSync, readdirSync, mkdirSync, existsSync } from 'node:fs';
+import { readFileSync, writeFileSync, readdirSync, mkdirSync, existsSync, copyFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -13,10 +13,24 @@ const artDir = painted ? join(root, 'art', 'sprites') : pixDir, man = existsSync
 const src = {}, dim = {};
 for (const [k, d] of Object.entries(man)) { const f = join(artDir, k + '.png'); if (!existsSync(f)) continue; src[k] = 'data:image/png;base64,' + readFileSync(f).toString('base64'); dim[k] = d; }
 const art = `// == art (${Object.keys(src).length} ${painted ? 'painted' : 'pixel'} sprites) ==\nconst ART_PIX = ${!painted};\nconst ART_SRC = ${JSON.stringify(src)};\nconst ART_DIM = ${JSON.stringify(dim)};\n`;
-const js = '(() => {\n"use strict";\n' + art + files.map(f => `// == ${f} ==\n` + readFileSync(join(dir, f), 'utf8')).join('') + '})();\n';
+// v35 songs: music/<slot>.mp3 (or .m4a, .ogg, .wav) is copied to dist/music/ and listed in SONG_FILES; music/loops.json
+// adds loop points. The game fetches a song when it is needed, so publish dist/music/ next to the game.
+const musDir = join(root, 'music'), songs = {}, EXT = ['mp3', 'm4a', 'ogg', 'wav'];
+if (existsSync(musDir)) {
+  const loops = existsSync(join(musDir, 'loops.json')) ? JSON.parse(readFileSync(join(musDir, 'loops.json'), 'utf8')) : {};
+  mkdirSync(join(root, 'dist', 'music'), { recursive: true });
+  for (const f of readdirSync(musDir).sort((a, b) => EXT.indexOf(a.split('.').pop()) - EXT.indexOf(b.split('.').pop()))) {
+    const m = f.match(/^([a-z0-9]+)\.([a-z0-9]+)$/i); if (!m || !EXT.includes(m[2].toLowerCase())) continue;
+    const slot = m[1].toLowerCase(); if (songs[slot]) continue;
+    copyFileSync(join(musDir, f), join(root, 'dist', 'music', f));
+    songs[slot] = Object.assign({ src: 'music/' + f }, loops[slot] || {});
+  }
+}
+const songsJs = `const SONG_FILES = ${JSON.stringify(songs)};\n`;
+const js = '(() => {\n"use strict";\n' + art + songsJs + files.map(f => `// == ${f} ==\n` + readFileSync(join(dir, f), 'utf8')).join('') + '})();\n';
 const shell = readFileSync(join(root, 'src', 'shell.html'), 'utf8');
 if (!shell.includes('/*GAME*/')) throw new Error('shell.html is missing the /*GAME*/ marker');
 mkdirSync(join(root, 'dist'), { recursive: true });
 const out = shell.replace('/*GAME*/\n', () => js);
 writeFileSync(join(root, 'dist', 'graft.html'), out);
-console.log(`built dist/graft.html from ${files.length} files, ${(out.length / 1024).toFixed(0)} KB`);
+console.log(`built dist/graft.html from ${files.length} files, ${(out.length / 1024).toFixed(0)} KB` + (Object.keys(songs).length ? `, songs: ${Object.keys(songs).join(' ')}` : ''));

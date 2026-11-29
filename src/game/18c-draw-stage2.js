@@ -44,7 +44,17 @@ function drawLeech(e) {
   }
   if (!artOk('st_leech')) { fallbackBlob(e.x, e.y, 6, '#b3243a'); return; }
   const wr = Math.sin(t * 7 + e.x) * 0.12;
-  sprE('st_leech', e.x, e.y, e.ang - Math.PI / 2 + wr, 0.55 + 0.45 * Math.sin(t * 9));
+  if (e.gorged) {
+    // gorged: swollen, throbbing fast, with a red glow so you know it's the one to shoot first
+    const th = 0.5 + 0.5 * Math.sin(t * 16);
+    glowDot(e.x, e.y, 14 + 4 * th, 'rgba(255,50,80,' + (0.3 + 0.3 * th).toFixed(2) + ')');
+    scaledAt(e.x, e.y, 1.3 + 0.06 * th, () => sprE('st_leech', e.x, e.y, e.ang - Math.PI / 2 + wr, 0.8 + 0.2 * th));
+    return;
+  }
+  // feeding: it swells a little as it gets close to gorged
+  const k = e.mode === 'latched' ? Math.min(1, (e.fed || 0) / LEECH_GORGE) : 0;
+  if (k > 0) scaledAt(e.x, e.y, 1 + 0.2 * k, () => sprE('st_leech', e.x, e.y, e.ang - Math.PI / 2 + wr, 0.55 + 0.45 * Math.sin(t * (9 + 6 * k))));
+  else sprE('st_leech', e.x, e.y, e.ang - Math.PI / 2 + wr, 0.55 + 0.45 * Math.sin(t * 9));
 }
 function drawSpindle(e) {
   if (!artOk('st_sp_core') || !artOk('st_sp_arm')) { fallbackBlob(e.x, e.y, 24, '#5a4560'); return; }

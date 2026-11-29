@@ -32,6 +32,9 @@ function pixDraw(c, x, y) {
 }
 const dir16 = (vx, vy) => ((Math.round(Math.atan2(vy, vx) / (TAU / 16)) % 16) + 16) % 16;
 const PB = { ok: null };
+// v35: the hand-pixelled bullet sheet (tools/art/fx/bullets.py). Falls back to the baked vector shapes if it's missing.
+let PBA = null;
+const pbArt = () => PBA ?? (artOk('pb_seed_3') && artOk('pb_thorn15_1') && artOk('pb_shot_1') ? (PBA = true) : false);
 function pixBullets() {
   if (PB.ok !== null) return PB.ok;
   PB.ok = false;

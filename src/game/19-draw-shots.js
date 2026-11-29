@@ -4,8 +4,9 @@ function drawShots() {
   if (pixBullets()) {
     for (const s of shots) {
       if (s.kind === 'needle') { ctx.fillStyle = '#ffb347'; pxLine(s.x, s.y - 2, s.x - s.vx * 0.004, s.y + 2, 0.5); continue; }
-      pixDraw(PB.shot, s.x, s.y);
-      if (s.kind === 'lance') { pixDraw(PB.shot, s.x, s.y + 7); ctx.fillStyle = '#ff5a6e'; pxLine(s.x, s.y - 6, s.x, s.y + 12, 0.5); }
+      const shot = pbArt() ? SPR['pb_shot_' + (Math.floor(t * 14 + s.x * 0.3) & 1)].im : PB.shot;
+      pixDraw(shot, s.x, s.y);
+      if (s.kind === 'lance') { pixDraw(shot, s.x, s.y + 7); ctx.fillStyle = '#ff5a6e'; pxLine(s.x, s.y - 6, s.x, s.y + 12, 0.5); }
     }
     for (const s of shards) pixDraw(PB.shard[s.ripe > 0.99 ? 1 : 0][dir16(s.vx, s.vy)], s.x, s.y);
     ctx.globalCompositeOperation = 'source-over';
@@ -26,10 +27,22 @@ function drawShots() {
   ctx.globalCompositeOperation = 'source-over';
 }
 function drawEBullets() {
+  // v35: a leech's clot throbs red, faster as it nears bursting, so it reads as "about to pop"
+  for (const b of eBullets) if (b.clot) { const k = Math.min(1, b.age / 0.95), th = 0.5 + 0.5 * Math.sin(b.age * (10 + 22 * k)); glowDot(b.x, b.y, 9 + 5 * k + 3 * th, 'rgba(255,45,70,' + (0.35 + 0.35 * th).toFixed(2) + ')'); }
   if (pixBullets()) {
     ctx.globalCompositeOperation = 'lighter';
     for (const b of eBullets) pixDraw(b.thorn ? PB.thornHalo : PB.seedHalo, b.x, b.y);
     ctx.globalCompositeOperation = 'source-over';
+    if (pbArt()) {
+      // v35: hand-pixelled shots. Each bullet shimmers on its own phase so a wall of them glitters instead of blinking in step.
+      for (const b of eBullets) {
+        const ph = Math.floor(t * 10 + b.x * 0.13 + b.y * 0.07);
+        if (b.thorn) { pixDraw(SPR['pb_thorn' + dir16(b.vx, b.vy) + '_' + (ph & 1)].im, b.x, b.y); continue; }
+        if (b.look === 1) { pixDraw(SPR['pb_rice' + (dir16(b.vx, b.vy) & 7) + '_' + (ph & 1)].im, b.x, b.y); continue; }
+        pixDraw(SPR[(b.look === 2 ? 'pb_orb_' : 'pb_seed_') + (ph & 3)].im, b.x, b.y);
+      }
+      return;
+    }
     for (const b of eBullets) {
       if (b.thorn) { pixDraw(PB.thorn[dir16(b.vx, b.vy)], b.x, b.y); continue; }
       if (b.look === 1) { pixDraw(PB.rice[dir16(b.vx, b.vy) & 7], b.x, b.y); continue; }

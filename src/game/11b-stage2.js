@@ -74,49 +74,88 @@ function miteSwarm(side, n) {
   const x0 = side === 'left' ? 70 : side === 'right' ? 290 : 180, s = side === 'right' ? -1 : 1;
   for (let i = 0; i < n; i++) later(i * 0.12, () => mite(x0, side === 'center' ? (i % 2 ? 1 : -1) : s));
 }
-// a leech: it hunts the nearest ship it can latch onto and grafts itself to its underside. While it holds on,
-// the host is plated (armoured) and the leech shoots for it. Kill the leech and the host is bare again.
 function leechHost(e) {
+  // a leech born of the Matriarch only grafts onto her: a free claw first, then her own flanks once her maw is open
+  if (e.mother) {
+    const m = e.mother; if (m.dead || m.gone || m.phase !== 'fight') return null;
+    for (const o of enemies) if (o.parent === m && o.type === 'claw' && !o.dead && !(o.leechN > 0)) return o;
+    return m.stage >= 2 && !m['leechSlot' + e.slot] ? m : null;
+  }
   let best = null, bd = 1e9;
   for (const o of enemies) {
-    if (o === e || o.dead || o.gone || o.boss || o.part || o.type === 'leech' || o.type === 'mite' || o.leech || o.type === 'bloom') continue;
+    if (o === e || o.dead || o.gone || o.boss || o.part || o.type === 'leech' || o.type === 'mite' || o.leechN > 0 || o.type === 'bloom') continue;
     if (o.y < 20 || o.y > 430) continue;
     const d = (o.x - e.x) ** 2 + (o.y - e.y) ** 2; if (d < bd) { bd = d; best = o; }
   }
   return best;
 }
+// where a leech holds on: under a ship, on a claw's tip, or on one of the Matriarch's two flanks
+function leechSpot(e, h) {
+  if (h.type === 'matriarch') return [h.x + (e.slot ? 1 : -1) * 34, h.y + 14];
+  if (h.type === 'claw' && h.boxes && h.boxes[0]) { const b = h.boxes[0]; return [h.x + b[0], h.y + b[1] + b[2] * 0.7 + 4]; }
+  const r = (h.boxes && h.boxes[0] ? h.boxes[0][2] : 14); return [h.x, h.y + r + 6];
+}
+// a clot: a slow fat pod that drifts at you and bursts into a ring of seeds (the gap of the ring opens on you)
+const LEECH_GORGE = 4.5;
+function leechClot(e) {
+  const c = aim(e.x, e.y), b = eshotX(e.x, e.y + 8, c, 66, { acc: -40, minS: 22 });
+  if (!b) return;
+  b.clot = true; b.r = 5;
+  later(0.95, () => {
+    const i = eBullets.indexOf(b); if (i < 0) return;
+    eBullets.splice(i, 1);
+    spark(b.x, b.y, 6, '#ff5a6e', 70);
+    const n = e.gorged ? 10 : 8; ringX(b.x, b.y, n, 96, gapOn(b.x, b.y, n));
+  });
+}
+// a leech: it hunts the nearest ship it can latch onto and grafts itself to it. While it holds on, the host is
+// plated (armoured) and the leech feeds: it spits clots, and once gorged it adds a red feeding beam that locks on
+// well before it fires. Kill the leech and the host is bare again.
 function leech(x, o) {
   o = o || {};
-  return spawn({ type: 'leech', small: true, x, y: -16, hp: 7, score: 700, host: null, mode: 'seek', fireT: 1.2, ang: Math.PI / 2, boxes: [[0, 0, 9]],
+  return spawn({ type: 'leech', small: true, x, y: o.y ?? -16, hp: 7, score: 700, host: null, mode: 'seek', fireT: 0.6, fed: 0, beamT: 0, gorged: false, mother: o.mother || null, slot: o.slot || 0, boxes: [[0, 0, 9]],
     update(e, dt) {
       e.t += dt;
       if (e.mode === 'seek') {
         const h = leechHost(e);
         if (h) {
-          const r = (h.boxes && h.boxes[0] ? h.boxes[0][2] : 14), tx = h.x, ty = h.y + r + 6, dx = tx - e.x, dy = ty - e.y, d = Math.hypot(dx, dy) || 1;
-          const sp = Math.min(d / dt, 175); e.x += dx / d * sp * dt; e.y += dy / d * sp * dt; e.ang = Math.atan2(dy, dx);
+          const [tx, ty] = leechSpot(e, h), dx = tx - e.x, dy = ty - e.y, d = Math.hypot(dx, dy) || 1;
+          const sp = Math.min(d / dt, e.mother ? 150 : 175); e.x += dx / d * sp * dt; e.y += dy / d * sp * dt; e.ang = Math.atan2(dy, dx);
           if (d < 6) {
-            // latch: the host gets plating and an extra gun, and the leech moves to the front of the queue so shots meet it first
-            e.mode = 'latched'; e.host = h; h.leech = e; h.armorWas = !!h.armor; h.armor = true; h.hp += 6;
+            // latch: the host gets plating, and the leech moves to the front of the queue so shots meet it first
+            e.mode = 'latched'; e.host = h;
+            if (!(h.leechN > 0)) h.armorWas = !!h.armor;
+            h.leechN = (h.leechN || 0) + 1; h.armor = true; if (!h.boss && !h.part) h.hp += 6;
+            if (h.type === 'matriarch') h['leechSlot' + e.slot] = e;
             const i = enemies.indexOf(e); if (i > 0) { enemies.splice(i, 1); enemies.unshift(e); }
-            e.onTop = true; sfx.graft(); spark(e.x, e.y - 6, 8, '#ff5a6e', 90); popup(h.x, h.y - 20, 'GRAFTED', '#ff8f9a');
+            e.onTop = true; sfx.graft(); spark(e.x, e.y - 6, 8, '#ff5a6e', 90); popup(h.x, h.y - 20, h.boss ? 'SHE PLATES HERSELF' : 'GRAFTED', '#ff8f9a');
           }
-        } else { e.y += 70 * dt; e.x += Math.sin(e.t * 3) * 30 * dt; e.ang = Math.PI / 2; }
+        } else if (e.mother && !e.mother.dead) { e.y += 40 * dt; e.x += Math.sin(e.t * 3) * 40 * dt; e.ang = Math.PI / 2; }
+        else { e.y += 70 * dt; e.x += Math.sin(e.t * 3) * 30 * dt; e.ang = Math.PI / 2; }
       } else {
         const h = e.host;
         if (!h || h.dead || h.gone) { e.mode = 'seek'; e.host = null; e.onTop = false; }
         else {
-          const r = (h.boxes && h.boxes[0] ? h.boxes[0][2] : 14);
-          e.x = h.x + Math.sin(e.t * 3) * 2; e.y = h.y + r + 6; e.ang = -Math.PI / 2;
-          e.fireT -= dt;
-          if (e.fireT <= 0 && e.y > 20 && e.y < 470) { e.fireT = 1.35; const c = aim(e.x, e.y); eshot(e.x, e.y + 6, c, 190, thornsOn()); eshot(e.x, e.y + 6, c - 0.3, 120); eshot(e.x, e.y + 6, c + 0.3, 120); }
+          const [sx, sy] = leechSpot(e, h);
+          e.x = sx + Math.sin(e.t * 3) * 2; e.y = sy; e.ang = -Math.PI / 2;
+          e.fed += dt; e.fireT -= dt; e.beamT -= dt;
+          if (!e.gorged && e.fed > LEECH_GORGE) { e.gorged = true; e.beamT = 0.4; popup(e.x, e.y + 16, 'GORGED', '#ff3d5a'); spark(e.x, e.y, 12, '#ff3d5a', 110); }
+          const onScreen = e.y > 20 && e.y < 470;
+          // the beam's sight line follows you for 0.65 s, then holds still for 0.6 s before it fires: step out of it
+          if (e.gorged && e.beamT <= 0 && onScreen && !hazards.some(z => z.src === e)) { e.beamT = 3.8; e.fireT = Math.max(e.fireT, 2.2); laser(e, { oy: 8, warn: 1.25, lock: 0.65, burn: 0.75, w: 2.4, col: '#ff3d5a' }); }
+          if (e.fireT <= 0 && onScreen && !hazards.some(z => z.src === e)) { e.fireT = e.gorged ? 2.2 : 1.6; leechClot(e); }
         }
       }
       if (e.y > H + 30) e.gone = true;
     },
     onDeath(e) {
       const h = e.host;
-      if (h && !h.dead) { h.armor = h.armorWas; h.leech = null; popup(h.x, h.y - 20, 'UNGRAFTED', '#b8ffcf'); spark(h.x, h.y, 10, '#b8ffcf', 120); }
+      if (h && !h.dead) {
+        h.leechN = Math.max(0, (h.leechN || 1) - 1);
+        if (h.type === 'matriarch' && h['leechSlot' + e.slot] === e) h['leechSlot' + e.slot] = null;
+        if (!h.leechN) { h.armor = h.armorWas; popup(h.x, h.y - 20, 'UNGRAFTED', '#b8ffcf'); }
+        spark(h.x, h.y, 10, '#b8ffcf', 120);
+      }
     },
     draw: drawLeech });
 }
@@ -210,6 +249,14 @@ function startMatriarch() {
       e.y = 135 + Math.sin(e.t * 0.65) * 14;
       e.shotT -= dt; e.t2 -= dt; e.t3 -= dt;
       const k = ENEMY_S * BOSS_S, mx = e.x, my = e.y + 19 * k;
+      // v35: she is where the leeches come from. Every few seconds she births one from her maw; it grafts onto a
+      // claw (plating it) or, once her maw is open, onto her own flank (plating her). Shoot them off to get through.
+      e.broodT = (e.broodT ?? 3) - dt;
+      if (e.broodT <= 0) {
+        e.broodT = e.stage === 1 ? 7 : e.stage === 2 ? 6 : 5;
+        const mine = enemies.filter(o => o.type === 'leech' && o.mother === e && !o.dead).length;
+        if (mine < 2) { e.birth = (e.birth || 0) + 1; leech(mx, { y: my, mother: e, slot: e.birth % 2 }); spark(mx, my, 10, '#ff5a6e', 100); sfx.graft(); e.maw = Math.max(e.maw, 0.6); }
+      }
       if (e.stage === 1) {
         if (e.shotT <= 0) { e.shotT = 1.4; e.alt = (e.alt || 0) + 1; if (e.alt % 2) ringX(e.x, e.y, 14, 72, e.spin); else polyRing(e.x, e.y, 5, 4, 78, e.spin); }
       } else if (e.stage === 2) {
@@ -247,16 +294,16 @@ const TL2 = [
   [5.6, () => { turret(80); turret(280); }],
   [7.5, () => { lamprey(120); droneWave('right', 4); }],
   [10.5, () => { miteSwarm('center', 10); bloom(90); bloom(270); }],
-  [13, () => { showBanner('LEECHES', 'THEY GRAFT ONTO SHIPS. SHOOT THEM OFF', '#ff5a6e', 2.6); sower(180, { ty: 120 }); }],
+  [13, () => { showBanner('LEECHES', 'THEY GRAFT ON AND FEED. SHOOT THEM OFF FAST', '#ff5a6e', 2.6); sower(180, { ty: 120 }); }],
   [14.5, () => { leech(60); leech(300); }],
   [17.5, () => { turret(130); turret(230); miteSwarm('left', 6); }],
   [20, () => { showBanner('LASERS', 'WATCH THE SIGHT LINE. GET OUT OF ITS PATH', '#ff5ad2', 2.6); lancer(90, { mode: 'aim' }); lamprey(240, { amp: 80 }); }],
   [23.5, () => { husk(90); husk(270); leech(180); }],
-  [27, () => { miteSwarm('right', 8); droneWave('left', 5); }],
+  [27, () => { miteSwarm('right', 8); droneWave('left', 5); leech(300); }],
   [29.5, () => { lamprey(100, { n: 7 }); lamprey(260, { n: 7, amp: -95 }); }],
   [33.5, () => { sower(100); sower(260); leech(40); leech(320); }],
   [37, () => { turret(60); turret(180); turret(300); bloomLine(4); }],
-  [40.5, () => { needlerSquad(5); miteSwarm('center', 8); }],
+  [40.5, () => { needlerSquad(5); miteSwarm('center', 8); leech(90); leech(270); }],
   [44, () => { husk(180); leech(80); leech(280); droneWave('right', 5); }],
   [48, () => { miteSwarm('left', 8); miteSwarm('right', 8); }],
   [52, () => startSpindle()],
@@ -265,12 +312,12 @@ const TL2 = [
   [60.5, () => { sower(90); sower(270); leech(180); leech(300); }],
   [64, () => { miteSwarm('center', 12); lancer(180, { mode: 'fan' }); }],
   [67.5, () => { husk(80); husk(280); turret(180); leech(140); leech(220); }],
-  [71, () => { lamprey(90, { n: 7 }); lamprey(270, { n: 7, amp: -95 }); droneWave('center', 5); }],
+  [71, () => { lamprey(90, { n: 7 }); lamprey(270, { n: 7, amp: -95 }); droneWave('center', 5); leech(180); }],
   [75, () => { lancer(180, { mode: 'spokes', n: 3, ty: 120, life: 8 }); miteSwarm('left', 8); }],
   [78.5, () => { sower(180, { ty: 110 }); leech(50); leech(310); needler(120, 0.6); needler(240, 0.9); }],
   [82.5, () => { miteSwarm('right', 10); lamprey(200, { n: 8 }); lancer(80, { mode: 'sweep', ty: 120 }); }],
   [86, () => { husk(120); husk(240); leech(60); leech(180); leech(300); }],
-  [90, () => { needlerSquad(5); miteSwarm('center', 8); }],
+  [90, () => { needlerSquad(5); miteSwarm('center', 8); leech(70); leech(180); leech(290); }],
   [95, () => { showBanner('WARNING', 'THE MATRIARCH STIRS', '#ff6b7e', 2.8); sfx.alarm(); }],
   [98, () => startMatriarch()],
 ];

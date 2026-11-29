@@ -21,4 +21,5 @@ run('unit.js', join(tmp, 'unit.html'), 'touch');
 run('pad.js', join(tmp, 'unit.html'));
 run('gl.js', dist);
 run('audio.js', join(tmp, 'audio.html'));
+run('songs.js', dist);
 console.log('\nall tests ran');

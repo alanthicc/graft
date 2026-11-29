@@ -302,5 +302,6 @@ function render() {
     else if (state === 'clear') drawClear();
     else if (state === 'paused') drawPaused();
   }
+  if (rec.note && rec.noteT > 0) { ctx.globalAlpha = Math.min(1, rec.noteT); txt(rec.note, W / 2, H - 18, 8, UI.soft, 'center'); ctx.globalAlpha = 1; }
 }
 

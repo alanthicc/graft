@@ -527,7 +527,11 @@ function musicTick() {
   if (!actx || actx.state !== 'running' || !gtrIn) return;
   const bs = bossRef && bossRef.song && SONGS[bossRef.song] ? bossRef.song : 'boss', ss = ['vault', 'vault', 'hive', 'corona', 'heart', 'root'][stageN] || 'vault';
   const want = state === 'play' ? (bossRef ? bs : SONGS[ss] ? ss : 'vault') : state === 'ending' || state === 'credits' ? 'ending' : menuBg() ? 'title' : null;
-  if (!want || !musicOn || muted) { mus.song = null; return; }
+  recFollow();
+  if (rec.src && frozen() && musicOn && !muted) { recHush(true); return; }   // paused: the song keeps its place, quietly
+  recHush(false);
+  if (!want || !musicOn || muted) { mus.song = null; recStop(); return; }
+  if (recTick(want)) { mus.song = null; return; }   // v35: a recorded song file plays instead of the band
   if (want !== mus.song) {
     mus.song = want; mus.step = 0; mus.next = actx.currentTime + 0.06;
     for (const d of leadDelay) d.delayTime.setValueAtTime(60 / SONGS[want].bpm * 0.75, actx.currentTime);
