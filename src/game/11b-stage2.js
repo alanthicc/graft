@@ -178,17 +178,20 @@ function startSpindle() {
         e.life += dt; e.patT += dt; e.shotT -= dt; e.t2 -= dt;
         e.x = 180 + Math.sin(e.life * 0.4) * 60; e.y = 130 + Math.sin(e.life * 0.9) * 10;
         if (e.pat === 0) {
-          e.spinV = 1.1;
-          if (e.shotT <= 0) { e.shotT = 0.12; for (let i = 0; i < 3; i++) { const [x, y, a] = spindleTip(e, i); eshotX(x, y, a, 92, { av: 0.25, avT: 2 }); } }
-          if (e.t2 <= 0) { e.t2 = 1.6; rodFan(e.x, e.y + 16, aim(e.x, e.y), 3, 0.28, 3, 120, 170); }
+          // spinning triangles from the hub, each turning against the last, while the tips trail slow thread
+          e.spinV = 0.9;
+          if (e.shotT <= 0) { e.shotT = 0.85; e.tk = (e.tk || 0) + 1; spindleTri(e.x, e.y, e.spin, 96, e.tk % 2 ? 0.9 : -0.9); }
+          if (e.t2 <= 0) { e.t2 = 0.3; for (let i = 0; i < 3; i++) { const [x, y, a] = spindleTip(e, i); if (y > e.y) eshotX(x, y, a, 26, { acc: 34, maxS: 110 }); } }
         } else if (e.pat === 1) {
-          e.spinV = -0.6;
-          if (e.shotT <= 0) { e.shotT = 1.1; e.alt = (e.alt || 0) + 1; if (e.alt % 2) stopAim(e.x, e.y, 16, 120, gapOn(e.x, e.y, 16), 0.8, 130); else spinPoly(e.x, e.y, 4, 5, 105, e.spin, e.spinV * 0.8); }
-          if (e.t2 <= 0) { e.t2 = 0.7; for (let i = 0; i < 3; i++) { const [x, y] = spindleTip(e, i); eshot(x, y, aim(x, y), 170, thornsOn() && i === 0); } }
+          // lightning: each arm throws a jagged bolt along itself as it comes round underneath
+          e.spinV = -0.5;
+          if (e.shotT <= 0) { e.shotT = 0.11; for (let i = 0; i < 3; i++) { const [x, y, a] = spindleTip(e, i); if (Math.sin(a - Math.PI / 2) > -0.2 && y > e.y - 10) spindleBolt(x, y, a - Math.PI / 2); } }
+          if (e.t2 <= 0) { e.t2 = 1.7; spindleTri(e.x, e.y, aim(e.x, e.y) + Math.PI / 6, 120, 0); }
         } else {
-          e.spinV = 1.8;
-          if (e.shotT <= 0) { e.shotT = 1.6; gapWall(e.y + 30, 64, 50); }
-          if (e.t2 <= 0) { e.t2 = 0.2; for (let i = 0; i < 3; i++) { const [x, y, a] = spindleTip(e, i); eshotX(x, y, a, 70); } }
+          // the sprinkler: spun up hard, the tips fling shots sideways off the turn in two speeds
+          e.spinV = 2.1;
+          if (e.shotT <= 0) { e.shotT = 0.075; e.sk = (e.sk || 0) + 1; for (let i = 0; i < 3; i++) { const [x, y, a] = spindleTip(e, i); eshotX(x, y, a, e.sk % 2 ? 78 : 118); } }
+          if (e.t2 <= 0) { e.t2 = 1.9; for (const k of [-0.7, 0.7]) spindleTri(e.x, e.y, e.spin, 105, k); }
         }
         if (e.patT > 5) { e.pat = (e.pat + 1) % 3; e.patT = 0; e.shotT = 0.5; e.t2 = 0.6; }
         if (e.life > 50) e.phase = 'leave';
@@ -228,9 +231,10 @@ function startMatriarch() {
               c.snap = Math.max(0, (c.snap || 0) - dt * 2.5);
               c.fireT -= dt;
               if (c.fireT <= 0) {
-                c.fireT = 1.5; c.alt++; c.snap = 0.35;
-                if (c.alt % 2) rodFan(P.tx, P.ty, aim(P.tx, P.ty), 3, 0.24, 3, 110, 160);
-                else { petals(P.tx, P.ty, 8, 80, gapOn(P.tx, P.ty, 8)); if (thornsOn()) eshot(P.tx, P.ty, aim(P.tx, P.ty), 205, true); }
+                // the claws pinch: two arms of shots closing on you from either side of the claw
+                c.fireT = 1.7; c.alt++; c.snap = 0.35;
+                matPincer(P.tx, P.ty);
+                if (c.alt % 3 === 0 && thornsOn()) eshot(P.tx, P.ty, aim(P.tx, P.ty), 205, true);
               }
             },
             onDeath(c) {
@@ -258,15 +262,18 @@ function startMatriarch() {
         if (mine < 2) { e.birth = (e.birth || 0) + 1; leech(mx, { y: my, mother: e, slot: e.birth % 2 }); spark(mx, my, 10, '#ff5a6e', 100); sfx.graft(); e.maw = Math.max(e.maw, 0.6); }
       }
       if (e.stage === 1) {
-        if (e.shotT <= 0) { e.shotT = 1.4; e.alt = (e.alt || 0) + 1; if (e.alt % 2) ringX(e.x, e.y, 14, 72, e.spin); else polyRing(e.x, e.y, 5, 4, 78, e.spin); }
+        // behind her claws she lays eggs that drift down and hatch into aimed shots
+        if (e.shotT <= 0) { e.shotT = 2.1; e.alt = (e.alt || 0) + 1; const c = aim(mx, my); for (const k of [-0.5, 0, 0.5]) matEgg(mx, my, c + k + (e.alt % 2 ? 0.12 : -0.12)); }
       } else if (e.stage === 2) {
-        if (e.shotT <= 0) { e.shotT = 0.1; for (let i = 0; i < 2; i++) eshotX(mx, my, e.spin * 2.4 + i * Math.PI, 88, { av: 0.3, avT: 2.4 }); }
-        if (e.t2 <= 0) { e.t2 = 3.2; gapWall(e.y + 40, 60, 52); }
-        if (e.t3 <= 0) { e.t3 = 4.5; for (let i = 0; i < 4; i++) later(i * 0.15, () => mite(e.x + (i % 2 ? 40 : -40), i % 2 ? 1 : -1, { vy: 140, amp: 90 })); for (const s of [-1, 1]) for (let i = 0; i < 12; i++) later(i * 0.08, () => zigzag(e.x + s * 30, my, Math.PI / 2 - s * 0.3, 100, 0.55, 0.3)); }
+        // a double helix pouring from the maw and swinging across, acid mortars, and mites
+        if (e.shotT <= 0) { e.shotT = 0.2; matHelix(mx, my, Math.PI / 2 + Math.sin(e.t * 0.8) * 0.7); }
+        if (e.t2 <= 0) { e.t2 = 3; matMortar(mx, my, 5); }
+        if (e.t3 <= 0) { e.t3 = 5; for (let i = 0; i < 4; i++) later(i * 0.15, () => mite(e.x + (i % 2 ? 40 : -40), i % 2 ? 1 : -1, { vy: 140, amp: 90 })); }
       } else {
-        if (e.shotT <= 0) { e.shotT = 0.95; lattice(mx, my, 12, 115, turnBy(e, 0.3), 0.9, true); starRing(mx, my, 5, 4, 100, e.spin, 0.5); }
-        if (e.t2 <= 0) { e.t2 = 2; const c = aim(mx, my); for (let i = -3; i <= 3; i++) eshot(mx, my, c + i * 0.14, 200, true); }
-        if (e.t3 <= 0) { e.t3 = 0.09; eshotX(mx, my, -e.spin * 3, 105, { av: -0.3, avT: 2 }); }
+        // rage: two helixes and turning flowers, mortars, eggs
+        if (e.shotT <= 0) { e.shotT = 0.24; for (const s of [-1, 1]) matHelix(mx, my, Math.PI / 2 + s * (0.5 + Math.sin(e.t * 1.1) * 0.35)); }
+        if (e.t2 <= 0) { e.t2 = 2.4; e.alt = (e.alt || 0) + 1; if (e.alt % 2) matMortar(mx, my, 6); else petals(mx, my, 8, 82, e.spin); }
+        if (e.t3 <= 0) { e.t3 = 3.2; const c = aim(mx, my); for (const k of [-0.7, 0.7]) matEgg(mx, my, c + k); }
       }
     },
     onZero(e) {

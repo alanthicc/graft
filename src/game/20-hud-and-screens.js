@@ -49,7 +49,7 @@ function drawHUD() {
   const cm = chainMult(), st = streak >= 3;
   plate(5, 5, st ? 198 : 148, 50, { vein: true, node: 12 });
   txt(pad(score, 8), 12, 21, 15, UI.txt);
-  txt('HI ' + pad(Math.max(hiscore, score), 8), 12, 33, 9, UI.sub, 'left', FM, 500);
+  txt('HI ' + pad(attract ? hiscore : Math.max(hiscore, score), 8), 12, 33, 9, UI.sub, 'left', FM, 500);
   txt('MEDAL ' + budValue(), 146, 33, 9, budLv ? MEDAL[medalTier(budLv)][1] : UI.mute, 'right', FM, 500);
   txt('CHAIN ' + chain, 12, 46, 10, chain ? UI.seed : UI.mute);
   txt('x' + cm.toFixed(1), 72, 46, 10, chain ? UI.amber : UI.mute);
@@ -296,9 +296,9 @@ function render() {
   else if (state === 'names') drawNames();
   else if (state === 'scores') drawScores();
   else {
-    drawCine(); drawHUD(); drawLesson(); drawBanner(); drawTalk();
+    drawCine(); drawHUD(); drawLesson(); drawBanner(); drawTalk(); drawAttract();
     if (state === 'options') drawOptions();
-    else if (state === 'over') drawOver();
+    else if (state === 'over') { if (contLeft > 0) drawContinue(); else drawOver(); }
     else if (state === 'clear') drawClear();
     else if (state === 'paused') drawPaused();
   }

@@ -101,7 +101,7 @@ function startTesseract() {
           // every corner fires outward along the way it points; the turning cube laces them into a moving net
           e.rv = 0.7;
           if (e.shotT <= 0) { e.shotT = 0.55; for (const v of V) if (v.z > -0.2) eshotX(v.x, v.y, Math.atan2(v.dy, v.dx), 85); }
-          if (e.t2 <= 0) { e.t2 = 2.2; polyRing(e.x, e.y, 4, 4, 90, e.ra); }
+          if (e.t2 <= 0) { e.t2 = 2.2; tessNest(e.x, e.y, e.ra); }
         } else if (e.pat === 1) {
           // the lowest corners burn straight down; the beams slide sideways as the cube turns, seeds between
           e.rv = 0.35;
@@ -110,11 +110,12 @@ function startTesseract() {
             const low = V.map((v, i) => [v.y, i]).sort((a, b) => b[0] - a[0]).slice(0, 2);
             low.forEach(([, i], j) => laser({ get x() { return tessVerts(e)[i].x; }, get y() { return tessVerts(e)[i].y; }, get dead() { return e.dead; }, get gone() { return e.gone; } }, { a: Math.PI / 2, warn: 1.1, burn: 1.6, w: 4, col: '#a98bff', quiet: j > 0 }));
           }
-          if (e.shotT <= 0) { e.shotT = 0.9; ringX(e.x, e.y, 12, 80, e.ra); }
+          if (e.shotT <= 0) { e.shotT = 1.3; tessOct(e.x, e.y, e.ra, 0); }
         } else {
           e.rv = 1.1;
-          if (e.shotT <= 0) { e.shotT = 1.15; e.alt = (e.alt || 0) + 1; if (e.alt % 2) starRing(e.x, e.y, 4, 4, 95, e.ra, 0.4); else mandala(e.x, e.y, 12, 95, e.rb, 0.9); }
-          if (e.t2 <= 0) { e.t2 = 2.6; stopAim(e.x, e.y, 12, 120, gapOn(e.x, e.y, 12), 0.7, 135); }
+          // a box of light drawn round you, and spinning octagons thrown through it while it burns
+          if (e.t2 <= 0) { e.t2 = 3.4; tessFrame(clamp(player.x, 70, W - 70), clamp(player.y, 300, H - 70), 58); }
+          if (e.shotT <= 0) { e.shotT = 0.9; e.alt = (e.alt || 0) + 1; tessOct(e.x, e.y, e.ra, e.alt % 2 ? 0.8 : -0.8); }
         }
         if (e.patT > 6) { e.pat = (e.pat + 1) % 3; e.patT = 0; e.shotT = 0.6; e.t2 = 0.8; }
         if (e.life > 56) e.phase = 'leave';
@@ -157,7 +158,7 @@ function startRoot() {
                 c.fireT = 4.2; c.alt = (c.alt || 0) + 1;
                 // the lance burns out along the blade; the crown's turn makes it sweep
                 if (c.alt % 2) laser(c, { a: P.a, av: 0.22, warn: 1.2, burn: 1.8, w: 3, col: '#a98bff' });
-                else { petals(c.x, c.y, 5, 75, P.a); }
+                else rootBranch(c.x, c.y, aim(c.x, c.y), 95, 2);
               }
             },
             onDeath(c) {
@@ -176,27 +177,28 @@ function startRoot() {
       e.y = 150 + Math.sin(e.t * 0.55) * 10;
       e.shotT -= dt; e.t2 -= dt; e.t3 -= dt;
       if (e.stage === 1) {
-        if (e.shotT <= 0) { e.shotT = 1.6; e.alt = (e.alt || 0) + 1; if (e.alt % 2) starRing(e.x, e.y, 6, 4, 80, e.spin, 0.5); else ringX(e.x, e.y, 18, 70, -e.spin); }
-        if (e.t2 <= 0) { e.t2 = 2.4; rod(e.x, e.y + 20, aim(e.x, e.y), 4, 110, 180, thornsOn()); }
+        // the seed throws branches that split twice on the way down
+        if (e.shotT <= 0) { e.shotT = 1.5; e.alt = (e.alt || 0) + 1; const c = aim(e.x, e.y); for (const k of [-0.6, 0, 0.6]) rootBranch(e.x, e.y + 16, c + k + (e.alt % 2 ? 0.15 : -0.15), 100, 2); }
       } else if (e.stage === 2) {
         // every figure it knows, a few seconds each
         e.patT += dt;
         if (e.patT > 7) { e.pat = (e.pat + 1) % 4; e.patT = 0; e.shotT = 0.6; e.t2 = 1; e.t3 = 1.2; }
         if (e.pat === 0) {
-          if (e.shotT <= 0) { e.shotT = 1.0; spinPoly(e.x, e.y, 6, 3, 90, e.spin, 0.6); }
-          if (e.t2 <= 0) { e.t2 = 2.6; stopAim(e.x, e.y, 14, 120, gapOn(e.x, e.y, 14), 0.7, 140); }
+          // runners: streams that bend toward the ground and fork, from both sides of the seed
+          if (e.shotT <= 0) { e.shotT = 0.9; e.rs = -(e.rs || 1); rootRunner(e.x + e.rs * 24, e.y + 10, Math.PI / 2 - e.rs * 0.9, e.rs); }
+          if (e.t2 <= 0) { e.t2 = 2.4; rootBranch(e.x, e.y + 16, aim(e.x, e.y), 110, 3); }
         } else if (e.pat === 1) {
+          // corridors of light with a bolt down the open lane, then bars, with hatched seeds between
           if (e.t2 <= 0) { e.t2 = 3.4; e.cor = !e.cor; if (e.cor) { corridor(7, { col: '#a98bff', burn: 1.2 }); e.shotT = Math.max(e.shotT, 2.6); } else laserBars(9, { col: '#a98bff', burn: 0.9 }); }
           if (e.shotT <= 0) { e.shotT = 1.3; hatch(72, 48, (e.hk = ((e.hk ?? -12) + 12) % 36)); }
         } else if (e.pat === 2) {
-          if (e.shotT <= 0) { e.shotT = 0.95; e.alt = (e.alt || 0) + 1; if (e.alt % 2) mandala(e.x, e.y, 14, 95, e.spin, 0.8); else roseRing(e.x, e.y, 7, 35, 100, -e.spin); }
-          if (e.t3 <= 0) { e.t3 = 2; const c = aim(e.x, e.y); for (let i = -2; i <= 2; i++) eshot(e.x, e.y + 20, c + i * 0.18, 200, true); }
+          // a canopy: a fan of branches that split three times into a falling tree
+          if (e.shotT <= 0) { e.shotT = 1.7; e.alt = (e.alt || 0) + 1; for (let k = -2; k <= 2; k++) rootBranch(e.x, e.y + 14, Math.PI / 2 + k * 0.42 + (e.alt % 2 ? 0.21 : 0), 92, 3); }
+          if (e.t3 <= 0) { e.t3 = 2.2; const c = aim(e.x, e.y); for (let i = -2; i <= 2; i++) eshot(e.x, e.y + 20, c + i * 0.18, 200, true); }
         } else {
-          if (e.t2 <= 0) { e.t2 = 4.4; const s = laserSpokes(e, 5, { av: (e.patN = -(e.patN || 1)) * 0.45, burn: 2.6, w: 3, col: '#d6c8ff' }); e.spk = s; e.spkS = e.t; e.sowT = 0; }
-          if (e.spk) {
-            const u = e.t - e.spkS - 1.1;
-            if (u > 2.6) e.spk = null; else if (u > 0 && (e.sowT -= dt) <= 0) { e.sowT = 0.3; ringX(e.x, e.y, 5, 100, e.spk.a0 + e.spk.av * u + Math.PI / 5); }
-          }
+          // a small cross of two beams turning over the seed, and runners from the beam ends
+          if (e.t2 <= 0) { e.t2 = 4.4; const dir = (e.patN = -(e.patN || 1)); for (let i = 0; i < 2; i++) laser(e, { a: aim(e.x, e.y) + Math.PI / 4 + i * Math.PI / 2, av: dir * 0.4, warn: 1.2, burn: 2.4, w: 3, col: '#d6c8ff', quiet: i > 0 }); }
+          if (e.shotT <= 0) { e.shotT = 1.1; e.rs = -(e.rs || 1); rootRunner(e.x, e.y + 10, Math.PI / 2 + e.rs * 0.5, -e.rs); }
         }
       } else {
         // the cross: four great beams turning over the whole screen, with breaths between, and the seed singing
@@ -205,7 +207,7 @@ function startRoot() {
           for (let i = 0; i < 4; i++) laser(e, { a: e.crossA + i * Math.PI / 2, av: dir * 0.22, warn: 1.3, burn: 3, w: 5, col: '#f6f0ff', quiet: i > 0 });
           e.crossA += dir * 0.22 * 3 + Math.PI / 4;
         }
-        if (e.shotT <= 0) { e.shotT = 1.0; e.alt = (e.alt || 0) + 1; if (e.alt % 3 === 0) stopAim(e.x, e.y, 12, 110, gapOn(e.x, e.y, 12), 0.7, 135); else starRing(e.x, e.y, 5, 4, 85, e.spin * 2, 0.45); }
+        if (e.shotT <= 0) { e.shotT = 1.25; e.alt = (e.alt || 0) + 1; rootBranch(e.x, e.y + 14, aim(e.x, e.y) + (e.alt % 2 ? 0.4 : -0.4), 100, 3); }
         if (e.t3 <= 0) { e.t3 = 0.14; eshotX(e.x, e.y, e.t * 2.7, 95, { av: -0.3, avT: 2 }); }
       }
     },

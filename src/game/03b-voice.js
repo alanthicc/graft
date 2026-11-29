@@ -14,6 +14,7 @@ function findVoice() {
 try { if (window.speechSynthesis) { findVoice(); speechSynthesis.onvoiceschanged = findVoice; } } catch (e) {}
 // say a line; a higher pri cuts off a lower one that's still talking, an equal or lower one waits its turn or is skipped
 function say(text, pri) {
+  if (attract) return;
   pri = pri || 1;
   if (!voiceOn || muted || typeof window === 'undefined' || !window.speechSynthesis || typeof SpeechSynthesisUtterance === 'undefined') return;
   try {

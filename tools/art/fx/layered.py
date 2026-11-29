@@ -67,11 +67,13 @@ def drone(seed=3):
     outline(cv); return cv
 
 # ---------------- needler: the dart that hovers, then dives stinger first ----------------
-def needler(seed=5, wings=True):
+def needler(seed=5, wings=True, part='all'):
+    """part: 'all', 'body' (no wings), 'wL' or 'wR' (one wing alone, for the game to fold)"""
     rng = np.random.default_rng(seed); cv = Canvas(64, 68)
+    if part == 'body': wings = False
     if wings:
         # blade wings: a wide dark under-blade, a mid blade with vent slots, a bright leading-edge strip, a hardpoint pod
-        for sx in (1, -1):
+        for sx in ((1, -1) if part == 'all' else (-1,) if part == 'wL' else (1,)):
             plate(cv, P(cv, [(sx * 4, -13), (sx * 29, -27), (sx * 31, -25), (sx * 24, -17), (sx * 26, -15), (sx * 15, -8), (sx * 17, -5), (sx * 5, -3)]), base=1, panel=False)
             mid = P(cv, [(sx * 5, -11), (sx * 26, -24), (sx * 26, -20), (sx * 14, -11), (sx * 6, -6)])
             plate(cv, mid, base=2, panel=False)
@@ -83,6 +85,7 @@ def needler(seed=5, wings=True):
             pod = P(cv, [(sx * 19, -21), (sx * 22, -22), (sx * 22, -14), (sx * 19, -13)]); plate(cv, pod, light=(-1, 0), base=3, panel=False)
             dot(cv, sx * 20.5, -13, CORE[3])
             light(cv, sx * 30, -26, AMBER if sx > 0 else CYAN)
+    if part in ('wL', 'wR'): outline(cv); return cv
     # tail fins
     pl(cv, [(2, -26), (8, -32), (9, -28), (4, -20)], base=2, panel=False)
     # body: stacked armour bands, each a little narrower going down, overlapping like shell segments
@@ -107,9 +110,10 @@ def needler(seed=5, wings=True):
     outline(cv); return cv
 
 # ---------------- bloom: the five-bladed spinner ----------------
-def bloom(seed=7):
+def bloom(seed=7, spin=0.0):
     rng = np.random.default_rng(seed); cv = Canvas(48, 48)
-    def rot(pts, a): return [(x * math.cos(a) - y * math.sin(a), x * math.sin(a) + y * math.cos(a)) for x, y in pts]
+    def rot(pts, a, _r=None):
+        a += spin; return [(x * math.cos(a) - y * math.sin(a), x * math.sin(a) + y * math.cos(a)) for x, y in pts]
     # under-blades, offset a little so they peek out behind the main blades
     for i in range(5):
         a = i * 2 * math.pi / 5 + 0.22
@@ -129,14 +133,14 @@ def bloom(seed=7):
         plate(cv, P(cv, rot([(0, -4), (3, -6), (2, -9), (-2, -9), (-3, -6)], a)), base=2, panel=False)
     hub = disc(cv, 0, 0, 5.4); plate(cv, hub, base=2, panel=False)
     for i in range(5):
-        a = i * 2 * math.pi / 5 + math.pi / 5; rivet(cv, math.sin(a) * 4, -math.cos(a) * 4)
+        a = i * 2 * math.pi / 5 + math.pi / 5 + spin; rivet(cv, math.sin(a) * 4, -math.cos(a) * 4)
     eye(cv, 0, 0, 3.2, slit=False)
     hull = cv.solid.copy()
-    bead(cv, -7, 5, 1.8, hull); thin_vein(cv, [(-3, 2), (-7, 6), (-10, 11)], hull)
+    (bx, by), = rot([(-7, 5)], 0); bead(cv, bx, by, 1.8, hull); thin_vein(cv, rot([(-3, 2), (-7, 6), (-10, 11)], 0), hull)
     outline(cv); return cv
 
 # ---------------- husk: the armoured turret that tracks you ----------------
-def husk(seed=9):
+def husk(seed=9, ring=0.0):
     rng = np.random.default_rng(seed); cv = Canvas(72, 72)
     # under-ring, dark, with vents that show through the gaps
     under = sector(cv, 0, 0, 14, 32, 0, 2 * math.pi - 1e-3); cv.put(under, DARK)
@@ -163,7 +167,7 @@ def husk(seed=9):
     # hub with the gun ring sockets, and the iris
     hub = disc(cv, 0, 0, 13.5); plate(cv, hub, base=1, panel=False)
     for i in range(6):
-        a = i * math.pi / 3; x, y = math.cos(a) * 10, math.sin(a) * 10
+        a = i * math.pi / 3 + ring; x, y = math.cos(a) * 10, math.sin(a) * 10
         s = disc(cv, x, y, 2.2); cv.put(s, STEEL[3]); cv.put(s & ~shrink(s), OL); dot(cv, x, y, OL)
     ring = disc(cv, 0, 0, 7.6); cv.put(ring, STEEL[2]); cv.put(ring & ~shrink(ring), OL)
     eye(cv, 0, 0, 6.2)
@@ -175,18 +179,30 @@ def husk(seed=9):
     thin_vein(cv, [(-6, -4), (-11, -9), (-15, -16)], hull)
     outline(cv); return cv
 
-# ---------------- sower: the pod between two shields that open to fire ----------------
-def sower(seed=11, open_=0.0):
+def husk_gun(seed=10):
+    """the husk's gun, laid over its eye and turned to aim: a short armoured shroud and twin barrels pointing down (+y)"""
     rng = np.random.default_rng(seed); cv = Canvas(72, 72)
-    # the pod: a tall lens with end caps and a core
-    pod = P(cv, [(0, -28), (7, -18), (9, 0), (7, 18), (0, 28), (-7, 18), (-9, 0), (-7, -18)])
-    plate(cv, pod, base=2, panel=False)
-    for yy in (-30, 26):
-        cap = P(cv, [(-3, yy), (3, yy), (4, yy + 4), (-4, yy + 4)]); plate(cv, cap, base=3, panel=False)
-    for yy in (-21, -17, 15, 19): line(cv, [(-5, yy), (5, yy)], STEEL[1], 1, pod); line(cv, [(-5, yy + 1), (5, yy + 1)], STEEL[4], 1, pod)
-    sock = disc(cv, 0, 0, 6.5, 1.3); cv.put(sock, DARK); cv.put(sock & ~shrink(sock), OL); eye(cv, 0, 0, 5)
+    for bx in (-2.5, 2.5):
+        b = P(cv, [(bx - 1.3, 7), (bx + 1.3, 7), (bx + 1.3, 19), (bx - 1.3, 19)]); plate(cv, b, light=(-1, 0), base=3, bevel=False, panel=False)
+        cv.put(b & (cv.y > 17.5), DARK)
+    sh = P(cv, [(-5, 6), (5, 6), (6, 9), (4, 13), (-4, 13), (-6, 9)]); plate(cv, sh, base=2, panel=False)
+    dot(cv, -3, 7, STEEL[5]); dot(cv, 0, 11, CORE[3])
+    outline(cv); return cv
+
+# ---------------- sower: the pod between two shields that open to fire ----------------
+def sower(seed=11, open_=0.0, part='all'):
+    rng = np.random.default_rng(seed); cv = Canvas(72, 72)
+    if part in ('plL', 'plR'): pod = None
+    else:
+        # the pod: a tall lens with end caps and a core
+        pod = P(cv, [(0, -28), (7, -18), (9, 0), (7, 18), (0, 28), (-7, 18), (-9, 0), (-7, -18)])
+        plate(cv, pod, base=2, panel=False)
+        for yy in (-30, 26):
+            cap = P(cv, [(-3, yy), (3, yy), (4, yy + 4), (-4, yy + 4)]); plate(cv, cap, base=3, panel=False)
+        for yy in (-21, -17, 15, 19): line(cv, [(-5, yy), (5, yy)], STEEL[1], 1, pod); line(cv, [(-5, yy + 1), (5, yy + 1)], STEEL[4], 1, pod)
+        sock = disc(cv, 0, 0, 6.5, 1.3); cv.put(sock, DARK); cv.put(sock & ~shrink(sock), OL); eye(cv, 0, 0, 5)
     # the shields: an outer arc, a raised inner arc, ribs, a trim stripe and rivets
-    for sx in (1, -1):
+    for sx in ((1, -1) if part == 'all' else () if part == 'core' else (-1,) if part == 'plL' else (1,)):
         dx = sx * open_ * 6
         a0, a1 = (-1.25, 1.25) if sx > 0 else (math.pi - 1.25, math.pi + 1.25)
         outer = sector(cv, dx, 0, 22, 33, a0, a1); plate(cv, outer, base=2, panel=False)
@@ -201,9 +217,10 @@ def sower(seed=11, open_=0.0):
         for e in (a0 + 0.05, a1 - 0.05): light(cv, dx + math.cos(e) * 27, math.sin(e) * 27, AMBER if sx > 0 else CYAN)
     # the organism: flesh welling between the left shield's two layers, a vein down the pod
     hull = cv.solid.copy()
-    for a in (math.pi - 0.6, math.pi - 0.2, math.pi + 0.4):
-        bead(cv, math.cos(a) * 22.5, math.sin(a) * 22.5, 2.2, hull)
-    thin_vein(cv, [(-3, -5), (-5, -10), (-4, -16), (-6, -22)], hull)
+    if part in ('all', 'plL'):
+        for a in (math.pi - 0.6, math.pi - 0.2, math.pi + 0.4):
+            bead(cv, math.cos(a) * 22.5, math.sin(a) * 22.5, 2.2, hull)
+    if part in ('all', 'core'): thin_vein(cv, [(-3, -5), (-5, -10), (-4, -16), (-6, -22)], hull)
     outline(cv); return cv
 
 # ======================= Stage 2 =======================

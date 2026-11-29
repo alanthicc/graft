@@ -20,7 +20,7 @@ const RAGE_PACE = 1.3;
 function rageTick(e, dt) {
   if (!e.rage || e.dead) return;
   e.rageT -= dt;
-  if (e.rageT <= 0) { e.rageT = 2.6; e.rageRot += 0.42; starRing(e.x, e.y, 5, 4, 66, e.rageRot, 0.45, { av: 0.45, avT: 1.4 }); }
+  if (e.rageT <= 0) { e.rageT = 2.6; e.rageRot += 0.42; if (e.rageFire) { e.rageFire(e); return; } starRing(e.x, e.y, 5, 4, 66, e.rageRot, 0.45, { av: 0.45, avT: 1.4 }); }
 }
 // steel hulls come apart: armour plates spin away from the blast, glowing hot at first, then cool and fade
 function shatter(e) {

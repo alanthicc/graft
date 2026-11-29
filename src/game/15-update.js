@@ -4,6 +4,7 @@ function update(dt) {
   if (frozen()) return;
   if (hitStop > 0) { hitStop -= dt; return; }
   stateT += dt;
+  attractTick(dt); continueTick(dt);
   if (state === 'ending' || state === 'credits') { updateTalk(dt); updateEnding(dt); updateParts(dt); flash = Math.max(0, flash - dt); shake = Math.max(0, shake - dt * 1.5); return; }
   if (talk) { updateTalk(dt); return; }
   for (let i = waves.length - 1; i >= 0; i--) if ((waves[i].t += dt) >= waves[i].life) waves.splice(i, 1);
@@ -64,6 +65,7 @@ function updatePlayer(dt) {
   if (p.enter > 0) { p.enter -= dt; if (launch && launch.t < 3) launchMove(p, dt); else p.y += (560 - p.y) * Math.min(1, dt * 5); touchDX = touchDY = 0; return; }
   let mx = (keys.right ? 1 : 0) - (keys.left ? 1 : 0), my = (keys.down ? 1 : 0) - (keys.up ? 1 : 0);
   if (mx && my) { mx *= 0.7071; my *= 0.7071; }
+  if (attract) [mx, my] = autoPilot(p);
   if (!mx && !my) { mx = padAx; my = padAy; }
   const weight = 1 - 0.08 * ringsStarted();
   const sp = 215 * (focusing ? 0.45 : 1) * weight;

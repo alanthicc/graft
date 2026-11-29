@@ -111,10 +111,11 @@ function startChoir() {
                 h.t += dt; const P = choirHeadPos(h); h.x = P.x; h.y = P.y; h.sing = Math.max(0, h.sing - dt * 3);
                 if (!onBeat(h)) return;
                 const n = h.beatN, m = h.parent;
-                if (h.i === 0 && n % 2 === 0) { petals(h.x, h.y + 8, 7, 80, m.t); h.sing = 1; }
-                else if (h.i === 1 && n % 3 === 1) { if (n % 12 === 10) laser(h, { oy: 8, warn: 1, burn: 0.6 }); else rod(h.x, h.y + 8, aim(h.x, h.y), 4, 110, 180, thornsOn()); h.sing = 1; }
-                else if (h.i === 2 && n % 8 === 0) { roseRing(h.x, h.y + 6, 4, 16, 85, m.t); h.sing = 1; }
-                else if (h.i === 2) { eshotX(h.x, h.y + 6, m.t * 2.4, 90, { av: 0.35, avT: 1.8 }); eshotX(h.x, h.y + 6, m.t * 2.4 + Math.PI, 90, { av: 0.35, avT: 1.8 }); h.sing = 0.6; }
+                // three voices: a rippling wall, a ring with its echoes, and chords of three arcs between
+                if (h.i === 0 && n % 4 === 0) { choirWall(h.x, h.y + 8, 70, 9); h.sing = 1; }
+                else if (h.i === 1 && n % 4 === 2) { choirEcho(h.x, h.y + 8, 10); h.sing = 1; }
+                else if (h.i === 2 && n % 4 === 1) { choirChord(h.x, h.y + 6); h.sing = 1; }
+                else if (h.i === 2 && n % 4 === 3) { choirWave(h.x, h.y + 6, 12, m.t); h.sing = 0.6; }
               },
               onDeath(h) {
                 explode(h.x, h.y, 1.6); const mm = h.parent;
@@ -132,9 +133,8 @@ function startChoir() {
         e.x = 180 + Math.sin(e.life * 0.4) * 46; e.y = 130 + Math.sin(e.life * 0.9) * 8;
         if (e.scream) {
           e.shotT -= dt; e.t2 -= dt;
-          if (e.shotT <= 0) { e.shotT = 0.14; for (const s of [-1, 1]) weave(e.x + s * 20, e.y + 16, Math.PI / 2 + s * 0.35, 105, 2.2, 4.5, s > 0 ? 0 : 0.5); }
-          // seeds on every beat, so there is always something to graft and throw back at it
-          if (onBeat(e)) { if (e.beatN % 4 === 0) stopAim(e.x, e.y, 14, 120, gapOn(e.x, e.y, 14), 0.7, 135); else if (e.beatN % 4 === 2) starRing(e.x, e.y + 10, 5, 4, 80, e.beatN * 0.3, 0.5); else ringX(e.x, e.y + 10, 10, 75, e.beatN * 0.3); }
+          // the scream: wave rings on every beat, walls rippling down between, and an echo now and then
+          if (onBeat(e)) { const n = e.beatN; if (n % 2 === 0) choirWave(e.x, e.y + 10, 16, n * 0.37); else choirWall(e.x, e.y + 18, 120, 11); if (n % 8 === 5) choirEcho(e.x, e.y + 10, 12); }
         }
         if (e.life > 60 && !e.scream) e.phase = 'leave';   // once it screams it fights to the end
       },
@@ -172,7 +172,7 @@ function startFirstGraft() {
         e.x = clamp(e.mirX, 64, W - 64); e.y = 140 + Math.sin(e.t * 1.2) * 10;
         e.burst = (e.t % 2.2) < 1.3;
         if (e.burst && e.shotT <= 0) { e.shotT = 0.13; for (const s of [-9, 9]) eshotX(e.x + s, e.y + 40, Math.PI / 2, 250, null); }
-        if (e.t2 <= 0) { e.t2 = 2.6; e.alt = (e.alt || 0) + 1; if (e.alt % 3 === 0) laser(e, { oy: 40, warn: 1, burn: 0.5 }); else rodFan(e.x, e.y + 20, aim(e.x, e.y), 5, 0.22, 2, 120, 160); }
+        if (e.t2 <= 0) { e.t2 = 2.6; e.alt = (e.alt || 0) + 1; if (e.alt % 3 === 0) fgScissors(e, 40); else fgCross(e.x, e.y + 24, 36); }
       } else if (e.stage === 2) {
         e.x = 180 + Math.sin(e.t * 0.5) * 60; e.y = 150 + Math.sin(e.t * 0.9) * 14;
         // long, slow seed lines that sweep down the lanes in order: food for your shell, the only thing that hurts it now
@@ -187,14 +187,13 @@ function startFirstGraft() {
       } else {
         e.x = 180 + Math.sin(e.t * 0.7) * 50; e.y = 160 + Math.sin(e.t * 1.4) * 12;
         if (onBeat(e)) {
+          // the heart: mirrored spirals pulse on the beat, crossed fans, walls closing from both edges, scissors
           const n = e.beatN;
-          if (n % 2) ringX(e.x, e.y, 14, 85, n * 0.11); else polyRing(e.x, e.y, 4, 4, 85, n * 0.2);
-          if (n % 4 === 0) stopAim(e.x, e.y, 12, 120, gapOn(e.x, e.y, 12), 0.6, 150);
-          if (n % 8 === 4) { for (const s of [-1, 1]) rod(e.x + s * 20, e.y, aim(e.x + s * 20, e.y), 3, 120, 180, thornsOn()); }
-          if (n % 16 === 8) { const c = Math.PI / 2; if (n % 32 === 8) { laser(e, { a: c - 1.1, av: 0.8, warn: 1.2, burn: 1.3, w: 4, stopA: c, gap: 0.18 }); laser(e, { a: c + 1.1, av: -0.8, warn: 1.2, burn: 1.3, w: 4, stopA: c, gap: 0.18 }); } else laserSpokes(e, 3, { a: c + Math.PI / 3, av: 0.5, burn: 2.4, w: 4, shed: 0.6, step: 70 }); }
-          if (n % 16 === 0) zigCurtain(-8, 70, 26, 0.5, 0.5, 56);
+          if (n % 2 === 0) fgCross(e.x, e.y + 10, 30);
+          if (n % 8 === 4) fgWalls(Math.max(240, player.y - 60), 2);
+          if (n % 16 === 8) fgScissors(e, 0);
         }
-        if (e.t3 <= 0) { e.t3 = 0.12; eshotX(e.x, e.y, e.t * 3.1, 100, { av: -0.3, avT: 2 }); }
+        if (e.t3 <= 0) { e.t3 = 0.09; fgMirrorSpiral(e.x, e.y, e.t, 112); }
       }
     },
     onZero(e) {
@@ -205,7 +204,7 @@ function startFirstGraft() {
           update(c, dt) {
             c.t += dt; const P = fgPlatePos(c); c.x = P.x; c.y = P.y; c.fireT -= dt;
             if (c.parent.dead || c.parent.stage !== 2) { c.dead = true; explode(c.x, c.y, 0.9); return; }
-            if (c.fireT <= 0) { c.fireT = 2.6; eshot(c.x, c.y, P.a, 90); }
+            if (c.fireT <= 0) { c.fireT = 2.6; for (const k of [-0.25, 0, 0.25]) eshotX(c.x, c.y, P.a + k, 70, { acc: 25, maxS: 130 }); }
           }, draw: drawFgPlate });
         showBanner('THE SHELL', 'ONLY YOUR RELEASED GRAFTS CAN HURT IT', '#9fd8ff', 3);
         return true;

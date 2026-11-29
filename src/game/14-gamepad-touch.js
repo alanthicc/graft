@@ -53,6 +53,8 @@ function pollPad() {
   const any = now.some(Boolean) || m > 0.5;
   if (any && !padMode) { padMode = true; padPS = padName(gp.id); }
   if (any) ensureAudio();
+  if (any && attractWake()) { padPrev = now; padPrevAx = ax; padPrevAy = ay; return; }
+  if (state === 'over' && contLeft > 0 && padDown('release', now, padPrev)) { hurryContinue(); padPrev = now; return; }
   if (state === 'options') { optPad(now, padPrev, ax, ay); padPrev = now; padPrevAx = ax; padPrevAy = ay; return; }
   if (state === 'names' || state === 'scores' || talk || state === 'ending' || state === 'credits') {
     const eU = ay < -0.6 && padPrevAy >= -0.6, eD = ay > 0.6 && padPrevAy <= 0.6, eL = ax < -0.6 && padPrevAx >= -0.6, eR = ax > 0.6 && padPrevAx <= 0.6;
@@ -84,6 +86,7 @@ function enableTouch() { if (!touchMode) { touchMode = true; touchUI.hidden = fa
 window.addEventListener('pointerdown', (e) => {
   if (e.pointerType === 'touch' || e.pointerType === 'pen') enableTouch();
   if (e.target.closest && e.target.closest('button')) return;
+  if (attractWake()) return;
   ensureAudio();
   const vr = viewEl().getBoundingClientRect(), gy = (e.clientY - vr.top) / Math.max(1, vr.height) * H, gx = (e.clientX - vr.left) / Math.max(1, vr.width) * W;
   if (state === 'options') { optTap(gx, gy); return; }

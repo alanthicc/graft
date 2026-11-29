@@ -11,6 +11,19 @@ def hx(h): return (int(h[1:3], 16), int(h[3:5], 16), int(h[5:7], 16), 255)
 SEED = {'ol': hx('#3a0a22'), 'dk': hx('#a8407a'), 'md': hx('#e98ab4'), 'lt': hx('#ffc6dd'), 'gl': hx('#fff0f6'), 'nu': hx('#5e1238')}
 THORN = {'ol': hx('#1e0004'), 'dk': hx('#8e0f1c'), 'md': hx('#d4202f'), 'lt': hx('#ff6a72'), 'gl': hx('#ffd0d4')}
 SHOT = {'ol': hx('#0e3a2c'), 'dk': hx('#2fa77c'), 'md': hx('#5affbe'), 'lt': hx('#b8ffe2'), 'gl': hx('#ffffff')}
+# v35: each boss but the Warden and the Root fires its own colour of seed, so no two fights look alike.
+# Same shapes and outline, only the bands change. Keys: pb_<tint>_seed_f, pb_<tint>_orb_f, pb_<tint>_rice<d>_f.
+def tint(ol, dk, md, lt, gl, nu): return {'ol': hx(ol), 'dk': hx(dk), 'md': hx(md), 'lt': hx(lt), 'gl': hx(gl), 'nu': hx(nu)}
+TINTS = {
+    'py': tint('#3a2406', '#c07a14', '#ffc23a', '#ffe9a0', '#fffbe8', '#7a4206'),   # Pollen Gate: pollen
+    'cy': tint('#06283a', '#1f8fb8', '#5fe6ff', '#c4f8ff', '#ffffff', '#0d4a66'),   # Spindle: sparks
+    'ac': tint('#1a2c06', '#6a9e14', '#b6ef3a', '#e6ffa8', '#fbffe8', '#355a06'),   # Matriarch: acid
+    'ic': tint('#0e1e3a', '#5f86c8', '#a9c8ff', '#e2edff', '#ffffff', '#2a4680'),   # Loom: ice threads
+    'sn': tint('#3a1406', '#d0581a', '#ff9a3a', '#ffd9a0', '#fffbe8', '#7a2606'),   # Corona: solar
+    'aq': tint('#06302a', '#1c9c86', '#4fe8c4', '#b8ffec', '#ffffff', '#0a5a4c'),   # Choir: seafoam
+    'bn': tint('#2e1418', '#9c7c84', '#e6d6d8', '#fff6f4', '#ffffff', '#b8202e'),   # First Graft: bone
+    'lv': tint('#1e0e3a', '#7656c8', '#b9a0ff', '#e6dcff', '#ffffff', '#3e2480'),   # Tesseract: lavender
+}
 SS = 6  # supersampling per texel when rasterising a shape
 
 def raster(n, inside):
@@ -102,6 +115,12 @@ def main():
         for f in range(2):
             if d < 8: to_png(rotated(15, rice, d * math.pi / 8, SEED, f, [3.5, 1.8]), 'pb_rice%d_%d' % (d, f), out)
             to_png(rotated(17, thorn, a, THORN, f, [4.5, 2.5]), 'pb_thorn%d_%d' % (d, f), out)
+    for tk, pal in TINTS.items():
+        for f in range(4):
+            to_png(sphere(11, 4.4, f, 4, pal), 'pb_%s_seed_%d' % (tk, f), out)
+            to_png(sphere(15, 6.2, f, 4, pal, ring=True), 'pb_%s_orb_%d' % (tk, f), out)
+        for d in range(8):
+            for f in range(2): to_png(rotated(15, rice, d * math.pi / 8, pal, f, [3.5, 1.8]), 'pb_%s_rice%d_%d' % (tk, d, f), out)
     needle = [(0, -7.2), (1.6, -3), (1.6, 4.5), (0, 6.5), (-1.6, 4.5), (-1.6, -3)]
     for f in range(2):
         to_png(rotated(15, [(y, -x) for x, y in needle], -math.pi / 2, SHOT, f, [5, 3]), 'pb_shot_%d' % f, out)

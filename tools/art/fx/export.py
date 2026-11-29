@@ -1,0 +1,92 @@
+# GRAFT v35: writes the layered sprites into art/pixel and the manifest, with a glow layer for each.
+# One texel = 2 screen pixels in the game. Enemies are drawn at ENEMY_S (1.3) and bosses at ENEMY_S * BOSS_S
+# (2.21), with PXS = 2, so a PNG saved at 2x texels is png_px / 2.6 game units wide for an enemy and
+# png_px / 4.42 for a boss part. The glow keeps only the lit pixels (cores, bright flesh, amber, cyan, flame)
+# with a soft one-texel halo, drawn additively over the sprite by sprGlow().
+#   python3 tools/art/fx/export.py [only-prefix ...]
+import json, math, os, sys
+import numpy as np
+from PIL import Image, ImageFilter
+sys.path.insert(0, os.path.dirname(__file__))
+import possessed as PZ
+import layered as LY
+
+ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..', '..'))
+OUT = os.path.join(ROOT, 'art', 'pixel')
+ENEMY, BOSS = 2.6, 4.42
+
+GLOW = [PZ.CORE[2], PZ.CORE[3], PZ.CORE[4], PZ.CORE[5], PZ.FLESH[4], PZ.FLESH[5], PZ.AMBER, LY.CYAN, PZ.TRIM[2]] + list(PZ.FLAME)
+GLOW = np.array([g[:3] for g in GLOW], np.int16)
+
+def glow_of(px):
+    rgb = px[..., :3].astype(np.int16)
+    hit = np.zeros(px.shape[:2], bool)
+    for g in GLOW: hit |= np.all(rgb == g, axis=-1)
+    hit &= px[..., 3] > 0
+    g = np.zeros_like(px); g[hit] = px[hit]
+    im = Image.fromarray(g, 'RGBA')
+    halo = im.filter(ImageFilter.GaussianBlur(0.9))
+    h = np.array(halo); h[..., 3] = (h[..., 3] * 0.7).astype(np.uint8)
+    out = Image.fromarray(h, 'RGBA'); out.alpha_composite(im)
+    return out, hit.any()
+
+def write(key, cv, scale, px=0.0, py=0.0, glow=True, man=None):
+    im = Image.fromarray(cv.px, 'RGBA').resize((cv.w * 2, cv.h * 2), Image.NEAREST)
+    im.save(os.path.join(OUT, key + '.png'))
+    d = {'w': im.width / scale, 'h': im.height / scale, 'px': px, 'py': py}
+    man[key] = d
+    if glow:
+        g, any_ = glow_of(cv.px)
+        if any_:
+            g.resize((cv.w * 2, cv.h * 2), Image.NEAREST).save(os.path.join(OUT, key + '_glow.png'))
+            man[key + '_glow'] = dict(d)
+        else: man.pop(key + '_glow', None)
+
+def jobs():
+    E, B = ENEMY, BOSS
+    # ---- Stage 1 regulars ----
+    yield 'st_drone', LY.drone, E, {}
+    yield 'st_needler', lambda: LY.needler(part='body'), E, {}
+    yield 'st_needler_wL', lambda: LY.needler(part='wL'), E, {'px': -2.4, 'py': 0.5}
+    yield 'st_needler_wR', lambda: LY.needler(part='wR'), E, {'px': 2.4, 'py': 0.5}
+    yield 'st_bloom', LY.bloom, E, {}
+    for i in range(15): yield f'st_bloom_r{i}', (lambda i=i: LY.bloom(spin=i * 2 * math.pi / 5 / 15)), E, {'glow': False}
+    yield 'st_husk', LY.husk, E, {}
+    for i in range(8): yield f'st_husk_f{i}', (lambda i=i: LY.husk(ring=i * math.pi / 3 / 8)), E, {'glow': False}
+    yield 'st_husk_gun', LY.husk_gun, E, {}
+    yield 'st_sower_core', lambda: LY.sower(part='core'), E, {}
+    yield 'st_sower_plL', lambda: LY.sower(part='plL'), E, {}
+    yield 'st_sower_plR', lambda: LY.sower(part='plR'), E, {}
+    # ---- Stage 2 regulars ----
+    for k in ('lam_head', 'tur_base', 'tur_gun', 'mite', 'leech', 'sp_core', 'sp_arm'):
+        yield 'st_' + k, getattr(LY, k), E, {}
+    yield 'st_lam_seg', LY.lam_seg, E, {}
+    yield 'st_lam_seg2', lambda: LY.lam_seg(29, True), E, {}
+    # ---- the Lattice Warden as the possessed warship ----
+    Z = 0.78
+    yield 'st_ws_hull', lambda: PZ.warship(z=Z, parts=True), B, {}
+    yield 'st_ws_hull2', lambda: PZ.warship(z=Z, parts=True, scar=True, heavy=True), B, {}
+    yield 'st_ws_tur', lambda: PZ.ws_turret(Z), B, {}
+    yield 'st_ws_tumor', lambda: PZ.ws_tumor(Z), B, {}
+    yield 'st_ws_shut', lambda: PZ.ws_shutter(Z), B, {}
+    # more stages are added to EXTRA by the modules that draw them
+    for j in EXTRA: yield j
+
+EXTRA = []
+try:
+    import stage35 as S35
+    EXTRA += list(S35.jobs(ENEMY, BOSS))
+except ImportError:
+    pass
+
+if __name__ == '__main__':
+    only = sys.argv[1:]
+    mp = os.path.join(OUT, 'manifest.json')
+    man = json.load(open(mp))
+    n = 0
+    for key, fn, scale, kw in jobs():
+        if only and not any(key.startswith(o) for o in only): continue
+        write(key, fn(), scale, kw.get('px', 0.0), kw.get('py', 0.0), kw.get('glow', True), man)
+        n += 1
+    json.dump(man, open(mp, 'w'), indent=1, sort_keys=True)
+    print('wrote', n, 'sprites')

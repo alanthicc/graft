@@ -72,9 +72,9 @@ function steelHusk(e) {
 function steelGate(e) {
   if (!artOk('st_gate_blade') || !artOk('st_gate_petal') || !artOk('st_gate_core')) return false;
   ctx.save(); ctx.translate(e.x, e.y);
-  for (let i = 0; i < 9; i++) { const a = e.spin + i * TAU / 9; spr('st_gate_blade', 0, 0, 1, a, 34); sprGlow('st_gate_blade_glow', 0, 0, 1, a, 0.55 + 0.3 * Math.sin(t * 3 + i), 34); }
-  for (let i = 0; i < 9; i++) {
-    const a = -1.3 * e.spin + i * TAU / 9 + 0.3, oy = 20 + Math.sin(t * 3 + i) * 1.2;
+  for (let i = 0; i < 8; i++) { const a = e.spin + i * TAU / 8; spr('st_gate_blade', 0, 0, 1, a, 34); sprGlow('st_gate_blade_glow', 0, 0, 1, a, 0.55 + 0.3 * Math.sin(t * 3 + i), 34); }
+  for (let i = 0; i < 8; i++) {
+    const a = -1.3 * e.spin + i * TAU / 8 + 0.3, oy = 20 + Math.sin(t * 3 + i) * 1.2;
     spr('st_gate_petal', 0, 0, 1, a, oy);
     sprGlow('st_gate_petal_glow', 0, 0, 1, a, 0.5 + 0.4 * Math.sin(t * 4 + i), oy);
   }

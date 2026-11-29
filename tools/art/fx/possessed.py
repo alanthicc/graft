@@ -18,11 +18,12 @@ AMBER = hx('#ffb347')
 SS = 4
 
 class Canvas:
-    def __init__(s, w, h):
-        s.w, s.h = w, h; s.px = np.zeros((h, w, 4), np.uint8); s.solid = np.zeros((h, w), bool)
+    def __init__(s, w, h, z=1.0):
+        # z < 1 draws the same design smaller: every coordinate is multiplied by z, line widths stay in texels
+        s.w, s.h, s.z = w, h, z; s.px = np.zeros((h, w, 4), np.uint8); s.solid = np.zeros((h, w), bool)
         ys, xs = np.mgrid[0:h * SS, 0:w * SS]
-        s.sx = (xs + 0.5) / SS - w / 2; s.sy = (ys + 0.5) / SS - h / 2
-        y, x = np.mgrid[0:h, 0:w]; s.x = x - w / 2 + 0.5; s.y = y - h / 2 + 0.5
+        s.sx = ((xs + 0.5) / SS - w / 2) / z; s.sy = ((ys + 0.5) / SS - h / 2) / z
+        y, x = np.mgrid[0:h, 0:w]; s.x = (x - w / 2 + 0.5) / z; s.y = (y - h / 2 + 0.5) / z
     def cover(s, inside): return inside(s.sx, s.sy).reshape(s.h, SS, s.w, SS).mean(axis=(1, 3)) >= 0.5
     def put(s, m, c): s.px[m] = c; s.solid |= m & (c[3] > 0)
 def poly_fn(pts):
@@ -73,9 +74,9 @@ def plate(cv, m, light=(-0.6, -0.8), base=2, bevel=True, ramp=STEEL, seam=True, 
 def line(cv, pts, c, w=1, mask=None):
     m = np.zeros((cv.h, cv.w), bool)
     for (x0, y0), (x1, y1) in zip(pts[:-1], pts[1:]):
-        n = int(max(abs(x1 - x0), abs(y1 - y0)) * 2) + 1
+        n = int(max(abs(x1 - x0), abs(y1 - y0)) * 2 * max(1, cv.z)) + 1
         for u in np.linspace(0, 1, n):
-            X = int(math.floor(x0 + (x1 - x0) * u + cv.w / 2)); Y = int(math.floor(y0 + (y1 - y0) * u + cv.h / 2))
+            X = int(math.floor((x0 + (x1 - x0) * u) * cv.z + cv.w / 2)); Y = int(math.floor((y0 + (y1 - y0) * u) * cv.z + cv.h / 2))
             for a in range(w):
                 for b in range(w):
                     yy, xx = Y + a - w // 2, X + b - w // 2
@@ -84,7 +85,7 @@ def line(cv, pts, c, w=1, mask=None):
     if c is not None: cv.put(m, c)
     return m
 def dot(cv, x, y, c):
-    X, Y = int(math.floor(x + cv.w / 2)), int(math.floor(y + cv.h / 2))
+    X, Y = int(math.floor(x * cv.z + cv.w / 2)), int(math.floor(y * cv.z + cv.h / 2))
     if 0 <= X < cv.w and 0 <= Y < cv.h: cv.px[Y, X] = c; cv.solid[Y, X] = True
 def disc(cv, x, y, r, sq=1.0): return cv.cover(lambda X, Y: (X - x) ** 2 + ((Y - y) / sq) ** 2 <= r * r)
 
@@ -104,7 +105,7 @@ def lump(cv, m, ramp=FLESH, light=(-0.6, -0.8), spec=True, crease=True, rng=None
     if crease and rng is not None:
         ys, xs = np.nonzero(shrink(m, 3))
         for i in rng.choice(len(ys), min(len(ys), 3 + len(ys) // 60), replace=False) if len(ys) else []:
-            x0, y0 = xs[i] - cv.w / 2, ys[i] - cv.h / 2; a = rng.uniform(0, math.pi)
+            x0, y0 = (xs[i] - cv.w / 2) / cv.z, (ys[i] - cv.h / 2) / cv.z; a = rng.uniform(0, math.pi)
             line(cv, [(x0 - math.cos(a) * 2, y0 - math.sin(a) * 2), (x0 + math.cos(a) * 2, y0 + math.sin(a) * 2)], ramp[1], mask=shrink(m, 2))
 def mass(cv, circles, clip=None, ramp=FLESH):
     """flesh made of overlapping bulbs: each pixel takes the normal of the bulb that stands highest there, so the
@@ -352,9 +353,11 @@ def pipe(cv, pts, mask, w=2):
         c = disc(cv, x, y, w * 0.9 + 0.6) & mask; cv.put(c, STEEL[3]); cv.put(c & ~shift(c, 0, -1), STEEL[5])
     return m
 
-def warship(seed=11, infect=True):
+def warship(seed=11, infect=True, z=1.0, parts=False, scar=False, heavy=False):
+    """parts: leave out the right inner turret and the tumour (the game draws them as separate, breakable parts).
+    scar: both are gone, leaving a torn socket and a raw crater. heavy: the organism has spread to the clean wing too."""
     rng = np.random.default_rng(seed)
-    cv = Canvas(260, 196)
+    cv = Canvas(int(260 * z) + 4, int(196 * z) + 4, z)
     P = lambda pts: cv.cover(poly_fn(pts))
     both = lambda pts: (pts, mirror(pts) if False else [(-x, y) for x, y in pts])
     def pl(pts, **k):
@@ -398,7 +401,6 @@ def warship(seed=11, infect=True):
         free &= ~cv.cover(lambda X, Y, sx=sx: (np.abs(X - sx * 64) < 10) & (np.abs(Y + 30) < 10))
     free &= ~cv.cover(lambda X, Y: np.abs(X) < 27)
     used = greeble(cv, free, rng, 18, ((5, 11), (3, 6)))
-    print('greebles', used.sum())
     for sx in (1, -1):
         for (x, y) in ((114, -55), (120, -45), (52, 30)):
             dot(cv, sx * x, y, AMBER if sx > 0 else hx("#7cf2ff"))
@@ -411,6 +413,12 @@ def warship(seed=11, infect=True):
     # turret blocks on the wing roots, twin barrels pointing down
     for sx in (1, -1):
         for (x, y, w, h) in ((40, -10, 18, 14), (64, -30, 13, 11)):
+            if parts and x == 40:
+                # a socket ring where the breakable turret sits (or sat)
+                sk = disc(cv, sx * x, y, 9.5); plate(cv, sk, base=1, panel=False)
+                hole = disc(cv, sx * x, y, 6.5); cv.put(hole, DARK); cv.put(hole & ~shrink(hole), OL)
+                for k in range(6): a = k * math.pi / 3; dot(cv, sx * x + math.cos(a) * 8, y + math.sin(a) * 8, STEEL[4])
+                continue
             box = P([(sx * x - w / 2, y - h / 2), (sx * x + w / 2, y - h / 2), (sx * x + w / 2, y + h / 2), (sx * x - w / 2, y + h / 2)])
             plate(cv, box, base=2, panel=False)
             grille(cv, sx * x - w / 2 + 3, y - h / 2 + 3, w - 6, h * 0.5, box, 3)
@@ -448,9 +456,27 @@ def warship(seed=11, infect=True):
             lump(cv, g, rng=rng)
             mass(cv, [(x + rng.uniform(-1, 1), y + rng.uniform(-1, 1), rng.uniform(3.5, 5.5)) for (x, y) in cr[1:-1]], hull)
         # a growth that has swallowed the inner turret and pushed out over the wing root
-        mass(cv, [(-40, -8, 11), (-50, -15, 8), (-31, 2, 7), (-47, 5, 6), (-28, -15, 6), (-57, -4, 5), (-36, -20, 4), (-24, -4, 4)], grow(hull, 2))
-        for (x, y) in ((-44, -12), (-35, -2), (-52, -2)):
+        if not parts: mass(cv, [(-40, -8, 11), (-50, -15, 8), (-31, 2, 7), (-47, 5, 6), (-28, -15, 6), (-57, -4, 5), (-36, -20, 4), (-24, -4, 4)], grow(hull, 2))
+        for (x, y) in ((-44, -12), (-35, -2), (-52, -2)) if not parts else ():
             e = disc(cv, x, y, 3.0); cv.put(e, CORE[3]); dot(cv, x - 1, y - 1, CORE[5]); cv.put(e & ~shrink(e), FLESH[0])
+        if scar:
+            # where the tumour was torn off: a raw crater; where the turret was: a wrecked socket with flesh in it
+            cr = blob(cv, [(-40, -8, 9), (-48, -13, 6), (-32, 0, 5)]) & hull
+            cv.put(grow(cr, 1) & hull & ~cr, OL); lump(cv, cr, ramp=[FLESH[0], FLESH[0], FLESH[1], FLESH[1], FLESH[2], FLESH[3]], rng=rng)
+            mass(cv, [(-44, -4, 3), (-36, -12, 2.5), (-50, -8, 2.2)], hull)
+            mass(cv, [(40, -10, 4.5), (44, -6, 3), (36, -14, 2.5)], hull)
+            for (x, y) in ((33, -16), (47, -16), (46, -3)): dot(cv, x, y, STEEL[5])
+        if heavy:
+            # the organism has crossed over: cracks and beads on the clean wing, veins all the way out
+            for cr in ([(30, 10), (46, 2), (60, 4), (76, -6)], [(60, -42), (76, -48), (92, -58)]):
+                m = line(cv, cr, None, 3, hull); g = grow(m, 1) & hull
+                cv.put(shift(g, 0, 1) & ~g & hull, OL); lump(cv, g, rng=rng)
+                mass(cv, [(x, y, rng.uniform(3, 4.5)) for (x, y) in cr[1:-1]], hull)
+            for a in (0.15, -0.6, 0.6):
+                veins(cv, rng, math.cos(a) * 15, math.sin(a) * 14 + 16, a, 46, 2, 1, hull & ~sock)
+            mass(cv, [(-70, -20, 6), (-78, -26, 4.5), (-64, -28, 4)], hull)
+            for (x, y) in ((-70, -21), (60, 3)):
+                e = disc(cv, x, y, 2.4); cv.put(e, CORE[3]); dot(cv, x - 1, y - 1, CORE[5]); cv.put(e & ~shrink(e), FLESH[0])
         # flesh in the seams along the infected wing's edges, a few beads starting on the clean side
         for (x, y, r) in [(-108, -46, 3.5), (-112, -64, 3), (-24, -60, 3), (-22, 28, 3)]:
             mass(cv, [(x, y, r), (x + r * 0.6, y + r * 0.5, r * 0.6)], hull)
@@ -458,7 +484,7 @@ def warship(seed=11, infect=True):
         # veins out of the eye across the fuselage and the infected wing, two just starting on the other side
         for a in (2.75, 3.5, 2.2):
             veins(cv, rng, math.cos(a) * 15, math.sin(a) * 14 + 16, a, 50, 2, rng.choice([-1, 1]), hull & ~sock)
-        for a in (-0.25, 0.35):
+        for a in ((-0.25, 0.35) if not heavy else ()):
             veins(cv, rng, math.cos(a) * 15, math.sin(a) * 14 + 16, a, 22, 2, 1, hull & ~sock)
         # tendrils hanging off the infected wing's leading edge
         for (x, y, n) in ((-72, 3, 14), (-98, -24, 10)):
@@ -467,6 +493,42 @@ def warship(seed=11, infect=True):
             line(cv, pts, FLESH[0], 2); line(cv, pts[:-2], FLESH[3], 1)
     outline(cv)
     return cv
+
+def ws_turret(z=1.0, seed=12):
+    """the Warden's breakable wing turret, barrels pointing down (+y), drawn on its own so it can turn to aim"""
+    rng = np.random.default_rng(seed); cv = Canvas(int(34 * z) + 6, int(46 * z) + 6, z)
+    P = lambda pts: cv.cover(poly_fn(pts))
+    for bx in (-5, 0, 5):
+        b = P([(bx - 1.6, 4), (bx + 1.6, 4), (bx + 1.6, 20), (bx - 1.6, 20)]); plate(cv, b, light=(-1, 0), base=3, bevel=False, panel=False)
+        cv.put(b & (cv.y > 18), DARK); cv.put(P([(bx - 2.2, 13), (bx + 2.2, 13), (bx + 2.2, 15), (bx - 2.2, 15)]), STEEL[2])
+    ring = disc(cv, 0, 0, 10); plate(cv, ring, base=2, panel=False)
+    blk = P([(-8, -8), (8, -8), (10, -3), (10, 6), (6, 9), (-6, 9), (-10, 6), (-10, -3)]); plate(cv, blk, base=3, panel=False)
+    top = P([(-6, -7), (6, -7), (7, -2), (-7, -2)]); plate(cv, top, base=4, panel=False, bevel=False)
+    grille(cv, -6, 0, 12, 5, blk, 3)
+    trim(cv, [(-9, -4), (-9, 5)], blk, 1); trim(cv, [(9, -4), (9, 5)], blk, 1)
+    for (x, y) in ((-7, -6), (7, -6)): dot(cv, x, y, STEEL[5])
+    dot(cv, 0, -5, CORE[3]); dot(cv, -1, -6, CORE[5])
+    outline(cv); return cv
+def ws_tumor(z=1.0, seed=13):
+    """the growth that swallowed the left turret: a breakable mass of bulbs with three eyes"""
+    rng = np.random.default_rng(seed); cv = Canvas(int(48 * z) + 8, int(46 * z) + 8, z)
+    circ = [(0, 0, 11), (-10, -7, 8), (9, 10, 7), (-7, 13, 6), (12, -7, 6), (-17, 4, 5), (4, -12, 4), (16, 4, 4)]
+    m = mass(cv, circ)
+    for (x, y) in ((-4, -4), (5, 6), (-12, 6)):
+        e = disc(cv, x, y, 3.0); cv.put(e, CORE[3]); dot(cv, x - 1, y - 1, CORE[5]); cv.put(e & ~shrink(e), FLESH[0])
+    outline(cv); return cv
+def ws_shutter(z=1.0):
+    """armour plates closed over the eye in phase 1: four wedges in a hex frame"""
+    cv = Canvas(int(36 * z) + 4, int(34 * z) + 4, z)
+    P = lambda pts: cv.cover(poly_fn(pts))
+    for k in range(4):
+        a0 = k * math.pi / 2 + math.pi / 4
+        pts = [(0, 0)] + [(math.cos(a) * 15.5, math.sin(a) * 14.2) for a in np.linspace(a0 - math.pi / 4 + 0.06, a0 + math.pi / 4 - 0.06, 6)]
+        plate(cv, P(pts), base=3 if k % 2 else 2, panel=False)
+    hub = disc(cv, 0, 0, 3.5); plate(cv, hub, base=1, panel=False); dot(cv, 0, 0, CORE[3])
+    for k in range(4):
+        a = k * math.pi / 2 + math.pi / 4; dot(cv, math.cos(a) * 10, math.sin(a) * 9, STEEL[5])
+    outline(cv); return cv
 
 # ======================= the player's jet, taken a little further each stage =======================
 def jet_stages(path):

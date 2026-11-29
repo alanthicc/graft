@@ -12,21 +12,21 @@ function startMidboss() {
         e.life += dt; e.patT += dt; e.shotT -= dt; e.thornT -= dt;
         e.x = 180 + Math.sin(e.life * 0.5) * 55;
         if (e.pat === 0) {
-          // three coiling arms, with rods aimed either side of you
+          // three coiling arms, and a pair of seed drops either side of you
           if (e.shotT <= 0) { e.shotT = 0.09; for (let k = 0; k < 3; k++) eshotX(e.x, e.y, e.spin * 2.2 + k * TAU / 3, 90, { av: 0.5, avT: 2.5 }); }
-          if (e.thornT <= 0) { e.thornT = 1.1; const c = aim(e.x, e.y); rod(e.x, e.y + 20, c - 0.35, 4, 110, 170); rod(e.x, e.y + 20, c + 0.35, 4, 110, 170); }
+          if (e.thornT <= 0) { e.thornT = 1.2; const c = aim(e.x, e.y); gateDrop(e.x, e.y + 20, c - 0.32); gateDrop(e.x, e.y + 20, c + 0.32); }
         } else if (e.pat === 1) {
-          // crossing lattice rings, thorn triples
-          if (e.shotT <= 0) { e.shotT = 0.85; lattice(e.x, e.y, 20, 78, turnBy(e, 0.25), 0.6); }
-          if (e.thornT <= 0) { e.thornT = 0.9; const c = aim(e.x, e.y); for (const o of [-0.15, 0, 0.15]) eshot(e.x, e.y + 20, c + o, 210, true); }
+          // roses: a four-petalled bloom, then a three-petalled one turned between it
+          if (e.shotT <= 0) { e.shotT = 0.95; e.rk = (e.rk || 0) + 1; gateRose(e.x, e.y, e.rk % 2 ? 4 : 3, 40, 100, e.spin + e.rk * 0.4); }
+          if (e.thornT <= 0) { e.thornT = 1.9; if (thornsOn()) eshot(e.x, e.y + 20, aim(e.x, e.y), 210, true); }
         } else if (e.pat === 2) {
-          // falling walls with one gap, a thorn fan to push you out of it
-          if (e.shotT <= 0) { e.shotT = 1.5; gapWall(e.y + 30, 66, 48); }
-          if (e.thornT <= 0) { e.thornT = 1.3; const c = aim(e.x, e.y); for (let k = -2; k <= 2; k++) eshot(e.x, e.y + 20, c + k * 0.2, 190, true); }
+          // the pinwheel: every blade throws along the turn of the iris, then the iris turns back and so does the wheel
+          if (e.shotT <= 0) { e.shotT = 0.16; gatePinwheel(e, e.patT < 2.2 ? 1 : -1); }
+          e.spin += dt * (e.patT < 2.2 ? 0.6 : -2.4);
         } else {
-          // two weaving streams and a burst that stops and turns on you
-          if (e.shotT <= 0) { e.shotT = 0.1; e.wk = (e.wk || 0) + 1; for (const s of [-1, 1]) weave(e.x + s * 30, e.y + 18, Math.PI / 2 - s * 0.25, 105, 2.6, 4, s > 0 ? 0 : Math.PI / 4); }
-          if (e.thornT <= 0) { e.thornT = 1.8; stopAim(e.x, e.y, 14, 120, gapOn(e.x, e.y, 14), 0.8, 125); }
+          // seed rain: teardrops falling from the petals in turn, and one slow coil
+          if (e.shotT <= 0) { e.shotT = 0.38; e.dk = (e.dk || 0) + 1; const a = e.spin + e.dk * 2.1, k = ENEMY_S * BOSS_S, x = e.x + Math.cos(a) * 26 * k; gateDrop(x, e.y + 16, Math.PI / 2 + Math.sin(e.dk * 0.9) * 0.35); }
+          if (e.thornT <= 0) { e.thornT = 0.14; eshotX(e.x, e.y, -e.spin * 1.6, 80, { av: -0.4, avT: 2.5 }); }
         }
         if (e.patT > 4.4) { e.pat = (e.pat + 1) % 4; e.patT = 0; e.shotT = 0.4; e.thornT = 0.5; }
         if (e.life > 55) e.phase = 'leave';
@@ -35,7 +35,7 @@ function startMidboss() {
       draw: drawGate });
   });
 }
-function startBoss() {
+function startBossV34() {
   holdTimeline = true;
   const w = spawn({ type: 'warden', name: 'LATTICE WARDEN', x: 180, y: -90, hp: 260, boss: true, big: true, score: 30000, phase: 'enter', stage: 1, shotT: 1, t2: 0, t3: 0, spin: 0, childMax: 0,
     boxes: [[0, 0, 30]],

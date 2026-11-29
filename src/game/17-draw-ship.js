@@ -9,7 +9,9 @@ const fc = (c) => FL ? '#ffffff' : c;
 // catches the light. SHIP_BANK (-2..2) picks the frame and is set only while the player's own ship is drawn.
 let SHIP_BANK = 0;
 const BANK_DEG = 15;
-function bankKey(L) { return 'st_ship_b' + (L < 0 ? 'm' : 'p') + Math.abs(L); }
+// v35: the jet is clean in Stage 1 and the graft takes more of it each stage (tools/art/fx/possessed.py jet_stages)
+function shipKey() { const n = (state === 'title' || state === 'attract') ? 1 : clamp(stageN | 0, 1, 5); return n > 1 && artOk('st_ship_s' + n) ? 'st_ship_s' + n : 'st_ship'; }
+function bankKey(L) { return shipKey() + '_b' + (L < 0 ? 'm' : 'p') + Math.abs(L); }
 function bankFrame(im, L) {
   const w = im.naturalWidth || im.width, h = im.naturalHeight || im.height, th = L * BANK_DEG * Math.PI / 180, c = Math.cos(th), sk = 0.12 * Math.sin(th);
   const cv = document.createElement('canvas'); cv.width = w; cv.height = h; const g = cv.getContext('2d'); if (!g || !g.drawImage) return null;
@@ -30,12 +32,13 @@ function bankFrame(im, L) {
   return cv;
 }
 function shipBankArt() {
-  if (!artOk('st_ship') || SPR[bankKey(1)] || PB.bankTried) return;
-  PB.bankTried = true;
+  const K = shipKey(); PB.bankTried = PB.bankTried || {};
+  if (!artOk(K) || SPR[bankKey(1)] || PB.bankTried[K]) return;
+  PB.bankTried[K] = true;
   try {
     for (const L of [-2, -1, 1, 2]) {
-      const im = bankFrame(SPR.st_ship.im, L); if (!im) return;
-      SPR[bankKey(L)] = { im, w: SPR.st_ship.w, h: SPR.st_ship.h, ok: true, white: whiteOf(im) }; ART_DIM[bankKey(L)] = ART_DIM.st_ship;
+      const im = bankFrame(SPR[K].im, L); if (!im) return;
+      SPR[bankKey(L)] = { im, w: SPR[K].w, h: SPR[K].h, ok: true, white: whiteOf(im) }; ART_DIM[bankKey(L)] = ART_DIM[K];
     }
   } catch (e) { /* no banking frames: the level ship is drawn */ }
 }
@@ -74,7 +77,7 @@ function drawShip(x, y, s) {
     // v19 steel hull with an open chamber; the heart beats inside it, around the hitbox core
     shipBankArt();
     const L = SHIP_BANK && artOk(bankKey(SHIP_BANK)) ? SHIP_BANK : 0, bc = Math.cos(L * BANK_DEG * Math.PI / 180);
-    spr(L ? bankKey(L) : 'st_ship', 0, 0, 1);
+    spr(L ? bankKey(L) : shipKey(), 0, 0, 1);
     // the glow and the heart roll with the hull
     if (L) { ctx.save(); ctx.scale(bc, 1); }
     sprGlow('st_ship_glow', 0, 0, 1, 0, (0.45 + hot * 0.6 + beat * 0.3 + fullGlow * 0.8) * (L ? 0.85 : 1));

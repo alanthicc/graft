@@ -12,7 +12,7 @@ function beginStage(n) {
 function startGame() {
   ensureAudio(); clearField(); parts = []; budLv = 0; budBest = 0;
   score = 0; lives = MODE.lives; nextExtra = 150000; bestChain = 0; bestRelease = 0; bonus = 0;
-  streak = 0; streakT = 0; stats = { grafts: 0, releases: 0, overgrowths: 0, bestStreak: 0 };
+  streak = 0; streakT = 0; stats = { grafts: 0, releases: 0, overgrowths: 0, bestStreak: 0 }; continues = 0; contLeft = 0; attract = null;
   Object.assign(player, { x: 180, y: H + 30, alive: true, inv: 2, respawn: 0, fireCd: 0, enter: 0.9, roll: 0, spin: 0 });
   heatReset();
   practice = startKind === 'run' ? null : { kind: startKind };
@@ -31,14 +31,14 @@ function nextStage() {
   markReached(stageN); storyTalk('s' + stageN);
 }
 function stageEntry() { launch = null; Object.assign(player, { x: 180, y: H + 40, enter: 1.4, inv: 2.4 }); scrollV = 420; }
-function gameOver() { state = 'over'; stateT = 0; saveHi(); }
+function gameOver() { if (offerContinue()) return; state = 'over'; stateT = 0; saveHi(); }
 // the grade: grafts taken, the best chain built and ships lost, out of 100
 function gradeStage() {
   const s = stageStats, g = stats.grafts - s.grafts;
   s.g = g; s.pts = [Math.min(35, Math.round(g / 8)), Math.min(30, s.chain * 3), Math.max(0, 35 - s.lost * 12)];
   const tot = s.pts[0] + s.pts[1] + s.pts[2]; s.total = tot;
   s.grade = tot >= 90 ? 'S' : tot >= 75 ? 'A' : tot >= 60 ? 'B' : tot >= 40 ? 'C' : 'D';
-  try { const k = 'graft.grade.' + MODE.key + '.' + stageN, old = store(k), order = 'DCBAS'; if (!old || order.indexOf(s.grade) > order.indexOf(old)) store(k, s.grade); } catch (e) {}
+  if (!attract) try { const k = 'graft.grade.' + MODE.key + '.' + stageN, old = store(k), order = 'DCBAS'; if (!old || order.indexOf(s.grade) > order.indexOf(old)) store(k, s.grade); } catch (e) {}
 }
 function stageClear() {
   victory = null;
@@ -72,7 +72,7 @@ function pauseSelect(row) {
   else quitToTitle();
 }
 function quitToTitle() {
-  saveHi(); clearField(); parts = []; state = 'title'; stateT = 0; quitArm = false; pauseRow = 0; talk = null; lesson = null; ending = null; practice = null;
+  saveHi(); clearField(); parts = []; state = 'title'; stateT = 0; contLeft = 0; quitArm = false; pauseRow = 0; talk = null; lesson = null; ending = null; practice = null;
   btnPause.textContent = 'PAUSE'; tone(520, 0.08, 'triangle', 0.06);
 }
 function togglePause() {
@@ -83,6 +83,7 @@ function primaryAction() {
   ensureAudio();
   if (state === 'title') startGame();
   else if (state === 'paused') pauseSelect();
+  else if (state === 'over' && contLeft > 0) { if (stateT > 0.5) takeContinue(); }
   else if (state === 'over' && stateT > 1.2) { if (!practice && scoreQualifies(score)) startNames(String(stageN)); else startGame(); }
   else if (state === 'ending' || state === 'credits') endingPress();
   else if (state === 'names') nameConfirm();

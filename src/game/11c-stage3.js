@@ -242,18 +242,20 @@ function startLoom() {
         e.life += dt; e.patT += dt; e.shotT -= dt; e.t2 -= dt;
         e.x = 180 + Math.sin(e.life * 0.35) * 50; e.y = 140 + Math.sin(e.life * 0.8) * 8;
         if (e.pat === 0) {
-          // two threads cast from opposite spinnerets, sweeping slowly round
+          // two threads cast from opposite spinnerets, sweeping slowly round, and wefts thrown sideways off the tips
           e.spinV = 0.42; e.rays = Math.min(1, e.patT / 1.4);
           if (e.rays >= 1) for (const i of [0, 2]) { const [x, y, a] = loomTip(e, i); if (beamHits(x, y, x + Math.cos(a) * 520, y + Math.sin(a) * 520, 3)) playerHit(); }
-          if (e.shotT <= 0) { e.shotT = 1.3; petals(e.x, e.y, 8, 70, e.spin); }
+          if (e.shotT <= 0) { e.shotT = 1.15; e.wd = -(e.wd || 1); const [x, y] = loomTip(e, e.wd > 0 ? 1 : 3); loomWeft(x, y, e.wd); }
         } else if (e.pat === 1) {
-          e.rays = 0; e.spinV = 1.4;
-          if (e.shotT <= 0) { e.shotT = 0.16; for (let i = 0; i < 4; i++) { const [x, y, a] = loomTip(e, i); eshotX(x, y, a, 95, { av: 0.2, avT: 2 }); } }
-          if (e.t2 <= 0) { e.t2 = 1.4; e.alt = (e.alt || 0) + 1; if (e.alt % 2) { const c = aim(e.x, e.y); rodFan(e.x, e.y, c, 3, 0.3, 3, 120, 170); } else spinPoly(e.x, e.y, 6, 3, 95, e.spin, 0.7); }
+          // the warp and weft: a grid of beams with you in the middle of a cell, then the grid shifts half a cell
+          e.rays = 0; e.spinV = 1.2;
+          if (e.t2 <= 0) { e.t2 = 3.1; e.gh = !e.gh; loomGrid(84, e.gh); }
+          if (e.shotT <= 0) { e.shotT = 0.5; for (let i = 0; i < 4; i++) { const [x, y, a] = loomTip(e, i); if (y > e.y) eshotX(x, y, a, 60, { acc: 30, maxS: 120 }); } }
         } else {
+          // a lattice of diamonds falling from the top edge at both slants, and wefts between
           e.rays = 0; e.spinV = -0.8;
-          if (e.shotT <= 0) { e.shotT = 0.12; for (const s of [-1, 1]) weave(e.x + s * 34, e.y + 20, Math.PI / 2 - s * 0.2, 100, 2.4, 4, s > 0 ? 0 : 0.6); }
-          if (e.t2 <= 0) { e.t2 = 2.2; stopAim(e.x, e.y, 12, 120, gapOn(e.x, e.y, 12), 0.8, 130); }
+          if (e.t2 <= 0) { e.t2 = 3.3; e.dh = !e.dh; loomDiamonds(96, (e.dh ? 48 : 0) + (player.x % 96) - 48); }
+          if (e.shotT <= 0) { e.shotT = 1.6; e.wd = -(e.wd || 1); loomWeft(e.wd > 0 ? -6 : W + 6, e.y + 40, e.wd); }
         }
         if (e.patT > (e.pat === 0 ? 7 : 5)) { e.pat = (e.pat + 1) % 3; e.patT = 0; e.shotT = 0.5; e.t2 = 0.8; }
         if (e.life > 52) e.phase = 'leave';
@@ -288,7 +290,7 @@ function startCorona() {
           for (let i = 0; i < COR_N; i++) spawn({ type: 'corseg', part: true, bigPart: true, parent: e, i, x: e.x, y: e.y, hp: 55, armor: false, score: 3000, fireT: 1 + i * 0.25, boxes: [[0, 0, 13]],
             update(c, dt) {
               c.t += dt; const P = corSegPos(c); c.x = P.x; c.y = P.y; c.fireT -= dt;
-              if (c.fireT <= 0 && c.y < 360) { c.fireT = 2.4; const o = Math.cos(c.parent.spin * 2 + c.i) > 0; if (o) rod(c.x, c.y, aim(c.x, c.y), 3, 110, 160); else eshotX(c.x, c.y, P.a, 100, { av: 0.4, avT: 1.6 }); }
+              if (c.fireT <= 0 && c.y < 360) { c.fireT = 2.2; for (const k of [-0.12, 0.12]) eshotX(c.x, c.y, P.a + k, 90, { acc: 30, maxS: 150 }); }
             },
             onDeath(c) {
               explode(c.x, c.y, 1.6); const mm = c.parent;
@@ -305,27 +307,24 @@ function startCorona() {
       e.y = 150 + Math.sin(e.t * 0.6) * 12;
       e.shotT -= dt; e.t2 -= dt; e.t3 -= dt;
       if (e.stage === 1) {
-        if (e.shotT <= 0) { e.shotT = 0.22; eshotX(e.x, e.y, e.spin * 3, 80, { av: 0.15, avT: 2 }); eshotX(e.x, e.y, e.spin * 3 + Math.PI, 80, { av: 0.15, avT: 2 }); }
+        // sunbursts through the gaps in the turning ring, each turned half a spoke from the last
+        if (e.shotT <= 0) { e.shotT = 1.6; e.sk = (e.sk || 0) + 1; corSpokes(e.x, e.y, 10, e.sk * Math.PI / 10); }
         if (e.t2 <= 0) { e.t2 = 7; flare(clamp(player.y, 300, 590), { quiet: true }); }
       } else if (e.stage === 2) {
-        if (e.shotT <= 0) { e.shotT = 1.1; e.alt = (e.alt || 0) + 1; if (e.alt % 2) lattice(e.x, e.y, 14, 90, turnBy(e, 0.3), 0.8, thornsOn()); else starRing(e.x, e.y, 6, 4, 95, e.spin, 0.5); }
+        // star shells, flares, and a wheel of sunbeams shedding seeds as it turns
+        if (e.shotT <= 0) { e.shotT = 1.7; corStarShell(e.x, e.y, e.spin); }
         if (e.t2 <= 0) { e.t2 = 4.2; flare(clamp(player.y, 280, 600), { quiet: true }); }
-        if (e.t3 <= 0) { e.t3 = 2.4; stopAim(e.x, e.y, 16, 120, gapOn(e.x, e.y, 16), 0.7, 135); }
         e.lzT = (e.lzT ?? 3) - dt;
-        if (e.lzT <= 0) {
-          e.lzT = 6.5; e.lzN = (e.lzN || 0) + 1; const c = aim(e.x, e.y);
-          // scissors closing on you, then a turning wheel of four sunbeams
-          if (e.lzN % 2) { laser(e, { a: c - 1, av: 0.7, warn: 1.1, burn: 1.4, w: 4, col: '#ffb347', stopA: c, gap: 0.1 }); laser(e, { a: c + 1, av: -0.7, warn: 1.1, burn: 1.4, w: 4, col: '#ffb347', stopA: c, gap: 0.1 }); }
-          else laserSpokes(e, 4, { a: c + Math.PI / 4, av: (e.lzN % 4 ? 1 : -1) * 0.45, burn: 2.6, w: 4, col: '#ffb347', shed: 0.65, step: 72 });
-        }
+        if (e.lzT <= 0) { e.lzT = 6.5; e.lzN = (e.lzN || 0) + 1; laserSpokes(e, e.lzN % 2 ? 4 : 6, { a: aim(e.x, e.y) + Math.PI / 4, av: (e.lzN % 4 < 2 ? 1 : -1) * 0.42, burn: 2.6, w: 4, col: '#ffb347', shed: 0.65, step: 72 }); }
       } else {
-        if (e.shotT <= 0) { e.shotT = 0.85; e.alt = (e.alt || 0) + 1; if (e.alt % 2) mandala(e.x, e.y, 14, 100, e.spin, 0.8); else roseRing(e.x, e.y, 6, 30, 110, e.spin); }
+        // supernova: prominences looping out of the star, sunbursts, and sweeping beams that sow light behind them
+        if (e.shotT <= 0) { e.shotT = 1.25; e.alt = (e.alt || 0) + 1; if (e.alt % 2) for (let i = 0; i < 3; i++) corProminence(e.x, e.y, e.spin + i * TAU / 3); else corSpokes(e.x, e.y, 12, e.spin); }
         if (e.t2 <= 0) {
           e.t2 = 3; e.fl3 = (e.fl3 || 0) + 1;
           if (e.fl3 % 2) flare(clamp(player.y, 260, 600), { quiet: true, warn: 1.2 });
           else { const side = player.x < e.x ? 1 : -1; laser(e, { a: Math.PI / 2 + side * 0.3, av: side * 0.45, warn: 1, burn: 2, w: 4, col: '#ffb347', sow: 0.26, step: 60 }); }
         }
-        if (e.t3 <= 0) { e.t3 = 0.1; eshotX(e.x, e.y, -e.spin * 4, 110, { av: -0.25, avT: 2 }); }
+        if (e.t3 <= 0) { e.t3 = 3.6; corStarShell(e.x, e.y, -e.spin); }
       }
     },
     onZero(e) {

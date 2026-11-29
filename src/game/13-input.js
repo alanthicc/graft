@@ -4,6 +4,8 @@ let relHeld = false, relHeldT = 0, relDone = false;
 function relPress() { if (relHeld) return; relHeld = true; relHeldT = 0; relDone = false; }
 function relUp() { if (relHeld && !relDone) release(false); relHeld = false; }
 window.addEventListener('keydown', (e) => {
+  if (attractWake()) { e.preventDefault(); return; }
+  if (state === 'over' && contLeft > 0 && KEYMAP[e.code] === 'release' && !e.repeat) { e.preventDefault(); hurryContinue(); return; }
   if (state === 'options') { ensureAudio(); optKey(e); return; }
   if (state === 'names') { ensureAudio(); namesKey(e); return; }
   if (state === 'scores') { e.preventDefault(); if (!e.repeat && stateT > 0.3) closeScores(); return; }

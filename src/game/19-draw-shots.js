@@ -26,20 +26,28 @@ function drawShots() {
   }
   ctx.globalCompositeOperation = 'source-over';
 }
+// v35: a tinted seed's halo, baked once per colour
+const TH = {};
+function tintHalo(k) {
+  if (k in TH) return TH[k];
+  const c = TINT_HALO[k]; if (!c) return (TH[k] = null);
+  return (TH[k] = pixBake(16, 16, g => { const rg = g.createRadialGradient(0, 0, 3, 0, 0, 7); rg.addColorStop(0, 'rgba(' + c + ',0.55)'); rg.addColorStop(1, 'rgba(' + c + ',0)'); g.fillStyle = rg; g.fillRect(-8, -8, 16, 16); }, ['#' + c.split(',').map(v => (+v).toString(16).padStart(2, '0')).join('')], [0, 0.18, 0.4]) || null);
+}
 function drawEBullets() {
   // v35: a leech's clot throbs red, faster as it nears bursting, so it reads as "about to pop"
   for (const b of eBullets) if (b.clot) { const k = Math.min(1, b.age / 0.95), th = 0.5 + 0.5 * Math.sin(b.age * (10 + 22 * k)); glowDot(b.x, b.y, 9 + 5 * k + 3 * th, 'rgba(255,45,70,' + (0.35 + 0.35 * th).toFixed(2) + ')'); }
   if (pixBullets()) {
     ctx.globalCompositeOperation = 'lighter';
-    for (const b of eBullets) pixDraw(b.thorn ? PB.thornHalo : PB.seedHalo, b.x, b.y);
+    for (const b of eBullets) pixDraw(b.thorn ? PB.thornHalo : (b.tint && tintHalo(b.tint)) || PB.seedHalo, b.x, b.y);
     ctx.globalCompositeOperation = 'source-over';
     if (pbArt()) {
       // v35: hand-pixelled shots. Each bullet shimmers on its own phase so a wall of them glitters instead of blinking in step.
       for (const b of eBullets) {
         const ph = Math.floor(t * 10 + b.x * 0.13 + b.y * 0.07);
         if (b.thorn) { pixDraw(SPR['pb_thorn' + dir16(b.vx, b.vy) + '_' + (ph & 1)].im, b.x, b.y); continue; }
-        if (b.look === 1) { pixDraw(SPR['pb_rice' + (dir16(b.vx, b.vy) & 7) + '_' + (ph & 1)].im, b.x, b.y); continue; }
-        pixDraw(SPR[(b.look === 2 ? 'pb_orb_' : 'pb_seed_') + (ph & 3)].im, b.x, b.y);
+        const tp = b.tint && SPR['pb_' + b.tint + '_seed_0'] ? 'pb_' + b.tint + '_' : 'pb_';
+        if (b.look === 1) { pixDraw(SPR[tp + 'rice' + (dir16(b.vx, b.vy) & 7) + '_' + (ph & 1)].im, b.x, b.y); continue; }
+        pixDraw(SPR[tp + (b.look === 2 ? 'orb_' : 'seed_') + (ph & 3)].im, b.x, b.y);
       }
       return;
     }

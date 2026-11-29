@@ -52,21 +52,56 @@ function drawOrbit() {
   }
   speedLines(a => 'rgba(220,230,255,' + a.toFixed(3) + ')');
 }
-// Stage 3: the dying star. You fly low over the face of a red giant that is burning out. Its surface boils in soft
-// granules, dark sunspots drift past with the hive's machinery sunk into their cores, dark filaments and the hive's
-// veins run between them, and cold grey scabs show where the star has already died. Loops of plasma rise from the
-// spots and fall back. Everything is kept to dim, dull midtones so the bullets are the brightest thing on screen.
+// Stage 3: the scorched planet. You fly low over a world the dying red star has burned, seen from straight above:
+// dark basalt ridges and mesas cut by terraced canyons, lit low and red from the top of the screen where the star
+// hangs. The hive has grown into the rock: conduits run the canyon floors, facades with lit windows are set into
+// the canyon walls, pylons stand on the ridges with cables slung across the gorges, and old machines lie half
+// buried on the plateaus (tools/art/fx/planet.py bakes it all into one seamless pixel tile, bg_planet). Smoke
+// shadows drift over it, the star's light swells and fades, and the machines' lamps blink. Everything is kept dark
+// so the bullets are the brightest thing on screen.
+const PLANET_K = 0.24;
+function drawPlanet() {
+  const im = SPR.bg_planet.im, per = H;
+  let off = ((scroll * PLANET_K) % per + per) % per; off = Math.round(off * PXS) / PXS;
+  ctx.drawImage(im, 0, off - per, W, per); ctx.drawImage(im, 0, off, W, per);
+  // smoke from the burning ground: soft shadows that drift across slower than the land
+  ctx.fillStyle = '#050203';
+  for (let i = 0; i < 5; i++) {
+    const k = 0.5 + hash(i * 2.9) * 0.4, y = ((hash(i * 5.3) * (H + 260) + scroll * PLANET_K * k + t * 4) % (H + 260)) - 130, x = hash(i * 1.7) * W + Math.sin(t * 0.07 + i) * 30;
+    ctx.globalAlpha = 0.18; if (PIX) { pxDisc(x, y, 46 + 20 * hash(i)); ctx.globalAlpha = 0.12; pxDisc(x + 30, y + 24, 34); } else { ctx.beginPath(); ctx.arc(x, y, 50, 0, TAU); ctx.fill(); }
+  }
+  ctx.globalAlpha = 1;
+  // the machines' lamps: junction boxes glow, windows flicker, pylon beacons blink down the line, the hatch breathes
+  const L = (ART_DIM.bg_planet && ART_DIM.bg_planet.lights) || [];
+  ctx.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < L.length; i++) {
+    const [x, y0, kind] = L[i];
+    for (const o of [off - per, off]) {
+      const y = y0 + o; if (y < -12 || y > H + 12) continue;
+      let a, r = 4, c = 'rgba(232,150,58,0.6)';
+      if (kind === 2) { a = (Math.floor(t * 1.5 + i * 0.37) % 3 === 0) ? 0.55 : 0.12; c = 'rgba(255,90,58,0.7)'; r = 5; }
+      else if (kind === 1) a = 0.16 + 0.12 * (hash(i * 9.1 + Math.floor(t * 3 + i)) > 0.2 ? 1 : 0);
+      else if (kind === 3) { a = 0.2 + 0.15 * Math.sin(t * 1.3); r = 14; c = 'rgba(232,130,50,0.5)'; }
+      else if (kind === 4) { a = Math.floor(t * 2 + i) % 2 ? 0.5 : 0.1; }
+      else a = 0.22 + 0.1 * Math.sin(t * 2 + i);
+      ctx.globalAlpha = a; glowDot(x, y, r, c);
+    }
+  }
+  ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+  return off;
+}
 function drawCoronaBg() {
-  ctx.fillStyle = '#2e1009'; ctx.fillRect(-20, -20, W + 40, H + 40);
-  const off = drawCrust();
+  ctx.fillStyle = '#140809'; ctx.fillRect(-20, -20, W + 40, H + 40);
+  const planet = artOk('bg_planet'), off = planet ? drawPlanet() : drawCrust();
   // the star is unstable: a slow, uneven swell and fade of its light, and a little more heat from below
   const swell = 0.5 + 0.5 * Math.sin(t * 0.37) * Math.sin(t * 0.23 + 1);
   ctx.globalCompositeOperation = 'lighter';
   ctx.globalAlpha = 0.03 + 0.05 * swell; ctx.fillStyle = '#c0501c'; ctx.fillRect(-20, -20, W + 40, H + 40);
-  const g = ctx.createLinearGradient(0, H, 0, H * 0.5); g.addColorStop(0, 'rgba(200,90,30,0.12)'); g.addColorStop(1, 'rgba(200,90,30,0)');
+  const g = planet ? ctx.createLinearGradient(0, 0, 0, H * 0.45) : ctx.createLinearGradient(0, H, 0, H * 0.5);
+  g.addColorStop(0, planet ? 'rgba(210,70,30,' + (0.1 + 0.06 * swell).toFixed(3) + ')' : 'rgba(200,90,30,0.12)'); g.addColorStop(1, 'rgba(200,90,30,0)');
   ctx.globalAlpha = 1; ctx.fillStyle = g; ctx.fillRect(-20, -20, W + 40, H + 40);
   ctx.globalCompositeOperation = 'source-over';
-  if (off !== null) drawStarLoops(off);
+  if (off !== null && !planet) drawStarLoops(off);
   // now and then the star shudders as it collapses: a dark ring rolls out across the surface and fades
   const sh = (t % 23) / 23, shN = Math.floor(t / 23);
   if (PIX && sh < 0.6) {
