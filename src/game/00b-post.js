@@ -88,7 +88,7 @@ void main() {
   const FS_SKY = `#version 300 es
 precision highp float;
 in vec2 uv; out vec4 o;
-uniform vec2 res, off; uniform float t, sc, mood;
+uniform vec2 res, off; uniform float t, sc, mood, calm;
 float h12(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 float vn(vec2 p) {
   vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
@@ -123,6 +123,9 @@ void main() {
   // high wisps, stretched by speed
   float w = fbm(vec2(g.x / 70.0, (g.y - sc * 0.95) / 210.0), 4);
   col = mix(col, skyC * 0.8 + sunC * 0.2, smoothstep(0.52, 0.8, w) * 0.45);
+  // kept quiet so bullets own the screen: some colour out, a little toward a dim midtone
+  col = mix(col, vec3(dot(col, vec3(0.3, 0.59, 0.11))), 0.25 * calm);
+  col = mix(col, vec3(0.2, 0.19, 0.235), 0.08 * calm);
   o = vec4(col, 1.0);
 }`;
   // lays the game's 2D frame (transparent where the sky shows) over the sky
@@ -210,7 +213,7 @@ void main() { vec4 a = texture(s, uv); o = vec4(mix(texture(k, uv).rgb, a.rgb, a
     if (progs.sky && K) {
       pass(progs.sky, K, null, p => {
         gl.uniform2f(U(p, 'res'), W, H); gl.uniform2f(U(p, 'off'), shX, shY);
-        gl.uniform1f(U(p, 't'), t); gl.uniform1f(U(p, 'sc'), scroll % 40000); gl.uniform1f(U(p, 'mood'), skyMood);
+        gl.uniform1f(U(p, 't'), t); gl.uniform1f(U(p, 'sc'), scroll % 40000); gl.uniform1f(U(p, 'mood'), skyMood); gl.uniform1f(U(p, 'calm'), onTitle() ? 0 : 1);
       });
       pass(progs.mix, S, scene, p => { gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, K.t); gl.uniform1i(U(p, 'k'), 1); });
       src = S.t;

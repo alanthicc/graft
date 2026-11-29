@@ -5,7 +5,8 @@
 // pixel. If a browser can't read pixels back, pixBake returns null and the vector bullets are drawn instead.
 const BAYER = [0.125, 0.625, 0.875, 0.375];
 const hexRGB = (h) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
-function pixBake(wu, hu, paint, pal, levels) {
+// cd > 0 dithers colour too, so a soft gradient settles into a checker of two palette steps instead of hard bands
+function pixBake(wu, hu, paint, pal, levels, cd) {
   try {
     const c = document.createElement('canvas'), w = Math.ceil(wu * PXS), h = Math.ceil(hu * PXS);
     c.width = w; c.height = h;
@@ -17,7 +18,7 @@ function pixBake(wu, hu, paint, pal, levels) {
       let lo = 0; while (lo < L.length - 2 && a >= L[lo + 1]) lo++;
       const f = (a - L[lo]) / ((L[lo + 1] - L[lo]) || 1), q = f > BAYER[(y & 1) * 2 + (x & 1)] ? L[lo + 1] : L[lo];
       if (q <= 0) { px[i + 3] = 0; continue; }
-      const r = px[i] / a, gg = px[i + 1] / a, b = px[i + 2] / a; let best = 0, bd = 1e9;
+      const dd = cd ? (BAYER[(y & 1) * 2 + (x & 1)] - 0.5) * cd : 0, r = px[i] / a + dd, gg = px[i + 1] / a + dd, b = px[i + 2] / a + dd; let best = 0, bd = 1e9;
       for (let k = 0; k < P.length; k++) { const d = (r - P[k][0]) ** 2 + (gg - P[k][1]) ** 2 + (b - P[k][2]) ** 2; if (d < bd) { bd = d; best = k; } }
       px[i] = P[best][0]; px[i + 1] = P[best][1]; px[i + 2] = P[best][2]; px[i + 3] = Math.round(q * 255);
     }
@@ -35,14 +36,34 @@ function pixBullets() {
   if (PB.ok !== null) return PB.ok;
   PB.ok = false;
   if (!PIX) return false;
-  const seedPal = ['#ffc6dd', '#fff0f6', '#e98ab4'], thornPal = ['#d4202f', '#1e0004', '#ffd0d4', '#8e0f1c'];
+  const seedPal = ['#ffc6dd', '#fff0f6', '#e98ab4', '#3a0a22'], thornPal = ['#d4202f', '#1e0004', '#ffd0d4', '#8e0f1c'];
   // seed cells: an additive halo, then the body with a bright rim and a lit upper-left
   PB.seedHalo = pixBake(16, 16, g => { const rg = g.createRadialGradient(0, 0, 3, 0, 0, 7); rg.addColorStop(0, 'rgba(255,110,170,0.55)'); rg.addColorStop(1, 'rgba(255,110,170,0)'); g.fillStyle = rg; g.fillRect(-8, -8, 16, 16); }, ['#ff6eaa', '#c8407e'], [0, 0.18, 0.4]);
+  // every seed carries a dark rim so it reads against light and dark ground alike
   PB.seedBody = pixBake(9, 9, g => {
+    g.fillStyle = '#3a0a22'; g.beginPath(); g.arc(0, 0, 4.2, 0, TAU); g.fill();
     g.fillStyle = '#e98ab4'; g.beginPath(); g.arc(0, 0, 3.4, 0, TAU); g.fill();
     g.fillStyle = '#ffc6dd'; g.beginPath(); g.arc(-0.35, -0.35, 2.75, 0, TAU); g.fill();
     g.fillStyle = '#fff0f6'; g.beginPath(); g.arc(-1.2, -1.2, 0.9, 0, TAU); g.fill();
   }, seedPal);
+  // fast seeds are grains drawn out along their flight; slow and waiting seeds are big soft pods
+  PB.rice = [];
+  for (let d = 0; d < 8; d++) {
+    const a = d * Math.PI / 8;
+    PB.rice.push(pixBake(15, 15, g => {
+      g.rotate(a);
+      g.fillStyle = '#3a0a22'; g.beginPath(); g.ellipse(0, 0, 6.6, 3.2, 0, 0, TAU); g.fill();
+      g.fillStyle = '#e98ab4'; g.beginPath(); g.ellipse(0, 0, 5.6, 2.3, 0, 0, TAU); g.fill();
+      g.fillStyle = '#fff0f6'; g.beginPath(); g.ellipse(0.6, 0, 3.6, 0.9, 0, 0, TAU); g.fill();
+    }, seedPal));
+  }
+  PB.orb = pixBake(13, 13, g => {
+    g.fillStyle = '#3a0a22'; g.beginPath(); g.arc(0, 0, 5.8, 0, TAU); g.fill();
+    g.fillStyle = '#c45a8e'; g.beginPath(); g.arc(0, 0, 5, 0, TAU); g.fill();
+    g.fillStyle = '#e98ab4'; g.beginPath(); g.arc(-0.4, -0.4, 4.1, 0, TAU); g.fill();
+    g.fillStyle = '#ffc6dd'; g.beginPath(); g.arc(-0.9, -0.9, 2.6, 0, TAU); g.fill();
+    g.fillStyle = '#fff0f6'; g.beginPath(); g.arc(-1.8, -1.8, 1, 0, TAU); g.fill();
+  }, ['#3a0a22', '#c45a8e', '#e98ab4', '#ffc6dd', '#fff0f6']);
   PB.nucleus = pixBake(3, 3, g => { g.fillStyle = '#b8336e'; g.fillRect(-1.1, -1.1, 2.2, 2.2); }, ['#b8336e']);
   // thorns: barbed red spines in 16 directions, each with its additive red glow baked in a separate sheet
   PB.thorn = []; PB.thornGlow = [];
@@ -69,7 +90,7 @@ function pixBullets() {
       g.fillStyle = '#fffbea'; g.beginPath(); g.ellipse(1, 0, 4, 1.4, 0, 0, TAU); g.fill();
     }, ripe ? ['#ffb347', '#fffbea', '#b8742a'] : ['#b8ffcf', '#fffbea', '#5fae84'], [0, 0.3, 1]));
   }
-  const all = [PB.seedHalo, PB.seedBody, PB.nucleus, PB.thornHalo, PB.shot, ...PB.thorn, ...PB.shard[0], ...PB.shard[1]];
+  const all = [PB.seedHalo, PB.seedBody, PB.orb, ...PB.rice, PB.nucleus, PB.thornHalo, PB.shot, ...PB.thorn, ...PB.shard[0], ...PB.shard[1]];
   PB.ok = all.every(Boolean);
   return PB.ok;
 }

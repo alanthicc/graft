@@ -18,6 +18,16 @@ def paste(layer, comp):
     if comp == 'lighter':
         a = np.asarray(bg).astype(np.int32); b = np.asarray(layer).astype(np.int32)
         a[..., :3] = np.minimum(255, a[..., :3] + b[..., :3] * b[..., 3:4] // 255); bg = Image.fromarray(a.astype(np.uint8))
+    elif comp in ('saturation', 'color'):
+        a = np.asarray(bg).astype(np.float32); b = np.asarray(layer).astype(np.float32); al = b[..., 3:4] / 255
+        lum = (a[..., 0:1] * 0.3 + a[..., 1:2] * 0.59 + a[..., 2:3] * 0.11)
+        if comp == 'saturation': tgt = np.repeat(lum, 3, axis=2)
+        else:
+            bl = (b[..., 0:1] * 0.3 + b[..., 1:2] * 0.59 + b[..., 2:3] * 0.11); tgt = np.clip(b[..., :3] + (lum - bl), 0, 255)
+        a[..., :3] = a[..., :3] + (tgt - a[..., :3]) * al; bg = Image.fromarray(a.astype(np.uint8))
+    elif comp == 'multiply':
+        a = np.asarray(bg).astype(np.float32); b = np.asarray(layer).astype(np.float32); al = b[..., 3:4] / 255
+        a[..., :3] = a[..., :3] * (1 - al + al * b[..., :3] / 255); bg = Image.fromarray(a.astype(np.uint8))
     else: bg.alpha_composite(layer)
 for op in d['ops']:
     if op[0] == 'r':
@@ -36,6 +46,7 @@ for op in d['ops']:
         # map image pixel (u,v) -> local (x + u*w/iw, y + v*h/ih) -> device via m; need inverse for PIL
         sx, sy = w / im.width, h / im.height
         A = np.array([[m[0] * sx, m[2] * sy, m[0] * x + m[2] * y + m[4]], [m[1] * sx, m[3] * sy, m[1] * x + m[3] * y + m[5]], [0, 0, 1]])
+        if abs(np.linalg.det(A)) < 1e-9: continue
         inv = np.linalg.inv(A)
         L = im.transform((W, H), Image.AFFINE, tuple(inv[:2].flatten()), resample=Image.NEAREST)
         if ga < 1:

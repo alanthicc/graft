@@ -175,10 +175,15 @@ function startFirstGraft() {
         if (e.t2 <= 0) { e.t2 = 2.6; e.alt = (e.alt || 0) + 1; if (e.alt % 3 === 0) laser(e, { oy: 40, warn: 1, burn: 0.5 }); else rodFan(e.x, e.y + 20, aim(e.x, e.y), 5, 0.22, 2, 120, 160); }
       } else if (e.stage === 2) {
         e.x = 180 + Math.sin(e.t * 0.5) * 60; e.y = 150 + Math.sin(e.t * 0.9) * 14;
-        // dense, slow rings: food for your shell, which is the only thing that can hurt it now
-        if (e.shotT <= 0) { e.shotT = 1.0; e.alt = (e.alt || 0) + 1; if (e.alt % 2) ringX(e.x, e.y, 16, 70, e.t); else spinPoly(e.x, e.y, 6, 3, 72, e.t, 0.6); }
-        if (e.t2 <= 0) { e.t2 = 3.2; antibody(e.x - 30); antibody(e.x + 30); }
-        if (e.t3 <= 0) { e.t3 = 2.2; rod(e.x, e.y, aim(e.x, e.y), 4, 110, 170, thornsOn()); }
+        // long, slow seed lines that sweep down the lanes in order: food for your shell, the only thing that hurts it now
+        if (e.shotT <= 0) {
+          e.shotT = 0.55; e.lane = (e.lane || 0) + 1;
+          const k = e.lane % 8, li = k < 5 ? k : 8 - k, lx = 48 + li * 66;     // lanes 0..4..1, back and forth
+          rod(e.x, e.y + 20, Math.atan2(H + 40 - (e.y + 20), lx - e.x), 10, 58, 118);
+        }
+        if (e.t2 <= 0) { e.t2 = 8; e.abS = -(e.abS || 1); antibody(e.x + e.abS * 30); }
+        // after half a minute the shell wilts and any shot hurts it, like the Warden's nodes
+        if (e.t > 30 && e.needRelease) { e.needRelease = false; e.wilted = true; showToast('THE SHELL IS WILTING. ANY SHOT HURTS IT NOW', '#ffd79a'); }
       } else {
         e.x = 180 + Math.sin(e.t * 0.7) * 50; e.y = 160 + Math.sin(e.t * 1.4) * 12;
         if (onBeat(e)) {
@@ -193,7 +198,7 @@ function startFirstGraft() {
     },
     onZero(e) {
       if (e.stage === 1) {
-        e.stage = 2; e.hp = e.maxhp = 140; e.needRelease = true; e.t = 0; e.shotT = 1; e.t2 = 2.5; e.t3 = 2;
+        e.stage = 2; e.hp = e.maxhp = 90; e.needRelease = true; e.t = 0; e.shotT = 1; e.t2 = 4; e.t3 = 2; e.lane = 0;
         cancelBullets(); flash = Math.max(flash, 0.3); shake = Math.max(shake, 0.4);
         for (let i = 0; i < FG_PLATES; i++) spawn({ type: 'fgplate', part: true, parent: e, i, x: e.x, y: e.y, hp: 9999, invuln: true, score: 0, fireT: 1 + i * 0.4, boxes: [[0, 0, 9]],
           update(c, dt) {

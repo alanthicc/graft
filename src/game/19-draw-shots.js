@@ -32,6 +32,8 @@ function drawEBullets() {
     ctx.globalCompositeOperation = 'source-over';
     for (const b of eBullets) {
       if (b.thorn) { pixDraw(PB.thorn[dir16(b.vx, b.vy)], b.x, b.y); continue; }
+      if (b.look === 1) { pixDraw(PB.rice[dir16(b.vx, b.vy) & 7], b.x, b.y); continue; }
+      if (b.look === 2) { pixDraw(PB.orb, b.x, b.y); continue; }
       pixDraw(PB.seedBody, b.x, b.y);
       pixDraw(PB.nucleus, b.x + Math.sin(b.life * 7) * 0.8, b.y + Math.cos(b.life * 7) * 0.8);
     }
@@ -46,12 +48,22 @@ function drawEBullets() {
   for (const b of eBullets) if (b.thorn) { ctx.moveTo(b.x + b.r + 3, b.y); ctx.arc(b.x, b.y, b.r + 3, 0, TAU); }
   ctx.fill();
   ctx.globalCompositeOperation = 'source-over';
+  ctx.fillStyle = '#3a0a22'; ctx.beginPath();
+  for (const b of eBullets) if (!b.thorn && b.look !== 1) { const R = b.look === 2 ? b.r * 1.45 : b.r * 1.05; ctx.moveTo(b.x + R, b.y); ctx.arc(b.x, b.y, R, 0, TAU); }
+  ctx.fill();
+  for (const b of eBullets) if (!b.thorn && b.look === 1) {
+    ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(Math.atan2(b.vy, b.vx));
+    ctx.fillStyle = '#3a0a22'; ctx.beginPath(); ctx.ellipse(0, 0, 6.6, 3.2, 0, 0, TAU); ctx.fill();
+    ctx.fillStyle = '#e98ab4'; ctx.beginPath(); ctx.ellipse(0, 0, 5.6, 2.3, 0, 0, TAU); ctx.fill();
+    ctx.fillStyle = '#fff0f6'; ctx.beginPath(); ctx.ellipse(0.6, 0, 3.6, 0.9, 0, 0, TAU); ctx.fill();
+    ctx.restore();
+  }
   ctx.fillStyle = '#ffc6dd'; ctx.beginPath();
-  for (const b of eBullets) if (!b.thorn) { ctx.moveTo(b.x + b.r * 0.8, b.y); ctx.arc(b.x, b.y, b.r * 0.8, 0, TAU); }
+  for (const b of eBullets) if (!b.thorn && b.look !== 1) { const R = b.look === 2 ? b.r * 1.25 : b.r * 0.8; ctx.moveTo(b.x + R, b.y); ctx.arc(b.x, b.y, R, 0, TAU); }
   ctx.fill();
   ctx.strokeStyle = 'rgba(255,240,248,0.85)'; ctx.lineWidth = 0.8; ctx.stroke();
   ctx.fillStyle = '#b8336e'; ctx.beginPath();
-  for (const b of eBullets) if (!b.thorn) { const ox = b.x + Math.sin(b.life * 7) * 0.8, oy = b.y + Math.cos(b.life * 7) * 0.8; ctx.moveTo(ox + b.r * 0.32, oy); ctx.arc(ox, oy, b.r * 0.32, 0, TAU); }
+  for (const b of eBullets) if (!b.thorn && !b.look) { const ox = b.x + Math.sin(b.life * 7) * 0.8, oy = b.y + Math.cos(b.life * 7) * 0.8; ctx.moveTo(ox + b.r * 0.32, oy); ctx.arc(ox, oy, b.r * 0.32, 0, TAU); }
   ctx.fill();
   for (const b of eBullets) {
     if (!b.thorn) continue;

@@ -52,135 +52,204 @@ function drawOrbit() {
   }
   speedLines(a => 'rgba(220,230,255,' + a.toFixed(3) + ')');
 }
-// Stage 3: the corona
+// Stage 3: the dying star. You fly low over the face of a red giant that is burning out. Its surface boils in soft
+// granules, dark sunspots drift past with the hive's machinery sunk into their cores, dark filaments and the hive's
+// veins run between them, and cold grey scabs show where the star has already died. Loops of plasma rise from the
+// spots and fall back. Everything is kept to dim, dull midtones so the bullets are the brightest thing on screen.
 function drawCoronaBg() {
-  ctx.fillStyle = '#1a0402'; ctx.fillRect(-20, -20, W + 40, H + 40);
-  // the crust covers the whole screen, so it goes down first and the heat and flares go over it
-  drawCrust();
-  // the surface boils: a slow throb of light and a heat wash from below
+  ctx.fillStyle = '#2e1009'; ctx.fillRect(-20, -20, W + 40, H + 40);
+  const off = drawCrust();
+  // the star is unstable: a slow, uneven swell and fade of its light, and a little more heat from below
+  const swell = 0.5 + 0.5 * Math.sin(t * 0.37) * Math.sin(t * 0.23 + 1);
   ctx.globalCompositeOperation = 'lighter';
-  ctx.globalAlpha = 0.1 + 0.06 * Math.sin(t * 0.9); ctx.fillStyle = '#ff7a20'; ctx.fillRect(-20, -20, W + 40, H + 40);
-  const g = ctx.createLinearGradient(0, H, 0, H * 0.4); g.addColorStop(0, 'rgba(255,120,40,0.25)'); g.addColorStop(1, 'rgba(255,120,40,0)');
+  ctx.globalAlpha = 0.03 + 0.05 * swell; ctx.fillStyle = '#c0501c'; ctx.fillRect(-20, -20, W + 40, H + 40);
+  const g = ctx.createLinearGradient(0, H, 0, H * 0.5); g.addColorStop(0, 'rgba(200,90,30,0.12)'); g.addColorStop(1, 'rgba(200,90,30,0)');
   ctx.globalAlpha = 1; ctx.fillStyle = g; ctx.fillRect(-20, -20, W + 40, H + 40);
   ctx.globalCompositeOperation = 'source-over';
-  // dim it so bullets read
-  ctx.fillStyle = 'rgba(20,4,2,0.38)'; ctx.fillRect(-20, -20, W + 40, H + 40);
-  // prominences: loops of fire rising off the surface and falling back
-  for (let i = 0; i < 2; i++) {
-    const per = 7 + i * 3, ph = ((t + i * 4) / per) % 1, slot = Math.floor((t + i * 4) / per);
-    const cx = 60 + hash(slot * 13 + i) * 240, cy = ((hash(slot * 7 + i) * H * 0.8 + scroll * 0.07) % H), r = 26 + 22 * Math.sin(ph * Math.PI);
-    ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.45 * Math.sin(ph * Math.PI); ctx.fillStyle = '#ffb347';
-    if (PIX) pxArc(cx, cy, r, Math.PI, TAU, 1.5);
-    ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+  if (off !== null) drawStarLoops(off);
+  // now and then the star shudders as it collapses: a dark ring rolls out across the surface and fades
+  const sh = (t % 23) / 23, shN = Math.floor(t / 23);
+  if (PIX && sh < 0.6) {
+    const sx = 60 + hash(shN * 5.1) * 240, sy = 120 + hash(shN * 3.7) * 300, rr = 30 + sh * 700;
+    ctx.fillStyle = '#1a0806';
+    for (let j = 0; j < 2; j++) { ctx.globalAlpha = (0.16 - j * 0.07) * (1 - sh / 0.6); pxRing(sx, sy, rr - j * 6, 4); }
+    ctx.globalAlpha = 1;
   }
-  if (skyMood > 0.02) { ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = 'rgba(80,10,0,' + (0.3 * skyMood).toFixed(3) + ')'; ctx.fillRect(-20, -20, W + 40, H + 40); ctx.globalCompositeOperation = 'source-over'; }
-  speedLines(a => 'rgba(255,200,150,' + a.toFixed(3) + ')');
+  // embers shed by the dying surface, drifting up past you
+  ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = '#d07a3a';
+  for (let i = 0; i < 14; i++) {
+    const k = 0.5 + hash(i * 4.1) * 0.8, y = H + 20 - ((hash(i * 2.3) * (H + 40) + t * 26 * k + scroll * 0.05) % (H + 40)), x = hash(i * 7.7) * W + Math.sin(t * 0.8 + i) * 8;
+    ctx.globalAlpha = 0.18 + 0.2 * k; if (PIX) pxDisc(x, y, 0.6 + 0.5 * k); else ctx.fillRect(x, y, 1.5, 1.5);
+  }
+  ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+  if (skyMood > 0.02) { ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = 'rgba(70,14,0,' + (0.25 * skyMood).toFixed(3) + ')'; ctx.fillRect(-20, -20, W + 40, H + 40); ctx.globalCompositeOperation = 'source-over'; }
+  speedLines(a => 'rgba(255,190,140,' + a.toFixed(3) + ')');
 }
-// the dying star's crust: cracked plates over glowing magma, with the hive's work threaded all through it: steel
-// pipes and buried machines, and fleshy tubes with swollen sacs that pulse. It is baked once into a tile that repeats
-// every CRUST.per units and scrolls slower than the field, and only the glows are drawn live.
-const CRUST = { im: null, per: 360, sacs: [], vents: [] };
-const CRUST_PAL = ['#2a0805', '#3a1008', '#4e1a0e', '#260805', '#b83a14', '#ff8a2a', '#ffd070', '#141418', '#4c525e', '#9aa2b2', '#6a7080',
-  '#2a0408', '#7a1424', '#c03a50', '#e0607a', '#5a0c18', '#3a3e48', '#ffb347'];
+// The surface is baked once into a tile that repeats every CRUST.per units and scrolls slower than the field.
+// Only the plasma loops, the machine lights and a few boiling granules are drawn live.
+const CRUST = { im: null, per: 640, spots: [], lights: [], hot: [] };
+const CRUST_PAL = [
+  '#2e1009', '#3e170c', '#4c1d0e', '#5c2411', '#6e2c15', '#82381b', '#9a4a24',   // the surface, lanes to hot granules
+  '#0e0605', '#1a0a07', '#2a0f08', '#46190c',                                    // sunspot umbra and penumbra
+  '#1c1918', '#2a2523', '#3a3330', '#4a403a',                                    // dead crust, cold and grey
+  '#121216', '#2a2c33', '#454953',                                               // the hive's steel
+  '#240806', '#3c100a', '#5a1c10',                                               // veins
+  '#b0702a'];                                                                    // a dim machine light
 function crustBake() {
   if (CRUST.im !== null) return CRUST.im;
   CRUST.im = false;
   if (!PIX) return false;
-  const per = CRUST.per, wu = W + 40, rnd = mulberry(7319), R = (a, b) => a + (b - a) * rnd();
-  const sacs = [], vents = [];
+  const per = CRUST.per, wu = W + 40, rnd = mulberry(4417), R = (a, b) => a + (b - a) * rnd();
+  const spots = [], lights = [], hot = [];
+  // the big sunspot with the hive's engine in it, a smaller one with a little satellite, and two dead scabs
+  const big = { x: R(130, 270), y: R(150, 210), r: R(30, 34), eng: true };
+  const small = { x: big.x < 200 ? R(260, 320) : R(80, 140), y: R(430, 480), r: R(17, 21) };
+  const sat = { x: small.x + (small.x < 200 ? 34 : -34), y: small.y + R(18, 28), r: R(6, 8) };
+  spots.push(big, small, sat);
+  const scabs = [{ x: big.x < 200 ? R(300, 360) : R(40, 100), y: R(60, 100), r: R(58, 70) }, { x: small.x < 200 ? R(260, 330) : R(60, 130), y: R(570, 610), r: R(44, 54) }];
+  const blob = (cx, cy, r, n, ph) => Array.from({ length: n }, (_, i) => { const a = i / n * TAU, rr = r * (1 + 0.22 * Math.sin(3 * a + ph) + 0.12 * Math.sin(7 * a + ph * 2) + R(-0.05, 0.05)); return [cx + Math.cos(a) * rr, cy + Math.sin(a) * rr * 0.86]; });
+  const scabPts = scabs.map(s => blob(s.x, s.y, s.r, 28, R(0, TAU)));
   const paint = (g) => {
     g.translate(-wu / 2, -per / 2);
-    // each thing is drawn at y, y - per and y + per so the tile wraps without a seam
     const wrap = (fn) => { for (const o of [-per, 0, per]) { g.save(); g.translate(0, o); fn(); g.restore(); } };
     const poly = (pts, c) => { g.fillStyle = c; g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath(); g.fill(); };
-    g.fillStyle = '#b83a14'; g.fillRect(0, 0, wu, per);
-    // crust plates: jittered hexes a little smaller than their spacing, so magma shows in the cracks
-    const plates = [];
-    for (let row = 0; row < per / 36; row++) for (let col = -1; col < wu / 42 + 1; col++) {
-      const cx = col * 42 + (row % 2) * 21 + R(-5, 5), cy = row * 36 + R(-4, 4), r = R(18, 22), a0 = R(0, 1);
-      plates.push(Array.from({ length: 6 }, (_, i) => { const a = a0 + i * Math.PI / 3, rr = r * R(0.85, 1.05); return [cx + Math.cos(a) * rr, cy + Math.sin(a) * rr]; }));
-    }
+    const soft = (x, y, r, c, a) => { const rg = g.createRadialGradient(x, y, 0, x, y, r); rg.addColorStop(0, 'rgba(' + c + ',' + a + ')'); rg.addColorStop(1, 'rgba(' + c + ',0)'); g.fillStyle = rg; g.fillRect(x - r, y - r, r * 2, r * 2); };
+    const line = (pts, w, c) => { g.strokeStyle = c; g.lineWidth = w; g.lineJoin = 'round'; g.lineCap = 'round'; g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.stroke(); };
+    g.fillStyle = '#3e170c'; g.fillRect(0, 0, wu, per);
+    // granulation: soft, overlapping cells of rising heat, faint dark lanes where they part, and broad swirls of
+    // brighter and darker surface over it all so it never reads as a grid
+    const gran = [];
+    for (let row = 0; row < per / 15; row++) for (let col = -1; col < wu / 17 + 1; col++) gran.push([col * 17 + (row % 2) * 8.5 + R(-5, 5), row * 15 + R(-4, 4), R(9, 14), R(0, 1)]);
+    const broad = (x, y) => 0.5 + 0.3 * Math.sin(x / 71 + 1.3) * Math.sin(y / 97) + 0.2 * Math.sin((x * 0.6 + y) / 43);
     wrap(() => {
-      for (const P of plates) {
-        poly(P, '#3a1008');
-        const c = P.reduce((m, p) => [m[0] + p[0] / 6, m[1] + p[1] / 6], [0, 0]);
-        poly([P[3], P[4], P[5], c], '#4e1a0e');
-        poly([P[0], P[1], P[2], c], '#260805');
+      for (const [x, y, r, v] of gran) {
+        const b = broad(x, y) * 0.7 + v * 0.3;
+        soft(x, y, r, b > 0.64 ? '118,48,23' : b > 0.42 ? '100,40,19' : '84,33,16', 0.75);
+      }
+      for (let i = 0; i < 7; i++) soft(R(0, wu), R(0, per), R(60, 110), '128,54,26', 0.32);
+      for (let i = 0; i < 10; i++) soft(R(0, wu), R(0, per), R(50, 100), '34,12,7', 0.5);
+    });
+    // a few hot granules, kept for the live boil
+    for (let i = 0; i < 10; i++) { const [x, y] = gran[Math.floor(R(0, gran.length))]; hot.push([x, y]); }
+    // dead scabs: where the star has already cooled, grey crust with dull ember cracks and a dark rim
+    wrap(() => {
+      scabs.forEach((s, j) => {
+        const P = scabPts[j];
+        poly(P.map(([x, y]) => [s.x + (x - s.x) * 1.12, s.y + (y - s.y) * 1.12]), '#3c100a');
+        poly(P, '#1c1918');
+        poly(P.map(([x, y]) => [s.x + (x - s.x) * 0.86, s.y + (y - s.y) * 0.86]), '#2a2523');
+        for (let i = 0; i < 7; i++) soft(s.x + R(-0.5, 0.5) * s.r, s.y + R(-0.4, 0.4) * s.r, R(8, 18), '50,44,41', 0.8);
+        // cracks wander out from near the middle and die before the rim
+        for (let i = 0; i < 8; i++) {
+          let x = s.x + R(-8, 8), y = s.y + R(-6, 6), a = R(0, TAU); const pts = [[x, y]];
+          for (let k = 0; k < 6; k++) { a += R(-0.7, 0.7); x += Math.cos(a) * s.r * 0.13; y += Math.sin(a) * s.r * 0.11; pts.push([x, y]); }
+          line(pts, 1.2, '#5c2411'); line(pts.slice(0, 3), 0.8, '#6e2c15');
+        }
+      });
+    });
+    // filaments and the hive's veins: dark ribbons from spot to spot, carrying what it draws out of the star
+    const path = (a, b, bend, n) => { const pts = []; for (let i = 0; i <= n; i++) { const u = i / n, s = Math.sin(u * Math.PI); pts.push([a.x + (b.x - a.x) * u + bend * s + 6 * Math.sin(u * 9 + bend), a.y + (b.y - a.y) * u + 0.3 * bend * s]); } return pts; };
+    const next = { x: big.x, y: big.y + per };
+    const fils = [path(big, small, R(-60, 60), 40), path(small, next, R(-60, 60), 40), path(sat, { x: sat.x < 200 ? -30 : wu + 30, y: sat.y + R(60, 120) }, R(-30, 30), 24)];
+    const strays = [path({ x: big.x, y: big.y }, { x: big.x < 200 ? wu + 20 : -20, y: big.y - R(40, 90) }, R(-40, 40), 30)];
+    wrap(() => {
+      for (const F of fils) {
+        line(F, 7, 'rgba(36,8,6,0.55)'); line(F, 4.2, '#240806'); line(F, 2.4, '#3c100a');
+        line(F.map(([x, y]) => [x - 1, y - 1]), 0.8, '#5a1c10');
+        // capillaries branching off into the surface
+        for (let i = 4; i < F.length - 4; i += 5) { const [x, y] = F[i], d = i % 10 ? 1 : -1; line([[x, y], [x + d * 8, y + 3], [x + d * 15, y + 10]], 0.9, '#3c100a'); }
+      }
+      for (const F of strays) { line(F, 5, 'rgba(36,8,6,0.5)'); line(F, 2.6, '#240806'); }
+      // the hive's pipes run alongside the first veins, dark steel with faint banding
+      for (const F of fils.slice(0, 2)) {
+        const P = F.map(([x, y]) => [x + 9, y + 2]);
+        line(P, 5, '#121216'); line(P, 3, '#2a2c33'); line(P.map(([x, y]) => [x - 0.8, y - 0.8]), 0.8, '#454953');
+        for (let i = 3; i < P.length; i += 6) { const [x, y] = P[i]; g.fillStyle = '#121216'; g.fillRect(x - 3.5, y - 1.2, 7, 2.4); }
       }
     });
-    // bright seams of magma along a few of the cracks
-    g.strokeStyle = '#ff8a2a'; g.lineWidth = 1;
-    wrap(() => { for (let i = 0; i < 26; i++) { const P = plates[Math.floor(R(0, plates.length))], k = Math.floor(R(0, 6)); g.beginPath(); g.moveTo(P[k][0], P[k][1]); g.lineTo(P[(k + 1) % 6][0], P[(k + 1) % 6][1]); g.stroke(); } });
-    // fleshy tubes winding down through the crust, swelling and thinning, with sacs along them
-    const tube = (x0, A, k, ph, w0) => {
-      const pts = []; for (let y = -10; y <= per + 10; y += 3) pts.push([x0 + A * Math.sin(TAU * k * y / per + ph), y, w0 * (0.75 + 0.35 * Math.sin(TAU * 3 * y / per + ph * 2))]);
-      return pts;
-    };
-    const tubes = [tube(R(40, 90), R(18, 30), 1, R(0, TAU), 7), tube(R(250, 320), R(16, 26), 2, R(0, TAU), 6), tube(R(150, 210), R(30, 46), 1, R(0, TAU), 4.5)];
-    const strokeTube = (pts, wAdd, c) => { g.fillStyle = c; for (const [x, y, w] of pts) { g.beginPath(); g.ellipse(x, y, Math.max(0.5, w + wAdd), Math.max(0.5, w + wAdd) * 0.9, 0, 0, TAU); g.fill(); } };
+    // faculae: wisps of brighter surface around the spots
+    wrap(() => { for (const s of spots) for (let i = 0; i < 6; i++) { const a = R(0, TAU), d = s.r * R(2.1, 2.8); soft(s.x + Math.cos(a) * d, s.y + Math.sin(a) * d * 0.86, R(4, 7), '154,74,36', 0.7); } });
+    // sunspots: a fringe of dark and light filaments raying out round a black core
     wrap(() => {
-      for (const T of tubes) {
-        // thin veins branching off into the crust
-        g.strokeStyle = '#5a0c18'; g.lineWidth = 1;
-        for (let i = 6; i < T.length - 6; i += 9) { const [x, y] = T[i], d = (i % 18 ? 1 : -1); g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + d * 14, y + 4, x + d * 24, y + 14); g.stroke(); }
-        strokeTube(T, 1.4, '#2a0408'); strokeTube(T, 0, '#7a1424');
-        g.fillStyle = '#c03a50'; for (const [x, y, w] of T) g.fillRect(x - w * 0.55, y - 0.6, Math.max(0.6, w * 0.3), 1.2);
+      for (const s of spots) {
+        const pr = s.r * 1.85;
+        g.fillStyle = '#2a0f08'; g.beginPath(); g.ellipse(s.x, s.y, pr, pr * 0.86, 0, 0, TAU); g.fill();
+        const nf = Math.round(s.r * 2.6);
+        for (let i = 0; i < nf; i++) {
+          const a = i / nf * TAU + R(-0.03, 0.03), r1 = pr * R(0.86, 1.02), c = Math.cos(a), sn = Math.sin(a) * 0.86;
+          line([[s.x + c * s.r * 0.95, s.y + sn * s.r * 0.95], [s.x + c * r1, s.y + sn * r1]], i % 2 ? 1.1 : 0.9, i % 2 ? '#46190c' : '#1a0a07');
+        }
+        g.fillStyle = '#1a0a07'; g.beginPath(); g.ellipse(s.x, s.y, s.r, s.r * 0.86, 0, 0, TAU); g.fill();
+        g.fillStyle = '#0e0605'; g.beginPath(); g.ellipse(s.x + 1, s.y + 1, s.r * 0.74, s.r * 0.64, 0, 0, TAU); g.fill();
+        if (s.eng) {
+          // a light bridge across the core, and the hive's engine sunk into the dark: steel rings, struts and a hub
+          g.save(); g.translate(s.x, s.y); g.rotate(0.5);
+          g.fillStyle = '#2a0f08'; g.fillRect(-s.r, -1.6, s.r * 2, 3.2); g.fillStyle = '#46190c'; g.fillRect(-s.r * 0.9, -0.6, s.r * 1.8, 1.2);
+          g.restore();
+          const er = s.r * 0.55;
+          g.strokeStyle = '#121216'; g.lineWidth = 4; g.beginPath(); g.ellipse(s.x, s.y, er, er * 0.86, 0, 0, TAU); g.stroke();
+          g.strokeStyle = '#2a2c33'; g.lineWidth = 2; g.beginPath(); g.ellipse(s.x, s.y, er, er * 0.86, 0, 0, TAU); g.stroke();
+          for (let k = 0; k < 8; k++) { const a = k / 8 * TAU + 0.2; line([[s.x + Math.cos(a) * er * 0.35, s.y + Math.sin(a) * er * 0.3], [s.x + Math.cos(a) * er, s.y + Math.sin(a) * er * 0.86]], 1.4, '#2a2c33'); }
+          g.fillStyle = '#121216'; g.beginPath(); g.arc(s.x, s.y, er * 0.4, 0, TAU); g.fill();
+          g.fillStyle = '#454953'; g.beginPath(); g.arc(s.x - 0.6, s.y - 0.6, er * 0.28, 0, TAU); g.fill();
+          for (let k = 0; k < 4; k++) { const a = k / 4 * TAU + 0.6, lx = s.x + Math.cos(a) * er, ly = s.y + Math.sin(a) * er * 0.86; g.fillStyle = '#b0702a'; g.fillRect(lx - 0.8, ly - 0.8, 1.6, 1.6); lights.push([lx, ly, k]); }
+        }
       }
     });
-    for (const T of tubes) for (let i = 0; i < 3; i++) { const [x, y, w] = T[Math.floor(R(4, T.length - 4))]; sacs.push([x, y, w + R(4, 7)]); }
-    wrap(() => {
-      for (const [x, y, r] of sacs) {
-        g.fillStyle = '#2a0408'; g.beginPath(); g.ellipse(x, y, r + 1.2, r * 0.85 + 1.2, 0, 0, TAU); g.fill();
-        g.fillStyle = '#7a1424'; g.beginPath(); g.ellipse(x, y, r, r * 0.85, 0, 0, TAU); g.fill();
-        g.fillStyle = '#c03a50'; g.beginPath(); g.ellipse(x - r * 0.25, y - r * 0.25, r * 0.55, r * 0.4, 0, 0, TAU); g.fill();
-        g.fillStyle = '#e0607a'; g.beginPath(); g.ellipse(x - r * 0.4, y - r * 0.4, r * 0.2, r * 0.15, 0, 0, TAU); g.fill();
-      }
-    });
-    // steel pipes: two long runs top to bottom, flanged every so often, crossing the tubes
-    const pipe = (x0, A, ph) => { const pts = []; for (let y = -10; y <= per + 10; y += 4) pts.push([x0 + A * Math.sin(TAU * y / per + ph), y]); return pts; };
-    const pipes = [pipe(R(110, 140), R(10, 20), R(0, TAU)), pipe(R(215, 245), R(10, 20), R(0, TAU))];
-    const line = (pts, w, c, dx) => { g.strokeStyle = c; g.lineWidth = w; g.lineJoin = 'round'; g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x + (dx || 0), y) : g.moveTo(x + (dx || 0), y))); g.stroke(); };
-    wrap(() => {
-      for (const P of pipes) {
-        line(P, 9, '#141418'); line(P, 7, '#4c525e'); line(P, 1.6, '#9aa2b2', -2); line(P, 1.2, '#3a3e48', 2.2);
-        for (let i = 4; i < P.length; i += 8) { const [x, y] = P[i]; g.fillStyle = '#141418'; g.fillRect(x - 6.5, y - 2.2, 13, 4.4); g.fillStyle = '#6a7080'; g.fillRect(x - 5.5, y - 1.5, 11, 3); g.fillStyle = '#9aa2b2'; g.fillRect(x - 5.5, y - 1.5, 11, 0.8); }
-      }
-    });
-    // buried machines: steel housings with glowing vents, and a half-sunk gear
-    const machines = [[R(20, 60), R(40, 100)], [R(290, 350), R(170, 230)], [R(160, 220), R(280, 330)]];
-    wrap(() => {
-      for (const [mx, my] of machines) {
-        g.fillStyle = '#141418'; g.fillRect(mx - 17, my - 11, 34, 22);
-        g.fillStyle = '#3a3e48'; g.fillRect(mx - 16, my - 10, 32, 20);
-        g.fillStyle = '#4c525e'; g.fillRect(mx - 16, my - 10, 32, 3);
-        for (let k = 0; k < 4; k++) { g.fillStyle = '#141418'; g.fillRect(mx - 12 + k * 7, my - 3, 4, 10); g.fillStyle = '#ffb347'; g.fillRect(mx - 11.5 + k * 7, my - 2, 3, 8); }
-        g.fillStyle = '#9aa2b2'; g.fillRect(mx - 15, my - 9, 1, 1); g.fillRect(mx + 14, my - 9, 1, 1);
-      }
-      const gx = R(80, 120), gy = R(200, 250);
-      g.fillStyle = '#141418'; g.beginPath(); g.arc(gx, gy, 19, 0, TAU); g.fill();
-      for (let k = 0; k < 10; k++) { const a = k / 10 * TAU; g.save(); g.translate(gx + Math.cos(a) * 18, gy + Math.sin(a) * 18); g.rotate(a); g.fillStyle = '#4c525e'; g.fillRect(-2.5, -3, 5, 6); g.restore(); }
-      g.fillStyle = '#4c525e'; g.beginPath(); g.arc(gx, gy, 16, 0, TAU); g.fill();
-      g.fillStyle = '#3a1008'; g.beginPath(); g.arc(gx, gy, 9, 0, TAU); g.fill();
-      g.fillStyle = '#6a7080'; g.beginPath(); g.arc(gx, gy, 4, 0, TAU); g.fill();
-    });
-    for (const [mx, my] of machines) vents.push([mx, my + 2]);
   };
-  CRUST.im = pixBake(wu, per, paint, CRUST_PAL, [0, 0.5]) || false;
-  CRUST.sacs = sacs; CRUST.vents = vents;
+  CRUST.im = pixBake(wu, per, paint, CRUST_PAL, [0, 0.5], 18) || false;
+  CRUST.spots = spots; CRUST.lights = lights; CRUST.hot = hot;
   return CRUST.im;
 }
+// draws the surface and its live lights; gives back the tile's scroll offset, or null when there is no tile
 function drawCrust() {
-  const im = crustBake(); if (!im) return;
+  const im = crustBake(); if (!im) return null;
   const per = CRUST.per, off = (scroll * 0.16) % per;
-  for (let k = -1; k <= 1; k++) ctx.drawImage(im, -20, Math.round((off + k * per) * PXS) / PXS, im.width / PXS, im.height / PXS);
-  // live glows: the sacs swell and brighten in turn, the vents and cracks flicker with heat
+  for (let k = -1; k <= 1; k++) { const y = off + k * per; if (y > H || y + per < 0) continue; ctx.drawImage(im, -20, Math.round(y * PXS) / PXS, im.width / PXS, im.height / PXS); }
   ctx.globalCompositeOperation = 'lighter';
-  CRUST.sacs.forEach(([x, y, r], i) => {
-    const p = 0.5 + 0.5 * Math.sin(t * 2.4 + i * 1.7);
-    for (let k = -1; k <= 1; k++) { const yy = y + off + k * per; if (yy < -30 || yy > H + 30) continue; ctx.globalAlpha = 0.12 + 0.2 * p; glowDot(x - 20, yy, Math.round(r * (1.4 + 0.3 * p)), 'rgba(255,80,120,0.6)'); }
+  // the surface boils: a few granules well up and sink again
+  CRUST.hot.forEach(([x, y], i) => {
+    const p = Math.max(0, Math.sin(t * 0.7 + i * 2.3));
+    for (let k = -1; k <= 1; k++) { const yy = y + off + k * per; if (yy < -20 || yy > H + 20) continue; ctx.globalAlpha = 0.14 * p; glowDot(x - 20, yy, 10, 'rgba(200,100,40,0.6)'); }
   });
-  CRUST.vents.forEach(([x, y], i) => {
-    for (let k = -1; k <= 1; k++) { const yy = y + off + k * per; if (yy < -30 || yy > H + 30) continue; ctx.globalAlpha = 0.2 + 0.15 * Math.sin(t * 9 + i * 3); glowDot(x - 20, yy, 22, 'rgba(255,170,60,0.5)'); }
+  // the engine's lights blink round in turn
+  CRUST.lights.forEach(([x, y, n]) => {
+    const on = Math.floor(t * 2) % 4 === n ? 1 : 0.35;
+    for (let k = -1; k <= 1; k++) { const yy = y + off + k * per; if (yy < -20 || yy > H + 20) continue; ctx.globalAlpha = 0.3 * on; glowDot(x - 20, yy, 5, 'rgba(230,150,60,0.6)'); }
+  });
+  ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+  return off;
+}
+// a wide ring of square pixels laid edge to edge, only where it crosses the screen (cheap even when huge)
+function pxRing(x, y, r, w) {
+  const [cx, cy, s] = devPt(x, y), R = r * s, ww = Math.max(1, Math.round(w * s)), n = Math.max(8, Math.ceil(TAU * R / ww)), cw = cvs.width, ch = cvs.height;
+  ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
+  for (let i = 0; i < n; i++) { const a = i * TAU / n, px = Math.round(cx + Math.cos(a) * R - ww / 2), py = Math.round(cy + Math.sin(a) * R - ww / 2); if (px < -ww || py < -ww || px > cw || py > ch) continue; ctx.fillRect(px, py, ww, ww); }
+  ctx.restore();
+}
+// loops of plasma rise from each sunspot, arc over it and drain back, a few strands thick, with beads sliding down
+function drawStarLoops(off) {
+  if (!PIX) return;
+  const per = CRUST.per;
+  ctx.globalCompositeOperation = 'lighter';
+  CRUST.spots.forEach((s, i) => {
+    if (s.r < 10) return;
+    const life = 9 + i * 2.5, ph = ((t + i * 3.7) / life) % 1, rise = Math.sin(ph * Math.PI), cyc = Math.floor((t + i * 3.7) / life);
+    if (rise < 0.04) return;
+    for (let k = -1; k <= 1; k++) {
+      const cy = s.y + off + k * per; if (cy < -120 || cy > H + 120) continue;
+      const cx = s.x - 20, R0 = s.r * (1.7 + 0.5 * rise), tilt = (hash(cyc * 3 + i) - 0.5) * 0.8;
+      for (let j = 0; j < 3; j++) {
+        ctx.globalAlpha = (0.16 - j * 0.04) * rise; ctx.fillStyle = j ? '#a8481c' : '#d0702c';
+        pxArc(cx, cy + j * 3, R0 + j * 4, Math.PI + tilt, TAU + tilt, 1.2);
+      }
+      // beads of plasma sliding down the loop's legs
+      ctx.fillStyle = '#e08a40';
+      for (let b = 0; b < 4; b++) {
+        const u = (t * 0.18 + b / 4 + i * 0.3) % 1, side = b % 2 ? 1 : -1, a = Math.PI * 1.5 + side * u * Math.PI / 2 + tilt;
+        ctx.globalAlpha = 0.35 * rise * (1 - u * 0.6); pxDisc(cx + Math.cos(a) * R0, cy + Math.sin(a) * R0, 0.9);
+      }
+    }
   });
   ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
 }
@@ -208,6 +277,16 @@ function drawHeartBg() {
 }
 function drawDeepBackground() {
   if (stageN === 2) drawOrbit(); else if (stageN === 3) drawCoronaBg(); else if (stageN === 5) drawRootBg(); else drawHeartBg();
+  const c = CALM[stageN]; if (c) calmBg(c[0], c[1], c[2]);
+}
+// Backgrounds stay quiet so bullets own the screen: after a stage's backdrop is drawn, take some colour out of it
+// and pull its darks and brights a little toward a dim midtone. [saturation taken, midtone, how far toward it]
+const CALM = { 1: [0.25, '#34303c', 0.08], 2: [0.42, '#2a2a34', 0.1], 3: [0.28, '#2c2420', 0.06], 4: [0.55, '#2e2224', 0.12], 5: [0.42, '#2a2832', 0.1] };
+function calmBg(sat, mid, k) {
+  ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
+  if (sat > 0) { ctx.globalCompositeOperation = 'saturation'; ctx.globalAlpha = sat; ctx.fillStyle = '#808080'; ctx.fillRect(0, 0, cvs.width, cvs.height); }
+  if (k > 0) { ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = k; ctx.fillStyle = mid; ctx.fillRect(0, 0, cvs.width, cvs.height); }
+  ctx.restore();
 }
 // Stage 5: the root. A void where the hive grows thought as crystal: a faint triangular lattice streams past
 // below you, and far behind it a great figure of light turns slowly, circles and stars nested in each other.

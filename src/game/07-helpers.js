@@ -7,10 +7,13 @@ function showBanner(text, sub, color, dur) { voiceFor(text); banner = { text, su
 function showToast(text, color) { voiceFor(text); toast = { text, t: 0, color: color || '#ffd79a' }; }
 function later(s, fn) { delayed.push({ t: s, fn }); }
 function spawn(e) { if (e.boxes) { const k = ENEMY_S * (e.boss || e.bigPart ? BOSS_S : 1); e.boxes = e.boxes.map(b => [b[0] * k, b[1] * k, b[2] * k]); } e.t = e.t || 0; e.flashT = 0; e.dead = false; e.gone = false; e.maxhp = e.maxhp || e.hp; enemies.push(e); return e; }
+// a seed's look follows its pattern: fast shots are drawn-out grains, slow ones big pods, the rest round cells
+function seedLook(spd) { return spd >= 150 ? 1 : spd <= 76 ? 2 : 0; }
 function eshot(x, y, a, spd, thorn, r) {
+  const look = thorn ? 0 : seedLook(spd);
   spd *= MODE.bspd * heatSpd();
   if (Math.random() < 0.25) parts.push({ x, y, vx: 0, vy: 0, life: 0.12, max: 0.12, size: thorn ? 7 : 5, kind: 'muzzle', color: thorn ? '#ff5d6c' : '#ff9cc8' });
-  eBullets.push({ x, y, vx: Math.cos(a) * spd, vy: Math.sin(a) * spd, r: r || (thorn ? 3.2 : 4), thorn: !!thorn, life: 12, grazed: false, scored: false });
+  eBullets.push({ x, y, vx: Math.cos(a) * spd, vy: Math.sin(a) * spd, r: r || (thorn ? 3.2 : 4), thorn: !!thorn, look, life: 12, grazed: false, scored: false });
   if (thorn) sfx.thorn();
 }
 // draw fn() scaled about (x, y)

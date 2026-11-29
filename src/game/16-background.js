@@ -237,6 +237,7 @@ function drawBackground() {
     const sl = clamp((scrollV - 60) / 140, 0, 2.5);
     if (sl > 0.05) { ctx.fillStyle = 'rgba(200,230,255,' + qa(0.12 * Math.min(1.6, sl)).toFixed(3) + ')'; for (const r of RUSH) { const y = (r.y + scroll * r.k) % (H + 60) - 30; pxLine(r.x, y, r.x, y - 10 - 26 * sl * r.k, 0.5); } }
     ctx.globalCompositeOperation = 'source-over';
+    if (!skyGL() && !onTitle()) calmBg(...CALM[1]);
     if (launch) drawLaunch();
     return;
   }
@@ -254,6 +255,7 @@ function drawBackground() {
     ctx.strokeStyle = 'rgba(200,230,255,' + (0.09 * Math.min(1.6, sl)).toFixed(3) + ')'; ctx.stroke();
   }
   ctx.globalCompositeOperation = 'source-over';
+  if (!skyGL() && !onTitle()) calmBg(...CALM[1]);
   if (launch) drawLaunch();
 }
 

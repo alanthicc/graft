@@ -64,9 +64,12 @@ function updatePlayer(dt) {
   const weight = 1 - 0.08 * ringsStarted();
   const sp = 215 * (focusing ? 0.45 : 1) * weight;
   const tk = (focusing ? 0.5 : 1) * weight;
+  const bx0 = p.x;
   p.x += mx * sp * dt + clamp(touchDX * tk, -36, 36); p.y += my * sp * dt + clamp(touchDY * tk, -36, 36);
   touchDX = touchDY = 0;
   p.x = clamp(p.x, 10, W - 10); p.y = clamp(p.y, 90, H - 14);
+  // the ship rolls into a sideways slide and levels out when it stops
+  p.bank = (p.bank || 0) + (clamp((p.x - bx0) / Math.max(dt, 1e-3) / 190, -1, 1) - (p.bank || 0)) * Math.min(1, dt * 9);
   if (state === 'play' && p.fireCd <= 0) {
     p.fireCd = 0.07;
     const sp2 = focusing ? 3 : 6;

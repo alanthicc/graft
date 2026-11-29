@@ -233,6 +233,8 @@ function drawPaused() {
 // an enemy, pushed back by its knockback (by whole pixels in pixel mode), with its armour cracks on top
 function drawEnemy(e) {
   let kx = e.kbx || 0, ky = e.kby || 0;
+  // a struck enemy shudders for a few frames, a pixel side to side
+  if (e.jit > 0 && !RM) kx += (Math.floor(t * 60) % 2 ? 1 : -1) * (e.boss ? 0.5 : 1) / PXS * 2;
   if (PIX) { kx = Math.round(kx * PXS) / PXS; ky = Math.round(ky * PXS) / PXS; }
   FL = e.flashT > 0;
   if (kx || ky) { ctx.save(); ctx.translate(kx, ky); e.draw(e); FL = false; drawCracks(e); ctx.restore(); }

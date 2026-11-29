@@ -10,7 +10,7 @@ function turnBy(e, step) { e.vr = (e.vr ?? Math.PI / 2) + step; return e.vr; }
 function eshotX(x, y, a, spd, o, thorn) {
   eshot(x, y, a, spd, thorn);
   const b = eBullets[eBullets.length - 1];
-  if (b && o) { Object.assign(b, o); b.mv = true; b.ang = a; b.age = o.age || 0; }
+  if (b && o) { Object.assign(b, o); b.mv = true; b.ang = a; b.age = o.age || 0; if (o.stop && !thorn) b.look = 2; }
   return b;
 }
 function bulletMove(b, dt) {

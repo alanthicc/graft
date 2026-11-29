@@ -36,15 +36,25 @@ function pointBlank(e) {
 }
 
 // every hit kicks the enemy back a little and throws sparks; armour throws chips
+// (v31: a harder shove, a few frames of shudder, and sparks that spray back toward the gun)
 function hitKick(e, kx, ky, x, y) {
-  const m = e.boss ? 0.25 : e.part ? 0.4 : e.big ? 0.5 : e.armor ? 0.45 : 1;
-  e.kbx = clamp((e.kbx || 0) + kx * m, -6, 6); e.kby = clamp((e.kby || 0) + ky * m, -6, 6);
-  parts.push({ x, y, vx: 0, vy: 0, life: 0.06, max: 0.06, size: e.armor ? 3 : 4, kind: 'muzzle', color: '#ffffff' });
+  const m = e.boss ? 0.3 : e.part ? 0.45 : e.big ? 0.6 : e.armor ? 0.5 : 1.5;
+  e.kbx = clamp((e.kbx || 0) + kx * m, -7, 7); e.kby = clamp((e.kby || 0) + ky * m, -7, 7);
+  e.jit = 0.07;
+  parts.push({ x, y, vx: 0, vy: 0, life: 0.06, max: 0.06, size: e.armor ? 3 : 4.5, kind: 'muzzle', color: '#ffffff' });
+  if (parts.length < 900 && Math.random() < 0.6) { const a = Math.PI / 2 + rand(-0.9, 0.9), v = rand(90, 170); parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: rand(0.12, 0.24), max: 0.24, size: rand(1.2, 2), kind: 'spark', color: '#fff1c8' }); }
   if (e.armor) {
     if (Math.random() < 0.55) for (let i = 0; i < 2; i++) parts.push({ x, y, vx: rand(-90, 90), vy: rand(30, 140), life: rand(0.25, 0.5), max: 0.5, size: rand(1.8, 3), kind: 'spark', color: ['#8a7a5a', '#c8b48a', '#5a4a32'][i + (Math.random() < 0.5 ? 1 : 0)] });
   } else for (let i = 0; i < 2; i++) parts.push({ x, y, vx: rand(-70, 70), vy: rand(10, 110), life: rand(0.1, 0.2), max: 0.2, size: rand(1.5, 2.4), kind: 'spark', color: i ? '#d8fff0' : '#ffcf7a' });
 }
-function kickDecay(e, dt) { if (e.kbx || e.kby) { const k = Math.exp(-dt * 16); e.kbx *= k; e.kby *= k; if (Math.abs(e.kbx) + Math.abs(e.kby) < 0.05) e.kbx = e.kby = 0; } }
+function kickDecay(e, dt) {
+  if (e.jit > 0) e.jit -= dt;
+  // badly hurt enemies smoke and spit the odd spark, so you can see which one is about to go
+  if (!e.boss && !e.part && e.maxhp >= 6 && e.hp < e.maxhp * 0.4 && e.hp > 0 && parts.length < 900 && Math.random() < dt * 9) {
+    parts.push({ x: e.x + rand(-6, 6), y: e.y + rand(-4, 4), vx: rand(-6, 6), vy: rand(-14, -4), life: rand(0.35, 0.6), max: 0.6, size: rand(2.5, 4.5), kind: 'smoke' });
+    if (Math.random() < 0.3) parts.push({ x: e.x + rand(-5, 5), y: e.y, vx: rand(-60, 60), vy: rand(-40, 30), life: 0.2, max: 0.2, size: 1.4, kind: 'spark', color: '#ffcf7a' });
+  }
+  if (e.kbx || e.kby) { const k = Math.exp(-dt * 16); e.kbx *= k; e.kby *= k; if (Math.abs(e.kbx) + Math.abs(e.kby) < 0.05) e.kbx = e.kby = 0; } }
 
 // armour cracks open as it loses health: up to four jagged cracks, glowing hot near the end
 function drawCracks(e) {

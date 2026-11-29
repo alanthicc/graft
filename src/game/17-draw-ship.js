@@ -4,6 +4,41 @@ const fc = (c) => FL ? '#ffffff' : c;
 // The GRAFT fighter: a sleek interceptor whose plating has been torn open by a grafted alien organ.
 // The organ wraps the core (drawn on top by drawCore), beats like a heart and sends glowing veins into the hull.
 // The more of the shell is grafted, the brighter the veins burn; a full graft makes the whole organ flare.
+// Banking: when the ship slides sideways it rolls into the turn. Two frames each way are made from the hull art
+// once it loads: the wing dipping into the turn narrows and darkens, the wing rising out of it widens a touch and
+// catches the light. SHIP_BANK (-2..2) picks the frame and is set only while the player's own ship is drawn.
+let SHIP_BANK = 0;
+const BANK_DEG = 15;
+function bankKey(L) { return 'st_ship_b' + (L < 0 ? 'm' : 'p') + Math.abs(L); }
+function bankFrame(im, L) {
+  const w = im.naturalWidth || im.width, h = im.naturalHeight || im.height, th = L * BANK_DEG * Math.PI / 180, c = Math.cos(th), sk = 0.12 * Math.sin(th);
+  const cv = document.createElement('canvas'); cv.width = w; cv.height = h; const g = cv.getContext('2d'); if (!g || !g.drawImage) return null;
+  g.imageSmoothingEnabled = false;
+  // where each source column lands: squeezed by the roll, the rising side (left when banking right) a little wider
+  const cx = w / 2, fwd = []; for (let xs = 0; xs < w; xs++) { const u = (xs + 0.5 - cx) / cx; fwd.push(cx + u * c * (1 - sk * u) * cx); }
+  for (let xd = 0; xd < w; xd++) {
+    let best = -1, bd = 0.75; for (let xs = 0; xs < w; xs++) { const d = Math.abs(fwd[xs] - (xd + 0.5)); if (d < bd) { bd = d; best = xs; } }
+    if (best >= 0) g.drawImage(im, best, 0, 1, h, xd, 0, 1, h);
+  }
+  // shade the dipping wing, light the rising one
+  g.globalCompositeOperation = 'source-atop';
+  const k = Math.abs(L) / 2, dn = L > 0 ? 1 : -1, gr = g.createLinearGradient(0, 0, w, 0);
+  const dark = 'rgba(8,10,20,' + (0.42 * k).toFixed(3) + ')', clear = 'rgba(8,10,20,0)', lite = 'rgba(225,238,255,' + (0.16 * k).toFixed(3) + ')';
+  if (dn > 0) { gr.addColorStop(0, lite); gr.addColorStop(0.42, 'rgba(225,238,255,0)'); gr.addColorStop(0.55, clear); gr.addColorStop(1, dark); }
+  else { gr.addColorStop(0, dark); gr.addColorStop(0.45, clear); gr.addColorStop(0.58, 'rgba(225,238,255,0)'); gr.addColorStop(1, lite); }
+  g.fillStyle = gr; g.fillRect(0, 0, w, h);
+  return cv;
+}
+function shipBankArt() {
+  if (!artOk('st_ship') || SPR[bankKey(1)] || PB.bankTried) return;
+  PB.bankTried = true;
+  try {
+    for (const L of [-2, -1, 1, 2]) {
+      const im = bankFrame(SPR.st_ship.im, L); if (!im) return;
+      SPR[bankKey(L)] = { im, w: SPR.st_ship.w, h: SPR.st_ship.h, ok: true, white: whiteOf(im) }; ART_DIM[bankKey(L)] = ART_DIM.st_ship;
+    }
+  } catch (e) { /* no banking frames: the level ship is drawn */ }
+}
 function drawShip(x, y, s) {
   ctx.save(); ctx.translate(x, y); if (s) ctx.scale(s, s);
   const SS = artOk('st_ship') ? SHIP_S : 1, PQ = PXS * SS; if (SS !== 1) ctx.scale(SS, SS);
@@ -37,11 +72,16 @@ function drawShip(x, y, s) {
   ctx.globalCompositeOperation = 'source-over';
   if (steel) {
     // v19 steel hull with an open chamber; the heart beats inside it, around the hitbox core
-    spr('st_ship', 0, 0, 1);
-    sprGlow('st_ship_glow', 0, 0, 1, 0, 0.45 + hot * 0.6 + beat * 0.3 + fullGlow * 0.8);
+    shipBankArt();
+    const L = SHIP_BANK && artOk(bankKey(SHIP_BANK)) ? SHIP_BANK : 0, bc = Math.cos(L * BANK_DEG * Math.PI / 180);
+    spr(L ? bankKey(L) : 'st_ship', 0, 0, 1);
+    // the glow and the heart roll with the hull
+    if (L) { ctx.save(); ctx.scale(bc, 1); }
+    sprGlow('st_ship_glow', 0, 0, 1, 0, (0.45 + hot * 0.6 + beat * 0.3 + fullGlow * 0.8) * (L ? 0.85 : 1));
     spr('st_heart', 0, 0, 1 + beat * 0.2 + fullGlow * 0.06);
     sprGlow('st_heart_glow', 0, 0, 1 + beat * 0.2, 0, 0.35 + hot * 0.4 + beat * 0.55 + fullGlow * 0.6);
     for (const sd of [-1, 1]) { const blink = Math.floor(t * 2.5 + (sd > 0 ? 0.5 : 0)) % 2 === 0; if (blink) glowDot(sd * 13.9, 7.8, 2.6, 'rgba(140,250,255,0.9)'); }
+    if (L) ctx.restore();
     ctx.restore(); return;
   }
   if (art) {
@@ -179,7 +219,9 @@ function drawPlayer() {
   const p = player;
   if (!p.alive || shipHidden()) return;
   if (p.inv > 0 && Math.floor(t * 18) % 2 === 0) ctx.globalAlpha = 0.4;
+  SHIP_BANK = p.roll || p.spin ? 0 : Math.round(clamp(p.bank || 0, -1, 1) * 2);
   withPose(() => drawShip(p.x, p.y));
+  SHIP_BANK = 0;
   ctx.globalAlpha = 1;
   // a glint runs down the hull each time it rolls edge-on
   if (p.roll) { const e = 1 - Math.abs(Math.cos(p.roll)); if (e > 0.6 && PIX) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = (e - 0.6) * 2; ctx.fillStyle = '#e8f6ff'; pxLine(p.x, p.y - 19, p.x, p.y + 15, 1); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; } }
