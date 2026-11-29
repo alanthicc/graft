@@ -56,6 +56,7 @@ function drawHUD() {
   if (st) { ctx.globalAlpha = 0.5 + 0.5 * clamp(streakT / STREAK_TIME, 0, 1); txt('STREAK ' + streak + ' x' + streakMult().toFixed(1), 110, 46, 10, '#ff9cc8'); ctx.globalAlpha = 1; }
   for (let i = 0; i < Math.min(lives - 1, 6); i++) drawShip(W - 16 - i * 16, 17, 0.45);
   if (MODE.key !== 'arcade') txt(MODE.name, W - 10, 40, 8, UI.sub, 'right', FM, 500);
+  if (heat >= 0.05) txt('HEAT x' + heatScore().toFixed(2), W - 10, 51, 8, ['#ffcf7a', '#ffcf7a', '#ff9a4a', '#ff5d6c', '#ff5d6c'][heatStep], 'right', FM, 500);
   if (bossRef && !bossRef.dead && bossRef.phase !== 'enter') {
     let hp = Math.max(0, bossRef.hp), max = bossRef.maxhp + (bossRef.childMax || 0);
     for (const e of enemies) if (e.parent === bossRef && !e.dead) hp += Math.max(0, e.hp);
@@ -157,13 +158,14 @@ function drawOver() {
   if (stateT > 1.2) blinkPrompt(prompt2(!practice && scoreQualifies(score) ? 'TO ENTER YOUR NAME' : 'TO TRY AGAIN'), 362);
 }
 // the stage results: each line ticks in, then the grade stamps down
-const RES_ROWS = 7, RES_T0 = 1.4, RES_DT = 0.26, RES_STAMP = RES_T0 + RES_ROWS * RES_DT + 0.35, RESULT_READY = RES_STAMP + 0.5;
+const RES_ROWS = 8, RES_T0 = 1.4, RES_DT = 0.26, RES_STAMP = RES_T0 + RES_ROWS * RES_DT + 0.35, RESULT_READY = RES_STAMP + 0.5;
 const GRADE_COL = { S: '#ffd76a', A: '#b8ffcf', B: '#9fe6ff', C: '#cdd3da', D: '#ff8f9a' };
+const fmtClock = (s) => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
 function resultRows() {
   const s = stageStats || { g: 0, chain: 0, lost: 0, rel: 0, pts: [0, 0, 0], score: 0 };
   return [
     ['GRAFTED', s.g, '+' + s.pts[0]], ['BEST CHAIN', s.chain, '+' + s.pts[1]], ['SHIPS LOST', s.lost, '+' + s.pts[2]],
-    ['BIGGEST RELEASE', s.rel, ''], ['SHIPS LEFT', lives + ' x 10000', '+' + bonus],
+    ['BIGGEST RELEASE', s.rel, ''], ['SHIPS LEFT', lives + ' x 10000', '+' + bonus], ['BOSS TIME', fmtClock(s.bossT || 0), '+' + (s.bossBonus || 0)],
     ['STAGE SCORE', pad(Math.max(0, score - s.score), 8), ''], ['TOTAL', pad(score, 8), score >= hiscore && score > 0 ? 'BEST' : ''],
   ];
 }
@@ -188,7 +190,7 @@ function drawClear() {
   const rows = resultRows(), shown = clamp(Math.floor((stateT - RES_T0) / RES_DT) + 1, 0, RES_ROWS);
   for (let i = 0; i < shown; i++) {
     const y = 226 + i * 19, r = rows[i], big = i === RES_ROWS - 1, a = clamp((stateT - RES_T0 - i * RES_DT) / 0.15, 0, 1);
-    if (i === 5) { ctx.fillStyle = UI.vein; ctx.fillRect(54, y - 11, W - 108, 0.5); }
+    if (i === 6) { ctx.fillStyle = UI.vein; ctx.fillRect(54, y - 11, W - 108, 0.5); }
     ctx.globalAlpha = a;
     txt(r[0], 56, y, big ? 11 : 10, big ? UI.txt : UI.soft, 'left', FM, 500);
     txt(String(r[1]), 252, y, big ? 12 : 10, UI.txt, 'right', FM, 600);
@@ -237,6 +239,8 @@ function drawEnemy(e) {
   if (e.jit > 0 && !RM) kx += (Math.floor(t * 60) % 2 ? 1 : -1) * (e.boss ? 0.5 : 1) / PXS * 2;
   if (PIX) { kx = Math.round(kx * PXS) / PXS; ky = Math.round(ky * PXS) / PXS; }
   FL = e.flashT > 0;
+  // an enraged boss throbs with a red glow behind it
+  if (e.rage && !e.dead) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.35 + 0.25 * Math.sin(t * 11); pxGlow(e.x, e.y, 46, 'rgba(255,50,40,0.9)'); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; }
   if (kx || ky) { ctx.save(); ctx.translate(kx, ky); e.draw(e); FL = false; drawCracks(e); ctx.restore(); }
   else { e.draw(e); FL = false; drawCracks(e); }
 }
@@ -245,6 +249,7 @@ function drawDanger() {
   let a = 0;
   if (banner && banner.text === 'WARNING' && banner.t < banner.dur) a = 0.55 * (0.5 + 0.5 * Math.sin(banner.t * TAU * 1.05 - 1.2));
   else if (state === 'play' && player.alive && (heatStep >= 3 || lives === 1)) a = 0.16 * Math.max(0, Math.sin(t * TAU * 0.9));
+  else if (state === 'play' && bossRef && bossRef.rage && !bossRef.dead) a = 0.2 * Math.max(0, Math.sin(t * TAU * 1.6));
   if (a <= 0.01 || RM) return;
   const bands = PIX ? 6 : 10;
   for (let i = 0; i < bands; i++) {

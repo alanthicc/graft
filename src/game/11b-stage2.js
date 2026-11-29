@@ -215,7 +215,7 @@ function startMatriarch() {
       } else if (e.stage === 2) {
         if (e.shotT <= 0) { e.shotT = 0.1; for (let i = 0; i < 2; i++) eshotX(mx, my, e.spin * 2.4 + i * Math.PI, 88, { av: 0.3, avT: 2.4 }); }
         if (e.t2 <= 0) { e.t2 = 3.2; gapWall(e.y + 40, 60, 52); }
-        if (e.t3 <= 0) { e.t3 = 4.5; for (let i = 0; i < 4; i++) later(i * 0.15, () => mite(e.x + (i % 2 ? 40 : -40), i % 2 ? 1 : -1, { vy: 140, amp: 90 })); for (const s of [-1, 1]) for (let i = 0; i < 6; i++) later(i * 0.1, () => weave(e.x + s * 30, my, Math.PI / 2 - s * 0.3, 100, 2.4, 4)); }
+        if (e.t3 <= 0) { e.t3 = 4.5; for (let i = 0; i < 4; i++) later(i * 0.15, () => mite(e.x + (i % 2 ? 40 : -40), i % 2 ? 1 : -1, { vy: 140, amp: 90 })); for (const s of [-1, 1]) for (let i = 0; i < 12; i++) later(i * 0.08, () => zigzag(e.x + s * 30, my, Math.PI / 2 - s * 0.3, 100, 0.55, 0.3)); }
       } else {
         if (e.shotT <= 0) { e.shotT = 0.95; lattice(mx, my, 12, 115, turnBy(e, 0.3), 0.9, true); starRing(mx, my, 5, 4, 100, e.spin, 0.5); }
         if (e.t2 <= 0) { e.t2 = 2; const c = aim(mx, my); for (let i = -3; i <= 3; i++) eshot(mx, my, c + i * 0.14, 200, true); }

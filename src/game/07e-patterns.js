@@ -16,6 +16,7 @@ function eshotX(x, y, a, spd, o, thorn) {
 function bulletMove(b, dt) {
   b.age += dt;
   let sp = Math.hypot(b.vx, b.vy), a = sp > 0.01 ? Math.atan2(b.vy, b.vx) : b.ang;
+  if (b.zz) { b.zt -= dt; if (b.zt <= 0) { b.zt += b.zz; b.zs = -b.zs; } a = b.zb + b.zs * b.za; }
   if (b.av && b.age < (b.avT || 99)) a += b.av * dt;
   if (b.wv) a += Math.cos(b.age * b.wf) * b.wv * dt;
   if (b.acc) sp = clamp(sp + b.acc * dt, b.minS || 0, b.maxS || 420);
@@ -97,7 +98,7 @@ function hatch(spd, step, off) {
 function laserSpokes(src, n, o) {
   o = o || {};
   const a0 = o.a ?? gapOn(src.x + (o.ox || 0), src.y + (o.oy || 0), n), av = o.av ?? 0.5;
-  for (let i = 0; i < n; i++) laser(src, { ox: o.ox, oy: o.oy, a: a0 + i * TAU / n, av, warn: o.warn ?? 1.1, burn: o.burn ?? 2.2, w: o.w || 3, col: o.col, quiet: i > 0 });
+  for (let i = 0; i < n; i++) laser(src, { ox: o.ox, oy: o.oy, a: a0 + i * TAU / n, av, warn: o.warn ?? 1.1, burn: o.burn ?? 2.2, w: o.w || 3, col: o.col, quiet: i > 0, shed: o.shed, sow: o.sow, step: o.step });
   return { a0, av };
 }
 // bars: straight beams falling from the top edge with one gap you have to be in. A second set of bars can
@@ -109,5 +110,24 @@ function laserBars(n, o) {
     if (i === gap) continue;
     laser({ x: (i + 0.5) * step, y: -12 }, { a: Math.PI / 2, warn: o.warn ?? 1.2, burn: o.burn ?? 0.8, w: o.w || 3, col: o.col, quiet: i !== (gap === 0 ? 1 : 0) });
   }
+  return gap;
+}
+
+// ---------- zigzags and combos (v32) ----------
+// a zigzag shot: it flies at amp either side of heading a and snaps across every per seconds, so it never
+// drifts off its line. A stream of them from one point traces the same bolt, like lightning.
+function zigzag(x, y, a, spd, amp, per, o) { return eshotX(x, y, a + amp, spd, Object.assign({ zb: a, za: amp, zz: per, zs: 1, zt: per / 2 }, o || null)); }
+// a zigzag curtain: a row across the screen falling as one rigid zigzag line, with a gap near you
+function zigCurtain(y, spd, step, amp, per, gapW) {
+  const gx = clamp(player.x + (player.x < W / 2 ? 30 : -30), 44, W - 44);
+  for (let x = 12; x <= W - 12; x += step) if (Math.abs(x - gx) > gapW / 2) zigzag(x, y, Math.PI / 2, spd, amp, per);
+}
+// a lightning corridor: bars of laser with one open lane, and a zigzag bolt pouring down that lane, so you have
+// to weave through the bolt without touching the beams on either side
+function corridor(n, o) {
+  o = o || {};
+  const step = W / n, gap = laserBars(n, o), cx = (gap + 0.5) * step, warn = o.warn ?? 1.2, burn = o.burn ?? 0.8;
+  const amp = 0.55, per = 0.42, end = warn + burn;
+  for (let tt = 0.35; tt < end; tt += 0.16) later(tt, () => zigzag(cx, -8, Math.PI / 2, 120, amp, per));
   return gap;
 }

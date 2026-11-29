@@ -1,6 +1,6 @@
 // ---------- helpers ----------
-function addScore(n) {
-  score += Math.round(n * MODE.scoreK);
+function addScore(n, flat) {
+  score += Math.round(n * MODE.scoreK * (flat ? 1 : heatScore()));
   while (score >= nextExtra) { nextExtra = nextExtra < 400000 ? 400000 : nextExtra + 400000; lives++; sfx.oneup(); showToast('EXTRA SHIP', '#b8ffcf'); }
 }
 function showBanner(text, sub, color, dur) { voiceFor(text); banner = { text, sub: sub || '', t: 0, dur: dur || 2.6, color: color || '#e6f2ea' }; }

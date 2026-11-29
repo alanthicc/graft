@@ -12,6 +12,11 @@ const RUSH = Array.from({ length: 24 }, () => ({ x: rand(10, W - 10), y: rand(0,
 const RAIN = Array.from({ length: 28 }, () => ({ x: rand(-60, W), y: rand(0, H), k: rand(1.3, 2.1), len: rand(18, 46) }));
 const HIVES = [{ x: 70, y: 0, s: 1.0 }, { x: 290, y: 700, s: 1.35 }, { x: 160, y: 1300, s: 0.8 }];
 const WRECKS = [{ x: 250, y: 200, k: 0.62, dx: -18, s: 1.9 }, { x: 60, y: 900, k: 0.55, dx: 24, s: 1.5 }, { x: 300, y: 1250, k: 0.7, dx: -30, s: 2.4 }, { x: 140, y: 560, k: 0.48, dx: 14, s: 1.2 }];
+// capital ships of your own fleet going down far below you: k is the parallax (slow, so they read as huge and far),
+// yb is where on screen the hull snaps in two, r0 and tip set how it tilts as it falls, dir which way the halves turn
+const CAPS = [{ x: 96, y: 0, k: 0.3, s: 1.15, yb: 260, r0: 0.18, tip: 0.55, dir: 1 },
+  { x: 262, y: 820, k: 0.26, s: 1.35, yb: 120, r0: -0.22, tip: -0.5, dir: -1 },
+  { x: 150, y: 1640, k: 0.34, s: 0.95, yb: 420, r0: 0.3, tip: 0.7, dir: 1 }];
 const LO = Array.from({ length: 16 }, (_, i) => ({ x: rand(-40, W + 40), y: i * 76 + rand(0, 40), s: rand(1.1, 1.8), v: i % 6 }));
 const HI = Array.from({ length: 9 }, (_, i) => ({ x: rand(-30, W + 30), y: i * 150 + rand(0, 60), s: rand(0.9, 1.4), v: (i + 3) % 6 }));
 let cloudSprites = null;
@@ -130,7 +135,7 @@ function drawHive(x, y, s, a) {
 }
 // a burning ship falling behind, its smoke streaming back up the screen
 function drawWreck(w) {
-  const span = 1600, ws = w.s || 1, y = ((w.y + scroll * w.k) % span + span) % span - 260, x = w.x + (y / H) * w.dx;
+  const span = 1600, ws = (w.s || 1) * 1.4, y = ((w.y + scroll * w.k) % span + span) % span - 260, x = w.x + (y / H) * w.dx;
   if (y < -80 || y > H + 300) return;
   const f = 0.7 + 0.3 * Math.sin(t * 23 + w.x), N = 18;
   // a thick smoke trail climbing behind it, oily black near the fire and greyer and wider as it rises
@@ -154,6 +159,56 @@ function drawWreck(w) {
   ctx.globalAlpha = 1;
   if (spr('st_bg_wreck', x, y, 0.75 * ws, t * 0.6 + w.x)) { if (PIX) pxGlow(x, y, 5 * f * ws, 'rgba(255,150,60,0.6)'); return; }
   ctx.fillStyle = '#15171c'; ctx.fillRect(x - 4 * ws, y - 2 * ws, 8 * ws, 2 * ws); ctx.fillRect(x - 2.5 * ws, y, 5 * ws, 2 * ws);
+}
+// a capital ship going down: whole and burning as it comes in, struck along its length, then it snaps in two at yb
+// and the bow and stern tumble apart, each trailing a column of smoke. Everything follows from where it is on
+// screen, so it plays the same every time you fly past it. Dark steel and orange fire only: nothing here reads as
+// a bullet.
+function drawCapital(c) {
+  const span = 2600, y = ((c.y + scroll * c.k) % span + span) % span - 340;
+  if (y < -300 || y > H + 300 || !artOk('st_bg_cap')) return;
+  const s = c.s, x = c.x + Math.sin(y * 0.004 + c.y) * 8, r = c.r0 + (y / H) * c.tip;
+  const d = clamp((y - c.yb) / H, 0, 1.4), hit = clamp((y - c.yb + 170) / 170, 0, 1);
+  const ax = Math.sin(r), ay = -Math.cos(r);           // the hull's axis, toward the bow
+  const sep = Math.sqrt(d) * 40 * s, rb = r + d * 0.55 * c.dir, rs = r - d * 0.32 * c.dir;
+  const bx = x + ax * sep, by = y + ay * sep, sx = x - ax * sep * 0.6, sy = y - ay * sep * 0.6;
+  const seam = 4 * s;                                   // the break sits a little forward of the middle
+  // smoke: from the fires before the break, then from both torn ends after it
+  const srcs = d > 0 ? [[bx - Math.sin(rb) * seam, by + Math.cos(rb) * seam], [sx - Math.sin(rs) * seam, sy + Math.cos(rs) * seam]] : hit > 0 ? [[x, y]] : [];
+  for (const [px0, py0] of srcs) {
+    for (let i = 12; i >= 1; i--) {
+      const k = i / 12, px = px0 + Math.sin(t * 0.9 + i * 0.6 + c.x) * 5 * k * s + i * 1.2 * c.dir, py = py0 - i * 16 * s, rr = (6 + i * 2.6) * s;
+      ctx.globalAlpha = (0.34 + 0.12 * Math.min(1, d * 4)) * (1 - k * 0.85) * Math.max(hit, 0.4); ctx.fillStyle = i < 4 ? '#17161b' : i < 8 ? '#26252c' : '#36353e';
+      if (PIX) pxDisc(px, py, rr); else { ctx.beginPath(); ctx.arc(px, py, rr, 0, TAU); ctx.fill(); }
+    }
+  }
+  ctx.globalAlpha = 0.9;
+  if (d <= 0) spr('st_bg_cap', x, y, s, r);
+  else { spr('st_bg_cap_stern', sx, sy, s, rs); spr('st_bg_cap_bow', bx, by, s, rb); }
+  ctx.globalAlpha = 1;
+  ctx.globalCompositeOperation = 'lighter';
+  // hits walking along the hull as it is struck, and fires that keep burning after
+  if (hit > 0) {
+    const slot = Math.floor(t * 4);
+    for (let i = 0; i < 5; i++) {
+      const h = hash(slot * 13 + i * 7 + c.y), ph = (t * 4) % 1;
+      if (h < 0.45 - hit * 0.25) continue;
+      const along = (hash(slot * 5 + i * 11 + c.x) - 0.5) * 120 * s, half = along > seam, rr = half ? rb : rs;
+      const ox = d > 0 ? (half ? bx : sx) : x, oy = d > 0 ? (half ? by : sy) : y;
+      const px = ox + Math.sin(rr) * along, py = oy - Math.cos(rr) * along, f = 1 - ph;
+      ctx.globalAlpha = 0.8 * f; ctx.fillStyle = ph < 0.25 ? '#fff0c8' : '#ff9a3a';
+      if (PIX) { pxDisc(px, py, (3 + 5 * ph) * s); pxGlow(px, py, 14 * s * f, 'rgba(255,140,50,0.8)'); }
+      else { ctx.beginPath(); ctx.arc(px, py, (3 + 5 * ph) * s, 0, TAU); ctx.fill(); }
+    }
+  }
+  // the snap: a white flash and a fireball where the hull tears, then the torn ends burn
+  if (d > 0) {
+    const fl = clamp(1 - d / 0.07, 0, 1);
+    if (fl > 0 && PIX) { ctx.globalAlpha = fl; pxGlow(x, y, 70 * s, 'rgba(255,220,160,0.85)'); pxDisc(x, y, (10 + 30 * (1 - fl)) * s); }
+    const f = 0.7 + 0.3 * Math.sin(t * 19 + c.x);
+    for (const [px, py] of srcs) { ctx.globalAlpha = 0.75; if (PIX) { pxGlow(px, py, 22 * s * f, 'rgba(255,120,40,0.75)'); pxGlow(px, py, 8 * s * f, 'rgba(255,230,170,0.9)'); } }
+  }
+  ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
 }
 // ground blasts on the sea far below. Each slot of time may hold a blast at a fixed spot; it flashes, throws a
 // fireball and a ring, then a dark column of smoke rises and drifts as the sea scrolls by.
@@ -219,6 +274,7 @@ function drawBackground() {
   // the war below: ground blasts on the sea far beneath, tracers climbing, burning wrecks falling past
   drawGroundBlasts();
   drawTracers();
+  for (const c of CAPS) drawCapital(c);
   for (const w of WRECKS) drawWreck(w);
   if (pixSky()) {
     skyTile('sky_near', 0.95);

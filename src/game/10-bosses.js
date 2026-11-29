@@ -56,7 +56,7 @@ function startBoss() {
       } else {
         if (e.shotT <= 0) { e.shotT = 0.1; for (let k = 0; k < 3; k++) eshotX(e.x, e.y, e.spin * 2 + k * TAU / 3, 100, { av: -0.4, avT: 2.5 }); }
         if (e.t2 <= 0) { e.t2 = 0.95; lattice(e.x, e.y, 10, 125, turnBy(e, 0.35), 0.8, true); }
-        if (e.t3 <= 0) { e.t3 = 2.2; const c = aim(e.x, e.y); for (let k = -2; k <= 2; k++) eshot(e.x, e.y + 20, c + k * 0.16, 210, true); }
+        if (e.t3 <= 0) { e.t3 = 2.2; e.zc = !e.zc; if (e.zc) { const c = aim(e.x, e.y); for (let k = -2; k <= 2; k++) eshot(e.x, e.y + 20, c + k * 0.16, 210, true); } else zigCurtain(e.y + 30, 64, 24, 0.5, 0.5, 54); }
       }
     },
     onZero(e) {

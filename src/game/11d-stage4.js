@@ -191,7 +191,8 @@ function startFirstGraft() {
           if (n % 2) ringX(e.x, e.y, 14, 85, n * 0.11); else polyRing(e.x, e.y, 4, 4, 85, n * 0.2);
           if (n % 4 === 0) stopAim(e.x, e.y, 12, 120, gapOn(e.x, e.y, 12), 0.6, 150);
           if (n % 8 === 4) { for (const s of [-1, 1]) rod(e.x + s * 20, e.y, aim(e.x + s * 20, e.y), 3, 120, 180, thornsOn()); }
-          if (n % 16 === 8) { const c = Math.PI / 2; if (n % 32 === 8) { laser(e, { a: c - 1.1, av: 0.8, warn: 1.2, burn: 1.3, w: 4 }); laser(e, { a: c + 1.1, av: -0.8, warn: 1.2, burn: 1.3, w: 4 }); } else laserSpokes(e, 3, { a: c + Math.PI / 3, av: 0.5, burn: 2.4, w: 4 }); }
+          if (n % 16 === 8) { const c = Math.PI / 2; if (n % 32 === 8) { laser(e, { a: c - 1.1, av: 0.8, warn: 1.2, burn: 1.3, w: 4, stopA: c, gap: 0.18 }); laser(e, { a: c + 1.1, av: -0.8, warn: 1.2, burn: 1.3, w: 4, stopA: c, gap: 0.18 }); } else laserSpokes(e, 3, { a: c + Math.PI / 3, av: 0.5, burn: 2.4, w: 4, shed: 0.6, step: 70 }); }
+          if (n % 16 === 0) zigCurtain(-8, 70, 26, 0.5, 0.5, 56);
         }
         if (e.t3 <= 0) { e.t3 = 0.12; eshotX(e.x, e.y, e.t * 3.1, 100, { av: -0.3, avT: 2 }); }
       }
@@ -237,7 +238,7 @@ const TL4 = [
   [13.5, () => { clot(180, { vy: 40 }); antibodySwarm(3, 'right'); }],
   [17, () => { needlerSquad(4); clot(70); clot(290); }],
   [20.5, () => { lancer(180, { mode: 'spokes', n: 3, ty: 120, life: 7 }); antibodySwarm(4, 'left'); }],
-  [24, () => { husk(180); clot(100); lancer(260, { mode: 'aim' }); }],
+  [24, () => { husk(180); clot(100); lancer(260, { mode: 'trace' }); }],
   [27.5, () => { droneWave('center', 6); antibodySwarm(4); }],
   [31, () => { laserBars(8, { col: '#ff5a6e' }); clot(180); later(2.4, () => laserBars(8, { col: '#ff5a6e' })); }],
   [35, () => { sower(90); sower(270); antibodySwarm(3); }],

@@ -42,7 +42,9 @@ function gradeStage() {
 }
 function stageClear() {
   victory = null;
-  bonus = lives * 10000; addScore(bonus); gradeStage();
+  bonus = lives * 10000; addScore(bonus, true); gradeStage();
+  // boss time bonus: 1000 for every second the guardian died under 100 seconds
+  const bt = stageStats.bossT || 0; stageStats.bossBonus = bt > 0 ? Math.max(0, Math.round(100 - bt)) * 1000 : 0; addScore(stageStats.bossBonus, true);
   state = 'clear'; stateT = 0; saveHi(); sfx.oneup(); say(stageN >= LAST_STAGE ? 'The hive is broken.' : 'Stage clear.', 5);
 }
 function saveHi() { if (!practice && score > hiscore) { hiscore = score; store(hiKey(), String(hiscore)); } }

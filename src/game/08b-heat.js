@@ -7,6 +7,10 @@ const heatCap = () => MODE.key === 'casual' ? 0.45 : 1;
 const heatSpd = () => 1 + 0.28 * heat;
 const heatPace = () => 1 + 0.2 * heat;
 const heatExtra = (n) => Math.round(n * 0.5 * heat);
+// heat pays: every point scored is multiplied by up to x1.5 at full heat, so playing hot is worth the risk.
+// Bosses and their parts feel it too: up to 15% faster fire and movement at full heat.
+const heatScore = () => 1 + 0.5 * heat;
+const heatBossPace = () => 1 + 0.15 * heat;
 function heatAdd(d) {
   heat = clamp(heat + d, 0, heatCap());
   const step = Math.floor(heat * 4 + 1e-6);

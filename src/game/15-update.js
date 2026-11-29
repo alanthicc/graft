@@ -19,7 +19,11 @@ function update(dt) {
   if (toast) { toast.t += dt; if (toast.t > 2.8) toast = null; }
   shake = Math.max(0, shake - dt * 1.5); flash = Math.max(0, flash - dt); updateOvergrowthFx(dt); updateResults();
   if (streakT > 0 && state === 'play') { streakT -= dt; if (streakT <= 0) endStreak(); }
-  if (stageStats && state === 'play') { stageStats.chain = Math.max(stageStats.chain, chain); stageStats.t += dt; }
+  if (stageStats && state === 'play') {
+    stageStats.chain = Math.max(stageStats.chain, chain); stageStats.t += dt;
+    // the guardian's clock runs from the end of its intro to its death
+    if (bossRef && bossRef.guardian && !bossRef.dead && bossRef.phase !== 'enter' && !(cine && cine.t < CINE_LEN)) stageStats.bossT = (stageStats.bossT || 0) + dt;
+  }
   for (let i = 0; i < 3; i++) ringRot[i] += RING_SPIN[i] * dt;
   if (menuBg()) { updateParts(dt); return; }
 
@@ -30,7 +34,7 @@ function update(dt) {
   updatePlayer(dt); updateOgReady(dt); updateLesson(dt);
   updateShots(dt);
   const pace = heatPace();
-  for (const e of enemies) { e.update(e, e.boss || e.part ? dt : dt * pace); if (e.flashT > 0) e.flashT -= dt; kickDecay(e, dt); }
+  for (const e of enemies) { e.update(e, e.boss || e.part ? dt * (e.rage ? RAGE_PACE : 1) * heatBossPace() : dt * pace); rageTick(e, dt); if (e.flashT > 0) e.flashT -= dt; kickDecay(e, dt); }
   heatTick(dt);
   hitEnemies();
   updateEnemyBullets(dt);

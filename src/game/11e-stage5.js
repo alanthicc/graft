@@ -186,7 +186,7 @@ function startRoot() {
           if (e.shotT <= 0) { e.shotT = 1.0; spinPoly(e.x, e.y, 6, 3, 90, e.spin, 0.6); }
           if (e.t2 <= 0) { e.t2 = 2.6; stopAim(e.x, e.y, 14, 120, gapOn(e.x, e.y, 14), 0.7, 140); }
         } else if (e.pat === 1) {
-          if (e.t2 <= 0) { e.t2 = 3.4; laserBars(9, { col: '#a98bff', burn: 0.9 }); }
+          if (e.t2 <= 0) { e.t2 = 3.4; e.cor = !e.cor; if (e.cor) { corridor(7, { col: '#a98bff', burn: 1.2 }); e.shotT = Math.max(e.shotT, 2.6); } else laserBars(9, { col: '#a98bff', burn: 0.9 }); }
           if (e.shotT <= 0) { e.shotT = 1.3; hatch(72, 48, (e.hk = ((e.hk ?? -12) + 12) % 36)); }
         } else if (e.pat === 2) {
           if (e.shotT <= 0) { e.shotT = 0.95; e.alt = (e.alt || 0) + 1; if (e.alt % 2) mandala(e.x, e.y, 14, 95, e.spin, 0.8); else roseRing(e.x, e.y, 7, 35, 100, -e.spin); }
@@ -239,13 +239,13 @@ const TL5 = [
   [26, () => { needlerSquad(5); shardRain(6, 'right'); }],
   [30, () => { seer(90, { ty: 110 }); seer(270, { ty: 160 }); }],
   [34.5, () => { hatch(70, 46); prismLine(3, 150, { sides: 4 }); }],
-  [38.5, () => { lancer(100, { mode: 'fan' }); lancer(260, { mode: 'fan' }); shardRain(6); }],
+  [38.5, () => { lancer(100, { mode: 'fan' }); lancer(260, { mode: 'trace' }); shardRain(6); }],
   [43, () => { prismLine(5, 120); }],
   [47, () => { droneWave('center', 6); shardRain(6); }],
   [50, () => startTesseract()],
   [52, () => { prism(90); prism(270); }],
   [55, () => { seer(180, { ty: 130 }); shardRain(6, 'left'); }],
-  [59, () => { lancer(90, { mode: 'spokes', n: 3, ty: 120, life: 7 }); later(2.2, () => lancer(270, { mode: 'spokes', n: 3, ty: 170, life: 7 })); }],
+  [59, () => { lancer(90, { mode: 'spokes', n: 3, ty: 120, life: 7, shed: 0.7 }); later(2.2, () => lancer(270, { mode: 'spokes', n: 3, ty: 170, life: 7 })); }],
   [64, () => { laserBars(9, { col: '#a98bff' }); prismLine(4, 140); later(2.4, () => laserBars(9, { col: '#a98bff' })); }],
   [68.5, () => { needlerSquad(5); shardRain(8); }],
   [72.5, () => { seer(100, { ty: 120 }); seer(260, { ty: 120 }); hatch(72, 44, 20); }],

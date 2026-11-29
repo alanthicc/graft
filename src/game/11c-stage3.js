@@ -41,6 +41,10 @@ function laser(src, o) {
       const [x, y] = h.pos();
       if (h.t < h.warn) { if (h.track && h.t < h.warn * 0.85) h.a = lerpAng(h.a, aim(x, y), Math.min(1, dt * 8)); return; }
       if (!h.lit) { h.lit = true; if (!o.quiet) sfx.laserFire(h.burn, h.w); shake = Math.max(shake, 0.12); }
+      // a beam given stopA fades out once it turns within gap of that angle, so two closing beams never meet
+      if (h.fade) { h.fade += dt; if (h.fade > 0.3) h.dead = true; return; }
+      if (o.stopA !== undefined) { const d = h.a - o.stopA; if (Math.abs(Math.atan2(Math.sin(d), Math.cos(d))) <= (o.gap ?? 0.18)) { h.fade = 1e-4; return; } }
+      if (o.shed || o.sow) laserSeed(h, o, x, y, dt);
       if (h.t < h.warn + h.burn) { h.a += h.av * dt; const [x1, y1] = h.end(); if (beamHits(x, y, x1, y1, h.w)) playerHit(); }
       else h.dead = true;
     },
@@ -52,7 +56,7 @@ function laser(src, o) {
         const k = h.t / h.warn; ctx.globalAlpha = 0.2 + 0.5 * k * (Math.floor(t * (16 + 30 * k)) % 2); ctx.fillStyle = h.col; pxLine(x, y, x1, y1, 0.5);
         ctx.globalAlpha = 0.5 * k; pxGlow(x, y, 4 + 6 * k, 'rgba(255,140,230,0.9)');
       } else {
-        const u = (h.t - h.warn) / h.burn, swell = u < 0.15 ? u / 0.15 : u > 0.8 ? (1 - u) / 0.2 : 1;
+        const u = (h.t - h.warn) / h.burn, swell = (u < 0.15 ? u / 0.15 : u > 0.8 ? (1 - u) / 0.2 : 1) * (h.fade ? Math.max(0, 1 - h.fade / 0.3) : 1);
         ctx.globalAlpha = 0.35 * swell; ctx.fillStyle = h.col; pxLine(x, y, x1, y1, h.w * 2.6);
         ctx.globalAlpha = 0.8 * swell; pxLine(x, y, x1, y1, h.w * 1.3);
         ctx.globalAlpha = swell; ctx.fillStyle = '#fff0fb'; pxLine(x, y, x1, y1, h.w * 0.5);
@@ -63,12 +67,28 @@ function laser(src, o) {
   hazards.push(h);
   return h;
 }
+// combos (v32). shed: every o.shed seconds a burning beam sheds seeds from points along it, off its trailing side,
+// so a turning beam leaves a comb of seeds drifting out behind it. sow: every o.sow seconds it lays pods along
+// itself that hang still, then turn on you in the order they were laid, so a sweep comes back at you as a wave.
+function laserSeed(h, o, x, y, dt) {
+  const every = o.shed || o.sow;
+  if ((h.sdT = (h.sdT ?? every * 0.5) - dt) > 0) return;
+  h.sdT = every;
+  const ca = Math.cos(h.a), sa = Math.sin(h.a), side = h.av >= 0 ? -1 : 1, step = o.step || 64;
+  for (let d = o.from || 56, n = 0; d < h.len && n < 9; d += step, n++) {
+    const px = x + ca * d, py = y + sa * d;
+    if (px < -8 || px > W + 8 || py < -8 || py > H + 8) break;
+    if (o.shed) eshotX(px, py, h.a + side * Math.PI / 2, o.shedS || 34, { acc: 26, maxS: 80 });
+    else eshotX(px, py, h.a + side * Math.PI / 2, 6, { acc: -10, minS: 0, stop: o.wait || 1.1, goS: o.goS || 125 });
+  }
+}
 // a lancer: a small craft that hangs in place and throws lasers. 'aim': one tracking laser at a time.
 // 'fan': three that open out from one point. 'sweep': two that sweep in from the sides like closing scissors.
-// 'spokes': n beams turning around it like a wheel, with seeds sown into the gaps.
+// 'spokes': n beams turning around it like a wheel, with seeds sown into the gaps (shed: the beams also shed seeds).
+// 'trace': one beam that sweeps away from you laying pods that come back at you.
 function lancer(x, o) {
   o = o || {};
-  return spawn({ type: 'lancer', x, y: -20, ty: o.ty || 100 + Math.abs(x - 180) * 0.4, hp: o.hp || 18, score: 600, mode: o.mode || 'aim', n: o.n, shotT: 0.8, life: o.life || 9, boxes: [[0, 0, 11]],
+  return spawn({ type: 'lancer', x, y: -20, ty: o.ty || 100 + Math.abs(x - 180) * 0.4, hp: o.hp || 18, score: 600, mode: o.mode || 'aim', n: o.n, shed: o.shed, shotT: 0.8, life: o.life || 9, boxes: [[0, 0, 11]],
     update(e, dt) {
       e.t += dt;
       if (e.t < e.life) { e.y += (e.ty - e.y) * Math.min(1, dt * 2); if (!hazards.some(h => h.src === e)) e.x += Math.sin(e.t * 0.7) * 10 * dt; }
@@ -81,9 +101,14 @@ function lancer(x, o) {
         else if (e.mode === 'spokes') {
           // three or four turning spokes, and seeds sown into the gaps between them as they turn
           e.shotT = 4.6; e.dir = -(e.dir || 1);
-          e.spk = laserSpokes(e, e.n || 3, { av: e.dir * 0.55, burn: 2.4, warn: 1.1 }); e.spkS = e.t; e.sowT = 0;
+          e.spk = laserSpokes(e, e.n || 3, { av: e.dir * 0.55, burn: 2.4, warn: 1.1, shed: e.shed, step: 70 }); e.spkS = e.t; e.sowT = 0;
         }
-        else { e.shotT = 3.6; const c = aim(e.x, e.y); laser(e, { oy: 10, a: c - 0.9, av: 0.9, warn: 1, burn: 1.1 }); laser(e, { oy: 10, a: c + 0.9, av: -0.9, warn: 1, burn: 1.1 }); }
+        else if (e.mode === 'trace') {
+          // a beam that opens just beside you and sweeps away, laying pods that turn on you in the order it laid them
+          e.shotT = 3.8; const side = player.x < e.x ? 1 : -1;
+          laser(e, { oy: 10, a: aim(e.x, e.y + 10) + side * 0.35, av: side * 0.5, warn: 1, burn: 1.6, sow: 0.28, step: 58 });
+        }
+        else { e.shotT = 3.6; const c = aim(e.x, e.y); laser(e, { oy: 10, a: c - 0.9, av: 0.9, warn: 1, burn: 1.1, stopA: c, gap: 0.1 }); laser(e, { oy: 10, a: c + 0.9, av: -0.9, warn: 1, burn: 1.1, stopA: c, gap: 0.1 }); }
       }
       if (e.spk) {
         const u = e.t - e.spkS - 1.1;
@@ -290,12 +315,16 @@ function startCorona() {
         if (e.lzT <= 0) {
           e.lzT = 6.5; e.lzN = (e.lzN || 0) + 1; const c = aim(e.x, e.y);
           // scissors closing on you, then a turning wheel of four sunbeams
-          if (e.lzN % 2) { laser(e, { a: c - 1, av: 0.7, warn: 1.1, burn: 1.4, w: 4, col: '#ffb347' }); laser(e, { a: c + 1, av: -0.7, warn: 1.1, burn: 1.4, w: 4, col: '#ffb347' }); }
-          else laserSpokes(e, 4, { a: c + Math.PI / 4, av: (e.lzN % 4 ? 1 : -1) * 0.45, burn: 2.6, w: 4, col: '#ffb347' });
+          if (e.lzN % 2) { laser(e, { a: c - 1, av: 0.7, warn: 1.1, burn: 1.4, w: 4, col: '#ffb347', stopA: c, gap: 0.1 }); laser(e, { a: c + 1, av: -0.7, warn: 1.1, burn: 1.4, w: 4, col: '#ffb347', stopA: c, gap: 0.1 }); }
+          else laserSpokes(e, 4, { a: c + Math.PI / 4, av: (e.lzN % 4 ? 1 : -1) * 0.45, burn: 2.6, w: 4, col: '#ffb347', shed: 0.65, step: 72 });
         }
       } else {
         if (e.shotT <= 0) { e.shotT = 0.85; e.alt = (e.alt || 0) + 1; if (e.alt % 2) mandala(e.x, e.y, 14, 100, e.spin, 0.8); else roseRing(e.x, e.y, 6, 30, 110, e.spin); }
-        if (e.t2 <= 0) { e.t2 = 3; flare(clamp(player.y, 260, 600), { quiet: true, warn: 1.2 }); }
+        if (e.t2 <= 0) {
+          e.t2 = 3; e.fl3 = (e.fl3 || 0) + 1;
+          if (e.fl3 % 2) flare(clamp(player.y, 260, 600), { quiet: true, warn: 1.2 });
+          else { const side = player.x < e.x ? 1 : -1; laser(e, { a: Math.PI / 2 + side * 0.3, av: side * 0.45, warn: 1, burn: 2, w: 4, col: '#ffb347', sow: 0.26, step: 60 }); }
+        }
         if (e.t3 <= 0) { e.t3 = 0.1; eshotX(e.x, e.y, -e.spin * 4, 110, { av: -0.25, avT: 2 }); }
       }
     },

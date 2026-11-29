@@ -3,8 +3,24 @@ function damage(e, d, mult) {
   if (e.invuln || e.dead || cineLocked(e)) return false;
   e.hp -= d; e.flashT = 0.07;
   if (e.hp <= 0) { if (e.onZero && e.onZero(e)) return true; kill(e, mult || 1); }
-  else sfx.hit(e.x);
+  else { sfx.hit(e.x); checkRage(e); }
   return true;
+}
+// rage: a boss in its last phase, down to 15% health, makes a last push. A warning, a red glow and pulsing screen
+// edges, then it moves and fires 30% faster and throws a slow turning star every few seconds until it dies.
+// Only the final phase rages (a boss with phases rages in stage 3), and the Choir, which has no health bar, never does.
+function checkRage(e) {
+  if (!e.boss || e.rage || !(e.maxhp > 0) || e.hp > e.maxhp * 0.15) return;
+  if (e.onZero && e.stage !== 3) return;
+  e.rage = true; e.rageT = 1.6; e.rageRot = e.spin || 0;
+  showToast('IT IS FIGHTING FOR ITS LIFE', '#ff6b7e'); sfx.alarm();
+  flash = Math.max(flash, 0.3); shake = Math.max(shake, 0.4);
+}
+const RAGE_PACE = 1.3;
+function rageTick(e, dt) {
+  if (!e.rage || e.dead) return;
+  e.rageT -= dt;
+  if (e.rageT <= 0) { e.rageT = 2.6; e.rageRot += 0.42; starRing(e.x, e.y, 5, 4, 66, e.rageRot, 0.45, { av: 0.45, avT: 1.4 }); }
 }
 // steel hulls come apart: armour plates spin away from the blast, glowing hot at first, then cool and fade
 function shatter(e) {
