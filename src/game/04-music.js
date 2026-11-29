@@ -67,8 +67,8 @@ function buildMusicBus() {
   // less drive than a djent rig, so chords ring and bloom instead of fizzing; a soft top-end roll-off smooths the grain
   gtrIn = [-0.97, 0.97, -0.66, 0.66].map((pan, i) => {
     const inp = actx.createGain();
-    const out = cab(amp(inp, i < 2 ? 4.4 : 3.6, i % 2 ? 0.12 : 0.08));
-    const soft = biq('lowpass', i < 2 ? 3900 : 4600, 0.5); out.connect(soft);
+    const out = cab(amp(inp, i < 2 ? 5.6 : 4.6, i % 2 ? 0.12 : 0.08));
+    const soft = biq('lowpass', i < 2 ? 4300 : 4900, 0.5); out.connect(soft);
     const lvl = actx.createGain(); lvl.gain.value = i < 2 ? 0.38 : 0.22;
     soft.connect(lvl); panTo(lvl, pan, musicGain);
     const s = actx.createGain(); s.gain.value = 0.09; lvl.connect(s); s.connect(roomSend);
@@ -78,13 +78,13 @@ function buildMusicBus() {
   bassIn = actx.createGain();
   const bsh = actx.createWaveShaper(); bsh.curve = shaperCurve(2, 0.05); bsh.oversample = '4x';
   const [, , , , bOut] = wire(bassIn, biq('lowpass', 1400, 0.8), bsh, biq('peaking', 900, 1, 3), biq('lowpass', 3200, 0.7));
-  const bG = actx.createGain(); bG.gain.value = 0.34; bOut.connect(bG); bG.connect(musicGain);
+  const bG = actx.createGain(); bG.gain.value = 0.4; bOut.connect(bG); bG.connect(musicGain);
   // lead guitar rigs: amp, cab, tempo delay and a big room. The lead sits left of centre, the twin harmony right,
   // and each one's delay repeats on the far side so solos fill both speakers
   leadDelay = [];
   const rig = (pan, lvlV, dPan) => {
     const bus = actx.createGain(); bus.gain.value = 1;
-    const lOut = cab(amp(bus, 4.2, 0.1));
+    const lOut = cab(amp(bus, 4.9, 0.1));
     const lLvl = actx.createGain(); lLvl.gain.value = lvlV; lOut.connect(lLvl); panTo(lLvl, pan, musicGain);
     const d = actx.createDelay(1.5); d.delayTime.value = 0.32; leadDelay.push(d);
     const fb = actx.createGain(); fb.gain.value = 0.36;
@@ -254,7 +254,7 @@ function lead(m, at, dur, vol) { clean(m, at, dur, vol); }
 // pad chord: root, fifth and the scale's ninth, slow swell
 function padChord(root, at, dur, song, deg) {
   const third = diaThird(song, deg == null ? root - song.root : deg);
-  for (const iv of [12, 19, 24 + third, 26]) {
+  for (const iv of [12, 19, 24 + third, song && song.dark ? 31 : 26]) {
     for (const [d, pan] of [[0.997, -0.6], [1.003, 0.6]]) {
       const o = actx.createOscillator(); o.type = 'sawtooth'; o.frequency.setValueAtTime(midi(root + iv) * d, at);
       const g = actx.createGain(); g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(0.022, at + dur * 0.35);
@@ -484,6 +484,44 @@ SONGS.ending = { bpm: 92, root: 40, prog: [0, 9, 5, 7], cprog: [5, 7, 9, 4], sca
            [[0, 87, 4], [4, 83, 2], [6, 80, 2], [8, 83, 8]]],
   bridge: [[[0, 76, 4], [4, 80, 4], [8, 83, 8]], [[0, 85, 4], [4, 83, 4], [8, 80, 8]],
            [[0, 81, 4], [4, 80, 2], [6, 78, 2], [8, 76, 8]], [[0, 78, 6], [6, 80, 2], [8, 83, 8]]] };
+// ---------- v33: the dark pass ----------
+// Pat asked for less whimsy and more danger. Each stage song moves into a darker mode degree for degree, so its melodies
+// keep their shape but turn menacing (lydian and dorian become phrygian, the corona phrygian dominant, the heart harmonic
+// minor). The clean sparkle drops back, the ride cymbals give way to hats and double kick, the airy clean breakdown
+// becomes a heavy half-time one with the lead on top, and the last chorus no longer lifts up a key. The ending stays
+// bright: it is the one place the story lets the light back in.
+function remode(song, to, bpm) {
+  const from = song.scale;
+  const map = (n, base) => {
+    const r = n - base, pc = ((r % 12) + 12) % 12, oct = r - pc;
+    let i = from.length - 1; while (i > 0 && from[i] > pc) i--;
+    return base + oct + to[i] + (pc - from[i]);
+  };
+  for (const k of ['hook', 'melody', 'bridge']) if (song[k]) song[k] = song[k].map(bar => bar.map(n => { const m = n.slice(); m[1] = map(n[1], song.root); if (m[3]) m[3] = map(n[3], song.root); return m; }));
+  for (const k of ['prog', 'cprog']) if (song[k]) song[k] = song[k].map(d => map(d, 0));
+  song.scale = to; song.arp = ARP_DARK; song.dark = true; if (bpm) song.bpm = bpm;
+}
+const PHRYG = [0, 1, 3, 5, 7, 8, 10], PHRYG_DOM = [0, 1, 4, 5, 7, 8, 10], HARM_MIN = [0, 2, 3, 5, 7, 8, 11];
+remode(SONGS.vault, PHRYG, 150);
+remode(SONGS.hive, PHRYG, 124);
+remode(SONGS.corona, PHRYG_DOM, 174);
+remode(SONGS.heart, HARM_MIN, 114);
+remode(SONGS.root, HARM_MIN, 156);
+remode(SONGS.title, PHRYG, 132);
+for (const px of 'ahctr') {
+  const S = (k) => SECTIONS[px + k];
+  Object.assign(S('intro'), { arps: 0.07, tapS: null });
+  S('verse').arps = 0.03; S('verse2').arps = 0.025;
+  for (const k of ['verse2', 'chorus', 'chorus2', 'lift', 'tapsolo']) Object.assign(S(k), { ride: false, hats: 8 });
+  if ('acr'.includes(px)) for (const k of ['chorus', 'chorus2', 'lift', 'tapsolo']) S(k).kick = 'double';
+  S('chorus2').arps = 0.02; S('lift').arps = 0.02; S('lift').lift = 0;
+  Object.assign(S('tapsolo'), { tapV: 0.11, riff: 'X.xxX.xxO...X.x.', legato: false });
+  Object.assign(S('clean'), { arps: 0.03, lead: 'melody', line: 'bridge', riff: 'X..x..X...x.X...', kick: 'x..x..x...x.x...', snare: 'half', hats: 8, hatV: 0.8 });
+  Object.assign(S('swell'), { arps: 0.04, lead: 'hook', line: 'bridge' });
+}
+// harder verse riffs: driving sixteenths where the old ones skipped
+Object.assign(SECTIONS.averse, { riff: 'X.xxX.x.X.xxX.xx' }); SECTIONS.averse2.cell = 'X.xX.x.';
+Object.assign(SECTIONS.tverse, { riff: 'X..xX.x.X..x.x..' });
 const mus = { next: 0, step: 0, song: null };
 function musicTick() {
   if (!actx || actx.state !== 'running' || !gtrIn) return;

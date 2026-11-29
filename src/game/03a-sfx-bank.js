@@ -153,6 +153,33 @@ function renderGraft(seed, sr) {
   for (let i = n - Math.floor(0.01 * sr); i < n; i++) { const k = (n - i) / (0.01 * sr); L[i] *= k; R[i] *= k; }
   return [L, R];
 }
+// v33: the graft "chack": a hard, satisfying snap with bite, built to stack into a trill. A click, a short "ch" of
+// bright noise, then the "ack": a tight burst of mid noise with two clangy, inharmonic plate partials and a small low
+// knock under it, all saturated together so it punches. Short enough (about 70 ms) that a run plays as a clean trill.
+function renderChack(seed, sr) {
+  const rnd = mulberry(seed), n = Math.floor(0.085 * sr), L = new Float32Array(n), R = new Float32Array(n);
+  const wn = new Float32Array(n); for (let i = 0; i < n; i++) wn[i] = rnd() * 2 - 1;
+  const ch = svf(wn, () => 2900 + rnd() * 300, 1.2, 1, sr);
+  const ack = svf(wn, (i) => 1500 + 900 * Math.exp(-i / sr / 0.012), 3.5, 1, sr);
+  const p1 = 1180 + rnd() * 90, p2 = p1 * 2.37, k0 = 150 + rnd() * 20;
+  let kph = 0;
+  for (let i = 0; i < n; i++) {
+    const t = i / sr;
+    kph += 2 * Math.PI * k0 * (1 + 0.8 * Math.exp(-t / 0.006)) / sr;
+    const click = t < 0.0007 ? 1.3 * (1 - t / 0.0007) : 0;
+    const hiss = ch[i] * Math.exp(-t / 0.005) * 1.6;
+    const a = t - 0.004, body = a > 0 ? ack[i] * Math.exp(-a / 0.022) * 3.2 : 0;
+    const ring = a > 0 ? (Math.sin(2 * Math.PI * p1 * a) * 0.5 + Math.sin(2 * Math.PI * p2 * a) * 0.28) * Math.exp(-a / 0.028) : 0;
+    const knock = Math.sin(kph) * Math.exp(-t / 0.02) * 0.9;
+    L[i] = Math.tanh((click + hiss + body + ring + knock) * 1.5) * 0.92;
+    R[i] = Math.tanh((click + hiss * 0.9 + body * 1.05 + ring * 0.9 + knock) * 1.5) * 0.92;
+  }
+  // a gentle top roll-off so the snap reads as a solid "chack" in the mids, not a hiss
+  const lpk = 1 - Math.exp(-2 * Math.PI * 5200 / sr); let l = 0, r = 0;
+  for (let i = 0; i < n; i++) { l += (L[i] - l) * lpk; r += (R[i] - r) * lpk; L[i] = l; R[i] = r; }
+  for (let i = n - Math.floor(0.012 * sr); i < n; i++) { const k = (n - i) / (0.012 * sr); L[i] *= k; R[i] *= k; }
+  return [L, R];
+}
 // a thorn hitting your armour: a hard, dry hit on a steel plate. A sharp noise crack, a crunch of torn metal,
 // a short low body that rings for a moment without any pitch you could hum, and a heavy saturated thud.
 function renderArmor(seed, sr) {
@@ -180,7 +207,7 @@ function buildBank() {
   const jobs = [
     ['shot', () => renderShot(11, sr)], ['shot', () => renderShot(12, sr)], ['shot', () => renderShot(13, sr)],
     ['impact', () => renderImpact(21, sr)], ['impact', () => renderImpact(22, sr)], ['impact', () => renderImpact(23, sr)], ['impact', () => renderImpact(24, sr)],
-    ['graft', () => renderGraft(61, sr)], ['graft', () => renderGraft(62, sr)], ['graft', () => renderGraft(63, sr)],
+    ['chack', () => renderChack(91, sr)], ['chack', () => renderChack(92, sr)], ['chack', () => renderChack(93, sr)], ['chack', () => renderChack(94, sr)],
     ['strike', () => renderStrike(71, sr)], ['strike', () => renderStrike(72, sr)], ['strike', () => renderStrike(73, sr)],
     ['blastS', () => renderBlast(0.3, 1.0, 31, sr)], ['blastS', () => renderBlast(0.36, 1.1, 32, sr)], ['blastS', () => renderBlast(0.32, 1.0, 33, sr)],
     ['armor', () => renderArmor(81, sr)], ['armor', () => renderArmor(82, sr)], ['armor', () => renderArmor(83, sr)],

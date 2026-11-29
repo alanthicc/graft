@@ -1,5 +1,5 @@
 // ---------- portraits ----------
-// Wren and Maro as 1980s cel anime busts: real proportions, inked outlines, one hard shadow tone on skin and cloth,
+// Wren and Maro as 1980s cel anime busts, in a 3/4 view since v33: real proportions, inked outlines, one hard shadow tone on skin and cloth,
 // big glossy eyes under heavy lids, hair in sharp inked clumps with a sheen. Painted with paths in a 72 x 132 box
 // centred on (0, 0) and baked to each character's palette. 8 frames each: mouth shut or open, eyes open or shut,
 // calm or set (Wren) / afraid, with a sweat drop (Maro).
@@ -26,9 +26,9 @@ function faceOval(g, x, y, rx, ry, c) { g.fillStyle = c; g.beginPath(); g.ellips
 function faceStroke(g, pts, c, w) { g.strokeStyle = c; g.lineWidth = w; g.lineCap = 'round'; g.lineJoin = 'round'; g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.stroke(); }
 const FACE_INK = '#160d14';
 // the eyes: almond whites, a tall iris darker at the top, two shines, a heavy upper lid with a flick, a thin lower lid
-function faceEyes80(g, f, o) {
-  for (const s of [-1, 1]) {
-    const cx = s * o.ex, cy = o.ey, w = o.ew, inner = cx - s * w / 2, outer = cx + s * w / 2;
+function faceEye80(g, f, o, s, cx) {
+  {
+    const cy = o.ey, w = o.ew, inner = cx - s * w / 2, outer = cx + s * w / 2;
     if (f.blink) {
       faceStroke(g, [[inner, cy + 0.6], [cx, cy + 1.6], [outer, cy + 0.4], [outer + s * 1.4, cy - 0.6]], FACE_INK, 1.3);
     } else {
@@ -52,6 +52,16 @@ function faceEyes80(g, f, o) {
     faceShape(g, [[bi, iy], [bo, oy - 0.4], [bo + s * 0.6, oy + 0.4], [bi, iy + o.bw]], o.browC, FACE_INK, true, 0.5);
   }
 }
+function faceEyes80(g, f, o) { for (const s of [-1, 1]) faceEye80(g, f, o, s, s * o.ex); }
+// v33: eyes for a 3/4 face turned to the viewer's right: the near eye full width, the far eye squeezed by the turn and set
+// in close to the nose, and both looking the way the head turns
+function faceEyes34(g, f, o) {
+  for (const [s, cx, k] of [[-1, o.nx, 1], [1, o.fx, o.fk]]) {
+    g.save(); g.translate(cx, 0); g.scale(k, 1);
+    faceEye80(g, f, Object.assign({}, o, { look: s * o.lookX / k }), s, 0);
+    g.restore();
+  }
+}
 function faceMouth80(g, f, y, o) {
   if (f.mouth) {
     faceShape(g, [[-3, y], [0, y - 0.6], [3, y], [1.8, y + 2.6], [-1.6, y + 2.6]], '#5a1f24', FACE_INK, false, 0.7);
@@ -63,7 +73,7 @@ function paintWren(g, f) {
   const skin = '#f2cfb0', skinS = '#d49c7e', skinD = '#a86650', hair = '#20283e', hairS = '#121626', hairH = '#4a5c88';
   const head = (fn) => { g.save(); g.translate(0, -5); g.scale(1.15, 1.15); fn(); g.restore(); };
   // spiky hair behind the head, heavy at the sides
-  head(() => faceShape(g, [[-21, 10], [-25, -6], [-29, -18], [-24, -28], [-25, -40], [-14, -37], [-11, -48], [-2, -41], [6, -50], [11, -40], [21, -44], [20, -33], [29, -30], [25, -18], [27, -4], [21, 10]], hairS, FACE_INK, true));
+  head(() => { g.save(); g.translate(-3, 0); faceShape(g, [[-21, 10], [-26, -6], [-31, -18], [-25, -28], [-26, -40], [-14, -37], [-11, -48], [-2, -41], [6, -50], [11, -40], [21, -44], [20, -33], [27, -30], [24, -18], [25, -4], [20, 10]], hairS, FACE_INK, true); g.restore(); });
   // the flight suit: shoulders, a high collar, amber piping and the harness straps
   faceShape(g, [[-36, 66], [-36, 45], [-30, 37], [-16, 31], [-8, 29], [8, 29], [16, 31], [30, 37], [36, 45], [36, 66]], '#2a6f7c', FACE_INK, true);
   facePoly(g, [[12, 30], [30, 37], [36, 45], [36, 66], [20, 66], [16, 44]], '#174450');
@@ -71,28 +81,31 @@ function paintWren(g, f) {
   for (const s of [-1, 1]) facePoly(g, [[s * 34, 42], [s * 22, 34], [s * 21, 36.5], [s * 33, 45]], '#d08a2a');
   for (const s of [-1, 1]) faceShape(g, [[s * 9, 36], [s * 14, 35], [s * 17, 66], [s * 11, 66]], '#3c5a50', FACE_INK, true, 0.6);
   // neck, with the jaw's shadow on it, and the suit's high collar
-  faceShape(g, [[-6.5, 6], [6.5, 6], [7.5, 27], [-7.5, 27]], skin, FACE_INK, true);
-  facePoly(g, [[-6.5, 6], [6.5, 6], [7.2, 20], [2, 16], [-7, 17]], skinS);
+  faceShape(g, [[-9, 6], [4.5, 6], [5.5, 27], [-9.5, 27]], skin, FACE_INK, true);
+  facePoly(g, [[-9, 6], [4.5, 6], [5.2, 20], [-0.5, 16], [-9.2, 17]], skinS);
   faceShape(g, [[-12, 21], [12, 21], [14, 32], [6, 35], [0, 31], [-6, 35], [-14, 32]], '#2a6f7c', FACE_INK, true);
   facePoly(g, [[3, 22], [12, 21], [14, 32], [6, 35], [2, 32]], '#174450');
   head(() => {
-  // ears and the face, lit from the left, the right side in shadow
-  faceShape(g, [[-17.5, -7], [-21, -8], [-21.5, -1], [-18.5, 4.5]], skin, FACE_INK);
-  faceShape(g, [[17.5, -7], [21, -8], [21.5, -1], [18.5, 4.5]], skinS, FACE_INK);
-  const face = [[-17, -26], [-18, -10], [-16.8, 2], [-13.5, 9.5], [-7.5, 16.5], [0, 19.5], [7.5, 16.5], [13.5, 9.5], [16.8, 2], [18, -10], [17, -26]];
+  // v33: a 3/4 view, turned toward the viewer's right. Only the near ear shows, set back toward the nape; the far side of
+  // the face runs brow, eye socket, cheekbone, cheek, chin, and falls into shadow along the line of the nose
+  faceShape(g, [[-15.5, -7], [-19.5, -8.5], [-20, -0.5], [-16.5, 5]], skin, FACE_INK);
+  faceStroke(g, [[-17.4, -5], [-18.3, -1.2], [-17, 2]], skinD, 0.6);
+  const face = [[-15.5, -26], [-16.5, -12], [-16, -2], [-14.5, 8], [-9.5, 15], [-2, 19.2], [4, 20], [9, 17], [12.4, 11.5], [14.6, 6], [16.4, -1.5], [15.2, -7.5], [16.4, -13], [15.6, -26]];
   faceShape(g, face, skin, FACE_INK);
   g.save(); facePath(g, faceCurve(face)); g.clip();
-  facePoly(g, [[6, -26], [20, -26], [20, 21], [0, 21], [6.5, 14.5], [10.5, 5], [11, -8]], skinS);
-  facePoly(g, [[-16, 6], [-11, 12.5], [-6, 16.5], [-9, 11]], skinS);
-  facePoly(g, [[-20, -16], [20, -16], [20, -9], [12, -11], [8, -8.5], [3, -11.5], [-2, -9], [-7, -12], [-12, -9], [-20, -11]], skinS);
+  facePoly(g, [[5.5, -26], [22, -26], [22, 22], [4, 22], [8.5, 15], [11, 9.5], [10.6, 6.8], [6.2, -0.8], [6.4, -9]], skinS);
+  facePoly(g, [[-15, 5], [-10, 12], [-4, 16.5], [-8, 10.5]], skinS);
+  facePoly(g, [[-20, -16], [20, -16], [20, -9], [13, -10.5], [9, -8.5], [5, -11.5], [0, -9], [-5, -12], [-10, -9], [-20, -11]], skinS);
   g.restore();
-  faceEyes80(g, f, { ex: 8, ey: -3.2, ew: 10.4, ir: 2.9, look: -0.2, irisD: '#3c5a50', iris: '#6a8f80', brow: 'set', browC: hair, bw: 1.6, flick: 0.6 });
-  // the nose: a shadow down one side and a nostril tick; a scar across the left cheekbone
-  facePoly(g, [[1.2, -1], [2.8, 6.6], [0.4, 7.6], [1.6, 5.6]], skinD);
-  faceStroke(g, [[-0.6, 7.6], [0.8, 7.9]], skinD, 0.6);
-  faceStroke(g, [[-14.5, 3.5], [-10.5, 5.2]], '#8a4a40', 0.6);
-  faceMouth80(g, f, 11.5, { tongue: '#c9606a', lip: skinD });
-  // front hair: a heavy fringe swept to the right in sharp inked locks, with a sheen along the crown
+  faceEyes34(g, f, { nx: -4.6, fx: 10.2, fk: 0.64, ey: -3.2, ew: 10.4, ir: 2.9, lookX: 0.9, irisD: '#3c5a50', iris: '#6a8f80', brow: 'set', browC: hair, bw: 1.6, flick: 0.6 });
+  // the nose in profile against the far cheek: the bridge edge, the tip and a nostril tick; a scar on the near cheekbone
+  faceStroke(g, [[5.8, -4], [7.8, 2.6], [10.4, 6.6]], skinD, 0.7);
+  faceShape(g, [[10.6, 6.6], [9.4, 8.3], [6.8, 8.5]], skinD, null, true);
+  faceStroke(g, [[7.4, 8.3], [8.7, 8.1]], FACE_INK, 0.6);
+  faceStroke(g, [[-13, 3], [-9, 4.8]], '#8a4a40', 0.6);
+  g.save(); g.translate(5.2, 0); g.scale(0.82, 1); faceMouth80(g, f, 12, { tongue: '#c9606a', lip: skinD }); g.restore();
+  // front hair: the heavy fringe, swept the way the head turns, with a sheen along the crown
+  g.save(); g.translate(2, 0);
   const fringe = [[-19, 2], [-20, -14], [-17, -26], [-8, -33], [4, -34], [14, -30], [20, -22], [21, -10], [19.5, 0], [17, -6], [14.5, 1], [13, -9], [9, -4], [8, -12.5], [3.5, -7], [2, -14], [-3, -8.5], [-5, -15], [-9, -9], [-11.5, -15], [-15, -6], [-16.5, -12]];
   faceShape(g, fringe, hair, FACE_INK, true);
   for (const p of [[[-16, -24], [-25, -33], [-11, -31]], [[-6, -32], [-4, -44], [3, -33]], [[6, -33], [16, -42], [14, -29]], [[15, -26], [26, -28], [20, -18]], [[-18, -14], [-27, -16], [-19, -6]]]) faceShape(g, p, hair, FACE_INK, true);
@@ -101,53 +114,63 @@ function paintWren(g, f) {
   facePoly(g, [[8, -29.5], [12.5, -26.5], [11.8, -25.2], [7.4, -28]], hairH);
   facePoly(g, [[-15, -18], [-11, -21.5], [-10.6, -20], [-14.2, -16.4]], hairH);
   facePoly(g, [[10, -12], [13, -9], [13.6, -16]], hairS); facePoly(g, [[-5, -15], [-3, -8.5], [-1.6, -13]], hairS);
-  // the headset: an earpiece with a teal light and a mic boom to the mouth
-  faceShape(g, [[-23.5, -5], [-19, -6], [-18.5, 3], [-23, 4]], '#2b2f38', FACE_INK, true);
-  faceOval(g, -21, -1, 1.1, 1.3, '#4fd0c8');
-  faceStroke(g, [[-20, 3], [-15, 9], [-6.5, 12.6]], FACE_INK, 1.5); faceStroke(g, [[-20, 3], [-15, 9], [-6.5, 12.6]], '#2b2f38', 0.8);
-  faceOval(g, -5.8, 12.8, 1.2, 1, '#2b2f38');
+  g.restore();
+  // the headset on the near ear: an earpiece with a teal light and a mic boom round to the mouth
+  faceShape(g, [[-22, -5], [-17.5, -6], [-17, 3], [-21.5, 4]], '#2b2f38', FACE_INK, true);
+  faceOval(g, -19.5, -1, 1.1, 1.3, '#4fd0c8');
+  faceStroke(g, [[-18.5, 3], [-12, 10], [1.5, 13.6]], FACE_INK, 1.5); faceStroke(g, [[-18.5, 3], [-12, 10], [1.5, 13.6]], '#2b2f38', 0.8);
+  faceOval(g, 2.2, 13.8, 1.2, 1, '#2b2f38');
   });
 }
 function paintMaro(g, f) {
+  // v33: a 3/4 view like Wren's, mirrored so Maro, on the right of the talk bar, turns toward the text on the left
+  g.save(); g.scale(-1, 1);
   const skin = '#f5d8c2', skinS = '#d8a68e', skinD = '#ac785f', hair = '#cfd3e6', hairS = '#9a9fbf', hairD = '#6e7296';
   const head = (fn) => { g.save(); g.translate(0, -5); g.scale(1.15, 1.15); fn(); g.restore(); };
-  // long silver hair falling behind the shoulders
-  head(() => { faceShape(g, [[-22, -24], [-16, -36], [-4, -41], [8, -41], [18, -36], [24, -24], [26, 0], [29, 40], [30, 62], [-30, 62], [-29, 40], [-26, 0]], hairS, FACE_INK);
-  facePoly(g, [[14, -30], [24, -24], [26, 0], [29, 40], [30, 62], [18, 62], [20, 20]], hairD); });
+  // long silver hair falling behind the shoulders, its mass set back behind the turned head
+  head(() => { g.save(); g.translate(-2.5, 0); faceShape(g, [[-22, -24], [-16, -36], [-4, -41], [8, -41], [18, -36], [23, -24], [24, 0], [27, 40], [28, 62], [-31, 62], [-30, 40], [-27, 0]], hairS, FACE_INK);
+  facePoly(g, [[14, -30], [23, -24], [24, 0], [27, 40], [28, 62], [17, 62], [19, 20]], hairD); g.restore(); });
   // the lab coat over a dark turtleneck, lapels open
   faceShape(g, [[-36, 66], [-36, 48], [-30, 40], [-16, 34], [16, 34], [30, 40], [36, 48], [36, 66]], '#e2e6ee', FACE_INK, true);
   facePoly(g, [[14, 34], [30, 40], [36, 48], [36, 66], [22, 66]], '#a6aec0');
-  faceShape(g, [[-6, 6], [6, 6], [7, 26], [-7, 26]], skin, FACE_INK, true);
-  facePoly(g, [[-6, 6], [6, 6], [6.8, 19], [1, 15.5], [-6.5, 16.5]], skinS);
-  faceShape(g, [[-9, 22], [9, 22], [10, 36], [5, 66], [-5, 66], [-10, 36]], '#2e2a40', FACE_INK, true);
-  faceShape(g, [[-16, 34], [-9, 32], [-4, 66], [-12, 66], [-19, 46]], '#f2f4fa', FACE_INK, true);
-  faceShape(g, [[16, 34], [9, 32], [4, 66], [12, 66], [19, 46]], '#a6aec0', FACE_INK, true);
+  faceShape(g, [[-8.5, 6], [4.5, 6], [5.5, 26], [-9, 26]], skin, FACE_INK, true);
+  facePoly(g, [[-8.5, 6], [4.5, 6], [5.2, 19], [-1, 15.5], [-8.6, 16.5]], skinS);
+  faceShape(g, [[-10, 22], [8, 22], [9, 36], [4, 66], [-6, 66], [-11, 36]], '#2e2a40', FACE_INK, true);
+  faceShape(g, [[-17, 34], [-10, 32], [-5, 66], [-13, 66], [-20, 46]], '#f2f4fa', FACE_INK, true);
+  faceShape(g, [[15, 34], [8, 32], [3, 66], [11, 66], [18, 46]], '#a6aec0', FACE_INK, true);
   head(() => {
-  // the face, softer, lit from the left
-  const face = [[-16.5, -26], [-17.5, -10], [-16, 2], [-12.5, 9.5], [-7, 16], [0, 18.5], [7, 16], [12.5, 9.5], [16, 2], [17.5, -10], [16.5, -26]];
+  // the face, softer than Wren's: brow, eye socket, cheekbone and chin on the far side, which falls into shadow at the nose
+  const face = [[-15, -26], [-16, -12], [-15.5, -2], [-13.5, 8], [-8.5, 14.5], [-1.5, 18], [4, 18.8], [8.5, 16], [11.8, 10.8], [14, 5.5], [15.8, -1.5], [14.6, -7.5], [15.8, -13], [15, -26]];
   faceShape(g, face, skin, FACE_INK);
   g.save(); facePath(g, faceCurve(face)); g.clip();
-  facePoly(g, [[6, -26], [20, -26], [20, 20], [0, 20], [6.5, 13.5], [10, 4], [10.6, -8]], skinS);
+  facePoly(g, [[5.4, -26], [22, -26], [22, 21], [4, 21], [8.2, 14], [10.6, 9], [10.2, 6.4], [6, -0.8], [6.2, -9]], skinS);
   facePoly(g, [[-20, -17], [20, -17], [20, -11], [10, -9], [2, -12.5], [-6, -9.5], [-14, -12], [-20, -10]], skinS);
   g.restore();
-  faceEyes80(g, f, { ex: 7.6, ey: -3, ew: 10, ir: 2.8, look: 0, irisD: '#4a4258', iris: '#7553b5', brow: 'fear', browC: hairS, bw: 1.1, flick: 1, down: true });
-  // thin glasses with a glint on the left lens
-  for (const s of [-1, 1]) { const cx = s * 7.6; faceStroke(g, [[cx - 5.4, -6.4], [cx + 5.4, -6.4], [cx + 5, 1.8], [cx - 5, 1.8], [cx - 5.4, -6.4]], '#2e2a40', 0.8); }
-  faceStroke(g, [[-2, -4.6], [2, -4.6]], '#2e2a40', 0.8);
-  facePoly(g, [[-10.6, -5.4], [-9.2, -5.4], [-11.6, -1.2], [-12.6, -1.2]], '#f7f4f2');
-  facePoly(g, [[1, -0.6], [2.4, 6], [0.4, 7], [1.4, 5]], skinD);
-  faceMouth80(g, f, 11, { tongue: '#c97b84', lip: skinD });
-  // side-swept bangs parted on the left, long locks framing the face, a sheen, and a red hair clip
+  faceEyes34(g, f, { nx: -4.4, fx: 9.8, fk: 0.64, ey: -3, ew: 10, ir: 2.8, lookX: 0.6, irisD: '#4a4258', iris: '#7553b5', brow: 'fear', browC: hairS, bw: 1.1, flick: 1, down: true });
+  // thin glasses: the near lens full, the far lens foreshortened, the arm running back toward the hidden ear, a glint
+  faceStroke(g, [[-9.8, -6.4], [1, -6.4], [0.6, 1.8], [-9.4, 1.8], [-9.8, -6.4]], '#2e2a40', 0.8);
+  faceStroke(g, [[6.2, -6.4], [13.2, -6.4], [12.9, 1.8], [6.4, 1.8], [6.2, -6.4]], '#2e2a40', 0.8);
+  faceStroke(g, [[1, -4.6], [6.2, -4.6]], '#2e2a40', 0.8);
+  faceStroke(g, [[-9.8, -5.8], [-16.5, -6.6]], '#2e2a40', 0.8);
+  facePoly(g, [[-7.6, -5.4], [-6.2, -5.4], [-8.6, -1.2], [-9.6, -1.2]], '#f7f4f2');
+  // the nose in profile against the far cheek
+  faceStroke(g, [[5.6, -3.6], [7.6, 2.6], [10, 6.2]], skinD, 0.7);
+  faceShape(g, [[10.2, 6.2], [9, 7.8], [6.6, 8]], skinD, null, true);
+  g.save(); g.translate(5, 0); g.scale(0.82, 1); faceMouth80(g, f, 11.4, { tongue: '#c97b84', lip: skinD }); g.restore();
+  // side-swept bangs parted on the near side, long locks framing the face, a sheen, and a red hair clip
+  g.save(); g.translate(1.5, 0);
   faceShape(g, [[-18, -4], [-19, -16], [-15, -28], [-6, -34], [6, -34], [15, -29], [19.5, -18], [19, -6], [16.5, -13], [12, -9], [7, -15], [2, -10], [-3, -16], [-8, -9.5], [-12, -14], [-15, -6]], hair, FACE_INK, true);
-  faceShape(g, [[-17, -10], [-14.5, 4], [-16, 24], [-13.5, 40], [-20, 34], [-22, 14], [-21, -6]], hair, FACE_INK);
-  faceShape(g, [[17, -10], [14.5, 4], [16, 24], [13.5, 40], [20, 34], [22, 14], [21, -6]], hairS, FACE_INK);
-  facePoly(g, [[-11, -28], [-2, -31.5], [6, -31], [5, -29.4], [-2, -29.6], [-10, -26]], '#f2f4fa');
-  facePoly(g, [[-19, -2], [-18, 12], [-17.2, 12], [-17.8, -1]], '#f2f4fa');
-  facePoly(g, [[7, -15], [12, -9], [12.8, -14]], hairS);
-  faceShape(g, [[9, -24], [14, -22], [13.4, -19.6], [8.4, -21.6]], '#c84f7a', FACE_INK, true, 0.5);
-  // a sweat drop when afraid
-  if (f.mood) { faceShape(g, [[11.5, -9], [13.5, -5.5], [13, -3.4], [10.4, -3.4], [10, -5.5]], '#9fd8ff', FACE_INK, false, 0.5); faceOval(g, 11.2, -5, 0.5, 0.8, '#f7f4f2'); }
+  g.restore();
+  faceShape(g, [[-16, -10], [-13.5, 4], [-15, 24], [-12.5, 40], [-19, 34], [-21, 14], [-20, -6]], hair, FACE_INK);
+  faceShape(g, [[17.5, -10], [15.5, 4], [16.5, 24], [14.5, 38], [19.5, 33], [21, 14], [20.5, -6]], hairS, FACE_INK);
+  facePoly(g, [[-9.5, -28], [-0.5, -31.5], [7.5, -31], [6.5, -29.4], [-0.5, -29.6], [-8.5, -26]], '#f2f4fa');
+  facePoly(g, [[-18, -2], [-17, 12], [-16.2, 12], [-16.8, -1]], '#f2f4fa');
+  facePoly(g, [[8.5, -15], [13.5, -9], [14.3, -14]], hairS);
+  faceShape(g, [[10.5, -24], [15.5, -22], [14.9, -19.6], [9.9, -21.6]], '#c84f7a', FACE_INK, true, 0.5);
+  // a sweat drop at the far temple when afraid
+  if (f.mood) { faceShape(g, [[12, -9], [14, -5.5], [13.5, -3.4], [10.9, -3.4], [10.5, -5.5]], '#9fd8ff', FACE_INK, false, 0.5); faceOval(g, 11.7, -5, 0.5, 0.8, '#f7f4f2'); }
   });
+  g.restore();
 }
 const FACES = { ok: null, im: {} };
 const faceIdx = (f) => (f.mouth ? 1 : 0) + (f.blink ? 2 : 0) + (f.mood ? 4 : 0);

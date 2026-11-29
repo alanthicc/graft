@@ -524,6 +524,7 @@ function sn(dur, vol, type, f0, f1, o) {
 }
 const PENT = [0, 3, 5, 7, 10];
 function crackle(n, spread, vol, delay) { for (let i = 0; i < n; i++) sn(0.012 + Math.random() * 0.02, vol * (0.5 + Math.random() * 0.5), 'bandpass', 1500 + Math.random() * 4000, 0, { q: 2, delay: (delay || 0) + Math.random() * spread }); }
+let chackAt = 0, chackN = 0;   // v33: when the last graft chack was scheduled, and how many so far
 const sfx = {
   // your gun: a soft hiss and a tiny pluck, quiet because it never stops
   // your gun: a tight, punchy pulse with a little kick under it, short so it never smears
@@ -538,16 +539,23 @@ const sfx = {
   // a graft taking hold: a servo clamp and metal tick (tech) fused with a wet bio squelch and thump (organic),
   // tuned to a pentatonic note so a fast graze streak plays a rising phrase
   graft(n, x) {
-    if (!gate('graft', 30)) return;
-    const idx = Math.max(0, n - 1), m = 66 + PENT[idx % 5] + 12 * (Math.floor(idx / 5) % 3), f = midi(m);
-    if (!bank('graft', 0.5, { pan: panX(x), vary: 0.05, verb: 0.06 })) {
-      sv('square', 2200, 2200, 0.008, 0.07, { delay: 0.018 });                   // the click
-      sv('square', 3300, 3300, 0.005, 0.04, { delay: 0.04 });                    // confirm
-      sn(0.004, 0.06, 'highpass', 5000, 0, { q: 1 });                            // pre-tick
+    // v33: each graft is a "chack". Grafts that land close together are spaced into an even trill (never closer than
+    // 52 ms apart, never queued more than a third of a second ahead), and the pitch climbs a little with every link
+    // of the streak, so a run of grafts goes "chack chack chack chack" and tightens upward. Alternate hits lean left
+    // and right so the trill has some width.
+    if (!actx || muted) return;
+    const now = actx.currentTime, gap = 0.052;
+    let at = Math.max(now, chackAt + gap);
+    if (at - now > 0.34) return;
+    chackAt = at; chackN++;
+    const run = Math.min(typeof streak === 'number' ? streak : 0, 24), rate = 1 + run * 0.018, side = chackN % 2 ? 0.12 : -0.12;
+    if (!bank('chack', 0.62, { pan: panX(x) + side, vary: 0.03, rate, verb: 0.05, delay: at - now })) {
+      const d = at - now;
+      sn(0.006, 0.14, 'highpass', 4200, 0, { delay: d });
+      sn(0.03, 0.2, 'bandpass', 2300 * rate, 1400 * rate, { q: 3.5, delay: d + 0.004 });
+      sv('square', 1180 * rate, 1150 * rate, 0.03, 0.035, { lp: 4000, delay: d + 0.004 });
+      sv('sine', 160, 100, 0.03, 0.12, { delay: d });
     }
-    // the climbing note, landing with the lock: a short bright pluck so a run of grafts still plays a scale
-    sv('square', f * 2, f * 2, 0.06, 0.022, { lp: 5000, verb: 0.25, delay: 0.04 });
-    sv('sine', f * 4.01, f * 4, 0.05, 0.012, { verb: 0.2, delay: 0.04 });
   },
   // the whole shell is grafted: a ~1.7 s signature. A rising bio-mechanical swell, a two-stage metal lock,
   // a heartbeat, then a shimmering chord over a sub drop.
@@ -918,6 +926,33 @@ function renderGraft(seed, sr) {
   for (let i = n - Math.floor(0.01 * sr); i < n; i++) { const k = (n - i) / (0.01 * sr); L[i] *= k; R[i] *= k; }
   return [L, R];
 }
+// v33: the graft "chack": a hard, satisfying snap with bite, built to stack into a trill. A click, a short "ch" of
+// bright noise, then the "ack": a tight burst of mid noise with two clangy, inharmonic plate partials and a small low
+// knock under it, all saturated together so it punches. Short enough (about 70 ms) that a run plays as a clean trill.
+function renderChack(seed, sr) {
+  const rnd = mulberry(seed), n = Math.floor(0.085 * sr), L = new Float32Array(n), R = new Float32Array(n);
+  const wn = new Float32Array(n); for (let i = 0; i < n; i++) wn[i] = rnd() * 2 - 1;
+  const ch = svf(wn, () => 2900 + rnd() * 300, 1.2, 1, sr);
+  const ack = svf(wn, (i) => 1500 + 900 * Math.exp(-i / sr / 0.012), 3.5, 1, sr);
+  const p1 = 1180 + rnd() * 90, p2 = p1 * 2.37, k0 = 150 + rnd() * 20;
+  let kph = 0;
+  for (let i = 0; i < n; i++) {
+    const t = i / sr;
+    kph += 2 * Math.PI * k0 * (1 + 0.8 * Math.exp(-t / 0.006)) / sr;
+    const click = t < 0.0007 ? 1.3 * (1 - t / 0.0007) : 0;
+    const hiss = ch[i] * Math.exp(-t / 0.005) * 1.6;
+    const a = t - 0.004, body = a > 0 ? ack[i] * Math.exp(-a / 0.022) * 3.2 : 0;
+    const ring = a > 0 ? (Math.sin(2 * Math.PI * p1 * a) * 0.5 + Math.sin(2 * Math.PI * p2 * a) * 0.28) * Math.exp(-a / 0.028) : 0;
+    const knock = Math.sin(kph) * Math.exp(-t / 0.02) * 0.9;
+    L[i] = Math.tanh((click + hiss + body + ring + knock) * 1.5) * 0.92;
+    R[i] = Math.tanh((click + hiss * 0.9 + body * 1.05 + ring * 0.9 + knock) * 1.5) * 0.92;
+  }
+  // a gentle top roll-off so the snap reads as a solid "chack" in the mids, not a hiss
+  const lpk = 1 - Math.exp(-2 * Math.PI * 5200 / sr); let l = 0, r = 0;
+  for (let i = 0; i < n; i++) { l += (L[i] - l) * lpk; r += (R[i] - r) * lpk; L[i] = l; R[i] = r; }
+  for (let i = n - Math.floor(0.012 * sr); i < n; i++) { const k = (n - i) / (0.012 * sr); L[i] *= k; R[i] *= k; }
+  return [L, R];
+}
 // a thorn hitting your armour: a hard, dry hit on a steel plate. A sharp noise crack, a crunch of torn metal,
 // a short low body that rings for a moment without any pitch you could hum, and a heavy saturated thud.
 function renderArmor(seed, sr) {
@@ -945,7 +980,7 @@ function buildBank() {
   const jobs = [
     ['shot', () => renderShot(11, sr)], ['shot', () => renderShot(12, sr)], ['shot', () => renderShot(13, sr)],
     ['impact', () => renderImpact(21, sr)], ['impact', () => renderImpact(22, sr)], ['impact', () => renderImpact(23, sr)], ['impact', () => renderImpact(24, sr)],
-    ['graft', () => renderGraft(61, sr)], ['graft', () => renderGraft(62, sr)], ['graft', () => renderGraft(63, sr)],
+    ['chack', () => renderChack(91, sr)], ['chack', () => renderChack(92, sr)], ['chack', () => renderChack(93, sr)], ['chack', () => renderChack(94, sr)],
     ['strike', () => renderStrike(71, sr)], ['strike', () => renderStrike(72, sr)], ['strike', () => renderStrike(73, sr)],
     ['blastS', () => renderBlast(0.3, 1.0, 31, sr)], ['blastS', () => renderBlast(0.36, 1.1, 32, sr)], ['blastS', () => renderBlast(0.32, 1.0, 33, sr)],
     ['armor', () => renderArmor(81, sr)], ['armor', () => renderArmor(82, sr)], ['armor', () => renderArmor(83, sr)],
@@ -986,7 +1021,7 @@ const panX = (x) => x === undefined ? 0 : clamp((x - W / 2) / (W / 2), -1, 1) * 
 // == 03b-voice.js ==
 // ---------- the announcer: a female voice calls out the big moments ----------
 // Uses the browser's own speech voices (no files to download). Picks a female English voice where the system
-// has one, speaks very low and slow (pitch 0.15, rate 0.74; browsers allow 0 to 2), and ducks the music under each line. V turns it off and on.
+// has one, speaks as low and slow as the browser allows (v33: pitch 0.02, rate 0.6; browsers allow 0 to 2, and some voices treat an exact 0 as normal), with a longer breath between phrases, and ducks the music under each line. V turns it off and on.
 let voiceOn = (() => { try { return localStorage.getItem('graft.voice') !== '0'; } catch (e) { return true; } })();
 let voicePick = null, voiceBusyT = 0;
 const VOICE_PREF = /samantha|google us english|zira|aria|jenny|ava|allison|susan|victoria|karen|moira|tessa|serena|fiona|female|libby|sonia|natasha/i;
@@ -1006,9 +1041,9 @@ function say(text, pri) {
     const now = performance.now();
     if (speechSynthesis.speaking) { if (pri <= voiceBusyT) return; speechSynthesis.cancel(); }
     if (!voicePick) findVoice();
-    const u = new SpeechSynthesisUtterance(text);
+    const u = new SpeechSynthesisUtterance(String(text).replace(/\. (?=\S)/g, '... '));
     if (voicePick) { u.voice = voicePick; u.lang = voicePick.lang; }
-    u.rate = 0.74; u.pitch = 0.15; u.volume = 1;
+    u.rate = 0.6; u.pitch = 0.02; u.volume = 1;
     u.onstart = () => { if (musicGain && musicOn && actx) { const g = musicGain.gain, at = actx.currentTime; g.cancelScheduledValues(at); g.setTargetAtTime(MUSIC_VOL * 0.55, at, 0.05); } };
     u.onend = u.onerror = () => { voiceBusyT = 0; if (musicGain && musicOn && actx) { const g = musicGain.gain, at = actx.currentTime; g.cancelScheduledValues(at); g.setTargetAtTime(MUSIC_VOL, at, 0.25); } };
     voiceBusyT = pri; speechSynthesis.speak(u);
@@ -1094,8 +1129,8 @@ function buildMusicBus() {
   // less drive than a djent rig, so chords ring and bloom instead of fizzing; a soft top-end roll-off smooths the grain
   gtrIn = [-0.97, 0.97, -0.66, 0.66].map((pan, i) => {
     const inp = actx.createGain();
-    const out = cab(amp(inp, i < 2 ? 4.4 : 3.6, i % 2 ? 0.12 : 0.08));
-    const soft = biq('lowpass', i < 2 ? 3900 : 4600, 0.5); out.connect(soft);
+    const out = cab(amp(inp, i < 2 ? 5.6 : 4.6, i % 2 ? 0.12 : 0.08));
+    const soft = biq('lowpass', i < 2 ? 4300 : 4900, 0.5); out.connect(soft);
     const lvl = actx.createGain(); lvl.gain.value = i < 2 ? 0.38 : 0.22;
     soft.connect(lvl); panTo(lvl, pan, musicGain);
     const s = actx.createGain(); s.gain.value = 0.09; lvl.connect(s); s.connect(roomSend);
@@ -1105,13 +1140,13 @@ function buildMusicBus() {
   bassIn = actx.createGain();
   const bsh = actx.createWaveShaper(); bsh.curve = shaperCurve(2, 0.05); bsh.oversample = '4x';
   const [, , , , bOut] = wire(bassIn, biq('lowpass', 1400, 0.8), bsh, biq('peaking', 900, 1, 3), biq('lowpass', 3200, 0.7));
-  const bG = actx.createGain(); bG.gain.value = 0.34; bOut.connect(bG); bG.connect(musicGain);
+  const bG = actx.createGain(); bG.gain.value = 0.4; bOut.connect(bG); bG.connect(musicGain);
   // lead guitar rigs: amp, cab, tempo delay and a big room. The lead sits left of centre, the twin harmony right,
   // and each one's delay repeats on the far side so solos fill both speakers
   leadDelay = [];
   const rig = (pan, lvlV, dPan) => {
     const bus = actx.createGain(); bus.gain.value = 1;
-    const lOut = cab(amp(bus, 4.2, 0.1));
+    const lOut = cab(amp(bus, 4.9, 0.1));
     const lLvl = actx.createGain(); lLvl.gain.value = lvlV; lOut.connect(lLvl); panTo(lLvl, pan, musicGain);
     const d = actx.createDelay(1.5); d.delayTime.value = 0.32; leadDelay.push(d);
     const fb = actx.createGain(); fb.gain.value = 0.36;
@@ -1281,7 +1316,7 @@ function lead(m, at, dur, vol) { clean(m, at, dur, vol); }
 // pad chord: root, fifth and the scale's ninth, slow swell
 function padChord(root, at, dur, song, deg) {
   const third = diaThird(song, deg == null ? root - song.root : deg);
-  for (const iv of [12, 19, 24 + third, 26]) {
+  for (const iv of [12, 19, 24 + third, song && song.dark ? 31 : 26]) {
     for (const [d, pan] of [[0.997, -0.6], [1.003, 0.6]]) {
       const o = actx.createOscillator(); o.type = 'sawtooth'; o.frequency.setValueAtTime(midi(root + iv) * d, at);
       const g = actx.createGain(); g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(0.022, at + dur * 0.35);
@@ -1511,6 +1546,44 @@ SONGS.ending = { bpm: 92, root: 40, prog: [0, 9, 5, 7], cprog: [5, 7, 9, 4], sca
            [[0, 87, 4], [4, 83, 2], [6, 80, 2], [8, 83, 8]]],
   bridge: [[[0, 76, 4], [4, 80, 4], [8, 83, 8]], [[0, 85, 4], [4, 83, 4], [8, 80, 8]],
            [[0, 81, 4], [4, 80, 2], [6, 78, 2], [8, 76, 8]], [[0, 78, 6], [6, 80, 2], [8, 83, 8]]] };
+// ---------- v33: the dark pass ----------
+// Pat asked for less whimsy and more danger. Each stage song moves into a darker mode degree for degree, so its melodies
+// keep their shape but turn menacing (lydian and dorian become phrygian, the corona phrygian dominant, the heart harmonic
+// minor). The clean sparkle drops back, the ride cymbals give way to hats and double kick, the airy clean breakdown
+// becomes a heavy half-time one with the lead on top, and the last chorus no longer lifts up a key. The ending stays
+// bright: it is the one place the story lets the light back in.
+function remode(song, to, bpm) {
+  const from = song.scale;
+  const map = (n, base) => {
+    const r = n - base, pc = ((r % 12) + 12) % 12, oct = r - pc;
+    let i = from.length - 1; while (i > 0 && from[i] > pc) i--;
+    return base + oct + to[i] + (pc - from[i]);
+  };
+  for (const k of ['hook', 'melody', 'bridge']) if (song[k]) song[k] = song[k].map(bar => bar.map(n => { const m = n.slice(); m[1] = map(n[1], song.root); if (m[3]) m[3] = map(n[3], song.root); return m; }));
+  for (const k of ['prog', 'cprog']) if (song[k]) song[k] = song[k].map(d => map(d, 0));
+  song.scale = to; song.arp = ARP_DARK; song.dark = true; if (bpm) song.bpm = bpm;
+}
+const PHRYG = [0, 1, 3, 5, 7, 8, 10], PHRYG_DOM = [0, 1, 4, 5, 7, 8, 10], HARM_MIN = [0, 2, 3, 5, 7, 8, 11];
+remode(SONGS.vault, PHRYG, 150);
+remode(SONGS.hive, PHRYG, 124);
+remode(SONGS.corona, PHRYG_DOM, 174);
+remode(SONGS.heart, HARM_MIN, 114);
+remode(SONGS.root, HARM_MIN, 156);
+remode(SONGS.title, PHRYG, 132);
+for (const px of 'ahctr') {
+  const S = (k) => SECTIONS[px + k];
+  Object.assign(S('intro'), { arps: 0.07, tapS: null });
+  S('verse').arps = 0.03; S('verse2').arps = 0.025;
+  for (const k of ['verse2', 'chorus', 'chorus2', 'lift', 'tapsolo']) Object.assign(S(k), { ride: false, hats: 8 });
+  if ('acr'.includes(px)) for (const k of ['chorus', 'chorus2', 'lift', 'tapsolo']) S(k).kick = 'double';
+  S('chorus2').arps = 0.02; S('lift').arps = 0.02; S('lift').lift = 0;
+  Object.assign(S('tapsolo'), { tapV: 0.11, riff: 'X.xxX.xxO...X.x.', legato: false });
+  Object.assign(S('clean'), { arps: 0.03, lead: 'melody', line: 'bridge', riff: 'X..x..X...x.X...', kick: 'x..x..x...x.x...', snare: 'half', hats: 8, hatV: 0.8 });
+  Object.assign(S('swell'), { arps: 0.04, lead: 'hook', line: 'bridge' });
+}
+// harder verse riffs: driving sixteenths where the old ones skipped
+Object.assign(SECTIONS.averse, { riff: 'X.xxX.x.X.xxX.xx' }); SECTIONS.averse2.cell = 'X.xX.x.';
+Object.assign(SECTIONS.tverse, { riff: 'X..xX.x.X..x.x..' });
 const mus = { next: 0, step: 0, song: null };
 function musicTick() {
   if (!actx || actx.state !== 'running' || !gtrIn) return;
@@ -7511,7 +7584,7 @@ function render() {
 
 // == 20c-story-draw.js ==
 // ---------- portraits ----------
-// Wren and Maro as 1980s cel anime busts: real proportions, inked outlines, one hard shadow tone on skin and cloth,
+// Wren and Maro as 1980s cel anime busts, in a 3/4 view since v33: real proportions, inked outlines, one hard shadow tone on skin and cloth,
 // big glossy eyes under heavy lids, hair in sharp inked clumps with a sheen. Painted with paths in a 72 x 132 box
 // centred on (0, 0) and baked to each character's palette. 8 frames each: mouth shut or open, eyes open or shut,
 // calm or set (Wren) / afraid, with a sweat drop (Maro).
@@ -7538,9 +7611,9 @@ function faceOval(g, x, y, rx, ry, c) { g.fillStyle = c; g.beginPath(); g.ellips
 function faceStroke(g, pts, c, w) { g.strokeStyle = c; g.lineWidth = w; g.lineCap = 'round'; g.lineJoin = 'round'; g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.stroke(); }
 const FACE_INK = '#160d14';
 // the eyes: almond whites, a tall iris darker at the top, two shines, a heavy upper lid with a flick, a thin lower lid
-function faceEyes80(g, f, o) {
-  for (const s of [-1, 1]) {
-    const cx = s * o.ex, cy = o.ey, w = o.ew, inner = cx - s * w / 2, outer = cx + s * w / 2;
+function faceEye80(g, f, o, s, cx) {
+  {
+    const cy = o.ey, w = o.ew, inner = cx - s * w / 2, outer = cx + s * w / 2;
     if (f.blink) {
       faceStroke(g, [[inner, cy + 0.6], [cx, cy + 1.6], [outer, cy + 0.4], [outer + s * 1.4, cy - 0.6]], FACE_INK, 1.3);
     } else {
@@ -7564,6 +7637,16 @@ function faceEyes80(g, f, o) {
     faceShape(g, [[bi, iy], [bo, oy - 0.4], [bo + s * 0.6, oy + 0.4], [bi, iy + o.bw]], o.browC, FACE_INK, true, 0.5);
   }
 }
+function faceEyes80(g, f, o) { for (const s of [-1, 1]) faceEye80(g, f, o, s, s * o.ex); }
+// v33: eyes for a 3/4 face turned to the viewer's right: the near eye full width, the far eye squeezed by the turn and set
+// in close to the nose, and both looking the way the head turns
+function faceEyes34(g, f, o) {
+  for (const [s, cx, k] of [[-1, o.nx, 1], [1, o.fx, o.fk]]) {
+    g.save(); g.translate(cx, 0); g.scale(k, 1);
+    faceEye80(g, f, Object.assign({}, o, { look: s * o.lookX / k }), s, 0);
+    g.restore();
+  }
+}
 function faceMouth80(g, f, y, o) {
   if (f.mouth) {
     faceShape(g, [[-3, y], [0, y - 0.6], [3, y], [1.8, y + 2.6], [-1.6, y + 2.6]], '#5a1f24', FACE_INK, false, 0.7);
@@ -7575,7 +7658,7 @@ function paintWren(g, f) {
   const skin = '#f2cfb0', skinS = '#d49c7e', skinD = '#a86650', hair = '#20283e', hairS = '#121626', hairH = '#4a5c88';
   const head = (fn) => { g.save(); g.translate(0, -5); g.scale(1.15, 1.15); fn(); g.restore(); };
   // spiky hair behind the head, heavy at the sides
-  head(() => faceShape(g, [[-21, 10], [-25, -6], [-29, -18], [-24, -28], [-25, -40], [-14, -37], [-11, -48], [-2, -41], [6, -50], [11, -40], [21, -44], [20, -33], [29, -30], [25, -18], [27, -4], [21, 10]], hairS, FACE_INK, true));
+  head(() => { g.save(); g.translate(-3, 0); faceShape(g, [[-21, 10], [-26, -6], [-31, -18], [-25, -28], [-26, -40], [-14, -37], [-11, -48], [-2, -41], [6, -50], [11, -40], [21, -44], [20, -33], [27, -30], [24, -18], [25, -4], [20, 10]], hairS, FACE_INK, true); g.restore(); });
   // the flight suit: shoulders, a high collar, amber piping and the harness straps
   faceShape(g, [[-36, 66], [-36, 45], [-30, 37], [-16, 31], [-8, 29], [8, 29], [16, 31], [30, 37], [36, 45], [36, 66]], '#2a6f7c', FACE_INK, true);
   facePoly(g, [[12, 30], [30, 37], [36, 45], [36, 66], [20, 66], [16, 44]], '#174450');
@@ -7583,28 +7666,31 @@ function paintWren(g, f) {
   for (const s of [-1, 1]) facePoly(g, [[s * 34, 42], [s * 22, 34], [s * 21, 36.5], [s * 33, 45]], '#d08a2a');
   for (const s of [-1, 1]) faceShape(g, [[s * 9, 36], [s * 14, 35], [s * 17, 66], [s * 11, 66]], '#3c5a50', FACE_INK, true, 0.6);
   // neck, with the jaw's shadow on it, and the suit's high collar
-  faceShape(g, [[-6.5, 6], [6.5, 6], [7.5, 27], [-7.5, 27]], skin, FACE_INK, true);
-  facePoly(g, [[-6.5, 6], [6.5, 6], [7.2, 20], [2, 16], [-7, 17]], skinS);
+  faceShape(g, [[-9, 6], [4.5, 6], [5.5, 27], [-9.5, 27]], skin, FACE_INK, true);
+  facePoly(g, [[-9, 6], [4.5, 6], [5.2, 20], [-0.5, 16], [-9.2, 17]], skinS);
   faceShape(g, [[-12, 21], [12, 21], [14, 32], [6, 35], [0, 31], [-6, 35], [-14, 32]], '#2a6f7c', FACE_INK, true);
   facePoly(g, [[3, 22], [12, 21], [14, 32], [6, 35], [2, 32]], '#174450');
   head(() => {
-  // ears and the face, lit from the left, the right side in shadow
-  faceShape(g, [[-17.5, -7], [-21, -8], [-21.5, -1], [-18.5, 4.5]], skin, FACE_INK);
-  faceShape(g, [[17.5, -7], [21, -8], [21.5, -1], [18.5, 4.5]], skinS, FACE_INK);
-  const face = [[-17, -26], [-18, -10], [-16.8, 2], [-13.5, 9.5], [-7.5, 16.5], [0, 19.5], [7.5, 16.5], [13.5, 9.5], [16.8, 2], [18, -10], [17, -26]];
+  // v33: a 3/4 view, turned toward the viewer's right. Only the near ear shows, set back toward the nape; the far side of
+  // the face runs brow, eye socket, cheekbone, cheek, chin, and falls into shadow along the line of the nose
+  faceShape(g, [[-15.5, -7], [-19.5, -8.5], [-20, -0.5], [-16.5, 5]], skin, FACE_INK);
+  faceStroke(g, [[-17.4, -5], [-18.3, -1.2], [-17, 2]], skinD, 0.6);
+  const face = [[-15.5, -26], [-16.5, -12], [-16, -2], [-14.5, 8], [-9.5, 15], [-2, 19.2], [4, 20], [9, 17], [12.4, 11.5], [14.6, 6], [16.4, -1.5], [15.2, -7.5], [16.4, -13], [15.6, -26]];
   faceShape(g, face, skin, FACE_INK);
   g.save(); facePath(g, faceCurve(face)); g.clip();
-  facePoly(g, [[6, -26], [20, -26], [20, 21], [0, 21], [6.5, 14.5], [10.5, 5], [11, -8]], skinS);
-  facePoly(g, [[-16, 6], [-11, 12.5], [-6, 16.5], [-9, 11]], skinS);
-  facePoly(g, [[-20, -16], [20, -16], [20, -9], [12, -11], [8, -8.5], [3, -11.5], [-2, -9], [-7, -12], [-12, -9], [-20, -11]], skinS);
+  facePoly(g, [[5.5, -26], [22, -26], [22, 22], [4, 22], [8.5, 15], [11, 9.5], [10.6, 6.8], [6.2, -0.8], [6.4, -9]], skinS);
+  facePoly(g, [[-15, 5], [-10, 12], [-4, 16.5], [-8, 10.5]], skinS);
+  facePoly(g, [[-20, -16], [20, -16], [20, -9], [13, -10.5], [9, -8.5], [5, -11.5], [0, -9], [-5, -12], [-10, -9], [-20, -11]], skinS);
   g.restore();
-  faceEyes80(g, f, { ex: 8, ey: -3.2, ew: 10.4, ir: 2.9, look: -0.2, irisD: '#3c5a50', iris: '#6a8f80', brow: 'set', browC: hair, bw: 1.6, flick: 0.6 });
-  // the nose: a shadow down one side and a nostril tick; a scar across the left cheekbone
-  facePoly(g, [[1.2, -1], [2.8, 6.6], [0.4, 7.6], [1.6, 5.6]], skinD);
-  faceStroke(g, [[-0.6, 7.6], [0.8, 7.9]], skinD, 0.6);
-  faceStroke(g, [[-14.5, 3.5], [-10.5, 5.2]], '#8a4a40', 0.6);
-  faceMouth80(g, f, 11.5, { tongue: '#c9606a', lip: skinD });
-  // front hair: a heavy fringe swept to the right in sharp inked locks, with a sheen along the crown
+  faceEyes34(g, f, { nx: -4.6, fx: 10.2, fk: 0.64, ey: -3.2, ew: 10.4, ir: 2.9, lookX: 0.9, irisD: '#3c5a50', iris: '#6a8f80', brow: 'set', browC: hair, bw: 1.6, flick: 0.6 });
+  // the nose in profile against the far cheek: the bridge edge, the tip and a nostril tick; a scar on the near cheekbone
+  faceStroke(g, [[5.8, -4], [7.8, 2.6], [10.4, 6.6]], skinD, 0.7);
+  faceShape(g, [[10.6, 6.6], [9.4, 8.3], [6.8, 8.5]], skinD, null, true);
+  faceStroke(g, [[7.4, 8.3], [8.7, 8.1]], FACE_INK, 0.6);
+  faceStroke(g, [[-13, 3], [-9, 4.8]], '#8a4a40', 0.6);
+  g.save(); g.translate(5.2, 0); g.scale(0.82, 1); faceMouth80(g, f, 12, { tongue: '#c9606a', lip: skinD }); g.restore();
+  // front hair: the heavy fringe, swept the way the head turns, with a sheen along the crown
+  g.save(); g.translate(2, 0);
   const fringe = [[-19, 2], [-20, -14], [-17, -26], [-8, -33], [4, -34], [14, -30], [20, -22], [21, -10], [19.5, 0], [17, -6], [14.5, 1], [13, -9], [9, -4], [8, -12.5], [3.5, -7], [2, -14], [-3, -8.5], [-5, -15], [-9, -9], [-11.5, -15], [-15, -6], [-16.5, -12]];
   faceShape(g, fringe, hair, FACE_INK, true);
   for (const p of [[[-16, -24], [-25, -33], [-11, -31]], [[-6, -32], [-4, -44], [3, -33]], [[6, -33], [16, -42], [14, -29]], [[15, -26], [26, -28], [20, -18]], [[-18, -14], [-27, -16], [-19, -6]]]) faceShape(g, p, hair, FACE_INK, true);
@@ -7613,53 +7699,63 @@ function paintWren(g, f) {
   facePoly(g, [[8, -29.5], [12.5, -26.5], [11.8, -25.2], [7.4, -28]], hairH);
   facePoly(g, [[-15, -18], [-11, -21.5], [-10.6, -20], [-14.2, -16.4]], hairH);
   facePoly(g, [[10, -12], [13, -9], [13.6, -16]], hairS); facePoly(g, [[-5, -15], [-3, -8.5], [-1.6, -13]], hairS);
-  // the headset: an earpiece with a teal light and a mic boom to the mouth
-  faceShape(g, [[-23.5, -5], [-19, -6], [-18.5, 3], [-23, 4]], '#2b2f38', FACE_INK, true);
-  faceOval(g, -21, -1, 1.1, 1.3, '#4fd0c8');
-  faceStroke(g, [[-20, 3], [-15, 9], [-6.5, 12.6]], FACE_INK, 1.5); faceStroke(g, [[-20, 3], [-15, 9], [-6.5, 12.6]], '#2b2f38', 0.8);
-  faceOval(g, -5.8, 12.8, 1.2, 1, '#2b2f38');
+  g.restore();
+  // the headset on the near ear: an earpiece with a teal light and a mic boom round to the mouth
+  faceShape(g, [[-22, -5], [-17.5, -6], [-17, 3], [-21.5, 4]], '#2b2f38', FACE_INK, true);
+  faceOval(g, -19.5, -1, 1.1, 1.3, '#4fd0c8');
+  faceStroke(g, [[-18.5, 3], [-12, 10], [1.5, 13.6]], FACE_INK, 1.5); faceStroke(g, [[-18.5, 3], [-12, 10], [1.5, 13.6]], '#2b2f38', 0.8);
+  faceOval(g, 2.2, 13.8, 1.2, 1, '#2b2f38');
   });
 }
 function paintMaro(g, f) {
+  // v33: a 3/4 view like Wren's, mirrored so Maro, on the right of the talk bar, turns toward the text on the left
+  g.save(); g.scale(-1, 1);
   const skin = '#f5d8c2', skinS = '#d8a68e', skinD = '#ac785f', hair = '#cfd3e6', hairS = '#9a9fbf', hairD = '#6e7296';
   const head = (fn) => { g.save(); g.translate(0, -5); g.scale(1.15, 1.15); fn(); g.restore(); };
-  // long silver hair falling behind the shoulders
-  head(() => { faceShape(g, [[-22, -24], [-16, -36], [-4, -41], [8, -41], [18, -36], [24, -24], [26, 0], [29, 40], [30, 62], [-30, 62], [-29, 40], [-26, 0]], hairS, FACE_INK);
-  facePoly(g, [[14, -30], [24, -24], [26, 0], [29, 40], [30, 62], [18, 62], [20, 20]], hairD); });
+  // long silver hair falling behind the shoulders, its mass set back behind the turned head
+  head(() => { g.save(); g.translate(-2.5, 0); faceShape(g, [[-22, -24], [-16, -36], [-4, -41], [8, -41], [18, -36], [23, -24], [24, 0], [27, 40], [28, 62], [-31, 62], [-30, 40], [-27, 0]], hairS, FACE_INK);
+  facePoly(g, [[14, -30], [23, -24], [24, 0], [27, 40], [28, 62], [17, 62], [19, 20]], hairD); g.restore(); });
   // the lab coat over a dark turtleneck, lapels open
   faceShape(g, [[-36, 66], [-36, 48], [-30, 40], [-16, 34], [16, 34], [30, 40], [36, 48], [36, 66]], '#e2e6ee', FACE_INK, true);
   facePoly(g, [[14, 34], [30, 40], [36, 48], [36, 66], [22, 66]], '#a6aec0');
-  faceShape(g, [[-6, 6], [6, 6], [7, 26], [-7, 26]], skin, FACE_INK, true);
-  facePoly(g, [[-6, 6], [6, 6], [6.8, 19], [1, 15.5], [-6.5, 16.5]], skinS);
-  faceShape(g, [[-9, 22], [9, 22], [10, 36], [5, 66], [-5, 66], [-10, 36]], '#2e2a40', FACE_INK, true);
-  faceShape(g, [[-16, 34], [-9, 32], [-4, 66], [-12, 66], [-19, 46]], '#f2f4fa', FACE_INK, true);
-  faceShape(g, [[16, 34], [9, 32], [4, 66], [12, 66], [19, 46]], '#a6aec0', FACE_INK, true);
+  faceShape(g, [[-8.5, 6], [4.5, 6], [5.5, 26], [-9, 26]], skin, FACE_INK, true);
+  facePoly(g, [[-8.5, 6], [4.5, 6], [5.2, 19], [-1, 15.5], [-8.6, 16.5]], skinS);
+  faceShape(g, [[-10, 22], [8, 22], [9, 36], [4, 66], [-6, 66], [-11, 36]], '#2e2a40', FACE_INK, true);
+  faceShape(g, [[-17, 34], [-10, 32], [-5, 66], [-13, 66], [-20, 46]], '#f2f4fa', FACE_INK, true);
+  faceShape(g, [[15, 34], [8, 32], [3, 66], [11, 66], [18, 46]], '#a6aec0', FACE_INK, true);
   head(() => {
-  // the face, softer, lit from the left
-  const face = [[-16.5, -26], [-17.5, -10], [-16, 2], [-12.5, 9.5], [-7, 16], [0, 18.5], [7, 16], [12.5, 9.5], [16, 2], [17.5, -10], [16.5, -26]];
+  // the face, softer than Wren's: brow, eye socket, cheekbone and chin on the far side, which falls into shadow at the nose
+  const face = [[-15, -26], [-16, -12], [-15.5, -2], [-13.5, 8], [-8.5, 14.5], [-1.5, 18], [4, 18.8], [8.5, 16], [11.8, 10.8], [14, 5.5], [15.8, -1.5], [14.6, -7.5], [15.8, -13], [15, -26]];
   faceShape(g, face, skin, FACE_INK);
   g.save(); facePath(g, faceCurve(face)); g.clip();
-  facePoly(g, [[6, -26], [20, -26], [20, 20], [0, 20], [6.5, 13.5], [10, 4], [10.6, -8]], skinS);
+  facePoly(g, [[5.4, -26], [22, -26], [22, 21], [4, 21], [8.2, 14], [10.6, 9], [10.2, 6.4], [6, -0.8], [6.2, -9]], skinS);
   facePoly(g, [[-20, -17], [20, -17], [20, -11], [10, -9], [2, -12.5], [-6, -9.5], [-14, -12], [-20, -10]], skinS);
   g.restore();
-  faceEyes80(g, f, { ex: 7.6, ey: -3, ew: 10, ir: 2.8, look: 0, irisD: '#4a4258', iris: '#7553b5', brow: 'fear', browC: hairS, bw: 1.1, flick: 1, down: true });
-  // thin glasses with a glint on the left lens
-  for (const s of [-1, 1]) { const cx = s * 7.6; faceStroke(g, [[cx - 5.4, -6.4], [cx + 5.4, -6.4], [cx + 5, 1.8], [cx - 5, 1.8], [cx - 5.4, -6.4]], '#2e2a40', 0.8); }
-  faceStroke(g, [[-2, -4.6], [2, -4.6]], '#2e2a40', 0.8);
-  facePoly(g, [[-10.6, -5.4], [-9.2, -5.4], [-11.6, -1.2], [-12.6, -1.2]], '#f7f4f2');
-  facePoly(g, [[1, -0.6], [2.4, 6], [0.4, 7], [1.4, 5]], skinD);
-  faceMouth80(g, f, 11, { tongue: '#c97b84', lip: skinD });
-  // side-swept bangs parted on the left, long locks framing the face, a sheen, and a red hair clip
+  faceEyes34(g, f, { nx: -4.4, fx: 9.8, fk: 0.64, ey: -3, ew: 10, ir: 2.8, lookX: 0.6, irisD: '#4a4258', iris: '#7553b5', brow: 'fear', browC: hairS, bw: 1.1, flick: 1, down: true });
+  // thin glasses: the near lens full, the far lens foreshortened, the arm running back toward the hidden ear, a glint
+  faceStroke(g, [[-9.8, -6.4], [1, -6.4], [0.6, 1.8], [-9.4, 1.8], [-9.8, -6.4]], '#2e2a40', 0.8);
+  faceStroke(g, [[6.2, -6.4], [13.2, -6.4], [12.9, 1.8], [6.4, 1.8], [6.2, -6.4]], '#2e2a40', 0.8);
+  faceStroke(g, [[1, -4.6], [6.2, -4.6]], '#2e2a40', 0.8);
+  faceStroke(g, [[-9.8, -5.8], [-16.5, -6.6]], '#2e2a40', 0.8);
+  facePoly(g, [[-7.6, -5.4], [-6.2, -5.4], [-8.6, -1.2], [-9.6, -1.2]], '#f7f4f2');
+  // the nose in profile against the far cheek
+  faceStroke(g, [[5.6, -3.6], [7.6, 2.6], [10, 6.2]], skinD, 0.7);
+  faceShape(g, [[10.2, 6.2], [9, 7.8], [6.6, 8]], skinD, null, true);
+  g.save(); g.translate(5, 0); g.scale(0.82, 1); faceMouth80(g, f, 11.4, { tongue: '#c97b84', lip: skinD }); g.restore();
+  // side-swept bangs parted on the near side, long locks framing the face, a sheen, and a red hair clip
+  g.save(); g.translate(1.5, 0);
   faceShape(g, [[-18, -4], [-19, -16], [-15, -28], [-6, -34], [6, -34], [15, -29], [19.5, -18], [19, -6], [16.5, -13], [12, -9], [7, -15], [2, -10], [-3, -16], [-8, -9.5], [-12, -14], [-15, -6]], hair, FACE_INK, true);
-  faceShape(g, [[-17, -10], [-14.5, 4], [-16, 24], [-13.5, 40], [-20, 34], [-22, 14], [-21, -6]], hair, FACE_INK);
-  faceShape(g, [[17, -10], [14.5, 4], [16, 24], [13.5, 40], [20, 34], [22, 14], [21, -6]], hairS, FACE_INK);
-  facePoly(g, [[-11, -28], [-2, -31.5], [6, -31], [5, -29.4], [-2, -29.6], [-10, -26]], '#f2f4fa');
-  facePoly(g, [[-19, -2], [-18, 12], [-17.2, 12], [-17.8, -1]], '#f2f4fa');
-  facePoly(g, [[7, -15], [12, -9], [12.8, -14]], hairS);
-  faceShape(g, [[9, -24], [14, -22], [13.4, -19.6], [8.4, -21.6]], '#c84f7a', FACE_INK, true, 0.5);
-  // a sweat drop when afraid
-  if (f.mood) { faceShape(g, [[11.5, -9], [13.5, -5.5], [13, -3.4], [10.4, -3.4], [10, -5.5]], '#9fd8ff', FACE_INK, false, 0.5); faceOval(g, 11.2, -5, 0.5, 0.8, '#f7f4f2'); }
+  g.restore();
+  faceShape(g, [[-16, -10], [-13.5, 4], [-15, 24], [-12.5, 40], [-19, 34], [-21, 14], [-20, -6]], hair, FACE_INK);
+  faceShape(g, [[17.5, -10], [15.5, 4], [16.5, 24], [14.5, 38], [19.5, 33], [21, 14], [20.5, -6]], hairS, FACE_INK);
+  facePoly(g, [[-9.5, -28], [-0.5, -31.5], [7.5, -31], [6.5, -29.4], [-0.5, -29.6], [-8.5, -26]], '#f2f4fa');
+  facePoly(g, [[-18, -2], [-17, 12], [-16.2, 12], [-16.8, -1]], '#f2f4fa');
+  facePoly(g, [[8.5, -15], [13.5, -9], [14.3, -14]], hairS);
+  faceShape(g, [[10.5, -24], [15.5, -22], [14.9, -19.6], [9.9, -21.6]], '#c84f7a', FACE_INK, true, 0.5);
+  // a sweat drop at the far temple when afraid
+  if (f.mood) { faceShape(g, [[12, -9], [14, -5.5], [13.5, -3.4], [10.9, -3.4], [10.5, -5.5]], '#9fd8ff', FACE_INK, false, 0.5); faceOval(g, 11.7, -5, 0.5, 0.8, '#f7f4f2'); }
   });
+  g.restore();
 }
 const FACES = { ok: null, im: {} };
 const faceIdx = (f) => (f.mouth ? 1 : 0) + (f.blink ? 2 : 0) + (f.mood ? 4 : 0);

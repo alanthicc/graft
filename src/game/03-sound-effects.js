@@ -64,6 +64,7 @@ function sn(dur, vol, type, f0, f1, o) {
 }
 const PENT = [0, 3, 5, 7, 10];
 function crackle(n, spread, vol, delay) { for (let i = 0; i < n; i++) sn(0.012 + Math.random() * 0.02, vol * (0.5 + Math.random() * 0.5), 'bandpass', 1500 + Math.random() * 4000, 0, { q: 2, delay: (delay || 0) + Math.random() * spread }); }
+let chackAt = 0, chackN = 0;   // v33: when the last graft chack was scheduled, and how many so far
 const sfx = {
   // your gun: a soft hiss and a tiny pluck, quiet because it never stops
   // your gun: a tight, punchy pulse with a little kick under it, short so it never smears
@@ -78,16 +79,23 @@ const sfx = {
   // a graft taking hold: a servo clamp and metal tick (tech) fused with a wet bio squelch and thump (organic),
   // tuned to a pentatonic note so a fast graze streak plays a rising phrase
   graft(n, x) {
-    if (!gate('graft', 30)) return;
-    const idx = Math.max(0, n - 1), m = 66 + PENT[idx % 5] + 12 * (Math.floor(idx / 5) % 3), f = midi(m);
-    if (!bank('graft', 0.5, { pan: panX(x), vary: 0.05, verb: 0.06 })) {
-      sv('square', 2200, 2200, 0.008, 0.07, { delay: 0.018 });                   // the click
-      sv('square', 3300, 3300, 0.005, 0.04, { delay: 0.04 });                    // confirm
-      sn(0.004, 0.06, 'highpass', 5000, 0, { q: 1 });                            // pre-tick
+    // v33: each graft is a "chack". Grafts that land close together are spaced into an even trill (never closer than
+    // 52 ms apart, never queued more than a third of a second ahead), and the pitch climbs a little with every link
+    // of the streak, so a run of grafts goes "chack chack chack chack" and tightens upward. Alternate hits lean left
+    // and right so the trill has some width.
+    if (!actx || muted) return;
+    const now = actx.currentTime, gap = 0.052;
+    let at = Math.max(now, chackAt + gap);
+    if (at - now > 0.34) return;
+    chackAt = at; chackN++;
+    const run = Math.min(typeof streak === 'number' ? streak : 0, 24), rate = 1 + run * 0.018, side = chackN % 2 ? 0.12 : -0.12;
+    if (!bank('chack', 0.62, { pan: panX(x) + side, vary: 0.03, rate, verb: 0.05, delay: at - now })) {
+      const d = at - now;
+      sn(0.006, 0.14, 'highpass', 4200, 0, { delay: d });
+      sn(0.03, 0.2, 'bandpass', 2300 * rate, 1400 * rate, { q: 3.5, delay: d + 0.004 });
+      sv('square', 1180 * rate, 1150 * rate, 0.03, 0.035, { lp: 4000, delay: d + 0.004 });
+      sv('sine', 160, 100, 0.03, 0.12, { delay: d });
     }
-    // the climbing note, landing with the lock: a short bright pluck so a run of grafts still plays a scale
-    sv('square', f * 2, f * 2, 0.06, 0.022, { lp: 5000, verb: 0.25, delay: 0.04 });
-    sv('sine', f * 4.01, f * 4, 0.05, 0.012, { verb: 0.2, delay: 0.04 });
   },
   // the whole shell is grafted: a ~1.7 s signature. A rising bio-mechanical swell, a two-stage metal lock,
   // a heartbeat, then a shimmering chord over a sub drop.

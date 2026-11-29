@@ -1,6 +1,6 @@
 // ---------- the announcer: a female voice calls out the big moments ----------
 // Uses the browser's own speech voices (no files to download). Picks a female English voice where the system
-// has one, speaks very low and slow (pitch 0.15, rate 0.74; browsers allow 0 to 2), and ducks the music under each line. V turns it off and on.
+// has one, speaks as low and slow as the browser allows (v33: pitch 0.02, rate 0.6; browsers allow 0 to 2, and some voices treat an exact 0 as normal), with a longer breath between phrases, and ducks the music under each line. V turns it off and on.
 let voiceOn = (() => { try { return localStorage.getItem('graft.voice') !== '0'; } catch (e) { return true; } })();
 let voicePick = null, voiceBusyT = 0;
 const VOICE_PREF = /samantha|google us english|zira|aria|jenny|ava|allison|susan|victoria|karen|moira|tessa|serena|fiona|female|libby|sonia|natasha/i;
@@ -20,9 +20,9 @@ function say(text, pri) {
     const now = performance.now();
     if (speechSynthesis.speaking) { if (pri <= voiceBusyT) return; speechSynthesis.cancel(); }
     if (!voicePick) findVoice();
-    const u = new SpeechSynthesisUtterance(text);
+    const u = new SpeechSynthesisUtterance(String(text).replace(/\. (?=\S)/g, '... '));
     if (voicePick) { u.voice = voicePick; u.lang = voicePick.lang; }
-    u.rate = 0.74; u.pitch = 0.15; u.volume = 1;
+    u.rate = 0.6; u.pitch = 0.02; u.volume = 1;
     u.onstart = () => { if (musicGain && musicOn && actx) { const g = musicGain.gain, at = actx.currentTime; g.cancelScheduledValues(at); g.setTargetAtTime(MUSIC_VOL * 0.55, at, 0.05); } };
     u.onend = u.onerror = () => { voiceBusyT = 0; if (musicGain && musicOn && actx) { const g = musicGain.gain, at = actx.currentTime; g.cancelScheduledValues(at); g.setTargetAtTime(MUSIC_VOL, at, 0.25); } };
     voiceBusyT = pri; speechSynthesis.speak(u);
