@@ -30,6 +30,7 @@ function update(dt) {
 
   for (let i = delayed.length - 1; i >= 0; i--) { delayed[i].t -= dt; if (delayed[i].t <= 0) { const fn = delayed[i].fn; delayed.splice(i, 1); fn(); } }
   if (state === 'play' || state === 'clear') bgT += dt;
+  if (state === 'play') escortTick(dt);   // v36: a light stream of fodder during the mid-bosses
   if (state === 'play' && !holdTimeline) { stageT += dt; while (evIdx < TIMELINE.length && TIMELINE[evIdx][0] <= stageT) TIMELINE[evIdx++][1](); }
   if (relHeld) { relHeldT += dt; if (!relDone && relHeldT >= 0.4) { relDone = true; release(true); } }
   updatePlayer(dt); updateOgReady(dt); updateLesson(dt);

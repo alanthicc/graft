@@ -1,8 +1,8 @@
 // ---------- v35: the attract demo and the continue countdown ----------
 // Attract: leave the title alone for a while and the game plays itself, the way a cabinet does: a silent run
 // through one stage after another, flown by a simple autopilot, with DEMO PLAY over it. Any key, button or tap
-// ends it and goes straight back to the title. A demo never saves a score or a grade, tells no story and makes
-// no sound.
+// ends it and goes straight back to the title. A demo never saves a score or a grade and tells no story. It plays
+// the sound effects but no music (v36).
 let attract = null, titleIdle = 0, attractN = 0;
 const ATTRACT_WAIT = 18, ATTRACT_LEN = 34;
 function attractTick(dt) {
@@ -11,7 +11,7 @@ function attractTick(dt) {
   if (!attract) return;
   attract.t += dt;
   lives = Math.max(lives, 2); talk = null; lesson = null;
-  if (master) master.gain.value = 0;
+  demoHush();
   // the autopilot sheds its shell now and then, for the show
   attract.relCd -= dt;
   if (attract.relCd <= 0 && graftCount() >= 18 && state === 'play') { attract.relCd = 7; release(true); }
@@ -28,15 +28,21 @@ function startAttract() {
   practice = { kind: 'demo' };
   beginStage(st);
   state = 'play'; skyMood = 0; talk = null; lesson = null; ending = null;
-  attract = { t: 0, relCd: 9, saved: practice };
+  attract = { t: 0, relCd: 9, saved: practice, music: musicOn };
+  demoHush();
   if (st === 1) startLaunch(); else stageEntry();
 }
 function endAttract() {
   if (!attract) return;
-  attract = null;
+  const music = attract.music; attract = null;
+  musicOn = music; if (musicGain) { try { musicGain.gain.cancelScheduledValues(0); } catch (e) {} musicGain.gain.value = musicOn ? MUSIC_VOL : 0; }
   clearField(); parts = []; state = 'title'; stateT = 0; talk = null; lesson = null; ending = null; practice = null; titleIdle = 0;
   score = 0; lives = MODE.lives;
-  if (master) master.gain.value = muted ? 0 : 0.45;
+}
+// the demo's music stays silent: musicOn is held off (not saved) so ducking and voice lines can't bring it back
+function demoHush() {
+  musicOn = false;
+  if (musicGain) { try { musicGain.gain.cancelScheduledValues(0); } catch (e) {} musicGain.gain.value = 0; }
 }
 // any input during the demo ends it and is swallowed; on the title it just resets the wait
 function attractWake() {

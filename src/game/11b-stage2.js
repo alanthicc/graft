@@ -38,7 +38,7 @@ function lamprey(x0, o) {
 // a turret grown into the hull: it scrolls with the floor, tracks you, and alternates aimed rods with rings
 function turret(x, o) {
   o = o || {};
-  return spawn({ type: 'turret', ground: true, armor: true, x, y: -24, hp: 26, score: 1200, gunA: Math.PI / 2, fireT: 0.6 + (x / W) * 0.8, alt: 0, boxes: [[0, 0, 15]],
+  return spawn({ type: 'turret', ground: true, armor: true, x, y: -24, hp: 14, score: 1200, gunA: Math.PI / 2, fireT: 0.6 + (x / W) * 0.8, alt: 0, boxes: [[0, 0, 15]],
     update(e, dt) {
       e.t += dt; e.y += scrollV * HULL_K * dt;
       e.gunA = lerpAng(e.gunA, aim(e.x, e.y), Math.min(1, dt * 2.5));

@@ -3,7 +3,7 @@
 // let one fall off the bottom and the value drops back to the start. Flying in close to collect them is the risk.
 const BUD_V = [50, 100, 150, 200, 300, 400, 600, 800, 1000, 1500, 2000];
 const BUD_MAG = 54, BUD_GET = 16, BUD_FALL = 58;
-let buds = [], budLv = 0, budBest = 0, medalStopT = -9;
+let buds = [], budLv = 0, budBest = 0;
 function budValue() { return BUD_V[budLv]; }
 function budColor(lv, l) { const k = lv / (BUD_V.length - 1); return 'hsl(' + Math.round(130 - 88 * k) + ',' + Math.round(85 + 10 * k) + '%,' + Math.round((l || 62) + 18 * k) + '%)'; }
 function dropBuds(e) {
@@ -18,9 +18,6 @@ function catchBud(b) {
   const v = budValue(); addScore(v);
   popup(b.x, b.y - 8, budLv === BUD_V.length - 1 ? 'MAX ' + v : String(v), MEDAL[b.tier][2]);
   sfx.bud(budLv);
-  // the pickup is felt as much as heard: the game holds for one frame (a 60th of a second) and a controller gives
-  // the lightest tick. Spaced out so a shower of medals is a flutter, not a stall.
-  if (state === 'play' && !victory && t - medalStopT > 0.14) { medalStopT = t; hitStop = Math.max(hitStop, 0.01); rumble(0, 0.14, 30); }
   for (let i = 0; i < 5; i++) { const a = rand(0, TAU); parts.push({ x: b.x, y: b.y, vx: Math.cos(a) * 60, vy: Math.sin(a) * 60, life: 0.25, max: 0.25, size: 1.6, kind: 'spark', color: MEDAL[b.tier][1] }); }
   budLv = Math.min(BUD_V.length - 1, budLv + 1); budBest = Math.max(budBest, budLv);
   if (stageStats) stageStats.buds = (stageStats.buds || 0) + 1;

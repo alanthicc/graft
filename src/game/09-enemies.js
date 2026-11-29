@@ -59,7 +59,7 @@ function bloom(x) {
 let bloomFlip = 1;
 function bloomLine(n) { n += heatExtra(n); bloomFlip = -bloomFlip; for (let i = 0; i < n; i++) { const u = n > 1 ? i / (n - 1) : 0.5; later(i * 0.28, () => bloom(180 + bloomFlip * (u - 0.5) * 260)); } }
 function husk(x) {
-  return spawn({ type: 'husk', ground: true, armor: true, x, y: -30, hp: 40, score: 1500, ringT: 1.2, thornT: 1.2, boxes: [[0, 0, 20]],
+  return spawn({ type: 'husk', ground: true, armor: true, x, y: -30, hp: 20, score: 1500, ringT: 1.2, thornT: 1.2, boxes: [[0, 0, 20]],
     update(e, dt) {
       e.t += dt; e.y += 58 * dt;
       if (e.y > 30 && e.y < 520) {

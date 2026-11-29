@@ -17,10 +17,12 @@ def hx(h): h = h.lstrip('#'); return tuple(int(h[i:i + 2], 16) for i in (0, 2, 4
 
 # ---------- the head is drawn in its own frame and scaled up about the jaw, so it can be sized against the body ----------
 XF = None   # (scale, cx, cy) while a head part is drawn
+K = 1.0     # drawing-space to pixel scale (0.5 draws the same 144 x 264 layout at 72 x 132)
+RAW = False # set while a helper rasterizes points it already transformed
 def tf(p):
-    if not XF: return p
-    k, cx, cy = XF; q = (cx + (p[0] - cx) * k, cy + (p[1] - cy) * k)
-    return q + tuple(p[2:])
+    if RAW: return p
+    if XF: k, cx, cy = XF; p = (cx + (p[0] - cx) * k, cy + (p[1] - cy) * k) + tuple(p[2:])
+    return (p[0] * K, p[1] * K) + tuple(p[2:])
 def head(on): global XF; XF = (1.12, 70, 104) if on else None
 
 # ---------- curves ----------
@@ -57,7 +59,7 @@ def mask_ell(cx, cy, rx, ry, rot=0):
 def mask_stroke(pts, w, smooth=True):
     """A tapered-free stroke of width w (pixels) along an open curve."""
     im = Image.new('L', (W * SS, H * SS), 0); d = ImageDraw.Draw(im)
-    pts = [tf(p) for p in pts]
+    pts = [tf(p) for p in pts]; w = w * K
     P = crom(pts, closed=False, n=8) if smooth and len(pts) > 2 else [(p[0], p[1]) for p in pts]
     d.line([(x * SS, y * SS) for x, y in P], fill=255, width=max(1, int(round(w * SS))), joint='curve')
     r = w * SS / 2
@@ -67,9 +69,9 @@ def mask_stroke(pts, w, smooth=True):
 
 def taper(pts, w0, w1, smooth=True):
     """A stroke that thins from w0 to w1: a brush line for lids, brows and hair strands."""
-    pts = [tf(p) for p in pts]; saved = XF; globals()['XF'] = None
-    try: return _taper(pts, w0, w1, smooth)
-    finally: globals()['XF'] = saved
+    pts = [tf(p) for p in pts]; globals()['RAW'] = True
+    try: return _taper(pts, w0 * K, w1 * K, smooth)
+    finally: globals()['RAW'] = False
 def _taper(pts, w0, w1, smooth):
     P = crom(pts, closed=False, n=8) if smooth and len(pts) > 2 else [(p[0], p[1]) for p in pts]
     L = [(P[i], P[i + 1]) for i in range(len(P) - 1)]
