@@ -22,7 +22,7 @@ function mkctx(main) {
 }
 const main = mkctx(true);
 function el(isMain) { return { style: {}, classList: { toggle: noop, add: noop, remove: noop }, addEventListener: noop, setAttribute: noop, getContext: () => isMain ? main : mkctx(false), getBoundingClientRect: () => ({ width: 360, height: 640 }), width: 0, height: 0 }; }
-class Image { set src(v) { this._s = v; this._id = srcs.length; srcs.push(v); this.width = this.naturalWidth = 64; this.height = this.naturalHeight = 64; if (this.onload) this.onload(); } get src() { return this._s; } }
+class Image { set src(v) { this._s = v; this._id = srcs.length; srcs.push(v); let w = 64, h = 64; try { const m = /^data:image\/png;base64,(.{0,40})/.exec(v); if (m) { const b = Buffer.from(m[1], 'base64'); if (b.length >= 24) { w = b.readUInt32BE(16); h = b.readUInt32BE(20); } } } catch (e) {} this.width = this.naturalWidth = w; this.height = this.naturalHeight = h; if (this.onload) this.onload(); } get src() { return this._s; } }
 const els = {};
 const win = { devicePixelRatio: 1, addEventListener: noop, matchMedia: () => ({ matches: false }) };
 const sb = { window: win, document: { getElementById: id => (els[id] = els[id] || el(true)), createElement: () => el(false), addEventListener: noop, fonts: { load: () => Promise.resolve() }, hidden: false },
