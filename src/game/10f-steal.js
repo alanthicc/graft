@@ -240,7 +240,8 @@ function drawStolen(n) {
 }
 function drawStealSeeds() {
   for (const s of stealSeeds) {
-    ctx.globalCompositeOperation = 'lighter'; pxGlow(s.x, s.y, 14, 'rgba(184,255,207,0.6)'); ctx.globalCompositeOperation = 'source-over';
-    lpDrawAt(s.pl.p, s.pl.lv, s.x, s.y, s.rot, 2);
+    const k = s.pl.k || 2;   // a plate off a boss is drawn large; the rival's many small ones at their real size
+    ctx.globalCompositeOperation = 'lighter'; pxGlow(s.x, s.y, 7 * k, 'rgba(184,255,207,0.6)'); ctx.globalCompositeOperation = 'source-over';
+    lpDrawAt(s.pl.p, s.pl.lv, s.x, s.y, s.rot, k);
   }
 }

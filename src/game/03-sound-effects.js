@@ -230,6 +230,8 @@ const sfx = {
     sv('sine', f * 4, f * 3.9, d * 0.8, 0.045, { attack: 0.2, verb: 0.8 });
     duck(0.75, 0.03, 0.45);
   },
+  // v36: a surface tank's cannon, a dull low thump and a puff of grit
+  tankGun(x) { if (!gate('tankGun', 90)) return; sv('sine', 110, 42, 0.2, 0.32, { dirt: true, pan: panX(x) }); sn(0.16, 0.22, 'lowpass', 1100, 140, { brown: true, pan: panX(x) }); sv('square', 420, 90, 0.05, 0.05, { dirt: true }); },
   ping() { if (!gate('ping', 70)) return; sv('sine', 2400, 2300, 0.12, 0.035, { verb: 0.5 }); sv('sine', 3620, 3500, 0.08, 0.02); sn(0.015, 0.06, 'highpass', 5000, 0); },
   // explosions. Small (a drone, a sower): a cracking transient, an overdriven body that closes down, a hard
   // sub kick and debris. Big (a husk, a boss part): the same with a long brown-noise rumble, a second blast,

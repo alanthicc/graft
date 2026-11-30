@@ -29,9 +29,22 @@ function drawLancer(e) {
   scaledAt(e.x, e.y, ENEMY_S * 0.85, () => sg('st_loom_core', e.x, e.y, 1, e.t * 0.8 + 0.0001, 0.5 + c));
   glowDot(e.x, e.y + 8, 6 + 6 * c, 'rgba(255,90,210,' + (0.35 + 0.5 * c).toFixed(2) + ')');
 }
+// v36 (Pat): the spinning threads look exactly as wide as the grid's beams (a laser of width LOOM_BEAM_W)
+function drawLoomRay(x0, y0, x1, y1, hot) {
+  if (!PIX) return;
+  const w = LOOM_BEAM_W;
+  ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = '#ff9a30';
+  if (hot < 1) { ctx.globalAlpha = 0.25 + 0.4 * hot * (Math.floor(t * 30) % 2); pxLine(x0, y0, x1, y1, 0.5); }
+  else {
+    ctx.globalAlpha = 0.35; pxLine(x0, y0, x1, y1, w * 2.6);
+    ctx.globalAlpha = 0.8; pxLine(x0, y0, x1, y1, w * 1.3);
+    ctx.globalAlpha = 1; ctx.fillStyle = '#fff0fb'; pxLine(x0, y0, x1, y1, w * 0.5);
+  }
+  ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+}
 function drawLoom(e) {
   const k = BOSS_S;
-  if (e.rays > 0) for (const i of [0, 2]) { const [x, y, a] = loomTip(e, i); drawBeam(x, y, x + Math.cos(a) * 520, y + Math.sin(a) * 520, e.rays, '#ff9a30', null, LOOM_BEAM_W); }
+  if (e.rays > 0) for (const i of [0, 2]) { const [x, y, a] = loomTip(e, i); drawLoomRay(x, y, x + Math.cos(a) * 520, y + Math.sin(a) * 520, e.rays); }
   if (!artOk('st_loom_ring')) { fallbackBlob(e.x, e.y, 30, '#7a3a0a'); return; }
   scaledAt(e.x, e.y, ENEMY_S * k, () => {
     sg('st_loom_ring', e.x, e.y, 1, e.spin + 0.0001, 0.6);

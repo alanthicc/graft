@@ -229,7 +229,7 @@ function weaverPair(mode, x, o) {
 // ---------- the Loom: Stage 3's mid-boss ----------
 // A turning frame with four spinnerets. It casts two long burning threads that sweep round like a lighthouse,
 // warming up before each turn, and fills the gaps with petals and weaving streams.
-const LOOM_R = 30, LOOM_BEAM_W = 5;   // the lighthouse threads: hit half-width (was 3)
+const LOOM_R = 30, LOOM_BEAM_W = 2.5;   // the lighthouse threads: drawn and hit like the grid's beams (laser w 2.5)
 function loomTip(e, i) { const a = e.spin + i * Math.PI / 2 + 0.18, k = ENEMY_S * BOSS_S; return [e.x + Math.cos(a) * 15.5 * k, e.y + Math.sin(a) * 15.5 * k, a]; }
 function startLoom() {
   holdTimeline = true;
@@ -355,25 +355,25 @@ const TL3 = [
   [7.5, () => { droneWave('left', 5); moth(270, { ty: 150 }); }],
   [10, () => { showBanner('FLARE', 'BANDS OF FIRE SWEEP THE SCREEN. MOVE OUT OF THEM', '#ffb347', 2.6); }],
   [11.5, () => flare(470)],
-  [14, () => { mothLine(4, 120); mineField(3); }],
+  [14, () => { mothLine(4, 120); mineField(3); later(1.5, () => tank(100, { tx: 120 })); }],
   [17.5, () => { showBanner('WEAVERS', 'KILL EITHER ONE TO CUT THE THREAD', '#ffd27a', 2.4); weaverPair('bar', 180); }],
   [21.5, () => { needlerSquad(4); mine(90); mine(270); }],
   [24.5, () => { flare(380); weaverPair('spin', 180, { r: 60 }); }],
-  [28, () => { sower(180, { ty: 120 }); mothLine(2, 170); lancer(70, { mode: 'aim' }); }],
+  [28, () => { sower(180, { ty: 120 }); mothLine(2, 170); lancer(70, { mode: 'aim' }); tank(285, { tx: 260 }); }],
   [31.5, () => { mineField(6); flare(520, { dir: 1 }); weaverPair('spin', 180, { r: 50, av: -1.2 }); }],
   [35, () => { weaverPair('bar', 150, { w: 100 }); weaverPair('bar', 210, { w: 60, vy: 44 }); }],
-  [39, () => { husk(90); husk(270); moth(180, { ty: 90 }); }],
+  [39, () => { husk(90); husk(270); moth(180, { ty: 90 }); later(2, () => tank(180)); }],
   [43, () => { flare(300); later(1.8, () => flare(500)); mineField(4); later(2.5, () => weaverPair('bar', 180, { w: 90, vy: 40 })); }],
   [47, () => { lancer(180, { mode: 'spokes', n: 3, ty: 130, life: 8 }); mothLine(2, 110); }],
   [51, () => startLoom()],
   [53, () => { mine(80); mine(280); }],
   [56, () => { weaverPair('spin', 110, { r: 55, av: 1.4 }); weaverPair('spin', 250, { r: 55, av: -1.4 }); }],
   [60.5, () => { mothLine(4, 110); flare(480); later(1.5, () => weaverPair('bar', 180, { w: 100 })); }],
-  [64, () => { sower(90); sower(270); mineField(4); lancer(180, { mode: 'sweep', ty: 110 }); }],
+  [64, () => { sower(90); sower(270); mineField(4); lancer(180, { mode: 'sweep', ty: 110 }); later(2, () => { tank(80, { tx: 100 }); tank(290, { tx: 270, delay: 2.6 }); }); }],
   [68, () => { weaverPair('bar', 180, { w: 120, vy: 30 }); needlerSquad(5); }],
   [72, () => { flare(350, { dir: 1 }); later(1.2, () => flare(520, { dir: -1, quiet: true })); mothLine(3, 140); }],
   [76.5, () => { lancer(90, { mode: 'spokes', n: 4, ty: 120, life: 8 }); mineField(4); later(2.5, () => lancer(270, { mode: 'spokes', n: 3, ty: 170, life: 6 })); }],
-  [80.5, () => { weaverPair('spin', 180, { r: 80, av: 0.9 }); moth(70, { ty: 100 }); moth(290, { ty: 100 }); }],
+  [80.5, () => { weaverPair('spin', 180, { r: 80, av: 0.9 }); moth(70, { ty: 100 }); moth(290, { ty: 100 }); later(1, () => tank(180, { tx: 150 })); }],
   [85, () => { mineField(5); weaverPair('spin', 110, { r: 50, av: -1.3 }); later(1.4, () => weaverPair('spin', 250, { r: 50, av: 1.3 })); }],
   [89, () => { needlerSquad(5); lancer(80, { mode: 'fan' }); lancer(280, { mode: 'fan' }); }],
   [94, () => { showBanner('WARNING', 'A SUN SHIP IS DESCENDING', '#ffb347', 2.8); sfx.alarm(); }],

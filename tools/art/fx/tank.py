@@ -1,14 +1,15 @@
 # GRAFT v35: Stage 3's crawler tank, seen from straight above, nose down (towards the player), after Pat's
 # reference (art/ref/tank-reference.png): a wide slate-teal steel body with four chunky tread blocks at the
 # corners that roll (4 frames), long armoured side pods with vents and hatches, outriggers with green running
-# lights, a grille at the nose and a turret that turns on its own (a separate sprite) with one long heavy barrel.
+# lights, a grille at the nose, graft flesh packed into its seams with red veins creeping out over the plates, and a turret that turns on its own (a separate sprite) with one long heavy barrel.
 # One texel = one game unit; PNGs are written 2x nearest.
 #   python3 tools/art/fx/tank.py OUTDIR      (preview sprites: tank_hull_0..3.png, tank_gun.png)
 import math, os, sys
 import numpy as np
 sys.path.insert(0, os.path.dirname(__file__))
 from possessed import (Canvas, plate, line, dot, disc, outline, grille, save, shift, grow, shrink, OL, DARK, hx)
-from layered import P, light
+from layered import P, light, bead, thin_vein
+from possessed import mass
 
 SLATE = [hx(c) for c in ('#0c171a', '#1a2c31', '#2c464d', '#46666e', '#6c8f95', '#a8c6c8')]
 TRK = [hx(c) for c in ('#0b0c0e', '#1e2124', '#34383c', '#53585e', '#7d838a', '#aab0b6')]
@@ -79,6 +80,18 @@ def hull(frame=0, seed=201):
     for _ in range(18):
         x, y = rng.uniform(-20, 20), rng.uniform(-30, 22); ix, iy = int(x + cv.w / 2), int(y + cv.h / 2)
         if hullm[iy, ix] and rng.random() < 0.5: cv.px[iy, ix] = SLATE[1]
+    # the graft has got into it: red veins creep over the pods and deck from flesh packed into the seams
+    hullm = cv.solid.copy()
+    for sx in (-1, 1):
+        thin_vein(cv, [(sx * 12, -12), (sx * 15, -9), (sx * 17.5, -9.5), (sx * 20, -6)], hullm)
+        thin_vein(cv, [(sx * 12, 6), (sx * 14.5, 8), (sx * 14, 12), (sx * 17, 15)], hullm)
+        thin_vein(cv, [(sx * 9.5, -16), (sx * 7, -13), (sx * 7.5, -10)], hullm)
+        thin_vein(cv, [(sx * 10, 9), (sx * 8, 12), (sx * 8.5, 18), (sx * 6, 21)], hullm)
+    thin_vein(cv, [(3, -27), (5.5, -24), (8, -24.5), (10, -21)], hullm)
+    # a lump of graft flesh over the left engine louvres, and beads in the pod seams
+    mass(cv, [(-6, -27, 3.6), (-3, -25.5, 2.6), (-8.5, -24, 2.2), (-2.5, -29, 1.8)], hullm)
+    for (x, y, r) in ((-12, -10, 1.9), (12.2, -3, 1.6), (-12, 8.5, 1.5), (12, 13, 2.0), (9.2, 9.8, 1.3), (-8, 19.5, 1.3)):
+        bead(cv, x, y, r, hullm)
     outline(cv); return cv
 
 def gun(seed=202):
@@ -94,6 +107,9 @@ def gun(seed=202):
     top = P(cv, [(-4, -8), (4, -8), (5, -5), (5, 1), (-5, 1), (-5, -5)]); plate(cv, top, base=4, ramp=SLATE, panel=False)
     hatch = disc(cv, -1.5, -4, 2); cv.put(hatch, SLATE[2]); cv.put(hatch & ~shrink(hatch), OL)
     dot(cv, 2.5, -5.5, GREEN); dot(cv, 2.5, -4.7, GREEN_D)
+    gm = cv.solid.copy()
+    thin_vein(cv, [(3.5, -1), (2.5, 2), (0.6, 4), (0.4, 9)], gm)
+    bead(cv, 4.6, -1.5, 1.6, gm); bead(cv, -5, 1.5, 1.2, gm)
     outline(cv); return cv
 
 if __name__ == '__main__':

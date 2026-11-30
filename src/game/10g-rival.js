@@ -101,7 +101,7 @@ function rivalShed(e) {
   const pl = e.plates.pop(), [x, y] = rivalPlatePos(e, pl);
   spark(x, y, 5, '#ff5ab4', 120); spark(x, y, 3, '#d8e0ff', 90);
   if (gate('rivalShed', 80)) sfx.armor(x);
-  stealFree(x, y, { p: lpIndex(pl[0], pl[1]), lv: 0, ripe: false, rot: 0 });
+  stealFree(x, y, { p: lpIndex(pl[0], pl[1]), lv: lpLevel(), ripe: false, rot: 0, k: 1.15 });   // a loose plate at its real size, in your colours
   if (!e.plates.length) popup(e.x, e.y - 26, 'STRIPPED', '#ff9ad0');
 }
 function rivalDie(e) {
