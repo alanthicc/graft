@@ -73,8 +73,11 @@ function choirVoice(f, dur, vol, delay, sag) {
   const lfo = actx.createOscillator(), lg = actx.createGain(); lfo.frequency.value = 4.6 + Math.random() * 1.4; lg.gain.value = f * 0.03; lfo.connect(lg); lg.connect(osc.frequency);
   const f1 = actx.createBiquadFilter(); f1.type = 'bandpass'; f1.Q.value = 7; f1.frequency.setValueAtTime(780, at); f1.frequency.exponentialRampToValueAtTime(330, at + dur);
   const f2 = actx.createBiquadFilter(); f2.type = 'bandpass'; f2.Q.value = 9; f2.frequency.setValueAtTime(1150, at); f2.frequency.exponentialRampToValueAtTime(2500, at + dur);
-  const g2 = actx.createGain(); g2.gain.value = 0.7;
-  osc.connect(f1); f1.connect(g); osc.connect(f2); f2.connect(g2); g2.connect(g);
+  // the narrow formants pass only a sliver of the reed, so they get a big make-up gain; a low-passed share of the
+  // dry reed gives the voice a body under them
+  const g2 = actx.createGain(); g2.gain.value = 0.7 * 6; const g1 = actx.createGain(); g1.gain.value = 6;
+  const lp = actx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 900; const gd = actx.createGain(); gd.gain.value = 0.35;
+  osc.connect(f1); f1.connect(g1); g1.connect(g); osc.connect(f2); f2.connect(g2); g2.connect(g); osc.connect(lp); lp.connect(gd); gd.connect(g);
   g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(vol, at + 0.09); g.gain.setValueAtTime(vol, at + dur * 0.55); g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
   g.connect(sfxBus); const s = actx.createGain(); s.gain.value = 0.9; g.connect(s); s.connect(verbSend);
   osc.start(at); osc.stop(at + dur + 0.05); lfo.start(at); lfo.stop(at + dur + 0.05);
@@ -205,8 +208,9 @@ const sfx = {
   hymn(k) {
     if (!gate('hymn', 200)) return;
     const f = [174.6, 196, 207.7, 233.1, 261.6, 293.7][((k || 0) % 6 + 6) % 6], d = 0.85;
-    choirVoice(f, d, 0.11); choirVoice(f * 1.414 * 1.007, d, 0.085, 0.025); choirVoice(f * 1.89, d * 0.92, 0.06, 0.05, 0.74);
-    sv('sine', f * 4, f * 3.9, d * 0.8, 0.012, { attack: 0.2, verb: 0.8 });
+    choirVoice(f, d, 0.16); choirVoice(f * 1.414 * 1.007, d, 0.12, 0.025); choirVoice(f * 1.89, d * 0.92, 0.09, 0.05, 0.74);
+    sv('sine', f * 4, f * 3.9, d * 0.8, 0.045, { attack: 0.2, verb: 0.8 });
+    duck(0.75, 0.03, 0.45);
   },
   ping() { if (!gate('ping', 70)) return; sv('sine', 2400, 2300, 0.12, 0.035, { verb: 0.5 }); sv('sine', 3620, 3500, 0.08, 0.02); sn(0.015, 0.06, 'highpass', 5000, 0); },
   // explosions. Small (a drone, a sower): a cracking transient, an overdriven body that closes down, a hard
