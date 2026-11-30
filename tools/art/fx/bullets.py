@@ -105,21 +105,23 @@ def rotated(n, shape_pts, a, pal, frame, glint_line):
     return img
 
 def ring_img(n, r0, r1, frame, nf, pal):
-    """a hollow halo: a lit band between two radii, a dark inner lip, a glint running round it"""
-    body = raster(n, lambda X, Y: (X * X + Y * Y <= r1 * r1) & (X * X + Y * Y >= r0 * r0))
-    img = np.zeros((n, n, 4), np.uint8); c = (n - 1) / 2
+    """v36: a broken energy halo, not a coin: a thin band cut by three gaps that turn round it frame to frame, a hot
+    inner edge, and a spark at the centre"""
+    c = (n - 1) / 2; rot = frame / nf * (2 * math.pi / 3)
+    def gap(X, Y):
+        a = (np.arctan2(Y, X) - rot) % (2 * math.pi / 3)
+        return a < 0.62
+    body = raster(n, lambda X, Y: (X * X + Y * Y <= r1 * r1) & (X * X + Y * Y >= r0 * r0) & ~gap(X, Y))
+    img = np.zeros((n, n, 4), np.uint8)
     for y in range(n):
         for x in range(n):
             if not body[y, x]: continue
-            dx, dy = x - c, y - c; d = math.hypot(dx, dy) or 1
-            lit = -(dx + dy) / d * 0.7 + (0.3 if d < (r0 + r1) / 2 else -0.1)
-            img[y, x] = pal['lt'] if lit > 0.45 else pal['md'] if lit > -0.3 else pal['dk']
+            d = math.hypot(x - c, y - c)
+            img[y, x] = pal['gl'] if d < r0 + 0.9 else pal['lt'] if d < r0 + 1.8 else pal['md']
     img[outline(body)] = pal['ol']
-    a = frame / nf * 2 * math.pi + math.pi * 1.25; m = (r0 + r1) / 2
-    gx, gy = int(round(c + math.cos(a) * m)), int(round(c + math.sin(a) * m))
-    if body[gy, gx]: img[gy, gx] = pal['gl']
-    a2 = a + math.pi; gx, gy = int(round(c + math.cos(a2) * m)), int(round(c + math.sin(a2) * m))
-    if body[gy, gx]: img[gy, gx] = pal['md']
+    ci = int(round(c))
+    for (dx, dy) in ((0, 0), (1, 0), (-1, 0), (0, 1), (0, -1)): img[ci + dy, ci + dx] = pal['md']
+    img[ci, ci] = pal['gl']
     return img
 
 DIA = [(6.2, 0), (0.5, -3.6), (-5.2, 0), (0.5, 3.6)]
@@ -149,7 +151,7 @@ def main():
             for f in range(2): to_png(rotated(15, rice, d * math.pi / 8, pal, f, [3.5, 1.8]), 'pb_%s_rice%d_%d' % (tk, d, f), out)
     for tk in NEW_SHAPES:
         pal = TINTS[tk] if tk else SEED; pre = 'pb_' + (tk + '_' if tk else '')
-        for f in range(4): to_png(ring_img(15, 3.4, 6.6, f, 4, pal), pre + 'ring_%d' % f, out)
+        for f in range(4): to_png(ring_img(15, 4.4, 6.6, f, 4, pal), pre + 'ring_%d' % f, out)
         for d in range(16):
             a = d * 2 * math.pi / 16
             for f in range(2):

@@ -700,6 +700,12 @@ def jobs(E, B):
     import matriarch as MQ
     ALL.update({'m_body': MQ.m_body, 'm_claw': MQ.m_claw, 'm_maw_closed': MQ.m_maw, 'm_maw_open': lambda: MQ.m_maw(True)})
     PIV.update({'m_body': (0.0, 0.0), 'm_claw': (0.0, -70 * Z * 2 / B)})
+    # v36 boss overhaul: Halberd (Stage 1 mid-boss)
+    import halberd as HB
+    ALL.update(HB.ALL)
+    # Broodline (Stage 2 mid-boss)
+    import broodline as BL
+    ALL.update(BL.ALL)
     for k, fn in ALL.items():
         if k == 'fg_ship': continue
         px, py = PIV.get(k, (0.0, 0.0))

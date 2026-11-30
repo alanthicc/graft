@@ -1,5 +1,5 @@
 // ---------- bosses ----------
-function startMidboss() {
+function startGateOld() {   // v36: replaced by Halberd (10d-halberd.js), kept for reference
   holdTimeline = true;
   showBanner('WARNING', 'THE POLLEN GATE IS OPENING', '#ff6b7e', 2.4); sfx.alarm();
   later(2.2, () => {
@@ -98,7 +98,7 @@ function startBossV34() {
 // The mid-bosses no longer fight alone: while one is in the fight, a light stream of the stage's small fodder keeps
 // coming in from the top, one small group every few seconds and never more than a handful alive at once. The
 // end-of-stage bosses get no escort stream (their own brood, like the Matriarch's leeches and mites, stays).
-const MIDBOSS_TYPES = new Set(['gate', 'spindle', 'loom', 'choir', 'tesseract']);
+const MIDBOSS_TYPES = new Set(['gate', 'halberd', 'spindle', 'brood', 'loom', 'choir', 'tesseract']);
 const ESCORTS = [
   null,
   [() => droneWave('left', 3), () => { needler(70, 0); needler(290, 0.3); }, () => droneWave('right', 3), () => droneWave('center', 4)],
