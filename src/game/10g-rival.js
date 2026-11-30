@@ -4,7 +4,9 @@
 // becomes a plate on its shell, and the bigger its shell the more it fires. Each plate soaks two hits; a plate you
 // shoot off flies down to you and grafts on, so you strip its shell onto yours. Bare, it dies quickly. It leaves
 // after 25 seconds with whatever it still wears. At most two visits a stage, 40 seconds apart, never in a boss fight.
-const RIVAL_STAY = 25, RIVAL_CD = 40, RIVAL_MAX = 2, RIVAL_PLATE_HP = 2, RIVAL_GRAZE = 20;
+// v35b (Pat: "I kill him before I barely notice him"): 80 hit points (was 24), no hit worth more than 2 (a release
+// shard does 4 or more), and shots ping off while it flies in.
+const RIVAL_STAY = 25, RIVAL_CD = 40, RIVAL_MAX = 2, RIVAL_PLATE_HP = 2, RIVAL_GRAZE = 20, RIVAL_HP = 80, RIVAL_HIT_MAX = 2;
 let rivalN = 0, rivalCd = 0, rivalOn = true;
 function rivalReset() { rivalN = 0; rivalCd = 0; }
 const rivalAt = () => Math.min(0.5, heatCap() - 0.05);
@@ -23,7 +25,7 @@ function spawnRival() {
   if (state !== 'play' || bossRef || holdTimeline) return;
   showToast('A RIVAL GRAFTER', '#ff5ab4'); sfx.alarm();
   const x = player.x < W / 2 ? W * 0.72 : W * 0.28;
-  return spawn({ type: 'rival', x, y: -50, hp: 24, score: 5000, big: true, onTop: true, boxes: [[0, -2, 14]],
+  return spawn({ type: 'rival', x, y: -50, hp: RIVAL_HP, score: 5000, invuln: true, big: true, onTop: true, boxes: [[0, -2, 14]],
     plates: [], pd: 0, fireT: 1.6, ph: Math.random() * 6, life: 0, leave: false, hx: x, hy: H * 0.22,
     update: rivalUpdate, absorb: rivalAbsorb, onDeath: rivalDie, draw: drawRival });
 }
@@ -42,13 +44,13 @@ function rivalUpdate(e, dt) {
   let best = null, bd = 150 * 150;
   for (const b of eBullets) { if (b.life <= 0 || b.y > H * 0.62) continue; const d = (b.x - e.x) ** 2 + (b.y - e.y) ** 2; if (d < bd) { bd = d; best = b; } }
   if (best && e.plates.length < 36) { tx = best.x + best.vx * 0.15; ty = Math.min(H * 0.58, best.y + best.vy * 0.15 - 14); }
-  if (e.life < 1.4) { tx = e.hx; ty = e.hy; }
+  if (e.life < 1.4) { tx = e.hx; ty = e.hy; } else e.invuln = false;
   const k = Math.min(1, dt * (best ? 3.2 : 1.6));
   e.x += (tx - e.x) * k; e.y += (ty - e.y) * k;
   e.x = clamp(e.x, 24, W - 24);
   // graze: enemy bullets that pass close become plates
   if (e.plates.length < 36) for (const b of eBullets) {
-    if (b.life <= 0) continue;
+    if (b.life <= 0 || b.rival) continue;
     if ((b.x - e.x) ** 2 + (b.y - e.y) ** 2 < RIVAL_GRAZE * RIVAL_GRAZE) {
       b.life = 0; const pl = RIVAL_ORDER[e.plates.length]; e.plates.push([pl[0], pl[1], 0]);
       const [px, py] = rivalPlatePos(e, pl); spark(px, py, 4, '#ff5ab4', 90);
@@ -61,14 +63,21 @@ function rivalUpdate(e, dt) {
   if (e.fireT <= 0 && player.alive && e.life > 1) {
     const n = e.plates.length, a = aim(e.x, e.y + 14);
     e.fireT = 1.5 - 0.5 * n / 36;
+    const n0 = eBullets.length;
     eshot(e.x, e.y + 14, a, 150);
     if (n >= 12) for (const s of [-1, 1]) eshot(e.x, e.y + 14, a + s * 0.22, 135);
     if (n >= 24) for (const s of [-1, 1]) eshot(e.x, e.y + 14, a + s * 0.44, 120);
+    for (let i = n0; i < eBullets.length; i++) eBullets[i].rival = true;   // never grazes its own shots
   }
 }
 // shots on a plated rival chip plates off instead; each plate soaks two hits and flies down to you when it breaks
 function rivalAbsorb(e, d) {
-  if (!e.plates.length) return false;
+  d = Math.min(d, RIVAL_HIT_MAX);
+  if (!e.plates.length) {
+    e.hp -= d; e.flashT = 0.07;
+    if (e.hp <= 0) kill(e, 1); else sfx.hit(e.x);
+    return true;
+  }
   e.flashT = 0.05; e.pd += d;
   while (e.pd >= RIVAL_PLATE_HP && e.plates.length) { e.pd -= RIVAL_PLATE_HP; rivalShed(e); }
   if (!e.plates.length) e.pd = 0;
