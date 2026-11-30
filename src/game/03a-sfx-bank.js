@@ -274,6 +274,7 @@ function buildBank() {
     ['klaxon', () => renderKlaxon(sr)],
     ['blastM', () => renderBlast(0.62, 1.9, 41, sr)], ['blastM', () => renderBlast(0.68, 2.0, 42, sr)],
     ['blastL', () => renderBlast(1, 3.4, 51, sr)], ['blastL', () => renderBlast(0.95, 3.2, 52, sr)],
+    ...Object.keys(ENEMY_VOICE).map(k => ['en_' + k, () => evStereo(ENEMY_VOICE[k](sr), 0)]),   // v44: Stage 1 regulars
   ];
   bankQ = jobs;
   const step = () => {

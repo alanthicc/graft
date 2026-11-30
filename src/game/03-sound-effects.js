@@ -366,6 +366,14 @@ const sfx = {
     sn(b + 0.15, 0.08 * k, 'bandpass', 240, 160, { brown: true, q: 1.5, attack: 0.03 });
     duck(0.75, 0.05, 0.3);
   },
+  // v44: the Stage 1 regulars' own sounds (03d-enemy-voice.js); each falls back to nothing until the bank is ready
+  needlerAim(x) { if (gate('nAim', 120)) bank('en_needlerAim', 0.32, { pan: panX(x), vary: 0.05 }); },
+  needlerFire(x) { if (gate('nFire', 70)) bank('en_needlerFire', 0.42, { pan: panX(x), vary: 0.08 }); },
+  needlerDive(x) { if (gate('nDive', 150)) bank('en_needlerDive', 0.22, { pan: panX(x), vary: 0.1 }); },
+  needlerDie(x) { if (gate('nDie', 50)) bank('en_needlerDie', 0.6, { pan: panX(x), vary: 0.08 }); },
+  bloomDie(x) { return !gate('bDie', 40) || bank('en_bloomDie', 0.55, { pan: panX(x), vary: 0.1 }); },   // false until the bank is ready, so the old pop plays
+  sowerOpen(x) { if (gate('sOpen', 200)) bank('en_sowerOpen', 0.5, { pan: panX(x), vary: 0.04 }); },
+  sowerDie(x) { if (gate('sDie', 120)) bank('en_sowerDie', 0.8, { pan: panX(x), vary: 0.05, verb: 0.15 }); },
   bloom() { sn(0.04, 0.4, 'highpass', 900, 0); sv('sine', 140, 50, 0.2, 0.4, { dirt: true }); sv('sine', 220, 520, 0.18, 0.12, { verb: 0.5 }); crackle(6, 0.12, 0.08); },
   // an enemy firing thorns: a sharp rising zip
   thorn() { if (!gate('thorn', 90)) return; sn(0.09, 0.08, 'bandpass', 1800, 6500, { q: 1.2 }); sn(0.03, 0.05, 'highpass', 5000, 0); },

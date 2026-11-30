@@ -26,7 +26,7 @@ function sower(x, o) {
       else e.y -= 70 * dt;
       e.shotT -= dt;
       if (e.shotT <= 0 && e.t > 0.8 && e.t < 8) {
-        e.shotT = 1.3; e.alt++;
+        e.shotT = 1.3; e.alt++; sfx.sowerOpen(e.x);
         const m = e.alt % 3;
         if (m === 1) rodFan(e.x, e.y + 8, aim(e.x, e.y), 5, 0.3, 4, 70, 125);
         else if (m === 2) lattice(e.x, e.y, 16, 68, turnBy(e, 0.3), 0.55);
@@ -34,25 +34,25 @@ function sower(x, o) {
         if (thornsOn() && e.alt % 3 === 0) eshot(e.x, e.y + 8, aim(e.x, e.y), 190, true);
       }
       if (e.y < -60) e.gone = true;
-    }, draw: drawSower });
+    }, onDeath(e) { sfx.sowerDie(e.x); }, draw: drawSower });
 }
 function needler(x, delay) {
   const make = () => spawn({ type: 'needler', x, y: -24, ty: 110 + Math.abs(x - 180) * 0.6, hp: 6, score: 300, phase: 0, boxes: [[0, 0, 12]],
     update(e, dt) {
       e.t += dt;
-      if (e.phase === 0) { e.y += (e.ty - e.y) * Math.min(1, dt * 4); if (e.ty - e.y < 3) { e.phase = 1; e.t = 0; } }
+      if (e.phase === 0) { e.y += (e.ty - e.y) * Math.min(1, dt * 4); if (e.ty - e.y < 3) { e.phase = 1; e.t = 0; sfx.needlerAim(e.x); } }
       else if (e.phase === 1) {
-        if (e.t > 0.35 && !e.fired) { e.fired = true; const c = aim(e.x, e.y); rod(e.x, e.y + 8, c, 2, 215, 255, true); eshot(e.x, e.y + 8, c - 0.14, 230, true); eshot(e.x, e.y + 8, c + 0.14, 230, true); }
-        if (e.t > 0.7) { e.phase = 2; e.vx = e.x < 180 ? -190 : 190; e.vy = 210; }
+        if (e.t > 0.35 && !e.fired) { e.fired = true; sfx.needlerFire(e.x); const c = aim(e.x, e.y); rod(e.x, e.y + 8, c, 2, 215, 255, true); eshot(e.x, e.y + 8, c - 0.14, 230, true); eshot(e.x, e.y + 8, c + 0.14, 230, true); }
+        if (e.t > 0.7) { e.phase = 2; e.vx = e.x < 180 ? -190 : 190; e.vy = 210; sfx.needlerDive(e.x); }
       } else { e.x += e.vx * dt; e.y += e.vy * dt; if (e.y > H + 30 || e.x < -30 || e.x > W + 30) e.gone = true; }
-    }, draw: drawNeedler });
+    }, onDeath(e) { sfx.needlerDie(e.x); }, draw: drawNeedler });
   if (delay) later(delay, make); else make();
 }
 function needlerSquad(n) { n += heatExtra(2); for (let i = 0; i < n; i++) needler(40 + i * (280 / Math.max(1, n - 1)), i * 0.18); }
 function bloom(x) {
   return spawn({ type: 'bloom', small: true, x, x0: x, y: -16, hp: 2, score: 50, boxes: [[0, 0, 10.5]],
     update(e, dt) { e.t += dt; e.y += 62 * dt; e.x = e.x0 + Math.sin(e.t * 1.6) * 18; if (e.y > H + 20) e.gone = true; },
-    onDeath(e) { petals(e.x, e.y, 6, 70, gapOn(e.x, e.y, 6)); sfx.bloom(); },
+    onDeath(e) { petals(e.x, e.y, 6, 70, gapOn(e.x, e.y, 6)); if (!sfx.bloomDie(e.x)) sfx.bloom(); },
     draw: drawBloom });
 }
 // a line of blooms that sweeps across the screen, the other way each time

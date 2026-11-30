@@ -827,6 +827,14 @@ const sfx = {
     sn(b + 0.15, 0.08 * k, 'bandpass', 240, 160, { brown: true, q: 1.5, attack: 0.03 });
     duck(0.75, 0.05, 0.3);
   },
+  // v44: the Stage 1 regulars' own sounds (03d-enemy-voice.js); each falls back to nothing until the bank is ready
+  needlerAim(x) { if (gate('nAim', 120)) bank('en_needlerAim', 0.32, { pan: panX(x), vary: 0.05 }); },
+  needlerFire(x) { if (gate('nFire', 70)) bank('en_needlerFire', 0.42, { pan: panX(x), vary: 0.08 }); },
+  needlerDive(x) { if (gate('nDive', 150)) bank('en_needlerDive', 0.22, { pan: panX(x), vary: 0.1 }); },
+  needlerDie(x) { if (gate('nDie', 50)) bank('en_needlerDie', 0.6, { pan: panX(x), vary: 0.08 }); },
+  bloomDie(x) { return !gate('bDie', 40) || bank('en_bloomDie', 0.55, { pan: panX(x), vary: 0.1 }); },   // false until the bank is ready, so the old pop plays
+  sowerOpen(x) { if (gate('sOpen', 200)) bank('en_sowerOpen', 0.5, { pan: panX(x), vary: 0.04 }); },
+  sowerDie(x) { if (gate('sDie', 120)) bank('en_sowerDie', 0.8, { pan: panX(x), vary: 0.05, verb: 0.15 }); },
   bloom() { sn(0.04, 0.4, 'highpass', 900, 0); sv('sine', 140, 50, 0.2, 0.4, { dirt: true }); sv('sine', 220, 520, 0.18, 0.12, { verb: 0.5 }); crackle(6, 0.12, 0.08); },
   // an enemy firing thorns: a sharp rising zip
   thorn() { if (!gate('thorn', 90)) return; sn(0.09, 0.08, 'bandpass', 1800, 6500, { q: 1.2 }); sn(0.03, 0.05, 'highpass', 5000, 0); },
@@ -1121,6 +1129,7 @@ function buildBank() {
     ['klaxon', () => renderKlaxon(sr)],
     ['blastM', () => renderBlast(0.62, 1.9, 41, sr)], ['blastM', () => renderBlast(0.68, 2.0, 42, sr)],
     ['blastL', () => renderBlast(1, 3.4, 51, sr)], ['blastL', () => renderBlast(0.95, 3.2, 52, sr)],
+    ...Object.keys(ENEMY_VOICE).map(k => ['en_' + k, () => evStereo(ENEMY_VOICE[k](sr), 0)]),   // v44: Stage 1 regulars
   ];
   bankQ = jobs;
   const step = () => {
@@ -1466,6 +1475,113 @@ function updateBossVoice() {
     else if (st !== e.bvSeen) { e.bvSeen = st; if (gate('bvCue', 1500)) bossSnd(e, 'Cue', 0.8); }
   }
 }
+// == 03d-enemy-voice.js ==
+// ---------- v44: Stage 1 regulars' own sounds ----------
+// Rendered into the sound bank at start (buildBank), one bank entry each. Pure math into Float32Arrays, same helpers as the
+// boss voices (svf, mulberry, wobble from 03a and the bv* helpers from 03c), so it can move into the game unchanged.
+// Pat: hard and visceral, nothing cartoony. So no pitched sweeps, chimes or whines: transients, crunch, tearing
+// metal, wet ruptures and a short sub punch, all pushed through saturation.
+//   needler: a ratchet as the stinger locks, a hard crack when it fires, a dark rush as it peels away;
+//            dies in a torn-metal crunch with a wet snap
+//   bloom:   dies in a brittle crack, a wet burst and blades skittering off (replaces the old pop)
+//   sower:   its arc shields slam open (hydraulic clunk) and the volley punches out;
+//            dies in a heavy rupture, groaning metal, a gristly tear and debris
+function evMono(dur, sr) { return new Float32Array(Math.floor(dur * sr)); }
+function evStereo(m, pan) { const l = new Float32Array(m.length), r = new Float32Array(m.length), a = (pan + 1) * Math.PI / 4; for (let i = 0; i < m.length; i++) { l[i] = m[i] * Math.cos(a); r[i] = m[i] * Math.sin(a); } return [l, r]; }
+function evNorm(o, peak) { let m = 0; for (const v of o) m = Math.max(m, Math.abs(v)); if (m > 0) for (let i = 0; i < o.length; i++) o[i] *= peak / m; return o; }
+function evFade(o, sr) { const k = Math.min(o.length, Math.floor(0.012 * sr)); for (let i = 0; i < k; i++) o[o.length - 1 - i] *= i / k; return o; }
+function evDrive(o, k) { const d = Math.tanh(k); for (let i = 0; i < o.length; i++) o[i] = Math.tanh(o[i] * k) / d; return o; }
+const evLP = (o, f, sr) => bvF(bvF(o, () => f, 0.7, 0, sr), () => f, 0.7, 0, sr);   // 4-pole low-pass, takes the fizz off the drive
+const evExp = (d) => (t) => Math.exp(-t / d);
+// filtered noise burst with envelope; mode 0 low, 1 band, 2 high; cutoff swept fa -> fb
+function evNoise(o, t0, dur, fa, fb, q, mode, env, g, sr, rnd) {
+  const i0 = Math.floor(t0 * sr), n = Math.floor(dur * sr);
+  const y = bvF(bvNoise(n, rnd), (t) => fa * Math.pow(fb / fa, Math.min(1, t / dur)), q, mode, sr);
+  for (let j = 0; j < n && i0 + j < o.length; j++) o[i0 + j] += y[j] * env(j / sr) * g;
+}
+// the chest punch: a very short low thump, fast pitch fall so it reads as impact, not as a note
+function evPunch(o, t0, f, dec, g, sr) {
+  const i0 = Math.floor(t0 * sr), n = Math.floor(dec * 6 * sr); let ph = 0;
+  for (let j = 0; j < n && i0 + j < o.length; j++) { const t = j / sr; ph += f * (1 + 2.5 * Math.exp(-t / 0.006)) / sr; o[i0 + j] += Math.sin(2 * Math.PI * ph) * Math.exp(-t / dec) * g; }
+}
+// gristle: band noise chopped by random fast gates, the wet tearing texture
+function evGristle(o, t0, dur, f, g, rate, sr, rnd) {
+  const i0 = Math.floor(t0 * sr), n = Math.floor(dur * sr), y = bvF(bvNoise(n, rnd), () => f, 1.6, 1, sr);
+  let gate = 0, nx = 0;
+  for (let j = 0; j < n && i0 + j < o.length; j++) {
+    if (j >= nx) { gate = rnd() < 0.65 ? 0.3 + rnd() * 0.7 : 0; nx = j + Math.floor(sr / (rate * (0.5 + rnd()))); }
+    const t = j / sr, env = Math.min(1, t / 0.004) * Math.max(0, 1 - t / dur);
+    o[i0 + j] += y[j] * gate * env * g;
+  }
+}
+// clicks: a fast train of hard ticks (ratchets, debris)
+function evClicks(o, times, f, g, sr, rnd) { for (const t of times) bvHit(o, t, f, 0.0025, g * (0.7 + 0.3 * rnd()), rnd, sr, 0); }
+
+const ENEMY_VOICE = {
+  needlerAim(sr) {           // 0.35 s: a ratchet that tightens as the stinger locks on
+    const rnd = mulberry(11), o = evMono(0.4, sr), ts = [];
+    for (let t = 0, d = 0.07; t < 0.34; t += d, d = Math.max(0.022, d * 0.8)) ts.push(t);
+    evClicks(o, ts, 3200, 0.9, sr, rnd);
+    for (const t of ts) bvHit(o, t, 700, 0.006, 0.35, rnd, sr, 0);
+    evNoise(o, 0, 0.36, 1800, 3600, 1.2, 1, (t) => t / 0.36, 0.08, sr, rnd);
+    return evFade(evNorm(evLP(evDrive(o, 2.5), 5500, sr), 0.45), sr);
+  },
+  needlerFire(sr) {          // hard crack: transient, a short punch, a ragged tail
+    const rnd = mulberry(12), o = evMono(0.25, sr);
+    bvHit(o, 0, 5200, 0.004, 1.2, rnd, sr, 0);
+    evPunch(o, 0, 95, 0.035, 1.3, sr);
+    evNoise(o, 0.002, 0.2, 3800, 900, 1.4, 1, evExp(0.035), 0.7, sr, rnd);
+    return evFade(evNorm(evLP(evDrive(o, 3.5), 4800, sr), 0.6), sr);
+  },
+  needlerDive(sr) {          // a dark rush of air as it peels off
+    const rnd = mulberry(13), o = evMono(0.5, sr);
+    evNoise(o, 0, 0.5, 500, 1500, 1.6, 1, bvEnv(0.14, 0.08, 0.28), 1, sr, rnd);
+    evNoise(o, 0, 0.5, 120, 220, 0.8, 0, bvEnv(0.1, 0.1, 0.3), 0.8, sr, rnd);
+    return evFade(evNorm(evLP(evDrive(o, 1.6), 3000, sr), 0.35), sr);
+  },
+  needlerDie(sr) {           // torn-metal crunch with a wet snap
+    const rnd = mulberry(14), o = evMono(0.5, sr);
+    bvHit(o, 0, 2400, 0.012, 1.2, rnd, sr, 0);
+    evPunch(o, 0, 70, 0.07, 1.6, sr);
+    evNoise(o, 0, 0.22, 4200, 1100, 5, 1, evExp(0.05), 0.8, sr, rnd);           // metal shear
+    evGristle(o, 0.01, 0.2, 1100, 0.9, 180, sr, rnd);                              // wet tear
+    evClicks(o, [0.05, 0.09, 0.15, 0.22], 4500, 0.4, sr, rnd);                     // bits flying
+    return evFade(evNorm(evLP(evDrive(o, 4), 4200, sr), 0.7), sr);
+  },
+  bloomDie(sr) {             // brittle crack, wet burst, blades skittering off
+    const rnd = mulberry(21), o = evMono(0.45, sr);
+    bvHit(o, 0, 6000, 0.003, 1.3, rnd, sr, 0);                                     // the crack
+    evPunch(o, 0, 85, 0.04, 1.3, sr);
+    evNoise(o, 0.003, 0.12, 900, 400, 1.2, 1, evExp(0.03), 0.9, sr, rnd);          // wet burst
+    evGristle(o, 0.004, 0.12, 1600, 0.6, 260, sr, rnd);
+    const ts = []; for (let k = 0; k < 7; k++) ts.push(0.03 + k * 0.035 + rnd() * 0.02);
+    evClicks(o, ts, 5200, 0.45, sr, rnd);                                          // blades skittering
+    return evFade(evNorm(evLP(evDrive(o, 3.5), 5000, sr), 0.55), sr);
+  },
+  sowerOpen(sr) {            // shields slam open (hydraulic clunk), then the volley punches out
+    const rnd = mulberry(31), o = evMono(0.45, sr);
+    evNoise(o, 0, 0.09, 3000, 1200, 1, 1, (t) => t / 0.09, 0.25, sr, rnd);         // hydraulic hiss in
+    bvHit(o, 0.09, 1100, 0.01, 1.1, rnd, sr, 0);                                    // left shield slam
+    bvHit(o, 0.115, 1300, 0.01, 1, rnd, sr, 0);                                     // right shield slam
+    evPunch(o, 0.09, 60, 0.05, 0.8, sr);
+    evPunch(o, 0.2, 52, 0.07, 1.2, sr);                                             // the volley
+    evNoise(o, 0.2, 0.22, 1800, 400, 1.2, 1, evExp(0.05), 0.6, sr, rnd);
+    return evFade(evNorm(evLP(evDrive(o, 3), 3200, sr), 0.55), sr);
+  },
+  sowerDie(sr) {             // heavy rupture, groaning metal, gristly tear, debris
+    const rnd = mulberry(32), o = evMono(1.0, sr);
+    bvHit(o, 0, 800, 0.05, 1.3, rnd, sr, 0);
+    evPunch(o, 0, 48, 0.18, 2, sr);
+    evNoise(o, 0, 0.6, 2400, 500, 2, 1, evExp(0.12), 0.8, sr, rnd);
+    const groan = bvF(bvNoise(Math.floor(0.6 * sr), rnd), (t) => 260 + 90 * Math.sin(t * 9) - 140 * t, 9, 1, sr);  // bending steel, resonant and dirty
+    for (let j = 0; j < groan.length; j++) { const t = j / sr; o[Math.floor(0.05 * sr) + j] += groan[j] * 0.9 * Math.min(1, t / 0.05) * Math.exp(-t / 0.25); }
+    evGristle(o, 0.02, 0.45, 900, 1, 120, sr, rnd);                                // wet tearing
+    const ts = []; for (let t = 0.2, k = 0; k < 8; k++, t += 0.05 + rnd() * 0.07) ts.push(t);
+    evClicks(o, ts, 2400, 0.55, sr, rnd);                                          // debris and plates hitting
+    for (const t of [0.34, 0.58]) { bvHit(o, t, 1200, 0.012, 0.7, rnd, sr, 0); evPunch(o, t, 80, 0.03, 0.4, sr); }
+    return evFade(evNorm(evLP(evDrive(o, 4), 3400, sr), 0.8), sr);
+  },
+};
 // == 04-music.js ==
 // ---------- music: an original melodic heavy-metal sequencer ----------
 // A virtual band built from Web Audio nodes:
@@ -3742,7 +3858,7 @@ function sower(x, o) {
       else e.y -= 70 * dt;
       e.shotT -= dt;
       if (e.shotT <= 0 && e.t > 0.8 && e.t < 8) {
-        e.shotT = 1.3; e.alt++;
+        e.shotT = 1.3; e.alt++; sfx.sowerOpen(e.x);
         const m = e.alt % 3;
         if (m === 1) rodFan(e.x, e.y + 8, aim(e.x, e.y), 5, 0.3, 4, 70, 125);
         else if (m === 2) lattice(e.x, e.y, 16, 68, turnBy(e, 0.3), 0.55);
@@ -3750,25 +3866,25 @@ function sower(x, o) {
         if (thornsOn() && e.alt % 3 === 0) eshot(e.x, e.y + 8, aim(e.x, e.y), 190, true);
       }
       if (e.y < -60) e.gone = true;
-    }, draw: drawSower });
+    }, onDeath(e) { sfx.sowerDie(e.x); }, draw: drawSower });
 }
 function needler(x, delay) {
   const make = () => spawn({ type: 'needler', x, y: -24, ty: 110 + Math.abs(x - 180) * 0.6, hp: 6, score: 300, phase: 0, boxes: [[0, 0, 12]],
     update(e, dt) {
       e.t += dt;
-      if (e.phase === 0) { e.y += (e.ty - e.y) * Math.min(1, dt * 4); if (e.ty - e.y < 3) { e.phase = 1; e.t = 0; } }
+      if (e.phase === 0) { e.y += (e.ty - e.y) * Math.min(1, dt * 4); if (e.ty - e.y < 3) { e.phase = 1; e.t = 0; sfx.needlerAim(e.x); } }
       else if (e.phase === 1) {
-        if (e.t > 0.35 && !e.fired) { e.fired = true; const c = aim(e.x, e.y); rod(e.x, e.y + 8, c, 2, 215, 255, true); eshot(e.x, e.y + 8, c - 0.14, 230, true); eshot(e.x, e.y + 8, c + 0.14, 230, true); }
-        if (e.t > 0.7) { e.phase = 2; e.vx = e.x < 180 ? -190 : 190; e.vy = 210; }
+        if (e.t > 0.35 && !e.fired) { e.fired = true; sfx.needlerFire(e.x); const c = aim(e.x, e.y); rod(e.x, e.y + 8, c, 2, 215, 255, true); eshot(e.x, e.y + 8, c - 0.14, 230, true); eshot(e.x, e.y + 8, c + 0.14, 230, true); }
+        if (e.t > 0.7) { e.phase = 2; e.vx = e.x < 180 ? -190 : 190; e.vy = 210; sfx.needlerDive(e.x); }
       } else { e.x += e.vx * dt; e.y += e.vy * dt; if (e.y > H + 30 || e.x < -30 || e.x > W + 30) e.gone = true; }
-    }, draw: drawNeedler });
+    }, onDeath(e) { sfx.needlerDie(e.x); }, draw: drawNeedler });
   if (delay) later(delay, make); else make();
 }
 function needlerSquad(n) { n += heatExtra(2); for (let i = 0; i < n; i++) needler(40 + i * (280 / Math.max(1, n - 1)), i * 0.18); }
 function bloom(x) {
   return spawn({ type: 'bloom', small: true, x, x0: x, y: -16, hp: 2, score: 50, boxes: [[0, 0, 10.5]],
     update(e, dt) { e.t += dt; e.y += 62 * dt; e.x = e.x0 + Math.sin(e.t * 1.6) * 18; if (e.y > H + 20) e.gone = true; },
-    onDeath(e) { petals(e.x, e.y, 6, 70, gapOn(e.x, e.y, 6)); sfx.bloom(); },
+    onDeath(e) { petals(e.x, e.y, 6, 70, gapOn(e.x, e.y, 6)); if (!sfx.bloomDie(e.x)) sfx.bloom(); },
     draw: drawBloom });
 }
 // a line of blooms that sweeps across the screen, the other way each time
@@ -7968,7 +8084,7 @@ function drawOptions() {
 // Wren flies the GRAFT. Maro guides him from the ground, and grew his ship from a cutting of the Root.
 // mood 0 is calm; 1 is Wren set on something, or Maro afraid for him. fx 'static' breaks the picture up.
 const STORY = {
-  s1: [['maro', 0, 'The growth reached the city overnight. The sky has gone green.'],
+  s1: [['maro', 0, 'The growth reached the city overnight. Now the sky is turning red.'],
        ['wren', 1, "Then I'll cut a hole in it."],
        ['maro', 0, 'Let their shots pass close. This ship keeps what it touches.']],
   warden: [['maro', 0, 'Something big is sealing the way up.'],
@@ -9081,8 +9197,8 @@ function drawBackground() {
     skyTile('sky_near', 0.95);
     // the hive's arrival turns the whole sky toward its red light
     if (m > 0.02) {
-      ctx.globalCompositeOperation = 'multiply'; ctx.fillStyle = 'rgba(200,70,120,' + (0.55 * m).toFixed(3) + ')'; ctx.fillRect(-20, -20, W + 40, H + 40);
-      ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = 'rgba(70,0,40,' + (0.25 * m).toFixed(3) + ')'; ctx.fillRect(-20, -20, W + 40, H + 40);
+      ctx.globalCompositeOperation = 'multiply'; ctx.fillStyle = 'rgba(255,96,72,' + (0.7 * m).toFixed(3) + ')'; ctx.fillRect(-20, -20, W + 40, H + 40);
+      ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = 'rgba(120,16,10,' + (0.4 * m).toFixed(3) + ')'; ctx.fillRect(-20, -20, W + 40, H + 40);
       ctx.globalCompositeOperation = 'source-over';
     }
   }
