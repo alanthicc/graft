@@ -309,6 +309,7 @@ function drawTracers() {
   ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
 }
 function drawBackground() {
+  if (state === 'title' || (state === 'options' && optFrom === 'title')) { drawTitleBg(); return; }
   if (stageN >= 2 && !onTitle()) { drawDeepBackground(); return; }
   if (skyGL()) { ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cvs.width, cvs.height); ctx.restore(); }
   else drawSky2D();
