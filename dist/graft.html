@@ -3220,6 +3220,7 @@ function shatter(e) {
   }
 }
 function kill(e, mult) {
+  if (bossDeathStart(e)) return;   // v39: bosses come apart in stages first
   e.dead = true;
   mult = (mult || 1) * pointBlank(e);
   heatAdd(e.boss ? 0.05 : e.big ? 0.012 : 0.004);
@@ -3744,7 +3745,7 @@ const ESCORTS = [
 let escortT = 3, escortI = 0;
 function escortTick(dt) {
   const b = bossRef;
-  if (!b || b.dead || b.gone || !MIDBOSS_TYPES.has(b.type) || b.phase === 'enter' || b.phase === 'leave') { escortT = 3; return; }
+  if (!b || b.dead || b.dying || b.gone || !MIDBOSS_TYPES.has(b.type) || b.phase === 'enter' || b.phase === 'leave') { escortT = 3; return; }
   escortT -= dt;
   if (escortT > 0) return;
   escortT = 4.8;
@@ -4732,6 +4733,95 @@ function drawRival(e) {
   };
   lay(false); spr('st_rival', 0, 0, 1); lay(true);
   ctx.restore();
+}
+// == 10h-boss-death.js ==
+// ---------- v39 (preview): staged boss deaths ----------
+// A boss no longer pops the instant its health runs out. It comes apart in three stages over DEATH_LEN seconds,
+// then the usual death (its own onDeath: the big blast, the victory or the banner) plays out:
+//  1. Breaking (0 to DEATH_A): it stops fighting, its bullets turn to points, its loose parts tear off one by one
+//     and fall away burning, and fires start to vent from its hull.
+//  2. Breaching (DEATH_A to DEATH_B): blasts march across its body, armour sprays off in waves, it shudders and
+//     starts to sink and tilt, venting more fire and smoke.
+//  3. Critical (DEATH_B to DEATH_LEN): it flashes white faster and faster, sparks are drawn into its core, then
+//     a white bloom and a shockwave, and it is gone.
+// The Tesseract keeps its own death for now (Pat: "Skip the tesseract until I play it some more").
+const DEATH_A = 1.0, DEATH_B = 2.2, DEATH_LEN = 2.9;
+const deathRings = [];
+function bossDeathStart(e) {
+  if (!e.boss || e.deathDone || e.dying || e.type === 'tesseract' || e.noStagedDeath) return false;
+  e.dying = { t: 0, bx: e.x, by: e.y, tilt: (Math.random() < 0.5 ? -1 : 1) * 0.22, nextFire: 0, nextBlast: DEATH_A, nextFlash: DEATH_B, kids: enemies.filter(o => o !== e && !o.dead && (o.parent === e || (o.part && !o.boss))) };
+  e.hp = 0.001; e.invuln = true; e.noTouch = true; e.rage = false;
+  e.dyingUpdate = e.update; e.update = bossDying;
+  cancelBullets();
+  flash = Math.max(flash, 0.35); shake = Math.max(shake, 0.6); hitStop = Math.max(hitStop || 0, 0.12);
+  sfx.boom(true, e.x); impact('big');
+  // the parts go first, one after another
+  const K = e.dying.kids;
+  K.forEach((o, i) => later(0.12 + i * Math.min(0.2, 0.75 / K.length), () => { if (o.dead) return; o.dead = true; explode(o.x, o.y, 1.3); shatter(o); wreckFall(o.x, o.y, 1); sfx.boom(false, o.x); }));
+  return true;
+}
+// a random point on the boss's body (one of its hit boxes)
+function deathPoint(e, k) {
+  const B = e.boxes && e.boxes.length ? e.boxes[(Math.random() * e.boxes.length) | 0] : [0, 0, 30];
+  const a = rand(0, TAU), r = Math.sqrt(Math.random()) * B[2] * (k || 0.8);
+  return [e.x + B[0] + Math.cos(a) * r, e.y + B[1] + Math.sin(a) * r];
+}
+// a burning chunk that drops away trailing smoke
+function wreckFall(x, y, k) {
+  for (let i = 0; i < 3 * k; i++) {
+    const life = rand(0.9, 1.5);
+    parts.push({ kind: 'plate', key: 'st_plate' + ((Math.random() * 5) | 0), x, y, vx: rand(-70, 70), vy: rand(-40, 30), rot: rand(0, TAU), vr: rand(-6, 6), size: rand(1.0, 1.6) * k, life, max: life, burn: true });
+  }
+}
+function bossDying(e, dt) {
+  const d = e.dying; d.t += dt;
+  const T = d.t, u = clamp((T - DEATH_A) / (DEATH_LEN - DEATH_A), 0, 1);
+  // shudder, sink and tilt, harder as it goes
+  const sh = 1.5 + 6 * u;
+  e.x = d.bx + rand(-sh, sh); e.y = d.by + 26 * u * u + rand(-sh, sh) * 0.6;
+  e.dieTilt = d.tilt * u * u;
+  // fires and smoke venting from the hull
+  d.nextFire -= dt;
+  if (d.nextFire <= 0) {
+    d.nextFire = 0.09 - 0.06 * u;
+    const [x, y] = deathPoint(e);
+    parts.push({ x, y, vx: rand(-30, 30), vy: rand(-60, -10), life: 0.5, max: 0.5, size: rand(5, 9), kind: 'fire' });
+    parts.push({ x, y, vx: rand(-15, 15), vy: rand(-30, -5), life: 1.1, max: 1.1, size: rand(8, 14), kind: 'smoke' });
+  }
+  // the breaches: blasts across the body, armour spraying off
+  if (T >= DEATH_A && T < DEATH_B && T >= d.nextBlast) {
+    d.nextBlast = T + rand(0.1, 0.17);
+    const [x, y] = deathPoint(e, 0.9);
+    explode(x, y, rand(1.3, 2.1)); spark(x, y, 8, '#ffd79a', 180);
+    if (Math.random() < 0.4) { shatter(e); wreckFall(x, y, 1.2); }
+    shake = Math.max(shake, 0.35); flash = Math.max(flash, 0.06);
+    if (gate('deathBlast', 90)) sfx.boom(Math.random() < 0.35, x);
+  }
+  // critical: white pulses, faster and faster, sparks drawn into the core
+  if (T >= DEATH_B) {
+    if (T >= d.nextFlash) { const v = (T - DEATH_B) / (DEATH_LEN - DEATH_B); d.nextFlash = T + 0.16 * (1 - v) + 0.035; e.flashT = 0.05; if (gate('deathTick', 40)) tone(500 + 900 * v, 0.05, 'square', 0.05); }
+    for (let i = 0; i < 3; i++) { const a = rand(0, TAU), r = rand(70, 140); parts.push({ x: e.x + Math.cos(a) * r, y: e.y + Math.sin(a) * r, vx: -Math.cos(a) * r * 3.2, vy: -Math.sin(a) * r * 3.2, life: 0.3, max: 0.3, size: 2, kind: 'spark', color: '#ffe6f2' }); }
+  }
+  if (T >= DEATH_LEN) {
+    // the bloom: a white flash, a shockwave ring, then the boss's own death
+    flash = Math.max(flash, 0.9); shake = Math.max(shake, 1); hitStop = Math.max(hitStop || 0, 0.15);
+    deathRings.push({ x: e.x, y: e.y, t0: t });
+    spark(e.x, e.y, 40, '#ffffff', 320); spark(e.x, e.y, 30, '#ff9ac0', 240);
+    explode(e.x, e.y, 3.2);
+    e.update = e.dyingUpdate; e.invuln = false; e.deathDone = true; e.dieTilt = 0;
+    kill(e, 1);
+  }
+}
+// the shockwave of the bloom: a hot white ring and a pink one behind it, racing out across the screen
+function drawBossDeath() {
+  for (let i = deathRings.length - 1; i >= 0; i--) {
+    const R = deathRings[i], age = t - R.t0; if (age > 0.7 || age < 0) { deathRings.splice(i, 1); continue; }
+    const k = age / 0.7, r = 20 + 300 * (1 - (1 - k) ** 2);
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.globalAlpha = 0.5 * (1 - k); ctx.strokeStyle = '#ff9ac0'; ctx.lineWidth = 10 * (1 - k) + 2; ctx.beginPath(); ctx.arc(R.x, R.y, r * 0.86, 0, TAU); ctx.stroke();
+    ctx.globalAlpha = 0.9 * (1 - k); ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 5 * (1 - k) + 1; ctx.beginPath(); ctx.arc(R.x, R.y, r, 0, TAU); ctx.stroke();
+    ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+  }
 }
 // == 11-stage-timeline.js ==
 // ---------- stage timeline ----------
@@ -7209,7 +7299,7 @@ function drawRootV36(e) {
 // ---------- flow ----------
 function clearField(keepShell) {
   bossRef = null; ogFx = null; holdTimeline = false; banner = null; toast = null; flash = 0; shake = 0; hitStop = 0; victory = null;
-  shots = []; shards = []; eBullets = []; enemies = []; delayed = []; buds = []; hazards = []; cine = null; fleshReset(); stealClear(); mutClear(); rivalReset(); bloomReset(); reactReset();
+  shots = []; shards = []; eBullets = []; enemies = []; delayed = []; buds = []; hazards = []; cine = null; fleshReset(); stealClear(); mutClear(); rivalReset(); bloomReset(); reactReset(); deathRings.length = 0;
   stageT = 0; stateT = 0; evIdx = 0; chain = 0; thornsFlag = false;
   if (!keepShell) clearShell(false);
 }
@@ -8077,7 +8167,7 @@ function update(dt) {
   if (stageStats && state === 'play') {
     stageStats.chain = Math.max(stageStats.chain, chain); stageStats.t += dt;
     // the guardian's clock runs from the end of its intro to its death
-    if (bossRef && bossRef.guardian && !bossRef.dead && bossRef.phase !== 'enter' && !(cine && cine.t < CINE_LEN)) stageStats.bossT = (stageStats.bossT || 0) + dt;
+    if (bossRef && bossRef.guardian && !bossRef.dead && !bossRef.dying && bossRef.phase !== 'enter' && !(cine && cine.t < CINE_LEN)) stageStats.bossT = (stageStats.bossT || 0) + dt;
   }
   for (let i = 0; i < 3; i++) ringRot[i] += RING_SPIN[i] * dt;
   if (menuBg()) { updateParts(dt); return; }
@@ -8206,7 +8296,7 @@ function hitsBox(e, x, y, r) {
 function shotTarget(x, y, r, blocked) {
   let first = null;
   for (const e of enemies) {
-    if (e.dead || e.y < -20 || !hitsBox(e, x, y, r)) continue;
+    if (e.dead || e.dying || e.y < -20 || !hitsBox(e, x, y, r)) continue;   // a dying boss lets shots through
     if (!blocked(e)) { if (!first || e.part) return e; }
     if (!first) first = e;
   }
@@ -9489,9 +9579,10 @@ function tbgInit() {
     for (let i = 0; i < len; i++) {
       const toC = Math.atan2(TBG_CY - py, TBG_CX - px);
       let d = toC - a; d = Math.atan2(Math.sin(d), Math.cos(d));
-      a += d * 0.12 + (rnd() - 0.5) * 0.7;
+      const dc = Math.hypot(px - TBG_CX, py - TBG_CY), near = Math.max(0, 1 - dc / 130);   // steer harder and wander less near the ship
+      a += d * (0.12 + 0.55 * near) + (rnd() - 0.5) * 0.7 * (1 - near * 0.8);
       px += Math.cos(a) * 9; py += Math.sin(a) * 9; pts.push([px, py]);
-      if (Math.hypot(px - TBG_CX, py - TBG_CY) < 64) break;
+      if (Math.hypot(px - TBG_CX, py - TBG_CY) < (depth ? 30 : 8)) break;   // the main roots meet right behind the ship
       if (depth < 2 && i > 3 && rnd() < 0.13) grow(px, py, a + (rnd() < 0.5 ? -1 : 1) * (0.6 + rnd() * 0.5), (len - i) * 0.55 | 0, w * 0.6, depth + 1);
     }
     tbgRoots.push({ pts, w, depth, ph: rnd() * 10, sp: 0.16 + rnd() * 0.1, knots: pts.filter((_, i) => i > 2 && i < pts.length - 2 && rnd() < (depth ? 0.02 : 0.045)) });
@@ -9500,7 +9591,7 @@ function tbgInit() {
     const u = i / 10 + rnd() * 0.05, per = 2 * (W + H), q = u * per;
     let x, y;
     if (q < W) { x = q; y = -8; } else if (q < W + H) { x = W + 8; y = q - W; } else if (q < 2 * W + H) { x = 2 * W + H - q; y = H + 8; } else { x = -8; y = per - q; }
-    grow(x, y, Math.atan2(TBG_CY - y, TBG_CX - x), 60, 7 + rnd() * 3, 0);
+    grow(x, y, Math.atan2(TBG_CY - y, TBG_CX - x), 80, 7 + rnd() * 3, 0);
   }
   tbgSeeds = []; for (let i = 0; i < 18; i++) tbgSeeds.push({ a: rnd() * TAU, r: 80 + rnd() * 330, sp: 0.1 + rnd() * 0.12, ph: rnd() * 6 });
   tbgPlates = []; for (let i = 0; i < 9; i++) tbgPlates.push({ x: rnd() * W, y: rnd() * H, vx: (rnd() - 0.5) * 6, vy: 3 + rnd() * 5, rot: rnd() * TAU, vr: (rnd() - 0.5) * 0.5, p: (rnd() * 36) | 0, k: 0.8 + rnd() * 0.8 });
@@ -9527,7 +9618,7 @@ function drawTitleBg() {
   for (let r = 170 + 12 * b; r > 30; r -= 20) { ctx.globalAlpha = 0.055 + 0.04 * b; pxDisc(TBG_CX, TBG_CY, r); }
   ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
   // the roots: a dark sheath and a red core, both thinning toward the heart, flesh knots along them
-  const wAt = (r, i) => r.w * (0.4 + 0.6 * (1 - i / r.pts.length));
+  const wAt = (r, i) => { const P = r.pts[Math.min(i, r.pts.length - 1)], dc = Math.hypot(P[0] - TBG_CX, P[1] - TBG_CY); return r.w * (0.4 + 0.6 * (1 - i / r.pts.length)) * (0.55 + 0.45 * Math.min(1, dc / 70)); };
   for (const r of tbgRoots) {
     const P = r.pts;
     ctx.fillStyle = '#1c040a'; for (let i = 1; i < P.length; i++) pxLine(P[i - 1][0], P[i - 1][1], P[i][0], P[i][1], wAt(r, i) + 1.5);
@@ -9535,6 +9626,13 @@ function drawTitleBg() {
     ctx.fillStyle = '#801a2a'; for (let i = 1; i < P.length; i++) pxLine(P[i - 1][0] - 0.5, P[i - 1][1] - 0.5, P[i][0] - 0.5, P[i][1] - 0.5, Math.max(0.5, wAt(r, i) * 0.2));
     for (const [x, y] of r.knots) { const w = r.w * 0.7; ctx.fillStyle = '#24060f'; pxDisc(x, y, w + 2 + b * 0.5); ctx.fillStyle = '#801a2a'; pxDisc(x, y, w + 0.8 + b * 0.5); ctx.fillStyle = '#b62f40'; pxDisc(x - w * 0.3, y - w * 0.3, w * 0.55); ctx.fillStyle = '#ffc0c4'; pxDisc(x - w * 0.45, y - w * 0.45, 0.6); }
   }
+  // where they meet: a knot of flesh behind the ship that swells on each beat, its edge showing between the plates
+  { const R = 26 + 3 * b;
+    ctx.fillStyle = '#1c040a'; pxDisc(TBG_CX, TBG_CY, R + 2);
+    ctx.fillStyle = '#4e0d1c'; pxDisc(TBG_CX, TBG_CY, R);
+    ctx.fillStyle = '#801a2a'; pxDisc(TBG_CX - 4, TBG_CY - 5, R * 0.62);
+    ctx.fillStyle = '#b62f40'; pxDisc(TBG_CX - 7, TBG_CY - 9, R * 0.3);
+    ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = 'rgba(255,60,90,' + (0.12 + 0.2 * b).toFixed(2) + ')'; pxDisc(TBG_CX, TBG_CY, R + 6); ctx.globalCompositeOperation = 'source-over'; }
   // sap: one bright pulse at a time running inward along each main root toward the heart
   ctx.globalCompositeOperation = 'lighter';
   for (const r of tbgRoots) {
@@ -11603,7 +11701,8 @@ function drawEnemy(e) {
   FL = e.flashT > 0;
   // an enraged boss throbs with a red glow behind it
   if (e.rage && !e.dead) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.35 + 0.25 * Math.sin(t * 11); pxGlow(e.x, e.y, 46, 'rgba(255,50,40,0.9)'); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; }
-  if (kx || ky) { ctx.save(); ctx.translate(kx, ky); e.draw(e); FL = false; drawCracks(e); reactDrawGrown(e); ctx.restore(); }
+  if (e.dieTilt) { ctx.save(); ctx.translate(e.x, e.y); ctx.rotate(e.dieTilt); ctx.translate(-e.x, -e.y); e.draw(e); FL = false; drawCracks(e); ctx.restore(); }
+  else if (kx || ky) { ctx.save(); ctx.translate(kx, ky); e.draw(e); FL = false; drawCracks(e); reactDrawGrown(e); ctx.restore(); }
   else { e.draw(e); FL = false; drawCracks(e); reactDrawGrown(e); }
 }
 // danger: the screen's edges pulse red while a boss warning sounds, and throb on heat critical or your last ship
@@ -11646,7 +11745,7 @@ function render() {
     drawBuds();
     drawHazards();
     drawPlayer();
-    drawParts();
+    drawParts(); drawBossDeath();
     drawOvergrowthFx();
     drawEBullets(); drawReactFx();
     drawCore();

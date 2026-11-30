@@ -1,0 +1,88 @@
+// ---------- v39 (preview): staged boss deaths ----------
+// A boss no longer pops the instant its health runs out. It comes apart in three stages over DEATH_LEN seconds,
+// then the usual death (its own onDeath: the big blast, the victory or the banner) plays out:
+//  1. Breaking (0 to DEATH_A): it stops fighting, its bullets turn to points, its loose parts tear off one by one
+//     and fall away burning, and fires start to vent from its hull.
+//  2. Breaching (DEATH_A to DEATH_B): blasts march across its body, armour sprays off in waves, it shudders and
+//     starts to sink and tilt, venting more fire and smoke.
+//  3. Critical (DEATH_B to DEATH_LEN): it flashes white faster and faster, sparks are drawn into its core, then
+//     a white bloom and a shockwave, and it is gone.
+// The Tesseract keeps its own death for now (Pat: "Skip the tesseract until I play it some more").
+const DEATH_A = 1.0, DEATH_B = 2.2, DEATH_LEN = 2.9;
+const deathRings = [];
+function bossDeathStart(e) {
+  if (!e.boss || e.deathDone || e.dying || e.type === 'tesseract' || e.noStagedDeath) return false;
+  e.dying = { t: 0, bx: e.x, by: e.y, tilt: (Math.random() < 0.5 ? -1 : 1) * 0.22, nextFire: 0, nextBlast: DEATH_A, nextFlash: DEATH_B, kids: enemies.filter(o => o !== e && !o.dead && (o.parent === e || (o.part && !o.boss))) };
+  e.hp = 0.001; e.invuln = true; e.noTouch = true; e.rage = false;
+  e.dyingUpdate = e.update; e.update = bossDying;
+  cancelBullets();
+  flash = Math.max(flash, 0.35); shake = Math.max(shake, 0.6); hitStop = Math.max(hitStop || 0, 0.12);
+  sfx.boom(true, e.x); impact('big');
+  // the parts go first, one after another
+  const K = e.dying.kids;
+  K.forEach((o, i) => later(0.12 + i * Math.min(0.2, 0.75 / K.length), () => { if (o.dead) return; o.dead = true; explode(o.x, o.y, 1.3); shatter(o); wreckFall(o.x, o.y, 1); sfx.boom(false, o.x); }));
+  return true;
+}
+// a random point on the boss's body (one of its hit boxes)
+function deathPoint(e, k) {
+  const B = e.boxes && e.boxes.length ? e.boxes[(Math.random() * e.boxes.length) | 0] : [0, 0, 30];
+  const a = rand(0, TAU), r = Math.sqrt(Math.random()) * B[2] * (k || 0.8);
+  return [e.x + B[0] + Math.cos(a) * r, e.y + B[1] + Math.sin(a) * r];
+}
+// a burning chunk that drops away trailing smoke
+function wreckFall(x, y, k) {
+  for (let i = 0; i < 3 * k; i++) {
+    const life = rand(0.9, 1.5);
+    parts.push({ kind: 'plate', key: 'st_plate' + ((Math.random() * 5) | 0), x, y, vx: rand(-70, 70), vy: rand(-40, 30), rot: rand(0, TAU), vr: rand(-6, 6), size: rand(1.0, 1.6) * k, life, max: life, burn: true });
+  }
+}
+function bossDying(e, dt) {
+  const d = e.dying; d.t += dt;
+  const T = d.t, u = clamp((T - DEATH_A) / (DEATH_LEN - DEATH_A), 0, 1);
+  // shudder, sink and tilt, harder as it goes
+  const sh = 1.5 + 6 * u;
+  e.x = d.bx + rand(-sh, sh); e.y = d.by + 26 * u * u + rand(-sh, sh) * 0.6;
+  e.dieTilt = d.tilt * u * u;
+  // fires and smoke venting from the hull
+  d.nextFire -= dt;
+  if (d.nextFire <= 0) {
+    d.nextFire = 0.09 - 0.06 * u;
+    const [x, y] = deathPoint(e);
+    parts.push({ x, y, vx: rand(-30, 30), vy: rand(-60, -10), life: 0.5, max: 0.5, size: rand(5, 9), kind: 'fire' });
+    parts.push({ x, y, vx: rand(-15, 15), vy: rand(-30, -5), life: 1.1, max: 1.1, size: rand(8, 14), kind: 'smoke' });
+  }
+  // the breaches: blasts across the body, armour spraying off
+  if (T >= DEATH_A && T < DEATH_B && T >= d.nextBlast) {
+    d.nextBlast = T + rand(0.1, 0.17);
+    const [x, y] = deathPoint(e, 0.9);
+    explode(x, y, rand(1.3, 2.1)); spark(x, y, 8, '#ffd79a', 180);
+    if (Math.random() < 0.4) { shatter(e); wreckFall(x, y, 1.2); }
+    shake = Math.max(shake, 0.35); flash = Math.max(flash, 0.06);
+    if (gate('deathBlast', 90)) sfx.boom(Math.random() < 0.35, x);
+  }
+  // critical: white pulses, faster and faster, sparks drawn into the core
+  if (T >= DEATH_B) {
+    if (T >= d.nextFlash) { const v = (T - DEATH_B) / (DEATH_LEN - DEATH_B); d.nextFlash = T + 0.16 * (1 - v) + 0.035; e.flashT = 0.05; if (gate('deathTick', 40)) tone(500 + 900 * v, 0.05, 'square', 0.05); }
+    for (let i = 0; i < 3; i++) { const a = rand(0, TAU), r = rand(70, 140); parts.push({ x: e.x + Math.cos(a) * r, y: e.y + Math.sin(a) * r, vx: -Math.cos(a) * r * 3.2, vy: -Math.sin(a) * r * 3.2, life: 0.3, max: 0.3, size: 2, kind: 'spark', color: '#ffe6f2' }); }
+  }
+  if (T >= DEATH_LEN) {
+    // the bloom: a white flash, a shockwave ring, then the boss's own death
+    flash = Math.max(flash, 0.9); shake = Math.max(shake, 1); hitStop = Math.max(hitStop || 0, 0.15);
+    deathRings.push({ x: e.x, y: e.y, t0: t });
+    spark(e.x, e.y, 40, '#ffffff', 320); spark(e.x, e.y, 30, '#ff9ac0', 240);
+    explode(e.x, e.y, 3.2);
+    e.update = e.dyingUpdate; e.invuln = false; e.deathDone = true; e.dieTilt = 0;
+    kill(e, 1);
+  }
+}
+// the shockwave of the bloom: a hot white ring and a pink one behind it, racing out across the screen
+function drawBossDeath() {
+  for (let i = deathRings.length - 1; i >= 0; i--) {
+    const R = deathRings[i], age = t - R.t0; if (age > 0.7 || age < 0) { deathRings.splice(i, 1); continue; }
+    const k = age / 0.7, r = 20 + 300 * (1 - (1 - k) ** 2);
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.globalAlpha = 0.5 * (1 - k); ctx.strokeStyle = '#ff9ac0'; ctx.lineWidth = 10 * (1 - k) + 2; ctx.beginPath(); ctx.arc(R.x, R.y, r * 0.86, 0, TAU); ctx.stroke();
+    ctx.globalAlpha = 0.9 * (1 - k); ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 5 * (1 - k) + 1; ctx.beginPath(); ctx.arc(R.x, R.y, r, 0, TAU); ctx.stroke();
+    ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+  }
+}

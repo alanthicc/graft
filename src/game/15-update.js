@@ -23,7 +23,7 @@ function update(dt) {
   if (stageStats && state === 'play') {
     stageStats.chain = Math.max(stageStats.chain, chain); stageStats.t += dt;
     // the guardian's clock runs from the end of its intro to its death
-    if (bossRef && bossRef.guardian && !bossRef.dead && bossRef.phase !== 'enter' && !(cine && cine.t < CINE_LEN)) stageStats.bossT = (stageStats.bossT || 0) + dt;
+    if (bossRef && bossRef.guardian && !bossRef.dead && !bossRef.dying && bossRef.phase !== 'enter' && !(cine && cine.t < CINE_LEN)) stageStats.bossT = (stageStats.bossT || 0) + dt;
   }
   for (let i = 0; i < 3; i++) ringRot[i] += RING_SPIN[i] * dt;
   if (menuBg()) { updateParts(dt); return; }
@@ -152,7 +152,7 @@ function hitsBox(e, x, y, r) {
 function shotTarget(x, y, r, blocked) {
   let first = null;
   for (const e of enemies) {
-    if (e.dead || e.y < -20 || !hitsBox(e, x, y, r)) continue;
+    if (e.dead || e.dying || e.y < -20 || !hitsBox(e, x, y, r)) continue;   // a dying boss lets shots through
     if (!blocked(e)) { if (!first || e.part) return e; }
     if (!first) first = e;
   }

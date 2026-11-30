@@ -110,7 +110,7 @@ const ESCORTS = [
 let escortT = 3, escortI = 0;
 function escortTick(dt) {
   const b = bossRef;
-  if (!b || b.dead || b.gone || !MIDBOSS_TYPES.has(b.type) || b.phase === 'enter' || b.phase === 'leave') { escortT = 3; return; }
+  if (!b || b.dead || b.dying || b.gone || !MIDBOSS_TYPES.has(b.type) || b.phase === 'enter' || b.phase === 'leave') { escortT = 3; return; }
   escortT -= dt;
   if (escortT > 0) return;
   escortT = 4.8;
