@@ -42,7 +42,7 @@ function update(dt) {
   hitEnemies();
   updateEnemyBullets(dt);
   updateParts(dt);
-  updateBuds(dt); updateHazards(dt); updateCine(dt);
+  updateBuds(dt); updateHazards(dt); updateCine(dt); updateFlesh(dt);
   enemies = enemies.filter(e => !e.dead && !e.gone);
   if (state === 'play' && lives <= 0 && !player.alive && player.respawn <= 0) gameOver();
 }

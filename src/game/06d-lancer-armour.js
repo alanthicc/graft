@@ -52,7 +52,7 @@ function updateFold(dt) {
   // a socket stays raw until a plate seats in it again; its age makes the torn veins grow out
   for (const k in lpSocks) { const g = rings[k / 100 | 0][k % 100]; if (g && g.fly <= 0) delete lpSocks[k]; else lpSocks[k] += dt; }
   for (let i = lpFx.length - 1; i >= 0; i--) { const e = lpFx[i]; e.t += dt;
-    if (e.kind === 'shard' && !e.snap && e.t >= e.hang) { [e.x, e.y] = lpShardAt(e); e.snap = 1; e.vx = e.dx * 230; e.vy = e.dy * 230 - 30; e.g = 220; e.vr = (e.p % 2 ? -1 : 1) * 16; if (actx && !muted && gate('snap', 60)) tone(2600, 0.02, 'square', 0.02); }
+    if (e.kind === 'shard' && !e.snap && e.t >= e.hang) { [e.x, e.y] = lpShardAt(e); e.snap = 1; { const r0 = [player.x + e.rx * SHIP_S, player.y + e.ry * SHIP_S]; spark(r0[0], r0[1], 3, '#ffd59a', 80); } e.vx = e.dx * 230; e.vy = e.dy * 230 - 30; e.g = 220; e.vr = (e.p % 2 ? -1 : 1) * 16; if (actx && !muted && gate('snap', 60)) tone(2600, 0.02, 'square', 0.02); }
     e.x += e.vx * dt; e.y += e.vy * dt; e.vy += e.g * dt; e.rot += e.vr * dt; if (e.t >= e.life) lpFx.splice(i, 1); }
   for (let i = lpFlakes.length - 1; i >= 0; i--) { const f = lpFlakes[i]; f.t += dt; f.x += f.vx * dt; f.y += f.vy * dt; f.vy += 160 * dt; f.vx *= 0.97; if (f.t >= f.life) lpFlakes.splice(i, 1); }
 }

@@ -280,6 +280,7 @@ function render() {
     for (const e of enemies) if (!e.ground && !e.onTop) drawEnemy(e);
     for (const e of enemies) if (e.onTop) drawEnemy(e);
     FL = false;
+    drawFlesh();
     drawShots();
     drawBuds();
     drawHazards();
