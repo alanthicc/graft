@@ -94,7 +94,7 @@ function valvePair(o) { valve(-1, o); valve(1, o); }
 // leaves.
 const CHOIR_HEADS = [[-30, 2, 0], [0, 26, 1], [30, 2, 2]];
 function choirHeadPos(h) { const m = h.parent, k = ENEMY_S * BOSS_S, d = CHOIR_HEADS[h.i]; return { x: m.x + d[0] * k + Math.sin(m.t * 2 + h.i) * 2, y: m.y + d[1] * k * 0.8 }; }
-function startChoir() {
+function startChoirV36() {
   holdTimeline = true;
   showBanner('WARNING', 'SOMETHING IS SINGING', '#ff9cc8', 2.4); sfx.alarm();
   later(2.2, () => {

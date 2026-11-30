@@ -63,6 +63,22 @@ function sn(dur, vol, type, f0, f1, o) {
   src.start(at, Math.random() * Math.max(0.01, buf.duration - dur - 0.1)); src.stop(at + dur + 0.05);
 }
 const PENT = [0, 3, 5, 7, 10];
+// v37: one voice of the Choir: a buzzing reed through two vowel formants that slide from "ah" to a thin "ee",
+// a slow wide vibrato, a scoop up into the note and a sag off the end, sent long into the room
+function choirVoice(f, dur, vol, delay, sag) {
+  if (!actx || muted || !sfxBus) return;
+  const at = now0(delay), osc = actx.createOscillator(), g = actx.createGain();
+  osc.type = 'sawtooth'; osc.frequency.setValueAtTime(f * 0.92, at); osc.frequency.exponentialRampToValueAtTime(f, at + 0.14);
+  osc.frequency.setValueAtTime(f, at + dur * 0.6); osc.frequency.exponentialRampToValueAtTime(f * (sag || 0.86), at + dur);
+  const lfo = actx.createOscillator(), lg = actx.createGain(); lfo.frequency.value = 4.6 + Math.random() * 1.4; lg.gain.value = f * 0.03; lfo.connect(lg); lg.connect(osc.frequency);
+  const f1 = actx.createBiquadFilter(); f1.type = 'bandpass'; f1.Q.value = 7; f1.frequency.setValueAtTime(780, at); f1.frequency.exponentialRampToValueAtTime(330, at + dur);
+  const f2 = actx.createBiquadFilter(); f2.type = 'bandpass'; f2.Q.value = 9; f2.frequency.setValueAtTime(1150, at); f2.frequency.exponentialRampToValueAtTime(2500, at + dur);
+  const g2 = actx.createGain(); g2.gain.value = 0.7;
+  osc.connect(f1); f1.connect(g); osc.connect(f2); f2.connect(g2); g2.connect(g);
+  g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(vol, at + 0.09); g.gain.setValueAtTime(vol, at + dur * 0.55); g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
+  g.connect(sfxBus); const s = actx.createGain(); s.gain.value = 0.9; g.connect(s); s.connect(verbSend);
+  osc.start(at); osc.stop(at + dur + 0.05); lfo.start(at); lfo.stop(at + dur + 0.05);
+}
 function crackle(n, spread, vol, delay) { for (let i = 0; i < n; i++) sn(0.012 + Math.random() * 0.02, vol * (0.5 + Math.random() * 0.5), 'bandpass', 1500 + Math.random() * 4000, 0, { q: 2, delay: (delay || 0) + Math.random() * spread }); }
 let chackAt = 0, chackN = 0, latchRun = 0;
 // v36b: which voice a graft plays (Options, GRAFT SOUND): Pat's three bio-tech voices, or the v33 chack
@@ -184,6 +200,14 @@ const sfx = {
     sv('square', 420, 140, 0.06, 0.06, { dirt: true });
   },
   // shots bouncing off something you can't hurt yet: a hard metallic ring
+  // v37: the Choir sings a note bullet: three voices a tritone and a near-octave apart, slightly out of tune with
+  // each other, so the chord never settles. k picks the root, so a row of singers climbs as it sings.
+  hymn(k) {
+    if (!gate('hymn', 200)) return;
+    const f = [174.6, 196, 207.7, 233.1, 261.6, 293.7][((k || 0) % 6 + 6) % 6], d = 0.85;
+    choirVoice(f, d, 0.11); choirVoice(f * 1.414 * 1.007, d, 0.085, 0.025); choirVoice(f * 1.89, d * 0.92, 0.06, 0.05, 0.74);
+    sv('sine', f * 4, f * 3.9, d * 0.8, 0.012, { attack: 0.2, verb: 0.8 });
+  },
   ping() { if (!gate('ping', 70)) return; sv('sine', 2400, 2300, 0.12, 0.035, { verb: 0.5 }); sv('sine', 3620, 3500, 0.08, 0.02); sn(0.015, 0.06, 'highpass', 5000, 0); },
   // explosions. Small (a drone, a sower): a cracking transient, an overdriven body that closes down, a hard
   // sub kick and debris. Big (a husk, a boss part): the same with a long brown-noise rumble, a second blast,

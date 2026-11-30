@@ -47,17 +47,17 @@ const PV = {
       if (z) glowDot(e.x, e.y, z.t < z.warn ? 5 + 9 * z.t / z.warn : 11 + Math.sin(t * 20) * 2, 'rgba(255,220,140,0.75)');
       if (!pvSpr('st_hs_sat', e.x, e.y, e.rot || 0, 1, z ? 1 : 0.4)) fallbackBlob(e.x, e.y, 12, '#8aa6cc');
     } },
-  // a singing head of the Choir: echo rings with a gap toward you, and a short sine wall
+  // the Choir's cantor, out alone: echo rings with a gap toward you, and a line of sung notes
   choir: { hp: 30, r: 16, gap: 2.4, tint: 'aq', col: '#ff9cc8',
     move(e) { e.x = e.x0 + Math.sin(e.t * 0.6) * 30; e.sing = Math.max(0, (e.sing || 0) - 0.03); },
     fire(e) {
       e.sing = 1;
-      if (e.alt % 3 === 0) choirWall(e.x, e.y + 10, 46, 5);
+      if (e.alt % 3 === 0) { for (let i = 0; i < 5; i++) eshotX(e.x - 40 + i * 20, e.y + 10, Math.PI / 2, 74, { look: 7, wv: 1.4, wf: 3, age: i * 0.4 }); sfx.hymn(e.alt); }
       else { const off = gapOn(e.x, e.y, 10); for (let j = 0; j < 2; j++) later(j * 0.3, () => { if (!e.dead) pvShoot('aq', () => { for (let i = 1; i < 10; i++) eshotX(e.x, e.y, off + i * TAU / 10, 66 + j * 22); }); }); }
     },
     draw(e) {
       const s = e.sing || 0;
-      if (!pvSpr('st_choir_head', e.x, e.y - 2 * s, Math.sin(e.t * 1.3) * 0.08, 1 + 0.08 * s, 0.3 + 0.7 * s)) fallbackBlob(e.x, e.y, 13, '#9a3a5a');
+      if (!pvSpr(s > 0.3 ? 'st_ch_cantor_o' : 'st_ch_cantor', e.x, e.y - 2 * s, Math.sin(e.t * 1.3) * 0.08, 1.35 + 0.08 * s, 0.3 + 0.7 * s)) fallbackBlob(e.x, e.y, 13, '#9a3a5a');
       if (s > 0.1) glowDot(e.x, e.y + 8, 7 * s + 3, 'rgba(255,156,200,' + (0.5 * s).toFixed(2) + ')');
     } },
   // a thorn bulb of the Root: it peels open on an eye and sprays curling vines

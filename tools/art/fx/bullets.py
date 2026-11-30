@@ -124,6 +124,24 @@ def ring_img(n, r0, r1, frame, nf, pal):
     img[ci, ci] = pal['gl']
     return img
 
+SONG = {'ol': hx('#3a0620'), 'dk': hx('#b0306e'), 'md': hx('#ff6aa8'), 'lt': hx('#ffb4d8'), 'gl': hx('#fff0f8')}
+def note_img(n, frame, nf, pal):
+    """v37: the Choir's sung note: a pink halo that swells and shrinks as it flies, a white heart, and four sparks
+    turning round it like a held tone shimmering"""
+    c = (n - 1) / 2; u = 0.5 - 0.5 * math.cos(frame / nf * 2 * math.pi); r = 3.2 + 2.2 * u
+    ring = raster(n, lambda X, Y: np.abs(np.sqrt(X * X + Y * Y) - r) < 0.75)
+    heart = raster(n, lambda X, Y: X * X + Y * Y < (1.2 + 0.9 * (1 - u)) ** 2)
+    glow = raster(n, lambda X, Y: X * X + Y * Y < (r - 1.1) ** 2) & ~heart
+    img = np.zeros((n, n, 4), np.uint8)
+    img[glow] = pal['dk']; img[ring] = pal['md']; img[heart] = pal['gl']
+    rot = frame / nf * math.pi / 2
+    for k in range(4):
+        a = rot + k * math.pi / 2; x, y = int(round(c + math.cos(a) * (r + 1.8))), int(round(c + math.sin(a) * (r + 1.8)))
+        if 0 <= x < n and 0 <= y < n: img[y, x] = pal['lt']
+    body = img[..., 3] > 0
+    img[outline(body) & ~body] = pal['ol']
+    return img
+
 DIA = [(6.2, 0), (0.5, -3.6), (-5.2, 0), (0.5, 3.6)]
 NDL = [(7.6, 0), (3, -1.5), (-3.5, -1.5), (-7.4, 0), (-3.5, 1.5), (3, 1.5)]
 VINE = [(6.4, 0), (2.2, -2.0), (0.4, -4.6), (-1.4, -2.0), (-5.8, 0), (-1.4, 2.0), (0.4, 4.6), (2.2, 2.0)]
@@ -158,6 +176,7 @@ def main():
                 to_png(rotated(15, DIA, a, pal, f, [3.5, 1.5]), pre + 'dia%d_%d' % (d, f), out)
                 to_png(rotated(17, VINE, a, pal, f, [3.5, 1.5]), pre + 'vine%d_%d' % (d, f), out)
                 if d < 8: to_png(rotated(17, NDL, d * math.pi / 8, pal, f, [5.5, 3]), pre + 'ndl%d_%d' % (d, f), out)
+    for f in range(6): to_png(note_img(17, f, 6, SONG), 'pb_note_%d' % f, out)
     needle = [(0, -7.2), (1.6, -3), (1.6, 4.5), (0, 6.5), (-1.6, 4.5), (-1.6, -3)]
     for f in range(2):
         to_png(rotated(15, [(y, -x) for x, y in needle], -math.pi / 2, SHOT, f, [5, 3]), 'pb_shot_%d' % f, out)

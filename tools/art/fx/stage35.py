@@ -728,6 +728,8 @@ def jobs(E, B):
     ALL.update(RT.ALL)
     import firstgraft as FG
     ALL.update(FG.ALL)
+    import choir as CH
+    ALL.update(CH.ALL)
     for k, fn in ALL.items():
         if k == 'fg_ship': continue
         px, py = PIV.get(k, (0.0, 0.0))
