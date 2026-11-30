@@ -15,7 +15,7 @@ function drawLamprey(e) {
 }
 function drawTurret(e) {
   if (!artOk('st_tur_base')) { fallbackBlob(e.x, e.y, 14, '#3a2b3f'); return; }
-  scaledAt(e.x, e.y, ENEMY_S, () => {
+  scaledAt(e.x, e.y, ENEMY_S * GROUND_K, () => {
     if (artOk('st_rock')) spr('st_rock', e.x, e.y + 3, 1.15); else { ctx.fillStyle = 'rgba(0,0,0,0.35)'; bioDisc(e.x + 3, e.y + 4, 16); }
     spr('st_tur_base', e.x, e.y, 1);
     const r = e.gunA - Math.PI / 2, rc = (e.recoil || 0) * 3;
@@ -23,7 +23,7 @@ function drawTurret(e) {
     spr('st_tur_gun', gx, gy, 1, r);
     sprGlow('st_tur_gun_glow', gx, gy, 1, r, 0.45 + (e.fireT < 0.3 ? 0.9 : 0.25 * Math.sin(t * 5 + e.x)));
   });
-  heartGlow(e.x, e.y, 8, 0.25 + 0.2 * Math.sin(t * 4 + e.x));
+  heartGlow(e.x, e.y, 6, 0.18 + 0.14 * Math.sin(t * 4 + e.x));
 }
 function drawMite(e) {
   if (!artOk('st_mite')) { fallbackBlob(e.x, e.y, 5, '#ff8fbf'); return; }

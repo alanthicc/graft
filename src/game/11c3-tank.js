@@ -75,15 +75,21 @@ function tankMuzzle(e) { const k = TANK_MZ - (e.recoil || 0) * 4; return [e.x + 
 // live shot (it can't hit or be grazed while it is still climbing)
 const TANK_RISE = 0.7;
 function tankShell(e, a, spd, r, thorn) {
-  const [mx, my] = tankMuzzle(e), s = spd * MODE.bspd * heatSpd();
+  const [mx, my] = tankMuzzle(e);
   e.recoil = 1; sfx.tankGun(e.x);
-  parts.push({ x: mx, y: my, vx: 0, vy: 0, life: 0.14, max: 0.14, size: 10, kind: 'muzzle', color: '#ffd28a' });
   for (let i = 0; i < 4; i++) e.dust.push({ x: mx, y: my, vx: Math.cos(a) * rand(10, 30) + rand(-10, 10), vy: Math.sin(a) * rand(10, 30) + rand(-10, 10), life: 0, max: rand(0.5, 0.8), r: rand(2.5, 3.5), c: 3 });
+  groundShell(mx, my, a, spd, r, thorn, scrollV * PLANET_K);
+}
+// v43: any ground enemy's shot. It starts on the ground and climbs for TANK_RISE seconds before it is live;
+// gv is how fast that ground scrolls, so the smoke it leaves stays on the ground
+function groundShell(mx, my, a, spd, r, thorn, gv) {
+  const s = spd * MODE.bspd * heatSpd();
+  parts.push({ x: mx, y: my, vx: 0, vy: 0, life: 0.14, max: 0.14, size: 10, kind: 'muzzle', color: '#ffd28a' });
   hazards.push({ t: 0, x: mx, y: my, vx: Math.cos(a) * s, vy: Math.sin(a) * s, a, spd, r, thorn: !!thorn, trail: [],
     update(h, dt) {
       h.x += h.vx * dt; h.y += h.vy * dt;
       if (Math.random() < dt * 45) h.trail.push({ x: h.x, y: h.y, life: 0, max: rand(0.25, 0.4) });
-      for (const q of h.trail) { q.life += dt; q.y += scrollV * PLANET_K * dt; }
+      for (const q of h.trail) { q.life += dt; q.y += (gv || 0) * dt; }
       h.trail = h.trail.filter(q => q.life < q.max);
       if (h.t >= TANK_RISE) {
         h.dead = true;

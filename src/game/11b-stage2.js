@@ -38,17 +38,22 @@ function lamprey(x0, o) {
 // a turret grown into the hull: it scrolls with the floor, tracks you, and alternates aimed rods with rings
 function turret(x, o) {
   o = o || {};
-  return spawn({ type: 'turret', ground: true, armor: true, x, y: -24, hp: 14, score: 1200, gunA: Math.PI / 2, fireT: 0.6 + (x / W) * 0.8, alt: 0, boxes: [[0, 0, 15]],
+  // v43 (Pat): smaller and dimmer, down on the hull, and its shells climb up to you like the tanks'
+  return spawn({ type: 'turret', ground: true, armor: true, x, y: -24, hp: 14, score: 1200, gunA: Math.PI / 2, fireT: 0.6 + (x / W) * 0.8, alt: 0, boxes: [[0, 0, 15 * GROUND_K]],
     update(e, dt) {
       e.t += dt; e.y += scrollV * HULL_K * dt;
       e.gunA = lerpAng(e.gunA, aim(e.x, e.y), Math.min(1, dt * 2.5));
       e.fireT -= dt;
       if (e.y > 24 && e.y < 500 && e.fireT <= 0) {
         e.fireT = 1.7; e.alt++;
-        const mx = e.x + Math.cos(e.gunA) * 24, my = e.y + Math.sin(e.gunA) * 24;
-        if (e.alt % 4 === 0) laser(e, { ox: Math.cos(e.gunA) * 24, oy: Math.sin(e.gunA) * 24, warn: 1.1, burn: 0.5, w: 2.5 });
-        else if (e.alt % 3) { rod(mx, my, e.gunA, 3, 120, 175); if (thornsOn() && e.alt % 3 === 2) eshot(mx, my, e.gunA, 215, true); }
-        else ringX(e.x, e.y, 10, 82, gapOn(e.x, e.y, 10));
+        const mz = 24 * GROUND_K, mx = e.x + Math.cos(e.gunA) * mz, my = e.y + Math.sin(e.gunA) * mz, gv = scrollV * HULL_K;
+        if (e.alt % 4 === 0) { for (let j = -2; j <= 2; j++) groundShell(mx, my, e.gunA + j * 0.22, 118 - Math.abs(j) * 6, 4, false, gv); }
+        else if (e.alt % 3) {
+          for (let j = 0; j < 3; j++) later(j * 0.14, () => { if (!e.dead && !e.gone) groundShell(e.x + Math.cos(e.gunA) * mz, e.y + Math.sin(e.gunA) * mz, e.gunA, 150 - j * 12, 3.5, false, gv); });
+          if (thornsOn() && e.alt % 3 === 2) groundShell(mx, my, e.gunA, 215, 3.2, true, gv);
+        }
+        else { const off = gapOn(e.x, e.y, 10); for (let i = 1; i < 10; i++) groundShell(e.x, e.y, off + i * TAU / 10, 82, 4, false, gv); }
+        sfx.tankGun(e.x);
         e.recoil = 1;
       }
       e.recoil = Math.max(0, (e.recoil || 0) - dt * 5);

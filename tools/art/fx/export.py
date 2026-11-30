@@ -10,12 +10,14 @@ from PIL import Image, ImageFilter
 sys.path.insert(0, os.path.dirname(__file__))
 import possessed as PZ
 import layered as LY
+import regulars as RG
+from fleet import GEM as _GEM, PLUME as _PLUME
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..', '..'))
 OUT = os.path.join(ROOT, 'art', 'pixel')
 ENEMY, BOSS = 2.6, 4.42
 
-GLOW = [PZ.CORE[2], PZ.CORE[3], PZ.CORE[4], PZ.CORE[5], PZ.FLESH[4], PZ.FLESH[5], PZ.AMBER, LY.CYAN, PZ.TRIM[2]] + list(PZ.FLAME)
+GLOW = [PZ.CORE[2], PZ.CORE[3], PZ.CORE[4], PZ.CORE[5], PZ.FLESH[4], PZ.FLESH[5], PZ.AMBER, LY.CYAN, PZ.TRIM[2]] + list(PZ.FLAME) + [_GEM[2], _GEM[3], _GEM[4], _PLUME[2], _PLUME[3], _PLUME[4]]
 GLOW = np.array([g[:3] for g in GLOW], np.int16)
 
 def glow_of(px):
@@ -46,20 +48,21 @@ def jobs():
     E, B = ENEMY, BOSS
     # ---- Stage 1 regulars ----
     yield 'st_drone', LY.drone, E, {}
-    yield 'st_needler', lambda: LY.needler(part='body'), E, {}
-    yield 'st_needler_wL', lambda: LY.needler(part='wL'), E, {'px': -2.4, 'py': 0.5}
-    yield 'st_needler_wR', lambda: LY.needler(part='wR'), E, {'px': 2.4, 'py': 0.5}
-    yield 'st_bloom', LY.bloom, E, {}
-    for i in range(15): yield f'st_bloom_r{i}', (lambda i=i: LY.bloom(spin=i * 2 * math.pi / 5 / 15)), E, {'glow': False}
-    yield 'st_husk', LY.husk, E, {}
-    for i in range(8): yield f'st_husk_f{i}', (lambda i=i: LY.husk(ring=i * math.pi / 3 / 8)), E, {'glow': False}
-    yield 'st_husk_gun', LY.husk_gun, E, {}
-    yield 'st_sower_core', lambda: LY.sower(part='core'), E, {}
-    yield 'st_sower_plL', lambda: LY.sower(part='plL'), E, {}
-    yield 'st_sower_plR', lambda: LY.sower(part='plR'), E, {}
+    yield 'st_needler', lambda: RG.needler(part='body'), E, {}
+    yield 'st_needler_wL', lambda: RG.needler(part='wL'), E, {'px': -2.4, 'py': 0.5}
+    yield 'st_needler_wR', lambda: RG.needler(part='wR'), E, {'px': 2.4, 'py': 0.5}
+    yield 'st_bloom', RG.bloom, E, {}
+    for i in range(15): yield f'st_bloom_r{i}', (lambda i=i: RG.bloom(spin=i * 2 * math.pi / 5 / 15)), E, {'glow': False}
+    # v43 (Pat): ground enemies sit below you like the tanks: dimmed here, drawn at GROUND_K in the game
+    yield 'st_husk', lambda: TK.dim(LY.husk()), E, {}
+    for i in range(8): yield f'st_husk_f{i}', (lambda i=i: TK.dim(LY.husk(ring=i * math.pi / 3 / 8))), E, {'glow': False}
+    yield 'st_husk_gun', lambda: TK.dim(LY.husk_gun()), E, {}
+    yield 'st_sower_core', lambda: RG.sower(part='core'), E, {}
+    yield 'st_sower_plL', lambda: RG.sower(part='plL'), E, {}
+    yield 'st_sower_plR', lambda: RG.sower(part='plR'), E, {}
     # ---- Stage 2 regulars ----
     for k in ('lam_head', 'tur_base', 'tur_gun', 'mite', 'leech', 'sp_core', 'sp_arm'):
-        yield 'st_' + k, getattr(LY, k), E, {}
+        yield 'st_' + k, ((lambda k=k: TK.dim(getattr(LY, k)())) if k in ('tur_base', 'tur_gun') else getattr(LY, k)), E, {}
     yield 'st_lam_seg', LY.lam_seg, E, {}
     yield 'st_lam_seg2', lambda: LY.lam_seg(29, True), E, {}
     # ---- the Lattice Warden as the possessed warship ----

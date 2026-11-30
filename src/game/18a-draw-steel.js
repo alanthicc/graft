@@ -39,7 +39,7 @@ function steelNeedler(e) {
   sprGlow('st_needler_wL_glow', e.x - 2.4, by + 0.5, 1, fold + 0.0001, 0.6); sprGlow('st_needler_wR_glow', e.x + 2.4, by + 0.5, 1, -fold - 0.0001, 0.6);
   spr('st_needler', e.x, by, 1);
   sprGlow('st_needler_glow', e.x, by, 1, 0, 0.55 + 0.35 * Math.sin(e.t * 6) + (warn ? 0.8 : 0));
-  if (warn && Math.floor(t * 20) % 2) glowDot(e.x, by + 21, 9, 'rgba(255,80,90,0.9)');
+  if (warn && Math.floor(t * 20) % 2) glowDot(e.x, by + 23, 9, 'rgba(255,80,90,0.9)');
   return true;
 }
 function steelBloom(e) {
@@ -48,7 +48,7 @@ function steelBloom(e) {
   const fr = Math.floor(e.t * 2.2 / (TAU / 5) * BLOOM_FR) % BLOOM_FR, rot = fr * TAU / 5 / BLOOM_FR, key = 'st_bloom_r' + fr;
   if (artOk(key)) spr(key, e.x, e.y, 1, 0); else spr('st_bloom', e.x, e.y, 1, e.t * 2.2);
   sprGlow('st_bloom_glow', e.x, e.y, 1, rot || 0.0001, 0.6 + 0.3 * Math.sin(t * 8 + e.x));
-  heartGlow(e.x, e.y, 6, 0.3 + 0.2 * Math.sin(t * 8 + e.x));
+  glowDot(e.x, e.y, 6, 'rgba(255,170,60,' + (0.3 + 0.2 * Math.sin(t * 8 + e.x)).toFixed(2) + ')');   // v43: an amber gem now, not a red core
   return true;
 }
 function steelHusk(e) {

@@ -59,13 +59,19 @@ function bloom(x) {
 let bloomFlip = 1;
 function bloomLine(n) { n += heatExtra(n); bloomFlip = -bloomFlip; for (let i = 0; i < n; i++) { const u = n > 1 ? i / (n - 1) : 0.5; later(i * 0.28, () => bloom(180 + bloomFlip * (u - 0.5) * 260)); } }
 function husk(x) {
-  return spawn({ type: 'husk', ground: true, armor: true, x, y: -30, hp: 20, score: 1500, ringT: 1.2, thornT: 1.2, boxes: [[0, 0, 20]],
+  // v43 (Pat): on the ground below you, like the tanks: smaller, dimmer, and its shells climb up to you
+  return spawn({ type: 'husk', ground: true, armor: true, x, y: -30, hp: 20, score: 1500, ringT: 1.2, thornT: 1.2, boxes: [[0, 0, 20 * GROUND_K]],
     update(e, dt) {
       e.t += dt; e.y += 58 * dt;
       if (e.y > 30 && e.y < 520) {
         e.ringT -= dt; e.thornT -= dt;
-        if (e.ringT <= 0) { e.ringT = 2.2; e.alt = (e.alt || 0) + 1; if (e.alt % 2) lattice(e.x, e.y, 10, 68, turnBy(e, 0.4), 0.7); else stopAim(e.x, e.y, 10, 100, gapOn(e.x, e.y, 10), 0.8, 115); }
-        if (thornsOn() && e.thornT <= 0) { e.thornT = 1.7; const c = aim(e.x, e.y); eshot(e.x, e.y, c - 0.08, 200, true); eshot(e.x, e.y, c + 0.08, 200, true); }
+        if (e.ringT <= 0) {
+          e.ringT = 2.2; e.alt = (e.alt || 0) + 1;
+          if (e.alt % 2) { const off = gapOn(e.x, e.y, 10); for (let i = 1; i < 10; i++) groundShell(e.x, e.y, off + i * TAU / 10, 72, 4, false, 58); }
+          else { const c = aim(e.x, e.y); for (let j = -1; j <= 1; j++) groundShell(e.x, e.y, c + j * 0.2, 110, 4, false, 58); }
+          sfx.tankGun(e.x);
+        }
+        if (thornsOn() && e.thornT <= 0) { e.thornT = 1.7; const c = aim(e.x, e.y); groundShell(e.x, e.y, c - 0.08, 200, 3.2, true, 58); groundShell(e.x, e.y, c + 0.08, 200, 3.2, true, 58); }
       }
       if (e.y > H + 40) e.gone = true;
     }, draw: drawHusk });

@@ -132,7 +132,7 @@ function drawBloom(e) {
 }
 // a hard, cracked seed husk with an iris that tracks you
 function drawHusk(e) {
-  if (scaledAt(e.x, e.y, ENEMY_S, () => steelHusk(e)) || bioHusk(e)) return;
+  if (scaledAt(e.x, e.y, ENEMY_S * GROUND_K, () => steelHusk(e)) || bioHusk(e)) return;
   ctx.save(); ctx.translate(e.x, e.y);
   ctx.fillStyle = 'rgba(0,0,0,0.35)'; if (PIX) pxDisc(3, 4, 18); else { ctx.beginPath(); ctx.ellipse(3, 4, 19, 17, 0, 0, TAU); ctx.fill(); }
   if (spr('husk', 0, 0, 1.05)) {

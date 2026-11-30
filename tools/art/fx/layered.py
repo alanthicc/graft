@@ -33,10 +33,12 @@ def thin_vein(cv, pts, clip):
 
 # ---------------- drone: the swept dart that comes in waves ----------------
 def drone(seed=3):
-    rng = np.random.default_rng(seed); cv = Canvas(56, 56)
-    # engine pod on top, twin nozzles
+    rng = np.random.default_rng(seed); cv = Canvas(56, 66)
+    # engine pod on top, twin nozzles; v43: blue flames like the Halberd fleet's (Pat)
+    from fleet import flame as blue_flame
     for sx in (-4, 4):
-        cv.put(P(cv, [(sx - 2, -24), (sx + 2, -24), (sx + 2, -21), (sx - 2, -21)]), STEEL[1]); flame(cv, sx, -24, 2, 4)
+        blue_flame(cv, sx, -23, 2.4, 8, sx / 4)
+        cv.put(P(cv, [(sx - 2, -24), (sx + 2, -24), (sx + 2, -21), (sx - 2, -21)]), STEEL[1])
     pl(cv, [(0, -22), (7, -21), (7, -14), (0, -12)], base=2, panel=False)
     # under-wing: dark, wide, tips swept up and out
     pl(cv, [(3, -8), (18, -19), (26, -22), (26, -16), (16, -2), (8, 8), (3, 10)], base=1, panel=False)
