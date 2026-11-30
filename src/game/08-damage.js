@@ -14,7 +14,7 @@ function checkRage(e) {
   if (!e.boss || e.rage || !(e.maxhp > 0) || e.hp > e.maxhp * 0.15) return;
   if (e.onZero && e.stage !== (e.stages || 3)) return;
   e.rage = true; e.rageT = 1.6; e.rageRot = e.spin || 0;
-  showToast('IT IS FIGHTING FOR ITS LIFE', '#ff6b7e'); sfx.alarm();
+  showToast('IT IS FIGHTING FOR ITS LIFE', '#ff6b7e'); if (!bossSnd(e, 'Cue', 0.85)) sfx.alarm();
   flash = Math.max(flash, 0.3); shake = Math.max(shake, 0.4);
 }
 const RAGE_PACE = 1.3;

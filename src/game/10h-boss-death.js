@@ -17,7 +17,7 @@ function bossDeathStart(e) {
   e.dyingUpdate = e.update; e.update = bossDying;
   cancelBullets();
   flash = Math.max(flash, 0.35); shake = Math.max(shake, 0.6); hitStop = Math.max(hitStop || 0, 0.12);
-  sfx.boom(true, e.x); impact('big');
+  if (!bossSnd(e, 'Break', 0.95)) sfx.boom(true, e.x); impact('big');   // v40: its own break-apart sound
   // the parts go first, one after another
   const K = e.dying.kids;
   K.forEach((o, i) => later(0.12 + i * Math.min(0.2, 0.75 / K.length), () => { if (o.dead) return; o.dead = true; explode(o.x, o.y, 1.3); shatter(o); wreckFall(o.x, o.y, 1); sfx.boom(false, o.x); }));
@@ -62,7 +62,8 @@ function bossDying(e, dt) {
   }
   // critical: white pulses, faster and faster, sparks drawn into the core
   if (T >= DEATH_B) {
-    if (T >= d.nextFlash) { const v = (T - DEATH_B) / (DEATH_LEN - DEATH_B); d.nextFlash = T + 0.16 * (1 - v) + 0.035; e.flashT = 0.05; if (gate('deathTick', 40)) tone(500 + 900 * v, 0.05, 'square', 0.05); }
+    if (!d.crit) { d.crit = true; d.critSnd = bossSnd(e, 'Crit', 0.75); }
+    if (T >= d.nextFlash) { const v = (T - DEATH_B) / (DEATH_LEN - DEATH_B); d.nextFlash = T + 0.16 * (1 - v) + 0.035; e.flashT = 0.05; if (!d.critSnd && gate('deathTick', 40)) tone(500 + 900 * v, 0.05, 'square', 0.05); }
     for (let i = 0; i < 3; i++) { const a = rand(0, TAU), r = rand(70, 140); parts.push({ x: e.x + Math.cos(a) * r, y: e.y + Math.sin(a) * r, vx: -Math.cos(a) * r * 3.2, vy: -Math.sin(a) * r * 3.2, life: 0.3, max: 0.3, size: 2, kind: 'spark', color: '#ffe6f2' }); }
   }
   if (T >= DEATH_LEN) {

@@ -23,7 +23,7 @@ function ensureAudio() {
     brownBuf = actx.createBuffer(1, actx.sampleRate * 2, actx.sampleRate);
     const bd = brownBuf.getChannelData(0); let lb = 0; for (let i = 0; i < bd.length; i++) { lb = (lb + 0.02 * (Math.random() * 2 - 1)) / 1.02; bd[i] = lb * 3.5; }
     buildSfxBus();
-    buildBank();
+    buildBank(); bvStart();
     buildMusicBus();
     setInterval(musicTick, 25);
   } catch (e) { actx = null; }
