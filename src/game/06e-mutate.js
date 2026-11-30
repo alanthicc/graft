@@ -79,13 +79,19 @@ function mutMirror(ri, si, b) {
 function drawMut(list, layer, lv) {
   for (const g0 of list) {
     // the draw list may hold copies; the live graft carries the mutation's timers
-    const g = (rings[g0.ring] && rings[g0.ring][g0.slot]) || g0, m = mutOf(g0) && mutOf(g); if (!m || (layer === 'under') !== (g.ring > 0)) continue;
+    const g = (rings[g0.ring] && rings[g0.ring][g0.slot]) || g0, m = mutOf(g0) && mutOf(g); if ((layer === 'under') !== (g.ring > 0) || g.fly > 0) continue;
     const p = lpIndex(g.ring, g.slot), r = LP[lv][p], cx = r[0], cy = r[1], rad = r[6];
+    if (!m) {
+      // v35: a held plate calcifies, steel hardening into bone over its MUT_TIME, so a mutation is seen coming
+      const c = clamp(((g.age || 0) - 3) / (MUT_TIME - 3), 0, 1);
+      if (c > 0) { ctx.globalAlpha = c * c * (3 - 2 * c) * 0.9; spr('st_lpm' + lv + '_' + p, 0, 0, 1); ctx.globalAlpha = 1; }
+      continue;
+    }
     const ox = cx - r[4], oy = cy - r[5], L = Math.hypot(ox, oy) || 1, ux = ox / L, uy = oy / L, nx = -uy, ny = ux;
     const grow = Math.min(1, (g.mutT || 0) * 3);
-    // the plate itself takes on its mutation's colours (art: tools/art/fx/mutate_plates.py)
+    // the plate is bone now (art: tools/art/fx/mutate_plates.py); a spent mirror plate shows its steel again
     const dull = m === 'mirror' && g.mirrorCd > 0;
-    ctx.globalAlpha = grow * (dull ? 0.35 : 1); spr('st_lpm' + lv + '_' + p, 0, 0, 1); ctx.globalAlpha = 1;
+    ctx.globalAlpha = (0.9 + 0.1 * grow) * (dull ? 0.35 : 1); spr('st_lpm' + lv + '_' + p, 0, 0, 1); ctx.globalAlpha = 1;
     if (m === 'barb') {
       // two thorns sprout outward from the plate, green-tipped, and swell before each shot
       const pump = 1 + 0.3 * Math.max(0, 1 - (g.mutCd || 0) * 2.5);
@@ -107,7 +113,7 @@ function drawMut(list, layer, lv) {
       }
       if (g.flashM > 0) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = Math.min(1, g.flashM * 4); ctx.fillStyle = '#ffffff'; tDisc(cx, cy, rad * 1.1); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; }
     } else {
-      // a bead of amber sap swells at the plate's edge and drips
+      // a bead of red sap swells at the plate's edge and drips
       const bead = 0.3 + 0.4 * ((t * 0.8 + g.slot * 0.3) % 1), bx = cx + ux * rad * 0.7, by = cy + uy * rad * 0.7;
       ctx.fillStyle = '#3a060c'; tDisc(bx, by, bead * 1.4 + 0.3); ctx.fillStyle = '#e8404a'; tDisc(bx, by, bead * 1.4); ctx.fillStyle = '#ffc8c0'; tDisc(bx - 0.25, by - 0.25, bead * 0.45);
     }

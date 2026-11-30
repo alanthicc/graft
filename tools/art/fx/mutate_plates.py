@@ -1,15 +1,15 @@
-"""Mutated plate sprites: each Lancer plate recoloured for the mutation its ring grows into.
-Ring 0 (plates 0-5) -> sap (blood red with bright flecks), ring 1 (6-17) -> barb (dark green steel),
-ring 2 (18-35) -> mirror (polished chrome with a cold sheen). Writes art/pixel/st_lpm{lv}_{p}.png and
+"""Mutated plate sprites: a plate held long enough calcifies into bone (Pat, v35). Every kind is the same bone;
+what it became shows in the game's overlays (barb thorns, the mirror glint, the red sap drip). The game fades a
+held plate from steel into this art over its 14 seconds, so a mutation is seen coming. Writes art/pixel/st_lpm{lv}_{p}.png and
 adds manifest entries copied from the plain plates. Run from the repo root: python3 tools/art/fx/mutate_plates.py"""
 import json
 from PIL import Image
 
 STEEL = [(16, 18, 22), (34, 38, 46), (54, 61, 72), (83, 92, 106), (130, 140, 154), (196, 204, 214)]
 RAMP = {
-    'sap':    [(30, 6, 10), (66, 14, 22), (108, 24, 34), (156, 40, 48), (210, 76, 78), (255, 150, 138)],
-    'barb':   [(12, 20, 10), (30, 46, 22), (52, 76, 34), (86, 118, 52), (132, 172, 82), (200, 238, 150)],
-    'mirror': [(22, 30, 40), (50, 70, 88), (84, 118, 138), (126, 166, 184), (176, 212, 226), (236, 250, 255)],
+    'sap':    [(30, 26, 20), (64, 56, 44), (108, 96, 78), (158, 146, 122), (208, 198, 174), (246, 240, 222)],
+    'barb':   [(30, 26, 20), (64, 56, 44), (108, 96, 78), (158, 146, 122), (208, 198, 174), (246, 240, 222)],
+    'mirror': [(30, 26, 20), (64, 56, 44), (108, 96, 78), (158, 146, 122), (208, 198, 174), (246, 240, 222)],
 }
 def kind_of(p): return 'sap' if p < 6 else 'barb' if p < 18 else 'mirror'
 
@@ -23,8 +23,6 @@ def mutate(im, kind):
             rgb = c[:3]
             if rgb in STEEL:
                 i = STEEL.index(rgb)
-                if kind == 'mirror' and i >= 2 and (x + y) % 10 in (0, 1): i = min(5, i + 2)   # diagonal sheen bands
-                if kind == 'sap' and i >= 2 and (x * 3 + y * 5) % 11 == 0: o[x, y] = (255, 120, 110, c[3]); continue  # bright blood flecks
                 o[x, y] = ramp[i] + (c[3],)
             else:
                 o[x, y] = c
