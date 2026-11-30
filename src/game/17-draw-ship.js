@@ -57,9 +57,10 @@ function drawShip(x, y, s) {
   ctx.save(); ctx.translate(x, y); if (s) ctx.scale(s, s);
   const SS = artOk('st_ship') ? SHIP_S : 1, PQ = PXS * SS; if (SS !== 1) ctx.scale(SS, SS);
   const fill = (typeof graftCount === 'function' && state !== 'title') ? graftCount() / 36 : 0.35;
-  const hot = Math.min(1, fill + fullGlow * 0.6);
-  const beatRate = 1.6 + hot * 1.6 + fullGlow;
-  const ph = (t * beatRate) % 1, beat = Math.exp(-Math.pow((ph - 0.08) / 0.05, 2)) + 0.6 * Math.exp(-Math.pow((ph - 0.26) / 0.05, 2));
+  const pump = state === 'title' ? 0 : gfPump;
+  const hot = Math.min(1, fill + fullGlow * 0.6 + pump * 0.3);
+  const beatRate = 1.6 + hot * 1.6 + fullGlow + (state === 'title' ? 0 : gfRunHeat * 2.4);
+  const ph = (t * beatRate) % 1, beat = Math.exp(-Math.pow((ph - 0.08) / 0.05, 2)) + 0.6 * Math.exp(-Math.pow((ph - 0.26) / 0.05, 2)) + pump * 0.5;
   // Pat's painted hull (art/source/ship_whole.jpg) in three layers: hull, a beating organ, and pulsing glow.
   // The code-drawn hull further down is the fallback.
   const steel = artOk('st_ship'), art = !steel && artOk('ship_hull');
@@ -207,9 +208,9 @@ function drawShip(x, y, s) {
   ctx.restore();
 }
 function drawShellAt(cx, cy, list, k) {
-  if (artOk('st_ship')) { drawTendrils(cx, cy, list, k || 1); return drawSeedShards(cx, cy, list); }
+  if (artOk('st_ship')) { drawTendrils(cx, cy, list, k || 1); drawGraftSkin(list); return drawSeedShards(cx, cy, list); }
   if (PIX) return drawShellPix(cx, cy, list, k || 1);
-  drawTendrils(cx, cy, list, k || 1);
+  drawTendrils(cx, cy, list, k || 1); drawGraftSkin(list);
   // glow
   ctx.globalCompositeOperation = 'lighter';
   for (const g of list) {
@@ -231,7 +232,7 @@ function drawShellAt(cx, cy, list, k) {
 }
 function liveShell() {
   const list = [];
-  for (const ring of rings) for (const g of ring) if (g) list.push({ ring: g.ring, slot: g.slot, age: g.age, fly: g.fly, fx: g.fx, fy: g.fy, pos: graftPos(g) });
+  for (const ring of rings) for (const g of ring) if (g) list.push({ ring: g.ring, slot: g.slot, age: g.age, fly: g.fly, fx: g.fx, fy: g.fy, bite: g.bite || 0, run: g.run || 1, pos: graftPos(g) });
   return list;
 }
 // the victory roll: a barrel roll squashes the ship across its width, a spin turns it about its centre
@@ -251,12 +252,13 @@ function drawPlayer() {
   if (p.inv > 0 && Math.floor(t * 18) % 2 === 0) ctx.globalAlpha = 0.4;
   SHIP_BANK = p.roll || p.spin ? 0 : Math.round(clamp(p.bank || 0, -1, 1) * 2);
   const RA = rollArt(); SHIP_ROLL = RA ? (p.roll || clamp(p.bank || 0, -1, 1) * BANK_MAX) : 0;
-  withPose(() => drawShip(p.x, p.y), RA);
+  withPose(() => drawShip(p.x + gfFlinchX, p.y + gfFlinchY), RA);
   SHIP_BANK = 0; SHIP_ROLL = 0;
   ctx.globalAlpha = 1;
   // a glint runs down the hull each time it rolls edge-on
   if (p.roll) { const e = 1 - Math.abs(Math.cos(p.roll)); if (e > 0.6 && PIX) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = (e - 0.6) * 2; ctx.fillStyle = '#e8f6ff'; pxLine(p.x, p.y - 19, p.x, p.y + 15, 1); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; } }
   withPose(() => drawShellAt(p.x, p.y, liveShell(), shellK));
+  drawGraftLock(p.x, p.y);
   // overgrowth ready: a gold ring breathing round the full shell
   if (ogReady && PIX) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.35 + 0.25 * Math.sin(t * 6) + ogReadyT * 0.6; ctx.fillStyle = '#ffc04a'; pxArc(p.x, p.y, (RING_R[2] + 7) * shellK, 0, TAU, 1); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; }
   if (relHeld && !relDone && relHeldT > 0.08 && graftCount()) {
@@ -305,7 +307,7 @@ function drawCoreRaw() {
 
 // pixel mode: grafts as pixel cells tied back to the ship by pixel tendrils
 function drawShellPix(cx, cy, list, k) {
-  drawTendrils(cx, cy, list, k);
+  drawTendrils(cx, cy, list, k); drawGraftSkin(list);
   ctx.globalCompositeOperation = 'lighter';
   for (const g of list) { const [x, y] = g.pos, ripe = g.age >= RIPE_TIME; ctx.fillStyle = graftColor(g, ripe ? 0.3 + 0.15 * Math.sin(t * 8 + g.slot) : 0.18); pxDisc(x, y, ripe ? 6.5 : 5.2); }
   ctx.globalCompositeOperation = 'source-over';
@@ -343,7 +345,8 @@ function drawTendrils(cx, cy, list, k) {
     }
     const dx = tx - rx, dy = ty - ry, L = Math.hypot(dx, dy) || 1, nx = -dy / L, ny = dx / L;
     const n = Math.max(4, Math.min(12, Math.round(L / 3))), pts = [];
-    const whip = g.fly > 0 ? 3.5 : 1.6;
+    const reeling = g.fly > 0 && 1 - g.fly / GRAFT_FLY >= GRAFT_REACH, stretch = reeling ? 0.6 : 1;
+    const whip = reeling ? 0.25 : g.fly > 0 ? 3.5 : 1.6;
     for (let i = 0; i <= n; i++) {
       const u = i / n, bow = Math.sin(u * Math.PI);
       // a gentle S-curve plus a wave that travels out along the tendril
@@ -354,8 +357,10 @@ function drawTendrils(cx, cy, list, k) {
     const stl = artOk('st_ship'); if (stl) ctx.globalAlpha = g.ring === 0 ? 0.5 : 0.7;
     for (const [c, w0, w1] of stl ? [['#1e070c', 1.1, 0.6], [ripe ? '#ff5a6e' : '#7d1b2b', 0.55, 0.3]] : [['#24081c', 1.5, 0.8], [ripe ? '#c95a7a' : '#8c2862', 0.75, 0.4]]) {
       ctx.fillStyle = fc(c);
-      for (let i = 0; i < n; i++) tLine(pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1], w0 + (w1 - w0) * i / n);
+      for (let i = 0; i < n; i++) tLine(pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1], (w0 + (w1 - w0) * i / n) * stretch);
     }
+    // the pull: a shimmer of tension runs along the taut tendril as it reels the seed in
+    if (reeling) { ctx.globalAlpha = 0.8; ctx.fillStyle = fc('#ffc0d4'); const s0 = Math.floor((t * 40) % n); for (let i = s0; i < Math.min(n, s0 + 3); i++) tLine(pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1], 0.35); ctx.globalAlpha = stl ? (g.ring === 0 ? 0.5 : 0.7) : 1; }
     // the root bulb where it grows out of the hull
     ctx.fillStyle = fc('#3a0f2c'); tDisc(rx, ry, 1.1); ctx.fillStyle = fc('#b8447e'); tDisc(rx - 0.3, ry - 0.3, 0.45);
     // a clasp of three little hooks at the tip
@@ -365,6 +370,9 @@ function drawTendrils(cx, cy, list, k) {
       const a = ang + Math.PI + da, hx = tx + Math.cos(a) * cr, hy = ty + Math.sin(a) * cr;
       tLine(pts[n - 1][0], pts[n - 1][1], hx, hy, 0.6);
     }
+    // the pulse: a seated seed sends a bead of light down its tendril into the hull
+    const vb = graftVeinAt(g.ring, g.slot);
+    if (vb >= 0 && g.fly <= 0) { const i = Math.max(0, Math.min(n, Math.round((1 - vb) * n))), [bx, by] = pts[i]; glowDot(bx, by, 4, 'rgba(255,150,190,0.7)'); ctx.globalAlpha = 1; ctx.fillStyle = fc('#ffe0ea'); tDisc(bx, by, 0.9); }
     // ripe seeds feed the ship: a pulse of light runs down the tendril
     if (ripe && g.fly <= 0) {
       const ph = ((t * 0.9 + g.slot * 0.137 + g.ring * 0.31) % 1);

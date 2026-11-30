@@ -706,6 +706,8 @@ def jobs(E, B):
     # Broodline (Stage 2 mid-boss)
     import broodline as BL
     ALL.update(BL.ALL)
+    import heliostat as HS
+    ALL.update(HS.ALL)
     for k, fn in ALL.items():
         if k == 'fg_ship': continue
         px, py = PIV.get(k, (0.0, 0.0))

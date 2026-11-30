@@ -51,8 +51,14 @@ function updatePlayer(dt) {
   fullGlow = Math.max(0, fullGlow - dt); if (fullShown && graftCount() < 36) fullShown = false;
   focusing = !!(keys.focus || touchFocus || padFocus);
   shellK += ((focusing ? 0.74 : 1) - shellK) * Math.min(1, dt * 10);
+  updateGraftFeel(dt);
   for (const ring of rings) for (const g of ring) if (g) {
-    if (g.fly > 0) { g.fly = Math.max(0, g.fly - dt); if (g.fly === 0) { const [x, y] = slotPos(g.ring, g.slot); spark(x, y, 3, '#eaffef', 50); } }
+    if (g.fly > 0) {
+      const was = g.fly, clampAt = GRAFT_FLY * (1 - GRAFT_REACH);
+      g.fly = Math.max(0, g.fly - dt);
+      if (was > clampAt && g.fly <= clampAt) graftClamp(g);
+      if (g.fly === 0) { const [x, y] = slotPos(g.ring, g.slot); spark(x, y, 3, '#eaffef', 50); graftSeat(g); }
+    }
     else { const was = g.age; g.age += dt; if (was < RIPE_TIME && g.age >= RIPE_TIME) { const [x, y] = slotPos(g.ring, g.slot); spark(x, y, 3, '#ffcf7a', 60); if (gate('ripe', 90)) tone(1320, 0.06, 'sine', 0.025); } }
   }
   if (!p.alive) {

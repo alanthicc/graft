@@ -35,6 +35,8 @@ const STORY = {
         ['maro', 1, 'Wren? ...Wren.']],
   post: [['wren', 0, '...Maro? I can see the sky.', 'static']],
 };
+STORY.helio = [['wren', 0, "It's catching the sun in mirrors."], ['maro', 0, 'Then break the mirrors.']];   // v36: the Heliostat, in the Corona's place
+
 const NAMES = { wren: 'WREN', maro: 'MARO' }, VOICE_COL = { wren: '#8fd8ff', maro: '#d6b8ff' };
 let storyOn = store('graft.story') !== '0';
 let talk = null;
@@ -99,7 +101,7 @@ function stagePickLabel() {
 }
 // jump a stage's timeline to just before its guardian arrives
 function skipToGuardian() {
-  const names = ['startBoss', 'startMatriarch', 'startCorona', 'startFirstGraft', 'startRoot'];
+  const names = ['startBoss', 'startMatriarch', 'startCorona', 'startHeliostat', 'startFirstGraft', 'startRoot'];
   for (let i = 0; i < TIMELINE.length; i++) {
     const src = String(TIMELINE[i][1]);
     if (names.some(n => src.includes(n + '('))) { evIdx = i; stageT = Math.max(0, TIMELINE[i][0] - 2.5); bgT = stageT; return; }

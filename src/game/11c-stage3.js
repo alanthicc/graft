@@ -375,5 +375,5 @@ const TL3 = [
   [85, () => { mineField(8); flare(440); }],
   [89, () => { needlerSquad(5); lancer(80, { mode: 'fan' }); lancer(280, { mode: 'fan' }); }],
   [94, () => { showBanner('WARNING', 'THE STAR IS AWAKE', '#ffb347', 2.8); sfx.alarm(); }],
-  [97, () => startCorona()],
+  [97, () => startHeliostat()],
 ];

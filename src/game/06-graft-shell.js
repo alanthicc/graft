@@ -33,8 +33,9 @@ function addGraft(bx, by) {
       let d = Math.abs(((si * TAU / n - ang) % TAU + TAU + Math.PI) % TAU - Math.PI);
       if (d < bd) { bd = d; best = si; }
     }
-    ring[best] = { ring: ri, slot: best, age: 0, fly: GRAFT_FLY, fx: bx, fy: by };
-    return true;
+    const g = ring[best] = { ring: ri, slot: best, age: 0, fly: GRAFT_FLY, fx: bx, fy: by };
+    graftFeelAdd(g);
+    return g;
   }
   return false;
 }

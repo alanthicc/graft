@@ -174,7 +174,8 @@ function drawSeedShards(cx, cy, list) {
     const [x, y] = g.pos, ripe = g.age >= RIPE_TIME, a = Math.atan2(y - cy, x - cx), c = Math.cos(a), s = Math.sin(a);
     const alpha = (g.ring === 0 ? 0.62 : g.ring === 1 ? 0.82 : 1) * (g.fly > 0 ? 0.8 : 1);
     ctx.globalAlpha = alpha;
-    const L0 = 2.6, L1 = ripe ? 4.2 : 3.4;
+    const sq = 1 - 0.4 * (g.bite || 0), L0 = 2.6 * sq, L1 = (ripe ? 4.2 : 3.4) * sq;
+    if (g.bite > 0) glowDot(x, y, 4 + 4 * g.bite, `rgba(255,170,200,${0.6 * g.bite})`);
     ctx.fillStyle = fc('rgba(12,14,18,0.9)'); tLine(x - c * (L0 + 0.5), y - s * (L0 + 0.5), x + c * (L1 + 0.5), y + s * (L1 + 0.5), 2.2);
     ctx.fillStyle = graftColor(g, 1); tLine(x - c * L0, y - s * L0, x + c * 0.4, y + s * 0.4, 1.8); tLine(x, y, x + c * L1, y + s * L1, 1);
     ctx.fillStyle = fc(ripe ? '#fff1d6' : '#eafff1'); tDisc(x + c * (L1 - 0.4), y + s * (L1 - 0.4), 0.5);

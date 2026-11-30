@@ -15,18 +15,40 @@ from layered import P, thin_vein
 from stage35 import mk, reg, rplate, glowdisc, trim_poly, rivets_on, limb, GOLD, SUN, ICE, Z
 
 TAU = 2 * math.pi
+def ALLM(cv): return np.ones_like(cv.solid)
 def sym(pts): return pts + [(-x, y) for x, y in reversed(pts)]
 SHOULDER = (84, -26)    # crane mounts, design units (game x0.85)
 LENS = (0, -40)         # the sun-lens tower
 ARM1, ARM2 = 46, 40     # arm segment lengths
 
 def hs_hull_full(seed=81):
-    rng = np.random.default_rng(seed); cv = mk(212, 170)
+    rng = np.random.default_rng(seed); cv = mk(260, 180)
     def pl(pts, **k):
         rplate(cv, P(cv, pts), **k); rplate(cv, P(cv, [(-x, y) for x, y in pts]), **k)
     # an under-layer: sponsons and outriggers jutting past the main hull, dark plate with flap slats
     pl([(40, -54), (86, -44), (100, -30), (102, -10), (90, 6), (60, 14), (40, 10)], base=1)
     for q in quad_strip((100, -26), (88, 6), 4, 5, 1, 0.3): pl(q, base=1, panel=False)
+    # solar collector vanes fanned out behind the outriggers: framed grids of dark cells with amber catch-lines
+    def vane(sx, ox, oy, a0, ln, wd):
+        c, s_ = math.cos(a0), math.sin(a0); px, py = -s_, c
+        pts = [(ox + px * -wd / 2, oy + py * -wd / 2), (ox + c * ln + px * -wd / 2, oy + s_ * ln + py * -wd / 2),
+               (ox + c * ln + px * wd / 2, oy + s_ * ln + py * wd / 2), (ox + px * wd / 2, oy + py * wd / 2)]
+        pts = [(sx * x, y) for x, y in pts]
+        vm = P(cv, pts); cv.put(vm, OL); inner = shrink(vm, 1); cv.put(inner, hx('#1c2a4a'))
+        cv.put(inner & shift(inner, 1, 1) & ~shift(inner, -1, -1), hx('#2f4778'))
+        for k in range(1, 7):
+            f = k / 7; line(cv, [(sx * (ox + c * ln * f + px * -wd / 2), oy + s_ * ln * f + py * -wd / 2), (sx * (ox + c * ln * f + px * wd / 2), oy + s_ * ln * f + py * wd / 2)], GOLD[1], 1, inner)
+        line(cv, [(sx * ox, oy), (sx * (ox + c * ln), oy + s_ * ln)], GOLD[3], 1, inner)
+        dot(cv, sx * (ox + c * (ln - 3)), oy + s_ * (ln - 3), SUN[4]); dot(cv, sx * (ox + c * ln * 0.5), oy + s_ * ln * 0.5, SUN[3])
+    for sx in (1, -1):
+        for (a0, ln, wd) in ((-0.15, 38, 11), (-0.62, 34, 11), (-1.1, 28, 10)):
+            vane(sx, 66, -50, a0, ln, wd)
+        hub = disc(cv, sx * 66, -50, 6); rplate(cv, hub, base=2, panel=False, rivets=False)
+    # the split ram at the bow: two gold-edged tusks either side of the seam
+    for sx in (1, -1):
+        tk = P(cv, [(sx * 4, 56), (sx * 22, 54), (sx * 18, 70), (sx * 8, 86), (sx * 4, 78)]); rplate(cv, tk, base=3)
+        trim(cv, [(sx * 21, 56), (sx * 17, 70), (sx * 8, 85)], tk, 1)
+        line(cv, [(sx * 8, 60), (sx * 7, 76)], OL, 1, tk); dot(cv, sx * 12, 62, SUN[4])
     # the main hull: a broad armoured deck tapering to the bow
     hull = P(cv, sym([(0, -72), (36, -70), (62, -58), (74, -36), (72, -8), (60, 20), (40, 46), (18, 64), (0, 72)])); rplate(cv, hull, base=2)
     # deck plates in courses, stepping down toward the bow
@@ -78,12 +100,13 @@ def hs_hull_full(seed=81):
     greeble(cv, free, rng, 16, ((4, 8), (2, 5)))
     # the graft: a wound across the right bow welling flesh, veins along the deck
     h_ = cv.solid.copy()
-    for cr in ([(30, 30), (40, 40), (48, 36), (56, 24)],):
-        m = line(cv, cr, None, 4, h_); g = grow(m, 1) & h_
+    for cr in ([(24, 26), (32, 34), (40, 40), (48, 36), (56, 26), (62, 18)],):
+        m = line(cv, cr, None, 5, h_); g = grow(m, 1) & h_
         cv.put(shift(g, 0, -1) & ~g & h_, STEEL[5]); cv.put(shift(g, 0, 1) & ~g & h_, OL)
         lump(cv, g, rng=rng)
-        mass(cv, [(40, 39, 3.6), (48, 35, 3), (34, 33, 2.4)], h_)
-    thin_vein(cv, [(42, 34), (30, 22), (22, 0), (24, -20)], h_); thin_vein(cv, [(52, 30), (62, 10)], h_)
+        mass(cv, [(x + rng.uniform(-1, 1), y + rng.uniform(-1, 1), rng.uniform(3.2, 4.6)) for (x, y) in cr[1:-1]], h_)
+    mass(cv, [(44, 44, 5), (38, 46, 3.4), (50, 42, 3), (42, 50, 2.6)], h_)
+    thin_vein(cv, [(30, 30), (22, 18), (20, 0), (24, -20)], h_); thin_vein(cv, [(56, 26), (64, 6)], h_); thin_vein(cv, [(46, 46), (36, 58)], h_)
     return cv
 
 def hs_half(side):
@@ -98,7 +121,7 @@ def hs_core(seed=82):
     for y in (-46, -20, 30, 50):
         s_ = P(cv, [(-26, y - 2), (26, y - 2), (26, y + 2), (-26, y + 2)]); rplate(cv, s_, base=1, panel=False, rivets=False)
     sp = P(cv, [(-4, -60), (4, -60), (4, 60), (-4, 60)]); cv.put(sp, DARK)
-    pipe(cv, [(-10, -56), (-14, -30), (-14, 40), (-10, 56)], None, 1); pipe(cv, [(10, -56), (14, -30), (14, 40), (10, 56)], None, 1)
+    pipe(cv, [(-10, -56), (-14, -30), (-14, 40), (-10, 56)], ALLM(cv), 1); pipe(cv, [(10, -56), (14, -30), (14, 40), (10, 56)], ALLM(cv), 1)
     ring = disc(cv, 0, 4, 24) & ~disc(cv, 0, 4, 18); rplate(cv, ring, base=3, panel=False)
     for k in range(8):
         a = k * TAU / 8; c = P(cv, reg(4, 3.6, a + math.pi / 4, math.cos(a) * 21, 4 + math.sin(a) * 21)); rplate(cv, c, base=4, panel=False, rivets=False)
@@ -116,7 +139,7 @@ def hs_arm1(seed=83):
     limb(cv, [(0, 0), (ARM1 * 0.5, -1), (ARM1, 0)], 6.5, 5, 4, base=(2, 3), gold=True, rivet_=True)
     for k in range(5):
         x = 6 + k * 8; line(cv, [(x, -3), (x + 6, 3)], OL, 1); line(cv, [(x + 6, -3), (x, 3)], STEEL[1], 1)
-    pipe(cv, [(2, 6), (ARM1 - 4, 5)], None, 1)
+    pipe(cv, [(2, 6), (ARM1 - 4, 5)], ALLM(cv), 1)
     cv.put(disc(cv, 0, 0, 7), OL); rplate(cv, disc(cv, 0, 0, 6), base=3, panel=False, rivets=False); glowdisc(cv, 0, 0, 2.2, SUN)
     cv.put(disc(cv, ARM1, 0, 6), OL); rplate(cv, disc(cv, ARM1, 0, 5), base=2, panel=False, rivets=False); cv.put(disc(cv, ARM1, 0, 2), GOLD[3])
     outline(cv); return cv
