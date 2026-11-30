@@ -283,21 +283,21 @@ function drawPlayer() {
     txt('+' + pv.pts + (pv.n >= 12 ? '  CHAIN+' : ''), p.x, p.y - 44 * shellK, 9, pv.n >= 12 ? '#b8ffcf' : '#ffd79a', 'center');
   }
 }
-// v40 the corkscrew's afterburner: a long pixel plume of fire under the climbing ship, white at the bell, burning
-// through yellow and orange to red, flaring wide for a moment as it lights
+// v40 the corkscrew's afterburner: a long blue pixel plume under the climbing ship, white at the bell, through cyan
+// to deep blue (Pat: the thruster stays blue; only the ignition kick is orange), flaring wide for a moment as it lights
 function drawCorkBlast(X, Y, k, ign) {
   const flare = 1 + 0.9 * Math.max(0, 1 - ign / 0.3), p = 1 / PXS, mouth = Y + 17 * SHIP_S;
-  const L = (52 + Math.sin(t * 41) * 5 + Math.random() * 6) * k * (0.85 + 0.15 * flare), rows = Math.round(L * PXS), hw0 = 5.2 * flare;
+  const L = (66 + Math.sin(t * 41) * 5 + Math.random() * 6) * k * (0.85 + 0.15 * flare), rows = Math.round(L * PXS), hw0 = 6.2 * flare;
   ctx.globalCompositeOperation = 'lighter';
-  if (PIX) { pxGlow(X, mouth + 10, 22 * flare, 'rgba(255,150,60,0.32)'); pxGlow(X, mouth + 2, 10 * flare, 'rgba(255,240,200,0.4)'); }
+  if (PIX) { pxGlow(X, mouth + 10, 22 * flare, 'rgba(60,140,255,0.32)'); pxGlow(X, mouth + 2, 10 * flare, 'rgba(200,240,255,0.4)'); }
   for (let i = 0; i < rows; i++) {
     const u = i / rows, wob = Math.sin(t * 50 + i * 0.45) * 0.6 * u;
     const hw = Math.max(p / 2, Math.round(hw0 * Math.pow(1 - u, 0.65) * (1 + 0.35 * Math.sin(u * Math.PI)) * PXS) / PXS);
-    if (u > 0.7 && (i + Math.floor(t * 30)) % 2) continue;
+    if (u > 0.8 && (i + Math.floor(t * 30)) % 2) continue;
     const y = Math.round(mouth * PXS) / PXS + i * p, x0 = Math.round((X + wob - hw) * PXS) / PXS;
-    ctx.fillStyle = u < 0.12 ? '#fffaf0' : u < 0.32 ? '#ffe28a' : u < 0.55 ? '#ff9a3a' : u < 0.78 ? '#ff5a2a' : '#a8221a';
+    ctx.fillStyle = u < 0.16 ? '#f4fdff' : u < 0.38 ? '#bfeeff' : u < 0.62 ? '#5ac8ff' : u < 0.84 ? '#3a8cff' : '#2f5bff';
     ctx.fillRect(x0, y, Math.max(p, hw * 2), p);
-    if (u < 0.45) { const cw = Math.max(p, Math.round(hw * 0.4 * PXS) / PXS); ctx.fillStyle = u < 0.25 ? '#ffffff' : '#fff2c0'; ctx.fillRect(Math.round((X + wob - cw) * PXS) / PXS, y, cw * 2, p); }
+    if (u < 0.55) { const cw = Math.max(p, Math.round(hw * 0.4 * PXS) / PXS); ctx.fillStyle = u < 0.3 ? '#ffffff' : '#eafcff'; ctx.fillRect(Math.round((X + wob - cw) * PXS) / PXS, y, cw * 2, p); }
   }
   ctx.globalCompositeOperation = 'source-over';
 }

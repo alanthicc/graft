@@ -158,13 +158,13 @@ function updateVictory(p, dt) {
         v.cork = true; v.ign = 0;
         flash = Math.max(flash, 0.18); shake = Math.max(shake, 0.55); rumble(0.7, 0.8, 300); sfx.afterburn();
         for (let i = 0; i < 22; i++) { const a = Math.PI / 2 + rand(-0.9, 0.9), sp = rand(60, 220); parts.push({ x: p.x + rand(-5, 5), y: p.y + 20, vx: Math.cos(a) * sp * 1.4, vy: Math.sin(a) * sp, life: rand(0.35, 0.6), max: 0.6, size: rand(5, 10), kind: 'fire' }); }
-        for (let i = 0; i < 12; i++) { const a = Math.PI / 2 + rand(-1.2, 1.2), sp = rand(40, 140); parts.push({ x: p.x + rand(-6, 6), y: p.y + 22, vx: Math.cos(a) * sp * 1.6, vy: Math.sin(a) * sp * 0.6, life: rand(0.9, 1.4), max: 1.4, size: rand(9, 15), kind: 'smoke' }); }
+        for (let i = 0; i < 8; i++) { const sd = i % 2 ? 1 : -1, sp = rand(90, 170); parts.push({ x: p.x + sd * rand(6, 12), y: p.y + 26, vx: sd * sp, vy: rand(10, 50), life: rand(0.9, 1.4), max: 1.4, size: rand(9, 15), kind: 'smoke' }); }
         for (let i = 0; i < 16; i++) { const a = Math.PI / 2 + rand(-1.1, 1.1), sp = rand(120, 320); parts.push({ x: p.x, y: p.y + 20, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: rand(0.3, 0.6), max: 0.6, size: rand(1.5, 2.8), kind: 'spark', color: i % 2 ? '#fff2b0' : '#ffa040' }); }
       }
       v.ign += dt; v.thrust = Math.min(1, v.ign / 0.08);
-      if (Math.random() < 0.9) parts.push({ x: p.x + rand(-3, 3), y: p.y + 34, vx: rand(-25, 25), vy: rand(140, 260), life: rand(0.2, 0.35), max: 0.35, size: rand(4, 7), kind: 'fire' });
-      if (Math.random() < 0.5) parts.push({ x: p.x + rand(-4, 4), y: p.y + 44, vx: rand(-20, 20), vy: rand(30, 90), life: rand(0.8, 1.2), max: 1.2, size: rand(7, 12), kind: 'smoke' });
-      if (Math.random() < 0.6) parts.push({ x: p.x + rand(-3, 3), y: p.y + 26, vx: rand(-60, 60), vy: rand(200, 360), life: 0.3, max: 0.3, size: rand(1.4, 2.4), kind: 'spark', color: Math.random() < 0.5 ? '#fff2b0' : '#ffb060' });
+      if (Math.random() < 0.9) parts.push({ x: p.x + rand(-3, 3), y: p.y + 34, vx: rand(-25, 25), vy: rand(140, 260), life: rand(0.2, 0.35), max: 0.35, size: rand(2, 3.4), kind: 'spark', color: Math.random() < 0.5 ? '#9fe6ff' : '#3aa8ff' });
+      if (Math.random() < 0.3) parts.push({ x: p.x + rand(-4, 4), y: p.y + 84, vx: rand(-20, 20), vy: rand(30, 90), life: rand(0.8, 1.2), max: 1.2, size: rand(7, 12), kind: 'smoke' });
+      if (Math.random() < 0.6) parts.push({ x: p.x + rand(-3, 3), y: p.y + 26, vx: rand(-60, 60), vy: rand(200, 360), life: 0.3, max: 0.3, size: rand(1.4, 2.4), kind: 'spark', color: Math.random() < 0.5 ? '#eafcff' : '#5ac8ff' });
       v.rollA = (v.rollA || 0) + TAU * 3.6 * spinUp * dt / V_CORK;
       p.roll = v.rollA; p.spin = 0; p.x = CX;
       p.y = V_LOW - (V_LOW + 60) * Math.pow(s, 2.2);

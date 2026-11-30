@@ -7518,13 +7518,13 @@ function updateVictory(p, dt) {
         v.cork = true; v.ign = 0;
         flash = Math.max(flash, 0.18); shake = Math.max(shake, 0.55); rumble(0.7, 0.8, 300); sfx.afterburn();
         for (let i = 0; i < 22; i++) { const a = Math.PI / 2 + rand(-0.9, 0.9), sp = rand(60, 220); parts.push({ x: p.x + rand(-5, 5), y: p.y + 20, vx: Math.cos(a) * sp * 1.4, vy: Math.sin(a) * sp, life: rand(0.35, 0.6), max: 0.6, size: rand(5, 10), kind: 'fire' }); }
-        for (let i = 0; i < 12; i++) { const a = Math.PI / 2 + rand(-1.2, 1.2), sp = rand(40, 140); parts.push({ x: p.x + rand(-6, 6), y: p.y + 22, vx: Math.cos(a) * sp * 1.6, vy: Math.sin(a) * sp * 0.6, life: rand(0.9, 1.4), max: 1.4, size: rand(9, 15), kind: 'smoke' }); }
+        for (let i = 0; i < 8; i++) { const sd = i % 2 ? 1 : -1, sp = rand(90, 170); parts.push({ x: p.x + sd * rand(6, 12), y: p.y + 26, vx: sd * sp, vy: rand(10, 50), life: rand(0.9, 1.4), max: 1.4, size: rand(9, 15), kind: 'smoke' }); }
         for (let i = 0; i < 16; i++) { const a = Math.PI / 2 + rand(-1.1, 1.1), sp = rand(120, 320); parts.push({ x: p.x, y: p.y + 20, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: rand(0.3, 0.6), max: 0.6, size: rand(1.5, 2.8), kind: 'spark', color: i % 2 ? '#fff2b0' : '#ffa040' }); }
       }
       v.ign += dt; v.thrust = Math.min(1, v.ign / 0.08);
-      if (Math.random() < 0.9) parts.push({ x: p.x + rand(-3, 3), y: p.y + 34, vx: rand(-25, 25), vy: rand(140, 260), life: rand(0.2, 0.35), max: 0.35, size: rand(4, 7), kind: 'fire' });
-      if (Math.random() < 0.5) parts.push({ x: p.x + rand(-4, 4), y: p.y + 44, vx: rand(-20, 20), vy: rand(30, 90), life: rand(0.8, 1.2), max: 1.2, size: rand(7, 12), kind: 'smoke' });
-      if (Math.random() < 0.6) parts.push({ x: p.x + rand(-3, 3), y: p.y + 26, vx: rand(-60, 60), vy: rand(200, 360), life: 0.3, max: 0.3, size: rand(1.4, 2.4), kind: 'spark', color: Math.random() < 0.5 ? '#fff2b0' : '#ffb060' });
+      if (Math.random() < 0.9) parts.push({ x: p.x + rand(-3, 3), y: p.y + 34, vx: rand(-25, 25), vy: rand(140, 260), life: rand(0.2, 0.35), max: 0.35, size: rand(2, 3.4), kind: 'spark', color: Math.random() < 0.5 ? '#9fe6ff' : '#3aa8ff' });
+      if (Math.random() < 0.3) parts.push({ x: p.x + rand(-4, 4), y: p.y + 84, vx: rand(-20, 20), vy: rand(30, 90), life: rand(0.8, 1.2), max: 1.2, size: rand(7, 12), kind: 'smoke' });
+      if (Math.random() < 0.6) parts.push({ x: p.x + rand(-3, 3), y: p.y + 26, vx: rand(-60, 60), vy: rand(200, 360), life: 0.3, max: 0.3, size: rand(1.4, 2.4), kind: 'spark', color: Math.random() < 0.5 ? '#eafcff' : '#5ac8ff' });
       v.rollA = (v.rollA || 0) + TAU * 3.6 * spinUp * dt / V_CORK;
       p.roll = v.rollA; p.spin = 0; p.x = CX;
       p.y = V_LOW - (V_LOW + 60) * Math.pow(s, 2.2);
@@ -10044,21 +10044,21 @@ function drawPlayer() {
     txt('+' + pv.pts + (pv.n >= 12 ? '  CHAIN+' : ''), p.x, p.y - 44 * shellK, 9, pv.n >= 12 ? '#b8ffcf' : '#ffd79a', 'center');
   }
 }
-// v40 the corkscrew's afterburner: a long pixel plume of fire under the climbing ship, white at the bell, burning
-// through yellow and orange to red, flaring wide for a moment as it lights
+// v40 the corkscrew's afterburner: a long blue pixel plume under the climbing ship, white at the bell, through cyan
+// to deep blue (Pat: the thruster stays blue; only the ignition kick is orange), flaring wide for a moment as it lights
 function drawCorkBlast(X, Y, k, ign) {
   const flare = 1 + 0.9 * Math.max(0, 1 - ign / 0.3), p = 1 / PXS, mouth = Y + 17 * SHIP_S;
-  const L = (52 + Math.sin(t * 41) * 5 + Math.random() * 6) * k * (0.85 + 0.15 * flare), rows = Math.round(L * PXS), hw0 = 5.2 * flare;
+  const L = (66 + Math.sin(t * 41) * 5 + Math.random() * 6) * k * (0.85 + 0.15 * flare), rows = Math.round(L * PXS), hw0 = 6.2 * flare;
   ctx.globalCompositeOperation = 'lighter';
-  if (PIX) { pxGlow(X, mouth + 10, 22 * flare, 'rgba(255,150,60,0.32)'); pxGlow(X, mouth + 2, 10 * flare, 'rgba(255,240,200,0.4)'); }
+  if (PIX) { pxGlow(X, mouth + 10, 22 * flare, 'rgba(60,140,255,0.32)'); pxGlow(X, mouth + 2, 10 * flare, 'rgba(200,240,255,0.4)'); }
   for (let i = 0; i < rows; i++) {
     const u = i / rows, wob = Math.sin(t * 50 + i * 0.45) * 0.6 * u;
     const hw = Math.max(p / 2, Math.round(hw0 * Math.pow(1 - u, 0.65) * (1 + 0.35 * Math.sin(u * Math.PI)) * PXS) / PXS);
-    if (u > 0.7 && (i + Math.floor(t * 30)) % 2) continue;
+    if (u > 0.8 && (i + Math.floor(t * 30)) % 2) continue;
     const y = Math.round(mouth * PXS) / PXS + i * p, x0 = Math.round((X + wob - hw) * PXS) / PXS;
-    ctx.fillStyle = u < 0.12 ? '#fffaf0' : u < 0.32 ? '#ffe28a' : u < 0.55 ? '#ff9a3a' : u < 0.78 ? '#ff5a2a' : '#a8221a';
+    ctx.fillStyle = u < 0.16 ? '#f4fdff' : u < 0.38 ? '#bfeeff' : u < 0.62 ? '#5ac8ff' : u < 0.84 ? '#3a8cff' : '#2f5bff';
     ctx.fillRect(x0, y, Math.max(p, hw * 2), p);
-    if (u < 0.45) { const cw = Math.max(p, Math.round(hw * 0.4 * PXS) / PXS); ctx.fillStyle = u < 0.25 ? '#ffffff' : '#fff2c0'; ctx.fillRect(Math.round((X + wob - cw) * PXS) / PXS, y, cw * 2, p); }
+    if (u < 0.55) { const cw = Math.max(p, Math.round(hw * 0.4 * PXS) / PXS); ctx.fillStyle = u < 0.3 ? '#ffffff' : '#eafcff'; ctx.fillRect(Math.round((X + wob - cw) * PXS) / PXS, y, cw * 2, p); }
   }
   ctx.globalCompositeOperation = 'source-over';
 }
