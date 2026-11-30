@@ -202,12 +202,18 @@ function drawFace(who, f, x, y, fx) {
   ctx.globalAlpha = 1;
   const glitch = fx === 'static';
   if (glitch && Math.random() < 0.18) { ctx.restore(); drawStatic(x, y, FACE_W, FACE_H, 1); return; }
-  const cx = x + FACE_W / 2 + (glitch && Math.random() < 0.3 ? rand(-3, 3) : 0), cy = y + FACE_H / 2;
+  let cx = x + FACE_W / 2 + (glitch && Math.random() < 0.3 ? rand(-3, 3) : 0), cy = y + FACE_H / 2;
+  if (f.jolt) { const k = 2.5 * f.jolt * f.jolt + (f.jolt < 1 && who !== 'wren' ? 0.5 : 0); cx += Math.round(rand(-k, k) * PXS) / PXS; cy += Math.round(rand(-k, k) * 0.6 * PXS) / PXS; }
   // v35: the hand-built pixel portraits (tools/art/fx/portraits.py) when they loaded; the painted busts otherwise
   const pk = 'pf_' + who + '_' + faceIdx(f);
   if (artOk(pk)) { SPR[pk].pulse = false; spr(pk, cx, cy, 1); }
   else if (faceBakes()) pixDraw(FACES.im[who][faceIdx(f)], cx, cy);
   else { ctx.translate(cx, cy); (who === 'wren' ? paintWren : paintMaro)(ctx, f); ctx.setTransform(sx, 0, 0, sy, 0, 0); }
+  if (f.white) { ctx.globalAlpha = 0.85 * f.white; ctx.fillStyle = '#ffffff'; ctx.fillRect(x, y, FACE_W, FACE_H); ctx.globalAlpha = 1; }
+  if (f.tint) {
+    ctx.globalAlpha = f.tint * (0.16 + 0.05 * Math.sin(t * 6)); ctx.fillStyle = who === 'wren' ? '#ff2a2a' : '#3a7aff';
+    ctx.fillRect(x, y, FACE_W, FACE_H); ctx.globalAlpha = 1;
+  }
   ctx.restore();
   if (glitch) drawStatic(x, y, FACE_W, FACE_H, 0.35);
 }
@@ -226,7 +232,12 @@ function drawTalk() {
   ctx.globalAlpha = 0.55 * a; ctx.fillStyle = '#020305'; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = a;
   ctx.fillStyle = '#020305'; ctx.fillRect(0, 0, W, 34); ctx.fillRect(0, y0, W, h);
   ctx.fillStyle = col; ctx.fillRect(0, y0, W, 0.5); ctx.fillRect(0, 34, W, 0.5);
-  const talking = !talkFull() && talk.t > 0.35, f = { mouth: talking && Math.floor(talk.t * 9) % 2, blink: (talk.t + (who === 'maro' ? 1.3 : 0)) % 3.4 < 0.12, mood: L[1] };
+  // v36b (Pat): no mouth flaps; a mood line carries its feeling with effects instead. Wren's fury hits with a white
+  // flash and a hard jolt, then a slow red pulse. Maro's fear sets the portrait trembling under a cold blue.
+  const md = L[1], fury = md && who === 'wren', mt = Math.max(0, talk.t - 0.22);   // effects start once the bar has faded in
+  const f = { mouth: 0, blink: (talk.t + (who === 'maro' ? 1.3 : 0)) % 3.4 < 0.12, mood: md, tint: md ? clamp(mt / 0.3, 0, 1) : 0,
+    jolt: RM || !md ? 0 : talk.t < 0.22 ? 0 : fury ? clamp(1 - mt / 0.45, 0, 1) : 0.35 + 0.25 * clamp(1 - mt / 0.6, 0, 1),
+    white: fury && talk.t >= 0.22 ? clamp(1 - mt / 0.14, 0, 1) : 0 };
   const left = who === 'wren', fx0 = left ? 10 : W - 10 - FACE_W;
   drawFace(who, f, fx0, y0 + 9, L[3]);
   const tx = left ? 92 : 16, tw = W - 108;

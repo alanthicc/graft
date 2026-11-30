@@ -23,7 +23,7 @@ def _dilate(m, n=1):
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..', '..'))
 TW, TH = 144, 144   # v36: square portraits (72 x 72 game units)
 # per face: the crop box in the source (x0, y0, x1, y1), aspect 144:264, and the palette size
-CROP = {'wren': (0, 90, 896, 986), 'maro': (0, 60, 896, 956)}   # the whole width: head, shoulders and chest
+CROP = {'wren': (0, 60, 928, 988), 'maro': (0, 60, 896, 956)}   # the whole width: head, shoulders and chest
 # the frame spots below were measured on the old tall 144 x 264 crops; they are mapped onto the square crop
 OLD_CROP = {'wren': (100, 30, 638, 1170), 'maro': (120, 25, 638, 1170)}
 NCOL = 22
@@ -92,12 +92,14 @@ def pixelate(who):
 # where the eyes and the mouth land on the 144 x 264 image: eye boxes (x0, x1, y0, y1, lid row), the skin sample
 # point, the mouth line (x0, x1, y) and the mood touches
 FACE = {
-    'wren': dict(eyes=[(76, 91, 87, 92, 90), (106, 115, 89, 93, 92)], skin=(95, 100), mouth=(87, 103, 120)),
+    # v36b: Pat's second Wren (younger, angrier, red suit) is measured straight on the 144 x 144 square ('sq')
+    'wren': dict(sq=True, eyes=[(72, 83, 55, 61, 58), (96, 104, 56, 63, 61)], skin=(75, 66), mouth=(75, 86, 79), teeth=True),
     'maro': dict(eyes=[(32, 44, 85, 94, 90), (70, 87, 84, 94, 90)], skin=(60, 115), mouth=(49, 62, 124)),
 }
 INKC = (22, 16, 26); LIPC = (110, 34, 40)
 
 def remap(who):
+    if FACE[who].get('sq'): return dict(FACE[who], fx=lambda x: x, fy=lambda y: y)
     ox, oy, ow, oh = OLD_CROP[who]; x0, y0, x1, y1 = CROP[who]
     fx = lambda x: int(round((ox + (x + 0.5) * ow / 144 - x0) * TW / (x1 - x0) - 0.5))
     fy = lambda y: int(round((oy + (y + 0.5) * oh / 264 - y0) * TH / (y1 - y0) - 0.5))
@@ -114,20 +116,28 @@ def frame(base, who, mouth, blink, mood):
             for y in range(y0, y1 + 1):
                 for x in range(x0, x1 + 1):
                     if im[y, x, 3]: px(x, y, sk)
+            for x in range(x0, x1 + 1):   # bits of white left above the box join the upper lash
+                if F.get("sq") and im[y0 - 1, x, 3] and im[y0 - 1, x, :3].mean() > 200: px(x, y0 - 1, INKC)
             for x in range(x0, x1 + 1):   # the closed lid: a line that dips in the middle
                 mid = x0 + 2 < x < x1 - 2
                 px(x, ly + (1 if mid else 0), INKC)
                 if mid: px(x, ly, INKC)
     mx0, mx1, my = F['mouth']
-    if mouth:
+    if mouth and F.get('teeth'):   # gritted teeth part: the lower row drops a pixel with a dark gap above it
+        for x in range(mx0 + 1, mx1): px(x, my, INKC); px(x, my + 1, INKC)
+        for x in range(mx0 + 2, mx1 - 1): px(x, my + 2, (236, 232, 222))
+        px(mx0 + 1, my + 2, INKC); px(mx1 - 1, my + 2, INKC)
+        for x in range(mx0 + 3, mx1 - 2): px(x, my + 3, (196, 120, 96))
+    elif mouth:
         w = mx1 - mx0
         for x in range(mx0 + 2, mx1 - 1): px(x, my + 1, LIPC)
         for x in range(mx0 + 3, mx1 - 2): px(x, my + 2, LIPC)
         for x in range(mx0 + w // 4 + 1, mx1 - w // 4): px(x, my + 3, INKC)
     if mood:
-        if who == 'wren':   # grim: a crease between the brows and the corners of the mouth turned down
-            for y in (84, 85, 86): px(fx(98), fy(y), INKC)
-            px(mx0 - 1, my + 1, INKC); px(mx1 + 1, my + 1, INKC)
+        if who == 'wren':   # fury: a deep crease between the brows and a snarl line from the nose
+            for y in (51, 52, 53): px(93, y, INKC)
+            px(92, 50, INKC); px(94, 54, INKC)
+            for (x, y) in ((92, 73), (91, 74), (90, 75)): px(x, y, (196, 120, 96))
         else:               # afraid: a bead of sweat at the temple
             drop = [(97, 70), (96, 71), (97, 71), (98, 71), (95, 72), (96, 72), (97, 72), (98, 72), (99, 72), (95, 73), (96, 73), (97, 73), (98, 73), (99, 73), (96, 74), (97, 74), (98, 74)]
             dx, dy = fx(97) - 97, fy(72) - 72
@@ -140,7 +150,8 @@ def frames():
     res = {}
     for who in ('wren', 'maro'):
         base = pixelate(who)
-        for k in range(8): res[(who, k)] = Image.fromarray(frame(base, who, bool(k & 1), bool(k & 2), bool(k & 4)), 'RGBA')
+        for k in (0, 2, 4, 6):   # v36b (Pat): no talking frames, so only the even (mouth shut) indices are made
+            res[(who, k)] = Image.fromarray(frame(base, who, False, bool(k & 2), bool(k & 4)), 'RGBA')
     return res
 
 if __name__ == '__main__':
