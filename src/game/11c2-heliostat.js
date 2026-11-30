@@ -1,27 +1,35 @@
 // ---------- HELIOSTAT (v36), Stage 3's guardian, in place of the Corona ----------
-// A mirror-crane battleship that has learned to hold sunlight. A great lens tower stands amidships; two jointed crane
-// arms reach out from bastions on its shoulders, each holding a faceted mirror. The hull is built in two halves on a
-// centre seam over a caged sun.
-//  phase 1, the mirrors: the arms swing on their joints. Every few seconds the lens throws a beam into one mirror,
-//    and the mirror throws it on down the screen, sweeping as the arm moves. The lens spits fans of sun diamonds and
-//    the broadside batteries cross needles. The hull is shut; only the mirrors take damage. A shot-out mirror leaves
-//    its arm hanging and its bastion firing diamond bursts.
-//  phase 2, the reactor: with both mirrors gone, the hull halves slide apart and the caged sun is the target. It
+// A deep, heavily plated sun battleship that has learned to hold sunlight, run through with conduits and the hive's
+// veins. A great lens tower stands amidships over a caged sun, and a flock of mirror satellites flies round the screen.
+//  phase 1, the mirrors: every few seconds the lens throws a beam to a satellite, which bounces it to another, which
+//    throws it at you, so the beam comes in from anywhere on the screen. The lens spits fans of sun diamonds, the
+//    shoulder turrets cross needles and the flank pods fire. The hull is shut; only the satellites take damage.
+//  phase 2, the reactor: with every satellite gone, the hull halves slide apart and the caged sun is the target. It
 //    throws sunspots that burst into rings of diamonds, star shells, and a slow wheel of beams.
-//  phase 3, supernova: the halves split wider and everything comes faster: prominences, spokes, sweeping beams, flares.
+//  phase 3, supernova: the halves split wider and everything comes faster: prominences, spokes, sweeping beams,
+//    flares, and a great wide beam straight out of the core.
 // Positions are game units from the ship's centre (design units * 0.85); sprites are drawn at HS_K.
-const HS_K = ENEMY_S * BOSS_S;
-const HS = { sh: [71.4, -22.1], lens: [0, -34], core: [0, 3.4], A1: 39.1, A2: 34, MW: 19, bat: [[51, -2], [46, 12], [41, 26]], col: '#ffc04a' };
-// the arm on side sd (1 right, -1 left): shoulder, elbow, wrist and mirror, and the two segment angles
-function hsArm(e, sd) {
-  const ph = e.armT + (sd > 0 ? 0 : 1.9), limp = e.limp[sd > 0 ? 1 : 0];
-  let a1 = 0.32 + Math.sin(ph * 0.62) * 0.36, b = 0.8 + Math.sin(ph * 1.05 + 0.6) * 0.42;
-  if (limp > 0) { a1 = a1 + (1.25 - a1) * limp; b = b + (0.35 - b) * limp; }
-  const A1 = sd > 0 ? a1 : Math.PI - a1, A2 = sd > 0 ? a1 + b : Math.PI - a1 - b;
-  const sx = e.x + sd * (HS.sh[0] + e.split), sy = e.y + HS.sh[1];
-  const ex = sx + Math.cos(A1) * HS.A1, ey = sy + Math.sin(A1) * HS.A1;
-  const wx = ex + Math.cos(A2) * HS.A2, wy = ey + Math.sin(A2) * HS.A2;
-  return { sx, sy, ex, ey, wx, wy, mx: wx + Math.cos(A2) * HS.MW, my: wy + Math.sin(A2) * HS.MW, a1, b, A1, A2 };
+const HS_K = ENEMY_S * BOSS_S, HS_SATS = 5;
+const HS = { lens: [0, -37.4], core: [0, 8.5], tur: [54.4, -10.2], pod: [85, 42.5], col: '#ffc04a' };
+// a satellite's flight: a slow figure over the middle of the screen, each on its own phase
+function hsSatPath(n, T) {
+  const k = n.i / HS_SATS;
+  return [180 + Math.sin(T * (0.31 + k * 0.12) + k * 7.3) * 148, 262 + Math.sin(T * (0.43 + k * 0.09) + k * 4.1 + 1) * 104];
+}
+// one link of a bounced beam: from src (plus an offset) to a satellite, kept on it as both move
+function hsLink(src, ox, oy, to, o) {
+  const x = src.x + ox, y = src.y + oy;
+  const h = laser(src, Object.assign({ ox, oy, a: Math.atan2(to.y - y, to.x - x), len: Math.hypot(to.x - x, to.y - y), warn: 0.8, burn: 2.4, w: 3, col: HS.col, track: false, quiet: true }, o || {}));
+  h.feed = true; h.to = to; to.inBeam = Math.max(to.inBeam || 0, h.warn + h.burn); return h;
+}
+// the lens throws a beam down a chain of satellites, and the last one throws it at you
+function hsBounce(e, chain) {
+  if (!chain.length) return;
+  hsLink(e, HS.lens[0], HS.lens[1], chain[0], { quiet: false });
+  for (let i = 1; i < chain.length; i++) hsLink(chain[i - 1], 0, 0, chain[i]);
+  const last = chain[chain.length - 1], swing = (player.x < last.x ? -1 : 1) * (e.stage3 ? 0.4 : 0.22);
+  laser(last, { warn: 0.8, burn: 2.4, w: 3.5, col: HS.col, av: swing, lock: 0.6, quiet: true });
+  e.lensHot = 1;
 }
 // a sunspot: a slow glowing orb that brakes, then bursts into a ring of sun diamonds with a gap toward you
 function hsSunspot(x, y, a, n, spd) {
@@ -37,74 +45,80 @@ function hsSunspot(x, y, a, n, spd) {
 function hsStar(x, y, rot) { for (let i = 0; i < 10; i++) { const a = rot + i * TAU / 10; eshotX(x, y, a, 78, { look: 3 }); eshotX(x, y, a + TAU / 20, 108, { look: 3 }); } }
 function hsSpokes(x, y, n, rot) { for (let i = 0; i < n; i++) { const a = rot + i * TAU / n; for (let j = 0; j < 3; j++) eshotX(x, y, a, 84 + j * 22, { look: j ? 3 : 5 }); } }
 function hsProminence(x, y, a) { for (const s of [-1, 1]) for (let i = 0; i < 5; i++) eshotX(x, y, a, 120 - i * 9, { av: s * 1.7, avT: 1.25, look: 3 }); }
-// the lens throws a beam into a mirror, and the mirror throws it on down the screen
-function hsReflect(e, n, sd) {
-  if (!n || n.dead) return;
-  const L = hsArm(e, sd), lx = e.x + HS.lens[0], ly = e.y + HS.lens[1];
-  const feed = laser(e, { ox: HS.lens[0], oy: HS.lens[1], a: Math.atan2(L.my - ly, L.mx - lx), len: Math.hypot(L.mx - lx, L.my - ly), warn: 0.75, burn: 2.6, w: 3, col: HS.col, track: false });
-  feed.mirror = n; feed.feed = true;
-  const swing = (player.x < n.x ? -1 : 1) * (e.stage3 ? 0.5 : 0.32);
-  laser(n, { warn: 0.75, burn: 2.6, w: 3.5, col: HS.col, av: swing, lock: 0.55, quiet: true });
-  e.lensHot = 1;
-}
 function startHeliostat() {
   holdTimeline = true;
-  const m = spawn({ type: 'helio', name: 'THE HELIOSTAT', song: 'bcorona', x: 180, y: -120, hp: 260, boss: true, big: true, score: 50000, phase: 'enter', stage: 1,
-    armT: 0, split: 0, splitTo: 0, limp: [0, 0], lensHot: 0, beamT: 2.4, side: 1, fanT: 1.5, batT: 2, burstT: 2.4, shotT: 1, t2: 2, t3: 3, lzT: 3, spin: 0, childMax: 0,
-    boxes: [[0, 0, 40 / HS_K], [-46 / HS_K, -14 / HS_K, 22 / HS_K], [46 / HS_K, -14 / HS_K, 22 / HS_K]],
+  const m = spawn({ type: 'helio', name: 'THE HELIOSTAT', song: 'bcorona', x: 180, y: -130, hp: 260, boss: true, big: true, score: 50000, phase: 'enter', stage: 1,
+    split: 0, splitTo: 0, lensHot: 0, beamT: 2.2, volley: 0, fanT: 1.5, batT: 2, podT: 3, shotT: 1, t2: 2, t3: 3, lzT: 3, wideT: 3, spin: 0, childMax: 0,
+    boxes: [[0, -4, 50 / HS_K], [-58 / HS_K, 6 / HS_K, 26 / HS_K], [58 / HS_K, 6 / HS_K, 26 / HS_K]],
     update(e, dt) {
-      e.t += dt; e.armT += dt * (e.stage === 1 ? 1 : 1.6); e.spin += dt * (e.stage === 3 ? 1.6 : 0.8);
+      e.t += dt; e.spin += dt * (e.stage === 3 ? 1.6 : 0.8);
       e.lensHot = Math.max(0, e.lensHot - dt * 0.6);
       e.split += (e.splitTo - e.split) * Math.min(1, dt * 2.2);
-      for (const i of [0, 1]) if (e.limp[i] > 0 && e.limp[i] < 1) e.limp[i] = Math.min(1, e.limp[i] + dt * 1.5);
-      // a feed beam stays on its mirror as the arm swings, and dies with it
-      for (const h of hazards) if (h.feed && h.src === e) {
-        if (h.mirror.dead) { h.dead = true; continue; }
-        const lx = e.x + HS.lens[0], ly = e.y + HS.lens[1]; h.a = Math.atan2(h.mirror.y - ly, h.mirror.x - lx); h.len = Math.hypot(h.mirror.x - lx, h.mirror.y - ly);
+      // every link of a bounced beam stays on its satellite as both move, and dies with it
+      for (const h of hazards) if (h.feed) {
+        if (h.to.dead || h.src.dead) { h.dead = true; continue; }
+        const [x, y] = h.pos(); h.a = Math.atan2(h.to.y - y, h.to.x - x); h.len = Math.hypot(h.to.x - x, h.to.y - y);
       }
       if (e.phase === 'enter') {
-        e.y += (168 - e.y) * Math.min(1, dt * 0.9); e.invuln = true;
-        if (e.y > 160 && !(cine && cine.t < CINE_LEN)) {
-          e.phase = 'fight'; e.t = 0; e.hp = 0; e.maxhp = 0; e.childMax = 2 * 85;
-          for (const sd of [-1, 1]) spawn({ type: 'hs_mirror', part: true, bigPart: true, parent: e, sd, x: e.x, y: e.y, hp: 85, score: 4000, boxes: [[0, 0, 12 / HS_K]],
-            update(n) { const L = hsArm(n.parent, n.sd); n.x = L.mx; n.y = L.my; n.ang = L.A2; },
-            onDeath(n) {
-              const mm = n.parent; explode(n.x, n.y, 1.6, '#cfe8ff'); spark(n.x, n.y, 14, '#e8f6ff', 160);
-              mm.limp[n.sd > 0 ? 1 : 0] = 0.01;
-              if (!enemies.some(o => o.parent === mm && !o.dead && o !== n)) hsOpen(mm);
-              else showToast('A MIRROR SHATTERS', '#ffc04a');
-            },
-            draw() {} });
+        e.y += (178 - e.y) * Math.min(1, dt * 0.9); e.invuln = true;
+        if (e.y > 170 && !(cine && cine.t < CINE_LEN)) {
+          e.phase = 'fight'; e.t = 0; e.hp = 0; e.maxhp = 0; e.childMax = HS_SATS * 36;
+          showBanner('THE MIRRORS', 'SHOOT DOWN THE SATELLITES', '#ffc04a', 2.2);
+          for (let i = 0; i < HS_SATS; i++) {
+            const fromX = i % 2 ? 400 : -40, fromY = 120 + i * 50;
+            spawn({ type: 'hs_sat', part: true, bigPart: true, parent: e, i, x: fromX, y: fromY, x0: fromX, y0: fromY, inT: 0, T: 0, rot: 0, hp: 36, score: 3000, boxes: [[0, 0, 12 / HS_K]],
+              update(n, dt) {
+                // a satellite caught in a beam slows to a crawl, so the bounce reads
+                n.inBeam = Math.max(0, (n.inBeam || 0) - dt);
+                n.T += dt * (n.inBeam > 0 ? 0.25 : 1); n.inT = Math.min(1, n.inT + dt * 0.6);
+                const [px, py] = hsSatPath(n, n.T), u = n.inT * n.inT * (3 - 2 * n.inT);
+                n.x = n.x0 + (px - n.x0) * u; n.y = n.y0 + (py - n.y0) * u;
+                const out = hazards.find(q => q.src === n && q.laser);
+                n.rot = out ? lerpAng(n.rot, out.a, Math.min(1, dt * 10)) : n.rot + dt * 0.7;
+              },
+              onDeath(n) {
+                const mm = n.parent; explode(n.x, n.y, 1.4, '#cfe8ff'); spark(n.x, n.y, 14, '#e8f6ff', 160);
+                if (!enemies.some(o => o.parent === mm && !o.dead && o !== n)) hsOpen(mm);
+                else showToast('A MIRROR FALLS', '#ffc04a');
+              },
+              draw() {} });
+          }
         }
         return;
       }
-      e.x = 180 + Math.sin(e.t * 0.3) * (e.stage === 1 ? 24 : 44);
-      e.y = 168 + Math.sin(e.t * 0.55) * 10;
+      e.x = 180 + Math.sin(e.t * 0.3) * (e.stage === 1 ? 20 : 40);
+      e.y = 178 + Math.sin(e.t * 0.55) * 8;
       const lx = e.x + HS.lens[0], ly = e.y + HS.lens[1];
+      // the shoulder turrets cross needles in from both sides, and the flank pods fire triple shots, in every phase
+      e.batT -= dt;
+      if (e.batT <= 0) {
+        e.batT = e.stage === 3 ? 2.2 : 2.8;
+        for (const sd of [-1, 1]) { const x = e.x + sd * (HS.tur[0] + e.split), y = e.y + HS.tur[1]; for (let k = 0; k < 3; k++) eshotX(x, y, Math.PI / 2 - sd * (0.45 - k * 0.12), 140 + k * 12, { look: 5 }); }
+      }
+      e.podT -= dt;
+      if (e.podT <= 0) {
+        e.podT = e.stage === 1 ? 3.4 : 4.2; const sd = (e.podN = -(e.podN || 1));
+        const x = e.x + sd * (HS.pod[0] + e.split), y = e.y + HS.pod[1], c = aim(x, y);
+        for (let j = 0; j < 3; j++) later(j * 0.12, () => { if (bossRef === e) for (const k of [-0.16, 0, 0.16]) eshotX(x, y, c + k, 150, { look: 1 }); });
+      }
       if (e.stage === 1) {
-        const mirrors = enemies.filter(o => o.parent === e && !o.dead);
-        // the lens and its mirrors: one reflection at a time, swapping sides
+        const sats = enemies.filter(o => o.parent === e && !o.dead && o.inT >= 1);
+        // the lens and the satellites: a beam bounced through two of them, from wherever they are
         e.beamT -= dt;
-        if (e.beamT <= 0 && mirrors.length) {
-          e.beamT = mirrors.length > 1 ? 5.2 : 4.2;
-          let n = mirrors.find(o => o.sd === e.side) || mirrors[0]; e.side = -n.sd;
-          hsReflect(e, n, n.sd);
+        if (e.beamT <= 0 && sats.length) {
+          const n = sats.length; e.beamT = n > 3 ? 4.6 : n > 1 ? 4 : 3.4; e.volley++;
+          const free = sats.filter(o => !(o.inBeam > 0));
+          if (free.length) {
+            const a = free[(Math.random() * free.length) | 0];
+            const rest = free.filter(o => o !== a).sort((p, q) => Math.abs(q.x - a.x) - Math.abs(p.x - a.x));
+            hsBounce(e, rest.length ? [a, rest[0]] : [a]);
+            // with plenty of mirrors left, every third volley feeds a second, short bounce at the same time
+            if (e.volley % 3 === 0 && rest.length > 1) hsBounce(e, [rest[rest.length - 1]]);
+          }
         }
         // fans of sun diamonds from the lens
         e.fanT -= dt;
-        if (e.fanT <= 0) { e.fanT = 1.9; const c = aim(lx, ly); for (let k = -2; k <= 2; k++) eshotX(lx, ly, c + k * 0.2, 118 - Math.abs(k) * 6, { look: 3 }); }
-        // the broadside batteries cross needles in from both flanks
-        e.batT -= dt;
-        if (e.batT <= 0) {
-          e.batT = 2.7; e.batN = (e.batN || 0) + 1; const b = HS.bat[e.batN % 3];
-          for (const sd of [-1, 1]) { const x = e.x + sd * (b[0] + e.split), y = e.y + b[1]; for (let k = 0; k < 3; k++) eshotX(x, y, Math.PI / 2 - sd * (0.5 - k * 0.12), 140 + k * 12, { look: 5 }); }
-        }
-        // a bastion whose mirror is gone fires bursts of diamonds
-        e.burstT -= dt;
-        if (e.burstT <= 0) {
-          e.burstT = 2.4;
-          for (const sd of [-1, 1]) if (!mirrors.some(o => o.sd === sd)) { const x = e.x + sd * HS.sh[0], y = e.y + HS.sh[1], c = aim(x, y); for (let k = -1; k <= 1; k++) eshotX(x, y, c + k * 0.24, 130, { look: 3 }); }
-        }
+        if (e.fanT <= 0) { e.fanT = 2.1; const c = aim(lx, ly); for (let k = -2; k <= 2; k++) eshotX(lx, ly, c + k * 0.2, 118 - Math.abs(k) * 6, { look: 3 }); }
       } else if (e.stage === 2) {
         const cx = e.x + HS.core[0], cy = e.y + HS.core[1];
         e.shotT -= dt; e.t2 -= dt; e.lzT -= dt;
@@ -113,20 +127,27 @@ function startHeliostat() {
         if (e.lzT <= 0) { e.lzT = 7; e.lzN = (e.lzN || 0) + 1; laserSpokes(e, 4, { oy: HS.core[1], a: aim(cx, cy) + Math.PI / 4, av: (e.lzN % 2 ? 1 : -1) * 0.38, burn: 2.6, w: 4, col: '#ffb347' }); }
       } else {
         const cx = e.x + HS.core[0], cy = e.y + HS.core[1];
-        e.shotT -= dt; e.t2 -= dt; e.t3 -= dt;
-        if (e.shotT <= 0) { e.shotT = 1.25; e.alt = (e.alt || 0) + 1; if (e.alt % 2) for (let i = 0; i < 3; i++) hsProminence(cx, cy, e.spin + i * TAU / 3); else hsSpokes(cx, cy, 12, e.spin); }
+        e.shotT -= dt; e.t2 -= dt; e.t3 -= dt; e.wideT -= dt;
+        const wide = hazards.some(h => h.src === e && h.wide);
+        if (e.shotT <= 0) { e.shotT = 1.3; e.alt = (e.alt || 0) + 1; if (e.alt % 2) for (let i = 0; i < 3; i++) hsProminence(cx, cy, e.spin + i * TAU / 3); else hsSpokes(cx, cy, 12, e.spin); }
         if (e.t2 <= 0) {
           e.t2 = 3; e.fl3 = (e.fl3 || 0) + 1;
           if (e.fl3 % 2) flare(clamp(player.y, 260, 600), { quiet: true, warn: 1.2 });
-          else { const side = player.x < e.x ? 1 : -1; laser(e, { oy: HS.core[1], a: Math.PI / 2 + side * 0.3, av: side * 0.45, warn: 1, burn: 2, w: 4, col: '#ffb347', sow: 0.26, step: 60 }); }
+          else if (!wide) { const side = player.x < e.x ? 1 : -1; laser(e, { oy: HS.core[1], a: Math.PI / 2 + side * 0.3, av: side * 0.45, warn: 1, burn: 2, w: 4, col: '#ffb347', sow: 0.26, step: 60 }); }
         }
         if (e.t3 <= 0) { e.t3 = 2.6; hsSunspot(cx, cy, aim(cx, cy), 11, 140); }
+        // the core's own beam: a great wide shaft of sunlight that follows you while it charges, then drifts
+        if (e.wideT <= 0) {
+          e.wideT = 6.8; const side = player.x < e.x ? -1 : 1;
+          const h = laser(e, { oy: HS.core[1] + 14, warn: 1.5, lock: 1.15, burn: 2.6, w: 13, col: '#ffe08a', av: side * 0.1 });
+          h.wide = true; shake = Math.max(shake, 0.3);
+        }
       }
     },
     rageFire(e) { for (let i = 0; i < 12; i++) eshotX(e.x, e.y + HS.core[1], (e.rageRot || 0) + i * TAU / 12, 92, { look: 3 }); },
     onZero(e) {
       if (e.stage !== 2) return false;
-      e.stage = 3; e.stage3 = true; e.hp = e.maxhp = 220; e.shotT = 0.8; e.t2 = 1.5; e.t3 = 1; e.splitTo = 24;
+      e.stage = 3; e.stage3 = true; e.hp = e.maxhp = 220; e.shotT = 0.8; e.t2 = 1.5; e.t3 = 1; e.wideT = 2.4; e.splitTo = 24;
       cancelBullets(); hazards = []; flash = Math.max(flash, 0.4); shake = Math.max(shake, 0.5);
       showBanner('SUPERNOVA', 'THE SUN IS BREAKING ITS CAGE', '#fff0b0', 2.2);
       return true;
@@ -134,7 +155,7 @@ function startHeliostat() {
     onDeath(e) {
       for (const o of enemies) if (o !== e && !o.dead) { o.dead = true; explode(o.x, o.y, o.big ? 1.4 : 0.8); }
       hazards = []; flash = Math.max(flash, 0.8);
-      for (const sd of [-1, 1]) later(0.15, () => explode(e.x + sd * 60, e.y - 10, 1.8, '#ffc04a'));
+      for (const sd of [-1, 1]) for (let k = 0; k < 3; k++) later(0.12 + k * 0.14, () => explode(e.x + sd * (30 + k * 26), e.y - 30 + k * 26, 1.8, '#ffc04a'));
       bigBlast(e.x, e.y, 46, 16); cancelBullets(); bossRef = null;
       startVictory(e);
     },
@@ -142,10 +163,10 @@ function startHeliostat() {
   bossRef = m;
   bossIntro(m, 'STAGE 3 GUARDIAN', 'It catches the sun and throws it', '#ffb347');
 }
-// both mirrors gone: the hull splits and the reactor is bare
+// every satellite gone: the hull splits and the reactor is bare
 function hsOpen(e) {
   e.stage = 2; e.invuln = false; e.childMax = 0; e.hp = e.maxhp = 260; e.splitTo = 15; e.shotT = 1.4; e.t2 = 2.5; e.lzT = 3.5;
-  e.boxes = [[0, HS.core[1], 17]];
+  e.boxes = [[0, HS.core[1], 21]];
   cancelBullets(); hazards = hazards.filter(h => h.src !== e); shake = Math.max(shake, 0.5); sfx.alarm();
   showBanner('THE HULL SPLITS', 'STRIKE THE CAGED SUN', '#ffb347', 2.2);
 }
@@ -155,41 +176,35 @@ function hsGlow(k, x, y, rot, flip, a) { if (!artOk(k)) return; ctx.save(); ctx.
 function drawHeliostat(e) {
   if (!artOk('st_hs_hullL')) { fallbackBlob(e.x, e.y, 40, '#7d8ba8'); return true; }
   const hot = e.stage === 3 ? 1 : e.stage === 2 ? 0.6 : 0.2;
-  // engine flames behind the stern
-  for (const fx of [-34, -17, 17, 34]) glowDot(e.x + fx + (fx > 0 ? e.split : -e.split), e.y - 70, 7 + Math.sin(t * 22 + fx) * 1.5, 'rgba(255,170,80,0.5)');
+  // engine flames behind the four cans at the stern
+  for (const [fx, fy] of [[-37.4, -92], [-17, -96], [17, -96], [37.4, -92]]) glowDot(e.x + fx + (fx > 0 ? e.split : -e.split), e.y + fy, 7 + Math.sin(t * 22 + fx) * 1.5, 'rgba(255,170,80,0.5)');
   // the reactor between the halves, once they part
   if (e.split > 1) {
     const cx = e.x + HS.core[0], cy = e.y + HS.core[1];
     ctx.globalCompositeOperation = 'lighter';
-    if (PIX) pxGlow(cx, cy, 34 + 14 * hot + 5 * Math.sin(t * 4), 'rgba(255,170,60,' + (0.3 + 0.3 * hot).toFixed(2) + ')');
+    if (PIX) pxGlow(cx, cy, 40 + 16 * hot + 5 * Math.sin(t * 4), 'rgba(255,170,60,' + (0.3 + 0.3 * hot).toFixed(2) + ')');
     ctx.globalCompositeOperation = 'source-over';
     hsSpr('st_hs_core', e.x, e.y, 0);
-    heartGlow(cx, cy, 14 + 6 * hot + Math.sin(t * 9) * 3, 0.35 + 0.25 * hot);
+    heartGlow(cx, cy, 17 + 7 * hot + Math.sin(t * 9) * 3, 0.35 + 0.25 * hot);
   }
   hsSpr('st_hs_hullL', e.x - e.split, e.y, 0); hsSpr('st_hs_hullR', e.x + e.split, e.y, 0);
   const ga = 0.4 + 0.3 * Math.sin(t * 4) + (e.rage ? 0.4 : 0) + e.lensHot * 0.6;
   hsGlow('st_hs_hullL_glow', e.x - e.split, e.y, 0, false, ga); hsGlow('st_hs_hullR_glow', e.x + e.split, e.y, 0, false, ga);
   // the lens charges before it throws a beam
   const lx = e.x + HS.lens[0], ly = e.y + HS.lens[1], z = hazards.find(q => q.src === e && q.feed);
-  if (z && z.t < z.warn) glowDot(lx, ly, 6 + 14 * (z.t / z.warn), 'rgba(255,200,100,0.85)');
-  else if (e.stage === 1) glowDot(lx, ly, 6 + 2 * Math.sin(t * 5), 'rgba(255,190,90,0.4)');
-  // the crane arms: upper arm, forearm, then the mirror on its wrist
-  const ms = {}; for (const o of enemies) if (o.parent === e && !o.dead) ms[o.sd] = o;
-  for (const sd of [-1, 1]) {
-    const L = hsArm(e, sd), fl = sd < 0;
-    hsSpr('st_hs_arm1', L.sx, L.sy, fl ? -L.A1 + Math.PI : L.A1, fl);
-    hsSpr('st_hs_arm2', L.ex, L.ey, fl ? -L.A2 + Math.PI : L.A2, fl);
-    hsGlow('st_hs_arm2_glow', L.ex, L.ey, fl ? -L.A2 + Math.PI : L.A2, fl, 0.5);
-    const n = ms[sd];
-    if (n) {
-      hsSpr('st_hs_mirror', L.mx, L.my, L.A2);
-      hsGlow('st_hs_mirror_glow', L.mx, L.my, L.A2, false, 0.5 + 0.4 * Math.sin(t * 6 + sd));
-      const r = hazards.find(q => q.src === n && q.laser);
-      if (r) glowDot(L.mx, L.my, r.t < r.warn ? 6 + 10 * r.t / r.warn : 14 + Math.sin(t * 20) * 2, 'rgba(255,220,140,0.8)');
-    } else {
-      // a broken wrist: a few shards still caught in the clamp, sparking
-      if (Math.random() < 0.08) spark(L.wx, L.wy, 1, '#ffd27a', 40);
-    }
+  if (z && z.t < z.warn) glowDot(lx, ly, 7 + 15 * (z.t / z.warn), 'rgba(255,200,100,0.85)');
+  else if (e.stage === 1) glowDot(lx, ly, 7 + 2 * Math.sin(t * 5), 'rgba(255,190,90,0.4)');
+  // the core gathers itself before the wide beam
+  const wz = hazards.find(q => q.src === e && q.wide);
+  if (wz && wz.t < wz.warn) glowDot(e.x + HS.core[0], e.y + HS.core[1] + 14, 10 + 26 * (wz.t / wz.warn), 'rgba(255,230,150,0.8)');
+  // the mirror satellites
+  for (const n of enemies) if (n.parent === e && n.type === 'hs_sat' && !n.dead) {
+    const lit = n.inBeam > 0;
+    if (lit) glowDot(n.x, n.y, 16 + Math.sin(t * 18 + n.i) * 2, 'rgba(255,210,120,0.45)');
+    hsSpr('st_hs_sat', n.x, n.y, n.rot + Math.PI / 2);
+    hsGlow('st_hs_sat_glow', n.x, n.y, n.rot + Math.PI / 2, false, lit ? 1.2 : 0.4 + 0.3 * Math.sin(t * 5 + n.i));
+    const r = hazards.find(q => q.src === n && q.laser && !q.feed);
+    if (r) glowDot(n.x, n.y, r.t < r.warn ? 6 + 10 * r.t / r.warn : 13 + Math.sin(t * 20) * 2, 'rgba(255,225,150,0.8)');
   }
   return true;
 }

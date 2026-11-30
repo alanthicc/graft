@@ -140,7 +140,7 @@ function rootPetalPos(c) {
   const m = c.parent, k = ENEMY_S * BOSS_S, a = m.spin + c.i * TAU / ROOT_PETALS;
   return { x: m.x + Math.cos(a) * ROOT_R * k, y: m.y + Math.sin(a) * ROOT_R * k * 0.9, a };
 }
-function startRoot() {
+function startRootV35() {
   holdTimeline = true;
   const m = spawn({ type: 'root', name: 'THE ROOT', song: 'broot', x: 180, y: -140, hp: 0, maxhp: 0, boss: true, big: true, score: 120000, phase: 'enter', stage: 1, shotT: 1, t2: 2, t3: 1, spin: 0, crossA: Math.PI / 4, pat: 0, patT: 0, childMax: 0,
     boxes: [[0, 0, 26]],
