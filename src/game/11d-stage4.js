@@ -154,7 +154,7 @@ function startChoir() {
 // released grafts get through. Phase 3, the heart: the shell is gone and the heart inside fires on every beat.
 const FG_PLATES = 6, FG_K = 1.7;   // the First Graft is your hull grown 1.7 times over
 function fgPlatePos(c) { const m = c.parent, a = m.t * 0.9 + c.i * TAU / FG_PLATES, r = (62 + 4 * beatPulse) * BOSS_GROW; return { x: m.x + Math.cos(a) * r, y: m.y + Math.sin(a) * r * 0.8, a }; }
-function startFirstGraft() {
+function startFirstGraftV35() {
   holdTimeline = true;
   const m = spawn({ type: 'firstgraft', name: 'THE FIRST GRAFT', song: 'bfirst', x: 180, y: -140, hp: 360, maxhp: 360, boss: true, big: true, score: 80000, phase: 'enter', stage: 1, shotT: 1, t2: 2, t3: 1, burst: 0, mirX: 180,
     boxes: [[0, -8, 24], [0, 26, 14]],

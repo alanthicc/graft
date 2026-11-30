@@ -640,13 +640,29 @@ def antibody(seed=114):
     outline(cv); return cv
 
 def clot(seed=115):
-    """a knot of flesh stapled together with bent steel plates"""
+    """v36: a swollen clot of wet flesh, in the antibody's skin: glossy bulbs pressed together round a sunk red eye,
+    a few bent steel staples still holding it shut, cyan-black bruises, drips hanging off its underside"""
     rng = np.random.default_rng(seed); cv = Canvas(52, 52)
-    mass(cv, [(-8, -6, 11), (8, -8, 10), (10, 8, 11), (-8, 9, 10), (0, 0, 9), (0, -16, 6), (16, 0, 6), (-16, 0, 6), (0, 17, 6)])
-    for i in range(5):
-        a = i * TAU / 5 + 0.4; st = P(cv, rot([(10, -4), (22, -5), (23, 2), (11, 4)], a)); plate(cv, st, base=3, panel=False)
-        rivet(cv, *rot([(16, 0)], a)[0])
-    for (x, y) in ((-6, -4), (7, 6), (3, -10)): glowdisc(cv, x, y, 2.4, CORE)
+    SLIME = hx('#ffe8e0'); WET = [FLESH[0], FLESH[2], FLESH[3], hx('#d84a5a'), FLESH[4], SLIME]
+    lobes = [(0, 0, 11.5), (-11, -7, 8.5), (10, -9, 8), (12, 6, 8.5), (-10, 9, 8.5), (1, 13, 7), (-2, -14, 6.5), (-15, 1, 6), (16, -1, 5.5)]
+    body = mass(cv, lobes, ramp=WET)
+    # the creases between lobes, deepened
+    # a darker underside, so it sits heavy
+    lo = body & ~shift(body, -2, -2); cv.put(lo & ~shift(body, -1, -1), FLESH[1])
+    # drips
+    for (x, y) in ((-8, 17), (6, 19), (15, 13)): mass(cv, [(x, y, 1.6), (x + 0.3, y + 2.2, 1.1)], ramp=WET)
+    # bent staples across the seams, riveted
+    for (a, d) in ((-1.15, 11), (1.75, 11), (3.05, 12)):
+        st = P(cv, rot([(d - 4, -1.6), (d + 5, -2.2), (d + 5.5, 1.6), (d - 4, 2.0)], a)); plate(cv, st, base=2, panel=False)
+        rivet(cv, *rot([(d + 0.5, 0)], a)[0])
+    # the eye, sunk in the middle lobe, and two smaller ones
+    cv.put(disc(cv, 0, 0.5, 5.2), FLESH[0]); glowdisc(cv, 0, 0.5, 4.3, CORE); cv.put(disc(cv, 0.4, 0.9, 1.4), OL); dot(cv, -1.6, -1.2, CORE[5])
+    for (x, y) in ((-10, -7), (11, 6)): cv.put(disc(cv, x, y, 3.0), FLESH[0]); glowdisc(cv, x, y, 2.4, CORE); dot(cv, x + 0.4, y + 0.4, OL)
+    thin_vein(cv, [(-4, -5), (-8, -10), (-13, -10)], body); thin_vein(cv, [(4, 4), (9, 10), (8, 15)], body); thin_vein(cv, [(5, -4), (10, -12)], body)
+    # the slick: pale glints on the upper-left rim of each swell, and wet specks
+    hi = body & ~shift(body, 1, 1)
+    cv.put(hi & ~shift(body, 2, 2) & (cv.px[..., 0] > 120), SLIME)
+    for (x, y, r) in lobes: dot(cv, x - r * 0.42, y - r * 0.48, SLIME)
     outline(cv); return cv
 
 def valve(seed=116):
@@ -710,6 +726,8 @@ def jobs(E, B):
     ALL.update(HS.ALL)
     import root as RT
     ALL.update(RT.ALL)
+    import firstgraft as FG
+    ALL.update(FG.ALL)
     for k, fn in ALL.items():
         if k == 'fg_ship': continue
         px, py = PIV.get(k, (0.0, 0.0))

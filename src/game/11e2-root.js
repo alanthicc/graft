@@ -92,23 +92,41 @@ function startRoot() {
         if (e.shotT <= 0) { e.shotT = 2.3; e.alt = (e.alt || 0) + 1; const c = aim(e.x, e.y); for (const k of [-0.5, 0.5]) rtBranch(e.x, e.y + 30, c + k + (e.alt % 2 ? 0.12 : -0.12), 98, 2); }
       } else if (e.stage === 2) {
         const live = e.leaves.filter(o => !o.dead);
-        // the leaves part one at a time and the mind fires out through the gap
+        // the leaves part in opposite pairs (all at once when two or fewer are left), and the mind fires out through
+        // every gap: a beam that sweeps out of a lower gap, curling vine sprays out of an upper one
         e.leafT -= dt;
-        if (e.leafT <= 0 && live.length) { e.leafT = 3.5; const n = live[e.leafI++ % live.length]; n.openT = 2.9; n.fT = 0.35; }
+        if (e.leafT <= 0 && live.length) {
+          e.leafT = 3.4;
+          const k0 = e.leafI++ % 2, pick = live.length > 2 ? live.filter(n => n.k % 2 === k0) : live;
+          for (const n of (pick.length ? pick : live)) {
+            n.openT = 2.8; n.fT = 0.35;
+            const a = RT_LEAF_A + n.k * Math.PI / 2;
+            if (Math.sin(a) > 0) laser(e, { ox: Math.cos(a) * 24, oy: Math.sin(a) * 26, a: a - (n.k ? -1 : 1) * 0.35, av: (n.k ? -1 : 1) * 0.42, warn: 0.75, burn: 1.7, w: 4, col: '#a98bff', quiet: n !== pick[0] });
+          }
+          sfx.ping();
+        }
         for (let k = 0; k < 4; k++) {
           const n = e.leaves[k], a = RT_LEAF_A + k * Math.PI / 2;
           const gone = n.dead, opening = !gone && n.openT > 0;
           if (opening || gone) {
             n.fT = (n.fT ?? 1) - dt;
             if (n.fT <= 0) {
-              n.fT = gone ? 1.6 : 0.5;
+              n.fT = gone ? 0.9 : Math.sin(a) > 0 ? 0.5 : 0.95;
               const x = e.x + Math.cos(a) * 22, y = e.y + Math.sin(a) * 24;
-              if (gone) rtVine(x, y, a, 100, (k % 2 ? 1 : -1) * 1.1);
-              else for (let j = 0; j < 4; j++) later(j * 0.07, () => { if (bossRef === e) eshotX(x, y, a + (j - 1.5) * 0.06, 150, { look: 1 }); });
+              if (gone) for (const c of [-1, 1]) rtVine(x, y, a + c * 0.25, 100, c * 1.2);
+              else if (Math.sin(a) > 0) for (let j = 0; j < 4; j++) later(j * 0.07, () => { if (bossRef === e) eshotX(x, y, a + (j - 1.5) * 0.06, 150, { look: 1 }); });
+              else rtBloom(x, y, a + (k === 2 ? -1 : 1) * 1.6);
             }
           }
         }
-        if (e.shotT <= 0) { e.shotT = 2.6; const c = aim(e.x, e.y); for (const k of [-0.42, 0, 0.42]) rtBranch(e.x, e.y + 34, c + k, 96, 2); }
+        // between the leaves, the mind spins a double spiral of thorns, turning the other way every few seconds
+        if (e.t3 <= 0) {
+          e.t3 = 0.15; e.spA = (e.spA || 0) + (Math.floor(e.t / 4.5) % 2 ? -0.23 : 0.23);
+          for (const o of [0, Math.PI]) eshotX(e.x, e.y + 6, e.spA + o, 92, { look: 1 });
+        }
+        // a ring that stops, hangs, and turns on you; and the splitting branches
+        if (e.t2 <= 0) { e.t2 = 5.2; stopAim(e.x, e.y + 10, 10, 110, Math.random() * TAU, 1.1, 150); }
+        if (e.shotT <= 0) { e.shotT = 2.9; const c = aim(e.x, e.y); for (const k of [-0.42, 0, 0.42]) rtBranch(e.x, e.y + 34, c + k, 96, 2); }
       } else if (e.stage === 3) {
         // every figure it knows, a few seconds each
         e.patT += dt;
@@ -158,7 +176,7 @@ function startRoot() {
 }
 // every bulb is gone: the husk is the target, leaf by leaf
 function rtHusk(e) {
-  e.stage = 2; e.childMax = 4 * 45; e.leafT = 1.2;
+  e.stage = 2; e.childMax = 4 * 45; e.leafT = 1.2; e.t2 = 3; e.t3 = 1.5; e.shotT = 2;
   cancelBullets(); hazards = hazards.filter(h => h.src === e); shake = Math.max(shake, 0.4);
   showBanner('THE HUSK', 'SHOOT THE LEAVES AS THEY PART', '#a98bff', 2.2);
   e.leaves = [0, 1, 2, 3].map(k => spawn({ type: 'rt_leaf', part: true, bigPart: true, parent: e, k, x: e.x, y: e.y, hp: 45, score: 4000, invuln: true, openT: 0, boxes: [[0, 0, 16 / RT_K]],
