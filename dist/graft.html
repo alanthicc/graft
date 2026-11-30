@@ -526,9 +526,8 @@ function sn(dur, vol, type, f0, f1, o) {
 const PENT = [0, 3, 5, 7, 10];
 function crackle(n, spread, vol, delay) { for (let i = 0; i < n; i++) sn(0.012 + Math.random() * 0.02, vol * (0.5 + Math.random() * 0.5), 'bandpass', 1500 + Math.random() * 4000, 0, { q: 2, delay: (delay || 0) + Math.random() * spread }); }
 let chackAt = 0, chackN = 0, latchRun = 0;
-// v36: which voice a graft plays (Options, GRAFT SOUND): Pat's three latch voices, or the v33 chack
-const GRAFT_SNDS = ['CLAMP', 'SIPHON', 'ARC', 'CHACK', 'BIND', 'CHIME'];
-const LATCH_STEPS = [1, 1.1225, 1.2599, 1.4983, 1.6818, 2, 2.2449, 2.5198, 2.9966];   // C5 major pentatonic, as ratios
+// v36b: which voice a graft plays (Options, GRAFT SOUND): Pat's three bio-tech voices, or the v33 chack
+const GRAFT_SNDS = ['CHITIN', 'SYNAPSE', 'FERRO', 'CHACK'];
 let graftSnd = (() => { const v = parseInt(store('graft.graftsnd'), 10); return v >= 0 && v < GRAFT_SNDS.length ? v : 0; })();   // v33: when the last graft chack was scheduled, and how many so far
 const sfx = {
   // your gun: a soft hiss and a tiny pluck, quiet because it never stops
@@ -549,15 +548,15 @@ const sfx = {
     // of the streak, so a run of grafts goes "chack chack chack chack" and tightens upward. Alternate hits lean left
     // and right so the trill has some width.
     if (!actx || muted) return;
-    const now = actx.currentTime, gap = 0.052;
+    const now = actx.currentTime, gap = GRAFT_SNDS[graftSnd] === 'CHACK' ? 0.052 : 0.062;
     let at = Math.max(now, chackAt + gap);
     if (at - now > 0.34) return;
     if (GRAFT_SNDS[graftSnd] !== 'CHACK') {
-      // a latch: each link of a run climbs the pentatonic, and the twelfth lands the chord
+      // a bio-tech latch: each link of a run climbs Pat's dark scale, and the twelfth lands the carapace lock
       latchRun = at - chackAt > 0.2 ? 0 : latchRun + 1; chackAt = at; chackN++;
-      const name = 'latch_' + GRAFT_SNDS[graftSnd].toLowerCase(), pan = panX(x) + (chackN % 2 ? 0.1 : -0.1);
-      if (bank(name, 0.5, { pan, vary: 0, rate: LATCH_STEPS[Math.min(latchRun, LATCH_STEPS.length - 1)], verb: 0.06, delay: at - now })) {
-        if (latchRun === 11) bank('latchChord', 0.55, { pan: panX(x), vary: 0, verb: 0.1, delay: at - now });
+      const name = 'bio_' + GRAFT_SNDS[graftSnd].toLowerCase() + '_' + Math.min(latchRun, 9), pan = panX(x) + (chackN % 2 ? 0.1 : -0.1);
+      if (bank(name, 0.55, { pan, vary: 0, verb: 0.06, delay: at - now })) {
+        if (latchRun === 11) bank('bioLock', 0.6, { pan: panX(x), vary: 0, verb: 0.1, delay: at - now });
         return;
       }
     }
@@ -988,62 +987,61 @@ function renderArmor(seed, sr) {
   }
   return [L, R];
 }
-// v36: Pat's latch voices for a seed grafting onto a bullet (ported from Pat's latch_sfx Python script). Each is one
-// hit at C5; the game plays it faster or slower to climb a C major pentatonic as a graze streak runs, and adds a
-// bright major-chord flourish on the twelfth link. Three voices, picked in Options (GRAFT SOUND):
-//  clamp:  a sharp ratchet click and a crisp FM metallic lock
-//  siphon: a fast upward pitch sweep and a bright harmonic ping
-//  arc:    a crisp static snap and a punchy sine pop
-//  bind:   a short wet squelch (filtered noise, pitch dropping) under a soft rounded pop that bends up
-//  chime:  a glassy bell: an inharmonic FM strike with a bright attack and a short ring
-const LATCH_F = 523.25;
-function latchDecay(t, d, c) { if (t < 0 || t >= d) return 0; const u = t / d; return Math.exp(-c * u) * (1 - u); }
-function renderLatch(kind, seed, sr) {
-  const rnd = mulberry(seed), f = LATCH_F, d = kind === 'clamp' ? 0.085 : kind === 'siphon' ? 0.095 : kind === 'bind' ? 0.11 : kind === 'chime' ? 0.16 : 0.09, n = Math.floor(d * sr);
-  const L = new Float32Array(n), R = new Float32Array(n), TAUS = 2 * Math.PI;
-  let pc = 0, pm = 0, p2 = 0, prev = 0;
+// v36b: Pat's bio-tech graft voices (ported from Pat's biotech_latch_sfx Python script; the earlier latch voices are
+// gone). Each voice is rendered once at every note of Pat's dark scale, so a graze streak climbs F3 up to A4 one
+// graft at a time, and the twelfth link lands the carapace lock: a sub drop with a tense F3, Gb3, C4 cluster.
+//  chitin:  a resonant liquid squelch and a hollow chitin knock that tightens upward in pitch
+//  synapse: an inharmonic neural FM lock (ratios 1.414 and 3.17) over a damped sub thump, with a nerve crackle
+//  ferro:   a filtered magnetic growl that closes down dark, a crisp metal latch click and a sub anchor
+const BIO_SCALE = [174.61, 185.0, 220.0, 233.08, 261.63, 277.18, 329.63, 349.23, 369.99, 440.0];
+function bioDecay(t, d, c) { if (t < 0 || t >= d) return 0; const u = t / d; return Math.exp(-c * u) * (1 - u); }
+function bioSat(x, drive) { return Math.tanh(x * drive) / Math.tanh(drive); }
+function renderBio(kind, f0, seed, sr) {
+  const rnd = mulberry(seed), uni = () => rnd() * 2 - 1, TAUS = 2 * Math.PI;
+  const d = kind === 'chitin' ? 0.095 : kind === 'synapse' ? 0.09 : 0.088, n = Math.floor(d * sr), out = new Float32Array(n);
+  let low = 0, band = 0, pb = 0, ps = 0, pc = 0, pm1 = 0, pm2 = 0, lp = 0, prev = 0;
   for (let i = 0; i < n; i++) {
-    const t = i / sr; let v = 0;
-    if (kind === 'clamp') {
-      let click = 0;
-      if (t < 0.012) { const e = Math.pow(1 - t / 0.012, 3); click = ((rnd() * 2 - 1) * 0.65 + Math.sin(TAUS * 2400 * t) * 0.35) * e; }
-      const snap = 1 + 0.25 * Math.exp(-t * 95), idx = 4.5 * Math.exp(-t * 55);
-      pm += f * 2.5 * snap / sr; pc += f * snap / sr;
-      v = 0.55 * click + 0.7 * Math.sin(TAUS * pc + idx * Math.sin(TAUS * pm)) * latchDecay(t, d, 6.5);
-    } else if (kind === 'siphon') {
-      pc += f * (1 + 0.75 * Math.min(1, t / 0.065)) / sr;
-      const tri = Math.sin(TAUS * pc) - Math.sin(3 * TAUS * pc) / 9 + Math.sin(5 * TAUS * pc) / 25;
-      p2 += f * 3 / sr;
-      const sp = t >= 0.025 ? latchDecay(t - 0.025, 0.07, 7) : 0, mn = (rnd() * 2 - 1) * 0.08 * latchDecay(t, 0.015, 6);
-      v = 0.65 * tri * latchDecay(t, d, 5) + 0.25 * Math.sin(TAUS * p2) * sp + mn;
-    } else if (kind === 'bind') {
-      // the squelch: noise through a one-pole low-pass whose cutoff falls, wobbled a little, in the first 50 ms
-      const raw = rnd() * 2 - 1, cut = 0.05 + 0.35 * Math.exp(-t * 60) * (1 + 0.4 * Math.sin(TAUS * 38 * t));
-      prev += (raw - prev) * cut;
-      const sq = prev * 2.2 * latchDecay(t, 0.05, 4);
-      // the pop: a sine that starts a fifth low and bends up to the note, with a touch of its octave
-      const bend = 0.67 + 0.33 * Math.min(1, t / 0.03);
-      pc += f * bend / sr; p2 += f * 2 * bend / sr;
-      v = 0.46 * sq + 0.7 * (0.85 * Math.sin(TAUS * pc) + 0.12 * Math.sin(TAUS * p2)) * latchDecay(t, d, 6);
-    } else if (kind === 'chime') {
-      // a bell: carrier on the note, modulator at 3.5x so the partials ring inharmonic, index falling fast
-      pc += f / sr; pm += f * 3.5 / sr; p2 += f * 2.76 / sr;
-      const idx = 2.2 * Math.exp(-t * 30), tick = t < 0.004 ? (rnd() * 2 - 1) * (1 - t / 0.004) * 0.3 : 0;
-      v = 0.6 * Math.sin(TAUS * pc + idx * Math.sin(TAUS * pm)) * latchDecay(t, d, 4.5) + 0.18 * Math.sin(TAUS * p2) * latchDecay(t, d * 0.6, 6) + tick;
+    const t = i / sr; let v;
+    if (kind === 'chitin') {
+      const sqe = bioDecay(t, 0.055, 4.5), cut = 380 + 1250 * Math.exp(-t * 75), f = 2 * Math.sin(Math.PI * Math.min(0.45, cut / sr));
+      const high = uni() - low - 0.14 * band; band += f * high; low += f * band;
+      const wet = band * 0.42 * sqe;
+      const kt = Math.max(0, t - 0.012), ke = t >= 0.012 ? bioDecay(kt, 0.075, 7.5) : 0;
+      pb += f0 * (1 + 0.18 * (1 - Math.exp(-kt * 60))) / sr; ps += f0 * 0.5 / sr;
+      const ch = 0.7 * Math.sin(TAUS * pb) + 0.3 * Math.sin(TAUS * pb * 2.75) * Math.exp(-kt * 90) + 0.45 * Math.sin(TAUS * ps);
+      v = bioSat(wet + ch * ke * 0.72, 1.6);
+    } else if (kind === 'synapse') {
+      ps += (55 + 65 * Math.exp(-t * 95)) / sr;
+      const sub = Math.sin(TAUS * ps) * bioDecay(t, 0.075, 6.5) * 0.65;
+      const fe = f0 * (1 + 0.22 * Math.exp(-t * 110)); pc += fe / sr; pm1 += fe * 1.414 / sr; pm2 += fe * 3.17 / sr;
+      const mod = 3.2 * Math.exp(-t * 65) * Math.sin(TAUS * pm1) + 1.6 * Math.exp(-t * 95) * Math.sin(TAUS * pm2);
+      const fm = Math.sin(TAUS * pc + mod) * bioDecay(t, d, 7);
+      const cr = t < 0.01 ? (rnd() > 0.72 ? 1 : -0.4) * (0.2 + rnd() * 0.6) * (1 - t / 0.01) * 0.3 : 0;
+      v = bioSat(sub + fm * 0.62 + cr, 1.9);
     } else {
-      const raw = rnd() * 2 - 1, hp = raw - prev; prev = raw;
-      const se = t < 0.014 ? latchDecay(t, 0.014, 5) : 0, pop = 1 + 0.18 * Math.exp(-t * 80);
-      pc += f * pop / sr; p2 += f * 2 * pop / sr;
-      v = 0.5 * hp * se + 0.78 * (0.75 * Math.sin(TAUS * pc) + 0.22 * Math.sin(TAUS * p2)) * latchDecay(t, d, 5.5);
+      pb += f0 * (0.85 + 0.3 * Math.min(1, t / 0.045)) / sr;
+      const saw = Math.sin(TAUS * pb) + 0.5 * Math.sin(2 * TAUS * pb) + 0.33 * Math.sin(3 * TAUS * pb) + 0.25 * Math.sin(4 * TAUS * pb);
+      const cut = 950 * Math.exp(-t * 38) + 220, al = Math.min(0.95, TAUS * cut / sr); lp += al * (saw - lp);
+      const rn = uni(), hp = rn - prev; prev = rn;
+      const click = t < 0.009 ? hp * bioDecay(t, 0.009, 5) * 0.55 : 0;
+      ps += f0 * 0.5 / sr;
+      v = bioSat(lp * bioDecay(t, d, 5.5) * 0.55 + Math.sin(TAUS * ps) * bioDecay(t, 0.07, 7) * 0.55 + click, 2.1);
     }
-    L[i] = v * 0.9; R[i] = i > 9 ? L[i - 9] : 0;
+    out[i] = Math.max(-1, Math.min(1, v));
   }
-  return [L, R];
+  const R = new Float32Array(n); for (let i = 9; i < n; i++) R[i] = out[i - 9];
+  return [out, R];
 }
-// the flourish on the twelfth link: a major triad on the top note of the scale
-function renderLatchChord(sr) {
-  const n = Math.floor(0.22 * sr), L = new Float32Array(n), R = new Float32Array(n), top = 1567.98;
-  for (let i = 0; i < n; i++) { const t = i / sr, e = latchDecay(t, 0.22, 4) * 0.28; let v = 0; for (const r of [1, 1.25, 1.5]) v += Math.sin(2 * Math.PI * top * r * t) * e; L[i] = v; R[i] = v; }
+// the carapace lock on the twelfth link: a sub impact dropping 95 Hz to 42 Hz under the F3, Gb3, C4 cluster
+function renderBioLock(sr) {
+  const n = Math.floor(0.26 * sr), L = new Float32Array(n), R = new Float32Array(n), TAUS = 2 * Math.PI; let p = 0;
+  for (let i = 0; i < n; i++) {
+    const t = i / sr, env = bioDecay(t, 0.26, 4.2) * 0.42;
+    p += (42 + 53 * Math.exp(-t * 35)) / sr;
+    const sub = Math.sin(TAUS * p) * bioDecay(t, 0.24, 4.5) * 0.55;
+    const cl = (Math.sin(TAUS * 174.61 * t) + 0.7 * Math.sin(TAUS * 185 * t) + 0.8 * Math.sin(TAUS * 261.63 * t)) * env * 0.45;
+    L[i] = R[i] = bioSat(sub + cl, 1.7);
+  }
   return [L, R];
 }
 function buildBank() {
@@ -1053,11 +1051,7 @@ function buildBank() {
     ['shot', () => renderShot(11, sr)], ['shot', () => renderShot(12, sr)], ['shot', () => renderShot(13, sr)],
     ['impact', () => renderImpact(21, sr)], ['impact', () => renderImpact(22, sr)], ['impact', () => renderImpact(23, sr)], ['impact', () => renderImpact(24, sr)],
     ['chack', () => renderChack(91, sr)], ['chack', () => renderChack(92, sr)], ['chack', () => renderChack(93, sr)], ['chack', () => renderChack(94, sr)],
-    ['latch_clamp', () => renderLatch('clamp', 11, sr)], ['latch_clamp', () => renderLatch('clamp', 12, sr)],
-    ['latch_siphon', () => renderLatch('siphon', 11, sr)], ['latch_siphon', () => renderLatch('siphon', 12, sr)],
-    ['latch_arc', () => renderLatch('arc', 11, sr)], ['latch_arc', () => renderLatch('arc', 12, sr)],
-    ['latch_bind', () => renderLatch('bind', 11, sr)], ['latch_bind', () => renderLatch('bind', 12, sr)],
-    ['latch_chime', () => renderLatch('chime', 11, sr)], ['latch_chime', () => renderLatch('chime', 12, sr)], ['latchChord', () => renderLatchChord(sr)],
+    ...['chitin', 'synapse', 'ferro'].flatMap(k => BIO_SCALE.map((f, i) => ['bio_' + k + '_' + i, () => renderBio(k, f, 42 + i, sr)])), ['bioLock', () => renderBioLock(sr)],
     ['strike', () => renderStrike(71, sr)], ['strike', () => renderStrike(72, sr)], ['strike', () => renderStrike(73, sr)],
     ['blastS', () => renderBlast(0.3, 1.0, 31, sr)], ['blastS', () => renderBlast(0.36, 1.1, 32, sr)], ['blastS', () => renderBlast(0.32, 1.0, 33, sr)],
     ['armor', () => renderArmor(81, sr)], ['armor', () => renderArmor(82, sr)], ['armor', () => renderArmor(83, sr)],
