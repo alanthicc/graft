@@ -8,10 +8,10 @@ function damage(e, d, mult) {
 }
 // rage: a boss in its last phase, down to 15% health, makes a last push. A warning, a red glow and pulsing screen
 // edges, then it moves and fires 30% faster and throws a slow turning star every few seconds until it dies.
-// Only the final phase rages (a boss with phases rages in stage 3), and the Choir, which has no health bar, never does.
+// Only the final phase rages (a boss with phases rages in its last stage: e.stages, 3 unless it says), and the Choir, which has no health bar, never does.
 function checkRage(e) {
   if (!e.boss || e.rage || !(e.maxhp > 0) || e.hp > e.maxhp * 0.15) return;
-  if (e.onZero && e.stage !== 3) return;
+  if (e.onZero && e.stage !== (e.stages || 3)) return;
   e.rage = true; e.rageT = 1.6; e.rageRot = e.spin || 0;
   showToast('IT IS FIGHTING FOR ITS LIFE', '#ff6b7e'); sfx.alarm();
   flash = Math.max(flash, 0.3); shake = Math.max(shake, 0.4);

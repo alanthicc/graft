@@ -57,7 +57,7 @@ const FG2_FIRE = {
 function fg2Live(e) { return enemies.filter(o => o.parent === e && o.type === 'fg_limb' && !o.dead); }
 function startFirstGraft() {
   holdTimeline = true;
-  const m = spawn({ type: 'firstgraft', name: 'THE FIRST GRAFT', song: 'bfirst', x: 180, y: -200, hp: 0, maxhp: 0, boss: true, big: true, score: 80000, phase: 'enter', stage: 1, shotT: 2, t2: 2, t3: 1, burst: 0, mirX: 180, childMax: 0, split: 0,
+  const m = spawn({ type: 'firstgraft', name: 'THE FIRST GRAFT', song: 'bfirst', x: 180, y: -200, hp: 0, maxhp: 0, boss: true, big: true, score: 80000, phase: 'enter', stage: 1, stages: 4, shotT: 2, t2: 2, t3: 1, burst: 0, mirX: 180, childMax: 0, split: 0,
     limbs: [0, 1, 2, 3].map(() => ({ limp: 0, reach: 0, kick: 0, dead: false })),
     boxes: [[0, -10 / FG2_K, 40 / FG2_K], [0, 60 / FG2_K, 14 / FG2_K]],
     update(e, dt) {

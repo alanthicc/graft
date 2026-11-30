@@ -61,7 +61,7 @@ function drawHUD() {
     let hp = Math.max(0, bossRef.hp), max = bossRef.maxhp + (bossRef.childMax || 0);
     for (const e of enemies) if (e.parent === bossRef && !e.dead) hp += Math.max(0, e.hp);
     txt(bossRef.name, W / 2, 72, 9, '#ff9aa8', 'center');
-    if (bossRef.stage) for (let i = 0; i < 3; i++) diamond(W / 2 - 6 + i * 6, 78, 2, i < bossRef.stage ? UI.red : UI.lo);
+    if (bossRef.stage) { const nd = bossRef.stages || 3; for (let i = 0; i < nd; i++) diamond(W / 2 - (nd - 1) * 3 + i * 6, 78, 2, i < bossRef.stage ? UI.red : UI.lo); }
     plate(24, 83, W - 48, 9, { c: 3, rivets: false });
     const x0 = 28, bw = W - 56, f = clamp(hp / max, 0, 1);
     ctx.fillStyle = UI.well; ctx.fillRect(x0, 86, bw, 3);
