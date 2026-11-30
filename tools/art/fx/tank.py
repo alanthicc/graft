@@ -112,6 +112,13 @@ def gun(seed=202):
     bead(cv, 4.6, -1.5, 1.6, gm); bead(cv, -5, 1.5, 1.2, gm)
     outline(cv); return cv
 
+GROUND = np.array(hx('#3a2418')[:3], float)
+def dim(cv, k=0.82, warm=0.1):
+    """v37 (Pat): sit it down on the planet: darker, and a touch of the ground's brown, so it reads as below you"""
+    a = cv.px[..., 3] > 0; rgb = cv.px[..., :3].astype(float)
+    rgb = rgb * k * (1 - warm) + GROUND * warm
+    cv.px[..., :3] = np.where(a[..., None], np.clip(rgb, 0, 255), cv.px[..., :3]).astype(np.uint8); return cv
+
 if __name__ == '__main__':
     out = sys.argv[1] if len(sys.argv) > 1 else '.'
     for f in range(4): save(hull(f), os.path.join(out, f'tank_hull_{f}.png'))
