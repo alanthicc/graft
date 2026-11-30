@@ -23,7 +23,7 @@ function graftPos(g) {
 function addGraft(bx, by) {
   const pick = lpPick(bx, by); if (!pick) return false;
   const [ri, si] = pick;
-  const g = rings[ri][si] = { ring: ri, slot: si, age: 0, fly: GRAFT_FLY, fx: bx, fy: by };
+  const g = rings[ri][si] = { ring: ri, slot: si, age: 0, fly: GRAFT_FLY, fx: bx, fy: by, regrow: lpSocks[ri * 100 + si] !== undefined };
   graftFeelAdd(g);
   return g;
 }
@@ -33,6 +33,7 @@ function clearShell(burst) {
     if (burst) { const [x, y] = graftPos(g); spark(x, y, 4, '#b8ffcf', 120); if (g.fly <= 0) lpThrow(g); }
     rings[ri][si] = null;
   }
+  lpSocksClear();
 }
 function breakGraft(ri, si) {
   const before = ringCount(ri);
@@ -94,6 +95,7 @@ function release(all) {
     shards.push({ x, y, vx: Math.cos(a) * 200, vy: Math.sin(a) * 200 - 80, t: 0, life: 2.6, relMult, relN: N, ripe: Math.min(1, g.age / RIPE_TIME) });
     rings[g.ring][g.slot] = null;
   }
+  if (all) lpSocksClear();
   const pts = Math.round(value * chainMult());
   addScore(pts);
   popup(p.x, p.y - 46, '+' + pts + (N > 1 ? '  x' + relMult.toFixed(1) : ''), '#ffd79a');

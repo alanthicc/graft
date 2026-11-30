@@ -49,8 +49,11 @@ function updateFold(dt) {
     if (actx && !muted && gate('fold', 120)) { tone(1500, 0.025, 'square', 0.025); tone(190, 0.06, 'triangle', 0.07, 0.6); }
   }
   foldLock = Math.max(0, foldLock - dt * 7);
-  for (const k in lpSocks) { lpSocks[k] -= dt; if (lpSocks[k] <= 0 || rings[k / 100 | 0][k % 100]) delete lpSocks[k]; }
-  for (let i = lpFx.length - 1; i >= 0; i--) { const e = lpFx[i]; e.t += dt; e.x += e.vx * dt; e.y += e.vy * dt; e.vy += e.g * dt; e.rot += e.vr * dt; if (e.t >= e.life) lpFx.splice(i, 1); }
+  // a socket stays raw until a plate seats in it again; its age makes the torn veins grow out
+  for (const k in lpSocks) { const g = rings[k / 100 | 0][k % 100]; if (g && g.fly <= 0) delete lpSocks[k]; else lpSocks[k] += dt; }
+  for (let i = lpFx.length - 1; i >= 0; i--) { const e = lpFx[i]; e.t += dt;
+    if (e.kind === 'shard' && !e.snap && e.t >= e.hang) { [e.x, e.y] = lpShardAt(e); e.snap = 1; e.vx = e.dx * 230; e.vy = e.dy * 230 - 30; e.g = 220; e.vr = (e.p % 2 ? -1 : 1) * 16; if (actx && !muted && gate('snap', 60)) tone(2600, 0.02, 'square', 0.02); }
+    e.x += e.vx * dt; e.y += e.vy * dt; e.vy += e.g * dt; e.rot += e.vr * dt; if (e.t >= e.life) lpFx.splice(i, 1); }
   for (let i = lpFlakes.length - 1; i >= 0; i--) { const f = lpFlakes[i]; f.t += dt; f.x += f.vx * dt; f.y += f.vy * dt; f.vy += 160 * dt; f.vx *= 0.97; if (f.t >= f.life) lpFlakes.splice(i, 1); }
 }
 // a red thorn hit this plate: it flares hot, splits, and the shards fly off; a raw socket stays where it grew
@@ -63,7 +66,15 @@ function lpBreak(ri, si) {
     const a = Math.atan2(ay, ax) + (Math.random() - 0.5) * 2.2, s = 60 + Math.random() * 110;
     lpFlakes.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 30, t: 0, life: 0.35 + Math.random() * 0.3, c: cols[i % cols.length], w: i < 3 ? 2 : 1 });
   }
-  lpSocks[ri * 100 + si] = 4;
+  lpSocks[ri * 100 + si] = 0;
+  // one shard stays hooked on a vein for a beat, stretches it, then it snaps and the shard spins away
+  lpFx.push({ kind: 'shard', p, ox: r[0], oy: r[1], dx: ax / L, dy: ay / L, rx: r[4], ry: r[5], x: 0, y: 0, vx: 0, vy: 0, g: 0, rot: 0, vr: 0, t: 0, hang: 0.33, life: 0.75 });
+}
+function lpSocksClear() { for (const k in lpSocks) delete lpSocks[k]; }
+// where a hooked shard is while it hangs, in world space
+function lpShardAt(e) {
+  const u = Math.min(1, e.t / e.hang), ease = 1 - (1 - u) ** 3, d = 1.5 + 9 * ease;
+  return [player.x + (e.ox + e.dx * d) * SHIP_S, player.y + (e.oy + e.dy * d + 1.2 * ease) * SHIP_S];
 }
 // release: each plate is thrown off the hull, spinning away as it goes
 function lpThrow(g) {
@@ -95,9 +106,17 @@ function drawArmour(cx, cy, list, layer, k, sx) {
   // raw sockets where plates tore away
   for (const key in lpSocks) {
     const ri = key / 100 | 0, si = key % 100; if ((layer === 'under') !== (ri > 0)) continue;
-    const r = LP[lv][lpIndex(ri, si)], a = Math.min(1, lpSocks[key]);
-    ctx.globalAlpha = a; ctx.fillStyle = '#3a0d16'; tDisc(r[4], r[5], 1.6); ctx.fillStyle = '#b3243a'; tDisc(r[4], r[5], 1);
-    ctx.fillStyle = '#ff5a6e'; tDisc(r[4] + 0.4, r[5] - 0.3, 0.45); ctx.globalAlpha = 1;
+    const r = LP[lv][lpIndex(ri, si)], age = lpSocks[key];
+    // torn vein stubs writhe out of the socket: short and dark, so they never read as bullets
+    const grow = Math.min(1, age * 4), base = Math.atan2(r[1] - r[5], r[0] - r[4]);
+    for (let k = 0; k < 3; k++) {
+      const ang = base + (k - 1) * 0.78, L = (2.4 + (k % 2) * 1.4) * grow, c = Math.cos(ang), s = Math.sin(ang), pts = [];
+      for (let j = 0; j <= 4; j++) { const u = j / 4, w = Math.sin(t * 9 + k * 2.1 + si - u * 4) * 0.9 * u; pts.push([r[4] + c * L * u - s * w, r[5] + s * L * u + c * w]); }
+      for (const [col, w0] of [['#2a0810', 0.75], ['#7d1b2b', 0.38]]) { ctx.fillStyle = col; for (let j = 0; j < 4; j++) tLine(pts[j][0], pts[j][1], pts[j + 1][0], pts[j + 1][1], w0 * (1 - j * 0.15)); }
+      ctx.fillStyle = '#9a2234'; tDisc(pts[4][0], pts[4][1], 0.3);
+    }
+    ctx.fillStyle = '#3a0d16'; tDisc(r[4], r[5], 1.6); ctx.fillStyle = '#b3243a'; tDisc(r[4], r[5], 1);
+    ctx.fillStyle = '#ff5a6e'; tDisc(r[4] + 0.4, r[5] - 0.3, 0.45);
   }
   // each plate's bead of light: green while fresh, a pulsing amber once ripe
   ctx.globalCompositeOperation = 'lighter';
@@ -126,11 +145,30 @@ function drawBellFlame(cx, cy, k, sx) {
   if (PIX) pxGlow(cx, mouthY + 4 * k, 9 * k + 3 * f, 'rgba(90,170,255,0.28)');
   ctx.globalCompositeOperation = 'source-over';
 }
+// the hooked shard: on its stretched vein while it hangs, then spinning off once the vein snaps
+function lpDrawShard(e) {
+  let x, y, rot, a = 1;
+  if (!e.snap) {
+    [x, y] = lpShardAt(e); rot = (e.t / e.hang) * (e.p % 2 ? -0.7 : 0.7);
+    const sx = player.x + e.rx * SHIP_S, sy = player.y + e.ry * SHIP_S, n = 6, taut = e.t / e.hang;
+    const mx = (sx + x) / 2 - e.dy * 2 * (1 - taut), my = (sy + y) / 2 + e.dx * 2 * (1 - taut) + 1.5 * (1 - taut);
+    const pts = []; for (let i = 0; i <= n; i++) { const u = i / n; pts.push([(1 - u) ** 2 * sx + 2 * (1 - u) * u * mx + u * u * x, (1 - u) ** 2 * sy + 2 * (1 - u) * u * my + u * u * y]); }
+    for (const [col, w] of [['#2a0810', 1.1 - taut * 0.4], ['#b3243a', 0.5 - taut * 0.2]]) { ctx.fillStyle = col; for (let i = 0; i < n; i++) tLine(pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1], w); }
+  } else { x = e.x; y = e.y; rot = e.rot; a = Math.max(0, 1 - (e.t - e.hang) / (e.life - e.hang)); }
+  ctx.save(); ctx.globalAlpha = a; ctx.translate(x, y); ctx.rotate(rot); const k = SHIP_S;
+  const poly = (pts, c) => { ctx.fillStyle = c; ctx.beginPath(); pts.forEach(([px, py], i) => i ? ctx.lineTo(px * k, py * k) : ctx.moveTo(px * k, py * k)); ctx.closePath(); ctx.fill(); };
+  poly([[-2.6, -1.2], [2.0, -1.9], [2.8, 0.8], [-0.7, 1.8]], '#2a2f38');
+  poly([[-2.0, -0.8], [1.7, -1.3], [2.2, 0.5], [-0.5, 1.2]], '#828c9a');
+  poly([[-1.6, -0.6], [1.3, -1.0], [0.2, 0.1]], '#c4ccd6');
+  ctx.fillStyle = '#b3243a'; ctx.fillRect(-2.6 * k, -0.3 * k, 1.1 * k, 0.9 * k);
+  ctx.restore(); ctx.globalAlpha = 1;
+}
 // plates breaking and being thrown, in world space
 function drawArmourFx() {
   if (!lpArt()) return;
   for (const e of lpFx) {
     const u = e.t / e.life;
+    if (e.kind === 'shard') { lpDrawShard(e, u); continue; }
     if (e.kind === 'crack') {
       FL = u < 0.45; ctx.globalAlpha = 1 - u * 0.6;
       lpDrawAt(e.p, e.lv, e.x, e.y, e.rot, 1); FL = false;

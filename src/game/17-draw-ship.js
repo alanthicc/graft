@@ -236,7 +236,7 @@ function drawShellAt(cx, cy, list, k) {
 }
 function liveShell() {
   const list = [];
-  for (const ring of rings) for (const g of ring) if (g) { const r = lpRow(lpIndex(g.ring, g.slot)); list.push({ ring: g.ring, slot: g.slot, age: g.age, fly: g.fly, fx: g.fx, fy: g.fy, bite: g.bite || 0, run: g.run || 1, pop: g.pop || 0, pos: graftPos(g), root: [player.x + r[4] * SHIP_S, player.y + r[5] * SHIP_S] }); }
+  for (const ring of rings) for (const g of ring) if (g) { const r = lpRow(lpIndex(g.ring, g.slot)); list.push({ ring: g.ring, slot: g.slot, age: g.age, fly: g.fly, fx: g.fx, fy: g.fy, bite: g.bite || 0, run: g.run || 1, pop: g.pop || 0, regrow: g.regrow, pos: graftPos(g), root: [player.x + r[4] * SHIP_S, player.y + r[5] * SHIP_S] }); }
   return list;
 }
 // the victory roll: a barrel roll squashes the ship across its width, a spin turns it about its centre
@@ -365,13 +365,14 @@ function drawTendrils(cx, cy, list, k) {
       pts.push([rx + dx * u + nx * off, ry + dy * u + ny * off]);
     }
     const ripe = g.age >= RIPE_TIME;
-    const stl = artOk('st_ship'); if (stl) ctx.globalAlpha = g.ring === 0 ? 0.5 : 0.7;
+    // a vein lashing out of a raw socket to regrow its plate reads full strength
+    const stl = artOk('st_ship'), va = g.regrow && g.fly > 0 ? 1 : g.ring === 0 ? 0.5 : 0.7; if (stl) ctx.globalAlpha = va;
     for (const [c, w0, w1] of stl ? [['#1e070c', 1.1, 0.6], [ripe ? '#ff5a6e' : '#7d1b2b', 0.55, 0.3]] : [['#24081c', 1.5, 0.8], [ripe ? '#c95a7a' : '#8c2862', 0.75, 0.4]]) {
       ctx.fillStyle = fc(c);
-      for (let i = 0; i < n; i++) tLine(pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1], (w0 + (w1 - w0) * i / n) * stretch);
+      for (let i = 0; i < n; i++) tLine(pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1], (w0 + (w1 - w0) * i / n) * stretch * (g.regrow && g.fly > 0 ? 1.35 : 1));
     }
     // the pull: a shimmer of tension runs along the taut tendril as it reels the seed in
-    if (reeling) { ctx.globalAlpha = 0.8; ctx.fillStyle = fc('#ffc0d4'); const s0 = Math.floor((t * 40) % n); for (let i = s0; i < Math.min(n, s0 + 3); i++) tLine(pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1], 0.35); ctx.globalAlpha = stl ? (g.ring === 0 ? 0.5 : 0.7) : 1; }
+    if (reeling) { ctx.globalAlpha = 0.8; ctx.fillStyle = fc('#ffc0d4'); const s0 = Math.floor((t * 40) % n); for (let i = s0; i < Math.min(n, s0 + 3); i++) tLine(pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1], 0.35); ctx.globalAlpha = stl ? va : 1; }
     // the root bulb where it grows out of the hull
     ctx.fillStyle = fc('#3a0f2c'); tDisc(rx, ry, 1.1); ctx.fillStyle = fc('#b8447e'); tDisc(rx - 0.3, ry - 0.3, 0.45);
     // a clasp of three little hooks at the tip
