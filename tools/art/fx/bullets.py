@@ -24,10 +24,11 @@ TINTS = {
     'bn': tint('#2e1418', '#9c7c84', '#e6d6d8', '#fff6f4', '#ffffff', '#b8202e'),   # First Graft: bone
     'lv': tint('#1e0e3a', '#7656c8', '#b9a0ff', '#e6dcff', '#ffffff', '#3e2480'),   # Tesseract: lavender
     'cr': tint('#2a0410', '#a0142e', '#ff3a52', '#ffb0b8', '#fff2f2', '#5a0418'),   # v36 the Root: crimson
+    'fr': tint('#2a0600', '#c4300a', '#ff6a14', '#ffc46a', '#ffffff', '#ffe84a'),   # v42 the Dreadnought: furnace
 }
 # v36: the new boss shot shapes, made only in the colours of the bosses that fire them (and the plain pink).
 # dia: a cut diamond that points where it flies. ndl: a long needle. vine: a barbed bud. ring: a hollow halo.
-NEW_SHAPES = ['', 'py', 'cy', 'sn', 'cr']
+NEW_SHAPES = ['', 'py', 'cy', 'sn', 'cr', 'fr']
 SS = 6  # supersampling per texel when rasterising a shape
 
 def raster(n, inside):
@@ -144,6 +145,8 @@ def note_img(n, frame, nf, pal):
 
 DIA = [(6.2, 0), (0.5, -3.6), (-5.2, 0), (0.5, 3.6)]
 NDL = [(7.6, 0), (3, -1.5), (-3.5, -1.5), (-7.4, 0), (-3.5, 1.5), (3, 1.5)]
+# v42: the Dreadnought's cannon shell, a blunt slug with a white-hot nose (its tracer is drawn by the game)
+SHELL = [(6.6, 0), (5.4, -2.1), (2.4, -3.0), (-4.6, -3.0), (-6.2, -1.6), (-6.2, 1.6), (-4.6, 3.0), (2.4, 3.0), (5.4, 2.1)]
 VINE = [(6.4, 0), (2.2, -2.0), (0.4, -4.6), (-1.4, -2.0), (-5.8, 0), (-1.4, 2.0), (0.4, 4.6), (2.2, 2.0)]
 
 def main():
@@ -176,6 +179,7 @@ def main():
                 to_png(rotated(15, DIA, a, pal, f, [3.5, 1.5]), pre + 'dia%d_%d' % (d, f), out)
                 to_png(rotated(17, VINE, a, pal, f, [3.5, 1.5]), pre + 'vine%d_%d' % (d, f), out)
                 if d < 8: to_png(rotated(17, NDL, d * math.pi / 8, pal, f, [5.5, 3]), pre + 'ndl%d_%d' % (d, f), out)
+                if tk == 'fr': to_png(rotated(17, SHELL, a, pal, f, [6, 4.5]), pre + 'shell%d_%d' % (d, f), out)
     for f in range(6): to_png(note_img(17, f, 6, SONG), 'pb_note_%d' % f, out)
     needle = [(0, -7.2), (1.6, -3), (1.6, 4.5), (0, 6.5), (-1.6, 4.5), (-1.6, -3)]
     for f in range(2):

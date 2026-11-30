@@ -41,6 +41,14 @@ function drawEBullets() {
     for (const b of eBullets) pixDraw(b.thorn ? PB.thornHalo : (b.tint && tintHalo(b.tint)) || PB.seedHalo, b.x, b.y);
     ctx.globalCompositeOperation = 'source-over';
     if (pbArt()) {
+      // v42: a furnace shell's tracer, a short hot streak behind it
+      ctx.globalCompositeOperation = 'lighter';
+      for (const b of eBullets) if (b.look === 8) {
+        const sp = Math.hypot(b.vx, b.vy) || 1, L = Math.min(16, sp * 0.06), ux = b.vx / sp, uy = b.vy / sp;
+        ctx.globalAlpha = 0.55; ctx.fillStyle = '#ff8a2a'; pxLine(b.x - ux * L, b.y - uy * L, b.x, b.y, 1.6);
+        ctx.globalAlpha = 0.8; ctx.fillStyle = '#ffe2a0'; pxLine(b.x - ux * L * 0.45, b.y - uy * L * 0.45, b.x, b.y, 0.8);
+      }
+      ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
       // v35: hand-pixelled shots. Each bullet shimmers on its own phase so a wall of them glitters instead of blinking in step.
       for (const b of eBullets) {
         const ph = Math.floor(t * 10 + b.x * 0.13 + b.y * 0.07);
@@ -48,6 +56,7 @@ function drawEBullets() {
         const tp = b.tint && SPR['pb_' + b.tint + '_seed_0'] ? 'pb_' + b.tint + '_' : 'pb_';
         // v36: the new boss shapes (diamond, halo, needle, barbed vine bud), in the boss's colour where it has them
         // v37: the Choir's sung note swells and shrinks on its own clock
+        if (b.look === 8) { const sk = SPR['pb_fr_shell' + dir16(b.vx, b.vy) + '_' + (ph & 1)]; if (sk) { pixDraw(sk.im, b.x, b.y); continue; } }
         if (b.look === 7) { pixDraw(SPR['pb_note_' + (Math.floor(b.life * 9 + b.x * 0.05) % 6)].im, b.x, b.y); continue; }
         if (b.look >= 3) {
           const tq = SPR[tp + 'ring_0'] ? tp : 'pb_', d = dir16(b.vx, b.vy);

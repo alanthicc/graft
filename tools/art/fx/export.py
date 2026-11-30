@@ -85,6 +85,18 @@ try:
 except ImportError:
     pass
 
+try:
+    import fleet as FL, dread as DN
+    # v42: the Halberd Fleet trio (three infection stages) and the bomber Dreadnought, drawn at 1 texel = 1 unit
+    EXTRA += [(f'st_hf_{v}', (lambda v=v: FL.fleet_ship(v, z=0.62)), BOSS, {}) for v in range(3)]
+    EXTRA += [('st_dn_armour', lambda: DN.dread('armour'), BOSS, {}),
+              ('st_dn_gristle', lambda: DN.dread('gristle', guns=False), BOSS, {}),
+              ('st_dn_eye', lambda: DN.dread('eye'), BOSS, {}),
+              ('st_dn_tur', DN.dread_turret, BOSS, {}),
+              ('st_dn_shadow', DN.dread_shadow, BOSS, {'glow': False})]
+except ImportError:
+    pass
+
 if __name__ == '__main__':
     only = sys.argv[1:]
     mp = os.path.join(OUT, 'manifest.json')

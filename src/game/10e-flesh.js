@@ -95,21 +95,24 @@ function drawFlesh() {
 const FL_MACHINE = { warship: 1, helio: 1, firstgraft: 1, brood: 1 };
 const fAt = (e, dx, dy) => () => [e.x + (typeof dx === 'function' ? dx() : dx), e.y + (typeof dy === 'function' ? dy() : dy)];
 const FLESH = {
-  // the Dreadnought: the growth torn off its wing leaves a wound; then the eye's shutter peels off wet tissue
+  // the Dreadnought: the plating blowing off tears the gristle under it; then the canopy bursts off wet tissue
   warship(e, st) {
     const [ex, ey] = [WS.eye[0], WS.eye[1]];
     if (st === 2) {
-      fleshBleed(e, fAt(e, WS.tum[0], WS.tum[1] + 6), 1.2, 6);
-      for (const [dx, dy] of [[-5, 4], [4, 6], [0, -3]]) fleshStrand(e, fAt(e, WS.tum[0] + dx, WS.tum[1] + dy), fAt(e, WS.tum[0] + dx * 1.2, WS.tum[1] + dy + 1), { snapT: 0 });
+      for (const sx of [-1, 1]) {
+        const x = sx * 95 * WS_G, y = 4;
+        fleshBleed(e, fAt(e, x, y + 6), 1.0, 5);
+        for (const [dx, dy] of [[-8, -6], [6, 2], [0, 10]]) fleshStrand(e, fAt(e, x + dx, y + dy), fAt(e, x + dx * 1.3, y + dy + 2), { snapT: 0 });
+      }
     }
     if (st === 3) {
-      // strings across the eye socket: the shutter drags them out as it lifts, two tear, one clings
-      const lift = () => -Math.min(1, (e.openT || 0) / 0.6) * 18;
-      fleshStrand(e, fAt(e, ex - 12, () => ey - 8 + lift()), fAt(e, ex - 13, ey + 10), { snapT: 0.5, sag: 4 });
-      fleshStrand(e, fAt(e, ex + 12, () => ey - 8 + lift()), fAt(e, ex + 13, ey + 10), { snapT: 0.75, sag: 4 });
-      fleshStrand(e, fAt(e, ex - 4, () => ey - 12 + lift()), fAt(e, ex + 3, ey + 13), { snapT: 7 + Math.random() * 4, sag: 3 });
-      fleshBleed(e, fAt(e, ex - 2, ey + 14), 0.9);
-      fleshBleed(e, fAt(e, ex + 9, ey + 11), 0.5);
+      // strings across the canopy socket: two tear as it bursts, one clings
+      const lift = () => -Math.min(1, (e.openT || 0) / 0.6) * 14;
+      fleshStrand(e, fAt(e, ex - 12, () => ey - 10 + lift()), fAt(e, ex - 13, ey + 12), { snapT: 0.5, sag: 4 });
+      fleshStrand(e, fAt(e, ex + 12, () => ey - 10 + lift()), fAt(e, ex + 13, ey + 12), { snapT: 0.75, sag: 4 });
+      fleshStrand(e, fAt(e, ex - 4, () => ey - 14 + lift()), fAt(e, ex + 3, ey + 15), { snapT: 7 + Math.random() * 4, sag: 3 });
+      fleshBleed(e, fAt(e, ex - 2, ey + 16), 0.9);
+      fleshBleed(e, fAt(e, ex + 9, ey + 13), 0.5);
     }
   },
   // the First Graft: the hull splits down its seam on the heart, tearing the tissue that grew across it

@@ -293,6 +293,11 @@ const sfx = {
     sn(2.2, 0.3, 'bandpass', 420, 2600, { q: 0.9, attack: 0.04, verb: 0.5, brown: true }); sn(2.0, 0.1, 'highpass', 2000, 6000, { attack: 0.3 });
     sv('sawtooth', 70, 180, 1.8, 0.05, { lp: 500, lp1: 1600, attack: 0.05 }); crackle(10, 1.4, 0.07);
   },
+  // v42 the Dreadnought flying in over you: a low roar that swells as it passes overhead, then rolls away ahead
+  flyover() {
+    sn(3.0, 0.32, 'bandpass', 160, 900, { q: 0.7, attack: 1.1, verb: 0.6, brown: true }); sn(2.6, 0.12, 'highpass', 1400, 4200, { attack: 1.2, verb: 0.4 });
+    sv('sawtooth', 48, 34, 3.0, 0.07, { lp: 260, lp1: 520, attack: 1.0, dirt: true }); sv('sine', 36, 28, 3.2, 0.3, { attack: 1.0 }); crackle(14, 2.4, 0.05);
+  },
   // losing your ship: a big blast, a shrieking wilt down through the range, and a hollow sub hit
   die(x) {
     lastSfx.boomBig = 0;
