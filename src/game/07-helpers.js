@@ -10,13 +10,15 @@ function spawn(e) { if (e.boxes) { const k = ENEMY_S * (e.boss || e.bigPart ? BO
 // a seed's look follows its pattern: fast shots are drawn-out grains, slow ones big pods, the rest round cells
 function seedLook(spd) { return spd >= 150 ? 1 : spd <= 76 ? 2 : 0; }
 // v35: the colour of seed each boss fires (tools/art/fx/bullets.py TINTS); the Warden and the Root keep the pink
+// tintNow: a boss's colour lent to shots fired outside its fight (its preview enemy, a shell bursting)
+let tintNow = '';
 const BOSS_TINT = { gate: 'py', spindle: 'cy', matriarch: 'ac', loom: 'ic', corona: 'sn', choir: 'aq', firstgraft: 'bn', tesseract: 'lv', halberd: 'py', brood: 'cy', helio: 'sn', root: 'cr' };
 const TINT_HALO = { py: '255,190,60', cy: '80,220,255', ac: '170,240,60', ic: '160,190,255', sn: '255,140,50', aq: '70,230,190', bn: '255,225,225', lv: '180,150,255', cr: '255,60,80' };
 function eshot(x, y, a, spd, thorn, r) {
   const look = thorn ? 0 : seedLook(spd);
   spd *= MODE.bspd * heatSpd();
   if (Math.random() < 0.25) parts.push({ x, y, vx: 0, vy: 0, life: 0.12, max: 0.12, size: thorn ? 7 : 5, kind: 'muzzle', color: thorn ? '#ff5d6c' : '#ff9cc8' });
-  eBullets.push({ x, y, vx: Math.cos(a) * spd, vy: Math.sin(a) * spd, r: r || (thorn ? 3.2 : 4), thorn: !!thorn, look, life: 12, grazed: false, scored: false, tint: (!thorn && bossRef && !bossRef.dead && BOSS_TINT[bossRef.type]) || '' });
+  eBullets.push({ x, y, vx: Math.cos(a) * spd, vy: Math.sin(a) * spd, r: r || (thorn ? 3.2 : 4), thorn: !!thorn, look, life: 12, grazed: false, scored: false, tint: (!thorn && (tintNow || (bossRef && !bossRef.dead && BOSS_TINT[bossRef.type]))) || '' });
   if (thorn) sfx.thorn();
 }
 // draw fn() scaled about (x, y)

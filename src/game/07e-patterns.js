@@ -28,7 +28,7 @@ function bulletMove(b, dt) {
   // v35: gy pulls a shot down the screen (units/s^2), so a clot thrown upward arcs over and falls
   if (b.gy) { b.vy = Math.min(b.vy + b.gy * dt, b.maxS || 260); b.ang = Math.atan2(b.vy, b.vx); }
   // v35: a shell given pop (seconds) and onPop bursts where it is when the time runs out
-  if (b.pop && b.age >= b.pop) { b.pop = 0; b.life = 0; if (b.onPop) b.onPop(b); }
+  if (b.pop && b.age >= b.pop) { b.pop = 0; b.life = 0; if (b.onPop) { const was = tintNow; tintNow = b.tint || ''; b.onPop(b); tintNow = was; } }
 }
 // a rod: n shots on one heading at spread-out speeds, so they fly as a line
 function rod(x, y, a, n, s0, s1, thorn, o) { for (let i = 0; i < n; i++) eshotX(x, y, a, s0 + (s1 - s0) * i / Math.max(1, n - 1), o || null, thorn); }

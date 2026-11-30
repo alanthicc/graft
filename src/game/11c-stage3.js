@@ -372,8 +372,8 @@ const TL3 = [
   [72, () => { flare(350, { dir: 1 }); later(1.2, () => flare(520, { dir: -1, quiet: true })); mothLine(3, 140); }],
   [76.5, () => { lancer(90, { mode: 'spokes', n: 4, ty: 120, life: 8 }); mineField(4); later(2.5, () => lancer(270, { mode: 'spokes', n: 3, ty: 170, life: 6 })); }],
   [80.5, () => { weaverPair('spin', 180, { r: 80, av: 0.9 }); moth(70, { ty: 100 }); moth(290, { ty: 100 }); }],
-  [85, () => { mineField(8); flare(440); }],
+  [85, () => { mineField(5); preview('mirror', 110); preview('mirror', 250, { ty: 165 }); }],
   [89, () => { needlerSquad(5); lancer(80, { mode: 'fan' }); lancer(280, { mode: 'fan' }); }],
-  [94, () => { showBanner('WARNING', 'THE STAR IS AWAKE', '#ffb347', 2.8); sfx.alarm(); }],
+  [94, () => { showBanner('WARNING', 'A SUN SHIP IS DESCENDING', '#ffb347', 2.8); sfx.alarm(); }],
   [97, () => startHeliostat()],
 ];
