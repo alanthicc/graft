@@ -12,6 +12,94 @@ function speedLines(rgba) {
   for (const r of RUSH) { const y = (r.y + scroll * r.k) % (H + 60) - 30; pxLine(r.x, y, r.x, y - 10 - 26 * sl * r.k, 0.5); }
   ctx.globalCompositeOperation = 'source-over';
 }
+// Stage 2's opening air war: tiny dogfights all over the world below, and formations of both sides flying
+// across to join them. Everything is in whole game-unit pixels to match the pixel world, kept in the world's
+// own coordinates (y measured down from its horizon) so it falls away with it. Smaller toward the horizon.
+const AW = { fights: [], forms: [], booms: [], last: -1, seed: 1 };
+const AW_DEEP = 330;                                     // how far below the horizon the fights spread
+const AW_F = [[0, -2], [-1, -1], [0, -1], [1, -1], [-2, 0], [-1, 0], [0, 0], [1, 0], [2, 0], [0, 1]];   // our delta
+const AW_H = [[-2, -2], [2, -2], [-1, -1], [0, -1], [1, -1], [-1, 0], [0, 0], [1, 0], [0, 1]];          // hive fork
+function awR() { AW.seed = (AW.seed * 16807) % 2147483647; return AW.seed / 2147483647; }
+function awFight(t0) {
+  const ly = 8 + awR() * AW_DEEP, dep = ly / AW_DEEP;
+  return { x: 8 + awR() * (W - 16), y: ly, dep, rad: (9 + 14 * awR()) * (0.4 + 0.8 * dep), sq: 0.35 + 0.25 * dep,
+    w: (awR() < 0.5 ? -1 : 1) * (1.6 + awR()), ph: awR() * 6.28, t0, kill: t0 + 2 + awR() * 3, n: awR() < 0.3 ? 3 : 2, lag: 0.55 + awR() * 0.35, dead: -1 };
+}
+function awForm(t0, hive) {
+  const fromL = awR() < 0.5, ly = 30 + awR() * (AW_DEEP - 40), dep = ly / AW_DEEP, sp = (18 + 10 * awR()) * (0.5 + 0.6 * dep);
+  const ty = Math.max(10, Math.min(AW_DEEP, ly + (awR() - 0.5) * 120));
+  const dx = W + 40, dy = ty - ly, L = Math.hypot(dx, dy);
+  return { hive, x: fromL ? -20 : W + 20, y: ly, vx: (fromL ? 1 : -1) * sp * dx / L, vy: sp * dy / L, n: 3 + Math.floor(awR() * 3), t0 };
+}
+function awPx(x, y, c, a) { ctx.globalAlpha = a; ctx.fillStyle = c; ctx.fillRect(Math.round(x), Math.round(y), 1, 1); }
+function awShip(x, y, ang, sc, hive) {
+  const body = hive ? '#ff5a6a' : '#d8ecff';
+  if (sc < 0.75) { awPx(x, y, body, 1); return; }
+  const k = sc - 0.35, c = Math.cos(ang), s = Math.sin(ang);
+  ctx.globalAlpha = 1; ctx.fillStyle = body;
+  for (const p of hive ? AW_H : AW_F) ctx.fillRect(Math.round(x + (p[0] * c - p[1] * s) * k), Math.round(y + (p[0] * s + p[1] * c) * k), 1, 1);
+  awPx(x, y, hive ? '#6e1424' : '#4aa8ff', 1);
+}
+function awAt(f, tt, k) { const a = f.ph + f.w * (tt - f.t0) - k * f.lag; return [f.x + Math.cos(a) * f.rad, f.y + Math.sin(a) * f.rad * f.sq, a]; }
+function drawAirWar(top) {
+  const tt = bgT;
+  if (AW.last < 0 || tt < AW.last) {                     // a new stage: fill the sky at once, mid-fight
+    AW.seed = 7; AW.booms.length = 0;
+    AW.fights = []; for (let i = 0; i < 18; i++) AW.fights.push(awFight(tt - awR() * 3));
+    AW.forms = []; for (let i = 0; i < 4; i++) { const f = awForm(tt, i % 2 === 1); f.x += f.vx * (2 + awR() * 6); AW.forms.push(f); }
+  }
+  AW.last = tt;
+  for (let fi = 0; fi < AW.fights.length; fi++) {
+    let f = AW.fights[fi];
+    if (f.dead < 0 && tt >= f.kill) { const p = awAt(f, tt, 0); f.dead = tt; AW.booms.push({ x: p[0], y: p[1], t: tt, s: 0.6 + 0.9 * f.dep }); }
+    if (f.dead >= 0 && tt - f.dead > 1.2) f = AW.fights[fi] = awFight(tt);
+    const sc = 0.6 + f.dep, fy = top;
+    for (let k = 0; k < f.n; k++) {
+      if (f.dead >= 0 && k === 0) continue;
+      const p = awAt(f, tt, k), x = p[0], y = p[1] + fy;
+      if (y >= H + 2) continue;
+      for (let j = 1; j < 12; j++) { const q = awAt(f, tt - j * 0.035, k); awPx(q[0], q[1] + fy, '#c8d4ea', 0.6 * (1 - j / 12) * (0.6 + 0.4 * f.dep)); }
+      const vx = -Math.sin(p[2]) * f.w, vy = Math.cos(p[2]) * f.w * f.sq;
+      awShip(x, y, Math.atan2(vy, vx) + Math.PI / 2, sc, k === 0);
+      if (k > 0 && f.dead < 0 && (tt * 3 + k * 0.4 + f.ph) % 1 < 0.35) {
+        const q = awAt(f, tt, k - 1);
+        for (const u0 of [0.3, 0.55, 0.8]) { const u = (u0 + tt * 4) % 1; awPx(x + (q[0] - x) * u, y + (q[1] + fy - y) * u, '#ffe27a', 0.9); }
+      }
+      if (k === 0 && f.dead < 0 && (tt * 1.7 + f.ph) % 1 < 0.12) awPx(x + vx / Math.abs(f.w) * 2, y + vy / Math.abs(f.w) * 2, '#ff7080', 1);
+    }
+  }
+  // formations: Vs of four or five crossing to another part of the fight, ours and the hive's
+  for (let fi = 0; fi < AW.forms.length; fi++) {
+    let F = AW.forms[fi];
+    const dt = tt - F.t0, cx = F.x + F.vx * dt, cy = F.y + F.vy * dt;
+    if (cx < -40 || cx > W + 40) { F = AW.forms[fi] = awForm(tt, !F.hive); continue; }
+    const dep = Math.max(0, Math.min(1, cy / AW_DEEP)), sc = 0.6 + dep, sp = Math.hypot(F.vx, F.vy);
+    const ux = F.vx / sp, uy = F.vy / sp, ang = Math.atan2(uy, ux) + Math.PI / 2, gap = 3 + 3 * dep;
+    for (let i = 0; i < F.n; i++) {
+      const row = Math.ceil(i / 2), side = i === 0 ? 0 : (i % 2 ? -1 : 1);
+      const x = cx - ux * row * gap + uy * side * row * gap, y = cy - uy * row * gap - ux * side * row * gap + top;
+      if (y >= H + 2) continue;
+      for (let j = 1; j < 9; j++) awPx(x - ux * j * 1.2 * sc, y - uy * j * 1.2 * sc, '#c8d4ea', 0.45 * (1 - j / 9));
+      awShip(x, y, ang, sc, F.hive);
+    }
+  }
+  // the losers: a white flash, a fireball and a ring, then smoke and burning bits falling
+  for (let i = AW.booms.length - 1; i >= 0; i--) {
+    const b = AW.booms[i], bt = tt - b.t, x = b.x, y = b.y + top, s = b.s;
+    if (bt > 1.6) { AW.booms.splice(i, 1); continue; }
+    if (bt < 0.1) { ctx.globalAlpha = 1; ctx.fillStyle = '#ffffff'; ctx.fillRect(Math.round(x) - 1, Math.round(y), 3, 1); ctx.fillRect(Math.round(x), Math.round(y) - 1, 1, 3); }
+    else if (bt < 0.5) {
+      const core = Math.max(0, 2.2 * s * (1 - bt * 2)), rr = (1.5 + bt * 10) * s;
+      for (let dx = -3; dx <= 3; dx++) for (let dy = -3; dy <= 3; dy++) { const d2 = dx * dx + dy * dy; if (d2 <= core * core) awPx(x + dx, y + dy, d2 < core * core * 0.3 ? '#ffd070' : '#ff7a30', 1); }
+      for (let k = 0; k < 14; k++) { const a = k / 14 * 6.283; awPx(x + Math.cos(a) * rr, y + Math.sin(a) * rr * 0.8, bt < 0.3 ? '#ffb040' : '#c0502a', 1 - (bt - 0.1) / 0.4 * 0.6); }
+    }
+    if (bt > 0.15) {
+      for (let k = 0; k < 5; k++) awPx(x + (hash(b.t * 31 + k) - 0.5) * 6 * s, y + (hash(b.t * 17 + k) - 0.5) * 4 * s + bt * 2.5, '#5a5866', Math.max(0, 0.7 - (bt - 0.15) * 0.5));
+      for (let k = 0; k < 3; k++) awPx(x + (hash(b.t * 7 + k * 13) - 0.5) * 2 * bt * 6, y + bt * bt * 10 * s, '#ff8040', Math.max(0, 1 - bt * 0.8));
+    }
+  }
+  ctx.globalAlpha = 1;
+}
 // Stage 2: high orbit
 function drawOrbit() {
   ctx.fillStyle = '#04050c'; ctx.fillRect(-20, -20, W + 40, H + 40);
@@ -28,19 +116,26 @@ function drawOrbit() {
   // the hive's nest, far ahead and slowly growing, lit by the planet
   const nestK = clamp(bgT / 95, 0, 1);
   drawHive(250, 120 + 10 * Math.sin(t * 0.2), 0.5 + 0.5 * nestK, 0.15 + 0.35 * nestK);
-  // the world falling away below
-  if (artOk('planet') && bgT < 14) {
-    // the whole world fills the bottom of the screen at first, then drops away as you climb
+  // the world falling away below: the pixel world (tools/art/fx/orbit_world.py) drifts down slowly for about
+  // 14 seconds, with the air war still going on over its surface
+  if (artOk('planet_px') && bgT < 16) {
+    const y = Math.round(230 + 6 * bgT + 1.6 * bgT * bgT);
+    if (y + 50 < H) {
+      ctx.drawImage(SPR.planet_px.im, -20, y, 400, 560);
+      // flashes of the war on the ground
+      for (let i = 0; i < 5; i++) {
+        const ph = (t * 0.7 + i * 0.37) % 1; if (ph > 0.15) continue;
+        const k = Math.floor(t * 0.7 + i * 0.37), fx = Math.round(hash(k * 7 + i) * W), fy = Math.round(y + 80 + hash(i * 3 + k) * 360);
+        if (fy >= H) continue;
+        ctx.globalAlpha = 1 - ph / 0.15; ctx.fillStyle = '#ffb060'; ctx.fillRect(fx, fy, 1, 1);
+        ctx.globalAlpha *= 0.5; ctx.fillRect(fx - 1, fy, 3, 1); ctx.fillRect(fx, fy - 1, 1, 3);
+      }
+      ctx.globalAlpha = 1;
+      drawAirWar(y + 56);
+    }
+  } else if (artOk('planet') && bgT < 14) {
     const y = 230 + 18 * bgT + 9 * bgT * bgT;
     if (y < H + 10) ctx.drawImage(SPR.planet.im, -20, Math.round(y * PXS) / PXS, W + 40, (W + 40) * 500 / 360);
-    // flashes of the war on the surface
-    ctx.globalCompositeOperation = 'lighter';
-    for (let i = 0; i < 4; i++) {
-      const ph = (t * 0.7 + i * 0.37) % 1; if (ph > 0.18) continue;
-      const fx = hash(Math.floor(t * 0.7 + i * 0.37) * 7 + i) * W, fy = y + 100 + hash(i * 3 + Math.floor(t * 0.7)) * 300;
-      if (fy < H) { ctx.globalAlpha = 1 - ph / 0.18; pxGlow(fx, fy, 6, 'rgba(255,170,90,0.8)'); }
-    }
-    ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
   }
   if (skyMood > 0.02) { ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = 'rgba(60,0,30,' + (0.3 * skyMood).toFixed(3) + ')'; ctx.fillRect(-20, -20, W + 40, H + 40); ctx.globalCompositeOperation = 'source-over'; }
   // the last of the air: the sky's blue thins to black over the first seconds
