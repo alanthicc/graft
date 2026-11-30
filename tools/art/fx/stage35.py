@@ -708,6 +708,8 @@ def jobs(E, B):
     ALL.update(BL.ALL)
     import heliostat as HS
     ALL.update(HS.ALL)
+    import root as RT
+    ALL.update(RT.ALL)
     for k, fn in ALL.items():
         if k == 'fg_ship': continue
         px, py = PIV.get(k, (0.0, 0.0))
