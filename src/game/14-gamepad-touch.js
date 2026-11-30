@@ -25,6 +25,8 @@ const IMPACT = {
   kill:   { stop: 0.016, shake: 0.17, flash: 0,    rs: 0.26, rw: 0.45, ms: 100 },
   big:    { stop: 0.07, shake: 0.55, flash: 0.08, rs: 0.7,  rw: 0.8,  ms: 320 },
   blast:  { stop: 0.04, shake: 0.65,  flash: 0.1,  rs: 0.85, rw: 0.7,  ms: 360 },
+  part:   { stop: 0.09, shake: 0.5,  flash: 0.06, rs: 0.6,  rw: 0.7,  ms: 260 },   // v37: a boss part breaks
+  phase:  { stop: 0.16, shake: 0.8,  flash: 0.18, rs: 0.8,  rw: 0.8,  ms: 500 },   // v37: a boss changes phase
   boss:   { stop: 0.32, shake: 1.35, flash: 0.5,  rs: 1,    rw: 1,    ms: 1600 },
   player: { stop: 0.2,  shake: 1.05,  flash: 0.35, rs: 1,    rw: 0.9,  ms: 800 },
   crack:  { stop: 0,    shake: 0.1,  flash: 0,    rs: 0.35, rw: 0.2,  ms: 110 },

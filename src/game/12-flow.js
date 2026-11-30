@@ -19,6 +19,7 @@ function startGame() {
   beginStage(practice ? startStage : 1);
   state = 'play'; skyMood = 0; btnPause.textContent = 'PAUSE'; talk = null; lesson = null; ending = null;
   if (practice && practice.kind === 'boss') { skipToGuardian(); stageEntry(); }
+  else if (practice && practice.kind === 'mid') { skipToMid(); stageEntry(); }
   else if (stageN === 1) startLaunch(); else stageEntry();
   markReached(stageN); storyTalk('s' + stageN); startLesson();
 }
@@ -38,7 +39,7 @@ function gradeStage() {
   s.g = g; s.pts = [Math.min(35, Math.round(g / 8)), Math.min(30, s.chain * 3), Math.max(0, 35 - s.lost * 12)];
   const tot = s.pts[0] + s.pts[1] + s.pts[2]; s.total = tot;
   s.grade = tot >= 90 ? 'S' : tot >= 75 ? 'A' : tot >= 60 ? 'B' : tot >= 40 ? 'C' : 'D';
-  if (!attract) try { const k = 'graft.grade.' + MODE.key + '.' + stageN, old = store(k), order = 'DCBAS'; if (!old || order.indexOf(s.grade) > order.indexOf(old)) store(k, s.grade); } catch (e) {}
+  if (!attract && !(practice && practice.kind === 'mid')) try { const k = 'graft.grade.' + MODE.key + '.' + stageN, old = store(k), order = 'DCBAS'; if (!old || order.indexOf(s.grade) > order.indexOf(old)) store(k, s.grade); } catch (e) {}
 }
 function stageClear() {
   victory = null;

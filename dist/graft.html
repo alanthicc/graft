@@ -2715,7 +2715,7 @@ function corridor(n, o) {
 function damage(e, d, mult) {
   if (e.invuln || e.dead || cineLocked(e)) return false;
   e.hp -= d; e.flashT = 0.07;
-  if (e.hp <= 0) { if (e.onZero && e.onZero(e)) return true; kill(e, mult || 1); }
+  if (e.hp <= 0) { if (e.onZero && e.onZero(e)) { impact('phase'); return true; } kill(e, mult || 1); }
   else { sfx.hit(e.x); checkRage(e); }
   return true;
 }
@@ -2759,6 +2759,8 @@ function kill(e, mult) {
   dropBuds(e);
   if (e.big && !e.boss) impact('big');
   if (e.boss) impact('blast', 1.2);
+  // v37: a boss part worth breaking (not the Choir's little singers) stops the game for a beat too
+  if (!e.boss && !e.big && e.part && e.maxhp >= 30) impact('part');
   if (e.onDeath) e.onDeath(e);
 }
 
@@ -6059,6 +6061,7 @@ function startGame() {
   beginStage(practice ? startStage : 1);
   state = 'play'; skyMood = 0; btnPause.textContent = 'PAUSE'; talk = null; lesson = null; ending = null;
   if (practice && practice.kind === 'boss') { skipToGuardian(); stageEntry(); }
+  else if (practice && practice.kind === 'mid') { skipToMid(); stageEntry(); }
   else if (stageN === 1) startLaunch(); else stageEntry();
   markReached(stageN); storyTalk('s' + stageN); startLesson();
 }
@@ -6078,7 +6081,7 @@ function gradeStage() {
   s.g = g; s.pts = [Math.min(35, Math.round(g / 8)), Math.min(30, s.chain * 3), Math.max(0, 35 - s.lost * 12)];
   const tot = s.pts[0] + s.pts[1] + s.pts[2]; s.total = tot;
   s.grade = tot >= 90 ? 'S' : tot >= 75 ? 'A' : tot >= 60 ? 'B' : tot >= 40 ? 'C' : 'D';
-  if (!attract) try { const k = 'graft.grade.' + MODE.key + '.' + stageN, old = store(k), order = 'DCBAS'; if (!old || order.indexOf(s.grade) > order.indexOf(old)) store(k, s.grade); } catch (e) {}
+  if (!attract && !(practice && practice.kind === 'mid')) try { const k = 'graft.grade.' + MODE.key + '.' + stageN, old = store(k), order = 'DCBAS'; if (!old || order.indexOf(s.grade) > order.indexOf(old)) store(k, s.grade); } catch (e) {}
 }
 function stageClear() {
   victory = null;
@@ -6455,16 +6458,25 @@ function reachedStage() {
 function markReached(n) { if (!practice && n > reachedStage()) store('graft.reach', String(n)); }
 function stagePicks() {
   const l = [{ st: 1, kind: 'run' }], r = reachedStage();
-  for (let s = 1; s <= r; s++) { l.push({ st: s, kind: 'stage' }); l.push({ st: s, kind: 'boss' }); }
+  for (let s = 1; s <= r; s++) { l.push({ st: s, kind: 'stage' }); l.push({ st: s, kind: 'mid' }); l.push({ st: s, kind: 'boss' }); }
   return l;
 }
 function stagePickLabel() {
   if (startKind === 'run') return 'FULL RUN  ·  STAGE 1';
-  return (startKind === 'boss' ? 'GUARDIAN ' : 'PRACTICE ') + startStage + '  ·  ' + STAGE_NAMES[startStage];
+  return (startKind === 'boss' ? 'GUARDIAN ' : startKind === 'mid' ? 'SENTINEL ' : 'PRACTICE ') + startStage + '  ·  ' + STAGE_NAMES[startStage];
+}
+// v37: sentinel practice: the stage's mid-boss alone. Once it has come and gone (killed or withdrawn), the results
+// come up and the run ends there.
+const MID_STARTS = ['startMidboss', 'startBroodline', 'startLoom', 'startChoir', 'startTesseract'];
+function skipToMid() { skipToGuardian(MID_STARTS); }
+function practiceMidTick(dt) {
+  const b = bossRef, mid = b && MIDBOSS_TYPES.has(b.type);
+  if (mid) practice.met = true;
+  if (practice.met && !mid && !holdTimeline && !practice.done) { practice.done = true; later(1.6, () => { if (state === 'play') stageClear(); }); }
 }
 // jump a stage's timeline to just before its guardian arrives
-function skipToGuardian() {
-  const names = ['startBoss', 'startMatriarch', 'startCorona', 'startHeliostat', 'startFirstGraft', 'startRoot'];
+function skipToGuardian(list) {
+  const names = list || ['startBoss', 'startMatriarch', 'startCorona', 'startHeliostat', 'startFirstGraft', 'startRoot'];
   for (let i = 0; i < TIMELINE.length; i++) {
     const src = String(TIMELINE[i][1]);
     if (names.some(n => src.includes(n + '('))) { evIdx = i; stageT = Math.max(0, TIMELINE[i][0] - 2.5); bgT = stageT; return; }
@@ -6775,6 +6787,8 @@ const IMPACT = {
   kill:   { stop: 0.016, shake: 0.17, flash: 0,    rs: 0.26, rw: 0.45, ms: 100 },
   big:    { stop: 0.07, shake: 0.55, flash: 0.08, rs: 0.7,  rw: 0.8,  ms: 320 },
   blast:  { stop: 0.04, shake: 0.65,  flash: 0.1,  rs: 0.85, rw: 0.7,  ms: 360 },
+  part:   { stop: 0.09, shake: 0.5,  flash: 0.06, rs: 0.6,  rw: 0.7,  ms: 260 },   // v37: a boss part breaks
+  phase:  { stop: 0.16, shake: 0.8,  flash: 0.18, rs: 0.8,  rw: 0.8,  ms: 500 },   // v37: a boss changes phase
   boss:   { stop: 0.32, shake: 1.35, flash: 0.5,  rs: 1,    rw: 1,    ms: 1600 },
   player: { stop: 0.2,  shake: 1.05,  flash: 0.35, rs: 1,    rw: 0.9,  ms: 800 },
   crack:  { stop: 0,    shake: 0.1,  flash: 0,    rs: 0.35, rw: 0.2,  ms: 110 },
@@ -6905,6 +6919,7 @@ function update(dt) {
   for (let i = delayed.length - 1; i >= 0; i--) { delayed[i].t -= dt; if (delayed[i].t <= 0) { const fn = delayed[i].fn; delayed.splice(i, 1); fn(); } }
   if (state === 'play' || state === 'clear') bgT += dt;
   if (state === 'play') escortTick(dt);   // v36: a light stream of fodder during the mid-bosses
+  if (state === 'play' && practice && practice.kind === 'mid') practiceMidTick(dt);
   if (state === 'play' && !holdTimeline) { stageT += dt; while (evIdx < TIMELINE.length && TIMELINE[evIdx][0] <= stageT) TIMELINE[evIdx++][1](); }
   if (relHeld) { relHeldT += dt; if (!relDone && relHeldT >= 0.4) { relDone = true; release(true); } }
   updatePlayer(dt); updateOgReady(dt); updateLesson(dt);
@@ -9864,7 +9879,7 @@ function drawTitle() {
   plate(76, 516, 208, 24, { c: 4 });
   diamond(90, 528, 2.5, UI.red); diamond(270, 528, 2.5, UI.red);
   const gr = startKind !== 'run' && store('graft.grade.' + MODE.key + '.' + startStage);
-  txt(stagePickLabel(), W / 2, 531, startKind === 'run' ? 10 : 9, startKind === 'run' ? UI.txt : startKind === 'boss' ? UI.amber : '#ff9cc8', 'center', FD, 600);
+  txt(stagePickLabel(), W / 2, 531, startKind === 'run' ? 10 : 9, startKind === 'run' ? UI.txt : startKind === 'boss' ? UI.amber : startKind === 'mid' ? '#9fd8ff' : '#ff9cc8', 'center', FD, 600);
   if (gr) txt(gr, 278, 531, 9, GRADE_COL[gr] || UI.soft, 'right', FD, 600);
   ctx.globalAlpha = 0.55 + 0.45 * pl; txt(prompt2('TO LAUNCH'), W / 2, 560, 13, UI.amber, 'center', FD, 600); ctx.globalAlpha = 1;
   const top = topList()[0];

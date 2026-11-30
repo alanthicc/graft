@@ -2,7 +2,7 @@
 function damage(e, d, mult) {
   if (e.invuln || e.dead || cineLocked(e)) return false;
   e.hp -= d; e.flashT = 0.07;
-  if (e.hp <= 0) { if (e.onZero && e.onZero(e)) return true; kill(e, mult || 1); }
+  if (e.hp <= 0) { if (e.onZero && e.onZero(e)) { impact('phase'); return true; } kill(e, mult || 1); }
   else { sfx.hit(e.x); checkRage(e); }
   return true;
 }
@@ -46,6 +46,8 @@ function kill(e, mult) {
   dropBuds(e);
   if (e.big && !e.boss) impact('big');
   if (e.boss) impact('blast', 1.2);
+  // v37: a boss part worth breaking (not the Choir's little singers) stops the game for a beat too
+  if (!e.boss && !e.big && e.part && e.maxhp >= 30) impact('part');
   if (e.onDeath) e.onDeath(e);
 }
 

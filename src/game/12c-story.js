@@ -92,16 +92,25 @@ function reachedStage() {
 function markReached(n) { if (!practice && n > reachedStage()) store('graft.reach', String(n)); }
 function stagePicks() {
   const l = [{ st: 1, kind: 'run' }], r = reachedStage();
-  for (let s = 1; s <= r; s++) { l.push({ st: s, kind: 'stage' }); l.push({ st: s, kind: 'boss' }); }
+  for (let s = 1; s <= r; s++) { l.push({ st: s, kind: 'stage' }); l.push({ st: s, kind: 'mid' }); l.push({ st: s, kind: 'boss' }); }
   return l;
 }
 function stagePickLabel() {
   if (startKind === 'run') return 'FULL RUN  ·  STAGE 1';
-  return (startKind === 'boss' ? 'GUARDIAN ' : 'PRACTICE ') + startStage + '  ·  ' + STAGE_NAMES[startStage];
+  return (startKind === 'boss' ? 'GUARDIAN ' : startKind === 'mid' ? 'SENTINEL ' : 'PRACTICE ') + startStage + '  ·  ' + STAGE_NAMES[startStage];
+}
+// v37: sentinel practice: the stage's mid-boss alone. Once it has come and gone (killed or withdrawn), the results
+// come up and the run ends there.
+const MID_STARTS = ['startMidboss', 'startBroodline', 'startLoom', 'startChoir', 'startTesseract'];
+function skipToMid() { skipToGuardian(MID_STARTS); }
+function practiceMidTick(dt) {
+  const b = bossRef, mid = b && MIDBOSS_TYPES.has(b.type);
+  if (mid) practice.met = true;
+  if (practice.met && !mid && !holdTimeline && !practice.done) { practice.done = true; later(1.6, () => { if (state === 'play') stageClear(); }); }
 }
 // jump a stage's timeline to just before its guardian arrives
-function skipToGuardian() {
-  const names = ['startBoss', 'startMatriarch', 'startCorona', 'startHeliostat', 'startFirstGraft', 'startRoot'];
+function skipToGuardian(list) {
+  const names = list || ['startBoss', 'startMatriarch', 'startCorona', 'startHeliostat', 'startFirstGraft', 'startRoot'];
   for (let i = 0; i < TIMELINE.length; i++) {
     const src = String(TIMELINE[i][1]);
     if (names.some(n => src.includes(n + '('))) { evIdx = i; stageT = Math.max(0, TIMELINE[i][0] - 2.5); bgT = stageT; return; }

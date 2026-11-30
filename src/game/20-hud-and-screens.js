@@ -135,7 +135,7 @@ function drawTitle() {
   plate(76, 516, 208, 24, { c: 4 });
   diamond(90, 528, 2.5, UI.red); diamond(270, 528, 2.5, UI.red);
   const gr = startKind !== 'run' && store('graft.grade.' + MODE.key + '.' + startStage);
-  txt(stagePickLabel(), W / 2, 531, startKind === 'run' ? 10 : 9, startKind === 'run' ? UI.txt : startKind === 'boss' ? UI.amber : '#ff9cc8', 'center', FD, 600);
+  txt(stagePickLabel(), W / 2, 531, startKind === 'run' ? 10 : 9, startKind === 'run' ? UI.txt : startKind === 'boss' ? UI.amber : startKind === 'mid' ? '#9fd8ff' : '#ff9cc8', 'center', FD, 600);
   if (gr) txt(gr, 278, 531, 9, GRADE_COL[gr] || UI.soft, 'right', FD, 600);
   ctx.globalAlpha = 0.55 + 0.45 * pl; txt(prompt2('TO LAUNCH'), W / 2, 560, 13, UI.amber, 'center', FD, 600); ctx.globalAlpha = 1;
   const top = topList()[0];
