@@ -25,6 +25,6 @@ function shellBloom() {
   flash = Math.max(flash, 0.1); shake = Math.max(shake, 0.15);
   spark(player.x, player.y, 26, '#ffd79a', 230); spark(player.x, player.y, 12, '#ff9a90', 160);
   popup(player.x, player.y - 46, 'BLOOM +' + n, '#ffd79a');
-  sfx.bloom(player.x);
+  sfx.shellBloom(player.x);
   if (graftCount() === 36) fullGraftEvent();
 }

@@ -20,6 +20,8 @@ To play an intro once and loop the rest, add music/loops.json with times in seco
 
     { "stage1": { "loopStart": 8.0, "loopEnd": 184.5 } }
 
+To skip into a long intro, add "from" (where it starts, before loopStart) and "fadeIn" (seconds, default 1.5).
+
 `node tools/build.mjs` copies the songs to dist/music/, which must sit next to dist/graft.html.
 Opening graft.html straight from disk can't load them, so it plays the coded music.
 

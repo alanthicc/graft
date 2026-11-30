@@ -155,7 +155,7 @@ const sfx = {
   },
   // v35 Bloom: the lock thunk an octave up, a low swell rising a fifth under a soft breath, and a bright
   // three-note chord that rings into the room
-  bloom(x) {
+  shellBloom(x) {
     if (!gate('bloom', 250)) return;
     const p = panX(x);
     bank('bioLock', 0.5, { pan: p, rate: 1.25, vary: 0, verb: 0.35 });

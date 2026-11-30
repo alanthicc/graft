@@ -14,7 +14,9 @@ const STAGE_BOSS_SONG = [null, 'bwarden', 'bmatriarch', 'bcorona', 'bfirst', 'br
 const rec = { bufs: {}, loading: {}, failed: {}, src: null, gain: null, slot: null, used: [], pinned: {}, note: '', noteT: 0, pos: {}, t0: 0 };
 function recSlot(song) {
   const s = SONG_SLOTS[song];
-  return s && (rec.pinned[s] || typeof SONG_FILES !== 'undefined' && SONG_FILES[s] && !rec.failed[s]) ? s : null;
+  const ok = s && (rec.pinned[s] || typeof SONG_FILES !== 'undefined' && SONG_FILES[s] && !rec.failed[s]);
+  // a boss without its own song plays boss.mp3, if there is one
+  return ok ? s : s && /^boss\d$/.test(s) ? recSlot('boss') : null;
 }
 // where a song really starts and ends: the loop points from music/loops.json, or the first and last sound above a hush
 function recBounds(b, info, own) {
@@ -27,7 +29,9 @@ function recBounds(b, info, own) {
   // songs come mastered far quieter than the band at musicGain, so lift each one to the band's level by its loudness
   let sq = 0, n = 0; for (let i = i0; i < i1; i += 64) { sq += d[i] * d[i]; n++; }
   const rms = Math.sqrt(sq / Math.max(1, n)), lvl = own ? SONG_LIFT : Math.max(0.5, Math.min(10, SONG_RMS / Math.max(1e-4, rms)));
-  return { start: Math.min(start, ls), loopStart: ls, loopEnd: le > ls + 0.5 ? le : end, lvl };
+  // "from" in loops.json skips into a long intro: the song starts there and fades in over "fadeIn" seconds
+  const from = info.from != null && +info.from < ls ? +info.from : Math.min(start, ls);
+  return { start: from, loopStart: ls, loopEnd: le > ls + 0.5 ? le : end, lvl, fadeIn: info.from != null ? +(info.fadeIn ?? 1.5) : 0 };
 }
 function recLoad(slot) {
   if (!slot || rec.bufs[slot] || rec.loading[slot] || rec.failed[slot] || typeof fetch !== 'function' || !actx) return;
@@ -65,7 +69,7 @@ function recPlay(slot) {
   const s = actx.createBufferSource(), g = actx.createGain(), at = actx.currentTime + 0.05;
   const from = rec.pos[slot] != null ? rec.pos[slot] : r.start; delete rec.pos[slot];
   s.buffer = r.buf; s.loop = true; s.loopStart = r.loopStart; s.loopEnd = r.loopEnd;
-  g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(r.lvl, at + (from > r.start + 0.5 ? 0.8 : 0.08));
+  g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(r.lvl, at + (from > r.start + 0.5 ? 0.8 : Math.max(0.08, r.fadeIn || 0)));
   s.connect(g); g.connect(recBus()); s.start(at, from);
   rec.t0 = at - (from - r.start);
   rec.src = s; rec.gain = g; rec.slot = slot; rec.lvl = r.lvl; rec.hush = false; recKeep(slot);
