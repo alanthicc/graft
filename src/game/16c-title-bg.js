@@ -13,9 +13,10 @@ function tbgInit() {
     for (let i = 0; i < len; i++) {
       const toC = Math.atan2(TBG_CY - py, TBG_CX - px);
       let d = toC - a; d = Math.atan2(Math.sin(d), Math.cos(d));
-      a += d * 0.12 + (rnd() - 0.5) * 0.7;
+      const dc = Math.hypot(px - TBG_CX, py - TBG_CY), near = Math.max(0, 1 - dc / 130);   // steer harder and wander less near the ship
+      a += d * (0.12 + 0.55 * near) + (rnd() - 0.5) * 0.7 * (1 - near * 0.8);
       px += Math.cos(a) * 9; py += Math.sin(a) * 9; pts.push([px, py]);
-      if (Math.hypot(px - TBG_CX, py - TBG_CY) < 64) break;
+      if (Math.hypot(px - TBG_CX, py - TBG_CY) < (depth ? 30 : 8)) break;   // the main roots meet right behind the ship
       if (depth < 2 && i > 3 && rnd() < 0.13) grow(px, py, a + (rnd() < 0.5 ? -1 : 1) * (0.6 + rnd() * 0.5), (len - i) * 0.55 | 0, w * 0.6, depth + 1);
     }
     tbgRoots.push({ pts, w, depth, ph: rnd() * 10, sp: 0.16 + rnd() * 0.1, knots: pts.filter((_, i) => i > 2 && i < pts.length - 2 && rnd() < (depth ? 0.02 : 0.045)) });
@@ -24,7 +25,7 @@ function tbgInit() {
     const u = i / 10 + rnd() * 0.05, per = 2 * (W + H), q = u * per;
     let x, y;
     if (q < W) { x = q; y = -8; } else if (q < W + H) { x = W + 8; y = q - W; } else if (q < 2 * W + H) { x = 2 * W + H - q; y = H + 8; } else { x = -8; y = per - q; }
-    grow(x, y, Math.atan2(TBG_CY - y, TBG_CX - x), 60, 7 + rnd() * 3, 0);
+    grow(x, y, Math.atan2(TBG_CY - y, TBG_CX - x), 80, 7 + rnd() * 3, 0);
   }
   tbgSeeds = []; for (let i = 0; i < 18; i++) tbgSeeds.push({ a: rnd() * TAU, r: 80 + rnd() * 330, sp: 0.1 + rnd() * 0.12, ph: rnd() * 6 });
   tbgPlates = []; for (let i = 0; i < 9; i++) tbgPlates.push({ x: rnd() * W, y: rnd() * H, vx: (rnd() - 0.5) * 6, vy: 3 + rnd() * 5, rot: rnd() * TAU, vr: (rnd() - 0.5) * 0.5, p: (rnd() * 36) | 0, k: 0.8 + rnd() * 0.8 });
@@ -51,7 +52,7 @@ function drawTitleBg() {
   for (let r = 170 + 12 * b; r > 30; r -= 20) { ctx.globalAlpha = 0.055 + 0.04 * b; pxDisc(TBG_CX, TBG_CY, r); }
   ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
   // the roots: a dark sheath and a red core, both thinning toward the heart, flesh knots along them
-  const wAt = (r, i) => r.w * (0.4 + 0.6 * (1 - i / r.pts.length));
+  const wAt = (r, i) => { const P = r.pts[Math.min(i, r.pts.length - 1)], dc = Math.hypot(P[0] - TBG_CX, P[1] - TBG_CY); return r.w * (0.4 + 0.6 * (1 - i / r.pts.length)) * (0.55 + 0.45 * Math.min(1, dc / 70)); };
   for (const r of tbgRoots) {
     const P = r.pts;
     ctx.fillStyle = '#1c040a'; for (let i = 1; i < P.length; i++) pxLine(P[i - 1][0], P[i - 1][1], P[i][0], P[i][1], wAt(r, i) + 1.5);
@@ -59,6 +60,13 @@ function drawTitleBg() {
     ctx.fillStyle = '#801a2a'; for (let i = 1; i < P.length; i++) pxLine(P[i - 1][0] - 0.5, P[i - 1][1] - 0.5, P[i][0] - 0.5, P[i][1] - 0.5, Math.max(0.5, wAt(r, i) * 0.2));
     for (const [x, y] of r.knots) { const w = r.w * 0.7; ctx.fillStyle = '#24060f'; pxDisc(x, y, w + 2 + b * 0.5); ctx.fillStyle = '#801a2a'; pxDisc(x, y, w + 0.8 + b * 0.5); ctx.fillStyle = '#b62f40'; pxDisc(x - w * 0.3, y - w * 0.3, w * 0.55); ctx.fillStyle = '#ffc0c4'; pxDisc(x - w * 0.45, y - w * 0.45, 0.6); }
   }
+  // where they meet: a knot of flesh behind the ship that swells on each beat, its edge showing between the plates
+  { const R = 26 + 3 * b;
+    ctx.fillStyle = '#1c040a'; pxDisc(TBG_CX, TBG_CY, R + 2);
+    ctx.fillStyle = '#4e0d1c'; pxDisc(TBG_CX, TBG_CY, R);
+    ctx.fillStyle = '#801a2a'; pxDisc(TBG_CX - 4, TBG_CY - 5, R * 0.62);
+    ctx.fillStyle = '#b62f40'; pxDisc(TBG_CX - 7, TBG_CY - 9, R * 0.3);
+    ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = 'rgba(255,60,90,' + (0.12 + 0.2 * b).toFixed(2) + ')'; pxDisc(TBG_CX, TBG_CY, R + 6); ctx.globalCompositeOperation = 'source-over'; }
   // sap: one bright pulse at a time running inward along each main root toward the heart
   ctx.globalCompositeOperation = 'lighter';
   for (const r of tbgRoots) {
