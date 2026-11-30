@@ -42,7 +42,7 @@ function update(dt) {
   hitEnemies();
   updateEnemyBullets(dt);
   updateParts(dt);
-  updateBuds(dt); updateHazards(dt); updateCine(dt); updateFlesh(dt);
+  updateBuds(dt); updateHazards(dt); updateCine(dt); updateFlesh(dt); updateSteal(dt); updateStealSeeds(dt);
   enemies = enemies.filter(e => !e.dead && !e.gone);
   if (state === 'play' && lives <= 0 && !player.alive && player.respawn <= 0) gameOver();
 }
@@ -180,7 +180,7 @@ function hitEnemies() {
   }
   const p = player;
   if (p.alive && p.inv <= 0 && p.enter <= 0 && state === 'play') {
-    for (const e of enemies) if (!e.dead && hitsBox(e, p.x, p.y, 2)) { playerHit(); break; }
+    for (const e of enemies) if (!e.dead && !e.noTouch && hitsBox(e, p.x, p.y, 2)) { playerHit(); break; }
   }
 }
 function playerHit() {

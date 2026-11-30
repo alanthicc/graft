@@ -1,7 +1,7 @@
 // ---------- damage ----------
 function damage(e, d, mult) {
   if (e.invuln || e.dead || cineLocked(e)) return false;
-  e.hp -= d; e.flashT = 0.07;
+  d *= stealArmour(e); e.hp -= d; e.flashT = 0.07;
   if (e.hp <= 0) { if (e.onZero && e.onZero(e)) { impact('phase'); return true; } kill(e, mult || 1); }
   else { sfx.hit(e.x); checkRage(e); }
   return true;
