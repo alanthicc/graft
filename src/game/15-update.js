@@ -42,7 +42,7 @@ function update(dt) {
   hitEnemies();
   updateEnemyBullets(dt);
   updateParts(dt);
-  updateBuds(dt); updateHazards(dt); updateCine(dt); updateFlesh(dt); updateSteal(dt); updateStealSeeds(dt); updateMut(dt); updateRival(dt); updateBloom(dt); updateReact(dt);
+  updateBuds(dt); updateHazards(dt); updateCine(dt); updateFlesh(dt); updateSteal(dt); updateStealSeeds(dt); updateMut(dt); updateRival(dt); updateBloom(dt); updateReact(dt); updateBuzz(dt);
   enemies = enemies.filter(e => !e.dead && !e.gone);
   if (state === 'play' && lives <= 0 && !player.alive && player.respawn <= 0) gameOver();
 }
@@ -189,7 +189,7 @@ function playerHit() {
   p.alive = false; lives--; p.respawn = 1.6; heatAdd(-0.3); if (stageStats) stageStats.lost++;
   if (chain > 0) { popup(p.x, p.y - 30, 'CHAIN LOST', '#ff8f8f'); say('Chain lost.', 3); }
   chain = 0; relHeld = false; streak = 0; streakT = 0;
-  clearShell(true);
+  clearShell(true); buzzReset();
   explode(p.x, p.y, 1.8, '#e6fff4'); sfx.die(p.x); impact('player');
   if (lives === 1) later(1.7, () => { if (state === 'play') { showToast('LAST SHIP', '#ff5d6c'); sfx.danger(); } });
 }
@@ -229,6 +229,7 @@ function updateEnemyBullets(dt) {
       b.grazed = false;
       if (b.thorn) { bumpStreak(); addScore(5 * chainMult() * streakMult()); spark(b.x, b.y, 2, '#ff9a9a', 50); }
       else if (addGraft(b.x, b.y)) { b.life = 0; bumpStreak(); stats.grafts++; addScore(10 * chainMult() * streakMult()); sfx.graft(graftCount(), b.x); impact('graft'); if (graftCount() === 36) fullGraftEvent(); bloomNote(); reactGraft(); }
+      else if (!b.scored && graftCount() >= 36) { b.scored = true; buzzGraze(b); }
       else if (!b.scored) { b.scored = true; bumpStreak(); addScore(10 * chainMult() * streakMult()); }
     }
   }

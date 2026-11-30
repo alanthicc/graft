@@ -260,6 +260,9 @@ function drawPlayer() {
   // v38: the Lancer armour, rings 1 and 2 under the hull and ring 0 over it, squeezed with the hull as it banks
   const shell = liveShell(), X = p.x + gfFlinchX, Y = p.y + gfFlinchY, bx = p.roll || p.spin ? 1 : Math.max(0.6, Math.cos(clamp(p.bank || 0, -1, 1) * BANK_MAX * 0.8));
   const al = ctx.globalAlpha;
+  // v40 overgrowth ready: a gold outline breathing round the ship and its armour (it was a ring round the shell)
+  if (ogReady && artOk('st_ship')) drawOutline(X, Y, shell, bx, RA, al);
+  if (victory && victory.thrust > 0) drawCorkBlast(X, Y, victory.thrust, victory.ign || 0);
   if (lpArt() && lpBellOn()) withPose(() => drawBellFlame(X, Y, 1, bx));
   ctx.globalAlpha = al; withPose(() => drawArmour(X, Y, shell, 'under', 1, bx));
   ctx.globalAlpha = al; withPose(() => drawShip(X, Y), RA);
@@ -270,8 +273,7 @@ function drawPlayer() {
   if (p.roll) { const e = 1 - Math.abs(Math.cos(p.roll)); if (e > 0.6 && PIX) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = (e - 0.6) * 2; ctx.fillStyle = '#e8f6ff'; pxLine(p.x, p.y - 19, p.x, p.y + 15, 1); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; } }
   withPose(() => drawShellAt(p.x, p.y, shell, shellK));
   drawGraftLock(p.x, p.y);
-  // overgrowth ready: a gold ring breathing round the full shell
-  if (ogReady && PIX) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.35 + 0.25 * Math.sin(t * 6) + ogReadyT * 0.6; ctx.fillStyle = '#ffc04a'; pxArc(p.x, p.y, (RING_R[2] + 7) * shellK, 0, TAU, 1); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; }
+  drawBuzz();
   if (relHeld && !relDone && relHeldT > 0.08 && graftCount()) {
     const k = clamp(relHeldT / 0.4, 0, 1);
     ctx.strokeStyle = '#ffb347'; ctx.lineWidth = 2;
@@ -280,6 +282,48 @@ function drawPlayer() {
     const pv = previewRelease(true);
     txt('+' + pv.pts + (pv.n >= 12 ? '  CHAIN+' : ''), p.x, p.y - 44 * shellK, 9, pv.n >= 12 ? '#b8ffcf' : '#ffd79a', 'center');
   }
+}
+// v40 the corkscrew's afterburner: a long pixel plume of fire under the climbing ship, white at the bell, burning
+// through yellow and orange to red, flaring wide for a moment as it lights
+function drawCorkBlast(X, Y, k, ign) {
+  const flare = 1 + 0.9 * Math.max(0, 1 - ign / 0.3), p = 1 / PXS, mouth = Y + 17 * SHIP_S;
+  const L = (52 + Math.sin(t * 41) * 5 + Math.random() * 6) * k * (0.85 + 0.15 * flare), rows = Math.round(L * PXS), hw0 = 5.2 * flare;
+  ctx.globalCompositeOperation = 'lighter';
+  if (PIX) { pxGlow(X, mouth + 10, 22 * flare, 'rgba(255,150,60,0.32)'); pxGlow(X, mouth + 2, 10 * flare, 'rgba(255,240,200,0.4)'); }
+  for (let i = 0; i < rows; i++) {
+    const u = i / rows, wob = Math.sin(t * 50 + i * 0.45) * 0.6 * u;
+    const hw = Math.max(p / 2, Math.round(hw0 * Math.pow(1 - u, 0.65) * (1 + 0.35 * Math.sin(u * Math.PI)) * PXS) / PXS);
+    if (u > 0.7 && (i + Math.floor(t * 30)) % 2) continue;
+    const y = Math.round(mouth * PXS) / PXS + i * p, x0 = Math.round((X + wob - hw) * PXS) / PXS;
+    ctx.fillStyle = u < 0.12 ? '#fffaf0' : u < 0.32 ? '#ffe28a' : u < 0.55 ? '#ff9a3a' : u < 0.78 ? '#ff5a2a' : '#a8221a';
+    ctx.fillRect(x0, y, Math.max(p, hw * 2), p);
+    if (u < 0.45) { const cw = Math.max(p, Math.round(hw * 0.4 * PXS) / PXS); ctx.fillStyle = u < 0.25 ? '#ffffff' : '#fff2c0'; ctx.fillRect(Math.round((X + wob - cw) * PXS) / PXS, y, cw * 2, p); }
+  }
+  ctx.globalCompositeOperation = 'source-over';
+}
+// the full-graft outline: every hull and plate sprite stamped as a gold silhouette a pixel or two out, under the real ship
+function drawOutline(X, Y, shell, bx, RA, al) {
+  const m = ctx.getTransform(), br = 0.5 + 0.5 * Math.sin(t * 6), f = Math.min(1, ogReadyT + buzzFlare * 0.7);
+  SIL = { col: '#ffc04a', base: Math.hypot(m.a, m.b) || 1, rings: [[1.7 + f, (0.16 + 0.12 * br + 0.4 * f), 'lighter'], [1.05, 0.32 + 0.2 * br + 0.4 * f, 'lighter'], [0.5, 0.7 + 0.3 * br, 'source-over']] };
+  try {
+    ctx.globalAlpha = al;
+    withPose(() => drawArmourSil(X, Y, shell, bx));
+    withPose(() => drawShipSil(X, Y), RA);
+  } finally { SIL = null; ctx.globalAlpha = al; ctx.globalCompositeOperation = 'source-over'; }
+}
+function drawShipSil(x, y) {
+  ctx.save(); ctx.translate(x, y); ctx.scale(SHIP_S, SHIP_S);
+  const K = shipKey(), RP = SHIP_ROLL && rollArt() ? rollPick(SHIP_ROLL) : null;
+  if (RP) { if (RP.mir) ctx.scale(-1, 1); spr(RP.i ? K + '_r' + RP.i : K, 0, 0, 1); }
+  else { shipBankArt(); const L = SHIP_BANK && artOk(bankKey(SHIP_BANK)) ? SHIP_BANK : 0; spr(L ? bankKey(L) : K, 0, 0, 1); }
+  ctx.restore();
+}
+function drawArmourSil(cx, cy, list, sx) {
+  if (!lpArt()) return;
+  const lv = lpLevel(), open = foldF < 0 ? 1 - foldF * 0.35 : 1;
+  ctx.save(); ctx.translate(cx, cy); ctx.scale(SHIP_S * (sx || 1) * open, SHIP_S);
+  for (const g of list) if (!(g.fly > 0)) spr('st_lp' + lv + '_' + lpIndex(g.ring, g.slot), 0, 0, 1);
+  ctx.restore();
 }
 function drawCore() { if (shipHidden()) return; withPose(drawCoreRaw); }
 function drawCoreRaw() {

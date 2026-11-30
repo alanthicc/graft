@@ -11,6 +11,19 @@ function whiteOf(im) {
     return c;
   } catch (e) { return null; }
 }
+// v40: a flat-colour copy of a sprite for the full-graft outline; the copy remembers its source and colour so the
+// scene renderer (tools/render) can paint it too
+function tintOf(im, col) {
+  try {
+    const c = document.createElement('canvas'); c.width = im.naturalWidth || im.width; c.height = im.naturalHeight || im.height;
+    const x = c.getContext('2d'); x.drawImage(im, 0, 0); x.globalCompositeOperation = 'source-in'; x.fillStyle = col; x.fillRect(0, 0, c.width, c.height);
+    c._tintOf = im; c._tint = col; return c;
+  } catch (e) { return null; }
+}
+// v40 outline mode: while SIL is set, spr() draws its sprite as a flat-colour silhouette stamped round in a ring
+// (SIL.rings: [radius in game units, alpha, composite]) instead of the sprite itself. Drawn under the real sprites,
+// only the rim shows, so it reads as a glowing outline. SIL.base is the canvas scale of one game unit.
+let SIL = null;
 // v34 heartbeat: every steel sprite's flesh (cores, veins, graft strips) steps one or two shades up its ramp on a
 // shared lub-dub, from recoloured copies made the first time each sprite pulses. Backdrops and plates don't beat.
 const FLESH_RAMP = ['1e070c', '3a0d16', '5a1420', '7d1b2b', 'b3243a', 'ff5a6e', 'ffb0b8'].map(h => [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16)));
@@ -59,6 +72,18 @@ function spr(k, x, y, sc, rot, oy) {
   if (m && m.a > 0 && m.d > 0 && !m.b && !m.c) { w = Math.max(1, Math.round(w * m.a)) / m.a; h = Math.max(1, Math.round(h * m.d)) / m.d; }
   const x0 = -w / 2 - (d.px || 0) * sc, y0 = (oy || 0) - h / 2 - (d.py || 0) * sc;
   if (PIX && !rot) snapPx(x0, y0);
+  if (SIL) {
+    const T = s.tint || (s.tint = {}); if (!(SIL.col in T)) T[SIL.col] = tintOf(s.im, SIL.col);
+    const tc = T[SIL.col];
+    if (tc) {
+      const mm = ctx.getTransform(), kx = Math.hypot(mm.a, mm.b) / SIL.base || 1, ky = Math.hypot(mm.c, mm.d) / SIL.base || 1, ga = ctx.globalAlpha;
+      for (const [rad, al, comp] of SIL.rings) {
+        ctx.globalCompositeOperation = comp; ctx.globalAlpha = ga * al;
+        for (let i = 0; i < 8; i++) { const a = i * TAU / 8; ctx.drawImage(tc, x0 + Math.cos(a) * rad / kx, y0 + Math.sin(a) * rad / ky, w, h); }
+      }
+    }
+    ctx.restore(); return true;
+  }
   let img = s.im; const L = s.pulse === false ? 0 : beatLvl();
   if (L) { if (s.pulse === undefined) s.pulse = pulseOf(s.im, k); if (s.pulse) img = s.pulse[L - 1]; }
   ctx.drawImage(img, x0, y0, w, h);

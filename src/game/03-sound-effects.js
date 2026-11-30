@@ -287,6 +287,12 @@ const sfx = {
     sn(0.06, 0.45, 'lowpass', 2600, 300, { dirt: true }); sv('sine', 130, 34, 0.55, 0.6, { verb: 0.5, dirt: true }); duck(0.5, 0.15, 0.8); sv('square', 240, 60, 0.28, 0.06, { lp: 900 });
     sn(1.5, 0.14, 'bandpass', 3200, 420, { q: 0.8, verb: 0.6 }); sv('sawtooth', 1200, 300, 1.2, 0.02, { lp: 2400, verb: 0.5 }); crackle(8, 0.35, 0.06);
   },
+  // v40 the victory afterburner: a hard kick as it lights, then a roar that climbs away with the ship
+  afterburn() {
+    sn(0.06, 0.5, 'lowpass', 3000, 400, { dirt: true }); sv('sine', 110, 38, 0.5, 0.55, { dirt: true, verb: 0.4 }); duck(0.5, 0.1, 0.7);
+    sn(2.2, 0.3, 'bandpass', 420, 2600, { q: 0.9, attack: 0.04, verb: 0.5, brown: true }); sn(2.0, 0.1, 'highpass', 2000, 6000, { attack: 0.3 });
+    sv('sawtooth', 70, 180, 1.8, 0.05, { lp: 500, lp1: 1600, attack: 0.05 }); crackle(10, 1.4, 0.07);
+  },
   // losing your ship: a big blast, a shrieking wilt down through the range, and a hollow sub hit
   die(x) {
     lastSfx.boomBig = 0;

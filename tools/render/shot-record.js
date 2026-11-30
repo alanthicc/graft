@@ -14,7 +14,7 @@ function mkctx(main) {
     scale(x, y) { mul([x, 0, 0, y, 0, 0]); }, transform(...a) { mul(a); }, setTransform(...a) { m = a.length === 6 ? a : [1, 0, 0, 1, 0, 0]; },
     getTransform() { return { a: m[0], b: m[1], c: m[2], d: m[3], e: m[4], f: m[5] }; },
     fillRect(x, y, w, h) { if (main && typeof S.fillStyle === 'string') ops.push(['r', m, x, y, w, h, S.fillStyle, S.globalAlpha, S.globalCompositeOperation]); },
-    drawImage(im, x, y, w, h) { if (!main || im._id === undefined) return; ops.push(['i', m, im._id, x, y, w ?? im.width, h ?? im.height, S.globalAlpha, S.globalCompositeOperation]); },
+    drawImage(im, x, y, w, h) { if (!main) return; const src = im._tintOf || im; if (src._id === undefined) return; const op = ['i', m, src._id, x, y, w ?? im.width, h ?? im.height, S.globalAlpha, S.globalCompositeOperation]; if (im._tint) op.push(im._tint); ops.push(op); },
     createRadialGradient: () => ({ addColorStop: noop }), createLinearGradient: () => ({ addColorStop: noop }),
     getImageData: () => ({ data: new Uint8ClampedArray(4) }), putImageData: noop, measureText: () => ({ width: 5 }),
   });

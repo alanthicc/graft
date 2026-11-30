@@ -72,7 +72,7 @@ function pickRelease(all) {
 }
 function previewRelease(all) {
   const list = pickRelease(all);
-  let v = 0; for (const g of list) v += 50 * ripeOf(g);
+  let v = buzzBank; for (const g of list) v += 50 * ripeOf(g);
   return { n: list.length, pts: Math.round(v * chainMult() * MODE.scoreK) };
 }
 // clears enemy bullets within r of (x, y), with a spark where each one breaks
@@ -98,9 +98,11 @@ function release(all) {
     rings[g.ring][g.slot] = null;
   }
   if (all) lpSocksClear();
+  const bank = buzzBank; value += bank; buzzBank = 0; buzzN = 0;   // v40: buzzes banked at full graft
   const pts = Math.round(value * chainMult());
   addScore(pts);
   popup(p.x, p.y - 46, '+' + pts + (N > 1 ? '  x' + relMult.toFixed(1) : ''), '#ffd79a');
+  if (bank) popup(p.x, p.y - 58, 'BUZZ BANK +' + Math.round(bank * chainMult() * MODE.scoreK), '#ffd27a');
   bestRelease = Math.max(bestRelease, N); if (stageStats) stageStats.rel = Math.max(stageStats.rel, N);
   if (N >= 6) heatAdd(0.006 + N * 0.0008);
   if (N >= 12) { chain = Math.min(10, chain + 1); bestChain = Math.max(bestChain, chain); popup(p.x, p.y - 60, 'CHAIN ' + chain, '#b8ffcf'); if (!(all && N === 36)) say(chain >= 10 ? 'Max chain!' : 'Chain ' + CHAIN_WORDS[chain] + '.', 2); }

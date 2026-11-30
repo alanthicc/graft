@@ -1,7 +1,7 @@
 // ---------- flow ----------
 function clearField(keepShell) {
   bossRef = null; ogFx = null; holdTimeline = false; banner = null; toast = null; flash = 0; shake = 0; hitStop = 0; victory = null;
-  shots = []; shards = []; eBullets = []; enemies = []; delayed = []; buds = []; hazards = []; cine = null; fleshReset(); stealClear(); mutClear(); rivalReset(); bloomReset(); reactReset(); deathRings.length = 0;
+  shots = []; shards = []; eBullets = []; enemies = []; delayed = []; buds = []; hazards = []; cine = null; fleshReset(); stealClear(); mutClear(); rivalReset(); bloomReset(); reactReset(); buzzReset(); deathRings.length = 0;
   stageT = 0; stateT = 0; evIdx = 0; chain = 0; thornsFlag = false;
   if (!keepShell) clearShell(false);
 }
@@ -152,6 +152,19 @@ function updateVictory(p, dt) {
     } else {
       // the corkscrew: nose straight up, rolling about its own length, three and a half turns, slow then fast
       const s = (u - V_OUT - V_SWOOP - V_SETTLE) / V_CORK, spinUp = Math.min(1, s / 0.15);
+      // v40: the afterburner lights as the climb starts, a kick of fire and smoke off the pad, then a roaring plume
+      // the whole way up and out of the screen
+      if (!v.cork) {
+        v.cork = true; v.ign = 0;
+        flash = Math.max(flash, 0.18); shake = Math.max(shake, 0.55); rumble(0.7, 0.8, 300); sfx.afterburn();
+        for (let i = 0; i < 22; i++) { const a = Math.PI / 2 + rand(-0.9, 0.9), sp = rand(60, 220); parts.push({ x: p.x + rand(-5, 5), y: p.y + 20, vx: Math.cos(a) * sp * 1.4, vy: Math.sin(a) * sp, life: rand(0.35, 0.6), max: 0.6, size: rand(5, 10), kind: 'fire' }); }
+        for (let i = 0; i < 12; i++) { const a = Math.PI / 2 + rand(-1.2, 1.2), sp = rand(40, 140); parts.push({ x: p.x + rand(-6, 6), y: p.y + 22, vx: Math.cos(a) * sp * 1.6, vy: Math.sin(a) * sp * 0.6, life: rand(0.9, 1.4), max: 1.4, size: rand(9, 15), kind: 'smoke' }); }
+        for (let i = 0; i < 16; i++) { const a = Math.PI / 2 + rand(-1.1, 1.1), sp = rand(120, 320); parts.push({ x: p.x, y: p.y + 20, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: rand(0.3, 0.6), max: 0.6, size: rand(1.5, 2.8), kind: 'spark', color: i % 2 ? '#fff2b0' : '#ffa040' }); }
+      }
+      v.ign += dt; v.thrust = Math.min(1, v.ign / 0.08);
+      if (Math.random() < 0.9) parts.push({ x: p.x + rand(-3, 3), y: p.y + 34, vx: rand(-25, 25), vy: rand(140, 260), life: rand(0.2, 0.35), max: 0.35, size: rand(4, 7), kind: 'fire' });
+      if (Math.random() < 0.5) parts.push({ x: p.x + rand(-4, 4), y: p.y + 44, vx: rand(-20, 20), vy: rand(30, 90), life: rand(0.8, 1.2), max: 1.2, size: rand(7, 12), kind: 'smoke' });
+      if (Math.random() < 0.6) parts.push({ x: p.x + rand(-3, 3), y: p.y + 26, vx: rand(-60, 60), vy: rand(200, 360), life: 0.3, max: 0.3, size: rand(1.4, 2.4), kind: 'spark', color: Math.random() < 0.5 ? '#fff2b0' : '#ffb060' });
       v.rollA = (v.rollA || 0) + TAU * 3.6 * spinUp * dt / V_CORK;
       p.roll = v.rollA; p.spin = 0; p.x = CX;
       p.y = V_LOW - (V_LOW + 60) * Math.pow(s, 2.2);

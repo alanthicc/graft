@@ -41,8 +41,10 @@ for op in d['ops']:
         if ix1 <= ix0 or iy1 <= iy0: continue
         L.paste((r, g, b, int(255 * min(1, a))), (ix0, iy0, ix1, iy1)); paste(L, comp)
     else:
-        _, m, i, x, y, w, h, ga, comp = op
-        im = img(i).resize((max(1, im.width), max(1, im.height))) if False else img(i)
+        _, m, i, x, y, w, h, ga, comp = op[:9]
+        im = img(i)
+        if len(op) > 9:
+            r, g, b, _a = col(op[9]); arr = np.asarray(im).copy(); arr[..., 0] = r; arr[..., 1] = g; arr[..., 2] = b; im = Image.fromarray(arr)
         # map image pixel (u,v) -> local (x + u*w/iw, y + v*h/ih) -> device via m; need inverse for PIL
         sx, sy = w / im.width, h / im.height
         A = np.array([[m[0] * sx, m[2] * sy, m[0] * x + m[2] * y + m[4]], [m[1] * sx, m[3] * sy, m[1] * x + m[3] * y + m[5]], [0, 0, 1]])
