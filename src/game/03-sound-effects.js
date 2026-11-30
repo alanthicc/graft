@@ -85,8 +85,9 @@ function choirVoice(f, dur, vol, delay, sag) {
 function crackle(n, spread, vol, delay) { for (let i = 0; i < n; i++) sn(0.012 + Math.random() * 0.02, vol * (0.5 + Math.random() * 0.5), 'bandpass', 1500 + Math.random() * 4000, 0, { q: 2, delay: (delay || 0) + Math.random() * spread }); }
 let chackAt = 0, chackN = 0, latchRun = 0;
 // v36b: which voice a graft plays (Options, GRAFT SOUND): Pat's three bio-tech voices, or the v33 chack
-const GRAFT_SNDS = ['CHITIN', 'SYNAPSE', 'FERRO', 'CHACK'];
-let graftSnd = (() => { const v = parseInt(store('graft.graftsnd'), 10); return v >= 0 && v < GRAFT_SNDS.length ? v : 0; })();   // v33: when the last graft chack was scheduled, and how many so far
+const GRAFT_SNDS = ['CHITIN', 'SYNAPSE', 'FERRO', 'CHACK', 'KA-CHUNK'];
+let ringLockPending = false;   // v35: set when a graft fills a whole ring, so the next KA-CHUNK lands the heavy ring lock
+let graftSnd = (() => { const v = parseInt(store('graft.graftsnd'), 10); return v >= 0 && v < GRAFT_SNDS.length ? v : GRAFT_SNDS.indexOf('KA-CHUNK'); })();   // v33: when the last graft chack was scheduled, and how many so far
 const sfx = {
   // your gun: a soft hiss and a tiny pluck, quiet because it never stops
   // your gun: a tight, punchy pulse with a little kick under it, short so it never smears
@@ -106,10 +107,11 @@ const sfx = {
     // of the streak, so a run of grafts goes "chack chack chack chack" and tightens upward. Alternate hits lean left
     // and right so the trill has some width.
     if (!actx || muted) return;
-    const now = actx.currentTime, gap = GRAFT_SNDS[graftSnd] === 'CHACK' ? 0.052 : 0.062;
+    const kind = GRAFT_SNDS[graftSnd], lockNow = ringLockPending; ringLockPending = false;
+    const now = actx.currentTime, gap = kind === 'CHACK' ? 0.052 : kind === 'KA-CHUNK' ? 0.056 : 0.062;
     let at = Math.max(now, chackAt + gap);
     if (at - now > 0.34) return;
-    if (GRAFT_SNDS[graftSnd] !== 'CHACK') {
+    if (kind !== 'CHACK' && kind !== 'KA-CHUNK') {
       // a bio-tech latch: each link of a run climbs Pat's dark scale, and the twelfth lands the carapace lock
       latchRun = at - chackAt > 0.2 ? 0 : latchRun + 1; chackAt = at; chackN++;
       const name = 'bio_' + GRAFT_SNDS[graftSnd].toLowerCase() + '_' + Math.min(latchRun, 9), pan = panX(x) + (chackN % 2 ? 0.1 : -0.1);
@@ -120,6 +122,12 @@ const sfx = {
     }
     chackAt = at; chackN++;
     const run = Math.min(typeof streak === 'number' ? streak : 0, 24), rate = 1 + run * 0.018, side = chackN % 2 ? 0.12 : -0.12;
+    if (kind === 'KA-CHUNK') {
+      // a light "ka-chunk" per graft, climbing a touch along a run; a full ring racks the heavy lock just after
+      bank('kachunk', 0.6, { pan: panX(x) + side, vary: 0.02, rate, verb: 0.05, delay: at - now });
+      if (lockNow) bank('ringLock', 0.62, { pan: panX(x), vary: 0, verb: 0.1, delay: at - now + 0.05 });
+      return;
+    }
     if (!bank('chack', 0.62, { pan: panX(x) + side, vary: 0.03, rate, verb: 0.05, delay: at - now })) {
       const d = at - now;
       sn(0.006, 0.14, 'highpass', 4200, 0, { delay: d });

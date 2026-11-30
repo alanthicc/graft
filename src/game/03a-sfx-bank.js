@@ -264,6 +264,8 @@ function buildBank() {
   const jobs = [
     ['shot', () => renderShot(11, sr)], ['shot', () => renderShot(12, sr)], ['shot', () => renderShot(13, sr)],
     ['impact', () => renderImpact(21, sr)], ['impact', () => renderImpact(22, sr)], ['impact', () => renderImpact(23, sr)], ['impact', () => renderImpact(24, sr)],
+    ['kachunk', () => kaChunkRender(101, sr)], ['kachunk', () => kaChunkRender(102, sr)], ['kachunk', () => kaChunkRender(103, sr)], ['kachunk', () => kaChunkRender(104, sr)], ['ringLock', () => ringLockRender(sr)],
+    ['foldIn', () => rackRender('pump', 61, sr)], ['foldOut', () => rackRender('bolt', 62, sr)],
     ['chack', () => renderChack(91, sr)], ['chack', () => renderChack(92, sr)], ['chack', () => renderChack(93, sr)], ['chack', () => renderChack(94, sr)],
     ...['chitin', 'synapse', 'ferro'].flatMap(k => BIO_SCALE.map((f, i) => ['bio_' + k + '_' + i, () => renderBio(k, f, 42 + i, sr)])), ['bioLock', () => renderBioLock(sr)],
     ['strike', () => renderStrike(71, sr)], ['strike', () => renderStrike(72, sr)], ['strike', () => renderStrike(73, sr)],

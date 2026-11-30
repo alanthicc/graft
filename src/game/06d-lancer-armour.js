@@ -6,7 +6,7 @@
 // Hold focus and the armour folds in tight round the jet like a swing-wing; let go and it snaps back out.
 // Release and overgrowth still throw the whole shell off. Art and plate data: tools/art/fx/lancer/export.py.
 const LP_BASE = [0, 6, 18];
-let foldF = 0, foldV = 0, foldLock = 0;
+let foldF = 0, foldV = 0, foldLock = 0, foldTgt = 0;
 const lpSocks = {}, lpFx = [], lpFlakes = [];
 const lpIndex = (ri, si) => LP_BASE[ri] + si;
 const lpArt = () => artOk('st_lp0_0');
@@ -41,12 +41,14 @@ function lpBellOn() {
 }
 function updateFold(dt) {
   const was = foldF, tgt = focusing && player.alive ? 1 : 0;
+  // v35: a pump racks as you press focus (its slam lands as the armour locks) and a rifle bolt works as you let go
+  if (tgt !== foldTgt && state === 'play') { if (gate('foldRack', 90)) bank(tgt ? 'foldIn' : 'foldOut', tgt ? 0.5 : 0.42, { pan: panX(player.x), vary: 0.02, verb: 0.05 }); }
+  foldTgt = tgt;
   // a spring, so the armour overshoots a touch as it locks in and bounces as it opens
   const h = Math.min(dt, 1 / 30);
   foldV += ((tgt - foldF) * 340 - foldV * 23) * h; foldF += foldV * h;
   if (tgt && was < 0.92 && foldF >= 0.92 && graftCount()) {
     foldLock = 1;
-    if (actx && !muted && gate('fold', 120)) { tone(1500, 0.025, 'square', 0.025); tone(190, 0.06, 'triangle', 0.07, 0.6); }
   }
   foldLock = Math.max(0, foldLock - dt * 7);
   // a socket stays raw until a plate seats in it again; its age makes the torn veins grow out
