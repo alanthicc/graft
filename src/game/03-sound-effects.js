@@ -232,6 +232,8 @@ const sfx = {
   },
   // v36: a surface tank's cannon, a dull low thump and a puff of grit
   tankGun(x) { if (!gate('tankGun', 90)) return; sv('sine', 110, 42, 0.2, 0.32, { dirt: true, pan: panX(x) }); sn(0.16, 0.22, 'lowpass', 1100, 140, { brown: true, pan: panX(x) }); sv('square', 420, 90, 0.05, 0.05, { dirt: true }); },
+  // v38: a Stage 4 wall tearing plates off: a wet low rip and a squelch
+  wallTear(x) { sn(0.22, 0.3, 'bandpass', 900, 260, { brown: true, pan: panX(x) }); sv('sawtooth', 160, 55, 0.18, 0.12, { dirt: true, pan: panX(x) }); sv('sine', 70, 38, 0.25, 0.28, { pan: panX(x) }); },
   ping() { if (!gate('ping', 70)) return; sv('sine', 2400, 2300, 0.12, 0.035, { verb: 0.5 }); sv('sine', 3620, 3500, 0.08, 0.02); sn(0.015, 0.06, 'highpass', 5000, 0); },
   // explosions. Small (a drone, a sower): a cracking transient, an overdriven body that closes down, a hard
   // sub kick and debris. Big (a husk, a boss part): the same with a long brown-noise rumble, a second blast,

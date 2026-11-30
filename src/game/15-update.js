@@ -42,7 +42,7 @@ function update(dt) {
   hitEnemies();
   updateEnemyBullets(dt);
   updateParts(dt);
-  updateBuds(dt); updateHazards(dt); updateCine(dt); updateFlesh(dt); updateSteal(dt); updateStealSeeds(dt); updateMut(dt); updateRival(dt); updateBloom(dt);
+  updateBuds(dt); updateHazards(dt); updateCine(dt); updateFlesh(dt); updateSteal(dt); updateStealSeeds(dt); updateMut(dt); updateRival(dt); updateBloom(dt); updateReact(dt);
   enemies = enemies.filter(e => !e.dead && !e.gone);
   if (state === 'play' && lives <= 0 && !player.alive && player.respawn <= 0) gameOver();
 }
@@ -228,12 +228,18 @@ function updateEnemyBullets(dt) {
     else if (b.grazed) {
       b.grazed = false;
       if (b.thorn) { bumpStreak(); addScore(5 * chainMult() * streakMult()); spark(b.x, b.y, 2, '#ff9a9a', 50); }
-      else if (addGraft(b.x, b.y)) { b.life = 0; bumpStreak(); stats.grafts++; addScore(10 * chainMult() * streakMult()); sfx.graft(graftCount(), b.x); impact('graft'); if (graftCount() === 36) fullGraftEvent(); bloomNote(); }
+      else if (addGraft(b.x, b.y)) { b.life = 0; bumpStreak(); stats.grafts++; addScore(10 * chainMult() * streakMult()); sfx.graft(graftCount(), b.x); impact('graft'); if (graftCount() === 36) fullGraftEvent(); bloomNote(); reactGraft(); }
       else if (!b.scored) { b.scored = true; bumpStreak(); addScore(10 * chainMult() * streakMult()); }
     }
   }
   p.nearD = nearD;
-  eBullets = eBullets.filter(b => b.life > 0 && b.x > -20 && b.x < W + 20 && b.y > -20 && b.y < H + 20);
+  let miss = 0, mx = 0, my = 0;
+  eBullets = eBullets.filter(b => {
+    const inb = b.x > -20 && b.x < W + 20 && b.y > -20 && b.y < H + 20;
+    if (!inb && b.life > 0 && live && !b.thorn && !b.scored) { miss++; mx = b.x; my = b.y; }
+    return b.life > 0 && inb;
+  });
+  if (miss) reactMiss(miss, mx, my);   // v38: seeds you let past feed the enemies
   if (eBullets.length > 900) eBullets.splice(0, eBullets.length - 900);
 }
 function updateParts(dt) {
