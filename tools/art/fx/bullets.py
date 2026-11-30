@@ -23,7 +23,11 @@ TINTS = {
     'aq': tint('#06302a', '#1c9c86', '#4fe8c4', '#b8ffec', '#ffffff', '#0a5a4c'),   # Choir: seafoam
     'bn': tint('#2e1418', '#9c7c84', '#e6d6d8', '#fff6f4', '#ffffff', '#b8202e'),   # First Graft: bone
     'lv': tint('#1e0e3a', '#7656c8', '#b9a0ff', '#e6dcff', '#ffffff', '#3e2480'),   # Tesseract: lavender
+    'cr': tint('#2a0410', '#a0142e', '#ff3a52', '#ffb0b8', '#fff2f2', '#5a0418'),   # v36 the Root: crimson
 }
+# v36: the new boss shot shapes, made only in the colours of the bosses that fire them (and the plain pink).
+# dia: a cut diamond that points where it flies. ndl: a long needle. vine: a barbed bud. ring: a hollow halo.
+NEW_SHAPES = ['', 'py', 'cy', 'sn', 'cr']
 SS = 6  # supersampling per texel when rasterising a shape
 
 def raster(n, inside):
@@ -100,6 +104,28 @@ def rotated(n, shape_pts, a, pal, frame, glint_line):
         if 0 <= gx < n and 0 <= gy < n and body[gy, gx]: img[gy, gx] = pal['gl']
     return img
 
+def ring_img(n, r0, r1, frame, nf, pal):
+    """a hollow halo: a lit band between two radii, a dark inner lip, a glint running round it"""
+    body = raster(n, lambda X, Y: (X * X + Y * Y <= r1 * r1) & (X * X + Y * Y >= r0 * r0))
+    img = np.zeros((n, n, 4), np.uint8); c = (n - 1) / 2
+    for y in range(n):
+        for x in range(n):
+            if not body[y, x]: continue
+            dx, dy = x - c, y - c; d = math.hypot(dx, dy) or 1
+            lit = -(dx + dy) / d * 0.7 + (0.3 if d < (r0 + r1) / 2 else -0.1)
+            img[y, x] = pal['lt'] if lit > 0.45 else pal['md'] if lit > -0.3 else pal['dk']
+    img[outline(body)] = pal['ol']
+    a = frame / nf * 2 * math.pi + math.pi * 1.25; m = (r0 + r1) / 2
+    gx, gy = int(round(c + math.cos(a) * m)), int(round(c + math.sin(a) * m))
+    if body[gy, gx]: img[gy, gx] = pal['gl']
+    a2 = a + math.pi; gx, gy = int(round(c + math.cos(a2) * m)), int(round(c + math.sin(a2) * m))
+    if body[gy, gx]: img[gy, gx] = pal['md']
+    return img
+
+DIA = [(6.2, 0), (0.5, -3.6), (-5.2, 0), (0.5, 3.6)]
+NDL = [(7.6, 0), (3, -1.5), (-3.5, -1.5), (-7.4, 0), (-3.5, 1.5), (3, 1.5)]
+VINE = [(6.4, 0), (2.2, -2.0), (0.4, -4.6), (-1.4, -2.0), (-5.8, 0), (-1.4, 2.0), (0.4, 4.6), (2.2, 2.0)]
+
 def main():
     os.makedirs(OUT, exist_ok=True)
     man_p = os.path.join(OUT, 'manifest.json'); man = json.load(open(man_p))
@@ -121,6 +147,15 @@ def main():
             to_png(sphere(15, 6.2, f, 4, pal, ring=True), 'pb_%s_orb_%d' % (tk, f), out)
         for d in range(8):
             for f in range(2): to_png(rotated(15, rice, d * math.pi / 8, pal, f, [3.5, 1.8]), 'pb_%s_rice%d_%d' % (tk, d, f), out)
+    for tk in NEW_SHAPES:
+        pal = TINTS[tk] if tk else SEED; pre = 'pb_' + (tk + '_' if tk else '')
+        for f in range(4): to_png(ring_img(15, 3.4, 6.6, f, 4, pal), pre + 'ring_%d' % f, out)
+        for d in range(16):
+            a = d * 2 * math.pi / 16
+            for f in range(2):
+                to_png(rotated(15, DIA, a, pal, f, [3.5, 1.5]), pre + 'dia%d_%d' % (d, f), out)
+                to_png(rotated(17, VINE, a, pal, f, [3.5, 1.5]), pre + 'vine%d_%d' % (d, f), out)
+                if d < 8: to_png(rotated(17, NDL, d * math.pi / 8, pal, f, [5.5, 3]), pre + 'ndl%d_%d' % (d, f), out)
     needle = [(0, -7.2), (1.6, -3), (1.6, 4.5), (0, 6.5), (-1.6, 4.5), (-1.6, -3)]
     for f in range(2):
         to_png(rotated(15, [(y, -x) for x, y in needle], -math.pi / 2, SHOT, f, [5, 3]), 'pb_shot_%d' % f, out)

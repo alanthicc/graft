@@ -190,34 +190,73 @@ def m_body(seed=51):
     outline(cv); return cv
 
 def m_claw(seed=52):
-    """the left claw: a shoulder ball at the top, an upper arm and forearm of stacked plates with a piston, a
-    wrist with a lamp and a pincer of two serrated hooked blades. Pivot at the shoulder."""
+    """the left claw, in the body's dense layered style: a shoulder socket at the top, an upper arm of stacked
+    cowl plates over a spine with twin pistons and a cable bundle behind it, a geared elbow, a forearm of narrowing
+    armoured bands with a keel and ribbed fins, a hex wrist with a lamp and a pincer of two ribbed, serrated
+    blades. The graft creeps down it: flesh in the elbow and wrist seams, veins along the forearm. Pivot at the
+    shoulder."""
     rng = np.random.default_rng(seed); cv = mk(108, 170)
-    top = -70
-    # hydraulic piston behind the arm
-    pipe(cv, [(10, top + 12), (16, top + 40), (12, top + 74)], np.ones((cv.h, cv.w), bool), 2)
-    upper = limb(cv, [(0, top + 6), (-10, top + 34), (-8, top + 62)], 12, 9, 4, base=(3, 2))
-    elbow = disc(cv, -8, top + 64, 10); rplate(cv, elbow, base=3); cv.put(disc(cv, -8, top + 64, 4.5), STEEL[1]); glowdisc(cv, -8, top + 64, 2.2, ACID)
-    fore = limb(cv, [(-8, top + 70), (-2, top + 96), (2, top + 112)], 10, 8, 4, base=(4, 3))
-    # armour fins on the outer edge of the forearm
+    top = -70; ALL = np.ones((cv.h, cv.w), bool)
+    # behind everything: twin pistons from the shoulder to the elbow, and a cable bundle down the inner side
+    pipe(cv, [(9, top + 10), (14, top + 36), (6, top + 62)], ALL, 2)
+    pipe(cv, [(-14, top + 12), (-18, top + 38), (-14, top + 60)], ALL, 2)
+    for k, dx in enumerate((7, 9.5, 12)):
+        line(cv, [(dx, top + 66), (dx + 4, top + 88), (dx + 1, top + 106)], DARK if k != 1 else FLESH[2], 1)
+    # upper arm: a spine plate under three overlapping cowls, each trimmed, grilled, riveted, with a lamp
+    spine = P(cv, [(-7, top + 4), (7, top + 4), (5, top + 64), (-11, top + 64)]); rplate(cv, spine, base=1)
     for j in range(3):
-        y = top + 74 + j * 12
-        f = P(cv, [(-14, y), (-24, y + 2), (-16, y + 9), (-10, y + 8)]); rplate(cv, f, base=2)
-    shoulder = disc(cv, 0, top, 13); rplate(cv, shoulder, base=3); cv.put(disc(cv, 0, top, 7), STEEL[1])
-    for a in np.linspace(0, TAU, 6, endpoint=False): rivet(cv, math.cos(a) * 10, top + math.sin(a) * 10)
-    glowdisc(cv, 0, top, 3.4, ACID)
-    wr = P(cv, reg(6, 12, math.pi / 6, 2, top + 118)); rplate(cv, wr, base=3); trim_poly(cv, reg(6, 10, math.pi / 6, 2, top + 118), wr, 1)
-    glowdisc(cv, 2, top + 118, 3.2, CORE)
-    # the pincer: an outer hooked blade and an inner one, serrated, gold on both cutting edges
-    o = [(-10, top + 124), (8, top + 128), (2, top + 146), (-12, top + 162), (-34, top + 160), (-22, top + 148), (-16, top + 136)]
-    outer = P(cv, o); rplate(cv, outer, base=4)
-    inner = P(cv, [(8, top + 124), (22, top + 128), (32, top + 146), (24, top + 162), (14, top + 146)]); rplate(cv, inner, base=3)
-    trim(cv, [(-18, top + 142), (-28, top + 154)], grow(outer, 1), 1); trim(cv, [(12, top + 142), (18, top + 156)], grow(inner, 1), 1)
-    for k in range(4):
-        dot(cv, -20 - k * 3, top + 148 + k * 3, STEEL[5]); dot(cv, 14 + k * 2, top + 144 + k * 4, STEEL[5])
-    line(cv, [(-4, top + 130), (-10, top + 146), (-22, top + 156)], STEEL[2], 1, shrink(outer, 1))
-    mass(cv, [(-4, top + 128, 4), (6, top + 130, 3.4)], grow(wr, 3) & ~wr & ~outer & ~inner)
-    greeble(cv, shrink(upper | fore, 2), rng, 3, ((2, 4), (2, 4)), sym_x=False)
+        y = top + 10 + j * 17; hw = 13 - j * 1.2; cx = -1 - j * 2.6
+        c = P(cv, [(cx - hw, y), (cx + hw, y - 2), (cx + hw - 2, y + 15), (cx - hw + 2, y + 17)]); rplate(cv, c, base=3 if j % 2 == 0 else 2)
+        trim(cv, [(cx - hw + 1, y + 1), (cx + hw - 1, y - 1)], c, 1)
+        cv.put(c & ~shift(c, 0, -1) & cv.cover(lambda X, Y, y=y: Y > y + 10), STEEL[0])
+        grille(cv, cx - 6, y + 5, 7, 5, shrink(c, 1), 3)
+        rivets_on(cv, [(cx - hw + 3, y + 4), (cx + hw - 3, y + 2), (cx - hw + 4, y + 13), (cx + hw - 4, y + 12)], c)
+        glowdisc(cv, cx + 6, y + 8, 1.6, CORE)
+    # the elbow: an octagon ring, gear teeth round a dark hub, an acid lamp, flesh welling from the seam
+    ex, ey = -9, top + 66
+    for i in range(12):
+        a = i * TAU / 12; tooth = P(cv, rot([(10, -2), (13, -1.6), (13, 1.6), (10, 2)], a)); tooth = P(cv, [(ex + x, ey + y) for x, y in rot([(10, -2), (13, -1.6), (13, 1.6), (10, 2)], a)])
+        rplate(cv, tooth, base=2)
+    ring = P(cv, reg(8, 11, math.pi / 8, ex, ey)); rplate(cv, ring, base=3); trim_poly(cv, reg(8, 8.8, math.pi / 8, ex, ey), ring, 1)
+    cv.put(P(cv, reg(8, 6.6, math.pi / 8, ex, ey)), DARK)
+    rivets_on(cv, reg(8, 9.8, 0, ex, ey))
+    glowdisc(cv, ex, ey, 3.2, ACID)
+    # forearm: five armoured bands narrowing to the wrist, each with a lit lip, a keel down the middle
+    path = [(-8, top + 76), (-3, top + 96), (2, top + 112)]
+    for j in range(5):
+        u = j / 5; y = top + 74 + j * 7.4; x = -8 + 10 * u; hw = 10.5 - j * 0.9
+        b = P(cv, [(x - hw, y), (x + hw, y), (x + hw - 1, y + 8.6), (x - hw + 1, y + 8.6)]); rplate(cv, b, base=2 if j % 2 else 3)
+        trim(cv, [(x - hw + 1, y + 1), (x + hw - 1, y + 1)], b, 1)
+        cv.put(b & ~shift(b, 0, -1), STEEL[0])
+        rivets_on(cv, [(x - hw + 2.5, y + 4.5), (x + hw - 3, y + 4.5)], b)
+        if j in (1, 3): grille(cv, x + 2, y + 3, 4, 4, shrink(b, 1), 2)
+    line(cv, [(-8, top + 75), (2, top + 110)], STEEL[4], 1, cv.cover(lambda X, Y: Y > top + 74) & shrink(cv.solid, 2))
+    # ribbed fins on the outer edge of the forearm, serrated along their trailing edge
+    for j in range(3):
+        y = top + 78 + j * 12; x0 = -16 + j * 2
+        blade_plate(cv, [(x0, y), (x0 - 12, y + 1), (x0 - 16, y + 7), (x0 - 4, y + 10)], base=2,
+                    edge=[(x0, y), (x0 - 12, y + 1)], ribs=0)
+        line(cv, [(x0 - 3, y + 3), (x0 - 12, y + 4.5)], OL, 1, cv.solid); line(cv, [(x0 - 3, y + 4), (x0 - 12, y + 5.5)], STEEL[4], 1, cv.solid)
+        rivet(cv, x0 - 3, y + 7)
+    # the graft in the elbow seam and climbing the forearm
+    mass(cv, [(ex - 9, ey + 6, 3.2), (ex - 11, ey + 1, 2.2), (ex + 7, ey + 9, 2.4)], ~ring)
+    thin_vein(cv, [(ex - 6, ey + 10), (-10, top + 90), (-7, top + 102)], cv.solid)
+    # shoulder socket: a riveted ring in a gold collar round the ball, the acid lamp in the middle
+    sh = disc(cv, 0, top, 13); rplate(cv, sh, base=3); trim(cv, [(math.cos(a) * 11.6, top + math.sin(a) * 11.6) for a in np.linspace(math.pi * 1.05, math.pi * 1.95, 9)], sh, 1)
+    cv.put(disc(cv, 0, top, 7.5), STEEL[1]); cv.put(disc(cv, 0, top, 7.5) & ~disc(cv, 0, top, 6.5), OL)
+    for a in np.linspace(0, TAU, 8, endpoint=False): rivet(cv, math.cos(a) * 10, top + math.sin(a) * 10)
+    glowdisc(cv, 0, top, 3.6, ACID)
+    # wrist: a gold-rimmed hex with a red lamp, rivets round it, flesh bulging at the joint
+    wx, wy = 2, top + 113
+    wr = P(cv, reg(6, 12, math.pi / 6, wx, wy)); rplate(cv, wr, base=3); trim_poly(cv, reg(6, 10, math.pi / 6, wx, wy), wr, 1)
+    cv.put(P(cv, reg(6, 6.4, math.pi / 6, wx, wy)), DARK); rivets_on(cv, reg(6, 8.4, 0, wx, wy))
+    glowdisc(cv, wx, wy, 3.6, CORE)
+    # the pincer: two ribbed blades with gold cutting edges and serrations, an acid lamp at each tip
+    o = [(-6, top + 120), (-24, top + 126), (-38, top + 140), (-36, top + 154), (-28, top + 144), (-16, top + 136), (4, top + 126)]
+    blade_plate(cv, o, base=3, edge=[o[0], o[1], o[2], o[3]], ribs=3, rib_from=(-4, top + 122), lamp=(-34, top + 148))
+    i_ = [(8, top + 120), (22, top + 126), (30, top + 140), (24, top + 154), (22, top + 142), (14, top + 134), (2, top + 126)]
+    blade_plate(cv, i_, base=2, edge=[i_[0], i_[1], i_[2], i_[3]], ribs=2, rib_from=(6, top + 122), lamp=(26, top + 146))
+    mass(cv, [(-7, top + 122, 3.2), (9, top + 123, 2.6)], ~wr)
     outline(cv); return cv
 
 def m_maw(open_=False, seed=53):

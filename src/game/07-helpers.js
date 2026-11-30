@@ -10,8 +10,8 @@ function spawn(e) { if (e.boxes) { const k = ENEMY_S * (e.boss || e.bigPart ? BO
 // a seed's look follows its pattern: fast shots are drawn-out grains, slow ones big pods, the rest round cells
 function seedLook(spd) { return spd >= 150 ? 1 : spd <= 76 ? 2 : 0; }
 // v35: the colour of seed each boss fires (tools/art/fx/bullets.py TINTS); the Warden and the Root keep the pink
-const BOSS_TINT = { gate: 'py', spindle: 'cy', matriarch: 'ac', loom: 'ic', corona: 'sn', choir: 'aq', firstgraft: 'bn', tesseract: 'lv' };
-const TINT_HALO = { py: '255,190,60', cy: '80,220,255', ac: '170,240,60', ic: '160,190,255', sn: '255,140,50', aq: '70,230,190', bn: '255,225,225', lv: '180,150,255' };
+const BOSS_TINT = { gate: 'py', spindle: 'cy', matriarch: 'ac', loom: 'ic', corona: 'sn', choir: 'aq', firstgraft: 'bn', tesseract: 'lv', halberd: 'py', brood: 'cy', helio: 'sn', root: 'cr' };
+const TINT_HALO = { py: '255,190,60', cy: '80,220,255', ac: '170,240,60', ic: '160,190,255', sn: '255,140,50', aq: '70,230,190', bn: '255,225,225', lv: '180,150,255', cr: '255,60,80' };
 function eshot(x, y, a, spd, thorn, r) {
   const look = thorn ? 0 : seedLook(spd);
   spd *= MODE.bspd * heatSpd();

@@ -66,7 +66,7 @@ const PENT = [0, 3, 5, 7, 10];
 function crackle(n, spread, vol, delay) { for (let i = 0; i < n; i++) sn(0.012 + Math.random() * 0.02, vol * (0.5 + Math.random() * 0.5), 'bandpass', 1500 + Math.random() * 4000, 0, { q: 2, delay: (delay || 0) + Math.random() * spread }); }
 let chackAt = 0, chackN = 0, latchRun = 0;
 // v36: which voice a graft plays (Options, GRAFT SOUND): Pat's three latch voices, or the v33 chack
-const GRAFT_SNDS = ['CLAMP', 'SIPHON', 'ARC', 'CHACK'];
+const GRAFT_SNDS = ['CLAMP', 'SIPHON', 'ARC', 'CHACK', 'BIND', 'CHIME'];
 const LATCH_STEPS = [1, 1.1225, 1.2599, 1.4983, 1.6818, 2, 2.2449, 2.5198, 2.9966];   // C5 major pentatonic, as ratios
 let graftSnd = (() => { const v = parseInt(store('graft.graftsnd'), 10); return v >= 0 && v < GRAFT_SNDS.length ? v : 0; })();   // v33: when the last graft chack was scheduled, and how many so far
 const sfx = {
@@ -91,7 +91,7 @@ const sfx = {
     const now = actx.currentTime, gap = 0.052;
     let at = Math.max(now, chackAt + gap);
     if (at - now > 0.34) return;
-    if (graftSnd < 3) {
+    if (GRAFT_SNDS[graftSnd] !== 'CHACK') {
       // a latch: each link of a run climbs the pentatonic, and the twelfth lands the chord
       latchRun = at - chackAt > 0.2 ? 0 : latchRun + 1; chackAt = at; chackN++;
       const name = 'latch_' + GRAFT_SNDS[graftSnd].toLowerCase(), pan = panX(x) + (chackN % 2 ? 0.1 : -0.1);

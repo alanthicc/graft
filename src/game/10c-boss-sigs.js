@@ -44,7 +44,7 @@ function loomGrid(cell, half) {
   for (let y = y0 - cell * 6; y < H + cell; y += cell) if (y > 240 && y < H - 6 && Math.abs(y - player.y) > cell * 0.35) laser({ x: -12, y }, { a: 0, warn: 1.3, burn: 0.9, w: 2.5, col: '#ffb347', quiet: true });
 }
 // a diamond lattice: beams falling at 45 degrees both ways from the top edge, crossing into diamonds
-function loomDiamonds(step, off) { let q = 0; for (let x = -W + off; x < W * 2; x += step) { laser({ x, y: -12 }, { a: Math.PI / 4, warn: 1.3, burn: 0.8, w: 2.5, col: '#ffb347', quiet: q++ > 0 }); laser({ x, y: -12 }, { a: Math.PI * 3 / 4, warn: 1.3, burn: 0.8, w: 2.5, col: '#ffb347', quiet: true }); } }
+function loomDiamonds(step, off) { let q = 0; for (let x = -W + off; x < W * 2; x += step) { laser({ x, y: -12 }, { a: Math.PI / 4, warn: 1.3, burn: 0.8, w: 2.5, len: (H + 30) * Math.SQRT2, col: '#ffb347', quiet: q++ > 0 }); laser({ x, y: -12 }, { a: Math.PI * 3 / 4, warn: 1.3, burn: 0.8, w: 2.5, len: (H + 30) * Math.SQRT2, col: '#ffb347', quiet: true }); } }
 
 // ===== the Corona: sun spokes, star shells, prominence loops =====
 // spokes: n rods of three flying straight out, a sunburst; each volley turned half a spoke from the last

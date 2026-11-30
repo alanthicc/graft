@@ -547,24 +547,96 @@ def mine(seed=112):
     outline(cv); return cv
 
 def weaver(seed=113):
-    cv = Canvas(34, 38)
-    pl(cv, [(3, -4), (14, 2), (15, 10), (5, 8)], base=2, panel=False)
-    pl(cv, [(3, 6), (11, 14), (6, 16)], base=3, panel=False)
-    body = P(cv, [(0, -16), (5, -8), (6, 6), (3, 16), (-3, 16), (-6, 6), (-5, -8)]); plate(cv, body, base=3, panel=False)
-    for sx in (1, -1): trim(cv, [(sx * 4, -4), (sx * 14, 2)], grow(cv.solid, 1), 1); dot(cv, sx * 14, 6, ICE[4])
-    line(cv, [(0, -14), (0, -8)], ICE[4], 1, body)
-    sock = disc(cv, 0, 1, 3.6); cv.put(sock, OL); glowdisc(cv, 0, 1, 2.8, ICE)
+    """v36: a spinneret craft. A segmented steel body (head, thorax, a banded abdomen) on four jointed legs, side
+    nacelles that spin the thread, a ring of amber eyes, a glowing spool in the thorax and a hot spinneret at the
+    tail, with the graft's flesh in the joints."""
+    rng = np.random.default_rng(seed); cv = Canvas(46, 54)
+    # legs first, so the body plates sit over their roots: armoured segments bent at a knee, a hooked dark tip
+    for sx in (1, -1):
+        for pts in ([(4, -6), (12, -11), (17, -18), (16, -23)], [(5, 9), (13, 12), (18, 18), (17, 23)]):
+            p = [(sx * x, y) for x, y in pts]
+            limb(cv, p[:3], 2.0, 1.3, 2, base=(3, 2), gold=False, ridge=False, rivet_=False)
+            line(cv, p[2:], STEEL[1], 1); dot(cv, *p[3], OL); dot(cv, *p[1], GOLD[4]); dot(cv, *p[2], STEEL[5])
+    # side nacelles: a riveted pod with a gold collar, cooling fins and an amber emitter the thread comes off
+    for sx in (1, -1):
+        nac = P(cv, [(sx * 7, -5), (sx * 14, -7), (sx * 18, -2), (sx * 17, 6), (sx * 9, 7)]); rplate(cv, nac, base=2)
+        trim(cv, [(sx * 8, -5), (sx * 14, -7)], grow(nac, 1), 1)
+        for fy in (-1, 1.5, 4): line(cv, [(sx * 10, fy), (sx * 14.5, fy)], STEEL[0], 1, shrink(nac, 1))
+        cv.put(disc(cv, sx * 16.2, 1, 2.6), OL); glowdisc(cv, sx * 16.2, 1, 1.9, SUN)
+        rivet(cv, sx * 10, -4); rivet(cv, sx * 11, 5)
+    # abdomen: four overlapping bands narrowing to the tail, a dorsal ridge, vents and rivet pairs
+    for i, (y, hw) in enumerate(((6, 7.4), (10.5, 6.6), (15, 5.6), (19, 4.4))):
+        b = P(cv, [(-hw, y - 2.8), (hw, y - 2.8), (hw - 1.3, y + 3), (-hw + 1.3, y + 3)])
+        rplate(cv, b, base=3 if i % 2 == 0 else 2)
+        cv.put(b & ~shift(b, 0, -1), STEEL[0])
+        if hw > 5: rivet(cv, -hw + 2, y); rivet(cv, hw - 2.5, y)
+        if i == 1: grille(cv, -2, y - 1, 4, 3, b, 2)
+    line(cv, [(0, 4), (0, 20)], STEEL[4], 1, cv.solid & cv.cover(lambda X, Y: Y > 3))
+    # the graft pushing out between two bands on one side, with a vein running up the flank
+    mass(cv, [(-7.4, 8.4, 2.0), (-6.4, 12.6, 1.6), (-8.6, 10.8, 1.2)])
+    thin_vein(cv, [(-6.5, 13), (-5, 17), (-3.5, 20)], cv.solid)
+    spin = P(cv, [(-2.8, 21.5), (2.8, 21.5), (1.8, 25), (-1.8, 25)]); rplate(cv, spin, base=1)
+    glowdisc(cv, 0, 23.6, 1.5, SUN); dot(cv, 0, 25.8, SUN[3])
+    # thorax: a hexagonal carapace with a gold rim, grilles either side and the spool glowing in a dark socket
+    hexp = reg(6, 8.2, 0, 0, -1.5, 0.95)
+    tho = P(cv, hexp); rplate(cv, tho, base=2); trim_poly(cv, hexp, grow(tho, 1), 1)
+    grille(cv, -7, -4, 2, 5, tho, 3); grille(cv, 5, -4, 2, 5, tho, 3)
+    cv.put(disc(cv, 0, -1.5, 3.8), OL); glowdisc(cv, 0, -1.5, 3.0, SUN)
+    for a in range(6): dot(cv, math.cos(a * TAU / 6 + 0.5) * 4.1, -1.5 + math.sin(a * TAU / 6 + 0.5) * 4.1, GOLD[3])
+    # head: a wedge with a keel and cheek plates, a crescent of eyes, two mandible prongs at the nose
+    head = P(cv, [(0, -22), (4.8, -16), (5.6, -10), (-5.6, -10), (-4.8, -16)]); rplate(cv, head, base=3)
+    for sx in (1, -1):
+        ck = P(cv, [(sx * 2.5, -13), (sx * 5.6, -14.5), (sx * 5.8, -10.2), (sx * 2.5, -10.2)]); rplate(cv, ck, base=2)
+        pr = P(cv, [(sx * 1.0, -21), (sx * 3.8, -25.5), (sx * 3.0, -20)]); plate(cv, pr, base=4, panel=False)
+        for j, (ex, ey) in enumerate(((1.5, -16.5), (3.0, -15.6), (3.4, -18.0))):
+            dot(cv, sx * ex, ey, SUN[5] if j == 0 else SUN[4])
+    line(cv, [(0, -21), (0, -11)], STEEL[5], 1, head); dot(cv, 0, -18.6, CORE[4])
+    rivet(cv, -4, -11.5); rivet(cv, 3, -11.5)
     outline(cv); return cv
 
 def antibody(seed=114):
-    """a Y of three armoured arms ending in claws round a flesh hub; it spins"""
-    rng = np.random.default_rng(seed); cv = Canvas(31, 31)
+    """v36: three wet flesh arms round a swollen hub, each ending in bone hooks held by a steel clamp. Glossy
+    bulbs with highlights, a pale slick on the skin, drips hanging off the arms, a red eye in the hub; it spins."""
+    rng = np.random.default_rng(seed); cv = Canvas(42, 42, 1.08)
+    SLIME = hx('#ffe8e0'); WET = [FLESH[0], FLESH[2], FLESH[3], hx('#d84a5a'), FLESH[4], SLIME]
+    arms = np.zeros((cv.h, cv.w), bool)
     for i in range(3):
-        a = -math.pi / 2 + i * TAU / 3
-        arm = P(cv, rot([(4, -3.5), (10, -3.2), (10, 3.2), (4, 3.5)], a)); plate(cv, arm, base=3, panel=False)
+        a = -math.pi / 2 + i * TAU / 3; curl = 0.55
+        # a tapering chain of bulbs that curls, each a separate swell with a crease between, so it reads as muscle
+        bulbs = []; d = 5.4
+        for k in range(5):
+            r = 3.4 - k * 0.42; aa = a + curl * (k / 4) ** 1.6
+            bulbs.append((math.cos(aa) * d, math.sin(aa) * d, r)); d += (r + r - 0.42) * 0.5
+        am = mass(cv, bulbs, ramp=WET); arms |= am
+        for k in range(1, 5):
+            x, y, r = bulbs[k]; aa = math.atan2(y, x) + math.pi / 2
+            sx_, sy_ = x + math.cos(aa) * r * 0.45, y + math.sin(aa) * r * 0.45
+            dot(cv, sx_, sy_, FLESH[0])
+        for (x, y, r) in bulbs:
+            dot(cv, x - r * 0.4, y - r * 0.45, SLIME)
+            if r > 2.4: dot(cv, x - r * 0.4 + 0.85, y - r * 0.45, FLESH[5])
+        tx, ty, tr = bulbs[-1]; aa = math.atan2(ty, tx); td = math.hypot(tx, ty) - 1.0
+        # a steel clamp ring over the last swell, then a pair of bone hooks
+        cl = P(cv, rot([(td, -2.0), (td + 1.6, -1.8), (td + 1.6, 1.8), (td, 2.0)], aa)); plate(cv, cl, base=3, panel=False)
         for s_ in (-1, 1):
-            c = P(cv, rot([(8.5, s_ * 1), (15, s_ * 5.5), (13.5, s_ * 1.5)], a)); plate(cv, c, base=4, panel=False)
-    mass(cv, [(0, 0, 6.5)], disc(cv, 0, 0, 6.5)); glowdisc(cv, 0, 0, 3, CORE)
+            hk = P(cv, rot([(td + 1.2, s_ * 0.5), (td + 3.4, s_ * 3.0), (td + 2.8, s_ * 4.2), (td + 2.2, s_ * 3.0), (td + 1.2, s_ * 1.5)], aa))
+            cv.put(hk, BONE[3]); cv.put(hk & ~shift(hk, 1, 1), BONE[4]); cv.put(hk & ~shift(hk, -1, -1), BONE[1])
+        # a drip hanging off the arm's trailing side
+        da = a + 0.15; dx, dy = math.cos(da) * 9.5 + 1.4, math.sin(da) * 9.5 + 2.4
+        mass(cv, [(dx, dy, 1.2), (dx + 0.2, dy + 1.6, 0.8)], ramp=WET)
+    # the swollen hub, a red eye sunk in it
+    pust = [(math.cos(a_) * 5.6, math.sin(a_) * 5.6, 2.0) for a_ in np.arange(6) * TAU / 6 + 0.5]
+    hub = mass(cv, [(0, 0, 5.8)] + pust, ramp=WET)
+    for (x, y, r) in pust: dot(cv, x - 0.8, y - 0.9, SLIME)
+    cv.put(disc(cv, 0, 0.3, 3.0), FLESH[0]); glowdisc(cv, 0, 0.3, 2.4, CORE); cv.put(disc(cv, 0.3, 0.5, 0.8), OL)
+    thin_vein(cv, [(-1.5, -5.5), (-4, -3.5), (-5.5, -1)], hub); thin_vein(cv, [(3.5, 3.5), (5, 1.5)], hub)
+    # the slick: pale glints on the upper-left rim of every swell, and wet specks scattered over the skin
+    skin = (arms | hub)
+    hi = skin & ~shift(skin, 1, 1)
+    cv.put(hi & ~shift(skin, 2, 2) & (cv.px[..., 0] > 120), SLIME)
+    ys, xs = np.nonzero(shrink(skin, 1) & (cv.px[..., 0] > 140))
+    for j in rng.choice(len(ys), min(len(ys), 4), replace=False):
+        cv.px[ys[j], xs[j]] = SLIME
     outline(cv); return cv
 
 def clot(seed=115):
@@ -616,7 +688,7 @@ def shard(seed=119):
     col = P(cv, [(-7, -6), (7, -6), (6, -1), (-6, -1)]); plate(cv, col, base=3, panel=False); dot(cv, 0, -4, GOLD[4])
     outline(cv); return cv
 
-REG = {'moth': (moth, (-0.08, -3.12)), 'mine': (mine, (0, 0)), 'weaver': (weaver, (-0.15, -2.12)), 'antibody': (antibody, (0, 0)),
+REG = {'moth': (moth, (-0.08, -3.12)), 'mine': (mine, (0, 0)), 'weaver': (weaver, (0.0, 0.0)), 'antibody': (antibody, (0, 0)),
        'clot': (clot, (0, 0)), 'valve': (valve, (-21.0, -0.12)), 'prism': (prism, (-0.15, -1.08)), 'seer': (seer, (0, 0)), 'shard': (shard, (-0.12, -2.08))}
 for _k, (_f, _) in REG.items(): pass
 

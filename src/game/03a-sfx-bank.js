@@ -207,10 +207,12 @@ function renderArmor(seed, sr) {
 //  clamp:  a sharp ratchet click and a crisp FM metallic lock
 //  siphon: a fast upward pitch sweep and a bright harmonic ping
 //  arc:    a crisp static snap and a punchy sine pop
+//  bind:   a short wet squelch (filtered noise, pitch dropping) under a soft rounded pop that bends up
+//  chime:  a glassy bell: an inharmonic FM strike with a bright attack and a short ring
 const LATCH_F = 523.25;
 function latchDecay(t, d, c) { if (t < 0 || t >= d) return 0; const u = t / d; return Math.exp(-c * u) * (1 - u); }
 function renderLatch(kind, seed, sr) {
-  const rnd = mulberry(seed), f = LATCH_F, d = kind === 'clamp' ? 0.085 : kind === 'siphon' ? 0.095 : 0.09, n = Math.floor(d * sr);
+  const rnd = mulberry(seed), f = LATCH_F, d = kind === 'clamp' ? 0.085 : kind === 'siphon' ? 0.095 : kind === 'bind' ? 0.11 : kind === 'chime' ? 0.16 : 0.09, n = Math.floor(d * sr);
   const L = new Float32Array(n), R = new Float32Array(n), TAUS = 2 * Math.PI;
   let pc = 0, pm = 0, p2 = 0, prev = 0;
   for (let i = 0; i < n; i++) {
@@ -227,6 +229,20 @@ function renderLatch(kind, seed, sr) {
       p2 += f * 3 / sr;
       const sp = t >= 0.025 ? latchDecay(t - 0.025, 0.07, 7) : 0, mn = (rnd() * 2 - 1) * 0.08 * latchDecay(t, 0.015, 6);
       v = 0.65 * tri * latchDecay(t, d, 5) + 0.25 * Math.sin(TAUS * p2) * sp + mn;
+    } else if (kind === 'bind') {
+      // the squelch: noise through a one-pole low-pass whose cutoff falls, wobbled a little, in the first 50 ms
+      const raw = rnd() * 2 - 1, cut = 0.05 + 0.35 * Math.exp(-t * 60) * (1 + 0.4 * Math.sin(TAUS * 38 * t));
+      prev += (raw - prev) * cut;
+      const sq = prev * 2.2 * latchDecay(t, 0.05, 4);
+      // the pop: a sine that starts a fifth low and bends up to the note, with a touch of its octave
+      const bend = 0.67 + 0.33 * Math.min(1, t / 0.03);
+      pc += f * bend / sr; p2 += f * 2 * bend / sr;
+      v = 0.46 * sq + 0.7 * (0.85 * Math.sin(TAUS * pc) + 0.12 * Math.sin(TAUS * p2)) * latchDecay(t, d, 6);
+    } else if (kind === 'chime') {
+      // a bell: carrier on the note, modulator at 3.5x so the partials ring inharmonic, index falling fast
+      pc += f / sr; pm += f * 3.5 / sr; p2 += f * 2.76 / sr;
+      const idx = 2.2 * Math.exp(-t * 30), tick = t < 0.004 ? (rnd() * 2 - 1) * (1 - t / 0.004) * 0.3 : 0;
+      v = 0.6 * Math.sin(TAUS * pc + idx * Math.sin(TAUS * pm)) * latchDecay(t, d, 4.5) + 0.18 * Math.sin(TAUS * p2) * latchDecay(t, d * 0.6, 6) + tick;
     } else {
       const raw = rnd() * 2 - 1, hp = raw - prev; prev = raw;
       const se = t < 0.014 ? latchDecay(t, 0.014, 5) : 0, pop = 1 + 0.18 * Math.exp(-t * 80);
@@ -252,7 +268,9 @@ function buildBank() {
     ['chack', () => renderChack(91, sr)], ['chack', () => renderChack(92, sr)], ['chack', () => renderChack(93, sr)], ['chack', () => renderChack(94, sr)],
     ['latch_clamp', () => renderLatch('clamp', 11, sr)], ['latch_clamp', () => renderLatch('clamp', 12, sr)],
     ['latch_siphon', () => renderLatch('siphon', 11, sr)], ['latch_siphon', () => renderLatch('siphon', 12, sr)],
-    ['latch_arc', () => renderLatch('arc', 11, sr)], ['latch_arc', () => renderLatch('arc', 12, sr)], ['latchChord', () => renderLatchChord(sr)],
+    ['latch_arc', () => renderLatch('arc', 11, sr)], ['latch_arc', () => renderLatch('arc', 12, sr)],
+    ['latch_bind', () => renderLatch('bind', 11, sr)], ['latch_bind', () => renderLatch('bind', 12, sr)],
+    ['latch_chime', () => renderLatch('chime', 11, sr)], ['latch_chime', () => renderLatch('chime', 12, sr)], ['latchChord', () => renderLatchChord(sr)],
     ['strike', () => renderStrike(71, sr)], ['strike', () => renderStrike(72, sr)], ['strike', () => renderStrike(73, sr)],
     ['blastS', () => renderBlast(0.3, 1.0, 31, sr)], ['blastS', () => renderBlast(0.36, 1.1, 32, sr)], ['blastS', () => renderBlast(0.32, 1.0, 33, sr)],
     ['armor', () => renderArmor(81, sr)], ['armor', () => renderArmor(82, sr)], ['armor', () => renderArmor(83, sr)],
