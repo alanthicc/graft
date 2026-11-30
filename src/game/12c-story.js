@@ -5,7 +5,7 @@
 // Wren flies the GRAFT. Maro guides him from the ground, and grew his ship from a cutting of the Root.
 // mood 0 is calm; 1 is Wren set on something, or Maro afraid for him. fx 'static' breaks the picture up.
 const STORY = {
-  s1: [['maro', 0, 'The growth reached the city overnight. The sky has gone green.'],
+  s1: [['maro', 0, 'The growth reached the city overnight. Now the sky is turning red.'],
        ['wren', 1, "Then I'll cut a hole in it."],
        ['maro', 0, 'Let their shots pass close. This ship keeps what it touches.']],
   warden: [['maro', 0, 'Something big is sealing the way up.'],

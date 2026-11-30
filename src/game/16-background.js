@@ -328,8 +328,8 @@ function drawBackground() {
     skyTile('sky_near', 0.95);
     // the hive's arrival turns the whole sky toward its red light
     if (m > 0.02) {
-      ctx.globalCompositeOperation = 'multiply'; ctx.fillStyle = 'rgba(200,70,120,' + (0.55 * m).toFixed(3) + ')'; ctx.fillRect(-20, -20, W + 40, H + 40);
-      ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = 'rgba(70,0,40,' + (0.25 * m).toFixed(3) + ')'; ctx.fillRect(-20, -20, W + 40, H + 40);
+      ctx.globalCompositeOperation = 'multiply'; ctx.fillStyle = 'rgba(255,96,72,' + (0.7 * m).toFixed(3) + ')'; ctx.fillRect(-20, -20, W + 40, H + 40);
+      ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = 'rgba(120,16,10,' + (0.4 * m).toFixed(3) + ')'; ctx.fillRect(-20, -20, W + 40, H + 40);
       ctx.globalCompositeOperation = 'source-over';
     }
   }
