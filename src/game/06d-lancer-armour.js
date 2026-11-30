@@ -118,6 +118,7 @@ function drawArmour(cx, cy, list, layer, k, sx) {
     ctx.fillStyle = '#3a0d16'; tDisc(r[4], r[5], 1.6); ctx.fillStyle = '#b3243a'; tDisc(r[4], r[5], 1);
     ctx.fillStyle = '#ff5a6e'; tDisc(r[4] + 0.4, r[5] - 0.3, 0.45);
   }
+  drawMut(list, layer, lv);
   // each plate's bead of light: green while fresh, a pulsing amber once ripe
   ctx.globalCompositeOperation = 'lighter';
   for (const g of list) {

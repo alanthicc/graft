@@ -42,7 +42,7 @@ function update(dt) {
   hitEnemies();
   updateEnemyBullets(dt);
   updateParts(dt);
-  updateBuds(dt); updateHazards(dt); updateCine(dt); updateFlesh(dt); updateSteal(dt); updateStealSeeds(dt);
+  updateBuds(dt); updateHazards(dt); updateCine(dt); updateFlesh(dt); updateSteal(dt); updateStealSeeds(dt); updateMut(dt);
   enemies = enemies.filter(e => !e.dead && !e.gone);
   if (state === 'play' && lives <= 0 && !player.alive && player.respawn <= 0) gameOver();
 }
@@ -220,7 +220,7 @@ function updateEnemyBullets(dt) {
       let broke = false;
       for (let i = 0; i < gp.length; i += 5) {
         const ex = gp[i] - b.x, ey = gp[i + 1] - b.y, rr = gp[i + 4] + b.r;
-        if (ex * ex + ey * ey < rr * rr && rings[gp[i + 2]][gp[i + 3]]) { breakGraft(gp[i + 2], gp[i + 3]); b.life = 0; broke = true; break; }
+        if (ex * ex + ey * ey < rr * rr && rings[gp[i + 2]][gp[i + 3]]) { if (mutMirror(gp[i + 2], gp[i + 3], b)) { b.life = 0; broke = true; break; } breakGraft(gp[i + 2], gp[i + 3]); b.life = 0; broke = true; break; }
       }
       if (broke) continue;
     }
