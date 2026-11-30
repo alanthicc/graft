@@ -9,10 +9,8 @@ const ripeOf = (g) => 1 + 2 * Math.min(1, g.age / RIPE_TIME);
 function graftCount() { let n = 0; for (const r of rings) for (const g of r) if (g) n++; return n; }
 function ringCount(i) { let n = 0; for (const g of rings[i]) if (g) n++; return n; }
 function ringsStarted() { let n = 0; for (let i = 0; i < 3; i++) if (ringCount(i)) n++; return n; }
-function slotPos(ri, si) {
-  const a = si * TAU / RING_N[ri] + ringRot[ri], r = RING_R[ri] * shellK;
-  return [player.x + Math.cos(a) * r, player.y + Math.sin(a) * r];
-}
+// v38: each slot is a plate on the Lancer armour (06d-lancer-armour.js), so a graft sits where its plate grows
+function slotPos(ri, si) { return lpWorld(lpIndex(ri, si), player.x, player.y, 1); }
 function graftPos(g) {
   const [x, y] = slotPos(g.ring, g.slot);
   if (g.fly > 0) {
@@ -23,26 +21,16 @@ function graftPos(g) {
   return [x, y];
 }
 function addGraft(bx, by) {
-  for (let ri = 0; ri < 3; ri++) {
-    const ring = rings[ri], n = RING_N[ri];
-    if (ring.every(Boolean)) continue;
-    const ang = Math.atan2(by - player.y, bx - player.x) - ringRot[ri];
-    let best = -1, bd = 1e9;
-    for (let si = 0; si < n; si++) {
-      if (ring[si]) continue;
-      let d = Math.abs(((si * TAU / n - ang) % TAU + TAU + Math.PI) % TAU - Math.PI);
-      if (d < bd) { bd = d; best = si; }
-    }
-    const g = ring[best] = { ring: ri, slot: best, age: 0, fly: GRAFT_FLY, fx: bx, fy: by };
-    graftFeelAdd(g);
-    return g;
-  }
-  return false;
+  const pick = lpPick(bx, by); if (!pick) return false;
+  const [ri, si] = pick;
+  const g = rings[ri][si] = { ring: ri, slot: si, age: 0, fly: GRAFT_FLY, fx: bx, fy: by };
+  graftFeelAdd(g);
+  return g;
 }
 function clearShell(burst) {
   for (let ri = 0; ri < 3; ri++) for (let si = 0; si < RING_N[ri]; si++) {
     const g = rings[ri][si]; if (!g) continue;
-    if (burst) { const [x, y] = graftPos(g); spark(x, y, 4, '#b8ffcf', 120); }
+    if (burst) { const [x, y] = graftPos(g); spark(x, y, 4, '#b8ffcf', 120); if (g.fly <= 0) lpThrow(g); }
     rings[ri][si] = null;
   }
 }
@@ -50,11 +38,17 @@ function breakGraft(ri, si) {
   const before = ringCount(ri);
   heatAdd(-0.01);
   const kill = [si];
-  if (ri === 2 && MODE.cracks) { kill.push((si + 1) % 18, (si + 17) % 18); }
+  if (ri === 2 && MODE.cracks) {
+    // cracks spread to the two nearest plates of the outer layer
+    const [x0, y0] = slotPos(ri, si), near = [];
+    for (let k = 0; k < 18; k++) if (k !== si && rings[2][k]) { const [x, y] = slotPos(2, k); near.push([(x - x0) ** 2 + (y - y0) ** 2, k]); }
+    near.sort((a, b) => a[0] - b[0]); for (const n of near.slice(0, 2)) kill.push(n[1]);
+  }
   for (const k of kill) {
     const g = rings[ri][k]; if (!g) continue;
     const [x, y] = graftPos(g);
     spark(x, y, 4, '#ffd0d0', 140); spark(x, y, 3, '#ff5a6e', 90);
+    if (g.fly <= 0) lpBreak(ri, k);
     parts.push({ x, y, vx: 0, vy: 0, life: 0.14, max: 0.14, size: 9, kind: 'muzzle', color: '#ffffff' });
     rings[ri][k] = null;
   }
@@ -96,6 +90,7 @@ function release(all) {
   for (const g of list) {
     value += 50 * ripeOf(g);
     const [x, y] = graftPos(g), a = Math.atan2(y - p.y, x - p.x);
+    if (g.fly <= 0) lpThrow(g);
     shards.push({ x, y, vx: Math.cos(a) * 200, vy: Math.sin(a) * 200 - 80, t: 0, life: 2.6, relMult, relN: N, ripe: Math.min(1, g.age / RIPE_TIME) });
     rings[g.ring][g.slot] = null;
   }

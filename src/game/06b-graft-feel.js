@@ -28,7 +28,7 @@ function graftClamp(g) {
   rumble(0.18, 0.4, 150);
 }
 // the seed seats in its slot: a bead of light starts down the tendril
-function graftSeat(g) { gfVeins.push({ ring: g.ring, slot: g.slot, t: 0, run: g.run || 1 }); }
+function graftSeat(g) { g.pop = 1; gfVeins.push({ ring: g.ring, slot: g.slot, t: 0, run: g.run || 1 }); }
 function graftLock() {
   gfLock = 1; shake = Math.max(shake, 0.24); wave(player.x, player.y, 0.7, 0.45); rumble(0.85, 0.5, 170);
   for (let i = 0; i < 6; i++) { const a = i * TAU / 6, r = (RING_R[2] + 7) * shellK; spark(player.x + Math.cos(a) * r, player.y + Math.sin(a) * r, 2, '#ffe2a8', 80); }
@@ -42,7 +42,7 @@ function updateGraftFeel(dt) {
   const d = Math.exp(-dt * 18); gfFlinchX *= d; gfFlinchY *= d;
   gfPump = Math.max(0, gfPump - dt * 2.4); gfLock = Math.max(0, gfLock - dt * 1.6);
   if (t - gfLastAt > 0.6) gfRunHeat = Math.max(0, gfRunHeat - dt * 0.8);
-  for (const r of rings) for (const g of r) if (g && g.bite > 0) g.bite = Math.max(0, g.bite - dt * 7);
+  for (const r of rings) for (const g of r) if (g) { if (g.bite > 0) g.bite = Math.max(0, g.bite - dt * 7); if (g.pop > 0) g.pop = Math.max(0, g.pop - dt * 7); }
   for (let i = gfVeins.length - 1; i >= 0; i--) {
     const v = gfVeins[i]; v.t += dt;
     if (v.t >= GF.veinT) {
@@ -85,7 +85,7 @@ function drawGraftSkin(list) {
 }
 // lock: six armour plates slam in round the outer ring, flash gold, then fade
 function drawGraftLock(x, y) {
-  if (gfLock <= 0 || !PIX) return;
+  if (gfLock <= 0 || !PIX || lpArt()) return;   // the Lancer plates flash instead
   const u = 1 - gfLock, slide = u < 0.08 ? 1 - u / 0.08 : 0, R = (RING_R[2] + 7) * shellK + slide * 12;
   const a = gfLock > 0.5 ? 1 : gfLock * 2;
   for (let i = 0; i < 6; i++) {

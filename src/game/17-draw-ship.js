@@ -68,7 +68,9 @@ function drawShip(x, y, s) {
   const RP = steel && SHIP_ROLL && rollArt() ? rollPick(SHIP_ROLL) : null;
   const EX = (steel ? 2.4 : art ? 5.4 : 4) * (RP ? Math.max(0.15, Math.abs(RP.c)) * (RP.mir ? -1 : 1) : 1), EY = steel ? 18 : art ? 15 : 13, EW = steel ? 1.5 : art ? 2.2 : 1.8;
   ctx.globalCompositeOperation = 'lighter';
+  const noJets = steel && s === undefined && lpArt() && lpBellOn();   // the thruster bell's flame takes over
   for (const ex of [-EX, EX]) {
+    if (noJets) continue;
     const fl = (art || steel ? 12 : 9) + Math.sin(t * 40 + ex) * 1.5 + Math.random() * 2;
     if (PIX) {
       // pixel flame: rows one pixel tall, narrowing and cooling from white through cyan to deep blue
@@ -208,6 +210,8 @@ function drawShip(x, y, s) {
   ctx.restore();
 }
 function drawShellAt(cx, cy, list, k) {
+  // the Lancer armour draws its own plates (drawArmour); here only the seeds still being reeled in on their tendrils
+  if (artOk('st_ship') && lpArt()) { const fly = list.filter(g => g.fly > 0); drawTendrils(cx, cy, fly, k || 1); return drawSeedShards(cx, cy, fly); }
   if (artOk('st_ship')) { drawTendrils(cx, cy, list, k || 1); drawGraftSkin(list); return drawSeedShards(cx, cy, list); }
   if (PIX) return drawShellPix(cx, cy, list, k || 1);
   drawTendrils(cx, cy, list, k || 1); drawGraftSkin(list);
@@ -232,7 +236,7 @@ function drawShellAt(cx, cy, list, k) {
 }
 function liveShell() {
   const list = [];
-  for (const ring of rings) for (const g of ring) if (g) list.push({ ring: g.ring, slot: g.slot, age: g.age, fly: g.fly, fx: g.fx, fy: g.fy, bite: g.bite || 0, run: g.run || 1, pos: graftPos(g) });
+  for (const ring of rings) for (const g of ring) if (g) { const r = lpRow(lpIndex(g.ring, g.slot)); list.push({ ring: g.ring, slot: g.slot, age: g.age, fly: g.fly, fx: g.fx, fy: g.fy, bite: g.bite || 0, run: g.run || 1, pop: g.pop || 0, pos: graftPos(g), root: [player.x + r[4] * SHIP_S, player.y + r[5] * SHIP_S] }); }
   return list;
 }
 // the victory roll: a barrel roll squashes the ship across its width, a spin turns it about its centre
@@ -248,16 +252,23 @@ function withPose(fn, flat) {
 }
 function drawPlayer() {
   const p = player;
+  drawArmourFx();
   if (!p.alive || shipHidden()) return;
   if (p.inv > 0 && Math.floor(t * 18) % 2 === 0) ctx.globalAlpha = 0.4;
   SHIP_BANK = p.roll || p.spin ? 0 : Math.round(clamp(p.bank || 0, -1, 1) * 2);
   const RA = rollArt(); SHIP_ROLL = RA ? (p.roll || clamp(p.bank || 0, -1, 1) * BANK_MAX) : 0;
-  withPose(() => drawShip(p.x + gfFlinchX, p.y + gfFlinchY), RA);
+  // v38: the Lancer armour, rings 1 and 2 under the hull and ring 0 over it, squeezed with the hull as it banks
+  const shell = liveShell(), X = p.x + gfFlinchX, Y = p.y + gfFlinchY, bx = p.roll || p.spin ? 1 : Math.max(0.6, Math.cos(clamp(p.bank || 0, -1, 1) * BANK_MAX * 0.8));
+  const al = ctx.globalAlpha;
+  if (lpArt() && lpBellOn()) withPose(() => drawBellFlame(X, Y, 1, bx));
+  ctx.globalAlpha = al; withPose(() => drawArmour(X, Y, shell, 'under', 1, bx));
+  ctx.globalAlpha = al; withPose(() => drawShip(X, Y), RA);
   SHIP_BANK = 0; SHIP_ROLL = 0;
+  ctx.globalAlpha = al; withPose(() => drawArmour(X, Y, shell, 'over', 1, bx));
   ctx.globalAlpha = 1;
   // a glint runs down the hull each time it rolls edge-on
   if (p.roll) { const e = 1 - Math.abs(Math.cos(p.roll)); if (e > 0.6 && PIX) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = (e - 0.6) * 2; ctx.fillStyle = '#e8f6ff'; pxLine(p.x, p.y - 19, p.x, p.y + 15, 1); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; } }
-  withPose(() => drawShellAt(p.x, p.y, liveShell(), shellK));
+  withPose(() => drawShellAt(p.x, p.y, shell, shellK));
   drawGraftLock(p.x, p.y);
   // overgrowth ready: a gold ring breathing round the full shell
   if (ogReady && PIX) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.35 + 0.25 * Math.sin(t * 6) + ogReadyT * 0.6; ctx.fillStyle = '#ffc04a'; pxArc(p.x, p.y, (RING_R[2] + 7) * shellK, 0, TAU, 1); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; }
@@ -336,7 +347,7 @@ function tLine(x0, y0, x1, y1, w) {
 function tDisc(x, y, r) { if (PIX) pxDisc(x, y, r); else { ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill(); } }
 function drawTendrils(cx, cy, list, k) {
   for (const g of list) {
-    const [sx, sy] = g.pos, [rx, ry] = tendrilRoot(cx, cy, sx, sy, k);
+    const [sx, sy] = g.pos, [rx, ry] = g.root || tendrilRoot(cx, cy, sx, sy, k);
     // while lashing out, the tip runs from the root to the bullet; after that it holds the seed
     let tx = sx, ty = sy, reach = 1;
     if (g.fly > 0) {

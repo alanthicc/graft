@@ -111,8 +111,10 @@ function drawTitle() {
   ctx.fillStyle = UI.vein; ctx.fillRect(W / 2 - 78, 162.5, 156, 0.5); uiNode(W / 2, 162.75, 1.6);
   txt('A VERTICAL SHOOTER  ·  ' + LAST_STAGE + ' STAGES', W / 2, 184, 9, UI.sub, 'center', FM, 500);
   const cx = W / 2, cy = 262 + Math.sin(t * 1.6) * 4;
+  drawArmour(cx, cy, DEMO, 'under', 1.3);
   drawShip(cx, cy, 1.3);
-  drawShellAt(cx, cy, DEMO.map(g => { const a = g.slot * TAU / RING_N[g.ring] + ringRot[g.ring], r = RING_R[g.ring] * 1.3; return Object.assign({ pos: [cx + Math.cos(a) * r, cy + Math.sin(a) * r] }, g); }), 1.3);
+  drawArmour(cx, cy, DEMO, 'over', 1.3);
+  if (!lpArt()) drawShellAt(cx, cy, DEMO.map(g => { const a = g.slot * TAU / RING_N[g.ring] + ringRot[g.ring], r = RING_R[g.ring] * 1.3; return Object.assign({ pos: [cx + Math.cos(a) * r, cy + Math.sin(a) * r] }, g); }), 1.3);
   ctx.fillStyle = '#fff'; if (PIX) pxDisc(cx, cy, 2.2); else { ctx.beginPath(); ctx.arc(cx, cy, 2.2, 0, TAU); ctx.fill(); }
   const lines = [
     ['Only the white core kills you.', UI.txt],

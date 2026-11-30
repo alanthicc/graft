@@ -1,0 +1,147 @@
+// ---------- the Lancer armour (v38) ----------
+// Grafting no longer hangs seeds on spinning rings: each graft grows a steel plate onto the jet itself, so the ship
+// gets beefier as the shell fills. Ring 0 thickens the hull (6 plates), ring 1 stretches the wings and tail (12),
+// ring 2 makes it a forward-swept gunship with a thruster bell at the tail (18). Plates grow on the side you graze
+// first. A red thorn that hits a plate heats it, cracks it and shatters it, leaving a raw socket of flesh.
+// Hold focus and the armour folds in tight round the jet like a swing-wing; let go and it snaps back out.
+// Release and overgrowth still throw the whole shell off. Art and plate data: tools/art/fx/lancer/export.py.
+const LP_BASE = [0, 6, 18];
+let foldF = 0, foldV = 0, foldLock = 0;
+const lpSocks = {}, lpFx = [], lpFlakes = [];
+const lpIndex = (ri, si) => LP_BASE[ri] + si;
+const lpArt = () => artOk('st_lp0_0');
+// where plate p sits right now (fold blended between the two nearest exported levels), in units from the player
+function lpRow(p, f) {
+  const u = clamp(f === undefined ? foldF : f, 0, 1) * (LP_LV - 1), i0 = Math.min(LP_LV - 2, Math.floor(u)), k = u - i0;
+  const a = LP[i0][p], b = LP[i0 + 1][p], o = [];
+  for (let j = 0; j < 7; j++) o.push(a[j] + (b[j] - a[j]) * k);
+  return o;
+}
+function lpLevel() { return clamp(Math.round(clamp(foldF, 0, 1) * (LP_LV - 1)), 0, LP_LV - 1); }
+function lpWorld(p, ox, oy, k) { const r = lpRow(p); return [ox + r[0] * SHIP_S * k, oy + r[1] * SHIP_S * k]; }
+// the side you graze first grows first: plates fill inward-out on that side, then the other side catches up
+function lpPick(bx, by) {
+  const side = bx < player.x ? 1 : 0;
+  for (const sd of [side, 1 - side]) for (let ri = 0; ri < 3; ri++) {
+    let best = -1, bd = 1e9;
+    for (let si = 0; si < RING_N[ri]; si++) {
+      if (rings[ri][si] || si % 2 !== sd) continue;
+      const [x, y] = lpWorld(lpIndex(ri, si), player.x, player.y, 1), d = (x - bx) ** 2 + (y - by) ** 2;
+      if (d < bd) { bd = d; best = si; }
+    }
+    if (best >= 0) return [ri, best];
+  }
+  return null;
+}
+// the thruster bell is two plates at the tail; with both on, it fires
+function lpBellOn() {
+  if (state === 'title' || state === 'attract' || !player.alive) return false;
+  const a = rings[2][LP_BELL[0] - 18], b = rings[2][LP_BELL[1] - 18];
+  return !!(a && b && a.fly <= 0 && b.fly <= 0);
+}
+function updateFold(dt) {
+  const was = foldF, tgt = focusing && player.alive ? 1 : 0;
+  // a spring, so the armour overshoots a touch as it locks in and bounces as it opens
+  const h = Math.min(dt, 1 / 30);
+  foldV += ((tgt - foldF) * 340 - foldV * 23) * h; foldF += foldV * h;
+  if (tgt && was < 0.92 && foldF >= 0.92 && graftCount()) {
+    foldLock = 1;
+    if (actx && !muted && gate('fold', 120)) { tone(1500, 0.025, 'square', 0.025); tone(190, 0.06, 'triangle', 0.07, 0.6); }
+  }
+  foldLock = Math.max(0, foldLock - dt * 7);
+  for (const k in lpSocks) { lpSocks[k] -= dt; if (lpSocks[k] <= 0 || rings[k / 100 | 0][k % 100]) delete lpSocks[k]; }
+  for (let i = lpFx.length - 1; i >= 0; i--) { const e = lpFx[i]; e.t += dt; e.x += e.vx * dt; e.y += e.vy * dt; e.vy += e.g * dt; e.rot += e.vr * dt; if (e.t >= e.life) lpFx.splice(i, 1); }
+  for (let i = lpFlakes.length - 1; i >= 0; i--) { const f = lpFlakes[i]; f.t += dt; f.x += f.vx * dt; f.y += f.vy * dt; f.vy += 160 * dt; f.vx *= 0.97; if (f.t >= f.life) lpFlakes.splice(i, 1); }
+}
+// a red thorn hit this plate: it flares hot, splits, and the shards fly off; a raw socket stays where it grew
+function lpBreak(ri, si) {
+  const p = lpIndex(ri, si), r = lpRow(p), lv = lpLevel(), [x, y] = lpWorld(p, player.x, player.y, 1);
+  const ax = r[0] - r[4], ay = r[1] - r[5], L = Math.hypot(ax, ay) || 1;
+  lpFx.push({ kind: 'crack', p, lv, x, y, cx: r[0], cy: r[1], vx: ax / L * 40, vy: ay / L * 40 - 20, g: 120, rot: 0, vr: (p % 2 ? -1 : 1) * 5, t: 0, life: 0.22 });
+  const cols = ['#fff2ea', '#f0605a', '#b82830', '#828c9a', '#535c6a', '#c4ccd6'];
+  for (let i = 0; i < 7; i++) {
+    const a = Math.atan2(ay, ax) + (Math.random() - 0.5) * 2.2, s = 60 + Math.random() * 110;
+    lpFlakes.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 30, t: 0, life: 0.35 + Math.random() * 0.3, c: cols[i % cols.length], w: i < 3 ? 2 : 1 });
+  }
+  lpSocks[ri * 100 + si] = 4;
+}
+// release: each plate is thrown off the hull, spinning away as it goes
+function lpThrow(g) {
+  const p = lpIndex(g.ring, g.slot), r = lpRow(p), [x, y] = lpWorld(p, player.x, player.y, 1);
+  const ax = r[0], ay = r[1] + 2, L = Math.hypot(ax, ay) || 1, s = 150 + Math.random() * 80;
+  lpFx.push({ kind: 'throw', p, lv: lpLevel(), x, y, cx: r[0], cy: r[1], vx: ax / L * s, vy: ay / L * s - 40, g: 60, rot: 0, vr: (Math.random() - 0.5) * 14, t: 0, life: 0.5, ripe: g.age >= RIPE_TIME });
+}
+// one plate sprite with its centre at world (wx, wy)
+function lpDrawAt(p, lv, wx, wy, rot, k) {
+  const r = LP[lv][p];
+  ctx.save(); ctx.translate(wx, wy); if (rot) ctx.rotate(rot); ctx.scale(SHIP_S * k, SHIP_S * k);
+  spr('st_lp' + lv + '_' + p, -r[0], -r[1], 1);
+  ctx.restore();
+}
+// the armour on a ship at (cx, cy): layer 'under' is rings 1 and 2 (beneath the hull), 'over' is ring 0
+function drawArmour(cx, cy, list, layer, k, sx) {
+  if (!lpArt()) return false;
+  k = k || 1; sx = sx || 1;
+  const lv = lpLevel(), open = foldF < 0 ? 1 - foldF * 0.35 : 1, lock = foldLock > 0.4;
+  ctx.save(); ctx.translate(cx, cy); ctx.scale(SHIP_S * k * sx * open, SHIP_S * k);
+  const order = layer === 'under' ? [2, 1] : [0];
+  for (const ri of order) for (const g of list) {
+    if (g.ring !== ri || g.fly > 0) continue;
+    const p = lpIndex(g.ring, g.slot);
+    FL = (g.pop || 0) > 0.35 || lock || gfLock > 0.75;
+    spr('st_lp' + lv + '_' + p, 0, 0, 1);
+    FL = false;
+  }
+  // raw sockets where plates tore away
+  for (const key in lpSocks) {
+    const ri = key / 100 | 0, si = key % 100; if ((layer === 'under') !== (ri > 0)) continue;
+    const r = LP[lv][lpIndex(ri, si)], a = Math.min(1, lpSocks[key]);
+    ctx.globalAlpha = a; ctx.fillStyle = '#3a0d16'; tDisc(r[4], r[5], 1.6); ctx.fillStyle = '#b3243a'; tDisc(r[4], r[5], 1);
+    ctx.fillStyle = '#ff5a6e'; tDisc(r[4] + 0.4, r[5] - 0.3, 0.45); ctx.globalAlpha = 1;
+  }
+  // each plate's bead of light: green while fresh, a pulsing amber once ripe
+  ctx.globalCompositeOperation = 'lighter';
+  for (const g of list) {
+    if (g.fly > 0 || (layer === 'under') !== (g.ring > 0)) continue;
+    const r = LP[lv][lpIndex(g.ring, g.slot)], ripe = g.age >= RIPE_TIME, pu = ripe ? 0.7 + 0.3 * Math.sin(t * 8 + g.slot) : 0.8;
+    glowDot(r[2], r[3], ripe ? 3.6 : 2.8, ripe ? `rgba(255,180,80,${0.5 * pu})` : `rgba(110,255,170,${0.4 * pu})`);
+    ctx.fillStyle = ripe ? '#ffd98a' : '#a8ffcc'; tDisc(r[2], r[3], 0.55);
+  }
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.restore();
+  return true;
+}
+// the thruster's flame: a blue pixel plume from the bell's mouth, longer while you hold focus
+function drawBellFlame(cx, cy, k, sx) {
+  const f = clamp(foldF, 0, 1.1), mouthY = cy + LP_MOUTH[0] * SHIP_S * k, hw0 = LP_MOUTH[1] * SHIP_S * k * 0.82 * (sx || 1);
+  const L = (13 + 7 * f + Math.sin(t * 37) * 1.5 + Math.random() * 1.5) * k, p = 1 / PXS, rows = Math.max(2, Math.round(L * PXS));
+  ctx.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < rows; i++) {
+    const u = i / rows, hw = Math.max(p / 2, Math.round(hw0 * Math.pow(1 - u, 0.75) * (1 - 0.1 * f) * PXS) / PXS);
+    if (u > 0.75 && (i + Math.floor(t * 30)) % 2) continue;
+    ctx.fillStyle = u < 0.18 ? '#f0fbff' : u < 0.42 ? '#a8e4ff' : u < 0.7 ? '#3aa8ff' : '#2f5bff';
+    ctx.fillRect(Math.round((cx - hw) * PXS) / PXS, Math.round(mouthY * PXS) / PXS + i * p, Math.max(p, hw * 2), p);
+    if (u < 0.5) { ctx.fillStyle = '#eafcff'; const cw = Math.max(p, Math.round(hw * 0.35 * PXS) / PXS); ctx.fillRect(Math.round((cx - cw) * PXS) / PXS, Math.round(mouthY * PXS) / PXS + i * p, cw * 2, p); }
+  }
+  if (PIX) pxGlow(cx, mouthY + 4 * k, 9 * k + 3 * f, 'rgba(90,170,255,0.28)');
+  ctx.globalCompositeOperation = 'source-over';
+}
+// plates breaking and being thrown, in world space
+function drawArmourFx() {
+  if (!lpArt()) return;
+  for (const e of lpFx) {
+    const u = e.t / e.life;
+    if (e.kind === 'crack') {
+      FL = u < 0.45; ctx.globalAlpha = 1 - u * 0.6;
+      lpDrawAt(e.p, e.lv, e.x, e.y, e.rot, 1); FL = false;
+      glowDot(e.x, e.y, 9 * (1 - u) + 3, `rgba(255,70,80,${0.8 * (1 - u)})`);
+    } else {
+      ctx.globalAlpha = u < 0.5 ? 1 : 1 - (u - 0.5) * 2; FL = u < 0.1;
+      lpDrawAt(e.p, e.lv, e.x, e.y, e.rot, 1); FL = false;
+      if (e.ripe) glowDot(e.x, e.y, 6, `rgba(255,190,90,${0.4 * (1 - u)})`);
+    }
+    ctx.globalAlpha = 1;
+  }
+  for (const f of lpFlakes) { ctx.globalAlpha = 1 - f.t / f.life; ctx.fillStyle = f.c; ctx.fillRect(Math.round(f.x * PXS) / PXS, Math.round(f.y * PXS) / PXS, f.w / PXS * 1.5, 1 / PXS * 1.5); }
+  ctx.globalAlpha = 1;
+}

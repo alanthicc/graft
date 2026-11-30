@@ -52,6 +52,7 @@ function updatePlayer(dt) {
   fullGlow = Math.max(0, fullGlow - dt); if (fullShown && graftCount() < 36) fullShown = false;
   focusing = !!(keys.focus || touchFocus || padFocus);
   shellK += ((focusing ? 0.74 : 1) - shellK) * Math.min(1, dt * 10);
+  updateFold(dt);
   updateGraftFeel(dt);
   for (const ring of rings) for (const g of ring) if (g) {
     if (g.fly > 0) {
@@ -205,7 +206,7 @@ function updateEnemyBullets(dt) {
   const p = player, live = p.alive && state === 'play', canDie = live && p.inv <= 0 && p.enter <= 0;
   // precompute graft positions for thorn collisions
   const gp = [];
-  if (live) for (let ri = 0; ri < 3; ri++) for (let si = 0; si < RING_N[ri]; si++) { const g = rings[ri][si]; if (g && g.fly <= 0) { const [x, y] = slotPos(ri, si); gp.push(x, y, ri, si); } }
+  if (live) for (let ri = 0; ri < 3; ri++) for (let si = 0; si < RING_N[ri]; si++) { const g = rings[ri][si]; if (g && g.fly <= 0) { const [x, y] = slotPos(ri, si); gp.push(x, y, ri, si, Math.max(3.5, lpRow(lpIndex(ri, si))[6] * SHIP_S * 0.9)); } }
   let nearD = 99;
   for (const b of eBullets) {
     if (b.mv) bulletMove(b, dt);
@@ -217,8 +218,8 @@ function updateEnemyBullets(dt) {
     if (canDie && d2 < hitR * hitR) { b.life = 0; playerHit(); return; }
     if (b.thorn && gp.length) {
       let broke = false;
-      for (let i = 0; i < gp.length; i += 4) {
-        const ex = gp[i] - b.x, ey = gp[i + 1] - b.y, rr = 3.5 + b.r;
+      for (let i = 0; i < gp.length; i += 5) {
+        const ex = gp[i] - b.x, ey = gp[i + 1] - b.y, rr = gp[i + 4] + b.r;
         if (ex * ex + ey * ey < rr * rr && rings[gp[i + 2]][gp[i + 3]]) { breakGraft(gp[i + 2], gp[i + 3]); b.life = 0; broke = true; break; }
       }
       if (broke) continue;
