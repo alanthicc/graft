@@ -1,1 +1,5 @@
-{ "stage2": { "loopStart": 35.063, "loopEnd": 169.181 } }
+{
+  "stage1": { "loopStart": 52.815, "loopEnd": 162.814 },
+  "stage2": { "loopStart": 35.063, "loopEnd": 169.181 },
+  "stage3": { "loopStart": 62.7157, "loopEnd": 164.533 }
+}

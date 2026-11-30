@@ -7,6 +7,9 @@
 const SONG_SLOTS = { title: 'title', vault: 'stage1', hive: 'stage2', corona: 'stage3', heart: 'stage4', root: 'stage5',
   bwarden: 'boss1', bmatriarch: 'boss2', bcorona: 'boss3', bfirst: 'boss4', broot: 'boss5', boss: 'boss', ending: 'ending' };
 const SONG_RMS = 1.4;   // how loud a song plays into musicGain (the band sits about here)
+// songs in music/ are mastered to one loudness (stage2's loop: -8.8 LUFS integrated), so they all get the same lift,
+// the one stage2 got from SONG_RMS; only songs dropped onto the game are levelled by their own RMS
+const SONG_LIFT = 5.77;
 const STAGE_BOSS_SONG = [null, 'bwarden', 'bmatriarch', 'bcorona', 'bfirst', 'broot'];
 const rec = { bufs: {}, loading: {}, failed: {}, src: null, gain: null, slot: null, used: [], pinned: {}, note: '', noteT: 0, pos: {}, t0: 0 };
 function recSlot(song) {
@@ -14,7 +17,7 @@ function recSlot(song) {
   return s && (rec.pinned[s] || typeof SONG_FILES !== 'undefined' && SONG_FILES[s] && !rec.failed[s]) ? s : null;
 }
 // where a song really starts and ends: the loop points from music/loops.json, or the first and last sound above a hush
-function recBounds(b, info) {
+function recBounds(b, info, own) {
   const d = b.getChannelData(0), th = 0.004, sr = b.sampleRate;
   let i0 = 0, i1 = d.length - 1;
   while (i0 < i1 && Math.abs(d[i0]) < th) i0++;
@@ -23,7 +26,7 @@ function recBounds(b, info) {
   const ls = info.loopStart != null ? +info.loopStart : start, le = info.loopEnd != null ? +info.loopEnd : end;
   // songs come mastered far quieter than the band at musicGain, so lift each one to the band's level by its loudness
   let sq = 0, n = 0; for (let i = i0; i < i1; i += 64) { sq += d[i] * d[i]; n++; }
-  const rms = Math.sqrt(sq / Math.max(1, n)), lvl = Math.max(0.5, Math.min(10, SONG_RMS / Math.max(1e-4, rms)));
+  const rms = Math.sqrt(sq / Math.max(1, n)), lvl = own ? SONG_LIFT : Math.max(0.5, Math.min(10, SONG_RMS / Math.max(1e-4, rms)));
   return { start: Math.min(start, ls), loopStart: ls, loopEnd: le > ls + 0.5 ? le : end, lvl };
 }
 function recLoad(slot) {
@@ -33,7 +36,7 @@ function recLoad(slot) {
   const info = SONG_FILES[slot];
   fetch(info.src).then(r => { if (!r.ok) throw new Error('missing'); return r.arrayBuffer(); })
     .then(a => new Promise((ok, no) => { const p = actx.decodeAudioData(a, ok, no); if (p && p.then) p.then(ok, no); }))
-    .then(b => { rec.bufs[slot] = Object.assign({ buf: b }, recBounds(b, info)); rec.loading[slot] = false; recKeep(slot); })
+    .then(b => { rec.bufs[slot] = Object.assign({ buf: b }, recBounds(b, info, true)); rec.loading[slot] = false; recKeep(slot); })
     .catch(() => { rec.loading[slot] = false; rec.failed[slot] = true; });
 }
 // decoded songs are big (about 40 MB for three minutes), so keep only the three used last

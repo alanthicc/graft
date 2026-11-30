@@ -105,7 +105,7 @@ function stealGrabDie(n) {
   if (n.plate) { stealFree(n.x, n.y, n.plate); popup(n.x, n.y - 10, 'CUT LOOSE', '#b8ffcf'); }
 }
 // a plate the boss got home: it grafts onto the boss, blunting your shots and spitting thorns
-function stealHome(B, pl) {
+function stealHome(B, pl, quiet) {
   const used = new Set(); for (const o of enemies) if (!o.dead && !o.gone && o.type === 'stolen' && o.parent === B) used.add(o.k);
   let k = 0; while (used.has(k)) k++;
   const [ox, oy] = stealSlot(B, k);
@@ -119,8 +119,8 @@ function stealHome(B, pl) {
     },
     onDeath(n) { stealFree(n.x, n.y, n.plate); popup(n.x, n.y - 12, 'RECLAIMED', '#b8ffcf'); },
     draw: drawStolen });
-  spark(B.x + ox, B.y + oy, 8, '#ff5a6e', 110); tone(140, 0.3, 'sawtooth', 0.06, 70);
-  showToast('IT GRAFTED YOUR PLATE', '#ff8f8f');
+  spark(B.x + ox, B.y + oy, 8, pl.rival ? '#ff5ab4' : '#ff5a6e', 110); tone(140, 0.3, 'sawtooth', 0.06, 70);
+  if (!quiet) showToast('IT GRAFTED YOUR PLATE', '#ff8f8f');
 }
 // a freed plate flies back to you and regrafts where it can
 const stealSeeds = [];
@@ -228,7 +228,10 @@ function drawStolen(n) {
     ctx.fillStyle = '#2a0810'; stealLine(n.x, n.y, n.x + Math.cos(a) * L, n.y + Math.sin(a) * L, 3);
     ctx.fillStyle = c; stealLine(n.x, n.y, n.x + Math.cos(a) * (L - 1.5), n.y + Math.sin(a) * (L - 1.5), 1.2);
   }
-  lpDrawAt(n.plate.p, n.plate.lv, n.x, n.y, Math.PI + Math.sin(n.t * 1.5) * 0.15, k);
+  const rot = Math.PI + Math.sin(n.t * 1.5) * 0.15;
+  if (n.plate.rival && artOk('st_lpr_' + n.plate.p)) {   // the rival's black-mirror plate
+    const r = LP[0][n.plate.p]; ctx.save(); ctx.translate(n.x, n.y); ctx.rotate(rot); ctx.scale(SHIP_S * k, SHIP_S * k); spr('st_lpr_' + n.plate.p, -r[0], -r[1], 1); ctx.restore();
+  } else lpDrawAt(n.plate.p, n.plate.lv, n.x, n.y, rot, k);
   // a pulsing ring says it is yours to take back
   const pu = 0.5 + 0.5 * Math.sin(n.t * 4);
   ctx.fillStyle = n.flashT > 0 ? '#ffffff' : '#b8ffcf'; ctx.globalAlpha = 0.45 + 0.45 * pu; pxArc(n.x, n.y, 11 + 2 * pu, 0, TAU, 1.5);

@@ -7,14 +7,27 @@
 // v35b (Pat: "I kill him before I barely notice him"): 80 hit points (was 24), no hit worth more than 2 (a release
 // shard does 4 or more), and shots ping off while it flies in.
 const RIVAL_STAY = 25, RIVAL_CD = 40, RIVAL_MAX = 2, RIVAL_PLATE_HP = 2, RIVAL_GRAZE = 20, RIVAL_HP = 80, RIVAL_HIT_MAX = 2;
-let rivalN = 0, rivalCd = 0, rivalOn = true;
-function rivalReset() { rivalN = 0; rivalCd = 0; }
+let rivalN = 0, rivalCd = 0, rivalOn = true, rivalLoot = 0;
+function rivalReset() { rivalN = 0; rivalCd = 0; rivalLoot = 0; }
+// the rematch: a rival that gets away with plates hands them to this stage's boss, which wears them as armour
+// (one stolen-plate mount per 4 plates, up to three). Shoot them off and they come back to you: RECLAIMED.
+const RIVAL_LOOT_PER = 4;
+function rivalRematch() {
+  const B = bossRef;
+  if (!rivalLoot || !B || !B.song || B.dead || B.phase === 'enter' || state !== 'play' || typeof stealHome !== 'function') return;
+  const n = Math.min(STEAL_MAX - stealPlates(B), Math.ceil(rivalLoot / RIVAL_LOOT_PER)); rivalLoot = 0;
+  if (n <= 0) return;
+  for (let i = 0; i < n; i++) stealHome(B, { p: lpIndex(1, i * 4), lv: lpLevel(), ripe: false, rot: 0, rival: true }, true);
+  B.stolenN = stealPlates(B);
+  showToast('IT WEARS THE RIVAL\'S PLATES', '#ff8fc8'); sfx.alarm();
+}
 const rivalAt = () => Math.min(0.5, heatCap() - 0.05);
 // plates fill in the order you'd fill yours: the hull ring first, then outward
 const RIVAL_ORDER = (() => { const o = []; for (let ri = 0; ri < 3; ri++) for (let si = 0; si < RING_N[ri]; si++) o.push([ri, si]); return o; })();
 function rivalHere() { for (const e of enemies) if (e.type === 'rival' && !e.dead && !e.gone) return e; return null; }
 function updateRival(dt) {
   if (rivalCd > 0) rivalCd -= dt;
+  rivalRematch();
   if (!rivalOn || state !== 'play' || bossRef || holdTimeline || victory || cine || lesson || !player.alive || player.enter > 0) return;
   if (practice && practice.kind !== 'stage') return;
   if (rivalN >= RIVAL_MAX || rivalCd > 0 || heat < rivalAt() - 1e-6 || rivalHere() || !artOk('st_rival')) return;
@@ -38,7 +51,7 @@ function rivalUpdate(e, dt) {
     e.leave = true;
     if (state === 'play' && !bossRef) showToast(e.plates.length ? 'IT GOT AWAY WITH ' + e.plates.length + ' PLATES' : 'THE RIVAL FLED', '#ff8fc8');
   }
-  if (e.leave) { e.y -= 170 * dt; if (e.y < -70) e.gone = true; return; }
+  if (e.leave) { e.y -= 170 * dt; if (e.y < -70) { e.gone = true; if (state === 'play') rivalLoot = e.plates.length; } return; }
   // drift across the upper screen, swooping at the nearest enemy bullet it can reach
   let tx = W / 2 + Math.sin(e.life * 0.55 + e.ph) * W * 0.3, ty = H * (0.2 + 0.07 * Math.sin(e.life * 0.9 + e.ph));
   let best = null, bd = 150 * 150;

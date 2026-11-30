@@ -153,6 +153,16 @@ const sfx = {
     notes.forEach((m, i) => sv('triangle', midi(m), midi(m), 1.1 - i * 0.08, 0.05, { verb: 0.8, delay: 0.62 + i * 0.045 }));
     for (const m of [78, 85, 90]) sv('sine', midi(m) * 1.003, midi(m), 1.3, 0.025, { verb: 0.9, delay: 0.9, attack: 0.08 });
   },
+  // v35 Bloom: the lock thunk an octave up, a low swell rising a fifth under a soft breath, and a bright
+  // three-note chord that rings into the room
+  bloom(x) {
+    if (!gate('bloom', 250)) return;
+    const p = panX(x);
+    bank('bioLock', 0.5, { pan: p, rate: 1.25, vary: 0, verb: 0.35 });
+    sv('sine', 110, 165, 0.55, 0.12, { attack: 0.04, sweep: 0.3, verb: 0.3 });
+    sn(0.45, 0.05, 'bandpass', 900, 3200, { attack: 0.08, q: 1.2, verb: 0.4 });
+    [440, 554.4, 659.3].forEach((f, i) => sv('triangle', f, f, 0.9, 0.035, { delay: 0.03 + i * 0.035, attack: 0.02, lp: 3000, verb: 0.6 }));
+  },
   graze() { if (gate('graze', 50)) sn(0.025, 0.04, 'highpass', 6500, 9000); },
   // a graft breaking: brittle crunch grains, a glassy ring and a dull knock
   crack() {

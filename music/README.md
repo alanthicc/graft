@@ -25,3 +25,8 @@ Opening graft.html straight from disk can't load them, so it plays the coded mus
 
 To try songs without rebuilding, drag files named like the slots (stage1.wav, boss2.mp3) onto the game.
 They play at once, even from a graft.html opened from disk, and last until the page is reloaded.
+
+All songs here are mastered to the same loudness, about -8.8 LUFS integrated over the looping part (stage2's level),
+and the game gives them all the same lift. To level a new song, raise it with a limiter until its loop measures the same:
+
+    ffmpeg -ss <loopStart> -to <loopEnd> -i stageN.mp3 -af ebur128 -f null -
