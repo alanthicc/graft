@@ -30,6 +30,8 @@ function pixBake(wu, hu, paint, pal, levels, cd) {
 function pixDraw(c, x, y) {
   ctx.drawImage(c, Math.round(x * PXS - c.width / 2) / PXS, Math.round(y * PXS - c.height / 2) / PXS, c.width / PXS, c.height / PXS);
 }
+// v54: a sprite drawn at k times its size (Pat: the sower's orange pod a smidgen smaller)
+function pixDrawK(c, x, y, k) { const w = c.width * k, h = c.height * k; ctx.drawImage(c, Math.round(x * PXS - w / 2) / PXS, Math.round(y * PXS - h / 2) / PXS, w / PXS, h / PXS); }
 const dir16 = (vx, vy) => ((Math.round(Math.atan2(vy, vx) / (TAU / 16)) % 16) + 16) % 16;
 const PB = { ok: null };
 // v35: the hand-pixelled bullet sheet (tools/art/fx/bullets.py). Falls back to the baked vector shapes if it's missing.

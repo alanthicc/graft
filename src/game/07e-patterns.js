@@ -28,6 +28,14 @@ function bulletMove(b, dt) {
     }
     return;
   }
+  // v54, the corkscrew: a seed running out along a heading (hx.a) while it twists round that line, its offset
+  // growing over the first few dozen pixels; two strands half a turn apart wrap round each other like a vine
+  if (b.hx) {
+    const h = b.hx; h.d += h.sp * dt;
+    const amp = Math.min(13, h.d * 0.3), o = Math.sin(h.d / 15 + h.ph) * amp, ca = Math.cos(h.a), sa = Math.sin(h.a);
+    b.x = h.ox + ca * h.d - sa * o; b.y = h.oy + sa * h.d + ca * o; b.vx = b.vy = 0; b.ang = h.a;
+    return;
+  }
   // v49, the gravity well: a seed bends toward the Nautilus that is pulling, and is swallowed if it falls in
   if (b.wellE) {
     const w = b.wellE;
@@ -44,6 +52,8 @@ function bulletMove(b, dt) {
   if (b.zz) { b.zt -= dt; if (b.zt <= 0) { b.zt += b.zz; b.zs = -b.zs; } a = b.zb + b.zs * b.za; }
   if (b.av && b.age < (b.avT || 99)) a += b.av * dt;
   if (b.wv) a += Math.cos(b.age * b.wf) * b.wv * dt;
+  // v54, the bloom: a seed that braked to a halt sets off again at goT, on heading goA, speeding up to goMax
+  if (b.goT && b.age >= b.goT) { b.goT = 0; a = b.goA; b.acc = b.goAcc; b.minS = 0; b.maxS = b.goMax; }
   if (b.acc) sp = clamp(sp + b.acc * dt, b.minS || 0, b.maxS || 420);
   if (b.stop && b.age >= b.stop) {
     a = aim(b.x, b.y); sp = b.goS * MODE.bspd * heatSpd(); b.stop = 0; b.av = 0; b.acc = 0;
@@ -179,6 +189,6 @@ function galaxy(x, y, e) {
   for (let k = 0; k < 5; k++) {
     const a = off + k * TAU / 5;
     for (let j = 0; j < 8; j++) eshotX(x, y, a, 46 + j * 13, Object.assign({ look: 0 }, o));
-    eshotX(x, y, a, 160, Object.assign({ look: 9, r: 7, tint: 'fr' }, o));
+    eshotX(x, y, a, 160, Object.assign({ look: 9, r: 6, sk: 0.84, tint: 'fr' }, o));   // v54 (Pat): a smidgen smaller
   }
 }
