@@ -118,6 +118,7 @@ function startBoss() {
     onDeath(e) {
       for (const o of enemies) if (o.parent === e && !o.dead) { o.dead = true; explode(o.x, o.y, 1.2); }
       bigBlast(e.x, e.y, 90, 18); cancelBullets(); bossRef = null;
+      wsWreck(e);   // v46: the hull breaks up and rains down
       startVictory(e);
     },
     draw: drawWarship, drawAbove: drawWarshipOver });
@@ -242,4 +243,77 @@ function drawWsTurret(n) {
   scaledAt(n.x, n.y, WS_K, () => { spr('st_dn_tur', n.x + kx / WS_K, n.y + ky / WS_K, 1, r); sprGlow('st_dn_tur_glow', n.x, n.y, 1, r, 0.5 + n.kick * 0.5); });
   if (n.kick > 0.6) glowDot(n.x + Math.cos(n.gunA) * 18, n.y + Math.sin(n.gunA) * 18, 6, 'rgba(255,170,80,0.7)');
   return true;
+}
+// ---------- the debris rain (v46) ----------
+// When the eye dies, the hull breaks along its seams into eight pieces: both outer wings, both inner wings,
+// both pylons, and the central pod split behind the eye. The engines go out. Each piece burns and trails smoke,
+// tumbles off and sinks, shrinking and dimming into the sky below you; armour plates and embers rain down across
+// the screen and a few pieces blow apart on the way. It is spectacle only: nothing in it can hurt you.
+// Seams are in the sprite's own pixels (864 x 560); m() mirrors a left piece to the right.
+const WS_SEAMS = (() => {
+  const m = (P) => P.map(([x, y]) => [864 - x, y]);
+  const LO = [[5, 285], [215, 170], [228, 250], [205, 330], [222, 420], [226, 436], [5, 436]];
+  const LI = [[215, 170], [300, 138], [300, 470], [226, 470], [226, 436], [222, 420], [205, 330], [228, 250]];
+  const LP = [[300, 10], [372, 10], [372, 300], [358, 330], [372, 380], [372, 470], [300, 470]];
+  const CF = [[372, 0], [492, 0], [492, 250], [470, 268], [432, 240], [400, 264], [372, 250]];
+  const CR = [[372, 250], [400, 264], [432, 240], [470, 268], [492, 250], [492, 520], [372, 520]];
+  // polygon, launch velocity (x, y), spin
+  return [[LO, -54, -34, -0.95], [m(LO), 54, -30, 0.9], [LI, -44, -22, -0.5], [m(LI), 46, -26, 0.55],
+    [LP, -20, -8, -0.28], [m(LP), 22, -10, 0.3], [CF, 4, -18, 0.16], [CR, -3, 10, -0.1]];
+})();
+let wrecks = [], wreckRain = 0, wreckAt = [180, 165];
+function wsWreck(e) {
+  if (!artOk('st_dn_eye')) return;
+  const s = SPR.st_dn_eye, w = s.w * WS_K, h = s.h * WS_K;
+  const toL = ([px, py]) => [(px / 864 - 0.5) * w, (py / 560 - 0.5) * h];
+  wrecks = WS_SEAMS.map(([P, vx, vy, vr]) => {
+    const L = P.map(toL), cx = L.reduce((a, p) => a + p[0], 0) / L.length, cy = L.reduce((a, p) => a + p[1], 0) / L.length;
+    return { L, cx, cy, x: e.x + cx, y: e.y + cy, vx, vy, vr, rot: 0, sc: 1, age: 0, fireT: 0, blastAt: rand(0.7, 2.4), blasted: false };
+  });
+  wreckRain = 2.2; wreckAt = [e.x, e.y];
+}
+// a point on a piece, on screen
+function wreckPoint(p) {
+  const q = p.L[(Math.random() * p.L.length) | 0], u = Math.random() * 0.8;
+  const lx = (q[0] - p.cx) * u * p.sc, ly = (q[1] - p.cy) * u * p.sc, c = Math.cos(p.rot), s = Math.sin(p.rot);
+  return [p.x + lx * c - ly * s, p.y + lx * s + ly * c];
+}
+function updateWrecks(dt) {
+  if (!wrecks.length && wreckRain <= 0) return;
+  for (const p of wrecks) {
+    p.age += dt; p.vy += 105 * dt; p.vx *= 1 - 0.25 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.rot += p.vr * dt;
+    p.sc = Math.max(0.5, 1 - p.age * 0.15);
+    p.fireT -= dt;
+    if (p.fireT <= 0 && parts.length < 1100) {
+      p.fireT = 0.035;
+      const [x, y] = wreckPoint(p);
+      parts.push({ x, y, vx: rand(-15, 15), vy: rand(-55, -20), life: 0.45, max: 0.45, size: rand(4, 8) * p.sc, kind: 'fire' });
+      parts.push({ x, y, vx: rand(-10, 10), vy: rand(-40, -15), life: 1.3, max: 1.3, size: rand(7, 13) * p.sc, kind: 'smoke' });
+    }
+    if (!p.blasted && p.age > p.blastAt) { p.blasted = true; const [x, y] = wreckPoint(p); explode(x, y, 1.3); p.vr *= 1.6; }
+  }
+  wrecks = wrecks.filter(p => p.y < H + 220 && p.age < 7);
+  if (wreckRain > 0) {
+    wreckRain -= dt;
+    // armour plates flung out across the screen, tumbling and burning, and embers falling
+    if (Math.random() < dt * 26 && parts.length < 1150) { const life = rand(2, 3); parts.push({ kind: 'plate', key: 'st_plate' + ((Math.random() * 5) | 0), x: wreckAt[0] + rand(-170, 170), y: wreckAt[1] + rand(-80, 80), vx: rand(-90, 90), vy: rand(-110, 20), rot: rand(0, TAU), vr: rand(-7, 7), size: rand(0.9, 1.6), life, max: life, burn: Math.random() < 0.7, fall: true }); }
+    if (Math.random() < dt * 40 && parts.length < 1150) parts.push({ x: rand(0, W), y: rand(-10, H * 0.6), vx: rand(-20, 20), vy: rand(60, 160), life: rand(0.8, 1.6), max: 1.6, size: rand(1, 2), kind: 'spark', color: '#ffd27a' });
+  }
+}
+// drawn under everything else in the air: the pieces are falling away beneath you
+function drawWrecks() {
+  if (!wrecks.length || !artOk('st_dn_eye')) return;
+  const s = SPR.st_dn_eye, w = s.w * WS_K, h = s.h * WS_K;
+  for (const p of wrecks) {
+    ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot); ctx.scale(p.sc, p.sc); ctx.translate(-p.cx, -p.cy);
+    ctx.beginPath(); p.L.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.closePath();
+    ctx.save(); ctx.clip();
+    ctx.drawImage(s.im, -w / 2, -h / 2, w, h);
+    // it hazes into the sky as it sinks
+    const fade = Math.min(0.75, (1 - p.sc) * 1.5); ctx.fillStyle = 'rgba(120,40,40,' + fade.toFixed(2) + ')'; ctx.fillRect(-w / 2, -h / 2, w, h);
+    ctx.restore();
+    // the torn edges still glow
+    ctx.strokeStyle = 'rgba(255,140,60,' + (0.85 - fade).toFixed(2) + ')'; ctx.lineWidth = 1.4 / p.sc; ctx.stroke();
+    ctx.restore();
+  }
 }

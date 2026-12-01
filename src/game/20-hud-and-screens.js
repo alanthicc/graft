@@ -279,7 +279,7 @@ function render() {
   }
   drawBackground();
   if (!menuBg()) {
-    drawCreep();
+    drawCreep(); drawWrecks();
     for (const e of enemies) if (e.ground) drawEnemy(e);
     for (const e of enemies) if (!e.ground && !e.onTop) drawEnemy(e);
     for (const e of enemies) if (e.onTop) drawEnemy(e);
