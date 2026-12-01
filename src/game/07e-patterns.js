@@ -154,6 +154,6 @@ function galaxy(x, y, e) {
   for (let k = 0; k < 5; k++) {
     const a = off + k * TAU / 5;
     for (let j = 0; j < 8; j++) eshotX(x, y, a, 46 + j * 13, Object.assign({ look: 0 }, o));
-    eshotX(x, y, a, 160, Object.assign({ look: 2, r: 5.5, tint: 'fr' }, o));
+    eshotX(x, y, a, 160, Object.assign({ look: 9, r: 7, tint: 'fr' }, o));
   }
 }

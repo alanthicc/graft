@@ -49,7 +49,7 @@ function wsBeam(e) {
 // obstacles, and every so often a red ring with one gap opened toward you
 function wsChrysanthemum(e, x, y, dt) {
   e.cA = (e.cA ?? 0.4) - dt; e.cB = (e.cB ?? 0) - dt; e.cC = (e.cC ?? 1.2) - dt;
-  if (e.cA <= 0) { e.cA = 2.4; e.cP = (e.cP || 0) + 1; for (let i = 0; i < 8; i++) eshotX(x, y, i * TAU / 8 + e.cP * 0.2, 44, { look: 2, r: 5.5, av: 0.12 }); }
+  if (e.cA <= 0) { e.cA = 2.4; e.cP = (e.cP || 0) + 1; for (let i = 0; i < 8; i++) eshotX(x, y, i * TAU / 8 + e.cP * 0.2, 44, { look: 9, r: 7, av: 0.12 }); }
   while (e.cB <= 0) { e.cB += 0.11; e.cN = (e.cN || 0) + 1; const off = e.cN * 0.085; for (let i = 0; i < 6; i++) eshotX(x, y, off + i * TAU / 6, 122, { look: 1, av: 0.55, avT: 1.4 }); }
   if (e.cC <= 0) { e.cC = 1.8; const n = 26, g = aim(x, y); for (let i = 0; i < n; i++) { const a = g + i * TAU / n; if (Math.abs(Math.atan2(Math.sin(a - g), Math.cos(a - g))) < 0.32) continue; eshot(x, y, a, 96, true); } }
 }
@@ -61,7 +61,7 @@ function wsCorkscrew(e, x, y, dt) {
     e.kA += 0.09; e.th1 = (e.th1 || 0) + 0.15; e.th2 = (e.th2 || 0) - 0.15;
     for (let k = 0; k < 3; k++) { eshotX(x, y + 10, e.th1 + k * TAU / 3, 104, { look: 0, tint: '' }); eshotX(x, y + 10, e.th2 + k * TAU / 3 + 0.5, 104, { look: 0 }); }
   }
-  if (e.kS <= 0) { e.kS = 2; const n = 12, off = aim(x, y) + Math.PI / n; for (let i = 0; i < n; i++) eshotX(x, y, off + i * TAU / n, 150, { acc: -250, minS: 0, stop: 1.4, goS: 210 }, true); }
+  if (e.kS <= 0) { e.kS = 2; const n = 12, off = aim(x, y) + Math.PI / n; for (let i = 0; i < n; i++) eshotX(x, y, off + i * TAU / n, 150, { acc: -250, minS: 0, stop: 1.4, goS: 210 }, true); later(0.6, () => { if (e.hp > 0) sfx.thornLock(x); }); }
 }
 function startBoss() {
   holdTimeline = true;

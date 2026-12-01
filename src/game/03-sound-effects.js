@@ -373,6 +373,7 @@ const sfx = {
   needlerDie(x) { if (gate('nDie', 50)) bank('en_needlerDie', 0.6, { pan: panX(x), vary: 0.08 }); },
   bloomDie(x) { return !gate('bDie', 40) || bank('en_bloomDie', 0.55, { pan: panX(x), vary: 0.1 }); },   // false until the bank is ready, so the old pop plays
   sowerOpen(x) { if (gate('sOpen', 200)) bank('en_sowerOpen', 0.5, { pan: panX(x), vary: 0.04 }); },
+  thornLock(x) { if (gate('tLock', 300)) bank('thornLock', 0.55, { pan: panX(x), vary: 0.04, verb: 0.08 }); },   // v46: the Corkscrew's thorns catch in midair
   sowerDie(x) { if (gate('sDie', 120)) bank('en_sowerDie', 0.8, { pan: panX(x), vary: 0.05, verb: 0.15 }); },
   bloom() { sn(0.04, 0.4, 'highpass', 900, 0); sv('sine', 140, 50, 0.2, 0.4, { dirt: true }); sv('sine', 220, 520, 0.18, 0.12, { verb: 0.5 }); crackle(6, 0.12, 0.08); },
   // an enemy firing thorns: a sharp rising zip

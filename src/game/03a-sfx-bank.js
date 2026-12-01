@@ -258,6 +258,31 @@ function renderBioLock(sr) {
   }
   return [L, R];
 }
+// v46: the thorn lock: a ring of thorns slams to a halt in midair. A hard steel latch: a cracking transient, two
+// clangy inharmonic partials that die in a few milliseconds, a second ratchet tooth just behind the first, and a
+// short saturated knock under both. About 0.16 s, dry and hard, so you hear the instant before they dart.
+function renderThornLock(seed, sr) {
+  const rnd = mulberry(seed), n = Math.floor(0.16 * sr), L = new Float32Array(n), R = new Float32Array(n);
+  const wn = new Float32Array(n); for (let i = 0; i < n; i++) wn[i] = rnd() * 2 - 1;
+  const crack = svf(wn, () => 7000, 0.8, 2, sr), grit = svf(wn, () => 2600 + rnd() * 300, 2.5, 1, sr);
+  const p1 = 2350 + rnd() * 150, p2 = p1 * 1.63, p3 = p1 * 2.71, k0 = 160 + rnd() * 25, gap = 0.022 + rnd() * 0.006;
+  let kph = 0;
+  for (let i = 0; i < n; i++) {
+    const t = i / sr, t2 = t - gap;
+    kph += 2 * Math.PI * k0 * (1 + 1.2 * Math.exp(-t / 0.004)) / sr;
+    const tooth = (a, g) => a < 0 ? 0 : g * (crack[i] * Math.exp(-a / 0.0015) * 1.6 + grit[i] * Math.exp(-a / 0.006) * 1.8
+      + (Math.sin(2 * Math.PI * p1 * a) * 0.6 + Math.sin(2 * Math.PI * p2 * a) * 0.4 + Math.sin(2 * Math.PI * p3 * a) * 0.25) * Math.exp(-a / 0.012));
+    const knock = Math.sin(kph) * Math.exp(-t / 0.022) * 1.5;
+    const v = tooth(t, 1) + tooth(t2, 0.75) + knock;
+    L[i] = Math.tanh(v * 1.8) * 0.9;
+    R[i] = Math.tanh((tooth(t, 0.95) + tooth(t2, 0.8) + knock) * 1.8) * 0.9;
+  }
+  // roll the top off so it lands as solid steel, not hiss
+  const lpk = 1 - Math.exp(-2 * Math.PI * 6000 / sr); let l = 0, r = 0, l2 = 0, r2 = 0;
+  for (let i = 0; i < n; i++) { l += (L[i] - l) * lpk; r += (R[i] - r) * lpk; l2 += (l - l2) * lpk; r2 += (r - r2) * lpk; L[i] = l2; R[i] = r2; }
+  for (let i = n - Math.floor(0.02 * sr); i < n; i++) { const k = (n - i) / (0.02 * sr); L[i] *= k; R[i] *= k; }
+  return [L, R];
+}
 function buildBank() {
   if (!actx || bankQ) return;
   const sr = actx.sampleRate;
@@ -270,6 +295,7 @@ function buildBank() {
     ...['chitin', 'synapse', 'ferro'].flatMap(k => BIO_SCALE.map((f, i) => ['bio_' + k + '_' + i, () => renderBio(k, f, 42 + i, sr)])), ['bioLock', () => renderBioLock(sr)],
     ['strike', () => renderStrike(71, sr)], ['strike', () => renderStrike(72, sr)], ['strike', () => renderStrike(73, sr)],
     ['blastS', () => renderBlast(0.3, 1.0, 31, sr)], ['blastS', () => renderBlast(0.36, 1.1, 32, sr)], ['blastS', () => renderBlast(0.32, 1.0, 33, sr)],
+    ['thornLock', () => renderThornLock(111, sr)], ['thornLock', () => renderThornLock(112, sr)], ['thornLock', () => renderThornLock(113, sr)],
     ['armor', () => renderArmor(81, sr)], ['armor', () => renderArmor(82, sr)], ['armor', () => renderArmor(83, sr)],
     ['klaxon', () => renderKlaxon(sr)],
     ['blastM', () => renderBlast(0.62, 1.9, 41, sr)], ['blastM', () => renderBlast(0.68, 2.0, 42, sr)],

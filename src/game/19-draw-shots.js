@@ -57,6 +57,8 @@ function drawEBullets() {
         // v36: the new boss shapes (diamond, halo, needle, barbed vine bud), in the boss's colour where it has them
         // v37: the Choir's sung note swells and shrinks on its own clock
         if (b.look === 8) { const sk = SPR['pb_fr_shell' + dir16(b.vx, b.vy) + '_' + (ph & 1)]; if (sk) { pixDraw(sk.im, b.x, b.y); continue; } }
+        // v46: the heavy orange pod, a molten core in a cracked crust
+        if (b.look === 9 && SPR['pb_fr_pod_0']) { pixDraw(SPR['pb_fr_pod_' + (ph & 3)].im, b.x, b.y); continue; }
         if (b.look === 7) { pixDraw(SPR['pb_note_' + (Math.floor(b.life * 9 + b.x * 0.05) % 6)].im, b.x, b.y); continue; }
         if (b.look >= 3) {
           const tq = SPR[tp + 'ring_0'] ? tp : 'pb_', d = dir16(b.vx, b.vy);
@@ -70,8 +72,8 @@ function drawEBullets() {
     }
     for (const b of eBullets) {
       if (b.thorn) { pixDraw(PB.thorn[dir16(b.vx, b.vy)], b.x, b.y); continue; }
-      if (b.look === 1 || b.look === 3 || (b.look >= 5 && b.look !== 7)) { pixDraw(PB.rice[dir16(b.vx, b.vy) & 7], b.x, b.y); continue; }
-      if (b.look === 2 || b.look === 4 || b.look === 7) { pixDraw(PB.orb, b.x, b.y); continue; }
+      if (b.look === 1 || b.look === 3 || (b.look >= 5 && b.look !== 7 && b.look !== 9)) { pixDraw(PB.rice[dir16(b.vx, b.vy) & 7], b.x, b.y); continue; }
+      if (b.look === 2 || b.look === 4 || b.look === 7 || b.look === 9) { pixDraw(PB.orb, b.x, b.y); continue; }
       pixDraw(PB.seedBody, b.x, b.y);
       pixDraw(PB.nucleus, b.x + Math.sin(b.life * 7) * 0.8, b.y + Math.cos(b.life * 7) * 0.8);
     }
@@ -87,7 +89,7 @@ function drawEBullets() {
   ctx.fill();
   ctx.globalCompositeOperation = 'source-over';
   ctx.fillStyle = '#3a0a22'; ctx.beginPath();
-  for (const b of eBullets) if (!b.thorn && b.look !== 1) { const R = b.look === 2 ? b.r * 1.45 : b.r * 1.05; ctx.moveTo(b.x + R, b.y); ctx.arc(b.x, b.y, R, 0, TAU); }
+  for (const b of eBullets) if (!b.thorn && b.look !== 1) { const R = b.look === 2 || b.look === 9 ? b.r * 1.45 : b.r * 1.05; ctx.moveTo(b.x + R, b.y); ctx.arc(b.x, b.y, R, 0, TAU); }
   ctx.fill();
   for (const b of eBullets) if (!b.thorn && b.look === 1) {
     ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(Math.atan2(b.vy, b.vx));
@@ -97,7 +99,7 @@ function drawEBullets() {
     ctx.restore();
   }
   ctx.fillStyle = '#ffc6dd'; ctx.beginPath();
-  for (const b of eBullets) if (!b.thorn && b.look !== 1) { const R = b.look === 2 ? b.r * 1.25 : b.r * 0.8; ctx.moveTo(b.x + R, b.y); ctx.arc(b.x, b.y, R, 0, TAU); }
+  for (const b of eBullets) if (!b.thorn && b.look !== 1) { const R = b.look === 2 || b.look === 9 ? b.r * 1.25 : b.r * 0.8; ctx.moveTo(b.x + R, b.y); ctx.arc(b.x, b.y, R, 0, TAU); }
   ctx.fill();
   ctx.strokeStyle = 'rgba(255,240,248,0.85)'; ctx.lineWidth = 0.8; ctx.stroke();
   ctx.fillStyle = '#b8336e'; ctx.beginPath();

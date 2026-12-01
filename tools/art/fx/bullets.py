@@ -149,6 +149,33 @@ NDL = [(7.6, 0), (3, -1.5), (-3.5, -1.5), (-7.4, 0), (-3.5, 1.5), (3, 1.5)]
 SHELL = [(6.6, 0), (5.4, -2.1), (2.4, -3.0), (-4.6, -3.0), (-6.2, -1.6), (-6.2, 1.6), (-4.6, 3.0), (2.4, 3.0), (5.4, 2.1)]
 VINE = [(6.4, 0), (2.2, -2.0), (0.4, -4.6), (-1.4, -2.0), (-5.8, 0), (-1.4, 2.0), (0.4, 4.6), (2.2, 2.0)]
 
+def pod_img(n, r, frame, nf, pal):
+    """v46: the big pod: a molten core under a thick dark crust, the crust split by glowing cracks that turn slowly,
+    so it reads at a glance as a heavy obstacle rather than a seed."""
+    crust = hx('#3e1406')
+    body = raster(n, lambda X, Y: X * X + Y * Y <= r * r)
+    img = np.zeros((n, n, 4), np.uint8)
+    c = (n - 1) / 2
+    pulse = 0.5 + 0.5 * math.sin(frame / nf * 2 * math.pi)
+    rot = frame / nf * (2 * math.pi / 5) * 0.5
+    for y in range(n):
+        for x in range(n):
+            if not body[y, x]: continue
+            dx, dy = x - c, y - c; d = math.hypot(dx, dy) / r
+            if d > 0.72:
+                # the crust, with five cracks of glowing core showing through
+                a = (math.atan2(dy, dx) - rot) % (2 * math.pi / 5)
+                crack = min(a, 2 * math.pi / 5 - a) * r * d < 0.75
+                img[y, x] = pal['md'] if crack else (crust if -dx - dy < r * 0.9 else pal['dk'])
+            else:
+                core = 0.28 + 0.12 * pulse
+                lit = -0.4 * dx / r - 0.4 * dy / r
+                img[y, x] = pal['nu'] if d < core else pal['lt'] if d < core + 0.2 + lit * 0.3 else pal['md']
+    img[outline(body)] = pal['ol']
+    gx, gy = int(round(c - r * 0.5)), int(round(c - r * 0.55))
+    if body[gy, gx]: img[gy, gx] = pal['gl']
+    return img
+
 def main():
     os.makedirs(OUT, exist_ok=True)
     man_p = os.path.join(OUT, 'manifest.json'); man = json.load(open(man_p))
@@ -181,6 +208,7 @@ def main():
                 if d < 8: to_png(rotated(17, NDL, d * math.pi / 8, pal, f, [5.5, 3]), pre + 'ndl%d_%d' % (d, f), out)
                 if tk == 'fr': to_png(rotated(17, SHELL, a, pal, f, [6, 4.5]), pre + 'shell%d_%d' % (d, f), out)
     for f in range(6): to_png(note_img(17, f, 6, SONG), 'pb_note_%d' % f, out)
+    for f in range(4): to_png(pod_img(21, 9.4, f, 4, TINTS['fr']), 'pb_fr_pod_%d' % f, out)   # v46 the big orange pod
     needle = [(0, -7.2), (1.6, -3), (1.6, 4.5), (0, 6.5), (-1.6, 4.5), (-1.6, -3)]
     for f in range(2):
         to_png(rotated(15, [(y, -x) for x, y in needle], -math.pi / 2, SHOT, f, [5, 3]), 'pb_shot_%d' % f, out)
