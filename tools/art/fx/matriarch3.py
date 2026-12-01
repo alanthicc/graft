@@ -122,7 +122,7 @@ LEGS3 = [((24, 34), (70, 58), (96, 112), (104, 146)),        # front: reaching f
          ((36, 16), (100, 2), (146, 40), (172, 68)),         # middle: braced out to the side
          ((28, -4), (64, -60), (100, -116), (112, -150))]    # back: up into the sac, feet hooked into its skin
 
-def m3_body(seed=72):
+def m3_body(seed=72, legs=True):
     rng = np.random.default_rng(seed); cv = mk(400, 340)
     # tethers and the umbilical first: they run up behind her into the sac
     for sx in (-1, 1):
@@ -138,8 +138,8 @@ def m3_body(seed=72):
         mass(cv, [(-w * 0.45, y, w * 0.62), (w * 0.45, y, w * 0.62), (0, y - 2, w * 0.7)], m, ramp=SACD)
         if k % 3 == 1:
             r = cv.cover(lambda X, Y, y=y, w=w: (abs(X) <= w + 1) & (abs(Y - y - 5) <= 2.2)); rplate(cv, r, base=3, rivets=False); glowdisc(cv, 0, y + 5, 1.4, ACID)
-    # legs
-    for sx in (-1, 1):
+    # legs (the game draws them as their own sprites, so they can move)
+    for sx in ((-1, 1) if legs else ()):
         for (c, k, a, f) in LEGS3:
             S = lambda p: (sx * p[0], p[1])
             leg(cv, rng, S(c), S(k), S(a), S(f), 'strider', flesh_side=(sx < 0))
@@ -196,6 +196,45 @@ def m3_body(seed=72):
         x, y = rng.uniform(-40, 40), rng.uniform(40, 86); mass(cv, [(x, y, rng.uniform(1.6, 2.8))], hm, ramp=FLESH)
     outline(cv)
     return cv
+
+# ---- game sprites: each leg on its own canvas centred on its hip, so the game turns it about the hip ----
+def m3_leg(i, sx, seed=73):
+    rng = np.random.default_rng(seed + i * 2 + (sx > 0))
+    c, k, a, f = LEGS3[i]
+    pts = [(sx * (p[0] - c[0]), p[1] - c[1]) for p in (c, k, a, f)]
+    hw = max(abs(q[0]) for q in pts) + 16; hh = max(abs(q[1]) for q in pts) + 16
+    cv = mk(2 * hw, 2 * hh)
+    leg(cv, rng, *pts, 'strider', flesh_side=(sx < 0))
+    outline(cv); return cv
+
+def m3_stump(sx, seed=79):
+    """what is left of a front leg once it is shot off: a stub of the steel femur, torn, bleeding at the break"""
+    rng = np.random.default_rng(seed + (sx > 0))
+    c, k, _, _ = LEGS3[0]
+    d = (sx * (k[0] - c[0]), k[1] - c[1]); e = (d[0] * 0.66, d[1] * 0.66)
+    cv = mk(80, 80)
+    seg(cv, (0, 0), e, 5.2, 4.6, STEEL, base=3, gold=True)
+    n = math.hypot(*e) or 1; px, py = -e[1] / n, e[0] / n
+    jag = P(cv, [(e[0] + px * 5, e[1] + py * 5), (e[0] + d[0] * 0.06 + px * 2, e[1] + d[1] * 0.06 + py * 2), (e[0] + d[0] * 0.03, e[1] + d[1] * 0.03),
+                 (e[0] + d[0] * 0.08 - px * 3, e[1] + d[1] * 0.08 - py * 3), (e[0] - px * 5, e[1] - py * 5)])
+    cv.put(jag, STEEL[1])
+    mass(cv, [(e[0], e[1], 4.2), (e[0] + px * 2, e[1] + py * 2 + 2, 3.0), (e[0] - px * 2, e[1] - py * 2 + 3, 2.6)], ramp=FLESH)
+    for j in range(3):
+        x, y = e[0] + rng.uniform(-3, 3), e[1] + 4
+        line(cv, [(x, y), (x + rng.uniform(-1, 1), y + rng.uniform(4, 9))], FLESH[2], 1)
+    outline(cv); return cv
+
+def m3_backdrop():
+    return m3_sac()
+
+LEG_KEYS = ['f', 'm', 'r']
+def jobs(B):
+    yield 'st_m3_sac', m3_sac, B, {'glow': False}
+    yield 'st_m3_body', lambda: m3_body(legs=False), B, {}
+    for i, n in enumerate(LEG_KEYS):
+        for sx, s in ((-1, 'L'), (1, 'R')):
+            yield f'st_m3_leg_{n}{s}', (lambda i=i, sx=sx: m3_leg(i, sx)), B, {}
+    for sx, s in ((-1, 'L'), (1, 'R')): yield f'st_m3_stump_{s}', (lambda sx=sx: m3_stump(sx)), B, {}
 
 if __name__ == '__main__':
     out = sys.argv[1]

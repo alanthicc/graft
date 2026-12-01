@@ -108,6 +108,13 @@ try:
 except ImportError:
     pass
 
+try:
+    import matriarch3 as M3
+    # v50: the Strider Matriarch (Pat, Nov 30): the egg sac backdrop, her body, six legs that move, two stumps
+    EXTRA += list(M3.jobs(BOSS))
+except ImportError:
+    pass
+
 if __name__ == '__main__':
     only = sys.argv[1:]
     mp = os.path.join(OUT, 'manifest.json')

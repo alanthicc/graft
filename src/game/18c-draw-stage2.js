@@ -88,25 +88,43 @@ function drawSpindle(e) {
   });
   heartGlow(e.x, e.y, 18, 0.3 + 0.2 * Math.sin(t * 5));
 }
-function drawClawPart(c) {
-  const m = c.parent; if (!m || !artOk('st_m_claw')) return;
-  const P = clawPose(c), k = ENEMY_S * BOSS_S;
-  ctx.save(); ctx.translate(P.sx, P.sy); ctx.scale(k * c.side * -1, k);   // the sprite is the left claw
-  spr('st_m_claw', 0, 0, 1, -P.a * c.side + 0.0001);
-  sprGlow('st_m_claw_glow', 0, 0, 1, -P.a * c.side + 0.0001, 0.5 + 0.4 * Math.sin(t * 5 + c.side) + (c.snap > 0.2 ? 0.7 : 0));
-  ctx.restore();
-}
+// v50: the Strider. Legs first (her front pair flash on their own hits), then the body, then the maw in her head
 function drawMatriarch(e) {
-  if (!artOk('st_m_body')) { fallbackBlob(e.x, e.y, 34, '#5a1644'); return; }
-  const k = ENEMY_S * BOSS_S;
+  if (!artOk('st_m3_body')) { fallbackBlob(e.x, e.y, 34, '#5a1644'); return; }
+  const k = ENEMY_S * BOSS_S, fl = FL;
+  for (const f of MAT_SAC.fall) { FL = false; ctx.save(); ctx.globalAlpha = Math.max(0, 1 - f.t / 2.2); spr(f.key, f.x, f.y, k, f.rot + 0.0001); ctx.restore(); }
+  for (const side of [-1, 1]) {
+    const S = side > 0 ? 'R' : 'L';
+    for (let i = 0; i < 3; i++) {
+      const L = M3_LEGS[i], hx = e.x + side * L[0], hy = e.y + L[1];
+      if (i === 0 && e['legGone' + side]) { FL = fl; spr('st_m3_stump_' + S, hx, hy, k); continue; }
+      const c = i === 0 ? e['leg' + side] : null, a = m3LegRot(e, i, side) + 0.0001;
+      FL = c && !c.dead ? c.flashT > 0 : fl;
+      spr('st_m3_leg_' + M3_LEG_KEYS[i] + S, hx, hy, k, a);
+      sprGlow('st_m3_leg_' + M3_LEG_KEYS[i] + S + '_glow', hx, hy, k, a, 0.45 + 0.35 * Math.sin(t * 4 + i + side) + (c && c.snap < -0.1 ? 0.6 : 0));
+    }
+  }
+  FL = fl;
   scaledAt(e.x, e.y, k, () => {
-    const breathe = 1 + 0.025 * Math.sin(t * 2.2);
+    const breathe = 1 + 0.018 * Math.sin(t * 2.2);
     ctx.save(); ctx.translate(e.x, e.y); ctx.scale(breathe, 1 / breathe); ctx.translate(-e.x, -e.y);
-    spr('st_m_body', e.x, e.y, 1);
-    sprGlow('st_m_body_glow', e.x, e.y, 1, 0, (e.stage === 3 ? 0.9 : 0.5) + 0.4 * Math.sin(t * (e.stage === 3 ? 9 : 4)));
+    spr('st_m3_body', e.x, e.y, 1);
+    sprGlow('st_m3_body_glow', e.x, e.y, 1, 0, (e.stage === 3 ? 0.9 : 0.5) + 0.4 * Math.sin(t * (e.stage === 3 ? 9 : 4)));
     ctx.restore();
     const open = e.maw > 0.5, mk = open ? 'st_m_maw_open' : 'st_m_maw_closed', my = e.y + 19;
     spr(mk, e.x, my, 1); sprGlow(mk + '_glow', e.x, my, 1, 0, open ? 0.7 + 0.3 * Math.sin(t * 10) : 0.3);
   });
   if (e.maw > 0.5) heartGlow(e.x, e.y + 19 * k, 22, 0.35 + 0.25 * Math.sin(t * 10));
+}
+// the egg sac behind her, filling the top of the sky: it sways less than she does, heaves slowly, and once she dies
+// it sags away and fades
+function drawMatSac() {
+  const m = MAT_SAC.m; let x, y, a = 1;
+  if (m && !m.dead && enemies.includes(m)) { x = 180 + (m.x - 180) * 0.7; y = m.y - 75; }
+  else if (MAT_SAC.dieT >= 0 && t - MAT_SAC.dieT < 3.2) { const d = t - MAT_SAC.dieT; x = MAT_SAC.x; y = MAT_SAC.y + d * d * 14; a = 1 - d / 3.2; }
+  else return;
+  if (!artOk('st_m3_sac')) return;
+  const k = ENEMY_S * BOSS_S, heave = 1 + 0.012 * Math.sin(t * 1.4);
+  ctx.save(); ctx.globalAlpha = a; ctx.translate(x, y + 2 * Math.sin(t * 1.4)); ctx.scale(heave, 1 / heave);
+  spr('st_m3_sac', 0, 0, k); ctx.restore();
 }

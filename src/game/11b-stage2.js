@@ -224,7 +224,7 @@ function feedPair() {
 }
 function leechHost(e) {
   if (e.hostRef) return !e.hostRef.dead && !e.hostRef.gone && !(e.hostRef.leechN > 0) ? e.hostRef : null;
-  // a leech born of the Matriarch only grafts onto her: a free claw first, then her own flanks once her maw is open
+  // a leech born of the Matriarch only grafts onto her: a free foreleg first, then her own flanks once her maw is open
   if (e.mother) {
     const m = e.mother; if (m.dead || m.gone || m.phase !== 'fight') return null;
     for (const o of enemies) if (o.parent === m && o.type === 'claw' && !o.dead && !(o.leechN > 0)) return o;
@@ -238,9 +238,9 @@ function leechHost(e) {
   }
   return best;
 }
-// where a leech holds on: under a ship, on a claw's tip, or on one of the Matriarch's two flanks
+// where a leech holds on: under a ship, on a foreleg's claw, or on one of the Matriarch's two flanks
 function leechSpot(e, h) {
-  if (h.type === 'matriarch') return [h.x + (e.slot ? 1 : -1) * 34, h.y + 14];
+  if (h.type === 'matriarch') return [h.x + (e.slot ? 1 : -1) * 40, h.y + 12];
   if (h.type === 'claw' && h.boxes && h.boxes[0]) { const b = h.boxes[0]; return [h.x + b[0], h.y + b[1] + b[2] * 0.7 + 4]; }
   const r = (h.boxes && h.boxes[0] ? h.boxes[0][2] : 14); return [h.x, h.y + r + 6];
 }
@@ -370,47 +370,71 @@ function startSpindle() {
 }
 
 // ---------- the Hive Matriarch: Stage 2's boss ----------
-// Phase 1: two great claws guard her and must be broken; her body is plated shut. Phase 2: the maw opens and
-// she sprays spirals, weaving streams and mites. Phase 3: rage, dense counter-turning lattices and thorn fans.
-const M_SHOULDER = [34, 10], M_CLAW_LEN = 50;
+// v50 (Pat): the Strider. Six long thin legs, half insect half machine, a gnarled many-eyed head, and an egg sac so
+// huge it fills the sky behind her: she hangs off its front on a ribbed umbilical and steel tethers, her back legs
+// hooked into its skin. Phase 1: her two front legs stab and pinch and must be shot off; her body is plated shut.
+// Phase 2: the maw opens and she sprays spirals, weaving streams and mites. Phase 3: rage.
+// Legs, right side in game units (the left is the mirror): [hip x, hip y, foot x, foot y]. Each leg's sprite is
+// centred on its hip, so it turns about the hip.
+const M3_LEGS = [[20.4, 28.9, 88.4, 124.1], [30.6, 13.6, 146.2, 57.8], [23.8, -3.4, 95.2, -127.5]], M3_LEG_KEYS = ['f', 'm', 'r'];
+const M3_ANK = [61.2, 66.3];          // the front leg's ankle, from its hip
+// the egg sac is drawn behind everything (16b-deep-bg) where she hangs, and sinks away once she dies
+const MAT_SAC = { m: null, x: 180, y: -300, dieT: -1, fall: [] };
+function m3LegRot(m, i, side) {
+  const r = m.stage === 3 ? 1.8 : 1, w = m.stage === 3 ? 1.6 : 1, ph = side > 0 ? 0 : 1.6;
+  if (i === 0) { const c = m['leg' + side]; return side * (0.09 * r * Math.sin(m.t * 1.3 * w + ph) + (c && !c.dead ? (c.snap || 0) : 0)); }
+  if (i === 1) return side * (0.05 * r * Math.sin(m.t * 0.9 * w + ph) + 0.06 * r * Math.pow(Math.max(0, Math.sin(m.t * 2.3 * w + ph * 2)), 6));
+  return side * 0.025 * r * Math.sin(m.t * 0.7 * w + ph);
+}
+// a point on a leg (dx, dy from the hip, right-side units), turned with the leg and placed on the screen
+function m3LegPt(m, i, side, dx, dy) {
+  const L = M3_LEGS[i], a = m3LegRot(m, i, side), c = Math.cos(a), s = Math.sin(a), x = side * dx, y = dy;
+  return [m.x + side * L[0] + x * c - y * s, m.y + L[1] + x * s + y * c];
+}
 function clawPose(c) {
-  const m = c.parent, k = ENEMY_S * BOSS_S, sx = m.x + c.side * M_SHOULDER[0] * k, sy = m.y + M_SHOULDER[1] * k;
-  const a = c.side * (0.35 + 0.28 * Math.sin(m.t * 1.3 + (c.side > 0 ? 0 : 1.6))) + (c.snap || 0) * c.side;
-  return { sx, sy, a, tx: sx - Math.sin(a) * M_CLAW_LEN * k, ty: sy + Math.cos(a) * M_CLAW_LEN * k };
+  const m = c.parent, L = M3_LEGS[0], fx = L[2] - L[0], fy = L[3] - L[1];
+  const [tx, ty] = m3LegPt(m, 0, c.side, fx, fy), [ax, ay] = m3LegPt(m, 0, c.side, M3_ANK[0], M3_ANK[1]);
+  const [kx, ky] = m3LegPt(m, 0, c.side, (fx + M3_ANK[0]) / 2, (fy + M3_ANK[1]) / 2);
+  return { sx: m.x + c.side * L[0], sy: m.y + L[1], tx, ty, ax, ay, kx, ky };
 }
 function startMatriarch() {
   holdTimeline = true;
+  MAT_SAC.dieT = -1; MAT_SAC.fall.length = 0;
   const m = spawn({ type: 'matriarch', name: 'HIVE MATRIARCH', x: 180, y: -110, hp: 240, boss: true, big: true, score: 40000, phase: 'enter', stage: 1, shotT: 1, t2: 0, t3: 0, spin: 0, maw: 0, childMax: 0,
-    boxes: [[0, -6, 32], [0, 19, 12]],
+    boxes: [[0, -6, 40], [0, 40, 32]],
     update(e, dt) {
+      for (const f of MAT_SAC.fall) { f.t += dt; f.vy += 260 * dt; f.x += f.vx * dt; f.y += f.vy * dt; f.rot += f.vr * dt; }
+      MAT_SAC.fall = MAT_SAC.fall.filter(f => f.y < H + 260);
       e.t += dt; e.spin += dt * (e.stage === 3 ? 1.5 : 0.8);
       e.maw += ((e.stage >= 2 ? 1 : 0) - e.maw) * Math.min(1, dt * 3);
       if (e.phase === 'enter') {
         e.y += (135 - e.y) * Math.min(1, dt * 1.1);
         if (e.y > 127) {
           e.phase = 'fight'; e.t = 0; e.invuln = true; e.hp = 0; e.maxhp = 0; e.childMax = 2 * 95;
-          for (const side of [-1, 1]) spawn({ type: 'claw', part: true, bigPart: true, parent: e, side, x: e.x, y: e.y, hp: 95, score: 4000, fireT: 1 + (side > 0 ? 0.6 : 0), alt: 0, boxes: [[0, 0, 13]],
+          // her two front legs are the guard: shoot them off. (Their type stays 'claw' so her leeches find them.)
+          for (const side of [-1, 1]) e['leg' + side] = spawn({ type: 'claw', name: 'FORELEG', part: true, bigPart: true, parent: e, side, x: e.x, y: e.y, hp: 95, score: 4000, fireT: 1 + (side > 0 ? 0.6 : 0), alt: 0, boxes: [[0, 0, 13]],
             update(c, dt) {
-              c.t += dt; const P = clawPose(c);
-              c.x = (P.sx + P.tx) / 2; c.y = (P.sy + P.ty) / 2; c.boxes = [[P.tx - c.x, P.ty - c.y, 13 * ENEMY_S * BOSS_GROW], [0, 0, 11 * ENEMY_S * BOSS_GROW]];
-              c.snap = Math.max(0, (c.snap || 0) - dt * 2.5);
+              c.t += dt; c.snap = Math.max(0, (c.snap || 0) - dt * 2.2); const P = clawPose(c);
+              c.x = P.ax; c.y = P.ay; c.boxes = [[P.tx - c.x, P.ty - c.y, 13], [0, 0, 12], [P.kx - c.x, P.ky - c.y, 11]];
               c.fireT -= dt;
               if (c.fireT <= 0) {
-                // the claws pinch: two arms of shots closing on you from either side of the claw
-                c.fireT = 1.7; c.alt++; c.snap = 0.35;
+                // the foreleg stabs in and pinches: two arms of shots closing on you from either side of its claw
+                c.fireT = 1.7; c.alt++; c.snap = -0.22;
                 matPincer(P.tx, P.ty);
                 if (c.alt % 3 === 0 && thornsOn()) eshot(P.tx, P.ty, aim(P.tx, P.ty), 205, true);
               }
             },
             onDeath(c) {
-              const P = clawPose(c); explode(P.tx, P.ty, 1.8); explode(P.sx, P.sy, 1.2);
-              const mm = c.parent;
+              const P = clawPose(c), mm = c.parent; explode(P.ax, P.ay, 1.8); explode(P.sx, P.sy, 1.2);
+              spark(P.sx, P.sy, 14, '#ff5a6e', 120); mm['legGone' + c.side] = true;
+              // the leg drops away, turning as it falls
+              MAT_SAC.fall.push({ key: 'st_m3_leg_f' + (c.side > 0 ? 'R' : 'L'), x: P.sx, y: P.sy, rot: m3LegRot(mm, 0, c.side), vx: c.side * 40, vy: -30, vr: c.side * 1.6, t: 0 });
               if (!enemies.some(o => o.parent === mm && !o.dead && o !== c)) {
                 mm.invuln = false; mm.stage = 2; mm.childMax = 0; mm.hp = mm.maxhp = 230; mm.shotT = 1; mm.t2 = 1.8; mm.t3 = 3;
                 cancelBullets(); showBanner('MAW OPEN', 'STRIKE THE OPEN MAW', '#ff6b7e', 2.2);
-              } else showToast('CLAWS DOWN: ONE LEFT', '#ffb347');
+              } else showToast('FORELEG DOWN: ONE LEFT', '#ffb347');
             },
-            draw: drawClawPart });
+            draw() {} });   // drawn with her body, behind it
         }
         return;
       }
@@ -427,7 +451,7 @@ function startMatriarch() {
         if (mine < 2) { e.birth = (e.birth || 0) + 1; leech(mx, { y: my, mother: e, slot: e.birth % 2 }); spark(mx, my, 10, '#ff5a6e', 100); sfx.graft(); e.maw = Math.max(e.maw, 0.6); }
       }
       if (e.stage === 1) {
-        // behind her claws she lays eggs that drift down and hatch into aimed shots
+        // behind her forelegs she lays eggs that drift down and hatch into aimed shots
         if (e.shotT <= 0) { e.shotT = 2.1; e.alt = (e.alt || 0) + 1; const c = aim(mx, my); for (const k of [-0.5, 0, 0.5]) matEgg(mx, my, c + k + (e.alt % 2 ? 0.12 : -0.12)); }
       } else if (e.stage === 2) {
         // a double helix pouring from the maw and swinging across, acid mortars, and mites
@@ -451,10 +475,11 @@ function startMatriarch() {
     onDeath(e) {
       for (const o of enemies) if (o !== e && !o.dead) { o.dead = true; explode(o.x, o.y, o.big ? 1.4 : 0.8); }
       bigBlast(e.x, e.y, 40, 14); cancelBullets(); bossRef = null;
+      MAT_SAC.dieT = t; MAT_SAC.x = 180 + (e.x - 180) * 0.7; MAT_SAC.y = e.y - 75;
       startVictory(e);
     },
     draw: drawMatriarch });
-  bossRef = m; m.song = 'bmatriarch';
+  bossRef = m; m.song = 'bmatriarch'; MAT_SAC.m = m;
   bossIntro(m, 'STAGE 2 GUARDIAN', 'Mother of the swarm, waiting in orbit', '#ff9cc8');
 }
 

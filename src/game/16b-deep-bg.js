@@ -408,6 +408,7 @@ function drawHeartBg() {
 function drawDeepBackground() {
   if (stageN === 2) drawOrbit(); else if (stageN === 3) drawCoronaBg(); else if (stageN === 5) drawRootBg(); else drawHeartBg();
   const c = CALM[stageN]; if (c) calmBg(c[0], c[1], c[2]);
+  if (stageN === 2) drawMatSac();
 }
 // Backgrounds stay quiet so bullets own the screen: after a stage's backdrop is drawn, take some colour out of it
 // and pull its darks and brights a little toward a dim midtone. [saturation taken, midtone, how far toward it]
