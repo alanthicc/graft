@@ -6278,16 +6278,30 @@ function startBroodline() {
           if (e.snapT <= 0) {
             e.snapT = 2.3; e.snap = 1;
             const c = Math.cos(e.rot + Math.PI / 2), sn = Math.sin(e.rot + Math.PI / 2);
+            // v50, scissors: each mandible throws a line of needles out wide that bends back in, so the two lines cross
+            // in an X ahead of her and leave a diamond of space between them
             for (const sd of [-1, 1]) {
-              const mx = e.x + c * 36 - sn * sd * 12, my = e.y + sn * 36 + c * sd * 12, a = aim(mx, my) - sd * 0.3;
-              for (let k = 0; k < 3; k++) eshotX(mx, my, a, 150 + k * 22, { look: 5 });
+              const mx = e.x + c * 36 - sn * sd * 12, my = e.y + sn * 36 + c * sd * 12, a = aim(mx, my) - sd * 0.55;
+              for (let k = 0; k < 6; k++) eshotX(mx, my, a, 120 + k * 15, { look: 5, tint: sd > 0 ? 'cy' : '', av: sd * 0.95, avT: 0.8 });
             }
           }
         } else {
+          // v50, pinwheel: the open head turns out three arms of needles, one cyan, whose turn reverses each time
+          // the figure of eight swings back
+          e.wheelT = (e.wheelT ?? 0) - dt; e.wheel = (e.wheel || 0) + dt * 1.7 * (Math.cos(e.pa) >= 0 ? 1 : -1);
+          if (e.wheelT <= 0) { e.wheelT = 0.14; for (let k = 0; k < 3; k++) eshotX(e.x, e.y, e.wheel + k * TAU / 3, 118, { look: 5, tint: k === 0 ? 'cy' : '' }); }
           e.fanT -= dt;
-          if (e.fanT <= 0) { e.fanT = 1.15; const c = aim(e.x, e.y); for (let k = -3; k <= 3; k++) eshotX(e.x, e.y + 10, c + k * 0.17, 165 - Math.abs(k) * 8, { look: 5 }); }
+          if (e.fanT <= 0) { e.fanT = 2.4; const c = aim(e.x, e.y); for (let k = -3; k <= 3; k++) eshotX(e.x, e.y + 10, c + k * 0.17, 165 - Math.abs(k) * 8, { look: 5 }); }
+          // v50, the trail snaps shut: tail to head, each wreck sheds an orb to either side that slows to a stop, so a
+          // line of orbs hangs along the curve of her body; then every orb turns on you at the same moment
           e.dripT -= dt;
-          if (e.dripT <= 0) { e.dripT = 0.55; const s = e.segPos[(Math.random() * BL_N) | 0]; if (s && s.y < 420 && s.y > 0) eshotX(s.x, s.y, Math.PI / 2, 30, { look: 4, gy: 60, maxS: 150 }); }
+          if (e.dripT <= 0) {
+            e.dripT = 4.2;
+            for (let i = BL_N - 1; i >= 0; i--) later((BL_N - 1 - i) * 0.07, () => {
+              const p = e.segPos[i]; if (e.dead || !p || p.y < 10 || p.y > 430) return;
+              for (const sd of [0, Math.PI]) eshotX(p.x, p.y, p.r + sd, 78, { look: 2, tint: 'cy', acc: -120, minS: 0, stop: 1.1 + i * 0.07, goS: 125 });
+            });
+          }
         }
         if (e.life > 60) { e.phase = 'leave'; for (const s of segs) s.open = 0; }
       },
@@ -6316,7 +6330,13 @@ function startBroodline() {
         if (n.open > 0) {
           n.open -= dt; n.invuln = false;
           n.globT -= dt;
-          if (n.globT <= 0 && n.y > 20 && n.y < 420) { n.globT = 99; blGlob(n.x, n.y); }
+          if (n.globT <= 0 && n.y > 20 && n.y < 420) {
+            n.globT = 99;
+            // v50, the wake: odd carriages throw a glob; even ones fire a short ladder out of both flanks, so as the
+            // unlock wave runs down her body the ladders trace its curve, cyan and red by turns
+            if (n.i % 2) blGlob(n.x, n.y);
+            else for (const sd of [0, Math.PI]) rod(n.x, n.y, n.r + sd, 4, 52, 100, false, { look: 0, tint: n.i % 4 ? 'cy' : '' });
+          }
           n.shut = Math.min(1, n.shut + dt * 6);
         } else { n.invuln = true; n.shut = Math.max(0, n.shut - dt * 6); }
       },
