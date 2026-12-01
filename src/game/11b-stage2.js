@@ -568,7 +568,7 @@ const TL2 = [
   [27, () => murmuration(false)],
   [29.5, () => { bloom(80); bloom(280); }],   // v52: the lulls filled
   [31, () => { lamprey(100, { n: 7 }); lamprey(260, { n: 7, amp: -95 }); }],
-  [34.5, () => { preview('acid', 120); feedPair(); }],
+  [34.5, () => { feedPair(); }],   // Pat: the Broodline's crawler preview is cut for now
   [39.5, () => turret(180, { mode: 'spiral', hy: 118, stay: 7, hp: 60, armor: true })],
   // v51: the two quiet stretches filled: mites cross under the golden spiral, and lasers sweep the well's last waves
   [42.5, () => miteSwarm('left', 6)],

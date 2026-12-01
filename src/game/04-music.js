@@ -526,7 +526,9 @@ const mus = { next: 0, step: 0, song: null };
 function musicTick() {
   if (!actx || actx.state !== 'running' || !gtrIn) return;
   const bs = bossRef && bossRef.song && SONGS[bossRef.song] ? bossRef.song : 'boss', ss = ['vault', 'vault', 'hive', 'corona', 'heart', 'root'][stageN] || 'vault';
-  const want = state === 'play' ? (bossRef ? bs : SONGS[ss] ? ss : 'vault') : state === 'ending' || state === 'credits' ? 'ending' : menuBg() ? 'title' : null;
+  // Pat: the boss song is for the end bosses only; a mid-boss fights to the stage's own song
+  const endBoss = bossRef && (bossRef.guardian || ['warship', 'matriarch', 'helio', 'firstgraft', 'root'].includes(bossRef.type));
+  const want = state === 'play' ? (endBoss ? bs : SONGS[ss] ? ss : 'vault') : state === 'ending' || state === 'credits' ? 'ending' : menuBg() ? 'title' : null;
   recFollow();
   if (rec.src && frozen() && musicOn && !muted) { recHush(true); return; }   // paused: the song keeps its place, quietly
   recHush(false);

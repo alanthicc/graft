@@ -240,7 +240,7 @@ const TL4 = [
   [24, () => { husk(180); clot(100); lancer(260, { mode: 'trace' }); }],
   [27.5, () => { droneWave('center', 6); antibodySwarm(4); }],
   [31, () => { laserBars(8, { col: '#ff5a6e' }); clot(180); later(2.4, () => laserBars(8, { col: '#ff5a6e' })); }],
-  [35, () => { preview('choir', 180); antibodySwarm(3); }],
+  [35, () => { antibodySwarm(3); }],   // Pat: the Choir's singing-head preview is cut for now
   [39, () => { clot(80); clot(180); clot(280); }],
   [43, () => { needlerSquad(5); hatch(70, 46); }],
   [47, () => { antibodySwarm(6); }],

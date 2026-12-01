@@ -2272,7 +2272,9 @@ const mus = { next: 0, step: 0, song: null };
 function musicTick() {
   if (!actx || actx.state !== 'running' || !gtrIn) return;
   const bs = bossRef && bossRef.song && SONGS[bossRef.song] ? bossRef.song : 'boss', ss = ['vault', 'vault', 'hive', 'corona', 'heart', 'root'][stageN] || 'vault';
-  const want = state === 'play' ? (bossRef ? bs : SONGS[ss] ? ss : 'vault') : state === 'ending' || state === 'credits' ? 'ending' : menuBg() ? 'title' : null;
+  // Pat: the boss song is for the end bosses only; a mid-boss fights to the stage's own song
+  const endBoss = bossRef && (bossRef.guardian || ['warship', 'matriarch', 'helio', 'firstgraft', 'root'].includes(bossRef.type));
+  const want = state === 'play' ? (endBoss ? bs : SONGS[ss] ? ss : 'vault') : state === 'ending' || state === 'credits' ? 'ending' : menuBg() ? 'title' : null;
   recFollow();
   if (rec.src && frozen() && musicOn && !muted) { recHush(true); return; }   // paused: the song keeps its place, quietly
   recHush(false);
@@ -4168,6 +4170,8 @@ const thornsOn = () => thornsFlag;
 
 // == 09b-previews.js ==
 // ---------- preview enemies (v36) ----------
+// v53: Pat cut them from the stages for now (they died too fast to mean anything); kept here so their bullet types
+// can come back later, inside the crafted patterns.
 // Before each new boss, one escort carries a small piece of its weapon, in its colours, so the fight's language is met
 // first in a gentler form: a flak pod off the Halberd, a crawler bred by the Broodline, a mirror satellite with a short
 // sunbeam, a singing head of the Choir, and a thorn bulb from the Root.
@@ -5721,7 +5725,7 @@ const TL1 = [
   [34, () => { needler(80); needler(280, 0.3); droneWave('center', 4); }],
   [37, () => { sower(180); needler(60, 0.5); needler(300, 0.8); }],
   [40.5, () => { droneWave('right', 6); needler(120, 0.4); needler(240, 0.7); }],
-  [44, () => { preview('flak', 180); bloomLine(3); }],
+  [44, () => { bloomLine(3); }],   // Pat: the Halberd's flak-pod preview is cut for now
   [48, () => needlerSquad(5)],
   [50.5, () => { bloomLine(5); needler(180, 0.6); droneWave('left', 4); }],
   [54, () => { droneWave('left', 5); droneWave('right', 5); needlerSquad(3); }],
@@ -6309,7 +6313,7 @@ const TL2 = [
   [27, () => murmuration(false)],
   [29.5, () => { bloom(80); bloom(280); }],   // v52: the lulls filled
   [31, () => { lamprey(100, { n: 7 }); lamprey(260, { n: 7, amp: -95 }); }],
-  [34.5, () => { preview('acid', 120); feedPair(); }],
+  [34.5, () => { feedPair(); }],   // Pat: the Broodline's crawler preview is cut for now
   [39.5, () => turret(180, { mode: 'spiral', hy: 118, stay: 7, hp: 60, armor: true })],
   // v51: the two quiet stretches filled: mites cross under the golden spiral, and lasers sweep the well's last waves
   [42.5, () => miteSwarm('left', 6)],
@@ -7638,7 +7642,7 @@ const TL4 = [
   [24, () => { husk(180); clot(100); lancer(260, { mode: 'trace' }); }],
   [27.5, () => { droneWave('center', 6); antibodySwarm(4); }],
   [31, () => { laserBars(8, { col: '#ff5a6e' }); clot(180); later(2.4, () => laserBars(8, { col: '#ff5a6e' })); }],
-  [35, () => { preview('choir', 180); antibodySwarm(3); }],
+  [35, () => { antibodySwarm(3); }],   // Pat: the Choir's singing-head preview is cut for now
   [39, () => { clot(80); clot(180); clot(280); }],
   [43, () => { needlerSquad(5); hatch(70, 46); }],
   [47, () => { antibodySwarm(6); }],
@@ -8290,7 +8294,7 @@ const TL5 = [
   [128.5, () => { needlerSquad(5); shardRain(8); }],
   [132.5, () => { seer(100, { ty: 120 }); seer(260, { ty: 120 }); hatch(72, 44, 20); }],
   [137, () => { prismLine(5, 110, { sides: 3 }); shardRain(6, 'right'); }],
-  [141, () => { preview('thorn', 120); preview('thorn', 240, { ty: 160 }); prism(60, { ty: 220 }); prism(300, { ty: 220 }); }],
+  [141, () => { prism(60, { ty: 220 }); prism(300, { ty: 220 }); }],   // Pat: the Root's thorn-bulb previews are cut for now
   [146, () => { husk(180); shardRain(10); }],
   [150, () => { seer(70); seer(180, { ty: 100 }); seer(290); }],
   [155, () => { showBanner('WARNING', 'THE ROOT IS AWAKE', '#d6c8ff', 2.8); sfx.alarm(); }],

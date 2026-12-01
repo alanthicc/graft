@@ -1,4 +1,6 @@
 // ---------- preview enemies (v36) ----------
+// v53: Pat cut them from the stages for now (they died too fast to mean anything); kept here so their bullet types
+// can come back later, inside the crafted patterns.
 // Before each new boss, one escort carries a small piece of its weapon, in its colours, so the fight's language is met
 // first in a gentler form: a flak pod off the Halberd, a crawler bred by the Broodline, a mirror satellite with a short
 // sunbeam, a singing head of the Choir, and a thorn bulb from the Root.
