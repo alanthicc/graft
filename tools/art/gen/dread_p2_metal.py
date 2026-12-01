@@ -15,13 +15,13 @@ def ramp(t, pal):
     t = np.clip(t, 0, 1) * (len(pal) - 1); i = np.minimum(t.astype(int), len(pal) - 2); f = (t - i)[..., None]
     return pal[i] * (1 - f) + pal[i + 1] * f
 
-def metal(src, keep_extra=()):
+def metal(src, keep_extra=(), ports=True):
     s = src.astype(np.float32); r, g, b = s[..., 0], s[..., 1], s[..., 2]
     bg = (r - g > 90) & (b - g > 90) & (r > 150) & (b > 150)
     red = (r > g + 28) & (r > b + 12) & ~bg
     h, w = r.shape; yy, xx = np.mgrid[0:h, 0:w]
     keep = np.zeros_like(red)
-    for cx, cy, rad in PORTS + list(keep_extra): keep |= (xx - cx) ** 2 + (yy - cy) ** 2 < rad ** 2
+    for cx, cy, rad in (PORTS if ports else []) + list(keep_extra): keep |= (xx - cx) ** 2 + (yy - cy) ** 2 < rad ** 2
     L = (0.5 * r + 0.35 * g + 0.15 * b) / 255
     t = np.clip((L - 0.06) / 0.62, 0, 1) ** 0.85            # flesh sits dark: lift it into the gunmetal ramp
     m = ramp(t, GUN)
@@ -46,7 +46,7 @@ EYEP = [hx(c) for c in ('#6e4a48', '#a8847a', '#d8c0aa', '#f6ead8', '#6a2a08', '
 PAL = np.array([OL, DARK] + GUNR + BRASS + PLUME + CORE + STEELB + EYEP, np.float32)
 W8 = np.array([0.30, 0.59, 0.11], np.float32) ** 0.5
 
-def texels(img, w, eye=None):
+def texels(img, w, eye=None, mean=False):
     s = img.astype(np.float32); r, g, b = s[..., 0], s[..., 1], s[..., 2]
     bg = (r > g + 50) & (b > g + 50) & (r > 120) & (b > 120)          # the magenta and its blended edge
     ys, xs = np.where(~bg); y0, y1, x0, x1 = ys.min(), ys.max() + 1, xs.min(), xs.max() + 1
@@ -68,6 +68,9 @@ def texels(img, w, eye=None):
             k = idx[a:bb, c:dd][~bg[a:bb, c:dd]]
             if k.size < (bb - a) * (dd - c) * 0.5: continue
             v = np.bincount(k, minlength=len(PAL)).argmax()
+            if mean:                                   # small sprites: snap the cell's mean colour (steadier on soft art)
+                cs = s[a:bb, c:dd][~bg[a:bb, c:dd]].mean(0); dv = (((cs - PAL) * W8) ** 2).sum(-1)
+                dv[is_core] += 1e9; dv[is_eye] += 1e9; v = dv.argmin()
             px[j + 1, i + 1, :3] = PAL[v]; px[j + 1, i + 1, 3] = 255; solid[j + 1, i + 1] = True
     # drop the generator's outline at the silhouette edge and draw a clean one-texel line of our own
     grow = lambda m: m | np.roll(m, 1, 0) | np.roll(m, -1, 0) | np.roll(m, 1, 1) | np.roll(m, -1, 1)
