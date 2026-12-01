@@ -19,30 +19,42 @@ function droneWave(side, n) {
 }
 function sower(x, o) {
   o = o || {};
-  return spawn({ type: 'sower', x, y: -40, ty: o.ty || 120, hp: 18, score: 500, shotT: 0.9, alt: 0, boxes: [[0, 0, 21]],
+  // v46: a sower alone throws galaxies; a pair (sowerHelix) swing streams that twist round each other
+  return spawn({ type: 'sower', x, y: -40, ty: o.ty || 120, hp: 18, score: 500, shotT: o.mode === 'helix' ? 0.8 : 0.9, alt: 0, mode: o.mode || 'galaxy', ph: o.ph || 0, red: !!o.red, boxes: [[0, 0, 21]],
     update(e, dt) {
       e.t += dt;
       if (e.t < 8) e.y += (e.ty - e.y) * Math.min(1, dt * 2);
       else e.y -= 70 * dt;
       e.shotT -= dt;
-      if (e.shotT <= 0 && e.t > 0.8 && e.t < 8) {
-        e.shotT = 1.3; e.alt++; sfx.sowerOpen(e.x);
-        const m = e.alt % 3;
-        if (m === 1) rodFan(e.x, e.y + 8, aim(e.x, e.y), 5, 0.3, 4, 70, 125);
-        else if (m === 2) lattice(e.x, e.y, 16, 68, turnBy(e, 0.3), 0.55);
-        else stopAim(e.x, e.y, 12, 110, gapOn(e.x, e.y, 12), 0.85, 118);
-        if (thornsOn() && e.alt % 3 === 0) eshot(e.x, e.y + 8, aim(e.x, e.y), 190, true);
+      if (e.mode === 'helix') {
+        while (e.shotT <= 0 && e.t > 0.8 && e.t < 8) {
+          e.shotT += 0.07; e.alt++;
+          if (e.alt % 14 === 1) sfx.sowerOpen(e.x);
+          const a = Math.PI / 2 + Math.sin(e.t * 2.6 + e.ph) * 0.55, red = e.red && thornsOn();
+          eshotX(e.x, e.y + 8, a, 118, red ? null : { look: 0 }, red);
+        }
+      } else if (e.shotT <= 0 && e.t > 0.8 && e.t < 8) {
+        e.shotT = 1.15; e.alt++; sfx.sowerOpen(e.x);
+        galaxy(e.x, e.y, e);
       }
       if (e.y < -60) e.gone = true;
     }, onDeath(e) { sfx.sowerDie(e.x); }, draw: drawSower });
 }
+// two sowers side by side, one pink and one red (pink too before the thorns), their streams in opposite rhythm
+function sowerHelix(ty) { sower(140, { mode: 'helix', ph: 0, ty: ty || 108 }); sower(220, { mode: 'helix', ph: Math.PI, red: true, ty: ty || 108 }); }
 function needler(x, delay) {
   const make = () => spawn({ type: 'needler', x, y: -24, ty: 110 + Math.abs(x - 180) * 0.6, hp: 6, score: 300, phase: 0, boxes: [[0, 0, 12]],
     update(e, dt) {
       e.t += dt;
       if (e.phase === 0) { e.y += (e.ty - e.y) * Math.min(1, dt * 4); if (e.ty - e.y < 3) { e.phase = 1; e.t = 0; sfx.needlerAim(e.x); } }
       else if (e.phase === 1) {
-        if (e.t > 0.35 && !e.fired) { e.fired = true; sfx.needlerFire(e.x); const c = aim(e.x, e.y); rod(e.x, e.y + 8, c, 2, 215, 255, true); eshot(e.x, e.y + 8, c - 0.14, 230, true); eshot(e.x, e.y + 8, c + 0.14, 230, true); }
+        if (e.t > 0.35 && !e.fired) {
+          // v46, the pincer: needlers out to the side fire long red rods that pass just beside you and close like
+          // scissors; one near the middle threads a pink rod straight down the gap at you
+          e.fired = true; sfx.needlerFire(e.x);
+          if (Math.abs(e.x - 180) < 45) rod(e.x, e.y + 8, aim(e.x, e.y), 9, 92, 180, false, { look: 0 });
+          else { const tx = player.x + (e.x < 180 ? -34 : 34), ty = player.y + 30; rod(e.x, e.y + 8, Math.atan2(ty - e.y - 8, tx - e.x), 8, 150, 262, true); }
+        }
         if (e.t > 0.7) { e.phase = 2; e.vx = e.x < 180 ? -190 : 190; e.vy = 210; sfx.needlerDive(e.x); }
       } else { e.x += e.vx * dt; e.y += e.vy * dt; if (e.y > H + 30 || e.x < -30 || e.x > W + 30) e.gone = true; }
     }, onDeath(e) { sfx.needlerDie(e.x); }, draw: drawNeedler });
@@ -51,10 +63,17 @@ function needler(x, delay) {
 function needlerSquad(n) { n += heatExtra(2); for (let i = 0; i < n; i++) needler(40 + i * (280 / Math.max(1, n - 1)), i * 0.18); }
 function bloom(x) {
   return spawn({ type: 'bloom', small: true, x, x0: x, y: -16, hp: 2, score: 50, boxes: [[0, 0, 10.5]],
-    update(e, dt) { e.t += dt; e.y += 62 * dt; e.x = e.x0 + Math.sin(e.t * 1.6) * 18; if (e.y > H + 20) e.gone = true; },
-    onDeath(e) { petals(e.x, e.y, 6, 70, gapOn(e.x, e.y, 6)); if (!sfx.bloomDie(e.x)) sfx.bloom(); },
+    // v46: a bloom bursts into a hoop, when shot or by itself once it is a little way down the screen
+    popY: 150 + (x * 7) % 60,
+    update(e, dt) {
+      e.t += dt; e.y += 62 * dt; e.x = e.x0 + Math.sin(e.t * 1.6) * 18;
+      if (e.y > e.popY) { e.gone = true; bloomHoop(e); spark(e.x, e.y, 6, '#ff9cc8', 80); }
+      if (e.y > H + 20) e.gone = true;
+    },
+    onDeath(e) { bloomHoop(e); },
     draw: drawBloom });
 }
+function bloomHoop(e) { hoop(e.x, e.y, 16, 68, 10, thornsOn()); if (!sfx.bloomDie(e.x)) sfx.bloom(); }
 // a line of blooms that sweeps across the screen, the other way each time
 let bloomFlip = 1;
 function bloomLine(n) { n += heatExtra(n); bloomFlip = -bloomFlip; for (let i = 0; i < n; i++) { const u = n > 1 ? i / (n - 1) : 0.5; later(i * 0.28, () => bloom(180 + bloomFlip * (u - 0.5) * 260)); } }

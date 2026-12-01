@@ -135,3 +135,25 @@ function corridor(n, o) {
   for (let tt = 0.35; tt < end; tt += 0.16) later(tt, () => zigzag(cx, -8, Math.PI / 2, 120, amp, per));
   return gap;
 }
+
+// ---------- crafted patterns (v46, Pat picked these from the Previews page) ----------
+// tint: '' keeps a seed pink even in a boss fight that colours its shots; 'fr' makes it fire orange
+// a hoop: a ring of seeds that drifts down the screen and slowly widens. With thorns on, the bottom of the
+// ring is a red clasp, so you slip in through the open top
+function hoop(x, y, n, drift, ex, clasp) {
+  for (let i = 0; i < n; i++) {
+    const a = i * TAU / n, red = clasp && Math.abs(a - Math.PI / 2) < 0.4, vx = Math.cos(a) * ex, vy = Math.sin(a) * ex + drift;
+    eshotX(x + Math.cos(a) * 8, y + Math.sin(a) * 8, Math.atan2(vy, vx), Math.hypot(vx, vy), red ? null : { look: 0 }, red);
+  }
+}
+// a galaxy: five arms of seeds at spread-out speeds, each tipped with a big orange pod, all curling the same
+// way. Each volley turns a step, and every other volley curls the other way, so the arms cross
+function galaxy(x, y, e) {
+  e.gn = (e.gn || 0) + 1;
+  const off = e.gn * 0.41, dir = e.gn % 2 ? 1 : -1, o = { av: 1.05 * dir, avT: 2.4 };
+  for (let k = 0; k < 5; k++) {
+    const a = off + k * TAU / 5;
+    for (let j = 0; j < 8; j++) eshotX(x, y, a, 46 + j * 13, Object.assign({ look: 0 }, o));
+    eshotX(x, y, a, 160, Object.assign({ look: 2, r: 5.5, tint: 'fr' }, o));
+  }
+}

@@ -37,7 +37,21 @@ function startHalberd() {
       if (e.phase === 'enter') { e.enterT += dt; if (e.enterT > 1.8) { e.phase = 'fight'; e.t = 0; } }
       else if (e.phase === 'fight') {
         e.life += dt;
-        e.weave += dt * [0, 0.95, 0.72, 0.56][live.length];
+        // v46, the curtain call: every so often the fleet breaks off the eight into a line. The outer ships rain red
+        // columns that slowly close in and open out, while the middle one sweeps a pink fan across the gap
+        if (e.curtain > 0) {
+          e.curtain -= dt;
+          if (e.curtain <= 0) { e.cT = 11; for (const s of live) s.role = undefined; }
+        } else {
+          e.cT = (e.cT ?? 7) - dt;
+          if (e.cT <= 0 && live.length) {
+            e.curtain = 6;
+            const byX = live.slice().sort((a, b) => a.x - b.x), roles = [[0], [-1, 1], [-1, 0, 1]][byX.length - 1];
+            byX.forEach((s, i) => { s.role = roles[i]; s.cAge = 0; s.cFire = 0.8; s.spin = 0; });
+            showToast('CURTAIN CALL', '#ffd79a');
+          }
+          e.weave += dt * [0, 0.95, 0.72, 0.56][live.length];
+        }
         if (e.life > 60) { e.phase = 'leave'; showToast('THE FLEET PULLED BACK', '#7f9c94'); }
       } else if (e.phase === 'leave' && live.every(s => s.y < -90)) {
         e.gone = true; for (const o of enemies) if (o.parent === e) o.gone = true;
@@ -65,6 +79,7 @@ function hfShip(s, dt) {
   const live = hfAlive(c), n = live.length, pace = [0, 0.55, 0.78, 1][n];
   // fly: down onto the eight, round it, or back up and away
   if (c.phase === 'leave') { s.y -= 120 * dt; s.rot = lerpAng(s.rot, 0, dt * 3); return; }
+  if (c.curtain > 0 && s.role !== undefined && c.phase === 'fight') return hfCurtain(s, dt);
   const [tx, ty] = hfSpot(s.v, c.weave), k = c.phase === 'enter' ? 2.2 : 6;
   s.x += (tx - s.x) * Math.min(1, dt * k); s.y += (ty - s.y) * Math.min(1, dt * k);
   // nose on you, plus a full twirl now and then
@@ -99,6 +114,21 @@ function hfShip(s, dt) {
     for (let i = 1; i < m; i++) eshotX(nx, ny, off + i * TAU / m, 95);
     if (n === 1) later(0.3, () => { if (s.dead || !bossRef) return; const o2 = gapOn(s.x, s.y, m) + Math.PI / m; for (let i = 1; i < m; i++) eshotX(s.x, s.y, o2 + i * TAU / m, 80); });
   }
+}
+// one ship's part in the curtain call
+function hfCurtain(s, dt) {
+  s.cAge += dt;
+  const side = s.role, drift = (1 - Math.cos(s.cAge * 0.95)) * 22;
+  const tx = side ? 180 + side * (110 - drift) : 180, ty = side ? 92 : 112;
+  s.x += (tx - s.x) * Math.min(1, dt * 4); s.y += (ty - s.y) * Math.min(1, dt * 4);
+  const sweep = Math.PI / 2 + Math.sin(s.cAge * 1.3) * 0.62;
+  s.rot = lerpAng(s.rot, side ? 0 : sweep - Math.PI / 2, Math.min(1, dt * 6));
+  if (s.cAge < 0.8) return;
+  s.cFire -= dt;
+  if (s.cFire > 0) return;
+  s.kick = 0.6;
+  if (side) { s.cFire += 0.2; for (const d of [-24, 0, 24]) eshot(s.x + d, s.y + 16, Math.PI / 2, 150, true); }
+  else { s.cFire += 0.42; for (let j = -2; j <= 2; j++) eshotX(s.x, s.y + 18, sweep + j * 0.13, 128, { look: 1 }); }
 }
 // the last ship's health ran out: the fleet dies on its spot, and the ship is drawn there while it comes apart
 function hfLast(s) {

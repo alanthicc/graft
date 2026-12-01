@@ -9,8 +9,8 @@
 //    edges drop combs of seeds.
 //  phase 2, the turrets: the plating blows off on raw gristle, and six dome turrets grown into it wake up, each
 //    firing fans of furnace diamonds. They are parts of their own; the hull still takes nothing.
-//  phase 3, the eye: the canopy bursts and the eye opens. It throws rings and needle fans, the turret wounds lash
-//    whips, and it sweeps a beam across your half. Its last push is a ring of shells.
+//  phase 3, the eye: the canopy bursts and the eye opens. It plays two movements in turn (v46): the chrysanthemum
+//    and the corkscrew, with a beam sweep and a whip between them. Its last push is a ring of shells.
 // Positions are design units (one texel of the sprite) times WS_G, from the ship's centre.
 const WS_G = 0.95, WS_B = ENEMY_S * BOSS_S, WS_K = WS_B * WS_G, WS_Y = 165;
 const wsP = (x, y) => [x * WS_G, y * WS_G];
@@ -44,6 +44,24 @@ function wsWhip(x, y, dir) {
 function wsBeam(e) {
   const side = player.x < e.x ? -1 : 1;
   laser(e, { ox: WS.eye[0], oy: WS.eye[1] + 14, a: Math.PI / 2 - side * 0.7, av: side * 0.62, warn: 1.05, burn: 1.45, w: 5, col: '#ff7a3a' });
+}
+// the chrysanthemum: an orange pinwheel of rice turning out of the eye, slow pods drifting out as big
+// obstacles, and every so often a red ring with one gap opened toward you
+function wsChrysanthemum(e, x, y, dt) {
+  e.cA = (e.cA ?? 0.4) - dt; e.cB = (e.cB ?? 0) - dt; e.cC = (e.cC ?? 1.2) - dt;
+  if (e.cA <= 0) { e.cA = 2.4; e.cP = (e.cP || 0) + 1; for (let i = 0; i < 8; i++) eshotX(x, y, i * TAU / 8 + e.cP * 0.2, 44, { look: 2, r: 5.5, av: 0.12 }); }
+  while (e.cB <= 0) { e.cB += 0.11; e.cN = (e.cN || 0) + 1; const off = e.cN * 0.085; for (let i = 0; i < 6; i++) eshotX(x, y, off + i * TAU / 6, 122, { look: 1, av: 0.55, avT: 1.4 }); }
+  if (e.cC <= 0) { e.cC = 1.8; const n = 26, g = aim(x, y); for (let i = 0; i < n; i++) { const a = g + i * TAU / n; if (Math.abs(Math.atan2(Math.sin(a - g), Math.cos(a - g))) < 0.32) continue; eshot(x, y, a, 96, true); } }
+}
+// the corkscrew: three pink arms and three orange arms spiral out of the eye in opposite directions and cross
+// into turning loops; every two seconds a ring of thorns bursts, brakes to a halt, hangs, then darts at you
+function wsCorkscrew(e, x, y, dt) {
+  e.kA = (e.kA ?? 0) - dt; e.kS = (e.kS ?? 1.2) - dt;
+  while (e.kA <= 0) {
+    e.kA += 0.09; e.th1 = (e.th1 || 0) + 0.15; e.th2 = (e.th2 || 0) - 0.15;
+    for (let k = 0; k < 3; k++) { eshotX(x, y + 10, e.th1 + k * TAU / 3, 104, { look: 0, tint: '' }); eshotX(x, y + 10, e.th2 + k * TAU / 3 + 0.5, 104, { look: 0 }); }
+  }
+  if (e.kS <= 0) { e.kS = 2; const n = 12, off = aim(x, y) + Math.PI / n; for (let i = 0; i < n; i++) eshotX(x, y, off + i * TAU / n, 150, { acc: -250, minS: 0, stop: 1.4, goS: 210 }, true); }
 }
 function startBoss() {
   holdTimeline = true;
@@ -84,14 +102,15 @@ function startBoss() {
       } else if (e.stage === 3) {
         e.openT = (e.openT || 0) + dt;
         const [ex, ey] = wsAt(e, WS.eye);
-        e.ringT -= dt;
-        if (e.ringT <= 0) { e.ringT = 2.8; const n = 16, off = gapOn(ex, ey, n); for (let i = 1; i < n; i++) eshotX(ex, ey, off + i * TAU / n, 72, { look: 4 }); }
-        e.ndlT -= dt;
-        if (e.ndlT <= 0) { e.ndlT = 1.55; e.ndlS = -e.ndlS; const c = aim(ex, ey) + e.ndlS * 0.12; for (let k = -2; k <= 2; k++) eshotX(ex, ey + 12, c + k * 0.16, 178 - Math.abs(k) * 10, { look: 5 }); }
-        e.whipT -= dt;
-        if (e.whipT <= 0) { e.whipT = 2.1; e.whipS = -e.whipS; const [x, y] = wsAt(e, wsP(e.whipS * 94, -6)); wsWhip(x, y, e.whipS); }
-        e.beamT -= dt;
-        if (e.beamT <= 0) { e.beamT = 5.5; wsBeam(e); }
+        // v46: the eye plays two crafted movements in turn, with a beam sweep and whips between them
+        e.mvL = (e.mvL ?? 8.5) - dt;
+        if (e.mvL <= 0) {
+          e.mvI = ((e.mvI || 0) + 1) % 4; e.mvL = e.mvI % 2 ? 2.4 : 8.5;
+          if (e.mvI % 2) { wsBeam(e); e.whipS = -e.whipS; const [x, y] = wsAt(e, wsP(e.whipS * 94, -6)); later(0.6, () => { if (!e.dead && !e.dying) wsWhip(x, y, e.whipS); }); }
+          e.kS = 1.2;
+        }
+        if (!e.mvI) wsChrysanthemum(e, ex, ey, dt);
+        else if (e.mvI === 2) wsCorkscrew(e, ex, ey, dt);
       }
     },
     // the last push: a ring of shells out of the eye, turning a little each time

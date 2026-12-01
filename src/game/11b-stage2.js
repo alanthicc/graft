@@ -86,7 +86,7 @@ function nautArms(e) {
 function nautilus(x, o) {
   o = o || {};
   const hy = o.hy ?? 92 + ((x * 37) % 50);
-  return spawn({ type: 'nautilus', x, x0: x, y: -46, hy, hp: 16, score: 1200, aimA: Math.PI / 2, fireT: 1.2 + (x / W) * 0.6, alt: 0, life: 0, ph: x * 0.05, spin: 0, bob: 0,
+  return spawn({ type: 'nautilus', x, x0: x, y: -46, hy, hp: 20, score: 1200, aimA: Math.PI / 2, fireT: 1.2 + (x / W) * 0.6, alt: 0, life: 0, ph: x * 0.05, spin: 0, bob: 0,
     boxes: [[0, -3 * NAUT_TX, 17 * NAUT_TX], [0, 5 * NAUT_TX, 8 * NAUT_TX]],
     update(e, dt) {
       e.t += dt; e.life += dt; e.bob = Math.sin(e.t * 1.9 + e.ph) * 1.4;
@@ -390,7 +390,7 @@ const TL2 = [
   [52, () => startBroodline()],
   [54, () => { turret(90); turret(270); }],
   [57, () => { lamprey(180, { n: 8, amp: 110 }); leech(60); }],
-  [60.5, () => { sower(90); sower(270); leech(180); leech(300); }],
+  [60.5, () => { sowerHelix(); leech(180); leech(300); }],
   [64, () => { miteSwarm('center', 12); lancer(180, { mode: 'fan' }); }],
   [67.5, () => { husk(80); husk(280); turret(180); leech(140); leech(220); }],
   [71, () => { lamprey(90, { n: 7 }); lamprey(270, { n: 7, amp: -95 }); droneWave('center', 5); leech(180); }],
