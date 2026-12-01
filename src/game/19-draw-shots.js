@@ -50,7 +50,7 @@ function drawEBullets() {
       ctx.fill();
     }
     ctx.globalCompositeOperation = 'lighter';
-    for (const b of eBullets) pixDraw(b.thorn ? PB.thornHalo : (b.tint && tintHalo(b.tint)) || PB.seedHalo, b.x, b.y);
+    for (const b of eBullets) if (!b.scorch && !b.vine) pixDraw(b.thorn ? PB.thornHalo : (b.tint && tintHalo(b.tint)) || PB.seedHalo, b.x, b.y);
     ctx.globalCompositeOperation = 'source-over';
     if (pbArt()) {
       // v42: a furnace shell's tracer, a short hot streak behind it
@@ -65,6 +65,8 @@ function drawEBullets() {
       for (const b of eBullets) {
         // v47: each shot keeps its own frame offset; a phase from its position froze when its motion cancelled the clock
         const ph = Math.floor(t * 10 + (b.p0 ?? (b.p0 = Math.random() * 8)));
+        if (b.scorch) { drawScorchShot(b); continue; }
+        if (b.vine) { drawVineShot(b); continue; }
         if (b.thorn) { pixDraw(SPR['pb_thorn' + dir16(b.vx, b.vy) + '_' + (ph & 1)].im, b.x, b.y); continue; }
         const tp = b.tint && SPR['pb_' + b.tint + '_seed_0'] ? 'pb_' + b.tint + '_' : 'pb_';
         // v36: the new boss shapes (diamond, halo, needle, barbed vine bud), in the boss's colour where it has them
@@ -84,6 +86,8 @@ function drawEBullets() {
       return;
     }
     for (const b of eBullets) {
+      if (b.scorch) { drawScorchShot(b); continue; }
+      if (b.vine) { drawVineShot(b); continue; }
       if (b.thorn) { pixDraw(PB.thorn[dir16(b.vx, b.vy)], b.x, b.y); continue; }
       if (b.look === 1 || b.look === 3 || (b.look >= 5 && b.look !== 7 && b.look !== 9)) { pixDraw(PB.rice[dir16(b.vx, b.vy) & 7], b.x, b.y); continue; }
       if (b.look === 2 || b.look === 4 || b.look === 7 || b.look === 9) { pixDraw(PB.orb, b.x, b.y); continue; }

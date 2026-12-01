@@ -65,6 +65,7 @@ function updatePlayer(dt) {
     }
     else { const was = g.age; g.age += dt; if (was < RIPE_TIME && g.age >= RIPE_TIME) { const [x, y] = slotPos(g.ring, g.slot); spark(x, y, 3, '#ffcf7a', 60); if (gate('ripe', 90)) tone(1320, 0.06, 'sine', 0.025); } }
   }
+  updateScorch(dt); updateHeartbeat(dt); updateVines(dt);
   if (!p.alive) {
     p.respawn -= dt;
     if (lives > 0 && p.respawn <= 0 && state === 'play') { Object.assign(p, { alive: true, x: 180, y: H + 30, inv: 2.6, enter: 0.7 }); eBullets.length = 0; }
@@ -78,7 +79,7 @@ function updatePlayer(dt) {
   if (mx && my) { mx *= 0.7071; my *= 0.7071; }
   if (attract) [mx, my] = autoPilot(p);
   if (!mx && !my) { mx = padAx; my = padAy; }
-  const weight = 1 - 0.08 * ringsStarted();
+  const weight = (1 - 0.08 * ringsStarted()) * vineSlow();
   const sp = 215 * (focusing ? 0.45 : 1) * weight;
   const tk = (focusing ? 0.5 : 1) * weight;
   const bx0 = p.x;
@@ -226,9 +227,11 @@ function updateEnemyBullets(dt) {
       }
       if (broke) continue;
     }
-    if (d2 < GRAZE_R * GRAZE_R) { if (!b.grazed) { b.grazed = true; if (!b.thorn) sfx.graze(b.x); } }
+    if (b.vine) { if (d2 < VINE_R * VINE_R && vineLatch(b)) b.life = 0; continue; }
+    if (d2 < GRAZE_R * GRAZE_R) { if (!b.grazed) { b.grazed = true; if (b.scorch) scorchBrush(b); else if (!b.thorn) sfx.graze(b.x); } }
     else if (b.grazed) {
       b.grazed = false;
+      if (b.scorch) continue;
       if (b.thorn) { bumpStreak(); addScore(5 * chainMult() * streakMult()); spark(b.x, b.y, 2, '#ff9a9a', 50); }
       else if (addGraft(b.x, b.y)) { b.life = 0; bumpStreak(); stats.grafts++; addScore(10 * chainMult() * streakMult()); sfx.graft(graftCount(), b.x); impact('graft'); if (graftCount() === 36) fullGraftEvent(); bloomNote(); reactGraft(); }
       else if (!b.scored && graftCount() >= 36) { b.scored = true; buzzGraze(b); }

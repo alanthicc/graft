@@ -10,6 +10,25 @@
 // The Tesseract keeps its own death for now (Pat: "Skip the tesseract until I play it some more").
 const DEATH_A = 1.0, DEATH_B = 2.2, DEATH_LEN = 2.9;
 const deathRings = [];
+// Dec 1 (Pat's list): slow-motion boss deaths. Time drops to a crawl as a boss breaks and again as it blooms,
+// with dark bars closing in top and bottom, then eases back. An end boss gets both; a mid-boss just the bloom.
+let slowT = 0, slowLen = 0, slowLo = 1;
+const endBossOf = (e) => e.guardian || ['warship', 'matriarch', 'helio', 'firstgraft', 'root'].includes(e.type);
+function slowMo(len, lo) { if (RM) lo = Math.max(lo, 0.55); if (slowT > 0 && slowLo <= lo) return; slowT = slowLen = len; slowLo = lo; }
+function slowK() {
+  if (slowT <= 0) return 1;
+  const u = 1 - slowT / slowLen;
+  return u < 0.12 ? 1 + (slowLo - 1) * (u / 0.12) : u < 0.68 ? slowLo : slowLo + (1 - slowLo) * ((u - 0.68) / 0.32);
+}
+// the loop steps the game through this: a real step in, a slowed game step out
+function slowStep(step) { const k = slowK(); if (slowT > 0) slowT -= step; return step * k; }
+function slowClear() { slowT = 0; }
+function drawSlowMo() {
+  const k = slowK(); if (k >= 1) return;
+  const s = (1 - k) / Math.max(0.01, 1 - slowLo), h = Math.round(30 * s);
+  ctx.fillStyle = 'rgba(0,0,0,' + (0.8 * s).toFixed(2) + ')';
+  ctx.fillRect(-20, -20, W + 40, h + 20); ctx.fillRect(-20, H - h, W + 40, h + 20);
+}
 function bossDeathStart(e) {
   if (!e.boss || e.deathDone || e.dying || e.type === 'tesseract' || e.noStagedDeath) return false;
   e.dying = { t: 0, bx: e.x, by: e.y, tilt: (Math.random() < 0.5 ? -1 : 1) * 0.22, nextFire: 0, nextBlast: DEATH_A, nextFlash: DEATH_B, kids: enemies.filter(o => o !== e && !o.dead && (o.parent === e || (o.part && !o.boss))) };
@@ -18,6 +37,7 @@ function bossDeathStart(e) {
   cancelBullets();
   flash = Math.max(flash, e.type === 'helio' ? 0.12 : 0.35); shake = Math.max(shake, 0.6); hitStop = Math.max(hitStop || 0, 0.12);
   if (!bossSnd(e, 'Break', 0.95)) sfx.boom(true, e.x); impact('big');   // v40: its own break-apart sound
+  if (endBossOf(e)) slowMo(1.2, 0.3);
   // the parts go first, one after another
   const K = e.dying.kids;
   K.forEach((o, i) => later(0.12 + i * Math.min(0.2, 0.75 / K.length), () => { if (o.dead) return; o.dead = true; explode(o.x, o.y, 1.3); shatter(o); wreckFall(o.x, o.y, 1); sfx.boom(false, o.x); }));
@@ -70,6 +90,7 @@ function bossDying(e, dt) {
     // the bloom: a white flash, a shockwave ring, then the boss's own death
     flash = Math.max(flash, e.type === 'helio' ? 0.25 : 0.9); shake = Math.max(shake, 1); hitStop = Math.max(hitStop || 0, 0.15);   // the Heliostat's sun is its own light: a short pop, not a wash
     deathRings.push({ x: e.x, y: e.y, t0: t });
+    slowMo(endBossOf(e) ? 1.8 : 1, 0.22);
     spark(e.x, e.y, 40, '#ffffff', 320); spark(e.x, e.y, 30, '#ff9ac0', 240);
     explode(e.x, e.y, 3.2);
     e.update = e.dyingUpdate; e.invuln = false; e.deathDone = true; e.dieTilt = 0;

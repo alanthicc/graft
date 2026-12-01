@@ -24,7 +24,7 @@ function addGraft(bx, by) {
   const pick = lpPick(bx, by); if (!pick) return false;
   const [ri, si] = pick;
   const g = rings[ri][si] = { ring: ri, slot: si, age: 0, fly: GRAFT_FLY, fx: bx, fy: by, regrow: lpSocks[ri * 100 + si] !== undefined };
-  graftFeelAdd(g);
+  graftFeelAdd(g); hbGraft(g);
   if (ringCount(ri) === RING_N[ri] && graftCount() < 36) { ringLockPending = true; g.ringLock = true; }   // a whole ring just locked
   return g;
 }
@@ -72,7 +72,7 @@ function pickRelease(all) {
 }
 function previewRelease(all) {
   const list = pickRelease(all);
-  let v = buzzBank; for (const g of list) v += 50 * ripeOf(g);
+  let v = buzzBank; for (const g of list) v += g.vine ? 0 : 50 * ripeOf(g) * (g.scorch > 0 ? 2 : 1);
   return { n: list.length, pts: Math.round(v * chainMult() * MODE.scoreK) };
 }
 // clears enemy bullets within r of (x, y), with a spark where each one breaks
@@ -90,8 +90,10 @@ function release(all) {
   wave(p.x, p.y, 0.5 + N / 30, 0.5 + N / 60);
   const overgrowth = all && N === 36 && list.every(g => g.age >= RIPE_TIME && g.fly <= 0);
   let value = 0;
+  const hot = scorchCount(list);
+  const cut = list.filter(g => g.vine).length;   // Dec 1: vine plates (Stage 5) are cut away for nothing   // Dec 1: burning plates (scorch shots) score double when you release them in time
   for (const g of list) {
-    value += 50 * ripeOf(g);
+    value += g.vine ? 0 : 50 * ripeOf(g) * (g.scorch > 0 ? 2 : 1);
     const [x, y] = graftPos(g), a = Math.atan2(y - p.y, x - p.x);
     if (g.fly <= 0) lpThrow(g);
     shards.push({ x, y, vx: Math.cos(a) * 200, vy: Math.sin(a) * 200 - 80, t: 0, life: 2.6, relMult, relN: N, ripe: Math.min(1, g.age / RIPE_TIME) });
@@ -102,6 +104,8 @@ function release(all) {
   const pts = Math.round(value * chainMult());
   addScore(pts);
   popup(p.x, p.y - 46, '+' + pts + (N > 1 ? '  x' + relMult.toFixed(1) : ''), '#ffd79a');
+  if (cut) popup(p.x, p.y - 82, 'VINES CUT  ' + cut, '#e0708a');
+  if (hot) popup(p.x, p.y - 70, 'HOT PLATES x2  (' + hot + ')', '#ffb347');
   if (bank) popup(p.x, p.y - 58, 'BUZZ BANK +' + Math.round(bank * chainMult() * MODE.scoreK), '#ffd27a');
   bestRelease = Math.max(bestRelease, N); if (stageStats) stageStats.rel = Math.max(stageStats.rel, N);
   if (N >= 6) heatAdd(0.006 + N * 0.0008);

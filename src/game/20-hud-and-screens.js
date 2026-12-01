@@ -292,12 +292,12 @@ function render() {
     drawShots();
     drawBuds();
     drawHazards();
-    drawPlayer();
+    drawHeartbeat(); drawPlayer(); drawScorch(); drawVines();
     for (const e of enemies) if (e.drawAbove && !e.dead) e.drawAbove(e);   // v42: a ship flying in over your head
     drawParts(); drawBossDeath(); drawSunfall();
     drawOvergrowthFx();
     drawEBullets(); drawReactFx();
-    drawCore();
+    drawCore(); drawSlowMo();
   } else drawParts();
   drawDanger();
   const fa = flash * (RM ? 0.5 : 1);

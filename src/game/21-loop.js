@@ -8,7 +8,7 @@ function loop(now) {
   acc += d;
   pollPad();
   let n = 0;
-  while (acc >= STEP && n < 8) { update(STEP); acc -= STEP; n++; }
+  while (acc >= STEP && n < 8) { update(slowStep(STEP)); acc -= STEP; n++; }
   if (n >= 8) acc = 0;
   render();
   if (GL) GL.frame(cvs, d);
