@@ -1,5 +1,6 @@
 {
   "stage1": { "loopStart": 52.815, "loopEnd": 162.814 },
   "stage2": { "loopStart": 35.063, "loopEnd": 169.181 },
-  "stage3": { "from": 44.075, "fadeIn": 1.5, "loopStart": 62.7157, "loopEnd": 164.533 }
+  "stage3": { "from": 44.075, "fadeIn": 1.5, "loopStart": 62.7157, "loopEnd": 164.533 },
+  "boss": { "from": 65.82, "fadeIn": 0.12, "loopStart": 70.96, "loopEnd": 147.76 }
 }
