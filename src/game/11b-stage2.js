@@ -383,7 +383,7 @@ const MAT_SAC = { m: null, x: 180, y: -300, dieT: -1, fall: [] };
 function m3LegRot(m, i, side) {
   const r = m.stage === 3 ? 1.8 : 1, w = m.stage === 3 ? 1.6 : 1, ph = side > 0 ? 0 : 1.6;
   if (i === 0) { const c = m['leg' + side]; return side * (0.09 * r * Math.sin(m.t * 1.3 * w + ph) + (c && !c.dead ? (c.snap || 0) : 0)); }
-  if (i === 1) return side * (0.05 * r * Math.sin(m.t * 0.9 * w + ph) + 0.06 * r * Math.pow(Math.max(0, Math.sin(m.t * 2.3 * w + ph * 2)), 6));
+  if (i === 1) { const sl = m['slam' + side] || 0; return side * (0.05 * r * Math.sin(m.t * 0.9 * w + ph) + 0.06 * r * Math.pow(Math.max(0, Math.sin(m.t * 2.3 * w + ph * 2)), 6) + 0.32 * Math.sin(Math.min(1, sl) * Math.PI)); }
   return side * 0.025 * r * Math.sin(m.t * 0.7 * w + ph);
 }
 // a point on a leg (dx, dy from the hip, right-side units), turned with the leg and placed on the screen
@@ -454,20 +454,30 @@ function startMatriarch() {
         // behind her forelegs she lays eggs that drift down and hatch into aimed shots
         if (e.shotT <= 0) { e.shotT = 2.1; e.alt = (e.alt || 0) + 1; const c = aim(mx, my); for (const k of [-0.5, 0, 0.5]) matEgg(mx, my, c + k + (e.alt % 2 ? 0.12 : -0.12)); }
       } else if (e.stage === 2) {
-        // a double helix pouring from the maw and swinging across, acid mortars, and mites
-        if (e.shotT <= 0) { e.shotT = 0.2; matHelix(mx, my, Math.PI / 2 + Math.sin(e.t * 0.8) * 0.7); }
-        if (e.t2 <= 0) { e.t2 = 3; matMortar(mx, my, 5); }
+        // v50: her web, with acid mortars between webs, and mites
+        if (e.shotT <= 0) { e.shotT = 3.6; matWeb(mx, my); }
+        if (e.t2 <= 0) { e.t2 = 3.6; if (e.webbed) matMortar(mx, my, 5); e.webbed = true; }
         if (e.t3 <= 0) { e.t3 = 5; for (let i = 0; i < 4; i++) later(i * 0.15, () => mite(e.x + (i % 2 ? 40 : -40), i % 2 ? 1 : -1, { vy: 140, amp: 90 })); }
       } else {
-        // rage: two helixes and turning flowers, mortars, eggs
-        if (e.shotT <= 0) { e.shotT = 0.24; for (const s of [-1, 1]) matHelix(mx, my, Math.PI / 2 + s * (0.5 + Math.sin(e.t * 1.1) * 0.35)); }
-        if (e.t2 <= 0) { e.t2 = 2.4; e.alt = (e.alt || 0) + 1; if (e.alt % 2) matMortar(mx, my, 6); else petals(mx, my, 8, 82, e.spin); }
-        if (e.t3 <= 0) { e.t3 = 3.2; const c = aim(mx, my); for (const k of [-0.7, 0.7]) matEgg(mx, my, c + k); }
+        // v50, rage: her middle legs stampede in turn, eggs burst in the sac behind her, and her maw throws a lattice
+        e.slamT = (e.slamT ?? 0.6) - dt;
+        if (e.slamT <= 0) {
+          e.slamT = 0.9; e.slamSide = -(e.slamSide || 1); e['slam' + e.slamSide] = 1;
+          const L = M3_LEGS[1]; later(0.12, () => { if (!e.dead) { const [fx, fy] = m3LegPt(e, 1, e.slamSide, L[2] - L[0], L[3] - L[1]); matSlam(fx, Math.min(fy, 330)); } });
+        }
+        e.hatchT = (e.hatchT ?? 1) - dt;
+        if (e.hatchT <= 0) {
+          e.hatchT = 1.25;
+          // on the sac's lower rim, where the seeds fly out over open space and read clearly
+          for (let n = 0; n < 2; n++) { let hx = 20 + Math.random() * 320; if (Math.abs(hx - e.x) < 75) hx = e.x + Math.sign(hx - e.x || 1) * 75; if (hx > 12 && hx < 348) matHatch(hx, e.y + 28 + Math.random() * 22); }
+        }
+        if (e.t2 <= 0) { e.t2 = 2.6; lattice(mx, my, 14, 92, e.spin, 0.7); }
       }
+      for (const sd of [-1, 1]) e['slam' + sd] = Math.max(0, (e['slam' + sd] || 0) - dt * 3);
     },
     onZero(e) {
       if (e.stage !== 2) return false;
-      e.stage = 3; e.hp = e.maxhp = 210; e.shotT = 0.8; e.t2 = 1.2; e.t3 = 1;
+      e.stage = 3; e.hp = e.maxhp = 210; e.shotT = 0.8; e.t2 = 1.6; e.t3 = 1; e.slamT = 0.8; e.hatchT = 1.4;
       cancelBullets(); explode(e.x, e.y + 20, 1.6); shake = Math.max(shake, 0.4);
       showBanner('RAGE', 'SHE WILL NOT DIE QUIETLY', '#ff6b7e', 2.2);
       return true;

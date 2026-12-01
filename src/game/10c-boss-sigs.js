@@ -31,6 +31,33 @@ function matHelix(x, y, a) { eshotX(x, y, a, 104, { wv: 3, wf: 6.5 }); eshotX(x,
 // acid mortars: clots thrown up and out that arc over and rain down around you
 function matMortar(x, y, n) { const s = player.x < x ? -1 : 1; for (let i = 0; i < n; i++) { const a = -Math.PI / 2 + s * (0.25 + i * 0.16), b = eshotX(x, y, a, 165 + i * 8, { gy: 175, maxS: 230 }); if (b) { b.look = 2; b.r = 5; } } }
 
+// v50, the web: spokes of acid rice reach down and out of her maw, then three threads of bone-white silk follow at
+// the pace of the spokes, so a spider's web opens over the screen. Each thread has a hole near you, and the holes
+// step sideways from thread to thread: a path to weave through, not a wall.
+function matWeb(x, y) {
+  const N = 9, a0 = Math.PI * 0.12, a1 = Math.PI * 0.88, step = (a1 - a0) / (N - 1);
+  for (let i = 0; i < N; i++) rod(x, y, a0 + i * step, 6, 46, 150, false, { look: 1 });
+  const M = (N - 1) * 2 + 1, hc = Math.round((clamp(aim(x, y), a0, a1) - a0) / (step / 2)), dir = Math.random() < 0.5 ? -1 : 1;
+  for (let r = 0; r < 3; r++) later(0.3 + r * 0.5, () => {
+    const h = hc + dir * (r - 1) * 3;
+    for (let j = 0; j < M; j++) if (Math.abs(j - h) > 1) eshotX(x, y, a0 + j * step / 2, 64, { tint: 'bn' });
+  });
+}
+// v50, the stampede: in her rage a middle leg slams down and its claw throws a crescent of needles at you, bowed
+// toward you, the other leg a beat later from the other side
+function matSlam(x, y) {
+  const c = aim(x, y);
+  for (let k = -4; k <= 4; k++) eshotX(x, y, c + k * 0.12, 150 - Math.abs(k) * 10, { look: 5, tint: '' });
+  spark(x, y, 8, '#e4d0e4', 90); shake = Math.max(shake, 0.12);
+}
+// v50, the hatching: an egg on the rim of the sac behind her bursts and lets go a ring of bone seeds with its gap toward you
+function matHatch(x, y) {
+  const off = gapOn(x, y, 8);
+  for (let i = 1; i < 8; i++) eshotX(x, y, off + i * TAU / 8, 66, { tint: 'bn' });
+  spark(x, y, 9, '#ecdcae', 70);
+  parts.push({ x, y, vx: 0, vy: 0, life: 0.18, max: 0.18, size: 9, kind: 'muzzle', color: '#fff6e0' });
+}
+
 // ===== the Loom: threads, weft shuttles, grids of light =====
 // a weft: a slanted thread of eight shots sliding sideways across the screen
 function loomWeft(x, y, dir) { for (let i = 0; i < 8; i++) eshotX(x, y, (dir > 0 ? 0 : Math.PI) + dir * 0.32, 60 + i * 20); }
