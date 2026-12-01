@@ -11,17 +11,22 @@ function damage(e, d, mult) {
 // edges, then it moves and fires 30% faster and throws a slow turning star every few seconds until it dies.
 // Only the final phase rages (a boss with phases rages in its last stage: e.stages, 3 unless it says), and the Choir, which has no health bar, never does.
 function checkRage(e) {
-  if (!e.boss || e.rage || !(e.maxhp > 0) || e.hp > e.maxhp * 0.15) return;
-  if (e.onZero && e.stage !== (e.stages || 3)) return;
+  // Dec 1 (Pat): rage at 15% came too late to matter, the boss was dead before it showed. A boss with phases now
+  // rages from the first hit of its last phase; one without phases rages from half health
+  if (!e.boss || e.rage || !(e.maxhp > 0)) return;
+  if (e.onZero ? e.stage !== (e.stages || 3) : e.hp > e.maxhp * 0.5) return;
   e.rage = true; e.rageT = e.rageFirst ?? 1.6; e.rageRot = e.spin || 0;   // e.rageFirst: a boss that dies fast can throw its first ring sooner
   showToast('IT IS FIGHTING FOR ITS LIFE', '#ff6b7e'); if (!bossSnd(e, 'Cue', 0.85)) sfx.alarm();
   flash = Math.max(flash, 0.3); shake = Math.max(shake, 0.4);
 }
-const RAGE_PACE = 1.3;
+// rage builds as it bleeds: a little faster and a ring every 3.6 s at first, up to 1.3x and every 2.4 s near death,
+// so the crafted patterns still read at the start of the phase
+function rageHurt(e) { return e.maxhp > 0 ? clamp(1 - e.hp / e.maxhp, 0, 1) : 1; }
+function ragePace(e) { return 1.1 + 0.2 * rageHurt(e); }
 function rageTick(e, dt) {
   if (!e.rage || e.dead) return;
   e.rageT -= dt;
-  if (e.rageT <= 0) { e.rageT = 2.6; e.rageRot += 0.42; if (e.rageFire) { e.rageFire(e); return; } starRing(e.x, e.y, 5, 4, 66, e.rageRot, 0.45, { av: 0.45, avT: 1.4 }); }
+  if (e.rageT <= 0) { e.rageT = 3.6 - 1.2 * rageHurt(e); e.rageRot += 0.42; if (e.rageFire) { e.rageFire(e); return; } starRing(e.x, e.y, 5, 4, 66, e.rageRot, 0.45, { av: 0.45, avT: 1.4 }); }
 }
 // steel hulls come apart: armour plates spin away from the blast, glowing hot at first, then cool and fade
 function shatter(e) {

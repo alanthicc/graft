@@ -37,7 +37,7 @@ function update(dt) {
   updatePlayer(dt); updateOgReady(dt); updateLesson(dt);
   updateShots(dt);
   const pace = heatPace();
-  for (const e of enemies) { e.update(e, e.boss || e.part ? dt * (e.rage ? RAGE_PACE : 1) * heatBossPace() : dt * pace); rageTick(e, dt); if (e.flashT > 0) e.flashT -= dt; kickDecay(e, dt); }
+  for (const e of enemies) { e.update(e, e.boss || e.part ? dt * (e.rage ? ragePace(e) : 1) * heatBossPace() : dt * pace); rageTick(e, dt); if (e.flashT > 0) e.flashT -= dt; kickDecay(e, dt); }
   heatTick(dt);
   hitEnemies();
   updateEnemyBullets(dt);
