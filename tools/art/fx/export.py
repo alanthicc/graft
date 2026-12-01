@@ -70,9 +70,9 @@ def jobs():
     yield 'st_husk', lambda: TK.dim(LY.husk()), E, {}
     for i in range(8): yield f'st_husk_f{i}', (lambda i=i: TK.dim(LY.husk(ring=i * math.pi / 3 / 8))), E, {'glow': False}
     yield 'st_husk_gun', lambda: TK.dim(LY.husk_gun()), E, {}
-    yield 'st_sower_core', lambda: RG.sower(part='core'), E, {}
-    yield 'st_sower_plL', lambda: RG.sower(part='plL'), E, {}
-    yield 'st_sower_plR', lambda: RG.sower(part='plR'), E, {}
+    _sp = os.path.join(ROOT, 'art', 'gen', 'sower_gemini_v1.png')
+    for _k in ('core', 'plL', 'plR'):
+        yield f'st_sower_{_k}', (lambda k=_k: IG.sower_parts(_sp)[k]), E, {}
     # ---- Stage 2 regulars ----
     # v48 (Pat's picks): the Maw leech and the Serpent lamprey; the mite stays as it was
     yield 'st_leech', S2.leech_maw, E, {}

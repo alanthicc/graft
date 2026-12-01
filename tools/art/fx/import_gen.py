@@ -207,3 +207,39 @@ def bloom_frame(path, deg):
         q[oy:oy + p.shape[0], ox:ox + p.shape[1]] = p      # room to turn without clipping a blade
         _BLOOM[path] = q
     return _BLOOM[path] if deg == 0 else rotsprite(_BLOOM[path], deg)
+
+def sower_parts(path):
+    """the Gemini sower cut into its core and two shields: Gemini left a one-pixel gap between them on most rows,
+    so each row is cut at the gap nearest the core (rows where they touch borrow the cut from the row beside them).
+    All three stay on the same canvas: the game swings the shields about the sower's centre"""
+    if path in _SOWER: return _SOWER[path]
+    src = np.asarray(Image.open(path).convert('RGB')).astype(np.float32)
+    r, g, b = src[..., 0], src[..., 1], src[..., 2]
+    bg = (r - g > 90) & (b - g > 90) & (r > 150) & (b > 150)
+    pitch, fx, fy = grid(src)
+    ys, xs = np.where(~bg)
+    i0 = int(np.floor((xs.min() - fx) / pitch)); j0 = int(np.floor((ys.min() - fy) / pitch))
+    cv, _ = from_native(path)
+    px = cv.px.copy(); h, w = px.shape[:2]
+    def solid(i, j):
+        cx, cy = int(fx + (i + 0.5) * pitch), int(fy + (j + 0.5) * pitch)
+        return 0 <= cx < src.shape[1] and 0 <= cy < src.shape[0] and not bg[cy, cx]
+    a = px[..., 3] > 0; yy, xx = np.where(a); mid = (xx.min() + xx.max()) / 2
+    cuts = {}
+    for y in range(h):
+        j = y - 1 + j0
+        row = [solid(x - 1 + i0, j) for x in range(w)]
+        L = [x for x in range(int(mid - 20), int(mid - 2)) if not row[x]]
+        R = [x for x in range(int(mid + 3), int(mid + 21)) if 0 <= x < w and not row[x]]
+        if L and R: cuts[y] = (max(L), min(R))
+    ks = sorted(cuts)
+    lab = np.zeros((h, w), int)
+    for y in range(h):
+        cl, cr = cuts[min(ks, key=lambda k: abs(k - y))]
+        lab[y, :cl] = 1; lab[y, cr + 1:] = 2
+        lab[y, cl] = 1 if y in cuts else lab[y, cl]; lab[y, cr] = 2 if y in cuts else lab[y, cr]
+    out = {}
+    for k, v in (('core', 0), ('plL', 1), ('plR', 2)):
+        p = px.copy(); p[lab != v] = 0; out[k] = _reoutline(_cv(p)).px
+    _SOWER[path] = out; return out
+_SOWER = {}
