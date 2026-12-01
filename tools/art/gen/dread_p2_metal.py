@@ -15,13 +15,13 @@ def ramp(t, pal):
     t = np.clip(t, 0, 1) * (len(pal) - 1); i = np.minimum(t.astype(int), len(pal) - 2); f = (t - i)[..., None]
     return pal[i] * (1 - f) + pal[i + 1] * f
 
-def metal(src):
+def metal(src, keep_extra=()):
     s = src.astype(np.float32); r, g, b = s[..., 0], s[..., 1], s[..., 2]
     bg = (r - g > 90) & (b - g > 90) & (r > 150) & (b > 150)
     red = (r > g + 28) & (r > b + 12) & ~bg
     h, w = r.shape; yy, xx = np.mgrid[0:h, 0:w]
     keep = np.zeros_like(red)
-    for cx, cy, rad in PORTS: keep |= (xx - cx) ** 2 + (yy - cy) ** 2 < rad ** 2
+    for cx, cy, rad in PORTS + list(keep_extra): keep |= (xx - cx) ** 2 + (yy - cy) ** 2 < rad ** 2
     L = (0.5 * r + 0.35 * g + 0.15 * b) / 255
     t = np.clip((L - 0.06) / 0.62, 0, 1) ** 0.85            # flesh sits dark: lift it into the gunmetal ramp
     m = ramp(t, GUN)
@@ -29,8 +29,10 @@ def metal(src):
     out[sel] = m[sel]
     return out.clip(0, 255).astype(np.uint8)
 
+EYE = (692, 186, 60)      # the eye-open image: the eye itself stays as Gemini drew it
 if __name__ == '__main__':
-    Image.fromarray(metal(np.asarray(Image.open(sys.argv[1]).convert('RGB')))).save(sys.argv[2])
+    extra = [EYE] if len(sys.argv) > 3 and sys.argv[3] == 'eye' else []
+    Image.fromarray(metal(np.asarray(Image.open(sys.argv[1]).convert('RGB')), extra)).save(sys.argv[2])
 
 # ---- onto the game's texel grid, in the Dreadnought's own ramps (gunmetal, brass, plume, the port's red core) ----
 def hx(c): return tuple(int(c[i:i + 2], 16) for i in (1, 3, 5))
@@ -40,10 +42,11 @@ BRASS = [hx(c) for c in ('#3a2608', '#7a5414', '#b8862a', '#e8c25a', '#fff0b0')]
 PLUME = [hx(c) for c in ('#1b2f8a', '#2f62e8', '#6aa8ff', '#bfe2ff', '#ffffff')]
 CORE = [hx(c) for c in ('#300006', '#7a0512', '#c81428', '#ff4048')]
 STEELB = [hx(c) for c in ('#243150', '#3a4d74', '#5a74a0', '#8aa6cc')]   # the blue-grey of the pylons and nacelles
-PAL = np.array([OL, DARK] + GUNR + BRASS + PLUME + CORE + STEELB, np.float32)
+EYEP = [hx(c) for c in ('#6e4a48', '#a8847a', '#d8c0aa', '#f6ead8', '#6a2a08', '#c85a10', '#ff9a2a')]   # the eye: sclera, iris
+PAL = np.array([OL, DARK] + GUNR + BRASS + PLUME + CORE + STEELB + EYEP, np.float32)
 W8 = np.array([0.30, 0.59, 0.11], np.float32) ** 0.5
 
-def texels(img, w):
+def texels(img, w, eye=None):
     s = img.astype(np.float32); r, g, b = s[..., 0], s[..., 1], s[..., 2]
     bg = (r > g + 50) & (b > g + 50) & (r > 120) & (b > 120)          # the magenta and its blended edge
     ys, xs = np.where(~bg); y0, y1, x0, x1 = ys.min(), ys.max() + 1, xs.min(), xs.max() + 1
@@ -52,6 +55,10 @@ def texels(img, w):
     ci = np.arange(len(PAL)); is_core = (ci >= 2 + 6 + 5 + 5) & (ci < 2 + 6 + 5 + 5 + 4)
     hot = (r > 45) & (r > g * 2) & (r > b * 1.5)               # only the ports' own red may use the red core ramp
     d[~hot] += is_core * 1e9
+    is_eye = ci >= len(PAL) - len(EYEP)
+    yy, xx = np.mgrid[0:r.shape[0], 0:r.shape[1]]
+    in_eye = np.zeros_like(hot) if eye is None else (xx - eye[0]) ** 2 + (yy - eye[1]) ** 2 < eye[2] ** 2
+    d[~in_eye] += is_eye * 1e9                                  # the eye's colours stay in the eye
     idx = d.argmin(-1)
     px = np.zeros((h, w, 4), np.uint8); solid = np.zeros((h, w), bool)
     for j in range(h - 2):
