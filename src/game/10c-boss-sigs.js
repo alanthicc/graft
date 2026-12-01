@@ -70,6 +70,25 @@ function loomGrid(cell, half) {
   for (let x = x0 - cell * 5; x < W + cell; x += cell) if (x > 6 && x < W - 6 && Math.abs(x - player.x) > cell * 0.35) laser({ x, y: -12 }, { a: Math.PI / 2, warn: 1.3, burn: 0.9, w: 2.5, col: '#ffb347', quiet: q++ > 0 });
   for (let y = y0 - cell * 6; y < H + cell; y += cell) if (y > 240 && y < H - 6 && Math.abs(y - player.y) > cell * 0.35) laser({ x: -12, y }, { a: 0, warn: 1.3, burn: 0.9, w: 2.5, col: '#ffb347', quiet: true });
 }
+// v55: the lighthouse wake: five seeds laid along a thread, a little behind it, that hang and then fall away
+function loomWake(e, i, n) {
+  const [x, y, a] = loomTip(e, i), lag = a - 0.12 * Math.sign(e.spinV || 1), k = MODE.bspd * heatSpd(), tint = n % 2 ? 'py' : '';
+  for (let j = 0; j < 6; j++) {
+    const d = 80 + j * 55, px = x + Math.cos(lag) * d, py = y + Math.sin(lag) * d;
+    if (px < -6 || px > W + 6 || py < -6 || py > H + 6) continue;
+    // each laid line is one colour, gold and pink in turn, so the wake reads as banded spiral arms
+    eshotX(px, py, lag, 0, { look: 0, tint, goT: 1.5, goA: Math.PI / 2, goAcc: 60 * k, goMax: 70 * k });
+  }
+}
+// v55: the warp step: a grid of beams round you, or (given the first grid's anchor) the same grid half a cell over
+// both ways, so its crossings land where you stood; the way out is one diagonal step once the first grid goes dark
+function loomWarp(cell, an) {
+  const sh = !!an; an = an || { x: player.x, y: player.y };
+  const off = sh ? 0 : cell / 2; let q = 0;
+  for (let x = an.x + off - cell * 5; x < W + cell; x += cell) if (x > 6 && x < W - 6) laser({ x, y: -12 }, { a: Math.PI / 2, warn: 1.3, burn: 0.9, w: 2.5, col: '#ffb347', quiet: q++ > 0 });
+  for (let y = an.y + off - cell * 6; y < H + cell; y += cell) if (y > 240 && y < H - 6) laser({ x: -12, y }, { a: 0, warn: 1.3, burn: 0.9, w: 2.5, col: '#ffb347', quiet: true });
+  return an;
+}
 // a diamond lattice: beams falling at 45 degrees both ways from the top edge, crossing into diamonds
 function loomDiamonds(step, off) { let q = 0; for (let x = -W + off; x < W * 2; x += step) { laser({ x, y: -12 }, { a: Math.PI / 4, warn: 1.3, burn: 0.8, w: 2.5, len: (H + 30) * Math.SQRT2, col: '#ffb347', quiet: q++ > 0 }); laser({ x, y: -12 }, { a: Math.PI * 3 / 4, warn: 1.3, burn: 0.8, w: 2.5, len: (H + 30) * Math.SQRT2, col: '#ffb347', quiet: true }); } }
 

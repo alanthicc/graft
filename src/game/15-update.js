@@ -41,7 +41,7 @@ function update(dt) {
   heatTick(dt);
   hitEnemies();
   updateEnemyBullets(dt);
-  updateParts(dt); updateWrecks(dt); updateSacBurst(dt);
+  updateParts(dt); updateWrecks(dt); updateSacBurst(dt); updateSunfall(dt);
   updateBuds(dt); updateHazards(dt); updateCine(dt); updateFlesh(dt); updateSteal(dt); updateStealSeeds(dt); updateMut(dt); updateRival(dt); updateBloom(dt); updateReact(dt); updateBuzz(dt); updateBossVoice();
   enemies = enemies.filter(e => !e.dead && !e.gone);
   flashSafety(dt);   // v45: no bullets and no deaths under a white-out

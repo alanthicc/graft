@@ -1,7 +1,7 @@
 // ---------- flow ----------
 function clearField(keepShell) {
   bossRef = null; ogFx = null; holdTimeline = false; banner = null; toast = null; flash = 0; shake = 0; hitStop = 0; victory = null;
-  shots = []; shards = []; eBullets = []; enemies = []; delayed = []; buds = []; hazards = []; cine = null; fleshReset(); stealClear(); mutClear(); rivalReset(); bloomReset(); reactReset(); buzzReset(); deathRings.length = 0; wrecks = []; wreckRain = 0; sacGore = []; sacRain = 0;
+  shots = []; shards = []; eBullets = []; enemies = []; delayed = []; buds = []; hazards = []; cine = null; fleshReset(); stealClear(); mutClear(); rivalReset(); bloomReset(); reactReset(); buzzReset(); deathRings.length = 0; wrecks = []; wreckRain = 0; sacGore = []; sacRain = 0; sunfallReset();
   stageT = 0; stateT = 0; evIdx = 0; chain = 0; thornsFlag = false;
   if (!keepShell) clearShell(false);
 }
@@ -126,7 +126,7 @@ function updateVictory(p, dt) {
   } else {
     if (!v.burst) {
       v.burst = true;
-      explode(v.bx, v.by, 2.4); wave(v.bx, v.by, 1.4, 0.6); flash = Math.max(flash, 0.35); shake = Math.max(shake, 0.5);
+      explode(v.bx, v.by, 2.4); wave(v.bx, v.by, 1.4, 0.6); flash = Math.max(flash, sunfall ? 0.1 : 0.35); shake = Math.max(shake, 0.5);
       sfx.boom(true, v.bx); rumble(0.8, 0.9, 400);
       for (let i = 0; i < 26; i++) { const a = rand(0, TAU), s = rand(80, 260); parts.push({ x: v.bx, y: v.by, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: rand(0.4, 0.8), max: 0.8, size: rand(1.5, 3), kind: 'spark', color: i % 3 ? '#ffd79a' : '#eafcff' }); }
     }
@@ -157,7 +157,7 @@ function updateVictory(p, dt) {
       // the whole way up and out of the screen
       if (!v.cork) {
         v.cork = true; v.ign = 0;
-        flash = Math.max(flash, 0.18); shake = Math.max(shake, 0.55); rumble(0.7, 0.8, 300); sfx.afterburn();
+        flash = Math.max(flash, sunfall ? 0.05 : 0.18); shake = Math.max(shake, 0.55); rumble(0.7, 0.8, 300); sfx.afterburn();
         for (let i = 0; i < 22; i++) { const a = Math.PI / 2 + rand(-0.9, 0.9), sp = rand(60, 220); parts.push({ x: p.x + rand(-5, 5), y: p.y + 20, vx: Math.cos(a) * sp * 1.4, vy: Math.sin(a) * sp, life: rand(0.35, 0.6), max: 0.6, size: rand(5, 10), kind: 'fire' }); }
         for (let i = 0; i < 8; i++) { const sd = i % 2 ? 1 : -1, sp = rand(90, 170); parts.push({ x: p.x + sd * rand(6, 12), y: p.y + 26, vx: sd * sp, vy: rand(10, 50), life: rand(0.9, 1.4), max: 1.4, size: rand(9, 15), kind: 'smoke' }); }
         for (let i = 0; i < 16; i++) { const a = Math.PI / 2 + rand(-1.1, 1.1), sp = rand(120, 320); parts.push({ x: p.x, y: p.y + 20, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: rand(0.3, 0.6), max: 0.6, size: rand(1.5, 2.8), kind: 'spark', color: i % 2 ? '#fff2b0' : '#ffa040' }); }
@@ -175,7 +175,7 @@ function updateVictory(p, dt) {
       else {
         if (!v.blast) {
           v.blast = t; v.ign = 0; v.by0 = p.y; v.vy = 260;
-          wave(p.x, p.y + 30, 1.1, 0.45); flash = Math.max(flash, 0.16); shake = Math.max(shake, 0.7); rumble(0.9, 1, 260);
+          wave(p.x, p.y + 30, 1.1, 0.45); flash = Math.max(flash, sunfall ? 0.05 : 0.16); shake = Math.max(shake, 0.7); rumble(0.9, 1, 260);
           sfx.afterburn(); sfx.boom(false, p.x); scrollV = Math.max(scrollV, 900);
           for (let i = 0; i < 26; i++) { const a = Math.PI / 2 + rand(-0.5, 0.5), sp = rand(200, 480); parts.push({ x: p.x + rand(-4, 4), y: p.y + 30, vx: Math.cos(a) * sp * 0.8, vy: Math.sin(a) * sp, life: rand(0.25, 0.5), max: 0.5, size: rand(1.5, 3), kind: 'spark', color: Math.random() < 0.5 ? '#ffffff' : '#7fd8ff' }); }
           for (let i = 0; i < 10; i++) { const sd = i % 2 ? 1 : -1, sp = rand(140, 260); parts.push({ x: p.x + sd * rand(4, 10), y: p.y + 34, vx: sd * sp, vy: rand(20, 80), life: rand(0.6, 1), max: 1, size: rand(8, 13), kind: 'smoke' }); }

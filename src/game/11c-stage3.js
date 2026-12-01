@@ -243,24 +243,39 @@ function startLoom() {
         if (e.phase === 'leave') { e.rays = 0; e.y -= 70 * dt; if (e.y < -110) { e.gone = true; bossRef = null; holdTimeline = false; showToast('THE LOOM WITHDREW', '#7f9c94'); } return; }
         e.life += dt; e.patT += dt; e.shotT -= dt; e.t2 -= dt;
         e.x = 180 + Math.sin(e.life * 0.35) * 50; e.y = 140 + Math.sin(e.life * 0.8) * 8;
+        // v55 (preview): a tighter Loom. Below half health it stops weaving and unravels.
+        if (!e.unr && e.hp < e.maxhp * 0.5) { e.unr = true; e.pat = 3; e.patT = 0; e.shotT = 0.8; e.t2 = 1.2; showBanner('THE LOOM UNRAVELS', '', '#ffb347', 1.6); }
+        e.rayTips = [0, 2]; e.rayLen = 520;
         if (e.pat === 0) {
-          // two threads cast from opposite spinnerets, sweeping slowly round, and wefts thrown sideways off the tips
-          e.spinV = 0.42; e.rays = Math.min(1, e.patT / 1.4);
-          if (e.rays >= 1) for (const i of [0, 2]) { const [x, y, a] = loomTip(e, i); if (beamHits(x, y, x + Math.cos(a) * 520, y + Math.sin(a) * 520, LOOM_BEAM_W)) playerHit(); }
-          if (e.shotT <= 0) { e.shotT = 1.15; e.wd = -(e.wd || 1); const [x, y] = loomTip(e, e.wd > 0 ? 1 : 3); loomWeft(x, y, e.wd); }
+          // LIGHTHOUSE WAKE: two threads sweep round, and each lays a line of seeds just behind itself as it turns.
+          // The seeds hang where they were laid, a gold and pink spiral wake, then fall away a beat later.
+          e.spinV = 0.42; e.rays = Math.min(1, e.patT / 1.2);
+          if (e.rays >= 1) {
+            for (const i of e.rayTips) { const [x, y, a] = loomTip(e, i); if (beamHits(x, y, x + Math.cos(a) * e.rayLen, y + Math.sin(a) * e.rayLen, LOOM_BEAM_W)) playerHit(); }
+            if (e.shotT <= 0) { e.shotT = 0.26; e.wk = (e.wk || 0) + 1; for (const i of e.rayTips) loomWake(e, i, e.wk); }
+          }
         } else if (e.pat === 1) {
-          // the warp and weft: a grid of beams with you in the middle of a cell, then the grid shifts half a cell
-          e.rays = 0; e.spinV = 1.2;
-          if (e.t2 <= 0) { e.t2 = 3.1; e.gh = !e.gh; loomGrid(84, e.gh); }
-          if (e.shotT <= 0) { e.shotT = 0.5; for (let i = 0; i < 4; i++) { const [x, y, a] = loomTip(e, i); if (y > e.y) eshotX(x, y, a, 60, { acc: 30, maxS: 120 }); } }
+          // WARP STEP: a grid of beams with you in the middle of a cell, then the same grid shifted half a cell both
+          // ways, crossing right where you stand. Wait out the first burn, then step one diagonal into the next cell.
+          e.rays = 0; e.spinV = 1.1;
+          if (e.t2 <= 0) { e.t2 = 3.1; const an = loomWarp(84, null); later(1.45, () => { if (bossRef === e && !e.dead && e.pat === 1) loomWarp(84, an); }); }
+          if (e.shotT <= 0) { e.shotT = 1.3; ringX(e.x, e.y, 8, 45, gapOn(e.x, e.y, 8), { look: 0, tint: S3_GOLD }); }
+        } else if (e.pat === 2) {
+          // SPINDLE: the frame spins back the other way and pays out four arms of seeds, gold and pink in turn,
+          // while diamond lattices fall across them
+          e.rays = 0; e.spinV = -0.9;
+          if (e.t2 <= 0) { e.t2 = 2.9; e.dh = !e.dh; loomDiamonds(96, (e.dh ? 48 : 0) + (player.x % 96) - 48); }
+          if (e.shotT <= 0) { e.shotT = 0.16; for (let i = 0; i < 4; i++) { const [x, y, a] = loomTip(e, i); eshotX(x, y, a, 85, { look: 0, tint: i % 2 ? S3_GOLD : '' }); } }
         } else {
-          // a lattice of diamonds falling from the top edge at both slants, and wefts between
-          e.rays = 0; e.spinV = -0.8;
-          if (e.t2 <= 0) { e.t2 = 3.3; e.dh = !e.dh; loomDiamonds(96, (e.dh ? 48 : 0) + (player.x % 96) - 48); }
-          if (e.shotT <= 0) { e.shotT = 1.6; e.wd = -(e.wd || 1); loomWeft(e.wd > 0 ? -6 : W + 6, e.y + 40, e.wd); }
+          // UNRAVELLING: four short threads spin from every tip, stretching and shrinking like a breathing star, a
+          // pinwheel of seeds pours out between them, and rings with a gap on you pulse out on a beat
+          e.spinV = 0.95; e.rayTips = [0, 1, 2, 3]; e.rays = Math.min(1, e.patT / 1.0); e.rayLen = 150 + 60 * Math.sin(e.life * 1.3);
+          if (e.rays >= 1) for (const i of e.rayTips) { const [x, y, a] = loomTip(e, i); if (beamHits(x, y, x + Math.cos(a) * e.rayLen, y + Math.sin(a) * e.rayLen, LOOM_BEAM_W)) playerHit(); }
+          if (e.shotT <= 0) { e.shotT = 0.15; for (let i = 0; i < 4; i++) { const a = e.spin + i * Math.PI / 2 + 0.18 + Math.PI / 4; eshotX(e.x + Math.cos(a) * 20, e.y + Math.sin(a) * 20, a, 80, { look: 0, tint: i % 2 ? S3_GOLD : '', av: 0.25, avT: 2.5 }); } }
+          if (e.t2 <= 0) { e.t2 = 2.6; const th = thornsOn(), g0 = gapOn(e.x, e.y, 18); for (let i = 0; i < 18; i++) eshotX(e.x, e.y, g0 + i * TAU / 18, 95, th && i % 3 === 1 ? null : { look: 0 }, th && i % 3 === 1); }
         }
-        if (e.patT > (e.pat === 0 ? 7 : 5)) { e.pat = (e.pat + 1) % 3; e.patT = 0; e.shotT = 0.5; e.t2 = 0.8; }
-        if (e.life > 52) e.phase = 'leave';
+        if (e.pat < 3 && e.patT > (e.pat === 0 ? 6.5 : e.pat === 1 ? 6.2 : 5.5)) { e.pat = (e.pat + 1) % 3; e.patT = 0; e.shotT = 0.5; e.t2 = 0.6; }
+        if (e.life > 45) e.phase = 'leave';
       },
       onDeath(e) {
         for (let i = 0; i < 4; i++) { const [x, y] = loomTip(e, i); later(i * 0.1, () => explode(x, y, 1.4)); }

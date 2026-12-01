@@ -37,7 +37,7 @@ function impact(kind, k) {
   const m = IMPACT[kind]; if (!m) return; k = k === undefined ? 1 : k;
   if (m.stop) hitStop = Math.max(hitStop, m.stop * k);
   if (m.shake) shake = Math.max(shake, m.shake * k);
-  if (m.flash) flash = Math.max(flash, m.flash * k);
+  if (m.flash) flash = Math.max(flash, m.flash * k * (typeof sunfall !== 'undefined' && sunfall ? 0.2 : 1));   // the falling sun is its own light: no white wash over it
   if (m.ms) rumble(m.rs * k, m.rw * k, m.ms * Math.max(0.5, k));
 }
 function padName(id) { return /054c|dualsense|dualshock|wireless controller|playstation/i.test(id || ''); }

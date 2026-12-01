@@ -16,7 +16,7 @@ function bossDeathStart(e) {
   e.hp = 0.001; e.invuln = true; e.noTouch = true; e.rage = false;
   e.dyingUpdate = e.update; e.update = bossDying;
   cancelBullets();
-  flash = Math.max(flash, 0.35); shake = Math.max(shake, 0.6); hitStop = Math.max(hitStop || 0, 0.12);
+  flash = Math.max(flash, e.type === 'helio' ? 0.12 : 0.35); shake = Math.max(shake, 0.6); hitStop = Math.max(hitStop || 0, 0.12);
   if (!bossSnd(e, 'Break', 0.95)) sfx.boom(true, e.x); impact('big');   // v40: its own break-apart sound
   // the parts go first, one after another
   const K = e.dying.kids;
@@ -68,7 +68,7 @@ function bossDying(e, dt) {
   }
   if (T >= DEATH_LEN) {
     // the bloom: a white flash, a shockwave ring, then the boss's own death
-    flash = Math.max(flash, 0.9); shake = Math.max(shake, 1); hitStop = Math.max(hitStop || 0, 0.15);
+    flash = Math.max(flash, e.type === 'helio' ? 0.25 : 0.9); shake = Math.max(shake, 1); hitStop = Math.max(hitStop || 0, 0.15);   // the Heliostat's sun is its own light: a short pop, not a wash
     deathRings.push({ x: e.x, y: e.y, t0: t });
     spark(e.x, e.y, 40, '#ffffff', 320); spark(e.x, e.y, 30, '#ff9ac0', 240);
     explode(e.x, e.y, 3.2);

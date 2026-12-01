@@ -44,7 +44,7 @@ function drawLoomRay(x0, y0, x1, y1, hot) {
 }
 function drawLoom(e) {
   const k = BOSS_S;
-  if (e.rays > 0) for (const i of [0, 2]) { const [x, y, a] = loomTip(e, i); drawLoomRay(x, y, x + Math.cos(a) * 520, y + Math.sin(a) * 520, e.rays); }
+  if (e.rays > 0) { const L = e.rayLen || 520; for (const i of e.rayTips || [0, 2]) { const [x, y, a] = loomTip(e, i); drawLoomRay(x, y, x + Math.cos(a) * L, y + Math.sin(a) * L, e.rays); } }
   if (!artOk('st_loom_ring')) { fallbackBlob(e.x, e.y, 30, '#7a3a0a'); return; }
   scaledAt(e.x, e.y, ENEMY_S * k, () => {
     sg('st_loom_ring', e.x, e.y, 1, e.spin + 0.0001, 0.6);

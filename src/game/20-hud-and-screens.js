@@ -292,7 +292,7 @@ function render() {
     drawHazards();
     drawPlayer();
     for (const e of enemies) if (e.drawAbove && !e.dead) e.drawAbove(e);   // v42: a ship flying in over your head
-    drawParts(); drawBossDeath();
+    drawParts(); drawBossDeath(); drawSunfall();
     drawOvergrowthFx();
     drawEBullets(); drawReactFx();
     drawCore();

@@ -154,9 +154,10 @@ function startHeliostat() {
     },
     onDeath(e) {
       for (const o of enemies) if (o !== e && !o.dead) { o.dead = true; explode(o.x, o.y, o.big ? 1.4 : 0.8); }
-      hazards = []; flash = Math.max(flash, 0.8);
-      for (const sd of [-1, 1]) for (let k = 0; k < 3; k++) later(0.12 + k * 0.14, () => explode(e.x + sd * (30 + k * 26), e.y - 30 + k * 26, 1.8, '#ffc04a'));
-      bigBlast(e.x, e.y, 46, 16); cancelBullets(); bossRef = null;
+      hazards = []; flash = Math.max(flash, 0.1);
+      // v55: Sunfall: the halves blow off and the caged sun goes nova as your ship punches out of it
+      e.split += hsDyingSplit(e); sunfallStart(e);
+      bigBlast(e.x, e.y, 30, 8); cancelBullets(); bossRef = null;
       startVictory(e);
     },
     draw: drawHeliostat });
@@ -179,7 +180,7 @@ function drawHeliostat(e) {
   // engine flames behind the four cans at the stern
   for (const [fx, fy] of [[-37.4, -92], [-17, -96], [17, -96], [37.4, -92]]) glowDot(e.x + fx + (fx > 0 ? e.split : -e.split), e.y + fy, 7 + Math.sin(t * 22 + fx) * 1.5, 'rgba(255,170,80,0.5)');
   // the reactor between the halves, once they part
-  if (e.split > 1) {
+  if (e.split + hsDyingSplit(e) > 1) {
     const cx = e.x + HS.core[0], cy = e.y + HS.core[1];
     ctx.globalCompositeOperation = 'lighter';
     if (PIX) pxGlow(cx, cy, 40 + 16 * hot + 5 * Math.sin(t * 4), 'rgba(255,170,60,' + (0.3 + 0.3 * hot).toFixed(2) + ')');
@@ -187,9 +188,11 @@ function drawHeliostat(e) {
     hsSpr('st_hs_core', e.x, e.y, 0);
     heartGlow(cx, cy, 17 + 7 * hot + Math.sin(t * 9) * 3, 0.35 + 0.25 * hot);
   }
-  hsSpr('st_hs_hullL', e.x - e.split, e.y, 0); hsSpr('st_hs_hullR', e.x + e.split, e.y, 0);
+  const sp = e.split + hsDyingSplit(e);   // v55: pried apart as it dies
+  hsSpr('st_hs_hullL', e.x - sp, e.y, 0); hsSpr('st_hs_hullR', e.x + sp, e.y, 0);
   const ga = 0.4 + 0.3 * Math.sin(t * 4) + (e.rage ? 0.4 : 0) + e.lensHot * 0.6;
-  hsGlow('st_hs_hullL_glow', e.x - e.split, e.y, 0, false, ga); hsGlow('st_hs_hullR_glow', e.x + e.split, e.y, 0, false, ga);
+  hsGlow('st_hs_hullL_glow', e.x - sp, e.y, 0, false, ga); hsGlow('st_hs_hullR_glow', e.x + sp, e.y, 0, false, ga);
+  hsDyingLight(e);
   // the lens charges before it throws a beam
   const lx = e.x + HS.lens[0], ly = e.y + HS.lens[1], z = hazards.find(q => q.src === e && q.feed);
   if (z && z.t < z.warn) glowDot(lx, ly, 7 + 15 * (z.t / z.warn), 'rgba(255,200,100,0.85)');
