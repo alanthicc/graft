@@ -30,9 +30,13 @@ function sower(x, o) {
         while (e.shotT <= 0 && e.t > 0.8 && e.t < 8) {
           e.shotT += 0.07; e.alt++;
           if (e.alt % 14 === 1) sfx.sowerOpen(e.x);
-          const a = Math.PI / 2 + Math.sin(e.t * 2.6 + e.ph) * 0.55, red = e.red && thornsOn();
+          // Dec 1 (Pat, seeds and thorns): the braid. Once the thorns are on, both sowers throw both colours: where
+          // the streams swing in and cross they are thorns, red knots down the middle, and the pink loops swing out
+          const sw = Math.sin(e.t * 2.6 + e.ph), a = Math.PI / 2 + sw * 0.55, red = thornsOn() && (e.x < 180 ? -1 : 1) * sw > 0.62;
           eshotX(e.x, e.y + 8, a, 118, red ? null : { look: 0 }, red);
         }
+      } else if (e.mode === 'rose') {
+        if (e.shotT <= 0 && e.t > 0.8 && e.t < 8) { e.shotT = 1.5; e.alt++; sfx.sowerOpen(e.x); roseThorn(e.x, e.y, 6, 72, 105, e.alt * TAU / 12); }
       } else if (e.shotT <= 0 && e.t > 0.8 && e.t < 8) {
         e.shotT = 1.15; e.alt++; sfx.sowerOpen(e.x);
         galaxy(e.x, e.y, e);
@@ -40,8 +44,8 @@ function sower(x, o) {
       if (e.y < -60) e.gone = true;
     }, onDeath(e) { sfx.sowerDie(e.x); }, draw: drawSower });
 }
-// two sowers side by side, one pink and one red (pink too before the thorns), their streams in opposite rhythm
-function sowerHelix(ty) { sower(140, { mode: 'helix', ph: 0, ty: ty || 108 }); sower(220, { mode: 'helix', ph: Math.PI, red: true, ty: ty || 108 }); }
+// two sowers side by side, their streams in opposite rhythm: all pink before the thorns, a knotted braid after
+function sowerHelix(ty) { sower(140, { mode: 'helix', ph: 0, ty: ty || 108 }); sower(220, { mode: 'helix', ph: Math.PI, ty: ty || 108 }); }
 function needler(x, delay) {
   const make = () => spawn({ type: 'needler', x, y: -24, ty: 110 + Math.abs(x - 180) * 0.6, hp: 6, score: 300, phase: 0, boxes: [[0, 0, 12]],
     update(e, dt) {
@@ -76,7 +80,7 @@ function bloom(x) {
     onDeath(e) { bloomHoop(e); },
     draw: drawBloom });
 }
-function bloomHoop(e) { hoop(e.x, e.y, 16, 68, 10, thornsOn()); bloomBurst(e); if (!sfx.bloomDie(e.x)) sfx.bloom(); }
+function bloomHoop(e) { if (thornsOn()) keyhole(e.x, e.y, 68); else hoop(e.x, e.y, 16, 68, 10, false); bloomBurst(e); if (!sfx.bloomDie(e.x)) sfx.bloom(); }
 // v47: the burst that carries the bloom into its ring: its petals fling open and fade as the seeds leave, over a
 // white-pink flash and a shock ring, so the eye follows the bloom into the hoop instead of seeing it vanish
 function bloomBurst(e) {

@@ -175,6 +175,25 @@ function corridor(n, o) {
 // tint: '' keeps a seed pink even in a boss fight that colours its shots; 'fr' makes it fire orange
 // a hoop: a ring of seeds that drifts down the screen and slowly widens. With thorns on, the bottom of the
 // ring is a red clasp, so you slip in through the open top
+// Dec 1 (Pat, seeds and thorns): the keyhole. An outer ring of thorns that opens one gap toward you, round a slower
+// ring of seeds: you slip through the keyhole to graft the heart before the rings drift apart
+function keyhole(x, y, drift) {
+  const g = aim(x, y), m = 16;
+  for (let i = 0; i < m; i++) {
+    const a = g + (i + 0.5) * TAU / m; if (Math.abs(Math.atan2(Math.sin(a - g), Math.cos(a - g))) < 0.42) continue;
+    const vx = Math.cos(a) * 44, vy = Math.sin(a) * 44 + drift; eshotX(x + Math.cos(a) * 8, y + Math.sin(a) * 8, Math.atan2(vy, vx), Math.hypot(vx, vy), null, true);
+  }
+  for (let i = 0; i < 10; i++) { const a = g + i * TAU / 10, vx = Math.cos(a) * 20, vy = Math.sin(a) * 20 + drift; eshotX(x + Math.cos(a) * 5, y + Math.sin(a) * 5, Math.atan2(vy, vx), Math.hypot(vx, vy), { look: 0 }); }
+}
+// Dec 1 (Pat, seeds and thorns): a six-petal rose of seeds whose petal tips are thorns; graft a petal's body and
+// peel off before its tip. Before the thorns the tips are seeds too
+function roseThorn(x, y, k, count, spd, rot) {
+  const th = thornsOn();
+  for (let i = 0; i < count; i++) {
+    const a = rot + i * TAU / count, r = 0.35 + 0.65 * Math.abs(Math.cos(k * (a - rot) / 2)), tip = th && r > 0.86;
+    eshotX(x, y, a, spd * r, tip ? null : { look: 0 }, tip);
+  }
+}
 function hoop(x, y, n, drift, ex, clasp) {
   for (let i = 0; i < n; i++) {
     const a = i * TAU / n, red = clasp && Math.abs(a - Math.PI / 2) < 0.4, vx = Math.cos(a) * ex, vy = Math.sin(a) * ex + drift;
@@ -189,6 +208,9 @@ function galaxy(x, y, e) {
   for (let k = 0; k < 5; k++) {
     const a = off + k * TAU / 5;
     for (let j = 0; j < 8; j++) eshotX(x, y, a, 46 + j * 13, Object.assign({ look: 0 }, o));
+    // Dec 1 (Pat, seeds and thorns): once the thorns are on, each arm has a red spine on its leading edge, so you
+    // graft by swinging round behind a spine, never across one
+    if (thornsOn()) for (let j = 0; j < 4; j++) eshotX(x, y, a + 0.2 * dir, 78 + j * 18, Object.assign({}, o), true);
     eshotX(x, y, a, 160, Object.assign({ look: 9, r: 6, sk: 0.84, tint: 'fr' }, o));   // v54 (Pat): a smidgen smaller
   }
 }

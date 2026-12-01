@@ -25,14 +25,14 @@ const TL1 = [
   [54, () => { droneWave('left', 5); droneWave('right', 5); needlerSquad(3); }],
   [60, () => startMidboss()],
   [62, () => { needler(70); needler(290, 0.3); bloomLine(4); }],   // v43 (Pat): no ground enemies above the clouds
-  [65, () => { needler(80); needler(280, 0.3); sower(180); }],
+  [65, () => { needler(80); needler(280, 0.3); sower(180, { mode: 'rose' }); }],   // Dec 1: roses with thorn tips
   [68.5, () => { needlerSquad(3); droneWave('left', 5); droneWave('right', 4); }],
   [72, () => { bloomLine(5); needlerSquad(4); }],
   [75.5, () => { needler(70); needler(290, 0.3); sower(180, { ty: 110 }); }],
   [79, () => { needlerSquad(5); droneWave('center', 6); }],
   [82.5, () => { sowerHelix(); bloomLine(4); }],
   [86, () => { droneWave('left', 5); droneWave('right', 5); needlerSquad(4); }],
-  [89, () => { sower(180); bloomLine(4); }],
+  [89, () => { sower(180, { mode: 'rose' }); bloomLine(4); }],
   [97, () => startBoss()],
 ];
 let TIMELINE = TL1;
