@@ -53,7 +53,7 @@ function updateAtk(dt) {
 // Dec 1 (Pat): no plate. A thin gold line under the health bar drains as the bonus wears down, and the attack's
 // name sits under it on the left with the bonus on the right. A clean break flashes the line and puts NO HIT and
 // the payout on that row; a lost ship strikes the name through and the line goes out.
-const ATK_X = 28, ATK_W = W - 56, ATK_LY = 84, ATK_TY = 93;
+const ATK_X = 28, ATK_W = W - 56, ATK_LY = 84, ATK_TY = 94.5;
 function atkText(s, x, y, size, col, al, f, w) { txt(s, x + 0.6, y + 0.6, size, '#05080c', al, f, w); txt(s, x, y, size, col, al, f, w); }
 function drawAtk() {
   if (state !== 'play') return;
