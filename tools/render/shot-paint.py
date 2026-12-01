@@ -1,5 +1,5 @@
 import json, sys, base64, io, numpy as np
-from PIL import Image
+from PIL import Image, ImageDraw
 d = json.load(open(sys.argv[1])); W, H = int(sys.argv[3]), int(sys.argv[4]); K = int(sys.argv[5]) if len(sys.argv) > 5 else 1
 bg = Image.new('RGBA', (W, H), (22, 14, 30, 255)); cache = {}
 def img(i):
@@ -30,6 +30,13 @@ def paste(layer, comp):
         a[..., :3] = a[..., :3] * (1 - al + al * b[..., :3] / 255); bg = Image.fromarray(a.astype(np.uint8))
     else: bg.alpha_composite(layer)
 for op in d['ops']:
+    if op[0] == 'c':
+        _, cs, fs, ga, comp = op
+        r, g, b, a = col(fs); a = a * ga
+        if a <= 0: continue
+        L = Image.new('RGBA', (W, H), (0, 0, 0, 0)); dr = ImageDraw.Draw(L)
+        for cx, cy, rr in cs: dr.ellipse((cx - rr, cy - rr, cx + rr, cy + rr), fill=(r, g, b, int(255 * min(1, a))))
+        paste(L, comp); continue
     if op[0] == 'r':
         _, m, x, y, w, h, fs, ga, comp = op
         r, g, b, a = col(fs); a = a * ga

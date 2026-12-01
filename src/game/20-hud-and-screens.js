@@ -281,7 +281,7 @@ function render() {
     const ef = flash * (RM ? 0.5 : 1); if (ef > 0) { ctx.fillStyle = 'rgba(255,255,255,' + Math.min(0.8, ef * 2).toFixed(2) + ')'; ctx.fillRect(-20, -20, W + 40, H + 40); }
     ctx.setTransform(sx, 0, 0, sy, 0, 0); drawTalk(); return;
   }
-  drawBackground();
+  drawBackground(); if (state === 'play' || state === 'paused') drawReadDim();
   if (!menuBg()) {
     drawCreep(); drawWrecks(); drawSacGore();
     for (const e of enemies) if (e.ground) drawEnemy(e);

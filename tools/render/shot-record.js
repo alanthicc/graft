@@ -4,7 +4,7 @@ const fs = require('fs'), vm = require('vm');
 const html = fs.readFileSync(process.argv[2], 'utf8'), js = html.match(/<script>([\s\S]*)<\/script>/)[1];
 const noop = () => {}, ops = [], srcs = [];
 function mkctx(main) {
-  let m = [1, 0, 0, 1, 0, 0]; const st = [];
+  let m = [1, 0, 0, 1, 0, 0]; const st = []; let path = [];
   const S = { fillStyle: '#000', globalAlpha: 1, globalCompositeOperation: 'source-over', lineWidth: 1, strokeStyle: '#000' };
   const mul = (n) => { const [a, b, c, d, e, f] = m; m = [a * n[0] + c * n[1], b * n[0] + d * n[1], a * n[2] + c * n[3], b * n[2] + d * n[3], a * n[4] + c * n[5] + e, b * n[4] + d * n[5] + f]; };
   const o = Object.assign(S, {
@@ -15,6 +15,9 @@ function mkctx(main) {
     getTransform() { return { a: m[0], b: m[1], c: m[2], d: m[3], e: m[4], f: m[5] }; },
     fillRect(x, y, w, h) { if (main && typeof S.fillStyle === 'string') ops.push(['r', m, x, y, w, h, S.fillStyle, S.globalAlpha, S.globalCompositeOperation]); },
     drawImage(im, x, y, w, h, ...rest) { if (!main) return; const src = im._tintOf || im; if (src._id === undefined) return; let cut = null; if (rest.length === 4) { cut = [x, y, w, h]; [x, y, w, h] = rest; } const op = ['i', m, src._id, x, y, w ?? im.width, h ?? im.height, S.globalAlpha, S.globalCompositeOperation, im._tint || null]; if (cut) op.push(cut); ops.push(op); },
+    beginPath() { path = []; },
+    arc(x, y, r) { path.push([m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5], r * Math.hypot(m[0], m[1])]); },
+    fill() { if (main && path.length && typeof S.fillStyle === 'string') ops.push(['c', path.slice(), S.fillStyle, S.globalAlpha, S.globalCompositeOperation]); },
     createRadialGradient: () => ({ addColorStop: noop }), createLinearGradient: () => ({ addColorStop: noop }),
     getImageData: () => ({ data: new Uint8ClampedArray(4) }), putImageData: noop, measureText: () => ({ width: 5 }),
   });

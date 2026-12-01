@@ -1,13 +1,20 @@
 // ---------- drawing: shots, bullets, particles ----------
+// Dec 1, the readability pass: every enemy shot sits on a dark rim so it cuts out of busy art, your own shots are
+// drawn a little fainter so enemy fire owns the screen, and the backdrop is dimmed a touch on the busiest stages.
+const READ = { rim: true, shots: true, dim: true };
+const READ_DIM = [0, 0.1, 0.06, 0.24, 0.16, 0.08];
+function drawReadDim() { const k = READ.dim ? READ_DIM[stageN] || 0 : 0; if (k > 0) { ctx.fillStyle = 'rgba(4,2,8,' + k + ')'; ctx.fillRect(-20, -20, W + 40, H + 40); } }
 function drawShots() {
   ctx.globalCompositeOperation = 'lighter';
   if (pixBullets()) {
+    if (READ.shots) ctx.globalAlpha = 0.6;
     for (const s of shots) {
       if (s.kind === 'needle') { ctx.fillStyle = '#ffb347'; pxLine(s.x, s.y - 2, s.x - s.vx * 0.004, s.y + 2, 0.5); continue; }
       const shot = pbArt() ? SPR['pb_shot_' + (Math.floor(t * 14 + s.x * 0.3) & 1)].im : PB.shot;
       pixDraw(shot, s.x, s.y);
       if (s.kind === 'lance') { pixDraw(shot, s.x, s.y + 7); ctx.fillStyle = '#ff5a6e'; pxLine(s.x, s.y - 6, s.x, s.y + 12, 0.5); }
     }
+    ctx.globalAlpha = 1;
     for (const s of shards) pixDraw(PB.shard[s.ripe > 0.99 ? 1 : 0][dir16(s.vx, s.vy)], s.x, s.y);
     ctx.globalCompositeOperation = 'source-over';
     return;
@@ -37,6 +44,11 @@ function drawEBullets() {
   // v35: a leech's clot throbs red, faster as it nears bursting, so it reads as "about to pop"
   for (const b of eBullets) if (b.clot) { const k = Math.min(1, b.age / 0.95), th = 0.5 + 0.5 * Math.sin(b.age * (10 + 22 * k)); glowDot(b.x, b.y, 9 + 5 * k + 3 * th, 'rgba(255,45,70,' + (0.35 + 0.35 * th).toFixed(2) + ')'); }
   if (pixBullets()) {
+    if (READ.rim) {
+      ctx.fillStyle = 'rgba(6,2,10,0.62)'; ctx.beginPath();
+      for (const b of eBullets) { const R = (b.r || 3) * (b.look === 2 || b.look === 9 ? 1.5 : 1.1) + 2.2; ctx.moveTo(b.x + R, b.y); ctx.arc(b.x, b.y, R, 0, TAU); }
+      ctx.fill();
+    }
     ctx.globalCompositeOperation = 'lighter';
     for (const b of eBullets) pixDraw(b.thorn ? PB.thornHalo : (b.tint && tintHalo(b.tint)) || PB.seedHalo, b.x, b.y);
     ctx.globalCompositeOperation = 'source-over';
