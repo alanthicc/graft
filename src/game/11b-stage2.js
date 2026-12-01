@@ -71,28 +71,19 @@ function hullTurret(x, o) {
 // the eye fires the aimed burst, and the whole creature spins once to shed the ring. Then it jets away up the screen,
 // shell first, in pulses. NAUT_ON = false brings the old hull turret back.
 const NAUT_ON = true, NAUT_K = 1.0, NAUT_STAY = 8.5, NAUT_TX = 0.769 * ENEMY_S * NAUT_K;   // NAUT_TX: game units per art texel
-const NAUT_ARMS = [-0.95, -0.5, 0, 0.5, 0.95];
+// v51 (Pat: the Nautilus "looks odd when it spins"; his pick of three spin-built designs): the Sawmaw, a mouth turned
+// inside out, eight hooked steel claws on a ring of gum round one eye. The ring is drawn again for every frame of one
+// claw period, for each way it can turn, so the light stays put and the claws always hook the way it turns; the eye
+// never turns. It idles round slowly, whirls a full turn to shed the ring, and churns fast while it pulls in the well.
+const SAW_F = 10, SAW_RIM = 25;   // SAW_RIM: claw tips, in art texels
 function turret(x, o) { return NAUT_ON ? nautilus(x, o) : hullTurret(x, o); }
-// the tentacles as points, in world space: five arms from the flesh, fanned wider while e.flare is up, drawn in
-// on each jet pulse, swaying, and swung round with the spin
-function nautArms(e) {
-  const T = NAUT_TX, sp = 1 + 0.6 * (e.flare || 0), pull = 1 - 0.35 * (e.pulse || 0), ca = Math.cos(e.spin || 0), sa = Math.sin(e.spin || 0), out = [];
-  NAUT_ARMS.forEach((a0, k) => {
-    const a = a0 * sp, x0 = a0 * 8, y0 = 4.2 + 2, pts = [];
-    for (let i = 0; i < 7; i++) {
-      const w = Math.sin(t * 3.1 + i * 0.9 + k * 1.7 + (e.ph || 0)) * (0.6 + i * 0.25);
-      const lx = (x0 + Math.sin(a) * i * 3 * pull + w) * T, ly = (y0 + i * 3.6 * Math.cos(a * 0.6) * pull) * T;
-      pts.push([e.x + lx * ca - ly * sa, e.y + e.bob + lx * sa + ly * ca]);
-    }
-    out.push(pts);
-  });
-  return out;
-}
+function sawRim(e, a, r) { const R = (r ?? SAW_RIM) * NAUT_TX; return [e.x + Math.cos(a) * R, e.y + e.bob + Math.sin(a) * R]; }
+const sawEase = u => u * u * (3 - 2 * u);
 function nautilus(x, o) {
   o = o || {};
   const hy = o.hy ?? 92 + ((x * 37) % 50);
-  return spawn({ type: 'nautilus', x, x0: x, y: -46, hy, hp: o.hp || 20, armor: !!o.armor, mode: o.mode || '', stay: o.stay || NAUT_STAY, dir: 1, sn: 0, sc: 0.6, sfire: 0, score: 1200, aimA: Math.PI / 2, fireT: 1.2 + (x / W) * 0.6, alt: 0, life: 0, ph: x * 0.05, spin: 0, bob: 0,
-    boxes: [[0, -3 * NAUT_TX, 17 * NAUT_TX], [0, 5 * NAUT_TX, 8 * NAUT_TX]],
+  return spawn({ type: 'nautilus', x, x0: x, y: -46, hy, hp: o.hp || 20, armor: !!o.armor, mode: o.mode || '', stay: o.stay || NAUT_STAY, dir: 1, sn: 0, sc: 0.6, sfire: 0, score: 1200, aimA: Math.PI / 2, fireT: 1.2 + (x / W) * 0.6, alt: 0, life: 0, ph: x * 0.05, spin: x * 0.13, bob: 0, hand: x < W / 2 ? 1 : -1,
+    boxes: [[0, 0, 21 * NAUT_TX]],
     update(e, dt) {
       e.t += dt; e.life += dt; e.bob = Math.sin(e.t * 1.9 + e.ph) * 1.4;
       if (e.life < e.stay) {
@@ -106,21 +97,21 @@ function nautilus(x, o) {
         e.vy *= Math.max(0, 1 - dt * 1.6); e.y -= e.vy * dt; e.pulse = Math.max(0, e.pulse - dt * 2.2);
       }
       e.aimA = lerpAng(e.aimA, aim(e.x, e.y), Math.min(1, dt * 3));
-      e.flare = Math.max(0, (e.flare || 0) - dt * 3);
+      e.flare = Math.max(0, (e.flare || 0) - dt * 3); e.blink = Math.max(0, (e.blink || 0) - dt * 3);
       if (e.spinT > 0) {
-        // the ring: one whole turn, shed as it passes halfway
+        // the ring: one extra whole turn on top of the idle spin, shed from the claw tips as it passes halfway
         e.spinT -= dt; const u = 1 - Math.max(0, e.spinT) / 0.75;
-        e.spin = TAU * (u * u * (3 - 2 * u));
-        if (!e.rang && u >= 0.5) { e.rang = true; const off = gapOn(e.x, e.y, 10); for (let i = 1; i < 10; i++) eshot(e.x, e.y + e.bob, off + i * TAU / 10, 80); sfx.nautSpin(e.x); }
-        if (e.spinT <= 0) e.spin = 0;
-      }
+        e.spin += e.hand * TAU * (sawEase(u) - sawEase(e.su || 0)); e.su = u;
+        if (!e.rang && u >= 0.5) { e.rang = true; const off = gapOn(e.x, e.y, 10); for (let i = 1; i < 10; i++) { const a = off + i * TAU / 10, [rx, ry] = sawRim(e, a, 14); eshot(rx, ry, a, 80); } sfx.nautSpin(e.x); }
+      } else e.su = 0;
+      if (e.mode !== 'spiral') e.spin += e.hand * (e.mode === 'well' && e.life < e.stay && e.y > 100 ? 2.6 : e.life > e.stay ? 1.6 + 3 * (e.pulse || 0) : 0.9) * dt;
       e.welling = e.mode === 'well' && e.life < e.stay && e.y > 100;
       e.gulp = Math.max(0, (e.gulp || 0) - dt);
       if (e.mode === 'spiral') {
         // v49, Golden spiral (Pat's pick): it spins in place and unrolls three arms. Each arm opens with a red thorn
         // and every shot after it is a little slower, so the arm curls open like a shell. Then a breath, and the next
         // spiral turns the other way in the other colour
-        e.spin += e.dir * 2.1 * dt;
+        e.spin += e.dir * 2.1 * dt; e.hand = e.dir;
         if (e.life > 1.4 && e.life < e.stay - 0.4) {
           if (e.sfire > 0) {
             e.sfire -= dt; e.ft -= dt;
@@ -146,16 +137,17 @@ function nautilus(x, o) {
       e.fireT -= dt;
       if (e.life < e.stay - 0.4 && e.y > 30 && e.fireT <= 0) {
         e.fireT = 1.7; e.alt++;
-        const ex = e.x, ey = e.y + e.bob + 4.2 * NAUT_TX;
+        const ex = e.x, ey = e.y + e.bob;
         if (e.alt % 4 === 0) {
-          // the fan: the arms flare and each tip spits one shot
-          e.flare = 1; const arms = nautArms(e);
-          arms.forEach((pts, j) => { const [tx, ty] = pts[pts.length - 1]; eshot(tx, ty, e.aimA + (j - 2) * 0.22, 112 - Math.abs(j - 2) * 6); });
+          // the fan: the ring flares and the five claws facing you each spit one shot
+          e.flare = 1;
+          for (let j = 0; j < 5; j++) { const a = e.aimA + (j - 2) * 0.22, [tx, ty] = sawRim(e, a); eshot(tx, ty, a, 112 - Math.abs(j - 2) * 6); }
           sfx.needlerFire(e.x);
         } else if (e.alt % 3) {
-          for (let j = 0; j < 3; j++) later(j * 0.14, () => { if (!e.dead && !e.gone) eshot(e.x, e.y + e.bob + 4.2 * NAUT_TX, e.aimA, 145 - j * 12); });
+          // the burst, straight out of the eye
+          for (let j = 0; j < 3; j++) later(j * 0.14, () => { if (!e.dead && !e.gone) eshot(e.x, e.y + e.bob, e.aimA, 145 - j * 12); });
           if (thornsOn() && e.alt % 3 === 2) eshot(ex, ey, e.aimA, 205, true);
-          sfx.needlerFire(e.x);
+          e.blink = 1; sfx.needlerFire(e.x);
         } else { e.spinT = 0.75; e.rang = false; }
       }
       if (e.y < -70 && e.life > e.stay) e.gone = true;

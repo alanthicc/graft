@@ -90,6 +90,11 @@ try:
 except ImportError:
     pass
 try:
+    import whorl_ideas as WH
+    EXTRA += list(WH.jobs(ENEMY))
+except ImportError:
+    pass
+try:
     import tank as TK
     EXTRA += [(f'st_tank_{f}', (lambda f=f: TK.dim(TK.hull(f))), ENEMY, {}) for f in range(4)]
     EXTRA.append(('st_tank_gun', lambda: TK.dim(TK.gun()), ENEMY, {'py': -1.92}))   # turns about the turret head, 2.5 texels up

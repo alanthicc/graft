@@ -26,21 +26,18 @@ function drawTurret(e) {
   heartGlow(e.x, e.y, 6, 0.18 + 0.14 * Math.sin(t * 4 + e.x));
 }
 function drawNautilus(e) {
-  if (!artOk('st_naut_shell')) { fallbackBlob(e.x, e.y, 18, '#3a4660'); return; }
-  const y = e.y + e.bob, arms = nautArms(e);
-  // the arms first, under the flesh: a dark core line, a lit line, a glowing tip
-  for (const pts of arms) {
-    for (let i = 1; i < pts.length; i++) { const w = (3.4 - i * 0.32) * NAUT_TX; ctx.fillStyle = fc('#4e0d1c'); tLine(pts[i - 1][0], pts[i - 1][1], pts[i][0], pts[i][1], w); }
-    for (let i = 1; i < pts.length - 1; i++) { ctx.fillStyle = fc('#b62f40'); tLine(pts[i - 1][0], pts[i - 1][1], pts[i][0], pts[i][1], 1.3 * NAUT_TX); }
-    const [tx, ty] = pts[pts.length - 1], hot = 0.6 + 0.4 * (e.flare || 0);
-    glowDot(tx, ty, 4 + 4 * (e.flare || 0), 'rgba(255,64,72,' + (0.35 * hot).toFixed(2) + ')');
-    ctx.fillStyle = fc('#ff4048'); tDisc(tx, ty, 1.5 * NAUT_TX); ctx.fillStyle = fc('#ffffff'); tDisc(tx - 0.4, ty - 0.4, 0.45 * NAUT_TX);
-  }
-  scaledAt(e.x, y, ENEMY_S * NAUT_K, () => {
-    spr('st_naut_shell', e.x, y, 1, e.spin || 0);
-    sprGlow('st_naut_shell_glow', e.x, y, 1, e.spin || 0, 0.5);
-    spr('st_naut_body', e.x, y, 1, e.spin || 0);
-    sprGlow('st_naut_body_glow', e.x, y, 1, e.spin || 0, 0.5 + 0.3 * Math.sin(t * 5 + e.ph) + ((e.alt % 4 && e.fireT < 0.3) ? 0.6 : 0));
+  // v51: the Sawmaw. The ring's frame comes from its spin, one claw period (an eighth of a turn) per SAW_F frames;
+  // the eye stays upright, swelling as it fires the burst and as it swallows in the well
+  if (!artOk('st_saw_core')) { fallbackBlob(e.x, e.y, 20, '#3a4660'); return; }
+  const y = e.y + e.bob, per = TAU / 8, a = ((e.spin || 0) % per + per) % per;
+  const key = 'st_saw_' + ((e.hand || 1) < 0 ? 'l' : 'r') + (Math.floor(a / per * SAW_F) % SAW_F);
+  const fl = e.flare || 0, eyeK = 1 + 0.12 * (e.blink || 0) + 0.18 * Math.min(1, (e.gulp || 0) * 3);
+  scaledAt(e.x, y, ENEMY_S * NAUT_K * (1 + 0.07 * fl), () => {
+    spr(key, e.x, y, 1); sprGlow(key + '_glow', e.x, y, 1, 0, 0.45 + 0.5 * fl + (e.welling ? 0.25 : 0));
+  });
+  scaledAt(e.x, y, ENEMY_S * NAUT_K * eyeK, () => {
+    spr('st_saw_core', e.x, y, 1);
+    sprGlow('st_saw_core_glow', e.x, y, 1, 0, 0.5 + 0.3 * Math.sin(t * 5 + e.ph) + ((e.alt % 4 && e.fireT < 0.3) ? 0.6 : 0) + (e.blink || 0));
   });
 }
 function drawMite(e) {

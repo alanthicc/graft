@@ -55,37 +55,40 @@ def core(cv, r):
 
 # ---------- B. the Sawmaw: a mouth turned inside out, a ring of hooked steel claws on a gum of flesh ----------
 SAW_N = 8
-def sawmaw(phi=0.0, part='all'):
+def sawmaw(phi=0.0, part='all', hand=1):
+    """hand: 1 hooks the claws for a clockwise turn, -1 for anticlockwise (drawn again, so the light stays top left)"""
     cv = Canvas(64, 64)
     if part in ('all', 'ring'):
         # the claws first so the gum overlaps their roots: each hooks forward the way it turns
         for k in range(SAW_N):
             a = phi + k * 2 * math.pi / SAW_N
-            back = [pol(14, a - 0.30), pol(19, a - 0.22), pol(24, a - 0.02), pol(27.5, a + 0.20)]
-            front = [pol(26.5, a + 0.26), pol(22, a + 0.20), pol(17, a + 0.20), pol(14, a + 0.24)]
+            back = [pol(14, a - hand * 0.30), pol(19, a - hand * 0.22), pol(24, a - hand * 0.02), pol(27.5, a + hand * 0.20)]
+            front = [pol(26.5, a + hand * 0.26), pol(22, a + hand * 0.20), pol(17, a + hand * 0.20), pol(14, a + hand * 0.24)]
             cl = P(cv, back + front)
             plate(cv, cl, base=3 if k % 2 else 2, panel=False)
-            line(cv, [pol(16, a - 0.04), pol(23, a + 0.05)], STEEL[1], 1, shrink(cl))
-            x, y = pol(26.6, a + 0.2); dot(cv, x, y, STEEL[5])
+            line(cv, [pol(16, a - hand * 0.04), pol(23, a + hand * 0.05)], STEEL[1], 1, shrink(cl))
+            x, y = pol(26.6, a + hand * 0.2); dot(cv, x, y, STEEL[5])
         # the gum: a lumpy ring of flesh, one bulb between each pair of claws and one over each root
+        # (darker than the usual flesh and in fat overlapping lobes, so at game size it reads as meat, not as a ring of shots)
         bulbs = []
         for k in range(SAW_N * 2):
-            a = phi + k * math.pi / SAW_N + 0.05; bulbs.append((*pol(15.2, a), 3.4 if k % 2 else 4.0))
-        g = mass(cv, bulbs)
+            a = phi + k * math.pi / SAW_N + hand * 0.05; bulbs.append((*pol(15.0 + (0.6 if k % 2 else 0), a), 3.9 if k % 2 else 4.6))
+        GUM = [FLESH[0], FLESH[0], FLESH[1], FLESH[2], FLESH[3], FLESH[4]]
+        g = mass(cv, bulbs, ramp=GUM)
         for k in range(SAW_N):
-            x, y = pol(16.8, phi + (k + 0.5) * 2 * math.pi / SAW_N + 0.05); cv.put(disc(cv, x, y, 1.1), CORE[3]); dot(cv, x - 0.3, y - 0.3, CORE[4])
+            x, y = pol(16.8, phi + (k + 0.5) * 2 * math.pi / SAW_N + hand * 0.05); cv.put(disc(cv, x, y, 1.1), CORE[3]); dot(cv, x - 0.3, y - 0.3, CORE[4])
         # the inner collar: steel, notched, an amber bead on every other notch
         col = disc(cv, 0, 0, 11.6) & ~disc(cv, 0, 0, 7.6)
         plate(cv, col, base=2, panel=False)
         for k in range(SAW_N):
             a = phi + k * 2 * math.pi / SAW_N
             line(cv, [pol(8, a), pol(11.4, a)], OL, 1, col)
-            if k % 2 == 0: x, y = pol(9.7, a + 0.38); dot(cv, x, y, AMBER)
+            if k % 2 == 0: x, y = pol(9.7, a + hand * 0.38); dot(cv, x, y, AMBER)
         cv.put(disc(cv, 0, 0, 7.6), DARK)
     if part in ('all', 'core'):
         core(cv, 7.0)
         for k in range(10):
-            a = k * math.pi / 5 + 0.3; x, y = pol(6.6, a); t = P(cv, [pol(7.4, a - 0.22), pol(7.4, a + 0.22), pol(5.2, a)]); cv.put(t, BONE[3]); dot(cv, x, y, BONE[4])
+            a = k * math.pi / 5 + 0.3; x, y = pol(6.6, a); t = P(cv, [pol(7.4, a - hand * 0.22), pol(7.4, a + hand * 0.22), pol(5.2, a)]); cv.put(t, BONE[3]); dot(cv, x, y, BONE[4])
     outline(cv); return cv
 
 # ---------- C. the Brittle: six armoured arms that curl like a brittle star, each ending in a lit sucker ----------
@@ -138,3 +141,11 @@ if __name__ == '__main__':
     for name, (fn, n) in CONCEPTS.items():
         save(fn(0.0), os.path.join(out, f'idea_{name}.png'))
     print('ok')
+
+# v51 (Pat's pick): the Sawmaw replaces the Nautilus. SAW_F frames cover one claw period (45 degrees) for each hand.
+SAW_F = 10
+def jobs(E):
+    for h, tag in ((1, 'r'), (-1, 'l')):
+        for i in range(SAW_F):
+            yield f'st_saw_{tag}{i}', (lambda i=i, h=h: sawmaw(i * 2 * math.pi / SAW_N / SAW_F, part='ring', hand=h)), E, {}
+    yield 'st_saw_core', lambda: sawmaw(part='core'), E, {}
