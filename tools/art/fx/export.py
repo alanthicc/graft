@@ -12,6 +12,7 @@ import possessed as PZ
 import layered as LY
 import regulars as RG
 import sentry_ideas as SI
+import stage2_ideas as S2
 from fleet import GEM as _GEM, PLUME as _PLUME
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..', '..'))
@@ -62,13 +63,16 @@ def jobs():
     yield 'st_sower_plL', lambda: RG.sower(part='plL'), E, {}
     yield 'st_sower_plR', lambda: RG.sower(part='plR'), E, {}
     # ---- Stage 2 regulars ----
-    for k in ('lam_head', 'tur_base', 'tur_gun', 'mite', 'leech', 'sp_core', 'sp_arm'):
+    # v48 (Pat's picks): the Maw leech and the Serpent lamprey; the mite stays as it was
+    yield 'st_leech', S2.leech_maw, E, {}
+    yield 'st_lam_head', S2.lam_serpent_head, E, {}
+    for k in ('tur_base', 'tur_gun', 'mite', 'sp_core', 'sp_arm'):
         yield 'st_' + k, ((lambda k=k: TK.dim(getattr(LY, k)())) if k in ('tur_base', 'tur_gun') else getattr(LY, k)), E, {}
-    yield 'st_lam_seg', LY.lam_seg, E, {}
+    yield 'st_lam_seg', S2.lam_serpent_seg, E, {}
     # v45 (Pat's pick): the Nautilus; its shell spins for the ring, the flesh and eye sit in its mouth, the tentacles are drawn live
     yield 'st_naut_shell', lambda: SI.nautilus(part='shell'), E, {}
     yield 'st_naut_body', lambda: SI.nautilus(part='body'), E, {}
-    yield 'st_lam_seg2', lambda: LY.lam_seg(29, True), E, {}
+    yield 'st_lam_seg2', lambda: S2.lam_serpent_seg(1), E, {}
     # ---- the Lattice Warden as the possessed warship ----
     Z = 0.78
     yield 'st_ws_hull', lambda: PZ.warship(z=Z, parts=True), B, {}
