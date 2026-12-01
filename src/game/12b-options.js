@@ -38,7 +38,7 @@ function optChange(d) {
   if (r === 'mode') { if (optFrom === 'paused') { tone(200, 0.08, 'square', 0.04); return; } toggleMode(d); return; }
   if (r === 'music') setMusicVol(musVol + d);
   else if (r === 'sfx') { setSfxVol(sfxVol + d); sfx.bud(sfxVol); return; }
-  else if (r === 'graftsnd') { graftSnd = (graftSnd + d + GRAFT_SNDS.length) % GRAFT_SNDS.length; store('graft.graftsnd', String(graftSnd)); for (let i = 0; i < 6; i++) sfx.graft(i, W / 2); return; }
+  else if (r === 'graftsnd') { graftSnd = (graftSnd + d + GRAFT_SNDS.length) % GRAFT_SNDS.length; store('graft.graftsnd', String(graftSnd)); if (gvOn()) gvDemo(); else for (let i = 0; i < 6; i++) sfx.graft(i, W / 2); return; }
   else if (r === 'voice') { setVoice(!voiceOn); if (voiceOn) say('Voice on.', 5); }
   else if (r === 'shake') { shakeLvl = (shakeLvl + d + 3) % 3; store('graft.shake', String(shakeLvl)); shake = 0.5; }
   else if (r === 'story') { storyOn = !storyOn; store('graft.story', storyOn ? '1' : '0'); }
@@ -155,7 +155,7 @@ function drawOptions() {
     : padMode ? (padPS ? 'STICK: MOVE / CHANGE   CROSS: PICK   CIRCLE: BACK' : 'STICK: MOVE / CHANGE   A: PICK   B: BACK')
     : opt.page === 'main' ? 'UP/DOWN: MOVE   LEFT/RIGHT: CHANGE   ENTER: PICK   ESC: BACK' : 'LEFT/RIGHT: KEY OR PAD   ENTER: REBIND   ESC: BACK';
   txt(hint, W / 2, hy, 7, UI.mute, 'center', FM, 500);
-  if (opt.page === 'main' && OPT_ROWS[opt.row] === 'graftsnd') txt('The sound when a seed grafts onto a bullet.', W / 2, hy + 12, 7, UI.soft, 'center', FM, 500);
+  if (opt.page === 'main' && OPT_ROWS[opt.row] === 'graftsnd') txt(gvOn() ? 'Hits as the tendril bites the seed, then seals it in.' : 'The sound when a seed grafts onto a bullet.', W / 2, hy + 12, 7, UI.soft, 'center', FM, 500);
   if (opt.page === 'main' && OPT_ROWS[opt.row] === 'lesson') txt('Maro walks you through the ship at the start of Stage 1.', W / 2, hy + 12, 7, UI.soft, 'center', FM, 500);
   if (opt.page === 'main' && OPT_ROWS[opt.row] === 'mode') txt(optFrom === 'paused' ? 'Difficulty changes between runs.' : MODE.desc, W / 2, hy + 12, 7, UI.soft, 'center', FM, 500);
 }

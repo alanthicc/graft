@@ -225,7 +225,7 @@ function updateEnemyBullets(dt) {
       }
       if (broke) continue;
     }
-    if (d2 < GRAZE_R * GRAZE_R) { if (!b.grazed) { b.grazed = true; if (!b.thorn) sfx.graze(); } }
+    if (d2 < GRAZE_R * GRAZE_R) { if (!b.grazed) { b.grazed = true; if (!b.thorn) sfx.graze(b.x); } }
     else if (b.grazed) {
       b.grazed = false;
       if (b.thorn) { bumpStreak(); addScore(5 * chainMult() * streakMult()); spark(b.x, b.y, 2, '#ff9a9a', 50); }

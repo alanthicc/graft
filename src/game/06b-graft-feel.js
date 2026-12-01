@@ -26,9 +26,10 @@ function graftClamp(g) {
   if (g.run <= 1 && GF.biteStop > 0) hitStop = Math.max(hitStop, GF.biteStop);
   spark(g.fx, g.fy, 2, '#ff8fb0', 60);
   rumble(0.18, 0.4, 150);
+  gvClamp(g);
 }
 // the seed seats in its slot: a bead of light starts down the tendril
-function graftSeat(g) { g.pop = 1; gfVeins.push({ ring: g.ring, slot: g.slot, t: 0, run: g.run || 1 }); }
+function graftSeat(g) { g.pop = 1; gvSeat(g); gfVeins.push({ ring: g.ring, slot: g.slot, t: 0, run: g.run || 1 }); }
 function graftLock() {
   gfLock = 1; shake = Math.max(shake, 0.24); wave(player.x, player.y, 0.7, 0.45); rumble(0.85, 0.5, 170);
   for (let i = 0; i < 6; i++) { const a = i * TAU / 6, r = (RING_R[2] + 7) * shellK; spark(player.x + Math.cos(a) * r, player.y + Math.sin(a) * r, 2, '#ffe2a8', 80); }
