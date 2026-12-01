@@ -142,7 +142,7 @@ function hfLast(s) {
 // 65% damage with two left and 45% with one, flare red as they harden, and the fleet calls its curtain soon after,
 // so the patterns get shown before the fight ends
 function hfDown(s) {
-  bigBlast(s.x, s.y, 16, 5);
+  partBlast(s.x, s.y, 18, 5);   // v52: no white, the bullets stay
   const c = s.parent, live = hfAlive(c).filter(o => o !== s), left = live.length;
   showToast(left === 2 ? 'ONE GUNSHIP DOWN' : 'ONE LEFT', '#ffd79a');
   for (const o of live) {

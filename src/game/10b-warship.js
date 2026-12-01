@@ -170,7 +170,14 @@ function wsLockGone(e) {
       const x = n.x + Math.cos(n.gunA) * 16, y = n.y + Math.sin(n.gunA) * 16;
       for (const k of [-1, 0, 1]) eshotX(x, y, n.gunA + k * 0.17, 150 - Math.abs(k) * 12, { look: 3 });
     },
-    onDeath(n) { bigBlast(n.x, n.y, 10, 4); n.parent.scars.push(p); wsTurretGone(n.parent); },
+    onDeath(n) {
+      n.parent.scars.push(p);
+      // v52: a cannon dies in fire with no white, so your bullets-to-dodge stay; the last one still clears the screen,
+      // under a full white, because the canopy bursts and the fight changes
+      if (enemies.some(o => o.parent === n.parent && o.turret && !o.dead)) partBlast(n.x, n.y, 12, 4);
+      else { bigBlast(n.x, n.y, 10, 4); flash = Math.max(flash, 0.6); }
+      wsTurretGone(n.parent);
+    },
     draw: drawWsTurret }));
 }
 // all six turrets gone: the canopy bursts and the eye opens

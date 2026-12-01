@@ -76,6 +76,21 @@ function bigBlast(x, y, spread, count) {
   for (let i = 0; i < count; i++) later(i * 0.1, () => explode(x + rand(-spread, spread), y + rand(-spread, spread), rand(1.2, 2)));
   later(count * 0.1, () => { explode(x, y, 3); sfx.bossDeath(x); impact('boss'); });
 }
+// v52: a boss part breaking (a Dreadnought cannon, a Halberd gunship). Pat: the boss blast's white flash wiped the
+// bullets every time one died, which erased the challenge. This one is all fire, plating and shake, with no white,
+// so the bullets on screen stay and you keep dodging the rest of the guns.
+function partBlast(x, y, spread, count) {
+  const dry = (fn) => { const f = flash; fn(); flash = f; };   // the blasts' own flicker of white is held back
+  for (let i = 0; i < count; i++) later(i * 0.08, () => dry(() => explode(x + rand(-spread, spread), y + rand(-spread, spread), rand(1.1, 1.7))));
+  later(count * 0.08, () => {
+    dry(() => explode(x, y, 2.6)); wave(x, y, 1.3, 0.6);
+    for (let i = 0; i < 9; i++) { const a = rand(0, TAU), v = rand(70, 190), life = rand(1.1, 1.8);
+      parts.push({ kind: 'plate', key: 'st_plate' + ((Math.random() * 5) | 0), x: x + Math.cos(a) * 6, y: y + Math.sin(a) * 6, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 30, rot: rand(0, TAU), vr: rand(-8, 8), size: rand(0.8, 1.3), life, max: life, burn: Math.random() < 0.75, fall: true }); }
+    for (let i = 0; i < 16; i++) { const a = rand(0, TAU), v = rand(120, 280); parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: rand(0.3, 0.6), max: 0.6, size: rand(1.5, 2.6), kind: 'spark', color: i % 3 ? '#ffb45a' : '#ffe3a8' }); }
+    tone(48, 0.4, 'sine', 0.24, 0.55);   // explode() already booms; this is the floor shaking
+    impact('wreck');
+  });
+}
 function cancelBullets() {
   let n = 0;
   for (const b of eBullets) { n++; parts.push({ x: b.x, y: b.y, vx: rand(-20, 20), vy: -50, life: 0.6, max: 0.6, size: 3, kind: 'spark', color: '#ffe48a' }); }

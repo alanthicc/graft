@@ -3239,6 +3239,21 @@ function bigBlast(x, y, spread, count) {
   for (let i = 0; i < count; i++) later(i * 0.1, () => explode(x + rand(-spread, spread), y + rand(-spread, spread), rand(1.2, 2)));
   later(count * 0.1, () => { explode(x, y, 3); sfx.bossDeath(x); impact('boss'); });
 }
+// v52: a boss part breaking (a Dreadnought cannon, a Halberd gunship). Pat: the boss blast's white flash wiped the
+// bullets every time one died, which erased the challenge. This one is all fire, plating and shake, with no white,
+// so the bullets on screen stay and you keep dodging the rest of the guns.
+function partBlast(x, y, spread, count) {
+  const dry = (fn) => { const f = flash; fn(); flash = f; };   // the blasts' own flicker of white is held back
+  for (let i = 0; i < count; i++) later(i * 0.08, () => dry(() => explode(x + rand(-spread, spread), y + rand(-spread, spread), rand(1.1, 1.7))));
+  later(count * 0.08, () => {
+    dry(() => explode(x, y, 2.6)); wave(x, y, 1.3, 0.6);
+    for (let i = 0; i < 9; i++) { const a = rand(0, TAU), v = rand(70, 190), life = rand(1.1, 1.8);
+      parts.push({ kind: 'plate', key: 'st_plate' + ((Math.random() * 5) | 0), x: x + Math.cos(a) * 6, y: y + Math.sin(a) * 6, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 30, rot: rand(0, TAU), vr: rand(-8, 8), size: rand(0.8, 1.3), life, max: life, burn: Math.random() < 0.75, fall: true }); }
+    for (let i = 0; i < 16; i++) { const a = rand(0, TAU), v = rand(120, 280); parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: rand(0.3, 0.6), max: 0.6, size: rand(1.5, 2.6), kind: 'spark', color: i % 3 ? '#ffb45a' : '#ffe3a8' }); }
+    tone(48, 0.4, 'sine', 0.24, 0.55);   // explode() already booms; this is the floor shaking
+    impact('wreck');
+  });
+}
 function cancelBullets() {
   let n = 0;
   for (const b of eBullets) { n++; parts.push({ x: b.x, y: b.y, vx: rand(-20, 20), vy: -50, life: 0.6, max: 0.6, size: 3, kind: 'spark', color: '#ffe48a' }); }
@@ -4553,7 +4568,14 @@ function wsLockGone(e) {
       const x = n.x + Math.cos(n.gunA) * 16, y = n.y + Math.sin(n.gunA) * 16;
       for (const k of [-1, 0, 1]) eshotX(x, y, n.gunA + k * 0.17, 150 - Math.abs(k) * 12, { look: 3 });
     },
-    onDeath(n) { bigBlast(n.x, n.y, 10, 4); n.parent.scars.push(p); wsTurretGone(n.parent); },
+    onDeath(n) {
+      n.parent.scars.push(p);
+      // v52: a cannon dies in fire with no white, so your bullets-to-dodge stay; the last one still clears the screen,
+      // under a full white, because the canopy bursts and the fight changes
+      if (enemies.some(o => o.parent === n.parent && o.turret && !o.dead)) partBlast(n.x, n.y, 12, 4);
+      else { bigBlast(n.x, n.y, 10, 4); flash = Math.max(flash, 0.6); }
+      wsTurretGone(n.parent);
+    },
     draw: drawWsTurret }));
 }
 // all six turrets gone: the canopy bursts and the eye opens
@@ -4982,7 +5004,7 @@ function hfLast(s) {
 // 65% damage with two left and 45% with one, flare red as they harden, and the fleet calls its curtain soon after,
 // so the patterns get shown before the fight ends
 function hfDown(s) {
-  bigBlast(s.x, s.y, 16, 5);
+  partBlast(s.x, s.y, 18, 5);   // v52: no white, the bullets stay
   const c = s.parent, live = hfAlive(c).filter(o => o !== s), left = live.length;
   showToast(left === 2 ? 'ONE GUNSHIP DOWN' : 'ONE LEFT', '#ffd79a');
   for (const o of live) {
@@ -9392,8 +9414,9 @@ const IMPACT = {
   kill:   { stop: 0.016, shake: 0.17, flash: 0,    rs: 0.26, rw: 0.45, ms: 100 },
   big:    { stop: 0.07, shake: 0.55, flash: 0.08, rs: 0.7,  rw: 0.8,  ms: 320 },
   blast:  { stop: 0.04, shake: 0.65,  flash: 0.1,  rs: 0.85, rw: 0.7,  ms: 360 },
-  part:   { stop: 0.09, shake: 0.5,  flash: 0.06, rs: 0.6,  rw: 0.7,  ms: 260 },   // v37: a boss part breaks
+  part:   { stop: 0.09, shake: 0.5,  flash: 0,    rs: 0.6,  rw: 0.7,  ms: 260 },   // v37: a boss part breaks
   phase:  { stop: 0.16, shake: 0.8,  flash: 0.18, rs: 0.8,  rw: 0.8,  ms: 500 },   // v37: a boss changes phase
+  wreck:  { stop: 0.12, shake: 0.95, flash: 0,    rs: 0.9,  rw: 0.9,  ms: 600 },   // v52: a big part dies, no white
   boss:   { stop: 0.32, shake: 1.35, flash: 0.5,  rs: 1,    rw: 1,    ms: 1600 },
   player: { stop: 0.2,  shake: 1.05,  flash: 0.35, rs: 1,    rw: 0.9,  ms: 800 },
   crack:  { stop: 0,    shake: 0.1,  flash: 0,    rs: 0.35, rw: 0.2,  ms: 110 },
