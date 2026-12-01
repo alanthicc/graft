@@ -28,7 +28,12 @@ function lamprey(x0, o) {
       while (e.segs > want) { const p = pos[e.segs - 1]; if (p) { explode(p[0], p[1], 0.9); shatter({ x: p[0], y: p[1], small: true }); } e.segs--; }
       e.fireT -= dt; e.rodT -= dt;
       if (e.y > 20 && e.y < 460) {
-        if (e.fireT <= 0 && e.segs) { e.fireT = 1.15; e.side = -e.side; e.segI = ((e.segI ?? -1) + 1) % e.segs; const p = pos[e.segI]; eshot(p[0], p[1], p[2] + e.side * Math.PI / 2, 95); eshot(p[0], p[1], p[2] + e.side * Math.PI / 2 + 0.25, 85); }
+        if (o.rib) {
+          // v49, Vertebrae (Pat's pick): a ripple runs head to tail and each vertebra fires one seed out of each
+          // flank, pink to its left and cyan to its right, so the shots comb off the body like the bones of a fish
+          e.ripT = (e.ripT ?? 0.8) - dt;
+          if (e.ripT <= 0 && e.segs) { e.ripT = 0.4; for (let i = 0; i < e.segs; i++) later(i * 0.045, () => { const p = e.segPos[i]; if (e.dead || e.gone || !p || i >= e.segs) return; for (const sd of [-1, 1]) eshotX(p[0], p[1], p[2] + sd * Math.PI / 2, 58, { look: 0, tint: sd < 0 ? '' : 'cy' }); }); }
+        } else if (e.fireT <= 0 && e.segs) { e.fireT = 1.15; e.side = -e.side; e.segI = ((e.segI ?? -1) + 1) % e.segs; const p = pos[e.segI]; eshot(p[0], p[1], p[2] + e.side * Math.PI / 2, 95); eshot(p[0], p[1], p[2] + e.side * Math.PI / 2 + 0.25, 85); }
         if (e.rodT <= 0) { e.rodT = 2.1; rod(e.x, e.y + 10, aim(e.x, e.y), 3, 130, 190, thornsOn()); }
       }
       const tail = pos[e.segs - 1] || [e.x, e.y];
@@ -86,13 +91,13 @@ function nautArms(e) {
 function nautilus(x, o) {
   o = o || {};
   const hy = o.hy ?? 92 + ((x * 37) % 50);
-  return spawn({ type: 'nautilus', x, x0: x, y: -46, hy, hp: 20, score: 1200, aimA: Math.PI / 2, fireT: 1.2 + (x / W) * 0.6, alt: 0, life: 0, ph: x * 0.05, spin: 0, bob: 0,
+  return spawn({ type: 'nautilus', x, x0: x, y: -46, hy, hp: o.hp || 20, armor: !!o.armor, mode: o.mode || '', stay: o.stay || NAUT_STAY, dir: 1, sn: 0, sc: 0.6, sfire: 0, score: 1200, aimA: Math.PI / 2, fireT: 1.2 + (x / W) * 0.6, alt: 0, life: 0, ph: x * 0.05, spin: 0, bob: 0,
     boxes: [[0, -3 * NAUT_TX, 17 * NAUT_TX], [0, 5 * NAUT_TX, 8 * NAUT_TX]],
     update(e, dt) {
       e.t += dt; e.life += dt; e.bob = Math.sin(e.t * 1.9 + e.ph) * 1.4;
-      if (e.life < NAUT_STAY) {
+      if (e.life < e.stay) {
         e.y += (e.hy - e.y) * Math.min(1, dt * 1.5);
-        e.x = clamp(e.x0 + Math.sin(e.life * 0.6 + e.ph) * 16, 26, W - 26);
+        e.x = clamp(e.x0 + Math.sin(e.life * 0.6 + e.ph) * (e.mode === 'well' ? 6 : 16), 26, W - 26);
         e.pulse = Math.max(0, (e.pulse || 0) - dt * 2.5);
       } else {
         // jets away shell first: a kick every 0.7 s, the arms drawn in on each kick, drifting between
@@ -109,8 +114,37 @@ function nautilus(x, o) {
         if (!e.rang && u >= 0.5) { e.rang = true; const off = gapOn(e.x, e.y, 10); for (let i = 1; i < 10; i++) eshot(e.x, e.y + e.bob, off + i * TAU / 10, 80); sfx.sowerOpen(e.x); }
         if (e.spinT <= 0) e.spin = 0;
       }
+      e.welling = e.mode === 'well' && e.life < e.stay && e.y > 100;
+      e.gulp = Math.max(0, (e.gulp || 0) - dt);
+      if (e.mode === 'spiral') {
+        // v49, Golden spiral (Pat's pick): it spins in place and unrolls three arms. Each arm opens with a red thorn
+        // and every shot after it is a little slower, so the arm curls open like a shell. Then a breath, and the next
+        // spiral turns the other way in the other colour
+        e.spin += e.dir * 2.1 * dt;
+        if (e.life > 1.4 && e.life < e.stay - 0.4) {
+          if (e.sfire > 0) {
+            e.sfire -= dt; e.ft -= dt;
+            while (e.ft <= 0 && e.sfire > 0) {
+              e.ft += 0.055; const sp = 60 + 120 * clamp(e.sfire / 1.5, 0, 1), col = e.sn % 2 ? 'cy' : '', red = !e.first && thornsOn();
+              for (let k = 0; k < 3; k++) eshotX(e.x, e.y + e.bob, e.spin + k * TAU / 3, sp, red ? null : { look: 0, tint: col }, red);
+              e.first = true;
+            }
+            if (e.sfire <= 0) e.sc = 0.55;
+          } else if ((e.sc -= dt) <= 0) { e.sfire = 1.5; e.ft = 0; e.first = false; e.sn++; e.dir = -e.dir; sfx.sowerOpen(e.x); }
+        }
+        if (e.y < -70 && e.life > e.stay) e.gone = true;
+        return;
+      }
+      if (e.mode === 'well') {
+        // v49, Gravity well (Pat's pick): it hangs mid-screen and pulls in every seed marked for it; every few seconds
+        // it breathes a cyan ring that swells, stalls, falls back through itself and blooms out the other side
+        e.fireT -= dt;
+        if (e.welling && e.fireT <= 0) { e.fireT = 3.4; e.sn++; for (let i = 0; i < 20; i++) eshotX(e.x, e.y + e.bob, e.sn * 0.16 + i * TAU / 20, 95, { look: 0, tint: 'cy', wellE: e }); sfx.sowerOpen(e.x); }
+        if (e.y < -70 && e.life > e.stay) e.gone = true;
+        return;
+      }
       e.fireT -= dt;
-      if (e.life < NAUT_STAY - 0.4 && e.y > 30 && e.fireT <= 0) {
+      if (e.life < e.stay - 0.4 && e.y > 30 && e.fireT <= 0) {
         e.fireT = 1.7; e.alt++;
         const ex = e.x, ey = e.y + e.bob + 4.2 * NAUT_TX;
         if (e.alt % 4 === 0) {
@@ -124,7 +158,7 @@ function nautilus(x, o) {
           sfx.needlerFire(e.x);
         } else { e.spinT = 0.75; e.rang = false; }
       }
-      if (e.y < -70 && e.life > NAUT_STAY) e.gone = true;
+      if (e.y < -70 && e.life > e.stay) e.gone = true;
     },
     onDeath(e) { sfx.sowerDie(e.x); },
     draw: drawNautilus });
@@ -134,21 +168,62 @@ let miteN = 0;
 // mites: tiny, quick, swooping in curves; each spits one seed, so they feed the shell
 function mite(x0, side, o) {
   o = o || {};
-  return spawn({ type: 'mite', small: true, x: x0, y: -12, x0, side, hp: 1, score: 60, spit: (miteN = (miteN + 1) % 3) === 2 ? -1 : 0.7 + miteN * 0.35, boxes: [[0, 0, 7]],
+  return spawn({ type: 'mite', small: true, x: x0, y: o.cross ? 50 + (miteN * 7) % 30 : -12, x0, side, hp: 1, score: 60, spit: (miteN = (miteN + 1) % 3) === 2 ? -1 : 0.7 + miteN * 0.35, boxes: [[0, 0, 7]],
     update(e, dt) {
       e.t += dt; const px = e.x, py = e.y;
+      if (o.cross) {
+        // v49: a mite crossing the top of the screen, spraying seeds for a gravity well to bend
+        e.x += o.cross * dt; e.y += 10 * dt; e.ang = Math.atan2(10, o.cross);
+        e.ft = (e.ft ?? 0.1) - dt;
+        if (e.ft <= 0 && e.x > 0 && e.x < W) { e.ft += 0.16; eshotX(e.x, e.y, Math.PI / 2 + (o.cross > 0 ? -0.35 : 0.35), 70, { look: 0, tint: o.col || '', wellE: o.well && o.well.welling ? o.well : null }); }
+        if (e.x < -20 || e.x > W + 20) e.gone = true;
+        return;
+      }
       e.y = -12 + (o.vy || 165) * e.t; e.x = e.x0 + e.side * Math.sin(e.t * 2.3) * (o.amp || 110);
       e.ang = Math.atan2(e.y - py, e.x - px);
-      if (e.spit > 0 && e.t > e.spit) { e.spit = -1; eshot(e.x, e.y, aim(e.x, e.y), 115); }
+      if (o.beads) {
+        // v49, Murmuration (Pat's pick): a flocking mite drops a seed straight down every tenth of a second, so the flock's
+        // trails fall as nested waves; the middle mite of a flock slips in a red thorn every fourth drop
+        e.ft = (e.ft ?? 0.15) - dt;
+        if (e.ft <= 0 && e.y > 0) { e.ft += 0.1; const red = o.red && thornsOn() && (e.n = (e.n || 0) + 1) % 4 === 0; eshotX(e.x, e.y, Math.PI / 2, 52, red ? null : { look: 0, tint: o.col || '' }, red); }
+      } else if (e.spit > 0 && e.t > e.spit) { e.spit = -1; eshot(e.x, e.y, aim(e.x, e.y), 115); }
       if (e.y > H + 20) e.gone = true;
     }, draw: drawMite });
+}
+// v49, Murmuration: two flocks of three mites weaving down in mirror image, one dropping pink seeds and one cyan, so
+// their trails cross into a chain of eye-shaped pockets. flip swaps which way each flock swings first
+function miteFlock(flip) {
+  const A = [125, 98, 71];
+  for (let s = 0; s < 2; s++) A.forEach((amp, i) => later(i * 0.06, () => mite(180, (s ? -1 : 1) * flip, { amp, vy: 150, beads: true, col: s ? 'cy' : '', red: i === 1 })));
+}
+function murmuration(both) { miteFlock(1); if (both) later(4.8, () => miteFlock(-1)); }
+// v49, Gravity well: a Nautilus hangs mid-screen pulling seeds in while three waves of mites cross the top spraying
+function gravityWell() {
+  const n = nautilus(180, { mode: 'well', hy: 250, stay: 10.5, hp: 100, armor: true });
+  for (let w = 0; w < 3; w++) for (let i = 0; i < 6; i++) { const L = w % 2 === 0; later(1.6 + w * 3.4 + i * 0.22, () => mite(L ? -10 : W + 10, 1, { cross: L ? 120 : -120, col: L ? '' : 'cy', well: n })); }
 }
 function miteSwarm(side, n) {
   n = (n || 8) + heatExtra(n || 8);
   const x0 = side === 'left' ? 70 : side === 'right' ? 290 : 180, s = side === 'right' ? -1 : 1;
   for (let i = 0; i < n; i++) later(i * 0.12, () => mite(x0, side === 'center' ? (i % 2 ? 1 : -1) : s));
 }
+// v49: a drone that hovers in place for a while, as a host for a feeding leech, then climbs away
+function hoverDrone(x, ty, stay) {
+  return spawn({ type: 'drone', x, x0: x, y: -20, ty, stay, hp: 12, score: 150, boxes: [[0, 0, 13]],
+    update(e, dt) {
+      e.t += dt;
+      if (e.t < e.stay) e.y += (e.ty - e.y) * Math.min(1, dt * 2); else e.y -= 110 * dt;
+      e.x = e.x0 + Math.sin(e.t * 0.9 + e.ty) * 8;
+      if (e.t > e.stay && e.y < -40) e.gone = true;
+    }, draw: drawDrone });
+}
+// v49, Feeding ring: two hovering drones, a Maw leech clamping onto each, the two turning opposite ways out of step
+function feedPair() {
+  const a = hoverDrone(110, 150, 11), b = hoverDrone(250, 190, 11);
+  later(0.15, () => { leech(110, { hostRef: a, ring: true, col: '', spinDir: 1, off: 0.3, hp: 22 }); leech(250, { hostRef: b, ring: true, col: 'cy', spinDir: -1, off: 1.5, hp: 22 }); });
+}
 function leechHost(e) {
+  if (e.hostRef) return !e.hostRef.dead && !e.hostRef.gone && !(e.hostRef.leechN > 0) ? e.hostRef : null;
   // a leech born of the Matriarch only grafts onto her: a free claw first, then her own flanks once her maw is open
   if (e.mother) {
     const m = e.mother; if (m.dead || m.gone || m.phase !== 'fight') return null;
@@ -187,7 +262,7 @@ function leechClot(e) {
 // well before it fires. Kill the leech and the host is bare again.
 function leech(x, o) {
   o = o || {};
-  return spawn({ type: 'leech', small: true, x, y: o.y ?? -16, hp: 7, score: 700, host: null, mode: 'seek', fireT: 0.6, fed: 0, beamT: 0, gorged: false, mother: o.mother || null, slot: o.slot || 0, boxes: [[0, 0, 9]],
+  return spawn({ type: 'leech', small: true, x, y: o.y ?? -16, hp: o.hp || 7, hostRef: o.hostRef || null, ring: !!o.ring, col: o.col || '', spinDir: o.spinDir || 1, ringT: o.off || 0, cyc: 0, score: 700, host: null, mode: 'seek', fireT: 0.6, fed: 0, beamT: 0, gorged: false, mother: o.mother || null, slot: o.slot || 0, boxes: [[0, 0, 9]],
     update(e, dt) {
       e.t += dt;
       if (e.mode === 'seek') {
@@ -213,6 +288,21 @@ function leech(x, o) {
           const [sx, sy] = leechSpot(e, h);
           e.x = sx + Math.sin(e.t * 3) * 2; e.y = sy; e.ang = -Math.PI / 2;
           e.fed += dt; e.fireT -= dt; e.beamT -= dt;
+          if (e.ring) {
+            // v49, Feeding ring (Pat's pick): while it feeds, a ring of seeds circles its host and is sucked slowly inward,
+            // with a smaller ring of the other colour spinning the other way inside it. Then the ring unspools, one seed
+            // at a time, into a pinwheel arm, and four red thorns burst out with it
+            e.ringT -= dt;
+            const leaving = h.stay && h.t > h.stay - 2.2;
+            if (e.ringT <= 0 && !leaving && h.y > 30 && h.y < 430) {
+              e.ringT = 2.4; const rot = h.t * 1.7, col = e.cyc++ % 2 ? (e.col ? '' : 'cy') : e.col, oc = col ? '' : 'cy', w = 1.5 * e.spinDir;
+              for (let i = 0; i < 16; i++) { const a = rot + i * TAU / 16; eshotX(h.x + Math.cos(a) * 78, h.y + Math.sin(a) * 78, 0, 0, { look: 0, tint: col, orb: { h, cx: h.x, cy: h.y, r: 78, ang: a, w, rel: 1.8 + i * 0.045, out: 0.85, os: 118 } }); }
+              for (let i = 0; i < 8; i++) { const a = rot + i * TAU / 8; eshotX(h.x + Math.cos(a) * 48, h.y + Math.sin(a) * 48, 0, 0, { look: 0, r: 3.4, tint: oc, orb: { h, cx: h.x, cy: h.y, r: 48, ang: a, w: -w * 1.3, rel: 1.8 + i * 0.09, out: 0.5, os: 96 } }); }
+              later(2.0, () => { if (h.dead || h.gone || !thornsOn()) return; const g = aim(h.x, h.y); for (let i = 0; i < 4; i++) eshot(h.x, h.y, g + Math.PI / 16 + i * TAU / 4, 120, true); });
+            }
+            if (e.y > H + 30) e.gone = true;
+            return;
+          }
           if (!e.gorged && e.fed > LEECH_GORGE) { e.gorged = true; e.beamT = 0.4; popup(e.x, e.y + 16, 'GORGED', '#ff3d5a'); spark(e.x, e.y, 12, '#ff3d5a', 110); }
           const onScreen = e.y > 20 && e.y < 470;
           // the beam's sight line follows you for 0.65 s, then holds still for 0.6 s before it fires: step out of it
@@ -380,25 +470,25 @@ const TL2 = [
   [17.5, () => { turret(130); turret(230); miteSwarm('left', 6); }],
   [20, () => { showBanner('LASERS', 'WATCH THE SIGHT LINE. GET OUT OF ITS PATH', '#ff5ad2', 2.6); lancer(90, { mode: 'aim' }); lamprey(240, { amp: 80 }); }],
   [23.5, () => { needler(90, 0.6); needler(270, 0.9); leech(180); }],   // v48: no ground in orbit (Pat); flyers replace the husks
-  [27, () => { miteSwarm('right', 8); droneWave('left', 5); leech(300); }],
-  [29.5, () => { lamprey(100, { n: 7 }); lamprey(260, { n: 7, amp: -95 }); }],
-  [33.5, () => { preview('acid', 120); leech(40); leech(320); }],
-  [37, () => { turret(60); turret(180); turret(300); bloomLine(4); }],
-  [40.5, () => { needlerSquad(5); miteSwarm('center', 8); leech(90); leech(270); }],
-  [44, () => { sower(180, { ty: 110 }); leech(80); leech(280); droneWave('right', 5); }],
-  [48, () => { miteSwarm('left', 8); miteSwarm('right', 8); }],
+  // v49: Pat's crafted Stage 2 patterns (Murmuration, Feeding ring, Golden spiral, Vertebrae, Gravity well)
+  [27, () => { murmuration(false); leech(300); }],
+  [31, () => { lamprey(100, { n: 7 }); lamprey(260, { n: 7, amp: -95 }); }],
+  [34.5, () => { preview('acid', 120); feedPair(); }],
+  [39.5, () => turret(180, { mode: 'spiral', hy: 118, stay: 7, hp: 60, armor: true })],
+  [46.5, () => { needlerSquad(5); leech(90); leech(270); }],
+  [49.5, () => { sower(180, { ty: 110 }); droneWave('right', 5); }],
   [52, () => startBroodline()],
   [54, () => { turret(90); turret(270); }],
-  [57, () => { lamprey(180, { n: 8, amp: 110 }); leech(60); }],
-  [60.5, () => { sowerHelix(); leech(180); leech(300); }],
-  [64, () => { miteSwarm('center', 12); lancer(180, { mode: 'fan' }); }],
-  [67.5, () => { bloomLine(4); turret(180); leech(140); leech(220); }],
-  [71, () => { lamprey(90, { n: 7 }); lamprey(270, { n: 7, amp: -95 }); droneWave('center', 5); leech(180); }],
-  [75, () => { lancer(180, { mode: 'spokes', n: 3, ty: 120, life: 8 }); miteSwarm('left', 8); }],
-  [78.5, () => { sower(180, { ty: 110 }); leech(50); leech(310); needler(120, 0.6); needler(240, 0.9); }],
-  [82.5, () => { miteSwarm('right', 10); lamprey(200, { n: 8 }); lancer(80, { mode: 'sweep', ty: 120 }); }],
-  [86, () => { bloom(120); bloom(240); miteSwarm('left', 6); leech(60); leech(180); leech(300); }],
-  [90, () => { needlerSquad(5); miteSwarm('center', 8); leech(70); leech(180); leech(290); }],
-  [95, () => { showBanner('WARNING', 'THE MATRIARCH STIRS', '#ff6b7e', 2.8); sfx.alarm(); }],
-  [98, () => startMatriarch()],
+  [57, () => { lamprey(180, { n: 8, amp: 110, rib: true }); later(5, () => lamprey(180, { n: 8, amp: -110, rib: true })); }],
+  [66, () => { sowerHelix(); leech(180); leech(300); }],
+  [69.5, () => murmuration(true)],
+  [78, () => { bloomLine(4); turret(180); leech(140); leech(220); }],
+  [81.5, () => { lamprey(90, { n: 7 }); lamprey(270, { n: 7, amp: -95 }); droneWave('center', 5); leech(180); }],
+  [85.5, () => gravityWell()],
+  [98, () => { lamprey(200, { n: 8, rib: true }); needler(80, 0.6); needler(280, 0.9); }],
+  [104, () => { feedPair(); miteSwarm('left', 6); }],
+  [109, () => turret(180, { mode: 'spiral', hy: 112, stay: 6.5, hp: 60, armor: true })],
+  [116, () => { needlerSquad(5); miteSwarm('center', 8); leech(70); leech(290); }],
+  [121, () => { showBanner('WARNING', 'THE MATRIARCH STIRS', '#ff6b7e', 2.8); sfx.alarm(); }],
+  [124, () => startMatriarch()],
 ];

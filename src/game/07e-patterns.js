@@ -15,6 +15,31 @@ function eshotX(x, y, a, spd, o, thorn) {
 }
 function bulletMove(b, dt) {
   b.age += dt;
+  // v49, the feeding ring: a seed circling its host, drawn slowly inward, until its release time (or the host's death)
+  // throws it off along the turn
+  if (b.orb) {
+    const o = b.orb, h = o.h;
+    if (h && !h.dead && !h.gone) { o.cx = h.x; o.cy = h.y; }
+    o.ang += o.w * dt; o.r = Math.max(14, o.r - 26 * dt);
+    b.x = o.cx + Math.cos(o.ang) * o.r; b.y = o.cy + Math.sin(o.ang) * o.r; b.vx = b.vy = 0; b.ang = o.ang + Math.PI / 2;
+    if (b.age >= o.rel || !h || h.dead || h.gone) {
+      const a = o.ang + o.out * Math.sign(o.w), sp = o.os * MODE.bspd * heatSpd();
+      b.orb = null; b.ang = a; b.vx = Math.cos(a) * sp; b.vy = Math.sin(a) * sp;
+    }
+    return;
+  }
+  // v49, the gravity well: a seed bends toward the Nautilus that is pulling, and is swallowed if it falls in
+  if (b.wellE) {
+    const w = b.wellE;
+    if (w.dead || w.gone || !w.welling) b.wellE = null;
+    else {
+      const dx = w.x - b.x, dy = w.y + (w.bob || 0) - b.y, d = Math.hypot(dx, dy) || 1, g = 95 * dt;
+      if (d < 13 && b.age > 0.7) { b.life = 0; w.gulp = 0.15; return; }
+      b.vx += dx / d * g; b.vy += dy / d * g;
+      const sp = Math.hypot(b.vx, b.vy), cap = 220 * MODE.bspd;
+      if (sp > cap) { b.vx *= cap / sp; b.vy *= cap / sp; }
+    }
+  }
   let sp = Math.hypot(b.vx, b.vy), a = sp > 0.01 ? Math.atan2(b.vy, b.vx) : b.ang;
   if (b.zz) { b.zt -= dt; if (b.zt <= 0) { b.zt += b.zz; b.zs = -b.zs; } a = b.zb + b.zs * b.za; }
   if (b.av && b.age < (b.avT || 99)) a += b.av * dt;
