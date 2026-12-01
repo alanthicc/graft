@@ -205,3 +205,23 @@ Object.assign(ENEMY_VOICE, {
     return evFade(evNorm(evLP(evDrive(o, 4), 3600, sr), 0.8), sr);
   },
 });
+
+// ---------- v49: the armor clang (Pat's pick "Plate", Nov 30) ----------
+// Your shots hitting plating they can't hurt yet: a dull heavy clank, as if the shot hits thick steel and stops dead.
+// Replaces the old high sine ping. Six slightly different takes rotate so a stream doesn't sound like one sample.
+// struck plate: a few inharmonic modes (thick bar ratios), each dying fast, so it reads as steel, not a note
+function evModes(o, t0, f, dec, g, sr, rnd) {
+  const R = [1, 2.32, 3.86, 5.41, 7.1], i0 = Math.floor(t0 * sr), n = Math.floor(dec * 7 * sr);
+  R.forEach((r, k) => { const fq = f * r * (1 + (rnd() - 0.5) * 0.04), d = dec / (1 + k * 0.6), a = g / (1 + k * 0.5), ph = rnd() * 6.28;
+    for (let j = 0; j < n && i0 + j < o.length; j++) { const t = j / sr; o[i0 + j] += Math.sin(6.283 * fq * t + ph) * Math.exp(-t / d) * a; } });
+}
+function evClangPlate(sr, seed) {
+  const rnd = mulberry(seed), o = evMono(0.16, sr);
+  bvHit(o, 0, 3200, 0.003, 1.1, rnd, sr, 0);
+  evModes(o, 0, 520 + rnd() * 90, 0.022, 0.9, sr, rnd);
+  evPunch(o, 0, 150, 0.012, 0.6, sr);
+  evNoise(o, 0, 0.05, 1800, 700, 1.5, 1, evExp(0.01), 0.5, sr, rnd);
+  return evFade(evNorm(evLP(evDrive(o, 3.5), 5200, sr), 0.5), sr);
+}
+const CLANG_N = 6;
+for (let i = 0; i < CLANG_N; i++) ENEMY_VOICE['clang' + i] = (sr) => evClangPlate(sr, 101 + i);

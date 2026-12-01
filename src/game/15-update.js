@@ -168,7 +168,7 @@ function hitEnemies() {
     const e = shotTarget(s.x, s.y, 2, shotBlocked);
     if (!e || passOver(e, shotBlocked)) continue;
     s.hit = true;
-    if (shotBlocked(e)) { sfx.ping(); parts.push({ x: s.x, y: s.y, vx: rand(-60, 60), vy: 60, life: 0.15, max: 0.15, size: 2, kind: 'spark', color: '#9fd8ff' }); }
+    if (shotBlocked(e)) { sfx.clang(s.x); parts.push({ x: s.x, y: s.y, vx: rand(-60, 60), vy: 60, life: 0.15, max: 0.15, size: 2, kind: 'spark', color: '#9fd8ff' }); }
     else { damage(e, (e.armor ? 0.25 : 1) * (s.dmg || 1), 1); hitKick(e, 0, -0.9, s.x, s.y); }
   }
   for (const s of shards) {
@@ -176,7 +176,7 @@ function hitEnemies() {
     const e = shotTarget(s.x, s.y, 3, blocked);
     if (!e || passOver(e, blocked)) continue;
     s.hit = true;
-    if (blocked(e)) { sfx.ping(); spark(s.x, s.y, 3, '#9fd8ff', 80); }
+    if (blocked(e)) { sfx.clang(s.x); spark(s.x, s.y, 3, '#9fd8ff', 80); }
     else { const v = Math.hypot(s.vx, s.vy) || 1; damage(e, 4, s.relMult); hitKick(e, s.vx / v * 2.2, s.vy / v * 2.2, s.x, s.y); spark(s.x, s.y, 4, '#ffd79a', 110); sfx.seedHit(s.x, s.relN, s.ripe); }
   }
   const p = player;

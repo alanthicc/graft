@@ -375,6 +375,8 @@ const sfx = {
   sowerOpen(x) { if (gate('sOpen', 200)) bank('en_sowerOpen', 0.5, { pan: panX(x), vary: 0.04 }); },
   thornLock(x) { if (gate('tLock', 300)) bank('thornLock', 0.55, { pan: panX(x), vary: 0.04, verb: 0.08 }); },   // v46: the Corkscrew's thorns catch in midair
   sowerDie(x) { if (gate('sDie', 120)) bank('en_sowerDie', 0.8, { pan: panX(x), vary: 0.05, verb: 0.15 }); },
+  // v49: shots glancing off plating they can't hurt: a dull heavy clank (Pat's pick "Plate"), six takes in turn
+  clang(x) { if (!gate('clang', 45)) return; this.clangN = ((this.clangN || 0) + 1) % CLANG_N; if (!bank('en_clang' + this.clangN, 0.38, { pan: panX(x), vary: 0.06 })) sfx.ping(); },
   // v49: the Stage 2 regulars' own sounds (Pat's yes Nov 30)
   miteDie(x) { if (gate('mDie', 45)) bank('en_miteDie', 0.42, { pan: panX(x), vary: 0.12 }); },
   leechLatch(x) { if (gate('lLatch', 120)) bank('en_leechLatch', 0.55, { pan: panX(x), vary: 0.06 }); },
