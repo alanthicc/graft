@@ -16,7 +16,10 @@ try { if (window.speechSynthesis) { findVoice(); speechSynthesis.onvoiceschanged
 function say(text, pri) {
   if (attract) return;
   pri = pri || 1;
-  if (!voiceOn || muted || typeof window === 'undefined' || !window.speechSynthesis || typeof SpeechSynthesisUtterance === 'undefined') return;
+  if (!voiceOn || muted) return;
+  if (voTry(text, pri)) return;   // v55: Pat's recorded clip, where there is one
+  if (voBusy()) { if (pri <= vo.pri) return; voStop(); }
+  if (typeof window === 'undefined' || !window.speechSynthesis || typeof SpeechSynthesisUtterance === 'undefined') return;
   try {
     const now = performance.now();
     if (speechSynthesis.speaking) { if (pri <= voiceBusyT) return; speechSynthesis.cancel(); }
@@ -29,7 +32,7 @@ function say(text, pri) {
     voiceBusyT = pri; speechSynthesis.speak(u);
   } catch (e) {}
 }
-function setVoice(on) { voiceOn = on; try { localStorage.setItem('graft.voice', on ? '1' : '0'); } catch (e) {} if (!on) try { speechSynthesis.cancel(); } catch (e) {} }
+function setVoice(on) { voiceOn = on; try { localStorage.setItem('graft.voice', on ? '1' : '0'); } catch (e) {} if (!on) { voStop(); try { speechSynthesis.cancel(); } catch (e) {} } }
 // the on-screen callouts the announcer reads out, with how much each one matters
 const VOICE_LINES = {
   'OVERGROWTH': ['Overgrowth!', 5], 'FULL GRAFT': ['Full graft.', 4], 'EXTRA SHIP': ['Extra ship.', 3],

@@ -11,6 +11,7 @@ const html = readFileSync(dist, 'utf8');
 const hook = (extra) => html.replace('window.__graft = {', 'window.__graft = { ' + extra);
 writeFileSync(join(tmp, 'unit.html'), hook("fill: (age) => { for (let ri=0;ri<3;ri++) for (let si=0;si<RING_N[ri];si++) rings[ri][si]={ring:ri,slot:si,age,fly:0,fx:0,fy:0}; }, ring: (i) => ringCount(i),"));
 writeFileSync(join(tmp, 'audio.html'), hook('songs: SONGS, playStep, sfx,'));
+writeFileSync(join(tmp, 'voice.html'), hook('say,'));
 const run = (name, file, ...args) => {
   process.stdout.write(`\n== ${name} ==\n`);
   process.stdout.write(execFileSync('node', [join(root, 'test', name), file, ...args], { encoding: 'utf8' }));
@@ -22,4 +23,5 @@ run('pad.js', join(tmp, 'unit.html'));
 run('gl.js', dist);
 run('audio.js', join(tmp, 'audio.html'));
 run('songs.js', dist);
+run('voice.js', join(tmp, 'voice.html'));
 console.log('\nall tests ran');

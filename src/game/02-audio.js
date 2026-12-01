@@ -25,6 +25,7 @@ function ensureAudio() {
     buildSfxBus();
     buildBank(); bvStart();
     buildMusicBus();
+    voLoad();
     setInterval(musicTick, 25);
   } catch (e) { actx = null; }
 }

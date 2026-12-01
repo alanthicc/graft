@@ -27,10 +27,15 @@ if (existsSync(musDir)) {
   }
 }
 const songsJs = `const SONG_FILES = ${JSON.stringify(songs)};\n`;
-const js = '(() => {\n"use strict";\n' + art + songsJs + files.map(f => `// == ${f} ==\n` + readFileSync(join(dir, f), 'utf8')).join('') + '})();\n';
+// v55 voice: voice/vo_*.mp3 (Pat's recorded announcer lines, trimmed and levelled) are inlined as data URLs in VOICE_SRC;
+// they are small, and the game decodes them all when the sound starts so the first line never waits on a download
+const voDir = join(root, 'voice'), vo = {};
+if (existsSync(voDir)) for (const f of readdirSync(voDir).sort()) { const m = f.match(/^(vo_[a-z0-9_]+)\.mp3$/); if (m) vo[m[1]] = 'data:audio/mpeg;base64,' + readFileSync(join(voDir, f)).toString('base64'); }
+const voiceJs = `const VOICE_SRC = ${JSON.stringify(vo)};\n`;
+const js = '(() => {\n"use strict";\n' + art + songsJs + voiceJs + files.map(f => `// == ${f} ==\n` + readFileSync(join(dir, f), 'utf8')).join('') + '})();\n';
 const shell = readFileSync(join(root, 'src', 'shell.html'), 'utf8');
 if (!shell.includes('/*GAME*/')) throw new Error('shell.html is missing the /*GAME*/ marker');
 mkdirSync(join(root, 'dist'), { recursive: true });
 const out = shell.replace('/*GAME*/\n', () => js);
 writeFileSync(join(root, 'dist', 'graft.html'), out);
-console.log(`built dist/graft.html from ${files.length} files, ${(out.length / 1024).toFixed(0)} KB` + (Object.keys(songs).length ? `, songs: ${Object.keys(songs).join(' ')}` : ''));
+console.log(`built dist/graft.html from ${files.length} files, ${(out.length / 1024).toFixed(0)} KB` + (Object.keys(songs).length ? `, songs: ${Object.keys(songs).join(' ')}` : '') + `, voice clips: ${Object.keys(vo).length}`);
