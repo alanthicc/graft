@@ -211,10 +211,33 @@ function wsSmoke(e, dt, rate) {
 }
 // ---------- drawing ----------
 function wsKey(e) { return e.stage === 3 ? 'st_dn_eye' : e.stage === 2 ? 'st_dn_gristle' : 'st_dn_armour'; }
+// Dec 1 (Pat): the afterburner flames were frozen in the art. They are cut into their own sheet (st_dn_flame, by
+// tools/art/fx/dn_flames.py) and each one is drawn hanging from its nozzle, stretching and shimmering on its own
+const WS_FLAMES = [[106, 332, 22, 48], [132, 328, 24, 48], [164, 320, 24, 60], [200, 328, 40, 78], [256, 338, 48, 88], [318, 354, 42, 72],
+  [424, 354, 42, 74], [480, 338, 48, 88], [544, 328, 40, 78], [596, 320, 24, 60], [628, 328, 24, 48], [656, 332, 22, 48]];
+function wsFlames(e) {
+  if (!artOk('st_dn_flame')) return;
+  const S = SPR.st_dn_flame, im = S.im, kx = S.w / im.width, ky = S.h / im.height, x0 = e.x - S.w / 2, y0 = e.y - S.h / 2;
+  const roar = e.rage ? 0.12 : 0;
+  ctx.save();
+  WS_FLAMES.forEach(([bx, by, bw, bh], i) => {
+    const ph = i * 1.93 + (i % 2) * 0.7;
+    const len = 1 + roar + 0.11 * Math.sin(t * 21 + ph) + 0.07 * Math.sin(t * 37 + ph * 2.3) + 0.05 * Math.sin(t * 59 + ph * 3.1);
+    const wid = 1 + 0.05 * Math.sin(t * 29 + ph * 1.4);
+    const w = bw * kx * wid, h = bh * ky * len, x = x0 + (bx + bw / 2) * kx - w / 2, y = y0 + by * ky;
+    ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
+    ctx.drawImage(im, bx, by, bw, bh, x, y, w, h);
+    // a brighter copy laid over it, a little shorter, pulsing out of step: the core shimmers
+    ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.22 + 0.18 * Math.sin(t * 33 + ph * 1.7);
+    ctx.drawImage(im, bx, by, bw, bh, x + w * 0.08, y, w * 0.84, h * (0.82 + 0.1 * Math.sin(t * 47 + ph)));
+  });
+  ctx.restore();
+}
 function drawWsBody(e, s) {
   if (!artOk('st_dn_armour')) { ctx.fillStyle = '#56637c'; ctx.beginPath(); ctx.ellipse(e.x, e.y, 200 * s, 120 * s, 0, 0, TAU); ctx.fill(); return; }
   const k = wsKey(e);
   scaledAt(e.x, e.y, WS_K * s, () => {
+    wsFlames(e);
     spr(k, e.x, e.y, 1, 0);
     sprGlow(k + '_glow', e.x, e.y, 1, 0, 0.45 + 0.3 * Math.sin(t * 4) + (e.rage ? 0.4 : 0));
   });

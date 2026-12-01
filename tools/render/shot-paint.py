@@ -43,7 +43,9 @@ for op in d['ops']:
     else:
         _, m, i, x, y, w, h, ga, comp = op[:9]
         im = img(i)
-        if len(op) > 9:
+        if len(op) > 10 and op[10]:   # drawImage with a source rect
+            cx, cy, cw, ch = op[10]; im = im.crop((round(cx), round(cy), round(cx + cw), round(cy + ch)))
+        if len(op) > 9 and op[9]:
             r, g, b, _a = col(op[9]); arr = np.asarray(im).copy(); arr[..., 0] = r; arr[..., 1] = g; arr[..., 2] = b; im = Image.fromarray(arr)
         # map image pixel (u,v) -> local (x + u*w/iw, y + v*h/ih) -> device via m; need inverse for PIL
         sx, sy = w / im.width, h / im.height
