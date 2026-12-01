@@ -101,6 +101,23 @@ function drawAirWar(top) {
   ctx.globalAlpha = 1;
 }
 // Stage 2: high orbit
+// v51: wreckage of the Matriarch's sac drifting past (scraps of skin with eggs in them, torn lengths of tether), one
+// more every few seconds from about 26 s in, so it thickens the closer she is. Each enters from the top; the small,
+// faint ones are far off and drift slower.
+function drawSacDrift() {
+  if (!artOk('st_m3_drift_e0')) return;
+  const k0 = ENEMY_S * BOSS_S;
+  for (let i = 0; i < 18; i++) {
+    const st = 26 + i * 5.5 + hash(i * 13 + 1) * 3;
+    if (bgT < st) break;
+    const far = hash(i * 17 + 2), sp = 20 + 30 * (1 - far), sc = k0 * (0.75 + 0.6 * (1 - far)), span = H + 140;
+    const y = -70 + ((bgT - st) * sp) % span, x = 20 + hash(i * 19 + 3) * (W - 40) + Math.sin(bgT * 0.3 + i) * 6;
+    const key = hash(i * 23 + 4) < 0.35 ? 'st_m3_drift_c' + (i % 3) : 'st_m3_drift_e' + (i % 4);
+    const rot = hash(i * 29 + 5) * TAU + bgT * (0.12 + 0.2 * hash(i * 37 + 6)) * (i % 2 ? 1 : -1);
+    ctx.globalAlpha = 0.5 + 0.45 * (1 - far); spr(key, x, y, sc, rot);
+  }
+  ctx.globalAlpha = 1;
+}
 function drawOrbit() {
   ctx.fillStyle = '#04050c'; ctx.fillRect(-20, -20, W + 40, H + 40);
   deepTile('space_far', 0.05);
@@ -116,6 +133,7 @@ function drawOrbit() {
   // the hive's nest, far ahead and slowly growing, lit by the planet
   const nestK = clamp(bgT / 95, 0, 1);
   drawHive(250, 120 + 10 * Math.sin(t * 0.2), 0.5 + 0.5 * nestK, 0.15 + 0.35 * nestK);
+  if (stageN === 2) drawSacDrift();
   // the world falling away below: the pixel world (tools/art/fx/orbit_world.py) drifts down slowly for about
   // 14 seconds, with the air war still going on over its surface
   if (artOk('planet_px') && bgT < 16) {
@@ -208,7 +226,7 @@ function drawCoronaBg() {
   // embers shed by the dying surface, drifting up past you
   ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = '#d07a3a';
   for (let i = 0; i < 14; i++) {
-    const k = 0.5 + hash(i * 4.1) * 0.8, y = H + 20 - ((hash(i * 2.3) * (H + 40) + t * 26 * k + scroll * 0.05) % (H + 40)), x = hash(i * 7.7) * W + Math.sin(t * 0.8 + i) * 8;
+    const k = 0.5 + hash(i * 4.1) * 0.8, y = H + 20 - ((hash(i * 2.3) * (H + 40) + t * 26 * k + scroll * 0.05) % (H + 40)), x = hash(i * 17 + 2) * W + Math.sin(t * 0.8 + i) * 8;
     ctx.globalAlpha = 0.18 + 0.2 * k; if (PIX) pxDisc(x, y, 0.6 + 0.5 * k); else ctx.fillRect(x, y, 1.5, 1.5);
   }
   ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';

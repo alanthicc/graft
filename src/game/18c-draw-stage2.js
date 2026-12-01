@@ -32,10 +32,11 @@ function drawNautilus(e) {
   const y = e.y + e.bob, per = TAU / 8, a = ((e.spin || 0) % per + per) % per;
   const key = 'st_saw_' + ((e.hand || 1) < 0 ? 'l' : 'r') + (Math.floor(a / per * SAW_F) % SAW_F);
   const fl = e.flare || 0, eyeK = 1 + 0.12 * (e.blink || 0) + 0.18 * Math.min(1, (e.gulp || 0) * 3);
-  scaledAt(e.x, y, ENEMY_S * NAUT_K * (1 + 0.07 * fl), () => {
+  const K = ENEMY_S * NAUT_K * (e.k || 1);
+  scaledAt(e.x, y, K * (1 + 0.07 * fl), () => {
     spr(key, e.x, y, 1); sprGlow(key + '_glow', e.x, y, 1, 0, 0.45 + 0.5 * fl + (e.welling ? 0.25 : 0));
   });
-  scaledAt(e.x, y, ENEMY_S * NAUT_K * eyeK, () => {
+  scaledAt(e.x, y, K * eyeK, () => {
     spr('st_saw_core', e.x, y, 1);
     sprGlow('st_saw_core_glow', e.x, y, 1, 0, 0.5 + 0.3 * Math.sin(t * 5 + e.ph) + ((e.alt % 4 && e.fireT < 0.3) ? 0.6 : 0) + (e.blink || 0));
   });
@@ -46,7 +47,12 @@ function drawMite(e) {
 }
 function drawLeech(e) {
   const h = e.host;
-  if (e.mode === 'latched' && h && !h.dead) {
+  if (e.mode === 'latched' && h && !h.dead && e.crown) {
+    // a crown leech: a short vein from its sucker into the claws it holds
+    const a = Math.atan2(h.y - e.y, h.x - e.x), sx = e.x + Math.cos(a) * 11, sy = e.y + Math.sin(a) * 11;
+    ctx.fillStyle = fc(VEIN_DK); bioLine(sx, sy, sx + Math.cos(a) * 9, sy + Math.sin(a) * 9, 3);
+    ctx.fillStyle = fc(VEIN); bioLine(sx, sy, sx + Math.cos(a) * 9, sy + Math.sin(a) * 9, 1.6);
+  } else if (e.mode === 'latched' && h && !h.dead) {
     // the graft: a pulsing vein from the leech's sucker into its host
     const pulse = 0.5 + 0.5 * Math.sin(t * 9);
     ctx.fillStyle = fc(VEIN_DK); bioLine(e.x, e.y - 8, h.x, h.y, 3);

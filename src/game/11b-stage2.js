@@ -77,13 +77,13 @@ const NAUT_ON = true, NAUT_K = 1.0, NAUT_STAY = 8.5, NAUT_TX = 0.769 * ENEMY_S *
 // never turns. It idles round slowly, whirls a full turn to shed the ring, and churns fast while it pulls in the well.
 const SAW_F = 10, SAW_RIM = 25;   // SAW_RIM: claw tips, in art texels
 function turret(x, o) { return NAUT_ON ? nautilus(x, o) : hullTurret(x, o); }
-function sawRim(e, a, r) { const R = (r ?? SAW_RIM) * NAUT_TX; return [e.x + Math.cos(a) * R, e.y + e.bob + Math.sin(a) * R]; }
+function sawRim(e, a, r) { const R = (r ?? SAW_RIM) * NAUT_TX * (e.k || 1); return [e.x + Math.cos(a) * R, e.y + e.bob + Math.sin(a) * R]; }
 const sawEase = u => u * u * (3 - 2 * u);
 function nautilus(x, o) {
   o = o || {};
   const hy = o.hy ?? 92 + ((x * 37) % 50);
-  return spawn({ type: 'nautilus', x, x0: x, y: -46, hy, hp: o.hp || 20, armor: !!o.armor, mode: o.mode || '', stay: o.stay || NAUT_STAY, dir: 1, sn: 0, sc: 0.6, sfire: 0, score: 1200, aimA: Math.PI / 2, fireT: 1.2 + (x / W) * 0.6, alt: 0, life: 0, ph: x * 0.05, spin: x * 0.13, bob: 0, hand: x < W / 2 ? 1 : -1,
-    boxes: [[0, 0, 21 * NAUT_TX]],
+  return spawn({ type: 'nautilus', x, x0: x, y: -46, hy, hp: o.hp || 20, armor: !!o.armor, mode: o.mode || '', stay: o.stay || NAUT_STAY, dir: 1, sn: 0, sc: 0.6, sfire: 0, score: 1200, aimA: Math.PI / 2, fireT: 1.2 + (x / W) * 0.6, alt: 0, life: 0, ph: x * 0.05, spin: x * 0.13, bob: 0, hand: x < W / 2 ? 1 : -1, k: o.k || 1, big: (o.k || 1) > 1,
+    boxes: [[0, 0, 16 * NAUT_TX * (o.k || 1)]],   // spawn() scales boxes by ENEMY_S again: about 21 units, the gum and claw roots
     update(e, dt) {
       e.t += dt; e.life += dt; e.bob = Math.sin(e.t * 1.9 + e.ph) * 1.4;
       if (e.life < e.stay) {
@@ -104,7 +104,7 @@ function nautilus(x, o) {
         e.spin += e.hand * TAU * (sawEase(u) - sawEase(e.su || 0)); e.su = u;
         if (!e.rang && u >= 0.5) { e.rang = true; const off = gapOn(e.x, e.y, 10); for (let i = 1; i < 10; i++) { const a = off + i * TAU / 10, [rx, ry] = sawRim(e, a, 14); eshot(rx, ry, a, 80); } sfx.nautSpin(e.x); }
       } else e.su = 0;
-      if (e.mode !== 'spiral') e.spin += e.hand * (e.mode === 'well' && e.life < e.stay && e.y > 100 ? 2.6 : e.life > e.stay ? 1.6 + 3 * (e.pulse || 0) : 0.9) * dt;
+      if (e.mode !== 'spiral') e.spin += e.hand * (e.mode === 'crown' && e.life < e.stay ? 0.55 : e.mode === 'well' && e.life < e.stay && e.y > 100 ? 2.6 : e.life > e.stay ? 1.6 + 3 * (e.pulse || 0) : 0.9) * dt;
       e.welling = e.mode === 'well' && e.life < e.stay && e.y > 100;
       e.gulp = Math.max(0, (e.gulp || 0) - dt);
       if (e.mode === 'spiral') {
@@ -124,6 +124,15 @@ function nautilus(x, o) {
           } else if ((e.sc -= dt) <= 0) { e.sfire = 1.5; e.ft = 0; e.first = false; e.sn++; e.dir = -e.dir; sfx.nautSpin(e.x); }
         }
         if (e.y < -70 && e.life > e.stay) e.gone = true;
+        return;
+      }
+      if (e.mode === 'crown') {
+        // v51, the Feast: six leeches graft round its rim and turn with it, a crown that sprays six arms of seeds. Each
+        // leech shot off cuts an arm, so you carve your own way through. Once it is bare it sheds rings until it leaves
+        e.fireT -= dt; if (e.leechN > 0) e.crownT = (e.crownT || 0) + dt;
+        if (e.crownT > 0 && !(e.leechN > 0) && e.life > 6) e.bare = true;
+        if (e.bare && e.life < e.stay - 0.4 && e.fireT <= 0) { e.fireT = 1.5; e.spinT = 0.75; e.rang = false; }
+        if (e.y < -90 && e.life > e.stay) e.gone = true;
         return;
       }
       if (e.mode === 'well') {
@@ -214,8 +223,15 @@ function feedPair() {
   const a = hoverDrone(110, 150, 11), b = hoverDrone(250, 190, 11);
   later(0.15, () => { leech(110, { hostRef: a, ring: true, col: '', spinDir: 1, off: 0.3, hp: 22 }); leech(250, { hostRef: b, ring: true, col: 'cy', spinDir: -1, off: 1.5, hp: 22 }); });
 }
+// v51, the Feast (the leech's one big moment): a big Sawmaw drifts down and six leeches graft round its rim
+function crownFeast() {
+  showBanner('THE FEAST', 'SHOOT THE LEECHES OFF TO BREAK THE CROWN', '#ff5a6e', 2.4);
+  const h = nautilus(180, { mode: 'crown', hy: 190, stay: 14, hp: 70, k: 1.45 });
+  h.hand = 1;
+  for (let i = 0; i < 6; i++) later(1.1 + i * 0.3, () => leech(i % 2 ? 330 - i * 14 : 30 + i * 14, { hostRef: h, crown: true, slot: i, hp: 11 }));
+}
 function leechHost(e) {
-  if (e.hostRef) return !e.hostRef.dead && !e.hostRef.gone && !(e.hostRef.leechN > 0) ? e.hostRef : null;
+  if (e.hostRef) return !e.hostRef.dead && !e.hostRef.gone && (e.crown ? e.hostRef.life < e.hostRef.stay - 1 : !(e.hostRef.leechN > 0)) ? e.hostRef : null;
   // a leech born of the Matriarch only grafts onto her: a free foreleg first, then her own flanks once her maw is open
   if (e.mother) {
     const m = e.mother; if (m.dead || m.gone || m.phase !== 'fight') return null;
@@ -232,6 +248,7 @@ function leechHost(e) {
 }
 // where a leech holds on: under a ship, on a foreleg's claw, or on one of the Matriarch's two flanks
 function leechSpot(e, h) {
+  if (e.crown) return sawRim(h, h.spin + e.slot * TAU / 6, 30);   // outside the claws, head in
   if (h.type === 'matriarch') return [h.x + (e.slot ? 1 : -1) * 40, h.y + 12];
   if (h.type === 'claw' && h.boxes && h.boxes[0]) { const b = h.boxes[0]; return [h.x + b[0], h.y + b[1] + b[2] * 0.7 + 4]; }
   const r = (h.boxes && h.boxes[0] ? h.boxes[0][2] : 14); return [h.x, h.y + r + 6];
@@ -254,7 +271,7 @@ function leechClot(e) {
 // well before it fires. Kill the leech and the host is bare again.
 function leech(x, o) {
   o = o || {};
-  return spawn({ type: 'leech', small: true, x, y: o.y ?? -16, hp: o.hp || 7, hostRef: o.hostRef || null, ring: !!o.ring, col: o.col || '', spinDir: o.spinDir || 1, ringT: o.off || 0, cyc: 0, score: 700, host: null, mode: 'seek', fireT: 0.6, fed: 0, beamT: 0, gorged: false, mother: o.mother || null, slot: o.slot || 0, boxes: [[0, 0, 9]],
+  return spawn({ type: 'leech', small: true, x, y: o.y ?? -16, hp: o.hp || 7, hostRef: o.hostRef || null, ring: !!o.ring, col: o.col || '', spinDir: o.spinDir || 1, ringT: o.off || 0, cyc: 0, score: 700, host: null, mode: 'seek', fireT: 0.6, fed: 0, beamT: 0, gorged: false, mother: o.mother || null, slot: o.slot || 0, crown: !!o.crown, boxes: [[0, 0, 9]],
     update(e, dt) {
       e.t += dt;
       if (e.mode === 'seek') {
@@ -278,7 +295,17 @@ function leech(x, o) {
         if (!h || h.dead || h.gone) { e.mode = 'seek'; e.host = null; e.onTop = false; }
         else {
           const [sx, sy] = leechSpot(e, h);
-          e.x = sx + Math.sin(e.t * 3) * 2; e.y = sy; e.ang = -Math.PI / 2;
+          e.x = sx + (e.crown ? 0 : Math.sin(e.t * 3) * 2); e.y = sy; e.ang = -Math.PI / 2;
+          if (e.crown) {
+            // the crown: head in to the host, and while the crown is set each leech sprays a line straight out
+            const a = h.spin + e.slot * TAU / 6; e.ang = a + Math.PI;
+            const cyc = ((h.crownT || 0) + 0.6) % 2.6, firing = h.crownT > 0.9 && cyc < 1.5 && h.life < h.stay - 1;
+            e.fireT -= dt;
+            if (firing && e.fireT <= 0) { e.fireT += 0.12; eshotX(e.x, e.y, a + 0.06 * h.hand, 112, { look: 1, tint: e.slot % 2 ? 'cy' : '' }); if (cyc < 0.13) sfx.leechRing(h.x); }
+            if (!firing) e.fireT = 0;
+            if (e.y > H + 30) e.gone = true;
+            return;
+          }
           e.fed += dt; e.fireT -= dt; e.beamT -= dt;
           if (e.ring) {
             // v49, Feeding ring (Pat's pick): while it feeds, a ring of seeds circles its host and is sucked slowly inward,
@@ -497,26 +524,30 @@ const TL2 = [
   [14.5, () => { leech(60); leech(300); }],
   [17.5, () => { turret(130); turret(230); miteSwarm('left', 6); }],
   [20, () => { showBanner('LASERS', 'WATCH THE SIGHT LINE. GET OUT OF ITS PATH', '#ff5ad2', 2.6); lancer(90, { mode: 'aim' }); lamprey(240, { amp: 80 }); }],
-  [23.5, () => { needler(90, 0.6); needler(270, 0.9); leech(180); }],   // v48: no ground in orbit (Pat); flyers replace the husks
+  [23.5, () => { needler(90, 0.6); needler(270, 0.9); }],   // v48: no ground in orbit (Pat); flyers replace the husks
   // v49: Pat's crafted Stage 2 patterns (Murmuration, Feeding ring, Golden spiral, Vertebrae, Gravity well)
-  [27, () => { murmuration(false); leech(300); }],
+  // v51: fewer stray leeches and lampreys; the leech gets its one big moment instead, the Feast
+  [27, () => murmuration(false)],
   [31, () => { lamprey(100, { n: 7 }); lamprey(260, { n: 7, amp: -95 }); }],
   [34.5, () => { preview('acid', 120); feedPair(); }],
   [39.5, () => turret(180, { mode: 'spiral', hy: 118, stay: 7, hp: 60, armor: true })],
-  [46.5, () => { needlerSquad(5); leech(90); leech(270); }],
+  // v51: the two quiet stretches filled: mites cross under the golden spiral, and lasers sweep the well's last waves
+  [42.5, () => miteSwarm('left', 6)],
+  [44.5, () => miteSwarm('right', 6)],
+  [46.5, () => { needlerSquad(5); leech(180); }],
   [49.5, () => { sower(180, { ty: 110 }); droneWave('right', 5); }],
   [52, () => startBroodline()],
   [54, () => { turret(90); turret(270); }],
   [57, () => { lamprey(180, { n: 8, amp: 110, rib: true }); later(5, () => lamprey(180, { n: 8, amp: -110, rib: true })); }],
-  [66, () => { sowerHelix(); leech(180); leech(300); }],
+  [66, () => sowerHelix()],
   [69.5, () => murmuration(true)],
-  [78, () => { bloomLine(4); turret(180); leech(140); leech(220); }],
-  [81.5, () => { lamprey(90, { n: 7 }); lamprey(270, { n: 7, amp: -95 }); droneWave('center', 5); leech(180); }],
-  [85.5, () => gravityWell()],
-  [98, () => { lamprey(200, { n: 8, rib: true }); needler(80, 0.6); needler(280, 0.9); }],
-  [104, () => { feedPair(); miteSwarm('left', 6); }],
-  [109, () => turret(180, { mode: 'spiral', hy: 112, stay: 6.5, hp: 60, armor: true })],
-  [116, () => { needlerSquad(5); miteSwarm('center', 8); leech(70); leech(290); }],
-  [121, () => { showBanner('WARNING', 'THE MATRIARCH STIRS', '#ff6b7e', 2.8); sfx.alarm(); }],
-  [124, () => startMatriarch()],
+  [78, () => crownFeast()],
+  [93, () => gravityWell()],
+  [98.5, () => { lancer(50, { mode: 'aim' }); later(1.6, () => lancer(310, { mode: 'aim' })); }],
+  [105.5, () => { lamprey(200, { n: 8, rib: true }); needler(80, 0.6); needler(280, 0.9); }],
+  [111.5, () => { feedPair(); miteSwarm('left', 6); }],
+  [116.5, () => turret(180, { mode: 'spiral', hy: 112, stay: 6.5, hp: 60, armor: true })],
+  [123.5, () => { needlerSquad(5); miteSwarm('center', 8); }],
+  [128.5, () => { showBanner('WARNING', 'THE MATRIARCH STIRS', '#ff6b7e', 2.8); sfx.alarm(); }],
+  [131.5, () => startMatriarch()],
 ];

@@ -228,6 +228,55 @@ def m3_backdrop():
     return m3_sac()
 
 LEG_KEYS = ['f', 'm', 'r']
+
+# v51: drifting wreckage of the sac for the Stage 2 backdrop, so she is felt before she is seen: scraps of skin with
+# eggs in them (some cracked and empty) and torn lengths of steel tether. Dimmed so bullets read over them.
+def m3_drift_egg(v=0):
+    rng = np.random.default_rng(300 + v); cv = mk(64, 56)
+    skin = [(rng.uniform(-10, 10), rng.uniform(-8, 8), rng.uniform(8, 13)) for _ in range(3 + v % 2)]
+    sm = mass(cv, skin, ramp=SACD)
+    # a torn edge: bites taken out of the scrap
+    for _ in range(3):
+        a = rng.uniform(0, TAU); cv.px[disc(cv, math.cos(a) * 16, math.sin(a) * 13, rng.uniform(4, 6)) & sm] = 0
+    cv.solid = cv.px[..., 3] > 0
+    n = [1, 3, 2, 4][v % 4]
+    for i in range(n):
+        x, y, r = rng.uniform(-7, 7), rng.uniform(-6, 6), rng.uniform(4.2, 6.5)
+        e = disc(cv, x, y, r + 1.2); cv.put(e, SACM[1])
+        e = disc(cv, x, y, r, sq=1.12)
+        if v % 4 == 2 and i == 0:
+            # cracked open and empty: a jagged rim round a dark hollow, a curl of skin hanging out
+            cv.put(e, EGGB[2]); cv.put(disc(cv, x + 0.5, y + 0.6, r * 0.72), EGGD[0])
+            for k in range(6):
+                a = k * TAU / 6 + 0.3; dot(cv, x + math.cos(a) * r * 0.7, y + math.sin(a) * r * 0.7, EGGB[3])
+            mass(cv, [(x + r * 0.4, y + r * 0.9, 1.6), (x + r * 0.6, y + r * 1.4, 1.1)], ramp=FLESH)
+        else:
+            ramp = EGGB if i == 0 else EGGD
+            cv.put(e, ramp[2]); cv.put(e & disc(cv, x - r * 0.15, y - r * 0.2, r * 0.72), ramp[3])
+            cv.put(e & disc(cv, x - r * 0.3, y - r * 0.35, r * 0.34), ramp[4]); dot(cv, x - r * 0.45, y - r * 0.5, ramp[5])
+            cv.put(e & disc(cv, x + r * 0.15, y + r * 0.2, r * 0.34), FLESH[2])
+    # a strand of vein trailing off the scrap
+    a = rng.uniform(0, TAU); pts = [(math.cos(a) * (10 + k * 3) + math.sin(k * 0.9) * 1.5, math.sin(a) * (9 + k * 3)) for k in range(6)]
+    line(cv, pts, FLESH[1], 2); line(cv, pts[:4], FLESH[3], 1)
+    outline(cv); dim(cv, 0.6); return cv
+
+def m3_drift_cable(v=0):
+    rng = np.random.default_rng(320 + v); cv = mk(104, 60)
+    L = [70, 56, 84][v % 3]; bend = [10, -14, 6][v % 3]
+    pts = [(-L / 2 + L * u, bend * math.sin(u * math.pi) + 6 * math.sin(u * 7 + v)) for u in np.linspace(0, 1, 16)]
+    line(cv, pts, OL, 4); line(cv, pts, STEEL[2], 2); line(cv, [(x + 0.5, y - 0.5) for x, y in pts], STEEL[4], 1)
+    for q in pts[2:-2:3]: c = disc(cv, q[0], q[1], 2.6); cv.put(c, STEEL[3]); cv.put(c & ~shift(c, 1, 1), STEEL[5]); cv.put(grow(c) & ~c, OL)
+    # one end still in its clamp block, with a scrap of skin it was torn from
+    x0, y0 = pts[0]
+    mass(cv, [(x0 - 4, y0 + 2, 5.5), (x0 - 7, y0 - 2, 3.5)], ramp=SACM)
+    b = P(cv, [(x0 - 4, y0 - 5), (x0 + 5, y0 - 5), (x0 + 5, y0 + 5), (x0 - 4, y0 + 5)]); rplate(cv, b, base=2, rivets=False)
+    glowdisc(cv, x0 + 0.5, y0, 1.4, ACID)
+    # the other end frayed: strands splayed apart
+    x1, y1 = pts[-1]
+    for k in range(4):
+        a = -0.7 + k * 0.45 + rng.uniform(-0.1, 0.1); line(cv, [(x1, y1), (x1 + math.cos(a) * rng.uniform(4, 8), y1 + math.sin(a) * rng.uniform(4, 8))], STEEL[3] if k % 2 else STEEL[2], 1)
+    outline(cv); dim(cv, 0.6); return cv
+
 def jobs(B):
     yield 'st_m3_sac', m3_sac, B, {'glow': False}
     yield 'st_m3_body', lambda: m3_body(legs=False), B, {}
@@ -235,6 +284,8 @@ def jobs(B):
         for sx, s in ((-1, 'L'), (1, 'R')):
             yield f'st_m3_leg_{n}{s}', (lambda i=i, sx=sx: m3_leg(i, sx)), B, {}
     for sx, s in ((-1, 'L'), (1, 'R')): yield f'st_m3_stump_{s}', (lambda sx=sx: m3_stump(sx)), B, {}
+    for v in range(4): yield f'st_m3_drift_e{v}', (lambda v=v: m3_drift_egg(v)), B, {'glow': False}
+    for v in range(3): yield f'st_m3_drift_c{v}', (lambda v=v: m3_drift_cable(v)), B, {'glow': False}
 
 if __name__ == '__main__':
     out = sys.argv[1]
