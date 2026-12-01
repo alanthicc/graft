@@ -187,7 +187,8 @@ function wsLockGone(e) {
 // all six turrets gone: the canopy bursts and the eye opens
 function wsTurretGone(e) {
   if (enemies.some(o => o.parent === e && o.turret && !o.dead)) return;
-  e.stage = 3; e.invuln = false; e.childMax = 0; e.hp = e.maxhp = 340; e.openT = 0; e.ringT = 1.6; e.ndlT = 2.2; e.whipT = 2.6; e.beamT = 3.4; e.scars = [];
+  e.stage = 3; e.invuln = false; e.childMax = 0; e.hp = e.maxhp = 520;   // Dec 1: was 340 (Pat: phase 3 ended too quickly)
+  e.openT = 0; e.ringT = 1.6; e.ndlT = 2.2; e.whipT = 2.6; e.beamT = 3.4; e.scars = [];
   for (const h of hazards) if (h.src === e) h.dead = true;
   cancelBullets(); shake = Math.max(shake, 0.5); sfx.boom(true, e.x);
   const [x, y] = wsAt(e, WS.eye);
@@ -324,7 +325,9 @@ function drawWrecks() {
     ctx.save(); ctx.clip();
     ctx.drawImage(s.im, -w / 2, -h / 2, w, h);
     // it hazes into the sky as it sinks
-    const fade = Math.min(0.75, (1 - p.sc) * 1.5); ctx.fillStyle = 'rgba(120,40,40,' + fade.toFixed(2) + ')'; ctx.fillRect(-w / 2, -h / 2, w, h);
+    // Dec 1: the haze tints only the hull's own pixels (a flat fill over the cut showed as reddish boxes round each piece)
+    const fade = Math.min(0.75, (1 - p.sc) * 1.5);
+    if (fade > 0.01) { const hz = s.haze || (s.haze = tintOf(s.im, '#782828')); if (hz) { ctx.globalAlpha = fade; ctx.drawImage(hz, -w / 2, -h / 2, w, h); ctx.globalAlpha = 1; } }
     ctx.restore();
     // v47: no glowing outline on the cut edges (Pat: it made the pieces look like puzzle pieces); the fire does that job
     ctx.restore();
