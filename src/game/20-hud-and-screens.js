@@ -70,6 +70,7 @@ function drawHUD() {
     ctx.fillStyle = UI.edge; for (let i = 1; i < 20; i++) ctx.fillRect(x0 + bw * i / 20, 86, 0.5, 3);
     if (f > 0) uiNode(x0 + bw * f, 87.5, 1.2);
   }
+  drawAtk();
   // the shell panel: one cell per seed, green when fresh, amber when ripe
   const n = graftCount(), rs = ringsStarted();
   let ripe = 0; for (const r of rings) for (const g of r) if (g && g.age >= RIPE_TIME) ripe++;
@@ -162,7 +163,7 @@ function drawOver() {
   if (stateT > 1.2) blinkPrompt(prompt2(!practice && scoreQualifies(score) ? 'TO ENTER YOUR NAME' : 'TO TRY AGAIN'), 362);
 }
 // the stage results: each line ticks in, then the grade stamps down
-const RES_ROWS = 8, RES_T0 = 1.4, RES_DT = 0.26, RES_STAMP = RES_T0 + RES_ROWS * RES_DT + 0.35, RESULT_READY = RES_STAMP + 0.5;
+const RES_ROWS = 9, RES_T0 = 1.4, RES_DT = 0.26, RES_STAMP = RES_T0 + RES_ROWS * RES_DT + 0.35, RESULT_READY = RES_STAMP + 0.5;
 const GRADE_COL = { S: '#ffd76a', A: '#b8ffcf', B: '#9fe6ff', C: '#cdd3da', D: '#ff8f9a' };
 const fmtClock = (s) => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
 function resultRows() {
@@ -170,6 +171,7 @@ function resultRows() {
   return [
     ['GRAFTED', s.g, '+' + s.pts[0]], ['BEST CHAIN', s.chain, '+' + s.pts[1]], ['SHIPS LOST', s.lost, '+' + s.pts[2]],
     ['BIGGEST RELEASE', s.rel, ''], ['SHIPS LEFT', lives + ' x 10000', '+' + bonus], ['BOSS TIME', fmtClock(s.bossT || 0), '+' + (s.bossBonus || 0)],
+    (() => { const [c, n, p] = atkTally(); return ['NO-HIT ATTACKS', c + ' / ' + n, c ? '+' + p : '']; })(),
     ['STAGE SCORE', pad(Math.max(0, score - s.score), 8), ''], ['TOTAL', pad(score, 8), score >= hiscore && score > 0 ? 'BEST' : ''],
   ];
 }
@@ -194,8 +196,8 @@ function drawClear() {
   ctx.fillStyle = UI.vein; ctx.fillRect(54, 208, W - 108, 0.5);
   const rows = resultRows(), shown = clamp(Math.floor((stateT - RES_T0) / RES_DT) + 1, 0, RES_ROWS);
   for (let i = 0; i < shown; i++) {
-    const y = 226 + i * 19, r = rows[i], big = i === RES_ROWS - 1, a = clamp((stateT - RES_T0 - i * RES_DT) / 0.15, 0, 1);
-    if (i === 6) { ctx.fillStyle = UI.vein; ctx.fillRect(54, y - 11, W - 108, 0.5); }
+    const y = 226 + i * 17, r = rows[i], big = i === RES_ROWS - 1, a = clamp((stateT - RES_T0 - i * RES_DT) / 0.15, 0, 1);
+    if (i === 7) { ctx.fillStyle = UI.vein; ctx.fillRect(54, y - 10, W - 108, 0.5); }
     ctx.globalAlpha = a;
     txt(r[0], 56, y, big ? 11 : 10, big ? UI.txt : UI.soft, 'left', FM, 500);
     txt(String(r[1]), 252, y, big ? 12 : 10, UI.txt, 'right', FM, 600);

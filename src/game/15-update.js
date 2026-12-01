@@ -25,6 +25,7 @@ function update(dt) {
     // the guardian's clock runs from the end of its intro to its death
     if (bossRef && bossRef.guardian && !bossRef.dead && !bossRef.dying && bossRef.phase !== 'enter' && !(cine && cine.t < CINE_LEN)) stageStats.bossT = (stageStats.bossT || 0) + dt;
   }
+  updateAtk(dt);
   for (let i = 0; i < 3; i++) ringRot[i] += RING_SPIN[i] * dt;
   if (menuBg()) { updateParts(dt); return; }
 
@@ -187,7 +188,7 @@ function hitEnemies() {
 function playerHit() {
   const p = player;
   if (!p.alive || p.inv > 0 || p.enter > 0 || state !== 'play' || victory || shipShielded()) return;
-  p.alive = false; lives--; p.respawn = 1.6; heatAdd(-0.3); if (stageStats) stageStats.lost++;
+  atkBroke(); p.alive = false; lives--; p.respawn = 1.6; heatAdd(-0.3); if (stageStats) stageStats.lost++;
   if (chain > 0) { popup(p.x, p.y - 30, 'CHAIN LOST', '#ff8f8f'); say('Chain lost.', 3); }
   chain = 0; relHeld = false; streak = 0; streakT = 0;
   clearShell(true); buzzReset();
