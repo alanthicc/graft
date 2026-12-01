@@ -3,27 +3,31 @@
 // itself roars up from the bottom over your head, shrinking as it climbs ahead of you, and settles nose up with
 // its afterburners pointed back at you. It is wider than the screen: a central pod with a canopy, a tall pylon
 // either side, swept wings with engine pods and missile racks, and dome turrets on the wings.
-//  phase 1, the armour: the hull is shut. Seven glowing locks hold the plating (one on the canopy shield), and only
+//  phase 1, the armour: the hull is shut. Six glowing locks hold the plating (one on the canopy shield), and only
 //    released seeds break them (any shot, once they crack after 40 s). The pylon cannons fire bursts of furnace
 //    shells with tracers, the racks launch missiles that climb, stop and turn on you, and the wings' trailing
 //    edges drop combs of seeds.
-//  phase 2, the turrets: the plating blows off on raw gristle, and six dome turrets grown into it wake up, each
+//  phase 2, the turrets: the plating blows off the chest and the wing vents on raw gore, and six dome turrets grown into
+//    the sockets where the locks were wake up, each
 //    firing fans of furnace diamonds. They are parts of their own; the hull still takes nothing.
 //  phase 3, the eye: the canopy bursts and the eye opens. It plays two movements in turn (v46): the chrysanthemum
 //    and the corkscrew, with a beam sweep and a whip between them. Its last push is a ring of shells.
 // Positions are design units (one texel of the sprite) times WS_G, from the ship's centre.
-const WS_G = 0.95, WS_B = ENEMY_S * BOSS_S, WS_K = WS_B * WS_G, WS_Y = 165;
+// Dec 1 (Pat): the hull is Pat's Gemini art (tools/art/fx/gemini_dn.py), 392 x 222 texels; WS_G keeps it as wide on
+// screen as the old drawing, and every anchor below is measured on it.
+const WS_G = 1.04, WS_B = ENEMY_S * BOSS_S, WS_K = WS_B * WS_G, WS_Y = 165;
 const wsP = (x, y) => [x * WS_G, y * WS_G];
 const wsBoth = (L) => L.flatMap(([x, y]) => [wsP(-x, y), wsP(x, y)]);
 const WS = {
-  eye: wsP(0, -78),
-  cannons: wsBoth([[52, 92]]),
-  racks: [[100, -56], [108, -52], [164, -24], [172, -20]],
-  ports: [84, 102, 120, 138, 156, 174].map(x => [x * WS_G, 64 * WS_G]),
-  locks: [...wsBoth([[82, -18], [110, 40], [176, 20]]), wsP(0, -78)],
-  turrets: wsBoth([[94, -6], [118, 30], [170, 24]]),
-  engines: wsBoth([[44, 98], [60, 98], [144, 72]]),
-  slabs: wsBoth([[95, 0], [188, 25]]),
+  eye: wsP(0, -61),
+  cannons: wsBoth([[56, -88]]),                                   // the pylon guns' muzzles
+  racks: [[90, -29], [110, -21], [130, -11], [152, 2]],           // missiles along the wings' leading edges
+  ports: [84, 102, 120, 138, 156, 174].map(x => [x * WS_G, (45 + (x - 84) * 0.16) * WS_G]),   // the trailing edges
+  // the five chest orbs and the canopy orb (last: it carries the tag); the turrets grow in the same sockets
+  locks: [...wsBoth([[30, -20], [28, -2]]), wsP(0, -13), wsP(0, -54)],
+  turrets: [...wsBoth([[32, -20], [29, -2]]), wsP(0, -12), wsP(0, -55)],
+  engines: wsBoth([[26, 56], [55, 54], [88, 48]]),               // the big afterburners
+  slabs: wsBoth([[28, -8], [90, -5], [143, 21]]),                 // where the plating tears off: chest, wing vents
 };
 const WS_LOCK_HP = 26, WS_TUR_HP = 45;
 function wsAt(e, p) { return [e.x + p[0], e.y + p[1]]; }
@@ -70,7 +74,7 @@ function startBoss() {
     phase: 'enter', sub: 'shadow', et: 0, ft: 0, sc: 1, shy: H + 300, stage: 1, childMax: WS.locks.length * WS_LOCK_HP, scars: [],
     canT: 2.4, canS: 1, misT: 3.5, misS: 1, combT: 1.8, combP: 0, ringT: 2, ndlT: 1.2, ndlS: 1, whipT: 1.6, whipS: 1, beamT: 3.2, smokeT: 0,
     // the pod, the pylons and the wing roots take hits and touch you; the outer wings are out of the way
-    boxes: [[0, 40, 26], [0, -20, 22], [0, -80, 20], [-52, 8, 18], [52, 8, 18], [-52, 66, 16], [52, 66, 16], [-92, 18, 20], [92, 18, 20]].map(b => b.map(v => v * WS_G / WS_B)),
+    boxes: [[0, 15, 28], [0, -30, 30], [0, -80, 18], [0, 48, 18], [-56, -40, 12], [56, -40, 12], [-56, 25, 16], [56, 25, 16], [-95, 5, 20], [95, 5, 20]].map(b => b.map(v => v * WS_G / WS_B)),
     update(e, dt) {
       e.t += dt;
       if (e.phase === 'enter') return wsEnter(e, dt);
@@ -108,7 +112,7 @@ function startBoss() {
         e.mvL = (e.mvL ?? 8.5) - dt;
         if (e.mvL <= 0) {
           e.mvI = ((e.mvI || 0) + 1) % 4; e.mvL = e.mvI % 2 ? 2.4 : 8.5;
-          if (e.mvI % 2) { wsBeam(e); e.whipS = -e.whipS; const [x, y] = wsAt(e, wsP(e.whipS * 94, -6)); later(0.6, () => { if (!e.dead && !e.dying) wsWhip(x, y, e.whipS); }); }
+          if (e.mvI % 2) { wsBeam(e); e.whipS = -e.whipS; const [x, y] = wsAt(e, wsP(e.whipS * 90, -5)); later(0.6, () => { if (!e.dead && !e.dying) wsWhip(x, y, e.whipS); }); }
           e.kS = 1.2;
         }
         if (!e.mvI) wsChrysanthemum(e, ex, ey, dt);
@@ -147,7 +151,7 @@ function wsEnter(e, dt) {
     draw: drawWsLock }));
   bossIntro(e, 'STAGE 1 GUARDIAN', 'A warship that the lattice ate', '#ff6b7e');
 }
-// all seven locks broken: the plating blows off and the turrets wake
+// all six locks broken: the plating blows off and the turrets wake
 function wsLockGone(e) {
   if (enemies.some(o => o.parent === e && o.lock && !o.dead)) return;
   e.stage = 2; e.childMax = WS.turrets.length * WS_TUR_HP; e.scars = [];
@@ -157,7 +161,7 @@ function wsLockGone(e) {
   shatter(e);
   showBanner('PHASE 2', 'THE ARMOUR IS OFF', '#ffb347', 2.4);
   WS.turrets.forEach((p, i) => spawn({ type: 'dn_tur', turret: true, part: true, bigPart: true, parent: e, x: e.x + p[0], y: e.y + p[1], hp: WS_TUR_HP, score: 3000,
-    gunA: Math.PI / 2, fireT: 1.4 + i * 0.38, kick: 0, boxes: [[0, 0, 15 / WS_B]],
+    gunA: Math.PI / 2, fireT: 1.4 + i * 0.38, kick: 0, boxes: [[0, 0, 10 / WS_B]],
     update(n, dt) {
       const c = n.parent; n.t += dt; n.kick = Math.max(0, n.kick - dt * 5);
       n.x = c.x + p[0]; n.y = c.y + p[1];
@@ -167,7 +171,7 @@ function wsLockGone(e) {
       if (n.fireT > 0) return;
       const left = enemies.filter(o => o.parent === c && o.turret && !o.dead).length;
       n.fireT = 2.5 * (0.5 + 0.5 * left / WS.turrets.length); n.kick = 1;
-      const x = n.x + Math.cos(n.gunA) * 16, y = n.y + Math.sin(n.gunA) * 16;
+      const x = n.x + Math.cos(n.gunA) * 10, y = n.y + Math.sin(n.gunA) * 10;
       for (const k of [-1, 0, 1]) eshotX(x, y, n.gunA + k * 0.17, 150 - Math.abs(k) * 12, { look: 3 });
     },
     onDeath(n) {
@@ -250,7 +254,7 @@ function drawWsTurret(n) {
   if (!artOk('st_dn_tur')) return true;
   const r = n.gunA + 0.0001, kx = -Math.cos(n.gunA) * n.kick * 1.5, ky = -Math.sin(n.gunA) * n.kick * 1.5;
   scaledAt(n.x, n.y, WS_K, () => { spr('st_dn_tur', n.x + kx / WS_K, n.y + ky / WS_K, 1, r); sprGlow('st_dn_tur_glow', n.x, n.y, 1, r, 0.5 + n.kick * 0.5); });
-  if (n.kick > 0.6) glowDot(n.x + Math.cos(n.gunA) * 18, n.y + Math.sin(n.gunA) * 18, 6, 'rgba(255,170,80,0.7)');
+  if (n.kick > 0.6) glowDot(n.x + Math.cos(n.gunA) * 11, n.y + Math.sin(n.gunA) * 11, 5, 'rgba(255,170,80,0.7)');
   return true;
 }
 // ---------- the debris rain (v46) ----------
@@ -258,14 +262,15 @@ function drawWsTurret(n) {
 // both pylons, and the central pod split behind the eye. The engines go out. Each piece burns and trails smoke,
 // tumbles off and sinks, shrinking and dimming into the sky below you; armour plates and embers rain down across
 // the screen and a few pieces blow apart on the way. It is spectacle only: nothing in it can hurt you.
-// Seams are in the sprite's own pixels (864 x 560); m() mirrors a left piece to the right.
+// Seams are in the sprite's own texels (392 x 222, Gemini's hull); m() mirrors a left piece to the right.
+const WS_TW = 392, WS_TH = 222;
 const WS_SEAMS = (() => {
-  const m = (P) => P.map(([x, y]) => [864 - x, y]);
-  const LO = [[5, 285], [215, 170], [228, 250], [205, 330], [222, 420], [226, 436], [5, 436]];
-  const LI = [[215, 170], [300, 138], [300, 470], [226, 470], [226, 436], [222, 420], [205, 330], [228, 250]];
-  const LP = [[300, 10], [372, 10], [372, 300], [358, 330], [372, 380], [372, 470], [300, 470]];
-  const CF = [[372, 0], [492, 0], [492, 250], [470, 268], [432, 240], [400, 264], [372, 250]];
-  const CR = [[372, 250], [400, 264], [432, 240], [470, 268], [492, 250], [492, 520], [372, 520]];
+  const m = (P) => P.map(([x, y]) => [WS_TW - x, y]);
+  const LO = [[2, 118], [96, 68], [100, 100], [92, 130], [100, 160], [100, 200], [2, 200]];
+  const LI = [[96, 68], [132, 50], [132, 205], [100, 205], [100, 200], [100, 160], [92, 130], [100, 100]];
+  const LP = [[132, 2], [154, 2], [154, 100], [150, 120], [154, 150], [154, 210], [132, 210]];
+  const CF = [[154, 0], [238, 0], [238, 85], [222, 95], [196, 82], [170, 95], [154, 85]];
+  const CR = [[154, 85], [170, 95], [196, 82], [222, 95], [238, 85], [238, 222], [154, 222]];
   // polygon, launch velocity (x, y), spin
   return [[LO, -54, -34, -0.95], [m(LO), 54, -30, 0.9], [LI, -44, -22, -0.5], [m(LI), 46, -26, 0.55],
     [LP, -20, -8, -0.28], [m(LP), 22, -10, 0.3], [CF, 4, -18, 0.16], [CR, -3, 10, -0.1]];
@@ -274,7 +279,7 @@ let wrecks = [], wreckRain = 0, wreckAt = [180, 165];
 function wsWreck(e) {
   if (!artOk('st_dn_eye')) return;
   const s = SPR.st_dn_eye, w = s.w * WS_K, h = s.h * WS_K;
-  const toL = ([px, py]) => [(px / 864 - 0.5) * w, (py / 560 - 0.5) * h];
+  const toL = ([px, py]) => [(px / WS_TW - 0.5) * w, (py / WS_TH - 0.5) * h];
   wrecks = WS_SEAMS.map(([P, vx, vy, vr]) => {
     const L = P.map(toL), cx = L.reduce((a, p) => a + p[0], 0) / L.length, cy = L.reduce((a, p) => a + p[1], 0) / L.length;
     return { L, cx, cy, x: e.x + cx, y: e.y + cy, vx, vy, vr, rot: 0, sc: 1, age: 0, fireT: 0, blastAt: rand(0.7, 2.4), blasted: false };

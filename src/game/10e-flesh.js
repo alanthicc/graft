@@ -100,7 +100,7 @@ const FLESH = {
     const [ex, ey] = [WS.eye[0], WS.eye[1]];
     if (st === 2) {
       for (const sx of [-1, 1]) {
-        const x = sx * 95 * WS_G, y = 4;
+        const x = sx * 90 * WS_G, y = -5 * WS_G;   // the wing vents' gore
         fleshBleed(e, fAt(e, x, y + 6), 1.0, 5);
         for (const [dx, dy] of [[-8, -6], [6, 2], [0, 10]]) fleshStrand(e, fAt(e, x + dx, y + dy), fAt(e, x + dx * 1.3, y + dy + 2), { snapT: 0 });
       }
