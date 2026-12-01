@@ -50,27 +50,32 @@ function updateAtk(dt) {
   if (atkDone && (atkDone.t += dt) > 1.8) atkDone = null;
   if (atk) { atk.t += dt; atk.shown = Math.min(1, atk.shown + dt * 3); if (atk.hit) atk.out += dt; }
 }
-// the plate under the health bar: the attack's name on the left, the bonus on the right
+// Dec 1 (Pat): no plate. A thin gold line under the health bar drains as the bonus wears down, and the attack's
+// name sits under it on the left with the bonus on the right. A clean break flashes the line and puts NO HIT and
+// the payout on that row; a lost ship strikes the name through and the line goes out.
+const ATK_X = 28, ATK_W = W - 56, ATK_LY = 84, ATK_TY = 93;
+function atkText(s, x, y, size, col, al, f, w) { txt(s, x + 0.6, y + 0.6, size, '#05080c', al, f, w); txt(s, x, y, size, col, al, f, w); }
 function drawAtk() {
-  if (atkDone && state === 'play') {
-    const d = atkDone, y = 104, x0 = 24, w = W - 48, a = clamp(Math.min(d.t * 8, (1.8 - d.t) * 4), 0, 1);
+  if (state !== 'play') return;
+  if (atkDone) {
+    const d = atkDone, a = clamp(Math.min(d.t * 8, (1.8 - d.t) * 4), 0, 1), hot = d.t < 0.3;
     ctx.save(); ctx.globalAlpha = a;
-    plate(x0, y - 8, w, 13, { c: 3, rivets: false });
-    if (d.t < 0.25) { ctx.globalAlpha = a * (1 - d.t / 0.25) * 0.6; ctx.fillStyle = '#ffd76a'; ctx.fillRect(x0, y - 8, w, 13); ctx.globalAlpha = a; }
-    txt('NO HIT  ' + d.name, x0 + 6, y + 1, 9, '#fff6d8', 'left');
-    txt('+' + Math.round(d.bonus * MODE.scoreK), x0 + w - 6, y + 1, 9, '#ffd76a', 'right');
+    ctx.fillStyle = hot ? '#fff6d8' : '#ffd76a'; ctx.fillRect(ATK_X, ATK_LY - (hot ? 0.5 : 0), ATK_W, hot ? 2 : 1);
+    atkText('NO HIT  ' + d.name, ATK_X, ATK_TY, 8, hot && Math.floor(d.t * 20) % 2 ? '#fff6d8' : '#ffd76a', 'left');
+    atkText('+' + Math.round(d.bonus * MODE.scoreK), ATK_X + ATK_W, ATK_TY, 9, '#ffd76a', 'right');
     ctx.restore(); return;
   }
   const a = atk;
-  if (!a || state !== 'play' || !bossRef || bossRef.dead) return;
-  const k = a.shown, y = 104, x0 = 24, w = W - 48;
-  ctx.save(); ctx.globalAlpha = k;
-  plate(x0, y - 8, w, 13, { c: 3, rivets: false });
+  if (!a || !bossRef || bossRef.dead) return;
+  ctx.save(); ctx.globalAlpha = a.shown;
   const flick = a.t < 0.6 && Math.floor(a.t * 20) % 2;
-  txt(a.name, x0 + 6, y + 1, 9, a.hit ? UI.mute : flick ? '#fff6d8' : '#ffd76a', 'left');
-  if (a.hit) txt(a.out < 1.2 && Math.floor(a.out * 8) % 2 ? '' : 'BONUS LOST', x0 + w - 6, y + 1, 8, '#ff8f9a', 'right', FM, 500);
-  else txt('BONUS ' + Math.round(atkBonus(a) * MODE.scoreK), x0 + w - 6, y + 1, 8, UI.txt, 'right', FM, 500);
-  if (a.hit) { ctx.fillStyle = '#ff8f9a'; ctx.globalAlpha = k * 0.7; ctx.fillRect(x0 + 5, y - 2, Math.min(w * 0.55, pixTextWidth(a.name, 9) + 2), 1); }
+  ctx.fillStyle = UI.well; ctx.globalAlpha = a.shown * 0.7; ctx.fillRect(ATK_X, ATK_LY, ATK_W, 1); ctx.globalAlpha = a.shown;
+  if (!a.hit) { ctx.fillStyle = '#ffd76a'; ctx.fillRect(ATK_X, ATK_LY, ATK_W * atkBonus(a) / a.full, 1); }
+  atkText(a.name, ATK_X, ATK_TY, 8, a.hit ? UI.mute : flick ? '#fff6d8' : '#ffd76a', 'left');
+  if (a.hit) {
+    ctx.fillStyle = '#ff8f9a'; ctx.globalAlpha = a.shown * 0.8; ctx.fillRect(ATK_X - 1, ATK_TY - 3, pixTextWidth(a.name, 8) + 2, 0.75); ctx.globalAlpha = a.shown;
+    if (!(a.out < 1.2 && Math.floor(a.out * 8) % 2)) atkText('BONUS LOST', ATK_X + ATK_W, ATK_TY, 8, '#ff8f9a', 'right', FM, 500);
+  } else atkText(String(Math.round(atkBonus(a) * MODE.scoreK)), ATK_X + ATK_W, ATK_TY, 8, '#ffe9a8', 'right', FM, 500);
   ctx.restore();
 }
 // for the results screen: [clean, of, points]
