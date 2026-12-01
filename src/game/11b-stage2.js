@@ -486,7 +486,7 @@ function startMatriarch() {
               spark(P.sx, P.sy, 14, '#ff5a6e', 120); mm['legGone' + c.side] = true;
               // the leg drops away, turning as it falls
               MAT_SAC.fall.push({ key: 'st_m3_leg_f' + (c.side > 0 ? 'R' : 'L'), x: P.sx, y: P.sy, rot: m3LegRot(mm, 0, c.side), vx: c.side * 40, vy: -30, vr: c.side * 1.6, t: 0 });
-              if (!enemies.some(o => o.parent === mm && !o.dead && o !== c)) {
+              if (!enemies.some(o => o.parent === mm && o.type === 'claw' && !o.dead && o !== c)) {
                 mm.invuln = false; mm.stage = 2; mm.childMax = 0; mm.hp = mm.maxhp = 230; mm.shotT = 1; mm.t2 = 1.8; mm.t3 = 3;
                 cancelBullets(); showBanner('MAW OPEN', 'STRIKE THE OPEN MAW', '#ff6b7e', 2.2);
               } else showToast('FORELEG DOWN: ONE LEFT', '#ffb347');

@@ -59,7 +59,7 @@ function drawHUD() {
   if (heat >= 0.05) txt('HEAT x' + heatScore().toFixed(2), W - 10, 51, 8, ['#ffcf7a', '#ffcf7a', '#ff9a4a', '#ff5d6c', '#ff5d6c'][heatStep], 'right', FM, 500);
   if (bossRef && !bossRef.dead && bossRef.phase !== 'enter') {
     let hp = Math.max(0, bossRef.hp), max = bossRef.maxhp + (bossRef.childMax || 0);
-    for (const e of enemies) if (e.parent === bossRef && !e.dead) hp += Math.max(0, e.hp);
+    for (const e of enemies) if (e.parent === bossRef && !e.dead && !e.steal) hp += Math.max(0, e.hp);   // v53: grabbers and stolen plates aren't part of its health
     txt(bossRef.name, W / 2, 72, 9, '#ff9aa8', 'center');
     if (bossRef.stage) { const nd = bossRef.stages || 3; for (let i = 0; i < nd; i++) diamond(W / 2 - (nd - 1) * 3 + i * 6, 78, 2, i < bossRef.stage ? UI.red : UI.lo); }
     plate(24, 83, W - 48, 9, { c: 3, rivets: false });

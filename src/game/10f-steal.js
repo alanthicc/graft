@@ -39,13 +39,19 @@ function stealPick(x, y) {
   }
   return null;
 }
+// v53: a plate still held when its holder goes (the boss dies or flees and takes its parts with it, without the
+// part's own death running) is not lost: it falls free and flies back to you
+function stealSweep() {
+  for (const o of enemies) if (o.steal && (o.dead || o.gone) && o.plate) { const pl = o.plate; o.plate = null; stealFree(o.x, o.y, pl); }
+}
 function updateSteal(dt) {
+  stealSweep();
   const B = bossRef;
   if (!stealOn || !B || B.dead || B.phase === 'enter' || cine || !STEAL[B.type] || state !== 'play' || victory) return;
   B.stolenN = stealPlates(B);
   if (!player.alive || player.enter > 0) return;
   stealT -= dt;
-  if (stealT > 0 || graftCount() < STEAL_MIN_GRAFTS || B.stolenN >= STEAL_MAX || stealLive(B) > B.stolenN) return;
+  if (stealT > 0 || graftCount() < STEAL_MIN_GRAFTS || B.stolenN >= STEAL_MAX || stealLive(B) > 0) return;   // v53: one grabber at a time, so it never holds more than three
   stealT = 9 + Math.random() * 4;
   stealLaunch(B);
 }
@@ -59,7 +65,7 @@ function stealLaunch(B) {
 function stealGrab(n, dt) {
   const B = n.parent, C = STEAL[B.type] || STEAL.warship, [ax, ay] = stealAnchor(B);
   n.st_t += dt; n.t = (n.t || 0) + dt;
-  if (B.dead || B.gone) { n.gone = true; if (n.plate) stealFree(n.x, n.y, n.plate); return; }
+  if (B.dead || B.gone) { n.gone = true; if (n.plate) stealFree(n.x, n.y, n.plate); n.plate = null; return; }
   if (n.st === 'warn') {
     // the warning line follows you, then locks
     if (n.st_t < 0.55) { n.tx = player.x; n.ty = player.y; }
@@ -95,6 +101,7 @@ function stealGrab(n, dt) {
   if (L < sp * dt + 2) {
     n.gone = true;
     if (n.plate) stealHome(B, n.plate);
+    n.plate = null;
     return;
   }
   n.x += vx / L * sp * dt; n.y += vy / L * sp * dt;
@@ -102,7 +109,7 @@ function stealGrab(n, dt) {
 }
 function stealGrabDie(n) {
   spark(n.x, n.y, 6, n.col, 120);
-  if (n.plate) { stealFree(n.x, n.y, n.plate); popup(n.x, n.y - 10, 'CUT LOOSE', '#b8ffcf'); }
+  if (n.plate) { stealFree(n.x, n.y, n.plate); n.plate = null; popup(n.x, n.y - 10, 'CUT LOOSE', '#b8ffcf'); }
 }
 // a plate the boss got home: it grafts onto the boss, blunting your shots and spitting thorns
 function stealHome(B, pl, quiet) {
@@ -117,7 +124,7 @@ function stealHome(B, pl, quiet) {
       n.fireT -= dt;
       if (n.fireT <= 0 && player.alive) { n.fireT = 2.4 + Math.random(); const a = Math.atan2(player.y - n.y, player.x - n.x); eshot(n.x, n.y + 4, a, 130, true); }
     },
-    onDeath(n) { stealFree(n.x, n.y, n.plate); popup(n.x, n.y - 12, 'RECLAIMED', '#b8ffcf'); },
+    onDeath(n) { if (n.plate) stealFree(n.x, n.y, n.plate); n.plate = null; popup(n.x, n.y - 12, 'RECLAIMED', '#b8ffcf'); },
     draw: drawStolen });
   spark(B.x + ox, B.y + oy, 8, pl.rival ? '#ff5ab4' : '#ff5a6e', 110); tone(140, 0.3, 'sawtooth', 0.06, 70);
   if (!quiet) showToast('IT GRAFTED YOUR PLATE', '#ff8f8f');
