@@ -13,7 +13,7 @@ function update(dt) {
   scrollV += (vT - scrollV) * Math.min(1, dt * 1.6);
   scroll += scrollV * dt;
   // the sky turns from dawn to the hive's red light as the boss closes in, and back once it is beaten
-  const moodT = state === 'play' || state === 'paused' ? (stageN === 1 ? clamp((stageT - 8) / 89, 0, 1) : bossRef ? 1 : clamp((stageT - 56) / 38, 0, 1)) : 0;   // v45 (Pat): Stage 1 reddens steadily over the level, no jump at the Halberd Fleet
+  const moodT = state === 'play' || state === 'paused' ? (stageN === 1 ? clamp((stageT - 8) / 89, 0, 1) : bossRef ? 1 : clamp((stageT - (TIMELINE[TIMELINE.length - 1][0] - 41)) / 38, 0, 1)) : 0;   // v45 (Pat): Stage 1 reddens steadily over the level, no jump at the Halberd Fleet; v46: other stages redden over the last 38 s before their boss
   skyMood += (moodT - skyMood) * Math.min(1, dt * 0.5);
   if (state === 'play') updateLaunch(dt); else if (state !== 'paused') launch = null;
   if (banner) { banner.t += dt; if (banner.t > banner.dur) banner = null; }
