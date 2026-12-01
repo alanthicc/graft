@@ -9,7 +9,8 @@ function vein(x0, y0, x1, y1, w, ph) {
 }
 function heartGlow(x, y, r, a) { glowDot(x, y, r, 'rgba(255,90,110,' + clamp(a, 0, 1).toFixed(2) + ')'); }
 
-const BLOOM_FR = 15, HUSK_FR = 8;   // drawn frames, must match tools/art/steel/v19.py
+// Dec 1: the Gemini bloom's spin frames cover a whole turn (its tendril breaks the five-way symmetry); must match export.py
+const BLOOM_FR = 75, BLOOM_ARC = TAU, HUSK_FR = 8;
 function steelDrone(e) {
   if (!artOk('st_drone')) return false;
   // v34: drawn upright and pixel-snapped, so its edges stay steady; it bobs a pixel instead of tilting
@@ -35,18 +36,20 @@ function steelNeedler(e) {
   const warn = e.phase === 1 && e.t < 0.35, by = e.y + Math.sin(e.t * 4) * 0.4;
   // blades fold back as it dives, spread while it hovers
   const fold = e.phase === 1 ? 0.35 : 0.08 * Math.sin(e.t * 5);
-  spr('st_needler_wL', e.x - 2.4, by + 0.5, 1, fold + 0.0001); spr('st_needler_wR', e.x + 2.4, by + 0.5, 1, -fold - 0.0001);
-  sprGlow('st_needler_wL_glow', e.x - 2.4, by + 0.5, 1, fold + 0.0001, 0.6); sprGlow('st_needler_wR_glow', e.x + 2.4, by + 0.5, 1, -fold - 0.0001, 0.6);
+  // each wing turns about its hinge, which the art pipeline stores as the sprite's px/py
+  const hL = ART_DIM.st_needler_wL, hR = ART_DIM.st_needler_wR;
+  spr('st_needler_wL', e.x + hL.px, by + hL.py, 1, fold + 0.0001); spr('st_needler_wR', e.x + hR.px, by + hR.py, 1, -fold - 0.0001);
+  sprGlow('st_needler_wL_glow', e.x + hL.px, by + hL.py, 1, fold + 0.0001, 0.6); sprGlow('st_needler_wR_glow', e.x + hR.px, by + hR.py, 1, -fold - 0.0001, 0.6);
   spr('st_needler', e.x, by, 1);
   sprGlow('st_needler_glow', e.x, by, 1, 0, 0.55 + 0.35 * Math.sin(e.t * 6) + (warn ? 0.8 : 0));
-  if (warn && Math.floor(t * 20) % 2) glowDot(e.x, by + 23, 9, 'rgba(255,80,90,0.9)');
+  if (warn && Math.floor(t * 20) % 2) glowDot(e.x, by + 25, 9, 'rgba(255,80,90,0.9)');
   return true;
 }
 function steelBloom(e) {
   if (!artOk('st_bloom')) return false;
-  // v34: the spin plays drawn frames (one per BLOOM_FR step of its 72-degree symmetry) instead of rotating a bitmap
+  // v34: the spin plays drawn frames (BLOOM_FR steps of BLOOM_ARC) instead of rotating a bitmap
   const sp = e.sp ?? e.t * 2.2, w = e.wind || 0, sc = 1 + w * w * 0.28;
-  const fr = Math.floor(sp / (TAU / 5) * BLOOM_FR) % BLOOM_FR, rot = fr * TAU / 5 / BLOOM_FR, key = 'st_bloom_r' + fr;
+  const fr = Math.floor(sp / BLOOM_ARC * BLOOM_FR) % BLOOM_FR, rot = fr * BLOOM_ARC / BLOOM_FR, key = 'st_bloom_r' + fr;
   if (artOk(key)) spr(key, e.x, e.y, sc, 0); else spr('st_bloom', e.x, e.y, sc, sp);
   sprGlow('st_bloom_glow', e.x, e.y, sc, rot || 0.0001, 0.6 + 0.3 * Math.sin(t * 8 + e.x) + w * 0.6);
   glowDot(e.x, e.y, 6 + w * w * 10, 'rgba(255,' + Math.round(170 - w * 60) + ',' + Math.round(60 + w * 120) + ',' + (0.3 + 0.2 * Math.sin(t * (8 + w * 22) + e.x) + w * 0.35).toFixed(2) + ')');   // v43: an amber gem; v47 it flushes pink and pulses fast as it winds up

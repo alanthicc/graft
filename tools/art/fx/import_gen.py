@@ -6,14 +6,17 @@ import numpy as np
 from PIL import Image
 from possessed import Canvas, OL, DARK, STEEL, FLESH, CORE, AMBER, outline, grow, shrink, shift, lump
 from layered import CYAN
-from fleet import PLUME
+from fleet import PLUME, GEM
 
 PAL = [OL, DARK] + STEEL + FLESH + CORE + PLUME[:4] + [AMBER, CYAN]
+NBASE = len(PAL)
+PAL = PAL + GEM                  # the amber gem ramp (cores like the needler's and bloom's), used only when asked for
+GE_I = list(range(NBASE, len(PAL)))
 PAL_RGB = np.array([p[:3] for p in PAL], np.float32)
 W8 = np.array([0.30, 0.59, 0.11], np.float32) ** 0.5
 
-def snap(rgb):
-    d = (((rgb[..., None, :] - PAL_RGB) * W8) ** 2).sum(-1)
+def snap(rgb, n=NBASE):
+    d = (((rgb[..., None, :] - PAL_RGB[:n]) * W8) ** 2).sum(-1)
     return d.argmin(-1)
 
 def grid(src, lo=8, hi=24):
@@ -39,7 +42,7 @@ FL_I = np.arange(2 + len(STEEL), 2 + len(STEEL) + len(FLESH))
 def snap_in(rgb, allowed):
     d = (((PAL_RGB[allowed] - rgb) * W8) ** 2).sum(-1); return d.argmin()
 
-def from_native(path, pad=1, mid=0.5, flesh_k=0.4, steel_k=0.92, relit=True, body_k=0.6, vein_k=0.3, flesh_lift=1.12):
+def from_native(path, pad=1, mid=0.5, flesh_k=0.4, steel_k=0.92, relit=True, body_k=0.6, vein_k=0.3, flesh_lift=1.12, gem=False):
     """sample one texel per generator pixel: the cleanest import, when its grid is even"""
     src = np.asarray(Image.open(path).convert('RGB')).astype(np.float32)
     r, g, b = src[..., 0], src[..., 1], src[..., 2]
@@ -51,7 +54,7 @@ def from_native(path, pad=1, mid=0.5, flesh_k=0.4, steel_k=0.92, relit=True, bod
     tw, th = i1 - i0, j1 - j0
     w, h = tw + 2 * pad, th + 2 * pad
     w += w % 2; h += h % 2
-    idx = snap(src * steel_k); cv = Canvas(w, h); m0 = (1 - mid) / 2
+    idx = snap(src * steel_k, len(PAL) if gem else NBASE); cv = Canvas(w, h); m0 = (1 - mid) / 2
     fmask = np.zeros((h, w), bool); alt = np.zeros((h, w), int); ffrac = np.zeros((h, w), np.float32); fmean = np.zeros((h, w, 3), np.float32); fhi = np.zeros((h, w), np.float32)
     for j in range(th):
         for i in range(tw):
@@ -67,8 +70,8 @@ def from_native(path, pad=1, mid=0.5, flesh_k=0.4, steel_k=0.92, relit=True, bod
             A, C = max(A, 0), max(C, 0)
             cell_i = idx[A:B, C:D]; cell_bg = bg[A:B, C:D]
             fl = np.isin(cell_i, FL_I) & ~cell_bg
-            cs = src[A:B, C:D]; red = (cs[..., 0] > cs[..., 1] + 45) & (cs[..., 0] > cs[..., 2] + 25) & (cs[..., 1] < cs[..., 0] * 0.6) & ~cell_bg
-            is_core = v in CO_I
+            cs = src[A:B, C:D]; red = (cs[..., 0] > cs[..., 1] + 45) & (cs[..., 0] > cs[..., 2] + 25) & (cs[..., 1] < cs[..., 0] * 0.6) & ((cs[..., 2] > cs[..., 1] * 0.5 - 10) if gem else True) & ~cell_bg
+            is_core = v in CO_I or v in GE_I
             ffrac[pad + j, pad + i] = 0 if is_core else red.mean()
             if red.any():
                 fmean[pad + j, pad + i] = cs[red].mean(0)
@@ -84,7 +87,7 @@ def from_native(path, pad=1, mid=0.5, flesh_k=0.4, steel_k=0.92, relit=True, bod
         # the generator paints flesh off the grid, so redraw it with the game's own flesh: give every flesh texel back
         # to the metal under it, then light the main growth as one wet mass and lay the thinner runs as veins
         for y, x in zip(*np.where(fmask | (ffrac >= vein_k))):
-            if alt[y, x] not in CO_I: cv.px[y, x] = PAL[alt[y, x]]
+            if alt[y, x] not in CO_I and alt[y, x] not in GE_I: cv.px[y, x] = PAL[alt[y, x]]
         sm = ffrac.copy(); sm = (sm * 4 + sum(np.roll(sm, s, a) for s in (1, -1) for a in (0, 1))) / 8
         body = sm >= body_k
         body = shrink(grow(body)) & cv.solid            # close the small holes so it lights as one mass
@@ -149,3 +152,58 @@ if __name__ == '__main__':
     import sys
     cv, p = from_native(sys.argv[1]); print('pitch', p, 'size', cv.w, cv.h)
     Image.fromarray(cv.px, 'RGBA').resize((cv.w * 8, cv.h * 8), Image.NEAREST).save(sys.argv[2])
+
+# ---------------- Dec 1 (Pat): Gemini needler and bloom ----------------
+def _cv(px):
+    cv = Canvas(px.shape[1], px.shape[0]); cv.px[:] = px; cv.solid[:] = px[..., 3] > 0; return cv
+
+def _reoutline(cv):
+    ol = np.all(cv.px[..., :3] == OL[:3], -1) & cv.solid
+    strip = ol & grow(~cv.solid)
+    cv.px[strip] = 0; cv.solid &= ~strip
+    outline(cv); return cv
+
+NEEDLER_SPLIT = 24      # wing texels are x <= this on the left (mirrored on the right); the hinge knuckles stay on the body
+NEEDLER_HINGE = (25.5, 20.5)
+def needler_parts(path):
+    """the Gemini needler cut at its wing hinges: body, left wing, right wing, all on the same canvas, plus each
+    hinge's offset from the canvas centre in texels (the game turns each wing about its hinge)"""
+    if path in _NEEDLER: return _NEEDLER[path]
+    cv, _ = from_native(path, gem=True)
+    px = cv.px.copy(); h, w = px.shape[:2]; x = np.arange(w)[None, :].repeat(h, 0)
+    a = px[..., 3] > 0; ys, xs = np.where(a); cx = (xs.min() + xs.max()) / 2
+    right = int(round(2 * cx - NEEDLER_SPLIT))
+    out = {}
+    for k, m in (('wL', x <= NEEDLER_SPLIT), ('wR', x >= right), ('body', (x > NEEDLER_SPLIT) & (x < right))):
+        p = px.copy(); p[~m] = 0; out[k] = _reoutline(_cv(p)).px
+    hy = NEEDLER_HINGE[1] - h / 2
+    hinge = {'wL': (NEEDLER_HINGE[0] - w / 2, hy), 'wR': (2 * cx - NEEDLER_HINGE[0] - w / 2, hy)}
+    _NEEDLER[path] = (out, hinge); return _NEEDLER[path]
+_NEEDLER = {}
+
+def rotsprite(px, deg, k=8):
+    """turn pixel art without smearing it: blow it up, turn it nearest-neighbour, and take each cell's most common
+    colour back down (transparent wins only if it holds most of the cell)"""
+    h, w = px.shape[:2]
+    big = Image.fromarray(px, 'RGBA').resize((w * k, h * k), Image.NEAREST).rotate(-deg, Image.NEAREST, center=(w * k / 2, h * k / 2))
+    b = np.asarray(big).reshape(h, k, w, k, 4).transpose(0, 2, 1, 3, 4).reshape(h, w, k * k, 4)
+    out = np.zeros_like(px)
+    key = (b[..., 0].astype(np.int64) << 24) | (b[..., 1].astype(np.int64) << 16) | (b[..., 2].astype(np.int64) << 8) | b[..., 3]
+    for y in range(h):
+        for x in range(w):
+            vals, cnt = np.unique(key[y, x], return_counts=True)
+            op = vals & 255 > 0
+            if cnt[op].sum() * 2 < k * k: continue
+            v = vals[op][cnt[op].argmax()]
+            out[y, x] = [(v >> 24) & 255, (v >> 16) & 255, (v >> 8) & 255, 255]
+    return _reoutline(_cv(out)).px
+
+_BLOOM = {}
+def bloom_frame(path, deg):
+    if path not in _BLOOM:
+        cv, _ = from_native(path, gem=True)
+        p = cv.px; s = max(p.shape[:2]) + 6; s += s % 2
+        q = np.zeros((s, s, 4), np.uint8); oy, ox = (s - p.shape[0]) // 2, (s - p.shape[1]) // 2
+        q[oy:oy + p.shape[0], ox:ox + p.shape[1]] = p      # room to turn without clipping a blade
+        _BLOOM[path] = q
+    return _BLOOM[path] if deg == 0 else rotsprite(_BLOOM[path], deg)

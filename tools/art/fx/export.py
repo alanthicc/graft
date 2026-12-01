@@ -55,11 +55,17 @@ def jobs():
     # Dec 1 (Pat): the drone redrawn in Gemini from Pat's brief, brought onto the texel grid; drawn smaller so it
     # keeps the old drone's size on screen (its canvas is 78 texels tall against the old 66)
     yield 'st_drone', lambda: IG.from_native(os.path.join(ROOT, 'art', 'gen', 'drone_gemini_v1.png'))[0], E * 78 / 66, {}
-    yield 'st_needler', lambda: RG.needler(part='body'), E, {}
-    yield 'st_needler_wL', lambda: RG.needler(part='wL'), E, {'px': -2.4, 'py': 0.5}
-    yield 'st_needler_wR', lambda: RG.needler(part='wR'), E, {'px': 2.4, 'py': 0.5}
-    yield 'st_bloom', RG.bloom, E, {}
-    for i in range(15): yield f'st_bloom_r{i}', (lambda i=i: RG.bloom(spin=i * 2 * math.pi / 5 / 15)), E, {'glow': False}
+    # Dec 1 (Pat): the needler and bloom redrawn in Gemini. The needler is cut at its wing hinges so the game can
+    # still fold the wings (each wing's px/py is its hinge, in game units); drawn at about the old size on screen
+    _np = os.path.join(ROOT, 'art', 'gen', 'needler_gemini_v1.png'); NS = E * 69 / 68
+    yield 'st_needler', lambda: IG.needler_parts(_np)[0]['body'], NS, {}
+    for _w in ('wL', 'wR'):
+        _h = IG.needler_parts(_np)[1][_w]
+        yield f'st_needler_{_w}', (lambda w=_w: IG.needler_parts(_np)[0][w]), NS, {'px': _h[0] * 2 / NS, 'py': _h[1] * 2 / NS}
+    # the Gemini bloom isn't five-way symmetric (its tendril), so its spin frames cover the whole turn
+    _bp = os.path.join(ROOT, 'art', 'gen', 'bloom_gemini_v1.png'); BS = E * 42 / 43
+    yield 'st_bloom', lambda: IG.bloom_frame(_bp, 0), BS, {}
+    for i in range(75): yield f'st_bloom_r{i}', (lambda i=i: IG.bloom_frame(_bp, i * 360 / 75)), BS, {'glow': False}
     # v43 (Pat): ground enemies sit below you like the tanks: dimmed here, drawn at GROUND_K in the game
     yield 'st_husk', lambda: TK.dim(LY.husk()), E, {}
     for i in range(8): yield f'st_husk_f{i}', (lambda i=i: TK.dim(LY.husk(ring=i * math.pi / 3 / 8))), E, {'glow': False}

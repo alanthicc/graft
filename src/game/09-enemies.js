@@ -80,7 +80,7 @@ function bloomHoop(e) { hoop(e.x, e.y, 16, 68, 10, thornsOn()); bloomBurst(e); i
 // v47: the burst that carries the bloom into its ring: its petals fling open and fade as the seeds leave, over a
 // white-pink flash and a shock ring, so the eye follows the bloom into the hoop instead of seeing it vanish
 function bloomBurst(e) {
-  const fr = Math.floor((e.sp ?? e.t * 2.2) / (TAU / 5) * BLOOM_FR) % BLOOM_FR;
+  const fr = Math.floor((e.sp ?? e.t * 2.2) / BLOOM_ARC * BLOOM_FR) % BLOOM_FR;
   parts.push({ kind: 'bpop', key: 'st_bloom_r' + fr, x: e.x, y: e.y, vx: 0, vy: 34, life: 0.32, max: 0.32, size: 1 });
   spark(e.x, e.y, 10, '#ff9cc8', 110); spark(e.x, e.y, 4, '#ffd27a', 70);
   wave(e.x, e.y, 0.45, 0.35);
