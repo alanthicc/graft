@@ -27,7 +27,8 @@ function drawLancer(e) {
   const c = e.charge || 0;
   if (!artOk('st_loom_core')) { fallbackBlob(e.x, e.y, 9, '#c04aa0'); return; }
   scaledAt(e.x, e.y, ENEMY_S * 0.85, () => sg('st_loom_core', e.x, e.y, 1, e.t * 0.8 + 0.0001, 0.5 + c));
-  glowDot(e.x, e.y + 8, 6 + 6 * c, 'rgba(255,90,210,' + (0.35 + 0.5 * c).toFixed(2) + ')');
+  if (e.sealed) glowDot(e.x, e.y, 15 + Math.sin(e.t * 6) * 2, 'rgba(255,170,60,0.32)');
+  glowDot(e.x, e.y + 8, 6 + 6 * c, (e.sap ? 'rgba(255,180,70,' : 'rgba(255,90,210,') + (0.35 + 0.5 * c).toFixed(2) + ')');
 }
 // v36 (Pat): the spinning threads look exactly as wide as the grid's beams (a laser of width LOOM_BEAM_W)
 function drawLoomRay(x0, y0, x1, y1, hot) {

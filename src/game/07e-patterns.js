@@ -137,7 +137,7 @@ function hatch(spd, step, off) {
 function laserSpokes(src, n, o) {
   o = o || {};
   const a0 = o.a ?? gapOn(src.x + (o.ox || 0), src.y + (o.oy || 0), n), av = o.av ?? 0.5;
-  for (let i = 0; i < n; i++) laser(src, { ox: o.ox, oy: o.oy, a: a0 + i * TAU / n, av, warn: o.warn ?? 1.1, burn: o.burn ?? 2.2, w: o.w || 3, col: o.col, quiet: i > 0, shed: o.shed, sow: o.sow, step: o.step });
+  for (let i = 0; i < n; i++) laser(src, { ox: o.ox, oy: o.oy, a: a0 + i * TAU / n, av, warn: o.warn ?? 1.1, burn: o.burn ?? 2.2, w: o.w || 3, col: o.col, quiet: i > 0, shed: o.shed, sow: o.sow, step: o.step, sap: o.sap });
   return { a0, av };
 }
 // bars: straight beams falling from the top edge with one gap you have to be in. A second set of bars can

@@ -33,9 +33,9 @@ function drawBeam(x0, y0, x1, y1, hot, col, core, wd) {
 // src is the thing that fires it (it moves with its source, and dies with it) or a fixed {x, y}.
 function laser(src, o) {
   o = o || {};
-  const warn = o.warn ?? 0.9, burn = o.burn ?? 0.7, w = o.w || 3, len = o.len || 760, col = o.col || '#ff5ad2';
+  const warn = o.warn ?? 0.9, burn = o.burn ?? 0.7, w = o.w || (o.sap ? 2 : 3), len = o.len || 760, col = o.col || (o.sap ? SAP_COL : '#ff5ad2');
   if (!o.quiet) sfx.laserCharge(warn);
-  const h = { t: 0, src, ox: o.ox || 0, oy: o.oy || 0, a: o.a ?? aim(src.x + (o.ox || 0), src.y + (o.oy || 0)), av: o.av || 0, track: o.track ?? (o.a === undefined), warn, burn, w, len, col, laser: true,
+  const h = { t: 0, src, ox: o.ox || 0, oy: o.oy || 0, a: o.a ?? aim(src.x + (o.ox || 0), src.y + (o.oy || 0)), av: o.av || 0, track: o.track ?? (o.a === undefined), warn, burn, w, len, col, laser: true, sap: !!o.sap,
     pos() { return [this.src.x + this.ox, this.src.y + this.oy]; },
     end() { const [x, y] = this.pos(); return [x + Math.cos(this.a) * this.len, y + Math.sin(this.a) * this.len]; },
     update(h, dt) {
@@ -47,7 +47,7 @@ function laser(src, o) {
       if (h.fade) { h.fade += dt; if (h.fade > 0.3) h.dead = true; return; }
       if (o.stopA !== undefined) { const d = h.a - o.stopA; if (Math.abs(Math.atan2(Math.sin(d), Math.cos(d))) <= (o.gap ?? 0.18)) { h.fade = 1e-4; return; } }
       if (o.shed || o.sow) laserSeed(h, o, x, y, dt);
-      if (h.t < h.warn + h.burn) { h.a += h.av * dt; const [x1, y1] = h.end(); if (beamHits(x, y, x1, y1, h.w)) playerHit(); }
+      if (h.t < h.warn + h.burn) { h.a += h.av * dt; const [x1, y1] = h.end(); if (beamHits(x, y, x1, y1, h.w)) playerHit(); else if (h.sap) sapSkim(h, x, y, x1, y1, dt); }
       else h.dead = true;
     },
     draw(h) {
@@ -56,13 +56,14 @@ function laser(src, o) {
       ctx.globalCompositeOperation = 'lighter';
       if (h.t < h.warn) {
         const k = h.t / h.warn; ctx.globalAlpha = 0.2 + 0.5 * k * (Math.floor(t * (16 + 30 * k)) % 2); ctx.fillStyle = h.col; pxLine(x, y, x1, y1, 0.5);
-        ctx.globalAlpha = 0.5 * k; pxGlow(x, y, 4 + 6 * k, 'rgba(255,140,230,0.9)');
+        ctx.globalAlpha = 0.5 * k; pxGlow(x, y, 4 + 6 * k, h.sap ? SAP_GLOW : 'rgba(255,140,230,0.9)');
       } else {
         const u = (h.t - h.warn) / h.burn, swell = (u < 0.15 ? u / 0.15 : u > 0.8 ? (1 - u) / 0.2 : 1) * (h.fade ? Math.max(0, 1 - h.fade / 0.3) : 1);
         ctx.globalAlpha = 0.35 * swell; ctx.fillStyle = h.col; pxLine(x, y, x1, y1, h.w * 2.6);
         ctx.globalAlpha = 0.8 * swell; pxLine(x, y, x1, y1, h.w * 1.3);
-        ctx.globalAlpha = swell; ctx.fillStyle = '#fff0fb'; pxLine(x, y, x1, y1, h.w * 0.5);
-        pxGlow(x, y, 10, 'rgba(255,170,240,0.9)');
+        ctx.globalAlpha = swell; ctx.fillStyle = h.sap ? '#fff6dc' : '#fff0fb'; pxLine(x, y, x1, y1, h.w * 0.5);
+        pxGlow(x, y, 10, h.sap ? SAP_GLOW : 'rgba(255,170,240,0.9)');
+        if (h.sap) sapDraw(h, swell);
       }
       ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
     } };
@@ -90,9 +91,12 @@ function laserSeed(h, o, x, y, dt) {
 // 'trace': one beam that sweeps away from you laying pods that come back at you.
 function lancer(x, o) {
   o = o || {};
-  return spawn({ type: 'lancer', x, y: -20, ty: o.ty || 100 + Math.abs(x - 180) * 0.4, hp: o.hp || 18, score: 600, mode: o.mode || 'aim', n: o.n, shed: o.shed, shotT: 0.8, life: o.life || 9, boxes: [[0, 0, 11]],
+  return spawn({ type: 'lancer', x, y: -20, ty: o.ty || 100 + Math.abs(x - 180) * 0.4, hp: o.hp || 18, score: 600, mode: o.mode || 'aim', n: o.n, shed: o.shed, side: o.side, sap: /^sap/.test(o.mode || ''), shotT: 0.8, life: o.life || 9, boxes: [[0, 0, 11]],
     update(e, dt) {
       e.t += dt;
+      // a sap lancer is sealed in sap until its beam is spent, so the beam lasts long enough to ride; then it
+      // hangs a moment longer, open to your guns, before it leaves
+      if (e.sap) e.dmgK = (e.sealed = !e.fired || hazards.some(h => h.src === e)) ? 0.12 : 1;
       if (e.t < e.life) { e.y += (e.ty - e.y) * Math.min(1, dt * 2); if (!hazards.some(h => h.src === e)) e.x += Math.sin(e.t * 0.7) * 10 * dt; }
       else { e.y -= 80 * dt; if (e.y < -40) e.gone = true; return; }
       e.shotT -= dt;
@@ -110,11 +114,12 @@ function lancer(x, o) {
           e.shotT = 3.8; const side = player.x < e.x ? 1 : -1;
           laser(e, { oy: 10, a: aim(e.x, e.y + 10) + side * 0.35, av: side * 0.5, warn: 1, burn: 1.6, sow: 0.28, step: 58 });
         }
+        else if (e.mode === 'sap' || e.mode === 'sapdown' || e.mode === 'sapwheel') sapFire(e);
         else { e.shotT = 3.6; const c = aim(e.x, e.y); laser(e, { oy: 10, a: c - 0.9, av: 0.9, warn: 1, burn: 1.1, stopA: c, gap: 0.1 }); laser(e, { oy: 10, a: c + 0.9, av: -0.9, warn: 1, burn: 1.1, stopA: c, gap: 0.1 }); }
       }
       if (e.spk) {
         const u = e.t - e.spkS - 1.1;
-        if (u > 2.4) e.spk = null;
+        if (u > (e.spkB || 2.4)) e.spk = null;
         else if (u > 0 && (e.sowT -= dt) <= 0) { e.sowT = 0.32; const n = e.n || 3; ringX(e.x, e.y, n, 95, e.spk.a0 + e.spk.av * u + Math.PI / n); }
       }
       e.charge = Math.max(0, (e.charge || 0) - dt);

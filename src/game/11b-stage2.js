@@ -565,8 +565,9 @@ const TL2 = [
   [23.5, () => { needler(90, 0.6); needler(270, 0.9); }],   // v48: no ground in orbit (Pat); flyers replace the husks
   // v49: Pat's crafted Stage 2 patterns (Murmuration, Feeding ring, Golden spiral, Vertebrae, Gravity well)
   // v51: fewer stray leeches and lampreys; the leech gets its one big moment instead, the Feast
-  [27, () => murmuration(false)],
-  [29.5, () => { bloom(80); bloom(280); }],   // v52: the lulls filled
+  // Dec 1 (Pat, one graft twist per stage): sap beams. The lone sweep first, the funnel and the wheel later
+  [23.9, () => { showBanner('SAP BEAMS', 'SKIM THE GOLD EDGE TO GRAFT. THE CORE STILL BURNS', SAP_COL, 2.6); lancer(180, { mode: 'sap', ty: 86, life: 7.8 }); }],
+  [29.2, () => murmuration(false)],   // the sap sweep fills the lull the two blooms used to
   [31, () => { lamprey(100, { n: 7 }); lamprey(260, { n: 7, amp: -95 }); }],
   [34.5, () => { feedPair(); }],   // Pat: the Broodline's crawler preview is cut for now
   [39.5, () => turret(180, { mode: 'spiral', hy: 118, stay: 7, hp: 60, armor: true })],
@@ -578,7 +579,7 @@ const TL2 = [
   [52, () => startBroodline()],
   [54, () => { turret(90); turret(270); }],
   [57, () => { lamprey(180, { n: 8, amp: 110, rib: true }); later(5, () => lamprey(180, { n: 8, amp: -110, rib: true })); }],
-  [61.5, () => { lancer(70, { mode: 'aim' }); later(0.8, () => lancer(290, { mode: 'aim' })); miteSwarm('center', 8); }],
+  [61.5, () => { lancer(64, { mode: 'sapdown', side: 1, ty: 64, life: 8, hp: 22 }); lancer(296, { mode: 'sapdown', side: -1, ty: 64, life: 8, hp: 22 }); later(1.4, () => miteSwarm('center', 8)); }],
   [64, () => { bloom(120); bloom(240); }],
   [66, () => sowerHelix()],
   [69.5, () => murmuration(true)],
@@ -587,7 +588,7 @@ const TL2 = [
   [87.5, () => leechSchool(1)],
   [91, () => leechSchool(2)],
   [95.5, () => gravityWell()],
-  [100.5, () => { lancer(50, { mode: 'aim' }); later(1.6, () => lancer(310, { mode: 'aim' })); }],
+  [100.5, () => lancer(180, { mode: 'sapwheel', ty: 150, life: 7.8, hp: 36 })],
   [105.5, () => { lamprey(200, { n: 8, rib: true }); needler(80, 0.6); needler(280, 0.9); }],
   [110.2, () => { feedPair(); miteSwarm('left', 6); }],
   [116.5, () => turret(180, { mode: 'spiral', hy: 112, stay: 6.5, hp: 60, armor: true })],
