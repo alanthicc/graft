@@ -375,6 +375,17 @@ const sfx = {
   sowerOpen(x) { if (gate('sOpen', 200)) bank('en_sowerOpen', 0.5, { pan: panX(x), vary: 0.04 }); },
   thornLock(x) { if (gate('tLock', 300)) bank('thornLock', 0.55, { pan: panX(x), vary: 0.04, verb: 0.08 }); },   // v46: the Corkscrew's thorns catch in midair
   sowerDie(x) { if (gate('sDie', 120)) bank('en_sowerDie', 0.8, { pan: panX(x), vary: 0.05, verb: 0.15 }); },
+  // v49: the Stage 2 regulars' own sounds (Pat's yes Nov 30)
+  miteDie(x) { if (gate('mDie', 45)) bank('en_miteDie', 0.42, { pan: panX(x), vary: 0.12 }); },
+  leechLatch(x) { if (gate('lLatch', 120)) bank('en_leechLatch', 0.55, { pan: panX(x), vary: 0.06 }); },
+  leechRing(x) { if (gate('lRing', 150)) bank('en_leechRing', 0.5, { pan: panX(x), vary: 0.06 }); },
+  leechDie(x) { if (gate('lDie', 60)) bank('en_leechDie', 0.6, { pan: panX(x), vary: 0.08 }); },
+  lampreyRib(x) { if (gate('lpRib', 300)) bank('en_lampreyRib', 0.24, { pan: panX(x), vary: 0.06 }); },
+  lampreyDie(x) { if (gate('lpDie', 120)) bank('en_lampreyDie', 0.75, { pan: panX(x), vary: 0.05, verb: 0.12 }); },
+  nautSpin(x) { if (gate('nSpin', 200)) bank('en_nautSpin', 0.5, { pan: panX(x), vary: 0.04 }); },
+  nautWell(x) { if (gate('nWell', 400)) bank('en_nautWell', 0.6, { pan: panX(x), vary: 0.03, verb: 0.15 }); },
+  nautGulp(x) { if (gate('nGulp', 90)) bank('en_nautGulp', 0.3, { pan: panX(x), vary: 0.12 }); },
+  nautDie(x) { if (gate('nauDie', 120)) bank('en_nautDie', 0.8, { pan: panX(x), vary: 0.05, verb: 0.15 }); },
   bloom() { sn(0.04, 0.4, 'highpass', 900, 0); sv('sine', 140, 50, 0.2, 0.4, { dirt: true }); sv('sine', 220, 520, 0.18, 0.12, { verb: 0.5 }); crackle(6, 0.12, 0.08); },
   // an enemy firing thorns: a sharp rising zip
   thorn() { if (!gate('thorn', 90)) return; sn(0.09, 0.08, 'bandpass', 1800, 6500, { q: 1.2 }); sn(0.03, 0.05, 'highpass', 5000, 0); },

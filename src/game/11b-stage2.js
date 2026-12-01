@@ -32,13 +32,13 @@ function lamprey(x0, o) {
           // v49, Vertebrae (Pat's pick): a ripple runs head to tail and each vertebra fires one seed out of each
           // flank, pink to its left and cyan to its right, so the shots comb off the body like the bones of a fish
           e.ripT = (e.ripT ?? 0.8) - dt;
-          if (e.ripT <= 0 && e.segs) { e.ripT = 0.4; for (let i = 0; i < e.segs; i++) later(i * 0.045, () => { const p = e.segPos[i]; if (e.dead || e.gone || !p || i >= e.segs) return; for (const sd of [-1, 1]) eshotX(p[0], p[1], p[2] + sd * Math.PI / 2, 58, { look: 0, tint: sd < 0 ? '' : 'cy' }); }); }
+          if (e.ripT <= 0 && e.segs) { e.ripT = 0.4; sfx.lampreyRib(e.x); for (let i = 0; i < e.segs; i++) later(i * 0.045, () => { const p = e.segPos[i]; if (e.dead || e.gone || !p || i >= e.segs) return; for (const sd of [-1, 1]) eshotX(p[0], p[1], p[2] + sd * Math.PI / 2, 58, { look: 0, tint: sd < 0 ? '' : 'cy' }); }); }
         } else if (e.fireT <= 0 && e.segs) { e.fireT = 1.15; e.side = -e.side; e.segI = ((e.segI ?? -1) + 1) % e.segs; const p = pos[e.segI]; eshot(p[0], p[1], p[2] + e.side * Math.PI / 2, 95); eshot(p[0], p[1], p[2] + e.side * Math.PI / 2 + 0.25, 85); }
         if (e.rodT <= 0) { e.rodT = 2.1; rod(e.x, e.y + 10, aim(e.x, e.y), 3, 130, 190, thornsOn()); }
       }
       const tail = pos[e.segs - 1] || [e.x, e.y];
       if (tail[1] > H + 40 || e.y > H + 260) e.gone = true;
-    }, draw: drawLamprey });
+    }, onDeath(e) { sfx.lampreyDie(e.x); }, draw: drawLamprey });
 }
 // a turret grown into the hull: it scrolls with the floor, tracks you, and alternates aimed rods with rings
 function hullTurret(x, o) {
@@ -111,7 +111,7 @@ function nautilus(x, o) {
         // the ring: one whole turn, shed as it passes halfway
         e.spinT -= dt; const u = 1 - Math.max(0, e.spinT) / 0.75;
         e.spin = TAU * (u * u * (3 - 2 * u));
-        if (!e.rang && u >= 0.5) { e.rang = true; const off = gapOn(e.x, e.y, 10); for (let i = 1; i < 10; i++) eshot(e.x, e.y + e.bob, off + i * TAU / 10, 80); sfx.sowerOpen(e.x); }
+        if (!e.rang && u >= 0.5) { e.rang = true; const off = gapOn(e.x, e.y, 10); for (let i = 1; i < 10; i++) eshot(e.x, e.y + e.bob, off + i * TAU / 10, 80); sfx.nautSpin(e.x); }
         if (e.spinT <= 0) e.spin = 0;
       }
       e.welling = e.mode === 'well' && e.life < e.stay && e.y > 100;
@@ -130,7 +130,7 @@ function nautilus(x, o) {
               e.first = true;
             }
             if (e.sfire <= 0) e.sc = 0.55;
-          } else if ((e.sc -= dt) <= 0) { e.sfire = 1.5; e.ft = 0; e.first = false; e.sn++; e.dir = -e.dir; sfx.sowerOpen(e.x); }
+          } else if ((e.sc -= dt) <= 0) { e.sfire = 1.5; e.ft = 0; e.first = false; e.sn++; e.dir = -e.dir; sfx.nautSpin(e.x); }
         }
         if (e.y < -70 && e.life > e.stay) e.gone = true;
         return;
@@ -139,7 +139,7 @@ function nautilus(x, o) {
         // v49, Gravity well (Pat's pick): it hangs mid-screen and pulls in every seed marked for it; every few seconds
         // it breathes a cyan ring that swells, stalls, falls back through itself and blooms out the other side
         e.fireT -= dt;
-        if (e.welling && e.fireT <= 0) { e.fireT = 3.4; e.sn++; for (let i = 0; i < 20; i++) eshotX(e.x, e.y + e.bob, e.sn * 0.16 + i * TAU / 20, 95, { look: 0, tint: 'cy', wellE: e }); sfx.sowerOpen(e.x); }
+        if (e.welling && e.fireT <= 0) { e.fireT = 3.4; e.sn++; for (let i = 0; i < 20; i++) eshotX(e.x, e.y + e.bob, e.sn * 0.16 + i * TAU / 20, 95, { look: 0, tint: 'cy', wellE: e }); sfx.nautWell(e.x); }
         if (e.y < -70 && e.life > e.stay) e.gone = true;
         return;
       }
@@ -160,7 +160,7 @@ function nautilus(x, o) {
       }
       if (e.y < -70 && e.life > e.stay) e.gone = true;
     },
-    onDeath(e) { sfx.sowerDie(e.x); },
+    onDeath(e) { sfx.nautDie(e.x); },
     draw: drawNautilus });
 }
 // two mites in three spit, the first soon and the second a little later
@@ -188,7 +188,7 @@ function mite(x0, side, o) {
         if (e.ft <= 0 && e.y > 0) { e.ft += 0.1; const red = o.red && thornsOn() && (e.n = (e.n || 0) + 1) % 4 === 0; eshotX(e.x, e.y, Math.PI / 2, 52, red ? null : { look: 0, tint: o.col || '' }, red); }
       } else if (e.spit > 0 && e.t > e.spit) { e.spit = -1; eshot(e.x, e.y, aim(e.x, e.y), 115); }
       if (e.y > H + 20) e.gone = true;
-    }, draw: drawMite });
+    }, onDeath(e) { sfx.miteDie(e.x); }, draw: drawMite });
 }
 // v49, Murmuration: two flocks of three mites weaving down in mirror image, one dropping pink seeds and one cyan, so
 // their trails cross into a chain of eye-shaped pockets. flip swaps which way each flock swings first
@@ -277,7 +277,7 @@ function leech(x, o) {
             h.leechN = (h.leechN || 0) + 1; h.armor = true; if (!h.boss && !h.part) h.hp += 6;
             if (h.type === 'matriarch') h['leechSlot' + e.slot] = e;
             const i = enemies.indexOf(e); if (i > 0) { enemies.splice(i, 1); enemies.unshift(e); }
-            e.onTop = true; sfx.graft(); spark(e.x, e.y - 6, 8, '#ff5a6e', 90); popup(h.x, h.y - 20, h.boss ? 'SHE PLATES HERSELF' : 'GRAFTED', '#ff8f9a');
+            e.onTop = true; sfx.graft(); sfx.leechLatch(e.x); spark(e.x, e.y - 6, 8, '#ff5a6e', 90); popup(h.x, h.y - 20, h.boss ? 'SHE PLATES HERSELF' : 'GRAFTED', '#ff8f9a');
           }
         } else if (e.mother && !e.mother.dead) { e.y += 40 * dt; e.x += Math.sin(e.t * 3) * 40 * dt; e.ang = Math.PI / 2; }
         else { e.y += 70 * dt; e.x += Math.sin(e.t * 3) * 30 * dt; e.ang = Math.PI / 2; }
@@ -295,7 +295,7 @@ function leech(x, o) {
             e.ringT -= dt;
             const leaving = h.stay && h.t > h.stay - 2.2;
             if (e.ringT <= 0 && !leaving && h.y > 30 && h.y < 430) {
-              e.ringT = 2.4; const rot = h.t * 1.7, col = e.cyc++ % 2 ? (e.col ? '' : 'cy') : e.col, oc = col ? '' : 'cy', w = 1.5 * e.spinDir;
+              e.ringT = 2.4; sfx.leechRing(h.x); const rot = h.t * 1.7, col = e.cyc++ % 2 ? (e.col ? '' : 'cy') : e.col, oc = col ? '' : 'cy', w = 1.5 * e.spinDir;
               for (let i = 0; i < 16; i++) { const a = rot + i * TAU / 16; eshotX(h.x + Math.cos(a) * 78, h.y + Math.sin(a) * 78, 0, 0, { look: 0, tint: col, orb: { h, cx: h.x, cy: h.y, r: 78, ang: a, w, rel: 1.8 + i * 0.045, out: 0.85, os: 118 } }); }
               for (let i = 0; i < 8; i++) { const a = rot + i * TAU / 8; eshotX(h.x + Math.cos(a) * 48, h.y + Math.sin(a) * 48, 0, 0, { look: 0, r: 3.4, tint: oc, orb: { h, cx: h.x, cy: h.y, r: 48, ang: a, w: -w * 1.3, rel: 1.8 + i * 0.09, out: 0.5, os: 96 } }); }
               later(2.0, () => { if (h.dead || h.gone || !thornsOn()) return; const g = aim(h.x, h.y); for (let i = 0; i < 4; i++) eshot(h.x, h.y, g + Math.PI / 16 + i * TAU / 4, 120, true); });
@@ -313,6 +313,7 @@ function leech(x, o) {
       if (e.y > H + 30) e.gone = true;
     },
     onDeath(e) {
+      sfx.leechDie(e.x);
       const h = e.host;
       if (h && !h.dead) {
         h.leechN = Math.max(0, (h.leechN || 1) - 1);

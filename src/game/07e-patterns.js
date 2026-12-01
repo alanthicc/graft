@@ -34,7 +34,7 @@ function bulletMove(b, dt) {
     if (w.dead || w.gone || !w.welling) b.wellE = null;
     else {
       const dx = w.x - b.x, dy = w.y + (w.bob || 0) - b.y, d = Math.hypot(dx, dy) || 1, g = 95 * dt;
-      if (d < 13 && b.age > 0.7) { b.life = 0; w.gulp = 0.15; return; }
+      if (d < 13 && b.age > 0.7) { b.life = 0; w.gulp = 0.15; sfx.nautGulp(w.x); return; }
       b.vx += dx / d * g; b.vy += dy / d * g;
       const sp = Math.hypot(b.vx, b.vy), cap = 220 * MODE.bspd;
       if (sp > cap) { b.vx *= cap / sp; b.vy *= cap / sp; }

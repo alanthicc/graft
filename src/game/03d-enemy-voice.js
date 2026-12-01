@@ -104,3 +104,104 @@ const ENEMY_VOICE = {
     return evFade(evNorm(evLP(evDrive(o, 4), 3400, sr), 0.8), sr);
   },
 };
+
+// ---------- v49: Stage 2 regulars (same rules: transients, crunch, wet ruptures, no pitched sweeps) ----------
+//   mite:     dies in a tiny chitin crunch (short, since a flock dies at once)
+//   leech:    a wet suction clamp when it latches; a sucking spit as it throws its ring; bursts like a sac
+//   lamprey:  a dry bone rattle running down its spine as each rib fires; dies with its spine snapping segment by segment
+//   nautilus: a shell grind as its spiral opens; a deep implosion as the well pulls; a low gulp as it swallows a bullet;
+//             dies in a cracking shell and a groan
+Object.assign(ENEMY_VOICE, {
+  miteDie(sr) {
+    const rnd = mulberry(41), o = evMono(0.2, sr);
+    bvHit(o, 0, 5600, 0.003, 1.2, rnd, sr, 0);
+    evPunch(o, 0, 120, 0.02, 0.7, sr);
+    evNoise(o, 0.002, 0.08, 2600, 900, 1.4, 1, evExp(0.018), 0.7, sr, rnd);
+    evClicks(o, [0.02, 0.045, 0.07], 6200, 0.35, sr, rnd);
+    return evFade(evNorm(evLP(evDrive(o, 3), 6000, sr), 0.45), sr);
+  },
+  leechLatch(sr) {
+    const rnd = mulberry(42), o = evMono(0.45, sr);
+    evNoise(o, 0, 0.06, 900, 2400, 2, 1, (t) => t / 0.06, 0.35, sr, rnd);          // the draw in
+    bvHit(o, 0.06, 1800, 0.008, 1.2, rnd, sr, 0);                                   // the bite
+    evPunch(o, 0.06, 75, 0.05, 1.3, sr);
+    evNoise(o, 0.065, 0.3, 700, 260, 3, 1, evExp(0.08), 0.9, sr, rnd);             // the squelch
+    evGristle(o, 0.08, 0.3, 600, 0.8, 90, sr, rnd);                                // sucking hold
+    return evFade(evNorm(evLP(evDrive(o, 3.5), 3600, sr), 0.55), sr);
+  },
+  leechRing(sr) {
+    const rnd = mulberry(43), o = evMono(0.5, sr);
+    evNoise(o, 0, 0.16, 500, 1800, 2.5, 1, (t) => Math.pow(t / 0.16, 2), 0.6, sr, rnd);   // wet suck
+    evGristle(o, 0.05, 0.12, 1200, 0.5, 220, sr, rnd);
+    evPunch(o, 0.16, 62, 0.06, 1.4, sr);                                            // the spit
+    bvHit(o, 0.16, 1400, 0.01, 1, rnd, sr, 0);
+    evNoise(o, 0.16, 0.3, 1600, 300, 1.2, 1, evExp(0.06), 0.8, sr, rnd);
+    return evFade(evNorm(evLP(evDrive(o, 3), 3800, sr), 0.5), sr);
+  },
+  leechDie(sr) {
+    const rnd = mulberry(44), o = evMono(0.55, sr);
+    evPunch(o, 0, 58, 0.08, 1.6, sr);
+    bvHit(o, 0, 900, 0.02, 1.2, rnd, sr, 0);
+    evNoise(o, 0, 0.2, 1100, 300, 1.4, 1, evExp(0.05), 1, sr, rnd);                // the sac bursts
+    evGristle(o, 0.01, 0.3, 800, 1, 140, sr, rnd);
+    const ts = []; for (let k = 0; k < 6; k++) ts.push(0.06 + k * 0.05 + rnd() * 0.03);
+    for (const t of ts) evNoise(o, t, 0.03, 1800, 700, 2, 1, evExp(0.008), 0.35, sr, rnd);   // spatter
+    return evFade(evNorm(evLP(evDrive(o, 4), 3600, sr), 0.65), sr);
+  },
+  lampreyRib(sr) {
+    const rnd = mulberry(45), o = evMono(0.45, sr);
+    for (let k = 0; k < 8; k++) { const t = k * 0.045; bvHit(o, t, 2600 - k * 120, 0.004, 0.8, rnd, sr, 0); bvHit(o, t + 0.008, 1100, 0.006, 0.4, rnd, sr, 0); }
+    evNoise(o, 0, 0.4, 1500, 900, 2, 1, bvEnv(0.02, 0.3, 0.08), 0.15, sr, rnd);
+    return evFade(evNorm(evLP(evDrive(o, 2.5), 5000, sr), 0.32), sr);
+  },
+  lampreyDie(sr) {
+    const rnd = mulberry(46), o = evMono(0.9, sr);
+    evPunch(o, 0, 55, 0.12, 1.6, sr);
+    for (let k = 0; k < 8; k++) {                                                    // the spine snaps, segment by segment
+      const t = k * 0.06 + rnd() * 0.015;
+      bvHit(o, t, 3000 - k * 180, 0.006, 1.1 - k * 0.07, rnd, sr, 0);
+      evPunch(o, t, 90 - k * 4, 0.025, 0.5, sr);
+    }
+    evGristle(o, 0.02, 0.55, 900, 0.8, 130, sr, rnd);
+    evNoise(o, 0, 0.6, 2200, 400, 1.2, 1, evExp(0.15), 0.5, sr, rnd);
+    return evFade(evNorm(evLP(evDrive(o, 4), 3800, sr), 0.7), sr);
+  },
+  nautSpin(sr) {
+    const rnd = mulberry(47), o = evMono(0.55, sr), ts = [];
+    for (let t = 0, d = 0.05; t < 0.3; t += d, d = Math.max(0.018, d * 0.82)) ts.push(t);
+    evClicks(o, ts, 1800, 0.7, sr, rnd);                                            // the shell ratchets round
+    const grind = bvF(bvNoise(Math.floor(0.35 * sr), rnd), (t) => 340 + 260 * t, 7, 1, sr);
+    for (let j = 0; j < grind.length; j++) { const t = j / sr; o[j] += grind[j] * 0.8 * Math.min(1, t / 0.05) * Math.max(0, 1 - t / 0.35); }
+    evPunch(o, 0.3, 58, 0.07, 1.3, sr);                                             // and opens
+    evNoise(o, 0.3, 0.22, 1500, 400, 1.2, 1, evExp(0.05), 0.6, sr, rnd);
+    return evFade(evNorm(evLP(evDrive(o, 3), 3400, sr), 0.5), sr);
+  },
+  nautWell(sr) {
+    const rnd = mulberry(48), o = evMono(0.8, sr);
+    evNoise(o, 0, 0.5, 2400, 160, 2, 1, (t) => Math.pow(t / 0.5, 1.5), 0.9, sr, rnd);   // the pull, dragged down
+    evNoise(o, 0, 0.5, 90, 60, 0.9, 0, (t) => t / 0.5, 0.7, sr, rnd);
+    evPunch(o, 0.5, 42, 0.14, 1.8, sr);                                             // implosion
+    bvHit(o, 0.5, 600, 0.03, 0.9, rnd, sr, 0);
+    evNoise(o, 0.5, 0.28, 800, 200, 1.2, 1, evExp(0.06), 0.5, sr, rnd);
+    return evFade(evNorm(evLP(evDrive(o, 3), 2600, sr), 0.6), sr);
+  },
+  nautGulp(sr) {
+    const rnd = mulberry(49), o = evMono(0.14, sr);
+    evPunch(o, 0, 70, 0.03, 1, sr);
+    evNoise(o, 0, 0.1, 500, 220, 3, 1, evExp(0.025), 0.6, sr, rnd);
+    return evFade(evNorm(evLP(evDrive(o, 2.5), 2400, sr), 0.3), sr);
+  },
+  nautDie(sr) {
+    const rnd = mulberry(50), o = evMono(1.1, sr);
+    bvHit(o, 0, 4800, 0.004, 1.3, rnd, sr, 0);                                      // the shell cracks
+    bvHit(o, 0.012, 1600, 0.02, 1.2, rnd, sr, 0);
+    evPunch(o, 0, 46, 0.18, 2, sr);
+    evNoise(o, 0, 0.5, 3600, 600, 2, 1, evExp(0.1), 0.8, sr, rnd);
+    const groan = bvF(bvNoise(Math.floor(0.7 * sr), rnd), (t) => 200 + 70 * Math.sin(t * 7) - 100 * t, 9, 1, sr);
+    for (let j = 0; j < groan.length; j++) { const t = j / sr; o[Math.floor(0.06 * sr) + j] += groan[j] * 0.8 * Math.min(1, t / 0.05) * Math.exp(-t / 0.28); }
+    evGristle(o, 0.03, 0.4, 1000, 0.8, 120, sr, rnd);
+    const ts = []; for (let t = 0.1, k = 0; k < 10; k++, t += 0.04 + rnd() * 0.06) ts.push(t);
+    evClicks(o, ts, 3800, 0.5, sr, rnd);                                            // shell shards
+    return evFade(evNorm(evLP(evDrive(o, 4), 3600, sr), 0.8), sr);
+  },
+});

@@ -836,6 +836,17 @@ const sfx = {
   sowerOpen(x) { if (gate('sOpen', 200)) bank('en_sowerOpen', 0.5, { pan: panX(x), vary: 0.04 }); },
   thornLock(x) { if (gate('tLock', 300)) bank('thornLock', 0.55, { pan: panX(x), vary: 0.04, verb: 0.08 }); },   // v46: the Corkscrew's thorns catch in midair
   sowerDie(x) { if (gate('sDie', 120)) bank('en_sowerDie', 0.8, { pan: panX(x), vary: 0.05, verb: 0.15 }); },
+  // v49: the Stage 2 regulars' own sounds (Pat's yes Nov 30)
+  miteDie(x) { if (gate('mDie', 45)) bank('en_miteDie', 0.42, { pan: panX(x), vary: 0.12 }); },
+  leechLatch(x) { if (gate('lLatch', 120)) bank('en_leechLatch', 0.55, { pan: panX(x), vary: 0.06 }); },
+  leechRing(x) { if (gate('lRing', 150)) bank('en_leechRing', 0.5, { pan: panX(x), vary: 0.06 }); },
+  leechDie(x) { if (gate('lDie', 60)) bank('en_leechDie', 0.6, { pan: panX(x), vary: 0.08 }); },
+  lampreyRib(x) { if (gate('lpRib', 300)) bank('en_lampreyRib', 0.24, { pan: panX(x), vary: 0.06 }); },
+  lampreyDie(x) { if (gate('lpDie', 120)) bank('en_lampreyDie', 0.75, { pan: panX(x), vary: 0.05, verb: 0.12 }); },
+  nautSpin(x) { if (gate('nSpin', 200)) bank('en_nautSpin', 0.5, { pan: panX(x), vary: 0.04 }); },
+  nautWell(x) { if (gate('nWell', 400)) bank('en_nautWell', 0.6, { pan: panX(x), vary: 0.03, verb: 0.15 }); },
+  nautGulp(x) { if (gate('nGulp', 90)) bank('en_nautGulp', 0.3, { pan: panX(x), vary: 0.12 }); },
+  nautDie(x) { if (gate('nauDie', 120)) bank('en_nautDie', 0.8, { pan: panX(x), vary: 0.05, verb: 0.15 }); },
   bloom() { sn(0.04, 0.4, 'highpass', 900, 0); sv('sine', 140, 50, 0.2, 0.4, { dirt: true }); sv('sine', 220, 520, 0.18, 0.12, { verb: 0.5 }); crackle(6, 0.12, 0.08); },
   // an enemy firing thorns: a sharp rising zip
   thorn() { if (!gate('thorn', 90)) return; sn(0.09, 0.08, 'bandpass', 1800, 6500, { q: 1.2 }); sn(0.03, 0.05, 'highpass', 5000, 0); },
@@ -1609,6 +1620,107 @@ const ENEMY_VOICE = {
     return evFade(evNorm(evLP(evDrive(o, 4), 3400, sr), 0.8), sr);
   },
 };
+
+// ---------- v49: Stage 2 regulars (same rules: transients, crunch, wet ruptures, no pitched sweeps) ----------
+//   mite:     dies in a tiny chitin crunch (short, since a flock dies at once)
+//   leech:    a wet suction clamp when it latches; a sucking spit as it throws its ring; bursts like a sac
+//   lamprey:  a dry bone rattle running down its spine as each rib fires; dies with its spine snapping segment by segment
+//   nautilus: a shell grind as its spiral opens; a deep implosion as the well pulls; a low gulp as it swallows a bullet;
+//             dies in a cracking shell and a groan
+Object.assign(ENEMY_VOICE, {
+  miteDie(sr) {
+    const rnd = mulberry(41), o = evMono(0.2, sr);
+    bvHit(o, 0, 5600, 0.003, 1.2, rnd, sr, 0);
+    evPunch(o, 0, 120, 0.02, 0.7, sr);
+    evNoise(o, 0.002, 0.08, 2600, 900, 1.4, 1, evExp(0.018), 0.7, sr, rnd);
+    evClicks(o, [0.02, 0.045, 0.07], 6200, 0.35, sr, rnd);
+    return evFade(evNorm(evLP(evDrive(o, 3), 6000, sr), 0.45), sr);
+  },
+  leechLatch(sr) {
+    const rnd = mulberry(42), o = evMono(0.45, sr);
+    evNoise(o, 0, 0.06, 900, 2400, 2, 1, (t) => t / 0.06, 0.35, sr, rnd);          // the draw in
+    bvHit(o, 0.06, 1800, 0.008, 1.2, rnd, sr, 0);                                   // the bite
+    evPunch(o, 0.06, 75, 0.05, 1.3, sr);
+    evNoise(o, 0.065, 0.3, 700, 260, 3, 1, evExp(0.08), 0.9, sr, rnd);             // the squelch
+    evGristle(o, 0.08, 0.3, 600, 0.8, 90, sr, rnd);                                // sucking hold
+    return evFade(evNorm(evLP(evDrive(o, 3.5), 3600, sr), 0.55), sr);
+  },
+  leechRing(sr) {
+    const rnd = mulberry(43), o = evMono(0.5, sr);
+    evNoise(o, 0, 0.16, 500, 1800, 2.5, 1, (t) => Math.pow(t / 0.16, 2), 0.6, sr, rnd);   // wet suck
+    evGristle(o, 0.05, 0.12, 1200, 0.5, 220, sr, rnd);
+    evPunch(o, 0.16, 62, 0.06, 1.4, sr);                                            // the spit
+    bvHit(o, 0.16, 1400, 0.01, 1, rnd, sr, 0);
+    evNoise(o, 0.16, 0.3, 1600, 300, 1.2, 1, evExp(0.06), 0.8, sr, rnd);
+    return evFade(evNorm(evLP(evDrive(o, 3), 3800, sr), 0.5), sr);
+  },
+  leechDie(sr) {
+    const rnd = mulberry(44), o = evMono(0.55, sr);
+    evPunch(o, 0, 58, 0.08, 1.6, sr);
+    bvHit(o, 0, 900, 0.02, 1.2, rnd, sr, 0);
+    evNoise(o, 0, 0.2, 1100, 300, 1.4, 1, evExp(0.05), 1, sr, rnd);                // the sac bursts
+    evGristle(o, 0.01, 0.3, 800, 1, 140, sr, rnd);
+    const ts = []; for (let k = 0; k < 6; k++) ts.push(0.06 + k * 0.05 + rnd() * 0.03);
+    for (const t of ts) evNoise(o, t, 0.03, 1800, 700, 2, 1, evExp(0.008), 0.35, sr, rnd);   // spatter
+    return evFade(evNorm(evLP(evDrive(o, 4), 3600, sr), 0.65), sr);
+  },
+  lampreyRib(sr) {
+    const rnd = mulberry(45), o = evMono(0.45, sr);
+    for (let k = 0; k < 8; k++) { const t = k * 0.045; bvHit(o, t, 2600 - k * 120, 0.004, 0.8, rnd, sr, 0); bvHit(o, t + 0.008, 1100, 0.006, 0.4, rnd, sr, 0); }
+    evNoise(o, 0, 0.4, 1500, 900, 2, 1, bvEnv(0.02, 0.3, 0.08), 0.15, sr, rnd);
+    return evFade(evNorm(evLP(evDrive(o, 2.5), 5000, sr), 0.32), sr);
+  },
+  lampreyDie(sr) {
+    const rnd = mulberry(46), o = evMono(0.9, sr);
+    evPunch(o, 0, 55, 0.12, 1.6, sr);
+    for (let k = 0; k < 8; k++) {                                                    // the spine snaps, segment by segment
+      const t = k * 0.06 + rnd() * 0.015;
+      bvHit(o, t, 3000 - k * 180, 0.006, 1.1 - k * 0.07, rnd, sr, 0);
+      evPunch(o, t, 90 - k * 4, 0.025, 0.5, sr);
+    }
+    evGristle(o, 0.02, 0.55, 900, 0.8, 130, sr, rnd);
+    evNoise(o, 0, 0.6, 2200, 400, 1.2, 1, evExp(0.15), 0.5, sr, rnd);
+    return evFade(evNorm(evLP(evDrive(o, 4), 3800, sr), 0.7), sr);
+  },
+  nautSpin(sr) {
+    const rnd = mulberry(47), o = evMono(0.55, sr), ts = [];
+    for (let t = 0, d = 0.05; t < 0.3; t += d, d = Math.max(0.018, d * 0.82)) ts.push(t);
+    evClicks(o, ts, 1800, 0.7, sr, rnd);                                            // the shell ratchets round
+    const grind = bvF(bvNoise(Math.floor(0.35 * sr), rnd), (t) => 340 + 260 * t, 7, 1, sr);
+    for (let j = 0; j < grind.length; j++) { const t = j / sr; o[j] += grind[j] * 0.8 * Math.min(1, t / 0.05) * Math.max(0, 1 - t / 0.35); }
+    evPunch(o, 0.3, 58, 0.07, 1.3, sr);                                             // and opens
+    evNoise(o, 0.3, 0.22, 1500, 400, 1.2, 1, evExp(0.05), 0.6, sr, rnd);
+    return evFade(evNorm(evLP(evDrive(o, 3), 3400, sr), 0.5), sr);
+  },
+  nautWell(sr) {
+    const rnd = mulberry(48), o = evMono(0.8, sr);
+    evNoise(o, 0, 0.5, 2400, 160, 2, 1, (t) => Math.pow(t / 0.5, 1.5), 0.9, sr, rnd);   // the pull, dragged down
+    evNoise(o, 0, 0.5, 90, 60, 0.9, 0, (t) => t / 0.5, 0.7, sr, rnd);
+    evPunch(o, 0.5, 42, 0.14, 1.8, sr);                                             // implosion
+    bvHit(o, 0.5, 600, 0.03, 0.9, rnd, sr, 0);
+    evNoise(o, 0.5, 0.28, 800, 200, 1.2, 1, evExp(0.06), 0.5, sr, rnd);
+    return evFade(evNorm(evLP(evDrive(o, 3), 2600, sr), 0.6), sr);
+  },
+  nautGulp(sr) {
+    const rnd = mulberry(49), o = evMono(0.14, sr);
+    evPunch(o, 0, 70, 0.03, 1, sr);
+    evNoise(o, 0, 0.1, 500, 220, 3, 1, evExp(0.025), 0.6, sr, rnd);
+    return evFade(evNorm(evLP(evDrive(o, 2.5), 2400, sr), 0.3), sr);
+  },
+  nautDie(sr) {
+    const rnd = mulberry(50), o = evMono(1.1, sr);
+    bvHit(o, 0, 4800, 0.004, 1.3, rnd, sr, 0);                                      // the shell cracks
+    bvHit(o, 0.012, 1600, 0.02, 1.2, rnd, sr, 0);
+    evPunch(o, 0, 46, 0.18, 2, sr);
+    evNoise(o, 0, 0.5, 3600, 600, 2, 1, evExp(0.1), 0.8, sr, rnd);
+    const groan = bvF(bvNoise(Math.floor(0.7 * sr), rnd), (t) => 200 + 70 * Math.sin(t * 7) - 100 * t, 9, 1, sr);
+    for (let j = 0; j < groan.length; j++) { const t = j / sr; o[Math.floor(0.06 * sr) + j] += groan[j] * 0.8 * Math.min(1, t / 0.05) * Math.exp(-t / 0.28); }
+    evGristle(o, 0.03, 0.4, 1000, 0.8, 120, sr, rnd);
+    const ts = []; for (let t = 0.1, k = 0; k < 10; k++, t += 0.04 + rnd() * 0.06) ts.push(t);
+    evClicks(o, ts, 3800, 0.5, sr, rnd);                                            // shell shards
+    return evFade(evNorm(evLP(evDrive(o, 4), 3600, sr), 0.8), sr);
+  },
+});
 // == 04-music.js ==
 // ---------- music: an original melodic heavy-metal sequencer ----------
 // A virtual band built from Web Audio nodes:
@@ -3491,7 +3603,7 @@ function bulletMove(b, dt) {
     if (w.dead || w.gone || !w.welling) b.wellE = null;
     else {
       const dx = w.x - b.x, dy = w.y + (w.bob || 0) - b.y, d = Math.hypot(dx, dy) || 1, g = 95 * dt;
-      if (d < 13 && b.age > 0.7) { b.life = 0; w.gulp = 0.15; return; }
+      if (d < 13 && b.age > 0.7) { b.life = 0; w.gulp = 0.15; sfx.nautGulp(w.x); return; }
       b.vx += dx / d * g; b.vy += dy / d * g;
       const sp = Math.hypot(b.vx, b.vy), cap = 220 * MODE.bspd;
       if (sp > cap) { b.vx *= cap / sp; b.vy *= cap / sp; }
@@ -5583,13 +5695,13 @@ function lamprey(x0, o) {
           // v49, Vertebrae (Pat's pick): a ripple runs head to tail and each vertebra fires one seed out of each
           // flank, pink to its left and cyan to its right, so the shots comb off the body like the bones of a fish
           e.ripT = (e.ripT ?? 0.8) - dt;
-          if (e.ripT <= 0 && e.segs) { e.ripT = 0.4; for (let i = 0; i < e.segs; i++) later(i * 0.045, () => { const p = e.segPos[i]; if (e.dead || e.gone || !p || i >= e.segs) return; for (const sd of [-1, 1]) eshotX(p[0], p[1], p[2] + sd * Math.PI / 2, 58, { look: 0, tint: sd < 0 ? '' : 'cy' }); }); }
+          if (e.ripT <= 0 && e.segs) { e.ripT = 0.4; sfx.lampreyRib(e.x); for (let i = 0; i < e.segs; i++) later(i * 0.045, () => { const p = e.segPos[i]; if (e.dead || e.gone || !p || i >= e.segs) return; for (const sd of [-1, 1]) eshotX(p[0], p[1], p[2] + sd * Math.PI / 2, 58, { look: 0, tint: sd < 0 ? '' : 'cy' }); }); }
         } else if (e.fireT <= 0 && e.segs) { e.fireT = 1.15; e.side = -e.side; e.segI = ((e.segI ?? -1) + 1) % e.segs; const p = pos[e.segI]; eshot(p[0], p[1], p[2] + e.side * Math.PI / 2, 95); eshot(p[0], p[1], p[2] + e.side * Math.PI / 2 + 0.25, 85); }
         if (e.rodT <= 0) { e.rodT = 2.1; rod(e.x, e.y + 10, aim(e.x, e.y), 3, 130, 190, thornsOn()); }
       }
       const tail = pos[e.segs - 1] || [e.x, e.y];
       if (tail[1] > H + 40 || e.y > H + 260) e.gone = true;
-    }, draw: drawLamprey });
+    }, onDeath(e) { sfx.lampreyDie(e.x); }, draw: drawLamprey });
 }
 // a turret grown into the hull: it scrolls with the floor, tracks you, and alternates aimed rods with rings
 function hullTurret(x, o) {
@@ -5662,7 +5774,7 @@ function nautilus(x, o) {
         // the ring: one whole turn, shed as it passes halfway
         e.spinT -= dt; const u = 1 - Math.max(0, e.spinT) / 0.75;
         e.spin = TAU * (u * u * (3 - 2 * u));
-        if (!e.rang && u >= 0.5) { e.rang = true; const off = gapOn(e.x, e.y, 10); for (let i = 1; i < 10; i++) eshot(e.x, e.y + e.bob, off + i * TAU / 10, 80); sfx.sowerOpen(e.x); }
+        if (!e.rang && u >= 0.5) { e.rang = true; const off = gapOn(e.x, e.y, 10); for (let i = 1; i < 10; i++) eshot(e.x, e.y + e.bob, off + i * TAU / 10, 80); sfx.nautSpin(e.x); }
         if (e.spinT <= 0) e.spin = 0;
       }
       e.welling = e.mode === 'well' && e.life < e.stay && e.y > 100;
@@ -5681,7 +5793,7 @@ function nautilus(x, o) {
               e.first = true;
             }
             if (e.sfire <= 0) e.sc = 0.55;
-          } else if ((e.sc -= dt) <= 0) { e.sfire = 1.5; e.ft = 0; e.first = false; e.sn++; e.dir = -e.dir; sfx.sowerOpen(e.x); }
+          } else if ((e.sc -= dt) <= 0) { e.sfire = 1.5; e.ft = 0; e.first = false; e.sn++; e.dir = -e.dir; sfx.nautSpin(e.x); }
         }
         if (e.y < -70 && e.life > e.stay) e.gone = true;
         return;
@@ -5690,7 +5802,7 @@ function nautilus(x, o) {
         // v49, Gravity well (Pat's pick): it hangs mid-screen and pulls in every seed marked for it; every few seconds
         // it breathes a cyan ring that swells, stalls, falls back through itself and blooms out the other side
         e.fireT -= dt;
-        if (e.welling && e.fireT <= 0) { e.fireT = 3.4; e.sn++; for (let i = 0; i < 20; i++) eshotX(e.x, e.y + e.bob, e.sn * 0.16 + i * TAU / 20, 95, { look: 0, tint: 'cy', wellE: e }); sfx.sowerOpen(e.x); }
+        if (e.welling && e.fireT <= 0) { e.fireT = 3.4; e.sn++; for (let i = 0; i < 20; i++) eshotX(e.x, e.y + e.bob, e.sn * 0.16 + i * TAU / 20, 95, { look: 0, tint: 'cy', wellE: e }); sfx.nautWell(e.x); }
         if (e.y < -70 && e.life > e.stay) e.gone = true;
         return;
       }
@@ -5711,7 +5823,7 @@ function nautilus(x, o) {
       }
       if (e.y < -70 && e.life > e.stay) e.gone = true;
     },
-    onDeath(e) { sfx.sowerDie(e.x); },
+    onDeath(e) { sfx.nautDie(e.x); },
     draw: drawNautilus });
 }
 // two mites in three spit, the first soon and the second a little later
@@ -5739,7 +5851,7 @@ function mite(x0, side, o) {
         if (e.ft <= 0 && e.y > 0) { e.ft += 0.1; const red = o.red && thornsOn() && (e.n = (e.n || 0) + 1) % 4 === 0; eshotX(e.x, e.y, Math.PI / 2, 52, red ? null : { look: 0, tint: o.col || '' }, red); }
       } else if (e.spit > 0 && e.t > e.spit) { e.spit = -1; eshot(e.x, e.y, aim(e.x, e.y), 115); }
       if (e.y > H + 20) e.gone = true;
-    }, draw: drawMite });
+    }, onDeath(e) { sfx.miteDie(e.x); }, draw: drawMite });
 }
 // v49, Murmuration: two flocks of three mites weaving down in mirror image, one dropping pink seeds and one cyan, so
 // their trails cross into a chain of eye-shaped pockets. flip swaps which way each flock swings first
@@ -5828,7 +5940,7 @@ function leech(x, o) {
             h.leechN = (h.leechN || 0) + 1; h.armor = true; if (!h.boss && !h.part) h.hp += 6;
             if (h.type === 'matriarch') h['leechSlot' + e.slot] = e;
             const i = enemies.indexOf(e); if (i > 0) { enemies.splice(i, 1); enemies.unshift(e); }
-            e.onTop = true; sfx.graft(); spark(e.x, e.y - 6, 8, '#ff5a6e', 90); popup(h.x, h.y - 20, h.boss ? 'SHE PLATES HERSELF' : 'GRAFTED', '#ff8f9a');
+            e.onTop = true; sfx.graft(); sfx.leechLatch(e.x); spark(e.x, e.y - 6, 8, '#ff5a6e', 90); popup(h.x, h.y - 20, h.boss ? 'SHE PLATES HERSELF' : 'GRAFTED', '#ff8f9a');
           }
         } else if (e.mother && !e.mother.dead) { e.y += 40 * dt; e.x += Math.sin(e.t * 3) * 40 * dt; e.ang = Math.PI / 2; }
         else { e.y += 70 * dt; e.x += Math.sin(e.t * 3) * 30 * dt; e.ang = Math.PI / 2; }
@@ -5846,7 +5958,7 @@ function leech(x, o) {
             e.ringT -= dt;
             const leaving = h.stay && h.t > h.stay - 2.2;
             if (e.ringT <= 0 && !leaving && h.y > 30 && h.y < 430) {
-              e.ringT = 2.4; const rot = h.t * 1.7, col = e.cyc++ % 2 ? (e.col ? '' : 'cy') : e.col, oc = col ? '' : 'cy', w = 1.5 * e.spinDir;
+              e.ringT = 2.4; sfx.leechRing(h.x); const rot = h.t * 1.7, col = e.cyc++ % 2 ? (e.col ? '' : 'cy') : e.col, oc = col ? '' : 'cy', w = 1.5 * e.spinDir;
               for (let i = 0; i < 16; i++) { const a = rot + i * TAU / 16; eshotX(h.x + Math.cos(a) * 78, h.y + Math.sin(a) * 78, 0, 0, { look: 0, tint: col, orb: { h, cx: h.x, cy: h.y, r: 78, ang: a, w, rel: 1.8 + i * 0.045, out: 0.85, os: 118 } }); }
               for (let i = 0; i < 8; i++) { const a = rot + i * TAU / 8; eshotX(h.x + Math.cos(a) * 48, h.y + Math.sin(a) * 48, 0, 0, { look: 0, r: 3.4, tint: oc, orb: { h, cx: h.x, cy: h.y, r: 48, ang: a, w: -w * 1.3, rel: 1.8 + i * 0.09, out: 0.5, os: 96 } }); }
               later(2.0, () => { if (h.dead || h.gone || !thornsOn()) return; const g = aim(h.x, h.y); for (let i = 0; i < 4; i++) eshot(h.x, h.y, g + Math.PI / 16 + i * TAU / 4, 120, true); });
@@ -5864,6 +5976,7 @@ function leech(x, o) {
       if (e.y > H + 30) e.gone = true;
     },
     onDeath(e) {
+      sfx.leechDie(e.x);
       const h = e.host;
       if (h && !h.dead) {
         h.leechN = Math.max(0, (h.leechN || 1) - 1);
