@@ -32,6 +32,7 @@ const WS = {
 const WS_LOCK_HP = 26, WS_TUR_HP = 45;
 function wsAt(e, p) { return [e.x + p[0], e.y + p[1]]; }
 // a furnace shell: a fast cannon slug with a tracer behind it
+function wsShellRing(e) { const [x, y] = wsAt(e, WS.eye); for (let i = 0; i < 10; i++) wsShell(x, y, (e.rageRot || 0) + i * TAU / 10, 150); }
 function wsShell(x, y, a, spd) { const b = eshotX(x, y, a, spd || 235, { look: 8 }); if (b) b.r = 4.5; return b; }
 // a missile: climbs off the rack, brakes to a stop, then turns on you as a needle
 function wsMissile(x, y, sx) {
@@ -112,7 +113,10 @@ function startBoss() {
         e.mvL = (e.mvL ?? 8.5) - dt;
         if (e.mvL <= 0) {
           e.mvI = ((e.mvI || 0) + 1) % 4; e.mvL = e.mvI % 2 ? 2.4 : 8.5;
-          if (e.mvI % 2) { wsBeam(e); e.whipS = -e.whipS; const [x, y] = wsAt(e, wsP(e.whipS * 90, -5)); later(0.6, () => { if (!e.dead && !e.dying) wsWhip(x, y, e.whipS); }); }
+          // Dec 1 (Pat: its last-push ring of shells came too late to see): the eye throws that turning ring of big
+          // shells twice during every beam sweep, so you learn it long before the end
+          if (e.mvI % 2) { wsBeam(e); for (const d of [0.35, 1.45]) later(d, () => { if (!e.dead && !e.dying && e.stage === 3) { e.rageRot = (e.rageRot || 0) + 0.31; wsShellRing(e); } });
+            e.whipS = -e.whipS; const [x, y] = wsAt(e, wsP(e.whipS * 90, -5)); later(0.6, () => { if (!e.dead && !e.dying) wsWhip(x, y, e.whipS); }); }
           e.kS = 1.2;
         }
         if (!e.mvI) wsChrysanthemum(e, ex, ey, dt);
@@ -120,7 +124,8 @@ function startBoss() {
       }
     },
     // the last push: a ring of shells out of the eye, turning a little each time
-    rageFire(e) { const [x, y] = wsAt(e, WS.eye); for (let i = 0; i < 10; i++) wsShell(x, y, e.rageRot + i * TAU / 10, 150); },
+    rageFire(e) { wsShellRing(e); },
+    rageFirst: 0.4,   // Dec 1: it dies fast once it rages, so the first ring comes at once, not after 1.6 s
     onDeath(e) {
       for (const o of enemies) if (o.parent === e && !o.dead) { o.dead = true; explode(o.x, o.y, 1.2); }
       bigBlast(e.x, e.y, 90, 18); cancelBullets(); bossRef = null;
