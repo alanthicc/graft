@@ -114,10 +114,9 @@ function drawMatriarch(e) {
     spr('st_m3_body', e.x, e.y, 1);
     sprGlow('st_m3_body_glow', e.x, e.y, 1, 0, (e.stage === 3 ? 0.9 : 0.5) + 0.4 * Math.sin(t * (e.stage === 3 ? 9 : 4)));
     ctx.restore();
-    const open = e.maw > 0.5, mk = open ? 'st_m_maw_open' : 'st_m_maw_closed', my = e.y + 19;
-    spr(mk, e.x, my, 1); sprGlow(mk + '_glow', e.x, my, 1, 0, open ? 0.7 + 0.3 * Math.sin(t * 10) : 0.3);
   });
-  if (e.maw > 0.5) heartGlow(e.x, e.y + 19 * k, 22, 0.35 + 0.25 * Math.sin(t * 10));
+  // her mouth is in the Gemini body itself: it glows when it opens
+  heartGlow(e.x, e.y + M3_MAW, e.maw > 0.5 ? 22 : 10, e.maw > 0.5 ? 0.35 + 0.25 * Math.sin(t * 10) : 0.12);
 }
 // the egg sac behind her, filling the top of the sky: it sways less than she does, heaves slowly, and once she dies
 // it sags away and fades

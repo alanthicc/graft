@@ -35,13 +35,15 @@ def glow_of(px):
     out = Image.fromarray(h, 'RGBA'); out.alpha_composite(im)
     return out, hit.any()
 
-def write(key, cv, scale, px=0.0, py=0.0, glow=True, man=None):
+def write(key, cv, scale, px=0.0, py=0.0, glow=True, man=None, glowfn=None):
+    if isinstance(cv, np.ndarray): cv = type('Cv', (), {'px': cv, 'w': cv.shape[1], 'h': cv.shape[0]})()
     im = Image.fromarray(cv.px, 'RGBA').resize((cv.w * 2, cv.h * 2), Image.NEAREST)
     im.save(os.path.join(OUT, key + '.png'))
     d = {'w': im.width / scale, 'h': im.height / scale, 'px': px, 'py': py}
     man[key] = d
     if glow:
-        g, any_ = glow_of(cv.px)
+        g, any_ = glow_of(cv.px) if glowfn is None else glowfn(cv.px)
+        if glowfn is not None: g = Image.fromarray(g, 'RGBA')
         if any_:
             g.resize((cv.w * 2, cv.h * 2), Image.NEAREST).save(os.path.join(OUT, key + '_glow.png'))
             man[key + '_glow'] = dict(d)
@@ -119,7 +121,16 @@ except ImportError:
 try:
     import matriarch3 as M3
     # v50: the Strider Matriarch (Pat, Nov 30): the egg sac backdrop, her body, six legs that move, two stumps
-    EXTRA += list(M3.jobs(BOSS))
+    # Dec 1 (Pat): the Matriarch's body, legs, stumps, sac and drift scraps now come from Pat's Gemini images
+    import gemini_m3 as GM
+    _gm = [('st_m3_body', GM.body, BOSS, {'glowfn': GM.glow_of}), ('st_m3_sac', lambda: GM.sac()[0], BOSS, {'glow': False})]
+    for _k in 'fmr':
+        for _sx, _s in ((-1, 'L'), (1, 'R')): _gm.append((f'st_m3_leg_{_k}{_s}', (lambda k=_k, sx=_sx: GM.leg(k, sx)), BOSS, {'glowfn': GM.glow_of}))
+    for _sx, _s in ((-1, 'L'), (1, 'R')): _gm.append((f'st_m3_stump_{_s}', (lambda sx=_sx: GM.stump(sx)), BOSS, {'glowfn': GM.glow_of}))
+    for _v, _b in enumerate(GM.SCRAPS_E): _gm.append((f'st_m3_drift_e{_v}', (lambda b=_b: GM.scrap(b, True)), BOSS, {'glow': False}))
+    for _v, _b in enumerate(GM.SCRAPS_C): _gm.append((f'st_m3_drift_c{_v}', (lambda b=_b: GM.scrap(b, False)), BOSS, {'glow': False}))
+    _gk = {j[0] for j in _gm}
+    EXTRA += [j for j in M3.jobs(BOSS) if j[0] not in _gk] + _gm
 except ImportError:
     pass
 
@@ -130,7 +141,7 @@ if __name__ == '__main__':
     n = 0
     for key, fn, scale, kw in jobs():
         if only and not any(key.startswith(o) for o in only): continue
-        write(key, fn(), scale, kw.get('px', 0.0), kw.get('py', 0.0), kw.get('glow', True), man)
+        write(key, fn(), scale, kw.get('px', 0.0), kw.get('py', 0.0), kw.get('glow', True), man, kw.get('glowfn'))
         n += 1
     json.dump(man, open(mp, 'w'), indent=1, sort_keys=True)
     print('wrote', n, 'sprites')

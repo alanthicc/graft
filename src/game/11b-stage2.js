@@ -395,8 +395,10 @@ function startSpindle() {
 // Phase 2: the maw opens and she sprays spirals, weaving streams and mites. Phase 3: rage.
 // Legs, right side in game units (the left is the mirror): [hip x, hip y, foot x, foot y]. Each leg's sprite is
 // centred on its hip, so it turns about the hip.
-const M3_LEGS = [[20.4, 28.9, 88.4, 124.1], [30.6, 13.6, 146.2, 57.8], [23.8, -3.4, 95.2, -127.5]], M3_LEG_KEYS = ['f', 'm', 'r'];
-const M3_ANK = [61.2, 66.3];          // the front leg's ankle, from its hip
+// Dec 1 (Pat): Gemini's Matriarch. The hips sit in her new body's sockets; the feet reach the same way as before
+const M3_LEGS = [[63.0, 16.25, 86.35, 115.39], [71.75, -22.5, 155.34, 67.66], [64.25, -61.25, 116.29, -172.64]], M3_LEG_KEYS = ['f', 'm', 'r'];
+const M3_MAW = 62;                    // her mouth, below her centre (game units)
+const M3_ANK = [36.47, 80.47];          // the front leg's ankle, from its hip
 // the egg sac is drawn behind everything (16b-deep-bg) where she hangs, and sinks away once she dies
 const MAT_SAC = { m: null, x: 180, y: -300, dieT: -1, fall: [] };
 function m3LegRot(m, i, side) {
@@ -420,7 +422,7 @@ function startMatriarch() {
   holdTimeline = true;
   MAT_SAC.dieT = -1; MAT_SAC.fall.length = 0;
   const m = spawn({ type: 'matriarch', name: 'HIVE MATRIARCH', x: 180, y: -110, hp: 240, boss: true, big: true, score: 40000, phase: 'enter', stage: 1, shotT: 1, t2: 0, t3: 0, spin: 0, maw: 0, childMax: 0,
-    boxes: [[0, -6, 40], [0, 40, 32]],
+    boxes: [[0, 12, 35], [0, 48, 24]],
     update(e, dt) {
       for (const f of MAT_SAC.fall) { f.t += dt; f.vy += 260 * dt; f.x += f.vx * dt; f.y += f.vy * dt; f.rot += f.vr * dt; }
       MAT_SAC.fall = MAT_SAC.fall.filter(f => f.y < H + 260);
@@ -460,7 +462,7 @@ function startMatriarch() {
       e.x = 180 + Math.sin(e.t * 0.4) * (e.stage === 1 ? 40 : 60);
       e.y = 135 + Math.sin(e.t * 0.65) * 14;
       e.shotT -= dt; e.t2 -= dt; e.t3 -= dt;
-      const k = ENEMY_S * BOSS_S, mx = e.x, my = e.y + 19 * k;
+      const mx = e.x, my = e.y + M3_MAW;
       // v35: she is where the leeches come from. Every few seconds she births one from her maw; it grafts onto a
       // claw (plating it) or, once her maw is open, onto her own flank (plating her). Shoot them off to get through.
       e.broodT = (e.broodT ?? 3) - dt;
