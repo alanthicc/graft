@@ -75,7 +75,7 @@ function startHalberd() {
   bossRef = h;
 }
 function hfShip(s, dt) {
-  const c = s.parent; s.t += dt; s.kick = Math.max(0, s.kick - dt * 4);
+  const c = s.parent; s.t += dt; s.kick = Math.max(0, s.kick - dt * 4); if (s.hardT > 0) s.hardT -= dt;
   const live = hfAlive(c), n = live.length, pace = [0, 0.55, 0.78, 1][n];
   // fly: down onto the eight, round it, or back up and away
   if (c.phase === 'leave') { s.y -= 120 * dt; s.rot = lerpAng(s.rot, 0, dt * 3); return; }
@@ -138,10 +138,19 @@ function hfLast(s) {
   kill(c);
   return true;
 }
+// v47: each ship that falls hardens the rest (Pat: they died before you could see their patterns). Survivors take
+// 65% damage with two left and 45% with one, flare red as they harden, and the fleet calls its curtain soon after,
+// so the patterns get shown before the fight ends
 function hfDown(s) {
   bigBlast(s.x, s.y, 16, 5);
-  const left = hfAlive(s.parent).length;
+  const c = s.parent, live = hfAlive(c).filter(o => o !== s), left = live.length;
   showToast(left === 2 ? 'ONE GUNSHIP DOWN' : 'ONE LEFT', '#ffd79a');
+  for (const o of live) {
+    o.dmgK = left === 2 ? 0.65 : 0.45; o.hardT = 0.9;
+    spark(o.x, o.y, 10, '#ff8a6a', 120); wave(o.x, o.y, 0.6, 0.5);
+  }
+  if (!(c.curtain > 0)) c.cT = Math.min(c.cT ?? 7, 2.2);
+  c.life = Math.min(c.life, 60 - 24);
 }
 // ---------- drawing ----------
 function hfDraw(v, x, y, rot, glow, kick) {
@@ -156,6 +165,11 @@ function hfDraw(v, x, y, rot, glow, kick) {
   scaledAt(x, y, HB_K, () => { spr(k, x, y, 1, rot + 0.0001); sprGlow(k + '_glow', x, y, 1, rot + 0.0001, glow); });
 }
 function drawHfShip(s) {
+  if (s.dmgK) {
+    // hardened: a red heat behind the hull, flaring as it hardens
+    const k = (s.dmgK < 0.5 ? 0.38 : 0.24) + Math.max(0, s.hardT || 0) * 0.7 + Math.sin(t * 6 + s.v) * 0.05;
+    glowDot(s.x, s.y, 44 + Math.max(0, s.hardT || 0) * 30, 'rgba(255,90,60,' + k.toFixed(3) + ')');
+  }
   hfDraw(s.v, s.x, s.y, s.rot, 0.45 + 0.3 * Math.sin(t * 4 + s.v) + s.kick * 0.4, s.kick);
   return true;
 }

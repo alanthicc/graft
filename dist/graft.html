@@ -3619,7 +3619,7 @@ function galaxy(x, y, e) {
 function damage(e, d, mult) {
   if (e.invuln || e.dead || cineLocked(e)) return false;
   if (e.absorb && e.absorb(e, d)) return true;
-  d *= stealArmour(e); e.hp -= d; e.flashT = 0.07;
+  d *= stealArmour(e) * (e.dmgK || 1); e.hp -= d; e.flashT = 0.07;
   if (e.hp <= 0) { if (e.onZero && e.onZero(e)) { impact('phase'); return true; } kill(e, mult || 1); }
   else { sfx.hit(e.x); checkRage(e); }
   return true;
@@ -3950,13 +3950,24 @@ function bloom(x) {
     popY: 150 + (x * 7) % 60,
     update(e, dt) {
       e.t += dt; e.y += 62 * dt; e.x = e.x0 + Math.sin(e.t * 1.6) * 18;
-      if (e.y > e.popY) { e.gone = true; bloomHoop(e); spark(e.x, e.y, 6, '#ff9cc8', 80); }
+      // v47: it winds up before it opens: the last 40 px it swells, glows and spins up (Pat: it just blanked out)
+      e.wind = clamp(1 - (e.popY - e.y) / 40, 0, 1);
+      e.sp = (e.sp ?? e.t * 2.2) + dt * 2.2 * (1 + e.wind * e.wind * 5);
+      if (e.y > e.popY) { e.gone = true; bloomHoop(e); }
       if (e.y > H + 20) e.gone = true;
     },
     onDeath(e) { bloomHoop(e); },
     draw: drawBloom });
 }
-function bloomHoop(e) { hoop(e.x, e.y, 16, 68, 10, thornsOn()); if (!sfx.bloomDie(e.x)) sfx.bloom(); }
+function bloomHoop(e) { hoop(e.x, e.y, 16, 68, 10, thornsOn()); bloomBurst(e); if (!sfx.bloomDie(e.x)) sfx.bloom(); }
+// v47: the burst that carries the bloom into its ring: its petals fling open and fade as the seeds leave, over a
+// white-pink flash and a shock ring, so the eye follows the bloom into the hoop instead of seeing it vanish
+function bloomBurst(e) {
+  const fr = Math.floor((e.sp ?? e.t * 2.2) / (TAU / 5) * BLOOM_FR) % BLOOM_FR;
+  parts.push({ kind: 'bpop', key: 'st_bloom_r' + fr, x: e.x, y: e.y, vx: 0, vy: 34, life: 0.32, max: 0.32, size: 1 });
+  spark(e.x, e.y, 10, '#ff9cc8', 110); spark(e.x, e.y, 4, '#ffd27a', 70);
+  wave(e.x, e.y, 0.45, 0.35);
+}
 // a line of blooms that sweeps across the screen, the other way each time
 let bloomFlip = 1;
 function bloomLine(n) { n += heatExtra(n); bloomFlip = -bloomFlip; for (let i = 0; i < n; i++) { const u = n > 1 ? i / (n - 1) : 0.5; later(i * 0.28, () => bloom(180 + bloomFlip * (u - 0.5) * 260)); } }
@@ -4295,7 +4306,7 @@ function startBoss() {
       if (e.canT <= 0) {
         e.canT = [0, 1.7, 2.6, 3][e.stage]; e.canS = -e.canS;
         const p = WS.cannons[e.canS < 0 ? 0 : 1];
-        for (let i = 0; i < 3; i++) later(i * 0.09, () => { if (e.dead || e.dying) return; const [x, y] = wsAt(e, p); wsShell(x, y, aim(x, y), 235); sfx.tankGun && sfx.tankGun(x); });
+        for (let i = 0, nS = e.stage === 1 ? 5 : 3; i < nS; i++) later(i * 0.08, () => { if (e.dead || e.dying) return; const [x, y] = wsAt(e, p); wsShell(x, y, aim(x, y), 235); sfx.tankGun && sfx.tankGun(x); });
       }
       if (e.stage === 1) {
         e.p1t = (e.p1t || 0) + dt;
@@ -4303,14 +4314,16 @@ function startBoss() {
         // a missile salvo off one wing's racks
         e.misT -= dt;
         if (e.misT <= 0) {
-          e.misT = 5.2; e.misS = -e.misS; const sx = e.misS;
+          e.misT = 3.4; e.misS = -e.misS; const sx = e.misS;
           WS.racks.forEach(([x, y], i) => later(i * 0.1, () => { if (e.dead || e.dying || e.stage !== 1) return; const [px, py] = wsAt(e, wsP(sx * x, y)); wsMissile(px, py, sx); }));
         }
         // combs off both wings' trailing edges, odd and even ports in turn
         e.combT -= dt;
         if (e.combT <= 0) {
-          e.combT = 3.2; e.combP ^= 1;
-          WS.ports.forEach((p, i) => { if (i % 2 !== e.combP) return; later(i * 0.05, () => { if (e.dead || e.dying || e.stage !== 1) return; for (const sx of [-1, 1]) { const x = e.x + sx * p[0], y = e.y + p[1], a = Math.PI / 2 + sx * 0.1; eshotX(x, y, a, 92); eshotX(x, y, a, 124); } }); });
+          // v47 (Pat: double or triple phase one): twice as often, three speeds, and the volleys alternate leaning out
+          // and leaning in, so the combs cross into a lattice you thread rather than a curtain you sit under
+          e.combT = 1.75; e.combP ^= 1; const lean = e.combP ? 0.1 : -0.07;
+          WS.ports.forEach((p, i) => { if (i % 2 !== e.combP) return; later(i * 0.05, () => { if (e.dead || e.dying || e.stage !== 1) return; for (const sx of [-1, 1]) { const x = e.x + sx * p[0], y = e.y + p[1], a = Math.PI / 2 + sx * lean; eshotX(x, y, a, 88); eshotX(x, y, a, 114); eshotX(x, y, a, 140); } }); });
         }
       } else if (e.stage === 3) {
         e.openT = (e.openT || 0) + dt;
@@ -4525,8 +4538,7 @@ function drawWrecks() {
     // it hazes into the sky as it sinks
     const fade = Math.min(0.75, (1 - p.sc) * 1.5); ctx.fillStyle = 'rgba(120,40,40,' + fade.toFixed(2) + ')'; ctx.fillRect(-w / 2, -h / 2, w, h);
     ctx.restore();
-    // the torn edges still glow
-    ctx.strokeStyle = 'rgba(255,140,60,' + (0.85 - fade).toFixed(2) + ')'; ctx.lineWidth = 1.4 / p.sc; ctx.stroke();
+    // v47: no glowing outline on the cut edges (Pat: it made the pieces look like puzzle pieces); the fire does that job
     ctx.restore();
   }
 }
@@ -4717,7 +4729,7 @@ function startHalberd() {
   bossRef = h;
 }
 function hfShip(s, dt) {
-  const c = s.parent; s.t += dt; s.kick = Math.max(0, s.kick - dt * 4);
+  const c = s.parent; s.t += dt; s.kick = Math.max(0, s.kick - dt * 4); if (s.hardT > 0) s.hardT -= dt;
   const live = hfAlive(c), n = live.length, pace = [0, 0.55, 0.78, 1][n];
   // fly: down onto the eight, round it, or back up and away
   if (c.phase === 'leave') { s.y -= 120 * dt; s.rot = lerpAng(s.rot, 0, dt * 3); return; }
@@ -4780,10 +4792,19 @@ function hfLast(s) {
   kill(c);
   return true;
 }
+// v47: each ship that falls hardens the rest (Pat: they died before you could see their patterns). Survivors take
+// 65% damage with two left and 45% with one, flare red as they harden, and the fleet calls its curtain soon after,
+// so the patterns get shown before the fight ends
 function hfDown(s) {
   bigBlast(s.x, s.y, 16, 5);
-  const left = hfAlive(s.parent).length;
+  const c = s.parent, live = hfAlive(c).filter(o => o !== s), left = live.length;
   showToast(left === 2 ? 'ONE GUNSHIP DOWN' : 'ONE LEFT', '#ffd79a');
+  for (const o of live) {
+    o.dmgK = left === 2 ? 0.65 : 0.45; o.hardT = 0.9;
+    spark(o.x, o.y, 10, '#ff8a6a', 120); wave(o.x, o.y, 0.6, 0.5);
+  }
+  if (!(c.curtain > 0)) c.cT = Math.min(c.cT ?? 7, 2.2);
+  c.life = Math.min(c.life, 60 - 24);
 }
 // ---------- drawing ----------
 function hfDraw(v, x, y, rot, glow, kick) {
@@ -4798,6 +4819,11 @@ function hfDraw(v, x, y, rot, glow, kick) {
   scaledAt(x, y, HB_K, () => { spr(k, x, y, 1, rot + 0.0001); sprGlow(k + '_glow', x, y, 1, rot + 0.0001, glow); });
 }
 function drawHfShip(s) {
+  if (s.dmgK) {
+    // hardened: a red heat behind the hull, flaring as it hardens
+    const k = (s.dmgK < 0.5 ? 0.38 : 0.24) + Math.max(0, s.hardT || 0) * 0.7 + Math.sin(t * 6 + s.v) * 0.05;
+    glowDot(s.x, s.y, 44 + Math.max(0, s.hardT || 0) * 30, 'rgba(255,90,60,' + k.toFixed(3) + ')');
+  }
   hfDraw(s.v, s.x, s.y, s.rot, 0.45 + 0.3 * Math.sin(t * 4 + s.v) + s.kick * 0.4, s.kick);
   return true;
 }
@@ -11238,10 +11264,11 @@ function steelNeedler(e) {
 function steelBloom(e) {
   if (!artOk('st_bloom')) return false;
   // v34: the spin plays drawn frames (one per BLOOM_FR step of its 72-degree symmetry) instead of rotating a bitmap
-  const fr = Math.floor(e.t * 2.2 / (TAU / 5) * BLOOM_FR) % BLOOM_FR, rot = fr * TAU / 5 / BLOOM_FR, key = 'st_bloom_r' + fr;
-  if (artOk(key)) spr(key, e.x, e.y, 1, 0); else spr('st_bloom', e.x, e.y, 1, e.t * 2.2);
-  sprGlow('st_bloom_glow', e.x, e.y, 1, rot || 0.0001, 0.6 + 0.3 * Math.sin(t * 8 + e.x));
-  glowDot(e.x, e.y, 6, 'rgba(255,170,60,' + (0.3 + 0.2 * Math.sin(t * 8 + e.x)).toFixed(2) + ')');   // v43: an amber gem now, not a red core
+  const sp = e.sp ?? e.t * 2.2, w = e.wind || 0, sc = 1 + w * w * 0.28;
+  const fr = Math.floor(sp / (TAU / 5) * BLOOM_FR) % BLOOM_FR, rot = fr * TAU / 5 / BLOOM_FR, key = 'st_bloom_r' + fr;
+  if (artOk(key)) spr(key, e.x, e.y, sc, 0); else spr('st_bloom', e.x, e.y, sc, sp);
+  sprGlow('st_bloom_glow', e.x, e.y, sc, rot || 0.0001, 0.6 + 0.3 * Math.sin(t * 8 + e.x) + w * 0.6);
+  glowDot(e.x, e.y, 6 + w * w * 10, 'rgba(255,' + Math.round(170 - w * 60) + ',' + Math.round(60 + w * 120) + ',' + (0.3 + 0.2 * Math.sin(t * (8 + w * 22) + e.x) + w * 0.35).toFixed(2) + ')');   // v43: an amber gem; v47 it flushes pink and pulses fast as it winds up
   return true;
 }
 function steelHusk(e) {
@@ -11951,7 +11978,8 @@ function drawEBullets() {
       ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
       // v35: hand-pixelled shots. Each bullet shimmers on its own phase so a wall of them glitters instead of blinking in step.
       for (const b of eBullets) {
-        const ph = Math.floor(t * 10 + b.x * 0.13 + b.y * 0.07);
+        // v47: each shot keeps its own frame offset; a phase from its position froze when its motion cancelled the clock
+        const ph = Math.floor(t * 10 + (b.p0 ?? (b.p0 = Math.random() * 8)));
         if (b.thorn) { pixDraw(SPR['pb_thorn' + dir16(b.vx, b.vy) + '_' + (ph & 1)].im, b.x, b.y); continue; }
         const tp = b.tint && SPR['pb_' + b.tint + '_seed_0'] ? 'pb_' + b.tint + '_' : 'pb_';
         // v36: the new boss shapes (diamond, halo, needle, barbed vine bud), in the boss's colour where it has them
@@ -12037,7 +12065,17 @@ function drawBlasts(disc, dot) {
   for (const q of parts) if (q.kind === 'plate') {
     const k = q.life / q.max; ctx.globalAlpha = Math.min(1, k * 2.5); spr(q.key, q.x, q.y, q.size, q.rot);
   }
+  // v47: a bloom opening into its ring: the petals swell outward and fade, with a hot flash at the heart
+  for (const q of parts) if (q.kind === 'bpop') {
+    const a = 1 - q.life / q.max;
+    ctx.globalAlpha = (1 - a) * (1 - a); spr(artOk(q.key) ? q.key : 'st_bloom', q.x, q.y, ENEMY_S * (1.3 + a * 1.4), a * 0.9);
+  }
   ctx.globalCompositeOperation = 'lighter';
+  for (const q of parts) if (q.kind === 'bpop') {
+    const a = 1 - q.life / q.max;
+    ctx.globalAlpha = 0.9 * (1 - a); ctx.fillStyle = '#ffc6e0'; disc(q.x, q.y, 14 * (1 - a * 0.6));
+    ctx.globalAlpha = 0.8 * (1 - a); ctx.fillStyle = '#fff6ea'; disc(q.x, q.y, 6 * (1 - a));
+  }
   for (const q of parts) if (q.kind === 'plate') { const k = q.life / q.max; if (k > 0.55) { ctx.globalAlpha = (k - 0.55) / 0.45 * 0.7; ctx.fillStyle = '#ff9a40'; disc(q.x, q.y, 2.2 * q.size); } }
   ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
   for (const q of parts) if (q.kind === 'fire' && !(q.wait > 0)) {

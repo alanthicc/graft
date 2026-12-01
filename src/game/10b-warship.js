@@ -82,7 +82,7 @@ function startBoss() {
       if (e.canT <= 0) {
         e.canT = [0, 1.7, 2.6, 3][e.stage]; e.canS = -e.canS;
         const p = WS.cannons[e.canS < 0 ? 0 : 1];
-        for (let i = 0; i < 3; i++) later(i * 0.09, () => { if (e.dead || e.dying) return; const [x, y] = wsAt(e, p); wsShell(x, y, aim(x, y), 235); sfx.tankGun && sfx.tankGun(x); });
+        for (let i = 0, nS = e.stage === 1 ? 5 : 3; i < nS; i++) later(i * 0.08, () => { if (e.dead || e.dying) return; const [x, y] = wsAt(e, p); wsShell(x, y, aim(x, y), 235); sfx.tankGun && sfx.tankGun(x); });
       }
       if (e.stage === 1) {
         e.p1t = (e.p1t || 0) + dt;
@@ -90,14 +90,16 @@ function startBoss() {
         // a missile salvo off one wing's racks
         e.misT -= dt;
         if (e.misT <= 0) {
-          e.misT = 5.2; e.misS = -e.misS; const sx = e.misS;
+          e.misT = 3.4; e.misS = -e.misS; const sx = e.misS;
           WS.racks.forEach(([x, y], i) => later(i * 0.1, () => { if (e.dead || e.dying || e.stage !== 1) return; const [px, py] = wsAt(e, wsP(sx * x, y)); wsMissile(px, py, sx); }));
         }
         // combs off both wings' trailing edges, odd and even ports in turn
         e.combT -= dt;
         if (e.combT <= 0) {
-          e.combT = 3.2; e.combP ^= 1;
-          WS.ports.forEach((p, i) => { if (i % 2 !== e.combP) return; later(i * 0.05, () => { if (e.dead || e.dying || e.stage !== 1) return; for (const sx of [-1, 1]) { const x = e.x + sx * p[0], y = e.y + p[1], a = Math.PI / 2 + sx * 0.1; eshotX(x, y, a, 92); eshotX(x, y, a, 124); } }); });
+          // v47 (Pat: double or triple phase one): twice as often, three speeds, and the volleys alternate leaning out
+          // and leaning in, so the combs cross into a lattice you thread rather than a curtain you sit under
+          e.combT = 1.75; e.combP ^= 1; const lean = e.combP ? 0.1 : -0.07;
+          WS.ports.forEach((p, i) => { if (i % 2 !== e.combP) return; later(i * 0.05, () => { if (e.dead || e.dying || e.stage !== 1) return; for (const sx of [-1, 1]) { const x = e.x + sx * p[0], y = e.y + p[1], a = Math.PI / 2 + sx * lean; eshotX(x, y, a, 88); eshotX(x, y, a, 114); eshotX(x, y, a, 140); } }); });
         }
       } else if (e.stage === 3) {
         e.openT = (e.openT || 0) + dt;
@@ -312,8 +314,7 @@ function drawWrecks() {
     // it hazes into the sky as it sinks
     const fade = Math.min(0.75, (1 - p.sc) * 1.5); ctx.fillStyle = 'rgba(120,40,40,' + fade.toFixed(2) + ')'; ctx.fillRect(-w / 2, -h / 2, w, h);
     ctx.restore();
-    // the torn edges still glow
-    ctx.strokeStyle = 'rgba(255,140,60,' + (0.85 - fade).toFixed(2) + ')'; ctx.lineWidth = 1.4 / p.sc; ctx.stroke();
+    // v47: no glowing outline on the cut edges (Pat: it made the pieces look like puzzle pieces); the fire does that job
     ctx.restore();
   }
 }

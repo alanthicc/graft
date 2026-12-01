@@ -45,10 +45,11 @@ function steelNeedler(e) {
 function steelBloom(e) {
   if (!artOk('st_bloom')) return false;
   // v34: the spin plays drawn frames (one per BLOOM_FR step of its 72-degree symmetry) instead of rotating a bitmap
-  const fr = Math.floor(e.t * 2.2 / (TAU / 5) * BLOOM_FR) % BLOOM_FR, rot = fr * TAU / 5 / BLOOM_FR, key = 'st_bloom_r' + fr;
-  if (artOk(key)) spr(key, e.x, e.y, 1, 0); else spr('st_bloom', e.x, e.y, 1, e.t * 2.2);
-  sprGlow('st_bloom_glow', e.x, e.y, 1, rot || 0.0001, 0.6 + 0.3 * Math.sin(t * 8 + e.x));
-  glowDot(e.x, e.y, 6, 'rgba(255,170,60,' + (0.3 + 0.2 * Math.sin(t * 8 + e.x)).toFixed(2) + ')');   // v43: an amber gem now, not a red core
+  const sp = e.sp ?? e.t * 2.2, w = e.wind || 0, sc = 1 + w * w * 0.28;
+  const fr = Math.floor(sp / (TAU / 5) * BLOOM_FR) % BLOOM_FR, rot = fr * TAU / 5 / BLOOM_FR, key = 'st_bloom_r' + fr;
+  if (artOk(key)) spr(key, e.x, e.y, sc, 0); else spr('st_bloom', e.x, e.y, sc, sp);
+  sprGlow('st_bloom_glow', e.x, e.y, sc, rot || 0.0001, 0.6 + 0.3 * Math.sin(t * 8 + e.x) + w * 0.6);
+  glowDot(e.x, e.y, 6 + w * w * 10, 'rgba(255,' + Math.round(170 - w * 60) + ',' + Math.round(60 + w * 120) + ',' + (0.3 + 0.2 * Math.sin(t * (8 + w * 22) + e.x) + w * 0.35).toFixed(2) + ')');   // v43: an amber gem; v47 it flushes pink and pulses fast as it winds up
   return true;
 }
 function steelHusk(e) {

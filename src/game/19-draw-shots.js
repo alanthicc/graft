@@ -51,7 +51,8 @@ function drawEBullets() {
       ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
       // v35: hand-pixelled shots. Each bullet shimmers on its own phase so a wall of them glitters instead of blinking in step.
       for (const b of eBullets) {
-        const ph = Math.floor(t * 10 + b.x * 0.13 + b.y * 0.07);
+        // v47: each shot keeps its own frame offset; a phase from its position froze when its motion cancelled the clock
+        const ph = Math.floor(t * 10 + (b.p0 ?? (b.p0 = Math.random() * 8)));
         if (b.thorn) { pixDraw(SPR['pb_thorn' + dir16(b.vx, b.vy) + '_' + (ph & 1)].im, b.x, b.y); continue; }
         const tp = b.tint && SPR['pb_' + b.tint + '_seed_0'] ? 'pb_' + b.tint + '_' : 'pb_';
         // v36: the new boss shapes (diamond, halo, needle, barbed vine bud), in the boss's colour where it has them
@@ -137,7 +138,17 @@ function drawBlasts(disc, dot) {
   for (const q of parts) if (q.kind === 'plate') {
     const k = q.life / q.max; ctx.globalAlpha = Math.min(1, k * 2.5); spr(q.key, q.x, q.y, q.size, q.rot);
   }
+  // v47: a bloom opening into its ring: the petals swell outward and fade, with a hot flash at the heart
+  for (const q of parts) if (q.kind === 'bpop') {
+    const a = 1 - q.life / q.max;
+    ctx.globalAlpha = (1 - a) * (1 - a); spr(artOk(q.key) ? q.key : 'st_bloom', q.x, q.y, ENEMY_S * (1.3 + a * 1.4), a * 0.9);
+  }
   ctx.globalCompositeOperation = 'lighter';
+  for (const q of parts) if (q.kind === 'bpop') {
+    const a = 1 - q.life / q.max;
+    ctx.globalAlpha = 0.9 * (1 - a); ctx.fillStyle = '#ffc6e0'; disc(q.x, q.y, 14 * (1 - a * 0.6));
+    ctx.globalAlpha = 0.8 * (1 - a); ctx.fillStyle = '#fff6ea'; disc(q.x, q.y, 6 * (1 - a));
+  }
   for (const q of parts) if (q.kind === 'plate') { const k = q.life / q.max; if (k > 0.55) { ctx.globalAlpha = (k - 0.55) / 0.45 * 0.7; ctx.fillStyle = '#ff9a40'; disc(q.x, q.y, 2.2 * q.size); } }
   ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
   for (const q of parts) if (q.kind === 'fire' && !(q.wait > 0)) {

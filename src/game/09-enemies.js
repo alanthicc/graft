@@ -67,13 +67,24 @@ function bloom(x) {
     popY: 150 + (x * 7) % 60,
     update(e, dt) {
       e.t += dt; e.y += 62 * dt; e.x = e.x0 + Math.sin(e.t * 1.6) * 18;
-      if (e.y > e.popY) { e.gone = true; bloomHoop(e); spark(e.x, e.y, 6, '#ff9cc8', 80); }
+      // v47: it winds up before it opens: the last 40 px it swells, glows and spins up (Pat: it just blanked out)
+      e.wind = clamp(1 - (e.popY - e.y) / 40, 0, 1);
+      e.sp = (e.sp ?? e.t * 2.2) + dt * 2.2 * (1 + e.wind * e.wind * 5);
+      if (e.y > e.popY) { e.gone = true; bloomHoop(e); }
       if (e.y > H + 20) e.gone = true;
     },
     onDeath(e) { bloomHoop(e); },
     draw: drawBloom });
 }
-function bloomHoop(e) { hoop(e.x, e.y, 16, 68, 10, thornsOn()); if (!sfx.bloomDie(e.x)) sfx.bloom(); }
+function bloomHoop(e) { hoop(e.x, e.y, 16, 68, 10, thornsOn()); bloomBurst(e); if (!sfx.bloomDie(e.x)) sfx.bloom(); }
+// v47: the burst that carries the bloom into its ring: its petals fling open and fade as the seeds leave, over a
+// white-pink flash and a shock ring, so the eye follows the bloom into the hoop instead of seeing it vanish
+function bloomBurst(e) {
+  const fr = Math.floor((e.sp ?? e.t * 2.2) / (TAU / 5) * BLOOM_FR) % BLOOM_FR;
+  parts.push({ kind: 'bpop', key: 'st_bloom_r' + fr, x: e.x, y: e.y, vx: 0, vy: 34, life: 0.32, max: 0.32, size: 1 });
+  spark(e.x, e.y, 10, '#ff9cc8', 110); spark(e.x, e.y, 4, '#ffd27a', 70);
+  wave(e.x, e.y, 0.45, 0.35);
+}
 // a line of blooms that sweeps across the screen, the other way each time
 let bloomFlip = 1;
 function bloomLine(n) { n += heatExtra(n); bloomFlip = -bloomFlip; for (let i = 0; i < n; i++) { const u = n > 1 ? i / (n - 1) : 0.5; later(i * 0.28, () => bloom(180 + bloomFlip * (u - 0.5) * 260)); } }
