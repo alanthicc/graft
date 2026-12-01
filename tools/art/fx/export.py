@@ -13,6 +13,7 @@ import layered as LY
 import regulars as RG
 import sentry_ideas as SI
 import stage2_ideas as S2
+import import_gen as IG
 from fleet import GEM as _GEM, PLUME as _PLUME
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..', '..'))
@@ -49,7 +50,9 @@ def write(key, cv, scale, px=0.0, py=0.0, glow=True, man=None):
 def jobs():
     E, B = ENEMY, BOSS
     # ---- Stage 1 regulars ----
-    yield 'st_drone', LY.drone, E, {}
+    # Dec 1 (Pat): the drone redrawn in Gemini from Pat's brief, brought onto the texel grid; drawn smaller so it
+    # keeps the old drone's size on screen (its canvas is 78 texels tall against the old 66)
+    yield 'st_drone', lambda: IG.from_native(os.path.join(ROOT, 'art', 'gen', 'drone_gemini_v1.png'))[0], E * 78 / 66, {}
     yield 'st_needler', lambda: RG.needler(part='body'), E, {}
     yield 'st_needler_wL', lambda: RG.needler(part='wL'), E, {'px': -2.4, 'py': 0.5}
     yield 'st_needler_wR', lambda: RG.needler(part='wR'), E, {'px': 2.4, 'py': 0.5}
