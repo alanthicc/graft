@@ -15,7 +15,7 @@ const BOSS_VOICE = {
   halberd:    { fam: 'metal', f0: 72, grit: 0.7 },
   warship:    { fam: 'metal', f0: 40, grit: 1 },
   spindle:    { fam: 'metal', f0: 118, grit: 0.5 },
-  brood:      { fam: 'hive', f0: 128, grit: 0.7 },
+  // brood: v45, Pat: the Broodline's voice didn't fit, so it keeps the usual blasts
   matriarch:  { fam: 'hive', f0: 66, grit: 1 },
   loom:       { fam: 'light', f0: 220, grit: 0.4 },
   helio:      { fam: 'light', f0: 165, grit: 0.6 },

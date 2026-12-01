@@ -103,12 +103,12 @@ function startTesseract() {
           if (e.shotT <= 0) { e.shotT = 0.55; for (const v of V) if (v.z > -0.2) eshotX(v.x, v.y, Math.atan2(v.dy, v.dx), 85); }
           if (e.t2 <= 0) { e.t2 = 2.2; tessNest(e.x, e.y, e.ra); }
         } else if (e.pat === 1) {
-          // the lowest corners burn straight down; the beams slide sideways as the cube turns, seeds between
+          // the four lowest corners burn straight down; the beams slide sideways as the cube turns, seeds between
           e.rv = 0.35;
           if (e.t2 <= 0) {
             e.t2 = 3.4;
-            const low = V.map((v, i) => [v.y, i]).sort((a, b) => b[0] - a[0]).slice(0, 2);
-            low.forEach(([, i], j) => laser({ get x() { return tessVerts(e)[i].x; }, get y() { return tessVerts(e)[i].y; }, get dead() { return e.dead; }, get gone() { return e.gone; } }, { a: Math.PI / 2, warn: 1.1, burn: 1.6, w: 4, col: '#a98bff', quiet: j > 0 }));
+            const low = V.map((v, i) => [v.y, i]).sort((a, b) => b[0] - a[0]).slice(0, 4);   // v45 (Pat): four beams, not two; a side lane over 70 wide always stays open
+            low.forEach(([, i], j) => laser({ get x() { return tessVerts(e)[i].x; }, get y() { return tessVerts(e)[i].y; }, get dead() { return e.dead; }, get gone() { return e.gone; } }, { a: Math.PI / 2, warn: 1.25, burn: 1.6, w: 4, col: '#a98bff', quiet: j > 0 }));
           }
           if (e.shotT <= 0) { e.shotT = 1.3; tessOct(e.x, e.y, e.ra, 0); }
         } else {

@@ -11,6 +11,7 @@ sys.path.insert(0, os.path.dirname(__file__))
 import possessed as PZ
 import layered as LY
 import regulars as RG
+import sentry_ideas as SI
 from fleet import GEM as _GEM, PLUME as _PLUME
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..', '..'))
@@ -64,6 +65,9 @@ def jobs():
     for k in ('lam_head', 'tur_base', 'tur_gun', 'mite', 'leech', 'sp_core', 'sp_arm'):
         yield 'st_' + k, ((lambda k=k: TK.dim(getattr(LY, k)())) if k in ('tur_base', 'tur_gun') else getattr(LY, k)), E, {}
     yield 'st_lam_seg', LY.lam_seg, E, {}
+    # v45 (Pat's pick): the Nautilus; its shell spins for the ring, the flesh and eye sit in its mouth, the tentacles are drawn live
+    yield 'st_naut_shell', lambda: SI.nautilus(part='shell'), E, {}
+    yield 'st_naut_body', lambda: SI.nautilus(part='body'), E, {}
     yield 'st_lam_seg2', lambda: LY.lam_seg(29, True), E, {}
     # ---- the Lattice Warden as the possessed warship ----
     Z = 0.78

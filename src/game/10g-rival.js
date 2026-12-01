@@ -51,7 +51,7 @@ function rivalUpdate(e, dt) {
     e.leave = true;
     if (state === 'play' && !bossRef) showToast(e.plates.length ? 'IT GOT AWAY WITH ' + e.plates.length + ' PLATES' : 'THE RIVAL FLED', '#ff8fc8');
   }
-  if (e.leave) { e.y -= 170 * dt; if (e.y < -70) { e.gone = true; if (state === 'play') rivalLoot = e.plates.length; } return; }
+  if (e.leave) { e.bank = (e.bank || 0) * Math.max(0, 1 - dt * 6); e.y -= 170 * dt; if (e.y < -70) { e.gone = true; if (state === 'play') rivalLoot = e.plates.length; } return; }
   // drift across the upper screen, swooping at the nearest enemy bullet it can reach
   let tx = W / 2 + Math.sin(e.life * 0.55 + e.ph) * W * 0.3, ty = H * (0.2 + 0.07 * Math.sin(e.life * 0.9 + e.ph));
   let best = null, bd = 150 * 150;
@@ -61,6 +61,9 @@ function rivalUpdate(e, dt) {
   const k = Math.min(1, dt * (best ? 3.2 : 1.6));
   e.x += (tx - e.x) * k; e.y += (ty - e.y) * k;
   e.x = clamp(e.x, 24, W - 24);
+  // v45 (Pat): it banks into its slides the way the player's ship does
+  const bx0 = e.bx === undefined ? e.x : e.bx; e.bx = e.x;
+  e.bank = (e.bank || 0) + (clamp((e.x - bx0) / Math.max(dt, 1e-3) / 150, -1, 1) - (e.bank || 0)) * Math.min(1, dt * 11);
   // graze: enemy bullets that pass close become plates
   if (e.plates.length < 36) for (const b of eBullets) {
     if (b.life <= 0 || b.rival) continue;
@@ -109,11 +112,14 @@ function rivalDie(e) {
   showToast('RIVAL DOWN', '#ff9ad0'); impact('big');
 }
 function drawRival(e) {
+  // v45: roll frames st_rival_r1..4 (tools/art/steel/roll.py --rival), 15 degree steps to 60 at full slide, mirrored the other way
+  const ra = clamp(e.bank || 0, -1, 1) * BANK_MAX, ri = Math.min(4, Math.round(Math.abs(ra) / ROLL_STEP));
+  const rk = ri && artOk('st_rival_r' + ri) ? 'st_rival_r' + ri : 'st_rival', bx = Math.max(0.6, Math.cos(ra * 0.8));
   ctx.save(); ctx.translate(e.x, e.y); ctx.scale(SHIP_S, -SHIP_S);
   // its engines face up, a cold cyan flame
   ctx.globalCompositeOperation = 'lighter';
-  for (const ex of [-2.4, 2.4]) {
-    const fl = 10 + Math.sin(t * 40 + ex) * 1.5 + Math.random() * 2;
+  for (const ex0 of [-2.4, 2.4]) {
+    const ex = ex0 * bx, fl = 10 + Math.sin(t * 40 + ex0) * 1.5 + Math.random() * 2;
     ctx.fillStyle = 'rgba(200,250,255,0.9)'; ctx.fillRect(ex - 0.6, 18, 1.2, fl * 0.35);
     ctx.fillStyle = 'rgba(40,170,200,0.7)'; ctx.fillRect(ex - 1, 18 + fl * 0.3, 2, fl * 0.7);
   }
@@ -125,6 +131,8 @@ function drawRival(e) {
     }
     ctx.globalAlpha = 1;
   };
-  lay(false); spr('st_rival', 0, 0, 1); lay(true);
+  ctx.save(); ctx.scale(bx, 1); lay(false); ctx.restore();
+  ctx.save(); if (rk !== 'st_rival' && ra < 0) ctx.scale(-1, 1); spr(rk, 0, 0, 1); ctx.restore();
+  ctx.save(); ctx.scale(bx, 1); lay(true); ctx.restore();
   ctx.restore();
 }

@@ -31,9 +31,9 @@ function store(k, v) {
   return null;
 }
 const MODES = {
-  arcade: { key: 'arcade', name: 'ARCADE', lives: 3, bspd: 1, scoreK: 1, cracks: true, desc: '3 ships. The game as designed.' },
-  casual: { key: 'casual', name: 'CASUAL', lives: 5, bspd: 0.82, scoreK: 0.5, cracks: false, desc: '5 ships, slower bullets, softer cracks, half score.' },
-  hard:   { key: 'hard', name: 'HARD', lives: 3, bspd: 1.15, scoreK: 1.5, cracks: true, desc: '3 ships, faster bullets, 1.5x score.' },
+  arcade: { key: 'arcade', name: 'ARCADE', lives: 3, conts: 3, bspd: 1, scoreK: 1, cracks: true, desc: '3 ships. The game as designed.' },
+  casual: { key: 'casual', name: 'CASUAL', lives: 5, conts: 5, bspd: 0.82, scoreK: 0.5, cracks: false, desc: '5 ships, slower bullets, softer cracks, half score.' },
+  hard:   { key: 'hard', name: 'HARD', lives: 3, conts: 2, bspd: 1.15, scoreK: 1.5, cracks: true, desc: '3 ships, faster bullets, 1.5x score.' },
 };
 const MODE_ORDER = ['casual', 'arcade', 'hard'];
 let MODE = MODES[store('graft.mode')] || MODES.arcade;

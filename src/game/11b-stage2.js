@@ -36,7 +36,7 @@ function lamprey(x0, o) {
     }, draw: drawLamprey });
 }
 // a turret grown into the hull: it scrolls with the floor, tracks you, and alternates aimed rods with rings
-function turret(x, o) {
+function hullTurret(x, o) {
   o = o || {};
   // v43 (Pat): smaller and dimmer, down on the hull, and its shells climb up to you like the tanks'
   return spawn({ type: 'turret', ground: true, armor: true, x, y: -24, hp: 14, score: 1200, gunA: Math.PI / 2, fireT: 0.6 + (x / W) * 0.8, alt: 0, boxes: [[0, 0, 15 * GROUND_K]],
@@ -59,6 +59,75 @@ function turret(x, o) {
       e.recoil = Math.max(0, (e.recoil || 0) - dt * 5);
       if (e.y > H + 40) e.gone = true;
     }, draw: drawTurret });
+}
+// v45 (Pat: "on stage 2 we shouldnt have grounded turrets, that doesnt make sense in the space setting"; his pick
+// of three ideas): the Nautilus, a coiled armoured shell with the graft spilling out of its mouth, one eye and five
+// tentacles. It glides down to a hover line and keeps the turret's three volleys: the tentacles flare and spit the fan,
+// the eye fires the aimed burst, and the whole creature spins once to shed the ring. Then it jets away up the screen,
+// shell first, in pulses. NAUT_ON = false brings the old hull turret back.
+const NAUT_ON = true, NAUT_K = 1.0, NAUT_STAY = 8.5, NAUT_TX = 0.769 * ENEMY_S * NAUT_K;   // NAUT_TX: game units per art texel
+const NAUT_ARMS = [-0.95, -0.5, 0, 0.5, 0.95];
+function turret(x, o) { return NAUT_ON ? nautilus(x, o) : hullTurret(x, o); }
+// the tentacles as points, in world space: five arms from the flesh, fanned wider while e.flare is up, drawn in
+// on each jet pulse, swaying, and swung round with the spin
+function nautArms(e) {
+  const T = NAUT_TX, sp = 1 + 0.6 * (e.flare || 0), pull = 1 - 0.35 * (e.pulse || 0), ca = Math.cos(e.spin || 0), sa = Math.sin(e.spin || 0), out = [];
+  NAUT_ARMS.forEach((a0, k) => {
+    const a = a0 * sp, x0 = a0 * 8, y0 = 4.2 + 2, pts = [];
+    for (let i = 0; i < 7; i++) {
+      const w = Math.sin(t * 3.1 + i * 0.9 + k * 1.7 + (e.ph || 0)) * (0.6 + i * 0.25);
+      const lx = (x0 + Math.sin(a) * i * 3 * pull + w) * T, ly = (y0 + i * 3.6 * Math.cos(a * 0.6) * pull) * T;
+      pts.push([e.x + lx * ca - ly * sa, e.y + e.bob + lx * sa + ly * ca]);
+    }
+    out.push(pts);
+  });
+  return out;
+}
+function nautilus(x, o) {
+  o = o || {};
+  const hy = o.hy ?? 92 + ((x * 37) % 50);
+  return spawn({ type: 'nautilus', x, x0: x, y: -46, hy, hp: 16, score: 1200, aimA: Math.PI / 2, fireT: 1.2 + (x / W) * 0.6, alt: 0, life: 0, ph: x * 0.05, spin: 0, bob: 0,
+    boxes: [[0, -3 * NAUT_TX, 17 * NAUT_TX], [0, 5 * NAUT_TX, 8 * NAUT_TX]],
+    update(e, dt) {
+      e.t += dt; e.life += dt; e.bob = Math.sin(e.t * 1.9 + e.ph) * 1.4;
+      if (e.life < NAUT_STAY) {
+        e.y += (e.hy - e.y) * Math.min(1, dt * 1.5);
+        e.x = clamp(e.x0 + Math.sin(e.life * 0.6 + e.ph) * 16, 26, W - 26);
+        e.pulse = Math.max(0, (e.pulse || 0) - dt * 2.5);
+      } else {
+        // jets away shell first: a kick every 0.7 s, the arms drawn in on each kick, drifting between
+        e.jetT = (e.jetT ?? 0) - dt;
+        if (e.jetT <= 0) { e.jetT = 0.7; e.vy = (e.vy || 0) + 150; e.pulse = 1; }
+        e.vy *= Math.max(0, 1 - dt * 1.6); e.y -= e.vy * dt; e.pulse = Math.max(0, e.pulse - dt * 2.2);
+      }
+      e.aimA = lerpAng(e.aimA, aim(e.x, e.y), Math.min(1, dt * 3));
+      e.flare = Math.max(0, (e.flare || 0) - dt * 3);
+      if (e.spinT > 0) {
+        // the ring: one whole turn, shed as it passes halfway
+        e.spinT -= dt; const u = 1 - Math.max(0, e.spinT) / 0.75;
+        e.spin = TAU * (u * u * (3 - 2 * u));
+        if (!e.rang && u >= 0.5) { e.rang = true; const off = gapOn(e.x, e.y, 10); for (let i = 1; i < 10; i++) eshot(e.x, e.y + e.bob, off + i * TAU / 10, 80); sfx.sowerOpen(e.x); }
+        if (e.spinT <= 0) e.spin = 0;
+      }
+      e.fireT -= dt;
+      if (e.life < NAUT_STAY - 0.4 && e.y > 30 && e.fireT <= 0) {
+        e.fireT = 1.7; e.alt++;
+        const ex = e.x, ey = e.y + e.bob + 4.2 * NAUT_TX;
+        if (e.alt % 4 === 0) {
+          // the fan: the arms flare and each tip spits one shot
+          e.flare = 1; const arms = nautArms(e);
+          arms.forEach((pts, j) => { const [tx, ty] = pts[pts.length - 1]; eshot(tx, ty, e.aimA + (j - 2) * 0.22, 112 - Math.abs(j - 2) * 6); });
+          sfx.needlerFire(e.x);
+        } else if (e.alt % 3) {
+          for (let j = 0; j < 3; j++) later(j * 0.14, () => { if (!e.dead && !e.gone) eshot(e.x, e.y + e.bob + 4.2 * NAUT_TX, e.aimA, 145 - j * 12); });
+          if (thornsOn() && e.alt % 3 === 2) eshot(ex, ey, e.aimA, 205, true);
+          sfx.needlerFire(e.x);
+        } else { e.spinT = 0.75; e.rang = false; }
+      }
+      if (e.y < -70 && e.life > NAUT_STAY) e.gone = true;
+    },
+    onDeath(e) { sfx.sowerDie(e.x); },
+    draw: drawNautilus });
 }
 // two mites in three spit, the first soon and the second a little later
 let miteN = 0;

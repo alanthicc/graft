@@ -107,6 +107,7 @@ function startVictory(e) {
 // holds there a beat, then corkscrews away; the swing shows off the hard banks of the new roll frames
 const V_LINE = 0.9, V_DIVE = 1.35, V_BURST = 2.0, V_OUT = 0.45, V_SWOOP = 1.2, V_SETTLE = 0.6, V_CORK = 2.4;
 const V_END = V_BURST + V_OUT + V_SWOOP + V_SETTLE + V_CORK, V_LOW = H - 104;
+const V_KICK = 0.62, V_CLIMB = 150;   // v45: the corkscrew climbs V_CLIMB in the first V_KICK of its time, then blasts off
 function updateVictory(p, dt) {
   const v = victory; v.t += dt;
   const ease = (u) => u < 0 ? 0 : u > 1 ? 1 : 1 - Math.pow(1 - u, 3);
@@ -161,13 +162,28 @@ function updateVictory(p, dt) {
         for (let i = 0; i < 8; i++) { const sd = i % 2 ? 1 : -1, sp = rand(90, 170); parts.push({ x: p.x + sd * rand(6, 12), y: p.y + 26, vx: sd * sp, vy: rand(10, 50), life: rand(0.9, 1.4), max: 1.4, size: rand(9, 15), kind: 'smoke' }); }
         for (let i = 0; i < 16; i++) { const a = Math.PI / 2 + rand(-1.1, 1.1), sp = rand(120, 320); parts.push({ x: p.x, y: p.y + 20, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: rand(0.3, 0.6), max: 0.6, size: rand(1.5, 2.8), kind: 'spark', color: i % 2 ? '#fff2b0' : '#ffa040' }); }
       }
-      v.ign += dt; v.thrust = Math.min(1, v.ign / 0.08);
+      v.ign += dt; v.thrust = v.blast ? Math.min(2, 1 + (t - v.blast) * 12) : Math.min(1, v.ign / 0.08);
       if (Math.random() < 0.9) parts.push({ x: p.x + rand(-3, 3), y: p.y + 34, vx: rand(-25, 25), vy: rand(140, 260), life: rand(0.2, 0.35), max: 0.35, size: rand(2, 3.4), kind: 'spark', color: Math.random() < 0.5 ? '#9fe6ff' : '#3aa8ff' });
       if (Math.random() < 0.3) parts.push({ x: p.x + rand(-4, 4), y: p.y + 84, vx: rand(-20, 20), vy: rand(30, 90), life: rand(0.8, 1.2), max: 1.2, size: rand(7, 12), kind: 'smoke' });
       if (Math.random() < 0.6) parts.push({ x: p.x + rand(-3, 3), y: p.y + 26, vx: rand(-60, 60), vy: rand(200, 360), life: 0.3, max: 0.3, size: rand(1.4, 2.4), kind: 'spark', color: Math.random() < 0.5 ? '#eafcff' : '#5ac8ff' });
-      v.rollA = (v.rollA || 0) + TAU * 3.6 * spinUp * dt / V_CORK;
+      // v45 (Pat: "speed up as it exits, like a blast of speed"): a slow rolling climb up a third of the screen,
+      // then the afterburner kicks: a shock ring, a white-hot plume twice as long, the sky rushing past, and the
+      // ship is gone off the top in a blink
+      v.rollA = (v.rollA || 0) + TAU * (v.blast ? 6 : 3) * spinUp * dt / V_CORK;
       p.roll = v.rollA; p.spin = 0; p.x = CX;
-      p.y = V_LOW - (V_LOW + 60) * Math.pow(s, 2.2);
+      if (s < V_KICK) p.y = V_LOW - V_CLIMB * Math.pow(s / V_KICK, 1.6);
+      else {
+        if (!v.blast) {
+          v.blast = t; v.ign = 0; v.by0 = p.y; v.vy = 260;
+          wave(p.x, p.y + 30, 1.1, 0.45); flash = Math.max(flash, 0.16); shake = Math.max(shake, 0.7); rumble(0.9, 1, 260);
+          sfx.afterburn(); sfx.boom(false, p.x); scrollV = Math.max(scrollV, 900);
+          for (let i = 0; i < 26; i++) { const a = Math.PI / 2 + rand(-0.5, 0.5), sp = rand(200, 480); parts.push({ x: p.x + rand(-4, 4), y: p.y + 30, vx: Math.cos(a) * sp * 0.8, vy: Math.sin(a) * sp, life: rand(0.25, 0.5), max: 0.5, size: rand(1.5, 3), kind: 'spark', color: Math.random() < 0.5 ? '#ffffff' : '#7fd8ff' }); }
+          for (let i = 0; i < 10; i++) { const sd = i % 2 ? 1 : -1, sp = rand(140, 260); parts.push({ x: p.x + sd * rand(4, 10), y: p.y + 34, vx: sd * sp, vy: rand(20, 80), life: rand(0.6, 1), max: 1, size: rand(8, 13), kind: 'smoke' }); }
+        }
+        v.vy += 5200 * dt; p.y -= v.vy * dt;   // from 260 to over 1500 units a second in a quarter of a second
+        // speed streaks peeling off the hull as it goes
+        for (let i = 0; i < 3; i++) parts.push({ x: p.x + rand(-10, 10), y: p.y + rand(-10, 30), vx: 0, vy: rand(500, 900), life: rand(0.08, 0.16), max: 0.16, size: rand(1.2, 2.2), kind: 'spark', color: i ? '#cfefff' : '#ffffff' });
+      }
     }
     if (v.t >= V_END || p.y < -40) stageClear();
   }

@@ -21,7 +21,7 @@ function updateMut(dt) {
     }
     g.mutT += dt;
     if (m === 'barb') {
-      g.mutCd -= dt;
+      g.mutCd = Math.max(0, g.mutCd - dt);
       const tg = nearestTarget(player.x, player.y - 40, 1);
       if (g.mutCd <= 0 && tg) {
         g.mutCd = 1.5 + Math.random() * 0.4;
@@ -94,9 +94,11 @@ function drawMut(list, layer, lv) {
     ctx.globalAlpha = (0.9 + 0.1 * grow) * (dull ? 0.35 : 1); spr('st_lpm' + lv + '_' + p, 0, 0, 1); ctx.globalAlpha = 1;
     if (m === 'barb') {
       // two thorns sprout outward from the plate, green-tipped, and swell before each shot
-      const pump = 1 + 0.3 * Math.max(0, 1 - (g.mutCd || 0) * 2.5);
+      // v45 (Pat: "sometimes they are way way too long"): the swell is capped, so a barb waiting with no target
+      // in range no longer grows its thorns on and on; they stay short
+      const pump = 1 + 0.3 * clamp(1 - (g.mutCd || 0) * 2.5, 0, 1);
       for (const s of [-1, 1]) {
-        const bx = cx + nx * s * rad * 0.3, by = cy + ny * s * rad * 0.3, dx = ux * 0.85 + nx * s * 0.45, dy = uy * 0.85 + ny * s * 0.45, len = (3 + rad * 0.9) * grow * pump;
+        const bx = cx + nx * s * rad * 0.3, by = cy + ny * s * rad * 0.3, dx = ux * 0.85 + nx * s * 0.45, dy = uy * 0.85 + ny * s * 0.45, len = Math.min(6, 2.5 + rad * 0.75) * grow * pump;
         ctx.fillStyle = '#0c1208'; tLine(bx, by, bx + dx * len, by + dy * len, 1.5);
         ctx.fillStyle = '#86b452'; tLine(bx, by, bx + dx * len * 0.9, by + dy * len * 0.9, 0.8);
         ctx.fillStyle = '#d8ffb0'; tLine(bx, by, bx + dx * len * 0.55, by + dy * len * 0.55, 0.3);

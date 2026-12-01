@@ -92,7 +92,9 @@ function drawAttract() {
 // the usual game over.
 let contLeft = 0, continues = 0;
 const CONT_LEN = 10;
-function offerContinue() { if (practice || attract) return false; contLeft = CONT_LEN; state = 'over'; stateT = 0; saveHi(); return true; }
+// v45 (Pat: "reduce the number of continues, or else there is no challenge"): 3 in arcade, 2 in hard, 5 in casual
+const contsLeft = () => Math.max(0, (MODE.conts || 3) - continues);
+function offerContinue() { if (practice || attract || contsLeft() <= 0) return false; contLeft = CONT_LEN; state = 'over'; stateT = 0; saveHi(); return true; }
 function continueTick(dt) {
   if (state !== 'over' || contLeft <= 0) return;
   const before = Math.ceil(contLeft - 1);
@@ -116,6 +118,6 @@ function drawContinue() {
   const n = Math.max(0, Math.ceil(contLeft - 1)), f = 1 - (contLeft - Math.floor(contLeft));
   const sz = 64 * (1 + 0.25 * Math.max(0, 1 - f * 4));
   steelText(String(n), W / 2, 330 + sz * 0.3, sz, n <= 3 ? '#ffb0b8' : '#ffe2a8', n <= 3 ? '#b3243a' : '#b0702a');
-  txt('SCORE ' + pad(score, 8) + (continues ? '   CONTINUES ' + continues : ''), W / 2, 368, 10, UI.txt, 'center');
+  txt('SCORE ' + pad(score, 8) + '   ' + (contsLeft() === 1 ? 'LAST CONTINUE' : contsLeft() + ' CONTINUES LEFT'), W / 2, 368, 10, UI.txt, 'center');
   blinkPrompt(prompt2('TO CONTINUE'), 388);
 }

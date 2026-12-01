@@ -6,6 +6,7 @@
 # The game mirrors a frame for the other roll direction. The first few steps are the banks (30, 45, 60 degrees
 # in play), and the whole set is the corkscrew at the end of a stage.
 #   python3 tools/art/steel/roll.py [outdir]   (no outdir: writes art/pixel/<ship>_r1..12.png and the manifest)
+#   python3 tools/art/steel/roll.py --rival    (the rival's st_rival_r1..4, the banks only)
 import json, math, os, sys
 from PIL import Image
 import numpy as np
@@ -108,13 +109,15 @@ def palette(src):
     return np.concatenate([p, INK[None]])
 
 def main():
-    out = sys.argv[1] if len(sys.argv) > 1 else None
+    # v45: --rival makes the black rival's bank frames (15..60 degrees; it never corkscrews)
+    rival = '--rival' in sys.argv; args = [a for a in sys.argv[1:] if a != '--rival']
+    out = args[0] if args else None
     man_p = os.path.join(PIX, 'manifest.json'); man = json.load(open(man_p))
-    for k in SHIPS:
+    for k in (['st_rival'] if rival else SHIPS):
         p = os.path.join(PIX, k + '.png')
         if not os.path.exists(p): continue
         src = Image.open(p).convert('RGBA'); pal = palette(src)
-        for i in range(1, N + 1):
+        for i in range(1, (4 if rival else N) + 1):
             im = frame(src, i * STEP, pal); name = '%s_r%d' % (k, i)
             im.save(os.path.join(out or PIX, name + '.png'))
             if not out: man[name] = dict(man[k])

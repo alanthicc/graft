@@ -13,7 +13,7 @@ function update(dt) {
   scrollV += (vT - scrollV) * Math.min(1, dt * 1.6);
   scroll += scrollV * dt;
   // the sky turns from dawn to the hive's red light as the boss closes in, and back once it is beaten
-  const moodT = state === 'play' || state === 'paused' ? (bossRef ? 1 : clamp((stageT - 56) / 38, 0, 1)) : 0;
+  const moodT = state === 'play' || state === 'paused' ? (stageN === 1 ? clamp((stageT - 8) / 89, 0, 1) : bossRef ? 1 : clamp((stageT - 56) / 38, 0, 1)) : 0;   // v45 (Pat): Stage 1 reddens steadily over the level, no jump at the Halberd Fleet
   skyMood += (moodT - skyMood) * Math.min(1, dt * 0.5);
   if (state === 'play') updateLaunch(dt); else if (state !== 'paused') launch = null;
   if (banner) { banner.t += dt; if (banner.t > banner.dur) banner = null; }
@@ -44,6 +44,7 @@ function update(dt) {
   updateParts(dt);
   updateBuds(dt); updateHazards(dt); updateCine(dt); updateFlesh(dt); updateSteal(dt); updateStealSeeds(dt); updateMut(dt); updateRival(dt); updateBloom(dt); updateReact(dt); updateBuzz(dt); updateBossVoice();
   enemies = enemies.filter(e => !e.dead && !e.gone);
+  flashSafety(dt);   // v45: no bullets and no deaths under a white-out
   if (state === 'play' && lives <= 0 && !player.alive && player.respawn <= 0) gameOver();
 }
 
@@ -185,7 +186,7 @@ function hitEnemies() {
 }
 function playerHit() {
   const p = player;
-  if (!p.alive || p.inv > 0 || p.enter > 0 || state !== 'play' || victory) return;
+  if (!p.alive || p.inv > 0 || p.enter > 0 || state !== 'play' || victory || shipShielded()) return;
   p.alive = false; lives--; p.respawn = 1.6; heatAdd(-0.3); if (stageStats) stageStats.lost++;
   if (chain > 0) { popup(p.x, p.y - 30, 'CHAIN LOST', '#ff8f8f'); say('Chain lost.', 3); }
   chain = 0; relHeld = false; streak = 0; streakT = 0;

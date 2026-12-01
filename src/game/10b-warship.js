@@ -130,7 +130,7 @@ function wsLockGone(e) {
   if (enemies.some(o => o.parent === e && o.lock && !o.dead)) return;
   e.stage = 2; e.childMax = WS.turrets.length * WS_TUR_HP; e.scars = [];
   for (const h of hazards) if (h.src === e) h.dead = true;
-  cancelBullets(); shake = Math.max(shake, 0.6); flash = Math.max(flash, 0.2); sfx.boom(true, e.x);
+  flash = Math.max(flash, FLASH_WASH + 0.04); cancelBullets(); shake = Math.max(shake, 0.6); sfx.boom(true, e.x);   // v45: the bullets go under the white
   for (const p of WS.slabs) { const [x, y] = wsAt(e, p); explode(x, y, 1.8); wreckFall(x, y, 1.4); }
   shatter(e);
   showBanner('PHASE 2', 'THE ARMOUR IS OFF', '#ffb347', 2.4);
