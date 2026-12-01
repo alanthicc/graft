@@ -8,7 +8,7 @@
 //  lock:  the 12th graft of a run clamps armour plates round the shell with a hard thump.
 //  skin:  as the rings fill, strands of flesh grow between neighbouring seeds, so a full shell reads as alive.
 // GF.biteStop is the one knob for the freeze: set it to 0 to cut it.
-const GF = { biteStop: 0.016, flinch: 1.7, runGap: 0.2, veinT: 0.22 };
+const GF = { biteStop: 0.02, flinch: 2.3, runGap: 0.2, veinT: 0.22 };
 let gfRun = 0, gfLastAt = -9, gfPump = 0, gfRunHeat = 0, gfFlinchX = 0, gfFlinchY = 0, gfLock = 0;
 const gfVeins = [];
 // a seed has just been grafted (the tendril is lashing out for it)
@@ -24,8 +24,8 @@ function graftClamp(g) {
   const dx = g.fx - player.x, dy = g.fy - player.y, L = Math.hypot(dx, dy) || 1, k = GF.flinch / Math.max(1, g.run * 0.35);
   gfFlinchX += dx / L * k; gfFlinchY += dy / L * k;
   if (g.run <= 1 && GF.biteStop > 0) hitStop = Math.max(hitStop, GF.biteStop);
-  spark(g.fx, g.fy, 2, '#ff8fb0', 60);
-  rumble(0.18, 0.4, 150);
+  spark(g.fx, g.fy, 3, '#ff8fb0', 70);
+  rumble(0.24, 0.5, 150);
   gvClamp(g);
 }
 // the seed seats in its slot: a bead of light starts down the tendril

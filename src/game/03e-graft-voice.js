@@ -4,9 +4,9 @@
 //  graze: a dry skritch while a bullet skims you
 //  catch: the tendril lashing out, a quiet whip
 //  clamp: the bite, when the tendril closes on the seed: a hard hit built from layers (a metal or bone transient, a wet
-//         body, a low thump), a few milliseconds apart so they read as one blow. A run gets heavier, not higher: each
-//         link drops a hair of pitch and adds weight (Pat, Dec 1: the first batch was "so bright and happy and
-//         cartoony", so every layer now sits low, with the top rolled off and no chirping bubbles)
+//         body, a low thump), a few milliseconds apart so they read as one blow. Every layer sits low, with the top
+//         rolled off and no chirping bubbles (Pat, Dec 1: the first batch was "so bright and happy and cartoony").
+//         Each link of a run climbs a semitone; the wet layer climbs half as far
 //  seat:  a short wet seal as the seed sinks into its slot
 // A whole ring locking, or the twelfth link of a run, adds the heavy lock and a hair of a freeze.
 // Each layer is rendered once into the sound bank (several takes), like the other heavy effects.
@@ -170,7 +170,7 @@ function gvJobs(sr) {
   add('gv_growl', gvGrowl, [301, 302, 303]); add('gv_slam', gvSlam, [311, 312, 313]);
   return J;
 }
-// each voice: [layer, volume, delay in s, how far it sinks along a run]
+// each voice: [layer, volume, delay in s, how much of the run's climb it takes]
 const GV_RECIPE = {
   BITE:    { hit: [['gv_metal', 0.55, 0, 1], ['gv_wet', 0.45, 0.005, 0.5], ['gv_thump', 0.40, 0.003, 0]], seal: 0.32 },
   MAW:     { hit: [['gv_crunch', 0.7, 0, 1], ['gv_wet', 0.5, 0.008, 0.5], ['gv_thumpH', 0.44, 0.002, 0]], seal: 0.4 },
@@ -184,11 +184,11 @@ let gvAt = 0;
 function gvClamp(g) {
   if (!actx || muted || !gvOn()) return;
   const R = GV_RECIPE[GRAFT_SNDS[graftSnd]], now = actx.currentTime;
-  const at = Math.max(now, gvAt + 0.038); if (at - now > 0.18) return;    // a crowd of clamps plays as a tight trill
+  const at = Math.max(now, gvAt + 0.042); if (at - now > 0.2) return;     // a crowd of clamps plays as a tight trill
   gvAt = at;
   const [x] = graftPos(g), pan = panX(x), step = Math.min((g.run || 1) - 1, 12), d = at - now;
-  const weight = 1 + step * 0.03;                                          // a run hits harder and sinks a little
-  for (const [name, vol, dl, sink] of R.hit) bank(name, vol * weight, { pan, rate: Math.pow(2, -step * sink * 0.25 / 12), vary: 0.03, delay: d + dl, verb: 0.04 });
+  // each link of a run climbs a semitone (Pat, Dec 1: "bring back the climbing pitch"); the wet layer climbs half as far
+  for (const [name, vol, dl, climb] of R.hit) bank(name, vol, { pan, rate: Math.pow(2, step * climb / 12), vary: 0.03, delay: d + dl, verb: 0.04 });
   if (g.ringLock || g.run === 12) { bank('ringLock', 0.6, { pan, vary: 0, verb: 0.12, delay: d + 0.03, rate: 0.8, lp: 3500 }); bank('gv_thumpH', 0.55, { delay: d + 0.03, vary: 0 }); if (g.fx !== undefined) hitStop = Math.max(hitStop, 0.03); }
 }
 // the seat: the seed sinks into its slot
@@ -204,6 +204,6 @@ function gvGraze(x) { if (gate('graze', 45)) bank('gv_skritch', 0.12, { pan: pan
 function gvDemo() {
   for (let i = 0; i < 5; i++) {
     const g = { run: i + 1, ring: 0, slot: 0, ringLock: i === 4 };
-    setTimeout(() => gvCatch(W / 2), i * 140); setTimeout(() => gvClamp(g), i * 140 + 85); setTimeout(() => gvSeat(g), i * 140 + 220);
+    setTimeout(() => gvCatch(W / 2), i * 140); setTimeout(() => gvClamp(g), i * 140 + 100); setTimeout(() => gvSeat(g), i * 140 + 260);
   }
 }
