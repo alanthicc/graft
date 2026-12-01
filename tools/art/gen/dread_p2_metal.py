@@ -42,8 +42,9 @@ BRASS = [hx(c) for c in ('#3a2608', '#7a5414', '#b8862a', '#e8c25a', '#fff0b0')]
 PLUME = [hx(c) for c in ('#1b2f8a', '#2f62e8', '#6aa8ff', '#bfe2ff', '#ffffff')]
 CORE = [hx(c) for c in ('#300006', '#7a0512', '#c81428', '#ff4048')]
 STEELB = [hx(c) for c in ('#243150', '#3a4d74', '#5a74a0', '#8aa6cc')]   # the blue-grey of the pylons and nacelles
+FLESH = [hx(c) for c in ('#1c0507', '#3a0c11', '#5e151b', '#842628', '#a8443e', '#cc7262')]   # Dec 1 (Pat): the gore stays, in its own ramp
 EYEP = [hx(c) for c in ('#6e4a48', '#a8847a', '#d8c0aa', '#f6ead8', '#6a2a08', '#c85a10', '#ff9a2a')]   # the eye: sclera, iris
-PAL = np.array([OL, DARK] + GUNR + BRASS + PLUME + CORE + STEELB + EYEP, np.float32)
+PAL = np.array([OL, DARK] + GUNR + BRASS + PLUME + CORE + STEELB + FLESH + EYEP, np.float32)
 W8 = np.array([0.30, 0.59, 0.11], np.float32) ** 0.5
 
 def texels(img, w, eye=None, mean=False):

@@ -178,9 +178,8 @@ function updateResults() {
   const n = Math.floor((stateT - RES_T0) / RES_DT) + 1, shown = clamp(n, 0, RES_ROWS);
   if (shown > (stageStats.shown || 0)) { stageStats.shown = shown; tone(380 + shown * 70, 0.05, 'square', 0.04); }
   if (stateT >= RES_STAMP && !stageStats.stamped) {
-    stageStats.stamped = true; shake = Math.max(shake, 0.35); flash = Math.max(flash, 0.2); sfx.armor();
-    // v52: the grade lands with a heavy thud, not the explosion it used to borrow (Pat heard it as something blowing up)
-    tone(95, 0.16, 'triangle', 0.16, 0.5); tone(55, 0.26, 'sine', 0.22, 0.6); noise(0.05, 0.08, 1800);
+    stageStats.stamped = true; shake = Math.max(shake, 0.35); flash = Math.max(flash, 0.2); sfx.armor(); sfx.boom(true, W / 2);
+    // the grade lands with an explosion (Pat, Dec 1: "its better than the thud")
     if (stageStats.grade === 'S' || stageStats.grade === 'A') later(0.25, () => sfx.oneup());
     say('Grade ' + stageStats.grade + '.', 4);
   }
