@@ -63,7 +63,9 @@ function startBroodline() {
           return;
         }
         if (e.phase !== 'fight') return;
-        const segs = enemies.filter(o => o.parent === e && !o.dead);
+        const segs = enemies.filter(o => o.parent === e && o.type === 'bl_seg' && !o.dead);
+        // v52: safety net, if every carriage is gone the head opens even if no carriage's death got here
+        if (e.stage === 1 && !segs.length && e.openHead) { e.openHead(); return; }
         if (e.stage === 1) {
           // the unlock wave: each carriage opens a beat after the one in front of it
           e.waveT -= dt;
@@ -109,12 +111,15 @@ function startBroodline() {
       draw: drawBroodline });
     const podGone = () => {
       if (e0.dead || e0.stage !== 1) return;
-      if (enemies.some(o => o.parent === e0 && !o.dead)) return;
+      // v52: only carriages count. A plate the Broodline stole from you also hangs on her as a child, and it used to
+      // hold phase 2 shut after every carriage was shot out (Pat: she went unkillable until she flew away)
+      if (enemies.some(o => o.parent === e0 && o.type === 'bl_seg' && !o.dead)) return;
       // every pod is gone: the head cracks open and comes for you faster
       e0.stage = 2; e0.invuln = false; e0.armor = false; e0.childMax = 0; e0.hp = e0.maxhp = 170; e0.rate = 0.95; e0.fanT = 1;
       cancelBullets(); shake = Math.max(shake, 0.4); sfx.alarm();
       showBanner('PHASE 2', 'THE HEAD IS OPEN', '#ff6b7e', 2);
     };
+    e0.openHead = podGone;
     for (let i = 0; i < BL_N; i++) spawn({ type: 'bl_seg', part: true, bigPart: true, parent: e0, i, x: e0.x, y: -200, hp: 30, invuln: true, score: 1500, open: 0, openIn: 0, shut: 0, globT: 0,
       boxes: [[0, 0, 15 / BL_K]],
       update(n, dt) {
@@ -146,7 +151,7 @@ function blSpr(k, x, y, r, flip) {
 }
 function drawBroodline(e) {
   if (!artOk('st_bl_head')) { ctx.fillStyle = '#7d9ab0'; for (const p of e.segPos) { ctx.beginPath(); ctx.arc(p.x, p.y, 14, 0, TAU); ctx.fill(); } ctx.beginPath(); ctx.arc(e.x, e.y, 20, 0, TAU); ctx.fill(); return true; }
-  const segs = []; for (const o of enemies) if (o.parent === e && !o.dead) segs[o.i] = o;
+  const segs = []; for (const o of enemies) if (o.parent === e && o.type === 'bl_seg' && !o.dead) segs[o.i] = o;
   // tail first, then the carriages back to front, so the head sits on top
   const tp = e.segPos[BL_N];
   if (tp) blSpr('st_bl_tail', tp.x, tp.y, tp.r);

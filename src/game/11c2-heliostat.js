@@ -78,7 +78,7 @@ function startHeliostat() {
               },
               onDeath(n) {
                 const mm = n.parent; explode(n.x, n.y, 1.4, '#cfe8ff'); spark(n.x, n.y, 14, '#e8f6ff', 160);
-                if (!enemies.some(o => o.parent === mm && !o.dead && o !== n)) hsOpen(mm);
+                if (!enemies.some(o => o.parent === mm && o.type === 'hs_sat' && !o.dead && o !== n)) hsOpen(mm); // v52: a stolen plate is a child too, so count only mirrors
                 else showToast('A MIRROR FALLS', '#ffc04a');
               },
               draw() {} });
@@ -102,7 +102,7 @@ function startHeliostat() {
         for (let j = 0; j < 3; j++) later(j * 0.12, () => { if (bossRef === e) for (const k of [-0.16, 0, 0.16]) eshotX(x, y, c + k, 150, { look: 1 }); });
       }
       if (e.stage === 1) {
-        const sats = enemies.filter(o => o.parent === e && !o.dead && o.inT >= 1);
+        const sats = enemies.filter(o => o.parent === e && o.type === 'hs_sat' && !o.dead && o.inT >= 1);
         // the lens and the satellites: a beam bounced through two of them, from wherever they are
         e.beamT -= dt;
         if (e.beamT <= 0 && sats.length) {

@@ -230,6 +230,41 @@ function crownFeast() {
   h.hand = 1;
   for (let i = 0; i < 6; i++) later(1.1 + i * 0.3, () => leech(i % 2 ? 330 - i * 14 : 30 + i * 14, { hostRef: h, crown: true, slot: i, hp: 11 }));
 }
+// v52, the Swarm (Pat: "maybe dozens"): after the crown, three schools of eight leeches snake across the sky in
+// file. Two drones hover ahead of each school; as the school swims past, the leech nearest a free drone peels off
+// and grafts on, plating it. Kill the drones before the school reaches them and nothing gets armoured. Twice on its
+// way across, each school ripples a shot down its length, head to tail, cyan and red by turns.
+const SCHOOLS = [
+  { path: (s) => [-30 + 92 * s, 112 + 46 * Math.sin(2.1 * s)], end: 5.6, zips: [1.9, 3.7], hosts: [[120, 150], [262, 96]] },
+  { path: (s) => [390 - 92 * s, 180 + 50 * Math.sin(2.1 * s + 1)], end: 5.6, zips: [1.9, 3.7], hosts: [[240, 228], [96, 138]] },
+  { path: (s) => [-30 + 74 * s, -24 + 46 * s + 38 * Math.sin(2.6 * s)], end: 6.6, zips: [2.2, 4.4], hosts: [[150, 112], [280, 238]] },
+];
+const SCHOOL_N = 8, SCHOOL_LAG = 0.24;
+function leechSchool(i) {
+  const S = { ...SCHOOLS[i], t: 0, claimed: 0 };
+  for (const [hx, hy] of S.hosts) hoverDrone(hx, hy, 9);
+  sfx.leechLatch(S.path(0)[0]);
+  for (let k = 0; k < SCHOOL_N; k++) leech(-60, { y: -60, mode: 'school', school: S, k, lag: k * SCHOOL_LAG, hp: 4, score: 300 });
+}
+function leechSchoolStep(e, dt) {
+  const S = e.school; if (S.f !== t) { S.f = t; S.t += dt; }   // one clock per school, whoever is left alive
+  const s = S.t - e.lag;
+  if (s < 0) { e.x = -60; e.y = -60; return; }
+  if (s > S.end) { e.gone = true; return; }
+  const [x, y] = S.path(s), [x2, y2] = S.path(s + 0.02);
+  e.x = x; e.y = y; e.ang = Math.atan2(y2 - y, x2 - x);
+  // the ripple: each leech fires a beat after the one in front, from wherever it is along the body
+  for (let z = 0; z < S.zips.length; z++) if (!(e.zip > z) && S.t >= S.zips[z] + e.k * 0.07) {
+    e.zip = z + 1;
+    if (e.y > 10 && e.y < 430 && e.x > 0 && e.x < W) eshotX(e.x, e.y, aim(e.x, e.y), 104, { look: 1, tint: (e.k + z) % 2 ? 'cy' : '' });
+  }
+  // peel off onto a free drone close by (at most one leech per drone)
+  if (S.claimed < S.hosts.length) for (const o of enemies) {
+    if (o.type !== 'drone' || o.dead || o.gone || o.claimed || o.leechN > 0) continue;
+    if ((o.x - e.x) ** 2 + (o.y - e.y) ** 2 > 62 * 62) continue;
+    o.claimed = true; S.claimed++; e.mode = 'seek'; e.hostRef = o; e.school = null; break;
+  }
+}
 function leechHost(e) {
   if (e.hostRef) return !e.hostRef.dead && !e.hostRef.gone && (e.crown ? e.hostRef.life < e.hostRef.stay - 1 : !(e.hostRef.leechN > 0)) ? e.hostRef : null;
   // a leech born of the Matriarch only grafts onto her: a free foreleg first, then her own flanks once her maw is open
@@ -271,9 +306,10 @@ function leechClot(e) {
 // well before it fires. Kill the leech and the host is bare again.
 function leech(x, o) {
   o = o || {};
-  return spawn({ type: 'leech', small: true, x, y: o.y ?? -16, hp: o.hp || 7, hostRef: o.hostRef || null, ring: !!o.ring, col: o.col || '', spinDir: o.spinDir || 1, ringT: o.off || 0, cyc: 0, score: 700, host: null, mode: 'seek', fireT: 0.6, fed: 0, beamT: 0, gorged: false, mother: o.mother || null, slot: o.slot || 0, crown: !!o.crown, boxes: [[0, 0, 9]],
+  return spawn({ type: 'leech', small: true, x, y: o.y ?? -16, hp: o.hp || 7, score: o.score || 700, mode: o.mode || 'seek', school: o.school || null, k: o.k || 0, lag: o.lag || 0, hostRef: o.hostRef || null, ring: !!o.ring, col: o.col || '', spinDir: o.spinDir || 1, ringT: o.off || 0, cyc: 0, host: null, fireT: 0.6, fed: 0, beamT: 0, gorged: false, mother: o.mother || null, slot: o.slot || 0, crown: !!o.crown, boxes: [[0, 0, 9]],
     update(e, dt) {
       e.t += dt;
+      if (e.mode === 'school') { leechSchoolStep(e, dt); return; }
       if (e.mode === 'seek') {
         const h = leechHost(e);
         if (h) {
@@ -506,7 +542,7 @@ function startMatriarch() {
     onDeath(e) {
       for (const o of enemies) if (o !== e && !o.dead) { o.dead = true; explode(o.x, o.y, o.big ? 1.4 : 0.8); }
       bigBlast(e.x, e.y, 40, 14); cancelBullets(); bossRef = null;
-      MAT_SAC.dieT = t; MAT_SAC.x = 180 + (e.x - 180) * 0.7; MAT_SAC.y = e.y - 75;
+      MAT_SAC.dieT = t; MAT_SAC.x = 180 + (e.x - 180) * 0.7; MAT_SAC.y = e.y - 75; sacBurstStart();
       startVictory(e);
     },
     draw: drawMatriarch });
@@ -530,6 +566,7 @@ const TL2 = [
   // v49: Pat's crafted Stage 2 patterns (Murmuration, Feeding ring, Golden spiral, Vertebrae, Gravity well)
   // v51: fewer stray leeches and lampreys; the leech gets its one big moment instead, the Feast
   [27, () => murmuration(false)],
+  [29.5, () => { bloom(80); bloom(280); }],   // v52: the lulls filled
   [31, () => { lamprey(100, { n: 7 }); lamprey(260, { n: 7, amp: -95 }); }],
   [34.5, () => { preview('acid', 120); feedPair(); }],
   [39.5, () => turret(180, { mode: 'spiral', hy: 118, stay: 7, hp: 60, armor: true })],
@@ -537,17 +574,22 @@ const TL2 = [
   [42.5, () => miteSwarm('left', 6)],
   [44.5, () => miteSwarm('right', 6)],
   [46.5, () => { needlerSquad(5); leech(180); }],
-  [49.5, () => { sower(180, { ty: 110 }); droneWave('right', 5); }],
+  [48.8, () => { sower(180, { ty: 110 }); droneWave('right', 5); }],
   [52, () => startBroodline()],
   [54, () => { turret(90); turret(270); }],
   [57, () => { lamprey(180, { n: 8, amp: 110, rib: true }); later(5, () => lamprey(180, { n: 8, amp: -110, rib: true })); }],
+  [61.5, () => { lancer(70, { mode: 'aim' }); later(0.8, () => lancer(290, { mode: 'aim' })); miteSwarm('center', 8); }],
+  [64, () => { bloom(120); bloom(240); }],
   [66, () => sowerHelix()],
   [69.5, () => murmuration(true)],
   [78, () => crownFeast()],
-  [93, () => gravityWell()],
-  [98.5, () => { lancer(50, { mode: 'aim' }); later(1.6, () => lancer(310, { mode: 'aim' })); }],
+  [84, () => leechSchool(0)],
+  [87.5, () => leechSchool(1)],
+  [91, () => leechSchool(2)],
+  [95.5, () => gravityWell()],
+  [100.5, () => { lancer(50, { mode: 'aim' }); later(1.6, () => lancer(310, { mode: 'aim' })); }],
   [105.5, () => { lamprey(200, { n: 8, rib: true }); needler(80, 0.6); needler(280, 0.9); }],
-  [111.5, () => { feedPair(); miteSwarm('left', 6); }],
+  [110.2, () => { feedPair(); miteSwarm('left', 6); }],
   [116.5, () => turret(180, { mode: 'spiral', hy: 112, stay: 6.5, hp: 60, armor: true })],
   [123.5, () => { needlerSquad(5); miteSwarm('center', 8); }],
   [128.5, () => { showBanner('WARNING', 'THE MATRIARCH STIRS', '#ff6b7e', 2.8); sfx.alarm(); }],

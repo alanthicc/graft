@@ -123,7 +123,7 @@ function drawMatriarch(e) {
 function drawMatSac() {
   const m = MAT_SAC.m; let x, y, a = 1;
   if (m && !m.dead && enemies.includes(m)) { x = 180 + (m.x - 180) * 0.7; y = m.y - 75; }
-  else if (MAT_SAC.dieT >= 0 && t - MAT_SAC.dieT < 3.2) { const d = t - MAT_SAC.dieT; x = MAT_SAC.x; y = MAT_SAC.y + d * d * 14; a = 1 - d / 3.2; }
+  else if (MAT_SAC.dieT >= 0 && t - MAT_SAC.dieT < SAC_HEAVE + SAC_SPLIT) { if (artOk('st_m3_sac')) drawSacBurst(t - MAT_SAC.dieT); return; }   // v52: it bursts
   else return;
   if (!artOk('st_m3_sac')) return;
   const k = ENEMY_S * BOSS_S, heave = 1 + 0.012 * Math.sin(t * 1.4);
