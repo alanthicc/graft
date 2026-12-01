@@ -85,9 +85,9 @@ function choirVoice(f, dur, vol, delay, sag) {
 function crackle(n, spread, vol, delay) { for (let i = 0; i < n; i++) sn(0.012 + Math.random() * 0.02, vol * (0.5 + Math.random() * 0.5), 'bandpass', 1500 + Math.random() * 4000, 0, { q: 2, delay: (delay || 0) + Math.random() * spread }); }
 let chackAt = 0, chackN = 0, latchRun = 0;
 // v36b: which voice a graft plays (Options, GRAFT SOUND): Pat's three bio-tech voices, or the v33 chack
-const GRAFT_SNDS = ['CHITIN', 'SYNAPSE', 'FERRO', 'CHACK', 'KA-CHUNK', 'BITE', 'MAW', 'RIVET'];   // Dec 1: BITE, MAW, RIVET play on the clamp (03e-graft-voice.js)
+const GRAFT_SNDS = ['CHITIN', 'SYNAPSE', 'FERRO', 'CHACK', 'KA-CHUNK', 'BITE', 'MAW', 'RIVET', 'SINEW', 'GRISTLE', 'ANVIL'];   // Dec 1: BITE to ANVIL play on the clamp (03e-graft-voice.js)
 let ringLockPending = false;   // v35: set when a graft fills a whole ring, so the next KA-CHUNK lands the heavy ring lock
-let graftSnd = (() => { const v = parseInt(store('graft.graftsnd'), 10); return v >= 0 && v < GRAFT_SNDS.length ? v : GRAFT_SNDS.indexOf('BITE'); })();   // v33: when the last graft chack was scheduled, and how many so far
+let graftSnd = (() => { const v = parseInt(store('graft.graftsnd'), 10); return v >= 0 && v < GRAFT_SNDS.length ? v : GRAFT_SNDS.indexOf('SINEW'); })();   // v33: when the last graft chack was scheduled, and how many so far
 const sfx = {
   // your gun: a soft hiss and a tiny pluck, quiet because it never stops
   // your gun: a tight, punchy pulse with a little kick under it, short so it never smears

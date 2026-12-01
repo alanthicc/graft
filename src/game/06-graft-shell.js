@@ -1,7 +1,7 @@
 // ---------- the graft shell ----------
 const RING_N = [6, 12, 18], RING_R = [18, 27, 36], RING_SPIN = [0.5, 0.36, 0.24], GRAZE_R = 18, RIPE_TIME = 4;
 // a grafted seed is caught by a tendril: it lashes out for GRAFT_REACH of GRAFT_FLY seconds, then reels the seed in
-const GRAFT_FLY = 0.26, GRAFT_REACH = 0.4;
+const GRAFT_FLY = 0.22, GRAFT_REACH = 0.38;   // Dec 1: a hair snappier (was 0.26, 0.4), so the bite lands at 84 ms, not 104
 const rings = [new Array(6).fill(null), new Array(12).fill(null), new Array(18).fill(null)];
 const ringRot = [0, 0, 0];
 let shellK = 1, focusing = false, touchFocus = false;
