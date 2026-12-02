@@ -2,5 +2,8 @@
   "stage1": { "loopStart": 52.815, "loopEnd": 162.814 },
   "stage2": { "loopStart": 35.063, "loopEnd": 169.181 },
   "stage3": { "from": 44.075, "fadeIn": 1.5, "loopStart": 62.7157, "loopEnd": 164.533 },
-  "boss": { "from": 65.82, "fadeIn": 0.12, "loopStart": 70.96, "loopEnd": 147.76 }
+  "boss": { "from": 65.82, "fadeIn": 0.12, "loopStart": 70.96, "loopEnd": 147.76 },
+  "stage4": { "from": 39.082, "fadeIn": 1.5, "loopStart": 58.282, "loopEnd": 163.882 },
+  "stage5": { "from": 43.21, "fadeIn": 1.5, "loopStart": 56.45, "loopEnd": 142.519 },
+  "title": { "loopStart": 25.449, "loopEnd": 122.949 }
 }
