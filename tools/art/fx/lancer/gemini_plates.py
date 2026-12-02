@@ -29,9 +29,11 @@ def texture(L):
     T = np.zeros((2 * A.CH, 2 * A.CW, 4), np.uint8); T[BOX[1]:BOX[3], BOX[0]:BOX[2]] = px
     return T
 
-def render(i, lv):
-    """the plate as export.py draws it: the cropped canvas at 2x, and the crop's corner in canvas pixels"""
-    fold.use(lv / (LV - 1))
+def render(i, lv, painted=False):
+    """the plate as export.py draws it: the cropped canvas at 2x, and the crop's corner in canvas pixels.
+    painted: the open layout Pat's pictures were made on (before the Dec 2 bell and wing changes)"""
+    if painted: fold.use_painted()
+    else: fold.use(lv / (LV - 1))
     cv = A.draw({i}, 'gun', ship=False)
     a = cv.px[..., 3] > 0; ys, xs = np.nonzero(a); y0, y1, x0, x1 = ys.min(), ys.max(), xs.min(), xs.max()
     im = np.array(Image.fromarray(cv.px[y0:y1 + 1, x0:x1 + 1], 'RGBA').resize(((x1 - x0 + 1) * 2, (y1 - y0 + 1) * 2), Image.NEAREST))
@@ -81,12 +83,13 @@ def affine(src, dst):
 def main():
     Ts = {L: texture(L) for L in (1, 2, 3)}
     for i in range(36):
-        im0, c0, p0, cw, ch = render(i, 0)
+        # the paint, on the layout the pictures were made on
+        im0, c0, p0, cw, ch = render(i, 0, painted=True)
         open_ = paint_open(im0, c0, Ts[LAYER(i)])
-        if i in HP.HAND: open_ = HP.paint(i, im0)   # the nose forks and the bell, painted by hand
-        Image.fromarray(open_, 'RGBA').save(os.path.join(OUT, 'st_lp0_%d.png' % i))
+        if i in HP.HAND:   # the nose forks and the bell, painted by hand on the plate as it is now
+            im0, c0, p0, cw, ch = render(i, 0); open_ = HP.paint(i, im0)
         a0 = open_[..., 3] > 0; ink0 = rim(a0)
-        for lv in range(1, LV):
+        for lv in range(LV):
             im, c, p, _, _ = render(i, lv)
             h, w = im.shape[:2]; a = im[..., 3] > 0; ink = rim(a)
             # canvas pixels of each folded pixel's centre, back to texels about the centre, then onto the open plate

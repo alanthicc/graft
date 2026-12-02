@@ -9,6 +9,8 @@ GOLD = (193, 162, 99); GOLDHI = (236, 214, 146); GOLDDK = (120, 86, 44)
 RED = (210, 70, 82); REDHI = (255, 160, 160)
 CYAN = (58, 168, 255); CYANHI = (168, 228, 255)
 HAND = {0: 'fork', 1: 'fork', 34: 'bell', 35: 'bell'}
+# Dec 2 (Pat): the forks read a shade brighter than the jet they hug; they take the ship's own lit steel instead
+F_LIT = (182, 202, 215); F_SHADE = (159, 185, 201); F_CREASE = (112, 134, 152); F_HI = (206, 221, 230)
 
 def _edges(b):
     p = np.pad(b, 1)
@@ -25,19 +27,19 @@ def fork(rgb, b):
         if not len(row): continue
         a, z = row.min(), row.max(); xc = a + (z - a) * 0.5
         for x in row:
-            rgb[y, x] = PALE if x < xc - 0.5 else MID if x < xc + 0.5 else LIGHT
-    rgb[rt] = MID; rgb[dn] = DEEP; rgb[up] = HI
+            rgb[y, x] = F_LIT if x < xc - 0.5 else F_CREASE if x < xc + 0.5 else F_SHADE
+    rgb[rt] = F_CREASE; rgb[dn] = DEEP; rgb[up] = F_HI
     # gold trim down the inner edge, brighter toward the tip
     for y in range(y0, y1 + 1):
         row = np.nonzero(b[y])[0]
         if len(row) >= 3:
             rgb[y, row.min()] = GOLDHI if y < y0 + (y1 - y0) * 0.45 else GOLD
     # a chamfered tip: the top few rows bright
-    for y in range(y0, min(y1, y0 + 3)): rgb[y][b[y]] = HI
+    for y in range(y0, min(y1, y0 + 3)): rgb[y][b[y]] = F_HI
     # one panel line two thirds down, and a red light under the tip on the outer face
     py = int(y0 + (y1 - y0) * 0.66)
     row = np.nonzero(b[py])[0]
-    if len(row) >= 3: rgb[py, row.min() + 1:row.max()] = DEEP; rgb[py + 1, row.min() + 1:row.max()] = HI
+    if len(row) >= 3: rgb[py, row.min() + 1:row.max()] = DEEP; rgb[py + 1, row.min() + 1:row.max()] = F_HI
     ly = int(y0 + (y1 - y0) * 0.22); row = np.nonzero(b[ly])[0]
     if len(row) >= 4:
         x = row.max() - 1; rgb[ly:ly + 2, x] = RED; rgb[ly, x] = REDHI
