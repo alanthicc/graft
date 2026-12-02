@@ -15,6 +15,8 @@ import sentry_ideas as SI
 import stage2_ideas as S2
 import import_gen as IG
 import gemini_moth as GMO
+import gemini_sower as GSO
+import gemini_heliostat as GHS
 from fleet import GEM as _GEM, PLUME as _PLUME
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..', '..'))
@@ -74,9 +76,9 @@ def jobs():
     yield 'st_husk', lambda: TK.dim(LY.husk()), E, {}
     for i in range(8): yield f'st_husk_f{i}', (lambda i=i: TK.dim(LY.husk(ring=i * math.pi / 3 / 8))), E, {'glow': False}
     yield 'st_husk_gun', lambda: TK.dim(LY.husk_gun()), E, {}
-    _sp = os.path.join(ROOT, 'art', 'gen', 'sower_gemini_v1.png')
+    # Dec 2 (Pat): the sower redrawn by Gemini with no reference; v1 (IG.sower_parts on sower_gemini_v1.png) retired
     for _k in ('core', 'plL', 'plR'):
-        yield f'st_sower_{_k}', (lambda k=_k: IG.sower_parts(_sp)[k]), E, {}
+        yield f'st_sower_{_k}', (lambda k=_k: GSO.boxed(76)[k]), E, {'glowfn': GSO.glow if _k == 'core' else GSO.no_glow}
     # ---- Stage 2 regulars ----
     # v48 (Pat's picks): the Maw leech and the Serpent lamprey; the mite stays as it was
     yield 'st_leech', S2.leech_maw, E, {}
@@ -95,12 +97,19 @@ def jobs():
     yield 'st_ws_tur', lambda: PZ.ws_turret(Z), B, {}
     yield 'st_ws_tumor', lambda: PZ.ws_tumor(Z), B, {}
     yield 'st_ws_shut', lambda: PZ.ws_shutter(Z), B, {}
+    # ---- Stage 3 ----
+    # Dec 2 (Pat): the Heliostat redrawn by Gemini with no reference (ship, bare reactor, mirror satellite);
+    # heliostat.py's own drawing stays for reference. One texel = one game unit at BOSS scale.
+    yield 'st_hs_hullL', lambda: GHS.ship()['hullL'], B, {'glowfn': GHS.glow_ship}
+    yield 'st_hs_hullR', lambda: GHS.ship()['hullR'], B, {'glowfn': GHS.glow_ship}
+    yield 'st_hs_core', GHS.core, B, {'glowfn': GHS.glow_core}
+    yield 'st_hs_sat', GHS.sat, B, {'glowfn': GHS.glow_sat}
     # more stages are added to EXTRA by the modules that draw them (a key drawn above, like the Gemini moth, wins)
     for j in EXTRA:
         if j[0] not in GEMINI_KEYS: yield j
 
 EXTRA = []
-GEMINI_KEYS = {'st_moth'}
+GEMINI_KEYS = {'st_moth', 'st_hs_hullL', 'st_hs_hullR', 'st_hs_core', 'st_hs_sat'}
 try:
     import stage35 as S35
     EXTRA += list(S35.jobs(ENEMY, BOSS))

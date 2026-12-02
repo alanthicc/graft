@@ -8,13 +8,15 @@
 //    throws sunspots that burst into rings of diamonds, star shells, and a slow wheel of beams.
 //  phase 3, supernova: the halves split wider and everything comes faster: prominences, spokes, sweeping beams,
 //    flares, and a great wide beam straight out of the core.
-// Positions are game units from the ship's centre (design units * 0.85); sprites are drawn at HS_K.
-const HS_K = ENEMY_S * BOSS_S, HS_SATS = 5;
-const HS = { lens: [0, -37.4], core: [0, 8.5], tur: [54.4, -10.2], pod: [85, 42.5], col: '#ffc04a' };
+// Positions are game units from the ship's centre; sprites are drawn at HS_K (one texel of the Gemini art is one
+// unit). Dec 2 (Pat): the ship, reactor and satellites are Pat's no-reference Gemini redraw.
+const HS_K = ENEMY_S * BOSS_S, HS_SATS = 5, HS_Y = 186;
+const HS = { lens: [0, -35], core: [0, 24], tur: [73, -24], pod: [80, 62], col: '#ffc04a',
+  cans: [[-54, -103], [-19, -105], [19, -105], [54, -103]] };
 // a satellite's flight: a slow figure over the middle of the screen, each on its own phase
 function hsSatPath(n, T) {
   const k = n.i / HS_SATS;
-  return [180 + Math.sin(T * (0.31 + k * 0.12) + k * 7.3) * 148, 262 + Math.sin(T * (0.43 + k * 0.09) + k * 4.1 + 1) * 104];
+  return [180 + Math.sin(T * (0.31 + k * 0.12) + k * 7.3) * 148, 270 + Math.sin(T * (0.43 + k * 0.09) + k * 4.1 + 1) * 104];
 }
 // one link of a bounced beam: from src (plus an offset) to a satellite, kept on it as both move
 function hsLink(src, ox, oy, to, o) {
@@ -49,7 +51,7 @@ function startHeliostat() {
   holdTimeline = true;
   const m = spawn({ type: 'helio', name: 'THE HELIOSTAT', song: 'bcorona', x: 180, y: -130, hp: 260, boss: true, big: true, score: 50000, phase: 'enter', stage: 1,
     split: 0, splitTo: 0, lensHot: 0, beamT: 2.2, volley: 0, fanT: 1.5, batT: 2, podT: 3, shotT: 1, t2: 2, t3: 3, lzT: 3, wideT: 3, spin: 0, childMax: 0,
-    boxes: [[0, -4, 50 / HS_K], [-58 / HS_K, 6 / HS_K, 26 / HS_K], [58 / HS_K, 6 / HS_K, 26 / HS_K]],
+    boxes: [[0, -8 / HS_K, 62 / HS_K], [0, 52 / HS_K, 40 / HS_K], [-72 / HS_K, -12 / HS_K, 24 / HS_K], [72 / HS_K, -12 / HS_K, 24 / HS_K]],
     update(e, dt) {
       e.t += dt; e.spin += dt * (e.stage === 3 ? 1.6 : 0.8);
       e.lensHot = Math.max(0, e.lensHot - dt * 0.6);
@@ -60,13 +62,13 @@ function startHeliostat() {
         const [x, y] = h.pos(); h.a = Math.atan2(h.to.y - y, h.to.x - x); h.len = Math.hypot(h.to.x - x, h.to.y - y);
       }
       if (e.phase === 'enter') {
-        e.y += (178 - e.y) * Math.min(1, dt * 0.9); e.invuln = true;
-        if (e.y > 170 && !(cine && cine.t < CINE_LEN)) {
+        e.y += (HS_Y - e.y) * Math.min(1, dt * 0.9); e.invuln = true;
+        if (e.y > HS_Y - 8 && !(cine && cine.t < CINE_LEN)) {
           e.phase = 'fight'; e.t = 0; e.hp = 0; e.maxhp = 0; e.childMax = HS_SATS * 36;
           showBanner('THE MIRRORS', 'SHOOT DOWN THE SATELLITES', '#ffc04a', 2.2);
           for (let i = 0; i < HS_SATS; i++) {
             const fromX = i % 2 ? 400 : -40, fromY = 120 + i * 50;
-            spawn({ type: 'hs_sat', part: true, bigPart: true, parent: e, i, x: fromX, y: fromY, x0: fromX, y0: fromY, inT: 0, T: 0, rot: 0, hp: 36, score: 3000, boxes: [[0, 0, 12 / HS_K]],
+            spawn({ type: 'hs_sat', part: true, bigPart: true, parent: e, i, x: fromX, y: fromY, x0: fromX, y0: fromY, inT: 0, T: 0, rot: 0, hp: 36, score: 3000, boxes: [[0, 0, 15 / HS_K]],
               update(n, dt) {
                 // a satellite caught in a beam slows to a crawl, so the bounce reads
                 n.inBeam = Math.max(0, (n.inBeam || 0) - dt);
@@ -87,7 +89,7 @@ function startHeliostat() {
         return;
       }
       e.x = 180 + Math.sin(e.t * 0.3) * (e.stage === 1 ? 20 : 40);
-      e.y = 178 + Math.sin(e.t * 0.55) * 8;
+      e.y = HS_Y + Math.sin(e.t * 0.55) * 8;
       const lx = e.x + HS.lens[0], ly = e.y + HS.lens[1];
       // the shoulder turrets cross needles in from both sides, and the flank pods fire triple shots, in every phase
       e.batT -= dt;
@@ -167,7 +169,7 @@ function startHeliostat() {
 // every satellite gone: the hull splits and the reactor is bare
 function hsOpen(e) {
   e.stage = 2; e.invuln = false; e.childMax = 0; e.hp = e.maxhp = 260; e.splitTo = 15; e.shotT = 1.4; e.t2 = 2.5; e.lzT = 3.5;
-  e.boxes = [[0, HS.core[1], 21]];
+  e.boxes = [[0, HS.core[1], 24]];
   cancelBullets(); hazards = hazards.filter(h => h.src !== e); shake = Math.max(shake, 0.5); sfx.alarm();
   showBanner('THE HULL SPLITS', 'STRIKE THE CAGED SUN', '#ffb347', 2.2);
 }
@@ -178,14 +180,14 @@ function drawHeliostat(e) {
   if (!artOk('st_hs_hullL')) { fallbackBlob(e.x, e.y, 40, '#7d8ba8'); return true; }
   const hot = e.stage === 3 ? 1 : e.stage === 2 ? 0.6 : 0.2;
   // engine flames behind the four cans at the stern
-  for (const [fx, fy] of [[-37.4, -92], [-17, -96], [17, -96], [37.4, -92]]) glowDot(e.x + fx + (fx > 0 ? e.split : -e.split), e.y + fy, 7 + Math.sin(t * 22 + fx) * 1.5, 'rgba(255,170,80,0.5)');
+  for (const [fx, fy] of HS.cans) glowDot(e.x + fx + (fx > 0 ? e.split : -e.split), e.y + fy, 7 + Math.sin(t * 22 + fx) * 1.5, 'rgba(255,170,80,0.5)');
   // the reactor between the halves, once they part
   if (e.split + hsDyingSplit(e) > 1) {
     const cx = e.x + HS.core[0], cy = e.y + HS.core[1];
     ctx.globalCompositeOperation = 'lighter';
     if (PIX) pxGlow(cx, cy, 40 + 16 * hot + 5 * Math.sin(t * 4), 'rgba(255,170,60,' + (0.3 + 0.3 * hot).toFixed(2) + ')');
     ctx.globalCompositeOperation = 'source-over';
-    hsSpr('st_hs_core', e.x, e.y, 0);
+    hsSpr('st_hs_core', cx, cy, 0); hsGlow('st_hs_core_glow', cx, cy, 0, false, 0.5 + 0.5 * hot + 0.2 * Math.sin(t * 6));
     heartGlow(cx, cy, 17 + 7 * hot + Math.sin(t * 9) * 3, 0.35 + 0.25 * hot);
   }
   const sp = e.split + hsDyingSplit(e);   // v55: pried apart as it dies
