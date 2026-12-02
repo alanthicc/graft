@@ -32,10 +32,12 @@ const songsJs = `const SONG_FILES = ${JSON.stringify(songs)};\n`;
 const voDir = join(root, 'voice'), vo = {};
 if (existsSync(voDir)) for (const f of readdirSync(voDir).sort()) { const m = f.match(/^(vo_[a-z0-9_]+)\.mp3$/); if (m) vo[m[1]] = 'data:audio/mpeg;base64,' + readFileSync(join(voDir, f)).toString('base64'); }
 const voiceJs = `const VOICE_SRC = ${JSON.stringify(vo)};\n`;
-const js = '(() => {\n"use strict";\n' + art + songsJs + voiceJs + files.map(f => `// == ${f} ==\n` + readFileSync(join(dir, f), 'utf8')).join('') + '})();\n';
+// --test: the test link's build, with every stage open in practice from the start; written to dist/graft-test.html
+const test = process.argv.includes('--test'), testJs = `const TEST_BUILD = ${test};\n`;
+const js = '(() => {\n"use strict";\n' + art + songsJs + voiceJs + testJs + files.map(f => `// == ${f} ==\n` + readFileSync(join(dir, f), 'utf8')).join('') + '})();\n';
 const shell = readFileSync(join(root, 'src', 'shell.html'), 'utf8');
 if (!shell.includes('/*GAME*/')) throw new Error('shell.html is missing the /*GAME*/ marker');
 mkdirSync(join(root, 'dist'), { recursive: true });
 const out = shell.replace('/*GAME*/\n', () => js);
-writeFileSync(join(root, 'dist', 'graft.html'), out);
-console.log(`built dist/graft.html from ${files.length} files, ${(out.length / 1024).toFixed(0)} KB` + (Object.keys(songs).length ? `, songs: ${Object.keys(songs).join(' ')}` : '') + `, voice clips: ${Object.keys(vo).length}`);
+writeFileSync(join(root, 'dist', test ? 'graft-test.html' : 'graft.html'), out);
+console.log(`built dist/${test ? "graft-test" : "graft"}.html from ${files.length} files, ${(out.length / 1024).toFixed(0)} KB` + (Object.keys(songs).length ? `, songs: ${Object.keys(songs).join(' ')}` : '') + `, voice clips: ${Object.keys(vo).length}`);

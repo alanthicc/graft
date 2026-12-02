@@ -85,6 +85,7 @@ function updateTalk(dt) {
 // own, or just its guardian. Practice skips the story and the lesson, and keeps no score.
 let practice = null, startKind = 'run';
 function reachedStage() {
+  if (TEST_BUILD) return LAST_STAGE;   // Dec 2 (Pat): the test link opens every stage
   let r = parseInt(store('graft.reach') || '1', 10) || 1;
   for (const m of MODE_ORDER) for (let s = 1; s <= LAST_STAGE; s++) if (store('graft.grade.' + m + '.' + s)) r = Math.max(r, Math.min(LAST_STAGE, s + 1));
   return clamp(r, 1, LAST_STAGE);
