@@ -404,23 +404,46 @@ function drawStarLoops(off) {
 // Stage 4: the heart. Everything swells on the beat.
 let beatPulse = 0;
 function heartBeat() { const per = 60 / 132, ph = (t % per) / per; return Math.exp(-ph * 9) + 0.5 * Math.exp(-Math.max(0, ph - 0.22) * 12) * (ph > 0.22 ? 1 : 0); }
+// Stage 4: the graveyard heart. The heart wall has swallowed a fleet: the game's own ships, broken and gone gunmetal,
+// sit half buried in the flesh walls down both edges, smaller wrecks drift on the deep floor, and on every beat the
+// walls swell inward and the wrecks' last lamps flare. Tiles from tools/art/steel/graveyard.py.
+function heartHalf(k, speed, side, dx) {
+  ctx.save(); ctx.beginPath(); if (side < 0) ctx.rect(-20, -20, W / 2 + 20, H + 40); else ctx.rect(W / 2, -20, W / 2 + 20, H + 40);
+  ctx.clip(); ctx.translate(dx, 0); skyTile(k, speed); ctx.restore();
+}
 function drawHeartBg() {
   beatPulse = heartBeat();
   ctx.fillStyle = '#0e0204'; ctx.fillRect(-20, -20, W + 40, H + 40);
-  const sw = 1 + 0.02 * beatPulse;
-  ctx.save(); ctx.translate(W / 2, H / 2); ctx.scale(sw, sw); ctx.translate(-W / 2, -H / 2);
-  deepTile('vein_far', 0.12);
-  ctx.restore();
+  if (artOk('gy_far') && artOk('gy_near')) {
+    const sw = 1 + 0.012 * beatPulse;
+    ctx.save(); ctx.translate(W / 2, H / 2); ctx.scale(sw, sw); ctx.translate(-W / 2, -H / 2);
+    skyTile('gy_far', 0.1);
+    ctx.restore();
+    // the walls: each side pushed in a little on the beat, the wrecks in them riding along
+    const sq = Math.round(2.5 * beatPulse * PXS) / PXS;
+    ctx.fillStyle = '#1c040a'; ctx.fillRect(-20, -20, 24, H + 40); ctx.fillRect(W - 4, -20, 24, H + 40);
+    heartHalf('gy_near', 0.26, -1, sq); heartHalf('gy_near', 0.26, 1, -sq);
+    if (artOk('gy_glow')) {
+      ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = Math.min(1, 0.12 + 0.8 * beatPulse);
+      heartHalf('gy_glow', 0.26, -1, sq); heartHalf('gy_glow', 0.26, 1, -sq);
+      ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+    }
+  } else {
+    const sw = 1 + 0.02 * beatPulse;
+    ctx.save(); ctx.translate(W / 2, H / 2); ctx.scale(sw, sw); ctx.translate(-W / 2, -H / 2);
+    deepTile('vein_far', 0.12);
+    ctx.restore();
+  }
   // the red tide: cells streaming down the vessel, faster on each beat
   ctx.globalCompositeOperation = 'lighter';
-  for (let i = 0; i < 26; i++) {
-    const k = 0.6 + hash(i * 3.3) * 0.9, y = ((hash(i * 1.7) * (H + 60) + scroll * k * 0.5 + t * 30 * k) % (H + 60)) - 30, x = hash(i * 8.1) * W + Math.sin(t + i) * 6;
-    ctx.globalAlpha = 0.25 + 0.35 * beatPulse; ctx.fillStyle = i % 4 ? '#a01828' : '#ff5a6e';
-    if (PIX) pxDisc(x, y, 1.5 + (i % 3)); else ctx.fillRect(x, y, 3, 3);
+  for (let i = 0; i < 16; i++) {
+    const k = 0.6 + hash(i * 3.3) * 0.9, y = ((hash(i * 1.7) * (H + 60) + scroll * k * 0.5 + t * 30 * k) % (H + 60)) - 30, x = 40 + hash(i * 8.1) * (W - 80) + Math.sin(t + i) * 6;
+    ctx.globalAlpha = 0.18 + 0.3 * beatPulse; ctx.fillStyle = i % 4 ? '#a01828' : '#ff5a6e';
+    if (PIX) pxDisc(x, y, 1 + (i % 3) * 0.5); else ctx.fillRect(x, y, 2, 2);
   }
-  ctx.globalAlpha = 0.12 * beatPulse; ctx.fillStyle = '#ff2040'; ctx.fillRect(-20, -20, W + 40, H + 40);
+  ctx.globalAlpha = 0.08 * beatPulse; ctx.fillStyle = '#ff2040'; ctx.fillRect(-20, -20, W + 40, H + 40);
   ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
-  ctx.fillStyle = 'rgba(10,2,4,0.45)'; ctx.fillRect(-20, -20, W + 40, H + 40);
+  ctx.fillStyle = 'rgba(10,2,4,0.22)'; ctx.fillRect(-20, -20, W + 40, H + 40);
   speedLines(a => 'rgba(255,170,190,' + a.toFixed(3) + ')');
 }
 function drawDeepBackground() {
@@ -430,7 +453,7 @@ function drawDeepBackground() {
 }
 // Backgrounds stay quiet so bullets own the screen: after a stage's backdrop is drawn, take some colour out of it
 // and pull its darks and brights a little toward a dim midtone. [saturation taken, midtone, how far toward it]
-const CALM = { 1: [0.25, '#34303c', 0.08], 2: [0.42, '#2a2a34', 0.1], 3: [0.28, '#2c2420', 0.06], 4: [0.55, '#2e2224', 0.12], 5: [0.42, '#2a2832', 0.1] };
+const CALM = { 1: [0.25, '#34303c', 0.08], 2: [0.42, '#2a2a34', 0.1], 3: [0.28, '#2c2420', 0.06], 4: [0.3, '#2e2224', 0.1], 5: [0.42, '#2a2832', 0.1] };
 function calmBg(sat, mid, k) {
   ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
   if (sat > 0) { ctx.globalCompositeOperation = 'saturation'; ctx.globalAlpha = sat; ctx.fillStyle = '#808080'; ctx.fillRect(0, 0, cvs.width, cvs.height); }
