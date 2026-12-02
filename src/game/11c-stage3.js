@@ -174,7 +174,7 @@ function flare(y, o) {
 // a moth: glides in on its sails, hangs in the light and throws sun petals, then lifts away
 function moth(x, o) {
   o = o || {};
-  return spawn({ type: 'moth', x, y: -24, x0: x, ty: o.ty || 90 + Math.abs(x - 180) * 0.45, hp: 10, score: 400, shotT: 0.8 + (x / W) * 0.6, alt: 0, life: o.life || 7, boxes: [[0, 0, 12], [-14, -4, 8], [14, -4, 8]],
+  return spawn({ type: 'moth', x, y: -24, x0: x, ty: o.ty || 90 + Math.abs(x - 180) * 0.45, hp: 10, score: 400, shotT: 0.8 + (x / W) * 0.6, alt: 0, life: o.life || 7, boxes: [[0, 0, 12], [-17, -5, 9], [17, -5, 9]],
     update(e, dt) {
       e.t += dt;
       if (e.t < e.life) { e.y += (e.ty - e.y) * Math.min(1, dt * 1.4); e.x = e.x0 + Math.sin(e.t * 0.9) * 34; }

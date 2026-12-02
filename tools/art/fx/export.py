@@ -14,6 +14,7 @@ import regulars as RG
 import sentry_ideas as SI
 import stage2_ideas as S2
 import import_gen as IG
+import gemini_moth as GMO
 from fleet import GEM as _GEM, PLUME as _PLUME
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..', '..'))
@@ -55,6 +56,9 @@ def jobs():
     # Dec 1 (Pat): the drone redrawn in Gemini from Pat's brief, brought onto the texel grid; drawn smaller so it
     # keeps the old drone's size on screen (its canvas is 78 texels tall against the old 66)
     yield 'st_drone', lambda: IG.from_native(os.path.join(ROOT, 'art', 'gen', 'drone_gemini_v1.png'))[0], E * 78 / 66, {}
+    # Dec 2 (Pat): the Cinder Moth, Gemini's own take with no reference, on a 92-texel span so its eyespots, eye
+    # cluster and white-hot tail survive (a little larger on screen than the old 78-texel moth)
+    yield 'st_moth', lambda: GMO.moth(92), E, {'glowfn': GMO.glow}
     # Dec 1 (Pat): the needler and bloom redrawn in Gemini. The needler is cut at its wing hinges so the game can
     # still fold the wings (each wing's px/py is its hinge, in game units); drawn at about the old size on screen
     _np = os.path.join(ROOT, 'art', 'gen', 'needler_gemini_v1.png'); NS = E * 69 / 68
@@ -91,10 +95,12 @@ def jobs():
     yield 'st_ws_tur', lambda: PZ.ws_turret(Z), B, {}
     yield 'st_ws_tumor', lambda: PZ.ws_tumor(Z), B, {}
     yield 'st_ws_shut', lambda: PZ.ws_shutter(Z), B, {}
-    # more stages are added to EXTRA by the modules that draw them
-    for j in EXTRA: yield j
+    # more stages are added to EXTRA by the modules that draw them (a key drawn above, like the Gemini moth, wins)
+    for j in EXTRA:
+        if j[0] not in GEMINI_KEYS: yield j
 
 EXTRA = []
+GEMINI_KEYS = {'st_moth'}
 try:
     import stage35 as S35
     EXTRA += list(S35.jobs(ENEMY, BOSS))

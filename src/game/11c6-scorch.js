@@ -49,7 +49,7 @@ function drawScorchShot(b) {
 // a kiln moth: a moth glowing white-hot that hangs and throws one crafted scorch pattern
 function kiln(x, ty, fire, o) {
   o = o || {};
-  return spawn({ type: 'moth', x, y: -24, x0: x, ty, hp: o.hp || 26, score: 800, life: o.life || 6.5, kiln: true, boxes: [[0, 0, 12], [-14, -4, 8], [14, -4, 8]],
+  return spawn({ type: 'moth', x, y: -24, x0: x, ty, hp: o.hp || 26, score: 800, life: o.life || 6.5, kiln: true, boxes: [[0, 0, 12], [-17, -5, 9], [17, -5, 9]],
     update(e, dt) {
       e.t += dt;
       if (e.t < e.life) e.y += (e.ty - e.y) * Math.min(1, dt * 1.6);
