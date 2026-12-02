@@ -149,7 +149,7 @@ function startHeliostat() {
     rageFire(e) { for (let i = 0; i < 12; i++) eshotX(e.x, e.y + HS.core[1], (e.rageRot || 0) + i * TAU / 12, 92, { look: 3 }); },
     onZero(e) {
       if (e.stage !== 2) return false;
-      e.stage = 3; e.stage3 = true; e.hp = e.maxhp = 220; e.shotT = 0.8; e.t2 = 1.5; e.t3 = 1; e.wideT = 2.4; e.splitTo = 24;
+      e.stage = 3; e.stage3 = true; e.hp = e.maxhp = 220; e.shotT = 0.8; e.t2 = 1.5; e.t3 = 1; e.wideT = 2.4; e.splitTo = 40;
       cancelBullets(); hazards = []; flash = Math.max(flash, 0.4); shake = Math.max(shake, 0.5);
       showBanner('SUPERNOVA', 'THE SUN IS BREAKING ITS CAGE', '#fff0b0', 2.2);
       return true;
@@ -168,8 +168,8 @@ function startHeliostat() {
 }
 // every satellite gone: the hull splits and the reactor is bare
 function hsOpen(e) {
-  e.stage = 2; e.invuln = false; e.childMax = 0; e.hp = e.maxhp = 260; e.splitTo = 15; e.shotT = 1.4; e.t2 = 2.5; e.lzT = 3.5;
-  e.boxes = [[0, HS.core[1], 24]];
+  e.stage = 2; e.invuln = false; e.childMax = 0; e.hp = e.maxhp = 260; e.splitTo = 26; e.shotT = 1.4; e.t2 = 2.5; e.lzT = 3.5;
+  e.boxes = [[0, HS.core[1], 28]];
   cancelBullets(); hazards = hazards.filter(h => h.src !== e); shake = Math.max(shake, 0.5); sfx.alarm();
   showBanner('THE HULL SPLITS', 'STRIKE THE CAGED SUN', '#ffb347', 2.2);
 }
@@ -185,15 +185,19 @@ function drawHeliostat(e) {
   if (e.split + hsDyingSplit(e) > 1) {
     const cx = e.x + HS.core[0], cy = e.y + HS.core[1];
     ctx.globalCompositeOperation = 'lighter';
-    if (PIX) pxGlow(cx, cy, 40 + 16 * hot + 5 * Math.sin(t * 4), 'rgba(255,170,60,' + (0.3 + 0.3 * hot).toFixed(2) + ')');
+    if (PIX) pxGlow(cx, cy, 70 + 24 * hot + 6 * Math.sin(t * 4), 'rgba(255,170,60,' + (0.3 + 0.3 * hot).toFixed(2) + ')');
     ctx.globalCompositeOperation = 'source-over';
     hsSpr('st_hs_core', cx, cy, 0); hsGlow('st_hs_core_glow', cx, cy, 0, false, 0.5 + 0.5 * hot + 0.2 * Math.sin(t * 6));
-    heartGlow(cx, cy, 17 + 7 * hot + Math.sin(t * 9) * 3, 0.35 + 0.25 * hot);
+    heartGlow(cx, cy, 22 + 8 * hot + Math.sin(t * 9) * 3, 0.3 + 0.2 * hot);
   }
   const sp = e.split + hsDyingSplit(e);   // v55: pried apart as it dies
-  hsSpr('st_hs_hullL', e.x - sp, e.y, 0); hsSpr('st_hs_hullR', e.x + sp, e.y, 0);
   const ga = 0.4 + 0.3 * Math.sin(t * 4) + (e.rage ? 0.4 : 0) + e.lensHot * 0.6;
-  hsGlow('st_hs_hullL_glow', e.x - sp, e.y, 0, false, ga); hsGlow('st_hs_hullR_glow', e.x + sp, e.y, 0, false, ga);
+  // Dec 2 (Pat): shut, the hull is drawn whole, with no seam; the halves take over once they start to part
+  if (sp < 0.5 && artOk('st_hs_hull')) { hsSpr('st_hs_hull', e.x, e.y, 0); hsGlow('st_hs_hull_glow', e.x, e.y, 0, false, ga); }
+  else {
+    hsSpr('st_hs_hullL', e.x - sp, e.y, 0); hsSpr('st_hs_hullR', e.x + sp, e.y, 0);
+    hsGlow('st_hs_hullL_glow', e.x - sp, e.y, 0, false, ga); hsGlow('st_hs_hullR_glow', e.x + sp, e.y, 0, false, ga);
+  }
   hsDyingLight(e);
   // the lens charges before it throws a beam
   const lx = e.x + HS.lens[0], ly = e.y + HS.lens[1], z = hazards.find(q => q.src === e && q.feed);

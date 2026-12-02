@@ -72,9 +72,23 @@ def ship():
     ox, oy = (SHIP_O[0] - fx) / p, (SHIP_O[1] - fy) / p
     box = (ox - hw / p, oy - hh / p, ox + hw / p, oy + hh / p)
     size = (int(round(2 * hw / SHIP_K)), int(round(2 * hh / SHIP_K)))
-    hl, hr = area(G, [L, R], box, size, 32)
-    _C['ship'] = {'hullL': outline(hl), 'hullR': outline(hr)}
+    hl, hr, wh = area(G, [L, R, M], box, size, 32)
+    _C['ship'] = {'hullL': outline(hl), 'hullR': outline(hr), 'hull': outline(seamless(wh))}
     return _C['ship']
+
+def seamless(px):
+    """Dec 2 (Pat): shut, the hull reads as one piece. The seam down the middle (Gemini's dark line between the
+    halves, about three texels wide) is filled from the plates either side of it."""
+    px = px.copy(); W = px.shape[1]; c = W // 2
+    lum = px[..., :3].astype(int) @ np.array([3, 6, 1]) // 10
+    for y in range(px.shape[0]):
+        l, r = c - 3, c + 3
+        if lum[y, l - 1] - lum[y, l] > 40: l -= 1   # the seam runs a texel wider on this row
+        if lum[y, r + 1] - lum[y, r] > 40: r += 1
+        if not (px[y, l, 3] and px[y, r, 3]): continue
+        mid = (l + r) / 2
+        for x in range(l + 1, r): px[y, x] = px[y, l] if x < mid else px[y, r]
+    return px
 
 def piece(name, div, tw, ncol, sharp=90):
     key = (name, tw, sharp)
@@ -92,7 +106,8 @@ def piece(name, div, tw, ncol, sharp=90):
     _C[key] = outline(px)
     return _C[key]
 
-def core(tw=60): return piece('heliostat_core_gemini_v1.png', 4, tw, 28, 40)
+# Dec 2 (Pat): the reactor much bigger, almost the hull's width, so the caged sun fills the gap when the halves part
+def core(tw=150): return piece('heliostat_core_gemini_v1.png', 5, tw, 32, 60)
 def sat(tw=42): return piece('heliostat_sat_gemini_v1.png', 4, tw, 20, 50)
 
 def _halo(px, hit, k=0.7, blur=0.9):

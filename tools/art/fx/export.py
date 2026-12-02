@@ -100,6 +100,8 @@ def jobs():
     # ---- Stage 3 ----
     # Dec 2 (Pat): the Heliostat redrawn by Gemini with no reference (ship, bare reactor, mirror satellite);
     # heliostat.py's own drawing stays for reference. One texel = one game unit at BOSS scale.
+    # shut, it's drawn whole (Pat: no seam); the halves take over once they part
+    yield 'st_hs_hull', lambda: GHS.ship()['hull'], B, {'glowfn': GHS.glow_ship}
     yield 'st_hs_hullL', lambda: GHS.ship()['hullL'], B, {'glowfn': GHS.glow_ship}
     yield 'st_hs_hullR', lambda: GHS.ship()['hullR'], B, {'glowfn': GHS.glow_ship}
     yield 'st_hs_core', GHS.core, B, {'glowfn': GHS.glow_core}
@@ -109,7 +111,7 @@ def jobs():
         if j[0] not in GEMINI_KEYS: yield j
 
 EXTRA = []
-GEMINI_KEYS = {'st_moth', 'st_hs_hullL', 'st_hs_hullR', 'st_hs_core', 'st_hs_sat'}
+GEMINI_KEYS = {'st_moth', 'st_hs_hull', 'st_hs_hullL', 'st_hs_hullR', 'st_hs_core', 'st_hs_sat'}
 try:
     import stage35 as S35
     EXTRA += list(S35.jobs(ENEMY, BOSS))

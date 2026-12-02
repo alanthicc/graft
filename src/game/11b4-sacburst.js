@@ -83,11 +83,7 @@ function drawSacBurst(d) {
     ctx.drawImage(s.im, -w / 2, -h / 2, w, h);
     ctx.fillStyle = 'rgba(40,6,12,' + (0.55 * ease).toFixed(2) + ')'; ctx.fillRect(-w / 2, -h / 2, w, h);
     ctx.restore();
-    // the torn edge: wet and red
-    ctx.save(); ctx.globalAlpha = Math.max(0, 0.9 - u);
-    ctx.translate(x + side * (8 + 70 * ease), y + e * e * 22); ctx.translate(hx, hy); ctx.rotate(side * 0.38 * ease); ctx.translate(-hx, -hy);
-    ctx.strokeStyle = '#d23a4c'; ctx.lineWidth = 2.5; ctx.beginPath(); seam.forEach(([px, py], i) => i ? ctx.lineTo(px, py) : ctx.moveTo(px, py)); ctx.stroke();
-    ctx.restore();
+    // Dec 2 (Pat): no red line along the torn edges
   }
   if (e < 0.8) heartGlow(x, y + h * 0.2, 70 * (1 - e / 0.8) + 20, 0.7 * (1 - e / 0.8));
 }

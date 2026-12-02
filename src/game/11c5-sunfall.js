@@ -34,7 +34,7 @@ function updateSunfall(dt) {
   if (d > SUN_SWELL && d < SUN_NOVA) for (let i = 0; i < 4; i++) { const a = rand(0, TAU), r = rand(80, 170); parts.push({ x: s.cx + Math.cos(a) * r, y: s.cy + Math.sin(a) * r, vx: -Math.cos(a) * r * 3, vy: -Math.sin(a) * r * 3, life: 0.32, max: 0.32, size: 2, kind: 'spark', color: i % 2 ? '#fff2c0' : '#ffb347' }); }
   if (d >= SUN_NOVA && !s.nova) {
     s.nova = true; s.rain = SUN_RAIN;
-    wave(s.cx, s.cy, 1.8, 0.8); shake = Math.max(shake, 1); flash = Math.max(flash, 0.1); rumble && rumble(0.9, 1, 500);
+    wave(s.cx, s.cy, 1.8, 0.8); shake = Math.max(shake, 1); flash = Math.max(flash, 0.9); rumble && rumble(0.9, 1, 500);   // Dec 2 (Pat): the nova ends on the white flash every boss has
     sfx.boom(true, s.cx); later(0.1, () => sfx.boom(true, s.cx));
     for (let i = 0; i < 36; i++) { const a = i * TAU / 36 + rand(-0.04, 0.04), v = rand(260, 420); s.streaks.push({ x: s.cx, y: s.cy, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: rand(0.6, 0.95), max: 0.95, gold: i % 3 !== 0 }); }
     spark(s.cx, s.cy, 50, '#fff2c0', 360); spark(s.cx, s.cy, 30, '#ffb347', 260);
@@ -71,18 +71,18 @@ function drawSunfall() {
     const fl = 0.85 + 0.15 * Math.sin(d * 40);
     ctx.lineCap = 'round';
     for (const r of s.rays) {
-      const L = 40 + 120 * sw * r.l * fl, a = r.a + d * 0.25;
+      const L = 60 + 140 * sw * r.l * fl, a = r.a + d * 0.25;
       ctx.globalAlpha = 0.35 * Math.min(1, sw); sfLine(s.cx, s.cy, s.cx + Math.cos(a) * L, s.cy + Math.sin(a) * L, 7 * r.w * Math.min(1, sw), '#ffb347');
       ctx.globalAlpha = 0.6 * Math.min(1, sw); sfLine(s.cx, s.cy, s.cx + Math.cos(a) * L * 0.7, s.cy + Math.sin(a) * L * 0.7, 2 * r.w, '#fff2c0');
     }
     ctx.globalAlpha = 1; ctx.lineCap = 'butt';
-    G(s.cx, s.cy, 110 * sw, 'rgba(255,140,40,0.5)');
-    G(s.cx, s.cy, 54 * sw, 'rgba(255,210,120,0.9)');
-    G(s.cx, s.cy, 24 * sw, 'rgba(255,255,240,1)');
-    // the bare sun itself: a hard white-gold disc with a ragged gold rim
+    G(s.cx, s.cy, 150 * sw, 'rgba(255,140,40,0.5)');
+    G(s.cx, s.cy, 80 * sw, 'rgba(255,210,120,0.9)');
+    G(s.cx, s.cy, 40 * sw, 'rgba(255,255,240,1)');
+    // the bare sun itself: a hard white-gold disc with a ragged gold rim (Dec 2: sized to the bigger reactor)
     ctx.globalCompositeOperation = 'source-over';
-    ctx.fillStyle = '#ffc85a'; if (PIX) pxDisc(s.cx, s.cy, 13 * sw + 1); else { ctx.beginPath(); ctx.arc(s.cx, s.cy, 13 * sw + 1, 0, TAU); ctx.fill(); }
-    ctx.fillStyle = '#fffbe8'; if (PIX) pxDisc(s.cx, s.cy, 9 * sw + 0.6); else { ctx.beginPath(); ctx.arc(s.cx, s.cy, 9 * sw + 0.6, 0, TAU); ctx.fill(); }
+    ctx.fillStyle = '#ffc85a'; if (PIX) pxDisc(s.cx, s.cy, 28 * sw + 1); else { ctx.beginPath(); ctx.arc(s.cx, s.cy, 28 * sw + 1, 0, TAU); ctx.fill(); }
+    ctx.fillStyle = '#fffbe8'; if (PIX) pxDisc(s.cx, s.cy, 20 * sw + 0.6); else { ctx.beginPath(); ctx.arc(s.cx, s.cy, 20 * sw + 0.6, 0, TAU); ctx.fill(); }
     ctx.globalCompositeOperation = 'lighter';
   } else {
     // the nova: a white ring and a gold ring behind it, racing out past the edges of the screen

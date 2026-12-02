@@ -522,13 +522,16 @@ for (const px of 'ahctr') {
 // harder verse riffs: driving sixteenths where the old ones skipped
 Object.assign(SECTIONS.averse, { riff: 'X.xxX.x.X.xxX.xx' }); SECTIONS.averse2.cell = 'X.xX.x.';
 Object.assign(SECTIONS.tverse, { riff: 'X..xX.x.X..x.x..' });
-const mus = { next: 0, step: 0, song: null };
+const mus = { next: 0, step: 0, song: null, lastBoss: null };
 function musicTick() {
   if (!actx || actx.state !== 'running' || !gtrIn) return;
   const bs = bossRef && bossRef.song && SONGS[bossRef.song] ? bossRef.song : 'boss', ss = ['vault', 'vault', 'hive', 'corona', 'heart', 'root'][stageN] || 'vault';
   // Pat: the boss song is for the end bosses only; a mid-boss fights to the stage's own song
   const endBoss = bossRef && (bossRef.guardian || ['warship', 'matriarch', 'helio', 'firstgraft', 'root'].includes(bossRef.type));
-  const want = state === 'play' ? (endBoss ? bs : SONGS[ss] ? ss : 'vault') : state === 'ending' || state === 'credits' ? 'ending' : menuBg() ? 'title' : null;
+  // Dec 2 (Pat): an end boss's song plays on through its death and the victory roll, and stops with the results
+  if (endBoss) mus.lastBoss = bs; else if (!victory) mus.lastBoss = null;
+  const fight = endBoss ? bs : victory && mus.lastBoss ? mus.lastBoss : null;
+  const want = state === 'play' ? (fight || (SONGS[ss] ? ss : 'vault')) : state === 'ending' || state === 'credits' ? 'ending' : menuBg() ? 'title' : null;
   recFollow();
   if (rec.src && frozen() && musicOn && !muted) { recHush(true); return; }   // paused: the song keeps its place, quietly
   recHush(false);

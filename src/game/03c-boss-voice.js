@@ -18,7 +18,8 @@ const BOSS_VOICE = {
   // brood: v45, Pat: the Broodline's voice didn't fit, so it keeps the usual blasts
   matriarch:  { fam: 'hive', f0: 66, grit: 1 },
   loom:       { fam: 'light', f0: 220, grit: 0.4 },
-  helio:      { fam: 'light', f0: 165, grit: 0.6 },
+  // Dec 2 (Pat): the Heliostat's arrival sounded like a moo; it comes in an octave and more lower, with no rising glide
+  helio:      { fam: 'light', f0: 165, grit: 0.6, roarF0: 62, flat: true },
   corona:     { fam: 'light', f0: 98, grit: 1 },
   choir:      { fam: 'choir', f0: 196, grit: 0.5 },
   firstgraft: { fam: 'flesh', f0: 82, grit: 0.8 },
@@ -104,7 +105,8 @@ function bvFinish(o, sr, drive) {
 // the arrival roar, 2.6 s: rises, holds, falls away
 function renderBossRoar(name, sr) {
   const V = BOSS_VOICE[name], rnd = mulberry(500 + V.f0), n = Math.floor(2.6 * sr), o = new Float32Array(n);
-  const env = (t) => Math.min(1, t / 0.35) * (t < 1.6 ? 1 : Math.max(0, 1 - (t - 1.6) / 1)), bend = (t) => V.f0 * (0.78 + 0.32 * Math.min(1, t / 0.5) - 0.18 * Math.max(0, t - 1.4));
+  const f0 = V.roarF0 || V.f0, env = (t) => Math.min(1, t / 0.35) * (t < 1.6 ? 1 : Math.max(0, 1 - (t - 1.6) / 1));
+  const bend = V.flat ? (t) => f0 * (1 - 0.1 * Math.max(0, t - 1.4)) : (t) => f0 * (0.78 + 0.32 * Math.min(1, t / 0.5) - 0.18 * Math.max(0, t - 1.4));
   bvVoice(o, V, bend, env, rnd, sr);
   const sub = bvOsc(n, (t) => bend(t) / 2, 'sin', rnd, 0, sr); bvAdd(o, sub, (t) => env(t) * (V.fam === 'wood' ? 0.05 : 0.22), sr);
   const rum = bvF(bvNoise(n, rnd), () => 110, 0.8, 0, sr); bvAdd(o, rum, (t) => env(t) * (V.fam === 'wood' ? 0.15 : 0.5) * V.grit, sr);
