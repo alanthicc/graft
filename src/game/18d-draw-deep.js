@@ -96,9 +96,9 @@ function updateCine(dt) {
 function drawCine() {
   if (!cine) return;
   const c = cine, inA = clamp(c.t / 0.5, 0, 1), outA = clamp((CINE_LEN - c.t) / 0.5, 0, 1), a = Math.min(inA, outA);
-  const bar = 54 * (1 - Math.pow(1 - a, 3));
-  ctx.fillStyle = '#020305'; ctx.fillRect(0, 0, W, bar); ctx.fillRect(0, H - bar, W, bar);
-  ctx.fillStyle = c.color; ctx.globalAlpha = a; ctx.fillRect(0, bar - 0.5, W, 0.5); ctx.fillRect(0, H - bar, W, 0.5);
+  const e3 = 1 - Math.pow(1 - a, 3), bar = 54 * e3, low = 114 * e3;   // Dec 2 (Pat): the bottom bar rises far enough to hold the name
+  ctx.fillStyle = '#020305'; ctx.fillRect(0, 0, W, bar); ctx.fillRect(0, H - low, W, low);
+  ctx.fillStyle = c.color; ctx.globalAlpha = a; ctx.fillRect(0, bar - 0.5, W, 0.5); ctx.fillRect(0, H - low, W, 0.5);
   // the name, stamped in: it drops from a little too big and settles
   const nt = clamp((c.t - 0.45) / 0.35, 0, 1);
   if (nt > 0) {

@@ -105,7 +105,8 @@ function drawBanner() {
   ctx.globalAlpha = 1;
 }
 function dim(a) { ctx.fillStyle = 'rgba(5,6,9,' + a + ')'; ctx.fillRect(0, 0, W, H); }
-const DEMO = (() => { const l = []; for (let ri = 0; ri < 3; ri++) for (let si = 0; si < RING_N[ri]; si++) l.push({ ring: ri, slot: si, age: ri === 0 ? 9 : ri === 1 ? 2.5 : 0.8 }); return l; })();
+// Dec 2 (Pat): the title's Lancer shows every plate ripened to bone, the full graft
+const DEMO = (() => { const l = []; for (let ri = 0; ri < 3; ri++) for (let si = 0; si < RING_N[ri]; si++) l.push({ ring: ri, slot: si, age: RIPE_TIME + 9 }); return l; })();
 function drawTitle() {
   dim(0.1);
   drawTitleLogoGlow(W / 2, 150);
