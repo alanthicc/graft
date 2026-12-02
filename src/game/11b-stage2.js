@@ -32,7 +32,9 @@ function lamprey(x0, o) {
           // v49, Vertebrae (Pat's pick): a ripple runs head to tail and each vertebra fires one seed out of each
           // flank, pink to its left and cyan to its right, so the shots comb off the body like the bones of a fish
           e.ripT = (e.ripT ?? 0.8) - dt;
-          if (e.ripT <= 0 && e.segs) { e.ripT = 0.4; sfx.lampreyRib(e.x); for (let i = 0; i < e.segs; i++) later(i * 0.045, () => { const p = e.segPos[i]; if (e.dead || e.gone || !p || i >= e.segs) return; for (const sd of [-1, 1]) eshotX(p[0], p[1], p[2] + sd * Math.PI / 2, 58, { look: 0, tint: sd < 0 ? '' : 'cy' }); }); }
+          // Dec 2 (Pat, seeds and thorns): one rib in each ripple is red, and it walks one vertebra further down the
+          // body each time, so a red stripe runs diagonally through the comb and you cross it only between ripples
+          if (e.ripT <= 0 && e.segs) { e.ripT = 0.4; sfx.lampreyRib(e.x); const rr = (e.rip = (e.rip ?? -1) + 1) % (e.segs + 2); for (let i = 0; i < e.segs; i++) later(i * 0.045, () => { const p = e.segPos[i]; if (e.dead || e.gone || !p || i >= e.segs) return; const red = i === rr && thornsOn(); for (const sd of [-1, 1]) eshotX(p[0], p[1], p[2] + sd * Math.PI / 2, 58, red ? null : { look: 0, tint: sd < 0 ? '' : 'cy' }, red); }); }
         } else if (e.fireT <= 0 && e.segs) { e.fireT = 1.15; e.side = -e.side; e.segI = ((e.segI ?? -1) + 1) % e.segs; const p = pos[e.segI]; eshot(p[0], p[1], p[2] + e.side * Math.PI / 2, 95); eshot(p[0], p[1], p[2] + e.side * Math.PI / 2 + 0.25, 85); }
         if (e.rodT <= 0) { e.rodT = 2.1; rod(e.x, e.y + 10, aim(e.x, e.y), 3, 130, 190, thornsOn()); }
       }
@@ -139,7 +141,9 @@ function nautilus(x, o) {
         // v49, Gravity well (Pat's pick): it hangs mid-screen and pulls in every seed marked for it; every few seconds
         // it breathes a cyan ring that swells, stalls, falls back through itself and blooms out the other side
         e.fireT -= dt;
-        if (e.welling && e.fireT <= 0) { e.fireT = 3.4; e.sn++; for (let i = 0; i < 20; i++) eshotX(e.x, e.y + e.bob, e.sn * 0.16 + i * TAU / 20, 95, { look: 0, tint: 'cy', wellE: e }); sfx.nautWell(e.x); }
+        // Dec 2 (Pat, seeds and thorns): a quarter of each ring is a red crescent, a third of a turn on from the last, so
+        // as the ring falls back through the well and blooms out you know which side to meet it on
+        if (e.welling && e.fireT <= 0) { e.fireT = 3.4; e.sn++; const c0 = (e.sn * 7) % 20; for (let i = 0; i < 20; i++) { const red = (i - c0 + 20) % 20 < 5 && thornsOn(); eshotX(e.x, e.y + e.bob, e.sn * 0.16 + i * TAU / 20, 95, red ? { wellE: e } : { look: 0, tint: 'cy', wellE: e }, red); } sfx.nautWell(e.x); }
         if (e.y < -70 && e.life > e.stay) e.gone = true;
         return;
       }
@@ -337,7 +341,8 @@ function leech(x, o) {
             const a = h.spin + e.slot * TAU / 6; e.ang = a + Math.PI;
             const cyc = ((h.crownT || 0) + 0.6) % 2.6, firing = h.crownT > 0.9 && cyc < 1.5 && h.life < h.stay - 1;
             e.fireT -= dt;
-            if (firing && e.fireT <= 0) { e.fireT += 0.12; eshotX(e.x, e.y, a + 0.06 * h.hand, 112, { look: 1, tint: e.slot % 2 ? 'cy' : '' }); if (cyc < 0.13) sfx.leechRing(h.x); }
+            // Dec 2 (Pat, seeds and thorns): the cyan arms are barbed, a red thorn every fourth shot; graze the pink ones
+            if (firing && e.fireT <= 0) { e.fireT += 0.12; const red = e.slot % 2 && thornsOn() && (e.barb = (e.barb || 0) + 1) % 4 === 0; eshotX(e.x, e.y, a + 0.06 * h.hand, 112, red ? null : { look: 1, tint: e.slot % 2 ? 'cy' : '' }, red); if (cyc < 0.13) sfx.leechRing(h.x); }
             if (!firing) e.fireT = 0;
             if (e.y > H + 30) e.gone = true;
             return;

@@ -104,7 +104,11 @@ function weave(x, y, a, spd, amp, f, ph) { eshotX(x, y, a, spd, { wv: amp, wf: f
 // Each of these launches every shot from one point, but at the speed that keeps the whole volley on the
 // outline of a shape as it grows: a polygon, a star, a rose. So it flies out as a widening figure with clear
 // gaps between its points, which is what you thread.
-function shapeShot(x, y, pts, spd, o, thorn) { for (const [a, r] of pts) eshotX(x, y, a, spd * r, o || null, thorn); }
+// thorn may be a test on each shot's index (Dec 2, seeds and thorns: red corners and points), so one figure can
+// be pink along its edges and red at its tips
+function shapeShot(x, y, pts, spd, o, thorn) { pts.forEach(([a, r], i) => { const th = typeof thorn === 'function' ? thorn(i) && thornsOn() : thorn; eshotX(x, y, a, spd * r, th ? null : o || null, th); }); }
+// the shot indices of a polyPts figure that sit on its corners (every corner, or with inner set only the outer points)
+const atCorner = (per, inner) => i => i % (inner ? 2 * Math.max(1, Math.round(per / 2)) : per) === 0;
 // the outline of a regular polygon with n sides and `per` shots to a side, turned by rot
 function polyPts(n, per, rot, inner) {
   const vs = [], out = [];

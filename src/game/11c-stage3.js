@@ -120,7 +120,8 @@ function lancer(x, o) {
       if (e.spk) {
         const u = e.t - e.spkS - 1.1;
         if (u > (e.spkB || 2.4)) e.spk = null;
-        else if (u > 0 && (e.sowT -= dt) <= 0) { e.sowT = 0.32; const n = e.n || 3; ringX(e.x, e.y, n, 95, e.spk.a0 + e.spk.av * u + Math.PI / n); }
+        // Dec 2 (Pat, seeds and thorns): every fourth sowing down the gaps is red, a dashed line you ride beside
+        else if (u > 0 && (e.sowT -= dt) <= 0) { e.sowT = 0.32; const n = e.n || 3, red = thornsOn() && (e.sowN = (e.sowN || 0) + 1) % 4 === 0, a0 = e.spk.a0 + e.spk.av * u + Math.PI / n; for (let i = 0; i < n; i++) eshotX(e.x, e.y, a0 + i * TAU / n, 95, red ? null : { look: 0 }, red); }
       }
       e.charge = Math.max(0, (e.charge || 0) - dt);
     }, draw: drawLancer });
@@ -199,7 +200,7 @@ function mine(x, o) {
       if (e.t > e.fuse && e.y > 30) { damage(e, 99); return; }
       if (e.y > H + 20) e.gone = true;
     },
-    onDeath(e) { polyRing(e.x, e.y, 6, 2, 72, e.spin); sfx.bloom && sfx.bloom(); },
+    onDeath(e) { polyRing(e.x, e.y, 6, 2, 72, e.spin, null, i => i % 4 === 0); sfx.bloom && sfx.bloom(); },   // Dec 2: every other corner red, a red triangle in a pink hexagon
     draw: drawMine });
 }
 // mines come down in a zigzag across the screen, all at one speed, so the field drifts down as a lattice

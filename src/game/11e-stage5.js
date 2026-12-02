@@ -16,7 +16,8 @@ function prism(x, o) {
       if (e.shotT <= 0 && e.t > 0.8) {
         e.shotT = 1.6; e.alt++;
         if (e.alt % 3 === 0) laser(e, { oy: 8, warn: 0.9, burn: 0.45, w: 2.5, col: '#a98bff' });
-        else polyRing(e.x, e.y, e.sides, e.sides === 3 ? 4 : 3, 78, e.spin);
+        // Dec 2 (Pat, seeds and thorns): the corners are red, so you slip through an edge, never a point
+        else { const per = e.sides === 3 ? 4 : 3; polyRing(e.x, e.y, e.sides, per, 78, e.spin, null, atCorner(per)); }
       }
     }, draw: drawPrism });
 }
@@ -32,7 +33,7 @@ function shard(x, o) {
       if (!e.popped && e.y > e.burst) { e.popped = true; damage(e, 99); return; }
       if (e.y > H + 20 || e.x < -30 || e.x > W + 30) e.gone = true;
     },
-    onDeath(e) { starRing(e.x, e.y, 4, 2, 70, e.a, 0.4); },
+    onDeath(e) { starRing(e.x, e.y, 4, 2, 70, e.a, 0.4, null, i => i === 0); },   // Dec 2: the point it was flying along is red
     draw: drawShard });
 }
 function shardRain(n, side) {
@@ -58,8 +59,9 @@ function seer(x, o) {
       if (e.shotT <= 0 && e.open >= 1) {
         e.shotT = 1.9; e.alt++;
         const k = e.alt % 3;
-        if (k === 1) starRing(e.x, e.y, 6, 4, 82, e.spin, 0.5);
-        else if (k === 2) roseRing(e.x, e.y, 5, 30, 88, e.spin);
+        // Dec 2 (Pat, seeds and thorns): red star points and rose tips; graft the valleys and the petal bodies
+        if (k === 1) starRing(e.x, e.y, 6, 4, 82, e.spin, 0.5, null, atCorner(4, true));
+        else if (k === 2) roseThorn(e.x, e.y, 5, 30, 88, e.spin);
         else { const c = aim(e.x, e.y); laser(e, { a: c - 0.35, av: 0.25, warn: 1, burn: 0.9, col: '#9ad8ff' }); laser(e, { a: c + 0.35, av: -0.25, warn: 1, burn: 0.9, col: '#9ad8ff', quiet: true }); }
       }
     }, draw: drawSeer });
