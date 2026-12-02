@@ -30,7 +30,7 @@ const IMPACT = {
   wreck:  { stop: 0.12, shake: 0.95, flash: 0,    rs: 0.9,  rw: 0.9,  ms: 600 },   // v52: a big part dies, no white
   boss:   { stop: 0.32, shake: 1.35, flash: 0.5,  rs: 1,    rw: 1,    ms: 1600 },
   player: { stop: 0.2,  shake: 1.05,  flash: 0.35, rs: 1,    rw: 0.9,  ms: 800 },
-  crack:  { stop: 0,    shake: 0.1,  flash: 0,    rs: 0.35, rw: 0.2,  ms: 110 },
+  crack:  { stop: 0.035, shake: 0.32, flash: 0,    rs: 0.55, rw: 0.4,  ms: 150 },   // Dec 2: a dart tearing a plate lands as a hit
   graft:  { stop: 0,    shake: 0,    flash: 0,    rs: 0,    rw: 0.18, ms: 35 },
 };
 function impact(kind, k) {

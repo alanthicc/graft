@@ -87,7 +87,10 @@ function spr(k, x, y, sc, rot, oy) {
   let img = s.im; const L = s.pulse === false ? 0 : beatLvl();
   if (L) { if (s.pulse === undefined) s.pulse = pulseOf(s.im, k); if (s.pulse) img = s.pulse[L - 1]; }
   ctx.drawImage(img, x0, y0, w, h);
-  if (FL && s.white) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha *= 0.85; ctx.drawImage(s.white, x0, y0, w, h); }
+  if (typeof FL === 'string') {   // Dec 2: a flash in a colour (a plate struck red)
+    const T = s.tint || (s.tint = {}); if (!(FL in T)) T[FL] = tintOf(s.im, FL);
+    if (T[FL]) { ctx.globalAlpha *= 0.8; ctx.drawImage(T[FL], x0, y0, w, h); }
+  } else if (FL && s.white) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha *= 0.85; ctx.drawImage(s.white, x0, y0, w, h); }
   ctx.restore();
   return true;
 }

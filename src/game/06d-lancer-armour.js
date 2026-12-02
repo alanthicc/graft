@@ -62,11 +62,14 @@ function updateFold(dt) {
 function lpBreak(ri, si) {
   const p = lpIndex(ri, si), r = lpRow(p), lv = lpLevel(), [x, y] = lpWorld(p, player.x, player.y, 1);
   const ax = r[0] - r[4], ay = r[1] - r[5], L = Math.hypot(ax, ay) || 1;
-  lpFx.push({ kind: 'crack', p, lv, x, y, cx: r[0], cy: r[1], vx: ax / L * 40, vy: ay / L * 40 - 20, g: 120, rot: 0, vr: (p % 2 ? -1 : 1) * 5, t: 0, life: 0.22 });
+  lpFx.push({ kind: 'crack', p, lv, x, y, cx: r[0], cy: r[1], vx: ax / L * 75, vy: ay / L * 75 - 25, g: 140, rot: 0, vr: (p % 2 ? -1 : 1) * 7, t: 0, life: 0.38 });
   const cols = ['#fff2ea', '#f0605a', '#b82830', '#828c9a', '#535c6a', '#c4ccd6'];
-  for (let i = 0; i < 7; i++) {
-    const a = Math.atan2(ay, ax) + (Math.random() - 0.5) * 2.2, s = 60 + Math.random() * 110;
-    lpFlakes.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 30, t: 0, life: 0.35 + Math.random() * 0.3, c: cols[i % cols.length], w: i < 3 ? 2 : 1 });
+  // Dec 2 (Pat: "it feels like you are getting hit, maybe pixels flake off"): a burst of chips in the plate's own
+  // steel and the flesh under it, a few big ones that tumble, the rest small and quick
+  for (let i = 0; i < 16; i++) {
+    const a = Math.atan2(ay, ax) + (Math.random() - 0.5) * 2.6, s = 70 + Math.random() * 150, big = i < 5;
+    lpFlakes.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 30, t: 0, life: (big ? 0.55 : 0.35) + Math.random() * 0.35,
+      c: cols[i % cols.length], w: big ? 3 : 1 + (i % 2), h: big ? 2 : 1, spin: big ? (Math.random() - 0.5) * 18 : 0 });
   }
   lpSocks[ri * 100 + si] = 0;
   // one shard stays hooked on a vein for a beat, stretches it, then it snaps and the shard spins away
@@ -173,9 +176,10 @@ function drawArmourFx() {
     const u = e.t / e.life;
     if (e.kind === 'shard') { lpDrawShard(e, u); continue; }
     if (e.kind === 'crack') {
-      FL = u < 0.45; ctx.globalAlpha = 1 - u * 0.6;
+      // struck: a white frame, then red while it tears away
+      FL = u < 0.1 ? true : u < 0.55 ? '#ff2a3c' : false; ctx.globalAlpha = 1 - u * 0.6;
       lpDrawAt(e.p, e.lv, e.x, e.y, e.rot, 1); FL = false;
-      glowDot(e.x, e.y, 9 * (1 - u) + 3, `rgba(255,70,80,${0.8 * (1 - u)})`);
+      glowDot(e.x, e.y, 14 * (1 - u) + 3, `rgba(255,60,70,${0.9 * (1 - u)})`);
     } else {
       ctx.globalAlpha = u < 0.5 ? 1 : 1 - (u - 0.5) * 2; FL = u < 0.1;
       lpDrawAt(e.p, e.lv, e.x, e.y, e.rot, 1); FL = false;
@@ -183,6 +187,11 @@ function drawArmourFx() {
     }
     ctx.globalAlpha = 1;
   }
-  for (const f of lpFlakes) { ctx.globalAlpha = 1 - f.t / f.life; ctx.fillStyle = f.c; ctx.fillRect(Math.round(f.x * PXS) / PXS, Math.round(f.y * PXS) / PXS, f.w / PXS * 1.5, 1 / PXS * 1.5); }
+  for (const f of lpFlakes) {
+    ctx.globalAlpha = 1 - f.t / f.life; ctx.fillStyle = f.c;
+    // a tumbling chip shows its long side, then its edge
+    const tw = f.spin ? Math.max(1, Math.round(f.w * Math.abs(Math.cos(f.t * f.spin)))) : f.w;
+    ctx.fillRect(Math.round(f.x * PXS) / PXS, Math.round(f.y * PXS) / PXS, tw / PXS * 1.5, (f.h || 1) / PXS * 1.5);
+  }
   ctx.globalAlpha = 1;
 }

@@ -55,7 +55,7 @@ function breakGraft(ri, si) {
     rings[ri][k] = null;
   }
   const [bx, by] = slotPos(ri, si);
-  sfx.armor(bx); impact('crack');
+  sfx.armor(bx); impact('crack', gate('crackHit', 160) ? 1 : 0.45);   // a burst of darts: one freeze, then lighter jolts
   if (before > 0 && ringCount(ri) === 0 && chain > 0) { chain--; sfx.chainDown(); popup(player.x, player.y - 40, 'CHAIN -1', '#ff8f8f'); }
 }
 function graftColor(g, a) {

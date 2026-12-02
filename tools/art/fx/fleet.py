@@ -17,6 +17,7 @@ GEM = [hx(c) for c in ('#5a2a00', '#b05a00', '#ff9a1a', '#ffd060', '#fff6c8')]
 
 def flame(cv, x, y, r, L, flicker=0.0):
     """a bold flame tongue pointing away from the player (-y): wide at the nozzle, a pinched waist, a pointed tip"""
+    if L <= 0: return
     for j, c in enumerate(PLUME[1:]):
         rr = r * (1 - j * 0.24); LL = L * (1 - j * 0.22)
         def f(X, Y, rr=rr, LL=LL):
@@ -25,7 +26,7 @@ def flame(cv, x, y, r, L, flicker=0.0):
             return (Y < y) & (Y > y - LL) & (np.abs(X - x) < np.maximum(w, 0))
         cv.put(cv.cover(f), c)
 
-def fleet_ship(variant=0, seed=40, z=1.0, flame_k=1.0):
+def fleet_ship(variant=0, seed=40, z=1.0, flame_k=1.0, graft=True, base=None):
     rng = np.random.default_rng(seed + variant)
     cv = Canvas(int(132 * z) + 6, int(172 * z) + 6, z)
     P = lambda pts: cv.cover(poly_fn(pts))
@@ -34,6 +35,7 @@ def fleet_ship(variant=0, seed=40, z=1.0, flame_k=1.0):
     # flames out of the pods and a small one out of the core
     for sx in (-1, 1): flame(cv, sx * 36, -50, 8.5, 34 * flame_k, sx)
     flame(cv, 0, -42, 5.5, 22 * flame_k, 2)
+    if base is not None: return fleet_graft(cv, rng, variant, base)
     # swept wing blades behind the pods
     pl([(40, -14), (58, -34), (64, -52), (60, -54), (52, -44), (40, -36)], base=2, panel=False)
     pl([(44, -18), (56, -32), (60, -46), (56, -46), (48, -36)], base=4, panel=False, bevel=False)
@@ -85,6 +87,12 @@ def fleet_ship(variant=0, seed=40, z=1.0, flame_k=1.0):
     hull = cv.solid.copy()
     free = shrink(hull, 2) & ~cv.cover(lambda X, Y: np.abs(X) < 22) & ~cv.cover(lambda X, Y: np.abs(np.abs(X) - 36) < 10)
     greeble(cv, free, rng, 3, ((3, 5), (2, 4)))
+    if not graft: outline(cv); return cv   # the bare ship (the Gemini reference)
+    _graft(cv, rng, variant, hull, sock)
+    outline(cv)
+    return cv
+
+def _graft(cv, rng, variant, hull, sock):
     # the graft, taken further on each ship
     for (x, y, r) in [(-14, -30, 2.2), (14, 10, 2.0), (-26, 24, 2.0)]:
         mass(cv, [(x, y, r), (x + r * 0.6, y + r * 0.5, r * 0.6)], hull)
@@ -102,6 +110,25 @@ def fleet_ship(variant=0, seed=40, z=1.0, flame_k=1.0):
         for (x, y) in ((22, -40), (-8, 60)):
             pts = [(x, y)] + [(x + math.sin(i * 0.8) * 1.6, y + 2 + i * 1.6) for i in range(8)]
             line(cv, pts, FLESH[0], 2); line(cv, pts[:-2], FLESH[3], 1)
+
+def fleet_graft(cv, rng, variant, base):
+    """Dec 2: the hull is Pat's Gemini picture (gemini_halberd.hull(), on this canvas at z=0.62); the flames are
+    already drawn under it, then the gem or eye goes in the socket and each ship's graft over it as before"""
+    assert base.shape[:2] == cv.px.shape[:2]
+    a = base[..., 3] > 0
+    cv.px[a] = base[a]; cv.solid |= a
+    sock = disc(cv, 0, -6, 9.5, 1.15)
+    gem = disc(cv, 0, -6, 6.5, 1.25)
+    if variant < 2:
+        d = np.hypot(cv.x + 2, cv.y + 9) / 7
+        cv.put(gem, GEM[1]); cv.put(gem & (d < 1.0), GEM[2]); cv.put(gem & (d < 0.6), GEM[3]); cv.put(gem & ~shrink(gem), GEM[0])
+        dot(cv, -2, -10, GEM[4]); dot(cv, -1, -10, GEM[4])
+        if variant == 1:
+            cv.put(gem & (np.abs(cv.x) < 1.2), CORE[2]); dot(cv, 0, -6, CORE[3])
+    else:
+        eye(cv, 0, -6, 8.5)
+    hull = cv.solid.copy()
+    _graft(cv, rng, variant, hull, sock)
     outline(cv)
     return cv
 

@@ -185,7 +185,7 @@ function drawParts() {
   ctx.globalCompositeOperation = 'lighter';
   for (const q of parts) {
     const k = q.life / q.max;
-    if (q.kind === 'spark') { ctx.globalAlpha = k; ctx.fillStyle = q.color; ctx.fillRect(q.x - q.size / 2, q.y - q.size / 2, q.size, q.size); }
+    if (q.kind === 'spark' || q.kind === 'sip') { ctx.globalAlpha = k; ctx.fillStyle = q.color; ctx.fillRect(q.x - q.size / 2, q.y - q.size / 2, q.size, q.size); }
     else if (q.kind === 'ring') { ctx.globalAlpha = k; ctx.strokeStyle = '#c8ffd8'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(q.x, q.y, q.size * (1.2 - k), 0, TAU); ctx.stroke(); }
     else if (q.kind === 'muzzle') { ctx.globalAlpha = k; ctx.fillStyle = q.color; ctx.beginPath(); ctx.arc(q.x, q.y, q.size * (1.4 - k * 0.6), 0, TAU); ctx.fill(); }
     else if (q.kind === 'wave') { ctx.globalAlpha = k * 0.7; ctx.strokeStyle = '#ffd79a'; ctx.lineWidth = 2 + 4 * k; ctx.beginPath(); ctx.arc(player.x, player.y, q.size * (1.05 - k * 0.6), 0, TAU); ctx.stroke(); }
@@ -203,7 +203,7 @@ function drawPartsPix() {
   ctx.globalCompositeOperation = 'lighter';
   for (const q of parts) {
     const k = q.life / q.max;
-    if (q.kind === 'spark') { ctx.globalAlpha = qa(k); ctx.fillStyle = q.color; const z = Math.max(1, Math.round(q.size * PXS * 0.75)) / PXS; ctx.fillRect(Math.round((q.x - z / 2) * PXS) / PXS, Math.round((q.y - z / 2) * PXS) / PXS, z, z); }
+    if (q.kind === 'spark' || q.kind === 'sip') { ctx.globalAlpha = qa(k); ctx.fillStyle = q.color; const z = Math.max(1, Math.round(q.size * PXS * 0.75)) / PXS; ctx.fillRect(Math.round((q.x - z / 2) * PXS) / PXS, Math.round((q.y - z / 2) * PXS) / PXS, z, z); }
     else if (q.kind === 'ring') { ctx.globalAlpha = k; ctx.fillStyle = '#c8ffd8'; pxDisc(q.x, q.y, q.size * (1.2 - k), 1.5); }
     else if (q.kind === 'muzzle') { ctx.globalAlpha = k; ctx.fillStyle = q.color; pxDisc(q.x, q.y, q.size * (1.4 - k * 0.6)); }
     else if (q.kind === 'wave') { ctx.globalAlpha = k * 0.7; ctx.fillStyle = '#ffd79a'; pxDisc(player.x, player.y, q.size * (1.05 - k * 0.6), 1.5 + 3 * k); }
