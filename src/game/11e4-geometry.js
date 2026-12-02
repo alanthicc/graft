@@ -31,6 +31,8 @@ function placeHeld(b) {
 function geoTick(g, dt) {
   if (g.at === t) return; g.at = t;
   g.t += dt;
+  // a figure can ride an enemy while it is drawn (follow, offset fox/foy), then be let go
+  if (g.follow) { const f = g.follow; if (f.dead) g.follow = null; else { g.x = f.x + (g.fox || 0); g.y = f.y + (g.foy || 0); } }
   if (!g.hang) { const k = s5k(); g.x += g.vx * k * dt; g.y += g.vy * k * dt; g.rot += g.w * dt; g.s *= 1 + g.ds * 60 * k * dt; }
   if (g.tri && g.t >= g.split) triSplit(g);
 }

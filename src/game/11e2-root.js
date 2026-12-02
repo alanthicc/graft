@@ -4,9 +4,10 @@
 // ending in a thorn bulb. Five phases:
 //  1, the roots: the limbs sway and lash; the bulbs open in turn on eyes of the mind, and only an open bulb can be shot.
 //  2, the husk: the leaves part in pairs and the mind fires out through the gaps; an open leaf can be shot off.
-//  3, the mind: bare, it runs two of its figures at once over a steady breath, and the stumps of its roots spit.
+//  3, the mind: bare, it splits into two lobes that think every figure twice, mirrored (11e5).
 //  4, the crown: the seed shuts itself away and the crown above wakes; its eyes open and must be put out.
-//  5, the root cut: severed from the crown, the seed swings free and a great cross of light turns over the screen.
+//  5, the root cut: severed from the crown, the seed sows turning sunflower heads, then a cross of light turns over
+//     the screen with arms of seeds between its beams (11e5).
 // The Root is drawn 1.75x bigger than other bosses at the same texel size (tools/art/fx/root.py, RS). Positions are
 // game units from the seed's centre; RT_D turns the art's design units into game units.
 const RT_K = ENEMY_S * BOSS_S, RT_S = 1.75, RT_D = 0.85 * RT_S, RT_SEG = 20.4 * RT_S, RT_BULB = 18.7 * RT_S, RT_LEAF_A = Math.PI / 4;
@@ -142,31 +143,8 @@ function startRoot() {
         if (e.t2 <= 0) { e.t2 = 5.2; stopAim(e.x, e.y + 18, 10, 110, Math.random() * TAU, 1.1, 150); }
         if (e.shotT <= 0) { e.shotT = 2.9; const c = aim(e.x, e.y); for (const k of [-0.42, 0, 0.42]) rtBranch(e.x, e.y + 60, c + k, 96, 2); }
       } else if (e.stage === 3) {
-        // the mind runs two figures at once, handing one on every few seconds, over a steady breath of seeds; the
-        // stumps of its roots spit. Figures are ordered so the lane of beams never runs with the turning cross.
-        e.patT += dt;
-        if (e.patT > 6) { e.pat = (e.pat + 1) % 5; e.patT = 0; e.fT = [0.6, 1.2]; }
-        e.fT = e.fT || [0.6, 1.2];
-        const figs = [e.pat, (e.pat + 1) % 5];
-        for (let j = 0; j < 2; j++) {
-          e.fT[j] -= dt; if (e.fT[j] > 0) continue;
-          const f = figs[j];
-          if (f === 0) { e.fT[j] = 1.1; e.rs = -(e.rs || 1); rtRunner(e.x + e.rs * 40, e.y + 18, Math.PI / 2 - e.rs * 0.9, e.rs); }
-          else if (f === 1) { e.fT[j] = 3.6; e.cor = !e.cor; if (e.cor) corridor(7, { col: '#a98bff', burn: 1.2 }); else laserBars(9, { col: '#a98bff', burn: 0.9 }); }
-          else if (f === 2) { e.fT[j] = 2.1; e.alt = (e.alt || 0) + 1; for (let k = -2; k <= 2; k++) rtBranch(e.x, e.y + 24, Math.PI / 2 + k * 0.42 + (e.alt % 2 ? 0.21 : 0), 92, 3); }
-          else if (f === 3) { e.fT[j] = 4.6; const dir = (e.patN = -(e.patN || 1)); for (let i = 0; i < 2; i++) laser(e, { a: aim(e.x, e.y) + Math.PI / 4 + i * Math.PI / 2, av: dir * 0.4, warn: 1.2, burn: 2.4, w: 4, col: '#ff6070', quiet: i > 0 }); }
-          else { e.fT[j] = 2.3; const c = aim(e.x, e.y); for (let i = -2; i <= 2; i++) rtVine(e.x, e.y + 34, c + i * 0.18, 150, i * 0.4); }
-        }
-        // the breath: a slow ring of seeds, staggered
-        if (e.t2 <= 0) { e.t2 = 2.4; e.br = (e.br || 0) + 1; for (let i = 0; i < 14; i++) eshotX(e.x, e.y, (e.br % 2 ? 0.22 : 0) + i * TAU / 14, 64, { look: 0 }); }
-        // the stumps spit rice at you
-        if (e.t3 <= 0) {
-          e.t3 = 0.95;
-          for (const i of [(e.st3 = ((e.st3 || 0) + 1) % 4), (e.st3 + 2) % 4]) {
-            const P = rtLimb(e, i), [x, y] = P.pts[2], c = aim(x, y);
-            for (const k of [-0.12, 0.12]) eshotX(x, y, c + k, 130, { look: 1 });
-          }
-        }
+        // the mind: two lobes thinking mirrored figures (11e5)
+        rtMind(e, dt);
       } else if (e.stage === 4) {
         // the crown: the seed is shut away and turns a slow thorn spiral; the crown drops branches while its eyes fire
         if (e.t3 <= 0) { e.t3 = 0.2; e.spA = (e.spA || 0) + 0.19; for (const o of [0, Math.PI]) eshotX(e.x, e.y + 10, e.spA + o, 78, { look: 1 }); }
@@ -180,20 +158,11 @@ function startRoot() {
           sfx.ping();
         }
       } else {
-        // the root cut: four great beams turning over the whole screen, with breaths between, and the seed singing
-        if (e.t2 <= 0) {
-          e.t2 = 5; const dir = (e.crossN = (e.crossN || 0) + 1) % 2 ? 1 : -1;
-          for (let i = 0; i < 4; i++) laser(e, { a: e.crossA + i * Math.PI / 2, av: dir * 0.22, warn: 1.3, burn: 3, w: 6, col: '#ffe0e4', quiet: i > 0 });
-          e.crossA += dir * 0.22 * 3 + Math.PI / 4;
-        }
-        if (e.shotT <= 0) { e.shotT = 1.25; e.alt = (e.alt || 0) + 1; rtBranch(e.x, e.y + 24, aim(e.x, e.y) + (e.alt % 2 ? 0.4 : -0.4), 100, 3); }
-        if (e.t3 <= 0) { e.t3 = 0.16; rtVine(e.x, e.y, e.t * 2.7, 95, -0.3); }
-        // the crown, blind now, still drips thorns
-        e.patT += dt;
-        if (e.patT > 2.2) { e.patT = 0; const [cx, cy] = rtCrown(e); for (let i = 0; i < 2; i++) eshotX(cx + (Math.random() - 0.5) * 320, cy + 70, Math.PI / 2, 66, { look: 5 }); }
+        // the root cut: sunflower heads and the turning cross (11e5)
+        rtCut(e, dt);
       }
     },
-    rageFire(e) { for (let i = 0; i < 12; i++) rtVine(e.x, e.y, (e.rageRot || 0) + i * TAU / 12, 90, 0.6); },
+    rageFire: rtRage,
     onZero(e) {
       if (e.stage !== 3) return false;
       rtCrownWake(e);
@@ -208,7 +177,7 @@ function startRoot() {
       bigBlast(e.x, e.y, 80, 30); cancelBullets(); bossRef = null;
       startVictory(e);
     },
-    draw: drawRootV36 });
+    draw(e) { const r = drawRootV36(e); rtMindDraw(e); return r; } });
   bossRef = m;
   bossIntro(m, 'FINAL GUARDIAN', 'The seed the hive grew its mind from', '#d6c8ff');
 }
@@ -247,7 +216,7 @@ function rtCrownWake(e) {
 }
 // every eye is out: the stalk tears and the seed swings free for the last stand
 function rtSever(e) {
-  e.stage = 5; e.cut = true; e.invuln = false; e.childMax = 0; e.hp = e.maxhp = 280; e.shotT = 1.4; e.t2 = 2.2; e.t3 = 1; e.patT = 0;
+  e.stage = 5; e.cut = true; e.invuln = false; e.childMax = 0; e.hp = e.maxhp = 280; e.patT = 0; e.beams = []; rtCutStart(e);
   const S = rtStalk(e);
   for (let i = 0; i < 6; i++) later(i * 0.06, () => explode(S.ax + (S.tx - S.ax) * i / 5, S.ay + (S.ty - S.ay) * i / 5, 1.3, i % 2 ? '#a98bff' : '#ff4048'));
   cancelBullets(); hazards = []; flash = Math.max(flash, 0.7); shake = Math.max(shake, 1);
@@ -267,7 +236,7 @@ function rtHusk(e) {
     onDeath(n) {
       const mm = n.parent; explode(n.x, n.y, 1.6, '#a98bff'); spark(n.x, n.y, 12, '#ff4048', 130);
       if (!mm.leaves.some(o => !o.dead && o !== n)) {
-        mm.stage = 3; mm.invuln = false; mm.childMax = 0; mm.hp = mm.maxhp = 260; mm.shotT = 1; mm.t2 = 2; mm.t3 = 2; mm.pat = 0; mm.patT = 0; mm.fT = [0.8, 1.6];
+        mm.stage = 3; mm.invuln = false; mm.childMax = 0; mm.hp = mm.maxhp = 260; rtMindStart(mm);
         cancelBullets(); hazards = []; showBanner('THE MIND', 'STRIKE THE SEED', '#d6c8ff', 2.2);
       } else showToast('THE HUSK TEARS', '#a98bff');
     },
