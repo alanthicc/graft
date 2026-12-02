@@ -130,6 +130,8 @@ const TL4 = [
   [125.5, () => { clot(120); clot(240); droneWave('right', 6); }],
   [127, () => { antibodySwarm(6); needlerSquad(4); }],
   [131, () => systole()],
+  // Dec 2 playtest: the systole often ends early when its husks fall fast, which left the field empty before the heart wakes
+  [138.5, () => { droneWave('left', 5); later(1.8, () => droneWave('right', 5)); }],
   [144, () => { clot(180, { vy: 26 }); lancer(110, { mode: 'fan' }); lancer(250, { mode: 'fan' }); }],
   [148, () => { antibodySwarm(8); husk(180); }],
   [153, () => { showBanner('WARNING', 'THE HEART IS AWAKE', '#ff5a6e', 2.8); sfx.alarm(); }],

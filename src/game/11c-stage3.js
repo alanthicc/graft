@@ -241,7 +241,7 @@ function startLoom() {
   holdTimeline = true;
   showBanner('WARNING', 'THE LOOM IS SPINNING', '#ffb347', 2.4); sfx.alarm();
   later(2.2, () => {
-    bossRef = spawn({ type: 'loom', name: 'THE LOOM', x: 180, y: -80, hp: 320, armor: true, boss: true, big: true, score: 10000, phase: 'enter', pat: 0, patT: 0, shotT: 0, t2: 0, spin: 0, spinV: 0.6, life: 0, childMax: 0, rays: 0,
+    bossRef = spawn({ type: 'loom', name: 'THE LOOM', x: 180, y: -80, hp: 230, armor: true, boss: true, big: true, score: 10000, phase: 'enter', pat: 0, patT: 0, shotT: 0, t2: 0, spin: 0, spinV: 0.6, life: 0, childMax: 0, rays: 0,
       boxes: [[0, 0, 18]],
       update(e, dt) {
         e.t += dt; e.spin += dt * e.spinV;

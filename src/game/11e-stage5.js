@@ -147,10 +147,13 @@ const TL5 = [
   [34.5, () => kaleidoSeer(180)],
   [47, () => { lancer(100, { mode: 'fan' }); lancer(260, { mode: 'trace' }); }],
   [51.5, () => sierpinski()],
+  // Dec 2 playtest: fodder after the set pieces that can be cleared early, so the screen never sits empty
+  [58, () => droneWave('right', 5)],
   [63.5, () => droneWave('center', 6)],
   [66, () => startTesseract()],
   [68, () => { prism(90); prism(270); }],
   [71.5, () => orrerySeer(180)],
+  [79.5, () => droneWave('center', 6)],
   [85, () => { laserBars(8, { col: '#a98bff' }); prism(180, { ty: 200 }); later(2.4, () => laserBars(8, { col: '#a98bff' })); }],
   [89, () => vineThicket()],
   [93, () => { lancer(180, { mode: 'spokes', n: 5, ty: 120, life: 8 }); droneWave('right', 5); }],

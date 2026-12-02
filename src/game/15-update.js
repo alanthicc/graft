@@ -183,7 +183,7 @@ function hitEnemies() {
   }
   const p = player;
   if (p.alive && p.inv <= 0 && p.enter <= 0 && state === 'play') {
-    for (const e of enemies) if (!e.dead && !e.noTouch && hitsBox(e, p.x, p.y, 2)) { playerHit(); break; }
+    for (const e of enemies) if (!e.dead && !e.noTouch && !e.ground && hitsBox(e, p.x, p.y, 2)) { playerHit(); break; }   // Dec 2: the ship flies over ground units
   }
 }
 function playerHit() {

@@ -41,11 +41,13 @@ function gradeStage() {
   s.grade = tot >= 90 ? 'S' : tot >= 75 ? 'A' : tot >= 60 ? 'B' : tot >= 40 ? 'C' : 'D';
   if (!attract && !(practice && practice.kind === 'mid')) try { const k = 'graft.grade.' + MODE.key + '.' + stageN, old = store(k), order = 'DCBAS'; if (!old || order.indexOf(s.grade) > order.indexOf(old)) store(k, s.grade); } catch (e) {}
 }
+const BOSS_PAR = { 5: 170 };
 function stageClear() {
   victory = null;
   bonus = lives * 10000; addScore(bonus, true); gradeStage();
-  // boss time bonus: 1000 for every second the guardian died under 100 seconds
-  const bt = stageStats.bossT || 0; stageStats.bossBonus = bt > 0 ? Math.max(0, Math.round(100 - bt)) * 1000 : 0; addScore(stageStats.bossBonus, true);
+  // boss time bonus: 1000 for every second the guardian died under its par. Dec 2 playtest: the Root's five phases
+  // take about two minutes, so its par is longer and a good kill pays about what the other guardians do
+  const bt = stageStats.bossT || 0, par = BOSS_PAR[stageN] || 100; stageStats.bossBonus = bt > 0 ? Math.max(0, Math.round(par - bt)) * 1000 : 0; addScore(stageStats.bossBonus, true);
   state = 'clear'; stateT = 0; saveHi(); sfx.oneup(); say(stageN >= LAST_STAGE ? 'The hive is broken.' : 'Stage clear.', 5);
 }
 function saveHi() { if (!practice && score > hiscore) { hiscore = score; store(hiKey(), String(hiscore)); } }

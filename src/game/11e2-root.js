@@ -62,9 +62,9 @@ function startRoot() {
       if (e.phase === 'enter') {
         e.y += (RT_REST - e.y) * Math.min(1, dt * 0.7); e.invuln = true;
         if (e.y > RT_REST - 8 && !(cine && cine.t < CINE_LEN)) {
-          e.phase = 'fight'; e.t = 0; e.childMax = 4 * 50;
+          e.phase = 'fight'; e.t = 0; e.childMax = 4 * 36;
           showBanner('THE ROOTS', 'SHOOT THE BULBS WHEN THEY OPEN', '#a98bff', 2.2);
-          for (let i = 0; i < 4; i++) spawn({ type: 'rt_bulb', part: true, bigPart: true, parent: e, i, x: e.x, y: e.y, hp: 50, score: 4000, invuln: true, openT: 0, boxes: [[0, 0, 26 / RT_K]],
+          for (let i = 0; i < 4; i++) spawn({ type: 'rt_bulb', part: true, bigPart: true, parent: e, i, x: e.x, y: e.y, hp: 36, score: 4000, invuln: true, openT: 0, boxes: [[0, 0, 26 / RT_K]],
             update(n, dt) {
               const P = rtLimb(n.parent, n.i); n.x = P.bx; n.y = P.by; n.a = P.ba;
               n.peel = (n.peel || 0) + ((n.openT > 0 ? 1 : 0) - (n.peel || 0)) * Math.min(1, dt * 8);
@@ -95,7 +95,7 @@ function startRoot() {
         if (e.bloomT <= 0 && bulbs.length) {
           e.bloomT = bulbs.length > 2 ? 3.6 : 4.6;
           const pick = bulbs.length > 2 ? [bulbs[e.bloomI++ % bulbs.length]] : bulbs;
-          for (const b of pick) { b.openT = 3.1; spark(b.x, b.y, 6, '#ff8090', 90); }
+          for (const b of pick) { b.openT = 3.4; spark(b.x, b.y, 6, '#ff8090', 90); }
           sfx.ping();
         }
         // now and then a limb lashes in across the screen
@@ -184,10 +184,10 @@ function startRoot() {
 // the mind is broken: the seed shuts itself away and the crown above opens its eyes, four in the roots and one in
 // the knot on the stalk. They open in turns; put them all out and the stalk is cut.
 function rtCrownWake(e) {
-  e.stage = 4; e.invuln = true; e.hp = 0; e.maxhp = 0; e.childMax = 4 * 35 + 60; e.shotT = 1.5; e.t2 = 2; e.t3 = 1; e.leafT = 1.4; e.leafI = 0;
+  e.stage = 4; e.invuln = true; e.hp = 0; e.maxhp = 0; e.childMax = 4 * 30 + 50; e.shotT = 1.5; e.t2 = 2; e.t3 = 1; e.leafT = 1.4; e.leafI = 0;
   cancelBullets(); hazards = []; flash = Math.max(flash, 0.5); shake = Math.max(shake, 0.7); bigBlast(e.x, e.y, 40, 8);
   showBanner('THE CROWN', 'PUT OUT ITS EYES', '#f6f0ff', 2.4);
-  e.eyes = [0, 1, 2, 3, 4].map(k => spawn({ type: 'rt_eye', part: true, bigPart: true, parent: e, k, x: e.x, y: 100, hp: k === 4 ? 60 : 35, score: 6000, invuln: true, openT: 0, peel: 0, boxes: [[0, 0, (k === 4 ? 12 : 13) / RT_K]],
+  e.eyes = [0, 1, 2, 3, 4].map(k => spawn({ type: 'rt_eye', part: true, bigPart: true, parent: e, k, x: e.x, y: 100, hp: k === 4 ? 50 : 30, score: 6000, invuln: true, openT: 0, peel: 0, boxes: [[0, 0, (k === 4 ? 12 : 13) / RT_K]],
     update(n, dt) {
       const mm = n.parent;
       if (n.k < 4) { const [cx, cy] = rtCrown(mm); n.x = cx + RT_EYES[n.k][0]; n.y = cy + RT_EYES[n.k][1]; }
@@ -216,7 +216,7 @@ function rtCrownWake(e) {
 }
 // every eye is out: the stalk tears and the seed swings free for the last stand
 function rtSever(e) {
-  e.stage = 5; e.cut = true; e.invuln = false; e.childMax = 0; e.hp = e.maxhp = 280; e.patT = 0; e.beams = []; rtCutStart(e);
+  e.stage = 5; e.cut = true; e.invuln = false; e.childMax = 0; e.hp = e.maxhp = 640; e.patT = 0; e.beams = []; rtCutStart(e);
   const S = rtStalk(e);
   for (let i = 0; i < 6; i++) later(i * 0.06, () => explode(S.ax + (S.tx - S.ax) * i / 5, S.ay + (S.ty - S.ay) * i / 5, 1.3, i % 2 ? '#a98bff' : '#ff4048'));
   cancelBullets(); hazards = []; flash = Math.max(flash, 0.7); shake = Math.max(shake, 1);
@@ -236,7 +236,7 @@ function rtHusk(e) {
     onDeath(n) {
       const mm = n.parent; explode(n.x, n.y, 1.6, '#a98bff'); spark(n.x, n.y, 12, '#ff4048', 130);
       if (!mm.leaves.some(o => !o.dead && o !== n)) {
-        mm.stage = 3; mm.invuln = false; mm.childMax = 0; mm.hp = mm.maxhp = 260; rtMindStart(mm);
+        mm.stage = 3; mm.invuln = false; mm.childMax = 0; mm.hp = mm.maxhp = 820; rtMindStart(mm);
         cancelBullets(); hazards = []; showBanner('THE MIND', 'STRIKE THE SEED', '#d6c8ff', 2.2);
       } else showToast('THE HUSK TEARS', '#a98bff');
     },
