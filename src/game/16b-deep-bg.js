@@ -457,7 +457,7 @@ function drawDeepBackground() {
 }
 // Backgrounds stay quiet so bullets own the screen: after a stage's backdrop is drawn, take some colour out of it
 // and pull its darks and brights a little toward a dim midtone. [saturation taken, midtone, how far toward it]
-const CALM = { 1: [0.25, '#34303c', 0.08], 2: [0.42, '#2a2a34', 0.1], 3: [0.28, '#2c2420', 0.06], 4: [0.3, '#2e2224', 0.1], 5: [0.42, '#2a2832', 0.1] };
+const CALM = { 1: [0.25, '#34303c', 0.08], 2: [0.42, '#2a2a34', 0.1], 3: [0.28, '#2c2420', 0.06], 4: [0.3, '#2e2224', 0.1], 5: [0.25, '#2a2832', 0.08] };   // Dec 2: lighter on Stage 5 so the nerve forest keeps its violet
 function calmBg(sat, mid, k) {
   ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
   if (sat > 0) { ctx.globalCompositeOperation = 'saturation'; ctx.globalAlpha = sat; ctx.fillStyle = '#808080'; ctx.fillRect(0, 0, cvs.width, cvs.height); }
@@ -517,7 +517,92 @@ function rootStarBake(tt) {
   for (let i = 0; i < 12; i++) { const a = a1 * 0.5 + i * TAU / 12; bakeLine(g, C + Math.cos(a) * 64, C + Math.sin(a) * 64, C + Math.cos(a) * 150, C + Math.sin(a) * 150); }
   g.globalAlpha = 1;
 }
+// Dec 2 (Pat picked the blend of the mind's eye and the nerve forest): the nerve forest grows in from the walls in
+// three layers and every nerve of the retina runs to a great eye at the bottom of a shaft. Thoughts run in along
+// the nerves and the iris flares when they land; the shaft's hex rings are nerve rings rushing up at you, each
+// synapse firing as it passes; two hexagrams of nerve fibre turn round the eye; faint stars sit behind it all.
+// Tiles from tools/art/steel/nerve_eye.py; spark paths in 16e-nerve-paths.js.
+const NE_PAL = ['#05030c', '#0a0616', '#110a24', '#1a0f34', '#26164a', '#362064', '#4a2e82', '#6442a4', '#8460c4', '#ac8ce2', '#d6c4f6', '#f0e8ff'];
+const NE_CX = W / 2, NE_CY = 250, NE_LOOP = 6;
+function nePt(p, q) { const n = p.length / 2 - 1, k = q * n, i = Math.floor(k), f = k - i; if (i >= n) return null; return [p[2 * i] + (p[2 * i + 2] - p[2 * i]) * f, p[2 * i + 1] + (p[2 * i + 3] - p[2 * i + 1]) * f]; }
+function neSpark(x, y, tail) { ctx.fillStyle = NE_PAL[11 - tail * 2]; pxDisc(x, y, Math.max(0.6, 2 - tail * 0.4)); }
+function drawNerveEye() {
+  const snap = (v) => Math.round(v * PXS) / PXS, u = (t % NE_LOOP) / NE_LOOP, cx = NE_CX, cy = NE_CY;
+  skyTile('ne_back', 0.02);
+  skyTile('ne_far', 0.05);
+  ctx.drawImage(SPR.ne_ret.im, 0, 0, W, H);
+  const om = ((scroll * 0.12) % 320 + 320) % 320, on = ((scroll * 0.26) % H + H) % H;
+  skyTile('ne_mid', 0.12);
+  // the forest's own sparks running out along its middle layer, and the retina's running in to the eye
+  let arrive = 0;
+  NE_PATHS.mid.forEach((p, j) => {
+    const s = (u * 2 + j * 0.173) % 1;
+    for (let tail = 0; tail < 4; tail++) { const q = s - tail * 0.025; if (q < 0) continue; const pt = nePt(p, q); if (!pt) continue;
+      for (const yo of [-320, 0, 320, 640]) { const y = pt[1] + om + yo; if (y > -4 && y < H + 4) neSpark(pt[0], y, tail); } }
+  });
+  NE_PATHS.ret.forEach((p, j) => {
+    const s = (u * 2 + hash(j * 2.71)) % 1; if (s > 0.9) arrive += 1 - (s - 0.9) / 0.1;
+    for (let tail = 0; tail < 4; tail++) { const q = s - tail * 0.03; if (q < 0) continue; const pt = nePt(p, q); if (pt) neSpark(pt[0], pt[1], tail); }
+  });
+  // the shaft: hex nerve rings rushing up out of the depth, each turned a little more than the last
+  const tt = t;
+  for (let k = 0; k < 12; k++) {
+    const z = (k + 1 - u) / 12, r = 26 / Math.max(0.06, Math.pow(z, 1.6)); if (r > 700) continue;
+    const rot = (k - u) * 0.18 + tt * 0.05, tone = Math.max(2, Math.min(5, Math.round(5 - z * 3))), pts = [];
+    for (let j = 0; j < 13; j++) { const a = rot + j * Math.PI / 6, rr = r * (j % 2 === 0 ? 1 : 0.9 + 0.05 * Math.sin(j * 1.7 + k)); pts.push([cx + Math.cos(a) * rr, cy + Math.sin(a) * rr * 1.05]); }
+    ctx.fillStyle = NE_PAL[Math.max(1, tone - 2)]; for (let j = 0; j < 12; j++) pxLine(pts[j][0], pts[j][1], pts[j + 1][0], pts[j + 1][1], z < 0.4 ? 3 : 2);
+    ctx.fillStyle = NE_PAL[tone]; for (let j = 0; j < 12; j++) pxLine(pts[j][0], pts[j][1], pts[j + 1][0], pts[j + 1][1], 1);
+    const flash = Math.exp(-Math.pow((z - 0.45) / 0.06, 2));
+    for (let j = 0; j < 12; j += 2) {
+      const [x, y] = pts[j], a = rot + j * Math.PI / 6;
+      if (z < 0.75) { ctx.fillStyle = NE_PAL[Math.max(2, tone - 1)]; pxLine(x, y, x + Math.cos(a + 0.4) * r * 0.16, y + Math.sin(a + 0.4) * r * 0.17, 1); pxLine(x, y, x + Math.cos(a - 0.5) * r * 0.11, y + Math.sin(a - 0.5) * r * 0.12, 1); }
+      ctx.fillStyle = NE_PAL[Math.min(11, Math.round(tone + 1 + flash * 5))]; pxDisc(x, y, 1.5 + (1 - z) * 2.5);
+    }
+  }
+  // the hexagrams of nerve fibre, a node at every point, one sixth of a turn per loop each way
+  for (const [r, a, tone] of [[118, u * Math.PI / 3, 4], [84, -u * Math.PI / 3, 5]]) for (let s2 = 0; s2 < 2; s2++) {
+    const tri = [0, 1, 2, 3].map(i => [cx + Math.cos(a + s2 * Math.PI / 3 + i * TAU / 3) * r, cy + Math.sin(a + s2 * Math.PI / 3 + i * TAU / 3) * r]);
+    ctx.fillStyle = NE_PAL[tone - 2]; for (let i = 0; i < 3; i++) pxLine(tri[i][0], tri[i][1], tri[i + 1][0], tri[i + 1][1], 3);
+    ctx.fillStyle = NE_PAL[tone]; for (let i = 0; i < 3; i++) pxLine(tri[i][0], tri[i][1], tri[i + 1][0], tri[i + 1][1], 1);
+    ctx.fillStyle = NE_PAL[tone + 3]; for (let i = 0; i < 3; i++) pxDisc(tri[i][0], tri[i][1], 2.5);
+  }
+  ctx.fillStyle = NE_PAL[3]; for (let i = 0; i < 96; i++) { const a = i * TAU / 96; ctx.fillRect(snap(cx + Math.cos(a) * 132), snap(cy + Math.sin(a) * 132), 1, 1); }
+  // the eye: an almond, half open, blinking now and then; its iris a turning ring of facets that flares as thoughts land
+  const bu = (t % 7.3) / 7.3, open = 0.55 * (1 - Math.exp(-Math.pow((bu - 0.78) / 0.025, 2)) * 0.95), ew = 66, eh = 36 * open, glow = Math.min(1, arrive / 2.5);
+  const lid = (x) => eh * (1 - (x / ew) * (x / ew));
+  ctx.fillStyle = NE_PAL[2];
+  for (let x = -ew; x < ew; x += 1 / PXS) { const h = lid(x); ctx.fillRect(snap(cx + x), snap(cy - h), 1 / PXS, snap(2 * h)); }
+  if (eh > 4) {
+    const ir = Math.min(28, eh * 0.95 + 4);
+    ctx.save(); ctx.beginPath(); for (let x = -ew; x <= ew; x += 2) ctx.lineTo(cx + x, cy - lid(x)); for (let x = ew; x >= -ew; x -= 2) ctx.lineTo(cx + x, cy + lid(x)); ctx.clip();
+    ctx.fillStyle = NE_PAL[Math.round(5 + glow * 2)]; pxDisc(cx, cy, ir);
+    ctx.fillStyle = NE_PAL[Math.min(11, Math.round(7 + glow * 3))];
+    for (let i = 0; i < 12; i++) { const a = t * 0.6 + i * Math.PI / 6; pxLine(cx + Math.cos(a) * ir * 0.45, cy + Math.sin(a) * ir * 0.45, cx + Math.cos(a) * ir, cy + Math.sin(a) * ir, 1); }
+    ctx.fillStyle = NE_PAL[1]; pxDisc(cx, cy, 6); ctx.fillStyle = NE_PAL[10]; pxDisc(cx - 0.5, cy - 2.5, 1.5);
+    ctx.restore();
+  }
+  ctx.fillStyle = NE_PAL[9]; for (let x = -ew; x < ew; x += 3) pxLine(cx + x, cy - lid(x), cx + x + 3, cy - lid(x + 3), 1);
+  ctx.fillStyle = NE_PAL[7]; for (let x = -ew; x < ew; x += 3) pxLine(cx + x, cy + lid(x), cx + x + 3, cy + lid(x + 3), 1);
+  // the lashes are nerve roots that curl out to join the retina
+  for (let i = -3; i <= 3; i++) {
+    const x = cx + i * 13, y0 = cy - lid(i * 13), y1 = cy + lid(i * 13), m = 3 - Math.abs(i);
+    ctx.fillStyle = NE_PAL[6]; pxLine(x, y0, x + i * 3, y0 - 9 - m * 2, 1); pxLine(x + i * 3, y0 - 9 - m * 2, x + i * 7, y0 - 16 - m * 3, 1);
+    ctx.fillStyle = NE_PAL[5]; pxLine(x, y1, x + i * 2, y1 + 7 + m, 1);
+  }
+  // near: the forest's own nerves rushing past at the edges, sparks running out along them
+  skyTile('ne_near', 0.26);
+  NE_PATHS.near.forEach((p, j) => {
+    const pt = nePt(p, (u + j * 0.137) % 1); if (!pt) return;
+    for (const yo of [-H, 0, H]) { const y = pt[1] + on + yo; if (y > -4 && y < H + 4) { ctx.fillStyle = NE_PAL[10]; pxDisc(pt[0], y, 2.5); } }
+  });
+}
 function drawRootBg() {
+  if (PIX && artOk('ne_back') && artOk('ne_ret')) {
+    drawNerveEye();
+    if (skyMood > 0.02) { ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = 'rgba(40,10,80,' + (0.3 * skyMood).toFixed(3) + ')'; ctx.fillRect(-20, -20, W + 40, H + 40); ctx.globalCompositeOperation = 'source-over'; }
+    speedLines(a => 'rgba(200,180,255,' + a.toFixed(3) + ')');
+    return;
+  }
   ctx.fillStyle = '#05030e'; ctx.fillRect(-20, -20, W + 40, H + 40);
   deepTile('space_far', 0.04);
   ctx.fillStyle = 'rgba(40,16,90,0.35)'; ctx.fillRect(-20, -20, W + 40, H + 40);
