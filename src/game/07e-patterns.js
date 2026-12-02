@@ -18,6 +18,8 @@ function bulletMove(b, dt) {
   // v64, Stage 4's heart patterns (11d5): a caged seed rides its ring; a leaflet seed is flung out from the wall and
   // brakes while the blood carries it down
   if (b.cage) { cageMove(b); return; }
+  // Dec 2, Stage 5's geometry (11e4): a held seed keeps its place in a figure that moves, turns and grows as one
+  if (b.hold) { holdMove(b, dt); return; }
   if (b.lv) {
     const f = Math.exp(-b.dec * dt); b.lv[0] *= f; b.lv[1] *= f;
     b.vx = b.lv[0]; b.vy = b.lv[1] + b.drift; b.ang = Math.atan2(b.vy, b.vx); return;
