@@ -7,17 +7,22 @@ from lancers import FORWARD as F
 def _pts(h, ang, segs):
     a = math.radians(ang); u = (math.cos(a), math.sin(a)); n = (-u[1], u[0])
     return [(round(h[0] + u[0] * s + n[0] * t, 3), round(h[1] + u[1] * s + n[1] * t, 3)) for s, t in segs]
-# hinge, open angle (degrees, 0 = straight out, negative = forward), folded angle, length, width
-BLADES = {'A': ((8.5, 2.5), -58, 78, 20.0, 4.6), 'B': ((9.5, 5.5), -32, 80, 19.0, 4.4), 'C': ((9.5, 8.5), -8, 82, 19.5, 4.2)}
-TIP = 6.5
+# hinge, open angle (degrees, 0 = straight out, negative = forward), folded angle (one for all, so they close into one knife), full length with its tip, width.
+# Fitted to Pat's Gemini picture (art/gen/plates_gemini_blades_src.png): Gemini drew the blades broader and longer
+# than the reference and set the bottom one flatter, and the shapes follow its paint.
+BLADES = {'A': ((9.59, 3.2), -61.8, 80, 32.4, 6.9), 'B': ((9.65, 6.09), -34.1, 80, 29.9, 6.2), 'C': ((9.51, 6.17), -1.8, 80, 21.2, 5.0)}
+TIP = 7.0
 def blade(k, ang):
-    """a flat blade, straight spine on the forward edge, its end bevelled; C, which has no tip, ends in a point"""
-    h, _, _, L, w = BLADES[k]; cut = 4.2 if k == 'C' else 1.4
+    """a flat blade, its straight spine on the forward edge; A and B end square where their tip goes on, C ends in
+    its own chamfered point"""
+    h, _, _, Lt, w = BLADES[k]
+    if k == 'C': L, cut = Lt, 0.6 * w
+    else: L, cut = Lt - TIP, 0.8
     return _pts(h, ang, [(-1.5, -w / 2), (L, -w / 2), (L - cut, w / 2), (-1.5, w / 2)]), _pts(h, ang, [(0, 0)])[0]
 def tip(k, ang):
-    """the point that caps blades A and B at full graft"""
-    h, _, _, L, w = BLADES[k]; w2 = w * 0.92
-    return _pts(h, ang, [(L - 2.4, -w2 / 2), (L + TIP, -w2 / 2), (L + TIP - 4.6, w2 / 2), (L - 3.6, w2 / 2)]), _pts(h, ang, [(L - 1.5, 0)])[0]
+    """the chamfered point that caps blades A and B at full graft"""
+    h, _, _, Lt, w = BLADES[k]; L = Lt - TIP
+    return _pts(h, ang, [(L - 1.6, -w / 2), (Lt, -w / 2), (Lt - 0.6 * w, w / 2), (L - 2.4, w / 2)]), _pts(h, ang, [(L - 1, 0)])[0]
 # entry -> what it is: blade pieces are drawn from BLADES at their angle; the rest are the Lancer's own plates
 PIECE = {2: ('blade', 'A', 0), 5: ('blade', 'B', 1), 11: ('blade', 'C', 2), 12: ('tip', 'A', 2), 13: ('tip', 'B', 2)}
 MOVED = {6: 2}        # the old ring 0 rear hull plate moves to ring 1, into the slot an old wing plate left

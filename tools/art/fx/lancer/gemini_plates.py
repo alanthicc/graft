@@ -19,7 +19,7 @@ A.CW, A.CH = 104, 120; A.TRIM = hx('#ff5a6e'); A.BEAD = False
 A.RAMPS['hull'] = [hx(c) for c in ('#1a1f27', '#38414d', '#5a6878', '#879aab', '#b4c8d6', '#e2ecf2')]
 BLADE_PL = {2 * e + s for e in FN.PIECE for s in (0, 1)}
 MOVED_PL = {2 * e + s: 2 * j + s for e, j in FN.MOVED.items() for s in (0, 1)}
-BLADE_PIC = 'plates_gemini_blades.jpg'
+BLADE_PIC = 'plates_gemini_blades.png'
 LV = 6
 # where the reference pictures sat on the plate canvas (sprite pixels, the canvas is 2 x CW by 2 x CH)
 BOX = (29, 22, 179, 222)
@@ -76,6 +76,8 @@ def paint_open(im, corner, T):
     # Gemini's own outline pixels just inside the rim read as a doubled rim: let the plate's colour reach the rim
     tc = t[..., :3].astype(int); dark = tc.sum(-1) < 90
     have &= ~(dark & rim(a & ~ink))
+    # the magenta key bleeding into Gemini's edges reads as a purple fringe: let the plate's own colour cover it
+    have &= ~((tc[..., 0] > tc[..., 1] + 30) & (tc[..., 2] > tc[..., 1] + 30))
     rgb = fill(t[..., :3], have, a & ~ink)
     out = np.zeros_like(im); out[a, :3] = rgb[a]; out[a, 3] = 255; out[ink, :3] = OLC
     fl = flesh(im); out[fl] = im[fl]
@@ -86,9 +88,40 @@ def affine(src, dst):
     S = np.array([[x, y, 1] for x, y in src], float); D = np.array(dst, float)
     M, *_ = np.linalg.lstsq(S, D, rcond=None); return M.T
 
+def blade_source():
+    """Pat's blade picture at full size, with summed tables for fast box averages of the drawn, unkeyed pixels"""
+    a = np.array(Image.open(os.path.join(GEN, BLADE_PIC)).convert('RGB')).astype(np.int64)
+    ok = GHS.keyed(a.astype(np.int16)) & ~((a[..., 0] > a[..., 1] + 30) & (a[..., 2] > a[..., 1] + 30))
+    S = np.zeros((a.shape[0] + 1, a.shape[1] + 1, 3), np.int64); N = np.zeros((a.shape[0] + 1, a.shape[1] + 1), np.int64)
+    S[1:, 1:] = np.cumsum(np.cumsum(a * ok[..., None], 0), 1); N[1:, 1:] = np.cumsum(np.cumsum(ok, 0), 1)
+    return S, N, a.shape[1] / (BOX[2] - BOX[0]), a.shape[0] / (BOX[3] - BOX[1])
+
+def blade_paint(im, c, p, cw, ch, p0, src):
+    """a blade piece at any fold step painted straight from the full-size picture: each sprite pixel is carried back
+    to the open blade by the piece's own rigid turn, then averaged over its footprint there, so thin lines like the
+    gold spine stay whole at every angle instead of breaking up as a resampled sprite would"""
+    S, N, kx, ky = src
+    h, w = im.shape[:2]; a = im[..., 3] > 0; ink = rim(a)
+    M = affine(p, p0); yy, xx = np.mgrid[0:h, 0:w]
+    tx = (c[0] + xx + 0.5) / 2 - cw / 2; ty = (c[1] + yy + 0.5) / 2 - ch / 2
+    sx = M[0, 0] * tx + M[0, 1] * ty + M[0, 2]; sy = M[1, 0] * tx + M[1, 1] * ty + M[1, 2]
+    gx = ((sx + cw / 2) * 2 - BOX[0]) * kx; gy = ((sy + ch / 2) * 2 - BOX[1]) * ky
+    H, W = N.shape[0] - 1, N.shape[1] - 1
+    x0 = np.clip(np.round(gx - kx / 2).astype(int), 0, W); x1 = np.clip(np.round(gx + kx / 2).astype(int), 0, W)
+    y0 = np.clip(np.round(gy - ky / 2).astype(int), 0, H); y1 = np.clip(np.round(gy + ky / 2).astype(int), 0, H)
+    n = N[y1, x1] - N[y0, x1] - N[y1, x0] + N[y0, x0]
+    tot = S[y1, x1] - S[y0, x1] - S[y1, x0] + S[y0, x0]
+    have = a & ~ink & (n > (kx * ky) * 0.35)
+    rgb = np.zeros((h, w, 3), np.uint8); rgb[have] = (tot[have] / n[have][:, None]).astype(np.uint8)
+    rgb = fill(rgb, have, a & ~ink)
+    out = np.zeros_like(im); out[a, :3] = rgb[a]; out[a, 3] = 255; out[ink, :3] = OLC
+    fl = flesh(im); out[fl] = im[fl]
+    return out
+
 def main():
     Ts = {L: texture(L) for L in (1, 2, 3)}
     TB = texture(BLADE_PIC) if os.path.exists(os.path.join(GEN, BLADE_PIC)) else None
+    BS = blade_source() if TB is not None else None
     for i in range(36):
         # the paint, on the layout the pictures were made on
         if i in BLADE_PL:   # a fan blade piece: its own picture, painted on the fan's open layout
@@ -102,6 +135,12 @@ def main():
             open_ = paint_open(im0, c0, Ts[LAYER(i)])
         if i in HP.HAND:   # the nose forks and the bell, painted by hand on the plate as it is now
             im0, c0, p0, cw, ch = render(i, 0); open_ = HP.paint(i, im0)
+        if i in BLADE_PL and TB is not None:   # painted from the picture itself at every fold step
+            _, _, p0, _, _ = render(i, 0)
+            for lv in range(LV):
+                im, c, p, cw, ch = render(i, lv)
+                Image.fromarray(blade_paint(im, c, p, cw, ch, p0, BS), 'RGBA').save(os.path.join(OUT, 'st_lp%d_%d.png' % (lv, i)))
+            continue
         if i in BLADE_PL and TB is None:   # unpainted: drawn fresh at every fold step, no resampling
             for lv in range(LV): Image.fromarray(render(i, lv, ramp='hull')[0], 'RGBA').save(os.path.join(OUT, 'st_lp%d_%d.png' % (lv, i)))
             continue
