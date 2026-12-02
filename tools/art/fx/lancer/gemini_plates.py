@@ -8,12 +8,18 @@ import os, sys, math
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE); sys.path.insert(0, os.path.dirname(HERE))
 import numpy as np
 from PIL import Image
-import armour5 as A, fold
+import armour5 as A, fold, fan as FN
 import hand_plates as HP
 import gemini_heliostat as GHS
 from possessed import hx
 ROOT = os.path.join(HERE, '..', '..', '..', '..'); OUT = os.path.join(ROOT, 'art', 'pixel'); GEN = os.path.join(ROOT, 'art', 'gen')
 A.CW, A.CH = 104, 120; A.TRIM = hx('#ff5a6e'); A.BEAD = False
+# the fan blades (Dec 2): their own Gemini picture, art/gen/plates_gemini_blades.jpg, made on the blade reference.
+# Until it exists they are drawn in the hull's steel. The rear hull plate that moved rings keeps its old paint.
+A.RAMPS['hull'] = [hx(c) for c in ('#1a1f27', '#38414d', '#5a6878', '#879aab', '#b4c8d6', '#e2ecf2')]
+BLADE_PL = {2 * e + s for e in FN.PIECE for s in (0, 1)}
+MOVED_PL = {2 * e + s: 2 * j + s for e, j in FN.MOVED.items() for s in (0, 1)}
+BLADE_PIC = 'plates_gemini_blades.jpg'
 LV = 6
 # where the reference pictures sat on the plate canvas (sprite pixels, the canvas is 2 x CW by 2 x CH)
 BOX = (29, 22, 179, 222)
@@ -22,19 +28,19 @@ OLC = np.array(A.OL)[:3]
 
 def texture(L):
     """the layer's picture on the plate canvas: RGB plus a mask of where Gemini drew something"""
-    a = np.array(Image.open(os.path.join(GEN, 'plates_gemini_L%d.jpg' % L)).convert('RGB')).astype(np.int16)
+    a = np.array(Image.open(os.path.join(GEN, L if isinstance(L, str) else 'plates_gemini_L%d.jpg' % L)).convert('RGB')).astype(np.int16)
     m = GHS.keyed(a)
     H, W = a.shape[:2]
     px, = GHS.area(a.astype(np.uint8), [m], (0, 0, W, H), (BOX[2] - BOX[0], BOX[3] - BOX[1]), 28, 60)
     T = np.zeros((2 * A.CH, 2 * A.CW, 4), np.uint8); T[BOX[1]:BOX[3], BOX[0]:BOX[2]] = px
     return T
 
-def render(i, lv, painted=False):
+def render(i, lv, painted=False, ramp='gun'):
     """the plate as export.py draws it: the cropped canvas at 2x, and the crop's corner in canvas pixels.
     painted: the open layout Pat's pictures were made on (before the Dec 2 bell and wing changes)"""
     if painted: fold.use_painted()
     else: fold.use(lv / (LV - 1))
-    cv = A.draw({i}, 'gun', ship=False)
+    cv = A.draw({i}, ramp, ship=False)
     a = cv.px[..., 3] > 0; ys, xs = np.nonzero(a); y0, y1, x0, x1 = ys.min(), ys.max(), xs.min(), xs.max()
     im = np.array(Image.fromarray(cv.px[y0:y1 + 1, x0:x1 + 1], 'RGBA').resize(((x1 - x0 + 1) * 2, (y1 - y0 + 1) * 2), Image.NEAREST))
     return im, (2 * x0, 2 * y0), [tuple(q) for q in A.PL[i][1]], cv.w, cv.h
@@ -82,12 +88,23 @@ def affine(src, dst):
 
 def main():
     Ts = {L: texture(L) for L in (1, 2, 3)}
+    TB = texture(BLADE_PIC) if os.path.exists(os.path.join(GEN, BLADE_PIC)) else None
     for i in range(36):
         # the paint, on the layout the pictures were made on
-        im0, c0, p0, cw, ch = render(i, 0, painted=True)
-        open_ = paint_open(im0, c0, Ts[LAYER(i)])
+        if i in BLADE_PL:   # a fan blade piece: its own picture, painted on the fan's open layout
+            if TB is None: im0, c0, p0, cw, ch = render(i, 0, ramp='hull'); open_ = im0
+            else: im0, c0, p0, cw, ch = render(i, 0); open_ = paint_open(im0, c0, TB)
+        elif i in MOVED_PL:  # moved rings: the paint it had in its old slot
+            j = MOVED_PL[i]; im0, c0, p0, cw, ch = render(j, 0, painted=True)
+            open_ = paint_open(im0, c0, Ts[LAYER(j)])
+        else:
+            im0, c0, p0, cw, ch = render(i, 0, painted=True)
+            open_ = paint_open(im0, c0, Ts[LAYER(i)])
         if i in HP.HAND:   # the nose forks and the bell, painted by hand on the plate as it is now
             im0, c0, p0, cw, ch = render(i, 0); open_ = HP.paint(i, im0)
+        if i in BLADE_PL and TB is None:   # unpainted: drawn fresh at every fold step, no resampling
+            for lv in range(LV): Image.fromarray(render(i, lv, ramp='hull')[0], 'RGBA').save(os.path.join(OUT, 'st_lp%d_%d.png' % (lv, i)))
+            continue
         a0 = open_[..., 3] > 0; ink0 = rim(a0)
         for lv in range(LV):
             im, c, p, _, _ = render(i, lv)

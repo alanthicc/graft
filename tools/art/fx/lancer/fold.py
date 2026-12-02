@@ -1,6 +1,6 @@
 # focus fold: one smooth warp so attached plates stay attached. Everything beyond the hull is drawn in toward
 # the spine and swept back, more the further out it is: the forward-swept wings swing back like a swing-wing jet.
-import math, thruster as T, armour5 as A
+import math, thruster as T, armour5 as A, fan as FN
 TRIM_W = 0.14  # shortens the wings by up to this fraction (Pat: tips shouldn't reach the nose)
 SWING = 0.34  # radians: swings the open wings in toward the nose (Pat: spread a bit too far)
 def swing(x, y, a):
@@ -67,12 +67,27 @@ def blade(x, y, f):
     a = FOLD_A * ease(f); c, s = math.cos(a), math.sin(a); hx, hy = HINGE
     return hx + (x - hx) * c - (y - hy) * s, hy + (x - hx) * s + (y - hy) * c
 def fold_r(f, src=None):
+    """src given: the old two-blade layout (the one Pat's plate pictures were painted on). Otherwise the fan blades"""
+    if src is None: return fan_r(f)
     out = []
     for e, (l, p, r) in enumerate(base(src)):
         if l == 2 and p in (T.BELL[1], T.BELL0[1]): out.append((l, p, r)); continue
         if e in WINGS: out.append((l, [blade(x, y, f) for x, y in p], blade(*r, f))); continue
         q = [warp(x, y, f) for x, y in p]
         if r[1] < -8 and r[0] < 2.5: q = [(x, y + 3 * f) for x, y in q]   # nose lances pull back a touch
+        out.append((l, q, warp(*r, f)))
+    return out
+# the fan's fold: each blade turns about its hinge from open to shut, the outer blade (A) starting first so the fan
+# snaps shut like a knife; the hull plates draw in as before
+STAGGER = {'A': 0.0, 'B': 0.12, 'C': 0.24}
+def fan_r(f):
+    ang = {k: FN.OPEN[k] + (FN.SHUT[k] - FN.OPEN[k]) * ease(min(1, max(0, (f - STAGGER[k]) / (1 - 0.24)))) for k in FN.BLADES}
+    src = FN.layout(ang); out = []
+    for e, (l, p, r) in enumerate(src):
+        if e in FN.PIECE or (l == 2 and p == T.BELL[1]): out.append((l, p, r)); continue
+        p = [swing(x, y, SWING) for x, y in p]; r = swing(*r, SWING)
+        q = [warp(x, y, f) for x, y in p]
+        if r[1] < -8 and r[0] < 2.5: q = [(x, y + 3 * f) for x, y in q]
         out.append((l, q, warp(*r, f)))
     return out
 def use(f):
