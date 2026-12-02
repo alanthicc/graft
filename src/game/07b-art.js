@@ -61,9 +61,22 @@ function loadArt() {
   }
 }
 const artOk = (k) => !ART_OFF && !!SPR[k] && SPR[k].ok;
+// Dec 2 (Pat): the ship's skin (Options, SHIP SKIN). GROWN swaps every st_ sprite that has a grown twin (sb_ ...:
+// the jet, its roll frames and glow, and the graft plates) for that twin when it is drawn. The stage infection
+// variants of the jet all draw the one grown jet. tools/art/fx/lancer/bio_skin.py makes the twins.
+const SKINS = ['MACHINED', 'GROWN'];
+let SKIN = (() => { const v = parseInt(store('graft.skin'), 10); return v === 1 ? 1 : 0; })();
+const SKIN_K = {};
+function skinKey(k) {
+  if (!SKIN || k.charCodeAt(0) !== 115 || k.charCodeAt(1) !== 116) return k;
+  let r = SKIN_K[k];
+  if (r === undefined) { const b = 'sb' + k.slice(2); r = SKIN_K[k] = typeof ART_SRC !== 'undefined' && ART_SRC[b] ? b : k; }
+  return r;
+}
 // ART_DIM px/py (game units) is the offset from the image centre to the sprite's pivot, which lands on (x, y);
 // oy then pushes the sprite out along its own y axis (petals on a ring)
 function spr(k, x, y, sc, rot, oy) {
+  if (SKIN) k = skinKey(k);
   if (!artOk(k)) return false;
   const s = SPR[k], d = ART_DIM[k]; let w = s.w * sc, h = s.h * sc;
   ctx.save(); ctx.translate(x, y); if (rot) ctx.rotate(rot);
@@ -103,6 +116,7 @@ function snapPx(x0, y0) {
 }
 // an additive glow layer (NAME_glow.png) at the given strength, so veins, eyes and engines can pulse
 function sprGlow(k, x, y, sc, rot, a, oy) {
+  if (SKIN) k = skinKey(k);
   if (!artOk(k) || !(a > 0)) return false;
   const s = SPR[k], d = ART_DIM[k], w = s.w * sc, h = s.h * sc;
   if (oy) { x -= Math.sin(rot || 0) * oy; y += Math.cos(rot || 0) * oy; }

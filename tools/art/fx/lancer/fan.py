@@ -10,7 +10,7 @@ def _pts(h, ang, segs):
 # hinge, open angle (degrees, 0 = straight out, negative = forward), folded angle (one for all, so they close into one knife), full length with its tip, width.
 # Fitted to Pat's Gemini picture (art/gen/plates_gemini_blades_src.png): Gemini drew the blades broader and longer
 # than the reference and set the bottom one flatter, and the shapes follow its paint.
-BLADES = {'A': ((9.59, 3.2), -61.8, 80, 32.4, 6.9), 'B': ((9.65, 6.09), -34.1, 80, 29.9, 6.2), 'C': ((9.51, 6.17), -1.8, 80, 21.2, 5.0)}
+BLADES = {'A': ((9.59, 3.2), -61.8, 80, 32.4, 5.9), 'B': ((9.65, 6.09), -34.1, 80, 29.9, 6.2), 'C': ((9.51, 6.17), -1.8, 80, 21.2, 5.0)}
 TIP = 7.0
 def blade(k, ang):
     """a flat blade, its straight spine on the forward edge; A and B end square where their tip goes on, C ends in

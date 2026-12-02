@@ -21,8 +21,8 @@ function rollPick(a) {
   return { i, mir: a < 0, th, c: Math.cos(th), sn: Math.sin(th) };
 }
 // v35: the jet is clean in Stage 1 and the graft takes more of it each stage (tools/art/fx/possessed.py jet_stages)
-function shipKey() { const n = (state === 'title' || state === 'attract') ? 1 : clamp(stageN | 0, 1, 5); return n > 1 && artOk('st_ship_s' + n) ? 'st_ship_s' + n : 'st_ship'; }
-function bankKey(L) { return shipKey() + '_b' + (L < 0 ? 'm' : 'p') + Math.abs(L); }
+function shipKey() { if (SKIN && skinKey('st_ship') !== 'st_ship') return 'st_ship'; const n = (state === 'title' || state === 'attract') ? 1 : clamp(stageN | 0, 1, 5); return n > 1 && artOk('st_ship_s' + n) ? 'st_ship_s' + n : 'st_ship'; }
+function bankKey(L) { return skinKey(shipKey()) + '_b' + (L < 0 ? 'm' : 'p') + Math.abs(L); }
 function bankFrame(im, L) {
   const w = im.naturalWidth || im.width, h = im.naturalHeight || im.height, th = L * BANK_DEG * Math.PI / 180, c = Math.cos(th), sk = 0.12 * Math.sin(th);
   const cv = document.createElement('canvas'); cv.width = w; cv.height = h; const g = cv.getContext('2d'); if (!g || !g.drawImage) return null;
@@ -43,7 +43,7 @@ function bankFrame(im, L) {
   return cv;
 }
 function shipBankArt() {
-  const K = shipKey(); PB.bankTried = PB.bankTried || {};
+  const K = skinKey(shipKey()); PB.bankTried = PB.bankTried || {};
   if (!artOk(K) || SPR[bankKey(1)] || PB.bankTried[K]) return;
   PB.bankTried[K] = true;
   try {
