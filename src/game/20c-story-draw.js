@@ -52,7 +52,6 @@ function faceEye80(g, f, o, s, cx) {
     faceShape(g, [[bi, iy], [bo, oy - 0.4], [bo + s * 0.6, oy + 0.4], [bi, iy + o.bw]], o.browC, FACE_INK, true, 0.5);
   }
 }
-function faceEyes80(g, f, o) { for (const s of [-1, 1]) faceEye80(g, f, o, s, s * o.ex); }
 // v33: eyes for a 3/4 face turned to the viewer's right: the near eye full width, the far eye squeezed by the turn and set
 // in close to the nose, and both looking the way the head turns
 function faceEyes34(g, f, o) {

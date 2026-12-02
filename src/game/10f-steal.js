@@ -14,7 +14,6 @@ const STEAL = {
 };
 const STEAL_MAX = 3, STEAL_MIN_GRAFTS = 6, STEAL_HOOK_R = 30, STEAL_LEN = 560;
 let stealT = 7, stealOn = true;
-function stealReset() { stealT = 7; }
 function stealBox(e) { const b = e.boxes && e.boxes[0]; return b ? b[2] : 30; }
 // where the grabber leaves the boss, and where stolen plates sit on it
 function stealAnchor(e) { const R = stealBox(e); return [e.x, e.y + (e.boxes ? e.boxes[0][1] : 0) + R * 0.75]; }

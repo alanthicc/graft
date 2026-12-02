@@ -40,25 +40,3 @@ function drawTesseract(e) {
   else fallbackBlob(e.x, e.y, 18, '#b3243a');
   for (const i of order) if (V[i].z >= 0) node(V[i]);
 }
-function drawRootPetal(c) {
-  if (!artOk('st_root_petal')) { fallbackBlob(c.x, c.y, 10, '#7f5ae0'); return; }
-  const k = ENEMY_S * BOSS_S, a = c.a ?? 0, aiming = hazards.some(h => h.src === c && h.t < h.warn);
-  // the petal's socket sits toward the seed, its blade points outward
-  const rx = c.x - Math.cos(a) * 17 * k, ry = c.y - Math.sin(a) * 17 * k;
-  scaledAt(rx, ry, k * ROOT_PK, () => sg('st_root_petal', rx, ry, 1, a - Math.PI / 2, 0.4 + (aiming ? 0.9 : 0.2 * Math.sin(t * 3 + c.i))));
-}
-function drawRoot(e) {
-  const k = ENEMY_S * BOSS_S, st = e.stage, hot = st === 3 ? 1 : st === 2 ? 0.6 : 0.3;
-  // the mind's light: slow rays in a twelve-fold wheel behind the seed
-  ctx.globalCompositeOperation = 'lighter';
-  if (PIX) {
-    pxGlow(e.x, e.y, (52 + 16 * hot + 5 * Math.sin(t * 2)) * k * 0.6, 'rgba(150,110,255,' + (0.3 + 0.3 * hot).toFixed(2) + ')');
-    ctx.fillStyle = '#d6c8ff';
-    for (let i = 0; i < 12; i++) { const a = -e.spin * 0.5 + i * TAU / 12; ctx.globalAlpha = 0.08 + 0.12 * hot; pxLine(e.x + Math.cos(a) * 30 * k, e.y + Math.sin(a) * 30 * k, e.x + Math.cos(a) * (58 + 26 * hot) * k, e.y + Math.sin(a) * (58 + 26 * hot) * k, 0.5); }
-  }
-  ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
-  if (!artOk('st_root_core')) { fallbackBlob(e.x, e.y, 30, '#5a32b0'); return; }
-  const pulse = 1 + 0.03 * Math.sin(t * (st === 3 ? 10 : 3));
-  scaledAt(e.x, e.y, k * pulse, () => sg('st_root_core', e.x, e.y, 1, e.spin * 0.3 + 0.0001, 0.5 + 0.5 * hot));
-  if (st === 1) { ctx.globalAlpha = 0.25 + 0.1 * Math.sin(t * 6); ctx.fillStyle = '#9fd8ff'; if (PIX) pxArc(e.x, e.y, 36 * k * 0.6, 0, TAU, 1); ctx.globalAlpha = 1; }   // sealed while the crown holds
-}

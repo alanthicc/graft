@@ -5,7 +5,6 @@ const BUD_V = [50, 100, 150, 200, 300, 400, 600, 800, 1000, 1500, 2000];
 const BUD_MAG = 54, BUD_GET = 16, BUD_FALL = 58;
 let buds = [], budLv = 0, budBest = 0;
 function budValue() { return BUD_V[budLv]; }
-function budColor(lv, l) { const k = lv / (BUD_V.length - 1); return 'hsl(' + Math.round(130 - 88 * k) + ',' + Math.round(85 + 10 * k) + '%,' + Math.round((l || 62) + 18 * k) + '%)'; }
 function dropBuds(e) {
   if (!e.score || e.noBuds) return;
   const n = e.boss ? 22 : e.part ? 6 : e.big ? 4 : e.small ? (Math.random() < 0.5 ? 1 : 0) : 1;
@@ -105,9 +104,14 @@ function drawBuds() {
   for (const b of buds) {
     const tier = b.tier || 0, R = medalR(tier), k = ((Math.floor(b.r * 1.8 / TAU * MEDAL_SPIN) % MEDAL_SPIN) + MEDAL_SPIN) % MEDAL_SPIN, f = medalFrame(k);
     const pulse = 0.75 + 0.25 * Math.sin(b.t * 7);
-    // a soft glow in the medal's metal so it pops off the background
-    ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = (0.22 + 0.1 * tier) * pulse; ctx.fillStyle = MEDAL[tier][1];
-    ctx.beginPath(); ctx.arc(b.x, b.y, R + 4.5, 0, TAU); ctx.fill(); ctx.restore();
+    // white corner brackets that breathe in and out: pickup language, not bullet language. A round glow in the
+    // medal's metal read as one more orange shot on the busy stages, so the medal frames itself instead
+    const q = R + 3 + 1.2 * pulse, L = 2.2;
+    ctx.globalAlpha = 0.55 + 0.35 * pulse; ctx.fillStyle = '#0c0e12';
+    for (const sx of [-1, 1]) for (const sy of [-1, 1]) { ctx.fillRect(b.x + sx * q - (sx > 0 ? L + 0.5 : 0.5), b.y + sy * q - 1.5, L + 2, 3); ctx.fillRect(b.x + sx * q - 1.5, b.y + sy * q - (sy > 0 ? L + 0.5 : 0.5), 3, L + 2); }
+    ctx.fillStyle = '#ffffff';
+    for (const sx of [-1, 1]) for (const sy of [-1, 1]) { ctx.fillRect(b.x + sx * q - (sx > 0 ? L : 0), b.y + sy * q - 0.5, L + 1, 1); ctx.fillRect(b.x + sx * q - 0.5, b.y + sy * q - (sy > 0 ? L : 0), 1, L + 1); }
+    ctx.globalAlpha = 1;
     const mk = 'md_' + tier + '_' + k;   // v35: hand-shaded sprites (tools/art/fx/medals.py) when they loaded
     if (artOk(mk)) { SPR[mk].pulse = false; spr(mk, b.x, b.y, 1); }
     else if (baked) pixDraw(MB.im[tier][k], b.x, b.y);

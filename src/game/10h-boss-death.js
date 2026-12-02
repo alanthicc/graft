@@ -21,7 +21,7 @@ function slowK() {
   return u < 0.12 ? 1 + (slowLo - 1) * (u / 0.12) : u < 0.68 ? slowLo : slowLo + (1 - slowLo) * ((u - 0.68) / 0.32);
 }
 // the loop steps the game through this: a real step in, a slowed game step out
-function slowStep(step) { const k = slowK(); if (slowT > 0) slowT -= step; return step * k; }
+function slowStep(step) { const k = slowK(); if (slowT > 0 && !frozen() && !(hitStop > 0)) slowT -= step; return step * k; }   // the slow holds through a pause or a hit stop
 function slowClear() { slowT = 0; }
 function drawSlowMo() {
   const k = slowK(); if (k >= 1) return;

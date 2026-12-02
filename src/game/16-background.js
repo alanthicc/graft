@@ -630,28 +630,3 @@ function drawCarrier(cx, cy, s, a, L) {
   ctx.restore();
 }
 
-// Stage 2: inside the hive. A far cavern of ribs and vertebrae, a near hull of thorned ribs and a scaled keel,
-// and its veins glowing on a slow pulse. All of it opaque, so it covers the open sky.
-function drawHull() {
-  ctx.fillStyle = '#10050b'; ctx.fillRect(-20, -20, W + 40, H + 40);
-  skyTile('hull_far', 0.15);
-  ctx.fillStyle = 'rgba(12,3,9,0.5)'; ctx.fillRect(-20, -20, W + 40, H + 40);   // keep the far cavern deep so pink seeds read
-  // embers drifting up through the cavern
-  ctx.globalCompositeOperation = 'lighter';
-  for (let i = 0; i < 14; i++) {
-    const ph = (t * 0.07 + hash(i * 3.1)) % 1, x = hash(i * 7.7) * W + Math.sin(t + i) * 8, y = H - ph * (H + 40);
-    ctx.globalAlpha = 0.5 * Math.sin(ph * Math.PI); ctx.fillStyle = i % 3 ? '#ff6a4a' : '#ff9cc8';
-    if (PIX) pxDisc(x, y, 1); else { ctx.beginPath(); ctx.arc(x, y, 1, 0, TAU); ctx.fill(); }
-  }
-  ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
-  skyTile('hull_near', HULL_K);
-  ctx.fillStyle = 'rgba(12,3,9,0.22)'; ctx.fillRect(-20, -20, W + 40, H + 40);
-  if (artOk('hull_glow')) {
-    ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.45 + 0.35 * Math.max(0, Math.sin(t * 2.4)) + 0.25 * skyMood;
-    skyTile('hull_glow', HULL_K); ctx.restore();
-  }
-  if (skyMood > 0.02) { ctx.globalCompositeOperation = 'multiply'; ctx.fillStyle = 'rgba(220,90,120,' + (0.4 * skyMood).toFixed(3) + ')'; ctx.fillRect(-20, -20, W + 40, H + 40); ctx.globalCompositeOperation = 'source-over'; }
-  // speed lines when the hull rushes past
-  const sl = clamp((scrollV - 60) / 140, 0, 2.5);
-  if (sl > 0.05 && PIX) { ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = 'rgba(255,190,210,' + qa(0.1 * Math.min(1.6, sl)).toFixed(3) + ')'; for (const r of RUSH) { const y = (r.y + scroll * r.k) % (H + 60) - 30; pxLine(r.x, y, r.x, y - 10 - 26 * sl * r.k, 0.5); } ctx.globalCompositeOperation = 'source-over'; }
-}
