@@ -9,6 +9,7 @@ HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE); sys
 import numpy as np
 from PIL import Image
 import armour5 as A, fold
+import hand_plates as HP
 import gemini_heliostat as GHS
 from possessed import hx
 ROOT = os.path.join(HERE, '..', '..', '..', '..'); OUT = os.path.join(ROOT, 'art', 'pixel'); GEN = os.path.join(ROOT, 'art', 'gen')
@@ -82,6 +83,7 @@ def main():
     for i in range(36):
         im0, c0, p0, cw, ch = render(i, 0)
         open_ = paint_open(im0, c0, Ts[LAYER(i)])
+        if i in HP.HAND: open_ = HP.paint(i, im0)   # the nose forks and the bell, painted by hand
         Image.fromarray(open_, 'RGBA').save(os.path.join(OUT, 'st_lp0_%d.png' % i))
         a0 = open_[..., 3] > 0; ink0 = rim(a0)
         for lv in range(1, LV):
