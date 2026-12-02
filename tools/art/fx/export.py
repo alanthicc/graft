@@ -16,6 +16,7 @@ import stage2_ideas as S2
 import import_gen as IG
 import gemini_moth as GMO
 import gemini_sower as GSO
+import gemini_weaver as GWV
 import gemini_heliostat as GHS
 from fleet import GEM as _GEM, PLUME as _PLUME
 
@@ -98,6 +99,9 @@ def jobs():
     yield 'st_ws_tumor', lambda: PZ.ws_tumor(Z), B, {}
     yield 'st_ws_shut', lambda: PZ.ws_shutter(Z), B, {}
     # ---- Stage 3 ----
+    # Dec 2 (Pat): the weaver redrawn by Gemini with no reference, bulked up (thicker legs, wider body) at Pat's ask;
+    # drawn at about the old weaver's height on screen
+    yield 'st_weaver', lambda: GWV.weaver(104), 5.0, {'glowfn': GWV.glow}
     # Dec 2 (Pat): the Heliostat redrawn by Gemini with no reference (ship, bare reactor, mirror satellite);
     # heliostat.py's own drawing stays for reference. One texel = one game unit at BOSS scale.
     # shut, it's drawn whole (Pat: no seam); the halves take over once they part
@@ -111,7 +115,7 @@ def jobs():
         if j[0] not in GEMINI_KEYS: yield j
 
 EXTRA = []
-GEMINI_KEYS = {'st_moth', 'st_hs_hull', 'st_hs_hullL', 'st_hs_hullR', 'st_hs_core', 'st_hs_sat'}
+GEMINI_KEYS = {'st_moth', 'st_weaver', 'st_hs_hull', 'st_hs_hullL', 'st_hs_hullR', 'st_hs_core', 'st_hs_sat'}
 try:
     import stage35 as S35
     EXTRA += list(S35.jobs(ENEMY, BOSS))
