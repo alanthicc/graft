@@ -97,29 +97,36 @@ function startTesseract() {
         if (e.phase === 'enter') { e.y += (140 - e.y) * Math.min(1, dt * 1.4); if (e.y > 132) { e.phase = 'fight'; e.patT = 0; } return; }
         if (e.phase === 'leave') { e.y -= 70 * dt; e.rv += dt; if (e.y < -140) { e.gone = true; bossRef = null; holdTimeline = false; showToast('THE TESSERACT FOLDED AWAY', '#7f9c94'); } return; }
         e.life += dt; e.patT += dt; e.shotT -= dt; e.t2 -= dt;
-        e.x = 180 + Math.sin(e.life * 0.35) * 40; e.y = 140 + Math.sin(e.life * 0.8) * 8;
+        // Dec 2 (Pat: keep the spin, make it survivable): while the beams warn and burn, the cube's turn and its sway
+        // ease to a crawl so the lanes the warning shows stay open; it spins back up between volleys
+        e.beamT = Math.max(0, (e.beamT || 0) - dt); const beaming = e.beamT > 0;
+        e.sw = (e.sw || 0) + dt * (beaming ? 0.12 : 1);
+        e.x = 180 + Math.sin(e.sw * 0.35) * 40; e.y = 140 + Math.sin(e.life * 0.8) * 8;
         const V = tessVerts(e);
         if (e.pat === 0) {
           // every corner fires outward along the way it points; the turning cube laces them into a moving net
-          e.rv = 0.7;
+          e.rv += ((beaming ? 0.04 : 0.7) - e.rv) * Math.min(1, dt * 5);
           if (e.shotT <= 0) { e.shotT = 0.55; for (const v of V) if (v.z > -0.2) eshotX(v.x, v.y, Math.atan2(v.dy, v.dx), 85); }
           if (e.t2 <= 0) { e.t2 = 2.2; tessNest(e.x, e.y, e.ra); }
         } else if (e.pat === 1) {
           // the four lowest corners burn straight down; the beams slide sideways as the cube turns, seeds between
-          e.rv = 0.35;
+          e.rv += ((beaming ? 0.04 : 0.35) - e.rv) * Math.min(1, dt * 5);
           if (e.t2 <= 0) {
-            e.t2 = 3.4;
+            e.t2 = 3.4; e.beamT = 1.25 + 1.6;
             const low = V.map((v, i) => [v.y, i]).sort((a, b) => b[0] - a[0]).slice(0, 4);   // v45 (Pat): four beams, not two; a side lane over 70 wide always stays open
             low.forEach(([, i], j) => laser({ get x() { return tessVerts(e)[i].x; }, get y() { return tessVerts(e)[i].y; }, get dead() { return e.dead; }, get gone() { return e.gone; } }, { a: Math.PI / 2, warn: 1.25, burn: 1.6, w: 4, col: '#a98bff', quiet: j > 0 }));
           }
           if (e.shotT <= 0) { e.shotT = 1.3; tessOct(e.x, e.y, e.ra, 0); }
         } else {
-          e.rv = 1.1;
+          e.rv += ((beaming ? 0.04 : 1.1) - e.rv) * Math.min(1, dt * 5);
           // a box of light drawn round you, and spinning octagons thrown through it while it burns
           if (e.t2 <= 0) { e.t2 = 3.4; tessFrame(clamp(player.x, 70, W - 70), clamp(player.y, 300, H - 70), 58); }
           if (e.shotT <= 0) { e.shotT = 0.9; e.alt = (e.alt || 0) + 1; tessOct(e.x, e.y, e.ra, e.alt % 2 ? 0.8 : -0.8); }
         }
-        if (e.patT > 6) { e.pat = (e.pat + 1) % 3; e.patT = 0; e.shotT = 0.6; e.t2 = 0.8; }
+        // the last volley often fires late in the beam pattern and was still burning when the fast spin and the box of
+        // light began, which swept the beams across the whole field: the crawl now holds in every pattern until every
+        // beam is out, and the box waits for them
+        if (e.patT > 6) { e.pat = (e.pat + 1) % 3; e.patT = 0; e.shotT = 0.6; e.t2 = Math.max(0.8, e.beamT + 0.4); }
         if (e.life > 56) e.phase = 'leave';
       },
       onDeath(e) {
