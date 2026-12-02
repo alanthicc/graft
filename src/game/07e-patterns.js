@@ -15,6 +15,13 @@ function eshotX(x, y, a, spd, o, thorn) {
 }
 function bulletMove(b, dt) {
   b.age += dt;
+  // v64, Stage 4's heart patterns (11d5): a caged seed rides its ring; a leaflet seed is flung out from the wall and
+  // brakes while the blood carries it down
+  if (b.cage) { cageMove(b); return; }
+  if (b.lv) {
+    const f = Math.exp(-b.dec * dt); b.lv[0] *= f; b.lv[1] *= f;
+    b.vx = b.lv[0]; b.vy = b.lv[1] + b.drift; b.ang = Math.atan2(b.vy, b.vx); return;
+  }
   // v49, the feeding ring: a seed circling its host, drawn slowly inward, until its release time (or the host's death)
   // throws it off along the turn
   if (b.orb) {
@@ -49,6 +56,9 @@ function bulletMove(b, dt) {
     }
   }
   let sp = Math.hypot(b.vx, b.vy), a = sp > 0.01 ? Math.atan2(b.vy, b.vx) : b.ang;
+  // v64: a seed on the heartbeat lurches on the lub and the dub and hangs between; a vessel seed forks as it ages
+  if (b.pulse) { sp = b.pulse * pulseK(heartPh()); a = b.ang; }
+  if (b.fork && b.age >= b.fork * 0.8) a = forkSeed(b, a, sp);
   if (b.zz) { b.zt -= dt; if (b.zt <= 0) { b.zt += b.zz; b.zs = -b.zs; } a = b.zb + b.zs * b.za; }
   if (b.av && b.age < (b.avT || 99)) a += b.av * dt;
   if (b.wv) a += Math.cos(b.age * b.wf) * b.wv * dt;

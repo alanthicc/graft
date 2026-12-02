@@ -415,13 +415,16 @@ function drawHeartBg() {
   beatPulse = heartBeat();
   ctx.fillStyle = '#0e0204'; ctx.fillRect(-20, -20, W + 40, H + 40);
   if (artOk('gy_far') && artOk('gy_near')) {
+    // six layers deep, each drifting at its own speed: the far ones barely move, the near walls and the
+    // tendrils hanging in front slide past fastest, and the walls nearest you squeeze in on every beat
+    if (artOk('gy_back')) skyTile('gy_back', 0.05);
     const sw = 1 + 0.012 * beatPulse;
     ctx.save(); ctx.translate(W / 2, H / 2); ctx.scale(sw, sw); ctx.translate(-W / 2, -H / 2);
-    skyTile('gy_far', 0.1);
+    skyTile('gy_far', 0.11);
     ctx.restore();
-    // the walls: each side pushed in a little on the beat, the wrecks in them riding along
-    const sq = Math.round(2.5 * beatPulse * PXS) / PXS;
-    ctx.fillStyle = '#1c040a'; ctx.fillRect(-20, -20, 24, H + 40); ctx.fillRect(W - 4, -20, 24, H + 40);
+    const sq = Math.round(2.5 * beatPulse * PXS) / PXS, sm = Math.round(1.2 * beatPulse * PXS) / PXS;
+    if (artOk('gy_mid')) { heartHalf('gy_mid', 0.17, -1, sm); heartHalf('gy_mid', 0.17, 1, -sm); }
+    else { ctx.fillStyle = '#1c040a'; ctx.fillRect(-20, -20, 24, H + 40); ctx.fillRect(W - 4, -20, 24, H + 40); }
     heartHalf('gy_near', 0.26, -1, sq); heartHalf('gy_near', 0.26, 1, -sq);
     if (artOk('gy_glow')) {
       ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = Math.min(1, 0.12 + 0.8 * beatPulse);
@@ -443,6 +446,7 @@ function drawHeartBg() {
   }
   ctx.globalAlpha = 0.08 * beatPulse; ctx.fillStyle = '#ff2040'; ctx.fillRect(-20, -20, W + 40, H + 40);
   ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+  if (artOk('gy_fg')) { const sf = Math.round(3.5 * beatPulse * PXS) / PXS; heartHalf('gy_fg', 0.42, -1, sf); heartHalf('gy_fg', 0.42, 1, -sf); }
   ctx.fillStyle = 'rgba(10,2,4,0.22)'; ctx.fillRect(-20, -20, W + 40, H + 40);
   speedLines(a => 'rgba(255,170,190,' + a.toFixed(3) + ')');
 }

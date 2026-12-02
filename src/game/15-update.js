@@ -214,7 +214,7 @@ function updateEnemyBullets(dt) {
   for (const b of eBullets) {
     if (b.mv) bulletMove(b, dt);
     b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt;
-    if (!live || b.life <= 0) continue;
+    if (!live || b.life <= 0 || b.ghost) continue;
     const dx = b.x - p.x, dy = b.y - p.y, d2 = dx * dx + dy * dy;
     if (d2 < 64 * 64) nearD = Math.min(nearD, Math.sqrt(d2));
     const hitR = b.r * 0.55 + 1.6;
