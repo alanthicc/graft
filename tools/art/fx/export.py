@@ -56,9 +56,9 @@ def jobs():
     # Dec 1 (Pat): the drone redrawn in Gemini from Pat's brief, brought onto the texel grid; drawn smaller so it
     # keeps the old drone's size on screen (its canvas is 78 texels tall against the old 66)
     yield 'st_drone', lambda: IG.from_native(os.path.join(ROOT, 'art', 'gen', 'drone_gemini_v1.png'))[0], E * 78 / 66, {}
-    # Dec 2 (Pat): the Cinder Moth, Gemini's own take with no reference, on a 92-texel span so its eyespots, eye
-    # cluster and white-hot tail survive (a little larger on screen than the old 78-texel moth)
-    yield 'st_moth', lambda: GMO.moth(92), E, {'glowfn': GMO.glow}
+    # Dec 2 (Pat): the moth from Pat's simpler Gemini image ("fine for now"); the Cinder Moth (GMO.moth) stays in
+    # gemini_moth.py if he wants it back
+    yield 'st_moth', lambda: GMO.moth2(88), E, {'glowfn': GMO.glow2}
     # Dec 1 (Pat): the needler and bloom redrawn in Gemini. The needler is cut at its wing hinges so the game can
     # still fold the wings (each wing's px/py is its hinge, in game units); drawn at about the old size on screen
     _np = os.path.join(ROOT, 'art', 'gen', 'needler_gemini_v1.png'); NS = E * 69 / 68

@@ -155,3 +155,73 @@ if __name__ == '__main__':
         bg = Image.new('RGBA', (c.shape[1] * 2, c.shape[0] * 2), (40, 22, 18, 255)); bg.alpha_composite(Image.fromarray(c, 'RGBA').resize((c.shape[1] * 2, c.shape[0] * 2), Image.NEAREST))
         bg.save(f'{S}/moth_{tw}_game.png')
         print(tw, c.shape)
+
+
+# ---- Dec 2 (Pat): the simpler moth, "fine for now": flat orange wings on gunmetal struts, one amber eye, a red
+# tail light. Flat art, so it is snapped to its own small palette and sampled down by majority per texel; the
+# wings get a light top-to-trailing-edge shade so they sit with the shaded sprites round them.
+SRC2 = os.path.join(ROOT, 'art', 'gen', 'moth_gemini_v2.png')
+CX2 = 672
+
+def moth2(tw=88, ncol=10, shade=True):
+    a = np.array(Image.open(SRC2).convert('RGB')).astype(np.int16)
+    r, g, b = a[..., 0], a[..., 1], a[..., 2]
+    mag = ((r > 150) & (b > 150) & (g < 110)) | ((b > g + 45) & (r > 90) & (b > 0.6 * r))
+    m = np.array(Image.fromarray((~mag * 255).astype(np.uint8)).filter(ImageFilter.MedianFilter(5))) > 127
+    rgb = np.array(Image.fromarray(a.astype(np.uint8)).filter(ImageFilter.MedianFilter(5)))
+    w = min(CX2, rgb.shape[1] - CX2)
+    L, R, Lm, Rm = rgb[:, CX2 - w:CX2], rgb[:, CX2:CX2 + w], m[:, CX2 - w:CX2], m[:, CX2:CX2 + w]
+    left = np.where(Lm[..., None], L, R[:, ::-1]); lm = Lm | Rm[:, ::-1]
+    rgb = np.concatenate([left, left[:, ::-1]], 1); m = np.concatenate([lm, lm[:, ::-1]], 1)
+    ys, xs = np.nonzero(m); x0, x1, y0, y1 = xs.min(), xs.max() + 1, ys.min(), ys.max() + 1
+    rgb, m = rgb[y0:y1, x0:x1], m[y0:y1, x0:x1]
+    H, W = m.shape; th = int(round(tw * H / W))
+    q = Image.fromarray(rgb[m][::5].reshape(1, -1, 3)).quantize(ncol, method=Image.Quantize.MEDIANCUT, kmeans=4)
+    pal = np.array(q.getpalette()[:ncol * 3]).reshape(-1, 3)
+    idx = np.minimum(np.array(Image.fromarray(rgb).quantize(palette=q, dither=Image.Dither.NONE)), ncol - 1)
+    out = np.zeros((th, tw, 4), np.uint8)
+    for j, (p0, p1) in enumerate(blocks(H, th)):
+        for i, (c0, c1) in enumerate(blocks(W, tw)):
+            mm = m[p0:p1, c0:c1]
+            if mm.mean() < 0.45: continue
+            out[j, i, :3] = pal[np.bincount(idx[p0:p1, c0:c1][mm], minlength=ncol).argmax()]; out[j, i, 3] = 255
+    half = tw // 2; out[:, tw - half:] = out[:, :half][:, ::-1]
+    if shade:
+        # the wings (orange) a shade lighter along their leading edge, a shade deeper toward the body and the trailing edge
+        rgbf = out[..., :3].astype(float); orange = (out[..., 3] > 0) & (rgbf[..., 0] - rgbf[..., 2] > 90)
+        for j in range(th):
+            for i in range(tw):
+                if not orange[j, i]: continue
+                up = j == 0 or not orange[j - 1, i]; down = j == th - 1 or not orange[j + 1, i]
+                nb = abs(i + 0.5 - tw / 2) < 9
+                if up and not nb: rgbf[j, i] = rgbf[j, i] * 0.7 + np.array([255, 196, 120]) * 0.3
+                elif down or nb: rgbf[j, i] *= 0.82
+        out[..., :3] = rgbf.clip(0, 255).astype(np.uint8)
+    # what the small palette loses: the abdomen's segment seams, the amber eye and the red tail light
+    sy = H / th; ty = lambda py: int((py - y0) / sy)
+    gray = (out[..., 3] > 0) & (np.abs(out[..., 0].astype(int) - out[..., 2]) < 40)
+    seam = np.array([62, 66, 74], np.uint8)
+    for py in (468, 503, 538, 573, 608):
+        j = ty(py)
+        for i in range(tw):
+            if gray[j, i] and abs(i + 0.5 - tw / 2) < 5: out[j, i, :3] = seam
+    c0 = tw // 2 - 1
+    for k, py in enumerate((304, 318, 332)):
+        j = ty(py)
+        for i in (c0, c0 + 1): out[j, i, :3] = (255, 226, 140) if k == 1 else (244, 140, 30)
+    for k, py in enumerate((646, 660, 672)):
+        j = min(th - 1, ty(py))
+        for i in (c0, c0 + 1):
+            if out[j, i, 3]: out[j, i, :3] = (255, 150, 140) if k == 1 else (232, 40, 40)
+    return canvas(out)
+
+def glow2(px):
+    # only the amber eye and the red tail light glow: bright, saturated, on the body line
+    rgb = px[..., :3].astype(np.int16); a = px[..., 3] > 0; h, w = a.shape
+    cols = np.abs(np.arange(w) + 0.5 - w / 2) < 4
+    hit = a & cols[None, :] & (rgb[..., 0] > 200) & (rgb[..., 0] - rgb[..., 2] > 110)
+    g = np.zeros_like(px); g[hit] = px[hit]
+    im = Image.fromarray(g, 'RGBA')
+    hh = np.array(im.filter(ImageFilter.GaussianBlur(0.9))); hh[..., 3] = (hh[..., 3] * 0.7).astype(np.uint8)
+    out = Image.fromarray(hh, 'RGBA'); out.alpha_composite(im)
+    return np.array(out), bool(hit.any())

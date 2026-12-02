@@ -8,7 +8,7 @@ function drawMoth(e) {
     sg('st_moth', e.x, e.y, 1, 0, 0.5 + 0.4 * Math.sin(e.t * 5) + (e.shotT < 0.3 ? 0.6 : 0));
     ctx.restore();
   });
-  glowDot(e.x, e.y + 1, 9, 'rgba(255,190,90,' + (0.3 + 0.2 * Math.sin(e.t * 5)).toFixed(2) + ')');
+  glowDot(e.x, e.y - 6, 6, 'rgba(255,190,90,' + (0.3 + 0.2 * Math.sin(e.t * 5)).toFixed(2) + ')');   // on the amber eye
 }
 function drawMine(e) {
   if (!artOk('st_mine')) { fallbackBlob(e.x, e.y, 10, '#b05a10'); return; }
