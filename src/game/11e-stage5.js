@@ -112,10 +112,12 @@ function startTesseract() {
         } else if (e.pat === 1) {
           // the four lowest corners burn straight down; the beams slide sideways as the cube turns, seeds between
           e.rv += ((beaming ? 0.12 : 0.35) - e.rv) * Math.min(1, dt * 5);
+          // Dec 2 (Pat): the beams stop biting a beat before they fade, and only their bright core kills, so a
+          // sandwich you squeak out of reads as surviving by the skin of your teeth
           if (e.t2 <= 0) {
             e.t2 = 3.4; e.beamT = 1.25 + 1.6;
             const low = V.map((v, i) => [v.y, i]).sort((a, b) => b[0] - a[0]).slice(0, 4);   // v45 (Pat): four beams, not two; a side lane over 70 wide always stays open
-            low.forEach(([, i], j) => laser({ get x() { return tessVerts(e)[i].x; }, get y() { return tessVerts(e)[i].y; }, get dead() { return e.dead; }, get gone() { return e.gone; } }, { a: Math.PI / 2, warn: 1.25, burn: 1.6, w: 4, col: '#a98bff', quiet: j > 0 }));
+            low.forEach(([, i], j) => laser({ get x() { return tessVerts(e)[i].x; }, get y() { return tessVerts(e)[i].y; }, get dead() { return e.dead; }, get gone() { return e.gone; } }, { a: Math.PI / 2, warn: 1.25, burn: 1.6, w: 4, col: '#a98bff', quiet: j > 0, mercy: 0.4, bite: 0.7 }));
           }
           if (e.shotT <= 0) { e.shotT = 1.3; tessOct(e.x, e.y, e.ra, 0); }
         } else {

@@ -47,7 +47,8 @@ function laser(src, o) {
       if (h.fade) { h.fade += dt; if (h.fade > 0.3) h.dead = true; return; }
       if (o.stopA !== undefined) { const d = h.a - o.stopA; if (Math.abs(Math.atan2(Math.sin(d), Math.cos(d))) <= (o.gap ?? 0.18)) { h.fade = 1e-4; return; } }
       if (o.shed || o.sow) laserSeed(h, o, x, y, dt);
-      if (h.t < h.warn + h.burn) { h.a += h.av * dt; const [x1, y1] = h.end(); if (beamHits(x, y, x1, y1, h.w)) playerHit(); else if (h.sap) sapSkim(h, x, y, x1, y1, dt); }
+      // o.mercy: the beam stops biting that many seconds before it stops showing; o.bite scales its deadly width
+      if (h.t < h.warn + h.burn) { h.a += h.av * dt; const [x1, y1] = h.end(); if (h.t < h.warn + h.burn - (o.mercy || 0) && beamHits(x, y, x1, y1, h.w * (o.bite || 1))) playerHit(); else if (h.sap) sapSkim(h, x, y, x1, y1, dt); }
       else h.dead = true;
     },
     draw(h) {
