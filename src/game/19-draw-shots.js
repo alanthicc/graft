@@ -82,7 +82,7 @@ function drawEBullets() {
         if (b.look === 8) { const sk = SPR['pb_fr_shell' + dir16(b.vx, b.vy) + '_' + (ph & 1)]; if (sk) { pixDraw(sk.im, b.x, b.y); continue; } }
         // v46: the heavy orange pod, a molten core in a cracked crust
         if (b.look === 9 && SPR['pb_fr_pod_0']) { const im = SPR['pb_fr_pod_' + (ph & 3)].im; if (b.sk) pixDrawK(im, b.x, b.y, b.sk); else pixDraw(im, b.x, b.y); continue; }
-        if (b.look === 7) { pixDraw(SPR['pb_note_' + (Math.floor(b.life * 9 + b.x * 0.05) % 6)].im, b.x, b.y); continue; }
+        if (b.look === 7) { pixDraw(SPR['pb_note_' + ((Math.floor(b.life * 9 + b.x * 0.05) % 6 + 6) % 6)].im, b.x, b.y); continue; }
         if (b.look >= 3) {
           const tq = SPR[tp + 'ring_0'] ? tp : 'pb_', d = dir16(b.vx, b.vy);
           const k = b.look === 3 ? 'dia' + d + '_' + (ph & 1) : b.look === 4 ? 'ring_' + (ph & 3) : b.look === 5 ? 'ndl' + (d & 7) + '_' + (ph & 1) : 'vine' + d + '_' + (ph & 1);
