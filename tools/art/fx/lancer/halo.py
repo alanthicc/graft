@@ -96,6 +96,35 @@ def render(i, f):
     im = np.array(Image.fromarray(cv.px[y0:y1 + 1, x0:x1 + 1], 'RGBA').resize(((x1 - x0 + 1) * 2, (y1 - y0 + 1) * 2), Image.NEAREST))
     return im, (2 * x0, 2 * y0), [tuple(q) for q in A.PL[i][1]], cv.w, cv.h, (x0, x1, y0, y1)
 
+# Dec 3 (Pat): "paint it to match the jet like the others". Gemini drew the arcs a neutral gunmetal; every steel pixel
+# is moved onto the Lancer's blue steel at the same brightness (its plates match the jet), keeping the cyan lights and
+# the red trim as they are.
+def jet_ramp():
+    import glob
+    px = []
+    for fn in glob.glob(os.path.join(OUT, 'sv_lp*_*.png')):
+        if 'lpm' in fn or 'lpr' in fn: continue
+        a = np.array(Image.open(fn).convert('RGBA')).reshape(-1, 4); px.append(a[a[:, 3] > 200, :3])
+    p = np.concatenate(px).astype(np.float64); keep = ~accent(p); p = p[keep]
+    L = p.mean(1); xs, ys = [], []
+    for lo in range(0, 256, 6):
+        m = (L >= lo) & (L < lo + 6)
+        if m.sum() > 20: xs.append(L[m].mean()); ys.append(p[m].mean(0))
+    xs = np.array(xs); ys = np.array(ys)
+    return np.stack([np.interp(np.arange(256), xs, ys[:, c]) for c in range(3)], 1)
+def accent(p):
+    r, g, b = p[..., 0].astype(int), p[..., 1].astype(int), p[..., 2].astype(int)
+    return ((g - r > 55) & (b - r > 55)) | ((r - np.maximum(g, b)) > 45)
+RAMP = None
+def match_jet(out):
+    global RAMP
+    if RAMP is None: RAMP = jet_ramp()
+    o = out.copy(); a = o[..., 3] > 0; rgb = o[..., :3].astype(np.float64)
+    m = a & ~accent(o[..., :3])
+    L = np.clip(rgb.mean(2), 0, 255).astype(int)
+    o[m, :3] = np.clip(RAMP[L[m]], 0, 255).astype(np.uint8)
+    return o
+
 def main():
     src = source(); man = json.load(open(os.path.join(OUT, 'manifest.json')))
     for k in [k for k in man if k.startswith('sh_lp')]: del man[k]
@@ -106,7 +135,7 @@ def main():
             _, _, p0, _, _, _ = render(i, 0)
             im, c, p, cw, ch, (x0, x1, y0, y1) = render(i, f)
             im[..., 3] = np.where(GP.flesh(im), 255, im[..., 3]); im[GP.flesh(im), :3] = (90, 100, 116)   # no flesh roots: the Halo's plates lock on clean
-            out = GP.blade_paint(im, c, p, cw, ch, p0, src)
+            out = match_jet(GP.blade_paint(im, c, p, cw, ch, p0, src))
             name = 'sh_lp%d_%d' % (lv, i); Image.fromarray(out, 'RGBA').save(os.path.join(OUT, name + '.png'))
             cxT = (x0 + x1 + 1) / 2 - cw / 2; cyT = (y0 + y1 + 1) / 2 - ch / 2
             man[name] = {'w': out.shape[1] / 2.3, 'h': out.shape[0] / 2.3, 'px': round(-(OX + cxT * U), 3), 'py': round(-(OY + cyT * U), 3)}
