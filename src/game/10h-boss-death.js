@@ -92,6 +92,7 @@ function bossDying(e, dt) {
     deathRings.push({ x: e.x, y: e.y, t0: t });
     slowMo(endBossOf(e) ? 1.5 : 0.85, 0.38);
     spark(e.x, e.y, 40, '#ffffff', 320); spark(e.x, e.y, 30, '#ff9ac0', 240);
+    if ((BANK.sx_guardian_death || []).length) sfx.bossDeath(e.x);   // Dec 3: Pat's guardian death lands on the bloom
     explode(e.x, e.y, 3.2);
     e.update = e.dyingUpdate; e.invuln = false; e.deathDone = true; e.dieTilt = 0;
     kill(e, 1);

@@ -39,12 +39,17 @@ const songsJs = `const SONG_FILES = ${JSON.stringify(songs)};\n`;
 const voDir = join(root, 'voice'), vo = {};
 if (existsSync(voDir)) for (const f of readdirSync(voDir).sort()) { const m = f.match(/^(vo_[a-z0-9_]+)\.mp3$/); if (m) vo[m[1]] = 'data:audio/mpeg;base64,' + readFileSync(join(voDir, f)).toString('base64'); }
 const voiceJs = `const VOICE_SRC = ${JSON.stringify(vo)};\n`;
+// Dec 3 sfx: sfx/sx_*.mp3 (Pat's recorded sound effects, trimmed and levelled) are inlined the same way in SFX_SRC and
+// decoded into the sound bank when the audio starts; the coded effects stay as the fallback until they are ready
+const sxDir = join(root, 'sfx'), sx = {};
+if (existsSync(sxDir)) for (const f of readdirSync(sxDir).sort()) { const m = f.match(/^(sx_[a-z0-9_]+)\.mp3$/); if (m) sx[m[1]] = 'data:audio/mpeg;base64,' + readFileSync(join(sxDir, f)).toString('base64'); }
+const sfxJs = `const SFX_SRC = ${JSON.stringify(sx)};\n`;
 // --test: the test link's build, with every stage open in practice from the start; written to dist/graft-test.html
 const test = process.argv.includes('--test'), testJs = `const TEST_BUILD = ${test};\n`;
-const js = '(() => {\n"use strict";\n' + art + songsJs + voiceJs + testJs + files.map(f => `// == ${f} ==\n` + readFileSync(join(dir, f), 'utf8')).join('') + '})();\n';
+const js = '(() => {\n"use strict";\n' + art + songsJs + voiceJs + sfxJs + testJs + files.map(f => `// == ${f} ==\n` + readFileSync(join(dir, f), 'utf8')).join('') + '})();\n';
 const shell = readFileSync(join(root, 'src', 'shell.html'), 'utf8');
 if (!shell.includes('/*GAME*/')) throw new Error('shell.html is missing the /*GAME*/ marker');
 mkdirSync(join(root, 'dist'), { recursive: true });
 const out = shell.replace('/*GAME*/\n', () => js);
 writeFileSync(join(root, 'dist', test ? 'graft-test.html' : 'graft.html'), out);
-console.log(`built dist/${test ? "graft-test" : "graft"}.html from ${files.length} files, ${(out.length / 1024).toFixed(0)} KB` + (Object.keys(songs).length ? `, songs: ${Object.keys(songs).join(' ')}` : '') + `, voice clips: ${Object.keys(vo).length}`);
+console.log(`built dist/${test ? "graft-test" : "graft"}.html from ${files.length} files, ${(out.length / 1024).toFixed(0)} KB` + (Object.keys(songs).length ? `, songs: ${Object.keys(songs).join(' ')}` : '') + `, voice clips: ${Object.keys(vo).length}, sound effects: ${Object.keys(sx).length}`);

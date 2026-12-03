@@ -279,6 +279,15 @@ function buildBank() {
     ...Object.keys(ENEMY_VOICE).map(k => ['en_' + k, () => evStereo(ENEMY_VOICE[k](sr), 0)]),   // v44: Stage 1 regulars
   ];
   bankQ = jobs;
+  // Dec 3: Pat's recorded effects (SFX_SRC, inlined by the build) decode straight into the bank under their own names
+  if (typeof SFX_SRC !== 'undefined') for (const k in SFX_SRC) {
+    try {
+      const url = SFX_SRC[k], bin = atob(url.slice(url.indexOf(',') + 1)), a = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) a[i] = bin.charCodeAt(i);
+      const done = b => { if (b && !(BANK[k] || []).length) BANK[k] = [b]; };
+      const pr = actx.decodeAudioData(a.buffer, done, () => {}); if (pr && pr.then) pr.then(done, () => {});
+    } catch (e) {}
+  }
   const step = () => {
     const j = bankQ.shift(); if (!j) return;
     try {

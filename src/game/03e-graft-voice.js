@@ -10,7 +10,7 @@
 //  seat:  a short wet seal as the seed sinks into its slot
 // A whole ring locking, or the twelfth link of a run, adds the heavy lock and a hair of a freeze.
 // Each layer is rendered once into the sound bank (several takes), like the other heavy effects.
-const GV_KINDS = { BITE: 1, MAW: 1, RIVET: 1, SINEW: 1, GRISTLE: 1, ANVIL: 1 };
+const GV_KINDS = { BITE: 1, MAW: 1, RIVET: 1, SINEW: 1, GRISTLE: 1, ANVIL: 1, 'GRAFT A': 1 };
 const gvOn = () => !!GV_KINDS[GRAFT_SNDS[graftSnd]];
 function gvBuf(dur, sr) { const n = Math.floor(dur * sr); return { n, L: new Float32Array(n), R: new Float32Array(n), sr }; }
 function gvNoise(n, rnd) { const w = new Float32Array(n); for (let i = 0; i < n; i++) w[i] = rnd() * 2 - 1; return w; }
@@ -178,12 +178,15 @@ const GV_RECIPE = {
   SINEW:   { hit: [['gv_snap', 0.6, 0, 1], ['gv_tear', 0.65, 0.004, 0.5], ['gv_thump', 0.40, 0.002, 0]], seal: 0.36 },
   GRISTLE: { hit: [['gv_snap', 0.45, 0, 1], ['gv_growl', 0.45, 0.006, 0.4], ['gv_thumpH', 0.40, 0.002, 0]], seal: 0.34 },
   ANVIL:   { hit: [['gv_slam', 0.55, 0, 1], ['gv_wet', 0.38, 0.01, 0.5], ['gv_thumpH', 0.36, 0.003, 0]], seal: 0.3 },
+  // Dec 3: Pat's recorded graft (ElevenLabs), alone on the clamp, climbing a semitone a link; MAW stands in until it decodes
+  'GRAFT A': { hit: [['sx_graft', 0.9, 0, 1]], seal: 0, need: 'sx_graft' },
 };
 let gvAt = 0;
 // the clamp: called when a tendril closes on its seed (06b graftClamp)
 function gvClamp(g) {
   if (!actx || muted || !gvOn()) return;
-  const R = GV_RECIPE[GRAFT_SNDS[graftSnd]], now = actx.currentTime;
+  let R = GV_RECIPE[GRAFT_SNDS[graftSnd]]; const now = actx.currentTime;
+  if (R.need && !(BANK[R.need] || []).length) R = GV_RECIPE.MAW;
   const at = Math.max(now, gvAt + 0.042); if (at - now > 0.2) return;     // a crowd of clamps plays as a tight trill
   gvAt = at;
   const [x] = graftPos(g), pan = panX(x), step = Math.min((g.run || 1) - 1, 12), d = at - now;
@@ -194,8 +197,8 @@ function gvClamp(g) {
 // the seat: the seed sinks into its slot
 function gvSeat(g) {
   if (!actx || muted || !gvOn() || !gate('gvseal', 45)) return;
-  const [x] = graftPos(g);
-  bank('gv_seal', GV_RECIPE[GRAFT_SNDS[graftSnd]].seal, { pan: panX(x), vary: 0.06, verb: 0.06 });
+  const [x] = graftPos(g), R = GV_RECIPE[GRAFT_SNDS[graftSnd]], v = R.need && !(BANK[R.need] || []).length ? GV_RECIPE.MAW.seal : R.seal; if (!v) return;
+  bank('gv_seal', v, { pan: panX(x), vary: 0.06, verb: 0.06 });
 }
 // the catch: the tendril lashes out (in place of the old graft sound, which fired here)
 function gvCatch(x) { if (gate('gvlash', 40)) bank('gv_lash', 0.18, { pan: panX(x), vary: 0.08 }); }

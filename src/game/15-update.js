@@ -223,7 +223,7 @@ function playerHit() {
   if (chain > 0) { popup(p.x, p.y - 30, 'CHAIN LOST', '#ff8f8f'); say('Chain lost.', 3); }
   chain = 0; relHeld = false; streak = 0; streakT = 0;
   clearShell(true); buzzReset();
-  explode(p.x, p.y, 1.8, '#e6fff4'); sfx.die(p.x); impact('player');
+  sfx.die(p.x); explode(p.x, p.y, 1.8, '#e6fff4'); impact('player');
   if (lives === 1) later(1.7, () => { if (state === 'play') { showToast('LAST SHIP', '#ff5d6c'); sfx.danger(); } });
 }
 function bumpStreak() {

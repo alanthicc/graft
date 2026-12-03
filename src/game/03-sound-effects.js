@@ -85,9 +85,9 @@ function choirVoice(f, dur, vol, delay, sag) {
 function crackle(n, spread, vol, delay) { for (let i = 0; i < n; i++) sn(0.012 + Math.random() * 0.02, vol * (0.5 + Math.random() * 0.5), 'bandpass', 1500 + Math.random() * 4000, 0, { q: 2, delay: (delay || 0) + Math.random() * spread }); }
 let chackAt = 0, chackN = 0, latchRun = 0;
 // v36b: which voice a graft plays (Options, GRAFT SOUND): Pat's three bio-tech voices, or the v33 chack
-const GRAFT_SNDS = ['CHITIN', 'SYNAPSE', 'FERRO', 'CHACK', 'KA-CHUNK', 'BITE', 'MAW', 'RIVET', 'SINEW', 'GRISTLE', 'ANVIL'];   // Dec 1: BITE to ANVIL play on the clamp (03e-graft-voice.js)
+const GRAFT_SNDS = ['CHITIN', 'SYNAPSE', 'FERRO', 'CHACK', 'KA-CHUNK', 'BITE', 'MAW', 'RIVET', 'SINEW', 'GRISTLE', 'ANVIL', 'GRAFT A'];   // Dec 1: BITE to ANVIL play on the clamp (03e-graft-voice.js)
 let ringLockPending = false;   // v35: set when a graft fills a whole ring, so the next KA-CHUNK lands the heavy ring lock
-let graftSnd = (() => { const v = parseInt(store('graft.graftsnd'), 10); return v >= 0 && v < GRAFT_SNDS.length ? v : GRAFT_SNDS.indexOf('MAW'); })();   // v33: when the last graft chack was scheduled, and how many so far
+let graftSnd = (() => { const v = parseInt(store('graft.graftsnd2'), 10); return v >= 0 && v < GRAFT_SNDS.length ? v : GRAFT_SNDS.indexOf('GRAFT A'); })();   // Dec 3: Pat's recorded graft is the default (new key, so it reaches everyone once)
 const sfx = {
   // your gun: a soft hiss and a tiny pluck, quiet because it never stops
   // your gun: a tight, punchy pulse with a little kick under it, short so it never smears
@@ -183,6 +183,8 @@ const sfx = {
   // firing the shell: a rising whoosh, a sub drop and a shimmer that grows with the size of the release
   release(n) {
     const k = clamp(n / 36, 0, 1), d = 0.3 + k * 0.45;
+    // Dec 3: Pat's recorded release, louder, roomier and a touch deeper the more of the shell goes
+    if (bank('sx_release', 0.6 + 0.45 * k, { verb: 0.25 + 0.35 * k, rate: 1.05 - 0.1 * k, vary: 0.02 })) { if (k > 0.4) duck(0.6 - k * 0.3, 0.05, 0.4); return; }
     sn(d, 0.18 + k * 0.22, 'bandpass', 380, 4200, { q: 1.4, attack: 0.03, verb: 0.5 });
     sn(0.06, 0.25, 'highpass', 1500, 0);
     sv('sine', 95, 34, 0.5 + k * 0.6, 0.55 + k * 0.3, { attack: 0.01, dirt: true });
@@ -242,6 +244,7 @@ const sfx = {
   boom(big, x) {
     if (!big && !gate('boom', 40)) return;
     if (big) return this.boomBig(0, x);
+    if (bank('sx_small_kill', 0.85, { pan: panX(x), verb: 0.2, vary: 0.08 })) { duck(0.7, 0.04, 0.3); return; }   // Dec 3: Pat's recorded kill
     if (bank('blastS', 0.95, { pan: panX(x), verb: 0.35, vary: 0.1 })) { sv('sine', 120, 40, 0.22, 0.45, { dirt: true }); duck(0.6, 0.05, 0.35); return; }
     sn(0.03, 0.55, 'highpass', 2200, 0);
     sv('square', 1900, 80, 0.07, 0.16, { dirt: true });
@@ -254,6 +257,7 @@ const sfx = {
   boomBig(d0, x) {
     d0 = d0 || 0;
     if (!d0 && !gate('boomBig', 70)) return;
+    if (bank('sx_big_enemy', 1.0, { pan: panX(x), verb: 0.45, delay: d0, vary: 0.06 })) { if (!d0) duck(0.3, 0.25, 1.1); return; }   // Dec 3: Pat's recorded blast
     if (bank('blastM', 1.0, { pan: panX(x), verb: 0.6, delay: d0, vary: 0.08 })) {
       sv('sine', 90, 28, 0.9, 0.7, { dirt: true, delay: d0 });
       if (!d0) duck(0.3, 0.25, 1.1);
@@ -274,6 +278,9 @@ const sfx = {
   // a boss's last blast: two huge detonations, a long collapse and a low metal groan
   bossDeath(x) {
     if (!actx || muted) return;
+    // Dec 3: Pat's recorded guardian death. It plays once, on the bloom (10h) or the last blast, and holds back the
+    // big-enemy blast fired in the same moment so the two don't smear together
+    if ((BANK.sx_guardian_death || []).length) { if (gate('guardianDeath', 4000) && bank('sx_guardian_death', 1.05, { pan: panX(x) * 0.4, verb: 0.6, vary: 0 })) { lastSfx.boomBig = performance.now(); duck(0.15, 0.9, 2.8); } return; }
     if (bank('blastL', 1.1, { pan: panX(x) * 0.5, verb: 1, vary: 0.04 })) { bank('blastM', 0.8, { delay: 0.22, pan: -panX(x) * 0.5, verb: 0.8, rate: 0.8 }); bank('blastL', 0.7, { delay: 0.6, rate: 0.7, verb: 1 }); }
     else { this.boomBig(); this.boomBig(0.18); }
     sn(3.2, 0.7, 'lowpass', 700, 50, { brown: true, attack: 0.05, delay: 0.1 });
@@ -301,6 +308,7 @@ const sfx = {
   },
   // losing your ship: a big blast, a shrieking wilt down through the range, and a hollow sub hit
   die(x) {
+    if (bank('sx_ship_destroyed', 1.05, { pan: panX(x), verb: 0.5, vary: 0 })) { lastSfx.boomBig = performance.now(); duck(0.15, 0.6, 1.8); return; }   // Dec 3: Pat's recorded loss; holds back the blast fired with it
     lastSfx.boomBig = 0;
     if (!bank('blastL', 1.1, { pan: panX(x), verb: 0.9, rate: 1.15, vary: 0.03 })) this.boomBig();
     sv('sawtooth', 620, 40, 1.5, 0.16, { lp: 3000, lp1: 140, q: 7, verb: 0.9 });

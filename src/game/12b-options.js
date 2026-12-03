@@ -38,7 +38,7 @@ function optChange(d) {
   if (r === 'mode') { if (optFrom === 'paused') { tone(200, 0.08, 'square', 0.04); return; } toggleMode(d); return; }
   if (r === 'music') setMusicVol(musVol + d);
   else if (r === 'sfx') { setSfxVol(sfxVol + d); sfx.bud(sfxVol); return; }
-  else if (r === 'graftsnd') { graftSnd = (graftSnd + d + GRAFT_SNDS.length) % GRAFT_SNDS.length; store('graft.graftsnd', String(graftSnd)); if (gvOn()) gvDemo(); else for (let i = 0; i < 6; i++) sfx.graft(i, W / 2); return; }
+  else if (r === 'graftsnd') { graftSnd = (graftSnd + d + GRAFT_SNDS.length) % GRAFT_SNDS.length; store('graft.graftsnd2', String(graftSnd)); if (gvOn()) gvDemo(); else for (let i = 0; i < 6; i++) sfx.graft(i, W / 2); return; }
   else if (r === 'ship') { setShip((SHIP + d + SHIPS.length) % SHIPS.length); store('graft.ship', String(SHIP)); return; }
   else if (r === 'voice') { setVoice(!voiceOn); if (voiceOn) say('Voice on.', 5); }
   else if (r === 'shake') { shakeLvl = (shakeLvl + d + 3) % 3; store('graft.shake', String(shakeLvl)); shake = 0.5; }
