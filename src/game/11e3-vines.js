@@ -50,6 +50,13 @@ function drawVines() {
   if (!player.alive) return;
   for (const r of rings) for (const g of r) if (g && g.vine) {
     const [x, y] = graftPos(g), K = vineSkin(g);
+    if (g.skin === 'fluke') {
+      // a latched fluke: its sucker clamped on the plate, its body and tail trailing out away from the hull
+      let dx = player.x - x, dy = player.y - y; const d = Math.hypot(dx, dy) || 1; dx /= d; dy /= d;
+      glowDot(x, y, 7, K.glow);
+      drawFlukeShot({ x: x - dx * 3.2, y: y - dy * 3.2, vx: dx, vy: dy, p0: g.p0 ?? (g.p0 = Math.random() * 8) }, K);
+      continue;
+    }
     if (PIX) { ctx.globalAlpha = 0.7; ctx.fillStyle = K.line; pxLine(player.x, player.y, x, y, 1.2); ctx.globalAlpha = 1; }
     glowDot(x, y, 8, K.glow);
     ctx.fillStyle = K.husk; ctx.beginPath(); ctx.arc(x, y, 4.2, 0, TAU); ctx.fill();

@@ -527,9 +527,9 @@ const NE_CX = W / 2, NE_CY = 250, NE_LOOP = 6;
 function nePt(p, q) { const n = p.length / 2 - 1, k = q * n, i = Math.floor(k), f = k - i; if (i >= n) return null; return [p[2 * i] + (p[2 * i + 2] - p[2 * i]) * f, p[2 * i + 1] + (p[2 * i + 3] - p[2 * i + 1]) * f]; }
 function neSpark(x, y, tail) { ctx.fillStyle = NE_PAL[11 - tail * 2]; pxDisc(x, y, Math.max(0.6, 2 - tail * 0.4)); }
 // Dec 2 (Pat): the mind's eye repainted from his Gemini pictures, its iris following the ship. NE_ALONE shows it
-// alone over the stars, as Pat asked, so he can judge it; the nerve trees come back once he's happy with it.
+// alone over the stars, as Pat asked, so he could judge it. Dec 3: the nerve trees are back (NE_ALONE false), thinner.
 // Sprites from tools/art/fx/gemini_eye.py; EYE_EW / EYE_EH are the opening's lid curve in game units.
-const NE_ALONE = true, EYE_EW = 85, EYE_EH = 25.4;
+let NE_ALONE = false; const EYE_EW = 85, EYE_EH = 25.4;
 let eyeIx = 0, eyeIy = 0, eyeT = -1;
 // Dec 2 (Pat): the turning star figures back round the new eye in a soft white. Hex rings of stars rise out of the
 // eye's depth, each turned a little more than the last, and fade as they come close; two six-pointed stars turn
@@ -552,13 +552,14 @@ function neConstellation(cx, cy, u) {
   ctx.globalAlpha = 0.18; for (let i = 0; i < 96; i++) { const a = i * TAU / 96; ctx.fillRect(Math.round((cx + Math.cos(a) * 132) * PXS) / PXS, Math.round((cy + Math.sin(a) * 132) * PXS) / PXS, 1, 1); }
   ctx.globalAlpha = 1;
 }
-function drawMindEye(cx, cy) {
+function drawMindEye(cx, cy, glow) {
   // it blinks on the old rhythm, the whole eye squeezing shut for a moment
   const bu = (t % 7.3) / 7.3, open = 1 - Math.exp(-Math.pow((bu - 0.78) / 0.025, 2)) * 0.95;
   // the iris eases toward the ship, a beat behind it
   const p = player, dt = eyeT < 0 ? 0 : clamp(t - eyeT, 0, 0.1); eyeT = t;
   const live = p && p.alive, tx = live ? clamp((p.x - cx) / (W / 2), -1, 1) * EYE_EW * 0.55 : 0, ty = live ? clamp((p.y - cy) / 320, -1, 1) * EYE_EH * 0.35 : 0;
   const k = 1 - Math.exp(-dt * 3); eyeIx += (tx - eyeIx) * k; eyeIy += (ty - eyeIy) * k;
+  if (EYE_STYLE) { drawEyeLook(EYE_STYLE, cx, cy, open, eyeIx, eyeIy, glow || 0); return; }
   ctx.save(); ctx.translate(cx, cy); ctx.scale(1, open); ctx.translate(-cx, -cy);
   spr('ne_eyeball', cx, cy, 1);
   ctx.save(); ctx.beginPath();
@@ -569,6 +570,77 @@ function drawMindEye(cx, cy) {
   ctx.restore();
   spr('ne_eyelid', cx, cy, 1);
   ctx.restore();
+}
+// Dec 3 (Pat): not sold on the painted eye's look, though he loves how it follows. EYE_STYLE picks a pixel-drawn
+// look instead ('' keeps the painted one); every look shares the blink and the iris that eases after the ship.
+//   stars:  an almond drawn in star-lines like the figures round it; an iris ring of stars round a black pupil
+//   galaxy: a dark almond with lit lids; the iris a spiral galaxy turning round a black hole
+//   nerve:  a flat violet almond with a faceted iris, and nerve-root lashes curling out into the forest
+let EYE_STYLE = 'stars';
+function drawEyeLook(sty, cx, cy, open, ix, iy, glow) {
+  const ew = EYE_EW - 4, eh = (EYE_EH + 2) * open, lid = (x) => eh * (1 - (x / ew) * (x / ew));
+  const almond = () => { ctx.beginPath(); for (let x = -ew; x <= ew; x += 2) ctx.lineTo(cx + x, cy - lid(x)); for (let x = ew; x >= -ew; x -= 2) ctx.lineTo(cx + x, cy + lid(x)); };
+  const edge = (sgn, col, a, w) => { ctx.fillStyle = col; ctx.globalAlpha = a; for (let x = -ew; x < ew; x += 3) pxLine(cx + x, cy + sgn * lid(x), cx + x + 3, cy + sgn * lid(Math.min(ew, x + 3)), w); ctx.globalAlpha = 1; };
+  // drawn in pixel columns so the almond stays crisp; the iris keeps far enough in that it never crosses the lids
+  const fillAlmond = (col, a) => { ctx.fillStyle = col; ctx.globalAlpha = a; const st = 1 / PXS; for (let x = -ew; x < ew; x += st) { const h = Math.round(lid(x) * PXS) / PXS; if (h > 0) ctx.fillRect(Math.round((cx + x) * PXS) / PXS, Math.round(cy * PXS) / PXS - h, st, 2 * h); } ctx.globalAlpha = 1; };
+  const px = cx + clamp(ix, -30, 30), py = cy + clamp(iy, -2, 2);
+  if (sty === 'stars') {
+    fillAlmond('#04030a', 0.92);
+    if (eh > 3) {
+      ctx.save(); almond(); ctx.clip();
+      const ir = 18, rot = t * 0.15;
+      ctx.fillStyle = '#8f9cff'; ctx.globalAlpha = 0.12 + glow * 0.1; pxDisc(px, py, ir); ctx.globalAlpha = 1;
+      ctx.fillStyle = '#cfd8ff';
+      for (let i = 0; i < 12; i++) { const a = rot + i * TAU / 12; ctx.globalAlpha = 0.3; pxLine(px + Math.cos(a) * 9, py + Math.sin(a) * 9, px + Math.cos(a) * (ir - 2), py + Math.sin(a) * (ir - 2), 1); }
+      for (let i = 0; i < 36; i++) { const a = -rot * 0.6 + i * TAU / 36; ctx.globalAlpha = 0.55; ctx.fillRect(Math.round((px + Math.cos(a) * ir) * PXS) / PXS, Math.round((py + Math.sin(a) * ir) * PXS) / PXS, 1, 1); }
+      ctx.fillStyle = '#eef0ff';
+      for (let i = 0; i < 6; i++) { const a = rot + i * TAU / 6, tw = 0.6 + 0.4 * Math.sin(t * 3 + i * 1.7); ctx.globalAlpha = tw; pxDisc(px + Math.cos(a) * ir, py + Math.sin(a) * ir, 1.6); }
+      ctx.globalAlpha = 1; ctx.fillStyle = '#000000'; pxDisc(px, py, 7.5);
+      ctx.fillStyle = '#eef0ff'; ctx.globalAlpha = 0.55 + glow * 0.4; for (let i = 0; i < 28; i++) { const a = i * TAU / 28; ctx.fillRect(Math.round((px + Math.cos(a) * 8) * PXS) / PXS, Math.round((py + Math.sin(a) * 8) * PXS) / PXS, 1, 1); }
+      ctx.globalAlpha = 0.9; pxDisc(px - 3, py - 3.5, 1.2); ctx.globalAlpha = 1;
+      ctx.restore();
+    }
+    edge(-1, '#eef0ff', 0.75, 1); edge(1, '#eef0ff', 0.45, 1);
+    ctx.fillStyle = '#eef0ff';
+    for (let i = -3; i <= 3; i++) { const x = i * ew / 3.6, tw = 0.5 + 0.5 * Math.sin(t * 2 + i); ctx.globalAlpha = 0.5 + 0.5 * tw; pxDisc(cx + x, cy - lid(x), i % 2 ? 1 : 1.5); if (i % 2 === 0) { ctx.globalAlpha = 0.5; pxDisc(cx + x, cy + lid(x), 1); } }
+    ctx.globalAlpha = 1; pxDisc(cx - ew, cy, 2); pxDisc(cx + ew, cy, 2);
+  } else if (sty === 'galaxy') {
+    fillAlmond(NE_PAL[1], 1);
+    if (eh > 3) {
+      ctx.save(); almond(); ctx.clip();
+      ctx.fillStyle = NE_PAL[4]; ctx.globalAlpha = 0.5; pxDisc(px, py, 18); ctx.globalAlpha = 1;
+      const rot = t * 0.5;
+      for (let arm = 0; arm < 2; arm++) for (let i = 0; i < 34; i++) {
+        const f = i / 34, r = 4 + f * 14, a = rot + arm * Math.PI + f * 3.6;
+        ctx.fillStyle = NE_PAL[Math.min(11, Math.max(6, Math.round(11 - f * 4 + glow)))]; ctx.globalAlpha = 1 - f * 0.4;
+        pxDisc(px + Math.cos(a) * r, py + Math.sin(a) * r * 0.92, f < 0.4 ? 1.4 : 1);
+        if (i % 3 === 1) { const a2 = a - 0.35; ctx.globalAlpha *= 0.5; pxDisc(px + Math.cos(a2) * r * 1.08, py + Math.sin(a2) * r, 0.8); }
+      }
+      ctx.globalAlpha = 1; ctx.fillStyle = '#fff4ff'; pxDisc(px, py, 5.5 + glow);
+      ctx.fillStyle = '#000000'; pxDisc(px, py, 3.6);
+      ctx.restore();
+    }
+    edge(-1, NE_PAL[10], 1, 1); edge(1, NE_PAL[7], 1, 1);
+    ctx.fillStyle = NE_PAL[11]; pxDisc(cx - ew, cy, 1.5); pxDisc(cx + ew, cy, 1.5);
+  } else {
+    fillAlmond(NE_PAL[2], 1);
+    if (eh > 3) {
+      ctx.save(); almond(); ctx.clip();
+      const ir = 18;
+      ctx.fillStyle = NE_PAL[Math.round(5 + glow * 2)]; pxDisc(px, py, ir);
+      ctx.fillStyle = NE_PAL[4]; for (let i = 0; i < 40; i++) { const a = i * TAU / 40; ctx.fillRect(Math.round((px + Math.cos(a) * ir) * PXS) / PXS, Math.round((py + Math.sin(a) * ir) * PXS) / PXS, 1, 1); }
+      ctx.fillStyle = NE_PAL[Math.min(11, Math.round(7 + glow * 3))];
+      for (let i = 0; i < 16; i++) { const a = t * 0.3 + i * TAU / 16; pxLine(px + Math.cos(a) * 8, py + Math.sin(a) * 8, px + Math.cos(a) * (ir - 2), py + Math.sin(a) * (ir - 2), 1); }
+      ctx.fillStyle = NE_PAL[0]; pxDisc(px, py, 6.5); ctx.fillStyle = NE_PAL[11]; pxDisc(px - 2.5, py - 3, 1.5);
+      ctx.restore();
+    }
+    edge(-1, NE_PAL[9], 1, 1); edge(1, NE_PAL[7], 1, 1);
+    for (let i = -4; i <= 4; i++) {
+      const x = i * ew / 4.6, y0 = cy - lid(x), y1 = cy + lid(x), m = 4 - Math.abs(i), cv = i ? Math.sign(i) : 0;
+      ctx.fillStyle = NE_PAL[6]; pxLine(cx + x, y0, cx + x + cv * 3 + i, y0 - 7 - m * 1.5, 1); pxLine(cx + x + cv * 3 + i, y0 - 7 - m * 1.5, cx + x + cv * 8 + i * 1.6, y0 - 12 - m * 2, 1);
+      ctx.fillStyle = NE_PAL[5]; pxLine(cx + x, y1, cx + x + i * 1.2, y1 + 5 + m * 0.8, 1);
+    }
+  }
 }
 function drawNerveEye() {
   const snap = (v) => Math.round(v * PXS) / PXS, u = (t % NE_LOOP) / NE_LOOP, cx = NE_CX, cy = NE_CY;
@@ -589,51 +661,8 @@ function drawNerveEye() {
     const s = (u * 2 + hash(j * 2.71)) % 1; if (s > 0.9) arrive += 1 - (s - 0.9) / 0.1;
     for (let tail = 0; tail < 4; tail++) { const q = s - tail * 0.03; if (q < 0) continue; const pt = nePt(p, q); if (pt) neSpark(pt[0], pt[1], tail); }
   });
-  // the shaft: hex nerve rings rushing up out of the depth, each turned a little more than the last
-  const tt = t;
-  for (let k = 0; k < 12; k++) {
-    const z = (k + 1 - u) / 12, r = 26 / Math.max(0.06, Math.pow(z, 1.6)); if (r > 700) continue;
-    const rot = (k - u) * 0.18 + tt * 0.05, tone = Math.max(2, Math.min(5, Math.round(5 - z * 3))), pts = [];
-    for (let j = 0; j < 13; j++) { const a = rot + j * Math.PI / 6, rr = r * (j % 2 === 0 ? 1 : 0.9 + 0.05 * Math.sin(j * 1.7 + k)); pts.push([cx + Math.cos(a) * rr, cy + Math.sin(a) * rr * 1.05]); }
-    ctx.fillStyle = NE_PAL[Math.max(1, tone - 2)]; for (let j = 0; j < 12; j++) pxLine(pts[j][0], pts[j][1], pts[j + 1][0], pts[j + 1][1], z < 0.4 ? 3 : 2);
-    ctx.fillStyle = NE_PAL[tone]; for (let j = 0; j < 12; j++) pxLine(pts[j][0], pts[j][1], pts[j + 1][0], pts[j + 1][1], 1);
-    const flash = Math.exp(-Math.pow((z - 0.45) / 0.06, 2));
-    for (let j = 0; j < 12; j += 2) {
-      const [x, y] = pts[j], a = rot + j * Math.PI / 6;
-      if (z < 0.75) { ctx.fillStyle = NE_PAL[Math.max(2, tone - 1)]; pxLine(x, y, x + Math.cos(a + 0.4) * r * 0.16, y + Math.sin(a + 0.4) * r * 0.17, 1); pxLine(x, y, x + Math.cos(a - 0.5) * r * 0.11, y + Math.sin(a - 0.5) * r * 0.12, 1); }
-      ctx.fillStyle = NE_PAL[Math.min(11, Math.round(tone + 1 + flash * 5))]; pxDisc(x, y, 1.5 + (1 - z) * 2.5);
-    }
-  }
-  // the hexagrams of nerve fibre, a node at every point, one sixth of a turn per loop each way
-  for (const [r, a, tone] of [[118, u * Math.PI / 3, 4], [84, -u * Math.PI / 3, 5]]) for (let s2 = 0; s2 < 2; s2++) {
-    const tri = [0, 1, 2, 3].map(i => [cx + Math.cos(a + s2 * Math.PI / 3 + i * TAU / 3) * r, cy + Math.sin(a + s2 * Math.PI / 3 + i * TAU / 3) * r]);
-    ctx.fillStyle = NE_PAL[tone - 2]; for (let i = 0; i < 3; i++) pxLine(tri[i][0], tri[i][1], tri[i + 1][0], tri[i + 1][1], 3);
-    ctx.fillStyle = NE_PAL[tone]; for (let i = 0; i < 3; i++) pxLine(tri[i][0], tri[i][1], tri[i + 1][0], tri[i + 1][1], 1);
-    ctx.fillStyle = NE_PAL[tone + 3]; for (let i = 0; i < 3; i++) pxDisc(tri[i][0], tri[i][1], 2.5);
-  }
-  ctx.fillStyle = NE_PAL[3]; for (let i = 0; i < 96; i++) { const a = i * TAU / 96; ctx.fillRect(snap(cx + Math.cos(a) * 132), snap(cy + Math.sin(a) * 132), 1, 1); }
-  // the eye: an almond, half open, blinking now and then; its iris a turning ring of facets that flares as thoughts land
-  const bu = (t % 7.3) / 7.3, open = 0.55 * (1 - Math.exp(-Math.pow((bu - 0.78) / 0.025, 2)) * 0.95), ew = 66, eh = 36 * open, glow = Math.min(1, arrive / 2.5);
-  const lid = (x) => eh * (1 - (x / ew) * (x / ew));
-  ctx.fillStyle = NE_PAL[2];
-  for (let x = -ew; x < ew; x += 1 / PXS) { const h = lid(x); ctx.fillRect(snap(cx + x), snap(cy - h), 1 / PXS, snap(2 * h)); }
-  if (eh > 4) {
-    const ir = Math.min(28, eh * 0.95 + 4);
-    ctx.save(); ctx.beginPath(); for (let x = -ew; x <= ew; x += 2) ctx.lineTo(cx + x, cy - lid(x)); for (let x = ew; x >= -ew; x -= 2) ctx.lineTo(cx + x, cy + lid(x)); ctx.clip();
-    ctx.fillStyle = NE_PAL[Math.round(5 + glow * 2)]; pxDisc(cx, cy, ir);
-    ctx.fillStyle = NE_PAL[Math.min(11, Math.round(7 + glow * 3))];
-    for (let i = 0; i < 12; i++) { const a = t * 0.6 + i * Math.PI / 6; pxLine(cx + Math.cos(a) * ir * 0.45, cy + Math.sin(a) * ir * 0.45, cx + Math.cos(a) * ir, cy + Math.sin(a) * ir, 1); }
-    ctx.fillStyle = NE_PAL[1]; pxDisc(cx, cy, 6); ctx.fillStyle = NE_PAL[10]; pxDisc(cx - 0.5, cy - 2.5, 1.5);
-    ctx.restore();
-  }
-  ctx.fillStyle = NE_PAL[9]; for (let x = -ew; x < ew; x += 3) pxLine(cx + x, cy - lid(x), cx + x + 3, cy - lid(x + 3), 1);
-  ctx.fillStyle = NE_PAL[7]; for (let x = -ew; x < ew; x += 3) pxLine(cx + x, cy + lid(x), cx + x + 3, cy + lid(x + 3), 1);
-  // the lashes are nerve roots that curl out to join the retina
-  for (let i = -3; i <= 3; i++) {
-    const x = cx + i * 13, y0 = cy - lid(i * 13), y1 = cy + lid(i * 13), m = 3 - Math.abs(i);
-    ctx.fillStyle = NE_PAL[6]; pxLine(x, y0, x + i * 3, y0 - 9 - m * 2, 1); pxLine(x + i * 3, y0 - 9 - m * 2, x + i * 7, y0 - 16 - m * 3, 1);
-    ctx.fillStyle = NE_PAL[5]; pxLine(x, y1, x + i * 2, y1 + 7 + m, 1);
-  }
+  // Dec 3 (Pat): the nerve trees are back round the eye, thinner; the eye and its turning star figures sit in the middle
+  neConstellation(cx, cy, u); drawMindEye(cx, cy, Math.min(1, arrive / 2.5));
   // near: the forest's own nerves rushing past at the edges, sparks running out along them
   skyTile('ne_near', 0.26);
   NE_PATHS.near.forEach((p, j) => {

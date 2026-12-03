@@ -161,6 +161,7 @@ const TL5 = [
   [34.5, () => kaleidoSeer(180)],
   [43.5, () => { droneWave('left', 5); later(1.6, () => droneWave('right', 5)); }],
   [47, () => { lancer(100, { mode: 'fan' }); lancer(260, { mode: 'sap', ty: 86, life: 7.8 }); }],
+  [48.5, () => { droneWave('right', 5); later(1.4, () => shardRain(5, 'left')); }],   // Dec 3: fill the lull between the kaleidoscope and the triangle
   [51.5, () => sierpinski()],
   // Dec 2 playtest: fodder after the set pieces that can be cleared early, so the screen never sits empty
   [58, () => droneWave('right', 5)],
@@ -171,6 +172,7 @@ const TL5 = [
   [79.5, () => droneWave('center', 6)],
   [85, () => { laserBars(8, { col: '#a98bff' }); prism(180, { ty: 200 }); later(2.4, () => laserBars(8, { col: '#a98bff' })); }],
   [89, () => vineThicket()],
+  [90.5, () => { droneWave('left', 5); prism(300, { ty: 130 }); }],   // Dec 3: fill between the thicket and the spokes
   [93, () => { lancer(180, { mode: 'spokes', n: 5, ty: 120, life: 8 }); droneWave('right', 5); }],
   [97.5, () => refraction()],
   [105, () => needlerSquad(4)],

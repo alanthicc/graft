@@ -34,9 +34,11 @@ def build():
             for ox, oy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
                 if 0 <= x + ox < W and 0 <= y + oy < H: back[y + oy, x + ox] = max(back[y + oy, x + ox], 2)
     back_rgb = rgba(back); back_rgb[..., 3] = 255
-    far, _ = forest_layer(640, 51, 7, 40, 3, 3, 2)
-    mid, pm = forest_layer(320, 52, 3, 48, 5, 3, 4)
-    near, pn = forest_layer(640, 73, 3, 62, 9, 3, 2)
+    # Dec 3 (Pat): the trees thinner. Same branching (so the sparks' paths hold), drawn at under half the width with
+    # a one-pixel outline, and the far canopy's tip knots gone so the twigs read as fibre, not as clumps.
+    far, _ = forest_layer(640, 51, 7, 40, 3, 3, 2, ws=0.4, edge=1, node=0)
+    mid, pm = forest_layer(320, 52, 3, 48, 5, 3, 4, ws=0.4, edge=1, node=1)
+    near, pn = forest_layer(640, 73, 3, 62, 9, 3, 2, ws=0.4, edge=1, node=1)
     # the retina, as in the mockup
     rng = np.random.default_rng(74)
     ret = Image.new('L', (W, H), 0); dr = ImageDraw.Draw(ret); paths = []; tips = []; segsall = []
@@ -45,9 +47,9 @@ def build():
         x0 = CX + math.cos(a) * 132; y0 = CY + math.sin(a) * 132
         segs = []; ps = branch(segs, x0, y0, a, 108 * rng.uniform(0.85, 1.15), 4, 3, rng, [(x0, y0)], 0.32)
         segsall += segs; paths += ps
-    for pts, w, d in segsall: dr.line(pts, fill=3, width=max(1, int(round(w)) + 2))
+    for pts, w, d in segsall: dr.line(pts, fill=3, width=max(1, int(round(w * 0.45)) + 1))
     for pts, w, d in segsall:
-        dr.line(pts, fill=5, width=max(1, int(round(w * 0.45))))
+        dr.line(pts, fill=5, width=max(1, int(round(w * 0.2))))
         if d <= 1: tips.append(pts[-1])
     for (x, y) in tips: dr.ellipse([x - 1.5, y - 1.5, x + 1.5, y + 1.5], fill=7)
     ret = np.array(ret).astype(np.int16)

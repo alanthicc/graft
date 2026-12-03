@@ -58,7 +58,14 @@ SHOULDER = ([(4, -10), (9.5, -18), (12, -16), (14.5, -4), (13, 3), (4, 0)],) * 2
 DIAMOND = ([(0, -9), (4, -6), (9.5, 2), (6, 9), (2, 17), (0, 17)],) * 2
 POD = ([(2, 22), (9.5, 22), (9.5, 32), (5.75, 36), (2, 32)],) * 2
 INNER = (blade6((6.5, 21.5), (16, 6), 10, 10, 1), blade6((6.5, 21.5), (15, 5), 10, 9.5, 1))
-OUTER = (blade6((15.5, 5), (31.5, -14), 9.5, 9, 2.5), blade6((15.5, 5), (19.5, 0), 9.5, 9, 2.5))
+def raked(p0, p1, w0, w1, R, E):
+    """Dec 3 (Pat: "something like the Raked wingtip"): the same six corners as blade6, but the leading edge stops R
+    short of the end and the tip is cut back on a long diagonal to a sharp point E past the end on the trailing edge,
+    like an airliner's raked wingtip, so the arm ends in a swept point instead of a blunt round end"""
+    dx, dy = p1[0] - p0[0], p1[1] - p0[1]; L = math.hypot(dx, dy); u = (dx / L, dy / L); n = (-u[1], u[0])
+    P = lambda s, t: (p0[0] + u[0] * s + n[0] * t, p0[1] + u[1] * s + n[1] * t)
+    return [P(0, -w0 / 2), P(L * 0.5, -(w0 + w1) / 4 - 0.5), P(L - R, -w1 / 2), P(L + E, w1 / 2 - 0.6), P(L + E - 2.2, w1 / 2), P(0, w0 / 2)]
+OUTER = (raked((15.5, 5), (31.5, -14), 9.5, 9, 10, 4.5), raked((15.5, 5), (19.5, 0), 9.5, 9, 3.5, 1))
 CORE, CORE_R = (0, 3), 5.2   # the jet's red core: every plate is cut open round it
 
 def rails(poly):

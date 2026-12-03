@@ -138,7 +138,8 @@ def branch(segs, x, y, ang, L, w, depth, rng, path, spread=0.55):
         out += branch(segs, x2, y2, ang + rng.normal(0, spread), L * rng.uniform(0.6, 0.8), w * 0.68, depth - 1, rng, path, spread)
     return out
 
-def forest_layer(P, seed, count, size, w0, depth, tone, from_top=False):
+def forest_layer(P, seed, count, size, w0, depth, tone, from_top=False, ws=1.0, edge=2, node=1.5):
+    # ws scales only the drawn width (the branching, and so the spark paths, stay the same); edge is the dark outline
     rng = np.random.default_rng(seed)
     im = Image.new('L', (W, P * 3), 0); dr = ImageDraw.Draw(im); paths = []; nodes = []
     for side in (-1, 1):
@@ -147,12 +148,13 @@ def forest_layer(P, seed, count, size, w0, depth, tone, from_top=False):
             ang = (0 if side < 0 else math.pi) + rng.normal(0, 0.4) - side * 0.2
             segs = []; ps = branch(segs, x, y, ang, size * rng.uniform(0.7, 1.2), w0, depth, rng, [(x, y)])
             for pts, w, d in segs:
-                dr.line(pts, fill=tone, width=max(1, int(round(w)) + 2))
+                dr.line(pts, fill=tone, width=max(1, int(round(w * ws)) + edge))
             for pts, w, d in segs:
-                dr.line(pts, fill=tone + 2, width=max(1, int(round(w * 0.45))))
+                dr.line(pts, fill=tone + 2, width=max(1, int(round(w * ws * 0.45))))
                 if d <= 1: nodes.append(pts[-1])
             paths += ps
-    for (x, y) in nodes: dr.ellipse([x - 1.5, y - 1.5, x + 1.5, y + 1.5], fill=min(NP, tone + 4))
+    if node > 0:
+        for (x, y) in nodes: dr.ellipse([x - node, y - node, x + node, y + node], fill=min(NP, tone + 4))
     a = np.array(im).astype(np.int16)
     t = a[P:2 * P].copy(); t = np.where(t > 0, t, a[2 * P:]); t = np.where(t > 0, t, a[:P])
     paths = [[(x, y - P) for (x, y) in p] for p in paths]
