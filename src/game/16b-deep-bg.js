@@ -526,8 +526,32 @@ const NE_PAL = ['#05030c', '#0a0616', '#110a24', '#1a0f34', '#26164a', '#362064'
 const NE_CX = W / 2, NE_CY = 250, NE_LOOP = 6;
 function nePt(p, q) { const n = p.length / 2 - 1, k = q * n, i = Math.floor(k), f = k - i; if (i >= n) return null; return [p[2 * i] + (p[2 * i + 2] - p[2 * i]) * f, p[2 * i + 1] + (p[2 * i + 3] - p[2 * i + 1]) * f]; }
 function neSpark(x, y, tail) { ctx.fillStyle = NE_PAL[11 - tail * 2]; pxDisc(x, y, Math.max(0.6, 2 - tail * 0.4)); }
+// Dec 2 (Pat): the mind's eye repainted from his Gemini pictures, its iris following the ship. NE_ALONE shows it
+// alone over the stars, as Pat asked, so he can judge it; the nerve trees come back once he's happy with it.
+// Sprites from tools/art/fx/gemini_eye.py; EYE_EW / EYE_EH are the opening's lid curve in game units.
+const NE_ALONE = true, EYE_EW = 85, EYE_EH = 25.4;
+let eyeIx = 0, eyeIy = 0, eyeT = -1;
+function drawMindEye(cx, cy) {
+  // it blinks on the old rhythm, the whole eye squeezing shut for a moment
+  const bu = (t % 7.3) / 7.3, open = 1 - Math.exp(-Math.pow((bu - 0.78) / 0.025, 2)) * 0.95;
+  // the iris eases toward the ship, a beat behind it
+  const p = player, dt = eyeT < 0 ? 0 : clamp(t - eyeT, 0, 0.1); eyeT = t;
+  const live = p && p.alive, tx = live ? clamp((p.x - cx) / (W / 2), -1, 1) * EYE_EW * 0.55 : 0, ty = live ? clamp((p.y - cy) / 320, -1, 1) * EYE_EH * 0.35 : 0;
+  const k = 1 - Math.exp(-dt * 3); eyeIx += (tx - eyeIx) * k; eyeIy += (ty - eyeIy) * k;
+  ctx.save(); ctx.translate(cx, cy); ctx.scale(1, open); ctx.translate(-cx, -cy);
+  spr('ne_eyeball', cx, cy, 1);
+  ctx.save(); ctx.beginPath();
+  for (let x = -EYE_EW; x <= EYE_EW; x += 2) ctx.lineTo(cx + x, cy - EYE_EH * (1 - (x / EYE_EW) ** 2));
+  for (let x = EYE_EW; x >= -EYE_EW; x -= 2) ctx.lineTo(cx + x, cy + EYE_EH * (1 - (x / EYE_EW) ** 2));
+  ctx.clip();
+  spr('ne_iris', cx + eyeIx, cy + eyeIy, 1, t * 0.12 + 0.001);
+  ctx.restore();
+  spr('ne_eyelid', cx, cy, 1);
+  ctx.restore();
+}
 function drawNerveEye() {
   const snap = (v) => Math.round(v * PXS) / PXS, u = (t % NE_LOOP) / NE_LOOP, cx = NE_CX, cy = NE_CY;
+  if (NE_ALONE && artOk('ne_eyelid')) { skyTile('ne_back', 0.02); drawMindEye(cx, cy); return; }
   skyTile('ne_back', 0.02);
   skyTile('ne_far', 0.05);
   ctx.drawImage(SPR.ne_ret.im, 0, 0, W, H);
@@ -600,7 +624,7 @@ function drawRootBg() {
   if (PIX && artOk('ne_back') && artOk('ne_ret')) {
     drawNerveEye();
     if (skyMood > 0.02) { ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = 'rgba(40,10,80,' + (0.3 * skyMood).toFixed(3) + ')'; ctx.fillRect(-20, -20, W + 40, H + 40); ctx.globalCompositeOperation = 'source-over'; }
-    speedLines(a => 'rgba(200,180,255,' + a.toFixed(3) + ')');
+    if (!NE_ALONE) speedLines(a => 'rgba(200,180,255,' + a.toFixed(3) + ')');
     return;
   }
   ctx.fillStyle = '#05030e'; ctx.fillRect(-20, -20, W + 40, H + 40);
