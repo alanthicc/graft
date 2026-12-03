@@ -9,6 +9,7 @@ window.addEventListener('keydown', (e) => {
   if (state === 'options') { ensureAudio(); optKey(e); return; }
   if (state === 'names') { ensureAudio(); namesKey(e); return; }
   if (state === 'gallery') { galleryKey(e); return; }
+  if (state === 'hangar') { hangarKey(e); return; }
   if (state === 'scores') {
     e.preventDefault(); if (e.repeat) return;
     const a = KEYMAP[e.code];

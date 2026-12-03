@@ -291,6 +291,7 @@ function render() {
   }
   drawBackground(); if (state === 'play' || state === 'paused') drawReadDim();
   if (!menuBg()) {
+    if (state === 'hangar') hangarZoom(true);
     drawCreep(); drawWrecks(); drawSacGore();
     for (const e of enemies) if (e.ground) drawEnemy(e);
     for (const e of enemies) if (!e.ground && !e.onTop) drawEnemy(e);
@@ -306,6 +307,7 @@ function render() {
     drawOvergrowthFx();
     drawEBullets(); drawReactFx();
     drawCore(); drawSlowMo();
+    if (state === 'hangar') hangarZoom(false);
   } else drawParts();
   drawDanger();
   const fa = flash * flashK();
@@ -316,6 +318,7 @@ function render() {
   else if (state === 'names') drawNames();
   else if (state === 'scores') drawScores();
   else if (state === 'gallery') drawGallery();
+  else if (state === 'hangar') drawHangar();
   else {
     drawCine(); drawHUD(); drawLesson(); drawBanner(); drawTalk(); drawAttract();
     if (state === 'options') drawOptions();

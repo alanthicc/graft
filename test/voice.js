@@ -44,6 +44,7 @@ const flush = () => new Promise(r => setImmediate(r));
   const keys = Object.keys(VS); let ok = true; const chk = (name, c) => { console.log(name, c ? 'OK' : 'FAIL'); if (!c) ok = false; };
   console.log('clips', keys.length, keys.join(' '));
   key('KeyA', true); key('KeyA', false); await run(1);
+  key('Enter', true); key('Enter', false); await run(0.5);
   key('Enter', true); key('Enter', false); for (let i = 0; i < 40; i++) g.player.inv = 99;
   await run(5);
   if (VS.vo_stage1) chk('stage 1 intro plays the recorded clip, not the browser voice', played.some(p => p.k === 'vo_stage1' && !p.stop) && !spoken.some(s => /Stage one/.test(s)));

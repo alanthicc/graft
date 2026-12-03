@@ -536,7 +536,7 @@ function musicTick() {
   // Dec 3 (Pat): a song marked underTalk in loops.json (stage 1 b, short intro) plays from its first beat under the talk
   const underTalk = typeof SONG_FILES !== 'undefined' && SONG_FILES[SONG_SLOTS[ss]] && SONG_FILES[SONG_SLOTS[ss]].underTalk;
   const opening = state === 'play' && talk && stageT < 0.5 && !bossRef && !underTalk;
-  const want = opening ? null : state === 'play' ? (fight || (SONGS[ss] ? ss : 'vault')) : state === 'ending' || state === 'credits' ? 'ending' : menuBg() || state === 'gallery' ? 'title' : null;
+  const want = opening ? null : state === 'play' ? (fight || (SONGS[ss] ? ss : 'vault')) : state === 'ending' || state === 'credits' ? 'ending' : menuBg() || state === 'gallery' || state === 'hangar' ? 'title' : null;
   recFollow();
   // Dec 3 (Pat): on the continue screen the song keeps its place too, so taking a continue carries straight on
   const contWait = state === 'over' && typeof contLeft !== 'undefined' && contLeft > 0;

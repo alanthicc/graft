@@ -18,6 +18,9 @@ const g = sandbox.__graft;
 const key = (code, down) => (listeners[down ? 'keydown' : 'keyup'] || []).forEach(f => f({ code, preventDefault: noop, repeat: false }));
 g.render();
 key('Enter', true); key('Enter', false);
+console.log('state after Enter:', g.state);   // the hangar: pick a ship, Enter again to fly
+for (let i = 0; i < 12; i++) g.update(1 / 60);
+key('Enter', true); key('Enter', false);
 console.log('state after Enter:', g.state);
 const seen = {}; let maxG = 0, releases = 0, holdT = 0, maxEB = 0, maxChain = 0;
 let t0 = Date.now();

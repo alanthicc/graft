@@ -40,6 +40,7 @@ function trial(files, bad, drop) {
     key('KeyA', true); key('KeyA', false);
     if (drop) (L.drop || []).forEach(f => f({ preventDefault: noop, dataTransfer: { files: drop.map(n => ({ name: n, arrayBuffer: () => Promise.resolve({ name: 'drop/' + n }) })) } }));
     const title = await run(6);
+    key('Enter', true); key('Enter', false); await run(0.5);
     key('Enter', true); key('Enter', false); for (let i = 0; i < 40; i++) g.player.inv = 99;
     const stage = await run(20);
     return { title, stage, loops, errors, state: g.state };

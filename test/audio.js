@@ -32,6 +32,7 @@ const g = sb.__graft, key = (c, d) => (L[d ? 'keydown' : 'keyup'] || []).forEach
 key('KeyA', true); key('KeyA', false); // starts audio on title
 function run(sec, tag) { const n0 = nodes; for (let i = 0; i < sec * 40; i++) { now += 0.025; intervalFn && intervalFn(); if (i % 2 === 0) g.update(1 / 80); } console.log(tag, 'nodes/sec', Math.round((nodes - n0) / sec), 'errors', errors.length, errors.slice(0, 3)); }
 run(10, 'title');
+key('Enter', true); key('Enter', false); run(1, 'hangar');
 key('Enter', true); key('Enter', false);
 for (let i = 0; i < 40; i++) g.player.inv = 99;
 run(60, 'stage');

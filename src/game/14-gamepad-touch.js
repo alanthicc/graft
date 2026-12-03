@@ -59,6 +59,11 @@ function pollPad() {
   if (any && attractWake()) { padPrev = now; padPrevAx = ax; padPrevAy = ay; return; }
   if (state === 'over' && contLeft > 0 && padDown('release', now, padPrev)) { hurryContinue(); padPrev = now; return; }
   if (state === 'options') { optPad(now, padPrev, ax, ay); padPrev = now; padPrevAx = ax; padPrevAy = ay; return; }
+  if (state === 'hangar') {
+    if (ax < -0.6 && padPrevAx >= -0.6) hangarShip(-1); else if (ax > 0.6 && padPrevAx <= 0.6) hangarShip(1);
+    else if (down(1) || padDown('pause', now, padPrev)) hangarBack(); else if (down(0) || down(9)) hangarGo();
+    padPrev = now; padPrevAx = ax; padPrevAy = ay; return;
+  }
   if (state === 'gallery') {
     if (ax < -0.6 && padPrevAx >= -0.6) galMove(-1); else if (ax > 0.6 && padPrevAx <= 0.6) galMove(1);
     if (down(1) || down(0) || padDown('pause', now, padPrev)) closeGallery();
@@ -102,6 +107,7 @@ window.addEventListener('pointerdown', (e) => {
   if (state === 'names') { namesTap(gx, gy); return; }
   if (state === 'scores') { if (gy > 150 && gy < 200 && (gx < 110 || gx > W - 110)) scoresShip(gx < W / 2 ? -1 : 1); else if (stateT > 0.3) closeScores(); return; }
   if (state === 'gallery') { galleryTap(gx); return; }
+  if (state === 'hangar') { hangarTap(gx, gy); return; }
   if (talk && state === 'play') { talkNext(); return; }
   if (state === 'title') {
     if (gy > 470 && gy < 512) { toggleMode(1); return; }

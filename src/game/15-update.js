@@ -7,6 +7,7 @@ function update(dt) {
   attractTick(dt); continueTick(dt);
   if (state === 'ending' || state === 'credits') { updateTalk(dt); updateEnding(dt); updateParts(dt); flash = Math.max(0, flash - dt); shake = Math.max(0, shake - dt * 1.5); return; }
   if (state === 'gallery') { galleryTick(dt); return; }
+  if (state === 'hangar') { hangarTick(dt); return; }
   if (talk) { updateTalk(dt); return; }
   for (let i = waves.length - 1; i >= 0; i--) if ((waves[i].t += dt) >= waves[i].life) waves.splice(i, 1);
   // speed: fast cruise, eases off for bosses, surges when the stage is cleared
@@ -147,7 +148,7 @@ function haloGuns(p, tier) {
   if (tier >= 3 && p.vol % 2 === 1) lockShot(p, p.x, p.y - 22, 0, 1.6 * k, tg);
 }
 function updateLock(dt) {
-  if (SHIP !== 2 || !focusing || !player.alive || state !== 'play' || fireTier() < 1) { lockOn = null; lockT = 0; return; }
+  if (SHIP !== 2 || !focusing || !player.alive || (state !== 'play' && state !== 'hangar') || fireTier() < 1) { lockOn = null; lockT = 0; return; }
   if (!lockOn || lockScore(lockOn, player.x, player.y) < 0) { lockOn = lockTarget(player.x, player.y); lockT = 0; }
   lockT += dt;
 }
