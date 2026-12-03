@@ -26,12 +26,9 @@ def carrier():
         s.p([(c + fx * 0.62, Y(fy - 4)), (c + fx * 0.9, Y(fy - 3)), (c + fx * 0.9, Y(fy + 3)), (c + fx * 0.62, Y(fy + 4))], 'steel', 4)
         s.p(ell(c + fx, Y(fy), 19, 19, 32), 'gun', 2)
         s.p(ell(c + fx, Y(fy), 16, 16, 32), 'gun', 1, rim=False)
-        for b in range(6):
-            a = b * math.pi / 3 + 0.3
-            s.p([(c + fx + math.cos(a) * 4, Y(fy) + math.sin(a) * 4), (c + fx + math.cos(a + 0.2) * 15, Y(fy) + math.sin(a + 0.2) * 15),
-                 (c + fx + math.cos(a + 0.55) * 14, Y(fy) + math.sin(a + 0.55) * 14), (c + fx + math.cos(a + 0.5) * 4, Y(fy) + math.sin(a + 0.5) * 4)], 'steel', 4)
-        s.p(ell(c + fx, Y(fy), 5, 5, 16), 'steel', 6)
-        s.p(ell(c + fx, Y(fy), 2, 2, 10), 'gun', 1, rim=False)
+        # the blades and hub are st_rotor_<n>, drawn spinning by the game over this empty well
+        for k in range(10):
+            a = k * math.pi / 5; s.dot(c + fx + math.cos(a) * 10, Y(fy) + math.sin(a) * 10, G[1])
         for k in range(16):
             a = k * math.pi / 8; s.dot(c + fx + math.cos(a) * 17.5, Y(fy) + math.sin(a) * 17.5, C[3], C[2])
     # lower hull: a long armoured hull tapering to a ram bow
@@ -157,6 +154,19 @@ def blob(r, seed, ramp, fire=False, n=5):
     out[edge, :3] = rmp[0] if not fire else rmp[1]
     return Image.fromarray(out, 'RGBA')
 
+ROT_N = 12   # rotor frames across one blade gap (60 degrees); the game cycles them
+def rotor(f):
+    s = K(36, 36, 2); c = 18
+    a0 = 0.3 + f * (math.pi / 3) / ROT_N
+    for b in range(6):
+        a = a0 + b * math.pi / 3
+        P = lambda r, d: (c + math.cos(a + d) * r, c + math.sin(a + d) * r)
+        s.p([P(4, 0), P(15, 0.2), P(14, 0.55), P(4, 0.5)], 'steel', 4)
+        s.p([P(5, 0.05), P(13.5, 0.22), P(13, 0.36), P(5, 0.25)], 'steel', 5, rim=False)
+    s.p(ell(c, c, 5, 5, 16), 'steel', 6)
+    s.p(ell(c, c, 2, 2, 10), 'gun', 1, rim=False)
+    return s
+
 def put(name, im):
     im.save(os.path.join(OUT, name + '.png'))
     MAN[name] = {'w': im.size[0] / 2, 'h': im.size[1] / 2, 'px': 0, 'py': 0}
@@ -169,6 +179,7 @@ def main():
     sh = np.zeros_like(a); sh[a[..., 3] > 0] = [4, 8, 16, 255]
     Image.fromarray(sh).save(os.path.join(OUT, 'st_carrier_shadow.png')); MAN['st_carrier_shadow'] = dict(d)
     export('st_wing', wingman(), 15, 18, pad=3, blur=1.6)
+    for f in range(ROT_N): export('st_rotor_%d' % f, rotor(f), 18, 18, pad=2, glow=False)
     # smoke puffs from a wisp to a big billow, and flames to match; the game picks the size nearest what it needs
     for size, r, n in (('s', 5, 3), ('m', 9, 5), ('l', 14, 6), ('x', 24, 7), ('y', 40, 8), ('z', 64, 9)):
         for v in range(3):

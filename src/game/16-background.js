@@ -471,6 +471,8 @@ const HULL = [[0, -264], [22, -252], [46, -204], [60, -124], [66, -24], [66, 200
 function hullPath(k, ox, oy) { ctx.beginPath(); HULL.forEach((p, i) => i ? ctx.lineTo(p[0] * k + ox, p[1] * k + oy) : ctx.moveTo(p[0] * k + ox, p[1] * k + oy)); ctx.closePath(); }
 // pixel mode: the futuristic carrier from tools/art/carrier.py, with its lights pulsing, the rail lights
 // chasing toward the bow while the catapult charges, blinking deck lights and a pixel fire aft
+// the lift fans' centres on st_carrier (Dec 3, Gemini's carrier), in game units from the anchor
+const CARRIER_FANS = [[-89.7, -93.2], [89.7, -93.2], [-89.7, 195.4], [89.7, 195.4]];
 function drawCarrierPix(cx, cy, s, a, L) {
   const pre = L < LAUNCH_FIRE, NEW = artOk('st_carrier'), K = NEW ? 'st_carrier' : 'carrier';
   ctx.save(); ctx.globalAlpha = a * 0.34; spr(K + '_shadow', cx + 26 * s, cy + 34 * s, s); ctx.globalAlpha = a;
@@ -478,6 +480,13 @@ function drawCarrierPix(cx, cy, s, a, L) {
   sprGlow(K + '_glow', cx, cy, s, 0, a * (0.75 + 0.25 * Math.sin(t * 3) + (pre ? 0.7 * L / LAUNCH_FIRE : 0)));
   ctx.translate(cx, cy); ctx.scale(s, s);
   const q = (v) => Math.round(v * PXS) / PXS;
+  // the lift fans spin, left pair one way and right pair the other (mirrored blades)
+  if (NEW && artOk('st_rotor_0')) {
+    const f = Math.floor(t * 46) % 12;
+    for (const [fx, fy] of CARRIER_FANS) {
+      ctx.save(); ctx.translate(fx, fy); if (fx < 0) ctx.scale(-1, 1); spr('st_rotor_' + f, 0, 0, 1); ctx.restore();
+    }
+  }
   ctx.globalCompositeOperation = 'lighter';
   // the rail's emitters light up in sequence toward the bow, faster as the catapult charges
   const chase = pre ? (L * (4 + 8 * L)) % 1 : 0, lk = pre ? 0.3 + 0.7 * (L / LAUNCH_FIRE) : 0.15;
@@ -502,17 +511,17 @@ function drawCarrierPix(cx, cy, s, a, L) {
     // deck edge lights, blinking in a run, and the island's red beacon
     for (let y = -104; y < 296; y += 24) {
       ctx.fillStyle = ((Math.floor(t * 5) + y / 24) & 1) ? '#ffb347' : 'rgba(255,179,71,0.25)';
-      ctx.fillRect(-61, y, 2, 2); ctx.fillRect(59, y, 2, 2);
+      ctx.fillRect(-61, y, 2, 2); if (y < -56 || y > 92) ctx.fillRect(59, y, 2, 2);   // none under the island
     }
-    ctx.fillStyle = Math.sin(t * 6) > 0 ? '#ff4a5a' : 'rgba(255,74,90,0.2)'; ctx.fillRect(52, -48, 2, 2);
+    ctx.fillStyle = Math.sin(t * 6) > 0 ? '#ff4a5a' : 'rgba(255,74,90,0.2)'; ctx.fillRect(59, -45, 2, 2);
     // the lift fans' rims pulse cyan as they hold it up
-    for (const [fx, fy] of [[-88, -96], [88, -96], [-88, 186], [88, 186]]) {
+    for (const [fx, fy] of CARRIER_FANS) {
       const ph = t * 4 + fx * 0.03 + fy * 0.01;
-      for (let k = 0; k < 8; k++) { const an = k * Math.PI / 4 + t * 2.2 * Math.sign(fx); ctx.fillStyle = 'rgba(120,220,255,' + (0.35 + 0.3 * Math.sin(ph + k)).toFixed(2) + ')'; ctx.fillRect(q(fx + Math.cos(an) * 17.5) - 1, q(fy + Math.sin(an) * 17.5) - 1, 2, 2); }
+      for (let k = 0; k < 8; k++) { const an = k * Math.PI / 4 + t * 2.2 * Math.sign(fx); ctx.fillStyle = 'rgba(120,220,255,' + (0.35 + 0.3 * Math.sin(ph + k)).toFixed(2) + ')'; ctx.fillRect(q(fx + Math.cos(an) * 18) - 1, q(fy + Math.sin(an) * 18) - 1, 2, 2); }
     }
     ctx.globalCompositeOperation = 'source-over';
     // a fire burning in the scorch aft, its smoke torn back by the wind
-    const fx = -34, fy = 222;
+    const fx = -40, fy = 222;
     for (let i = 0; i < 8; i++) {
       const k = (t * 1.3 + i / 8) % 1;
       ctx.globalAlpha = a * 0.7 * (1 - k); bgPuff(fx + Math.sin(i * 3 + t) * 3 + k * 12, fy + 4 + k * 100, 2.5 + k * 9, i);
@@ -530,7 +539,7 @@ function drawCarrierPix(cx, cy, s, a, L) {
   }
   ctx.fillStyle = Math.sin(t * 6) > 0 ? '#ff4a5a' : 'rgba(255,74,90,0.2)'; ctx.fillRect(55, 12, 2, 2);
   // a fire burning in the scorch aft
-  const fx = -34, fy = 222;
+  const fx = -40, fy = 222;
   for (let i = 0; i < 7; i++) {
     const h = 2 + Math.random() * 6, w = 2 + Math.random() * 2, x = fx - 5 + i * 1.5 + Math.random() - 0.5;
     ctx.fillStyle = '#ff6a2a'; ctx.fillRect(q(x), q(fy - h * 0.2), w, q(h));
