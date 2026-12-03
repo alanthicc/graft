@@ -182,7 +182,7 @@ void main() { vec4 a = texture(s, uv); o = vec4(mix(texture(k, uv).rgb, a.rgb, a
     if (!progs || dead) return;
     [A, B].forEach(pair => pair && pair.forEach(freeTarget));
     const aw = Math.max(1, sw >> 2), ah = Math.max(1, sh >> 2), bw = Math.max(1, sw >> 3), bh = Math.max(1, sh >> 3);
-    A = [target(aw, ah), target(aw, ah)]; B = [target(bw, bh), target(bw, bh)];
+    A = [target(aw, ah), target(aw, ah)]; B = [target(bw, bh), target(bw, bh)]; bClear = false;
     freeTarget(K); freeTarget(S); K = S = null;
     if (progs.sky && !PIX) { K = target(Math.max(1, sw >> 1), Math.max(1, sh >> 1)); S = target(sw, sh); }
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
@@ -200,7 +200,7 @@ void main() { vec4 a = texture(s, uv); o = vec4(mix(texture(k, uv).rgb, a.rgb, a
     pass(progs.blur, tmp, src.t, p => gl.uniform2f(U(p, 'dir'), scaleK / src.w, 0));
     pass(progs.blur, dst, tmp.t, p => gl.uniform2f(U(p, 'dir'), 0, scaleK / tmp.h));
   }
-  const wvBuf = new Float32Array(32);
+  const wvBuf = new Float32Array(32); let bClear = false;
   function frame(canvas, dt) {
     if (dead || !progs) return;
     gl.bindVertexArray(vao);
@@ -221,8 +221,8 @@ void main() { vec4 a = texture(s, uv); o = vec4(mix(texture(k, uv).rgb, a.rgb, a
     // bloom: bright pass to 1/4, blur; downsample-blur to 1/8 twice for the wide halo
     pass(progs.bright, A[0], src, p => gl.uniform2f(U(p, 'px'), 1 / sw, 1 / sh));
     blur(A[0], A[0], A[1], 1);
-    blur(A[0], B[0], B[1], 1.4);
-    blur(B[0], B[0], B[1], 2.2);
+    if (PERF.lite < 2) { blur(A[0], B[0], B[1], 1.4); blur(B[0], B[0], B[1], 2.2); }
+    else if (!bClear) { gl.bindFramebuffer(gl.FRAMEBUFFER, B[0].f); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT); bClear = true; }
     // composite to the screen
     let n = 0;
     for (const w of waves) {

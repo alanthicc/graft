@@ -116,9 +116,44 @@ function rowSpans(R, inner, fn) {
   }
 }
 // a filled disc (or a ring of width w when w > 0) in the current fillStyle
+// Dec 3 (Pat: "sluggish and stutters on my phone"): a disc used to be one fillRect per pixel row, so a busy frame
+// sent tens of thousands of them. Small and mid discs are now baked once per size and colour (opaque, the colour's
+// own alpha moved onto globalAlpha) and stamped with one drawImage on the same whole pixels; the size steps are
+// finer than a pixel of the shape. Big discs (rare, and often growing every frame) still go row by row.
+const DISCS = new Map();
+// a solid colour as [key, alpha], or null for a gradient, pattern or anything unparsed
+function solidCol(fs) {
+  if (typeof fs !== 'string') return null;
+  if (fs[0] === '#') return fs.length === 7 || fs.length === 4 ? [fs, 1] : null;
+  const m = /^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*(?:,\s*([\d.]+)\s*)?\)$/.exec(fs);
+  return m ? ['rgb(' + m[1] + ',' + m[2] + ',' + m[3] + ')', m[4] === undefined ? 1 : +m[4]] : null;
+}
+function spriteCache(map, key, w, h, paint) {
+  let c = map.get(key);
+  if (c === undefined) {
+    c = null;
+    try { const cv = document.createElement('canvas'); cv.width = w; cv.height = h; const g = cv.getContext('2d'); if (g && g.fillRect) { paint(g); c = cv; } } catch (e) { c = null; }
+    if (map.size > 1500) map.clear();
+    map.set(key, c);
+  }
+  return c;
+}
 function pxDisc(x, y, r, w) {
   const [dx, dy, s] = devPt(x, y), R = Math.max(0.6, r * s), cx = Math.round(dx), cy = Math.round(dy);
-  const a0 = ctx.globalAlpha; ctx.globalAlpha = qa(a0);
+  const a0 = ctx.globalAlpha;
+  const sc = R <= 44 && solidCol(ctx.fillStyle);
+  if (sc) {
+    const Rq = R < 8 ? Math.round(R * 8) / 8 : R < 20 ? Math.round(R * 4) / 4 : Math.round(R * 2) / 2;
+    const inner = w > 0 ? Math.max(0, Rq - Math.max(1, Math.round(w * s * 4) / 4)) : 0, n = Math.ceil(Rq);
+    const c = spriteCache(DISCS, Rq + '|' + inner + '|' + sc[0], n * 2, n * 2, g => { g.fillStyle = sc[0]; rowSpans(Rq, inner, (yy, x0, len) => g.fillRect(n + x0, n + yy, len, 1)); });
+    if (c) {
+      ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = qa(a0) * sc[1];
+      ctx.drawImage(c, cx - n, cy - n);
+      ctx.restore(); ctx.globalAlpha = a0;
+      return;
+    }
+  }
+  ctx.globalAlpha = qa(a0);
   ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
   rowSpans(R, w > 0 ? Math.max(0, R - Math.max(1, w * s)) : 0, (yy, x0, len) => ctx.fillRect(cx + x0, cy + yy, len, 1));
   ctx.restore(); ctx.globalAlpha = a0;

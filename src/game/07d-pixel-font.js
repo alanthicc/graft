@@ -39,6 +39,7 @@ function pixText(s, x, y, size, color, align, bold) {
   let x0 = align === 'center' ? x - w / 2 : align === 'right' ? x - w : x;
   // land on the pixel grid (the current transform is the game's, scaled by sx and maybe shaken by whole pixels)
   x0 = Math.round(x0 * PXS) / PXS; const y0 = Math.round(y * PXS) / PXS - 7 * u;
+  if (pixTextBaked(s, x0, y0, f, u, color, bold)) return;
   for (const pass of [0, 1]) {
     ctx.fillStyle = pass ? color : 'rgba(6,8,14,0.75)';
     const ox = pass ? 0 : u, oy = pass ? 0 : u;
@@ -48,4 +49,30 @@ function pixText(s, x, y, size, color, align, bold) {
       for (const [r, c, n] of g) ctx.fillRect(gx + c * u, y0 + r * u + oy, (n + (bold ? 1 : 0)) * u, u);
     }
   }
+}
+
+// Dec 3 (phone speed): each letter used to be a handful of fillRects twice over (shadow, then colour), so the HUD
+// alone sent hundreds a frame. Now each letter is baked once per size, colour and weight (shadow and colour as two
+// stamps, in the same order as before) and drawn with drawImage on the same whole pixels. Only for the game's own
+// unrotated pixel scale and a plain colour; anything else draws as before.
+const GLYPH_C = new Map();
+function pixTextBaked(s, x0, y0, f, u, color, bold) {
+  const m = ctx.getTransform && ctx.getTransform();
+  if (!m || m.a === undefined || m.b !== 0 || m.c !== 0 || Math.abs(m.a - PXS) > 1e-9 || Math.abs(m.d - PXS) > 1e-9) return false;
+  const sc = solidCol(color); if (!sc) return false;
+  const dx0 = Math.round(m.a * x0 + m.e), dy0 = Math.round(m.d * y0 + m.f), gw = (5 + (bold ? 1 : 0)) * f, gh = 7 * f;
+  const glyph = (ch, col) => spriteCache(GLYPH_C, ch + '|' + f + '|' + (bold ? 1 : 0) + '|' + col, gw, gh, g => { g.fillStyle = col; for (const [r, c, n] of GLYPHS[ch]) g.fillRect(c * f, r * f, (n + (bold ? 1 : 0)) * f, f); });
+  for (let i = 0; i < s.length; i++) if (GLYPHS[s[i]] && !glyph(s[i], sc[0])) return false;
+  const a0 = ctx.globalAlpha;
+  ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
+  for (const pass of [0, 1]) {
+    ctx.globalAlpha = a0 * (pass ? sc[1] : 0.75);
+    for (let i = 0; i < s.length; i++) {
+      if (!GLYPHS[s[i]]) continue;
+      const c = glyph(s[i], pass ? sc[0] : 'rgb(6,8,14)'); if (!c) continue;
+      ctx.drawImage(c, dx0 + i * 6 * f + (pass ? 0 : f), dy0 + (pass ? 0 : f));
+    }
+  }
+  ctx.restore(); ctx.globalAlpha = a0;
+  return true;
 }

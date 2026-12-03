@@ -9,7 +9,26 @@ const pad = (n, l) => String(Math.floor(n)).padStart(l, '0');
 // red vein with a beating node. Everything is drawn in half-unit rows so it lands on the pixel grid.
 const UI = { bg: 'rgba(10,12,16,0.84)', edge: '#05070a', hi: '#7f8a98', lo: '#262b33', txt: '#e8edf2', sub: '#9ea8b5', soft: '#c3cad3', mute: '#5d6672',
   red: '#ff5a6e', vein: '#8f1d2f', amber: '#ffb347', seed: '#8affb8', well: '#171b22' };
+// Dec 3 (phone speed): a plate's chamfered body is many half-unit rows; on the game's plain pixel grid it is baked
+// once per size and colour and stamped with one drawImage on the same pixels.
+const UIROW_C = new Map();
 function uiRows(x, y, w, h, c, col) {
+  if (PIX) {
+    const m = ctx.getTransform && ctx.getTransform(), sc = solidCol(col);
+    if (sc && m && m.a === PXS && m.d === PXS && m.b === 0 && m.c === 0 && Number.isInteger(x * PXS) && Number.isInteger(y * PXS) && w > 0 && h > 0 && w < 400 && h < 700) {
+      const cv = spriteCache(UIROW_C, w + '|' + h + '|' + c + '|' + sc[0], Math.ceil(w * PXS), Math.ceil(h * PXS), g => {
+        g.scale(PXS, PXS); g.fillStyle = sc[0];
+        for (let yy = 0; yy < h - 0.01; yy += 0.5) { const li = Math.max(0, c - yy), ri = Math.max(0, c - (h - 0.5 - yy)); g.fillRect(li, yy, Math.max(0, w - li - ri), 0.5); }
+      });
+      if (cv) {
+        const a0 = ctx.globalAlpha;
+        ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = a0 * sc[1];
+        ctx.drawImage(cv, Math.round(m.a * x + m.e), Math.round(m.d * y + m.f));
+        ctx.restore(); ctx.globalAlpha = a0;
+        return;
+      }
+    }
+  }
   const p = 0.5; ctx.fillStyle = col;
   for (let yy = 0; yy < h - 0.01; yy += p) { const li = Math.max(0, c - yy), ri = Math.max(0, c - (h - p - yy)); ctx.fillRect(x + li, y + yy, Math.max(0, w - li - ri), p); }
 }

@@ -1,15 +1,26 @@
 // ---------- loop ----------
 let lastTime = performance.now(), acc = 0;
 const STEP = 1 / 60;
+// Watch the frame rate while a stage plays. If frames average slower than about 45 a second for 4 seconds running,
+// step to lighter effects: lite 1 draws the GPU pass at the art's own size, lite 2 also drops the wide bloom halo.
+// Hitches (a hidden tab, a long load) are ignored; a device that keeps up is never touched.
+function perfWatch(d) {
+  if (PERF.lite >= 2 || !GL || state !== 'play' || (typeof document !== 'undefined' && document.hidden) || d > 0.2) { PERF.slow = 0; return; }
+  PERF.ema += (d - PERF.ema) * 0.05;
+  PERF.slow = PERF.ema > 1 / 45 ? PERF.slow + d : 0;
+  if (PERF.slow > 4) { PERF.lite++; PERF.slow = 0; PERF.ema = 1 / 60; layout(); try { console.info('GRAFT: lighter effects', PERF.lite); } catch (e) {} }
+}
 function loop(now) {
   requestAnimationFrame(loop);
   let d = (now - lastTime) / 1000; lastTime = now;
   if (!(d > 0)) d = 0; if (d > 0.25) d = 0.25;
   acc += d;
   pollPad();
+  perfWatch(d);
   let n = 0;
-  while (acc >= STEP && n < 8) { update(slowStep(STEP)); acc -= STEP; n++; }
-  if (n >= 8) acc = 0;
+  const cap = PERF.lite ? 3 : 8;   // a slow device runs a little slow rather than piling up catch-up steps
+  while (acc >= STEP && n < cap) { update(slowStep(STEP)); acc -= STEP; n++; }
+  if (n >= cap) acc = 0;
   render();
   if (GL) GL.frame(cvs, d);
 }
