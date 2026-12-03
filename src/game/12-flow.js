@@ -15,14 +15,34 @@ function startGame() {
   streak = 0; streakT = 0; stats = { grafts: 0, releases: 0, overgrowths: 0, bestStreak: 0 }; continues = 0; contLeft = 0; attract = null;
   Object.assign(player, { x: 180, y: H + 30, alive: true, inv: 2, respawn: 0, fireCd: 0, enter: 0.9, roll: 0, spin: 0 });
   heatReset();
-  practice = startKind === 'run' ? null : { kind: startKind };
+  practice = startKind === 'run' ? null : { kind: startKind, total: 0 };
   beginStage(practice ? startStage : 1);
   state = 'play'; skyMood = 0; btnPause.textContent = 'PAUSE'; talk = null; lesson = null; ending = null;
-  if (practice && practice.kind === 'boss') { skipToGuardian(); stageEntry(); }
+  if (practice && (practice.kind === 'boss' || practice.kind === 'rush')) { skipToGuardian(); stageEntry(); }
   else if (practice && practice.kind === 'mid') { skipToMid(); stageEntry(); }
   else if (practice && practice.kind === 'late') { skipToLate(); stageEntry(); }
   else if (stageN === 1) startLaunch(); else stageEntry();
+  if (practice && practice.kind !== 'demo') practiceShell();
   markReached(stageN); storyTalk('s' + stageN); startLesson();
+}
+// Dec 3 (Pat): practice starts with the armour a run would have grown by then, not a bare ship.
+// Plates by stage start, plus a few more for a pick that starts further in; inner rings fill first.
+const PRACTICE_PLATES = [0, 12, 18, 24, 30], PRACTICE_MORE = { stage: 0, mid: 3, late: 5, boss: 6, rush: 6 };
+function practiceShell() {
+  if (graftCount() >= Math.min(33, PRACTICE_PLATES[stageN - 1] + (PRACTICE_MORE[practice.kind] || 0))) return;   // a rush keeps what it grew
+  clearShell(false);
+  let n = Math.min(33, PRACTICE_PLATES[stageN - 1] + (PRACTICE_MORE[practice.kind] || 0));
+  for (let ri = 0; ri < 3 && n > 0; ri++) {
+    const k = Math.min(n, RING_N[ri]); n -= k;   // a part-grown ring is spread evenly round the ship, not bunched on one side
+    for (let i = 0; i < k; i++) { const si = Math.floor(i * RING_N[ri] / k); rings[ri][si] = { ring: ri, slot: si, age: RIPE_TIME, fly: 0, fx: 0, fy: 0 }; }
+  }
+}
+// Dec 3 (Pat): the boss rush, opened by a full clear: the five guardians back to back, armour carried between them
+function rushNext() {
+  clearField(true); beginStage(stageN + 1);
+  heat *= 0.5; heatStep = Math.floor(heat * 4 + 1e-6);
+  Object.assign(player, { alive: true, inv: 2, respawn: 0, fireCd: 0, roll: 0, spin: 0 });
+  state = 'play'; skyMood = 0; lesson = null; skipToGuardian(); stageEntry(); practiceShell();
 }
 // the next stage follows straight on: score, ships and the grafted shell carry over, and the ship flies back in
 function nextStage() {
@@ -40,7 +60,7 @@ function gradeStage() {
   s.g = g; s.pts = [Math.min(35, Math.round(g / 8)), Math.min(30, s.chain * 3), Math.max(0, 35 - s.lost * 12)];
   const tot = s.pts[0] + s.pts[1] + s.pts[2]; s.total = tot;
   s.grade = tot >= 90 ? 'S' : tot >= 75 ? 'A' : tot >= 60 ? 'B' : tot >= 40 ? 'C' : 'D';
-  if (!attract && !(practice && (practice.kind === 'mid' || practice.kind === 'late'))) try { const k = 'graft.grade.' + MODE.key + '.' + stageN, old = store(k), order = 'DCBAS'; if (!old || order.indexOf(s.grade) > order.indexOf(old)) store(k, s.grade); } catch (e) {}
+  if (!attract && !(practice && (practice.kind === 'mid' || practice.kind === 'late' || practice.kind === 'rush'))) try { const k = 'graft.grade.' + MODE.key + '.' + stageN, old = store(k), order = 'DCBAS'; if (!old || order.indexOf(s.grade) > order.indexOf(old)) store(k, s.grade); } catch (e) {}
 }
 const BOSS_PAR = { 5: 170 };
 function stageClear() {
@@ -49,6 +69,10 @@ function stageClear() {
   // boss time bonus: 1000 for every second the guardian died under its par. Dec 2 playtest: the Root's five phases
   // take about two minutes, so its par is longer and a good kill pays about what the other guardians do
   const bt = stageStats.bossT || 0, par = BOSS_PAR[stageN] || 100; stageStats.bossBonus = bt > 0 ? Math.max(0, Math.round(par - bt)) * 1000 : 0; addScore(stageStats.bossBonus, true);
+  if (practice && practice.kind === 'rush') {
+    practice.total += bt;
+    if (stageN >= LAST_STAGE) try { const k = 'graft.rush.' + MODE.key, old = +store(k) || 0; if (!old || practice.total < old) { store(k, String(practice.total.toFixed(1))); practice.best = true; } } catch (e) {}
+  }
   state = 'clear'; stateT = 0; saveHi(); sfx.oneup(); say(stageN >= LAST_STAGE ? 'The hive is broken.' : 'Stage clear.', 5);
 }
 function saveHi() { if (!practice && score > hiscore) { hiscore = score; store(hiKey(), String(hiscore)); } }
@@ -96,7 +120,7 @@ function primaryAction() {
   else if (state === 'names') nameConfirm();
   else if (state === 'scores' && stateT > 0.4) closeScores();
   else if (state === 'clear' && stateT > RES_T0 && stateT < RESULT_READY) stateT = RESULT_READY;   // skip the count-up
-  else if (state === 'clear' && stateT > RESULT_READY) { if (practice) quitToTitle(); else if (stageN < LAST_STAGE) nextStage(); else startEnding(); }
+  else if (state === 'clear' && stateT > RESULT_READY) { if (practice) { if (practice.kind === 'rush' && stageN < LAST_STAGE) rushNext(); else quitToTitle(); } else if (stageN < LAST_STAGE) nextStage(); else startEnding(); }
 }
 
 // ---------- the victory roll ----------

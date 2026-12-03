@@ -94,11 +94,16 @@ function reachedStage() {
 function markReached(n) { if (!practice && n > reachedStage()) store('graft.reach', String(n)); }
 function stagePicks() {
   const l = [{ st: 1, kind: 'run' }], r = reachedStage();
+  if (rushOpen()) l.push({ st: 1, kind: 'rush' });
   for (let s = 1; s <= r; s++) { l.push({ st: s, kind: 'stage' }); l.push({ st: s, kind: 'mid' }); l.push({ st: s, kind: 'late' }); l.push({ st: s, kind: 'boss' }); }
   return l;
 }
+// the boss rush opens once the whole game has been cleared (the test link has it open from the start)
+function rushOpen() { if (TEST_BUILD) return true; try { return store('graft.clear') === '1'; } catch (e) { return false; } }
+function rushBest() { try { return +store('graft.rush.' + MODE.key) || 0; } catch (e) { return 0; } }
 function stagePickLabel() {
   if (startKind === 'run') return 'FULL RUN  ·  STAGE 1';
+  if (startKind === 'rush') { const b = rushBest(); return b ? 'BOSS RUSH  ·  BEST ' + fmtClock(b) : 'BOSS RUSH  ·  ALL FIVE GUARDIANS'; }
   return (startKind === 'boss' ? 'GUARDIAN ' : startKind === 'mid' ? 'SENTINEL ' : startKind === 'late' ? 'BACK HALF ' : 'PRACTICE ') + startStage + '  ·  ' + STAGE_NAMES[startStage];
 }
 // v37: sentinel practice: the stage's mid-boss alone. Once it has come and gone (killed or withdrawn), the results
@@ -133,6 +138,7 @@ function skipToGuardian(list) {
 let ending = null;
 function startEnding() {
   clearField(true); parts = [];
+  if (!practice && !attract) try { store('graft.clear', '1'); } catch (e) {}
   state = 'ending'; stateT = 0;
   ending = { t: 0, phase: 'inside', flashAt: -1, sky: 0, roll: 0, post: 0, seedY: -20, sprout: 0, done: false, talked: false };
   later(1.2, () => storyTalk('end', () => { ending.flashAt = ending.t; }, true));

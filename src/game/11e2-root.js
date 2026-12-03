@@ -152,7 +152,7 @@ function startRoot() {
         const live = e.eyes.filter(o => !o.dead);
         e.leafT -= dt;
         if (e.leafT <= 0 && live.length) {
-          e.leafT = 3.4; const g = e.leafI++ % 2;
+          e.leafT = 2.8; const g = e.leafI++ % 2;
           const pick = live.length > 2 ? live.filter(n => (n.k === 0 || n.k === 3 || n.k === 4) === (g === 0)) : live;
           for (const n of (pick.length ? pick : live)) { n.openT = 2.8; n.fT = 0.3; n.lz = 1; }
           sfx.ping();
@@ -184,10 +184,10 @@ function startRoot() {
 // the mind is broken: the seed shuts itself away and the crown above opens its eyes, four in the roots and one in
 // the knot on the stalk. They open in turns; put them all out and the stalk is cut.
 function rtCrownWake(e) {
-  e.stage = 4; e.invuln = true; e.hp = 0; e.maxhp = 0; e.childMax = 4 * 30 + 50; e.shotT = 1.5; e.t2 = 2; e.t3 = 1; e.leafT = 1.4; e.leafI = 0;
+  e.stage = 4; e.invuln = true; e.hp = 0; e.maxhp = 0; e.childMax = 4 * 24 + 40; e.shotT = 1.5; e.t2 = 2; e.t3 = 1; e.leafT = 1.4; e.leafI = 0;
   cancelBullets(); hazards = []; flash = Math.max(flash, 0.5); shake = Math.max(shake, 0.7); bigBlast(e.x, e.y, 40, 8);
   showBanner('THE CROWN', 'PUT OUT ITS EYES', '#f6f0ff', 2.4);
-  e.eyes = [0, 1, 2, 3, 4].map(k => spawn({ type: 'rt_eye', part: true, bigPart: true, parent: e, k, x: e.x, y: 100, hp: k === 4 ? 50 : 30, score: 6000, invuln: true, openT: 0, peel: 0, boxes: [[0, 0, (k === 4 ? 12 : 13) / RT_K]],
+  e.eyes = [0, 1, 2, 3, 4].map(k => spawn({ type: 'rt_eye', part: true, bigPart: true, parent: e, k, x: e.x, y: 100, hp: k === 4 ? 40 : 24, score: 6000, invuln: true, openT: 0, peel: 0, boxes: [[0, 0, (k === 4 ? 12 : 13) / RT_K]],
     update(n, dt) {
       const mm = n.parent;
       if (n.k < 4) { const [cx, cy] = rtCrown(mm); n.x = cx + RT_EYES[n.k][0]; n.y = cy + RT_EYES[n.k][1]; }

@@ -141,8 +141,8 @@ function drawTitle() {
   // the stage pick, for testing and for jumping back in
   plate(76, 516, 208, 24, { c: 4 });
   diamond(90, 528, 2.5, UI.red); diamond(270, 528, 2.5, UI.red);
-  const gr = startKind !== 'run' && store('graft.grade.' + MODE.key + '.' + startStage);
-  txt(stagePickLabel(), W / 2, 531, startKind === 'run' ? 10 : 9, startKind === 'run' ? UI.txt : startKind === 'boss' ? UI.amber : startKind === 'mid' ? '#9fd8ff' : startKind === 'late' ? '#c9a8ff' : '#ff9cc8', 'center', FD, 600);
+  const gr = startKind !== 'run' && startKind !== 'rush' && store('graft.grade.' + MODE.key + '.' + startStage);
+  txt(stagePickLabel(), W / 2, 531, startKind === 'run' ? 10 : 9, startKind === 'run' ? UI.txt : startKind === 'boss' ? UI.amber : startKind === 'mid' ? '#9fd8ff' : startKind === 'late' ? '#c9a8ff' : startKind === 'rush' ? '#ff6b7e' : '#ff9cc8', 'center', FD, 600);
   if (gr) txt(gr, 278, 531, 9, GRADE_COL[gr] || UI.soft, 'right', FD, 600);
   ctx.globalAlpha = 0.55 + 0.45 * pl; txt(prompt2('TO LAUNCH'), W / 2, 560, 13, UI.amber, 'center', FD, 600); ctx.globalAlpha = 1;
   const top = topList()[0];
@@ -194,7 +194,8 @@ function drawClear() {
   const last = stageN >= LAST_STAGE;
   card(140, 352);
   steelText(last ? 'HIVE BROKEN' : 'SKY HELD', W / 2, 178, last ? 24 : 28, '#ffe2a8', '#c8781e');
-  txt('STAGE ' + stageN + '  ·  ' + STAGE_NAMES[stageN] + '  ·  CLEAR', W / 2, 198, 9, UI.sub, 'center', FM, 500);
+  const rush = practice && practice.kind === 'rush';
+  txt(rush ? 'BOSS RUSH  ·  ' + stageN + ' OF ' + LAST_STAGE + '  ·  TOTAL ' + fmtClock(practice.total) + (practice.best ? '  ·  NEW BEST' : '') : 'STAGE ' + stageN + '  ·  ' + STAGE_NAMES[stageN] + '  ·  CLEAR', W / 2, 198, 9, UI.sub, 'center', FM, 500);
   ctx.fillStyle = UI.vein; ctx.fillRect(54, 208, W - 108, 0.5);
   const rows = resultRows(), shown = clamp(Math.floor((stateT - RES_T0) / RES_DT) + 1, 0, RES_ROWS);
   for (let i = 0; i < shown; i++) {

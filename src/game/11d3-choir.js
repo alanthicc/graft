@@ -23,7 +23,7 @@ function startChoir() {
   holdTimeline = true;
   showBanner('WARNING', 'SOMETHING IS SINGING', '#ff9cc8', 2.4); sfx.alarm();
   later(2.2, () => {
-    const m = bossRef = spawn({ type: 'choir', name: 'THE CHOIR', x: 180, y: -120, hp: 0, maxhp: 0, armor: true, boss: true, big: true, invuln: true, score: 15000, phase: 'enter', life: 0, shotT: 1, t2: 2, childMax: CH_ROWS.length * 8, scream: false, conduct: 0, hymnT: 0,
+    const m = bossRef = spawn({ type: 'choir', name: 'THE CHOIR', x: 180, y: -120, hp: 0, maxhp: 0, armor: true, boss: true, big: true, invuln: true, score: 15000, phase: 'enter', life: 0, shotT: 1, t2: 2, childMax: CH_ROWS.length * 6, scream: false, conduct: 0, hymnT: 0,
       boxes: [[0, CH_CANTOR / CH_K, 16 / CH_K]],
       update(e, dt) {
         e.t += dt; e.conduct = Math.max(0, e.conduct - dt * 1.6);
@@ -31,12 +31,12 @@ function startChoir() {
           e.y += (CH_REST - e.y) * Math.min(1, dt * 1.2);
           if (e.y > CH_REST - 8) {
             e.phase = 'fight';
-            CH_ROWS.forEach((d, i) => spawn({ type: 'chsinger', part: true, bigPart: true, parent: e, i, x: e.x + d.x, y: e.y + d.y, hp: 8, score: 600, boxes: [[0, 0, 8 / CH_K]], sing: 0,
+            CH_ROWS.forEach((d, i) => spawn({ type: 'chsinger', part: true, bigPart: true, parent: e, i, x: e.x + d.x, y: e.y + d.y, hp: 6, score: 600, boxes: [[0, 0, 8 / CH_K]], sing: 0,
               update(h, dt) { h.t += dt; h.sing = Math.max(0, h.sing - dt * 2.2); const P = chSingerPos(h); h.x = P.x; h.y = P.y; },
               onDeath(h) {
                 explode(h.x, h.y, 0.9);
                 const mm = h.parent, left = enemies.filter(o => o.parent === mm && !o.dead && o !== h && o.type === 'chsinger');
-                if (left.length <= 3 && !mm.scream) chFalter(mm);
+                if (left.length <= 5 && !mm.scream) chFalter(mm);
                 else if (left.length % 5 === 0) showToast(left.length + ' VOICES LEFT', '#ff9cc8');
               },
               draw() {} }));
@@ -91,7 +91,7 @@ function chHymn(e) {
 }
 // down to three voices: the rest lose their nerve and the cantor sings alone, now open to your fire
 function chFalter(e) {
-  e.scream = true; e.invuln = false; e.armor = false; e.childMax = 0; e.hp = e.maxhp = 160; e.shotT = 0.6; e.t2 = 1.4; e.spin = 0;
+  e.scream = true; e.invuln = false; e.armor = false; e.childMax = 0; e.hp = e.maxhp = 120; e.shotT = 0.6; e.t2 = 1.4; e.spin = 0;
   for (const o of enemies) if (o.parent === e && !o.dead && o.type === 'chsinger') later(0.15 + o.i * 0.03, () => { if (!o.dead) { o.dead = true; explode(o.x, o.y, 0.9); } });
   cancelBullets(); flash = Math.max(flash, 0.3); shake = Math.max(shake, 0.4);
   showBanner('THE CHOIR FALTERS', 'THE CANTOR SINGS ALONE', '#ff9cc8', 2.2);

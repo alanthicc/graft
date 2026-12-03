@@ -37,7 +37,7 @@ function startBroodline() {
   holdTimeline = true;
   showBanner('WARNING', 'SOMETHING LONG IS COMING DOWN', '#ff6b7e', 2.4); sfx.alarm();
   later(2.2, () => {
-    const e0 = spawn({ type: 'brood', name: 'BROODLINE', x: 180, y: -60, hp: 0, maxhp: 0, invuln: true, armor: true, boss: true, big: true, score: 9000, phase: 'enter', stage: 1, life: 0, childMax: BL_N * 30,
+    const e0 = spawn({ type: 'brood', name: 'BROODLINE', x: 180, y: -60, hp: 0, maxhp: 0, invuln: true, armor: true, boss: true, big: true, score: 9000, phase: 'enter', stage: 1, life: 0, childMax: BL_N * 24,
       pa: 0, rate: 0.62, waveT: 2.5, snapT: 1.6, fanT: 1.2, dripT: 0.8, snap: 0, rot: 0,
       trail: [], segPos: [],
       boxes: [[0, 4 / BL_K, 22 / BL_K]],
@@ -69,7 +69,7 @@ function startBroodline() {
         if (e.stage === 1) {
           // the unlock wave: each carriage opens a beat after the one in front of it
           e.waveT -= dt;
-          if (e.waveT <= 0) { e.waveT = 7.2; for (const s of segs) s.openIn = 0.2 + s.i * 0.24; sfx.ping(); }
+          if (e.waveT <= 0) { e.waveT = 5.0; for (const s of segs) s.openIn = 0.2 + s.i * 0.24; sfx.ping(); }
           e.snapT -= dt;
           if (e.snapT <= 0) {
             e.snapT = 2.3; e.snap = 1;
@@ -120,12 +120,12 @@ function startBroodline() {
       showBanner('PHASE 2', 'THE HEAD IS OPEN', '#ff6b7e', 2);
     };
     e0.openHead = podGone;
-    for (let i = 0; i < BL_N; i++) spawn({ type: 'bl_seg', part: true, bigPart: true, parent: e0, i, x: e0.x, y: -200, hp: 30, invuln: true, score: 1500, open: 0, openIn: 0, shut: 0, globT: 0,
+    for (let i = 0; i < BL_N; i++) spawn({ type: 'bl_seg', part: true, bigPart: true, parent: e0, i, x: e0.x, y: -200, hp: 24, invuln: true, score: 1500, open: 0, openIn: 0, shut: 0, globT: 0,
       boxes: [[0, 0, 15 / BL_K]],
       update(n, dt) {
         const c = n.parent, p = c.segPos[n.i];
         if (p) { n.x = p.x; n.y = p.y; n.r = p.r; }
-        if (n.openIn > 0) { n.openIn -= dt; if (n.openIn <= 0) { n.open = 3.2; n.globT = 0.45; } }
+        if (n.openIn > 0) { n.openIn -= dt; if (n.openIn <= 0) { n.open = 3.8; n.globT = 0.45; } }
         if (n.open > 0) {
           n.open -= dt; n.invuln = false;
           n.globT -= dt;
