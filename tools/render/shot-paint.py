@@ -30,6 +30,14 @@ def paste(layer, comp):
         a[..., :3] = a[..., :3] * (1 - al + al * b[..., :3] / 255); bg = Image.fromarray(a.astype(np.uint8))
     else: bg.alpha_composite(layer)
 for op in d['ops']:
+    if op[0] == 's':
+        _, pl, lw, ss, ga, comp = op
+        r, g, b, a = col(ss); a = a * ga
+        if a <= 0 or len(pl) < 2: continue
+        L = Image.new('RGBA', (W, H), (0, 0, 0, 0)); dr = ImageDraw.Draw(L)
+        dr.line([tuple(p) for p in pl], fill=(r, g, b, int(255 * min(1, a))), width=max(1, round(lw)), joint='curve')
+        for p in (pl[0], pl[-1]): dr.ellipse((p[0] - lw / 2, p[1] - lw / 2, p[0] + lw / 2, p[1] + lw / 2), fill=(r, g, b, int(255 * min(1, a))))
+        paste(L, comp); continue
     if op[0] == 'c':
         _, cs, fs, ga, comp = op
         r, g, b, a = col(fs); a = a * ga

@@ -451,7 +451,7 @@ function drawHeartBg() {
   speedLines(a => 'rgba(255,170,190,' + a.toFixed(3) + ')');
 }
 function drawDeepBackground() {
-  if (stageN === 2) drawOrbit(); else if (stageN === 3) drawCoronaBg(); else if (stageN === 5) drawRootBg(); else drawHeartBg();
+  if (stageN === 2) drawOrbit(); else if (stageN === 3) drawCoronaBg(); else if (stageN === 5) drawRootBg(); else if (s4Ready()) drawFleshCliffs(); else drawHeartBg();
   const c = CALM[stageN]; if (c) calmBg(c[0], c[1], c[2]);
   if (stageN === 2) drawMatSac();
 }

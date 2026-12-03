@@ -6,7 +6,7 @@ function clearField(keepShell) {
   if (!keepShell) clearShell(false);
 }
 function beginStage(n) {
-  stageN = n; TIMELINE = n === 2 ? TL2 : n === 3 ? TL3 : n === 4 ? TL4 : n === 5 ? TL5 : TL1; thornsFlag = n >= 2; bgT = 0;
+  stageN = n; TIMELINE = n === 2 ? TL2 : n === 3 ? TL3 : n === 4 ? TL4 : n === 5 ? TL5 : TL1; thornsFlag = n >= 2; bgT = 0; s4Reset();
   stageStats = { score: score, grafts: stats.grafts, lost: 0, chain: 0, rel: 0, t: 0, grade: null };
 }
 function startGame() {

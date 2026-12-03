@@ -31,6 +31,7 @@ function update(dt) {
 
   for (let i = delayed.length - 1; i >= 0; i--) { delayed[i].t -= dt; if (delayed[i].t <= 0) { const fn = delayed[i].fn; delayed.splice(i, 1); fn(); } }
   if (state === 'play' || state === 'clear') bgT += dt;
+  s4Tick(dt);
   if (state === 'play') escortTick(dt);   // v36: a light stream of fodder during the mid-bosses
   if (state === 'play' && practice && practice.kind === 'mid') practiceMidTick(dt);
   if (state === 'play' && !holdTimeline) { stageT += dt; while (evIdx < TIMELINE.length && TIMELINE[evIdx][0] <= stageT) TIMELINE[evIdx++][1](); }
