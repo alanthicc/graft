@@ -6,6 +6,8 @@ const html = fs.readFileSync(process.argv[2], 'utf8'), src = html.match(/<script
 const VS = JSON.parse(src.match(/const VOICE_SRC = (\{.*?\});\n/)[1]);
 const sig = u8 => { let h = u8.length; for (let i = 0; i < u8.length; i++) h = (h * 31 + u8[i]) >>> 0; return h; };
 const byS = {}; for (const k in VS) byS[sig(Buffer.from(VS[k].split(',')[1], 'base64'))] = k;
+// recorded sound effects decode through the same context; they count as known, but aren't voice clips
+const SX = (src.match(/const SFX_SRC = (\{.*?\});\n/) || [])[1]; const sxS = new Set(); if (SX) for (const v of Object.values(JSON.parse(SX))) sxS.add(sig(Buffer.from(v.split(',')[1], 'base64')));
 const noop = () => {}; let now = 0; const played = [], spoken = [], errors = []; let ttsSpeaking = false, cancels = 0;
 const param = v => ({ value: v, setValueAtTime: noop, exponentialRampToValueAtTime: noop, linearRampToValueAtTime: noop, cancelScheduledValues: noop, setTargetAtTime: noop });
 const node = extra => Object.assign({ connect(d) { if (!d) errors.push('connect to undefined'); return d; }, start: noop, stop: noop }, extra);
@@ -24,7 +26,7 @@ class AC {
   createDelay() { return node({ delayTime: param(0) }); }
   createConvolver() { return node({ buffer: null }); }
   createDynamicsCompressor() { return node({ threshold: param(0), knee: param(0), ratio: param(1), attack: param(0), release: param(0) }); }
-  decodeAudioData(a) { const k = byS[sig(new Uint8Array(a))]; if (!k) errors.push('decoded unknown clip'); return Promise.resolve({ vo: k, duration: 1, length: 44100, sampleRate: 44100, getChannelData: () => new Float32Array(44100) }); }
+  decodeAudioData(a) { const h = sig(new Uint8Array(a)), k = byS[h]; if (!k && !sxS.has(h)) errors.push('decoded unknown clip'); return Promise.resolve({ vo: k, duration: 1, length: 44100, sampleRate: 44100, getChannelData: () => new Float32Array(44100) }); }
 }
 const ss = { get speaking() { return ttsSpeaking; }, speak(u) { spoken.push(u.text); ttsSpeaking = true; }, cancel() { cancels++; ttsSpeaking = false; }, getVoices: () => [] };
 function Utt(t) { this.text = t; }
@@ -53,8 +55,9 @@ const flush = () => new Promise(r => setImmediate(r));
   g.say('Overgrowth!', 5); await flush();
   chk('a bigger line cuts in', played.some(p => p.k === 'vo_warning' && p.stop) && played.some(p => p.k === 'vo_overgrowth' && !p.stop));
   now += 2; ttsSpeaking = false;
-  g.say('Weavers.', 3); await flush();
-  chk('a line with no clip falls back to the browser voice', spoken.includes('Weavers.'));
+  // every scripted line has a clip now (Dec 3), so use a line that has none
+  g.say('Testing one two.', 3); await flush();
+  chk('a line with no clip falls back to the browser voice', spoken.includes('Testing one two.'));
   g.say('Solar flare.', 3); await flush();
   chk('a clip line cuts the browser voice', cancels > 0 && played.some(p => p.k === 'vo_flare' && !p.stop));
   console.log('errors', errors.length);
