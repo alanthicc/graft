@@ -1,7 +1,7 @@
 // ---------- audio ----------
 let actx = null, master = null, musicGain = null, noiseBuf = null, brownBuf = null;
 // the music sits a little under the effects, and dips for a moment under big hits (duck() below)
-let MUSIC_VOL = 0.4 * musVol / 10;
+let MUSIC_VOL = 0.28 * musVol / 10;   // Dec 3 (Pat): the songs are mastered loud (about -10 LUFS), so 10 sits ~3 dB lower than it did
 const lastSfx = {};
 function gate(name, ms) { const n = performance.now(); if (n - (lastSfx[name] || 0) < ms) return false; lastSfx[name] = n; return true; }
 function ensureAudio() {
@@ -16,7 +16,9 @@ function ensureAudio() {
     glue.threshold.value = -16; glue.knee.value = 10; glue.ratio.value = 2.5; glue.attack.value = 0.02; glue.release.value = 0.25;
     // trim the rumble below the low strings so the band doesn't push the speaker into flapping
     const musHp = actx.createBiquadFilter(); musHp.type = 'highpass'; musHp.frequency.value = 38; musHp.Q.value = 0.7;
-    musicGain = actx.createGain(); musicGain.gain.value = musicOn ? MUSIC_VOL : 0; musicGain.connect(musHp); musHp.connect(glue); glue.connect(master);
+    // Dec 3 (Pat: effects quiet against the music): a gentle scoop in the music's upper mids, where the hits' punch lives
+    const musScoop = actx.createBiquadFilter(); musScoop.type = 'peaking'; musScoop.frequency.value = 2400; musScoop.Q.value = 0.8; musScoop.gain.value = -3.5;
+    musicGain = actx.createGain(); musicGain.gain.value = musicOn ? MUSIC_VOL : 0; musicGain.connect(musHp); musHp.connect(musScoop); musScoop.connect(glue); glue.connect(master);
     noiseBuf = actx.createBuffer(1, actx.sampleRate, actx.sampleRate);
     const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     // brown noise (integrated white noise): the deep rumble under explosions
