@@ -366,7 +366,7 @@ function leech(x, o) {
           if (!e.gorged && e.fed > LEECH_GORGE) { e.gorged = true; e.beamT = 0.4; popup(e.x, e.y + 16, 'GORGED', '#ff3d5a'); spark(e.x, e.y, 12, '#ff3d5a', 110); }
           const onScreen = e.y > 20 && e.y < 470;
           // the beam's sight line follows you for 0.65 s, then holds still for 0.6 s before it fires: step out of it
-          if (e.gorged && e.beamT <= 0 && onScreen && !hazards.some(z => z.src === e)) { e.beamT = 3.8; e.fireT = Math.max(e.fireT, 2.2); laser(e, { oy: 8, warn: 1.25, lock: 0.65, burn: 0.75, w: 2.4, col: '#ff3d5a' }); }
+          if (e.gorged && e.beamT <= 0 && onScreen && !hazards.some(z => z.src === e)) { e.beamT = 3.8; e.fireT = Math.max(e.fireT, 2.2); laser(e, { oy: 8, warn: e.mother && e.mother.stage === 3 ? 1.65 : 1.25, lock: 0.65, burn: 0.75, w: 2.4, col: '#ff3d5a' }); }   // Dec 3 (Pat): on the Matriarch's rage the sight line holds still longer before it fires
           if (e.fireT <= 0 && onScreen && !hazards.some(z => z.src === e)) { e.fireT = e.gorged ? 2.2 : 1.6; leechClot(e); }
         }
       }
@@ -571,7 +571,7 @@ const TL2 = [
   // v49: Pat's crafted Stage 2 patterns (Murmuration, Feeding ring, Golden spiral, Vertebrae, Gravity well)
   // v51: fewer stray leeches and lampreys; the leech gets its one big moment instead, the Feast
   // Dec 1 (Pat, one graft twist per stage): sap beams. The lone sweep first, the funnel and the wheel later
-  [23.9, () => { showBanner('SAP BEAMS', 'GOLD EDGES GRAFT TWICE AS FAST. THE CORE STILL BURNS', SAP_COL, 2.6); lancer(180, { mode: 'sap', ty: 86, life: 7.8 }); }],
+  [23.9, () => lancer(180, { mode: 'sap', ty: 86, life: 7.8 })],   // Dec 3 (Pat): no SAP BEAMS banner, LASERS is enough
   [29.2, () => murmuration(false)],   // the sap sweep fills the lull the two blooms used to
   [31, () => { lamprey(100, { n: 7 }); lamprey(260, { n: 7, amp: -95 }); }],
   [34.5, () => { feedPair(); }],   // Pat: the Broodline's crawler preview is cut for now

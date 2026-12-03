@@ -194,6 +194,7 @@ function drawParts() {
   for (const q of parts) {
     const k = q.life / q.max;
     if (q.kind === 'spark' || q.kind === 'sip') { ctx.globalAlpha = k; ctx.fillStyle = q.color; ctx.fillRect(q.x - q.size / 2, q.y - q.size / 2, q.size, q.size); }
+    else if (q.kind === 'twk') drawTwinkle(q, k, (x1, y1, x2, y2, w) => { ctx.strokeStyle = ctx.fillStyle; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); });
     else if (q.kind === 'ring') { ctx.globalAlpha = k; ctx.strokeStyle = '#c8ffd8'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(q.x, q.y, q.size * (1.2 - k), 0, TAU); ctx.stroke(); }
     else if (q.kind === 'muzzle') { ctx.globalAlpha = k; ctx.fillStyle = q.color; ctx.beginPath(); ctx.arc(q.x, q.y, q.size * (1.4 - k * 0.6), 0, TAU); ctx.fill(); }
     else if (q.kind === 'crack') { ctx.globalAlpha = k; ctx.strokeStyle = q.color; ctx.lineWidth = q.size * (0.4 + k); ctx.beginPath(); ctx.moveTo(q.x, q.y); ctx.lineTo(q.x2, q.y2); ctx.stroke(); }
@@ -205,6 +206,15 @@ function drawParts() {
 }
 
 // pixel mode: the same particles on the pixel grid, with stepped fades
+// a four-point star that opens and closes, with a white heart and short diagonal glints
+function drawTwinkle(q, k, line) {
+  const a = 1 - k, s = Math.sin(Math.min(1, a * 1.15) * Math.PI), L = 1.5 + 6.5 * s, r = q.rot + a * 0.8;
+  ctx.globalAlpha = Math.min(1, k * 2.5) * 0.9; ctx.fillStyle = q.color;
+  for (const o of [0, Math.PI / 2]) { const c = Math.cos(r + o) * L, d = Math.sin(r + o) * L; line(q.x - c, q.y - d, q.x + c, q.y + d, 1); }
+  for (const o of [Math.PI / 4, -Math.PI / 4]) { const c = Math.cos(r + o) * L * 0.4, d = Math.sin(r + o) * L * 0.4; line(q.x - c, q.y - d, q.x + c, q.y + d, 1); }
+  ctx.fillStyle = '#ffffff'; ctx.globalAlpha = Math.min(1, k * 2.5);
+  for (const o of [0, Math.PI / 2]) { const c = Math.cos(r + o) * L * 0.45, d = Math.sin(r + o) * L * 0.45; line(q.x - c, q.y - d, q.x + c, q.y + d, 1); }
+}
 function drawPartsPix() {
   for (const q of parts) if (q.kind === 'goo') { const k = q.life / q.max; q.vy += 3; ctx.fillStyle = '#78dca0'; ctx.globalAlpha = 0.7 * k; pxDisc(q.x, q.y, q.size * 0.85); }
   drawBlasts((x, y, r) => pxDisc(x, y, r), (x, y, z) => { z = Math.max(1, Math.round(z * PXS)) / PXS; ctx.fillRect(Math.round((x - z / 2) * PXS) / PXS, Math.round((y - z / 2) * PXS) / PXS, z, z); });
@@ -217,6 +227,7 @@ function drawPartsPix() {
     else if (q.kind === 'muzzle') { ctx.globalAlpha = k; ctx.fillStyle = q.color; pxDisc(q.x, q.y, q.size * (1.4 - k * 0.6)); }
     else if (q.kind === 'crack') { ctx.globalAlpha = qa(k); ctx.fillStyle = q.color; pxLine(q.x, q.y, q.x2, q.y2, q.size * (0.4 + k)); ctx.fillStyle = '#ffffff'; pxLine(q.x, q.y, q.x2, q.y2, q.size * 0.35 * k); }
     else if (q.kind === 'wave') { ctx.globalAlpha = k * 0.7; ctx.fillStyle = '#ffd79a'; pxDisc(player.x, player.y, q.size * (1.05 - k * 0.6), 1.5 + 3 * k); }
+    else if (q.kind === 'twk') drawTwinkle(q, k, (x1, y1, x2, y2, w) => pxLine(x1, y1, x2, y2, w));
   }
   ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
   for (const q of parts) if (q.kind === 'text') { ctx.globalAlpha = clamp(q.life / q.max * 2, 0, 1); txt(q.txt, q.x, q.y, 10, q.color, 'center', FM, 600); }

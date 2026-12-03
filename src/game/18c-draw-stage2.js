@@ -96,6 +96,14 @@ function drawMatriarch(e) {
   if (!artOk('st_m3_body')) { fallbackBlob(e.x, e.y, 34, '#5a1644'); return; }
   const k = ENEMY_S * BOSS_S, fl = FL;
   for (const f of MAT_SAC.fall) { FL = false; ctx.save(); ctx.globalAlpha = Math.max(0, 1 - f.t / 2.2); spr(f.key, f.x, f.y, k, f.rot + 0.0001); ctx.restore(); }
+  scaledAt(e.x, e.y, k, () => {
+    const breathe = 1 + 0.018 * Math.sin(t * 2.2);
+    ctx.save(); ctx.translate(e.x, e.y); ctx.scale(breathe, 1 / breathe); ctx.translate(-e.x, -e.y);
+    spr('st_m3_body', e.x, e.y, 1);
+    sprGlow('st_m3_body_glow', e.x, e.y, 1, 0, (e.stage === 3 ? 0.9 : 0.5) + 0.4 * Math.sin(t * (e.stage === 3 ? 9 : 4)));
+    ctx.restore();
+  });
+  // Dec 3 (Pat): the legs sit over the body's knee sockets, not under them (they read as four holes)
   for (const side of [-1, 1]) {
     const S = side > 0 ? 'R' : 'L';
     for (let i = 0; i < 3; i++) {
@@ -108,13 +116,6 @@ function drawMatriarch(e) {
     }
   }
   FL = fl;
-  scaledAt(e.x, e.y, k, () => {
-    const breathe = 1 + 0.018 * Math.sin(t * 2.2);
-    ctx.save(); ctx.translate(e.x, e.y); ctx.scale(breathe, 1 / breathe); ctx.translate(-e.x, -e.y);
-    spr('st_m3_body', e.x, e.y, 1);
-    sprGlow('st_m3_body_glow', e.x, e.y, 1, 0, (e.stage === 3 ? 0.9 : 0.5) + 0.4 * Math.sin(t * (e.stage === 3 ? 9 : 4)));
-    ctx.restore();
-  });
   // her mouth is in the Gemini body itself: it glows when it opens
   heartGlow(e.x, e.y + M3_MAW, e.maw > 0.5 ? 22 : 10, e.maw > 0.5 ? 0.35 + 0.25 * Math.sin(t * 10) : 0.12);
 }

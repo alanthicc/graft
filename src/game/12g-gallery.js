@@ -6,7 +6,7 @@ const GAL = [
   { st: 1, type: 'drone', name: 'DRONE', blurb: 'Comes in waves and fires short rods of darts.', make: () => { for (let i = 0; i < 5; i++) later(i * 0.4, () => drone(110 + i * 35, { amp: 30, vy: 90 })); } },
   { st: 1, type: 'sower', name: 'SOWER', blurb: 'Hangs high and sows streams of seeds to graze.', make: () => sower(180, {}) },
   { st: 1, type: 'needler', name: 'NEEDLER', blurb: 'Drops in as a squad and lines up its needles on you.', make: () => { for (let i = 0; i < 3; i++) needler(110 + i * 70, i * 0.2); } },
-  { st: 1, type: 'bloom', name: 'BLOOM', blurb: 'A flower of the hive. It opens and throws rings.', make: () => bloom(180) },
+  { st: 1, type: 'bloom', name: 'BLOOM', blurb: 'A flower of the hive. It opens and throws rings.', make: () => { for (let i = 0; i < 4; i++) later(i * 0.8, () => bloom(110 + i * 47)); } },
   { st: 1, type: 'halberd', name: 'HALBERD FLEET', kind: 'SENTINEL', blurb: 'A gunship fleet the hive has taken over.', boss: () => startMidboss() },
   { st: 1, type: 'warship', name: 'HOLLOW DREADNOUGHT', kind: 'GUARDIAN', blurb: 'A warship that the lattice ate.', boss: () => startBoss() },
   { st: 2, type: 'lamprey', name: 'LAMPREY', blurb: 'A head trailing ribbed segments. Its tail bursts off as it weakens.', make: () => lamprey(180, {}) },
@@ -15,7 +15,7 @@ const GAL = [
   { st: 2, type: 'leech', name: 'LEECH', blurb: 'Latches onto a ship, armours it and feeds. Kill the leech to bare its host.', make: () => leech(180, {}) },
   { st: 2, type: 'brood', name: 'BROODLINE', kind: 'SENTINEL', blurb: 'A crawler of carriages. Open them all and the head comes for you.', boss: () => startBroodline() },
   { st: 2, type: 'matriarch', name: 'HIVE MATRIARCH', kind: 'GUARDIAN', blurb: 'Mother of the swarm, waiting in orbit.', boss: () => startMatriarch() },
-  { st: 3, type: 'lancer', name: 'LANCER', blurb: 'Fires lasers: fans, scissors, wheels and traces.', make: () => lancer(180, { mode: 'fan', ty: 120 }) },
+  { st: 3, type: 'lancer', name: 'LENS', blurb: 'Fires lasers: fans, scissors, wheels and traces.', make: () => lancer(180, { mode: 'fan', ty: 120 }) },
   { st: 3, type: 'moth', name: 'MOTH', blurb: 'Glides in on its sails, hangs in the light and throws sun petals.', make: () => moth(180, { ty: 130 }) },
   { st: 3, type: 'mine', name: 'SPORE MINE', blurb: 'Drifts down turning. Shot or left too long, it bursts into a ring.', make: () => { for (let i = 0; i < 3; i++) later(i * 0.6, () => mine(100 + i * 80, {})); } },
   { st: 3, type: 'weaver', name: 'WEAVERS', blurb: 'Two craft spinning a burning thread. Kill either one to cut it.', make: () => weaverPair('spin', 180, {}) },
@@ -78,7 +78,8 @@ function galleryTick(dt) {
   for (const e of enemies) {
     e.update(e, dt); if (e.flashT > 0) e.flashT -= dt; kickDecay(e, dt);
     // a small foe stays in view: once it is in, it is held between the top and the middle of the screen
-    if (!g.boss && !e.part && !e.boss && !e.ground) {
+    // Dec 3 (Pat): blooms are left to open on their own; held in view they burst every frame and spun into a smear
+    if (!g.boss && !e.part && !e.boss && !e.ground && e.type !== 'bloom') {
       if (e.y > 150) e.galIn = true;
       if (e.galIn) e.y = clamp(e.y, 130, 300);
       e.x = clamp(e.x, 30, W - 30); e.gone = false;

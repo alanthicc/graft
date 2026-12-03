@@ -538,7 +538,9 @@ function musicTick() {
   const opening = state === 'play' && talk && stageT < 0.5 && !bossRef && !underTalk;
   const want = opening ? null : state === 'play' ? (fight || (SONGS[ss] ? ss : 'vault')) : state === 'ending' || state === 'credits' ? 'ending' : menuBg() || state === 'gallery' ? 'title' : null;
   recFollow();
-  if (rec.src && frozen() && musicOn && !muted) { recHush(true); return; }   // paused: the song keeps its place, quietly
+  // Dec 3 (Pat): on the continue screen the song keeps its place too, so taking a continue carries straight on
+  const contWait = state === 'over' && typeof contLeft !== 'undefined' && contLeft > 0;
+  if (rec.src && (frozen() || contWait) && musicOn && !muted) { recHush(true); return; }   // paused: the song keeps its place, quietly
   recHush(false);
   if (!want || !musicOn || muted) { mus.song = null; recStop(); return; }
   if (recTick(want)) { mus.song = null; return; }   // v35: a recorded song file plays instead of the band

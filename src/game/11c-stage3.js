@@ -167,7 +167,11 @@ function flare(y, o) {
         const front = (h.t - warn) / (burn * 0.45), fx = h.dir > 0 ? -20 + front * (W + 40) : W + 20 - front * (W + 40);
         const lo = Math.min(fx, h.dir > 0 ? -20 : W + 20), hi = Math.max(fx, h.dir > 0 ? -20 : W + 20);
         for (const b of eBullets) if (Math.abs(b.y - h.y) < h.hw && b.x > lo && b.x < hi) { b.life = 0; if (Math.random() < 0.3) spark(b.x, b.y, 1, '#ffd79a', 50); }
-        for (const e of enemies) if (!e.dead && !e.boss && !e.part && Math.abs(e.y - h.y) < h.hw && e.x > lo && e.x < hi && !e.flared) { e.flared = true; damage(e, 999); }
+        for (const e of enemies) if (!e.dead && !e.boss && !e.part && Math.abs(e.y - h.y) < h.hw && e.x > lo && e.x < hi && !e.flared) {
+          e.flared = true;
+          // Dec 3 (Pat): the flare kills the rival outright (its plates soaked the hit before); its plates fall to you
+          if (e.type === 'rival') { if (!e.leave) { spark(e.x, e.y, 14, '#ffd79a', 140); kill(e, 1); } } else damage(e, 999);
+        }
         const p = player;
         if (p.alive && p.inv <= 0 && p.enter <= 0 && state === 'play' && !victory && Math.abs(p.y - h.y) < h.hw - 3 && p.x > lo && p.x < hi) playerHit();
       }
@@ -432,6 +436,10 @@ const TL3 = [
   // v46 (Pat): Stage 3 runs a minute longer, a second sweep through the corona before the old run-up to the boss
   [60.5, () => { mothLine(3, 120); mineField(4); }],
   [64, () => burnWake()],
+  // Dec 3 (Pat): enemies through the flares of the burn wake, not just the flares on their own; the flares burn them too
+  [66, () => droneWave('right', 6)],
+  [69, () => { tank(90, { tx: 110 }); tank(270, { tx: 250 }); mothLine(2, 150); }],
+  [71.5, () => { droneWave('left', 5); mothLine(3, 120); }],
   [74.5, () => cinderCurtain(5)],
   [77, () => sower(180, { ty: 110 })],
   [80.5, () => mortarBloom()],
