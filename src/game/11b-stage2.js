@@ -566,12 +566,12 @@ const TL2 = [
   [13, () => { showBanner('LEECHES', 'THEY GRAFT ON AND FEED. SHOOT THEM OFF FAST', '#ff5a6e', 2.6); sower(180, { ty: 120 }); }],
   [14.5, () => { leech(60); leech(300); }],
   [17.5, () => { turret(130); turret(230); miteSwarm('left', 6); }],
-  [20, () => { showBanner('LASERS', 'WATCH THE SIGHT LINE. GET OUT OF ITS PATH', '#ff5ad2', 2.6); lancer(90, { mode: 'aim' }); lamprey(240, { amp: 80 }); }],
+  [20, () => { showBanner('LASERS', 'WATCH THE SIGHT LINE. HUG THE EDGE TO GRAFT', '#ff5ad2', 2.6); lancer(90, { mode: 'aim' }); lamprey(240, { amp: 80 }); }],
   [23.5, () => { needler(90, 0.6); needler(270, 0.9); }],   // v48: no ground in orbit (Pat); flyers replace the husks
   // v49: Pat's crafted Stage 2 patterns (Murmuration, Feeding ring, Golden spiral, Vertebrae, Gravity well)
   // v51: fewer stray leeches and lampreys; the leech gets its one big moment instead, the Feast
   // Dec 1 (Pat, one graft twist per stage): sap beams. The lone sweep first, the funnel and the wheel later
-  [23.9, () => { showBanner('SAP BEAMS', 'SKIM THE GOLD EDGE TO GRAFT. THE CORE STILL BURNS', SAP_COL, 2.6); lancer(180, { mode: 'sap', ty: 86, life: 7.8 }); }],
+  [23.9, () => { showBanner('SAP BEAMS', 'GOLD EDGES GRAFT TWICE AS FAST. THE CORE STILL BURNS', SAP_COL, 2.6); lancer(180, { mode: 'sap', ty: 86, life: 7.8 }); }],
   [29.2, () => murmuration(false)],   // the sap sweep fills the lull the two blooms used to
   [31, () => { lamprey(100, { n: 7 }); lamprey(260, { n: 7, amp: -95 }); }],
   [34.5, () => { feedPair(); }],   // Pat: the Broodline's crawler preview is cut for now

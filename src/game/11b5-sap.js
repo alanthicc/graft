@@ -2,8 +2,11 @@
 // A sap beam is a thin gold laser. Its core still burns like any other beam, but its edge is sticky: skim along
 // it, inside SAP_BAND of the core, and it grafts a plate onto you every SAP_EVERY seconds, so hugging a sweeping
 // beam builds armour fast. Stage 2 brings them in three crafted moments: the lone sweep, the funnel, the wheel.
+// Dec 2 (Pat): every laser grafts along its edge now, so you can hug a beam as well as run from it. Ordinary beams
+// graft at half the gold rate (LASER_EVERY); Pat: "start small and buff up if we need to, not nerf down".
+const LASER_EVERY = 0.48;
 const SAP_COL = '#ffb347', SAP_GLOW = 'rgba(255,196,96,0.9)', SAP_BAND = 13, SAP_EVERY = 0.24;
-function sapSkim(h, x0, y0, x1, y1, dt) {
+function sapSkim(h, x0, y0, x1, y1, dt, every) {
   const p = player;
   h.skim = 0;
   if (!p.alive || state !== 'play' || victory || p.enter > 0) return;
@@ -13,7 +16,7 @@ function sapSkim(h, x0, y0, x1, y1, dt) {
   if (d > h.w + SAP_BAND) return;
   h.skim = 1; h.skX = nx; h.skY = ny;
   if ((h.sapT = (h.sapT ?? 0.1) - dt) > 0) return;
-  h.sapT = SAP_EVERY;
+  h.sapT = every || SAP_EVERY;
   sapGraft(nx, ny);
 }
 // one plate pulled off the beam's edge: the same reward as a grazed seed, and when the shell is full it still
@@ -30,7 +33,7 @@ function sapGraft(x, y) {
 // while you ride the edge, a bead of sap gathers where you touch the beam
 function sapDraw(h, swell) {
   if (!h.skim) return;
-  ctx.globalAlpha = swell * (0.6 + 0.4 * Math.sin(t * 40)); pxGlow(h.skX, h.skY, 7, SAP_GLOW);
+  ctx.globalAlpha = swell * (0.6 + 0.4 * Math.sin(t * 40)); pxGlow(h.skX, h.skY, 7, h.sap ? SAP_GLOW : 'rgba(255,150,235,0.9)');
   ctx.fillStyle = '#fff6dc'; ctx.globalAlpha = swell; ctx.fillRect(Math.round(h.skX) - 1, Math.round(h.skY) - 1, 2, 2);
 }
 // the lancer's three sap shots. sap: one slow beam that opens beside you and sweeps across, there to be ridden.

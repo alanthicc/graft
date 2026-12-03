@@ -48,7 +48,7 @@ function laser(src, o) {
       if (o.stopA !== undefined) { const d = h.a - o.stopA; if (Math.abs(Math.atan2(Math.sin(d), Math.cos(d))) <= (o.gap ?? 0.18)) { h.fade = 1e-4; return; } }
       if (o.shed || o.sow) laserSeed(h, o, x, y, dt);
       // o.mercy: the beam stops biting that many seconds before it stops showing; o.bite scales its deadly width
-      if (h.t < h.warn + h.burn) { h.a += h.av * dt; const [x1, y1] = h.end(); if (h.t < h.warn + h.burn - (o.mercy || 0) && beamHits(x, y, x1, y1, h.w * (o.bite || 1))) playerHit(); else if (h.sap) sapSkim(h, x, y, x1, y1, dt); }
+      if (h.t < h.warn + h.burn) { h.a += h.av * dt; const [x1, y1] = h.end(); if (h.t < h.warn + h.burn - (o.mercy || 0) && beamHits(x, y, x1, y1, h.w * (o.bite || 1))) playerHit(); else sapSkim(h, x, y, x1, y1, dt, h.sap ? SAP_EVERY : LASER_EVERY); }
       else h.dead = true;
     },
     draw(h) {
@@ -64,7 +64,7 @@ function laser(src, o) {
         ctx.globalAlpha = 0.8 * swell; pxLine(x, y, x1, y1, h.w * 1.3);
         ctx.globalAlpha = swell; ctx.fillStyle = h.sap ? '#fff6dc' : '#fff0fb'; pxLine(x, y, x1, y1, h.w * 0.5);
         pxGlow(x, y, 10, h.sap ? SAP_GLOW : 'rgba(255,170,240,0.9)');
-        if (h.sap) sapDraw(h, swell);
+        sapDraw(h, swell);
       }
       ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
     } };
@@ -236,6 +236,15 @@ function weaverPair(mode, x, o) {
 // ---------- the Loom: Stage 3's mid-boss ----------
 // A turning frame with four spinnerets. It casts two long burning threads that sweep round like a lighthouse,
 // warming up before each turn, and fills the gaps with petals and weaving streams.
+// the lighthouse threads burn like any laser, and like any laser their edge grafts (Dec 2): one skim per tip
+function loomRays(e, dt) {
+  const sk = e.raySk || (e.raySk = [0, 1, 2, 3].map(() => ({ w: LOOM_BEAM_W })));
+  for (const s of sk) s.skim = 0;
+  for (const i of e.rayTips) {
+    const [x, y, a] = loomTip(e, i), x1 = x + Math.cos(a) * e.rayLen, y1 = y + Math.sin(a) * e.rayLen;
+    if (beamHits(x, y, x1, y1, LOOM_BEAM_W)) playerHit(); else sapSkim(sk[i], x, y, x1, y1, dt, LASER_EVERY);
+  }
+}
 const LOOM_R = 30, LOOM_BEAM_W = 2.5;   // the lighthouse threads: drawn and hit like the grid's beams (laser w 2.5)
 function loomTip(e, i) { const a = e.spin + i * Math.PI / 2 + 0.18, k = ENEMY_S * BOSS_S; return [e.x + Math.cos(a) * 15.5 * k, e.y + Math.sin(a) * 15.5 * k, a]; }
 function startLoom() {
@@ -258,7 +267,7 @@ function startLoom() {
           // The seeds hang where they were laid, a gold and pink spiral wake, then fall away a beat later.
           e.spinV = 0.42; e.rays = Math.min(1, e.patT / 1.2);
           if (e.rays >= 1) {
-            for (const i of e.rayTips) { const [x, y, a] = loomTip(e, i); if (beamHits(x, y, x + Math.cos(a) * e.rayLen, y + Math.sin(a) * e.rayLen, LOOM_BEAM_W)) playerHit(); }
+            loomRays(e, dt);
             if (e.shotT <= 0) { e.shotT = 0.26; e.wk = (e.wk || 0) + 1; for (const i of e.rayTips) loomWake(e, i, e.wk); }
           }
         } else if (e.pat === 1) {
@@ -277,7 +286,7 @@ function startLoom() {
           // UNRAVELLING: four short threads spin from every tip, stretching and shrinking like a breathing star, a
           // pinwheel of seeds pours out between them, and rings with a gap on you pulse out on a beat
           e.spinV = 0.95; e.rayTips = [0, 1, 2, 3]; e.rays = Math.min(1, e.patT / 1.0); e.rayLen = 150 + 60 * Math.sin(e.life * 1.3);
-          if (e.rays >= 1) for (const i of e.rayTips) { const [x, y, a] = loomTip(e, i); if (beamHits(x, y, x + Math.cos(a) * e.rayLen, y + Math.sin(a) * e.rayLen, LOOM_BEAM_W)) playerHit(); }
+          if (e.rays >= 1) loomRays(e, dt);
           if (e.shotT <= 0) { e.shotT = 0.15; for (let i = 0; i < 4; i++) { const a = e.spin + i * Math.PI / 2 + 0.18 + Math.PI / 4; eshotX(e.x + Math.cos(a) * 20, e.y + Math.sin(a) * 20, a, 80, { look: 0, tint: i % 2 ? S3_GOLD : '', av: 0.25, avT: 2.5 }); } }
           if (e.t2 <= 0) { e.t2 = 2.6; const th = thornsOn(), g0 = gapOn(e.x, e.y, 18); for (let i = 0; i < 18; i++) eshotX(e.x, e.y, g0 + i * TAU / 18, 95, th && i % 3 === 1 ? null : { look: 0 }, th && i % 3 === 1); }
         }
