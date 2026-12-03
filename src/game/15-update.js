@@ -187,7 +187,8 @@ function spearHits(s, blocked) {
     if (e.dead || e.dying || e.y < -20 || s.done.includes(e)) continue;
     if (!(hitsBox(e, s.x, s.y, 3) || hitsBox(e, s.x, s.y + 9, 3) || hitsBox(e, s.x, s.y + 18, 3))) continue;
     if (blocked(e)) { if (!passOver(e, blocked)) { s.hit = true; sfx.ping(); parts.push({ x: s.x, y: s.y, vx: rand(-60, 60), vy: 60, life: 0.15, max: 0.15, size: 2, kind: 'spark', color: '#9fd8ff' }); return; } continue; }
-    s.done.push(e); damage(e, (e.armor ? 0.25 : 1) * s.dmg, 1); hitKick(e, 0, -0.9, s.x, s.y);
+    // Dec 3 (Pat): the spear is a focused shot, so it bites into armour twice as hard as anything else (half, not a quarter)
+    s.done.push(e); damage(e, (e.armor ? 0.5 : 1) * s.dmg, 1); hitKick(e, 0, -0.9, s.x, s.y);
     parts.push({ x: s.x, y: s.y, vx: 0, vy: 0, life: 0.1, max: 0.1, size: 6, kind: 'muzzle', color: '#d8f4ff' });
   }
 }
