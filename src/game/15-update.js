@@ -124,8 +124,9 @@ function gullGuns(p, tier) {
 }
 // Dec 3 (Pat): the Halo's lock-on gun. Its graft-tier shots are slim darts that steer onto an open weak point (a
 // part that can be hurt now, ahead of the body it sits on) wherever you are, so you can dodge freely; each dart is
-// weaker, a quarter less damage per volley than the other ships. On focus the darts all lock onto one target.
-const LOCK_K = 0.75;
+// weaker, 40% less damage per volley than the other ships (it was a quarter; autopilot runs showed it
+// still beat guardians faster than the Lancer). On focus the darts all lock onto one target.
+const LOCK_K = 0.6;
 function lockScore(e, x, y) {
   if (e.dead || e.dying || e.invuln || e.needRelease || e.y < -10 || e.y > H - 30 || e.x < -10 || e.x > W + 10) return -1;
   if (typeof cineLocked === 'function' && cineLocked(e)) return -1;
