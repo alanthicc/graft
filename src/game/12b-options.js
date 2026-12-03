@@ -160,7 +160,7 @@ function drawOptions() {
     : opt.page === 'main' ? 'UP/DOWN: MOVE   LEFT/RIGHT: CHANGE   ENTER: PICK   ESC: BACK' : 'LEFT/RIGHT: KEY OR PAD   ENTER: REBIND   ESC: BACK';
   txt(hint, W / 2, hy, 7, UI.mute, 'center', FM, 500);
   if (opt.page === 'main' && OPT_ROWS[opt.row] === 'graftsnd') txt(gvOn() ? 'Hits as the tendril bites the seed, then seals it in.' : 'The sound when a seed grafts onto a bullet.', W / 2, hy + 12, 7, UI.soft, 'center', FM, 500);
-  if (opt.page === 'main' && OPT_ROWS[opt.row] === 'ship') txt(['Lancer: a forked V whose prongs close round the nose on focus.', 'Gull: gull wings that fold into an arrowhead.'][SHIP], W / 2, hy + 12, 7, UI.soft, 'center', FM, 500);
+  if (opt.page === 'main' && OPT_ROWS[opt.row] === 'ship') txt(['Lancer: a forked V whose prongs close round the nose on focus.', 'Gull: gull wings that fold into an arrowhead.', 'Halo: rings round the jet fold into a T. Lock-on gun.'][SHIP], W / 2, hy + 12, 7, UI.soft, 'center', FM, 500);
   if (opt.page === 'main' && OPT_ROWS[opt.row] === 'lesson') txt('Maro walks you through the ship at the start of Stage 1.', W / 2, hy + 12, 7, UI.soft, 'center', FM, 500);
   if (opt.page === 'main' && OPT_ROWS[opt.row] === 'mode') txt(optFrom === 'paused' ? 'Difficulty changes between runs.' : MODE.desc, W / 2, hy + 12, 7, UI.soft, 'center', FM, 500);
 }

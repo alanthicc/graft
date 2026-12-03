@@ -73,11 +73,12 @@ const SKIN_K = {};
 // own plate data. LANCER is the new VL Lancer (sv_, LP_V, tools/art/fx/lancer/vl.py), GULL the gull arrowhead (sg_,
 // LP_G, gull.py), OLD LANCER the fan-blade switchblade (st_, LP_L), kept for comparison.
 // Dec 3 (Pat): the old Lancer is out of Options; its art and code stay (OLD_LANCER) in case it comes back.
-const SHIPS = ['LANCER', 'GULL'], SHIP_PRE = ['sv', 'sg', ''], SHIP_LP = () => [LP_V, LP_G, LP_L];
-const OLD_LANCER = 2;
-let SHIP = (() => { const v = parseInt(store('graft.ship'), 10); return v === 1 ? 1 : 0; })();
+// Dec 3 (Pat): the Halo (sh_, LP_H, halo.py), my own design: arcs round the jet that fold into a T, with the lock-on gun.
+const SHIPS = ['LANCER', 'GULL', 'HALO'], SHIP_PRE = ['sv', 'sg', 'sh', ''], SHIP_LP = () => [LP_V, LP_G, LP_H, LP_L];
+const OLD_LANCER = 3;
+let SHIP = (() => { const v = parseInt(store('graft.ship'), 10); return v === 1 || v === 2 ? v : 0; })();
 let SHIP_K = {};
-function setShip(v) { SHIP = v; LP = SHIP_LP()[SHIP]; SHIP_K = {}; hiShip = v === 1 ? 1 : 0; loadHi(); }
+function setShip(v) { SHIP = v; LP = SHIP_LP()[SHIP]; SHIP_K = {}; hiShip = v === OLD_LANCER ? 0 : v; loadHi(); }
 setShip(SHIP);
 function shipPlateKey(k) {
   if (k.charCodeAt(0) !== 115 || k.charCodeAt(1) !== 116 || k.charCodeAt(3) !== 108 || k.charCodeAt(4) !== 112) return k;

@@ -122,10 +122,48 @@ function gullGuns(p, tier) {
   if (tier >= 2 && p.vol % 2 === 0) for (const sd of [-1, 1]) angShot(p.x + sd * 9, p.y - 4, sd * 0.035, 0.5, 'talon');
   if (tier >= 3 && p.vol % 2 === 1) shots.push({ x: p.x, y: p.y - 22, vy: -900, dmg: 1.6, kind: 'lance' });
 }
+// Dec 3 (Pat): the Halo's lock-on gun. Its graft-tier shots are slim darts that steer onto an open weak point (a
+// part that can be hurt now, ahead of the body it sits on) wherever you are, so you can dodge freely; each dart is
+// weaker, a quarter less damage per volley than the other ships. On focus the darts all lock onto one target.
+const LOCK_K = 0.75;
+function lockScore(e, x, y) {
+  if (e.dead || e.dying || e.invuln || e.needRelease || e.y < -10 || e.y > H - 30 || e.x < -10 || e.x > W + 10) return -1;
+  if (typeof cineLocked === 'function' && cineLocked(e)) return -1;
+  const d = Math.hypot(e.x - x, (e.y - y) * 0.8) + 20;
+  return (e.part ? 2.2 : 1) * (e.boss || e.big ? 1.4 : 1) * (e.armor ? 0.4 : 1) / d;
+}
+function lockTarget(x, y) {
+  let best = null, bs = 0;
+  for (const e of enemies) { const s = lockScore(e, x, y); if (s > bs) { bs = s; best = e; } }
+  return best;
+}
+let lockOn = null, lockT = 0;   // the focused lock (drawn as a reticle)
+function lockShot(p, x, y, a, dmg, tg) { shots.push({ x, y, vx: Math.sin(a) * 600, vy: -Math.cos(a) * 600, dmg, kind: 'lock', tg, life: 1.3 }); }
+function haloGuns(p, tier) {
+  const k = LOCK_K, tg = focusing ? lockOn : null;
+  if (tier >= 1) for (const sd of [-1, 1]) lockShot(p, p.x + sd * 12, p.y - 4, sd * 0.5, 0.5 * k, tg);
+  if (tier >= 2 && p.vol % 2 === 0) for (const sd of [-1, 1]) lockShot(p, p.x + sd * 18, p.y + 2, sd * 1.0, 0.5 * k, tg);
+  if (tier >= 3 && p.vol % 2 === 1) lockShot(p, p.x, p.y - 22, 0, 1.6 * k, tg);
+}
+function updateLock(dt) {
+  if (SHIP !== 2 || !focusing || !player.alive || state !== 'play' || fireTier() < 1) { lockOn = null; lockT = 0; return; }
+  if (!lockOn || lockScore(lockOn, player.x, player.y) < 0) { lockOn = lockTarget(player.x, player.y); lockT = 0; }
+  lockT += dt;
+}
+function steerLock(s, dt) {
+  s.life -= dt; if (s.life <= 0) { s.hit = true; return; }
+  if (!s.tg || lockScore(s.tg, s.x, s.y) < 0) s.tg = lockTarget(s.x, s.y);
+  const spd = Math.min(820, Math.hypot(s.vx, s.vy) + 900 * dt);
+  let ang = Math.atan2(s.vy, s.vx);
+  const goal = s.tg ? Math.atan2(s.tg.y - s.y, s.tg.x - s.x) : -Math.PI / 2;
+  let da = goal - ang; while (da > Math.PI) da -= TAU; while (da < -Math.PI) da += TAU;
+  ang += clamp(da, -9 * dt, 9 * dt);
+  s.vx = Math.cos(ang) * spd; s.vy = Math.sin(ang) * spd;
+}
 function fireArray(p) {
   const tier = fireTier(), fk = focusing ? 0.3 : 1;
   p.vol = (p.vol || 0) + 1;
-  if (SHIP === 1) gullGuns(p, tier); else lancerGuns(p, tier);
+  if (SHIP === 1) gullGuns(p, tier); else if (SHIP === 2) haloGuns(p, tier); else lancerGuns(p, tier);
   // ripe seeds fire needles in turn, two per volley at most
   const ripe = [];
   for (const ring of rings) for (const g of ring) if (g && g.fly <= 0 && g.age >= RIPE_TIME) ripe.push(g);
@@ -145,8 +183,9 @@ function nearestTarget(x, y, relN) {
   return best;
 }
 function updateShots(dt) {
-  for (const s of shots) { s.y += s.vy * dt; if (s.vx) s.x += s.vx * dt; }
-  shots = shots.filter(s => s.y > -20 && s.x > -20 && s.x < W + 20 && !s.hit);
+  updateLock(dt);
+  for (const s of shots) { if (s.kind === 'lock') steerLock(s, dt); s.y += s.vy * dt; if (s.vx) s.x += s.vx * dt; }
+  shots = shots.filter(s => s.y > -20 && s.y < H + 20 && s.x > -20 && s.x < W + 20 && !s.hit);
   for (const s of shards) {
     s.t += dt; s.life -= dt;
     let spd = Math.hypot(s.vx, s.vy);

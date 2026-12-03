@@ -7,9 +7,26 @@ function drawReadDim() { const k = READ.dim ? READ_DIM[stageN] || 0 : 0; if (k >
 function drawGullShot(s) {
   if (s.kind === 'talon') { ctx.fillStyle = '#5aa8ff'; pxLine(s.x, s.y - 5, s.x - (s.vx || 0) * 0.008, s.y + 6, 1.1); ctx.fillStyle = '#e6f4ff'; pxLine(s.x, s.y - 5, s.x, s.y + 2, 0.5); return true; }
   if (s.kind === 'spear') { ctx.fillStyle = '#2a5cd8'; pxLine(s.x, s.y - 9, s.x, s.y + 30, 2.2); ctx.fillStyle = '#7ab8ff'; pxLine(s.x, s.y - 10, s.x, s.y + 24, 1.3); ctx.fillStyle = '#f2fbff'; pxLine(s.x, s.y - 10, s.x, s.y + 18, 0.6); return true; }
+  // the Halo's lock darts: a slim cyan dart along its heading, with a short trail
+  if (s.kind === 'lock') {
+    const v = Math.hypot(s.vx, s.vy) || 1, ux = s.vx / v, uy = s.vy / v;
+    ctx.fillStyle = '#2bd6e8'; pxLine(s.x - ux * 9, s.y - uy * 9, s.x, s.y, 0.6);
+    ctx.fillStyle = '#e8fdff'; pxLine(s.x - ux * 3, s.y - uy * 3, s.x + ux * 3, s.y + uy * 3, 0.9);
+    return true;
+  }
   return false;
 }
+// the focused lock: four corner brackets close in on the target, then spin slowly once locked
+function drawLockOn() {
+  const e = lockOn; if (!e || e.dead) return;
+  const r = (e.boxes && e.boxes[0] ? e.boxes[0][2] : 10) + 6 + Math.max(0, 1 - lockT * 5) * 22, a = Math.max(0, lockT - 0.2) * 1.4;
+  ctx.save(); ctx.translate(e.x + (e.boxes && e.boxes[0] ? e.boxes[0][0] : 0), e.y + (e.boxes && e.boxes[0] ? e.boxes[0][1] : 0)); ctx.rotate(a);
+  ctx.strokeStyle = 'rgba(43,214,232,0.85)'; ctx.lineWidth = 1.2;
+  for (let q = 0; q < 4; q++) { ctx.rotate(Math.PI / 2); ctx.beginPath(); ctx.moveTo(r, r - 5); ctx.lineTo(r, r); ctx.lineTo(r - 5, r); ctx.stroke(); }
+  ctx.restore();
+}
 function drawShots() {
+  drawLockOn();
   ctx.globalCompositeOperation = 'lighter';
   if (pixBullets()) {
     if (READ.shots) ctx.globalAlpha = 0.6;
@@ -28,9 +45,9 @@ function drawShots() {
   }
   for (const s of shots) drawGullShot(s);
   ctx.fillStyle = 'rgba(90,255,190,0.45)';
-  for (const s of shots) { if (s.kind === 'talon' || s.kind === 'spear') continue; ctx.beginPath(); ctx.ellipse(s.x, s.y, 2.2, 7, 0, 0, TAU); ctx.fill(); }
+  for (const s of shots) { if (s.kind === 'talon' || s.kind === 'spear' || s.kind === 'lock') continue; ctx.beginPath(); ctx.ellipse(s.x, s.y, 2.2, 7, 0, 0, TAU); ctx.fill(); }
   ctx.fillStyle = '#eafff4';
-  for (const s of shots) { if (s.kind === 'talon' || s.kind === 'spear') continue; ctx.beginPath(); ctx.moveTo(s.x, s.y - 7); ctx.lineTo(s.x + 0.9, s.y + 3); ctx.lineTo(s.x - 0.9, s.y + 3); ctx.fill(); }
+  for (const s of shots) { if (s.kind === 'talon' || s.kind === 'spear' || s.kind === 'lock') continue; ctx.beginPath(); ctx.moveTo(s.x, s.y - 7); ctx.lineTo(s.x + 0.9, s.y + 3); ctx.lineTo(s.x - 0.9, s.y + 3); ctx.fill(); }
   for (const s of shards) {
     const a = Math.atan2(s.vy, s.vx);
     ctx.save(); ctx.translate(s.x, s.y); ctx.rotate(a);
