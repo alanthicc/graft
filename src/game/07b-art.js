@@ -76,6 +76,9 @@ const SKIN_K = {};
 // Dec 3 (Pat): the Halo (sh_, LP_H, halo.py), my own design: arcs round the jet that fold into a T, with the lock-on gun.
 const SHIPS = ['LANCER', 'GULL', 'HALO'], SHIP_PRE = ['sv', 'sg', 'sh', ''], SHIP_LP = () => [LP_V, LP_G, LP_H, LP_L];
 const OLD_LANCER = 3;
+// Dec 3 (Pat): each ship focuses at its own speed (a share of full speed). The Gull's spear has to be lined up under
+// its target, so it keeps more speed; the Halo's darts aim themselves, so it slows the most, for threading tight gaps.
+const SHIP_FOCUS = [0.45, 0.55, 0.37], SHIP_FOCUS_WORD = ['MEDIUM', 'FAST', 'SLOW'];
 let SHIP = (() => { const v = parseInt(store('graft.ship'), 10); return v === 1 || v === 2 ? v : 0; })();
 let SHIP_K = {};
 function setShip(v) { SHIP = v; LP = SHIP_LP()[SHIP]; SHIP_K = {}; hiShip = v === OLD_LANCER ? 0 : v; loadHi(); }

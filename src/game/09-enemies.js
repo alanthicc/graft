@@ -20,7 +20,9 @@ function droneWave(side, n) {
 function sower(x, o) {
   o = o || {};
   // v46: a sower alone throws galaxies; a pair (sowerHelix) swing streams that twist round each other
-  return spawn({ type: 'sower', x, y: -40, ty: o.ty || 120, hp: 18, score: 500, shotT: o.mode === 'helix' ? 0.8 : 0.9, alt: 0, mode: o.mode || 'galaxy', ph: o.ph || 0, red: !!o.red, boxes: [[0, 0, 21]],
+  return spawn({ type: 'sower', x, y: -60, ty: o.ty || 120, hp: 18, score: 500, shotT: o.mode === 'helix' ? 0.8 : 0.9, alt: 0, mode: o.mode || 'galaxy', ph: o.ph || 0, red: !!o.red,
+    // Dec 3: the seed drill is tall: the seed cluster round the eye, then the body above it (the blades are thin)
+    boxes: [[0, 1, 10], [0, -14, 14], [0, -29, 12]],
     update(e, dt) {
       e.t += dt;
       if (e.t < 8) e.y += (e.ty - e.y) * Math.min(1, dt * 2);
@@ -41,7 +43,7 @@ function sower(x, o) {
         e.shotT = 1.15; e.alt++; sfx.sowerOpen(e.x);
         galaxy(e.x, e.y, e);
       }
-      if (e.y < -60) e.gone = true;
+      if (e.y < -70) e.gone = true;
     }, onDeath(e) { sfx.sowerDie(e.x); }, draw: drawSower });
 }
 // two sowers side by side, their streams in opposite rhythm: all pink before the thorns, a knotted braid after

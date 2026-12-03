@@ -19,7 +19,9 @@ function attractTick(dt) {
 }
 function startAttract() {
   titleIdle = 0;
-  const st = [2, 3, 4, 5, 1][attractN++ % 5];
+  const st = [2, 3, 4, 5, 1][attractN % 5];
+  // Dec 3 (Pat): the demo takes turns with the ships, Lancer, Gull, Halo, and puts the player's own pick back after
+  const ownShip = SHIP; setShip(attractN++ % SHIPS.length);
   clearField(); parts = []; budLv = 0; budBest = 0;
   score = 0; lives = 3; nextExtra = 1e12; bestChain = 0; bestRelease = 0; bonus = 0;
   streak = 0; streakT = 0; stats = { grafts: 0, releases: 0, overgrowths: 0, bestStreak: 0 };
@@ -28,13 +30,14 @@ function startAttract() {
   practice = { kind: 'demo' };
   beginStage(st);
   state = 'play'; skyMood = 0; talk = null; lesson = null; ending = null;
-  attract = { t: 0, relCd: 9, saved: practice, music: musicOn };
+  attract = { t: 0, relCd: 9, saved: practice, music: musicOn, ship: ownShip };
   demoHush();
   if (st === 1) startLaunch(); else stageEntry();
 }
 function endAttract() {
   if (!attract) return;
-  const music = attract.music; attract = null;
+  const music = attract.music, ship = attract.ship; attract = null;
+  if (ship !== undefined && ship !== SHIP) setShip(ship);
   musicOn = music; if (musicGain) { try { musicGain.gain.cancelScheduledValues(0); } catch (e) {} musicGain.gain.value = musicOn ? MUSIC_VOL : 0; }
   clearField(); parts = []; state = 'title'; stateT = 0; talk = null; lesson = null; ending = null; practice = null; titleIdle = 0;
   score = 0; lives = MODE.lives;

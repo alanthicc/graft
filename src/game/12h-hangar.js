@@ -86,7 +86,8 @@ function drawHangar() {
   txt(info[0], W / 2, 550, 16, UI.txt, 'center', FD, 600);
   txt(info[1], W / 2, 566, 7, UI.soft, 'center', FM, 500);
   txt(info[2], W / 2, 578, 7, '#9fd8ff', 'center', FM, 500);
-  txt('HI ' + pad(hiscore, 8), W / 2, 591, 7, UI.amber, 'center', FM, 500);
+  txt('FOCUS ' + (SHIP_FOCUS_WORD[SHIP] || 'MEDIUM'), W / 2 - 8, 591, 7, '#9fd8ff', 'right', FM, 500);
+  txt('HI ' + pad(hiscore, 8), W / 2 + 8, 591, 7, UI.amber, 'left', FM, 500);
   txt(padMode ? (padPS ? 'LEFT/RIGHT: SHIP   CROSS: FLY   CIRCLE: BACK' : 'LEFT/RIGHT: SHIP   A: FLY   B: BACK') : touchMode ? 'Tap the sides to change ship, the middle to fly' : 'LEFT/RIGHT: SHIP   ENTER: FLY   ESC: BACK', W / 2, 604, 7, UI.mute, 'center', FM, 500);
 }
 function hangarKey(e) {

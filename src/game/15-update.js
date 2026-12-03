@@ -83,8 +83,9 @@ function updatePlayer(dt) {
   if (attract) [mx, my] = autoPilot(p);
   if (!mx && !my) { mx = padAx; my = padAy; }
   const weight = (1 - 0.08 * ringsStarted()) * vineSlow();
-  const sp = 215 * (focusing ? 0.45 : 1) * weight;
-  const tk = (focusing ? 0.5 : 1) * weight;
+  const fsp = SHIP_FOCUS[SHIP] || 0.45;   // Dec 3: each ship focuses at its own speed
+  const sp = 215 * (focusing ? fsp : 1) * weight;
+  const tk = (focusing ? fsp / 0.9 : 1) * weight;
   const bx0 = p.x;
   p.x += mx * sp * dt + clamp(touchDX * tk, -36, 36); p.y += my * sp * dt + clamp(touchDY * tk, -36, 36);
   touchDX = touchDY = 0;

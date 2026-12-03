@@ -216,14 +216,19 @@ function hoop(x, y, n, drift, ex, clasp) {
     eshotX(x + Math.cos(a) * 8, y + Math.sin(a) * 8, Math.atan2(vy, vx), Math.hypot(vx, vy), red ? null : { look: 0 }, red);
   }
 }
-// a galaxy: five arms of seeds at spread-out speeds, each tipped with a big orange pod, all curling the same
+// a galaxy: arms of seeds at spread-out speeds, each tipped with a big orange pod, all curling the same
 // way. Each volley turns a step, and every other volley curls the other way, so the arms cross
+// Dec 3 (Pat): the seed drill throws four arms, one off each blade tip; each arm leaves from the blade that faces
+// its way (open blade tips, in units from the eye, and the way each one points out)
+const SOWER_TIPS = [[-26.5, 11.6, Math.PI], [-21, 37.7, 1.95], [21, 37.7, 1.19], [26.5, 11.6, 0]];
 function galaxy(x, y, e) {
   e.gn = (e.gn || 0) + 1;
   const off = e.gn * 0.41, dir = e.gn % 2 ? 1 : -1, o = { av: 1.05 * dir, avT: 2.4 };
-  for (let k = 0; k < 5; k++) {
-    const a = off + k * TAU / 5;
-    for (let j = 0; j < 8; j++) eshotX(x, y, a, 46 + j * 13, Object.assign({ look: 0 }, o));
+  const ang = (p, q) => Math.abs(((p - q) % TAU + TAU * 1.5) % TAU - Math.PI);
+  for (let k = 0; k < 4; k++) {
+    const a = off + k * TAU / 4, tp = SOWER_TIPS.reduce((b, t) => ang(a, t[2]) < ang(a, b[2]) ? t : b);
+    x = e.x + tp[0]; y = e.y + tp[1];
+    for (let j = 0; j < 9; j++) eshotX(x, y, a, 46 + j * 12, Object.assign({ look: 0 }, o));
     // Dec 1 (Pat, seeds and thorns): once the thorns are on, each arm has a red spine on its leading edge, so you
     // graft by swinging round behind a spine, never across one
     if (thornsOn()) for (let j = 0; j < 4; j++) eshotX(x, y, a + 0.2 * dir, 78 + j * 18, Object.assign({}, o), true);

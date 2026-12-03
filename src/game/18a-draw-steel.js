@@ -21,15 +21,23 @@ function steelDrone(e) {
   return true;
 }
 function steelSower(e) {
-  if (!artOk('st_sower_core') || !artOk('st_sower_plL')) return false;
-  // the armour opens a little before each volley, showing the glowing core
-  const open = (e.shotT < 0.35 ? 0.16 : 0) + 0.05 * Math.sin(e.t * 2.4);
-  spr('st_sower_core', e.x, e.y, 1);
-  sprGlow('st_sower_core_glow', e.x, e.y, 1, 0, 0.5 + (e.shotT < 0.35 ? 0.8 : 0.3 * Math.sin(e.t * 5)));
-  spr('st_sower_plL', e.x, e.y, 1, -open - 0.0001); spr('st_sower_plR', e.x, e.y, 1, open + 0.0001);
-  sprGlow('st_sower_plL_glow', e.x, e.y, 1, -open - 0.0001, 0.6); sprGlow('st_sower_plR_glow', e.x, e.y, 1, open + 0.0001, 0.6);
-  heartGlow(e.x, e.y, 10, 0.3 + 0.3 * Math.sin(e.t * 3));
+  if (!artOk('st_sower3_f0')) return false;
+  // Dec 3 (Pat's Gemini seed drill): shut, the outer blades cross over the eye and the inner ones close in a beak
+  // with the drill tip; the blades swing open round the seed cluster for each volley (drawn frames, 0 shut to 6 open)
+  const op = sowerOpen(e), fr = Math.round(op * 6);
+  spr('st_sower3_f' + fr, e.x, e.y, 1);
+  sprGlow('st_sower3_f' + fr + '_glow', e.x, e.y, 1, 0, 0.35 + 0.75 * op + 0.15 * Math.sin(e.t * 5));
+  heartGlow(e.x, e.y, 10, 0.1 + 0.45 * op);
   return true;
+}
+// how far the sower's blades are open: a streaming pair stays open while it fires; a lone sower opens for each
+// volley and shuts between them
+function sowerOpen(e) {
+  const ss = u => u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u);
+  const live = ss((e.t - 0.45) / 0.3) * ss((8.3 - e.t) / 0.3);
+  if (e.mode === 'helix') return live;
+  const per = e.mode === 'rose' ? 1.5 : 1.15, since = per - e.shotT;
+  return live * Math.max(ss((0.4 - e.shotT) / 0.25), ss((0.35 - since) / 0.25));
 }
 function steelNeedler(e) {
   if (!artOk('st_needler') || !artOk('st_needler_wL')) return false;

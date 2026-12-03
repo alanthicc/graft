@@ -16,6 +16,7 @@ import stage2_ideas as S2
 import import_gen as IG
 import gemini_moth as GMO
 import gemini_sower as GSO
+import gemini_sower3 as GS3
 import gemini_weaver as GWV
 import gemini_heliostat as GHS
 from fleet import GEM as _GEM, PLUME as _PLUME
@@ -77,9 +78,11 @@ def jobs():
     yield 'st_husk', lambda: TK.dim(LY.husk()), E, {}
     for i in range(8): yield f'st_husk_f{i}', (lambda i=i: TK.dim(LY.husk(ring=i * math.pi / 3 / 8))), E, {'glow': False}
     yield 'st_husk_gun', lambda: TK.dim(LY.husk_gun()), E, {}
-    # Dec 2 (Pat): the sower redrawn by Gemini with no reference; v1 (IG.sower_parts on sower_gemini_v1.png) retired
-    for _k in ('core', 'plL', 'plR'):
-        yield f'st_sower_{_k}', (lambda k=_k: GSO.boxed(76)[k]), E, {'glowfn': GSO.glow if _k == 'core' else GSO.no_glow}
+    # Dec 3 (Pat): the third sower, Gemini's seed drill from a guided prompt (Dec 2's arc-shield sower, GSO.boxed,
+    # looked too like the Halo and is retired). Its blades are turned at Gemini's size into frames, shut (0) to
+    # open (6); each frame's px/py puts the eye on the enemy's position
+    for _i in range(GS3.FRAMES):
+        yield f'st_sower3_f{_i}', (lambda i=_i: GS3.frames()[0][i]), E, {'glowfn': GS3.glow, 'py': GS3.frames()[1][1] * 2 / E}
     # ---- Stage 2 regulars ----
     # v48 (Pat's picks): the Maw leech and the Serpent lamprey; the mite stays as it was
     yield 'st_leech', S2.leech_maw, E, {}
