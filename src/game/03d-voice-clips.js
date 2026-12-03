@@ -18,6 +18,8 @@ const VO_MAP = {
   'Stage clear.': 'vo_stage_clear', 'The hive is broken.': 'vo_hive_broken',
   'Grade S.': 'vo_grade_s', 'Grade A.': 'vo_grade_a', 'Grade B.': 'vo_grade_b', 'Grade C.': 'vo_grade_c', 'Grade D.': 'vo_grade_d',
   'Voice on.': 'vo_voice_on',
+  'Flukes.': 'vo_flukes', 'Fleet down.': 'vo_fleet_down', 'Broodline down.': 'vo_broodline_down', 'Loom down.': 'vo_loom_down', 'Choir down.': 'vo_choir_down',
+  'Supernova.': 'vo_supernova', 'The hull splits.': 'vo_hull_splits',
 };
 const vo = { bufs: {}, loading: false, src: null, pri: 0, end: 0, pend: null, gain: null };
 function voHas(k) { return !!(k && typeof VOICE_SRC !== 'undefined' && VOICE_SRC[k]); }

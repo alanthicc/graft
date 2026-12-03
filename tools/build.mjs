@@ -11,7 +11,14 @@ const files = readdirSync(dir).filter(f => f.endsWith('.js')).sort();
 const pixDir = join(root, 'art', 'pixel'), painted = process.argv.includes('--painted') || !existsSync(join(pixDir, 'manifest.json'));
 const artDir = painted ? join(root, 'art', 'sprites') : pixDir, man = existsSync(join(artDir, 'manifest.json')) ? JSON.parse(readFileSync(join(artDir, 'manifest.json'), 'utf8')) : {};
 const src = {}, dim = {};
-for (const [k, d] of Object.entries(man)) { const f = join(artDir, k + '.png'); if (!existsSync(f)) continue; src[k] = 'data:image/png;base64,' + readFileSync(f).toString('base64'); dim[k] = d; }
+// Dec 3 (Pat: clear out unused art to make room): these sprites stay in the repo but are left out of the page, because
+// nothing the game can reach draws them. Old Lancer plates that both ships have their own twins of (st_lp0_0 stays:
+// it gates the plate art), the grown skin (sb_, skin option off), the old Stage 4 graveyard (gy_, vein_; Flesh Cliffs
+// replaced it) and old Stage 3 and space layers nothing references (sun_, space_glow, space_near). --all-art keeps them.
+const skipArt = k => !process.argv.includes('--all-art') && (
+  (/^st_lpm?\d/.test(k) && k !== 'st_lp0_0' && man['sv' + k.slice(2)] && man['sg' + k.slice(2)]) ||
+  /^(sb|gy|vein|sun)_/.test(k) || k === 'space_glow' || k === 'space_near');
+for (const [k, d] of Object.entries(man)) { const f = join(artDir, k + '.png'); if (!existsSync(f) || skipArt(k)) continue; src[k] = 'data:image/png;base64,' + readFileSync(f).toString('base64'); dim[k] = d; }
 const art = `// == art (${Object.keys(src).length} ${painted ? 'painted' : 'pixel'} sprites) ==\nconst ART_PIX = ${!painted};\nconst ART_SRC = ${JSON.stringify(src)};\nconst ART_DIM = ${JSON.stringify(dim)};\n`;
 // v35 songs: music/<slot>.mp3 (or .m4a, .ogg, .wav) is copied to dist/music/ and listed in SONG_FILES; music/loops.json
 // adds loop points. The game fetches a song when it is needed, so publish dist/music/ next to the game.
