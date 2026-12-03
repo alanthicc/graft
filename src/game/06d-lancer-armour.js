@@ -40,6 +40,16 @@ function lpBellOn() {
   const a = rings[2][LP_BELL[0] - 18], b = rings[2][LP_BELL[1] - 18];
   return !!(a && b && a.fly <= 0 && b.fly <= 0);
 }
+// the new Lancer's thruster pods (Pat's second Gemini picture): each fires once its lower half is grown on; the
+// jet's own two flames give way to them then
+const VL_POD = [5.09, 28.4, 2.3];   // mouth x (from the ship's centre line), y and half width, units
+function lpPodOn(side) {
+  if (SHIP !== 0 || state === 'title' || state === 'attract' || !player.alive) return false;
+  const g = rings[1][6 + side]; return !!(g && g.fly <= 0);
+}
+function drawPodFlames(cx, cy, k, sx) {
+  for (const side of [0, 1]) if (lpPodOn(side)) drawBellFlame(cx + (0.087 + (side ? -1 : 1) * VL_POD[0]) * SHIP_S * k * (sx || 1), cy, k, sx, VL_POD[1], VL_POD[2], 0.85);
+}
 function updateFold(dt) {
   const was = foldF, tgt = focusing && player.alive ? 1 : 0;
   // v35: a pump racks as you press focus (its slam lands as the armour locks) and a rifle bolt works as you let go
@@ -139,10 +149,11 @@ function drawArmour(cx, cy, list, layer, k, sx) {
   ctx.restore();
   return true;
 }
-// the thruster's flame: a blue pixel plume from the bell's mouth, longer while you hold focus
-function drawBellFlame(cx, cy, k, sx) {
-  const f = clamp(foldF, 0, 1.1), mouthY = cy + LP_MOUTH[0] * SHIP_S * k, hw0 = LP_MOUTH[1] * SHIP_S * k * 0.82 * (sx || 1);
-  const L = (13 + 7 * f + Math.sin(t * 37) * 1.5 + Math.random() * 1.5) * k, p = 1 / PXS, rows = Math.max(2, Math.round(L * PXS));
+// the thruster's flame: a blue pixel plume from the bell's mouth, longer while you hold focus. my, hw and len
+// (units, scale) place a smaller mouth, as on the new Lancer's two thruster pods.
+function drawBellFlame(cx, cy, k, sx, my, hw, len) {
+  const f = clamp(foldF, 0, 1.1), mouthY = cy + (my === undefined ? LP_MOUTH[0] : my) * SHIP_S * k, hw0 = (hw || LP_MOUTH[1]) * SHIP_S * k * 0.82 * (sx || 1);
+  const L = (13 + 7 * f + Math.sin(t * 37) * 1.5 + Math.random() * 1.5) * k * (len || 1), p = 1 / PXS, rows = Math.max(2, Math.round(L * PXS));
   ctx.globalCompositeOperation = 'lighter';
   for (let i = 0; i < rows; i++) {
     const u = i / rows, hw = Math.max(p / 2, Math.round(hw0 * Math.pow(1 - u, 0.75) * (1 - 0.1 * f) * PXS) / PXS);

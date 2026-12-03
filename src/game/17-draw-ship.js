@@ -68,7 +68,7 @@ function drawShip(x, y, s) {
   const RP = steel && SHIP_ROLL && rollArt() ? rollPick(SHIP_ROLL) : null;
   const EX = (steel ? 2.4 : art ? 5.4 : 4) * (RP ? Math.max(0.15, Math.abs(RP.c)) * (RP.mir ? -1 : 1) : 1), EY = steel ? 18 : art ? 15 : 13, EW = steel ? 1.5 : art ? 2.2 : 1.8;
   ctx.globalCompositeOperation = 'lighter';
-  const noJets = steel && s === undefined && lpArt() && lpBellOn();   // the thruster bell's flame takes over
+  const noJets = steel && s === undefined && lpArt() && (lpBellOn() || lpPodOn(0) || lpPodOn(1));   // the bell's or the pods' flames take over
   for (const ex of [-EX, EX]) {
     if (noJets) continue;
     const fl = (art || steel ? 12 : 9) + Math.sin(t * 40 + ex) * 1.5 + Math.random() * 2;
@@ -264,6 +264,7 @@ function drawPlayer() {
   if (ogReady && artOk('st_ship')) drawOutline(X, Y, shell, bx, RA, al);
   if (victory && victory.thrust > 0) drawCorkBlast(X, Y, victory.thrust, victory.ign || 0);
   if (lpArt() && lpBellOn()) withPose(() => drawBellFlame(X, Y, 1, bx));
+  if (lpArt() && SHIP === 0) withPose(() => drawPodFlames(X, Y, 1, bx));
   ctx.globalAlpha = al; withPose(() => drawArmour(X, Y, shell, 'under', 1, bx));
   ctx.globalAlpha = al; withPose(() => drawShip(X, Y), RA);
   SHIP_BANK = 0; SHIP_ROLL = 0;

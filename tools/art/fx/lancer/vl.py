@@ -5,8 +5,8 @@
 # outward: ring 0 is the two-panel prong and the nose; ring 1 the thruster pods (2) and the inner V arm (2 x 2);
 # ring 2 the outer V arm (3 along x 3 across). Each panel has an open and a focused polygon with the same corners,
 # blended at each fold step.
-# Painted from Pat's Gemini picture art/gen/ship_vl_gemini.jpg (made on the VL outline, framed 10 texels taller than
-# the Gull's so the prongs fit).
+# Painted from Pat's Gemini picture art/gen/ship_vl2_gemini.jpg (made on the VL outline, framed 10 texels taller
+# than the Gull's so the prongs fit).
 # Writes art/pixel/sv_lp{lv}_{p}, sv_lpm{lv}_{p}, sv_lpr_{p} with manifest entries, and src/game/06c3-vl-plates.js.
 # Run from the repo root: python3 tools/art/fx/lancer/vl.py
 import os, sys, json, math
@@ -20,7 +20,7 @@ from mutate_plates import mutate, kind_of
 from rival import recolor
 from possessed import hx
 ROOT = os.path.join(HERE, '..', '..', '..', '..'); OUT = os.path.join(ROOT, 'art', 'pixel'); GEN = os.path.join(ROOT, 'art', 'gen')
-PIC = os.path.join(GEN, 'ship_vl_gemini.jpg')
+PIC = os.path.join(GEN, 'ship_vl2_gemini.jpg')
 A.CW, A.CH = 104, 120; A.TRIM = hx('#ff5a6e'); A.BEAD = False
 U = 35.652173913043484 / 41; OX, OY = 0.087, -2.511; LV = 6
 BOX = (GP.BOX[0], GP.BOX[1] - 10, GP.BOX[2], GP.BOX[3]); GP.BOX = BOX   # blade_paint reads GP.BOX
@@ -48,12 +48,18 @@ def blade6(p0, p1, w0, w1, tip=4):
     dx, dy = p1[0] - p0[0], p1[1] - p0[1]; L = math.hypot(dx, dy); u = (dx / L, dy / L); n = (-u[1], u[0])
     P = lambda s, t: (p0[0] + u[0] * s + n[0] * t, p0[1] + u[1] * s + n[1] * t)
     return [P(0, -w0 / 2), P(L * 0.6, -(w0 + w1) / 4 - 0.5), P(L - tip, -w1 / 2), P(L, 0), P(L - tip * 0.6, w1 / 2), P(0, w0 / 2)]
-PRONG = ([(3, -9), (7, -10), (7.5, -42), (5, -54), (3, -44)], [(2, -9), (4, -10), (4.5, -26), (3, -31), (2, -27)])
-NOSE = ([(0, -36), (2.5, -28), (3.5, -14), (0, -10)], [(0, -36), (2.5, -28), (3.5, -14), (0, -10)])
-POD = ([(3.5, 21), (8.5, 21), (9, 30), (6.5, 34), (3.5, 31)], [(2.5, 21), (6.5, 21), (7, 29), (5, 32), (2.5, 29)])
-# folded, the inner arm sits just outside the jet's red core, which stays in view while you focus
-INNER = (blade6((3, 22), (17.3, 1.1), 7.5, 8), blade6((6.5, 21), (7, 3), 4.4, 3.8))
-OUTER = (blade6((14.7, 4.9), (29, -16), 8, 5.5), blade6((7.2, 2), (7.6, -15), 4.4, 3.2))
+# Dec 2 (Pat: "I like the added bulk around the core"): redrawn to Pat's second Gemini pair, ship_vl2_gemini.jpg
+# (armored) and ship_vl2_focused_gemini.jpg (focused): wider prongs that close into a shroud round the nose on focus,
+# shoulder blocks beside the nose, a centre plate round the red core (cut open so the core shows), chunkier arms; on
+# focus the outer arm pulls back into a short stub at the joint.
+PRONG = ([(2, -8), (9, -8), (9.5, -38), (5.5, -55), (2, -46)], [(2, -8), (9.5, -8), (9, -30), (0.5, -46), (0, -38)])
+NOSE = ([(0, -38), (3.5, -32), (5, -22), (4.5, -12), (0, -8)],) * 2
+SHOULDER = ([(4, -10), (9.5, -18), (12, -16), (14.5, -4), (13, 3), (4, 0)],) * 2
+DIAMOND = ([(0, -9), (4, -6), (9.5, 2), (6, 9), (2, 17), (0, 17)],) * 2
+POD = ([(2, 22), (9.5, 22), (9.5, 32), (5.75, 36), (2, 32)],) * 2
+INNER = (blade6((6.5, 21.5), (16, 6), 10, 10, 1), blade6((6.5, 21.5), (15, 5), 10, 9.5, 1))
+OUTER = (blade6((15.5, 5), (31.5, -14), 9.5, 9, 2.5), blade6((15.5, 5), (19.5, 0), 9.5, 9, 2.5))
+CORE, CORE_R = (0, 3), 5.2   # the jet's red core: every plate is cut open round it
 
 def rails(poly):
     """a blade6 arm as two rails from root to tip (one per side), each with its vertices' open arc-length params"""
@@ -86,13 +92,16 @@ def halves(p):
     return [([a, b, m2, m1], mid(a, b)), ([m1, m2, c, d, e], mid(m1, m2))]
 def panels(f):
     """the 18 entries (layer, polygon, root) at fold f: ring 0, then ring 1, then ring 2, each from the hull out;
-    the prong comes before the nose so the nose is drawn over it as the prongs slide back"""
+    the prong comes before the nose so the nose is drawn over it as the prongs close round it; the shoulder before
+    the centre plate, and both before the arms, so each overlaps the way Pat's picture does"""
     g = f * f * (3 - 2 * f)
     def at(pair): return [lp(a, b, g) for a, b in zip(*pair)]
     out = [(0, q, r) for q, r in halves(at(PRONG))]
-    nose = at(NOSE); out.append((0, nose, (1.0, lp(nose[3], nose[2], 0.3)[1])))
+    out.append((0, at(NOSE), (1.0, -9.0)))
+    out.append((1, at(SHOULDER), (5.0, -6.0)))
+    out.append((1, at(DIAMOND), (1.0, -7.0)))
     out += [(1, q, r) for q, r in halves(at(POD))]
-    out += [(1, q, r) for q, r in arm(at(INNER), OPEN_P[0], 2, 2)]
+    out += [(1, q, r) for q, r in arm(at(INNER), OPEN_P[0], 2, 1)]
     out += [(2, q, r) for q, r in arm(at(OUTER), OPEN_P[1], 3, 3)]
     assert [l for l, _, _ in out] == [0] * 3 + [1] * 6 + [2] * 9
     return out
@@ -101,30 +110,31 @@ def to_pic(q, w, h):
     """ship-texel polygon -> pixel polygon on the Gemini picture"""
     kx, ky = w / (BOX[2] - BOX[0]), h / (BOX[3] - BOX[1])
     return [(((x + A.CW / 2) * 2 - BOX[0]) * kx, ((y + A.CH / 2) * 2 - BOX[1]) * ky) for x, y in q]
-def even_arms(a):
-    """Gemini drew the outer half of each V arm flatter and darker than the inner half: pull its tones (keeping the
-    dark outline) up to the inner arm's, side by side, so the arm reads as one piece"""
+def lights(a):
+    """Pat: "You can add details if you want like the lights": cyan running lights painted onto the picture before
+    the plates are sampled from it, a bar down each arm and a slot on each shoulder, like the first Gemini Lancer's
+    seams"""
     from PIL import ImageDraw
-    h, w = a.shape[:2]
-    def mask(q):
-        m = Image.new('L', (w, h), 0); d = ImageDraw.Draw(m)
-        for sgn in (1, -1): d.polygon([(x, y) for x, y in to_pic([(sgn * x, y) for x, y in q], w, h)], fill=255)
-        return np.array(m) > 0
-    keyed = ~((a[..., 0] > a[..., 1] + 30) & (a[..., 2] > a[..., 1] + 30))
-    lum = a.sum(-1) / 3
-    mo, mi = mask(OUTER[0]) & keyed, mask(INNER[0]) & keyed & ~mask(OUTER[0])
-    body = lambda m: m & (lum > 45)   # leave the outline and the deepest seams alone
-    o, i = a[body(mo)].astype(float), a[body(mi)].astype(float)
-    sc = i.std(0) / np.maximum(1, o.std(0))
-    b = a.astype(float); sel = body(mo)
-    b[sel] = (b[sel] - o.mean(0)) * sc + i.mean(0)
-    return np.clip(b, 0, 255).astype(np.int64)
+    h, w = a.shape[:2]; im = Image.fromarray(a.astype(np.uint8)); d = ImageDraw.Draw(im)
+    def bar(p0, p1, t0, t1, wd):
+        q0, q1 = lp(p0, p1, t0), lp(p0, p1, t1); L = math.hypot(q1[0] - q0[0], q1[1] - q0[1])
+        n = (-(q1[1] - q0[1]) / L * wd / 2, (q1[0] - q0[0]) / L * wd / 2)
+        quad = [(q0[0] + n[0], q0[1] + n[1]), (q1[0] + n[0], q1[1] + n[1]), (q1[0] - n[0], q1[1] - n[1]), (q0[0] - n[0], q0[1] - n[1])]
+        for sgn in (1, -1):
+            pts = to_pic([(sgn * x, y) for x, y in quad], w, h)
+            d.polygon(pts, fill=(28, 120, 160), outline=(20, 24, 34))
+            cx, cy = sum(x for x, _ in pts) / 4, sum(y for _, y in pts) / 4
+            d.polygon([(cx + (x - cx) * 0.55, cy + (y - cy) * 0.55) for x, y in pts], fill=(120, 240, 255))
+    bar((15.5, 5), (31.5, -14), 0.5, 0.82, 1.1)
+    bar((6.5, 21.5), (16, 6), 0.3, 0.62, 1.1)
+    bar((11, -14), (11.6, -8), 0, 1, 1.0)
+    return np.array(im).astype(np.int64)
 
-PIECE_OF = [0, 0, 1, 2, 2, 3, 3, 3, 3] + [4] * 9   # panel -> piece (prong, nose, pod, inner arm, outer arm)
+PIECE_OF = [0, 0, 1, 2, 3, 4, 4, 5, 5] + [6] * 9   # panel -> piece (prong, nose, shoulder, centre, pod, inner arm, outer arm)
 def pieces(f):
     g = f * f * (3 - 2 * f)
     def at(pair): return [lp(a, b, g) for a, b in zip(*pair)]
-    return [(0, at(P), (0, 0)) for P in (PRONG, NOSE, POD, INNER, OUTER)]
+    return [(0, at(P), (0, 0)) for P in (PRONG, NOSE, SHOULDER, DIAMOND, POD, INNER, OUTER)]
 def grow(a, n):
     for _ in range(n):
         p = np.pad(a, 1); a = a | p[:-2, 1:-1] | p[2:, 1:-1] | p[1:-1, :-2] | p[1:-1, 2:]
@@ -148,10 +158,16 @@ def paint(im, c, p, cw, ch, p0, src, i, f, box):
     out[~a] = 0
     seam = GP.rim(a) & ~GP.rim(pm) & pm
     out[seam, :3] = (out[seam, :3].astype(int) * 0.72).astype(np.uint8)
+    h, w = a.shape; yy, xx = np.mgrid[0:h, 0:w]
+    tx = (c[0] + xx + 0.5) / 2 - cw / 2; ty = (c[1] + yy + 0.5) / 2 - ch / 2
+    hole = (tx - CORE[0]) ** 2 + (ty - CORE[1]) ** 2 < CORE_R ** 2
+    if (hole & a).any():
+        out[hole] = 0; left = out[..., 3] > 0
+        lip = left & grow(hole, 1); out[lip, :3] = GP.OLC
     return out[2:-2, 2:-2]
 
 def source():
-    a = even_arms(np.array(Image.open(PIC).convert('RGB')).astype(np.int64))
+    a = lights(np.array(Image.open(PIC).convert('RGB')).astype(np.int64))
     ok = GHS.keyed(a.astype(np.int16)) & ~((a[..., 0] > a[..., 1] + 30) & (a[..., 2] > a[..., 1] + 30))
     S = np.zeros((a.shape[0] + 1, a.shape[1] + 1, 3), np.int64); N = np.zeros((a.shape[0] + 1, a.shape[1] + 1), np.int64)
     S[1:, 1:] = np.cumsum(np.cumsum(a * ok[..., None], 0), 1); N[1:, 1:] = np.cumsum(np.cumsum(ok, 0), 1)
