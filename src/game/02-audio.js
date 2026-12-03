@@ -1,7 +1,7 @@
 // ---------- audio ----------
 let actx = null, master = null, musicGain = null, noiseBuf = null, brownBuf = null;
 // the music sits a little under the effects, and dips for a moment under big hits (duck() below)
-let MUSIC_VOL = 0.28 * musVol / 10;   // Dec 3 (Pat): the songs are mastered loud (about -10 LUFS), so 10 sits ~3 dB lower than it did
+let MUSIC_VOL = 0.22 * musVol / 10;   // Dec 3 (Pat): the songs are mastered loud (about -10 LUFS), so 10 sits ~5 dB lower than it did
 const lastSfx = {};
 function gate(name, ms) { const n = performance.now(); if (n - (lastSfx[name] || 0) < ms) return false; lastSfx[name] = n; return true; }
 function ensureAudio() {

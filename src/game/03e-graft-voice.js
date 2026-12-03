@@ -179,7 +179,7 @@ const GV_RECIPE = {
   GRISTLE: { hit: [['gv_snap', 0.45, 0, 1], ['gv_growl', 0.45, 0.006, 0.4], ['gv_thumpH', 0.40, 0.002, 0]], seal: 0.34 },
   ANVIL:   { hit: [['gv_slam', 0.55, 0, 1], ['gv_wet', 0.38, 0.01, 0.5], ['gv_thumpH', 0.36, 0.003, 0]], seal: 0.3 },
   // Dec 3: Pat's recorded graft (ElevenLabs), alone on the clamp, climbing a semitone a link; MAW stands in until it decodes
-  'GRAFT A': { hit: [['sx_graft', 0.9, 0, 1]], seal: 0, need: 'sx_graft' },
+  'GRAFT A': { hit: [['sx_graft', 1.5, 0, 1]], seal: 0, need: 'sx_graft' },
 };
 let gvAt = 0;
 // the clamp: called when a tendril closes on its seed (06b graftClamp)
@@ -202,7 +202,7 @@ function gvSeat(g) {
 }
 // the catch: the tendril lashes out (in place of the old graft sound, which fired here)
 function gvCatch(x) { if (gate('gvlash', 40)) bank('gv_lash', 0.18, { pan: panX(x), vary: 0.08 }); }
-function gvGraze(x) { if (gate('graze', 45)) bank('gv_skritch', 0.12, { pan: panX(x), vary: 0.1 }); }
+function gvGraze(x) { if (gate('graze', 45) && !bank('sx_graze', 0.32, { pan: panX(x), vary: 0.1 })) bank('gv_skritch', 0.12, { pan: panX(x), vary: 0.1 }); }   // Dec 3: Pat's recorded graze
 // Options: hearing a voice plays a short run, catch to seat, so you hear the whole graft
 function gvDemo() {
   for (let i = 0; i < 5; i++) {

@@ -27,7 +27,7 @@ const opt = { page: 'main', row: 0, col: 0, listen: null, t: 0 };
 function openOptions(from) { optFrom = from; state = 'options'; opt.page = 'main'; opt.row = 0; opt.listen = null; opt.t = 0; ensureAudio(); uiTick(1); }
 function closeOptions() { state = optFrom; opt.listen = null; uiTick(0); }
 function uiTick(k) { tone(k ? 720 : 520, 0.05, 'triangle', 0.05); }
-function setMusicVol(v) { musVol = clamp(v, 0, 10); store('graft.musvol', String(musVol)); MUSIC_VOL = 0.28 * musVol / 10; if (musicGain && musicOn) { try { musicGain.gain.cancelScheduledValues(0); } catch (e) {} musicGain.gain.value = MUSIC_VOL; } }
+function setMusicVol(v) { musVol = clamp(v, 0, 10); store('graft.musvol', String(musVol)); MUSIC_VOL = 0.22 * musVol / 10; if (musicGain && musicOn) { try { musicGain.gain.cancelScheduledValues(0); } catch (e) {} musicGain.gain.value = MUSIC_VOL; } }
 function setSfxVol(v) { sfxVol = clamp(v, 0, 10); store('graft.sfxvol', String(sfxVol)); if (sfxBus) sfxBus.gain.value = sfxVol / 10; }
 function optRows() { return opt.page === 'main' ? OPT_ROWS : CTL_ROWS; }
 function optMove(d) { const n = optRows().length; opt.row = (opt.row + d + n) % n; uiTick(1); }

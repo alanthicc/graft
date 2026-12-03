@@ -93,6 +93,7 @@ const sfx = {
   // your gun: a tight, punchy pulse with a little kick under it, short so it never smears
   shot() {
     if (!gate('shot', 100)) return;
+    if (bank('sx_gun', 0.2, { vary: 0.06 })) return;   // Dec 3: Pat's recorded gun
     if (bank('shot', 0.13, { lp: 5200, vary: 0.08 })) return;
     sn(0.04, 0.09, 'bandpass', 2600, 1300, { q: 1.8 });
     sv('square', 1500, 320, 0.045, 0.035, { lp: 3600 });
@@ -164,7 +165,7 @@ const sfx = {
     sn(0.45, 0.05, 'bandpass', 900, 3200, { attack: 0.08, q: 1.2, verb: 0.4 });
     [440, 554.4, 659.3].forEach((f, i) => sv('triangle', f, f, 0.9, 0.035, { delay: 0.03 + i * 0.035, attack: 0.02, lp: 3000, verb: 0.6 }));
   },
-  graze(x) { if (gvOn()) return gvGraze(x); if (gate('graze', 50)) sn(0.025, 0.04, 'highpass', 6500, 9000); },
+  graze(x) { if (gvOn() || (BANK.sx_graze || []).length) return gvGraze(x); if (gate('graze', 50)) sn(0.025, 0.04, 'highpass', 6500, 9000); },
   // a graft breaking: brittle crunch grains, a glassy ring and a dull knock
   crack() {
     if (!gate('crack', 45)) return;
@@ -177,6 +178,7 @@ const sfx = {
   // a thorn breaking a graft on your armour: a hard, dry hit on steel
   armor(x) {
     if (!gate('armor', 60)) return;
+    if (bank('sx_plate_break', 0.85, { pan: panX(x), vary: 0.06, verb: 0.08 })) return;   // Dec 3: Pat's recorded plate break
     if (!bank('armor', 0.85, { pan: panX(x), vary: 0.05, verb: 0.08 })) { sfx.crack(); sn(0.06, 0.3, 'bandpass', 2400, 900, { q: 1.5 }); }
     sv('sine', 110, 40, 0.1, 0.22, { dirt: true });
   },
@@ -202,6 +204,7 @@ const sfx = {
   // gun hitting an enemy: a hard chitin crack with a little meat behind it
   hit(x) {
     if (!gate('hit', 55)) return;
+    if (bank('sx_enemy_hit', 0.55, { pan: panX(x), vary: 0.1 })) return;   // Dec 3: Pat's recorded hit
     if (bank('impact', 0.42, { pan: panX(x), vary: 0.12 })) return;
     sn(0.04, 0.16, 'bandpass', 3000, 1500, { q: 3 });
     sv('square', 340, 110, 0.05, 0.05, { dirt: true });
@@ -237,7 +240,7 @@ const sfx = {
   tankGun(x) { if (!gate('tankGun', 90)) return; sv('sine', 110, 42, 0.2, 0.32, { dirt: true, pan: panX(x) }); sn(0.16, 0.22, 'lowpass', 1100, 140, { brown: true, pan: panX(x) }); sv('square', 420, 90, 0.05, 0.05, { dirt: true }); },
   // v38: a Stage 4 wall tearing plates off: a wet low rip and a squelch
   wallTear(x) { sn(0.22, 0.3, 'bandpass', 900, 260, { brown: true, pan: panX(x) }); sv('sawtooth', 160, 55, 0.18, 0.12, { dirt: true, pan: panX(x) }); sv('sine', 70, 38, 0.25, 0.28, { pan: panX(x) }); },
-  ping() { if (!gate('ping', 70)) return; sv('sine', 2400, 2300, 0.12, 0.035, { verb: 0.5 }); sv('sine', 3620, 3500, 0.08, 0.02); sn(0.015, 0.06, 'highpass', 5000, 0); },
+  ping() { if (!gate('ping', 70)) return; if (bank('sx_armor_deflect', 0.45, { vary: 0.08 })) return; sv('sine', 2400, 2300, 0.12, 0.035, { verb: 0.5 }); sv('sine', 3620, 3500, 0.08, 0.02); sn(0.015, 0.06, 'highpass', 5000, 0); },
   // explosions. Small (a drone, a sower): a cracking transient, an overdriven body that closes down, a hard
   // sub kick and debris. Big (a husk, a boss part): the same with a long brown-noise rumble, a second blast,
   // metal debris ringing out, and the music pulled down for a second so it lands.
