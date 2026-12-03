@@ -112,7 +112,8 @@ const TL4 = [
   // Dec 2 (Pat: the opening got too chaotic once the ground joined in): the spokes get the air to themselves, and the
   // waves around them are thinned so there is one thing to read at a time
   [20.5, () => { lancer(180, { mode: 'spokes', n: 3, ty: 120, life: 5.6 }); }],
-  [22, () => { crawler(); }],
+  // Dec 3 (Pat): the latching fluke is Stage 4's new threat (it was Stage 5's vine; the Root keeps its own)
+  [22, () => { showBanner('FLUKES', 'THEY LATCH ON AND SLOW YOU. RELEASE TO SHAKE THEM OFF', '#d8e070', 2.8); flukeDrift(4); later(1.5, () => crawler()); }],
   [24, () => { husk(180); clot(100); }],
   [27.5, () => { droneWave('center', 5); antibodySwarm(3); }],
   [31, () => { laserBars(8, { col: '#ff5a6e' }); clot(180); later(2.4, () => laserBars(8, { col: '#ff5a6e' })); }],
@@ -137,7 +138,7 @@ const TL4 = [
   [88, () => helixPair()],
   [100.5, () => { lancer(90, { mode: 'fan' }); lancer(270, { mode: 'sweep', ty: 120 }); antibodySwarm(3); }],
   [102.5, () => { crawler(); crawler(); pucker(); }],
-  [105, () => { clot(100); clot(180); clot(260); needlerSquad(4); }],
+  [105, () => { clot(100); clot(180); clot(260); later(1.2, () => flukeDrift(6, { seeds: false })); }],
   [107.5, () => { pucker(); pucker(); }],
   [109.5, () => { sower(180, { ty: 110 }); antibodySwarm(5); }],
   [114.5, () => capillaryClot(180)],

@@ -82,10 +82,10 @@ function tankShell(e, a, spd, r, thorn) {
 }
 // v43: any ground enemy's shot. It starts on the ground and climbs for TANK_RISE seconds before it is live;
 // gv is how fast that ground scrolls, so the smoke it leaves stays on the ground
-function groundShell(mx, my, a, spd, r, thorn, gv) {
+function groundShell(mx, my, a, spd, r, thorn, gv, fluke) {
   const s = spd * MODE.bspd * heatSpd();
   parts.push({ x: mx, y: my, vx: 0, vy: 0, life: 0.14, max: 0.14, size: 10, kind: 'muzzle', color: '#ffd28a' });
-  hazards.push({ t: 0, x: mx, y: my, vx: Math.cos(a) * s, vy: Math.sin(a) * s, a, spd, r, thorn: !!thorn, trail: [],
+  hazards.push({ t: 0, x: mx, y: my, vx: Math.cos(a) * s, vy: Math.sin(a) * s, a, spd, r, thorn: !!thorn, fluke: !!fluke, trail: [],
     update(h, dt) {
       h.x += h.vx * dt; h.y += h.vy * dt;
       if (Math.random() < dt * 45) h.trail.push({ x: h.x, y: h.y, life: 0, max: rand(0.25, 0.4) });
@@ -93,7 +93,7 @@ function groundShell(mx, my, a, spd, r, thorn, gv) {
       h.trail = h.trail.filter(q => q.life < q.max);
       if (h.t >= TANK_RISE) {
         h.dead = true;
-        if (state === 'play' && player.alive) { eshot(h.x, h.y, h.a, h.spd, h.thorn, h.thorn ? undefined : h.r); parts.push({ x: h.x, y: h.y, vx: 0, vy: 0, life: 0.1, max: 0.1, size: 6, kind: 'muzzle', color: '#ffe0b0' }); }
+        if (state === 'play' && player.alive) { if (h.fluke) vineShot(h.x, h.y, h.a, h.spd, { skin: 'fluke' }); else eshot(h.x, h.y, h.a, h.spd, h.thorn, h.thorn ? undefined : h.r); parts.push({ x: h.x, y: h.y, vx: 0, vy: 0, life: 0.1, max: 0.1, size: 6, kind: 'muzzle', color: '#ffe0b0' }); }
       }
     },
     draw(h) {
@@ -108,7 +108,7 @@ function groundShell(mx, my, a, spd, r, thorn, gv) {
       ctx.globalAlpha = 1; ctx.fillStyle = u < 0.5 ? '#2a1418' : '#5a2236';
       if (PIX) pxDisc(h.x, h.y, R + 0.8);
       ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.15 + 0.85 * g;
-      if (PIX) { ctx.fillStyle = h.thorn ? '#ff5d6c' : '#ff8fc0'; pxDisc(h.x, h.y, R * 0.75); ctx.fillStyle = '#ffe6f2'; ctx.globalAlpha = u * u; pxDisc(h.x - R * 0.2, h.y - R * 0.2, R * 0.35); }
+      if (PIX) { ctx.fillStyle = h.fluke ? '#b8c84a' : h.thorn ? '#ff5d6c' : '#ff8fc0'; pxDisc(h.x, h.y, R * 0.75); ctx.fillStyle = '#ffe6f2'; ctx.globalAlpha = u * u; pxDisc(h.x - R * 0.2, h.y - R * 0.2, R * 0.35); }
       ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
     } });
 }

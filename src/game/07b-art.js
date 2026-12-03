@@ -65,15 +65,17 @@ const artOk = (k) => !ART_OFF && !!SPR[k] && SPR[k].ok;
 // the jet, its roll frames and glow, and the graft plates) for that twin when it is drawn. The stage infection
 // variants of the jet all draw the one grown jet. tools/art/fx/lancer/bio_skin.py makes the twins.
 const SKINS = ['MACHINED', 'GROWN'];
-let SKIN = (() => { const v = parseInt(store('graft.skin'), 10); return v === 1 ? 1 : 0; })();
+// Dec 3 (Pat): the skin option is off for now while he thinks on it, so every ship is machined; the grown art stays.
+let SKIN = 0;
 const SKIN_K = {};
 // Dec 2 (Pat): the ship (Options, SHIP). Each ship grows its own armour shape from the ship sketches: its plates are
 // twins of the old Lancer's st_lp... plates (and their mutated and rival twins) under its own prefix, placed by its
 // own plate data. LANCER is the new VL Lancer (sv_, LP_V, tools/art/fx/lancer/vl.py), GULL the gull arrowhead (sg_,
 // LP_G, gull.py), OLD LANCER the fan-blade switchblade (st_, LP_L), kept for comparison.
-const SHIPS = ['LANCER', 'GULL', 'OLD LANCER'], SHIP_PRE = ['sv', 'sg', ''], SHIP_LP = () => [LP_V, LP_G, LP_L];
+// Dec 3 (Pat): the old Lancer is out of Options; its art and code stay (OLD_LANCER) in case it comes back.
+const SHIPS = ['LANCER', 'GULL'], SHIP_PRE = ['sv', 'sg', ''], SHIP_LP = () => [LP_V, LP_G, LP_L];
 const OLD_LANCER = 2;
-let SHIP = (() => { const v = parseInt(store('graft.ship'), 10); return v === 1 || v === 2 ? v : 0; })();
+let SHIP = (() => { const v = parseInt(store('graft.ship'), 10); return v === 1 ? 1 : 0; })();
 let SHIP_K = {};
 function setShip(v) { SHIP = v; LP = SHIP_LP()[SHIP]; SHIP_K = {}; }
 setShip(SHIP);

@@ -2,7 +2,8 @@
 // Both are down on the land, so they get the tank treatment: drawn small and dim, under everything that flies, the
 // ship passes over them, and their shots start on the ground and climb (groundShell) before they are live.
 //   pucker: a sphincter grown into a mesa top. It sits shut, and on every fourth beat it opens and lobs a burst.
-//   crawler: a leech that crawls along a canyon floor beside the river, against the current, and spits as it goes.
+//   crawler: a leech that crawls along a canyon floor beside the river, against the current, and spits as it goes
+//   (from the flukes' entrance on, every other spit carries a fluke of its own).
 const S4_USED = new Set();
 // a free spot of the given kind ('mesa' or 'floor') just above the top of the screen, as [x, y] on screen
 function s4Spot(kind, ahead) {
@@ -79,7 +80,12 @@ function crawler(o) {
       const [x, m, hw, a] = s4Along(e.r, e.u), lane = e.side * (hw * 1.9 + 3);
       e.x = x + Math.cos(a + Math.PI / 2) * lane; e.y = s4Y(m + Math.sin(a + Math.PI / 2) * lane); e.a = a;
       e.shotT -= dt;
-      if (e.shotT <= 0 && e.y > 30 && e.y < H * 0.7) { e.shotT = 1.5; const aa = aim(e.x, e.y); for (const d of [-0.12, 0.12]) groundShell(e.x, e.y, aa + d, 98, 3.2, false, S4.v); }
+      if (e.shotT <= 0 && e.y > 30 && e.y < H * 0.7) {
+        e.shotT = 1.5; e.vol = (e.vol || 0) + 1; const aa = aim(e.x, e.y);
+        // Dec 3: once the flukes have shown themselves, every other spit carries one between its two seeds
+        for (const d of [-0.12, 0.12]) groundShell(e.x, e.y, aa + d, 98, 3.2, false, S4.v);
+        if (stageN === 4 && stageT > 21.5 && e.vol % 2 === 0) groundShell(e.x, e.y, aa, 84, 3.2, false, S4.v, true);
+      }
       if (e.y > H + 30) e.gone = true;
     },
     onDeath(e) { explode(e.x, e.y, 0.45); spark(e.x, e.y, 8, '#c04050', 100); },
