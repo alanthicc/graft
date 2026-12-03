@@ -26,6 +26,7 @@ function lpPick(bx, by) {
     let best = -1, bd = 1e9;
     for (let si = 0; si < RING_N[ri]; si++) {
       if (rings[ri][si] || si % 2 !== sd) continue;
+      if (SHIP) { best = si; break; }   // the Gull's panels grow from the hull outward, in slot order
       const [x, y] = lpWorld(lpIndex(ri, si), player.x, player.y, 1), d = (x - bx) ** 2 + (y - by) ** 2;
       if (d < bd) { bd = d; best = si; }
     }
@@ -35,7 +36,7 @@ function lpPick(bx, by) {
 }
 // the thruster bell is two plates at the tail; with both on, it fires
 function lpBellOn() {
-  if (state === 'title' || state === 'attract' || !player.alive) return false;
+  if (SHIP || state === 'title' || state === 'attract' || !player.alive) return false;   // the Gull has no bell
   const a = rings[2][LP_BELL[0] - 18], b = rings[2][LP_BELL[1] - 18];
   return !!(a && b && a.fly <= 0 && b.fly <= 0);
 }

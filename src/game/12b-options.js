@@ -21,7 +21,7 @@ function keyName(code) {
     .replace('ControlLeft', 'L-CTRL').replace('ControlRight', 'R-CTRL').replace('AltLeft', 'L-ALT').replace('AltRight', 'R-ALT').replace('Space', 'SPACE').toUpperCase();
 }
 const SHAKE_NAMES = ['OFF', 'HALF', 'FULL'];
-const OPT_ROWS = ['mode', 'music', 'sfx', 'graftsnd', 'skin', 'voice', 'shake', 'rumble', 'story', 'lesson', 'controls', 'back'];
+const OPT_ROWS = ['mode', 'music', 'sfx', 'graftsnd', 'ship', 'skin', 'voice', 'shake', 'rumble', 'story', 'lesson', 'controls', 'back'];
 const CTL_ROWS = ['up', 'down', 'left', 'right', 'focus', 'release', 'pause', 'reset', 'back'];
 const opt = { page: 'main', row: 0, col: 0, listen: null, t: 0 };
 function openOptions(from) { optFrom = from; state = 'options'; opt.page = 'main'; opt.row = 0; opt.listen = null; opt.t = 0; ensureAudio(); uiTick(1); }
@@ -39,6 +39,7 @@ function optChange(d) {
   if (r === 'music') setMusicVol(musVol + d);
   else if (r === 'sfx') { setSfxVol(sfxVol + d); sfx.bud(sfxVol); return; }
   else if (r === 'graftsnd') { graftSnd = (graftSnd + d + GRAFT_SNDS.length) % GRAFT_SNDS.length; store('graft.graftsnd', String(graftSnd)); if (gvOn()) gvDemo(); else for (let i = 0; i < 6; i++) sfx.graft(i, W / 2); return; }
+  else if (r === 'ship') { setShip((SHIP + d + SHIPS.length) % SHIPS.length); store('graft.ship', String(SHIP)); return; }
   else if (r === 'skin') { SKIN = (SKIN + d + SKINS.length) % SKINS.length; store('graft.skin', String(SKIN)); return; }
   else if (r === 'voice') { setVoice(!voiceOn); if (voiceOn) say('Voice on.', 5); }
   else if (r === 'shake') { shakeLvl = (shakeLvl + d + 3) % 3; store('graft.shake', String(shakeLvl)); shake = 0.5; }
@@ -102,7 +103,7 @@ function optTap(gx, gy) {
   if (i < 0 || i >= optRows().length) { optBack(); return; }
   opt.row = i;
   const r = optRows()[i];
-  if (opt.page === 'main' && ['mode', 'music', 'sfx', 'graftsnd', 'skin', 'shake'].includes(r)) optChange(gx < W / 2 + 40 ? -1 : 1);
+  if (opt.page === 'main' && ['mode', 'music', 'sfx', 'graftsnd', 'ship', 'skin', 'shake'].includes(r)) optChange(gx < W / 2 + 40 ? -1 : 1);
   else if (opt.page === 'controls' && CTL_ROWS.slice(0, 7).includes(r)) { opt.col = gx > 250 ? 1 : 0; optSelect(); }
   else optSelect();
 }
@@ -111,6 +112,7 @@ function optValue(r) {
   if (r === 'music') return musVol;
   if (r === 'sfx') return sfxVol;
   if (r === 'graftsnd') return GRAFT_SNDS[graftSnd];
+  if (r === 'ship') return SHIPS[SHIP];
   if (r === 'skin') return SKINS[SKIN];
   if (r === 'voice') return voiceOn ? 'ON' : 'OFF';
   if (r === 'shake') return SHAKE_NAMES[shakeLvl];
@@ -119,7 +121,7 @@ function optValue(r) {
   if (r === 'lesson') return lessonOn ? 'ON' : 'OFF';
   return '';
 }
-const OPT_LABEL = { mode: 'DIFFICULTY', music: 'MUSIC', sfx: 'EFFECTS', graftsnd: 'GRAFT SOUND', skin: 'SHIP SKIN', voice: 'ANNOUNCER', shake: 'SCREEN SHAKE', rumble: 'RUMBLE', story: 'STORY SCENES', lesson: 'HOW TO PLAY', controls: 'CONTROLS', back: 'BACK',
+const OPT_LABEL = { mode: 'DIFFICULTY', music: 'MUSIC', sfx: 'EFFECTS', graftsnd: 'GRAFT SOUND', ship: 'SHIP', skin: 'SHIP SKIN', voice: 'ANNOUNCER', shake: 'SCREEN SHAKE', rumble: 'RUMBLE', story: 'STORY SCENES', lesson: 'HOW TO PLAY', controls: 'CONTROLS', back: 'BACK',
   up: 'UP', down: 'DOWN', left: 'LEFT', right: 'RIGHT', focus: 'FOCUS', release: 'RELEASE', pause: 'PAUSE', reset: 'RESET TO DEFAULTS' };
 function drawOptions() {
   opt.t += 1 / 60;
@@ -158,6 +160,7 @@ function drawOptions() {
     : opt.page === 'main' ? 'UP/DOWN: MOVE   LEFT/RIGHT: CHANGE   ENTER: PICK   ESC: BACK' : 'LEFT/RIGHT: KEY OR PAD   ENTER: REBIND   ESC: BACK';
   txt(hint, W / 2, hy, 7, UI.mute, 'center', FM, 500);
   if (opt.page === 'main' && OPT_ROWS[opt.row] === 'graftsnd') txt(gvOn() ? 'Hits as the tendril bites the seed, then seals it in.' : 'The sound when a seed grafts onto a bullet.', W / 2, hy + 12, 7, UI.soft, 'center', FM, 500);
+  if (opt.page === 'main' && OPT_ROWS[opt.row] === 'ship') txt(SHIP ? 'Gull: gull wings that fold into an arrowhead.' : 'Lancer: fan blades that snap shut like a knife.', W / 2, hy + 12, 7, UI.soft, 'center', FM, 500);
   if (opt.page === 'main' && OPT_ROWS[opt.row] === 'skin') txt(SKIN ? 'Bone and living shell, grown from the Root.' : 'Steel plating, as the ship was built.', W / 2, hy + 12, 7, UI.soft, 'center', FM, 500);
   if (opt.page === 'main' && OPT_ROWS[opt.row] === 'lesson') txt('Maro walks you through the ship at the start of Stage 1.', W / 2, hy + 12, 7, UI.soft, 'center', FM, 500);
   if (opt.page === 'main' && OPT_ROWS[opt.row] === 'mode') txt(optFrom === 'paused' ? 'Difficulty changes between runs.' : MODE.desc, W / 2, hy + 12, 7, UI.soft, 'center', FM, 500);
