@@ -67,18 +67,20 @@ const artOk = (k) => !ART_OFF && !!SPR[k] && SPR[k].ok;
 const SKINS = ['MACHINED', 'GROWN'];
 let SKIN = (() => { const v = parseInt(store('graft.skin'), 10); return v === 1 ? 1 : 0; })();
 const SKIN_K = {};
-// Dec 2 (Pat): the ship (Options, SHIP). The GULL grows its armour in the gull-arrowhead shape from the ship
-// sketches: its plates are sg_lp... twins of the Lancer's st_lp... plates (and their mutated and rival twins), placed
-// by LP_G. tools/art/fx/lancer/gull.py makes them.
-const SHIPS = ['LANCER', 'GULL'];
-let SHIP = (() => { const v = parseInt(store('graft.ship'), 10); return v === 1 ? 1 : 0; })();
-const SHIP_K = {};
-function setShip(v) { SHIP = v; LP = SHIP ? LP_G : LP_L; }
+// Dec 2 (Pat): the ship (Options, SHIP). Each ship grows its own armour shape from the ship sketches: its plates are
+// twins of the old Lancer's st_lp... plates (and their mutated and rival twins) under its own prefix, placed by its
+// own plate data. LANCER is the new VL Lancer (sv_, LP_V, tools/art/fx/lancer/vl.py), GULL the gull arrowhead (sg_,
+// LP_G, gull.py), OLD LANCER the fan-blade switchblade (st_, LP_L), kept for comparison.
+const SHIPS = ['LANCER', 'GULL', 'OLD LANCER'], SHIP_PRE = ['sv', 'sg', ''], SHIP_LP = () => [LP_V, LP_G, LP_L];
+const OLD_LANCER = 2;
+let SHIP = (() => { const v = parseInt(store('graft.ship'), 10); return v === 1 || v === 2 ? v : 0; })();
+let SHIP_K = {};
+function setShip(v) { SHIP = v; LP = SHIP_LP()[SHIP]; SHIP_K = {}; }
 setShip(SHIP);
 function shipPlateKey(k) {
   if (k.charCodeAt(0) !== 115 || k.charCodeAt(1) !== 116 || k.charCodeAt(3) !== 108 || k.charCodeAt(4) !== 112) return k;
   let r = SHIP_K[k];
-  if (r === undefined) { const b = 'sg' + k.slice(2); r = SHIP_K[k] = typeof ART_SRC !== 'undefined' && ART_SRC[b] ? b : k; }
+  if (r === undefined) { const b = SHIP_PRE[SHIP] + k.slice(2); r = SHIP_K[k] = SHIP_PRE[SHIP] && typeof ART_SRC !== 'undefined' && ART_SRC[b] ? b : k; }
   return r;
 }
 function skinKey(k) {
@@ -90,7 +92,7 @@ function skinKey(k) {
 // ART_DIM px/py (game units) is the offset from the image centre to the sprite's pivot, which lands on (x, y);
 // oy then pushes the sprite out along its own y axis (petals on a ring)
 function spr(k, x, y, sc, rot, oy) {
-  if (SHIP) { const g = shipPlateKey(k); if (g !== k) k = g; else if (SKIN) k = skinKey(k); } else if (SKIN) k = skinKey(k);
+  if (SHIP !== OLD_LANCER) { const g = shipPlateKey(k); if (g !== k) k = g; else if (SKIN) k = skinKey(k); } else if (SKIN) k = skinKey(k);
   if (!artOk(k)) return false;
   const s = SPR[k], d = ART_DIM[k]; let w = s.w * sc, h = s.h * sc;
   ctx.save(); ctx.translate(x, y); if (rot) ctx.rotate(rot);
@@ -130,7 +132,7 @@ function snapPx(x0, y0) {
 }
 // an additive glow layer (NAME_glow.png) at the given strength, so veins, eyes and engines can pulse
 function sprGlow(k, x, y, sc, rot, a, oy) {
-  if (SHIP) { const g = shipPlateKey(k); if (g !== k) k = g; else if (SKIN) k = skinKey(k); } else if (SKIN) k = skinKey(k);
+  if (SHIP !== OLD_LANCER) { const g = shipPlateKey(k); if (g !== k) k = g; else if (SKIN) k = skinKey(k); } else if (SKIN) k = skinKey(k);
   if (!artOk(k) || !(a > 0)) return false;
   const s = SPR[k], d = ART_DIM[k], w = s.w * sc, h = s.h * sc;
   if (oy) { x -= Math.sin(rot || 0) * oy; y += Math.cos(rot || 0) * oy; }

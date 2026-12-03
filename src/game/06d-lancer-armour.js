@@ -26,7 +26,7 @@ function lpPick(bx, by) {
     let best = -1, bd = 1e9;
     for (let si = 0; si < RING_N[ri]; si++) {
       if (rings[ri][si] || si % 2 !== sd) continue;
-      if (SHIP) { best = si; break; }   // the Gull's panels grow from the hull outward, in slot order
+      if (SHIP !== OLD_LANCER) { best = si; break; }   // the new Lancer's and the Gull's panels grow from the hull outward, in slot order
       const [x, y] = lpWorld(lpIndex(ri, si), player.x, player.y, 1), d = (x - bx) ** 2 + (y - by) ** 2;
       if (d < bd) { bd = d; best = si; }
     }
@@ -36,7 +36,7 @@ function lpPick(bx, by) {
 }
 // the thruster bell is two plates at the tail; with both on, it fires
 function lpBellOn() {
-  if (SHIP || state === 'title' || state === 'attract' || !player.alive) return false;   // the Gull has no bell
+  if (SHIP !== OLD_LANCER || state === 'title' || state === 'attract' || !player.alive) return false;   // only the old Lancer has a bell
   const a = rings[2][LP_BELL[0] - 18], b = rings[2][LP_BELL[1] - 18];
   return !!(a && b && a.fly <= 0 && b.fly <= 0);
 }
@@ -95,13 +95,15 @@ function lpDrawAt(p, lv, wx, wy, rot, k) {
   spr('st_lp' + lv + '_' + p, -r[0], -r[1], 1);
   ctx.restore();
 }
-// the armour on a ship at (cx, cy): layer 'under' is rings 1 and 2 (beneath the hull), 'over' is ring 0
+// the armour on a ship at (cx, cy): layer 'under' is rings 1 and 2 (beneath the hull), 'over' is ring 0. The new
+// Lancer draws every ring over the hull, so its V arms and thrusters read whole as in Pat's picture.
+const lpUnder = (ri) => SHIP !== 0 && ri > 0;
 function drawArmour(cx, cy, list, layer, k, sx) {
   if (!lpArt()) return false;
   k = k || 1; sx = sx || 1;
   const lv = lpLevel(), open = foldF < 0 ? 1 - foldF * 0.35 : 1, lock = foldLock > 0.4;
   ctx.save(); ctx.translate(cx, cy); ctx.scale(SHIP_S * k * sx * open, SHIP_S * k);
-  const order = layer === 'under' ? [2, 1] : [0];
+  const order = SHIP === 0 ? (layer === 'under' ? [] : [1, 2, 0]) : layer === 'under' ? [2, 1] : [0];
   for (const ri of order) for (const g of list) {
     if (g.ring !== ri || g.fly > 0) continue;
     const p = lpIndex(g.ring, g.slot);
@@ -111,7 +113,7 @@ function drawArmour(cx, cy, list, layer, k, sx) {
   }
   // raw sockets where plates tore away
   for (const key in lpSocks) {
-    const ri = key / 100 | 0, si = key % 100; if ((layer === 'under') !== (ri > 0)) continue;
+    const ri = key / 100 | 0, si = key % 100; if ((layer === 'under') !== lpUnder(ri)) continue;
     const r = LP[lv][lpIndex(ri, si)], age = lpSocks[key];
     // torn vein stubs writhe out of the socket: short and dark, so they never read as bullets
     const grow = Math.min(1, age * 4), base = Math.atan2(r[1] - r[5], r[0] - r[4]);
@@ -128,7 +130,7 @@ function drawArmour(cx, cy, list, layer, k, sx) {
   // each plate's bead of light: green while fresh, a pulsing amber once ripe
   ctx.globalCompositeOperation = 'lighter';
   for (const g of list) {
-    if (g.fly > 0 || (layer === 'under') !== (g.ring > 0)) continue;
+    if (g.fly > 0 || (layer === 'under') !== lpUnder(g.ring)) continue;
     const r = LP[lv][lpIndex(g.ring, g.slot)], ripe = g.age >= RIPE_TIME, pu = ripe ? 0.7 + 0.3 * Math.sin(t * 8 + g.slot) : 0.8;
     glowDot(r[2], r[3], ripe ? 3.6 : 2.8, ripe ? `rgba(255,180,80,${0.5 * pu})` : `rgba(110,255,170,${0.4 * pu})`);
     ctx.fillStyle = ripe ? '#ffd98a' : '#a8ffcc'; tDisc(r[2], r[3], 0.55);
