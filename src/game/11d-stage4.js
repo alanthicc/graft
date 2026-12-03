@@ -117,7 +117,8 @@ const TL4 = [
   [52, () => { clot(90); clot(270); }],
   // v46 (Pat): Stage 4 runs a minute longer, a deeper push into the heart before the old run-up to the boss
   [55.5, () => { antibodySwarm(5, 'left'); clot(240); }],
-  [59, () => { lancer(180, { mode: 'trace' }); clot(90, { vy: 30 }); clot(270, { vy: 30 }); }],
+  // Dec 2 (Pat): a lone gold sweep to ride between the clots
+  [59, () => { lancer(180, { mode: 'sap', ty: 86, life: 7.8 }); clot(90, { vy: 30 }); clot(270, { vy: 30 }); }],
   [63, () => leafletPair()],
   [75.5, () => { needlerSquad(5); antibodySwarm(4); }],
   [79.5, () => { hatch(75, 44, 22); husk(180); }],

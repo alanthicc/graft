@@ -154,12 +154,13 @@ const TL5 = [
   // Dec 2 playtest: the gaps between the showpiece seers were the quietest in the game. Light fodder only, so the
   // patterns stay the thing to read
   [23.5, () => needlerSquad(3)],
-  [26.5, () => { lancer(180, { mode: 'spokes', n: 4, ty: 120, life: 8 }); }],
+  // Dec 2 (Pat): Stage 5 brings back every stage's trick, so the gold beams return here most: a wheel, a sweep, a funnel
+  [26.5, () => { lancer(180, { mode: 'sapwheel', ty: 140, life: 7.8, hp: 36 }); }],
   // the Root's vines (Pat, Nov 30): kept as they were
   [30, () => { showBanner('VINES', 'GREEN ROOT BUDS LATCH ON AND SLOW YOU. RELEASE TO CUT THEM', '#7ee08a', 2.6); vineMesh(180, 120); }],
   [34.5, () => kaleidoSeer(180)],
   [43.5, () => { droneWave('left', 5); later(1.6, () => droneWave('right', 5)); }],
-  [47, () => { lancer(100, { mode: 'fan' }); lancer(260, { mode: 'trace' }); }],
+  [47, () => { lancer(100, { mode: 'fan' }); lancer(260, { mode: 'sap', ty: 86, life: 7.8 }); }],
   [51.5, () => sierpinski()],
   // Dec 2 playtest: fodder after the set pieces that can be cleared early, so the screen never sits empty
   [58, () => droneWave('right', 5)],
@@ -173,7 +174,7 @@ const TL5 = [
   [93, () => { lancer(180, { mode: 'spokes', n: 5, ty: 120, life: 8 }); droneWave('right', 5); }],
   [97.5, () => refraction()],
   [105, () => needlerSquad(4)],
-  [110, () => { husk(180); lancer(90, { mode: 'trace' }); lancer(270, { mode: 'trace' }); }],
+  [110, () => { husk(180); lancer(64, { mode: 'sapdown', side: 1, ty: 64, life: 8, hp: 22 }); lancer(296, { mode: 'sapdown', side: -1, ty: 64, life: 8, hp: 22 }); }],
   [114.5, () => { droneWave('center', 6); shardRain(6, 'right'); }],
   [119, () => { vineCrown(180, 130); later(3, () => needlerSquad(4)); }],
   [123.5, () => spiroSeer(180)],

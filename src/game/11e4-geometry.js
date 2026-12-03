@@ -40,6 +40,10 @@ function holdMove(b, dt) {
   const g = b.hold; geoTick(g, dt);
   if (g.dead) { b.life = 0; return; }
   placeHeld(b); b.vx = b.vy = 0; b.life = Math.max(b.life, 4);
+  if (b.from && b.mt < TRI_SLIDE) {   // a seed of a fresh split, still sliding out of its parent seed
+    b.mt += dt; const u = 1 - Math.pow(1 - Math.min(1, b.mt / TRI_SLIDE), 3);
+    b.x = b.from[0] + (b.x - b.from[0]) * u; b.y = b.from[1] + (b.y - b.from[1]) * u;
+  }
 }
 
 // 1. KALEIDOSCOPE: a seer throws six pairs of seed streams, each pair mirrored, pink bending one way and cyan the
@@ -119,13 +123,33 @@ function triFig(x, y, s, rot, vx, vy, w, lvl) {
   for (let k = 0; k < 3; k++) { const [ax, ay] = V[k], [bx, by] = V[(k + 1) % 3]; for (let j = 0; j < per; j++) { const u = j / per; s5held(g, ax + (bx - ax) * u, ay + (by - ay) * u, lvl === 2 && j === 0 ? 'rd' : col); } }
   return g;
 }
+// Dec 2 (Pat: the smaller triangles appeared out of nowhere): the split now shows. A crack of light runs along the
+// three lines it breaks on (the edge midpoints), and every new seed slides out of the nearest old one into place.
+const TRI_SLIDE = 0.25;
 function triSplit(g) {
   g.dead = true;
-  if (!g.seeds.some(b => b.life > 0)) return;   // cleared or grazed away entirely: nothing left to split
+  const live = g.seeds.filter(b => b.life > 0);
+  if (!live.length) return;   // cleared or grazed away entirely: nothing left to split
+  const from = live.map(b => [b.x, b.y]);
   for (const b of g.seeds) b.life = 0;
+  const col = ['#9ff4ff', '#ffb0d8', '#ffe08a'][g.lvl], M = [];
+  for (let k = 0; k < 3; k++) {
+    const a0 = g.rot + Math.PI / 2 + k * TAU / 3, a1 = a0 + TAU / 3;
+    M.push([g.x + (Math.cos(a0) + Math.cos(a1)) * g.s * 0.5, g.y + (Math.sin(a0) + Math.sin(a1)) * g.s * 0.5]);
+  }
+  for (let k = 0; k < 3; k++) {
+    const [x, y] = M[k], [x2, y2] = M[(k + 1) % 3];
+    parts.push({ x, y, x2, y2, vx: 0, vy: 0, life: 0.32, max: 0.32, size: 3.4, kind: 'crack', color: col });
+    spark(x, y, 4, col, 70);
+  }
   for (let k = 0; k < 3; k++) {
     const a = g.rot + Math.PI / 2 + k * TAU / 3, cx = g.x + Math.cos(a) * g.s * 0.5, cy = g.y + Math.sin(a) * g.s * 0.5;
-    triFig(cx, cy, g.s * 0.5, g.rot, g.vx + Math.cos(a) * 38, g.vy + 14 + Math.sin(a) * 38, g.w * (k % 2 ? -1 : 1) * 1.3, g.lvl + 1);
+    const c = triFig(cx, cy, g.s * 0.5, g.rot, g.vx + Math.cos(a) * 38, g.vy + 14 + Math.sin(a) * 38, g.w * (k % 2 ? -1 : 1) * 1.3, g.lvl + 1);
+    for (const b of c.seeds) {
+      let best = from[0], bd = 1e9;
+      for (const f of from) { const d = (f[0] - b.x) ** 2 + (f[1] - b.y) ** 2; if (d < bd) { bd = d; best = f; } }
+      b.from = best; b.mt = 0;
+    }
   }
 }
 function sierpShard(x, w, o) {

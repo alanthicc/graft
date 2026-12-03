@@ -396,7 +396,8 @@ const TL3 = [
   [35, () => { weaverPair('bar', 150, { w: 100 }); weaverPair('bar', 210, { w: 60, vy: 44 }); }],
   [39, () => { husk(90); husk(270); moth(180, { ty: 90 }); later(2, () => tank(180)); }],
   [43, () => { flare(300); later(1.8, () => flare(500)); mineField(4); later(2.5, () => weaverPair('bar', 180, { w: 90, vy: 40 })); }],
-  [47, () => { lancer(180, { mode: 'spokes', n: 3, ty: 130, life: 8 }); mothLine(2, 110); }],
+  // Dec 2 (Pat: gold beams in other stages too): the first spoke lancer is a gold wheel here
+  [47, () => { lancer(180, { mode: 'sapwheel', ty: 140, life: 7.8, hp: 36 }); mothLine(2, 110); }],
   [51, () => startLoom()],
   // v54 (Pat picked them from GRAFT Previews): the second sweep re-paced round the six crafted Corona patterns
   // (11c4-corona-patterns.js). No more dead air after the Loom, and weaver pairs down from thirteen to six.
