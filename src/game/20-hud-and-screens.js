@@ -144,13 +144,18 @@ function drawTitle() {
   const gr = startKind !== 'run' && startKind !== 'rush' && store('graft.grade.' + MODE.key + '.' + startStage);
   txt(stagePickLabel(), W / 2, 531, startKind === 'run' ? 10 : 9, startKind === 'run' ? UI.txt : startKind === 'boss' ? UI.amber : startKind === 'mid' ? '#9fd8ff' : startKind === 'late' ? '#c9a8ff' : startKind === 'rush' ? '#ff6b7e' : '#ff9cc8', 'center', FD, 600);
   if (gr) txt(gr, 278, 531, 9, GRADE_COL[gr] || UI.soft, 'right', FD, 600);
+  const gb = (startKind === 'boss' || startKind === 'rush') && (startKind === 'rush' ? null : guardianBest(startStage));
+  if (gb && gb.t) txt('BEST ' + fmtClock(gb.t) + '  ·  NO-HIT ' + gb.c + ' / ' + gb.n, W / 2, 548, 7, UI.soft, 'center', FM, 500);
   ctx.globalAlpha = 0.55 + 0.45 * pl; txt(prompt2('TO LAUNCH'), W / 2, 560, 13, UI.amber, 'center', FD, 600); ctx.globalAlpha = 1;
   const top = topList()[0];
   txt('HI ' + pad(top ? Math.max(top.s, hiscore) : hiscore, 8) + '  ' + (top ? top.n + '  ' : '') + MODE.name, W / 2, 580, 10, UI.sub, 'center');
-  txt(padMode ? (padPS ? 'D-PAD: DIFFICULTY / STAGE   SQUARE: TOP TEN' : 'D-PAD: DIFFICULTY / STAGE   X: TOP TEN') : touchMode ? 'Tap a box to change it.  Tap HI for the top ten.' : 'LEFT/RIGHT: DIFFICULTY   UP/DOWN: STAGE   H: TOP TEN', W / 2, 595, 7, UI.mute, 'center', FM, 500);
-  plate(124, 603, 112, 20, { c: 4, rivets: false });
-  txt('OPTIONS', W / 2, 616, 9, UI.soft, 'center', FD, 600);
-  txt(padMode ? (padPS ? 'TRIANGLE' : 'Y') : touchMode ? '' : 'O', 228, 616, 7, UI.mute, 'right', FM, 500);
+  txt(padMode ? (padPS ? 'D-PAD: DIFFICULTY / STAGE   SQUARE: TOP TEN' : 'D-PAD: DIFFICULTY / STAGE   X: TOP TEN') : touchMode ? 'Tap a box to change it.  Tap HI for the top ten.' : 'LEFT/RIGHT: DIFFICULTY   UP/DOWN: STAGE   H: TOP TEN   G: GALLERY', W / 2, 595, 7, UI.mute, 'center', FM, 500);
+  plate(66, 603, 110, 20, { c: 4, rivets: false });
+  txt('OPTIONS', 121, 616, 9, UI.soft, 'center', FD, 600);
+  txt(padMode ? (padPS ? 'TRIANGLE' : 'Y') : touchMode ? '' : 'O', 170, 616, 7, UI.mute, 'right', FM, 500);
+  plate(184, 603, 110, 20, { c: 4, rivets: false });
+  txt('GALLERY', 239, 616, 9, UI.soft, 'center', FD, 600);
+  txt(padMode ? (padPS ? 'CIRCLE' : 'B') : touchMode ? '' : 'G', 288, 616, 7, UI.mute, 'right', FM, 500);
 }
 // a centred steel card for the end and pause screens
 function card(y, h) { plate(30, y, W - 60, h, { c: 8, vein: true, node: W / 2 }); }
@@ -172,7 +177,7 @@ function resultRows() {
   const s = stageStats || { g: 0, chain: 0, lost: 0, rel: 0, pts: [0, 0, 0], score: 0 };
   return [
     ['GRAFTED', s.g, '+' + s.pts[0]], ['BEST CHAIN', s.chain, '+' + s.pts[1]], ['SHIPS LOST', s.lost, '+' + s.pts[2]],
-    ['BIGGEST RELEASE', s.rel, ''], ['SHIPS LEFT', lives + ' x 10000', '+' + bonus], ['BOSS TIME', fmtClock(s.bossT || 0), '+' + (s.bossBonus || 0)],
+    ['BIGGEST RELEASE', s.rel, ''], ['SHIPS LEFT', lives + ' x 10000', '+' + bonus], ['BOSS TIME', fmtClock(s.bossT || 0) + (s.newBestT ? '  BEST' : ''), '+' + (s.bossBonus || 0)],
     (() => { const [c, n, p] = atkTally(); return ['NO-HIT ATTACKS', c + ' / ' + n, c ? '+' + p : '']; })(),
     ['STAGE SCORE', pad(Math.max(0, score - s.score), 8), ''], ['TOTAL', pad(score, 8), score >= hiscore && score > 0 ? 'BEST' : ''],
   ];
@@ -281,7 +286,7 @@ function render() {
   }
   if (state === 'ending' || state === 'credits') {
     drawEnding();
-    const ef = flash * (RM ? 0.5 : 1); if (ef > 0) { ctx.fillStyle = 'rgba(255,255,255,' + Math.min(0.8, ef * 2).toFixed(2) + ')'; ctx.fillRect(-20, -20, W + 40, H + 40); }
+    const ef = flash * flashK(); if (ef > 0) { ctx.fillStyle = 'rgba(255,255,255,' + Math.min(0.8, ef * 2).toFixed(2) + ')'; ctx.fillRect(-20, -20, W + 40, H + 40); }
     ctx.setTransform(sx, 0, 0, sy, 0, 0); drawTalk(); return;
   }
   drawBackground(); if (state === 'play' || state === 'paused') drawReadDim();
@@ -303,13 +308,14 @@ function render() {
     drawCore(); drawSlowMo();
   } else drawParts();
   drawDanger();
-  const fa = flash * (RM ? 0.5 : 1);
+  const fa = flash * flashK();
   if (fa > 0) { ctx.fillStyle = 'rgba(255,245,225,' + Math.min(0.6, fa * 2).toFixed(2) + ')'; ctx.fillRect(-20, -20, W + 40, H + 40); }
   ctx.setTransform(sx, 0, 0, sy, 0, 0);
   if (state === 'title') drawTitle();
   else if (onTitle()) { dim(0.35); drawOptions(); }
   else if (state === 'names') drawNames();
   else if (state === 'scores') drawScores();
+  else if (state === 'gallery') drawGallery();
   else {
     drawCine(); drawHUD(); drawLesson(); drawBanner(); drawTalk(); drawAttract();
     if (state === 'options') drawOptions();

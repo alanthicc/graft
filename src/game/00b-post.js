@@ -231,7 +231,7 @@ void main() { vec4 a = texture(s, uv); o = vec4(mix(texture(k, uv).rgb, a.rgb, a
       wvBuf[n * 4 + 2] = (14 + k * 150 * w.s) / H; wvBuf[n * 4 + 3] = w.s * fade;
       if (++n >= 8) break;
     }
-    const fl = Math.min(1, flash * 2);
+    const fl = Math.min(1, flash * flashK() * 2);
     pass(progs.comp, null, src, p => {
       gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, A[0].t); gl.uniform1i(U(p, 'b0'), 1);
       gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, B[0].t); gl.uniform1i(U(p, 'b1'), 2);

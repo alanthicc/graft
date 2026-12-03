@@ -21,7 +21,7 @@ function keyName(code) {
     .replace('ControlLeft', 'L-CTRL').replace('ControlRight', 'R-CTRL').replace('AltLeft', 'L-ALT').replace('AltRight', 'R-ALT').replace('Space', 'SPACE').toUpperCase();
 }
 const SHAKE_NAMES = ['OFF', 'HALF', 'FULL'];
-const OPT_ROWS = ['mode', 'music', 'sfx', 'graftsnd', 'ship', 'voice', 'shake', 'rumble', 'story', 'lesson', 'controls', 'back'];
+const OPT_ROWS = ['mode', 'music', 'sfx', 'graftsnd', 'ship', 'voice', 'shake', 'flash', 'rumble', 'story', 'lesson', 'controls', 'back'];
 const CTL_ROWS = ['up', 'down', 'left', 'right', 'focus', 'release', 'pause', 'reset', 'back'];
 const opt = { page: 'main', row: 0, col: 0, listen: null, t: 0 };
 function openOptions(from) { optFrom = from; state = 'options'; opt.page = 'main'; opt.row = 0; opt.listen = null; opt.t = 0; ensureAudio(); uiTick(1); }
@@ -42,6 +42,7 @@ function optChange(d) {
   else if (r === 'ship') { setShip((SHIP + d + SHIPS.length) % SHIPS.length); store('graft.ship', String(SHIP)); return; }
   else if (r === 'voice') { setVoice(!voiceOn); if (voiceOn) say('Voice on.', 5); }
   else if (r === 'shake') { shakeLvl = (shakeLvl + d + 3) % 3; store('graft.shake', String(shakeLvl)); shake = 0.5; }
+  else if (r === 'flash') { softFlash = !softFlash; store('graft.flash', softFlash ? '1' : '0'); flash = 0.4; }
   else if (r === 'story') { storyOn = !storyOn; store('graft.story', storyOn ? '1' : '0'); }
   else if (r === 'lesson') { lessonOn = !lessonOn; store('graft.lesson', lessonOn ? '0' : '1'); }
   else if (r === 'rumble') { rumbleOn = !rumbleOn; store('graft.rumble', rumbleOn ? '1' : '0'); if (rumbleOn) rumble(0.5, 0.5, 160); }
@@ -102,7 +103,7 @@ function optTap(gx, gy) {
   if (i < 0 || i >= optRows().length) { optBack(); return; }
   opt.row = i;
   const r = optRows()[i];
-  if (opt.page === 'main' && ['mode', 'music', 'sfx', 'graftsnd', 'ship', 'shake'].includes(r)) optChange(gx < W / 2 + 40 ? -1 : 1);
+  if (opt.page === 'main' && ['mode', 'music', 'sfx', 'graftsnd', 'ship', 'shake', 'flash'].includes(r)) optChange(gx < W / 2 + 40 ? -1 : 1);
   else if (opt.page === 'controls' && CTL_ROWS.slice(0, 7).includes(r)) { opt.col = gx > 250 ? 1 : 0; optSelect(); }
   else optSelect();
 }
@@ -114,12 +115,13 @@ function optValue(r) {
   if (r === 'ship') return SHIPS[SHIP];
   if (r === 'voice') return voiceOn ? 'ON' : 'OFF';
   if (r === 'shake') return SHAKE_NAMES[shakeLvl];
+  if (r === 'flash') return softFlash ? 'SOFT' : 'FULL';
   if (r === 'rumble') return rumbleOn ? 'ON' : 'OFF';
   if (r === 'story') return storyOn ? 'ON' : 'OFF';
   if (r === 'lesson') return lessonOn ? 'ON' : 'OFF';
   return '';
 }
-const OPT_LABEL = { mode: 'DIFFICULTY', music: 'MUSIC', sfx: 'EFFECTS', graftsnd: 'GRAFT SOUND', ship: 'SHIP', voice: 'ANNOUNCER', shake: 'SCREEN SHAKE', rumble: 'RUMBLE', story: 'STORY SCENES', lesson: 'HOW TO PLAY', controls: 'CONTROLS', back: 'BACK',
+const OPT_LABEL = { mode: 'DIFFICULTY', music: 'MUSIC', sfx: 'EFFECTS', graftsnd: 'GRAFT SOUND', ship: 'SHIP', voice: 'ANNOUNCER', shake: 'SCREEN SHAKE', flash: 'FLASHES', rumble: 'RUMBLE', story: 'STORY SCENES', lesson: 'HOW TO PLAY', controls: 'CONTROLS', back: 'BACK',
   up: 'UP', down: 'DOWN', left: 'LEFT', right: 'RIGHT', focus: 'FOCUS', release: 'RELEASE', pause: 'PAUSE', reset: 'RESET TO DEFAULTS' };
 function drawOptions() {
   opt.t += 1 / 60;

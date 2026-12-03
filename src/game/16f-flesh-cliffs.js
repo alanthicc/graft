@@ -16,7 +16,7 @@ const S4_D0 = () => (typeof S4MAP === 'undefined' ? 0 : S4MAP.coastIn - H - S4_L
 // to a crawl then too, the way a shmup's scroll eases off for a midboss, and the river cells and the sea keep moving.
 function s4Tick(dt) {
   if (!s4On()) return;
-  const play = state === 'play' || state === 'clear';
+  const play = state === 'play' || state === 'clear' || state === 'gallery';
   S4.k += ((holdTimeline ? 0.18 : 1) - S4.k) * Math.min(1, dt * 0.9);
   // a jump in the stage clock (practice skipping to the guardian) moves the map with it
   if (Math.abs(stageT - S4.lastBg) > 1 + dt) S4.d = Math.max(S4.d, S4_D0() + stageT * 280 * MAP_K);

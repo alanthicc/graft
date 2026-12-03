@@ -8,7 +8,7 @@
 //     and the ship cannot be hit; the bullets on screen went when the death began, under its own white flash
 const FLASH_WASH = 0.3, FLASH_SAFE = 0.1;
 let washSafe = 0;
-const flashLevel = () => flash * (RM ? 0.5 : 1);
+const flashLevel = () => flash * flashK();
 function bossDyingNow() { for (const e of enemies) if (e.boss && e.dying && !e.deathDone) return true; return false; }
 // runs at the end of every play frame, after anything that can fire, before anything is drawn
 function flashSafety(dt) {

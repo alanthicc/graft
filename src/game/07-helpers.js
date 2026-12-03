@@ -6,7 +6,7 @@ function addScore(n, flat) {
 function showBanner(text, sub, color, dur) { voiceFor(text); banner = { text, sub: sub || '', t: 0, dur: dur || 2.6, color: color || '#e6f2ea' }; }
 function showToast(text, color) { voiceFor(text); toast = { text, t: 0, color: color || '#ffd79a' }; }
 function later(s, fn) { delayed.push({ t: s, fn }); }
-function spawn(e) { if (e.boxes) { const k = ENEMY_S * (e.boss || e.bigPart ? BOSS_S : 1); e.boxes = e.boxes.map(b => [b[0] * k, b[1] * k, b[2] * k]); } e.t = e.t || 0; e.flashT = 0; e.dead = false; e.gone = false; e.maxhp = e.maxhp || e.hp; enemies.push(e); return e; }
+function spawn(e) { if (e.boxes) { const k = ENEMY_S * (e.boss || e.bigPart ? BOSS_S : 1); e.boxes = e.boxes.map(b => [b[0] * k, b[1] * k, b[2] * k]); } e.t = e.t || 0; e.flashT = 0; e.dead = false; e.gone = false; e.maxhp = e.maxhp || e.hp; enemies.push(e); if (e.type) galMeet(e.type); return e; }
 // a seed's look follows its pattern: fast shots are drawn-out grains, slow ones big pods, the rest round cells
 function seedLook(spd) { return spd >= 150 ? 1 : spd <= 76 ? 2 : 0; }
 // v35: the colour of seed each boss fires (tools/art/fx/bullets.py TINTS); the Warden and the Root keep the pink

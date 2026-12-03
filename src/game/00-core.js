@@ -19,6 +19,10 @@ const btnFocus = document.getElementById('btnFocus');
 const FD = '"Unbounded", "Arial Black", system-ui, sans-serif';
 const FM = '"IBM Plex Mono", ui-monospace, Menlo, monospace';
 const RM = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+// Dec 3 (Pat): FLASHES in the options. SOFT dims every white flash to about a third; the device's reduced-motion
+// setting halves them as before
+let softFlash = store('graft.flash') === '1';
+const flashK = () => softFlash ? 0.35 : RM ? 0.5 : 1;
 const TAU = Math.PI * 2;
 // ships are drawn bigger than their design size (bullets keep theirs); art/steel sprites are rendered at this scale
 const SHIP_S = 1.15, ENEMY_S = 1.3, BOSS_S = 1.7, GROUND_K = 0.85;    // bosses get BOSS_S on top of ENEMY_S; ground enemies are drawn at GROUND_K, like the tanks (v43)

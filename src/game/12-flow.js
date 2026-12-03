@@ -63,12 +63,22 @@ function gradeStage() {
   if (!attract && !(practice && (practice.kind === 'mid' || practice.kind === 'late' || practice.kind === 'rush'))) try { const k = 'graft.grade.' + MODE.key + '.' + stageN, old = store(k), order = 'DCBAS'; if (!old || order.indexOf(s.grade) > order.indexOf(old)) store(k, s.grade); } catch (e) {}
 }
 const BOSS_PAR = { 5: 170 };
+// Dec 3 (Pat): each guardian remembers your fastest kill and the most of its attacks you got through without a hit,
+// from a run, a guardian practice or the boss rush; the title's stage box shows them on the guardian picks
+function guardianBest(n) { try { return JSON.parse(store('graft.gbest.' + MODE.key + '.' + n)) || null; } catch (e) { return null; } }
+function saveGuardianBest(n, bt) {
+  const [c, tot] = atkTally(), old = guardianBest(n) || {}, b = { t: old.t || 0, c: old.c || 0, n: old.n || tot };
+  if (!b.t || bt < b.t) { if (b.t) stageStats.newBestT = true; b.t = +bt.toFixed(1); }
+  if (c > b.c || !old.n) { b.c = Math.max(b.c, c); b.n = tot; }
+  try { store('graft.gbest.' + MODE.key + '.' + n, JSON.stringify(b)); } catch (e) {}
+}
 function stageClear() {
   victory = null;
   bonus = lives * 10000; addScore(bonus, true); gradeStage();
   // boss time bonus: 1000 for every second the guardian died under its par. Dec 2 playtest: the Root's five phases
   // take about two minutes, so its par is longer and a good kill pays about what the other guardians do
   const bt = stageStats.bossT || 0, par = BOSS_PAR[stageN] || 100; stageStats.bossBonus = bt > 0 ? Math.max(0, Math.round(par - bt)) * 1000 : 0; addScore(stageStats.bossBonus, true);
+  if (bt > 0 && !attract) saveGuardianBest(stageN, bt);
   if (practice && practice.kind === 'rush') {
     practice.total += bt;
     if (stageN >= LAST_STAGE) try { const k = 'graft.rush.' + MODE.key, old = +store(k) || 0; if (!old || practice.total < old) { store(k, String(practice.total.toFixed(1))); practice.best = true; } } catch (e) {}

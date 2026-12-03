@@ -59,6 +59,11 @@ function pollPad() {
   if (any && attractWake()) { padPrev = now; padPrevAx = ax; padPrevAy = ay; return; }
   if (state === 'over' && contLeft > 0 && padDown('release', now, padPrev)) { hurryContinue(); padPrev = now; return; }
   if (state === 'options') { optPad(now, padPrev, ax, ay); padPrev = now; padPrevAx = ax; padPrevAy = ay; return; }
+  if (state === 'gallery') {
+    if (ax < -0.6 && padPrevAx >= -0.6) galMove(-1); else if (ax > 0.6 && padPrevAx <= 0.6) galMove(1);
+    if (down(1) || down(0) || padDown('pause', now, padPrev)) closeGallery();
+    padPrev = now; padPrevAx = ax; padPrevAy = ay; return;
+  }
   if (state === 'names' || state === 'scores' || talk || state === 'ending' || state === 'credits') {
     const eU = ay < -0.6 && padPrevAy >= -0.6, eD = ay > 0.6 && padPrevAy <= 0.6, eL = ax < -0.6 && padPrevAx >= -0.6, eR = ax > 0.6 && padPrevAx <= 0.6;
     if (state === 'names') { if (eU) nameSpin(-1); if (eD) nameSpin(1); if (eL) nameMove(-1); if (eR) nameMove(1); if (down(0)) { if (names.i < 2) nameMove(1); else nameConfirm(); } else if (down(1)) nameMove(-1); else if (down(9)) nameConfirm(); }
@@ -69,6 +74,7 @@ function pollPad() {
     padPrev = now; padPrevAx = ax; padPrevAy = ay; return;
   }
   if (state === 'title' && down(2)) { openScores(); padPrev = now; return; }
+  if (state === 'title' && down(1)) { openGallery(); padPrev = now; return; }
   if (state === 'play' && padDown('release', now, padPrev)) relPress();
   if (relHeld && !padHas('release', now) && PADBIND.release.some(i => padPrev[i])) relUp();
   if ((state === 'title' || state === 'paused') && down(3)) { openOptions(state); padPrev = now; return; }
@@ -95,11 +101,12 @@ window.addEventListener('pointerdown', (e) => {
   if (state === 'options') { optTap(gx, gy); return; }
   if (state === 'names') { namesTap(gx, gy); return; }
   if (state === 'scores') { if (stateT > 0.3) closeScores(); return; }
+  if (state === 'gallery') { galleryTap(gx); return; }
   if (talk && state === 'play') { talkNext(); return; }
   if (state === 'title') {
     if (gy > 470 && gy < 512) { toggleMode(1); return; }
     if (gy >= 512 && gy < 546) { toggleStage(1); return; }
-    if (gy >= 600 && gy < 626) { openOptions('title'); return; }
+    if (gy >= 600 && gy < 626) { if (gx >= W / 2) openGallery(); else openOptions('title'); return; }
     if (gy >= 566 && gy < 590) { openScores(); return; }
   }
   if (state === 'paused') { const i = Math.floor((gy - PAUSE_Y0 + PAUSE_DY / 2) / PAUSE_DY); if (i >= 0 && i < pauseRows().length) pauseSelect(i); else togglePause(); return; }

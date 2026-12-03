@@ -534,7 +534,7 @@ function musicTick() {
   // Dec 2 (Pat: "start the level when the music really starts to kick in"): the stage song holds while the opening
   // talk is up, then comes in at its drop the moment the stage starts
   const opening = state === 'play' && talk && stageT < 0.5 && !bossRef;
-  const want = opening ? null : state === 'play' ? (fight || (SONGS[ss] ? ss : 'vault')) : state === 'ending' || state === 'credits' ? 'ending' : menuBg() ? 'title' : null;
+  const want = opening ? null : state === 'play' ? (fight || (SONGS[ss] ? ss : 'vault')) : state === 'ending' || state === 'credits' ? 'ending' : menuBg() || state === 'gallery' ? 'title' : null;
   recFollow();
   if (rec.src && frozen() && musicOn && !muted) { recHush(true); return; }   // paused: the song keeps its place, quietly
   recHush(false);

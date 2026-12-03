@@ -6,6 +6,7 @@ function update(dt) {
   stateT += dt;
   attractTick(dt); continueTick(dt);
   if (state === 'ending' || state === 'credits') { updateTalk(dt); updateEnding(dt); updateParts(dt); flash = Math.max(0, flash - dt); shake = Math.max(0, shake - dt * 1.5); return; }
+  if (state === 'gallery') { galleryTick(dt); return; }
   if (talk) { updateTalk(dt); return; }
   for (let i = waves.length - 1; i >= 0; i--) if ((waves[i].t += dt) >= waves[i].life) waves.splice(i, 1);
   // speed: fast cruise, eases off for bosses, surges when the stage is cleared
