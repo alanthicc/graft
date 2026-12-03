@@ -67,7 +67,7 @@ function pollPad() {
   if (state === 'names' || state === 'scores' || talk || state === 'ending' || state === 'credits') {
     const eU = ay < -0.6 && padPrevAy >= -0.6, eD = ay > 0.6 && padPrevAy <= 0.6, eL = ax < -0.6 && padPrevAx >= -0.6, eR = ax > 0.6 && padPrevAx <= 0.6;
     if (state === 'names') { if (eU) nameSpin(-1); if (eD) nameSpin(1); if (eL) nameMove(-1); if (eR) nameMove(1); if (down(0)) { if (names.i < 2) nameMove(1); else nameConfirm(); } else if (down(1)) nameMove(-1); else if (down(9)) nameConfirm(); }
-    else if (state === 'scores') { if ((down(0) || down(1)) && stateT > 0.3) closeScores(); }
+    else if (state === 'scores') { if (eL) scoresShip(-1); else if (eR) scoresShip(1); else if ((down(0) || down(1)) && stateT > 0.3) closeScores(); }
     else if (talk && padDown('pause', now, padPrev)) talkSkip();
     else if (down(0) || padDown('release', now, padPrev)) { if (talk) talkNext(); else primaryAction(); }
     keys.down = state === 'credits' && ay > 0.5;
@@ -100,7 +100,7 @@ window.addEventListener('pointerdown', (e) => {
   const vr = viewEl().getBoundingClientRect(), gy = (e.clientY - vr.top) / Math.max(1, vr.height) * H, gx = (e.clientX - vr.left) / Math.max(1, vr.width) * W;
   if (state === 'options') { optTap(gx, gy); return; }
   if (state === 'names') { namesTap(gx, gy); return; }
-  if (state === 'scores') { if (stateT > 0.3) closeScores(); return; }
+  if (state === 'scores') { if (gy > 150 && gy < 200 && (gx < 110 || gx > W - 110)) scoresShip(gx < W / 2 ? -1 : 1); else if (stateT > 0.3) closeScores(); return; }
   if (state === 'gallery') { galleryTap(gx); return; }
   if (talk && state === 'play') { talkNext(); return; }
   if (state === 'title') {

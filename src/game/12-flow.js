@@ -89,7 +89,7 @@ function saveHi() { if (!practice && score > hiscore) { hiscore = score; store(h
 function toggleMode(d) {
   MODE = MODES[MODE_ORDER[(MODE_ORDER.indexOf(MODE.key) + (d || 1) + MODE_ORDER.length) % MODE_ORDER.length]];
   store('graft.mode', MODE.key);
-  hiscore = parseInt(store(hiKey()) || '0', 10) || 0;
+  loadHi();
   ensureAudio(); tone(MODE.key === 'hard' ? 880 : MODE.key === 'arcade' ? 660 : 440, 0.08, 'triangle', 0.06);
 }
 function toggleStage(d) {

@@ -9,7 +9,13 @@ window.addEventListener('keydown', (e) => {
   if (state === 'options') { ensureAudio(); optKey(e); return; }
   if (state === 'names') { ensureAudio(); namesKey(e); return; }
   if (state === 'gallery') { galleryKey(e); return; }
-  if (state === 'scores') { e.preventDefault(); if (!e.repeat && stateT > 0.3) closeScores(); return; }
+  if (state === 'scores') {
+    e.preventDefault(); if (e.repeat) return;
+    const a = KEYMAP[e.code];
+    if (e.code === 'ArrowLeft' || a === 'left') scoresShip(-1); else if (e.code === 'ArrowRight' || a === 'right') scoresShip(1);
+    else if (stateT > 0.3) closeScores();
+    return;
+  }
   if (talk || state === 'ending' || state === 'credits') {
     const a2 = KEYMAP[e.code]; if (a2) { e.preventDefault(); keys[a2] = true; }
     if (talk && isPauseKey(e.code)) { e.preventDefault(); if (!e.repeat) talkSkip(); return; }

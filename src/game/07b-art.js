@@ -77,7 +77,7 @@ const SHIPS = ['LANCER', 'GULL'], SHIP_PRE = ['sv', 'sg', ''], SHIP_LP = () => [
 const OLD_LANCER = 2;
 let SHIP = (() => { const v = parseInt(store('graft.ship'), 10); return v === 1 ? 1 : 0; })();
 let SHIP_K = {};
-function setShip(v) { SHIP = v; LP = SHIP_LP()[SHIP]; SHIP_K = {}; }
+function setShip(v) { SHIP = v; LP = SHIP_LP()[SHIP]; SHIP_K = {}; hiShip = v === 1 ? 1 : 0; loadHi(); }
 setShip(SHIP);
 function shipPlateKey(k) {
   if (k.charCodeAt(0) !== 115 || k.charCodeAt(1) !== 116 || k.charCodeAt(3) !== 108 || k.charCodeAt(4) !== 112) return k;

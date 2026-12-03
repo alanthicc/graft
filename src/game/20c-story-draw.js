@@ -364,17 +364,19 @@ function drawScores() {
   dim(0.75);
   card(118, 400);
   steelText('TOP TEN', W / 2, 156, 26, '#eef1f5', '#7f8a98', UI.red);
-  txt(MODE.name, W / 2, 174, 9, MODE.key === 'arcade' ? UI.amber : UI.seed, 'center', FD, 600);
-  const l = topList();
+  const sv = scoresView || { sh: SHIP, mark: -1 };
+  txt(MODE.name + '  ·  ' + SHIPS[sv.sh], W / 2, 176, 10, MODE.key === 'arcade' ? UI.amber : UI.seed, 'center', FD, 600);
+  for (let i = 0; i < 2; i++) { chevron(84 - i * 4, 172, -1, i ? UI.vein : UI.red); chevron(W - 84 + i * 4, 172, 1, i ? UI.vein : UI.red); }
+  const l = topList(sv.sh);
   if (!l.length) txt('No runs yet. Go and set one.', W / 2, 300, 10, UI.soft, 'center', FM, 500);
   l.forEach((r, i) => {
-    const y = 204 + i * 26, me = scoresView && i === scoresView.mark, c = me ? UI.amber : i === 0 ? '#ffd76a' : UI.txt;
+    const y = 204 + i * 26, me = i === sv.mark && sv.sh === sv.markSh, c = me ? UI.amber : i === 0 ? '#ffd76a' : UI.txt;
     if (me) plate(44, y - 13, W - 88, 20, { c: 3, rivets: false, bg: 'rgba(60,24,34,0.9)' });
     txt(String(i + 1).padStart(2, ' '), 62, y + 2, 10, me ? UI.amber : UI.sub, 'right', FD, 600);
     txt(r.n || '---', 76, y + 2, 11, c, 'left', FD, 700);
-    if (r.sh != null && SHIPS[r.sh]) txt(SHIPS[r.sh], 120, y + 1, 9, me ? UI.amber : UI.soft, 'left', FM, 600);
     txt(pad(r.s, 8), 240, y + 2, 11, c, 'right', FD, 600);
     txt(r.st === 'ALL' ? 'CLEAR' : 'ST ' + r.st, 300, y + 2, 8, r.st === 'ALL' ? '#ffd76a' : UI.soft, 'right', FM, 600);
   });
+  txt(padMode ? 'D-PAD LEFT / RIGHT: OTHER SHIP' : touchMode ? 'Tap an arrow for the other ship.' : 'LEFT / RIGHT: OTHER SHIP', W / 2, 470, 7, UI.mute, 'center', FM, 500);
   if (stateT > 0.6) blinkPrompt(prompt2('TO GO BACK'), 488);
 }

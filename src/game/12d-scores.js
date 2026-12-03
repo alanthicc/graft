@@ -1,7 +1,14 @@
 // ---------- the top ten ----------
 // Ten best runs for each difficulty, kept in the browser: three initials, the score, and how far the run got.
-const topKey = () => 'graft.top.' + MODE.key;
-function topList() { try { const l = JSON.parse(store(topKey()) || '[]'); return Array.isArray(l) ? l.filter(r => r && typeof r.s === 'number').slice(0, 10) : []; } catch (e) { return []; } }
+// Dec 3 (Pat): one top ten per ship. The Lancer keeps the old list; Gull rows saved in it before the split move to the Gull's.
+const topKey = (sh = SHIP) => 'graft.top.' + MODE.key + shipTag(sh);
+const readTop = k => { try { const l = JSON.parse(store(k) || '[]'); return Array.isArray(l) ? l.filter(r => r && typeof r.s === 'number') : []; } catch (e) { return []; } };
+function topList(sh = SHIP) {
+  const base = readTop(topKey(0));
+  if (sh !== 1) return base.filter(r => r.sh !== 1).slice(0, 10);
+  const own = readTop(topKey(1)), have = new Set(own.map(r => r.n + ':' + r.s));
+  return own.concat(base.filter(r => r.sh === 1 && !have.has(r.n + ':' + r.s))).sort((a, b) => b.s - a.s).slice(0, 10);
+}
 function scoreQualifies(s) { const l = topList(); return s > 0 && (l.length < 10 || s > l[l.length - 1].s); }
 const NAME_CH = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ.-*0123456789 ';
 let names = null, scoresView = null;
@@ -18,10 +25,11 @@ function nameConfirm() {
   const n = nameStr(), l = topList(), row = { n, s: Math.floor(score), st: names.reached, sh: SHIP };   // Dec 3: which ship set it
   l.push(row); l.sort((a, b) => b.s - a.s);
   const keep = l.slice(0, 10); store(topKey(), JSON.stringify(keep)); store('graft.initials', n);
-  scoresView = { mark: keep.indexOf(row), from: 'names' }; names = null;
+  scoresView = { mark: keep.indexOf(row), from: 'names', sh: SHIP, markSh: SHIP }; names = null;
   clearField(); parts = []; state = 'scores'; stateT = 0; sfx.armor && sfx.armor();
 }
-function openScores() { scoresView = { mark: -1, from: 'title' }; state = 'scores'; stateT = 0; tone(720, 0.05, 'triangle', 0.05); }
+function openScores() { scoresView = { mark: -1, from: 'title', sh: SHIP }; state = 'scores'; stateT = 0; tone(720, 0.05, 'triangle', 0.05); }
+function scoresShip(d) { scoresView.sh = (scoresView.sh + d + SHIPS.length) % SHIPS.length; tone(640 + scoresView.sh * 80, 0.04, 'triangle', 0.04); }
 function closeScores() { scoresView = null; state = 'title'; stateT = 0; tone(520, 0.05, 'triangle', 0.05); }
 // keys on the name screen: type letters, arrows to change and move, Backspace back, Enter to keep it
 function namesKey(e) {
