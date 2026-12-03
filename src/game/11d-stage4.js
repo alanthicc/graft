@@ -113,9 +113,11 @@ const TL4 = [
   // waves around them are thinned so there is one thing to read at a time
   [20.5, () => { lancer(180, { mode: 'spokes', n: 3, ty: 120, life: 5.6 }); }],
   // Dec 3 (Pat): the latching fluke is Stage 4's new threat (it was Stage 5's vine; the Root keeps its own)
-  [22, () => { showBanner('FLUKES', 'THEY LATCH ON AND SLOW YOU. RELEASE TO SHAKE THEM OFF', '#d8e070', 2.8); flukeDrift(4); later(1.5, () => crawler()); }],
-  [24, () => { husk(180); clot(100); }],
-  [27.5, () => { droneWave('center', 5); antibodySwarm(3); }],
+  // Dec 3 playthrough: the spoke wheel was the hit in nearly every run, with flukes slowing you and a clot firing
+  // while it turned, so the wheel now turns alone and the flukes come in once it has gone
+  [24.5, () => { husk(180); }],
+  [26.5, () => { showBanner('FLUKES', 'THEY LATCH ON AND SLOW YOU. RELEASE TO SHAKE THEM OFF', '#d8e070', 2.8); flukeDrift(4); clot(100); later(1.5, () => crawler()); }],
+  [29.5, () => { droneWave('center', 5); antibodySwarm(3); }],
   [31, () => { laserBars(8, { col: '#ff5a6e' }); clot(180); later(2.4, () => laserBars(8, { col: '#ff5a6e' })); }],
   // v64 (Pat picked five crafted heart patterns): each one gets the screen to itself for a few beats
   [35, () => lubDubClot(180)],
@@ -133,12 +135,16 @@ const TL4 = [
   [75.5, () => { needlerSquad(5); antibodySwarm(4); }],
   [77.5, () => { pucker(); pucker(); }],
   [79.5, () => { hatch(75, 44, 22); husk(180); }],
-  [84, () => { clot(60); clot(300); lancer(180, { mode: 'spokes', n: 4, ty: 130, life: 7 }); }],
+  // Dec 3 playthrough: one turn of the wheel, not two, and the helix waits until it has stopped
+  [84, () => { clot(60); clot(300); lancer(180, { mode: 'spokes', n: 4, ty: 130, life: 4.8 }); }],
   [86, () => { crawler(); crawler(); }],
-  [88, () => helixPair()],
-  [100.5, () => { lancer(90, { mode: 'fan' }); lancer(270, { mode: 'sweep', ty: 120 }); antibodySwarm(3); }],
+  [89.5, () => helixPair()],
+  // Dec 3 playthrough: the fan and the sweep fired together for nine seconds and caught you most runs; now the fan
+  // fires once and leaves, and the closing pincer comes in after it, also once
+  [100.5, () => { lancer(90, { mode: 'fan', life: 4 }); later(3.2, () => lancer(270, { mode: 'sweep', ty: 120, life: 4.2 })); antibodySwarm(3); }],
   [102.5, () => { crawler(); crawler(); pucker(); }],
-  [105, () => { clot(100); clot(180); clot(260); later(1.2, () => flukeDrift(6, { seeds: false })); }],
+  // the flukes come once the pincer has closed, not while you are threading its gap
+  [105, () => { clot(100); clot(180); clot(260); later(3.5, () => flukeDrift(6, { seeds: false })); }],
   [107.5, () => { pucker(); pucker(); }],
   [109.5, () => { sower(180, { ty: 110 }); antibodySwarm(5); }],
   [114.5, () => capillaryClot(180)],
