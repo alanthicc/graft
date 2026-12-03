@@ -141,7 +141,8 @@ function drawArmour(cx, cy, list, layer, k, sx) {
   ctx.globalCompositeOperation = 'lighter';
   for (const g of list) {
     if (g.fly > 0 || (layer === 'under') !== lpUnder(g.ring)) continue;
-    const r = LP[lv][lpIndex(g.ring, g.slot)], ripe = g.age >= RIPE_TIME, pu = ripe ? 0.7 + 0.3 * Math.sin(t * 8 + g.slot) : 0.8;
+    const r = LP[lv][lpIndex(g.ring, g.slot)]; if (r[2] === null) continue;   // a plate with no light of its own
+    const ripe = g.age >= RIPE_TIME, pu = ripe ? 0.7 + 0.3 * Math.sin(t * 8 + g.slot) : 0.8;
     glowDot(r[2], r[3], ripe ? 3.6 : 2.8, ripe ? `rgba(255,180,80,${0.5 * pu})` : `rgba(110,255,170,${0.4 * pu})`);
     ctx.fillStyle = ripe ? '#ffd98a' : '#a8ffcc'; tDisc(r[2], r[3], 0.55);
   }
