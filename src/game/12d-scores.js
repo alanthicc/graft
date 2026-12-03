@@ -15,7 +15,7 @@ function nameSpin(d) { names.ch[names.i] = (names.ch[names.i] + d + NAME_CH.leng
 function nameMove(d) { names.i = clamp(names.i + d, 0, 2); tone(720, 0.04, 'triangle', 0.04); }
 function nameType(c) { const k = NAME_CH.indexOf(c); if (k < 0) return; names.ch[names.i] = k; if (names.i < 2) names.i++; tone(760, 0.04, 'triangle', 0.04); }
 function nameConfirm() {
-  const n = nameStr(), l = topList(), row = { n, s: Math.floor(score), st: names.reached };
+  const n = nameStr(), l = topList(), row = { n, s: Math.floor(score), st: names.reached, sh: SHIP };   // Dec 3: which ship set it
   l.push(row); l.sort((a, b) => b.s - a.s);
   const keep = l.slice(0, 10); store(topKey(), JSON.stringify(keep)); store('graft.initials', n);
   scoresView = { mark: keep.indexOf(row), from: 'names' }; names = null;

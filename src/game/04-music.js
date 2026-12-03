@@ -533,7 +533,9 @@ function musicTick() {
   const fight = endBoss ? bs : victory && mus.lastBoss ? mus.lastBoss : null;
   // Dec 2 (Pat: "start the level when the music really starts to kick in"): the stage song holds while the opening
   // talk is up, then comes in at its drop the moment the stage starts
-  const opening = state === 'play' && talk && stageT < 0.5 && !bossRef;
+  // Dec 3 (Pat): a song marked underTalk in loops.json (stage 1 b, short intro) plays from its first beat under the talk
+  const underTalk = typeof SONG_FILES !== 'undefined' && SONG_FILES[SONG_SLOTS[ss]] && SONG_FILES[SONG_SLOTS[ss]].underTalk;
+  const opening = state === 'play' && talk && stageT < 0.5 && !bossRef && !underTalk;
   const want = opening ? null : state === 'play' ? (fight || (SONGS[ss] ? ss : 'vault')) : state === 'ending' || state === 'credits' ? 'ending' : menuBg() || state === 'gallery' ? 'title' : null;
   recFollow();
   if (rec.src && frozen() && musicOn && !muted) { recHush(true); return; }   // paused: the song keeps its place, quietly

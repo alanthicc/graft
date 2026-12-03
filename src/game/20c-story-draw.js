@@ -372,6 +372,7 @@ function drawScores() {
     if (me) plate(44, y - 13, W - 88, 20, { c: 3, rivets: false, bg: 'rgba(60,24,34,0.9)' });
     txt(String(i + 1).padStart(2, ' '), 62, y + 2, 10, me ? UI.amber : UI.sub, 'right', FD, 600);
     txt(r.n || '---', 76, y + 2, 11, c, 'left', FD, 700);
+    if (r.sh != null && SHIPS[r.sh]) txt(SHIPS[r.sh], 120, y + 1, 9, me ? UI.amber : UI.soft, 'left', FM, 600);
     txt(pad(r.s, 8), 240, y + 2, 11, c, 'right', FD, 600);
     txt(r.st === 'ALL' ? 'CLEAR' : 'ST ' + r.st, 300, y + 2, 8, r.st === 'ALL' ? '#ffd76a' : UI.soft, 'right', FM, 600);
   });
