@@ -103,12 +103,28 @@ function updatePlayer(dt) {
 // Focus pulls the spread in tight.
 function fireTier() { const n = graftCount(); return n >= 30 ? 3 : n >= 18 ? 2 : n >= 6 ? 1 : 0; }
 function angShot(x, y, a, dmg, kind) { shots.push({ x, y, vx: Math.sin(a) * 760, vy: -Math.cos(a) * 760, dmg, kind }); }
+// Dec 3 (Pat, batch item 6): each ship has its own graft-tier guns, at equal damage per volley. The base gun and the
+// ripe needles stay shared. Lancer: a wide fan that pinches tight on focus, with the lance down the middle.
+// Gull: narrow, heavy talon bolts packed close together, and on focus they all merge into one spear that pierces.
+function lancerGuns(p, tier) {
+  const fk = focusing ? 0.3 : 1;
+  if (tier >= 1) for (const sd of [-1, 1]) angShot(p.x + sd * 11 * (focusing ? 0.6 : 1), p.y - 2, sd * 0.15 * fk, 0.5, 'wing');
+  if (tier >= 2 && p.vol % 2 === 0) for (const sd of [-1, 1]) angShot(p.x + sd * 7, p.y - 6, sd * 0.34 * fk, 0.5, 'wing');
+  if (tier >= 3 && p.vol % 2 === 1) shots.push({ x: p.x, y: p.y - 22, vy: -900, dmg: 1.6, kind: 'lance' });
+}
+function gullGuns(p, tier) {
+  // the same damage this volley would deal: 1 from the first tier, 1 every other volley from the second, 1.6 on the others from the third
+  const dm = (tier >= 1 ? 1 : 0) + (tier >= 2 && p.vol % 2 === 0 ? 1 : 0) + (tier >= 3 && p.vol % 2 === 1 ? 1.6 : 0);
+  if (!dm) return;
+  if (focusing) { shots.push({ x: p.x, y: p.y - 24, vy: -1000, dmg: dm, kind: 'spear', pierce: true, done: [] }); return; }
+  if (tier >= 1) for (const sd of [-1, 1]) shots.push({ x: p.x + sd * 4, y: p.y - 10, vy: -820, dmg: 0.5, kind: 'talon' });
+  if (tier >= 2 && p.vol % 2 === 0) for (const sd of [-1, 1]) angShot(p.x + sd * 9, p.y - 4, sd * 0.035, 0.5, 'talon');
+  if (tier >= 3 && p.vol % 2 === 1) shots.push({ x: p.x, y: p.y - 22, vy: -900, dmg: 1.6, kind: 'lance' });
+}
 function fireArray(p) {
   const tier = fireTier(), fk = focusing ? 0.3 : 1;
   p.vol = (p.vol || 0) + 1;
-  if (tier >= 1) for (const sd of [-1, 1]) angShot(p.x + sd * 11 * (focusing ? 0.6 : 1), p.y - 2, sd * 0.13 * fk, 0.5, 'wing');
-  if (tier >= 2 && p.vol % 2 === 0) for (const sd of [-1, 1]) angShot(p.x + sd * 7, p.y - 6, sd * 0.3 * fk, 0.5, 'wing');
-  if (tier >= 3 && p.vol % 2 === 1) shots.push({ x: p.x, y: p.y - 22, vy: -900, dmg: 1.6, kind: 'lance' });
+  if (SHIP === 1) gullGuns(p, tier); else lancerGuns(p, tier);
   // ripe seeds fire needles in turn, two per volley at most
   const ripe = [];
   for (const ring of rings) for (const g of ring) if (g && g.fly <= 0 && g.age >= RIPE_TIME) ripe.push(g);
@@ -165,9 +181,20 @@ function shotTarget(x, y, r, blocked) {
 // v36: a shielded body whose own parts can still be hit lets shots fly on over it, so a part sitting inside the
 // body's outline (the Warden's locks) can't be screened off by the hull around it
 function passOver(e, blocked) { return blocked(e) && enemies.some(o => o.parent === e && !o.dead && !blocked(o)); }
+// the Gull's spear runs through everything it can hurt, once each, along its whole length, and stops at a shield
+function spearHits(s, blocked) {
+  for (const e of enemies) {
+    if (e.dead || e.dying || e.y < -20 || s.done.includes(e)) continue;
+    if (!(hitsBox(e, s.x, s.y, 3) || hitsBox(e, s.x, s.y + 9, 3) || hitsBox(e, s.x, s.y + 18, 3))) continue;
+    if (blocked(e)) { if (!passOver(e, blocked)) { s.hit = true; sfx.ping(); parts.push({ x: s.x, y: s.y, vx: rand(-60, 60), vy: 60, life: 0.15, max: 0.15, size: 2, kind: 'spark', color: '#9fd8ff' }); return; } continue; }
+    s.done.push(e); damage(e, (e.armor ? 0.25 : 1) * s.dmg, 1); hitKick(e, 0, -0.9, s.x, s.y);
+    parts.push({ x: s.x, y: s.y, vx: 0, vy: 0, life: 0.1, max: 0.1, size: 6, kind: 'muzzle', color: '#d8f4ff' });
+  }
+}
 function hitEnemies() {
   const shotBlocked = (e) => e.invuln || e.needRelease;
   for (const s of shots) {
+    if (s.pierce) { spearHits(s, shotBlocked); continue; }
     const e = shotTarget(s.x, s.y, 2, shotBlocked);
     if (!e || passOver(e, shotBlocked)) continue;
     s.hit = true;

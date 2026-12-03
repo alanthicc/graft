@@ -107,13 +107,14 @@ const TL4 = [
   [13.5, () => { clot(180, { vy: 40 }); antibodySwarm(3, 'right'); }],
   // Dec 2 (Pat: flesh cliffs and the bile sea): the land gives Stage 4 ground enemies. Puckers sit in the mesa tops,
   // crawlers scuttle up the river banks; both pick their place from the map as it comes on screen
-  [16.5, () => { pucker(); pucker(); }],
-  [17, () => { needlerSquad(4); clot(70); clot(290); }],
-  [20.5, () => { lancer(180, { mode: 'spokes', n: 3, ty: 120, life: 7 }); antibodySwarm(4, 'left'); }],
-  [22, () => { crawler(); crawler(); }],
-  [24, () => { husk(180); clot(100); lancer(260, { mode: 'trace' }); }],
-  [27.5, () => { droneWave('center', 6); antibodySwarm(4); }],
-  [29.5, () => { pucker(); }],
+  [16.5, () => { pucker(); }],
+  [17, () => { needlerSquad(3); clot(70); }],
+  // Dec 2 (Pat: the opening got too chaotic once the ground joined in): the spokes get the air to themselves, and the
+  // waves around them are thinned so there is one thing to read at a time
+  [20.5, () => { lancer(180, { mode: 'spokes', n: 3, ty: 120, life: 5.6 }); }],
+  [22, () => { crawler(); }],
+  [24, () => { husk(180); clot(100); }],
+  [27.5, () => { droneWave('center', 5); antibodySwarm(3); }],
   [31, () => { laserBars(8, { col: '#ff5a6e' }); clot(180); later(2.4, () => laserBars(8, { col: '#ff5a6e' })); }],
   // v64 (Pat picked five crafted heart patterns): each one gets the screen to itself for a few beats
   [35, () => lubDubClot(180)],

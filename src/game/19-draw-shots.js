@@ -4,12 +4,19 @@
 const READ = { rim: true, shots: true, dim: true };
 const READ_DIM = [0, 0.1, 0.06, 0.24, 0.16, 0.08];
 function drawReadDim() { const k = READ.dim ? READ_DIM[stageN] || 0 : 0; if (k > 0) { ctx.fillStyle = 'rgba(4,2,8,' + k + ')'; ctx.fillRect(-20, -20, W + 40, H + 40); } }
+function drawGullShot(s) {
+  if (s.kind === 'talon') { ctx.fillStyle = '#5aa8ff'; pxLine(s.x, s.y - 5, s.x - (s.vx || 0) * 0.008, s.y + 6, 1.1); ctx.fillStyle = '#e6f4ff'; pxLine(s.x, s.y - 5, s.x, s.y + 2, 0.5); return true; }
+  if (s.kind === 'spear') { ctx.fillStyle = '#2a5cd8'; pxLine(s.x, s.y - 9, s.x, s.y + 30, 2.2); ctx.fillStyle = '#7ab8ff'; pxLine(s.x, s.y - 10, s.x, s.y + 24, 1.3); ctx.fillStyle = '#f2fbff'; pxLine(s.x, s.y - 10, s.x, s.y + 18, 0.6); return true; }
+  return false;
+}
 function drawShots() {
   ctx.globalCompositeOperation = 'lighter';
   if (pixBullets()) {
     if (READ.shots) ctx.globalAlpha = 0.6;
     for (const s of shots) {
       if (s.kind === 'needle') { ctx.fillStyle = '#ffb347'; pxLine(s.x, s.y - 2, s.x - s.vx * 0.004, s.y + 2, 0.5); continue; }
+      // the Gull's talons: short heavy steel-blue bolts; its spear: one long white-hot line with a blue sheath
+      if (drawGullShot(s)) continue;
       const shot = pbArt() ? SPR['pb_shot_' + (Math.floor(t * 14 + s.x * 0.3) & 1)].im : PB.shot;
       pixDraw(shot, s.x, s.y);
       if (s.kind === 'lance') { pixDraw(shot, s.x, s.y + 7); ctx.fillStyle = '#ff5a6e'; pxLine(s.x, s.y - 6, s.x, s.y + 12, 0.5); }
@@ -19,10 +26,11 @@ function drawShots() {
     ctx.globalCompositeOperation = 'source-over';
     return;
   }
+  for (const s of shots) drawGullShot(s);
   ctx.fillStyle = 'rgba(90,255,190,0.45)';
-  for (const s of shots) { ctx.beginPath(); ctx.ellipse(s.x, s.y, 2.2, 7, 0, 0, TAU); ctx.fill(); }
+  for (const s of shots) { if (s.kind === 'talon' || s.kind === 'spear') continue; ctx.beginPath(); ctx.ellipse(s.x, s.y, 2.2, 7, 0, 0, TAU); ctx.fill(); }
   ctx.fillStyle = '#eafff4';
-  for (const s of shots) { ctx.beginPath(); ctx.moveTo(s.x, s.y - 7); ctx.lineTo(s.x + 0.9, s.y + 3); ctx.lineTo(s.x - 0.9, s.y + 3); ctx.fill(); }
+  for (const s of shots) { if (s.kind === 'talon' || s.kind === 'spear') continue; ctx.beginPath(); ctx.moveTo(s.x, s.y - 7); ctx.lineTo(s.x + 0.9, s.y + 3); ctx.lineTo(s.x - 0.9, s.y + 3); ctx.fill(); }
   for (const s of shards) {
     const a = Math.atan2(s.vy, s.vx);
     ctx.save(); ctx.translate(s.x, s.y); ctx.rotate(a);
