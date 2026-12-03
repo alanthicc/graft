@@ -19,6 +19,8 @@ function sacRip() {
   const x = MAT_SAC.x, y = Math.max(-40, MAT_SAC.y + h * 0.3);
   shake = Math.max(shake, 0.7); flash = Math.max(flash, 0.2);
   sfx.lampreyDie(x); later(0.12, () => sfx.nautDie(x));
+  // Dec 2 (Pat): a rolling cloud of sickly, diseased smoke out of the tear, bile green and bruised yellow
+  for (let i = 0; i < 22; i++) sacGore.push({ k: 'smoke', x: x + rand(-70, 70), y: y + rand(-40, 40), vx: rand(-55, 55), vy: rand(-10, 50), r: rand(16, 34), life: rand(2.2, 3.6), max: 3.6, wait: rand(0, 0.6), c: i % 3 });
   for (let i = 0; i < 14; i++) sacGore.push({ k: 'mist', x: x + rand(-40, 40), y: y + rand(-20, 30), vx: rand(-70, 70), vy: rand(10, 90), r: rand(14, 30), life: rand(1.2, 2.2), max: 2.2 });
   for (let i = 0; i < 34; i++) {
     const a = Math.PI / 2 + rand(-1.15, 1.15), v = rand(70, 230);
@@ -45,7 +47,8 @@ function updateSacBurst(dt) {
     g.life -= dt; g.x += g.vx * dt; g.y += g.vy * dt;
     if (g.k === 'egg') { g.vy += 170 * dt; g.vx *= 1 - 0.4 * dt; g.rot += dt * 3; if (g.life <= 0 || g.y > H - 30) { g.life = 0; sacPop(g); } }
     else if (g.k === 'mist') { g.vx *= 1 - 1.5 * dt; g.vy *= 1 - 1.5 * dt; g.r += 18 * dt; }
-    else if (g.k === 'skin') { g.vy += 60 * dt; g.rot += g.vr * dt; if (Math.random() < 6 * dt) add.push({ k: 'yolk', x: g.x + rand(-8, 8), y: g.y, vx: rand(-10, 10), vy: g.vy * 0.5, r: rand(0.8, 1.6), life: 0.6, max: 0.6, c: '#4e121c' }); }
+    else if (g.k === 'smoke') { g.vx *= 1 - 0.9 * dt; g.vy = g.vy * (1 - 0.9 * dt) - 6 * dt; g.r += 12 * dt; }
+    else if (g.k === 'skin') { g.vy += 60 * dt; g.rot += g.vr * dt; if (Math.random() < 1.6 * dt && g.life > 6) add.push({ k: 'smoke', x: g.x + rand(-10, 10), y: g.y, vx: g.vx * 0.2, vy: g.vy * 0.2, r: rand(6, 11), life: rand(1.2, 2), max: 2, c: Math.floor(rand(0, 3)) }); if (Math.random() < 6 * dt) add.push({ k: 'yolk', x: g.x + rand(-8, 8), y: g.y, vx: rand(-10, 10), vy: g.vy * 0.5, r: rand(0.8, 1.6), life: 0.6, max: 0.6, c: '#4e121c' }); }
     else if (g.k === 'chunk') { g.vy += 45 * dt; g.x += Math.sin(g.ph + g.life * 3) * 8 * dt; g.rot += g.vr * dt; if (Math.random() < 3 * dt) add.push({ k: 'yolk', x: g.x, y: g.y, vx: 0, vy: g.vy * 0.3, r: 0.8, life: 0.5, max: 0.5, c: '#3e0e16' }); }
     else if (g.k === 'hatch') { g.vy += 120 * dt; g.vx *= 1 - dt; }
     else { g.vy += 140 * dt; g.vx *= 1 - dt; }
@@ -81,7 +84,10 @@ function drawSacBurst(d) {
     ctx.translate(hx, hy); ctx.rotate(side * 0.38 * ease); ctx.translate(-hx, -hy);
     ctx.beginPath(); P.forEach(([px, py], i) => i ? ctx.lineTo(px, py) : ctx.moveTo(px, py)); ctx.closePath(); ctx.clip();
     ctx.drawImage(s.im, -w / 2, -h / 2, w, h);
-    ctx.fillStyle = 'rgba(40,6,12,' + (0.55 * ease).toFixed(2) + ')'; ctx.fillRect(-w / 2, -h / 2, w, h);
+    // Dec 2 (Pat): the halves darken as they fall, but only the sac itself; a flat fill over the clip showed as a
+    // red box round each half
+    const dk = s.dark === undefined ? (s.dark = tintOf(s.im, '#28060c')) : s.dark;
+    if (dk) { ctx.globalAlpha *= 0.55 * ease; ctx.drawImage(dk, -w / 2, -h / 2, w, h); }
     ctx.restore();
     // Dec 2 (Pat): no red line along the torn edges
   }
@@ -91,6 +97,13 @@ function drawSacBurst(d) {
 function drawSacGore() {
   if (!sacGore.length) return;
   const D = PIX ? pxDisc : (x, y, r) => { ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill(); };
+  const SMOKE = [['#3c4418', '#69722c'], ['#4a4a16', '#8a8536'], ['#3a3020', '#6e6238']];
+  for (const g of sacGore) if (g.k === 'smoke' && !(g.wait > 0)) {
+    const a = Math.min(1, g.life / g.max * 1.8) * Math.min(1, (g.max - g.life) * 3 + 0.3), [c0, c1] = SMOKE[g.c];
+    ctx.globalAlpha = 0.38 * a; ctx.fillStyle = c0; D(g.x, g.y, g.r);
+    ctx.globalAlpha = 0.28 * a; ctx.fillStyle = c1; D(g.x - g.r * 0.25, g.y - g.r * 0.3, g.r * 0.62);
+  }
+  ctx.globalAlpha = 1;
   for (const g of sacGore) if (g.k === 'mist' && !(g.wait > 0)) { ctx.globalAlpha = 0.45 * Math.min(1, g.life / g.max * 2); ctx.fillStyle = '#5a0e1a'; D(g.x, g.y, g.r); ctx.globalAlpha *= 0.7; ctx.fillStyle = '#8c1e2c'; D(g.x - g.r * 0.2, g.y - g.r * 0.25, g.r * 0.55); }
   ctx.globalAlpha = 1;
   for (const g of sacGore) if (g.k === 'skin') { ctx.globalAlpha = Math.min(1, g.life); spr(g.key, g.x, g.y, g.sc, g.rot + 0.0001); }

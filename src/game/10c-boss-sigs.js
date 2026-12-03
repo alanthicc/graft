@@ -90,7 +90,16 @@ function loomWarp(cell, an) {
   return an;
 }
 // a diamond lattice: beams falling at 45 degrees both ways from the top edge, crossing into diamonds
-function loomDiamonds(step, off) { let q = 0; for (let x = -W + off; x < W * 2; x += step) { laser({ x, y: -12 }, { a: Math.PI / 4, warn: 1.3, burn: 0.8, w: 2.5, len: (H + 30) * Math.SQRT2, col: '#ffb347', quiet: q++ > 0 }); laser({ x, y: -12 }, { a: Math.PI * 3 / 4, warn: 1.3, burn: 0.8, w: 2.5, len: (H + 30) * Math.SQRT2, col: '#ffb347', quiet: true }); } }
+// Dec 2 (Pat): the lattice fills the whole screen, bottom corners too. A down-right beam reaches the bottom H + 30
+// to the right of where it starts, so those start as far left as -(H + 30); the down-left ones as far right as W + H + 30.
+function loomDiamonds(step, off) {
+  let q = 0; const L = (H + 30) * Math.SQRT2, k0 = Math.floor((-(H + 30) - off) / step), k1 = Math.ceil((W + H + 30 - off) / step);
+  for (let k = k0; k <= k1; k++) {
+    const x = off + k * step;
+    if (x <= W + 4) laser({ x, y: -12 }, { a: Math.PI / 4, warn: 1.3, burn: 0.8, w: 2.5, len: L, col: '#ffb347', quiet: q++ > 0 });
+    if (x >= -4) laser({ x, y: -12 }, { a: Math.PI * 3 / 4, warn: 1.3, burn: 0.8, w: 2.5, len: L, col: '#ffb347', quiet: q++ > 0 });
+  }
+}
 
 // ===== the Corona: sun spokes, star shells, prominence loops =====
 // spokes: n rods of three flying straight out, a sunburst; each volley turned half a spoke from the last

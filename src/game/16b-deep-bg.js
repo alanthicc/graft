@@ -531,6 +531,27 @@ function neSpark(x, y, tail) { ctx.fillStyle = NE_PAL[11 - tail * 2]; pxDisc(x, 
 // Sprites from tools/art/fx/gemini_eye.py; EYE_EW / EYE_EH are the opening's lid curve in game units.
 const NE_ALONE = true, EYE_EW = 85, EYE_EH = 25.4;
 let eyeIx = 0, eyeIy = 0, eyeT = -1;
+// Dec 2 (Pat): the turning star figures back round the new eye in a soft white. Hex rings of stars rise out of the
+// eye's depth, each turned a little more than the last, and fade as they come close; two six-pointed stars turn
+// slowly opposite ways round the eye, a star at every point.
+function neConstellation(cx, cy, u) {
+  ctx.fillStyle = '#eef0ff';
+  for (let k = 0; k < 12; k++) {
+    const z = (k + 1 - u) / 12, r = 26 / Math.max(0.06, Math.pow(z, 1.6)); if (r > 700) continue;
+    const a0 = Math.min(1, (1 - z) * 6) * Math.pow(z, 0.8) * 0.55; if (a0 < 0.01) continue;
+    const rot = (k - u) * 0.18 + t * 0.05, pts = [];
+    for (let j = 0; j < 13; j++) { const a = rot + j * Math.PI / 6, rr = r * (j % 2 === 0 ? 1 : 0.9 + 0.05 * Math.sin(j * 1.7 + k)); pts.push([cx + Math.cos(a) * rr, cy + Math.sin(a) * rr * 1.05]); }
+    ctx.globalAlpha = a0 * 0.45; for (let j = 0; j < 12; j++) pxLine(pts[j][0], pts[j][1], pts[j + 1][0], pts[j + 1][1], 1);
+    ctx.globalAlpha = a0; for (let j = 0; j < 12; j += 2) pxDisc(pts[j][0], pts[j][1], 1 + (1 - z) * 1.5);
+  }
+  for (const [r, a] of [[118, u * Math.PI / 3], [84, -u * Math.PI / 3]]) for (let s2 = 0; s2 < 2; s2++) {
+    const tri = [0, 1, 2, 3].map(i => [cx + Math.cos(a + s2 * Math.PI / 3 + i * TAU / 3) * r, cy + Math.sin(a + s2 * Math.PI / 3 + i * TAU / 3) * r]);
+    ctx.globalAlpha = 0.22; for (let i = 0; i < 3; i++) pxLine(tri[i][0], tri[i][1], tri[i + 1][0], tri[i + 1][1], 1);
+    ctx.globalAlpha = 0.6; for (let i = 0; i < 3; i++) pxDisc(tri[i][0], tri[i][1], 2);
+  }
+  ctx.globalAlpha = 0.18; for (let i = 0; i < 96; i++) { const a = i * TAU / 96; ctx.fillRect(Math.round((cx + Math.cos(a) * 132) * PXS) / PXS, Math.round((cy + Math.sin(a) * 132) * PXS) / PXS, 1, 1); }
+  ctx.globalAlpha = 1;
+}
 function drawMindEye(cx, cy) {
   // it blinks on the old rhythm, the whole eye squeezing shut for a moment
   const bu = (t % 7.3) / 7.3, open = 1 - Math.exp(-Math.pow((bu - 0.78) / 0.025, 2)) * 0.95;
@@ -551,7 +572,7 @@ function drawMindEye(cx, cy) {
 }
 function drawNerveEye() {
   const snap = (v) => Math.round(v * PXS) / PXS, u = (t % NE_LOOP) / NE_LOOP, cx = NE_CX, cy = NE_CY;
-  if (NE_ALONE && artOk('ne_eyelid')) { skyTile('ne_back', 0.02); drawMindEye(cx, cy); return; }
+  if (NE_ALONE && artOk('ne_eyelid')) { skyTile('ne_back', 0.02); neConstellation(cx, cy, u); drawMindEye(cx, cy); return; }
   skyTile('ne_back', 0.02);
   skyTile('ne_far', 0.05);
   ctx.drawImage(SPR.ne_ret.im, 0, 0, W, H);

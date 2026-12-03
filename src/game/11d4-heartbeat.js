@@ -11,7 +11,7 @@ function hbGraft(g) {
   g.age = RIPE_TIME; g.beat = true; hbN++; hbFlash = 1;
   spark(player.x, player.y, 3, '#ff9a9a', 70);
   if (gate('hbGraft', 70)) { tone(62, 0.12, 'sine', 0.09); tone(124, 0.06, 'triangle', 0.035); }
-  if (hbN === 1 || hbN % 12 === 0) popup(player.x, player.y - 34, hbN === 1 ? 'ON THE BEAT: RIPE' : 'ON THE BEAT x' + hbN, '#ff9a9a');
+  if (hbN === 1 || hbN % 12 === 0) popup(player.x, player.y - 34, hbN === 1 ? 'ON THE BEAT' : 'ON THE BEAT x' + hbN, '#ff9a9a');
 }
 function updateHeartbeat(dt) { hbFlash = Math.max(0, hbFlash - dt * 4); }
 // the closing ring: it shrinks onto the shell and flashes as the beat lands

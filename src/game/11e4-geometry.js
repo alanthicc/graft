@@ -71,10 +71,12 @@ function orrerySeer(x, o) {
       e.t += dt; e.spin += dt * 0.5; s5hover(e, dt, 1.6);
       e.open = e.t < e.life ? Math.min(1, e.open + dt * 0.8) : Math.max(0, e.open - dt * 2);
       const tt = Math.max(0, e.t - 1.2), phi = Math.PI / 2 + 0.33 * tt, w = 0.62;
-      e.m = [phi + w * tt, phi - w * tt, Math.PI / 2 + 0.35 * tt];
+      // Dec 2 (Pat: looks cool but not enough of a challenge): a second set of moons opposite the first, so two arms
+      // of each colour wind out
+      const m3 = [phi + w * tt, phi - w * tt, Math.PI / 2 + 0.35 * tt]; e.m = m3.concat(m3.map(v => v + Math.PI));
       if (!s5live(e)) return;
       e.fT -= dt;
-      while (e.fT <= 0) { e.fT += 0.07; e.m.forEach((a, i) => { const r = [34, 34, 52][i]; s5seed(e.x + Math.cos(a) * r, e.y + Math.sin(a) * r, a, i === 2 ? 70 : 82, ['pk', 'gd', 'cy'][i]); }); }
+      while (e.fT <= 0) { e.fT += 0.07; e.m.forEach((a, j) => { const i = j % 3, r = [34, 34, 52][i]; s5seed(e.x + Math.cos(a) * r, e.y + Math.sin(a) * r, a, i === 2 ? 70 : 82, ['pk', 'gd', 'cy'][i]); }); }
       const n = Math.floor(w * tt / Math.PI);
       if (n > e.lastX) {
         e.lastX = n; const ax = phi + n * Math.PI - (0.33 * tt - 0.33 * n * Math.PI / w);
@@ -84,7 +86,7 @@ function orrerySeer(x, o) {
     draw(e) {
       drawSeer(e);
       if (e.open < 0.3) return;
-      e.m.forEach((a, i) => { const r = [34, 34, 52][i] * ENEMY_S / 1.4; glowDot(e.x + Math.cos(a) * r, e.y + Math.sin(a) * r, i === 2 ? 5 : 6, ['rgba(255,156,200,0.8)', 'rgba(255,211,106,0.8)', 'rgba(126,230,255,0.8)'][i]); });
+      e.m.forEach((a, j) => { const i = j % 3, r = [34, 34, 52][i] * ENEMY_S / 1.4; glowDot(e.x + Math.cos(a) * r, e.y + Math.sin(a) * r, i === 2 ? 5 : 6, ['rgba(255,156,200,0.8)', 'rgba(255,211,106,0.8)', 'rgba(126,230,255,0.8)'][i]); });
     } });
 }
 

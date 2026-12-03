@@ -34,7 +34,25 @@ def native(name, div):
             G[j, i] = med[cy, cx]; M[j, i] = m[cy, cx]
     return G, M, (fx, fy, pitch)
 
+def redden(px):
+    """Dec 2 (Pat): the sinew read as faded pink; bolder and redder. Every pink to purple texel turns to a saturated
+    blood red, keeping its light and dark; the magenta fringe Gemini left on the rim goes to the outline colour."""
+    import colorsys
+    px = px.copy(); a = px[..., 3] > 0
+    p = np.pad(a, 1); edge = a & ~(p[:-2, 1:-1] & p[2:, 1:-1] & p[1:-1, :-2] & p[1:-1, 2:])
+    rgb = px[..., :3].astype(float) / 255
+    for y, x in zip(*np.nonzero(a)):
+        h, sat, v = colorsys.rgb_to_hsv(*rgb[y, x]); h *= 360
+        if sat < 0.2 or not (h >= 280 or h < 8): continue
+        if h < 320 and edge[y, x]: px[y, x, :3] = OL; continue
+        hd = (h - 345) if h >= 280 else h + 15
+        nh = (358 + hd * 0.2) % 360
+        r, g, b = colorsys.hsv_to_rgb(nh / 360, min(0.9, sat * 1.3 + 0.1), min(1, v * 1.12 + 0.02))
+        px[y, x, :3] = (int(r * 255), int(g * 255), int(b * 255))
+    return px
+
 def outline(px):
+    px = redden(px)
     c = np.zeros((px.shape[0] + 4, px.shape[1] + 4, 4), np.uint8); c[2:-2, 2:-2] = px
     al = c[..., 3] > 0; p = np.pad(al, 1)
     ring = (~al) & (p[:-2, 1:-1] | p[2:, 1:-1] | p[1:-1, :-2] | p[1:-1, 2:])
