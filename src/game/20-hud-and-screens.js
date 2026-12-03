@@ -142,7 +142,7 @@ function drawTitle() {
   plate(76, 516, 208, 24, { c: 4 });
   diamond(90, 528, 2.5, UI.red); diamond(270, 528, 2.5, UI.red);
   const gr = startKind !== 'run' && store('graft.grade.' + MODE.key + '.' + startStage);
-  txt(stagePickLabel(), W / 2, 531, startKind === 'run' ? 10 : 9, startKind === 'run' ? UI.txt : startKind === 'boss' ? UI.amber : startKind === 'mid' ? '#9fd8ff' : '#ff9cc8', 'center', FD, 600);
+  txt(stagePickLabel(), W / 2, 531, startKind === 'run' ? 10 : 9, startKind === 'run' ? UI.txt : startKind === 'boss' ? UI.amber : startKind === 'mid' ? '#9fd8ff' : startKind === 'late' ? '#c9a8ff' : '#ff9cc8', 'center', FD, 600);
   if (gr) txt(gr, 278, 531, 9, GRADE_COL[gr] || UI.soft, 'right', FD, 600);
   ctx.globalAlpha = 0.55 + 0.45 * pl; txt(prompt2('TO LAUNCH'), W / 2, 560, 13, UI.amber, 'center', FD, 600); ctx.globalAlpha = 1;
   const top = topList()[0];
@@ -230,15 +230,16 @@ function drawStats(y, c) {
 const PAUSE_Y0 = 302, PAUSE_DY = 26;
 function drawPaused() {
   dim(0.6);
-  plate(60, 236, W - 120, 160, { c: 7, vein: true, node: W / 2 });
+  const rows = pauseRows(), extra = (rows.length - 3) * PAUSE_DY;
+  plate(60, 236, W - 120, 160 + extra, { c: 7, vein: true, node: W / 2 });
   steelText('PAUSED', W / 2, 270, 26);
-  const names = { resume: 'RESUME', options: 'OPTIONS', quit: quitArm ? 'QUIT? PICK AGAIN' : 'QUIT TO TITLE' };
-  PAUSE_ROWS.forEach((r, i) => {
+  const names = { resume: 'RESUME', retry: 'RETRY', options: 'OPTIONS', quit: quitArm ? 'QUIT? PICK AGAIN' : 'QUIT TO TITLE' };
+  rows.forEach((r, i) => {
     const y = PAUSE_Y0 + i * PAUSE_DY, sel = i === pauseRow;
     if (sel) { plate(88, y - 11, W - 176, 20, { c: 3, rivets: false }); chevron(98, y - 1, 1, UI.red); chevron(262, y - 1, -1, UI.red); }
     txt(names[r], W / 2, y + 3, 11, sel ? (r === 'quit' && quitArm ? UI.red : UI.amber) : UI.soft, 'center', FD, 600);
   });
-  txt(padMode ? (padPS ? 'STICK: MOVE   CROSS: PICK   CIRCLE: RESUME' : 'STICK: MOVE   A: PICK   B: RESUME') : touchMode ? 'Tap a choice' : 'UP/DOWN: MOVE   ENTER: PICK   P / ESC: RESUME', W / 2, 384, 7, UI.mute, 'center', FM, 500);
+  txt(padMode ? (padPS ? 'STICK: MOVE   CROSS: PICK   CIRCLE: RESUME' : 'STICK: MOVE   A: PICK   B: RESUME') : touchMode ? 'Tap a choice' : 'UP/DOWN: MOVE   ENTER: PICK   P / ESC: RESUME', W / 2, 384 + extra, 7, UI.mute, 'center', FM, 500);
 }
 
 // an enemy, pushed back by its knockback (by whole pixels in pixel mode), with its armour cracks on top

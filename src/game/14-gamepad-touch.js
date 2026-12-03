@@ -102,7 +102,7 @@ window.addEventListener('pointerdown', (e) => {
     if (gy >= 600 && gy < 626) { openOptions('title'); return; }
     if (gy >= 566 && gy < 590) { openScores(); return; }
   }
-  if (state === 'paused') { const i = Math.floor((gy - PAUSE_Y0 + PAUSE_DY / 2) / PAUSE_DY); if (i >= 0 && i < PAUSE_ROWS.length) pauseSelect(i); else togglePause(); return; }
+  if (state === 'paused') { const i = Math.floor((gy - PAUSE_Y0 + PAUSE_DY / 2) / PAUSE_DY); if (i >= 0 && i < pauseRows().length) pauseSelect(i); else togglePause(); return; }
   if (state !== 'play') { primaryAction(); return; }
   if (movePtr === null) { movePtr = e.pointerId; lastPX = e.clientX; lastPY = e.clientY; }
 });

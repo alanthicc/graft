@@ -82,7 +82,8 @@ function updateTalk(dt) {
 
 // ---------- practice ----------
 // The stage box on the title picks a full run from stage 1, or practice: any stage you have reached, played on its
-// own, or just its guardian. Practice skips the story and the lesson, and keeps no score.
+// own, its sentinel alone, its back half (from just after the sentinel), or just its guardian. Practice skips the
+// story and the lesson, and keeps no score.
 let practice = null, startKind = 'run';
 function reachedStage() {
   if (TEST_BUILD) return LAST_STAGE;   // Dec 2 (Pat): the test link opens every stage
@@ -93,17 +94,25 @@ function reachedStage() {
 function markReached(n) { if (!practice && n > reachedStage()) store('graft.reach', String(n)); }
 function stagePicks() {
   const l = [{ st: 1, kind: 'run' }], r = reachedStage();
-  for (let s = 1; s <= r; s++) { l.push({ st: s, kind: 'stage' }); l.push({ st: s, kind: 'mid' }); l.push({ st: s, kind: 'boss' }); }
+  for (let s = 1; s <= r; s++) { l.push({ st: s, kind: 'stage' }); l.push({ st: s, kind: 'mid' }); l.push({ st: s, kind: 'late' }); l.push({ st: s, kind: 'boss' }); }
   return l;
 }
 function stagePickLabel() {
   if (startKind === 'run') return 'FULL RUN  ·  STAGE 1';
-  return (startKind === 'boss' ? 'GUARDIAN ' : startKind === 'mid' ? 'SENTINEL ' : 'PRACTICE ') + startStage + '  ·  ' + STAGE_NAMES[startStage];
+  return (startKind === 'boss' ? 'GUARDIAN ' : startKind === 'mid' ? 'SENTINEL ' : startKind === 'late' ? 'BACK HALF ' : 'PRACTICE ') + startStage + '  ·  ' + STAGE_NAMES[startStage];
 }
 // v37: sentinel practice: the stage's mid-boss alone. Once it has come and gone (killed or withdrawn), the results
 // come up and the run ends there.
 const MID_STARTS = ['startMidboss', 'startBroodline', 'startLoom', 'startChoir', 'startTesseract'];
 function skipToMid() { skipToGuardian(MID_STARTS); }
+// Dec 3 (Pat): back-half practice: the stage from the first wave after its sentinel, so the later waves can be
+// drilled without replaying the front half
+function skipToLate() {
+  for (let i = 0; i < TIMELINE.length - 1; i++) {
+    const src = String(TIMELINE[i][1]);
+    if (MID_STARTS.some(n => src.includes(n + '('))) { evIdx = i + 1; stageT = Math.max(0, TIMELINE[i + 1][0] - 2); bgT = stageT; return; }
+  }
+}
 function practiceMidTick(dt) {
   const b = bossRef, mid = b && MIDBOSS_TYPES.has(b.type);
   if (mid) practice.met = true;

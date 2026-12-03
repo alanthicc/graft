@@ -58,6 +58,7 @@ function laser(src, o) {
       if (h.t < h.warn) {
         const k = h.t / h.warn; ctx.globalAlpha = 0.2 + 0.5 * k * (Math.floor(t * (16 + 30 * k)) % 2); ctx.fillStyle = h.col; pxLine(x, y, x1, y1, 0.5);
         ctx.globalAlpha = 0.5 * k; pxGlow(x, y, 4 + 6 * k, h.sap ? SAP_GLOW : 'rgba(255,140,230,0.9)');
+        if (h.av) sweepTell(h, o, x, y, k);
       } else {
         const u = (h.t - h.warn) / h.burn, swell = (u < 0.15 ? u / 0.15 : u > 0.8 ? (1 - u) / 0.2 : 1) * (h.fade ? Math.max(0, 1 - h.fade / 0.3) : 1);
         ctx.globalAlpha = 0.35 * swell; ctx.fillStyle = h.col; pxLine(x, y, x1, y1, h.w * 2.6);
@@ -70,6 +71,31 @@ function laser(src, o) {
     } };
   hazards.push(h);
   return h;
+}
+// Dec 3 (Pat, sharper laser warnings): a beam that will sweep shows, while it warms, where its sweep will end: a
+// dashed ghost line at the angle it stops (for a closing pincer, just beside where it aimed), and a dotted arc
+// round its source from start to end with a head, so you can read which way it turns and how far. A wheel of
+// spokes shows only the arc, so its warning doesn't fill the screen with ghost lines.
+function sweepAngle(h, o) {
+  let span = h.av * h.burn;
+  if (o.stopA !== undefined) { const d = o.stopA - h.a, dd = Math.atan2(Math.sin(d), Math.cos(d)); span = Math.sign(dd) * Math.max(0, Math.abs(dd) - (o.gap ?? 0.18)); }
+  return h.a + span;
+}
+function sweepTell(h, o, x, y, k) {
+  const aE = sweepAngle(h, o), dir = Math.sign(aE - h.a) || 1, on = Math.floor(t * 12) % 2 ? 1 : 0.7;
+  ctx.fillStyle = h.col;
+  if (!o.spoke) {
+    ctx.globalAlpha = (0.25 + 0.4 * k) * on;
+    const ca = Math.cos(aE), sa = Math.sin(aE);
+    for (let d = 18; d < h.len; d += 16) pxLine(x + ca * d, y + sa * d, x + ca * (d + 8), y + sa * (d + 8), 1);
+  }
+  const r = o.spoke ? 26 : 34, n = Math.max(3, Math.round(Math.abs(aE - h.a) * r / 6));
+  ctx.globalAlpha = (0.4 + 0.5 * k) * on;
+  for (let i = 0; i <= n; i++) { const a = h.a + (aE - h.a) * i / n; pxDisc(x + Math.cos(a) * r, y + Math.sin(a) * r, i === n ? 1.6 : 0.9); }
+  // the head: two short strokes back from the arc's end, pointing the way it turns
+  const hx = x + Math.cos(aE) * r, hy = y + Math.sin(aE) * r, tx = -Math.sin(aE) * dir, ty = Math.cos(aE) * dir;
+  ctx.globalAlpha = (0.5 + 0.5 * k) * on;
+  for (const s of [-1, 1]) pxLine(hx, hy, hx - tx * 6 + Math.cos(aE) * s * 4, hy - ty * 6 + Math.sin(aE) * s * 4, 1);
 }
 // combos (v32). shed: every o.shed seconds a burning beam sheds seeds from points along it, off its trailing side,
 // so a turning beam leaves a comb of seeds drifting out behind it. sow: every o.sow seconds it lays pods along
@@ -416,15 +442,15 @@ const TL3 = [
   [103, () => { sunspot(110, 120); later(1.6, () => sunspot(250, 150)); }],
   [108, () => sunflowerPair()],
   [112.5, () => flare(500)],
-  [115, () => { lancer(90, { mode: 'sweep', ty: 110 }); lancer(270, { mode: 'fan' }); mineField(5); }],
+  [115, () => { lancer(90, { mode: 'sweep', ty: 110 }); later(1.8, () => lancer(270, { mode: 'fan' })); later(3.2, () => mineField(5)); }],   // Dec 3: the fan comes in after the pincer, so they fire by turns, and the mines after its first close
   [120, () => { husk(90); husk(270); droneWave('left', 6); }],
   [123.5, () => { weaverPair('bar', 180, { w: 110, vy: 30 }); mothLine(3, 150); }],
   [127, () => { mothLine(4, 110); flare(480); later(1.5, () => weaverPair('bar', 180, { w: 100 })); }],
   [130.5, () => mortarBloom()],
   [134, () => needlerSquad(5)],
   [137, () => { flare(350, { dir: 1 }); later(1.2, () => flare(520, { dir: -1, quiet: true })); mothLine(3, 140); }],
-  [140.5, () => { lancer(90, { mode: 'spokes', n: 4, ty: 120, life: 8 }); mineField(4); later(2.5, () => lancer(270, { mode: 'spokes', n: 3, ty: 170, life: 6 })); }],
-  [144.5, () => { weaverPair('spin', 180, { r: 80, av: 0.9 }); moth(70, { ty: 100 }); moth(290, { ty: 100 }); }],
+  [140.5, () => { lancer(90, { mode: 'spokes', n: 4, ty: 120, life: 8 }); mineField(4); later(2.5, () => lancer(270, { mode: 'spokes', n: 3, ty: 170, life: 5 })); }],
+  [146, () => { weaverPair('spin', 180, { r: 80, av: 0.9 }); moth(70, { ty: 100 }); moth(290, { ty: 100 }); }],   // Dec 3: a beat later, so the spinning weavers don't land on the spokes
   [147.5, () => { sunflowerPair({ atA: [1.5], atB: [3.4], life: 6 }); mineField(4); }],
   [154, () => { showBanner('WARNING', 'A SUN SHIP IS DESCENDING', '#ffb347', 2.8); sfx.alarm(); }],
   [157, () => startHeliostat()],
