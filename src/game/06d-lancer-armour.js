@@ -65,6 +65,11 @@ function updateFold(dt) {
     foldLock = 1;
   }
   foldLock = Math.max(0, foldLock - dt * 7);
+  // Dec 4: the Gull's designed Focus form comes in near the end of the fold and stays until it opens well back (the
+  // spring's bounce can't flicker it); each swap starts the white glint
+  const gf = SHIP === 1 && lpArt() && artOk('sg_focus') && sealedAll() && foldF > (gFormWas ? 0.75 : 0.9);
+  if (gf !== gFormWas) { gFormWas = gf; gFormT = 0.22; }
+  gFormT = Math.max(0, gFormT - dt);
   // a socket stays raw until a plate seats in it again; its age makes the torn veins grow out
   for (const k in lpSocks) { const g = rings[k / 100 | 0][k % 100]; if (g && g.fly <= 0) delete lpSocks[k]; else lpSocks[k] += dt; }
   for (let i = lpFx.length - 1; i >= 0; i--) { const e = lpFx[i]; e.t += dt;

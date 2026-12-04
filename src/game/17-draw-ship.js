@@ -250,6 +250,11 @@ function withPose(fn, flat) {
   const c = Math.cos(r); ctx.scale(Math.sign(c || 1) * Math.max(0.12, Math.abs(c)), 1 + 0.06 * (1 - Math.abs(c)));
   ctx.translate(-p.x, -p.y); fn(); ctx.restore();
 }
+const GF_DY = 18;   // how much further down the designed Gull's engines sit than the jet's
+let gFormWas = false, gFormT = 0;
+function gullFormOn() { return gFormWas && SHIP === 1 && artOk('sg_focus') && sealedAll(); }
+function drawGullForm(x, y, bx) { ctx.save(); ctx.translate(x, y); ctx.scale(SHIP_S * (bx || 1), SHIP_S); spr('sg_focus', 0, 0, 1); ctx.restore(); }
+function sealedAll() { for (let ri = 0; ri < RING_N.length; ri++) for (let si = 0; si < RING_N[ri]; si++) { const g = rings[ri][si]; if (!g || g.fly > 0) return false; } return true; }
 function sealedRing0() { for (let si = 0; si < RING_N[0]; si++) { const g = rings[0][si]; if (!g || g.fly > 0) return false; } return true; }
 function drawPlayer() {
   const p = player;
@@ -261,20 +266,45 @@ function drawPlayer() {
   // v38: the Lancer armour, rings 1 and 2 under the hull and ring 0 over it, squeezed with the hull as it banks
   const shell = liveShell(), X = p.x + gfFlinchX, Y = p.y + gfFlinchY, bx = p.roll || p.spin ? 1 : Math.max(0.6, Math.cos(clamp(p.bank || 0, -1, 1) * BANK_MAX * 0.8));
   const al = ctx.globalAlpha;
+  // Dec 4 (Pat's Gemini picture): a fully armoured Gull ends its fold on its designed Focus form (sg_focus, from
+  // tools/art/fx/lancer/gull_focus.py) instead of the folded plates; a white glint hides the swap each way
+  const gform = gullFormOn();
   // v40 overgrowth ready: a gold outline breathing round the ship and its armour (it was a ring round the shell)
   if (ogReady && artOk('st_ship')) drawOutline(X, Y, shell, bx, RA, al);
   if (victory && victory.thrust > 0) drawCorkBlast(X, Y, victory.thrust, victory.ign || 0);
   if (lpArt() && lpBellOn()) withPose(() => drawBellFlame(X, Y, 1, bx));
   if (lpArt() && (SHIP === 0 || SHIP === MANTIS)) withPose(() => drawPodFlames(X, Y, 1, bx));
-  ctx.globalAlpha = al; withPose(() => drawArmour(X, Y, shell, 'under', 1, bx));
+  if (!gform) { ctx.globalAlpha = al; withPose(() => drawArmour(X, Y, shell, 'under', 1, bx)); }
   // Dec 4: once the Mantis's wings, nose and body are all on, only its core shows of the jet (its focus fold would
   // otherwise bare the jet's red wing edges beside the shoulders)
   const seal = SHIP === MANTIS && lpArt() && sealedRing0();
-  if (seal) { ctx.save(); ctx.beginPath(); ctx.arc(X, Y, 4.4 * SHIP_S, 0, TAU); ctx.clip(); }
-  ctx.globalAlpha = al; withPose(() => drawShip(X, Y), RA);
-  if (seal) ctx.restore();
+  // Dec 4 (Pat: "I dont want to see the underlying jet when its fully armored, even in focus"): a fully armoured Gull
+  // shows only its core and its engine flames of the jet
+  const gseal = SHIP === 1 && lpArt() && sealedAll();
+  // the designed form's tail sits lower than the jet's engines, so its flames come out GF_DY further down
+  const fy = gform ? GF_DY : 0;
+  if (seal || gseal) {
+    ctx.save(); ctx.beginPath();
+    if (!gform) { ctx.moveTo(X + 4.4 * SHIP_S, Y); ctx.arc(X, Y, 4.4 * SHIP_S, 0, TAU); }
+    if (gseal) for (const ex of [-2.4, 2.4]) for (const ey of [20.4, 24, 28, 32]) { ctx.moveTo(X + (ex + 2.4) * SHIP_S, Y + (ey + fy) * SHIP_S); ctx.arc(X + ex * SHIP_S, Y + (ey + fy) * SHIP_S, 2.4 * SHIP_S, 0, TAU); }   // the engine flames
+    ctx.clip();
+  }
+  ctx.globalAlpha = al; withPose(() => drawShip(X, Y + fy * SHIP_S), RA);
+  if (seal || gseal) ctx.restore();
   SHIP_BANK = 0; SHIP_ROLL = 0;
-  ctx.globalAlpha = al; withPose(() => drawArmour(X, Y, shell, 'over', 1, bx));
+  if (gform) {
+    ctx.globalAlpha = al; withPose(() => drawGullForm(X, Y, bx));
+    // the jet's beating heart shows through the form's core opening
+    ctx.save(); ctx.beginPath(); ctx.moveTo(X + 2.8 * SHIP_S, Y); ctx.arc(X, Y, 2.8 * SHIP_S, 0, TAU); ctx.clip();
+    withPose(() => drawShip(X, Y), RA); ctx.restore();
+  }
+  else { ctx.globalAlpha = al; withPose(() => drawArmour(X, Y, shell, 'over', 1, bx)); }
+  if (gFormT > 0) {   // the glint: the ship (whichever form shows) flashes white and fades
+    const k = gFormT / 0.22, m = ctx.getTransform();
+    SIL = { col: '#ffffff', base: Math.hypot(m.a, m.b) || 1, rings: [[0, 0.75 * k * k, 'lighter'], [1.2, 0.3 * k, 'lighter']] };
+    try { ctx.globalAlpha = al; if (gform) withPose(() => drawGullForm(X, Y, bx)); else { withPose(() => drawArmourSil(X, Y, shell, bx)); withPose(() => drawShipSil(X, Y), RA); } }
+    finally { SIL = null; ctx.globalCompositeOperation = 'source-over'; }
+  }
   ctx.globalAlpha = 1;
   // a glint runs down the hull each time it rolls edge-on
   if (p.roll) { const e = 1 - Math.abs(Math.cos(p.roll)); if (e > 0.6 && PIX) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = (e - 0.6) * 2; ctx.fillStyle = '#e8f6ff'; pxLine(p.x, p.y - 19, p.x, p.y + 15, 1); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; } }
@@ -311,11 +341,12 @@ function drawCorkBlast(X, Y, k, ign) {
 // the full-graft outline: every hull and plate sprite stamped as a gold silhouette a pixel or two out, under the real ship
 function drawOutline(X, Y, shell, bx, RA, al) {
   const m = ctx.getTransform(), br = 0.5 + 0.5 * Math.sin(t * 6), f = Math.min(1, ogReadyT + buzzFlare * 0.7);
-  SIL = { col: '#ffc04a', base: Math.hypot(m.a, m.b) || 1, rings: [[1.7 + f, (0.16 + 0.12 * br + 0.4 * f), 'lighter'], [1.05, 0.32 + 0.2 * br + 0.4 * f, 'lighter'], [0.5, 0.7 + 0.3 * br, 'source-over']] };
+  // Dec 4 (Pat): each ship glows in its own trim (cyan Lancer, gold Gull, violet Halo, mint Mantis)
+  SIL = { col: ['#5fdcff', '#ffc04a', '#b88cff', '#6dffc0'][SHIP] || '#ffc04a', base: Math.hypot(m.a, m.b) || 1, rings: [[1.7 + f, (0.16 + 0.12 * br + 0.4 * f), 'lighter'], [1.05, 0.32 + 0.2 * br + 0.4 * f, 'lighter'], [0.5, 0.7 + 0.3 * br, 'source-over']] };
   try {
     ctx.globalAlpha = al;
-    withPose(() => drawArmourSil(X, Y, shell, bx));
-    withPose(() => drawShipSil(X, Y), RA);
+    if (gullFormOn()) withPose(() => drawGullForm(X, Y, bx));
+    else { withPose(() => drawArmourSil(X, Y, shell, bx)); if (!(SHIP === 1 && sealedAll())) withPose(() => drawShipSil(X, Y), RA); }   // a sealed Gull shows no jet, so no jet outline
   } finally { SIL = null; ctx.globalAlpha = al; ctx.globalCompositeOperation = 'source-over'; }
 }
 function drawShipSil(x, y) {

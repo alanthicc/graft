@@ -55,21 +55,21 @@ def grid(q):
 # and fully grafted the armour now encases the whole jet but the core: a belly plate runs from under the core down
 # between the tail booms, and the flank plates under the wings reach down to the booms, so no jet shows through.
 # The booms grow swept rear fins. Slots per side stay 3 / 6 / 9.
-NOSE = ([(0, -49.5), (5, -45), (8.8, -36), (9, -14), (0, -9)], [(0, -54), (3, -48), (5.5, -36), (7, -20), (0, -15)])
+NOSE = ([(0, -49.5), (5, -45), (8.8, -36), (9, -14), (0, -9)], [(0, -54), (3, -48), (5.5, -36), (6, -7), (0, -3)])
 ROOTW = ([(4.6, -7.8), (22.3, 1.2), (22.5, 7.5), (6, 9.5)],   # top edge on the gold trim (Dec 4), so no dark frame above it
-         [(4, -18), (10, -3), (12.5, 7), (5, 0)])
-BLADE = ([(21, -5), (31, -8.5), (34.5, 0.5), (22, 6)], [(2.3, -38), (6.5, -28), (10, -10), (4.5, -19)])
-POD = ([(7, 17), (7.5, 43), (12.5, 43), (13, 17)], [(5.5, 17), (6, 46), (8.5, 46), (9.5, 17)])
+         [(4.5, -15), (7, 2), (9.5, 0), (6.5, -15)])
+BLADE = ([(21, -5), (31, -8.5), (34.5, 0.5), (22, 6)], [(6, -4), (19.5, 27), (15, 31), (6, 10)])
+POD = ([(7, 17), (7.5, 43), (12.5, 43), (13, 17)], [(4, 6), (3.8, 34), (7, 30), (7.5, 6)])
 # Dec 4 (Pat: "copy and flip upside down the panels above and paste them there. And give the center piece the same
 # fine detail and lines as the rest of the model"): the picture is first built up (composite()) with the shoulder panels
 # copied upside down below themselves and a keel cut from the nose's own plating; the belly and flank plates are
 # traced on that.
 # The belly starts below the jet's core (texel 2.9), so the core stays open between the shoulders.
-BELLY = ([(0, 9), (4.6, 9), (5, 9.6), (4.7, 21.5), (0, 25.8)], [(0, 8), (3.6, 8), (4, 8.6), (3.8, 20), (0, 24)])
+BELLY = ([(0, 9), (3.8, 9), (4.2, 9.6), (3.9, 18.5), (0, 21.5)], [(0, 8), (3.6, 8), (4, 8.6), (3.8, 28), (0, 34)])
 # Dec 2 (Pat: a grey piece hung off the nose in focus): folded, the fins tuck in under the nose cone, not past its tip
-FIN = ([(30, -5), (36, -5), (36, -15.5), (33.5, -18.5), (30.5, -16)], [(0.3, -44), (1.2, -40), (2.6, -32), (2.2, -29.5), (0.7, -34)])
-TAIL = ([(12.5, 26.5), (26, 35.5), (25.5, 40.5), (12.5, 34)], [(8, 26), (10.5, 36), (9.5, 40), (7.5, 33)])
-FLANK = ([(4.2, 9.3), (6, 28.5), (24.4, 17.4), (23.8, 9.3)], [(4, 8.5), (5, 26), (12, 18), (12.5, 8.5)])
+FIN = ([(30, -5), (36, -5), (36, -15.5), (33.5, -18.5), (30.5, -16)], [(17, 22), (15, 26.5), (17.5, 31), (22, 33.5), (21, 28)])
+TAIL = ([(12.5, 26.5), (26, 35.5), (25.5, 40.5), (12.5, 34)], [(5, 24), (7, 32), (5.5, 36), (4, 30)])
+FLANK = ([(4.2, 9.3), (5.6, 23), (19, 15), (18.5, 9.3)], [(4, 6), (5, 24), (11, 14), (10.5, 4)])
 def panels(f):
     """the 18 entries (layer, polygon, root) at fold f: ring 0, then ring 1, then ring 2, each from the hull out"""
     g = f * f * (3 - 2 * f)
