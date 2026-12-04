@@ -68,7 +68,7 @@ function drawShip(x, y, s) {
   // plasma engines
   const RP = steel && SHIP_ROLL && rollArt() ? rollPick(SHIP_ROLL) : null;
   const SPJ = steel && SHIP === SPIRE && artOk('sp_ship');   // the Spire's jet: its two bells sit wide and low
-  const EX = (SPJ ? 5.5 : steel ? 2.4 : art ? 5.4 : 4) * (RP ? Math.max(0.15, Math.abs(RP.c)) * (RP.mir ? -1 : 1) : 1), EY = SPJ ? 29.75 : steel ? 18 : art ? 15 : 13, EW = SPJ ? 1.8 : steel ? 1.5 : art ? 2.2 : 1.8;
+  const EX = (SPJ ? 3.6 : steel ? 2.4 : art ? 5.4 : 4) * (RP ? Math.max(0.15, Math.abs(RP.c)) * (RP.mir ? -1 : 1) : 1), EY = SPJ ? 19.6 : steel ? 18 : art ? 15 : 13, EW = SPJ ? 1.3 : steel ? 1.5 : art ? 2.2 : 1.8;
   ctx.globalCompositeOperation = 'lighter';
   const noJets = steel && s === undefined && lpArt() && (lpBellOn() || lpPodOn(0) || lpPodOn(1));   // the bell's or the pods' flames take over
   for (const ex of [-EX, EX]) {
@@ -291,8 +291,8 @@ function drawPlayer() {
   // Dec 4: a sealed Spire with its drones home shows only its core and its two engine bells of the jet
   const spseal = spSealed();
   if (spseal) {
-    ctx.save(); ctx.beginPath(); ctx.moveTo(X + 6.6 * SHIP_S, Y); ctx.arc(X, Y, 6.6 * SHIP_S, 0, TAU);
-    ctx.rect(X - 9 * SHIP_S * bx, Y + 26 * SHIP_S, 18 * SHIP_S * bx, 30 * SHIP_S); ctx.clip();
+    ctx.save(); ctx.beginPath(); ctx.moveTo(X + 4.4 * SHIP_S, Y); ctx.arc(X, Y, 4.4 * SHIP_S, 0, TAU);
+    ctx.rect(X - 6 * SHIP_S * bx, Y + 17 * SHIP_S, 12 * SHIP_S * bx, 20 * SHIP_S); ctx.clip();
   }
   if (seal || gseal) {
     ctx.save(); ctx.beginPath();

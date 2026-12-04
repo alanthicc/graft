@@ -16,6 +16,8 @@ import numpy as np
 from PIL import Image
 ROOT = os.path.abspath(os.path.join(HERE, '..', '..', '..', '..')); OUT = os.path.join(ROOT, 'art', 'pixel'); GEN = os.path.join(ROOT, 'art', 'gen')
 S = 2.0            # sprite px per game unit: the size Pat saw in the preview beside the Lancer and Gull
+JK = 0.66          # Dec 4, Pat: every jet in one scale and smaller than its shell, so the jet is drawn at about the
+                   # Lancer's jet height (0.66 of the size it first came in at); the shell keeps its size
 LV = 6             # fold levels: the Spire's plates don't fold, so every level is the same
 CUT = {'nose': 3, 'shoulder': 3, 'tail': 3, 'flank': 4, 'wing': 5}
 # per side, slot j of each ring -> (plate, piece)
@@ -24,7 +26,8 @@ RING = [[('nose', k) for k in range(3)],
         [('flank', k) for k in range(4)] + [('wing', k) for k in range(5)]]
 NAMES = ['nose', 'shoulder', 'flank', 'wing', 'tail']
 # where each drone flies to in Focus: a V ahead of the jet's nose (sprite px from the core, right side)
-SLOT = {'nose': (5, -112), 'shoulder': (25, -103), 'flank': (44, -95), 'wing': (63, -88), 'tail': (82, -81)}
+# Dec 4, Pat: spread a third wider than first built
+SLOT = {'nose': (6.67, -112), 'shoulder': (33.33, -103), 'flank': (58.67, -95), 'wing': (84, -88), 'tail': (109.33, -81)}
 
 def pieces(img, ox, oy, n):
     """the plate cut into n pieces from the core outward, across the line from the core to the plate's middle"""
@@ -57,8 +60,8 @@ def main():
         from drones import drones
         P = parts(); D = drones()
         # the jet: its drawn exhaust cut (the game draws its own flames), its core on the ship's centre
-        jt = np.array(Image.open('jet2_nat.png')); jt[167:] = 0; jt = shrink(clean(jt, flames=False), K)
-        JCX, JCY = 56.8 * K, 97.0 * K
+        jt = np.array(Image.open('jet2_nat.png')); jt[167:] = 0; jt = shrink(clean(jt, flames=False), K * JK)
+        JCX, JCY = 56.8 * K * JK, 97.0 * K * JK
     finally:
         os.chdir(cwd); shutil.rmtree(work, ignore_errors=True)
     from mutate_plates import mutate, kind_of
