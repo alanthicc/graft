@@ -13,8 +13,11 @@ def col(s):
     if s.startswith('rgb'):
         p = [float(v) for v in s[s.index('(') + 1:-1].split(',')]; return (int(p[0]), int(p[1]), int(p[2]), p[3] if len(p) > 3 else 1.0)
     return (255, 0, 255, 1.0)
+CLIP = None
 def paste(layer, comp):
     global bg
+    if CLIP is not None:
+        arr = np.asarray(layer).copy(); arr[..., 3] = (arr[..., 3].astype(np.int32) * CLIP // 255).astype(np.uint8); layer = Image.fromarray(arr)
     if comp == 'lighter':
         a = np.asarray(bg).astype(np.int32); b = np.asarray(layer).astype(np.int32)
         a[..., :3] = np.minimum(255, a[..., :3] + b[..., :3] * b[..., 3:4] // 255); bg = Image.fromarray(a.astype(np.uint8))
@@ -30,6 +33,13 @@ def paste(layer, comp):
         a[..., :3] = a[..., :3] * (1 - al + al * b[..., :3] / 255); bg = Image.fromarray(a.astype(np.uint8))
     else: bg.alpha_composite(layer)
 for op in d['ops']:
+    if op[0] == 'k':   # a circle clip (arcs) set, or cleared by a restore
+        if op[1] is None: CLIP = None
+        else:
+            M = Image.new('L', (W, H), 0); dm = ImageDraw.Draw(M)
+            for cx, cy, rr in op[1]: dm.ellipse((cx - rr, cy - rr, cx + rr, cy + rr), fill=255)
+            CLIP = np.asarray(M).astype(np.int32)
+        continue
     if op[0] == 's':
         _, pl, lw, ss, ga, comp = op
         r, g, b, a = col(ss); a = a * ga

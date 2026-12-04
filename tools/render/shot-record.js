@@ -15,8 +15,9 @@ function mkctx(main, canvas) {
   const S = { fillStyle: '#000', globalAlpha: 1, globalCompositeOperation: 'source-over', lineWidth: 1, strokeStyle: '#000' };
   const mul = (n) => { const [a, b, c, d, e, f] = m; m = [a * n[0] + c * n[1], b * n[0] + d * n[1], a * n[2] + c * n[3], b * n[2] + d * n[3], a * n[4] + c * n[5] + e, b * n[4] + d * n[5] + f]; };
   const o = Object.assign(S, {
-    save() { st.push([m.slice(), S.fillStyle, S.globalAlpha, S.globalCompositeOperation]); },
-    restore() { const s = st.pop(); if (s) [m, S.fillStyle, S.globalAlpha, S.globalCompositeOperation] = s; },
+    save() { st.push([m.slice(), S.fillStyle, S.globalAlpha, S.globalCompositeOperation, S._clip]); },
+    restore() { const s = st.pop(); if (s) { const was = S._clip; [m, S.fillStyle, S.globalAlpha, S.globalCompositeOperation, S._clip] = s; if (main && was !== S._clip) ops.push(['k', S._clip || null]); } },
+    clip() { if (path.length) { S._clip = path.slice(); if (main) ops.push(['k', S._clip]); } },   // circle clips only (arcs)
     translate(x, y) { mul([1, 0, 0, 1, x, y]); }, rotate(r) { const c = Math.cos(r), s = Math.sin(r); mul([c, s, -s, c, 0, 0]); },
     scale(x, y) { mul([x, 0, 0, y, 0, 0]); }, transform(...a) { mul(a); }, setTransform(...a) { m = a.length === 6 ? a : [1, 0, 0, 1, 0, 0]; },
     getTransform() { return { a: m[0], b: m[1], c: m[2], d: m[3], e: m[4], f: m[5] }; },

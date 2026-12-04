@@ -6,7 +6,8 @@
 # the hull outward: ring 0 is the nose cone and the wing root (2 panels); ring 1 the gull blade (4) and the engine pods
 # (2); ring 2 the tip fin (5) and the flank plates by the engines (4). Each panel has an open and a focused polygon
 # with the same corners, blended at each fold step.
-# Painted from Pat's Gemini picture art/gen/ship_gull2_gemini.jpg (first version: ship_gull_gemini.jpg on the G2 outline).
+# Painted from Pat's Gemini picture art/gen/ship_gull3_gemini.jpg (before: ship_gull2_gemini.jpg, ship_gull_gemini.jpg).
+# Dec 4 (Pat): fully encased but for the core, so the game draws all its rings over the hull (06d-lancer-armour.js).
 # Writes art/pixel/sg_lp{lv}_{p}, sg_lpm{lv}_{p}, sg_lpr_{p} with manifest entries, and src/game/06c2-gull-plates.js.
 # Run from the repo root: python3 tools/art/fx/lancer/gull.py
 import os, sys, json, math
@@ -20,7 +21,7 @@ from mutate_plates import mutate, kind_of
 from rival import recolor
 from possessed import hx
 ROOT = os.path.join(HERE, '..', '..', '..', '..'); OUT = os.path.join(ROOT, 'art', 'pixel'); GEN = os.path.join(ROOT, 'art', 'gen')
-PIC = os.path.join(GEN, 'ship_gull2_gemini.jpg')
+PIC = os.path.join(GEN, 'ship_gull3_gemini.jpg')
 A.CW, A.CH = 104, 120; A.TRIM = hx('#ff5a6e'); A.BEAD = False
 U = 35.652173913043484 / 41; OX, OY = 0.087, -2.511; LV = 6
 BOX = GP.BOX
@@ -50,13 +51,24 @@ def grid(q):
 # glow inside the core are left off (no plate covers them).
 # open / focused outlines (ship texels, x right, y down, right side only); picture pixel (u, v) is texel
 # (u * 0.0837 - 37.5, v * 0.0833 - 49)
-NOSE = ([(0, -49), (3.5, -40), (7.5, -22), (10, -13), (0, -9)], [(0, -54), (3, -45), (5.5, -28), (7, -20), (0, -15)])
-ROOTW = ([(5.5, -8), (21, -3), (22.5, 8), (6, 9)], [(4, -18), (10, -3), (12.5, 7), (5, 0)])
-BLADE = ([(20.5, -3), (33, -7.5), (35, -3), (22.5, 5.5)], [(2.3, -38), (6.5, -28), (10, -10), (4.5, -19)])
-POD = ([(7, 16), (7.5, 48), (10.5, 46), (12.5, 16)], [(5.5, 16), (6, 50), (8.5, 48), (9.5, 16)])
+# Dec 4 (Pat): redrawn again to Pat's third Gemini picture, art/gen/ship_gull3_gemini.jpg (same framing as the second),
+# and fully grafted the armour now encases the whole jet but the core: a belly plate runs from under the core down
+# between the tail booms, and the flank plates under the wings reach down to the booms, so no jet shows through.
+# The booms grow swept rear fins. Slots per side stay 3 / 6 / 9.
+NOSE = ([(0, -49.5), (5, -45), (8.8, -36), (9, -14), (0, -9)], [(0, -54), (3, -48), (5.5, -36), (7, -20), (0, -15)])
+ROOTW = ([(4.5, -8), (21.5, -4), (22.5, 7.5), (6, 9.5)], [(4, -18), (10, -3), (12.5, 7), (5, 0)])
+BLADE = ([(21, -5), (31, -8.5), (34.5, 0.5), (22, 6)], [(2.3, -38), (6.5, -28), (10, -10), (4.5, -19)])
+POD = ([(7, 17), (7.5, 43), (12.5, 43), (13, 17)], [(5.5, 17), (6, 46), (8.5, 46), (9.5, 17)])
+# Dec 4 (Pat: "copy and flip upside down the panels above and paste them there. And give the center piece the same
+# fine detail and lines as the rest of the model"): the picture is first built up (composite()) with the shoulder panels
+# copied upside down below themselves and a keel cut from the nose's own plating; the belly and flank plates are
+# traced on that.
+# The belly starts below the jet's core (texel 2.9), so the core stays open between the shoulders.
+BELLY = ([(0, 9), (4.6, 9), (5, 9.6), (4.7, 21.5), (0, 25.8)], [(0, 8), (3.6, 8), (4, 8.6), (3.8, 20), (0, 24)])
 # Dec 2 (Pat: a grey piece hung off the nose in focus): folded, the fins tuck in under the nose cone, not past its tip
-FIN = ([(29.5, -5), (34, -5), (34, -15), (32, -17.5), (29.8, -15.5)], [(0.3, -44), (1.2, -40), (2.6, -32), (2.2, -29.5), (0.7, -34)])
-FLANK = ([(8, 9.5), (13, 15.5), (23.5, 12.5), (23, 8)], [(6, 8), (9, 13), (14, 11), (14, 7)])
+FIN = ([(30, -5), (36, -5), (36, -15.5), (33.5, -18.5), (30.5, -16)], [(0.3, -44), (1.2, -40), (2.6, -32), (2.2, -29.5), (0.7, -34)])
+TAIL = ([(12.5, 26.5), (26, 35.5), (25.5, 40.5), (12.5, 34)], [(8, 26), (10.5, 36), (9.5, 40), (7.5, 33)])
+FLANK = ([(4.2, 9.3), (6, 28.5), (24.4, 17.4), (23.8, 9.3)], [(4, 8.5), (5, 26), (12, 18), (12.5, 8.5)])
 def panels(f):
     """the 18 entries (layer, polygon, root) at fold f: ring 0, then ring 1, then ring 2, each from the hull out"""
     g = f * f * (3 - 2 * f)
@@ -65,20 +77,58 @@ def panels(f):
     nose = at(NOSE)
     out = [(0, nose, (1.0, lp(nose[4], nose[3], 0.3)[1]))]
     out += [(0, q, root(q)) for q in span(at(ROOTW), 2)]
-    out += [(1, q, root(q)) for q in span(at(BLADE), 4)]
+    out += [(1, q, root(q)) for q in span(at(BLADE), 3)]
     out += [(1, q, root(q)) for q in span(at(POD), 2)]
-    out += [(2, q, mid(q[0], q[-1])) for q in fin(at(FIN), 5)]
+    belly = at(BELLY); out += [(1, belly, (1.0, 12.0))]
+    out += [(2, q, mid(q[0], q[-1])) for q in fin(at(FIN), 3)]
+    out += [(2, q, root(q)) for q in span(at(TAIL), 2)]
     out += [(2, q, root(q)) for q in grid(at(FLANK))]
     assert [l for l, _, _ in out] == [0] * 3 + [1] * 6 + [2] * 9
     return out
 
+def composite():
+    """Pat's picture made ready to paint from: the drawn flames out, the core glow and all but the wingtip pods' red
+    lights turned to steel, then the lower jet encased: the shoulder panels copied and flipped upside down below
+    themselves, and a centre keel cut from the nose's segmented column (turned over, narrowed, ending in a gold point)"""
+    from PIL import ImageDraw, ImageFilter
+    a = np.array(Image.open(PIC).convert('RGB')).astype(int)
+    r, g, b = a[..., 0], a[..., 1], a[..., 2]; H, W = r.shape; CX = 448
+    yy = np.arange(H)[:, None]; xx = np.arange(W)[None, :]
+    fl = (r > 170) & (g > 90) & (b < 150) & (r - b > 70) & (yy > 700)
+    fl |= (r > 200) & (g > 200) & (b > 150) & (yy > 860)
+    cols = ((np.abs(xx - CX) < 75) & (yy > 860)) | ((np.abs(np.abs(xx - CX) - 125) < 45) & (yy > 1040))
+    fl |= cols & ((r > b + 15) | (r > g + 40))
+    core = (yy > 575) & (yy < 700) & (np.abs(xx - CX) < 44) & ((r > b + 30) | ((r > 190) & (g > 190)))
+    a[core] = (70, 95, 116)
+    red = ((r > 140) & (g < 90) & (b < 100)) | ((r > g + 55) & (r > b + 45) & (g < 120) & (r > 90))
+    a[red & ~(((xx < 130) | (xx > 766)) & (yy < 470))] = (70, 95, 116)
+    a[fl] = (255, 0, 255)
+    key = lambda c: ((c[..., 0] > 150) & (c[..., 2] > 150) & (c[..., 1] < 130)) | ((c[..., 0] > c[..., 1] + 50) & (c[..., 2] > c[..., 1] + 50))
+    cv = Image.fromarray(np.dstack([a, np.where(key(a), 0, 255)]).astype(np.uint8), 'RGBA')
+    def poly(pts):
+        m = Image.new('L', (W, H)); ImageDraw.Draw(m).polygon(pts, fill=255); return np.array(m) > 0
+    def cut(pts):
+        m = poly(pts) & ~key(a); o = np.zeros((H, W, 4), np.uint8); o[m, :3] = a[m]; o[m, 3] = 255
+        return Image.fromarray(o, 'RGBA')
+    # the keel: the nose column (rows 250-470) turned over and narrowed to fit between the booms
+    nose = cut([(386, 250), (510, 250), (510, 472), (386, 472)]).crop((386, 250, 510, 472)).transpose(Image.FLIP_TOP_BOTTOM).resize((112, 178), Image.NEAREST)
+    keel = Image.new('RGBA', (W, H)); keel.alpha_composite(nose, (CX - 56, 700))
+    k = np.array(keel); k[~poly([(CX - 56, 700), (CX + 56, 700), (CX + 56, 850), (CX, 898), (CX - 56, 850)])] = 0
+    kk = Image.fromarray(k, 'RGBA'); ring = kk.split()[3].filter(ImageFilter.MaxFilter(7))
+    lay = Image.new('RGBA', (W, H), (8, 10, 22, 0)); lay.putalpha(ring); lay.alpha_composite(kk)
+    tip = Image.new('RGBA', (W, H))
+    ImageDraw.Draw(tip).polygon([(CX - 50, 852), (CX, 892), (CX + 50, 852), (CX + 50, 846), (CX, 884), (CX - 50, 846)], fill=(214, 168, 74, 255))
+    lay.alpha_composite(tip); cv.alpha_composite(lay)
+    # the shoulder panels, copied and flipped upside down about their bottom edge (row 706)
+    PANEL = [(160, 612), (226, 568), (300, 524), (336, 500), (400, 500), (400, 712), (168, 712), (156, 668)]
+    for pts in (PANEL, [(2 * CX - x, y) for x, y in PANEL]):
+        p = cut(pts).transpose(Image.FLIP_TOP_BOTTOM)
+        cv.alpha_composite(p.transform((W, H), Image.AFFINE, (1, 0, 0, 0, 1, -(2 * 706 - (H - 1))), resample=Image.NEAREST))
+    c = np.array(cv)
+    return c[..., :3].astype(np.int64), c[..., 3] > 0
+
 def source():
-    a = np.array(Image.open(PIC).convert('RGB')).astype(np.int64)
-    ok = GHS.keyed(a.astype(np.int16)) & ~((a[..., 0] > a[..., 1] + 30) & (a[..., 2] > a[..., 1] + 30))
-    # the drawn flames and the glow inside the core (orange, within the middle of the ship) aren't painted; plates
-    # that touch them take the steel beside them instead
-    xs = np.arange(a.shape[1])[None, :]; mid = np.abs(xs - a.shape[1] / 2) < a.shape[1] * 0.105
-    ok &= ~(mid & (a[..., 0] > 150) & (a[..., 0] - a[..., 2] > 90) & (a[..., 1] > 50))
+    a, ok = composite()
     S = np.zeros((a.shape[0] + 1, a.shape[1] + 1, 3), np.int64); N = np.zeros((a.shape[0] + 1, a.shape[1] + 1), np.int64)
     S[1:, 1:] = np.cumsum(np.cumsum(a * ok[..., None], 0), 1); N[1:, 1:] = np.cumsum(np.cumsum(ok, 0), 1)
     return S, N, a.shape[1] / (BOX[2] - BOX[0]), a.shape[0] / (BOX[3] - BOX[1])
@@ -113,7 +163,7 @@ def main():
             g = lambda x, y: [round(OX + x * U, 2), round(OY + y * U, 2)]
             # Dec 3 (Pat: "remove a few of those lights on the tip of the Gull's wings. Even one would be fine"): of the
             # five wingtip fin plates only the middle one keeps its light
-            bead = [None, None] if i // 2 in (9, 10, 12, 13) else g(bx, by)
+            bead = g(bx, by) if i // 2 == 11 else [None, None]   # Dec 4: one light, on each wingtip pod's tip
             rows.append(g(cx, cy) + bead + g(*r) + [round(max(1.0, math.sqrt(area / math.pi) * U), 2)])
         data.append(rows)
     json.dump(man, open(os.path.join(OUT, 'manifest.json'), 'w'), indent=1, sort_keys=True)

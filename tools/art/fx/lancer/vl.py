@@ -52,7 +52,8 @@ def blade6(p0, p1, w0, w1, tip=4):
 # (armored) and ship_vl2_focused_gemini.jpg (focused): wider prongs that close into a shroud round the nose on focus,
 # shoulder blocks beside the nose, a centre plate round the red core (cut open so the core shows), chunkier arms; on
 # focus the outer arm pulls back into a short stub at the joint.
-PRONG = ([(2, -8), (9, -8), (9.5, -38), (5.5, -55), (2, -46)], [(2, -8), (9.5, -8), (9, -30), (0.5, -46), (0, -38)])
+# Dec 4 (Pat): "the prongs at the nose cone a little slimmer": about a quarter narrower near the tips, roots unchanged.
+PRONG = ([(2, -8), (9, -8), (8.6, -36), (5.8, -54), (3.4, -45)], [(2, -8), (9.5, -8), (8.2, -30), (1, -45), (0.6, -38)])
 NOSE = ([(0, -38), (3.5, -32), (5, -22), (4.5, -12), (0, -8)],) * 2
 SHOULDER = ([(4, -10), (9.5, -18), (12, -16), (14.5, -4), (13, 3), (4, 0)],) * 2
 DIAMOND = ([(0, -9), (4, -6), (9.5, 2), (6, 9), (2, 17), (0, 17)],) * 2

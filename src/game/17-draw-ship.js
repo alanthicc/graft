@@ -250,6 +250,7 @@ function withPose(fn, flat) {
   const c = Math.cos(r); ctx.scale(Math.sign(c || 1) * Math.max(0.12, Math.abs(c)), 1 + 0.06 * (1 - Math.abs(c)));
   ctx.translate(-p.x, -p.y); fn(); ctx.restore();
 }
+function sealedRing0() { for (let si = 0; si < RING_N[0]; si++) { const g = rings[0][si]; if (!g || g.fly > 0) return false; } return true; }
 function drawPlayer() {
   const p = player;
   drawArmourFx();
@@ -264,9 +265,14 @@ function drawPlayer() {
   if (ogReady && artOk('st_ship')) drawOutline(X, Y, shell, bx, RA, al);
   if (victory && victory.thrust > 0) drawCorkBlast(X, Y, victory.thrust, victory.ign || 0);
   if (lpArt() && lpBellOn()) withPose(() => drawBellFlame(X, Y, 1, bx));
-  if (lpArt() && SHIP === 0) withPose(() => drawPodFlames(X, Y, 1, bx));
+  if (lpArt() && (SHIP === 0 || SHIP === MANTIS)) withPose(() => drawPodFlames(X, Y, 1, bx));
   ctx.globalAlpha = al; withPose(() => drawArmour(X, Y, shell, 'under', 1, bx));
+  // Dec 4: once the Mantis's wings, nose and body are all on, only its core shows of the jet (its focus fold would
+  // otherwise bare the jet's red wing edges beside the shoulders)
+  const seal = SHIP === MANTIS && lpArt() && sealedRing0();
+  if (seal) { ctx.save(); ctx.beginPath(); ctx.arc(X, Y, 4.4 * SHIP_S, 0, TAU); ctx.clip(); }
   ctx.globalAlpha = al; withPose(() => drawShip(X, Y), RA);
+  if (seal) ctx.restore();
   SHIP_BANK = 0; SHIP_ROLL = 0;
   ctx.globalAlpha = al; withPose(() => drawArmour(X, Y, shell, 'over', 1, bx));
   ctx.globalAlpha = 1;

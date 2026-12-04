@@ -150,7 +150,7 @@ function haloGuns(p, tier) {
 }
 // Dec 3 (Pat): the Mantis's Shears, a gun for flying in close. Open: a fan of blade shards that die out after about a
 // third of the screen and hit harder the closer they strike (x1.6 at the muzzle down to x0.4 at the end of their
-// reach, so x1 on average). Focus: the blades fold down and the gun becomes a pair of blade arcs that cross just
+// reach, so x1 on average). Focus: the blades sweep back and the gun becomes a pair of blade arcs that cross just
 // ahead of the nose: a short reach, twice the damage of the other ships' volleys, and they cut through everything
 // they can hurt. Its close kills also pay more (pointBlank).
 const SHEAR_RANGE = 210, SCYTHE_REACH = 86;
