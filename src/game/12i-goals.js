@@ -10,7 +10,7 @@ const GOALS = {
   1: [
     { id: 's1_bloom', name: 'FULL BLOOM', desc: 'Full graft before the Dreadnought arrives', where: 'stage' },
     { id: 's1_cash', name: 'CASH IN', desc: 'Release 24 plates or more at once', where: 'stage' },
-    { id: 's1_break', name: 'SHIPBREAKER', desc: 'Break all six Dreadnought locks before they crack', where: 'boss' },
+    { id: 's1_break', name: 'SHIPBREAKER', desc: 'Break all six Dreadnought locks inside 20 seconds', where: 'boss' },
     { id: 's1_og', name: 'OVERGROWTH', desc: 'Set off an Overgrowth', where: 'stage' },
     { id: 's1_clean', name: 'UNTOUCHED', desc: 'Clear the stage without a hit', where: 'stage' },
   ],
@@ -19,13 +19,13 @@ const GOALS = {
     { id: 's2_leech', name: 'LEECH HUNTER', desc: 'Kill 15 leeches before they latch on', where: 'stage', need: 15, key: 'leech' },
     { id: 's2_chain', name: 'CHAIN FIVE', desc: 'Chain 5 before the Matriarch', where: 'stage' },
     { id: 's2_gold', name: 'GOLD STANDARD', desc: 'Gold medals still dropping at the Matriarch', where: 'stage' },
-    { id: 's2_hive', name: 'CLEAN HIVE', desc: 'Every Matriarch attack without a hit', where: 'boss' },
+    { id: 's2_hive', name: 'CLEAN HIVE', desc: 'Beat the Matriarch inside 40 seconds without a hit', where: 'boss' },
   ],
   3: [
     { id: 's3_hot', name: 'HOT PLATES', desc: 'Release 12 burning plates at once', where: 'stage' },
     { id: 's3_sun', name: 'SUNSTROKE', desc: 'Let a solar flare kill the Rival', where: 'stage' },
     { id: 's3_chain', name: 'MAX CHAIN', desc: 'Chain 10', where: 'stage' },
-    { id: 's3_mirror', name: 'MIRROR BREAKER', desc: 'Beat the Heliostat inside 2 minutes', where: 'boss' },
+    { id: 's3_mirror', name: 'MIRROR BREAKER', desc: 'Beat the Heliostat inside 40 seconds', where: 'boss' },
     { id: 's3_clean', name: 'UNTOUCHED', desc: 'Clear the stage without a hit', where: 'stage' },
   ],
   4: [
@@ -33,13 +33,13 @@ const GOALS = {
     { id: 's4_buzz', name: 'BUZZ SAW', desc: 'Buzz 100 bullets at full graft', where: 'stage', need: 100, key: 'buzz' },
     { id: 's4_og', name: 'DOUBLE GROWTH', desc: 'Two Overgrowths in the stage', where: 'stage', need: 2, key: 'og' },
     { id: 's4_free', name: 'NEVER SLOWED', desc: 'No fluke latches on all stage', where: 'stage' },
-    { id: 's4_mirror', name: 'CLEAN MIRROR', desc: 'Every First Graft attack without a hit', where: 'boss' },
+    { id: 's4_mirror', name: 'CLEAN MIRROR', desc: 'Beat the First Graft inside 55 seconds without a hit', where: 'boss' },
   ],
   5: [
     { id: 's5_cut', name: 'CLEAN CUT', desc: 'Release a full shell with no vine plates', where: 'stage' },
     { id: 's5_chain', name: 'ROOTED CHAIN', desc: 'Chain 10 before the Root appears', where: 'stage' },
     { id: 's5_gold', name: 'GOLD TO THE END', desc: 'Gold medals still dropping at stage clear', where: 'stage' },
-    { id: 's5_root', name: 'ROOT OUT', desc: 'Beat the Root inside 2:50', where: 'boss' },
+    { id: 's5_root', name: 'ROOT OUT', desc: 'Beat the Root inside 2 minutes', where: 'boss' },
     { id: 's5_credit', name: 'ONE CREDIT', desc: 'Clear all five stages without continuing', where: 'run' },
   ],
 };
@@ -140,17 +140,20 @@ function goalLockKill(s, e) {
 function goalSap() { if (stageN === 2) goalAdd('s2_sap'); }
 function goalBuzz() { if (stageN === 4) goalAdd('s4_buzz'); }
 function goalSlowed() { if (stageN === 4 && state === 'play') gs.slowed = true; }
-function goalLocksBroken(e) { if (stageN === 1 && !e.wilted) goalMeet('s1_break'); }
+function goalLocksBroken(e) { if (stageN === 1 && (e.p1t || 0) < 20) goalMeet('s1_break'); }
 function goalSunstroke() { if (stageN === 3) goalMeet('s3_sun'); }
 // the stage is clear: the goals that need the whole stage, or the guardian's whole fight
 function goalClear() {
   const s = stageStats || {}, whole = !practice || practice.kind === 'stage';
   const cleanAll = (type) => { const want = (ATK_NAMES[type] || []).length, l = atkLog.filter(a => a.type === type); return want > 0 && l.length >= want && l.every(a => a.clean); };
   if (whole && !s.lost) { if (stageN === 1) goalMeet('s1_clean'); if (stageN === 3) goalMeet('s3_clean'); }
-  if (stageN === 2 && cleanAll('matriarch')) goalMeet('s2_hive');
-  if (stageN === 4 && cleanAll('firstgraft')) goalMeet('s4_mirror');
-  if (stageN === 3 && s.bossT > 0 && s.bossT < 120) goalMeet('s3_mirror');
-  if (stageN === 5 && s.bossT > 0 && s.bossT < (BOSS_PAR[5] || 170)) goalMeet('s5_root');
+  // Dec 4 (Pat: bots met these every run, "if they are too easy adjust accordingly"): limits set from 12 bot runs,
+  // so the bot meets the medium ones about half the time and the hard ones about a third
+  const quick = (lim) => s.bossT > 0 && s.bossT < lim;
+  if (stageN === 2 && cleanAll('matriarch') && quick(40)) goalMeet('s2_hive');
+  if (stageN === 4 && cleanAll('firstgraft') && quick(55)) goalMeet('s4_mirror');
+  if (stageN === 3 && quick(40)) goalMeet('s3_mirror');
+  if (stageN === 5 && quick(120)) goalMeet('s5_root');
   if (stageN === 4 && whole && !gs.slowed) goalMeet('s4_free');
   if (stageN === 5 && budLv >= 8) goalMeet('s5_gold');
   if (stageN === 5 && !practice && continues === 0) goalMeet('s5_credit');
