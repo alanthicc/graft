@@ -251,9 +251,11 @@ function withPose(fn, flat) {
   ctx.translate(-p.x, -p.y); fn(); ctx.restore();
 }
 const GF_DY = 18;   // how much further down the designed Gull's engines sit than the jet's
-let gFormWas = false, gFormT = 0;
-function gullFormOn() { return gFormWas && SHIP === 1 && artOk('sg_focus') && sealedAll(); }
-function drawGullForm(x, y, bx) { ctx.save(); ctx.translate(x, y); ctx.scale(SHIP_S * (bx || 1), SHIP_S); spr('sg_focus', 0, 0, 1); ctx.restore(); }
+let gFormWas = false, gFormT = 0, gFormK = 0;
+function gullFormOn() { return gFormK > 0 && SHIP === 1 && artOk('sg_focus'); }
+function drawGullForm(x, y, bx) {
+  ctx.save(); ctx.translate(x, y); ctx.scale(SHIP_S * (bx || 1), SHIP_S); spr('sg_focus', 0, 0, 1); ctx.restore();
+}
 function sealedAll() { for (let ri = 0; ri < RING_N.length; ri++) for (let si = 0; si < RING_N[ri]; si++) { const g = rings[ri][si]; if (!g || g.fly > 0) return false; } return true; }
 function sealedRing0() { for (let si = 0; si < RING_N[0]; si++) { const g = rings[0][si]; if (!g || g.fly > 0) return false; } return true; }
 function drawPlayer() {
@@ -282,7 +284,7 @@ function drawPlayer() {
   // shows only its core and its engine flames of the jet
   const gseal = SHIP === 1 && lpArt() && sealedAll();
   // the designed form's tail sits lower than the jet's engines, so its flames come out GF_DY further down
-  const fy = gform ? GF_DY : 0;
+  const gk = gform ? gFormK * gFormK * (3 - 2 * gFormK) : 0, fy = GF_DY * gk;
   if (seal || gseal) {
     ctx.save(); ctx.beginPath();
     if (!gform) { ctx.moveTo(X + 4.4 * SHIP_S, Y); ctx.arc(X, Y, 4.4 * SHIP_S, 0, TAU); }
@@ -292,17 +294,22 @@ function drawPlayer() {
   ctx.globalAlpha = al; withPose(() => drawShip(X, Y + fy * SHIP_S), RA);
   if (seal || gseal) ctx.restore();
   SHIP_BANK = 0; SHIP_ROLL = 0;
+  // the folded plates stay under the form while it fades in or out, so the swap reads as a dissolve
+  if (gFormK < 1) {
+    // mid-dissolve the jet's engines are moving to the form's, so its core is drawn on its own under the plates
+    if (gform && gseal) { ctx.save(); ctx.beginPath(); ctx.moveTo(X + 4.4 * SHIP_S, Y); ctx.arc(X, Y, 4.4 * SHIP_S, 0, TAU); ctx.clip(); ctx.globalAlpha = al; withPose(() => drawShip(X, Y), RA); ctx.restore(); }
+    ctx.globalAlpha = al; withPose(() => drawArmour(X, Y, shell, 'over', 1, bx));
+  }
   if (gform) {
-    ctx.globalAlpha = al; withPose(() => drawGullForm(X, Y, bx));
+    ctx.globalAlpha = al * gk; withPose(() => drawGullForm(X, Y, bx)); ctx.globalAlpha = al;
     // the jet's beating heart shows through the form's core opening
     ctx.save(); ctx.beginPath(); ctx.moveTo(X + 2.8 * SHIP_S, Y); ctx.arc(X, Y, 2.8 * SHIP_S, 0, TAU); ctx.clip();
     withPose(() => drawShip(X, Y), RA); ctx.restore();
   }
-  else { ctx.globalAlpha = al; withPose(() => drawArmour(X, Y, shell, 'over', 1, bx)); }
   if (gFormT > 0) {   // the glint: the ship (whichever form shows) flashes white and fades
     const k = gFormT / 0.22, m = ctx.getTransform();
     SIL = { col: '#ffffff', base: Math.hypot(m.a, m.b) || 1, rings: [[0, 0.75 * k * k, 'lighter'], [1.2, 0.3 * k, 'lighter']] };
-    try { ctx.globalAlpha = al; if (gform) withPose(() => drawGullForm(X, Y, bx)); else { withPose(() => drawArmourSil(X, Y, shell, bx)); withPose(() => drawShipSil(X, Y), RA); } }
+    try { ctx.globalAlpha = al; if (gform && gFormK > 0.5) withPose(() => drawGullForm(X, Y, bx)); else { withPose(() => drawArmourSil(X, Y, shell, bx)); withPose(() => drawShipSil(X, Y), RA); } }
     finally { SIL = null; ctx.globalCompositeOperation = 'source-over'; }
   }
   ctx.globalAlpha = 1;
@@ -345,7 +352,7 @@ function drawOutline(X, Y, shell, bx, RA, al) {
   SIL = { col: ['#5fdcff', '#ffc04a', '#b88cff', '#6dffc0'][SHIP] || '#ffc04a', base: Math.hypot(m.a, m.b) || 1, rings: [[1.7 + f, (0.16 + 0.12 * br + 0.4 * f), 'lighter'], [1.05, 0.32 + 0.2 * br + 0.4 * f, 'lighter'], [0.5, 0.7 + 0.3 * br, 'source-over']] };
   try {
     ctx.globalAlpha = al;
-    if (gullFormOn()) withPose(() => drawGullForm(X, Y, bx));
+    if (gullFormOn() && gFormK > 0.5) withPose(() => drawGullForm(X, Y, bx));
     else { withPose(() => drawArmourSil(X, Y, shell, bx)); if (!(SHIP === 1 && sealedAll())) withPose(() => drawShipSil(X, Y), RA); }   // a sealed Gull shows no jet, so no jet outline
   } finally { SIL = null; ctx.globalAlpha = al; ctx.globalCompositeOperation = 'source-over'; }
 }
