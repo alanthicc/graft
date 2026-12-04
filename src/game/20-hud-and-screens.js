@@ -197,7 +197,9 @@ const fmtClock = (s) => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).pa
 function resultRows() {
   const s = stageStats || { g: 0, chain: 0, lost: 0, rel: 0, pts: [0, 0, 0], score: 0 };
   return [
-    ['GRAFTED', s.g, '+' + s.pts[0]], ['BEST CHAIN', s.chain, '+' + s.pts[1]], ['SHIPS LOST', s.lost, '+' + s.pts[2]],
+    // Dec 4 (Pat): the first three are grade points out of 100, not score, so they read as a share of their most
+    // (35/35) in a quieter colour, above a line; the score bonuses below keep their plus signs
+    ['GRAFTED', s.g, s.pts[0] + '/35', 1], ['BEST CHAIN', s.chain, s.pts[1] + '/30', 1], ['SHIPS LOST', s.lost, s.pts[2] + '/35', 1],
     ['BIGGEST RELEASE', s.rel, ''], ['SHIPS LEFT', lives + ' x 10000', '+' + bonus], ['BOSS TIME', fmtClock(s.bossT || 0) + (s.newBestT ? '  BEST' : ''), '+' + (s.bossBonus || 0)],
     (() => { const [c, n, p] = atkTally(); return ['NO-HIT ATTACKS', c + ' / ' + n, c ? '+' + p : '']; })(),
     ['STAGE SCORE', pad(Math.max(0, score - s.score), 8), ''], ['TOTAL', pad(score, 8), score >= hiscore && score > 0 ? 'BEST' : ''],
@@ -226,11 +228,11 @@ function drawClear() {
   const rows = resultRows(), shown = clamp(Math.floor((stateT - RES_T0) / RES_DT) + 1, 0, RES_ROWS);
   for (let i = 0; i < shown; i++) {
     const y = 226 + i * 17, r = rows[i], big = i === RES_ROWS - 1, a = clamp((stateT - RES_T0 - i * RES_DT) / 0.15, 0, 1);
-    if (i === 7) { ctx.fillStyle = UI.vein; ctx.fillRect(54, y - 10, W - 108, 0.5); }
+    if (i === 3 || i === 7) { ctx.fillStyle = UI.vein; ctx.fillRect(54, y - 10, W - 108, 0.5); }
     ctx.globalAlpha = a;
     txt(r[0], 56, y, big ? 11 : 10, big ? UI.txt : UI.soft, 'left', FM, 500);
     txt(String(r[1]), 252, y, big ? 12 : 10, UI.txt, 'right', FM, 600);
-    if (r[2]) txt(r[2], 304, y, 9, r[2] === 'BEST' ? UI.amber : UI.seed, 'right', FM, 500);
+    if (r[2]) txt(r[2], 304, y, 9, r[3] ? UI.sub : r[2] === 'BEST' ? UI.amber : UI.seed, 'right', FM, 500);
     ctx.globalAlpha = 1;
   }
   if (stateT >= RES_STAMP && stageStats) {
