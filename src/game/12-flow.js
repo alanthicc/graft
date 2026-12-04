@@ -7,12 +7,12 @@ function clearField(keepShell) {
 }
 function beginStage(n) {
   stageN = n; TIMELINE = n === 2 ? TL2 : n === 3 ? TL3 : n === 4 ? TL4 : n === 5 ? TL5 : TL1; thornsFlag = n >= 2; bgT = 0; s4Reset();
-  stageStats = { score: score, grafts: stats.grafts, lost: 0, chain: 0, rel: 0, t: 0, grade: null };
+  stageStats = { score: score, grafts: stats.grafts, lost: 0, chain: 0, rel: 0, t: 0, grade: null }; goalStageReset();
 }
 function startGame() {
   ensureAudio(); clearField(); parts = []; budLv = 0; budBest = 0;
   score = 0; lives = MODE.lives; nextExtra = EXTRA_AT[0]; bestChain = 0; bestRelease = 0; bonus = 0;
-  streak = 0; streakT = 0; stats = { grafts: 0, releases: 0, overgrowths: 0, bestStreak: 0 }; continues = 0; contLeft = 0; attract = null;
+  streak = 0; streakT = 0; stats = { grafts: 0, releases: 0, overgrowths: 0, bestStreak: 0 }; continues = 0; contLeft = 0; attract = null; goalRunReset();
   Object.assign(player, { x: 180, y: H + 30, alive: true, inv: 2, respawn: 0, fireCd: 0, enter: 0.9, roll: 0, spin: 0 });
   heatReset();
   practice = startKind === 'run' ? null : { kind: startKind, total: 0 };
@@ -83,6 +83,7 @@ function stageClear() {
     practice.total += bt;
     if (stageN >= LAST_STAGE) try { const k = 'graft.rush.' + MODE.key, old = +store(k) || 0; if (!old || practice.total < old) { store(k, String(practice.total.toFixed(1))); practice.best = true; } } catch (e) {}
   }
+  goalClear();
   state = 'clear'; stateT = 0; saveHi(); sfx.oneup(); say(stageN >= LAST_STAGE ? 'The hive is broken.' : 'Stage clear.', 5);
 }
 function saveHi() { if (!practice && score > hiscore) { hiscore = score; store(hiKey(), String(hiscore)); } }

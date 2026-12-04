@@ -1,0 +1,192 @@
+// ---------- goals and stars (Dec 4, Pat) ----------
+// Five goals a stage and one for each ship, from the challenges page Pat picked ("We'll start with all of them and
+// then alter them as needed"). Each goal met is a star, kept in the browser for good. Every 5 stars opens a lore card
+// in the gallery, on a guardian's page. Casual mode and the attract demo don't count.
+// where a goal counts:
+//   stage: a run, or a stage practice from the start (it needs the whole stage, or what comes before the guardian)
+//   boss:  those, and a guardian practice or the boss rush (it is only about the guardian fight)
+//   run:   only a run from stage 1
+const GOALS = {
+  1: [
+    { id: 's1_bloom', name: 'FULL BLOOM', desc: 'Full graft before the Dreadnought arrives', where: 'stage' },
+    { id: 's1_cash', name: 'CASH IN', desc: 'Release 24 plates or more at once', where: 'stage' },
+    { id: 's1_break', name: 'SHIPBREAKER', desc: 'Break all six Dreadnought locks before they crack', where: 'boss' },
+    { id: 's1_og', name: 'OVERGROWTH', desc: 'Set off an Overgrowth', where: 'stage' },
+    { id: 's1_clean', name: 'UNTOUCHED', desc: 'Clear the stage without a hit', where: 'stage' },
+  ],
+  2: [
+    { id: 's2_sap', name: 'SAP THIEF', desc: 'Pull 30 plates off laser beams', where: 'stage', need: 30, key: 'sap' },
+    { id: 's2_leech', name: 'LEECH HUNTER', desc: 'Kill 15 leeches before they latch on', where: 'stage', need: 15, key: 'leech' },
+    { id: 's2_chain', name: 'CHAIN FIVE', desc: 'Chain 5 before the Matriarch', where: 'stage' },
+    { id: 's2_gold', name: 'GOLD STANDARD', desc: 'Gold medals still dropping at the Matriarch', where: 'stage' },
+    { id: 's2_hive', name: 'CLEAN HIVE', desc: 'Every Matriarch attack without a hit', where: 'boss' },
+  ],
+  3: [
+    { id: 's3_hot', name: 'HOT PLATES', desc: 'Release 12 burning plates at once', where: 'stage' },
+    { id: 's3_sun', name: 'SUNSTROKE', desc: 'Let a solar flare kill the Rival', where: 'stage' },
+    { id: 's3_chain', name: 'MAX CHAIN', desc: 'Chain 10', where: 'stage' },
+    { id: 's3_mirror', name: 'MIRROR BREAKER', desc: 'Beat the Heliostat inside 2 minutes', where: 'boss' },
+    { id: 's3_clean', name: 'UNTOUCHED', desc: 'Clear the stage without a hit', where: 'stage' },
+  ],
+  4: [
+    { id: 's4_shed', name: 'SHAKE IT OFF', desc: 'Shed 10 flukes with releases', where: 'stage', need: 10, key: 'shed' },
+    { id: 's4_buzz', name: 'BUZZ SAW', desc: 'Buzz 100 bullets at full graft', where: 'stage', need: 100, key: 'buzz' },
+    { id: 's4_og', name: 'DOUBLE GROWTH', desc: 'Two Overgrowths in the stage', where: 'stage', need: 2, key: 'og' },
+    { id: 's4_free', name: 'NEVER SLOWED', desc: 'No fluke latches on all stage', where: 'stage' },
+    { id: 's4_mirror', name: 'CLEAN MIRROR', desc: 'Every First Graft attack without a hit', where: 'boss' },
+  ],
+  5: [
+    { id: 's5_cut', name: 'CLEAN CUT', desc: 'Release a full shell with no vine plates', where: 'stage' },
+    { id: 's5_chain', name: 'ROOTED CHAIN', desc: 'Chain 10 before the Root appears', where: 'stage' },
+    { id: 's5_gold', name: 'GOLD TO THE END', desc: 'Gold medals still dropping at stage clear', where: 'stage' },
+    { id: 's5_root', name: 'ROOT OUT', desc: 'Beat the Root inside 2:50', where: 'boss' },
+    { id: 's5_credit', name: 'ONE CREDIT', desc: 'Clear all five stages without continuing', where: 'run' },
+  ],
+};
+const SHIP_GOALS = [
+  { id: 'sh_lancer', ship: 0, name: 'STEADY HAND', desc: 'Lancer: hold chain 10 through a whole guardian fight' },
+  { id: 'sh_gull', ship: 1, name: 'ARMOUR PIERCER', desc: 'Gull: break 10 armoured foes with the spear in a run', need: 10, key: 'spear' },
+  { id: 'sh_halo', ship: 2, name: 'LOCK AND LOAD', desc: 'Halo: 5 lock-on kills in one hold of focus', need: 5, key: 'lock' },
+  { id: 'sh_mantis', ship: 3, name: 'POINT BLANK', desc: 'Mantis: 50 point-blank kills in one stage', need: 50, key: 'pb' },
+];
+const GOAL_COUNT = 25 + SHIP_GOALS.length;
+// the lore cards: one on each guardian's gallery page, opened every 5 stars (Pat may rewrite these)
+const LORE = [
+  { at: 5, type: 'warship', lines: ["The city's last warship. When the growth reached", 'the airfield, the crew sealed the hatches and flew.', 'The hive was already aboard.'] },
+  { at: 10, type: 'matriarch', lines: ['Every swarm Wren has shot was born in her.', 'She does not command them. They are her,', 'spread thin across the sky.'] },
+  { at: 15, type: 'helio', lines: ['A station built to catch sunlight for the city.', 'The hive grew mirrors over its panels', 'and learned to throw the sun.'] },
+  { at: 20, type: 'firstgraft', lines: ['The first ship the hive ever took. It still flies', 'the way its pilot flew, and it knows the GRAFT', 'the way a mirror knows a face.'] },
+  { at: 25, type: 'root', lines: ['Maro grew the GRAFT from a cutting of the Root.', 'Whatever the Root feels, the ship feels too.', 'That is why only it could reach the heart.'] },
+];
+
+let goalsDone = null;
+function goalSet() { if (!goalsDone) { try { goalsDone = new Set(JSON.parse(store('graft.goals') || '[]')); } catch (e) { goalsDone = new Set(); } } return goalsDone; }
+function goalHas(id) { return goalSet().has(id); }
+function starCount() { return goalSet().size; }
+function stageStars(n) { return (GOALS[n] || []).filter(g => goalHas(g.id)).length; }
+function loreOpen(type) { const l = LORE.find(o => o.type === type); return l && (TEST_BUILD || starCount() >= l.at) ? l : null; }
+
+// this stage's tally (reset as each stage begins), this run's (reset by startGame), and the focus hold for the Halo
+let gs = {}, grun = {}, gHold = 0, gHoldK = 0, gPrevF = false;
+function goalStageReset() { gHoldK = 0; gs = { boss: false, sap: 0, leech: 0, shed: 0, buzz: 0, og: 0, slowed: false, pb: 0, steady: null, fresh: [] }; }
+function goalRunReset() { grun = { spear: 0 }; }
+goalStageReset(); goalRunReset();
+
+// is this play one the goals count? A demo, the attract loop and casual mode are not
+function goalLive() { return state === 'play' && !attract && MODE.key !== 'casual' && !(practice && practice.kind === 'demo'); }
+function goalWhere(g) {
+  const k = practice ? practice.kind : 'run';
+  if (g.where === 'run') return k === 'run';
+  if (g.where === 'boss') return k === 'run' || k === 'stage' || k === 'boss' || k === 'rush';
+  return k === 'run' || k === 'stage';
+}
+function goalMeet(id) {
+  if (!goalLive() || goalHas(id)) return;
+  const g = (GOALS[stageN] || []).find(o => o.id === id) || SHIP_GOALS.find(o => o.id === id);
+  if (!g || (g.where && !goalWhere(g)) || (g.ship !== undefined && g.ship !== SHIP)) return;
+  const before = starCount();
+  goalSet().add(id); try { store('graft.goals', JSON.stringify([...goalsDone])); } catch (e) {}
+  gs.fresh.push(id);
+  showToast('GOAL  ·  ' + g.name, '#ffe48a'); sfx.oneup();
+  const lore = LORE.find(l => before < l.at && starCount() >= l.at);
+  if (lore) later(2.6, () => showToast('LORE CARD OPENED IN THE GALLERY', '#c9a8ff'));
+}
+// a counted goal: add to its tally and meet it once the tally is full
+function goalAdd(id, n) {
+  const g = (GOALS[stageN] || []).find(o => o.id === id) || SHIP_GOALS.find(o => o.id === id);
+  if (!g || !goalLive()) return;
+  const bag = g.id === 'sh_gull' ? grun : gs;
+  bag[g.key] = (bag[g.key] || 0) + (n || 1);
+  if (bag[g.key] >= g.need) goalMeet(id);
+}
+
+// each frame of play
+function goalTick() {
+  if (state !== 'play') return;
+  const b = bossRef && bossRef.guardian && !bossRef.dead ? bossRef : null;
+  if (b) gs.boss = true;
+  if (!gs.boss) {
+    if (stageN === 2 && chain >= 5) goalMeet('s2_chain');
+    if (stageN === 5 && chain >= 10) goalMeet('s5_chain');
+  }
+  if (stageN === 3 && chain >= 10) goalMeet('s3_chain');
+  if (b && stageN === 2 && !gs.goldAt) { gs.goldAt = true; if (budLv >= 8) goalMeet('s2_gold'); }
+  // the Lancer's steady hand: chain 10 when the guardian's fight starts, and never below it until it dies
+  if (b && !b.dying && b.phase !== 'enter') {
+    if (gs.steady === null) gs.steady = chain >= 10;
+    else if (chain < 10) gs.steady = false;
+  }
+  if (focusing && !gPrevF) { gHold++; gHoldK = 0; }
+  gPrevF = focusing;
+}
+function goalFullGraft() { if (stageN === 1 && !gs.boss) goalMeet('s1_bloom'); }
+function goalRelease(N, hot, cut, og) {
+  if (stageN === 1 && N >= 24) goalMeet('s1_cash');
+  if (og && stageN === 1) goalMeet('s1_og');
+  if (og && stageN === 4) goalAdd('s4_og');
+  if (stageN === 3 && hot >= 12) goalMeet('s3_hot');
+  if (stageN === 4 && cut) goalAdd('s4_shed', cut);
+  if (stageN === 5 && N === 36 && !cut) goalMeet('s5_cut');
+}
+function goalKill(e, pb) {
+  if (stageN === 2 && e.type === 'leech' && e.mode !== 'latched') goalAdd('s2_leech');
+  if (SHIP === MANTIS && pb > 1) goalAdd('sh_mantis');
+}
+function goalSpearKill(e) { if (SHIP === 1 && e.armor && e.dead) goalAdd('sh_gull'); }
+function goalLockKill(s, e) {
+  if (SHIP !== 2 || !e.dead || !s.hold || s.hold !== gHold) return;
+  if (++gHoldK >= 5) goalMeet('sh_halo');
+}
+function goalSap() { if (stageN === 2) goalAdd('s2_sap'); }
+function goalBuzz() { if (stageN === 4) goalAdd('s4_buzz'); }
+function goalSlowed() { if (stageN === 4 && state === 'play') gs.slowed = true; }
+function goalLocksBroken(e) { if (stageN === 1 && !e.wilted) goalMeet('s1_break'); }
+function goalSunstroke() { if (stageN === 3) goalMeet('s3_sun'); }
+// the stage is clear: the goals that need the whole stage, or the guardian's whole fight
+function goalClear() {
+  const s = stageStats || {}, whole = !practice || practice.kind === 'stage';
+  const cleanAll = (type) => { const want = (ATK_NAMES[type] || []).length, l = atkLog.filter(a => a.type === type); return want > 0 && l.length >= want && l.every(a => a.clean); };
+  if (whole && !s.lost) { if (stageN === 1) goalMeet('s1_clean'); if (stageN === 3) goalMeet('s3_clean'); }
+  if (stageN === 2 && cleanAll('matriarch')) goalMeet('s2_hive');
+  if (stageN === 4 && cleanAll('firstgraft')) goalMeet('s4_mirror');
+  if (stageN === 3 && s.bossT > 0 && s.bossT < 120) goalMeet('s3_mirror');
+  if (stageN === 5 && s.bossT > 0 && s.bossT < (BOSS_PAR[5] || 170)) goalMeet('s5_root');
+  if (stageN === 4 && whole && !gs.slowed) goalMeet('s4_free');
+  if (stageN === 5 && budLv >= 8) goalMeet('s5_gold');
+  if (stageN === 5 && !practice && continues === 0) goalMeet('s5_credit');
+  if (SHIP === 0 && gs.steady === true && s.bossT > 0) goalMeet('sh_lancer');
+}
+
+// ---------- drawing ----------
+// a five-point star: gold when the goal is met, a dim shape when it isn't
+function drawStar(x, y, r, on, col) {
+  // filled by half-pixel rows, like diamond(), so it stays crisp in pixel mode
+  const P = []; for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? r * 0.45 : r; P.push([x + Math.cos(a) * rr, y + Math.sin(a) * rr]); }
+  ctx.fillStyle = on ? (col || '#ffd76a') : UI.mute;
+  const a0 = ctx.globalAlpha; if (!on) ctx.globalAlpha = a0 * 0.55;
+  for (let yy = y - r; yy < y + r; yy += 0.5) {
+    const c = yy + 0.25, xs = [];
+    for (let i = 0; i < 10; i++) { const [x1, y1] = P[i], [x2, y2] = P[(i + 1) % 10]; if ((y1 <= c) !== (y2 <= c)) xs.push(x1 + (c - y1) / (y2 - y1) * (x2 - x1)); }
+    xs.sort((m, n) => m - n);
+    for (let i = 0; i + 1 < xs.length; i += 2) ctx.fillRect(xs[i], yy, xs[i + 1] - xs[i], 0.5);
+  }
+  ctx.globalAlpha = a0;
+}
+function drawStageStars(n, cx, y, r) {
+  const L = GOALS[n] || [], gap = r * 2.6;
+  L.forEach((g, i) => drawStar(cx + (i - (L.length - 1) / 2) * gap, y, r, goalHas(g.id)));
+}
+// the goal list: this stage's five and the ship's own, each with a star, the name and what it asks
+function drawGoalList(x, y, w, fresh) {
+  const L = [...(GOALS[stageN] || []), SHIP_GOALS[SHIP]].filter(Boolean);
+  L.forEach((g, i) => {
+    const yy = y + i * 22, on = goalHas(g.id), nu = fresh && fresh.includes(g.id);
+    if (i === L.length - 1) { ctx.fillStyle = UI.vein; ctx.fillRect(x, yy - 12, w, 0.5); }
+    if (nu) ctx.globalAlpha = 0.6 + 0.4 * Math.sin(t * 6);
+    drawStar(x + 6, yy - 3, 4.5, on, nu ? '#ffffff' : '#ffd76a');
+    ctx.globalAlpha = 1;
+    txt(g.name + (nu ? '  NEW' : ''), x + 16, yy, 9, on ? UI.amber : UI.soft, 'left', FD, 600);
+    const bag = g.id === 'sh_gull' ? grun : gs, got = g.key && !on ? bag[g.key] || 0 : null;
+    txt(g.desc.replace(/^[A-Za-z]+: /, '') + (got !== null && got > 0 ? '  (' + Math.min(got, g.need) + ' / ' + g.need + ')' : ''), x + 16, yy + 9, 6.5, UI.mute, 'left', FM, 500);
+  });
+}

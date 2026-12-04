@@ -99,6 +99,14 @@ function drawGallery() {
   steelText('GALLERY', W / 2, 38, 18);
   const n = GAL.filter(galOpen).length;
   txt(n + ' / ' + GAL.length + ' MET', W - 36, 36, 7, UI.mute, 'right', FM, 500);
+  drawStar(38, 33, 4, true); txt(String(starCount()), 46, 36, 7, UI.soft, 'left', FM, 500);
+  // Dec 4: a guardian's lore card, opened every 5 stars
+  const lc = g.kind === 'GUARDIAN' && LORE.find(l => l.type === g.type);
+  if (lc) {
+    plate(24, 452, W - 48, 62, { c: 6, vein: true, node: W / 2 });
+    if (open && loreOpen(g.type)) lc.lines.forEach((s, i) => txt(s, W / 2, 472 + i * 13, 7.5, '#d8c8f0', 'center', FM, 500));
+    else { drawStar(W / 2 - 46, 480, 4, false); txt('LORE  ·  ' + lc.at + ' STARS TO OPEN', W / 2 - 38, 483, 8, UI.mute, 'left', FM, 500); }
+  }
   plate(24, 520, W - 48, 92, { c: 8, vein: true, node: W / 2 });
   chevron(40, 556, -1, UI.red); chevron(W - 40, 556, 1, UI.red);
   txt('STAGE ' + g.st + (g.kind ? '  ·  ' + g.kind : ''), W / 2, 540, 8, g.kind === 'GUARDIAN' ? UI.amber : g.kind ? '#9fd8ff' : UI.sub, 'center', FM, 500);

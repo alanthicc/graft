@@ -170,7 +170,7 @@ function flare(y, o) {
         for (const e of enemies) if (!e.dead && !e.boss && !e.part && Math.abs(e.y - h.y) < h.hw && e.x > lo && e.x < hi && !e.flared) {
           e.flared = true;
           // Dec 3 (Pat): the flare kills the rival outright (its plates soaked the hit before); its plates fall to you
-          if (e.type === 'rival') { if (!e.leave) { spark(e.x, e.y, 14, '#ffd79a', 140); kill(e, 1); } } else damage(e, 999);
+          if (e.type === 'rival') { if (!e.leave) { spark(e.x, e.y, 14, '#ffd79a', 140); kill(e, 1); goalSunstroke(); } } else damage(e, 999);
         }
         const p = player;
         if (p.alive && p.inv <= 0 && p.enter <= 0 && state === 'play' && !victory && Math.abs(p.y - h.y) < h.hw - 3 && p.x > lo && p.x < hi) playerHit();

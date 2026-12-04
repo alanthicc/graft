@@ -174,6 +174,7 @@ function wsEnter(e, dt) {
 // all six locks broken: the plating blows off and the turrets wake
 function wsLockGone(e) {
   if (enemies.some(o => o.parent === e && o.lock && !o.dead)) return;
+  goalLocksBroken(e);
   e.stage = 2; e.childMax = WS.turrets.length * WS_TUR_HP; e.scars = [];
   for (const h of hazards) if (h.src === e) h.dead = true;
   flash = Math.max(flash, FLASH_WASH + 0.04); cancelBullets(); shake = Math.max(shake, 0.6); sfx.boom(true, e.x);   // v45: the bullets go under the white

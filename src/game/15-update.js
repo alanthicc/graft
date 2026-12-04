@@ -27,7 +27,7 @@ function update(dt) {
     // the guardian's clock runs from the end of its intro to its death
     if (bossRef && bossRef.guardian && !bossRef.dead && !bossRef.dying && bossRef.phase !== 'enter' && !(cine && cine.t < CINE_LEN)) stageStats.bossT = (stageStats.bossT || 0) + dt;
   }
-  updateAtk(dt);
+  updateAtk(dt); goalTick();
   for (let i = 0; i < 3; i++) ringRot[i] += RING_SPIN[i] * dt;
   if (menuBg()) { updateParts(dt); return; }
 
@@ -141,7 +141,7 @@ function lockTarget(x, y) {
   return best;
 }
 let lockOn = null, lockT = 0;   // the focused lock (drawn as a reticle)
-function lockShot(p, x, y, a, dmg, tg) { shots.push({ x, y, vx: Math.sin(a) * 600, vy: -Math.cos(a) * 600, dmg, kind: 'lock', tg, life: 1.3 }); }
+function lockShot(p, x, y, a, dmg, tg) { shots.push({ x, y, vx: Math.sin(a) * 600, vy: -Math.cos(a) * 600, dmg, kind: 'lock', tg, life: 1.3, hold: tg ? gHold : 0 }); }
 function haloGuns(p, tier) {
   const k = LOCK_K, tg = focusing ? lockOn : null;
   if (tier >= 1) for (const sd of [-1, 1]) lockShot(p, p.x + sd * 12, p.y - 4, sd * 0.5, 0.5 * k, tg);
@@ -263,7 +263,7 @@ function spearHits(s, blocked) {
     if (!(hitsBox(e, s.x, s.y, 3) || hitsBox(e, s.x, s.y + 9, 3) || hitsBox(e, s.x, s.y + 18, 3))) continue;
     if (blocked(e)) { if (!passOver(e, blocked)) { s.hit = true; sfx.ping(); parts.push({ x: s.x, y: s.y, vx: rand(-60, 60), vy: 60, life: 0.15, max: 0.15, size: 2, kind: 'spark', color: '#9fd8ff' }); return; } continue; }
     // Dec 3 (Pat): the spear is a focused shot, so it bites into armour twice as hard as anything else (half, not a quarter)
-    s.done.push(e); damage(e, (e.armor ? 0.5 : 1) * s.dmg, 1); hitKick(e, 0, -0.9, s.x, s.y);
+    const arm = e.armor; s.done.push(e); damage(e, (e.armor ? 0.5 : 1) * s.dmg, 1); hitKick(e, 0, -0.9, s.x, s.y); if (arm) goalSpearKill(e);
     parts.push({ x: s.x, y: s.y, vx: 0, vy: 0, life: 0.1, max: 0.1, size: 6, kind: 'muzzle', color: '#d8f4ff' });
   }
 }
@@ -275,7 +275,7 @@ function hitEnemies() {
     if (!e || passOver(e, shotBlocked)) continue;
     s.hit = true;
     if (shotBlocked(e)) { sfx.ping(); parts.push({ x: s.x, y: s.y, vx: rand(-60, 60), vy: 60, life: 0.15, max: 0.15, size: 2, kind: 'spark', color: '#9fd8ff' }); }
-    else { damage(e, (e.armor ? 0.25 : 1) * (s.dmg || 1) * (s.kind === 'shear' ? shearFall(s) : 1), 1); hitKick(e, 0, -0.9, s.x, s.y); }
+    else { damage(e, (e.armor ? 0.25 : 1) * (s.dmg || 1) * (s.kind === 'shear' ? shearFall(s) : 1), 1); hitKick(e, 0, -0.9, s.x, s.y); if (s.kind === 'lock') goalLockKill(s, e); }
   }
   for (const s of shards) {
     const blocked = (e) => e.invuln || (e.needRelease && !(s.relN >= 1));

@@ -34,7 +34,7 @@ function atkClose() {
   const a = atk; atk = null;
   if (!a || state !== 'play') return;
   const clean = !a.hit && a.t > 2, bonus = clean ? atkBonus(a) : 0;
-  atkLog.push({ name: a.name, clean, bonus });
+  atkLog.push({ name: a.name, clean, bonus, type: a.boss.type });
   if (clean) {
     addScore(bonus, true);
     sfx.oneup(); atkDone = { name: a.name, bonus, t: 0 };

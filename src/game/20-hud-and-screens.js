@@ -164,6 +164,8 @@ function drawTitle() {
   txt(stagePickLabel(), W / 2, 531, startKind === 'run' ? 10 : 9, startKind === 'run' ? UI.txt : startKind === 'boss' ? UI.amber : startKind === 'mid' ? '#9fd8ff' : startKind === 'late' ? '#c9a8ff' : startKind === 'rush' ? '#ff6b7e' : '#ff9cc8', 'center', FD, 600);
   if (gr) txt(gr, 278, 531, 9, GRADE_COL[gr] || UI.soft, 'right', FD, 600);
   const gb = (startKind === 'boss' || startKind === 'rush') && (startKind === 'rush' ? null : guardianBest(startStage));
+  if (startKind === 'run') { drawStar(W / 2 - 30, 546, 4, true); txt(starCount() + ' / ' + GOAL_COUNT + ' STARS', W / 2 - 22, 549, 7, UI.soft, 'left', FM, 500); }
+  else if (startKind !== 'boss' && startKind !== 'rush') drawStageStars(startStage, W / 2, 546, 3.6);
   if (gb && gb.t) txt('BEST ' + fmtClock(gb.t) + '  ·  NO-HIT ' + gb.c + ' / ' + gb.n, W / 2, 548, 7, UI.soft, 'center', FM, 500);
   ctx.globalAlpha = 0.55 + 0.45 * pl; txt(prompt2('TO LAUNCH'), W / 2, 560, 13, UI.amber, 'center', FD, 600); ctx.globalAlpha = 1;
   const top = topList()[0];
@@ -244,6 +246,14 @@ function drawClear() {
     txt(stageStats.total + ' / 100', W / 2 + 54, gy - 10, 9, UI.sub, 'center', FM, 500);
     if (g === 'S') { ctx.globalAlpha = 0.5 + 0.5 * Math.sin(t * 6); txt('FLAWLESS GROWTH', W / 2, gy + 24, 9, col, 'center', FD, 600); ctx.globalAlpha = 1; }
   }
+  if (stateT >= RES_STAMP + 0.4 && stageStats && GOALS[stageN]) {
+    // this stage's five stars, the new ones flashing, and what was just met (Dec 4, Pat)
+    ctx.globalAlpha = clamp((stateT - RES_STAMP - 0.4) / 0.3, 0, 1);
+    drawStageStars(stageN, W / 2, 440, 5);
+    const nu = (gs.fresh || []).map(id => ([...GOALS[stageN], ...SHIP_GOALS].find(g => g.id === id) || {}).name).filter(Boolean);
+    if (nu.length) txt('NEW  ·  ' + nu.join('  ·  '), W / 2, 455, 7, UI.amber, 'center', FM, 500);
+    ctx.globalAlpha = 1;
+  }
   if (stateT > RESULT_READY) blinkPrompt(prompt2(practice ? 'FOR TITLE' : last ? 'TO CONTINUE' : 'FOR STAGE ' + (stageN + 1)), 466);
   if (last && stateT > RESULT_READY) txt('ALL CLEAR  ·  THANK YOU FOR PLAYING', W / 2, 482, 8, UI.amber, 'center', FM, 500);
 }
@@ -264,6 +274,14 @@ function drawPaused() {
     if (sel) { plate(88, y - 11, W - 176, 20, { c: 3, rivets: false }); chevron(98, y - 1, 1, UI.red); chevron(262, y - 1, -1, UI.red); }
     txt(names[r], W / 2, y + 3, 11, sel ? (r === 'quit' && quitArm ? UI.red : UI.amber) : UI.soft, 'center', FD, 600);
   });
+  if (GOALS[stageN] && !attract) {
+    const y0 = 408 + extra, L = GOALS[stageN].length + 1;
+    plate(30, y0, W - 60, 30 + L * 22, { c: 6, vein: true, node: W / 2 });
+    txt('GOALS  ·  STAGE ' + stageN, 46, y0 + 16, 8, UI.sub, 'left', FM, 500);
+    txt(stageStars(stageN) + ' / 5', W - 46, y0 + 16, 8, UI.amber, 'right', FM, 500);
+    drawGoalList(44, y0 + 38, W - 88, gs.fresh);
+    if (MODE.key === 'casual') txt('CASUAL MODE DOES NOT COUNT', W / 2, y0 + 30 + L * 22 - 4, 6.5, UI.mute, 'center', FM, 500);
+  }
   txt(padMode ? (padPS ? 'STICK: MOVE   CROSS: PICK   CIRCLE: RESUME' : 'STICK: MOVE   A: PICK   B: RESUME') : touchMode ? 'Tap a choice' : 'UP/DOWN: MOVE   ENTER: PICK   P / ESC: RESUME', W / 2, 384 + extra, 7, UI.mute, 'center', FM, 500);
 }
 

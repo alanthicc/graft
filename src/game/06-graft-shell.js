@@ -125,6 +125,7 @@ function release(all) {
     showBanner('OVERGROWTH', '+' + ob, '#ffb347', 2.2); sfx.overgrowth();
   }
   sfx.release(N);
+  goalRelease(N, hot, cut, overgrowth);
 }
 
 
@@ -144,7 +145,7 @@ function updateOgReady(dt) {
 let fullGlow = 0, fullShown = false;
 function fullGraftEvent() {
   if (fullShown) return;
-  fullShown = true; fullGlow = 1.6;
+  fullShown = true; fullGlow = 1.6; goalFullGraft();
   sfx.fullGraft(); wave(player.x, player.y, 1.4, 0.9); flash = Math.max(flash, 0.18);
   later(0.6, () => { wave(player.x, player.y, 0.9, 0.6); shake = Math.max(shake, 0.25); rumble(0.9, 0.6, 140); });
   later(0.78, () => rumble(0.8, 0.3, 120)); later(0.98, () => rumble(0.6, 0.2, 140));   // the heartbeat, in your hands

@@ -8,7 +8,7 @@ const BUZZ_GAP = 1.5, BUZZ_STEP = 25, BUZZ_CAP = 250;
 let buzzN = 0, buzzT = 0, buzzBank = 0, buzzFlare = 0;
 function buzzReset() { buzzN = 0; buzzT = 0; buzzBank = 0; buzzFlare = 0; }
 function buzzGraze(b) {
-  buzzN++; buzzT = BUZZ_GAP; buzzFlare = 1;
+  buzzN++; buzzT = BUZZ_GAP; buzzFlare = 1; goalBuzz();
   const v = Math.min(BUZZ_CAP, BUZZ_STEP * buzzN);
   bumpStreak(); addScore(v * chainMult() * streakMult()); buzzBank += v;
   spark(b.x, b.y, 3, '#ffd27a', 70);

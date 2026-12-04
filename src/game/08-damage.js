@@ -41,7 +41,7 @@ function shatter(e) {
 function kill(e, mult) {
   if (bossDeathStart(e)) return;   // v39: bosses come apart in stages first
   e.dead = true;
-  mult = (mult || 1) * pointBlank(e);
+  const pb = pointBlank(e); mult = (mult || 1) * pb; goalKill(e, pb);
   heatAdd(e.boss ? 0.05 : e.big ? 0.012 : 0.004);
   if (e.score) {
     const pts = Math.round(e.score * mult * chainMult());

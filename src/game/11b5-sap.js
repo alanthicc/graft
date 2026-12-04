@@ -24,6 +24,7 @@ function sapSkim(h, x0, y0, x1, y1, dt, every) {
 function sapGraft(x, y) {
   spark(x, y, 2, '#ffd27a', 70);
   const sc = 10 * chainMult() * streakMult();
+  goalSap();
   if (graftCount() < 36 && addGraft(x, y)) {
     bumpStreak(); stats.grafts++; addScore(sc); sfx.graft(graftCount(), x); impact('graft');
     if (graftCount() === 36) fullGraftEvent();

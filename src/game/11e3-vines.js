@@ -24,6 +24,7 @@ function vineLatch(b) {
     for (const r of rings) for (const h of r) if (h && !h.vine && h.fly <= 0) { const [x, y] = graftPos(h), d = (x - b.x) ** 2 + (y - b.y) ** 2; if (d < bd) { bd = d; g = h; } }
     if (!g || vineCount() >= VINE_MAX) return true;
   }
+  goalSlowed();
   g.vine = true; g.skin = b.skin || 'vine'; g.age = 0; g.vt = VINE_CREEP; g.beat = false; g.scorch = 0;
   const K = vineSkin(g);
   spark(b.x, b.y, 4, K.plate, 70);
