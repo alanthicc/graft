@@ -11,7 +11,7 @@ function beginStage(n) {
 }
 function startGame() {
   ensureAudio(); clearField(); parts = []; budLv = 0; budBest = 0;
-  score = 0; lives = MODE.lives; nextExtra = 150000; bestChain = 0; bestRelease = 0; bonus = 0;
+  score = 0; lives = MODE.lives; nextExtra = EXTRA_AT[0]; bestChain = 0; bestRelease = 0; bonus = 0;
   streak = 0; streakT = 0; stats = { grafts: 0, releases: 0, overgrowths: 0, bestStreak: 0 }; continues = 0; contLeft = 0; attract = null;
   Object.assign(player, { x: 180, y: H + 30, alive: true, inv: 2, respawn: 0, fireCd: 0, enter: 0.9, roll: 0, spin: 0 });
   heatReset();

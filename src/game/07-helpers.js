@@ -1,7 +1,8 @@
 // ---------- helpers ----------
 function addScore(n, flat) {
   score += Math.round(n * MODE.scoreK * (flat ? 1 : heatScore()));
-  while (score >= nextExtra) { nextExtra = nextExtra < 400000 ? 400000 : nextExtra + 400000; lives++; sfx.oneup(); showToast('EXTRA SHIP', '#b8ffcf'); }
+  // Dec 4 (Pat): extra ships only at 1, 3 and 6 million; every 400,000 handed a good run 20 or more spares
+  while (score >= nextExtra) { nextExtra = EXTRA_AT.find(v => v > nextExtra) || Infinity; lives++; sfx.oneup(); showToast('EXTRA SHIP', '#b8ffcf'); }
 }
 function showBanner(text, sub, color, dur) { voiceFor(text); banner = { text, sub: sub || '', t: 0, dur: dur || 2.6, color: color || '#e6f2ea' }; }
 function showToast(text, color) { voiceFor(text); toast = { text, t: 0, color: color || '#ffd79a' }; }
