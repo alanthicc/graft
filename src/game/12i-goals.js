@@ -180,16 +180,57 @@ function drawStageStars(n, cx, y, r) {
   L.forEach((g, i) => drawStar(cx + (i - (L.length - 1) / 2) * gap, y, r, goalHas(g.id)));
 }
 // the goal list: this stage's five and the ship's own, each with a star, the name and what it asks
-function drawGoalList(x, y, w, fresh) {
-  const L = [...(GOALS[stageN] || []), SHIP_GOALS[SHIP]].filter(Boolean);
+function drawGoalList(x, y, w, fresh, list, gap) {
+  const own = !list, L = list || [...(GOALS[stageN] || []), SHIP_GOALS[SHIP]].filter(Boolean), dy = gap || 22;
   L.forEach((g, i) => {
-    const yy = y + i * 22, on = goalHas(g.id), nu = fresh && fresh.includes(g.id);
-    if (i === L.length - 1) { ctx.fillStyle = UI.vein; ctx.fillRect(x, yy - 12, w, 0.5); }
+    const yy = y + i * dy, on = goalHas(g.id), nu = fresh && fresh.includes(g.id);
+    if (own && i === L.length - 1) { ctx.fillStyle = UI.vein; ctx.fillRect(x, yy - 12, w, 0.5); }
     if (nu) ctx.globalAlpha = 0.6 + 0.4 * Math.sin(t * 6);
     drawStar(x + 6, yy - 3, 4.5, on, nu ? '#ffffff' : '#ffd76a');
     ctx.globalAlpha = 1;
     txt(g.name + (nu ? '  NEW' : ''), x + 16, yy, 9, on ? UI.amber : UI.soft, 'left', FD, 600);
-    const bag = g.id === 'sh_gull' ? grun : gs, got = g.key && !on ? bag[g.key] || 0 : null;
-    txt(g.desc.replace(/^[A-Za-z]+: /, '') + (got !== null && got > 0 ? '  (' + Math.min(got, g.need) + ' / ' + g.need + ')' : ''), x + 16, yy + 9, 6.5, UI.mute, 'left', FM, 500);
+    const bag = g.id === 'sh_gull' ? grun : gs, got = own && g.key && !on ? bag[g.key] || 0 : null;
+    txt((own ? g.desc.replace(/^[A-Za-z]+: /, '') : g.desc) + (got !== null && got > 0 ? '  (' + Math.min(got, g.need) + ' / ' + g.need + ')' : ''), x + 16, yy + 9, 6.5, UI.mute, 'left', FM, 500);
   });
+}
+
+// ---------- the goals screen (Dec 4, Pat): every goal and star, a page a stage and one for the ships ----------
+// Opened from the title (T, a bumper, or the GOALS box). Left and right turn the pages; the foot of each page shows
+// the lore cards and how many stars open each.
+let gpage = 0;
+function openGoals() { state = 'goals'; stateT = 0; gpage = 0; tone(720, 0.05, 'triangle', 0.05); }
+function closeGoals() { state = 'title'; stateT = 0; tone(520, 0.05, 'triangle', 0.05); }
+function goalsPage(d) { gpage = (gpage + d + 6) % 6; tone(640, 0.04, 'triangle', 0.04); }
+function goalsKey(e) {
+  e.preventDefault(); if (e.repeat) return;
+  const a = KEYMAP[e.code];
+  if (a === 'left') goalsPage(-1); else if (a === 'right') goalsPage(1);
+  else if (stateT > 0.3 && a !== 'up' && a !== 'down') closeGoals();
+}
+function goalsTap(gx, gy) { if (gy > 140 && gy < 200 && (gx < 110 || gx > W - 110)) goalsPage(gx < W / 2 ? -1 : 1); else if (stateT > 0.3) closeGoals(); }
+function drawGoals() {
+  dim(0.78);
+  card(84, 470);
+  steelText('GOALS', W / 2, 120, 26, '#eef1f5', '#7f8a98', UI.red);
+  drawStar(W / 2 - 34, 135, 4.5, true); txt(starCount() + ' / ' + GOAL_COUNT + ' STARS', W / 2 - 25, 138, 9, UI.amber, 'left', FM, 600);
+  const ships = gpage === 5, n = gpage + 1;
+  txt(ships ? 'SHIPS' : 'STAGE ' + n + '  ·  ' + STAGE_NAMES[n], W / 2, 166, 10, UI.txt, 'center', FD, 600);
+  for (let i = 0; i < 2; i++) { chevron(54 - i * 4, 162, -1, i ? UI.vein : UI.red); chevron(W - 54 + i * 4, 162, 1, i ? UI.vein : UI.red); }
+  if (!ships) drawStageStars(n, W / 2, 180, 4);
+  ctx.fillStyle = UI.vein; ctx.fillRect(48, 192, W - 96, 0.5);
+  drawGoalList(52, 214, W - 104, null, ships ? SHIP_GOALS : GOALS[n], 30);
+  // the lore cards
+  const ly = 372;
+  ctx.fillStyle = UI.vein; ctx.fillRect(48, ly - 14, W - 96, 0.5);
+  txt('LORE CARDS  ·  IN THE GALLERY', W / 2, ly, 8, UI.sub, 'center', FM, 500);
+  const GN = { warship: 'HOLLOW DREADNOUGHT', matriarch: 'HIVE MATRIARCH', helio: 'THE HELIOSTAT', firstgraft: 'THE FIRST GRAFT', root: 'THE ROOT' };
+  LORE.forEach((l, i) => {
+    const y = ly + 20 + i * 18, on = starCount() >= l.at;
+    drawStar(64, y - 3, 4, on, '#c9a8ff');
+    txt(String(l.at), 76, y, 9, on ? '#c9a8ff' : UI.mute, 'left', FD, 600);
+    txt(GN[l.type], 100, y, 9, on ? UI.txt : UI.mute, 'left', FD, 600);
+    txt(on ? 'OPEN' : (l.at - starCount()) + ' MORE', W - 60, y, 8, on ? '#c9a8ff' : UI.mute, 'right', FM, 500);
+  });
+  txt(MODE.key === 'casual' ? 'Casual mode plays for fun: its goals do not count.' : padMode ? 'D-PAD LEFT / RIGHT: TURN THE PAGE' : touchMode ? 'Tap an arrow to turn the page.' : 'LEFT / RIGHT: TURN THE PAGE', W / 2, 500, 7, UI.mute, 'center', FM, 500);
+  if (stateT > 0.6) blinkPrompt(prompt2('TO GO BACK'), 526);
 }

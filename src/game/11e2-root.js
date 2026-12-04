@@ -48,7 +48,7 @@ function rtBloom(x, y, a) {
 }
 function startRoot() {
   holdTimeline = true;
-  const m = spawn({ type: 'root', name: 'THE ROOT', song: 'broot', x: 180, y: -260, hp: 0, maxhp: 0, boss: true, big: true, score: 150000, phase: 'enter', stage: 1, stages: 5, shotT: 1, t2: 2, t3: 1, spin: 0, crossA: Math.PI / 4, pat: 0, patT: 0, childMax: 0, drop: 0,
+  const m = spawn({ type: 'root', name: 'THE ROOT', song: 'broot', x: 180, y: -260, hp: 0, maxhp: 0, boss: true, big: true, score: 90000, phase: 'enter', stage: 1, stages: 5, shotT: 1, t2: 2, t3: 1, spin: 0, crossA: Math.PI / 4, pat: 0, patT: 0, childMax: 0, drop: 0,
     limbs: [0, 1, 2, 3].map(() => ({ lash: 0, lashV: 0, limp: 0 })), bloomT: 2.2, bloomI: 0, lashT: 6, leafT: 2, leafI: 0, leaves: [], open: [0, 0, 0, 0], eyes: [],
     boxes: [[0, 0, 58 / RT_K]],
     update(e, dt) {
@@ -64,7 +64,7 @@ function startRoot() {
         if (e.y > RT_REST - 8 && !(cine && cine.t < CINE_LEN)) {
           e.phase = 'fight'; e.t = 0; e.childMax = 4 * 36;
           showBanner('THE ROOTS', 'SHOOT THE BULBS WHEN THEY OPEN', '#a98bff', 2.2);
-          for (let i = 0; i < 4; i++) spawn({ type: 'rt_bulb', part: true, bigPart: true, parent: e, i, x: e.x, y: e.y, hp: 36, score: 4000, invuln: true, openT: 0, boxes: [[0, 0, 26 / RT_K]],
+          for (let i = 0; i < 4; i++) spawn({ type: 'rt_bulb', part: true, bigPart: true, parent: e, i, x: e.x, y: e.y, hp: 36, score: 2500, invuln: true, openT: 0, boxes: [[0, 0, 26 / RT_K]],
             update(n, dt) {
               const P = rtLimb(n.parent, n.i); n.x = P.bx; n.y = P.by; n.a = P.ba;
               n.peel = (n.peel || 0) + ((n.openT > 0 ? 1 : 0) - (n.peel || 0)) * Math.min(1, dt * 8);
@@ -195,7 +195,7 @@ function rtCrownWake(e) {
   e.stage = 4; e.invuln = true; e.hp = 0; e.maxhp = 0; e.childMax = 4 * 24 + 40; e.shotT = 1.5; e.t2 = 2; e.t3 = 1; e.leafT = 1.4; e.leafI = 0;
   cancelBullets(); hazards = []; flash = Math.max(flash, 0.5); shake = Math.max(shake, 0.7); bigBlast(e.x, e.y, 40, 8);
   showBanner('THE CROWN', 'PUT OUT ITS EYES', '#f6f0ff', 2.4);
-  e.eyes = [0, 1, 2, 3, 4].map(k => spawn({ type: 'rt_eye', part: true, bigPart: true, parent: e, k, x: e.x, y: 100, hp: k === 4 ? 40 : 24, score: 6000, invuln: true, openT: 0, peel: 0, boxes: [[0, 0, (k === 4 ? 12 : 13) / RT_K]],
+  e.eyes = [0, 1, 2, 3, 4].map(k => spawn({ type: 'rt_eye', part: true, bigPart: true, parent: e, k, x: e.x, y: 100, hp: k === 4 ? 40 : 24, score: 2500, invuln: true, openT: 0, peel: 0, boxes: [[0, 0, (k === 4 ? 12 : 13) / RT_K]],
     update(n, dt) {
       const mm = n.parent;
       if (n.k < 4) { const [cx, cy] = rtCrown(mm); n.x = cx + RT_EYES[n.k][0]; n.y = cy + RT_EYES[n.k][1]; }
@@ -235,7 +235,7 @@ function rtHusk(e) {
   e.stage = 2; e.childMax = 4 * 45; e.leafT = 1.2; e.t2 = 3; e.t3 = 1.5; e.shotT = 2;
   cancelBullets(); hazards = hazards.filter(h => h.src === e); shake = Math.max(shake, 0.4);
   showBanner('THE HUSK', 'SHOOT THE LEAVES AS THEY PART', '#a98bff', 2.2);
-  e.leaves = [0, 1, 2, 3].map(k => spawn({ type: 'rt_leaf', part: true, bigPart: true, parent: e, k, x: e.x, y: e.y, hp: 45, score: 4000, invuln: true, openT: 0, boxes: [[0, 0, 28 / RT_K]],
+  e.leaves = [0, 1, 2, 3].map(k => spawn({ type: 'rt_leaf', part: true, bigPart: true, parent: e, k, x: e.x, y: e.y, hp: 45, score: 2500, invuln: true, openT: 0, boxes: [[0, 0, 28 / RT_K]],
     update(n, dt) {
       const mm = n.parent, a = RT_LEAF_A + n.k * Math.PI / 2, r = 45 + mm.open[n.k] * 21;
       n.x = mm.x + Math.cos(a) * r; n.y = mm.y + 3 + Math.sin(a) * r * 1.1;

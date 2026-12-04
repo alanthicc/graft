@@ -69,6 +69,11 @@ function pollPad() {
     if (down(1) || down(0) || padDown('pause', now, padPrev)) closeGallery();
     padPrev = now; padPrevAx = ax; padPrevAy = ay; return;
   }
+  if (state === 'goals') {
+    if (ax < -0.6 && padPrevAx >= -0.6) goalsPage(-1); else if (ax > 0.6 && padPrevAx <= 0.6) goalsPage(1);
+    else if ((down(0) || down(1) || down(4) || down(5) || padDown('pause', now, padPrev)) && stateT > 0.3) closeGoals();
+    padPrev = now; padPrevAx = ax; padPrevAy = ay; return;
+  }
   if (state === 'names' || state === 'scores' || talk || state === 'ending' || state === 'credits') {
     const eU = ay < -0.6 && padPrevAy >= -0.6, eD = ay > 0.6 && padPrevAy <= 0.6, eL = ax < -0.6 && padPrevAx >= -0.6, eR = ax > 0.6 && padPrevAx <= 0.6;
     if (state === 'names') { if (eU) nameSpin(-1); if (eD) nameSpin(1); if (eL) nameMove(-1); if (eR) nameMove(1); if (down(0)) { if (names.i < 2) nameMove(1); else nameConfirm(); } else if (down(1)) nameMove(-1); else if (down(9)) nameConfirm(); }
@@ -80,6 +85,7 @@ function pollPad() {
   }
   if (state === 'title' && down(2)) { openScores(); padPrev = now; return; }
   if (state === 'title' && down(1)) { openGallery(); padPrev = now; return; }
+  if (state === 'title' && (down(4) || down(5))) { openGoals(); padPrev = now; return; }
   if (state === 'play' && padDown('release', now, padPrev)) relPress();
   if (relHeld && !padHas('release', now) && PADBIND.release.some(i => padPrev[i])) relUp();
   if ((state === 'title' || state === 'paused') && down(3)) { openOptions(state); padPrev = now; return; }
@@ -107,12 +113,13 @@ window.addEventListener('pointerdown', (e) => {
   if (state === 'names') { namesTap(gx, gy); return; }
   if (state === 'scores') { if (gy > 150 && gy < 200 && (gx < 110 || gx > W - 110)) scoresShip(gx < W / 2 ? -1 : 1); else if (stateT > 0.3) closeScores(); return; }
   if (state === 'gallery') { galleryTap(gx); return; }
+  if (state === 'goals') { goalsTap(gx, gy); return; }
   if (state === 'hangar') { hangarTap(gx, gy); return; }
   if (talk && state === 'play') { talkNext(); return; }
   if (state === 'title') {
     if (gy > 470 && gy < 512) { toggleMode(1); return; }
     if (gy >= 512 && gy < 546) { toggleStage(1); return; }
-    if (gy >= 600 && gy < 626) { if (gx >= W / 2) openGallery(); else openOptions('title'); return; }
+    if (gy >= 600 && gy < 626) { if (gx >= W * 0.62) openGallery(); else if (gx >= W * 0.37) openGoals(); else openOptions('title'); return; }
     if (gy >= 566 && gy < 590) { openScores(); return; }
   }
   if (state === 'paused') { const i = Math.floor((gy - PAUSE_Y0 + PAUSE_DY / 2) / PAUSE_DY); if (i >= 0 && i < pauseRows().length) pauseSelect(i); else togglePause(); return; }

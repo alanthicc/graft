@@ -9,6 +9,7 @@ window.addEventListener('keydown', (e) => {
   if (state === 'options') { ensureAudio(); optKey(e); return; }
   if (state === 'names') { ensureAudio(); namesKey(e); return; }
   if (state === 'gallery') { galleryKey(e); return; }
+  if (state === 'goals') { goalsKey(e); return; }
   if (state === 'hangar') { hangarKey(e); return; }
   if (state === 'scores') {
     e.preventDefault(); if (e.repeat) return;
@@ -25,6 +26,7 @@ window.addEventListener('keydown', (e) => {
   }
   if (state === 'title' && e.code === 'KeyH' && !e.repeat) { openScores(); return; }
   if (state === 'title' && e.code === 'KeyG' && !e.repeat) { openGallery(); return; }
+  if (state === 'title' && e.code === 'KeyT' && !e.repeat) { openGoals(); return; }
   const act = KEYMAP[e.code];
   if (act) { e.preventDefault(); keys[act] = true; if (act === 'release' && !e.repeat && state === 'play') relPress(); if (state === 'title' && !e.repeat && (act === 'left' || act === 'right')) toggleMode(act === 'left' ? -1 : 1); if (state === 'title' && !e.repeat && (act === 'up' || act === 'down')) toggleStage(act === 'up' ? -1 : 1); if (state === 'paused' && !e.repeat && (act === 'up' || act === 'down')) pauseMove(act === 'up' ? -1 : 1); }
   if (e.code === 'KeyO' && (state === 'title' || state === 'paused') && !e.repeat) { e.preventDefault(); openOptions(state); return; }

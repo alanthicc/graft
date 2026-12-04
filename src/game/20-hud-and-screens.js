@@ -171,12 +171,11 @@ function drawTitle() {
   const top = topList()[0];
   txt('HI ' + pad(top ? Math.max(top.s, hiscore) : hiscore, 8) + '  ' + (top ? top.n + '  ' : '') + MODE.name + '  ' + SHIPS[SHIP], W / 2, 580, 10, UI.sub, 'center');
   txt(padMode ? (padPS ? 'D-PAD: DIFFICULTY / STAGE   SQUARE: TOP TEN' : 'D-PAD: DIFFICULTY / STAGE   X: TOP TEN') : touchMode ? 'Tap a box to change it.  Tap HI for the top ten.' : 'LEFT/RIGHT: DIFFICULTY   UP/DOWN: STAGE   H: TOP TEN   G: GALLERY', W / 2, 595, 7, UI.mute, 'center', FM, 500);
-  plate(66, 603, 110, 20, { c: 4, rivets: false });
-  txt('OPTIONS', 121, 616, 9, UI.soft, 'center', FD, 600);
-  txt(padMode ? (padPS ? 'TRIANGLE' : 'Y') : touchMode ? '' : 'O', 170, 616, 7, UI.mute, 'right', FM, 500);
-  plate(184, 603, 110, 20, { c: 4, rivets: false });
-  txt('GALLERY', 239, 616, 9, UI.soft, 'center', FD, 600);
-  txt(padMode ? (padPS ? 'CIRCLE' : 'B') : touchMode ? '' : 'G', 288, 616, 7, UI.mute, 'right', FM, 500);
+  // Dec 4: three boxes, the goals in the middle
+  const box = (x, label, key) => { plate(x, 603, 88, 20, { c: 4, rivets: false }); txt(label, x + (key ? 38 : 44), 616, 9, UI.soft, 'center', FD, 600); if (key) txt(key, x + 84, 616, 6.5, UI.mute, 'right', FM, 500); };
+  box(42, 'OPTIONS', padMode ? (padPS ? '△' : 'Y') : touchMode ? '' : 'O');
+  box(136, 'GOALS', padMode ? (padPS ? 'R1' : 'RB') : touchMode ? '' : 'T');
+  box(230, 'GALLERY', padMode ? (padPS ? '○' : 'B') : touchMode ? '' : 'G');
 }
 // a centred steel card for the end and pause screens
 function card(y, h) { plate(30, y, W - 60, h, { c: 8, vein: true, node: W / 2 }); }
@@ -354,6 +353,7 @@ function render() {
   else if (onTitle()) { dim(0.35); drawOptions(); }
   else if (state === 'names') drawNames();
   else if (state === 'scores') drawScores();
+  else if (state === 'goals') drawGoals();
   else if (state === 'gallery') drawGallery();
   else if (state === 'hangar') drawHangar();
   else {

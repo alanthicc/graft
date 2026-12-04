@@ -4,7 +4,8 @@
 // buzz in a row up to 250, with a gold tick that climbs in pitch. The streak drops after BUZZ_GAP seconds without
 // one. Every buzz also banks its points into the next release, so riding the bullets at full makes cashing in
 // worth more (the hold preview and the release popup both count the bank).
-const BUZZ_GAP = 1.5, BUZZ_STEP = 25, BUZZ_CAP = 250;
+// Dec 4 scoring pass: 60 a buzz, up to 600, so riding the bullets at full graft pays
+const BUZZ_GAP = 1.5, BUZZ_STEP = 60, BUZZ_CAP = 600;
 let buzzN = 0, buzzT = 0, buzzBank = 0, buzzFlare = 0;
 function buzzReset() { buzzN = 0; buzzT = 0; buzzBank = 0; buzzFlare = 0; }
 function buzzGraze(b) {

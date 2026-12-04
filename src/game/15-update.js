@@ -306,7 +306,7 @@ function bumpStreak() {
   if (streak % 10 === 0) { popup(player.x, player.y - 34, 'STREAK ' + streak, '#ff9cc8'); if (gate('streak', 200)) tone(880 + Math.min(streak, 60) * 12, 0.1, 'square', 0.04); }
 }
 function endStreak() {
-  if (streak >= 8) { const b = Math.round(20 * streak * chainMult()); addScore(b); popup(player.x, player.y - 48, 'STREAK ' + streak + '  +' + Math.round(b * MODE.scoreK), '#ffc4dc'); }
+  if (streak >= 8) { const b = Math.round(100 * streak * chainMult()); /* Dec 4: 20 -> 100 */ addScore(b); popup(player.x, player.y - 48, 'STREAK ' + streak + '  +' + Math.round(b * MODE.scoreK), '#ffc4dc'); }
   streak = 0; streakT = 0;
 }
 function updateEnemyBullets(dt) {
@@ -336,8 +336,8 @@ function updateEnemyBullets(dt) {
     else if (b.grazed) {
       b.grazed = false;
       if (b.scorch) continue;
-      if (b.thorn) { bumpStreak(); addScore(5 * chainMult() * streakMult()); spark(b.x, b.y, 2, '#ff9a9a', 50); }
-      else if (addGraft(b.x, b.y)) { graftTwinkle(b); b.life = 0; bumpStreak(); stats.grafts++; addScore(10 * chainMult() * streakMult()); sfx.graft(graftCount(), b.x); impact('graft'); if (graftCount() === 36) fullGraftEvent(); bloomNote(); reactGraft(); }
+      if (b.thorn) { bumpStreak(); addScore(15 * chainMult() * streakMult()); spark(b.x, b.y, 2, '#ff9a9a', 50); }
+      else if (addGraft(b.x, b.y)) { graftTwinkle(b); b.life = 0; bumpStreak(); stats.grafts++; addScore(40 * chainMult() * streakMult()); sfx.graft(graftCount(), b.x); impact('graft'); if (graftCount() === 36) fullGraftEvent(); bloomNote(); reactGraft(); }
       else if (!b.scored && graftCount() >= 36) { b.scored = true; buzzGraze(b); }
       else if (!b.scored) { b.scored = true; bumpStreak(); addScore(10 * chainMult() * streakMult()); }
     }

@@ -20,7 +20,7 @@ function shellBloom() {
   blooming = false;
   if (!n) return;
   stats.grafts += n; stats.blooms = (stats.blooms || 0) + 1;
-  addScore(100 * n * chainMult());
+  addScore(600 * n * chainMult()); // Dec 4 scoring pass: 100 -> 600 a plate
   parts.push({ x: player.x, y: player.y, vx: 0, vy: 0, life: 0.5, max: 0.5, size: 78, kind: 'wave' });
   flash = Math.max(flash, 0.1); shake = Math.max(shake, 0.15);
   spark(player.x, player.y, 26, '#ffd79a', 230); spark(player.x, player.y, 12, '#ff9a90', 160);
