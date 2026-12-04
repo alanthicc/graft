@@ -106,6 +106,21 @@ function startBoss() {
           e.combT = 1.75; e.combP ^= 1; const lean = e.combP ? 0.1 : -0.07;
           WS.ports.forEach((p, i) => { if (i % 2 !== e.combP) return; later(i * 0.05, () => { if (e.dead || e.dying || e.stage !== 1) return; for (const sx of [-1, 1]) { const x = e.x + sx * p[0], y = e.y + p[1], a = Math.PI / 2 + sx * lean; eshotX(x, y, a, 88); eshotX(x, y, a, 114); eshotX(x, y, a, 140); } }); });
         }
+        // Dec 4 (Pat: fill the thin stretches): the sealed eye turns a star out through its seams every 2.6 s, its
+        // points red, spinning the other way each time, so the combs' lattice has a turning figure laid through it
+        e.stT = (e.stT ?? 2) - dt;
+        if (e.stT <= 0) { e.stT = 2.6; e.stN = (e.stN || 0) + 1; const [x, y] = wsAt(e, WS.eye); starRing(x, y + 6, 5, 6, 90, aim(x, y) + Math.PI / 5 + e.stN * 0.3, 0.5, { av: e.stN % 2 ? 0.45 : -0.45, avT: 1.6 }, atCorner(6, true)); }
+      } else if (e.stage === 2) {
+        // Dec 4 (Pat: fill the thin stretches): the dome between the turrets wakes too. It breathes a lattice of seeds,
+        // then a ring of thorns that brakes, hangs and darts at you, by turns, and each turret you kill makes the
+        // dome fire faster and fuller, so the battery gets harder as it gets smaller
+        const dead = WS.turrets.length - enemies.filter(o => o.parent === e && o.turret && !o.dead).length;
+        e.dmT = (e.dmT ?? 1.8) - dt;
+        if (e.dmT <= 0) {
+          e.dmT = 2.1 - dead * 0.12; e.dmN = (e.dmN || 0) + 1; const [x, y] = wsAt(e, WS.eye);
+          if (e.dmN % 2) lattice(x, y + 6, 14 + dead * 2, 86, e.dmN * 0.37, 0.5);
+          else { const n = 10 + dead, off = aim(x, y) + Math.PI / n; for (let i = 0; i < n; i++) eshotX(x, y, off + i * TAU / n, 150, { acc: -250, minS: 0, stop: 1.3, goS: 185 }, true); later(0.6, () => { if (e.hp > 0 && !e.dead) sfx.thornLock(x); }); }
+        }
       } else if (e.stage === 3) {
         e.openT = (e.openT || 0) + dt;
         const [ex, ey] = wsAt(e, WS.eye);

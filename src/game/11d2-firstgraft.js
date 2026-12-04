@@ -98,6 +98,11 @@ function startFirstGraft() {
         e.x = 180 + Math.sin(e.t * 0.35) * 18; e.y = FG2_REST + Math.sin(e.t * 0.6) * 6;
         // the eye throws a slow fan now and then while its limbs work
         if (e.shotT <= 0) { e.shotT = 2.6; const c = aim(e.x, e.y + FG2_EYE); for (const k of [-0.3, 0, 0.3]) eshotX(e.x, e.y + FG2_EYE + 20, c + k, 110, { look: 2 }); }
+        // Dec 4 (Pat: fill the thin stretches): the heart beats out a ring of seeds every fourth beat, lurching on the
+        // pulse, with a door toward you that swings a step each time, and flukes swim in off the walls to slow you
+        if (onBeat(e, 4)) fgPulseRing(e, 20, 0.32);
+        e.fkT = (e.fkT ?? 2) - dt;
+        if (e.fkT <= 0) { e.fkT = 3; e.fkN = (e.fkN || 0) + 1; gFlukes(170 + (e.fkN % 3) * 50, 72); }
       } else if (e.stage === 2) {
         // across from you, lagging a little, firing your twin streams out of its nose
         e.mirX += ((W - player.x) - e.mirX) * Math.min(1, dt * 2.2);
@@ -105,6 +110,11 @@ function startFirstGraft() {
         e.burst = (e.t % 2.2) < 1.3;
         if (e.burst && e.shotT <= 0) { e.shotT = 0.13; for (const s of [-8, 8]) eshotX(e.x + s, e.y + 100, Math.PI / 2, 250, null); }
         if (e.t2 <= 0) { e.t2 = 2.6; e.alt = (e.alt || 0) + 1; if (e.alt % 3 === 0) fgScissors(e, 40); else fgCross(e.x, e.y + 30, 44); }
+        // Dec 4 (Pat: fill the thin stretches): the twin beats out bone rings with a door on you, and flukes curl in to
+        // slow you, so its mirrored streams are harder to stay clear of
+        if (onBeat(e, 6)) fgPulseRing(e, 18, 0.34);
+        e.fkT = (e.fkT ?? 2.5) - dt;
+        if (e.fkT <= 0) { e.fkT = 3.4; e.fkN = (e.fkN || 0) + 1; gFlukes(200 + (e.fkN % 2) * 60, 70); }
         // the torn sockets still spit
         if (e.t3 <= 0) { e.t3 = 1.7; e.sk = ((e.sk || 0) + 1) % 4; const [sx, sy] = FG2_SOCK[e.sk], x = e.x + sx, y = e.y + sy; const c = aim(x, y); for (const k of [-0.12, 0, 0.12]) eshotX(x, y, c + k, 120, { look: 1 }); }
       } else if (e.stage === 3) {
@@ -214,4 +224,12 @@ function drawFirstGraftV36(e) {
     }
   }
   return true;
+}
+// Dec 4: a ring of seeds on the heartbeat from the heart's eye, with a door toward you that swings a step each time
+function fgPulseRing(e, n, door) {
+  const m = (e.prN = (e.prN || 0) + 1), x = e.x, y = e.y + FG2_EYE + 16, c = aim(x, y) + [0, 0.2, 0.4, 0.2, 0, -0.2, -0.4, -0.2][m % 8], k = s4k();
+  for (let i = 0; i < n; i++) {
+    const a = c + (i + 0.5) * TAU / n; if (Math.abs(Math.atan2(Math.sin(a - c), Math.cos(a - c))) < door) continue;
+    s4seed(x, y, a, 70, m % 2 ? S4_BONE : '', { pulse: 124 * k });
+  }
 }

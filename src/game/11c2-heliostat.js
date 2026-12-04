@@ -118,6 +118,12 @@ function startHeliostat() {
             if (e.volley % 3 === 0 && rest.length > 1) hsBounce(e, [rest[rest.length - 1]]);
           }
         }
+        // Dec 4 (Pat: fill the thin stretches): the lens breathes slow turning rings of sun diamonds while the beams
+        // bounce, and every seven seconds a flare sweeps your band of the screen, burning a clean lane through them
+        e.rgT = (e.rgT ?? 1) - dt;
+        if (e.rgT <= 0) { e.rgT = 1.8; e.rgN = (e.rgN || 0) + 1; ringX(lx, ly, 16, 70, e.rgN * 0.23, { av: e.rgN % 2 ? 0.35 : -0.35, avT: 2.2, look: 3 }); }
+        e.flT = (e.flT ?? 5) - dt;
+        if (e.flT <= 0) { e.flT = 7; flare(clamp(player.y, 280, 580), { quiet: true, warn: 1.5 }); }
         // fans of sun diamonds from the lens
         e.fanT -= dt;
         if (e.fanT <= 0) { e.fanT = 2.1; const c = aim(lx, ly); for (let k = -2; k <= 2; k++) eshotX(lx, ly, c + k * 0.2, 118 - Math.abs(k) * 6, { look: 3 }); }

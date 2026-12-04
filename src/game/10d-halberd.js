@@ -88,11 +88,19 @@ function hfShip(s, dt) {
     s.spin -= dt; const u = clamp(1 - s.spin / 0.9, 0, 1);
     s.rot = face + (s.v % 2 ? -1 : 1) * TAU * (u * u * (3 - 2 * u));
     s.sprayK -= dt;
-    if (s.sprayK <= 0 && c.phase === 'fight') { s.sprayK = 0.06; eshotX(s.x, s.y, s.rot + Math.PI / 2, 120, { av: (s.v % 2 ? 0.5 : -0.5), avT: 1 }); }
+    if (s.sprayK <= 0 && c.phase === 'fight') {
+      s.sprayK = n === 1 ? 0.045 : 0.06; const av = s.v % 2 ? 0.5 : -0.5;
+      eshotX(s.x, s.y, s.rot + Math.PI / 2, 120, { av, avT: 1 });
+      // Dec 4 (Pat: fill the thin stretches): the last ship sprays a second arm out of its tail, red, curling the
+      // other way, so every twirl leaves a double helix
+      if (n === 1) eshotX(s.x, s.y, s.rot - Math.PI / 2, 104, { av: -av, avT: 1 }, thornsOn());
+    }
   } else s.rot = lerpAng(s.rot, face, Math.min(1, dt * 5));
   if (c.phase !== 'fight') return;
   s.spinT -= dt;
-  if (s.spinT <= 0) { s.spinT = (n === 1 ? 3.2 : 5.4) + s.v * 0.4; s.spin = 0.9; s.sprayK = 0; }
+  if (s.spinT <= 0) { s.spinT = (n === 1 ? 2.6 : 5.4) + s.v * 0.4; s.spin = 0.9; s.sprayK = 0;
+    // Dec 4: alone, it opens each twirl with a red-tipped star that spins as it grows
+    if (n === 1) starRing(s.x, s.y, 5, 6, 84, aim(s.x, s.y) + Math.PI / 5, 0.5, { av: s.v % 2 ? -0.4 : 0.4, avT: 1.6 }, atCorner(6, true)); }
   if (s.spin > 0) return;
   s.fireT -= dt;
   if (s.fireT > 0) return;

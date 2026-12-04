@@ -121,7 +121,7 @@ const TL4 = [
   [31, () => { laserBars(8, { col: '#ff5a6e' }); clot(180); later(2.4, () => laserBars(8, { col: '#ff5a6e' })); }],
   // v64 (Pat picked five crafted heart patterns): each one gets the screen to itself for a few beats
   [35, () => lubDubClot(180)],
-  [46.5, () => { antibodySwarm(5); }],
+  [46.5, () => { antibodySwarm(5); flukeDrift(5); }],   // Dec 4: flukes fill the dead beat before the Choir
   [47.5, () => { pucker(); pucker(); }],
   [50, () => startChoir()],
   [52, () => { clot(90); clot(270); }],
@@ -134,17 +134,16 @@ const TL4 = [
   [63, () => leafletPair()],
   [75.5, () => { needlerSquad(5); antibodySwarm(4); }],
   [77.5, () => { pucker(); pucker(); }],
-  [79.5, () => { hatch(75, 44, 22); husk(180); }],
+  [79.5, () => { valveGates(); husk(180); }],   // Dec 4 (Pat: fill the thin stretches): the hatch became a heartbeat set piece
   // Dec 3 playthrough: one turn of the wheel, not two, and the helix waits until it has stopped
   [84, () => { clot(60); clot(300); lancer(180, { mode: 'spokes', n: 4, ty: 130, life: 4.8 }); }],
   [86, () => { crawler(); crawler(); }],
   [89.5, () => helixPair()],
   // Dec 3 playthrough: the fan and the sweep fired together for nine seconds and caught you most runs; now the fan
   // fires once and leaves, and the closing pincer comes in after it, also once
-  [100.5, () => { lancer(90, { mode: 'fan', life: 4 }); later(3.2, () => lancer(270, { mode: 'sweep', ty: 120, life: 4.2 })); antibodySwarm(3); }],
+  // Dec 4 (Pat: fill the thin stretches): the fan and the sweep gave way to the braided ropes
+  [100.5, () => { braid(); antibodySwarm(3); }],
   [102.5, () => { crawler(); crawler(); pucker(); }],
-  // the flukes come once the pincer has closed, not while you are threading its gap
-  [105, () => { clot(100); clot(180); clot(260); later(3.5, () => flukeDrift(6, { seeds: false })); }],
   [107.5, () => { pucker(); pucker(); }],
   [109.5, () => { sower(180, { ty: 110 }); antibodySwarm(5); }],
   [114.5, () => capillaryClot(180)],
@@ -154,8 +153,8 @@ const TL4 = [
   [131, () => systole()],
   [135, () => { pucker(); pucker(); }],
   // Dec 2 playtest: the systole often ends early when its husks fall fast, which left the field empty before the heart wakes
-  [138.5, () => { droneWave('left', 5); later(1.8, () => droneWave('right', 5)); }],
-  [144, () => { clot(180, { vy: 26 }); lancer(110, { mode: 'fan' }); lancer(250, { mode: 'fan' }); }],
+  // Dec 4 (Pat: fill the thin stretches): the last stretch before the heart was the emptiest in the game
+  [140.5, () => pulseTide(180)],
   [148, () => { antibodySwarm(8); husk(180); }],
   [153, () => { showBanner('WARNING', 'THE HEART IS AWAKE', '#ff5a6e', 2.8); sfx.alarm(); }],
   [156, () => startFirstGraft()],

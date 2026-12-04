@@ -103,6 +103,14 @@ function startRoot() {
         if (e.lashT <= 0) { e.lashT = 5.5; const live = e.limbs.map((L, i) => i).filter(i => !e.limbs[i].dead && !e.limbs[i].lashV); if (live.length) e.limbs[live[(Math.random() * live.length) | 0]].lashV = 1.6; }
         // the seed throws branches that split on the way down
         if (e.shotT <= 0) { e.shotT = 2.3; e.alt = (e.alt || 0) + 1; const c = aim(e.x, e.y); for (const k of [-0.5, 0.5]) rtBranch(e.x, e.y + 60, c + k + (e.alt % 2 ? 0.12 : -0.12), 98, 2); }
+        // Dec 4 (Pat: fill the thin stretches): the seed sheds stars that spin as they grow, red at their points and
+        // turning the other way each time, and every third is a mandala of three rings instead
+        e.gsT = (e.gsT ?? 1.4) - dt;
+        if (e.gsT <= 0) {
+          e.gsT = 2.1; e.gsN = (e.gsN || 0) + 1; const x = e.x, y = e.y + 60;
+          if (e.gsN % 3) starRing(x, y, 6, 6, 86, aim(x, y) + Math.PI / 6 + e.gsN * 0.4, 0.55, { av: e.gsN % 2 ? 0.4 : -0.4, avT: 1.6 }, atCorner(6, true));
+          else mandala(x, y, 14, 88, e.gsN * 0.3, 0.5);
+        }
         // the crown drips thorns
         if (e.t3 <= 0) { e.t3 = 1.9; const [cx, cy] = rtCrown(e), x = cx + (Math.random() - 0.5) * 300; eshotX(x, cy + 70, Math.PI / 2 + (Math.random() - 0.5) * 0.3, 70, { look: 5 }); }
       } else if (e.stage === 2) {

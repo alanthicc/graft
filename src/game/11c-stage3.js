@@ -449,7 +449,7 @@ const TL3 = [
   [99.5, () => shuttleBraid()],
   [103, () => { sunspot(110, 120); later(1.6, () => sunspot(250, 150)); }],
   [108, () => sunflowerPair()],
-  [112.5, () => flare(500)],
+  [111.5, () => burnScar()],   // Dec 4 (Pat: fill the thin stretches): the lone flare here became a flare puzzle
   [115, () => { lancer(90, { mode: 'sweep', ty: 110 }); later(1.8, () => lancer(270, { mode: 'fan' })); later(3.2, () => mineField(5)); }],   // Dec 3: the fan comes in after the pincer, so they fire by turns, and the mines after its first close
   [120, () => { husk(90); husk(270); droneWave('left', 6); }],
   [123.5, () => { weaverPair('bar', 180, { w: 110, vy: 30 }); mothLine(3, 150); }],

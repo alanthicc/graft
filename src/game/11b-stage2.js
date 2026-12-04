@@ -590,14 +590,14 @@ const TL2 = [
   [69.5, () => murmuration(true)],
   [78, () => crownFeast()],
   [84, () => leechSchool(0)],
-  [87.5, () => leechSchool(1)],
-  [91, () => leechSchool(2)],
+  [87.5, () => shedScissors()],   // Dec 4 (Pat: fill the thin stretches): two leech schools gave way to a laser set piece
   [95.5, () => gravityWell()],
   [100.5, () => lancer(180, { mode: 'sapwheel', ty: 150, life: 7.8, hp: 36 })],
   [105.5, () => { lamprey(200, { n: 8, rib: true }); needler(80, 0.6); needler(280, 0.9); }],
   [110.2, () => { feedPair(); miteSwarm('left', 6); }],
   [116.5, () => turret(180, { mode: 'spiral', hy: 112, stay: 6.5, hp: 60, armor: true })],
-  [123.5, () => { needlerSquad(5); miteSwarm('center', 8); }],
+  [122, () => crosshair(180)],   // Dec 4: the run-up to the Matriarch was nearly empty
+  [124.5, () => miteSwarm('center', 8)],
   [128.5, () => { showBanner('WARNING', 'THE MATRIARCH STIRS', '#ff6b7e', 2.8); sfx.alarm(); }],
   [131.5, () => startMatriarch()],
 ];
