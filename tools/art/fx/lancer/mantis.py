@@ -25,14 +25,18 @@ ROOT = os.path.join(HERE, '..', '..', '..', '..'); OUT = os.path.join(ROOT, 'art
 PIC = os.path.join(GEN, 'switch_gemini_v2_armored.jpg')
 A.CW, A.CH = 104, 120; A.TRIM = hx('#5cf0b0'); A.BEAD = False
 U = 35.652173913043484 / 41; OX, OY = 0.087, -2.511; LV = 6
-# 16 picture px per ship texel; the picture's centre line (x 600) on the ship's, its core (600, 445) on the jet's socket
-BOX = (29, 67.375, 179, 179.375); GP.BOX = BOX
+# Dec 3 (Pat: "tiny next to the Lancer"): SCALE grows the armour about the core, 16 / SCALE picture px per ship texel;
+# the picture's centre line (x 600) on the ship's, its core (600, 445) on the jet's socket. BLADE_W widens each blade
+# across its centre line ("make the blades wider a bit").
+SCALE, BLADE_W = 1.2, 1.3
+PPT = 16.0 / SCALE                 # picture px per texel
+BOX = (104 - 600 / PPT * 2, 123 - 445 / PPT * 2, 104 + 600 / PPT * 2, 123 + (896 - 445) / PPT * 2); GP.BOX = BOX
 CX = 600
 
 # ---- the pieces, in picture px on the left half (x < 600) ----
 PIV = (548, 560); HUB = (411, 446)
 HUB_R = 70                      # the hub's octagon with its bezel
-CORE = ((600, 445), 60)         # the hole where the jet's core shows
+CORE = ((600, 445), 60 / SCALE) # the hole where the jet's core shows (the jet's core keeps its size)
 # Dec 3 (Pat: the nose cut looked off): the nose runs down round the core to its centre line, wrapping the core's
 # collar, and the body starts there
 NOSE = [(600, -6), (556, 38), (530, 100), (506, 190), (488, 300), (484, 372), (470, 420), (472, 445), (600, 445)]
@@ -41,7 +45,7 @@ BODY = [(600, 445), (472, 445), (474, 505), (516, 548), (500, 586), (466, 612), 
 # each blade: a point on its centre line, its direction (degrees, y down), its length from the hub to past the tip,
 # and the direction it folds to (pointing down, fanned a little); measured from the picture
 BLADES = [((225, 230), -133.4, -264.0), ((152, 334), -155.6, -266.5), ((127, 458), -177.7, -269.0), ((188, 603), 154.9, -271.5)]
-HALF = 42
+HALF0 = 42; HALF = HALF0 * BLADE_W   # each blade's half width: as drawn, and widened
 BLADE_TIP = [135, 124, 119, 111]   # where each blade's tip ends along its centre line
 ARM_TURN = 28.7                 # the arm swings in about its pivot so the hub ends beside the nose
 
@@ -71,7 +75,7 @@ def move_blade(P, i, f):
     h = hub_at(f); Q = (P[0] - HUB[0] + h[0], P[1] - HUB[1] + h[1]); return rot(Q, h, blade_turn(i, f))
 
 # ---- picture px (left half) to ship texels on the right side (the game mirrors it) ----
-def T(P): return ((CX - P[0]) / 16.0, (P[1] - 445) / 16.0 + 1.5)
+def T(P): return ((CX - P[0]) / PPT, (P[1] - 445) / PPT + 1.5)
 def TT(poly): return [T(p) for p in poly]
 def mid(a, b): return ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
 
@@ -151,16 +155,36 @@ def redesign(a):
         y = 316 + k * 18
         d.line([(512, y + 10), (540, y)], fill=dark, width=9); d.line([(514, y + 17), (540, y + 8)], fill=(146, 158, 172), width=4)
     # the lights: one in each hub's centre, one near each blade tip
-    d.ellipse([HUB[0] - 26, HUB[1] - 26, HUB[0] + 26, HUB[1] + 26], fill=dark)
-    d.ellipse([HUB[0] - 19, HUB[1] - 19, HUB[0] + 19, HUB[1] + 19], fill=MINT)
-    d.ellipse([HUB[0] - 8, HUB[1] - 8, HUB[0] + 8, HUB[1] + 8], fill=MINT_HI)
+    dot = lambda x, y, r, col: d.ellipse([x - r / SCALE, y - r / SCALE, x + r / SCALE, y + r / SCALE], fill=col)   # same size in game
+    dot(*HUB, 26, dark); dot(*HUB, 19, MINT); dot(*HUB, 8, MINT_HI)
     for i in range(4):
         x, y = bq(i, BLADE_TIP[i] - 38, 0)
-        d.ellipse([x - 13, y - 13, x + 13, y + 13], fill=dark); d.ellipse([x - 9, y - 9, x + 9, y + 9], fill=MINT); d.ellipse([x - 3, y - 3, x + 3, y + 3], fill=MINT_HI)
+        dot(x, y, 13, dark); dot(x, y, 9, MINT); dot(x, y, 3, MINT_HI)
     return np.array(im).astype(a.dtype)
+
+def widen(a):
+    """each blade stretched BLADE_W times across its centre line (left half, before the redesign paints its lights):
+    a pixel inside the widened strip takes the drawn blade's pixel at t / BLADE_W, where that is blade; elsewhere the
+    picture is kept"""
+    H, W = a.shape[:2]; yy, xx = np.mgrid[0:H, 0:W].astype(np.float64)
+    ok = GHS.keyed(a) & ~((a[..., 0] > a[..., 1] + 30) & (a[..., 2] > a[..., 1] + 30))
+    keep = np.ones((H, W), bool)
+    im = Image.new('L', (W, H), 0); dr = ImageDraw.Draw(im); dr.polygon(BODY, fill=1); dr.polygon(NOSE, fill=1)
+    keep &= np.array(im) == 0; keep &= np.hypot(xx - HUB[0], yy - HUB[1]) > HUB_R
+    out = a.copy(); best = np.full((H, W), 1e9)
+    for i in range(4):
+        c, u, n, s0, s1 = blade_geo(i)
+        s = (xx - c[0]) * u[0] + (yy - c[1]) * u[1]; t = (xx - c[0]) * n[0] + (yy - c[1]) * n[1]
+        m = (xx < CX) & (s > s0 - 14) & (s < s1 + 24) & (np.abs(t) < HALF) & (np.abs(t) < best) & keep
+        ts = t / BLADE_W
+        sx = np.clip(np.round(c[0] + u[0] * s + n[0] * ts).astype(int), 0, W - 1); sy = np.clip(np.round(c[1] + u[1] * s + n[1] * ts).astype(int), 0, H - 1)
+        src = m & ok[sy, sx] & keep[sy, sx]
+        out[src] = a[sy[src], sx[src]]; best[src] = np.abs(t[src])
+    return out
 
 def labels():
     a = np.array(Image.open(PIC).convert('RGB')).astype(np.int16)
+    a = widen(a)
     a = redesign(a)
     a[:, CX:] = a[:, :CX][:, ::-1]                 # one side, mirrored, so both halves match exactly
     ok = GHS.keyed(a) & ~((a[..., 0] > a[..., 1] + 30) & (a[..., 2] > a[..., 1] + 30))
@@ -202,7 +226,7 @@ def render(i, f):
     im = np.array(Image.fromarray(cv.px[y0:y1 + 1, x0:x1 + 1], 'RGBA').resize(((x1 - x0 + 1) * 2, (y1 - y0 + 1) * 2), Image.NEAREST))
     return im, (2 * x0, 2 * y0), [tuple(q) for q in A.PL[i][1]], cv.w, cv.h, (x0, x1, y0, y1)
 
-def paint(im, c, p, cw, ch, p0, tab, kx=8.0, ky=8.0):
+def paint(im, c, p, cw, ch, p0, tab, kx=PPT / 2, ky=PPT / 2):
     """the plate at a fold step: each sprite pixel carried back to the open pose by the piece's rigid turn, and given
     the average of its own piece's picture pixels there; pixels with too little of the piece are left clear"""
     S, N = tab; h, w = im.shape[:2]; a = im[..., 3] > 0

@@ -4,23 +4,47 @@
 const READ = { rim: true, shots: true, dim: true };
 const READ_DIM = [0, 0.1, 0.06, 0.24, 0.16, 0.08];
 function drawReadDim() { const k = READ.dim ? READ_DIM[stageN] || 0 : 0; if (k > 0) { ctx.fillStyle = 'rgba(4,2,8,' + k + ')'; ctx.fillRect(-20, -20, W + 40, H + 40); } }
+// a glow that leaves the composite mode as it found it
+function glow(x, y, r, c) { const op = ctx.globalCompositeOperation; glowDot(x, y, r, c); ctx.globalCompositeOperation = op; }
 function drawGullShot(s) {
   if (s.kind === 'talon') { ctx.fillStyle = '#5aa8ff'; pxLine(s.x, s.y - 5, s.x - (s.vx || 0) * 0.008, s.y + 6, 1.1); ctx.fillStyle = '#e6f4ff'; pxLine(s.x, s.y - 5, s.x, s.y + 2, 0.5); return true; }
   if (s.kind === 'spear') { ctx.fillStyle = '#2a5cd8'; pxLine(s.x, s.y - 9, s.x, s.y + 30, 2.2); ctx.fillStyle = '#7ab8ff'; pxLine(s.x, s.y - 10, s.x, s.y + 24, 1.3); ctx.fillStyle = '#f2fbff'; pxLine(s.x, s.y - 10, s.x, s.y + 18, 0.6); return true; }
-  // the Mantis's shears: small mint-edged blade shards that fade as they reach the end of their range; its scythes: a
-  // pair of crescents, white-hot at the edge, that sweep in and cross ahead of the nose
+  // the Mantis's shears (Dec 3, Pat: the shots looked plain): each shard is a thin mint blade that tumbles end over
+  // end in a soft glow, with two fading after-images behind it, and shrinks as it reaches the end of its range. Its
+  // scythes: a pair of wide crescents, white-hot at the edge and thick in the middle, with after-images, a glow and
+  // a spark at each tip, that sweep in and cross ahead of the nose.
   if (s.kind === 'shear') {
     const v = Math.hypot(s.vx, s.vy) || 1, ux = s.vx / v, uy = s.vy / v, a0 = ctx.globalAlpha;
-    ctx.globalAlpha = a0 * clamp(s.life * 7, 0.25, 1);
-    ctx.fillStyle = '#3fd99a'; pxLine(s.x - ux * 6, s.y - uy * 6, s.x + ux * 2, s.y + uy * 2, 1.2);
-    ctx.fillStyle = '#eafff6'; pxLine(s.x - ux * 2, s.y - uy * 2, s.x + ux * 3, s.y + uy * 3, 0.5);
+    const fade = clamp(s.life * 7, 0.2, 1), sz = 0.55 + 0.45 * fade, sp = t * 26 + (s.x0 || 0) * 0.9;
+    const blade = (x, y, k) => {
+      const c = Math.cos(sp), sn = Math.sin(sp), L = 5.2 * sz * k;
+      ctx.fillStyle = '#1c9d6c'; pxLine(x - c * L, y - sn * L, x + c * L, y + sn * L, 1.5 * sz * k);
+      ctx.fillStyle = '#7dffc8'; pxLine(x - c * L * 0.75, y - sn * L * 0.75, x + c * L * 0.75, y + sn * L * 0.75, 0.8 * sz * k);
+      ctx.fillStyle = '#f4fffa'; pxLine(x - c * 1.6, y - sn * 1.6, x + c * 1.6, y + sn * 1.6, 0.45);
+    };
+    for (let g = 2; g >= 1; g--) { ctx.globalAlpha = a0 * fade * 0.24 / g; blade(s.x - ux * g * 5, s.y - uy * g * 5, 0.85); }
+    ctx.globalAlpha = a0 * fade;
+    glow(s.x, s.y, 5.5 * sz, 'rgba(92,240,176,' + (0.4 * fade).toFixed(2) + ')');
+    blade(s.x, s.y, 1);
     ctx.globalAlpha = a0; return true;
   }
   if (s.kind === 'scythe') {
-    const R = 12, tilt = s.sd * 0.5, a0 = ctx.globalAlpha, pts = [];
-    ctx.globalAlpha = a0 * clamp(s.life / s.max * 2.2, 0.3, 1);
-    for (let j = -3; j <= 3; j++) { const a = -Math.PI / 2 + tilt + j * 0.3; pts.push([s.x + Math.cos(a) * R, s.y + R + Math.sin(a) * R]); }
-    for (const [col, w] of [['#2fb67c', 2.2], ['#7dffc8', 1.2], ['#f4fffa', 0.5]]) { ctx.fillStyle = col; for (let j = 0; j < 6; j++) pxLine(pts[j][0], pts[j][1], pts[j + 1][0], pts[j + 1][1], w * (1 - Math.abs(j - 2.5) * 0.12)); }
+    const R = 15, tilt = s.sd * 0.5, a0 = ctx.globalAlpha, u = clamp(s.life / s.max * 2.2, 0.3, 1);
+    const arc = (x, y) => {
+      const pts = []; for (let j = -4; j <= 4; j++) { const a = -Math.PI / 2 + tilt + j * 0.26; pts.push([x + Math.cos(a) * R, y + R + Math.sin(a) * R]); }
+      return pts;
+    };
+    const cut = (pts, k) => {
+      for (const [col, w] of [['#14805a', 3.4], ['#2fb67c', 2.4], ['#7dffc8', 1.4], ['#f4fffa', 0.6]]) {
+        ctx.fillStyle = col; for (let j = 0; j < 8; j++) pxLine(pts[j][0], pts[j][1], pts[j + 1][0], pts[j + 1][1], w * k * (1 - Math.abs(j - 3.5) * 0.11));
+      }
+    };
+    for (let g = 2; g >= 1; g--) { ctx.globalAlpha = a0 * u * 0.22 / g; cut(arc(s.x - s.vx * 0.014 * g, s.y - s.vy * 0.014 * g), 0.8); }
+    ctx.globalAlpha = a0 * u;
+    const pts = arc(s.x, s.y);
+    glow(s.x, s.y + 2, 11, 'rgba(92,240,176,' + (0.3 * u).toFixed(2) + ')');
+    cut(pts, 1);
+    for (const q of [pts[0], pts[8]]) glow(q[0], q[1], 3.2, 'rgba(216,255,238,' + (0.7 * u).toFixed(2) + ')');
     ctx.globalAlpha = a0; return true;
   }
   // the Halo's lock darts: a slim cyan dart along its heading, with a short trail
