@@ -92,10 +92,29 @@ function spDraw(X, Y, list, bx) {
       continue;
     }
     ctx.save(); ctx.translate(X + s.x * SHIP_S, Y + s.y * SHIP_S); ctx.scale(SHIP_S * (q % 2 ? -1 : 1), SHIP_S);
+    spFlames(q, Math.min(1, (d.u - SP_SPLIT) / 0.2));
     FL = d.u < SP_SPLIT + 0.06 && !d.back;   // the white flash as the plate becomes a drone
     spr('sp_dr_' + SP_NAMES[q >> 1], 0, 0, 1);
     FL = false; ctx.restore();
   }
+}
+// Dec 4, Pat: each flying drone has a little lick of blue jet flame from its tail (nozzles per drone, units from its
+// centre: x, y, half width), cooling white to deep blue like the ship's own, growing in as the drone forms
+const SP_NOZ = { nose: [[-0.25, 8.6, 0.8]], shoulder: [[-1.25, 7.1, 0.7], [1.25, 7.1, 0.7]], flank: [[0.5, 6.1, 0.8]], wing: [[0, 11.1, 0.7]], tail: [[-0.25, 6.1, 0.9]] };
+function spFlames(q, k) {
+  if (k <= 0) return;
+  const p = 1 / (PXS * SHIP_S);
+  ctx.globalCompositeOperation = 'lighter';
+  for (const [nx, ny, w] of SP_NOZ[SP_NAMES[q >> 1]]) {
+    const fl = (4.5 + Math.sin(t * 38 + q * 1.7 + nx) * 0.8 + Math.random() * 1.2) * k, rows = Math.max(1, Math.round(fl / p));
+    for (let i = 0; i < rows; i++) {
+      const u = i / rows, hw = Math.max(p / 2, Math.round(w * (1 - u) / p) * p);
+      if (u > 0.75 && (i + Math.floor(t * 30)) % 2) continue;
+      ctx.fillStyle = u < 0.22 ? '#eafcff' : u < 0.5 ? '#5ac8ff' : u < 0.78 ? '#2f6bff' : '#1b2fa8';
+      ctx.fillRect(Math.round((nx - hw) / p) * p, Math.round(ny / p) * p + i * p, Math.max(p, hw * 2), p);
+    }
+  }
+  ctx.globalCompositeOperation = 'source-over';
 }
 // drones knocked off, tumbling away red
 function spDrawFx() {
