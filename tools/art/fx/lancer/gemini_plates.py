@@ -64,6 +64,17 @@ def flesh(im):
     c = im[..., :3].astype(int)
     return (im[..., 3] > 0) & (c[..., 0] > c[..., 1] + 20) & (c[..., 0] > c[..., 2] + 5) & (c[..., 0] < 200)
 
+def trim_rim(a, ok, thr=50, n=40):
+    """Dec 4 (Pat: "a lot of black pixels framing the Gull and Halo"): the picture's own thick dark outline taken off
+    the edge of the usable pixels, a layer at a time from the outside in, so a plate stops at the steel and keeps only
+    the game's one-pixel ink rim; dark seams inside the steel are not touched"""
+    dark = a[..., :3].max(-1) < thr; ok = ok.copy()
+    for _ in range(n):
+        p = np.pad(ok, 1); edge = ok & dark & ~(p[:-2, 1:-1] & p[2:, 1:-1] & p[1:-1, :-2] & p[1:-1, 2:])
+        if not edge.any(): break
+        ok &= ~edge
+    return ok
+
 def rim(a):
     p = np.pad(a, 1); return a & ~(p[:-2, 1:-1] & p[2:, 1:-1] & p[1:-1, :-2] & p[1:-1, 2:])
 

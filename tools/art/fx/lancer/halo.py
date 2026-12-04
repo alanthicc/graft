@@ -126,7 +126,7 @@ def clean_pic():
     o[fringe] = (12, 12, 24)
     return o, ok
 def source():
-    a, ok = clean_pic(); a = a.astype(np.int64)
+    a, ok = clean_pic(); a = a.astype(np.int64); ok = GP.trim_rim(a, ok)
     S = np.zeros((a.shape[0] + 1, a.shape[1] + 1, 3), np.int64); N = np.zeros((a.shape[0] + 1, a.shape[1] + 1), np.int64)
     S[1:, 1:] = np.cumsum(np.cumsum(a * ok[..., None], 0), 1); N[1:, 1:] = np.cumsum(np.cumsum(ok, 0), 1)
     return S, N, a.shape[1] / (BOX[2] - BOX[0]), a.shape[0] / (BOX[3] - BOX[1])

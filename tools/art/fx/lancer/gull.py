@@ -56,7 +56,8 @@ def grid(q):
 # between the tail booms, and the flank plates under the wings reach down to the booms, so no jet shows through.
 # The booms grow swept rear fins. Slots per side stay 3 / 6 / 9.
 NOSE = ([(0, -49.5), (5, -45), (8.8, -36), (9, -14), (0, -9)], [(0, -54), (3, -48), (5.5, -36), (7, -20), (0, -15)])
-ROOTW = ([(4.5, -8), (21.5, -4), (22.5, 7.5), (6, 9.5)], [(4, -18), (10, -3), (12.5, 7), (5, 0)])
+ROOTW = ([(4.6, -7.8), (22.3, 1.2), (22.5, 7.5), (6, 9.5)],   # top edge on the gold trim (Dec 4), so no dark frame above it
+         [(4, -18), (10, -3), (12.5, 7), (5, 0)])
 BLADE = ([(21, -5), (31, -8.5), (34.5, 0.5), (22, 6)], [(2.3, -38), (6.5, -28), (10, -10), (4.5, -19)])
 POD = ([(7, 17), (7.5, 43), (12.5, 43), (13, 17)], [(5.5, 17), (6, 46), (8.5, 46), (9.5, 17)])
 # Dec 4 (Pat: "copy and flip upside down the panels above and paste them there. And give the center piece the same
@@ -128,7 +129,7 @@ def composite():
     return c[..., :3].astype(np.int64), c[..., 3] > 0
 
 def source():
-    a, ok = composite()
+    a, ok = composite(); ok = GP.trim_rim(a, ok)
     S = np.zeros((a.shape[0] + 1, a.shape[1] + 1, 3), np.int64); N = np.zeros((a.shape[0] + 1, a.shape[1] + 1), np.int64)
     S[1:, 1:] = np.cumsum(np.cumsum(a * ok[..., None], 0), 1); N[1:, 1:] = np.cumsum(np.cumsum(ok, 0), 1)
     return S, N, a.shape[1] / (BOX[2] - BOX[0]), a.shape[0] / (BOX[3] - BOX[1])
