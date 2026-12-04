@@ -107,13 +107,15 @@ function lpDrawAt(p, lv, wx, wy, rot, k) {
 }
 // the armour on a ship at (cx, cy): layer 'under' is rings 1 and 2 (beneath the hull), 'over' is ring 0. The new
 // Lancer draws every ring over the hull, so its V arms and thrusters read whole as in Pat's picture.
-const lpUnder = (ri) => SHIP !== 0 && ri > 0;
+// The Mantis too draws every ring over the hull: its outer blades, then the nose, arm and body, then the hubs and the
+// middle blades, so each hub sits over its blades' roots.
+const lpUnder = (ri) => SHIP !== 0 && SHIP !== MANTIS && ri > 0;
 function drawArmour(cx, cy, list, layer, k, sx) {
   if (!lpArt()) return false;
   k = k || 1; sx = sx || 1;
   const lv = lpLevel(), open = foldF < 0 ? 1 - foldF * 0.35 : 1, lock = foldLock > 0.4;
   ctx.save(); ctx.translate(cx, cy); ctx.scale(SHIP_S * k * sx * open, SHIP_S * k);
-  const order = SHIP === 0 ? (layer === 'under' ? [] : [1, 2, 0]) : layer === 'under' ? [2, 1] : [0];
+  const order = SHIP === 0 ? (layer === 'under' ? [] : [1, 2, 0]) : SHIP === MANTIS ? (layer === 'under' ? [] : [2, 0, 1]) : layer === 'under' ? [2, 1] : [0];
   for (const ri of order) for (const g of list) {
     if (g.ring !== ri || g.fly > 0) continue;
     const p = lpIndex(g.ring, g.slot);

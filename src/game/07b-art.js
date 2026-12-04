@@ -74,12 +74,15 @@ const SKIN_K = {};
 // LP_G, gull.py), OLD LANCER the fan-blade switchblade (st_, LP_L), kept for comparison.
 // Dec 3 (Pat): the old Lancer is out of Options; its art and code stay (OLD_LANCER) in case it comes back.
 // Dec 3 (Pat): the Halo (sh_, LP_H, halo.py), my own design: arcs round the jet that fold into a T, with the lock-on gun.
-const SHIPS = ['LANCER', 'GULL', 'HALO'], SHIP_PRE = ['sv', 'sg', 'sh', ''], SHIP_LP = () => [LP_V, LP_G, LP_H, LP_L];
-const OLD_LANCER = 3;
+// Dec 3 (Pat): the Mantis (sm_, LP_M, mantis.py) from Pat's Gemini picture: arms swing in, then blades fold down into
+// an M. Its gun is Shears, short range, and its close kills score more (pointBlank).
+const SHIPS = ['LANCER', 'GULL', 'HALO', 'MANTIS'], SHIP_PRE = ['sv', 'sg', 'sh', 'sm', ''], SHIP_LP = () => [LP_V, LP_G, LP_H, LP_M, LP_L];
+const OLD_LANCER = 4, MANTIS = 3;
 // Dec 3 (Pat): each ship focuses at its own speed (a share of full speed). The Gull's spear has to be lined up under
 // its target, so it keeps more speed; the Halo's darts aim themselves, so it slows the most, for threading tight gaps.
-const SHIP_FOCUS = [0.45, 0.55, 0.37], SHIP_FOCUS_WORD = ['MEDIUM', 'FAST', 'SLOW'];
-let SHIP = (() => { const v = parseInt(store('graft.ship'), 10); return v === 1 || v === 2 ? v : 0; })();
+// The Mantis has to weave in close, so it keeps the Gull's speed.
+const SHIP_FOCUS = [0.45, 0.55, 0.37, 0.55], SHIP_FOCUS_WORD = ['MEDIUM', 'FAST', 'SLOW', 'FAST'];
+let SHIP = (() => { const v = parseInt(store('graft.ship'), 10); return v >= 1 && v <= 3 ? v : 0; })();
 let SHIP_K = {};
 function setShip(v) { SHIP = v; LP = SHIP_LP()[SHIP]; SHIP_K = {}; hiShip = v === OLD_LANCER ? 0 : v; loadHi(); }
 setShip(SHIP);

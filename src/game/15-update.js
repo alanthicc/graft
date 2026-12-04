@@ -148,6 +148,34 @@ function haloGuns(p, tier) {
   if (tier >= 2 && p.vol % 2 === 0) for (const sd of [-1, 1]) lockShot(p, p.x + sd * 18, p.y + 2, sd * 1.0, 0.5 * k, tg);
   if (tier >= 3 && p.vol % 2 === 1) lockShot(p, p.x, p.y - 22, 0, 1.6 * k, tg);
 }
+// Dec 3 (Pat): the Mantis's Shears, a gun for flying in close. Open: a fan of blade shards that die out after about a
+// third of the screen and hit harder the closer they strike (x1.6 at the muzzle down to x0.4 at the end of their
+// reach, so x1 on average). Focus: the blades fold down and the gun becomes a pair of blade arcs that cross just
+// ahead of the nose: a short reach, twice the damage of the other ships' volleys, and they cut through everything
+// they can hurt. Its close kills also pay more (pointBlank).
+const SHEAR_RANGE = 210, SCYTHE_REACH = 86;
+function shearShot(x, y, a, dmg) { const v = 720; shots.push({ x, y, vx: Math.sin(a) * v, vy: -Math.cos(a) * v, dmg, kind: 'shear', x0: x, y0: y, life: SHEAR_RANGE / v }); }
+function shearFall(s) { return 1.6 - 1.2 * clamp(Math.hypot(s.x - s.x0, s.y - s.y0) / SHEAR_RANGE, 0, 1); }
+function mantisGuns(p, tier) {
+  const dm = (tier >= 1 ? 1 : 0) + (tier >= 2 && p.vol % 2 === 0 ? 1 : 0) + (tier >= 3 && p.vol % 2 === 1 ? 1.6 : 0);
+  if (!dm) return;
+  if (focusing) {
+    for (const sd of [-1, 1]) shots.push({ x: p.x + sd * 13, y: p.y - 14, vx: -sd * 150, vy: -560, dmg: dm, kind: 'scythe', sd, pierce: true, done: [], life: SCYTHE_REACH / 560, max: SCYTHE_REACH / 560 });
+    return;
+  }
+  const n = tier >= 2 ? 6 : 5, wob = p.vol % 2 ? 0.05 : -0.05;
+  for (let k = 0; k < n; k++) { const a = (k / (n - 1) - 0.5) * 1.15 + wob; shearShot(p.x + a * 12, p.y - 8, a, dm / n); }
+}
+// the scythe arcs cut along their whole width, through everything they can hurt, once each, and stop at a shield
+function scytheHits(s, blocked) {
+  for (const e of enemies) {
+    if (e.dead || e.dying || e.y < -20 || s.done.includes(e)) continue;
+    if (!(hitsBox(e, s.x, s.y, 4) || hitsBox(e, s.x - 7, s.y + 3, 4) || hitsBox(e, s.x + 7, s.y + 3, 4))) continue;
+    if (blocked(e)) { if (!passOver(e, blocked)) { s.hit = true; sfx.ping(); parts.push({ x: s.x, y: s.y, vx: rand(-60, 60), vy: 60, life: 0.15, max: 0.15, size: 2, kind: 'spark', color: '#9fffd4' }); return; } continue; }
+    s.done.push(e); damage(e, (e.armor ? 0.5 : 1) * s.dmg, 1); hitKick(e, 0, -0.9, s.x, s.y);   // a focused shot: half into armour, like the spear
+    parts.push({ x: s.x, y: s.y, vx: 0, vy: 0, life: 0.1, max: 0.1, size: 6, kind: 'muzzle', color: '#d8fff0' });
+  }
+}
 function updateLock(dt) {
   if (SHIP !== 2 || !focusing || !player.alive || (state !== 'play' && state !== 'hangar') || fireTier() < 1) { lockOn = null; lockT = 0; return; }
   if (!lockOn || lockScore(lockOn, player.x, player.y) < 0) { lockOn = lockTarget(player.x, player.y); lockT = 0; }
@@ -166,7 +194,7 @@ function steerLock(s, dt) {
 function fireArray(p) {
   const tier = fireTier(), fk = focusing ? 0.3 : 1;
   p.vol = (p.vol || 0) + 1;
-  if (SHIP === 1) gullGuns(p, tier); else if (SHIP === 2) haloGuns(p, tier); else lancerGuns(p, tier);
+  if (SHIP === 1) gullGuns(p, tier); else if (SHIP === 2) haloGuns(p, tier); else if (SHIP === MANTIS) mantisGuns(p, tier); else lancerGuns(p, tier);
   // ripe seeds fire needles in turn, two per volley at most
   const ripe = [];
   for (const ring of rings) for (const g of ring) if (g && g.fly <= 0 && g.age >= RIPE_TIME) ripe.push(g);
@@ -187,7 +215,10 @@ function nearestTarget(x, y, relN) {
 }
 function updateShots(dt) {
   updateLock(dt);
-  for (const s of shots) { if (s.kind === 'lock') steerLock(s, dt); s.y += s.vy * dt; if (s.vx) s.x += s.vx * dt; }
+  for (const s of shots) {
+    if (s.kind === 'lock') steerLock(s, dt); else if (s.kind === 'shear' || s.kind === 'scythe') { s.life -= dt; if (s.life <= 0) s.hit = true; }
+    s.y += s.vy * dt; if (s.vx) s.x += s.vx * dt;
+  }
   shots = shots.filter(s => s.y > -20 && s.y < H + 20 && s.x > -20 && s.x < W + 20 && !s.hit);
   for (const s of shards) {
     s.t += dt; s.life -= dt;
@@ -238,12 +269,12 @@ function spearHits(s, blocked) {
 function hitEnemies() {
   const shotBlocked = (e) => e.invuln || e.needRelease;
   for (const s of shots) {
-    if (s.pierce) { spearHits(s, shotBlocked); continue; }
+    if (s.pierce) { if (s.kind === 'scythe') scytheHits(s, shotBlocked); else spearHits(s, shotBlocked); continue; }
     const e = shotTarget(s.x, s.y, 2, shotBlocked);
     if (!e || passOver(e, shotBlocked)) continue;
     s.hit = true;
     if (shotBlocked(e)) { sfx.ping(); parts.push({ x: s.x, y: s.y, vx: rand(-60, 60), vy: 60, life: 0.15, max: 0.15, size: 2, kind: 'spark', color: '#9fd8ff' }); }
-    else { damage(e, (e.armor ? 0.25 : 1) * (s.dmg || 1), 1); hitKick(e, 0, -0.9, s.x, s.y); }
+    else { damage(e, (e.armor ? 0.25 : 1) * (s.dmg || 1) * (s.kind === 'shear' ? shearFall(s) : 1), 1); hitKick(e, 0, -0.9, s.x, s.y); }
   }
   for (const s of shards) {
     const blocked = (e) => e.invuln || (e.needRelease && !(s.relN >= 1));

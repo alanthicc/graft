@@ -125,6 +125,18 @@ def match_jet(out):
     o[m, :3] = np.clip(RAMP[L[m]], 0, 255).astype(np.uint8)
     return o
 
+# Dec 3 (Pat): "make sure all the ships have different trim colors". The Lancer keeps cyan, so the Halo's lights
+# (Gemini painted them cyan too) turn violet: each cyan pixel keeps its brightness and saturation, its hue moves.
+VIOLET_H = 0.75
+def violet(out):
+    import colorsys
+    o = out.copy(); r, g, b = (o[..., k].astype(int) for k in range(3))
+    m = (o[..., 3] > 0) & (g - r > 40) & (b - r > 40)
+    for y, x in zip(*np.nonzero(m)):
+        h, sat, v = colorsys.rgb_to_hsv(*(o[y, x, :3] / 255.0))
+        o[y, x, :3] = [round(c * 255) for c in colorsys.hsv_to_rgb(VIOLET_H, min(1, sat * 0.9), v)]
+    return o
+
 def main():
     src = source(); man = json.load(open(os.path.join(OUT, 'manifest.json')))
     for k in [k for k in man if k.startswith('sh_lp')]: del man[k]
@@ -135,7 +147,7 @@ def main():
             _, _, p0, _, _, _ = render(i, 0)
             im, c, p, cw, ch, (x0, x1, y0, y1) = render(i, f)
             im[..., 3] = np.where(GP.flesh(im), 255, im[..., 3]); im[GP.flesh(im), :3] = (90, 100, 116)   # no flesh roots: the Halo's plates lock on clean
-            out = GP.blade_paint(im, c, p, cw, ch, p0, src)
+            out = violet(GP.blade_paint(im, c, p, cw, ch, p0, src))
             name = 'sh_lp%d_%d' % (lv, i); Image.fromarray(out, 'RGBA').save(os.path.join(OUT, name + '.png'))
             cxT = (x0 + x1 + 1) / 2 - cw / 2; cyT = (y0 + y1 + 1) / 2 - ch / 2
             man[name] = {'w': out.shape[1] / 2.3, 'h': out.shape[0] / 2.3, 'px': round(-(OX + cxT * U), 3), 'py': round(-(OY + cyT * U), 3)}

@@ -43,7 +43,7 @@ const MODE_ORDER = ['casual', 'arcade', 'hard'];
 let MODE = MODES[store('graft.mode')] || MODES.arcade;
 // Dec 3 (Pat): each ship keeps its own best and top ten; the Lancer keeps the old keys, the Gull adds '.gull', the Halo '.halo'
 let hiShip = 0;
-const shipTag = sh => sh === 1 ? '.gull' : sh === 2 ? '.halo' : '';
+const shipTag = sh => sh === 1 ? '.gull' : sh === 2 ? '.halo' : sh === 3 ? '.mantis' : '';
 const hiKey = () => (MODE.key === 'arcade' ? 'graft.hi' : 'graft.hi.' + MODE.key) + shipTag(hiShip);
 const loadHi = () => { hiscore = parseInt(store(hiKey()) || '0', 10) || 0; };
 // settings from the options screen: volumes 0-10 and screen shake 0 off, 1 half, 2 full

@@ -7,6 +7,22 @@ function drawReadDim() { const k = READ.dim ? READ_DIM[stageN] || 0 : 0; if (k >
 function drawGullShot(s) {
   if (s.kind === 'talon') { ctx.fillStyle = '#5aa8ff'; pxLine(s.x, s.y - 5, s.x - (s.vx || 0) * 0.008, s.y + 6, 1.1); ctx.fillStyle = '#e6f4ff'; pxLine(s.x, s.y - 5, s.x, s.y + 2, 0.5); return true; }
   if (s.kind === 'spear') { ctx.fillStyle = '#2a5cd8'; pxLine(s.x, s.y - 9, s.x, s.y + 30, 2.2); ctx.fillStyle = '#7ab8ff'; pxLine(s.x, s.y - 10, s.x, s.y + 24, 1.3); ctx.fillStyle = '#f2fbff'; pxLine(s.x, s.y - 10, s.x, s.y + 18, 0.6); return true; }
+  // the Mantis's shears: small mint-edged blade shards that fade as they reach the end of their range; its scythes: a
+  // pair of crescents, white-hot at the edge, that sweep in and cross ahead of the nose
+  if (s.kind === 'shear') {
+    const v = Math.hypot(s.vx, s.vy) || 1, ux = s.vx / v, uy = s.vy / v, a0 = ctx.globalAlpha;
+    ctx.globalAlpha = a0 * clamp(s.life * 7, 0.25, 1);
+    ctx.fillStyle = '#3fd99a'; pxLine(s.x - ux * 6, s.y - uy * 6, s.x + ux * 2, s.y + uy * 2, 1.2);
+    ctx.fillStyle = '#eafff6'; pxLine(s.x - ux * 2, s.y - uy * 2, s.x + ux * 3, s.y + uy * 3, 0.5);
+    ctx.globalAlpha = a0; return true;
+  }
+  if (s.kind === 'scythe') {
+    const R = 12, tilt = s.sd * 0.5, a0 = ctx.globalAlpha, pts = [];
+    ctx.globalAlpha = a0 * clamp(s.life / s.max * 2.2, 0.3, 1);
+    for (let j = -3; j <= 3; j++) { const a = -Math.PI / 2 + tilt + j * 0.3; pts.push([s.x + Math.cos(a) * R, s.y + R + Math.sin(a) * R]); }
+    for (const [col, w] of [['#2fb67c', 2.2], ['#7dffc8', 1.2], ['#f4fffa', 0.5]]) { ctx.fillStyle = col; for (let j = 0; j < 6; j++) pxLine(pts[j][0], pts[j][1], pts[j + 1][0], pts[j + 1][1], w * (1 - Math.abs(j - 2.5) * 0.12)); }
+    ctx.globalAlpha = a0; return true;
+  }
   // the Halo's lock darts: a slim cyan dart along its heading, with a short trail
   if (s.kind === 'lock') {
     const v = Math.hypot(s.vx, s.vy) || 1, ux = s.vx / v, uy = s.vy / v;
@@ -45,9 +61,9 @@ function drawShots() {
   }
   for (const s of shots) drawGullShot(s);
   ctx.fillStyle = 'rgba(90,255,190,0.45)';
-  for (const s of shots) { if (s.kind === 'talon' || s.kind === 'spear' || s.kind === 'lock') continue; ctx.beginPath(); ctx.ellipse(s.x, s.y, 2.2, 7, 0, 0, TAU); ctx.fill(); }
+  for (const s of shots) { if (s.kind === 'talon' || s.kind === 'spear' || s.kind === 'lock' || s.kind === 'shear' || s.kind === 'scythe') continue; ctx.beginPath(); ctx.ellipse(s.x, s.y, 2.2, 7, 0, 0, TAU); ctx.fill(); }
   ctx.fillStyle = '#eafff4';
-  for (const s of shots) { if (s.kind === 'talon' || s.kind === 'spear' || s.kind === 'lock') continue; ctx.beginPath(); ctx.moveTo(s.x, s.y - 7); ctx.lineTo(s.x + 0.9, s.y + 3); ctx.lineTo(s.x - 0.9, s.y + 3); ctx.fill(); }
+  for (const s of shots) { if (s.kind === 'talon' || s.kind === 'spear' || s.kind === 'lock' || s.kind === 'shear' || s.kind === 'scythe') continue; ctx.beginPath(); ctx.moveTo(s.x, s.y - 7); ctx.lineTo(s.x + 0.9, s.y + 3); ctx.lineTo(s.x - 0.9, s.y + 3); ctx.fill(); }
   for (const s of shards) {
     const a = Math.atan2(s.vy, s.vx);
     ctx.save(); ctx.translate(s.x, s.y); ctx.rotate(a);

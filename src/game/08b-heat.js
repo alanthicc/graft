@@ -21,14 +21,15 @@ function heatTick(dt) { if (state === 'play' && player.alive && !launch && !boss
 function heatReset() { heat = 0; heatStep = 0; }
 
 // a kill close to the ship scores more and shakes loose a few seeds to graft
-const PB_NEAR = 48, PB_FAR = 80;
+// Dec 3 (Pat): the Mantis lives up close, so its close range reaches as far as its focused arcs and pays 1.5x more
+const PB_NEAR = 48, PB_FAR = 80, PB_MANTIS = 1.5;
 function pointBlank(e) {
   const p = player;
   if (!p.alive || e.boss || e.part || state !== 'play') return 1;
-  const d = Math.hypot(e.x - p.x, e.y - p.y);
-  if (d >= PB_FAR) return 1;
-  const near = d < PB_NEAR, k = near ? 2 : 1.5;
-  popup(e.x, e.y - 22, near ? 'POINT BLANK x2' : 'CLOSE x1.5', near ? '#ffe48a' : '#ffd79a');
+  const d = Math.hypot(e.x - p.x, e.y - p.y), mt = SHIP === MANTIS, far = mt ? 100 : PB_FAR;
+  if (d >= far) return 1;
+  const near = d < PB_NEAR, k = (near ? 2 : 1.5) * (mt ? PB_MANTIS : 1);
+  popup(e.x, e.y - 22, (near ? 'POINT BLANK x' : 'CLOSE x') + (Math.round(k * 100) / 100), near ? '#ffe48a' : '#ffd79a');
   spark(e.x, e.y, near ? 10 : 6, '#ffe48a', 160);
   const away = Math.atan2(e.y - p.y, e.x - p.x), n = near ? 3 : 2;
   for (let i = 0; i < n; i++) {
