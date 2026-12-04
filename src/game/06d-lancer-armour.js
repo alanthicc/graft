@@ -67,13 +67,15 @@ function updateFold(dt) {
   foldLock = Math.max(0, foldLock - dt * 7);
   // Dec 4: the Gull's designed Focus form comes in near the end of the fold and stays until it opens well back (the
   // spring's bounce can't flicker it); each swap starts the white glint
-  const gf = SHIP === 1 && lpArt() && artOk('sg_focus') && sealedAll() && foldF > (gFormWas ? 0.75 : 0.9);
+  const gf = SHIP === 1 && lpArt() && (artOk('sg_focus') || !GULL_FORM) && sealedAll() && foldF > (gFormWas ? 0.75 : 0.9);
   // the glint covers the swap as the fold closes or opens; a plate torn off gets no glint, so its break shows clearly
   if (gf !== gFormWas) { gFormWas = gf; gFormT = gf || !sealedAll() ? (gf ? 0.22 : 0) : 0.22; }
   // Dec 4 (Pat: a thorn at full graft "changes shape without a transition. Jarring", but keep the plates getting hit
   // off): the form dissolves back into the folded plates over a quarter second (and in the same way), so the struck
   // plate tears off the plates as usual
-  gFormK = gf ? Math.min(1, gFormK + dt / 0.18) : Math.max(0, gFormK - dt / 0.28);
+  // Dec 4 2 PM (Pat: "im just not feeling it ... the white glint is a nice affect though"): the designed form is off
+  // (GULL_FORM); the glint stays, flashing the folded plates as a fully armoured Gull locks into Focus and opens again
+  gFormK = !GULL_FORM ? 0 : gf ? Math.min(1, gFormK + dt / 0.18) : Math.max(0, gFormK - dt / 0.28);
   gFormT = Math.max(0, gFormT - dt);
   // a socket stays raw until a plate seats in it again; its age makes the torn veins grow out
   for (const k in lpSocks) { const g = rings[k / 100 | 0][k % 100]; if (g && g.fly <= 0) delete lpSocks[k]; else lpSocks[k] += dt; }

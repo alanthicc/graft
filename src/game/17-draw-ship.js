@@ -250,6 +250,7 @@ function withPose(fn, flat) {
   const c = Math.cos(r); ctx.scale(Math.sign(c || 1) * Math.max(0.12, Math.abs(c)), 1 + 0.06 * (1 - Math.abs(c)));
   ctx.translate(-p.x, -p.y); fn(); ctx.restore();
 }
+const GULL_FORM = false;   // the designed Gull Focus form (sg_focus); kept in the art, switched off Dec 4
 const GF_DY = 18;   // how much further down the designed Gull's engines sit than the jet's
 let gFormWas = false, gFormT = 0, gFormK = 0;
 function gullFormOn() { return gFormK > 0 && SHIP === 1 && artOk('sg_focus'); }
