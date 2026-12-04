@@ -21,7 +21,8 @@ function rollPick(a) {
   return { i, mir: a < 0, th, c: Math.cos(th), sn: Math.sin(th) };
 }
 // v35: the jet is clean in Stage 1 and the graft takes more of it each stage (tools/art/fx/possessed.py jet_stages)
-function shipKey() { if (SKIN && skinKey('st_ship') !== 'st_ship') return 'st_ship'; const n = (state === 'title' || state === 'attract') ? 1 : clamp(stageN | 0, 1, 5); return n > 1 && artOk('st_ship_s' + n) ? 'st_ship_s' + n : 'st_ship'; }
+// Dec 4: the Spire has its own jet (Pat's Gemini picture), sleeker than the shared one
+function shipKey() { if (SHIP === SPIRE && artOk('sp_ship')) return 'sp_ship'; if (SKIN && skinKey('st_ship') !== 'st_ship') return 'st_ship'; const n = (state === 'title' || state === 'attract') ? 1 : clamp(stageN | 0, 1, 5); return n > 1 && artOk('st_ship_s' + n) ? 'st_ship_s' + n : 'st_ship'; }
 function bankKey(L) { return skinKey(shipKey()) + '_b' + (L < 0 ? 'm' : 'p') + Math.abs(L); }
 function bankFrame(im, L) {
   const w = im.naturalWidth || im.width, h = im.naturalHeight || im.height, th = L * BANK_DEG * Math.PI / 180, c = Math.cos(th), sk = 0.12 * Math.sin(th);
@@ -66,7 +67,8 @@ function drawShip(x, y, s) {
   const steel = artOk('st_ship'), art = !steel && artOk('ship_hull');
   // plasma engines
   const RP = steel && SHIP_ROLL && rollArt() ? rollPick(SHIP_ROLL) : null;
-  const EX = (steel ? 2.4 : art ? 5.4 : 4) * (RP ? Math.max(0.15, Math.abs(RP.c)) * (RP.mir ? -1 : 1) : 1), EY = steel ? 18 : art ? 15 : 13, EW = steel ? 1.5 : art ? 2.2 : 1.8;
+  const SPJ = steel && SHIP === SPIRE && artOk('sp_ship');   // the Spire's jet: its two bells sit wide and low
+  const EX = (SPJ ? 5.5 : steel ? 2.4 : art ? 5.4 : 4) * (RP ? Math.max(0.15, Math.abs(RP.c)) * (RP.mir ? -1 : 1) : 1), EY = SPJ ? 29.75 : steel ? 18 : art ? 15 : 13, EW = SPJ ? 1.8 : steel ? 1.5 : art ? 2.2 : 1.8;
   ctx.globalCompositeOperation = 'lighter';
   const noJets = steel && s === undefined && lpArt() && (lpBellOn() || lpPodOn(0) || lpPodOn(1));   // the bell's or the pods' flames take over
   for (const ex of [-EX, EX]) {
@@ -110,10 +112,10 @@ function drawShip(x, y, s) {
     spr(L ? bankKey(L) : shipKey(), 0, 0, 1);
     // the glow and the heart roll with the hull
     if (L) { ctx.save(); ctx.scale(bc, 1); }
-    sprGlow('st_ship_glow', 0, 0, 1, 0, (0.45 + hot * 0.6 + beat * 0.3 + fullGlow * 0.8) * (L ? 0.85 : 1));
+    if (!SPJ) sprGlow('st_ship_glow', 0, 0, 1, 0, (0.45 + hot * 0.6 + beat * 0.3 + fullGlow * 0.8) * (L ? 0.85 : 1));
     spr('st_heart', 0, 0, 1 + beat * 0.2 + fullGlow * 0.06);
     sprGlow('st_heart_glow', 0, 0, 1 + beat * 0.2, 0, 0.35 + hot * 0.4 + beat * 0.55 + fullGlow * 0.6);
-    for (const sd of [-1, 1]) { const blink = Math.floor(t * 2.5 + (sd > 0 ? 0.5 : 0)) % 2 === 0; if (blink) glowDot(sd * 13.9, 7.8, 2.6, 'rgba(140,250,255,0.9)'); }
+    if (!SPJ) for (const sd of [-1, 1]) { const blink = Math.floor(t * 2.5 + (sd > 0 ? 0.5 : 0)) % 2 === 0; if (blink) glowDot(sd * 13.9, 7.8, 2.6, 'rgba(140,250,255,0.9)'); }
     if (L) ctx.restore();
     ctx.restore(); return;
   }
@@ -261,7 +263,7 @@ function sealedAll() { for (let ri = 0; ri < RING_N.length; ri++) for (let si = 
 function sealedRing0() { for (let si = 0; si < RING_N[0]; si++) { const g = rings[0][si]; if (!g || g.fly > 0) return false; } return true; }
 function drawPlayer() {
   const p = player;
-  drawArmourFx();
+  drawArmourFx(); spDrawFx();
   if (!p.alive || shipHidden()) return;
   if (p.inv > 0 && Math.floor(t * 18) % 2 === 0) ctx.globalAlpha = 0.4;
   SHIP_BANK = p.roll || p.spin ? 0 : Math.round(clamp(p.bank || 0, -1, 1) * 2);
@@ -286,6 +288,12 @@ function drawPlayer() {
   const gseal = SHIP === 1 && lpArt() && sealedAll();
   // the designed form's tail sits lower than the jet's engines, so its flames come out GF_DY further down
   const gk = gform ? gFormK * gFormK * (3 - 2 * gFormK) : 0, fy = GF_DY * gk;
+  // Dec 4: a sealed Spire with its drones home shows only its core and its two engine bells of the jet
+  const spseal = spSealed();
+  if (spseal) {
+    ctx.save(); ctx.beginPath(); ctx.moveTo(X + 6.6 * SHIP_S, Y); ctx.arc(X, Y, 6.6 * SHIP_S, 0, TAU);
+    ctx.rect(X - 9 * SHIP_S * bx, Y + 26 * SHIP_S, 18 * SHIP_S * bx, 30 * SHIP_S); ctx.clip();
+  }
   if (seal || gseal) {
     ctx.save(); ctx.beginPath();
     if (!gform) { ctx.moveTo(X + 4.4 * SHIP_S, Y); ctx.arc(X, Y, 4.4 * SHIP_S, 0, TAU); }
@@ -293,7 +301,7 @@ function drawPlayer() {
     ctx.clip();
   }
   ctx.globalAlpha = al; withPose(() => drawShip(X, Y + fy * SHIP_S), RA);
-  if (seal || gseal) ctx.restore();
+  if (seal || gseal || spseal) ctx.restore();
   SHIP_BANK = 0; SHIP_ROLL = 0;
   // the folded plates stay under the form while it fades in or out, so the swap reads as a dissolve
   if (gFormK < 1) {
@@ -301,6 +309,7 @@ function drawPlayer() {
     if (gform && gseal) { ctx.save(); ctx.beginPath(); ctx.moveTo(X + 4.4 * SHIP_S, Y); ctx.arc(X, Y, 4.4 * SHIP_S, 0, TAU); ctx.clip(); ctx.globalAlpha = al; withPose(() => drawShip(X, Y), RA); ctx.restore(); }
     ctx.globalAlpha = al; withPose(() => drawArmour(X, Y, shell, 'over', 1, bx));
   }
+  if (SHIP === SPIRE) { ctx.globalAlpha = al; withPose(() => spDraw(X, Y, shell, bx)); }
   if (gform) {
     ctx.globalAlpha = al * gk; withPose(() => drawGullForm(X, Y, bx)); ctx.globalAlpha = al;
     // the jet's beating heart shows through the form's core opening
@@ -350,11 +359,11 @@ function drawCorkBlast(X, Y, k, ign) {
 function drawOutline(X, Y, shell, bx, RA, al) {
   const m = ctx.getTransform(), br = 0.5 + 0.5 * Math.sin(t * 6), f = Math.min(1, ogReadyT + buzzFlare * 0.7);
   // Dec 4 (Pat): each ship glows in its own trim (cyan Lancer, gold Gull, violet Halo, mint Mantis)
-  SIL = { col: ['#5fdcff', '#ffc04a', '#b88cff', '#6dffc0'][SHIP] || '#ffc04a', base: Math.hypot(m.a, m.b) || 1, rings: [[1.7 + f, (0.16 + 0.12 * br + 0.4 * f), 'lighter'], [1.05, 0.32 + 0.2 * br + 0.4 * f, 'lighter'], [0.5, 0.7 + 0.3 * br, 'source-over']] };
+  SIL = { col: ['#5fdcff', '#ffc04a', '#b88cff', '#6dffc0', '#e8f0ff'][SHIP] || '#ffc04a', base: Math.hypot(m.a, m.b) || 1, rings: [[1.7 + f, (0.16 + 0.12 * br + 0.4 * f), 'lighter'], [1.05, 0.32 + 0.2 * br + 0.4 * f, 'lighter'], [0.5, 0.7 + 0.3 * br, 'source-over']] };
   try {
     ctx.globalAlpha = al;
     if (gullFormOn() && gFormK > 0.5) withPose(() => drawGullForm(X, Y, bx));
-    else { withPose(() => drawArmourSil(X, Y, shell, bx)); if (!(SHIP === 1 && sealedAll())) withPose(() => drawShipSil(X, Y), RA); }   // a sealed Gull shows no jet, so no jet outline
+    else { withPose(() => drawArmourSil(X, Y, shell, bx)); if (!((SHIP === 1 || SHIP === SPIRE) && sealedAll())) withPose(() => drawShipSil(X, Y), RA); }   // a sealed Gull shows no jet, so no jet outline
   } finally { SIL = null; ctx.globalAlpha = al; ctx.globalCompositeOperation = 'source-over'; }
 }
 function drawShipSil(x, y) {
@@ -368,7 +377,7 @@ function drawArmourSil(cx, cy, list, sx) {
   if (!lpArt()) return;
   const lv = lpLevel(), open = foldF < 0 ? 1 - foldF * 0.35 : 1;
   ctx.save(); ctx.translate(cx, cy); ctx.scale(SHIP_S * (sx || 1) * open, SHIP_S);
-  for (const g of list) if (!(g.fly > 0)) spr('st_lp' + lv + '_' + lpIndex(g.ring, g.slot), 0, 0, 1);
+  for (const g of list) if (!(g.fly > 0) && !spGone(g.ring, g.slot)) spr('st_lp' + lv + '_' + lpIndex(g.ring, g.slot), 0, 0, 1);
   ctx.restore();
 }
 function drawCore() { if (shipHidden()) return; withPose(drawCoreRaw); }

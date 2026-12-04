@@ -76,13 +76,16 @@ const SKIN_K = {};
 // Dec 3 (Pat): the Halo (sh_, LP_H, halo.py), my own design: arcs round the jet that fold into a T, with the lock-on gun.
 // Dec 3 (Pat): the Mantis (sm_, LP_M, mantis.py) from Pat's Gemini picture; Dec 4: its wings slide down and in and
 // its blades sweep back like feathers. Its gun is Shears, short range, and its close kills score more (pointBlank).
-const SHIPS = ['LANCER', 'GULL', 'HALO', 'MANTIS'], SHIP_PRE = ['sv', 'sg', 'sh', 'sm', ''], SHIP_LP = () => [LP_V, LP_G, LP_H, LP_M, LP_L];
-const OLD_LANCER = 4, MANTIS = 3;
+// Dec 4 (Pat): the Spire (sp_, LP_S, tools/art/spire/gemini/spire.py), the first ship from the new process: Pat's
+// Gemini shell, jet and drones. A closed shell; in Focus each finished plate flies off as a gun drone (06c7-spire.js).
+const SHIPS = ['LANCER', 'GULL', 'HALO', 'MANTIS', 'SPIRE'], SHIP_PRE = ['sv', 'sg', 'sh', 'sm', 'sp', ''], SHIP_LP = () => [LP_V, LP_G, LP_H, LP_M, LP_S, LP_L];
+const OLD_LANCER = 5, MANTIS = 3, SPIRE = 4;
 // Dec 3 (Pat): each ship focuses at its own speed (a share of full speed). The Gull's spear has to be lined up under
 // its target, so it keeps more speed; the Halo's darts aim themselves, so it slows the most, for threading tight gaps.
 // The Mantis has to weave in close, so it keeps the Gull's speed.
-const SHIP_FOCUS = [0.45, 0.55, 0.37, 0.55], SHIP_FOCUS_WORD = ['MEDIUM', 'FAST', 'SLOW', 'FAST'];
-let SHIP = (() => { const v = parseInt(store('graft.ship'), 10); return v >= 1 && v <= 3 ? v : 0; })();
+// The Spire's drones fire straight ahead of it, so it keeps the Lancer's middle speed.
+const SHIP_FOCUS = [0.45, 0.55, 0.37, 0.55, 0.45], SHIP_FOCUS_WORD = ['MEDIUM', 'FAST', 'SLOW', 'FAST', 'MEDIUM'];
+let SHIP = (() => { const v = parseInt(store('graft.ship'), 10); return v >= 1 && v <= 4 ? v : 0; })();
 let SHIP_K = {};
 function setShip(v) { SHIP = v; LP = SHIP_LP()[SHIP]; SHIP_K = {}; hiShip = v === OLD_LANCER ? 0 : v; loadHi(); }
 setShip(SHIP);

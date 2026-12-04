@@ -82,6 +82,7 @@ function updateFold(dt) {
   for (let i = lpFx.length - 1; i >= 0; i--) { const e = lpFx[i]; e.t += dt;
     if (e.kind === 'shard' && !e.snap && e.t >= e.hang) { [e.x, e.y] = lpShardAt(e); e.snap = 1; { const r0 = [player.x + e.rx * SHIP_S, player.y + e.ry * SHIP_S]; spark(r0[0], r0[1], 3, '#ffd59a', 80); } e.vx = e.dx * 230; e.vy = e.dy * 230 - 30; e.g = 220; e.vr = (e.p % 2 ? -1 : 1) * 16; if (actx && !muted && gate('snap', 60)) tone(2600, 0.02, 'square', 0.02); }
     e.x += e.vx * dt; e.y += e.vy * dt; e.vy += e.g * dt; e.rot += e.vr * dt; if (e.t >= e.life) lpFx.splice(i, 1); }
+  spireUpdate(dt);
   for (let i = lpFlakes.length - 1; i >= 0; i--) { const f = lpFlakes[i]; f.t += dt; f.x += f.vx * dt; f.y += f.vy * dt; f.vy += 160 * dt; f.vx *= 0.97; if (f.t >= f.life) lpFlakes.splice(i, 1); }
 }
 // a red thorn hit this plate: it flares hot, splits, and the shards fly off; a raw socket stays where it grew
@@ -109,7 +110,8 @@ function lpShardAt(e) {
 }
 // release: each plate is thrown off the hull, spinning away as it goes
 function lpThrow(g) {
-  const p = lpIndex(g.ring, g.slot), r = lpRow(p), [x, y] = lpWorld(p, player.x, player.y, 1);
+  const p = lpIndex(g.ring, g.slot), r = lpRow(p); let [x, y] = lpWorld(p, player.x, player.y, 1);
+  if (spGone(g.ring, g.slot)) { const q = SP_PLATE[p], s0 = spPose(q); if (s0.drone) { const [dx, dy] = spDroneAt(q); x += dx - (player.x + SP_PC[q][0] * SHIP_S); y += dy - (player.y + SP_PC[q][1] * SHIP_S); } }
   const ax = r[0], ay = r[1] + 2, L = Math.hypot(ax, ay) || 1, s = 150 + Math.random() * 80;
   lpFx.push({ kind: 'throw', p, lv: lpLevel(), x, y, cx: r[0], cy: r[1], vx: ax / L * s, vy: ay / L * s - 40, g: 60, rot: 0, vr: (Math.random() - 0.5) * 14, t: 0, life: 0.5, ripe: g.age >= RIPE_TIME });
 }
@@ -131,9 +133,9 @@ function drawArmour(cx, cy, list, layer, k, sx) {
   k = k || 1; sx = sx || 1;
   const lv = lpLevel(), open = foldF < 0 ? 1 - foldF * 0.35 : 1, lock = foldLock > 0.4;
   ctx.save(); ctx.translate(cx, cy); ctx.scale(SHIP_S * k * sx * open, SHIP_S * k);
-  const order = SHIP === 0 ? (layer === 'under' ? [] : [1, 2, 0]) : SHIP === MANTIS ? (layer === 'under' ? [] : [2, 0, 1]) : SHIP === 1 ? (layer === 'under' ? [] : [2, 1, 0]) : layer === 'under' ? [2, 1] : [0];
+  const order = SHIP === 0 ? (layer === 'under' ? [] : [1, 2, 0]) : SHIP === MANTIS ? (layer === 'under' ? [] : [2, 0, 1]) : SHIP === 1 ? (layer === 'under' ? [] : [2, 1, 0]) : SHIP === SPIRE ? (layer === 'under' ? [] : [0, 1, 2]) : layer === 'under' ? [2, 1] : [0];
   for (const ri of order) for (const g of list) {
-    if (g.ring !== ri || g.fly > 0) continue;
+    if (g.ring !== ri || g.fly > 0 || spGone(g.ring, g.slot)) continue;   // the Spire's drones are drawn on their own (06c7)
     const p = lpIndex(g.ring, g.slot);
     FL = (g.pop || 0) > 0.35 || lock || gfLock > 0.75;
     spr('st_lp' + lv + '_' + p, 0, 0, 1);

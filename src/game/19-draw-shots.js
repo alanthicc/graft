@@ -38,6 +38,17 @@ function drawShipShot(s) {
     if (shotFx()) glow(s.x, s.y - 6, 7, gull ? 'rgba(74,140,255,0.4)' : 'rgba(63,210,255,0.4)');
     return true;
   }
+  // Dec 4: the Spire's pearl darts: a slim white-hot needle in a soft pearl sheath with a bead at the head; the
+  // heavy centre dart is longer, with a wider sheath
+  if (s.kind === 'pearl') {
+    const L = s.big ? 1.6 : 1;
+    ctx.fillStyle = '#5d6b8c'; pxLine(s.x, s.y - 4 * L, s.x, s.y + 15 * L, s.big ? 2.2 : 1.3);
+    ctx.fillStyle = '#c9d6f2'; pxLine(s.x, s.y - 6 * L, s.x, s.y + 9 * L, s.big ? 1.3 : 0.9);
+    ctx.fillStyle = '#ffffff'; pxLine(s.x, s.y - 7 * L, s.x, s.y + 4 * L, 0.5);
+    ctx.fillStyle = '#f4f8ff'; pxLine(s.x - 0.9 * L, s.y - 6 * L, s.x + 0.9 * L, s.y - 6 * L, 0.7);
+    if (shotFx()) glow(s.x, s.y - 4 * L, 4 * L, 'rgba(232,240,255,0.38)');
+    return true;
+  }
   // the Gull's talons: heavy blue bolts with a gold tip and a short streak
   if (s.kind === 'talon') {
     const lean = (s.vx || 0);
@@ -145,9 +156,9 @@ function drawShots() {
   }
   for (const s of shots) drawShipShot(s);
   ctx.fillStyle = 'rgba(90,255,190,0.45)';
-  for (const s of shots) { if (s.kind === 'talon' || s.kind === 'spear' || s.kind === 'lock' || s.kind === 'shear' || s.kind === 'scythe' || s.kind === 'wing' || s.kind === 'lance') continue; ctx.beginPath(); ctx.ellipse(s.x, s.y, 2.2, 7, 0, 0, TAU); ctx.fill(); }
+  for (const s of shots) { if (s.kind === 'talon' || s.kind === 'spear' || s.kind === 'lock' || s.kind === 'shear' || s.kind === 'scythe' || s.kind === 'wing' || s.kind === 'lance' || s.kind === 'pearl') continue; ctx.beginPath(); ctx.ellipse(s.x, s.y, 2.2, 7, 0, 0, TAU); ctx.fill(); }
   ctx.fillStyle = '#eafff4';
-  for (const s of shots) { if (s.kind === 'talon' || s.kind === 'spear' || s.kind === 'lock' || s.kind === 'shear' || s.kind === 'scythe' || s.kind === 'wing' || s.kind === 'lance') continue; ctx.beginPath(); ctx.moveTo(s.x, s.y - 7); ctx.lineTo(s.x + 0.9, s.y + 3); ctx.lineTo(s.x - 0.9, s.y + 3); ctx.fill(); }
+  for (const s of shots) { if (s.kind === 'talon' || s.kind === 'spear' || s.kind === 'lock' || s.kind === 'shear' || s.kind === 'scythe' || s.kind === 'wing' || s.kind === 'lance' || s.kind === 'pearl') continue; ctx.beginPath(); ctx.moveTo(s.x, s.y - 7); ctx.lineTo(s.x + 0.9, s.y + 3); ctx.lineTo(s.x - 0.9, s.y + 3); ctx.fill(); }
   for (const s of shards) {
     const a = Math.atan2(s.vy, s.vx);
     ctx.save(); ctx.translate(s.x, s.y); ctx.rotate(a);

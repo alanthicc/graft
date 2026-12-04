@@ -207,7 +207,7 @@ function steerLock(s, dt) {
 function fireArray(p) {
   const tier = fireTier(), fk = focusing ? 0.3 : 1;
   p.vol = (p.vol || 0) + 1;
-  if (SHIP === 1) gullGuns(p, tier); else if (SHIP === 2) haloGuns(p, tier); else if (SHIP === MANTIS) mantisGuns(p, tier); else lancerGuns(p, tier);
+  if (SHIP === 1) gullGuns(p, tier); else if (SHIP === 2) haloGuns(p, tier); else if (SHIP === MANTIS) mantisGuns(p, tier); else if (SHIP === SPIRE) spireGuns(p, tier); else lancerGuns(p, tier);
   // ripe seeds fire needles in turn, two per volley at most
   const ripe = [];
   for (const ring of rings) for (const g of ring) if (g && g.fly <= 0 && g.age >= RIPE_TIME) ripe.push(g);
@@ -325,7 +325,7 @@ function updateEnemyBullets(dt) {
   const p = player, live = p.alive && state === 'play', canDie = live && p.inv <= 0 && p.enter <= 0;
   // precompute graft positions for thorn collisions
   const gp = [];
-  if (live) for (let ri = 0; ri < 3; ri++) for (let si = 0; si < RING_N[ri]; si++) { const g = rings[ri][si]; if (g && g.fly <= 0) { const [x, y] = slotPos(ri, si); gp.push(x, y, ri, si, Math.max(3.5, lpRow(lpIndex(ri, si))[6] * SHIP_S * 0.9)); } }
+  if (live) for (let ri = 0; ri < 3; ri++) for (let si = 0; si < RING_N[ri]; si++) { const g = rings[ri][si]; if (g && g.fly <= 0 && !spGone(ri, si)) { const [x, y] = slotPos(ri, si); gp.push(x, y, ri, si, Math.max(3.5, lpRow(lpIndex(ri, si))[6] * SHIP_S * 0.9)); } }
   let nearD = 99;
   for (const b of eBullets) {
     if (b.mv) bulletMove(b, dt);
@@ -336,6 +336,8 @@ function updateEnemyBullets(dt) {
     const hitR = b.r * 0.55 + 1.6;
     if (canDie && d2 < hitR * hitR) { b.life = 0; playerHit(); return; }
     // Dec 4 (Pat): Stage 3's white-hot scorch shots can't pass through armour: a plate they touch catches fire
+    // Dec 4: a red thorn that hits one of the Spire's drones knocks it off (06c7-spire.js)
+    if (b.thorn && live && spHit(b)) { b.life = 0; continue; }
     if ((b.thorn || b.scorch) && gp.length) {
       let broke = false;
       for (let i = 0; i < gp.length; i += 5) {

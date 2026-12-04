@@ -79,7 +79,7 @@ function mutMirror(ri, si, b) {
 function drawMut(list, layer, lv) {
   for (const g0 of list) {
     // the draw list may hold copies; the live graft carries the mutation's timers
-    const g = (rings[g0.ring] && rings[g0.ring][g0.slot]) || g0, m = mutOf(g0) && mutOf(g); if ((layer === 'under') !== lpUnder(g.ring) || g.fly > 0) continue;
+    const g = (rings[g0.ring] && rings[g0.ring][g0.slot]) || g0, m = mutOf(g0) && mutOf(g); if ((layer === 'under') !== lpUnder(g.ring) || g.fly > 0 || spGone(g.ring, g.slot)) continue;
     const p = lpIndex(g.ring, g.slot), r = LP[lv][p], cx = r[0], cy = r[1], rad = r[6];
     if (!m) {
       // v35: a held plate calcifies, steel hardening into bone over its MUT_TIME, so a mutation is seen coming

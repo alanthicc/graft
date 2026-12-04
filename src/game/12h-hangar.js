@@ -9,6 +9,7 @@ const HANGAR_INFO = [
   ['GULL', 'Gull wings that fold into an arrowhead.', 'Heavy talon bolts. Focus fuses them into a piercing spear.'],
   ['HALO', 'Rings round the jet that fold into a T.', 'Lock-on darts seek weak points. Focus locks one target.'],
   ['MANTIS', 'Wings slide in and the blades sweep back like feathers.', 'Short-range shears. Focus: crossing arcs. Close kills pay more.'],
+  ['SPIRE', 'A sealed shell whose plates fly off as gun drones.', 'Pearl darts. Focus: each full plate becomes a drone that fires.'],
 ];
 const HANGAR_LEN = 9.5;   // the show loops: bare 0-0.8, grows to 3.2, open to 5.2, focus to 7.6, open to the end
 const hg = { t: 0, n: 0, targets: [] };
