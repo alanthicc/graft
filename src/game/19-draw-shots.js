@@ -6,9 +6,62 @@ const READ_DIM = [0, 0.1, 0.06, 0.24, 0.16, 0.08];
 function drawReadDim() { const k = READ.dim ? READ_DIM[stageN] || 0 : 0; if (k > 0) { ctx.fillStyle = 'rgba(4,2,8,' + k + ')'; ctx.fillRect(-20, -20, W + 40, H + 40); } }
 // a glow that leaves the composite mode as it found it
 function glow(x, y, r, c) { const op = ctx.globalCompositeOperation; glowDot(x, y, r, c); ctx.globalCompositeOperation = op; }
-function drawGullShot(s) {
-  if (s.kind === 'talon') { ctx.fillStyle = '#5aa8ff'; pxLine(s.x, s.y - 5, s.x - (s.vx || 0) * 0.008, s.y + 6, 1.1); ctx.fillStyle = '#e6f4ff'; pxLine(s.x, s.y - 5, s.x, s.y + 2, 0.5); return true; }
-  if (s.kind === 'spear') { ctx.fillStyle = '#2a5cd8'; pxLine(s.x, s.y - 9, s.x, s.y + 30, 2.2); ctx.fillStyle = '#7ab8ff'; pxLine(s.x, s.y - 10, s.x, s.y + 24, 1.3); ctx.fillStyle = '#f2fbff'; pxLine(s.x, s.y - 10, s.x, s.y + 18, 0.6); return true; }
+// Dec 3 (Pat liked the before-and-after picture): every ship's shots get their own look. Glows and after-images are
+// left out on a device that can't keep up (PERF.lite), so slow phones keep the plain shapes.
+const shotFx = () => !PERF.lite;
+const unitOf = (s) => { const v = Math.hypot(s.vx || 0, s.vy || 0) || 1; return [(s.vx || 0) / v, (s.vy || 0) / v]; };
+// the shared main gun: the mint crystal with a short tapered tail and a soft glow
+function drawMainShot(s, shot) {
+  ctx.fillStyle = '#137a55'; pxLine(s.x, s.y + 4, s.x, s.y + 15, 1.3); ctx.fillStyle = '#5cf0b0'; pxLine(s.x, s.y + 4, s.x, s.y + 10, 0.6);
+  if (shotFx()) glow(s.x, s.y, 6, 'rgba(92,240,176,0.32)');
+  pixDraw(shot, s.x, s.y);
+}
+function drawShipShot(s) {
+  // the Lancer's wing shots: cyan arrow bolts with a streak
+  if (s.kind === 'wing') {
+    const [ux, uy] = unitOf(s), nx = -uy, ny = ux;
+    ctx.fillStyle = '#0f6f94'; pxLine(s.x - ux * 17, s.y - uy * 17, s.x - ux * 3, s.y - uy * 3, 0.9);
+    ctx.fillStyle = '#3fd2ff'; pxLine(s.x - ux * 8, s.y - uy * 8, s.x + ux * 5, s.y + uy * 5, 1.6);
+    for (const sd of [-1, 1]) pxLine(s.x + ux * 4, s.y + uy * 4, s.x - ux + nx * sd * 2.6, s.y - uy + ny * sd * 2.6, 0.6);
+    ctx.fillStyle = '#eafcff'; pxLine(s.x - ux * 3, s.y - uy * 3, s.x + ux * 5, s.y + uy * 5, 0.55);
+    if (shotFx()) glow(s.x, s.y, 5, 'rgba(63,210,255,0.33)');
+    return true;
+  }
+  // the heavy centre bolt (Lancer and Gull): a white-hot core in a sheath of the ship's colour, a flared head; the
+  // Gull's has a gold tip
+  if (s.kind === 'lance') {
+    const gull = SHIP === 1, dk = gull ? '#1d3f9a' : '#0f6f94', md = gull ? '#4a8cff' : '#3fd2ff', hi = gull ? '#f2fbff' : '#eafcff';
+    ctx.fillStyle = dk; pxLine(s.x, s.y - 7, s.x, s.y + 28, 2.6);
+    ctx.fillStyle = md; pxLine(s.x, s.y - 9, s.x, s.y + 22, 1.5);
+    ctx.fillStyle = hi; pxLine(s.x, s.y - 11, s.x, s.y + 16, 0.6); pxLine(s.x - 3.2, s.y - 5, s.x + 3.2, s.y - 5, 0.55);
+    if (gull) { ctx.fillStyle = '#ffd36a'; pxLine(s.x, s.y - 12, s.x, s.y - 8, 0.8); }
+    if (shotFx()) glow(s.x, s.y - 6, 7, gull ? 'rgba(74,140,255,0.4)' : 'rgba(63,210,255,0.4)');
+    return true;
+  }
+  // the Gull's talons: heavy blue bolts with a gold tip and a short streak
+  if (s.kind === 'talon') {
+    const lean = (s.vx || 0);
+    ctx.fillStyle = '#1d3f9a'; pxLine(s.x, s.y + 3, s.x - lean * 0.012, s.y + 16, 1.0);
+    ctx.fillStyle = '#4a8cff'; pxLine(s.x, s.y - 5, s.x - lean * 0.008, s.y + 6, 1.6);
+    ctx.fillStyle = '#dcecff'; pxLine(s.x, s.y - 4, s.x, s.y + 2, 0.6);
+    ctx.fillStyle = '#ffd36a'; pxLine(s.x, s.y - 7, s.x, s.y - 4, 0.8);
+    if (shotFx()) glow(s.x, s.y - 2, 5, 'rgba(74,140,255,0.33)');
+    return true;
+  }
+  // the Gull's focus spear: a white-hot line in a blue sheath, a gold spiral round it and a flare at the head
+  if (s.kind === 'spear') {
+    ctx.fillStyle = '#2a5cd8'; pxLine(s.x, s.y - 9, s.x, s.y + 30, 2.4);
+    ctx.fillStyle = '#7ab8ff'; pxLine(s.x, s.y - 10, s.x, s.y + 24, 1.3);
+    ctx.fillStyle = '#f2fbff'; pxLine(s.x, s.y - 11, s.x, s.y + 18, 0.6);
+    const a0 = ctx.globalAlpha; ctx.fillStyle = '#ffd36a';
+    for (let j = 0; j < 11; j++) {
+      const yy = s.y - 7 + j * 3.4, off = Math.sin(t * 30 + j * 0.9 + s.y * 0.05) * 3;
+      ctx.globalAlpha = a0 * (1 - j / 12); pxLine(s.x + off, yy, s.x + off, yy + 1.5, 0.9);
+    }
+    ctx.globalAlpha = a0;
+    if (shotFx()) { glow(s.x, s.y - 8, 6, 'rgba(122,184,255,0.42)'); glow(s.x, s.y - 9, 2.5, 'rgba(255,242,200,0.6)'); }
+    return true;
+  }
   // the Mantis's shears (Dec 3, Pat: the shots looked plain): each shard is a thin mint blade that tumbles end over
   // end in a soft glow, with two fading after-images behind it, and shrinks as it reaches the end of its range. Its
   // scythes: a pair of wide crescents, white-hot at the edge and thick in the middle, with after-images, a glow and
@@ -22,9 +75,9 @@ function drawGullShot(s) {
       ctx.fillStyle = '#7dffc8'; pxLine(x - c * L * 0.75, y - sn * L * 0.75, x + c * L * 0.75, y + sn * L * 0.75, 0.8 * sz * k);
       ctx.fillStyle = '#f4fffa'; pxLine(x - c * 1.6, y - sn * 1.6, x + c * 1.6, y + sn * 1.6, 0.45);
     };
-    for (let g = 2; g >= 1; g--) { ctx.globalAlpha = a0 * fade * 0.24 / g; blade(s.x - ux * g * 5, s.y - uy * g * 5, 0.85); }
+    if (shotFx()) for (let g = 2; g >= 1; g--) { ctx.globalAlpha = a0 * fade * 0.24 / g; blade(s.x - ux * g * 5, s.y - uy * g * 5, 0.85); }
     ctx.globalAlpha = a0 * fade;
-    glow(s.x, s.y, 5.5 * sz, 'rgba(92,240,176,' + (0.4 * fade).toFixed(2) + ')');
+    if (shotFx()) glow(s.x, s.y, 5.5 * sz, 'rgba(92,240,176,' + (0.4 * fade).toFixed(2) + ')');
     blade(s.x, s.y, 1);
     ctx.globalAlpha = a0; return true;
   }
@@ -39,19 +92,29 @@ function drawGullShot(s) {
         ctx.fillStyle = col; for (let j = 0; j < 8; j++) pxLine(pts[j][0], pts[j][1], pts[j + 1][0], pts[j + 1][1], w * k * (1 - Math.abs(j - 3.5) * 0.11));
       }
     };
-    for (let g = 2; g >= 1; g--) { ctx.globalAlpha = a0 * u * 0.22 / g; cut(arc(s.x - s.vx * 0.014 * g, s.y - s.vy * 0.014 * g), 0.8); }
+    if (shotFx()) for (let g = 2; g >= 1; g--) { ctx.globalAlpha = a0 * u * 0.22 / g; cut(arc(s.x - s.vx * 0.014 * g, s.y - s.vy * 0.014 * g), 0.8); }
     ctx.globalAlpha = a0 * u;
     const pts = arc(s.x, s.y);
-    glow(s.x, s.y + 2, 11, 'rgba(92,240,176,' + (0.3 * u).toFixed(2) + ')');
+    if (shotFx()) glow(s.x, s.y + 2, 11, 'rgba(92,240,176,' + (0.3 * u).toFixed(2) + ')');
     cut(pts, 1);
-    for (const q of [pts[0], pts[8]]) glow(q[0], q[1], 3.2, 'rgba(216,255,238,' + (0.7 * u).toFixed(2) + ')');
+    if (shotFx()) for (const q of [pts[0], pts[8]]) glow(q[0], q[1], 3.2, 'rgba(216,255,238,' + (0.7 * u).toFixed(2) + ')');
     ctx.globalAlpha = a0; return true;
   }
-  // the Halo's lock darts: a slim cyan dart along its heading, with a short trail
+  // the Halo's lock darts: a slim cyan dart whose curving trail fades from cyan to the Halo's violet
   if (s.kind === 'lock') {
-    const v = Math.hypot(s.vx, s.vy) || 1, ux = s.vx / v, uy = s.vy / v;
-    ctx.fillStyle = '#2bd6e8'; pxLine(s.x - ux * 9, s.y - uy * 9, s.x, s.y, 0.6);
-    ctx.fillStyle = '#e8fdff'; pxLine(s.x - ux * 3, s.y - uy * 3, s.x + ux * 3, s.y + uy * 3, 0.9);
+    const [ux, uy] = unitOf(s), tr = s.tr, a0 = ctx.globalAlpha;
+    if (tr && tr.length >= 2 && shotFx()) {
+      let px = s.x, py = s.y; const n = tr.length / 2;
+      for (let j = 0; j < n; j++) {
+        const u = j / n, qx = tr[j * 2], qy = tr[j * 2 + 1];
+        ctx.globalAlpha = a0 * (1 - u) * 0.8; ctx.fillStyle = u < 0.4 ? '#2bd6e8' : '#8a7bff'; pxLine(px, py, qx, qy, 1 - u * 0.5);
+        px = qx; py = qy;
+      }
+      ctx.globalAlpha = a0;
+    }
+    ctx.fillStyle = '#2bd6e8'; pxLine(s.x - ux * 5, s.y - uy * 5, s.x + ux * 2, s.y + uy * 2, 1.1);
+    ctx.fillStyle = '#e8fdff'; pxLine(s.x - ux * 2, s.y - uy * 2, s.x + ux * 3, s.y + uy * 3, 0.6);
+    if (shotFx()) glow(s.x, s.y, 5, 'rgba(43,214,232,0.38)');
     return true;
   }
   return false;
@@ -72,22 +135,19 @@ function drawShots() {
     if (READ.shots) ctx.globalAlpha = 0.6;
     for (const s of shots) {
       if (s.kind === 'needle') { ctx.fillStyle = '#ffb347'; pxLine(s.x, s.y - 2, s.x - s.vx * 0.004, s.y + 2, 0.5); continue; }
-      // the Gull's talons: short heavy steel-blue bolts; its spear: one long white-hot line with a blue sheath
-      if (drawGullShot(s)) continue;
-      const shot = pbArt() ? SPR['pb_shot_' + (Math.floor(t * 14 + s.x * 0.3) & 1)].im : PB.shot;
-      pixDraw(shot, s.x, s.y);
-      if (s.kind === 'lance') { pixDraw(shot, s.x, s.y + 7); ctx.fillStyle = '#ff5a6e'; pxLine(s.x, s.y - 6, s.x, s.y + 12, 0.5); }
+      if (drawShipShot(s)) continue;
+      drawMainShot(s, pbArt() ? SPR['pb_shot_' + (Math.floor(t * 14 + s.x * 0.3) & 1)].im : PB.shot);
     }
     ctx.globalAlpha = 1;
     for (const s of shards) pixDraw(PB.shard[s.ripe > 0.99 ? 1 : 0][dir16(s.vx, s.vy)], s.x, s.y);
     ctx.globalCompositeOperation = 'source-over';
     return;
   }
-  for (const s of shots) drawGullShot(s);
+  for (const s of shots) drawShipShot(s);
   ctx.fillStyle = 'rgba(90,255,190,0.45)';
-  for (const s of shots) { if (s.kind === 'talon' || s.kind === 'spear' || s.kind === 'lock' || s.kind === 'shear' || s.kind === 'scythe') continue; ctx.beginPath(); ctx.ellipse(s.x, s.y, 2.2, 7, 0, 0, TAU); ctx.fill(); }
+  for (const s of shots) { if (s.kind === 'talon' || s.kind === 'spear' || s.kind === 'lock' || s.kind === 'shear' || s.kind === 'scythe' || s.kind === 'wing' || s.kind === 'lance') continue; ctx.beginPath(); ctx.ellipse(s.x, s.y, 2.2, 7, 0, 0, TAU); ctx.fill(); }
   ctx.fillStyle = '#eafff4';
-  for (const s of shots) { if (s.kind === 'talon' || s.kind === 'spear' || s.kind === 'lock' || s.kind === 'shear' || s.kind === 'scythe') continue; ctx.beginPath(); ctx.moveTo(s.x, s.y - 7); ctx.lineTo(s.x + 0.9, s.y + 3); ctx.lineTo(s.x - 0.9, s.y + 3); ctx.fill(); }
+  for (const s of shots) { if (s.kind === 'talon' || s.kind === 'spear' || s.kind === 'lock' || s.kind === 'shear' || s.kind === 'scythe' || s.kind === 'wing' || s.kind === 'lance') continue; ctx.beginPath(); ctx.moveTo(s.x, s.y - 7); ctx.lineTo(s.x + 0.9, s.y + 3); ctx.lineTo(s.x - 0.9, s.y + 3); ctx.fill(); }
   for (const s of shards) {
     const a = Math.atan2(s.vy, s.vx);
     ctx.save(); ctx.translate(s.x, s.y); ctx.rotate(a);

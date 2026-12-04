@@ -183,6 +183,7 @@ function updateLock(dt) {
 }
 function steerLock(s, dt) {
   s.life -= dt; if (s.life <= 0) { s.hit = true; return; }
+  const tr = s.tr || (s.tr = []); tr.unshift(s.x, s.y); if (tr.length > 10) tr.length = 10;   // the last few points, for the drawn trail
   if (!s.tg || lockScore(s.tg, s.x, s.y) < 0) s.tg = lockTarget(s.x, s.y);
   const spd = Math.min(820, Math.hypot(s.vx, s.vy) + 900 * dt);
   let ang = Math.atan2(s.vy, s.vx);
