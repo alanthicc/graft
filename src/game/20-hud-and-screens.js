@@ -158,18 +158,19 @@ function drawTitle() {
   txt(MODE.name, W / 2, 494, 12, MODE.key === 'arcade' ? UI.amber : UI.seed, 'center', FD, 600);
   txt(MODE.desc, W / 2, 505, 7, UI.soft, 'center', FM, 500);
   // the stage pick, for testing and for jumping back in
-  plate(76, 516, 208, 24, { c: 4 });
-  diamond(90, 528, 2.5, UI.red); diamond(270, 528, 2.5, UI.red);
+  // Dec 4 (Pat): as wide as the mode box, so the longest picks and their grade never run into the diamonds
+  plate(56, 516, 248, 24, { c: 4 });
+  diamond(68, 528, 2.5, UI.red); diamond(292, 528, 2.5, UI.red);
   const gr = startKind !== 'run' && startKind !== 'rush' && store('graft.grade.' + MODE.key + '.' + startStage);
   txt(stagePickLabel(), W / 2, 531, startKind === 'run' ? 10 : 9, startKind === 'run' ? UI.txt : startKind === 'boss' ? UI.amber : startKind === 'mid' ? '#9fd8ff' : startKind === 'late' ? '#c9a8ff' : startKind === 'rush' ? '#ff6b7e' : '#ff9cc8', 'center', FD, 600);
-  if (gr) txt(gr, 278, 531, 9, GRADE_COL[gr] || UI.soft, 'right', FD, 600);
+  if (gr) txt(gr, 284, 531, 9, GRADE_COL[gr] || UI.soft, 'right', FD, 600);
   const gb = (startKind === 'boss' || startKind === 'rush') && (startKind === 'rush' ? null : guardianBest(startStage));
   if (startKind === 'run') { drawStar(W / 2 - 30, 546, 4, true); txt(starCount() + ' / ' + GOAL_COUNT + ' STARS', W / 2 - 22, 549, 7, UI.soft, 'left', FM, 500); }
   else if (startKind !== 'boss' && startKind !== 'rush') drawStageStars(startStage, W / 2, 546, 3.6);
   if (gb && gb.t) txt('BEST ' + fmtClock(gb.t) + '  ·  NO-HIT ' + gb.c + ' / ' + gb.n, W / 2, 548, 7, UI.soft, 'center', FM, 500);
-  ctx.globalAlpha = 0.55 + 0.45 * pl; txt(prompt2('TO LAUNCH'), W / 2, 560, 13, UI.amber, 'center', FD, 600); ctx.globalAlpha = 1;
+  ctx.globalAlpha = 0.55 + 0.45 * pl; txt(prompt2('TO LAUNCH'), W / 2, 566, 13, UI.amber, 'center', FD, 600); ctx.globalAlpha = 1;
   const top = topList()[0];
-  txt('HI ' + pad(top ? Math.max(top.s, hiscore) : hiscore, 8) + '  ' + (top ? top.n + '  ' : '') + MODE.name + '  ' + SHIPS[SHIP], W / 2, 580, 10, UI.sub, 'center');
+  txt('HI ' + pad(top ? Math.max(top.s, hiscore) : hiscore, 8) + '  ' + (top ? top.n + '  ' : '') + MODE.name + '  ' + SHIPS[SHIP], W / 2, 582, 10, UI.sub, 'center');
   txt(padMode ? (padPS ? 'D-PAD: DIFFICULTY / STAGE   SQUARE: TOP TEN' : 'D-PAD: DIFFICULTY / STAGE   X: TOP TEN') : touchMode ? 'Tap a box to change it.  Tap HI for the top ten.' : 'LEFT/RIGHT: DIFFICULTY   UP/DOWN: STAGE   H: TOP TEN   G: GALLERY', W / 2, 595, 7, UI.mute, 'center', FM, 500);
   // Dec 4: three boxes, the goals in the middle
   const box = (x, label, key) => { plate(x, 603, 88, 20, { c: 4, rivets: false }); txt(label, x + (key ? 38 : 44), 616, 9, UI.soft, 'center', FD, 600); if (key) txt(key, x + 84, 616, 6.5, UI.mute, 'right', FM, 500); };
