@@ -127,8 +127,8 @@ function gullGuns(p, tier) {
 // Dec 3 (Pat): the Halo's lock-on gun. Its graft-tier shots are slim darts that steer onto an open weak point (a
 // part that can be hurt now, ahead of the body it sits on) wherever you are, so you can dodge freely; each dart is
 // weaker, 40% less damage per volley than the other ships (it was a quarter; autopilot runs showed it
-// still beat guardians faster than the Lancer). On focus the darts all lock onto one target.
-const LOCK_K = 0.6;
+// still beat guardians faster than the Lancer). Open, they spread across targets; on focus they all lock onto one.
+const LOCK_K = 0.6, SPREAD_K = 0.5;   // Dec 4 (Pat): open darts reach everything on screen, so they hit softer than focus
 function lockScore(e, x, y) {
   if (e.dead || e.dying || e.invuln || e.needRelease || e.y < -10 || e.y > H - 30 || e.x < -10 || e.x > W + 10) return -1;
   if (typeof cineLocked === 'function' && cineLocked(e)) return -1;
@@ -141,12 +141,24 @@ function lockTarget(x, y) {
   return best;
 }
 let lockOn = null, lockT = 0;   // the focused lock (drawn as a reticle)
-function lockShot(p, x, y, a, dmg, tg) { shots.push({ x, y, vx: Math.sin(a) * 600, vy: -Math.cos(a) * 600, dmg, kind: 'lock', tg, life: 1.3, hold: tg ? gHold : 0 }); }
+// Dec 4 (Pat): open, the darts spread over everything on screen; only focus piles them onto one target. Each open
+// dart takes the best target that the fewest darts in flight are already chasing.
+function lockClaims() { const m = new Map(); for (const s of shots) if (s.kind === 'lock' && s.tg && !s.hit) m.set(s.tg, (m.get(s.tg) || 0) + 1); return m; }
+function spreadTarget(x, y, m) {
+  let best = null, bs = 0;
+  for (const e of enemies) { const sc = lockScore(e, x, y); if (sc <= 0) continue; const v = sc / (1 + 3 * (m.get(e) || 0)); if (v > bs) { bs = v; best = e; } }
+  if (best) m.set(best, (m.get(best) || 0) + 1);
+  return best;
+}
+function lockShot(p, x, y, a, dmg, m) {
+  const tg = m ? spreadTarget(x, y, m) : lockOn;
+  shots.push({ x, y, vx: Math.sin(a) * 600, vy: -Math.cos(a) * 600, dmg, kind: 'lock', tg, spread: !!m, life: 1.3, hold: !m && tg ? gHold : 0 });
+}
 function haloGuns(p, tier) {
-  const k = LOCK_K, tg = focusing ? lockOn : null;
-  if (tier >= 1) for (const sd of [-1, 1]) lockShot(p, p.x + sd * 12, p.y - 4, sd * 0.5, 0.5 * k, tg);
-  if (tier >= 2 && p.vol % 2 === 0) for (const sd of [-1, 1]) lockShot(p, p.x + sd * 18, p.y + 2, sd * 1.0, 0.5 * k, tg);
-  if (tier >= 3 && p.vol % 2 === 1) lockShot(p, p.x, p.y - 22, 0, 1.6 * k, tg);
+  const k = focusing ? LOCK_K : SPREAD_K, m = focusing ? null : lockClaims();
+  if (tier >= 1) for (const sd of [-1, 1]) lockShot(p, p.x + sd * 12, p.y - 4, sd * 0.5, 0.5 * k, m);
+  if (tier >= 2 && p.vol % 2 === 0) for (const sd of [-1, 1]) lockShot(p, p.x + sd * 18, p.y + 2, sd * 1.0, 0.5 * k, m);
+  if (tier >= 3 && p.vol % 2 === 1) lockShot(p, p.x, p.y - 22, 0, 1.6 * k, m);
 }
 // Dec 3 (Pat): the Mantis's Shears, a gun for flying in close. Open: a fan of blade shards that die out after about a
 // third of the screen and hit harder the closer they strike (x1.6 at the muzzle down to x0.4 at the end of their
@@ -184,7 +196,7 @@ function updateLock(dt) {
 function steerLock(s, dt) {
   s.life -= dt; if (s.life <= 0) { s.hit = true; return; }
   const tr = s.tr || (s.tr = []); tr.unshift(s.x, s.y); if (tr.length > 10) tr.length = 10;   // the last few points, for the drawn trail
-  if (!s.tg || lockScore(s.tg, s.x, s.y) < 0) s.tg = lockTarget(s.x, s.y);
+  if (!s.tg || lockScore(s.tg, s.x, s.y) < 0) s.tg = s.spread ? spreadTarget(s.x, s.y, lockClaims()) : lockTarget(s.x, s.y);
   const spd = Math.min(820, Math.hypot(s.vx, s.vy) + 900 * dt);
   let ang = Math.atan2(s.vy, s.vx);
   const goal = s.tg ? Math.atan2(s.tg.y - s.y, s.tg.x - s.x) : -Math.PI / 2;
@@ -323,11 +335,12 @@ function updateEnemyBullets(dt) {
     if (d2 < 64 * 64) nearD = Math.min(nearD, Math.sqrt(d2));
     const hitR = b.r * 0.55 + 1.6;
     if (canDie && d2 < hitR * hitR) { b.life = 0; playerHit(); return; }
-    if (b.thorn && gp.length) {
+    // Dec 4 (Pat): Stage 3's white-hot scorch shots can't pass through armour: a plate they touch catches fire
+    if ((b.thorn || b.scorch) && gp.length) {
       let broke = false;
       for (let i = 0; i < gp.length; i += 5) {
         const ex = gp[i] - b.x, ey = gp[i + 1] - b.y, rr = gp[i + 4] + b.r;
-        if (ex * ex + ey * ey < rr * rr && rings[gp[i + 2]][gp[i + 3]]) { if (mutMirror(gp[i + 2], gp[i + 3], b)) { b.life = 0; broke = true; break; } breakGraft(gp[i + 2], gp[i + 3]); b.life = 0; broke = true; break; }
+        if (ex * ex + ey * ey < rr * rr && rings[gp[i + 2]][gp[i + 3]]) { if (mutMirror(gp[i + 2], gp[i + 3], b)) { b.life = 0; broke = true; break; } if (b.scorch) scorchPlate(gp[i + 2], gp[i + 3], b); else breakGraft(gp[i + 2], gp[i + 3]); b.life = 0; broke = true; break; }
       }
       if (broke) continue;
     }

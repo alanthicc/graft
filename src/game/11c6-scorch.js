@@ -1,20 +1,29 @@
 // ---------- scorch shots (Dec 1, Pat: one graft twist per stage; Stage 3's is scorch) ----------
-// A scorch shot is white-hot. It can't be grafted, and brushing one sets the nearest grown plate burning: the
+// A scorch shot is white-hot. It can't be grafted, a plate it touches catches fire (Dec 4, Pat), and brushing one
+// past the bare core sets the nearest grown plate burning: the
 // plate glows hotter for SCORCH_T seconds, then burns off. Release your shell before then and every burning
 // plate scores double, so a brush is a dare to cash out. Stage 3 mixes them into crafted patterns with seeds:
 // the ember rose, the cinder curtain and the sunspot.
 const SCORCH_T = 3, SCORCH_R = 4.4;
 let scorchTold = false;
 function scorchShot(x, y, a, spd, o) { const b = eshotX(x, y, a, spd, Object.assign({ scorch: true }, o || null)); if (b) { b.r = SCORCH_R; b.tint = ''; } return b; }
-function scorchBrush(b) {
-  let best = null, bd = 1e9;
-  for (const r of rings) for (const g of r) if (g && g.fly <= 0 && !g.scorch) { const [x, y] = graftPos(g), d = (x - b.x) ** 2 + (y - b.y) ** 2; if (d < bd) { bd = d; best = g; } }
+// a scorch shot struck this plate: it catches fire (one already burning just takes the shot)
+function scorchPlate(ri, si, b) {
+  const g = rings[ri][si];
   spark(b.x, b.y, 3, '#fff2d0', 70);
-  if (!best) return;
+  if (!(g.scorch > 0)) scorchLight(g);
+}
+function scorchLight(best) {
   best.scorch = SCORCH_T;
   const [x, y] = graftPos(best); spark(x, y, 4, '#ffb347', 90);
   if (gate('scorch', 120)) { tone(150, 0.16, 'sawtooth', 0.045); tone(95, 0.22, 'square', 0.03); }
   if (!scorchTold) { scorchTold = true; showToast('PLATE BURNING: RELEASE FOR DOUBLE OR LOSE IT', '#ffb347'); }
+}
+function scorchBrush(b) {
+  let best = null, bd = 1e9;
+  for (const r of rings) for (const g of r) if (g && g.fly <= 0 && !g.scorch) { const [x, y] = graftPos(g), d = (x - b.x) ** 2 + (y - b.y) ** 2; if (d < bd) { bd = d; best = g; } }
+  spark(b.x, b.y, 3, '#fff2d0', 70);
+  if (best) scorchLight(best);
 }
 function updateScorch(dt) {
   for (let ri = 0; ri < 3; ri++) for (let si = 0; si < RING_N[ri]; si++) {
