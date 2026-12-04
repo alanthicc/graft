@@ -243,14 +243,16 @@ function drawClear() {
     steelText(g, 0, 14, 40, '#ffffff', col, UI.red);
     ctx.restore(); ctx.globalAlpha = 1;
     txt(stageStats.total + ' / 100', W / 2 + 54, gy - 10, 9, UI.sub, 'center', FM, 500);
-    if (g === 'S') { ctx.globalAlpha = 0.5 + 0.5 * Math.sin(t * 6); txt('FLAWLESS GROWTH', W / 2, gy + 24, 9, col, 'center', FD, 600); ctx.globalAlpha = 1; }
+    if (g === 'S') { ctx.globalAlpha = 0.5 + 0.5 * Math.sin(t * 6); txt('FLAWLESS GROWTH', W / 2, gy + 18, 9, col, 'center', FD, 600); ctx.globalAlpha = 1; }
   }
   if (stateT >= RES_STAMP + 0.4 && stageStats && GOALS[stageN]) {
     // this stage's five stars, the new ones flashing, and what was just met (Dec 4, Pat)
     ctx.globalAlpha = clamp((stateT - RES_STAMP - 0.4) / 0.3, 0, 1);
-    drawStageStars(stageN, W / 2, 440, 5);
+    // Dec 4 (Pat): up between the grade and the prompt, under FLAWLESS GROWTH when it shows
+    const sy = stageStats.grade === 'S' ? 434 : 428;
+    drawStageStars(stageN, W / 2, sy, 5);
     const nu = (gs.fresh || []).map(id => ([...GOALS[stageN], ...SHIP_GOALS].find(g => g.id === id) || {}).name).filter(Boolean);
-    if (nu.length) txt('NEW  ·  ' + nu.join('  ·  '), W / 2, 455, 7, UI.amber, 'center', FM, 500);
+    if (nu.length) txt('NEW  ·  ' + nu.join('  ·  '), W / 2, sy + 15, 7, UI.amber, 'center', FM, 500);
     ctx.globalAlpha = 1;
   }
   if (stateT > RESULT_READY) blinkPrompt(prompt2(practice ? 'FOR TITLE' : last ? 'TO CONTINUE' : 'FOR STAGE ' + (stageN + 1)), 466);

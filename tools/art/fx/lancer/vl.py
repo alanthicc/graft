@@ -185,6 +185,9 @@ def paint(im, c, p, cw, ch, p0, src, i, f, box):
 def source():
     a = lights(np.array(Image.open(PIC).convert('RGB')).astype(np.int64))
     ok = GHS.keyed(a.astype(np.int16)) & ~((a[..., 0] > a[..., 1] + 30) & (a[..., 2] > a[..., 1] + 30))
+    # Dec 4 (Pat: "trim the black pixels on the bottom side of the Lancer wings and in between the thruster jets"):
+    # the picture's thick dark outline peeled off the edge, as on the Gull and Halo, so a plate keeps one ink pixel
+    ok = GP.trim_rim(a, ok)
     S = np.zeros((a.shape[0] + 1, a.shape[1] + 1, 3), np.int64); N = np.zeros((a.shape[0] + 1, a.shape[1] + 1), np.int64)
     S[1:, 1:] = np.cumsum(np.cumsum(a * ok[..., None], 0), 1); N[1:, 1:] = np.cumsum(np.cumsum(ok, 0), 1)
     return S, N, a.shape[1] / (BOX[2] - BOX[0]), a.shape[0] / (BOX[3] - BOX[1])

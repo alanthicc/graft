@@ -1,7 +1,7 @@
 {
   "stage1": { "underTalk": true, "loopStart": 13.535, "loopEnd": 173.059 },
-  "stage2": { "loopStart": 35.063, "loopEnd": 169.181 },
-  "stage3": { "from": 58.1, "fadeIn": 0.05, "loopStart": 62.7157, "loopEnd": 164.533 },
+  "stage2": { "from": 8.39, "fadeIn": 0.6, "loopStart": 16.978, "loopEnd": 169.782 },
+  "stage3": { "from": 1.2, "fadeIn": 0.05, "loopStart": 5.592, "loopEnd": 163.3503 },
   "boss": { "from": 97.333, "fadeIn": 0.05, "loopStart": 109.333, "loopEnd": 173.3364 },
   "stage4": { "from": 54.4, "fadeIn": 0.05, "loopStart": 58.282, "loopEnd": 163.882 },
   "stage5": { "from": 50.42, "fadeIn": 0.05, "loopStart": 56.45, "loopEnd": 142.519 },

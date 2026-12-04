@@ -84,11 +84,32 @@ def labels():
     lab[np.hypot(xx - CX, yy - CY) <= CORE_R] = -1
     return a, lab
 
-def boxes(lab):
-    """each piece's extent on the left half, for its panels"""
+# Dec 4 (Pat: "you can see through to the background between the sections" where the wings meet the core): pieces
+# that are drawn under a neighbour reach in under it, so the two overlap instead of meeting edge to edge. The wing
+# reaches under the nose and body, each blade under the wing. The reach is only on the side that stays covered
+# through the fold (the wing slides in under the body, the blades turn about the hub the wing carries).
+UNDER = {'wing': ('nose', 'body'), 'b0': ('wing',), 'b1': ('wing',), 'b2': ('wing',), 'b3': ('wing',)}
+REACH = 17                                        # picture px, about a texel and a half
+def grow(m, n):
+    for _ in range(n):
+        p = np.pad(m, 1); m = m | p[:-2, 1:-1] | p[2:, 1:-1] | p[1:-1, :-2] | p[1:-1, 2:]
+    return m
+def masks(lab):
+    """each piece's pixels, with the reach under the pieces drawn over it"""
     out = {}
     for k, name in enumerate(LABELS):
-        ys, xs = np.nonzero(lab[:, :CX] == k); out[name] = (xs.min() - 6, xs.max() + 6, ys.min() - 6, ys.max() + 6, xs, ys)
+        m = lab == k
+        if name in UNDER:
+            over = np.isin(lab, [LABELS.index(o) for o in UNDER[name]])
+            m = m | (grow(m, REACH) & over)
+        out[name] = m
+    return out
+
+def boxes(M):
+    """each piece's extent on the left half, for its panels"""
+    out = {}
+    for name in LABELS:
+        ys, xs = np.nonzero(M[name][:, :CX]); out[name] = (xs.min() - 6, xs.max() + 6, ys.min() - 6, ys.max() + 6, xs, ys)
     return out
 
 def rect(x0, x1, y0, y1): return [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]
@@ -120,8 +141,7 @@ def panels(f):
         out.append((ring, TT(q), T(root)))
     return out
 
-def tables(a, lab, k):
-    m = (lab == k)
+def tables(a, m):
     S = np.zeros((a.shape[0] + 1, a.shape[1] + 1, 3), np.int64); N = np.zeros((a.shape[0] + 1, a.shape[1] + 1), np.int64)
     S[1:, 1:] = np.cumsum(np.cumsum(a * m[..., None], 0), 1); N[1:, 1:] = np.cumsum(np.cumsum(m, 0), 1)
     return S, N
@@ -154,12 +174,12 @@ def paint(im, c, p, cw, ch, p0, tab, kx=PPT / 2, ky=PPT / 2):
 
 def main():
     global PIECES
-    a, lab = labels(); PIECES = pieces(boxes(lab))
+    a, lab = labels(); M = masks(lab); PIECES = pieces(boxes(M))
     man = json.load(open(os.path.join(OUT, 'manifest.json')))
     for k in [k for k in man if k.startswith('sm_lp')]: del man[k]
     data = [[None] * 36 for _ in range(LV)]
     for k, name in enumerate(LABELS):
-        tab = tables(a, lab, k)
+        tab = tables(a, M[name])
         for i in range(36):
             if PIECES[i // 2][1] != name: continue
             _, _, p0, _, _, _ = render(i, 0)
