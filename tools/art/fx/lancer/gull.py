@@ -6,7 +6,7 @@
 # the hull outward: ring 0 is the nose cone and the wing root (2 panels); ring 1 the gull blade (4) and the engine pods
 # (2); ring 2 the tip fin (5) and the flank plates by the engines (4). Each panel has an open and a focused polygon
 # with the same corners, blended at each fold step.
-# Painted from Pat's Gemini picture art/gen/ship_gull_gemini.jpg (made on the G2 outline at the plate canvas BOX).
+# Painted from Pat's Gemini picture art/gen/ship_gull2_gemini.jpg (first version: ship_gull_gemini.jpg on the G2 outline).
 # Writes art/pixel/sg_lp{lv}_{p}, sg_lpm{lv}_{p}, sg_lpr_{p} with manifest entries, and src/game/06c2-gull-plates.js.
 # Run from the repo root: python3 tools/art/fx/lancer/gull.py
 import os, sys, json, math
@@ -20,7 +20,7 @@ from mutate_plates import mutate, kind_of
 from rival import recolor
 from possessed import hx
 ROOT = os.path.join(HERE, '..', '..', '..', '..'); OUT = os.path.join(ROOT, 'art', 'pixel'); GEN = os.path.join(ROOT, 'art', 'gen')
-PIC = os.path.join(GEN, 'ship_gull_gemini.jpg')
+PIC = os.path.join(GEN, 'ship_gull2_gemini.jpg')
 A.CW, A.CH = 104, 120; A.TRIM = hx('#ff5a6e'); A.BEAD = False
 U = 35.652173913043484 / 41; OX, OY = 0.087, -2.511; LV = 6
 BOX = GP.BOX
@@ -43,21 +43,27 @@ def grid(q):
     a, b, c, d = q; m = lambda u, v: lp(lp(a, b, u), lp(d, c, u), v)
     return [[m(u, v), m(u + .5, v), m(u + .5, v + .5), m(u, v + .5)] for u in (0, .5) for v in (0, .5)]
 
-# open / focused outlines from the G2 sketch (ship texels, x right, y down, right side only)
-NOSE = ([(0, -32), (2.5, -25), (3.5, -14), (0, -11)], [(0, -46), (2.5, -34), (3.5, -20), (0, -17)])
-ROOTW = ([(5, -6), (21, 2), (21, 9), (6, 8)], [(4, -16), (10, -2), (12, 6), (5, 0)])
-BLADE = ([(20, 1), (31, -6), (34, -3), (22, 9)], [(2, -32), (6, -24), (9, -8), (4, -16)])
-POD = ([(9, 20), (9, 32), (11.5, 29), (11.5, 20)], [(6, 20), (7, 34), (9, 31), (8.5, 20)])
+# Dec 3 (Pat: "the Lancer is bigger and better designed than the other ships"): redrawn to Pat's second Gemini picture,
+# art/gen/ship_gull2_gemini.jpg, made from the Lancer's picture and the first Gull picture. On the plate canvas BOX it
+# stands as tall as the Lancer: a long segmented nose, thick wing roots edged in gold, arms out to raised wingtip pods,
+# gold-edged plates under the wings and long tail booms. The game draws its own thrusters, so the drawn flames and the
+# glow inside the core are left off (no plate covers them).
+# open / focused outlines (ship texels, x right, y down, right side only); picture pixel (u, v) is texel
+# (u * 0.0837 - 37.5, v * 0.0833 - 49)
+NOSE = ([(0, -49), (3.5, -40), (7.5, -22), (10, -13), (0, -9)], [(0, -54), (3, -45), (5.5, -28), (7, -20), (0, -15)])
+ROOTW = ([(5.5, -8), (21, -3), (22.5, 8), (6, 9)], [(4, -18), (10, -3), (12.5, 7), (5, 0)])
+BLADE = ([(20.5, -3), (33, -7.5), (35, -3), (22.5, 5.5)], [(2.3, -38), (6.5, -28), (10, -10), (4.5, -19)])
+POD = ([(7, 16), (7.5, 48), (10.5, 46), (12.5, 16)], [(5.5, 16), (6, 50), (8.5, 48), (9.5, 16)])
 # Dec 2 (Pat: a grey piece hung off the nose in focus): folded, the fins tuck in under the nose cone, not past its tip
-FIN = ([(31, -6), (34, -6), (34, -14), (32.5, -18), (31, -14)], [(0.3, -37), (1.1, -34), (2.3, -27), (1.9, -25), (0.6, -29)])
-FLANK = ([(8, 18), (9, 26), (15, 28), (14, 22)], [(7, 18), (8, 26), (12, 30), (11, 22)])
+FIN = ([(29.5, -5), (34, -5), (34, -15), (32, -17.5), (29.8, -15.5)], [(0.3, -44), (1.2, -40), (2.6, -32), (2.2, -29.5), (0.7, -34)])
+FLANK = ([(8, 9.5), (13, 15.5), (23.5, 12.5), (23, 8)], [(6, 8), (9, 13), (14, 11), (14, 7)])
 def panels(f):
     """the 18 entries (layer, polygon, root) at fold f: ring 0, then ring 1, then ring 2, each from the hull out"""
     g = f * f * (3 - 2 * f)
     def at(pair): return [lp(a, b, g) for a, b in zip(*pair)]
     def root(q): return mid(q[0], q[-1])
     nose = at(NOSE)
-    out = [(0, nose, (1.0, lp(nose[3], nose[2], 0.3)[1]))]
+    out = [(0, nose, (1.0, lp(nose[4], nose[3], 0.3)[1]))]
     out += [(0, q, root(q)) for q in span(at(ROOTW), 2)]
     out += [(1, q, root(q)) for q in span(at(BLADE), 4)]
     out += [(1, q, root(q)) for q in span(at(POD), 2)]
@@ -69,6 +75,10 @@ def panels(f):
 def source():
     a = np.array(Image.open(PIC).convert('RGB')).astype(np.int64)
     ok = GHS.keyed(a.astype(np.int16)) & ~((a[..., 0] > a[..., 1] + 30) & (a[..., 2] > a[..., 1] + 30))
+    # the drawn flames and the glow inside the core (orange, within the middle of the ship) aren't painted; plates
+    # that touch them take the steel beside them instead
+    xs = np.arange(a.shape[1])[None, :]; mid = np.abs(xs - a.shape[1] / 2) < a.shape[1] * 0.105
+    ok &= ~(mid & (a[..., 0] > 150) & (a[..., 0] - a[..., 2] > 90) & (a[..., 1] > 50))
     S = np.zeros((a.shape[0] + 1, a.shape[1] + 1, 3), np.int64); N = np.zeros((a.shape[0] + 1, a.shape[1] + 1), np.int64)
     S[1:, 1:] = np.cumsum(np.cumsum(a * ok[..., None], 0), 1); N[1:, 1:] = np.cumsum(np.cumsum(ok, 0), 1)
     return S, N, a.shape[1] / (BOX[2] - BOX[0]), a.shape[0] / (BOX[3] - BOX[1])
