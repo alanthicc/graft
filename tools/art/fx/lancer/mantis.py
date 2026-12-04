@@ -33,13 +33,16 @@ CX = 600
 PIV = (548, 560); HUB = (411, 446)
 HUB_R = 70                      # the hub's octagon with its bezel
 CORE = ((600, 445), 60)         # the hole where the jet's core shows
-NOSE = [(600, -6), (556, 38), (530, 100), (506, 190), (488, 300), (484, 372), (600, 372)]
-BODY = [(600, 372), (484, 372), (470, 420), (474, 505), (516, 548), (500, 586), (466, 612), (468, 676), (516, 668), (516, 884), (545, 908), (568, 884), (568, 700),
+# Dec 3 (Pat: the nose cut looked off): the nose runs down round the core to its centre line, wrapping the core's
+# collar, and the body starts there
+NOSE = [(600, -6), (556, 38), (530, 100), (506, 190), (488, 300), (484, 372), (470, 420), (472, 445), (600, 445)]
+BODY = [(600, 445), (472, 445), (474, 505), (516, 548), (500, 586), (466, 612), (468, 676), (516, 668), (516, 884), (545, 908), (568, 884), (568, 700),
         (580, 745), (600, 755)]
 # each blade: a point on its centre line, its direction (degrees, y down), its length from the hub to past the tip,
 # and the direction it folds to (pointing down, fanned a little); measured from the picture
 BLADES = [((225, 230), -133.4, -264.0), ((152, 334), -155.6, -266.5), ((127, 458), -177.7, -269.0), ((188, 603), 154.9, -271.5)]
 HALF = 42
+BLADE_TIP = [135, 124, 119, 111]   # where each blade's tip ends along its centre line
 ARM_TURN = 28.7                 # the arm swings in about its pivot so the hub ends beside the nose
 
 def ease(u): u = max(0.0, min(1.0, u)); return u * u * (3 - 2 * u)
@@ -100,8 +103,8 @@ def panels(f):
         if mv is None: q = poly
         elif mv == 'arm': q = [move_arm(p, f) for p in poly]
         else: q = [move_blade(p, mv, f) for p in poly]
-        if lab == 'nose': root = (CX, 372)
-        elif lab == 'body': root = (CX - 20, 400)
+        if lab == 'nose': root = (CX - 40, 400)
+        elif lab == 'body': root = (CX - 40, 470)
         elif lab == 'arm': root = move_arm(PIV, f)
         elif lab == 'hub': root = hub_at(f)
         else: root = mid(q[0], q[-1])
@@ -110,8 +113,55 @@ def panels(f):
     return out
 
 # ---- every picture pixel given to one piece ----
+MINT, MINT_HI = (92, 240, 176), (216, 255, 238)
+def redesign(a):
+    """Dec 3 (Pat): "too many lights on the blades... just one at the rotating wing circle where the blades connect,
+    and then maybe one light on the blade tips", and the nose was "very plain". Gemini's green strips on the blades,
+    the hub's bezel pads and the nose stripe turn to steel; one light sits in each hub's centre and one near each blade
+    tip; the nose gets facets, two chevron seams and three vents, drawn big enough to live through the shrink to the
+    game's texels. Left half only (it is mirrored after)."""
+    a = a.copy(); H, W = a.shape[:2]; yy, xx = np.mgrid[0:H, 0:W]
+    r, g, b = a[..., 0].astype(int), a[..., 1].astype(int), a[..., 2].astype(int)
+    green = (g - r > 45) & (g - b > 10)
+    hubd = np.hypot(xx - HUB[0], yy - HUB[1])
+    blade = np.zeros((H, W), bool)
+    for i in range(4):
+        c, u, n, s0, s1 = blade_geo(i)
+        s = (xx - c[0]) * u[0] + (yy - c[1]) * u[1]; t = np.abs((xx - c[0]) * n[0] + (yy - c[1]) * n[1])
+        blade |= (s > s0 - 20) & (s < s1 + 30) & (t < HALF)
+    nose = (xx < CX) & (xx > 470) & (yy < 330) & (np.abs(xx - CX) < 70)
+    off = green & (xx < CX) & ((hubd <= HUB_R + 6) | blade | nose)
+    L = (r * 0.3 + g * 0.45 + b * 0.25) * 0.62
+    a[off] = np.stack([L * 0.86, L * 0.96, L * 1.08], -1)[off].clip(0, 255).astype(a.dtype)
+    im = Image.fromarray(a.astype(np.uint8)); d = ImageDraw.Draw(im)
+    # the nose: a lit inner face, a shaded outer face, chevron seams and vents
+    ar = np.array(im).astype(np.int16)
+    inner = np.zeros((H, W), bool); edge = lambda y: CX - (CX - 556) * min(1, max(0, (y - 10) / 330)) - 0
+    for y in range(12, 440):
+        x0 = int(CX - (CX - 560) * min(1, (y - 10) / 300)); inner[y, x0:CX - 4] = True
+    lit = inner & ~((ar[..., 0] > ar[..., 1] + 30) & (ar[..., 2] > ar[..., 1] + 30)) & (ar.sum(-1) > 120) & (yy < 372)
+    ar[lit] = (ar[lit] + 22).clip(0, 255)
+    shade = (xx < CX) & (xx > 470) & (yy < 372) & ~inner & (ar.sum(-1) > 120) & ~((ar[..., 0] > ar[..., 1] + 30) & (ar[..., 2] > ar[..., 1] + 30))
+    ar[shade] = (ar[shade] - 16).clip(0, 255)
+    im = Image.fromarray(ar.astype(np.uint8)); d = ImageDraw.Draw(im)
+    dark = (22, 24, 30)
+    d.line([(CX, 140), (512, 192)], fill=dark, width=9); d.line([(CX, 242), (494, 296)], fill=dark, width=9)
+    d.line([(CX - 2, 154), (516, 203)], fill=(150, 162, 176), width=4); d.line([(CX - 2, 256), (498, 307)], fill=(150, 162, 176), width=4)
+    for k in range(3):
+        y = 316 + k * 18
+        d.line([(512, y + 10), (540, y)], fill=dark, width=9); d.line([(514, y + 17), (540, y + 8)], fill=(146, 158, 172), width=4)
+    # the lights: one in each hub's centre, one near each blade tip
+    d.ellipse([HUB[0] - 26, HUB[1] - 26, HUB[0] + 26, HUB[1] + 26], fill=dark)
+    d.ellipse([HUB[0] - 19, HUB[1] - 19, HUB[0] + 19, HUB[1] + 19], fill=MINT)
+    d.ellipse([HUB[0] - 8, HUB[1] - 8, HUB[0] + 8, HUB[1] + 8], fill=MINT_HI)
+    for i in range(4):
+        x, y = bq(i, BLADE_TIP[i] - 38, 0)
+        d.ellipse([x - 13, y - 13, x + 13, y + 13], fill=dark); d.ellipse([x - 9, y - 9, x + 9, y + 9], fill=MINT); d.ellipse([x - 3, y - 3, x + 3, y + 3], fill=MINT_HI)
+    return np.array(im).astype(a.dtype)
+
 def labels():
     a = np.array(Image.open(PIC).convert('RGB')).astype(np.int16)
+    a = redesign(a)
     a[:, CX:] = a[:, :CX][:, ::-1]                 # one side, mirrored, so both halves match exactly
     ok = GHS.keyed(a) & ~((a[..., 0] > a[..., 1] + 30) & (a[..., 2] > a[..., 1] + 30))
     H, W = ok.shape; yy, xx = np.mgrid[0:H, 0:W].astype(np.float64)

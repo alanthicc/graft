@@ -26,18 +26,22 @@ function steelSower(e) {
   // with the drill tip; the blades swing open round the seed cluster for each volley (drawn frames, 0 shut to 6 open)
   const op = sowerOpen(e), fr = Math.round(op * 6);
   spr('st_sower3_f' + fr, e.x, e.y, 1);
-  sprGlow('st_sower3_f' + fr + '_glow', e.x, e.y, 1, 0, 0.35 + 0.75 * op + 0.15 * Math.sin(e.t * 5));
-  heartGlow(e.x, e.y, 10, 0.1 + 0.45 * op);
+  const pu = sowerPulse(e);
+  sprGlow('st_sower3_f' + fr + '_glow', e.x, e.y, 1, 0, 0.35 + 0.55 * op + 0.35 * pu);
+  heartGlow(e.x, e.y, 10, 0.1 + 0.3 * op + 0.35 * pu);
   return true;
 }
-// how far the sower's blades are open: a streaming pair stays open while it fires; a lone sower opens for each
-// volley and shuts between them
+// how far the sower's blades are open. Dec 3 (Pat: "it looks like it's dancing"): the blades used to swing open and
+// shut for every volley; now they open once, slowly, before the first volley, stay open while it sows, and close as
+// it leaves. Each volley shows as a pulse of the eye's glow instead.
 function sowerOpen(e) {
   const ss = u => u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u);
-  const live = ss((e.t - 0.45) / 0.3) * ss((8.3 - e.t) / 0.3);
-  if (e.mode === 'helix') return live;
+  return ss((e.t - 0.2) / 0.6) * ss((8.4 - e.t) / 0.6);
+}
+function sowerPulse(e) {
+  if (e.mode === 'helix') return 0.5 + 0.5 * Math.sin(e.t * 9);
   const per = e.mode === 'rose' ? 1.5 : 1.15, since = per - e.shotT;
-  return live * Math.max(ss((0.4 - e.shotT) / 0.25), ss((0.35 - since) / 0.25));
+  return e.t > 0.8 && e.t < 8.2 ? Math.max(0, 1 - since / 0.35) : 0;
 }
 function steelNeedler(e) {
   if (!artOk('st_needler') || !artOk('st_needler_wL')) return false;
