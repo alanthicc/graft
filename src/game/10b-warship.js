@@ -48,7 +48,7 @@ function wsWhip(x, y, dir) {
 // the eye beam: opens on the far edge of your half and sweeps toward the middle, ending just past it
 function wsBeam(e) {
   const side = player.x < e.x ? -1 : 1;
-  laser(e, { ox: WS.eye[0], oy: WS.eye[1] + 14, a: Math.PI / 2 - side * 0.7, av: side * 0.62, warn: 1.05, burn: 1.45, w: 5, col: '#ff7a3a' });
+  laser(e, { ox: WS.eye[0], oy: WS.eye[1] + 14, a: Math.PI / 2 - side * 0.7, av: side * 0.55, warn: 1.05, burn: 1.45, w: 5, col: '#ff7a3a' });
 }
 // the chrysanthemum: an orange pinwheel of rice turning out of the eye, slow pods drifting out as big
 // obstacles, and every so often a red ring with one gap opened toward you
