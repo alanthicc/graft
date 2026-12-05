@@ -41,7 +41,8 @@ function update(dt) {
   updatePlayer(dt); updateOgReady(dt); updateLesson(dt);
   updateShots(dt);
   const pace = heatPace();
-  for (const e of enemies) { e.update(e, e.boss || e.part ? dt * (e.rage ? ragePace(e) : 1) * heatBossPace() : dt * pace); rageTick(e, dt); if (e.flashT > 0) e.flashT -= dt; kickDecay(e, dt); }
+  // Stage 4's angled view moves ground units to where their ground shows (16h); elsewhere angGround just runs the update
+  for (const e of enemies) { angGround(e, () => e.update(e, e.boss || e.part ? dt * (e.rage ? ragePace(e) : 1) * heatBossPace() : dt * pace)); rageTick(e, dt); if (e.flashT > 0) e.flashT -= dt; kickDecay(e, dt); }
   heatTick(dt);
   hitEnemies();
   updateEnemyBullets(dt);

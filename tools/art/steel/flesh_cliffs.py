@@ -8,6 +8,10 @@
 #   s4g_0 .. s4g_N   what glows on the beat: cysts, veins, the lamps of the wrecks wedged in the canyons (additive)
 #   s4_wreck0..3     wrecks half sunk in the sea, for the game to bob in the swell
 #   src/game/11d0-s4map.js   the map for gameplay: the height grid, the rivers, spots for ground enemies, sea wrecks
+# With --angled it writes only the land for the angled view (Dec 5, Pat: "Strong angle"), where the game draws the
+# cliff faces itself in perspective: no faces or side walls baked in.
+#   s4t_0 .. s4t_N   the land tops, 360 x 640 each, sea and river channels transparent
+#   s4h_0 .. s4h_N   the height of each texel in game units (grey, 0 sea .. 104 high mesa)
 # One texel = one game unit, like the Stage 3 planet. Saved at 1x (the game draws them at 360 x 640).
 #   python3 tools/art/steel/flesh_cliffs.py
 import json, math, os, sys
@@ -16,6 +20,7 @@ from PIL import Image, ImageFilter
 sys.path.insert(0, os.path.dirname(__file__))
 import graveyard as GY
 
+ANGLED = '--angled' in sys.argv
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..', '..'))
 OUT = os.path.join(ROOT, 'art', 'pixel')
 W, CH = 360, 640
@@ -142,6 +147,7 @@ for j in range(1, MAXF + 1):
     face_dd[ok] = j; face_top[ok] = q[ok]
     found |= hit
 face = face_dd > 0
+if ANGLED: face[:] = False; face_dd[:] = 0
 FH = (face_top - h) * FACE_K
 # the river pours over the cliff where it meets lower ground: those face texels are water, not flesh
 fall = face & (dist < 0.36) & (kindf == 1) & (face_top == H_RIV)
@@ -201,6 +207,7 @@ sband = (np.floor((sz + 5 * (fbm(30, 2, 120) - 0.5)) / 6).astype(int) % 5) == 2
 skv = np.where(sdir > 0, 0.75, 0.3) - 0.25 * (sd / np.maximum((stop - h) * SIDE_K, 1))
 sidx = dither(np.clip(skv, 0, 1), len(FACE)); scol = FACE[sidx]
 scol[sband] = FAT[dither(np.clip(skv * 0.9, 0, 1), len(FAT))][sband] * 0.85
+if ANGLED: side[:] = False
 img[side] = scol[side]; alpha |= side
 # the foot of a sea cliff: a band of foam, lighter where the swell breaks
 foot = sea & ~face & np.roll(face, 1, 0) & ~np.roll(fall, 1, 0)
@@ -301,6 +308,17 @@ for k, (spr, sc, ang, cut, holes, flip) in enumerate(SEA_W):
 
 # ---------- write the chunks ----------
 man = json.load(open(os.path.join(OUT, 'manifest.json')))
+if ANGLED:
+    for c in range(NCH):
+        y1 = L - c * CH; y0 = y1 - CH
+        rgba = np.dstack([np.clip(img[y0:y1], 0, 255), alpha[y0:y1] * 255]).astype(np.uint8)
+        rgba[alpha[y0:y1] == 0, :3] = 0
+        Image.fromarray(rgba, 'RGBA').save(os.path.join(OUT, 's4t_%d.png' % c), optimize=True)
+        Image.fromarray(np.clip(h[y0:y1], 0, 255).astype(np.uint8), 'L').save(os.path.join(OUT, 's4h_%d.png' % c), optimize=True)
+        man['s4t_%d' % c] = {'w': W, 'h': CH}; man['s4h_%d' % c] = {'w': W, 'h': CH}
+    json.dump(man, open(os.path.join(OUT, 'manifest.json'), 'w'), indent=1, sort_keys=True)
+    print('flesh cliffs, angled:', NCH, 'chunks of tops and heights')
+    sys.exit(0)
 for c in range(NCH):
     y1 = L - c * CH; y0 = y1 - CH
     rgba = np.dstack([np.clip(img[y0:y1], 0, 255), alpha[y0:y1] * 255]).astype(np.uint8)

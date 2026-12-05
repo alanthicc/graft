@@ -157,6 +157,26 @@ function vBake() {
     faceL: vRamp([[0, '#b8405c'], [0.3, '#7e1e3a'], [0.7, '#43102a'], [1, '#18040c']], 64),
   });
 }
+// Pat's Gemini art (Dec 5): the artery wall, ridged muscle with rings of old ship metal grown in like stents, on the
+// inner faces; the valve flap's skin and its hull-plate hinge on the leaflets. Read once into pixels when loaded.
+function vArt() {
+  if (VSL.art !== undefined) return VSL.art;
+  if (!artOk('s4vwall') || typeof document === 'undefined') return null;
+  try {
+    const read = (k) => { const im = SPR[k].im, w = im.naturalWidth || im.width, h = im.naturalHeight || im.height, c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); g.drawImage(im, 0, 0); return { w, h, d: g.getImageData(0, 0, w, h).data }; };
+    const v = read('s4vwall'), R = new Uint32Array(v.w * v.h), L = new Uint32Array(v.w * v.h);
+    for (let i = 0; i < R.length; i++) { const o = i * 4; R[i] = vPack(v.d[o], v.d[o + 1], v.d[o + 2]); L[i] = vPack(v.d[o] * 0.7, v.d[o + 1] * 0.7, v.d[o + 2] * 0.7); }
+    let flap = null;
+    if (artOk('s4flap')) {
+      // the flap's middle band, from the hinge spine on its left to its free edge, as rgb triples
+      const f = read('s4flap'), x0 = Math.round(f.w * 0.09), x1 = Math.round(f.w * 0.93), y0 = Math.round(f.h * 0.27), y1 = Math.round(f.h * 0.74);
+      const w = x1 - x0, h = y1 - y0, px = new Uint8Array(w * h * 3);
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const o = ((y + y0) * f.w + x + x0) * 4, q = (y * w + x) * 3; px[q] = f.d[o]; px[q + 1] = f.d[o + 1]; px[q + 2] = f.d[o + 2]; }
+      flap = { w, h, px };
+    }
+    return (VSL.art = { w: v.w, h: v.h, R, L, flap });
+  } catch (e) { return (VSL.art = null); }
+}
 function drawVessel(b) {
   if (!VSL.on || typeof document === 'undefined') return;
   if (!VSL.cv) {
@@ -164,7 +184,7 @@ function drawVessel(b) {
     catch (e) { VSL.cv = false; }
   }
   if (!VSL.cv || !VSL.buf) return;
-  const T = vBake(), buf = VSL.buf, C = VSL.cam, aw = s4M(C.yA), { SR, SF, UR, UF, XLR, XRR, XLF, XRF } = VSL;
+  const T = vBake(), A2 = vArt(), buf = VSL.buf, C = VSL.cam, aw = s4M(C.yA), { SR, SF, UR, UF, XLR, XRR, XLF, XRF } = VSL;
   const HOT = [255, 224, 230], LIP = [255, 154, 174];
   let y0 = H, y1 = -1;
   VSL.fid++;
@@ -190,6 +210,7 @@ function drawVessel(b) {
       const x0 = q ? bR : aL, x1 = q ? aR : bL, F = q ? T.faceR : T.faceL, ia = q ? xrR : xlR, span = (q ? xrF : xlF) - ia;
       for (let x = x0; x < x1; x++) {
         const v = Math.abs(span) < 0.5 ? 0 : clamp((x - ia) / span, 0, 1), wv = wr + (wf - wr) * v; let m = wv % 26; if (m < 0) m += 26; let vi = v * 63 | 0;
+        if (A2) { const row = Math.min(A2.h - 1, (v * (A2.h - 1)) | 0); let col = (wv * 1.1) % A2.w; if (col < 0) col += A2.w; buf[o + x] = (q ? A2.R : A2.L)[row * A2.w + (col | 0)] & keep; continue; }
         if (m < 1.8) vi = Math.min(63, vi + 12); else if (m < 3.2) vi = Math.max(0, vi - 7);
         buf[o + x] = F[G[gr + (x & 127)] * 64 + vi] & keep;
       }
@@ -231,6 +252,8 @@ function drawVessel(b) {
         if (u > 0.93) col = vPack(255, 150 + 74 * c, 170 + 60 * c);
         else if (y > bot) col = vPack(74, 14, 32);
         else if (y === top) col = vPack(214 + 41 * lit, 96 + 118 * lit, 122 + 100 * lit);
+        else if (A2 && A2.flap) { const k2 = (y - top) / Math.max(1, bot - top), F2 = A2.flap, i3 = (Math.min(F2.h - 1, (k2 * (F2.h - 1)) | 0) * F2.w + Math.min(F2.w - 1, (u * (F2.w - 1)) | 0)) * 3, sh = 1.25 - 0.45 * k2 + 0.5 * lit * (1 - k2);
+          col = vPack(F2.px[i3] * sh, F2.px[i3 + 1] * sh, F2.px[i3 + 2] * sh); }
         else { const k2 = (y - top) / Math.max(1, bot - top); col = vPack(184 - 64 * k2 + 60 * lit * (1 - k2), 64 - 34 * k2 + 40 * lit * (1 - k2), 92 - 38 * k2 + 40 * lit * (1 - k2)); }
         buf[y * W + x] = col;
       }

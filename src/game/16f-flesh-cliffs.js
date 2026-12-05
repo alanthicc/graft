@@ -23,6 +23,7 @@ function s4Tick(dt) {
   else if (play) S4.d += scrollV * MAP_K * S4.k * dt;
   S4.lastBg = stageT; S4.v = play ? scrollV * MAP_K * S4.k : 0;
   vTick(dt);
+  angTick();
 }
 const s4Y = (m) => H - (m - S4.d);
 const s4M = (y) => S4.d + (H - y);
@@ -121,12 +122,15 @@ const RIV_BED = '#4a0a14', RIV_MID = '#7a1422', RIV_CELL = ['#b8202e', '#d83a44'
 const RIV_SPEED = 46;
 function s4Current(b) {
   const R = s4Rivers(); if (!R) return;
-  const mT = s4M(-40), mB = s4M(H + 40);
+  // seen at an angle the low ground sinks in toward the ship, so more of the map ahead shows at the top
+  const mT = s4M(angOn() ? -220 : -40), mB = s4M(H + 40);
   for (const r of R) {
     if (r.hi < mB || r.lo > mT) continue;
     // the bed: a thick dark stroke along the river, wide enough to fill the channel under the land's edges
+    // (the angled view draws the river itself, so it only adds the cells, the spores and the falls)
+    const ang = angOn();
     ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-    for (const [col, k] of [[RIV_BED, 2.4], [RIV_MID, 1.4]]) {
+    if (!ang) for (const [col, k] of [[RIV_BED, 2.4], [RIV_MID, 1.4]]) {
       ctx.strokeStyle = col; ctx.beginPath();
       let started = false;
       for (let i = 0; i <= r.end; i++) { const q = r.p[i], y = s4Y(q[1]); if (!started) { ctx.moveTo(q[0], y); started = true; } else ctx.lineTo(q[0], y); }
@@ -136,9 +140,10 @@ function s4Current(b) {
     const n = Math.floor(r.len / 7);
     for (let i = 0; i < n; i++) {
       const sp = RIV_SPEED * (0.75 + 0.5 * hash(i * 13 + 1)) * (1 + 0.35 * b), u = (hash(i * 7 + 5) * r.len + t * sp) % r.len;
-      const [x, m, hw, a] = s4Along(r, u); const y = s4Y(m); if (y < -6 || y > H + 6) continue;
+      const [x, m, hw, a] = s4Along(r, u); const y = s4Y(m); if (y < (ang ? -200 : -6) || y > H + 6) continue;
       const lane = (hash(i * 3 + 9) - 0.5) * 1.6 * hw;
-      const px = x + Math.cos(a + Math.PI / 2) * lane, py = s4Y(m + Math.sin(a + Math.PI / 2) * lane);
+      let px = x + Math.cos(a + Math.PI / 2) * lane, py = s4Y(m + Math.sin(a + Math.PI / 2) * lane);
+      if (ang) { const q = s4Pt(px, py, 40); if (!q || q[1] < -6) continue; px = q[0]; py = q[1]; }
       ctx.fillStyle = RIV_CELL[i % 3]; ctx.globalAlpha = i % 3 === 2 ? 0.8 : 1;
       if (PIX) pxDisc(px, py, i % 5 === 0 ? 1.6 + 0.5 * b : 1); else ctx.fillRect(px - 1, py - 1, 2, 2);
     }
@@ -147,7 +152,8 @@ function s4Current(b) {
     ctx.globalCompositeOperation = 'lighter';
     for (let i = 0; i < ns; i++) {
       const u = (hash(i * 31 + 7) * r.len + t * RIV_SPEED * 1.6) % r.len, [x, m, hw, a] = s4Along(r, u), lane = (hash(i * 17) - 0.5) * hw;
-      const px = x + Math.cos(a + Math.PI / 2) * lane, py = s4Y(m + Math.sin(a + Math.PI / 2) * lane); if (py < -10 || py > H + 10) continue;
+      let px = x + Math.cos(a + Math.PI / 2) * lane, py = s4Y(m + Math.sin(a + Math.PI / 2) * lane); if (py < (ang ? -200 : -10) || py > H + 10) continue;
+      if (ang) { const q = s4Pt(px, py, 40); if (!q || q[1] < -10) continue; px = q[0]; py = q[1]; }
       ctx.globalAlpha = 0.85; ctx.fillStyle = RIV_SPORE; if (PIX) { pxDisc(px, py, 1.2); ctx.globalAlpha = 0.35; pxLine(px, py, px - Math.cos(a) * 7, py + Math.sin(a) * 7, 0.6); }
     }
     ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
@@ -158,6 +164,7 @@ function s4Current(b) {
 // a red plume out into the bile
 // (a river that runs off the far coast, away from you, just spills its plume out past the edge)
 function s4Falls(r, b) {
+  if (angOn()) return angFalls(r, b);
   const x = r.fx, hw = r.mhw, y0 = s4Y(r.mb); if (y0 < -120 || y0 > H + 120) return;
   const fh = r.dir < 0 ? r.fall : 0, y1 = y0 + fh, up = r.dir > 0 ? -1 : 1;
   if (fh) { ctx.fillStyle = RIV_MID; ctx.fillRect(x - hw, y0, hw * 2, fh); }
@@ -179,7 +186,21 @@ function s4Falls(r, b) {
 
 function drawFleshCliffs() {
   beatPulse = heartBeat();
-  const b = beatPulse, sea = s4SeaBake();
+  const b = beatPulse;
+  if (angOn()) {
+    // Strong angle: the shader draws the land, the faces, the sea and the rivers; the live bits ride on top
+    angDraw(b);
+    if (PIX) angSeaWrecks(b);
+    s4Current(b);
+  } else s4FlatLand(b);
+  drawVessel(b);   // the vessel (16g), when you're in it
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.globalAlpha = 0.05 * b; ctx.fillStyle = '#ff2040'; ctx.fillRect(-20, -20, W + 40, H + 40);
+  ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+  speedLines(a => 'rgba(255,190,190,' + a.toFixed(3) + ')');
+}
+function s4FlatLand(b) {
+  const sea = s4SeaBake();
   ctx.fillStyle = '#16281a'; ctx.fillRect(-20, -20, W + 40, H + 40);
   // the sea scrolls with the land and drifts on a slow current of its own; the crests slide the other way
   if (sea) {
@@ -205,10 +226,5 @@ function drawFleshCliffs() {
     ctx.drawImage(SPR[key].im, 0, Math.round((s4Y((k + 1) * CHH)) * PXS) / PXS, W, CHH);
   }
   ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
-  drawVessel(b);   // the vessel (16g), when you're in it
-  ctx.globalCompositeOperation = 'lighter';
-  ctx.globalAlpha = 0.05 * b; ctx.fillStyle = '#ff2040'; ctx.fillRect(-20, -20, W + 40, H + 40);
-  ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
-  speedLines(a => 'rgba(255,190,190,' + a.toFixed(3) + ')');
 }
 const s4Ready = () => s4On() && artOk('s4m_1');
