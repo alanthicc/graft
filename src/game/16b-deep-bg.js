@@ -408,7 +408,7 @@ function drawDeepBackground() {
 }
 // Backgrounds stay quiet so bullets own the screen: after a stage's backdrop is drawn, take some colour out of it
 // and pull its darks and brights a little toward a dim midtone. [saturation taken, midtone, how far toward it]
-const CALM = { 1: [0.25, '#34303c', 0.08], 2: [0.42, '#2a2a34', 0.1], 3: [0.28, '#2c2420', 0.06], 4: [0.3, '#2e2224', 0.1], 5: [0.25, '#2a2832', 0.08] };   // Dec 2: lighter on Stage 5 so the nerve forest keeps its violet
+const CALM = { 1: [0.25, '#34303c', 0.08], 2: [0.42, '#2a2a34', 0.1], 3: [0.28, '#2c2420', 0.06], 4: [0.12, '#2e2224', 0.05], 5: [0.25, '#2a2832', 0.08] };   // Dec 2: lighter on Stage 5 so the nerve forest keeps its violet
 function calmBg(sat, mid, k) {
   ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
   if (sat > 0) { ctx.globalCompositeOperation = 'saturation'; ctx.globalAlpha = sat; ctx.fillStyle = '#808080'; ctx.fillRect(0, 0, cvs.width, cvs.height); }

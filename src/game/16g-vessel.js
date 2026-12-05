@@ -8,7 +8,7 @@
 // Map units as in 16f: m is distance along the flight, and the rim plane is the map's own plane.
 // Dec 5 rethink (Pat: the sea up to the Choir, then the vessel to the heart)
 const VES_IN = 51.5, VES_OUT = 145;       // stage seconds when the vessel's mouth, then its far end, reach the top of the screen
-const VES_CORE = 2, VES_ROLL = 300, VES_TAPER = 260, VES_P = 420, VES_SQ = 12, VES_R = 8, VES_SPD = 280 * MAP_K;
+const VES_TEETH = 5, VLV = 6, VES_CORE = 2, VES_ROLL = 300, VES_TAPER = 260, VES_P = 420, VES_SQ = 12, VES_R = 8, VES_SPD = 280 * MAP_K;
 // the camera: 'trench' looks straight down (rows anchor at the middle of the screen), 'tilt' leans forward
 const VES_CAMS = {
   trench: { yA: 320, sR: () => 1, sF: () => 0.72, face: 0 },
@@ -98,7 +98,7 @@ function vesselTouch(p, dt) {
   if (p.inv <= 0 && p.enter <= 0) for (const v of vValves()) {
     for (const sd of [-1, 1]) {
       const [root, tip] = sd < 0 ? v.L : v.R, u0 = ((180 + (p.x - 180) / v.s) - root) / (tip - root);
-      if (u0 < 0 || u0 > 1.02) continue;
+      if (u0 < 0 || u0 > 1 + (VES_TEETH - 1) / Math.max(1, Math.abs(tip - root))) continue;
       const u = clamp(u0, 0, 1), top = vYc(v, u) - vTh(u) * 0.55 - VES_CORE, bot = vYc(v, u) + vTh(u) * 0.45 + VSL.cam.face + VES_CORE;
       if (p.y > top && p.y < bot) { playerHit(); if (!p.alive) { spark(p.x, p.y, 10, '#ffd0d8', 160); return; } }
     }
@@ -159,24 +159,29 @@ function vBake() {
     faceL: vRamp([[0, '#b8405c'], [0.3, '#7e1e3a'], [0.7, '#43102a'], [1, '#18040c']], 64),
   });
 }
-// Pat's Gemini art (Dec 5): the artery wall, ridged muscle with rings of old ship metal grown in like stents, on the
-// inner faces; the valve flap's skin and its hull-plate hinge on the leaflets. Read once into pixels when loaded.
+// Pat's Gemini concept (Dec 5, "glow veins"), cut into strips by tools/art/s4/vessel_cut.py: wall tops and inner faces
+// for each side, each saved with its veins dim and lit side by side, so the veins can brighten as the squeeze rolls
+// down; a floor tile; and the valve flap. Read once into pixels when loaded.
 function vArt() {
   if (VSL.art !== undefined) return VSL.art;
-  if (!artOk('s4vwall') || typeof document === 'undefined') return null;
+  if (!artOk('s4vfaceL') || typeof document === 'undefined') return null;
   try {
     const read = (k) => { const im = SPR[k].im, w = im.naturalWidth || im.width, h = im.naturalHeight || im.height, c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); g.drawImage(im, 0, 0); return { w, h, d: g.getImageData(0, 0, w, h).data }; };
-    const v = read('s4vwall'), R = new Uint32Array(v.w * v.h), L = new Uint32Array(v.w * v.h);
-    for (let i = 0; i < R.length; i++) { const o = i * 4; R[i] = vPack(v.d[o], v.d[o + 1], v.d[o + 2]); L[i] = vPack(v.d[o] * 0.7, v.d[o + 1] * 0.7, v.d[o + 2] * 0.7); }
+    // VLV steps from dim veins to lit ones
+    const strip = (k) => {
+      const v = read(k), w = v.w >> 1, h = v.h, d = v.d, lv = Array.from({ length: VLV }, () => new Uint32Array(w * h));
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+        const o = (y * v.w + x) * 4, o2 = o + w * 4;
+        for (let q = 0; q < VLV; q++) { const f = q / (VLV - 1); lv[q][y * w + x] = vPack(d[o] + (d[o2] - d[o]) * f, d[o + 1] + (d[o2 + 1] - d[o + 1]) * f, d[o + 2] + (d[o2 + 2] - d[o + 2]) * f); }
+      }
+      return { w, h, lv };
+    };
+    const tops = [strip('s4vtopL'), strip('s4vtopR')], faces = [strip('s4vfaceL'), strip('s4vfaceR')];
+    let floor = null;
+    if (artOk('s4vfloor')) { const f = read('s4vfloor'); floor = [1, 0.72, 0.5].map(m => { const a = new Uint32Array(128 * 128); for (let i = 0; i < a.length; i++) { const x = i & 127, y = i >> 7, o = ((y % f.h) * f.w + (x % f.w)) * 4; a[i] = vPack(f.d[o] * m, f.d[o + 1] * m, f.d[o + 2] * m); } return a; }); }
     let flap = null;
-    if (artOk('s4flap')) {
-      // the flap's middle band, from the hinge spine on its left to its free edge, as rgb triples
-      const f = read('s4flap'), x0 = Math.round(f.w * 0.09), x1 = Math.round(f.w * 0.93), y0 = Math.round(f.h * 0.27), y1 = Math.round(f.h * 0.74);
-      const w = x1 - x0, h = y1 - y0, px = new Uint8Array(w * h * 3);
-      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const o = ((y + y0) * f.w + x + x0) * 4, q = (y * w + x) * 3; px[q] = f.d[o]; px[q + 1] = f.d[o + 1]; px[q + 2] = f.d[o + 2]; }
-      flap = { w, h, px };
-    }
-    return (VSL.art = { w: v.w, h: v.h, R, L, flap });
+    if (artOk('s4vflap')) { const f = read('s4vflap'), px = new Uint8Array(f.w * f.h * 3); for (let i = 0; i < f.w * f.h; i++) { px[i * 3] = f.d[i * 4]; px[i * 3 + 1] = f.d[i * 4 + 1]; px[i * 3 + 2] = f.d[i * 4 + 2]; } flap = { w: f.w, h: f.h, px }; }
+    return (VSL.art = { tops, faces, floor, flap });
   } catch (e) { return (VSL.art = null); }
 }
 function drawVessel(b) {
@@ -205,20 +210,29 @@ function drawVessel(b) {
     const glow = clamp(sq / VES_SQ, 0, 1) * 0.7, lip = vPack(LIP[0] + (HOT[0] - LIP[0]) * glow, LIP[1] + (HOT[1] - LIP[1]) * glow, LIP[2] + (HOT[2] - LIP[2]) * glow);
     const gr = ((wr | 0) & 127) * 128, fr = ((wf | 0) & 127) * 128, fw = 1 / sF, G = T.grain;
     const aL = clamp(Math.ceil(xlR), 0, W), bL = clamp(Math.ceil(xlF), 0, W), bR = clamp(Math.floor(xrF) + 1, 0, W), aR = clamp(Math.floor(xrR) + 1, 0, W);
-    for (let x = 0; x < aL; x++) { const d = xlR - x; buf[o + x] = d < 1.6 ? lip : T.top[G[gr + (x & 127)] * 96 + Math.min(95, d | 0)]; }
-    for (let x = aR; x < W; x++) { const d = x - xrR; buf[o + x] = d < 1.6 ? lip : T.top[G[gr + (x & 127)] * 96 + Math.min(95, d | 0)]; }
+    // the veins brighten as the squeeze passes, so light runs down the walls with each beat
+    const li = A2 ? Math.min(VLV - 1, (vPulse(t - y / VES_ROLL) * (VLV - 0.01)) | 0) : 0;
+    if (A2) {
+      const tL = A2.tops[0], tR = A2.tops[1], rl = ((wr % tL.h) + tL.h) % tL.h | 0, rr = ((wr % tR.h) + tR.h) % tR.h | 0, PL = tL.lv[li], PR = tR.lv[li];
+      for (let x = 0; x < aL; x++) { const d = xlR - x; buf[o + x] = d < 1.6 ? lip : PL[rl * tL.w + Math.min(tL.w - 1, d | 0)]; }
+      for (let x = aR; x < W; x++) { const d = x - xrR; buf[o + x] = d < 1.6 ? lip : PR[rr * tR.w + Math.min(tR.w - 1, d | 0)]; }
+    } else {
+      for (let x = 0; x < aL; x++) { const d = xlR - x; buf[o + x] = d < 1.6 ? lip : T.top[G[gr + (x & 127)] * 96 + Math.min(95, d | 0)]; }
+      for (let x = aR; x < W; x++) { const d = x - xrR; buf[o + x] = d < 1.6 ? lip : T.top[G[gr + (x & 127)] * 96 + Math.min(95, d | 0)]; }
+    }
     // the inner faces, with muscle ridges that run round the vessel, followed down the face
     for (let q = 0; q < 2; q++) {
       const x0 = q ? bR : aL, x1 = q ? aR : bL, F = q ? T.faceR : T.faceL, ia = q ? xrR : xlR, span = (q ? xrF : xlF) - ia;
       for (let x = x0; x < x1; x++) {
         const v = Math.abs(span) < 0.5 ? 0 : clamp((x - ia) / span, 0, 1), wv = wr + (wf - wr) * v; let m = wv % 26; if (m < 0) m += 26; let vi = v * 63 | 0;
-        if (A2) { const row = Math.min(A2.h - 1, (v * (A2.h - 1)) | 0); let col = (wv * 1.1) % A2.w; if (col < 0) col += A2.w; buf[o + x] = (q ? A2.R : A2.L)[row * A2.w + (col | 0)] & keep; continue; }
+        if (A2) { const Fa = A2.faces[q], row = ((wv % Fa.h) + Fa.h) % Fa.h | 0; buf[o + x] = Fa.lv[li][row * Fa.w + Math.min(Fa.w - 1, (v * Fa.w) | 0)] & keep; continue; }
         if (m < 1.8) vi = Math.min(63, vi + 12); else if (m < 3.2) vi = Math.max(0, vi - 7);
         buf[o + x] = F[G[gr + (x & 127)] * 64 + vi] & keep;
       }
     }
     // the floor, darker where it meets the walls
-    for (let x = bL; x < bR; x++) { const dd = Math.min(x - xlF, xrF - x), fx = (180 + (x - 180) * fw) | 0; buf[o + x] = T.floor[dd < 4 ? 2 : dd < 11 ? 1 : 0][fr + (fx & 127)] & keep; }
+    const FLR = A2 && A2.floor ? A2.floor : T.floor;
+    for (let x = bL; x < bR; x++) { const dd = Math.min(x - xlF, xrF - x), fx = (180 + (x - 180) * fw) | 0; buf[o + x] = FLR[dd < 4 ? 2 : dd < 11 ? 1 : 0][fr + (fx & 127)] & keep; }
   }
   if (y1 < 0) return;
   // 2. blood cells streaming along the floor, far below
@@ -259,6 +273,12 @@ function drawVessel(b) {
         else { const k2 = (y - top) / Math.max(1, bot - top); col = vPack(184 - 64 * k2 + 60 * lit * (1 - k2), 64 - 34 * k2 + 40 * lit * (1 - k2), 92 - 38 * k2 + 40 * lit * (1 - k2)); }
         buf[y * W + x] = col;
       }
+    }
+    // Dec 5 (Pat: the gates kill now, so they should look it): a row of broken hull-plate teeth along the free edge
+    const ts = Math.round(v.X(tip)), dir = sd < 0 ? 1 : -1, ycT = vYc(v, 1), t0 = Math.round(ycT - vTh(1) * 0.55) - 3, t1 = Math.round(ycT + vTh(1) * 0.45) + C.face + 2;
+    for (let y = Math.max(0, t0); y <= Math.min(H - 1, t1); y++) {
+      const ph = ((y + v.k * 5) % 5 + 5) % 5, len = Math.round(VES_TEETH * (ph < 3 ? ph / 3 : (5 - ph) / 2) * (0.6 + 0.4 * c));
+      for (let j = 0; j <= len; j++) { const x = ts + dir * j; if (x < 0 || x >= W) continue; buf[y * W + x] = j === len ? vPack(26, 24, 30) : ph < 0.5 || j === 0 ? vPack(156, 160, 168) : vPack(86 - j * 6, 90 - j * 6, 100 - j * 6); }
     }
   }
   // Dec 5 fix (Pat saw layered backgrounds at the vessel's mouth): the offscreen canvas keeps whatever rows it was last

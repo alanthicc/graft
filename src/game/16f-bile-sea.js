@@ -36,7 +36,7 @@ function s4SeaBake() {
     const waves = () => Array.from({ length: 7 }, (_, j) => [Math.round((rnd() - 0.5) * 10), (j % 2 ? 1 : -1) * (2 + Math.round(rnd() * 7)), rnd() * TAU, 0.3 + rnd() * 0.6]);
     const field = (wv) => { const f = new Float32Array(SEA_T * SEA_T); for (let y = 0; y < SEA_T; y++) for (let x = 0; x < SEA_T; x++) { let v = 0; for (const [kx, ky, ph, am] of wv) v += Math.sin(TAU * (kx * x + ky * y) / SEA_T + ph) * am; f[y * SEA_T + x] = v; } return f; };
     const A = field(waves()), B = field(waves());
-    const SEA = [[14, 26, 16], [20, 36, 20], [28, 48, 24], [36, 60, 28]], CR = [[60, 96, 38], [120, 160, 70], [190, 220, 130]];
+    const SEA = [[16, 22, 11], [24, 31, 14], [34, 40, 16], [46, 50, 18]], CR = [[70, 72, 24], [118, 120, 40], [176, 180, 92]];   // olive bile, yellow glints (the Dec 5 concept)
     const base = mk(), crest = mk(), g1 = base.getContext('2d'), g2 = crest.getContext('2d'), i1 = g1.createImageData(SEA_T, SEA_T), i2 = g2.createImageData(SEA_T, SEA_T);
     for (let y = 0; y < SEA_T; y++) for (let x = 0; x < SEA_T; x++) {
       const i = y * SEA_T + x, o = i * 4, v = A[i], d = BAYER[(y & 1) * 2 + (x & 1)];
@@ -52,9 +52,10 @@ function s4SeaBake() {
   } catch (e) { return false; }
 }
 function s4Tile(c, ox, oy) {
-  ox = ((ox % SEA_T) + SEA_T) % SEA_T; oy = ((oy % SEA_T) + SEA_T) % SEA_T;
+  const N = c.width;
+  ox = ((ox % N) + N) % N; oy = ((oy % N) + N) % N;
   ox = Math.round(ox * PXS) / PXS; oy = Math.round(oy * PXS) / PXS;
-  for (let y = oy - SEA_T; y < H; y += SEA_T) for (let x = ox - SEA_T; x < W; x += SEA_T) ctx.drawImage(c, x, y, SEA_T, SEA_T);
+  for (let y = oy - N; y < H; y += N) for (let x = ox - N; x < W; x += N) ctx.drawImage(c, x, y, N, N);
 }
 
 // ---------- the shore and the flesh beyond it (Dec 5, Pat: "a fleshy beach edge and beyond into the choir") ----------
@@ -69,6 +70,20 @@ function s4FleshBake() {
   if (S4.flesh !== null) return S4.flesh;
   S4.flesh = false;
   if (!PIX || typeof document === 'undefined') return false;
+  // Pat's Gemini concept (Dec 5, "glow veins"), cut by tools/art/s4/shore_cut.py: the tissue, and the light its veins give off
+  if (artOk('s4flesh')) {
+    try {
+      const mk = (w) => { const c = document.createElement('canvas'); c.width = w; c.height = 128; return c; }, all = mk(256), base = mk(128), vein = mk(128);
+      const g = all.getContext('2d'); g.drawImage(SPR.s4flesh.im, 0, 0);
+      const d = g.getImageData(0, 0, 256, 128).data;
+      for (const [c, x0] of [[base, 0], [vein, 128]]) {
+        const cg = c.getContext('2d'), id = cg.createImageData(128, 128);
+        for (let y = 0; y < 128; y++) id.data.set(d.subarray((y * 256 + x0) * 4, (y * 256 + x0 + 128) * 4), y * 512);
+        cg.putImageData(id, 0, 0);
+      }
+      return (S4.flesh = { base, vein, art: true });
+    } catch (e) { /* fall through to the drawn flesh */ }
+  }
   try {
     const rnd = mulberry(4412), mk = () => { const c = document.createElement('canvas'); c.width = c.height = SEA_T; return c; };
     const waves = (n, lo, hi) => Array.from({ length: n }, () => [Math.round((rnd() - 0.5) * 2 * lo), Math.round((rnd() - 0.5) * 2 * hi) || 1, rnd() * TAU, 0.4 + rnd() * 0.6]);
@@ -111,8 +126,8 @@ function s4DrawLand(b) {
   ctx.restore();
   ctx.save(); s4ShorePath(0); ctx.clip();
   s4Tile(fl.base, 0, S4.d);
-  ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.3 + 0.5 * b;
-  s4Tile(fl.vein, 0, S4.d);
+  ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = fl.art ? 0.7 * b : 0.3 + 0.5 * b;   // the concept's veins light only on the beat
+  s4Tile(fl.vein, fl.art ? 47 : 0, S4.d + (fl.art ? 83 : 0));   // the concept's veins land off the tile grid, so the repeat is hard to see
   ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
   // the tide line: tissue darkened and glossy where the bile reaches
   for (let k = 0; k < 4; k++) {
@@ -121,7 +136,7 @@ function s4DrawLand(b) {
   }
   ctx.globalAlpha = 1; ctx.restore();
   // foam: two broken lines of bright bile running up the beach and back
-  ctx.fillStyle = 'rgb(190,220,130)';
+  ctx.fillStyle = 'rgb(212,212,150)';
   for (let q = 0; q < 2; q++) {
     const off = q ? lap * 1.8 + 4 : lap;
     for (let x = -20; x < W + 20; x += 1) {
@@ -154,7 +169,7 @@ function s4SeaWrecks(b) {
       }
     } else {
       // rings spreading from the hull, then the hull, then its last lamp
-      ctx.strokeStyle = 'rgba(190,220,130,1)'; ctx.fillStyle = 'rgba(190,220,130,1)';
+      ctx.strokeStyle = 'rgba(200,200,120,1)'; ctx.fillStyle = 'rgba(200,200,120,1)';
       for (let q = 0; q < 2; q++) { const a = ((t * 0.35 + q / 2 + hs) % 1); ctx.globalAlpha = 0.35 * (1 - a); if (PIX) pxRing(x, y + 4, 16 + a * 22, 1); }
       ctx.globalAlpha = 1;
       ctx.drawImage(s.im, Math.round((x - s.w / 2) * PXS) / PXS, Math.round((y - s.h / 2) * PXS) / PXS, s.w, s.h);
@@ -167,13 +182,21 @@ function s4SeaWrecks(b) {
 function drawBileSea() {
   beatPulse = heartBeat();
   const b = beatPulse, sea = s4SeaBake();
-  ctx.fillStyle = '#16281a'; ctx.fillRect(-20, -20, W + 40, H + 40);
+  ctx.fillStyle = '#18200e'; ctx.fillRect(-20, -20, W + 40, H + 40);
   // the sea scrolls and drifts on a slow current of its own; the crests slide the other way
   if (sea) {
     s4Tile(sea.base, t * 3, S4.d + t * 2);
     ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.55 + 0.3 * b;
     s4Tile(sea.crest, -t * 5, S4.d - t * 3);
     ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+  }
+  // the shallows: the bile lit from below as it nears the shore, fading out to sea
+  if (S4.shore !== null) {
+    const ys = s4Y(S4.shore);
+    if (ys > -20 && ys - 200 < H) {
+      const g = ctx.createLinearGradient(0, ys, 0, ys + 200); g.addColorStop(0, 'rgba(70,66,16,0.5)'); g.addColorStop(1, 'rgba(70,66,16,0)');
+      ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = g; ctx.fillRect(-20, ys - 40, W + 40, 240); ctx.globalCompositeOperation = 'source-over';
+    }
   }
   if (PIX) { s4DrawLand(b); s4SeaWrecks(b); }
   drawVessel(b);   // the vessel (16g), when you're in it
