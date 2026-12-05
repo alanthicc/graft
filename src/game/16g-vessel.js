@@ -146,10 +146,10 @@ function vBake() {
     const bx = rnd() * 128, by = rnd() * 128, r = 6 + rnd() * 18, s = rnd() < 0.5 ? -1 : 1;
     for (let y = 0; y < 128; y++) for (let x = 0; x < 128; x++) { let dx = Math.abs(x - bx), dy = Math.abs(y - by); dx = Math.min(dx, 128 - dx); dy = Math.min(dy, 128 - dy); const d = Math.hypot(dx, dy * 1.6) / r; if (d < 1) f[y * 128 + x] += s * (1 - d * d); }
   }
-  const FB = [[24, 5, 12], [34, 8, 18], [46, 12, 24], [58, 16, 30]], floor = [0, 1, 2].map(() => new Uint32Array(128 * 128));
+  const FB = [[24, 5, 12], [34, 8, 18], [46, 12, 24], [58, 16, 30]], floor = [0, 1, 2, 3].map(() => new Uint32Array(128 * 128));
   for (let y = 0; y < 128; y++) for (let x = 0; x < 128; x++) {
     const k = clamp(Math.floor((f[y * 128 + x] + 1.2) / 2.4 * 4 + BAYER[(y & 1) * 2 + (x & 1)] - 0.5), 0, 3), c = FB[k];
-    [1, 0.72, 0.5].forEach((m, q) => { floor[q][y * 128 + x] = vPack(c[0] * m, c[1] * m, c[2] * m); });
+    [1, 0.72, 0.5, 1.22].forEach((m, q) => { floor[q][y * 128 + x] = vPack(c[0] * m, c[1] * m, c[2] * m); });
   }
   return (VSL.tex = {
     grain, floor,
@@ -178,7 +178,7 @@ function vArt() {
     };
     const tops = [strip('s4vtopL'), strip('s4vtopR')], faces = [strip('s4vfaceL'), strip('s4vfaceR')];
     let floor = null;
-    if (artOk('s4vfloor')) { const f = read('s4vfloor'); floor = [1, 0.72, 0.5].map(m => { const a = new Uint32Array(128 * 128); for (let i = 0; i < a.length; i++) { const x = i & 127, y = i >> 7, o = ((y % f.h) * f.w + (x % f.w)) * 4; a[i] = vPack(f.d[o] * m, f.d[o + 1] * m, f.d[o + 2] * m); } return a; }); }
+    if (artOk('s4vfloor')) { const f = read('s4vfloor'); floor = [1, 0.72, 0.5, 1.22].map(m => { const a = new Uint32Array(128 * 128); for (let i = 0; i < a.length; i++) { const x = i & 127, y = i >> 7, o = ((y % f.h) * f.w + (x % f.w)) * 4; a[i] = vPack(f.d[o] * m, f.d[o + 1] * m, f.d[o + 2] * m); } return a; }); }
     let flap = null;
     if (artOk('s4vflap')) { const f = read('s4vflap'), px = new Uint8Array(f.w * f.h * 3); for (let i = 0; i < f.w * f.h; i++) { px[i * 3] = f.d[i * 4]; px[i * 3 + 1] = f.d[i * 4 + 1]; px[i * 3 + 2] = f.d[i * 4 + 2]; } flap = { w: f.w, h: f.h, px }; }
     return (VSL.art = { tops, faces, floor, flap });
@@ -232,7 +232,18 @@ function drawVessel(b) {
     }
     // the floor, darker where it meets the walls
     const FLR = A2 && A2.floor ? A2.floor : T.floor;
-    for (let x = bL; x < bR; x++) { const dd = Math.min(x - xlF, xrF - x), fx = (180 + (x - 180) * fw) | 0; buf[o + x] = FLR[dd < 4 ? 2 : dd < 11 ? 1 : 0][fr + (fx & 127)] & keep; }
+    // Dec 5 (Pat: keep it unobtrusive, "still it can be done better"): muscle rings cross the floor, each a dark groove
+    // with a lit lip, so its depth reads as it scrolls; and faint dashes of the blood current race down it, faster
+    // than the floor itself.
+    let rg = wf % 44; if (rg < 0) rg += 44;
+    const ring = rg < 3 ? 1 : rg < 4.6 ? -1 : 0, cur = Math.floor((wf + t * 75) / 11);
+    for (let x = bL; x < bR; x++) {
+      const dd = Math.min(x - xlF, xrF - x), fx = (180 + (x - 180) * fw) | 0;
+      let lv = dd < 4 ? 2 : dd < 11 ? 1 : 0;
+      if (ring > 0) lv = Math.min(2, lv + 1); else if (ring < 0 && lv === 0) lv = 3;
+      else if (lv === 0 && ((fx >> 1) * 7 + cur * 13) % 19 === 0) lv = 3;
+      buf[o + x] = FLR[lv][fr + (fx & 127)] & keep;
+    }
   }
   if (y1 < 0) return;
   // 2. blood cells streaming along the floor, far below
@@ -287,6 +298,8 @@ function drawVessel(b) {
   VSL.cx2.putImageData(VSL.img, 0, 0, 0, p0, W, p1 - p0);
   VSL.dirty0 = Math.max(0, y0 - 2); VSL.dirty1 = Math.min(H, y1 + 3);
   ctx.drawImage(VSL.cv, 0, 0, W, H);
+  // a faint warm light far down the vessel, swelling on the beat: depth without anything that competes with bullets
+  { const ym = H * 0.42 | 0; if (XRF[ym] - XLF[ym] > 40) { ctx.globalAlpha = 0.45 + 0.35 * b; glowDot((XLF[ym] + XRF[ym]) / 2, ym, 110, 'rgba(110,26,38,0.3)'); ctx.globalAlpha = 1; } }
   // your ship's shadow on the floor far below: the surest sign of how deep it is
   if (player.alive && state === 'play') {
     const yy = clamp(Math.round(player.y), 0, H), ww = (player.x - 180) / SR[yy] + 180, yS = vRow(UF, aw, aw + UR[yy] - 26);

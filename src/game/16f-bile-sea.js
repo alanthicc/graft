@@ -60,6 +60,81 @@ function s4Tile(c, ox, oy) {
   for (let y = oy - N; y < H; y += N) for (let x = ox - N; x < W; x += N) ctx.drawImage(c, x, y, N, N);
 }
 
+// ---------- Dec 5 (Pat: "the water looks too calm"): the sea churns ----------
+// Long swells roll down the screen faster than the scroll, glowing patches of bile drift under the surface, foam
+// flecks break and fade, and bubbles rise and pop. All of it dim and warm, so the bullets stay the brightest thing.
+// It has its own random stream, so drawing never touches the game's.
+const S4C = { rnd: mulberry(4104), foam: [], pops: [], lt: -1, live: null };
+// the surface itself, worked out live on a coarse grid: a big warped swell that heaves, and fast ridged wave crests
+// bent across it that roll toward you. The grid is pinned to the sea (rows shift down as it scrolls) and half its
+// rows are worked out each frame, so it costs about as much as a sprite layer; a slow phone gets bigger cells.
+const SEA_C = [[14, 20, 9], [22, 29, 12], [32, 38, 15], [44, 48, 17], [60, 64, 20]], SEA_CR = [[184, 182, 122], [150, 150, 80], [96, 98, 34]];
+const FS_K = 1 / TAU;
+function fsin(x) { x *= FS_K; x -= Math.round(x); x *= TAU; const y = 1.2732395 * x - 0.4052847 * x * Math.abs(x); return 0.225 * (y * Math.abs(y) - y) + y; }   // within 0.002 of Math.sin
+function s4LiveRow(L, y, T, cb) {
+  const sc = L.sc, LW = L.w, d = L.im.data, su = L.su;
+  const v = (H - (y - 1) * sc + L.d0) * 0.016, sv = fsin(v * 1.1 - T * 0.4), sv2 = v * 0.8 + T * 0.35, by = (y & 1) * 2;
+  for (let x = 0; x < LW; x++) {
+    const u = x * sc * 0.016, w1 = su[x] + sv;
+    const qx = u + 0.9 * fsin(sv2 + w1), qy = v + 0.9 * fsin(u * 0.9 - T * 0.3 + 0.5 * w1);
+    const f = (fsin(qx * 2.1 + qy * 1.3 + T * 0.8) + 0.6 * fsin(qy * 2.4 - qx * 1.7 - T * 0.6)) / 1.6;
+    const g = fsin(qy * 5.2 + qx * 1.1 + fsin(qx * 2.3 + T * 0.9) * 1.3 - T * 2.2), ridge = 1 - Math.abs(g);
+    let c;
+    if (ridge > cb && g > 0 && f > -0.1) c = SEA_CR[ridge > 0.96 && f > 0.55 ? 0 : f > 0.45 ? 1 : 2];
+    else { const k = Math.floor((f * 0.75 + 0.35 * g + 0.75) * 2.5 + BAYER[by + (x & 1)] - 0.5); c = SEA_C[k < 0 ? 0 : k > 4 ? 4 : k]; }
+    const o = (y * LW + x) << 2; d[o] = c[0]; d[o + 1] = c[1]; d[o + 2] = c[2]; d[o + 3] = 255;
+  }
+}
+function s4Live(b) {
+  if (!PIX || typeof document === 'undefined') return false;
+  const sc = PERF.lite ? 4 : 2, LW = Math.ceil(W / sc) + 1, LH = Math.ceil(H / sc) + 2;
+  let L = S4C.live;
+  if (L === false) return false;
+  if (!L || L.sc !== sc) {
+    try { const c = document.createElement('canvas'); c.width = LW; c.height = LH; const g = c.getContext('2d'); L = S4C.live = { sc, w: LW, h: LH, c, g, im: g.createImageData(LW, LH), su: new Float32Array(LW), n: 0, d0: null }; }
+    catch (e) { return (S4C.live = false); }
+  }
+  const T = t, cb = 0.89 - 0.04 * b;
+  for (let x = 0; x < LW; x++) L.su[x] = fsin(x * sc * 0.016 * 1.3 + T * 0.5);
+  let fresh = 0;   // rows at the top that scrolled in and need working out now
+  if (L.d0 === null || S4.d - L.d0 >= LH * sc || S4.d < L.d0) { L.d0 = Math.floor(S4.d / sc) * sc; fresh = LH; }
+  else if (S4.d - L.d0 >= sc) { const k = Math.floor((S4.d - L.d0) / sc); L.im.data.copyWithin(k * LW * 4, 0, (LH - k) * LW * 4); L.d0 += k * sc; fresh = k; }
+  const par = L.n++ & 1;
+  for (let y = 0; y < LH; y++) if (y < fresh || (y & 1) === par) s4LiveRow(L, y, T, cb);
+  L.g.putImageData(L.im, 0, 0);
+  ctx.save(); ctx.imageSmoothingEnabled = false; ctx.drawImage(L.c, 0, 0, LW, LH, 0, Math.round(S4.d - L.d0 - sc), LW * sc, LH * sc); ctx.restore();
+  return true;
+}
+function s4Churn(b) {
+  const dt = S4C.lt < 0 ? 0 : clamp(t - S4C.lt, 0, 0.1); S4C.lt = t;
+  const r = S4C.rnd, v = S4.v;
+  // bile lit from below: a few soft patches that wander and swell on the beat
+  ctx.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < 4; i++) {
+    const px = 180 + 150 * Math.sin(t * 0.13 + i * 2.3) + 40 * Math.sin(t * 0.31 + i), py = ((i * 197 + S4.d * 0.6 + t * 9) % (H + 200)) - 100;
+    ctx.globalAlpha = 0.3 + 0.3 * b; glowDot(px, py, 70 + 18 * Math.sin(t * 0.7 + i), 'rgba(90,96,20,0.3)');
+  }
+  ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+  // foam flecks break and fade, and bubbles rise and pop
+  for (let n = dt * (22 + 26 * b); n > 0; n--) { if (n < 1 && r() > n) break; S4C.foam.push({ x: r() * W, y: r() * H, life: 0.6 + r() * 1.1, a: 0, n: 2 + Math.floor(r() * 4), s: r() * 9 }); }
+  if (r() < dt * 3) S4C.pops.push({ x: 20 + r() * (W - 40), y: r() * H, a: 0 });
+  ctx.fillStyle = '#b8b47a';
+  for (const f of S4C.foam) {
+    f.a += dt; f.y += (v + 16) * dt; f.x += 4 * dt;
+    const k = f.a / f.life; if (k >= 1) continue;
+    ctx.globalAlpha = 0.55 * (k < 0.2 ? k / 0.2 : 1 - (k - 0.2) / 0.8);
+    for (let i = 0; i < f.n; i++) pxDisc(f.x + Math.round(Math.sin(f.s + i * 2.1) * 2.5), f.y + Math.round(Math.cos(f.s + i * 1.7) * 1.5), 0.6);
+  }
+  S4C.foam = S4C.foam.filter(f => f.a < f.life && f.y < H + 10);
+  ctx.fillStyle = '#8a8a44';
+  for (const p of S4C.pops) {
+    p.a += dt; p.y += v * dt; if (p.a > 0.7) continue;
+    ctx.globalAlpha = 0.7 * (1 - p.a / 0.7); pxDisc(p.x, p.y, 1 + p.a * 6, 0.6);
+  }
+  S4C.pops = S4C.pops.filter(p => p.a <= 0.7);
+  ctx.globalAlpha = 1;
+}
+
 // ---------- the shore and the flesh beyond it (Dec 5, Pat: "a fleshy beach edge and beyond into the choir") ----------
 // The shore reaches the top of the screen at SHORE_T on the stage clock (anchored like the vessel, so a held Choir
 // doesn't move it). Past it the ground is living tissue: folds, pores and veins that brighten on the beat, kept dark
@@ -195,10 +270,13 @@ function drawBileSea() {
   ctx.fillStyle = '#18200e'; ctx.fillRect(-20, -20, W + 40, H + 40);
   // the sea scrolls and drifts on a slow current of its own; the crests slide the other way
   if (sea) {
-    s4Tile(sea.base, t * 3, S4.d + t * 2);
-    ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.55 + 0.3 * b;
-    s4Tile(sea.crest, -t * 5, S4.d - t * 3);
-    ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+    if (!s4Live(b)) {
+      s4Tile(sea.base, t * 3, S4.d + t * 2);
+      ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.55 + 0.3 * b;
+      s4Tile(sea.crest, -t * 5, S4.d - t * 3);
+      ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+    }
+    s4Churn(b);
   }
   // the shallows: the bile lit from below as it nears the shore, fading out to sea
   if (S4.shore !== null) {
