@@ -245,23 +245,31 @@ function s4SeaWrecks(b) {
     const m = slot * S4_SEAW_STEP + hash(slot * 5 + 1) * S4_SEAW_STEP * 0.6, x = 40 + hash(slot * 11 + 2) * (W - 80);
     const wk = list[Math.abs(slot) % list.length], land = S4.shore !== null && m > s4ShoreM(x) - 10 && (S4.shore2 === null || m < s4Shore2M(x) + 10);
     const y = s4Y(m) + (land ? 0 : Math.sin(t * 0.9 + slot) * 1.2), s = SPR[wk.k];
-    if (land) {
-      // swallowed by the flesh: a dark pit round the hull, then the hull, then tissue grown back over its edges
-      ctx.globalAlpha = 0.35; ctx.fillStyle = '#12030a'; pxDisc(x, y + 3, Math.min(s.w, s.h) * 0.28); ctx.globalAlpha = 1;
-      ctx.drawImage(s.im, Math.round((x - s.w / 2) * PXS) / PXS, Math.round((y - s.h / 2) * PXS) / PXS, s.w, s.h);
-      for (let q = 0; q < 7; q++) {
-        const a = hash(slot * 31 + q) * TAU, rx = s.w * 0.42, ry = s.h * 0.42;
-        ctx.fillStyle = q % 2 ? '#3a0c14' : '#4e121c'; pxDisc(x + Math.cos(a) * rx, y + Math.sin(a) * ry, 3 + 3 * hash(slot + q * 3));
-      }
-    } else {
-      // rings spreading from the hull, then the hull, then its last lamp
-      ctx.strokeStyle = 'rgba(200,200,120,1)'; ctx.fillStyle = 'rgba(200,200,120,1)';
-      for (let q = 0; q < 2; q++) { const a = ((t * 0.35 + q / 2 + hs) % 1); ctx.globalAlpha = 0.35 * (1 - a); if (PIX) pxRing(x, y + 4, 16 + a * 22, 1); }
-      ctx.globalAlpha = 1;
-      ctx.drawImage(s.im, Math.round((x - s.w / 2) * PXS) / PXS, Math.round((y - s.h / 2) * PXS) / PXS, s.w, s.h);
-    }
+    if (land) continue;   // the flesh has its own wreckage (s4FleshBits)
+    // rings spreading from the hull, then the hull, then its last lamp
+    ctx.strokeStyle = 'rgba(200,200,120,1)'; ctx.fillStyle = 'rgba(200,200,120,1)';
+    for (let q = 0; q < 2; q++) { const a = ((t * 0.35 + q / 2 + hs) % 1); ctx.globalAlpha = 0.35 * (1 - a); if (PIX) pxRing(x, y + 4, 16 + a * 22, 1); }
+    ctx.globalAlpha = 1;
+    ctx.drawImage(s.im, Math.round((x - s.w / 2) * PXS) / PXS, Math.round((y - s.h / 2) * PXS) / PXS, s.w, s.h);
     for (const [lx, ly] of wk.lamps || []) { ctx.globalAlpha = 0.25 + 0.6 * b; glowDot(x + lx, y + ly, 3, 'rgba(255,170,80,0.8)'); }
     ctx.globalAlpha = 1;
+  }
+}
+
+// wreckage the flesh has grown over: ribs, a plate, cables, a hatch, a girder, a pile of shrapnel (Pat's Gemini
+// sheet, cut by tools/art/s4/bits_cut.py). Dec 5 Pat: "remove that random wreckage in the flesh and use these assets".
+const S4_BIT_STEP = 130, S4_BITS = ['s4_bit0', 's4_bit1', 's4_bit2', 's4_bit3', 's4_bit4', 's4_bit5', 's4_bit6', 's4_bit7'];
+function s4FleshBits() {
+  if (S4.shore === null) return;
+  const list = S4_BITS.filter(k => artOk(k)); if (!list.length) return;
+  const m0 = s4M(H + 60), m1 = s4M(-60);
+  for (let slot = Math.floor(m0 / S4_BIT_STEP); slot <= Math.floor(m1 / S4_BIT_STEP); slot++) {
+    if (hash(slot * 13 + 5) < 0.4) continue;
+    const m = slot * S4_BIT_STEP + hash(slot * 3 + 7) * S4_BIT_STEP * 0.7, x = 30 + hash(slot * 17 + 1) * (W - 60);
+    if (!(m > s4ShoreM(x) + 30 && (S4.shore2 === null || m < s4Shore2M(x) - 30))) continue;
+    const s = SPR[list[Math.floor(hash(slot * 29 + 11) * list.length) % list.length]], y = s4Y(m);
+    ctx.globalAlpha = 0.4; ctx.fillStyle = '#12030a'; pxDisc(x + 2, y + 3, Math.min(s.w, s.h) * 0.42); ctx.globalAlpha = 1;   // sunk into a dark hollow
+    ctx.drawImage(s.im, Math.round((x - s.w / 2) * PXS) / PXS, Math.round((y - s.h / 2) * PXS) / PXS, s.w, s.h);
   }
 }
 
@@ -294,7 +302,7 @@ function drawBileSea() {
       ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = g; ctx.fillRect(-20, ys - 200, W + 40, 240); ctx.globalCompositeOperation = 'source-over';
     }
   }
-  if (PIX) { s4DrawLand(b); s4SeaWrecks(b); }
+  if (PIX) { s4DrawLand(b); s4FleshBits(); s4SeaWrecks(b); }
   drawVessel(b);   // the vessel (16g), when you're in it
   ctx.globalCompositeOperation = 'lighter';
   ctx.globalAlpha = 0.05 * b; ctx.fillStyle = '#ff2040'; ctx.fillRect(-20, -20, W + 40, H + 40);
