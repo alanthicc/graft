@@ -54,10 +54,10 @@ function s4SeaBake() {
   } catch (e) { return false; }
 }
 function s4Tile(c, ox, oy) {
-  const N = c.width;
-  ox = ((ox % N) + N) % N; oy = ((oy % N) + N) % N;
+  const N = c.width, M = c.height;
+  ox = ((ox % N) + N) % N; oy = ((oy % M) + M) % M;
   ox = Math.round(ox * PXS) / PXS; oy = Math.round(oy * PXS) / PXS;
-  for (let y = oy - N; y < H; y += N) for (let x = ox - N; x < W; x += N) ctx.drawImage(c, x, y, N, N);
+  for (let y = oy - M; y < H; y += M) for (let x = ox - N; x < W; x += N) ctx.drawImage(c, x, y, N, M);
 }
 
 // ---------- Dec 5 (Pat: "the water looks too calm"): the sea churns ----------
@@ -151,15 +151,16 @@ function s4FleshBake() {
   if (S4.flesh !== null) return S4.flesh;
   S4.flesh = false;
   if (!PIX || typeof document === 'undefined') return false;
-  // Pat's Gemini concept (Dec 5, "glow veins"), cut by tools/art/s4/shore_cut.py: the tissue, and the light its veins give off
+  // Pat's Gemini flesh floor (Dec 5), cut by tools/art/s4/flesh_cut.py: one screen of tissue, and the light its veins give off
   if (artOk('s4flesh')) {
     try {
-      const mk = (w) => { const c = document.createElement('canvas'); c.width = w; c.height = 128; return c; }, all = mk(256), base = mk(128), vein = mk(128);
-      const g = all.getContext('2d'); g.drawImage(SPR.s4flesh.im, 0, 0);
-      const d = g.getImageData(0, 0, 256, 128).data;
-      for (const [c, x0] of [[base, 0], [vein, 128]]) {
-        const cg = c.getContext('2d'), id = cg.createImageData(128, 128);
-        for (let y = 0; y < 128; y++) id.data.set(d.subarray((y * 256 + x0) * 4, (y * 256 + x0 + 128) * 4), y * 512);
+      const im = SPR.s4flesh.im, tw = im.width >> 1, th = im.height;
+      const mk = (w) => { const c = document.createElement('canvas'); c.width = w; c.height = th; return c; }, all = mk(tw * 2), base = mk(tw), vein = mk(tw);
+      const g = all.getContext('2d'); g.drawImage(im, 0, 0);
+      const d = g.getImageData(0, 0, tw * 2, th).data;
+      for (const [c, x0] of [[base, 0], [vein, tw]]) {
+        const cg = c.getContext('2d'), id = cg.createImageData(tw, th);
+        for (let y = 0; y < th; y++) id.data.set(d.subarray((y * tw * 2 + x0) * 4, (y * tw * 2 + x0 + tw) * 4), y * tw * 4);
         cg.putImageData(id, 0, 0);
       }
       return (S4.flesh = { base, vein, art: true });
@@ -209,8 +210,8 @@ function s4DrawLand(b) {
   ctx.restore();
   ctx.save(); s4ShorePath(0); ctx.clip();
   s4Tile(fl.base, 0, S4.d);
-  ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = fl.art ? 0.7 * b : 0.3 + 0.5 * b;   // the concept's veins light only on the beat
-  s4Tile(fl.vein, fl.art ? 47 : 0, S4.d + (fl.art ? 83 : 0));   // the concept's veins land off the tile grid, so the repeat is hard to see
+  ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = fl.art ? 0.6 * b : 0.3 + 0.5 * b;   // the veins glow faintly in the tissue and flare on the beat
+  s4Tile(fl.vein, 0, S4.d);
   ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
   // the tide line: tissue darkened and glossy where the bile reaches
   for (let k = 0; k < 4; k++) {
