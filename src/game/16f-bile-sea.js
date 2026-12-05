@@ -2,12 +2,12 @@
 // Dec 5 (Pat: the angled flesh cliffs were "hard to read", strip it to its bones): the land is gone. You come in over
 // a sea of glowing bile where wrecks of the swallowed fleet lie half sunk, the divers swim under it and surface to
 // fire (11d6). Dec 5 (Pat: "it's kinda boring leading up to the choir"): the sea washes up on a beach of flesh and
-// you fly on over the living ground into the Choir; after it the vessel swallows you (16g) and carries you to the heart. Everything swells on
+// you fly on over the living ground into the Choir; after it the vessel swallows you (16g) and empties you back out over the sea, where the First Graft waits. Everything swells on
 // the beat. Map units: m is distance along the flight from the start; the bottom of the screen is at m = S4.d.
 const MAP_K = 0.22;            // the sea's share of the scroll; things on the surface ride at scrollV * MAP_K
-const S4 = { d: 0, v: 0, k: 1, lastBg: -1, sea: null, flesh: null, shore: null };
+const S4 = { d: 0, v: 0, k: 1, lastBg: -1, sea: null, flesh: null, shore: null, shore2: null };
 const s4On = () => stageN === 4;
-function s4Reset() { S4.d = 0; S4.lastBg = 0; S4.k = 1; S4.shore = null; if (typeof vReset === 'function') vReset(); }
+function s4Reset() { S4.d = 0; S4.lastBg = 0; S4.k = 1; S4.shore = null; S4.shore2 = null; if (typeof vReset === 'function') vReset(); }
 // The sea runs on the stage clock, not the background clock, so the vessel arrives when its waves do. The stage
 // clock stops while a guardian holds the screen (the Choir can take a minute), so the sea slows to a crawl then too,
 // the way a shmup's scroll eases off for a midboss.
@@ -21,6 +21,8 @@ function s4Tick(dt) {
   S4.lastBg = stageT; S4.v = play ? scrollV * MAP_K * S4.k : 0;
   if (S4.shore === null && stageT >= SHORE_T) S4.shore = s4M(0) - (stageT - SHORE_T) * 280 * MAP_K;
   vTick(dt);
+  // Dec 5 (Pat): the vessel empties back out over the sea, where the First Graft waits; the land ends at its mouth
+  if (S4.shore2 === null && VSL.m0 !== null) S4.shore2 = VSL.m1 + 170;
 }
 const s4Y = (m) => H - (m - S4.d);
 const s4M = (y) => S4.d + (H - y);
@@ -64,8 +66,12 @@ function s4Tile(c, ox, oy) {
 // so the bullets stay the brightest thing on screen.
 const SHORE_T = 33;
 const s4ShoreM = (x) => S4.shore + 26 * Math.sin(x / 37 + 1.3) + 14 * Math.sin(x / 13 + 4) + 5 * Math.sin(x / 5.3);
+// the far shore, where the land gives way to the sea again past the vessel's mouth (null until the vessel is laid out)
+const s4Shore2M = (x) => S4.shore2 + 22 * Math.sin(x / 41 + 0.4) + 12 * Math.sin(x / 11 + 2) + 4 * Math.sin(x / 4.7);
 // is the ground at screen row y (across the middle of the screen) flesh rather than sea?
-const s4Land = (y, x) => S4.shore !== null && s4M(y) > s4ShoreM(x ?? 180) + 20;
+const s4Land = (y, x) => { const m = s4M(y); return S4.shore !== null && m > s4ShoreM(x ?? 180) + 20 && (S4.shore2 === null || m < s4Shore2M(x ?? 180) - 20); };
+// the far shore's row on screen at x, or above the screen while there is none
+const s4FarY = (x) => S4.shore2 === null ? -20 : Math.max(-20, s4Y(s4Shore2M(x)));
 function s4FleshBake() {
   if (S4.flesh !== null) return S4.flesh;
   S4.flesh = false;
@@ -111,13 +117,15 @@ function s4FleshBake() {
     return (S4.flesh = { base, vein });
   } catch (e) { return false; }
 }
-function s4ShorePath(dy) {
-  ctx.beginPath(); ctx.moveTo(-20, -20); ctx.lineTo(W + 20, -20);
+function s4ShorePath(dy) {   // the land between the near shore and the far one, grown by dy on both edges
+  ctx.beginPath();
+  for (let x = -20; x <= W + 20; x += 2) { const y = S4.shore2 === null ? -20 : s4FarY(x) - dy; x === -20 ? ctx.moveTo(x, y) : ctx.lineTo(x, y); }
   for (let x = W + 20; x >= -20; x -= 2) ctx.lineTo(x, s4Y(s4ShoreM(x)) + dy);
   ctx.closePath();
 }
 function s4DrawLand(b) {
-  if (S4.shore === null || s4Y(S4.shore + 50) > H + 20) return;
+  if (S4.shore === null || s4Y(S4.shore - 50) < -20) return;   // the land is still above the screen (Dec 5 fix: this was upside down, so the land vanished once the shore passed below)
+  if (S4.shore2 !== null && s4Y(S4.shore2 + 50) > H + 20) return;   // the land has passed below the screen
   const fl = s4FleshBake(); if (!fl) return;
   const lap = 3 + 2.5 * Math.sin(t * 1.4);
   // the wet sand line: dark bile soaked into the edge, then the foam where the swell runs up and drains back
@@ -133,6 +141,7 @@ function s4DrawLand(b) {
   for (let k = 0; k < 4; k++) {
     ctx.globalAlpha = 0.5 - k * 0.11; ctx.fillStyle = '#10180e';
     for (let x = -20; x < W + 20; x += 2) { const y = s4Y(s4ShoreM(x)) - 2 - k * 3; ctx.fillRect(x, y - 3, 2, 3); }
+    if (S4.shore2 !== null) for (let x = -20; x < W + 20; x += 2) { const y = s4Y(s4Shore2M(x)) + 2 + k * 3; ctx.fillRect(x, y, 2, 3); }
   }
   ctx.globalAlpha = 1; ctx.restore();
   // foam: two broken lines of bright bile running up the beach and back
@@ -144,6 +153,7 @@ function s4DrawLand(b) {
       if (h < 0.35) continue;
       ctx.globalAlpha = (q ? 0.3 : 0.65) * (0.6 + 0.4 * h);
       ctx.fillRect(x, Math.round((s4Y(s4ShoreM(x)) + off) * PXS) / PXS, 1, 1 / PXS);
+      if (S4.shore2 !== null) ctx.fillRect(x, Math.round((s4Y(s4Shore2M(x)) - off) * PXS) / PXS, 1, 1 / PXS);
     }
   }
   ctx.globalAlpha = 1;
@@ -157,7 +167,7 @@ function s4SeaWrecks(b) {
   for (let slot = Math.floor(m0 / S4_SEAW_STEP); slot <= Math.floor(m1 / S4_SEAW_STEP); slot++) {
     const hs = hash(slot * 7 + 3); if (hs < 0.55) continue;
     const m = slot * S4_SEAW_STEP + hash(slot * 5 + 1) * S4_SEAW_STEP * 0.6, x = 40 + hash(slot * 11 + 2) * (W - 80);
-    const wk = list[Math.abs(slot) % list.length], land = S4.shore !== null && m > s4ShoreM(x) - 10;
+    const wk = list[Math.abs(slot) % list.length], land = S4.shore !== null && m > s4ShoreM(x) - 10 && (S4.shore2 === null || m < s4Shore2M(x) + 10);
     const y = s4Y(m) + (land ? 0 : Math.sin(t * 0.9 + slot) * 1.2), s = SPR[wk.k];
     if (land) {
       // swallowed by the flesh: a dark pit round the hull, then the hull, then tissue grown back over its edges
@@ -196,6 +206,13 @@ function drawBileSea() {
     if (ys > -20 && ys - 200 < H) {
       const g = ctx.createLinearGradient(0, ys, 0, ys + 200); g.addColorStop(0, 'rgba(70,66,16,0.5)'); g.addColorStop(1, 'rgba(70,66,16,0)');
       ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = g; ctx.fillRect(-20, ys - 40, W + 40, 240); ctx.globalCompositeOperation = 'source-over';
+    }
+  }
+  if (S4.shore2 !== null) {   // and off the far shore, out toward the First Graft
+    const ys = s4Y(S4.shore2);
+    if (ys < H + 20 && ys + 200 > 0) {
+      const g = ctx.createLinearGradient(0, ys, 0, ys - 200); g.addColorStop(0, 'rgba(70,66,16,0.5)'); g.addColorStop(1, 'rgba(70,66,16,0)');
+      ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = g; ctx.fillRect(-20, ys - 200, W + 40, 240); ctx.globalCompositeOperation = 'source-over';
     }
   }
   if (PIX) { s4DrawLand(b); s4SeaWrecks(b); }
