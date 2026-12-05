@@ -3,12 +3,12 @@
 // the wall tops are close to you, their inner faces slope down to a floor far below that drifts slower, and the walls
 // squeeze in on every heartbeat, the bulge rolling down the screen. Every few seconds a valve spans the top of the
 // trench: two leaflets that snap nearly shut on the lub, the gap left of centre at one valve and right at the next.
-// You fly at the height of the wall tops, so the walls and the leaflets are what you keep off; touching them scrapes a
-// graft off your shell and shoves you back (Pat can make that harsher).
+// You fly at the height of the wall tops, so the walls and the leaflets are what you keep off: a wall scrapes a graft off
+// your shell and shoves you back, and a leaflet kills (Dec 5, Pat: the gates are a real hazard).
 // Map units as in 16f: m is distance along the flight, and the rim plane is the map's own plane.
 // Dec 5 rethink (Pat: the sea up to the Choir, then the vessel to the heart)
 const VES_IN = 51.5, VES_OUT = 145;       // stage seconds when the vessel's mouth, then its far end, reach the top of the screen
-const VES_ROLL = 300, VES_TAPER = 260, VES_P = 420, VES_SQ = 12, VES_R = 8, VES_SPD = 280 * MAP_K;
+const VES_CORE = 2, VES_ROLL = 300, VES_TAPER = 260, VES_P = 420, VES_SQ = 12, VES_R = 8, VES_SPD = 280 * MAP_K;
 // the camera: 'trench' looks straight down (rows anchor at the middle of the screen), 'tilt' leans forward
 const VES_CAMS = {
   trench: { yA: 320, sR: () => 1, sF: () => 0.72, face: 0 },
@@ -83,7 +83,7 @@ const vRim = (y, side) => { const [a, b] = vEdges(clamp(y, 0, H)); return side <
 // the side with fewer wall enemies on it, or either
 const vSide = () => { let n = 0; for (const e of enemies) if (e.wall && !e.dead) n += e.wall; return n > 0 ? -1 : n < 0 ? 1 : (Math.random() < 0.5 ? -1 : 1); };
 
-// ---------- contact: the walls and the leaflets push you out, and scrape a graft off on the way ----------
+// ---------- contact: the walls push you out and scrape a graft off on the way; the leaflets kill ----------
 function vesselTouch(p, dt) {
   if (!VSL.on || !p.alive || stageN !== 4) return;
   if (VSL.shove) { p.x += VSL.shove * dt; VSL.shove *= Math.pow(0.004, dt); if (Math.abs(VSL.shove) < 5) VSL.shove = 0; }
@@ -93,15 +93,14 @@ function vesselTouch(p, dt) {
   if (e < 0.05) return;
   let side = 0;
   if (xr - xl > VES_R * 2 + 2) { if (p.x - VES_R < xl) { p.x = xl + VES_R; side = -1; } else if (p.x + VES_R > xr) { p.x = xr - VES_R; side = 1; } }
-  for (const v of vValves()) {
+  // Dec 5 (Pat): the valve leaflets are a real hazard now: your core touching one kills you, like a bullet would.
+  // Only the walls still shove you about.
+  if (p.inv <= 0 && p.enter <= 0) for (const v of vValves()) {
     for (const sd of [-1, 1]) {
-      const [root, tip] = sd < 0 ? v.L : v.R, ts = v.X(tip), u = clamp(((180 + (p.x - 180) / v.s) - root) / (tip - root), 0, 1);
-      const top = vYc(v, u) - vTh(u) * 0.55 - VES_R, bot = vYc(v, u) + vTh(u) * 0.45 + VSL.cam.face + VES_R;
-      if (p.y < top || p.y > bot) continue;
-      const pen = sd < 0 ? ts - (p.x - VES_R) : (p.x + VES_R) - ts; if (pen <= 0) continue;
-      // out the short way: sideways into the gap, or back off the leaflet's edge
-      const up = p.y - top, dn = bot - p.y;
-      if (pen < Math.min(up, dn)) { p.x -= sd * pen; side = sd; } else { p.y = up < dn ? top : bot; side = side || sd; }
+      const [root, tip] = sd < 0 ? v.L : v.R, u0 = ((180 + (p.x - 180) / v.s) - root) / (tip - root);
+      if (u0 < 0 || u0 > 1.02) continue;
+      const u = clamp(u0, 0, 1), top = vYc(v, u) - vTh(u) * 0.55 - VES_CORE, bot = vYc(v, u) + vTh(u) * 0.45 + VSL.cam.face + VES_CORE;
+      if (p.y > top && p.y < bot) { playerHit(); if (!p.alive) { spark(p.x, p.y, 10, '#ffd0d8', 160); return; } }
     }
   }
   if (side) vScrape(p, side);
