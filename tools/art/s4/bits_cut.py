@@ -29,6 +29,7 @@ for i, s in enumerate(nd.find_objects(lab)):
     pieces.append((s[0].start, s[1].start, s, m))
 pieces.sort(key=lambda p: (p[0] // 300, p[1]))
 man = json.load(open(f'{out}/manifest.json'))
+pieces_q = []
 for k in [k for k in man if k.startswith('s4_bit')]: del man[k]
 for j, (_, _, s, m) in enumerate(pieces):
     a = alpha[s] * m
@@ -46,8 +47,27 @@ for j, (_, _, s, m) in enumerate(pieces):
     q = np.asarray(im).astype(np.float32); aa = q[..., 3:4] / 255
     q[..., :3] = np.where(aa > 0.01, q[..., :3] / np.maximum(aa, 0.01), 0)
     q[..., 3] = np.where(q[..., 3] > 110, 255, 0)  # hard pixel edges
-    q[..., :3] *= 0.82                              # a touch darker: bullets stay brightest
+    pieces_q.append(q)
+# Dec 5 Pat: "color match the flesh wreckage to the flesh ground". Move the pieces' flesh onto the ground tile's own
+# colour spread (mean and spread per channel, measured on the tissue panel of s4flesh.png, veins left out), and sink
+# the steel into the same dim red light, so the pieces read as grown in, not stuck on.
+tile = np.asarray(Image.open(f'{out}/s4flesh.png').convert('RGB')).astype(np.float32)
+tile = tile[:, :tile.shape[1] // 3].reshape(-1, 3)
+lum = tile @ [0.3, 0.6, 0.1]
+tile = tile[(lum > 12) & (lum < np.percentile(lum, 97))]
+mt, st = tile.mean(0), tile.std(0)
+fw = lambda q: np.clip((q[..., 0] - q[..., 1] - 25) / 40, 0, 1) * (q[..., 3] > 0)
+src_px = np.concatenate([q[..., :3][fw(q) > 0.6] for q in pieces_q])
+ms, ss = src_px.mean(0), src_px.std(0) + 1e-3
+print('tile', mt.round(1), st.round(1), 'bits', ms.round(1), ss.round(1))
+for j, q in enumerate(pieces_q):
+    f = fw(q)[..., None]
+    moved = (q[..., :3] - ms) / ss * st + mt
+    l = (q[..., :3] @ [0.3, 0.6, 0.1])[..., None]
+    steel = 0.4 * q[..., :3] + 0.22 * l * (mt / max(1, mt @ [0.3, 0.6, 0.1])) + 0.08 * mt   # dulled, warmed toward the tissue
+    q[..., :3] = f * moved + (1 - f) * steel
     Image.fromarray(np.clip(q, 0, 255).astype(np.uint8), 'RGBA').save(f'{out}/s4_bit{j}.png', optimize=True)
-    man[f's4_bit{j}'] = {'w': W2 / 2, 'h': H2 / 2}
-    print(j, W2 // 2, H2 // 2)
+    h2, w2 = q.shape[:2]
+    man[f's4_bit{j}'] = {'w': w2 / 2, 'h': h2 / 2}
+    print(j, w2 // 2, h2 // 2)
 json.dump(man, open(f'{out}/manifest.json', 'w'), indent=1)

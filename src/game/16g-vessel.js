@@ -178,7 +178,9 @@ function vArt() {
     };
     const tops = [strip('s4vtopL'), strip('s4vtopR')], faces = [strip('s4vfaceL'), strip('s4vfaceR')];
     let floor = null;
-    if (artOk('s4vfloor')) { const f = read('s4vfloor'); floor = [1, 0.72, 0.5, 1.22].map(m => { const a = new Uint32Array(128 * 128); for (let i = 0; i < a.length; i++) { const x = i & 127, y = i >> 7, o = ((y % f.h) * f.w + (x % f.w)) * 4; a[i] = vPack(f.d[o] * m, f.d[o + 1] * m, f.d[o + 2] * m); } return a; }); }
+    // Dec 5 Pat's Gemini Valve floor (tools/art/s4/valve_floor_cut.py): one wide tile that repeats down the vessel
+    if (artOk('s4vfloor2')) { const f = read('s4vfloor2'); floor = [1, 0.72, 0.5, 1.22].map(m => { const a = new Uint32Array(f.w * f.h); for (let i = 0; i < a.length; i++) a[i] = vPack(f.d[i * 4] * m, f.d[i * 4 + 1] * m, f.d[i * 4 + 2] * m); return a; }); floor.w = f.w; floor.h = f.h; }
+    else if (artOk('s4vfloor')) { const f = read('s4vfloor'); floor = [1, 0.72, 0.5, 1.22].map(m => { const a = new Uint32Array(128 * 128); for (let i = 0; i < a.length; i++) { const x = i & 127, y = i >> 7, o = ((y % f.h) * f.w + (x % f.w)) * 4; a[i] = vPack(f.d[o] * m, f.d[o + 1] * m, f.d[o + 2] * m); } return a; }); }
     let flap = null;
     if (artOk('s4vflap')) { const f = read('s4vflap'), px = new Uint8Array(f.w * f.h * 3); for (let i = 0; i < f.w * f.h; i++) { px[i * 3] = f.d[i * 4]; px[i * 3 + 1] = f.d[i * 4 + 1]; px[i * 3 + 2] = f.d[i * 4 + 2]; } flap = { w: f.w, h: f.h, px }; }
     return (VSL.art = { tops, faces, floor, flap });
@@ -237,7 +239,13 @@ function drawVessel(b) {
     // than the floor itself.
     let rg = wf % 44; if (rg < 0) rg += 44;
     const ring = rg < 3 ? 1 : rg < 4.6 ? -1 : 0, cur = Math.floor((wf + t * 75) / 11);
-    for (let x = bL; x < bR; x++) {
+    if (FLR.w) {   // Pat's floor: its own folds and veins, so no drawn rings or current dashes on it
+      const fh = FLR.h, fw2 = FLR.w, r0 = ((((wf | 0) % fh) + fh) % fh) * fw2, half = fw2 >> 1;
+      for (let x = bL; x < bR; x++) {
+        const dd = Math.min(x - xlF, xrF - x), fx = clamp(((x - 180) * fw + half) | 0, 0, fw2 - 1);
+        buf[o + x] = FLR[dd < 4 ? 2 : dd < 11 ? 1 : 0][r0 + fx] & keep;
+      }
+    } else for (let x = bL; x < bR; x++) {
       const dd = Math.min(x - xlF, xrF - x), fx = (180 + (x - 180) * fw) | 0;
       let lv = dd < 4 ? 2 : dd < 11 ? 1 : 0;
       if (ring > 0) lv = Math.min(2, lv + 1); else if (ring < 0 && lv === 0) lv = 3;

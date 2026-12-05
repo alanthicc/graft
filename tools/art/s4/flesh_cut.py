@@ -3,8 +3,8 @@
 # The picture is landscape; turned on its side it is one screen of ground, so the tile is a whole screen tall and
 # the repeat is hard to see. The four wrecks in it are filled with flesh from elsewhere in the picture (best match
 # around each hole, flipped if that fits better; the game draws its own wreckage), then the edges are crossfaded so it wraps.
-# Saves s4flesh.png, (2*TW)xTH: the left half is the tissue with its veins dimmed (the base the game tiles),
-# the right half is only the light the gold veins give (the game adds it with 'lighter', brightest on the beat).
+# Saves s4flesh.png, (3*TW)xTH, three panels: the tissue with its veins dimmed (the base the game tiles), the light the
+# gold veins give (added with 'lighter', brightest on the beat), and the wet glints on the lumps (added with 'lighter', shimmering).
 import sys
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
@@ -82,8 +82,12 @@ def seamless(a):   # crossfade the last K rows/columns over the first K (smooths
     n = o.shape[1] - K; p = o[:, :n].copy(); p[:, :K] = o[:, n:] * (1 - s[None, :, None]) + o[:, :K] * s[None, :, None]
     return p
 
-base, glow = seamless(base), seamless(glow)
-img = np.concatenate([base, glow], 1)
+# the wet look: the glints on the lumps, kept apart so the game can make them shimmer as you fly over
+bl = base[..., 1] * 0.6 + base[..., 0] * 0.3 + base[..., 2] * 0.1
+spec = np.clip((bl - blur(bl, 4) - 6) / 22, 0, 1) * np.clip((bl - 40) / 30, 0, 1) * (1 - np.clip(cut * 2, 0, 1))
+spec = np.array([255, 205, 185], np.float32) * spec[..., None]
+base, glow, spec = seamless(base), seamless(glow), seamless(spec)
+img = np.concatenate([base, glow, spec], 1)
 q = Image.fromarray(np.clip(img, 0, 255).astype(np.uint8)).quantize(128, Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE)   # pixel art: a palette keeps the file small
 q.save(f'{out}/s4flesh.png', optimize=True)
 print('ok', base.shape)

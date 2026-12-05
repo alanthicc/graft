@@ -154,16 +154,17 @@ function s4FleshBake() {
   // Pat's Gemini flesh floor (Dec 5), cut by tools/art/s4/flesh_cut.py: one screen of tissue, and the light its veins give off
   if (artOk('s4flesh')) {
     try {
-      const im = SPR.s4flesh.im, tw = im.width >> 1, th = im.height;
-      const mk = (w) => { const c = document.createElement('canvas'); c.width = w; c.height = th; return c; }, all = mk(tw * 2), base = mk(tw), vein = mk(tw);
+      const im = SPR.s4flesh.im, np = Math.max(2, Math.round(im.width / 360)), tw = im.width / np, th = im.height;   // panels: tissue | vein light | wet glints
+      const mk = (w) => { const c = document.createElement('canvas'); c.width = w; c.height = th; return c; }, all = mk(im.width), base = mk(tw), vein = mk(tw), spec = np > 2 ? mk(tw) : null;
       const g = all.getContext('2d'); g.drawImage(im, 0, 0);
-      const d = g.getImageData(0, 0, tw * 2, th).data;
-      for (const [c, x0] of [[base, 0], [vein, tw]]) {
+      const d = g.getImageData(0, 0, im.width, th).data;
+      for (const [c, x0] of [[base, 0], [vein, tw], [spec, tw * 2]]) {
+        if (!c) continue;
         const cg = c.getContext('2d'), id = cg.createImageData(tw, th);
-        for (let y = 0; y < th; y++) id.data.set(d.subarray((y * tw * 2 + x0) * 4, (y * tw * 2 + x0 + tw) * 4), y * tw * 4);
+        for (let y = 0; y < th; y++) id.data.set(d.subarray((y * im.width + x0) * 4, (y * im.width + x0 + tw) * 4), y * tw * 4);
         cg.putImageData(id, 0, 0);
       }
-      return (S4.flesh = { base, vein, art: true });
+      return (S4.flesh = { base, vein, spec, art: true });
     } catch (e) { /* fall through to the drawn flesh */ }
   }
   try {
@@ -199,6 +200,48 @@ function s4ShorePath(dy) {   // the land between the near shore and the far one,
   for (let x = W + 20; x >= -20; x -= 2) ctx.lineTo(x, s4Y(s4ShoreM(x)) + dy);
   ctx.closePath();
 }
+// Dec 5 Pat: "is it possible to give the flesh a glossy or wet look": the wet glints on the lumps always catch a little
+// light, and broad bands of sheen slide across them as you fly, as if a light were passing over wet tissue.
+function s4Sheen(spec) {
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.globalAlpha = 0.22; s4Tile(spec, 0, S4.d);
+  const span = W + H * 0.6 + 260;
+  for (let k = 0; k < 2; k++) {
+    const c = ((t * 46 + k * span / 2 + S4.d * 0.25) % span) - 130;   // the band's place along x + 0.6y
+    for (const [w, a] of [[110, 0.16], [64, 0.2], [26, 0.26]]) {
+      ctx.save(); ctx.beginPath();
+      ctx.moveTo(c - w / 2 + 12, -20); ctx.lineTo(c + w / 2 + 12, -20); ctx.lineTo(c + w / 2 - 0.6 * (H + 20), H + 20); ctx.lineTo(c - w / 2 - 0.6 * (H + 20), H + 20);
+      ctx.closePath(); ctx.clip();
+      ctx.globalAlpha = a; s4Tile(spec, 0, S4.d);
+      ctx.restore();
+    }
+  }
+  ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+}
+// Dec 5 Pat: "thick sea foam on the coast where the water touches the shore". A dense bank of foam hugs the edge and
+// surges with the swell, thinning into lace further out; it churns slowly so it never looks pasted on.
+const FOAM_C = ['#e2dfb0', '#c9c690', '#a9a76a', '#8a8a4c'];
+function s4CoastFoam(edgeY, dir, lap, b, seed) {
+  const step = PERF.lite ? 3 : 2, tq = Math.floor(t * 3);
+  for (let x = -4; x < W + 4; x += step) {
+    const y0 = edgeY(x) + dir * (lap - 2), ux = Math.floor(x / step);
+    if (y0 < -20 || y0 > H + 20) continue;
+    const th = 11 + 9 * hash(ux * 7 + seed * 131) + 5 * Math.sin(x / 23 + t * 0.9 + seed) + 3 * Math.sin(x / 7.3 - t * 1.7) + 4 * b;
+    ctx.globalAlpha = 0.85; ctx.fillStyle = FOAM_C[0]; ctx.fillRect(x, Math.min(y0, y0 + dir * 4), step, 4);   // the bright lip right on the edge
+    for (let k = 0; k < 7; k++) {
+      const h = hash(ux * 31 + k * 17 + seed * 977 + (k > 3 ? tq * 3 : 0)), dd = (k / 7 + 0.15 * h) * th;
+      const f = dd / th, r = (1 - f) * 3.2 + 0.8 * h + 0.6;
+      ctx.globalAlpha = (0.85 - 0.6 * f) * (0.6 + 0.4 * hash(ux + k * 5 + seed));
+      ctx.fillStyle = FOAM_C[Math.min(3, Math.floor(f * 3.2 + (h > 0.7 ? 1 : 0)))];
+      pxDisc(x + step / 2 + Math.sin(t * 1.3 + h * 6) * 0.8, y0 + dir * dd, r);
+    }
+    if (hash(ux * 3 + seed * 41) > 0.8) {   // lace: loose clumps drifting out past the bank
+      const h = hash(ux * 5 + tq + seed), dd = th * (1.1 + 0.7 * h);
+      ctx.globalAlpha = 0.35 * (1 - h); ctx.fillStyle = FOAM_C[2]; pxDisc(x + step / 2, y0 + dir * dd, 1 + h);
+    }
+  }
+  ctx.globalAlpha = 1;
+}
 function s4DrawLand(b) {
   if (S4.shore === null || s4Y(S4.shore - 50) < -20) return;   // the land is still above the screen (Dec 5 fix: this was upside down, so the land vanished once the shore passed below)
   if (S4.shore2 !== null && s4Y(S4.shore2 + 50) > H + 20) return;   // the land has passed below the screen
@@ -212,6 +255,7 @@ function s4DrawLand(b) {
   s4Tile(fl.base, 0, S4.d);
   ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = fl.art ? 0.6 * b : 0.3 + 0.5 * b;   // the veins glow faintly in the tissue and flare on the beat
   s4Tile(fl.vein, 0, S4.d);
+  if (fl.spec) s4Sheen(fl.spec);
   ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
   // the tide line: tissue darkened and glossy where the bile reaches
   for (let k = 0; k < 4; k++) {
@@ -220,17 +264,77 @@ function s4DrawLand(b) {
     if (S4.shore2 !== null) for (let x = -20; x < W + 20; x += 2) { const y = s4Y(s4Shore2M(x)) + 2 + k * 3; ctx.fillRect(x, y, 2, 3); }
   }
   ctx.globalAlpha = 1; ctx.restore();
-  // foam: two broken lines of bright bile running up the beach and back
-  ctx.fillStyle = 'rgb(212,212,150)';
-  for (let q = 0; q < 2; q++) {
-    const off = q ? lap * 1.8 + 4 : lap;
-    for (let x = -20; x < W + 20; x += 1) {
-      const h = hash(Math.floor(x / 3) * 13 + q * 71 + Math.floor(t * 1.4 + q * 0.5));
-      if (h < 0.35) continue;
-      ctx.globalAlpha = (q ? 0.3 : 0.65) * (0.6 + 0.4 * h);
-      ctx.fillRect(x, Math.round((s4Y(s4ShoreM(x)) + off) * PXS) / PXS, 1, 1 / PXS);
-      if (S4.shore2 !== null) ctx.fillRect(x, Math.round((s4Y(s4Shore2M(x)) - off) * PXS) / PXS, 1, 1 / PXS);
+  // thick foam where the swell breaks on the flesh, drawn on the sea side of each shore
+  s4CoastFoam((x) => s4Y(s4ShoreM(x)), 1, lap, b, 0);
+  if (S4.shore2 !== null) s4CoastFoam((x) => s4Y(s4Shore2M(x)), -1, lap, b, 1);
+  ctx.globalAlpha = 1;
+}
+
+// Dec 5 Pat: "the wreckage in the ocean looks funny, like its floating on top, there is no effect where the wreckage
+// breaks through the ocean surface". Each hull now sits in the water: its deep end sinks under a murky green film
+// below a rolling waterline, a dark wet band rings it, foam piles up where the swell hits it and along the waterline,
+// and streaks of foam trail away behind it with the current.
+const S4WB = {};
+function s4WreckBake(k) {
+  if (S4WB[k] !== undefined) return S4WB[k];
+  try {
+    const s = SPR[k], im = s.im, IW = im.width, IH = im.height, sx = IW / s.w;
+    const c = document.createElement('canvas'); c.width = IW; c.height = IH;
+    const g = c.getContext('2d'); g.drawImage(im, 0, 0);
+    const id = g.getImageData(0, 0, IW, IH), d = id.data;
+    const A = (x, y) => (x < 0 || y < 0 || x >= IW || y >= IH) ? 0 : d[(y * IW + x) * 4 + 3];
+    const mw = Math.ceil(s.w), mh = Math.ceil(s.h), mask = new Uint8Array(mw * mh), edge = [];
+    for (let y = 0; y < mh; y++) for (let x = 0; x < mw; x++) mask[y * mw + x] = A(Math.floor((x + 0.5) * sx), Math.floor((y + 0.5) * sx)) > 110 ? 1 : 0;
+    const M = (x, y) => (x < 0 || y < 0 || x >= mw || y >= mh) ? 0 : mask[y * mw + x];
+    for (let y = 0; y < mh; y++) for (let x = 0; x < mw; x++) {
+      if (!M(x, y)) continue;
+      let nx = 0, ny = 0;
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]]) if (!M(x + dx, y + dy)) { nx += dx; ny += dy; }
+      if (nx || ny) { const l = Math.hypot(nx, ny) || 1; edge.push({ x: x + 0.5 - s.w / 2, y: y + 0.5 - s.h / 2, nx: nx / l, ny: ny / l, h: hash(x * 31 + y * 7) }); }
     }
+    // the sunk copy: the hull seen through a film of bile
+    for (let o = 0; o < d.length; o += 4) if (d[o + 3]) { d[o] = d[o] * 0.3 + 20; d[o + 1] = d[o + 1] * 0.3 + 30; d[o + 2] = d[o + 2] * 0.25 + 10; }
+    const sunk = document.createElement('canvas'); sunk.width = IW; sunk.height = IH; sunk.getContext('2d').putImageData(id, 0, 0);
+    return (S4WB[k] = { mask, mw, mh, edge, sunk });
+  } catch (e) { return (S4WB[k] = null); }
+}
+function s4WreckInWater(wb, s, x, y, slot) {
+  const x0 = Math.round((x - s.w / 2) * PXS) / PXS, y0 = Math.round((y - s.h / 2) * PXS) / PXS, ph = hash(slot * 3 + 9) * TAU;
+  const wl = (u) => s.h * 0.12 + 3 * Math.sin(u * 0.13 + t * 1.5 + ph) + 1.5 * Math.sin(u * 0.31 - t * 2.3);   // the waterline, from the hull's top
+  const lite = PERF.lite, ed = wb.edge;
+  // the dark wet band where the hull meets the water
+  ctx.fillStyle = '#0b1208';
+  for (let i = 0; i < ed.length; i += lite ? 3 : 2) { const e = ed[i]; ctx.globalAlpha = 0.45; pxDisc(x + e.x + e.nx * 2, y + e.y + e.ny * 2, 2); }
+  // foam trailing away with the current from the sides of the hull above the water
+  ctx.fillStyle = '#b8b47a';
+  for (let i = 0; i < ed.length; i += lite ? 6 : 3) {
+    const e = ed[i], wy = y0 - y + wl(e.x + s.w / 2); if (e.y > wy + s.h * 0.35 || Math.abs(e.nx) < 0.5 || e.h < 0.4) continue;
+    for (let j = 1; j < 7; j++) {
+      const a = ((t * 0.8 + e.h * 3 + j / 7) % 1), dd = a * 34;
+      ctx.globalAlpha = 0.4 * (1 - a) * (0.6 + 0.4 * e.h);
+      pxDisc(x + e.x + e.nx * (2 + dd * 0.15) + Math.sin(dd * 0.3 + e.h * 9) * 1.2, y + e.y + dd, 0.9 - 0.4 * a);
+    }
+  }
+  // the hull, then its deep end sunk under the film below the waterline
+  ctx.globalAlpha = 1; ctx.drawImage(s.im, x0, y0, s.w, s.h);
+  ctx.save(); ctx.beginPath(); ctx.moveTo(x0 - 4, y0 + s.h + 4);
+  for (let u = -4; u <= s.w + 4; u += 2) ctx.lineTo(x0 + u, y0 + wl(u) + s.h * 0.45 * (u / s.w));
+  ctx.lineTo(x0 + s.w + 4, y0 + s.h + 4); ctx.closePath(); ctx.clip();
+  ctx.globalAlpha = 0.75; ctx.drawImage(wb.sunk, x0, y0, s.w, s.h);
+  ctx.restore();
+  // foam: a collar round the hull where it stands out of the water, heaped up on the side the swell comes from,
+  // and a bright seam along the waterline across the hull
+  ctx.fillStyle = FOAM_C[0];
+  for (let i = 0; i < ed.length; i += lite ? 2 : 1) {
+    const e = ed[i], u = e.x + s.w / 2, wy = y0 - y + wl(u) + s.h * 0.45 * (u / s.w); if (e.y > wy + 3) continue;
+    const up = Math.max(0, -e.ny), fl = 0.5 + 0.5 * Math.sin(t * 5 + e.h * 20);
+    ctx.globalAlpha = (0.35 + 0.35 * up) * (0.5 + 0.5 * fl);
+    pxDisc(x + e.x + e.nx * (1.5 + up * 2 * fl), y + e.y + e.ny * (1.5 + up * 2 * fl), 0.8 + up * 1.2 * e.h);
+  }
+  for (let u = 0; u < wb.mw; u += lite ? 2 : 1) {
+    const v = Math.round(wl(u) + s.h * 0.45 * (u / s.w)); if (v < 0 || v >= wb.mh || !wb.mask[v * wb.mw + u]) continue;
+    const h = hash(u * 13 + slot); ctx.globalAlpha = 0.45 + 0.3 * Math.sin(t * 4 + h * 9);
+    ctx.fillStyle = FOAM_C[h < 0.6 ? 0 : 1]; pxDisc(x0 + u + 0.5, y0 + v, 0.8 + h * 0.8);
   }
   ctx.globalAlpha = 1;
 }
@@ -246,11 +350,13 @@ function s4SeaWrecks(b) {
     const wk = list[Math.abs(slot) % list.length], land = S4.shore !== null && m > s4ShoreM(x) - 10 && (S4.shore2 === null || m < s4Shore2M(x) + 10);
     const y = s4Y(m) + (land ? 0 : Math.sin(t * 0.9 + slot) * 1.2), s = SPR[wk.k];
     if (land) continue;   // the flesh has its own wreckage (s4FleshBits)
-    // rings spreading from the hull, then the hull, then its last lamp
+    // rings spreading from the hull, then the hull breaking the surface, then its last lamp
     ctx.strokeStyle = 'rgba(200,200,120,1)'; ctx.fillStyle = 'rgba(200,200,120,1)';
-    for (let q = 0; q < 2; q++) { const a = ((t * 0.35 + q / 2 + hs) % 1); ctx.globalAlpha = 0.35 * (1 - a); if (PIX) pxRing(x, y + 4, 16 + a * 22, 1); }
+    for (let q = 0; q < 2; q++) { const a = ((t * 0.35 + q / 2 + hs) % 1); ctx.globalAlpha = 0.25 * (1 - a); if (PIX) pxRing(x, y + 4, 16 + a * 22, 1); }
     ctx.globalAlpha = 1;
-    ctx.drawImage(s.im, Math.round((x - s.w / 2) * PXS) / PXS, Math.round((y - s.h / 2) * PXS) / PXS, s.w, s.h);
+    const wb = PIX ? s4WreckBake(wk.k) : null;
+    if (wb) s4WreckInWater(wb, s, x, y, slot);
+    else ctx.drawImage(s.im, Math.round((x - s.w / 2) * PXS) / PXS, Math.round((y - s.h / 2) * PXS) / PXS, s.w, s.h);
     for (const [lx, ly] of wk.lamps || []) { ctx.globalAlpha = 0.25 + 0.6 * b; glowDot(x + lx, y + ly, 3, 'rgba(255,170,80,0.8)'); }
     ctx.globalAlpha = 1;
   }

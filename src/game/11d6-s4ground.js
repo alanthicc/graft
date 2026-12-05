@@ -4,7 +4,8 @@
 //   diver: a great fluke that swims under the bile sea as a shadow, where you can't hit it and it can't hit you. It
 //     breaches with a splash, fires twice (the second volley carries a latching fluke), and dives again. Pat: "i like
 //     the sea at the start, we have no water level in the game", and the flukes are what surfaces.
-//   pucker: a sphincter grown into a vessel wall's rim. It sits shut, and on every fourth beat it opens and lobs a burst.
+//   pucker: a pustule grown into the flesh or a vessel wall's rim (Dec 5, Pat's Gemini design). It swells on the beat
+//     before every fourth, bursts open and lobs a burst, then drains and heals.
 //   crawler: a leech that crawls up a vessel wall's rim against the scroll and spits as it goes (every other spit
 //     carries a fluke of its own).
 // Over the sea a pucker or a crawler asked for by the timeline comes up as a diver instead.
@@ -91,11 +92,12 @@ function pucker(o) {
   const wall = o.x === undefined && vCovers(-20) ? (o.side || vSide()) : 0;
   if (o.x === undefined && !wall) return s4Land(-20) ? pucker({ ...o, x: rand(60, W - 60) }) : diver();
   const at = wall ? [vRim(-20, wall), -20] : [o.x, o.y ?? -20];
-  return spawn({ type: 'pucker', ground: true, armor: true, wall, x: at[0], y: at[1], hp: o.hp || 16, score: 1200, open: 0, alt: 0, boxes: [[0, 0, 10 * PUCKER_K]],
+  return spawn({ type: 'pucker', ground: true, armor: true, wall, x: at[0], y: at[1], hp: o.hp || 16, score: 1200, open: 0, alt: 0, burstT: 9, boxes: [[0, 0, artOk('s4_pus0') ? 12 : 10 * PUCKER_K]],
     update(e, dt) {
       e.t += dt; e.y += S4.v * dt; if (e.wall) e.x = vRim(e.y, e.wall);
       const live = e.y > 30 && e.y < H * 0.7;
-      if (live && onBeat(e, 4)) { e.open = 1; e.alt++; puckerFire(e); }
+      if (live && onBeat(e, 4)) { e.open = 1; e.alt++; e.burstT = 0; puckerFire(e); }
+      e.burstT += dt;
       e.open = Math.max(0, e.open - dt * 1.6);
       if (e.y > H + 30) e.gone = true;
     },
@@ -110,7 +112,19 @@ function puckerFire(e) {
   else { const n = 8 + heatExtra(2), r0 = e.alt * 0.21; for (let i = 0; i < n; i++) groundShell(e.x, e.y, r0 + i * TAU / n, 84, 3.6, false, gv); }
   if (thornsOn()) groundShell(e.x, e.y, a, 160, 3, true, gv);
 }
+// Dec 5 Pat's pustule (tools/art/s4/pustule_cut.py): at rest, swollen on the beat before it fires, burst open, drained
+const PUS_F = ['s4_pus0', 's4_pus1', 's4_pus2', 's4_pus3'];
+function drawPustule(e) {
+  const f = e.burstT < 0.3 ? 2 : e.burstT < 1.3 ? 3 : (e.beatN || 0) % 4 === 3 ? 1 : 0, s = SPR[PUS_F[f]];
+  const k = 1 + (f === 1 ? 0.05 * beatPulse : 0), w = s.w * k, h = s.h * k;
+  ctx.globalAlpha = 0.5; ctx.fillStyle = '#12030a'; pxDisc(e.x + 1.5, e.y + 2.5, w * 0.46); ctx.globalAlpha = 1;
+  const x0 = Math.round((e.x - w / 2) * PXS) / PXS, y0 = Math.round((e.y - h / 2) * PXS) / PXS;
+  ctx.drawImage(s.im, x0, y0, w, h);
+  if (e.flashT > 0) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.6; ctx.drawImage(s.im, x0, y0, w, h); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; }
+  if (f === 2) { ctx.globalAlpha = 1 - e.burstT / 0.3; glowDot(e.x, e.y, 14, 'rgba(255,210,120,0.7)'); ctx.globalAlpha = 1; }
+}
 function drawPucker(e) {
+  if (PIX && PUS_F.every(k => artOk(k))) return drawPustule(e);
   const k = PUCKER_K, x = e.x, y = e.y, o = e.open, R = 10 * k, fl = e.flashT > 0;
   if (!PIX) { ctx.fillStyle = '#5a1a24'; ctx.beginPath(); ctx.arc(x, y, R, 0, TAU); ctx.fill(); return; }
   // a raised ring of flesh lit from the upper left, a puckered dark mouth, and inside it a core that glows when it opens
