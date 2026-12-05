@@ -185,14 +185,15 @@ function drawEBullets() {
   // v35: a leech's clot throbs red, faster as it nears bursting, so it reads as "about to pop"
   for (const b of eBullets) if (b.clot) { const k = Math.min(1, b.age / 0.95), th = 0.5 + 0.5 * Math.sin(b.age * (10 + 22 * k)); glowDot(b.x, b.y, 9 + 5 * k + 3 * th, 'rgba(255,45,70,' + (0.35 + 0.35 * th).toFixed(2) + ')'); }
   if (pixBullets()) {
-    if (READ.rim) {
-      ctx.fillStyle = 'rgba(6,2,10,0.62)'; ctx.beginPath();
-      for (const b of eBullets) { const R = (b.r || 3) * (b.look === 2 || b.look === 9 ? 1.5 : 1.1) + 2.2; ctx.moveTo(b.x + R, b.y); ctx.arc(b.x, b.y, R, 0, TAU); }
-      ctx.fill();
-    }
+    // Dec 4: the halo goes under the dark rim, so the glow can't wash the rim out over pale steel or pink flesh
     ctx.globalCompositeOperation = 'lighter';
     for (const b of eBullets) if (!b.scorch && !b.vine) pixDraw(b.thorn ? PB.thornHalo : (b.tint && tintHalo(b.tint)) || PB.seedHalo, b.x, b.y);
     ctx.globalCompositeOperation = 'source-over';
+    if (READ.rim) {
+      ctx.fillStyle = 'rgba(6,2,10,0.82)'; ctx.beginPath();   // Dec 4: darker and a little wider, so seeds read over pink flesh and pale steel
+      for (const b of eBullets) { const R = (b.r || 3) * (b.look === 2 || b.look === 9 ? 1.5 : 1.1) + 2.9; ctx.moveTo(b.x + R, b.y); ctx.arc(b.x, b.y, R, 0, TAU); }
+      ctx.fill();
+    }
     if (pbArt()) {
       // v42: a furnace shell's tracer, a short hot streak behind it
       ctx.globalCompositeOperation = 'lighter';

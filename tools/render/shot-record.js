@@ -32,7 +32,7 @@ function mkctx(main, canvas) {
     arc(x, y, r) { path.push([m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5], r * Math.hypot(m[0], m[1])]); },
     fill() { if (main && path.length && typeof S.fillStyle === 'string') ops.push(['c', path.slice(), S.fillStyle, S.globalAlpha, S.globalCompositeOperation]); },
     createRadialGradient: () => ({ addColorStop: noop }), createLinearGradient: () => ({ addColorStop: noop }),
-    getImageData: () => ({ data: new Uint8ClampedArray(4) }), measureText: () => ({ width: 5 }),
+    getImageData: (x, y, w, h) => ({ width: w || 1, height: h || 1, data: new Uint8ClampedArray((w || 1) * (h || 1) * 4) }),   // blank, so baked sprites exist (they draw empty) measureText: () => ({ width: 5 }),
   });
   return new Proxy(o, { get(t, k) { if (k in t) return t[k]; return noop; }, set(t, k, v) { t[k] = v; return true; } });
 }
