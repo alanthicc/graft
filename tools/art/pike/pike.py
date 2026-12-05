@@ -24,6 +24,8 @@ from scipy import ndimage as nd
 ROOT = os.path.abspath(os.path.join(HERE, '..', '..', '..')); OUT = os.path.join(ROOT, 'art', 'pixel'); GEN = os.path.join(ROOT, 'art', 'gen')
 S = 2.0          # sprite px per game unit
 JK = 0.6         # the jet's size against its picture
+SJ = 2.3         # the jet's sprite px per unit: the shared jet's, so at SHIP_S 1.15 one sprite px is one screen px
+                 # (Dec 4, Pat: the jet looked blurry drawn at S = 2 and stretched 1.15 by the game)
 LV = 6           # fold levels
 PAD = 4          # rows added above the picture so the closed prongs have room
 CX = 93          # the picture's centre column
@@ -153,8 +155,11 @@ def main():
         man[nm] = {'w': img.shape[1] / S, 'h': img.shape[0] / S, 'px': round(-cx / S, 3), 'py': round(-cy / S, 3)}
     # the jet, its core on the ship's centre
     jt = np.array(Image.open(os.path.join(GEN, 'ship_pike_jet_painted.png')).convert('RGBA'))
-    k = JK; js = shrink(jt, k); h, w = js.shape[:2]; kx, ky = w / jt.shape[1], h / jt.shape[0]
-    save('pk_ship', js, w / 2 - (OX) * kx, h / 2 - (OY - PAD) * ky)
+    # shrunk keeping its ink lines (a box shrink smeared them), at SJ so the game draws it pixel for pixel
+    from crisp import crisp
+    js = crisp(jt, JK * SJ / S); h, w = js.shape[:2]; kx, ky = w / jt.shape[1], h / jt.shape[0]
+    save('pk_ship', js, (w / 2 - OX * kx) * S / SJ, (h / 2 - (OY - PAD) * ky) * S / SJ)
+    man['pk_ship'] = {'w': w / SJ, 'h': h / SJ, 'px': man['pk_ship']['px'], 'py': man['pk_ship']['py']}
     rows = [[None] * 36 for _ in range(LV)]; empty = []
     base = [0, 6, 18]
     for ri in range(3):
