@@ -39,7 +39,14 @@ for tries in range(8000):
     reg[sh, :3] = (reg[sh, :3] * 0.5).astype(np.uint8)
     reg[a, :3] = s[a][:, :3]
     placed.append((cy, cx))
+# saved with a palette (the tops hold few colours, so this is all but lossless) and a clear index for the channels,
+# which keeps the 13 chunks to well under half their size
+def save_pal(a, path):
+    q = Image.fromarray(a[..., :3].copy()).quantize(255, method=Image.MEDIANCUT, dither=Image.Dither.NONE)
+    idx = np.asarray(q).copy(); idx[a[..., 3] < 128] = 255
+    p = Image.fromarray(idx, 'P'); p.putpalette(q.getpalette()[:765] + [0, 0, 0])
+    p.save(path, optimize=True, transparency=255)
 for c in range(N):
     y1 = L - c * 640
-    Image.fromarray(top[y1 - 640:y1], 'RGBA').save(os.path.join(PIX, 's4t_%d.png' % c), optimize=True)
+    save_pal(top[y1 - 640:y1], os.path.join(PIX, 's4t_%d.png' % c))
 print('s4 wreckage: placed', len(placed), 'pieces in', N, 'chunks')
