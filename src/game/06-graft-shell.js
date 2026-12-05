@@ -24,7 +24,7 @@ function addGraft(bx, by) {
   const pick = lpPick(bx, by); if (!pick) return false;
   const [ri, si] = pick;
   const g = rings[ri][si] = { ring: ri, slot: si, age: 0, fly: GRAFT_FLY, fx: bx, fy: by, regrow: lpSocks[ri * 100 + si] !== undefined };
-  graftFeelAdd(g); hbGraft(g);
+  graftFeelAdd(g);
   if (ringCount(ri) === RING_N[ri] && graftCount() < 36) { ringLockPending = true; g.ringLock = true; }   // a whole ring just locked
   return g;
 }

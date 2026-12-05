@@ -79,7 +79,7 @@ function galleryTick(dt) {
     }
   }
   updateEnemyBullets(dt); updateParts(dt); updateWrecks(dt); updateSacBurst(dt); updateHazards(dt); updateCine(dt); updateFlesh(dt);
-  updateHeartbeat(dt); updateVines(dt); updateScorch(dt);
+  updateVines(dt); updateScorch(dt);
   enemies = enemies.filter(e => !e.dead && !e.gone);
   flashSafety(dt);
   gal.t += dt;

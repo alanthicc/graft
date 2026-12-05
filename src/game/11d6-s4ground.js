@@ -13,6 +13,7 @@ const DIVE_R = 11, DIVE_UP = 2.1, DIVE_RISE = 0.45;
 function diver(x, o) {
   o = o || {};
   if (vCovers(-20)) return pucker();   // inside the vessel there is no sea to swim in
+  if (s4Land(-20, x)) return pucker({ x: x ?? rand(60, W - 60) });   // past the shore, a mouth opens in the ground instead
   if (x === undefined) { const side = player.x < 180 ? 1 : -1; x = clamp(180 + side * rand(40, 120), 40, W - 40); }
   return spawn({ type: 'diver', ground: true, under: true, x, y: -30, hp: o.hp || 12, score: 900, ph: 'swim', pt: 0, surf: 0, rise: 0,
     sw: rand(34, 52), tx: x, ty: o.ty || rand(140, 260), a: Math.PI / 2, vol: 0, boxes: [],
@@ -88,7 +89,7 @@ function pucker(o) {
   o = o || {};
   // Dec 5: it grows from the rim of a vessel wall and rides it; out over the sea a diver comes up in its place
   const wall = o.x === undefined && vCovers(-20) ? (o.side || vSide()) : 0;
-  if (o.x === undefined && !wall) return diver();
+  if (o.x === undefined && !wall) return s4Land(-20) ? pucker({ ...o, x: rand(60, W - 60) }) : diver();
   const at = wall ? [vRim(-20, wall), -20] : [o.x, o.y ?? -20];
   return spawn({ type: 'pucker', ground: true, armor: true, wall, x: at[0], y: at[1], hp: o.hp || 16, score: 1200, open: 0, alt: 0, boxes: [[0, 0, 10 * PUCKER_K]],
     update(e, dt) {

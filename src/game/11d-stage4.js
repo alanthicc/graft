@@ -99,13 +99,11 @@ function fgPlatePos(c) { const m = c.parent, a = m.t * 0.9 + c.i * TAU / FG_PLAT
 const TL4 = [
   [1.0, () => showBanner('STAGE 4', 'THE FIRST GRAFT', '#ff5a6e', 2.6)],
   [3.0, () => { clot(120); clot(240); }],
-  // Dec 1 (Pat, one graft twist per stage): graft on the beat and the plate lands ripe
-  [4.2, () => showBanner('HEARTBEAT', 'GRAFT ON THE BEAT AND THE PLATE LANDS RIPE', '#ff9a9a', 2.4)],
   [6.0, () => { later(0.6, () => showBanner('ANTIBODIES', 'THEY EAT YOUR GRAFTS. SHOOT THEM FIRST', '#ff8f8f', 2.6)); antibodySwarm(4); }],
   [10, () => { clot(100, { vy: 30 }); clot(260, { vy: 30 }); droneWave('left', 5); }],
   [13.5, () => { clot(180, { vy: 40 }); antibodySwarm(3, 'right'); }],
   // Dec 5 rethink (Pat: the sea plays like a water level): divers swim under the bile and surface to fire
-  [16.5, () => { showBanner('DIVERS', 'THEY SURFACE TO FIRE. HIT THEM WHILE THEY ARE UP', '#bedc82', 2.6); diver(); }],
+  [16.5, () => diver()],   // Dec 5 (Pat): no card for the divers, it's plain what they do
   [17, () => { needlerSquad(3); clot(70); }],
   // Dec 2 (Pat: the opening got too chaotic once the ground joined in): the spokes get the air to themselves, and the
   // waves around them are thinned so there is one thing to read at a time

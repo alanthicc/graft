@@ -8,13 +8,13 @@
 // Map units as in 16f: m is distance along the flight, and the rim plane is the map's own plane.
 // Dec 5 rethink (Pat: the sea up to the Choir, then the vessel to the heart)
 const VES_IN = 51.5, VES_OUT = 145;       // stage seconds when the vessel's mouth, then its far end, reach the top of the screen
-const VES_TAPER = 260, VES_P = 420, VES_SQ = 16, VES_R = 8, VES_SPD = 280 * MAP_K;
+const VES_ROLL = 300, VES_TAPER = 260, VES_P = 420, VES_SQ = 12, VES_R = 8, VES_SPD = 280 * MAP_K;
 // the camera: 'trench' looks straight down (rows anchor at the middle of the screen), 'tilt' leans forward
 const VES_CAMS = {
   trench: { yA: 320, sR: () => 1, sF: () => 0.72, face: 0 },
   tilt: { yA: 140, sR: (y) => 0.84 + 0.32 * y / H, sF: (y) => (0.84 + 0.32 * y / H) * 0.68, face: 5 },
 };
-const VSL = { m0: null, m1: 0, on: false, cam: null, buf: null, img: null, cv: null, cx2: null, cd: 0, shove: 0, cells: null, stamp: null, fid: 0,
+const VSL = { dirty0: H, dirty1: 0, m0: null, m1: 0, on: false, cam: null, buf: null, img: null, cv: null, cx2: null, cd: 0, shove: 0, cells: null, stamp: null, fid: 0,
   SR: null, SF: null, UR: null, UF: null, XLR: null, XRR: null, XLF: null, XRF: null, tex: null };
 function vReset() { VSL.m0 = null; VSL.on = false; VSL.cd = 0; VSL.shove = 0; }
 function vCamera(key) {
@@ -29,9 +29,11 @@ vCamera((() => { try { return (/[?&]vcam=(\w+)/.exec(location.search || '') || [
 // the heartbeat the walls keep: a lub, then a softer dub, every other beat; each swells in over a moment so the squeeze
 // front rolls down the walls as a bulge instead of a seam
 function vPulse(tt) {
-  const P = BEAT * 2, ph = ((tt % P) + P) % P / P, a = 0.06, d = ph - 0.3;
-  const lub = ph < a ? Math.sin(ph / a * Math.PI / 2) : Math.exp(-(ph - a) * 10);
-  return Math.max(lub, d > 0 ? 0.62 * (d < a ? Math.sin(d / a * Math.PI / 2) : Math.exp(-(d - a) * 12)) : 0);
+  // Dec 5 (Pat: the walls undulate too fast and look jerky): one squeeze every four beats instead of two, eased in and
+  // out with no snap, and the bulge rolls down slower (VES_ROLL)
+  const P = BEAT * 4, ph = ((tt % P) + P) % P / P, a = 0.16, d = ph - 0.3;
+  const bump = (u) => u < a ? 0.5 - 0.5 * Math.cos(u / a * Math.PI) : Math.exp(-(u - a) * 4.5) * (1 - Math.exp(-(1 - u) * 40));
+  return Math.max(bump(ph), d > 0 ? 0.55 * bump(d / 0.7) : 0);
 }
 const vSS = (u) => { u = clamp(u, 0, 1); return u * u * (3 - 2 * u); };
 // how far into the vessel a map row is: 0 outside, 1 well inside; the walls slide in from the sides over the taper
@@ -51,7 +53,7 @@ function vTick(dt) {
 const vWR = (y) => s4M(VSL.cam.yA) + VSL.UR[clamp(Math.round(y), 0, H)];
 // the lumen at a screen row, at the height you fly (the rims), with the heartbeat's squeeze
 function vEdges(y) {
-  const yy = clamp(Math.round(y), 0, H), w = vWR(yy), e = vIn(w), sq = VES_SQ * vPulse(t - yy / 650) * e, s = VSL.SR[yy];
+  const yy = clamp(Math.round(y), 0, H), w = vWR(yy), e = vIn(w), sq = VES_SQ * vPulse(t - yy / VES_ROLL) * e, s = VSL.SR[yy];
   const hw = Math.max(30, vHw(w) - sq), c = vCx(w);
   return [180 + (c - hw - 180) * s, 180 + (c + hw - 180) * s, e];
 }
@@ -62,7 +64,7 @@ function vValves() {
   for (let k = Math.max(0, Math.ceil((lo - VSL.m0 - VES_P) / VES_P)); ; k++) {
     const wv = VSL.m0 + VES_P + k * VES_P; if (wv > hi || wv > VSL.m1 - 360) break;
     const y = vRow(VSL.UR, aw, wv); if (y < -40 || y > H + 40) continue;
-    const yr = clamp(y, 0, H - 1), s = VSL.SR[yr], c = clamp(vPulse(t - yr / 650) * 1.2, 0, 1);
+    const yr = clamp(y, 0, H - 1), s = VSL.SR[yr], c = clamp(vPulse(t - yr / VES_ROLL) * 1.2, 0, 1);
     const gx = vCx(wv) + (k % 2 ? -1 : 1) * 30, gh = 62 - 44 * c, droop = 14 * (1 - c), hw = vHw(wv), cx = vCx(wv);
     const X = (xw) => 180 + (xw - 180) * s;
     out.push({ k, wv, y, s, c, droop, L: [cx - hw - 6, gx - gh], R: [cx + hw + 6, gx + gh], X });
@@ -194,7 +196,7 @@ function drawVessel(b) {
     const o = y * W, wr = aw + UR[y], wf = aw + UF[y], er = vIn(wr);
     if (er <= 0 && vIn(wf) <= 0) { XLR[y] = -999; XRR[y] = 999; XLF[y] = 999; XRF[y] = -999; buf.fill(0, o, o + W); continue; }
     y0 = Math.min(y0, y); y1 = y;
-    const sR = SR[y], sF = SF[y], sq = VES_SQ * vPulse(t - y / 650) * er;
+    const sR = SR[y], sF = SF[y], sq = VES_SQ * vPulse(t - y / VES_ROLL) * er;
     const hr = Math.max(30, vHw(wr) - sq), cr = vCx(wr), hf = Math.max(24, vHw(wf) - sq * 0.5), cf = vCx(wf);
     const xlR = 180 + (cr - hr - 180) * sR, xrR = 180 + (cr + hr - 180) * sR;
     const xlF = Math.max(xlR, 180 + (cf - hf - 180) * sF), xrF = Math.min(xrR, 180 + (cf + hf - 180) * sF);
@@ -260,7 +262,11 @@ function drawVessel(b) {
       }
     }
   }
-  VSL.cx2.putImageData(VSL.img, 0, 0, 0, Math.max(0, y0 - 2), W, Math.min(H, y1 + 3) - Math.max(0, y0 - 2));
+  // Dec 5 fix (Pat saw layered backgrounds at the vessel's mouth): the offscreen canvas keeps whatever rows it was last
+  // given, so also rewrite the rows it still holds from an earlier frame (or an earlier run) that are clear this time
+  const p0 = Math.max(0, Math.min(y0 - 2, VSL.dirty0)), p1 = Math.min(H, Math.max(y1 + 3, VSL.dirty1));
+  VSL.cx2.putImageData(VSL.img, 0, 0, 0, p0, W, p1 - p0);
+  VSL.dirty0 = Math.max(0, y0 - 2); VSL.dirty1 = Math.min(H, y1 + 3);
   ctx.drawImage(VSL.cv, 0, 0, W, H);
   // your ship's shadow on the floor far below: the surest sign of how deep it is
   if (player.alive && state === 'play') {

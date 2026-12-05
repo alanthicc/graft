@@ -68,7 +68,7 @@ function updatePlayer(dt) {
     }
     else { const was = g.age; g.age += dt; if (was < RIPE_TIME && g.age >= RIPE_TIME) { const [x, y] = slotPos(g.ring, g.slot); spark(x, y, 3, '#ffcf7a', 60); if (gate('ripe', 90)) tone(1320, 0.06, 'sine', 0.025); } }
   }
-  updateScorch(dt); updateHeartbeat(dt); updateVines(dt);
+  updateScorch(dt); updateVines(dt);
   if (!p.alive) {
     p.respawn -= dt;
     if (lives > 0 && p.respawn <= 0 && state === 'play') { Object.assign(p, { alive: true, x: 180, y: H + 30, inv: 2.6, enter: 0.7 }); eBullets.length = 0; }

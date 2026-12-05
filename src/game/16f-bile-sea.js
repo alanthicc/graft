@@ -1,12 +1,13 @@
 // ---------- Stage 4: the bile sea (Dec 2, Pat's idea; Dec 5 rethink: the sea is the stage's first half) ----------
 // Dec 5 (Pat: the angled flesh cliffs were "hard to read", strip it to its bones): the land is gone. You come in over
 // a sea of glowing bile where wrecks of the swallowed fleet lie half sunk, the divers swim under it and surface to
-// fire (11d6), and after the Choir the vessel swallows you (16g) and carries you to the heart. Everything swells on
+// fire (11d6). Dec 5 (Pat: "it's kinda boring leading up to the choir"): the sea washes up on a beach of flesh and
+// you fly on over the living ground into the Choir; after it the vessel swallows you (16g) and carries you to the heart. Everything swells on
 // the beat. Map units: m is distance along the flight from the start; the bottom of the screen is at m = S4.d.
 const MAP_K = 0.22;            // the sea's share of the scroll; things on the surface ride at scrollV * MAP_K
-const S4 = { d: 0, v: 0, k: 1, lastBg: -1, sea: null };
+const S4 = { d: 0, v: 0, k: 1, lastBg: -1, sea: null, flesh: null, shore: null };
 const s4On = () => stageN === 4;
-function s4Reset() { S4.d = 0; S4.lastBg = 0; S4.k = 1; if (typeof vReset === 'function') vReset(); }
+function s4Reset() { S4.d = 0; S4.lastBg = 0; S4.k = 1; S4.shore = null; if (typeof vReset === 'function') vReset(); }
 // The sea runs on the stage clock, not the background clock, so the vessel arrives when its waves do. The stage
 // clock stops while a guardian holds the screen (the Choir can take a minute), so the sea slows to a crawl then too,
 // the way a shmup's scroll eases off for a midboss.
@@ -18,6 +19,7 @@ function s4Tick(dt) {
   if (Math.abs(stageT - S4.lastBg) > 1 + dt) S4.d = Math.max(S4.d, stageT * 280 * MAP_K);
   else if (play) S4.d += scrollV * MAP_K * S4.k * dt;
   S4.lastBg = stageT; S4.v = play ? scrollV * MAP_K * S4.k : 0;
+  if (S4.shore === null && stageT >= SHORE_T) S4.shore = s4M(0) - (stageT - SHORE_T) * 280 * MAP_K;
   vTick(dt);
 }
 const s4Y = (m) => H - (m - S4.d);
@@ -55,6 +57,83 @@ function s4Tile(c, ox, oy) {
   for (let y = oy - SEA_T; y < H; y += SEA_T) for (let x = ox - SEA_T; x < W; x += SEA_T) ctx.drawImage(c, x, y, SEA_T, SEA_T);
 }
 
+// ---------- the shore and the flesh beyond it (Dec 5, Pat: "a fleshy beach edge and beyond into the choir") ----------
+// The shore reaches the top of the screen at SHORE_T on the stage clock (anchored like the vessel, so a held Choir
+// doesn't move it). Past it the ground is living tissue: folds, pores and veins that brighten on the beat, kept dark
+// so the bullets stay the brightest thing on screen.
+const SHORE_T = 33;
+const s4ShoreM = (x) => S4.shore + 26 * Math.sin(x / 37 + 1.3) + 14 * Math.sin(x / 13 + 4) + 5 * Math.sin(x / 5.3);
+// is the ground at screen row y (across the middle of the screen) flesh rather than sea?
+const s4Land = (y, x) => S4.shore !== null && s4M(y) > s4ShoreM(x ?? 180) + 20;
+function s4FleshBake() {
+  if (S4.flesh !== null) return S4.flesh;
+  S4.flesh = false;
+  if (!PIX || typeof document === 'undefined') return false;
+  try {
+    const rnd = mulberry(4412), mk = () => { const c = document.createElement('canvas'); c.width = c.height = SEA_T; return c; };
+    const waves = (n, lo, hi) => Array.from({ length: n }, () => [Math.round((rnd() - 0.5) * 2 * lo), Math.round((rnd() - 0.5) * 2 * hi) || 1, rnd() * TAU, 0.4 + rnd() * 0.6]);
+    const field = (wv) => { const f = new Float32Array(SEA_T * SEA_T); for (let y = 0; y < SEA_T; y++) for (let x = 0; x < SEA_T; x++) { let v = 0; for (const [kx, ky, ph, am] of wv) v += Math.sin(TAU * (kx * x + ky * y) / SEA_T + ph) * am; f[y * SEA_T + x] = v; } return f; };
+    const A = field(waves(7, 6, 6)), B = field(waves(6, 3, 4)), C = field(waves(5, 9, 9));
+    const FL = [[30, 7, 12], [42, 11, 18], [56, 15, 24], [70, 21, 30]], VEIN = [[96, 26, 40], [128, 38, 54]];
+    const base = mk(), vein = mk(), g1 = base.getContext('2d'), g2 = vein.getContext('2d'), i1 = g1.createImageData(SEA_T, SEA_T), i2 = g2.createImageData(SEA_T, SEA_T);
+    for (let y = 0; y < SEA_T; y++) for (let x = 0; x < SEA_T; x++) {
+      const i = y * SEA_T + x, o = i * 4, v = A[i] + 0.35 * C[i], d = BAYER[(y & 1) * 2 + (x & 1)];
+      let k = clamp(Math.floor((v + 2.4) / 4.8 * 4 + d - 0.5), 0, 3);
+      if (Math.abs(A[i]) < 0.12) k = 0;                       // the creases between folds
+      const c = FL[k]; i1.data[o] = c[0]; i1.data[o + 1] = c[1]; i1.data[o + 2] = c[2]; i1.data[o + 3] = 255;
+      // veins: thin contours of a broad second field, only where the tissue is raised
+      const w = B[i] * 1.1, f = w - Math.floor(w);
+      if (f < 0.06 && v > -0.4) { const cc = VEIN[B[i] > 1.2 ? 1 : 0]; i2.data[o] = cc[0]; i2.data[o + 1] = cc[1]; i2.data[o + 2] = cc[2]; i2.data[o + 3] = 255; }
+    }
+    // pores: little dark pits with a lit lower lip
+    for (let n = 0; n < 70; n++) {
+      const px = (rnd() * SEA_T) | 0, py = (rnd() * SEA_T) | 0;
+      for (const [dx, dy, c] of [[0, 0, [14, 3, 6]], [1, 0, [14, 3, 6]], [0, 1, [86, 28, 36]], [1, 1, [86, 28, 36]]]) {
+        const o = (((py + dy) % SEA_T) * SEA_T + (px + dx) % SEA_T) * 4; i1.data[o] = c[0]; i1.data[o + 1] = c[1]; i1.data[o + 2] = c[2];
+      }
+    }
+    g1.putImageData(i1, 0, 0); g2.putImageData(i2, 0, 0);
+    return (S4.flesh = { base, vein });
+  } catch (e) { return false; }
+}
+function s4ShorePath(dy) {
+  ctx.beginPath(); ctx.moveTo(-20, -20); ctx.lineTo(W + 20, -20);
+  for (let x = W + 20; x >= -20; x -= 2) ctx.lineTo(x, s4Y(s4ShoreM(x)) + dy);
+  ctx.closePath();
+}
+function s4DrawLand(b) {
+  if (S4.shore === null || s4Y(S4.shore + 50) > H + 20) return;
+  const fl = s4FleshBake(); if (!fl) return;
+  const lap = 3 + 2.5 * Math.sin(t * 1.4);
+  // the wet sand line: dark bile soaked into the edge, then the foam where the swell runs up and drains back
+  ctx.save(); s4ShorePath(lap + 5); ctx.clip();
+  ctx.fillStyle = '#0c1a0e'; ctx.fillRect(-20, -20, W + 40, H + 40);
+  ctx.restore();
+  ctx.save(); s4ShorePath(0); ctx.clip();
+  s4Tile(fl.base, 0, S4.d);
+  ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.3 + 0.5 * b;
+  s4Tile(fl.vein, 0, S4.d);
+  ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
+  // the tide line: tissue darkened and glossy where the bile reaches
+  for (let k = 0; k < 4; k++) {
+    ctx.globalAlpha = 0.5 - k * 0.11; ctx.fillStyle = '#10180e';
+    for (let x = -20; x < W + 20; x += 2) { const y = s4Y(s4ShoreM(x)) - 2 - k * 3; ctx.fillRect(x, y - 3, 2, 3); }
+  }
+  ctx.globalAlpha = 1; ctx.restore();
+  // foam: two broken lines of bright bile running up the beach and back
+  ctx.fillStyle = 'rgb(190,220,130)';
+  for (let q = 0; q < 2; q++) {
+    const off = q ? lap * 1.8 + 4 : lap;
+    for (let x = -20; x < W + 20; x += 1) {
+      const h = hash(Math.floor(x / 3) * 13 + q * 71 + Math.floor(t * 1.4 + q * 0.5));
+      if (h < 0.35) continue;
+      ctx.globalAlpha = (q ? 0.3 : 0.65) * (0.6 + 0.4 * h);
+      ctx.fillRect(x, Math.round((s4Y(s4ShoreM(x)) + off) * PXS) / PXS, 1, 1 / PXS);
+    }
+  }
+  ctx.globalAlpha = 1;
+}
+
 // wrecks half sunk in the sea, now and then, bobbing in the swell (Pat: the wreckage is just dressing)
 const S4_SEAW_STEP = 300, S4_WRECKS = [{ k: 's4_wreck0' }, { k: 's4_wreck1', lamps: [[-15.5, -74]] }, { k: 's4_wreck2' }, { k: 's4_wreck3' }];
 function s4SeaWrecks(b) {
@@ -63,12 +142,23 @@ function s4SeaWrecks(b) {
   for (let slot = Math.floor(m0 / S4_SEAW_STEP); slot <= Math.floor(m1 / S4_SEAW_STEP); slot++) {
     const hs = hash(slot * 7 + 3); if (hs < 0.55) continue;
     const m = slot * S4_SEAW_STEP + hash(slot * 5 + 1) * S4_SEAW_STEP * 0.6, x = 40 + hash(slot * 11 + 2) * (W - 80);
-    const wk = list[Math.abs(slot) % list.length], y = s4Y(m) + Math.sin(t * 0.9 + slot) * 1.2;
-    // rings spreading from the hull, then the hull, then its last lamp
-    ctx.strokeStyle = 'rgba(190,220,130,1)'; ctx.fillStyle = 'rgba(190,220,130,1)';
-    for (let q = 0; q < 2; q++) { const a = ((t * 0.35 + q / 2 + hs) % 1); ctx.globalAlpha = 0.35 * (1 - a); if (PIX) pxRing(x, y + 4, 16 + a * 22, 1); }
-    ctx.globalAlpha = 1;
-    const s = SPR[wk.k]; ctx.drawImage(s.im, Math.round((x - s.w / 2) * PXS) / PXS, Math.round((y - s.h / 2) * PXS) / PXS, s.w, s.h);
+    const wk = list[Math.abs(slot) % list.length], land = S4.shore !== null && m > s4ShoreM(x) - 10;
+    const y = s4Y(m) + (land ? 0 : Math.sin(t * 0.9 + slot) * 1.2), s = SPR[wk.k];
+    if (land) {
+      // swallowed by the flesh: a dark pit round the hull, then the hull, then tissue grown back over its edges
+      ctx.globalAlpha = 0.35; ctx.fillStyle = '#12030a'; pxDisc(x, y + 3, Math.min(s.w, s.h) * 0.28); ctx.globalAlpha = 1;
+      ctx.drawImage(s.im, Math.round((x - s.w / 2) * PXS) / PXS, Math.round((y - s.h / 2) * PXS) / PXS, s.w, s.h);
+      for (let q = 0; q < 7; q++) {
+        const a = hash(slot * 31 + q) * TAU, rx = s.w * 0.42, ry = s.h * 0.42;
+        ctx.fillStyle = q % 2 ? '#3a0c14' : '#4e121c'; pxDisc(x + Math.cos(a) * rx, y + Math.sin(a) * ry, 3 + 3 * hash(slot + q * 3));
+      }
+    } else {
+      // rings spreading from the hull, then the hull, then its last lamp
+      ctx.strokeStyle = 'rgba(190,220,130,1)'; ctx.fillStyle = 'rgba(190,220,130,1)';
+      for (let q = 0; q < 2; q++) { const a = ((t * 0.35 + q / 2 + hs) % 1); ctx.globalAlpha = 0.35 * (1 - a); if (PIX) pxRing(x, y + 4, 16 + a * 22, 1); }
+      ctx.globalAlpha = 1;
+      ctx.drawImage(s.im, Math.round((x - s.w / 2) * PXS) / PXS, Math.round((y - s.h / 2) * PXS) / PXS, s.w, s.h);
+    }
     for (const [lx, ly] of wk.lamps || []) { ctx.globalAlpha = 0.25 + 0.6 * b; glowDot(x + lx, y + ly, 3, 'rgba(255,170,80,0.8)'); }
     ctx.globalAlpha = 1;
   }
@@ -85,7 +175,7 @@ function drawBileSea() {
     s4Tile(sea.crest, -t * 5, S4.d - t * 3);
     ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
   }
-  if (PIX) s4SeaWrecks(b);
+  if (PIX) { s4DrawLand(b); s4SeaWrecks(b); }
   drawVessel(b);   // the vessel (16g), when you're in it
   ctx.globalCompositeOperation = 'lighter';
   ctx.globalAlpha = 0.05 * b; ctx.fillStyle = '#ff2040'; ctx.fillRect(-20, -20, W + 40, H + 40);

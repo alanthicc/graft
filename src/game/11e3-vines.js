@@ -25,7 +25,7 @@ function vineLatch(b) {
     if (!g || vineCount() >= VINE_MAX) return true;
   }
   goalSlowed();
-  g.vine = true; g.skin = b.skin || 'vine'; g.age = 0; g.vt = VINE_CREEP; g.beat = false; g.scorch = 0;
+  g.vine = true; g.skin = b.skin || 'vine'; g.age = 0; g.vt = VINE_CREEP; g.scorch = 0;
   const K = vineSkin(g);
   spark(b.x, b.y, 4, K.plate, 70);
   if (gate('vine', 90)) { tone(70, 0.2, 'sawtooth', 0.05); tone(46, 0.26, 'square', 0.035); }
