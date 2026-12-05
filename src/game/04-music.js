@@ -531,12 +531,10 @@ function musicTick() {
   // Dec 2 (Pat): an end boss's song plays on through its death and the victory roll, and stops with the results
   if (endBoss) mus.lastBoss = bs; else if (!victory) mus.lastBoss = null;
   const fight = endBoss ? bs : victory && mus.lastBoss ? mus.lastBoss : null;
-  // Dec 2 (Pat: "start the level when the music really starts to kick in"): the stage song holds while the opening
-  // talk is up, then comes in at its drop the moment the stage starts
-  // Dec 3 (Pat): a song marked underTalk in loops.json (stage 1 b, short intro) plays from its first beat under the talk
-  const underTalk = typeof SONG_FILES !== 'undefined' && SONG_FILES[SONG_SLOTS[ss]] && SONG_FILES[SONG_SLOTS[ss]].underTalk;
-  const opening = state === 'play' && talk && stageT < 0.5 && !bossRef && !underTalk;
-  const want = opening ? null : state === 'play' ? (fight || (SONGS[ss] ? ss : 'vault')) : state === 'ending' || state === 'credits' ? 'ending' : menuBg() || state === 'gallery' || state === 'hangar' ? 'title' : null;
+  // Dec 5 (Pat): the stage song starts right away under the story talk ("they have short intros that the
+  // charachters can talk over"); only a long intro (Stage 4, 5) is still skipped by "from" in loops.json
+  // Dec 5 (Pat): the attract demo plays the title song on through, instead of going quiet
+  const want = attract ? 'title' : state === 'play' ? (fight || (SONGS[ss] ? ss : 'vault')) : state === 'ending' || state === 'credits' ? 'ending' : menuBg() || state === 'gallery' || state === 'hangar' ? 'title' : null;
   recFollow();
   // Dec 3 (Pat): on the continue screen the song keeps its place too, so taking a continue carries straight on
   const contWait = state === 'over' && typeof contLeft !== 'undefined' && contLeft > 0;

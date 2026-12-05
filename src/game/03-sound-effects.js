@@ -363,8 +363,8 @@ const sfx = {
     sn(dur, 0.14, 'lowpass', 120, 900, { brown: true, attack: dur * 0.8 });
     duck(0.45, dur, 0.35);
   },
-  // a line of dialogue typing out: a soft blip, higher for Maro
-  blip(who) { if (!gate('blip', 45)) return; sv('square', who === 'maro' ? 740 : 494, 0, 0.035, 0.022, { lp: 2400 }); },
+  // a line of dialogue typing out: a blip, higher for Maro (Dec 5: louder, to carry over the song intros)
+  blip(who) { if (!gate('blip', 45)) return; sv('square', who === 'maro' ? 740 : 494, 0, 0.035, 0.05, { lp: 3200 }); },
   // a laser firing: a heavy low thoom, then the beam's own buzz held for as long as it burns
   laserFire(burn, w) {
     if (!gate('lzf', 160)) return;
