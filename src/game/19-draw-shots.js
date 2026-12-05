@@ -59,18 +59,22 @@ function drawShipShot(s) {
     if (shotFx()) glow(s.x, s.y - 2, 5, 'rgba(74,140,255,0.33)');
     return true;
   }
-  // the Gull's focus spear: a white-hot line in a blue sheath, a gold spiral round it and a flare at the head
+  // the Pike's focus spear: a white-hot line in a blue sheath and a flare at the head, wound with a slow gold helix
+  // of two strands (the near strand bright, the far one dim), so the coil reads as a coil; a charged spear (06c9) has
+  // a wider coil, a brighter core and a gold glow
   if (s.kind === 'spear') {
-    ctx.fillStyle = '#2a5cd8'; pxLine(s.x, s.y - 9, s.x, s.y + 30, 2.4);
-    ctx.fillStyle = '#7ab8ff'; pxLine(s.x, s.y - 10, s.x, s.y + 24, 1.3);
+    const c = s.charged;
+    ctx.fillStyle = '#2a5cd8'; pxLine(s.x, s.y - 9, s.x, s.y + 30, c ? 3 : 2.4);
+    ctx.fillStyle = c ? '#b9d8ff' : '#7ab8ff'; pxLine(s.x, s.y - 10, s.x, s.y + 24, 1.3);
     ctx.fillStyle = '#f2fbff'; pxLine(s.x, s.y - 11, s.x, s.y + 18, 0.6);
-    const a0 = ctx.globalAlpha; ctx.fillStyle = '#ffd36a';
-    for (let j = 0; j < 11; j++) {
-      const yy = s.y - 7 + j * 3.4, off = Math.sin(t * 30 + j * 0.9 + s.y * 0.05) * 3;
-      ctx.globalAlpha = a0 * (1 - j / 12); pxLine(s.x + off, yy, s.x + off, yy + 1.5, 0.9);
+    const a0 = ctx.globalAlpha, amp = c ? 3.6 : 2.6;
+    for (let k = 0; k < 2; k++) for (let j = 0; j < 14; j++) {
+      const yy = s.y - 8 + j * 2.6, ph = t * 4 + j * 0.55 + k * Math.PI, off = Math.sin(ph) * amp, front = Math.cos(ph) > 0;
+      ctx.globalAlpha = a0 * (1 - j / 15) * (front ? 1 : 0.7); ctx.fillStyle = front ? '#ffe08a' : '#a8741e';
+      pxLine(s.x + off, yy, s.x + off, yy + 1.4, 0.9);
     }
     ctx.globalAlpha = a0;
-    if (shotFx()) { glow(s.x, s.y - 8, 6, 'rgba(122,184,255,0.42)'); glow(s.x, s.y - 9, 2.5, 'rgba(255,242,200,0.6)'); }
+    if (shotFx()) { glow(s.x, s.y - 8, c ? 8 : 6, c ? 'rgba(255,210,120,0.5)' : 'rgba(122,184,255,0.42)'); glow(s.x, s.y - 9, 2.5, 'rgba(255,242,200,0.6)'); }
     return true;
   }
   // the Mantis's shears (Dec 3, Pat: the shots looked plain): each shard is a thin mint blade that tumbles end over
@@ -142,6 +146,7 @@ function drawLockOn() {
 function drawShots() {
   drawLockOn();
   ctx.globalCompositeOperation = 'lighter';
+  pkDraw();
   if (pixBullets()) {
     if (READ.shots) ctx.globalAlpha = 0.6;
     for (const s of shots) {

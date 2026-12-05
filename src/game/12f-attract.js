@@ -20,7 +20,7 @@ function attractTick(dt) {
 function startAttract() {
   titleIdle = 0;
   const st = [2, 3, 4, 5, 1][attractN % 5];
-  // Dec 3 (Pat): the demo takes turns with the ships, Lancer, Gull, Halo, Mantis, and puts the player's own pick back after
+  // Dec 3 (Pat): the demo takes turns with the ships, Lancer, Pike, Halo, Mantis, and puts the player's own pick back after
   const ownShip = SHIP; setShip(attractN++ % SHIPS.length);
   clearField(); parts = []; budLv = 0; budBest = 0;
   score = 0; lives = 3; nextExtra = 1e12; bestChain = 0; bestRelease = 0; bonus = 0;

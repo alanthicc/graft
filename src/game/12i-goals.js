@@ -45,7 +45,7 @@ const GOALS = {
 };
 const SHIP_GOALS = [
   { id: 'sh_lancer', ship: 0, name: 'STEADY HAND', desc: 'Lancer: hold chain 10 through a whole guardian fight' },
-  { id: 'sh_gull', ship: 1, name: 'ARMOUR PIERCER', desc: 'Gull: break 10 armoured foes with the spear in a run', need: 10, key: 'spear' },
+  { id: 'sh_gull', ship: 1, name: 'ARMOUR PIERCER', desc: 'Pike: break 10 armoured foes with the spear in a run', need: 10, key: 'spear' },
   { id: 'sh_halo', ship: 2, name: 'LOCK AND LOAD', desc: 'Halo: 5 lock-on kills in one hold of focus', need: 5, key: 'lock' },
   { id: 'sh_mantis', ship: 3, name: 'POINT BLANK', desc: 'Mantis: 50 point-blank kills in one stage', need: 50, key: 'pb' },
 ];

@@ -108,7 +108,7 @@ function fireTier() { const n = graftCount(); return n >= 30 ? 3 : n >= 18 ? 2 :
 function angShot(x, y, a, dmg, kind) { shots.push({ x, y, vx: Math.sin(a) * 760, vy: -Math.cos(a) * 760, dmg, kind }); }
 // Dec 3 (Pat, batch item 6): each ship has its own graft-tier guns, at equal damage per volley. The base gun and the
 // ripe needles stay shared. Lancer: a wide fan that pinches tight on focus, with the lance down the middle.
-// Gull: narrow, heavy talon bolts packed close together, and on focus they all merge into one spear that pierces.
+// Pike (the Gull's gun, kept when the Pike took its place): narrow, heavy talon bolts packed close together, and on focus they all merge into one spear that pierces.
 function lancerGuns(p, tier) {
   const fk = focusing ? 0.3 : 1;
   if (tier >= 1) for (const sd of [-1, 1]) angShot(p.x + sd * 11 * (focusing ? 0.6 : 1), p.y - 2, sd * 0.15 * fk, 0.5, 'wing');
@@ -119,7 +119,7 @@ function gullGuns(p, tier) {
   // the same damage this volley would deal: 1 from the first tier, 1 every other volley from the second, 1.6 on the others from the third
   const dm = (tier >= 1 ? 1 : 0) + (tier >= 2 && p.vol % 2 === 0 ? 1 : 0) + (tier >= 3 && p.vol % 2 === 1 ? 1.6 : 0);
   if (!dm) return;
-  if (focusing) { shots.push({ x: p.x, y: p.y - 24, vy: -1000, dmg: dm, kind: 'spear', pierce: true, done: [] }); return; }
+  if (focusing) { shots.push({ x: p.x, y: p.y - 24, vy: -1000, dmg: dm, kind: 'spear', pierce: true, done: [], charged: pkSpear(p, p.x, p.y - 24) }); return; }
   if (tier >= 1) for (const sd of [-1, 1]) shots.push({ x: p.x + sd * 4, y: p.y - 10, vy: -820, dmg: 0.5, kind: 'talon' });
   if (tier >= 2 && p.vol % 2 === 0) for (const sd of [-1, 1]) angShot(p.x + sd * 9, p.y - 4, sd * 0.035, 0.5, 'talon');
   if (tier >= 3 && p.vol % 2 === 1) shots.push({ x: p.x, y: p.y - 22, vy: -900, dmg: 1.6, kind: 'lance' });

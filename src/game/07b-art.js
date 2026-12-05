@@ -78,8 +78,11 @@ const SKIN_K = {};
 // its blades sweep back like feathers. Its gun is Shears, short range, and its close kills score more (pointBlank).
 // Dec 4 (Pat): the Spire (sp_, LP_S, tools/art/spire/gemini/spire.py), the first ship from the new process: Pat's
 // Gemini shell, jet and drones. A closed shell; in Focus each finished plate flies off as a gun drone (06c7-spire.js).
-const SHIPS = ['LANCER', 'GULL', 'HALO', 'MANTIS', 'SPIRE'], SHIP_PRE = ['sv', 'sg', 'sh', 'sm', 'sp', ''], SHIP_LP = () => [LP_V, LP_G, LP_H, LP_M, LP_S, LP_L];
-const OLD_LANCER = 5, MANTIS = 3, SPIRE = 4;
+// Dec 4 (Pat): the Pike (pk_, LP_P, tools/art/pike/pike.py) takes the Gull's place as ship 1, from Pat's Gemini shell
+// and his dart jet in bronze. The Gull's art (sg_) and plate data (LP_G, 06c2) stay in case it comes back (Pat: "Maybe
+// we will revisit the Gull again some day"); to fly it again, put 'sg' and LP_G back in slot 1.
+const SHIPS = ['LANCER', 'PIKE', 'HALO', 'MANTIS', 'SPIRE'], SHIP_PRE = ['sv', 'pk', 'sh', 'sm', 'sp', ''], SHIP_LP = () => [LP_V, LP_P, LP_H, LP_M, LP_S, LP_L];
+const OLD_LANCER = 5, PIKE = 1, MANTIS = 3, SPIRE = 4;
 // Dec 3 (Pat): each ship focuses at its own speed (a share of full speed). The Gull's spear has to be lined up under
 // its target, so it keeps more speed; the Halo's darts aim themselves, so it slows the most, for threading tight gaps.
 // The Mantis has to weave in close, so it keeps the Gull's speed.

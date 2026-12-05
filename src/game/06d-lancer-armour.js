@@ -45,12 +45,14 @@ function lpBellOn() {
 const VL_POD = [5.09, 28.4, 2.3];   // mouth x (from the ship's centre line), y and half width, units
 // Dec 4: the Mantis's tail covers the jet's flames, so its two tail nozzles fire once the body plates are on
 const MANTIS_POD = [5.69, 34.8, 2.0];
+// Dec 4: the Pike's body covers the dart's flames, so its two body nozzles fire once the body's lowest plates are on
+const PIKE_POD = [6.9, 29.6, 1.5];
 function lpPodOn(side) {
-  if ((SHIP !== 0 && SHIP !== MANTIS) || state === 'title' || state === 'attract' || !player.alive) return false;
-  const g = SHIP === MANTIS ? rings[0][4 + side] : rings[1][6 + side]; return !!(g && g.fly <= 0);
+  if ((SHIP !== 0 && SHIP !== MANTIS && SHIP !== PIKE) || state === 'title' || state === 'attract' || !player.alive) return false;
+  const g = SHIP === MANTIS || SHIP === PIKE ? rings[0][4 + side] : rings[1][6 + side]; return !!(g && g.fly <= 0);
 }
 function drawPodFlames(cx, cy, k, sx) {
-  const P = SHIP === MANTIS ? MANTIS_POD : VL_POD;
+  const P = SHIP === MANTIS ? MANTIS_POD : SHIP === PIKE ? PIKE_POD : VL_POD;
   for (const side of [0, 1]) if (lpPodOn(side)) drawBellFlame(cx + (0.087 + (side ? -1 : 1) * P[0]) * SHIP_S * k * (sx || 1), cy, k, sx, P[1], P[2], 0.85);
 }
 function updateFold(dt) {
@@ -82,7 +84,7 @@ function updateFold(dt) {
   for (let i = lpFx.length - 1; i >= 0; i--) { const e = lpFx[i]; e.t += dt;
     if (e.kind === 'shard' && !e.snap && e.t >= e.hang) { [e.x, e.y] = lpShardAt(e); e.snap = 1; { const r0 = [player.x + e.rx * SHIP_S, player.y + e.ry * SHIP_S]; spark(r0[0], r0[1], 3, '#ffd59a', 80); } e.vx = e.dx * 230; e.vy = e.dy * 230 - 30; e.g = 220; e.vr = (e.p % 2 ? -1 : 1) * 16; if (actx && !muted && gate('snap', 60)) tone(2600, 0.02, 'square', 0.02); }
     e.x += e.vx * dt; e.y += e.vy * dt; e.vy += e.g * dt; e.rot += e.vr * dt; if (e.t >= e.life) lpFx.splice(i, 1); }
-  spireUpdate(dt);
+  spireUpdate(dt); pkUpdate(dt);
   for (let i = lpFlakes.length - 1; i >= 0; i--) { const f = lpFlakes[i]; f.t += dt; f.x += f.vx * dt; f.y += f.vy * dt; f.vy += 160 * dt; f.vx *= 0.97; if (f.t >= f.life) lpFlakes.splice(i, 1); }
 }
 // a red thorn hit this plate: it flares hot, splits, and the shards fly off; a raw socket stays where it grew

@@ -6,7 +6,7 @@
 const HANGAR_Z = 2, HANGAR_Y = 440;   // zoom, and where the ship sits
 const HANGAR_INFO = [
   ['LANCER', 'A forked V whose prongs close round the nose on focus.', 'Wide fan of wing guns. Focus pinches it tight.'],
-  ['GULL', 'Gull wings that fold into an arrowhead.', 'Heavy talon bolts. Focus fuses them into a piercing spear.'],
+  ['PIKE', 'Its prongs close into one point and its wings sweep back.', 'Heavy talon bolts. Focus fuses them into a piercing spear.'],
   ['HALO', 'Rings round the jet that fold into a T.', 'Lock-on darts seek weak points. Focus locks one target.'],
   ['MANTIS', 'Wings slide in and the blades sweep back like feathers.', 'Short-range shears. Focus: crossing arcs. Close kills pay more.'],
   ['SPIRE', 'A sealed shell whose plates fly off as gun drones.', 'Pearl darts. Focus: each full plate becomes a drone that fires.'],

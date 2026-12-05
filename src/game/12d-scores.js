@@ -1,13 +1,13 @@
 // ---------- the top ten ----------
 // Ten best runs for each difficulty, kept in the browser: three initials, the score, and how far the run got.
-// Dec 3 (Pat): one top ten per ship. The Lancer keeps the old list; Gull rows saved in it before the split move to the Gull's.
+// Dec 3 (Pat): one top ten per ship. The Lancer keeps the old list; Gull rows saved in it before the split stay out of it.
 const topKey = (sh = SHIP) => 'graft.top.' + MODE.key + shipTag(sh);
 const readTop = k => { try { const l = JSON.parse(store(k) || '[]'); return Array.isArray(l) ? l.filter(r => r && typeof r.s === 'number') : []; } catch (e) { return []; } };
 function topList(sh = SHIP) {
   const base = readTop(topKey(0));
   if (sh !== 1) return base.filter(r => r.sh !== 1).slice(0, 10);
-  const own = readTop(topKey(1)), have = new Set(own.map(r => r.n + ':' + r.s));
-  return own.concat(base.filter(r => r.sh === 1 && !have.has(r.n + ':' + r.s))).sort((a, b) => b.s - a.s).slice(0, 10);
+  // Dec 4: the Pike took the Gull's slot with a list of its own; the Gull's old rows stay out of it
+  return readTop(topKey(1)).sort((a, b) => b.s - a.s).slice(0, 10);
 }
 function scoreQualifies(s) { const l = topList(); return s > 0 && (l.length < 10 || s > l[l.length - 1].s); }
 const NAME_CH = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ.-*0123456789 ';

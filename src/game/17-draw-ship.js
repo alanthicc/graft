@@ -21,8 +21,9 @@ function rollPick(a) {
   return { i, mir: a < 0, th, c: Math.cos(th), sn: Math.sin(th) };
 }
 // v35: the jet is clean in Stage 1 and the graft takes more of it each stage (tools/art/fx/possessed.py jet_stages)
-// Dec 4: the Spire has its own jet (Pat's Gemini picture), sleeker than the shared one
-function shipKey() { if (SHIP === SPIRE && artOk('sp_ship')) return 'sp_ship'; if (SKIN && skinKey('st_ship') !== 'st_ship') return 'st_ship'; const n = (state === 'title' || state === 'attract') ? 1 : clamp(stageN | 0, 1, 5); return n > 1 && artOk('st_ship_s' + n) ? 'st_ship_s' + n : 'st_ship'; }
+// Dec 4: the Spire has its own jet (Pat's Gemini picture), sleeker than the shared one, and so has the Pike (Pat's
+// dart, in bronze with dark gold panels)
+function shipKey() { if (SHIP === SPIRE && artOk('sp_ship')) return 'sp_ship'; if (SHIP === PIKE && artOk('pk_ship')) return 'pk_ship'; if (SKIN && skinKey('st_ship') !== 'st_ship') return 'st_ship'; const n = (state === 'title' || state === 'attract') ? 1 : clamp(stageN | 0, 1, 5); return n > 1 && artOk('st_ship_s' + n) ? 'st_ship_s' + n : 'st_ship'; }
 function bankKey(L) { return skinKey(shipKey()) + '_b' + (L < 0 ? 'm' : 'p') + Math.abs(L); }
 function bankFrame(im, L) {
   const w = im.naturalWidth || im.width, h = im.naturalHeight || im.height, th = L * BANK_DEG * Math.PI / 180, c = Math.cos(th), sk = 0.12 * Math.sin(th);
@@ -67,8 +68,10 @@ function drawShip(x, y, s) {
   const steel = artOk('st_ship'), art = !steel && artOk('ship_hull');
   // plasma engines
   const RP = steel && SHIP_ROLL && rollArt() ? rollPick(SHIP_ROLL) : null;
-  const SPJ = steel && SHIP === SPIRE && artOk('sp_ship');   // the Spire's jet: its two bells sit wide and low
-  const EX = (SPJ ? 3.6 : steel ? 2.4 : art ? 5.4 : 4) * (RP ? Math.max(0.15, Math.abs(RP.c)) * (RP.mir ? -1 : 1) : 1), EY = SPJ ? 19.6 : steel ? 18 : art ? 15 : 13, EW = SPJ ? 1.3 : steel ? 1.5 : art ? 2.2 : 1.8;
+  const SPI = steel && SHIP === SPIRE && artOk('sp_ship');   // the Spire's jet: its two bells sit wide and low
+  const PKJ = steel && SHIP === PIKE && artOk('pk_ship');    // the Pike's dart: two slim nozzles under the tail
+  const SPJ = SPI || PKJ;   // a ship with its own jet: no shared glow or wing lights
+  const EX = (SPI ? 3.6 : PKJ ? 3.9 : steel ? 2.4 : art ? 5.4 : 4) * (RP ? Math.max(0.15, Math.abs(RP.c)) * (RP.mir ? -1 : 1) : 1), EY = SPI ? 19.6 : PKJ ? 18.6 : steel ? 18 : art ? 15 : 13, EW = SPI ? 1.3 : PKJ ? 1.2 : steel ? 1.5 : art ? 2.2 : 1.8;
   ctx.globalCompositeOperation = 'lighter';
   const noJets = steel && s === undefined && lpArt() && (lpBellOn() || lpPodOn(0) || lpPodOn(1));   // the bell's or the pods' flames take over
   for (const ex of [-EX, EX]) {
@@ -278,13 +281,13 @@ function drawPlayer() {
   if (ogReady && artOk('st_ship')) drawOutline(X, Y, shell, bx, RA, al);
   if (victory && victory.thrust > 0) drawCorkBlast(X, Y, victory.thrust, victory.ign || 0);
   if (lpArt() && lpBellOn()) withPose(() => drawBellFlame(X, Y, 1, bx));
-  if (lpArt() && (SHIP === 0 || SHIP === MANTIS)) withPose(() => drawPodFlames(X, Y, 1, bx));
+  if (lpArt() && (SHIP === 0 || SHIP === MANTIS || SHIP === PIKE)) withPose(() => drawPodFlames(X, Y, 1, bx));
   if (!gform) { ctx.globalAlpha = al; withPose(() => drawArmour(X, Y, shell, 'under', 1, bx)); }
   // Dec 4: once the Mantis's wings, nose and body are all on, only its core shows of the jet (its focus fold would
   // otherwise bare the jet's red wing edges beside the shoulders)
   const seal = SHIP === MANTIS && lpArt() && sealedRing0();
   // Dec 4 (Pat: "I dont want to see the underlying jet when its fully armored, even in focus"): a fully armoured Gull
-  // shows only its core and its engine flames of the jet
+  // shows only its core and its engine flames of the jet; the Pike only its core (its shell's own nozzles fire then)
   const gseal = SHIP === 1 && lpArt() && sealedAll();
   // the designed form's tail sits lower than the jet's engines, so its flames come out GF_DY further down
   const gk = gform ? gFormK * gFormK * (3 - 2 * gFormK) : 0, fy = GF_DY * gk;
@@ -297,7 +300,7 @@ function drawPlayer() {
   if (seal || gseal) {
     ctx.save(); ctx.beginPath();
     if (!gform) { ctx.moveTo(X + 4.4 * SHIP_S, Y); ctx.arc(X, Y, 4.4 * SHIP_S, 0, TAU); }
-    if (gseal) for (const ex of [-2.4, 2.4]) for (const ey of [20.4, 24, 28, 32]) { ctx.moveTo(X + (ex + 2.4) * SHIP_S, Y + (ey + fy) * SHIP_S); ctx.arc(X + ex * SHIP_S, Y + (ey + fy) * SHIP_S, 2.4 * SHIP_S, 0, TAU); }   // the engine flames
+    if (gseal && !artOk('pk_ship')) for (const ex of [-2.4, 2.4]) for (const ey of [20.4, 24, 28, 32]) { ctx.moveTo(X + (ex + 2.4) * SHIP_S, Y + (ey + fy) * SHIP_S); ctx.arc(X + ex * SHIP_S, Y + (ey + fy) * SHIP_S, 2.4 * SHIP_S, 0, TAU); }   // the engine flames
     ctx.clip();
   }
   ctx.globalAlpha = al; withPose(() => drawShip(X, Y + fy * SHIP_S), RA);
@@ -358,12 +361,12 @@ function drawCorkBlast(X, Y, k, ign) {
 // the full-graft outline: every hull and plate sprite stamped as a gold silhouette a pixel or two out, under the real ship
 function drawOutline(X, Y, shell, bx, RA, al) {
   const m = ctx.getTransform(), br = 0.5 + 0.5 * Math.sin(t * 6), f = Math.min(1, ogReadyT + buzzFlare * 0.7);
-  // Dec 4 (Pat): each ship glows in its own trim (cyan Lancer, gold Gull, violet Halo, mint Mantis)
+  // Dec 4 (Pat): each ship glows in its own trim (cyan Lancer, gold Pike, violet Halo, mint Mantis)
   SIL = { col: ['#5fdcff', '#ffc04a', '#b88cff', '#6dffc0', '#e8f0ff'][SHIP] || '#ffc04a', base: Math.hypot(m.a, m.b) || 1, rings: [[1.7 + f, (0.16 + 0.12 * br + 0.4 * f), 'lighter'], [1.05, 0.32 + 0.2 * br + 0.4 * f, 'lighter'], [0.5, 0.7 + 0.3 * br, 'source-over']] };
   try {
     ctx.globalAlpha = al;
     if (gullFormOn() && gFormK > 0.5) withPose(() => drawGullForm(X, Y, bx));
-    else { withPose(() => drawArmourSil(X, Y, shell, bx)); if (!((SHIP === 1 || SHIP === SPIRE) && sealedAll())) withPose(() => drawShipSil(X, Y), RA); }   // a sealed Gull shows no jet, so no jet outline
+    else { withPose(() => drawArmourSil(X, Y, shell, bx)); if (!((SHIP === 1 || SHIP === SPIRE) && sealedAll())) withPose(() => drawShipSil(X, Y), RA); }   // a sealed Pike shows no jet, so no jet outline
   } finally { SIL = null; ctx.globalAlpha = al; ctx.globalCompositeOperation = 'source-over'; }
 }
 function drawShipSil(x, y) {
