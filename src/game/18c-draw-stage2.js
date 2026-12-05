@@ -77,20 +77,6 @@ function drawLeech(e) {
   if (k > 0) scaledAt(e.x, e.y, 1 + 0.2 * k, () => sprE('st_leech', e.x, e.y, e.ang - Math.PI / 2 + wr, 0.55 + 0.45 * Math.sin(t * (9 + 6 * k))));
   else sprE('st_leech', e.x, e.y, e.ang - Math.PI / 2 + wr, 0.55 + 0.45 * Math.sin(t * 9));
 }
-function drawSpindle(e) {
-  if (!artOk('st_sp_core') || !artOk('st_sp_arm')) { fallbackBlob(e.x, e.y, 24, '#5a4560'); return; }
-  scaledAt(e.x, e.y, ENEMY_S * BOSS_S, () => {
-    for (let i = 0; i < 3; i++) {
-      const r = e.spin + i * TAU / 3;
-      spr('st_sp_arm', e.x, e.y, 1, r); sprGlow('st_sp_arm_glow', e.x, e.y, 1, r, 0.5 + 0.4 * Math.sin(t * 6 + i * 2));
-    }
-    const beat = 1 + 0.05 * Math.max(0, Math.sin(t * 5));
-    ctx.save(); ctx.translate(e.x, e.y); ctx.scale(beat, beat); ctx.translate(-e.x, -e.y);
-    spr('st_sp_core', e.x, e.y, 1, -e.spin * 0.5 + 0.0001); sprGlow('st_sp_core_glow', e.x, e.y, 1, -e.spin * 0.5 + 0.0001, 0.6 + 0.4 * Math.sin(t * 5));
-    ctx.restore();
-  });
-  heartGlow(e.x, e.y, 18, 0.3 + 0.2 * Math.sin(t * 5));
-}
 // v50: the Strider. Legs first (her front pair flash on their own hits), then the body, then the maw in her head
 function drawMatriarch(e) {
   if (!artOk('st_m3_body')) { fallbackBlob(e.x, e.y, 34, '#5a1644'); return; }

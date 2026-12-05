@@ -62,7 +62,6 @@ function sn(dur, vol, type, f0, f1, o) {
   src.connect(f); f.connect(g); g.connect(busOf(o)); if (o.verb) { const s = actx.createGain(); s.gain.value = o.verb; g.connect(s); s.connect(verbSend); }
   src.start(at, Math.random() * Math.max(0.01, buf.duration - dur - 0.1)); src.stop(at + dur + 0.05);
 }
-const PENT = [0, 3, 5, 7, 10];
 // v37: one voice of the Choir: a buzzing reed through two vowel formants that slide from "ah" to a thin "ee",
 // a slow wide vibrato, a scoop up into the note and a sag off the end, sent long into the room
 function choirVoice(f, dur, vol, delay, sag) {

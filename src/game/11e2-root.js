@@ -41,7 +41,6 @@ function rtVine(x, y, a, spd, curl) { return eshotX(x, y, a, spd, { look: 6, av:
 function rtBranch(x, y, a, spd, depth) {
   eshotX(x, y, a, spd, { look: 3, pop: 0.62, onPop: (s) => { for (const k of [-1, 1]) { if (depth > 1) rtBranch(s.x, s.y, s.ang + k * 0.36, spd * 0.92, depth - 1); else eshotX(s.x, s.y, s.ang + k * 0.36, spd * 0.9, { look: 1 }); } } });
 }
-function rtRunner(x, y, a, dir) { for (let i = 0; i < 7; i++) later(i * 0.06, () => { if (bossRef && !bossRef.dead) eshotX(x, y, a, 120, { look: 1, av: dir * 0.9, avT: 0.8 }); }); later(0.5, () => { if (bossRef && !bossRef.dead) rtBranch(x, y, a + dir * 0.4, 120, 2); }); }
 function rtBloom(x, y, a) {
   for (let k = -2; k <= 2; k++) rtVine(x, y, a + k * 0.32, 110 - Math.abs(k) * 6, (k < 0 ? -1 : 1) * (0.9 + Math.abs(k) * 0.25));
   const c = aim(x, y); for (const k of [-0.1, 0.1]) eshotX(x, y, c + k, 150, { look: 5 });

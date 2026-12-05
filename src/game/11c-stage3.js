@@ -275,7 +275,7 @@ function loomRays(e, dt) {
     if (beamHits(x, y, x1, y1, LOOM_BEAM_W)) playerHit(); else sapSkim(sk[i], x, y, x1, y1, dt, LASER_EVERY);
   }
 }
-const LOOM_R = 30, LOOM_BEAM_W = 2.5;   // the lighthouse threads: drawn and hit like the grid's beams (laser w 2.5)
+const LOOM_BEAM_W = 2.5;   // the lighthouse threads: drawn and hit like the grid's beams (laser w 2.5)
 function loomTip(e, i) { const a = e.spin + i * Math.PI / 2 + 0.18, k = ENEMY_S * BOSS_S; return [e.x + Math.cos(a) * 15.5 * k, e.y + Math.sin(a) * 15.5 * k, a]; }
 function startLoom() {
   holdTimeline = true;

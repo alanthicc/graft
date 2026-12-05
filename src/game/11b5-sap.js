@@ -28,7 +28,7 @@ function sapGraft(x, y) {
   if (graftCount() < 36 && addGraft(x, y)) {
     bumpStreak(); stats.grafts++; addScore(sc); sfx.graft(graftCount(), x); impact('graft');
     if (graftCount() === 36) fullGraftEvent();
-    bloomNote(); reactGraft();
+    bloomNote();
   } else { bumpStreak(); addScore(sc); sfx.graze(x); }
 }
 // while you ride the edge, a bead of sap gathers where you touch the beam

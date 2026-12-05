@@ -110,23 +110,6 @@ function burnScar() {
 // The valve above slams on the beat: a wall of seeds across the whole vessel lurches down on every fourth beat,
 // each with one door, marked by red posts, on a set path that zigzags across the vessel. Flukes swim in off the
 // walls between the gates to slow you, so you shake them off (release your shell) or miss the next door.
-function valveGates() {
-  return gPod('clot', 180, 96, (e, dt) => {
-    if (onBeat(e, 4)) {
-      // the doors walk a set path, never more than a short dash from the last, pink and bone by turns
-      const m = (e.gs = (e.gs || 0) + 1), gx = [90, 230, 140, 270, 180, 80, 200, 120][m % 8], k = s4k();
-      sfx.bloom && sfx.bloom();
-      for (let x = 12; x <= W - 12; x += 17) {
-        const d = Math.abs(x - gx); if (d < 26) continue;
-        s4seed(x, -8, Math.PI / 2, 60, m % 2 ? '' : S4_BONE, { pulse: 112 * k }, d < 43 && thornsOn());
-      }
-    }
-    // half way between gates the clot itself throws a slow ring of bone seeds with its gap on you
-    if (e.beatN % 4 === 2 && e.rb !== e.beatN) { e.rb = e.beatN; const n = 16, off = gapOn(e.x, e.y, n), k = s4k(); for (let i = 1; i < n; i++) s4seed(e.x, e.y + 8, off + i * TAU / n, 60, S4_BONE, { pulse: 100 * k }); }
-    const f = gTick(e, 'fk', 1.8, dt, 1.2);
-    if (f) gFlukes(150 + (f % 3) * 46, 70);
-  }, { life: 9, hp: 44 });
-}
 
 // ---------- Stage 4: PULSE TIDE ----------
 // A great clot hangs mid-vessel and beats out rings of seeds that lurch on the lub and the dub and hang between,

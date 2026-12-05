@@ -79,8 +79,6 @@ function bulletMove(b, dt) {
 }
 // a rod: n shots on one heading at spread-out speeds, so they fly as a line
 function rod(x, y, a, n, s0, s1, thorn, o) { for (let i = 0; i < n; i++) eshotX(x, y, a, s0 + (s1 - s0) * i / Math.max(1, n - 1), o || null, thorn); }
-// a fan of rods
-function rodFan(x, y, c, k, spread, n, s0, s1) { for (let j = 0; j < k; j++) rod(x, y, c + (j - (k - 1) / 2) * spread, n, s0, s1); }
 // a ring, optionally bending
 function ringX(x, y, n, spd, off, o) { for (let i = 0; i < n; i++) eshotX(x, y, off + i * TAU / n, spd, o || null); }
 // a lattice: half the ring turns one way, half the other, so two counter-turning spirals cross into a mesh
@@ -94,11 +92,6 @@ function petals(x, y, n, spd, off) {
 }
 // a burst that slows to a halt, hangs, then every shot turns on you at once
 function stopAim(x, y, n, spd, off, wait, goS) { for (let i = 0; i < n; i++) eshotX(x, y, off + i * TAU / n, spd, { acc: -spd / (wait * 0.7), minS: 0, stop: wait, goS }); }
-// a wall across the screen, falling, with a gap just to the middle side of where you are now
-function gapWall(y, spd, gapW) {
-  const gx = clamp(player.x + (player.x < W / 2 ? 28 : -28), 40, W - 40);
-  for (let x = 14; x <= W - 14; x += 17) if (Math.abs(x - gx) > gapW / 2) eshotX(x, y, Math.PI / 2, spd, { acc: 18, maxS: spd * 1.6 });
-}
 // a weaving stream
 function weave(x, y, a, spd, amp, f, ph) { eshotX(x, y, a, spd, { wv: amp, wf: f, age: ph || 0 }); }
 
@@ -124,20 +117,12 @@ function polyPts(n, per, rot, inner) {
 }
 function polyRing(x, y, n, per, spd, rot, o, thorn) { shapeShot(x, y, polyPts(n, per, rot), spd, o, thorn); }
 function starRing(x, y, n, per, spd, rot, inner, o, thorn) { shapeShot(x, y, polyPts(n, per, rot, inner || 0.45), spd, o, thorn); }
-// a rose: k petals of shots, r = |cos(k a / 2)|, never quite to the centre so each petal reads
-function roseRing(x, y, k, count, spd, rot, o) {
-  const pts = [];
-  for (let i = 0; i < count; i++) { const a = rot + i * TAU / count, r = 0.35 + 0.65 * Math.abs(Math.cos(k * (a - rot) / 2)); pts.push([a, r]); }
-  shapeShot(x, y, pts, spd, o);
-}
 // a mandala: three rings at once, the outer two turning against each other and settling, a straight one between
 function mandala(x, y, n, spd, off, av) {
   ringX(x, y, n, spd, off, { av, avT: 1.4 });
   ringX(x, y, n, spd * 0.8, off + Math.PI / n, { av: -av, avT: 1.4 });
   ringX(x, y, Math.max(4, n >> 1), spd * 0.6, off);
 }
-// a polygon that spins as it grows: every shot bends the same way for a moment, so the figure turns
-function spinPoly(x, y, n, per, spd, rot, av, thorn) { polyRing(x, y, n, per, spd, rot, { av, avT: 1.6 }, thorn); }
 // a cross-hatch: two sheets of shots falling on the diagonals from the top corners. The gaps form diamonds
 function hatch(spd, step, off) {
   off = off || 0;
@@ -172,11 +157,6 @@ function laserBars(n, o) {
 // a zigzag shot: it flies at amp either side of heading a and snaps across every per seconds, so it never
 // drifts off its line. A stream of them from one point traces the same bolt, like lightning.
 function zigzag(x, y, a, spd, amp, per, o) { return eshotX(x, y, a + amp, spd, Object.assign({ zb: a, za: amp, zz: per, zs: 1, zt: per / 2 }, o || null)); }
-// a zigzag curtain: a row across the screen falling as one rigid zigzag line, with a gap near you
-function zigCurtain(y, spd, step, amp, per, gapW) {
-  const gx = clamp(player.x + (player.x < W / 2 ? 30 : -30), 44, W - 44);
-  for (let x = 12; x <= W - 12; x += step) if (Math.abs(x - gx) > gapW / 2) zigzag(x, y, Math.PI / 2, spd, amp, per);
-}
 // a lightning corridor: bars of laser with one open lane, and a zigzag bolt pouring down that lane, so you have
 // to weave through the bolt without touching the beams on either side
 function corridor(n, o) {

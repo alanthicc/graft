@@ -1,22 +1,8 @@
 // ---------- v35: every boss has its own figures ----------
 // No two fights share a pattern. Each boss below owns a small set of figures that only it fires, drawn from what
-// it is: the Gate blooms, the Spindle spins and sparks, the Matriarch spits and broods, the Loom weaves light, the
-// Corona radiates, the Choir sings in waves, the First Graft mirrors you, the Tesseract folds polygons and boxes of
-// light, and the Root branches. (The Warden's guns are in 10b-warship.js.) Every figure still leaves a way through:
+// it is: the Matriarch spits and broods, the Loom weaves light, the Corona radiates, the Choir sings in waves, the
+// First Graft mirrors you, the Tesseract folds polygons and boxes of light, and the Root branches. (The Warden's guns are in 10b-warship.js.) Every figure still leaves a way through:
 // a gap turned toward you, a lane, a cell, or a beat of rest.
-
-// ===== the Pollen Gate: blooms, coils, pinwheels, seed drops =====
-// a rose: n shots whose speeds trace |cos(k*theta)|, so the volley opens as a k- or 2k-petalled flower
-function gateRose(x, y, k, n, spd, rot) { for (let i = 0; i < n; i++) { const a = rot + i * TAU / n; eshotX(x, y, a, spd * (0.42 + 0.58 * Math.abs(Math.cos(k * (a - rot) / 2)))); } }
-// a pinwheel: each of the eight iris blades throws a shot along the way the iris turns (a blade at rotation r
-// points along r + 90 degrees, so that is where its mid-point is)
-function gatePinwheel(e, dir) { const k = ENEMY_S * BOSS_S; for (let i = 0; i < 8; i++) { const a = e.spin + i * TAU / 8 + Math.PI / 2, x = e.x + Math.cos(a) * 30 * k, y = e.y + Math.sin(a) * 30 * k; if (y > e.y - 10) eshotX(x, y, a + dir * 1.25, 115); } }
-// a seed drop: a teardrop of five falling together, a fast tip and a slow wide tail
-function gateDrop(x, y, a) { eshotX(x, y, a, 150); for (const s of [-1, 1]) { eshotX(x, y, a + s * 0.05, 128); eshotX(x, y, a + s * 0.09, 108); } }
-
-// ===== the Spindle: spinning triangles, lightning from the tips, a sprinkler =====
-function spindleTri(x, y, rot, spd, av) { shapeShot(x, y, polyPts(3, 5, rot), spd, { av, avT: 2.4 }); }
-function spindleBolt(x, y, a) { zigzag(x, y, a, 120, 0.5, 0.28); }
 
 // ===== the Hive Matriarch: pincers, eggs, a double helix, acid mortars =====
 // pincers: two arms of six closing on you from either side of the claw's aim, so the space between them shrinks
@@ -26,8 +12,6 @@ function matEgg(x, y, a) {
   const b = eshotX(x, y, a, 70, { wv: 1.4, wf: 5, acc: -20, minS: 30, pop: 1.5, onPop: (s) => { const c = aim(s.x, s.y); for (const k of [-0.12, 0, 0.12]) eshot(s.x, s.y, c + k, 185); spark(s.x, s.y, 3, '#ff9cc8', 50); } });
   if (b) { b.look = 2; b.r = 5; }
 }
-// a double helix: two streams leaving the maw on one heading, weaving round each other in opposite phase
-function matHelix(x, y, a) { eshotX(x, y, a, 104, { wv: 3, wf: 6.5 }); eshotX(x, y, a, 104, { wv: -3, wf: 6.5 }); }
 // acid mortars: clots thrown up and out that arc over and rain down around you
 function matMortar(x, y, n) { const s = player.x < x ? -1 : 1; for (let i = 0; i < n; i++) { const a = -Math.PI / 2 + s * (0.25 + i * 0.16), b = eshotX(x, y, a, 165 + i * 8, { gy: 175, maxS: 230 }); if (b) { b.look = 2; b.r = 5; } } }
 
@@ -59,17 +43,6 @@ function matHatch(x, y) {
 }
 
 // ===== the Loom: threads, weft shuttles, grids of light =====
-// a weft: a slanted thread of eight shots sliding sideways across the screen
-function loomWeft(x, y, dir) { for (let i = 0; i < 8; i++) eshotX(x, y, (dir > 0 ? 0 : Math.PI) + dir * 0.32, 60 + i * 20); }
-// a grid: vertical warp beams from the top and horizontal weft beams from the side, with you in the middle of a cell
-function loomGrid(cell, half) {
-  const ox = ((player.x % cell) + cell) % cell, oy = ((player.y % cell) + cell) % cell;
-  const x0 = player.x - ox + cell / 2 + (half ? cell / 2 : 0), y0 = player.y - oy + cell / 2 + (half ? cell / 2 : 0);
-  // beams sit on cell borders, half a cell from you, so standing still is safe and drifting is not
-  let q = 0;
-  for (let x = x0 - cell * 5; x < W + cell; x += cell) if (x > 6 && x < W - 6 && Math.abs(x - player.x) > cell * 0.35) laser({ x, y: -12 }, { a: Math.PI / 2, warn: 1.3, burn: 0.9, w: 2.5, col: '#ffb347', quiet: q++ > 0 });
-  for (let y = y0 - cell * 6; y < H + cell; y += cell) if (y > 240 && y < H - 6 && Math.abs(y - player.y) > cell * 0.35) laser({ x: -12, y }, { a: 0, warn: 1.3, burn: 0.9, w: 2.5, col: '#ffb347', quiet: true });
-}
 // v55: the lighthouse wake: five seeds laid along a thread, a little behind it, that hang and then fall away
 function loomWake(e, i, n) {
   const [x, y, a] = loomTip(e, i), lag = a - 0.12 * Math.sign(e.spinV || 1), k = MODE.bspd * heatSpd(), tint = n % 2 ? 'py' : '';
@@ -114,8 +87,6 @@ function corProminence(x, y, a) { for (const s of [-1, 1]) for (let i = 0; i < 5
 function choirWall(x, y, half, n) { for (let i = 0; i < n; i++) { const u = i / (n - 1), xx = x - half + u * half * 2; eshotX(xx, y, Math.PI / 2, 78, { wv: 1.6, wf: 3.2, age: u * 1.9 }); } }
 // an echo: the same ring twice, the second faster, all with one gap facing you
 function choirEcho(x, y, n) { const off = gapOn(x, y, n); for (let j = 0; j < 2; j++) later(j * 0.3, () => { for (let i = 1; i < n; i++) eshotX(x, y, off + i * TAU / n, 70 + j * 24); }); }
-// a chord: three arcs toward you, one on top of the other at three speeds
-function choirChord(x, y) { const c = aim(x, y); for (let j = 0; j < 3; j++) for (let i = -2; i <= 2; i++) eshotX(x, y, c + i * 0.13, 82 + j * 18); }
 // the wave ring: a ring whose speed ripples round it, so it opens as a wobbling, breathing circle
 function choirWave(x, y, n, ph) { for (let i = 0; i < n; i++) { const a = ph + i * TAU / n; eshotX(x, y, a, 82 + 22 * Math.sin(a * 5 + ph * 3)); } }
 
@@ -159,5 +130,3 @@ function rootBranch(x, y, a, spd, depth) {
   const b = eshotX(x, y, a, spd, { pop: 0.62, onPop: (s) => { for (const k of [-1, 1]) { if (depth > 1) rootBranch(s.x, s.y, s.ang + k * 0.36, spd * 0.92, depth - 1); else eshotX(s.x, s.y, s.ang + k * 0.36, spd * 0.9); } } });
   if (b && depth > 1) b.look = 2;
 }
-// a root: a stream that bends down the screen as if it were growing toward the ground, forking as it goes
-function rootRunner(x, y, a, dir) { for (let i = 0; i < 7; i++) later(i * 0.06, () => { if (bossRef && !bossRef.dead) eshotX(x, y, a, 120, { av: dir * 0.9, avT: 0.8 }); }); later(0.5, () => { if (bossRef && !bossRef.dead) rootBranch(x, y, a + dir * 0.4, 120, 2); }); }

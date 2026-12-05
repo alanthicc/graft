@@ -204,8 +204,3 @@ function pxArc(x, y, r, a0, a1, w) {
   for (let i = 0; i <= n; i++) { const a = a0 + (a1 - a0) * i / n, px = Math.round(cx + Math.cos(a) * R - ww / 2), py = Math.round(cy + Math.sin(a) * R - ww / 2); if (px === lx && py === ly) continue; ctx.fillRect(px, py, ww, ww); lx = px; ly = py; }
   ctx.restore();
 }
-// a quadratic curve as pixels
-function pxQuad(x0, y0, qx, qy, x1, y1, w) {
-  let px = x0, py = y0;
-  for (let i = 1; i <= 6; i++) { const u = i / 6, v = 1 - u, nx = v * v * x0 + 2 * v * u * qx + u * u * x1, ny = v * v * y0 + 2 * v * u * qy + u * u * y1; pxLine(px, py, nx, ny, w); px = nx; py = ny; }
-}

@@ -385,50 +385,6 @@ function leech(x, o) {
     draw: drawLeech });
 }
 
-// ---------- the Spindle: Stage 2's mid-boss ----------
-// A plated core turning three gun arms. Arm tips throw sprinkler spirals; the core answers with bursts that
-// stop and turn on you, and curtains with one gap.
-const SPINDLE_ARM = 42;
-function spindleTip(e, i) { const r = e.spin + i * TAU / 3, k = ENEMY_S * BOSS_S; return [e.x - Math.sin(r) * SPINDLE_ARM * k, e.y + Math.cos(r) * SPINDLE_ARM * k, r + Math.PI / 2]; }
-function startSpindle() {
-  holdTimeline = true;
-  showBanner('WARNING', 'THE SPINDLE IS TURNING', '#ff6b7e', 2.4); sfx.alarm();
-  later(2.2, () => {
-    bossRef = spawn({ type: 'spindle', name: 'SPINDLE', x: 180, y: -70, hp: 280, armor: true, boss: true, big: true, score: 9000, phase: 'enter', pat: 0, patT: 0, shotT: 0, t2: 0, spin: 0, spinV: 0.8, life: 0, childMax: 0,
-      boxes: [[0, 0, 20]],
-      update(e, dt) {
-        e.t += dt; e.spin += dt * e.spinV;
-        if (e.phase === 'enter') { e.y += (130 - e.y) * Math.min(1, dt * 1.5); if (e.y > 122) { e.phase = 'fight'; e.patT = 0; } return; }
-        if (e.phase === 'leave') { e.y -= 70 * dt; e.spinV += dt; if (e.y < -100) { e.gone = true; bossRef = null; holdTimeline = false; showToast('THE SPINDLE WITHDREW', '#7f9c94'); } return; }
-        e.life += dt; e.patT += dt; e.shotT -= dt; e.t2 -= dt;
-        e.x = 180 + Math.sin(e.life * 0.4) * 60; e.y = 130 + Math.sin(e.life * 0.9) * 10;
-        if (e.pat === 0) {
-          // spinning triangles from the hub, each turning against the last, while the tips trail slow thread
-          e.spinV = 0.9;
-          if (e.shotT <= 0) { e.shotT = 0.85; e.tk = (e.tk || 0) + 1; spindleTri(e.x, e.y, e.spin, 96, e.tk % 2 ? 0.9 : -0.9); }
-          if (e.t2 <= 0) { e.t2 = 0.3; for (let i = 0; i < 3; i++) { const [x, y, a] = spindleTip(e, i); if (y > e.y) eshotX(x, y, a, 26, { acc: 34, maxS: 110 }); } }
-        } else if (e.pat === 1) {
-          // lightning: each arm throws a jagged bolt along itself as it comes round underneath
-          e.spinV = -0.5;
-          if (e.shotT <= 0) { e.shotT = 0.11; for (let i = 0; i < 3; i++) { const [x, y, a] = spindleTip(e, i); if (Math.sin(a - Math.PI / 2) > -0.2 && y > e.y - 10) spindleBolt(x, y, a - Math.PI / 2); } }
-          if (e.t2 <= 0) { e.t2 = 1.7; spindleTri(e.x, e.y, aim(e.x, e.y) + Math.PI / 6, 120, 0); }
-        } else {
-          // the sprinkler: spun up hard, the tips fling shots sideways off the turn in two speeds
-          e.spinV = 2.1;
-          if (e.shotT <= 0) { e.shotT = 0.075; e.sk = (e.sk || 0) + 1; for (let i = 0; i < 3; i++) { const [x, y, a] = spindleTip(e, i); eshotX(x, y, a, e.sk % 2 ? 78 : 118); } }
-          if (e.t2 <= 0) { e.t2 = 1.9; for (const k of [-0.7, 0.7]) spindleTri(e.x, e.y, e.spin, 105, k); }
-        }
-        if (e.patT > 5) { e.pat = (e.pat + 1) % 3; e.patT = 0; e.shotT = 0.5; e.t2 = 0.6; }
-        if (e.life > 50) e.phase = 'leave';
-      },
-      onDeath(e) {
-        for (let i = 0; i < 3; i++) { const [x, y] = spindleTip(e, i); later(i * 0.12, () => explode(x, y, 1.5)); }
-        bigBlast(e.x, e.y, 26, 7); cancelBullets(); bossRef = null; later(1.5, () => { holdTimeline = false; showBanner('SPINDLE DOWN', '', '#ffb347', 2); });
-      },
-      draw: drawSpindle });
-  });
-}
-
 // ---------- the Hive Matriarch: Stage 2's boss ----------
 // v50 (Pat): the Strider. Six long thin legs, half insect half machine, a gnarled many-eyed head, and an egg sac so
 // huge it fills the sky behind her: she hangs off its front on a ribbed umbilical and steel tethers, her back legs

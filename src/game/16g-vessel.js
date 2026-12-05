@@ -1,12 +1,13 @@
 // ---------- Stage 4: the vessel (Dec 5, Pat picked "Valves" and asked for an angled, 3D feel) ----------
-// Part way through the stage you leave the flesh cliffs and dive into a blood vessel, seen down into it like a trench:
+// Right after the Choir you leave the bile sea and dive into a blood vessel, and it carries you to the heart, seen down into it like a trench:
 // the wall tops are close to you, their inner faces slope down to a floor far below that drifts slower, and the walls
 // squeeze in on every heartbeat, the bulge rolling down the screen. Every few seconds a valve spans the top of the
 // trench: two leaflets that snap nearly shut on the lub, the gap left of centre at one valve and right at the next.
 // You fly at the height of the wall tops, so the walls and the leaflets are what you keep off; touching them scrapes a
 // graft off your shell and shoves you back (Pat can make that harsher).
 // Map units as in 16f: m is distance along the flight, and the rim plane is the map's own plane.
-const VES_IN = 70, VES_OUT = 104;         // stage seconds when the vessel's mouth, then its far end, reach the top of the screen
+// Dec 5 rethink (Pat: the sea up to the Choir, then the vessel to the heart)
+const VES_IN = 51.5, VES_OUT = 145;       // stage seconds when the vessel's mouth, then its far end, reach the top of the screen
 const VES_TAPER = 260, VES_P = 420, VES_SQ = 16, VES_R = 8, VES_SPD = 280 * MAP_K;
 // the camera: 'trench' looks straight down (rows anchor at the middle of the screen), 'tilt' leans forward
 const VES_CAMS = {
@@ -48,7 +49,6 @@ function vTick(dt) {
 }
 // the rim-plane world row a screen row sees, and the floor's
 const vWR = (y) => s4M(VSL.cam.yA) + VSL.UR[clamp(Math.round(y), 0, H)];
-const vWF = (y) => s4M(VSL.cam.yA) + VSL.UF[clamp(Math.round(y), 0, H)];
 // the lumen at a screen row, at the height you fly (the rims), with the heartbeat's squeeze
 function vEdges(y) {
   const yy = clamp(Math.round(y), 0, H), w = vWR(yy), e = vIn(w), sq = VES_SQ * vPulse(t - yy / 650) * e, s = VSL.SR[yy];
@@ -152,7 +152,8 @@ function vBake() {
   }
   return (VSL.tex = {
     grain, floor,
-    top: vRamp([[0, '#ff9aae'], [0.03, '#d24a66'], [0.08, '#a82c48'], [0.2, '#801c38'], [0.45, '#5c1228'], [1, '#3a0a1a']], 96),
+    // Dec 5: the wall tops sit in the dark, so the pink bullets over them stand out (they were bright pink and fought them)
+    top: vRamp([[0, '#a84a5e'], [0.03, '#6a1e30'], [0.08, '#521626'], [0.2, '#3e101e'], [0.45, '#2c0a16'], [1, '#1c050e']], 96),
     faceR: vRamp([[0, '#f07890'], [0.25, '#c03c58'], [0.6, '#7a1a36'], [1, '#2a0612']], 64),
     faceL: vRamp([[0, '#b8405c'], [0.3, '#7e1e3a'], [0.7, '#43102a'], [1, '#18040c']], 64),
   });
@@ -185,7 +186,7 @@ function drawVessel(b) {
   }
   if (!VSL.cv || !VSL.buf) return;
   const T = vBake(), A2 = vArt(), buf = VSL.buf, C = VSL.cam, aw = s4M(C.yA), { SR, SF, UR, UF, XLR, XRR, XLF, XRF } = VSL;
-  const HOT = [255, 224, 230], LIP = [255, 154, 174];
+  const HOT = [214, 120, 140], LIP = [150, 62, 82];
   let y0 = H, y1 = -1;
   VSL.fid++;
   // 1. every row: wall top, inner face, floor, inner face, wall top
@@ -198,7 +199,7 @@ function drawVessel(b) {
     const xlR = 180 + (cr - hr - 180) * sR, xrR = 180 + (cr + hr - 180) * sR;
     const xlF = Math.max(xlR, 180 + (cf - hf - 180) * sF), xrF = Math.min(xrR, 180 + (cf + hf - 180) * sF);
     XLR[y] = xlR; XRR[y] = xrR; XLF[y] = xlF; XRF[y] = xrF;
-    // the inside fades in as the walls arrive, so the vessel's mouth swallows the cliffs instead of cutting them off
+    // the inside fades in as the walls arrive, so the vessel's mouth swallows the sea instead of cutting it off
     const fa = clamp(er * 2.2, 0, 1), A = Math.round(fa * 255), keep = A >= 255 ? 0xffffffff : ((A << 24) | 0xffffff) >>> 0;
     const glow = clamp(sq / VES_SQ, 0, 1) * 0.7, lip = vPack(LIP[0] + (HOT[0] - LIP[0]) * glow, LIP[1] + (HOT[1] - LIP[1]) * glow, LIP[2] + (HOT[2] - LIP[2]) * glow);
     const gr = ((wr | 0) & 127) * 128, fr = ((wf | 0) & 127) * 128, fw = 1 / sF, G = T.grain;

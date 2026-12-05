@@ -9,7 +9,7 @@ const VO_MAP = {
   'The Choir.': 'vo_boss_choir', 'The First Graft.': 'vo_boss_first_graft', 'The Tesseract.': 'vo_boss_tesseract', 'The Root.': 'vo_the_root', 'The root.': 'vo_the_root',
   'Warning.': 'vo_warning', 'Phase two.': 'vo_phase2', 'Phase three.': 'vo_phase3', 'Break the crown.': 'vo_break_the_crown',
   'The mind is open.': 'vo_mind_open', 'The maw is open.': 'vo_maw_open', 'She is enraged.': 'vo_rage',
-  'Gate down.': 'vo_gate_down', 'Spindle down.': 'vo_spindle_down', 'Claws down.': 'vo_claws_down', 'Tesseract down.': 'vo_tesseract_down',
+  'Tesseract down.': 'vo_tesseract_down',
   'Solar flare.': 'vo_flare', 'Weavers.': 'vo_weavers', 'Antibodies.': 'vo_antibodies', 'Lasers.': 'vo_lasers', 'Leeches.': 'vo_leeches', 'Thorns.': 'vo_thorns',
   'Overgrowth!': 'vo_overgrowth', 'Overgrowth ready.': 'vo_overgrowth_ready', 'Full graft.': 'vo_full_graft', 'Extra ship.': 'vo_extra_ship',
   'Last ship.': 'vo_last_ship', 'Heat high.': 'vo_heat_high', 'Heat critical.': 'vo_heat_critical',

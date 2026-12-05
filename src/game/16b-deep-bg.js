@@ -151,9 +151,6 @@ function drawOrbit() {
       ctx.globalAlpha = 1;
       drawAirWar(y + 56);
     }
-  } else if (artOk('planet') && bgT < 14) {
-    const y = 230 + 18 * bgT + 9 * bgT * bgT;
-    if (y < H + 10) ctx.drawImage(SPR.planet.im, -20, Math.round(y * PXS) / PXS, W + 40, (W + 40) * 500 / 360);
   }
   if (skyMood > 0.02) { ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = 'rgba(60,0,30,' + (0.3 * skyMood).toFixed(3) + ')'; ctx.fillRect(-20, -20, W + 40, H + 40); ctx.globalCompositeOperation = 'source-over'; }
   // the last of the air: the sky's blue thins to black over the first seconds
@@ -404,54 +401,8 @@ function drawStarLoops(off) {
 // Stage 4: the heart. Everything swells on the beat.
 let beatPulse = 0;
 function heartBeat() { const per = 60 / 132, ph = (t % per) / per; return Math.exp(-ph * 9) + 0.5 * Math.exp(-Math.max(0, ph - 0.22) * 12) * (ph > 0.22 ? 1 : 0); }
-// Stage 4: the graveyard heart. The heart wall has swallowed a fleet: the game's own ships, broken and gone gunmetal,
-// sit half buried in the flesh walls down both edges, smaller wrecks drift on the deep floor, and on every beat the
-// walls swell inward and the wrecks' last lamps flare. Tiles from tools/art/steel/graveyard.py.
-function heartHalf(k, speed, side, dx) {
-  ctx.save(); ctx.beginPath(); if (side < 0) ctx.rect(-20, -20, W / 2 + 20, H + 40); else ctx.rect(W / 2, -20, W / 2 + 20, H + 40);
-  ctx.clip(); ctx.translate(dx, 0); skyTile(k, speed); ctx.restore();
-}
-function drawHeartBg() {
-  beatPulse = heartBeat();
-  ctx.fillStyle = '#0e0204'; ctx.fillRect(-20, -20, W + 40, H + 40);
-  if (artOk('gy_far') && artOk('gy_near')) {
-    // six layers deep, each drifting at its own speed: the far ones barely move, the near walls and the
-    // tendrils hanging in front slide past fastest, and the walls nearest you squeeze in on every beat
-    if (artOk('gy_back')) skyTile('gy_back', 0.05);
-    const sw = 1 + 0.012 * beatPulse;
-    ctx.save(); ctx.translate(W / 2, H / 2); ctx.scale(sw, sw); ctx.translate(-W / 2, -H / 2);
-    skyTile('gy_far', 0.11);
-    ctx.restore();
-    const sq = Math.round(2.5 * beatPulse * PXS) / PXS, sm = Math.round(1.2 * beatPulse * PXS) / PXS;
-    if (artOk('gy_mid')) { heartHalf('gy_mid', 0.17, -1, sm); heartHalf('gy_mid', 0.17, 1, -sm); }
-    else { ctx.fillStyle = '#1c040a'; ctx.fillRect(-20, -20, 24, H + 40); ctx.fillRect(W - 4, -20, 24, H + 40); }
-    heartHalf('gy_near', 0.26, -1, sq); heartHalf('gy_near', 0.26, 1, -sq);
-    if (artOk('gy_glow')) {
-      ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = Math.min(1, 0.12 + 0.8 * beatPulse);
-      heartHalf('gy_glow', 0.26, -1, sq); heartHalf('gy_glow', 0.26, 1, -sq);
-      ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
-    }
-  } else {
-    const sw = 1 + 0.02 * beatPulse;
-    ctx.save(); ctx.translate(W / 2, H / 2); ctx.scale(sw, sw); ctx.translate(-W / 2, -H / 2);
-    deepTile('vein_far', 0.12);
-    ctx.restore();
-  }
-  // the red tide: cells streaming down the vessel, faster on each beat
-  ctx.globalCompositeOperation = 'lighter';
-  for (let i = 0; i < 16; i++) {
-    const k = 0.6 + hash(i * 3.3) * 0.9, y = ((hash(i * 1.7) * (H + 60) + scroll * k * 0.5 + t * 30 * k) % (H + 60)) - 30, x = 40 + hash(i * 8.1) * (W - 80) + Math.sin(t + i) * 6;
-    ctx.globalAlpha = 0.18 + 0.3 * beatPulse; ctx.fillStyle = i % 4 ? '#a01828' : '#ff5a6e';
-    if (PIX) pxDisc(x, y, 1 + (i % 3) * 0.5); else ctx.fillRect(x, y, 2, 2);
-  }
-  ctx.globalAlpha = 0.08 * beatPulse; ctx.fillStyle = '#ff2040'; ctx.fillRect(-20, -20, W + 40, H + 40);
-  ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
-  if (artOk('gy_fg')) { const sf = Math.round(3.5 * beatPulse * PXS) / PXS; heartHalf('gy_fg', 0.42, -1, sf); heartHalf('gy_fg', 0.42, 1, -sf); }
-  ctx.fillStyle = 'rgba(10,2,4,0.22)'; ctx.fillRect(-20, -20, W + 40, H + 40);
-  speedLines(a => 'rgba(255,170,190,' + a.toFixed(3) + ')');
-}
 function drawDeepBackground() {
-  if (stageN === 2) drawOrbit(); else if (stageN === 3) drawCoronaBg(); else if (stageN === 5) drawRootBg(); else if (s4Ready()) drawFleshCliffs(); else drawHeartBg();
+  if (stageN === 2) drawOrbit(); else if (stageN === 3) drawCoronaBg(); else if (stageN === 5) drawRootBg(); else drawBileSea();
   const c = CALM[stageN]; if (c) calmBg(c[0], c[1], c[2]);
   if (stageN === 2) drawMatSac();
 }

@@ -85,7 +85,6 @@ function release(all) {
   const list = pickRelease(all);
   if (!list.length) return;
   stats.releases++;
-  reactBurn(list.length);   // v38: Stage 4's walls shrink back
   const N = list.length, relMult = 1 + N / 6;
   wave(p.x, p.y, 0.5 + N / 30, 0.5 + N / 60);
   const overgrowth = all && N === 36 && list.every(g => g.age >= RIPE_TIME && g.fly <= 0);

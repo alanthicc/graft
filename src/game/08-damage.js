@@ -55,7 +55,6 @@ function kill(e, mult) {
   if (e.boss) impact('blast', 1.2);
   // v37: a boss part worth breaking (not the Choir's little singers) stops the game for a beat too
   if (!e.boss && !e.big && e.part && e.maxhp >= 30) impact('part');
-  if (e.grownP) reactShed(e);
   if (e.onDeath) e.onDeath(e);
 }
 

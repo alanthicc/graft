@@ -41,13 +41,12 @@ function update(dt) {
   updatePlayer(dt); updateOgReady(dt); updateLesson(dt);
   updateShots(dt);
   const pace = heatPace();
-  // Stage 4's angled view moves ground units to where their ground shows (16h); elsewhere angGround just runs the update
-  for (const e of enemies) { angGround(e, () => e.update(e, e.boss || e.part ? dt * (e.rage ? ragePace(e) : 1) * heatBossPace() : dt * pace)); rageTick(e, dt); if (e.flashT > 0) e.flashT -= dt; kickDecay(e, dt); }
+  for (const e of enemies) { e.update(e, e.boss || e.part ? dt * (e.rage ? ragePace(e) : 1) * heatBossPace() : dt * pace); rageTick(e, dt); if (e.flashT > 0) e.flashT -= dt; kickDecay(e, dt); }
   heatTick(dt);
   hitEnemies();
   updateEnemyBullets(dt);
   updateParts(dt); updateWrecks(dt); updateSacBurst(dt); updateSunfall(dt);
-  updateBuds(dt); updateHazards(dt); updateCine(dt); updateFlesh(dt); updateSteal(dt); updateStealSeeds(dt); updateMut(dt); updateRival(dt); updateBloom(dt); updateReact(dt); updateBuzz(dt); updateBossVoice();
+  updateBuds(dt); updateHazards(dt); updateCine(dt); updateFlesh(dt); updateSteal(dt); updateStealSeeds(dt); updateMut(dt); updateRival(dt); updateBloom(dt); updateBuzz(dt); updateBossVoice();
   enemies = enemies.filter(e => !e.dead && !e.gone);
   flashSafety(dt);   // v45: no bullets and no deaths under a white-out
   if (state === 'play' && lives <= 0 && !player.alive && player.respawn <= 0) gameOver();
@@ -132,7 +131,7 @@ function gullGuns(p, tier) {
 // still beat guardians faster than the Lancer). Open, they spread across targets; on focus they all lock onto one.
 const LOCK_K = 0.6, SPREAD_K = 0.5;   // Dec 4 (Pat): open darts reach everything on screen, so they hit softer than focus
 function lockScore(e, x, y) {
-  if (e.dead || e.dying || e.invuln || e.needRelease || e.y < -10 || e.y > H - 30 || e.x < -10 || e.x > W + 10) return -1;
+  if (e.dead || e.dying || e.invuln || e.needRelease || e.under || e.y < -10 || e.y > H - 30 || e.x < -10 || e.x > W + 10) return -1;
   if (typeof cineLocked === 'function' && cineLocked(e)) return -1;
   const d = Math.hypot(e.x - x, (e.y - y) * 0.8) + 20;
   return (e.part ? 2.2 : 1) * (e.boss || e.big ? 1.4 : 1) * (e.armor ? 0.4 : 1) / d;
@@ -354,19 +353,16 @@ function updateEnemyBullets(dt) {
       b.grazed = false;
       if (b.scorch) continue;
       if (b.thorn) { bumpStreak(); addScore(15 * chainMult() * streakMult()); spark(b.x, b.y, 2, '#ff9a9a', 50); }
-      else if (addGraft(b.x, b.y)) { graftTwinkle(b); b.life = 0; bumpStreak(); stats.grafts++; addScore(40 * chainMult() * streakMult()); sfx.graft(graftCount(), b.x); impact('graft'); if (graftCount() === 36) fullGraftEvent(); bloomNote(); reactGraft(); }
+      else if (addGraft(b.x, b.y)) { graftTwinkle(b); b.life = 0; bumpStreak(); stats.grafts++; addScore(40 * chainMult() * streakMult()); sfx.graft(graftCount(), b.x); impact('graft'); if (graftCount() === 36) fullGraftEvent(); bloomNote(); }
       else if (!b.scored && graftCount() >= 36) { b.scored = true; buzzGraze(b); }
       else if (!b.scored) { b.scored = true; bumpStreak(); addScore(10 * chainMult() * streakMult()); }
     }
   }
   p.nearD = nearD;
-  let miss = 0, mx = 0, my = 0;
   eBullets = eBullets.filter(b => {
     const inb = b.x > -20 && b.x < W + 20 && b.y > -20 && b.y < H + 20;
-    if (!inb && b.life > 0 && live && !b.thorn && !b.scored) { miss++; mx = b.x; my = b.y; }
     return b.life > 0 && inb;
   });
-  if (miss) reactMiss(miss, mx, my);   // v38: seeds you let past feed the enemies
   if (eBullets.length > 900) eBullets.splice(0, eBullets.length - 900);
 }
 // Dec 3 (Pat): a soft twinkle where a grafted bullet was taken, in the bullet's own colour, as the ship reaches for it

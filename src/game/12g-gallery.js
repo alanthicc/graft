@@ -25,8 +25,9 @@ const GAL = [
   { st: 4, type: 'antibody', name: 'ANTIBODY', blurb: 'Picks a graft on your shell, dives for it, eats it and runs.', make: () => { for (let i = 0; i < 3; i++) later(i * 0.5, () => antibody(120 + i * 60, {})); } },
   { st: 4, type: 'clot', name: 'CLOT', blurb: 'Throbs and fires on the beat. Break it and it splits, then splits again.', make: () => clot(180, {}) },
   { st: 4, type: 'valve', name: 'VALVE', blurb: 'A muscle in the vessel wall. It clamps in on the beat and spits.', make: () => { valve(-1, {}); valve(1, {}); } },
-  { st: 4, type: 'pucker', name: 'PUCKER', blurb: 'A mouth in the flesh cliffs that opens to fire.', make: () => { galGround('mesa'); pucker({}); } },
-  { st: 4, type: 'crawler', name: 'CRAWLER', blurb: 'Climbs the river bank against the current.', make: () => { galGround('river'); crawler({ noSub: true }); } },
+  { st: 4, type: 'diver', name: 'DIVER', blurb: 'Swims under the bile where you cannot hit it, surfaces to fire, dives again.', make: () => diver(180, { ty: 120 }) },
+  { st: 4, type: 'pucker', name: 'PUCKER', blurb: 'A mouth in the vessel wall that opens to fire.', make: () => pucker({ x: 180 }) },
+  { st: 4, type: 'crawler', name: 'CRAWLER', blurb: 'Climbs the vessel wall against the flow and spits.', make: () => crawler({ x: 180 }) },
   { st: 4, type: 'choir', name: 'THE CHOIR', kind: 'SENTINEL', blurb: 'Twenty-one voices, one throat.', boss: () => startChoir() },
   { st: 4, type: 'firstgraft', name: 'THE FIRST GRAFT', kind: 'GUARDIAN', blurb: 'The first ship the hive ever grafted.', boss: () => startFirstGraft() },
   { st: 5, type: 'prism', name: 'PRISM', blurb: 'Hangs turning and throws polygons that grow as they fly.', make: () => prism(180, { ty: 130 }) },
@@ -50,14 +51,6 @@ function openGallery() {
 }
 function closeGallery() { clearField(); parts = []; state = 'title'; stateT = 0; beginStage(1); bgT = 0; tone(520, 0.05, 'triangle', 0.05); }
 function galMove(d) { gal.i = (gal.i + d + GAL.length) % GAL.length; galStart(); tone(640, 0.04, 'triangle', 0.04); }
-// a foe that lives in the ground: move the map so its kind of ground is just coming onto the screen
-function galGround(kind) {
-  if (typeof S4MAP === 'undefined') return;
-  let m = null;
-  if (kind === 'river') { const R = s4Rivers() || []; for (const r of R) for (let i = 0; i < r.end && m === null; i++) { const a = r.p[i], b = r.p[i + 1]; if (Math.min(a[0], b[0]) > 60 && Math.max(a[0], b[0]) < W - 60 && a[1] > 1200) m = (a[1] + b[1]) / 2 - H - 16; } }
-  else { const L = (S4MAP.spots || {})[kind] || []; for (const [x, mm] of L) if (m === null && mm > 1200 && x > 60 && x < W - 60) m = mm - H - 60; }
-  if (m !== null) { S4.d = m; S4.lastBg = stageT; S4_USED.clear(); }
-}
 // put the foe on the field over its own stage
 function galStart() {
   const g = GAL[gal.i];

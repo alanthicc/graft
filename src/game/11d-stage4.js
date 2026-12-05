@@ -86,7 +86,6 @@ function valve(side, o) {
       if (e.y > H + 50) e.gone = true;
     }, draw: drawValve });
 }
-function valvePair(o) { valve(-1, o); valve(1, o); }
 
 // ---------- the First Graft: the last guardian ----------
 // The hive's first graft was a ship like yours. It has been inside the heart ever since, and it has learned you.
@@ -105,9 +104,8 @@ const TL4 = [
   [6.0, () => { later(0.6, () => showBanner('ANTIBODIES', 'THEY EAT YOUR GRAFTS. SHOOT THEM FIRST', '#ff8f8f', 2.6)); antibodySwarm(4); }],
   [10, () => { clot(100, { vy: 30 }); clot(260, { vy: 30 }); droneWave('left', 5); }],
   [13.5, () => { clot(180, { vy: 40 }); antibodySwarm(3, 'right'); }],
-  // Dec 2 (Pat: flesh cliffs and the bile sea): the land gives Stage 4 ground enemies. Puckers sit in the mesa tops,
-  // crawlers scuttle up the river banks; both pick their place from the map as it comes on screen
-  [16.5, () => { pucker(); }],
+  // Dec 5 rethink (Pat: the sea plays like a water level): divers swim under the bile and surface to fire
+  [16.5, () => { showBanner('DIVERS', 'THEY SURFACE TO FIRE. HIT THEM WHILE THEY ARE UP', '#bedc82', 2.6); diver(); }],
   [17, () => { needlerSquad(3); clot(70); }],
   // Dec 2 (Pat: the opening got too chaotic once the ground joined in): the spokes get the air to themselves, and the
   // waves around them are thinned so there is one thing to read at a time
@@ -116,24 +114,23 @@ const TL4 = [
   // Dec 3 playthrough: the spoke wheel was the hit in nearly every run, with flukes slowing you and a clot firing
   // while it turned, so the wheel now turns alone and the flukes come in once it has gone
   [24.5, () => { husk(180); }],
-  [26.5, () => { showBanner('FLUKES', 'THEY LATCH ON AND SLOW YOU. RELEASE TO SHAKE THEM OFF', '#d8e070', 2.8); flukeDrift(4); clot(100); later(1.5, () => crawler()); }],
+  [26.5, () => { showBanner('FLUKES', 'THEY LATCH ON AND SLOW YOU. RELEASE TO SHAKE THEM OFF', '#d8e070', 2.8); flukeDrift(4); clot(100); later(1.5, () => diver()); }],
   [29.5, () => { droneWave('center', 5); antibodySwarm(3); }],
   [31, () => { laserBars(8, { col: '#ff5a6e' }); clot(180); later(2.4, () => laserBars(8, { col: '#ff5a6e' })); }],
   // v64 (Pat picked five crafted heart patterns): each one gets the screen to itself for a few beats
   [35, () => lubDubClot(180)],
   [46.5, () => { antibodySwarm(5); flukeDrift(5); }],   // Dec 4: flukes fill the dead beat before the Choir
-  [47.5, () => { pucker(); pucker(); }],
+  [47.5, () => { diver(90); diver(270); }],
   [50, () => startChoir()],
   [52, () => { clot(90); clot(270); }],
   // v46 (Pat): Stage 4 runs a minute longer, a deeper push into the heart before the old run-up to the boss
-  [53.5, () => { crawler(); crawler(); }],
+  // Dec 5 rethink (Pat): the vessel swallows you as soon as the Choir falls, its walls beating with the heart (16g)
+  [54, () => showBanner('THE VESSEL', 'THE WALLS BEAT WITH THE HEART. KEEP OFF THEM', '#ff9aae', 2.6)],
   [55.5, () => { antibodySwarm(5, 'left'); clot(240); }],
   // Dec 2 (Pat): a lone gold sweep to ride between the clots
-  [57.5, () => { pucker(); }],
+  [57.5, () => { pucker(); crawler(); crawler(); }],
   [59, () => { lancer(180, { mode: 'sap', ty: 86, life: 7.8 }); clot(90, { vy: 30 }); clot(270, { vy: 30 }); }],
   [63, () => leafletPair()],
-  // Dec 5 (Pat picked Valves): the vessel swallows you here, its walls beating with the heart (16g)
-  [72.5, () => showBanner('THE VESSEL', 'THE WALLS BEAT WITH THE HEART. KEEP OFF THEM', '#ff9aae', 2.6)],
   [75.5, () => { needlerSquad(3); antibodySwarm(4); }],   // Dec 5: three, not five, inside the vessel
   [77.5, () => { pucker(); pucker(); }],
   // Dec 5: the vessel's own valves are the set piece now, so the seed gates (whose doors fell inside its walls) gave way

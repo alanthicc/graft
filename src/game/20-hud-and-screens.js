@@ -299,8 +299,8 @@ function drawEnemy(e) {
   // an enraged boss throbs with a red glow behind it
   if (e.rage && !e.dead) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.35 + 0.25 * Math.sin(t * 11); pxGlow(e.x, e.y, 46, 'rgba(255,50,40,0.9)'); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; }
   if (e.dieTilt) { ctx.save(); ctx.translate(e.x, e.y); ctx.rotate(e.dieTilt); ctx.translate(-e.x, -e.y); e.draw(e); FL = false; drawCracks(e); ctx.restore(); }
-  else if (kx || ky) { ctx.save(); ctx.translate(kx, ky); e.draw(e); FL = false; drawCracks(e); reactDrawGrown(e); ctx.restore(); }
-  else { e.draw(e); FL = false; drawCracks(e); reactDrawGrown(e); }
+  else if (kx || ky) { ctx.save(); ctx.translate(kx, ky); e.draw(e); FL = false; drawCracks(e); ctx.restore(); }
+  else { e.draw(e); FL = false; drawCracks(e); }
 }
 // danger: the screen's edges pulse red while a boss warning sounds, and throb on heat critical or your last ship
 function drawDanger() {
@@ -333,7 +333,7 @@ function render() {
   drawBackground(); if (state === 'play' || state === 'paused') drawReadDim();
   if (!menuBg()) {
     if (state === 'hangar') hangarZoom(true);
-    drawCreep(); drawWrecks(); drawSacGore();
+    drawWrecks(); drawSacGore();
     for (const e of enemies) if (e.ground) drawEnemy(e);
     for (const e of enemies) if (!e.ground && !e.onTop) drawEnemy(e);
     for (const e of enemies) if (e.onTop) drawEnemy(e);
@@ -346,7 +346,7 @@ function render() {
     for (const e of enemies) if (e.drawAbove && !e.dead) e.drawAbove(e);   // v42: a ship flying in over your head
     drawParts(); drawBossDeath(); drawSunfall();
     drawOvergrowthFx();
-    drawEBullets(); drawReactFx();
+    drawEBullets();
     drawCore(); drawSlowMo();
     if (state === 'hangar') hangarZoom(false);
   } else drawParts();
