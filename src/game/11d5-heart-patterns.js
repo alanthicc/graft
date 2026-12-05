@@ -85,7 +85,7 @@ function helixPair(o) {
     update(e, dt) {
       e.t += dt; e.spin += dt * 6;
       const w = TAU / (8 * BEAT);
-      e.x = 180 + e.s * 140 * Math.sin(w * Math.max(0, e.t - 1.2));
+      e.x = 180 + e.s * (o.amp || 140) * Math.sin(w * Math.max(0, e.t - 1.2));
       e.y += ((e.t < e.life ? e.ty : -60) - e.y) * Math.min(1, dt * 2); if (e.t > e.life + 2) e.gone = true;
       if (!s4live(e)) return;
       e.ft -= dt;

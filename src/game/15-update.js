@@ -90,6 +90,7 @@ function updatePlayer(dt) {
   p.x += mx * sp * dt + clamp(touchDX * tk, -36, 36); p.y += my * sp * dt + clamp(touchDY * tk, -36, 36);
   touchDX = touchDY = 0;
   p.x = clamp(p.x, 10, W - 10); p.y = clamp(p.y, 90, H - 14);
+  vesselTouch(p, dt);   // Stage 4's vessel walls and valves (16g)
   // the ship rolls into a sideways slide and levels out when it stops
   p.bank = (p.bank || 0) + (clamp((p.x - bx0) / Math.max(dt, 1e-3) / 150, -1, 1) - (p.bank || 0)) * Math.min(1, dt * 11);   // v36: harder and quicker into the bank
   if (state === 'play' && p.fireCd <= 0) {

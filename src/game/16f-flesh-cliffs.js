@@ -9,7 +9,7 @@ const MAP_K = 0.22;            // the ground's share of the scroll; ground enemi
 const S4_LEAD = 13;            // seconds over the open sea before the first cliffs reach the top of the screen
 const S4 = { d: 0, v: 0, k: 1, lastBg: -1, grid: null, rivers: null, sea: null, crest: null };
 const s4On = () => stageN === 4 && typeof S4MAP !== 'undefined';
-function s4Reset() { S4.d = S4_D0(); S4.lastBg = 0; S4.k = 1; if (typeof S4_USED !== 'undefined') S4_USED.clear(); }
+function s4Reset() { S4.d = S4_D0(); S4.lastBg = 0; S4.k = 1; if (typeof S4_USED !== 'undefined') S4_USED.clear(); if (typeof vReset === 'function') vReset(); }
 const S4_D0 = () => (typeof S4MAP === 'undefined' ? 0 : S4MAP.coastIn - H - S4_LEAD * 280 * MAP_K);
 // The map runs on the stage clock, not the background clock, so the land under a wave is the land it was laid out
 // for. The stage clock stops while a guardian holds the screen (the Choir can take a minute), so the ground slows
@@ -22,6 +22,7 @@ function s4Tick(dt) {
   if (Math.abs(stageT - S4.lastBg) > 1 + dt) S4.d = Math.max(S4.d, S4_D0() + stageT * 280 * MAP_K);
   else if (play) S4.d += scrollV * MAP_K * S4.k * dt;
   S4.lastBg = stageT; S4.v = play ? scrollV * MAP_K * S4.k : 0;
+  vTick(dt);
 }
 const s4Y = (m) => H - (m - S4.d);
 const s4M = (y) => S4.d + (H - y);
@@ -203,6 +204,9 @@ function drawFleshCliffs() {
     const key = 's4g_' + k; if (!artOk(key)) continue;
     ctx.drawImage(SPR[key].im, 0, Math.round((s4Y((k + 1) * CHH)) * PXS) / PXS, W, CHH);
   }
+  ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+  drawVessel(b);   // the vessel (16g), when you're in it
+  ctx.globalCompositeOperation = 'lighter';
   ctx.globalAlpha = 0.05 * b; ctx.fillStyle = '#ff2040'; ctx.fillRect(-20, -20, W + 40, H + 40);
   ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
   speedLines(a => 'rgba(255,190,190,' + a.toFixed(3) + ')');

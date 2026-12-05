@@ -21,11 +21,13 @@ function s4Spot(kind, ahead) {
 const PUCKER_K = 0.85;
 function pucker(o) {
   o = o || {};
-  const at = o.x !== undefined ? [o.x, o.y ?? -20] : s4Spot('mesa', o.ahead);
+  // Dec 5: inside the vessel there is no mesa to grow from, so it grows from the rim of a wall instead and rides it
+  const wall = o.x === undefined && typeof vCovers === 'function' && vCovers(-20) ? (o.side || vSide()) : 0;
+  const at = o.x !== undefined ? [o.x, o.y ?? -20] : wall ? [vRim(-20, wall), -20] : s4Spot('mesa', o.ahead);
   if (!at) return null;
-  return spawn({ type: 'pucker', ground: true, armor: true, x: at[0], y: at[1], hp: o.hp || 16, score: 1200, open: 0, alt: 0, boxes: [[0, 0, 10 * PUCKER_K]],
+  return spawn({ type: 'pucker', ground: true, armor: true, wall, x: at[0], y: at[1], hp: o.hp || 16, score: 1200, open: 0, alt: 0, boxes: [[0, 0, 10 * PUCKER_K]],
     update(e, dt) {
-      e.t += dt; e.y += S4.v * dt;
+      e.t += dt; e.y += S4.v * dt; if (e.wall) e.x = vRim(e.y, e.wall);
       const live = e.y > 30 && e.y < H * 0.7;
       if (live && onBeat(e, 4)) { e.open = 1; e.alt++; puckerFire(e); }
       e.open = Math.max(0, e.open - dt * 1.6);
@@ -62,6 +64,7 @@ function drawPucker(e) {
 // a crawler crawls up a river's bank, against the current, so it holds its place a while before the ground carries it off
 function crawler(o) {
   o = o || {};
+  if (typeof vCovers === 'function' && vCovers(-16)) return wallCrawler(o);   // Dec 5: in the vessel it crawls up a wall's rim
   const R = s4Rivers(); if (!R) return null;
   const mT = s4M(-16), opts = [];
   for (const r of R) for (let i = 0; i < r.end; i++) { const a = r.p[i], b = r.p[i + 1]; if ((a[1] - mT) * (b[1] - mT) <= 0 && Math.min(a[0], b[0]) > 26 && Math.max(a[0], b[0]) < W - 26) opts.push([r, r.s[i] + (r.s[i + 1] - r.s[i]) * (mT - a[1]) / ((b[1] - a[1]) || 1)]); }
@@ -85,6 +88,25 @@ function crawler(o) {
         // Dec 3: once the flukes have shown themselves, every other spit carries one between its two seeds
         for (const d of [-0.12, 0.12]) groundShell(e.x, e.y, aa + d, 98, 3.2, false, S4.v);
         if (stageN === 4 && stageT > 21.5 && e.vol % 2 === 0) groundShell(e.x, e.y, aa, 84, 3.2, false, S4.v, true);
+      }
+      if (e.y > H + 30) e.gone = true;
+    },
+    onDeath(e) { explode(e.x, e.y, 0.45); spark(e.x, e.y, 8, '#c04050', 100); },
+    draw: drawCrawler });
+}
+// a crawler on a vessel wall: it climbs the rim against the scroll, so it hangs at one height a while, and spits
+function wallCrawler(o) {
+  const mates = enemies.filter(e => e.type === 'crawler' && e.wall && !e.dead && e.y < 40);
+  const side = o.side || (mates.length ? -mates[0].wall : vSide());
+  return spawn({ type: 'crawler', ground: true, small: true, wall: side, x: vRim(-16, side), y: -16 - 30 * mates.filter(m => m.wall === side).length, a: -Math.PI / 2, hp: o.hp || 6, score: 400, walk: 0, shotT: 0.9 + Math.random() * 0.6, boxes: [[0, 0, 8]],
+    update(e, dt) {
+      e.t += dt; e.walk += dt * 9;
+      e.y += (S4.v - 20) * dt; e.x = vRim(e.y, e.wall);
+      e.shotT -= dt;
+      if (e.shotT <= 0 && e.y > 30 && e.y < H * 0.7) {
+        e.shotT = 1.5; e.vol = (e.vol || 0) + 1; const aa = aim(e.x, e.y);
+        for (const d of [-0.12, 0.12]) groundShell(e.x, e.y, aa + d, 98, 3.2, false, S4.v);
+        if (e.vol % 2 === 0) groundShell(e.x, e.y, aa, 84, 3.2, false, S4.v, true);
       }
       if (e.y > H + 30) e.gone = true;
     },
