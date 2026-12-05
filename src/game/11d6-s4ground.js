@@ -112,19 +112,35 @@ function puckerFire(e) {
 }
 function drawPucker(e) {
   const k = PUCKER_K, x = e.x, y = e.y, o = e.open, R = 10 * k, fl = e.flashT > 0;
-  if (!PIX) { ctx.fillStyle = '#5a1a24'; ctx.beginPath(); ctx.arc(x, y, R, 0, TAU); ctx.fill(); return; }
-  // a raised ring of flesh lit from the upper left, a puckered dark mouth, and inside it a core that glows when it opens
+  if (!PIX) { ctx.fillStyle = '#c8bc94'; ctx.beginPath(); ctx.arc(x, y, R, 0, TAU); ctx.fill(); return; }
+  // Dec 5 (Pat: "whitish nodules pustules instead to add some variety"): a creamy pustule on a raised ring of
+  // inflamed flesh. It swells over the four beats between bursts (the tell), then ruptures and fires. Cream, not
+  // white, so its shots stay the brightest thing on screen.
+  const ch = clamp(((e.beatN || 0) % 4 + (t / BEAT - Math.floor(t / BEAT))) / 4, 0, 1);
   ctx.fillStyle = '#12030a'; pxDisc(x + 1, y + 1.5, R + 1.2);
-  ctx.fillStyle = fl ? '#ffffff' : '#5c1a26'; pxDisc(x, y, R);
-  ctx.fillStyle = fl ? '#ffe0e0' : '#86303a'; pxDisc(x - 1.2, y - 1.4, R - 2.4);
-  ctx.fillStyle = '#3a0c16'; pxDisc(x, y, R - 3.6 + 1.6 * beatPulse);
-  // the folds of the sphincter: six creases drawn in toward the mouth
-  ctx.fillStyle = '#240610';
-  for (let i = 0; i < 6; i++) { const a = i * TAU / 6 + 0.3, r1 = R - 1, r0 = 1.5 + o * 2.5; pxLine(x + Math.cos(a) * r0, y + Math.sin(a) * r0, x + Math.cos(a) * r1, y + Math.sin(a) * r1, 0.7); }
-  const mr = 1 + o * 3.2;
-  ctx.fillStyle = '#0a0206'; pxDisc(x, y, mr + 0.8);
-  ctx.fillStyle = o > 0.05 ? '#ffb070' : '#6a2030'; pxDisc(x, y, mr * 0.7);
-  if (o > 0.05) { ctx.globalAlpha = o; glowDot(x, y, 6 + 6 * o, 'rgba(255,140,90,0.8)'); ctx.globalAlpha = 1; }
+  ctx.fillStyle = fl ? '#ffffff' : '#6a2430'; pxDisc(x, y, R);
+  ctx.fillStyle = fl ? '#ffe0e0' : '#8e3c46'; pxDisc(x - 0.8, y - 1, R - 1.6);
+  const pr = R * (0.6 + 0.26 * ch) + 0.5 * beatPulse;
+  // the dome: shadowed cream at the lower right, lit cream up and to the left, so it reads as a raised blister
+  ctx.fillStyle = fl ? '#ffffff' : '#7e6e50'; pxDisc(x + 0.4, y + 0.5, pr);
+  ctx.fillStyle = fl ? '#ffffff' : '#b0a27c'; pxDisc(x - 0.3, y - 0.4, pr - 0.9);
+  ctx.fillStyle = fl ? '#ffffff' : '#cbbf98'; pxDisc(x - 0.9, y - 1.1, pr * 0.66);
+  if (o > 0.05) {
+    // ruptured: a dark crater with torn cream flaps round it and a hot yellow core
+    const cr = pr * (0.35 + 0.45 * o);
+    ctx.fillStyle = '#1a0608'; pxDisc(x, y, cr);
+    ctx.fillStyle = '#ddd2ac';
+    for (let i = 0; i < 5; i++) { const a = i * TAU / 5 + 0.5, r0 = cr - 0.6, r1 = cr + 1.6; pxLine(x + Math.cos(a) * r0, y + Math.sin(a) * r0, x + Math.cos(a) * r1, y + Math.sin(a) * r1, 0.8); }
+    ctx.fillStyle = '#e8c860'; pxDisc(x, y, cr * 0.45);
+    ctx.globalAlpha = o; glowDot(x, y, 6 + 6 * o, 'rgba(255,200,110,0.75)'); ctx.globalAlpha = 1;
+    return;
+  }
+  // shut: a soft highlight up and left, a few red veins creeping onto the dome, and a yellow head that ripens
+  ctx.fillStyle = fl ? '#ffffff' : '#e2d8b4'; pxDisc(x - pr * 0.42, y - pr * 0.46, Math.max(0.7, pr * 0.2));
+  ctx.fillStyle = '#a03c46';
+  for (let i = 0; i < 4; i++) { const a = i * TAU / 4 + 0.9, r1 = pr - 0.4, r0 = pr * (0.75 - 0.3 * ch); pxLine(x + Math.cos(a) * r0, y + Math.sin(a) * r0, x + Math.cos(a) * r1, y + Math.sin(a) * r1, 0.6); }
+  ctx.fillStyle = '#8a6a2a'; pxDisc(x + 0.2, y + 0.2, pr * (0.24 + 0.18 * ch) + 0.5);
+  ctx.fillStyle = ch > 0.7 ? '#e0b850' : '#bc9c48'; pxDisc(x, y, pr * (0.24 + 0.18 * ch));
 }
 
 // a crawler climbs a vessel wall's rim against the scroll, so it hangs at one height a while, and spits; out over
