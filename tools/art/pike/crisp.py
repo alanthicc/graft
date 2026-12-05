@@ -2,11 +2,11 @@
 import sys, numpy as np
 from PIL import Image
 sys.path.insert(0,'/home/claude/graft/tools/art/spire/gemini'); from clean import shrink
-def crisp(a, k, ink_t=0.3):
+def crisp(a, k, ink_t=0.3, ink_l=40):
     """downsample pixel art keeping its ink lines: a target pixel with enough dark ink under it becomes ink, the
     rest is the average of the non-ink pixels under it snapped to the picture's palette"""
     H, W = a.shape[:2]; h, w = round(H * k), round(W * k)
-    f = a.astype(float); op = f[..., 3] > 0; lum = f[..., :3].mean(-1); ink = op & (lum < 40)
+    f = a.astype(float); op = f[..., 3] > 0; lum = f[..., :3].mean(-1); ink = op & (lum < ink_l)
     out = np.zeros((h, w, 4), np.uint8)
     pal = np.unique(a[op & ~ink][:, :3].astype(int) // 4 * 4, axis=0)
     for y in range(h):
