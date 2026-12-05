@@ -1,6 +1,6 @@
 # The Pike, the second ship (SHIP 1), which took the Gull's place on Dec 4 (Pat: "We did it! The Pike is done!").
 # From Pat's Gemini pictures: the shell (art/gen/ship_pike_base_gemini.png) and his dart jet repainted in the Pike's
-# bronze with dark gold panels (art/gen/ship_pike_jet_painted.png, from ship_pike_jet_gemini.png).
+# gunmetal with deep gold panels (art/gen/ship_pike_jet_painted.png, from ship_pike_jet_gemini.png, via bronze.py).
 # The fold Pat picked (preview https://claude.ai/artifact/1cSejun2SeFGviyLGaBMrA, fold B): the nose cone slides back
 # under the core, the two prongs (which sit lower than the nose in the base form) ride forward and close into one
 # point, the side wings bend back at the panels beside the core with copies of their root fanning out to fill the
