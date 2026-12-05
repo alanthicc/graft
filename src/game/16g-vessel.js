@@ -272,32 +272,37 @@ function drawVessel(b) {
       const u = (xw - root) / (tip - root), th = vTh(u) * SF[yS], x = Math.round(180 + (xw + 12 - 180) * SF[yS]), yc = yS + (v.droop * u * u - 5 * Math.sin(Math.PI * u)) * 0.7;
       for (let y = Math.round(yc - th * 0.55); y <= Math.round(yc + th * 0.45); y++) if (y >= 0 && y < H && x > XLF[y] && x < XRF[y]) dark(y * W + x, 0.42);
     }
+    // Dec 5 Pat ("the sinew attached to the valve walls, the tips are kinda odd looking"): each cord is a tapered
+    // strand of sinew, thick at the leaflet and thinning toward the wall, where it splays into a few roots
     for (const uu of [0.3, 0.55, 0.8]) {
       const x0 = v.X(root + (tip - root) * uu), ya = vYc(v, uu) + 3, yb = clamp(Math.round(v.y + 30 + uu * 10), 0, H - 1);
       if (XLR[yb] < -900) continue;
       const x1 = sd < 0 ? XLR[yb] + (XLF[yb] - XLR[yb]) * 0.75 : XRR[yb] + (XRF[yb] - XRR[yb]) * 0.75, n = Math.ceil(Math.hypot(x1 - x0, yb - ya));
-      for (let j = 0; j <= n; j++) { const x = Math.round(x0 + (x1 - x0) * j / n), y = Math.round(ya + (yb - ya) * j / n); if (x >= 0 && x < W && y >= 0 && y < H) buf[y * W + x] = j % 5 === 0 ? vPack(240, 200, 206) : vPack(200, 140, 152); }
+      for (let j = 0; j <= n; j++) {
+        const f = j / n, x = Math.round(x0 + (x1 - x0) * f + Math.sin(f * Math.PI) * 2 * sd), y = Math.round(ya + (yb - ya) * f), w = f < 0.45 ? 1 : 0;
+        for (let k = -w; k <= w; k++) { const xx = x + k; if (xx >= 0 && xx < W && y >= 0 && y < H) buf[y * W + xx] = k < 0 ? vPack(176, 96, 108) : k > 0 ? vPack(84, 22, 36) : vPack(140 - 40 * f, 60 - 20 * f, 74 - 20 * f); }
+      }
+      for (const [dx, dy] of [[-3, 2], [3, 2], [0, 3]]) for (let j = 1; j <= 3; j++) { const x = Math.round(x1 + dx * j / 3), y = Math.round(yb + dy * j / 3); if (x >= 0 && x < W && y >= 0 && y < H) buf[y * W + x] = vPack(96, 30, 44); }
     }
     const xa = Math.round(Math.min(v.X(root), v.X(tip))), xb = Math.round(Math.max(v.X(root), v.X(tip))), c = v.c;
     for (let x = Math.max(0, xa); x <= Math.min(W - 1, xb); x++) {
-      const u = clamp(((180 + (x - 180) / v.s) - root) / (tip - root), 0, 1), th = vTh(u), yc = vYc(v, u);
+      const u = clamp(((180 + (x - 180) / v.s) - root) / (tip - root), 0, 1), rnd = u > 0.86 ? 0.35 + 0.65 * Math.sqrt(Math.max(0, 1 - ((u - 0.86) / 0.14) ** 2)) : 1, th = vTh(u) * rnd, yc = vYc(v, u);   // the free edge rounds off
       const top = Math.round(yc - th * 0.55), bot = Math.round(yc + th * 0.45), fb = bot + Math.round(C.face * (1 - u * 0.5)), lit = u * c;
       for (let y = Math.max(0, top); y <= Math.min(H - 1, fb); y++) {
         let col;
-        if (u > 0.93) col = vPack(255, 150 + 74 * c, 170 + 60 * c);
-        else if (y > bot) col = vPack(74, 14, 32);
-        else if (y === top) col = vPack(214 + 41 * lit, 96 + 118 * lit, 122 + 100 * lit);
+        if (y > bot) col = vPack(74, 14, 32);
+        else if (y === top || (u > 0.9 && y === top + 1)) col = vPack(196 + 40 * lit, 92 + 90 * lit, 112 + 80 * lit);
         else if (A2 && A2.flap) { const k2 = (y - top) / Math.max(1, bot - top), F2 = A2.flap, i3 = (Math.min(F2.h - 1, (k2 * (F2.h - 1)) | 0) * F2.w + Math.min(F2.w - 1, (u * (F2.w - 1)) | 0)) * 3, sh = 1.25 - 0.45 * k2 + 0.5 * lit * (1 - k2);
           col = vPack(F2.px[i3] * sh, F2.px[i3 + 1] * sh, F2.px[i3 + 2] * sh); }
         else { const k2 = (y - top) / Math.max(1, bot - top); col = vPack(184 - 64 * k2 + 60 * lit * (1 - k2), 64 - 34 * k2 + 40 * lit * (1 - k2), 92 - 38 * k2 + 40 * lit * (1 - k2)); }
         buf[y * W + x] = col;
       }
     }
-    // Dec 5 (Pat: the gates kill now, so they should look it): a row of broken hull-plate teeth along the free edge
+    // Dec 5 (Pat: the gates kill now, so they should look it): a row of barbs along the free edge
     const ts = Math.round(v.X(tip)), dir = sd < 0 ? 1 : -1, ycT = vYc(v, 1), t0 = Math.round(ycT - vTh(1) * 0.55) - 3, t1 = Math.round(ycT + vTh(1) * 0.45) + C.face + 2;
     for (let y = Math.max(0, t0); y <= Math.min(H - 1, t1); y++) {
       const ph = ((y + v.k * 5) % 5 + 5) % 5, len = Math.round(VES_TEETH * (ph < 3 ? ph / 3 : (5 - ph) / 2) * (0.6 + 0.4 * c));
-      for (let j = 0; j <= len; j++) { const x = ts + dir * j; if (x < 0 || x >= W) continue; buf[y * W + x] = j === len ? vPack(26, 24, 30) : ph < 0.5 || j === 0 ? vPack(156, 160, 168) : vPack(86 - j * 6, 90 - j * 6, 100 - j * 6); }
+      for (let j = 0; j <= len; j++) { const x = ts + dir * j; if (x < 0 || x >= W) continue; buf[y * W + x] = j === len ? vPack(200, 170, 150) : j === 0 ? vPack(60, 14, 26) : ph < 0.5 ? vPack(176, 140, 128) : vPack(120 - j * 8, 70 - j * 6, 70 - j * 6); }   // Dec 5: barbs of bone, not grey plate
     }
   }
   // Dec 5 fix (Pat saw layered backgrounds at the vessel's mouth): the offscreen canvas keeps whatever rows it was last

@@ -8,7 +8,7 @@ from PIL import Image, ImageFilter
 from scipy import ndimage as nd
 
 src, out = sys.argv[1], sys.argv[2]
-SC = 0.2                      # sheet pixels -> game units; a piece is ~50-80 game units across
+SC = 0.32                     # sheet pixels -> game units; Dec 5 Pat: bigger, "their flesh looks too tiny against the background"
 A = np.asarray(Image.open(src).convert('RGB')).astype(np.float32)
 r, g, b = A[..., 0], A[..., 1], A[..., 2]
 mag = np.clip((np.minimum(r, b) - g - 60) / 80, 0, 1)            # how magenta a pixel is
@@ -60,12 +60,23 @@ fw = lambda q: np.clip((q[..., 0] - q[..., 1] - 25) / 40, 0, 1) * (q[..., 3] > 0
 src_px = np.concatenate([q[..., :3][fw(q) > 0.6] for q in pieces_q])
 ms, ss = src_px.mean(0), src_px.std(0) + 1e-3
 print('tile', mt.round(1), st.round(1), 'bits', ms.round(1), ss.round(1))
+SKIP = {6}   # Dec 5 Pat: "id remove the steel beams" (the girder)
 for j, q in enumerate(pieces_q):
+    if j in SKIP: continue
     f = fw(q)[..., None]
     moved = (q[..., :3] - ms) / ss * st + mt
     l = (q[..., :3] @ [0.3, 0.6, 0.1])[..., None]
-    steel = 0.4 * q[..., :3] + 0.22 * l * (mt / max(1, mt @ [0.3, 0.6, 0.1])) + 0.08 * mt   # dulled, warmed toward the tissue
+    steel = 0.5 * q[..., :3] + 0.22 * l * (mt / max(1, mt @ [0.3, 0.6, 0.1])) + 0.08 * mt   # dulled, warmed toward the tissue
     q[..., :3] = f * moved + (1 - f) * steel
+    # Dec 5 Pat: "more like stickers on a page than a natural part of the background". The flesh thins out into the
+    # ground: near the outline its pixels drop away in a ragged dither, and what is left darkens toward the edge.
+    inside = q[..., 3] > 0
+    dist = nd.distance_transform_edt(inside)
+    rng = np.random.default_rng(11 + j)
+    fringe = (f[..., 0] > 0.4) & (dist < 6)
+    keep = rng.random(dist.shape) < np.clip(dist / 6, 0, 1) ** 0.7 + 0.15
+    q[..., 3] = np.where(fringe & ~keep, 0, q[..., 3])
+    q[..., :3] *= np.where(f[..., :1] > 0.4, 0.75 + 0.25 * np.clip(dist[..., None] / 6, 0, 1), 1)
     Image.fromarray(np.clip(q, 0, 255).astype(np.uint8), 'RGBA').save(f'{out}/s4_bit{j}.png', optimize=True)
     h2, w2 = q.shape[:2]
     man[f's4_bit{j}'] = {'w': w2 / 2, 'h': h2 / 2}

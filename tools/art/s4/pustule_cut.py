@@ -9,7 +9,7 @@ from PIL import Image
 from scipy import ndimage as nd
 
 src, out = sys.argv[1], sys.argv[2]
-GS = 32                                   # game units across the whole frame
+GS = 36                                   # game units across the whole frame (Dec 5 Pat: a little bigger)
 A = np.asarray(Image.open(src).convert('RGB')).astype(np.float32)
 Hh, Ww = A.shape[:2]
 lum = A @ [0.3, 0.59, 0.11]
@@ -36,7 +36,12 @@ for i, (cy, cx) in enumerate(cen):
     q = np.asarray(im).astype(np.float32); aa = q[..., 3:4] / 255
     q[..., :3] = np.where(aa > 0.01, q[..., :3] / np.maximum(aa, 0.01), 0)
     q[..., 3] = np.where(q[..., 3] > 100, 255, 0)
-    q[..., :3] *= 0.86                     # a touch down so the bullets stay the brightest thing
+    # Dec 5 Pat: "too bright ... since they are on the surface and we are flying above like we did with the tanks":
+    # duller and darker, the ivory sunk toward the flesh's own dim red, so it reads as down on the ground
+    l = (q[..., :3] @ [0.3, 0.59, 0.11])[..., None]
+    q[..., :3] = q[..., :3] * 0.55 + l * 0.25
+    q[..., :3] *= np.array([1.0, 0.76, 0.72])
+    q[..., :3] *= 0.62
     Image.fromarray(np.clip(q, 0, 255).astype(np.uint8), 'RGBA').save(f'{out}/s4_pus{i}.png', optimize=True)
     man[f's4_pus{i}'] = {'w': GS, 'h': GS}
 json.dump(man, open(f'{out}/manifest.json', 'w'), indent=1)

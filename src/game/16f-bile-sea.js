@@ -81,7 +81,7 @@ function s4LiveRow(L, y, T, cb) {
     const g = fsin(qy * 5.2 + qx * 1.1 + fsin(qx * 2.3 + T * 0.9) * 1.3 - T * 2.2), ridge = 1 - Math.abs(g);
     let c;
     if (ridge > cb && g > 0 && f > -0.1) c = SEA_CR[ridge > 0.96 && f > 0.55 ? 0 : f > 0.45 ? 1 : 2];
-    else { const k = Math.floor((f * 0.75 + 0.35 * g + 0.75) * 2.5 + BAYER[by + (x & 1)] - 0.5); c = SEA_C[k < 0 ? 0 : k > 4 ? 4 : k]; }
+    else { const k = Math.floor((f * 0.75 + 0.35 * g + 0.75) * 2.5); c = SEA_C[k < 0 ? 0 : k > 4 ? 4 : k]; }   // Dec 5 Pat ("a little blurry"): flat bands, no dither
     const o = (y * LW + x) << 2; d[o] = c[0]; d[o + 1] = c[1]; d[o + 2] = c[2]; d[o + 3] = 255;
   }
 }
@@ -112,7 +112,7 @@ function s4Churn(b) {
   ctx.globalCompositeOperation = 'lighter';
   for (let i = 0; i < 4; i++) {
     const px = 180 + 150 * Math.sin(t * 0.13 + i * 2.3) + 40 * Math.sin(t * 0.31 + i), py = ((i * 197 + S4.d * 0.6 + t * 9) % (H + 200)) - 100;
-    ctx.globalAlpha = 0.3 + 0.3 * b; glowDot(px, py, 70 + 18 * Math.sin(t * 0.7 + i), 'rgba(90,96,20,0.3)');
+    ctx.globalAlpha = 0.12 + 0.15 * b; glowDot(px, py, 70 + 18 * Math.sin(t * 0.7 + i), 'rgba(90,96,20,0.3)');
   }
   ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
   // foam flecks break and fade, and bubbles rise and pop
@@ -364,7 +364,8 @@ function s4SeaWrecks(b) {
 
 // wreckage the flesh has grown over: ribs, a plate, cables, a hatch, a girder, a pile of shrapnel (Pat's Gemini
 // sheet, cut by tools/art/s4/bits_cut.py). Dec 5 Pat: "remove that random wreckage in the flesh and use these assets".
-const S4_BIT_STEP = 130, S4_BITS = ['s4_bit0', 's4_bit1', 's4_bit2', 's4_bit3', 's4_bit4', 's4_bit5', 's4_bit6', 's4_bit7'];
+// Dec 5 Pat (4:48 PM): the spikes come up more often and the steel girder is gone ("id remove the steel beams and use those instead")
+const S4_BIT_STEP = 170, S4_BITS = ['s4_bit0', 's4_bit1', 's4_bit2', 's4_bit0', 's4_bit1', 's4_bit2', 's4_bit3', 's4_bit4', 's4_bit5', 's4_bit7'];
 function s4FleshBits() {
   if (S4.shore === null) return;
   const list = S4_BITS.filter(k => artOk(k)); if (!list.length) return;
@@ -372,9 +373,9 @@ function s4FleshBits() {
   for (let slot = Math.floor(m0 / S4_BIT_STEP); slot <= Math.floor(m1 / S4_BIT_STEP); slot++) {
     if (hash(slot * 13 + 5) < 0.4) continue;
     const m = slot * S4_BIT_STEP + hash(slot * 3 + 7) * S4_BIT_STEP * 0.7, x = 30 + hash(slot * 17 + 1) * (W - 60);
-    if (!(m > s4ShoreM(x) + 30 && (S4.shore2 === null || m < s4Shore2M(x) - 30))) continue;
+    if (!(m > s4ShoreM(x) + 45 && (S4.shore2 === null || m < s4Shore2M(x) - 45))) continue;
     const s = SPR[list[Math.floor(hash(slot * 29 + 11) * list.length) % list.length]], y = s4Y(m);
-    ctx.globalAlpha = 0.4; ctx.fillStyle = '#12030a'; pxDisc(x + 2, y + 3, Math.min(s.w, s.h) * 0.42); ctx.globalAlpha = 1;   // sunk into a dark hollow
+    ctx.fillStyle = '#12030a'; ctx.globalAlpha = 0.2; pxDisc(x + 2, y + 3, Math.min(s.w, s.h) * 0.44); ctx.globalAlpha = 0.25; pxDisc(x + 2, y + 3, Math.min(s.w, s.h) * 0.32); ctx.globalAlpha = 1;   // sunk into a dark hollow
     ctx.drawImage(s.im, Math.round((x - s.w / 2) * PXS) / PXS, Math.round((y - s.h / 2) * PXS) / PXS, s.w, s.h);
   }
 }

@@ -92,7 +92,7 @@ function pucker(o) {
   const wall = o.x === undefined && vCovers(-20) ? (o.side || vSide()) : 0;
   if (o.x === undefined && !wall) return s4Land(-20) ? pucker({ ...o, x: rand(60, W - 60) }) : diver();
   const at = wall ? [vRim(-20, wall), -20] : [o.x, o.y ?? -20];
-  return spawn({ type: 'pucker', ground: true, armor: true, wall, x: at[0], y: at[1], hp: o.hp || 16, score: 1200, open: 0, alt: 0, burstT: 9, boxes: [[0, 0, artOk('s4_pus0') ? 12 : 10 * PUCKER_K]],
+  return spawn({ type: 'pucker', ground: true, armor: true, wall, x: at[0], y: at[1], hp: o.hp || 16, score: 1200, open: 0, alt: 0, burstT: 9, boxes: [[0, 0, artOk('s4_pus0') ? 13 : 10 * PUCKER_K]],
     update(e, dt) {
       e.t += dt; e.y += S4.v * dt; if (e.wall) e.x = vRim(e.y, e.wall);
       const live = e.y > 30 && e.y < H * 0.7;
