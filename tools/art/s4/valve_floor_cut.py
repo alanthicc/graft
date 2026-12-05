@@ -1,5 +1,5 @@
-# Turn Pat's Gemini Valve floor (Dec 5, art/gen/s4_valve_gemini.png) into the vessel's floor tile.
-# Usage: python3 tools/art/s4/valve_floor_cut.py art/gen/s4_valve_gemini.png art/pixel
+# Turn Pat's Gemini Valve floor (Dec 5, art/gen/s4_valvefloor_gemini.png) into the vessel's floor tile.
+# Usage: python3 tools/art/s4/valve_floor_cut.py art/gen/s4_valvefloor_gemini.png art/pixel
 # Shrinks the whole picture to TW game units across (the widest the floor ever opens), dims the gold vein and the
 # whole floor so bullets stay the brightest thing, and crossfades the bottom over the top so it repeats down the vessel.
 import sys, json
