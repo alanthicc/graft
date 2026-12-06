@@ -384,7 +384,9 @@ const sfx = {
   needlerDie(x) { if (gate('nDie', 50)) bank('en_needlerDie', 0.6, { pan: panX(x), vary: 0.08 }); },
   bloomDie(x) { return !gate('bDie', 40) || bank('en_bloomDie', 0.55, { pan: panX(x), vary: 0.1 }); },   // false until the bank is ready, so the old pop plays
   sowerOpen(x) { if (gate('sOpen', 200)) bank('en_sowerOpen', 0.5, { pan: panX(x), vary: 0.04 }); },
-  thornLock(x) { if (gate('tLock', 300)) bank('thornLock', 0.55, { pan: panX(x), vary: 0.04, verb: 0.08 }); },   // v46: the Corkscrew's thorns catch in midair
+  // Dec 6 (Pat: "trim out the lock sound"): the thorn rings freeze in midair silently now (the v46 lock, a steel
+  // click when they caught, read as a stray clunk in the Dreadnought fight)
+  thornLock() {},
   sowerDie(x) { if (gate('sDie', 120)) bank('en_sowerDie', 0.8, { pan: panX(x), vary: 0.05, verb: 0.15 }); },
   // v49: shots glancing off plating they can't hurt: a dull heavy clank (Pat's pick "Plate"), six takes in turn
   clang(x) { if (!gate('clang', 45)) return; this.clangN = ((this.clangN || 0) + 1) % CLANG_N; if (!bank('en_clang' + this.clangN, 0.38, { pan: panX(x), vary: 0.06 })) sfx.ping(); },
