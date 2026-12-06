@@ -419,7 +419,6 @@ function startMatriarch() {
   holdTimeline = true;
   MAT_SAC.dieT = -1; MAT_SAC.fall.length = 0;
   const m = spawn({ type: 'matriarch', name: 'HIVE MATRIARCH', x: 180, y: -110, hp: 240, boss: true, big: true, score: 40000, phase: 'enter', stage: 1, shotT: 1, t2: 0, t3: 0, spin: 0, maw: 0, childMax: 0,
-    boxes: [[0, 12, 35], [0, 48, 24]],
     update(e, dt) {
       for (const f of MAT_SAC.fall) { f.t += dt; f.vy += 260 * dt; f.x += f.vx * dt; f.y += f.vy * dt; f.rot += f.vr * dt; }
       MAT_SAC.fall = MAT_SAC.fall.filter(f => f.y < H + 260);
@@ -507,6 +506,10 @@ function startMatriarch() {
       startVictory(e);
     },
     draw: drawMatriarch });
+  // Dec 6 (Pat: "the invisible wall in front of Matriarch that kills you if you get close"): her boxes were drawn-size
+  // numbers that spawn then grew 2.2x, so her touch reached ~85 units below her maw. Set after spawn, in drawn units:
+  // the wide body, its two flanks, and the narrow head down to the maw
+  m.boxes = [[0, -4, 42], [-52, -2, 20], [52, -2, 20], [0, 46, 26]];
   bossRef = m; m.song = 'bmatriarch'; MAT_SAC.m = m;
   bossIntro(m, 'STAGE 2 GUARDIAN', 'Mother of the swarm, waiting in orbit', '#ff9cc8');
 }
