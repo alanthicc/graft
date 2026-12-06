@@ -23,8 +23,8 @@ function rollPick(a) {
 // v35: the jet is clean in Stage 1 and the graft takes more of it each stage (tools/art/fx/possessed.py jet_stages)
 // Dec 4: the Spire has its own jet (Pat's Gemini picture), sleeker than the shared one, and so has the Pike (Pat's
 // dart, in bronze with dark gold panels). Dec 5: the Mantis too (Pat's pronged jet with its wings flipped forward).
-// Dec 6: and the Halo (Pat's Gemini jet, tinted deep violet)
-function shipKey() { if (SHIP === SPIRE && artOk('sp_ship')) return 'sp_ship'; if (SHIP === PIKE && artOk('pk_ship')) return 'pk_ship'; if (SHIP === MANTIS && artOk('sm_ship')) return 'sm_ship'; if (SHIP === 2 && artOk('sh_ship')) return 'sh_ship'; if (SKIN && skinKey('st_ship') !== 'st_ship') return 'st_ship'; const n = (state === 'title' || state === 'attract') ? 1 : clamp(stageN | 0, 1, 5); return n > 1 && artOk('st_ship_s' + n) ? 'st_ship_s' + n : 'st_ship'; }
+// Dec 6: and the Halo (Pat's Gemini jet, tinted deep violet), and the rebuilt Lancer (Pat's Gemini jet)
+function shipKey() { if (SHIP === SPIRE && artOk('sp_ship')) return 'sp_ship'; if (SHIP === PIKE && artOk('pk_ship')) return 'pk_ship'; if (SHIP === MANTIS && artOk('sm_ship')) return 'sm_ship'; if (SHIP === 2 && artOk('sh_ship')) return 'sh_ship'; if (SHIP === 0 && artOk('sv_ship')) return 'sv_ship'; if (SKIN && skinKey('st_ship') !== 'st_ship') return 'st_ship'; const n = (state === 'title' || state === 'attract') ? 1 : clamp(stageN | 0, 1, 5); return n > 1 && artOk('st_ship_s' + n) ? 'st_ship_s' + n : 'st_ship'; }
 function bankKey(L) { return skinKey(shipKey()) + '_b' + (L < 0 ? 'm' : 'p') + Math.abs(L); }
 function bankFrame(im, L) {
   const w = im.naturalWidth || im.width, h = im.naturalHeight || im.height, th = L * BANK_DEG * Math.PI / 180, c = Math.cos(th), sk = 0.12 * Math.sin(th);
@@ -73,8 +73,9 @@ function drawShip(x, y, s) {
   const PKJ = steel && SHIP === PIKE && artOk('pk_ship');    // the Pike's dart: two slim nozzles under the tail
   const MTJ = steel && SHIP === MANTIS && artOk('sm_ship');  // the Mantis's jet: two bells under its flipped wings
   const HLJ = steel && SHIP === 2 && artOk('sh_ship');      // the Halo's jet: two engines set wide apart
-  const SPJ = SPI || PKJ || MTJ || HLJ;   // a ship with its own jet: no shared glow or wing lights
-  const EX = (SPI ? 3.6 : PKJ ? 3.9 : MTJ ? 4.07 : HLJ ? 5.35 : steel ? 2.4 : art ? 5.4 : 4) * (RP ? Math.max(0.15, Math.abs(RP.c)) * (RP.mir ? -1 : 1) : 1), EY = SPI ? 19.6 : PKJ ? 18.6 : MTJ ? 18.3 : HLJ ? 21.7 : steel ? 18 : art ? 15 : 13, EW = SPI ? 1.3 : PKJ ? 1.2 : MTJ ? 1.5 : HLJ ? 1.2 : steel ? 1.5 : art ? 2.2 : 1.8;
+  const LCJ = steel && SHIP === 0 && artOk('sv_ship');      // the Lancer's jet: two slim nozzles under the tail
+  const SPJ = SPI || PKJ || MTJ || HLJ || LCJ;   // a ship with its own jet: no shared glow or wing lights
+  const EX = (SPI ? 3.6 : PKJ ? 3.9 : MTJ ? 4.07 : HLJ ? 5.35 : LCJ ? 4.45 : steel ? 2.4 : art ? 5.4 : 4) * (RP ? Math.max(0.15, Math.abs(RP.c)) * (RP.mir ? -1 : 1) : 1), EY = SPI ? 19.6 : PKJ ? 18.6 : MTJ ? 18.3 : HLJ ? 21.7 : LCJ ? 24.0 : steel ? 18 : art ? 15 : 13, EW = SPI ? 1.3 : PKJ ? 1.2 : MTJ ? 1.5 : HLJ ? 1.2 : LCJ ? 1.0 : steel ? 1.5 : art ? 2.2 : 1.8;
   ctx.globalCompositeOperation = 'lighter';
   const noJets = steel && s === undefined && lpArt() && (lpBellOn() || lpPodOn(0) || lpPodOn(1));   // the bell's or the pods' flames take over
   for (const ex of [-EX, EX]) {

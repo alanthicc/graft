@@ -160,7 +160,7 @@ function drawOptions() {
     : opt.page === 'main' ? 'UP/DOWN: MOVE   LEFT/RIGHT: CHANGE   ENTER: PICK   ESC: BACK' : 'LEFT/RIGHT: KEY OR PAD   ENTER: REBIND   ESC: BACK';
   txt(hint, W / 2, hy, 7, UI.mute, 'center', FM, 500);
   if (opt.page === 'main' && OPT_ROWS[opt.row] === 'graftsnd') txt(gvOn() ? 'Hits as the tendril bites the seed, then seals it in.' : 'The sound when a seed grafts onto a bullet.', W / 2, hy + 12, 7, UI.soft, 'center', FM, 500);
-  if (opt.page === 'main' && OPT_ROWS[opt.row] === 'ship') txt(['Lancer: a forked V whose prongs close round the nose on focus.', 'Pike: prongs close into one point, wings sweep back.', 'Halo: rings round the jet fold into a T. Lock-on gun.', 'Mantis: blades sweep back like feathers. Short-range shears.', 'Spire: a sealed shell whose plates fly off as gun drones.'][SHIP], W / 2, hy + 12, 7, UI.soft, 'center', FM, 500);
+  if (opt.page === 'main' && OPT_ROWS[opt.row] === 'ship') txt(['Lancer: blades slide in, prongs close over the nose.', 'Pike: prongs close into one point, wings sweep back.', 'Halo: wings ride forward, blades close into a ring. Lock-on gun.', 'Mantis: blades slide forward beside the nose. Short-range shears.', 'Spire: a sealed shell whose plates fly off as gun drones.'][SHIP], W / 2, hy + 12, 7, UI.soft, 'center', FM, 500);
   if (opt.page === 'main' && OPT_ROWS[opt.row] === 'lesson') txt('Maro walks you through the ship at the start of Stage 1.', W / 2, hy + 12, 7, UI.soft, 'center', FM, 500);
   if (opt.page === 'main' && OPT_ROWS[opt.row] === 'mode') txt(optFrom === 'paused' ? 'Difficulty changes between runs.' : MODE.desc, W / 2, hy + 12, 7, UI.soft, 'center', FM, 500);
 }

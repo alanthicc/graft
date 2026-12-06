@@ -5,7 +5,7 @@
 // choice is kept, as in Options), Start flies, Back goes to the title. Its own best score shows under its name.
 const HANGAR_Z = 2, HANGAR_Y = 440;   // zoom, and where the ship sits
 const HANGAR_INFO = [
-  ['LANCER', 'A forked V whose prongs close round the nose on focus.', 'Wide fan of wing guns. Focus pinches it tight.'],
+  ['LANCER', 'Its blades slide in and its prongs close over the nose.', 'Wide fan of wing guns. Focus pinches it tight.'],
   ['PIKE', 'Its prongs close into one point and its wings sweep back.', 'Heavy talon bolts. Focus fuses them into a piercing spear.'],
   ['HALO', 'Its wings ride forward and the blades close into a ring.', 'Lock-on darts seek weak points. Focus locks one target.'],
   ['MANTIS', 'Its blades slide forward and lock in beside the nose.', 'Short-range shears. Focus: crossing arcs. Close kills pay more.'],

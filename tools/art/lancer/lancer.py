@@ -2,7 +2,7 @@
 # The shell is a hand graft of his two Gemini Lancers (tools/art/fx/lancer/lancer2_swap.py, art/gen/
 # ship_lancer2_swap.png): picture 2's body with picture 1's tail blades flipped up as the wings (Pat Dec 6: "Yes!").
 # The jet is his Gemini jet (art/gen/ship_lancer2_jet_gemini.png): rails beside the nose and pylons on the wings.
-# The fold keeps the Lancer's: the blades fold in about their roots and the prongs slide back into their housings.
+# The fold is the old Lancer's: the blades slide back into their holsters and the prongs close over the nose.
 # The shell is drawn so its core matches the other ships' (cores in scale, Pat Dec 4): NAT picture px a unit, shrunk
 # keeping its ink lines to S sprite px a unit. The jet sits core on core, its core the size of the other jets'.
 # Each fold level is drawn whole and cut into the 36 plates: every pixel goes to the plate whose part is on top there.
@@ -34,7 +34,8 @@ BL_BACK = 130             # how far the blades slide in (picture px along the bl
 BL_MOUTH = 70             # past this along the blade (from its middle) it is inside the holster
 PR_ROT, PR_BACK = 7.0, 70    # the prongs lean in till their tips meet (degrees), and slide straight back (picture px)
 PR_PIV = (150, 247)       # the left prong leans about its foot
-KEEL = (6, 425, 505)      # a dark keel fills the slot between the thrusters, so the jet's tail never shows
+KEEL = (6, 425, 500)
+MOUTH = 502               # the thruster mouths' row (picture px): the game draws their flames below it      # a dark keel fills the slot between the thrusters, so the jet's tail never shows
 PRONG = (125, 162, 248)   # the left prong: columns x0..x1, above row y
 NOSE = (19.5, 330)        # the nose: within this of the centre line, above this row
 CUT = {'body': 3, 'nose': 2, 'prong': 4, 'blade': 9}
@@ -54,6 +55,7 @@ def load():
     out[(r - g > 60) & (b - g > 60)] = 0                                         # the magenta ground
     out[(yy > 480) & (((b - r > 40) & (g > 120)) | ((r > 190) & (g > 190) & (b > 190)))] = 0   # the drawn thruster glow
     xx = np.mgrid[0:H, 0:W][1]
+    out[(yy > MOUTH) & (np.abs(xx + 0.5 - C) > KEEL[0])] = 0   # the glow's dark rim under the thruster mouths
     keel = (np.abs(xx + 0.5 - C) <= KEEL[0]) & (yy > KEEL[1]) & (yy <= KEEL[2]) & (out[..., 3] == 0)
     out[keel] = (34, 38, 48, 255)
     # the blade layer, placed as lancer2_swap places it (rx 120, by 312, 60 rows above the picture)
@@ -189,5 +191,55 @@ def sheet(path, nat=NAT):
         out.alpha_composite(Image.fromarray(tint), (x0, sh[0]))
     out.save(path); return imgs, js
 
+def main():
+    from mutate_plates import mutate, kind_of
+    from rival import recolor
+    a, blade = load(); m = parts(a, blade); L, ids = label(m, a.shape[:2])
+    lv_img = [level(a, m, L, lv / (LV - 1)) for lv in range(LV)]
+    k = S / NAT; ox, oy = OX * k, OY * k
+    man = json.load(open(os.path.join(OUT, 'manifest.json')))
+    for key in [key for key in man if key.startswith('sv_')]: del man[key]
+    for f in os.listdir(OUT):
+        if f.startswith('sv_') and f.endswith('.png'): os.remove(os.path.join(OUT, f))
+    def save(nm, img, cx, cy):
+        Image.fromarray(img, 'RGBA').save(os.path.join(OUT, nm + '.png'))
+        man[nm] = {'w': img.shape[1] / S, 'h': img.shape[0] / S, 'px': round(-cx / S, 3), 'py': round(-cy / S, 3)}
+    js, kx, ky = jet(); h, w = js.shape[:2]   # the jet, its core on the ship's centre
+    save('sv_ship', js, w / 2 - JOX * kx, h / 2 - JOY * ky)
+    rows = [[None] * 36 for _ in range(LV)]; empty = []
+    base = [0, 6, 18]
+    for ri in range(3):
+        for jj, (nm, kk) in enumerate(RING[ri]):
+            for side, sd in ((0, 1), (1, -1)):
+                i = base[ri] + 2 * jj + side; pid = ids[nm, sd, kk]
+                for lv in range(LV):
+                    cl, lab = lv_img[lv]; mk = lab == pid
+                    if not mk.any():
+                        empty.append((lv, i)); save('sv_lp%d_%d' % (lv, i), np.zeros((1, 1, 4), np.uint8), 0, 0)
+                        continue
+                    ys, xs = np.nonzero(mk); y0, y1, x0, x1 = ys.min(), ys.max(), xs.min(), xs.max()
+                    sub = cl[y0:y1 + 1, x0:x1 + 1].copy(); sub[~mk[y0:y1 + 1, x0:x1 + 1]] = 0
+                    save('sv_lp%d_%d' % (lv, i), sub, (x0 + x1 + 1) / 2 - ox, (y0 + y1 + 1) / 2 - oy)
+                    X = xs + 0.5 - ox; Yv = ys + 0.5 - oy; j = np.argmin(np.hypot(X, Yv))
+                    rad = max(1.0, math.sqrt(min(len(xs) / S / S, 260) / math.pi))
+                    g = lambda x, y: [round(x / S, 2), round(y / S, 2)]
+                    rows[lv][i] = g(X.mean(), Yv.mean()) + [None, None] + g(X[j], Yv[j]) + [round(rad, 2)]
+                for lv in range(LV):
+                    im = Image.open(os.path.join(OUT, 'sv_lp%d_%d.png' % (lv, i))).convert('RGBA')
+                    mm = mutate(im, kind_of(i)) if im.size != (1, 1) else im
+                    mm.save(os.path.join(OUT, 'sv_lpm%d_%d.png' % (lv, i))); man['sv_lpm%d_%d' % (lv, i)] = dict(man['sv_lp%d_%d' % (lv, i)])
+                im = Image.open(os.path.join(OUT, 'sv_lp0_%d.png' % i)).convert('RGBA')
+                recolor(im).save(os.path.join(OUT, 'sv_lpr_%d.png' % i)); man['sv_lpr_%d' % i] = dict(man['sv_lp0_%d' % i])
+    for lv, i in empty:
+        near = min((abs(l2 - lv), l2) for l2 in range(LV) if rows[l2][i] is not None)[1]; rows[lv][i] = rows[near][i]
+    json.dump(man, open(os.path.join(OUT, 'manifest.json'), 'w'), indent=1, sort_keys=True)
+    src = ('// ---------- the Lancer armour: plate data (generated by tools/art/lancer/lancer.py; do not edit) ----------\n'
+           '// LP_V[level][plate] = [centre x, y, bead x, y, root x, y, radius], laid out like LP (06c-lancer-plates.js).\n'
+           'const LP_V = %s;\n' % json.dumps(rows, separators=(',', ':')))
+    open(os.path.join(ROOT, 'src', 'game', '06c3-vl-plates.js'), 'w').write(src)
+    print('lancer: jet', js.shape[1], 'x', js.shape[0], '; shell', lv_img[0][0].shape[1], 'x', lv_img[0][0].shape[0],
+          ';', 36 * LV, 'plates; hidden at some level:', sorted(empty))
+
 if __name__ == '__main__' and len(sys.argv) > 2 and sys.argv[1] == '--preview':
     sheet(os.path.join(sys.argv[2], 'lancer_sheet.png'))
+elif __name__ == '__main__': main()

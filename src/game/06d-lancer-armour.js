@@ -42,7 +42,8 @@ function lpBellOn() {
 }
 // the new Lancer's thruster pods (Pat's second Gemini picture): each fires once its lower half is grown on; the
 // jet's own two flames give way to them then
-const VL_POD = [5.09, 28.4, 2.3];   // mouth x (from the ship's centre line), y and half width, units
+// Dec 6: the rebuilt Lancer's two thrusters, under its body's lowest plates
+const VL_POD = [6.3, 34.6, 2.3];   // mouth x (from the ship's centre line), y and half width, units
 // Dec 5: the new Mantis's engine pods cover the jet's flames, so their two nozzles fire once the body's lowest plates
 // (which hold the pods, tools/art/mantis/mantis.py) are on
 const MANTIS_POD = [4.18, 27.0, 1.3];
@@ -51,9 +52,10 @@ const PIKE_POD = [6.9, 29.6, 1.5];
 // Dec 6: the new Halo's two engines (its shell's, under the body's lowest plates) fire once those plates are on
 const HALO_POD = [6.15, 31.8, 1.2];
 const haloNew = () => SHIP === 2 && artOk('sh_ship');
+const lancerNew = () => SHIP === 0 && artOk('sv_ship');
 function lpPodOn(side) {
   if ((SHIP !== 0 && SHIP !== MANTIS && SHIP !== PIKE && !haloNew()) || state === 'title' || state === 'attract' || !player.alive) return false;
-  const g = SHIP === MANTIS || SHIP === PIKE || SHIP === 2 ? rings[0][4 + side] : rings[1][6 + side]; return !!(g && g.fly <= 0);
+  const g = SHIP === MANTIS || SHIP === PIKE || SHIP === 2 || lancerNew() ? rings[0][4 + side] : rings[1][6 + side]; return !!(g && g.fly <= 0);
 }
 function drawPodFlames(cx, cy, k, sx) {
   const P = SHIP === MANTIS ? MANTIS_POD : SHIP === PIKE ? PIKE_POD : SHIP === 2 ? HALO_POD : VL_POD;

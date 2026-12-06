@@ -74,6 +74,9 @@ const SKIN_K = {};
 // LP_G, gull.py), OLD LANCER the fan-blade switchblade (st_, LP_L), kept for comparison.
 // Dec 3 (Pat): the old Lancer is out of Options; its art and code stay (OLD_LANCER) in case it comes back.
 // Dec 3 (Pat): the Halo (sh_, LP_H, halo.py), my own design: arcs round the jet that fold into a T, with the lock-on gun.
+// Dec 6 (Pat): the Lancer rebuilt the Spire way (sv_, LP_V, tools/art/lancer/lancer.py): Pat's two Gemini Lancers
+// grafted (picture 2's body, picture 1's blades as wings) over his Gemini jet (sv_ship), cores in scale with the
+// other ships. In Focus the blades slide into their holsters and the prongs close over the nose, as the old Lancer did.
 // Dec 6 (Pat): the Halo rebuilt the Spire way (sh_, LP_H, tools/art/halo/halo.py): Pat's Gemini shell and violet jet
 // (sh_ship). In Focus the pods slide in, the wings ride forward and the blade tips join in a ring with a violet sight.
 // Dec 5 (Pat): the Mantis (sm_, LP_M, tools/art/mantis/mantis.py) rebuilt the Spire way: Pat's Horns B shell and his
