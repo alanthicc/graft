@@ -17,12 +17,12 @@ function diver(x, o) {
   if (s4Land(-20, x)) return pucker({ x: x ?? rand(60, W - 60) });   // past the shore, a mouth opens in the ground instead
   if (x === undefined) { const side = player.x < 180 ? 1 : -1; x = clamp(180 + side * rand(40, 120), 40, W - 40); }
   return spawn({ type: 'diver', ground: true, under: true, x, y: -30, hp: o.hp || 12, score: 900, ph: 'swim', pt: 0, surf: 0, rise: 0,
-    sw: rand(34, 52), tx: x, ty: o.ty || rand(140, 260), a: Math.PI / 2, vol: 0, boxes: [],
+    sw: o.sw || rand(34, 52), tx: x, ty: o.ty || rand(140, 260), a: Math.PI / 2, vol: 0, boxes: [],
     update(e, dt) {
       e.t += dt; e.pt += dt; e.y += S4.v * dt;
       if (e.ph === 'swim') {
         // a shadow under the bile: it swims on down and drifts across toward you, then picks its moment
-        const dx = clamp(player.x - e.x, -1, 1) * 22, vy = e.sw;
+        const dx = o.still ? 0 : clamp(player.x - e.x, -1, 1) * 22, vy = e.sw;
         e.x = clamp(e.x + dx * dt, 26, W - 26); e.y += vy * dt; e.a = Math.atan2(vy + S4.v, dx);
         if (e.surf < 2 && e.y > e.ty && e.y < H * 0.6) { e.ph = 'rise'; e.pt = 0; sfx.bloom && sfx.bloom(); }
         if (e.y > H + 40) e.gone = true;
@@ -40,6 +40,24 @@ function diver(x, o) {
     },
     onDeath(e) { diverSplash(e, 12); for (let i = 0; i < 3; i++) later(i * 0.06, () => explode(e.x + rand(-8, 8), e.y + rand(-6, 6), 0.5)); spark(e.x, e.y, 10, '#d8e070', 120); },
     draw: drawDiver });
+}
+// Dec 5 (Pat: yes to a harder sea stretch; the bot found Stage 4's opening no harder than Stage 1's): the tide, a row
+// of divers that swim in straight and breach one after another across the sea, half a beat apart, so their fans
+// sweep across the screen like a wave and their rings follow it back. dir 1 runs left to right, -1 right to left.
+function diverTide(n, dir, o) {
+  o = o || {}; n += heatExtra(1);
+  for (let i = 0; i < n; i++) {
+    const k = dir > 0 ? i : n - 1 - i, x = 50 + k * (W - 100) / Math.max(1, n - 1);
+    later(i * BEAT * 0.5, () => diver(x, { still: true, sw: 60, ty: o.ty || 170 }));
+  }
+}
+// the pincer: divers in pairs from both edges, closing in toward the middle half a beat apart, so the fans cross
+function diverPincer(n, o) {
+  o = o || {}; n += heatExtra(1);
+  for (let i = 0; i < n; i++) {
+    const dx = 40 + i * (W / 2 - 70) / Math.max(1, n - 1);
+    later(i * BEAT * 0.5, () => { for (const x of [dx, W - dx]) diver(x, { still: true, sw: 60, ty: o.ty || 200 }); });
+  }
 }
 // the first volley: a fan of seeds at you; the second: a ring that turns each time, with a fluke at its heart
 function diverFire(e) {

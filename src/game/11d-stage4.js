@@ -103,7 +103,7 @@ const TL4 = [
   [10, () => { clot(100, { vy: 30 }); clot(260, { vy: 30 }); droneWave('left', 5); }],
   [13.5, () => { clot(180, { vy: 40 }); antibodySwarm(3, 'right'); }],
   // Dec 5 rethink (Pat: the sea plays like a water level): divers swim under the bile and surface to fire
-  [16.5, () => diver()],   // Dec 5 (Pat): no card for the divers, it's plain what they do
+  [16.5, () => diverTide(4, 1)],   // Dec 5 (Pat): no card for the divers, it's plain what they do; Dec 5 eve: a tide of four, not one
   [17, () => { needlerSquad(3); clot(70); }],
   // Dec 2 (Pat: the opening got too chaotic once the ground joined in): the spokes get the air to themselves, and the
   // waves around them are thinned so there is one thing to read at a time
@@ -117,8 +117,9 @@ const TL4 = [
   [31, () => { laserBars(8, { col: '#ff5a6e' }); clot(180); later(2.4, () => laserBars(8, { col: '#ff5a6e' })); }],
   // v64 (Pat picked five crafted heart patterns): each one gets the screen to itself for a few beats
   [35, () => lubDubClot(180)],
+  [40.5, () => diverPincer(3)],   // Dec 5 eve: divers close in from both edges under the clot's last arcs
   [46.5, () => { antibodySwarm(5); flukeDrift(5); }],   // Dec 4: flukes fill the dead beat before the Choir
-  [47.5, () => { diver(90); diver(270); }],
+  [46.8, () => diverTide(5, -1, { ty: 150 })],   // Dec 5 eve: the tide back the other way, the last push before the Choir
   [50, () => startChoir()],
   [52, () => { clot(90); clot(270); }],
   // v46 (Pat): Stage 4 runs a minute longer, a deeper push into the heart before the old run-up to the boss
