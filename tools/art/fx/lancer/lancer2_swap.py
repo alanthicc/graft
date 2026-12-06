@@ -4,7 +4,8 @@
 import numpy as np
 from PIL import Image, ImageDraw
 from scipy import ndimage as nd
-G='/home/claude/graft/art/gen/'
+import os
+G=os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','..','..','..','art','gen')+os.sep
 
 def load(f):
     a=np.array(Image.open(G+f).convert('RGB')).astype(int)
