@@ -235,8 +235,9 @@ function drawStolen(n) {
     ctx.fillStyle = c; stealLine(n.x, n.y, n.x + Math.cos(a) * (L - 1.5), n.y + Math.sin(a) * (L - 1.5), 1.2);
   }
   const rot = Math.PI + Math.sin(n.t * 1.5) * 0.15;
-  if (n.plate.rival && artOk('st_lpr_' + n.plate.p)) {   // the rival's black-mirror plate
-    const r = LP[0][n.plate.p]; ctx.save(); ctx.translate(n.x, n.y); ctx.rotate(rot); ctx.scale(SHIP_S * k, SHIP_S * k); spr('st_lpr_' + n.plate.p, -r[0], -r[1], 1); ctx.restore();
+  const rk = n.plate.rival ? (rivalPlateKey(n.plate.p) || (artOk('st_lpr_' + n.plate.p) ? 'st_lpr_' + n.plate.p : null)) : null;
+  if (rk) {   // the rival's black-mirror plate (Dec 6: your own ship's plate, recoloured)
+    const r = LP[rk.startsWith('rv_') ? lpLevel() : 0][n.plate.p]; ctx.save(); ctx.translate(n.x, n.y); ctx.rotate(rot); ctx.scale(SHIP_S * k, SHIP_S * k); spr(rk, -r[0], -r[1], 1); ctx.restore();
   } else lpDrawAt(n.plate.p, n.plate.lv, n.x, n.y, rot, k);
   // a pulsing ring says it is yours to take back
   const pu = 0.5 + 0.5 * Math.sin(n.t * 4);

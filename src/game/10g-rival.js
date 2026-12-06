@@ -30,7 +30,7 @@ function updateRival(dt) {
   rivalRematch();
   if (!rivalOn || state !== 'play' || bossRef || holdTimeline || victory || cine || lesson || !player.alive || player.enter > 0) return;
   if (practice && practice.kind !== 'stage') return;
-  if (rivalN >= RIVAL_MAX || rivalCd > 0 || heat < rivalAt() - 1e-6 || rivalHere() || !artOk('st_rival')) return;
+  if (rivalN >= RIVAL_MAX || rivalCd > 0 || heat < rivalAt() - 1e-6 || rivalHere() || !artOk(shipKey())) return;
   rivalN++; rivalCd = RIVAL_CD;
   later(1.4, spawnRival);
 }
@@ -111,7 +111,69 @@ function rivalDie(e) {
   while (e.plates.length) rivalShed(e);
   showToast('RIVAL DOWN', '#ff9ad0'); impact('big');
 }
+// Dec 6 (Pat: "Rival ship needs to match player ship type. Using old art"): the rival is a black mirror of whichever
+// ship you fly: your own jet and armour sprites, recoloured once at load into the old rival's dark teal steel with
+// magenta lights (bright saturated pixels, your trim and core, turn magenta; the rest maps onto a teal ramp by
+// brightness). The old Lancer rival art (st_rival, st_lpr_) stays as the fallback when a sprite can't be read.
+const RV_K = {};
+function rivalTint(k) {
+  if (RV_K[k] !== undefined) return RV_K[k];
+  const s = SPR[k]; if (!s || !s.ok || !s.im) return null;   // not loaded yet: try again next frame
+  RV_K[k] = null;
+  try {
+    const im = s.im, w = im.naturalWidth || im.width, h = im.naturalHeight || im.height;
+    const cv = document.createElement('canvas'); cv.width = w; cv.height = h; const g = cv.getContext('2d'); if (!g || !g.getImageData) return null;
+    g.drawImage(im, 0, 0); const d = g.getImageData(0, 0, w, h), px = d.data;
+    for (let i = 0; i < px.length; i += 4) {
+      if (!px[i + 3]) continue;
+      const r = px[i], gg = px[i + 1], b = px[i + 2], mx = Math.max(r, gg, b), mn = Math.min(r, gg, b), L = (0.3 * r + 0.59 * gg + 0.11 * b) / 255;
+      if (mx > 110 && (mx - mn) / mx > 0.45) { const k2 = Math.min(1, 0.45 + L * 0.9); px[i] = 255 * k2; px[i + 1] = 70 * k2; px[i + 2] = 180 * k2; continue; }
+      // teal ramp: near-black teal in the shadows, cold cyan steel in the light
+      const u = Math.min(1, L * 1.25);
+      px[i] = 8 + 120 * u * u; px[i + 1] = 30 + 200 * u; px[i + 2] = 40 + 205 * u;
+    }
+    g.putImageData(d, 0, 0);
+    const key = 'rv_' + k; SPR[key] = { im: cv, w: s.w, h: s.h, ok: true, white: whiteOf(cv) }; ART_DIM[key] = ART_DIM[k];
+    return (RV_K[k] = key);
+  } catch (err) { return null; }
+}
+// your ship's sprite key for plate p at the current graft level, recoloured, or null
+function rivalPlateKey(p) { const k = shipPlateKey('st_lp' + lpLevel() + '_' + p); return artOk(k) ? rivalTint(k) : null; }
+// where your jet's two flames leave its nozzles (ship units), as drawShip places them
+function rivalJetXY() {
+  if (SHIP === SPIRE && artOk('sp_ship')) return [3.6, 19.6];
+  if (SHIP === PIKE && artOk('pk_ship')) return [3.9, 18.6];
+  if (SHIP === MANTIS && artOk('sm_ship')) return [4.07, 18.3];
+  if (SHIP === 2 && artOk('sh_ship')) return [5.35, 21.7];
+  if (SHIP === 0 && artOk('sv_ship')) return [4.45, 24.0];
+  return [2.4, 18];
+}
 function drawRival(e) {
+  const jet = rivalTint(shipKey());
+  if (!jet) return drawRivalOld(e);
+  const ra = clamp(e.bank || 0, -1, 1) * BANK_MAX, bx = Math.max(0.6, Math.cos(ra * 0.8)), [EX, EY] = rivalJetXY();
+  ctx.save(); ctx.translate(e.x, e.y); ctx.scale(SHIP_S * bx, -SHIP_S);
+  // its engines face up, a cold cyan flame
+  ctx.globalCompositeOperation = 'lighter';
+  for (const ex of [-EX, EX]) {
+    const fl = 10 + Math.sin(t * 40 + ex) * 1.5 + Math.random() * 2;
+    ctx.fillStyle = 'rgba(200,250,255,0.9)'; ctx.fillRect(ex - 0.6, EY, 1.2, fl * 0.35);
+    ctx.fillStyle = 'rgba(40,170,200,0.7)'; ctx.fillRect(ex - 1, EY + fl * 0.3, 2, fl * 0.7);
+  }
+  ctx.globalCompositeOperation = 'source-over';
+  // armour the way your ship wears it: under the hull only where yours sits under it
+  const lay = (under) => {
+    for (const pl of e.plates) {
+      if (lpUnder(pl[0]) !== under) continue;
+      const k = rivalPlateKey(lpIndex(pl[0], pl[1])); if (!k) continue;
+      ctx.globalAlpha = pl[2]; spr(k, 0, 0, 1);
+    }
+    ctx.globalAlpha = 1;
+  };
+  lay(true); spr(jet, 0, 0, 1); lay(false);
+  ctx.restore();
+}
+function drawRivalOld(e) {
   // v45: roll frames st_rival_r1..4 (tools/art/steel/roll.py --rival), 15 degree steps to 60 at full slide, mirrored the other way
   const ra = clamp(e.bank || 0, -1, 1) * BANK_MAX, ri = Math.min(4, Math.round(Math.abs(ra) / ROLL_STEP));
   const rk = ri && artOk('st_rival_r' + ri) ? 'st_rival_r' + ri : 'st_rival', bx = Math.max(0.6, Math.cos(ra * 0.8));
