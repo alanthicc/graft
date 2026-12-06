@@ -86,6 +86,11 @@ JOBS = {
     # Stage 1 carrier: gunmetal and steel hull, its player-side cyan lights, amber running lights
     'st_carrier': {'ramps': ['gun', 'steel:5-9', 'cyan', 'amber'], 'smooth': 2},
     **{f'st_rotor_{i}': ['steel', 'gun'] for i in range(12)},
+    # Stage 4 backgrounds (Dec 6, Pat: "the backgrounds dont match" the redder walls): the same flesh, kept to its darker
+    # steps (rule 8), with the walls' olive-gold for the veins. s4flesh is three panels side by side (tissue | vein light |
+    # wet glints); only the tissue panel is mapped, the two light panels are drawn over it as glow.
+    's4flesh': {'ramps': ['flesh:0-4', 'olive:0-3'], 'lit': (), 'part': 3},
+    **{k: {'ramps': ['flesh:0-4', 'olive:0-3'], 'lit': ()} for k in ['s4vfloor', 's4vfloor2']},
     # Stage 4 Pustule: its own colours, cut down
     **{f's4_pus{i}': 'own:20' for i in range(4)},
 }
@@ -101,7 +106,11 @@ def own(a, n):
 
 def run(a, job):
     if isinstance(job, str): return own(a, int(job.split(':')[1]))
-    if isinstance(job, dict): return to_ramps(a, job['ramps'], **{k: v for k, v in job.items() if k != 'ramps'})[0]
+    if isinstance(job, dict):
+        kw = {k: v for k, v in job.items() if k not in ('ramps', 'part')}
+        if job.get('part'):   # only the first of `part` side-by-side panels
+            w = a.shape[1] // job['part']; out = a.copy(); out[:, :w] = to_ramps(a[:, :w], job['ramps'], **kw)[0]; return out
+        return to_ramps(a, job['ramps'], **kw)[0]
     return to_ramps(a, job)[0]
 
 if __name__ == '__main__':

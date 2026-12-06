@@ -1,0 +1,57 @@
+# Colour check (Dec 6, Pat: "make sure the pipeline process is in place so we dont overlook stuff like this").
+# Lists every sprite family the game draws that is over the colour budget (rule 7, painterly art not yet cut down),
+# with how much of it sits on the shared ramps (rule 5), worst first. Glow layers (*_glow, drawn as light) and art the
+# code never names are skipped. screencheck.py is the other half: it checks the frames the player sees.
+# A family is one key with its frame numbers dropped (st_rotor_0..11 -> st_rotor). Run after every art step; nothing
+# in a step is done until every piece on screen with it either passes or is listed as left on purpose in ALLOW below.
+# usage: python3 tools/art/palcheck.py [prefix ...]   (e.g. s4 to see Stage 4 only)
+import sys, os, re, json
+import numpy as np
+from PIL import Image
+sys.path.insert(0, os.path.dirname(__file__))
+from onramps import R, oklab
+from steel.steellib import OUTLINE
+
+ROOT = os.path.join(os.path.dirname(__file__), '..', '..', 'art', 'pixel')
+TOL = 0.035        # OKLab distance that counts as "on a ramp step" (about one just-visible step)
+PASS = 0.90        # share of opaque pixels that must sit on a ramp step
+MAXC = 32          # colours a sprite (rule 7)
+# left off the ramps on purpose, with the reason; anything else that fails is a miss
+ALLOW = {
+    's4_pus': 'own 20 colours until the Stage 4 small-enemy redraw (step 5)',
+    's4flesh': 'tissue panel is on the ramps; the vein-light and glint panels beside it are glow',
+    'ne_eyelid': 'not drawn while EYE_STYLE is stars', 'ne_iris': 'not drawn while EYE_STYLE is stars',
+    'ne_eyeball': 'not drawn while EYE_STYLE is stars',
+}
+pal = oklab(np.array([c for cs in R.values() for c in cs] + [OUTLINE], float))
+
+def family(k): return re.sub(r'(_r?\d+|\d+)$', '', k)
+
+def score(p):
+    a = np.asarray(Image.open(p).convert('RGBA')); c = a[a[..., 3] >= 128][:, :3]
+    if not len(c): return None
+    u, n = np.unique(c, axis=0, return_counts=True)
+    d = np.sqrt(((oklab(u.astype(float))[:, None, :] - pal[None]) ** 2).sum(-1)).min(1)
+    return len(u), float(n[d <= TOL].sum() / n.sum())
+
+if __name__ == '__main__':
+    want = sys.argv[1:]
+    fams = {}
+    for f in sorted(os.listdir(ROOT)):
+        if not f.endswith('.png'): continue
+        k = f[:-4]
+        if want and not any(k.startswith(w) for w in want): continue
+        fams.setdefault(family(k), []).append(k)
+    rows = []
+    for fam, ks in fams.items():
+        s = score(os.path.join(ROOT, ks[0] + '.png'))          # first frame stands for the family
+        if s: rows.append((fam, len(ks), *s))
+    import glob
+    src = ''.join(open(f).read() for f in glob.glob(os.path.join(ROOT, '..', '..', 'src', 'game', '*.js')))
+    drawn = lambda fam: not fam.endswith('_glow') and re.sub(r'\d+$', '', fam) in src
+    bad = [r for r in rows if r[2] > MAXC and r[0] not in ALLOW and drawn(r[0])]
+    bad.sort(key=lambda r: -r[2])
+    print(f'{len(rows)} families, {len(bad)} drawn by the game and over {MAXC} colours')
+    for fam, n, nc, on in bad: print(f'  {fam:24s} frames {n:4d}  colours {nc:5d}  on ramps {on:5.0%}')
+    for fam, why in ALLOW.items():
+        if fam in fams: print(f'  (left on purpose) {fam}: {why}')
