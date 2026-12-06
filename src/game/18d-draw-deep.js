@@ -25,8 +25,11 @@ function drawWeaver(e) {
 function drawLancer(e) {
   // a small spinneret core, its lens flaring as it fires
   const c = e.charge || 0;
-  if (!artOk('st_loom_core')) { fallbackBlob(e.x, e.y, 9, '#c04aa0'); return; }
-  scaledAt(e.x, e.y, ENEMY_S * 0.85, () => sg('st_loom_core', e.x, e.y, 1, e.t * 0.8 + 0.0001, 0.5 + c));
+  // Dec 6 (art rule 1): its own core, drawn at its size (st_lens), not the Loom's core shrunk to half-size pixels
+  if (!artOk('st_lens')) { fallbackBlob(e.x, e.y, 9, '#c04aa0'); return; }
+  // it turns through its eight turn frames (the ring repeats every eighth of a turn), each drawn upright
+  const f = Math.floor(((e.t * 0.8) % (TAU / 8)) / (TAU / 64)) & 7, k = artOk('st_lens_r' + f) ? 'st_lens_r' + f : 'st_lens';
+  scaledAt(e.x, e.y, ENEMY_S * 0.85, () => sg(k, e.x, e.y, 1, k === 'st_lens' ? e.t * 0.8 + 0.0001 : 0, 0.5 + c));
   if (e.sealed) glowDot(e.x, e.y, 15 + Math.sin(e.t * 6) * 2, 'rgba(255,170,60,0.32)');
   glowDot(e.x, e.y + 8, 6 + 6 * c, (e.sap ? 'rgba(255,180,70,' : 'rgba(255,90,210,') + (0.35 + 0.5 * c).toFixed(2) + ')');
 }

@@ -293,18 +293,22 @@ def loom_ring(seed=51):
         x, y = V[i]; mass(cv, [(x * 0.8, y * 0.8, 6), (x * 0.74, y * 0.74, 4.5)], disc(cv, x * 0.78, y * 0.78, 9) & ~cv.solid | disc(cv, x * 0.8, y * 0.8, 7))
     outline(cv); return cv
 
-def loom_core(seed=52):
-    rng = np.random.default_rng(seed); cv = mk(92, 92); a0 = math.pi / 8
+def loom_core(seed=52, z=None, turn=0.0):
+    # Dec 6 (art rule 1, one pixel size): z draws it at another texel size. The Lens shows this core at half the
+    # Loom's size, so it gets its own copy drawn at half (st_lens) instead of the Loom's shrunk to half-size pixels.
+    # turn draws the ring turned by that angle (the eye stays upright), for the Lens's turn frames: drawn on the grid
+    # from the shapes, still lit from the top left, rather than the finished pixels turned by the canvas.
+    rng = np.random.default_rng(seed); cv = mk(92, 92) if z is None else Canvas(int(92 * z) + 2, int(92 * z) + 2, z); a0 = math.pi / 8 + turn
     # eight pointed vanes behind, turned half a step from the body
     for i in range(8):
-        a = i * TAU / 8; v = P(cv, rot([(26, -6), (43, 0), (26, 6)], a)); rplate(cv, v, base=2); dot(cv, math.cos(a) * 39, math.sin(a) * 39, GOLD[4])
+        a = i * TAU / 8 + turn; v = P(cv, rot([(26, -6), (43, 0), (26, 6)], a)); rplate(cv, v, base=2); dot(cv, math.cos(a) * 39, math.sin(a) * 39, GOLD[4])
     body = P(cv, reg(8, 30, a0)); rplate(cv, body, base=3)
     trim_poly(cv, reg(8, 26, a0), body, 1)
     for i in range(8):
         m = seg_poly(cv, 8, i, 19, 25, a0, gap=1); rplate(cv, m, base=2 if i % 2 else 4)
     sock = P(cv, reg(8, 18, a0)); cv.put(sock, DARK)
     iris_eye(cv, 0, 0, 14, ICE)
-    for (x, y) in reg(8, 28, 0): rivet(cv, x, y)
+    for (x, y) in reg(8, 28, turn): rivet(cv, x, y)
     outline(cv); return cv
 
 # ======================= the Corona: a caged star =======================
@@ -735,6 +739,10 @@ def jobs(E, B):
         px, py = PIV.get(k, (0.0, 0.0))
         yield 'st_' + k, fn, B, {'px': px, 'py': py}
     yield 'st_fg_ship', fg_ship, 229 / 33.188, {'px': -0.014, 'py': 2.656}
+    # the Lens (drawLancer) draws its core at ENEMY_S * 0.85, so one texel there is 2 screen pixels at E * 0.85
+    # and eight turn frames (the ring repeats every eighth of a turn): st_lens_r0 .. r7, a 64th of a turn apart
+    yield 'st_lens', lambda: loom_core(z=Z * 0.5), E * 0.85, {}
+    for f in range(8): yield f'st_lens_r{f}', (lambda f=f: loom_core(z=Z * 0.5, turn=f * TAU / 64)), E * 0.85, {}
     for k, (fn, (px, py)) in REG.items(): yield 'st_' + k, fn, E, {'px': px, 'py': py}
 
 if __name__ == '__main__':

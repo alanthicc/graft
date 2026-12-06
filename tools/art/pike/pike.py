@@ -5,9 +5,11 @@
 # under the core, the two prongs (which sit lower than the nose in the base form) ride forward and close into one
 # point, the side wings bend back at the panels beside the core with copies of their root fanning out to fill the
 # gap, and the tail fins turn inward.
-# natlib.py reads Gemini's pixel grid back to one cell a pixel. The shell keeps that size (S = 2 sprite px a unit, one
-# native pixel a sprite pixel), which stands it as tall as the Spire's shell; its core is cut open so the jet's
-# beating heart shows, the same core every ship shows. The jet is drawn at 0.6, about the Lancer's jet height.
+# natlib.py reads Gemini's pixel grid back to one cell a pixel. The shell is laid out at that size (NS = 2 native px a
+# unit), which stands it as tall as the Spire's shell; its core is cut open so the jet's beating heart shows, the same
+# core every ship shows. The jet is drawn at 0.6, about the Lancer's jet height.
+# Dec 6 (art rule 1, one pixel size): each fold level is then shrunk, keeping its ink and lit trim, to S = 1.15 sprite
+# px a unit, one sprite px to 2 screen px at SHIP_S 1.15, like every ship and enemy (it was drawn at 2, a little finer).
 # Each fold level is drawn whole (as in the preview) and cut into the 36 plates: every pixel goes to the plate whose
 # part is on top there, so the plates never overlap. A side's plates: ring 0 the body (3), ring 1 the nose (2) and
 # prong pod (4), ring 2 the wing (6, the fanned root copies go with its root piece) and tail fin (3), each part cut
@@ -22,10 +24,12 @@ import numpy as np
 from PIL import Image
 from scipy import ndimage as nd
 ROOT = os.path.abspath(os.path.join(HERE, '..', '..', '..')); OUT = os.path.join(ROOT, 'art', 'pixel'); GEN = os.path.join(ROOT, 'art', 'gen')
-S = 2.0          # sprite px per game unit
+NS = 2.0         # native shell px per game unit (the layout below is in these)
+S = 1.15         # sprite px per game unit, shell and jet: at SHIP_S 1.15 one sprite px is 2 screen px
+K = S / NS       # native px to sprite px
 JK = 0.6         # the jet's size against its picture
-SJ = 2.3         # the jet's sprite px per unit: the shared jet's, so at SHIP_S 1.15 one sprite px is one screen px
-                 # (Dec 4, Pat: the jet looked blurry drawn at S = 2 and stretched 1.15 by the game)
+INK_T = 0.4      # a sprite px turns ink when 0.4 of its area is ink: the shrink is only 0.575, so a 0.3 share darkened every
+                 # one-px panel line into a thick one
 LV = 6           # fold levels
 PAD = 4          # rows added above the picture so the closed prongs have room
 CX = 93          # the picture's centre column
@@ -123,6 +127,19 @@ def frame(a, m, L, ids, xx, u):
     return out, lab
 
 def level(a, m, L, ids, xx, u):
+    """level_nat shrunk to S: each sprite pixel takes the piece under its centre, or the nearest piece's"""
+    from crisp import crisp
+    cl, lab = level_nat(a, m, L, ids, xx, u)
+    sm = crisp(cl, K, INK_T, 26, glow=True); h, w = sm.shape[:2]; yy, xs = np.mgrid[0:h, 0:w]
+    from crisp import thin_ink
+    sm = thin_ink(sm)
+    sm[np.hypot((xs + 0.5) / K - OX, (yy + 0.5) / K - OY) < HOLE] = 0   # the core opening
+    sy = np.clip(((yy + 0.5) / K).astype(int), 0, lab.shape[0] - 1); sx = np.clip(((xs + 0.5) / K).astype(int), 0, lab.shape[1] - 1)
+    have = lab >= 0; _, (iy, ix) = nd.distance_transform_edt(~have, return_indices=True)
+    l2 = lab[iy, ix][sy, sx]; l2[sm[..., 3] == 0] = -1
+    return sm, l2
+
+def level_nat(a, m, L, ids, xx, u):
     from clean import clean
     out, lab = frame(a, m, L, ids, xx, u)
     cl = clean(out)                                    # drops the drawn flames, closes the outline in ink
@@ -141,7 +158,7 @@ def main():
     from mutate_plates import mutate, kind_of
     from rival import recolor
     a = load(); m, xx, yy = parts(a); L, ids = label(m, a.shape[:2])
-    _, lab0 = level(a, m, L, ids, xx, 0)               # what shows in the open form, back in the picture's place
+    _, lab0 = level_nat(a, m, L, ids, xx, 0)               # what shows in the open form, back in the picture's place
     vis = np.zeros(lab0.shape, bool); H = lab0.shape[0]
     for (nm, sd), mm in m.items():
         ys, xs = np.nonzero(mm); dy = PRONG_DROP if nm == 'pod' else 0; ok = ys + dy < H
@@ -155,11 +172,10 @@ def main():
         man[nm] = {'w': img.shape[1] / S, 'h': img.shape[0] / S, 'px': round(-cx / S, 3), 'py': round(-cy / S, 3)}
     # the jet, its core on the ship's centre
     jt = np.array(Image.open(os.path.join(GEN, 'ship_pike_jet_painted.png')).convert('RGBA'))
-    # shrunk keeping its ink lines (a box shrink smeared them), at SJ so the game draws it pixel for pixel
+    # shrunk keeping its ink lines (a box shrink smeared them), to S like the shell
     from crisp import crisp
-    js = crisp(jt, JK * SJ / S, 0.3, 26); h, w = js.shape[:2]; kx, ky = w / jt.shape[1], h / jt.shape[0]
-    save('pk_ship', js, (w / 2 - OX * kx) * S / SJ, (h / 2 - (OY - PAD) * ky) * S / SJ)
-    man['pk_ship'] = {'w': w / SJ, 'h': h / SJ, 'px': man['pk_ship']['px'], 'py': man['pk_ship']['py']}
+    js = crisp(jt, JK * K, 0.3, 26, glow=True); h, w = js.shape[:2]; kx, ky = w / jt.shape[1], h / jt.shape[0]
+    save('pk_ship', js, w / 2 - OX * kx, h / 2 - (OY - PAD) * ky)
     rows = [[None] * 36 for _ in range(LV)]; empty = []
     base = [0, 6, 18]
     for ri in range(3):
@@ -173,8 +189,8 @@ def main():
                         continue
                     ys, xs = np.nonzero(mk); y0, y1, x0, x1 = ys.min(), ys.max(), xs.min(), xs.max()
                     sub = cl[y0:y1 + 1, x0:x1 + 1].copy(); sub[~mk[y0:y1 + 1, x0:x1 + 1]] = 0
-                    save('pk_lp%d_%d' % (lv, i), sub, (x0 + x1 + 1) / 2 - OX, (y0 + y1 + 1) / 2 - OY)
-                    X = xs + 0.5 - OX; Yv = ys + 0.5 - OY; j = np.argmin(np.hypot(X, Yv))
+                    save('pk_lp%d_%d' % (lv, i), sub, (x0 + x1 + 1) / 2 - OX * K, (y0 + y1 + 1) / 2 - OY * K)
+                    X = xs + 0.5 - OX * K; Yv = ys + 0.5 - OY * K; j = np.argmin(np.hypot(X, Yv))
                     rad = max(1.0, math.sqrt(min(len(xs) / S / S, 260) / math.pi))
                     g = lambda x, y: [round(x / S, 2), round(y / S, 2)]
                     rows[lv][i] = g(X.mean(), Yv.mean()) + [None, None] + g(X[j], Yv[j]) + [round(rad, 2)]
@@ -194,13 +210,13 @@ def main():
     open(os.path.join(ROOT, 'src', 'game', '06c8-pike-plates.js'), 'w').write(js)
     print('pike: jet,', 36 * LV, 'plates; hidden at some level:', sorted(empty))
     # a check picture: every level whole, and the plates in alternating tints
-    sheet = Image.new('RGBA', (a.shape[1] * LV, a.shape[0] * 2), (11, 14, 26, 255))
+    sh = lv_img[0][0].shape; sheet = Image.new('RGBA', (sh[1] * LV, sh[0] * 2), (11, 14, 26, 255))
     for lv, (cl, lab) in enumerate(lv_img):
-        sheet.alpha_composite(Image.fromarray(cl), (lv * a.shape[1], 0))
+        sheet.alpha_composite(Image.fromarray(cl), (lv * sh[1], 0))
         tint = np.zeros_like(cl); hue = (lab * 47 % 360); op = lab >= 0
         rgb = np.stack([128 + 100 * np.cos(np.radians(hue + o)) for o in (0, 120, 240)], -1)
         tint[op, :3] = rgb[op].astype(np.uint8); tint[op, 3] = 255
-        sheet.alpha_composite(Image.fromarray(tint), (lv * a.shape[1], a.shape[0]))
+        sheet.alpha_composite(Image.fromarray(tint), (lv * sh[1], sh[0]))
     sheet.save(os.path.join(sys.argv[1] if len(sys.argv) > 1 else '/tmp', 'pike_sheet.png'))
 
 if __name__ == '__main__': main()

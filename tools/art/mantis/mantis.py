@@ -8,7 +8,7 @@
 # up with the jet's wings, "a smidge wider". The nose, body and tail stay put; the jet's dark wings show under the
 # blades in Focus.
 # The shell is drawn so its core matches the Pike's (cores in scale, Pat Dec 4): NAT picture px a unit, then shrunk
-# keeping its ink lines to S sprite px a unit (one sprite px one screen px at SHIP_S 1.15). The jet sits core on core
+# keeping its ink lines to S sprite px a unit (one sprite px 2 screen px at SHIP_S 1.15). The jet sits core on core
 # at JK of the shell picture's size, as in the preview.
 # Each fold level is drawn whole at the picture's size and cut into the 36 plates: every pixel goes to the plate whose
 # part is on top there, so the plates never overlap. A side's plates: ring 0 the body (3, its lowest holds the engine
@@ -25,7 +25,7 @@ from PIL import Image
 from scipy import ndimage as nd
 ROOT = os.path.abspath(os.path.join(HERE, '..', '..', '..')); OUT = os.path.join(ROOT, 'art', 'pixel'); GEN = os.path.join(ROOT, 'art', 'gen')
 NAT = 2.8        # shell picture px a unit: its core (pink r 9 px, ring to 14.5) then matches the Pike's (r 6, ring 10.5 at 2)
-S = 2.3          # sprite px a unit, the shared jet's: at SHIP_S 1.15 one sprite px is one screen px
+S = 1.15          # sprite px a unit, the shared jet's: at SHIP_S 1.15 one sprite px is 2 screen px (Dec 6, art rule 1; was 2.3)
 JK = 0.85        # the jet against the shell picture (as in the preview)
 LV = 6           # fold levels
 C = 73           # the shell picture's centre column
@@ -90,10 +90,10 @@ def frame(a, m, L, u):
 
 def level(a, m, L, u):
     from clean import clean
-    from crisp import crisp
+    from crisp import crisp, thin_ink
     out, lab = frame(a, m, L, u)
     cl = clean(out, flames=False)                         # the magenta fringe off, the outline closed in ink
-    k = S / NAT; sm = crisp(cl, k, 0.3, 26); h, w = sm.shape[:2]
+    k = S / NAT; sm = thin_ink(crisp(cl, k, 0.3, 26, glow=True)); h, w = sm.shape[:2]
     yy, xx = np.mgrid[0:h, 0:w]
     sm[np.hypot((xx + 0.5) / k - OX, (yy + 0.5) / k - OY) < HOLE] = 0   # the core opening
     # each sprite pixel takes the piece under its centre, or the nearest piece's
@@ -128,7 +128,7 @@ def main():
         man[nm] = {'w': img.shape[1] / S, 'h': img.shape[0] / S, 'px': round(-cx / S, 3), 'py': round(-cy / S, 3)}
     # the jet, its core on the ship's centre
     jt = clean(jet_flames(np.array(Image.open(os.path.join(GEN, 'ship_mantis_jet_native.png')).convert('RGBA'))), flames=False)
-    kj = JK * S / NAT; js = crisp(jt, kj, 0.3, 26); h, w = js.shape[:2]; kx, ky = w / jt.shape[1], h / jt.shape[0]
+    kj = JK * S / NAT; js = crisp(jt, kj, 0.3, 26, glow=True); h, w = js.shape[:2]; kx, ky = w / jt.shape[1], h / jt.shape[0]
     save('sm_ship', js, w / 2 - JOX * kx, h / 2 - JOY * ky)
     rows = [[None] * 36 for _ in range(LV)]; empty = []
     base = [0, 6, 18]

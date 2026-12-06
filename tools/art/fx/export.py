@@ -54,6 +54,33 @@ def write(key, cv, scale, px=0.0, py=0.0, glow=True, man=None, glowfn=None):
             man[key + '_glow'] = dict(d)
         else: man.pop(key + '_glow', None)
 
+INK = np.array([12, 14, 18, 255], np.uint8)
+
+def on_grid(px, was, now, hot):
+    """art made for scale `was` brought to its on-screen texel size at scale `now` (art rule 1), then given one
+    clean ink outline (rule 3). Each new texel is covered by a small block of old texels: it is opaque when at least
+    half the block is, lit when at least half is lit (so lights keep their size), and otherwise takes the block's
+    commonest colour leaving out ink, since a shrunken ink line breaks up; the ink comes back as an outline
+    around the shape. `hot` marks the lit texels."""
+    h, w = px.shape[:2]; ow, oh = max(1, round(w * now / was)), max(1, round(h * now / was))
+    lum = lambda c: 0.3 * c[:, 0] + 0.59 * c[:, 1] + 0.11 * c[:, 2]
+    out = np.zeros((oh, ow, 4), np.uint8)
+    for y in range(oh):
+        y0 = int(y * h / oh); y1 = max(y0 + 1, int((y + 1) * h / oh))
+        for x in range(ow):
+            x0 = int(x * w / ow); x1 = max(x0 + 1, int((x + 1) * w / ow))
+            b = px[y0:y1, x0:x1].reshape(-1, 4); hb = hot[y0:y1, x0:x1].reshape(-1); op = b[:, 3] > 0
+            if op.mean() < 0.5: continue
+            b, hb = b[op], hb[op]
+            if hb.mean() >= 0.5: c = b[hb]; out[y, x] = c[np.argmax(lum(c.astype(float)))]; continue
+            lit = lum(b.astype(float)) >= 34
+            if lit.any(): b = b[lit]
+            cols, cnt = np.unique(b, axis=0, return_counts=True); out[y, x] = cols[np.argmax(cnt)]
+    a = np.pad(out[..., 3] > 0, 1)
+    ring = ~a[1:-1, 1:-1] & (a[:-2, 1:-1] | a[2:, 1:-1] | a[1:-1, :-2] | a[1:-1, 2:])
+    big = np.zeros((oh + 2, ow + 2, 4), np.uint8); big[1:-1, 1:-1] = out; big[np.pad(ring, 1)] = INK
+    return big
+
 def jobs():
     E, B = ENEMY, BOSS
     # ---- Stage 1 regulars ----
@@ -104,7 +131,10 @@ def jobs():
     # ---- Stage 3 ----
     # Dec 2 (Pat): the weaver redrawn by Gemini with no reference, bulked up (thicker legs, wider body) at Pat's ask;
     # drawn at about the old weaver's height on screen
-    yield 'st_weaver', lambda: GWV.weaver(104), 5.0, {'glowfn': GWV.glow}
+    # Dec 6 (art rule 1, one pixel size): the weaver was drawn at about half its texel size (5.0 at ENEMY_S), so its
+    # pixels showed half size. It is now brought down to its on-screen size here (45 x 58 texels with its new ink
+    # outline, see on_grid) and drawn at ENEMY scale, one texel to 2 screen pixels.
+    yield 'st_weaver', lambda: on_grid(GWV.weaver(104), 5.0, E, GHS.hot(GWV.weaver(104))), E, {'glowfn': GWV.glow}
     # Dec 2 (Pat): the Heliostat redrawn by Gemini with no reference (ship, bare reactor, mirror satellite);
     # heliostat.py's own drawing stays for reference. One texel = one game unit at BOSS scale.
     # shut, it's drawn whole (Pat: no seam); the halves take over once they part

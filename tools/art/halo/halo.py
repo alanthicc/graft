@@ -27,7 +27,7 @@ C = 190.8                 # the shell picture's centre column
 OX, OY = 190.8, 269.8 + PAD   # its core's centre (picture px)
 PINK = 19.4               # its core's pink radius
 NAT = PINK / (9 / 2.8)    # picture px a unit: the core then matches the Mantis's and the Pike's
-S = 2.3                   # sprite px a unit, the shared jet's: at SHIP_S 1.15 one sprite px is one screen px
+S = 1.15                   # sprite px a unit, the shared jet's: at SHIP_S 1.15 one sprite px is 2 screen px (Dec 6, art rule 1; was 2.3)
 JK = 0.35                 # the jet picture against the shell picture (as in the preview)
 JOX, JOY = 480.3, 592.9   # the jet picture's core
 LV = 6
@@ -108,10 +108,10 @@ def frame(a, m, L, u):
 
 def level(a, m, L, u):
     from clean import clean
-    from crisp import crisp
+    from crisp import crisp, thin_ink
     out, lab = frame(a, m, L, u)
     cl = clean(out, flames=False)
-    k = S / NAT; sm = crisp(cl, k, 0.3, 26); h, w = sm.shape[:2]
+    k = S / NAT; sm = thin_ink(crisp(cl, k, 0.3, 26, glow=True)); h, w = sm.shape[:2]
     yy, xx = np.mgrid[0:h, 0:w]
     sm[np.hypot((xx + 0.5) / k - OX, (yy + 0.5) / k - OY) < HOLE] = 0   # the core opening
     sy = np.clip(((yy + 0.5) / k).astype(int), 0, lab.shape[0] - 1); sx = np.clip(((xx + 0.5) / k).astype(int), 0, lab.shape[1] - 1)
@@ -141,7 +141,7 @@ def main():
         man[nm] = {'w': img.shape[1] / S, 'h': img.shape[0] / S, 'px': round(-cx / S, 3), 'py': round(-cy / S, 3)}
     # the jet, its core on the ship's centre
     jt = clean(np.array(Image.open(os.path.join(GEN, 'ship_halo_jet_violet.png')).convert('RGBA')), flames=True)
-    kj = JK * S / NAT; js = crisp(jt, kj, 0.3, 26); h, w = js.shape[:2]; kx, ky = w / jt.shape[1], h / jt.shape[0]
+    kj = JK * S / NAT; js = crisp(jt, kj, 0.3, 26, glow=True); h, w = js.shape[:2]; kx, ky = w / jt.shape[1], h / jt.shape[0]
     save('sh_ship', js, w / 2 - JOX * kx, h / 2 - JOY * ky)
     rows = [[None] * 36 for _ in range(LV)]; empty = []
     base = [0, 6, 18]

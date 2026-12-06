@@ -8,7 +8,7 @@ function whiteOf(im) {
   try {
     const c = document.createElement('canvas'); c.width = im.naturalWidth || im.width; c.height = im.naturalHeight || im.height;
     const x = c.getContext('2d'); x.drawImage(im, 0, 0); x.globalCompositeOperation = 'source-in'; x.fillStyle = '#ffffff'; x.fillRect(0, 0, c.width, c.height);
-    return c;
+    c._tintOf = im; c._tint = '#ffffff'; return c;
   } catch (e) { return null; }
 }
 // v40: a flat-colour copy of a sprite for the full-graft outline; the copy remembers its source and colour so the
@@ -119,10 +119,12 @@ function spr(k, x, y, sc, rot, oy) {
   const s = SPR[k], d = ART_DIM[k]; let w = s.w * sc, h = s.h * sc;
   ctx.save(); ctx.translate(x, y); if (rot) ctx.rotate(rot);
   // pixel mode, unrotated: size the sprite to whole screen pixels so a pulse grows it a pixel at a time
-  const m = PIX && !rot && ctx.getTransform ? ctx.getTransform() : null;
+  // (Dec 6: in pixel mode gridDraw sizes and places it on the art grid instead; backdrops keep the old way)
+  const grid = PIX && gridOk(k), m = PIX && !grid && !rot && ctx.getTransform ? ctx.getTransform() : null;
   if (m && m.a > 0 && m.d > 0 && !m.b && !m.c) { w = Math.max(1, Math.round(w * m.a)) / m.a; h = Math.max(1, Math.round(h * m.d)) / m.d; }
   const x0 = -w / 2 - (d.px || 0) * sc, y0 = (oy || 0) - h / 2 - (d.py || 0) * sc;
-  if (PIX && !rot) snapPx(x0, y0);
+  if (PIX && !grid && !rot) snapPx(x0, y0);
+  const draw = grid ? gridDraw : (im, a, b, c, e) => ctx.drawImage(im, a, b, c, e);
   if (SIL) {
     const T = s.tint || (s.tint = {}); if (!(SIL.col in T)) T[SIL.col] = tintOf(s.im, SIL.col);
     const tc = T[SIL.col];
@@ -130,18 +132,18 @@ function spr(k, x, y, sc, rot, oy) {
       const mm = ctx.getTransform(), kx = Math.hypot(mm.a, mm.b) / SIL.base || 1, ky = Math.hypot(mm.c, mm.d) / SIL.base || 1, ga = ctx.globalAlpha;
       for (const [rad, al, comp] of SIL.rings) {
         ctx.globalCompositeOperation = comp; ctx.globalAlpha = ga * al;
-        for (let i = 0; i < 8; i++) { const a = i * TAU / 8; ctx.drawImage(tc, x0 + Math.cos(a) * rad / kx, y0 + Math.sin(a) * rad / ky, w, h); }
+        for (let i = 0; i < 8; i++) { const a = i * TAU / 8; draw(tc, x0 + Math.cos(a) * rad / kx, y0 + Math.sin(a) * rad / ky, w, h); }
       }
     }
     ctx.restore(); return true;
   }
   let img = s.im; const L = s.pulse === false ? 0 : beatLvl();
   if (L) { if (s.pulse === undefined) s.pulse = pulseOf(s.im, k); if (s.pulse) img = s.pulse[L - 1]; }
-  ctx.drawImage(img, x0, y0, w, h);
+  draw(img, x0, y0, w, h);
   if (typeof FL === 'string') {   // Dec 2: a flash in a colour (a plate struck red)
     const T = s.tint || (s.tint = {}); if (!(FL in T)) T[FL] = tintOf(s.im, FL);
-    if (T[FL]) { ctx.globalAlpha *= 0.8; ctx.drawImage(T[FL], x0, y0, w, h); }
-  } else if (FL && s.white) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha *= 0.85; ctx.drawImage(s.white, x0, y0, w, h); }
+    if (T[FL]) { ctx.globalAlpha *= 0.8; draw(T[FL], x0, y0, w, h); }
+  } else if (FL && s.white) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha *= 0.85; draw(s.white, x0, y0, w, h); }
   ctx.restore();
   return true;
 }
@@ -159,11 +161,134 @@ function sprGlow(k, x, y, sc, rot, a, oy) {
   const s = SPR[k], d = ART_DIM[k], w = s.w * sc, h = s.h * sc;
   if (oy) { x -= Math.sin(rot || 0) * oy; y += Math.cos(rot || 0) * oy; }
   ctx.save(); ctx.translate(x, y); if (rot) ctx.rotate(rot);
-  if (PIX && !rot) snapPx(-w / 2 - (d.px || 0) * sc, -h / 2 - (d.py || 0) * sc);
+  const grid = PIX && gridOk(k), draw = grid ? gridDraw : (im, a, b, c, e) => ctx.drawImage(im, a, b, c, e);
+  if (PIX && !grid && !rot) snapPx(-w / 2 - (d.px || 0) * sc, -h / 2 - (d.py || 0) * sc);
   ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha *= Math.min(1, a);
-  ctx.drawImage(s.im, -w / 2 - (d.px || 0) * sc, -h / 2 - (d.py || 0) * sc, w, h);
-  if (a > 1) { ctx.globalAlpha = Math.min(1, a - 1); ctx.drawImage(s.im, -w / 2 - (d.px || 0) * sc, -h / 2 - (d.py || 0) * sc, w, h); }
+  draw(s.im, -w / 2 - (d.px || 0) * sc, -h / 2 - (d.py || 0) * sc, w, h);
+  if (a > 1) { ctx.globalAlpha = Math.min(1, a - 1); draw(s.im, -w / 2 - (d.px || 0) * sc, -h / 2 - (d.py || 0) * sc, w, h); }
   ctx.restore();
   return true;
 }
+// Dec 6 (Pat, art rule 1, one pixel size): in pixel mode every sprite lands on one pixel grid, one art pixel to
+// PXS (2) screen pixels, whatever it is scaled or turned by. gridDraw() replaces ctx.drawImage for sprites: it reads
+// the sprite's true art pixels (most sprites are stored with each art pixel as a 2x2 block), resamples them to the
+// size the transform asks for, rounded to whole art pixels, and turns them in 64 steps on the art grid (the art is
+// first doubled twice with Scale2x so thin lines stay whole when turned, the RotSprite way). Each size and turn is
+// made once and kept (up to GRID_MAX bytes, least recently used dropped first), then drawn unrotated at exactly
+// PXS screen pixels per art pixel on even screen pixels.
+const GRID_STEPS = 64, GRID_MAX = 64e6, GRID_SRC = new WeakMap(), GRID_LRU = new Map(); let gridBytes = 0;
+function gridArt(src) {
+  let a = GRID_SRC.get(src); if (a !== undefined) return a;
+  a = null;
+  try {
+    const base = src._tintOf || src, sw = base.naturalWidth || base.width, sh = base.naturalHeight || base.height;
+    const c = document.createElement('canvas'); c.width = sw; c.height = sh; const g = c.getContext('2d'); g.drawImage(base, 0, 0);
+    const d = new Uint32Array(g.getImageData(0, 0, sw, sh).data.buffer.slice(0));
+    // the art pixel size: 2 when nearly every opaque 2x2 block (at the best of the four offsets) is one colour
+    let k = 1, ox = 0, oy = 0;
+    if (sw >= 4 && sh >= 4) {
+      let best = 0;
+      for (let py = 0; py < 2; py++) for (let px = 0; px < 2; px++) {
+        let op = 0, same = 0;
+        for (let y = py; y + 1 < sh; y += 2) for (let x = px; x + 1 < sw; x += 2) {
+          const i = y * sw + x, p = d[i], q = d[i + 1], r = d[i + sw], s = d[i + sw + 1];
+          if (!(p >>> 24 || q >>> 24 || r >>> 24 || s >>> 24)) continue;
+          op++; if (p === q && p === r && p === s) same++;
+        }
+        const f = op ? same / op : 0; if (f > best) { best = f; ox = px; oy = py; }
+      }
+      if (best >= 0.97) k = 2; else { ox = 0; oy = 0; }
+    }
+    const w = Math.ceil((sw - ox) / k), h = Math.ceil((sh - oy) / k), px = new Uint32Array(w * h);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const sx = Math.min(sw - 1, ox + x * k), sy = Math.min(sh - 1, oy + y * k); px[y * w + x] = d[sy * sw + sx]; }
+    // a tint copy (flat colour flash, white flash, outline silhouette) keeps the alpha and takes the colour
+    if (src._tintOf && src._tint) {
+      const t = String(src._tint).replace('#', ''), hx = t.length === 3 ? t.split('').map(ch => ch + ch).join('') : t;
+      const r = parseInt(hx.slice(0, 2), 16), gg = parseInt(hx.slice(2, 4), 16), b = parseInt(hx.slice(4, 6), 16);
+      for (let i = 0; i < px.length; i++) { const al = px[i] >>> 24; px[i] = al ? ((al << 24) | (b << 16) | (gg << 8) | r) >>> 0 : 0; }
+    }
+    a = { w, h, k, ox, oy, sw, sh, px, x4: null };
+  } catch (e) { a = null; }
+  GRID_SRC.set(src, a); return a;
+}
+// an area average from w x h down to ow x oh (premultiplied, so clear pixels do not darken the edges)
+function boxDown(s, w, h, ow, oh) {
+  const o = new Uint32Array(ow * oh);
+  for (let y = 0; y < oh; y++) {
+    const y0 = Math.floor(y * h / oh), y1 = Math.max(y0 + 1, Math.floor((y + 1) * h / oh));
+    for (let x = 0; x < ow; x++) {
+      const x0 = Math.floor(x * w / ow), x1 = Math.max(x0 + 1, Math.floor((x + 1) * w / ow)); let r = 0, g = 0, b = 0, al = 0, n = 0;
+      for (let yy = y0; yy < y1; yy++) for (let xx = x0; xx < x1; xx++) { const p = s[yy * w + xx], q = p >>> 24; r += (p & 255) * q; g += ((p >>> 8) & 255) * q; b += ((p >>> 16) & 255) * q; al += q; n++; }
+      if (al) o[y * ow + x] = ((Math.round(al / n) << 24) | (Math.round(b / al) << 16) | (Math.round(g / al) << 8) | Math.round(r / al)) >>> 0;
+    }
+  }
+  return o;
+}
+// Scale2x (EPX): doubles a w x h buffer, rounding stair steps instead of blurring them
+function scale2x(s, w, h) {
+  const o = new Uint32Array(w * h * 4), W = w * 2;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const P = s[y * w + x], A = y ? s[(y - 1) * w + x] : 0, B = x < w - 1 ? s[y * w + x + 1] : 0, C = x ? s[y * w + x - 1] : 0, D = y < h - 1 ? s[(y + 1) * w + x] : 0;
+    const i = y * 2 * W + x * 2;
+    o[i] = C === A && C !== D && A !== B ? A : P; o[i + 1] = A === B && A !== C && B !== D ? B : P;
+    o[i + W] = D === C && D !== B && C !== A ? C : P; o[i + W + 1] = B === D && B !== A && D !== C ? D : P;
+  }
+  return o;
+}
+function gridFrame(src, a, ow, oh, ai, fx) {
+  let per = GRID_LRU.get(src); const key = ow + ',' + oh + ',' + ai + (fx ? 'f' : '');
+  if (per) { const c = per.get(key); if (c) { per.delete(key); per.set(key, c); GRID_LRU.delete(src); GRID_LRU.set(src, per); return c; } }
+  else { per = new Map(); GRID_LRU.set(src, per); }
+  const th = ai * Math.PI * 2 / GRID_STEPS, co = Math.cos(th), si = Math.sin(th);
+  let W = ow, H = oh;
+  if (ai) { W = Math.ceil(Math.abs(ow * co) + Math.abs(oh * si)) + 1; H = Math.ceil(Math.abs(ow * si) + Math.abs(oh * co)) + 1; }
+  const c = document.createElement('canvas'); c.width = W; c.height = H;
+  const g = c.getContext('2d'), im = g.createImageData(W, H), out = new Uint32Array(im.data.buffer);
+  // fine art (one source pixel per art pixel) shrunk to under three quarters: average it down first, so it does not
+  // lose whole rows and columns
+  if (a.k === 1 && (ow < a.w * 0.75 || oh < a.h * 0.75)) {
+    if (!a.bx || a.bx.w !== ow || a.bx.h !== oh) a.bx = { w: ow, h: oh, k: 1, px: boxDown(a.px, a.w, a.h, ow, oh), x4: null };
+    a = a.bx;
+  }
+  const sx = a.w / ow, sy = a.h / oh;
+  if (!ai) {
+    for (let y = 0; y < H; y++) { const v = Math.min(a.h - 1, ((y + 0.5) * sy) | 0); for (let x = 0; x < W; x++) { let u = Math.min(a.w - 1, ((x + 0.5) * sx) | 0); if (fx) u = a.w - 1 - u; out[y * W + x] = a.px[v * a.w + u]; } }
+  } else {
+    if (!a.x4) { const x2 = scale2x(a.px, a.w, a.h); a.x4 = scale2x(x2, a.w * 2, a.h * 2); gridBytes += a.x4.length * 4; }
+    const W4 = a.w * 4;
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const dx = x + 0.5 - W / 2, dy = y + 0.5 - H / 2, lx = dx * co + dy * si + ow / 2, ly = -dx * si + dy * co + oh / 2;
+      if (lx < 0 || ly < 0 || lx >= ow || ly >= oh) continue;
+      let u = (lx * sx * 4) | 0; const v = (ly * sy * 4) | 0; if (fx) u = W4 - 1 - u;
+      out[y * W + x] = a.x4[v * W4 + u];
+    }
+  }
+  g.putImageData(im, 0, 0);
+  per.set(key, c); gridBytes += W * H * 4;
+  // over budget: drop the least recently used sprite's frames
+  while (gridBytes > GRID_MAX && GRID_LRU.size > 1) {
+    const [s0, p0] = GRID_LRU.entries().next().value; GRID_LRU.delete(s0);
+    for (const cc of p0.values()) gridBytes -= cc.width * cc.height * 4;
+    const a0 = GRID_SRC.get(s0); if (a0 && a0.x4) { gridBytes -= a0.x4.length * 4; a0.x4 = null; }
+    if (a0 && a0.bx) { if (a0.bx.x4) gridBytes -= a0.bx.x4.length * 4; a0.bx = null; }
+  }
+  return c;
+}
+// draws src into the local rect (x, y, w, h) like ctx.drawImage, but on the art grid
+function gridDraw(src, x, y, w, h) {
+  const m = ctx.getTransform && ctx.getTransform(), a = m && m.a !== undefined ? gridArt(src) : null;
+  if (!a || !(w > 0) || !(h > 0)) { ctx.drawImage(src, x, y, w, h); return; }
+  let ax = m.a, bx = m.b; const det = m.a * m.d - m.b * m.c, fx = det < 0;
+  if (fx) { ax = -ax; bx = -bx; }
+  // art pixels across and down at this size: the screen size of the rect over PXS, scaled from source to art pixels
+  const G = PXS, ow = Math.max(1, Math.round(Math.hypot(m.a, m.b) * w * a.w * a.k / a.sw / G)),
+    oh = Math.max(1, Math.round(Math.hypot(m.c, m.d) * h * a.h * a.k / a.sh / G));
+  let ai = Math.round(Math.atan2(bx, ax) / (Math.PI * 2) * GRID_STEPS) % GRID_STEPS; if (ai < 0) ai += GRID_STEPS;
+  const c = gridFrame(src, a, ow, oh, ai, fx);
+  const lx = x + w / 2, ly = y + h / 2, cx = m.a * lx + m.c * ly + m.e, cy = m.b * lx + m.d * ly + m.f;
+  const L = Math.round(cx / G - c.width / 2) * G, T = Math.round(cy / G - c.height / 2) * G;
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(c, L, T, c.width * G, c.height * G); ctx.setTransform(m.a, m.b, m.c, m.d, m.e, m.f);
+}
+// backdrops (whole-screen layers and the vessel's walls) keep the old drawing; everything else goes on the grid
+const gridOk = (k) => !/^(st_bg_|bg_|st_fg_|space_|planet_)/.test(k);
 loadArt();

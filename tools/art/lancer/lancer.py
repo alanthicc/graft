@@ -22,7 +22,7 @@ C = 182.04                # the shell picture's centre column
 OX, OY = 181.9, 353.7     # its core's centre (picture px)
 PINK = 14.1               # its core's pink radius
 NAT = PINK / (9 / 2.8)    # picture px a unit: the core then matches the other ships'
-S = 2.3                   # sprite px a unit
+S = 1.15                  # sprite px a unit: one sprite px is 2 screen px at SHIP_S 1.15 (Dec 6, art rule 1; was 2.3)
 JPINK = 43.0              # the jet picture's core (the same measure as the Halo jet's 42.7 at JK 0.35 on NAT 6.03)
 JOX, JOY = 447.8, 625.5   # the jet picture's core
 LV = 6
@@ -154,7 +154,7 @@ def level(a, m, L, u, nat=NAT):
     from crisp import crisp
     out, lab = frame(a, m, L, u)
     cl = clean(out, flames=False)
-    k = S / nat; sm = crisp(cl, k, 0.3, 26); h, w = sm.shape[:2]
+    k = S / nat; sm = crisp(cl, k, 0.3, 26, glow=True); h, w = sm.shape[:2]
     yy, xx = np.mgrid[0:h, 0:w]
     rr = np.hypot((xx + 0.5) / k - OX, (yy + 0.5) / k - OY)
     op = sm[..., 3] > 0; pin = nd.binary_fill_holes(op) & ~op & (rr > 3.75 * nat + 2 / k)
@@ -171,7 +171,7 @@ def jet(nat=NAT):
     j = np.array(Image.open(os.path.join(GEN, 'ship_lancer2_jet_gemini.png')).convert('RGBA'))
     r, g, b = [j[..., k].astype(int) for k in range(3)]; j[(r - g > 60) & (b - g > 60) & (b > 170)] = 0
     jt = clean(j, flames=True)
-    kj = jk(nat) * S / nat; js = crisp(jt, kj, 0.3, 26); h, w = js.shape[:2]
+    kj = jk(nat) * S / nat; js = crisp(jt, kj, 0.3, 26, glow=True); h, w = js.shape[:2]
     return js, w / jt.shape[1], h / jt.shape[0]
 
 def sheet(path, nat=NAT):
