@@ -16,6 +16,7 @@ R['amber'] = [hx(c) for c in ['#2a1404', '#552808', '#8a420c', '#c46a14', '#f29a
 R['olive'] = [hx(c) for c in ['#161406', '#2e2a0c', '#524a16', '#7a6e22', '#a99a34', '#d6c458', '#f4ea9c']]   # Stage 4 bile olive-gold
 R['sky'] = [hx(c) for c in ['#0a1624', '#132a40', '#1f4566', '#2f6a94', '#4f96c2', '#8cc6e6']]                  # Stage 1 sky blue
 R['violet'] = [hx(c) for c in ['#0c0818', '#1a1132', '#2c1c54', '#44297e', '#6440ac', '#8f6ad6', '#c4b0f4']]   # Stage 5
+R['indigo'] = [hx(c) for c in ['#0c0e24', '#18204a', '#263a7a', '#3c5cae', '#6c8ad8']]                  # Stage 5 cool side (crystals), kept below Halo's lilac
 
 def oklab(rgb):
     c = rgb / 255.0; c = np.where(c <= 0.04045, c / 12.92, ((c + 0.055) / 1.055) ** 2.4)

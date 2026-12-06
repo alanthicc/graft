@@ -38,7 +38,7 @@ function diver(x, o) {
         if (e.rise <= 0) { e.ph = 'swim'; e.pt = 0; e.vol = 0; e.ty = e.y + rand(120, 180); e.sw = e.surf >= 2 ? 90 : 46; }
       }
     },
-    onDeath(e) { diverSplash(e, 12); for (let i = 0; i < 3; i++) later(i * 0.06, () => explode(e.x + rand(-8, 8), e.y + rand(-6, 6), 0.5)); spark(e.x, e.y, 10, '#d8e070', 120); },
+    onDeath(e) { diverSplash(e, 12); for (let i = 0; i < 3; i++) later(i * 0.06, () => explode(e.x + rand(-8, 8), e.y + rand(-6, 6), 0.5)); spark(e.x, e.y, 10, '#d6c458', 120); },
     draw: drawDiver });
 }
 // Dec 5 (Pat: yes to a harder sea stretch; the bot found Stage 4's opening no harder than Stage 1's): the tide, a row
@@ -78,7 +78,7 @@ function drawDiver(e) {
   const x = e.x, y = e.y, r = e.ph === 'swim' ? 0 : e.ph === 'up' ? 1 : e.rise, ux = Math.cos(e.a), uy = Math.sin(e.a), nx = -uy, ny = ux;
   const w = Math.sin(e.t * 7) * 2.4, K = 3.1, fl = e.flashT > 0;
   const seg = [[2.6, 0, 3.4], [0, 0.3, 3.8], [-2.8, 0.8, 3.2], [-5.2, 1.5, 2.3], [-7.0, 2.2, 1.4]];
-  if (!PIX) { ctx.globalAlpha = 0.35 + 0.65 * r; ctx.fillStyle = '#a9b83c'; ctx.beginPath(); ctx.arc(x, y, DIVE_R, 0, TAU); ctx.fill(); ctx.globalAlpha = 1; return; }
+  if (!PIX) { ctx.globalAlpha = 0.35 + 0.65 * r; ctx.fillStyle = '#a99a34'; ctx.beginPath(); ctx.arc(x, y, DIVE_R, 0, TAU); ctx.fill(); ctx.globalAlpha = 1; return; }
   // the shadow under the bile, and the wake it pushes up on the surface: the warning of where it will come up
   if (r < 1) {
     ctx.globalAlpha = 0.8 * (1 - r * 0.6); ctx.fillStyle = '#020804';
@@ -97,10 +97,10 @@ function drawDiver(e) {
   ctx.globalAlpha = r;
   ctx.fillStyle = KS.husk; for (const [f, s, rr] of seg) pxDisc(x + ux * f * S + nx * w * s, y + uy * f * S + ny * w * s, rr * S * 0.8 + 1.4);
   ctx.fillStyle = fl ? '#ffffff' : KS.body; for (const [f, s, rr] of seg) pxDisc(x + ux * f * S + nx * w * s, y + uy * f * S + ny * w * s, rr * S * 0.8);
-  ctx.fillStyle = fl ? '#ffffff' : '#d8e478'; for (const [f, s, rr] of seg.slice(0, 3)) pxDisc(x + ux * f * S + nx * w * s - 1.2, y + uy * f * S + ny * w * s - 1.2, rr * S * 0.35);
+  ctx.fillStyle = fl ? '#ffffff' : '#f4ea9c'; for (const [f, s, rr] of seg.slice(0, 3)) pxDisc(x + ux * f * S + nx * w * s - 1.2, y + uy * f * S + ny * w * s - 1.2, rr * S * 0.35);
   const mo = 2.6 + 1.6 * Math.max(0, Math.sin(e.pt * 9)), mx = x + ux * 3.6 * S, my = y + uy * 3.6 * S;
-  ctx.fillStyle = '#e0405a'; pxDisc(mx, my, mo + 1.6);
-  ctx.fillStyle = '#1a0408'; pxDisc(mx, my, mo);
+  ctx.fillStyle = '#b3243a'; pxDisc(mx, my, mo + 1.6);
+  ctx.fillStyle = '#1e070c'; pxDisc(mx, my, mo);
   ctx.globalAlpha = 1;
 }
 const PUCKER_K = 0.85;

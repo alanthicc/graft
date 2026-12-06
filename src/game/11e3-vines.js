@@ -9,7 +9,7 @@ const VINE_R = 11, VINE_CREEP = 5, VINE_MAX = 8, VINE_SLOW = 0.06;
 // its own green buds. Same rules, two skins, so learning the fluke in Stage 4 is learning the vine in Stage 5.
 const VINE_SKIN = {
   vine: { husk: '#163a1e', body: '#4cb85c', glow: 'rgba(90,200,110,0.45)', plate: '#5fd06e', line: '#2f6a3a', toast: 'VINE: IT SLOWS YOU. RELEASE TO CUT IT', tc: '#7ee08a' },
-  fluke: { husk: '#26240c', body: '#a9b83c', glow: 'rgba(190,205,80,0.45)', plate: '#c6d24e', line: '#5e6226', toast: 'FLUKE: IT SLOWS YOU. RELEASE TO SHAKE IT OFF', tc: '#d8e070' },
+  fluke: { husk: '#2e2a0c', body: '#a99a34', glow: 'rgba(214,196,88,0.45)', plate: '#d6c458', line: '#524a16', toast: 'FLUKE: IT SLOWS YOU. RELEASE TO SHAKE IT OFF', tc: '#d8e070' },
 };
 const vineSkin = (o) => VINE_SKIN[(o && o.skin) || 'vine'] || VINE_SKIN.vine;
 const vineTold = new Set();
@@ -128,11 +128,11 @@ function drawFlukeShot(b, K) {
   ctx.fillStyle = K.body;
   for (const [f, s, r] of seg) { ctx.beginPath(); ctx.arc(b.x + ux * f + nx * w * s, b.y + uy * f + ny * w * s, r, 0, TAU); ctx.fill(); }
   // the belly sucker
-  { const cx = b.x - ux * 1.0 + nx * w * 0.5, cy = b.y - uy * 1.0 + ny * w * 0.5; ctx.fillStyle = K.husk; ctx.beginPath(); ctx.arc(cx, cy, 1.4, 0, TAU); ctx.fill(); ctx.fillStyle = '#c0404e'; ctx.beginPath(); ctx.arc(cx, cy, 0.7, 0, TAU); ctx.fill(); }
+  { const cx = b.x - ux * 1.0 + nx * w * 0.5, cy = b.y - uy * 1.0 + ny * w * 0.5; ctx.fillStyle = K.husk; ctx.beginPath(); ctx.arc(cx, cy, 1.4, 0, TAU); ctx.fill(); ctx.fillStyle = '#b3243a'; ctx.beginPath(); ctx.arc(cx, cy, 0.7, 0, TAU); ctx.fill(); }
   // the sucker: a dark mouth with a red rim, opening and closing
   const mx = b.x + ux * 3.6, my = b.y + uy * 3.6, mo = 1.3 + 0.5 * Math.sin(t * 9 + b.p0);
-  ctx.fillStyle = '#e0405a'; ctx.beginPath(); ctx.arc(mx, my, mo + 0.9, 0, TAU); ctx.fill();
-  ctx.fillStyle = '#1a0408'; ctx.beginPath(); ctx.arc(mx, my, mo, 0, TAU); ctx.fill();
+  ctx.fillStyle = '#b3243a'; ctx.beginPath(); ctx.arc(mx, my, mo + 0.9, 0, TAU); ctx.fill();
+  ctx.fillStyle = '#1e070c'; ctx.beginPath(); ctx.arc(mx, my, mo, 0, TAU); ctx.fill();
 }
 // flukes swim up out of the bile at both edges and curl in toward the middle on the current, a pair at a time,
 // with a slow rain of seeds down the lane they leave open
