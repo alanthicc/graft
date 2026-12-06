@@ -22,8 +22,9 @@ function rollPick(a) {
 }
 // v35: the jet is clean in Stage 1 and the graft takes more of it each stage (tools/art/fx/possessed.py jet_stages)
 // Dec 4: the Spire has its own jet (Pat's Gemini picture), sleeker than the shared one, and so has the Pike (Pat's
-// dart, in bronze with dark gold panels). Dec 5: the Mantis too (Pat's pronged jet with its wings flipped forward)
-function shipKey() { if (SHIP === SPIRE && artOk('sp_ship')) return 'sp_ship'; if (SHIP === PIKE && artOk('pk_ship')) return 'pk_ship'; if (SHIP === MANTIS && artOk('sm_ship')) return 'sm_ship'; if (SKIN && skinKey('st_ship') !== 'st_ship') return 'st_ship'; const n = (state === 'title' || state === 'attract') ? 1 : clamp(stageN | 0, 1, 5); return n > 1 && artOk('st_ship_s' + n) ? 'st_ship_s' + n : 'st_ship'; }
+// dart, in bronze with dark gold panels). Dec 5: the Mantis too (Pat's pronged jet with its wings flipped forward).
+// Dec 6: and the Halo (Pat's Gemini jet, tinted deep violet)
+function shipKey() { if (SHIP === SPIRE && artOk('sp_ship')) return 'sp_ship'; if (SHIP === PIKE && artOk('pk_ship')) return 'pk_ship'; if (SHIP === MANTIS && artOk('sm_ship')) return 'sm_ship'; if (SHIP === 2 && artOk('sh_ship')) return 'sh_ship'; if (SKIN && skinKey('st_ship') !== 'st_ship') return 'st_ship'; const n = (state === 'title' || state === 'attract') ? 1 : clamp(stageN | 0, 1, 5); return n > 1 && artOk('st_ship_s' + n) ? 'st_ship_s' + n : 'st_ship'; }
 function bankKey(L) { return skinKey(shipKey()) + '_b' + (L < 0 ? 'm' : 'p') + Math.abs(L); }
 function bankFrame(im, L) {
   const w = im.naturalWidth || im.width, h = im.naturalHeight || im.height, th = L * BANK_DEG * Math.PI / 180, c = Math.cos(th), sk = 0.12 * Math.sin(th);
@@ -71,8 +72,9 @@ function drawShip(x, y, s) {
   const SPI = steel && SHIP === SPIRE && artOk('sp_ship');   // the Spire's jet: its two bells sit wide and low
   const PKJ = steel && SHIP === PIKE && artOk('pk_ship');    // the Pike's dart: two slim nozzles under the tail
   const MTJ = steel && SHIP === MANTIS && artOk('sm_ship');  // the Mantis's jet: two bells under its flipped wings
-  const SPJ = SPI || PKJ || MTJ;   // a ship with its own jet: no shared glow or wing lights
-  const EX = (SPI ? 3.6 : PKJ ? 3.9 : MTJ ? 4.07 : steel ? 2.4 : art ? 5.4 : 4) * (RP ? Math.max(0.15, Math.abs(RP.c)) * (RP.mir ? -1 : 1) : 1), EY = SPI ? 19.6 : PKJ ? 18.6 : MTJ ? 18.3 : steel ? 18 : art ? 15 : 13, EW = SPI ? 1.3 : PKJ ? 1.2 : MTJ ? 1.5 : steel ? 1.5 : art ? 2.2 : 1.8;
+  const HLJ = steel && SHIP === 2 && artOk('sh_ship');      // the Halo's jet: two engines set wide apart
+  const SPJ = SPI || PKJ || MTJ || HLJ;   // a ship with its own jet: no shared glow or wing lights
+  const EX = (SPI ? 3.6 : PKJ ? 3.9 : MTJ ? 4.07 : HLJ ? 5.35 : steel ? 2.4 : art ? 5.4 : 4) * (RP ? Math.max(0.15, Math.abs(RP.c)) * (RP.mir ? -1 : 1) : 1), EY = SPI ? 19.6 : PKJ ? 18.6 : MTJ ? 18.3 : HLJ ? 21.7 : steel ? 18 : art ? 15 : 13, EW = SPI ? 1.3 : PKJ ? 1.2 : MTJ ? 1.5 : HLJ ? 1.2 : steel ? 1.5 : art ? 2.2 : 1.8;
   ctx.globalCompositeOperation = 'lighter';
   const noJets = steel && s === undefined && lpArt() && (lpBellOn() || lpPodOn(0) || lpPodOn(1));   // the bell's or the pods' flames take over
   for (const ex of [-EX, EX]) {
@@ -282,7 +284,7 @@ function drawPlayer() {
   if (ogReady && artOk('st_ship')) drawOutline(X, Y, shell, bx, RA, al);
   if (victory && victory.thrust > 0) drawCorkBlast(X, Y, victory.thrust, victory.ign || 0);
   if (lpArt() && lpBellOn()) withPose(() => drawBellFlame(X, Y, 1, bx));
-  if (lpArt() && (SHIP === 0 || SHIP === MANTIS || SHIP === PIKE)) withPose(() => drawPodFlames(X, Y, 1, bx));
+  if (lpArt() && (SHIP === 0 || SHIP === MANTIS || SHIP === PIKE || haloNew())) withPose(() => drawPodFlames(X, Y, 1, bx));
   if (!gform) { ctx.globalAlpha = al; withPose(() => drawArmour(X, Y, shell, 'under', 1, bx)); }
   // Dec 4: once the old Mantis's wings, nose and body were all on, only its core showed of the jet. Dec 5: the new
   // Mantis's jet is meant to show: its dark wings, flipped forward, fill the space under the blades in Focus
@@ -314,6 +316,7 @@ function drawPlayer() {
     ctx.globalAlpha = al; withPose(() => drawArmour(X, Y, shell, 'over', 1, bx));
   }
   if (SHIP === SPIRE) { ctx.globalAlpha = al; withPose(() => spDraw(X, Y, shell, bx)); }
+  if (haloNew() && lpArt()) { ctx.globalAlpha = al; withPose(() => drawHaloSight(X, Y, bx)); ctx.globalAlpha = 1; }
   if (gform) {
     ctx.globalAlpha = al * gk; withPose(() => drawGullForm(X, Y, bx)); ctx.globalAlpha = al;
     // the jet's beating heart shows through the form's core opening
@@ -340,6 +343,28 @@ function drawPlayer() {
     const pv = previewRelease(true);
     txt('+' + pv.pts + (pv.n >= 12 ? '  CHAIN+' : ''), p.x, p.y - 44 * shellK, 9, pv.n >= 12 ? '#b8ffcf' : '#ffd79a', 'center');
   }
+}
+// Dec 6 (Pat: "I like that spark where the blades meet... a little bigger or brighter or have a glow"): once both
+// blade tips are grown on, Focus joins them into a ring ahead of the nose, and a violet sight burns at the join: a soft
+// glow, thin star rays and a bright diamond, pulsing while the fold holds
+function drawHaloSight(cx, cy, sx) {
+  const a = rings[2][HALO_TIPS[0] - 18], b = rings[2][HALO_TIPS[1] - 18];
+  if (!(a && b && a.fly <= 0 && b.fly <= 0)) return;
+  const f = clamp((foldF - 0.86) / 0.14, 0, 1); if (f <= 0) return;
+  const pu = 0.5 + 0.5 * Math.sin(t * 5.5), x = cx + HALO_SIGHT[0] * SHIP_S * (sx || 1), y = cy + HALO_SIGHT[1] * SHIP_S, p = 1 / PXS;
+  const a0 = ctx.globalAlpha, sn = (v) => Math.round(v * PXS) / PXS;
+  if (PIX) pxGlow(x, y, (4.4 + 1.2 * pu) * SHIP_S, 'rgba(150,90,255,' + (0.55 + 0.25 * pu) * f + ')');
+  ctx.globalCompositeOperation = 'lighter';
+  const L1 = (5.5 + 1.6 * pu) * SHIP_S, L2 = (2.8 + 0.9 * pu) * SHIP_S;
+  for (let i = 1; i <= L1 * PXS; i++) { ctx.globalAlpha = a0 * f * 0.8 * (1 - i / (L1 * PXS + 1)); ctx.fillStyle = '#e6d6ff'; ctx.fillRect(sn(x) - p / 2, sn(y) - i * p, p, p); ctx.fillRect(sn(x) - p / 2, sn(y) + (i - 1) * p, p, p); }
+  for (let i = 1; i <= L2 * PXS; i++) { ctx.globalAlpha = a0 * f * 0.7 * (1 - i / (L2 * PXS + 1)); ctx.fillStyle = '#e6d6ff'; ctx.fillRect(sn(x) - i * p, sn(y) - p / 2, p, p); ctx.fillRect(sn(x) + (i - 1) * p, sn(y) - p / 2, p, p); }
+  ctx.globalCompositeOperation = 'source-over';
+  // the diamond: ink rim, violet, lilac, white heart
+  for (const [r, col] of [[4, '#140c24'], [3, '#8246eb'], [2, '#c396ff'], [1, '#fff5ff']]) {
+    ctx.globalAlpha = a0 * f; ctx.fillStyle = col;
+    for (let j = -r; j <= r; j++) { const w = r - Math.abs(j); ctx.fillRect(sn(x) - (w + 0.5) * p, sn(y) + (j - 0.5) * p, (2 * w + 1) * p, p); }
+  }
+  ctx.globalAlpha = a0;
 }
 // v40 the corkscrew's afterburner: a long blue pixel plume under the climbing ship, white at the bell, through cyan
 // to deep blue (Pat: the thruster stays blue; only the ignition kick is orange), flaring wide for a moment as it lights

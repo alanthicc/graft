@@ -48,12 +48,15 @@ const VL_POD = [5.09, 28.4, 2.3];   // mouth x (from the ship's centre line), y 
 const MANTIS_POD = [4.18, 27.0, 1.3];
 // Dec 4: the Pike's body covers the dart's flames, so its two body nozzles fire once the body's lowest plates are on
 const PIKE_POD = [6.9, 29.6, 1.5];
+// Dec 6: the new Halo's two engines (its shell's, under the body's lowest plates) fire once those plates are on
+const HALO_POD = [6.15, 31.8, 1.2];
+const haloNew = () => SHIP === 2 && artOk('sh_ship');
 function lpPodOn(side) {
-  if ((SHIP !== 0 && SHIP !== MANTIS && SHIP !== PIKE) || state === 'title' || state === 'attract' || !player.alive) return false;
-  const g = SHIP === MANTIS || SHIP === PIKE ? rings[0][4 + side] : rings[1][6 + side]; return !!(g && g.fly <= 0);
+  if ((SHIP !== 0 && SHIP !== MANTIS && SHIP !== PIKE && !haloNew()) || state === 'title' || state === 'attract' || !player.alive) return false;
+  const g = SHIP === MANTIS || SHIP === PIKE || SHIP === 2 ? rings[0][4 + side] : rings[1][6 + side]; return !!(g && g.fly <= 0);
 }
 function drawPodFlames(cx, cy, k, sx) {
-  const P = SHIP === MANTIS ? MANTIS_POD : SHIP === PIKE ? PIKE_POD : VL_POD;
+  const P = SHIP === MANTIS ? MANTIS_POD : SHIP === PIKE ? PIKE_POD : SHIP === 2 ? HALO_POD : VL_POD;
   for (const side of [0, 1]) if (lpPodOn(side)) drawBellFlame(cx + (0.087 + (side ? -1 : 1) * P[0]) * SHIP_S * k * (sx || 1), cy, k, sx, P[1], P[2], 0.85);
 }
 function updateFold(dt) {
@@ -130,7 +133,8 @@ function lpDrawAt(p, lv, wx, wy, rot, k) {
 // The Mantis too draws every ring over the hull (Dec 5: its plates no longer overlap, so the order is only which
 // grows on over which).
 // Dec 4 (Pat): the Gull is encased too, like the Lancer: all its armour over the hull, only the core left open
-const lpUnder = (ri) => SHIP === 2 && ri > 0;
+// Dec 6: the new Halo's shell encases its jet, so all of it draws over the hull too
+const lpUnder = (ri) => SHIP === 2 && ri > 0 && !artOk('sh_ship');
 function drawArmour(cx, cy, list, layer, k, sx) {
   if (!lpArt()) return false;
   k = k || 1; sx = sx || 1;
