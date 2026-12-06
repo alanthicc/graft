@@ -125,36 +125,24 @@ const TL4 = [
   // v46 (Pat): Stage 4 runs a minute longer, a deeper push into the heart before the old run-up to the boss
   // Dec 5 rethink (Pat): the vessel swallows you as soon as the Choir falls, its walls beating with the heart (16g)
   [54, () => showBanner('THE VESSEL', 'THE WALLS BEAT WITH THE HEART. KEEP OFF THEM', '#ff9aae', 2.6)],
-  [55.5, () => { antibodySwarm(5, 'left'); clot(240); }],
-  // Dec 2 (Pat): a lone gold sweep to ride between the clots
-  [57.5, () => { pucker(); crawler(); crawler(); }],
-  [59, () => { lancer(180, { mode: 'sap', ty: 86, life: 7.8 }); clot(90, { vy: 30 }); clot(270, { vy: 30 }); }],
+  // Dec 6 (Pat: "Valve has too much going on"): the vessel is stripped to its core. The walls and the valves are the
+  // threat in here, so the waves inside are thinned to one thing at a time: no wall crawlers, one pucker at a time,
+  // no clots or squads stacked on the crafted patterns
+  [56, () => antibodySwarm(4, 'left')],
+  [59, () => lancer(180, { mode: 'sap', ty: 86, life: 7.8 })],
   [63, () => leafletPair()],
-  [75.5, () => { needlerSquad(3); antibodySwarm(4); }],   // Dec 5: three, not five, inside the vessel
-  [77.5, () => { pucker(); pucker(); }],
-  // Dec 5: the vessel's own valves are the set piece now, so the seed gates (whose doors fell inside its walls) gave way
-  [79.5, () => { clot(140); clot(220); husk(180); }],
-  // Dec 3 playthrough: one turn of the wheel, not two, and the helix waits until it has stopped
-  [84, () => { clot(120); clot(240); }],   // Dec 5: in from over the walls; the wheel would fill the vessel
-  [86, () => { crawler(); crawler(); }],
+  [75.5, () => antibodySwarm(4)],
+  [77.5, () => pucker()],
+  [84, () => clot(180)],
   [89.5, () => helixPair({ amp: 96 })],   // Dec 5: swings inside the vessel
-  // Dec 3 playthrough: the fan and the sweep fired together for nine seconds and caught you most runs; now the fan
-  // fires once and leaves, and the closing pincer comes in after it, also once
-  // Dec 4 (Pat: fill the thin stretches): the fan and the sweep gave way to the braided ropes
-  [100.5, () => { braid(); antibodySwarm(3); }],
-  [102.5, () => { crawler(); crawler(); pucker(); }],
-  [107.5, () => { pucker(); pucker(); }],
-  [109.5, () => { sower(180, { ty: 110 }); antibodySwarm(5); }],
+  [100.5, () => braid()],
+  [107.5, () => pucker()],
+  [109.5, () => sower(180, { ty: 110 })],
   [114.5, () => capillaryClot(180)],
-  [125.5, () => { clot(120); clot(240); droneWave('right', 6); }],
-  [127, () => { antibodySwarm(6); needlerSquad(4); }],
-  [127.5, () => { pucker(); pucker(); crawler(); }],
+  [125.5, () => droneWave('right', 6)],
   [131, () => systole()],
-  [135, () => { pucker(); pucker(); }],
-  // Dec 2 playtest: the systole often ends early when its husks fall fast, which left the field empty before the heart wakes
-  // Dec 4 (Pat: fill the thin stretches): the last stretch before the heart was the emptiest in the game
   [140.5, () => pulseTide(180)],
-  [148, () => { antibodySwarm(8); husk(180); }],
+  [148, () => antibodySwarm(6)],
   [153, () => { showBanner('WARNING', 'THE HEART IS AWAKE', '#ff5a6e', 2.8); sfx.alarm(); }],
   [156, () => startFirstGraft()],
 ];

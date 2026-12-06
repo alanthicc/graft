@@ -7,8 +7,9 @@
 // your shell and shoves you back, and a leaflet kills (Dec 5, Pat: the gates are a real hazard).
 // Map units as in 16f: m is distance along the flight, and the rim plane is the map's own plane.
 // Dec 5 rethink (Pat: the sea up to the Choir, then the vessel to the heart)
+// Dec 6 (Pat: "Valve has too much going on"): a valve every 9 s, not every 7, so each gate gets its own moment
 const VES_IN = 51.5, VES_OUT = 145;       // stage seconds when the vessel's mouth, then its far end, reach the top of the screen
-const VES_TEETH = 5, VLV = 6, VES_CORE = 2, VES_ROLL = 300, VES_TAPER = 260, VES_P = 420, VES_SQ = 12, VES_R = 8, VES_SPD = 280 * MAP_K;
+const VES_TEETH = 5, VLV = 6, VES_CORE = 2, VES_ROLL = 300, VES_TAPER = 260, VES_P = 560, VES_SQ = 12, VES_R = 8, VES_SPD = 280 * MAP_K;
 // the camera: 'trench' looks straight down (rows anchor at the middle of the screen), 'tilt' leans forward
 const VES_CAMS = {
   trench: { yA: 320, sR: () => 1, sF: () => 0.72, face: 0 },
