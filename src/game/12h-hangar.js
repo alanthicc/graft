@@ -8,7 +8,7 @@ const HANGAR_INFO = [
   ['LANCER', 'A forked V whose prongs close round the nose on focus.', 'Wide fan of wing guns. Focus pinches it tight.'],
   ['PIKE', 'Its prongs close into one point and its wings sweep back.', 'Heavy talon bolts. Focus fuses them into a piercing spear.'],
   ['HALO', 'Rings round the jet that fold into a T.', 'Lock-on darts seek weak points. Focus locks one target.'],
-  ['MANTIS', 'Wings slide in and the blades sweep back like feathers.', 'Short-range shears. Focus: crossing arcs. Close kills pay more.'],
+  ['MANTIS', 'Its blades slide forward and lock in beside the nose.', 'Short-range shears. Focus: crossing arcs. Close kills pay more.'],
   ['SPIRE', 'A sealed shell whose plates fly off as gun drones.', 'Pearl darts. Focus: each full plate becomes a drone that fires.'],
 ];
 const HANGAR_LEN = 9.5;   // the show loops: bare 0-0.8, grows to 3.2, open to 5.2, focus to 7.6, open to the end

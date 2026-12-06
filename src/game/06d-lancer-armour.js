@@ -43,8 +43,9 @@ function lpBellOn() {
 // the new Lancer's thruster pods (Pat's second Gemini picture): each fires once its lower half is grown on; the
 // jet's own two flames give way to them then
 const VL_POD = [5.09, 28.4, 2.3];   // mouth x (from the ship's centre line), y and half width, units
-// Dec 4: the Mantis's tail covers the jet's flames, so its two tail nozzles fire once the body plates are on
-const MANTIS_POD = [5.69, 34.8, 2.0];
+// Dec 5: the new Mantis's engine pods cover the jet's flames, so their two nozzles fire once the body's lowest plates
+// (which hold the pods, tools/art/mantis/mantis.py) are on
+const MANTIS_POD = [4.18, 27.0, 1.3];
 // Dec 4: the Pike's body covers the dart's flames, so its two body nozzles fire once the body's lowest plates are on
 const PIKE_POD = [6.9, 29.6, 1.5];
 function lpPodOn(side) {
@@ -126,8 +127,8 @@ function lpDrawAt(p, lv, wx, wy, rot, k) {
 }
 // the armour on a ship at (cx, cy): layer 'under' is rings 1 and 2 (beneath the hull), 'over' is ring 0. The new
 // Lancer draws every ring over the hull, so its V arms and thrusters read whole as in Pat's picture.
-// The Mantis too draws every ring over the hull: its outer blades, then the nose, arm and body, then the hubs and the
-// middle blades, so each hub sits over its blades' roots.
+// The Mantis too draws every ring over the hull (Dec 5: its plates no longer overlap, so the order is only which
+// grows on over which).
 // Dec 4 (Pat): the Gull is encased too, like the Lancer: all its armour over the hull, only the core left open
 const lpUnder = (ri) => SHIP === 2 && ri > 0;
 function drawArmour(cx, cy, list, layer, k, sx) {

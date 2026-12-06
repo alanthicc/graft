@@ -74,8 +74,10 @@ const SKIN_K = {};
 // LP_G, gull.py), OLD LANCER the fan-blade switchblade (st_, LP_L), kept for comparison.
 // Dec 3 (Pat): the old Lancer is out of Options; its art and code stay (OLD_LANCER) in case it comes back.
 // Dec 3 (Pat): the Halo (sh_, LP_H, halo.py), my own design: arcs round the jet that fold into a T, with the lock-on gun.
-// Dec 3 (Pat): the Mantis (sm_, LP_M, mantis.py) from Pat's Gemini picture; Dec 4: its wings slide down and in and
-// its blades sweep back like feathers. Its gun is Shears, short range, and its close kills score more (pointBlank).
+// Dec 5 (Pat): the Mantis (sm_, LP_M, tools/art/mantis/mantis.py) rebuilt the Spire way: Pat's Horns B shell and his
+// pronged jet (sm_ship) with its wings flipped forward. In Focus the blades slide forward to the nose vents and lock in
+// beside the jet's wings. Its gun is Shears, short range, and its close kills score more (pointBlank). (The Dec 3-4
+// Mantis came from tools/art/fx/lancer/mantis.py, whose art this replaces.)
 // Dec 4 (Pat): the Spire (sp_, LP_S, tools/art/spire/gemini/spire.py), the first ship from the new process: Pat's
 // Gemini shell, jet and drones. A closed shell; in Focus each finished plate flies off as a gun drone (06c7-spire.js).
 // Dec 4 (Pat): the Pike (pk_, LP_P, tools/art/pike/pike.py) takes the Gull's place as ship 1, from Pat's Gemini shell

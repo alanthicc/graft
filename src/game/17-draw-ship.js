@@ -22,8 +22,8 @@ function rollPick(a) {
 }
 // v35: the jet is clean in Stage 1 and the graft takes more of it each stage (tools/art/fx/possessed.py jet_stages)
 // Dec 4: the Spire has its own jet (Pat's Gemini picture), sleeker than the shared one, and so has the Pike (Pat's
-// dart, in bronze with dark gold panels)
-function shipKey() { if (SHIP === SPIRE && artOk('sp_ship')) return 'sp_ship'; if (SHIP === PIKE && artOk('pk_ship')) return 'pk_ship'; if (SKIN && skinKey('st_ship') !== 'st_ship') return 'st_ship'; const n = (state === 'title' || state === 'attract') ? 1 : clamp(stageN | 0, 1, 5); return n > 1 && artOk('st_ship_s' + n) ? 'st_ship_s' + n : 'st_ship'; }
+// dart, in bronze with dark gold panels). Dec 5: the Mantis too (Pat's pronged jet with its wings flipped forward)
+function shipKey() { if (SHIP === SPIRE && artOk('sp_ship')) return 'sp_ship'; if (SHIP === PIKE && artOk('pk_ship')) return 'pk_ship'; if (SHIP === MANTIS && artOk('sm_ship')) return 'sm_ship'; if (SKIN && skinKey('st_ship') !== 'st_ship') return 'st_ship'; const n = (state === 'title' || state === 'attract') ? 1 : clamp(stageN | 0, 1, 5); return n > 1 && artOk('st_ship_s' + n) ? 'st_ship_s' + n : 'st_ship'; }
 function bankKey(L) { return skinKey(shipKey()) + '_b' + (L < 0 ? 'm' : 'p') + Math.abs(L); }
 function bankFrame(im, L) {
   const w = im.naturalWidth || im.width, h = im.naturalHeight || im.height, th = L * BANK_DEG * Math.PI / 180, c = Math.cos(th), sk = 0.12 * Math.sin(th);
@@ -70,8 +70,9 @@ function drawShip(x, y, s) {
   const RP = steel && SHIP_ROLL && rollArt() ? rollPick(SHIP_ROLL) : null;
   const SPI = steel && SHIP === SPIRE && artOk('sp_ship');   // the Spire's jet: its two bells sit wide and low
   const PKJ = steel && SHIP === PIKE && artOk('pk_ship');    // the Pike's dart: two slim nozzles under the tail
-  const SPJ = SPI || PKJ;   // a ship with its own jet: no shared glow or wing lights
-  const EX = (SPI ? 3.6 : PKJ ? 3.9 : steel ? 2.4 : art ? 5.4 : 4) * (RP ? Math.max(0.15, Math.abs(RP.c)) * (RP.mir ? -1 : 1) : 1), EY = SPI ? 19.6 : PKJ ? 18.6 : steel ? 18 : art ? 15 : 13, EW = SPI ? 1.3 : PKJ ? 1.2 : steel ? 1.5 : art ? 2.2 : 1.8;
+  const MTJ = steel && SHIP === MANTIS && artOk('sm_ship');  // the Mantis's jet: two bells under its flipped wings
+  const SPJ = SPI || PKJ || MTJ;   // a ship with its own jet: no shared glow or wing lights
+  const EX = (SPI ? 3.6 : PKJ ? 3.9 : MTJ ? 4.07 : steel ? 2.4 : art ? 5.4 : 4) * (RP ? Math.max(0.15, Math.abs(RP.c)) * (RP.mir ? -1 : 1) : 1), EY = SPI ? 19.6 : PKJ ? 18.6 : MTJ ? 18.3 : steel ? 18 : art ? 15 : 13, EW = SPI ? 1.3 : PKJ ? 1.2 : MTJ ? 1.5 : steel ? 1.5 : art ? 2.2 : 1.8;
   ctx.globalCompositeOperation = 'lighter';
   const noJets = steel && s === undefined && lpArt() && (lpBellOn() || lpPodOn(0) || lpPodOn(1));   // the bell's or the pods' flames take over
   for (const ex of [-EX, EX]) {
@@ -283,9 +284,9 @@ function drawPlayer() {
   if (lpArt() && lpBellOn()) withPose(() => drawBellFlame(X, Y, 1, bx));
   if (lpArt() && (SHIP === 0 || SHIP === MANTIS || SHIP === PIKE)) withPose(() => drawPodFlames(X, Y, 1, bx));
   if (!gform) { ctx.globalAlpha = al; withPose(() => drawArmour(X, Y, shell, 'under', 1, bx)); }
-  // Dec 4: once the Mantis's wings, nose and body are all on, only its core shows of the jet (its focus fold would
-  // otherwise bare the jet's red wing edges beside the shoulders)
-  const seal = SHIP === MANTIS && lpArt() && sealedRing0();
+  // Dec 4: once the old Mantis's wings, nose and body were all on, only its core showed of the jet. Dec 5: the new
+  // Mantis's jet is meant to show: its dark wings, flipped forward, fill the space under the blades in Focus
+  const seal = SHIP === MANTIS && lpArt() && sealedRing0() && !artOk('sm_ship');
   // Dec 4 (Pat: "I dont want to see the underlying jet when its fully armored, even in focus"): a fully armoured Gull
   // shows only its core and its engine flames of the jet; the Pike only its core (its shell's own nozzles fire then)
   const gseal = SHIP === 1 && lpArt() && sealedAll();
