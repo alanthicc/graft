@@ -164,16 +164,19 @@ function haloGuns(p, tier) {
 // Dec 3 (Pat): the Mantis's Shears, a gun for flying in close. Open: a fan of blade shards that die out after about a
 // third of the screen and hit harder the closer they strike (x1.6 at the muzzle down to x0.4 at the end of their
 // reach, so x1 on average). Focus: the blades sweep back and the gun becomes a pair of blade arcs that cross just
-// ahead of the nose: a short reach, twice the damage of the other ships' volleys, and they cut through everything
+// ahead of the nose: a short reach, 1.5x the damage of the other ships' volleys, and they cut through everything
 // they can hurt. Its close kills also pay more (pointBlank).
 const SHEAR_RANGE = 210, SCYTHE_REACH = 86;
+// Dec 6 balance pass: two full-damage scythes that pierce gave the Mantis twice anyone's boss damage (and still 1.4x when
+// the aim wanders), so each scythe now carries three quarters of a volley: 1.5x the others, the price of flying close
+const SCYTHE_K = 0.75;
 function shearShot(x, y, a, dmg) { const v = 720; shots.push({ x, y, vx: Math.sin(a) * v, vy: -Math.cos(a) * v, dmg, kind: 'shear', x0: x, y0: y, life: SHEAR_RANGE / v }); }
 function shearFall(s) { return 1.6 - 1.2 * clamp(Math.hypot(s.x - s.x0, s.y - s.y0) / SHEAR_RANGE, 0, 1); }
 function mantisGuns(p, tier) {
   const dm = (tier >= 1 ? 1 : 0) + (tier >= 2 && p.vol % 2 === 0 ? 1 : 0) + (tier >= 3 && p.vol % 2 === 1 ? 1.6 : 0);
   if (!dm) return;
   if (focusing) {
-    for (const sd of [-1, 1]) shots.push({ x: p.x + sd * 13, y: p.y - 14, vx: -sd * 150, vy: -560, dmg: dm, kind: 'scythe', sd, pierce: true, done: [], life: SCYTHE_REACH / 560, max: SCYTHE_REACH / 560 });
+    for (const sd of [-1, 1]) shots.push({ x: p.x + sd * 13, y: p.y - 14, vx: -sd * 150, vy: -560, dmg: dm * SCYTHE_K, kind: 'scythe', sd, pierce: true, done: [], life: SCYTHE_REACH / 560, max: SCYTHE_REACH / 560 });
     return;
   }
   const n = tier >= 2 ? 6 : 5, wob = p.vol % 2 ? 0.05 : -0.05;
