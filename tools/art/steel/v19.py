@@ -299,13 +299,6 @@ def bg_cruiser():
     for y in (30, 48, 66, 84, 100): s.dot(c, y, F[5], F[4], 0.8)
     s.dot(c - 6, 2, C[3], C[2], 0, mirror=True)
     return s
-def bg_wreck():
-    s = K(18, 16, 2)
-    s.p([(2, 5), (9, 1), (16, 4), (13, 9), (15, 14), (8, 12), (4, 15), (5, 9)], 'steel', 3)
-    s.p([(5, 6), (9, 3.5), (13, 5.5), (10, 9)], 'steel', 5)
-    s.p([(8, 9), (12, 10), (11, 13), (7, 12)], 'gun', 2)
-    s.line([(4, 7), (12, 11)], F[4], None)
-    return s
 PLATES = [
     lambda: [(0, 0), (9, 2), (7, 6), (1, 5)],
     lambda: blade((0, 1), (2, 6), (10, 3), (5, 0), (6, 6), 6),
@@ -419,12 +412,11 @@ def main():
     export('st_fg_heart', heart(), 5, 5.8, blur=3.0)
     SC = 1.0
     export('st_bg_cruiser', bg_cruiser(), 27, 58, glow=True)
-    export('st_bg_wreck', bg_wreck(), 9, 8, glow=False)
     for i in range(len(PLATES)):
         sp, ax, ay = plate(i); export('st_plate%d' % i, sp, ax, ay, pad=2, glow=False)
     mp = os.path.join(OUT, 'manifest.json')
     man = json.load(open(mp)) if os.path.exists(mp) else {}
-    for k in [k for k in man if k.startswith('st_') and not k.startswith('st_bg_cap')]: del man[k]   # capital.py owns st_bg_cap*
+    for k in [k for k in man if k.startswith('st_') and not k.startswith('st_bg_cap') and not k.startswith('st_bg_wreck')]: del man[k]   # capital.py owns st_bg_cap*, wrecks.py st_bg_wreck*
     man.update(MAN)
     json.dump(man, open(mp, 'w'), indent=1, sort_keys=True)
     print(len(MAN), 'sprites')

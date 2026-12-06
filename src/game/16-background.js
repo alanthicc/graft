@@ -11,7 +11,7 @@ const skyGL = () => !!(GL && GL.live && GL.sky);
 const RUSH = Array.from({ length: 24 }, () => ({ x: rand(10, W - 10), y: rand(0, H), k: rand(1.6, 2.8) }));
 const RAIN = Array.from({ length: 28 }, () => ({ x: rand(-60, W), y: rand(0, H), k: rand(1.3, 2.1), len: rand(18, 46) }));
 const HIVES = [{ x: 70, y: 0, s: 1.0 }, { x: 290, y: 700, s: 1.35 }, { x: 160, y: 1300, s: 0.8 }];
-const WRECKS = [{ x: 250, y: 200, k: 0.62, dx: -18, s: 1.9 }, { x: 60, y: 900, k: 0.55, dx: 24, s: 1.5 }, { x: 300, y: 1250, k: 0.7, dx: -30, s: 2.4 }, { x: 140, y: 560, k: 0.48, dx: 14, s: 1.2 }];
+const WRECKS = [{ x: 250, y: 200, k: 0.62, dx: -18, s: 1.9, v: 0 }, { x: 60, y: 900, k: 0.55, dx: 24, s: 1.5, v: 1 }, { x: 300, y: 1250, k: 0.7, dx: -30, s: 2.4, v: 2 }, { x: 140, y: 560, k: 0.48, dx: 14, s: 1.2, v: 1 }];
 // capital ships of your own fleet going down far below you: k is the parallax (slow, so they read as huge and far),
 // yb is where on screen the hull snaps in two, r0 and tip set how it tilts as it falls, dir which way the halves turn
 const CAPS = [{ x: 96, y: 0, k: 0.3, s: 1.15, yb: 260, r0: 0.18, tip: 0.55, dir: 1 },
@@ -178,7 +178,12 @@ function drawWreck(w) {
   ctx.fillStyle = '#ffb35a';
   for (let i = 0; i < 5; i++) { const ph = (t * 0.9 + i * 0.21 + w.x) % 1, ex = x + Math.sin(i * 9.1 + w.x) * 14 * ph * ws, ey = y - ph * 40 * ws; ctx.globalAlpha = 1 - ph; ctx.fillRect(Math.round(ex * PXS) / PXS, Math.round(ey * PXS) / PXS, 1, 1); }
   ctx.globalAlpha = 1;
-  if (spr('st_bg_wreck', x, y, 0.75 * ws, t * 0.6 + w.x)) { if (fl) bgFlame(x, y, 2.6 * f * ws, Math.floor(t * 10) + 1); else if (PIX) pxGlow(x, y, 5 * f * ws, 'rgba(255,150,60,0.6)'); return; }
+  // Dec 6 (Pat: change the Stage 1 ship debris): pieces of the same fleet as the capital ships, torn off and glowing
+  // at the break (tools/art/steel/wrecks.py): a frigate's bow, a sheared wing, a fighter missing its tail
+  const wk = 'st_bg_wreck' + (w.v || 0), sc = 0.55 + 0.25 * (w.s || 1);
+  // a little sunk into the haze, so they sit behind the fight and never read as enemies
+  ctx.globalAlpha = 0.82; const ok = artOk(wk) && spr(wk, x, y, sc, t * 0.35 * (w.dx > 0 ? 1 : -1) + w.x); ctx.globalAlpha = 1;
+  if (ok) { if (fl) bgFlame(x, y, 2.6 * f * ws, Math.floor(t * 10) + 1); else if (PIX) pxGlow(x, y, 5 * f * ws, 'rgba(255,150,60,0.6)'); return; }
   ctx.fillStyle = '#15171c'; ctx.fillRect(x - 4 * ws, y - 2 * ws, 8 * ws, 2 * ws); ctx.fillRect(x - 2.5 * ws, y, 5 * ws, 2 * ws);
 }
 // a capital ship going down: whole and burning as it comes in, struck along its length, then it snaps in two at yb
