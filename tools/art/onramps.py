@@ -1,0 +1,115 @@
+# Art step 2 (Dec 6, style guide rules 5 and 7): bring painterly pieces down onto the shared ramps.
+# Same drawings, fewer colours: every opaque pixel takes the nearest colour (in OKLab, lightness weighted most so the
+# form and lighting survive) from the ramps that piece is allowed, then a lone pixel unlike its four agreeing
+# neighbours takes theirs, so the painted grain doesn't turn into speckle. Thin lit lines (veins, lights) are kept.
+# usage: python3 tools/art/onramps.py [key ...]      (no keys: every job below; files in art/pixel are rewritten)
+# Re-run after regenerating any of these sprites (vessel_cut.py, carrier_worn.py / gemini_carrier.py, pustule_cut.py).
+import sys, os, json
+import numpy as np
+from PIL import Image
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), 'steel'))
+from steellib import RAMPS, hx
+
+R = dict(RAMPS)
+# enemy glow and the stage accents, in the same 5-7 step shape as the shared ramps (style guide rule 5)
+R['amber'] = [hx(c) for c in ['#2a1404', '#552808', '#8a420c', '#c46a14', '#f29a2a', '#ffc865', '#fff0c8']]
+R['olive'] = [hx(c) for c in ['#161406', '#2e2a0c', '#524a16', '#7a6e22', '#a99a34', '#d6c458', '#f4ea9c']]   # Stage 4 bile olive-gold
+R['sky'] = [hx(c) for c in ['#0a1624', '#132a40', '#1f4566', '#2f6a94', '#4f96c2', '#8cc6e6']]                  # Stage 1 sky blue
+R['violet'] = [hx(c) for c in ['#0c0818', '#1a1132', '#2c1c54', '#44297e', '#6440ac', '#8f6ad6', '#c4b0f4']]   # Stage 5
+
+def oklab(rgb):
+    c = rgb / 255.0; c = np.where(c <= 0.04045, c / 12.92, ((c + 0.055) / 1.055) ** 2.4)
+    l = c @ [[0.4122214708, 0.2119034982, 0.0883024619], [0.5363325363, 0.6806995451, 0.2817188376], [0.0514459929, 0.1073969566, 0.6299787005]]
+    l = np.cbrt(l)
+    return l @ [[0.2104542553, 1.9779984951, 0.0259040371], [0.7936177850, -2.4285922050, 0.7827717662], [-0.0040720468, 0.4505937099, -0.8086757660]]
+
+def flatten(rgb, op, n, r=4, sr=14.0):
+    """n passes of an edge-keeping blur (bilateral, radius r, range sr in 0-255 lightness), inside the sprite only"""
+    f = rgb.astype(float)
+    for _ in range(n):
+        L = f.mean(-1); acc = np.zeros_like(f); wsum = np.zeros(L.shape)
+        P = np.pad(f, ((r, r), (r, r), (0, 0)), mode='edge'); PL = np.pad(L, r, mode='edge'); PO = np.pad(op, r)
+        for dy in range(-r, r + 1):
+            for dx in range(-r, r + 1):
+                sh = (slice(r + dy, r + dy + L.shape[0]), slice(r + dx, r + dx + L.shape[1]))
+                w = np.exp(-(dx * dx + dy * dy) / (2 * (r / 2) ** 2) - (PL[sh] - L) ** 2 / (2 * sr * sr)) * PO[sh]
+                acc += P[sh] * w[..., None]; wsum += w
+        f = acc / np.maximum(wsum, 1e-6)[..., None]
+    return np.clip(f, 0, 255).astype(np.uint8)
+
+def tidy(q, op, keep):
+    """a pixel unlike all four neighbours, where three of them agree, takes their colour; `keep` pixels (lit lines) stay"""
+    H, W = q.shape; o = q.copy()
+    for y in range(1, H - 1):
+        for x in range(1, W - 1):
+            if not op[y, x] or keep[q[y, x]]: continue
+            nb = [q[y - 1, x], q[y + 1, x], q[y, x - 1], q[y, x + 1]]
+            if q[y, x] in nb or not all(op[y + dy, x + dx] for dy, dx in ((-1, 0), (1, 0), (0, -1), (0, 1))): continue
+            for c in set(nb):
+                if nb.count(c) >= 3: o[y, x] = c; break
+    return o
+
+def ramp(spec):
+    """'flesh' or 'flesh:0-5' (steps 0 to 5 only, e.g. to keep the reserved bullet pink out of a body)"""
+    n, _, r = spec.partition(':'); c = R[n]
+    if r: lo, hi = map(int, r.split('-')); c = c[lo:hi + 1]
+    return n, c
+
+def to_ramps(a, ramps, chroma=1.0, neutral=0.12, smooth=0, lit=('amber', 'olive', 'cyan', 'violet')):
+    """a: HxWx4 uint8. ramps: specs as in ramp(). Each pixel first takes, in every allowed ramp, the step nearest its
+    lightness; then the ramp whose step is nearest in colour. So shading keeps its lightness and only the hue snaps."""
+    rs = [ramp(s) for s in ramps]
+    pal = np.array([c for _, cs in rs for c in cs], float)
+    keep = np.array([n in lit and i >= len(cs) - 3 for n, cs in rs for i in range(len(cs))])   # the top steps of a glow ramp
+    start = np.cumsum([0] + [len(cs) for _, cs in rs])
+    op = a[..., 3] >= 128
+    if smooth:   # painted grime and noise: flatten it first, keeping edges, so it doesn't snap into blotches
+        a = a.copy(); a[..., :3] = np.where(op[..., None], flatten(a[..., :3], op, smooth), a[..., :3])
+    lab = oklab(a[..., :3].reshape(-1, 3).astype(float))
+    best = np.full(len(lab), np.inf); idx = np.zeros(len(lab), int)
+    C = np.hypot(lab[:, 1], lab[:, 2])
+    for j, (n, cs) in enumerate(rs):
+        pl = oklab(np.array(cs, float))
+        st = np.abs(lab[:, None, 0] - pl[None, :, 0]).argmin(1)                  # nearest lightness step in this ramp
+        d = (lab[:, 0] - pl[st, 0]) ** 2 + chroma * ((lab[:, 1:] - pl[st, 1:]) ** 2).sum(1)
+        if n in ("gun", "steel"): d = np.where(C / (lab[:, 0] + 0.02) > neutral, np.inf, d)   # grey ramps take greyish pixels only (relative chroma, so dark warm shadows stay flesh)
+        m = d < best; best[m] = d[m]; idx[m] = start[j] + st[m]
+    q = tidy(idx.reshape(op.shape), op, keep)
+    out = np.zeros_like(a); out[..., :3] = pal[q].astype(np.uint8); out[..., 3] = np.where(op, 255, 0)
+    return out, pal
+
+# key -> ramps it may use. Backgrounds and set pieces get no added outline (rule 8); the Pustule is a target and
+# already has a dark rim from its cut.
+JOBS = {
+    # Stage 4 vessel walls: flesh, the stage's olive-gold for the glow veins, gunmetal for the ribs
+    **{k: ['flesh:0-4', 'olive', 'gun'] for k in ['s4vtopL', 's4vtopR', 's4vfaceL', 's4vfaceR', 's4vflap']},
+    # Stage 1 carrier: gunmetal and steel hull, its player-side cyan lights, amber running lights
+    'st_carrier': {'ramps': ['gun', 'steel:5-9', 'cyan', 'amber'], 'smooth': 2},
+    **{f'st_rotor_{i}': ['steel', 'gun'] for i in range(12)},
+    # Stage 4 Pustule: its own colours, cut down
+    **{f's4_pus{i}': 'own:20' for i in range(4)},
+}
+
+def own(a, n):
+    """no shared ramp fits (the Pustule's dulled ivory, Dec 5 Pat's pick; its family redraw is step 5): cut it to n of
+    its own colours, no dither, so the painted grain becomes flat steps"""
+    op = a[..., 3] >= 128; im = Image.fromarray(np.where(op[..., None], a[..., :3], 0).astype(np.uint8), 'RGB')
+    q = im.quantize(n, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE)
+    pal = np.array(q.getpalette()[:3 * n], float).reshape(-1, 3); idx = tidy(np.asarray(q).astype(int), op, np.zeros(n, bool))
+    out = np.zeros_like(a); out[..., :3] = pal[idx].astype(np.uint8); out[..., 3] = np.where(op, 255, 0)
+    return out
+
+def run(a, job):
+    if isinstance(job, str): return own(a, int(job.split(':')[1]))
+    if isinstance(job, dict): return to_ramps(a, job['ramps'], **{k: v for k, v in job.items() if k != 'ramps'})[0]
+    return to_ramps(a, job)[0]
+
+if __name__ == '__main__':
+    root = os.path.join(os.path.dirname(__file__), '..', '..', 'art', 'pixel')
+    keys = sys.argv[1:] or list(JOBS)
+    for k in keys:
+        p = os.path.join(root, k + '.png'); a = np.asarray(Image.open(p).convert('RGBA'))
+        before = len(np.unique(a[a[..., 3] > 0][:, :3], axis=0))
+        out = run(a, JOBS[k])
+        Image.fromarray(out, 'RGBA').save(p)
+        print(k, before, '->', len(np.unique(out[out[..., 3] > 0][:, :3], axis=0)), 'colours')

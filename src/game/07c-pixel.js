@@ -139,6 +139,7 @@ function spriteCache(map, key, w, h, paint) {
   return c;
 }
 function pxDisc(x, y, r, w) {
+  if (PX_ART) return pxDiscArt(x, y, r, w);
   const [dx, dy, s] = devPt(x, y), R = Math.max(0.6, r * s), cx = Math.round(dx), cy = Math.round(dy);
   const a0 = ctx.globalAlpha;
   const sc = R <= 44 && solidCol(ctx.fillStyle);
@@ -156,6 +157,15 @@ function pxDisc(x, y, r, w) {
   ctx.globalAlpha = qa(a0);
   ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
   rowSpans(R, w > 0 ? Math.max(0, R - Math.max(1, w * s)) : 0, (yy, x0, len) => ctx.fillRect(cx + x0, cy + yy, len, 1));
+  ctx.restore(); ctx.globalAlpha = a0;
+}
+// pxDisc on the art grid: the same disc, worked out in art pixels and drawn PXS device px to the pixel
+function pxDiscArt(x, y, r, w) {
+  const [dx, dy, s0] = devPt(x, y), q = Math.max(1, Math.round(s0)), s = s0 / q, R = Math.max(0.5, r * s), cx = Math.round(dx / q), cy = Math.round(dy / q);
+  const a0 = ctx.globalAlpha; ctx.globalAlpha = qa(a0);
+  ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
+  if (R < 0.8) ctx.fillRect(cx * q, cy * q, q, q);
+  else rowSpans(R, w > 0 ? Math.max(0, R - Math.max(1, w * s)) : 0, (yy, x0, len) => ctx.fillRect((cx + x0) * q, (cy + yy) * q, len * q, q));
   ctx.restore(); ctx.globalAlpha = a0;
 }
 const GLOWS = new Map();
@@ -180,13 +190,18 @@ function pxGlow(x, y, r, rgba) {
   return true;
 }
 // a line of square pixels from (x0,y0) to (x1,y1), w pixels wide, in the current fillStyle
+// PX_ART (Dec 6, art step 2): while true, pxLine / pxDisc step in whole art pixels (PXS device px) instead of device
+// pixels, so a line drawn in a piece of art sits on the same grid as the sprites (style guide rule 1)
+let PX_ART = false;
 function pxLine(x0, y0, x1, y1, w) {
-  const [ax, ay, s] = devPt(x0, y0), [bx, by] = devPt(x1, y1), n = Math.max(1, Math.round(Math.max(Math.abs(bx - ax), Math.abs(by - ay)))), ww = Math.max(1, Math.round((w || 1) * s));
-  ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
+  let [ax, ay, s] = devPt(x0, y0), [bx, by] = devPt(x1, y1);
+  const q = PX_ART ? Math.max(1, Math.round(s)) : 1; ax /= q; ay /= q; bx /= q; by /= q;
+  const n = Math.max(1, Math.round(Math.max(Math.abs(bx - ax), Math.abs(by - ay)))), ww = Math.max(1, Math.round((w || 1) * s / q));
+  ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); if (PX_ART) ctx.globalAlpha = qa(ctx.globalAlpha);
   // runs of pixels that share a column (steep lines) or a row (shallow lines) become one rect
   const steep = Math.abs(by - ay) >= Math.abs(bx - ax);
   let rx = null, ry = null, run = 0;
-  const flush = () => { if (run) ctx.fillRect(rx, ry, steep ? ww : run, steep ? run : ww); run = 0; };
+  const flush = () => { if (run) ctx.fillRect(rx * q, ry * q, (steep ? ww : run) * q, (steep ? run : ww) * q); run = 0; };
   for (let i = 0; i <= n; i++) {
     const px = Math.round(ax + (bx - ax) * i / n - ww / 2), py = Math.round(ay + (by - ay) * i / n - ww / 2);
     if (run && (steep ? px === rx && py === ry + run : py === ry && px === rx + run)) { run++; continue; }

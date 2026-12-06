@@ -485,6 +485,8 @@ let eyeIx = 0, eyeIy = 0, eyeT = -1;
 // Dec 2 (Pat): the turning star figures back round the new eye in a soft white. Hex rings of stars rise out of the
 // eye's depth, each turned a little more than the last, and fade as they come close; two six-pointed stars turn
 // slowly opposite ways round the eye, a star at every point.
+// Dec 6 (art step 2): the eye and its star figures snap to whole art pixels while PX_ART is on
+const artSnap = (v) => PX_ART ? Math.round(v) : Math.round(v * PXS) / PXS;
 function neConstellation(cx, cy, u) {
   ctx.fillStyle = '#eef0ff';
   for (let k = 0; k < 12; k++) {
@@ -500,7 +502,7 @@ function neConstellation(cx, cy, u) {
     ctx.globalAlpha = 0.22; for (let i = 0; i < 3; i++) pxLine(tri[i][0], tri[i][1], tri[i + 1][0], tri[i + 1][1], 1);
     ctx.globalAlpha = 0.6; for (let i = 0; i < 3; i++) pxDisc(tri[i][0], tri[i][1], 2);
   }
-  ctx.globalAlpha = 0.18; for (let i = 0; i < 96; i++) { const a = i * TAU / 96; ctx.fillRect(Math.round((cx + Math.cos(a) * 132) * PXS) / PXS, Math.round((cy + Math.sin(a) * 132) * PXS) / PXS, 1, 1); }
+  ctx.globalAlpha = 0.18; for (let i = 0; i < 96; i++) { const a = i * TAU / 96; ctx.fillRect(artSnap(cx + Math.cos(a) * 132), artSnap(cy + Math.sin(a) * 132), 1, 1); }
   ctx.globalAlpha = 1;
 }
 function drawMindEye(cx, cy, glow) {
@@ -533,7 +535,7 @@ function drawEyeLook(sty, cx, cy, open, ix, iy, glow) {
   const almond = () => { ctx.beginPath(); for (let x = -ew; x <= ew; x += 2) ctx.lineTo(cx + x, cy - lid(x)); for (let x = ew; x >= -ew; x -= 2) ctx.lineTo(cx + x, cy + lid(x)); };
   const edge = (sgn, col, a, w) => { ctx.fillStyle = col; ctx.globalAlpha = a; for (let x = -ew; x < ew; x += 3) pxLine(cx + x, cy + sgn * lid(x), cx + x + 3, cy + sgn * lid(Math.min(ew, x + 3)), w); ctx.globalAlpha = 1; };
   // drawn in pixel columns so the almond stays crisp; the iris keeps far enough in that it never crosses the lids
-  const fillAlmond = (col, a) => { ctx.fillStyle = col; ctx.globalAlpha = a; const st = 1 / PXS; for (let x = -ew; x < ew; x += st) { const h = Math.round(lid(x) * PXS) / PXS; if (h > 0) ctx.fillRect(Math.round((cx + x) * PXS) / PXS, Math.round(cy * PXS) / PXS - h, st, 2 * h); } ctx.globalAlpha = 1; };
+  const fillAlmond = (col, a) => { ctx.fillStyle = col; ctx.globalAlpha = a; const st = PX_ART ? 1 : 1 / PXS; for (let x = -ew; x < ew; x += st) { const h = artSnap(lid(x)); if (h > 0) ctx.fillRect(artSnap(cx + x), artSnap(cy) - h, st, 2 * h); } ctx.globalAlpha = 1; };
   const px = cx + clamp(ix, -30, 30), py = cy + clamp(iy, -2, 2);
   if (sty === 'stars') {
     fillAlmond('#04030a', 0.92);
@@ -543,11 +545,11 @@ function drawEyeLook(sty, cx, cy, open, ix, iy, glow) {
       ctx.fillStyle = '#8f9cff'; ctx.globalAlpha = 0.12 + glow * 0.1; pxDisc(px, py, ir); ctx.globalAlpha = 1;
       ctx.fillStyle = '#cfd8ff';
       for (let i = 0; i < 12; i++) { const a = rot + i * TAU / 12; ctx.globalAlpha = 0.3; pxLine(px + Math.cos(a) * 9, py + Math.sin(a) * 9, px + Math.cos(a) * (ir - 2), py + Math.sin(a) * (ir - 2), 1); }
-      for (let i = 0; i < 36; i++) { const a = -rot * 0.6 + i * TAU / 36; ctx.globalAlpha = 0.55; ctx.fillRect(Math.round((px + Math.cos(a) * ir) * PXS) / PXS, Math.round((py + Math.sin(a) * ir) * PXS) / PXS, 1, 1); }
+      for (let i = 0; i < 36; i++) { const a = -rot * 0.6 + i * TAU / 36; ctx.globalAlpha = 0.55; ctx.fillRect(artSnap(px + Math.cos(a) * ir), artSnap(py + Math.sin(a) * ir), 1, 1); }
       ctx.fillStyle = '#eef0ff';
       for (let i = 0; i < 6; i++) { const a = rot + i * TAU / 6, tw = 0.6 + 0.4 * Math.sin(t * 3 + i * 1.7); ctx.globalAlpha = tw; pxDisc(px + Math.cos(a) * ir, py + Math.sin(a) * ir, 1.6); }
       ctx.globalAlpha = 1; ctx.fillStyle = '#000000'; pxDisc(px, py, 7.5);
-      ctx.fillStyle = '#eef0ff'; ctx.globalAlpha = 0.55 + glow * 0.4; for (let i = 0; i < 28; i++) { const a = i * TAU / 28; ctx.fillRect(Math.round((px + Math.cos(a) * 8) * PXS) / PXS, Math.round((py + Math.sin(a) * 8) * PXS) / PXS, 1, 1); }
+      ctx.fillStyle = '#eef0ff'; ctx.globalAlpha = 0.55 + glow * 0.4; for (let i = 0; i < 28; i++) { const a = i * TAU / 28; ctx.fillRect(artSnap(px + Math.cos(a) * 8), artSnap(py + Math.sin(a) * 8), 1, 1); }
       ctx.globalAlpha = 0.9; pxDisc(px - 3, py - 3.5, 1.2); ctx.globalAlpha = 1;
       ctx.restore();
     }
@@ -579,7 +581,7 @@ function drawEyeLook(sty, cx, cy, open, ix, iy, glow) {
       ctx.save(); almond(); ctx.clip();
       const ir = 18;
       ctx.fillStyle = NE_PAL[Math.round(5 + glow * 2)]; pxDisc(px, py, ir);
-      ctx.fillStyle = NE_PAL[4]; for (let i = 0; i < 40; i++) { const a = i * TAU / 40; ctx.fillRect(Math.round((px + Math.cos(a) * ir) * PXS) / PXS, Math.round((py + Math.sin(a) * ir) * PXS) / PXS, 1, 1); }
+      ctx.fillStyle = NE_PAL[4]; for (let i = 0; i < 40; i++) { const a = i * TAU / 40; ctx.fillRect(artSnap(px + Math.cos(a) * ir), artSnap(py + Math.sin(a) * ir), 1, 1); }
       ctx.fillStyle = NE_PAL[Math.min(11, Math.round(7 + glow * 3))];
       for (let i = 0; i < 16; i++) { const a = t * 0.3 + i * TAU / 16; pxLine(px + Math.cos(a) * 8, py + Math.sin(a) * 8, px + Math.cos(a) * (ir - 2), py + Math.sin(a) * (ir - 2), 1); }
       ctx.fillStyle = NE_PAL[0]; pxDisc(px, py, 6.5); ctx.fillStyle = NE_PAL[11]; pxDisc(px - 2.5, py - 3, 1.5);
@@ -595,7 +597,7 @@ function drawEyeLook(sty, cx, cy, open, ix, iy, glow) {
 }
 function drawNerveEye() {
   const snap = (v) => Math.round(v * PXS) / PXS, u = (t % NE_LOOP) / NE_LOOP, cx = NE_CX, cy = NE_CY;
-  if (NE_ALONE && artOk('ne_eyelid')) { skyTile('ne_back', 0.02); neConstellation(cx, cy, u); drawMindEye(cx, cy); return; }
+  if (NE_ALONE && artOk('ne_eyelid')) { skyTile('ne_back', 0.02); PX_ART = true; neConstellation(cx, cy, u); drawMindEye(cx, cy); PX_ART = false; return; }
   skyTile('ne_back', 0.02);
   skyTile('ne_far', 0.05);
   ctx.drawImage(SPR.ne_ret.im, 0, 0, W, H);
@@ -613,7 +615,7 @@ function drawNerveEye() {
     for (let tail = 0; tail < 4; tail++) { const q = s - tail * 0.03; if (q < 0) continue; const pt = nePt(p, q); if (pt) neSpark(pt[0], pt[1], tail); }
   });
   // Dec 3 (Pat): the nerve trees are back round the eye, thinner; the eye and its turning star figures sit in the middle
-  neConstellation(cx, cy, u); drawMindEye(cx, cy, Math.min(1, arrive / 2.5));
+  PX_ART = true; neConstellation(cx, cy, u); drawMindEye(cx, cy, Math.min(1, arrive / 2.5)); PX_ART = false;
   // near: the forest's own nerves rushing past at the edges, sparks running out along them
   skyTile('ne_near', 0.26);
   NE_PATHS.near.forEach((p, j) => {
