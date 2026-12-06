@@ -27,9 +27,15 @@ JPINK = 43.0              # the jet picture's core (the same measure as the Halo
 JOX, JOY = 447.8, 625.5   # the jet picture's core
 LV = 6
 HOLE = 3.75 * NAT         # the core opening's radius (picture px)
-BACK, ROT = 52, 21.0      # the fold: the prongs slide back (picture px), the blades turn in (degrees)
-PIV = (113, 362)          # the left blade turns about its root
-PRONG = (128, 162, 248)   # the left prong: columns x0..x1, above row y
+# The fold, as the old Lancer's (Pat Dec 6: "I want the fold like the old lancer"): the blades slide back along
+# themselves into their holsters under the shoulders, and the prongs lean in and slide back so their tips close round
+# the nose, which is drawn over them.
+BL_BACK = 130             # how far the blades slide in (picture px along the blade)
+BL_MOUTH = 70             # past this along the blade (from its middle) it is inside the holster
+PR_ROT, PR_BACK = 7.0, 70    # the prongs lean in till their tips meet (degrees), and slide straight back (picture px)
+PR_PIV = (150, 247)       # the left prong leans about its foot
+KEEL = (6, 425, 505)      # a dark keel fills the slot between the thrusters, so the jet's tail never shows
+PRONG = (125, 162, 248)   # the left prong: columns x0..x1, above row y
 NOSE = (19.5, 330)        # the nose: within this of the centre line, above this row
 CUT = {'body': 3, 'nose': 2, 'prong': 4, 'blade': 9}
 RING = [[('body', k) for k in range(3)],
@@ -47,6 +53,9 @@ def load():
     out = np.zeros((H, W, 4), np.uint8); out[..., :3] = a; out[..., 3] = 255
     out[(r - g > 60) & (b - g > 60)] = 0                                         # the magenta ground
     out[(yy > 480) & (((b - r > 40) & (g > 120)) | ((r > 190) & (g > 190) & (b > 190)))] = 0   # the drawn thruster glow
+    xx = np.mgrid[0:H, 0:W][1]
+    keel = (np.abs(xx + 0.5 - C) <= KEEL[0]) & (yy > KEEL[1]) & (yy <= KEEL[2]) & (out[..., 3] == 0)
+    out[keel] = (34, 38, 48, 255)
     # the blade layer, placed as lancer2_swap places it (rx 120, by 312, 60 rows above the picture)
     bl = np.zeros((H, W), bool); rx, by, pad = 120, 312, 60
     for sd in (0, 1):
@@ -91,28 +100,64 @@ def put(out, lab, a, L, mm, dx, dy, rot=0.0, piv=None):
     ok = (ny >= 0) & (ny < H) & (nx >= 0) & (nx < W) & (ls[ys, xs] > 0)
     out[ny[ok], nx[ok]] = src[ys[ok], xs[ok]]; lab[ny[ok], nx[ok]] = ls[ys[ok], xs[ok]] - 1
 
-def moves(u): return BACK * ss(u / 0.75), ROT * ss((u - 0.15) / 0.85)
+def moves(u): return BL_BACK * ss(u / 0.8), PR_ROT * ss(u / 0.7), PR_BACK * ss((u - 0.2) / 0.8)
+
+def axis(mm):
+    """a part's long axis (pointing down) and middle"""
+    ys, xs = np.nonzero(mm); P = np.stack([xs, ys], 1).astype(float); mu = P.mean(0)
+    ax = np.linalg.svd(P - mu, full_matrices=False)[2][0]
+    return (ax if ax[1] > 0 else -ax), mu
 
 def frame(a, m, L, u):
     out = np.zeros_like(a); lab = np.full(a.shape[:2], -1)
-    back, rot = moves(u)
-    for sd in (-1, 1):   # the blades first, under everything
-        piv = PIV if sd < 0 else (2 * C - PIV[0], PIV[1])
-        put(out, lab, a, L, m['blade', sd], 0, 0, sd * -rot, piv)
-    for sd in (-1, 1): put(out, lab, a, L, m['prong', sd], 0, round(back))   # the prongs slide back under the body
+    bb, pr, pb = moves(u); H, W = a.shape[:2]; yy, xx = np.mgrid[0:H, 0:W]
+    for sd in (-1, 1):   # the blades first, under everything: they slide in along themselves, into the holster
+        mm = m['blade', sd]; ax, mu = axis(mm)
+        t = (xx - mu[0]) * ax[0] + (yy - mu[1]) * ax[1]
+        put(out, lab, a, L, mm & (t + bb <= BL_MOUTH), round(ax[0] * bb), round(ax[1] * bb))
+    for sd in (-1, 1):   # the prongs lean in about their feet and slide back under the nose and the body
+        piv = PR_PIV if sd < 0 else (2 * C - PR_PIV[0], PR_PIV[1])
+        put(out, lab, a, L, m['prong', sd], 0, round(pb), -sd * pr, piv)
     for nm in ('nose', 'body'):
         for sd in (-1, 1):
             k = m[nm, sd]; out[k] = a[k]; lab[k] = L[k]
     return out, lab
 
+def cover(a, m, nat):
+    """steel over any of the jet's wing that would peep past the shoulders' lower corners (Pat Dec 6: "I don't want
+    the underlying jet exposed in armored mode")"""
+    j = np.array(Image.open(os.path.join(GEN, 'ship_lancer2_jet_gemini.png')).convert('RGBA'))
+    r, g, b = [j[..., k].astype(int) for k in range(3)]; jm = ~((r - g > 60) & (b - g > 60) & (b > 170)) & (j[..., 3] > 0)
+    H, W = a.shape[:2]; yy, xx = np.mgrid[0:H, 0:W]; kj = jk(nat)
+    jx = np.round((xx + 0.5 - OX) / kj + JOX).astype(int); jy = np.round((yy + 0.5 - OY) / kj + JOY).astype(int)
+    ok = (jx >= 0) & (jx < j.shape[1]) & (jy >= 0) & (jy < j.shape[0])
+    under = np.zeros((H, W), bool); under[ok] = jm[jy[ok], jx[ok]]
+    under = nd.binary_dilation(under, iterations=3)
+    band = (yy > 340) & ((np.abs(xx + 0.5 - C) > 50) | (yy > 440))
+    op = a[..., 3] > 0
+    fill = nd.binary_closing((under & band) | op, iterations=2) & ~op & band
+    seams = nd.binary_fill_holes(op) & ~op & (np.hypot(xx + 0.5 - OX, yy + 0.5 - OY) > HOLE + 4)   # pinholes in the plating
+    fill |= seams
+    if not fill.any(): return a, m
+    a = a.copy(); a[fill] = (34, 38, 48, 255)
+    edge = fill & ~nd.binary_erosion(fill | (a[..., 3] > 0) & ~fill, iterations=2)
+    a[edge] = (14, 18, 26, 255)
+    m = dict(m); side = np.where(xx >= C, 1, -1)
+    for sd in (-1, 1): m['body', sd] = m['body', sd] | (fill & (side == sd))
+    return a, m
+
 def level(a, m, L, u, nat=NAT):
+    a, m = cover(a, m, nat)
     from clean import clean
     from crisp import crisp
     out, lab = frame(a, m, L, u)
     cl = clean(out, flames=False)
     k = S / nat; sm = crisp(cl, k, 0.3, 26); h, w = sm.shape[:2]
     yy, xx = np.mgrid[0:h, 0:w]
-    sm[np.hypot((xx + 0.5) / k - OX, (yy + 0.5) / k - OY) < 3.75 * nat] = 0   # the core opening
+    rr = np.hypot((xx + 0.5) / k - OX, (yy + 0.5) / k - OY)
+    op = sm[..., 3] > 0; pin = nd.binary_fill_holes(op) & ~op & (rr > 3.75 * nat + 2 / k)
+    sm[pin] = (14, 18, 26, 255)   # pinholes the shrink left in the seams would show the jet
+    sm[rr < 3.75 * nat] = 0   # the core opening
     sy = np.clip(((yy + 0.5) / k).astype(int), 0, lab.shape[0] - 1); sx = np.clip(((xx + 0.5) / k).astype(int), 0, lab.shape[1] - 1)
     have = lab >= 0; _, (iy, ix) = nd.distance_transform_edt(~have, return_indices=True)
     l2 = lab[iy, ix][sy, sx]; l2[sm[..., 3] == 0] = -1
