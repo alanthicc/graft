@@ -89,7 +89,8 @@ def jobs():
     yield 'st_drone', lambda: IG.from_native(os.path.join(ROOT, 'art', 'gen', 'drone_gemini_v1.png'))[0], E * 78 / 66, {}
     # Dec 2 (Pat): the moth from Pat's simpler Gemini image ("fine for now"); the Cinder Moth (GMO.moth) stays in
     # gemini_moth.py if he wants it back
-    yield 'st_moth', lambda: GMO.moth2(88), E, {'glowfn': GMO.glow2}
+    # Dec 6 (art step 4): st_moth, its wing frames st_moth_f0-2 and its glow now come from tools/art/fx/gemini_moth3.py
+    # (Pat's second Gemini Moth on the art rules); not written here, so a full export can't put the old one back
     # Dec 1 (Pat): the needler and bloom redrawn in Gemini. The needler is cut at its wing hinges so the game can
     # still fold the wings (each wing's px/py is its hinge, in game units); drawn at about the old size on screen
     _np = os.path.join(ROOT, 'art', 'gen', 'needler_gemini_v1.png'); NS = E * 69 / 68

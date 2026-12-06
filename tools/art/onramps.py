@@ -16,6 +16,11 @@ R['amber'] = [hx(c) for c in ['#2a1404', '#552808', '#8a420c', '#c46a14', '#f29a
 R['olive'] = [hx(c) for c in ['#161406', '#2e2a0c', '#524a16', '#7a6e22', '#a99a34', '#d6c458', '#f4ea9c']]   # Stage 4 bile olive-gold
 R['sky'] = [hx(c) for c in ['#0a1624', '#132a40', '#1f4566', '#2f6a94', '#4f96c2', '#8cc6e6']]                  # Stage 1 sky blue
 R['violet'] = [hx(c) for c in ['#0c0818', '#1a1132', '#2c1c54', '#44297e', '#6440ac', '#8f6ad6', '#c4b0f4']]   # Stage 5
+# Dec 6 (Pat: "im ok having an expanded color pallete, i want it to be visually gorgeous"): the flesh ramp's half-steps,
+# taken from the wine shades in his Gemini Moth. Shared like every ramp here: any flesh sprite may use them. flesh keeps
+# its own indices (scripts slice it by step); flesh_deep is the two interleaved, the 10 flesh reds below the bullet pinks.
+R['wine'] = [hx(c) for c in ['#2e070e', '#4a101a', '#691b28', '#981f31', '#c7414f']]
+R['flesh_deep'] = [c for pair in zip(R['flesh'][:5], R['wine']) for c in pair]
 R['indigo'] = [hx(c) for c in ['#0c0e24', '#18204a', '#263a7a', '#3c5cae', '#6c8ad8']]                  # Stage 5 cool side (crystals), kept below Halo's lilac
 
 def oklab(rgb):
