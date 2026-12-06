@@ -72,6 +72,9 @@ function seer(x, o) {
 // throw shots out along the way they point, so as it turns the volleys lace into moving geometry. Then its lower
 // corners burn beams straight down that slide with the turning, and last it sings figures from its heart.
 const TESS_R = 34;
+// Dec 6 (Pat: "Tesseract too easy. Dies too quickly"): 380 hit points fell in ~10 s of perfect aim, before its third
+// figure ever came round. 1000 holds a sharp shooter ~25 s, long enough to see all three, and it still folds away at 56
+const TESS_HP = 1000;
 function tessVerts(e) {
   const k = ENEMY_S * BOSS_S, out = [];
   const ca = Math.cos(e.ra), sa = Math.sin(e.ra), cb = Math.cos(e.rb), sb = Math.sin(e.rb);
@@ -90,7 +93,7 @@ function startTesseract() {
   holdTimeline = true;
   showBanner('WARNING', 'THE MIND IS FOLDING', '#a98bff', 2.4); sfx.alarm();
   later(2.2, () => {
-    const m = bossRef = spawn({ type: 'tesseract', name: 'THE TESSERACT', x: 180, y: -100, hp: 380, boss: true, big: true, score: 14000, phase: 'enter', pat: 0, patT: 0, shotT: 0, t2: 0, ra: 0, rb: 0.5, rv: 0.6, life: 0, childMax: 0,
+    const m = bossRef = spawn({ type: 'tesseract', name: 'THE TESSERACT', x: 180, y: -100, hp: TESS_HP, boss: true, big: true, score: 14000, phase: 'enter', pat: 0, patT: 0, shotT: 0, t2: 0, ra: 0, rb: 0.5, rv: 0.6, life: 0, childMax: 0,
       boxes: [[0, 0, 18]],
       update(e, dt) {
         e.t += dt; e.ra += dt * e.rv; e.rb += dt * e.rv * 0.43;
