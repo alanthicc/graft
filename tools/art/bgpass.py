@@ -23,7 +23,11 @@ JOBS = {
     # The game used to quiet this stage at run time (calmBg: a quarter of the saturation out, 8% toward a grey-violet),
     # which pushed every strand off the ramps on screen; the same calming is baked in here (calm) before the snap, and
     # Stage 5 no longer calms at run time (CALM[5] in 16b-deep-bg.js), so what the player sees is the shared ramps.
-    **{k: {'ramps': ['violet', 'gun'], 'lit': (), 'calm': (0.25, (0x2a, 0x28, 0x32), 0.08)} for k in ['ne_back', 'ne_ret', 'ne_mid', 'ne_far', 'ne_near']},
+    # Dec 7 (Pat: "same on Stage 5, its missing its rich darkness in the background. expand the ramp to include dark
+    # tones"): the deep space blacks and the violet's dark half-steps join the ramps, so the near-black sky and the dim
+    # strands keep their own steps instead of rising to violet's first one, and the calming's lift toward the midtone
+    # no longer touches the darks (calm_dark)
+    **{k: {'ramps': ['void', 'violet_deep', 'violet', 'gun'], 'lit': (), 'calm': (0.25, (0x2a, 0x28, 0x32), 0.08), 'calm_dark': True} for k in ['ne_back', 'ne_ret', 'ne_mid', 'ne_far', 'ne_near']},
     # Stage 4 wreckage grown into the flesh (Pat's Gemini sheet, s4/bits_cut.py): it came off the grid when cut, so it is
     # resampled to art size first (bits()), then its steel takes the shared steel and gunmetal and its flesh the deep reds
     **{f's4_bit{i}': {'custom': 'bits', 'grid': True} for i in (0, 1, 2, 3, 4, 5, 7)},
@@ -35,17 +39,22 @@ JOBS = {
 
 B4 = np.array([[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]]) / 16
 def space(a):
-    """deep space at art size: the void is the darkest gunmetal; nebula glow climbs the violet ramp (its teal swirls the
-    indigo one, cyan being the player's) by how far it rises above the void, with a 4x4 ordered dither between steps
-    (pixel-art shading, not a gradient); stars, pixels well above their neighbourhood, take steel by brightness"""
+    """deep space at art size. Dec 7 (Pat: "I miss the rich darkness"): the void is the shared blue-black (R['void'],
+    the game's own fill at its middle, its darkest step in the emptiest pockets); nebula glow rises out of it through the
+    dark half-steps of the violet ramp (its teal swirls the indigo one, cyan being the player's) by how far it rises
+    above the void, with a 4x4 ordered dither between neighbouring steps (pixel-art shading, not a gradient); most of the
+    sky stays void, as in the painting; stars, pixels well above their neighbourhood, take steel by brightness"""
     from scipy import ndimage as nd
     f = a[..., :3].astype(float); L = f.mean(-1); med = nd.median_filter(L, 5)
     h, w = L.shape; th = np.tile(B4, (h // 4 + 1, w // 4 + 1))[:h, :w]
-    g = nd.gaussian_filter(med, 1.5); neb = np.clip((g - 4) / 40, 0, 1) ** 0.8 * 3   # 0 void .. 3 brightest cloud, in ramp steps (dark half only, rule 8)
-    k = np.clip(np.floor(neb + th - 0.5), 0, 4).astype(int)       # dithered step: 0 void, 1-4 ramp steps 0-3
+    g = nd.gaussian_filter(med, 1.5)
+    vchain = [R['violet_deep'][0], R['violet'][0], R['violet_deep'][1], R['violet'][1], R['violet_deep'][2], R['violet'][2]]
+    ichain = [R['indigo_deep'][0], R['indigo'][0], R['indigo_deep'][1], R['indigo'][1], R['indigo_deep'][2], R['indigo'][2]]
+    lv = np.clip((g - 5) / 32, 0, 1) ** 0.85 * (len(vchain) + 1)      # 0 deepest void, 1 void, 2.. the cloud chain (dark steps only, rule 8)
+    k = np.clip(np.floor(lv + th - 0.5), 0, len(vchain) + 1).astype(int)
     cool = nd.gaussian_filter(f[..., 1] - f[..., 0], 2) > 0                  # teal-leaning cloud, smoothed so it comes in patches
-    vi, ind = np.array(R['violet'][:4]), np.array(R['indigo'][:4]); void = np.array(R['gun'][0])
-    out = np.where((k == 0)[..., None], void, np.where(cool[..., None], ind[np.maximum(k - 1, 0)], vi[np.maximum(k - 1, 0)]))
+    vi = np.array(R['void'][:2] + vchain); ind = np.array(R['void'][:2] + ichain)
+    out = np.where(cool[..., None], ind[np.maximum(k - 1, 0)], vi[k])   # the teal swirls sat a step dimmer than the violet in the painting
     st = L - med; sv = np.array(R['steel'][5:10])
     star = st > 14
     out[star] = sv[np.clip(((st[star] - 14) / 30).astype(int), 0, 4)]
@@ -92,7 +101,9 @@ def run(k):
     if im.mode in ('RGB',): small[..., 3] = 255
     if job.get('calm'):   # the run-time calming, baked: saturation out (toward luminance), then a step toward the midtone
         sat, mid, kk = job['calm']; f = small[..., :3].astype(float)
-        lum = (f * [0.3, 0.59, 0.11]).sum(-1, keepdims=True); f = f + (lum - f) * sat; f = f * (1 - kk) + np.array(mid) * kk
+        lum = (f * [0.3, 0.59, 0.11]).sum(-1, keepdims=True); f = f + (lum - f) * sat
+        if job.get('calm_dark'): kk = kk * np.clip(lum / 60, 0, 1)    # the lift fades out toward black
+        f = f * (1 - kk) + np.array(mid) * kk
         small[..., :3] = np.clip(np.round(f), 0, 255).astype(np.uint8)
     if job.get('custom'): out = globals()[job['custom']](small)
     elif job.get('dither'):   # 4x4 Bayer: nudge each pixel's brightness up or down before it snaps to a step

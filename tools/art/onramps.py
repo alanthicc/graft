@@ -40,6 +40,13 @@ R['bile'] = [(14, 20, 10), (24, 32, 12), (34, 44, 14), (44, 60, 20), (58, 78, 26
 R['foam'] = [hx(c) for c in ['#403e2c', '#504e37', '#625f40', '#74704a', '#868259', '#98946e', '#aaa682', '#bcb997', '#d0cda7', '#e2dfb0']]   # Stage 4 sea foam and wet sand (Dec 6, Pat: "add that spread of colors to the green family"), green family beside bile
 R['steel_blue'] = [(20, 27, 44), (36, 49, 80), (58, 77, 116), (90, 116, 160), (138, 166, 204), (207, 224, 244)]
 R['indigo'] = [hx(c) for c in ['#0c0e24', '#18204a', '#263a7a', '#3c5cae', '#6c8ad8']]                  # Stage 5 cool side (crystals), kept below Halo's lilac
+# Dec 7 (Pat, on Stage 2's space: "I miss the rich darkness. we need to expand the appropriate color steps in the ramps
+# to achieve darkness"): deep space's blue-black, the game's own void fill (#04050c) at its middle, and the dark
+# half-steps of the violet and indigo families below and between their first steps, so a nebula can rise out of near
+# black in small steps instead of starting at the old floor
+R['void'] = [hx(c) for c in ['#020307', '#04050c', '#070915']]
+R['violet_deep'] = [hx(c) for c in ['#07050f', '#100b20', '#221640']]    # below violet[0], then between violet 0-1 and 1-2
+R['indigo_deep'] = [hx(c) for c in ['#060816', '#121735', '#1f2c60']]    # below indigo[0], then between indigo 0-1 and 1-2
 
 R['rust'] = [hx(c) for c in ['#090406', '#140809', '#200c0b', '#2e110d', '#3e1710', '#521e13', '#6a2716', '#9c3e1f']]   # Stage 3 rust-red accent (rule 5), from the scorched planet's own baked ramp (fx/planet.py); orange-brown, apart from flesh's crimson
 

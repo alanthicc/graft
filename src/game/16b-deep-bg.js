@@ -113,7 +113,9 @@ function drawSacDrift() {
     const far = hash(i * 17 + 2), sp = 20 + 30 * (1 - far), sc = k0 * (0.75 + 0.6 * (1 - far)), span = H + 140;
     const y = -70 + ((bgT - st) * sp) % span, x = 20 + hash(i * 19 + 3) * (W - 40) + Math.sin(bgT * 0.3 + i) * 6;
     const key = hash(i * 23 + 4) < 0.35 ? 'st_m3_drift_c' + (i % 3) : 'st_m3_drift_e' + (i % 4);
-    const rot = hash(i * 29 + 5) * TAU + bgT * (0.12 + 0.2 * hash(i * 37 + 6)) * (i % 2 ? 1 : -1);
+    // Dec 7 (Pat: "are the egg sac pieces supposed to be flashing?"): each keeps one angle. A slow tumble stepped through
+    // the 64 turn frames every half second or so, and each step re-sampled the whole interior, which read as flashing.
+    const rot = hash(i * 29 + 5) * TAU;
     ctx.globalAlpha = 0.5 + 0.45 * (1 - far); spr(key, x, y, sc, rot);
   }
   ctx.globalAlpha = 1;

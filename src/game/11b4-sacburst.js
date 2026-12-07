@@ -25,14 +25,14 @@ function sacRip() {
   for (let i = 0; i < nPuff; i++) { const L = rand(3.2, 5.2); sacGore.push({ k: 'smoke', x: x + rand(-80, 80), y: y + rand(-40, 40), vx: rand(-45, 45), vy: rand(-5, 40), r: rand(16, 32), life: L, max: L, wait: rand(0, 0.9), c: i % 3 }); }
   // and a low, wide haze that rolls out over the screen and thins away
   for (let i = 0; i < 6; i++) { const L = rand(4.5, 6.5); sacGore.push({ k: 'smoke', haze: true, x: x + rand(-120, 120), y: y + rand(10, 70), vx: rand(-25, 25), vy: rand(8, 26), r: rand(38, 56), life: L, max: L, wait: rand(0.2, 1.2), c: i % 3 }); }
-  for (let i = 0; i < 14; i++) sacGore.push({ k: 'mist', x: x + rand(-40, 40), y: y + rand(-20, 30), vx: rand(-70, 70), vy: rand(10, 90), r: rand(14, 30), life: rand(1.2, 2.2), max: 2.2 });
+  for (let i = 0; i < 14; i++) sacGore.push({ k: 'mist', x: x + rand(-40, 40), y: y + rand(-20, 30), vx: rand(-70, 70), vy: rand(10, 90), r: rand(14, 30), life: 0, max: 0 }); { const g = sacGore[sacGore.length - 1]; g.life = g.max = rand(1.2, 2.2); }
   for (let i = 0; i < 34; i++) {
     const a = Math.PI / 2 + rand(-1.15, 1.15), v = rand(70, 230);
     sacGore.push({ k: 'egg', x: x + rand(-30, 30), y: y + rand(-10, 10), vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.7 - 30, r: rand(2.6, 4.2), rot: rand(0, TAU), wait: rand(0, 0.5), life: rand(0.7, 2.4) });
   }
   for (let i = 0; i < 7; i++) {
     const key = i % 3 === 2 ? 'st_m3_drift_c' + (i % 3) : 'st_m3_drift_e' + (i % 4);
-    sacGore.push({ k: 'skin', key, x: x + rand(-90, 90), y: y + rand(-30, 10), vx: rand(-90, 90), vy: rand(20, 90), rot: rand(0, TAU), vr: rand(-2.5, 2.5), sc: k * rand(0.8, 1.2), life: 9 });
+    sacGore.push({ k: 'skin', key, x: x + rand(-90, 90), y: y + rand(-30, 10), vx: rand(-90, 90), vy: rand(20, 90), rot: rand(0, TAU), vr: 0, sc: k * rand(0.8, 1.2), life: 9 });   // Dec 7: no tumble (a spinning sprite re-samples every turn step and flashes, as the drift pieces did)
   }
   sacRain = 3.2;
 }
@@ -52,7 +52,7 @@ function updateSacBurst(dt) {
     if (g.k === 'egg') { g.vy += 170 * dt; g.vx *= 1 - 0.4 * dt; g.rot += dt * 3; if (g.life <= 0 || g.y > H - 30) { g.life = 0; sacPop(g); } }
     else if (g.k === 'mist') { g.vx *= 1 - 1.5 * dt; g.vy *= 1 - 1.5 * dt; g.r += 18 * dt; }
     else if (g.k === 'smoke') { g.vx *= 1 - 0.7 * dt; g.vy = g.vy * (1 - 0.7 * dt) - 4 * dt; g.r += (g.haze ? 9 : 10) * dt * (1.2 - g.life / g.max * 0.6); g.x += Math.sin(t * 0.9 + g.r) * 5 * dt; }
-    else if (g.k === 'skin') { g.vy += 60 * dt; g.rot += g.vr * dt; if (Math.random() < 1.6 * dt && g.life > 6) add.push({ k: 'smoke', x: g.x + rand(-10, 10), y: g.y, vx: g.vx * 0.2, vy: g.vy * 0.2, r: rand(6, 11), life: rand(1.2, 2), max: 2, c: Math.floor(rand(0, 3)) }); if (Math.random() < 6 * dt) add.push({ k: 'yolk', x: g.x + rand(-8, 8), y: g.y, vx: rand(-10, 10), vy: g.vy * 0.5, r: rand(0.8, 1.6), life: 0.6, max: 0.6, c: '#4e121c' }); }
+    else if (g.k === 'skin') { g.vy += 60 * dt; g.rot += g.vr * dt; if (Math.random() < 1.6 * dt && g.life > 6) add.push({ k: 'smoke', x: g.x + rand(-10, 10), y: g.y, vx: g.vx * 0.2, vy: g.vy * 0.2, r: rand(6, 11), life: 1.6, max: 1.6, c: Math.floor(rand(0, 3)) }); if (Math.random() < 6 * dt) add.push({ k: 'yolk', x: g.x + rand(-8, 8), y: g.y, vx: rand(-10, 10), vy: g.vy * 0.5, r: rand(0.8, 1.6), life: 0.6, max: 0.6, c: '#4e121c' }); }
     else if (g.k === 'chunk') { g.vy += 45 * dt; g.x += Math.sin(g.ph + g.life * 3) * 8 * dt; g.rot += g.vr * dt; if (Math.random() < 3 * dt) add.push({ k: 'yolk', x: g.x, y: g.y, vx: 0, vy: g.vy * 0.3, r: 0.8, life: 0.5, max: 0.5, c: '#3e0e16' }); }
     else if (g.k === 'hatch') { g.vy += 120 * dt; g.vx *= 1 - dt; }
     else { g.vy += 140 * dt; g.vx *= 1 - dt; }
@@ -97,43 +97,21 @@ function drawSacBurst(d) {
   }
   if (e < 0.8) heartGlow(x, y + h * 0.2, 70 * (1 - e / 0.8) + 20, 0.7 * (1 - e / 0.8));
 }
-// one screen-sized canvas the smoke is painted into before it goes down at one alpha (null if the browser can't)
-let SAC_SMOKE = undefined;
-function sacSmokeLayer() {
-  if (SAC_SMOKE === undefined || (SAC_SMOKE && (SAC_SMOKE.c.width !== cvs.width || SAC_SMOKE.c.height !== cvs.height))) {
-    try { const c = document.createElement('canvas'); c.width = cvs.width; c.height = cvs.height; const g = c.getContext('2d'); SAC_SMOKE = g && g.arc && ctx.getTransform ? { c, g } : null; } catch (e) { SAC_SMOKE = null; }
-  }
-  return SAC_SMOKE;
-}
 // the gore in front: drawn over the backdrop, under the ships
+const SS_NF = 14;   // frames per puff in sacsmoke.py
 function drawSacGore() {
   if (!sacGore.length) return;
   const D = PIX ? pxDisc : (x, y, r) => { ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill(); };
-  // Dec 6 (Pat: the smoke should look more like smoke): each puff is a cluster of lobes that churn slowly round each
-  // other, cel-shaded like a cloud lit from above: a dark underside, a solid body, a pale crown. The puffs are painted
-  // opaque into a layer of their own and the layer goes down at one alpha, so overlapping lobes merge into one cloud
-  // instead of stacking into see-through discs. A puff thins out by shrinking its lobes, the way pixel smoke does.
-  // Haze puffs, larger, go in a second fainter pass under the rest.
-  const SMOKE = [['#22260e', '#454c1e', '#7c8440'], ['#2c2a10', '#57541f', '#948c4a'], ['#241e14', '#4a3f2c', '#7e7052']];
-  const L = sacSmokeLayer();
-  for (const haze of [true, false]) {
-    let any = false;
-    for (const g of sacGore) if (g.k === 'smoke' && !(g.wait > 0) && !!g.haze === haze) {
-      const u = g.life / g.max, k = Math.min(1, u / 0.4) * Math.min(1, (g.max - g.life) * 3 + 0.35), R = g.r * k;
-      if (R < 1) continue;
-      if (!g.lb) { g.lb = []; const n = g.haze ? 4 : 5 + (Math.random() * 2 | 0); for (let i = 0; i < n; i++) { const an = i / n * TAU + rand(-0.4, 0.4), d = i ? rand(0.3, 0.62) : 0; g.lb.push([Math.cos(an) * d, Math.sin(an) * d * 0.8, i ? rand(0.42, 0.66) : 0.72, rand(0, TAU)]); } }
-      const P = g.lb.map(([dx, dy, rk, ph]) => [g.x + (dx + 0.08 * Math.sin(t * 0.8 + ph)) * g.r, g.y + (dy + 0.06 * Math.cos(t * 0.7 + ph)) * g.r, rk * R]);
-      const [c0, c1, c2] = SMOKE[g.c], disc = (x, y, r) => { if (L) { L.g.beginPath(); L.g.arc(x, y, r, 0, TAU); L.g.fill(); } else D(x, y, r); };
-      if (!any) { any = true; if (L) { L.g.setTransform(1, 0, 0, 1, 0, 0); L.g.clearRect(0, 0, L.c.width, L.c.height); L.g.setTransform(ctx.getTransform()); } else ctx.globalAlpha = haze ? 0.3 : 0.75; }
-      const G = L ? L.g : ctx;
-      G.fillStyle = c0; for (const [px, py, r] of P) disc(px + r * 0.06, py + r * 0.18, r * 1.02);
-      G.fillStyle = c1; for (const [px, py, r] of P) disc(px - r * 0.04, py - r * 0.04, r * 0.86);
-      G.fillStyle = c2; for (const [px, py, r] of P) disc(px - r * 0.22, py - r * 0.3, r * 0.44);
-    }
-    if (any && L) { ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.imageSmoothingEnabled = false; ctx.globalAlpha = haze ? 0.3 : 0.78; ctx.drawImage(L.c, 0, 0); ctx.restore(); }
+  // Dec 7 (Pat: "smoke effects look like bubbles"): the smoke and the blood mist are drawn pixel frames now
+  // (tools/art/fx/sacsmoke.py), puffs of billows on the shared bile, olive and smoke ramps that swell, churn and tear
+  // apart; the wide haze and the mist are thin veils of every other pixel. Each puff picks its frame size once, from
+  // how big it starts, and plays its frames over its life. Haze goes first, under the rest.
+  const ssFrame = (g) => Math.min(SS_NF - 1, Math.floor((1 - Math.max(0, g.life) / g.max) * SS_NF));
+  for (const haze of [true, false]) for (const g of sacGore) if (g.k === 'smoke' && !(g.wait > 0) && !!g.haze === haze) {
+    if (!g.ss) { g.ss = 'ss_' + 'gyb'[g.c] + (haze ? 'h0' : (g.r < 12 ? 's' : g.r < 22 ? 'm' : 'l') + (Math.random() * 2 | 0)) + '_'; g.sc = g.r < 12 ? 0.75 : 1; }
+    spr(g.ss + ssFrame(g), g.x, g.y, g.sc);
   }
-  ctx.globalAlpha = 1;
-  for (const g of sacGore) if (g.k === 'mist' && !(g.wait > 0)) { ctx.globalAlpha = 0.45 * Math.min(1, g.life / g.max * 2); ctx.fillStyle = '#5a0e1a'; D(g.x, g.y, g.r); ctx.globalAlpha *= 0.7; ctx.fillStyle = '#8c1e2c'; D(g.x - g.r * 0.2, g.y - g.r * 0.25, g.r * 0.55); }
+  for (const g of sacGore) if (g.k === 'mist' && !(g.wait > 0)) { if (!g.ss) g.ss = 'ss_rs' + (Math.random() * 2 | 0) + '_'; spr(g.ss + ssFrame(g), g.x, g.y, 1); }
   ctx.globalAlpha = 1;
   for (const g of sacGore) if (g.k === 'skin') { ctx.globalAlpha = Math.min(1, g.life); spr(g.key, g.x, g.y, g.sc, g.rot + 0.0001); }
   ctx.globalAlpha = 1;
