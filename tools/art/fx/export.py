@@ -14,6 +14,7 @@ import regulars as RG
 import sentry_ideas as SI
 import stage2_ideas as S2
 import import_gen as IG
+import gemini_bloom2 as GB2
 import gemini_moth as GMO
 import gemini_sower as GSO
 import gemini_sower3 as GS3
@@ -98,10 +99,13 @@ def jobs():
     for _w in ('wL', 'wR'):
         _h = IG.needler_parts(_np)[1][_w]
         yield f'st_needler_{_w}', (lambda w=_w: IG.needler_parts(_np)[0][w]), NS, {'px': _h[0] * 2 / NS, 'py': _h[1] * 2 / NS}
-    # the Gemini bloom isn't five-way symmetric (its tendril), so its spin frames cover the whole turn
-    _bp = os.path.join(ROOT, 'art', 'gen', 'bloom_gemini_v1.png'); BS = E * 42 / 43
-    yield 'st_bloom', lambda: IG.bloom_frame(_bp, 0), BS, {}
-    for i in range(75): yield f'st_bloom_r{i}', (lambda i=i: IG.bloom_frame(_bp, i * 360 / 75)), BS, {'glow': False}
+    # Dec 7 (Pat, one enemy look per stage): the bloom redrawn in Gemini as a hive bloom bursting out of a jet engine
+    # ring, cut on the art rules by gemini_bloom2.py (shared families, ink outline, 32 colours). It isn't five-way
+    # symmetric, so its spin frames cover the whole turn. The first Gemini bloom (bloom_gemini_v1.png, IG.bloom_frame)
+    # stays in the repo.
+    BS = E * 42 / 43
+    yield 'st_bloom', lambda: GB2.frame(0), BS, {'glowfn': GB2.glow}
+    for i in range(75): yield f'st_bloom_r{i}', (lambda i=i: GB2.frame(i * 360 / 75)), BS, {'glow': False}
     # v43 (Pat): ground enemies sit below you like the tanks: dimmed here, drawn at GROUND_K in the game
     yield 'st_husk', lambda: TK.dim(LY.husk()), E, {}
     for i in range(8): yield f'st_husk_f{i}', (lambda i=i: TK.dim(LY.husk(ring=i * math.pi / 3 / 8))), E, {'glow': False}
