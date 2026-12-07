@@ -22,7 +22,7 @@ function rumble(strong, weak, ms) {
 // One place for how hard each kind of moment hits: a freeze of the action (hit-stop), screen shake, a flash,
 // the controller's rumble. The sounds are played by the code that calls it.
 const IMPACT = {
-  kill:   { stop: 0.016, shake: 0.17, flash: 0,    rs: 0.26, rw: 0.45, ms: 100 },
+  kill:   { stop: 0.016, shake: 0,    flash: 0,    rs: 0.26, rw: 0.45, ms: 100 },   // Dec 7 (Pat: "yes lets test it"): small kills no longer shake; shake is kept for moments that carry news (research: rare shake)
   big:    { stop: 0.07, shake: 0.55, flash: 0.08, rs: 0.7,  rw: 0.8,  ms: 320 },
   blast:  { stop: 0.04, shake: 0.65,  flash: 0.1,  rs: 0.85, rw: 0.7,  ms: 360 },
   part:   { stop: 0.09, shake: 0.5,  flash: 0,    rs: 0.6,  rw: 0.7,  ms: 260 },   // v37: a boss part breaks
