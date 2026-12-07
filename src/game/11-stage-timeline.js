@@ -15,12 +15,13 @@ const TL1 = [
   [21.5, () => { bloomLine(6); droneWave('left', 4); }],
   [24.5, () => { droneWave('left', 4); droneWave('right', 4); }],
   [27, () => { sower(180, { ty: 120 }); droneWave('center', 5); }],
+  [29.5, () => { supplyPod(96); supplyPod(264, { core: true }); }],   // Dec 7 destructibles: the right-hand pod always hides a graft core
   [32, () => { thornsFlag = true; showBanner('THORNS', 'RED SHOTS CRACK YOUR SHELL', '#ff5d6c', 2.6); }],
   [34, () => { needler(80); needler(280, 0.3); droneWave('center', 4); }],
   [37, () => { sower(180); needler(60, 0.5); needler(300, 0.8); }],
   [40.5, () => { droneWave('right', 6); needler(120, 0.4); needler(240, 0.7); }],
   [41.5, () => briarWheel(180)],   // Dec 4 (Pat: fill the thin stretches): the thorns' first real test
-  [44, () => { bloomLine(3); }],   // Pat: the Halberd's flak-pod preview is cut for now
+  [44, () => { bloomLine(3); supplyPod(250); }],   // Pat: the Halberd's flak-pod preview is cut for now
   [48, () => needlerSquad(5)],
   [50.5, () => { bloomLine(5); needler(180, 0.6); droneWave('left', 4); }],
   [54, () => { droneWave('left', 5); droneWave('right', 5); needlerSquad(3); }],
@@ -33,6 +34,7 @@ const TL1 = [
   [79, () => { needlerSquad(5); droneWave('center', 6); }],
   [82.5, () => { sowerHelix(); bloomLine(4); }],
   [86, () => { droneWave('left', 5); droneWave('right', 5); needlerSquad(4); }],
+  [87.5, () => vault(262, { ty: 220 })],   // the quiet run-in to the hive ship: build plates, then spend them on the vault
   [89, () => { sower(180, { mode: 'rose' }); bloomLine(4); }],
   [97, () => startBoss()],
 ];

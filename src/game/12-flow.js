@@ -1,7 +1,7 @@
 // ---------- flow ----------
 function clearField(keepShell) {
   bossRef = null; ogFx = null; holdTimeline = false; banner = null; toast = null; flash = 0; shake = 0; hitStop = 0; victory = null;
-  shots = []; shards = []; eBullets = []; enemies = []; delayed = []; buds = []; hazards = []; cine = null; fleshReset(); stealClear(); mutClear(); atkClear(); slowClear(); rivalReset(); bloomReset(); buzzReset(); deathRings.length = 0; wrecks = []; wreckRain = 0; sacGore = []; sacRain = 0; sunfallReset();
+  shots = []; shards = []; eBullets = []; enemies = []; delayed = []; buds = []; cachesReset(); hazards = []; cine = null; fleshReset(); stealClear(); mutClear(); atkClear(); slowClear(); rivalReset(); bloomReset(); buzzReset(); deathRings.length = 0; wrecks = []; wreckRain = 0; sacGore = []; sacRain = 0; sunfallReset();
   stageT = 0; stateT = 0; evIdx = 0; chain = 0; thornsFlag = false;
   if (!keepShell) clearShell(false);
 }

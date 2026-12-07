@@ -58,7 +58,7 @@ function updateMut(dt) {
     spd = Math.min(s.kind === 'mirror' ? 520 : 420, spd + 700 * dt);
     s.vx = Math.cos(ang) * spd; s.vy = Math.sin(ang) * spd; s.x += s.vx * dt; s.y += s.vy * dt;
     if (Math.random() < 0.5) parts.push({ x: s.x, y: s.y, vx: 0, vy: 0, life: 0.18, max: 0.18, size: 2, kind: 'spark', color: s.kind === 'mirror' ? '#dff8ff' : '#9fff6a' });
-    const blocked = (e) => e.invuln;
+    const blocked = (e) => e.invuln || !!e.thru;
     const e = shotTarget(s.x, s.y, 3, blocked);
     if (e && !passOver(e, blocked)) { damage(e, s.kind === 'mirror' ? 3 : 0.8, 1); spark(s.x, s.y, 4, s.kind === 'mirror' ? '#dff8ff' : '#9fff6a', 100); mutShots.splice(i, 1); continue; }
     if (s.life <= 0 || s.y < -20 || s.y > H + 20 || s.x < -20 || s.x > W + 20) mutShots.splice(i, 1);

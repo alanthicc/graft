@@ -341,7 +341,7 @@ function render() {
     FL = false;
     drawFlesh(); drawStealSeeds(); drawMutFx();
     drawShots();
-    drawBuds();
+    drawBuds(); drawCores();   // a graft core over the medals it came with
     drawHazards();
     drawPlayer(); drawScorch(); drawVines();
     for (const e of enemies) if (e.drawAbove && !e.dead) e.drawAbove(e);   // v42: a ship flying in over your head
