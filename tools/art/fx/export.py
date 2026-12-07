@@ -16,6 +16,7 @@ import stage2_ideas as S2
 import import_gen as IG
 import gemini_bloom2 as GB2
 import gemini_hatch as GH
+import gemini_brood as GB
 import gemini_moth as GMO
 import gemini_sower as GSO
 import gemini_sower3 as GS3
@@ -122,14 +123,15 @@ def jobs():
     # ---- Stage 2 regulars ----
     # v48 (Pat's picks): the Maw leech and the Serpent lamprey; the mite stays as it was
     yield 'st_leech', S2.leech_maw, E, {}
-    yield 'st_lam_head', S2.lam_serpent_head, E, {}
+    # Dec 7 (Pat's Gemini lamprey, the brood look; the head's wings trimmed off at his ask): fx/gemini_brood.py
+    yield 'st_lam_head', lambda: GB.piece('lam_head'), E, {'glowfn': GH.glow}
     for k in ('tur_base', 'tur_gun', 'mite', 'sp_core', 'sp_arm'):
         yield 'st_' + k, ((lambda k=k: TK.dim(getattr(LY, k)())) if k in ('tur_base', 'tur_gun') else getattr(LY, k)), E, {}
-    yield 'st_lam_seg', S2.lam_serpent_seg, E, {}
+    yield 'st_lam_seg', lambda: GB.piece('lam_seg'), E, {'glowfn': GH.glow}
     # v45 (Pat's pick): the Nautilus; its shell spins for the ring, the flesh and eye sit in its mouth, the tentacles are drawn live
     yield 'st_naut_shell', lambda: SI.nautilus(part='shell'), E, {}
     yield 'st_naut_body', lambda: SI.nautilus(part='body'), E, {}
-    yield 'st_lam_seg2', lambda: S2.lam_serpent_seg(1), E, {}
+    yield 'st_lam_seg2', lambda: GB.piece('lam_seg'), E, {'glowfn': GH.glow}
     # ---- the Lattice Warden as the possessed warship ----
     Z = 0.78
     yield 'st_ws_hull', lambda: PZ.warship(z=Z, parts=True), B, {}

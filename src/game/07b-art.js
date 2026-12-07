@@ -171,10 +171,20 @@ function skinKey(k) {
   if (r === undefined) { const b = 'sb' + k.slice(2); r = SKIN_K[k] = typeof ART_SRC !== 'undefined' && ART_SRC[b] ? b : k; }
   return r;
 }
+// Dec 7 (one enemy look per stage): a Stage 1 jet another stage borrows wears that stage's colour skin, KEY_stN
+// (and KEY_stN_glow), made by tools/art/stage_skin.py. Stage 2: the Matriarch's chitin, bone trim, red eyes.
+const STAGE_SKIN = { 2: {} };
+function stageSkin(k) {
+  if (k.charCodeAt(0) !== 115 || k.charCodeAt(1) !== 116) return k;
+  const C = STAGE_SKIN[stageN]; let r = C[k];
+  if (r === undefined) { const b = k.endsWith('_glow') ? k.slice(0, -5) + '_st' + stageN + '_glow' : k + '_st' + stageN; r = C[k] = typeof ART_SRC !== 'undefined' && ART_SRC[b] ? b : k; }
+  return r;
+}
 // ART_DIM px/py (game units) is the offset from the image centre to the sprite's pivot, which lands on (x, y);
 // oy then pushes the sprite out along its own y axis (petals on a ring)
 function spr(k, x, y, sc, rot, oy) {
   if (SHIP !== OLD_LANCER) { const g = shipPlateKey(k); if (g !== k) k = g; else if (SKIN) k = skinKey(k); } else if (SKIN) k = skinKey(k);
+  if (STAGE_SKIN[stageN]) k = stageSkin(k);
   if (!artOk(k)) return false;
   const s = SPR[k], d = ART_DIM[k]; let w = s.w * sc, h = s.h * sc;
   ctx.save(); ctx.translate(x, y); if (rot) ctx.rotate(rot);
@@ -220,6 +230,7 @@ function snapPx(x0, y0) {
 // an additive glow layer (NAME_glow.png) at the given strength, so veins, eyes and engines can pulse
 function sprGlow(k, x, y, sc, rot, a, oy) {
   if (SHIP !== OLD_LANCER) { const g = shipPlateKey(k); if (g !== k) k = g; else if (SKIN) k = skinKey(k); } else if (SKIN) k = skinKey(k);
+  if (STAGE_SKIN[stageN]) k = stageSkin(k);
   if (!artOk(k) || !(a > 0)) return false;
   const s = SPR[k], d = ART_DIM[k], w = s.w * sc, h = s.h * sc;
   if (oy) { x -= Math.sin(rot || 0) * oy; y += Math.cos(rot || 0) * oy; }

@@ -11,7 +11,8 @@ function drawLamprey(e) {
     if (ok) sprE(i % 2 ? 'st_lam_seg2' : 'st_lam_seg', p[0], p[1], rot, pulse); else fallbackBlob(p[0], p[1], 8, '#5a4560');
   }
   const p0 = e.segPos[0], hr = p0 ? Math.atan2(e.y - p0[1], e.x - p0[0]) - Math.PI / 2 : 0;
-  if (ok) sprE('st_lam_head', e.x, e.y, hr, 0.6 + 0.4 * Math.sin(t * 8) + (e.rodT < 0.3 ? 0.8 : 0)); else fallbackBlob(e.x, e.y, 10, '#8c2862');
+  // Dec 7: the brood head's eye cluster glows at half strength, like the insect drone's, so it stays red, not bullet pink
+  if (ok) sprE('st_lam_head', e.x, e.y, hr, 0.5 * (0.6 + 0.4 * Math.sin(t * 8) + (e.rodT < 0.3 ? 0.8 : 0))); else fallbackBlob(e.x, e.y, 10, '#8c2862');
 }
 function drawTurret(e) {
   if (!artOk('st_tur_base')) { fallbackBlob(e.x, e.y, 14, '#3a2b3f'); return; }
