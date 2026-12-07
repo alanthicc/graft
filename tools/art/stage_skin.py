@@ -25,7 +25,8 @@ def _fam(*names):
     return out
 
 # the borrowed jets in each stage (sprite key prefixes, every frame and part)
-BORROWED = {2: ['st_needler', 'st_sower', 'st_bloom', 'st_lens']}
+BORROWED = {2: ['st_needler', 'st_sower', 'st_bloom', 'st_lens'],
+            3: ['st_drone', 'st_needler', 'st_sower', 'st_bloom']}
 # Stage 2: sorted by hue, not by family (the Stage 1 jets carry Gemini lights and copper off the families)
 S2_GREY = [tuple(c) for c in FAM['grey'][1:15]]
 S2_BLUE = [tuple(c) for c in FAM['steel_blue'][:8]]
@@ -59,12 +60,25 @@ def s2_map(c, glow=False):
         return _by_L(S2_BLUE if C > 0.05 and L < 0.6 else S2_GREY, chitin_L(L))
     return c
 
-MAPS = {2: s2_map}
+# Stage 3, the sun catchers: the Heliostat's own steel, copper and graft flesh already match the fleet's, so the
+# plate, trim and flesh stay; the fleet's blue and cyan lights (engines, wing lights, glows) turn to the sun's fire,
+# the shared fire ramp, like the lens's new sun eye.
+S3_FIRE = [tuple(c) for c in FAM['fire'][3:8]] + [tuple(FAM['fire'][10])]   # skips butter yellow and the step beside it (near pickup gold)
+
+def s3_map(c, glow=False):
+    if c == INK: return c
+    L, C, h = _lch(c)
+    cool = 180 <= h <= 300
+    if glow: return _by_L(S3_FIRE, L) if cool and C > 0.03 else c
+    if cool and (L > 0.66 and C > 0.07 or C >= 0.12 or L > 0.86 and C > 0.04): return _by_L(S3_FIRE, L)
+    return c
+
+MAPS = {2: s2_map, 3: s3_map}
 
 def keys(stage):
     out = []
     for f in sorted(os.listdir(PIX)):
-        if not f.endswith('.png') or f'_st{stage}' in f: continue
+        if not f.endswith('.png') or '_st' in f[3:] or '_s2' in f: continue
         k = f[:-4]
         if any(k.startswith(p) for p in BORROWED[stage]): out.append(k)
     return out

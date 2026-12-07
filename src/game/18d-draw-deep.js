@@ -17,10 +17,11 @@ function drawMine(e) {
   if (bl) glowDot(e.x, e.y, 10, 'rgba(255,200,120,0.8)');
 }
 function drawWeaver(e) {
+  // Dec 7: a weaver is one of the Heliostat's mirror dishes (tools/art/sun3.py), drawn square to the grid (no wobble)
   const P = e.pair;
   if (e.side < 0 && P && !P.dead && !P.gone) drawBeam(e.x, e.y, P.x, P.y, Math.min(1, e.t / 1.2), '#ff8a20');
   if (!artOk('st_weaver')) { fallbackBlob(e.x, e.y, 8, '#e08a20'); return; }
-  scaledAt(e.x, e.y, ENEMY_S, () => sg('st_weaver', e.x, e.y, 1, Math.sin(e.t * 3) * 0.1 + 0.0001, 0.7 + 0.3 * Math.sin(e.t * 9)));
+  scaledAt(e.x, e.y, ENEMY_S, () => sg('st_weaver', e.x, e.y, 1, 0, 0.6 + 0.4 * Math.sin(e.t * 9)));
 }
 function drawLancer(e) {
   // a small spinneret core, its lens flaring as it fires
