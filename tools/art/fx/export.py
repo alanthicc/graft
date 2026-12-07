@@ -155,12 +155,22 @@ def jobs():
     yield 'st_hs_hullR', lambda: GHS.ship()['hullR'], B, {'glowfn': GHS.glow_ship}
     yield 'st_hs_core', GHS.core, B, {'glowfn': GHS.glow_core}
     yield 'st_hs_sat', GHS.sat, B, {'glowfn': GHS.glow_sat}
+    # Dec 7 (Pat's own no-reference Gemini Broodline, redrawn by Gemini with the drone's grafted bubble flesh, in the
+    # brood's colours): fx/gemini_brood.py bl3_*. Only the eyes and the opened carriage's core glow. The tail turns
+    # about its neck and the leg about its hip ball (11b2-broodline.js places those joints).
+    yield 'st_bl_head', lambda: GB.piece('bl3_head'), B, {'glowfn': GH.glow}
+    yield 'st_bl_open', lambda: GB.piece('bl3_open'), B, {'glowfn': GB.glow_v2}
+    for _k in ('seg', 'wreck'):
+        yield f'st_bl_{_k}', (lambda k=_k: GB.piece('bl3_' + k)), B, {'glow': False}
+    for _k, _end in (('tail', 'bottom'), ('leg', 'left')):
+        _p = GB.piece('bl3_' + _k); _h, _w = _p.shape[:2]; _x, _y = GB.pivot('bl3_' + _k, _end)
+        yield f'st_bl_{_k}', (lambda k=_k: GB.piece('bl3_' + k)), B, {'glow': False, 'px': (_x - _w / 2) * 2 / B, 'py': (_y - _h / 2) * 2 / B}
     # more stages are added to EXTRA by the modules that draw them (a key drawn above, like the Gemini moth, wins)
     for j in EXTRA:
         if j[0] not in GEMINI_KEYS: yield j
 
 EXTRA = []
-GEMINI_KEYS = {'st_moth', 'st_weaver', 'st_hs_hull', 'st_hs_hullL', 'st_hs_hullR', 'st_hs_core', 'st_hs_sat'}
+GEMINI_KEYS = {'st_bl_head', 'st_bl_seg', 'st_bl_open', 'st_bl_wreck', 'st_bl_tail', 'st_bl_leg', 'st_moth', 'st_weaver', 'st_hs_hull', 'st_hs_hullL', 'st_hs_hullR', 'st_hs_core', 'st_hs_sat'}
 try:
     import stage35 as S35
     EXTRA += list(S35.jobs(ENEMY, BOSS))

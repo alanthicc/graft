@@ -153,20 +153,21 @@ function drawBroodline(e) {
   if (!artOk('st_bl_head')) { ctx.fillStyle = '#7d9ab0'; for (const p of e.segPos) { ctx.beginPath(); ctx.arc(p.x, p.y, 14, 0, TAU); ctx.fill(); } ctx.beginPath(); ctx.arc(e.x, e.y, 20, 0, TAU); ctx.fill(); return true; }
   const segs = []; for (const o of enemies) if (o.parent === e && o.type === 'bl_seg' && !o.dead) segs[o.i] = o;
   // tail first, then the carriages back to front, so the head sits on top
-  const tp = e.segPos[BL_N];
-  if (tp) blSpr('st_bl_tail', tp.x, tp.y, tp.r);
+  // Dec 7 (Gemini v2): the tail turns about its neck, set just behind the last carriage
+  const tp = e.segPos[BL_N], tq = e.segPos[BL_N - 1];
+  if (tp && tq) blSpr('st_bl_tail', tq.x + (tp.x - tq.x) * 0.6, tq.y + (tp.y - tq.y) * 0.6, tp.r);
   for (let i = BL_N - 1; i >= 0; i--) {
     const p = e.segPos[i]; if (!p) continue;
     const s = segs[i];
     // the legs paddle in a wave down the body
     for (const sd of [-1, 1]) {
       const sw = Math.sin(e.t * 9 - i * 0.9 + (sd > 0 ? 0 : Math.PI)) * 0.35;
-      const c = Math.cos(p.r), sn = Math.sin(p.r), hx = p.x + c * sd * 17, hy = p.y + sn * sd * 17;
+      const c = Math.cos(p.r), sn = Math.sin(p.r), hx = p.x + c * sd * 19, hy = p.y + sn * sd * 19;   // Dec 7: the hip ball sits under the carriage's rim
       ctx.save(); ctx.translate(hx, hy); ctx.rotate(p.r + sd * sw); ctx.scale(sd * BL_K, BL_K); spr('st_bl_leg', 0, 0, 1, 0.0001); ctx.restore();
     }
     const k = !s ? 'st_bl_wreck' : s.shut > 0.5 ? 'st_bl_open' : 'st_bl_seg';
     blSpr(k, p.x, p.y, p.r);
-    if (s && s.shut > 0.5) glowDot(p.x, p.y, 10 + Math.sin(t * 10 + i) * 2, 'rgba(120,232,204,0.45)');
+    if (s && s.shut > 0.5) glowDot(p.x, p.y, 10 + Math.sin(t * 10 + i) * 2, 'rgba(199,65,79,0.4)');   // Dec 7: the brood's red, cyan is the player's
     if (s && s.openIn > 0 && s.openIn < 0.3) glowDot(p.x, p.y, 7, 'rgba(160,220,255,0.5)');
   }
   // the head, the mandibles kicking out on a snap

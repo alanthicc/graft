@@ -42,6 +42,30 @@ PIECES = {
     'bl_wreck': dict(bristles=True, graft='bl_wreck', src='broodline_gemini_v1.png', box=(845, 30, 1235, 570), gp=5.98, k=2.0, flip=True, cap=31),
     'bl_tail': dict(bristles=True, graft='bl_tail', src='broodline_gemini_v1.png', box=(1240, 30, 1555, 580), gp=5.98, k=2.0, flip=True, cap=31),
     'bl_leg': dict(bristles=True, graft='bl_leg', src='broodline_gemini_v1.png', box=(1560, 150, 1800, 450), gp=5.98, k=2.0, cap=31),
+    # Broodline v2 (Pat, Dec 7 12:49 PM: his no-reference Gemini concept, "recolor it with the rest of the brood"; 12:50 PM
+    # "seperate the tail from the open body part"). Gemini drew it at ~5.35 px a pixel and soft, so its grid is read only
+    # roughly. The head keeps that pixel (k=1, about today's head); carriages, tail and leg take 1.35 of it so a carriage
+    # stays about one gap long. Olive chitin and blue steel go to the brood's grey/steel chitin, the green circuit
+    # glow to the brood's red, brass bolts to copper. The tail is cut off the open carriage at its neck and turned end
+    # for end, so it trails behind the last carriage.
+    'bl2_head': dict(v2=True, src='broodline_gemini_v2.png', box=(140, 10, 480, 345), gp=5.35, k=1.0, cap=47),
+    'bl2_seg': dict(v2=True, src='broodline_gemini_v2.png', box=(505, 15, 900, 268), gp=5.35, k=1.35, cap=40),
+    'bl2_open': dict(v2=True, src='broodline_gemini_v2.png', box=(500, 275, 912, 516), gp=5.35, k=1.35, cap=40,
+                     cut=[[(630, 499), (760, 499), (760, 520), (630, 520)]]),
+    'bl2_wreck': dict(v2=True, wreck=True, src='broodline_gemini_v2.png', box=(500, 275, 912, 516), gp=5.35, k=1.35, cap=40,
+                      cut=[[(630, 499), (760, 499), (760, 520), (630, 520)]]),
+    'bl2_tail': dict(v2=True, src='broodline_gemini_v2.png', box=(420, 499, 805, 745), gp=5.35, k=1.35, cap=40, flip=True,
+                     cut=[[(420, 499), (628, 499), (628, 532), (420, 532)], [(768, 499), (805, 499), (805, 532), (768, 532)]]),
+    'bl2_leg': dict(v2=True, src='broodline_gemini_v2.png', box=(928, 258, 1252, 528), gp=5.35, k=1.35, cap=31),
+    # Broodline v3 (Pat, Dec 7 1:02 PM, "lets try this for now"): Gemini's redraw of the v2 pieces with the drone's
+    # grafted pockets of bubble flesh, already in the brood's colours, one row at ~7 px a pixel. Each piece keeps its
+    # v2 size. Gemini drew the wreck too, so it is cut as drawn.
+    'bl3_head': dict(v2=True, src='broodline_gemini_v3.png', box=(10, 8, 456, 446), size=61, cap=47),
+    'bl3_seg': dict(v2=True, src='broodline_gemini_v3.png', box=(460, 8, 832, 260), size=51, cap=40),
+    'bl3_open': dict(v2=True, src='broodline_gemini_v3.png', box=(832, 8, 1229, 246), size=55, cap=40),
+    'bl3_wreck': dict(v2=True, src='broodline_gemini_v3.png', box=(1229, 8, 1622, 246), size=55, cap=40),
+    'bl3_tail': dict(v2=True, src='broodline_gemini_v3.png', box=(1622, 8, 1976, 260), size=50, cap=40),
+    'bl3_leg': dict(v2=True, src='broodline_gemini_v3.png', box=(1976, 8, 2295, 274), size=43, cap=31),
     # Leech (Pat, Dec 7 12:27 PM), at ~10 px a pixel; k=2 brings it to about today's leech length
     'leech': dict(bristles=True, src='leech_gemini_v1.png', box=(0, 0, 928, 1130), gp=9.98, k=2.0, cap=31),
 }
@@ -50,21 +74,26 @@ BIG3 = ['hl.', 'lmm', '.md']                       # 3x3 eye, glint top left, in
 MID2 = ['hm', 'md']
 SMALL1 = ['l']
 
+def _byL(lab, fam, lift=1.0):
+    fl = GH._lab(fam); return tuple(int(v) for v in fam[int(np.abs(fl[:, 0] - lab[0] * lift).argmin())])
+
 def _mask(poly, shape):
     im = Image.new('L', (shape[1], shape[0]), 0); ImageDraw.Draw(im).polygon(poly, fill=1); return np.asarray(im, bool)
 
 def piece(name, k=2.0):
     P = PIECES[name]; gp = P.get('gp', GP); k = P.get('k', k)
+    if P.get('v2'): return piece_v2(P, gp * k)
     src = np.asarray(Image.open(os.path.join(GEN, P['src'])).convert('RGB')).astype(np.float32)
     x0b, y0b, x1b, y1b = P['box']
     r, g, b = src[..., 0], src[..., 1], src[..., 2]
     bg = (r - g > 90) & (b - g > 90) & (r > 150) & (b > 150)
     # the magenta-blended fringe round thin dark strokes (bristles, outline): dark is ink, light is background
-    if P.get('bristles'):
+    if P.get('bristles') or P.get('v2'):
         fr = ~bg & (r - g > 45) & (b - g > 45)
         src = src.copy(); src[fr & (r + b < 330)] = INK; bg |= fr & (r + b >= 330)
     inbox = np.zeros(bg.shape, bool); inbox[y0b:y1b, x0b:x1b] = True
     bg |= ~inbox
+    for poly in P.get('cut', ()): bg |= _mask(poly, bg.shape)
     wing = np.zeros(bg.shape, bool)
     if 'keep' in P:
         bg |= ~_mask(P['keep'], bg.shape)
@@ -86,7 +115,11 @@ def piece(name, k=2.0):
             if P.get('bristles') and m.size and m.mean() < 0.5 and dark[int(y0):int(y0 + pitch) + 1, int(x0):int(x0 + pitch) + 1].mean() > 0.18: hair[j, i] = True
             if m.size == 0 or m.mean() < 0.5: continue
             wg[j, i] = wing[a:bb, c:d][m].mean() > 0.3
-            rgb[j, i] = np.median(src[a:bb, c:d][m], 0); op[j, i] = True
+            if P.get('v2'):                          # a soft picture finer than our grid: area mean, not a point sample
+                A_, B_, C_, D_ = int(y0), int(y0 + pitch) + 1, int(x0), int(x0 + pitch) + 1
+                mm = ~bg[A_:B_, C_:D_]; rgb[j, i] = src[A_:B_, C_:D_][mm].mean(0)
+            else: rgb[j, i] = np.median(src[a:bb, c:d][m], 0)
+            op[j, i] = True
     to_tex = lambda x, y: (int((y - fy) // pitch) - j0, int((x - fx) // pitch) - i0)
     lab = GH._lab(rgb.reshape(-1, 3)).reshape(h, w, 3)
     L, A, B = lab[..., 0], lab[..., 1], lab[..., 2]
@@ -99,7 +132,22 @@ def piece(name, k=2.0):
     mem = op & ~red & ~bone & ~ink & (C > 0.025) & ((hue > 270) | (hue < 70))
     if 'keep' in P: wg |= mem & (np.arange(h)[:, None] < h * 0.5)   # wing scraps left on the shell go too
     out = np.zeros((h, w, 4), np.uint8)
-    for y, x in zip(*np.where(op)):
+    if P.get('v2'):                                  # the v2 Broodline's own classes (see PIECES)
+        green = op & ~ink & (C > 0.06) & (hue > 115) & (hue < 180)
+        bone = op & ~ink & (hue > 50) & (hue < 115) & (L > 0.72) & (C > 0.02)
+        red = op & ~ink & ~bone & (C > 0.06) & ((hue < 40) | (hue > 280))
+        cop = op & ~ink & ~bone & ~green & (C > 0.05) & (hue >= 40) & (hue < 88)
+        glow_f = GH.FLESH[2:7] if P.get('wreck') else GH.FLESH[:12]
+        for y, x in zip(*np.where(op & ~ink)):
+            if green[y, x]: c = _byL(lab[y, x], glow_f, 1.15)
+            elif bone[y, x]: c = GH._near(lab[y, x], GH.FLESH[2:8] if P.get('wreck') else GH.BONE)
+            elif red[y, x]: c = GH._near(lab[y, x], GH.FLESH[2:7] if P.get('wreck') else GH.FLESH)
+            elif cop[y, x]: c = GH._near(lab[y, x], CU)
+            else: c = GH._near(lab[y, x], GH.CHITIN)
+            out[y, x, :3] = c; out[y, x, 3] = 255
+        wg[:] = False
+    else:
+      for y, x in zip(*np.where(op)):
         if ink[y, x]: continue
         fam = GH.BONE if bone[y, x] else GH.FLESH if red[y, x] or glint[y, x] else GH.MEMBRANE if mem[y, x] else GH.CHITIN
         out[y, x, :3] = GH._near(lab[y, x], fam); out[y, x, 3] = 255
@@ -131,6 +179,85 @@ def piece(name, k=2.0):
     q[keep, :3] = INK; q[keep, 3] = 255
     GH._cap(q, P.get('cap', GH.CAP - 1))
     return q
+
+_V2 = {}
+def _v2_src(path):
+    """the v2 picture with its magenta fringe settled (dark fringe is ink, light is background), and the chitin's
+    lightness range over the whole sheet, so every piece is stretched onto the brood's ramp the same way"""
+    if path in _V2: return _V2[path]
+    a = np.asarray(Image.open(path).convert('RGB')).astype(np.float32); r, g, b = a[..., 0], a[..., 1], a[..., 2]
+    bg = (r - g > 90) & (b - g > 90) & (r > 150) & (b > 150)
+    fr = ~bg & (r - g > 40) & (b - g > 40)
+    a = a.copy(); a[fr & (r + b < 330)] = INK; bg |= fr & (r + b >= 330)
+    lab = GH._lab(a[~bg][::7]); C = np.hypot(lab[:, 1], lab[:, 2])
+    L = lab[(C < 0.06) & (lab[:, 0] > 0.2), 0]
+    _V2[path] = (a, bg, float(np.percentile(L, 3)), float(np.percentile(L, 98))); return _V2[path]
+
+def piece_v2(P, pitch):
+    """Pat's v2 Broodline: Gemini drew it finer than our grid (about 2.7 px a pixel) and soft, so the piece is
+    downsized as a picture (Lanczos keeps its edges), then each art pixel takes the brood's colour for what it shows,
+    its chitin lightness stretched over the brood ramp so the plates keep Gemini's light"""
+    a, bg0, lo, hi = _v2_src(os.path.join(GEN, P['src']))
+    x0, y0, x1, y1 = P['box']; bg = bg0[y0:y1, x0:x1].copy()
+    for poly in P.get('cut', ()): bg |= _mask([(x - x0, y - y0) for x, y in poly], bg.shape)
+    ys, xs = np.where(~bg); bx0, bx1, by0, by1 = xs.min(), xs.max() + 1, ys.min(), ys.max() + 1
+    crop = a[y0:y1, x0:x1][by0:by1, bx0:bx1].copy(); cbg = bg[by0:by1, bx0:bx1]; crop[cbg] = INK
+    if 'size' in P: pitch = crop.shape[1] / P['size']
+    W, H = max(1, round(crop.shape[1] / pitch)), max(1, round(crop.shape[0] / pitch))
+    sm = np.asarray(Image.fromarray(crop.clip(0, 255).astype(np.uint8)).resize((W, H), Image.LANCZOS)).astype(np.float32)
+    al = np.asarray(Image.fromarray((~cbg * 255).astype(np.uint8)).resize((W, H), Image.BOX)) > 127
+    lab = GH._lab(sm.reshape(-1, 3)).reshape(H, W, 3)
+    wreck = P.get('wreck'); fam = GH.CHITIN; fl = GH._lab(fam); grey = list(range(14)); blue = list(range(14, len(fam)))
+    Lmin, Lmax = fl[:, 0].min(), fl[:, 0].max()
+    def byL(Lt, idx, f=fam, flab=fl): return tuple(f[min(idx, key=lambda i: abs(flab[i, 0] - Lt))])
+    glowf = GH.FLESH[2:7] if wreck else GH.FLESH[:12]; gl = GH._lab(glowf)
+    bone = GH.FLESH[2:8] if wreck else GH.BONE; bl = GH._lab(bone); cl = GH._lab(CU)
+    out = np.zeros((H, W, 4), np.uint8)
+    for y in range(H):
+        for x in range(W):
+            if not al[y, x]: continue
+            l = lab[y, x]; C = np.hypot(l[1], l[2]); hue = np.degrees(np.arctan2(l[2], l[1])) % 360
+            t = min(1.0, max(0.0, (l[0] - lo) / (hi - lo))); Lt = Lmin + t * (Lmax - Lmin)
+            if 'size' in P: Lt = l[0]                                             # v3 is already on the brood ramp
+            if wreck: Lt = Lmin + (Lt - Lmin) * 0.8
+            if l[0] < 0.2 and C < 0.05: c = INK
+            elif C > 0.06 and 115 < hue < 180:                                    # Gemini's green circuit glow
+                c = tuple(glowf[int(np.abs(gl[:, 0] - min(l[0] * 1.15, gl[:, 0].max())).argmin())])
+            elif 50 < hue < 115 and l[0] > 0.72 and C > 0.02:                     # the bone stinger
+                c = tuple(bone[int(np.abs(bl[:, 0] - l[0]).argmin())])
+            elif C > (0.05 if 'size' in P else 0.08) and (hue < 40 or hue > 290):   # red eyes, flesh
+                c = GH._near(l, GH.FLESH[2:7] if wreck else GH.FLESH)
+            elif C > 0.05 and 40 <= hue < 88:                                     # brass bolts: copper
+                c = tuple(CU[int(np.abs(cl[:, 0] - l[0]).argmin())])
+            elif 200 < hue < 290 and C > (0.034 if 'size' in P else 0.015): c = byL(Lt, blue)   # grafted steel
+            else: c = byL(Lt, grey)                                                # chitin
+            out[y, x, :3] = c; out[y, x, 3] = 255
+    if 'size' in P:                                   # Gemini's own outline: peel it, ours goes back on below
+        for _ in range(1):
+            o = out[..., 3] > 0; edge = np.zeros_like(o)
+            for dy, dx in ((-1, 0), (1, 0), (0, -1), (0, 1)):
+                sh = np.zeros_like(o); sh[max(dy, 0):o.shape[0] + min(dy, 0), max(dx, 0):o.shape[1] + min(dx, 0)] = \
+                    o[max(-dy, 0):o.shape[0] + min(-dy, 0), max(-dx, 0):o.shape[1] + min(-dx, 0)]
+                edge |= o & ~sh
+            dk = edge & (out[..., :3].astype(int).sum(-1) < 120); out[dk] = 0
+    if P.get('flip'): out = out[::-1].copy()
+    q = np.zeros((H + 2, W + 2, 4), np.uint8); q[1:-1, 1:-1] = out
+    q = IG._reoutline(IG._cv(q)).px
+    GH._cap(q, P.get('cap', GH.CAP - 1))
+    return q
+
+def pivot(name, end='bottom'):
+    """where a v2 part joins the body, in art px from its top left: the middle of its bottom rows (the tail's neck)
+    or of its left columns (the leg's hip ball)"""
+    a = piece(name)[..., 3] > 0; ys, xs = np.where(a)
+    if end == 'bottom': m = ys >= ys.max() - 3; return float(xs[m].mean()), float(ys.max() - 1)
+    m = xs <= xs.min() + 4; return float(xs.min() + 3), float(ys[m].mean())
+
+def glow_v2(px):
+    """the opened carriage's circuit glows, all of it: the hot red steps"""
+    rgb = px[..., :3]; hot = np.zeros(px.shape[:2], bool)
+    for c in GH.FLESH[8:12]: hot |= np.all(rgb == c, -1)
+    hot &= px[..., 3] > 0; g = np.zeros_like(px); g[hot] = px[hot]; return g, hot.any()
 
 def _stamp(out, P, to_tex, pitch):
     h, w = out.shape[:2]; ec = dict(GH.EYE, h=GH.EYE['hl'])
