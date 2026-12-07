@@ -19,6 +19,7 @@ R['amber'] = [hx(c) for c in ['#2a1404', '#552808', '#8a420c', '#c46a14', '#f29a
 # 8:01 PM Pat said yes to more yellow: #ffcc6e, a butter step as far from pickup gold as the steps beside it.
 R['fire'] = [hx(c) for c in ['#2c0f12', '#4e1514', '#7a1e18', '#a8291a', '#e04a16', '#fa6a1e', '#ff8c26', '#ffaa38', '#ffcc6e', '#ffe2a8', '#fff6dc', '#fffef8']]
 R['smoke'] = [hx(c) for c in ['#140e12', '#221a20', '#342a32', '#4a3e46', '#625660']]                    # what the fire cools into
+R['shell'] = [hx(c) for c in ['#775c55', '#886f65', '#9a8276', '#ac9688', '#bfab9a', '#d2c0ac', '#e5d5bf']]  # eggshell: pale warm mauve-cream (Matriarch eggs, horns, fangs; Dec 7 colour review)
 R['olive'] = [hx(c) for c in ['#161406', '#2e2a0c', '#524a16', '#7a6e22', '#a99a34', '#d6c458', '#f4ea9c']]   # Stage 4 bile olive-gold
 R['sky'] = [hx(c) for c in ['#0a1624', '#132a40', '#1f4566', '#2f6a94', '#4f96c2', '#8cc6e6']]                  # Stage 1 sky blue
 R['violet'] = [hx(c) for c in ['#0c0818', '#1a1132', '#2c1c54', '#44297e', '#6440ac', '#8f6ad6', '#c4b0f4']]   # Stage 5
@@ -100,7 +101,7 @@ FAM = {
     'violet': _widen(R['violet'] + R['violet_deep']),
     'indigo': _widen(R['indigo'] + R['indigo_deep']),
     'slate_dusk': _widen(R['void'] + R['slate_dusk']),
-    **{k: _widen(R[k]) for k in ['dusk', 'cyan', 'amber', 'fire', 'smoke', 'olive', 'sky', 'bone', 'bile', 'foam', 'steel_blue', 'rust']},
+    **{k: _widen(R[k]) for k in ['dusk', 'cyan', 'amber', 'fire', 'smoke', 'olive', 'sky', 'bone', 'bile', 'foam', 'steel_blue', 'rust', 'shell']},
 }
 
 def flatten(rgb, op, n, r=4, sr=14.0):

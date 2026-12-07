@@ -12,7 +12,8 @@
 # backgrounds up to 64. A family of frames (turn or flap frames) is changed only if every frame stays within it, so frames
 # never disagree.
 # Run it after the script that writes a sprite (it reads and writes art/pixel/<key>.png in place):
-#   python3 tools/art/reshade.py [--dry] key_or_prefix ...      e.g. st_drone st_bloom_r st_dn_
+#   python3 tools/art/reshade.py [--dry] [--snap] key_or_prefix ...      e.g. st_drone st_bloom_r st_dn_
+# --snap first moves near-miss shades (within 0.06 OKLab, same hue) onto the family colour, for script sprites off the families.
 import sys, os, re
 import numpy as np
 from PIL import Image
@@ -92,24 +93,43 @@ def blend(a):
     for y, x in ch: o[y, x, :3] = PAL[target[y, x]]
     return o, len(ch)
 
+SNAP = 0.06   # --snap: a colour this close to a family colour, and of the same hue, moves onto it
+
+def snap(a):
+    """--snap: move each near-family colour onto the family colour nearest it, when the two share a hue, so script
+    sprites drawn in their own near-miss shades join the shared families before re-shading. Ink and reserved colours
+    stay. Returns the snapped copy and how many pixels moved."""
+    op = a[..., 3] >= 128
+    cols, inv = np.unique(a[..., :3].reshape(-1, 3), axis=0, return_inverse=True)
+    K = oklab(cols.astype(float)); d = np.sqrt(((K[:, None] - PALK[None]) ** 2).sum(-1))
+    ab = np.sqrt(((K[:, None, 1:] - PALK[None, :, 1:]) ** 2).sum(-1))
+    d[ab > HUE] = 9; j = d.argmin(1); ok = d.min(1) <= SNAP
+    lum = cols @ np.array([0.2126, 0.7152, 0.0722])
+    ok &= (lum >= 24) & ~(cols == np.array(OUTLINE)).all(1)
+    for c in RESERVED: ok &= ~(cols == np.array(c)).all(1)
+    new = np.where(ok[:, None], PAL[j], cols).astype(np.uint8)
+    o = a.copy(); o[..., :3] = np.where(op[..., None], new[inv.reshape(a.shape[:2])], a[..., :3])
+    return o, int((op & ok[inv.reshape(a.shape[:2])] & (o[..., :3] != a[..., :3]).any(-1)).sum())
+
 def ncol(a): return len(np.unique(a[a[..., 3] >= 128][:, :3], axis=0))
 
 def family(k): return re.sub(r'(_r?\d+|\d+)$', '', k)
 
-def plan(key):
+def plan(key, snapping=False):
     p = os.path.join(ROOT, key + '.png')
     a = np.array(Image.open(p).convert('RGBA'))
     d = doubled(a)
     art = a[0::2, 0::2] if d else a
-    b, n = blend(art)
+    s, ns = snap(art) if snapping else (art, 0)
+    b, n = blend(s); n += ns
     return dict(key=key, path=p, d=d, a=a, b=b, n=n, c0=ncol(art), c1=ncol(b), lim=budget(*art.shape[1::-1]))
 
 if __name__ == '__main__':
-    args = sys.argv[1:]; dry = '--dry' in args; args = [x for x in args if x != '--dry']
+    args = sys.argv[1:]; dry = '--dry' in args; sn = '--snap' in args; args = [x for x in args if x not in ('--dry', '--snap')]
     keys = sorted(f[:-4] for f in os.listdir(ROOT) if f.endswith('.png') and not f.endswith('_glow.png')
                   and not f[:-4].endswith('_shadow') and any(f.startswith(w) for w in args))
     fams = {}
-    for k in keys: fams.setdefault(family(k), []).append(plan(k))
+    for k in keys: fams.setdefault(family(k), []).append(plan(k, sn))
     for fam, rs in fams.items():
         over = [r for r in rs if r['c1'] > r['lim'] and r['c1'] > r['c0']]
         for r in rs:

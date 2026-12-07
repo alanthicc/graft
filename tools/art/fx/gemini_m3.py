@@ -45,7 +45,52 @@ def palette():
         _PAL = np.array(q.getpalette()[:48 * 3], np.float32).reshape(48, 3); np.save(cache, _PAL)
     return _PAL
 
+# Colour review (Dec 6 10:02 PM, Pat "Yes" to starting Stage 2 with the Matriarch): her body, legs, stumps and the sac
+# backdrop leave the 48 colours quantized from the Gemini images and take the shared families instead (graft-guide
+# rule 5 and 7): steel on grey and steel blue, skin on flesh (never the bullet pinks, rule 6), horns, fangs and eggs on
+# bone, the acid lamps on bile, rust on rust. Each texel takes the family colour nearest in OKLab with colour (a, b)
+# counted twice, so a hue is never traded for a closer lightness (that is what greyed the ivory horns in the first try).
+# The drift scraps keep the old palette: their own ramps were set and approved in art step 6.
+FAMPAL = None
+def fam_palette():
+    global FAMPAL
+    if FAMPAL is None:
+        import sys as _s; _s.path.insert(0, os.path.join(ROOT, 'tools', 'art'))
+        from onramps import FAM
+        pinks = {(0xff, 0x5a, 0x6e), (0xff, 0xb0, 0xb8)}
+        cs = []
+        for k in ('grey', 'steel_blue', 'flesh', 'bone', 'bile', 'rust', 'smoke', 'shell'):
+            cs += [tuple(c) for c in FAM[k] if tuple(c) not in pinks]
+        FAMPAL = np.array(sorted(set(cs)), np.float32)
+    return FAMPAL
+
+# Dec 7 colour review (Pat 10:02 PM "Yes"): body, legs, stumps and sac cut straight onto the shared families (FAM), with
+# horns, fangs and eggs on bone and the tendons on flesh and smoke; the drift scraps keep their approved ramps (step 6).
+USE_FAM = [True]
+SHELL_FAM = ['shell']
+def _oklab(c):
+    import sys as _s; _s.path.insert(0, os.path.join(ROOT, 'tools', 'art'))
+    from onramps import oklab
+    return oklab(np.asarray(c, float))
+
 def snap(rgb):
+    if USE_FAM[0]:
+        P = fam_palette(); PK = _oklab(P) * np.array([1, 2, 2]); out = np.empty(rgb.shape[:2], np.int32)
+        flat = rgb.reshape(-1, 3); u, inv = np.unique(flat, axis=0, return_inverse=True)
+        K = _oklab(u) * np.array([1, 2, 2]); best = np.empty(len(u), np.int32)
+        for i in range(0, len(u), 4096): best[i:i + 4096] = ((K[i:i + 4096, None] - PK[None]) ** 2).sum(-1).argmin(-1)
+        # horn, fang, claw and egg: pale warm greys in her source, between the families, so a nearest pick split them
+        # into blue-grey and yellow (bone read as mustard, too near pickup gold on round eggs). They all go to the shared
+        # eggshell family, by lightness. SHELL_FAM = ['bone'] gives the bone version.
+        import sys as _s; _s.path.insert(0, os.path.join(ROOT, 'tools', 'art'))
+        from onramps import FAM
+        bone = np.array([tuple(c) in {tuple(b) for k in SHELL_FAM for b in FAM[k]} for c in P.astype(int)])
+        Ku = K / np.array([1, 2, 2]); ch = np.hypot(Ku[:, 1], Ku[:, 2])
+        pale = (Ku[:, 0] > 0.45) & (ch < 0.075) & (Ku[:, 2] > 0.0)
+        if pale.any():
+            BK = PK[bone] * np.array([1, 0.5, 0.5]); bi = np.where(bone)[0]
+            best[pale] = bi[((K[pale][:, None] * np.array([1, 0.5, 0.5]) - BK[None]) ** 2).sum(-1).argmin(-1)]
+        return best[inv.ravel()].reshape(rgb.shape[:2])
     P = palette(); w = np.array([0.30, 0.59, 0.11], np.float32) ** 0.5
     out = np.empty(rgb.shape[:2], np.int32)
     for y0 in range(0, rgb.shape[0], 128):
@@ -62,7 +107,7 @@ def down(a, s, mid=0.7, pad=2):
     y0, y1, x0, x1 = ys.min(), ys.max() + 1, xs.min(), xs.max() + 1
     cell = 1 / s
     tw, th = int(math.ceil((x1 - x0) * s)), int(math.ceil((y1 - y0) * s))
-    idx = snap(a[..., :3]); P = palette().astype(np.uint8)
+    idx = snap(a[..., :3]); P = (fam_palette() if USE_FAM[0] else palette()).astype(np.uint8)
     out = np.zeros((th + 2 * pad, tw + 2 * pad, 4), np.uint8); m0 = (1 - mid) / 2
     for j in range(th):
         for i in range(tw):
@@ -114,8 +159,20 @@ def body_src():
     a[(y < 695) & ~keep_top, 3] = 0
     return a
 
+def cap(px, n):
+    """merge the least-used colours into their nearest kept colour until n are left, so the re-shade has room under
+    the boss budget of 64 (graft-guide rule 7)"""
+    m = px[..., 3] > 0
+    cols, inv, cnt = np.unique(px[m][:, :3], axis=0, return_inverse=True, return_counts=True)
+    if len(cols) <= n: return px
+    K = _oklab(cols.astype(float)); keep = np.argsort(-cnt)[:n]
+    d = ((K[:, None] - K[keep][None]) ** 2).sum(-1)
+    to = keep[d.argmin(1)]; v = px[m]; v[:, :3] = cols[to[inv.ravel()]]; px[m] = v
+    return px
+
 def body():
     px, o = down(body_src(), BODY_S); px = reoutline(px)
+    if USE_FAM[0]: px = cap(px, 56)
     return place(px, o, BODY_S, BODY_ANCHOR)
 
 def hips():
@@ -189,8 +246,12 @@ def stump(side):
 def sac():
     a = load('matriarch_sac.png')
     s = SAC_W / a.shape[1]
-    px, o = down(a, s); px = reoutline(px)
-    lit = px[..., 3] > 0; px[lit, :3] = (px[lit, :3] * 0.85).astype(np.uint8)
+    if USE_FAM[0]:   # dim the source, then snap, so the sac stays on the shared colours
+        a = a.copy(); a[..., :3] = (a[..., :3] * 0.85).astype(np.uint8)
+        px, o = down(a, s); px = reoutline(px)
+    else:
+        px, o = down(a, s); px = reoutline(px)
+        lit = px[..., 3] > 0; px[lit, :3] = (px[lit, :3] * 0.85).astype(np.uint8)
     return px, s, o
 
 # Art step 6 (Dec 7, audit: "Stage 2 drift clumps: beige popcorn, 33% on the ramps"): the egg scraps are now torn
@@ -229,7 +290,9 @@ def scrap(box, egg=True):
     else:
         r, g, b = [a[..., i].astype(int) for i in range(3)]
         a[(r > b + 25) & (r + g + b > 120), 3] = 0          # keep the steel chain, drop any skin behind it
-    px, o = down(a, 0.42 if egg else 0.36)
+    keep, USE_FAM[0] = USE_FAM[0], False
+    try: px, o = down(a, 0.42 if egg else 0.36)
+    finally: USE_FAM[0] = keep
     return reoutline(scrap_ramps(px, 0.9))
 
 if __name__ == '__main__':
