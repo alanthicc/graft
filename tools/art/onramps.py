@@ -28,6 +28,9 @@ R['violet'] = [hx(c) for c in ['#0c0818', '#1a1132', '#2c1c54', '#44297e', '#644
 # its own indices (scripts slice it by step); flesh_deep is the two interleaved, the 10 flesh reds below the bullet pinks.
 R['wine'] = [hx(c) for c in ['#2e070e', '#4a101a', '#691b28', '#981f31', '#c7414f']]
 R['flesh_deep'] = [c for pair in zip(R['flesh'][:5], R['wine']) for c in pair]
+# Dec 7 (Pat: "the deeper richer reds could go a long way toward making the flesh darker in the recesses"): two wine
+# steps under the darkest flesh, for the deepest folds of the Stage 4 flesh (tools/art/s4/flesh_rich.py)
+R['wine_deep'] = [hx(c) for c in ['#0f0305', '#160508']]
 # Dec 6 6:14 PM (Pat, on the Gemini Clot: "expand the color families to capture the detail"): the wet highlight on lit
 # flesh, one step above flesh_deep, greyer and darker than the bullet pinks so it never reads as a shot
 R['flesh_hi'] = [hx('#d4949a')]
@@ -105,12 +108,15 @@ def _widen(cs, n=12):
     return out
 FAM = {
     'grey': _widen(R['gun'] + R['steel']),
-    'flesh': _widen(R['flesh_deep'] + R['flesh'][5:] + R['flesh_hi']),
+    'flesh': _widen(R['wine_deep'] + R['flesh_deep'] + R['flesh'][5:] + R['flesh_hi']),
     'violet': _widen(R['violet'] + R['violet_deep']),
     'indigo': _widen(R['indigo'] + R['indigo_deep']),
     'slate_dusk': _widen(R['void'] + R['slate_dusk']),
     **{k: _widen(R[k]) for k in ['dusk', 'cyan', 'cyan_glow', 'mint', 'lilac', 'mauve', 'amber', 'fire', 'smoke', 'olive', 'sky', 'bone', 'bile', 'foam', 'steel_blue', 'rust', 'shell']},
 }
+# Dec 7: one gold step for the Stage 4 veins at full light, between amber's orange and pickup gold (0.089 from it, rule 6),
+# so the lit veins read gold, not orange or green (tools/art/s4/flesh_rich.py). Added after widening, so no step moves.
+FAM['amber'] = sorted(FAM['amber'] + [hx('#e8a83c')], key=lambda c: float(oklab(np.array([c], float))[0, 0]))
 
 def flatten(rgb, op, n, r=4, sr=14.0):
     """n passes of an edge-keeping blur (bilateral, radius r, range sr in 0-255 lightness), inside the sprite only"""
@@ -170,16 +176,11 @@ def to_ramps(a, ramps, chroma=1.0, neutral=0.12, smooth=0, lit=('amber', 'olive'
 # key -> ramps it may use. Backgrounds and set pieces get no added outline (rule 8); the Pustule is a target and
 # already has a dark rim from its cut.
 JOBS = {
-    # Stage 4 vessel walls: flesh, the stage's olive-gold for the glow veins, gunmetal for the ribs
-    **{k: ['flesh:0-4', 'olive', 'gun'] for k in ['s4vtopL', 's4vtopR', 's4vfaceL', 's4vfaceR', 's4vflap']},
+    # Stage 4 vessel walls, floors and flesh ground: mapped by tools/art/s4/flesh_rich.py since Dec 7 (deeper wine
+    # recesses, gold veins with no olive), straight from the cutters, so not here
     # Stage 1 carrier: gunmetal and steel hull, its player-side cyan lights, amber running lights
     'st_carrier': {'ramps': ['gun', 'steel:5-9', 'cyan', 'amber'], 'smooth': 2},
     **{f'st_rotor_{i}': ['steel', 'gun'] for i in range(12)},
-    # Stage 4 backgrounds (Dec 6, Pat: "the backgrounds dont match" the redder walls): the same flesh, kept to its darker
-    # steps (rule 8), with the walls' olive-gold for the veins. s4flesh is three panels side by side (tissue | vein light |
-    # wet glints); only the tissue panel is mapped, the two light panels are drawn over it as glow.
-    's4flesh': {'ramps': ['flesh:0-4', 'olive:0-3'], 'lit': (), 'part': 3},
-    **{k: {'ramps': ['flesh:0-4', 'olive:0-3'], 'lit': ()} for k in ['s4vfloor', 's4vfloor2']},
     # Stage 4 Pustule: drawn on the shared ramps by tools/art/s4/family.py since art step 5 (not mapped here)
 }
 

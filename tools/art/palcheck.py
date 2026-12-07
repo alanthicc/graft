@@ -22,6 +22,7 @@ ALLOW = {
     's4flesh': 'tissue panel is on the ramps; the vein-light and glint panels beside it are glow',
     'ne_eyelid': 'not drawn while EYE_STYLE is stars', 'ne_iris': 'not drawn while EYE_STYLE is stars',
     'ne_eyeball': 'not drawn while EYE_STYLE is stars',
+    'sg_focus': 'the old Gull Focus form: not drawn while GULL_FORM is false (the Pike replaced the Gull)',
 }
 pal = oklab(np.array([c for cs in list(R.values()) + list(FAM.values()) for c in cs] + [OUTLINE], float))
 

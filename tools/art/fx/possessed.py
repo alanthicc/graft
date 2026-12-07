@@ -10,7 +10,7 @@ def hx(h): return np.array([int(h[i:i+2], 16) for i in (1, 3, 5)] + [255], np.ui
 OL = hx('#090b13')
 STEEL = [hx(c) for c in ('#141b2c', '#243150', '#3a4d74', '#5a74a0', '#8aa6cc', '#cfe0f4')]
 DARK = hx('#0f1420')
-FLESH = [hx(c) for c in ('#240611', '#4e0d1c', '#801a2a', '#b62f40', '#e86672', '#ffc0c4')]
+FLESH = [hx(c) for c in ('#240611', '#4e0d1c', '#801a2a', '#b62f40', '#e86672', '#ffb0b8')]   # top step was #ffc0c4, by the orb bullets' highlight (pinkfix.py)
 BONE = [hx(c) for c in ('#2e2820', '#5e5444', '#958670', '#c9bc9c', '#f2ead4')]
 CORE = [hx(c) for c in ('#300006', '#7a0512', '#c81428', '#ff4048', '#ffa89c', '#ffffff')]
 FLAME = [hx(c) for c in ('#c8400c', '#ff8a1a', '#ffd040', '#fff6b0')]

@@ -58,7 +58,7 @@ function drawTitleBg() {
     ctx.fillStyle = '#1c040a'; for (let i = 1; i < P.length; i++) pxLine(P[i - 1][0], P[i - 1][1], P[i][0], P[i][1], wAt(r, i) + 1.5);
     ctx.fillStyle = '#4e0d1c'; for (let i = 1; i < P.length; i++) pxLine(P[i - 1][0], P[i - 1][1], P[i][0], P[i][1], wAt(r, i) * 0.65);
     ctx.fillStyle = '#801a2a'; for (let i = 1; i < P.length; i++) pxLine(P[i - 1][0] - 0.5, P[i - 1][1] - 0.5, P[i][0] - 0.5, P[i][1] - 0.5, Math.max(0.5, wAt(r, i) * 0.2));
-    for (const [x, y] of r.knots) { const w = r.w * 0.7; ctx.fillStyle = '#24060f'; pxDisc(x, y, w + 2 + b * 0.5); ctx.fillStyle = '#801a2a'; pxDisc(x, y, w + 0.8 + b * 0.5); ctx.fillStyle = '#b62f40'; pxDisc(x - w * 0.3, y - w * 0.3, w * 0.55); ctx.fillStyle = '#ffc0c4'; pxDisc(x - w * 0.45, y - w * 0.45, 0.6); }
+    for (const [x, y] of r.knots) { const w = r.w * 0.7; ctx.fillStyle = '#24060f'; pxDisc(x, y, w + 2 + b * 0.5); ctx.fillStyle = '#801a2a'; pxDisc(x, y, w + 0.8 + b * 0.5); ctx.fillStyle = '#b62f40'; pxDisc(x - w * 0.3, y - w * 0.3, w * 0.55); ctx.fillStyle = '#ffb0b8'; pxDisc(x - w * 0.45, y - w * 0.45, 0.6); }
   }
   // where they meet: a knot of flesh behind the ship that swells on each beat, its edge showing between the plates
   { const R = 26 + 3 * b;
