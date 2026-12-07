@@ -36,6 +36,13 @@ PR_ROT, PR_BACK = 7.0, 70    # the prongs lean in till their tips meet (degrees)
 PR_PIV = (150, 247)       # the left prong leans about its foot
 KEEL = (6, 425, 500)
 MOUTH = 502               # the thruster mouths' row (picture px): the game draws their flames below it      # a dark keel fills the slot between the thrusters, so the jet's tail never shows
+# Dec 7, Pat: "shorten the engines on the Lancer in the back. They cover up the blue jet flame": the thruster pods lose
+# these rows of the picture (their middles; their tops and mouths stay), so the mouths sit SHORTEN px higher (VL_POD in
+# 06d-lancer-armour.js moved up to match)
+POD_CUT, SHORTEN = 462, 24
+# Dec 7, Pat ("Keep the Gemini version, the middle one"): the shell is his Gemini redraw (tools/art/lancer/gemini3.py),
+# with its own top-left light, so the finish adds only lines and the outline. LANCER_SHELL=swap gives the old graft.
+SHELL = os.environ.get('LANCER_SHELL', 'gemini3')
 PRONG = (125, 162, 248)   # the left prong: columns x0..x1, above row y
 NOSE = (19.5, 330)        # the nose: within this of the centre line, above this row
 CUT = {'body': 3, 'nose': 2, 'prong': 4, 'blade': 9}
@@ -67,7 +74,21 @@ def load():
         bl[y:y + SW.bh, x:x + SW.bw] |= m
     body = np.zeros((H, W), bool); body[pad:pad + SW.H] = SW.body
     blade = bl & ~body & (out[..., 3] > 0)
+    keep = np.r_[0:POD_CUT, POD_CUT + SHORTEN:H]   # the shorter engines: nothing but the pods is this low
+    out = np.concatenate([out[keep], np.zeros((SHORTEN, W, 4), np.uint8)]); blade = np.concatenate([blade[keep], np.zeros((SHORTEN, W), bool)])
+    if SHELL == 'gemini3':   # Pat's Gemini redraw (tools/art/lancer/gemini3.py)
+        out, blade = redraw(out, blade)
     return out, blade
+
+def redraw(old, blade):
+    """Pat's Gemini redraw on the same frame: its pixels, the old keel where it left the slot open, and each pixel's
+    layer (blade or body) from the nearest pixel of the old picture"""
+    g = np.array(Image.open(os.path.join(GEN, 'ship_lancer3_aligned.png')).convert('RGBA'))
+    op, gop = old[..., 3] > 0, g[..., 3] > 0
+    keel = (old[..., :3] == (34, 38, 48)).all(-1) & op & ~gop
+    g[keel] = old[keel]; gop = g[..., 3] > 0
+    _, (iy, ix) = nd.distance_transform_edt(~op, return_indices=True)
+    return g, blade[iy, ix] & gop
 
 def parts(a, blade):
     H, W = a.shape[:2]; yy, xx = np.mgrid[0:H, 0:W]; op = a[..., 3] > 0; side = np.where(xx >= C, 1, -1)
@@ -155,6 +176,8 @@ def level(a, m, L, u, nat=NAT):
     out, lab = frame(a, m, L, u)
     cl = clean(out, flames=False)
     k = S / nat; sm = crisp(cl, k, 0.3, 26, glow=True); h, w = sm.shape[:2]
+    # Dec 7 top-to-bottom finish: clean ink lines, a closed outline and light from the top left (tools/art/shiplight.py)
+    sys.path.insert(0, os.path.join(HERE, '..')); from shiplight import finish_light; sm = finish_light(sm, 'sv', lit=SHELL != 'gemini3')   # the redraw brings its own light
     yy, xx = np.mgrid[0:h, 0:w]
     rr = np.hypot((xx + 0.5) / k - OX, (yy + 0.5) / k - OY)
     op = sm[..., 3] > 0; pin = nd.binary_fill_holes(op) & ~op & (rr > 3.75 * nat + 2 / k)
@@ -172,6 +195,7 @@ def jet(nat=NAT):
     r, g, b = [j[..., k].astype(int) for k in range(3)]; j[(r - g > 60) & (b - g > 60) & (b > 170)] = 0
     jt = clean(j, flames=True)
     kj = jk(nat) * S / nat; js = crisp(jt, kj, 0.3, 26, glow=True); h, w = js.shape[:2]
+    sys.path.insert(0, os.path.join(HERE, '..')); from shiplight import finish_light; js = finish_light(js, 'sv')   # Dec 7 finish
     return js, w / jt.shape[1], h / jt.shape[0]
 
 def sheet(path, nat=NAT):

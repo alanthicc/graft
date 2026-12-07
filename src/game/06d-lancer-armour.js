@@ -43,7 +43,7 @@ function lpBellOn() {
 // the new Lancer's thruster pods (Pat's second Gemini picture): each fires once its lower half is grown on; the
 // jet's own two flames give way to them then
 // Dec 6: the rebuilt Lancer's two thrusters, under its body's lowest plates
-const VL_POD = [6.3, 34.6, 2.3];   // mouth x (from the ship's centre line), y and half width, units
+const VL_POD = [6.3, 29.1, 2.3];   // mouth x (from the ship's centre line), y and half width, units (Dec 7: engines shortened, was 34.6)
 // Dec 5: the new Mantis's engine pods cover the jet's flames, so their two nozzles fire once the body's lowest plates
 // (which hold the pods, tools/art/mantis/mantis.py) are on
 const MANTIS_POD = [4.18, 27.0, 1.3];
