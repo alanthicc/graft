@@ -31,6 +31,7 @@ R['bone'] = [(40, 24, 6), (70, 52, 10), (104, 82, 20), (150, 128, 44), (196, 178
 # Stage 4 bile green (Pat's Gemini Diver, Dec 6: "i like a greenish color for the diver"), taken from its shading and
 # the bile sea's own dark end so the sea can share it; leans olive, not lime (cyan player, mint Mantis trim stay apart)
 R['bile'] = [(14, 20, 10), (24, 32, 12), (34, 44, 14), (44, 60, 20), (58, 78, 26), (82, 106, 36), (106, 130, 46), (124, 146, 58), (150, 170, 78), (186, 200, 100), (216, 224, 140)]
+R['foam'] = [hx(c) for c in ['#403e2c', '#504e37', '#625f40', '#74704a', '#868259', '#98946e', '#aaa682', '#bcb997', '#d0cda7', '#e2dfb0']]   # Stage 4 sea foam and wet sand (Dec 6, Pat: "add that spread of colors to the green family"), green family beside bile
 R['steel_blue'] = [(20, 27, 44), (36, 49, 80), (58, 77, 116), (90, 116, 160), (138, 166, 204), (207, 224, 244)]
 R['indigo'] = [hx(c) for c in ['#0c0e24', '#18204a', '#263a7a', '#3c5cae', '#6c8ad8']]                  # Stage 5 cool side (crystals), kept below Halo's lilac
 
