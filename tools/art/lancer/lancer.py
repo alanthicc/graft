@@ -237,6 +237,8 @@ def main():
            '// LP_V[level][plate] = [centre x, y, bead x, y, root x, y, radius], laid out like LP (06c-lancer-plates.js).\n'
            'const LP_V = %s;\n' % json.dumps(rows, separators=(',', ':')))
     open(os.path.join(ROOT, 'src', 'game', '06c3-vl-plates.js'), 'w').write(src)
+    # Dec 7 ship touch-up: every sprite of the ship on the shared families (tools/art/shipfinish.py)
+    sys.path.insert(0, os.path.join(HERE, '..')); from shipfinish import finish_ship; finish_ship('sv')
     print('lancer: jet', js.shape[1], 'x', js.shape[0], '; shell', lv_img[0][0].shape[1], 'x', lv_img[0][0].shape[0],
           ';', 36 * LV, 'plates; hidden at some level:', sorted(empty))
 

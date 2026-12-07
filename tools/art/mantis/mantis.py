@@ -94,6 +94,9 @@ def level(a, m, L, u):
     out, lab = frame(a, m, L, u)
     cl = clean(out, flames=False)                         # the magenta fringe off, the outline closed in ink
     k = S / NAT; sm = thin_ink(crisp(cl, k, 0.3, 26, glow=True)); h, w = sm.shape[:2]
+    # Dec 7 ship touch-up: the whole level on the shared families and its mottled Gemini steel smoothed before the cut,
+    # so the plates' seams agree (tools/art/shipfinish.py)
+    sys.path.insert(0, os.path.join(HERE, '..')); from shipfinish import finish; sm = finish(sm, 'sm', smooth=True)
     yy, xx = np.mgrid[0:h, 0:w]
     sm[np.hypot((xx + 0.5) / k - OX, (yy + 0.5) / k - OY) < HOLE] = 0   # the core opening
     # each sprite pixel takes the piece under its centre, or the nearest piece's
@@ -162,6 +165,8 @@ def main():
            '// LP_M[level][plate] = [centre x, y, bead x, y, root x, y, radius], laid out like LP (06c-lancer-plates.js).\n'
            'const LP_M = %s;\n' % json.dumps(rows, separators=(',', ':')))
     open(os.path.join(ROOT, 'src', 'game', '06c5-mantis-plates.js'), 'w').write(src)
+    # Dec 7 ship touch-up: every sprite of the ship on the shared families (tools/art/shipfinish.py)
+    sys.path.insert(0, os.path.join(HERE, '..')); from shipfinish import finish_ship; finish_ship('sm')
     print('mantis: jet', js.shape[1], 'x', js.shape[0], '; shell', lv_img[0][0].shape[1], 'x', lv_img[0][0].shape[0],
           ';', 36 * LV, 'plates; hidden at some level:', sorted(empty))
     # a check picture: every level whole with the jet under it, and the plates in alternating tints

@@ -56,6 +56,14 @@ R['slate_dusk'] = [hx(c) for c in ['#07090d', '#0b0f15', '#10161d', '#161d26', '
 
 R['rust'] = [hx(c) for c in ['#090406', '#140809', '#200c0b', '#2e110d', '#3e1710', '#521e13', '#6a2716', '#9c3e1f']]   # Stage 3 rust-red accent (rule 5), from the scorched planet's own baked ramp (fx/planet.py); orange-brown, apart from flesh's crimson
 
+# Dec 7 player ship touch-up (Pat: "Player ships need a lot of help"): each ship's own trim glow as a shared family, dark
+# to its lit seam to near white, so the trims stop sitting between families. Player-only colours (rule 6: cyan is the
+# player's; mint, lilac and the Lancer's bright cyan are its sister trims), never used on enemies.
+R['cyan_glow'] = [hx(c) for c in ['#0c2a2c', '#12403f', '#1a5a58', '#237a76', '#2fa09a', '#3fc8cc', '#3fdfe3', '#24fcf4', '#85fcfb', '#dcfffe']]   # Lancer and Spire seams
+R['mint'] = [hx(c) for c in ['#0c241d', '#123a2f', '#1a5242', '#246e58', '#33946f', '#45bc8c', '#54e0a8', '#80f8b8', '#b2fcd6', '#e4fff0']]       # the Mantis trim
+R['lilac'] = [hx(c) for c in ['#1a1226', '#281c3c', '#3a2858', '#503878', '#6a4a9e', '#8160cb', '#9e70e2', '#ba81f2', '#ce91fc', '#ecd8ff']]       # the Halo's lit seams, past violet
+R['mauve'] = [hx(c) for c in ['#1a1722', '#24202e', '#2e2a3a', '#3a3548', '#464152', '#51495e', '#5c5270', '#6b5d80', '#7f7394', '#9a90ac']]   # the Halo jet's muted violet-grey steel (its own dark jet colour, Dec 4)
+
 def oklab(rgb):
     c = rgb / 255.0; c = np.where(c <= 0.04045, c / 12.92, ((c + 0.055) / 1.055) ** 2.4)
     l = c @ [[0.4122214708, 0.2119034982, 0.0883024619], [0.5363325363, 0.6806995451, 0.2817188376], [0.0514459929, 0.1073969566, 0.6299787005]]
@@ -101,7 +109,7 @@ FAM = {
     'violet': _widen(R['violet'] + R['violet_deep']),
     'indigo': _widen(R['indigo'] + R['indigo_deep']),
     'slate_dusk': _widen(R['void'] + R['slate_dusk']),
-    **{k: _widen(R[k]) for k in ['dusk', 'cyan', 'amber', 'fire', 'smoke', 'olive', 'sky', 'bone', 'bile', 'foam', 'steel_blue', 'rust', 'shell']},
+    **{k: _widen(R[k]) for k in ['dusk', 'cyan', 'cyan_glow', 'mint', 'lilac', 'mauve', 'amber', 'fire', 'smoke', 'olive', 'sky', 'bone', 'bile', 'foam', 'steel_blue', 'rust', 'shell']},
 }
 
 def flatten(rgb, op, n, r=4, sr=14.0):

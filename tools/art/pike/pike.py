@@ -208,6 +208,8 @@ def main():
           '// LP_P[level][plate] = [centre x, y, bead x, y, root x, y, radius], laid out like LP (06c-lancer-plates.js).\n'
           'const LP_P = %s;\n' % json.dumps(rows, separators=(',', ':')))
     open(os.path.join(ROOT, 'src', 'game', '06c8-pike-plates.js'), 'w').write(js)
+    # Dec 7 ship touch-up: every sprite of the ship on the shared families (tools/art/shipfinish.py)
+    sys.path.insert(0, os.path.join(HERE, '..')); from shipfinish import finish_ship; finish_ship('pk')
     print('pike: jet,', 36 * LV, 'plates; hidden at some level:', sorted(empty))
     # a check picture: every level whole, and the plates in alternating tints
     sh = lv_img[0][0].shape; sheet = Image.new('RGBA', (sh[1] * LV, sh[0] * 2), (11, 14, 26, 255))

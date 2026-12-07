@@ -181,6 +181,8 @@ def main():
            '// the violet sight where the blade tips meet in Focus (units from the core), and the plates holding the tips\n'
            'const HALO_SIGHT = %s, HALO_TIPS = %s;\n' % (json.dumps(rows, separators=(',', ':')), json.dumps(sight), json.dumps(tips)))
     open(os.path.join(ROOT, 'src', 'game', '06c4-halo-plates.js'), 'w').write(src)
+    # Dec 7 ship touch-up: every sprite of the ship on the shared families (tools/art/shipfinish.py)
+    sys.path.insert(0, os.path.join(HERE, '..')); from shipfinish import finish_ship; finish_ship('sh')
     print('halo: jet', js.shape[1], 'x', js.shape[0], '; shell', lv_img[0][0].shape[1], 'x', lv_img[0][0].shape[0],
           ';', 36 * LV, 'plates; sight', sight, 'tips', tips, '; hidden at some level:', sorted(empty))
     sh = lv_img[0][0].shape; sheet = Image.new('RGBA', (sh[1] * LV, sh[0] * 2), (42, 45, 56, 255))
