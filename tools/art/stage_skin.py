@@ -26,7 +26,8 @@ def _fam(*names):
 
 # the borrowed jets in each stage (sprite key prefixes, every frame and part)
 BORROWED = {2: ['st_needler', 'st_sower', 'st_bloom', 'st_lens'],
-            3: ['st_drone', 'st_needler', 'st_sower', 'st_bloom']}
+            3: ['st_drone', 'st_needler', 'st_sower', 'st_bloom'],
+            4: ['st_drone', 'st_needler', 'st_sower', 'st_bloom', 'st_husk']}
 # Stage 2: sorted by hue, not by family (the Stage 1 jets carry Gemini lights and copper off the families)
 S2_GREY = [tuple(c) for c in FAM['grey'][1:15]]
 S2_BLUE = [tuple(c) for c in FAM['steel_blue'][:8]]
@@ -73,7 +74,52 @@ def s3_map(c, glow=False):
     if cool and (L > 0.66 and C > 0.07 or C >= 0.12 or L > 0.86 and C > 0.04): return _by_L(S3_FIRE, L)
     return c
 
-MAPS = {2: s2_map, 3: s3_map}
+# Stage 4, inside the body: the First Graft's look. The fleet's blue steel goes to its neutral grey, the copper trim
+# to the Choir's olive, the lights to the stage's bile glow; and the graft flesh creeps two art px out over the plates
+# (creep4), so the borrowed jets read fleshier than Stage 1's.
+S4_GREY = [tuple(c) for c in FAM['grey'][2:16]]
+S4_OLIVE = [tuple(c) for c in FAM['olive'][3:12]]
+S4_BILE = [tuple(c) for c in FAM['bile'][5:12]]
+S4_FLESH = [tuple(c) for c in FAM['flesh'][3:12]]
+
+def s4_map(c, glow=False):
+    if c == INK: return c
+    L, C, h = _lch(c)
+    if C > 0.07 and (h < 40 or h > 330): return c                    # flesh and red eyes stay
+    cool = 180 <= h <= 300
+    if glow: return _by_L(S4_BILE, L) if C > 0.03 and not (h < 40 or h > 330) else c
+    if L < 0.17 and C < 0.05: return c
+    if cool and (L > 0.66 and C > 0.07 or C >= 0.12 or L > 0.86 and C > 0.04): return _by_L(S4_BILE, L)   # lights: bile
+    if 40 <= h <= 115 and C > 0.05: return _by_L(S4_OLIVE, L)          # copper trim and amber lights: olive
+    if C < 0.12: return _by_L(S4_GREY, L)                              # steel: the First Graft's grey
+    return c
+
+def creep4(px):
+    """flesh grows two art px out over the plates (art px = 2x2 png px); ink, glints and lights stay"""
+    a = px[::2, ::2].copy(); h, w = a.shape[:2]
+    lb = oklab(a[..., :3].reshape(-1, 3).astype(float)).reshape(h, w, 3)
+    L = lb[..., 0]; C = np.hypot(lb[..., 1], lb[..., 2]); hue = np.degrees(np.arctan2(lb[..., 2], lb[..., 1])) % 360
+    op = a[..., 3] > 0
+    flesh = op & (C > 0.07) & ((hue < 40) | (hue > 330))
+    plate = op & (C < 0.12) & (L > 0.25) & (L < 0.85) & ~flesh
+    def grow(m, diag):
+        g = m.copy()
+        g[1:] |= m[:-1]; g[:-1] |= m[1:]; g[:, 1:] |= m[:, :-1]; g[:, :-1] |= m[:, 1:]
+        if diag: g[1:, 1:] |= m[:-1, :-1]; g[:-1, :-1] |= m[1:, 1:]; g[1:, :-1] |= m[:-1, 1:]; g[:-1, 1:] |= m[1:, :-1]
+        return g
+    new = grow(grow(flesh, True), False) & plate
+    fl = oklab(np.array(S4_FLESH, float))[:, 0]
+    for y, x in zip(*np.where(new)):
+        t = 0.2 + (L[y, x] - 0.25) * 0.55                               # darker than the plate: wet flesh in its seams
+        a[y, x, :3] = S4_FLESH[int(np.abs(fl - t).argmin())]
+    out = px.copy(); big = np.repeat(np.repeat(new, 2, 0), 2, 1)[:px.shape[0], :px.shape[1]]
+    up = np.repeat(np.repeat(a, 2, 0), 2, 1)[:px.shape[0], :px.shape[1]]
+    out[big] = up[big]
+    return out
+
+MAPS = {2: s2_map, 3: s3_map, 4: s4_map}
+# Dec 7 2:52 PM Pat: Stage 4 colours only, "No red splotches"; creep4 kept for the Gemini reskin.
+PRE = {}
 
 def keys(stage):
     out = []
@@ -92,6 +138,7 @@ def run(stage):
     for k in keys(stage):
         g = k.endswith('_glow')
         im = Image.open(os.path.join(PIX, k + '.png')).convert('RGBA'); px = np.asarray(im).copy()
+        if not g and stage in PRE: px = PRE[stage](px)
         a = px[..., 3] > 0
         for c in map(tuple, np.unique(px[a][:, :3], axis=0)):
             if (c, g) not in memo: memo[c, g] = fn(c, g)

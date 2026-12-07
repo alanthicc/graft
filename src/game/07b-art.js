@@ -174,7 +174,8 @@ function skinKey(k) {
 // Dec 7 (one enemy look per stage): a Stage 1 jet another stage borrows wears that stage's colour skin, KEY_stN
 // (and KEY_stN_glow), made by tools/art/stage_skin.py. Stage 2: the Matriarch's chitin, bone trim, red eyes.
 // Stage 3: the sun catchers: the fleet's blue lights turn to the sun's fire.
-const STAGE_SKIN = { 2: {}, 3: {} };
+// Stage 4: inside the body: the First Graft's grey steel, olive trim, bile lights, and flesh creeping over the plates.
+const STAGE_SKIN = { 2: {}, 3: {}, 4: {} };
 function stageSkin(k) {
   if (k.charCodeAt(0) !== 115 || k.charCodeAt(1) !== 116) return k;
   const C = STAGE_SKIN[stageN]; let r = C[k];
