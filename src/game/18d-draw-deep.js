@@ -3,7 +3,9 @@ function sg(k, x, y, sc, rot, ga) { spr(k, x, y, sc, rot); if (ga) sprGlow(k + '
 function drawMoth(e) {
   if (!artOk('st_moth')) { fallbackBlob(e.x, e.y, 12, '#b05424'); return; }
   // Dec 6 (art step 4): the wing beat is three drawn frames (wings 100, 90, 80% wide), not a canvas squash
-  const flap = 0.8 + 0.2 * Math.sin(e.t * 6 + e.x0), fr = artOk('st_moth_f0') ? 'st_moth_f' + Math.round((1 - flap) * 10) : 'st_moth';
+  // Dec 7 (Pat: Stage 3 moths vanished and came back): the beat swung to 60% wide, asking for frames 3 and 4 that
+  // don't exist, so the moth drew nothing for that part of every beat. It now swings 100% to 80%, frames 0 to 2
+  const flap = 0.9 + 0.1 * Math.sin(e.t * 6 + e.x0), f = clamp(Math.round((1 - flap) * 10), 0, 2), fr = artOk('st_moth_f' + f) ? 'st_moth_f' + f : 'st_moth';
   scaledAt(e.x, e.y, ENEMY_S, () => {
     spr(fr, e.x, e.y, 1, 0);
     sprGlow('st_moth_glow', e.x, e.y, 1, 0, 0.5 + 0.4 * Math.sin(e.t * 5) + (e.shotT < 0.3 ? 0.6 : 0));

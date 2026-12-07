@@ -334,7 +334,10 @@ function updateEnemyBullets(dt) {
   let nearD = 99;
   for (const b of eBullets) {
     if (b.mv) bulletMove(b, dt);
-    b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt;
+    b.x += b.vx * dt; b.y += b.vy * dt;
+    // Dec 7 (Pat): a slow shot still drifting across the screen no longer vanishes when its 12 s run out; it keeps
+    // going until it leaves (up to 40 s more). Held and caged shots (standing still) still time out as before
+    if (b.life > 0 && (b.life -= dt) <= 0 && (b.ext || 0) < 20 && b.vx * b.vx + b.vy * b.vy > 16 && b.x > -10 && b.x < W + 10 && b.y > -10 && b.y < H + 10) { b.life += 2; b.ext = (b.ext || 0) + 1; }
     if (!live || b.life <= 0 || b.ghost) continue;
     const dx = b.x - p.x, dy = b.y - p.y, d2 = dx * dx + dy * dy;
     if (d2 < 64 * 64) nearD = Math.min(nearD, Math.sqrt(d2));
