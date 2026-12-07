@@ -27,7 +27,8 @@ def _fam(*names):
 # the borrowed jets in each stage (sprite key prefixes, every frame and part)
 BORROWED = {2: ['st_needler', 'st_sower', 'st_bloom', 'st_lens'],
             3: ['st_drone', 'st_needler', 'st_sower', 'st_bloom'],
-            4: ['st_drone', 'st_needler', 'st_sower', 'st_bloom', 'st_husk']}
+            4: ['st_drone', 'st_needler', 'st_sower', 'st_bloom', 'st_husk'],
+            5: ['st_drone', 'st_needler', 'st_bloom', 'st_husk', 'st_lens']}
 # Stage 2: sorted by hue, not by family (the Stage 1 jets carry Gemini lights and copper off the families)
 S2_GREY = [tuple(c) for c in FAM['grey'][1:15]]
 S2_BLUE = [tuple(c) for c in FAM['steel_blue'][:8]]
@@ -117,7 +118,30 @@ def creep4(px):
     out[big] = up[big]
     return out
 
-MAPS = {2: s2_map, 3: s3_map, 4: s4_map}
+# Stage 5, the mind crystals: colour only (Dec 7 2:52 PM Pat: "just do the color tinting and jets for now"; the crystal
+# growth waits for the Gemini reskin). The fleet's steel goes to the Tesseract's blue-violet plate (shared indigo, with
+# the violet steps above it for the highlights), copper trim and lights to the Root's violet glow, and the lens's sun
+# eye back to a red graft eye like the seer's. Flesh stays.
+S5_PLATE = sorted([tuple(c) for c in FAM['indigo'][1:9]] + [tuple(c) for c in FAM['violet'][9:12]],
+                  key=lambda c: float(lab(c)[0][0]))
+S5_GLOW = [tuple(c) for c in FAM['violet'][6:12]]
+S5_EYE = [tuple(c) for c in FAM['flesh'][7:12]]
+
+def s5_map(c, glow=False):
+    if c == INK: return c
+    L, C, h = _lch(c)
+    if C > 0.07 and (h < 30 or h > 330): return c                    # flesh and red eyes stay
+    if glow: return _by_L(S5_GLOW, L) if C > 0.03 else c
+    if L < 0.17 and C < 0.05: return c
+    if L > 0.92 and C < 0.03: return c                               # white glints
+    cool = 180 <= h <= 300
+    if 30 <= h <= 75 and C > 0.13: return _by_L(S5_EYE, L - 0.1)    # the lens's sun eye: a red graft eye
+    if cool and (L > 0.66 and C > 0.07 or C >= 0.12 or L > 0.86 and C > 0.04): return _by_L(S5_GLOW, L)   # lights
+    if 30 <= h <= 115 and C > 0.05: return _by_L(S5_GLOW, L)          # copper trim: violet
+    if C < 0.12: return _by_L(S5_PLATE, L * 0.9)                      # steel: blue-violet crystal plate
+    return c
+
+MAPS = {2: s2_map, 3: s3_map, 4: s4_map, 5: s5_map}
 # Dec 7 2:52 PM Pat: Stage 4 colours only, "No red splotches"; creep4 kept for the Gemini reskin.
 PRE = {}
 
