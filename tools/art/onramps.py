@@ -13,6 +13,12 @@ from steellib import RAMPS, hx
 R = dict(RAMPS)
 # enemy glow and the stage accents, in the same 5-7 step shape as the shared ramps (style guide rule 5)
 R['amber'] = [hx(c) for c in ['#2a1404', '#552808', '#8a420c', '#c46a14', '#f29a2a', '#ffc865', '#fff0c8']]
+# Dec 6 7:43 PM (Pat: "i want vibrant explosions, if we have to add an expanded ramp within a color family to produce
+# this then lets do it"): the amber family's fire, ember red to white-hot. It skips the gold band of pickups (cream sits
+# between orange and white) and leans orange where the red darts are, so a blast never reads as a pickup or a shot.
+# 8:01 PM Pat said yes to more yellow: #ffcc6e, a butter step as far from pickup gold as the steps beside it.
+R['fire'] = [hx(c) for c in ['#2c0f12', '#4e1514', '#7a1e18', '#a8291a', '#e04a16', '#fa6a1e', '#ff8c26', '#ffaa38', '#ffcc6e', '#ffe2a8', '#fff6dc', '#fffef8']]
+R['smoke'] = [hx(c) for c in ['#140e12', '#221a20', '#342a32', '#4a3e46', '#625660']]                    # what the fire cools into
 R['olive'] = [hx(c) for c in ['#161406', '#2e2a0c', '#524a16', '#7a6e22', '#a99a34', '#d6c458', '#f4ea9c']]   # Stage 4 bile olive-gold
 R['sky'] = [hx(c) for c in ['#0a1624', '#132a40', '#1f4566', '#2f6a94', '#4f96c2', '#8cc6e6']]                  # Stage 1 sky blue
 R['violet'] = [hx(c) for c in ['#0c0818', '#1a1132', '#2c1c54', '#44297e', '#6440ac', '#8f6ad6', '#c4b0f4']]   # Stage 5

@@ -276,22 +276,22 @@ function drawEBullets() {
   }
 }
 // explosion colours: a fireball puff's age 0..1 picks how hot it still is
-const FIRE = ['#fffbe8', '#ffe48a', '#ffa040', '#e8521e', '#8a2416', '#3a2224'];
+const FIRE = ['#fffef8', '#ffe2a8', '#ffaa38', '#fa6a1e', '#a8291a', '#4e1514'];   // the shared fire ramp (tools/art/onramps.py R['fire'])
 const FIRE_AT = [0.1, 0.24, 0.42, 0.6, 0.78, 1.01];
 function fireCol(a, hot) { let i = 0; while (a > FIRE_AT[i]) i++; return FIRE[Math.max(0, i - (hot || 0))]; }
 // smoke, debris and fireballs, shared by both drawing modes; disc(x, y, r) draws a filled circle
 function drawBlasts(disc, dot) {
   for (const q of parts) if (q.kind === 'smoke' && !(q.wait > 0)) {
     const a = 1 - q.life / q.max, r = q.size * (0.9 + 1.3 * Math.sqrt(a)), al = Math.min(1, a * 6) * (1 - a);
-    ctx.globalAlpha = 0.55 * al; ctx.fillStyle = '#2e2a34'; disc(q.x, q.y, r);
-    ctx.globalAlpha = 0.4 * al; ctx.fillStyle = '#4c4652'; disc(q.x - r * 0.25, q.y - r * 0.3, r * 0.6);
+    ctx.globalAlpha = 0.55 * al; ctx.fillStyle = '#342a32'; disc(q.x, q.y, r);
+    ctx.globalAlpha = 0.4 * al; ctx.fillStyle = '#4a3e46'; disc(q.x - r * 0.25, q.y - r * 0.3, r * 0.6);
   }
   ctx.globalAlpha = 1;
   for (const q of parts) if (q.kind === 'xp' && !(q.wait > 0)) spr(q.key + Math.min(q.n - 1, Math.floor((1 - q.life / q.max) * q.n)), q.x, q.y, 1, 0);
   ctx.globalAlpha = 1;
   for (const q of parts) if (q.kind === 'debris') {
     const k = q.life / q.max; ctx.globalAlpha = Math.min(1, k * 3); ctx.fillStyle = q.color; dot(q.x, q.y, q.size);
-    if (q.burn && k > 0.35) { ctx.fillStyle = k > 0.7 ? '#ffe48a' : '#ff8a2a'; dot(q.x, q.y, Math.max(0.5, q.size * 0.5)); }
+    if (q.burn && k > 0.35) { ctx.fillStyle = k > 0.7 ? '#ffe2a8' : '#ff8c26'; dot(q.x, q.y, Math.max(0.5, q.size * 0.5)); }
   }
   for (const q of parts) if (q.kind === 'plate') {
     const k = q.life / q.max; ctx.globalAlpha = Math.min(1, k * 2.5); spr(q.key, q.x, q.y, q.size, q.rot);
@@ -307,7 +307,7 @@ function drawBlasts(disc, dot) {
     ctx.globalAlpha = 0.9 * (1 - a); ctx.fillStyle = '#ffc6e0'; disc(q.x, q.y, 14 * (1 - a * 0.6));
     ctx.globalAlpha = 0.8 * (1 - a); ctx.fillStyle = '#fff6ea'; disc(q.x, q.y, 6 * (1 - a));
   }
-  for (const q of parts) if (q.kind === 'plate') { const k = q.life / q.max; if (k > 0.55) { ctx.globalAlpha = (k - 0.55) / 0.45 * 0.7; ctx.fillStyle = '#ff9a40'; disc(q.x, q.y, 2.2 * q.size); } }
+  for (const q of parts) if (q.kind === 'plate') { const k = q.life / q.max; if (k > 0.55) { ctx.globalAlpha = (k - 0.55) / 0.45 * 0.7; ctx.fillStyle = '#ff8c26'; disc(q.x, q.y, 2.2 * q.size); } }
   ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
   for (const q of parts) if (q.kind === 'fire' && !(q.wait > 0)) {
     const a = 1 - q.life / q.max, r = q.size * (0.55 + 0.9 * Math.sqrt(a));
@@ -316,20 +316,20 @@ function drawBlasts(disc, dot) {
     if (a < 0.62) { ctx.fillStyle = fireCol(a, 1); disc(q.x - r * 0.22, q.y - r * 0.25, r * 0.55); }
   }
   ctx.globalCompositeOperation = 'lighter';
-  for (const q of parts) if (q.kind === 'fire' && !(q.wait > 0)) { const a = 1 - q.life / q.max; if (a < 0.35) { ctx.globalAlpha = 0.35 * (1 - a / 0.35); ctx.fillStyle = '#ff9a40'; disc(q.x, q.y, q.size * 1.7); } }
+  for (const q of parts) if (q.kind === 'fire' && !(q.wait > 0)) { const a = 1 - q.life / q.max; if (a < 0.35) { ctx.globalAlpha = 0.35 * (1 - a / 0.35); ctx.fillStyle = '#ff8c26'; disc(q.x, q.y, q.size * 1.7); } }
   for (const q of parts) if (q.kind === 'flash') { const a = 1 - q.life / q.max; ctx.globalAlpha = 1 - a; ctx.fillStyle = '#fff6dc'; disc(q.x, q.y, q.size * (0.5 + 0.9 * a)); }
   ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
 }
 function drawParts() {
   if (PIX) return drawPartsPix();
-  for (const q of parts) if (q.kind === 'goo') { const k = q.life / q.max; q.vy += 3; ctx.fillStyle = 'rgba(120,220,160,' + (0.7 * k).toFixed(2) + ')'; ctx.beginPath(); ctx.ellipse(q.x, q.y, q.size * 0.7, q.size, Math.atan2(q.vy, q.vx) + Math.PI / 2, 0, TAU); ctx.fill(); }
+  for (const q of parts) if (q.kind === 'goo') { const k = q.life / q.max; q.vy += 3; ctx.fillStyle = 'rgba(152,31,49,' + (0.7 * k).toFixed(2) + ')'; ctx.beginPath(); ctx.ellipse(q.x, q.y, q.size * 0.7, q.size, Math.atan2(q.vy, q.vx) + Math.PI / 2, 0, TAU); ctx.fill(); }
   drawBlasts((x, y, r) => { ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill(); }, (x, y, z) => ctx.fillRect(x - z / 2, y - z / 2, z, z));
   ctx.globalCompositeOperation = 'lighter';
   for (const q of parts) {
     const k = q.life / q.max;
     if (q.kind === 'spark' || q.kind === 'sip') { ctx.globalAlpha = k; ctx.fillStyle = q.color; ctx.fillRect(q.x - q.size / 2, q.y - q.size / 2, q.size, q.size); }
     else if (q.kind === 'twk') drawTwinkle(q, k, (x1, y1, x2, y2, w) => { ctx.strokeStyle = ctx.fillStyle; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); });
-    else if (q.kind === 'ring') { ctx.globalAlpha = k; ctx.strokeStyle = '#c8ffd8'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(q.x, q.y, q.size * (1.2 - k), 0, TAU); ctx.stroke(); }
+    else if (q.kind === 'ring') { ctx.globalAlpha = k; ctx.strokeStyle = '#fff6dc'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(q.x, q.y, q.size * (1.2 - k), 0, TAU); ctx.stroke(); }
     else if (q.kind === 'muzzle') { ctx.globalAlpha = k; ctx.fillStyle = q.color; ctx.beginPath(); ctx.arc(q.x, q.y, q.size * (1.4 - k * 0.6), 0, TAU); ctx.fill(); }
     else if (q.kind === 'crack') { ctx.globalAlpha = k; ctx.strokeStyle = q.color; ctx.lineWidth = q.size * (0.4 + k); ctx.beginPath(); ctx.moveTo(q.x, q.y); ctx.lineTo(q.x2, q.y2); ctx.stroke(); }
     else if (q.kind === 'wave') { ctx.globalAlpha = k * 0.7; ctx.strokeStyle = '#ffd79a'; ctx.lineWidth = 2 + 4 * k; ctx.beginPath(); ctx.arc(player.x, player.y, q.size * (1.05 - k * 0.6), 0, TAU); ctx.stroke(); }
@@ -350,14 +350,14 @@ function drawTwinkle(q, k, line) {
   for (const o of [0, Math.PI / 2]) { const c = Math.cos(r + o) * L * 0.45, d = Math.sin(r + o) * L * 0.45; line(q.x - c, q.y - d, q.x + c, q.y + d, 1); }
 }
 function drawPartsPix() {
-  for (const q of parts) if (q.kind === 'goo') { const k = q.life / q.max; q.vy += 3; ctx.fillStyle = '#78dca0'; ctx.globalAlpha = 0.7 * k; pxDisc(q.x, q.y, q.size * 0.85); }
+  for (const q of parts) if (q.kind === 'goo') { const k = q.life / q.max; q.vy += 3; ctx.fillStyle = '#981f31'; ctx.globalAlpha = 0.7 * k; pxDisc(q.x, q.y, q.size * 0.85); }
   drawBlasts((x, y, r) => pxDisc(x, y, r), (x, y, z) => { z = Math.max(1, Math.round(z * PXS)) / PXS; ctx.fillRect(Math.round((x - z / 2) * PXS) / PXS, Math.round((y - z / 2) * PXS) / PXS, z, z); });
   ctx.globalAlpha = 1;
   ctx.globalCompositeOperation = 'lighter';
   for (const q of parts) {
     const k = q.life / q.max;
     if (q.kind === 'spark' || q.kind === 'sip') { ctx.globalAlpha = qa(k); ctx.fillStyle = q.color; const z = Math.max(1, Math.round(q.size * PXS * 0.75)) / PXS; ctx.fillRect(Math.round((q.x - z / 2) * PXS) / PXS, Math.round((q.y - z / 2) * PXS) / PXS, z, z); }
-    else if (q.kind === 'ring') { ctx.globalAlpha = k; ctx.fillStyle = '#c8ffd8'; pxDisc(q.x, q.y, q.size * (1.2 - k), 1.5); }
+    else if (q.kind === 'ring') { ctx.globalAlpha = k; ctx.fillStyle = '#fff6dc'; pxDisc(q.x, q.y, q.size * (1.2 - k), 1.5); }
     else if (q.kind === 'muzzle') { ctx.globalAlpha = k; ctx.fillStyle = q.color; pxDisc(q.x, q.y, q.size * (1.4 - k * 0.6)); }
     else if (q.kind === 'crack') { ctx.globalAlpha = qa(k); ctx.fillStyle = q.color; pxLine(q.x, q.y, q.x2, q.y2, q.size * (0.4 + k)); ctx.fillStyle = '#ffffff'; pxLine(q.x, q.y, q.x2, q.y2, q.size * 0.35 * k); }
     else if (q.kind === 'wave') { ctx.globalAlpha = k * 0.7; ctx.fillStyle = '#ffd79a'; pxDisc(player.x, player.y, q.size * (1.05 - k * 0.6), 1.5 + 3 * k); }

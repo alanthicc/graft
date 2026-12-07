@@ -53,13 +53,13 @@ function explode(x, y, s, hue) {
   // torn chunks of hull flung out, some still burning and trailing smoke
   for (let i = 0; i < Math.round(3 + 4 * s); i++) {
     const a = rand(0, TAU), v = rand(70, 230) * rs, L = rand(0.5, 1.1);
-    parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: L, max: L, size: rand(1.2, 2.6) * rs, kind: 'debris', burn: Math.random() < 0.65, color: ['#3a2b3f', '#5a4560', '#241a2a', '#6c768c'][Math.floor(Math.random() * 4)] });
+    parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: L, max: L, size: rand(1.2, 2.6) * rs, kind: 'debris', burn: Math.random() < 0.65, color: ['#342a32', '#4a3e46', '#221a20', '#626d7b'][Math.floor(Math.random() * 4)] });
   }
   // embers and sparks
   const n = Math.min(30, Math.round(10 * s));
   for (let i = 0; i < n; i++) {
     const a = rand(0, TAU), v = rand(60, 260) * s;
-    parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: rand(0.25, 0.7), max: 0.7, size: rand(1.2, 2.6) * rs, kind: 'spark', color: hue || ['#fff4c0', '#ffcf5a', '#ff8a2a', '#ffb0d0'][Math.floor(Math.random() * 4)] });
+    parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: rand(0.25, 0.7), max: 0.7, size: rand(1.2, 2.6) * rs, kind: 'spark', color: hue || ['#fffef8', '#ffe2a8', '#ffcc6e', '#ffaa38', '#ff8c26', '#fa6a1e'][Math.floor(Math.random() * 6)] });
   }
   // smoke that hangs for a moment as the wreck burns out, drifting back down the screen
   for (let i = 0, m = drawn ? 0 : Math.round(4 + 4 * s); i < m; i++) {
@@ -87,7 +87,7 @@ function partBlast(x, y, spread, count) {
     dry(() => explode(x, y, 2.6)); wave(x, y, 1.3, 0.6);
     for (let i = 0; i < 9; i++) { const a = rand(0, TAU), v = rand(70, 190), life = rand(1.1, 1.8);
       parts.push({ kind: 'plate', key: 'st_plate' + ((Math.random() * 5) | 0), x: x + Math.cos(a) * 6, y: y + Math.sin(a) * 6, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 30, rot: rand(0, TAU), vr: rand(-8, 8), size: rand(0.8, 1.3), life, max: life, burn: Math.random() < 0.75, fall: true }); }
-    for (let i = 0; i < 16; i++) { const a = rand(0, TAU), v = rand(120, 280); parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: rand(0.3, 0.6), max: 0.6, size: rand(1.5, 2.6), kind: 'spark', color: i % 3 ? '#ffb45a' : '#ffe3a8' }); }
+    for (let i = 0; i < 16; i++) { const a = rand(0, TAU), v = rand(120, 280); parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: rand(0.3, 0.6), max: 0.6, size: rand(1.5, 2.6), kind: 'spark', color: i % 3 ? '#ffaa38' : '#ffe2a8' }); }
     tone(48, 0.4, 'sine', 0.24, 0.55);   // explode() already booms; this is the floor shaking
     impact('wreck');
   });
