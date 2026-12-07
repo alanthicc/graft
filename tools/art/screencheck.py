@@ -7,11 +7,11 @@ import sys, os
 import numpy as np
 from PIL import Image
 sys.path.insert(0, os.path.dirname(__file__))
-from onramps import R, oklab
+from onramps import R, FAM, oklab
 from steel.steellib import OUTLINE
 
 TOL = 0.04
-pal = oklab(np.array([c for cs in R.values() for c in cs] + [OUTLINE, (0, 0, 0), (255, 255, 255)], float))
+pal = oklab(np.array([c for cs in list(R.values()) + list(FAM.values()) for c in cs] + [OUTLINE, (0, 0, 0), (255, 255, 255)], float))
 
 def check(path):
     im = Image.open(path).convert('RGB')

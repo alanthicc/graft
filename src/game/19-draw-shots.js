@@ -320,10 +320,26 @@ function drawBlasts(disc, dot) {
   for (const q of parts) if (q.kind === 'flash') { const a = 1 - q.life / q.max; ctx.globalAlpha = 1 - a; ctx.fillStyle = '#fff6dc'; disc(q.x, q.y, q.size * (0.5 + 0.9 * a)); }
   ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
 }
+// Dec 7, hit feedback art step: a hit spark cools down the shared fire ramp as it flies, drawn solid (no see-through
+// blending), and steel chips stay solid until they wink out
+const HS_RAMP = ['#fffef8', '#ffe2a8', '#ffcc6e', '#ff8c26', '#e04a16'];
+function drawHits(dot) {
+  for (const q of parts) {
+    if (q.kind === 'hs') { const a = 1 - q.life / q.max; ctx.fillStyle = HS_RAMP[Math.min(4, Math.floor(a * 5))]; dot(q.x, q.y, 1); }
+    else if (q.kind === 'chip') { if (q.life / q.max > 0.15) { ctx.fillStyle = q.color; dot(q.x, q.y, q.size); } }
+    else if (q.kind === 'hit') {   // a four-point star: a white heart and arms that shrink, the arms cooling a step
+      const k = q.life / q.max, L = Math.max(1, Math.round(q.size * k));
+      ctx.fillStyle = k > 0.5 ? '#ffe2a8' : '#ffcc6e';
+      for (let i = 1; i <= L; i++) { dot(q.x + i, q.y, 1); dot(q.x - i, q.y, 1); dot(q.x, q.y + i, 1); dot(q.x, q.y - i, 1); }
+      ctx.fillStyle = '#fffef8'; dot(q.x, q.y, k > 0.5 ? 2 : 1);
+    }
+  }
+}
 function drawParts() {
   if (PIX) return drawPartsPix();
   for (const q of parts) if (q.kind === 'goo') { const k = q.life / q.max; q.vy += 3; ctx.fillStyle = 'rgba(152,31,49,' + (0.7 * k).toFixed(2) + ')'; ctx.beginPath(); ctx.ellipse(q.x, q.y, q.size * 0.7, q.size, Math.atan2(q.vy, q.vx) + Math.PI / 2, 0, TAU); ctx.fill(); }
   drawBlasts((x, y, r) => { ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill(); }, (x, y, z) => ctx.fillRect(x - z / 2, y - z / 2, z, z));
+  ctx.globalAlpha = 1; drawHits((x, y, z) => ctx.fillRect(x - z / 2, y - z / 2, z, z));
   ctx.globalCompositeOperation = 'lighter';
   for (const q of parts) {
     const k = q.life / q.max;
@@ -349,20 +365,28 @@ function drawTwinkle(q, k, line) {
   ctx.fillStyle = '#ffffff'; ctx.globalAlpha = Math.min(1, k * 2.5);
   for (const o of [0, Math.PI / 2]) { const c = Math.cos(r + o) * L * 0.45, d = Math.sin(r + o) * L * 0.45; line(q.x - c, q.y - d, q.x + c, q.y + d, 1); }
 }
+// Dec 7, hit feedback art step: every particle (sparks, chips, hit stars, rings, cracks, smoke, fire) steps in whole art
+// pixels, the sprites' own grid (style guide rule 1); they used to step in screen pixels, half an art pixel
+function artDot(x, y, z) {
+  const m = ctx.getTransform(), dx = m.a * x + m.c * y + m.e, dy = m.b * x + m.d * y + m.f, s = Math.hypot(m.a, m.b), q = Math.max(1, Math.round(s)), n = Math.max(1, Math.round(z * s / q));
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillRect(Math.round(dx / q - n / 2) * q, Math.round(dy / q - n / 2) * q, n * q, n * q); ctx.setTransform(m);
+}
 function drawPartsPix() {
+  const pa = PX_ART; PX_ART = true;
   for (const q of parts) if (q.kind === 'goo') { const k = q.life / q.max; q.vy += 3; ctx.fillStyle = '#981f31'; ctx.globalAlpha = 0.7 * k; pxDisc(q.x, q.y, q.size * 0.85); }
-  drawBlasts((x, y, r) => pxDisc(x, y, r), (x, y, z) => { z = Math.max(1, Math.round(z * PXS)) / PXS; ctx.fillRect(Math.round((x - z / 2) * PXS) / PXS, Math.round((y - z / 2) * PXS) / PXS, z, z); });
-  ctx.globalAlpha = 1;
+  drawBlasts((x, y, r) => pxDisc(x, y, r), artDot);
+  ctx.globalAlpha = 1; drawHits(artDot);
   ctx.globalCompositeOperation = 'lighter';
   for (const q of parts) {
     const k = q.life / q.max;
-    if (q.kind === 'spark' || q.kind === 'sip') { ctx.globalAlpha = qa(k); ctx.fillStyle = q.color; const z = Math.max(1, Math.round(q.size * PXS * 0.75)) / PXS; ctx.fillRect(Math.round((q.x - z / 2) * PXS) / PXS, Math.round((q.y - z / 2) * PXS) / PXS, z, z); }
+    if (q.kind === 'spark' || q.kind === 'sip') { ctx.globalAlpha = qa(k); ctx.fillStyle = q.color; artDot(q.x, q.y, q.size * 0.75); }
     else if (q.kind === 'ring') { ctx.globalAlpha = k; ctx.fillStyle = '#fff6dc'; pxDisc(q.x, q.y, q.size * (1.2 - k), 1.5); }
     else if (q.kind === 'muzzle') { ctx.globalAlpha = k; ctx.fillStyle = q.color; pxDisc(q.x, q.y, q.size * (1.4 - k * 0.6)); }
     else if (q.kind === 'crack') { ctx.globalAlpha = qa(k); ctx.fillStyle = q.color; pxLine(q.x, q.y, q.x2, q.y2, q.size * (0.4 + k)); ctx.fillStyle = '#ffffff'; pxLine(q.x, q.y, q.x2, q.y2, q.size * 0.35 * k); }
     else if (q.kind === 'wave') { ctx.globalAlpha = k * 0.7; ctx.fillStyle = '#ffd79a'; pxDisc(player.x, player.y, q.size * (1.05 - k * 0.6), 1.5 + 3 * k); }
     else if (q.kind === 'twk') drawTwinkle(q, k, (x1, y1, x2, y2, w) => pxLine(x1, y1, x2, y2, w));
   }
+  PX_ART = pa;
   ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
   for (const q of parts) if (q.kind === 'text') { ctx.globalAlpha = clamp(q.life / q.max * 2, 0, 1); txt(q.txt, q.x, q.y, 10, q.color, 'center', FM, 600); }
   ctx.globalAlpha = 1;

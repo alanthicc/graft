@@ -46,18 +46,22 @@ function hitKick(e, kx, ky, x, y) {
   const m = e.boss ? 0.3 : e.part ? 0.45 : e.big ? 0.6 : e.armor ? 0.5 : 1.5;
   e.kbx = clamp((e.kbx || 0) + kx * m, -7, 7); e.kby = clamp((e.kby || 0) + ky * m, -7, 7);
   e.jit = 0.07;
-  parts.push({ x, y, vx: 0, vy: 0, life: 0.06, max: 0.06, size: e.armor ? 3 : 4.5, kind: 'muzzle', color: '#ffffff' });
-  if (parts.length < 900 && Math.random() < 0.6) { const a = Math.PI / 2 + rand(-0.9, 0.9), v = rand(90, 170); parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: rand(0.12, 0.24), max: 0.24, size: rand(1.2, 2), kind: 'spark', color: '#fff1c8' }); }
+  // Dec 7, hit feedback art step: the strike is a small four-point star on the art grid, white-hot at the heart, and
+  // its sparks cool down the shared fire ramp as they fly (was a white disc and mint and gold sparks: mint sits beside
+  // the player's cyan, gold is the pickups' colour). Steel throws chips in the steel ramp's greys.
+  parts.push({ x, y, vx: 0, vy: 0, life: 0.07, max: 0.07, size: e.armor ? 2 : 3, kind: 'hit' });
+  if (parts.length < 900 && Math.random() < 0.6) { const a = Math.PI / 2 + rand(-0.9, 0.9), v = rand(90, 170); parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: rand(0.12, 0.24), max: 0.24, size: rand(1.2, 2), kind: 'hs' }); }
   if (e.armor) {
-    if (Math.random() < 0.55) for (let i = 0; i < 2; i++) parts.push({ x, y, vx: rand(-90, 90), vy: rand(30, 140), life: rand(0.25, 0.5), max: 0.5, size: rand(1.8, 3), kind: 'spark', color: ['#8a7a5a', '#c8b48a', '#5a4a32'][i + (Math.random() < 0.5 ? 1 : 0)] });
-  } else for (let i = 0; i < 2; i++) parts.push({ x, y, vx: rand(-70, 70), vy: rand(10, 110), life: rand(0.1, 0.2), max: 0.2, size: rand(1.5, 2.4), kind: 'spark', color: i ? '#d8fff0' : '#ffcf7a' });
+    if (Math.random() < 0.55) for (let i = 0; i < 2; i++) parts.push({ x, y, vx: rand(-90, 90), vy: rand(30, 140), life: rand(0.25, 0.5), max: 0.5, size: rand(1.8, 3) > 2.6 ? 2 : 1, kind: 'chip', color: HIT_CHIP[(i + (Math.random() < 0.5 ? 1 : 0)) % 3] });
+  } else for (let i = 0; i < 2; i++) parts.push({ x, y, vx: rand(-70, 70), vy: rand(10, 110), life: rand(0.1, 0.2), max: 0.2, size: rand(1.5, 2.4), kind: 'hs' });
 }
+const HIT_CHIP = ['#4a5361', '#7f8a98', '#b9c2cc'];   // shared steel ramp (tools/art/onramps.py R['steel'])
 function kickDecay(e, dt) {
   if (e.jit > 0) e.jit -= dt;
   // badly hurt enemies smoke and spit the odd spark, so you can see which one is about to go
   if (!e.boss && !e.part && e.maxhp >= 6 && e.hp < e.maxhp * 0.4 && e.hp > 0 && parts.length < 900 && Math.random() < dt * 9) {
     parts.push({ x: e.x + rand(-6, 6), y: e.y + rand(-4, 4), vx: rand(-6, 6), vy: rand(-14, -4), life: rand(0.35, 0.6), max: 0.6, size: rand(2.5, 4.5), kind: 'smoke' });
-    if (Math.random() < 0.3) parts.push({ x: e.x + rand(-5, 5), y: e.y, vx: rand(-60, 60), vy: rand(-40, 30), life: 0.2, max: 0.2, size: 1.4, kind: 'spark', color: '#ffcf7a' });
+    if (Math.random() < 0.3) parts.push({ x: e.x + rand(-5, 5), y: e.y, vx: rand(-60, 60), vy: rand(-40, 30), life: 0.2, max: 0.2, kind: 'hs' });
   }
   if (e.kbx || e.kby) { const k = Math.exp(-dt * 16); e.kbx *= k; e.kby *= k; if (Math.abs(e.kbx) + Math.abs(e.kby) < 0.05) e.kbx = e.kby = 0; } }
 
@@ -67,15 +71,17 @@ function drawCracks(e) {
   const lv = Math.min(4, Math.floor((1 - e.hp / e.maxhp) * 5));
   if (lv <= 0) return;
   const R = e.boxes[0][2], seed = e.crk || (e.crk = 1 + Math.floor(Math.random() * 997));
-  ctx.save(); ctx.translate(e.x, e.y);
+  ctx.save(); ctx.translate(e.x, e.y); const pa = PX_ART; PX_ART = true;
   for (let pass = 0; pass < 2; pass++) {
     if (pass && lv < 3) break;
-    ctx.fillStyle = ctx.strokeStyle = pass ? 'rgba(255,150,70,0.85)' : 'rgba(20,12,6,0.9)';
+    // Dec 7, hit feedback art step: ink cracks one art pixel wide (rule 3's ink), and the hot ones glow fire-ramp orange
+    // along their inner run only, so the ink still shows past them
+    ctx.fillStyle = ctx.strokeStyle = pass ? '#ff8c26' : '#0c0e12';
     ctx.lineWidth = pass ? 0.6 : 1.4;
     for (let i = 0; i < lv; i++) {
       const a = hash(seed + i * 31) * TAU; let r0 = R * 0.2, px = Math.cos(a) * r0, py = Math.sin(a) * r0;
       if (!PIX) { ctx.beginPath(); ctx.moveTo(px, py); }
-      for (let k = 1; k <= 3; k++) {
+      for (let k = 1; k <= (pass && PIX ? 2 : 3); k++) {
         const rr = R * (0.2 + 0.27 * k), aa = a + (hash(seed + i * 31 + k) - 0.5) * 0.7, nx = Math.cos(aa) * rr, ny = Math.sin(aa) * rr;
         if (PIX) pxLine(px, py, nx, ny, pass ? 0.5 : 1); else ctx.lineTo(nx, ny);
         px = nx; py = ny;
@@ -83,5 +89,5 @@ function drawCracks(e) {
       if (!PIX) ctx.stroke();
     }
   }
-  ctx.restore();
+  PX_ART = pa; ctx.restore();
 }

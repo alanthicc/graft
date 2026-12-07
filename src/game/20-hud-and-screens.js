@@ -295,7 +295,8 @@ function drawEnemy(e) {
   // a struck enemy shudders for a few frames, a pixel side to side
   if (e.jit > 0 && !RM) kx += (Math.floor(t * 60) % 2 ? 1 : -1) * (e.boss ? 0.5 : 1) / PXS * 2;
   if (PIX) { kx = Math.round(kx * PXS) / PXS; ky = Math.round(ky * PXS) / PXS; }
-  FL = e.flashT > 0;
+  // a hit lights the enemy up its own ramps: two steps, one for a boss or a big part, which steady fire keeps lit
+  FL = e.flashT > 0 ? (e.boss || e.bigPart || e.part ? 1 : 2) : false;
   // an enraged boss throbs with a red glow behind it
   if (e.rage && !e.dead) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.35 + 0.25 * Math.sin(t * 11); pxGlow(e.x, e.y, 46, 'rgba(255,50,40,0.9)'); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; }
   if (e.dieTilt) { ctx.save(); ctx.translate(e.x, e.y); ctx.rotate(e.dieTilt); ctx.translate(-e.x, -e.y); e.draw(e); FL = false; drawCracks(e); ctx.restore(); }

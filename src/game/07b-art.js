@@ -26,6 +26,64 @@ function tintOf(im, col) {
 let SIL = null;
 // v34 heartbeat: every steel sprite's flesh (cores, veins, graft strips) steps one or two shades up its ramp on a
 // shared lub-dub, from recoloured copies made the first time each sprite pulses. Backdrops and plates don't beat.
+// Dec 7, hit feedback art step: a struck enemy lights up on its own shared ramps instead of turning into a white
+// silhouette. Every pixel moves up the shared ramp it is nearest to (gunmetal and steel count as one grey ramp), a fifth of
+// the way to white for each level, at least one step (liftStep);
+// the ink outline and the deepest shades stay put, so the enemy keeps its shape, its shading and its edge. The old
+// white fill was brighter than the enemy bullets (Pat's rule: bullets are always the brightest thing), and a boss under
+// steady fire stayed white for up to 8 seconds. Ramps: tools/art/onramps.py FAM, the 12-step families (Dec 7), without the
+// sky-only dusk and slate dusk, and without flesh's wet highlight (so the bullet pink above it lifts to the pale pink).
+const LIFT_RAMPS = '0b0d10 121519 14171c 1e2229 1f242b 2a2f38 2c323b 3a414d 3e4652 4a5361 5a6370 626d7b 7f8a98 9ea8b5 b9c2cc e8edf2|1e070c 2e070e 3a0d16 4a101a 5a1420 691b28 7d1b2b 981f31 b3243a c7414f ff5a6e ffb0b8|07050f 0c0818 100b20 1a1132 221640 2c1c54 44297e 6440ac 7955c1 8f6ad6 a98de5 c4b0f4|060816 0c0e24 121735 18204a 1f2c60 263a7a 314b94 3c5cae 4867b8 5473c3 607ecd 6c8ad8|0f2f3a 153c4a 1b4a5a 256479 2f7f99 3792b0 3fa6c7 60c4e3 6fd3f1 7fe3ff bef0ff f4fbff|2a1404 3f1e06 552808 6f350a 8a420c a75610 b56012 c46a14 db821f f29a2a ffc865 fff0c8|2c0f12 4e1514 7a1e18 a8291a e04a16 fa6a1e ff8c26 ffaa38 ffcc6e ffe2a8 fff6dc fffef8|140e12 1b1419 221a20 2b2229 342a32 3f343c 443941 4a3e46 50444c 564a53 5c5059 625660|161406 221f09 2e2a0c 403a11 524a16 665c1c 7a6e22 91842b a99a34 bfaf46 d6c458 f4ea9c|0a1624 0e2032 132a40 193753 1f4566 27577d 2f6a94 3f80ab 4f96c2 5fa2cb 6eaed4 8cc6e6|281806 372608 46340a 57430f 685214 7f6920 96802c ad9956 c4b27c d4c493 e4d6aa f6eece|0e140a 18200c 222c0e 2c3c14 3a4e1a 526a24 6a822e 7c923a 96aa4e a8b959 bac864 d8e08c|403e2c 504e37 59563b 625f40 74704a 868259 98946e aaa682 bcb997 c6c39f d0cda7 e2dfb0|141b2c 1c263e 243150 2f3f62 3a4d74 4a608a 5a74a0 728db6 8aa6cc 9bb4d6 acc3e0 cfe0f4|090406 140809 200c0b 2e110d 3e1710 521e13 5e2215 6a2716 762d18 83321b 8f381d 9c3e1f'.split('|').map(r => r.split(' ').map(h => [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16))));
+// up its ramp to the step nearest a brighter target: a fifth of the way to white for a boss or a part (level 1), half
+// the way for anything smaller (level 2), and at least one step.
+// Brightness is the strongest channel, so a deep red climbs as gently as a grey (by luminance a red ramp's darks sit so
+// low that a fifth of the way to white jumped them to scarlet). A colour that is on no ramp (dd: its distance to the
+// nearest step) is lightened toward white by the same amount instead, so it keeps its hue (a lime eye stays lime).
+function liftStep(ch, j, r, g, b, sh, dd) {
+  const V = (c) => Math.max(c[0], c[1], c[2]), v = Math.max(r, g, b), u = sh > 1 ? 0.5 : 0.2, aim = v + (255 - v) * u;
+  if (dd > 1600) { return [r, g, b].map(n => Math.round(n + (255 - n) * u)); }
+  let k = Math.min(ch.length - 1, j + 1);
+  for (let i = k; i < ch.length; i++) if (Math.abs(V(ch[i]) - aim) < Math.abs(V(ch[k]) - aim)) k = i;
+  return ch[k];
+}
+// the same lift for one colour (drawn shapes on an enemy: veins, slime, cores), so the whole enemy lights alike
+const LIFT_HEX = new Map();
+function liftHex(c, sh) {
+  const key = c + '|' + sh; let v = LIFT_HEX.get(key); if (v !== undefined) return v;
+  const m = /^#([0-9a-f]{6})$/i.exec(c), q = /rgba?\(([^)]+)\)/.exec(c);
+  let r, g, b, a = '';
+  if (m) { r = parseInt(m[1].slice(0, 2), 16); g = parseInt(m[1].slice(2, 4), 16); b = parseInt(m[1].slice(4, 6), 16); }
+  else if (q) { const p = q[1].split(',').map(Number); [r, g, b] = p; if (p[3] !== undefined) a = p[3]; }
+  else { LIFT_HEX.set(key, c); return c; }
+  if (0.3 * r + 0.59 * g + 0.11 * b < 24) v = c;
+  else {
+    let best = 1e9, ch = null, j = 0;
+    for (const ramp of LIFT_RAMPS) for (let k = 0; k < ramp.length; k++) { const f = ramp[k], dd = (r - f[0]) ** 2 + (g - f[1]) ** 2 + (b - f[2]) ** 2; if (dd < best) { best = dd; ch = ramp; j = k; } }
+    const f = liftStep(ch, j, r, g, b, sh, best);
+    v = a === '' ? '#' + f.map(n => n.toString(16).padStart(2, '0')).join('') : 'rgba(' + f.join(',') + ',' + a + ')';
+  }
+  LIFT_HEX.set(key, v); return v;
+}
+function liftOf(im, sh) {
+  try {
+    const w = im.naturalWidth || im.width, h = im.naturalHeight || im.height;
+    const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'); x.drawImage(im, 0, 0);
+    const o = x.getImageData(0, 0, w, h), d = o.data, memo = new Map();
+    for (let i = 0; i < d.length; i += 4) {
+      if (!d[i + 3]) continue;
+      const r = d[i], g = d[i + 1], b = d[i + 2];
+      if (0.3 * r + 0.59 * g + 0.11 * b < 24) continue;   // ink and the deepest shade keep the edge
+      const key = (r << 16) | (g << 8) | b; let to = memo.get(key);
+      if (to === undefined) {
+        let best = 1e9, ch = null, j = 0;
+        for (const ramp of LIFT_RAMPS) for (let k = 0; k < ramp.length; k++) { const f = ramp[k], dd = (r - f[0]) ** 2 + (g - f[1]) ** 2 + (b - f[2]) ** 2; if (dd < best) { best = dd; ch = ramp; j = k; } }
+        to = liftStep(ch, j, r, g, b, sh, best); memo.set(key, to);
+      }
+      d[i] = to[0]; d[i + 1] = to[1]; d[i + 2] = to[2];
+    }
+    x.putImageData(o, 0, 0); return c;
+  } catch (e) { return null; }
+}
 const FLESH_RAMP = ['1e070c', '3a0d16', '5a1420', '7d1b2b', 'b3243a', 'ff5a6e', 'ffb0b8'].map(h => [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16)));
 function pulseOf(im, k) {
   // Dec 7 (Pat, twice: the Stage 2 sac pieces "are still flashing"): dead flesh has no heartbeat. The torn sac scraps
@@ -145,6 +203,9 @@ function spr(k, x, y, sc, rot, oy) {
   if (typeof FL === 'string') {   // Dec 2: a flash in a colour (a plate struck red)
     const T = s.tint || (s.tint = {}); if (!(FL in T)) T[FL] = tintOf(s.im, FL);
     if (T[FL]) { ctx.globalAlpha *= 0.8; draw(T[FL], x0, y0, w, h); }
+  } else if (typeof FL === 'number') {   // a struck enemy: its own colours, lit FL steps up their ramps (liftOf)
+    const T = s.lift || (s.lift = {}); if (!(FL in T)) T[FL] = liftOf(s.im, FL);
+    if (T[FL]) draw(T[FL], x0, y0, w, h);
   } else if (FL && s.white) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha *= 0.85; draw(s.white, x0, y0, w, h); }
   ctx.restore();
   return true;

@@ -61,6 +61,48 @@ def oklab(rgb):
     l = np.cbrt(l)
     return l @ [[0.2104542553, 1.9779984951, 0.0259040371], [0.7936177850, -2.4285922050, 0.7827717662], [-0.0040720468, 0.4505937099, -0.8086757660]]
 
+def oklab_inv(lab):
+    lab = np.asarray(lab, float)
+    l = lab @ np.linalg.inv([[0.2104542553, 1.9779984951, 0.0259040371], [0.7936177850, -2.4285922050, 0.7827717662], [-0.0040720468, 0.4505937099, -0.8086757660]])
+    c = (l ** 3) @ np.linalg.inv([[0.4122214708, 0.2119034982, 0.0883024619], [0.5363325363, 0.6806995451, 0.2817188376], [0.0514459929, 0.1073969566, 0.6299787005]])
+    c = np.where(c <= 0.0031308, c * 12.92, 1.055 * np.clip(c, 0, None) ** (1 / 2.4) - 0.055)
+    return np.clip(np.round(c * 255), 0, 255).astype(int)
+
+# Dec 7 9:24 PM (Pat: "expand the 24 families to have the same number of steps per family. Widen them to the amount of
+# the biggest family"): the colour families, every one at least 12 steps, as many as the biggest single ramp (fire).
+# The 24 lists above are 17 families: gunmetal and steel are one grey (16 steps already), flesh with its wine half-steps
+# and its wet highlight is one red (13), and the deep-space darks belong to violet, indigo and slate dusk. Every colour
+# already in use stays exactly as it is (so no sprite changes by this alone); the new steps are midpoints, in OKLab, of
+# the widest gaps in each family, so a family covers the same range in finer steps. Nothing reaches past a family's own
+# ends, so the reserved colours (rule 6: bullet pinks, player cyan, pickup gold) gain no new neighbours from other
+# families: cyan's new steps are cyan, for the player only, and flesh still stops below the bullet pinks.
+# R keeps its lists unchanged (the art scripts slice them by step); FAM is the widened families.
+# rule 6: a new step never lands near pickup gold (the medals' gold, the sunfall's gold streaks); a gap whose midpoint
+# would is left as it was and the next widest is split instead
+GOLD = oklab(np.array([hx('#ffcc22'), hx('#ffc85a'), hx('#ffd27a')], float))
+def _widen(cs, n=12):
+    cs = sorted({tuple(int(v) for v in c) for c in cs}, key=lambda c: float(oklab(np.array([c], float))[0, 0]))
+    lab = [oklab(np.array([c], float))[0] for c in cs]; shut = set()
+    while len(lab) < n:
+        gaps = [i for i in range(len(lab) - 1) if (tuple(lab[i]), tuple(lab[i + 1])) not in shut]
+        g = max(gaps, key=lambda i: np.linalg.norm(lab[i + 1] - lab[i]))
+        m = (lab[g] + lab[g + 1]) / 2
+        if np.sqrt(((GOLD - m) ** 2).sum(1)).min() < 0.07: shut.add((tuple(lab[g]), tuple(lab[g + 1]))); continue
+        lab.insert(g + 1, m)
+    out = []
+    for i, L in enumerate(lab):
+        c = tuple(int(v) for v in oklab_inv(L[None])[0])
+        out.append(cs[[tuple(x) for x in cs].index(c)] if c in cs else c)
+    return out
+FAM = {
+    'grey': _widen(R['gun'] + R['steel']),
+    'flesh': _widen(R['flesh_deep'] + R['flesh'][5:] + R['flesh_hi']),
+    'violet': _widen(R['violet'] + R['violet_deep']),
+    'indigo': _widen(R['indigo'] + R['indigo_deep']),
+    'slate_dusk': _widen(R['void'] + R['slate_dusk']),
+    **{k: _widen(R[k]) for k in ['dusk', 'cyan', 'amber', 'fire', 'smoke', 'olive', 'sky', 'bone', 'bile', 'foam', 'steel_blue', 'rust']},
+}
+
 def flatten(rgb, op, n, r=4, sr=14.0):
     """n passes of an edge-keeping blur (bilateral, radius r, range sr in 0-255 lightness), inside the sprite only"""
     f = rgb.astype(float)

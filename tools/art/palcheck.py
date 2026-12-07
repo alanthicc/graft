@@ -9,7 +9,7 @@ import sys, os, re, json
 import numpy as np
 from PIL import Image
 sys.path.insert(0, os.path.dirname(__file__))
-from onramps import R, oklab
+from onramps import R, FAM, oklab
 from steel.steellib import OUTLINE
 
 ROOT = os.path.join(os.path.dirname(__file__), '..', '..', 'art', 'pixel')
@@ -22,7 +22,7 @@ ALLOW = {
     'ne_eyelid': 'not drawn while EYE_STYLE is stars', 'ne_iris': 'not drawn while EYE_STYLE is stars',
     'ne_eyeball': 'not drawn while EYE_STYLE is stars',
 }
-pal = oklab(np.array([c for cs in R.values() for c in cs] + [OUTLINE], float))
+pal = oklab(np.array([c for cs in list(R.values()) + list(FAM.values()) for c in cs] + [OUTLINE], float))
 
 def family(k): return re.sub(r'(_r?\d+|\d+)$', '', k)
 

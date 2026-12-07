@@ -1,6 +1,6 @@
 // ---------- drawing: ship, core and shell ----------
 let FL = false;
-const fc = (c) => FL ? '#ffffff' : c;
+const fc = (c) => FL ? (typeof FL === 'number' ? liftHex(c, FL) : '#ffffff') : c;   // Dec 7: a struck enemy's drawn parts lift up their ramps like its sprites
 // The GRAFT fighter: a sleek interceptor whose plating has been torn open by a grafted alien organ.
 // The organ wraps the core (drawn on top by drawCore), beats like a heart and sends glowing veins into the hull.
 // The more of the shell is grafted, the brighter the veins burn; a full graft makes the whole organ flare.

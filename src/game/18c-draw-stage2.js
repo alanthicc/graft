@@ -96,7 +96,7 @@ function drawMatriarch(e) {
       const L = M3_LEGS[i], hx = e.x + side * L[0], hy = e.y + L[1];
       if (i === 0 && e['legGone' + side]) { FL = fl; spr('st_m3_stump_' + S, hx, hy, k); continue; }
       const c = i === 0 ? e['leg' + side] : null, a = m3LegRot(e, i, side) + 0.0001;
-      FL = c && !c.dead ? c.flashT > 0 : fl;
+      FL = c && !c.dead ? (c.flashT > 0 ? 1 : false) : fl;
       spr('st_m3_leg_' + M3_LEG_KEYS[i] + S, hx, hy, k, a);
       sprGlow('st_m3_leg_' + M3_LEG_KEYS[i] + S + '_glow', hx, hy, k, a, 0.45 + 0.35 * Math.sin(t * 4 + i + side) + (c && c.snap < -0.1 ? 0.6 : 0));
     }
