@@ -3,6 +3,35 @@
 // drawn a little fainter so enemy fire owns the screen, and the backdrop is dimmed a touch on the busiest stages.
 const READ = { rim: true, shots: true, dim: true };
 const READ_DIM = [0, 0.1, 0.06, 0.24, 0.16, 0.08];
+// Dec 7 (Pat 4:56 PM, "build it and push to test"): bolder enemy bullets, the pro-shmup look: drawn twice the size as
+// glowing pills, hit areas unchanged (b.r is untouched), so they read bolder without being harder to dodge. Per stage;
+// Stage 1 first. The art is not stretched: each art pixel goes through Scale2x (EPX), so the doubled shot is redrawn on
+// the same 2 px grid as everything else, with smooth round edges instead of big blocks (art rule 1).
+const BOLD = [1, 2, 1, 1, 1, 1];
+const boldOn = () => (BOLD[stageN] || 1) > 1;
+const BOLDC = new WeakMap(); let boldOk = false;   // the rim only widens once a bold shot has really been baked
+const pixDraw0 = (c, x, y) => pixDraw(c, x, y), pixDrawK0 = (c, x, y, k) => pixDrawK(c, x, y, k);
+function bold(c) {
+  if (!c) return c;
+  let o = BOLDC.get(c); if (o !== undefined) return o || c;
+  try {
+    const W0 = c.naturalWidth || c.width, H0 = c.naturalHeight || c.height, b = PXS, w = W0 / b | 0, h = H0 / b | 0;
+    if (!w || !h) return c;   // an image still loading: try again next frame
+    const k0 = document.createElement('canvas'); k0.width = W0; k0.height = H0; const g0 = k0.getContext('2d'); g0.drawImage(c, 0, 0);
+    const src = new Uint32Array(g0.getImageData(0, 0, W0, H0).data.buffer), A = new Uint32Array(w * h);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) A[y * w + x] = src[y * b * W0 + x * b];
+    const at = (x, y) => (x < 0 || y < 0 || x >= w || y >= h) ? 0 : A[y * w + x];
+    o = document.createElement('canvas'); o.width = W0 * 2; o.height = H0 * 2;
+    const g = o.getContext('2d'), im = g.createImageData(o.width, o.height), d = new Uint32Array(im.data.buffer), OW = o.width;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const P = A[y * w + x], U = at(x, y - 1), R = at(x + 1, y), L = at(x - 1, y), D = at(x, y + 1);
+      const e = [(L === U && L !== D && U !== R) ? U : P, (U === R && U !== L && R !== D) ? R : P,
+                 (D === L && D !== R && L !== U) ? L : P, (R === D && R !== U && D !== L) ? D : P];
+      for (let q = 0; q < 4; q++) { const ox = (x * 2 + (q & 1)) * b, oy = (y * 2 + (q >> 1)) * b; for (let j = 0; j < b; j++) for (let i = 0; i < b; i++) d[(oy + j) * OW + ox + i] = e[q]; }
+    }
+    g.putImageData(im, 0, 0); BOLDC.set(c, o); boldOk = true; return o;
+  } catch (e) { BOLDC.set(c, null); return c; }
+}
 function drawReadDim() { const k = READ.dim ? READ_DIM[stageN] || 0 : 0; if (k > 0) { ctx.fillStyle = 'rgba(4,2,8,' + k + ')'; ctx.fillRect(-20, -20, W + 40, H + 40); } }
 // a glow that leaves the composite mode as it found it
 function glow(x, y, r, c) { const op = ctx.globalCompositeOperation; glowDot(x, y, r, c); ctx.globalCompositeOperation = op; }
@@ -185,13 +214,14 @@ function drawEBullets() {
   // v35: a leech's clot throbs red, faster as it nears bursting, so it reads as "about to pop"
   for (const b of eBullets) if (b.clot) { const k = Math.min(1, b.age / 0.95), th = 0.5 + 0.5 * Math.sin(b.age * (10 + 22 * k)); glowDot(b.x, b.y, 9 + 5 * k + 3 * th, 'rgba(255,45,70,' + (0.35 + 0.35 * th).toFixed(2) + ')'); }
   if (pixBullets()) {
+    const BG = boldOn(), pixDraw = BG ? (c, x, y) => pixDraw0(bold(c), x, y) : pixDraw0, pixDrawK = BG ? (c, x, y, k) => pixDrawK0(bold(c), x, y, k) : pixDrawK0;
     // Dec 4: the halo goes under the dark rim, so the glow can't wash the rim out over pale steel or pink flesh
     ctx.globalCompositeOperation = 'lighter';
     for (const b of eBullets) if (!b.scorch && !b.vine) pixDraw(b.thorn ? PB.thornHalo : (b.tint && tintHalo(b.tint)) || PB.seedHalo, b.x, b.y);
     ctx.globalCompositeOperation = 'source-over';
     if (READ.rim) {
       ctx.fillStyle = 'rgba(6,2,10,0.82)'; ctx.beginPath();   // Dec 4: darker and a little wider, so seeds read over pink flesh and pale steel
-      for (const b of eBullets) { const R = (b.r || 3) * (b.look === 2 || b.look === 9 ? 1.5 : 1.1) + 2.9; ctx.moveTo(b.x + R, b.y); ctx.arc(b.x, b.y, R, 0, TAU); }
+      for (const b of eBullets) { const R = ((b.r || 3) * (b.look === 2 || b.look === 9 ? 1.5 : 1.1) + 2.9) * (BG && boldOk ? 1.8 : 1); ctx.moveTo(b.x + R, b.y); ctx.arc(b.x, b.y, R, 0, TAU); }
       ctx.fill();
     }
     if (pbArt()) {
