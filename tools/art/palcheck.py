@@ -11,11 +11,12 @@ from PIL import Image
 sys.path.insert(0, os.path.dirname(__file__))
 from onramps import R, FAM, oklab
 from steel.steellib import OUTLINE
+from reshade import budget, doubled
 
 ROOT = os.path.join(os.path.dirname(__file__), '..', '..', 'art', 'pixel')
 TOL = 0.035        # OKLab distance that counts as "on a ramp step" (about one just-visible step)
 PASS = 0.90        # share of opaque pixels that must sit on a ramp step
-MAXC = 32          # colours a sprite (rule 7)
+MAXC = 32          # colours for a small sprite; bigger ones get more (rule 7, size-based since Dec 6 9:41 PM, reshade.budget)
 # left off the ramps on purpose, with the reason; anything else that fails is a miss
 ALLOW = {
     's4flesh': 'tissue panel is on the ramps; the vein-light and glint panels beside it are glow',
@@ -29,9 +30,11 @@ def family(k): return re.sub(r'(_r?\d+|\d+)$', '', k)
 def score(p):
     a = np.asarray(Image.open(p).convert('RGBA')); c = a[a[..., 3] >= 128][:, :3]
     if not len(c): return None
+    h, w = a.shape[:2]
+    if doubled(a): h, w = h // 2, w // 2
     u, n = np.unique(c, axis=0, return_counts=True)
     d = np.sqrt(((oklab(u.astype(float))[:, None, :] - pal[None]) ** 2).sum(-1)).min(1)
-    return len(u), float(n[d <= TOL].sum() / n.sum())
+    return len(u), float(n[d <= TOL].sum() / n.sum()), budget(w, h)
 
 if __name__ == '__main__':
     want = sys.argv[1:]
@@ -44,22 +47,22 @@ if __name__ == '__main__':
     rows = []
     for fam, ks in fams.items():
         s = score(os.path.join(ROOT, ks[0] + '.png'))          # first frame stands for the family
-        if s: rows.append((fam, len(ks), *s))
+        if s: rows.append((fam, len(ks), *s))      # fam, frames, colours, on-ramp share, budget
     import glob
     src = ''.join(open(f).read() for f in glob.glob(os.path.join(ROOT, '..', '..', 'src', 'game', '*.js')))
     drawn = lambda fam: not fam.endswith('_glow') and re.sub(r'\d+$', '', fam) in src
-    bad = [r for r in rows if r[2] > MAXC and r[0] not in ALLOW and drawn(r[0])]
+    bad = [r for r in rows if r[2] > r[4] and r[0] not in ALLOW and drawn(r[0])]
     bad.sort(key=lambda r: -r[2])
-    print(f'{len(rows)} families, {len(bad)} drawn by the game and over {MAXC} colours')
-    for fam, n, nc, on in bad: print(f'  {fam:24s} frames {n:4d}  colours {nc:5d}  on ramps {on:5.0%}')
+    print(f'{len(rows)} families, {len(bad)} drawn by the game and over their colour budget (32 small, 48 mid, 64 big)')
+    for fam, n, nc, on, lim in bad: print(f'  {fam:24s} frames {n:4d}  colours {nc:5d}/{lim}  on ramps {on:5.0%}')
     # Dec 6 backgrounds pass: a few-colour tile can still be all off the ramps (the Stage 5 nerve backdrop had 6 colours,
     # 10% on), so backdrops and set dressing drawn under the on-ramp share are listed too, whatever their count. Only
     # backdrops: bullets, medals and flames sit off the body ramps on purpose (rule 6), and hand-coloured sprites match
     # the reference look (58-85% on, Dec 7) rather than this bar.
     BACK = re.compile(r'^(sky_|space_|bg_|planet|ne_|s4|st_bg_|st_m3_drift)')
-    off = [r for r in rows if r[2] <= MAXC and r[3] < PASS and BACK.match(r[0]) and r[0] not in ALLOW and drawn(r[0])]
+    off = [r for r in rows if r[2] <= r[4] and r[3] < PASS and BACK.match(r[0]) and r[0] not in ALLOW and drawn(r[0])]
     off.sort(key=lambda r: r[3])
-    print(f'{len(off)} backdrops within {MAXC} colours but under {PASS:.0%} on the shared ramps')
-    for fam, n, nc, on in off: print(f'  {fam:24s} frames {n:4d}  colours {nc:5d}  on ramps {on:5.0%}')
+    print(f'{len(off)} backdrops within budget but under {PASS:.0%} on the shared ramps')
+    for fam, n, nc, on, lim in off: print(f'  {fam:24s} frames {n:4d}  colours {nc:5d}  on ramps {on:5.0%}')
     for fam, why in ALLOW.items():
         if fam in fams: print(f'  (left on purpose) {fam}: {why}')
