@@ -33,6 +33,17 @@ PIECES = {
                      big=[(309, 454), (391, 454)], big3=[(252, 484), (448, 485)], mid=[(290, 398), (409, 398)],
                      face=(225, 350, 475, 515), mouth=(350, 632, 5.3)),
     'lam_seg': dict(src='lamprey_gemini_v1.png', box=(690, 0, 1357, 784)),
+    # Broodline (Pat, Dec 7 12:19 PM). Gemini drew it at ~6 px a pixel. The head keeps Gemini's own pixel (k=1), about
+    # today's head; the carriages, tail and leg take two of its pixels (k=2) so a carriage stays about one gap long
+    # and the body still winds. Carriage and tail are turned end for end: their wings and stingers trail behind.
+    'bl_head': dict(bristles=True, graft='bl_head', src='broodline_gemini_v1.png', box=(30, 30, 400, 580), gp=5.98, k=1.0, cap=47),
+    'bl_seg': dict(bristles=True, graft='bl_seg', src='broodline_gemini_v1.png', box=(420, 30, 840, 570), gp=5.98, k=2.0, flip=True, cap=31),
+    'bl_open': dict(bristles=True, graft='bl_open', src='broodline_gemini_v1.png', box=(845, 30, 1235, 570), gp=5.98, k=2.0, flip=True, cap=31),
+    'bl_wreck': dict(bristles=True, graft='bl_wreck', src='broodline_gemini_v1.png', box=(845, 30, 1235, 570), gp=5.98, k=2.0, flip=True, cap=31),
+    'bl_tail': dict(bristles=True, graft='bl_tail', src='broodline_gemini_v1.png', box=(1240, 30, 1555, 580), gp=5.98, k=2.0, flip=True, cap=31),
+    'bl_leg': dict(bristles=True, graft='bl_leg', src='broodline_gemini_v1.png', box=(1560, 150, 1800, 450), gp=5.98, k=2.0, cap=31),
+    # Leech (Pat, Dec 7 12:27 PM), at ~10 px a pixel; k=2 brings it to about today's leech length
+    'leech': dict(bristles=True, src='leech_gemini_v1.png', box=(0, 0, 928, 1130), gp=9.98, k=2.0, cap=31),
 }
 BIG4 = GH.BIG                                      # the drone's 4x4 eye
 BIG3 = ['hl.', 'lmm', '.md']                       # 3x3 eye, glint top left, ink corners round it off
@@ -43,30 +54,36 @@ def _mask(poly, shape):
     im = Image.new('L', (shape[1], shape[0]), 0); ImageDraw.Draw(im).polygon(poly, fill=1); return np.asarray(im, bool)
 
 def piece(name, k=2.0):
-    P = PIECES[name]
+    P = PIECES[name]; gp = P.get('gp', GP); k = P.get('k', k)
     src = np.asarray(Image.open(os.path.join(GEN, P['src'])).convert('RGB')).astype(np.float32)
     x0b, y0b, x1b, y1b = P['box']
     r, g, b = src[..., 0], src[..., 1], src[..., 2]
     bg = (r - g > 90) & (b - g > 90) & (r > 150) & (b > 150)
+    # the magenta-blended fringe round thin dark strokes (bristles, outline): dark is ink, light is background
+    if P.get('bristles'):
+        fr = ~bg & (r - g > 45) & (b - g > 45)
+        src = src.copy(); src[fr & (r + b < 330)] = INK; bg |= fr & (r + b >= 330)
     inbox = np.zeros(bg.shape, bool); inbox[y0b:y1b, x0b:x1b] = True
     bg |= ~inbox
     wing = np.zeros(bg.shape, bool)
     if 'keep' in P:
         bg |= ~_mask(P['keep'], bg.shape)
         for w in P['wings']: wing |= _mask(w, bg.shape)
-    pitch = GP * k
-    _, fx, fy = IG.grid(src[y0b:y1b, x0b:x1b], 7, 8.2); fx += x0b; fy += y0b
+    pitch = gp * k
+    _, fx, fy = IG.grid(src[y0b:y1b, x0b:x1b], gp * 0.95, gp * 1.05); fx += x0b; fy += y0b
     ys, xs = np.where(~bg)
     i0 = int(np.floor((xs.min() - fx) / pitch)); i1 = int(np.ceil((xs.max() - fx) / pitch))
     j0 = int(np.floor((ys.min() - fy) / pitch)); j1 = int(np.ceil((ys.max() - fy) / pitch))
     w, h = i1 - i0, j1 - j0
-    rgb = np.zeros((h, w, 3), np.float32); op = np.zeros((h, w), bool); wg = np.zeros((h, w), bool)
+    rgb = np.zeros((h, w, 3), np.float32); op = np.zeros((h, w), bool); wg = np.zeros((h, w), bool); hair = np.zeros((h, w), bool)
+    dark = (src.sum(-1) < 150) & ~bg
     for j in range(h):
         for i in range(w):
             x0, y0 = fx + (i0 + i) * pitch, fy + (j0 + j) * pitch
             a, bb = int(y0 + pitch * 0.25), int(y0 + pitch * 0.75) + 1
             c, d = int(x0 + pitch * 0.25), int(x0 + pitch * 0.75) + 1
             m = ~bg[a:bb, c:d]
+            if P.get('bristles') and m.size and m.mean() < 0.5 and dark[int(y0):int(y0 + pitch) + 1, int(x0):int(x0 + pitch) + 1].mean() > 0.18: hair[j, i] = True
             if m.size == 0 or m.mean() < 0.5: continue
             wg[j, i] = wing[a:bb, c:d][m].mean() > 0.3
             rgb[j, i] = np.median(src[a:bb, c:d][m], 0); op[j, i] = True
@@ -101,9 +118,19 @@ def piece(name, k=2.0):
                any(0 <= x + dx < w and top[y, x + dx] and not np.array_equal(out[y, x + dx, :3], INK) and abs(x + dx - w / 2) < abs(x - w / 2) for dx in (-1, 1)):
                 out[y, x, :3] = INK
     _stamp(out, P, to_tex, pitch)
-    GH._cap(out)
+    if P.get('flip'): out = out[::-1].copy(); hair = hair[::-1]
     pad = 1; q = np.zeros((h + 2 * pad, w + 2 * pad, 4), np.uint8); q[pad:-pad, pad:-pad] = out
-    return IG._reoutline(IG._cv(q)).px
+    if 'graft' in P: GRAFTS[P['graft']](q)
+    q = IG._reoutline(IG._cv(q)).px
+    hm = np.zeros(q.shape[:2], bool); hm[pad:-pad, pad:-pad] = hair; hm &= q[..., 3] == 0   # Gemini's bristles: 1-px ink spikes
+    keep = np.zeros_like(hm)                          # only spikes that grow out of the body (no loose dots)
+    for _ in range(3):
+        sol = (q[..., 3] > 0) | keep; nb = np.zeros_like(sol)
+        for dy, dx in ((-1, 0), (1, 0), (0, -1), (0, 1)): nb |= np.roll(np.roll(sol, dy, 0), dx, 1)
+        keep |= hm & nb
+    q[keep, :3] = INK; q[keep, 3] = 255
+    GH._cap(q, P.get('cap', GH.CAP - 1))
+    return q
 
 def _stamp(out, P, to_tex, pitch):
     h, w = out.shape[:2]; ec = dict(GH.EYE, h=GH.EYE['hl'])
@@ -140,6 +167,101 @@ def _stamp(out, P, to_tex, pitch):
                     if ang < 16: out[y, x, :3] = GH.BONE[10] if (y + 0.5 - r0) + (x + 0.5 - c0) < 0 else GH.BONE[6]
     for cx, cy in P.get('big3', []): stamp(cx, cy, BIG3, True)
     for cx, cy in P.get('big', []): stamp(cx, cy, BIG4, True)
+
+# ---- grafted fleet steel (Pat, Dec 7 12:26 PM: "stage 1 is more machine than creature. And then stage 2 is more
+# creature than machine. But there are still deliberate and obvious elements of both"). The brood wears plates torn
+# off the taken fleet: Stage 1's pale steel with copper trim, riveted onto her dark chitin, ink seams round them.
+# Coordinates are art pixels on the padded sprite (gridview); light from the top left.
+SB = [tuple(c) for c in FAM['steel_blue']]
+CU = [tuple(c) for c in FAM['amber'][4:11] if tuple(c) not in ((255, 200, 101), (242, 154, 42))]
+
+def _poly(poly, shape):
+    im = Image.new('L', (shape[1], shape[0]), 0); ImageDraw.Draw(im).polygon(poly, fill=1, outline=1); return np.asarray(im, bool)
+
+def plate(px, m, rivets=(), seams=(), trim=()):
+    h, w = m.shape; out = lambda y, x: not (0 <= y < h and 0 <= x < w and m[y, x])
+    ys, xs = np.where(m); y0, y1 = ys.min(), ys.max()
+    for y, x in zip(ys, xs):
+        f = (y - y0) / max(1, y1 - y0)
+        c = SB[7] if f < 0.34 else SB[6] if f < 0.7 else SB[5]     # Stage 1's plate steps, a shade down in her shadow
+        if out(y - 1, x) or out(y, x - 1): c = SB[9]
+        if out(y + 1, x) or out(y, x + 1): c = SB[3]
+        px[y, x, :3] = c; px[y, x, 3] = 255
+    ring = np.zeros_like(m)                            # an ink seam where the plate meets her chitin
+    for dy, dx in ((-1, 0), (1, 0), (0, -1), (0, 1)): ring |= np.roll(np.roll(m, dy, 0), dx, 1)
+    ring &= ~m & (px[..., 3] > 0); px[ring, :3] = INK
+    for y, x in seams:
+        if m[y, x]: px[y, x, :3] = INK
+        if m[y, x] and y + 1 < h and m[y + 1, x] and (y + 1, x) not in seams: px[y + 1, x, :3] = SB[10]
+    for y, x in trim:
+        if m[y, x]: px[y, x, :3] = CU[3] if x < w / 2 else CU[1]
+    for x, y in rivets:
+        px[y, x, :3] = SB[10]
+        if m[y + 1, x + 1]: px[y + 1, x + 1, :3] = SB[3]
+
+def _mir(poly, W): return [(W - x, y) for x, y in poly]
+
+def g_head(px):
+    W = 57; crown = [(21, 6), (36, 6), (38, 8), (38, 16), (36, 18), (21, 18), (19, 16), (19, 8)]
+    plate(px, _poly(crown, px.shape[:2]), rivets=[(21, 8), (34, 8), (21, 15), (34, 15)],
+          seams=[(y, 28) for y in range(7, 17)], trim=[(17, x) for x in range(21, 37)])
+    cap = [(14, 50), (17, 50), (18, 51), (18, 54), (17, 55), (14, 55), (13, 54), (13, 51)]
+    for poly in (cap, _mir(cap, W)):
+        xs = [x for x, _ in poly]; plate(px, _poly(poly, px.shape[:2]), rivets=[((min(xs) + max(xs)) // 2, 52)])
+
+def g_seg(px):                                         # one riveted fleet plate bolted on her back, between the wings
+    plate(px, _poly([(13, 15), (20, 15), (21, 17), (21, 26), (19, 28), (14, 28), (12, 26), (12, 17)], px.shape[:2]),
+          rivets=[(13, 17), (19, 17), (13, 25), (19, 25)], trim=[(27, x) for x in range(14, 20)])
+
+def g_open(px):                                        # the spine plate split in two: a rail down each side of the pod
+    for poly in ([(8, 14), (10, 14), (10, 28), (8, 28)], [(21, 14), (23, 14), (23, 28), (21, 28)]):
+        x = poly[0][0] + 1; plate(px, _poly(poly, px.shape[:2]), rivets=[(x - 1, 17), (x - 1, 24)])
+
+def g_wreck(px):                                       # a carriage shot out: the rails stay, the pod is dead and dark
+    g_open(px)
+    rgb = px[..., :3]; a = px[..., 3] > 0
+    bone = np.zeros(a.shape, bool)
+    for c in GH.BONE: bone |= np.all(rgb == c, -1)
+    fl = [tuple(c) for c in GH.FLESH]; lab = GH._lab(np.array(fl, float))[:, 0]
+    for y, x in zip(*np.where(a)):
+        c = tuple(rgb[y, x])
+        if bone[y, x]: px[y, x, :3] = GH.FLESH[2]
+        elif c in fl: i = fl.index(c); px[y, x, :3] = GH.FLESH[max(1, i - 5)]
+
+def g_tail(px):
+    plate(px, _poly([(8, 14), (17, 14), (17, 18), (8, 18)], px.shape[:2]), rivets=[(10, 15), (15, 15)],
+          trim=[(18, x) for x in range(9, 17)])
+
+def g_leg(px):
+    plate(px, _poly([(12, 3), (14, 3), (15, 4), (15, 6), (14, 7), (12, 7), (11, 6), (11, 4)], px.shape[:2]), rivets=[(12, 4)])
+
+def g_leech(px):                                       # a clamp ring of fleet steel round the sucker
+    h, w = px.shape[:2]; cy, cx = 44.0, 13.5
+    yy, xx = np.mgrid[0:h, 0:w]; d = np.hypot(yy + 0.5 - cy, xx + 0.5 - cx); ang = np.degrees(np.arctan2(yy + 0.5 - cy, xx + 0.5 - cx))
+    m = (d >= 5.3) & (d < 7.0)
+    riv = [(int(cx - 0.5 + 6.1 * np.cos(a)), int(cy - 0.5 + 6.1 * np.sin(a))) for a in np.radians(np.arange(22.5, 360, 45))]
+    plate(px, m, rivets=[r for r in riv if m[r[1], r[0]] and r[1] + 1 < h and r[0] + 1 < w])
+    teeth = (np.abs(d - 4.3) < 0.7) & (px[..., 3] > 0) & ((ang % 36) < 16)    # hooked bone teeth inside the ring
+    px[teeth, :3] = np.where(((yy + 0.5 - cy) + (xx + 0.5 - cx) < 0)[teeth][:, None], GH.BONE[10], GH.BONE[6])
+    # the eye cluster on the crown, redrawn on the grid (Gemini's six eyes run together at this size)
+    box = (slice(2, 10), slice(7, 20)); sub = px[box]; a = sub[..., 3] > 0
+    fl = np.isin(sub[..., :3].reshape(-1, 3).view([('', np.uint8)] * 3).ravel(),
+                 np.array([tuple(c) for c in GH.FLESH] + [tuple(GH.EYE[k]) for k in GH.EYE], dtype=[('', np.uint8)] * 3)).reshape(a.shape)
+    lit = sub[..., :3].astype(int).sum(-1) > 600
+    ch = [tuple(c) for c in sub[a & ~fl & ~lit & (sub[..., :3].astype(int).sum(-1) > 90)][:, :3]]
+    base = max(set(ch), key=ch.count) if ch else GH.CHITIN[6]
+    sub[a & (fl | lit), :3] = base
+    ec = dict(GH.EYE, h=GH.EYE['hl'])
+    for (r, c, pat, ring) in ((4, 10, BIG3, True), (4, 15, MID2, False), (7, 13, SMALL1, False), (7, 17, SMALL1, False)):
+        n = len(pat)
+        if ring:
+            for dy in range(-1, n + 1):
+                for dx in range(-1, n + 1):
+                    if (dy in (-1, n)) != (dx in (-1, n)) and px[r + dy, c + dx, 3]: px[r + dy, c + dx, :3] = INK
+        for dy, row in enumerate(pat):
+            for dx, kk in enumerate(row): px[r + dy, c + dx, :3] = INK if kk == '.' else ec[kk]; px[r + dy, c + dx, 3] = 255
+
+GRAFTS = dict(bl_wreck=g_wreck, bl_head=g_head, bl_seg=g_seg, bl_open=g_open, bl_tail=g_tail, bl_leg=g_leg, leech=g_leech)
 
 def sheet(names, out, K=8):
     ims = [piece(n) for n in names]

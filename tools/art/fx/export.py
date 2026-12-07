@@ -122,7 +122,8 @@ def jobs():
         yield f'st_sower3_f{_i}', (lambda i=_i: GS3.frames()[0][i]), E, {'glowfn': GS3.glow, 'py': GS3.frames()[1][1] * 2 / E}
     # ---- Stage 2 regulars ----
     # v48 (Pat's picks): the Maw leech and the Serpent lamprey; the mite stays as it was
-    yield 'st_leech', S2.leech_maw, E, {}
+    # Dec 7 (Pat's Gemini leech, the brood look, cut as he sent it: "use the leech as is")
+    yield 'st_leech', lambda: GB.piece('leech'), E, {'glowfn': GH.glow}
     # Dec 7 (Pat's Gemini lamprey, the brood look; the head's wings trimmed off at his ask): fx/gemini_brood.py
     yield 'st_lam_head', lambda: GB.piece('lam_head'), E, {'glowfn': GH.glow}
     for k in ('tur_base', 'tur_gun', 'mite', 'sp_core', 'sp_arm'):
