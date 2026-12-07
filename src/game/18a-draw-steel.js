@@ -15,9 +15,12 @@ function steelDrone(e) {
   if (!artOk('st_drone')) return false;
   // v34: drawn upright and pixel-snapped, so its edges stay steady; it bobs a pixel instead of tilting
   const ph = e.x0 || 0, by = Math.round(Math.sin(e.t * 3 + ph) * 0.9) * 0.5;
-  spr('st_drone', e.x, e.y + by, 1, 0);
-  sprGlow('st_drone_glow', e.x, e.y + by, 1, 0, 0.5 + 0.4 * Math.sin(e.t * 7 + ph));
-  heartGlow(e.x, e.y, 6, 0.35 + 0.25 * Math.sin(e.t * 7 + ph));
+  // Dec 7 (one enemy look per stage): Stage 2 is the Matriarch's nest, so its drones are her hatchlings. Their eyes
+  // glow red on their own, without the pink heart dot, so they never read as the pink enemy orbs
+  const s2 = stageN === 2 && artOk('st_drone_s2'), k = s2 ? 'st_drone_s2' : 'st_drone';
+  spr(k, e.x, e.y + by, 1, 0);
+  sprGlow(k + '_glow', e.x, e.y + by, 1, 0, (s2 ? 0.25 : 0.5) + (s2 ? 0.2 : 0.4) * Math.sin(e.t * 7 + ph));
+  if (!s2) heartGlow(e.x, e.y, 6, 0.35 + 0.25 * Math.sin(e.t * 7 + ph));
   return true;
 }
 function steelSower(e) {
