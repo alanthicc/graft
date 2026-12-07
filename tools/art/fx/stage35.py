@@ -743,7 +743,11 @@ def jobs(E, B):
     # and eight turn frames (the ring repeats every eighth of a turn): st_lens_r0 .. r7, a 64th of a turn apart
     yield 'st_lens', lambda: loom_core(z=Z * 0.5), E * 0.85, {}
     for f in range(8): yield f'st_lens_r{f}', (lambda f=f: loom_core(z=Z * 0.5, turn=f * TAU / 64)), E * 0.85, {}
-    for k, (fn, (px, py)) in REG.items(): yield 'st_' + k, fn, E, {'px': px, 'py': py}
+    # Dec 6 (art step 5): st_antibody, st_clot and st_valve now come from tools/art/s4/family.py (the Stage 4 family's colours);
+    # not written here, so a full export can't put the old ones back
+    for k, (fn, (px, py)) in REG.items():
+        if k in ('antibody', 'clot', 'valve'): continue
+        yield 'st_' + k, fn, E, {'px': px, 'py': py}
 
 if __name__ == '__main__':
     out = sys.argv[1]; every = dict(ALL, **{k: f for k, (f, _) in REG.items()}); names = sys.argv[2:] or list(every)

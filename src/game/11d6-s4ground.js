@@ -92,15 +92,37 @@ function drawDiver(e) {
     for (let q = 0; q < 2; q++) { const a = (e.t * 1.1 + q / 2) % 1; ctx.globalAlpha = 0.5 * (1 - a) * Math.max(r, 0.4); pxRing(x, y + 2, DIVE_R + 4 + a * 18, 1); }
   }
   if (r <= 0) { ctx.globalAlpha = 1; return; }
+  const op = Math.max(0, Math.sin(e.pt * 9));
+  // Dec 6 (art step 5): Pat's Gemini Diver (tools/art/s4/gemini_diver.py): bile green, a blue steel clamp, and an
+  // olive-gold light in the sucker as it opens to fire. Drawn head first along its heading, with a little sway
+  if (artOk('st_diver0')) {
+    const k = op > 0.2 ? 'st_diver1' : 'st_diver0', rot = e.a + Math.PI / 2 + Math.sin(e.t * 7) * 0.08, sc = ENEMY_S * (0.7 + 0.3 * r);
+    ctx.globalAlpha = r;
+    scaledAt(x, y, sc, () => {
+      spr(k, x, y, 1, rot);
+      if (fl) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.6 * r; spr(k, x, y, 1, rot); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = r; }
+      if (op > 0.2) sprGlow('st_diver1_glow', x, y, 1, rot, op);
+    });
+    ctx.globalAlpha = 1; return;
+  }
   // the body: the fluke's leaf of a worm, three times over, its sucker opening as it fires
-  const S = (0.7 + 0.3 * r) * K, KS = VINE_SKIN.fluke;
+  // Dec 6 (art step 5): in the Stage 4 family's colours (tools/art/s4/family.py): the shared deep flesh, ink outline,
+  // a steel clamp across its back, and an olive-gold light in the sucker as it opens to fire
+  const S = (0.7 + 0.3 * r) * K, at = (f, s) => [x + ux * f * S + nx * w * s, y + uy * f * S + ny * w * s];
   ctx.globalAlpha = r;
-  ctx.fillStyle = KS.husk; for (const [f, s, rr] of seg) pxDisc(x + ux * f * S + nx * w * s, y + uy * f * S + ny * w * s, rr * S * 0.8 + 1.4);
-  ctx.fillStyle = fl ? '#ffffff' : KS.body; for (const [f, s, rr] of seg) pxDisc(x + ux * f * S + nx * w * s, y + uy * f * S + ny * w * s, rr * S * 0.8);
-  ctx.fillStyle = fl ? '#ffffff' : '#f4ea9c'; for (const [f, s, rr] of seg.slice(0, 3)) pxDisc(x + ux * f * S + nx * w * s - 1.2, y + uy * f * S + ny * w * s - 1.2, rr * S * 0.35);
-  const mo = 2.6 + 1.6 * Math.max(0, Math.sin(e.pt * 9)), mx = x + ux * 3.6 * S, my = y + uy * 3.6 * S;
-  ctx.fillStyle = '#b3243a'; pxDisc(mx, my, mo + 1.6);
-  ctx.fillStyle = '#1e070c'; pxDisc(mx, my, mo);
+  ctx.fillStyle = '#0c0e12'; for (const [f, s, rr] of seg) { const [px, py] = at(f, s); pxDisc(px, py, rr * S * 0.8 + 1.4); }
+  ctx.fillStyle = fl ? '#ffffff' : '#4a101a'; for (const [f, s, rr] of seg) { const [px, py] = at(f, s); pxDisc(px, py, rr * S * 0.8); }
+  ctx.fillStyle = fl ? '#ffffff' : '#7d1b2b'; for (const [f, s, rr] of seg) { const [px, py] = at(f, s); pxDisc(px - 0.8, py - 0.8, rr * S * 0.6); }
+  ctx.fillStyle = fl ? '#ffffff' : '#b3243a'; for (const [f, s, rr] of seg.slice(0, 3)) { const [px, py] = at(f, s); pxDisc(px - 1.6, py - 1.6, rr * S * 0.3); }
+  // the clamp: a steel band across the second segment, lit edge toward the head
+  const [cx, cy] = at(0, 0.3), cw = 3.8 * S * 0.8;
+  ctx.fillStyle = '#0c0e12'; pxLine(cx - nx * cw, cy - ny * cw, cx + nx * cw, cy + ny * cw, 3.4);
+  ctx.fillStyle = '#626d7b'; pxLine(cx - nx * cw * 0.9, cy - ny * cw * 0.9, cx + nx * cw * 0.9, cy + ny * cw * 0.9, 1.6);
+  ctx.fillStyle = '#b9c2cc'; pxLine(cx + ux - nx * cw * 0.85, cy + uy - ny * cw * 0.85, cx + ux + nx * cw * 0.85, cy + uy + ny * cw * 0.85, 0.8);
+  const mo = 2.6 + 1.6 * op, mx = x + ux * 3.6 * S, my = y + uy * 3.6 * S;
+  ctx.fillStyle = '#2e070e'; pxDisc(mx, my, mo + 1.6);
+  ctx.fillStyle = op > 0.2 ? '#a99a34' : '#1e070c'; pxDisc(mx, my, mo);
+  if (op > 0.2) { ctx.fillStyle = '#f4ea9c'; pxDisc(mx - 0.6, my - 0.6, mo * 0.45); }
   ctx.globalAlpha = 1;
 }
 const PUCKER_K = 0.85;
@@ -130,7 +152,8 @@ function puckerFire(e) {
   else { const n = 8 + heatExtra(2), r0 = e.alt * 0.21; for (let i = 0; i < n; i++) groundShell(e.x, e.y, r0 + i * TAU / n, 84, 3.6, false, gv); }
   if (thornsOn()) groundShell(e.x, e.y, a, 160, 3, true, gv);
 }
-// Dec 5 Pat's pustule (tools/art/s4/pustule_cut.py): at rest, swollen on the beat before it fires, burst open, drained
+// Pat's pustule: at rest, swollen on the beat before it fires, burst open, drained. Dec 6: the family redraw on the art
+// grid (tools/art/s4/family.py) stands in until a new Gemini concept is cut
 const PUS_F = ['s4_pus0', 's4_pus1', 's4_pus2', 's4_pus3'];
 function drawPustule(e) {
   const f = e.burstT < 0.3 ? 2 : e.burstT < 1.3 ? 3 : (e.beatN || 0) % 4 === 3 ? 1 : 0, s = SPR[PUS_F[f]];
@@ -139,7 +162,7 @@ function drawPustule(e) {
   const x0 = Math.round((e.x - w / 2) * PXS) / PXS, y0 = Math.round((e.y - h / 2) * PXS) / PXS;
   ctx.drawImage(s.im, x0, y0, w, h);
   if (e.flashT > 0) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.6; ctx.drawImage(s.im, x0, y0, w, h); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; }
-  if (f === 2) { ctx.globalAlpha = 1 - e.burstT / 0.3; glowDot(e.x, e.y, 14, 'rgba(255,210,120,0.7)'); ctx.globalAlpha = 1; }
+  if (f === 2) { ctx.globalAlpha = 1 - e.burstT / 0.3; glowDot(e.x, e.y, 14, 'rgba(214,196,88,0.7)'); ctx.globalAlpha = 1; }
 }
 function drawPucker(e) {
   if (PIX && PUS_F.every(k => artOk(k))) return drawPustule(e);

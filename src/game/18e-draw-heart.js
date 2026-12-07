@@ -3,7 +3,7 @@ function drawAntibody(e) {
   if (!artOk('st_antibody')) { fallbackBlob(e.x, e.y, 6, '#d0d8e0'); return; }
   const hunt = e.state === 'hunt' && e.tgt;
   scaledAt(e.x, e.y, ENEMY_S, () => sg('st_antibody', e.x, e.y, 1, e.spin, hunt ? 0.8 + 0.4 * Math.sin(e.t * 14) : 0.4));
-  if (hunt) glowDot(e.x, e.y, 8, 'rgba(255,90,110,0.35)');
+  if (hunt) glowDot(e.x, e.y, 8, 'rgba(214,196,88,0.35)');   // Dec 6 (step 5): the family's olive-gold light
 }
 function drawClot(e) {
   const k = CLOT_K[e.sz] * (1 + 0.08 * beatPulse);

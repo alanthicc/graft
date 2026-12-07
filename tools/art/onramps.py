@@ -21,6 +21,17 @@ R['violet'] = [hx(c) for c in ['#0c0818', '#1a1132', '#2c1c54', '#44297e', '#644
 # its own indices (scripts slice it by step); flesh_deep is the two interleaved, the 10 flesh reds below the bullet pinks.
 R['wine'] = [hx(c) for c in ['#2e070e', '#4a101a', '#691b28', '#981f31', '#c7414f']]
 R['flesh_deep'] = [c for pair in zip(R['flesh'][:5], R['wine']) for c in pair]
+# Dec 6 6:14 PM (Pat, on the Gemini Clot: "expand the color families to capture the detail"): the wet highlight on lit
+# flesh, one step above flesh_deep, greyer and darker than the bullet pinks so it never reads as a shot
+R['flesh_hi'] = [hx('#d4949a')]
+# the blue steel of the reference enemies (Drone, Needler, Spore Mine), named so other sprites can share it: the Gemini
+# Clot's staples came out in it
+# the pale bone-cream of the Pustule's bubbles (Pat's Gemini Pustule, Dec 6), warm, below the gold of pickups in chroma
+R['bone'] = [(40, 24, 6), (70, 52, 10), (104, 82, 20), (150, 128, 44), (196, 178, 124), (228, 214, 170), (246, 238, 206)]
+# Stage 4 bile green (Pat's Gemini Diver, Dec 6: "i like a greenish color for the diver"), taken from its shading and
+# the bile sea's own dark end so the sea can share it; leans olive, not lime (cyan player, mint Mantis trim stay apart)
+R['bile'] = [(14, 20, 10), (24, 32, 12), (34, 44, 14), (44, 60, 20), (58, 78, 26), (82, 106, 36), (106, 130, 46), (124, 146, 58), (150, 170, 78), (186, 200, 100), (216, 224, 140)]
+R['steel_blue'] = [(20, 27, 44), (36, 49, 80), (58, 77, 116), (90, 116, 160), (138, 166, 204), (207, 224, 244)]
 R['indigo'] = [hx(c) for c in ['#0c0e24', '#18204a', '#263a7a', '#3c5cae', '#6c8ad8']]                  # Stage 5 cool side (crystals), kept below Halo's lilac
 
 def oklab(rgb):
@@ -97,8 +108,7 @@ JOBS = {
     # wet glints); only the tissue panel is mapped, the two light panels are drawn over it as glow.
     's4flesh': {'ramps': ['flesh:0-4', 'olive:0-3'], 'lit': (), 'part': 3},
     **{k: {'ramps': ['flesh:0-4', 'olive:0-3'], 'lit': ()} for k in ['s4vfloor', 's4vfloor2']},
-    # Stage 4 Pustule: its own colours, cut down
-    **{f's4_pus{i}': 'own:20' for i in range(4)},
+    # Stage 4 Pustule: drawn on the shared ramps by tools/art/s4/family.py since art step 5 (not mapped here)
 }
 
 def own(a, n):

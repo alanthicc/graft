@@ -18,7 +18,6 @@ PASS = 0.90        # share of opaque pixels that must sit on a ramp step
 MAXC = 32          # colours a sprite (rule 7)
 # left off the ramps on purpose, with the reason; anything else that fails is a miss
 ALLOW = {
-    's4_pus': 'own 20 colours until the Stage 4 small-enemy redraw (step 5)',
     's4flesh': 'tissue panel is on the ramps; the vein-light and glint panels beside it are glow',
     'ne_eyelid': 'not drawn while EYE_STYLE is stars', 'ne_iris': 'not drawn while EYE_STYLE is stars',
     'ne_eyeball': 'not drawn while EYE_STYLE is stars',
