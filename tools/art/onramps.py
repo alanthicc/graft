@@ -34,6 +34,8 @@ R['bile'] = [(14, 20, 10), (24, 32, 12), (34, 44, 14), (44, 60, 20), (58, 78, 26
 R['steel_blue'] = [(20, 27, 44), (36, 49, 80), (58, 77, 116), (90, 116, 160), (138, 166, 204), (207, 224, 244)]
 R['indigo'] = [hx(c) for c in ['#0c0e24', '#18204a', '#263a7a', '#3c5cae', '#6c8ad8']]                  # Stage 5 cool side (crystals), kept below Halo's lilac
 
+R['rust'] = [hx(c) for c in ['#090406', '#140809', '#200c0b', '#2e110d', '#3e1710', '#521e13', '#6a2716', '#9c3e1f']]   # Stage 3 rust-red accent (rule 5), from the scorched planet's own baked ramp (fx/planet.py); orange-brown, apart from flesh's crimson
+
 def oklab(rgb):
     c = rgb / 255.0; c = np.where(c <= 0.04045, c / 12.92, ((c + 0.055) / 1.055) ** 2.4)
     l = c @ [[0.4122214708, 0.2119034982, 0.0883024619], [0.5363325363, 0.6806995451, 0.2817188376], [0.0514459929, 0.1073969566, 0.6299787005]]

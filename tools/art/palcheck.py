@@ -52,5 +52,14 @@ if __name__ == '__main__':
     bad.sort(key=lambda r: -r[2])
     print(f'{len(rows)} families, {len(bad)} drawn by the game and over {MAXC} colours')
     for fam, n, nc, on in bad: print(f'  {fam:24s} frames {n:4d}  colours {nc:5d}  on ramps {on:5.0%}')
+    # Dec 6 backgrounds pass: a few-colour tile can still be all off the ramps (the Stage 5 nerve backdrop had 6 colours,
+    # 10% on), so backdrops and set dressing drawn under the on-ramp share are listed too, whatever their count. Only
+    # backdrops: bullets, medals and flames sit off the body ramps on purpose (rule 6), and hand-coloured sprites match
+    # the reference look (58-85% on, Dec 7) rather than this bar.
+    BACK = re.compile(r'^(sky_|space_|bg_|planet|ne_|s4|st_bg_|st_m3_drift)')
+    off = [r for r in rows if r[2] <= MAXC and r[3] < PASS and BACK.match(r[0]) and r[0] not in ALLOW and drawn(r[0])]
+    off.sort(key=lambda r: r[3])
+    print(f'{len(off)} backdrops within {MAXC} colours but under {PASS:.0%} on the shared ramps')
+    for fam, n, nc, on in off: print(f'  {fam:24s} frames {n:4d}  colours {nc:5d}  on ramps {on:5.0%}')
     for fam, why in ALLOW.items():
         if fam in fams: print(f'  (left on purpose) {fam}: {why}')

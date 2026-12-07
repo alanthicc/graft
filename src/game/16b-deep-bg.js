@@ -408,7 +408,9 @@ function drawDeepBackground() {
 }
 // Backgrounds stay quiet so bullets own the screen: after a stage's backdrop is drawn, take some colour out of it
 // and pull its darks and brights a little toward a dim midtone. [saturation taken, midtone, how far toward it]
-const CALM = { 1: [0.25, '#34303c', 0.08], 2: [0.42, '#2a2a34', 0.1], 3: [0.28, '#2c2420', 0.06], 4: [0.12, '#2e2224', 0.05], 5: [0.25, '#2a2832', 0.08] };   // Dec 2: lighter on Stage 5 so the nerve forest keeps its violet
+// Dec 2: lighter on Stage 5 so the nerve forest keeps its violet. Dec 6 backgrounds pass: Stage 5's calming is baked into
+// its tiles instead (tools/art/bgpass.py), so its strands stay on the shared ramps on screen; none at run time.
+const CALM = { 1: [0.25, '#34303c', 0.08], 2: [0.42, '#2a2a34', 0.1], 3: [0.28, '#2c2420', 0.06], 4: [0.12, '#2e2224', 0.05] };
 function calmBg(sat, mid, k) {
   ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
   if (sat > 0) { ctx.globalCompositeOperation = 'saturation'; ctx.globalAlpha = sat; ctx.fillStyle = '#808080'; ctx.fillRect(0, 0, cvs.width, cvs.height); }
@@ -473,7 +475,8 @@ function rootStarBake(tt) {
 // the nerves and the iris flares when they land; the shaft's hex rings are nerve rings rushing up at you, each
 // synapse firing as it passes; two hexagrams of nerve fibre turn round the eye; faint stars sit behind it all.
 // Tiles from tools/art/steel/nerve_eye.py; spark paths in 16e-nerve-paths.js.
-const NE_PAL = ['#05030c', '#0a0616', '#110a24', '#1a0f34', '#26164a', '#362064', '#4a2e82', '#6442a4', '#8460c4', '#ac8ce2', '#d6c4f6', '#f0e8ff'];
+// Dec 6 backgrounds pass: the nerve forest's own violets snapped to the shared violet ramp (steel's white for the brightest spark)
+const NE_PAL = ['#0c0818', '#0c0818', '#1a1132', '#1a1132', '#2c1c54', '#2c1c54', '#44297e', '#6440ac', '#8f6ad6', '#c4b0f4', '#c4b0f4', '#e8edf2'];
 const NE_CX = W / 2, NE_CY = 250, NE_LOOP = 6;
 function nePt(p, q) { const n = p.length / 2 - 1, k = q * n, i = Math.floor(k), f = k - i; if (i >= n) return null; return [p[2 * i] + (p[2 * i + 2] - p[2 * i]) * f, p[2 * i + 1] + (p[2 * i + 3] - p[2 * i + 1]) * f]; }
 function neSpark(x, y, tail) { ctx.fillStyle = NE_PAL[11 - tail * 2]; pxDisc(x, y, Math.max(0.6, 2 - tail * 0.4)); }

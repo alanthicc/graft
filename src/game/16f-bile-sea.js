@@ -376,7 +376,7 @@ function s4FleshBits() {
     if (!(m > s4ShoreM(x) + 45 && (S4.shore2 === null || m < s4Shore2M(x) - 45))) continue;
     const s = SPR[list[Math.floor(hash(slot * 29 + 11) * list.length) % list.length]], y = s4Y(m);
     ctx.fillStyle = '#12030a'; ctx.globalAlpha = 0.2; pxDisc(x + 2, y + 3, Math.min(s.w, s.h) * 0.44); ctx.globalAlpha = 0.25; pxDisc(x + 2, y + 3, Math.min(s.w, s.h) * 0.32); ctx.globalAlpha = 1;   // sunk into a dark hollow
-    ctx.drawImage(s.im, Math.round((x - s.w / 2) * PXS) / PXS, Math.round((y - s.h / 2) * PXS) / PXS, s.w, s.h);
+    ctx.drawImage(s.im, Math.round(x - s.w / 2), Math.round(y - s.h / 2), s.w, s.h);   // whole art pixels (rule 1)
   }
 }
 
