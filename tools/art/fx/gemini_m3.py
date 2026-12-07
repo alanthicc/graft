@@ -193,22 +193,44 @@ def sac():
     lit = px[..., 3] > 0; px[lit, :3] = (px[lit, :3] * 0.85).astype(np.uint8)
     return px, s, o
 
-SCRAPS_E = [(940, 380, 1070, 545), (275, 430, 400, 560), (725, 100, 890, 240), (370, 490, 470, 590)]
+# Art step 6 (Dec 7, audit: "Stage 2 drift clumps: beige popcorn, 33% on the ramps"): the egg scraps are now torn
+# patches of the sac's own skin, each with a strap or veins and only one or two eggs (a whole one, a cracked one, a
+# burst one), instead of a crop of the big egg clusters. Then onto the shared ramps, kept to the darker steps so they
+# sit behind play (rule 8): flesh, the steel straps, bone for the eggs.
+SCRAPS_E = [(225, 265, 415, 440), (680, 285, 850, 455), (1120, 420, 1300, 590), (355, 480, 475, 595)]
 SCRAPS_C = [(0, 0, 250, 200), (990, 0, 1220, 130), (1120, 220, 1376, 340)]
+def scrap_ramps(px, dim):
+    """each pixel by its material, read from the source colour: cream egg -> bone's light steps (never pink: rule 6 keeps pink for enemy bullets), grey-blue strap or
+    chain -> steel, the rest -> the deep flesh; inside each, the step nearest its lightness after dimming"""
+    import sys as _s; _s.path.insert(0, os.path.join(ROOT, 'tools', 'art'))
+    from onramps import R, oklab
+    op = px[..., 3] > 0; c = px[op][:, :3].astype(float); lab = oklab(c); L, A, B = lab[:, 0], lab[:, 1], lab[:, 2]
+    C = np.hypot(A, B)
+    egg = (L > 0.5) & (C < 0.11) & (B > 0.012)
+    steel = ~egg & (C < 0.045) & (A < 0.03)
+    out = np.zeros_like(c)
+    for m, ramp in ((egg, R['bone'][4:7]), (steel, R['steel'][:7]), (~egg & ~steel, R['flesh_deep'][:7])):
+        if not m.any(): continue
+        if m is egg:   # the eggs sit in a narrow band of light: spread their own shading over bone's three steps
+            q = np.quantile(L[m], [0.3, 0.75]); out[m] = np.array(ramp, float)[np.searchsorted(q, L[m])]; continue
+        pl = oklab(np.array(ramp, float))[:, 0]
+        out[m] = np.array(ramp, float)[np.abs((L[m] * dim)[:, None] - pl[None]).argmin(1)]
+    px = px.copy(); px[op, :3] = out.astype(np.uint8); return px
+
 def scrap(box, egg=True):
-    """a scrap torn from the sac: an egg cluster in a ragged patch of skin, or a length of chain"""
+    """a scrap torn from the sac: a ragged patch of skin with an egg or two, or a length of chain"""
     a = load('matriarch_sac.png'); x0, y0, x1, y1 = box; a = a[y0:y1, x0:x1].copy()
     if egg:
         H, W = a.shape[:2]; y, x = np.mgrid[0:H, 0:W]
         ang = np.arctan2(y - H / 2, x - W / 2)
-        rr = 0.88 + 0.1 * np.sin(ang * 7 + x0) + 0.05 * np.sin(ang * 13)
+        # a torn edge: a few big bites and many small teeth, so it reads as ripped skin, not a cut-out disc
+        rr = 0.86 + 0.09 * np.sin(ang * 3 + x0 * 0.01) + 0.06 * np.sin(ang * 7 + y0) + 0.04 * np.sign(np.sin(ang * 23 + x0))
         a[((x - W / 2) / (W / 2)) ** 2 + ((y - H / 2) / (H / 2)) ** 2 > rr ** 2, 3] = 0
     else:
         r, g, b = [a[..., i].astype(int) for i in range(3)]
         a[(r > b + 25) & (r + g + b > 120), 3] = 0          # keep the steel chain, drop any skin behind it
-    px, o = down(a, 0.42 if egg else 0.36); px = reoutline(px)
-    lit = px[..., 3] > 0; px[lit, :3] = (px[lit, :3] * 0.6).astype(np.uint8)
-    return px
+    px, o = down(a, 0.42 if egg else 0.36)
+    return reoutline(scrap_ramps(px, 0.9))
 
 if __name__ == '__main__':
     import sys
