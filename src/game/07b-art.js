@@ -28,7 +28,9 @@ let SIL = null;
 // shared lub-dub, from recoloured copies made the first time each sprite pulses. Backdrops and plates don't beat.
 const FLESH_RAMP = ['1e070c', '3a0d16', '5a1420', '7d1b2b', 'b3243a', 'ff5a6e', 'ffb0b8'].map(h => [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16)));
 function pulseOf(im, k) {
-  if (!/^st_/.test(k) || /^st_(bg_|plate|fg_)/.test(k)) return false;
+  // Dec 7 (Pat, twice: the Stage 2 sac pieces "are still flashing"): dead flesh has no heartbeat. The torn sac scraps
+  // and the Broodline's wreck lit their flesh up on every beat like the living enemies, which read as flashing.
+  if (!/^st_/.test(k) || /^st_(bg_|plate|fg_|m3_drift|bl_wreck)/.test(k)) return false;
   try {
     const w = im.naturalWidth || im.width, h = im.naturalHeight || im.height, out = [];
     const c0 = document.createElement('canvas'); c0.width = w; c0.height = h; const x0 = c0.getContext('2d'); x0.drawImage(im, 0, 0);
