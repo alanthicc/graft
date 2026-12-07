@@ -534,10 +534,15 @@ function musicTick() {
   // Dec 5 (Pat): the stage song starts right away under the story talk ("they have short intros that the
   // charachters can talk over"); only a long intro (Stage 4, 5) is still skipped by "from" in loops.json
   // Dec 5 (Pat): the attract demo plays the title song on through, instead of going quiet
-  const want = attract ? 'title' : state === 'play' ? (fight || (SONGS[ss] ? ss : 'vault')) : state === 'ending' || state === 'credits' ? 'ending' : menuBg() || state === 'gallery' || state === 'hangar' ? 'title' : null;
-  recFollow();
   // Dec 3 (Pat): on the continue screen the song keeps its place too, so taking a continue carries straight on
   const contWait = state === 'over' && typeof contLeft !== 'undefined' && contLeft > 0;
+  // Dec 6 (Pat): his own songs for the screens that had none: the hangar (and gallery), the stage results and game
+  // over. Recorded only: without the file the hangar falls back to the title song and the other two stay quiet
+  const own = k => (typeof recSlot === 'function' && recSlot(k) ? k : null);
+  const want = attract ? 'title' : state === 'play' ? (fight || (SONGS[ss] ? ss : 'vault')) : state === 'ending' || state === 'credits' ? 'ending'
+    : state === 'clear' ? own('results') : state === 'over' ? (contWait ? null : own('gameover'))
+    : state === 'gallery' || state === 'hangar' ? own('hangar') || 'title' : menuBg() ? 'title' : null;
+  recFollow();
   if (rec.src && (frozen() || contWait) && musicOn && !muted) { recHush(true); return; }   // paused: the song keeps its place, quietly
   recHush(false);
   if (!want || !musicOn || muted) { mus.song = null; recStop(); return; }

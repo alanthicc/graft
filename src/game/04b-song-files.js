@@ -5,7 +5,8 @@
 // give a song its loop points in seconds, e.g. { "stage1": { "loopStart": 8.0, "loopEnd": 184.5 } }: the intro plays
 // once and the stretch between the two points repeats. Without them the whole song repeats, trimmed of silence.
 const SONG_SLOTS = { title: 'title', vault: 'stage1', hive: 'stage2', corona: 'stage3', heart: 'stage4', root: 'stage5',
-  bwarden: 'boss1', bmatriarch: 'boss2', bcorona: 'boss3', bfirst: 'boss4', broot: 'boss5', boss: 'boss', ending: 'ending' };
+  bwarden: 'boss1', bmatriarch: 'boss2', bcorona: 'boss3', bfirst: 'boss4', broot: 'boss5', boss: 'boss', ending: 'ending',
+  hangar: 'hangar', results: 'results', gameover: 'gameover' };   // Dec 6: Pat's songs for screens that had none
 const SONG_RMS = 1.4;   // how loud a song plays into musicGain (the band sits about here)
 // songs in music/ are mastered to one loudness (stage2's loop: -8.8 LUFS integrated), so they all get the same lift,
 // the one stage2 got from SONG_RMS; only songs dropped onto the game are levelled by their own RMS
@@ -96,6 +97,8 @@ function recTick(want) {
   const slot = recSlot(want);
   // fetch ahead: the boss song of the stage being played, and the title song on the menus
   if (state === 'play') recLoad(recSlot(STAGE_BOSS_SONG[stageN]));
+  if (state === 'play' && victory) recLoad(recSlot('results'));   // the results song is ready when the count-up starts
+  if (state === 'over') recLoad(recSlot('gameover'));
   if (state !== 'play') rec.pos = {};
   if (!slot) { recStop(); return false; }
   recLoad(slot);
