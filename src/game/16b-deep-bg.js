@@ -154,7 +154,9 @@ function drawOrbit() {
       drawAirWar(y + 56);
     }
   }
-  if (skyMood > 0.02) { ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = 'rgba(60,0,30,' + (0.3 * skyMood).toFixed(3) + ')'; ctx.fillRect(-20, -20, W + 40, H + 40); ctx.globalCompositeOperation = 'source-over'; }
+  // Dec 7 (Pat on v161: space "much too violet"): no magenta wash over orbit as the hive nears. It added red and blue to
+  // every pixel late in the stage and through both bosses, lifting the near-black void to purple and taking the backdrop
+  // off the shared colours; the growing nest already says the hive is close.
   // the last of the air: the sky's blue thins to black over the first seconds
   const air = clamp(1 - bgT / 4, 0, 1);
   if (air > 0) {

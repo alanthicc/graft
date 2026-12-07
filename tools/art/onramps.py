@@ -47,6 +47,11 @@ R['indigo'] = [hx(c) for c in ['#0c0e24', '#18204a', '#263a7a', '#3c5cae', '#6c8
 R['void'] = [hx(c) for c in ['#020307', '#04050c', '#070915']]
 R['violet_deep'] = [hx(c) for c in ['#07050f', '#100b20', '#221640']]    # below violet[0], then between violet 0-1 and 1-2
 R['indigo_deep'] = [hx(c) for c in ['#060816', '#121735', '#1f2c60']]    # below indigo[0], then between indigo 0-1 and 1-2
+# Dec 7 (Pat on v161: deep space "much too violet, if we need to go darker so be it on a color ramp"): the nebula's dust,
+# barely tinted. Dark, low-chroma greys leaning violet (dusk) and teal (slate), for clouds that read as dust in starlight
+# rather than coloured glow; the Stage 2 violet accent survives as a tint, not a fill.
+R['dusk'] = [hx(c) for c in ['#08070d', '#0d0b15', '#13101c', '#1a1624', '#221d2e', '#2b2538']]
+R['slate_dusk'] = [hx(c) for c in ['#07090d', '#0b0f15', '#10161d', '#161d26', '#1d2630']]
 
 R['rust'] = [hx(c) for c in ['#090406', '#140809', '#200c0b', '#2e110d', '#3e1710', '#521e13', '#6a2716', '#9c3e1f']]   # Stage 3 rust-red accent (rule 5), from the scorched planet's own baked ramp (fx/planet.py); orange-brown, apart from flesh's crimson
 

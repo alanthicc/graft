@@ -48,9 +48,12 @@ def space(a):
     f = a[..., :3].astype(float); L = f.mean(-1); med = nd.median_filter(L, 5)
     h, w = L.shape; th = np.tile(B4, (h // 4 + 1, w // 4 + 1))[:h, :w]
     g = nd.gaussian_filter(med, 1.5)
-    vchain = [R['violet_deep'][0], R['violet'][0], R['violet_deep'][1], R['violet'][1], R['violet_deep'][2], R['violet'][2]]
-    ichain = [R['indigo_deep'][0], R['indigo'][0], R['indigo_deep'][1], R['indigo'][1], R['indigo_deep'][2], R['indigo'][2]]
-    lv = np.clip((g - 5) / 32, 0, 1) ** 0.85 * (len(vchain) + 1)      # 0 deepest void, 1 void, 2.. the cloud chain (dark steps only, rule 8)
+    # Dec 7 (Pat on v161: "much too violet, if we need to go darker so be it on a color ramp"): the cloud is dust, the
+    # dark low-chroma dusk greys (slate for the teal swirls); Stage 2's violet (rule 5) is kept as a tint in only the
+    # brightest cores (violet_deep's top step), never in the black
+    vchain = R['dusk'] + [R['violet_deep'][2]]
+    ichain = R['slate_dusk'] + [R['dusk'][5]]
+    lv = np.clip((g - 7) / 42, 0, 1) ** 1.1 * (len(vchain) + 1)      # 0 deepest void, 1 void, 2.. the cloud chain (dark steps only, rule 8)
     k = np.clip(np.floor(lv + th - 0.5), 0, len(vchain) + 1).astype(int)
     cool = nd.gaussian_filter(f[..., 1] - f[..., 0], 2) > 0                  # teal-leaning cloud, smoothed so it comes in patches
     vi = np.array(R['void'][:2] + vchain); ind = np.array(R['void'][:2] + ichain)
