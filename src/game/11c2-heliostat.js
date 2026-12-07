@@ -182,6 +182,7 @@ function hsOpen(e) {
 // ---------- drawing ----------
 function hsSpr(k, x, y, rot, flip) { ctx.save(); ctx.translate(x, y); ctx.scale(flip ? -HS_K : HS_K, HS_K); spr(k, 0, 0, 1, rot || 0.0001); ctx.restore(); }
 function hsGlow(k, x, y, rot, flip, a) { if (!artOk(k)) return; ctx.save(); ctx.translate(x, y); ctx.scale(flip ? -HS_K : HS_K, HS_K); sprGlow(k, 0, 0, 1, rot || 0.0001, a); ctx.restore(); }
+function hsSatFrame(a) { return ((Math.round(a / (TAU / 32)) % 32) + 32) % 32; }
 function drawHeliostat(e) {
   if (!artOk('st_hs_hullL')) { fallbackBlob(e.x, e.y, 40, '#7d8ba8'); return true; }
   const hot = e.stage === 3 ? 1 : e.stage === 2 ? 0.6 : 0.2;
@@ -216,8 +217,14 @@ function drawHeliostat(e) {
   for (const n of enemies) if (n.parent === e && n.type === 'hs_sat' && !n.dead) {
     const lit = n.inBeam > 0;
     if (lit) glowDot(n.x, n.y, 16 + Math.sin(t * 18 + n.i) * 2, 'rgba(255,210,120,0.45)');
-    hsSpr('st_hs_sat', n.x, n.y, n.rot + Math.PI / 2);
-    hsGlow('st_hs_sat_glow', n.x, n.y, n.rot + Math.PI / 2, false, lit ? 1.2 : 0.4 + 0.3 * Math.sin(t * 5 + n.i));
+    // Dec 7 (art rule 1): the dish turns through 32 turn frames made on the art grid (tools/art/fx/sat_turns.py),
+    // each drawn upright, never rotated on the canvas
+    const sf = hsSatFrame(n.rot + Math.PI / 2), sk = artOk('st_hs_sat_r' + sf) ? 'st_hs_sat_r' + sf : null;
+    if (sk) { hsSpr(sk, n.x, n.y, 0); hsGlow(sk + '_glow', n.x, n.y, 0, false, lit ? 1.2 : 0.4 + 0.3 * Math.sin(t * 5 + n.i)); }
+    else {
+      hsSpr('st_hs_sat', n.x, n.y, n.rot + Math.PI / 2);
+      hsGlow('st_hs_sat_glow', n.x, n.y, n.rot + Math.PI / 2, false, lit ? 1.2 : 0.4 + 0.3 * Math.sin(t * 5 + n.i));
+    }
     const r = hazards.find(q => q.src === n && q.laser && !q.feed);
     if (r) glowDot(n.x, n.y, r.t < r.warn ? 6 + 10 * r.t / r.warn : 13 + Math.sin(t * 20) * 2, 'rgba(255,225,150,0.8)');
   }

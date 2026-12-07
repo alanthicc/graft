@@ -47,7 +47,8 @@ const PV = {
     draw(e) {
       const z = hazards.find(q => q.src === e && q.laser);
       if (z) glowDot(e.x, e.y, z.t < z.warn ? 5 + 9 * z.t / z.warn : 11 + Math.sin(t * 20) * 2, 'rgba(255,220,140,0.75)');
-      if (!pvSpr('st_hs_sat', e.x, e.y, e.rot || 0, 1, z ? 1 : 0.4)) fallbackBlob(e.x, e.y, 12, '#8aa6cc');
+      const sk = 'st_hs_sat_r' + hsSatFrame(e.rot || 0);   // Dec 7: turn frames, not a canvas turn
+      if (!(artOk(sk) ? pvSpr(sk, e.x, e.y, 0, 1, z ? 1 : 0.4) : pvSpr('st_hs_sat', e.x, e.y, e.rot || 0, 1, z ? 1 : 0.4))) fallbackBlob(e.x, e.y, 12, '#8aa6cc');
     } },
   // the Choir's cantor, out alone: echo rings with a gap toward you, and a line of sung notes
   choir: { hp: 30, r: 16, gap: 2.4, tint: 'aq', col: '#ff9cc8',
