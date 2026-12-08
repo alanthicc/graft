@@ -26,6 +26,12 @@ hx = lambda s: tuple(int(s[i:i + 2], 16) for i in (1, 3, 5))
 STRIP_WHITE = FAM['steel_blue'][8:] + [FAM['grey'][15]]
 # the alternative shown to Pat: amber, like today's pod lamps, without the steps next to pickup gold
 STRIP_AMBER = [c for c in FAM['amber'][7:] if c not in (hx('#ffc865'), hx('#f29a2a'))]
+# Dec 8 2:00 PM Pat: "Can you make the strips have an intense glowing blue effect with a white core?" The tube is white,
+# and the glass window round it fills with blue light, bright next to the tube, deeper towards the frame (arc family,
+# kept off the player's cyan)
+ARC = FAM['arc']
+STRIP_BLUE = [ARC[11], ARC[10]]          # the tube: white core, pale blue edge
+HALO = [ARC[8], ARC[6], ARC[4]]          # the glass: one ring each, out from the tube
 FIRE = FAM['fire'][3:10]
 CAP = 48
 STEPS = 22
@@ -111,20 +117,49 @@ def cut(name, strip=STRIP_WHITE):
     lone = o & ((~pa[:-2, 1:-1] & ~pa[2:, 1:-1]) | (~pa[1:-1, :-2] & ~pa[1:-1, 2:]))
     rail = tuple(int(v) for v in spal[np.argmin(((spal - [150, 158, 168]) ** 2).sum(1))])
     out[lone, :3] = rail
+    if strip is STRIP_BLUE: _blue(out, lit, ink)
     GD2._cap(out, CAP - 1)
     pad = 1; q = np.zeros((h + 2 * pad, w + 2 * pad, 4), np.uint8); q[pad:-pad, pad:-pad] = out
     return IG._reoutline(IG._cv(q)).px
 
+def _blue(out, lit, ink):
+    """the tube as one clean bar (Gemini's highlight breaks up when sampled), white along its middle, then the
+    window's glass lit blue ring by ring, spreading only through the glass (never past the frame's ink lines)"""
+    lb, n = ndimage.label(lit)
+    tube = np.zeros_like(lit)
+    for i, sl in enumerate(ndimage.find_objects(lb), 1):
+        hh, ww = sl[0].stop - sl[0].start, sl[1].stop - sl[1].start
+        if max(hh, ww) >= 3 * min(hh, ww): tube[sl] = True
+        else: out[lb == i, :3] = STRIP_BLUE[0]      # a white spark (the opened vault's glow) stays white, no halo
+    across = 0 if tube.sum(1).max() > tube.sum(0).max() else 1        # axis the tube is thin along
+    ax = ndimage.find_objects(tube.astype(int))[0]
+    for y, x in zip(*np.where(tube)):
+        # the pale step on the tube's lower or right edge (light from the top left), white elsewhere
+        nxt = (y + 1, x) if across == 0 else (y, x + 1)
+        edge = nxt[0] >= tube.shape[0] or nxt[1] >= tube.shape[1] or not tube[nxt]
+        out[y, x, :3] = STRIP_BLUE[1] if edge and tube.sum(axis=1 - across).max() > 2 else STRIP_BLUE[0]
+    # glass: the rings stay within the tube's own length (plus one), so the frame's ends keep their steel
+    lim = np.zeros_like(tube)
+    if across == 0: lim[:, max(ax[1].start - 1, 0):ax[1].stop + 1] = True
+    else: lim[max(ax[0].start - 1, 0):ax[0].stop + 1, :] = True
+    free = (out[..., 3] > 0) & ~ink & lim
+    done = tube.copy()
+    for c in HALO:
+        ring = ndimage.binary_dilation(done) & free & ~done
+        out[ring, :3] = c; done |= ring
+    out[tube, 3] = 255
+
 def glow(px, strip=STRIP_WHITE):
     rgb = px[..., :3]; a = px[..., 3] > 0
     hot = np.zeros(a.shape, bool)
-    for c in list(strip) + FIRE[3:]: hot |= np.all(rgb == c, -1)
+    cols = list(strip) + (HALO if strip is STRIP_BLUE else []) + FIRE[3:]
+    for c in cols: hot |= np.all(rgb == c, -1)
     hot &= a
     g = np.zeros_like(px); g[hot] = px[hot]; return g, hot.any()
 
 if __name__ == '__main__':
     tiles = []
-    for strip in (STRIP_WHITE, STRIP_AMBER):
+    for strip in (STRIP_WHITE, STRIP_BLUE):
         row = [cut(n, strip) for n in ('pod0', 'pod1', 'vault0', 'vault1')]
         for n, p in zip(('pod0', 'pod1', 'vault0', 'vault1'), row):
             a = p[..., 3] > 0; print(n, p.shape[1], p.shape[0], 'colours', len(np.unique(p[a][:, :3], axis=0)))

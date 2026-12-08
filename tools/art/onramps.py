@@ -117,6 +117,10 @@ FAM = {
 # Dec 7: one gold step for the Stage 4 veins at full light, between amber's orange and pickup gold (0.089 from it, rule 6),
 # so the lit veins read gold, not orange or green (tools/art/s4/flesh_rich.py). Added after widening, so no step moves.
 FAM['amber'] = sorted(FAM['amber'] + [hx('#e8a83c')], key=lambda c: float(oklab(np.array([c], float))[0, 0]))
+# Dec 8: arc, an electric blue for the tech pods' light strips (Pat: "an intense glowing blue effect with a white
+# core"). Deeper and more violet than the player's cyan (pale steps 0.07+ OKLab from it; only the white core meets it).
+FAM['arc'] = [hx(c) for c in ('#060b2a', '#0a1444', '#0f1f66', '#142c8c', '#1a3cb4', '#2150dc', '#2c66f4', '#4580ff',
+                              '#6a92ff', '#8fa9ff', '#c0cdff', '#f4f6ff')]
 
 def flatten(rgb, op, n, r=4, sr=14.0):
     """n passes of an edge-keeping blur (bilateral, radius r, range sr in 0-255 lightness), inside the sprite only"""
