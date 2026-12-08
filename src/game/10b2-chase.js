@@ -1,0 +1,296 @@
+// ---------- the Hollow Dreadnought chase (Dec 8, Pat: "number 2 for the dreadnought concept. Lets go big!") ----------
+// The warship is 2.6 screens long (Pat's Gemini sections, tools/art/fx/dn_chase.py) and you chase it down its length.
+//  entrance: WARNING, its shadow slides up under you, then the whole ship roars up over your head and out of the top.
+//    You catch it up: it sinks back in from the top under you, engines first, and holds.
+//  act 1, the engines: four nacelles breathe short plumes down the screen (lanes open and shut) and fire seed fans;
+//    four flak turrets and the citadel guns cover them. A dead engine goes dark. Break the engines and turrets.
+//  act 2, the gun decks: the ship slides on down; flak turrets, missile pits, the deck vents and red thorn rings. The
+//    armoured hatch only cracks under a release and hides a graft core.
+//  act 3, the bow: the ship slows to its nose. The bow guns go first, then the bridge tears open on the grafted eye:
+//    a turning crown of red thorns laced with seeds, and corkscrews. It dies in white and breaks up from the nose back.
+// Every part is its own enemy with the clean art crop of its box; the hull under it already shows every part broken
+// (st_dnc_base), and a finished act's section swaps to the damaged art (st_dnc_dmg). Positions are hull art px
+// (1 art px = 1 game unit) from the hull's top-left. The anchor e.x, e.y is the bridge eye, so the staged death and
+// the boss's hit box sit there; the hull is drawn from it.
+// Rough first cut for Pat to feel in motion: numbers and patterns are first guesses.
+const DNC_EYE = [271, 290];                 // the grafted eye in the torn bridge, hull art px
+const DNC_HOLD = [0, -1120, -560, -40];     // hull top's screen y while each act holds
+const DNC_BAND = [0, [1150, DNC_H], [560, 1150], [0, 560]];   // each act's section of the hull, art rows
+const DNC_HP = { nacelle: 70, turret: 42, small: 16, citadel: 80, windows: 50, pit: 30, hatch: 40, wing: 30, bridge: 0 };
+const DNC_KEY = { nacelle: 1, turret: 1, windows: 1, pit: 1 };   // what has to break to finish an act
+const DNC_PTS = { nacelle: 4000, turret: 3000, small: 1000, citadel: 5000, windows: 3000, pit: 2000, hatch: 6000, wing: 1500 };
+const dncTop = (e) => [e.x - DNC_EYE[0], e.y - DNC_EYE[1]];          // the hull's top-left on screen
+const dncAt = (e, ax, ay) => { const [x, y] = dncTop(e); return [x + ax, y + ay]; };
+function startBoss() {
+  holdTimeline = true;
+  showBanner('WARNING', 'SOMETHING HUGE IS COMING UP BEHIND YOU', '#ff6b7e', 3); sfx.alarm();
+  const sy0 = H + 60;
+  const e = spawn({ type: 'warship', name: 'HOLLOW DREADNOUGHT', x: 180, y: sy0 + DNC_EYE[1], hp: 0, maxhp: 0, boss: true, big: true, invuln: true, noTouch: true, noSteal: true, score: 30000,   // no harpoon claw yet: its anchor is off screen most of the fight
+   
+    phase: 'enter', sub: 'shadow', et: 0, sy: sy0, act: 0, stage: 0, stages: 3, childMax: 0, scorch: [], smokeT: 0, gunT: 2, crT: 2, mvT: 9, mv: 0, boxes: [],
+    update: dncUpdate, rageFire: dncCrown, rageFirst: 0.4,
+    onDeath(e) {
+      for (const o of enemies) if (o.parent === e && !o.dead) { o.dead = true; explode(o.x, o.y, 1.2); }
+      bigBlast(e.x, e.y, 90, 18); cancelBullets(); bossRef = null;
+      dncBreakUp(e);
+      startVictory(e);
+    },
+    draw: dncDraw, drawAbove: dncDrawOver });
+  underAll(e);
+  bossRef = e; e.song = 'bwarden';
+}
+function dncSetY(e) { e.y = e.sy + DNC_EYE[1]; e.x = 180 + (e.phase === 'fight' ? Math.sin(e.t * 0.31) * 5 : 0); }
+function dncUpdate(e, dt) {
+  e.t += dt;
+  if (e.phase === 'enter') return dncEnter(e, dt);
+  // the scroll: ease toward this act's hold (slow: Pat wants the size kept and the scroll slowed)
+  const goal = DNC_HOLD[Math.min(3, e.act)], d = goal - e.sy;
+  e.sy += Math.sign(d) * Math.min(Math.abs(d), Math.max(14, Math.min(85, Math.abs(d) * 0.9)) * dt);
+  e.holding = Math.abs(d) < 2;
+  dncSetY(e);
+  dncSmoke(e, dt);
+  if (e.act === 1) dncPlumeHit(e);
+  if (e.act === 2 && e.holding) {
+    // red thorn rings out of the deck between the gun rows: they brake, hang and dart at you
+    e.crT -= dt;
+    if (e.crT <= 0) {
+      e.crT = 3.6; const [x, y] = dncAt(e, 271, 900), n = 12, off = aim(x, y) + Math.PI / n;
+      for (let i = 0; i < n; i++) eshotX(x, y, off + i * TAU / n, 150, { acc: -250, minS: 0, stop: 1.3, goS: 185 }, true);
+    }
+  }
+  if (e.act === 4) dncEye(e, dt);
+}
+// the entrance: the shadow, then the ship roars up over you and away out of the top; then it sinks back in under you
+function dncEnter(e, dt) {
+  e.et += dt;
+  if (e.sub === 'shadow') {
+    e.shy = H + 80 - e.et * 520;
+    if (e.et >= 2.1) { e.sub = 'fly'; e.ft = 0; e.sy = H + 40; sfx.flyover && sfx.flyover(); rumble(0.6, 0.8, 1800); }
+  } else if (e.sub === 'fly') {
+    e.ft += dt; e.sy -= (620 + e.ft * 420) * dt;
+    shake = Math.max(shake, 0.22);
+    if (e.sy < -DNC_H - 40) { e.sub = 'catch'; e.ft = 0; e.sy = -DNC_H - 20; }
+  } else {
+    // catching it up: it slides back down in from the top, engines first, under you now
+    e.ft += dt; const u = clamp(e.ft / 4.5, 0, 1), k = 1 - Math.pow(1 - u, 3);
+    e.sy = -DNC_H - 20 + (DNC_HOLD[1] + DNC_H + 20) * k;
+    if (u >= 1) {
+      e.phase = 'fight'; e.sub = null; e.t = 0;
+      bossIntro(e, 'STAGE 1 GUARDIAN', 'A warship that the lattice ate', '#ff6b7e');
+      dncAct(e, 1);
+    }
+  }
+  dncSetY(e);
+}
+// an act opens: its parts wake
+function dncAct(e, a) {
+  e.act = a; e.stage = Math.min(3, a); e.holding = false; e.ending = false;
+  let sum = 0;
+  for (const k in DNC_PARTS) {
+    const [kind, act, x0, y0, x1, y1] = DNC_PARTS[k];
+    if (act !== a || kind === 'bridge') continue;
+    const hp = DNC_HP[kind]; sum += hp;
+    const w = x1 - x0, h = y1 - y0, r = Math.min(w, h) / 2, n = Math.max(1, Math.round(Math.max(w, h) / Math.min(w, h)));
+    const boxes = [];
+    for (let i = 0; i < n; i++) { const f = n === 1 ? 0 : (i / (n - 1) - 0.5); boxes.push(w >= h ? [f * (w - 2 * r), 0, r * 0.9] : [0, f * (h - 2 * r), r * 0.9]); }
+    const o = spawn({ type: 'dnc_part', part: true, parent: e, k, kind, act, ax: (x0 + x1) / 2, ay: (y0 + y1) / 2, w, h, hp, score: DNC_PTS[kind] || 1000,
+      noTouch: true, big: kind !== 'small', fireT: 1.6 + Math.random() * 1.8, plT: Math.random() * 3,
+      needRelease: kind === 'hatch', thru: kind === 'hatch', key: !!DNC_KEY[kind],
+      update: dncPartUpdate, onDeath: dncPartGone, draw: dncPartDraw });
+    o.box0 = boxes; o.boxes = []; dncPartPlace(o);
+  }
+  e.childMax = sum;
+  if (a > 1) showBanner('PHASE ' + a, a === 2 ? 'THE GUN DECKS' : 'THE BOW', '#ffb347', 2.2);
+}
+function dncPartPlace(o) { const [x, y] = dncAt(o.parent, o.ax, o.ay); o.x = x; o.y = y; }
+function dncPartUpdate(o, dt) {
+  const e = o.parent; o.t += dt;
+  dncPartPlace(o);
+  // a part only fights once its act holds and it is on screen
+  const live = e.holding && o.y > 70 && o.y < H - 40;
+  o.invuln = !live || !!e.dying; o.boxes = live ? o.box0 : [];   // out of play it takes no shots and stops none
+  if (o.kind === 'nacelle') o.plT += dt;
+  if (!live || e.dying || cine) return;
+  o.fireT -= dt;
+  if (o.fireT > 0) return;
+  const x = o.x, y = o.y, A = e.act;
+  switch (o.kind) {
+    case 'nacelle': {   // a fan of seeds off the nozzle
+      o.fireT = 2.6; const [nx, ny] = [x, y + o.h / 2 - 6], g = aim(nx, ny);
+      for (let i = -3; i <= 3; i++) eshotX(nx, ny, g + i * 0.16, 104 + Math.abs(i) * 6, { tint: '' });
+      break; }
+    case 'turret': {    // flak: a short fan of shells at you
+      o.fireT = A === 3 ? 1.7 : 2.3; const g = aim(x, y);
+      for (const k of [-1, 0, 1]) wsShell(x + Math.cos(g) * 12, y + Math.sin(g) * 12, g + k * 0.14, 190 - Math.abs(k) * 20);
+      sfx.tankGun && sfx.tankGun(x); break; }
+    case 'small': o.fireT = 1.5; eshot(x, y, aim(x, y), 140); break;
+    case 'citadel': o.fireT = 3; o.n = (o.n || 0) + 1; starRing(x, y, 5, 6, 90, aim(x, y) + Math.PI / 5 + o.n * 0.3, 0.5, { av: o.n % 2 ? 0.45 : -0.45, avT: 1.6 }); break;
+    case 'windows': o.fireT = 3.2; o.n = (o.n || 0) + 1; lattice(x, y, 14, 86, o.n * 0.37, 0.5); break;
+    case 'pit': o.fireT = 3.6; wsMissile(x, y, o.ax < DNC_W / 2 ? -1 : 1); break;
+    default: o.fireT = 99;
+  }
+}
+// the exhaust: each live nacelle's plume burns 1.3 s in every 3.2, the four out of step, so lanes open and shut
+const DNC_PLUME = 70;
+function dncPlume(o) {
+  const ph = (o.plT + (o.ax < DNC_W / 2 ? 0 : 1.6) + (o.w > 83 ? 0.8 : 0)) % 3.2;
+  return { on: ph < 1.3, warn: ph > 2.75, u: ph / 1.3 };
+}
+function dncPlumeHit(e) {
+  if (!e.holding) return;
+  for (const o of enemies) {
+    if (o.parent !== e || o.dead || o.kind !== 'nacelle') continue;
+    const p = dncPlume(o); if (!p.on) continue;
+    const y0 = o.y + o.h / 2 - 4, hw = o.w * 0.2;
+    if (Math.abs(player.x - o.x) < hw && player.y > y0 && player.y < y0 + DNC_PLUME) playerHit();
+  }
+}
+function dncPartGone(o) {
+  const e = o.parent;
+  e.scorch.push([o.ax, o.ay]);
+  partBlast(o.x, o.y, Math.min(24, o.w / 3), o.kind === 'small' ? 2 : 4);
+  if (o.kind === 'hatch') dropCore(o.x, o.y);
+  // a nacelle takes its wing with it
+  if (o.kind === 'nacelle' && o.w <= 83) for (const w of enemies) if (w.parent === e && !w.dead && w.kind === 'wing' && (w.ax < DNC_W / 2) === (o.ax < DNC_W / 2)) later(0.3, () => { if (!w.dead) kill(w); });
+  if (o.act !== e.act || e.ending || enemies.some(p => p.parent === e && !p.dead && p.key)) return;
+  e.ending = true;
+  // the act is over: what's left blows, the bullets go under a full white, the section scorches, the ship slides on
+  for (const p of enemies) if (p.parent === e && !p.dead && p !== o) later(0.15 + Math.random() * 0.5, () => { if (!p.dead) kill(p); });
+  flash = Math.max(flash, FLASH_WASH + 0.04); cancelBullets(); shake = Math.max(shake, 0.6); sfx.boom(true, o.x);
+  later(0.7, () => {
+    if (e.dead || e.dying) return;
+    e.done = Math.max(e.done || 0, e.act);
+    if (e.act < 3) dncAct(e, e.act + 1);
+    else dncEyeOpen(e);
+  });
+}
+// the bow guns are gone: the bridge tears open on the eye
+function dncEyeOpen(e) {
+  e.act = 4; e.stage = 3; e.done = 3; e.invuln = false; e.childMax = 0; e.hp = e.maxhp = 800;
+  e.boxes = [[0, 0, 30]];
+  cancelBullets(); shake = Math.max(shake, 0.5); sfx.boom(true, e.x);
+  for (let i = 0; i < 14; i++) { const a = rand(0, TAU), v = rand(60, 170); parts.push({ x: e.x, y: e.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 0.6, max: 0.6, size: 2, kind: 'spark', color: i % 2 ? '#a8e4ff' : '#ffffff' }); }
+  explode(e.x, e.y, 1.8); wreckFall(e.x, e.y, 1.4);
+  showBanner('PHASE 3', 'THE EYE IS OPEN', '#ff6b7e', 2);
+}
+// the crown: a ring of red thorns turning out of the eye with seeds laced between them, the turn flipping each time
+function dncCrown(e) {
+  e.crN = (e.crN || 0) + 1; const n = 14, rot = e.crN * 0.23, av = e.crN % 2 ? 0.5 : -0.5;
+  for (let i = 0; i < n; i++) {
+    eshotX(e.x, e.y, rot + i * TAU / n, 78, { av, avT: 2.2 }, true);
+    eshotX(e.x, e.y, rot + (i + 0.5) * TAU / n, 96, { av, avT: 2.2, tint: '' });
+  }
+  sfx.thorn && sfx.thorn();
+}
+function dncEye(e, dt) {
+  // two movements in turn: the crown with aimed flak from the bow, then the corkscrew
+  e.mvT -= dt;
+  if (e.mvT <= 0) { e.mv ^= 1; e.mvT = e.mv ? 7 : 9; e.kS = 1.2; e.crT = 0.5; }
+  if (!e.mv) {
+    e.crT -= dt; if (e.crT <= 0) { e.crT = 2.3; dncCrown(e); }
+    e.gunT -= dt; if (e.gunT <= 0) { e.gunT = 1.1; for (const sx of [-1, 1]) { const [x, y] = dncAt(e, 271 + sx * 140, 470), g = aim(x, y); wsShell(x, y, g, 200); } }
+  } else wsCorkscrew(e, e.x, e.y, dt);
+}
+// smoke and fire from every broken part on screen
+function dncSmoke(e, dt) {
+  e.smokeT -= dt;
+  if (e.smokeT > 0 || !e.scorch.length || parts.length > 900) return;
+  e.smokeT = 0.09;
+  const [ax, ay] = e.scorch[(Math.random() * e.scorch.length) | 0], [x, y] = dncAt(e, ax + rand(-8, 8), ay + rand(-8, 8));
+  if (y < -20 || y > H + 20) return;
+  parts.push({ x, y, vx: rand(-8, 8), vy: rand(30, 60), life: 1.1, max: 1.1, size: rand(5, 9), kind: 'smoke' });
+  if (Math.random() < 0.4) parts.push({ x, y, vx: rand(-10, 10), vy: rand(-20, 10), life: 0.4, max: 0.4, size: rand(3, 6), kind: 'fire' });
+}
+// ---------- drawing ----------
+function dncBand(k, cx, cy, y0, r0, r1, x0, x1) {
+  if (y0 + r1 < 0 || y0 + r0 > H) return;
+  ctx.save(); ctx.beginPath(); ctx.rect(x0 === undefined ? -40 : cx - DNC_W / 2 + x0, y0 + r0, x0 === undefined ? W + 80 : x1 - x0, r1 - r0); ctx.clip();
+  spr(k, cx, cy, 1); ctx.restore();
+}
+function dncHull(e, top, sc) {
+  const [x0, y0] = top, k = e.phase === 'enter' ? 'st_dnc_clean' : 'st_dnc_base';
+  if (!artOk(k)) return;
+  const cx = x0 + DNC_W / 2 * sc, cy = y0 + DNC_H / 2 * sc;
+  if (sc === 1) spr(k, cx, cy, 1);
+  else { const S = SPR[k]; ctx.imageSmoothingEnabled = false; ctx.drawImage(S.im, x0, y0, DNC_W * sc, DNC_H * sc); }
+  if (sc !== 1 || k !== 'st_dnc_base' || !artOk('st_dnc_clean')) return;
+  // the acts you haven't reached yet are still whole, and so is the bridge until the eye tears out
+  const a = Math.min(3, e.act);
+  if (a < 3) dncBand('st_dnc_clean', cx, cy, y0, 0, DNC_BAND[a][0]);
+  if (e.act < 4) { const b = DNC_PARTS.bridge; dncBand('st_dnc_clean', cx, cy, y0, b[3], b[5], b[2], b[4]); }
+  // the finished acts' sections show the damaged hull
+  if (sc === 1 && e.done && artOk('st_dnc_dmg')) for (let a = 1; a <= e.done; a++) {
+    const [r0, r1] = DNC_BAND[a]; dncBand('st_dnc_dmg', cx, cy, y0, r0, r1);
+  }
+}
+function dncDraw(e) {
+  if (e.phase === 'enter') {
+    // the shadow far below, bigger than the ship and soft
+    if (e.sub === 'shadow' && artOk('st_dnc_clean')) {
+      const S = SPR.st_dnc_clean, sh = S.shadow || (S.shadow = tintOf(S.im, '#05070c'));
+      if (sh) { ctx.save(); ctx.globalAlpha = 0.4; ctx.drawImage(sh, 180 - DNC_W * 0.7, e.shy, DNC_W * 1.4, DNC_H * 1.4); ctx.restore(); }
+    }
+    if (e.sub !== 'catch') return true;
+  }
+  dncHull(e, dncTop(e), 1);
+  if (e.act === 4 || e.dying) heartGlow(e.x, e.y, 22, 0.5 + 0.3 * Math.sin(t * 9));
+  return true;
+}
+// flying over your head: drawn above you, a little bigger (nearer)
+function dncDrawOver(e) {
+  if (e.phase === 'enter' && e.sub === 'fly') { const sc = 1.12; dncHull(e, [180 - DNC_W / 2 * sc, e.sy], sc); }
+}
+function dncPartDraw(o) {
+  const k = 'st_dnc_p_' + o.k;
+  if (o.kind === 'nacelle') dncPlumeDraw(o);
+  if (artOk(k)) spr(k, o.x, o.y, 1);
+  return true;
+}
+// a short pulsing plume under a live nacelle: a flicker of warning, then it burns
+function dncPlumeDraw(o) {
+  if (!o.parent.holding) return;
+  const p = dncPlume(o), x = o.x, y = o.y + o.h / 2 - 4, hw = o.w * 0.2;
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  if (p.warn) { ctx.globalAlpha = 0.35 + 0.35 * (Math.floor(t * 30) % 2); glowDot(x, y + 4, hw, 'rgba(120,170,255,0.8)'); }
+  else if (p.on) {
+    const sw = p.u < 0.15 ? p.u / 0.15 : p.u > 0.85 ? (1 - p.u) / 0.15 : 1, len = DNC_PLUME * (0.6 + 0.4 * sw) * (1 + 0.08 * Math.sin(t * 37 + x));
+    const g = ctx.createLinearGradient(0, y, 0, y + len);
+    g.addColorStop(0, 'rgba(235,245,255,0.95)'); g.addColorStop(0.35, 'rgba(110,165,255,0.8)'); g.addColorStop(1, 'rgba(60,90,255,0)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(x - hw, y); ctx.lineTo(x + hw, y); ctx.lineTo(x + hw * 0.35, y + len); ctx.lineTo(x - hw * 0.35, y + len); ctx.closePath(); ctx.fill();
+    glowDot(x, y + 6, hw * 1.3, 'rgba(160,200,255,0.6)');
+  } else glowDot(x, y + 3, hw * 0.6, 'rgba(90,130,255,0.35)');
+  ctx.restore();
+}
+// ---------- the break-up: the hull splits into bow, middle and tail, nose first, and they sink away burning ----------
+let dncFall = [];
+function dncBreakUp(e) {
+  const [x0, y0] = dncTop(e);
+  dncFall = [[0, 560], [560, 1150], [1150, DNC_H]].map(([r0, r1], i) => ({ r0, r1, x: x0, y: y0, cx: DNC_W / 2, cy: (r0 + r1) / 2, vx: [-14, 10, -6][i], vy: 0, vr: [-0.12, 0.08, -0.05][i], rot: 0, sc: 1, age: -i * 0.55, fireT: 0 }));
+}
+function dncFallUpdate(dt) {
+  for (const p of dncFall) {
+    p.age += dt; if (p.age < 0) continue;
+    p.vy += 70 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.rot += p.vr * dt; p.sc = Math.max(0.45, 1 - p.age * 0.12);
+    p.fireT -= dt;
+    if (p.fireT <= 0 && parts.length < 1100) {
+      p.fireT = 0.05;
+      const ly = rand(p.r0, p.r1), lx = rand(60, DNC_W - 60), x = p.x + lx, y = p.y + ly;
+      if (y > -20 && y < H + 20) { parts.push({ x, y, vx: rand(-15, 15), vy: rand(-55, -20), life: 0.45, max: 0.45, size: rand(5, 9), kind: 'fire' }); parts.push({ x, y, vx: rand(-10, 10), vy: rand(-40, -15), life: 1.3, max: 1.3, size: rand(8, 14), kind: 'smoke' }); }
+      if (Math.random() < 0.06 && y > 0 && y < H) explode(x, y, 1.4);
+    }
+  }
+  dncFall = dncFall.filter(p => p.age < 7);
+}
+function dncFallDraw() {
+  if (!dncFall.length || !artOk('st_dnc_dmg')) return;
+  const S = SPR.st_dnc_dmg;
+  for (const p of dncFall) {
+    ctx.save();
+    ctx.translate(p.x + p.cx, p.y + p.cy); ctx.rotate(p.rot); ctx.scale(p.sc, p.sc); ctx.translate(-p.cx, -p.cy);
+    ctx.beginPath(); ctx.rect(-40, p.r0, DNC_W + 80, p.r1 - p.r0); ctx.clip();
+    ctx.imageSmoothingEnabled = false; ctx.drawImage(S.im, 0, 0, DNC_W, DNC_H);
+    const fade = Math.min(0.75, (1 - p.sc) * 1.4);
+    if (fade > 0.01) { const hz = S.haze || (S.haze = tintOf(S.im, '#782828')); if (hz) { ctx.globalAlpha = fade; ctx.drawImage(hz, 0, 0, DNC_W, DNC_H); } }
+    ctx.restore();
+  }
+}

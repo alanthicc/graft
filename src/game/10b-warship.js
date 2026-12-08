@@ -68,7 +68,8 @@ function wsCorkscrew(e, x, y, dt) {
   }
   if (e.kS <= 0) { e.kS = 2; const n = 12, off = aim(x, y) + Math.PI / n; for (let i = 0; i < n; i++) eshotX(x, y, off + i * TAU / n, 150, { acc: -250, minS: 0, stop: 1.4, goS: 210 }, true); later(0.6, () => { if (e.hp > 0) sfx.thornLock(x); }); }
 }
-function startBoss() {
+// Dec 8: the old one-screen fight, kept as a fallback; the chase (10b2-chase.js) is startBoss now
+function startBossClassic() {
   holdTimeline = true;
   showBanner('WARNING', 'SOMETHING HUGE IS COMING UP BEHIND YOU', '#ff6b7e', 3); sfx.alarm();
   const w = spawn({ type: 'warship', name: 'HOLLOW DREADNOUGHT', x: 180, y: H + 400, hp: 0, maxhp: 0, boss: true, big: true, invuln: true, noTouch: true, score: 30000,
@@ -338,6 +339,7 @@ function wreckPoint(p) {
   return [p.x + lx * c - ly * s, p.y + lx * s + ly * c];
 }
 function updateWrecks(dt) {
+  dncFallUpdate(dt);
   if (!wrecks.length && wreckRain <= 0) return;
   for (const p of wrecks) {
     p.age += dt; p.vy += 105 * dt; p.vx *= 1 - 0.25 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.rot += p.vr * dt;
@@ -361,6 +363,7 @@ function updateWrecks(dt) {
 }
 // drawn under everything else in the air: the pieces are falling away beneath you
 function drawWrecks() {
+  dncFallDraw();
   if (!wrecks.length || !artOk('st_dn_eye')) return;
   const s = SPR.st_dn_eye, w = s.w * WS_K, h = s.h * WS_K;
   for (const p of wrecks) {

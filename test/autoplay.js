@@ -66,7 +66,7 @@ globalThis.__autoplay = function (STAGE, SHIP_I, CAP, setSeed) {
     if (p.alive && p.enter <= 0) {
       // where to be: under the nearest live enemy to shoot it, low on the screen
       let tx = 180, ty = 470, tg = null, td = 1e9;
-      for (const e of enemies) { if (e.dead || e.dying || e.noTouch && !e.cache || e.ground || e.y < 10 || e.y > p.y - 30) continue; const d = Math.abs(e.x - p.x) + (p.y - e.y) * 0.25; if (d < td) { td = d; tg = e; } }
+      for (const e of enemies) { if (e.dead || e.dying || e.noTouch && !e.cache && !(e.part && !e.invuln && !e.needRelease) || e.ground || e.y < 10 || e.y > p.y - 30) continue; const d = Math.abs(e.x - p.x) + (p.y - e.y) * 0.25; if (d < td) { td = d; tg = e; } }
       if (tg) tx = tg.x;
       // bullets that matter this half second
       const near = [];

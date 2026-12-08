@@ -16,9 +16,9 @@ const STEAL_MAX = 3, STEAL_MIN_GRAFTS = 6, STEAL_HOOK_R = 30, STEAL_LEN = 560;
 let stealT = 7, stealOn = true;
 function stealBox(e) { const b = e.boxes && e.boxes[0]; return b ? b[2] : 30; }
 // where the grabber leaves the boss, and where stolen plates sit on it
-function stealAnchor(e) { const R = stealBox(e); return [e.x, e.y + (e.boxes ? e.boxes[0][1] : 0) + R * 0.75]; }
+function stealAnchor(e) { const R = stealBox(e); return [e.x, e.y + (e.boxes && e.boxes[0] ? e.boxes[0][1] : 0) + R * 0.75]; }
 function stealSlot(e, k) {
-  const R = stealBox(e), oy = e.boxes ? e.boxes[0][1] : 0;
+  const R = stealBox(e), oy = e.boxes && e.boxes[0] ? e.boxes[0][1] : 0;
   return [[-R * 0.62, oy + R * 0.18], [R * 0.62, oy + R * 0.18], [0, oy + R * 0.5]][k % 3];
 }
 function stealLive(B) { let n = 0; for (const o of enemies) if (!o.dead && !o.gone && o.stealOf === B) n++; return n; }
@@ -46,7 +46,7 @@ function stealSweep() {
 function updateSteal(dt) {
   stealSweep();
   const B = bossRef;
-  if (!stealOn || !B || B.dead || B.phase === 'enter' || cine || !STEAL[B.type] || state !== 'play' || victory) return;
+  if (!stealOn || !B || B.dead || B.phase === 'enter' || B.noSteal || cine || !STEAL[B.type] || state !== 'play' || victory) return;
   B.stolenN = stealPlates(B);
   if (!player.alive || player.enter > 0) return;
   stealT -= dt;
