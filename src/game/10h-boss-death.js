@@ -31,7 +31,8 @@ function drawSlowMo() {
 }
 function bossDeathStart(e) {
   if (!e.boss || e.deathDone || e.dying || e.type === 'tesseract' || e.noStagedDeath) return false;
-  e.dying = { t: 0, bx: e.x, by: e.y, tilt: (Math.random() < 0.5 ? -1 : 1) * 0.22, nextFire: 0, nextBlast: DEATH_A, nextFlash: DEATH_B, kids: enemies.filter(o => o !== e && !o.dead && (o.parent === e || (o.part && !o.boss))) };
+  e.dying = { t: 0, bx: e.x, by: e.y, tilt: (e.deathTilt || (Math.random() < 0.5 ? -1 : 1)) * 0.22,   // e.deathTilt: -1 left, 1 right (Dec 8: the chase Dreadnought only tips left)
+    nextFire: 0, nextBlast: DEATH_A, nextFlash: DEATH_B, kids: enemies.filter(o => o !== e && !o.dead && (o.parent === e || (o.part && !o.boss))) };
   e.hp = 0.001; e.invuln = true; e.noTouch = true; e.rage = false;
   e.dyingUpdate = e.update; e.update = bossDying;
   cancelBullets();

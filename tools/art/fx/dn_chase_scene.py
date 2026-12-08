@@ -13,6 +13,17 @@ from scipy import ndimage
 
 c, d = DP.load()
 base = DP.wrecked_hull(c, d)
+# Dec 8 4:11 PM Pat on v172: "a finer outline on some turret that still have the box around them". The big turrets'
+# part was the whole gun shape at rest (dome, breech, barrels), so a hit lit up, and a kill wrecked, the plate where the
+# barrels used to point, a box around a head that had turned away. Now the deck under the barrels is plain plate in
+# every state (dn_turrets.seat), and the part is only the dome, which is round, so it never shows a box.
+def _disc(k):
+    x0, y0, x1, y1 = DP.PARTS[k][1]; cx, cy = DT.pivot(k)
+    yy, xx = np.ogrid[y0:y1, x0:x1]
+    return (xx - cx) ** 2 + (yy - cy) ** 2 <= (DT.R + 1) ** 2
+for k, (kind, (x0, y0, x1, y1)) in DP.PARTS.items():
+    if kind != 'turret': continue
+    m = DP.mask(k) & ~_disc(k); base[y0:y1, x0:x1][m] = DT.seat(c, k)[m]
 dmg = d.copy()
 for k, (kind, (x0, y0, x1, y1)) in DP.PARTS.items():
     m = DP.mask(k); dmg[y0:y1, x0:x1][m] = base[y0:y1, x0:x1][m]
@@ -33,7 +44,7 @@ for k, (kind, (x0, y0, x1, y1)) in DP.PARTS.items():
     keep = DP.mask(k) & (cp[..., 3] > 0)
     if kind == 'turret':
         # Dec 8 Pat: the big turrets swing toward you: the crop is the seat, the head turns on top (dn_turrets.py)
-        cp = DT.seat(c, k); keep = DP.mask(k) & (cp[..., 3] > 0) | (DP.mask(k) & (c[y0:y1, x0:x1][..., 3] > 0))
+        cp = DT.seat(c, k); keep = _disc(k) & (cp[..., 3] > 0)
         for i, (deg, fr) in enumerate(DT.frames(c, k).items()): EX.write(f'st_dnc_h_{k}_{i}', fr, 2.0, man=man, glow=False)
         px, py = DT.pivot(k); piv.append(f"  {k}: [{px + 0.5 - (x0 + x1) / 2}, {py + 0.5 - (y0 + y1) / 2}],")
     cp[~keep] = 0
@@ -43,8 +54,8 @@ json.dump(man, open(mp, 'w'), indent=1, sort_keys=True)
 H, W = c.shape[:2]
 js = ['// written by tools/art/fx/dn_chase_scene.py: each part\'s kind, act and box in hull art px (hull ' + f'{W} x {H})',
       f'const DNC_W = {W}, DNC_H = {H};', 'const DNC_PARTS = {'] + rows + ['};',
-      f'// big turret heads: {len(DT.FRAMES)} turn frames st_dnc_h_<k>_<i>, {DT.STEP} degrees apart from -{DT.SWING}, centred on the dome; its offset from the box centre',
-      f'const DNC_TURN = {{ step: {DT.STEP}, swing: {DT.SWING}, n: {len(DT.FRAMES)} }};', 'const DNC_PIVOT = {'] + piv + ['};',
+      f'// big turret heads: {len(DT.FRAMES)} turn frames st_dnc_h_<k>_<i>, {DT.STEP} degrees apart from lo (left heads {DT.LO["l"]}, right {DT.LO["r"]}), centred on the dome; its offset from the box centre',
+      f'const DNC_TURN = {{ step: {DT.STEP}, lo: {{ l: {DT.LO["l"]}, r: {DT.LO["r"]} }}, n: {len(DT.FRAMES)} }};', 'const DNC_PIVOT = {'] + piv + ['};',
       f'const DNC_EYE_LAYERS = [{(EY.BOX[0] + EY.BOX[2]) / 2}, {(EY.BOX[1] + EY.BOX[3]) / 2}];   // the eye layers\' centre, hull art px', '']
 open(os.path.join(EX.ROOT, 'src', 'game', '10b1-chase-parts.js'), 'w').write('\n'.join(js))
 print('ok', W, H, len(rows))

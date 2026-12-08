@@ -41,8 +41,8 @@ const DNC_PARTS = {
   bs_r3: ['small', 3, 334, 477, 370, 501],
   bridge: ['bridge', 3, 168, 140, 376, 415],
 };
-// big turret heads: 17 turn frames st_dnc_h_<k>_<i>, 5 degrees apart from -40, centred on the dome; its offset from the box centre
-const DNC_TURN = { step: 5, swing: 40, n: 17 };
+// big turret heads: 32 turn frames st_dnc_h_<k>_<i>, 5 degrees apart from lo (left heads -135, right -20), centred on the dome; its offset from the box centre
+const DNC_TURN = { step: 5, lo: { l: -135, r: -20 }, n: 32 };
 const DNC_PIVOT = {
   tt_l1: [20.5, -1.0],
   tt_l2: [20.5, -1.0],

@@ -8,7 +8,14 @@ HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 import dn_parts as DP, import_gen as IG
 
 STEP, SWING = 5, 40
-FRAMES = list(range(-SWING, SWING + 1, STEP))
+# Dec 8 4:11 PM Pat on v172: the turrets swung so far out they fired off screen. Each head now turns inward, across the
+# deck toward the player (out to INWARD degrees off its rest line) and only OUTWARD the other way. A left head rests
+# pointing left, so inward is negative (toward down); a right head mirrors it.
+INWARD, OUTWARD = 135, 20
+LO = {'l': -INWARD, 'r': -OUTWARD}
+def side(k): return 'r' if '_r' in k else 'l'
+def degs(k): lo = LO[side(k)]; return list(range(lo, lo + INWARD + OUTWARD + 1, STEP))
+FRAMES = degs('x_l')
 R = 26                                                  # dome radius, art px
 PIV = (60, 27)                                          # dome centre in a left-hand box (right-hand boxes mirror)
 
@@ -52,4 +59,4 @@ def seat(c, k):
 
 def frames(c, k):
     hc = head_canvas(c, k)
-    return {deg: (IG._reoutline(IG._cv(hc)).px if deg == 0 else IG.rotsprite(hc, deg)) for deg in FRAMES}
+    return {deg: (IG._reoutline(IG._cv(hc)).px if deg == 0 else IG.rotsprite(hc, deg)) for deg in degs(k)}

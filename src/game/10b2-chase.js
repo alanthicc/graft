@@ -26,7 +26,7 @@ function startBoss() {
   holdTimeline = true;
   showBanner('WARNING', 'SOMETHING HUGE IS COMING UP BEHIND YOU', '#ff6b7e', 3); sfx.alarm();
   const sy0 = H + 60;
-  const e = spawn({ type: 'warship', name: 'HOLLOW DREADNOUGHT', x: 180, y: sy0 + DNC_EYE[1], hp: 0, maxhp: 0, boss: true, big: true, invuln: true, noTouch: true, noSteal: true, score: 30000,   // no harpoon claw yet: its anchor is off screen most of the fight
+  const e = spawn({ type: 'warship', name: 'HOLLOW DREADNOUGHT', x: 180, y: sy0 + DNC_EYE[1], hp: 0, maxhp: 0, boss: true, big: true, invuln: true, noTouch: true, noSteal: true, score: 30000, deathTilt: -1,   // no harpoon claw yet: its anchor is off screen most of the fight
    
     phase: 'enter', sub: 'shadow', et: 0, sy: sy0, act: 0, stage: 0, stages: 3, childMax: 0, scorch: [], smokeT: 0, gunT: 2, crT: 2, mvT: 9, mv: 0, boxes: [],
     update: dncUpdate, rageFire: dncCrown, rageFirst: 0.4,
@@ -113,7 +113,7 @@ function dncPartUpdate(o, dt) {
   const live = e.holding && o.y > 70 && o.y < H - 40;
   o.invuln = !live || !!e.dying; o.boxes = live ? o.box0 : [];   // out of play it takes no shots and stops none
   if (o.kind === 'nacelle') o.plT += dt;
-  if (o.kind === 'turret') dncHeadAim(o, dt);
+  if (o.kind === 'turret') { dncHeadAim(o, dt); if (o.sw && (!live || e.dying || cine)) o.sw = null; else if (o.sw) dncSweep(o, dt); }
   if (!live || e.dying || cine) return;
   o.fireT -= dt;
   if (o.fireT > 0) return;
@@ -121,11 +121,8 @@ function dncPartUpdate(o, dt) {
   const f0 = o.fireT;
   switch (o.kind) {
     // Dec 8 Pat: no bullet spray from the engines; the plumes are their challenge
-    case 'turret': {    // flak: a short fan of shells at you
-      // the shells leave the barrel mouths, along the way the head is pointing (Dec 8: it swings toward you)
-      o.fireT = A === 3 ? 1.7 : 2.3; const [hx, hy] = dncHeadAt(o), g = dncHeadRest(o) + (o.rot || 0); o.kick = 1;
-      for (const k of [-1, 0, 1]) wsShell(hx + Math.cos(g) * 50, hy + Math.sin(g) * 50, g + k * 0.14, 190 - Math.abs(k) * 20);
-      sfx.tankGun && sfx.tankGun(x); break; }
+    case 'turret': {    // Dec 8 4:11 PM Pat: "cook up a more complex bullet pattern": a sweep, see dncSweep
+      o.fireT = A === 3 ? 2.1 : 2.6; dncSweepStart(o); break; }
     case 'small': o.fireT = 1.5; eshot(x, y, aim(x, y), 140); break;
     case 'citadel': o.fireT = 3; o.n = (o.n || 0) + 1; starRing(x, y, 5, 6, 90, aim(x, y) + Math.PI / 5 + o.n * 0.3, 0.5, { av: o.n % 2 ? 0.45 : -0.45, avT: 1.6 }); break;
     case 'windows': o.fireT = 3.2; o.n = (o.n || 0) + 1; lattice(x, y, 14, 86, o.n * 0.37, 0.5); break;
@@ -266,21 +263,59 @@ function dncPartDraw(o) {
   if (o.kind === 'turret') dncHeadDraw(o);
   return true;
 }
-// Dec 8 Pat: the big turrets swing toward you (out to DNC_TURN.swing degrees off their rest line) and kick back on a shot
+// Dec 8 Pat: the big turrets swing toward you and kick back on a shot. 4:11 PM on v172: they swung so far out they fired
+// off screen. Each head turns across the deck (frames DNC_TURN.lo[side] .. +(n-1)*step degrees off its rest line), and it
+// only ever fires into a downward cone, so every shell crosses the play area.
+const DNC_CONE = [Math.PI / 4, Math.PI * 3 / 4];
 function dncHeadAt(o) { const p = DNC_PIVOT[o.k] || [0, 0]; return [o.x + p[0], o.y + p[1]]; }
 function dncHeadRest(o) { return o.ax < DNC_W / 2 ? Math.PI : 0; }
+function dncHeadLo(o) { return DNC_TURN.lo[o.k.includes('_r') ? 'r' : 'l']; }
+// screen angle -> the head's turn off its rest line, kept inside its frames
+function dncHeadRot(o, a) {
+  const lo = dncHeadLo(o) * Math.PI / 180, hi = lo + (DNC_TURN.n - 1) * DNC_TURN.step * Math.PI / 180;
+  let d = a - dncHeadRest(o); d = Math.atan2(Math.sin(d), Math.cos(d));
+  return clamp(d, lo, hi);
+}
+// the angle to you, folded into the firing cone (from above the turret it holds the nearer edge of the cone)
+function dncConeAim(o) {
+  const [hx, hy] = dncHeadAt(o); let a = Math.atan2(player.y - hy, player.x - hx);
+  if (a < -Math.PI / 2) a += TAU;
+  return clamp(a, DNC_CONE[0], DNC_CONE[1]);
+}
 function dncHeadAim(o, dt) {
-  const [hx, hy] = dncHeadAt(o), sw = DNC_TURN.swing * Math.PI / 180;
-  let d = Math.atan2(player.y - hy, player.x - hx) - dncHeadRest(o);
-  d = Math.atan2(Math.sin(d), Math.cos(d));
-  const want = o.parent.holding && player.alive ? clamp(d, -sw, sw) : 0;
-  o.rot = (o.rot || 0) + (want - (o.rot || 0)) * Math.min(1, dt * 2.2);   // a heavy turret: it eases round, never snaps
+  const want = o.sw ? o.sw.want : o.parent.holding && player.alive ? dncHeadRot(o, dncConeAim(o)) : 0;
+  o.rot = (o.rot || 0) + (want - (o.rot || 0)) * Math.min(1, dt * (o.sw ? 12 : 2.2));   // a heavy turret: it eases round, faster mid-sweep
   o.kick = Math.max(0, (o.kick || 0) - dt * 5);
 }
+// the sweep: the head winds back to one edge of a fan aimed at you (a beat to read it), then drags its barrels across,
+// firing as it goes, each shell a little faster than the last, so the line curls into a hook that closes on where you
+// were. Paired heads start from opposite edges and alternate, so the two hooks cross. In the bow act each step fires a
+// second, slower shell: two hooks, one inside the other.
+const DNC_SWEEP = { wind: 0.5, half: 0.42, n: 7, gap: 0.085 };
+function dncSweepStart(o) {
+  o.n = (o.n || 0) + 1;
+  const dir = (o.k.endsWith('2') ? -1 : 1) * (o.n % 2 ? 1 : -1), c = dncConeAim(o), S = DNC_SWEEP;
+  const a0 = clamp(c - dir * S.half, DNC_CONE[0], DNC_CONE[1]), a1 = clamp(c + dir * S.half, DNC_CONE[0], DNC_CONE[1]);
+  o.sw = { t: -S.wind, a0, a1, i: 0, want: dncHeadRot(o, a0), two: o.parent.act === 3 };
+}
+function dncSweep(o, dt) {
+  const w = o.sw, S = DNC_SWEEP; w.t += dt;
+  if (w.t < 0) { w.want = dncHeadRot(o, w.a0); return; }
+  const u = Math.min(1, w.t / ((S.n - 1) * S.gap));
+  w.want = dncHeadRot(o, w.a0 + (w.a1 - w.a0) * u);
+  while (w.i < S.n && w.t >= w.i * S.gap) {
+    const [hx, hy] = dncHeadAt(o), g = dncHeadRest(o) + (o.rot || 0), k = w.i / (S.n - 1), sp = 140 + 90 * k;
+    wsShell(hx + Math.cos(g) * 50, hy + Math.sin(g) * 50, g, sp);
+    if (w.two) wsShell(hx + Math.cos(g) * 50, hy + Math.sin(g) * 50, g, sp * 0.7);
+    if (w.i % 2 === 0) { o.kick = 1; sfx.tankGun && gate('dncFlak', 60) && sfx.tankGun(o.x); }
+    w.i++;
+  }
+  if (w.i >= S.n) o.sw = null;
+}
 function dncHeadDraw(o) {
-  const n = DNC_TURN.n, i = clamp(Math.round(((o.rot || 0) * 180 / Math.PI + DNC_TURN.swing) / DNC_TURN.step), 0, n - 1);
+  const n = DNC_TURN.n, lo = dncHeadLo(o), i = clamp(Math.round(((o.rot || 0) * 180 / Math.PI - lo) / DNC_TURN.step), 0, n - 1);
   const k = 'st_dnc_h_' + o.k + '_' + i; if (!artOk(k)) return;
-  const [hx, hy] = dncHeadAt(o), a = dncHeadRest(o) + (i * DNC_TURN.step - DNC_TURN.swing) * Math.PI / 180, kb = 3 * o.kick * o.kick;
+  const [hx, hy] = dncHeadAt(o), a = dncHeadRest(o) + (lo + i * DNC_TURN.step) * Math.PI / 180, kb = 3 * o.kick * o.kick;
   spr(k, Math.round(hx - Math.cos(a) * kb), Math.round(hy - Math.sin(a) * kb), 1);
 }
 // a short pulsing plume under a live nacelle: a flicker of warning, then it burns
@@ -302,7 +337,7 @@ function dncPlumeDraw(o) {
 let dncFall = [];
 function dncBreakUp(e) {
   const [x0, y0] = dncTop(e);
-  dncFall = [[0, 560], [560, 1150], [1150, DNC_H]].map(([r0, r1], i) => ({ r0, r1, x: x0, y: y0, cx: DNC_W / 2, cy: (r0 + r1) / 2, vx: [-14, 10, -6][i], vy: 0, vr: [-0.12, 0.08, -0.05][i], rot: 0, sc: 1, age: -i * 0.55, fireT: 0 }));
+  dncFall = [[0, 560], [560, 1150], [1150, DNC_H]].map(([r0, r1], i) => ({ r0, r1, x: x0, y: y0, cx: DNC_W / 2, cy: (r0 + r1) / 2, vx: [-14, 10, -6][i], vy: 0, vr: [-0.12, 0.08, -0.05][i], rot: -0.22, sc: 1, age: -i * 0.55, fireT: 0 }));
 }
 function dncFallUpdate(dt) {
   for (const p of dncFall) {
