@@ -21,7 +21,7 @@ from scipy import ndimage as nd
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 from onramps import FAM, oklab
 PIX = os.path.join(HERE, '..', '..', 'art', 'pixel')
-STEPS = ['orphans', 'islands', 'jaggies', 'clusters', 'light', 'specular']
+STEPS = ['orphans', 'islands', 'jaggies', 'clusters', 'light']   # specular only on request (--only ...,specular): a lone top-step pixel read as a fleck in tests
 N8 = [(-1, -1), (-1, 0), (-1, 1), (0, -1), (0, 1), (1, -1), (1, 0), (1, 1)]
 
 _F = None
@@ -151,7 +151,7 @@ def light(S, F, body, names, rim=1.0, roll=1.2, lim=1, flat=0.045):
     keep = np.zeros_like(panel)
     for i in range(1, k + 1):
         m = lab == i
-        if m.sum() >= 12 and L[m].std() <= flat: keep |= m
+        if m.sum() >= 12 and L[m].std() <= flat and nd.distance_transform_edt(m).max() >= 2.5: keep |= m   # thin rails and trim: left alone
     ns = ~panel; sh = lambda dy, dx: np.roll(np.roll(ns, dy, 0), dx, 1).astype(float)
     shade = (sh(1, 0) + sh(0, 1) - sh(-1, 0) - sh(0, -1) + 0.5 * (sh(1, 1) - sh(-1, -1))) * rim
     shade = shade + shade_of(panel, 7, 1.5) * roll
