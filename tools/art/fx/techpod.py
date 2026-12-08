@@ -157,6 +157,30 @@ def glow(px, strip=STRIP_WHITE):
     hot &= a
     g = np.zeros_like(px); g[hot] = px[hot]; return g, hot.any()
 
+# Dec 8 2:06 PM Pat: "is it possible to give them a glow effect in game?" A halo layer, drawn additively and pulsing:
+# stepped rings of arc blue out from the lit tube and glass, past the pod's outline onto whatever is behind it, the
+# outer rings on a checker so the fade stays on the art grid (rule 1) with no smooth gradient (rule 7). PAD art px
+# each side, so the halo shares the sprite's centre.
+PAD = 8
+RINGS = [(1.5, 8, 0), (2.5, 7, 0), (3.5, 6, 0), (4.5, 5, 0), (5.5, 4, 1), (6.5, 3, 1), (7.9, 3, 2)]   # (out to, arc step, dither)
+
+def halo(px):
+    rgb = px[..., :3]; a = px[..., 3] > 0
+    src = np.zeros(a.shape, bool)
+    for c in STRIP_BLUE + HALO: src |= np.all(rgb == c, -1)
+    src &= a
+    h, w = a.shape; S = np.zeros((h + 2 * PAD, w + 2 * PAD), bool); S[PAD:PAD + h, PAD:PAD + w] = src
+    d = ndimage.distance_transform_edt(~S)
+    out = np.zeros(S.shape + (4,), np.uint8)
+    yy, xx = np.mgrid[:S.shape[0], :S.shape[1]]
+    lo = 0
+    for r, k, dith in RINGS:
+        m = (d > lo) & (d <= r)
+        if dith == 1: m &= (yy + xx) % 2 == 0
+        if dith == 2: m &= (yy % 2 == 0) & (xx % 2 == 0)
+        out[m, :3] = ARC[k]; out[m, 3] = 255; lo = r
+    return out
+
 if __name__ == '__main__':
     tiles = []
     for strip in (STRIP_WHITE, STRIP_BLUE):

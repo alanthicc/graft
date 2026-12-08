@@ -49,6 +49,8 @@ function drawPod(e) {
     if (!artOk(k)) return;
     spr(k, e.x, e.y, 1);
     sprGlow(k + '_glow', e.x, e.y, 1, 0, 0.5 + 0.3 * Math.sin(e.t * 5));
+    // Dec 8 (Pat): the blue strip's light spills past the pod, breathing with the strip
+    sprGlow(k + '_halo', e.x, e.y, 1, 0, 0.75 + 0.25 * Math.sin(e.t * 5));
   });
   // a pod with a core in it glints gold through its light strip now and then, for those who look
   if (e.core && (e.t % 2.2) < 0.18) { const gx = e.x + 6, gy = e.y - 0.5; ctx.fillStyle = '#fffbd8'; ctx.fillRect(gx - 0.5, gy - 2, 1, 4); ctx.fillRect(gx - 2, gy - 0.5, 4, 1); }
@@ -59,6 +61,7 @@ function drawVault(e) {
     if (!artOk(k)) return;
     spr(k, e.x, e.y, 1);
     sprGlow(k + '_glow', e.x, e.y, 1, 0, e.hp < e.maxhp ? 0.8 + 0.2 * Math.sin(e.t * 9) : 0.5 + 0.3 * Math.sin(e.t * 3));
+    sprGlow(k + '_halo', e.x, e.y, 1, 0, e.hp < e.maxhp ? 0.85 + 0.15 * Math.sin(e.t * 9) : 0.75 + 0.25 * Math.sin(e.t * 3));
   });
 }
 // ---------- the graft core ----------
