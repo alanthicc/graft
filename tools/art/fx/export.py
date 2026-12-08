@@ -193,7 +193,9 @@ try:
     # v42: the Halberd Fleet trio (three infection stages) and the bomber Dreadnought, drawn at 1 texel = 1 unit
     # Dec 2 (Pat): the hull is now Pat's Gemini repaint (gemini_halberd.py); each ship's graft still goes on by code
     import gemini_halberd as GHB
-    EXTRA += [(f'st_hf_{v}', (lambda v=v: FL.fleet_ship(v, z=0.62, base=GHB.hull())), BOSS, {}) for v in range(3)]
+    # Dec 7 (Halberd scene, Pat 8:13 PM "Start the halberd scene"): 1.5x the old size, sampled afresh from the picture
+    HF_Z = 0.93
+    EXTRA += [(f'st_hf_{v}', (lambda v=v: FL.fleet_ship(v, z=HF_Z, base=GHB.hull(HF_Z))), BOSS, {}) for v in range(3)]
     # Dec 1 (Pat): the Dreadnought now comes from Pat's Gemini images (phase 2 plated with phase 1 panels, "gore in
     # thoughtful places"); tools/art/fx/gemini_dn.py. dread.py's own drawing stays for reference.
     import gemini_dn as GD

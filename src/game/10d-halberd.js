@@ -9,6 +9,9 @@
 // runs out, the controller dies on that ship's spot, so the staged death plays on the ship you shot down.
 const HB_K = ENEMY_S * BOSS_S;
 const HF_HP = 110, HF_N = 3;
+// Dec 7 (Halberd scene): the ships are 1.5x the old size (tools/art/fx/halberd_scene.py) and turn through 32 turn
+// frames (hf_turns.py); HF_G scales every offset that was measured on the old ship
+const HF_G = 1.5;
 // a flak shell (kept for the escort that comes before the fleet): brakes to a stop, then bursts into a ring of
 // diamonds with one gap facing you
 function hbFlak(x, y, a, n, spd) {
@@ -27,7 +30,7 @@ function startMidboss() {
 }
 function hfAlive(h) { return enemies.filter(o => o.parent === h && o.fleet && !o.dead); }
 // where ship i sits on the figure eight at weave phase u
-function hfSpot(i, u) { const a = u + i * TAU / HF_N; return [180 + Math.sin(a) * 108, 150 + Math.sin(2 * a) * 46]; }
+function hfSpot(i, u) { const a = u + i * TAU / HF_N; return [180 + Math.sin(a) * 108, 204 + Math.sin(2 * a) * 62]; }   // Dec 7: lower and taller for the bigger ships, so hulls clear the boss bar and seldom overlap
 function startHalberd() {
   const h = spawn({ type: 'halberd', name: 'HALBERD FLEET', x: 180, y: 150, hp: 0, maxhp: 0, invuln: true, armor: true, boss: true, big: true, noTouch: true, score: 9000,
     phase: 'enter', stage: 1, stages: HF_N, life: 0, childMax: HF_N * HF_HP, weave: 0, boxes: [], enterT: 0,
@@ -69,7 +72,7 @@ function startHalberd() {
     const [x0] = hfSpot(i, 0);
     spawn({ type: 'hb_ship', fleet: true, part: true, bigPart: true, parent: h, v: i, x: x0, y: -80 - i * 40, hp: HF_HP, score: 4000,
       rot: 0, spin: 0, spinT: 3.2 + i * 1.6, fireT: 1.6 + i * 0.5, kick: 0, sprayK: 0,
-      boxes: [[0, -6 / HB_K, 25 / HB_K]],
+      boxes: [[0, -6 * HF_G / HB_K, 25 * HF_G / HB_K]],
       update: hfShip, onZero: hfLast, onDeath: hfDown, draw: drawHfShip });
   }
   bossRef = h;
@@ -104,7 +107,7 @@ function hfShip(s, dt) {
   if (s.spin > 0) return;
   s.fireT -= dt;
   if (s.fireT > 0) return;
-  const nx = s.x + Math.cos(s.rot + Math.PI / 2) * 30, ny = s.y + Math.sin(s.rot + Math.PI / 2) * 30, a = aim(nx, ny);
+  const nx = s.x + Math.cos(s.rot + Math.PI / 2) * 30 * HF_G, ny = s.y + Math.sin(s.rot + Math.PI / 2) * 30 * HF_G, a = aim(nx, ny);
   s.kick = 1;
   if (s.v === 0) {
     // the clean ship: a fan of rice rods, five wide when it is alone
@@ -127,7 +130,7 @@ function hfShip(s, dt) {
 function hfCurtain(s, dt) {
   s.cAge += dt;
   const side = s.role, drift = (1 - Math.cos(s.cAge * 0.95)) * 22;
-  const tx = side ? 180 + side * (110 - drift) : 180, ty = side ? 92 : 112;
+  const tx = side ? 180 + side * (110 - drift) : 180, ty = side ? 152 : 232;   // Dec 7: lower for the bigger ships; the middle one drops below the side ones
   s.x += (tx - s.x) * Math.min(1, dt * 4); s.y += (ty - s.y) * Math.min(1, dt * 4);
   const sweep = Math.PI / 2 + Math.sin(s.cAge * 1.3) * 0.62;
   s.rot = lerpAng(s.rot, side ? 0 : sweep - Math.PI / 2, Math.min(1, dt * 6));
@@ -135,8 +138,8 @@ function hfCurtain(s, dt) {
   s.cFire -= dt;
   if (s.cFire > 0) return;
   s.kick = 0.6;
-  if (side) { s.cFire += 0.2; for (const d of [-24, 0, 24]) eshot(s.x + d, s.y + 16, Math.PI / 2, 150, true); }
-  else { s.cFire += 0.42; for (let j = -2; j <= 2; j++) eshotX(s.x, s.y + 18, sweep + j * 0.13, 128, { look: 1 }); }
+  if (side) { s.cFire += 0.2; for (const d of [-24, 0, 24]) eshot(s.x + d, s.y + 16 * HF_G, Math.PI / 2, 150, true); }
+  else { s.cFire += 0.42; for (let j = -2; j <= 2; j++) eshotX(s.x, s.y + 18 * HF_G, sweep + j * 0.13, 128, { look: 1 }); }
 }
 // the last ship's health ran out: the fleet dies on its spot, and the ship is drawn there while it comes apart
 function hfLast(s) {
@@ -150,7 +153,7 @@ function hfLast(s) {
 // 65% damage with two left and 45% with one, flare red as they harden, and the fleet calls its curtain soon after,
 // so the patterns get shown before the fight ends
 function hfDown(s) {
-  partBlast(s.x, s.y, 18, 5);   // v52: no white, the bullets stay
+  partBlast(s.x, s.y, 18 * HF_G, 5);   // v52: no white, the bullets stay
   const c = s.parent, live = hfAlive(c).filter(o => o !== s), left = live.length;
   showToast(left === 2 ? 'ONE GUNSHIP DOWN' : 'ONE LEFT', '#ffd79a');
   for (const o of live) {
@@ -166,17 +169,20 @@ function hfDraw(v, x, y, rot, glow, kick) {
   // engine flames flicker behind the pods
   const c = Math.cos(rot), sn = Math.sin(rot);
   for (const sx of [-1, 1]) {
-    const fx = sx * 22, fy = -40 - kick * 2;
-    glowDot(x + fx * c - fy * sn, y + fx * sn + fy * c, 7 + Math.sin(t * 24 + sx + v) * 1.5, 'rgba(110,170,255,0.55)');
+    const fx = sx * 22 * HF_G, fy = (-40 - kick * 2) * HF_G;
+    glowDot(x + fx * c - fy * sn, y + fx * sn + fy * c, (7 + Math.sin(t * 24 + sx + v) * 1.5) * HF_G, 'rgba(110,170,255,0.55)');
   }
-  if (!artOk(k)) { ctx.fillStyle = '#7d8ba8'; ctx.beginPath(); ctx.arc(x, y, 26, 0, TAU); ctx.fill(); return; }
-  scaledAt(x, y, HB_K, () => { spr(k, x, y, 1, rot + 0.0001); sprGlow(k + '_glow', x, y, 1, rot + 0.0001, glow); });
+  if (!artOk(k)) { ctx.fillStyle = '#7d8ba8'; ctx.beginPath(); ctx.arc(x, y, 26 * HF_G, 0, TAU); ctx.fill(); return; }
+  // Dec 7 (art rule 1): the nearest of 32 turn frames, drawn upright, never rotated on the canvas
+  const f = ((Math.round(rot / (TAU / 32)) % 32) + 32) % 32, kf = k + '_r' + f;
+  if (artOk(kf)) scaledAt(x, y, HB_K, () => { spr(kf, x, y, 1, 0); sprGlow(kf + '_glow', x, y, 1, 0, glow); });
+  else scaledAt(x, y, HB_K, () => { spr(k, x, y, 1, rot + 0.0001); sprGlow(k + '_glow', x, y, 1, rot + 0.0001, glow); });
 }
 function drawHfShip(s) {
   if (s.dmgK) {
     // hardened: a red heat behind the hull, flaring as it hardens
     const k = (s.dmgK < 0.5 ? 0.38 : 0.24) + Math.max(0, s.hardT || 0) * 0.7 + Math.sin(t * 6 + s.v) * 0.05;
-    glowDot(s.x, s.y, 44 + Math.max(0, s.hardT || 0) * 30, 'rgba(255,90,60,' + k.toFixed(3) + ')');
+    glowDot(s.x, s.y, (44 + Math.max(0, s.hardT || 0) * 30) * HF_G, 'rgba(255,90,60,' + k.toFixed(3) + ')');
   }
   hfDraw(s.v, s.x, s.y, s.rot, 0.45 + 0.3 * Math.sin(t * 4 + s.v) + s.kick * 0.4, s.kick);
   return true;
