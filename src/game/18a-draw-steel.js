@@ -18,9 +18,15 @@ function steelDrone(e) {
   // Dec 7 (one enemy look per stage): Stage 2 is the Matriarch's nest, so its drones are her hatchlings. Their eyes
   // glow red on their own, without the pink heart dot, so they never read as the pink enemy orbs
   const s2 = stageN === 2 && artOk('st_drone_s2'), k = s2 ? 'st_drone_s2' : 'st_drone';
+  // Dec 7 (Pat: "Add flames"): the redrawn drone's twin engines burn the Halberd fleet's blue, flickering behind the nozzles
+  if (!s2) {
+    const fl = 'st_drone_fl' + (Math.floor(t * 20 + ph * 3) & 1);
+    if (artOk(fl)) spr(fl, e.x, e.y + by - 37.5 / ENEMY_S, 1, 0);
+    for (const sx of [-1, 1]) glowDot(e.x + sx * 3.5, e.y + by - 30, 4.5 + Math.sin(t * 24 + sx + ph), 'rgba(110,170,255,0.45)');
+  }
   spr(k, e.x, e.y + by, 1, 0);
   sprGlow(k + '_glow', e.x, e.y + by, 1, 0, (s2 ? 0.25 : 0.5) + (s2 ? 0.2 : 0.4) * Math.sin(e.t * 7 + ph));
-  if (!s2) heartGlow(e.x, e.y, 6, 0.35 + 0.25 * Math.sin(e.t * 7 + ph));
+  if (!s2) heartGlow(e.x, e.y, 7.5, 0.35 + 0.25 * Math.sin(e.t * 7 + ph));
   return true;
 }
 function steelSower(e) {

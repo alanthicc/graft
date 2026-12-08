@@ -15,6 +15,7 @@ import sentry_ideas as SI
 import stage2_ideas as S2
 import import_gen as IG
 import gemini_bloom2 as GB2
+import gemini_drone2 as GD2
 import gemini_hatch as GH
 import gemini_brood as GB
 import gemini_moth as GMO
@@ -89,7 +90,10 @@ def jobs():
     # ---- Stage 1 regulars ----
     # Dec 1 (Pat): the drone redrawn in Gemini from Pat's brief, brought onto the texel grid; drawn smaller so it
     # keeps the old drone's size on screen (its canvas is 78 texels tall against the old 66)
-    yield 'st_drone', lambda: IG.from_native(os.path.join(ROOT, 'art', 'gen', 'drone_gemini_v1.png'))[0], E * 78 / 66, {}
+    # Dec 7 9:01 PM (Stage 1 regulars ~1.25x): Pat's redesigned Gemini drone, an illustration sampled on the grid at
+    # 1.25x the old on-screen size (tools/art/fx/gemini_drone2.py; drone_scene.py rewrites just this)
+    yield 'st_drone', lambda: GD2.cut(), E, {'glowfn': GD2.glow}
+    for f in (0, 1): yield f'st_drone_fl{f}', (lambda f=f: GD2.flames(f)), E, {'glow': False}
     # Dec 7 (one enemy look per stage): in Stage 2, the Matriarch's nest, the drone comes in as her hatchling (Pat's
     # Gemini picture, tools/art/fx/gemini_hatch.py); same art pixel size as st_drone
     yield 'st_drone_s2', lambda: GH.cut('drone'), E * 78 / 66, {'glowfn': GH.glow}

@@ -1,17 +1,17 @@
 // ---------- enemies ----------
 function drone(x0, o) {
   o = o || {};
-  return spawn({ type: 'drone', x: x0, y: -20, x0, hp: 3, score: 100, vx: o.vx || 0, vy: o.vy || 120, amp: o.amp ?? 0, freq: o.freq ?? 2, shotT: 0.55 + (x0 / W) * 0.8, shots: o.shots ?? 1, boxes: [[0, 0, 13]],
+  return spawn({ type: 'drone', x: x0, y: -20, x0, hp: 3, score: 100, vx: o.vx || 0, vy: o.vy || 120, amp: o.amp ?? 0, freq: o.freq ?? 2, shotT: 0.55 + (x0 / W) * 0.8, shots: o.shots ?? 1, boxes: [[0, 0, 16]],   // Dec 7: 1.25x drone (was 13)
     update(e, dt) {
       e.t += dt; e.y += e.vy * dt; e.x = e.x0 + e.vx * e.t + Math.sin(e.t * e.freq) * e.amp;
       e.shotT -= dt;
-      if (e.shots > 0 && e.shotT <= 0 && e.y > 30 && e.y < 380) { e.shots--; e.shotT = 0.9; rod(e.x, e.y + 6, aim(e.x, e.y), 2, 105, 135); }
+      if (e.shots > 0 && e.shotT <= 0 && e.y > 30 && e.y < 380) { e.shots--; e.shotT = 0.9; rod(e.x, e.y + 8, aim(e.x, e.y), 2, 105, 135); }
       if (e.y > H + 30 || e.x < -40 || e.x > W + 40) e.gone = true;
     }, draw: drawDrone });
 }
 function droneWave(side, n) {
   n = (n || 6) + heatExtra(n || 6);
-  for (let i = 0; i < n; i++) later(i * 0.17, () => {
+  for (let i = 0; i < n; i++) later(i * 0.21, () => {   // Dec 7: 0.17 -> 0.21 so the 1.25x drones keep their gaps
     if (side === 'left') drone(50, { vx: 70, vy: 135 });
     else if (side === 'right') drone(310, { vx: -70, vy: 135 });
     else drone(180, { amp: 95, freq: 2.1, vy: 118 });
