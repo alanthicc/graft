@@ -26,7 +26,7 @@ function startBoss() {
   holdTimeline = true;
   showBanner('WARNING', 'SOMETHING HUGE IS COMING UP BEHIND YOU', '#ff6b7e', 3); sfx.alarm();
   const sy0 = H + 60;
-  const e = spawn({ type: 'warship', name: 'HOLLOW DREADNOUGHT', x: 180, y: sy0 + DNC_EYE[1], hp: 0, maxhp: 0, boss: true, big: true, invuln: true, noTouch: true, noSteal: true, score: 30000, deathTilt: -1,   // no harpoon claw yet: its anchor is off screen most of the fight
+  const e = spawn({ type: 'warship', name: 'HOLLOW DREADNOUGHT', x: 180, y: sy0 + DNC_EYE[1], hp: 0, maxhp: 0, boss: true, big: true, invuln: true, noTouch: true, noSteal: true, score: 30000, deathTilt: -1,   // no harpoon claw while the hull scrolls past: it comes with the eye (dncEyeOpen)
    
     phase: 'enter', sub: 'shadow', et: 0, sy: sy0, act: 0, stage: 0, stages: 3, childMax: 0, scorch: [], smokeT: 0, gunT: 2, crT: 2, mvT: 9, mv: 0, boxes: [],
     update: dncUpdate, rageFire: dncCrown, rageFirst: 0.4,
@@ -137,7 +137,8 @@ function dncPartUpdate(o, dt) {
 const DNC_PLUME = 70;
 function dncPlume(o) {
   const ph = (o.plT + (o.ax < DNC_W / 2 ? 0 : 1.6) + (o.w > 83 ? 0.8 : 0)) % 3.2;
-  return { on: ph < 1.3, warn: ph > 2.75, u: ph / 1.3 };
+  const u = ph / 1.3, sw = u < 0.15 ? u / 0.15 : u > 0.85 ? (1 - u) / 0.15 : 1;
+  return { on: ph < 1.3, warn: ph > 2.75, u, len: Math.round(DNC_PLUME * (0.6 + 0.4 * sw)) };   // len: drawn and hurts the same
 }
 function dncPlumeHit(e) {
   if (!e.holding) return;
@@ -145,7 +146,7 @@ function dncPlumeHit(e) {
     if (o.parent !== e || o.dead || o.kind !== 'nacelle') continue;
     const p = dncPlume(o); if (!p.on) continue;
     const y0 = o.y + o.h / 2 - 4, hw = o.w * 0.2;
-    if (Math.abs(player.x - o.x) < hw && player.y > y0 && player.y < y0 + DNC_PLUME) playerHit();
+    if (Math.abs(player.x - o.x) < hw && player.y > y0 && player.y < y0 + p.len) playerHit();
   }
 }
 function dncPartGone(o) {
@@ -172,6 +173,7 @@ function dncPartGone(o) {
 function dncEyeOpen(e) {
   e.act = 4; e.stage = 3; e.done = 3; e.invuln = false; e.childMax = 0; e.hp = e.maxhp = 800;
   e.boxes = [[0, 0, 30]];
+  e.noSteal = false; stealT = 4;   // Dec 8 (Pat said yes to my list): now the eye holds still, it fires its harpoon claw at your plates
   cancelBullets(); shake = Math.max(shake, 0.5); sfx.boom(true, e.x);
   for (let i = 0; i < 14; i++) { const a = rand(0, TAU), v = rand(60, 170); parts.push({ x: e.x, y: e.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 0.6, max: 0.6, size: 2, kind: 'spark', color: i % 2 ? '#a8e4ff' : '#ffffff' }); }
   explode(e.x, e.y, 1.8); wreckFall(e.x, e.y, 1.4);
@@ -318,20 +320,30 @@ function dncHeadDraw(o) {
   const [hx, hy] = dncHeadAt(o), a = dncHeadRest(o) + (lo + i * DNC_TURN.step) * Math.PI / 180, kb = 3 * o.kick * o.kick;
   spr(k, Math.round(hx - Math.cos(a) * kb), Math.round(hy - Math.sin(a) * kb), 1);
 }
-// a short pulsing plume under a live nacelle: a flicker of warning, then it burns
+// a short pulsing plume under a live nacelle: a flicker of warning, then it burns. Dec 8 (Pat's next-round list): drawn
+// in stepped pixels on the shared fire ramp (art rule 1 and 7), 1 game unit = 1 art px, no gradients: a white-hot core,
+// yellow and orange bands, a dithered red tail; the rows shiver at 15 frames a second like the rest of the pixel art.
+const DNC_FIRE = ['#2c0f12', '#4e1514', '#7a1e18', '#a8291a', '#e04a16', '#fa6a1e', '#ff8c26', '#ffaa38', '#ffcc6e', '#ffe2a8', '#fff6dc', '#fffef8'];
 function dncPlumeDraw(o) {
   if (!o.parent.holding) return;
-  const p = dncPlume(o), x = o.x, y = o.y + o.h / 2 - 4, hw = o.w * 0.2;
-  ctx.save(); ctx.globalCompositeOperation = 'lighter';
-  if (p.warn) { ctx.globalAlpha = 0.35 + 0.35 * (Math.floor(t * 30) % 2); glowDot(x, y + 4, hw, 'rgba(120,170,255,0.8)'); }
-  else if (p.on) {
-    const sw = p.u < 0.15 ? p.u / 0.15 : p.u > 0.85 ? (1 - p.u) / 0.15 : 1, len = DNC_PLUME * (0.6 + 0.4 * sw) * (1 + 0.08 * Math.sin(t * 37 + x));
-    const g = ctx.createLinearGradient(0, y, 0, y + len);
-    g.addColorStop(0, 'rgba(235,245,255,0.95)'); g.addColorStop(0.35, 'rgba(110,165,255,0.8)'); g.addColorStop(1, 'rgba(60,90,255,0)');
-    ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(x - hw, y); ctx.lineTo(x + hw, y); ctx.lineTo(x + hw * 0.35, y + len); ctx.lineTo(x - hw * 0.35, y + len); ctx.closePath(); ctx.fill();
-    glowDot(x, y + 6, hw * 1.3, 'rgba(160,200,255,0.6)');
-  } else glowDot(x, y + 3, hw * 0.6, 'rgba(90,130,255,0.35)');
-  ctx.restore();
+  const p = dncPlume(o), x = Math.round(o.x), y = Math.round(o.y + o.h / 2 - 4), hw = Math.round(o.w * 0.2), f = Math.floor(t * 15);
+  const hash = (i) => ((i * 73856093) ^ (f * 19349663) ^ (x * 83492791)) >>> 0;
+  if (p.warn) {   // the nozzle blinks red-hot before it lights
+    const on = f % 2, w = hw - 2;
+    ctx.fillStyle = DNC_FIRE[on ? 5 : 3]; ctx.fillRect(x - w, y, w * 2, 2);
+    ctx.fillStyle = DNC_FIRE[on ? 7 : 4]; ctx.fillRect(x - (w >> 1), y, w, 1);
+    return;
+  }
+  if (!p.on) { ctx.fillStyle = DNC_FIRE[3 + (f % 3 === 0)]; ctx.fillRect(x - 2, y, 4, 1); return; }
+  const len = p.len;
+  for (let r = 0; r < len; r++) {
+    const k = r / len, j = hash(r) % 3 === 0 ? 1 : 0;   // near full width all the way: the burn hurts its whole length (dncPlumeHit)
+    const wO = Math.max(1, Math.round(hw * (1 - 0.25 * k)) - j), wI = Math.round(wO * (0.62 - 0.4 * k)), wC = Math.round(wO * (0.3 - 0.3 * k));
+    if (k > 0.86 && (r + (hash(r) & 1)) % 2) continue;                       // the tail breaks up into a dither
+    ctx.fillStyle = DNC_FIRE[k < 0.35 ? 6 : k < 0.6 ? 5 : k < 0.8 ? 4 : 3]; ctx.fillRect(x - wO, y + r, wO * 2, 1);
+    if (wI > 0) { ctx.fillStyle = DNC_FIRE[k < 0.3 ? 9 : k < 0.55 ? 8 : 7]; ctx.fillRect(x - wI, y + r, wI * 2, 1); }
+    if (wC > 0) { ctx.fillStyle = DNC_FIRE[k < 0.15 ? 11 : 10]; ctx.fillRect(x - wC, y + r, wC * 2, 1); }
+  }
 }
 // ---------- the break-up: the hull splits into bow, middle and tail, nose first, and they sink away burning ----------
 let dncFall = [];
