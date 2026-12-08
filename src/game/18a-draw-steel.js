@@ -52,18 +52,23 @@ function sowerPulse(e) {
   const per = e.mode === 'rose' ? 1.5 : 1.15, since = per - e.shotT;
   return e.t > 0.8 && e.t < 8.2 ? Math.max(0, 1 - since / 0.35) : 0;
 }
+// Dec 7: the needler redrawn at 1.25x (gemini_needler3.py); its wings are drawn fold frames turned about each hinge
+// at art size (art rule 1), so the game picks the nearest frame instead of turning the sprite
+const NEEDLER_FOLD = [-0.4, -0.3, -0.2, -0.1, -0.04, 0, 0.04, 0.08, 0.14, 0.2];
 function steelNeedler(e) {
-  if (!artOk('st_needler') || !artOk('st_needler_wL')) return false;
+  if (!artOk('st_needler') || !artOk('st_needler_wL_f0')) return false;
   const warn = e.phase === 1 && e.t < 0.35, by = e.y + Math.sin(e.t * 4) * 0.4;
-  // blades fold back as it dives, spread while it hovers
-  const fold = e.phase === 1 ? 0.35 : 0.08 * Math.sin(e.t * 5);
-  // each wing turns about its hinge, which the art pipeline stores as the sprite's px/py
-  const hL = ART_DIM.st_needler_wL, hR = ART_DIM.st_needler_wR;
-  spr('st_needler_wL', e.x + hL.px, by + hL.py, 1, fold + 0.0001); spr('st_needler_wR', e.x + hR.px, by + hR.py, 1, -fold - 0.0001);
-  sprGlow('st_needler_wL_glow', e.x + hL.px, by + hL.py, 1, fold + 0.0001, 0.6); sprGlow('st_needler_wR_glow', e.x + hR.px, by + hR.py, 1, -fold - 0.0001, 0.6);
+  // blades breathe while it hovers in, spread level to brace as it locks on, and tuck in along the gun for the dive
+  const fold = e.phase === 0 ? 0.06 * Math.sin(e.t * 5) : e.phase === 1 ? 0.2 * Math.min(1, e.t * 6) : 0.2 - 0.6 * Math.min(1, (e.t - 0.7) * 7);
+  let fi = 0;
+  for (let i = 1; i < NEEDLER_FOLD.length; i++) if (Math.abs(NEEDLER_FOLD[i] - fold) < Math.abs(NEEDLER_FOLD[fi] - fold)) fi = i;
+  const fl = 'st_needler_fl' + (Math.floor(t * 20 + e.x * 0.1) & 1);     // engine flames, as the drone's
+  if (artOk(fl)) spr(fl, e.x, by, 1, 0);
+  for (const sx of [-1, 1]) glowDot(e.x + sx * 4.4, by - 32, 4.5 + Math.sin(t * 24 + sx + e.x), 'rgba(110,170,255,0.45)');
+  for (const s of ['L', 'R']) { spr('st_needler_w' + s + '_f' + fi, e.x, by, 1); sprGlow('st_needler_w' + s + '_f' + fi + '_glow', e.x, by, 1, 0, 0.6); }
   spr('st_needler', e.x, by, 1);
   sprGlow('st_needler_glow', e.x, by, 1, 0, 0.55 + 0.35 * Math.sin(e.t * 6) + (warn ? 0.8 : 0));
-  if (warn && Math.floor(t * 20) % 2) glowDot(e.x, by + 25, 9, 'rgba(255,80,90,0.9)');
+  if (warn && Math.floor(t * 20) % 2) glowDot(e.x, by + 30, 9, 'rgba(255,80,90,0.9)');   // at the muzzle
   return true;
 }
 function steelBloom(e) {

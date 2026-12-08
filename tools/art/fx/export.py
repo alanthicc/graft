@@ -16,6 +16,7 @@ import stage2_ideas as S2
 import import_gen as IG
 import gemini_bloom2 as GB2
 import gemini_drone2 as GD2
+import gemini_needler3 as GN3
 import gemini_hatch as GH
 import gemini_brood as GB
 import gemini_moth as GMO
@@ -101,13 +102,17 @@ def jobs():
     # gemini_moth.py if he wants it back
     # Dec 6 (art step 4): st_moth, its wing frames st_moth_f0-2 and its glow now come from tools/art/fx/gemini_moth3.py
     # (Pat's second Gemini Moth on the art rules); not written here, so a full export can't put the old one back
-    # Dec 1 (Pat): the needler and bloom redrawn in Gemini. The needler is cut at its wing hinges so the game can
-    # still fold the wings (each wing's px/py is its hinge, in game units); drawn at about the old size on screen
-    _np = os.path.join(ROOT, 'art', 'gen', 'needler_gemini_v1.png'); NS = E * 69 / 68
-    yield 'st_needler', lambda: IG.needler_parts(_np)[0]['body'], NS, {}
+    # Dec 7 (Pat, 9:30 PM): the needler redrawn from Pat's bolder Gemini picture at 1.25x on the grid
+    # (tools/art/fx/gemini_needler3.py): the body, and each wing as fold frames turned about its hinge at art size
+    # (st_needler_wL_f0..7; px/py puts each frame's centre on its hinge); st_needler_wL/wR are the unfolded frames.
+    # The Dec 1 Gemini needler (needler_gemini_v1.png, IG.needler_parts) stays in the repo.
+    yield 'st_needler', lambda: GN3.parts()[0], E, {'glowfn': GN3.glow}
     for _w in ('wL', 'wR'):
-        _h = IG.needler_parts(_np)[1][_w]
-        yield f'st_needler_{_w}', (lambda w=_w: IG.needler_parts(_np)[0][w]), NS, {'px': _h[0] * 2 / NS, 'py': _h[1] * 2 / NS}
+        _h = GN3.parts()[2][_w]; _o = {'glowfn': GN3.glow, 'px': -_h[0] * 2 / E, 'py': -_h[1] * 2 / E}
+        yield f'st_needler_{_w}', (lambda w=_w: GN3.parts()[1][w][GN3.FOLD.index(0.0)]), E, _o
+        for _f in range(len(GN3.FOLD)):
+            yield f'st_needler_{_w}_f{_f}', (lambda w=_w, f=_f: GN3.parts()[1][w][f]), E, _o
+    for f in (0, 1): yield f'st_needler_fl{f}', (lambda f=f: GN3.flames(f)), E, {'glow': False, 'py': GN3.FL_TOP / 2 * 2 / E}
     # Dec 7 (Pat, one enemy look per stage): the bloom redrawn in Gemini as a hive bloom bursting out of a jet engine
     # ring, cut on the art rules by gemini_bloom2.py (shared families, ink outline, 32 colours). It isn't five-way
     # symmetric, so its spin frames cover the whole turn. The first Gemini bloom (bloom_gemini_v1.png, IG.bloom_frame)
