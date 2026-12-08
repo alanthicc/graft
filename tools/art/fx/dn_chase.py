@@ -25,10 +25,11 @@ CAP, STEPS = 64, 44
 HULL = (175, 689)   # the hull's columns in every section picture
 K = 166             # joint overlap rows
 
-def stacked():
-    p = os.path.join(GEN, 'dreadnought_gemini_stacked_v1.png')
+def stacked(v=''):
+    # v='' the clean hull, v='_dmg' the damaged one (Pat's prompts 5-7, drawn pixel for pixel over the clean sections)
+    p = os.path.join(GEN, f'dreadnought_gemini_stacked{v}_v1.png')
     if not os.path.exists(p):
-        L = lambda n: Image.open(os.path.join(GEN, f'dreadnought_gemini_{n}_v1.png')).convert('RGB')
+        L = lambda n: Image.open(os.path.join(GEN, f'dreadnought_gemini_{n}{v}_v1.png')).convert('RGB')
         bow, mid, tail = L('bow'), L('mid'), L('tail')
         parts = [bow.crop((0, 0, 864, 1083 - K)), mid.crop((0, 69, 864, 1083 - K)), tail.crop((0, 69, 864, 1152))]
         s = Image.new('RGB', (864, sum(q.height for q in parts))); y = 0
@@ -42,7 +43,9 @@ def _body(a):
     hue = np.degrees(np.arctan2(lab[..., 2], lab[..., 1])) % 360
     dark = a.max(2) <= 34
     lb, n = ndimage.label(dark); sz = ndimage.sum(dark, lb, range(1, n + 1))
-    bg = np.isin(lb, 1 + np.where(sz > 2000)[0])
+    # space is the dark that reaches the picture's edge; dark holes torn into the hull (the damaged sections) stay hull
+    edge = np.unique(np.concatenate([lb[0], lb[-1], lb[:, 0], lb[:, -1]])); edge = edge[edge > 0]
+    bg = np.isin(lb, edge[sz[edge - 1] > 2000])
     # the exhaust plumes hang below the nozzles: in every column, everything more than a few rows below the last steel
     # pixel is background (the nozzle mouths' glow sits just inside that margin)
     blue = (lab[..., 2] < -0.006) & (C < 0.08) & (a.max(2) > 45)      # the hull steel is blue-grey; no plume pixel is
@@ -61,10 +64,13 @@ def _body(a):
     body = ~bg
     lb3, n3 = ndimage.label(body); sz3 = ndimage.sum(body, lb3, range(1, n3 + 1))
     body = np.isin(lb3, 1 + np.where(sz3 > 400)[0])
+    # thin slits of space between the hull's columns (the damaged sections open some up) close across, above the engines
+    rows = np.arange(a.shape[0])[:, None]
+    body |= ndimage.binary_closing(body, np.ones((1, 13), bool)) & (rows < 2600)
     return body
 
-def sample(hull_px):
-    src = stacked(); body = _body(src)
+def sample(hull_px, v=''):
+    src = stacked(v); body = _body(src)
     P = 40; src = np.pad(src, ((P, P), (P, P), (0, 0))); body = np.pad(body, P)
     k = (HULL[1] - HULL[0]) / hull_px
     ys, xs = np.where(body)
@@ -79,8 +85,8 @@ def sample(hull_px):
     col = np.asarray(Image.fromarray(col).filter(ImageFilter.UnsharpMask(1, 60, 1)))
     return col, cov > 0.5
 
-def cut(hull_px=320):
-    col, op = sample(hull_px)
+def cut(hull_px=320, v=''):
+    col, op = sample(hull_px, v)
     h, w = op.shape
     lab = GD2._lab(col.reshape(-1, 3)).reshape(h, w, 3)
     L, A, B = lab[..., 0], lab[..., 1], lab[..., 2]
@@ -115,7 +121,7 @@ def cut(hull_px=320):
 
 if __name__ == '__main__':
     hp = int(sys.argv[1]) if len(sys.argv) > 1 else 320
-    px = cut(hp)
+    px = cut(hp, sys.argv[3] if len(sys.argv) > 3 else '')
     a = px[..., 3] > 0
     print('hull', hp, 'sprite', px.shape[1], 'x', px.shape[0], 'colours', len(np.unique(px[a][:, :3], axis=0)))
     Image.fromarray(px, 'RGBA').save(sys.argv[2] if len(sys.argv) > 2 else '/tmp/dn_chase.png')
