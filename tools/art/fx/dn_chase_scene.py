@@ -8,7 +8,7 @@
 import os, sys, json
 import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE); sys.path.insert(0, os.path.dirname(HERE))
-import export as EX, dn_parts as DP, import_gen as IG, dn_interior as DI
+import export as EX, dn_parts as DP, import_gen as IG, dn_interior as DI, dn_turrets as DT
 from scipy import ndimage
 
 c, d = DP.load()
@@ -22,18 +22,25 @@ mp = os.path.join(EX.OUT, 'manifest.json'); man = json.load(open(mp))
 EX.write('st_dnc_base', base, 2.0, man=man, glow=False)
 EX.write('st_dnc_dmg', dmg, 2.0, man=man, glow=False)
 EX.write('st_dnc_clean', c, 2.0, man=man, glow=False)   # the whole ship unbroken: the flyover and acts not reached yet
-rows = []
+rows = []; piv = []
 for k, (kind, (x0, y0, x1, y1)) in DP.PARTS.items():
     # Dec 8 Pat ("precision cut around the destructable elements"): a part is only its own shape (dn_parts.mask),
     # so a hit lift or shake moves the gun and not a box of hull plate
     cp = c[y0:y1, x0:x1].copy()
     keep = DP.mask(k) & (cp[..., 3] > 0)
+    if kind == 'turret':
+        # Dec 8 Pat: the big turrets swing toward you: the crop is the seat, the head turns on top (dn_turrets.py)
+        cp = DT.seat(c, k); keep = DP.mask(k) & (cp[..., 3] > 0) | (DP.mask(k) & (c[y0:y1, x0:x1][..., 3] > 0))
+        for i, (deg, fr) in enumerate(DT.frames(c, k).items()): EX.write(f'st_dnc_h_{k}_{i}', fr, 2.0, man=man, glow=False)
+        px, py = DT.pivot(k); piv.append(f"  {k}: [{px + 0.5 - (x0 + x1) / 2}, {py + 0.5 - (y0 + y1) / 2}],")
     cp[~keep] = 0
     EX.write('st_dnc_p_' + k, cp, 2.0, man=man, glow=False)
     rows.append(f"  {k}: ['{kind}', {DP.ACT(k)}, {x0}, {y0}, {x1}, {y1}],")
 json.dump(man, open(mp, 'w'), indent=1, sort_keys=True)
 H, W = c.shape[:2]
 js = ['// written by tools/art/fx/dn_chase_scene.py: each part\'s kind, act and box in hull art px (hull ' + f'{W} x {H})',
-      f'const DNC_W = {W}, DNC_H = {H};', 'const DNC_PARTS = {'] + rows + ['};', '']
+      f'const DNC_W = {W}, DNC_H = {H};', 'const DNC_PARTS = {'] + rows + ['};',
+      f'// big turret heads: {len(DT.FRAMES)} turn frames st_dnc_h_<k>_<i>, {DT.STEP} degrees apart from -{DT.SWING}, centred on the dome; its offset from the box centre',
+      f'const DNC_TURN = {{ step: {DT.STEP}, swing: {DT.SWING}, n: {len(DT.FRAMES)} }};', 'const DNC_PIVOT = {'] + piv + ['};', '']
 open(os.path.join(EX.ROOT, 'src', 'game', '10b1-chase-parts.js'), 'w').write('\n'.join(js))
 print('ok', W, H, len(rows))

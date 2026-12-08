@@ -113,6 +113,7 @@ function dncPartUpdate(o, dt) {
   const live = e.holding && o.y > 70 && o.y < H - 40;
   o.invuln = !live || !!e.dying; o.boxes = live ? o.box0 : [];   // out of play it takes no shots and stops none
   if (o.kind === 'nacelle') o.plT += dt;
+  if (o.kind === 'turret') dncHeadAim(o, dt);
   if (!live || e.dying || cine) return;
   o.fireT -= dt;
   if (o.fireT > 0) return;
@@ -121,8 +122,9 @@ function dncPartUpdate(o, dt) {
   switch (o.kind) {
     // Dec 8 Pat: no bullet spray from the engines; the plumes are their challenge
     case 'turret': {    // flak: a short fan of shells at you
-      o.fireT = A === 3 ? 1.7 : 2.3; const g = aim(x, y);
-      for (const k of [-1, 0, 1]) wsShell(x + Math.cos(g) * 12, y + Math.sin(g) * 12, g + k * 0.14, 190 - Math.abs(k) * 20);
+      // the shells leave the barrel mouths, along the way the head is pointing (Dec 8: it swings toward you)
+      o.fireT = A === 3 ? 1.7 : 2.3; const [hx, hy] = dncHeadAt(o), g = dncHeadRest(o) + (o.rot || 0); o.kick = 1;
+      for (const k of [-1, 0, 1]) wsShell(hx + Math.cos(g) * 50, hy + Math.sin(g) * 50, g + k * 0.14, 190 - Math.abs(k) * 20);
       sfx.tankGun && sfx.tankGun(x); break; }
     case 'small': o.fireT = 1.5; eshot(x, y, aim(x, y), 140); break;
     case 'citadel': o.fireT = 3; o.n = (o.n || 0) + 1; starRing(x, y, 5, 6, 90, aim(x, y) + Math.PI / 5 + o.n * 0.3, 0.5, { av: o.n % 2 ? 0.45 : -0.45, avT: 1.6 }); break;
@@ -249,7 +251,25 @@ function dncPartDraw(o) {
   const k = 'st_dnc_p_' + o.k;
   if (o.kind === 'nacelle') dncPlumeDraw(o);
   if (artOk(k)) spr(k, o.x, o.y, 1);
+  if (o.kind === 'turret') dncHeadDraw(o);
   return true;
+}
+// Dec 8 Pat: the big turrets swing toward you (out to DNC_TURN.swing degrees off their rest line) and kick back on a shot
+function dncHeadAt(o) { const p = DNC_PIVOT[o.k] || [0, 0]; return [o.x + p[0], o.y + p[1]]; }
+function dncHeadRest(o) { return o.ax < DNC_W / 2 ? Math.PI : 0; }
+function dncHeadAim(o, dt) {
+  const [hx, hy] = dncHeadAt(o), sw = DNC_TURN.swing * Math.PI / 180;
+  let d = Math.atan2(player.y - hy, player.x - hx) - dncHeadRest(o);
+  d = Math.atan2(Math.sin(d), Math.cos(d));
+  const want = o.parent.holding && player.alive ? clamp(d, -sw, sw) : 0;
+  o.rot = (o.rot || 0) + (want - (o.rot || 0)) * Math.min(1, dt * 2.2);   // a heavy turret: it eases round, never snaps
+  o.kick = Math.max(0, (o.kick || 0) - dt * 5);
+}
+function dncHeadDraw(o) {
+  const n = DNC_TURN.n, i = clamp(Math.round(((o.rot || 0) * 180 / Math.PI + DNC_TURN.swing) / DNC_TURN.step), 0, n - 1);
+  const k = 'st_dnc_h_' + o.k + '_' + i; if (!artOk(k)) return;
+  const [hx, hy] = dncHeadAt(o), a = dncHeadRest(o) + (i * DNC_TURN.step - DNC_TURN.swing) * Math.PI / 180, kb = 3 * o.kick * o.kick;
+  spr(k, Math.round(hx - Math.cos(a) * kb), Math.round(hy - Math.sin(a) * kb), 1);
 }
 // a short pulsing plume under a live nacelle: a flicker of warning, then it burns
 function dncPlumeDraw(o) {
