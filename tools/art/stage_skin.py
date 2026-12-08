@@ -179,7 +179,7 @@ if __name__ == '__main__':
     st = int(sys.argv[1]); run(st)
     if '--sheet' in sys.argv:
         out = sys.argv[sys.argv.index('--sheet') + 1]
-        show = ['st_needler', 'st_needler_wL', 'st_sower3_f6', 'st_bloom_r0', 'st_lens', 'st_needler_glow', 'st_lens_glow']
+        show = ['st_needler', 'st_needler_wL', 'st_sower4_f6', 'st_bloom_r0', 'st_lens', 'st_needler_glow', 'st_lens_glow']
         tiles = []
         for k in show:
             base = Image.open(os.path.join(PIX, k + '.png')).convert('RGBA')

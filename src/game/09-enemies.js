@@ -21,8 +21,8 @@ function sower(x, o) {
   o = o || {};
   // v46: a sower alone throws galaxies; a pair (sowerHelix) swing streams that twist round each other
   return spawn({ type: 'sower', x, y: -60, ty: o.ty || 120, hp: 18, score: 500, shotT: o.mode === 'helix' ? 0.8 : 0.9, alt: 0, mode: o.mode || 'galaxy', ph: o.ph || 0, red: !!o.red,
-    // Dec 3: the seed drill is tall: the seed cluster round the eye, then the body above it (the blades are thin)
-    boxes: [[0, 1, 10], [0, -14, 14], [0, -29, 12]],
+    // Dec 7: the seed-layer (1.25x): the round chamber, the engine block above it and the nose below (petals are armour)
+    boxes: [[0, 0, 17], [0, -24, 11], [0, 22, 8]],
     update(e, dt) {
       e.t += dt;
       if (e.t < 8) e.y += (e.ty - e.y) * Math.min(1, dt * 2);
@@ -47,7 +47,8 @@ function sower(x, o) {
     }, onDeath(e) { sfx.sowerDie(e.x); }, draw: drawSower });
 }
 // two sowers side by side, their streams in opposite rhythm: all pink before the thorns, a knotted braid after
-function sowerHelix(ty) { sower(140, { mode: 'helix', ph: 0, ty: ty || 108 }); sower(220, { mode: 'helix', ph: Math.PI, ty: ty || 108 }); }
+// Dec 7: the 1.25x seed-layer is 71 wide, so the pair stand 112 apart (was 80) and don't overlap
+function sowerHelix(ty) { sower(124, { mode: 'helix', ph: 0, ty: ty || 108 }); sower(236, { mode: 'helix', ph: Math.PI, ty: ty || 108 }); }
 function needler(x, delay) {
   const make = () => spawn({ type: 'needler', x, y: -24, ty: 110 + Math.abs(x - 180) * 0.6, hp: 6, score: 300, phase: 0, boxes: [[0, 0, 15]],
     update(e, dt) {

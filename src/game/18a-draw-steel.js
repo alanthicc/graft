@@ -30,13 +30,14 @@ function steelDrone(e) {
   return true;
 }
 function steelSower(e) {
-  if (!artOk('st_sower3_f0')) return false;
-  // Dec 3 (Pat's Gemini seed drill): shut, the outer blades cross over the eye and the inner ones close in a beak
-  // with the drill tip; the blades swing open round the seed cluster for each volley (drawn frames, 0 shut to 6 open)
+  if (!artOk('st_sower4_f0')) return false;
+  // Dec 7 (Pat's Gemini seed-layer, gemini_sower4.py): six armour petals on rams round the seed chamber, lifted shut
+  // as it drops in and climbs away, swung open while it sows (drawn frames, 0 shut to 6 open); the core is (e.x, e.y)
   const op = sowerOpen(e), fr = Math.round(op * 6);
-  spr('st_sower3_f' + fr, e.x, e.y, 1);
+  const fl = 'st_sower4_fl' + (Math.floor(t * 20 + e.x * 0.1) & 1); if (artOk(fl)) spr(fl, e.x, e.y, 1, 0);
+  spr('st_sower4_f' + fr, e.x, e.y, 1);
   const pu = sowerPulse(e);
-  sprGlow('st_sower3_f' + fr + '_glow', e.x, e.y, 1, 0, 0.35 + 0.55 * op + 0.35 * pu);
+  sprGlow('st_sower4_f' + fr + '_glow', e.x, e.y, 1, 0, 0.35 + 0.55 * op + 0.35 * pu);
   heartGlow(e.x, e.y, 10, 0.1 + 0.3 * op + 0.35 * pu);
   return true;
 }
@@ -49,6 +50,7 @@ function sowerOpen(e) {
 }
 function sowerPulse(e) {
   if (e.mode === 'helix') return 0.5 + 0.5 * Math.sin(e.t * 9);
+  if (e.shotT === undefined) return 0;                        // the briar wheel (a gauntlet pod) keeps no volley clock
   const per = e.mode === 'rose' ? 1.5 : 1.15, since = per - e.shotT;
   return e.t > 0.8 && e.t < 8.2 ? Math.max(0, 1 - since / 0.35) : 0;
 }

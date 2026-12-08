@@ -22,6 +22,7 @@ import gemini_brood as GB
 import gemini_moth as GMO
 import gemini_sower as GSO
 import gemini_sower3 as GS3
+import gemini_sower4 as GS4
 import gemini_weaver as GWV
 import gemini_heliostat as GHS
 from fleet import GEM as _GEM, PLUME as _PLUME
@@ -127,8 +128,13 @@ def jobs():
     # Dec 3 (Pat): the third sower, Gemini's seed drill from a guided prompt (Dec 2's arc-shield sower, GSO.boxed,
     # looked too like the Halo and is retired). Its blades are turned at Gemini's size into frames, shut (0) to
     # open (6); each frame's px/py puts the eye on the enemy's position
-    for _i in range(GS3.FRAMES):
-        yield f'st_sower3_f{_i}', (lambda i=_i: GS3.frames()[0][i]), E, {'glowfn': GS3.glow, 'py': GS3.frames()[1][1] * 2 / E}
+    # Dec 7 (Pat's Gemini seed-layer, gemini_sower4.py): replaces the seed drill. Seven drawn petal frames, shut (0,
+    # petals lifted) to open (6); py puts the amber core on the enemy's position. Two flicker frames of engine flames.
+    _sc = lambda: GS4.frames()[1]
+    for _i in range(GS4.FRAMES):
+        yield f'st_sower4_f{_i}', (lambda i=_i: GS4.frames()[0][i]), E, {'glowfn': GS4.glow, 'px': _sc()[0] * 2 / E, 'py': _sc()[1] * 2 / E}
+    for f in (0, 1):
+        yield f'st_sower4_fl{f}', (lambda f=f: GS4.flames(f)), E, {'glow': False, 'px': _sc()[0] * 2 / E, 'py': (_sc()[1] + GS4.FL_TOP / 2) * 2 / E}
     # ---- Stage 2 regulars ----
     # v48 (Pat's picks): the Maw leech and the Serpent lamprey; the mite stays as it was
     # Dec 7 (Pat's Gemini leech, the brood look, cut as he sent it: "use the leech as is")

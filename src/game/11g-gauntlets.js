@@ -8,7 +8,7 @@
 // always seen through, like the root pods), opens to your guns for its last moment, then leaves. Nothing aims at
 // random: each figure either opens a gap on you or turns a set step, so it can be learned.
 const GPOD = {
-  sower: { type: 'sower', hp: 40, boxes: [[0, 1, 10], [0, -14, 14], [0, -29, 12]], draw: e => drawSower(e) },
+  sower: { type: 'sower', hp: 40, boxes: [[0, 0, 17], [0, -24, 11], [0, 22, 8]], draw: e => drawSower(e) },
   lancer: { type: 'lancer', hp: 30, boxes: [[0, 0, 11]], draw: e => drawLancer(e) },
   clot: { type: 'clot', hp: 44, sz: 2, big: true, boxes: [[0, 0, 15]], draw: e => drawClot(e) },
   prism: { type: 'prism', hp: 36, boxes: [[0, 0, 12]], draw: e => drawPrism(e) },
