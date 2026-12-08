@@ -378,3 +378,16 @@ function dncFallDraw() {
     ctx.restore();
   }
 }
+
+// ---------- Dec 8 (Pat said yes to my list): once, mid-stage, the Dreadnought's shadow sweeps over you ----------
+// After the Halberd fleet the clouds go dark from the bottom up: the ship overtakes you far below the cloud tops, not
+// fighting yet, a promise of the boss. Drawn small (it is far below you) so its whole outline reads. Nothing to dodge; drawn over the sky and under everything else.
+let dncShade = null;
+function dncShadowPass() { dncShade = { t0: t }; tone(48, 3.2, 'sawtooth', 0.05, 30); tone(70, 2.4, 'triangle', 0.04, 44, 0.6); }
+function dncShadeDraw() {
+  if (!dncShade || !artOk('st_dnc_clean')) return;
+  const age = t - dncShade.t0, dur = 7; if (age > dur || age < 0) { if (age > dur) dncShade = null; return; }
+  const S = SPR.st_dnc_clean, sh = S.shadow || (S.shadow = tintOf(S.im, '#05070c')); if (!sh) return;
+  const sc = 0.6, hh = DNC_H * sc, y = H - (H + hh) * (age / dur), a = Math.min(1, age / 0.8, (dur - age) / 0.8);
+  ctx.save(); ctx.globalAlpha = 0.42 * a; ctx.drawImage(sh, 180 - DNC_W * sc / 2 + Math.sin(age * 0.7) * 8, y, DNC_W * sc, hh); ctx.restore();
+}

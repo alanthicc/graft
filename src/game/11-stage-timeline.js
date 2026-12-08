@@ -29,6 +29,7 @@ const TL1 = [
   [62, () => { needler(70); needler(290, 0.3); bloomLine(4); }],   // v43 (Pat): no ground enemies above the clouds
   [65, () => { needler(80); needler(280, 0.3); sower(180, { mode: 'rose' }); }],   // Dec 1: roses with thorn tips
   [68.5, () => { needlerSquad(3); droneWave('left', 5); droneWave('right', 4); }],
+  [70.5, () => dncShadowPass()],   // Dec 8: the Dreadnought's shadow sweeps by once, far below the cloud tops
   [72, () => { bloomLine(5); needlerSquad(4); }],
   [75.5, () => { needler(70); needler(290, 0.3); sower(180, { ty: 110 }); }],
   [79, () => { needlerSquad(5); droneWave('center', 6); }],

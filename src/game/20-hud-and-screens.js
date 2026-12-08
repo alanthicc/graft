@@ -332,6 +332,7 @@ function render() {
     ctx.setTransform(sx, 0, 0, sy, 0, 0); drawTalk(); return;
   }
   drawBackground(); if (state === 'play' || state === 'paused') drawReadDim();
+  if (!menuBg() && stageN === 1) dncShadeDraw();
   if (!menuBg()) {
     if (state === 'hangar') hangarZoom(true);
     drawWrecks(); drawSacGore();
