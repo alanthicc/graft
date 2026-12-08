@@ -13,7 +13,7 @@ let cores = [], vaultTold = false;
 function underAll(e) { const i = enemies.indexOf(e); if (i > 0) { enemies.splice(i, 1); enemies.unshift(e); } return e; }
 function supplyPod(x, o) {
   o = o || {};
-  return underAll(spawn({ type: 'pod', cache: true, noTouch: true, x, x0: x, y: -34, hp: 10, score: 400, buds: 5, core: !!o.core,
+  return underAll(spawn({ type: 'pod', cache: true, noTouch: true, x, x0: x, y: -34, hp: 30, score: 800, buds: 14, budSpd: 170, core: !!o.core,   // Dec 8 Pat: more hit points, more medals
     boxes: [[-15, 0, 12], [0, 0, 12], [15, 0, 12]],   // Dec 8: the tech pod lies on its side (Pat), 57 x 25
     update(e, dt) {
       e.t += dt; e.y += 40 * dt; e.x = e.x0 + Math.sin(e.t * 0.9) * 3;
@@ -26,7 +26,7 @@ function vault(x, o) {
   o = o || {};
   if (!vaultTold) { vaultTold = true; showToast('RELEASE YOUR SHELL TO CRACK THE VAULT', '#ffb347'); }
   return underAll(spawn({ type: 'vault', cache: true, noTouch: true, needRelease: true, thru: true, big: true, x, y: -40, ty: o.ty || 150, hold: o.hold || 6,
-    hp: 16, score: CORE_PTS, buds: 8, boxes: [[0, 0, 23]],   // Dec 8: the tech vault, 60 across
+    hp: 16, score: CORE_PTS, buds: 18, budSpd: 190, boxes: [[0, 0, 23]],   // Dec 8 Pat: more medals   // Dec 8: the tech vault, 60 across
     update(e, dt) {
       e.t += dt;
       if (e.t < e.hold + 2) e.y += (e.ty - e.y) * Math.min(1, dt * 1.6);
@@ -43,12 +43,16 @@ function vaultScratch(e, x, y) {
   e.scratch = 0.06; parts.push({ x, y, vx: rand(-50, 50), vy: rand(20, 70), life: 0.14, max: 0.14, size: 1.6, kind: 'spark', color: '#c8d6e6' });
   if (gate('vaultPing', 140)) sfx.ping();
 }
+// Dec 8 Pat: the strip light runs up and down the fixture (st_*_run0-11, tools/art/fx/techpod_run.py), end to end and back
+function runFrame(t, per) { const N = 12, q = Math.floor((t / per) * (2 * N - 2)) % (2 * N - 2); return q < N ? q : 2 * N - 2 - q; }
+function drawRun(k, x, y, t, per) { const r = k + '_run' + runFrame(t, per); if (artOk(r)) spr(r, x, y, 1); }
 function drawPod(e) {
   scaledAt(e.x, e.y, ENEMY_S, () => {
     const k = e.hp < e.maxhp * 0.5 ? 'st_pod1' : 'st_pod0';
     if (!artOk(k)) return;
     spr(k, e.x, e.y, 1);
     sprGlow(k + '_glow', e.x, e.y, 1, 0, 0.5 + 0.3 * Math.sin(e.t * 5));
+    drawRun(k, e.x, e.y, e.t, 1.5);
     // Dec 8 (Pat): the blue strip's light spills past the pod, breathing with the strip
     sprGlow(k + '_halo', e.x, e.y, 1, 0, 0.75 + 0.25 * Math.sin(e.t * 5));
   });
@@ -61,6 +65,7 @@ function drawVault(e) {
     if (!artOk(k)) return;
     spr(k, e.x, e.y, 1);
     sprGlow(k + '_glow', e.x, e.y, 1, 0, e.hp < e.maxhp ? 0.8 + 0.2 * Math.sin(e.t * 9) : 0.5 + 0.3 * Math.sin(e.t * 3));
+    drawRun(k, e.x, e.y, e.t, e.hp < e.maxhp ? 0.8 : 1.8);   // a cracked vault's light races
     sprGlow(k + '_halo', e.x, e.y, 1, 0, e.hp < e.maxhp ? 0.85 + 0.15 * Math.sin(e.t * 9) : 0.75 + 0.25 * Math.sin(e.t * 3));
   });
 }

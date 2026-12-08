@@ -2,7 +2,7 @@
 // The warship is 2.6 screens long (Pat's Gemini sections, tools/art/fx/dn_chase.py) and you chase it down its length.
 //  entrance: WARNING, its shadow slides up under you, then the whole ship roars up over your head and out of the top.
 //    You catch it up: it sinks back in from the top under you, engines first, and holds.
-//  act 1, the engines: four nacelles breathe short plumes down the screen (lanes open and shut) and fire seed fans;
+//  act 1, the engines: four nacelles breathe short plumes down the screen (lanes open and shut), no shots (Dec 8 Pat);
 //    four flak turrets and the citadel guns cover them. A dead engine goes dark. Break the engines and turrets.
 //  act 2, the gun decks: the ship slides on down; flak turrets, missile pits, the deck vents and red thorn rings. The
 //    armoured hatch only cracks under a release and hides a graft core.
@@ -115,10 +115,7 @@ function dncPartUpdate(o, dt) {
   if (o.fireT > 0) return;
   const x = o.x, y = o.y, A = e.act;
   switch (o.kind) {
-    case 'nacelle': {   // a fan of seeds off the nozzle
-      o.fireT = 2.6; const [nx, ny] = [x, y + o.h / 2 - 6], g = aim(nx, ny);
-      for (let i = -3; i <= 3; i++) eshotX(nx, ny, g + i * 0.16, 104 + Math.abs(i) * 6, { tint: '' });
-      break; }
+    // Dec 8 Pat: no bullet spray from the engines; the plumes are their challenge
     case 'turret': {    // flak: a short fan of shells at you
       o.fireT = A === 3 ? 1.7 : 2.3; const g = aim(x, y);
       for (const k of [-1, 0, 1]) wsShell(x + Math.cos(g) * 12, y + Math.sin(g) * 12, g + k * 0.14, 190 - Math.abs(k) * 20);
