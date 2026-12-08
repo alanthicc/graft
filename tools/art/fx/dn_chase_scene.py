@@ -8,20 +8,28 @@
 import os, sys, json
 import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE); sys.path.insert(0, os.path.dirname(HERE))
-import export as EX, dn_parts as DP, import_gen as IG
+import export as EX, dn_parts as DP, import_gen as IG, dn_interior as DI
+from scipy import ndimage
 
 c, d = DP.load()
 base = DP.wrecked_hull(c, d)
 dmg = d.copy()
-for k, (kind, (x0, y0, x1, y1)) in DP.PARTS.items(): dmg[y0:y1, x0:x1] = base[y0:y1, x0:x1]
+for k, (kind, (x0, y0, x1, y1)) in DP.PARTS.items():
+    m = DP.mask(k); dmg[y0:y1, x0:x1][m] = base[y0:y1, x0:x1][m]
 dmg = IG._reoutline(IG._cv(dmg)).px
+dmg = DI.fill(dmg, seed=11, mask=DI.holes(dmg) & ~(c[..., 3] == 0))   # holes the damage opened, not the ship's own gaps
 mp = os.path.join(EX.OUT, 'manifest.json'); man = json.load(open(mp))
 EX.write('st_dnc_base', base, 2.0, man=man, glow=False)
 EX.write('st_dnc_dmg', dmg, 2.0, man=man, glow=False)
 EX.write('st_dnc_clean', c, 2.0, man=man, glow=False)   # the whole ship unbroken: the flyover and acts not reached yet
 rows = []
 for k, (kind, (x0, y0, x1, y1)) in DP.PARTS.items():
-    EX.write('st_dnc_p_' + k, c[y0:y1, x0:x1].copy(), 2.0, man=man, glow=False)
+    # Dec 8 Pat ("precision cut around the destructable elements"): a part is only its own shape (dn_parts.mask),
+    # so a hit lift or shake moves the gun and not a box of hull plate
+    cp = c[y0:y1, x0:x1].copy()
+    keep = DP.mask(k) & (cp[..., 3] > 0)
+    cp[~keep] = 0
+    EX.write('st_dnc_p_' + k, cp, 2.0, man=man, glow=False)
     rows.append(f"  {k}: ['{kind}', {DP.ACT(k)}, {x0}, {y0}, {x1}, {y1}],")
 json.dump(man, open(mp, 'w'), indent=1, sort_keys=True)
 H, W = c.shape[:2]
