@@ -17,6 +17,7 @@ const DNC_EYE = [271, 290];                 // the grafted eye in the torn bridg
 const DNC_HOLD = [0, -1120, -560, -40];     // hull top's screen y while each act holds
 const DNC_BAND = [0, [1150, DNC_H], [560, 1150], [0, 560]];   // each act's section of the hull, art rows
 const DNC_HP = { nacelle: 70, turret: 42, small: 16, citadel: 80, windows: 50, pit: 30, hatch: 40, wing: 30, bridge: 0 };
+const DNC_GUN = { turret: 1, small: 1, citadel: 1, windows: 1, pit: 1 };
 const DNC_KEY = { nacelle: 1, turret: 1, windows: 1, pit: 1 };   // what has to break to finish an act
 const DNC_PTS = { nacelle: 4000, turret: 3000, small: 1000, citadel: 5000, windows: 3000, pit: 2000, hatch: 6000, wing: 1500 };
 const dncTop = (e) => [e.x - DNC_EYE[0], e.y - DNC_EYE[1]];          // the hull's top-left on screen
@@ -50,7 +51,8 @@ function dncUpdate(e, dt) {
   dncSetY(e);
   dncSmoke(e, dt);
   if (e.act === 1) dncPlumeHit(e);
-  if (e.act === 2 && e.holding) {
+  // Dec 8 Pat: guns really go offline, so the deck's thorn rings come from the vents and stop when both are gone
+  if (e.act === 2 && e.holding && enemies.some(p => p.parent === e && !p.dead && p.kind === 'windows')) {
     // red thorn rings out of the deck between the gun rows: they brake, hang and dart at you
     e.crT -= dt;
     if (e.crT <= 0) {
@@ -94,12 +96,13 @@ function dncAct(e, a) {
     const boxes = [];
     for (let i = 0; i < n; i++) { const f = n === 1 ? 0 : (i / (n - 1) - 0.5); boxes.push(w >= h ? [f * (w - 2 * r), 0, r * 0.9] : [0, f * (h - 2 * r), r * 0.9]); }
     const o = spawn({ type: 'dnc_part', part: true, parent: e, k, kind, act, ax: (x0 + x1) / 2, ay: (y0 + y1) / 2, w, h, hp, score: DNC_PTS[kind] || 1000,
-      noTouch: true, big: kind !== 'small', fireT: 1.6 + Math.random() * 1.8, plT: Math.random() * 3,
+      noTouch: true, noShake: true, big: kind !== 'small', fireT: 1.6 + Math.random() * 1.8, plT: Math.random() * 3,
       needRelease: kind === 'hatch', thru: kind === 'hatch', key: !!DNC_KEY[kind],
       update: dncPartUpdate, onDeath: dncPartGone, draw: dncPartDraw });
     o.box0 = boxes; o.boxes = []; dncPartPlace(o);
   }
   e.childMax = sum;
+  e.guns0 = enemies.filter(p => p.parent === e && !p.dead && p.act === a && DNC_GUN[p.kind]).length;
   if (a > 1) showBanner('PHASE ' + a, a === 2 ? 'THE GUN DECKS' : 'THE BOW', '#ffb347', 2.2);
 }
 function dncPartPlace(o) { const [x, y] = dncAt(o.parent, o.ax, o.ay); o.x = x; o.y = y; }
@@ -114,6 +117,7 @@ function dncPartUpdate(o, dt) {
   o.fireT -= dt;
   if (o.fireT > 0) return;
   const x = o.x, y = o.y, A = e.act;
+  const f0 = o.fireT;
   switch (o.kind) {
     // Dec 8 Pat: no bullet spray from the engines; the plumes are their challenge
     case 'turret': {    // flak: a short fan of shells at you
@@ -126,6 +130,9 @@ function dncPartUpdate(o, dt) {
     case 'pit': o.fireT = 3.6; wsMissile(x, y, o.ax < DNC_W / 2 ? -1 : 1); break;
     default: o.fireT = 99;
   }
+  // Dec 8 Pat: as guns go offline the ones still standing fire faster (down to 0.65x the wait with one gun left)
+  if (o.fireT < 99) { const up = enemies.filter(p => p.parent === e && !p.dead && p.act === A && DNC_GUN[p.kind]).length, n = e.guns0 || 1;
+    o.fireT = f0 + (o.fireT - f0) * (0.65 + 0.35 * (n > 1 ? clamp((up - 1) / (n - 1), 0, 1) : 1)); }
 }
 // the exhaust: each live nacelle's plume burns 1.3 s in every 3.2, the four out of step, so lanes open and shut
 const DNC_PLUME = 70;
@@ -145,7 +152,8 @@ function dncPlumeHit(e) {
 function dncPartGone(o) {
   const e = o.parent;
   e.scorch.push([o.ax, o.ay]);
-  partBlast(o.x, o.y, Math.min(24, o.w / 3), o.kind === 'small' ? 2 : 4);
+  // Dec 8 Pat: small guns and wings break with no shake, the rest with a soft one
+  partBlast(o.x, o.y, Math.min(24, o.w / 3), o.kind === 'small' ? 2 : 4, o.kind === 'small' || o.kind === 'wing' ? 0 : 0.3);
   if (o.kind === 'hatch') dropCore(o.x, o.y);
   // a nacelle takes its wing with it
   if (o.kind === 'nacelle' && o.w <= 83) for (const w of enemies) if (w.parent === e && !w.dead && w.kind === 'wing' && (w.ax < DNC_W / 2) === (o.ax < DNC_W / 2)) later(0.3, () => { if (!w.dead) kill(w); });

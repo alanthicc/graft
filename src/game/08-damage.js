@@ -51,10 +51,10 @@ function kill(e, mult) {
   if (!e.boss) explode(e.x, e.y, e.big ? 1.7 : (e.small ? 0.6 : 1));
   shatter(e);
   dropBuds(e);
-  if (e.big && !e.boss) impact('big');
+  if (e.big && !e.boss && !e.noShake) impact('big');
   if (e.boss) impact('blast', 1.2);
   // v37: a boss part worth breaking (not the Choir's little singers) stops the game for a beat too
-  if (!e.boss && !e.big && e.part && e.maxhp >= 30) impact('part');
+  if (!e.boss && !e.big && e.part && e.maxhp >= 30 && !e.noShake) impact('part');
   if (e.onDeath) e.onDeath(e);
 }
 

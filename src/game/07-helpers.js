@@ -80,7 +80,7 @@ function bigBlast(x, y, spread, count) {
 // v52: a boss part breaking (a Dreadnought cannon, a Halberd gunship). Pat: the boss blast's white flash wiped the
 // bullets every time one died, which erased the challenge. This one is all fire, plating and shake, with no white,
 // so the bullets on screen stay and you keep dodging the rest of the guns.
-function partBlast(x, y, spread, count) {
+function partBlast(x, y, spread, count, shk) {   // shk: share of the wreck shake (Dec 8 Pat: less shake on the Dreadnought's parts)
   const dry = (fn) => { const f = flash; fn(); flash = f; };   // the blasts' own flicker of white is held back
   for (let i = 0; i < count; i++) later(i * 0.08, () => dry(() => explode(x + rand(-spread, spread), y + rand(-spread, spread), rand(1.1, 1.7))));
   later(count * 0.08, () => {
@@ -89,7 +89,7 @@ function partBlast(x, y, spread, count) {
       parts.push({ kind: 'plate', key: 'st_plate' + ((Math.random() * 5) | 0), x: x + Math.cos(a) * 6, y: y + Math.sin(a) * 6, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 30, rot: rand(0, TAU), vr: rand(-8, 8), size: rand(0.8, 1.3), life, max: life, burn: Math.random() < 0.75, fall: true }); }
     for (let i = 0; i < 16; i++) { const a = rand(0, TAU), v = rand(120, 280); parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: rand(0.3, 0.6), max: 0.6, size: rand(1.5, 2.6), kind: 'spark', color: i % 3 ? '#ffaa38' : '#ffe2a8' }); }
     tone(48, 0.4, 'sine', 0.24, 0.55);   // explode() already booms; this is the floor shaking
-    impact('wreck');
+    if (shk === undefined || shk > 0) impact('wreck', shk === undefined ? 1 : shk);
   });
 }
 function cancelBullets() {
