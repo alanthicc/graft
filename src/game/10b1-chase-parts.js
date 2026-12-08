@@ -57,3 +57,4 @@ const DNC_PIVOT = {
   bt_l: [20.5, -1.0],
   bt_r: [-19.5, -1.0],
 };
+const DNC_EYE_LAYERS = [272.0, 292.0];   // the eye layers' centre, hull art px

@@ -8,7 +8,7 @@
 import os, sys, json
 import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE); sys.path.insert(0, os.path.dirname(HERE))
-import export as EX, dn_parts as DP, import_gen as IG, dn_interior as DI, dn_turrets as DT
+import export as EX, dn_parts as DP, import_gen as IG, dn_interior as DI, dn_turrets as DT, dn_eye as EY
 from scipy import ndimage
 
 c, d = DP.load()
@@ -19,6 +19,9 @@ for k, (kind, (x0, y0, x1, y1)) in DP.PARTS.items():
 dmg = IG._reoutline(IG._cv(dmg)).px
 dmg = DI.fill(dmg, seed=11, mask=DI.holes(dmg) & ~(c[..., 3] == 0))   # holes the damage opened, not the ship's own gaps
 mp = os.path.join(EX.OUT, 'manifest.json'); man = json.load(open(mp))
+# Dec 8 Pat: the eye tracks you: an empty socket in the hull, the iris, glint and lids as their own layers (dn_eye.py)
+base, eye_iris, eye_glint, eye_lids = EY.apply(base); dmg = EY.apply(dmg)[0]
+for nm, a in (('iris', eye_iris), ('glint', eye_glint), ('lids', eye_lids)): EX.write('st_dnc_eye_' + nm, a, 2.0, man=man, glow=False)
 EX.write('st_dnc_base', base, 2.0, man=man, glow=False)
 EX.write('st_dnc_dmg', dmg, 2.0, man=man, glow=False)
 EX.write('st_dnc_clean', c, 2.0, man=man, glow=False)   # the whole ship unbroken: the flyover and acts not reached yet
@@ -41,6 +44,7 @@ H, W = c.shape[:2]
 js = ['// written by tools/art/fx/dn_chase_scene.py: each part\'s kind, act and box in hull art px (hull ' + f'{W} x {H})',
       f'const DNC_W = {W}, DNC_H = {H};', 'const DNC_PARTS = {'] + rows + ['};',
       f'// big turret heads: {len(DT.FRAMES)} turn frames st_dnc_h_<k>_<i>, {DT.STEP} degrees apart from -{DT.SWING}, centred on the dome; its offset from the box centre',
-      f'const DNC_TURN = {{ step: {DT.STEP}, swing: {DT.SWING}, n: {len(DT.FRAMES)} }};', 'const DNC_PIVOT = {'] + piv + ['};', '']
+      f'const DNC_TURN = {{ step: {DT.STEP}, swing: {DT.SWING}, n: {len(DT.FRAMES)} }};', 'const DNC_PIVOT = {'] + piv + ['};',
+      f'const DNC_EYE_LAYERS = [{(EY.BOX[0] + EY.BOX[2]) / 2}, {(EY.BOX[1] + EY.BOX[3]) / 2}];   // the eye layers\' centre, hull art px', '']
 open(os.path.join(EX.ROOT, 'src', 'game', '10b1-chase-parts.js'), 'w').write('\n'.join(js))
 print('ok', W, H, len(rows))

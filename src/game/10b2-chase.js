@@ -240,8 +240,20 @@ function dncDraw(e) {
     if (e.sub !== 'catch') return true;
   }
   dncHull(e, dncTop(e), 1);
+  if (e.act === 4 || e.dying) dncEyeDraw(e);
   if (e.act === 4 || e.dying) heartGlow(e.x, e.y, 22, 0.5 + 0.3 * Math.sin(t * 9));
   return true;
+}
+// Dec 8 Pat: the torn-out eye tracks you like the Stage 5 eye: the iris eases toward the ship and tucks under the lids
+function dncEyeDraw(e) {
+  if (!artOk('st_dnc_eye_iris')) return;
+  const [x, y] = dncAt(e, DNC_EYE_LAYERS[0], DNC_EYE_LAYERS[1]);
+  const dx = player.x - x, dy = player.y - y, d = Math.hypot(dx, dy) || 1, f = Math.min(1, d / 160);
+  const wx = player.alive ? dx / d * 8 * f : 0, wy = player.alive ? dy / d * 3 * f : 0, k = 0.08;   // eased once a drawn frame, like ne_iris
+  e.eyX = (e.eyX || 0) + (wx - (e.eyX || 0)) * k; e.eyY = (e.eyY || 0) + (wy - (e.eyY || 0)) * k;
+  spr('st_dnc_eye_iris', x + Math.round(e.eyX), y + Math.round(e.eyY), 1);
+  spr('st_dnc_eye_glint', x, y, 1);
+  spr('st_dnc_eye_lids', x, y, 1);
 }
 // flying over your head: drawn above you, a little bigger (nearer)
 function dncDrawOver(e) {
