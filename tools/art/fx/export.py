@@ -23,6 +23,7 @@ import gemini_moth as GMO
 import gemini_sower as GSO
 import gemini_sower3 as GS3
 import gemini_sower4 as GS4
+import gemini_bloom3 as GB3
 import gemini_weaver as GWV
 import gemini_heliostat as GHS
 from fleet import GEM as _GEM, PLUME as _PLUME
@@ -118,9 +119,9 @@ def jobs():
     # ring, cut on the art rules by gemini_bloom2.py (shared families, ink outline, 32 colours). It isn't five-way
     # symmetric, so its spin frames cover the whole turn. The first Gemini bloom (bloom_gemini_v1.png, IG.bloom_frame)
     # stays in the repo.
-    BS = E * 42 / 43
-    yield 'st_bloom', lambda: GB2.frame(0), BS, {'glowfn': GB2.glow}
-    for i in range(75): yield f'st_bloom_r{i}', (lambda i=i: GB2.frame(i * 360 / 75)), BS, {'glow': False}
+    # Dec 8 (Pat's Gemini rotor mine, gemini_bloom3.py, 1.25x on the grid): 75 spin frames turned at art size, then outlined
+    yield 'st_bloom', lambda: GB3.frame(0), E, {'glowfn': GB3.glow}
+    for i in range(75): yield f'st_bloom_r{i}', (lambda i=i: GB3.frame(i * 360 / 75)), E, {'glow': False}
     # v43 (Pat): ground enemies sit below you like the tanks: dimmed here, drawn at GROUND_K in the game
     yield 'st_husk', lambda: TK.dim(LY.husk()), E, {}
     for i in range(8): yield f'st_husk_f{i}', (lambda i=i: TK.dim(LY.husk(ring=i * math.pi / 3 / 8))), E, {'glow': False}
