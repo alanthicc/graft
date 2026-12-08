@@ -161,6 +161,7 @@ function dncPartGone(o) {
   e.ending = true;
   // the act is over: what's left blows, the bullets go under a full white, the section scorches, the ship slides on
   for (const p of enemies) if (p.parent === e && !p.dead && p !== o) later(0.15 + Math.random() * 0.5, () => { if (!p.dead) kill(p); });
+  dncActPayoff(e, e.act);
   flash = Math.max(flash, FLASH_WASH + 0.04); cancelBullets(); shake = Math.max(shake, 0.6); sfx.boom(true, o.x);
   later(0.7, () => {
     if (e.dead || e.dying) return;
@@ -357,8 +358,8 @@ function dncFallUpdate(dt) {
     p.vy += 70 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.rot += p.vr * dt; p.sc = Math.max(0.45, 1 - p.age * 0.12);
     p.fireT -= dt;
     if (p.fireT <= 0 && parts.length < 1100) {
-      p.fireT = 0.05;
-      const ly = rand(p.r0, p.r1), lx = rand(60, DNC_W - 60), x = p.x + lx, y = p.y + ly;
+      p.fireT = p.c1 ? 0.12 : 0.05;
+      const ly = rand(p.r0, p.r1), lx = p.c1 ? rand(p.c0, p.c1) : rand(60, DNC_W - 60), x = p.x + lx, y = p.y + ly;
       if (y > -20 && y < H + 20) { parts.push({ x, y, vx: rand(-15, 15), vy: rand(-55, -20), life: 0.45, max: 0.45, size: rand(5, 9), kind: 'fire' }); parts.push({ x, y, vx: rand(-10, 10), vy: rand(-40, -15), life: 1.3, max: 1.3, size: rand(8, 14), kind: 'smoke' }); }
       if (Math.random() < 0.06 && y > 0 && y < H) explode(x, y, 1.4);
     }
@@ -371,7 +372,7 @@ function dncFallDraw() {
   for (const p of dncFall) {
     ctx.save();
     ctx.translate(p.x + p.cx, p.y + p.cy); ctx.rotate(p.rot); ctx.scale(p.sc, p.sc); ctx.translate(-p.cx, -p.cy);
-    ctx.beginPath(); ctx.rect(-40, p.r0, DNC_W + 80, p.r1 - p.r0); ctx.clip();
+    ctx.beginPath(); if (p.c1) ctx.rect(p.c0, p.r0, p.c1 - p.c0, p.r1 - p.r0); else ctx.rect(-40, p.r0, DNC_W + 80, p.r1 - p.r0); ctx.clip();
     ctx.imageSmoothingEnabled = false; ctx.drawImage(S.im, 0, 0, DNC_W, DNC_H);
     const fade = Math.min(0.75, (1 - p.sc) * 1.4);
     if (fade > 0.01) { const hz = S.haze || (S.haze = tintOf(S.im, '#782828')); if (hz) { ctx.globalAlpha = fade; ctx.drawImage(hz, 0, 0, DNC_W, DNC_H); } }
@@ -390,4 +391,16 @@ function dncShadeDraw() {
   const S = SPR.st_dnc_clean, sh = S.shadow || (S.shadow = tintOf(S.im, '#05070c')); if (!sh) return;
   const sc = 0.6, hh = DNC_H * sc, y = H - (H + hh) * (age / dur), a = Math.min(1, age / 0.8, (dur - age) / 0.8);
   ctx.save(); ctx.globalAlpha = 0.42 * a; ctx.drawImage(sh, 180 - DNC_W * sc / 2 + Math.sin(age * 0.7) * 8, y, DNC_W * sc, hh); ctx.restore();
+}
+
+// ---------- Dec 8 (Pat said yes to my list): the act payoff: a burst of medals and a slab of hull tearing away ----------
+// When an act's last key part breaks, a spray of medals bursts from the middle of that section (catch them while the
+// white fades), and an outer slab of the section, the side Pat last hit, peels off and tumbles away under the ship.
+function dncActPayoff(e, a) {
+  const [r0, r1] = DNC_BAND[a] || [0, 0]; if (!r1) return;
+  const [x0, y0] = dncTop(e), mid = clamp((r0 + r1) / 2, 140 - y0, H - 220 - y0);   // a row of the section that is on screen
+  dropBuds({ x: x0 + DNC_W / 2, y: y0 + mid, score: 1, buds: 18, budSpd: 210 });
+  const sd = player.x < 180 ? 0 : 1, c0 = sd ? DNC_W - 150 : 0, c1 = sd ? DNC_W : 150, h = 150;
+  dncFall.push({ r0: mid - h / 2, r1: mid + h / 2, c0, c1, x: x0, y: y0, cx: (c0 + c1) / 2, cy: mid, vx: sd ? 46 : -46, vy: -20, vr: sd ? 0.9 : -0.9, rot: 0, sc: 1, age: 0, fireT: 0 });
+  explode(x0 + (c0 + c1) / 2, y0 + mid, 1.6);
 }
