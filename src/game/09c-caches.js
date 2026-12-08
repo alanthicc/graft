@@ -1,7 +1,8 @@
 // ---------- destructibles: supply pods, vaults and graft cores (Dec 7, Pat's "Yes" to the plan) ----------
 // Things to break that aren't enemies, built round grazing and the release. Harmless: they never shoot, your ship flies
 // over them (noTouch), and enemy bullets pass through them. Drawn like enemies (ink outline, full brightness, the hit
-// lift, a cracked frame), never dimmed like background. Art: tools/art/fx/caches.py.
+// lift, a cracked frame), never dimmed like background. Art: Dec 8, one tech pod and vault skin for every stage from
+// Pat's Gemini pictures (tools/art/fx/techpod_scene.py); the graft core is still tools/art/fx/caches.py's.
 //  - a supply pod falls slowly; shoot it open for medals and a spray of steel plates.
 //  - a vault is armoured: shots only scratch it (they fly on over it, so it never screens an enemy). A release cracks it.
 //  - a graft core (pickup gold) is in every vault and in a few pods at fixed spots. Catching it grafts a ring of ripe
@@ -13,7 +14,7 @@ function underAll(e) { const i = enemies.indexOf(e); if (i > 0) { enemies.splice
 function supplyPod(x, o) {
   o = o || {};
   return underAll(spawn({ type: 'pod', cache: true, noTouch: true, x, x0: x, y: -34, hp: 10, score: 400, buds: 5, core: !!o.core,
-    boxes: [[0, -6, 13], [0, 9, 11]],
+    boxes: [[-15, 0, 12], [0, 0, 12], [15, 0, 12]],   // Dec 8: the tech pod lies on its side (Pat), 57 x 25
     update(e, dt) {
       e.t += dt; e.y += 40 * dt; e.x = e.x0 + Math.sin(e.t * 0.9) * 3;
       if (e.y > H + 40) e.gone = true;
@@ -25,7 +26,7 @@ function vault(x, o) {
   o = o || {};
   if (!vaultTold) { vaultTold = true; showToast('RELEASE YOUR SHELL TO CRACK THE VAULT', '#ffb347'); }
   return underAll(spawn({ type: 'vault', cache: true, noTouch: true, needRelease: true, thru: true, big: true, x, y: -40, ty: o.ty || 150, hold: o.hold || 6,
-    hp: 16, score: CORE_PTS, buds: 8, boxes: [[0, 0, 20]],
+    hp: 16, score: CORE_PTS, buds: 8, boxes: [[0, 0, 23]],   // Dec 8: the tech vault, 60 across
     update(e, dt) {
       e.t += dt;
       if (e.t < e.hold + 2) e.y += (e.ty - e.y) * Math.min(1, dt * 1.6);
@@ -49,8 +50,8 @@ function drawPod(e) {
     spr(k, e.x, e.y, 1);
     sprGlow(k + '_glow', e.x, e.y, 1, 0, 0.5 + 0.3 * Math.sin(e.t * 5));
   });
-  // a pod with a core in it glints gold through its hatch now and then, for those who look
-  if (e.core && (e.t % 2.2) < 0.18) { const gx = e.x - 1.3, gy = e.y - 11.7; ctx.fillStyle = '#fffbd8'; ctx.fillRect(gx - 0.5, gy - 2, 1, 4); ctx.fillRect(gx - 2, gy - 0.5, 4, 1); }
+  // a pod with a core in it glints gold through its light strip now and then, for those who look
+  if (e.core && (e.t % 2.2) < 0.18) { const gx = e.x + 6, gy = e.y - 0.5; ctx.fillStyle = '#fffbd8'; ctx.fillRect(gx - 0.5, gy - 2, 1, 4); ctx.fillRect(gx - 2, gy - 0.5, 4, 1); }
 }
 function drawVault(e) {
   scaledAt(e.x, e.y, ENEMY_S, () => {
