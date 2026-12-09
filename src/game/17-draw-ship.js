@@ -418,10 +418,15 @@ function drawCoreRaw() {
   // with the steel ship the core is a small hard dot so the heart around it still shows
   const st = artOk('st_ship'), dr = st ? 1.5 : 2.4, ga = st ? 0.22 : 0.5;
   if (PIX) {
-    pxGlow(p.x, p.y, (st ? 7 : 9) + glow * 7, 'rgba(230,255,245,' + (ga + glow * 0.4).toFixed(2) + ')');
+    // Dec 9: the core glow warms with heat — mint at cold, amber at hot — so heat reads on the ship, not just in the HUD
+    const h = clamp(heat, 0, 1), hr = Math.round(230 + 25 * h), hg = Math.round(255 - 75 * h), hb = Math.round(245 - 155 * h);
+    pxGlow(p.x, p.y, (st ? 7 : 9) + glow * 7, 'rgba(' + hr + ',' + hg + ',' + hb + ',' + (ga + glow * 0.4).toFixed(2) + ')');
     ctx.fillStyle = st ? '#0c0e12' : '#ffffff'; if (st) pxDisc(p.x, p.y, dr + 0.5);
     ctx.fillStyle = '#ffffff'; pxDisc(p.x, p.y, dr);
     ctx.fillStyle = st ? 'rgba(255,255,255,0.45)' : 'rgba(255,255,255,0.85)'; pxDisc(p.x, p.y, st ? 5.2 : 5, 1);
+    // Dec 9: the graze ring — a faint circle at the graze radius, flaring each time a bullet enters it, so the
+    // player can see where a seed gets caught (the Focus ring at 10 is the hitbox; this one at 18 is the catch)
+    ctx.globalAlpha = 0.12 + grazeFlash * 0.45; ctx.fillStyle = '#b8ffcf'; pxArc(p.x, p.y, GRAZE_R, 0, TAU, 1); ctx.globalAlpha = 1;
     if (focusing) {
       ctx.fillStyle = 'rgba(184,255,207,0.8)';
       for (let i = 0; i < 8; i++) pxArc(p.x, p.y, 10, i * TAU / 8, i * TAU / 8 + TAU / 16, 1);
@@ -430,13 +435,15 @@ function drawCoreRaw() {
     return;
   }
   ctx.globalCompositeOperation = 'lighter';
+  const h = clamp(heat, 0, 1);
   const cg = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, 9 + glow * 7);
-  cg.addColorStop(0, 'rgba(255,255,255,' + (ga + glow * 0.4).toFixed(2) + ')'); cg.addColorStop(1, 'rgba(160,255,220,0)');
+  cg.addColorStop(0, 'rgba(255,' + Math.round(255 - 55 * h) + ',' + Math.round(255 - 165 * h) + ',' + (ga + glow * 0.4).toFixed(2) + ')'); cg.addColorStop(1, 'rgba(160,255,220,0)');
   ctx.fillStyle = cg; ctx.beginPath(); ctx.arc(p.x, p.y, 9 + glow * 7, 0, TAU); ctx.fill();
   ctx.globalCompositeOperation = 'source-over';
   if (st) { ctx.fillStyle = '#0c0e12'; ctx.beginPath(); ctx.arc(p.x, p.y, dr + 0.6, 0, TAU); ctx.fill(); }
   ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(p.x, p.y, dr, 0, TAU); ctx.fill();
   ctx.strokeStyle = st ? 'rgba(255,255,255,0.45)' : 'rgba(255,255,255,0.85)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(p.x, p.y, st ? 5.2 : 4.6, 0, TAU); ctx.stroke();
+  ctx.strokeStyle = 'rgba(184,255,207,' + (0.12 + grazeFlash * 0.45).toFixed(2) + ')'; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(p.x, p.y, GRAZE_R, 0, TAU); ctx.stroke();
   if (focusing) {
     ctx.strokeStyle = 'rgba(184,255,207,0.8)'; ctx.setLineDash([3, 3]);
     ctx.beginPath(); ctx.arc(p.x, p.y, 10, 0, TAU); ctx.stroke(); ctx.setLineDash([]);

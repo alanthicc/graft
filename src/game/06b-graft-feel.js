@@ -9,7 +9,7 @@
 //  skin:  as the rings fill, strands of flesh grow between neighbouring seeds, so a full shell reads as alive.
 // GF.biteStop is the one knob for the freeze: set it to 0 to cut it.
 const GF = { biteStop: 0.02, flinch: 2.3, runGap: 0.2, veinT: 0.22 };
-let gfRun = 0, gfLastAt = -9, gfPump = 0, gfRunHeat = 0, gfFlinchX = 0, gfFlinchY = 0, gfLock = 0;
+let gfRun = 0, gfLastAt = -9, gfPump = 0, gfRunHeat = 0, gfFlinchX = 0, gfFlinchY = 0, gfLock = 0, grazeFlash = 0;
 const gfVeins = [];
 // a seed has just been grafted (the tendril is lashing out for it)
 function graftFeelAdd(g) {
@@ -53,7 +53,7 @@ function graftHeartbeat(run) {
 }
 function updateGraftFeel(dt) {
   const d = Math.exp(-dt * 18); gfFlinchX *= d; gfFlinchY *= d;
-  gfPump = Math.max(0, gfPump - dt * 2.4); gfLock = Math.max(0, gfLock - dt * 1.6);
+  gfPump = Math.max(0, gfPump - dt * 2.4); gfLock = Math.max(0, gfLock - dt * 1.6); grazeFlash = Math.max(0, grazeFlash - dt * 3);
   if (t - gfLastAt > 0.6) gfRunHeat = Math.max(0, gfRunHeat - dt * 0.8);
   for (const r of rings) for (const g of r) if (g) { if (g.bite > 0) g.bite = Math.max(0, g.bite - dt * 7); if (g.pop > 0) g.pop = Math.max(0, g.pop - dt * 7); }
   for (let i = gfVeins.length - 1; i >= 0; i--) {

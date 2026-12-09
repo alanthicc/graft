@@ -358,7 +358,7 @@ function updateEnemyBullets(dt) {
       if (broke) continue;
     }
     if (b.vine) { if (d2 < VINE_R * VINE_R && vineLatch(b)) b.life = 0; continue; }
-    if (d2 < GRAZE_R * GRAZE_R) { if (!b.grazed) { b.grazed = true; if (b.scorch) scorchBrush(b); else if (!b.thorn) sfx.graze(b.x); } }
+    if (d2 < GRAZE_R * GRAZE_R) { if (!b.grazed) { b.grazed = true; grazeFlash = 1; if (b.scorch) scorchBrush(b); else if (!b.thorn) sfx.graze(b.x); } }
     else if (b.grazed) {
       b.grazed = false;
       if (b.scorch) continue;
