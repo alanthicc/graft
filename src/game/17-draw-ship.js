@@ -325,7 +325,7 @@ function drawPlayer() {
     withPose(() => drawShip(X, Y), RA); ctx.restore();
   }
   if (gFormT > 0) {   // the glint: the ship (whichever form shows) flashes white and fades
-    const k = gFormT / 0.22, m = ctx.getTransform();
+    const k = gFormT / 0.22, m = (ctx.getTransform && ctx.getTransform()) || { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 };
     SIL = { col: '#ffffff', base: Math.hypot(m.a, m.b) || 1, rings: [[0, 0.75 * k * k, 'lighter'], [1.2, 0.3 * k, 'lighter']] };
     try { ctx.globalAlpha = al; if (gform && gFormK > 0.5) withPose(() => drawGullForm(X, Y, bx)); else { withPose(() => drawArmourSil(X, Y, shell, bx)); withPose(() => drawShipSil(X, Y), RA); } }
     finally { SIL = null; ctx.globalCompositeOperation = 'source-over'; }
@@ -387,7 +387,7 @@ function drawCorkBlast(X, Y, k, ign) {
 }
 // the full-graft outline: every hull and plate sprite stamped as a gold silhouette a pixel or two out, under the real ship
 function drawOutline(X, Y, shell, bx, RA, al) {
-  const m = ctx.getTransform(), br = 0.5 + 0.5 * Math.sin(t * 6), f = Math.min(1, ogReadyT + buzzFlare * 0.7);
+  const m = (ctx.getTransform && ctx.getTransform()) || { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 }, br = 0.5 + 0.5 * Math.sin(t * 6), f = Math.min(1, ogReadyT + buzzFlare * 0.7);
   // Dec 4 (Pat): each ship glows in its own trim (cyan Lancer, gold Pike, violet Halo, mint Mantis)
   SIL = { col: ['#5fdcff', '#ffc04a', '#b88cff', '#6dffc0', '#e8f0ff'][SHIP] || '#ffc04a', base: Math.hypot(m.a, m.b) || 1, rings: [[1.7 + f, (0.16 + 0.12 * br + 0.4 * f), 'lighter'], [1.05, 0.32 + 0.2 * br + 0.4 * f, 'lighter'], [0.5, 0.7 + 0.3 * br, 'source-over']] };
   try {

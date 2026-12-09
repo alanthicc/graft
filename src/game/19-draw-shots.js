@@ -398,7 +398,7 @@ function drawTwinkle(q, k, line) {
 // Dec 7, hit feedback art step: every particle (sparks, chips, hit stars, rings, cracks, smoke, fire) steps in whole art
 // pixels, the sprites' own grid (style guide rule 1); they used to step in screen pixels, half an art pixel
 function artDot(x, y, z) {
-  const m = ctx.getTransform(), dx = m.a * x + m.c * y + m.e, dy = m.b * x + m.d * y + m.f, s = Math.hypot(m.a, m.b), q = Math.max(1, Math.round(s)), n = Math.max(1, Math.round(z * s / q));
+  const m = (ctx.getTransform && ctx.getTransform()) || { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 }, dx = m.a * x + m.c * y + m.e, dy = m.b * x + m.d * y + m.f, s = Math.hypot(m.a, m.b), q = Math.max(1, Math.round(s)), n = Math.max(1, Math.round(z * s / q));
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillRect(Math.round(dx / q - n / 2) * q, Math.round(dy / q - n / 2) * q, n * q, n * q); ctx.setTransform(m);
 }
 function drawPartsPix() {

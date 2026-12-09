@@ -2,7 +2,7 @@ const fs = require('fs'), vm = require('vm');
 const touch = process.argv[3] === 'touch';
 const js = fs.readFileSync(process.argv[2], 'utf8').match(/<script>([\s\S]*)<\/script>/)[1];
 const noop = () => {}; const grad = { addColorStop: noop };
-const ctx = new Proxy({}, { get(o, k) { if (k in o) return o[k]; if (/^create/.test(k)) return () => grad; return (...a) => { for (const v of a) if (typeof v === 'number' && !isFinite(v)) throw new Error('non-finite arg to ' + k); }; }, set(o, k, v) { o[k] = v; return true; } });
+const ctx = new Proxy({}, { get(o, k) { if (k in o) return o[k]; if (/^create/.test(k)) return () => grad; if (k === 'getTransform') return () => ({ a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 }); return (...a) => { for (const v of a) if (typeof v === 'number' && !isFinite(v)) throw new Error('non-finite arg to ' + k); }; }, set(o, k, v) { o[k] = v; return true; } });
 function el() { return { style: {}, hidden: false, classList: { toggle: noop, add: noop, remove: noop }, addEventListener: noop, setAttribute: noop, setPointerCapture: noop, blur: noop, getContext: () => ctx, getBoundingClientRect: () => ({ width: 390, height: 780 }) }; }
 const els = {}, L = {};
 const win = { devicePixelRatio: 3, addEventListener: (t, f) => (L[t] = L[t] || []).push(f), matchMedia: () => ({ matches: touch }) };
