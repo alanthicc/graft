@@ -71,7 +71,7 @@ function needler(x, delay) {
 }
 function needlerSquad(n) { n += heatExtra(2); for (let i = 0; i < n; i++) needler(40 + i * (280 / Math.max(1, n - 1)), i * 0.18); }
 function bloom(x) {
-  return spawn({ type: 'bloom', small: true, x, x0: x, y: -16, hp: 2, score: 50, boxes: [[0, 0, 13]],   // Dec 8: 1.25x rotor (was 10.5)
+  return spawn({ type: 'bloom', small: true, x, x0: x, y: -16, hp: 2, score: 50, boxes: [[0, 0, 17]],   // Dec 9: was 13, the spinning blades sat entirely outside the hitbox so shots passed through them; 17 covers the hub and the inner part of the blades, the tips stay outside
     // v46: a bloom bursts into a hoop, when shot or by itself once it is a little way down the screen
     popY: 150 + (x * 7) % 60,
     update(e, dt) {

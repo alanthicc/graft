@@ -7,7 +7,7 @@ const READ_DIM = [0, 0.1, 0.06, 0.24, 0.16, 0.08];
 // glowing pills, hit areas unchanged (b.r is untouched), so they read bolder without being harder to dodge. Per stage;
 // Stage 1 first. The art is not stretched: each art pixel goes through Scale2x (EPX), so the doubled shot is redrawn on
 // the same 2 px grid as everything else, with smooth round edges instead of big blocks (art rule 1).
-const BOLD = [1, 2, 1, 1, 1, 1];
+const BOLD = [1, 2, 2, 2, 2, 2];   // Dec 9 (Pat): Stage 1's doubled bullets read best, so every stage gets them now (was Stage 1 only)
 const boldOn = () => (BOLD[stageN] || 1) > 1;
 const BOLDC = new WeakMap(); let boldOk = false;   // the rim only widens once a bold shot has really been baked
 const pixDraw0 = (c, x, y) => pixDraw(c, x, y), pixDrawK0 = (c, x, y, k) => pixDrawK(c, x, y, k);
