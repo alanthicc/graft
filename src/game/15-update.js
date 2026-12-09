@@ -310,7 +310,9 @@ function hitEnemies() {
 function playerHit() {
   const p = player;
   if (!p.alive || p.inv > 0 || p.enter > 0 || state !== 'play' || victory || shipShielded()) return;
-  atkBroke(); p.alive = false; lives--; p.respawn = 1.6; heatAdd(-0.3); if (stageStats) stageStats.lost++;
+  atkBroke(); p.alive = false; lives--; p.respawn = 1.6; if (stageStats) stageStats.lost++;
+  // Dec 9: losing a ship no longer cools heat. Cooling on death was a life-throwing exploit (die to drop heat
+  // by 0.3 and its score multiplier), so heat now only ever falls when a graft breaks, never when a ship is lost.
   if (chain > 0) { popup(p.x, p.y - 30, 'CHAIN LOST', '#ff8f8f'); say('Chain lost.', 3); }
   chain = 0; relHeld = false; streak = 0; streakT = 0;
   clearShell(true); buzzReset();
