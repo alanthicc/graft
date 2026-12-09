@@ -143,6 +143,6 @@ const TL4 = [
   [131, () => systole()],
   [140.5, () => pulseTide(180)],
   [148, () => antibodySwarm(6)],
-  [153, () => { showBanner('WARNING', 'THE HEART IS AWAKE', '#ff5a6e', 2.8); sfx.alarm(); }],
+  [153, () => { showNamePlate('THE FIRST GRAFT', 'GUARDIAN', 'THE HEART IS AWAKE', '#ff5a6e', 2.8); sfx.alarm(); }],
   [156, () => startFirstGraft()],
 ];

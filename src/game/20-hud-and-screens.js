@@ -115,6 +115,21 @@ function drawBanner() {
   if (!banner) return;
   const b = banner, a = clamp(Math.min(b.t * 4, (b.dur - b.t) * 3), 0, 1), y = 270;
   ctx.globalAlpha = a;
+  if (b.plate) {
+    // the name slides in from the left and a bar sweeps under it
+    const u = clamp(b.t / 0.4, 0, 1), e = u * u * (3 - 2 * u), slide = (1 - e) * -56;
+    const size = b.text.length > 14 ? 26 : 30;
+    uiRows(0, y - 54, W, 84, 8, 'rgba(8,10,14,0.82)');
+    ctx.fillStyle = UI.hi; ctx.globalAlpha = a * 0.6; ctx.fillRect(8, y - 54, W - 8, 0.5); ctx.globalAlpha = a;
+    ctx.fillStyle = UI.vein; ctx.fillRect(14, y + 30, W - 28, 0.5);
+    if (b.kind) txt('WARNING  ·  ' + b.kind, W / 2, y - 40, 9, b.color, 'center', FM, 600);
+    txt(b.text, W / 2 + 1 + slide, y - 1, size, '#05070a', 'center', FD, 800); txt(b.text, W / 2 + slide, y - 2, size, b.color, 'center', FD, 800);
+    const bw = (W - 28) * clamp(b.t / 0.6, 0, 1);
+    ctx.fillStyle = b.color; ctx.fillRect(W / 2 - bw / 2, y + 8, bw, 1);
+    if (b.sub) txt(b.sub, W / 2, y + 20, 9, UI.soft, 'center', FM, 500);
+    ctx.globalAlpha = 1;
+    return;
+  }
   uiRows(0, y - 36, W, 58, 8, 'rgba(8,10,14,0.78)');
   ctx.fillStyle = UI.hi; ctx.globalAlpha = a * 0.6; ctx.fillRect(8, y - 36, W - 8, 0.5); ctx.globalAlpha = a;
   ctx.fillStyle = UI.vein; ctx.fillRect(14, y - 31, W - 28, 0.5); ctx.fillRect(14, y + 17, W - 28, 0.5);
@@ -307,7 +322,7 @@ function drawEnemy(e) {
 // danger: the screen's edges pulse red while a boss warning sounds, and throb on heat critical or your last ship
 function drawDanger() {
   let a = 0;
-  if (banner && banner.text === 'WARNING' && banner.t < banner.dur) a = 0.55 * (0.5 + 0.5 * Math.sin(banner.t * TAU * 1.05 - 1.2));
+  if (banner && (banner.text === 'WARNING' || banner.plate) && banner.t < banner.dur) a = 0.55 * (0.5 + 0.5 * Math.sin(banner.t * TAU * 1.05 - 1.2));
   else if (state === 'play' && player.alive && (heatStep >= 3 || lives === 1)) a = 0.16 * Math.max(0, Math.sin(t * TAU * 0.9));
   else if (state === 'play' && bossRef && bossRef.rage && !bossRef.dead) a = 0.2 * Math.max(0, Math.sin(t * TAU * 1.6));
   if (a <= 0.01 || RM) return;

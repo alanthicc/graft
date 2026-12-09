@@ -313,8 +313,17 @@ function drawTracers() {
   }
   ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
 }
+function drawWaveRoomBg() {
+  // Dec 9 (Pat): the wave room is a bare black stage with a faint grid, so a wave can be read and tuned
+  // without the stage scenery getting in the way. Grid every 36 (a graze diameter), stronger every 180 (half the playfield).
+  ctx.fillStyle = '#050608'; ctx.fillRect(-20, -20, W + 40, H + 40);
+  ctx.lineWidth = 1;
+  for (let x = 0; x <= W; x += 36) { ctx.strokeStyle = x % 180 === 0 ? 'rgba(140,170,200,0.16)' : 'rgba(140,170,200,0.07)'; ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
+  for (let y = 0; y <= H; y += 36) { ctx.strokeStyle = y % 180 === 0 ? 'rgba(140,170,200,0.16)' : 'rgba(140,170,200,0.07)'; ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+}
 function drawBackground() {
   if (state === 'title' || (state === 'options' && optFrom === 'title')) { drawTitleBg(); return; }
+  if (practice && practice.kind === 'wave') { drawWaveRoomBg(); return; }
   if (stageN >= 2 && !onTitle()) { drawDeepBackground(); return; }
   if (skyGL()) { ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cvs.width, cvs.height); ctx.restore(); }
   else drawSky2D();

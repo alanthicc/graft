@@ -25,7 +25,7 @@ function hbFlak(x, y, a, n, spd) {
 }
 function startMidboss() {
   holdTimeline = true;
-  showBanner('WARNING', 'A GUNSHIP FLEET IS CLOSING', '#ff6b7e', 2.4); sfx.alarm();
+  showNamePlate('HALBERD FLEET', 'SENTINEL', 'A GUNSHIP FLEET IS CLOSING', '#ff6b7e', 2.4); sfx.alarm();
   later(2.2, startHalberd);
 }
 function hfAlive(h) { return enemies.filter(o => o.parent === h && o.fleet && !o.dead); }

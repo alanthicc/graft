@@ -6,7 +6,7 @@
 // once and the stretch between the two points repeats. Without them the whole song repeats, trimmed of silence.
 const SONG_SLOTS = { title: 'title', vault: 'stage1', hive: 'stage2', corona: 'stage3', heart: 'stage4', root: 'stage5',
   bwarden: 'boss1', bmatriarch: 'boss2', bcorona: 'boss3', bfirst: 'boss4', broot: 'boss5', boss: 'boss', ending: 'ending',
-  hangar: 'hangar', results: 'results', gameover: 'gameover' };   // Dec 6: Pat's songs for screens that had none
+  hangar: 'hangar', results: 'results', gameover: 'gameover', wave: 'wave' };   // Dec 6: Pat's songs for screens that had none; Dec 9: the wave room's own slot, silent until a wave.mp3 is dropped in music/
 const SONG_RMS = 1.4;   // how loud a song plays into musicGain (the band sits about here)
 // songs in music/ are mastered to one loudness (stage2's loop: -8.8 LUFS integrated), so they all get the same lift,
 // the one stage2 got from SONG_RMS; only songs dropped onto the game are levelled by their own RMS

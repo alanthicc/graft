@@ -5,6 +5,9 @@ function addScore(n, flat) {
   while (score >= nextExtra) { nextExtra = EXTRA_AT.find(v => v > nextExtra) || Infinity; lives++; sfx.oneup(); showToast('EXTRA SHIP', '#b8ffcf'); }
 }
 function showBanner(text, sub, color, dur) { voiceFor(text); banner = { text, sub: sub || '', t: 0, dur: dur || 2.6, color: color || '#e6f2ea' }; }
+// Dec 9: a boss name plate — the boss's name big, with WARNING and its rank as a kicker and its warning line
+// below, so the name is the headline instead of the word WARNING. Same banner slot, same alarm.
+function showNamePlate(name, kind, sub, color, dur) { voiceFor('WARNING'); banner = { text: name, kind: kind || '', sub: sub || '', t: 0, dur: dur || 2.6, color: color || '#e6f2ea', plate: true }; }
 function showToast(text, color) { voiceFor(text); toast = { text, t: 0, color: color || '#ffd79a' }; }
 function later(s, fn) { delayed.push({ t: s, fn }); }
 function spawn(e) { if (e.boxes) { const k = ENEMY_S * (e.boss || e.bigPart ? BOSS_S : 1); e.boxes = e.boxes.map(b => [b[0] * k, b[1] * k, b[2] * k]); } e.t = e.t || 0; e.flashT = 0; e.dead = false; e.gone = false; e.maxhp = e.maxhp || e.hp; enemies.push(e); if (e.type) galMeet(e.type); return e; }

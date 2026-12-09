@@ -557,6 +557,6 @@ const TL2 = [
   [116.5, () => turret(180, { mode: 'spiral', hy: 112, stay: 6.5, hp: 60, armor: true })],
   [122, () => crosshair(180)],   // Dec 4: the run-up to the Matriarch was nearly empty
   [124.5, () => miteSwarm('center', 8)],
-  [128.5, () => { showBanner('WARNING', 'THE MATRIARCH STIRS', '#ff6b7e', 2.8); sfx.alarm(); }],
+  [128.5, () => { showNamePlate('HIVE MATRIARCH', 'GUARDIAN', 'THE MATRIARCH STIRS', '#ff6b7e', 2.8); sfx.alarm(); }],
   [131.5, () => startMatriarch()],
 ];

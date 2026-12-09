@@ -52,7 +52,9 @@ function briarWheel(x) {
     if (gTick(e, 'ra', 0.24, dt, 0.12)) { e.rr = (e.rr ?? 0.5) - 0.27; for (let k = 0; k < 3; k++) eshotX(e.x, e.y + 8, e.rr + k * TAU / 3, 82, null, thornsOn()); }
     if (gTick(e, 'sc', 2, dt, 1.4) && thornsOn()) {
       sfx.needlerFire && sfx.needlerFire(e.x);
-      for (const s of [-1, 1]) { const sx = e.x + s * 26, sy = e.y + 12; rod(sx, sy, Math.atan2(player.y + 20 - sy, player.x + s * 30 - sx), 6, 160, 250, true); }
+      // Dec 9 (graze lines): the scissors, fixed — a slow red fan from each side muzzle, crossing in under the
+      // wheel, instead of rods aimed at the player
+      for (const s of [-1, 1]) { const sx = e.x + s * 26, sy = e.y + 12, c = Math.PI / 2 + s * 0.4; for (let k = -1; k <= 1; k++) eshotX(sx, sy, c + k * 0.28, 105, null, true); }
     }
   }, { life: 7.5 });
 }

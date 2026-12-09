@@ -21,7 +21,7 @@ function chNote(x, y, a, spd, o) { return eshotX(x, y, a, spd, Object.assign({ l
 function chCantorMouth(m) { return [m.x, m.y + CH_CANTOR + 16]; }
 function startChoir() {
   holdTimeline = true;
-  showBanner('WARNING', 'SOMETHING IS SINGING', '#ff9cc8', 2.4); sfx.alarm();
+  showNamePlate('THE CHOIR', 'SENTINEL', 'SOMETHING IS SINGING', '#ff9cc8', 2.4); sfx.alarm();
   later(2.2, () => {
     const m = bossRef = spawn({ type: 'choir', name: 'THE CHOIR', x: 180, y: -120, hp: 0, maxhp: 0, armor: true, boss: true, big: true, invuln: true, score: 15000, phase: 'enter', life: 0, shotT: 1, t2: 2, childMax: CH_ROWS.length * 6, scream: false, conduct: 0, hymnT: 0,
       boxes: [[0, CH_CANTOR / CH_K, 16 / CH_K]],
