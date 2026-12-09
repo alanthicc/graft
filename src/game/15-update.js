@@ -36,6 +36,7 @@ function update(dt) {
   s4Tick(dt);
   if (state === 'play') escortTick(dt);   // v36: a light stream of fodder during the mid-bosses
   if (state === 'play' && practice && practice.kind === 'mid') practiceMidTick(dt);
+  if (state === 'play' && practice && practice.kind === 'wave') practiceWaveTick(dt);
   if (state === 'play' && !holdTimeline) { stageT += dt; while (evIdx < TIMELINE.length && TIMELINE[evIdx][0] <= stageT) TIMELINE[evIdx++][1](); }
   if (relHeld) { relHeldT += dt; if (!relDone && relHeldT >= 0.4) { relDone = true; release(true); } }
   updatePlayer(dt); updateOgReady(dt); updateLesson(dt);

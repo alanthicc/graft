@@ -76,6 +76,7 @@ function drawHUD() {
   for (let i = 0; i < Math.min(lives - 1, 6); i++) drawShip(W - 16 - i * 16, 17, 0.45);
   if (MODE.key !== 'arcade') txt(MODE.name, W - 10, 40, 8, UI.sub, 'right', FM, 500);
   if (heat >= 0.05) txt('HEAT x' + heatScore().toFixed(2), W - 10, 51, 8, ['#ffcf7a', '#ffcf7a', '#ff9a4a', '#ff5d6c', '#ff5d6c'][heatStep], 'right', FM, 500);
+  if (practice && practice.kind === 'wave' && practice.waves) txt('WAVE ' + (practice.wave + 1) + '/' + practice.waves.length + ' · ' + practice.waves[practice.wave].name.toUpperCase(), W / 2, 62, 8, '#9fd8ff', 'center', FM, 500);
   if (bossRef && !bossRef.dead && bossRef.phase !== 'enter') {
     let hp = Math.max(0, bossRef.hp), max = bossRef.maxhp + (bossRef.childMax || 0);
     for (const e of enemies) if (e.parent === bossRef && !e.dead && !e.steal) hp += Math.max(0, e.hp);   // v53: grabbers and stolen plates aren't part of its health
