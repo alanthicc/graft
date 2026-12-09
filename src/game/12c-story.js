@@ -153,7 +153,7 @@ function fireWave(i) {
   practice.wave = ((i % practice.waves.length) + practice.waves.length) % practice.waves.length;
   const w = practice.waves[practice.wave];
   clearField(true); holdTimeline = true; TIMELINE = []; evIdx = 0;
-  showToast('WAVE ' + (practice.wave + 1) + '/' + practice.waves.length + ' · ' + w.name + '  (Q/E TO CHANGE)', '#9fd8ff');
+  showToast('WAVE ' + (practice.wave + 1) + '/' + practice.waves.length + ' · ' + w.name + '  (Q/E OR ' + padBtnName(3) + '/' + padBtnName(1) + ' TO CHANGE)', '#9fd8ff');
   w.fn(); practice.wait = 0;
 }
 function waveStep(d) { if (practice && practice.kind === 'wave') fireWave(practice.wave + d); }

@@ -30,6 +30,18 @@ function graftClamp(g) {
 }
 // the seed seats in its slot: a bead of light starts down the tendril
 function graftSeat(g) { g.pop = 1; gvSeat(g); gfVeins.push({ ring: g.ring, slot: g.slot, t: 0, run: g.run || 1 }); }
+function ringCompleteBeat(ri) {
+  // Dec 9 (Pat): a completed ring pays off at once — half a second of invulnerability, a chime, a wave
+  // and a popup, so the moment reads as a reward (Akai Katana's routing-invincibility beat, in GRAFT's
+  // language). The heavy ring-lock sound still lands on the next graft catch, as before.
+  if (!player.alive || state !== 'play') return;
+  player.inv = Math.max(player.inv, 0.5);
+  wave(player.x, player.y, 0.9, 0.6);
+  popup(player.x, player.y - 46, 'RING LOCKED', '#ffd79a');
+  tone(990, 0.12, 'triangle', 0.07); later(0.1, () => tone(1320, 0.16, 'triangle', 0.07));
+  rumble(0.5, 0.3, 160);
+  gfLock = Math.max(gfLock, 0.8);   // reuse the armour-plate flash so the lock reads on the ship too
+}
 function graftLock() {
   gfLock = 1; shake = Math.max(shake, 0.24); wave(player.x, player.y, 0.7, 0.45); rumble(0.85, 0.5, 170);
   for (let i = 0; i < 6; i++) { const a = i * TAU / 6, r = (RING_R[2] + 7) * shellK; spark(player.x + Math.cos(a) * r, player.y + Math.sin(a) * r, 2, '#ffe2a8', 80); }
