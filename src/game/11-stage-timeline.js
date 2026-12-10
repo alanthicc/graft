@@ -17,7 +17,7 @@ const TL1 = [
   [27, () => { sower(180, { ty: 120 }); droneWave('center', 5, { fan: 1 }); }],
   [29.5, () => { supplyPod(96); supplyPod(264, { core: true }); }],   // Dec 7 destructibles: the right-hand pod always hides a graft core
   [32, () => { thornsFlag = true; showBanner('THORNS', 'RED SHOTS CRACK YOUR SHELL', '#ff5d6c', 2.6); }],
-  [34, () => { needler(80, 0, { fan: 1 }); needler(280, 0.3, { fan: 1 }); droneWave('center', 4, { fan: 1 }); }],
+  [34, () => { needler(80, 0, { fan: 1, volley: 4 }); needler(280, 0.3, { fan: 1, volley: 4 }); droneWave('center', 4, { fan: 1 }); }],
   [37, () => { sower(180); needler(60, 0.5, { fan: 1 }); needler(300, 0.8, { fan: 1 }); }],
   [40.5, () => { droneWave('right', 6, { fan: 1 }); needler(120, 0.4, { fan: 1 }); needler(240, 0.7, { fan: 1 }); }],
   [41.5, () => briarWheel(180)],   // Dec 4 (Pat: fill the thin stretches): the thorns' first real test

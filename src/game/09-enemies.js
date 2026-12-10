@@ -61,13 +61,16 @@ function sower(x, o) {
 function sowerHelix(ty, o) { o = o || {}; sower(124, { mode: 'helix', ph: 0, ty: ty || 108, lane: o.lane }); sower(236, { mode: 'helix', ph: Math.PI, ty: ty || 108, lane: o.lane }); }
 function needler(x, delay, o) {
   o = o || {};
-  const make = () => spawn({ type: 'needler', x, y: -24, ty: 110 + Math.abs(x - 180) * 0.6, hp: 6, score: 300, phase: 0, fan: o.fan || 0, boxes: [[0, 0, 15]],
+  const make = () => spawn({ type: 'needler', x, y: -24, ty: 110 + Math.abs(x - 180) * 0.6, hp: 6, score: 300, phase: 0, fan: o.fan || 0, volley: o.volley || 1, n: 0, boxes: [[0, 0, 15]],
     update(e, dt) {
       e.t += dt;
       if (e.phase === 0) { e.y += (e.ty - e.y) * Math.min(1, dt * 4); if (e.ty - e.y < 3) { e.phase = 1; e.t = 0; sfx.needlerAim(e.x); } }
       else if (e.phase === 1) {
-        if (e.t > 0.35 && !e.fired) {
-          e.fired = true; sfx.needlerFire(e.x);
+        // Dec 9 (graze lines): the deep red wave — a fan needler throws one fan every 0.35s, volley deep, so
+        // the wave is 3-5 rows deep with a readable gap between rows; a volley of 1 fires once and dives at
+        // 0.7s, exactly as before, so single-shot needlers everywhere else are untouched
+        if (e.t > 0.35 + e.n * 0.35 && e.n < e.volley) {
+          e.n++; sfx.needlerFire(e.x);
           // Dec 7: the shot leaves the muzzle of the redrawn needler's long gun
           const my = e.y + 38;
           // Dec 9 (graze lines): needlers are the red-dart voice — fixed geometry, never aimed. A side needler
@@ -81,7 +84,7 @@ function needler(x, delay, o) {
           // scissors; one near the middle threads a pink rod straight down the gap at you
           else { const tx = player.x + (e.x < 180 ? -34 : 34), ty = player.y + 30; rod(e.x, my, Math.atan2(ty - my, tx - e.x), 8, 150, 262, true); }
         }
-        if (e.t > 0.7) { e.phase = 2; e.vx = e.x < 180 ? -190 : 190; e.vy = 210; sfx.needlerDive(e.x); }
+        if (e.t > 0.35 + (e.volley - 1) * 0.35 + 0.35) { e.phase = 2; e.vx = e.x < 180 ? -190 : 190; e.vy = 210; sfx.needlerDive(e.x); }
       } else { e.x += e.vx * dt; e.y += e.vy * dt; if (e.y > H + 30 || e.x < -30 || e.x > W + 30) e.gone = true; }
     }, onDeath(e) { sfx.needlerDie(e.x); }, draw: drawNeedler });
   if (delay) later(delay, make); else make();
