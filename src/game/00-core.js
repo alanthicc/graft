@@ -22,6 +22,7 @@ const RM = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)'
 // Dec 3 (Pat): FLASHES in the options. SOFT dims every white flash to about a third; the device's reduced-motion
 // setting halves them as before
 let softFlash = store('graft.flash') === '1';
+let hitboxOn = store('graft.hitbox') !== '0';   // Dec 10 (Pat): show the hitbox ring round the core; on by default
 const flashK = () => softFlash ? 0.35 : RM ? 0.5 : 1;
 const TAU = Math.PI * 2;
 // ships are drawn bigger than their design size (bullets keep theirs); art/steel sprites are rendered at this scale

@@ -1,5 +1,5 @@
 // ---------- the graft shell ----------
-const RING_N = [6, 12, 18], RING_R = [18, 27, 36], RING_SPIN = [0.5, 0.36, 0.24], GRAZE_R = 18, RIPE_TIME = 4;
+const RING_N = [6, 12, 18], RING_R = [18, 27, 36], RING_SPIN = [0.5, 0.36, 0.24], GRAZE_R = 18, RIPE_TIME = 4, CORE_HIT_R = 3.8;   // CORE_HIT_R: hit distance for a standard bullet (b.r 4: 4*0.55 + 1.6) — the ring the hitbox toggle draws
 // a grafted seed is caught by a tendril: it lashes out for GRAFT_REACH of GRAFT_FLY seconds, then reels the seed in
 const GRAFT_FLY = 0.26, GRAFT_REACH = 0.4;   // the bite lands 104 ms after the catch (Pat preferred this to a snappier 84 ms)
 const rings = [new Array(6).fill(null), new Array(12).fill(null), new Array(18).fill(null)];
@@ -25,6 +25,7 @@ function addGraft(bx, by) {
   const [ri, si] = pick;
   const g = rings[ri][si] = { ring: ri, slot: si, age: 0, fly: GRAFT_FLY, fx: bx, fy: by, regrow: lpSocks[ri * 100 + si] !== undefined };
   graftFeelAdd(g);
+  chainT = CHAIN_TIME;   // Dec 10 (Pat): a graft resets the chain-decay timer
   if (ringCount(ri) === RING_N[ri] && graftCount() < 36) { ringLockPending = true; g.ringLock = true; ringCompleteBeat(ri); }   // a whole ring just locked
   return g;
 }
@@ -58,6 +59,9 @@ function breakGraft(ri, si) {
   sfx.armor(bx); impact('crack', gate('crackHit', 160) ? 1 : 0.45);   // a burst of darts: one freeze, then lighter jolts
   if (before > 0 && ringCount(ri) === 0 && chain > 0) { chain--; sfx.chainDown(); popup(player.x, player.y - 40, 'CHAIN -1', '#ff8f8f'); }
 }
+// Dec 10 (Pat): graft colour, mint fresh to amber ripe. Two uses, do not confuse them: (1) the OLD ORB LOOK —
+// the fallback discs/cells in drawShellPix and drawShellAt's no-art branch, which never run with the ship art;
+// (2) LIVE — the flying seed shards (drawSeedShards) and the ripe tendril pulse, which do use this colour.
 function graftColor(g, a) {
   const k = Math.min(1, g.age / RIPE_TIME);
   const r = Math.round(184 + (255 - 184) * k), gg = Math.round(255 + (179 - 255) * k), b = Math.round(207 + (71 - 207) * k);
@@ -113,8 +117,11 @@ function release(all) {
   if (hot) popup(p.x, p.y - 70, 'HOT PLATES x2  (' + hot + ')', '#ffb347');
   if (bank) popup(p.x, p.y - 58, 'BUZZ BANK +' + Math.round(bank * chainMult() * MODE.scoreK), '#ffd27a');
   bestRelease = Math.max(bestRelease, N); if (stageStats) stageStats.rel = Math.max(stageStats.rel, N);
-  if (N >= 6) heatAdd(0.006 + N * 0.0008);
+  // Dec 10 (Pat): release as a bet — heat per release ~3x what it was, so a full 36-plate release moves about half a heat step.
+  // The cost is shown at the moment of the decision: a +HEAT popup at the ship and the HEAT line pops, like the CHAIN line does
+  if (N >= 6) { const h0 = heat; heatAdd(0.006 + N * 0.003); if (heat > h0) { hudHeatFlashT = t; popup(p.x, p.y - 106, '+HEAT', '#ff9a4a'); } }
   if (N >= 12) { chain = Math.min(10, chain + 1); bestChain = Math.max(bestChain, chain); popup(p.x, p.y - 60, 'CHAIN ' + chain, '#b8ffcf'); if (!(all && N === 36)) say(chain >= 10 ? 'Max chain!' : 'Chain ' + CHAIN_WORDS[chain] + '.', 2); }
+  chainT = CHAIN_TIME;   // Dec 10 (Pat): a release resets the chain-decay timer
   const R = 40 + 4 * N;
   // the halo bursts out from the ship and wipes out every enemy bullet it passes over (15-update.js sweeps it each frame)
   haloSweep(p.x, p.y, R * 0.45 + 4);

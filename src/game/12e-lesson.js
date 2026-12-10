@@ -8,7 +8,7 @@ const LESSON = [
   { say: () => padMode ? 'Fly with the stick. Only the white core at your center can be hit.' : touchMode ? 'Drag anywhere to fly. Only the white core at your center can be hit.' : 'Fly with the arrows or WASD. Only the white core at your center can be hit.',
     done: (l) => l.moved > 90, min: 3, max: 9 },
   { say: () => 'Brush past pink seeds. They stick to your ship as grafts, and grafts are armor.', done: (l) => stats.grafts - l.g0 >= 6, min: 3, max: 30 },
-  { say: () => 'Grafts ripen from pink to amber. Ripe ones are worth much more.', done: () => false, min: 4.5, max: 4.5 },
+  { say: () => 'Grafts ripen from green to amber. Ripe ones are worth much more.', done: () => false, min: 4.5, max: 4.5 },   // Dec 10 (Pat): green to amber, not pink — the beads on the plates go green fresh to amber ripe; pink was the old orb look
   { say: () => 'Tap ' + relName() + ' to fire your outer ring of grafts as a seed burst.', done: (l) => stats.releases > l.r1, min: 2.5, max: 25 },
   { say: () => 'Hold ' + relName() + ' to fire the whole shell. Twelve seeds or more builds your chain.', done: (l) => stats.releases > l.r1, min: 3, max: 18 },
   { say: () => 'Red thorns crack grafts. Dodge them. Good luck, Wren.', done: () => false, min: 4.5, max: 4.5 },

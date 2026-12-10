@@ -174,6 +174,10 @@ function drawArmour(cx, cy, list, layer, k, sx) {
     const ripe = g.age >= RIPE_TIME, pu = ripe ? 0.7 + 0.3 * Math.sin(t * 8 + g.slot) : 0.8;
     glowDot(r[2], r[3], ripe ? 3.6 : 2.8, ripe ? `rgba(255,180,80,${0.5 * pu})` : `rgba(110,255,170,${0.4 * pu})`);
     ctx.fillStyle = ripe ? '#ffd98a' : '#a8ffcc'; tDisc(r[2], r[3], 0.55);
+    // Dec 10 (Pat): ripen flash — a brief amber pop the moment a plate turns ripe, so ripening reads on the ship.
+    // The bead alone is ~2px on a phone; this fires once per plate (age crosses RIPE_TIME) and fades in 0.35s.
+    const rAge = g.age - RIPE_TIME;
+    if (rAge >= 0 && rAge < 0.35) glowDot(r[2], r[3], 5.5, `rgba(255,190,90,${0.55 * (1 - rAge / 0.35)})`);
   }
   ctx.globalCompositeOperation = 'source-over';
   ctx.restore();

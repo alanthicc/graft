@@ -22,6 +22,8 @@ function update(dt) {
   if (toast) { toast.t += dt; if (toast.t > 2.8) toast = null; }
   shake = Math.max(0, shake - dt * 1.5); flash = Math.max(0, flash - dt); updateOvergrowthFx(dt); updateResults();
   if (streakT > 0 && state === 'play') { streakT -= dt; if (streakT <= 0) endStreak(); }
+  // Dec 10 (Pat): chain decay — the chain leaks one step at a time if you stop grafting or releasing
+  if (chainT > 0 && chain > 0 && state === 'play') { chainT -= dt; if (chainT <= 0) { chain--; sfx.chainDown(); popup(player.x, player.y - 40, 'CHAIN -1', '#ff8f8f'); chainT = chain > 0 ? CHAIN_TIME : 0; } }
   if (stageStats && state === 'play') {
     stageStats.chain = Math.max(stageStats.chain, chain); stageStats.t += dt;
     // the guardian's clock runs from the end of its intro to its death
@@ -315,7 +317,7 @@ function playerHit() {
   // Dec 9: losing a ship no longer cools heat. Cooling on death was a life-throwing exploit (die to drop heat
   // by 0.3 and its score multiplier), so heat now only ever falls when a graft breaks, never when a ship is lost.
   if (chain > 0) { popup(p.x, p.y - 30, 'CHAIN LOST', '#ff8f8f'); say('Chain lost.', 3); }
-  chain = 0; relHeld = false; streak = 0; streakT = 0;
+  chain = 0; chainT = 0; relHeld = false; streak = 0; streakT = 0;
   clearShell(true); buzzReset();
   sfx.die(p.x); explode(p.x, p.y, 1.8, '#e6fff4'); impact('player');
   if (lives === 1) later(1.7, () => { if (state === 'play') { showToast('LAST SHIP', '#ff5d6c'); sfx.danger(); } });

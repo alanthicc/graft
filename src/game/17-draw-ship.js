@@ -224,6 +224,9 @@ function drawShellAt(cx, cy, list, k) {
   if (artOk('st_ship')) { drawTendrils(cx, cy, list, k || 1); drawGraftSkin(list); return drawSeedShards(cx, cy, list); }
   if (PIX) return drawShellPix(cx, cy, list, k || 1);
   drawTendrils(cx, cy, list, k || 1); drawGraftSkin(list);
+  // Dec 10 (Pat): OLD ORB LOOK, fallback only — this branch runs only when the ship art is missing (?art=0).
+  // The live plates are armour sprites (drawArmour) with a bead of light that goes green fresh to amber ripe.
+  // The mint-to-amber discs below are the old look, not the live one: do not "fix" their colours.
   // glow
   ctx.globalCompositeOperation = 'lighter';
   for (const g of list) {
@@ -436,8 +439,11 @@ function drawCoreRaw() {
     ctx.fillStyle = '#ffffff'; pxDisc(p.x, p.y, dr);
     ctx.fillStyle = st ? 'rgba(255,255,255,0.45)' : 'rgba(255,255,255,0.85)'; pxDisc(p.x, p.y, st ? 5.2 : 5, 1);
     // Dec 9: the graze ring — a faint circle at the graze radius, flaring each time a bullet enters it, so the
-    // player can see where a seed gets caught (the Focus ring at 10 is the hitbox; this one at 18 is the catch)
+    // player can see where a seed gets caught (the Focus ring at 10 is a precision guide; this one at 18 is the catch)
     ctx.globalAlpha = 0.12 + grazeFlash * 0.45; ctx.fillStyle = '#b8ffcf'; pxArc(p.x, p.y, GRAZE_R, 0, TAU, 1); ctx.globalAlpha = 1;
+    // Dec 10 (Pat): the hitbox ring — a thin white circle at the exact hit distance for a standard bullet, so the
+    // player can see the edge of the core, not just its centre. Options toggle, on by default, always visible.
+    if (hitboxOn) { ctx.globalAlpha = 0.7; ctx.fillStyle = '#ffffff'; pxArc(p.x, p.y, CORE_HIT_R, 0, TAU, 1); ctx.globalAlpha = 1; }
     if (focusing) {
       ctx.fillStyle = 'rgba(184,255,207,0.8)';
       for (let i = 0; i < 8; i++) pxArc(p.x, p.y, 10, i * TAU / 8, i * TAU / 8 + TAU / 16, 1);
@@ -456,6 +462,9 @@ function drawCoreRaw() {
   ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(p.x, p.y, dr, 0, TAU); ctx.fill();
   ctx.strokeStyle = st ? 'rgba(255,255,255,0.45)' : 'rgba(255,255,255,0.85)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(p.x, p.y, st ? 5.2 : 4.6, 0, TAU); ctx.stroke();
   ctx.strokeStyle = 'rgba(184,255,207,' + (0.12 + grazeFlash * 0.45).toFixed(2) + ')'; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(p.x, p.y, GRAZE_R, 0, TAU); ctx.stroke();
+  // Dec 10 (Pat): the hitbox ring — a thin white circle at the exact hit distance for a standard bullet, so the
+  // player can see the edge of the core, not just its centre. Options toggle, on by default, always visible.
+  if (hitboxOn) { ctx.strokeStyle = 'rgba(255,255,255,0.7)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(p.x, p.y, CORE_HIT_R, 0, TAU); ctx.stroke(); }
   if (focusing) {
     ctx.strokeStyle = 'rgba(184,255,207,0.8)'; ctx.setLineDash([3, 3]);
     ctx.beginPath(); ctx.arc(p.x, p.y, 10, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
@@ -464,6 +473,9 @@ function drawCoreRaw() {
   }
 }
 
+// Dec 10 (Pat): OLD ORB LOOK, fallback only — pixel mode when the ship art is missing (?art=0). The live plates
+// are armour sprites (drawArmour) with a bead of light that goes green fresh to amber ripe; the mint-to-amber
+// cells below are the old look, not the live one: do not "fix" their colours.
 // pixel mode: grafts as pixel cells tied back to the ship by pixel tendrils
 function drawShellPix(cx, cy, list, k) {
   drawTendrils(cx, cy, list, k); drawGraftSkin(list);

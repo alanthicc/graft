@@ -68,7 +68,7 @@ function diamond(x, y, r, col) { ctx.fillStyle = col; for (let i = -r; i < r; i 
 let hudPrevChain = 0, hudChainFlashT = -99, hudPrevHeatStep = 0, hudHeatFlashT = -99, hudScoreFlashT = -99;
 function drawHUD() {
   const cm = chainMult(), st = streak >= 3;
-  plate(5, 5, st ? 198 : 148, 50, { vein: true, node: 12 });
+  plate(5, 5, st ? 224 : 148, 50, { vein: true, node: 12 });
   const sf = clamp(1 - (t - hudScoreFlashT) / 0.4, 0, 1);
   txt(pad(score, 8), 12, 21, 15 + sf * 3, UI.txt);
   txt('HI ' + pad(attract ? hiscore : Math.max(hiscore, score), 8), 12, 33, 9, UI.sub, 'left', FM, 500);
@@ -77,8 +77,11 @@ function drawHUD() {
   hudPrevChain = chain;
   const cf = clamp(1 - (t - hudChainFlashT) / 0.4, 0, 1);
   txt('CHAIN ' + chain, 12, 46, 10 + cf * 4, chain ? UI.seed : UI.mute);
-  txt('x' + cm.toFixed(1), 72, 46, 10 + cf * 4, chain ? UI.amber : UI.mute);
-  if (st) { ctx.globalAlpha = 0.5 + 0.5 * clamp(streakT / STREAK_TIME, 0, 1); txt('STREAK ' + streak + ' x' + streakMult().toFixed(1), 110, 46, 10, '#ff9cc8'); ctx.globalAlpha = 1; }
+  // Dec 10 (Pat): the multiplier sits at 86, not 72 — at chain 10 the flashing CHAIN text ends at 82.5 and used to run into it
+  txt('x' + cm.toFixed(1), 86, 46, 10 + cf * 4, chain ? UI.amber : UI.mute);
+  // Dec 10 (Pat): chain decay — the countdown ticks next to the chain, red under 2s (Ketsui's ticking number, not a bar)
+  if (chain > 0) txt(Math.ceil(chainT), 124, 46, 8, chainT <= 2 ? '#ff8f8f' : UI.sub);
+  if (st) { ctx.globalAlpha = 0.5 + 0.5 * clamp(streakT / STREAK_TIME, 0, 1); txt('STREAK ' + streak + ' x' + streakMult().toFixed(1), 134, 46, 10, '#ff9cc8'); ctx.globalAlpha = 1; }
   for (let i = 0; i < Math.min(lives - 1, 6); i++) drawShip(W - 16 - i * 16, 17, 0.45);
   if (MODE.key !== 'arcade') txt(MODE.name, W - 10, 40, 8, UI.sub, 'right', FM, 500);
   if (heatStep > hudPrevHeatStep) hudHeatFlashT = t;
