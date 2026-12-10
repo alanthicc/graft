@@ -78,7 +78,9 @@ function needler(x, delay, o) {
           // threads a slow pink rod straight down, a line to ride along
           if (e.fan) {
             if (Math.abs(e.x - 180) < 45) rod(e.x, my, Math.PI / 2, 9, 85, 150, false, { look: 0 });
-            else { const c = Math.PI / 2 + (e.x < 180 ? -0.45 : 0.45); for (let k = -2; k <= 2; k++) eshotX(e.x, my, c + k * 0.15, 105, null, true); }
+            // Dec 9 (graze lines): the red fan is 6 shots in a row, like the drone fan but wider — a spread
+            // you can read as a fan, not a single dart
+            else { const c = Math.PI / 2 + (e.x < 180 ? -0.45 : 0.45); for (let k = 0; k < 6; k++) eshotX(e.x, my, c + (k - 2.5) * 0.15, 105, null, true); }
           } else if (Math.abs(e.x - 180) < 45) rod(e.x, my, aim(e.x, my), 9, 92, 180, false, { look: 0 });
           // v46, the pincer: needlers out to the side fire long red rods that pass just beside you and close like
           // scissors; one near the middle threads a pink rod straight down the gap at you
