@@ -102,8 +102,10 @@ function s4Live(b) {
   let fresh = 0;   // rows at the top that scrolled in and need working out now
   if (L.d0 === null || S4.d - L.d0 >= LH * sc || S4.d < L.d0) { L.d0 = Math.floor(S4.d / sc) * sc; fresh = LH; }
   else if (S4.d - L.d0 >= sc) { const k = Math.floor((S4.d - L.d0) / sc); L.im.data.copyWithin(k * LW * 4, 0, (LH - k) * LW * 4); L.d0 += k * sc; fresh = k; }
-  const par = L.n++ & 3;
-  for (let y = 0; y < LH; y++) if (y < fresh || (y & 3) === par) s4LiveRow(L, y, T, cb);
+  // Dec 10 frame-rate pass: an eighth of the rows per frame instead of a quarter — the sea moves slowly, so a
+  // row refreshing every 8 frames instead of every 4 is invisible, and it roughly halves this function's cost.
+  const par = L.n++ & 7;
+  for (let y = 0; y < LH; y++) if (y < fresh || (y & 7) === par) s4LiveRow(L, y, T, cb);
   L.g.putImageData(L.im, 0, 0);
   ctx.save(); ctx.imageSmoothingEnabled = false; ctx.drawImage(L.c, 0, 0, LW, LH, 0, Math.round(S4.d - L.d0 - sc), LW * sc, LH * sc); ctx.restore();
   return true;

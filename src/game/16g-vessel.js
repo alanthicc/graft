@@ -216,6 +216,7 @@ function drawVessel(b) {
     XLR[y] = xlR; XRR[y] = xrR; XLF[y] = xlF; XRF[y] = xrF;
     // the inside fades in as the walls arrive, so the vessel's mouth swallows the sea instead of cutting it off
     const fa = clamp(er * 2.2, 0, 1), A = Math.round(fa * 255), keep = A >= 255 ? 0xffffffff : ((A << 24) | 0xffffff) >>> 0;
+    const opaque = A >= 255;   // Dec 10 (frame-rate pass): most rows are fully opaque, so the & keep fade below is a no-op for them
     const glow = clamp(sq / VES_SQ, 0, 1) * 0.7, lip = vPack(LIP[0] + (HOT[0] - LIP[0]) * glow, LIP[1] + (HOT[1] - LIP[1]) * glow, LIP[2] + (HOT[2] - LIP[2]) * glow);
     const gr = ((wr | 0) & 127) * 128, fr = ((wf | 0) & 127) * 128, fw = 1 / sF, G = T.grain;
     const aL = clamp(Math.ceil(xlR), 0, W), bL = clamp(Math.ceil(xlF), 0, W), bR = clamp(Math.floor(xrF) + 1, 0, W), aR = clamp(Math.floor(xrR) + 1, 0, W);
@@ -234,9 +235,9 @@ function drawVessel(b) {
       const x0 = q ? bR : aL, x1 = q ? aR : bL, F = q ? T.faceR : T.faceL, ia = q ? xrR : xlR, span = (q ? xrF : xlF) - ia;
       for (let x = Math.ceil(x0 / S); x < x1 / S; x++) {
         const xx = x * S, v = Math.abs(span) < 0.5 ? 0 : clamp((xx - ia) / span, 0, 1), wv = wr + (wf - wr) * v; let m = wv % 26; if (m < 0) m += 26; let vi = v * 63 | 0;
-        if (A2) { const Fa = A2.faces[q], row = ((wv % Fa.h) + Fa.h) % Fa.h | 0; buf[o + x] = Fa.lv[li][row * Fa.w + Math.min(Fa.w - 1, (v * Fa.w) | 0)] & keep; continue; }
+        if (A2) { const Fa = A2.faces[q], row = ((wv % Fa.h) + Fa.h) % Fa.h | 0, px = Fa.lv[li][row * Fa.w + Math.min(Fa.w - 1, (v * Fa.w) | 0)]; buf[o + x] = opaque ? px : px & keep; continue; }
         if (m < 1.8) vi = Math.min(63, vi + 12); else if (m < 3.2) vi = Math.max(0, vi - 7);
-        buf[o + x] = F[G[gr + (xx & 127)] * 64 + vi] & keep;
+        const px = F[G[gr + (xx & 127)] * 64 + vi]; buf[o + x] = opaque ? px : px & keep;
       }
     }
     // the floor, darker where it meets the walls
@@ -249,15 +250,15 @@ function drawVessel(b) {
     if (FLR.w) {   // Pat's floor: its own folds and veins, so no drawn rings or current dashes on it
       const fh = FLR.h, fw2 = FLR.w, r0 = ((((wf | 0) % fh) + fh) % fh) * fw2, half = fw2 >> 1;
       for (let x = Math.ceil(bL / S); x < bR / S; x++) {
-        const xx = x * S, dd = Math.min(xx - xlF, xrF - xx), fx = clamp(((xx - 180) * fw + half) | 0, 0, fw2 - 1);
-        buf[o + x] = FLR[dd < 4 ? 2 : dd < 11 ? 1 : 0][r0 + fx] & keep;
+        const xx = x * S, dd = Math.min(xx - xlF, xrF - xx), fx = clamp(((xx - 180) * fw + half) | 0, 0, fw2 - 1), px = FLR[dd < 4 ? 2 : dd < 11 ? 1 : 0][r0 + fx];
+        buf[o + x] = opaque ? px : px & keep;
       }
     } else for (let x = Math.ceil(bL / S); x < bR / S; x++) {
       const xx = x * S, dd = Math.min(xx - xlF, xrF - xx), fx = (180 + (xx - 180) * fw) | 0;
       let lv = dd < 4 ? 2 : dd < 11 ? 1 : 0;
       if (ring > 0) lv = Math.min(2, lv + 1); else if (ring < 0 && lv === 0) lv = 3;
       else if (lv === 0 && ((fx >> 1) * 7 + cur * 13) % 19 === 0) lv = 3;
-      buf[o + x] = FLR[lv][fr + (fx & 127)] & keep;
+      const px = FLR[lv][fr + (fx & 127)]; buf[o + x] = opaque ? px : px & keep;
     }
   }
   if (y1 < 0) return;

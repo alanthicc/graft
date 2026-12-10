@@ -120,6 +120,7 @@ function release(all) {
   haloSweep(p.x, p.y, R * 0.45 + 4);
   parts.push({ x: p.x, y: p.y, vx: 0, vy: 0, life: 0.4, max: 0.4, size: R, kind: 'wave', clear: true });
   shake = Math.max(shake, 0.05 + N * 0.006);
+  hitStop = Math.max(hitStop, 0.03 + N * 0.003);   // Dec 10 (Pat): the release freezes — more plates, longer freeze (0.03s for 1 plate, ~0.14s for 36)
   rumble(0.15 + N / 50, 0.3 + N / 60, 120 + N * 8);
   if (overgrowth) {
     ogReady = false;

@@ -6,7 +6,7 @@ const cvs = document.getElementById('game');
 // It is on when the build carries the pixel-art set; ?pix=0 turns it off.
 const PXS = 2, PIX = (typeof ART_PIX !== 'undefined' && ART_PIX) && (() => { try { return !/[?&]pix=0\b/.test(location.search || ''); } catch (e) { return true; } })();
 const GL = createPost(cvs);
-const ctx = cvs.getContext('2d');
+let ctx = cvs.getContext('2d');   // let, not const: the Stage 5 constellation bake (16b) briefly points it at an offscreen canvas
 const viewEl = () => (GL && GL.live ? GL.canvas : cvs);
 const frame = document.getElementById('frame');
 const wrap = document.getElementById('wrap');
