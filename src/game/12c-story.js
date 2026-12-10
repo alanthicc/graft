@@ -81,15 +81,12 @@ function updateTalk(dt) {
 }
 
 // ---------- practice ----------
-// The stage box on the title picks a full run from stage 1, or practice: any stage you have reached, played on its
-// own, its sentinel alone, its back half (from just after the sentinel), or just its guardian. Practice skips the
+// The stage box on the title picks a full run from stage 1, or practice: any stage, played on its own,
+// its sentinel alone, its back half (from just after the sentinel), or just its guardian. Practice skips the
 // story and the lesson, and keeps no score.
 let practice = null, startKind = 'run';
 function reachedStage() {
-  if (TEST_BUILD) return LAST_STAGE;   // Dec 2 (Pat): the test link opens every stage
-  let r = parseInt(store('graft.reach') || '1', 10) || 1;
-  for (const m of MODE_ORDER) for (let s = 1; s <= LAST_STAGE; s++) if (store('graft.grade.' + m + '.' + s)) r = Math.max(r, Math.min(LAST_STAGE, s + 1));
-  return clamp(r, 1, LAST_STAGE);
+  return LAST_STAGE;   // Dec 9 (Pat): every stage is open from the start, no unlocks
 }
 function markReached(n) { if (!practice && n > reachedStage()) store('graft.reach', String(n)); }
 function stagePicks() {
