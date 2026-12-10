@@ -100,9 +100,15 @@ function release(all) {
   }
   if (all) lpSocksClear();
   const bank = buzzBank; value += bank; buzzBank = 0; buzzN = 0;   // v40: buzzes banked at full graft
+  // Dec 10 (Pat): close-call release — enemy bullets inside the graze ring when you let go pay a bonus, 100 each
+  let close = 0;
+  for (const b of eBullets) if (b.life > 0 && (b.x - p.x) ** 2 + (b.y - p.y) ** 2 < GRAZE_R * GRAZE_R) close++;
+  const closeBonus = close * 100;
+  if (close) value += closeBonus;
   const pts = Math.round(value * chainMult());
   addScore(pts);
   popup(p.x, p.y - 46, '+' + pts + (N > 1 ? '  x' + relMult.toFixed(1) : ''), '#ffd79a');
+  if (close) popup(p.x, p.y - 94, 'LAST SECOND +' + Math.round(closeBonus * chainMult()), '#ff9a4a');
   if (cut) popup(p.x, p.y - 82, 'VINES CUT  ' + cut, '#e0708a');
   if (hot) popup(p.x, p.y - 70, 'HOT PLATES x2  (' + hot + ')', '#ffb347');
   if (bank) popup(p.x, p.y - 58, 'BUZZ BANK +' + Math.round(bank * chainMult() * MODE.scoreK), '#ffd27a');

@@ -366,6 +366,7 @@ function updateEnemyBullets(dt) {
       else if (addGraft(b.x, b.y)) { graftTwinkle(b); b.life = 0; bumpStreak(); stats.grafts++; addScore(40 * chainMult() * streakMult()); sfx.graft(graftCount(), b.x); impact('graft'); if (graftCount() === 36) fullGraftEvent(); bloomNote(); }
       else if (!b.scored && graftCount() >= 36) { b.scored = true; buzzGraze(b); }
       else if (!b.scored) { b.scored = true; bumpStreak(); addScore(10 * chainMult() * streakMult()); }
+      hudScoreFlashT = t;   // Dec 10 (Pat): graze score tick — the score line pulses while grazing pays out
     }
   }
   p.nearD = nearD;

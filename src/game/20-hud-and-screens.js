@@ -64,18 +64,27 @@ function steelText(str, x, y, size, top, body, seam) {
 }
 function chevron(x, y, dir, col) { ctx.fillStyle = col; for (let i = 0; i < 4; i++) { ctx.fillRect(x + dir * i * 0.5, y - 2 + i * 0.5, 1, 0.5); ctx.fillRect(x + dir * i * 0.5, y + 1.5 - i * 0.5, 1, 0.5); } }
 function diamond(x, y, r, col) { ctx.fillStyle = col; for (let i = -r; i < r; i += 0.5) { const hw = r - Math.abs(i + 0.25); ctx.fillRect(x - hw, y + i, hw * 2, 0.5); } }
+// Dec 10 (Pat): the HUD reacts — the CHAIN line pops when the chain grows, the HEAT line flashes when heat steps up
+let hudPrevChain = 0, hudChainFlashT = -99, hudPrevHeatStep = 0, hudHeatFlashT = -99, hudScoreFlashT = -99;
 function drawHUD() {
   const cm = chainMult(), st = streak >= 3;
   plate(5, 5, st ? 198 : 148, 50, { vein: true, node: 12 });
-  txt(pad(score, 8), 12, 21, 15, UI.txt);
+  const sf = clamp(1 - (t - hudScoreFlashT) / 0.4, 0, 1);
+  txt(pad(score, 8), 12, 21, 15 + sf * 3, UI.txt);
   txt('HI ' + pad(attract ? hiscore : Math.max(hiscore, score), 8), 12, 33, 9, UI.sub, 'left', FM, 500);
   txt('MEDAL ' + budValue(), 146, 33, 9, budLv ? MEDAL[medalTier(budLv)][1] : UI.mute, 'right', FM, 500);
-  txt('CHAIN ' + chain, 12, 46, 10, chain ? UI.seed : UI.mute);
-  txt('x' + cm.toFixed(1), 72, 46, 10, chain ? UI.amber : UI.mute);
+  if (chain > hudPrevChain) hudChainFlashT = t;
+  hudPrevChain = chain;
+  const cf = clamp(1 - (t - hudChainFlashT) / 0.4, 0, 1);
+  txt('CHAIN ' + chain, 12, 46, 10 + cf * 4, chain ? UI.seed : UI.mute);
+  txt('x' + cm.toFixed(1), 72, 46, 10 + cf * 4, chain ? UI.amber : UI.mute);
   if (st) { ctx.globalAlpha = 0.5 + 0.5 * clamp(streakT / STREAK_TIME, 0, 1); txt('STREAK ' + streak + ' x' + streakMult().toFixed(1), 110, 46, 10, '#ff9cc8'); ctx.globalAlpha = 1; }
   for (let i = 0; i < Math.min(lives - 1, 6); i++) drawShip(W - 16 - i * 16, 17, 0.45);
   if (MODE.key !== 'arcade') txt(MODE.name, W - 10, 40, 8, UI.sub, 'right', FM, 500);
-  if (heat >= 0.05) txt('HEAT x' + heatScore().toFixed(2), W - 10, 51, 8, ['#ffcf7a', '#ffcf7a', '#ff9a4a', '#ff5d6c', '#ff5d6c'][heatStep], 'right', FM, 500);
+  if (heatStep > hudPrevHeatStep) hudHeatFlashT = t;
+  hudPrevHeatStep = heatStep;
+  const hf = clamp(1 - (t - hudHeatFlashT) / 0.4, 0, 1);
+  if (heat >= 0.05) txt('HEAT x' + heatScore().toFixed(2), W - 10, 51, 8 + hf * 3, ['#ffcf7a', '#ffcf7a', '#ff9a4a', '#ff5d6c', '#ff5d6c'][heatStep], 'right', FM, 500);
   if (practice && practice.kind === 'wave' && practice.waves) txt('WAVE ' + (practice.wave + 1) + '/' + practice.waves.length + ' · ' + practice.waves[practice.wave].name.toUpperCase(), W / 2, 62, 8, '#9fd8ff', 'center', FM, 500);
   if (bossRef && !bossRef.dead && bossRef.phase !== 'enter') {
     let hp = Math.max(0, bossRef.hp), max = bossRef.maxhp + (bossRef.childMax || 0);
