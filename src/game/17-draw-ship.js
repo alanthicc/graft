@@ -411,16 +411,27 @@ function drawArmourSil(cx, cy, list, sx) {
   ctx.restore();
 }
 function drawCore() { if (shipHidden()) return; withPose(drawCoreRaw); }
+// Dec 9 (Pat): the core is the Graft virus, a beating organ — it throbs on a
+// heartbeat that quickens as heat rises, so the virus feels alive and heat
+// reads on the ship itself. Returns 0..1, a double-beat (lub-dub) each cycle:
+// ~60bpm cold, ~130bpm hot.
+function heartBeat() {
+  const rate = 1 + clamp(heat, 0, 1) * 1.2, ph = (t * rate) % 1;
+  const beat = (x, w) => Math.exp(-Math.pow(x / w, 2));
+  return clamp(beat(ph, 0.09) + 0.55 * beat((ph - 0.16 + 1) % 1, 0.07), 0, 1);
+}
 function drawCoreRaw() {
   const p = player;
   if (!p.alive || onTitle()) return;
   const glow = clamp(1 - (p.nearD - 6) / 34, 0, 1);
+  const hb = heartBeat();   // the organ throbs; the white hit dot stays on top of it
   // with the steel ship the core is a small hard dot so the heart around it still shows
   const st = artOk('st_ship'), dr = st ? 1.5 : 2.4, ga = st ? 0.22 : 0.5;
   if (PIX) {
     // Dec 9: the core glow warms with heat — mint at cold, amber at hot — so heat reads on the ship, not just in the HUD
-    const h = clamp(heat, 0, 1), hr = Math.round(230 + 25 * h), hg = Math.round(255 - 75 * h), hb = Math.round(245 - 155 * h);
-    pxGlow(p.x, p.y, (st ? 7 : 9) + glow * 7, 'rgba(' + hr + ',' + hg + ',' + hb + ',' + (ga + glow * 0.4).toFixed(2) + ')');
+    const h = clamp(heat, 0, 1), hr = Math.round(230 + 25 * h), hg = Math.round(255 - 75 * h), hb2 = Math.round(245 - 155 * h);
+    pxGlow(p.x, p.y, (st ? 7 : 9) + glow * 7 + hb * 2.5, 'rgba(' + hr + ',' + hg + ',' + hb2 + ',' + (ga + glow * 0.4 + hb * 0.25).toFixed(2) + ')');
+    ctx.fillStyle = 'rgba(255,45,60,' + (0.18 + hb * 0.4).toFixed(2) + ')'; pxDisc(p.x, p.y, 4.6 + hb * 1.2);
     ctx.fillStyle = st ? '#0c0e12' : '#ffffff'; if (st) pxDisc(p.x, p.y, dr + 0.5);
     ctx.fillStyle = '#ffffff'; pxDisc(p.x, p.y, dr);
     ctx.fillStyle = st ? 'rgba(255,255,255,0.45)' : 'rgba(255,255,255,0.85)'; pxDisc(p.x, p.y, st ? 5.2 : 5, 1);
@@ -436,10 +447,11 @@ function drawCoreRaw() {
   }
   ctx.globalCompositeOperation = 'lighter';
   const h = clamp(heat, 0, 1);
-  const cg = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, 9 + glow * 7);
-  cg.addColorStop(0, 'rgba(255,' + Math.round(255 - 55 * h) + ',' + Math.round(255 - 165 * h) + ',' + (ga + glow * 0.4).toFixed(2) + ')'); cg.addColorStop(1, 'rgba(160,255,220,0)');
-  ctx.fillStyle = cg; ctx.beginPath(); ctx.arc(p.x, p.y, 9 + glow * 7, 0, TAU); ctx.fill();
+  const cg = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, 9 + glow * 7 + hb * 2.5);
+  cg.addColorStop(0, 'rgba(255,' + Math.round(255 - 55 * h) + ',' + Math.round(255 - 165 * h) + ',' + (ga + glow * 0.4 + hb * 0.25).toFixed(2) + ')'); cg.addColorStop(1, 'rgba(160,255,220,0)');
+  ctx.fillStyle = cg; ctx.beginPath(); ctx.arc(p.x, p.y, 9 + glow * 7 + hb * 2.5, 0, TAU); ctx.fill();
   ctx.globalCompositeOperation = 'source-over';
+  ctx.fillStyle = 'rgba(255,45,60,' + (0.15 + hb * 0.35).toFixed(2) + ')'; ctx.beginPath(); ctx.arc(p.x, p.y, 4.6 + hb * 1.2, 0, TAU); ctx.fill();
   if (st) { ctx.fillStyle = '#0c0e12'; ctx.beginPath(); ctx.arc(p.x, p.y, dr + 0.6, 0, TAU); ctx.fill(); }
   ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(p.x, p.y, dr, 0, TAU); ctx.fill();
   ctx.strokeStyle = st ? 'rgba(255,255,255,0.45)' : 'rgba(255,255,255,0.85)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(p.x, p.y, st ? 5.2 : 4.6, 0, TAU); ctx.stroke();

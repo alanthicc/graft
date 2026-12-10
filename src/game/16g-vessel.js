@@ -10,9 +10,9 @@
 // Dec 6 (Pat: "Valve has too much going on"): a valve every 9 s, not every 7, so each gate gets its own moment
 const VES_IN = 51.5, VES_OUT = 145;       // stage seconds when the vessel's mouth, then its far end, reach the top of the screen
 const VES_TEETH = 5, VLV = 6, VES_CORE = 2, VES_ROLL = 300, VES_TAPER = 260, VES_P = 560, VES_SQ = 12, VES_R = 8, VES_SPD = 280 * MAP_K;
-// Dec 9 (preview): ?vhalf=1 draws the vessel into a 180x320 buffer and scales it up, a quarter of the pixel
-// work. Off by default until Pat compares the look against full resolution.
-const VES_HALF = (() => { try { return /[?&]vhalf=1\b/.test(location.search || ''); } catch (e) { return false; } })();
+// Dec 9: the vessel draws into a 180x320 buffer and scales it up, a quarter of the pixel work.
+// Half resolution is the default (Dec 9, Pat approved the look on his phone); ?vhalf=0 restores full resolution.
+const VES_HALF = (() => { try { return !/[?&]vhalf=0\b/.test(location.search || ''); } catch (e) { return true; } })();
 // the camera: 'trench' looks straight down (rows anchor at the middle of the screen), 'tilt' leans forward
 const VES_CAMS = {
   trench: { yA: 320, sR: () => 1, sF: () => 0.72, face: 0 },
@@ -275,7 +275,7 @@ function drawVessel(b) {
   const dark = (i, k) => { if (VSL.stamp[i] === VSL.fid) return; VSL.stamp[i] = VSL.fid; const c = buf[i]; buf[i] = vPack((c & 255) * k, ((c >> 8) & 255) * k, ((c >> 16) & 255) * k, c >>> 24); };
   for (const v of vValves()) for (const sd of [-1, 1]) {
     const [root, tip] = sd < 0 ? v.L : v.R, yS = vRow(UF, aw, v.wv - 22);
-    if (yS >= 0 && yS < H) for (let xw = Math.min(root, tip); xw <= Math.max(root, tip); xw += 0.7) {
+    if (yS >= 0 && yS < H) for (let xw = Math.min(root, tip); xw <= Math.max(root, tip); xw += 0.7 * S) {
       const u = (xw - root) / (tip - root), th = vTh(u) * SF[yS], x = Math.round(180 + (xw + 12 - 180) * SF[yS]), yc = yS + (v.droop * u * u - 5 * Math.sin(Math.PI * u)) * 0.7;
       for (let y = Math.round(yc - th * 0.55); y <= Math.round(yc + th * 0.45); y += S) { const y2 = (y / S) | 0; if (y >= 0 && y < H && x > XLF[y2] && x < XRF[y2]) dark(y2 * VW + ((x / S) | 0), 0.42); }
     }
@@ -285,7 +285,7 @@ function drawVessel(b) {
       const x0 = v.X(root + (tip - root) * uu), ya = vYc(v, uu) + 3, yb = clamp(Math.round(v.y + 30 + uu * 10), 0, H - 1), yb2 = (yb / S) | 0;
       if (XLR[yb2] < -900) continue;
       const x1 = sd < 0 ? XLR[yb2] + (XLF[yb2] - XLR[yb2]) * 0.75 : XRR[yb2] + (XRF[yb2] - XRR[yb2]) * 0.75, n = Math.ceil(Math.hypot(x1 - x0, yb - ya));
-      for (let j = 0; j <= n; j++) {
+      for (let j = 0; j <= n; j += S) {
         const f = j / n, x = Math.round(x0 + (x1 - x0) * f + Math.sin(f * Math.PI) * 2 * sd), y = Math.round(ya + (yb - ya) * f), w = f < 0.45 ? 1 : 0;
         for (let k = -w; k <= w; k++) { const xx = x + k, y2 = (y / S) | 0; if (xx >= 0 && xx < W && y >= 0 && y < H) buf[y2 * VW + ((xx / S) | 0)] = k < 0 ? vPack(176, 96, 108) : k > 0 ? vPack(84, 22, 36) : vPack(140 - 40 * f, 60 - 20 * f, 74 - 20 * f); }
       }

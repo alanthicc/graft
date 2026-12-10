@@ -46,7 +46,7 @@ function kill(e, mult) {
   if (e.score) {
     const pts = Math.round(e.score * mult * chainMult());
     addScore(pts);
-    if (mult > 1 || e.score >= 500) popup(e.x, e.y - 10, String(pts), mult > 1 ? '#ffd79a' : '#e6f2ea');
+    if (mult > 1 || e.score >= 500) popup(e.x, e.y - 10, String(pts), mult > 1 ? '#ffd79a' : '#e6f2ea', 14);   // Dec 9 (Pat): big kills pop bigger than medal pops
   }
   if (!e.boss) explode(e.x, e.y, e.big ? 1.7 : (e.small ? 0.6 : 1));
   shatter(e);

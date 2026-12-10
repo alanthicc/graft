@@ -381,7 +381,7 @@ function drawParts() {
     else if (q.kind === 'wave') { ctx.globalAlpha = k * 0.7; ctx.strokeStyle = '#ffd79a'; ctx.lineWidth = 2 + 4 * k; ctx.beginPath(); ctx.arc(player.x, player.y, q.size * (1.05 - k * 0.6), 0, TAU); ctx.stroke(); }
   }
   ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
-  for (const q of parts) if (q.kind === 'text') { ctx.globalAlpha = clamp(q.life / q.max * 2, 0, 1); txt(q.txt, q.x, q.y, 10, q.color, 'center', FM, 600); }
+  for (const q of parts) if (q.kind === 'text') { ctx.globalAlpha = clamp(q.life / q.max * 2, 0, 1); txt(q.txt, q.x, q.y, q.size || 10, q.color, 'center', FM, 600); }
   ctx.globalAlpha = 1;
 }
 
@@ -418,6 +418,6 @@ function drawPartsPix() {
   }
   PX_ART = pa;
   ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
-  for (const q of parts) if (q.kind === 'text') { ctx.globalAlpha = clamp(q.life / q.max * 2, 0, 1); txt(q.txt, q.x, q.y, 10, q.color, 'center', FM, 600); }
+  for (const q of parts) if (q.kind === 'text') { ctx.globalAlpha = clamp(q.life / q.max * 2, 0, 1); txt(q.txt, q.x, q.y, q.size || 10, q.color, 'center', FM, 600); }
   ctx.globalAlpha = 1;
 }

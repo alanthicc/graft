@@ -75,7 +75,7 @@ function explode(x, y, s, hue) {
   sfx.boom(s > 1.6, x);
   impact(s > 1.6 ? 'blast' : 'kill', s > 1.6 ? Math.min(1.3, s / 2) : Math.min(1.2, s));
 }
-function popup(x, y, txt, color) { parts.push({ x: clamp(x, 40, W - 40), y, vx: 0, vy: -32, life: 1, max: 1, kind: 'text', txt, color: color || '#e6f2ea' }); }
+function popup(x, y, txt, color, size) { parts.push({ x: clamp(x, 40, W - 40), y, vx: 0, vy: -32, life: 1, max: 1, kind: 'text', txt, color: color || '#e6f2ea', size: size || 10 }); }   // Dec 9 (Pat): big kills pop bigger than medal pops, so size is per popup
 function bigBlast(x, y, spread, count) {
   for (let i = 0; i < count; i++) later(i * 0.1, () => explode(x + rand(-spread, spread), y + rand(-spread, spread), rand(1.2, 2)));
   later(count * 0.1, () => { if (bossRef && (BANK.sx_big_enemy || []).length) { explode(x, y, 3); } else { sfx.bossDeath(x); explode(x, y, 3); } impact('boss'); });   // Dec 3: a phase change (the boss lives on) keeps the big blast
