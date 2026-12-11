@@ -40,7 +40,16 @@ function startBoss() {
   underAll(e);
   bossRef = e; e.song = 'bwarden';
 }
-function dncSetY(e) { e.y = e.sy + DNC_EYE[1]; e.x = 180 + (e.phase === 'fight' ? Math.sin(e.t * 0.31) * 5 : 0); }
+// Dec 9 Pat: "during each segment just have it shift around a bit", so it reads as flying, not a scrolling floor.
+// Two slow waves on each axis (never repeating exactly), eased in once the fight starts and out when it dies;
+// rounded to whole art pixels so the hull and the parts drawn over it move together.
+function dncDrift(e, dt) {
+  e.dw = (e.dw || 0) + ((e.phase === 'fight' && !e.dying ? 1 : 0) - (e.dw || 0)) * Math.min(1, dt * 0.6);
+  const t = e.t, w = e.dw;
+  e.dx = Math.round(w * (13 * Math.sin(t * 0.37) + 5 * Math.sin(t * 0.91 + 1.3)));
+  e.dy = Math.round(w * (8 * Math.sin(t * 0.29 + 0.6) + 3 * Math.sin(t * 0.73 + 2.1)));
+}
+function dncSetY(e) { e.y = e.sy + DNC_EYE[1] + (e.dy || 0); e.x = 180 + (e.dx || 0); }
 function dncUpdate(e, dt) {
   e.t += dt;
   if (e.phase === 'enter') return dncEnter(e, dt);
@@ -48,6 +57,7 @@ function dncUpdate(e, dt) {
   const goal = DNC_HOLD[Math.min(3, e.act)], d = goal - e.sy;
   e.sy += Math.sign(d) * Math.min(Math.abs(d), Math.max(14, Math.min(85, Math.abs(d) * 0.9)) * dt);
   e.holding = Math.abs(d) < 2;
+  dncDrift(e, dt);
   dncSetY(e);
   dncSmoke(e, dt);
   if (e.act === 1) dncPlumeHit(e);
