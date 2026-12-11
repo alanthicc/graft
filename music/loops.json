@@ -8,7 +8,7 @@
   "title": { "loopStart": 23.02, "loopEnd": 167.0192 },
   "boss5": { "from": 12.0, "fadeIn": 1.0, "loopStart": 29.25, "loopEnd": 154.9189 },
   "ending": { "loopStart": 39.52, "loopEnd": 155.1549 },
-  "hangar": { "loopStart": 18.9, "loopEnd": 167.2621 },
+  "hangar": { "from": 8.688, "fadeIn": 0.05, "loopStart": 18.9, "loopEnd": 167.2621 },
   "results": { "loopStart": 1.5, "loopEnd": 31.4819 },
   "gameover": { "loopStart": 2.93, "loopEnd": 25.4049 }
 }
