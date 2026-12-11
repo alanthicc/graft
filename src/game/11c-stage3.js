@@ -56,7 +56,11 @@ function laser(src, o) {
       const [x, y] = h.pos(), [x1, y1] = h.end();
       ctx.globalCompositeOperation = 'lighter';
       if (h.t < h.warn) {
-        const k = h.t / h.warn; ctx.globalAlpha = 0.2 + 0.5 * k * (Math.floor(t * (16 + 30 * k)) % 2); ctx.fillStyle = h.col; pxLine(x, y, x1, y1, 0.5);
+        const k = h.t / h.warn;
+        // v2: the preview is as wide as the beam, faint, in a pale cool colour distinct from the beam, so the
+        // warning reads as wide as the thing it warns about
+        if (stageV2) { ctx.globalAlpha = 0.10 + 0.08 * k; ctx.fillStyle = '#bfe8ff'; pxLine(x, y, x1, y1, h.w * 2.6); }
+        ctx.globalAlpha = 0.2 + 0.5 * k * (Math.floor(t * (16 + 30 * k)) % 2); ctx.fillStyle = h.col; pxLine(x, y, x1, y1, 0.5);
         ctx.globalAlpha = 0.5 * k; pxGlow(x, y, 4 + 6 * k, h.sap ? SAP_GLOW : 'rgba(255,140,230,0.9)');
         if (h.av) sweepTell(h, o, x, y, k);
       } else {
@@ -160,7 +164,7 @@ function flare(y, o) {
   const warn = o.warn || 1.5, burn = o.burn || 0.7, hw = (o.h || 44) / 2, dir = o.dir || (player.x < W / 2 ? 1 : -1);
   sfx.alarm && tone(220, 0.4, 'sawtooth', 0.03);
   if (!o.quiet) showToast('FLARE', '#ffb347');
-  hazards.push({ t: 0, y, hw, dir, warn, burn,
+  hazards.push({ t: 0, y, hw, dir, warn, burn, scar: !!o.scar,
     update(h, dt) {
       if (h.t > warn && !h.lit) { h.lit = true; sfx.boom(true, 180); shake = Math.max(shake, 0.25); rumble(0.5, 0.4, 300); }
       if (h.lit && h.t < warn + burn) {
@@ -175,15 +179,18 @@ function flare(y, o) {
         const p = player;
         if (p.alive && p.inv <= 0 && p.enter <= 0 && state === 'play' && !victory && Math.abs(p.y - h.y) < h.hw - 3 && p.x > lo && p.x < hi) playerHit();
       }
-      if (h.t > warn + burn + 0.3) h.dead = true;
+      if (h.t > warn + burn + (stageV2 && h.scar ? 2.5 : 0.3)) h.dead = true;
     },
     draw(h) {
       if (!PIX) return;
       ctx.globalCompositeOperation = 'lighter';
       if (!h.lit) {
         const k = h.t / warn, bl = Math.floor(t * (8 + 14 * k)) % 2;
-        ctx.globalAlpha = 0.06 + 0.12 * k; ctx.fillStyle = '#ff7a20'; ctx.fillRect(-20, h.y - h.hw, W + 40, h.hw * 2);
-        ctx.globalAlpha = 0.3 + 0.5 * bl * k; ctx.fillStyle = '#ffb347'; pxLine(0, h.y - h.hw, W, h.y - h.hw, 0.5); pxLine(0, h.y + h.hw, W, h.y + h.hw, 0.5);
+        // v2: the fill is dimmer and the edge lines brighter, so the band reads as a boundary with a safe side
+        ctx.globalAlpha = stageV2 ? 0.03 + 0.06 * k : 0.06 + 0.12 * k; ctx.fillStyle = '#ff7a20'; ctx.fillRect(-20, h.y - h.hw, W + 40, h.hw * 2);
+        ctx.globalAlpha = stageV2 ? 0.5 + 0.5 * bl * k : 0.3 + 0.5 * bl * k; ctx.fillStyle = '#ffb347'; pxLine(0, h.y - h.hw, W, h.y - h.hw, 0.5); pxLine(0, h.y + h.hw, W, h.y + h.hw, 0.5);
+        // v2: in the last third of the warning, a bright line flashes along the edge the fire will enter from
+        if (stageV2 && k > 2 / 3) { const ex = h.dir > 0 ? 0 : W; ctx.globalAlpha = 0.5 + 0.5 * (Math.floor(t * 16) % 2); ctx.fillStyle = '#fff2d0'; pxLine(ex, h.y - h.hw, ex, h.y + h.hw, 1.5); }
         // arrows showing which way it will sweep
         ctx.globalAlpha = 0.5 * k; for (let i = 0; i < 4; i++) { const x = ((i * 90 + t * 120 * h.dir) % W + W) % W; pxLine(x, h.y - 4, x + 6 * h.dir, h.y, 1); pxLine(x, h.y + 4, x + 6 * h.dir, h.y, 1); }
       } else {
@@ -193,6 +200,15 @@ function flare(y, o) {
         ctx.globalAlpha = 0.8 * fade; ctx.fillStyle = '#ffd27a'; ctx.fillRect(Math.min(x0, x1), h.y - h.hw * 0.45, Math.abs(x1 - x0), h.hw * 0.9);
         ctx.globalAlpha = fade; ctx.fillStyle = '#fff6dc'; ctx.fillRect(Math.min(x0, x1), h.y - 2, Math.abs(x1 - x0), 4);
         if (front < 1.05) pxGlow(fx, h.y, h.hw * 1.4, 'rgba(255,230,170,0.9)');
+        // v2: after the fire, the scar it cut in the seed columns glows amber on its edges as it travels down
+        // with the falling columns, so the gap can be read instead of remembered
+        if (stageV2 && h.scar && u > burn) {
+          const st = u - burn, sy = h.y + 118 * st, fa = clamp(1 - st / 2.2, 0, 1);
+          if (fa > 0 && sy < H + h.hw) {
+            ctx.globalAlpha = 0.3 * fa; ctx.fillStyle = '#ffb347';
+            ctx.fillRect(-20, sy - h.hw - 2, W + 40, 2); ctx.fillRect(-20, sy + h.hw, W + 40, 2);
+          }
+        }
       }
       ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
     } });
@@ -216,7 +232,7 @@ function moth(x, o) {
         e.shotT = 1.5; e.alt++;
         if (e.alt % 3 === 1) petals(e.x, e.y + 6, 6, 85, e.t);
         else if (e.alt % 3 === 0) starRing(e.x, e.y + 6, 5, 3, 80, e.t, 0.45);
-        else { const c = aim(e.x, e.y); for (const k of [-0.22, 0, 0.22]) eshot(e.x, e.y + 8, c + k, 125, thornsOn() && !k); }
+        else { const c = aim(e.x, e.y); for (const k of [-0.22, 0, 0.22]) eshot(e.x, e.y + 8, c + k, 125, thornsOn() && (stageV2 || !k)); }   // v2: the aimed fan is all red, so it reads as one thing — a fan is all food or all danger
       }
       if (e.y < -50 && e.t > e.life) e.gone = true;
     }, draw: drawMoth });
@@ -252,7 +268,9 @@ function weaverPair(mode, x, o) {
         e.x = x + Math.cos(a) * r; e.y = cy + Math.sin(a) * r * 0.9;
       }
       e.shotT -= dt;
-      if (e.shotT <= 0 && e.y > 30 && e.y < 420) { e.shotT = 2.2; eshot(e.x, e.y, aim(e.x, e.y), 120); }
+      // v2: the weavers' aimed shots are fired past you, offset to one side, so they cross your path like a
+      // comet trail you can graze on the crossing — the weavers stay feeders, not guards
+      if (e.shotT <= 0 && e.y > 30 && e.y < 420) { e.shotT = 2.2; const c = aim(e.x, e.y); eshot(e.x, e.y, stageV2 ? c + e.side * 0.35 : c, 120); }
       // the leader burns the thread
       if (side < 0 && P && !P.dead && !P.gone && e.t > 1.2) {
         if (beamHits(e.x, e.y, P.x, P.y, 2.5)) playerHit();
@@ -304,7 +322,13 @@ function startLoom() {
           // WARP STEP: a grid of beams with you in the middle of a cell, then the same grid shifted half a cell both
           // ways, crossing right where you stand. Wait out the first burn, then step one diagonal into the next cell.
           e.rays = 0; e.spinV = 1.1;
-          if (e.t2 <= 0) { e.t2 = 3.1; const an = loomWarp(84, null); later(1.45, () => { if (bossRef === e && !e.dead && e.pat === 1) loomWarp(84, an); }); }
+          if (e.t2 <= 0) {
+            e.t2 = 3.1;
+            // v2: the first warp step is taught once — the escape is a specific move, and the first warp is
+            // where the death happens
+            if (stageV2 && !e.warpTold) { e.warpTold = true; showToast('STEP ONE CELL DIAGONAL', '#ffb347'); }
+            const an = loomWarp(84, null); later(1.45, () => { if (bossRef === e && !e.dead && e.pat === 1) loomWarp(84, an); });
+          }
           if (e.shotT <= 0) { e.shotT = 1.3; ringX(e.x, e.y, 8, 45, gapOn(e.x, e.y, 8), { look: 0, tint: S3_GOLD }); }
         } else if (e.pat === 2) {
           // SPINDLE: the frame spins back the other way and pays out four arms of seeds, gold and pink in turn,
@@ -463,3 +487,8 @@ const TL3 = [
   [154, () => { showNamePlate('THE HELIOSTAT', 'GUARDIAN', 'A SUN SHIP IS DESCENDING', '#ffb347', 2.8); sfx.alarm(); }],
   [157, () => startHeliostat()],
 ];
+// Stage 3 v2 (Pat, Dec 11): a playable copy of the Corona for the v2 remix. TL3 is untouched; this differs
+// only in the banner and one moth-line fill at 95s (the sweep's quiet stretch, 92.5-99.5s). It runs only
+// when stageV2 is on, set from the 'v2' practice pick.
+const TL3V2 = TL3.map(([t, fn]) => t === 1.0 ? [1.0, () => showBanner('STAGE 3 v2', 'THE CORONA', '#ffb347', 2.6)] : [t, fn]);
+TL3V2.splice(TL3V2.findIndex(([t]) => t === 99.5), 0, [95, () => mothLine(3, 130)]);

@@ -25,7 +25,7 @@ win.window = win; vm.createContext(sb);
 
 // the bot and the logger, spliced into the game's own scope so they see its internals
 const BOT = String.raw`
-globalThis.__autoplay = function (STAGE, SHIP_I, CAP, setSeed) {
+globalThis.__autoplay = function (STAGE, SHIP_I, CAP, setSeed, KIND) {
   setSeed();
   const miss = {}, missGlow = {};
   if (!globalThis.__wrapped) {
@@ -36,7 +36,7 @@ globalThis.__autoplay = function (STAGE, SHIP_I, CAP, setSeed) {
     const _bg = breakGraft; breakGraft = function (ri, si) { if (rings[ri][si] && globalThis.__broke) globalThis.__broke(); return _bg(ri, si); };
     const _rel = release; release = function (all) { if (globalThis.__rel) globalThis.__rel(graftCount()); return _rel(all); };
   }
-  setShip(SHIP_I); startStage = STAGE; startKind = 'stage'; startGame(); practice = null; talk = null; lesson = null;
+  setShip(SHIP_I); startStage = STAGE; startKind = KIND || 'stage'; startGame(); practice = null; talk = null; lesson = null;
   const R = { stage: STAGE, ship: SHIPS[SHIP_I], deaths: [], grazes: 0, near: 0, broke: 0, releases: [], maxGrafts: 0, buckets: [], boss: null, end: '', t: 0, score: 0, miss, missGlow };
   globalThis.__miss = (k, g) => { (g ? missGlow : miss)[k] = (g ? missGlow : miss)[k] || stageT.toFixed(0); };
   globalThis.__broke = () => R.broke++;
@@ -155,11 +155,12 @@ vm.runInContext(js.slice(0, k) + '\n' + BOT + '\n' + js.slice(k), sb);
 const STAGES = (process.env.STAGES || '1,2,3,4,5').split(',').map(Number);
 const SHIPS_I = (process.env.SHIPS || '0').split(',').map(Number);
 const SEEDS = +(process.env.SEEDS || 3), CAP = +(process.env.CAP || 420);
+const KIND = process.env.KIND || 'stage';   // practice kind: 'stage' (default) or 'v2' (Stage 3 v2 copy)
 const all = [];
 for (const st of STAGES) for (const sh of SHIPS_I) for (let s = 1; s <= SEEDS; s++) {
   const t0 = Date.now();
   let R;
-  try { R = sb.__autoplay(st, sh, CAP, () => { seed = s * 7919 + st * 104729 + sh; }); }
+  try { R = sb.__autoplay(st, sh, CAP, () => { seed = s * 7919 + st * 104729 + sh; }, KIND); }
   catch (e) { R = { stage: st, ship: sh, seed: s, error: String(e.stack || e).split('\n').slice(0, 4).join(' | ') }; }
   R.seed = s; R.ms = Date.now() - t0; all.push(R);
   if (R.error) { console.log(`S${st} ship ${sh} seed ${s}  ERROR ${R.error}`); continue; }

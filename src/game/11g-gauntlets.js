@@ -104,7 +104,7 @@ function burnScar() {
     if (e.ft < 6.6 && gTick(e, 'rn', 0.15, dt)) for (const x of cols) eshotX(x, -6, Math.PI / 2, 118, { look: 0 });
     if (gTick(e, 'dt', 1.3, dt, 2.2)) { e.charge = 1; rod(e.x, e.y + 8, aim(e.x, e.y + 8), 3, 150, 190, true); }
     const f = gTick(e, 'fl', 1.9, dt, 1.6);
-    if (f && f <= 3) flare([430, 300, 500][f - 1], { dir: f % 2 ? 1 : -1, quiet: f > 1 });
+    if (f && f <= 3) flare([430, 300, 500][f - 1], { dir: f % 2 ? 1 : -1, quiet: f > 1, scar: true });   // v2: a scar flare leaves a glowing scar in the columns
   }, { life: 8.4, sap: true, hp: 36 });
 }
 

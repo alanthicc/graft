@@ -2,11 +2,11 @@
 function clearField(keepShell) {
   bossRef = null; ogFx = null; holdTimeline = false; banner = null; toast = null; flash = 0; shake = 0; hitStop = 0; victory = null;
   shots = []; shards = []; eBullets = []; enemies = []; delayed = []; buds = []; cachesReset(); hazards = []; cine = null; fleshReset(); stealClear(); mutClear(); atkClear(); slowClear(); rivalReset(); bloomReset(); buzzReset(); deathRings.length = 0; wrecks = []; wreckRain = 0; sacGore = []; sacRain = 0; sunfallReset();
-  stageT = 0; stateT = 0; evIdx = 0; chain = 0; chainT = 0; thornsFlag = false;
+  stageT = 0; stateT = 0; evIdx = 0; chain = 0; chainT = 0; thornsFlag = false; stageV2 = false;
   if (!keepShell) clearShell(false);
 }
 function beginStage(n) {
-  stageN = n; TIMELINE = n === 2 ? TL2 : n === 3 ? TL3 : n === 4 ? TL4 : n === 5 ? TL5 : TL1; thornsFlag = n >= 2; bgT = 0; s4Reset(); dncShade = null;
+  stageN = n; TIMELINE = n === 2 ? TL2 : n === 3 ? (stageV2 ? TL3V2 : TL3) : n === 4 ? TL4 : n === 5 ? TL5 : TL1; stageV2 = (n === 3) && stageV2; thornsFlag = n >= 2; bgT = 0; s4Reset(); dncShade = null;
   stageStats = { score: score, grafts: stats.grafts, lost: 0, chain: 0, rel: 0, t: 0, grade: null }; goalStageReset();
 }
 function startGame() {
@@ -16,6 +16,7 @@ function startGame() {
   Object.assign(player, { x: 180, y: H + 30, alive: true, inv: 2, respawn: 0, fireCd: 0, enter: 0.9, roll: 0, spin: 0 });
   heatReset();
   practice = startKind === 'run' ? null : { kind: startKind, total: 0 };
+  stageV2 = startKind === 'v2';   // Stage 3 v2: the copy runs only from the v2 practice pick
   beginStage(practice ? startStage : 1);
   state = 'play'; skyMood = 0; btnPause.textContent = 'PAUSE'; talk = null; lesson = null; ending = null;
   if (practice && (practice.kind === 'boss' || practice.kind === 'rush')) { skipToGuardian(); stageEntry(); }
@@ -61,7 +62,7 @@ function gradeStage() {
   s.g = g; s.pts = [Math.min(35, Math.round(g / 8)), Math.min(30, s.chain * 3), Math.max(0, 35 - s.lost * 12)];
   const tot = s.pts[0] + s.pts[1] + s.pts[2]; s.total = tot;
   s.grade = tot >= 90 ? 'S' : tot >= 75 ? 'A' : tot >= 60 ? 'B' : tot >= 40 ? 'C' : 'D';
-  if (!attract && !(practice && (practice.kind === 'mid' || practice.kind === 'late' || practice.kind === 'rush' || practice.kind === 'wave'))) try { const k = 'graft.grade.' + MODE.key + '.' + stageN, old = store(k), order = 'DCBAS'; if (!old || order.indexOf(s.grade) > order.indexOf(old)) store(k, s.grade); } catch (e) {}
+  if (!attract && !(practice && (practice.kind === 'mid' || practice.kind === 'late' || practice.kind === 'rush' || practice.kind === 'wave' || practice.kind === 'v2'))) try { const k = 'graft.grade.' + MODE.key + '.' + stageN, old = store(k), order = 'DCBAS'; if (!old || order.indexOf(s.grade) > order.indexOf(old)) store(k, s.grade); } catch (e) {}
 }
 const BOSS_PAR = { 5: 170 };
 // Dec 3 (Pat): each guardian remembers your fastest kill and the most of its attacks you got through without a hit,

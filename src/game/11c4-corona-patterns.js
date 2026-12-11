@@ -51,9 +51,12 @@ function fuseChain(fromRight, lightAt) {
   start.depth = 0; const q = [start];
   while (q.length) { const m = q.shift(); for (const o of ms) if (o.depth === undefined && Math.hypot(o.x - m.x, o.ty - m.ty) < 90) { o.depth = m.depth + 1; q.push(o); } }
   const max = Math.max(...ms.map(m => m.depth));
-  for (const m of ms) spawn({ type: 'mine', x: m.x, y: -30 - (2 - m.r) * 60, ty: m.ty, hp: 6, score: 200, fuse: t0 + m.depth * 0.32, spin: m.depth * 0.5, depth: m.depth, last: m.depth === max, boxes: [[0, 0, 11]],
+  const ents = [];
+  for (const m of ms) ents.push(spawn({ type: 'mine', x: m.x, y: -30 - (2 - m.r) * 60, ty: m.ty, hp: 6, score: 200, fuse: t0 + m.depth * 0.32, spin: m.depth * 0.5, depth: m.depth, last: m.depth === max, boxes: [[0, 0, 11]],
     update(e, dt) {
       e.t += dt; e.spin += dt * 1.4; e.y += (e.ty - e.y) * Math.min(1, dt * 1.6); e.ty += 7 * dt;
+      // v2: in the half-second before it blows, the next mine in the chain flares bright
+      if (stageV2 && e.fuse - e.t < 0.5 && e.fuse - e.t > 0 && Math.random() < dt * 24) spark(e.x, e.y, 1, '#fff2d0', 30);
       if (e.t >= e.fuse) { damage(e, 99); return; }
       if (e.y > H + 20) e.gone = true;
     },
@@ -62,7 +65,10 @@ function fuseChain(fromRight, lightAt) {
       for (let i = 0; i < 8; i++) eshotX(e.x, e.y, r0 + i * TAU / 8, 56, red ? null : { look: 0, tint }, red);
       sfx.bloom && sfx.bloom();
     },
-    draw: drawMine });
+    draw: drawMine }));
+  // v2: a spark visibly travels the chain, arriving at each mine just before it blows, so the fuse's path
+  // can be read instead of remembered
+  if (stageV2) for (const ent of ents) later(Math.max(0.05, ent.fuse - 0.12), () => { if (!ent.dead && !ent.gone) spark(ent.x, ent.y, 6, '#fff2d0', 140); });
 }
 
 // 3. SHUTTLE BRAID: two weavers stretch a burning thread across the sky. Sparks run along it like shuttles on a
@@ -108,7 +114,8 @@ function drawShuttleWeaver(e) {
   if (!c || !P || P.dead || P.gone || c.spin || c.t < 1.2 || c.t > 5.3 || !PIX) return;
   const s = Math.sin(c.t * 1.7) * 0.92;
   ctx.globalCompositeOperation = 'lighter';
-  for (const k of [s, -s]) pxGlow(c.cx + k * c.half, c.y, 9, 'rgba(255,230,170,0.9)');
+  // v2: the shuttle sparks are brighter, with a hot core, so the player reads "seeds are about to fall here"
+  for (const k of [s, -s]) { pxGlow(c.cx + k * c.half, c.y, stageV2 ? 14 : 9, 'rgba(255,230,170,0.9)'); if (stageV2) pxGlow(c.cx + k * c.half, c.y, 5, 'rgba(255,255,240,0.95)'); }
   ctx.globalCompositeOperation = 'source-over';
 }
 
@@ -168,12 +175,14 @@ function mortarShell(e, tx, ty, red) {
     draw(h) {
       if (!PIX || h.x === undefined) return;
       const u = Math.min(1, h.t / MORTAR_RISE), g = Math.pow(u, 1.4);
+      // v2: the aimed flower's target ring closes a beat earlier, so it reads as "coming for you" sooner
+      const uu = (stageV2 && h.red) ? Math.min(1, u * 1.4) : u;
       ctx.fillStyle = '#b8a89c';
       for (const q of h.trail) { ctx.globalAlpha = 0.5 * (1 - q.life / q.max); pxDisc(q.x, q.y, 1.2 + q.life * 5); }
       // where it will burst: a shadow that swells, ringed by sparks closing in
-      ctx.globalAlpha = 0.35 + 0.3 * u; ctx.fillStyle = '#050203'; pxDisc(h.tx, h.ty, 2 + 7 * u);
-      ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.25 + 0.5 * u; ctx.fillStyle = h.red ? '#ff5d6c' : '#ffc060';
-      const rr = 18 - 10 * u; for (let i = 0; i < 6; i++) { const a = i * TAU / 6 + u * 2; pxDisc(h.tx + Math.cos(a) * rr, h.ty + Math.sin(a) * rr, 1); }
+      ctx.globalAlpha = 0.35 + 0.3 * uu; ctx.fillStyle = '#050203'; pxDisc(h.tx, h.ty, 2 + 7 * uu);
+      ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.25 + 0.5 * uu; ctx.fillStyle = h.red ? '#ff5d6c' : '#ffc060';
+      const rr = 18 - 10 * uu; for (let i = 0; i < 6; i++) { const a = i * TAU / 6 + uu * 2; pxDisc(h.tx + Math.cos(a) * rr, h.ty + Math.sin(a) * rr, 1); }
       ctx.globalCompositeOperation = 'source-over';
       // the shell: small and dark near the ground, swelling and heating as it climbs
       const R = 1.2 + 3.2 * g;
@@ -204,7 +213,7 @@ function rainMoth(x, o) {
       e.shotT -= dt;
       if (e.t > 1.2 && e.shotT <= 0) {
         e.shotT = 0.3; e.n++;
-        for (let j = -3; j <= 3; j++) { const red = j === 0 && e.n % 3 === 0 && thornsOn(); eshotX(e.x + j * 5, e.y + 6, Math.PI / 2 + j * 0.2, 70 + Math.abs(j) * 2, red ? null : { look: 0, tint: e.tint }, red); }
+        for (let j = -3; j <= 3; j++) { const red = (stageV2 ? Math.abs(j) <= 1 : j === 0) && e.n % 3 === 0 && thornsOn(); eshotX(e.x + j * 5, e.y + 6, Math.PI / 2 + j * 0.2, 70 + Math.abs(j) * 2, red ? null : { look: 0, tint: e.tint }, red); }   // v2: the red is a visible column of three, not one bullet hiding in the rain
       }
     }, draw: drawMoth });
 }

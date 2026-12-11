@@ -49,8 +49,9 @@ function loomWake(e, i, n) {
   for (let j = 0; j < 6; j++) {
     const d = 80 + j * 55, px = x + Math.cos(lag) * d, py = y + Math.sin(lag) * d;
     if (px < -6 || px > W + 6 || py < -6 || py > H + 6) continue;
-    // each laid line is one colour, gold and pink in turn, so the wake reads as banded spiral arms
-    eshotX(px, py, lag, 0, { look: 0, tint, goT: 1.5, goA: Math.PI / 2, goAcc: 60 * k, goMax: 70 * k });
+    // each laid line is one colour, gold and pink in turn, so the wake reads as banded spiral arms.
+    // v2: the seeds linger ~2s instead of 1.5s, so the rail is rideable longer and the long fight is a feast
+    eshotX(px, py, lag, 0, { look: 0, tint, goT: stageV2 ? 2.0 : 1.5, goA: Math.PI / 2, goAcc: 60 * k, goMax: 70 * k });
   }
 }
 // v55: the warp step: a grid of beams round you, or (given the first grid's anchor) the same grid half a cell over

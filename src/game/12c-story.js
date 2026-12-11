@@ -92,7 +92,7 @@ function markReached(n) { if (!practice && n > reachedStage()) store('graft.reac
 function stagePicks() {
   const l = [{ st: 1, kind: 'run' }], r = reachedStage();
   if (rushOpen()) l.push({ st: 1, kind: 'rush' });
-  for (let s = 1; s <= r; s++) { l.push({ st: s, kind: 'stage' }); l.push({ st: s, kind: 'mid' }); l.push({ st: s, kind: 'late' }); l.push({ st: s, kind: 'boss' }); l.push({ st: s, kind: 'wave' }); }
+  for (let s = 1; s <= r; s++) { l.push({ st: s, kind: 'stage' }); if (s === 3) l.push({ st: 3, kind: 'v2' }); l.push({ st: s, kind: 'mid' }); l.push({ st: s, kind: 'late' }); l.push({ st: s, kind: 'boss' }); l.push({ st: s, kind: 'wave' }); }
   return l;
 }
 // the boss rush opens once the whole game has been cleared (the test link has it open from the start)
@@ -101,6 +101,7 @@ function rushBest() { try { return +store('graft.rush.' + MODE.key) || 0; } catc
 function stagePickLabel() {
   if (startKind === 'run') return 'FULL RUN  ·  STAGE 1';
   if (startKind === 'rush') { const b = rushBest(); return b ? 'BOSS RUSH  ·  BEST ' + fmtClock(b) : 'BOSS RUSH  ·  ALL FIVE GUARDIANS'; }
+  if (startKind === 'v2') return 'STAGE 3 v2  ·  ' + STAGE_NAMES[startStage];
   return (startKind === 'boss' ? 'GUARDIAN ' : startKind === 'mid' ? 'SENTINEL ' : startKind === 'late' ? 'BACK HALF ' : startKind === 'wave' ? 'WAVE ROOM ' : 'PRACTICE ') + startStage + '  ·  ' + STAGE_NAMES[startStage];
 }
 // v37: sentinel practice: the stage's mid-boss alone. Once it has come and gone (killed or withdrawn), the results

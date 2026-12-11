@@ -216,6 +216,9 @@ function drawHeliostat(e) {
   // the mirror satellites
   for (const n of enemies) if (n.parent === e && n.type === 'hs_sat' && !n.dead) {
     const lit = n.inBeam > 0;
+    // v2: a satellite about to receive a bounce beam lights up as it charges, like the lens does, so the
+    // player reads the chain before the first link fires
+    if (stageV2) { const inc = hazards.find(q => q.to === n && q.laser); if (inc && inc.t < inc.warn) glowDot(n.x, n.y, 7 + 15 * (inc.t / inc.warn), 'rgba(255,210,120,0.85)'); }
     if (lit) glowDot(n.x, n.y, 16 + Math.sin(t * 18 + n.i) * 2, 'rgba(255,210,120,0.45)');
     // Dec 7 (art rule 1): the dish turns through 32 turn frames made on the art grid (tools/art/fx/sat_turns.py),
     // each drawn upright, never rotated on the canvas

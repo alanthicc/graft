@@ -144,4 +144,7 @@ function husk(x) {
 }
 let thornsFlag = false;
 const thornsOn = () => thornsFlag;
+// Stage 3 v2 (Pat, Dec 11): a playable copy of the Corona. On only while playing the v2 practice pick;
+// every v2 change in the game is gated on this flag, and it is cleared on every other stage start.
+let stageV2 = false;
 

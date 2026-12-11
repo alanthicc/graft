@@ -46,9 +46,20 @@ function drawScorch() {
     ctx.fillStyle = k > 0.7 && fl > 0.5 ? '#ffffff' : '#ffe2a0'; ctx.fillRect(Math.round(x) - 1, Math.round(y) - 1, 2, 2);
   }
 }
-// a scorch shot drawn: a white-hot core in an orange corona, flickering on its own phase
+// a scorch shot drawn: a white-hot core in an orange corona, flickering on its own phase.
+// v2: a four-pointed star, so it reads by silhouette alone and can never be mistaken for a food seed,
+// even in peripheral vision, even by a colour-blind player. The mechanic is untouched.
 function drawScorchShot(b) {
   const fl = Math.floor(t * 14 + (b.p0 ?? (b.p0 = Math.random() * 8))) & 1;
+  if (stageV2) {
+    const star = (rO, rI) => { ctx.beginPath(); for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4 - Math.PI / 2, r = i % 2 ? rI : rO, px = b.x + Math.cos(a) * r, py = b.y + Math.sin(a) * r; if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py); } ctx.closePath(); ctx.fill(); };
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.fillStyle = 'rgba(255,120,30,0.5)'; star(b.r + 2.6 + fl, (b.r + 2.6 + fl) * 0.45);
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.fillStyle = '#ffd890'; star(b.r, b.r * 0.45);
+    ctx.fillStyle = '#ffffff'; star(b.r - 1.6, (b.r - 1.6) * 0.45);
+    return;
+  }
   ctx.globalCompositeOperation = 'lighter';
   ctx.fillStyle = 'rgba(255,120,30,0.5)'; ctx.beginPath(); ctx.arc(b.x, b.y, b.r + 2.6 + fl, 0, TAU); ctx.fill();
   ctx.globalCompositeOperation = 'source-over';
