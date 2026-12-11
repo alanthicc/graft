@@ -35,3 +35,13 @@ eye), cutters in `tools/art/fx/dn_*.py`.
   (`21-loop.js`, `TEST_BUILD`). Nothing in the fight slows the game on purpose beyond tiny hit freezes.
 
 Full `npm test` green after the merge.
+
+## Dec 11: bullet rims, hit-flash blink, hangar music start (Global changes thread)
+
+- **Traced bullet rims** (`src/game/19-draw-shots.js`, `ink()`, `RIM_TRACE`): with the hand-pixelled bullet sheet,
+  each enemy shot's dark rim is its own silhouette grown 1 art px (2 on bold stages), drawn under all shot bodies.
+  Darts get a dart-shaped rim instead of a circle. The round rim stays for the vector fallback.
+- **Hit flash blinks** (`drawEnemy` in `src/game/20-hud-and-screens.js`): a struck enemy is lit 2 frames in 4
+  instead of staying lit under steady fire, so targets stop washing out. Reduced motion: a steady 1-step lift.
+- **Hangar music** (`music/loops.json`): starts at 8.688 s (Pat's pick), quick fade in. Only matters where
+  `music/hangar.mp3` is present; it is not tracked in the repo.
