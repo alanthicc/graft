@@ -28,8 +28,9 @@ eye), cutters in `tools/art/fx/dn_*.py`.
 - **Name plate:** the chase entrance now uses Muse's `showNamePlate('HOLLOW DREADNOUGHT', ...)`.
 - **Tech pods and vault:** Pat's Gemini pods, electric blue strips with a pulsing halo, tougher pods (hp 30) with
   a bigger medal burst, vault medals 18.
-- **Smoke sprites:** `st_bsmk_0..5` cut from Pat's Gemini smoke sheet (`tools/art/fx/gemini_smoke.py`). Not used in
-  the game yet; waiting on Pat's look.
+- **Smoke sprites:** `st_bsmk_0..5` cut from Pat's Gemini smoke sheet (`tools/art/fx/gemini_smoke.py`).
+  Dec 11 (Pat: "Wire it in"): every scorch point on the Dreadnought puffs these, stepping ember to wisp over
+  1.1-1.4 s (`dncSmoke` in `10b2-chase.js`, an `xp` frame particle, one puff every 0.15 s). Other smoke is unchanged.
 - **Test link only:** the backquote key shows FPS, the lighter-effects level, bullets, bits and foes
   (`21-loop.js`, `TEST_BUILD`). Nothing in the fight slows the game on purpose beyond tiny hit freezes.
 

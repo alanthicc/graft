@@ -215,10 +215,12 @@ function dncEye(e, dt) {
 function dncSmoke(e, dt) {
   e.smokeT -= dt;
   if (e.smokeT > 0 || !e.scorch.length || parts.length > 900) return;
-  e.smokeT = 0.09;
+  e.smokeT = 0.15;
   const [ax, ay] = e.scorch[(Math.random() * e.scorch.length) | 0], [x, y] = dncAt(e, ax + rand(-8, 8), ay + rand(-8, 8));
-  if (y < -20 || y > H + 20) return;
-  parts.push({ x, y, vx: rand(-8, 8), vy: rand(30, 60), life: 1.1, max: 1.1, size: rand(5, 9), kind: 'smoke' });
+  if (y < -30 || y > H + 30) return;
+  // Dec 11 (Pat: "Wire it in"): the Gemini black smoke, six frames from ember to thin wisp, stepped over the puff's life
+  const L = rand(1.1, 1.4);
+  parts.push({ x: Math.round(x), y: Math.round(y), vx: rand(-6, 6), vy: rand(30, 55), life: L, max: L, kind: 'xp', key: 'st_bsmk_', n: 6 });
   if (Math.random() < 0.4) parts.push({ x, y, vx: rand(-10, 10), vy: rand(-20, 10), life: 0.4, max: 0.4, size: rand(3, 6), kind: 'fire' });
 }
 // ---------- drawing ----------
