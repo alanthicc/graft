@@ -48,4 +48,4 @@ Full `npm test` green after the merge.
 
 ## Dec 11: glow filter toned down (Global changes thread)
 - src/game/00b-post.js: the bloom bright pass now starts at 70% brightness (was 38%), so only bullets, fire, cores and flashes glow; steel, clouds and enemy bodies no longer haze. Bloom strength 0.5 (was 0.62). No colour split at rest (it still kicks in on shakes and flashes). Teal shadow lift and highlight roll-off are off. Vignette lighter (0.8, was 0.6). Pat: "Tone it down".
-- Note: music/hangar.mp3 is not in the repo, so the Pages build has no hangar song file; the loops.json start point only takes effect once that file is committed.
+- music/hangar.mp3 is now in the repo (Pat: "Add it"), so the Pages build plays the hangar song from 0:08.7.
