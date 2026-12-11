@@ -97,6 +97,9 @@ function drawHUD() {
     if (bossRef.stage) { const nd = bossRef.stages || 3, dx = W / 2 + pixTextWidth(bossRef.name, 9) / 2 + 7; for (let i = 0; i < nd; i++) diamond(dx + i * 6, 66.5, 2, i < bossRef.stage ? UI.red : UI.lo); }
     plate(24, 73, W - 48, 9, { c: 3, rivets: false });
     const x0 = 28, bw = W - 56, f = clamp(hp / max, 0, 1);
+    // Dec 10 (Pat): destruction % — counts up as the boss is broken (Radiant Silvergun), from the same hp/max as the bar
+    const pct = max > 0 ? Math.round((1 - f) * 100) : 0;
+    txt(pct + '%', W - 24, 70, 9, '#ff9aa8', 'right');
     ctx.fillStyle = UI.well; ctx.fillRect(x0, 76, bw, 3);
     ctx.fillStyle = '#b3243a'; ctx.fillRect(x0, 76, bw * f, 3);
     ctx.fillStyle = UI.red; ctx.fillRect(x0, 76, bw * f, 1);

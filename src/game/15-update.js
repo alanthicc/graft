@@ -397,7 +397,7 @@ function updateParts(dt) {
       if (q.burn && q.life > q.max * 0.5 && Math.random() < 0.25) add.push({ x: q.x, y: q.y, vx: rand(-8, 8), vy: rand(8, 20), life: rand(0.25, 0.4), max: 0.4, size: 2.5 * q.size, kind: 'smoke' });
     }
     else if (q.kind === 'sip') { const f = Math.min(1, dt * 22); q.x += (player.x - q.x) * f; q.y += (player.y - 4 - q.y) * f; }
-    else if (q.kind === 'wave') { if (q.clear && q.life > 0) haloSweep(player.x, player.y, q.size * (1.05 - 0.6 * q.life / q.max) + 4); }
+    else if (q.kind === 'wave') { if (q.clear && q.life > 0) haloSweep(player.x, player.y, q.size * (1.05 - 0.4 * q.life / q.max) + 4); }   // Dec 10 (Pat): the release wave starts at 0.65 of its size, not 0.45 — matches the instant halo and the drawn ring
     else if (q.kind !== 'text') { q.vx *= 0.95; q.vy *= 0.95; }
   }
   parts = parts.filter(q => q.life > 0);

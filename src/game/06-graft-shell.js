@@ -122,10 +122,19 @@ function release(all) {
   if (N >= 6) { const h0 = heat; heatAdd(0.006 + N * 0.003); if (heat > h0) { hudHeatFlashT = t; popup(p.x, p.y - 106, '+HEAT', '#ff9a4a'); } }
   if (N >= 12) { chain = Math.min(10, chain + 1); bestChain = Math.max(bestChain, chain); popup(p.x, p.y - 60, 'CHAIN ' + chain, '#b8ffcf'); if (!(all && N === 36)) say(chain >= 10 ? 'Max chain!' : 'Chain ' + CHAIN_WORDS[chain] + '.', 2); }
   chainT = CHAIN_TIME;   // Dec 10 (Pat): a release resets the chain-decay timer
-  const R = 40 + 4 * N;
+  // Dec 10 (Pat): widen the sweep instead of a safe window — the release's defence stays spatial. The wave
+  // starts 10 wider (R = 50 + 4N) and the instant halo reaches 0.65 of it instead of 0.45, so a 12-plate
+  // release clears ~68 at once instead of ~44; the full reach barely moves at 36 plates, so Overgrowth
+  // keeps its whole-screen wipe. The wave's sweep (15-update.js) and its drawn ring (19-draw-shots.js)
+  // use the same 0.65 start, so the ring you see is the edge of what's being cleared.
+  const R = 50 + 4 * N;
   // the halo bursts out from the ship and wipes out every enemy bullet it passes over (15-update.js sweeps it each frame)
-  haloSweep(p.x, p.y, R * 0.45 + 4);
+  haloSweep(p.x, p.y, R * 0.65 + 4);
   parts.push({ x: p.x, y: p.y, vx: 0, vy: 0, life: 0.4, max: 0.4, size: R, kind: 'wave', clear: true });
+  // Dec 10 (Pat): the bigger release visual — a soft flash that grows with the plate count (capped at 0.28,
+  // well below Overgrowth's 0.45, so the game's biggest moment stays the biggest), and a glow that lingers
+  // at the wave's full reach after the ring passes. Small releases under 6 plates get neither.
+  if (N >= 6) { flash = Math.max(flash, Math.min(0.28, 0.06 + N * 0.006)); parts.push({ x: p.x, y: p.y, vx: 0, vy: 0, life: 0.35, max: 0.35, size: R * 1.05, kind: 'halo' }); }
   shake = Math.max(shake, 0.05 + N * 0.006);
   hitStop = Math.max(hitStop, 0.03 + N * 0.003);   // Dec 10 (Pat): the release freezes — more plates, longer freeze (0.03s for 1 plate, ~0.14s for 36)
   rumble(0.15 + N / 50, 0.3 + N / 60, 120 + N * 8);
