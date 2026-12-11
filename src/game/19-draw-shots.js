@@ -32,6 +32,25 @@ function bold(c) {
     g.putImageData(im, 0, 0); BOLDC.set(c, o); boldOk = true; return o;
   } catch (e) { BOLDC.set(c, null); return c; }
 }
+// Dec 11: a shot's dark rim traced on its own outline: the sprite's shape grown by r art pixels (a rounded step, on the
+// same 2 px grid), filled in the rim's near-black. Cached per sprite and size.
+const RIM_TRACE = true, RIM_ART = 1, RIM_BOLD = 2, INKC = new WeakMap();
+function ink(c, r) {
+  if (!c) return null;
+  let m = INKC.get(c); if (!m) INKC.set(c, m = {}); if (r in m) return m[r];
+  try {
+    const W0 = c.naturalWidth || c.width, H0 = c.naturalHeight || c.height, b = PXS, w = W0 / b | 0, h = H0 / b | 0;
+    if (!w || !h) return null;
+    const k0 = document.createElement('canvas'); k0.width = W0; k0.height = H0; const g0 = k0.getContext('2d'); g0.drawImage(c, 0, 0);
+    const src = g0.getImageData(0, 0, W0, H0).data, ow = w + 2 * r, oh = h + 2 * r, M = new Uint8Array(ow * oh);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (src[((y * b) * W0 + x * b) * 4 + 3] > 40)
+      for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) if (dx * dx + dy * dy <= r * r + r) M[(y + r + dy) * ow + x + r + dx] = 1;
+    const o = document.createElement('canvas'); o.width = ow * b; o.height = oh * b;
+    const g = o.getContext('2d'), im = g.createImageData(o.width, o.height), d = im.data;
+    for (let y = 0; y < oh * b; y++) for (let x = 0; x < ow * b; x++) if (M[((y / b) | 0) * ow + ((x / b) | 0)]) { const i = (y * o.width + x) * 4; d[i] = 6; d[i + 1] = 2; d[i + 2] = 10; d[i + 3] = 216; }
+    g.putImageData(im, 0, 0); return (m[r] = o);
+  } catch (e) { return (m[r] = null); }
+}
 function drawReadDim() { const k = READ.dim ? READ_DIM[stageN] || 0 : 0; if (k > 0) { ctx.fillStyle = 'rgba(4,2,8,' + k + ')'; ctx.fillRect(-20, -20, W + 40, H + 40); } }
 // a glow that leaves the composite mode as it found it
 function glow(x, y, r, c) { const op = ctx.globalCompositeOperation; glowDot(x, y, r, c); ctx.globalCompositeOperation = op; }
@@ -228,12 +247,40 @@ function drawEBullets() {
     ctx.globalCompositeOperation = 'lighter';
     for (const b of eBullets) if (!b.scorch && !b.vine) pixDraw(b.thorn ? PB.thornHalo : (b.tint && tintHalo(b.tint)) || PB.seedHalo, b.x, b.y);
     ctx.globalCompositeOperation = 'source-over';
-    if (READ.rim) {
+    // Dec 11 (Pat: "trim the black circles so the border traces the shape of the bullet"): with the hand-pixelled sheet
+    // each shot's dark rim is its own silhouette grown a pixel or two (ink, below), drawn for every shot before any
+    // shot body, so a rim never covers a neighbour. The old round rim stays for the baked vector fallback.
+    const ebSprite = (b, ph) => {
+      if (b.thorn) return [SPR['pb_thorn' + dir16(b.vx, b.vy) + '_' + (ph & 1)].im];
+      const tp = b.tint && SPR['pb_' + b.tint + '_seed_0'] ? 'pb_' + b.tint + '_' : 'pb_';
+      // v36: the new boss shapes (diamond, halo, needle, barbed vine bud), in the boss's colour where it has them
+      // v37: the Choir's sung note swells and shrinks on its own clock
+      if (b.look === 8) { const sk = SPR['pb_fr_shell' + dir16(b.vx, b.vy) + '_' + (ph & 1)]; if (sk) return [sk.im]; }
+      // v46: the heavy orange pod, a molten core in a cracked crust
+      if (b.look === 9 && SPR['pb_fr_pod_0']) return [SPR['pb_fr_pod_' + (ph & 3)].im, b.sk];
+      if (b.look === 7) return [SPR['pb_note_' + ((Math.floor(b.life * 9 + b.x * 0.05) % 6 + 6) % 6)].im];
+      if (b.look >= 3) {
+        const tq = SPR[tp + 'ring_0'] ? tp : 'pb_', d = dir16(b.vx, b.vy);
+        const k = b.look === 3 ? 'dia' + d + '_' + (ph & 1) : b.look === 4 ? 'ring_' + (ph & 3) : b.look === 5 ? 'ndl' + (d & 7) + '_' + (ph & 1) : 'vine' + d + '_' + (ph & 1);
+        if (SPR[tq + k]) return [SPR[tq + k].im];
+      }
+      if (b.look === 1) return [SPR[tp + 'rice' + (dir16(b.vx, b.vy) & 7) + '_' + (ph & 1)].im];
+      return [SPR[tp + (b.look === 2 ? 'orb_' : 'seed_') + (ph & 3)].im];
+    };
+    const traced = READ.rim && pbArt() && RIM_TRACE;
+    if (READ.rim && !traced) {
       ctx.fillStyle = 'rgba(6,2,10,0.82)'; ctx.beginPath();   // Dec 4: darker and a little wider, so seeds read over pink flesh and pale steel
       for (const b of eBullets) { const R = ((b.r || 3) * (b.look === 2 || b.look === 9 ? 1.5 : 1.1) + 2.9) * (BG && boldOk ? 1.8 : 1); ctx.moveTo(b.x + R, b.y); ctx.arc(b.x, b.y, R, 0, TAU); }
       ctx.fill();
     }
     if (pbArt()) {
+      // v35/v47: each shot keeps its own frame offset, so a wall of them glitters instead of blinking in step
+      for (const b of eBullets) if (!b.scorch && !b.vine) b.ph = Math.floor(t * 10 + (b.p0 ?? (b.p0 = Math.random() * 8)));
+      if (traced) for (const b of eBullets) {
+        if (b.scorch || b.vine) continue;
+        const [im, k] = ebSprite(b, b.ph), c = ink(BG ? bold(im) : im, BG && boldOk ? RIM_BOLD : RIM_ART);
+        if (c) { if (k) pixDrawK0(c, b.x, b.y, k); else pixDraw0(c, b.x, b.y); }
+      }
       // v42: a furnace shell's tracer, a short hot streak behind it
       ctx.globalCompositeOperation = 'lighter';
       for (const b of eBullets) if (b.look === 8) {
@@ -242,27 +289,11 @@ function drawEBullets() {
         ctx.globalAlpha = 0.8; ctx.fillStyle = '#ffe2a0'; pxLine(b.x - ux * L * 0.45, b.y - uy * L * 0.45, b.x, b.y, 0.8);
       }
       ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
-      // v35: hand-pixelled shots. Each bullet shimmers on its own phase so a wall of them glitters instead of blinking in step.
       for (const b of eBullets) {
-        // v47: each shot keeps its own frame offset; a phase from its position froze when its motion cancelled the clock
-        const ph = Math.floor(t * 10 + (b.p0 ?? (b.p0 = Math.random() * 8)));
         if (b.scorch) { drawScorchShot(b); continue; }
         if (b.vine) { drawVineShot(b); continue; }
-        if (b.thorn) { pixDraw(SPR['pb_thorn' + dir16(b.vx, b.vy) + '_' + (ph & 1)].im, b.x, b.y); continue; }
-        const tp = b.tint && SPR['pb_' + b.tint + '_seed_0'] ? 'pb_' + b.tint + '_' : 'pb_';
-        // v36: the new boss shapes (diamond, halo, needle, barbed vine bud), in the boss's colour where it has them
-        // v37: the Choir's sung note swells and shrinks on its own clock
-        if (b.look === 8) { const sk = SPR['pb_fr_shell' + dir16(b.vx, b.vy) + '_' + (ph & 1)]; if (sk) { pixDraw(sk.im, b.x, b.y); continue; } }
-        // v46: the heavy orange pod, a molten core in a cracked crust
-        if (b.look === 9 && SPR['pb_fr_pod_0']) { const im = SPR['pb_fr_pod_' + (ph & 3)].im; if (b.sk) pixDrawK(im, b.x, b.y, b.sk); else pixDraw(im, b.x, b.y); continue; }
-        if (b.look === 7) { pixDraw(SPR['pb_note_' + ((Math.floor(b.life * 9 + b.x * 0.05) % 6 + 6) % 6)].im, b.x, b.y); continue; }
-        if (b.look >= 3) {
-          const tq = SPR[tp + 'ring_0'] ? tp : 'pb_', d = dir16(b.vx, b.vy);
-          const k = b.look === 3 ? 'dia' + d + '_' + (ph & 1) : b.look === 4 ? 'ring_' + (ph & 3) : b.look === 5 ? 'ndl' + (d & 7) + '_' + (ph & 1) : 'vine' + d + '_' + (ph & 1);
-          if (SPR[tq + k]) { pixDraw(SPR[tq + k].im, b.x, b.y); continue; }
-        }
-        if (b.look === 1) { pixDraw(SPR[tp + 'rice' + (dir16(b.vx, b.vy) & 7) + '_' + (ph & 1)].im, b.x, b.y); continue; }
-        pixDraw(SPR[tp + (b.look === 2 ? 'orb_' : 'seed_') + (ph & 3)].im, b.x, b.y);
+        const [im, k] = ebSprite(b, b.ph);
+        if (k) pixDrawK(im, b.x, b.y, k); else pixDraw(im, b.x, b.y);
       }
       return;
     }
