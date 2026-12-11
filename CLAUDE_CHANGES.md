@@ -45,3 +45,7 @@ Full `npm test` green after the merge.
   instead of staying lit under steady fire, so targets stop washing out. Reduced motion: a steady 1-step lift.
 - **Hangar music** (`music/loops.json`): starts at 8.688 s (Pat's pick), quick fade in. Only matters where
   `music/hangar.mp3` is present; it is not tracked in the repo.
+
+## Dec 11: glow filter toned down (Global changes thread)
+- src/game/00b-post.js: the bloom bright pass now starts at 70% brightness (was 38%), so only bullets, fire, cores and flashes glow; steel, clouds and enemy bodies no longer haze. Bloom strength 0.5 (was 0.62). No colour split at rest (it still kicks in on shakes and flashes). Teal shadow lift and highlight roll-off are off. Vignette lighter (0.8, was 0.6). Pat: "Tone it down".
+- Note: music/hangar.mp3 is not in the repo, so the Pages build has no hangar song file; the loops.json start point only takes effect once that file is committed.
