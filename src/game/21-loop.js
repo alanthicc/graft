@@ -10,6 +10,20 @@ function perfWatch(d) {
   PERF.slow = PERF.ema > 1 / 45 ? PERF.slow + d : 0;
   if (PERF.slow > 4) { PERF.lite++; PERF.slow = 0; PERF.ema = 1 / 60; layout(); try { console.info('GRAFT: lighter effects', PERF.lite); } catch (e) {} }
 }
+// Dec 11 (Pat asked whether the Dreadnought fight slows on purpose; it doesn't, beyond tiny hit freezes): on the
+// test link only, the backquote key shows the frame rate, the lighter-effects level and what is on screen, so a slow
+// stretch can be told apart from the machine falling behind.
+const FPSM = { on: false, n: 0, t: 0, fps: 0, lo: 99, low: 99 };
+if (TEST_BUILD && typeof window !== 'undefined') window.addEventListener('keydown', (e) => { if (e.code === 'Backquote') FPSM.on = !FPSM.on; });
+function fpsMeter(d) {
+  FPSM.n++; FPSM.t += d; if (d > 0) FPSM.lo = Math.min(FPSM.lo, 1 / d);
+  if (FPSM.t >= 0.5) { FPSM.fps = FPSM.n / FPSM.t; FPSM.low = FPSM.lo; FPSM.n = 0; FPSM.t = 0; FPSM.lo = 99; }
+  if (!FPSM.on) return;
+  ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1;
+  const s = `FPS ${FPSM.fps.toFixed(0)} (low ${FPSM.low.toFixed(0)})  LITE ${PERF.lite}  BULLETS ${eBullets.length}  BITS ${parts.length}  FOES ${enemies.length}`;
+  ctx.font = '600 13px monospace'; ctx.fillStyle = 'rgba(0,0,0,0.7)'; ctx.fillRect(4, 4, ctx.measureText(s).width + 12, 20);
+  ctx.fillStyle = FPSM.fps < 55 ? '#ffb070' : '#bfffd0'; ctx.fillText(s, 10, 19); ctx.restore();
+}
 function loop(now) {
   requestAnimationFrame(loop);
   let d = (now - lastTime) / 1000; lastTime = now;
@@ -22,6 +36,7 @@ function loop(now) {
   while (acc >= STEP && n < cap) { update(slowStep(STEP)); acc -= STEP; n++; }
   if (n >= cap) acc = 0;
   render();
+  if (TEST_BUILD) fpsMeter(d);
   if (GL) GL.frame(cvs, d);
 }
 if (document.fonts && document.fonts.load) { document.fonts.load('800 20px "Unbounded"').catch(() => {}); document.fonts.load('600 12px "IBM Plex Mono"').catch(() => {}); }
