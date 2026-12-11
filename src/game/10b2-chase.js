@@ -6,7 +6,8 @@
 //    four flak turrets and the citadel guns cover them. A dead engine goes dark. Break the engines and turrets.
 //  act 2, the gun decks: the ship slides on down; flak turrets, missile pits, the deck vents and red thorn rings. The
 //    armoured hatch only cracks under a release and hides a graft core.
-//  act 3, the bow: the ship slows to its nose. The bow guns go first, then the bridge tears open on the grafted eye:
+//  act 3, the bow: the ship slows to its nose. The bow guns cover the cockpit; shoot the cockpit off and the bridge
+//    tears open on the grafted eye:
 //    a turning crown of red thorns laced with seeds, and corkscrews. It dies in white and breaks up from the nose back.
 // Every part is its own enemy with the clean art crop of its box; the hull under it already shows every part broken
 // (st_dnc_base), and a finished act's section swaps to the damaged art (st_dnc_dmg). Positions are hull art px
@@ -16,10 +17,12 @@
 const DNC_EYE = [271, 290];                 // the grafted eye in the torn bridge, hull art px
 const DNC_HOLD = [0, -1120, -560, -40];     // hull top's screen y while each act holds
 const DNC_BAND = [0, [1150, DNC_H], [560, 1150], [0, 560]];   // each act's section of the hull, art rows
-const DNC_HP = { nacelle: 70, turret: 42, small: 16, citadel: 80, windows: 50, pit: 30, hatch: 40, wing: 30, bridge: 0 };
+const DNC_HP = { nacelle: 70, turret: 42, small: 16, citadel: 80, windows: 50, pit: 30, hatch: 40, wing: 30, bridge: 150 };
 const DNC_GUN = { turret: 1, small: 1, citadel: 1, windows: 1, pit: 1 };
 const DNC_KEY = { nacelle: 1, turret: 1, windows: 1, pit: 1 };   // what has to break to finish an act
-const DNC_PTS = { nacelle: 4000, turret: 3000, small: 1000, citadel: 5000, windows: 3000, pit: 2000, hatch: 6000, wing: 1500 };
+// Dec 8 Pat: in act 3 the cockpit itself is the target and blows off on its own damage, not once the bow guns are gone
+const dncKey = (kind, act) => act === 3 ? kind === 'bridge' : !!DNC_KEY[kind];
+const DNC_PTS = { nacelle: 4000, turret: 3000, small: 1000, citadel: 5000, windows: 3000, pit: 2000, hatch: 6000, wing: 1500, bridge: 8000 };
 const dncTop = (e) => [e.x - DNC_EYE[0], e.y - DNC_EYE[1]];          // the hull's top-left on screen
 const dncAt = (e, ax, ay) => { const [x, y] = dncTop(e); return [x + ax, y + ay]; };
 function startBoss() {
@@ -100,16 +103,16 @@ function dncAct(e, a) {
   let sum = 0;
   for (const k in DNC_PARTS) {
     const [kind, act, x0, y0, x1, y1] = DNC_PARTS[k];
-    if (act !== a || kind === 'bridge') continue;
+    if (act !== a) continue;
     const hp = DNC_HP[kind]; sum += hp;
     const w = x1 - x0, h = y1 - y0, r = Math.min(w, h) / 2, n = Math.max(1, Math.round(Math.max(w, h) / Math.min(w, h)));
     const boxes = [];
     for (let i = 0; i < n; i++) { const f = n === 1 ? 0 : (i / (n - 1) - 0.5); boxes.push(w >= h ? [f * (w - 2 * r), 0, r * 0.9] : [0, f * (h - 2 * r), r * 0.9]); }
     const o = spawn({ type: 'dnc_part', part: true, parent: e, k, kind, act, ax: (x0 + x1) / 2, ay: (y0 + y1) / 2, w, h, hp, score: DNC_PTS[kind] || 1000,
       noTouch: true, noShake: true, big: kind !== 'small', fireT: 1.6 + Math.random() * 1.8, plT: Math.random() * 3,
-      needRelease: kind === 'hatch', thru: kind === 'hatch', key: !!DNC_KEY[kind],
+      needRelease: kind === 'hatch', thru: kind === 'hatch', key: dncKey(kind, act),
       update: dncPartUpdate, onDeath: dncPartGone, draw: dncPartDraw });
-    o.box0 = boxes; o.boxes = []; dncPartPlace(o);
+    o.box0 = kind === 'bridge' ? [[DNC_EYE[0] - o.ax, DNC_EYE[1] - o.ay - 12, 64]] : boxes; o.boxes = []; dncPartPlace(o);   // the cockpit: one round target over the canopy, not its whole box
   }
   e.childMax = sum;
   e.guns0 = enemies.filter(p => p.parent === e && !p.dead && p.act === a && DNC_GUN[p.kind]).length;
@@ -180,7 +183,7 @@ function dncPartGone(o) {
     else dncEyeOpen(e);
   });
 }
-// the bow guns are gone: the bridge tears open on the eye
+// the cockpit is shot off: the bridge tears open on the eye
 function dncEyeOpen(e) {
   e.act = 4; e.stage = 3; e.done = 3; e.invuln = false; e.childMax = 0; e.hp = e.maxhp = 800;
   e.boxes = [[0, 0, 30]];
