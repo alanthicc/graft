@@ -4,7 +4,7 @@
 // releases, bullet density over time, boss fight length, and every sprite the game asked for that doesn't exist.
 //
 // usage: node test/autoplay.js dist/graft-test.html [out.json]
-//   env STAGES=1,2,3,4,5  SHIPS=0  SEEDS=3  CAP=420 (seconds per stage)
+//   env STAGES=1,2,3,4,5  SHIPS=0  SEEDS=3  CAP=420 (seconds per stage)  KIND=stage (new = the test-only NEW LOOK Stage 1)
 // The bot is not invincible. It reads enemy bullets, enemy bodies, lasers, flares, shells and Stage 4's valves; deaths to anything else
 // vessel walls) show up under their own kinds, so they can be told apart from deaths the bullets earned.
 const fs = require('fs'), vm = require('vm');
@@ -36,7 +36,7 @@ globalThis.__autoplay = function (STAGE, SHIP_I, CAP, setSeed) {
     const _bg = breakGraft; breakGraft = function (ri, si) { if (rings[ri][si] && globalThis.__broke) globalThis.__broke(); return _bg(ri, si); };
     const _rel = release; release = function (all) { if (globalThis.__rel) globalThis.__rel(graftCount()); return _rel(all); };
   }
-  setShip(SHIP_I); startStage = STAGE; startKind = 'stage'; startGame(); practice = null; talk = null; lesson = null;
+  setShip(SHIP_I); startStage = STAGE; startKind = ${JSON.stringify(process.env.KIND || 'stage')}; startGame(); practice = null; talk = null; lesson = null;
   const R = { stage: STAGE, ship: SHIPS[SHIP_I], deaths: [], grazes: 0, near: 0, broke: 0, releases: [], maxGrafts: 0, buckets: [], boss: null, end: '', t: 0, score: 0, miss, missGlow };
   globalThis.__miss = (k, g) => { (g ? missGlow : miss)[k] = (g ? missGlow : miss)[k] || stageT.toFixed(0); };
   globalThis.__broke = () => R.broke++;

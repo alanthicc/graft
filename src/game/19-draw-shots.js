@@ -62,7 +62,7 @@ const unitOf = (s) => { const v = Math.hypot(s.vx || 0, s.vy || 0) || 1; return 
 // and Focus reads as concentrated power: thicker still, with a hotter core and a wider glow.
 // The multiplier only touches player shots; enemy bullets and UI lines are unaffected.
 const SHOT_W = 1.6, FOCUS_W = 1.5;
-const shotK = () => SHOT_W * (focusing ? FOCUS_W : 1);
+const shotK = () => (newLook ? 2 : SHOT_W) * (focusing ? FOCUS_W : 1);   // Dec 11: NEW LOOK stage tries 2 (24 -> 30 units long)
 // the shared main gun: the mint crystal with a short tapered tail and a soft glow
 function drawMainShot(s, shot) {
   const k = shotK();

@@ -91,6 +91,7 @@ function reachedStage() {
 function markReached(n) { if (!practice && n > reachedStage()) store('graft.reach', String(n)); }
 function stagePicks() {
   const l = [{ st: 1, kind: 'run' }], r = reachedStage();
+  if (TEST_BUILD) l.push({ st: 1, kind: 'new' }, { st: 1, kind: 'newboss' });   // Dec 11: the new-look Stage 1, test link only
   if (rushOpen()) l.push({ st: 1, kind: 'rush' });
   for (let s = 1; s <= r; s++) { l.push({ st: s, kind: 'stage' }); l.push({ st: s, kind: 'mid' }); l.push({ st: s, kind: 'late' }); l.push({ st: s, kind: 'boss' }); l.push({ st: s, kind: 'wave' }); }
   return l;
@@ -100,6 +101,8 @@ function rushOpen() { if (TEST_BUILD) return true; try { return store('graft.cle
 function rushBest() { try { return +store('graft.rush.' + MODE.key) || 0; } catch (e) { return 0; } }
 function stagePickLabel() {
   if (startKind === 'run') return 'FULL RUN  ·  STAGE 1';
+  if (startKind === 'new') return 'NEW LOOK  ·  STAGE 1';
+  if (startKind === 'newboss') return 'NEW LOOK  ·  BATTLESHIP';
   if (startKind === 'rush') { const b = rushBest(); return b ? 'BOSS RUSH  ·  BEST ' + fmtClock(b) : 'BOSS RUSH  ·  ALL FIVE GUARDIANS'; }
   return (startKind === 'boss' ? 'GUARDIAN ' : startKind === 'mid' ? 'SENTINEL ' : startKind === 'late' ? 'BACK HALF ' : startKind === 'wave' ? 'WAVE ROOM ' : 'PRACTICE ') + startStage + '  ·  ' + STAGE_NAMES[startStage];
 }
@@ -163,7 +166,7 @@ function practiceWaveTick(dt) {
 }
 // jump a stage's timeline to just before its guardian arrives
 function skipToGuardian(list) {
-  const names = list || ['startBoss', 'startMatriarch', 'startCorona', 'startHeliostat', 'startFirstGraft', 'startRoot'];
+  const names = list || ['startBoss', 'startBattleship', 'startMatriarch', 'startCorona', 'startHeliostat', 'startFirstGraft', 'startRoot'];
   for (let i = 0; i < TIMELINE.length; i++) {
     const src = String(TIMELINE[i][1]);
     if (names.some(n => src.includes(n + '('))) { evIdx = i; stageT = Math.max(0, TIMELINE[i][0] - 2.5); bgT = stageT; return; }

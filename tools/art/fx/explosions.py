@@ -2,7 +2,7 @@
 # Each blast is a cluster of lobes that swell, burn from white through yellow and orange to red, then cool into
 # smoke that tears apart into holes. Colours come in hard bands from one fixed palette (no dither, no smoothing),
 # so every frame reads as drawn pixel art at the game's 2 pixels per game unit.
-#   python3 tools/art/fx/explosions.py      (writes art/pixel/xp_<size><variant>_<frame>.png and merges manifest.json)
+#   python3 tools/art/fx/explosions.py [sizes]   (writes art/pixel/xp_<size><variant>_<frame>.png and merges manifest.json)
 import json, math, os
 import numpy as np
 from PIL import Image, ImageFilter
@@ -17,7 +17,9 @@ from onramps import R
 FIRE = list(reversed(R['fire']))              # white-hot first
 SMOKE = list(R['smoke'])
 # size: (canvas px, frames, lobes); the game picks the size from the blast's strength (BLAST_SIZES in 07-helpers.js)
-SIZES = {'s': (84, 14, 5), 'm': (112, 16, 7), 'l': (176, 18, 9)}
+SIZES = {'s': (84, 14, 5), 'm': (112, 16, 7), 'l': (176, 18, 9),
+         # Dec 11 (Pat: blasts "quite big and generous"): two bigger sizes for the Stage 1 new-look test (07-helpers.js BLAST_BIG)
+         'x': (288, 20, 11), 'h': (400, 22, 13)}
 VARIANTS = 3
 
 def smooth_noise(rng, n, scale):
@@ -30,7 +32,7 @@ def smooth_noise(rng, n, scale):
 def blast(size, var):
     N, NF, NL = SIZES[size]
     N //= 2                                       # art pixels (the canvas sizes above are screen pixels)
-    rng = np.random.default_rng({'s': 11, 'm': 23, 'l': 37}[size] * 100 + var)
+    rng = np.random.default_rng({'s': 11, 'm': 23, 'l': 37, 'x': 53, 'h': 71}[size] * 100 + var)
     c = N / 2; R = N * 0.40                       # final reach of the lobes
     lobes = [(0.0, 0.0, 0.62, 0.0)]                # (dx, dy, radius as a share of R, start delay as a share of the run)
     for i in range(NL - 1):
@@ -96,9 +98,10 @@ def blast(size, var):
 
 def main():
     mp = os.path.join(OUT, 'manifest.json'); man = json.load(open(mp))
-    for k in [k for k in man if k.startswith('xp_')]: del man[k]
+    sizes = sys.argv[1:] or list(SIZES)          # e.g. `explosions.py x h` writes only those sizes
+    for k in [k for k in man if k.startswith('xp_') and k[3] in sizes]: del man[k]
     n = 0
-    for size in SIZES:
+    for size in sizes:
         for v in range(VARIANTS):
             for f, im in enumerate(blast(size, v)):
                 name = 'xp_%s%d_%d' % (size, v, f)

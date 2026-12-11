@@ -33,8 +33,11 @@ function spark(x, y, n, color, v) {
 }
 // v34: hand-drawn blasts (tools/art/fx/explosions.py): size letter, frames, seconds per frame, by strength
 const BLAST_SIZES = [['s', 14, 0.042], ['m', 16, 0.048], ['l', 18, 0.055]], BLAST_VARS = 3;
+// Dec 11 (Pat: "Explosion effects should probably be bigger... quite big and generous"): in the NEW LOOK test stage the
+// blasts go up two sizes, about twice the size of what blew up (x = 144 art px, h = 200), as the 90s arcade games do
+const BLAST_BIG = [['l', 18, 0.055], ['x', 20, 0.052], ['h', 22, 0.056]];
 function blastSprite(x, y, s, wait) {
-  const [k, n, dt] = BLAST_SIZES[s < 1.1 ? 0 : s < 2 ? 1 : 2], key = 'xp_' + k + Math.floor(Math.random() * BLAST_VARS) + '_';
+  const [k, n, dt] = newLook ? BLAST_BIG[s < 0.8 ? 0 : s < 1.5 ? 1 : 2] : BLAST_SIZES[s < 1.1 ? 0 : s < 2 ? 1 : 2], key = 'xp_' + k + Math.floor(Math.random() * BLAST_VARS) + '_';
   if (!artOk(key + '0')) return false;
   const L = n * dt; parts.push({ x, y, vx: rand(-4, 4), vy: 12, life: L, max: L, kind: 'xp', key, n, wait: wait || 0 });
   return true;
@@ -45,7 +48,7 @@ function explode(x, y, s, hue) {
   const rs = Math.sqrt(s);
   // the drawn blast carries its own flash, fireball and smoke; bigger kills pop a few smaller blasts around it
   const drawn = blastSprite(x, y, s);
-  if (drawn && s >= 1.2) for (let i = 0, m = s < 2 ? 2 : 4; i < m; i++) { const a = rand(0, TAU), d = rand(8, 16) * rs; blastSprite(x + Math.cos(a) * d, y + Math.sin(a) * d, 0.7, 0.07 + i * rand(0.05, 0.1)); }
+  if (drawn && s >= 1.2) for (let i = 0, m = s < 2 ? 2 : 4; i < m; i++) { const a = rand(0, TAU), d = rand(8, 16) * rs * (newLook ? 2.2 : 1); blastSprite(x + Math.cos(a) * d, y + Math.sin(a) * d, 0.7, 0.07 + i * rand(0.05, 0.1)); }
   // otherwise: a white-hot flash, then a fireball of puffs that burn white -> yellow -> orange -> red -> soot
   if (!drawn) parts.push({ x, y, vx: 0, vy: 0, life: 0.1 + 0.03 * s, max: 0.1 + 0.03 * s, size: 9 * s, kind: 'flash' });
   const nf = drawn ? 0 : Math.min(30, Math.round(6 + 7 * s));

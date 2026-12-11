@@ -98,11 +98,11 @@ function updatePlayer(dt) {
   p.bank = (p.bank || 0) + (clamp((p.x - bx0) / Math.max(dt, 1e-3) / 150, -1, 1) - (p.bank || 0)) * Math.min(1, dt * 11);   // v36: harder and quicker into the bank
   if (state === 'play' && p.fireCd <= 0) {
     p.fireCd = 0.07;
-    const sp2 = focusing ? 3 : 6;
+    const sp2 = newLook ? (focusing ? 4 : 9) : focusing ? 3 : 6;   // Dec 11: the NEW LOOK stage tries a heavier main shot (19-draw-shots.js)
     shots.push({ x: p.x - sp2, y: p.y - 14, vy: -760, dmg: 1 });
     shots.push({ x: p.x + sp2, y: p.y - 14, vy: -760, dmg: 1 });
     fireArray(p);
-    parts.push({ x: p.x, y: p.y - 16, vx: 0, vy: 0, life: 0.09, max: 0.09, size: focusing ? 9 : 6, kind: 'muzzle', color: '#d8fff0' });   // Dec 10 (Pat): a muzzle flash at the nose each volley, bigger on Focus, so the gun reads as firing hard
+    parts.push({ x: p.x, y: p.y - 16, vx: 0, vy: 0, life: 0.09, max: 0.09, size: (focusing ? 9 : 6) * (newLook ? 1.35 : 1), kind: 'muzzle', color: '#d8fff0' });   // Dec 10 (Pat): a muzzle flash at the nose each volley, bigger on Focus, so the gun reads as firing hard
     sfx.shot();
   }
 }

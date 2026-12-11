@@ -46,7 +46,8 @@ function bossDeathStart(e) {
 }
 // a random point on the boss's body (one of its hit boxes)
 function deathPoint(e, k) {
-  const B = e.boxes && e.boxes.length ? e.boxes[(Math.random() * e.boxes.length) | 0] : [0, 0, 30];
+  const L = e.deathBoxes || e.boxes;   // deathBoxes: the battleship's blasts cover its hull, not just the eye it is hit on
+  const B = L && L.length ? L[(Math.random() * L.length) | 0] : [0, 0, 30];
   const a = rand(0, TAU), r = Math.sqrt(Math.random()) * B[2] * (k || 0.8);
   return [e.x + B[0] + Math.cos(a) * r, e.y + B[1] + Math.sin(a) * r];
 }

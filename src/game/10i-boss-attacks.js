@@ -6,6 +6,7 @@
 const ATK_NAMES = {
   halberd: ['FIGURE EIGHT', 'BROKEN FORMATION', 'LAST HALBERD'],
   warship: ['SEALED HULL', 'DOME BATTERY', 'THE EYE OPENS'],
+  battleship: ['FOUR GUNS', 'THE HORNS', 'OPEN WOUND'],   // Dec 11: the NEW LOOK test stage's guardian (11a-newlook.js)
   brood: ['ACID RIPPLE', 'MANDIBLE STORM'],
   matriarch: ['PINCER DANCE', 'SILK AND SPIRAL', 'BROOD FURY'],
   loom: ['WARP AND WEFT'],

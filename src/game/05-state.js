@@ -6,6 +6,7 @@ let chain = 0, chainT = 0, bestChain = 0, bonus = 0, banner = null, toast = null
 let streak = 0, streakT = 0, stats = { grafts: 0, releases: 0, overgrowths: 0, bestStreak: 0 };
 const STREAK_TIME = 1.1;
 const streakMult = () => 1 + Math.min(streak, 30) / 10;
+let newLook = false;   // Dec 11: the test-only NEW LOOK Stage 1 (11a-newlook.js)
 let shots = [], shards = [], eBullets = [], enemies = [], parts = [], delayed = [];
 const player = { x: 180, y: 560, alive: true, inv: 0, respawn: 0, fireCd: 0, enter: 0, nearD: 99 };
 const chainMult = () => 1 + chain * 0.5;
