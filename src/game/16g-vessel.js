@@ -10,6 +10,9 @@
 // Dec 6 (Pat: "Valve has too much going on"): a valve every 9 s, not every 7, so each gate gets its own moment
 const VES_IN = 51.5, VES_OUT = 145;       // stage seconds when the vessel's mouth, then its far end, reach the top of the screen
 const VES_TEETH = 5, VLV = 6, VES_CORE = 2, VES_ROLL = 300, VES_TAPER = 260, VES_P = 560, VES_SQ = 12, VES_R = 8, VES_SPD = 280 * MAP_K;
+// Dec 9: the vessel draws into a 180x320 buffer and scales it up, a quarter of the pixel work.
+// Half resolution is the default (Dec 9, Pat approved the look on his phone); ?vhalf=0 restores full resolution.
+const VES_HALF = (() => { try { return !/[?&]vhalf=0\b/.test(location.search || ''); } catch (e) { return true; } })();
 // the camera: 'trench' looks straight down (rows anchor at the middle of the screen), 'tilt' leans forward
 const VES_CAMS = {
   trench: { yA: 320, sR: () => 1, sF: () => 0.72, face: 0 },
@@ -189,48 +192,52 @@ function vArt() {
 }
 function drawVessel(b) {
   if (!VSL.on || typeof document === 'undefined') return;
+  // the buffer is full resolution, or half of it when ?vhalf=1: every buffer pixel is one sample, S full-res
+  // pixels apart, so the same code draws both — S = 1 is exactly the old behaviour
+  const S = VES_HALF ? 2 : 1, VW = W / S, VH = H / S;
   if (!VSL.cv) {
-    try { VSL.cv = document.createElement('canvas'); VSL.cv.width = W; VSL.cv.height = H; VSL.cx2 = VSL.cv.getContext('2d'); VSL.img = VSL.cx2.createImageData(W, H); VSL.buf = new Uint32Array(VSL.img.data.buffer); VSL.stamp = new Uint32Array(W * H); }
+    try { VSL.cv = document.createElement('canvas'); VSL.cv.width = VW; VSL.cv.height = VH; VSL.cx2 = VSL.cv.getContext('2d'); VSL.img = VSL.cx2.createImageData(VW, VH); VSL.buf = new Uint32Array(VSL.img.data.buffer); VSL.stamp = new Uint32Array(VW * VH); }
     catch (e) { VSL.cv = false; }
   }
   if (!VSL.cv || !VSL.buf) return;
   const T = vBake(), A2 = vArt(), buf = VSL.buf, C = VSL.cam, aw = s4M(C.yA), { SR, SF, UR, UF, XLR, XRR, XLF, XRF } = VSL;
   const HOT = [214, 120, 140], LIP = [150, 62, 82];
-  let y0 = H, y1 = -1;
+  let y0 = VH, y1 = -1;
   VSL.fid++;
   // 1. every row: wall top, inner face, floor, inner face, wall top
-  for (let y = 0; y < H; y++) {
-    const o = y * W, wr = aw + UR[y], wf = aw + UF[y], er = vIn(wr);
-    if (er <= 0 && vIn(wf) <= 0) { XLR[y] = -999; XRR[y] = 999; XLF[y] = 999; XRF[y] = -999; buf.fill(0, o, o + W); continue; }
+  for (let y = 0; y < VH; y++) {
+    const yy = y * S, o = y * VW, wr = aw + UR[yy], wf = aw + UF[yy], er = vIn(wr);
+    if (er <= 0 && vIn(wf) <= 0) { XLR[y] = -999; XRR[y] = 999; XLF[y] = 999; XRF[y] = -999; buf.fill(0, o, o + VW); continue; }
     y0 = Math.min(y0, y); y1 = y;
-    const sR = SR[y], sF = SF[y], sq = VES_SQ * vPulse(t - y / VES_ROLL) * er;
+    const sR = SR[yy], sF = SF[yy], sq = VES_SQ * vPulse(t - yy / VES_ROLL) * er;
     const hr = Math.max(30, vHw(wr) - sq), cr = vCx(wr), hf = Math.max(24, vHw(wf) - sq * 0.5), cf = vCx(wf);
     const xlR = 180 + (cr - hr - 180) * sR, xrR = 180 + (cr + hr - 180) * sR;
     const xlF = Math.max(xlR, 180 + (cf - hf - 180) * sF), xrF = Math.min(xrR, 180 + (cf + hf - 180) * sF);
     XLR[y] = xlR; XRR[y] = xrR; XLF[y] = xlF; XRF[y] = xrF;
     // the inside fades in as the walls arrive, so the vessel's mouth swallows the sea instead of cutting it off
     const fa = clamp(er * 2.2, 0, 1), A = Math.round(fa * 255), keep = A >= 255 ? 0xffffffff : ((A << 24) | 0xffffff) >>> 0;
+    const opaque = A >= 255;   // Dec 10 (frame-rate pass): most rows are fully opaque, so the & keep fade below is a no-op for them
     const glow = clamp(sq / VES_SQ, 0, 1) * 0.7, lip = vPack(LIP[0] + (HOT[0] - LIP[0]) * glow, LIP[1] + (HOT[1] - LIP[1]) * glow, LIP[2] + (HOT[2] - LIP[2]) * glow);
     const gr = ((wr | 0) & 127) * 128, fr = ((wf | 0) & 127) * 128, fw = 1 / sF, G = T.grain;
     const aL = clamp(Math.ceil(xlR), 0, W), bL = clamp(Math.ceil(xlF), 0, W), bR = clamp(Math.floor(xrF) + 1, 0, W), aR = clamp(Math.floor(xrR) + 1, 0, W);
     // the veins brighten as the squeeze passes, so light runs down the walls with each beat
-    const li = A2 ? Math.min(VLV - 1, (vPulse(t - y / VES_ROLL) * (VLV - 0.01)) | 0) : 0;
+    const li = A2 ? Math.min(VLV - 1, (vPulse(t - yy / VES_ROLL) * (VLV - 0.01)) | 0) : 0;
     if (A2) {
       const tL = A2.tops[0], tR = A2.tops[1], rl = ((wr % tL.h) + tL.h) % tL.h | 0, rr = ((wr % tR.h) + tR.h) % tR.h | 0, PL = tL.lv[li], PR = tR.lv[li];
-      for (let x = 0; x < aL; x++) { const d = xlR - x; buf[o + x] = d < 1.6 ? lip : PL[rl * tL.w + Math.min(tL.w - 1, d | 0)]; }
-      for (let x = aR; x < W; x++) { const d = x - xrR; buf[o + x] = d < 1.6 ? lip : PR[rr * tR.w + Math.min(tR.w - 1, d | 0)]; }
+      for (let x = 0; x < aL / S; x++) { const xx = x * S, d = xlR - xx; buf[o + x] = d < 1.6 ? lip : PL[rl * tL.w + Math.min(tL.w - 1, d | 0)]; }
+      for (let x = Math.ceil(aR / S); x < VW; x++) { const xx = x * S, d = xx - xrR; buf[o + x] = d < 1.6 ? lip : PR[rr * tR.w + Math.min(tR.w - 1, d | 0)]; }
     } else {
-      for (let x = 0; x < aL; x++) { const d = xlR - x; buf[o + x] = d < 1.6 ? lip : T.top[G[gr + (x & 127)] * 96 + Math.min(95, d | 0)]; }
-      for (let x = aR; x < W; x++) { const d = x - xrR; buf[o + x] = d < 1.6 ? lip : T.top[G[gr + (x & 127)] * 96 + Math.min(95, d | 0)]; }
+      for (let x = 0; x < aL / S; x++) { const xx = x * S, d = xlR - xx; buf[o + x] = d < 1.6 ? lip : T.top[G[gr + (xx & 127)] * 96 + Math.min(95, d | 0)]; }
+      for (let x = Math.ceil(aR / S); x < VW; x++) { const xx = x * S, d = xx - xrR; buf[o + x] = d < 1.6 ? lip : T.top[G[gr + (xx & 127)] * 96 + Math.min(95, d | 0)]; }
     }
     // the inner faces, with muscle ridges that run round the vessel, followed down the face
     for (let q = 0; q < 2; q++) {
       const x0 = q ? bR : aL, x1 = q ? aR : bL, F = q ? T.faceR : T.faceL, ia = q ? xrR : xlR, span = (q ? xrF : xlF) - ia;
-      for (let x = x0; x < x1; x++) {
-        const v = Math.abs(span) < 0.5 ? 0 : clamp((x - ia) / span, 0, 1), wv = wr + (wf - wr) * v; let m = wv % 26; if (m < 0) m += 26; let vi = v * 63 | 0;
-        if (A2) { const Fa = A2.faces[q], row = ((wv % Fa.h) + Fa.h) % Fa.h | 0; buf[o + x] = Fa.lv[li][row * Fa.w + Math.min(Fa.w - 1, (v * Fa.w) | 0)] & keep; continue; }
+      for (let x = Math.ceil(x0 / S); x < x1 / S; x++) {
+        const xx = x * S, v = Math.abs(span) < 0.5 ? 0 : clamp((xx - ia) / span, 0, 1), wv = wr + (wf - wr) * v; let m = wv % 26; if (m < 0) m += 26; let vi = v * 63 | 0;
+        if (A2) { const Fa = A2.faces[q], row = ((wv % Fa.h) + Fa.h) % Fa.h | 0, px = Fa.lv[li][row * Fa.w + Math.min(Fa.w - 1, (v * Fa.w) | 0)]; buf[o + x] = opaque ? px : px & keep; continue; }
         if (m < 1.8) vi = Math.min(63, vi + 12); else if (m < 3.2) vi = Math.max(0, vi - 7);
-        buf[o + x] = F[G[gr + (x & 127)] * 64 + vi] & keep;
+        const px = F[G[gr + (xx & 127)] * 64 + vi]; buf[o + x] = opaque ? px : px & keep;
       }
     }
     // the floor, darker where it meets the walls
@@ -242,16 +249,16 @@ function drawVessel(b) {
     const ring = rg < 3 ? 1 : rg < 4.6 ? -1 : 0, cur = Math.floor((wf + t * 75) / 11);
     if (FLR.w) {   // Pat's floor: its own folds and veins, so no drawn rings or current dashes on it
       const fh = FLR.h, fw2 = FLR.w, r0 = ((((wf | 0) % fh) + fh) % fh) * fw2, half = fw2 >> 1;
-      for (let x = bL; x < bR; x++) {
-        const dd = Math.min(x - xlF, xrF - x), fx = clamp(((x - 180) * fw + half) | 0, 0, fw2 - 1);
-        buf[o + x] = FLR[dd < 4 ? 2 : dd < 11 ? 1 : 0][r0 + fx] & keep;
+      for (let x = Math.ceil(bL / S); x < bR / S; x++) {
+        const xx = x * S, dd = Math.min(xx - xlF, xrF - xx), fx = clamp(((xx - 180) * fw + half) | 0, 0, fw2 - 1), px = FLR[dd < 4 ? 2 : dd < 11 ? 1 : 0][r0 + fx];
+        buf[o + x] = opaque ? px : px & keep;
       }
-    } else for (let x = bL; x < bR; x++) {
-      const dd = Math.min(x - xlF, xrF - x), fx = (180 + (x - 180) * fw) | 0;
+    } else for (let x = Math.ceil(bL / S); x < bR / S; x++) {
+      const xx = x * S, dd = Math.min(xx - xlF, xrF - xx), fx = (180 + (xx - 180) * fw) | 0;
       let lv = dd < 4 ? 2 : dd < 11 ? 1 : 0;
       if (ring > 0) lv = Math.min(2, lv + 1); else if (ring < 0 && lv === 0) lv = 3;
       else if (lv === 0 && ((fx >> 1) * 7 + cur * 13) % 19 === 0) lv = 3;
-      buf[o + x] = FLR[lv][fr + (fx & 127)] & keep;
+      const px = FLR[lv][fr + (fx & 127)]; buf[o + x] = opaque ? px : px & keep;
     }
   }
   if (y1 < 0) return;
@@ -262,61 +269,61 @@ function drawVessel(b) {
     if (!c.set || c.w < fBot - 10 || c.w > fTop + 60) { c.w = fBot + Math.random() * (fTop - fBot); c.set = true; c.u = Math.random(); }
     c.w -= c.v * (1 / 60);
     const y = vRow(UF, aw, c.w); if (y < 0 || y >= H) continue;
-    const hf = vHw(c.w) - 8, x = Math.round(180 + (vCx(c.w) - hf + 2 * hf * c.u - 180) * SF[y]);
-    for (let k = -1; k <= 1; k++) { const xx = x + k; if (xx > XLF[y] && xx < XRF[y] && buf[y * W + xx] >>> 24 === 255) { buf[y * W + xx] = k ? vPack(110, 22, 36) : vPack(170, 50, 64); if (y + 1 < H && xx > XLF[y + 1] && xx < XRF[y + 1]) buf[(y + 1) * W + xx] = vPack(90, 16, 30); } }
+    const y2 = (y / S) | 0, hf = vHw(c.w) - 8, x = Math.round(180 + (vCx(c.w) - hf + 2 * hf * c.u - 180) * SF[y]);
+    for (let k = -1; k <= 1; k++) { const xx = x + k, x2 = (xx / S) | 0; if (xx > XLF[y2] && xx < XRF[y2] && buf[y2 * VW + x2] >>> 24 === 255) { buf[y2 * VW + x2] = k ? vPack(110, 22, 36) : vPack(170, 50, 64); if (y2 + 1 < VH && xx > XLF[y2 + 1] && xx < XRF[y2 + 1]) buf[(y2 + 1) * VW + x2] = vPack(90, 16, 30); } }
   }
   // 3. the valves: shadows on the floor, the tendon cords down to the wall faces, then the leaflets across the rims
   const dark = (i, k) => { if (VSL.stamp[i] === VSL.fid) return; VSL.stamp[i] = VSL.fid; const c = buf[i]; buf[i] = vPack((c & 255) * k, ((c >> 8) & 255) * k, ((c >> 16) & 255) * k, c >>> 24); };
   for (const v of vValves()) for (const sd of [-1, 1]) {
     const [root, tip] = sd < 0 ? v.L : v.R, yS = vRow(UF, aw, v.wv - 22);
-    if (yS >= 0 && yS < H) for (let xw = Math.min(root, tip); xw <= Math.max(root, tip); xw += 0.7) {
+    if (yS >= 0 && yS < H) for (let xw = Math.min(root, tip); xw <= Math.max(root, tip); xw += 0.7 * S) {
       const u = (xw - root) / (tip - root), th = vTh(u) * SF[yS], x = Math.round(180 + (xw + 12 - 180) * SF[yS]), yc = yS + (v.droop * u * u - 5 * Math.sin(Math.PI * u)) * 0.7;
-      for (let y = Math.round(yc - th * 0.55); y <= Math.round(yc + th * 0.45); y++) if (y >= 0 && y < H && x > XLF[y] && x < XRF[y]) dark(y * W + x, 0.42);
+      for (let y = Math.round(yc - th * 0.55); y <= Math.round(yc + th * 0.45); y += S) { const y2 = (y / S) | 0; if (y >= 0 && y < H && x > XLF[y2] && x < XRF[y2]) dark(y2 * VW + ((x / S) | 0), 0.42); }
     }
     // Dec 5 Pat ("the sinew attached to the valve walls, the tips are kinda odd looking"): each cord is a tapered
     // strand of sinew, thick at the leaflet and thinning toward the wall, where it splays into a few roots
     for (const uu of [0.3, 0.55, 0.8]) {
-      const x0 = v.X(root + (tip - root) * uu), ya = vYc(v, uu) + 3, yb = clamp(Math.round(v.y + 30 + uu * 10), 0, H - 1);
-      if (XLR[yb] < -900) continue;
-      const x1 = sd < 0 ? XLR[yb] + (XLF[yb] - XLR[yb]) * 0.75 : XRR[yb] + (XRF[yb] - XRR[yb]) * 0.75, n = Math.ceil(Math.hypot(x1 - x0, yb - ya));
-      for (let j = 0; j <= n; j++) {
+      const x0 = v.X(root + (tip - root) * uu), ya = vYc(v, uu) + 3, yb = clamp(Math.round(v.y + 30 + uu * 10), 0, H - 1), yb2 = (yb / S) | 0;
+      if (XLR[yb2] < -900) continue;
+      const x1 = sd < 0 ? XLR[yb2] + (XLF[yb2] - XLR[yb2]) * 0.75 : XRR[yb2] + (XRF[yb2] - XRR[yb2]) * 0.75, n = Math.ceil(Math.hypot(x1 - x0, yb - ya));
+      for (let j = 0; j <= n; j += S) {
         const f = j / n, x = Math.round(x0 + (x1 - x0) * f + Math.sin(f * Math.PI) * 2 * sd), y = Math.round(ya + (yb - ya) * f), w = f < 0.45 ? 1 : 0;
-        for (let k = -w; k <= w; k++) { const xx = x + k; if (xx >= 0 && xx < W && y >= 0 && y < H) buf[y * W + xx] = k < 0 ? vPack(176, 96, 108) : k > 0 ? vPack(84, 22, 36) : vPack(140 - 40 * f, 60 - 20 * f, 74 - 20 * f); }
+        for (let k = -w; k <= w; k++) { const xx = x + k, y2 = (y / S) | 0; if (xx >= 0 && xx < W && y >= 0 && y < H) buf[y2 * VW + ((xx / S) | 0)] = k < 0 ? vPack(176, 96, 108) : k > 0 ? vPack(84, 22, 36) : vPack(140 - 40 * f, 60 - 20 * f, 74 - 20 * f); }
       }
-      for (const [dx, dy] of [[-3, 2], [3, 2], [0, 3]]) for (let j = 1; j <= 3; j++) { const x = Math.round(x1 + dx * j / 3), y = Math.round(yb + dy * j / 3); if (x >= 0 && x < W && y >= 0 && y < H) buf[y * W + x] = vPack(96, 30, 44); }
+      for (const [dx, dy] of [[-3, 2], [3, 2], [0, 3]]) for (let j = 1; j <= 3; j++) { const x = Math.round(x1 + dx * j / 3), y = Math.round(yb + dy * j / 3); if (x >= 0 && x < W && y >= 0 && y < H) buf[((y / S) | 0) * VW + ((x / S) | 0)] = vPack(96, 30, 44); }
     }
     const xa = Math.round(Math.min(v.X(root), v.X(tip))), xb = Math.round(Math.max(v.X(root), v.X(tip))), c = v.c;
-    for (let x = Math.max(0, xa); x <= Math.min(W - 1, xb); x++) {
+    for (let x = Math.max(0, xa); x <= Math.min(W - 1, xb); x += S) {
       const u = clamp(((180 + (x - 180) / v.s) - root) / (tip - root), 0, 1), rnd = u > 0.86 ? 0.35 + 0.65 * Math.sqrt(Math.max(0, 1 - ((u - 0.86) / 0.14) ** 2)) : 1, th = vTh(u) * rnd, yc = vYc(v, u);   // the free edge rounds off
       const top = Math.round(yc - th * 0.55), bot = Math.round(yc + th * 0.45), fb = bot + Math.round(C.face * (1 - u * 0.5)), lit = u * c;
-      for (let y = Math.max(0, top); y <= Math.min(H - 1, fb); y++) {
+      for (let y = Math.max(0, top); y <= Math.min(H - 1, fb); y += S) {
         let col;
         if (y > bot) col = vPack(74, 14, 32);
         else if (y === top || (u > 0.9 && y === top + 1)) col = vPack(196 + 40 * lit, 92 + 90 * lit, 112 + 80 * lit);
         else if (A2 && A2.flap) { const k2 = (y - top) / Math.max(1, bot - top), F2 = A2.flap, i3 = (Math.min(F2.h - 1, (k2 * (F2.h - 1)) | 0) * F2.w + Math.min(F2.w - 1, (u * (F2.w - 1)) | 0)) * 3, sh = 1.25 - 0.45 * k2 + 0.5 * lit * (1 - k2);
           col = vPack(F2.px[i3] * sh, F2.px[i3 + 1] * sh, F2.px[i3 + 2] * sh); }
         else { const k2 = (y - top) / Math.max(1, bot - top); col = vPack(184 - 64 * k2 + 60 * lit * (1 - k2), 64 - 34 * k2 + 40 * lit * (1 - k2), 92 - 38 * k2 + 40 * lit * (1 - k2)); }
-        buf[y * W + x] = col;
+        buf[((y / S) | 0) * VW + ((x / S) | 0)] = col;
       }
     }
     // Dec 5 (Pat: the gates kill now, so they should look it): a row of barbs along the free edge
     const ts = Math.round(v.X(tip)), dir = sd < 0 ? 1 : -1, ycT = vYc(v, 1), t0 = Math.round(ycT - vTh(1) * 0.55) - 3, t1 = Math.round(ycT + vTh(1) * 0.45) + C.face + 2;
-    for (let y = Math.max(0, t0); y <= Math.min(H - 1, t1); y++) {
+    for (let y = Math.max(0, t0); y <= Math.min(H - 1, t1); y += S) {
       const ph = ((y + v.k * 5) % 5 + 5) % 5, len = Math.round(VES_TEETH * (ph < 3 ? ph / 3 : (5 - ph) / 2) * (0.6 + 0.4 * c));
-      for (let j = 0; j <= len; j++) { const x = ts + dir * j; if (x < 0 || x >= W) continue; buf[y * W + x] = j === len ? vPack(200, 170, 150) : j === 0 ? vPack(60, 14, 26) : ph < 0.5 ? vPack(176, 140, 128) : vPack(120 - j * 8, 70 - j * 6, 70 - j * 6); }   // Dec 5: barbs of bone, not grey plate
+      for (let j = 0; j <= len; j++) { const x = ts + dir * j; if (x < 0 || x >= W) continue; buf[((y / S) | 0) * VW + ((x / S) | 0)] = j === len ? vPack(200, 170, 150) : j === 0 ? vPack(60, 14, 26) : ph < 0.5 ? vPack(176, 140, 128) : vPack(120 - j * 8, 70 - j * 6, 70 - j * 6); }   // Dec 5: barbs of bone, not grey plate
     }
   }
   // Dec 5 fix (Pat saw layered backgrounds at the vessel's mouth): the offscreen canvas keeps whatever rows it was last
   // given, so also rewrite the rows it still holds from an earlier frame (or an earlier run) that are clear this time
-  const p0 = Math.max(0, Math.min(y0 - 2, VSL.dirty0)), p1 = Math.min(H, Math.max(y1 + 3, VSL.dirty1));
-  VSL.cx2.putImageData(VSL.img, 0, 0, 0, p0, W, p1 - p0);
-  VSL.dirty0 = Math.max(0, y0 - 2); VSL.dirty1 = Math.min(H, y1 + 3);
+  const p0 = Math.max(0, Math.min(y0 - 2, VSL.dirty0)), p1 = Math.min(VH, Math.max(y1 + 3, VSL.dirty1));
+  VSL.cx2.putImageData(VSL.img, 0, 0, 0, p0, VW, p1 - p0);
+  VSL.dirty0 = Math.max(0, y0 - 2); VSL.dirty1 = Math.min(VH, y1 + 3);
   ctx.drawImage(VSL.cv, 0, 0, W, H);
   // a faint warm light far down the vessel, swelling on the beat: depth without anything that competes with bullets
-  { const ym = H * 0.42 | 0; if (XRF[ym] - XLF[ym] > 40) { ctx.globalAlpha = 0.45 + 0.35 * b; glowDot((XLF[ym] + XRF[ym]) / 2, ym, 110, 'rgba(110,26,38,0.3)'); ctx.globalAlpha = 1; } }
+  { const ym = H * 0.42 | 0, ym2 = (ym / S) | 0; if (XRF[ym2] - XLF[ym2] > 40) { ctx.globalAlpha = 0.45 + 0.35 * b; glowDot((XLF[ym2] + XRF[ym2]) / 2, ym, 110, 'rgba(110,26,38,0.3)'); ctx.globalAlpha = 1; } }
   // your ship's shadow on the floor far below: the surest sign of how deep it is
   if (player.alive && state === 'play') {
-    const yy = clamp(Math.round(player.y), 0, H), ww = (player.x - 180) / SR[yy] + 180, yS = vRow(UF, aw, aw + UR[yy] - 26);
-    if (yS >= 0 && yS < H && XLF[yS] < XRF[yS]) { ctx.globalAlpha = 0.45 * clamp(vIn(aw + UF[yS]) * 2, 0, 1); ctx.fillStyle = '#080004'; if (PIX) pxDisc(180 + (ww + 12 - 180) * SF[yS], yS, 11 * SF[yS]); ctx.globalAlpha = 1; }
+    const yy = clamp(Math.round(player.y), 0, H), ww = (player.x - 180) / SR[yy] + 180, yS = vRow(UF, aw, aw + UR[yy] - 26), yS2 = (yS / S) | 0;
+    if (yS >= 0 && yS < H && XLF[yS2] < XRF[yS2]) { ctx.globalAlpha = 0.45 * clamp(vIn(aw + UF[yS]) * 2, 0, 1); ctx.fillStyle = '#080004'; if (PIX) pxDisc(180 + (ww + 12 - 180) * SF[yS], yS, 11 * SF[yS]); ctx.globalAlpha = 1; }
   }
 }

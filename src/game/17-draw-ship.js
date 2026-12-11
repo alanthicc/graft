@@ -224,6 +224,9 @@ function drawShellAt(cx, cy, list, k) {
   if (artOk('st_ship')) { drawTendrils(cx, cy, list, k || 1); drawGraftSkin(list); return drawSeedShards(cx, cy, list); }
   if (PIX) return drawShellPix(cx, cy, list, k || 1);
   drawTendrils(cx, cy, list, k || 1); drawGraftSkin(list);
+  // Dec 10 (Pat): OLD ORB LOOK, fallback only — this branch runs only when the ship art is missing (?art=0).
+  // The live plates are armour sprites (drawArmour) with a bead of light that goes green fresh to amber ripe.
+  // The mint-to-amber discs below are the old look, not the live one: do not "fix" their colours.
   // glow
   ctx.globalCompositeOperation = 'lighter';
   for (const g of list) {
@@ -325,7 +328,7 @@ function drawPlayer() {
     withPose(() => drawShip(X, Y), RA); ctx.restore();
   }
   if (gFormT > 0) {   // the glint: the ship (whichever form shows) flashes white and fades
-    const k = gFormT / 0.22, m = ctx.getTransform();
+    const k = gFormT / 0.22, m = (ctx.getTransform && ctx.getTransform()) || { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 };
     SIL = { col: '#ffffff', base: Math.hypot(m.a, m.b) || 1, rings: [[0, 0.75 * k * k, 'lighter'], [1.2, 0.3 * k, 'lighter']] };
     try { ctx.globalAlpha = al; if (gform && gFormK > 0.5) withPose(() => drawGullForm(X, Y, bx)); else { withPose(() => drawArmourSil(X, Y, shell, bx)); withPose(() => drawShipSil(X, Y), RA); } }
     finally { SIL = null; ctx.globalCompositeOperation = 'source-over'; }
@@ -387,7 +390,7 @@ function drawCorkBlast(X, Y, k, ign) {
 }
 // the full-graft outline: every hull and plate sprite stamped as a gold silhouette a pixel or two out, under the real ship
 function drawOutline(X, Y, shell, bx, RA, al) {
-  const m = ctx.getTransform(), br = 0.5 + 0.5 * Math.sin(t * 6), f = Math.min(1, ogReadyT + buzzFlare * 0.7);
+  const m = (ctx.getTransform && ctx.getTransform()) || { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 }, br = 0.5 + 0.5 * Math.sin(t * 6), f = Math.min(1, ogReadyT + buzzFlare * 0.7);
   // Dec 4 (Pat): each ship glows in its own trim (cyan Lancer, gold Pike, violet Halo, mint Mantis)
   SIL = { col: ['#5fdcff', '#ffc04a', '#b88cff', '#6dffc0', '#e8f0ff'][SHIP] || '#ffc04a', base: Math.hypot(m.a, m.b) || 1, rings: [[1.7 + f, (0.16 + 0.12 * br + 0.4 * f), 'lighter'], [1.05, 0.32 + 0.2 * br + 0.4 * f, 'lighter'], [0.5, 0.7 + 0.3 * br, 'source-over']] };
   try {
@@ -411,17 +414,36 @@ function drawArmourSil(cx, cy, list, sx) {
   ctx.restore();
 }
 function drawCore() { if (shipHidden()) return; withPose(drawCoreRaw); }
+// Dec 9 (Pat): the core is the Graft virus, a beating organ — it throbs on a
+// heartbeat that quickens as heat rises, so the virus feels alive and heat
+// reads on the ship itself. Returns 0..1, a double-beat (lub-dub) each cycle:
+// ~60bpm cold, ~130bpm hot.
+function heartBeat() {
+  const rate = 1 + clamp(heat, 0, 1) * 1.2, ph = (t * rate) % 1;
+  const beat = (x, w) => Math.exp(-Math.pow(x / w, 2));
+  return clamp(beat(ph, 0.09) + 0.55 * beat((ph - 0.16 + 1) % 1, 0.07), 0, 1);
+}
 function drawCoreRaw() {
   const p = player;
   if (!p.alive || onTitle()) return;
   const glow = clamp(1 - (p.nearD - 6) / 34, 0, 1);
+  const hb = heartBeat();   // the organ throbs; the white hit dot stays on top of it
   // with the steel ship the core is a small hard dot so the heart around it still shows
   const st = artOk('st_ship'), dr = st ? 1.5 : 2.4, ga = st ? 0.22 : 0.5;
   if (PIX) {
-    pxGlow(p.x, p.y, (st ? 7 : 9) + glow * 7, 'rgba(230,255,245,' + (ga + glow * 0.4).toFixed(2) + ')');
+    // Dec 9: the core glow warms with heat — mint at cold, amber at hot — so heat reads on the ship, not just in the HUD
+    const h = clamp(heat, 0, 1), hr = Math.round(230 + 25 * h), hg = Math.round(255 - 75 * h), hb2 = Math.round(245 - 155 * h);
+    pxGlow(p.x, p.y, (st ? 7 : 9) + glow * 7 + hb * 2.5, 'rgba(' + hr + ',' + hg + ',' + hb2 + ',' + (ga + glow * 0.4 + hb * 0.25).toFixed(2) + ')');
+    ctx.fillStyle = 'rgba(255,45,60,' + (0.18 + hb * 0.4).toFixed(2) + ')'; pxDisc(p.x, p.y, 4.6 + hb * 1.2);
     ctx.fillStyle = st ? '#0c0e12' : '#ffffff'; if (st) pxDisc(p.x, p.y, dr + 0.5);
     ctx.fillStyle = '#ffffff'; pxDisc(p.x, p.y, dr);
     ctx.fillStyle = st ? 'rgba(255,255,255,0.45)' : 'rgba(255,255,255,0.85)'; pxDisc(p.x, p.y, st ? 5.2 : 5, 1);
+    // Dec 9: the graze ring — a faint circle at the graze radius, flaring each time a bullet enters it, so the
+    // player can see where a seed gets caught (the Focus ring at 10 is a precision guide; this one at 18 is the catch)
+    ctx.globalAlpha = 0.12 + grazeFlash * 0.45; ctx.fillStyle = '#b8ffcf'; pxArc(p.x, p.y, GRAZE_R, 0, TAU, 1); ctx.globalAlpha = 1;
+    // Dec 10 (Pat): the hitbox ring — a thin white circle at the exact hit distance for a standard bullet, so the
+    // player can see the edge of the core, not just its centre. Options toggle, on by default, always visible.
+    if (hitboxOn) { ctx.globalAlpha = 0.7; ctx.fillStyle = '#ffffff'; pxArc(p.x, p.y, CORE_HIT_R, 0, TAU, 1); ctx.globalAlpha = 1; }
     if (focusing) {
       ctx.fillStyle = 'rgba(184,255,207,0.8)';
       for (let i = 0; i < 8; i++) pxArc(p.x, p.y, 10, i * TAU / 8, i * TAU / 8 + TAU / 16, 1);
@@ -430,13 +452,19 @@ function drawCoreRaw() {
     return;
   }
   ctx.globalCompositeOperation = 'lighter';
-  const cg = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, 9 + glow * 7);
-  cg.addColorStop(0, 'rgba(255,255,255,' + (ga + glow * 0.4).toFixed(2) + ')'); cg.addColorStop(1, 'rgba(160,255,220,0)');
-  ctx.fillStyle = cg; ctx.beginPath(); ctx.arc(p.x, p.y, 9 + glow * 7, 0, TAU); ctx.fill();
+  const h = clamp(heat, 0, 1);
+  const cg = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, 9 + glow * 7 + hb * 2.5);
+  cg.addColorStop(0, 'rgba(255,' + Math.round(255 - 55 * h) + ',' + Math.round(255 - 165 * h) + ',' + (ga + glow * 0.4 + hb * 0.25).toFixed(2) + ')'); cg.addColorStop(1, 'rgba(160,255,220,0)');
+  ctx.fillStyle = cg; ctx.beginPath(); ctx.arc(p.x, p.y, 9 + glow * 7 + hb * 2.5, 0, TAU); ctx.fill();
   ctx.globalCompositeOperation = 'source-over';
+  ctx.fillStyle = 'rgba(255,45,60,' + (0.15 + hb * 0.35).toFixed(2) + ')'; ctx.beginPath(); ctx.arc(p.x, p.y, 4.6 + hb * 1.2, 0, TAU); ctx.fill();
   if (st) { ctx.fillStyle = '#0c0e12'; ctx.beginPath(); ctx.arc(p.x, p.y, dr + 0.6, 0, TAU); ctx.fill(); }
   ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(p.x, p.y, dr, 0, TAU); ctx.fill();
   ctx.strokeStyle = st ? 'rgba(255,255,255,0.45)' : 'rgba(255,255,255,0.85)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(p.x, p.y, st ? 5.2 : 4.6, 0, TAU); ctx.stroke();
+  ctx.strokeStyle = 'rgba(184,255,207,' + (0.12 + grazeFlash * 0.45).toFixed(2) + ')'; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(p.x, p.y, GRAZE_R, 0, TAU); ctx.stroke();
+  // Dec 10 (Pat): the hitbox ring — a thin white circle at the exact hit distance for a standard bullet, so the
+  // player can see the edge of the core, not just its centre. Options toggle, on by default, always visible.
+  if (hitboxOn) { ctx.strokeStyle = 'rgba(255,255,255,0.7)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(p.x, p.y, CORE_HIT_R, 0, TAU); ctx.stroke(); }
   if (focusing) {
     ctx.strokeStyle = 'rgba(184,255,207,0.8)'; ctx.setLineDash([3, 3]);
     ctx.beginPath(); ctx.arc(p.x, p.y, 10, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
@@ -445,6 +473,9 @@ function drawCoreRaw() {
   }
 }
 
+// Dec 10 (Pat): OLD ORB LOOK, fallback only — pixel mode when the ship art is missing (?art=0). The live plates
+// are armour sprites (drawArmour) with a bead of light that goes green fresh to amber ripe; the mint-to-amber
+// cells below are the old look, not the live one: do not "fix" their colours.
 // pixel mode: grafts as pixel cells tied back to the ship by pixel tendrils
 function drawShellPix(cx, cy, list, k) {
   drawTendrils(cx, cy, list, k); drawGraftSkin(list);

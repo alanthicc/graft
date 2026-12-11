@@ -91,7 +91,7 @@ function tessVerts(e) {
 const TESS_EDGES = [[0, 1], [2, 3], [4, 5], [6, 7], [0, 2], [1, 3], [4, 6], [5, 7], [0, 4], [1, 5], [2, 6], [3, 7]];
 function startTesseract() {
   holdTimeline = true;
-  showBanner('WARNING', 'THE MIND IS FOLDING', '#a98bff', 2.4); sfx.alarm();
+  showNamePlate('THE TESSERACT', 'SENTINEL', 'THE MIND IS FOLDING', '#a98bff', 2.4); sfx.alarm();
   later(2.2, () => {
     const m = bossRef = spawn({ type: 'tesseract', name: 'THE TESSERACT', x: 180, y: -100, hp: TESS_HP, boss: true, big: true, score: 14000, phase: 'enter', pat: 0, patT: 0, shotT: 0, t2: 0, ra: 0, rb: 0.5, rv: 0.6, life: 0, childMax: 0,
       boxes: [[0, 0, 18]],
@@ -183,6 +183,6 @@ const TL5 = [
   [137, () => { laserBars(9, { col: '#a98bff' }); prismLine(4, 140); later(2.4, () => laserBars(9, { col: '#a98bff' })); }],
   [141.5, () => { needlerSquad(5); shardRain(8); }],
   [146, () => { husk(180); sierpinski([[100, 0.3], [260, -0.3], [180, -0.2]]); }],
-  [156, () => { showBanner('WARNING', 'THE ROOT IS AWAKE', '#d6c8ff', 2.8); sfx.alarm(); }],
+  [156, () => { showNamePlate('THE ROOT', 'GUARDIAN', 'THE ROOT IS AWAKE', '#d6c8ff', 2.8); sfx.alarm(); }],
   [159, () => startRoot()],
 ];

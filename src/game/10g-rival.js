@@ -32,11 +32,11 @@ function updateRival(dt) {
   if (practice && practice.kind !== 'stage') return;
   if (rivalN >= RIVAL_MAX || rivalCd > 0 || heat < rivalAt() - 1e-6 || rivalHere() || !artOk(shipKey())) return;
   rivalN++; rivalCd = RIVAL_CD;
+  showToast('A RIVAL GRAFTER', '#ff5ab4'); sfx.alarm();   // Dec 9 (Pat): the warning sounds now, the rival drops in 1.4s later
   later(1.4, spawnRival);
 }
 function spawnRival() {
   if (state !== 'play' || bossRef || holdTimeline) return;
-  showToast('A RIVAL GRAFTER', '#ff5ab4'); sfx.alarm();
   const x = player.x < W / 2 ? W * 0.72 : W * 0.28;
   return spawn({ type: 'rival', x, y: -50, hp: RIVAL_HP, score: 5000, invuln: true, big: true, onTop: true, boxes: [[0, -2, 14]],
     plates: [], pd: 0, fireT: 1.6, ph: Math.random() * 6, life: 0, leave: false, hx: x, hy: H * 0.22,

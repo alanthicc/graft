@@ -1,7 +1,8 @@
 // ---------- heat, point-blank kills, hit feedback ----------
 // Heat is a 0..1 difficulty level that follows how you play. It creeps up while you stay alive and rises with
-// kills, big releases and full Grafts; losing a ship or a graft cools it. Hotter means faster bullets, faster
-// enemies and a few more of them in each wave. Casual mode never runs hotter than about half.
+// kills, big releases and full Grafts; losing a graft cools it a little, losing a ship never does (Dec 9: cooling
+// on death let a player throw a life to drop the heat, so that cooling was removed). Hotter means faster bullets,
+// faster enemies and a few more of them in each wave. Casual mode never runs hotter than about half.
 let heat = 0, heatStep = 0;
 const heatCap = () => MODE.key === 'casual' ? 0.45 : 1;
 const heatSpd = () => 1 + 0.28 * heat;

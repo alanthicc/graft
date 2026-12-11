@@ -71,14 +71,17 @@ const S4C = { rnd: mulberry(4104), foam: [], pops: [], lt: -1, live: null };
 const SEA_C = [[14, 20, 9], [22, 29, 12], [32, 38, 15], [44, 48, 17], [60, 64, 20]], SEA_CR = [[184, 182, 122], [150, 150, 80], [96, 98, 34]];
 const FS_K = 1 / TAU;
 function fsin(x) { x *= FS_K; x -= Math.round(x); x *= TAU; const y = 1.2732395 * x - 0.4052847 * x * Math.abs(x); return 0.225 * (y * Math.abs(y) - y) + y; }   // within 0.002 of Math.sin
+const FS_LUTN = 4096, FS_LUT = new Float32Array(FS_LUTN + 1);
+for (let i = 0; i <= FS_LUTN; i++) FS_LUT[i] = fsin(i / FS_LUTN * TAU);
+function fsinL(x) { let u = x * FS_K; u -= Math.round(u); const idx = (u + 0.5) * FS_LUTN, i = idx | 0, f = idx - i; return FS_LUT[i] * (1 - f) + FS_LUT[Math.min(FS_LUTN, i + 1)] * f; }
 function s4LiveRow(L, y, T, cb) {
   const sc = L.sc, LW = L.w, d = L.im.data, su = L.su;
-  const v = (H - (y - 1) * sc + L.d0) * 0.016, sv = fsin(v * 1.1 - T * 0.4), sv2 = v * 0.8 + T * 0.35, by = (y & 1) * 2;
+  const v = (H - (y - 1) * sc + L.d0) * 0.016, sv = fsinL(v * 1.1 - T * 0.4), sv2 = v * 0.8 + T * 0.35, by = (y & 1) * 2;
   for (let x = 0; x < LW; x++) {
     const u = x * sc * 0.016, w1 = su[x] + sv;
-    const qx = u + 0.9 * fsin(sv2 + w1), qy = v + 0.9 * fsin(u * 0.9 - T * 0.3 + 0.5 * w1);
-    const f = (fsin(qx * 2.1 + qy * 1.3 + T * 0.8) + 0.6 * fsin(qy * 2.4 - qx * 1.7 - T * 0.6)) / 1.6;
-    const g = fsin(qy * 5.2 + qx * 1.1 + fsin(qx * 2.3 + T * 0.9) * 1.3 - T * 2.2), ridge = 1 - Math.abs(g);
+    const qx = u + 0.9 * fsinL(sv2 + w1), qy = v + 0.9 * fsinL(u * 0.9 - T * 0.3 + 0.5 * w1);
+    const f = (fsinL(qx * 2.1 + qy * 1.3 + T * 0.8) + 0.6 * fsinL(qy * 2.4 - qx * 1.7 - T * 0.6)) / 1.6;
+    const g = fsinL(qy * 5.2 + qx * 1.1 + fsinL(qx * 2.3 + T * 0.9) * 1.3 - T * 2.2), ridge = 1 - Math.abs(g);
     let c;
     if (ridge > cb && g > 0 && f > -0.1) c = SEA_CR[ridge > 0.96 && f > 0.55 ? 0 : f > 0.45 ? 1 : 2];
     else { const k = Math.floor((f * 0.75 + 0.35 * g + 0.75) * 2.5); c = SEA_C[k < 0 ? 0 : k > 4 ? 4 : k]; }   // Dec 5 Pat ("a little blurry"): flat bands, no dither
@@ -95,12 +98,14 @@ function s4Live(b) {
     catch (e) { return (S4C.live = false); }
   }
   const T = t, cb = 0.89 - 0.04 * b;
-  for (let x = 0; x < LW; x++) L.su[x] = fsin(x * sc * 0.016 * 1.3 + T * 0.5);
+  for (let x = 0; x < LW; x++) L.su[x] = fsinL(x * sc * 0.016 * 1.3 + T * 0.5);
   let fresh = 0;   // rows at the top that scrolled in and need working out now
   if (L.d0 === null || S4.d - L.d0 >= LH * sc || S4.d < L.d0) { L.d0 = Math.floor(S4.d / sc) * sc; fresh = LH; }
   else if (S4.d - L.d0 >= sc) { const k = Math.floor((S4.d - L.d0) / sc); L.im.data.copyWithin(k * LW * 4, 0, (LH - k) * LW * 4); L.d0 += k * sc; fresh = k; }
-  const par = L.n++ & 1;
-  for (let y = 0; y < LH; y++) if (y < fresh || (y & 1) === par) s4LiveRow(L, y, T, cb);
+  // Dec 10 frame-rate pass: an eighth of the rows per frame instead of a quarter — the sea moves slowly, so a
+  // row refreshing every 8 frames instead of every 4 is invisible, and it roughly halves this function's cost.
+  const par = L.n++ & 7;
+  for (let y = 0; y < LH; y++) if (y < fresh || (y & 7) === par) s4LiveRow(L, y, T, cb);
   L.g.putImageData(L.im, 0, 0);
   ctx.save(); ctx.imageSmoothingEnabled = false; ctx.drawImage(L.c, 0, 0, LW, LH, 0, Math.round(S4.d - L.d0 - sc), LW * sc, LH * sc); ctx.restore();
   return true;

@@ -202,7 +202,7 @@ function spr(k, x, y, sc, rot, oy) {
     const T = s.tint || (s.tint = {}); if (!(SIL.col in T)) T[SIL.col] = tintOf(s.im, SIL.col);
     const tc = T[SIL.col];
     if (tc) {
-      const mm = ctx.getTransform(), kx = Math.hypot(mm.a, mm.b) / SIL.base || 1, ky = Math.hypot(mm.c, mm.d) / SIL.base || 1, ga = ctx.globalAlpha;
+      const mm = (ctx.getTransform && ctx.getTransform()) || { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 }, kx = Math.hypot(mm.a, mm.b) / SIL.base || 1, ky = Math.hypot(mm.c, mm.d) / SIL.base || 1, ga = ctx.globalAlpha;
       for (const [rad, al, comp] of SIL.rings) {
         ctx.globalCompositeOperation = comp; ctx.globalAlpha = ga * al;
         for (let i = 0; i < 8; i++) { const a = i * TAU / 8; draw(tc, x0 + Math.cos(a) * rad / kx, y0 + Math.sin(a) * rad / ky, w, h); }

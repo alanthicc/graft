@@ -6,7 +6,7 @@ const cvs = document.getElementById('game');
 // It is on when the build carries the pixel-art set; ?pix=0 turns it off.
 const PXS = 2, PIX = (typeof ART_PIX !== 'undefined' && ART_PIX) && (() => { try { return !/[?&]pix=0\b/.test(location.search || ''); } catch (e) { return true; } })();
 const GL = createPost(cvs);
-const ctx = cvs.getContext('2d');
+let ctx = cvs.getContext('2d');   // let, not const: the Stage 5 constellation bake (16b) briefly points it at an offscreen canvas
 const viewEl = () => (GL && GL.live ? GL.canvas : cvs);
 const frame = document.getElementById('frame');
 const wrap = document.getElementById('wrap');
@@ -22,6 +22,7 @@ const RM = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)'
 // Dec 3 (Pat): FLASHES in the options. SOFT dims every white flash to about a third; the device's reduced-motion
 // setting halves them as before
 let softFlash = store('graft.flash') === '1';
+let hitboxOn = store('graft.hitbox') !== '0';   // Dec 10 (Pat): show the hitbox ring round the core; on by default
 const flashK = () => softFlash ? 0.35 : RM ? 0.5 : 1;
 const TAU = Math.PI * 2;
 // ships are drawn bigger than their design size (bullets keep theirs); art/steel sprites are rendered at this scale

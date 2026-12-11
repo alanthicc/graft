@@ -2,7 +2,7 @@
 function clearField(keepShell) {
   bossRef = null; ogFx = null; holdTimeline = false; banner = null; toast = null; flash = 0; shake = 0; hitStop = 0; victory = null;
   shots = []; shards = []; eBullets = []; enemies = []; delayed = []; buds = []; cachesReset(); hazards = []; cine = null; fleshReset(); stealClear(); mutClear(); atkClear(); slowClear(); rivalReset(); bloomReset(); buzzReset(); deathRings.length = 0; wrecks = []; wreckRain = 0; sacGore = []; sacRain = 0; sunfallReset();
-  stageT = 0; stateT = 0; evIdx = 0; chain = 0; thornsFlag = false;
+  stageT = 0; stateT = 0; evIdx = 0; chain = 0; chainT = 0; thornsFlag = false;
   if (!keepShell) clearShell(false);
 }
 function beginStage(n) {
@@ -21,13 +21,14 @@ function startGame() {
   if (practice && (practice.kind === 'boss' || practice.kind === 'rush')) { skipToGuardian(); stageEntry(); }
   else if (practice && practice.kind === 'mid') { skipToMid(); stageEntry(); }
   else if (practice && practice.kind === 'late') { skipToLate(); stageEntry(); }
+  else if (practice && practice.kind === 'wave') { waveSetup(); stageEntry(); }
   else if (stageN === 1) startLaunch(); else stageEntry();
   if (practice && practice.kind !== 'demo') practiceShell();
   markReached(stageN); storyTalk('s' + stageN); startLesson();
 }
 // Dec 3 (Pat): practice starts with the armour a run would have grown by then, not a bare ship.
 // Plates by stage start, plus a few more for a pick that starts further in; inner rings fill first.
-const PRACTICE_PLATES = [0, 12, 18, 24, 30], PRACTICE_MORE = { stage: 0, mid: 3, late: 5, boss: 6, rush: 6 };
+const PRACTICE_PLATES = [0, 12, 18, 24, 30], PRACTICE_MORE = { stage: 0, mid: 3, late: 5, boss: 6, rush: 6, wave: 6 };
 function practiceShell() {
   if (graftCount() >= Math.min(33, PRACTICE_PLATES[stageN - 1] + (PRACTICE_MORE[practice.kind] || 0))) return;   // a rush keeps what it grew
   clearShell(false);
@@ -60,7 +61,7 @@ function gradeStage() {
   s.g = g; s.pts = [Math.min(35, Math.round(g / 8)), Math.min(30, s.chain * 3), Math.max(0, 35 - s.lost * 12)];
   const tot = s.pts[0] + s.pts[1] + s.pts[2]; s.total = tot;
   s.grade = tot >= 90 ? 'S' : tot >= 75 ? 'A' : tot >= 60 ? 'B' : tot >= 40 ? 'C' : 'D';
-  if (!attract && !(practice && (practice.kind === 'mid' || practice.kind === 'late' || practice.kind === 'rush'))) try { const k = 'graft.grade.' + MODE.key + '.' + stageN, old = store(k), order = 'DCBAS'; if (!old || order.indexOf(s.grade) > order.indexOf(old)) store(k, s.grade); } catch (e) {}
+  if (!attract && !(practice && (practice.kind === 'mid' || practice.kind === 'late' || practice.kind === 'rush' || practice.kind === 'wave'))) try { const k = 'graft.grade.' + MODE.key + '.' + stageN, old = store(k), order = 'DCBAS'; if (!old || order.indexOf(s.grade) > order.indexOf(old)) store(k, s.grade); } catch (e) {}
 }
 const BOSS_PAR = { 5: 170 };
 // Dec 3 (Pat): each guardian remembers your fastest kill and the most of its attacks you got through without a hit,

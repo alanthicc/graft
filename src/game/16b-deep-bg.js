@@ -494,6 +494,34 @@ let eyeIx = 0, eyeIy = 0, eyeT = -1;
 // slowly opposite ways round the eye, a star at every point.
 // Dec 6 (art step 2): the eye and its star figures snap to whole art pixels while PX_ART is on
 const artSnap = (v) => PX_ART ? Math.round(v) : Math.round(v * PXS) / PXS;
+// Dec 10 frame-rate pass: the constellation is fixed geometry that only turns slowly, so it is baked to a canvas
+// every 3rd frame and stamped the other two — same pixels, a third of the work. The bake is shake-free; the stamp
+// rides the current shake (shX/shY), so it stays glued to the eye. If the bake canvas cannot be made, this falls
+// back to drawing live, so nothing is ever missing.
+const NE_CON = { c: null, g: null, n: 0 };
+function drawConstellation(cx, cy, u) {
+  const c = NE_CON.c;
+  if (c && NE_CON.g && c.width === cvs.width && c.height === cvs.height && cvs.width > 0) {
+    if ((NE_CON.n++ % 3) === 0) {
+      const g = NE_CON.g, main = ctx;
+      try {
+        ctx = g;
+        g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, c.width, c.height);
+        g.setTransform(sx, 0, 0, sy, 0, 0);
+        neConstellation(cx, cy, u);
+      } catch (e) {}
+      ctx = main;
+    }
+    ctx.save(); ctx.setTransform(sx, 0, 0, sy, shX * sx, shY * sy); ctx.drawImage(c, 0, 0, W, H); ctx.restore();
+    return;
+  }
+  try {
+    const nc = document.createElement('canvas'); nc.width = cvs.width; nc.height = cvs.height;
+    const ng = nc.getContext('2d');
+    if (ng && ng.fillRect && cvs.width > 0) { NE_CON.c = nc; NE_CON.g = ng; NE_CON.n = 0; }
+  } catch (e) {}
+  neConstellation(cx, cy, u);
+}
 function neConstellation(cx, cy, u) {
   ctx.fillStyle = '#eef0ff';
   for (let k = 0; k < 12; k++) {
@@ -604,7 +632,7 @@ function drawEyeLook(sty, cx, cy, open, ix, iy, glow) {
 }
 function drawNerveEye() {
   const snap = (v) => Math.round(v * PXS) / PXS, u = (t % NE_LOOP) / NE_LOOP, cx = NE_CX, cy = NE_CY;
-  if (NE_ALONE && artOk('ne_eyelid')) { skyTile('ne_back', 0.02); PX_ART = true; neConstellation(cx, cy, u); drawMindEye(cx, cy); PX_ART = false; return; }
+  if (NE_ALONE && artOk('ne_eyelid')) { skyTile('ne_back', 0.02); PX_ART = true; drawConstellation(cx, cy, u); drawMindEye(cx, cy); PX_ART = false; return; }
   skyTile('ne_back', 0.02);
   skyTile('ne_far', 0.05);
   ctx.drawImage(SPR.ne_ret.im, 0, 0, W, H);
@@ -622,7 +650,7 @@ function drawNerveEye() {
     for (let tail = 0; tail < 4; tail++) { const q = s - tail * 0.03; if (q < 0) continue; const pt = nePt(p, q); if (pt) neSpark(pt[0], pt[1], tail); }
   });
   // Dec 3 (Pat): the nerve trees are back round the eye, thinner; the eye and its turning star figures sit in the middle
-  PX_ART = true; neConstellation(cx, cy, u); drawMindEye(cx, cy, Math.min(1, arrive / 2.5)); PX_ART = false;
+  PX_ART = true; drawConstellation(cx, cy, u); drawMindEye(cx, cy, Math.min(1, arrive / 2.5)); PX_ART = false;
   // near: the forest's own nerves rushing past at the edges, sparks running out along them
   skyTile('ne_near', 0.26);
   NE_PATHS.near.forEach((p, j) => {

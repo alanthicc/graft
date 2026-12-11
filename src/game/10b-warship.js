@@ -71,7 +71,7 @@ function wsCorkscrew(e, x, y, dt) {
 // Dec 8: the old one-screen fight, kept as a fallback; the chase (10b2-chase.js) is startBoss now
 function startBossClassic() {
   holdTimeline = true;
-  showBanner('WARNING', 'SOMETHING HUGE IS COMING UP BEHIND YOU', '#ff6b7e', 3); sfx.alarm();
+  showNamePlate('HOLLOW DREADNOUGHT', 'GUARDIAN', 'SOMETHING HUGE IS COMING UP BEHIND YOU', '#ff6b7e', 3); sfx.alarm();
   const w = spawn({ type: 'warship', name: 'HOLLOW DREADNOUGHT', x: 180, y: H + 400, hp: 0, maxhp: 0, boss: true, big: true, invuln: true, noTouch: true, score: 30000,
     phase: 'enter', sub: 'shadow', et: 0, ft: 0, sc: 1, shy: H + 300, stage: 1, childMax: WS.locks.length * WS_LOCK_HP, scars: [],
     canT: 2.4, canS: 1, misT: 3.5, misS: 1, combT: 1.8, combP: 0, ringT: 2, ndlT: 1.2, ndlS: 1, whipT: 1.6, whipS: 1, beamT: 3.2, smokeT: 0,

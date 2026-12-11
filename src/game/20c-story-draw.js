@@ -255,7 +255,7 @@ function drawTalk() {
 
 // ---------- the lesson panel ----------
 function drawLesson() {
-  const l = lesson; if (!l || state !== 'play' || talk || launch || player.enter > 0) return;
+  const l = lesson; if (!l || state !== 'play' || talk || launch || player.enter > 0 || bossRef) return;   // Dec 10 (Pat): the lesson hides once the boss arrives, so the boss name and bar never draw over it
   const s = LESSON[l.i], a = clamp(l.t / 0.3, 0, 1) * clamp((s.max - l.t) / 0.3 + (s.done(l) ? 0 : 1), 0, 1);
   if (a <= 0) return;
   ctx.globalAlpha = a;

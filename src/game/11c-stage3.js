@@ -279,7 +279,7 @@ const LOOM_BEAM_W = 2.5;   // the lighthouse threads: drawn and hit like the gri
 function loomTip(e, i) { const a = e.spin + i * Math.PI / 2 + 0.18, k = ENEMY_S * BOSS_S; return [e.x + Math.cos(a) * 15.5 * k, e.y + Math.sin(a) * 15.5 * k, a]; }
 function startLoom() {
   holdTimeline = true;
-  showBanner('WARNING', 'THE LOOM IS SPINNING', '#ffb347', 2.4); sfx.alarm();
+  showNamePlate('THE LOOM', 'SENTINEL', 'THE LOOM IS SPINNING', '#ffb347', 2.4); sfx.alarm();
   later(2.2, () => {
     bossRef = spawn({ type: 'loom', name: 'THE LOOM', x: 180, y: -80, hp: 170, armor: true, boss: true, big: true, score: 10000, phase: 'enter', pat: 0, patT: 0, shotT: 0, t2: 0, spin: 0, spinV: 0.6, life: 0, childMax: 0, rays: 0,
       boxes: [[0, 0, 18]],
@@ -460,6 +460,6 @@ const TL3 = [
   [140.5, () => { lancer(90, { mode: 'spokes', n: 4, ty: 120, life: 8 }); mineField(4); later(2.5, () => lancer(270, { mode: 'spokes', n: 3, ty: 170, life: 5 })); }],
   [146, () => { weaverPair('spin', 180, { r: 80, av: 0.9 }); moth(70, { ty: 100 }); moth(290, { ty: 100 }); }],   // Dec 3: a beat later, so the spinning weavers don't land on the spokes
   [147.5, () => { sunflowerPair({ atA: [1.5], atB: [3.4], life: 6 }); mineField(4); }],
-  [154, () => { showBanner('WARNING', 'A SUN SHIP IS DESCENDING', '#ffb347', 2.8); sfx.alarm(); }],
+  [154, () => { showNamePlate('THE HELIOSTAT', 'GUARDIAN', 'A SUN SHIP IS DESCENDING', '#ffb347', 2.8); sfx.alarm(); }],
   [157, () => startHeliostat()],
 ];

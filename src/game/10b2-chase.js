@@ -27,7 +27,7 @@ const dncTop = (e) => [e.x - DNC_EYE[0], e.y - DNC_EYE[1]];          // the hull
 const dncAt = (e, ax, ay) => { const [x, y] = dncTop(e); return [x + ax, y + ay]; };
 function startBoss() {
   holdTimeline = true;
-  showBanner('WARNING', 'SOMETHING HUGE IS COMING UP BEHIND YOU', '#ff6b7e', 3); sfx.alarm();
+  showNamePlate('HOLLOW DREADNOUGHT', 'GUARDIAN', 'SOMETHING HUGE IS COMING UP BEHIND YOU', '#ff6b7e', 3); sfx.alarm();
   const sy0 = H + 60;
   const e = spawn({ type: 'warship', name: 'HOLLOW DREADNOUGHT', x: 180, y: sy0 + DNC_EYE[1], hp: 0, maxhp: 0, boss: true, big: true, invuln: true, noTouch: true, noSteal: true, score: 30000, deathTilt: -1,   // no harpoon claw while the hull scrolls past: it comes with the eye (dncEyeOpen)
    

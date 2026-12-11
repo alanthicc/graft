@@ -35,7 +35,7 @@ function blGlob(x, y) {
 }
 function startBroodline() {
   holdTimeline = true;
-  showBanner('WARNING', 'SOMETHING LONG IS COMING DOWN', '#ff6b7e', 2.4); sfx.alarm();
+  showNamePlate('BROODLINE', 'SENTINEL', 'SOMETHING LONG IS COMING DOWN', '#ff6b7e', 2.4); sfx.alarm();
   later(2.2, () => {
     const e0 = spawn({ type: 'brood', name: 'BROODLINE', x: 180, y: -60, hp: 0, maxhp: 0, invuln: true, armor: true, boss: true, big: true, score: 9000, phase: 'enter', stage: 1, life: 0, childMax: BL_N * 24,
       pa: 0, rate: 0.62, waveT: 2.5, snapT: 1.6, fanT: 1.2, dripT: 0.8, snap: 0, rot: 0,

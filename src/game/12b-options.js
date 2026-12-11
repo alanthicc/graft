@@ -21,7 +21,7 @@ function keyName(code) {
     .replace('ControlLeft', 'L-CTRL').replace('ControlRight', 'R-CTRL').replace('AltLeft', 'L-ALT').replace('AltRight', 'R-ALT').replace('Space', 'SPACE').toUpperCase();
 }
 const SHAKE_NAMES = ['OFF', 'HALF', 'FULL'];
-const OPT_ROWS = ['mode', 'music', 'sfx', 'graftsnd', 'ship', 'voice', 'shake', 'flash', 'rumble', 'story', 'lesson', 'controls', 'back'];
+const OPT_ROWS = ['mode', 'music', 'sfx', 'graftsnd', 'ship', 'voice', 'shake', 'flash', 'hitbox', 'rumble', 'story', 'lesson', 'controls', 'back'];
 const CTL_ROWS = ['up', 'down', 'left', 'right', 'focus', 'release', 'pause', 'reset', 'back'];
 const opt = { page: 'main', row: 0, col: 0, listen: null, t: 0 };
 function openOptions(from) { optFrom = from; state = 'options'; opt.page = 'main'; opt.row = 0; opt.listen = null; opt.t = 0; ensureAudio(); uiTick(1); }
@@ -43,6 +43,7 @@ function optChange(d) {
   else if (r === 'voice') { setVoice(!voiceOn); if (voiceOn) say('Voice on.', 5); }
   else if (r === 'shake') { shakeLvl = (shakeLvl + d + 3) % 3; store('graft.shake', String(shakeLvl)); shake = 0.5; }
   else if (r === 'flash') { softFlash = !softFlash; store('graft.flash', softFlash ? '1' : '0'); flash = 0.4; }
+  else if (r === 'hitbox') { hitboxOn = !hitboxOn; store('graft.hitbox', hitboxOn ? '1' : '0'); }
   else if (r === 'story') { storyOn = !storyOn; store('graft.story', storyOn ? '1' : '0'); }
   else if (r === 'lesson') { lessonOn = !lessonOn; store('graft.lesson', lessonOn ? '0' : '1'); }
   else if (r === 'rumble') { rumbleOn = !rumbleOn; store('graft.rumble', rumbleOn ? '1' : '0'); if (rumbleOn) rumble(0.5, 0.5, 160); }
@@ -116,12 +117,13 @@ function optValue(r) {
   if (r === 'voice') return voiceOn ? 'ON' : 'OFF';
   if (r === 'shake') return SHAKE_NAMES[shakeLvl];
   if (r === 'flash') return softFlash ? 'SOFT' : 'FULL';
+  if (r === 'hitbox') return hitboxOn ? 'ON' : 'OFF';
   if (r === 'rumble') return rumbleOn ? 'ON' : 'OFF';
   if (r === 'story') return storyOn ? 'ON' : 'OFF';
   if (r === 'lesson') return lessonOn ? 'ON' : 'OFF';
   return '';
 }
-const OPT_LABEL = { mode: 'DIFFICULTY', music: 'MUSIC', sfx: 'EFFECTS', graftsnd: 'GRAFT SOUND', ship: 'SHIP', voice: 'ANNOUNCER', shake: 'SCREEN SHAKE', flash: 'FLASHES', rumble: 'RUMBLE', story: 'STORY SCENES', lesson: 'HOW TO PLAY', controls: 'CONTROLS', back: 'BACK',
+const OPT_LABEL = { mode: 'DIFFICULTY', music: 'MUSIC', sfx: 'EFFECTS', graftsnd: 'GRAFT SOUND', ship: 'SHIP', voice: 'ANNOUNCER', shake: 'SCREEN SHAKE', flash: 'FLASHES', hitbox: 'SHOW HITBOX', rumble: 'RUMBLE', story: 'STORY SCENES', lesson: 'HOW TO PLAY', controls: 'CONTROLS', back: 'BACK',
   up: 'UP', down: 'DOWN', left: 'LEFT', right: 'RIGHT', focus: 'FOCUS', release: 'RELEASE', pause: 'PAUSE', reset: 'RESET TO DEFAULTS' };
 function drawOptions() {
   opt.t += 1 / 60;
@@ -162,5 +164,6 @@ function drawOptions() {
   if (opt.page === 'main' && OPT_ROWS[opt.row] === 'graftsnd') txt(gvOn() ? 'Hits as the tendril bites the seed, then seals it in.' : 'The sound when a seed grafts onto a bullet.', W / 2, hy + 12, 7, UI.soft, 'center', FM, 500);
   if (opt.page === 'main' && OPT_ROWS[opt.row] === 'ship') txt(['Lancer: blades slide in, prongs close over the nose.', 'Pike: prongs close into one point, wings sweep back.', 'Halo: wings ride forward, blades close into a ring. Lock-on gun.', 'Mantis: blades slide forward beside the nose. Short-range shears.', 'Spire: a sealed shell whose plates fly off as gun drones.'][SHIP], W / 2, hy + 12, 7, UI.soft, 'center', FM, 500);
   if (opt.page === 'main' && OPT_ROWS[opt.row] === 'lesson') txt('Maro walks you through the ship at the start of Stage 1.', W / 2, hy + 12, 7, UI.soft, 'center', FM, 500);
+  if (opt.page === 'main' && OPT_ROWS[opt.row] === 'hitbox') txt('A thin ring at the exact hitbox edge, round the white core.', W / 2, hy + 12, 7, UI.soft, 'center', FM, 500);
   if (opt.page === 'main' && OPT_ROWS[opt.row] === 'mode') txt(optFrom === 'paused' ? 'Difficulty changes between runs.' : MODE.desc, W / 2, hy + 12, 7, UI.soft, 'center', FM, 500);
 }

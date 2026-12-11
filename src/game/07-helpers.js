@@ -5,6 +5,9 @@ function addScore(n, flat) {
   while (score >= nextExtra) { nextExtra = EXTRA_AT.find(v => v > nextExtra) || Infinity; lives++; sfx.oneup(); showToast('EXTRA SHIP', '#b8ffcf'); }
 }
 function showBanner(text, sub, color, dur) { voiceFor(text); banner = { text, sub: sub || '', t: 0, dur: dur || 2.6, color: color || '#e6f2ea' }; }
+// Dec 9: a boss name plate — the boss's name big, with WARNING and its rank as a kicker and its warning line
+// below, so the name is the headline instead of the word WARNING. Same banner slot, same alarm.
+function showNamePlate(name, kind, sub, color, dur) { voiceFor('WARNING'); banner = { text: name, kind: kind || '', sub: sub || '', t: 0, dur: dur || 2.6, color: color || '#e6f2ea', plate: true }; }
 function showToast(text, color) { voiceFor(text); toast = { text, t: 0, color: color || '#ffd79a' }; }
 function later(s, fn) { delayed.push({ t: s, fn }); }
 function spawn(e) { if (e.boxes) { const k = ENEMY_S * (e.boss || e.bigPart ? BOSS_S : 1); e.boxes = e.boxes.map(b => [b[0] * k, b[1] * k, b[2] * k]); } e.t = e.t || 0; e.flashT = 0; e.dead = false; e.gone = false; e.maxhp = e.maxhp || e.hp; enemies.push(e); if (e.type) galMeet(e.type); return e; }
@@ -72,7 +75,21 @@ function explode(x, y, s, hue) {
   sfx.boom(s > 1.6, x);
   impact(s > 1.6 ? 'blast' : 'kill', s > 1.6 ? Math.min(1.3, s / 2) : Math.min(1.2, s));
 }
-function popup(x, y, txt, color) { parts.push({ x: clamp(x, 40, W - 40), y, vx: 0, vy: -32, life: 1, max: 1, kind: 'text', txt, color: color || '#e6f2ea' }); }
+// Dec 10 (Pat): popups deconflict — a new popup nudges up clear of any live popup it would sit on, so a release
+// that fires BUZZ BANK and CHAIN together (or a streak paying out as you release) never garbles. Popups rise in
+// lockstep, so the gap set at spawn lasts their whole life; size-14 text is 10.5 tall, so 12 clears everything.
+// No cap on the nudges: y only ever moves up, so it always lands clear of the topmost popup and stops
+function popup(x, y, txt, color, size) {
+  x = clamp(x, 40, W - 40); size = size || 10;
+  const w = pixTextWidth(txt, size);
+  for (;;) {
+    let hit = false;
+    for (const q of parts) if (q.kind === 'text' && q.life > 0.2 && Math.abs(q.x - x) < (w + pixTextWidth(q.txt, q.size || 10)) / 2 + 2 && Math.abs(q.y - y) < 12) { hit = true; break; }
+    if (!hit) break;
+    y -= 12;
+  }
+  parts.push({ x, y, vx: 0, vy: -32, life: 1, max: 1, kind: 'text', txt, color: color || '#e6f2ea', size });   // Dec 9 (Pat): big kills pop bigger than medal pops, so size is per popup
+}
 function bigBlast(x, y, spread, count) {
   for (let i = 0; i < count; i++) later(i * 0.1, () => explode(x + rand(-spread, spread), y + rand(-spread, spread), rand(1.2, 2)));
   later(count * 0.1, () => { if (bossRef && (BANK.sx_big_enemy || []).length) { explode(x, y, 3); } else { sfx.bossDeath(x); explode(x, y, 3); } impact('boss'); });   // Dec 3: a phase change (the boss lives on) keeps the big blast

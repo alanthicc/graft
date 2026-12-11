@@ -81,21 +81,18 @@ function updateTalk(dt) {
 }
 
 // ---------- practice ----------
-// The stage box on the title picks a full run from stage 1, or practice: any stage you have reached, played on its
-// own, its sentinel alone, its back half (from just after the sentinel), or just its guardian. Practice skips the
+// The stage box on the title picks a full run from stage 1, or practice: any stage, played on its own,
+// its sentinel alone, its back half (from just after the sentinel), or just its guardian. Practice skips the
 // story and the lesson, and keeps no score.
 let practice = null, startKind = 'run';
 function reachedStage() {
-  if (TEST_BUILD) return LAST_STAGE;   // Dec 2 (Pat): the test link opens every stage
-  let r = parseInt(store('graft.reach') || '1', 10) || 1;
-  for (const m of MODE_ORDER) for (let s = 1; s <= LAST_STAGE; s++) if (store('graft.grade.' + m + '.' + s)) r = Math.max(r, Math.min(LAST_STAGE, s + 1));
-  return clamp(r, 1, LAST_STAGE);
+  return LAST_STAGE;   // Dec 9 (Pat): every stage is open from the start, no unlocks
 }
 function markReached(n) { if (!practice && n > reachedStage()) store('graft.reach', String(n)); }
 function stagePicks() {
   const l = [{ st: 1, kind: 'run' }], r = reachedStage();
   if (rushOpen()) l.push({ st: 1, kind: 'rush' });
-  for (let s = 1; s <= r; s++) { l.push({ st: s, kind: 'stage' }); l.push({ st: s, kind: 'mid' }); l.push({ st: s, kind: 'late' }); l.push({ st: s, kind: 'boss' }); }
+  for (let s = 1; s <= r; s++) { l.push({ st: s, kind: 'stage' }); l.push({ st: s, kind: 'mid' }); l.push({ st: s, kind: 'late' }); l.push({ st: s, kind: 'boss' }); l.push({ st: s, kind: 'wave' }); }
   return l;
 }
 // the boss rush opens once the whole game has been cleared (the test link has it open from the start)
@@ -104,7 +101,7 @@ function rushBest() { try { return +store('graft.rush.' + MODE.key) || 0; } catc
 function stagePickLabel() {
   if (startKind === 'run') return 'FULL RUN  ·  STAGE 1';
   if (startKind === 'rush') { const b = rushBest(); return b ? 'BOSS RUSH  ·  BEST ' + fmtClock(b) : 'BOSS RUSH  ·  ALL FIVE GUARDIANS'; }
-  return (startKind === 'boss' ? 'GUARDIAN ' : startKind === 'mid' ? 'SENTINEL ' : startKind === 'late' ? 'BACK HALF ' : 'PRACTICE ') + startStage + '  ·  ' + STAGE_NAMES[startStage];
+  return (startKind === 'boss' ? 'GUARDIAN ' : startKind === 'mid' ? 'SENTINEL ' : startKind === 'late' ? 'BACK HALF ' : startKind === 'wave' ? 'WAVE ROOM ' : 'PRACTICE ') + startStage + '  ·  ' + STAGE_NAMES[startStage];
 }
 // v37: sentinel practice: the stage's mid-boss alone. Once it has come and gone (killed or withdrawn), the results
 // come up and the run ends there.
@@ -122,6 +119,47 @@ function practiceMidTick(dt) {
   const b = bossRef, mid = b && MIDBOSS_TYPES.has(b.type);
   if (mid) practice.met = true;
   if (practice.met && !mid && !holdTimeline && !practice.done) { practice.done = true; later(1.6, () => { if (state === 'play') stageClear(); }); }
+}
+// ---------- wave room (Dec 9, Pat) ----------
+// Practice, but one wave at a time: pick a stage's wave, it spawns on its own and loops when the field clears,
+// so a pattern can be tuned without playing a whole stage. Q/E step to the previous/next wave. Lives are
+// effectively infinite (99) and no grade is saved, like the other practice kinds.
+const WAVE_SPAWNERS = ['miteSwarm', 'turret', 'lamprey', 'droneWave', 'bloom', 'bloomLine', 'sower', 'sowerHelix', 'needler', 'needlerSquad', 'leech', 'lancer', 'murmuration', 'feedPair', 'crownFeast', 'leechSchool', 'gravityWell', 'crosshair', 'shedScissors', 'supplyPod', 'vault', 'briarWheel', 'startMidboss', 'startBroodline', 'startLoom', 'startChoir', 'startTesseract', 'startBoss', 'startMatriarch', 'startCorona', 'startHeliostat', 'startFirstGraft', 'startRoot'];
+const timelineFor = n => n === 2 ? TL2 : n === 3 ? TL3 : n === 4 ? TL4 : n === 5 ? TL5 : TL1;
+// a readable name for a timeline entry: the first spawner call it makes, e.g. "miteSwarm left 8" or "Broodline"
+function waveName(fn) {
+  const src = String(fn).replace(/^[^{]*?=>\s*/, '').replace(/[{}]/g, ' ');
+  const m = src.match(/([a-zA-Z_][a-zA-Z0-9_]*)\s*\(([^)]*)\)/);
+  if (!m) return 'wave';
+  let name = m[1].replace(/^start/, '');
+  name = name.replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase();
+  const args = m[2].replace(/['"]/g, '').replace(/,\s*/g, ' ').trim();
+  return (name + (args ? ' ' + args : '')).trim();
+}
+function waveList(n) {
+  return timelineFor(n).filter(([t, fn]) => WAVE_SPAWNERS.some(s => String(fn).includes(s + '(')))
+    .map(([t, fn]) => ({ t, fn, name: waveName(fn) }));
+}
+function waveSetup() {
+  practice.waves = waveList(startStage); practice.wave = 0; practice.wait = 0;
+  holdTimeline = true; TIMELINE = []; evIdx = 0; lives = 99;
+  fireWave(0);
+}
+function fireWave(i) {
+  if (!practice || !practice.waves || !practice.waves.length) return;
+  practice.wave = ((i % practice.waves.length) + practice.waves.length) % practice.waves.length;
+  const w = practice.waves[practice.wave];
+  clearField(true); holdTimeline = true; TIMELINE = []; evIdx = 0;
+  showToast('WAVE ' + (practice.wave + 1) + '/' + practice.waves.length + ' · ' + w.name + '  (Q/E OR ' + padBtnName(3) + '/' + padBtnName(1) + ' TO CHANGE)', '#9fd8ff');
+  w.fn(); practice.wait = 0;
+}
+function waveStep(d) { if (practice && practice.kind === 'wave') fireWave(practice.wave + d); }
+// when the field is empty the current wave comes round again, so the pattern can be drilled in a loop
+function practiceWaveTick(dt) {
+  if (!practice || practice.kind !== 'wave') return;
+  if (enemies.length || eBullets.length || bossRef) { practice.wait = 0; return; }
+  practice.wait = (practice.wait || 0) + dt;
+  if (practice.wait > 1.2) { practice.wait = 0; fireWave(practice.wave); }
 }
 // jump a stage's timeline to just before its guardian arrives
 function skipToGuardian(list) {

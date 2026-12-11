@@ -7,7 +7,7 @@ function overgrowthFx(x, y) {
   const petals = [];
   for (let i = 0; i < 64; i++) petals.push({ a: i / 64 * TAU + rand(-0.05, 0.05), v: rand(0.65, 1.15), s: rand(2.4, 4.6), spin: rand(-8, 8), hue: i % 4 });
   ogFx = { x, y, t: 0, petals };
-  flash = Math.max(flash, 0.75); hitStop = 0.2; shake = Math.max(shake, 0.75);
+  flash = Math.max(flash, 0.45); hitStop = 0.2; shake = Math.max(shake, 0.75);   // Dec 10 (Pat): the flash was 0.75 and blinded the screen — 0.45 still makes it the biggest flash in the game (boss death is 0.35), but the full-white hold drops from 0.35s to 0.05s
   wave(x, y, 2.2, 0.9);
   later(0.14, () => { wave(x, y, 1.6, 0.8); shake = Math.max(shake, 0.5); });
   later(0.32, () => { wave(x, y, 1.2, 0.7); });
@@ -20,8 +20,8 @@ function drawOvergrowthFx() {
   const f = ogFx; if (!f) return;
   const t = f.t, k = t / OG_LIFE, ease = 1 - Math.pow(1 - Math.min(1, t / 0.9), 3);
   ctx.save();
-  // golden wash over the whole field, strongest at the start, with a slow pulse
-  ctx.globalAlpha = Math.max(0, 0.5 * (1 - k) * (0.8 + 0.2 * Math.sin(t * 18)));
+  // golden wash over the whole field, strongest at the start, with a slow pulse — Dec 10 (Pat): peak 0.35, not 0.5, so the wash tints the screen gold without adding to the white-out
+  ctx.globalAlpha = Math.max(0, 0.35 * (1 - k) * (0.8 + 0.2 * Math.sin(t * 18)));
   ctx.fillStyle = '#ffb347'; ctx.fillRect(-20, -20, W + 40, H + 40);
   ctx.globalCompositeOperation = 'lighter';
   // a hot core flare and two bright rings chasing the shockwaves

@@ -22,6 +22,8 @@ function update(dt) {
   if (toast) { toast.t += dt; if (toast.t > 2.8) toast = null; }
   shake = Math.max(0, shake - dt * 1.5); flash = Math.max(0, flash - dt); updateOvergrowthFx(dt); updateResults();
   if (streakT > 0 && state === 'play') { streakT -= dt; if (streakT <= 0) endStreak(); }
+  // Dec 10 (Pat): chain decay — the chain leaks one step at a time if you stop grafting or releasing
+  if (chainT > 0 && chain > 0 && state === 'play') { chainT -= dt; if (chainT <= 0) { chain--; sfx.chainDown(); popup(player.x, player.y - 40, 'CHAIN -1', '#ff8f8f'); chainT = chain > 0 ? CHAIN_TIME : 0; } }
   if (stageStats && state === 'play') {
     stageStats.chain = Math.max(stageStats.chain, chain); stageStats.t += dt;
     // the guardian's clock runs from the end of its intro to its death
@@ -36,6 +38,7 @@ function update(dt) {
   s4Tick(dt);
   if (state === 'play') escortTick(dt);   // v36: a light stream of fodder during the mid-bosses
   if (state === 'play' && practice && practice.kind === 'mid') practiceMidTick(dt);
+  if (state === 'play' && practice && practice.kind === 'wave') practiceWaveTick(dt);
   if (state === 'play' && !holdTimeline) { stageT += dt; while (evIdx < TIMELINE.length && TIMELINE[evIdx][0] <= stageT) TIMELINE[evIdx++][1](); }
   if (relHeld) { relHeldT += dt; if (!relDone && relHeldT >= 0.4) { relDone = true; release(true); } }
   updatePlayer(dt); updateOgReady(dt); updateLesson(dt);
@@ -99,6 +102,7 @@ function updatePlayer(dt) {
     shots.push({ x: p.x - sp2, y: p.y - 14, vy: -760, dmg: 1 });
     shots.push({ x: p.x + sp2, y: p.y - 14, vy: -760, dmg: 1 });
     fireArray(p);
+    parts.push({ x: p.x, y: p.y - 16, vx: 0, vy: 0, life: 0.09, max: 0.09, size: focusing ? 9 : 6, kind: 'muzzle', color: '#d8fff0' });   // Dec 10 (Pat): a muzzle flash at the nose each volley, bigger on Focus, so the gun reads as firing hard
     sfx.shot();
   }
 }
@@ -310,9 +314,11 @@ function hitEnemies() {
 function playerHit() {
   const p = player;
   if (!p.alive || p.inv > 0 || p.enter > 0 || state !== 'play' || victory || shipShielded()) return;
-  atkBroke(); p.alive = false; lives--; p.respawn = 1.6; heatAdd(-0.3); if (stageStats) stageStats.lost++;
+  atkBroke(); p.alive = false; lives--; p.respawn = 1.6; if (stageStats) stageStats.lost++;
+  // Dec 9: losing a ship no longer cools heat. Cooling on death was a life-throwing exploit (die to drop heat
+  // by 0.3 and its score multiplier), so heat now only ever falls when a graft breaks, never when a ship is lost.
   if (chain > 0) { popup(p.x, p.y - 30, 'CHAIN LOST', '#ff8f8f'); say('Chain lost.', 3); }
-  chain = 0; relHeld = false; streak = 0; streakT = 0;
+  chain = 0; chainT = 0; relHeld = false; streak = 0; streakT = 0;
   clearShell(true); buzzReset();
   sfx.die(p.x); explode(p.x, p.y, 1.8, '#e6fff4'); impact('player');
   if (lives === 1) later(1.7, () => { if (state === 'play') { showToast('LAST SHIP', '#ff5d6c'); sfx.danger(); } });
@@ -355,7 +361,7 @@ function updateEnemyBullets(dt) {
       if (broke) continue;
     }
     if (b.vine) { if (d2 < VINE_R * VINE_R && vineLatch(b)) b.life = 0; continue; }
-    if (d2 < GRAZE_R * GRAZE_R) { if (!b.grazed) { b.grazed = true; if (b.scorch) scorchBrush(b); else if (!b.thorn) sfx.graze(b.x); } }
+    if (d2 < GRAZE_R * GRAZE_R) { if (!b.grazed) { b.grazed = true; grazeFlash = 1; if (b.scorch) scorchBrush(b); else if (!b.thorn) sfx.graze(b.x); } }
     else if (b.grazed) {
       b.grazed = false;
       if (b.scorch) continue;
@@ -363,6 +369,7 @@ function updateEnemyBullets(dt) {
       else if (addGraft(b.x, b.y)) { graftTwinkle(b); b.life = 0; bumpStreak(); stats.grafts++; addScore(40 * chainMult() * streakMult()); sfx.graft(graftCount(), b.x); impact('graft'); if (graftCount() === 36) fullGraftEvent(); bloomNote(); }
       else if (!b.scored && graftCount() >= 36) { b.scored = true; buzzGraze(b); }
       else if (!b.scored) { b.scored = true; bumpStreak(); addScore(10 * chainMult() * streakMult()); }
+      hudScoreFlashT = t;   // Dec 10 (Pat): graze score tick — the score line pulses while grazing pays out
     }
   }
   p.nearD = nearD;
@@ -391,7 +398,7 @@ function updateParts(dt) {
       if (q.burn && q.life > q.max * 0.5 && Math.random() < 0.25) add.push({ x: q.x, y: q.y, vx: rand(-8, 8), vy: rand(8, 20), life: rand(0.25, 0.4), max: 0.4, size: 2.5 * q.size, kind: 'smoke' });
     }
     else if (q.kind === 'sip') { const f = Math.min(1, dt * 22); q.x += (player.x - q.x) * f; q.y += (player.y - 4 - q.y) * f; }
-    else if (q.kind === 'wave') { if (q.clear && q.life > 0) haloSweep(player.x, player.y, q.size * (1.05 - 0.6 * q.life / q.max) + 4); }
+    else if (q.kind === 'wave') { if (q.clear && q.life > 0) haloSweep(player.x, player.y, q.size * (1.05 - 0.4 * q.life / q.max) + 4); }   // Dec 10 (Pat): the release wave starts at 0.65 of its size, not 0.45 — matches the instant halo and the drawn ring
     else if (q.kind !== 'text') { q.vx *= 0.95; q.vy *= 0.95; }
   }
   parts = parts.filter(q => q.life > 0);

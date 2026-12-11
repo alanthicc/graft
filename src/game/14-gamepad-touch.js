@@ -87,6 +87,7 @@ function pollPad() {
   if (state === 'title' && down(1)) { openGallery(); padPrev = now; return; }
   if (state === 'title' && (down(4) || down(5))) { openGoals(); padPrev = now; return; }
   if (state === 'play' && padDown('release', now, padPrev)) relPress();
+  if (state === 'play' && practice && practice.kind === 'wave') { if (down(3)) waveStep(1); else if (down(1)) waveStep(-1); }   // Dec 9: wave room on a pad, Triangle/Circle (Y/B) step waves, like Q/E
   if (relHeld && !padHas('release', now) && PADBIND.release.some(i => padPrev[i])) relUp();
   if ((state === 'title' || state === 'paused') && down(3)) { openOptions(state); padPrev = now; return; }
   if (padDown('pause', now, padPrev)) { if (state === 'play' || state === 'paused') togglePause(); else primaryAction(); }

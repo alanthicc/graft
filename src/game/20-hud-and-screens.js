@@ -64,18 +64,31 @@ function steelText(str, x, y, size, top, body, seam) {
 }
 function chevron(x, y, dir, col) { ctx.fillStyle = col; for (let i = 0; i < 4; i++) { ctx.fillRect(x + dir * i * 0.5, y - 2 + i * 0.5, 1, 0.5); ctx.fillRect(x + dir * i * 0.5, y + 1.5 - i * 0.5, 1, 0.5); } }
 function diamond(x, y, r, col) { ctx.fillStyle = col; for (let i = -r; i < r; i += 0.5) { const hw = r - Math.abs(i + 0.25); ctx.fillRect(x - hw, y + i, hw * 2, 0.5); } }
+// Dec 10 (Pat): the HUD reacts — the CHAIN line pops when the chain grows, the HEAT line flashes when heat steps up
+let hudPrevChain = 0, hudChainFlashT = -99, hudPrevHeatStep = 0, hudHeatFlashT = -99, hudScoreFlashT = -99;
 function drawHUD() {
   const cm = chainMult(), st = streak >= 3;
-  plate(5, 5, st ? 198 : 148, 50, { vein: true, node: 12 });
-  txt(pad(score, 8), 12, 21, 15, UI.txt);
+  plate(5, 5, st ? 224 : 148, 50, { vein: true, node: 12 });
+  const sf = clamp(1 - (t - hudScoreFlashT) / 0.4, 0, 1);
+  txt(pad(score, 8), 12, 21, 15 + sf * 3, UI.txt);
   txt('HI ' + pad(attract ? hiscore : Math.max(hiscore, score), 8), 12, 33, 9, UI.sub, 'left', FM, 500);
   txt('MEDAL ' + budValue(), 146, 33, 9, budLv ? MEDAL[medalTier(budLv)][1] : UI.mute, 'right', FM, 500);
-  txt('CHAIN ' + chain, 12, 46, 10, chain ? UI.seed : UI.mute);
-  txt('x' + cm.toFixed(1), 72, 46, 10, chain ? UI.amber : UI.mute);
-  if (st) { ctx.globalAlpha = 0.5 + 0.5 * clamp(streakT / STREAK_TIME, 0, 1); txt('STREAK ' + streak + ' x' + streakMult().toFixed(1), 110, 46, 10, '#ff9cc8'); ctx.globalAlpha = 1; }
+  if (chain > hudPrevChain) hudChainFlashT = t;
+  hudPrevChain = chain;
+  const cf = clamp(1 - (t - hudChainFlashT) / 0.4, 0, 1);
+  txt('CHAIN ' + chain, 12, 46, 10 + cf * 4, chain ? UI.seed : UI.mute);
+  // Dec 10 (Pat): the multiplier sits at 86, not 72 — at chain 10 the flashing CHAIN text ends at 82.5 and used to run into it
+  txt('x' + cm.toFixed(1), 86, 46, 10 + cf * 4, chain ? UI.amber : UI.mute);
+  // Dec 10 (Pat): chain decay — the countdown ticks next to the chain, red under 2s (Ketsui's ticking number, not a bar)
+  if (chain > 0) txt(Math.ceil(chainT), 124, 46, 8, chainT <= 2 ? '#ff8f8f' : UI.sub);
+  if (st) { ctx.globalAlpha = 0.5 + 0.5 * clamp(streakT / STREAK_TIME, 0, 1); txt('STREAK ' + streak + ' x' + streakMult().toFixed(1), 134, 46, 10, '#ff9cc8'); ctx.globalAlpha = 1; }
   for (let i = 0; i < Math.min(lives - 1, 6); i++) drawShip(W - 16 - i * 16, 17, 0.45);
   if (MODE.key !== 'arcade') txt(MODE.name, W - 10, 40, 8, UI.sub, 'right', FM, 500);
-  if (heat >= 0.05) txt('HEAT x' + heatScore().toFixed(2), W - 10, 51, 8, ['#ffcf7a', '#ffcf7a', '#ff9a4a', '#ff5d6c', '#ff5d6c'][heatStep], 'right', FM, 500);
+  if (heatStep > hudPrevHeatStep) hudHeatFlashT = t;
+  hudPrevHeatStep = heatStep;
+  const hf = clamp(1 - (t - hudHeatFlashT) / 0.4, 0, 1);
+  if (heat >= 0.05) txt('HEAT x' + heatScore().toFixed(2), W - 10, 51, 8 + hf * 3, ['#ffcf7a', '#ffcf7a', '#ff9a4a', '#ff5d6c', '#ff5d6c'][heatStep], 'right', FM, 500);
+  if (practice && practice.kind === 'wave' && practice.waves) txt('WAVE ' + (practice.wave + 1) + '/' + practice.waves.length + ' · ' + practice.waves[practice.wave].name.toUpperCase(), W / 2, 62, 8, '#9fd8ff', 'center', FM, 500);
   if (bossRef && !bossRef.dead && bossRef.phase !== 'enter') {
     let hp = Math.max(0, bossRef.hp), max = bossRef.maxhp + (bossRef.childMax || 0);
     for (const e of enemies) if (e.parent === bossRef && !e.dead && !e.steal) hp += Math.max(0, e.hp);   // v53: grabbers and stolen plates aren't part of its health
@@ -84,6 +97,9 @@ function drawHUD() {
     if (bossRef.stage) { const nd = bossRef.stages || 3, dx = W / 2 + pixTextWidth(bossRef.name, 9) / 2 + 7; for (let i = 0; i < nd; i++) diamond(dx + i * 6, 66.5, 2, i < bossRef.stage ? UI.red : UI.lo); }
     plate(24, 73, W - 48, 9, { c: 3, rivets: false });
     const x0 = 28, bw = W - 56, f = clamp(hp / max, 0, 1);
+    // Dec 10 (Pat): destruction % — counts up as the boss is broken (Radiant Silvergun), from the same hp/max as the bar
+    const pct = max > 0 ? Math.round((1 - f) * 100) : 0;
+    txt(pct + '%', W - 24, 70, 9, '#ff9aa8', 'right');
     ctx.fillStyle = UI.well; ctx.fillRect(x0, 76, bw, 3);
     ctx.fillStyle = '#b3243a'; ctx.fillRect(x0, 76, bw * f, 3);
     ctx.fillStyle = UI.red; ctx.fillRect(x0, 76, bw * f, 1);
@@ -114,6 +130,21 @@ function drawBanner() {
   if (!banner) return;
   const b = banner, a = clamp(Math.min(b.t * 4, (b.dur - b.t) * 3), 0, 1), y = 270;
   ctx.globalAlpha = a;
+  if (b.plate) {
+    // the name slides in from the left and a bar sweeps under it
+    const u = clamp(b.t / 0.4, 0, 1), e = u * u * (3 - 2 * u), slide = (1 - e) * -56;
+    const size = b.text.length > 14 ? 26 : 30;
+    uiRows(0, y - 54, W, 84, 8, 'rgba(8,10,14,0.82)');
+    ctx.fillStyle = UI.hi; ctx.globalAlpha = a * 0.6; ctx.fillRect(8, y - 54, W - 8, 0.5); ctx.globalAlpha = a;
+    ctx.fillStyle = UI.vein; ctx.fillRect(14, y + 30, W - 28, 0.5);
+    if (b.kind) txt('WARNING  ·  ' + b.kind, W / 2, y - 40, 9, b.color, 'center', FM, 600);
+    txt(b.text, W / 2 + 1 + slide, y - 1, size, '#05070a', 'center', FD, 800); txt(b.text, W / 2 + slide, y - 2, size, b.color, 'center', FD, 800);
+    const bw = (W - 28) * clamp(b.t / 0.6, 0, 1);
+    ctx.fillStyle = b.color; ctx.fillRect(W / 2 - bw / 2, y + 8, bw, 1);
+    if (b.sub) txt(b.sub, W / 2, y + 20, 9, UI.soft, 'center', FM, 500);
+    ctx.globalAlpha = 1;
+    return;
+  }
   uiRows(0, y - 36, W, 58, 8, 'rgba(8,10,14,0.78)');
   ctx.fillStyle = UI.hi; ctx.globalAlpha = a * 0.6; ctx.fillRect(8, y - 36, W - 8, 0.5); ctx.globalAlpha = a;
   ctx.fillStyle = UI.vein; ctx.fillRect(14, y - 31, W - 28, 0.5); ctx.fillRect(14, y + 17, W - 28, 0.5);
@@ -191,7 +222,7 @@ function drawOver() {
   if (stateT > 1.2) blinkPrompt(prompt2(!practice && scoreQualifies(score) ? 'TO ENTER YOUR NAME' : 'TO TRY AGAIN'), 362);
 }
 // the stage results: each line ticks in, then the grade stamps down
-const RES_ROWS = 9, RES_T0 = 1.4, RES_DT = 0.26, RES_STAMP = RES_T0 + RES_ROWS * RES_DT + 0.35, RESULT_READY = RES_STAMP + 0.5;
+const RES_ROWS = 10, RES_T0 = 1.4, RES_DT = 0.26, RES_STAMP = RES_T0 + RES_ROWS * RES_DT + 0.35, RESULT_READY = RES_STAMP + 0.5;
 const GRADE_COL = { S: '#ffd76a', A: '#b8ffcf', B: '#9fe6ff', C: '#cdd3da', D: '#ff8f9a' };
 const fmtClock = (s) => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
 function resultRows() {
@@ -202,6 +233,7 @@ function resultRows() {
     ['GRAFTED', s.g, s.pts[0] + '/35', 1], ['BEST CHAIN', s.chain, s.pts[1] + '/30', 1], ['SHIPS LOST', s.lost, s.pts[2] + '/35', 1],
     ['BIGGEST RELEASE', s.rel, ''], ['SHIPS LEFT', lives + ' x 10000', '+' + bonus], ['BOSS TIME', fmtClock(s.bossT || 0) + (s.newBestT ? '  BEST' : ''), '+' + (s.bossBonus || 0)],
     (() => { const [c, n, p] = atkTally(); return ['NO-HIT ATTACKS', c + ' / ' + n, c ? '+' + p : '']; })(),
+    ['MEDALS', s.buds || 0, String(s.budScore || 0), 1],   // Dec 10 (Pat): the medal tally — how many you caught and what they were worth. Medals already paid on catch, so this is a tally, not a bonus, and it does not touch the grade
     ['STAGE SCORE', pad(Math.max(0, score - s.score), 8), ''], ['TOTAL', pad(score, 8), score >= hiscore && score > 0 ? 'BEST' : ''],
   ];
 }
@@ -227,8 +259,8 @@ function drawClear() {
   ctx.fillStyle = UI.vein; ctx.fillRect(54, 208, W - 108, 0.5);
   const rows = resultRows(), shown = clamp(Math.floor((stateT - RES_T0) / RES_DT) + 1, 0, RES_ROWS);
   for (let i = 0; i < shown; i++) {
-    const y = 226 + i * 17, r = rows[i], big = i === RES_ROWS - 1, a = clamp((stateT - RES_T0 - i * RES_DT) / 0.15, 0, 1);
-    if (i === 3 || i === 7) { ctx.fillStyle = UI.vein; ctx.fillRect(54, y - 10, W - 108, 0.5); }
+    const y = 226 + i * 15, r = rows[i], big = i === RES_ROWS - 1, a = clamp((stateT - RES_T0 - i * RES_DT) / 0.15, 0, 1);   // Dec 10 (Pat): 15px spacing, not 17, so the tenth row (MEDALS) fits above the grade stamp
+    if (i === 3 || i === 8) { ctx.fillStyle = UI.vein; ctx.fillRect(54, y - 10, W - 108, 0.5); }
     ctx.globalAlpha = a;
     txt(r[0], 56, y, big ? 11 : 10, big ? UI.txt : UI.soft, 'left', FM, 500);
     txt(String(r[1]), 252, y, big ? 12 : 10, UI.txt, 'right', FM, 600);
@@ -306,7 +338,7 @@ function drawEnemy(e) {
 // danger: the screen's edges pulse red while a boss warning sounds, and throb on heat critical or your last ship
 function drawDanger() {
   let a = 0;
-  if (banner && banner.text === 'WARNING' && banner.t < banner.dur) a = 0.55 * (0.5 + 0.5 * Math.sin(banner.t * TAU * 1.05 - 1.2));
+  if (banner && (banner.text === 'WARNING' || banner.plate) && banner.t < banner.dur) a = 0.55 * (0.5 + 0.5 * Math.sin(banner.t * TAU * 1.05 - 1.2));
   else if (state === 'play' && player.alive && (heatStep >= 3 || lives === 1)) a = 0.16 * Math.max(0, Math.sin(t * TAU * 0.9));
   else if (state === 'play' && bossRef && bossRef.rage && !bossRef.dead) a = 0.2 * Math.max(0, Math.sin(t * TAU * 1.6));
   if (a <= 0.01 || RM) return;

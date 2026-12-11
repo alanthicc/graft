@@ -539,7 +539,8 @@ function musicTick() {
   // Dec 6 (Pat): his own songs for the screens that had none: the hangar (and gallery), the stage results and game
   // over. Recorded only: without the file the hangar falls back to the title song and the other two stay quiet
   const own = k => (typeof recSlot === 'function' && recSlot(k) ? k : null);
-  const want = attract ? 'title' : state === 'play' ? (fight || (SONGS[ss] ? ss : 'vault')) : state === 'ending' || state === 'credits' ? 'ending'
+  const isWave = practice && practice.kind === 'wave';
+  const want = attract ? 'title' : state === 'play' ? (isWave ? own('wave') : (fight || (SONGS[ss] ? ss : 'vault'))) : state === 'ending' || state === 'credits' ? 'ending'
     : state === 'clear' ? own('results') : state === 'over' ? (contWait ? null : own('gameover'))
     : state === 'gallery' || state === 'hangar' ? own('hangar') || 'title' : menuBg() ? 'title' : null;
   recFollow();
