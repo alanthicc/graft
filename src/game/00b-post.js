@@ -3,7 +3,7 @@
 //   1. pulls out the bright parts and blurs them at 1/4 and 1/8 size (two-layer bloom),
 //   2. bends the picture around shockwave rings from explosions and releases,
 //   3. splits colour channels a little on hits and big flashes,
-//   4. grades the result (teal shadows, soft highlight roll-off, vignette, fine grain).
+//   4. grades the result (vignette, fine grain; Dec 11: the teal shadows and highlight roll-off are off).
 // It works on its own canvas, swapped into the page only once every shader has compiled. If WebGL2 is
 // missing or fails, it returns null and the game draws straight to the original canvas.
 const waves = []; // { x, y, t, life, s } in game units
@@ -32,7 +32,7 @@ void main() {
          + texture(s, uv + px * vec2(-1.5, 1.5)).rgb + texture(s, uv + px * vec2(1.5, 1.5)).rgb;
   c *= 0.25;
   float l = max(c.r, max(c.g, c.b));
-  o = vec4(c * smoothstep(0.38, 0.92, l), 1.0);
+  o = vec4(c * smoothstep(0.7, 1.0, l), 1.0);   // Dec 11 (Pat: enemies looked washed out): only the brightest things glow (bullets, fire, cores); was 0.38-0.92, which hazed steel, clouds and enemies too
 }`;
   // 9-tap gaussian using linear filtering (5 fetches)
   const FS_BLUR = `#version 300 es
@@ -74,10 +74,10 @@ void main() {
   vec3 c = vec3(texture(s, sharp(u + cd * ab)).r, texture(s, sharp(u)).g, texture(s, sharp(u - cd * ab)).b);
   vec3 bl = texture(b0, u).rgb * 0.85 + texture(b1, u).rgb * 1.25;
   c += bl * bloomK;
-  c += vec3(0.0, 0.014, 0.012) * (1.0 - c);       // teal lift in the shadows
-  c = c / (1.0 + c * 0.2) * 1.14;                  // soft roll-off so bloom never clips flat
+  // Dec 11: the teal shadow lift and the highlight roll-off are off: both flattened the darks and lights, the
+  // greyed-out look, and the higher bloom threshold no longer needs the roll-off to keep from clipping
   float v = 1.0 - smoothstep(0.32, 1.2, length(cd * vec2(1.0, 0.82)));
-  c *= mix(0.6, 1.0, v);
+  c *= mix(0.8, 1.0, v);   // Dec 11: a lighter vignette (was 0.6)
   c += (hash((pk > 0.0 ? floor(uv * tsz) / tsz : uv) * 977.0 + fract(t)) - 0.5) * grain;
   o = vec4(c, 1.0);
 }`;
@@ -236,8 +236,8 @@ void main() { vec4 a = texture(s, uv); o = vec4(mix(texture(k, uv).rgb, a.rgb, a
       gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, A[0].t); gl.uniform1i(U(p, 'b0'), 1);
       gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, B[0].t); gl.uniform1i(U(p, 'b1'), 2);
       gl.uniform4fv(U(p, 'wv'), wvBuf); gl.uniform1i(U(p, 'nw'), n);
-      gl.uniform1f(U(p, 'ab'), RM ? 0 : 0.002 + Math.min(1, shake) * 0.014 + fl * 0.01);
-      gl.uniform1f(U(p, 'bloomK'), 0.62 + fl * 0.5);
+      gl.uniform1f(U(p, 'ab'), RM ? 0 : Math.min(1, shake) * 0.014 + fl * 0.01);   // Dec 11: no colour split at rest (was 0.002 all the time), only on shakes and flashes
+      gl.uniform1f(U(p, 'bloomK'), 0.5 + fl * 0.5);   // Dec 11: was 0.62
       gl.uniform1f(U(p, 'aspect'), W / H);
       gl.uniform1f(U(p, 't'), t);
       gl.uniform1f(U(p, 'grain'), RM ? 0 : PIX ? 0.014 : 0.022);
