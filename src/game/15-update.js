@@ -102,6 +102,7 @@ function updatePlayer(dt) {
     shots.push({ x: p.x - sp2, y: p.y - 14, vy: -760, dmg: 1 });
     shots.push({ x: p.x + sp2, y: p.y - 14, vy: -760, dmg: 1 });
     fireArray(p);
+    parts.push({ x: p.x, y: p.y - 16, vx: 0, vy: 0, life: 0.09, max: 0.09, size: focusing ? 9 : 6, kind: 'muzzle', color: '#d8fff0' });   // Dec 10 (Pat): a muzzle flash at the nose each volley, bigger on Focus, so the gun reads as firing hard
     sfx.shot();
   }
 }

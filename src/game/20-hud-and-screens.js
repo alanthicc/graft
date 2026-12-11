@@ -222,7 +222,7 @@ function drawOver() {
   if (stateT > 1.2) blinkPrompt(prompt2(!practice && scoreQualifies(score) ? 'TO ENTER YOUR NAME' : 'TO TRY AGAIN'), 362);
 }
 // the stage results: each line ticks in, then the grade stamps down
-const RES_ROWS = 9, RES_T0 = 1.4, RES_DT = 0.26, RES_STAMP = RES_T0 + RES_ROWS * RES_DT + 0.35, RESULT_READY = RES_STAMP + 0.5;
+const RES_ROWS = 10, RES_T0 = 1.4, RES_DT = 0.26, RES_STAMP = RES_T0 + RES_ROWS * RES_DT + 0.35, RESULT_READY = RES_STAMP + 0.5;
 const GRADE_COL = { S: '#ffd76a', A: '#b8ffcf', B: '#9fe6ff', C: '#cdd3da', D: '#ff8f9a' };
 const fmtClock = (s) => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
 function resultRows() {
@@ -233,6 +233,7 @@ function resultRows() {
     ['GRAFTED', s.g, s.pts[0] + '/35', 1], ['BEST CHAIN', s.chain, s.pts[1] + '/30', 1], ['SHIPS LOST', s.lost, s.pts[2] + '/35', 1],
     ['BIGGEST RELEASE', s.rel, ''], ['SHIPS LEFT', lives + ' x 10000', '+' + bonus], ['BOSS TIME', fmtClock(s.bossT || 0) + (s.newBestT ? '  BEST' : ''), '+' + (s.bossBonus || 0)],
     (() => { const [c, n, p] = atkTally(); return ['NO-HIT ATTACKS', c + ' / ' + n, c ? '+' + p : '']; })(),
+    ['MEDALS', s.buds || 0, String(s.budScore || 0), 1],   // Dec 10 (Pat): the medal tally — how many you caught and what they were worth. Medals already paid on catch, so this is a tally, not a bonus, and it does not touch the grade
     ['STAGE SCORE', pad(Math.max(0, score - s.score), 8), ''], ['TOTAL', pad(score, 8), score >= hiscore && score > 0 ? 'BEST' : ''],
   ];
 }
@@ -258,8 +259,8 @@ function drawClear() {
   ctx.fillStyle = UI.vein; ctx.fillRect(54, 208, W - 108, 0.5);
   const rows = resultRows(), shown = clamp(Math.floor((stateT - RES_T0) / RES_DT) + 1, 0, RES_ROWS);
   for (let i = 0; i < shown; i++) {
-    const y = 226 + i * 17, r = rows[i], big = i === RES_ROWS - 1, a = clamp((stateT - RES_T0 - i * RES_DT) / 0.15, 0, 1);
-    if (i === 3 || i === 7) { ctx.fillStyle = UI.vein; ctx.fillRect(54, y - 10, W - 108, 0.5); }
+    const y = 226 + i * 15, r = rows[i], big = i === RES_ROWS - 1, a = clamp((stateT - RES_T0 - i * RES_DT) / 0.15, 0, 1);   // Dec 10 (Pat): 15px spacing, not 17, so the tenth row (MEDALS) fits above the grade stamp
+    if (i === 3 || i === 8) { ctx.fillStyle = UI.vein; ctx.fillRect(54, y - 10, W - 108, 0.5); }
     ctx.globalAlpha = a;
     txt(r[0], 56, y, big ? 11 : 10, big ? UI.txt : UI.soft, 'left', FM, 500);
     txt(String(r[1]), 252, y, big ? 12 : 10, UI.txt, 'right', FM, 600);

@@ -39,53 +39,61 @@ function glow(x, y, r, c) { const op = ctx.globalCompositeOperation; glowDot(x, 
 // left out on a device that can't keep up (PERF.lite), so slow phones keep the plain shapes.
 const shotFx = () => !PERF.lite;
 const unitOf = (s) => { const v = Math.hypot(s.vx || 0, s.vy || 0) || 1; return [(s.vx || 0) / v, (s.vy || 0) / v]; };
+// Dec 10 (Pat): player shots read weak next to the doubled enemy bullets, so they are drawn thicker,
+// and Focus reads as concentrated power: thicker still, with a hotter core and a wider glow.
+// The multiplier only touches player shots; enemy bullets and UI lines are unaffected.
+const SHOT_W = 1.6, FOCUS_W = 1.5;
+const shotK = () => SHOT_W * (focusing ? FOCUS_W : 1);
 // the shared main gun: the mint crystal with a short tapered tail and a soft glow
 function drawMainShot(s, shot) {
-  ctx.fillStyle = '#137a55'; pxLine(s.x, s.y + 4, s.x, s.y + 15, 1.3); ctx.fillStyle = '#5cf0b0'; pxLine(s.x, s.y + 4, s.x, s.y + 10, 0.6);
-  if (shotFx()) glow(s.x, s.y, 6, 'rgba(92,240,176,0.32)');
-  pixDraw(shot, s.x, s.y);
+  const k = shotK();
+  ctx.fillStyle = '#137a55'; pxLine(s.x, s.y + 4, s.x, s.y + 15, 1.3 * k); ctx.fillStyle = '#5cf0b0'; pxLine(s.x, s.y + 4, s.x, s.y + 10, 0.6 * k);
+  if (focusing) { ctx.fillStyle = '#ffffff'; pxLine(s.x, s.y + 4, s.x, s.y + 10, 0.5 * k); }   // Focus: a white-hot core down the middle, the concentrated stream
+  if (shotFx()) glow(s.x, s.y, 6 * k, focusing ? 'rgba(92,240,176,0.5)' : 'rgba(92,240,176,0.32)');
+  pixDrawK(shot, s.x, s.y, k);
 }
 function drawShipShot(s) {
+  const sk = shotK();   // Dec 10 (Pat): every player bolt is drawn thicker; Focus thicker still
   // the Lancer's wing shots: cyan arrow bolts with a streak
   if (s.kind === 'wing') {
     const [ux, uy] = unitOf(s), nx = -uy, ny = ux;
-    ctx.fillStyle = '#0f6f94'; pxLine(s.x - ux * 17, s.y - uy * 17, s.x - ux * 3, s.y - uy * 3, 0.9);
-    ctx.fillStyle = '#3fd2ff'; pxLine(s.x - ux * 8, s.y - uy * 8, s.x + ux * 5, s.y + uy * 5, 1.6);
-    for (const sd of [-1, 1]) pxLine(s.x + ux * 4, s.y + uy * 4, s.x - ux + nx * sd * 2.6, s.y - uy + ny * sd * 2.6, 0.6);
-    ctx.fillStyle = '#eafcff'; pxLine(s.x - ux * 3, s.y - uy * 3, s.x + ux * 5, s.y + uy * 5, 0.55);
-    if (shotFx()) glow(s.x, s.y, 5, 'rgba(63,210,255,0.33)');
+    ctx.fillStyle = '#0f6f94'; pxLine(s.x - ux * 17, s.y - uy * 17, s.x - ux * 3, s.y - uy * 3, 0.9 * sk);
+    ctx.fillStyle = '#3fd2ff'; pxLine(s.x - ux * 8, s.y - uy * 8, s.x + ux * 5, s.y + uy * 5, 1.6 * sk);
+    for (const sd of [-1, 1]) pxLine(s.x + ux * 4, s.y + uy * 4, s.x - ux + nx * sd * 2.6, s.y - uy + ny * sd * 2.6, 0.6 * sk);
+    ctx.fillStyle = '#eafcff'; pxLine(s.x - ux * 3, s.y - uy * 3, s.x + ux * 5, s.y + uy * 5, 0.55 * sk);
+    if (shotFx()) glow(s.x, s.y, 5 * sk, 'rgba(63,210,255,0.33)');
     return true;
   }
   // the heavy centre bolt (Lancer and Gull): a white-hot core in a sheath of the ship's colour, a flared head; the
   // Gull's has a gold tip
   if (s.kind === 'lance') {
     const gull = SHIP === 1, dk = gull ? '#1d3f9a' : '#0f6f94', md = gull ? '#4a8cff' : '#3fd2ff', hi = gull ? '#f2fbff' : '#eafcff';
-    ctx.fillStyle = dk; pxLine(s.x, s.y - 7, s.x, s.y + 28, 2.6);
-    ctx.fillStyle = md; pxLine(s.x, s.y - 9, s.x, s.y + 22, 1.5);
-    ctx.fillStyle = hi; pxLine(s.x, s.y - 11, s.x, s.y + 16, 0.6); pxLine(s.x - 3.2, s.y - 5, s.x + 3.2, s.y - 5, 0.55);
-    if (gull) { ctx.fillStyle = '#ffd36a'; pxLine(s.x, s.y - 12, s.x, s.y - 8, 0.8); }
-    if (shotFx()) glow(s.x, s.y - 6, 7, gull ? 'rgba(74,140,255,0.4)' : 'rgba(63,210,255,0.4)');
+    ctx.fillStyle = dk; pxLine(s.x, s.y - 7, s.x, s.y + 28, 2.6 * sk);
+    ctx.fillStyle = md; pxLine(s.x, s.y - 9, s.x, s.y + 22, 1.5 * sk);
+    ctx.fillStyle = hi; pxLine(s.x, s.y - 11, s.x, s.y + 16, 0.6 * sk); pxLine(s.x - 3.2, s.y - 5, s.x + 3.2, s.y - 5, 0.55 * sk);
+    if (gull) { ctx.fillStyle = '#ffd36a'; pxLine(s.x, s.y - 12, s.x, s.y - 8, 0.8 * sk); }
+    if (shotFx()) glow(s.x, s.y - 6, 7 * sk, gull ? 'rgba(74,140,255,0.4)' : 'rgba(63,210,255,0.4)');
     return true;
   }
   // Dec 4: the Spire's pearl darts: a slim white-hot needle in a soft pearl sheath with a bead at the head; the
   // heavy centre dart is longer, with a wider sheath
   if (s.kind === 'pearl') {
     const L = s.big ? 1.6 : 1;
-    ctx.fillStyle = '#5d6b8c'; pxLine(s.x, s.y - 4 * L, s.x, s.y + 15 * L, s.big ? 2.2 : 1.3);
-    ctx.fillStyle = '#c9d6f2'; pxLine(s.x, s.y - 6 * L, s.x, s.y + 9 * L, s.big ? 1.3 : 0.9);
-    ctx.fillStyle = '#ffffff'; pxLine(s.x, s.y - 7 * L, s.x, s.y + 4 * L, 0.5);
-    ctx.fillStyle = '#f4f8ff'; pxLine(s.x - 0.9 * L, s.y - 6 * L, s.x + 0.9 * L, s.y - 6 * L, 0.7);
-    if (shotFx()) glow(s.x, s.y - 4 * L, 4 * L, 'rgba(232,240,255,0.38)');
+    ctx.fillStyle = '#5d6b8c'; pxLine(s.x, s.y - 4 * L, s.x, s.y + 15 * L, (s.big ? 2.2 : 1.3) * sk);
+    ctx.fillStyle = '#c9d6f2'; pxLine(s.x, s.y - 6 * L, s.x, s.y + 9 * L, (s.big ? 1.3 : 0.9) * sk);
+    ctx.fillStyle = '#ffffff'; pxLine(s.x, s.y - 7 * L, s.x, s.y + 4 * L, 0.5 * sk);
+    ctx.fillStyle = '#f4f8ff'; pxLine(s.x - 0.9 * L, s.y - 6 * L, s.x + 0.9 * L, s.y - 6 * L, 0.7 * sk);
+    if (shotFx()) glow(s.x, s.y - 4 * L, 4 * L * sk, 'rgba(232,240,255,0.38)');
     return true;
   }
   // the Gull's talons: heavy blue bolts with a gold tip and a short streak
   if (s.kind === 'talon') {
     const lean = (s.vx || 0);
-    ctx.fillStyle = '#1d3f9a'; pxLine(s.x, s.y + 3, s.x - lean * 0.012, s.y + 16, 1.0);
-    ctx.fillStyle = '#4a8cff'; pxLine(s.x, s.y - 5, s.x - lean * 0.008, s.y + 6, 1.6);
-    ctx.fillStyle = '#dcecff'; pxLine(s.x, s.y - 4, s.x, s.y + 2, 0.6);
-    ctx.fillStyle = '#ffd36a'; pxLine(s.x, s.y - 7, s.x, s.y - 4, 0.8);
-    if (shotFx()) glow(s.x, s.y - 2, 5, 'rgba(74,140,255,0.33)');
+    ctx.fillStyle = '#1d3f9a'; pxLine(s.x, s.y + 3, s.x - lean * 0.012, s.y + 16, 1.0 * sk);
+    ctx.fillStyle = '#4a8cff'; pxLine(s.x, s.y - 5, s.x - lean * 0.008, s.y + 6, 1.6 * sk);
+    ctx.fillStyle = '#dcecff'; pxLine(s.x, s.y - 4, s.x, s.y + 2, 0.6 * sk);
+    ctx.fillStyle = '#ffd36a'; pxLine(s.x, s.y - 7, s.x, s.y - 4, 0.8 * sk);
+    if (shotFx()) glow(s.x, s.y - 2, 5 * sk, 'rgba(74,140,255,0.33)');
     return true;
   }
   // the Pike's focus spear: a white-hot line in a blue sheath and a flare at the head, wound with a slow gold helix
@@ -93,17 +101,17 @@ function drawShipShot(s) {
   // a wider coil, a brighter core and a gold glow
   if (s.kind === 'spear') {
     const c = s.charged;
-    ctx.fillStyle = '#2a5cd8'; pxLine(s.x, s.y - 9, s.x, s.y + 30, c ? 3 : 2.4);
-    ctx.fillStyle = c ? '#b9d8ff' : '#7ab8ff'; pxLine(s.x, s.y - 10, s.x, s.y + 24, 1.3);
-    ctx.fillStyle = '#f2fbff'; pxLine(s.x, s.y - 11, s.x, s.y + 18, 0.6);
+    ctx.fillStyle = '#2a5cd8'; pxLine(s.x, s.y - 9, s.x, s.y + 30, (c ? 3 : 2.4) * sk);
+    ctx.fillStyle = c ? '#b9d8ff' : '#7ab8ff'; pxLine(s.x, s.y - 10, s.x, s.y + 24, 1.3 * sk);
+    ctx.fillStyle = '#f2fbff'; pxLine(s.x, s.y - 11, s.x, s.y + 18, 0.6 * sk);
     const a0 = ctx.globalAlpha, amp = c ? 3.6 : 2.6;
     for (let k = 0; k < 2; k++) for (let j = 0; j < 14; j++) {
       const yy = s.y - 8 + j * 2.6, ph = t * 4 + j * 0.55 + k * Math.PI, off = Math.sin(ph) * amp, front = Math.cos(ph) > 0;
       ctx.globalAlpha = a0 * (1 - j / 15) * (front ? 1 : 0.7); ctx.fillStyle = front ? '#ffe08a' : '#a8741e';
-      pxLine(s.x + off, yy, s.x + off, yy + 1.4, 0.9);
+      pxLine(s.x + off, yy, s.x + off, yy + 1.4, 0.9 * sk);
     }
     ctx.globalAlpha = a0;
-    if (shotFx()) { glow(s.x, s.y - 8, c ? 8 : 6, c ? 'rgba(255,210,120,0.5)' : 'rgba(122,184,255,0.42)'); glow(s.x, s.y - 9, 2.5, 'rgba(255,242,200,0.6)'); }
+    if (shotFx()) { glow(s.x, s.y - 8, (c ? 8 : 6) * sk, c ? 'rgba(255,210,120,0.5)' : 'rgba(122,184,255,0.42)'); glow(s.x, s.y - 9, 2.5 * sk, 'rgba(255,242,200,0.6)'); }
     return true;
   }
   // the Mantis's shears (Dec 3, Pat: the shots looked plain): each shard is a thin mint blade that tumbles end over
@@ -115,13 +123,13 @@ function drawShipShot(s) {
     const fade = clamp(s.life * 7, 0.2, 1), sz = 0.55 + 0.45 * fade, sp = t * 26 + (s.x0 || 0) * 0.9;
     const blade = (x, y, k) => {
       const c = Math.cos(sp), sn = Math.sin(sp), L = 5.2 * sz * k;
-      ctx.fillStyle = '#1c9d6c'; pxLine(x - c * L, y - sn * L, x + c * L, y + sn * L, 1.5 * sz * k);
-      ctx.fillStyle = '#7dffc8'; pxLine(x - c * L * 0.75, y - sn * L * 0.75, x + c * L * 0.75, y + sn * L * 0.75, 0.8 * sz * k);
-      ctx.fillStyle = '#f4fffa'; pxLine(x - c * 1.6, y - sn * 1.6, x + c * 1.6, y + sn * 1.6, 0.45);
+      ctx.fillStyle = '#1c9d6c'; pxLine(x - c * L, y - sn * L, x + c * L, y + sn * L, 1.5 * sz * k * sk);
+      ctx.fillStyle = '#7dffc8'; pxLine(x - c * L * 0.75, y - sn * L * 0.75, x + c * L * 0.75, y + sn * L * 0.75, 0.8 * sz * k * sk);
+      ctx.fillStyle = '#f4fffa'; pxLine(x - c * 1.6, y - sn * 1.6, x + c * 1.6, y + sn * 1.6, 0.45 * sk);
     };
     if (shotFx()) for (let g = 2; g >= 1; g--) { ctx.globalAlpha = a0 * fade * 0.24 / g; blade(s.x - ux * g * 5, s.y - uy * g * 5, 0.85); }
     ctx.globalAlpha = a0 * fade;
-    if (shotFx()) glow(s.x, s.y, 5.5 * sz, 'rgba(92,240,176,' + (0.4 * fade).toFixed(2) + ')');
+    if (shotFx()) glow(s.x, s.y, 5.5 * sz * sk, 'rgba(92,240,176,' + (0.4 * fade).toFixed(2) + ')');
     blade(s.x, s.y, 1);
     ctx.globalAlpha = a0; return true;
   }
@@ -133,15 +141,15 @@ function drawShipShot(s) {
     };
     const cut = (pts, k) => {
       for (const [col, w] of [['#14805a', 3.4], ['#2fb67c', 2.4], ['#7dffc8', 1.4], ['#f4fffa', 0.6]]) {
-        ctx.fillStyle = col; for (let j = 0; j < 8; j++) pxLine(pts[j][0], pts[j][1], pts[j + 1][0], pts[j + 1][1], w * k * (1 - Math.abs(j - 3.5) * 0.11));
+        ctx.fillStyle = col; for (let j = 0; j < 8; j++) pxLine(pts[j][0], pts[j][1], pts[j + 1][0], pts[j + 1][1], w * k * sk * (1 - Math.abs(j - 3.5) * 0.11));
       }
     };
     if (shotFx()) for (let g = 2; g >= 1; g--) { ctx.globalAlpha = a0 * u * 0.22 / g; cut(arc(s.x - s.vx * 0.014 * g, s.y - s.vy * 0.014 * g), 0.8); }
     ctx.globalAlpha = a0 * u;
     const pts = arc(s.x, s.y);
-    if (shotFx()) glow(s.x, s.y + 2, 11, 'rgba(92,240,176,' + (0.3 * u).toFixed(2) + ')');
+    if (shotFx()) glow(s.x, s.y + 2, 11 * sk, 'rgba(92,240,176,' + (0.3 * u).toFixed(2) + ')');
     cut(pts, 1);
-    if (shotFx()) for (const q of [pts[0], pts[8]]) glow(q[0], q[1], 3.2, 'rgba(216,255,238,' + (0.7 * u).toFixed(2) + ')');
+    if (shotFx()) for (const q of [pts[0], pts[8]]) glow(q[0], q[1], 3.2 * sk, 'rgba(216,255,238,' + (0.7 * u).toFixed(2) + ')');
     ctx.globalAlpha = a0; return true;
   }
   // the Halo's lock darts: a slim cyan dart whose curving trail fades from cyan to the Halo's violet
@@ -151,14 +159,14 @@ function drawShipShot(s) {
       let px = s.x, py = s.y; const n = tr.length / 2;
       for (let j = 0; j < n; j++) {
         const u = j / n, qx = tr[j * 2], qy = tr[j * 2 + 1];
-        ctx.globalAlpha = a0 * (1 - u) * 0.8; ctx.fillStyle = u < 0.4 ? '#2bd6e8' : '#8a7bff'; pxLine(px, py, qx, qy, 1 - u * 0.5);
+        ctx.globalAlpha = a0 * (1 - u) * 0.8; ctx.fillStyle = u < 0.4 ? '#2bd6e8' : '#8a7bff'; pxLine(px, py, qx, qy, (1 - u * 0.5) * sk);
         px = qx; py = qy;
       }
       ctx.globalAlpha = a0;
     }
-    ctx.fillStyle = '#2bd6e8'; pxLine(s.x - ux * 5, s.y - uy * 5, s.x + ux * 2, s.y + uy * 2, 1.1);
-    ctx.fillStyle = '#e8fdff'; pxLine(s.x - ux * 2, s.y - uy * 2, s.x + ux * 3, s.y + uy * 3, 0.6);
-    if (shotFx()) glow(s.x, s.y, 5, 'rgba(43,214,232,0.38)');
+    ctx.fillStyle = '#2bd6e8'; pxLine(s.x - ux * 5, s.y - uy * 5, s.x + ux * 2, s.y + uy * 2, 1.1 * sk);
+    ctx.fillStyle = '#e8fdff'; pxLine(s.x - ux * 2, s.y - uy * 2, s.x + ux * 3, s.y + uy * 3, 0.6 * sk);
+    if (shotFx()) glow(s.x, s.y, 5 * sk, 'rgba(43,214,232,0.38)');
     return true;
   }
   return false;
@@ -179,7 +187,7 @@ function drawShots() {
   if (pixBullets()) {
     if (READ.shots) ctx.globalAlpha = 0.6;
     for (const s of shots) {
-      if (s.kind === 'needle') { ctx.fillStyle = '#ffb347'; pxLine(s.x, s.y - 2, s.x - s.vx * 0.004, s.y + 2, 0.5); continue; }
+      if (s.kind === 'needle') { ctx.fillStyle = '#ffb347'; pxLine(s.x, s.y - 2, s.x - s.vx * 0.004, s.y + 2, 0.5 * shotK()); continue; }
       if (drawShipShot(s)) continue;
       drawMainShot(s, pbArt() ? SPR['pb_shot_' + (Math.floor(t * 14 + s.x * 0.3) & 1)].im : PB.shot);
     }
@@ -189,10 +197,11 @@ function drawShots() {
     return;
   }
   for (const s of shots) drawShipShot(s);
+  const sk = shotK();   // Dec 10 (Pat): the non-pixel main shot is thicker too, and thicker still on Focus
   ctx.fillStyle = 'rgba(90,255,190,0.45)';
-  for (const s of shots) { if (s.kind === 'talon' || s.kind === 'spear' || s.kind === 'lock' || s.kind === 'shear' || s.kind === 'scythe' || s.kind === 'wing' || s.kind === 'lance' || s.kind === 'pearl') continue; ctx.beginPath(); ctx.ellipse(s.x, s.y, 2.2, 7, 0, 0, TAU); ctx.fill(); }
+  for (const s of shots) { if (s.kind === 'talon' || s.kind === 'spear' || s.kind === 'lock' || s.kind === 'shear' || s.kind === 'scythe' || s.kind === 'wing' || s.kind === 'lance' || s.kind === 'pearl') continue; ctx.beginPath(); ctx.ellipse(s.x, s.y, 2.2 * sk, 7 * sk, 0, 0, TAU); ctx.fill(); }
   ctx.fillStyle = '#eafff4';
-  for (const s of shots) { if (s.kind === 'talon' || s.kind === 'spear' || s.kind === 'lock' || s.kind === 'shear' || s.kind === 'scythe' || s.kind === 'wing' || s.kind === 'lance' || s.kind === 'pearl') continue; ctx.beginPath(); ctx.moveTo(s.x, s.y - 7); ctx.lineTo(s.x + 0.9, s.y + 3); ctx.lineTo(s.x - 0.9, s.y + 3); ctx.fill(); }
+  for (const s of shots) { if (s.kind === 'talon' || s.kind === 'spear' || s.kind === 'lock' || s.kind === 'shear' || s.kind === 'scythe' || s.kind === 'wing' || s.kind === 'lance' || s.kind === 'pearl') continue; ctx.beginPath(); ctx.moveTo(s.x, s.y - 7 * sk); ctx.lineTo(s.x + 0.9 * sk, s.y + 3 * sk); ctx.lineTo(s.x - 0.9 * sk, s.y + 3 * sk); ctx.fill(); }
   for (const s of shards) {
     const a = Math.atan2(s.vy, s.vx);
     ctx.save(); ctx.translate(s.x, s.y); ctx.rotate(a);
