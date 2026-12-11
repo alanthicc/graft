@@ -166,23 +166,25 @@ const TL5 = [
   [51.5, () => sierpinski()],
   // Dec 2 playtest: fodder after the set pieces that can be cleared early, so the screen never sits empty
   [58, () => droneWave('right', 5)],
-  [63.5, () => droneWave('center', 6)],
-  [66, () => startTesseract()],
-  [68, () => { prism(90); prism(270); }],
-  [71.5, () => orrerySeer(180)],
+  // Dec 11 (difficulty pass, Pat: trim the pre-boss timeline): the second drone wave before the Tesseract was a
+  // repeat of the 58s wave, so it is cut and the Tesseract and everything after it come 5s earlier
+  [61, () => startTesseract()],
+  [63, () => { prism(90); prism(270); }],
+  [66.5, () => orrerySeer(180)],
   // Dec 4 (Pat: fill the thin stretches): the twin spires take the gap after the orrery, in place of a pair of laser bars
-  [82.5, () => twinSpires()],
-  [89, () => vineThicket()],
-  [90.5, () => { droneWave('left', 5); prism(300, { ty: 130 }); }],   // Dec 3: fill between the thicket and the spokes
-  [93, () => { lancer(180, { mode: 'spokes', n: 5, ty: 120, life: 8 }); droneWave('right', 5); }],
-  [97.5, () => refraction()],
-  [106, () => confluence(180)],   // Dec 4 (Pat: fill the thin stretches): every stage's trick at once, once the refraction has gone
-  [114.5, () => { husk(180); lancer(64, { mode: 'sapdown', side: 1, ty: 64, life: 8, hp: 22 }); lancer(296, { mode: 'sapdown', side: -1, ty: 64, life: 8, hp: 22 }); }],
-  [119, () => { vineCrown(180, 130); later(3, () => needlerSquad(4)); }],
-  [123.5, () => spiroSeer(180)],
-  [137, () => { laserBars(9, { col: '#a98bff' }); prismLine(4, 140); later(2.4, () => laserBars(9, { col: '#a98bff' })); }],
-  [141.5, () => { needlerSquad(5); shardRain(8); }],
-  [146, () => { husk(180); sierpinski([[100, 0.3], [260, -0.3], [180, -0.2]]); }],
-  [156, () => { showNamePlate('THE ROOT', 'GUARDIAN', 'THE ROOT IS AWAKE', '#d6c8ff', 2.8); sfx.alarm(); }],
-  [159, () => startRoot()],
+  [77.5, () => twinSpires()],
+  [84, () => vineThicket()],
+  [85.5, () => { droneWave('left', 5); prism(300, { ty: 130 }); }],   // Dec 3: fill between the thicket and the spokes
+  [88, () => { lancer(180, { mode: 'spokes', n: 5, ty: 120, life: 8 }); droneWave('right', 5); }],
+  [92.5, () => refraction()],
+  [101, () => confluence(180)],   // Dec 4 (Pat: fill the thin stretches): every stage's trick at once, once the refraction has gone
+  [109.5, () => { husk(180); lancer(64, { mode: 'sapdown', side: 1, ty: 64, life: 8, hp: 22 }); lancer(296, { mode: 'sapdown', side: -1, ty: 64, life: 8, hp: 22 }); }],
+  [114, () => { vineCrown(180, 130); later(3, () => needlerSquad(4)); }],
+  [118.5, () => spiroSeer(180)],
+  // Dec 11 (difficulty pass, Pat: trim the pre-boss timeline): the 13.5s gap after the spiroSeer is tightened to
+  // 7.5s, and the repeat pair at the end (needler squad + shard rain, husk + second sierpinski) is cut, so the
+  // Root's name plate and spawn come 19s earlier than before; the Root fight itself is untouched
+  [126, () => { laserBars(9, { col: '#a98bff' }); prismLine(4, 140); later(2.4, () => laserBars(9, { col: '#a98bff' })); }],
+  [137, () => { showNamePlate('THE ROOT', 'GUARDIAN', 'THE ROOT IS AWAKE', '#d6c8ff', 2.8); sfx.alarm(); }],
+  [140, () => startRoot()],
 ];
