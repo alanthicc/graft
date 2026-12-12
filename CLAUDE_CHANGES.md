@@ -98,3 +98,7 @@ For the Blender work Pat handed to Muse, read `tools/art/blender/README-muse.md`
   Each lub-dub sends cyan light out from the heart along the wine seams (seam pixels per bank frame in HV_SEAM, from
   tools/art/fx/hunter_v3/tips.py) with a cyan swell round the heart window, so it reads past the hitbox marker. Same
   clock as the core (~60 a minute cold, ~130 at full heat); more plates push the light further (22 to 36 px). hvPulse in 17d-hunter.js.
+- Dec 12 (Pat: "Keep the ring for now but try the other fix. Dont want it to be easier. Just feel better"): a pink
+  bullet inside the graze ring now grafts at its closest pass (the first frame it moves half a unit or more away from
+  the heart) instead of when it leaves the ring. Same 18-unit ring; red darts, scorch shots and a full shell still
+  settle on leaving. Bots over 12 runs (S1, S2): grafts +4%, deaths 6 vs 7, i.e. no easier. `grafted()` in 15-update.js.

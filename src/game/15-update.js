@@ -364,12 +364,26 @@ function updateEnemyBullets(dt) {
       if (broke) continue;
     }
     if (b.vine) { if (d2 < VINE_R * VINE_R && vineLatch(b)) b.life = 0; continue; }
-    if (d2 < GRAZE_R * GRAZE_R) { if (!b.grazed) { b.grazed = true; grazeFlash = 1; if (b.scorch) scorchBrush(b); else if (!b.thorn) sfx.graze(b.x); } }
-    else if (b.grazed) {
+    // Dec 12 (Pat: "Sometimes it feels like I dont absorb a bullet when im close to it"; "Keep the ring for now but try
+    // the other fix. Dont want it to be easier. Just feel better"): a pink bullet in the ring used to graft only once it
+    // left the ring again; now it grafts at its closest pass, the first frame it starts moving away from the heart
+    // (by half a unit or more). Same ring, same bullets graft, the same pass has to be survived; it just pays out there.
+    // Red darts, scorch shots and a full shell still settle when the bullet leaves, as before.
+    let out = false;
+    if (d2 < GRAZE_R * GRAZE_R) {
+      if (!b.grazed) { b.grazed = true; b.gd = d2; grazeFlash = 1; if (b.scorch) scorchBrush(b); else if (!b.thorn) sfx.graze(b.x); }
+      else if (!b.thorn && !b.scorch && Math.sqrt(d2) > Math.sqrt(b.gd) + 0.5 && graftCount() < 36) {
+        if (addGraft(b.x, b.y)) { b.grazed = false; grafted(b); continue; }
+        b.gd = d2;   // no plate free to take it: it settles when it leaves, as before
+      }
+      else b.gd = Math.min(b.gd, d2);
+    }
+    else if (b.grazed) out = true;
+    if (out) {
       b.grazed = false;
       if (b.scorch) continue;
       if (b.thorn) { bumpStreak(); addScore(15 * chainMult() * streakMult()); spark(b.x, b.y, 2, '#ff9a9a', 50); }
-      else if (addGraft(b.x, b.y)) { graftTwinkle(b); b.life = 0; bumpStreak(); stats.grafts++; addScore(40 * chainMult() * streakMult()); sfx.graft(graftCount(), b.x); impact('graft'); if (graftCount() === 36) fullGraftEvent(); bloomNote(); }
+      else if (addGraft(b.x, b.y)) grafted(b);
       else if (!b.scored && graftCount() >= 36) { b.scored = true; buzzGraze(b); }
       else if (!b.scored) { b.scored = true; bumpStreak(); addScore(10 * chainMult() * streakMult()); }
       hudScoreFlashT = t;   // Dec 10 (Pat): graze score tick — the score line pulses while grazing pays out
@@ -382,6 +396,7 @@ function updateEnemyBullets(dt) {
   });
   if (eBullets.length > 900) eBullets.splice(0, eBullets.length - 900);
 }
+function grafted(b) { graftTwinkle(b); b.life = 0; bumpStreak(); stats.grafts++; addScore(40 * chainMult() * streakMult()); sfx.graft(graftCount(), b.x); impact('graft'); if (graftCount() === 36) fullGraftEvent(); bloomNote(); hudScoreFlashT = t; }
 // Dec 3 (Pat): a soft twinkle where a grafted bullet was taken, in the bullet's own colour, as the ship reaches for it
 const TWK_COL = { '': '#ffc4e2', cy: '#aef4ff', py: '#ffe4a0' };
 function graftTwinkle(b) { parts.push({ kind: 'twk', x: b.x, y: b.y, vx: 0, vy: 0, life: 0.36, max: 0.36, size: 1, color: TWK_COL[b.tint || ''] || '#fff0f6', rot: Math.random() * 0.6 - 0.3 }); }
