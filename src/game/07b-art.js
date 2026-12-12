@@ -140,8 +140,7 @@ const SKIN_K = {};
 // Dec 6 (Pat): the Halo rebuilt the Spire way (sh_, LP_H, tools/art/halo/halo.py): Pat's Gemini shell and violet jet
 // (sh_ship). In Focus the pods slide in, the wings ride forward and the blade tips join in a ring with a violet sight.
 // Dec 5 (Pat): the Mantis (sm_, LP_M, tools/art/mantis/mantis.py) rebuilt the Spire way: Pat's Horns B shell and his
-// pronged jet (sm_ship) with its wings flipped forward. In Focus the blades slide forward to the nose vents and lock in
-// beside the jet's wings. Its gun is Shears, short range, and its close kills score more (pointBlank). (The Dec 3-4
+// pronged jet (sm_ship) with its wings flipped forward. Its gun is Shears, short range, and its close kills score more (pointBlank). (The Dec 3-4
 // Mantis came from tools/art/fx/lancer/mantis.py, whose art this replaces.)
 // Dec 4 (Pat): the Spire (sp_, LP_S, tools/art/spire/gemini/spire.py), the first ship from the new process: Pat's
 // Gemini shell, jet and drones. A closed shell; in Focus each finished plate flies off as a gun drone (06c7-spire.js).

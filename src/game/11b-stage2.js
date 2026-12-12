@@ -531,6 +531,7 @@ const TL2 = [
   // v51: fewer stray leeches and lampreys; the leech gets its one big moment instead, the Feast
   // Dec 1 (Pat, one graft twist per stage): sap beams. The lone sweep first, the funnel and the wheel later
   [23.9, () => lancer(180, { mode: 'sap', ty: 86, life: 7.8 })],   // Dec 3 (Pat): no SAP BEAMS banner, LASERS is enough
+  [26, () => { needler(90, 0.6); needler(270, 0.9); }],   // Dec 11 (Pat, minimal lift): a second needler pair mid-beam — the 25-29s stretch was the quietest in the stage (mean 8 bullets)
   [29.2, () => murmuration(false)],   // the sap sweep fills the lull the two blooms used to
   [31, () => { lamprey(100, { n: 7 }); lamprey(260, { n: 7, amp: -95 }); }],
   [34.5, () => { feedPair(); }],   // Pat: the Broodline's crawler preview is cut for now

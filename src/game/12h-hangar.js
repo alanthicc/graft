@@ -5,11 +5,11 @@
 // choice is kept, as in Options), Start flies, Back goes to the title. Its own best score shows under its name.
 const HANGAR_Z = 2, HANGAR_Y = 440;   // zoom, and where the ship sits
 const HANGAR_INFO = [
-  ['LANCER', 'Its blades slide in and its prongs close over the nose.', 'Wide fan of wing guns. Focus pinches it tight.'],
-  ['PIKE', 'Its prongs close into one point and its wings sweep back.', 'Heavy talon bolts. Focus fuses them into a piercing spear.'],
-  ['HALO', 'Its wings ride forward and the blades close into a ring.', 'Lock-on darts seek weak points. Focus locks one target.'],
-  ['MANTIS', 'Its blades slide forward and lock in beside the nose.', 'Short-range shears. Focus: crossing arcs. Close kills pay more.'],
-  ['SPIRE', 'A sealed shell whose plates fly off as gun drones.', 'Pearl darts. Focus: each full plate becomes a drone that fires.'],
+  ['LANCER', 'Wide fan of wing bolts.', 'Focus pinches it tight. A heavy lance joins at full graft.'],
+  ['PIKE', 'Heavy talon bolts, packed close.', 'Focus fuses them into one piercing spear.'],
+  ['HALO', 'Lock-on darts seek weak points.', 'Focus piles them all onto one target.'],
+  ['MANTIS', 'Short-range shears. Fly in close.', 'Focus: crossing arcs. Close kills pay more.'],
+  ['SPIRE', 'Pearl darts.', 'Focus: each full plate becomes a drone that fires.'],
 ];
 const HANGAR_LEN = 9.5;   // the show loops: bare 0-0.8, grows to 3.2, open to 5.2, focus to 7.6, open to the end
 const hg = { t: 0, n: 0, targets: [] };

@@ -21,7 +21,11 @@ function drawMine(e) {
 function drawWeaver(e) {
   // Dec 7: a weaver is one of the Heliostat's mirror dishes (tools/art/sun3.py), drawn square to the grid (no wobble)
   const P = e.pair;
-  if (e.side < 0 && P && !P.dead && !P.gone) drawBeam(e.x, e.y, P.x, P.y, Math.min(1, e.t / 1.2), '#ff8a20');
+  if (e.side < 0 && P && !P.dead && !P.gone) {
+    drawBeam(e.x, e.y, P.x, P.y, Math.min(1, e.t / 1.2), '#ff8a20');
+    // v2: while the thread warms, a faint wide preview shows where it will burn, in the laser's language
+    if (stageV2 && e.t < 1.2 && PIX) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.12 + 0.10 * (e.t / 1.2); ctx.fillStyle = '#bfe8ff'; pxLine(e.x, e.y, P.x, P.y, 6.5); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; }
+  }
   if (!artOk('st_weaver')) { fallbackBlob(e.x, e.y, 8, '#e08a20'); return; }
   scaledAt(e.x, e.y, ENEMY_S, () => sg('st_weaver', e.x, e.y, 1, 0, 0.6 + 0.4 * Math.sin(e.t * 9)));
 }
