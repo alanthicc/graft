@@ -34,7 +34,7 @@ function sapGraft(x, y) {
 // while you ride the edge, a bead of sap gathers where you touch the beam
 function sapDraw(h, swell) {
   if (!h.skim) return;
-  ctx.globalAlpha = swell * (0.6 + 0.4 * Math.sin(t * 40)); pxGlow(h.skX, h.skY, 7, h.sap ? SAP_GLOW : 'rgba(255,150,235,0.9)');
+  ctx.globalAlpha = swell * (0.6 + 0.4 * Math.sin(t * 40)); pxGlow(h.skX, h.skY, 7, h.sap || h.heat ? SAP_GLOW : 'rgba(255,150,235,0.9)');
   ctx.fillStyle = '#fff6dc'; ctx.globalAlpha = swell; ctx.fillRect(Math.round(h.skX) - 1, Math.round(h.skY) - 1, 2, 2);
 }
 // the lancer's three sap shots. sap: one slow beam that opens beside you and sweeps across, there to be ridden.

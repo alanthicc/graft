@@ -22,7 +22,7 @@ function drawWeaver(e) {
   // Dec 7: a weaver is one of the Heliostat's mirror dishes (tools/art/sun3.py), drawn square to the grid (no wobble)
   const P = e.pair;
   if (e.side < 0 && P && !P.dead && !P.gone) {
-    drawBeam(e.x, e.y, P.x, P.y, Math.min(1, e.t / 1.2), LZ_RED, '#ffd0d4');   // Dec 12: red, it can't be grafted
+    drawBeam(e.x, e.y, P.x, P.y, Math.min(1, e.t / 1.2), '#ff8a20');
     // v2: while the thread warms, a faint wide preview shows where it will burn, in the laser's language
     if (stageV2 && e.t < 1.2 && PIX) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.12 + 0.10 * (e.t / 1.2); ctx.fillStyle = '#bfe8ff'; pxLine(e.x, e.y, P.x, P.y, 6.5); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; }
   }
@@ -38,18 +38,18 @@ function drawLancer(e) {
   const f = Math.floor(((e.t * 0.8) % (TAU / 8)) / (TAU / 64)) & 7, k = artOk('st_lens_r' + f) ? 'st_lens_r' + f : 'st_lens';
   scaledAt(e.x, e.y, ENEMY_S * 0.85, () => sg(k, e.x, e.y, 1, k === 'st_lens' ? e.t * 0.8 + 0.0001 : 0, 0.5 + c));
   if (e.sealed) glowDot(e.x, e.y, 15 + Math.sin(e.t * 6) * 2, 'rgba(255,170,60,0.32)');
-  glowDot(e.x, e.y + 8, 6 + 6 * c, (e.sap ? 'rgba(255,70,90,' : 'rgba(255,90,210,') + (0.35 + 0.5 * c).toFixed(2) + ')');
+  glowDot(e.x, e.y + 8, 6 + 6 * c, (e.sap ? 'rgba(255,180,70,' : 'rgba(255,90,210,') + (0.35 + 0.5 * c).toFixed(2) + ')');
 }
 // v36 (Pat): the spinning threads look exactly as wide as the grid's beams (a laser of width LOOM_BEAM_W)
 function drawLoomRay(x0, y0, x1, y1, hot) {
   if (!PIX) return;
   const w = LOOM_BEAM_W;
-  ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = LZ_RED;   // Dec 12: red, its edge no longer grafts
+  ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = '#ff9a30';
   if (hot < 1) { ctx.globalAlpha = 0.25 + 0.4 * hot * (Math.floor(t * 30) % 2); pxLine(x0, y0, x1, y1, 0.5); }
   else {
     ctx.globalAlpha = 0.35; pxLine(x0, y0, x1, y1, w * 2.6);
     ctx.globalAlpha = 0.8; pxLine(x0, y0, x1, y1, w * 1.3);
-    ctx.globalAlpha = 1; ctx.fillStyle = '#ffd0d4'; pxLine(x0, y0, x1, y1, w * 0.5);
+    ctx.globalAlpha = 1; ctx.fillStyle = '#fff0fb'; pxLine(x0, y0, x1, y1, w * 0.5);
   }
   ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
 }

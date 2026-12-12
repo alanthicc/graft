@@ -68,4 +68,4 @@ Everything since Dec 11 lives on `claude/s1-newlook`, not `main`: the new-look S
 ship, the bio-armour Stage 2 family (seed pod, spearhead, split shell, Bone Warden midboss, Ossuary boss), hit splash,
 split shell platelets and energy channels, and the spearhead's Blender bank frames. Pat sees it on the test link only.
 For the Blender work Pat handed to Muse, read `tools/art/blender/README-muse.md`.
-- Laser rule (Pat, Dec 12): pink lasers graft plates along their edge, red lasers only burn. Gold, amber and orange beams (sap beams, Heliostat, sun spokes, Loom threads, weaver threads, warship eye) are now red; blue, violet and pale beams are pink. `laserIsRed` / `LZ_RED_COLS` in src/game/11c-stage3.js.
+- Lasers (Pat, Dec 12): red lasers (#ff3d5a, #ff6070, #ff5a6e) no longer graft plates along their edge. Every Stage 3 laser (lancers, sun spokes, sap wheel, Heliostat, Loom threads, weaver threads) is a heat laser in orange/gold: brushing its edge sets your nearest plate burning, like a heat (scorch) shot, every 0.6 s; it grafts nothing. `heatSkim` in src/game/11c6-scorch.js. The Stage 3 v2 star scorch shot is round again.

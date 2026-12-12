@@ -101,7 +101,7 @@ function shuttleBraid(o) {
             for (const [p, back, tint] of [[A, true, S3_GOLD], [B, false, '']]) eshotX(p[0], p[1], c.ang + (back ? Math.PI : 0) + 0.9, 82, red ? null : { look: 0, tint }, red); }
         }
       }
-      if (side < 0 && !alone && c.t > 1.2 && beamHits(A[0], A[1], B[0], B[1], 2.5)) playerHit();
+      if (side < 0 && !alone && c.t > 1.2) { if (beamHits(A[0], A[1], B[0], B[1], 2.5)) playerHit(); else heatSkim(c.sk || (c.sk = { w: 2.5 }), A[0], A[1], B[0], B[1], dt); }   // Dec 12: heats plates like a heat shot
       e.shotT -= dt;
       if (live && e.shotT <= 0 && thornsOn()) { e.shotT = 1.9; const a = aim(e.x, e.y); eshot(e.x, e.y, a, 150, true); later(0.08, () => { if (!e.dead) eshot(e.x, e.y, a, 150, true); }); }
     }, draw: drawShuttleWeaver });

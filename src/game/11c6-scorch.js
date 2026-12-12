@@ -25,6 +25,23 @@ function scorchBrush(b) {
   spark(b.x, b.y, 3, '#fff2d0', 70);
   if (best) scorchLight(best);
 }
+// Dec 12 (Pat, 11:43 AM): Stage 3's lasers heat plates like heat shots. Ride a beam's edge (inside SAP_BAND of
+// its core) and every HEAT_EVERY seconds your nearest plate not yet burning catches fire, as a brushed heat shot
+// does. Nothing is grafted from it.
+const HEAT_EVERY = 0.6;
+function heatSkim(h, x0, y0, x1, y1, dt) {
+  const p = player;
+  h.skim = 0;
+  if (!p.alive || state !== 'play' || victory || p.enter > 0) return;
+  const dx = x1 - x0, dy = y1 - y0, L = dx * dx + dy * dy || 1, u = clamp(((p.x - x0) * dx + (p.y - y0) * dy) / L, 0, 1);
+  if (u <= 0 || u >= 1) return;
+  const nx = x0 + dx * u, ny = y0 + dy * u;
+  if (Math.hypot(p.x - nx, p.y - ny) > h.w + SAP_BAND) return;
+  h.skim = 1; h.skX = nx; h.skY = ny;
+  if ((h.heatT = (h.heatT ?? 0.15) - dt) > 0) return;
+  h.heatT = HEAT_EVERY;
+  scorchBrush({ x: nx, y: ny }); grazeFlash = 1;
+}
 function updateScorch(dt) {
   for (let ri = 0; ri < 3; ri++) for (let si = 0; si < RING_N[ri]; si++) {
     const g = rings[ri][si]; if (!g || !g.scorch) continue;
@@ -47,19 +64,10 @@ function drawScorch() {
   }
 }
 // a scorch shot drawn: a white-hot core in an orange corona, flickering on its own phase.
-// v2: a four-pointed star, so it reads by silhouette alone and can never be mistaken for a food seed,
+// (Dec 12, Pat: the v2 four-pointed star is reverted; it's round again everywhere)
 // even in peripheral vision, even by a colour-blind player. The mechanic is untouched.
 function drawScorchShot(b) {
   const fl = Math.floor(t * 14 + (b.p0 ?? (b.p0 = Math.random() * 8))) & 1;
-  if (stageV2) {
-    const star = (rO, rI) => { ctx.beginPath(); for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4 - Math.PI / 2, r = i % 2 ? rI : rO, px = b.x + Math.cos(a) * r, py = b.y + Math.sin(a) * r; if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py); } ctx.closePath(); ctx.fill(); };
-    ctx.globalCompositeOperation = 'lighter';
-    ctx.fillStyle = 'rgba(255,120,30,0.5)'; star(b.r + 2.6 + fl, (b.r + 2.6 + fl) * 0.45);
-    ctx.globalCompositeOperation = 'source-over';
-    ctx.fillStyle = '#ffd890'; star(b.r, b.r * 0.45);
-    ctx.fillStyle = '#ffffff'; star(b.r - 1.6, (b.r - 1.6) * 0.45);
-    return;
-  }
   ctx.globalCompositeOperation = 'lighter';
   ctx.fillStyle = 'rgba(255,120,30,0.5)'; ctx.beginPath(); ctx.arc(b.x, b.y, b.r + 2.6 + fl, 0, TAU); ctx.fill();
   ctx.globalCompositeOperation = 'source-over';
