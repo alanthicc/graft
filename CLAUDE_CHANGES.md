@@ -77,3 +77,8 @@ For the Blender work Pat handed to Muse, read `tools/art/blender/README-muse.md`
 ## Dec 12 — bio Stage 2: hunter ship banks, sash tails, trinket chain, victory corkscrew (Claude)
 - Bank frames for every Focus pose, -45..45 in 15s (hb{pose}_{m|p}{deg}), and a full roll every 15 degrees for the stage-end corkscrew (hr_*), rendered in Blender from the v3 picture with Pat's Gemini underside picture (art/gen/bioarmour/player_hunter_gemini_v3_under.png) on the belly. Scripts tools/art/blender/hunter/ (README there); export tools/art/fx/hunter_v3/bank_export.py writes the sprites, manifest and src/game/17c-hunter-rig.js (generated).
 - src/game/17d-hunter.js draws it: frame from p.bank (or p.roll in the victory), the two sash tails as separate sprites that lag and flutter row by row, a lopsided trinket chain (bone, bronze, wine beads, small seed pod; no gold) simulated in the ship's frame, and one flame per nozzle. drawInfected calls drawHunter in the bio look; the old hv_ship frames stay as the fallback.
+
+## Dec 12 — bio Stage 2: three more family members (Claude)
+- From Pat's Gemini pictures, each with Blender bank frames: fast fighter `bio_ff_k0..6` (scarf clipped, tools/art/fx/bio_fam/fighter_clean.py), laser carrier `bio_lc_k0..6`, hive carrier `bio_hc_k0..2` (keyed by tools/art/fx/bio_fam/key.py; exported by tools/art/fx/bio_export.py).
+- `src/game/11a4-biofam.js`: `fighterSnake` / `bioFighter`, `bioLancer` (two pink beams down from its orbs), `bioHive` (releases its seed pods). A few new TL2B entries use them.
+- Pat asked Muse to arrange the bio Stage 2 flow, swarms and patterns: read `docs/stage2-bio-for-muse.md`.

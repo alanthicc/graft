@@ -46,6 +46,14 @@ def main():
     # today's 178 x 232 bio_l, the banked crest runs a pixel higher — same origin, gun points still line up)
     for i, d in enumerate([-15, -10, -5, 0, 5, 10, 15]):
         a = np.asarray(Image.open(f'{SRC}/r1bank/px_{d:+03d}.png').convert('RGBA')).copy(); put(f'bio_r1_k{i}', a); extras(f'bio_r1_k{i}', a)
+    # Dec 12 (Pat's three new family members, Gemini pictures cleaned and keyed by tools/art/fx/bio_fam/, Blender bank
+    # frames by tools/art/blender/bank_frames.py): fast fighter 82 x 86 (-30..+30), laser carrier 94 x 209 (-30..+30),
+    # hive carrier 152 x 142 (-10, 0, +10)
+    for i, d in enumerate([-30, -20, -10, 0, 10, 20, 30]):
+        for k, f in (('bio_ff', 'fighterbank/ff'), ('bio_lc', 'laserbank/lc')):
+            a = np.asarray(Image.open(f'{SRC}/{f}_b{d:+03d}.png').convert('RGBA')).copy(); put(f'{k}_k{i}', a); extras(f'{k}_k{i}', a)
+    for i, d in enumerate([-10, 0, 10]):
+        a = np.asarray(Image.open(f'{SRC}/hivebank/hc_b{d:+03d}.png').convert('RGBA')).copy(); put(f'bio_hc_k{i}', a); extras(f'bio_hc_k{i}', a)
     # the boss: 242 x 331
     im = np.asarray(Image.open(f'{SRC}/b4_s.png').convert('RGBA')).copy()
     H, W = im.shape[:2]; A = im[..., 3] > 0; yy, xx = np.mgrid[0:H, 0:W]

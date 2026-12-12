@@ -1,0 +1,58 @@
+# Bio-armour Stage 2: how to call each enemy (for Muse)
+
+Written by Claude, Dec 12. Pat asked Muse to arrange the bio Stage 2 test stage: the level flow, the swarms and the
+bullet patterns. Claude made the enemies' art, moves and attacks; this note says how to call them.
+
+## Where things are
+
+- Branch `claude/s1-newlook` only (Pat's test link). `main` and the live site do not have the bio stage. Pull the
+  branch first, push when done, and tell Pat so Claude pulls before its next push. Only one of us pushes at a time.
+- The stage is the `TL2B` array at the bottom of `src/game/11a2-bioarmour.js`. Each entry is `[seconds, () => ...]`.
+  The bio look is the title pick `BIO ARMOUR · STAGE 2` (`bioLook`); `BIO ARMOUR · GUARDIAN` jumps to the boss.
+- Enemies: `src/game/11a2-bioarmour.js` (seed pod, spearhead, split shell, Bone Warden, Ossuary) and
+  `src/game/11a4-biofam.js` (fast fighter, laser carrier, hive carrier). Art is done: please don't re-cut sprites.
+- `startBioMid()` and `startOssuary()` set `holdTimeline = true`, so the timeline clock stops until they leave or die.
+  Entries after 50 s really happen after the midboss.
+
+## The cast
+
+| Call | What it is | Role |
+|---|---|---|
+| `podSwarm('rain' \| 'left' \| 'right', n)` | Seed pods drifting down. Shot: ring of pink seeds (graft them). Left alone: bursts low with a red thorn. | Swarm, mine |
+| `bioPod(x, { y, vy, vx, amp, burstY })` | One seed pod. | Swarm piece |
+| `fighterSnake('left' \| 'right' \| 'both', n)` | A line of fast fighters snaking down, 0.22 s apart, one aimed seed each; every third adds a red dart once thorns are on. hp 3. | Fast popcorn |
+| `bioFighter(x0, dir, { hp, red })` | One fighter (dir 1 snakes right first, -1 left). | Build your own lines |
+| `bioSpear(x, { ty, hp, hold })` | Spearhead: drops in, holds ~4.6 s firing rice fans, dives off. hp 16. | Regular |
+| `spearRow(n)` | n spearheads across the screen. | Wall |
+| `bioShell(x, { ty, hp })` | Split shell: opens, fires a spiral, shuts; shoot the halves off. hp ~40. | Heavy |
+| `bioLancer(x, { ty, hold, hp })` | Laser carrier: sways and burns two pink beams straight down from its orbs every 4.4 s (every other burst they start leaning out and close). Safe lane between the beams; rice fan from the eye; red darts with thorns. hp 42, hold 13 s. | Lane maker |
+| `bioHive(x, { ty, hold, hp })` | Hive carrier: big and slow, releases its flank seed pods one by one (1.5 s), slow seed rings from both flanks, spills 4 pods when killed. hp 110, hold 15 s. | Mini-carrier |
+| `startBioMid()` | Bone Warden midboss (holds the timeline, leaves after 34 s). | Midboss |
+| `startOssuary()` | Ossuary end boss, three phases. | Boss |
+
+`n` grows by itself with heat (`heatExtra`), so write the calm count.
+
+## Helpers for new patterns
+
+- `eshotX(x, y, angle, speed, { look: 0 })`: pink seed. `look: 1` = rice. `eshotX(x, y, a, spd, null, true)` = red dart (not graftable).
+- `aim(x, y)` angle to the player; `later(seconds, fn)`; `thornsOn()` true once red darts are allowed.
+- `laser(enemy, { ox, oy, a, av, warn, burn, w, track: false })`: pink beam (graftable along its edge).
+- Inside an enemy: `bioEvery(e, 'name', period, offset, fn)` repeats on its own clock (`e.tt`, `e.em = {}`).
+- Muzzle points: `bioAt(e, spriteKey, u, v)` gives the screen spot of art pixel (u, v) of that sprite.
+
+## Pat's rules to keep
+
+- Lasers: pink = graftable, red = not graftable. No gold beams in Stage 2 unless they are the sap beams.
+- Enemy bullets are always the brightest thing on screen; effects go under them.
+- Bullets are only cleared under a full screen flash.
+- Each stage brings one new thing: Stage 2's is lasers. No ground enemies in Stages 1 and 2.
+- He likes crafted patterns: spirals, corkscrews, mixed bullet types, "a beautiful gauntlet".
+- He looks at it on the test link before anything goes to `main`.
+
+## Check before pushing
+
+```
+node tools/build.mjs --test
+STAGES=2 SHIPS=0 SEEDS=1 KIND=bio node test/autoplay.js dist/graft-test.html
+```
+The bot should clear with no missing sprites. With today's order it clears at about 222 s with 0 deaths.
