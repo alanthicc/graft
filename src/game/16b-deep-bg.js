@@ -122,7 +122,7 @@ function drawSacDrift() {
 }
 function drawOrbit() {
   ctx.fillStyle = '#04050c'; ctx.fillRect(-20, -20, W + 40, H + 40);
-  deepTile('space_far', 0.05);
+  deepTile(bioLook && artOk('bio_far') ? 'bio_far' : 'space_far', 0.05);   // Dec 12 (Pat): his Gemini deep-space layer in the bio Stage 2
   // twinkle: a few stars flare and fade
   ctx.globalCompositeOperation = 'lighter';
   for (let i = 0; i < 10; i++) {

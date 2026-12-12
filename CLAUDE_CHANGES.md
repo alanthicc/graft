@@ -69,3 +69,7 @@ ship, the bio-armour Stage 2 family (seed pod, spearhead, split shell, Bone Ward
 split shell platelets and energy channels, and the spearhead's Blender bank frames. Pat sees it on the test link only.
 For the Blender work Pat handed to Muse, read `tools/art/blender/README-muse.md`.
 - Lasers (Pat, Dec 12): red lasers (#ff3d5a, #ff6070, #ff5a6e) no longer graft plates along their edge. Every Stage 3 laser (lancers, sun spokes, sap wheel, Heliostat, Loom threads, weaver threads) is a heat laser in orange/gold: brushing its edge sets your nearest plate burning, like a heat (scorch) shot, every 0.6 s; it grafts nothing. `heatSkim` in src/game/11c6-scorch.js. The Stage 3 v2 star scorch shot is round again.
+
+## Dec 12 — bio Stage 2: hunter ship v3 + Focus move, deep space far layer (Claude)
+- Player ship in the bio Stage 2 is Pat's Gemini hunter ship v3 (hv_ship0..3, hv_fl0/1; tools/art/fx/hunter_v3/export.py, frames from anim.py). Focus = one move: prongs slide shut and wings fold over two in-between frames in 0.2 s, then hold; release runs them back (hvK in 15-update.js, drawInfected in 17-draw-ship.js). Pivot on the caged heart (hit area).
+- Bio Stage 2 far background = Pat's Gemini deep space layer (bio_far, 360x920 loop, tools/art/fx/s2_far_cut.py), in place of space_far.

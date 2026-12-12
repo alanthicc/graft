@@ -280,16 +280,20 @@ let infLvl = 0, infFlash = 0;
 function infStage() { const n = graftCount(); return n >= INF_AT[2] ? 3 : n >= INF_AT[1] ? 2 : n >= INF_AT[0] ? 1 : 0; }
 function drawInfected(p) {
   const X = Math.round(p.x + gfFlinchX), Y = Math.round(p.y + gfFlinchY), al = ctx.globalAlpha;
+  // Dec 12 (Pat: "Lets move on with version 3", "push it all to the test build"): in the bio Stage 2 the ship is his
+  // Gemini hunter ship v3. Focus is one move: the nose prongs slide shut and the wings fold back over two in-between
+  // frames, then it holds; letting go runs the same frames back (tools/art/fx/hunter_v3).
   const lv = state === 'play' ? infStage() : 0;
   if (lv !== infLvl) { if (lv > infLvl) infFlash = 0.2; infLvl = lv; }
   if (infFlash > 0) infFlash = Math.max(0, infFlash - 1 / 60);
   if (victory && victory.thrust > 0) drawCorkBlast(X, Y, victory.thrust, victory.ign || 0);
-  spr('iv_fl' + (Math.floor(t * 20) % 2), X, Y, 1, 0);
-  spr('iv_ship' + lv, X, Y, 1, 0);
+  const hv = bioLook && artOk('hv_ship0'), key = hv ? 'hv_ship' + Math.round(hvK * 3) : 'iv_ship' + lv;
+  spr((hv ? 'hv_fl' : 'iv_fl') + (Math.floor(t * 20) % 2), X, Y, 1, 0);
+  spr(key, X, Y, 1, 0);
   if (infFlash > 0) {   // a stage step: the hull flashes white and fades, so the spread reads as an event
     const k = infFlash / 0.2, m = (ctx.getTransform && ctx.getTransform()) || { a: 1, b: 0 };
     SIL = { col: '#ffffff', base: Math.hypot(m.a, m.b) || 1, rings: [[0, 0.6 * k * k, 'lighter']] };
-    try { spr('iv_ship' + lv, X, Y, 1, 0); } finally { SIL = null; ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = al; }
+    try { spr(key, X, Y, 1, 0); } finally { SIL = null; ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = al; }
   }
   ctx.globalAlpha = 1;
   drawShellAt(p.x, p.y, liveShell(), shellK);

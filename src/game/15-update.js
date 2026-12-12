@@ -59,6 +59,7 @@ function updatePlayer(dt) {
   const p = player;
   fullGlow = Math.max(0, fullGlow - dt); if (fullShown && graftCount() < 36) fullShown = false;
   focusing = !!(keys.focus || touchFocus || padFocus);
+  hvK = focusing ? Math.min(1, hvK + dt * 5) : Math.max(0, hvK - dt * 5);   // straight there in a fifth of a second, then holds: no bounce
   shellK += ((focusing ? 0.74 : 1) - shellK) * Math.min(1, dt * 10);
   updateFold(dt);
   updateGraftFeel(dt);
