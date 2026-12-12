@@ -21,7 +21,10 @@ function bioPod(x0, o) {
       if (e.y > e.burstY) { e.dead = true; explode(e.x, e.y, 0.8); bioPodBurst(e, true); }
       if (e.y > H + 60 || e.x < -60 || e.x > W + 60) e.gone = true;
     },
-    draw(e) { spr('bio_pod', e.x, e.y, 1, 0); sprGlow('bio_pod_glow', e.x, e.y, 1, 0, 0.6 + 0.5 * Math.sin(e.t * 6 + e.ph)); },
+    draw(e) {   // banks into its sway with Blender frames (bio_pod_k0..k6 = -30..+30 degrees, k3 level)
+      const vx = e.vx + Math.cos(e.t * 1.7 + e.ph) * 1.7 * e.amp;   // its sideways speed: up to 20 degrees at the fastest
+      const k = 'bio_pod_k' + (3 + Math.max(-3, Math.min(3, Math.round(-vx * 0.1))));
+      spr(k, e.x, e.y, 1, 0); sprGlow(k + '_glow', e.x, e.y, 1, 0, 0.6 + 0.5 * Math.sin(e.t * 6 + e.ph)); },
     onDeath(e) { bioPodBurst(e, false); } });
   e.boxes = [[0, -4, 22]];
   return e;
@@ -259,10 +262,12 @@ function startBioMid() {
         bioEvery(e, 'fan', 2.2, 0.8, () => { for (const u of [22, 152]) { const [bx, by] = bioAt(e, 'bio_r1', u, 226); const a0 = aim(bx, by); for (let j = -4; j <= 4; j++) eshotX(bx, by, a0 + j * 0.14, 95, { look: 1 }); } });
       }
     },
-    draw(e) {
+    draw(e) {   // banks into its sway with Blender frames (bio_r1_k0..k6 = -15..+15 degrees, k3 level)
       const [gx, gy] = bioAt(e, 'bio_r1', 87, 30);   // the engine wash behind its crest
       glowDot(gx, gy, 22 + 3 * Math.sin(t * 9), 'rgba(255,170,80,0.35)');
-      spr('bio_r1', e.x, e.y, 1, 0); sprGlow('bio_r1_glow', e.x, e.y, 1, 0, 0.8 + 0.5 * Math.sin(e.t * 4));
+      const vx = e.t > e.life ? 0 : Math.cos(e.t * 0.45) * 19.8 * Math.min(1, e.t / 3);   // its sideways speed: up to 10 degrees at the fastest
+      const k = 'bio_r1_k' + (3 + Math.max(-3, Math.min(3, Math.round(-vx * 0.15))));
+      spr(k, e.x, e.y, 1, 0); sprGlow(k + '_glow', e.x, e.y, 1, 0, 0.8 + 0.5 * Math.sin(e.t * 4));
       const [ex, ey] = bioAt(e, 'bio_r1', 86, 137); if (e.hp < e.maxhp * 0.5) glowDot(ex, ey, 14 + 3 * Math.sin(t * 14), 'rgba(255,154,42,0.55)');
     },
     onDeath(e) { holdTimeline = false; bossRef = null; flash = Math.max(flash, FLASH_WASH + 0.04); cancelBullets(); bigBlast(e.x, e.y, 70, 10); showBanner('WARDEN DOWN', '', '#ffb347', 2); } });
