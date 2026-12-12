@@ -38,6 +38,14 @@ def main():
     # with its Gemini picture (tools/art/blender/spear_*.py), -30..+30 degrees in 10s, same 98 x 168 as bio_r4
     for i, d in enumerate([-30, -20, -10, 0, 10, 20, 30]):
         a = np.asarray(Image.open(f'{SRC}/r4bank/px_{d:+03d}.png').convert('RGBA')).copy(); put(f'bio_r4_k{i}', a); extras(f'bio_r4_k{i}', a)
+    # Dec 12: the seed pod's bank frames, -30..+30 degrees in 10s, 57 x 78 (body 56 wide; the union box is 1 px
+    # narrower than today's 58 x 78 pod_s, the outline clips one side — centred, so it does not shift the hitbox)
+    for i, d in enumerate([-30, -20, -10, 0, 10, 20, 30]):
+        a = np.asarray(Image.open(f'{SRC}/podbank/px_{d:+03d}.png').convert('RGBA')).copy(); put(f'bio_pod_k{i}', a); extras(f'bio_pod_k{i}', a)
+    # Dec 12: the Bone Warden's bank frames, -15..+15 degrees in 5s, 178 x 233 (body 176 wide; 1 px taller than
+    # today's 178 x 232 bio_l, the banked crest runs a pixel higher — same origin, gun points still line up)
+    for i, d in enumerate([-15, -10, -5, 0, 5, 10, 15]):
+        a = np.asarray(Image.open(f'{SRC}/r1bank/px_{d:+03d}.png').convert('RGBA')).copy(); put(f'bio_r1_k{i}', a); extras(f'bio_r1_k{i}', a)
     # the boss: 242 x 331
     im = np.asarray(Image.open(f'{SRC}/b4_s.png').convert('RGBA')).copy()
     H, W = im.shape[:2]; A = im[..., 3] > 0; yy, xx = np.mgrid[0:H, 0:W]
