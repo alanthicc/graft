@@ -84,6 +84,7 @@ function drawHunter(p, X, Y) {
   const c = roll ? Math.cos(k * Math.PI / 180) : 1;
   ctx.save();
   if (roll && Math.abs(c) < 0.999) { ctx.translate(X, 0); ctx.scale((c < 0 ? -1 : 1) * Math.max(0.08, Math.abs(c)), 1); ctx.translate(-X, 0); }
+  if (ogReady) hvOutline(key, X, Y);   // Overgrowth ready: the breathing outline, round the hull and under it
   hvTail('hv_tl', X, Y, r0.tl, HV_TAIL.l, 0); hvTail('hv_tr', X, Y, r0.tr, HV_TAIL.r, 1.9);
   ctx.restore();
   const fk = 'hv_nf' + (Math.floor(t * 20) % 2);
@@ -94,4 +95,32 @@ function drawHunter(p, X, Y) {
     hvChainDraw(X, Y);
   }
   return key;
+}
+
+// Dec 12 (Pat: "The outline when Overgrowth Ready is gone, can we add that back?"): the same breathing outline the other
+// ships get (drawOutline), in the player's cyan, round this ship's own frame, drawn under the hull
+function hvOutline(key, X, Y) {
+  const m = (ctx.getTransform && ctx.getTransform()) || { a: 1, b: 0 }, br = 0.5 + 0.5 * Math.sin(t * 6), f = Math.min(1, ogReadyT + buzzFlare * 0.7), al = ctx.globalAlpha;
+  SIL = { col: '#5fdcff', base: Math.hypot(m.a, m.b) || 1, rings: [[1.7 + f, 0.16 + 0.12 * br + 0.4 * f, 'lighter'], [1.05, 0.32 + 0.2 * br + 0.4 * f, 'lighter'], [0.5, 0.7 + 0.3 * br, 'source-over']] };
+  try { spr(key, X, Y, 1, 0); } finally { SIL = null; ctx.globalAlpha = al; ctx.globalCompositeOperation = 'source-over'; }
+}
+// Dec 12 (Pat: "sometimes the ship blinks... maybe there should be an effect there and its missing"): the blink was the
+// infection stage step (1, 10 and 22 grafts held), a white flash made for the old ship's stage art. This ship has no
+// stage art, so the step is its own moment instead: the heart beats out a cyan ring and wine and cyan sparks
+const HV_SPREAD = { t: -9, lv: 0 };
+function hvSpread(p, lv) {
+  HV_SPREAD.t = t; HV_SPREAD.lv = lv;
+  for (let i = 0; i < 10 + lv * 4; i++) {
+    const a = rand(0, TAU), s = rand(60, 150 + lv * 30);
+    parts.push({ x: p.x + Math.cos(a) * 4, y: p.y + Math.sin(a) * 4, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: rand(0.25, 0.45), max: 0.45, size: rand(1.2, 2.2), kind: 'spark', color: i % 3 ? '#8af4ff' : '#c85664' });
+  }
+}
+function hvSpreadDraw(X, Y) {
+  const u = (t - HV_SPREAD.t) / 0.45; if (u < 0 || u > 1 || !PIX) return;
+  const e = 1 - Math.pow(1 - u, 2), r = 8 + (34 + 8 * HV_SPREAD.lv) * e;
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.globalAlpha = 0.85 * (1 - u); ctx.fillStyle = '#5fdcff'; pxArc(X, Y, r, 0, TAU, 1.5);
+  ctx.globalAlpha = 0.4 * (1 - u); pxArc(X, Y, r * 0.7, 0, TAU, 1);
+  ctx.globalAlpha = 0.9 * (1 - u); glowDot(X, Y, 10 + 6 * (1 - u), 'rgba(120,240,255,0.8)');
+  ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
 }

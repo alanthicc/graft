@@ -69,7 +69,7 @@ for P in POSES:
         if UP:   # Gemini's own underside picture (same outline), mirrored so it reads right seen from below, a step darker
             us, ua = key(UP); us = us[:, ::-1]; ua = ua[:, ::-1]
             ins = (ua > .99) & m; _, (iy, ix) = distance_transform_edt(~ins, return_indices=True); us = us[iy, ix]
-            dk = us * 0.62 + us.mean(-1, keepdims=True) * 0.04
+            ub = float(os.environ.get('UB', '0.62')); dk = us * ub + us.mean(-1, keepdims=True) * 0.04
             ur, ug, ub = us[..., 0], us[..., 1], us[..., 2]
             ucy = np.clip(((ub - ur) - 0.25) * 3, 0, 1) * np.clip(((ug - ur) - 0.15) * 3, 0, 1) * np.clip((us.max(-1) - .45) * 3, 0, 1)
             Image.fromarray((np.clip(us * ucy[..., None], 0, 1) * 255).astype(np.uint8)).save(f'{tmp}/uemit{P}.png')

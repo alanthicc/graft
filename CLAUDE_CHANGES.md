@@ -82,3 +82,10 @@ For the Blender work Pat handed to Muse, read `tools/art/blender/README-muse.md`
 - From Pat's Gemini pictures, each with Blender bank frames: fast fighter `bio_ff_k0..6` (scarf clipped, tools/art/fx/bio_fam/fighter_clean.py), laser carrier `bio_lc_k0..6`, hive carrier `bio_hc_k0..2` (keyed by tools/art/fx/bio_fam/key.py; exported by tools/art/fx/bio_export.py).
 - `src/game/11a4-biofam.js`: `fighterSnake` / `bioFighter`, `bioLancer` (two pink beams down from its orbs), `bioHive` (releases its seed pods). A few new TL2B entries use them.
 - Pat asked Muse to arrange the bio Stage 2 flow, swarms and patterns: read `docs/stage2-bio-for-muse.md`.
+
+## Dec 12 — bio Stage 2 hunter ship fixes from Pat's play (Claude)
+- Corkscrew: the roll frames re-rendered with the Gemini underside at near full brightness (was 62%, read as a shaded top side); `UB` env in tools/art/blender/hunter/ship_roll.py.
+- Deepest bank: the ±45 frames are now rendered at ±38 with a darker underside (rig.py `DEEP`), so the far edge no longer shows a second nose.
+- Sash tails: the pink-red key fringe on their edges is recoloured from the nearest cloth, a step darker (`detint` in tools/art/fx/hunter_v3/bank_export.py).
+- Overgrowth ready outline is back on the infected/hunter ship (`hvOutline` in 17d-hunter.js, player cyan).
+- The infection stage step (1, 10, 22 grafts) no longer flashes the hunter ship white (it read as a blink): the heart sends out a cyan ring with wine and cyan sparks (`hvSpread` / `hvSpreadDraw`). The old infected ship keeps its flash.

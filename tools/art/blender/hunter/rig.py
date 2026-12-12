@@ -12,9 +12,12 @@ def P(x, y, a, z=None):
 HEART = (428.7, 518.4)
 pts = {'nl': (365, 965), 'nr': (504, 965), 'tl': (344, 736), 'tr': (520, 738), 'cl': (350, 612), 'cr': (516, 716)}
 rig = {'bank': {}, 'roll': {}}
+DEEP = 38   # Dec 12 (Pat: at the deepest bank "another copy of the ship on the edge... Doesnt look like one single nose cone"):
+            # the ±45 frames are rendered at ±38 with a darker underside, so the far edge reads as the hull's side
 for a in range(-45, 46, 15):
-    hx, hy = P(*HEART, a, z=99)
-    rig['bank'][a] = {'piv': [round(hx, 2), round(hy, 2)], **{k: [round(P(*v, a)[0] - hx, 2), round(P(*v, a)[1] - hy, 2)] for k, v in pts.items()}}
+    r = a if abs(a) < 45 else (DEEP if a > 0 else -DEEP)
+    hx, hy = P(*HEART, r, z=99)
+    rig['bank'][a] = {'piv': [round(hx, 2), round(hy, 2)], **{k: [round(P(*v, r)[0] - hx, 2), round(P(*v, r)[1] - hy, 2)] for k, v in pts.items()}}
 for a in range(-165, 181, 15):
     ax, ay = P(432, HEART[1], a, z=0)
     rig['roll'][a] = {'piv': [round(ax, 2), round(ay, 2)], **{k: [round(P(*v, a)[0] - ax, 2), round(P(*v, a)[1] - ay, 2)] for k, v in pts.items()}}

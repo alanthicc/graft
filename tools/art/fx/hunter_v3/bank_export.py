@@ -15,6 +15,16 @@ def flame(img, cx, top, L, w):
             e = min(x - (round(cx) - half), round(cx) + half - 1 - x)
             k = 1 if e == 0 else (2 if e == 1 or t < 0.35 else (3 if e == 2 or t < 0.7 else 4))
             if px[x, top + y][3] == 0: px[x, top + y] = CY[k] + (255,)
+def detint(im):
+    """Dec 12 (Pat: "some red pixels on the edge of the sash... they look odd"): the magenta key left a pink-red fringe on
+    the tails' edges; each such pixel takes its nearest cloth pixel's colour, a step darker (a singed edge)"""
+    import numpy as np
+    from scipy.ndimage import distance_transform_edt
+    a = np.array(im).astype(np.float32); m = a[..., 3] > 0; r, g, b = a[..., 0], a[..., 1], a[..., 2]
+    bad = m & (r > g + 40) & (r > b + 10)
+    _, (iy, ix) = distance_transform_edt(bad | ~m, return_indices=True)
+    a[bad, :3] = a[iy[bad], ix[bad], :3] * 0.8
+    return Image.fromarray(a.astype(np.uint8))
 def nm(a): return ('m' if a < 0 else 'p') + str(abs(a))
 def main():
     rig = json.load(open(os.path.join(SRC, 'rig.json')))
@@ -29,7 +39,7 @@ def main():
     for a in range(-165, 181, 15):
         if a: put('hr_' + nm(a), Image.open(os.path.join(SRC, 'r_%+04d.png' % a)).convert('RGBA'), rig['roll'][str(a)]['piv'])
     for s in 'lr':
-        im = Image.open(os.path.join(SRC, 'tail_%s.png' % s)).convert('RGBA'); put('hv_t' + s, im, (im.width / 2, im.height / 2))
+        im = detint(Image.open(os.path.join(SRC, 'tail_%s.png' % s)).convert('RGBA')); put('hv_t' + s, im, (im.width / 2, im.height / 2))
     for i, L in enumerate((9, 11)):
         f = Image.new('RGBA', (6, 11)); flame(f, 3, 0, L, 5); put('hv_nf%d' % i, f, (3, 0))
     json.dump(man, open(mp, 'w'), indent=1, sort_keys=True)
