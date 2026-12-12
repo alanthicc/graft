@@ -285,7 +285,7 @@ function spearHits(s, blocked) {
     if (!(hitsBox(e, s.x, s.y, 3) || hitsBox(e, s.x, s.y + 9, 3) || hitsBox(e, s.x, s.y + 18, 3))) continue;
     if (blocked(e)) { if (e.thru) { vaultScratch(e, s.x, s.y); continue; } if (!passOver(e, blocked)) { s.hit = true; sfx.ping(); parts.push({ x: s.x, y: s.y, vx: rand(-60, 60), vy: 60, life: 0.15, max: 0.15, size: 2, kind: 'spark', color: '#9fd8ff' }); return; } continue; }
     // Dec 3 (Pat): the spear is a focused shot, so it bites into armour twice as hard as anything else (half, not a quarter)
-    const arm = e.armor; s.done.push(e); damage(e, (e.armor ? 0.5 : 1) * s.dmg, 1); hitKick(e, 0, -0.9, s.x, s.y); if (arm) goalSpearKill(e);
+    const arm = e.armor; s.done.push(e); damage(e, (e.armor ? 0.5 : 1) * s.dmg, 1); hitKick(e, 0, -0.9, s.x, s.y); shotSplash(s, s.x, s.y, true); if (arm) goalSpearKill(e);
     parts.push({ x: s.x, y: s.y, vx: 0, vy: 0, life: 0.1, max: 0.1, size: 6, kind: 'muzzle', color: '#d8f4ff' });
   }
 }
@@ -297,7 +297,7 @@ function hitEnemies() {
     if (!e || passOver(e, shotBlocked)) continue;
     s.hit = true;
     if (shotBlocked(e)) { sfx.ping(); parts.push({ x: s.x, y: s.y, vx: rand(-60, 60), vy: 60, life: 0.15, max: 0.15, size: 2, kind: 'spark', color: '#9fd8ff' }); }
-    else { damage(e, (e.armor ? 0.25 : 1) * (s.dmg || 1) * (s.kind === 'shear' ? shearFall(s) : 1), 1); hitKick(e, 0, -0.9, s.x, s.y); if (s.kind === 'lock') goalLockKill(s, e); }
+    else { damage(e, (e.armor ? 0.25 : 1) * (s.dmg || 1) * (s.kind === 'shear' ? shearFall(s) : 1), 1); hitKick(e, 0, -0.9, s.x, s.y); shotSplash(s, s.x, s.y, s.kind === 'lance' || s.dmg >= 1.5); if (s.kind === 'lock') goalLockKill(s, e); }
   }
   for (const s of shards) {
     const blocked = (e) => e.invuln || (e.needRelease && !(s.relN >= 1));

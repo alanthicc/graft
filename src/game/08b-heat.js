@@ -56,6 +56,35 @@ function hitKick(e, kx, ky, x, y) {
     if (Math.random() < 0.55) for (let i = 0; i < 2; i++) parts.push({ x, y, vx: rand(-90, 90), vy: rand(30, 140), life: rand(0.25, 0.5), max: 0.5, size: rand(1.8, 3) > 2.6 ? 2 : 1, kind: 'chip', color: HIT_CHIP[(i + (Math.random() < 0.5 ? 1 : 0)) % 3] });
   } else for (let i = 0; i < 2; i++) parts.push({ x, y, vx: rand(-70, 70), vy: rand(10, 110), life: rand(0.1, 0.2), max: 0.2, size: rand(1.5, 2.4), kind: 'hs' });
 }
+// Dec 12 (Pat: "a splash of your firing weapon type"): every hit throws a small splash of the shot's own energy back off
+// the surface it struck, in the weapon's own colours: a flat splat where it lands, then droplets that spray back
+// toward the shooter and out along the surface, cooling down the shot's ramp. The fire sparks above still come with it.
+// Small and quick, so enemy bullets stay the brightest thing on screen.
+const SPLASH_RAMP = {
+  mint: ['#f4fffa', '#7dffc8', '#5cf0b0', '#2fb67c', '#137a55'],
+  cyan: ['#eafcff', '#9be9ff', '#3fd2ff', '#2bd6e8', '#0f6f94'],
+  blue: ['#f2fbff', '#dcecff', '#4a8cff', '#2a5cd8', '#1d3f9a'],
+  pearl: ['#ffffff', '#f4f8ff', '#c9d6f2', '#8f9dbd', '#5d6b8c'],
+};
+function splashRamp(s) {
+  const k = s && s.kind;
+  if (k === 'wing' || k === 'lock' || (k === 'lance' && SHIP !== 1)) return SPLASH_RAMP.cyan;
+  if (k === 'talon' || k === 'spear' || k === 'lance') return SPLASH_RAMP.blue;
+  if (k === 'pearl') return SPLASH_RAMP.pearl;
+  return SPLASH_RAMP.mint;
+}
+function shotSplash(s, x, y, big) {
+  if (parts.length > 950) return;
+  const ramp = splashRamp(s), sp = Math.hypot(s.vx || 0, s.vy || -1) || 1, ux = (s.vx || 0) / sp, uy = (s.vy || -1) / sp, back = Math.atan2(-uy, -ux);
+  const m = big ? 1.4 : 1;
+  parts.push({ x, y, vx: 0, vy: 0, life: 0.1, max: 0.1, size: 4 * m, kind: 'splat', ang: back + Math.PI / 2, ramp });
+  parts.push({ x: x - ux * 2, y: y - uy * 2, vx: 0, vy: 0, life: 0.09, max: 0.09, size: 3.5 * m, kind: 'muzzle', color: ramp[2] });   // the energy flaring where it lands
+  const n = (big ? 8 : 5) + (Math.random() < 0.5 ? 1 : 0);
+  for (let i = 0; i < n; i++) {
+    const side = i < 2, a = side ? back + (i ? 1 : -1) * rand(1.15, 1.45) : back + rand(-0.8, 0.8), v = (side ? rand(110, 170) : rand(150, 280)) * m, L = rand(0.14, 0.26);
+    parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: L, max: L, size: 1, kind: 'spl', ramp, big: i === 2 || (big && i === 3) });
+  }
+}
 const HIT_CHIP = ['#4a5361', '#7f8a98', '#b9c2cc'];   // shared steel ramp (tools/art/onramps.py R['steel'])
 function kickDecay(e, dt) {
   if (e.jit > 0) e.jit -= dt;

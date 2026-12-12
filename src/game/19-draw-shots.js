@@ -396,6 +396,17 @@ const HS_RAMP = ['#fffef8', '#ffe2a8', '#ffcc6e', '#ff8c26', '#e04a16'];
 function drawHits(dot) {
   for (const q of parts) {
     if (q.kind === 'hs') { const a = 1 - q.life / q.max; ctx.fillStyle = HS_RAMP[Math.min(4, Math.floor(a * 5))]; dot(q.x, q.y, 1); }
+    else if (q.kind === 'spl') {   // a splash droplet with a one-step tail, cooling down its shot's ramp
+      const a = 1 - q.life / q.max, r = q.ramp, i = Math.min(r.length - 2, Math.floor(a * (r.length - 1)));
+      ctx.fillStyle = r[Math.min(r.length - 1, i + 2)]; dot(q.x - q.vx * 0.03, q.y - q.vy * 0.03, 1);
+      ctx.fillStyle = r[i + 1]; dot(q.x - q.vx * 0.015, q.y - q.vy * 0.015, 1);
+      ctx.fillStyle = r[i]; dot(q.x, q.y, q.big && a < 0.6 ? 2 : 1);
+    }
+    else if (q.kind === 'splat') {   // the flat splat where the shot lands, opening out along the surface
+      const a = 1 - q.life / q.max, r = q.ramp, L = Math.round(1 + q.size * Math.sqrt(a)), c = Math.cos(q.ang), d = Math.sin(q.ang);
+      ctx.fillStyle = r[a < 0.5 ? 1 : 2]; for (let j = -L; j <= L; j++) dot(q.x + c * j, q.y + d * j, 1);
+      ctx.fillStyle = r[0]; dot(q.x, q.y, a < 0.5 ? 2 : 1);
+    }
     else if (q.kind === 'chip') { if (q.life / q.max > 0.15) { ctx.fillStyle = q.color; dot(q.x, q.y, q.size); } }
     else if (q.kind === 'hit') {   // a four-point star: a white heart and arms that shrink, the arms cooling a step
       const k = q.life / q.max, L = Math.max(1, Math.round(q.size * k));

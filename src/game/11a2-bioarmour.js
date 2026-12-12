@@ -82,6 +82,8 @@ function bioShell(x, o) {
     em: {}, tt: 0, spin: 0, ph: rand(0, TAU),
     update(e, dt) {
       e.t += dt;
+      for (const q of e.falls) { const f = Math.pow(0.965, dt * 60); q.vx *= f; q.vy = q.vy * f + 90 * dt; q.x += q.vx * dt; q.y += q.vy * dt; q.life -= dt; }
+      e.falls = e.falls.filter(q => q.life > 0);
       if (e.t < e.hold) e.y += (e.ty - e.y) * Math.min(1, dt * 1.5);
       else { e.y -= Math.min(90, (e.t - e.hold) * 110) * dt; if (e.y < -90) e.gone = true; e.op = Math.max(0, e.op - dt * 2.5); bioShellBoxes(e); return; }
       e.x = e.x0 + Math.sin(e.t * 0.6 + e.ph) * 26 * Math.min(1, e.t / 2);
@@ -92,19 +94,68 @@ function bioShell(x, o) {
       const cyc = (e.tt - 0.6) % 2.6;
       if (e.tt > 0.6 && cyc < 1.3) bioEvery(e, 'sp', 0.11, 0.6, () => { e.spin += 0.29; const [bx, by] = bioAt(e, 'bio_r5', 62, 94); for (const s of [1, -1]) eshotX(bx, by, Math.PI / 2 + s * Math.sin(e.spin) * 1.1, 92, { look: 1 }); });
       bioEvery(e, 'ring', 3.0, 1.6, () => { const [bx, by] = bioAt(e, 'bio_r5', 62, 36); for (let q = 0; q < 14; q++) eshotX(bx, by, q * TAU / 14 + e.tt, 58, { look: 0 }); });
-      if (thornsOn()) bioEvery(e, 'dart', 2.8, 2.2, () => { const d = shellGap(e); for (const u of [30 - d, 101 + d]) { const [bx, by] = bioAt(e, 'bio_r5', u, 12); eshotX(bx, by, aim(bx, by), 155, null, true); } });
+      // a side whose half was shot off: its two bared orbs fire aimed rice pairs (the weapons were under the shell)
+      for (const sd of ['L', 'R']) if (e.brk[sd]) bioEvery(e, 'orb' + sd, 1.5, sd === 'L' ? 0.3 : 1.05, () => {
+        for (const [u, v] of SHELL_ORBS[sd]) { const [bx, by] = bioAt(e, 'bio_r5', u, v), a0 = aim(bx, by); for (const w of [-0.09, 0.09]) eshotX(bx, by, a0 + w, 110, { look: 1 }); } });
+      if (thornsOn()) bioEvery(e, 'dart', 2.8, 2.2, () => { const d = shellGap(e); for (const [sd, u] of [['L', 30 - d], ['R', 101 + d]]) { if (e.brk[sd]) continue; const [bx, by] = bioAt(e, 'bio_r5', u, 12); eshotX(bx, by, aim(bx, by), 155, null, true); } });
     },
     draw(e) {
-      const d = shellGap(e), gl = 0.7 + 0.4 * Math.sin(e.t * 4 + e.ph);
-      if (d < 1) { spr('bio_r5', e.x, e.y, 1, 0); sprGlow('bio_r5_glow', e.x, e.y, 1, 0, gl); return; }
-      spr('bio_r5_F', e.x, e.y, 1, 0); sprGlow('bio_r5_F_glow', e.x, e.y, 1, 0, 0.45 + 0.35 * e.op);
+      const d = shellGap(e), gl = 0.7 + 0.4 * Math.sin(e.t * 4 + e.ph), bare = e.brk.L || e.brk.R;
+      const hit = (sd) => { const h = e.halves[sd]; return h && !h.dead && h.flashT > 0 && (Math.floor(t * 60) & 3) < 2; };
+      if (d < 1 && !bare && !e.pl.L && !e.pl.R && !hit('L') && !hit('R')) { spr('bio_r5', e.x, e.y, 1, 0); sprGlow('bio_r5_glow', e.x, e.y, 1, 0, gl); return; }
+      spr('bio_r5_F', e.x, e.y, 1, 0); sprGlow('bio_r5_F_glow', e.x, e.y, 1, 0, 0.45 + 0.35 * Math.max(e.op, bare ? 0.6 : 0));
       spr('bio_r5_S', e.x, e.y, 1, 0); sprGlow('bio_r5_S_glow', e.x, e.y, 1, 0, gl);
       shellVeins(e);
-      spr('bio_r5_L', e.x - d, e.y, 1, 0); sprGlow('bio_r5_L_glow', e.x - d, e.y, 1, 0, gl);
-      spr('bio_r5_R', e.x + d, e.y, 1, 0); sprGlow('bio_r5_R_glow', e.x + d, e.y, 1, 0, gl);
+      const pf = FL;
+      for (const [sd, dx] of [['L', -d], ['R', d]]) if (!e.brk[sd]) {
+        FL = hit(sd) ? 1 : pf;
+        if (!e.pl[sd]) spr('bio_r5_' + sd, e.x + dx, e.y, 1, 0);
+        else { const P = SHELL_PLATES[sd]; for (let i = e.pl[sd]; i < P.length; i++) spr(P[i][0], e.x + dx, e.y, 1, 0); }
+        FL = pf; if (!e.pl[sd]) sprGlow('bio_r5_' + sd + '_glow', e.x + dx, e.y, 1, 0, gl);
+      }
+      FL = false;
+      for (const q of e.falls) { ctx.globalAlpha = Math.min(1, q.life / q.max * 2.5); spr(q.key, Math.round(q.x), Math.round(q.y), 1, 0); }
+      ctx.globalAlpha = 1; FL = pf;
     } });
-  e.op = 0; bioShellBoxes(e);
+  // Dec 12 (Pat, "next" on the push-further list: breaking apart): each shell half is a part of its own. Pat: "Instead
+  // of large chunks ... platelets that ablate off, broken along the seams of the shell. Like little puzzle pieces": as
+  // a half takes damage its plates (SHELL_PLATES, cut along the seams) come off one by one, lowest first, baring the
+  // muscle underneath; when it's shot off the rest go at once. The ship fights on with that side's orbs bare, and the
+  // bared orbs fire (shellHalfGone). The halves follow the slide, so their hit boxes move with them.
+  e.op = 0; e.brk = { L: false, R: false }; e.halves = {}; e.falls = []; e.pl = { L: 0, R: 0 };
+  e.onDeath = (e) => { for (const q of e.falls) parts.push(q); e.falls = []; };
+  for (const sd of ['L', 'R']) {
+    const h = spawn({ type: 'bioshell_half', part: true, small: true, parent: e, bio: true, side: sd, hp: o.halfHp || 20, score: 500, noTouch: true, x: e.x, y: e.y,
+      update(h, dt) {
+        h.t += dt; const p = h.parent; if (p.dead || p.gone) { h.gone = true; return; }
+        h.x = p.x + (h.side === 'L' ? -1 : 1) * (44 + shellGap(p)); h.y = p.y - 2;
+        // one plate off for each share of damage, never the last one (that goes when the half is shot off)
+        const n = SHELL_PLATES[h.side].length, want = Math.min(n - 1, Math.floor(n * (1 - Math.max(0, h.hp) / h.hp0)));
+        while (p.pl[h.side] < want) shellPlateOff(p, h.side, p.pl[h.side]++, 1);
+      },
+      draw() {}, onDeath: shellHalfGone });
+    h.boxes = [[0, 0, 22]]; h.hp0 = h.hp; e.halves[sd] = h;
+  }
+  bioShellBoxes(e);
   return e;
+}
+const SHELL_ORBS = { L: [[46, 28], [47, 46]], R: [[84, 28], [83, 46]] };
+function shellHalfGone(h) {
+  const e = h.parent, sd = h.side, d = shellGap(e), x = Math.round(e.x) + (sd === 'L' ? -d : d), y = Math.round(e.y), s = sd === 'L' ? -1 : 1;
+  e.brk[sd] = true; e.em['orb' + sd] = e.tt + 0.6;
+  // a small burst where the half was, and every plate still on it comes off at once
+  for (const v of [-18, 6, 26]) later(rand(0, 0.12), () => explode(x + s * 26, y + v, 0.6));
+  shake = Math.max(shake, 0.2);
+  while (e.pl[sd] < SHELL_PLATES[sd].length) shellPlateOff(e, sd, e.pl[sd]++, 1.8);
+}
+// one shell plate comes off: it starts exactly where it was drawn (on the shell's own canvas) and flies out from the
+// spine and down, no spin (one pixel size). The shell draws its loose plates itself over its flesh while it lives
+// (loose 'plate' parts draw under the enemies); onDeath hands them to the particles.
+function shellPlateOff(e, sd, i, kick) {
+  const [key, cx, cy] = SHELL_PLATES[sd][i], s = sd === 'L' ? -1 : 1, d = shellGap(e);
+  const ox = cx - 65, oy = cy - 49, r = Math.hypot(ox, oy) || 1;
+  e.falls.push({ kind: 'plate', key, x: Math.round(e.x) + s * d, y: Math.round(e.y), vx: (ox / r * 45 + s * 25) * kick * rand(0.7, 1.3),
+    vy: (oy / r * 30 + rand(-30, 15)) * kick, rot: 0, vr: 0, size: 1, life: 1.1, max: 1.1, burn: true });
 }
 // Dec 12 (Pat): "amber lines of energy go from the flesh orbs and wind their way to the cracks of the cannon as it
 // fires". Four winding channels, one from each orb, run down the flesh into two cracks in the cannon and on to the
@@ -128,21 +179,23 @@ const SHELL_VEINS = SHELL_VEIN_PTS.map(pts => {   // Catmull-Rom through the poi
   return out;
 });
 function shellVeins(e) {
-  const on = Math.max(0, Math.min(1, (e.op - 0.5) * 2)); if (!(on > 0)) return;
+  const on = Math.max(0, Math.min(1, (e.op - 0.5) * 2)); if (!(on > 0) && !(e.brk && (e.brk.L || e.brk.R))) return;
   const x0 = Math.round(e.x) - 65, y0 = Math.round(e.y) - 49;
   ctx.save();
   // a dark groove either side first, so the lit line reads against the amber flesh and the pale cannon
-  ctx.fillStyle = '#1a0406'; ctx.globalAlpha = 0.8 * on;
-  for (let v = 0; v < SHELL_VEINS.length; v++) { const pth = SHELL_VEINS[v], n = Math.ceil(pth.length * on);
-    for (let i = 0; i < n; i++) ctx.fillRect(x0 + pth[i][0] - 1, y0 + pth[i][1], 3, 1); }
+  const litOf = (v) => Math.max(on, e.brk && e.brk[v < 2 ? 'L' : 'R'] ? 0.7 : 0);   // a bare side stays lit
+  ctx.fillStyle = '#1a0406';
+  for (let v = 0; v < SHELL_VEINS.length; v++) { const lit = litOf(v), pth = SHELL_VEINS[v], n = Math.ceil(pth.length * Math.min(1, lit / 0.7));
+    ctx.globalAlpha = 0.8 * Math.min(1, lit); for (let i = 0; i < n; i++) ctx.fillRect(x0 + pth[i][0] - 1, y0 + pth[i][1], 3, 1); }
   ctx.globalCompositeOperation = 'lighter';
   for (let v = 0; v < SHELL_VEINS.length; v++) {
-    const pth = SHELL_VEINS[v], n = Math.ceil(pth.length * on), head = (e.tt * 70 + v * 9) % 16;
+    const lit = litOf(v); if (!(lit > 0)) continue;
+    const pth = SHELL_VEINS[v], n = Math.ceil(pth.length * Math.min(1, lit / 0.7)), head = (e.tt * 70 + v * 9) % 16;
     for (let i = 0; i < n; i++) {
       const k = (i - head + 1600) % 16;   // pulses every 16 px, running from the orb to the muzzle
       const a = k < 1 ? 1 : k < 3 ? 0.85 : k < 6 ? 0.6 : 0.38;
       ctx.fillStyle = k < 1 ? '#fff0c4' : k < 3 ? '#ffc25a' : '#ff8a2e';
-      ctx.globalAlpha = a * on; ctx.fillRect(x0 + pth[i][0], y0 + pth[i][1], 1, 1);
+      ctx.globalAlpha = a * lit; ctx.fillRect(x0 + pth[i][0], y0 + pth[i][1], 1, 1);
     }
   }
   ctx.restore();
@@ -150,8 +203,8 @@ function shellVeins(e) {
 // how far each half has slid, in whole art pixels (one pixel size: the halves move on the grid)
 function shellGap(e) { return Math.round((e.op || 0) * 18); }
 function bioShellBoxes(e) {
-  const d = shellGap(e);   // drawn at scale 1, so the boxes are in art units, set after spawn (no ENEMY_S)
-  e.boxes = [[0, 0, 40], [-44 - d, -2, 22], [44 + d, -2, 22]];
+  // drawn at scale 1, so the boxes are in art units, set after spawn (no ENEMY_S)
+  e.boxes = [[0, 0, 34]];   // the halves are parts with their own boxes (they follow the slide)
 }
 
 // ---------- the sentinel: round 1 (178 x 232) ----------
