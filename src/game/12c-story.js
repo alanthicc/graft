@@ -91,7 +91,7 @@ function reachedStage() {
 function markReached(n) { if (!practice && n > reachedStage()) store('graft.reach', String(n)); }
 function stagePicks() {
   const l = [{ st: 1, kind: 'run' }], r = reachedStage();
-  if (TEST_BUILD) l.push({ st: 1, kind: 'new' }, { st: 1, kind: 'newboss' }, { st: 1, kind: 'newship' });   // Dec 11: the new-look Stage 1, test link only
+  if (TEST_BUILD) l.push({ st: 1, kind: 'new' }, { st: 1, kind: 'newboss' }, { st: 1, kind: 'newship' }, { st: 2, kind: 'bio' }, { st: 2, kind: 'bioboss' });   // Dec 11: the new-look Stage 1, test link only; Dec 12: the bio-armour Stage 2 (11a2-bioarmour.js)
   if (rushOpen()) l.push({ st: 1, kind: 'rush' });
   for (let s = 1; s <= r; s++) { l.push({ st: s, kind: 'stage' }); if (s === 3) l.push({ st: 3, kind: 'v2' }); l.push({ st: s, kind: 'mid' }); l.push({ st: s, kind: 'late' }); l.push({ st: s, kind: 'boss' }); l.push({ st: s, kind: 'wave' }); }
   return l;
@@ -104,13 +104,15 @@ function stagePickLabel() {
   if (startKind === 'new') return 'NEW LOOK  ·  STAGE 1';
   if (startKind === 'newboss') return 'NEW LOOK  ·  BATTLESHIP';
   if (startKind === 'newship') return 'NEW LOOK  ·  INFECTED SHIP';
+  if (startKind === 'bio') return 'BIO ARMOUR  ·  STAGE 2';
+  if (startKind === 'bioboss') return 'BIO ARMOUR  ·  GUARDIAN';
   if (startKind === 'rush') { const b = rushBest(); return b ? 'BOSS RUSH  ·  BEST ' + fmtClock(b) : 'BOSS RUSH  ·  ALL FIVE GUARDIANS'; }
   if (startKind === 'v2') return 'STAGE 3 v2  ·  ' + STAGE_NAMES[startStage];
   return (startKind === 'boss' ? 'GUARDIAN ' : startKind === 'mid' ? 'SENTINEL ' : startKind === 'late' ? 'BACK HALF ' : startKind === 'wave' ? 'WAVE ROOM ' : 'PRACTICE ') + startStage + '  ·  ' + STAGE_NAMES[startStage];
 }
 // v37: sentinel practice: the stage's mid-boss alone. Once it has come and gone (killed or withdrawn), the results
 // come up and the run ends there.
-const MID_STARTS = ['startMidboss', 'startBroodline', 'startLoom', 'startChoir', 'startTesseract'];
+const MID_STARTS = ['startMidboss', 'startBroodline', 'startBioMid', 'startLoom', 'startChoir', 'startTesseract'];
 function skipToMid() { skipToGuardian(MID_STARTS); }
 // Dec 3 (Pat): back-half practice: the stage from the first wave after its sentinel, so the later waves can be
 // drilled without replaying the front half
@@ -168,7 +170,7 @@ function practiceWaveTick(dt) {
 }
 // jump a stage's timeline to just before its guardian arrives
 function skipToGuardian(list) {
-  const names = list || ['startBoss', 'startBattleship', 'startMatriarch', 'startCorona', 'startHeliostat', 'startFirstGraft', 'startRoot'];
+  const names = list || ['startBoss', 'startBattleship', 'startOssuary', 'startMatriarch', 'startCorona', 'startHeliostat', 'startFirstGraft', 'startRoot'];
   for (let i = 0; i < TIMELINE.length; i++) {
     const src = String(TIMELINE[i][1]);
     if (names.some(n => src.includes(n + '('))) { evIdx = i; stageT = Math.max(0, TIMELINE[i][0] - 2.5); bgT = stageT; return; }

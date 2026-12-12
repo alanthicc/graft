@@ -1,0 +1,233 @@
+// ---------- Stage 2 bio-armour (test build only) ----------
+// Dec 12 (Pat, "2"): "put them in the game on the test link to see them move". A test-only pick on the title (BIO
+// ARMOUR · STAGE 2) plays Stage 2 over today's Stage 2 background with the five grown war machines from Pat's Gemini
+// pictures in place of its enemies: the seed pod (swarm and bursting mine), the spearhead (regular), the split shell
+// (heavy), round 1 (sentinel) and the bone warship (guardian, three phases). BIO ARMOUR · GUARDIAN goes straight to it.
+// Rendered look: rule 7 relaxed for these as a trial (thousands of colours); rule 1 holds (one art pixel = 2 screen
+// pixels, spr(k, x, y, 1), no free rotation). Art: tools/art/fx/bio_export.py (bio_*).
+let bioLook = false;
+const bioAt = (e, k, u, v) => [e.x - ART_DIM[k].w / 2 + u, e.y - ART_DIM[k].h / 2 + v];   // art pixel (u, v) of sprite k drawn at e
+function bioEvery(e, id, period, offset, fn) { const at = e.em[id] ?? (e.em[id] = offset); if (e.tt >= at) { fn(); e.em[id] = at + period; } }
+
+// the seed pod: 58 x 78. Drifts down in swarms; shot, it splits into a ring of pink seeds (graft them); left alone it
+// bursts low on the screen with a red thorn at its heart aimed at you
+function bioPod(x0, o) {
+  o = o || {};
+  const e = spawn({ type: 'biopod', bio: true, x: x0, x0, y: o.y ?? -45, hp: 3, score: 150, vy: o.vy || 95, vx: o.vx || 0, amp: o.amp ?? 14, ph: rand(0, TAU), burstY: o.burstY ?? rand(380, 440),
+    update(e, dt) {
+      e.t += dt; e.y += e.vy * dt; e.x0 += e.vx * dt; e.x = e.x0 + Math.sin(e.t * 1.7 + e.ph) * e.amp;
+      if (e.y > e.burstY) { e.dead = true; explode(e.x, e.y, 0.8); bioPodBurst(e, true); }
+      if (e.y > H + 60 || e.x < -60 || e.x > W + 60) e.gone = true;
+    },
+    draw(e) { spr('bio_pod', e.x, e.y, 1, 0); sprGlow('bio_pod_glow', e.x, e.y, 1, 0, 0.6 + 0.5 * Math.sin(e.t * 6 + e.ph)); },
+    onDeath(e) { bioPodBurst(e, false); } });
+  e.boxes = [[0, -4, 22]];
+  return e;
+}
+function bioPodBurst(e, self) {
+  const n = self ? 10 : 8, a0 = rand(0, TAU);
+  for (let i = 0; i < n; i++) eshotX(e.x, e.y, a0 + i * TAU / n, self ? 62 : 52, { look: 0 });
+  if (self && thornsOn()) eshotX(e.x, e.y, aim(e.x, e.y), 150, null, true);
+}
+// swarms: 'rain' drops pods across the top at random, 'left' / 'right' a diagonal line drifting across
+function podSwarm(kind, n) {
+  n = (n || 8) + heatExtra(n || 8);
+  for (let i = 0; i < n; i++) later(i * (kind === 'rain' ? 0.32 : 0.28), () => {
+    if (kind === 'rain') bioPod(rand(30, W - 30), { vy: rand(80, 115) });
+    else bioPod(kind === 'left' ? 40 + i * 18 : W - 40 - i * 18, { vy: 105, vx: kind === 'left' ? 22 : -22, amp: 6 });
+  });
+}
+
+// the spearhead: 98 x 168. Dives to a hold, its three bow barrels throw narrow pink rice fans, the flank barrels red
+// dart pairs at you; then it drops away down the screen
+function bioSpear(x, o) {
+  o = o || {};
+  const e = spawn({ type: 'biospear', bio: true, big: true, x, x0: x, y: -100, ty: o.ty || rand(95, 140), hp: o.hp || 16, score: 600, hold: o.hold || 4.6,
+    em: {}, tt: 0, ph: rand(0, TAU),
+    update(e, dt) {
+      e.t += dt;
+      if (e.t < e.hold) e.y += (e.ty - e.y) * Math.min(1, dt * 2.2);
+      else { e.y += Math.min(260, (e.t - e.hold) * 220) * dt; if (e.y > H + 100) e.gone = true; return; }
+      e.x = e.x0 + Math.sin(e.t * 1.1 + e.ph) * 10;
+      if (e.y < e.ty - 30) return;
+      e.tt += dt;
+      bioEvery(e, 'fan', 1.35, 0.3, () => { for (const u of [33, 47, 63]) { const [bx, by] = bioAt(e, 'bio_r4', u, 166); for (let j = -1; j <= 1; j++) eshotX(bx, by, Math.PI / 2 + j * 0.16 + (u - 48) * 0.012, 100, { look: 1 }); } });
+      if (thornsOn()) bioEvery(e, 'dart', 2.1, 1.0, () => { for (const u of [10, 89]) { const [bx, by] = bioAt(e, 'bio_r4', u, 122); for (let k = 0; k < 2; k++) later(k * 0.1, () => { if (!e.dead) eshotX(bx, by, aim(bx, by), 160, null, true); }); } });
+    },
+    draw(e) { spr('bio_r4', e.x, e.y, 1, 0); sprGlow('bio_r4_glow', e.x, e.y, 1, 0, 0.7 + 0.4 * Math.sin(e.t * 5 + e.ph)); } });
+  e.boxes = [[0, -12, 30], [0, -56, 16], [0, 30, 18]];
+  return e;
+}
+function spearRow(n) { n = n || 4; for (let i = 0; i < n; i++) later(i * 0.25, () => bioSpear(50 + i * (260 / Math.max(1, n - 1)), { ty: 90 + (i % 2) * 40 })); }
+
+// the split shell: 130 x 98. A heavy: drops to a hold and slides slowly; the keel barrel throws a two-arm rice
+// spiral in bursts, the eye drops slow orb rings, and its flank spikes spit red darts once the thorns are on.
+// Then it climbs away.
+function bioShell(x, o) {
+  o = o || {};
+  const e = spawn({ type: 'bioshell', bio: true, big: true, x, x0: x, y: -70, ty: o.ty || 125, hp: o.hp || 50, score: 2000, hold: o.hold || 9,
+    em: {}, tt: 0, spin: 0, ph: rand(0, TAU),
+    update(e, dt) {
+      e.t += dt;
+      if (e.t < e.hold) e.y += (e.ty - e.y) * Math.min(1, dt * 1.5);
+      else { e.y -= Math.min(90, (e.t - e.hold) * 110) * dt; if (e.y < -90) e.gone = true; return; }
+      e.x = e.x0 + Math.sin(e.t * 0.6 + e.ph) * 26 * Math.min(1, e.t / 2);
+      if (e.y < e.ty - 30) return;
+      e.tt += dt;
+      // a burst of the spiral every 2.6 s, 1.3 s long
+      const cyc = (e.tt - 0.6) % 2.6;
+      if (e.tt > 0.6 && cyc < 1.3) bioEvery(e, 'sp', 0.11, 0.6, () => { e.spin += 0.29; const [bx, by] = bioAt(e, 'bio_r5', 62, 94); for (const s of [1, -1]) eshotX(bx, by, Math.PI / 2 + s * Math.sin(e.spin) * 1.1, 92, { look: 1 }); });
+      bioEvery(e, 'ring', 3.0, 1.6, () => { const [bx, by] = bioAt(e, 'bio_r5', 62, 36); for (let q = 0; q < 14; q++) eshotX(bx, by, q * TAU / 14 + e.tt, 58, { look: 2 }); });
+      if (thornsOn()) bioEvery(e, 'dart', 2.8, 2.2, () => { for (const u of [30, 101]) { const [bx, by] = bioAt(e, 'bio_r5', u, 12); eshotX(bx, by, aim(bx, by), 155, null, true); } });
+    },
+    draw(e) { spr('bio_r5', e.x, e.y, 1, 0); sprGlow('bio_r5_glow', e.x, e.y, 1, 0, 0.7 + 0.4 * Math.sin(e.t * 4 + e.ph)); } });
+  e.boxes = [[0, 0, 40], [-44, -2, 22], [44, -2, 22]];
+  return e;
+}
+
+// ---------- the sentinel: round 1 (178 x 232) ----------
+// Holds the stage like the Broodline does. Two cannon arms and an eye in the hollow. First it alternates aimed red
+// dart streams from the arms with pink orb rings from the eye; below half it turns: the eye throws a three-arm rice
+// spiral and the arms wide rice fans. It leaves after 34 s if it isn't down.
+function startBioMid() {
+  holdTimeline = true;
+  showNamePlate('BONE WARDEN', 'SENTINEL', 'A SHIP THAT GREW ITS ARMOUR', '#ffb347', 2.6); sfx.alarm();
+  const e = spawn({ type: 'biomid', name: 'BONE WARDEN', bio: true, big: true, boss: true, x: 180, y: -140, ty: 150, hp: 380, score: 12000, em: {}, tt: 0, spin: 0, life: 34,
+    update(e, dt) {
+      e.t += dt;
+      if (e.t > e.life) { e.y -= Math.min(110, (e.t - e.life) * 120) * dt; if (e.y < -180) { e.gone = true; bossRef = null; holdTimeline = false; showToast('THE WARDEN WITHDREW', '#7f9c94'); } return; }
+      e.y += (e.ty - e.y) * Math.min(1, dt * 1.1);
+      e.x = 180 + Math.sin(e.t * 0.45) * 44 * Math.min(1, e.t / 3);
+      if (e.y < e.ty - 20) return;
+      e.tt += dt;
+      const late = e.hp < e.maxhp * 0.5, eye = bioAt(e, 'bio_r1', 86, 137);
+      if (!late) {
+        bioEvery(e, 'arm', 1.6, 0.4, () => { e.side = -(e.side || 1); const [bx, by] = bioAt(e, 'bio_r1', e.side < 0 ? 22 : 152, 226); for (const w of [-0.1, 0, 0.1]) for (let k = 0; k < 6; k++) later(k * 0.07, () => { if (!e.dead) eshotX(bx, by, aim(bx, by) + w, 150, null, true); }); });
+        bioEvery(e, 'ring', 2.4, 1.2, () => { for (let q = 0; q < 16; q++) eshotX(eye[0], eye[1], q * TAU / 16 + e.tt * 0.3, 60, { look: 2 }); });
+      } else {
+        bioEvery(e, 'sp', 0.12, 0, () => { e.spin += 0.21; for (let a = 0; a < 3; a++) eshotX(eye[0], eye[1], a * TAU / 3 + e.spin, 80, { look: 1 }); });
+        bioEvery(e, 'fan', 2.2, 0.8, () => { for (const u of [22, 152]) { const [bx, by] = bioAt(e, 'bio_r1', u, 226); const a0 = aim(bx, by); for (let j = -4; j <= 4; j++) eshotX(bx, by, a0 + j * 0.14, 95, { look: 1 }); } });
+      }
+    },
+    draw(e) {
+      const [gx, gy] = bioAt(e, 'bio_r1', 87, 30);   // the engine wash behind its crest
+      glowDot(gx, gy, 22 + 3 * Math.sin(t * 9), 'rgba(255,170,80,0.35)');
+      spr('bio_r1', e.x, e.y, 1, 0); sprGlow('bio_r1_glow', e.x, e.y, 1, 0, 0.8 + 0.5 * Math.sin(e.t * 4));
+      const [ex, ey] = bioAt(e, 'bio_r1', 86, 137); if (e.hp < e.maxhp * 0.5) glowDot(ex, ey, 14 + 3 * Math.sin(t * 14), 'rgba(255,154,42,0.55)');
+    },
+    onDeath(e) { holdTimeline = false; bossRef = null; flash = Math.max(flash, FLASH_WASH + 0.04); cancelBullets(); bigBlast(e.x, e.y, 70, 10); showBanner('WARDEN DOWN', '', '#ffb347', 2); } });
+  e.boxes = [[-2, 18, 34], [0, -40, 38], [-62, 82, 16], [62, 82, 16]];
+  bossRef = e;
+}
+
+// ---------- the guardian: the bone warship (242 x 331) ----------
+// Phase 1: four gun clusters on its flanks (the upper pair banded rice fans that swing, the lower pair red dart
+// triplets at you); the three faces drop slow orb rings. Phase 2: the cannon arms lob orb shells that burst into rice
+// rings, and the faces throw a five-way rice wheel. Phase 3: the faces are the target: each face spins its own spiral,
+// the amber mouth under them spits twin red dart streams. Every phase ends under a full white flash; death tilts left.
+const OS_CL = { TL: [14, 143, 3, 140], BL: [10, 194, 2, 197], TR: [228, 143, 239, 140], BR: [232, 194, 240, 197] };   // part centre, muzzle
+const OS_ARM = { AL: [42, 292, 38, 324], AR: [200, 292, 204, 324] }, OS_FACES = [[106, 168], [119, 166], [132, 168]], OS_MOUTH = [120, 182];
+const OS_HP = { cl: 80, arm: 170, face: 520 };
+const osAt = (e, u, v) => [e.x - 121 + u, e.y - 165.5 + v];
+function startOssuary() {
+  holdTimeline = true; thornsFlag = true;
+  showNamePlate('OSSUARY', 'GUARDIAN', 'A WARSHIP GROWN FROM BONE', '#ff6b7e', 3); sfx.alarm();
+  const e = spawn({ type: 'ossuary', name: 'OSSUARY', guardian: true, x: 180, y: -230, ty: 150, hp: 0, maxhp: 0, boss: true, big: true, invuln: true, noTouch: true, noSteal: true,
+    score: 30000, deathTilt: -1, ph: 0, tt: 0, clock: 0, em: {}, shells: [], stage: 0, stages: 3, childMax: 0, boxes: [], sw: 0, spin: 0,
+    deathBoxes: [[0, -20, 80], [-60, 40, 50], [60, 40, 50], [0, 110, 50]],
+    update: osUpdate, draw: osDraw,
+    onDeath(e) { bigBlast(e.x, e.y + 20, 110, 18); cancelBullets(); bossRef = null; startVictory(e); } });
+  underAll(e); bossRef = e; e.song = 'bmatriarch';
+  osPhase(e, 1);
+}
+function osPhase(e, p) {
+  e.ph = p; e.tt = 0; e.em = {}; e.pend = false; e.stage = p;
+  const part = (k, u, v, hp, r, dy) => { const o = spawn({ type: 'os_part', part: true, parent: e, big: true, noTouch: true, k, u, v, hp, score: p === 1 ? 3000 : 5000, boxes: [],
+    update(o, dt) { o.t += dt; [o.x, o.y] = osAt(o.parent, o.u, o.v); }, draw() {}, onDeath: osPartGone }); o.boxes = [[0, dy || 0, r]]; [o.x, o.y] = osAt(e, u, v); };
+  if (p === 1) { for (const k in OS_CL) part(k, OS_CL[k][0], OS_CL[k][1], OS_HP.cl, 17); e.childMax = 4 * OS_HP.cl; }
+  else if (p === 2) { for (const k in OS_ARM) part(k, OS_ARM[k][0], OS_ARM[k][1], OS_HP.arm, 24); e.childMax = 2 * OS_HP.arm; showBanner('PHASE 2', 'THE CANNONS', '#ffb347', 2.2); }
+  else { e.childMax = 0; e.invuln = false; e.hp = e.maxhp = OS_HP.face; e.boxes = [[-2, 2, 26]]; showBanner('PHASE 3', 'THREE FACES', '#ffb347', 2.2); }
+}
+const osLive = (e, k) => enemies.some(p => p.parent === e && !p.dead && p.k === k);
+function osPartGone(o) {
+  const e = o.parent;
+  partBlast(o.x, o.y, o.k[0] === 'A' ? 24 : 14, o.k[0] === 'A' ? 4 : 2, 0.3);
+  (e.lost || (e.lost = [])).push(o.k);
+  if (enemies.some(p => p.parent === e && !p.dead && p !== o)) return;
+  e.pend = true; flash = Math.max(flash, FLASH_WASH + 0.04); cancelBullets(); e.shells = []; shake = Math.max(shake, 0.6); sfx.boom(true, o.x);
+  later(1.5, () => { if (e.dead || e.dying) return; osPhase(e, e.ph + 1); });
+}
+function osUpdate(e, dt) {
+  e.t += dt; e.clock += dt;
+  e.y += (e.ty - e.y) * Math.min(1, dt * 0.9);
+  const sw = [0, 22, 40, 58][e.ph], per = [1, 10, 9, 8][e.ph];
+  e.sw += (sw - e.sw) * Math.min(1, dt * 0.8);
+  e.x = 180 - e.sw * Math.sin(e.clock * TAU / per);
+  // shells: big orbs from the cannons that burst into rice rings
+  for (const s of e.shells) { s.t += dt; if (s.t > s.at) { s.done = true; if (eBullets.includes(s.b)) { eBullets.splice(eBullets.indexOf(s.b), 1); explode(s.b.x, s.b.y, 0.6); for (let q = 0; q < 12; q++) eshotX(s.b.x, s.b.y, q * TAU / 12 + s.t, 85, { look: 1 }); } } }
+  e.shells = e.shells.filter(s => !s.done);
+  if (e.pend || cine || Math.abs(e.y - e.ty) > 14) return;
+  e.tt += dt; if (e.tt < 1.0) return;
+  const F = OS_FACES.map(([u, v]) => osAt(e, u, v));
+  if (e.ph === 1) {
+    for (const k of ['TL', 'TR']) if (osLive(e, k)) bioEvery(e, k, 2.4, k === 'TL' ? 0.2 : 1.4, () => {
+      const n = (e.em['n' + k] = (e.em['n' + k] || 0) + 1), s = k === 'TL' ? 1 : -1, a0 = Math.PI / 2 + s * (n % 2 ? 0.55 : 0.2);
+      for (let band = 0; band < 3; band++) later(band * 0.18, () => { if (e.dead || e.pend || !osLive(e, k)) return; const [x, y] = osAt(e, OS_CL[k][2], OS_CL[k][3]);
+        for (let j = 0; j < 7; j++) eshotX(x, y, a0 - 0.45 + j * 0.15 + band * 0.05, 90, { look: 1 }); }); });
+    for (const k of ['BL', 'BR']) if (osLive(e, k)) bioEvery(e, k, 1.9, k === 'BL' ? 0.8 : 1.75, () => {
+      for (let i = 0; i < 3; i++) later(i * 0.09, () => { if (e.dead || e.pend || !osLive(e, k)) return; const [x, y] = osAt(e, OS_CL[k][2], OS_CL[k][3]); for (const w of [-0.12, 0, 0.12]) eshotX(x, y, aim(x, y) + w, 165, null, true); }); });
+    bioEvery(e, 'ring', 3.4, 1.6, () => { const [x, y] = F[1]; for (let q = 0; q < 18; q++) eshotX(x, y, q * TAU / 18 + e.tt * 0.2, 55, { look: 2 }); });
+  } else if (e.ph === 2) {
+    for (const k of ['AL', 'AR']) if (osLive(e, k)) bioEvery(e, k, 2.2, k === 'AL' ? 0.2 : 1.3, () => {
+      const [x, y] = osAt(e, OS_ARM[k][2], OS_ARM[k][3]);
+      for (const w of [-0.35, 0, 0.35]) { const b = eshotX(x, y, Math.PI / 2 + w + (k === 'AL' ? 0.1 : -0.1), 75, { look: 2 }); if (b) e.shells.push({ b, t: 0, at: rand(1.0, 1.3) }); }
+      explode(x, y + 6, 0.5); });
+    bioEvery(e, 'wheel', 0.16, 0.5, () => { e.spin += 0.17; const [x, y] = F[1]; for (let a = 0; a < 5; a++) eshotX(x, y, a * TAU / 5 + e.spin, 72, { look: 1 }); });
+    bioEvery(e, 'dart', 2.9, 2.0, () => { const [x, y] = osAt(e, ...OS_MOUTH); for (let k = 0; k < 5; k++) later(k * 0.08, () => { if (!e.dead && !e.pend) eshotX(x, y, aim(x, y), 165, null, true); }); });
+  } else if (e.ph === 3) {
+    bioEvery(e, 'sp', 0.14, 0, () => { e.spin += 0.19; F.forEach(([x, y], i) => { const dir = i === 1 ? -1 : 1; for (let a = 0; a < 2; a++) eshotX(x, y, a * Math.PI + dir * e.spin + i * 0.7, 74, { look: 1 }); }); });
+    bioEvery(e, 'orb', 3.0, 1.2, () => { const [x, y] = F[1]; for (let q = 0; q < 12; q++) eshotX(x, y, q * TAU / 12 - e.tt * 0.4, 48, { look: 2 }); });
+    bioEvery(e, 'dart', 2.4, 1.0, () => { const [x, y] = osAt(e, ...OS_MOUTH); for (const w of [-0.07, 0.07]) for (let k = 0; k < 7; k++) later(k * 0.07, () => { if (!e.dead && !e.pend) eshotX(x, y, aim(x, y) + w, 165, null, true); }); });
+  }
+  // a destroyed part keeps smouldering
+  if (e.lost && Math.random() < dt * 8) { const k = e.lost[Math.floor(Math.random() * e.lost.length)], P = OS_CL[k] || OS_ARM[k], [x, y] = osAt(e, k[0] === 'A' ? P[0] : (k[1] === 'L' ? 34 : 208), k[0] === 'A' ? 262 : P[1]); spark(x, y, 2, '#ffb347', 60); }
+}
+function osDraw(e) {
+  if (!artOk('bio_b4')) return;
+  for (const [u, v] of [[55, 74], [187, 74]]) { const [x, y] = osAt(e, u, v); glowDot(x, y, 20 + 4 * Math.sin(e.clock * 11 + u), 'rgba(190,170,255,0.45)'); }   // the engines behind its shoulders
+  spr('bio_b4', e.x, e.y, 1, 0);
+  for (const k of ['TL', 'BL', 'TR', 'BR', 'AL', 'AR']) if (!(e.lost && e.lost.includes(k))) spr('bio_b4_' + k, e.x, e.y, 1, 0);
+  sprGlow('bio_b4_glow', e.x, e.y, 1, 0, 0.8 + 0.5 * Math.sin(e.clock * 4));
+  const [mx, my] = osAt(e, ...OS_MOUTH); glowDot(mx, my, (e.ph === 3 ? 18 : 10) + 3 * Math.sin(e.clock * 12), 'rgba(255,154,42,' + (e.ph === 3 ? 0.8 : 0.45) + ')');
+}
+
+// about as long as today's Stage 2 (guardian at ~130 s there, with the Broodline hold in the middle)
+const TL2B = [
+  [1.0, () => showBanner('STAGE 2', 'HIGH ORBIT  ·  BIO ARMOUR TEST', '#9fd8ff', 2.6)],
+  [2.6, () => podSwarm('rain', 8)],
+  [5.5, () => { bioSpear(100); bioSpear(260); }],
+  [9.5, () => podSwarm('left', 6)],
+  [11.5, () => podSwarm('right', 6)],
+  [14, () => bioShell(180)],
+  [18, () => { bioSpear(70); bioSpear(180, { ty: 150 }); bioSpear(290); }],
+  [23, () => podSwarm('rain', 10)],
+  [26, () => { bioShell(100, { ty: 115 }); later(1.2, () => bioShell(260, { ty: 140 })); }],
+  [33, () => spearRow(4)],
+  [37, () => { podSwarm('left', 6); podSwarm('right', 6); }],
+  [40, () => { bioShell(180, { ty: 140 }); bioSpear(60); bioSpear(300); }],
+  [46, () => podSwarm('rain', 12)],
+  [50, () => startBioMid()],
+  [53, () => { bioSpear(90); bioSpear(270); podSwarm('left', 5); }],
+  [57, () => { bioShell(90); bioShell(270, { ty: 150 }); }],
+  [62, () => spearRow(5)],
+  [66, () => podSwarm('rain', 14)],
+  [69, () => { bioShell(180, { hp: 60 }); bioSpear(70); bioSpear(290); }],
+  [75, () => { podSwarm('left', 7); podSwarm('right', 7); }],
+  [78, () => { spearRow(4); later(2, () => bioShell(180, { ty: 150 })); }],
+  [85, () => { podSwarm('rain', 10); bioSpear(120); bioSpear(240); }],
+  [89, () => { bioShell(80, { ty: 120 }); bioShell(280, { ty: 145 }); }],
+  [95, () => spearRow(5)],
+  [99, () => podSwarm('rain', 12)],
+  [102, () => { bioSpear(180, { ty: 120, hp: 22 }); podSwarm('left', 5); podSwarm('right', 5); }],
+  [108, () => startOssuary()],
+];

@@ -6,7 +6,7 @@ function clearField(keepShell) {
   if (!keepShell) clearShell(false);
 }
 function beginStage(n) {
-  stageN = n; TIMELINE = n === 2 ? TL2 : n === 3 ? (stageV2 ? TL3V2 : TL3) : n === 4 ? TL4 : n === 5 ? TL5 : newLook ? TL1N : TL1; stageV2 = (n === 3) && stageV2; thornsFlag = n >= 2; bgT = 0; s4Reset(); dncShade = null;
+  stageN = n; TIMELINE = n === 2 ? (bioLook ? TL2B : TL2) : n === 3 ? (stageV2 ? TL3V2 : TL3) : n === 4 ? TL4 : n === 5 ? TL5 : newLook ? TL1N : TL1; stageV2 = (n === 3) && stageV2; thornsFlag = n >= 2; bgT = 0; s4Reset(); dncShade = null;
   stageStats = { score: score, grafts: stats.grafts, lost: 0, chain: 0, rel: 0, t: 0, grade: null }; goalStageReset();
 }
 function startGame() {
@@ -15,9 +15,10 @@ function startGame() {
   streak = 0; streakT = 0; stats = { grafts: 0, releases: 0, overgrowths: 0, bestStreak: 0 }; continues = 0; contLeft = 0; attract = null; goalRunReset();
   Object.assign(player, { x: 180, y: H + 30, alive: true, inv: 2, respawn: 0, fireCd: 0, enter: 0.9, roll: 0, spin: 0 });
   heatReset();
-  infShip = TEST_BUILD && startKind === 'newship'; infLvl = 0; infFlash = 0;
+  bioLook = TEST_BUILD && (startKind === 'bio' || startKind === 'bioboss');   // Dec 12: the bio-armour Stage 2 flies the infected ship too
+  infShip = TEST_BUILD && (startKind === 'newship' || bioLook); infLvl = 0; infFlash = 0;
   newLook = TEST_BUILD && (startKind === 'new' || startKind === 'newboss' || infShip);
-  const pk = startKind === 'new' || startKind === 'newship' ? 'stage' : startKind === 'newboss' ? 'boss' : startKind;
+  const pk = startKind === 'new' || startKind === 'newship' || startKind === 'bio' ? 'stage' : startKind === 'newboss' || startKind === 'bioboss' ? 'boss' : startKind;
   practice = pk === 'run' ? null : { kind: pk, total: 0 };
   stageV2 = startKind === 'v2';   // Stage 3 v2: the copy runs only from the v2 practice pick
   beginStage(practice ? startStage : 1);
