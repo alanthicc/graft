@@ -271,12 +271,46 @@ function drawGullForm(x, y, bx) {
 }
 function sealedAll() { for (let ri = 0; ri < RING_N.length; ri++) for (let si = 0; si < RING_N[ri]; si++) { const g = rings[ri][si]; if (!g || g.fly > 0) return false; } return true; }
 function sealedRing0() { for (let si = 0; si < RING_N[0]; si++) { const g = rings[0][si]; if (!g || g.fly > 0) return false; } return true; }
+// Dec 11 (Pat, "Wire it in"): the infected ship, test link only (NEW LOOK  ·  INFECTED SHIP on the title). Pat's Gemini
+// v9 prong ship in four stages (clean, light, medium, heavy; tools/art/fx/infected_ship_export.py), its core on the
+// player. The Graft spreads from the core as you graft bullets and pulls back as grafts are lost or released.
+// No armour plates or folds: the seeds still reel in on their tendrils, then show as the flesh on the hull.
+const INF_AT = [1, 10, 22];   // grafts held to reach the light, medium and heavy stage (36 is a full shell)
+let infLvl = 0, infFlash = 0;
+function infStage() { const n = graftCount(); return n >= INF_AT[2] ? 3 : n >= INF_AT[1] ? 2 : n >= INF_AT[0] ? 1 : 0; }
+function drawInfected(p) {
+  const X = Math.round(p.x + gfFlinchX), Y = Math.round(p.y + gfFlinchY), al = ctx.globalAlpha;
+  const lv = state === 'play' ? infStage() : 0;
+  if (lv !== infLvl) { if (lv > infLvl) infFlash = 0.2; infLvl = lv; }
+  if (infFlash > 0) infFlash = Math.max(0, infFlash - 1 / 60);
+  if (victory && victory.thrust > 0) drawCorkBlast(X, Y, victory.thrust, victory.ign || 0);
+  spr('iv_fl' + (Math.floor(t * 20) % 2), X, Y, 1, 0);
+  spr('iv_ship' + lv, X, Y, 1, 0);
+  if (infFlash > 0) {   // a stage step: the hull flashes white and fades, so the spread reads as an event
+    const k = infFlash / 0.2, m = (ctx.getTransform && ctx.getTransform()) || { a: 1, b: 0 };
+    SIL = { col: '#ffffff', base: Math.hypot(m.a, m.b) || 1, rings: [[0, 0.6 * k * k, 'lighter']] };
+    try { spr('iv_ship' + lv, X, Y, 1, 0); } finally { SIL = null; ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = al; }
+  }
+  ctx.globalAlpha = 1;
+  drawShellAt(p.x, p.y, liveShell(), shellK);
+  drawGraftLock(p.x, p.y);
+  drawBuzz();
+  if (relHeld && !relDone && relHeldT > 0.08 && graftCount()) {
+    const k = clamp(relHeldT / 0.4, 0, 1);
+    ctx.strokeStyle = '#ffb347'; ctx.lineWidth = 2;
+    if (PIX) { ctx.fillStyle = '#ffb347'; pxArc(p.x, p.y, 38 * shellK, -Math.PI / 2, -Math.PI / 2 + k * TAU, 1.5); }
+    else { ctx.beginPath(); ctx.arc(p.x, p.y, 38 * shellK, -Math.PI / 2, -Math.PI / 2 + k * TAU); ctx.stroke(); }
+    const pv = previewRelease(true);
+    txt('+' + pv.pts + (pv.n >= 12 ? '  CHAIN+' : ''), p.x, p.y - 44 * shellK, 9, pv.n >= 12 ? '#b8ffcf' : '#ffd79a', 'center');
+  }
+}
 function drawPlayer() {
   const p = player;
-  drawArmourFx(); spDrawFx();
+  if (!infShip) drawArmourFx(); spDrawFx();   // the infected ship has no plates to tear away
   if (!p.alive || shipHidden()) return;
   if (p.inv > 0 && Math.floor(t * 18) % 2 === 0) ctx.globalAlpha = 0.4;
   SHIP_BANK = p.roll || p.spin ? 0 : Math.round(clamp(p.bank || 0, -1, 1) * 2);
+  if (infShip && artOk('iv_ship0')) { SHIP_BANK = 0; drawInfected(p); return; }
   const RA = rollArt(); SHIP_ROLL = RA ? (p.roll || clamp(p.bank || 0, -1, 1) * BANK_MAX) : 0;
   // v38: the Lancer armour, rings 1 and 2 under the hull and ring 0 over it, squeezed with the hull as it banks
   const shell = liveShell(), X = p.x + gfFlinchX, Y = p.y + gfFlinchY, bx = p.roll || p.spin ? 1 : Math.max(0.6, Math.cos(clamp(p.bank || 0, -1, 1) * BANK_MAX * 0.8));

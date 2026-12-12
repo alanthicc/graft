@@ -99,10 +99,11 @@ function updatePlayer(dt) {
   if (state === 'play' && p.fireCd <= 0) {
     p.fireCd = 0.07;
     const sp2 = newLook ? (focusing ? 4 : 9) : focusing ? 3 : 6;   // Dec 11: the NEW LOOK stage tries a heavier main shot (19-draw-shots.js)
-    shots.push({ x: p.x - sp2, y: p.y - 14, vy: -760, dmg: 1 });
-    shots.push({ x: p.x + sp2, y: p.y - 14, vy: -760, dmg: 1 });
+    const sy = infShip ? 50 : 14;   // the infected ship's guns sit up its nose, beside the prongs' roots
+    shots.push({ x: p.x - sp2, y: p.y - sy, vy: -760, dmg: 1 });
+    shots.push({ x: p.x + sp2, y: p.y - sy, vy: -760, dmg: 1 });
     fireArray(p);
-    parts.push({ x: p.x, y: p.y - 16, vx: 0, vy: 0, life: 0.09, max: 0.09, size: (focusing ? 9 : 6) * (newLook ? 1.35 : 1), kind: 'muzzle', color: '#d8fff0' });   // Dec 10 (Pat): a muzzle flash at the nose each volley, bigger on Focus, so the gun reads as firing hard
+    parts.push({ x: p.x, y: p.y - (infShip ? 54 : 16), vx: 0, vy: 0, life: 0.09, max: 0.09, size: (focusing ? 9 : 6) * (newLook ? 1.35 : 1), kind: 'muzzle', color: '#d8fff0' });   // Dec 10 (Pat): a muzzle flash at the nose each volley, bigger on Focus, so the gun reads as firing hard
     sfx.shot();
   }
 }

@@ -15,8 +15,9 @@ function startGame() {
   streak = 0; streakT = 0; stats = { grafts: 0, releases: 0, overgrowths: 0, bestStreak: 0 }; continues = 0; contLeft = 0; attract = null; goalRunReset();
   Object.assign(player, { x: 180, y: H + 30, alive: true, inv: 2, respawn: 0, fireCd: 0, enter: 0.9, roll: 0, spin: 0 });
   heatReset();
-  newLook = TEST_BUILD && (startKind === 'new' || startKind === 'newboss');
-  const pk = startKind === 'new' ? 'stage' : startKind === 'newboss' ? 'boss' : startKind;
+  infShip = TEST_BUILD && startKind === 'newship'; infLvl = 0; infFlash = 0;
+  newLook = TEST_BUILD && (startKind === 'new' || startKind === 'newboss' || infShip);
+  const pk = startKind === 'new' || startKind === 'newship' ? 'stage' : startKind === 'newboss' ? 'boss' : startKind;
   practice = pk === 'run' ? null : { kind: pk, total: 0 };
   stageV2 = startKind === 'v2';   // Stage 3 v2: the copy runs only from the v2 practice pick
   beginStage(practice ? startStage : 1);

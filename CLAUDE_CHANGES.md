@@ -49,3 +49,15 @@ Full `npm test` green after the merge.
 ## Dec 11: glow filter toned down (Global changes thread)
 - src/game/00b-post.js: the bloom bright pass now starts at 70% brightness (was 38%), so only bullets, fire, cores and flashes glow; steel, clouds and enemy bodies no longer haze. Bloom strength 0.5 (was 0.62). No colour split at rest (it still kicks in on shakes and flashes). Teal shadow lift and highlight roll-off are off. Vignette lighter (0.8, was 0.6). Pat: "Tone it down".
 - music/hangar.mp3 is now in the repo (Pat: "Add it"), so the Pages build plays the hangar song from 0:08.7.
+
+## Dec 11: test-only INFECTED SHIP pick (branch claude/s1-newlook, not on main)
+
+Pat's settled player ship (the Gemini v9 prong ship) in four infection stages, wired into the test build only.
+`TEST_BUILD` title pick `NEW LOOK  ·  INFECTED SHIP` (`startKind === 'newship'`) runs the NEW LOOK Stage 1 with it.
+`infShip` (05-state.js) gates everything; the main game is unchanged.
+
+- **Sprites:** `art/pixel/iv_ship0..3` (clean, light, medium, heavy; 74x106, pivot on the core) and `iv_fl0/1`
+  (engine flames), from `art/gen/player_v9_*.png` by `tools/art/fx/infected_ship_export.py`.
+- **Drawing:** `drawInfected()` in 17-draw-ship.js; no armour plates, folds or plate tear-away effects. Stage from
+  `graftCount()`: 1, 10 and 22 grafts for light, medium, heavy (`INF_AT`); a stage step flashes the hull white.
+- **Shots:** the main volley and muzzle flash come from the nose (`p.y - 50`) on this ship.
