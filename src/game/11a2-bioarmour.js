@@ -56,7 +56,10 @@ function bioSpear(x, o) {
       bioEvery(e, 'fan', 1.35, 0.3, () => { for (const u of [33, 47, 63]) { const [bx, by] = bioAt(e, 'bio_r4', u, 166); for (let j = -1; j <= 1; j++) eshotX(bx, by, Math.PI / 2 + j * 0.16 + (u - 48) * 0.012, 100, { look: 1 }); } });
       if (thornsOn()) bioEvery(e, 'dart', 2.1, 1.0, () => { for (const u of [10, 89]) { const [bx, by] = bioAt(e, 'bio_r4', u, 122); for (let k = 0; k < 2; k++) later(k * 0.1, () => { if (!e.dead) eshotX(bx, by, aim(bx, by), 160, null, true); }); } });
     },
-    draw(e) { spr('bio_r4', e.x, e.y, 1, 0); sprGlow('bio_r4_glow', e.x, e.y, 1, 0, 0.7 + 0.4 * Math.sin(e.t * 5 + e.ph)); } });
+    draw(e) {   // banks into its sway with frames rendered in Blender (bio_r4_k0..k6 = -30..+30 degrees, k3 level)
+      const vx = e.t < e.hold ? Math.cos(e.t * 1.1 + e.ph) * 11 : 0;   // its sway speed: up to 20 degrees at the fastest
+      const k = 'bio_r4_k' + (3 + Math.max(-3, Math.min(3, Math.round(-vx * 0.2))));
+      spr(k, e.x, e.y, 1, 0); sprGlow(k + '_glow', e.x, e.y, 1, 0, 0.7 + 0.4 * Math.sin(e.t * 5 + e.ph)); } });
   e.boxes = [[0, -12, 30], [0, -56, 16], [0, 30, 18]];
   return e;
 }

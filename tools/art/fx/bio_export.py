@@ -34,6 +34,10 @@ def main():
     for k, f in [('bio_pod', 'pod_s'), ('bio_r4', 'r4_s'), ('bio_r5', 'r5_s'), ('bio_r1', 'bio_l')]:
         a = np.asarray(Image.open(f'{SRC}/{f}.png').convert('RGBA')).copy(); put(k, a); extras(k, a)
     shell_parts(put, extras)
+    # Dec 12 (Pat: "Wow! Yes batch it"): the spearhead's bank frames, rendered in Blender from a raised model painted
+    # with its Gemini picture (tools/art/blender/spear_*.py), -30..+30 degrees in 10s, same 98 x 168 as bio_r4
+    for i, d in enumerate([-30, -20, -10, 0, 10, 20, 30]):
+        a = np.asarray(Image.open(f'{SRC}/r4bank/px_{d:+03d}.png').convert('RGBA')).copy(); put(f'bio_r4_k{i}', a); extras(f'bio_r4_k{i}', a)
     # the boss: 242 x 331
     im = np.asarray(Image.open(f'{SRC}/b4_s.png').convert('RGBA')).copy()
     H, W = im.shape[:2]; A = im[..., 3] > 0; yy, xx = np.mgrid[0:H, 0:W]
