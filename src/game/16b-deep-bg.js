@@ -135,7 +135,7 @@ function drawOrbit() {
   // the hive's nest, far ahead and slowly growing, lit by the planet
   const nestK = clamp(bgT / 95, 0, 1);
   drawHive(250, 120 + 10 * Math.sin(t * 0.2), 0.5 + 0.5 * nestK, 0.15 + 0.35 * nestK);
-  if (stageN === 2) drawSacDrift();
+  if (stageN === 2 && !bioLook) drawSacDrift();   // Dec 12 (Pat): no falling Matriarch debris in the bio-armour Stage 2
   // the world falling away below: the pixel world (tools/art/fx/orbit_world.py) drifts down slowly for about
   // 14 seconds, with the air war still going on over its surface
   if (artOk('planet_px') && bgT < 16) {

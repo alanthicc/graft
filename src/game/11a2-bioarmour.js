@@ -5,6 +5,8 @@
 // (heavy), round 1 (sentinel) and the bone warship (guardian, three phases). BIO ARMOUR · GUARDIAN goes straight to it.
 // Rendered look: rule 7 relaxed for these as a trial (thousands of colours); rule 1 holds (one art pixel = 2 screen
 // pixels, spr(k, x, y, 1), no free rotation). Art: tools/art/fx/bio_export.py (bio_*).
+// Dec 12 8:33 AM (Pat): "remove the extra extra large seed pod bullets... look like beach balls": every big orb (look 2)
+// is now a small seed (look 0); the falling Matriarch debris is off in this build (16b-deep-bg).
 let bioLook = false;
 const bioAt = (e, k, u, v) => [e.x - ART_DIM[k].w / 2 + u, e.y - ART_DIM[k].h / 2 + v];   // art pixel (u, v) of sprite k drawn at e
 function bioEvery(e, id, period, offset, fn) { const at = e.em[id] ?? (e.em[id] = offset); if (e.tt >= at) { fn(); e.em[id] = at + period; } }
@@ -77,7 +79,7 @@ function bioShell(x, o) {
       // a burst of the spiral every 2.6 s, 1.3 s long
       const cyc = (e.tt - 0.6) % 2.6;
       if (e.tt > 0.6 && cyc < 1.3) bioEvery(e, 'sp', 0.11, 0.6, () => { e.spin += 0.29; const [bx, by] = bioAt(e, 'bio_r5', 62, 94); for (const s of [1, -1]) eshotX(bx, by, Math.PI / 2 + s * Math.sin(e.spin) * 1.1, 92, { look: 1 }); });
-      bioEvery(e, 'ring', 3.0, 1.6, () => { const [bx, by] = bioAt(e, 'bio_r5', 62, 36); for (let q = 0; q < 14; q++) eshotX(bx, by, q * TAU / 14 + e.tt, 58, { look: 2 }); });
+      bioEvery(e, 'ring', 3.0, 1.6, () => { const [bx, by] = bioAt(e, 'bio_r5', 62, 36); for (let q = 0; q < 14; q++) eshotX(bx, by, q * TAU / 14 + e.tt, 58, { look: 0 }); });
       if (thornsOn()) bioEvery(e, 'dart', 2.8, 2.2, () => { for (const u of [30, 101]) { const [bx, by] = bioAt(e, 'bio_r5', u, 12); eshotX(bx, by, aim(bx, by), 155, null, true); } });
     },
     draw(e) { spr('bio_r5', e.x, e.y, 1, 0); sprGlow('bio_r5_glow', e.x, e.y, 1, 0, 0.7 + 0.4 * Math.sin(e.t * 4 + e.ph)); } });
@@ -103,7 +105,7 @@ function startBioMid() {
       const late = e.hp < e.maxhp * 0.5, eye = bioAt(e, 'bio_r1', 86, 137);
       if (!late) {
         bioEvery(e, 'arm', 1.6, 0.4, () => { e.side = -(e.side || 1); const [bx, by] = bioAt(e, 'bio_r1', e.side < 0 ? 22 : 152, 226); for (const w of [-0.1, 0, 0.1]) for (let k = 0; k < 6; k++) later(k * 0.07, () => { if (!e.dead) eshotX(bx, by, aim(bx, by) + w, 150, null, true); }); });
-        bioEvery(e, 'ring', 2.4, 1.2, () => { for (let q = 0; q < 16; q++) eshotX(eye[0], eye[1], q * TAU / 16 + e.tt * 0.3, 60, { look: 2 }); });
+        bioEvery(e, 'ring', 2.4, 1.2, () => { for (let q = 0; q < 16; q++) eshotX(eye[0], eye[1], q * TAU / 16 + e.tt * 0.3, 60, { look: 0 }); });
       } else {
         bioEvery(e, 'sp', 0.12, 0, () => { e.spin += 0.21; for (let a = 0; a < 3; a++) eshotX(eye[0], eye[1], a * TAU / 3 + e.spin, 80, { look: 1 }); });
         bioEvery(e, 'fan', 2.2, 0.8, () => { for (const u of [22, 152]) { const [bx, by] = bioAt(e, 'bio_r1', u, 226); const a0 = aim(bx, by); for (let j = -4; j <= 4; j++) eshotX(bx, by, a0 + j * 0.14, 95, { look: 1 }); } });
@@ -176,17 +178,17 @@ function osUpdate(e, dt) {
         for (let j = 0; j < 7; j++) eshotX(x, y, a0 - 0.45 + j * 0.15 + band * 0.05, 90, { look: 1 }); }); });
     for (const k of ['BL', 'BR']) if (osLive(e, k)) bioEvery(e, k, 1.9, k === 'BL' ? 0.8 : 1.75, () => {
       for (let i = 0; i < 3; i++) later(i * 0.09, () => { if (e.dead || e.pend || !osLive(e, k)) return; const [x, y] = osAt(e, OS_CL[k][2], OS_CL[k][3]); for (const w of [-0.12, 0, 0.12]) eshotX(x, y, aim(x, y) + w, 165, null, true); }); });
-    bioEvery(e, 'ring', 3.4, 1.6, () => { const [x, y] = F[1]; for (let q = 0; q < 18; q++) eshotX(x, y, q * TAU / 18 + e.tt * 0.2, 55, { look: 2 }); });
+    bioEvery(e, 'ring', 3.4, 1.6, () => { const [x, y] = F[1]; for (let q = 0; q < 18; q++) eshotX(x, y, q * TAU / 18 + e.tt * 0.2, 55, { look: 0 }); });
   } else if (e.ph === 2) {
     for (const k of ['AL', 'AR']) if (osLive(e, k)) bioEvery(e, k, 2.2, k === 'AL' ? 0.2 : 1.3, () => {
       const [x, y] = osAt(e, OS_ARM[k][2], OS_ARM[k][3]);
-      for (const w of [-0.35, 0, 0.35]) { const b = eshotX(x, y, Math.PI / 2 + w + (k === 'AL' ? 0.1 : -0.1), 75, { look: 2 }); if (b) e.shells.push({ b, t: 0, at: rand(1.0, 1.3) }); }
+      for (const w of [-0.35, 0, 0.35]) { const b = eshotX(x, y, Math.PI / 2 + w + (k === 'AL' ? 0.1 : -0.1), 75, { look: 0 }); if (b) e.shells.push({ b, t: 0, at: rand(1.0, 1.3) }); }
       explode(x, y + 6, 0.5); });
     bioEvery(e, 'wheel', 0.16, 0.5, () => { e.spin += 0.17; const [x, y] = F[1]; for (let a = 0; a < 5; a++) eshotX(x, y, a * TAU / 5 + e.spin, 72, { look: 1 }); });
     bioEvery(e, 'dart', 2.9, 2.0, () => { const [x, y] = osAt(e, ...OS_MOUTH); for (let k = 0; k < 5; k++) later(k * 0.08, () => { if (!e.dead && !e.pend) eshotX(x, y, aim(x, y), 165, null, true); }); });
   } else if (e.ph === 3) {
     bioEvery(e, 'sp', 0.14, 0, () => { e.spin += 0.19; F.forEach(([x, y], i) => { const dir = i === 1 ? -1 : 1; for (let a = 0; a < 2; a++) eshotX(x, y, a * Math.PI + dir * e.spin + i * 0.7, 74, { look: 1 }); }); });
-    bioEvery(e, 'orb', 3.0, 1.2, () => { const [x, y] = F[1]; for (let q = 0; q < 12; q++) eshotX(x, y, q * TAU / 12 - e.tt * 0.4, 48, { look: 2 }); });
+    bioEvery(e, 'orb', 3.0, 1.2, () => { const [x, y] = F[1]; for (let q = 0; q < 12; q++) eshotX(x, y, q * TAU / 12 - e.tt * 0.4, 48, { look: 0 }); });
     bioEvery(e, 'dart', 2.4, 1.0, () => { const [x, y] = osAt(e, ...OS_MOUTH); for (const w of [-0.07, 0.07]) for (let k = 0; k < 7; k++) later(k * 0.07, () => { if (!e.dead && !e.pend) eshotX(x, y, aim(x, y) + w, 165, null, true); }); });
   }
   // a destroyed part keeps smouldering
