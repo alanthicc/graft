@@ -28,11 +28,13 @@ ob = bpy.data.objects.new('spear', me); bpy.context.scene.collection.objects.lin
 # mirror the relief under itself so a banked body shows a belly, not an empty shell
 mod = ob.modifiers.new('mir', 'MIRROR'); mod.use_axis = (False, False, True); mod.use_mirror_merge = False
 mat = bpy.data.materials.new('m'); mat.use_nodes = True; nt = mat.node_tree; bs = nt.nodes['Principled BSDF']
-tex = nt.nodes.new('ShaderNodeTexImage'); tex.image = bpy.data.images.load('/home/user/blend/r4_col.png'); tex.interpolation = 'Cubic'
+tex = nt.nodes.new('ShaderNodeTexImage'); tex.image = bpy.data.images.load('/home/user/blend/r4_col2.png'); tex.interpolation = 'Cubic'
 # the picture already has light painted in: flatten it a little so Blender's light does the shaping
 hsv = nt.nodes.new('ShaderNodeHueSaturation'); hsv.inputs['Value'].default_value = 1.0
 nt.links.new(tex.outputs['Color'], hsv.inputs['Color']); nt.links.new(hsv.outputs['Color'], bs.inputs['Base Color'])
 nt.links.new(tex.outputs['Alpha'], bs.inputs['Alpha'])
+em = nt.nodes.new('ShaderNodeTexImage'); em.image = bpy.data.images.load('/home/user/blend/r4_emit.png'); em.interpolation = 'Cubic'
+nt.links.new(em.outputs['Color'], bs.inputs['Emission Color']); bs.inputs['Emission Strength'].default_value = 2.4   # the engine port glows whatever the light
 bs.inputs['Roughness'].default_value = 0.45; bs.inputs['Specular IOR Level'].default_value = 0.35
 if hasattr(mat, 'blend_method'): mat.blend_method = 'CLIP'
 me.materials.append(mat)
