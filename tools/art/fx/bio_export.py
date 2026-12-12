@@ -123,7 +123,11 @@ def shell_parts(put, extras):
     src[..., 0] -= ex * 0.9; src[..., 2] -= ex * 0.9
     src, al = src[176:868, 51:973], al[176:868, 51:973]; WA, HA = 128, 96
     r, g, b = src[..., 0], src[..., 1], src[..., 2]
-    amb = (((r - b) > 0.27) & (r > 0.55) & (g > 0.35) & (g < 0.8)).astype(np.float32) * al
+    # Dec 12 (Pat: "reduce the orange look when the shell enemy spreads open"): amber is the orbs and the veins only,
+    # by hue (24-55 deg), strong saturation and brightness; the reddish highlights on the muscle stay wine
+    mx, mn = src.max(-1), src.min(-1); dd = np.maximum(mx - mn, 1e-4); sat = dd / np.maximum(mx, 1e-4)
+    hue = np.where(mx == r, ((g - b) / dd) % 6, np.where(mx == g, (b - r) / dd + 2, (r - g) / dd + 4)) * 60
+    amb = ((hue > 24) & (hue < 55) & (sat > 0.5) & (mx > 0.62)).astype(np.float32) * al
     def rs(x, f): return np.array(Image.fromarray(x).resize((WA, HA), f)).astype(np.float32) / 255
     c = rs((np.clip(src, 0, 1) * 255).astype(np.uint8), Image.LANCZOS)
     c = np.array(Image.fromarray((np.clip(c, 0, 1) * 255).astype(np.uint8)).filter(ImageFilter.UnsharpMask(radius=1.2, percent=70, threshold=2))).astype(np.float32) / 255
@@ -134,6 +138,8 @@ def shell_parts(put, extras):
     cc = np.zeros((H, W, 3), np.float32); cc[1:1 + HA, 1:1 + WA] = c
     f[s, :3] = np.clip(cc[s] * 255 + 0.5, 0, 255); f[s, 3] = 255
     p = np.pad(s, 1); ring = (p[:-2, 1:-1] | p[2:, 1:-1] | p[1:-1, :-2] | p[1:-1, 2:]) & ~s; f[ring] = [12, 14, 18, 255]
-    put('bio_r5_F', f); extras('bio_r5_F', f)
+    put('bio_r5_F', f)
+    gm = np.zeros((H, W), bool); gm[1:1 + HA, 1:1 + WA] = am > 0.2   # the glow: the same orbs and veins, nothing else
+    g = np.zeros_like(f); g[gm & s] = f[gm & s]; put('bio_r5_F_glow', g)
 
 if __name__ == '__main__': main()

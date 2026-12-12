@@ -178,25 +178,50 @@ const SHELL_VEINS = SHELL_VEIN_PTS.map(pts => {   // Catmull-Rom through the poi
   }
   return out;
 });
+// Dec 12 (Pat: "make the energy more of a glow that fills the line to the cannon"): each channel is a dark groove
+// in the flesh that fills with light from the orb down to the muzzle as the shell opens, reaching the muzzle as the
+// spiral starts, then holds full (a slow shimmer runs down it) and fades as the halves shut. Every channel pixel
+// knows how far along its vein it sits (SHELL_GLOW), so the fill front moves one art pixel at a time.
+const SHELL_GLOW = SHELL_VEINS.map(pth => {
+  const best = new Map();
+  pth.forEach(([x, y], i) => { for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) {
+    const r = Math.max(Math.abs(dx), Math.abs(dy)); if (r === 2 && dx && dy) continue;   // a soft, rounded edge
+    const k = (x + dx) + ',' + (y + dy), o = best.get(k);
+    if (!o || r < o[3] || (r === o[3] && i < o[2])) best.set(k, [x + dx, y + dy, i, r]);
+  } });
+  return [...best.values()];
+});
+function shellFill(e) {   // 0..1: how far down the channels the light has come in this burst
+  if (e.tt < 0.3) return 0;
+  const q = (e.tt - 0.3) % 2.6; return q < 1.6 ? Math.max(0, Math.min(1, (q - 0.04) / 0.32)) : 1;
+}
 function shellVeins(e) {
-  const on = Math.max(0, Math.min(1, (e.op - 0.5) * 2)); if (!(on > 0) && !(e.brk && (e.brk.L || e.brk.R))) return;
-  const x0 = Math.round(e.x) - 65, y0 = Math.round(e.y) - 49;
+  const on = Math.max(0, Math.min(1, (e.op - 0.2) * 1.25)); if (!(on > 0) && !(e.brk && (e.brk.L || e.brk.R))) return;
+  const x0 = Math.round(e.x) - 65, y0 = Math.round(e.y) - 49, fl = shellFill(e);
+  const litOf = (v) => e.brk && e.brk[v < 2 ? 'L' : 'R'] ? Math.max(on, 0.7) : on;   // a bare side stays lit
+  const fillOf = (v) => e.brk && e.brk[v < 2 ? 'L' : 'R'] ? 1 : fl;
   ctx.save();
-  // a dark groove either side first, so the lit line reads against the amber flesh and the pale cannon
-  const litOf = (v) => Math.max(on, e.brk && e.brk[v < 2 ? 'L' : 'R'] ? 0.7 : 0);   // a bare side stays lit
+  // the empty channel: a dark groove the whole way, so the light reads as filling it
   ctx.fillStyle = '#1a0406';
-  for (let v = 0; v < SHELL_VEINS.length; v++) { const lit = litOf(v), pth = SHELL_VEINS[v], n = Math.ceil(pth.length * Math.min(1, lit / 0.7));
-    ctx.globalAlpha = 0.8 * Math.min(1, lit); for (let i = 0; i < n; i++) ctx.fillRect(x0 + pth[i][0] - 1, y0 + pth[i][1], 3, 1); }
-  ctx.globalCompositeOperation = 'lighter';
-  for (let v = 0; v < SHELL_VEINS.length; v++) {
+  for (let v = 0; v < SHELL_VEINS.length; v++) { const pth = SHELL_VEINS[v]; ctx.globalAlpha = 0.75 * Math.min(1, litOf(v));
+    for (const [x, y] of pth) ctx.fillRect(x0 + x - 1, y0 + y, 3, 1); }
+  // the light: one level per pixel (the brightest of any channel over it), so shared stretches don't add up
+  const lv = new Map();
+  for (let v = 0; v < SHELL_GLOW.length; v++) {
     const lit = litOf(v); if (!(lit > 0)) continue;
-    const pth = SHELL_VEINS[v], n = Math.ceil(pth.length * Math.min(1, lit / 0.7)), head = (e.tt * 70 + v * 9) % 16;
-    for (let i = 0; i < n; i++) {
-      const k = (i - head + 1600) % 16;   // pulses every 16 px, running from the orb to the muzzle
-      const a = k < 1 ? 1 : k < 3 ? 0.85 : k < 6 ? 0.6 : 0.38;
-      ctx.fillStyle = k < 1 ? '#fff0c4' : k < 3 ? '#ffc25a' : '#ff8a2e';
-      ctx.globalAlpha = a * lit; ctx.fillRect(x0 + pth[i][0], y0 + pth[i][1], 1, 1);
+    const len = SHELL_VEINS[v].length, n = fillOf(v) * len;
+    for (const [x, y, i, r] of SHELL_GLOW[v]) {
+      if (i > n) continue;
+      const front = n < len ? Math.max(0, 1 - (n - i) / 4) : 0;   // the hot leading edge while it fills
+      const shim = 0.86 + 0.14 * Math.sin(i * 0.45 - e.tt * 7 + v);
+      let l = (r === 0 ? 1 : r === 1 ? 0.42 : 0.16) * shim + front * (r === 0 ? 0.6 : r === 1 ? 0.35 : 0.12);
+      l *= lit; const k = x + y * 256; if (!(lv.get(k) >= l)) lv.set(k, l);
     }
+  }
+  ctx.globalCompositeOperation = 'lighter';
+  for (const [k, l] of lv) {
+    ctx.fillStyle = l > 1.05 ? '#fff3d0' : l > 0.7 ? '#ffd98a' : l > 0.3 ? '#ffb24c' : '#e8792a';
+    ctx.globalAlpha = Math.min(1, l > 0.7 ? l * 0.9 : l * 1.1); ctx.fillRect(x0 + (k % 256), y0 + Math.floor(k / 256), 1, 1);
   }
   ctx.restore();
 }
