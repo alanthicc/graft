@@ -24,7 +24,7 @@ bullet patterns. Claude made the enemies' art, moves and attacks; this note says
 | `bioFighter(x0, dir, { hp, red })` | One fighter (dir 1 snakes right first, -1 left). | Build your own lines |
 | `bioSpear(x, { ty, hp, hold })` | Spearhead: drops in, holds ~4.6 s firing rice fans, dives off. hp 16. | Regular |
 | `spearRow(n)` | n spearheads across the screen. | Wall |
-| `bioShell(x, { ty, hp })` | Split shell: opens, fires a spiral, shuts; shoot the halves off. hp ~40. | Heavy |
+| `bioShell(x, { ty, hp })` | Split shell: opens, fires a spiral, shuts; shoot the halves off. hp 50. | Heavy |
 | `bioLancer(x, { ty, hold, hp })` | Laser carrier: sways and burns two pink beams straight down from its orbs every 4.4 s (every other burst they start leaning out and close). Safe lane between the beams; rice fan from the eye; red darts with thorns. hp 42, hold 13 s. | Lane maker |
 | `bioHive(x, { ty, hold, hp })` | Hive carrier: big and slow, releases its flank seed pods one by one (1.5 s), slow seed rings from both flanks, spills 4 pods when killed. hp 110, hold 15 s. | Mini-carrier |
 | `startBioMid()` | Bone Warden midboss (holds the timeline, leaves after 34 s). | Midboss |
