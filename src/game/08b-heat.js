@@ -73,16 +73,20 @@ function splashRamp(s) {
   if (k === 'pearl') return SPLASH_RAMP.pearl;
   return SPLASH_RAMP.mint;
 }
+// Dec 12 10:20 AM (Pat: "I want the splash effect more. Generous. Everything is over exaggerated on these games"):
+// about twice the first size: a wide splat, a hot flare inside a soft halo, a crown of droplets thrown out along the
+// surface and a spray back toward the shooter, some of them fat. Still drawn under the enemy bullets.
 function shotSplash(s, x, y, big) {
-  if (parts.length > 950) return;
+  if (parts.length > 1000) return;
   const ramp = splashRamp(s), sp = Math.hypot(s.vx || 0, s.vy || -1) || 1, ux = (s.vx || 0) / sp, uy = (s.vy || -1) / sp, back = Math.atan2(-uy, -ux);
-  const m = big ? 1.4 : 1;
-  parts.push({ x, y, vx: 0, vy: 0, life: 0.1, max: 0.1, size: 4 * m, kind: 'splat', ang: back + Math.PI / 2, ramp });
-  parts.push({ x: x - ux * 2, y: y - uy * 2, vx: 0, vy: 0, life: 0.09, max: 0.09, size: 3.5 * m, kind: 'muzzle', color: ramp[2] });   // the energy flaring where it lands
-  const n = (big ? 8 : 5) + (Math.random() < 0.5 ? 1 : 0);
+  const m = big ? 1.35 : 1;
+  parts.push({ x, y, vx: 0, vy: 0, life: 0.13, max: 0.13, size: 8 * m, kind: 'splat', ang: back + Math.PI / 2, ramp });
+  parts.push({ x: x - ux * 3, y: y - uy * 3, vx: 0, vy: 0, life: 0.14, max: 0.14, size: 6.5 * m, kind: 'muzzle', color: ramp[2], fa: 0.4 });   // soft halo
+  parts.push({ x: x - ux * 2, y: y - uy * 2, vx: 0, vy: 0, life: 0.1, max: 0.1, size: 3.5 * m, kind: 'muzzle', color: ramp[1] });   // hot flare
+  const n = (big ? 13 : 10) + (Math.random() < 0.5 ? 1 : 0);
   for (let i = 0; i < n; i++) {
-    const side = i < 2, a = side ? back + (i ? 1 : -1) * rand(1.15, 1.45) : back + rand(-0.8, 0.8), v = (side ? rand(110, 170) : rand(150, 280)) * m, L = rand(0.14, 0.26);
-    parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: L, max: L, size: 1, kind: 'spl', ramp, big: i === 2 || (big && i === 3) });
+    const side = i < 4, a = side ? back + (i & 1 ? 1 : -1) * rand(1.05, 1.5) : back + rand(-0.95, 0.95), v = (side ? rand(150, 240) : rand(200, 380)) * m, L = rand(0.2, 0.36);
+    parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: L, max: L, size: 1, kind: 'spl', ramp, big: i % 3 === 0 });
   }
 }
 const HIT_CHIP = ['#4a5361', '#7f8a98', '#b9c2cc'];   // shared steel ramp (tools/art/onramps.py R['steel'])

@@ -400,12 +400,13 @@ function drawHits(dot) {
       const a = 1 - q.life / q.max, r = q.ramp, i = Math.min(r.length - 2, Math.floor(a * (r.length - 1)));
       ctx.fillStyle = r[Math.min(r.length - 1, i + 2)]; dot(q.x - q.vx * 0.03, q.y - q.vy * 0.03, 1);
       ctx.fillStyle = r[i + 1]; dot(q.x - q.vx * 0.015, q.y - q.vy * 0.015, 1);
-      ctx.fillStyle = r[i]; dot(q.x, q.y, q.big && a < 0.6 ? 2 : 1);
+      ctx.fillStyle = r[i]; dot(q.x, q.y, q.big && a < 0.7 ? 2 : 1);
     }
     else if (q.kind === 'splat') {   // the flat splat where the shot lands, opening out along the surface
       const a = 1 - q.life / q.max, r = q.ramp, L = Math.round(1 + q.size * Math.sqrt(a)), c = Math.cos(q.ang), d = Math.sin(q.ang);
-      ctx.fillStyle = r[a < 0.5 ? 1 : 2]; for (let j = -L; j <= L; j++) dot(q.x + c * j, q.y + d * j, 1);
-      ctx.fillStyle = r[0]; dot(q.x, q.y, a < 0.5 ? 2 : 1);
+      ctx.fillStyle = r[a < 0.5 ? 2 : 3]; for (let j = -L; j <= L; j++) dot(q.x + c * j, q.y + d * j, Math.abs(j) < L * 0.6 ? 2 : 1);
+      ctx.fillStyle = r[a < 0.5 ? 1 : 2]; for (let j = -L + 1; j < L; j++) dot(q.x + c * j, q.y + d * j, 1);
+      ctx.fillStyle = r[0]; dot(q.x, q.y, a < 0.5 ? 3 : 2);
     }
     else if (q.kind === 'chip') { if (q.life / q.max > 0.15) { ctx.fillStyle = q.color; dot(q.x, q.y, q.size); } }
     else if (q.kind === 'hit') {   // a four-point star: a white heart and arms that shrink, the arms cooling a step
@@ -427,7 +428,7 @@ function drawParts() {
     if (q.kind === 'spark' || q.kind === 'sip') { ctx.globalAlpha = k; ctx.fillStyle = q.color; ctx.fillRect(q.x - q.size / 2, q.y - q.size / 2, q.size, q.size); }
     else if (q.kind === 'twk') drawTwinkle(q, k, (x1, y1, x2, y2, w) => { ctx.strokeStyle = ctx.fillStyle; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); });
     else if (q.kind === 'ring') { ctx.globalAlpha = k; ctx.strokeStyle = '#fff6dc'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(q.x, q.y, q.size * (1.2 - k), 0, TAU); ctx.stroke(); }
-    else if (q.kind === 'muzzle') { ctx.globalAlpha = k; ctx.fillStyle = q.color; ctx.beginPath(); ctx.arc(q.x, q.y, q.size * (1.4 - k * 0.6), 0, TAU); ctx.fill(); }
+    else if (q.kind === 'muzzle') { ctx.globalAlpha = k * (q.fa || 1); ctx.fillStyle = q.color; ctx.beginPath(); ctx.arc(q.x, q.y, q.size * (1.4 - k * 0.6), 0, TAU); ctx.fill(); }
     else if (q.kind === 'crack') { ctx.globalAlpha = k; ctx.strokeStyle = q.color; ctx.lineWidth = q.size * (0.4 + k); ctx.beginPath(); ctx.moveTo(q.x, q.y); ctx.lineTo(q.x2, q.y2); ctx.stroke(); }
     else if (q.kind === 'wave') { const wr = q.size * (1.05 - k * (q.clear ? 0.4 : 0.6)); if (q.clear) { ctx.globalAlpha = k * 0.2; ctx.fillStyle = '#ffd79a'; ctx.beginPath(); ctx.arc(player.x, player.y, wr, 0, TAU); ctx.fill(); } ctx.globalAlpha = k * 0.7; ctx.strokeStyle = '#ffd79a'; ctx.lineWidth = 2 + 4 * k; ctx.beginPath(); ctx.arc(player.x, player.y, wr, 0, TAU); ctx.stroke(); }   // Dec 10 (Pat): a clearing wave starts at 0.65 of its size, so the ring is the edge of what's being cleared; decorative waves keep 0.45. The filled disc under a clearing wave makes the release read as a blast, not a circle.
     else if (q.kind === 'halo') { ctx.globalAlpha = k * 0.12; ctx.fillStyle = '#ffd79a'; ctx.beginPath(); ctx.arc(player.x, player.y, q.size, 0, TAU); ctx.fill(); }   // Dec 10 (Pat): the glow that lingers at a release wave's full reach after the ring passes
@@ -463,7 +464,7 @@ function drawPartsPix() {
     const k = q.life / q.max;
     if (q.kind === 'spark' || q.kind === 'sip') { ctx.globalAlpha = qa(k); ctx.fillStyle = q.color; artDot(q.x, q.y, q.size * 0.75); }
     else if (q.kind === 'ring') { ctx.globalAlpha = k; ctx.fillStyle = '#fff6dc'; pxDisc(q.x, q.y, q.size * (1.2 - k), 1.5); }
-    else if (q.kind === 'muzzle') { ctx.globalAlpha = k; ctx.fillStyle = q.color; pxDisc(q.x, q.y, q.size * (1.4 - k * 0.6)); }
+    else if (q.kind === 'muzzle') { ctx.globalAlpha = k * (q.fa || 1); ctx.fillStyle = q.color; pxDisc(q.x, q.y, q.size * (1.4 - k * 0.6)); }
     else if (q.kind === 'crack') { ctx.globalAlpha = qa(k); ctx.fillStyle = q.color; pxLine(q.x, q.y, q.x2, q.y2, q.size * (0.4 + k)); ctx.fillStyle = '#ffffff'; pxLine(q.x, q.y, q.x2, q.y2, q.size * 0.35 * k); }
     else if (q.kind === 'wave') { const wr = q.size * (1.05 - k * (q.clear ? 0.4 : 0.6)); if (q.clear) { ctx.globalAlpha = k * 0.2; ctx.fillStyle = '#ffd79a'; pxDisc(player.x, player.y, wr); } ctx.globalAlpha = k * 0.7; ctx.fillStyle = '#ffd79a'; pxDisc(player.x, player.y, wr, 1.5 + 3 * k); }   // Dec 10 (Pat): clearing wave starts at 0.65, decorative waves keep 0.45 — see the non-pixel branch above
     else if (q.kind === 'halo') { ctx.globalAlpha = k * 0.12; ctx.fillStyle = '#ffd79a'; pxDisc(player.x, player.y, q.size); }   // Dec 10 (Pat): the glow that lingers at a release wave's full reach after the ring passes
