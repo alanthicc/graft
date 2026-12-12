@@ -87,9 +87,9 @@ function drawHunter(p, X, Y) {
   if (ogReady) hvOutline(key, X, Y);   // Overgrowth ready: the breathing outline, round the hull and under it
   hvTail('hv_tl', X, Y, r0.tl, HV_TAIL.l, 0); hvTail('hv_tr', X, Y, r0.tr, HV_TAIL.r, 1.9);
   ctx.restore();
-  const fk = 'hv_nf' + (Math.floor(t * 20) % 2);
-  spr(fk, X + Math.round(rg.nl[0]), Y + Math.round(rg.nl[1]), 1, 0); spr(fk, X + Math.round(rg.nr[0]), Y + Math.round(rg.nr[1]), 1, 0);
+  hvEngines(p, X, Y, rg, vx, dt);
   spr(key, X, Y, 1, 0);
+  if (!roll && state === 'play') hvMuzzle(p, X, Y, key);
   if (Math.abs(k) <= 45) {
     hvChainStep(rg.cl, rg.cr, ax / 2, dt / 2); hvChainStep(rg.cl, rg.cr, ax / 2, dt / 2);
     hvChainDraw(X, Y);
@@ -106,3 +106,52 @@ function hvOutline(key, X, Y) {
 }
 // Dec 12 (Pat: "sometimes the ship blinks"; then "We dont need an effect at 1, 10, and 22"): the blink was the old
 // infected ship's infection stage step (1, 10, 22 grafts held); this ship has no stage art, so it shows nothing there
+
+// Dec 12 (Pat: "Yes" to the muzzle flash and the engines first): engines that react. Each nozzle's flame is drawn a
+// pixel at a time in the old flame's two cyans: it stretches long and hot (a white-cyan core at the nozzle) when you
+// push forward, shrinks to a stub when you pull back, leans away from a sideways slide, and the engine on the outside
+// of a turn burns longer than the inside one. Focus throttles both to a short tight burn. Lengths ease, so no pops.
+const HV_FL = ['#e8fffe', '#9ff0f2', '#3fc8cc', '#237a76'];
+function hvEngines(p, X, Y, rg, vx, dt) {
+  const vy = dt > 0 ? clamp((p.y - (HV.y0 === undefined ? p.y : HV.y0)) / dt, -600, 600) : 0; HV.y0 = p.y;
+  const fwd = clamp(-vy / 260, -1, 1), side = clamp(vx / 260, -1, 1), foc = hvK, e = Math.min(1, dt * 12);
+  HV.fwd = (HV.fwd || 0) + (fwd - (HV.fwd || 0)) * e; HV.side = (HV.side || 0) + (side - (HV.side || 0)) * e;
+  const base = 10 - 3 * foc + (HV.fwd > 0 ? 7 : 5) * HV.fwd, flick = (Math.floor(t * 24) % 3) - 1;
+  // sliding right, the left engine pushes: it burns longer (and the right one shorter), and both tails lean left
+  for (const [n, sd] of [[rg.nl, -1], [rg.nr, 1]]) {
+    const L = Math.max(3, Math.round(base - 2.5 * sd * HV.side + flick * (sd < 0 ? 1 : -1))), hot = HV.fwd > 0.25 ? 2 : HV.fwd > -0.3 ? 1 : 0;
+    const x0 = X + Math.round(n[0]), y0 = Y + Math.round(n[1]);
+    for (let r = 0; r < L; r++) {
+      const u = r / L, dx = Math.round(-HV.side * 3 * u * u), w = u < 0.55 ? 4 : u < 0.85 ? 2 : 1, x = x0 - 2 + dx + (4 - w) / 2;   // the nozzle is 4 px wide, centred on its point
+      if (w === 4) { ctx.fillStyle = HV_FL[3]; ctx.fillRect(x, y0 + r, 1, 1); ctx.fillRect(x + 3, y0 + r, 1, 1); ctx.fillStyle = r < hot ? HV_FL[0] : r < hot + 2 && foc < 0.5 ? HV_FL[1] : HV_FL[2]; ctx.fillRect(x + 1, y0 + r, 2, 1); }
+      else { ctx.fillStyle = w === 2 && r < hot ? HV_FL[1] : HV_FL[w === 2 ? 2 : 3]; ctx.fillRect(x, y0 + r, w, 1); }
+    }
+  }
+}
+// Dec 12: the muzzle flash at the barrels inside the two nose prongs, each volley (was a soft disc at the nose). A short
+// bright spike out of each prong point and a splay of sparks out to the side the shot leaves on, in the main shot's
+// own mint; three steps over one volley (bright, smaller, a last ember). Once Focus closes the prongs into one spear,
+// one bigger flash with the splay to both sides. A faint mint halo sits under it.
+const HV_MZ = ['#ffffff', '#f4fffa', '#7dffc8', '#5cf0b0', '#2fb67c'];
+function hvMuzzle(p, X, Y, key) {
+  const age = t - (p.fireT === undefined ? -9 : p.fireT); if (age < 0 || age >= 0.066) return;
+  const st = age < 0.022 ? 0 : age < 0.044 ? 1 : 2, T = HV_TIPS[key]; if (!T) return;
+  const one = T.length < 2, big = one && hvK > 0.5 ? 1 : 0, v = (p.vol || 0) % 2, al = ctx.globalAlpha;
+  const px = (x, y, c) => { ctx.fillStyle = c; ctx.fillRect(x, y, 1, 1); };
+  T.forEach((tp, i) => {
+    const x = X + Math.round(tp[0] - 0.5), y = Y + Math.round(tp[1]), sides = one ? [-1, 1] : [i ? 1 : -1];
+    if (st === 0) {
+      ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = al * 0.24; ctx.fillStyle = HV_MZ[3];
+      const R = 3 + big; for (let j = -R; j <= R; j++) { const hw = R - Math.abs(j); ctx.fillRect(x - hw, y - 2 + j, 2 * hw + 1, 1); }   // a diamond of glow
+      ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = al;
+    }
+    const sp = [5 + 2 * big + v, 3 + big, 1][st];   // the spike straight up the barrel
+    for (let j = 0; j < sp; j++) px(x, y - 1 - j, j < [2, 1, 0][st] ? HV_MZ[st] : HV_MZ[2 + Math.min(2, st + (j > sp - 2 ? 1 : 0))]);
+    px(x, y, HV_MZ[st + 1]);
+    for (const sd of sides) {   // the splay: up and out toward that side's shot
+      const n = [3 + big - v, 2, 1][st];
+      for (let j = 1; j <= n; j++) px(x + sd * j, y - 1 - Math.floor(j * 1.5), HV_MZ[Math.min(4, 2 + st + (j > 1 ? 1 : 0))]);
+      if (st === 0) px(x + sd, y, HV_MZ[2]);
+    }
+  });
+}

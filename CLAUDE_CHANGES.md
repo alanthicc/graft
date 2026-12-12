@@ -89,3 +89,8 @@ For the Blender work Pat handed to Muse, read `tools/art/blender/README-muse.md`
 - Sash tails: the pink-red key fringe on their edges is recoloured from the nearest cloth, a step darker (`detint` in tools/art/fx/hunter_v3/bank_export.py).
 - Overgrowth ready outline is back on the infected/hunter ship (`hvOutline` in 17d-hunter.js, player cyan).
 - The infection stage step (1, 10, 22 grafts) no longer flashes the hunter ship white (it read as a blink) and has no effect on it (Pat: "We dont need an effect at 1, 10, and 22"). The old infected ship keeps its flash.
+- Dec 12 (Pat: "Yes" to the muzzle flash and engines first): the hunter ship (bio Stage 2) gets a muzzle flash at its
+  two prong barrels each volley (spike + outward splay in the main shot's mint, three steps, one bigger flash when Focus
+  closes the prongs; tips per bank frame from tools/art/fx/hunter_v3/tips.py -> src/game/17c2-hunter-tips.js) in place
+  of the nose disc, and engines that react (long hot burn pushing forward, a stub pulling back, lean away from a slide,
+  outer engine burns longer in a turn, short tight burn in Focus; hvEngines in 17d-hunter.js).

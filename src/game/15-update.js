@@ -104,7 +104,8 @@ function updatePlayer(dt) {
     shots.push({ x: p.x - sp2, y: p.y - sy, vy: -760, dmg: 1 });
     shots.push({ x: p.x + sp2, y: p.y - sy, vy: -760, dmg: 1 });
     fireArray(p);
-    parts.push({ x: p.x, y: p.y - (infShip ? 54 : 16), vx: 0, vy: 0, life: 0.09, max: 0.09, size: (focusing ? 9 : 6) * (newLook ? 1.35 : 1), kind: 'muzzle', color: '#d8fff0' });   // Dec 10 (Pat): a muzzle flash at the nose each volley, bigger on Focus, so the gun reads as firing hard
+    p.fireT = t;   // Dec 12: the hunter ship (bio Stage 2) draws its own flashes at its two prong barrels (17d-hunter.js)
+    if (!(bioLook && artOk('hb0_p0'))) parts.push({ x: p.x, y: p.y - (infShip ? 54 : 16), vx: 0, vy: 0, life: 0.09, max: 0.09, size: (focusing ? 9 : 6) * (newLook ? 1.35 : 1), kind: 'muzzle', color: '#d8fff0' });   // Dec 10 (Pat): a muzzle flash at the nose each volley, bigger on Focus, so the gun reads as firing hard
     sfx.shot();
   }
 }
