@@ -10,6 +10,17 @@
 let bioLook = false;
 const bioAt = (e, k, u, v) => [e.x - ART_DIM[k].w / 2 + u, e.y - ART_DIM[k].h / 2 + v];   // art pixel (u, v) of sprite k drawn at e
 function bioEvery(e, id, period, offset, fn) { const at = e.em[id] ?? (e.em[id] = offset); if (e.tt >= at) { fn(); e.em[id] = at + period; } }
+// Bank index from sideways speed, computed in update() and stored on the enemy (draw() only reads it).
+// CORRECTED SIGN (Dec 12, measured from the sprites): +vx (moving screen-right) -> +index, i.e. the k6 /
+// nose-right frame — the raised centreline/eye shifts right as the frame angle goes positive, and the hunter
+// ship already maps moving-right to its +45 frame. The old code used -vx everywhere, so every bio enemy
+// leaned AWAY from its motion. e.svx is the smoothed velocity (~0.17 s); |svx| < 5 px/s reads as level, so
+// tiny drift does not flicker frames, and the bank eases back to level when the enemy stops moving sideways.
+function bioBankIdx(e, vx, f, maxK, dt) {
+  e.svx = (e.svx || 0) + (vx - (e.svx || 0)) * Math.min(1, (dt || 1 / 60) * 6);
+  const v = Math.abs(e.svx) < 5 ? 0 : e.svx;
+  return Math.max(-maxK, Math.min(maxK, Math.round(v * f)));
+}
 
 // the seed pod: 58 x 78. Drifts down in swarms; shot, it splits into a ring of pink seeds (graft them); left alone it
 // bursts low on the screen with a red thorn at its heart aimed at you
@@ -18,12 +29,12 @@ function bioPod(x0, o) {
   const e = spawn({ type: 'biopod', bio: true, x: x0, x0, y: o.y ?? -45, hp: 3, score: 150, vy: o.vy || 95, vx: o.vx || 0, amp: o.amp ?? 14, ph: rand(0, TAU), burstY: o.burstY ?? rand(380, 440),
     update(e, dt) {
       e.t += dt; e.y += e.vy * dt; e.x0 += e.vx * dt; e.x = e.x0 + Math.sin(e.t * 1.7 + e.ph) * e.amp;
+      e.bk = bioBankIdx(e, e.vx + Math.cos(e.t * 1.7 + e.ph) * 1.7 * e.amp, 0.08, 3, dt);   // drift + sway: a 'left' swarm banks right for its whole crossing, rain banks with the sway
       if (e.y > e.burstY) { e.dead = true; explode(e.x, e.y, 0.8); bioPodBurst(e, true); }
       if (e.y > H + 60 || e.x < -60 || e.x > W + 60) e.gone = true;
     },
     draw(e) {   // banks into its sway with Blender frames (bio_pod_k0..k6 = -30..+30 degrees, k3 level)
-      const vx = e.vx + Math.cos(e.t * 1.7 + e.ph) * 1.7 * e.amp;   // its sideways speed: up to 20 degrees at the fastest
-      const k = 'bio_pod_k' + (3 + Math.max(-3, Math.min(3, Math.round(-vx * 0.1))));
+      const k = 'bio_pod_k' + (3 + (e.bk || 0));
       spr(k, e.x, e.y, 1, 0); sprGlow(k + '_glow', e.x, e.y, 1, 0, 0.6 + 0.5 * Math.sin(e.t * 6 + e.ph)); },
     onDeath(e) { bioPodBurst(e, false); } });
   e.boxes = [[0, -4, 22]];
@@ -51,6 +62,7 @@ function bioSpear(x, o) {
     em: {}, tt: 0, ph: rand(0, TAU),
     update(e, dt) {
       e.t += dt;
+      e.bk = bioBankIdx(e, e.t < e.hold ? Math.cos(e.t * 1.1 + e.ph) * 11 : 0, 0.18, 3, dt);   // banks with its sway while holding, eases level as it dives off
       if (e.t < e.hold) e.y += (e.ty - e.y) * Math.min(1, dt * 2.2);
       else { e.y += Math.min(260, (e.t - e.hold) * 220) * dt; if (e.y > H + 100) e.gone = true; return; }
       e.x = e.x0 + Math.sin(e.t * 1.1 + e.ph) * 10;
@@ -60,8 +72,7 @@ function bioSpear(x, o) {
       if (thornsOn()) bioEvery(e, 'dart', 2.1, 1.0, () => { for (const u of [10, 89]) { const [bx, by] = bioAt(e, 'bio_r4', u, 122); for (let k = 0; k < 2; k++) later(k * 0.1, () => { if (!e.dead) eshotX(bx, by, aim(bx, by), 160, null, true); }); } });
     },
     draw(e) {   // banks into its sway with frames rendered in Blender (bio_r4_k0..k6 = -30..+30 degrees, k3 level)
-      const vx = e.t < e.hold ? Math.cos(e.t * 1.1 + e.ph) * 11 : 0;   // its sway speed: up to 20 degrees at the fastest
-      const k = 'bio_r4_k' + (3 + Math.max(-3, Math.min(3, Math.round(-vx * 0.2))));
+      const k = 'bio_r4_k' + (3 + (e.bk || 0));
       spr(k, e.x, e.y, 1, 0); sprGlow(k + '_glow', e.x, e.y, 1, 0, 0.7 + 0.4 * Math.sin(e.t * 5 + e.ph)); } });
   e.boxes = [[0, -12, 30], [0, -56, 16], [0, 30, 18]];
   return e;
@@ -248,6 +259,7 @@ function startBioMid() {
   const e = spawn({ type: 'biomid', name: 'BONE WARDEN', bio: true, big: true, boss: true, x: 180, y: -140, ty: 150, hp: 380, score: 12000, em: {}, tt: 0, spin: 0, life: 34,
     update(e, dt) {
       e.t += dt;
+      e.bk = bioBankIdx(e, e.t > e.life ? 0 : Math.cos(e.t * 0.45) * 19.8 * Math.min(1, e.t / 3), 0.10, 3, dt);   // banks with its slow sway, up to 10 degrees; level as it withdraws
       if (e.t > e.life) { e.y -= Math.min(110, (e.t - e.life) * 120) * dt; if (e.y < -180) { e.gone = true; bossRef = null; holdTimeline = false; showToast('THE WARDEN WITHDREW', '#7f9c94'); } return; }
       e.y += (e.ty - e.y) * Math.min(1, dt * 1.1);
       e.x = 180 + Math.sin(e.t * 0.45) * 44 * Math.min(1, e.t / 3);
@@ -265,8 +277,7 @@ function startBioMid() {
     draw(e) {   // banks into its sway with Blender frames (bio_r1_k0..k6 = -15..+15 degrees, k3 level)
       const [gx, gy] = bioAt(e, 'bio_r1', 87, 30);   // the engine wash behind its crest
       glowDot(gx, gy, 22 + 3 * Math.sin(t * 9), 'rgba(255,170,80,0.35)');
-      const vx = e.t > e.life ? 0 : Math.cos(e.t * 0.45) * 19.8 * Math.min(1, e.t / 3);   // its sideways speed: up to 10 degrees at the fastest
-      const k = 'bio_r1_k' + (3 + Math.max(-3, Math.min(3, Math.round(-vx * 0.15))));
+      const k = 'bio_r1_k' + (3 + (e.bk || 0));
       spr(k, e.x, e.y, 1, 0); sprGlow(k + '_glow', e.x, e.y, 1, 0, 0.8 + 0.5 * Math.sin(e.t * 4));
       const [ex, ey] = bioAt(e, 'bio_r1', 86, 137); if (e.hp < e.maxhp * 0.5) glowDot(ex, ey, 14 + 3 * Math.sin(t * 14), 'rgba(255,154,42,0.55)');
     },
@@ -357,33 +368,46 @@ function osDraw(e) {
 }
 
 // about as long as today's Stage 2 (guardian at ~130 s there, with the Broodline hold in the middle)
+// Dec 12 (Muse, arranged from Claude's docs/stage2-bio-for-muse.md): seven sections, one idea each — seed rain,
+// the shell opens, laser school (Stage 2's one new thing), walls and snakes, the Warden, the family together
+// (hive intro, then the twin-Lancer duet), and a hive encore + boss run-in with no gap wider than 4 s.
+// Length kept at ~108 s of clock (~215-235 s total). Entries in chronological order: the old array listed the
+// 29.5 s Lancer before the 26 s shells, and the sequential runner fired them together as a 3-heavy pile-up.
 const TL2B = [
   [1.0, () => showBanner('STAGE 2', 'HIGH ORBIT  ·  BIO ARMOUR TEST', '#9fd8ff', 2.6)],
+  // 1 · OPENER — seed rain (teach the pod)
   [2.6, () => podSwarm('rain', 8)],
   [5.5, () => { bioSpear(100); bioSpear(260); }],
   [7.5, () => fighterSnake('left', 6)],
   [9.5, () => podSwarm('left', 6)],
   [11.5, () => podSwarm('right', 6)],
+  // 2 · FIRST HEAVY — the shell opens (teach the open/shut + platelets)
   [14, () => bioShell(180)],
   [18, () => { bioSpear(70); bioSpear(180, { ty: 150 }); bioSpear(290); }],
   [20.5, () => fighterSnake('right', 6)],
+  // 3 · LASER SCHOOL — Stage 2's one new thing (answers the old 20-30 s sap-beam quiet)
   [23, () => podSwarm('rain', 10)],
-  [29.5, () => bioLancer(180, { hold: 10 })],
   [26, () => { bioShell(100, { ty: 115 }); later(1.2, () => bioShell(260, { ty: 140 })); }],
+  [29.5, () => { showBanner('LASERS', 'RIDE THE BEAM EDGE — IT GRAFTS PLATES', '#ff5ad2', 2.6); bioLancer(180, { hold: 10 }); }],
   [33, () => spearRow(4)],
   [37, () => { podSwarm('left', 6); podSwarm('right', 6); }],
+  // 4 · MID-RAMP — walls and snakes
   [40, () => { bioShell(180, { ty: 140 }); bioSpear(60); bioSpear(300); }],
   [43.5, () => fighterSnake('both', 5)],
   [46, () => podSwarm('rain', 12)],
+  // 5 · MIDBOSS — Bone Warden (holds the clock; leaves after 34 s)
   [50, () => startBioMid()],
+  // 6 · POST-MIDBOSS — the family, together (hive intro, then the laser duet)
   [53, () => { bioSpear(90); bioSpear(270); podSwarm('left', 5); }],
   [57, () => { bioShell(90); bioShell(270, { ty: 150 }); }],
   [62, () => spearRow(5)],
-  [66, () => podSwarm('rain', 14)],
+  [66, () => bioHive(180, { hold: 13 })],
   [69, () => { bioShell(180, { hp: 60 }); bioSpear(70); bioSpear(290); }],
-  [73, () => { bioLancer(85, { hold: 9 }); bioLancer(275, { hold: 9 }); }],
-  [75, () => { podSwarm('left', 7); podSwarm('right', 7); }],
-  [78, () => { spearRow(4); later(2, () => bioShell(180, { ty: 150 })); }],
+  [73, () => { podSwarm('left', 7); podSwarm('right', 7); }],
+  [76, () => { bioLancer(85, { hold: 9 }); bioLancer(275, { hold: 9 }); }],
+  [80, () => spearRow(4)],
+  [82, () => bioShell(180, { ty: 150 })],
+  // 7 · HIVE ENCORE + BOSS RUN-IN (answers the old 115 s Matriarch gap)
   [83, () => fighterSnake('right', 7)],
   [85, () => { podSwarm('rain', 10); bioSpear(120); bioSpear(240); }],
   [89, () => { bioShell(80, { ty: 120 }); bioShell(280, { ty: 145 }); }],
@@ -391,5 +415,6 @@ const TL2B = [
   [95, () => spearRow(5)],
   [99, () => podSwarm('rain', 12)],
   [102, () => { bioSpear(60, { hp: 22 }); bioSpear(300, { hp: 22 }); podSwarm('left', 5); podSwarm('right', 5); }],
+  [105, () => fighterSnake('both', 6)],
   [108, () => startOssuary()],
 ];

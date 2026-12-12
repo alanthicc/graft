@@ -17,6 +17,7 @@ function bioFighter(x0, dir, o) {
     update(e, dt) {
       e.t += dt;
       e.y = -40 + 170 * e.t; e.x = e.x0 + e.dir * 110 * Math.sin(1.5 * e.t); e.vx = e.dir * 165 * Math.cos(1.5 * e.t);
+      e.bk = bioBankIdx(e, e.vx, 0.018, 3, dt);   // banks into each snake turn: full sideways speed is 30 degrees
       if (!e.shot && e.t > 1.1 && e.y < H * 0.62) {   // one aimed seed from the orb under its nose
         e.shot = true; const [bx, by] = bioAt(e, 'bio_ff_k3', 41, 77);
         eshotX(bx, by, aim(bx, by), 125, { look: 0 });
@@ -25,7 +26,7 @@ function bioFighter(x0, dir, o) {
       if (e.y > H + 60) e.gone = true;
     },
     draw(e) {   // banks into its turns: full speed sideways is 30 degrees (bio_ff_k0..k6 = -30..+30, k3 level)
-      const k = 'bio_ff_k' + (3 + Math.max(-3, Math.min(3, Math.round(-e.vx * 0.018))));
+      const k = 'bio_ff_k' + (3 + (e.bk || 0));
       spr(k, e.x, e.y, 1, 0); } });
   e.boxes = [[0, 12, 15], [-22, -8, 8], [22, -8, 8]];
   return e;
@@ -45,23 +46,24 @@ function bioLancer(x, o) {
     em: {}, tt: 0, ph: rand(0, TAU), vx: 0, burst: 0, chargeT: -9,
     update(e, dt) {
       e.t += dt;
-      if (e.t > e.hold) { e.y -= Math.min(200, (e.t - e.hold) * 160) * dt; e.vx = 0; if (e.y < -160) e.gone = true; return; }
+      e.bk = bioBankIdx(e, e.t > e.hold ? 0 : 26 * Math.cos(0.5 * e.t + e.ph), 0.10, 3, dt);   // banks with the sway that carries its beams across the screen (analytic, not a per-frame delta — the delta jittered the frame)
+      if (e.t > e.hold) { e.y -= Math.min(200, (e.t - e.hold) * 160) * dt; if (e.y < -160) e.gone = true; return; }
       e.y += (e.ty - e.y) * Math.min(1, dt * 1.8);
-      const px = e.x; e.x = e.x0 + 52 * Math.sin(0.5 * e.t + e.ph) - 52 * Math.sin(e.ph); e.vx = (e.x - px) / Math.max(dt, 1e-3);
+      e.x = e.x0 + 52 * Math.sin(0.5 * e.t + e.ph) - 52 * Math.sin(e.ph);
       if (e.y < e.ty - 20) return;
       e.tt += dt;
       bioEvery(e, 'beam', 4.4, 0.6, () => {   // both orbs charge, then burn straight down while it sways
         const pinch = e.burst++ % 2 === 1; e.chargeT = e.tt;
         LC_ORBS.forEach(([u, v], i) => {
           const s = i ? 1 : -1, a = Math.PI / 2 - (pinch ? s * 0.24 : 0);
-          laser(e, { ox: u - 47, oy: v - 104.5, a, av: pinch ? s * 0.24 / 1.9 : 0, track: false, warn: 1.0, burn: 1.9, w: 3, quiet: i > 0 });
+          laser(e, { ox: u - 47, oy: v - 104.5, a, av: pinch ? s * 0.24 / 1.9 : 0, track: false, warn: 1.0, burn: 1.9, w: 3, quiet: i > 0 });   // Dec 12 (Pat): Stage 2 lasers are pink and graftable — the heat laser is Stage 3 only, so no heat flag here and the beam edge grafts plates
         });
       });
       bioEvery(e, 'fan', 2.2, 1.9, () => { const [bx, by] = bioAt(e, 'bio_lc_k3', 47, 82); for (let j = -2; j <= 2; j++) eshotX(bx, by, Math.PI / 2 + j * 0.2, 90, { look: 1 }); });
       if (thornsOn()) bioEvery(e, 'dart', 3.1, 2.6, () => { const [bx, by] = bioAt(e, 'bio_lc_k3', 47, 66); for (let k = 0; k < 3; k++) later(k * 0.12, () => { if (!e.dead) eshotX(bx, by, aim(bx, by), 165, null, true); }); });
     },
     draw(e) {
-      const k = 'bio_lc_k' + (3 + Math.max(-3, Math.min(3, Math.round(-e.vx * 0.06))));
+      const k = 'bio_lc_k' + (3 + (e.bk || 0));
       spr(k, e.x, e.y, 1, 0); sprGlow(k + '_glow', e.x, e.y, 1, 0, 0.7 + 0.4 * Math.sin(e.t * 5 + e.ph));
       const c = e.tt - e.chargeT;   // while the beams warm up, light crackles across the gap between the orbs
       if (c >= 0 && c < 1.0 && PIX) {
@@ -83,9 +85,10 @@ function bioHive(x, o) {
     em: {}, tt: 0, ph: rand(0, TAU), vx: 0, next: 0, puff: [],
     update(e, dt) {
       e.t += dt;
-      if (e.t > e.hold) { e.y -= Math.min(120, (e.t - e.hold) * 70) * dt; e.vx = 0; if (e.y < -120) e.gone = true; return; }
+      e.bk = bioBankIdx(e, e.t > e.hold ? 0 : 10.88 * Math.cos(0.32 * e.t + e.ph), 0.09, 1, dt);   // slow mothership: a gentle bank with its sway, analytic not a per-frame delta
+      if (e.t > e.hold) { e.y -= Math.min(120, (e.t - e.hold) * 70) * dt; if (e.y < -120) e.gone = true; return; }
       e.y += (e.ty - e.y) * Math.min(1, dt * 1.2);
-      const px = e.x; e.x = e.x0 + 34 * Math.sin(0.32 * e.t + e.ph) - 34 * Math.sin(e.ph); e.vx = (e.x - px) / Math.max(dt, 1e-3);
+      e.x = e.x0 + 34 * Math.sin(0.32 * e.t + e.ph) - 34 * Math.sin(e.ph);
       e.puff = e.puff.filter(p => (p.t += dt) < 0.5);
       if (e.y < e.ty - 20) return;
       e.tt += dt;
@@ -97,7 +100,7 @@ function bioHive(x, o) {
       if (thornsOn()) bioEvery(e, 'dart', 2.8, 1.4, () => { const [bx, by] = bioAt(e, 'bio_hc_k1', 76, 128); eshotX(bx, by, aim(bx, by), 160, null, true); });
     },
     draw(e) {
-      const k = 'bio_hc_k' + (1 + Math.max(-1, Math.min(1, Math.round(-e.vx * 0.05))));
+      const k = 'bio_hc_k' + (1 + (e.bk || 0));
       spr(k, e.x, e.y, 1, 0); sprGlow(k + '_glow', e.x, e.y, 1, 0, 0.7 + 0.3 * Math.sin(e.t * 4));
       for (const p of e.puff) { const [gx, gy] = bioAt(e, 'bio_hc_k1', p.u, p.v); glowDot(gx, gy, 12 * (1 - p.t / 0.5), 'rgba(255,154,42,0.7)'); } },
     onDeath(e) {   // spills the pods it still held
