@@ -61,3 +61,10 @@ Pat's settled player ship (the Gemini v9 prong ship) in four infection stages, w
 - **Drawing:** `drawInfected()` in 17-draw-ship.js; no armour plates, folds or plate tear-away effects. Stage from
   `graftCount()`: 1, 10 and 22 grafts for light, medium, heavy (`INF_AT`); a stage step flashes the hull white.
 - **Shots:** the main volley and muzzle flash come from the nose (`p.y - 50`) on this ship.
+
+## Dec 12: bio-armour Stage 2 test build and Blender bank frames (branch `claude/s1-newlook`, not merged)
+
+Everything since Dec 11 lives on `claude/s1-newlook`, not `main`: the new-look Stage 1 test build, the settled player
+ship, the bio-armour Stage 2 family (seed pod, spearhead, split shell, Bone Warden midboss, Ossuary boss), hit splash,
+split shell platelets and energy channels, and the spearhead's Blender bank frames. Pat sees it on the test link only.
+For the Blender work Pat handed to Muse, read `tools/art/blender/README-muse.md`.
