@@ -88,4 +88,4 @@ For the Blender work Pat handed to Muse, read `tools/art/blender/README-muse.md`
 - Deepest bank: the ±45 frames are now rendered at ±38 with a darker underside (rig.py `DEEP`), so the far edge no longer shows a second nose.
 - Sash tails: the pink-red key fringe on their edges is recoloured from the nearest cloth, a step darker (`detint` in tools/art/fx/hunter_v3/bank_export.py).
 - Overgrowth ready outline is back on the infected/hunter ship (`hvOutline` in 17d-hunter.js, player cyan).
-- The infection stage step (1, 10, 22 grafts) no longer flashes the hunter ship white (it read as a blink): the heart sends out a cyan ring with wine and cyan sparks (`hvSpread` / `hvSpreadDraw`). The old infected ship keeps its flash.
+- The infection stage step (1, 10, 22 grafts) no longer flashes the hunter ship white (it read as a blink) and has no effect on it (Pat: "We dont need an effect at 1, 10, and 22"). The old infected ship keeps its flash.
