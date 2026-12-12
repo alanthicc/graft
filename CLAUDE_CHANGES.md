@@ -94,3 +94,7 @@ For the Blender work Pat handed to Muse, read `tools/art/blender/README-muse.md`
   closes the prongs; tips per bank frame from tools/art/fx/hunter_v3/tips.py -> src/game/17c2-hunter-tips.js) in place
   of the nose disc, and engines that react (long hot burn pushing forward, a stub pulling back, lean away from a slide,
   outer engine burns longer in a turn, short tight burn in Focus; hvEngines in 17d-hunter.js).
+- Dec 12 (Pat: "Add the pulse you think it will be noticeable", "Beat faster" with heat): the hunter ship's heart pulse.
+  Each lub-dub sends cyan light out from the heart along the wine seams (seam pixels per bank frame in HV_SEAM, from
+  tools/art/fx/hunter_v3/tips.py) with a cyan swell round the heart window, so it reads past the hitbox marker. Same
+  clock as the core (~60 a minute cold, ~130 at full heat); more plates push the light further (22 to 36 px). hvPulse in 17d-hunter.js.

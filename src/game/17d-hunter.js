@@ -89,7 +89,7 @@ function drawHunter(p, X, Y) {
   ctx.restore();
   hvEngines(p, X, Y, rg, vx, dt);
   spr(key, X, Y, 1, 0);
-  if (!roll && state === 'play') hvMuzzle(p, X, Y, key);
+  if (!roll && state === 'play') { hvPulse(p, X, Y, key); hvMuzzle(p, X, Y, key); }
   if (Math.abs(k) <= 45) {
     hvChainStep(rg.cl, rg.cr, ax / 2, dt / 2); hvChainStep(rg.cl, rg.cr, ax / 2, dt / 2);
     hvChainDraw(X, Y);
@@ -154,4 +154,35 @@ function hvMuzzle(p, X, Y, key) {
       if (st === 0) px(x + sd, y, HV_MZ[2]);
     }
   });
+}
+
+// Dec 12 (Pat: "Add the pulse you think it will be noticeable", "Maybe it could be faster with the Heat score? Beat
+// faster"): the heart pulse. The hitbox marker covers the heart itself, so each beat sends cyan light out from it
+// along the wine seams (HV_SEAM, 17c2-hunter-tips.js) and a soft cyan swell round the heart window. Lub-dub on the
+// same clock as the core (heartBeat: ~60 a minute cold, ~130 at full heat); the more plates you carry, the further
+// the light runs (22 px bare, 36 at 30 plates) and the brighter it is.
+const HV_PL = ['#1e6f96', '#2fb0e0', '#5fdcff'];   // saturated cyans: they read on the white plates and the wine seams alike
+function hvPulse(p, X, Y, key) {
+  const S = HV_SEAM[key]; if (!S) return;
+  const rate = 1 + clamp(heat, 0, 1) * 1.2, ph = (t * rate) % 1, n = graftCount ? graftCount() : 0;
+  const reach = 22 + 14 * Math.min(1, n / 30), gain = 1 + 0.25 * clamp(heat, 0, 1) + 0.15 * Math.min(1, n / 30), sp = 110 + 50 * clamp(heat, 0, 1);
+  const waves = [[ph / rate, 1], [((ph - 0.16 + 1) % 1) / rate, 0.6]].map(([a, w]) => [a * sp, w]).filter(([f]) => f < reach + 4);
+  const hb = heartBeat(), al = ctx.globalAlpha;
+  if (hb > 0.05) {   // the swell round the heart window, wider than the hitbox marker
+    ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = al * 0.42 * hb; ctx.fillStyle = HV_PL[1];
+    const R = 7 + Math.round(3 * hb); for (let j = -R; j <= R; j++) { const hw = R - Math.abs(j); ctx.fillRect(X - hw, Y + j, 2 * hw + 1, 1); }
+    ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = al;
+  }
+  if (!waves.length) return;
+  for (let i = 0; i < S.length; i += 3) {
+    const d = S[i + 2]; let b = 0;
+    for (const [f, w] of waves) { const z = (d - f) / 4.5; if (z > -2.5 && z < 2.5 && d <= reach) b = Math.max(b, w * Math.exp(-z * z) * (1 - 0.4 * d / reach)); }
+    b *= gain; if (b < 0.18) continue;
+    const x = X + S[i], y = Y + S[i + 1];
+    ctx.fillStyle = HV_PL[b > 0.66 ? 2 : b > 0.38 ? 1 : 0]; ctx.fillRect(x, y, 1, 1);
+    if (b > 0.45) {   // the bright front bleeds a soft glow either side of the seam
+      ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = al * 0.3 * b; ctx.fillStyle = HV_PL[1];
+      ctx.fillRect(x - 1, y, 3, 1); ctx.fillRect(x, y - 1, 1, 3); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = al;
+    }
+  }
 }
