@@ -31,11 +31,18 @@ function drawBeam(x0, y0, x1, y1, hot, col, core, wd) {
 // fire (it follows you while it aims, if it tracks), it locks, then burns for a moment and can sweep while it
 // burns. You can't weave through it like darts: you have to be out of its line, or out of its sweep.
 // src is the thing that fires it (it moves with its source, and dies with it) or a fixed {x, y}.
+// Dec 12 (Pat, 11:27 and 11:34 AM): "Lasers should stay pink if graftable or red if not graftable", and the gold
+// lasers go red. So every laser is one of two: pink, whose edge grafts plates as you ride it, or red, which only
+// burns. Gold, amber and orange beams (sap beams included) and the old reds are red; every other colour is pink.
+const LZ_PINK = '#ff5ad2', LZ_RED = '#ff3d5a';
+const LZ_RED_COLS = new Set(['#ff3d5a', '#ff6070', '#ff5a6e', '#ff7a3a', '#ff8a20', '#ff9a30', '#ffb347', '#ffc04a', '#ffe08a', SAP_COL]);
+function laserIsRed(o) { return o.red ?? (!!o.sap || LZ_RED_COLS.has(o.col)); }
 function laser(src, o) {
   o = o || {};
-  const warn = o.warn ?? 0.9, burn = o.burn ?? 0.7, w = o.w || (o.sap ? 2 : 3), len = o.len || 760, col = o.col || (o.sap ? SAP_COL : '#ff5ad2');
+  const red = laserIsRed(o);
+  const warn = o.warn ?? 0.9, burn = o.burn ?? 0.7, w = o.w || (o.sap ? 2 : 3), len = o.len || 760, col = red ? LZ_RED : LZ_PINK;
   if (!o.quiet) sfx.laserCharge(warn);
-  const h = { t: 0, src, ox: o.ox || 0, oy: o.oy || 0, a: o.a ?? aim(src.x + (o.ox || 0), src.y + (o.oy || 0)), av: o.av || 0, track: o.track ?? (o.a === undefined), warn, burn, w, len, col, laser: true, sap: !!o.sap,
+  const h = { t: 0, src, ox: o.ox || 0, oy: o.oy || 0, a: o.a ?? aim(src.x + (o.ox || 0), src.y + (o.oy || 0)), av: o.av || 0, track: o.track ?? (o.a === undefined), warn, burn, w, len, col, laser: true, red, sap: false,
     pos() { return [this.src.x + this.ox, this.src.y + this.oy]; },
     end() { const [x, y] = this.pos(); return [x + Math.cos(this.a) * this.len, y + Math.sin(this.a) * this.len]; },
     update(h, dt) {
@@ -48,7 +55,7 @@ function laser(src, o) {
       if (o.stopA !== undefined) { const d = h.a - o.stopA; if (Math.abs(Math.atan2(Math.sin(d), Math.cos(d))) <= (o.gap ?? 0.18)) { h.fade = 1e-4; return; } }
       if (o.shed || o.sow) laserSeed(h, o, x, y, dt);
       // o.mercy: the beam stops biting that many seconds before it stops showing; o.bite scales its deadly width
-      if (h.t < h.warn + h.burn) { h.a += h.av * dt; const [x1, y1] = h.end(); if (h.t < h.warn + h.burn - (o.mercy || 0) && beamHits(x, y, x1, y1, h.w * (o.bite || 1))) playerHit(); else sapSkim(h, x, y, x1, y1, dt, h.sap ? SAP_EVERY : LASER_EVERY); }
+      if (h.t < h.warn + h.burn) { h.a += h.av * dt; const [x1, y1] = h.end(); if (h.t < h.warn + h.burn - (o.mercy || 0) && beamHits(x, y, x1, y1, h.w * (o.bite || 1))) playerHit(); else if (!h.red) sapSkim(h, x, y, x1, y1, dt, LASER_EVERY); }
       else h.dead = true;
     },
     draw(h) {
@@ -61,14 +68,14 @@ function laser(src, o) {
         // warning reads as wide as the thing it warns about
         if (stageV2) { ctx.globalAlpha = 0.10 + 0.08 * k; ctx.fillStyle = '#bfe8ff'; pxLine(x, y, x1, y1, h.w * 2.6); }
         ctx.globalAlpha = 0.2 + 0.5 * k * (Math.floor(t * (16 + 30 * k)) % 2); ctx.fillStyle = h.col; pxLine(x, y, x1, y1, 0.5);
-        ctx.globalAlpha = 0.5 * k; pxGlow(x, y, 4 + 6 * k, h.sap ? SAP_GLOW : 'rgba(255,140,230,0.9)');
+        ctx.globalAlpha = 0.5 * k; pxGlow(x, y, 4 + 6 * k, h.red ? 'rgba(255,70,90,0.9)' : 'rgba(255,140,230,0.9)');
         if (h.av) sweepTell(h, o, x, y, k);
       } else {
         const u = (h.t - h.warn) / h.burn, swell = (u < 0.15 ? u / 0.15 : u > 0.8 ? (1 - u) / 0.2 : 1) * (h.fade ? Math.max(0, 1 - h.fade / 0.3) : 1);
         ctx.globalAlpha = 0.35 * swell; ctx.fillStyle = h.col; pxLine(x, y, x1, y1, h.w * 2.6);
         ctx.globalAlpha = 0.8 * swell; pxLine(x, y, x1, y1, h.w * 1.3);
-        ctx.globalAlpha = swell; ctx.fillStyle = h.sap ? '#fff6dc' : '#fff0fb'; pxLine(x, y, x1, y1, h.w * 0.5);
-        pxGlow(x, y, 10, h.sap ? SAP_GLOW : 'rgba(255,170,240,0.9)');
+        ctx.globalAlpha = swell; ctx.fillStyle = h.red ? '#ffd0d4' : '#fff0fb'; pxLine(x, y, x1, y1, h.w * 0.5);
+        pxGlow(x, y, 10, h.red ? 'rgba(255,80,96,0.9)' : 'rgba(255,170,240,0.9)');
         sapDraw(h, swell);
       }
       ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
@@ -290,7 +297,7 @@ function loomRays(e, dt) {
   for (const s of sk) s.skim = 0;
   for (const i of e.rayTips) {
     const [x, y, a] = loomTip(e, i), x1 = x + Math.cos(a) * e.rayLen, y1 = y + Math.sin(a) * e.rayLen;
-    if (beamHits(x, y, x1, y1, LOOM_BEAM_W)) playerHit(); else sapSkim(sk[i], x, y, x1, y1, dt, LASER_EVERY);
+    if (beamHits(x, y, x1, y1, LOOM_BEAM_W)) playerHit();   // Dec 12: red now, so its edge no longer grafts
   }
 }
 const LOOM_BEAM_W = 2.5;   // the lighthouse threads: drawn and hit like the grid's beams (laser w 2.5)
