@@ -7,6 +7,10 @@ art pixel = 2 screen pixels, spr(k, x, y, 1)).
   bio_b4     end boss body with its four gun clusters and both cannon arms cut out (bio_b4_TL/BL/TR/BR, _AL/_AR are
              the parts, drawn on top at the same origin while they live); torn edges darkened so a lost part reads as
              a wound. *_glow = the amber lights alone (no shadows: Stage 2 is in orbit).
+  bio_r5_L/_R/_S/_F  the split shell in layers for its opening (Dec 12, Pat: halves slide apart to fire, then shut):
+             left and right shell halves, the spine (face + cannon), and the flesh layer under them, cut from Pat's
+             Gemini flesh picture (bioarmour_round5_flesh_gemini_v1.png; its spine sits exactly on the closed one).
+             All 130 x 98 on the same origin as bio_r5; each has its own _glow.
 Usage: python3 tools/art/fx/bio_export.py
 """
 import json, os
@@ -29,6 +33,7 @@ def main():
         g = np.zeros_like(a); m = amber(a); g[m] = a[m]; put(name + '_glow', g)
     for k, f in [('bio_pod', 'pod_s'), ('bio_r4', 'r4_s'), ('bio_r5', 'r5_s'), ('bio_r1', 'bio_l')]:
         a = np.asarray(Image.open(f'{SRC}/{f}.png').convert('RGBA')).copy(); put(k, a); extras(k, a)
+    shell_parts(put, extras)
     # the boss: 242 x 331
     im = np.asarray(Image.open(f'{SRC}/b4_s.png').convert('RGBA')).copy()
     H, W = im.shape[:2]; A = im[..., 3] > 0; yy, xx = np.mgrid[0:H, 0:W]
@@ -57,5 +62,42 @@ def main():
         p = np.zeros_like(im); p[m] = im[m]; put('bio_b4_' + k, p)
     json.dump(man, open(mp, 'w'), indent=1, sort_keys=True)
     print({k: (man[k]['w'], man[k]['h']) for k in man if k.startswith('bio_') and '_' not in k[4:]})
+
+def shell_parts(put, extras):
+    from PIL import ImageFilter
+    from scipy.ndimage import uniform_filter1d, binary_erosion
+    a = np.asarray(Image.open(f'{SRC}/r5_s.png').convert('RGBA')).copy(); H, W = a.shape[:2]; A = a[..., 3] > 0
+    L = a[..., :3].mean(-1) + (~A) * 999
+    def seam(x0, x1):   # the dark crevice between a half and the spine, row by row, smoothed
+        s = np.array([x0 + np.argmin(L[y, x0:x1]) for y in range(H)], float)
+        return np.round(uniform_filter1d(s, 9, mode='nearest')).astype(int)
+    sl, sr = seam(52, 61), seam(70, 79); xx = np.arange(W)[None, :].repeat(H, 0)
+    left = A & (xx < sl[:, None]); right = A & (xx > sr[:, None]); spine = A & ~left & ~right
+    for k, m in (('L', left), ('R', right), ('S', spine)):
+        p = np.zeros_like(a); p[m] = a[m]
+        if k != 'S':   # the shell's own thickness on the edge that lifts off the spine: a dark lip
+            e = m & ~binary_erosion(m, np.ones((1, 3), bool)) & (np.abs(xx - W / 2) < 22)
+            p[e, :3] = (p[e, :3] * 0.45).astype(np.uint8)
+        put('bio_r5_' + k, p); extras('bio_r5_' + k, p)
+    # the flesh layer: same magenta key and crop as the closed picture (x 51-972, y 176-867), 128 x 96 inside the
+    # 1 px outline, light amber repaint like the cutter, then its own ink outline
+    src = np.array(Image.open(f'{SRC}/bioarmour_round5_flesh_gemini_v1.png').convert('RGB')).astype(np.float32) / 255
+    mg = np.clip((np.minimum(src[..., 0], src[..., 2]) - src[..., 1] - 0.25) / 0.45, 0, 1); al = 1 - mg
+    lim = np.minimum(src[..., 0], src[..., 2]); ex = np.clip(lim - src[..., 1] - 0.08, 0, None)
+    src[..., 0] -= ex * 0.9; src[..., 2] -= ex * 0.9
+    src, al = src[176:868, 51:973], al[176:868, 51:973]; WA, HA = 128, 96
+    r, g, b = src[..., 0], src[..., 1], src[..., 2]
+    amb = (((r - b) > 0.27) & (r > 0.55) & (g > 0.35) & (g < 0.8)).astype(np.float32) * al
+    def rs(x, f): return np.array(Image.fromarray(x).resize((WA, HA), f)).astype(np.float32) / 255
+    c = rs((np.clip(src, 0, 1) * 255).astype(np.uint8), Image.LANCZOS)
+    c = np.array(Image.fromarray((np.clip(c, 0, 1) * 255).astype(np.uint8)).filter(ImageFilter.UnsharpMask(radius=1.2, percent=70, threshold=2))).astype(np.float32) / 255
+    al2 = rs((al * 255).astype(np.uint8), Image.BOX); am = rs((amb * 255).astype(np.uint8), Image.BOX)
+    k = np.clip(am * 2.2, 0, 1)[..., None]; c = c * (1 - k) + np.array([1.0, 0.72, 0.25]) * k
+    if (am > 0).any(): c[am > np.percentile(am[am > 0], 75)] = [1.0, 0.93, 0.7]
+    f = np.zeros((H, W, 4), np.uint8); s = np.zeros((H, W), bool); s[1:1 + HA, 1:1 + WA] = al2 > 0.5
+    cc = np.zeros((H, W, 3), np.float32); cc[1:1 + HA, 1:1 + WA] = c
+    f[s, :3] = np.clip(cc[s] * 255 + 0.5, 0, 255); f[s, 3] = 255
+    p = np.pad(s, 1); ring = (p[:-2, 1:-1] | p[2:, 1:-1] | p[1:-1, :-2] | p[1:-1, 2:]) & ~s; f[ring] = [12, 14, 18, 255]
+    put('bio_r5_F', f); extras('bio_r5_F', f)
 
 if __name__ == '__main__': main()

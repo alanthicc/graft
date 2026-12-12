@@ -65,6 +65,17 @@ function spearRow(n) { n = n || 4; for (let i = 0; i < n; i++) later(i * 0.25, (
 // the split shell: 130 x 98. A heavy: drops to a hold and slides slowly; the keel barrel throws a two-arm rice
 // spiral in bursts, the eye drops slow orb rings, and its flank spikes spit red darts once the thorns are on.
 // Then it climbs away.
+// Dec 12 (Pat: "As long as it opens then shuts", no flicker after): before each spiral burst the two shell halves slide
+// apart (up to 18 art px each side) over the flesh layer (bio_r5_F: wine muscle, four amber orbs), stay open while it
+// fires, then shut and stay shut until the next burst. Closed, it draws the whole sprite as before.
+function shellOpen(tt) {
+  if (tt < 0.3) return 0;
+  const q = (tt - 0.3) % 2.6;
+  if (q < 0.3) return q / 0.3;
+  if (q < 1.6) return 1;
+  if (q < 2.0) return 1 - (q - 1.6) / 0.4;
+  return 0;
+}
 function bioShell(x, o) {
   o = o || {};
   const e = spawn({ type: 'bioshell', bio: true, big: true, x, x0: x, y: -70, ty: o.ty || 125, hp: o.hp || 50, score: 2000, hold: o.hold || 9,
@@ -72,19 +83,75 @@ function bioShell(x, o) {
     update(e, dt) {
       e.t += dt;
       if (e.t < e.hold) e.y += (e.ty - e.y) * Math.min(1, dt * 1.5);
-      else { e.y -= Math.min(90, (e.t - e.hold) * 110) * dt; if (e.y < -90) e.gone = true; return; }
+      else { e.y -= Math.min(90, (e.t - e.hold) * 110) * dt; if (e.y < -90) e.gone = true; e.op = Math.max(0, e.op - dt * 2.5); bioShellBoxes(e); return; }
       e.x = e.x0 + Math.sin(e.t * 0.6 + e.ph) * 26 * Math.min(1, e.t / 2);
       if (e.y < e.ty - 30) return;
       e.tt += dt;
+      const w = shellOpen(e.tt); e.op = w * w * (3 - 2 * w); bioShellBoxes(e);
       // a burst of the spiral every 2.6 s, 1.3 s long
       const cyc = (e.tt - 0.6) % 2.6;
       if (e.tt > 0.6 && cyc < 1.3) bioEvery(e, 'sp', 0.11, 0.6, () => { e.spin += 0.29; const [bx, by] = bioAt(e, 'bio_r5', 62, 94); for (const s of [1, -1]) eshotX(bx, by, Math.PI / 2 + s * Math.sin(e.spin) * 1.1, 92, { look: 1 }); });
       bioEvery(e, 'ring', 3.0, 1.6, () => { const [bx, by] = bioAt(e, 'bio_r5', 62, 36); for (let q = 0; q < 14; q++) eshotX(bx, by, q * TAU / 14 + e.tt, 58, { look: 0 }); });
-      if (thornsOn()) bioEvery(e, 'dart', 2.8, 2.2, () => { for (const u of [30, 101]) { const [bx, by] = bioAt(e, 'bio_r5', u, 12); eshotX(bx, by, aim(bx, by), 155, null, true); } });
+      if (thornsOn()) bioEvery(e, 'dart', 2.8, 2.2, () => { const d = shellGap(e); for (const u of [30 - d, 101 + d]) { const [bx, by] = bioAt(e, 'bio_r5', u, 12); eshotX(bx, by, aim(bx, by), 155, null, true); } });
     },
-    draw(e) { spr('bio_r5', e.x, e.y, 1, 0); sprGlow('bio_r5_glow', e.x, e.y, 1, 0, 0.7 + 0.4 * Math.sin(e.t * 4 + e.ph)); } });
-  e.boxes = [[0, 0, 40], [-44, -2, 22], [44, -2, 22]];
+    draw(e) {
+      const d = shellGap(e), gl = 0.7 + 0.4 * Math.sin(e.t * 4 + e.ph);
+      if (d < 1) { spr('bio_r5', e.x, e.y, 1, 0); sprGlow('bio_r5_glow', e.x, e.y, 1, 0, gl); return; }
+      spr('bio_r5_F', e.x, e.y, 1, 0); sprGlow('bio_r5_F_glow', e.x, e.y, 1, 0, 0.45 + 0.35 * e.op);
+      spr('bio_r5_S', e.x, e.y, 1, 0); sprGlow('bio_r5_S_glow', e.x, e.y, 1, 0, gl);
+      shellVeins(e);
+      spr('bio_r5_L', e.x - d, e.y, 1, 0); sprGlow('bio_r5_L_glow', e.x - d, e.y, 1, 0, gl);
+      spr('bio_r5_R', e.x + d, e.y, 1, 0); sprGlow('bio_r5_R_glow', e.x + d, e.y, 1, 0, gl);
+    } });
+  e.op = 0; bioShellBoxes(e);
   return e;
+}
+// Dec 12 (Pat): "amber lines of energy go from the flesh orbs and wind their way to the cracks of the cannon as it
+// fires". Four winding channels, one from each orb, run down the flesh into two cracks in the cannon and on to the
+// muzzle; pulses of light travel down them while the halves are open. Drawn one art pixel at a time (rule 1), on top
+// of the flesh and spine, under the sliding halves. Points are in bio_r5 pixels (130 x 98, centre 65, 49).
+const SHELL_CRACK = { L: [[58, 61], [60, 64], [62, 68], [61, 72], [63, 77], [62, 82], [64, 87], [64, 92]],
+  R: [[72, 61], [70, 64], [68, 68], [69, 73], [67, 78], [68, 83], [66, 88], [66, 92]] };
+const SHELL_VEIN_PTS = [
+  [[46, 28], [49, 31], [51, 35], [49, 40], [50, 45], [53, 50], [54, 55], [56, 59]].concat(SHELL_CRACK.L),
+  [[47, 46], [50, 48], [51, 52], [54, 55], [56, 59]].concat(SHELL_CRACK.L.slice(0, 5)),
+  [[84, 28], [81, 31], [79, 35], [81, 40], [80, 45], [77, 50], [76, 55], [74, 59]].concat(SHELL_CRACK.R),
+  [[83, 46], [80, 48], [79, 52], [76, 55], [74, 59]].concat(SHELL_CRACK.R.slice(0, 5))];
+const SHELL_VEINS = SHELL_VEIN_PTS.map(pts => {   // Catmull-Rom through the points, rounded to whole pixels
+  const out = [], P = [pts[0]].concat(pts, [pts[pts.length - 1]]);
+  for (let i = 1; i < P.length - 2; i++) for (let t = 0; t < 1; t += 0.1) {
+    const [a, b, c, d] = [P[i - 1], P[i], P[i + 1], P[i + 2]], t2 = t * t, t3 = t2 * t;
+    const f = (j) => 0.5 * (2 * b[j] + (c[j] - a[j]) * t + (2 * a[j] - 5 * b[j] + 4 * c[j] - d[j]) * t2 + (3 * b[j] - a[j] - 3 * c[j] + d[j]) * t3);
+    const x = Math.round(f(0)), y = Math.round(f(1)), l = out[out.length - 1];
+    if (!l || l[0] !== x || l[1] !== y) out.push([x, y]);
+  }
+  return out;
+});
+function shellVeins(e) {
+  const on = Math.max(0, Math.min(1, (e.op - 0.5) * 2)); if (!(on > 0)) return;
+  const x0 = Math.round(e.x) - 65, y0 = Math.round(e.y) - 49;
+  ctx.save();
+  // a dark groove either side first, so the lit line reads against the amber flesh and the pale cannon
+  ctx.fillStyle = '#1a0406'; ctx.globalAlpha = 0.8 * on;
+  for (let v = 0; v < SHELL_VEINS.length; v++) { const pth = SHELL_VEINS[v], n = Math.ceil(pth.length * on);
+    for (let i = 0; i < n; i++) ctx.fillRect(x0 + pth[i][0] - 1, y0 + pth[i][1], 3, 1); }
+  ctx.globalCompositeOperation = 'lighter';
+  for (let v = 0; v < SHELL_VEINS.length; v++) {
+    const pth = SHELL_VEINS[v], n = Math.ceil(pth.length * on), head = (e.tt * 70 + v * 9) % 16;
+    for (let i = 0; i < n; i++) {
+      const k = (i - head + 1600) % 16;   // pulses every 16 px, running from the orb to the muzzle
+      const a = k < 1 ? 1 : k < 3 ? 0.85 : k < 6 ? 0.6 : 0.38;
+      ctx.fillStyle = k < 1 ? '#fff0c4' : k < 3 ? '#ffc25a' : '#ff8a2e';
+      ctx.globalAlpha = a * on; ctx.fillRect(x0 + pth[i][0], y0 + pth[i][1], 1, 1);
+    }
+  }
+  ctx.restore();
+}
+// how far each half has slid, in whole art pixels (one pixel size: the halves move on the grid)
+function shellGap(e) { return Math.round((e.op || 0) * 18); }
+function bioShellBoxes(e) {
+  const d = shellGap(e);   // drawn at scale 1, so the boxes are in art units, set after spawn (no ENEMY_S)
+  e.boxes = [[0, 0, 40], [-44 - d, -2, 22], [44 + d, -2, 22]];
 }
 
 // ---------- the sentinel: round 1 (178 x 232) ----------
