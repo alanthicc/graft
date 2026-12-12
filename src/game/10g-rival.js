@@ -28,7 +28,8 @@ function rivalHere() { for (const e of enemies) if (e.type === 'rival' && !e.dea
 function updateRival(dt) {
   if (rivalCd > 0) rivalCd -= dt;
   rivalRematch();
-  if (!rivalOn || state !== 'play' || bossRef || holdTimeline || victory || cine || lesson || !player.alive || player.enter > 0) return;
+  // Dec 12 8:35 AM (Pat): no rival in the bio-armour Stage 2
+  if (!rivalOn || bioLook || state !== 'play' || bossRef || holdTimeline || victory || cine || lesson || !player.alive || player.enter > 0) return;
   if (practice && practice.kind !== 'stage') return;
   if (rivalN >= RIVAL_MAX || rivalCd > 0 || heat < rivalAt() - 1e-6 || rivalHere() || !artOk(shipKey())) return;
   rivalN++; rivalCd = RIVAL_CD;
