@@ -65,9 +65,14 @@ def main():
         e = dict(man[k]); e['w'] = round(img.shape[1] / PXS / k_, 3); e['h'] = round(img.shape[0] / PXS / k_, 3)
         out_man[k] = e
     sky(PAL)
-    for k in ('sky_sea', 'sky_far', 'sky_near'): out_man[k] = dict(w=360, h=640)
+    out_man['sky_sea'] = dict(w=360, h=640)
+    for k in ('sky_far', 'sky_near'): out_man[k] = dict(w=360, h=640 * fluffy_stretch())
     json.dump(out_man, open(os.path.join(OUT, 'manifest.json'), 'w'), indent=1, sort_keys=True)
     print('pixel sprites:', len(out_man))
+
+def fluffy_stretch():
+    import clouds
+    return clouds.STRETCH
 
 def png8(im, path):
     """save as an indexed PNG when the sprite has 256 colours or fewer (it always should), else as full colour"""

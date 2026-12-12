@@ -170,7 +170,27 @@ def main(style='wisps'):   # wisps run at the angle given: near-vertical since v
         # v23: the clouds tower and stream down the screen, like the ship is diving through a battle's smoke
         wisps('sky_far', 5, 26, (220, 420), (4, 9), ('172f57', '1e3c69', '27497a', '33598c'), 0.8, 86)
         wisps('sky_near', 9, 12, (360, 620), (7, 15), ('25466f', '305a88', '3d6a9c', '4e7cae'), 0.62, 94)
+    # Dec 12 (Pat, sky speed test "New"): the streaks run twice as long. Each tile is re-sampled at art size (one
+    # art pixel = 2x2 screen pixels), stretched down the screen and snapped back to its own colours, so it stays on
+    # the grid and still repeats top to bottom (now every 1280 game units).
+    for k in ('sky_far', 'sky_near'): stretch_tile(k, STRETCH)
     print('clouds:', style)
+
+STRETCH = 2
+def stretch_tile(name, f):                                              # run once on the finished tiles: python3 -c 'import clouds as c; [c.stretch_tile(k, c.STRETCH) for k in ("sky_far","sky_near")]'
+    path = os.path.join(OUT, name + '.png')
+    a = np.array(Image.open(path).convert('RGBA'))[::PXS, ::PXS]
+    h = a.shape[0]; Hn = int(h * f)
+    pal = np.unique(a.reshape(-1, 4), axis=0).astype(np.float32)
+    pre = a.astype(np.float32); pre[..., :3] *= pre[..., 3:] / 255
+    ys = (np.arange(Hn) + 0.5) / f - 0.5; y0 = np.floor(ys).astype(int); t = (ys - y0)[:, None, None]
+    C = pre[y0 % h] * (1 - t) + pre[(y0 + 1) % h] * t
+    al = C[..., 3:]; C = np.concatenate([np.where(al > 0, C[..., :3] * 255 / np.maximum(al, 1e-6), 0), al], -1)
+    out = np.empty(C.shape[:2] + (4,), np.uint8)
+    for r in range(0, Hn, 64):                                         # nearest of the tile's own colours, alpha weighted
+        d = ((C[r:r + 64, :, None, :] - pal[None, None]) ** 2 * np.array([1, 1, 1, 2.0], np.float32)).sum(-1)
+        out[r:r + 64] = pal[d.argmin(-1)].astype(np.uint8)
+    Image.fromarray(out, 'RGBA').resize((out.shape[1] * PXS, Hn * PXS), Image.NEAREST).save(path, optimize=True)
 
 if __name__ == '__main__':
     main()

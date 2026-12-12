@@ -9,6 +9,10 @@ let skyMood = 0;             // 0 = dawn, 1 = the hive has arrived (alien red li
 let shX = 0, shY = 0;        // this frame's screen shake, shared with the GPU sky
 const skyGL = () => !!(GL && GL.live && GL.sky);
 const RUSH = Array.from({ length: 24 }, () => ({ x: rand(10, W - 10), y: rand(0, H), k: rand(1.6, 2.8) }));
+// Stage 1 pixel sky (Dec 12, Pat's pick on the sky speed test, "New"): the sky runs 1.5x faster than the world,
+// 30% darker, with more and longer speed lines
+const SKY_SPD = 1.5, SKY_DARK = 0.3;
+const RUSH1 = Array.from({ length: 31 }, () => ({ x: rand(10, W - 10), y: rand(0, H), k: rand(1.6, 2.8) }));
 const RAIN = Array.from({ length: 28 }, () => ({ x: rand(-60, W), y: rand(0, H), k: rand(1.3, 2.1), len: rand(18, 46) }));
 const HIVES = [{ x: 70, y: 0, s: 1.0 }, { x: 290, y: 700, s: 1.35 }, { x: 160, y: 1300, s: 0.8 }];
 const WRECKS = [{ x: 250, y: 200, k: 0.62, dx: -18, s: 1.9, v: 0 }, { x: 60, y: 900, k: 0.55, dx: 24, s: 1.5, v: 1 }, { x: 300, y: 1250, k: 0.7, dx: -30, s: 2.4, v: 2 }, { x: 140, y: 560, k: 0.48, dx: 14, s: 1.2, v: 1 }];
@@ -48,13 +52,15 @@ function drawCloudLayer(list, k, span, alpha, stretch) {
   }
   ctx.globalAlpha = 1;
 }
-// pixel mode: the sky is three hand-made pixel layers (tools/art/pixelize.py), each a seamless 360x640 tile
+// pixel mode: the sky is three hand-made pixel layers (tools/art/pixelize.py), each a seamless tile (sea 640 tall,
+// the two cloud layers stretched to 1280 by tools/art/clouds.py stretch_tile)
 // that scrolls at its own speed: the sea far below, a pale far cloud deck, and bright near clouds that pass
 // over the hive ships. Each layer moves by whole pixels.
 const pixSky = () => PIX && artOk('sky_sea') && artOk('sky_far') && artOk('sky_near');
 function skyTile(k, speed) {
-  let y = ((scroll * speed) % H + H) % H; y = Math.round(y * PXS) / PXS;
-  ctx.drawImage(SPR[k].im, 0, y - H, W, H); ctx.drawImage(SPR[k].im, 0, y, W, H);
+  const th = SPR[k].h || H;
+  let y = ((scroll * speed * SKY_SPD) % th + th) % th; y = Math.round(y * PXS) / PXS;
+  ctx.drawImage(SPR[k].im, 0, y - th, W, th); ctx.drawImage(SPR[k].im, 0, y, W, th);
 }
 function drawSky2D() {
   if (pixSky()) {
@@ -340,6 +346,7 @@ function drawBackground() {
   for (const w of WRECKS) drawWreck(w);
   if (pixSky()) {
     skyTile('sky_near', 0.95);
+    ctx.fillStyle = 'rgba(2,6,14,' + SKY_DARK + ')'; ctx.fillRect(-20, -20, W + 40, H + 40);
     // the hive's arrival turns the whole sky toward its red light
     if (m > 0.02) {
       ctx.globalCompositeOperation = 'multiply'; ctx.fillStyle = 'rgba(255,96,72,' + (0.7 * m).toFixed(3) + ')'; ctx.fillRect(-20, -20, W + 40, H + 40);
@@ -352,8 +359,11 @@ function drawBackground() {
   if (PIX) {
     ctx.fillStyle = 'rgba(255,120,190,' + qa(0.1 + 0.25 * m).toFixed(3) + ')';
     for (const r of RAIN) { const y = ((r.y + scroll * r.k + t * 60) % (H + 80)) - 40, x = r.x + y * 0.18; pxLine(x, y, x - r.len * 0.18, y - r.len, 0.5); }
-    const sl = clamp((scrollV - 60) / 140, 0, 2.5);
-    if (sl > 0.05) { ctx.fillStyle = 'rgba(200,230,255,' + qa(0.12 * Math.min(1.6, sl)).toFixed(3) + ')'; for (const r of RUSH) { const y = (r.y + scroll * r.k) % (H + 60) - 30; pxLine(r.x, y, r.x, y - 10 - 26 * sl * r.k, 0.5); } }
+    const sl = clamp((scrollV * SKY_SPD - 60) / 140, 0, 2.5);
+    if (sl > 0.05) {
+      ctx.fillStyle = 'rgba(200,230,255,' + qa(0.12 * Math.min(1.6, sl) * 1.4).toFixed(3) + ')';
+      for (const r of RUSH1) { const y = (r.y + scroll * SKY_SPD * r.k) % (H + 60) - 30; pxLine(r.x, y, r.x, y - (10 + 26 * sl * r.k) * 1.5, 0.5); }
+    }
     ctx.globalCompositeOperation = 'source-over';
     if (!skyGL() && !onTitle()) calmBg(...CALM[1]);
     if (launch) drawLaunch();
