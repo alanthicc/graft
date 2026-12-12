@@ -287,9 +287,10 @@ function drawInfected(p) {
   if (lv !== infLvl) { if (lv > infLvl) infFlash = 0.2; infLvl = lv; }
   if (infFlash > 0) infFlash = Math.max(0, infFlash - 1 / 60);
   if (victory && victory.thrust > 0) drawCorkBlast(X, Y, victory.thrust, victory.ign || 0);
-  const hv = bioLook && artOk('hv_ship0'), key = hv ? 'hv_ship' + Math.round(hvK * 3) : 'iv_ship' + lv;
-  spr((hv ? 'hv_fl' : 'iv_fl') + (Math.floor(t * 20) % 2), X, Y, 1, 0);
-  spr(key, X, Y, 1, 0);
+  // Dec 12: with its Blender bank and roll frames it banks, its sash tails flutter, its trinket chain swings and it
+  // rolls through the victory corkscrew (17d-hunter.js); the flat v3 frames stay as the fallback
+  const hv = bioLook && artOk('hv_ship0'), hk = hv ? drawHunter(p, X, Y) : null, key = hk || (hv ? 'hv_ship' + Math.round(hvK * 3) : 'iv_ship' + lv);
+  if (!hk) { spr((hv ? 'hv_fl' : 'iv_fl') + (Math.floor(t * 20) % 2), X, Y, 1, 0); spr(key, X, Y, 1, 0); }
   if (infFlash > 0) {   // a stage step: the hull flashes white and fades, so the spread reads as an event
     const k = infFlash / 0.2, m = (ctx.getTransform && ctx.getTransform()) || { a: 1, b: 0 };
     SIL = { col: '#ffffff', base: Math.hypot(m.a, m.b) || 1, rings: [[0, 0.6 * k * k, 'lighter']] };
