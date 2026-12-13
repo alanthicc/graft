@@ -73,10 +73,13 @@ Copy the spearhead's pattern:
 2. In `tools/art/fx/bio_export.py`, after `shell_parts(put, extras)`, load them as `bio_<x>_k0..k6` with
    `put(...)` and `extras(...)`. `extras` makes the glow layer from the amber pixels. Then run
    `python3 tools/art/fx/bio_export.py`.
-3. In `src/game/11a2-bioarmour.js`, have the enemy's `draw` pick its frame from its sideways speed. See `bioSpear`:
-   `k = 'bio_r4_k' + (3 + clamp(round(-vx * factor), -3, 3))`, then `spr(k, ...)` and
-   `sprGlow(k + '_glow', ...)`. Moving right banks to the negative frames. Pick the factor so the enemy's normal
-   speed reaches about 20 degrees. Keep the 30-degree frames for its fastest moves, because they stretch the sides
+3. In `src/game/11a2-bioarmour.js`, have the enemy's `update` set `e.bk = bioBankIdx(e, vx, factor, 3, dt)` from
+   its sideways speed (the shared helper smooths the speed, has a small dead zone and eases back to level), then
+   have `draw` use `k = 'bio_<x>_k' + (3 + (e.bk || 0))`, `spr(k, ...)` and `sprGlow(k + '_glow', ...)`.
+   Sign: a positive angle is a bank to the right (`bank_frames.py` turns the model about the picture's up axis, so
+   +a tips its top toward screen right and drops its right side). Moving right uses the positive frames (k4..k6),
+   so pass `+vx`, never `-vx`. (Corrected Dec 13: this line used to say the opposite.) Pick the factor so the
+   enemy's normal speed reaches about 20 degrees. Keep the 30-degree frames for its fastest moves, because they stretch the sides
    a little.
 
 ## Checks before you commit
