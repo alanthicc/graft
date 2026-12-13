@@ -41,7 +41,7 @@ function update(dt) {
   if (state === 'play' && practice && practice.kind === 'mid') practiceMidTick(dt);
   if (state === 'play' && practice && practice.kind === 'wave') practiceWaveTick(dt);
   bioPopcornTick(dt);   // fast pass: popcorn divers between the bio stage's waves (11a2)
-  if (state === 'play' && !holdTimeline) { stageT += dt; while (evIdx < TIMELINE.length && TIMELINE[evIdx][0] <= stageT) TIMELINE[evIdx++][1](); }
+  if (state === 'play' && !holdTimeline) { if (!tlWait(dt)) stageT += dt; while (evIdx < TIMELINE.length && TIMELINE[evIdx][0] <= stageT) TIMELINE[evIdx++][1](); }
   if (relHeld) { relHeldT += dt; if (!relDone && relHeldT >= 0.4) { relDone = true; release(true); } }
   updatePlayer(dt); updateOgReady(dt); updateLesson(dt);
   updateShots(dt);

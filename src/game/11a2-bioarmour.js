@@ -398,44 +398,44 @@ const TL2B = [
   [1.0, () => showBanner('STAGE 2', 'HIGH ORBIT  ·  BIO ARMOUR TEST', '#9fd8ff', 2.6)],
   // 1 · OPENER — seed rain (teach the pod)
   [2.6, () => podSwarm('rain', 8)],
-  [5.5, () => { bioSpear(100); bioSpear(260); }],
+  [5.5, () => { bioSpear(100); bioSpear(260); }, 'H'],
   [7.5, () => fighterSnake('left', 6)],
   [9.5, () => podSwarm('left', 6)],
   [11.5, () => podSwarm('right', 6)],
   // 2 · FIRST HEAVY — the shell opens (teach the open/shut + platelets)
-  [14, () => bioShell(180)],
-  [18, () => { bioSpear(70); bioSpear(180, { ty: 150 }); bioSpear(290); }],
+  [14, () => bioShell(180), 'H'],
+  [18, () => { bioSpear(70); bioSpear(180, { ty: 150 }); bioSpear(290); }, 'H'],
   [20.5, () => fighterSnake('right', 6)],
   // 3 · LASER SCHOOL — Stage 2's one new thing (answers the old 20-30 s sap-beam quiet)
   [23, () => podSwarm('rain', 10)],
-  [26, () => { bioShell(100, { ty: 115 }); later(1.2, () => bioShell(260, { ty: 140 })); }],
-  [29.5, () => { showBanner('LASERS', 'RIDE THE BEAM EDGE — IT GRAFTS PLATES', '#ff5ad2', 2.6); bioLancer(180, { hold: 8 }); }],
-  [33, () => spearRow(4)],
+  [26, () => { bioShell(100, { ty: 115 }); later(1.2, () => bioShell(260, { ty: 140 })); }, 'H'],
+  [29.5, () => { showBanner('LASERS', 'RIDE THE BEAM EDGE — IT GRAFTS PLATES', '#ff5ad2', 2.6); bioLancer(180, { hold: 8 }); }, 'H'],
+  [33, () => spearRow(4), 'H'],
   [37, () => { podSwarm('left', 6); podSwarm('right', 6); }],
   // 4 · MID-RAMP — walls and snakes
-  [40, () => { bioShell(180, { ty: 140 }); bioSpear(60); bioSpear(300); }],
+  [40, () => { bioShell(180, { ty: 140 }); bioSpear(60); bioSpear(300); }, 'H'],
   [43.5, () => fighterSnake('both', 5)],
   [46, () => podSwarm('rain', 12)],
   // 5 · MIDBOSS — Bone Warden (holds the clock; leaves after 34 s)
   [50, () => startBioMid()],
   // 6 · POST-MIDBOSS — the family, together (hive intro, then the laser duet)
-  [53, () => { bioSpear(90); bioSpear(270); podSwarm('left', 5); }],
-  [57, () => { bioShell(90); bioShell(270, { ty: 150 }); }],
-  [62, () => spearRow(5)],
-  [66, () => bioHive(180, { hold: 10 })],
-  [69, () => { bioShell(180, { hp: 60 }); bioSpear(70); bioSpear(290); }],
+  [53, () => { bioSpear(90); bioSpear(270); podSwarm('left', 5); }, 'H'],
+  [57, () => { bioShell(90); bioShell(270, { ty: 150 }); }, 'H'],
+  [62, () => spearRow(5), 'H'],
+  [66, () => bioHive(180, { hold: 10 }), 'H'],
+  [69, () => { bioShell(180, { hp: 60 }); bioSpear(70); bioSpear(290); }, 'H'],
   [73, () => { podSwarm('left', 7); podSwarm('right', 7); }],
-  [76, () => { bioLancer(85, { hold: 7 }); bioLancer(275, { hold: 7 }); }],
-  [80, () => spearRow(4)],
-  [82, () => bioShell(180, { ty: 150 })],
+  [76, () => { bioLancer(85, { hold: 7 }); bioLancer(275, { hold: 7 }); }, 'H'],
+  [80, () => spearRow(4), 'H'],
+  [82, () => bioShell(180, { ty: 150 }), 'H'],
   // 7 · HIVE ENCORE + BOSS RUN-IN (answers the old 115 s Matriarch gap)
   [83, () => fighterSnake('right', 7)],
-  [85, () => { podSwarm('rain', 10); bioSpear(120); bioSpear(240); }],
-  [89, () => { bioShell(80, { ty: 120 }); bioShell(280, { ty: 145 }); }],
-  [92, () => bioHive(180, { hold: 10 })],
-  [95, () => spearRow(5)],
+  [85, () => { podSwarm('rain', 10); bioSpear(120); bioSpear(240); }, 'H'],
+  [89, () => { bioShell(80, { ty: 120 }); bioShell(280, { ty: 145 }); }, 'H'],
+  [92, () => bioHive(180, { hold: 10 }), 'H'],
+  [95, () => spearRow(5), 'H'],
   [99, () => podSwarm('rain', 12)],
-  [102, () => { bioSpear(60, { hp: 22 }); bioSpear(300, { hp: 22 }); podSwarm('left', 5); podSwarm('right', 5); }],
+  [102, () => { bioSpear(60, { hp: 22 }); bioSpear(300, { hp: 22 }); podSwarm('left', 5); podSwarm('right', 5); }, 'H'],
   [105, () => fighterSnake('both', 6)],
   [108, () => startOssuary()],
 ];
@@ -444,6 +444,23 @@ const TL2B = [
 // together (so they overlap), and between them a stream of popcorn divers (bioPopcornTick) keeps something dying
 // every second. The pink graftable bullets keep their speed: grazing needs bullets you can read and catch.
 for (const ev of TL2B) if (ev[0] > 1) ev[0] = Math.round((1 + (ev[0] - 1) * 0.8) * 100) / 100;
+// Dec 12 (Pat 6:33 PM: bullets "feel random at times"; 7:01 PM "Yup go on"): waves marked 'H' bring heavies (shells,
+// carriers, spearheads). The 20% squeeze piled them up (two shells + the laser carrier + a spear row at once, ~140
+// bullets). Now the clock waits before an 'H' wave while more than one heavy is still holding on screen (spearheads
+// count a third), up to 2 s, so no more than two heavies fire at once. Kill them fast and nothing waits; the popcorn
+// keeps coming. (A 3 s wait at one heavy made the stage ~14 s longer in bot runs; this keeps the length.)
+let tlWaitT = 0;
+function bioHeavyLoad() {
+  let n = 0;
+  for (const e of enemies) if (!e.dead && !e.gone && e.y > -40 && e.t < e.hold) n += e.type === 'biospear' ? 1 / 3 : (e.type === 'bioshell' || e.type === 'biolancer' || e.type === 'biohive') ? 1 : 0;
+  return n;
+}
+function tlWait(dt) {
+  const ev = TIMELINE === TL2B && TIMELINE[evIdx];
+  if (!ev || ev[2] !== 'H' || ev[0] > stageT + dt) { tlWaitT = 0; return false; }
+  if (tlWaitT < 2 && bioHeavyLoad() > 1.05) { tlWaitT += dt; return true; }
+  return false;
+}
 
 // ---------- popcorn divers (fast pass) ----------
 // Small fast-fighter crescents (bio_ff frames) that rush in on a curve, brake, fire one aimed pink seed, then peel
