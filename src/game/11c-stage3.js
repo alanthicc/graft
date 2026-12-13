@@ -48,7 +48,7 @@ function laser(src, o) {
       if (h.src.dead || h.src.gone) { h.dead = true; return; }
       const [x, y] = h.pos();
       if (h.t < h.warn) { if (h.track && h.t < (o.lock ?? h.warn * 0.85)) h.a = lerpAng(h.a, aim(x, y), Math.min(1, dt * 8)); return; }
-      if (!h.lit) { h.lit = true; if (!o.quiet) sfx.laserFire(h.burn, h.w); shake = Math.max(shake, 0.12); }
+      if (!h.lit) { h.lit = true; if (!o.quiet) sfx.laserFire(h.burn, h.w); if (bossRef) shake = Math.max(shake, 0.12); }   // Dec 12 (Pat): enemy lasers shake only in boss fights
       // a beam given stopA fades out once it turns within gap of that angle, so two closing beams never meet
       if (h.fade) { h.fade += dt; if (h.fade > 0.3) h.dead = true; return; }
       if (o.stopA !== undefined) { const d = h.a - o.stopA; if (Math.abs(Math.atan2(Math.sin(d), Math.cos(d))) <= (o.gap ?? 0.18)) { h.fade = 1e-4; return; } }

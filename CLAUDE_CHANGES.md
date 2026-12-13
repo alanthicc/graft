@@ -120,3 +120,5 @@ graftable bullets keep their speed (grazing needs bullets you can read).
   a shot pod pops with no bullets (it used to throw an 8-seed ring at a random angle, about a third of the stage's pink
   bullets). Only a pod left to fall bursts, at a set height (410; hive pods 400/420), in a 10-seed ring with one seed
   straight down. The hive carrier's two rings use the same fixed angle.
+- Split shell fires one pattern at a time (Pat 6:46 PM "Yes"): spiral only while open, the eye's 14-seed ring once each cycle just after the halves shut, a half step turned from the last ring. Red darts unchanged.
+- No screen shake from enemies outside the midboss and boss (Pat 6:47 PM): impact() skips shake for big/blast/part unless bossRef is set; same for the shell half breaking, close kills and Stage 3 enemy lasers lighting. Hits on you, plate cracks and boss moments keep theirs.

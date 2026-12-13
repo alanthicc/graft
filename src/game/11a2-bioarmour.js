@@ -117,7 +117,11 @@ function bioShell(x, o) {
       // a burst of the spiral every 2.6 s, 1.3 s long
       const cyc = (e.tt - 0.6) % 2.6;
       if (e.tt > 0.6 && cyc < 1.3) bioEvery(e, 'sp', 0.11, 0.6, () => { e.spin += 0.29; const [bx, by] = bioAt(e, 'bio_r5', 62, 94); for (const s of [1, -1]) eshotX(bx, by, Math.PI / 2 + s * Math.sin(e.spin) * 1.1, 92, { look: 1 }); });
-      bioEvery(e, 'ring', 3.0, 1.6, () => { const [bx, by] = bioAt(e, 'bio_r5', 62, 36); for (let q = 0; q < 14; q++) eshotX(bx, by, q * TAU / 14 + e.tt, 58, { look: 0 }); });
+      // Dec 12 (Pat 6:33 PM: bullets "feel random at times"; 6:46 PM "Yes"): one pattern at a time. The eye ring used to
+      // fire every 3 s whatever the shell was doing and landed in the spiral. Now it fires once each cycle, 0.1 s after
+      // the halves have shut (the spiral is done), and its seeds sit a half step apart from the last ring's.
+      const rq = (e.tt - 0.3) % 2.6, rn = Math.floor((e.tt - 0.3) / 2.6);
+      if (e.tt > 0.3 && rq >= 2.1 && e.ringN !== rn) { e.ringN = rn; const [bx, by] = bioAt(e, 'bio_r5', 62, 36); for (let q = 0; q < 14; q++) eshotX(bx, by, Math.PI / 2 + (q + (rn % 2) * 0.5) * TAU / 14, 58, { look: 0 }); }
       // a side whose half was shot off: its two bared orbs fire aimed rice pairs (the weapons were under the shell)
       for (const sd of ['L', 'R']) if (e.brk[sd]) bioEvery(e, 'orb' + sd, 1.5, sd === 'L' ? 0.3 : 1.05, () => {
         for (const [u, v] of SHELL_ORBS[sd]) { const [bx, by] = bioAt(e, 'bio_r5', u, v), a0 = aim(bx, by); for (const w of [-0.09, 0.09]) eshotX(bx, by, a0 + w, 110, { look: 1 }); } });
@@ -169,7 +173,7 @@ function shellHalfGone(h) {
   e.brk[sd] = true; e.em['orb' + sd] = e.tt + 0.6;
   // a small burst where the half was, and every plate still on it comes off at once
   for (const v of [-18, 6, 26]) later(rand(0, 0.12), () => explode(x + s * 26, y + v, 0.6));
-  shake = Math.max(shake, 0.2);
+  if (bossRef) shake = Math.max(shake, 0.2);   // Dec 12 (Pat): no enemy shake outside the midboss and boss
   while (e.pl[sd] < SHELL_PLATES[sd].length) shellPlateOff(e, sd, e.pl[sd]++, 1.8);
 }
 // one shell plate comes off: it starts exactly where it was drawn (on the shell's own canvas) and flies out from the
