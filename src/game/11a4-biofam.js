@@ -94,9 +94,9 @@ function bioHive(x, o) {
       e.tt += dt;
       bioEvery(e, 'pod', 1.5, 0.8, () => {   // lets go of one flank pod, left and right in turn
         const [u, v] = HC_SOCKETS[e.next++ % HC_SOCKETS.length], s = u < 76 ? -1 : 1, [bx, by] = bioAt(e, 'bio_hc_k1', u, v);
-        bioPod(bx + s * 16, { y: by, vy: 70, vx: s * 34, amp: 10, burstY: rand(360, 450) }); e.puff.push({ u, v, t: 0 });
+        bioPod(bx + s * 16, { y: by, vy: 70, vx: s * 34, amp: 10, burstY: 400 }); e.puff.push({ u, v, t: 0 });
       });
-      bioEvery(e, 'ring', 3.4, 2.0, () => { for (const u of [30, 122]) { const [bx, by] = bioAt(e, 'bio_hc_k1', u, 88), a0 = rand(0, TAU); for (let i = 0; i < 8; i++) eshotX(bx, by, a0 + i * TAU / 8, 55, { look: 0 }); } });
+      bioEvery(e, 'ring', 3.4, 2.0, () => { for (const u of [30, 122]) { const [bx, by] = bioAt(e, 'bio_hc_k1', u, 88), a0 = Math.PI / 2;   /* Dec 12: fixed ring (was a random turn), one seed straight down */ for (let i = 0; i < 8; i++) eshotX(bx, by, a0 + i * TAU / 8, 55, { look: 0 }); } });
       if (thornsOn()) bioEvery(e, 'dart', 2.8, 1.4, () => { const [bx, by] = bioAt(e, 'bio_hc_k1', 76, 128); eshotX(bx, by, aim(bx, by), 225, null, true); });
     },
     draw(e) {
@@ -105,7 +105,7 @@ function bioHive(x, o) {
       for (const p of e.puff) { const [gx, gy] = bioAt(e, 'bio_hc_k1', p.u, p.v); glowDot(gx, gy, 12 * (1 - p.t / 0.5), 'rgba(255,154,42,0.7)'); } },
     onDeath(e) {   // spills the pods it still held
       bigBlast(e.x, e.y, 70, 10);
-      for (let i = 0; i < 4; i++) { const [u, v] = HC_SOCKETS[(e.next + i * 2) % HC_SOCKETS.length], [bx, by] = bioAt(e, 'bio_hc_k1', u, v); bioPod(bx, { y: by, vy: rand(60, 90), vx: (u < 76 ? -1 : 1) * rand(30, 60), amp: 8, burstY: rand(380, 460) }); }
+      for (let i = 0; i < 4; i++) { const [u, v] = HC_SOCKETS[(e.next + i * 2) % HC_SOCKETS.length], [bx, by] = bioAt(e, 'bio_hc_k1', u, v); bioPod(bx, { y: by, vy: 75, vx: (u < 76 ? -1 : 1) * (30 + i * 10), amp: 8, burstY: 420 }); }
     } });
   e.boxes = [[0, 0, 54], [-50, 2, 18], [50, 2, 18]];
   return e;

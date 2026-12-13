@@ -22,11 +22,14 @@ function bioBankIdx(e, vx, f, maxK, dt) {
   return Math.max(-maxK, Math.min(maxK, Math.round(v * f)));
 }
 
-// the seed pod: 58 x 78. Drifts down in swarms; shot, it splits into a ring of pink seeds (graft them); left alone it
-// bursts low on the screen with a red thorn at its heart aimed at you
+// the seed pod: 58 x 78. Drifts down in swarms. Shot, it just pops. Left alone it bursts low on the screen in a ring
+// of pink seeds (graft them) with a red thorn at its heart aimed at you.
+// Dec 12 (Pat 6:33 PM: "Some of the bullets on screen feel random at times"): a shot pod used to burst into a ring of
+// 8 seeds turned to a random angle wherever it died, about a third of the stage's pink bullets. Now only a pod you let
+// fall bursts, at one height, in a ring that always has one seed pointing straight down.
 function bioPod(x0, o) {
   o = o || {};
-  const e = spawn({ type: 'biopod', bio: true, x: x0, x0, y: o.y ?? -45, hp: 3, score: 150, vy: o.vy || 95, vx: o.vx || 0, amp: o.amp ?? 14, ph: rand(0, TAU), burstY: o.burstY ?? rand(380, 440),
+  const e = spawn({ type: 'biopod', bio: true, x: x0, x0, y: o.y ?? -45, hp: 3, score: 150, vy: o.vy || 95, vx: o.vx || 0, amp: o.amp ?? 14, ph: rand(0, TAU), burstY: o.burstY ?? 410,
     update(e, dt) {
       e.t += dt; e.y += e.vy * dt; e.x0 += e.vx * dt; e.x = e.x0 + Math.sin(e.t * 1.7 + e.ph) * e.amp;
       e.bk = bioBankIdx(e, e.vx + Math.cos(e.t * 1.7 + e.ph) * 1.7 * e.amp, 0.08, 3, dt);   // drift + sway: a 'left' swarm banks right for its whole crossing, rain banks with the sway
@@ -36,13 +39,13 @@ function bioPod(x0, o) {
     draw(e) {   // banks into its sway with Blender frames (bio_pod_k0..k6 = -30..+30 degrees, k3 level)
       const k = 'bio_pod_k' + (3 + (e.bk || 0));
       spr(k, e.x, e.y, 1, 0); sprGlow(k + '_glow', e.x, e.y, 1, 0, 0.6 + 0.5 * Math.sin(e.t * 6 + e.ph)); },
-    onDeath(e) { bioPodBurst(e, false); } });
+    onDeath(e) { spark(e.x, e.y, 6, '#ff9cc8', 90); } });   // shot: pops with no bullets
   e.boxes = [[0, -4, 22]];
   return e;
 }
 function bioPodBurst(e, self) {
-  const n = self ? 10 : 8, a0 = rand(0, TAU);
-  for (let i = 0; i < n; i++) eshotX(e.x, e.y, a0 + i * TAU / n, self ? 62 : 52, { look: 0 });
+  const n = 10, a0 = Math.PI / 2;   // fixed: one seed straight down, the rest evenly round
+  for (let i = 0; i < n; i++) eshotX(e.x, e.y, a0 + i * TAU / n, 62, { look: 0 });
   if (self && thornsOn()) eshotX(e.x, e.y, aim(e.x, e.y), 215, null, true);   // fast pass: red darts quicker (pink seeds keep their speed)
 }
 // swarms: 'rain' drops pods across the top at random, 'left' / 'right' a diagonal line drifting across

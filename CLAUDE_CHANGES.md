@@ -116,3 +116,7 @@ graftable bullets keep their speed (grazing needs bullets you can read).
   V's of three between waves while fewer than 10 small bio enemies are up, never in the midboss or boss.
 - Bio kills: 1.35x blasts, bone chips instead of steel plates, a display-only HIT run counter (kills < 1.2 s apart,
   `bioKillPop` in 08-damage.js, drawn in drawHUD). Main shot 760 -> 1000 px/s (same damage and rate).
+- Seed pods (Dec 12, Pat 6:33 PM: "Some of the bullets on screen feel random at times"; 6:36 PM "Yes start with that"):
+  a shot pod pops with no bullets (it used to throw an 8-seed ring at a random angle, about a third of the stage's pink
+  bullets). Only a pod left to fall bursts, at a set height (410; hive pods 400/420), in a 10-seed ring with one seed
+  straight down. The hive carrier's two rings use the same fixed angle.
