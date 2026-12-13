@@ -129,10 +129,12 @@ function drawHUD() {
   plate(185, y - 23, 170, 31, { vein: true, node: 192, ph: 0.4, c: 5 });
   if (n) {
     const ph = previewRelease(true), pt = previewRelease(false);
-    txt((touchMode ? 'HOLD ' : 'HOLD X ') + '+' + ph.pts, 192, y - 10, 9, ph.n >= 12 ? UI.seed : '#ffd79a');
-    if (bioLook) { const k = bioPlatesToChain(); txt(k ? k + ' TO CHAIN' : 'BUILD DONE', 349, y - 10, 8, k ? UI.mute : UI.seed, 'right', FM, 500); }   // Dec 13: bio stage chains on ring locks
+    // Dec 13: the bio stage chains on full rings thrown; hold and tap light green when they would add chain
+    const hf = bioLook ? bioFullIn(pickRelease(true)) : 0, tf = bioLook ? bioFullIn(pickRelease(false)) : 0;
+    txt((touchMode ? 'HOLD ' : 'HOLD X ') + '+' + ph.pts, 192, y - 10, 9, (bioLook ? hf : ph.n >= 12) ? UI.seed : '#ffd79a');
+    if (bioLook) txt(hf ? (tf === hf ? 'CHAIN+' + hf : 'HOLD CHAIN+' + hf) : bioPlatesToRing() + ' TO CHAIN', 349, y - 10, 8, hf ? UI.seed : UI.mute, 'right', FM, 500);
     else txt(ph.n >= 12 ? 'CHAIN+' : (12 - ph.n) + ' TO CHAIN', 349, y - 10, 8, ph.n >= 12 ? UI.seed : UI.mute, 'right', FM, 500);
-    txt((padMode ? (padPS ? 'TAP CROSS ' : 'TAP A ') : touchMode ? 'TAP ' : 'TAP X ') + '+' + pt.pts + ' (' + pt.n + ')', 192, y + 1, 8, pt.n >= 12 ? UI.seed : UI.soft, 'left', FM, 500);
+    txt((padMode ? (padPS ? 'TAP CROSS ' : 'TAP A ') : touchMode ? 'TAP ' : 'TAP X ') + '+' + pt.pts + ' (' + pt.n + ')', 192, y + 1, 8, (bioLook ? tf : pt.n >= 12) ? UI.seed : UI.soft, 'left', FM, 500);
   } else txt('GRAZE SEEDS TO GROW', 192, y - 4, 9, UI.mute);
   if (toast) { const a = clamp(Math.min(toast.t * 6, (2.8 - toast.t) * 3), 0, 1); ctx.globalAlpha = a; txt(toast.text, W / 2, H - 50, 9, toast.color, 'center'); ctx.globalAlpha = 1; }
 }
