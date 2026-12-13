@@ -328,6 +328,7 @@ function playerHit() {
   chain = 0; chainT = 0; relHeld = false; streak = 0; streakT = 0;
   clearShell(true); buzzReset();
   sfx.die(p.x); explode(p.x, p.y, 1.8, '#e6fff4'); impact('player');
+  if (bioLook) bioDeathClear();   // bio Stage 2: the death explosion wipes the screen under a white flash (11a8-bio-cancel.js)
   if (lives === 1) later(1.7, () => { if (state === 'play') { showToast('LAST SHIP', '#ff5d6c'); sfx.danger(); } });
 }
 function bumpStreak() {

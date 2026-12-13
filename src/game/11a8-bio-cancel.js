@@ -31,3 +31,11 @@ function bioShardDraw(q, dotFn) {   // a 2-step gold chip with a white glint whi
   ctx.globalAlpha = 1; ctx.fillStyle = '#7a4a12'; dotFn(q.x, q.y, q.size * 0.75 + 1); ctx.fillStyle = q.t < q.hov ? '#e8b24c' : q.color; dotFn(q.x, q.y, q.size * 0.75);
   if (q.t >= q.hov) { ctx.fillStyle = '#fff6dc'; dotFn(q.x, q.y, q.size * 0.4); }
 }
+// Dec 13 (Pat: "Whatever you recommend"): in the bio stage a lost ship clears the screen the moment it explodes,
+// under a full white flash, the way dense bullet games do. No gold and no score: dying never pays.
+function bioDeathClear() {
+  let k = 0;
+  for (const b of eBullets) if ((k++ & 1) === 0) parts.push({ x: b.x, y: b.y, vx: rand(-15, 15), vy: rand(-30, 10), life: 0.35, max: 0.35, size: 2.2, kind: 'spark', color: '#f3e6e8' });
+  eBullets.length = 0;
+  flash = Math.max(flash, FLASH_WASH + 0.04);
+}
