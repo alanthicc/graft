@@ -23,7 +23,7 @@ function mgPort(q, i) { const a = 1.65 + i * 0.15; return q < a ? 0 : q < a + 0.
 // how much light the core is pushing (the charge before the ports open): rises from 1.1, peaks as they open
 function mgCharge(q) { return q < 1.1 ? 0 : q < 1.7 ? (q - 1.1) / 0.6 : q < 2.75 ? 1 : q < 3.1 ? 1 - (q - 2.75) / 0.35 : 0; }
 function bioGunship(x, o) {
-  o = o || {};
+  o = o || {}; x = spreadX(x, 110);
   const e = spawn({ type: 'biogunship', bio: true, big: true, x, x0: x, y: -110, ty: o.ty || 122, hp: o.hp || 46, score: 3000, hold: o.hold || 9,
     em: {}, tt: 0, ph: rand(0, TAU), thr: 1, pl: 0, falls: [], smoke: 0,
     update(e, dt) {
@@ -70,12 +70,13 @@ function bioGunship(x, o) {
       }
       FL = false;
       // the light: the veins glow over their dim grooves, breathing, brighter as the core charges
-      sprGlow('bio_mg_L', e.x, e.y, 1, 0, 0.2 + 0.1 * pul + 0.35 * ch);
-      const [ox, oy] = mgPt(e, 0, 0), ga = (0.16 + 0.08 * pul + 0.22 * ch).toFixed(3);
-      for (const [u, v] of MG_DATA.glow) glowDot(ox + u, oy + v, 4, 'rgba(255,160,60,' + ga + ')');
+      sprGlow('bio_mg_L', e.x, e.y, 1, 0, 0.4 + 0.15 * pul + 0.45 * ch);   // Dec 13 (Pat): stronger, so it reads in a fight
+      const [ox, oy] = mgPt(e, 0, 0), ga = (0.3 + 0.1 * pul + 0.3 * ch).toFixed(3);
+      for (const [u, v] of MG_DATA.glow) glowDot(ox + u, oy + v, 5, 'rgba(255,160,60,' + ga + ')');
       const [cx, cy] = mgPt(e, ...MG_DATA.core);
-      glowDot(cx, cy, 9 + 4 * ch, 'rgba(255,165,60,' + (0.28 + 0.12 * pul + 0.3 * ch).toFixed(3) + ')');
-      glowDot(cx, cy, 3.5, 'rgba(255,228,170,' + (0.45 + 0.35 * ch).toFixed(3) + ')');
+      glowDot(cx, cy, 20 + 6 * ch, 'rgba(255,150,50,' + (0.16 + 0.06 * pul + 0.14 * ch).toFixed(3) + ')');
+      glowDot(cx, cy, 11 + 5 * ch, 'rgba(255,165,60,' + (0.45 + 0.15 * pul + 0.3 * ch).toFixed(3) + ')');
+      glowDot(cx, cy, 4, 'rgba(255,228,170,' + (0.7 + 0.3 * ch).toFixed(3) + ')');
       if (q >= 1.1 && q < 2.1) {   // the charge runs down the spine from the core to the ports
         const s = (q - 1.1) / 1.0, last = MG_DATA.ports[2][1];
         for (let k = 0; k < 3; k++) { const y = cy + (last - MG_DATA.core[1]) * ((s * 1.25 - k * 0.12) % 1); if (y > cy) glowDot(cx - 0.5, y, 4.5 - k, 'rgba(255,190,90,' + (0.5 - k * 0.12).toFixed(3) + ')'); }

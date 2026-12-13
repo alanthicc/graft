@@ -34,14 +34,14 @@ function bioFighter(x0, dir, o) {
 function fighterSnake(side, n) {
   n = (n || 6) + heatExtra(n || 6);
   const go = (x0, dir) => { for (let i = 0; i < n; i++) later(i * 0.22, () => bioFighter(x0, dir, { red: i % 3 === 2 })); };
-  if (side !== 'right') go(95, 1);
-  if (side !== 'left') go(W - 95, -1);
+  if (side !== 'right') go(spreadX(95), 1);   // Dec 13: from further out in the panned field
+  if (side !== 'left') go(spreadX(W - 95), -1);
 }
 
 // ---------- the laser carrier ----------
 const LC_ORBS = [[28, 189], [65, 189]];   // the two orb tips in bio_lc_k3, where the beams start
 function bioLancer(x, o) {
-  o = o || {};
+  o = o || {}; x = spreadX(x, 125);   // its sway reaches ~100 either side
   const e = spawn({ type: 'biolancer', bio: true, big: true, x, x0: x, y: -120, ty: o.ty || 118, hp: o.hp || 42, score: 2500, hold: o.hold || 13,
     em: {}, tt: 0, ph: rand(0, TAU), vx: 0, burst: 0, chargeT: -9,
     update(e, dt) {
@@ -84,7 +84,7 @@ function bioLancer(x, o) {
 // ---------- the hive carrier ----------
 const HC_SOCKETS = [[27, 54], [126, 54], [25, 66], [127, 66], [26, 79], [126, 79], [32, 96], [120, 96]];   // flank pods in bio_hc_k1
 function bioHive(x, o) {
-  o = o || {};
+  o = o || {}; x = spreadX(x, 110);
   const e = spawn({ type: 'biohive', bio: true, big: true, x, x0: x, y: -90, ty: o.ty || 112, hp: o.hp || 110, score: 5000, hold: o.hold || 15,
     em: {}, tt: 0, ph: rand(0, TAU), vx: 0, next: 0, puff: [],
     update(e, dt) {

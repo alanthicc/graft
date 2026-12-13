@@ -47,7 +47,7 @@ function bioPod(x0, o) {
       e.t += dt; e.y += e.vy * dt; e.x0 += e.vx * dt; e.x = e.x0 + Math.sin(e.t * 1.7 + e.ph) * e.amp;
       e.bk = bioBankIdx(e, e.vx + Math.cos(e.t * 1.7 + e.ph) * 1.7 * e.amp, 0.08, 3, dt);   // drift + sway: a 'left' swarm banks right for its whole crossing, rain banks with the sway
       if (e.y > e.burstY) { e.dead = true; explode(e.x, e.y, 0.8); bioPodBurst(e, true); }
-      if (e.y > H + 60 || e.x < -60 || e.x > W + 60) e.gone = true;
+      if (e.y > H + 60 || e.x < fieldL() - 60 || e.x > fieldR() + 60) e.gone = true;
     },
     draw(e) {   // banks into its sway with Blender frames (bio_pod_k0..k6 = -30..+30 degrees, k3 level)
       const k = 'bio_pod_k' + (3 + (e.bk || 0));
@@ -66,15 +66,15 @@ function podSwarm(kind, n) {
   n = (n || 8) + heatExtra(n || 8);
   // Dec 12 fast pass (Pat: "Need it more frenetic. Fast"): pods fall ~1.5x faster and come closer together
   for (let i = 0; i < n; i++) later(i * (kind === 'rain' ? 0.2 : 0.17), () => {
-    if (kind === 'rain') bioPod(rand(30, W - 30), { vy: rand(125, 170) });
-    else bioPod(kind === 'left' ? 40 + i * 18 : W - 40 - i * 18, { vy: 150, vx: kind === 'left' ? 32 : -32, amp: 6 });
+    if (kind === 'rain') bioPod(rand(fieldL() + 30, fieldR() - 30), { vy: rand(125, 170) });   // Dec 13: across the whole panned field
+    else bioPod(kind === 'left' ? fieldL() + 40 + i * 18 : fieldR() - 40 - i * 18, { vy: 150, vx: kind === 'left' ? 32 : -32, amp: 6 });
   });
 }
 
 // the spearhead: 98 x 168. Dives to a hold, its nose barrel throws a tight pink rice wedge at you, the flank barrels
 // one red dart pair; then it drops away down the screen
 function bioSpear(x, o) {
-  o = o || {};
+  o = o || {}; x = spreadX(x, 50);   // Dec 13: waves spread across the panned field
   const e = spawn({ type: 'biospear', bio: true, big: true, x, x0: x, y: -100, ty: o.ty || rand(95, 140), hp: o.hp || 16, score: 600, hold: o.hold || 3.4,
     em: {}, tt: 0, ph: rand(0, TAU),
     update(e, dt) {
@@ -84,7 +84,7 @@ function bioSpear(x, o) {
       // fast pass: it rushes in (up to 560 px/s, braking hard at its hold), then dives away fast and out to the side,
       // so it clears the screen quickly without spearing a ship that sits under it
       if (e.t < e.hold) e.y += Math.min(560 * dt, (e.ty - e.y) * Math.min(1, dt * 6));
-      else { e.y += Math.min(460, (e.t - e.hold) * 520) * dt; e.x += ex * dt; if (e.y > H + 100 || e.x < -90 || e.x > W + 90) e.gone = true; return; }
+      else { e.y += Math.min(460, (e.t - e.hold) * 520) * dt; e.x += ex * dt; if (e.y > H + 100 || e.x < fieldL() - 90 || e.x > fieldR() + 90) e.gone = true; return; }
       e.x = e.x0 + Math.sin(e.t * 1.1 + e.ph) * 10;
       if (e.y < e.ty - 30) return;
       e.tt += dt;
@@ -118,7 +118,7 @@ function shellOpen(tt) {
   return 0;
 }
 function bioShell(x, o) {
-  o = o || {};
+  o = o || {}; x = spreadX(x, 70);
   const e = spawn({ type: 'bioshell', bio: true, big: true, x, x0: x, y: -70, ty: o.ty || 125, hp: o.hp || 50, score: 2000, hold: o.hold || 7,
     em: {}, tt: 0, spin: 0, ph: rand(0, TAU),
     update(e, dt) {
@@ -248,14 +248,14 @@ function shellVeins(e) {
   for (let v = 0; v < SHELL_VEINS.length; v++) {
     const lit = litOf(v); if (!(lit > 0)) continue;
     const pth = SHELL_VEINS[v], len = pth.length, n = Math.min(len - 1, Math.floor(fillOf(v) * len));
-    ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = '#ffd98a'; ctx.globalAlpha = 0.32 * lit;
+    ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = '#ffd98a'; ctx.globalAlpha = 0.55 * lit;   // Dec 13 (Pat): stronger, so it reads in a fight
     for (let i = 0; i <= n; i++) ctx.fillRect(x0 + pth[i][0], y0 + pth[i][1], 1, 1);
     ctx.restore();
     for (let i = v & 1; i <= n; i += 3) { const sh = 0.8 + 0.2 * Math.sin(i * 0.45 - e.tt * 7 + v);
-      glowDot(x0 + pth[i][0] + 0.5, y0 + pth[i][1] + 0.5, 3.2, 'rgba(255,165,60,' + (0.3 * lit * sh).toFixed(3) + ')'); }
-    if (n < len - 1) glowDot(x0 + pth[n][0] + 0.5, y0 + pth[n][1] + 0.5, 6, 'rgba(255,205,120,' + (0.55 * lit).toFixed(3) + ')');
+      glowDot(x0 + pth[i][0] + 0.5, y0 + pth[i][1] + 0.5, 4.2, 'rgba(255,165,60,' + (0.5 * lit * sh).toFixed(3) + ')'); }
+    if (n < len - 1) glowDot(x0 + pth[n][0] + 0.5, y0 + pth[n][1] + 0.5, 8, 'rgba(255,205,120,' + (0.8 * lit).toFixed(3) + ')');
   }
-  for (const sd of ['L', 'R']) for (const [u, v] of SHELL_ORBS[sd]) { const l = litOf(sd === 'L' ? 0 : 2); if (l > 0) glowDot(x0 + u + 0.5, y0 + v + 0.5, 7, 'rgba(255,170,70,' + (0.35 * l).toFixed(3) + ')'); }
+  for (const sd of ['L', 'R']) for (const [u, v] of SHELL_ORBS[sd]) { const l = litOf(sd === 'L' ? 0 : 2); if (l > 0) { glowDot(x0 + u + 0.5, y0 + v + 0.5, 10, 'rgba(255,165,60,' + (0.5 * l).toFixed(3) + ')'); glowDot(x0 + u + 0.5, y0 + v + 0.5, 3, 'rgba(255,230,170,' + (0.7 * l).toFixed(3) + ')'); } }
 }
 // how far each half has slid, in whole art pixels (one pixel size: the halves move on the grid)
 function shellGap(e) { return Math.round((e.op || 0) * 18); }
@@ -490,7 +490,7 @@ function bioDiver(x0, tx, ty, dir, delay) {
         e.vx += e.dir * 900 * dt * a; e.vy += 380 * dt * a; e.x += e.vx * dt; e.y += e.vy * dt;
       }
       e.bk = bioBankIdx(e, e.vx, 0.012, 3, dt);
-      if (e.y > H + 60 || e.x < -80 || e.x > W + 80) e.gone = true;
+      if (e.y > H + 60 || e.x < fieldL() - 80 || e.x > fieldR() + 80) e.gone = true;
     },
     draw(e) { if (e.t < e.wait) return; spr('bio_ff_k' + (3 + (e.bk || 0)), e.x, e.y, 1, 0); } });
   e.boxes = [[0, 12, 15], [-22, -8, 8], [22, -8, 8]];
@@ -503,7 +503,7 @@ function bioPopcornTick(dt) {
   let small = 0; for (const e of enemies) if (e.bio && !e.big && !e.dead) small++;
   if (small > 9) { popT = 0.4; return; }
   popT = rand(1.3, 1.9);
-  const side = Math.random() < 0.5 ? -1 : 1, cx = rand(90, W - 90), ty = rand(130, 230);
+  const side = Math.random() < 0.5 ? -1 : 1, cx = rand(fieldL() + 90, fieldR() - 90), ty = rand(130, 230);
   for (let i = 0; i < 3; i++) {   // a V of three: the leader deepest
     const off = (i - 1) * 46, x0 = cx + off * 1.6 + side * 60;
     bioDiver(x0, cx + off, ty - Math.abs(i - 1) * 26, off === 0 ? side : Math.sign(off), i === 1 ? 0 : 0.08);

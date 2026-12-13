@@ -162,8 +162,11 @@ def shell_parts(put, extras):
     cc = np.zeros((H, W, 3), np.float32); cc[1:1 + HA, 1:1 + WA] = c
     f[s, :3] = np.clip(cc[s] * 255 + 0.5, 0, 255); f[s, 3] = 255
     p = np.pad(s, 1); ring = (p[:-2, 1:-1] | p[2:, 1:-1] | p[1:-1, :-2] | p[1:-1, 2:]) & ~s; f[ring] = [12, 14, 18, 255]
-    put('bio_r5_F', f)
     gm = np.zeros((H, W), bool); gm[1:1 + HA, 1:1 + WA] = am > 0.2   # the glow: the same orbs and veins, nothing else
+    import sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    from bio_gunship import wine
+    f = wine(f, gm)   # Dec 13 (Pat): no orange highlights on the muscle; the orbs and veins keep their amber
+    put('bio_r5_F', f)
     g = np.zeros_like(f); g[gm & s] = f[gm & s]; put('bio_r5_F_glow', g)
 
 if __name__ == '__main__': main()

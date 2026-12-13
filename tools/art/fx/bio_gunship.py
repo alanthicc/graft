@@ -38,10 +38,21 @@ def ambermask(a):
     return (h > 22) & (h < 56) & (s > 0.55) & (v > 0.62) & (a[..., 3] > 0)
 
 def dim(a, m):
-    """paint amber down to an unlit groove: dark burnt amber, keeping the pixel's own shading"""
+    """paint amber down to an unlit groove: dark wine (Dec 13, Pat: no orange on the flesh), keeping the pixel's shading"""
     o = a.copy(); f = a[..., :3].astype(float)
     lum = f.mean(-1, keepdims=True) / 255
-    o[m, :3] = np.clip(np.array([92, 38, 16]) * (0.55 + 0.6 * lum[m]), 0, 255).astype(np.uint8)
+    o[m, :3] = np.clip(np.array([70, 16, 24]) * (0.55 + 0.6 * lum[m]), 0, 255).astype(np.uint8)
+    return o
+
+def wine(a, keep=None, hue=(8, 60), sat=0.4):
+    """Dec 13 (Pat: "get rid of those orange highlights on the flesh"): orange and red-orange flesh pixels (strong
+    colour, so bone stays out) go to the wine hue at the same brightness; `keep` (the amber lights) is left alone"""
+    h, s, v = hsv(a); m = (h >= hue[0]) & (h < hue[1]) & (s > sat) & (a[..., 3] > 0)
+    if keep is not None: m &= ~keep
+    o = a.copy(); hw = 352 / 60.0; sw = np.clip(s[m] * 0.95, 0.5, 0.82); vw = v[m]
+    i = np.floor(hw) % 6; fr = hw - np.floor(hw); P = vw * (1 - sw); Q = vw * (1 - sw * fr); T = vw * (1 - sw * (1 - fr))
+    rgb = {0: (vw, T, P), 1: (Q, vw, P), 2: (P, vw, T), 3: (P, Q, vw), 4: (T, P, vw), 5: (vw, P, Q)}[int(i)]
+    o[m, :3] = np.clip(np.stack(rgb, -1) * 255 + 0.5, 0, 255).astype(np.uint8)
     return o
 
 def outline(a):
@@ -87,8 +98,8 @@ def gunship(put):
     hF, sF, vF = hsv(F); pinkish = top & ((hF > 300) | (hF < 12)) & (vF > 0.55) & (sF < 0.6)
     F[pinkish, :3] = (F[pinkish, :3] * np.array([0.42, 0.22, 0.25])).astype(np.uint8)
     F[cloth & body] = hull[cloth & body]; F[cloth & ~body] = 0
-    F = dim(F, am_f)
-    hull_d = dim(hull, am_h)
+    F = wine(dim(F, am_f), light)
+    hull_d = wine(dim(hull, am_h), light)
     base_whole = hull_d.copy(); base_whole[tails & ~body] = 0
     put('bio_mg', base_whole); put('bio_mg_F', F)
     # --- plates: pale regions between seams; seams go to the nearest plate (within 3 px), never the outline, rags,
