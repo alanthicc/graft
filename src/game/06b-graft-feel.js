@@ -43,7 +43,8 @@ function ringCompleteBeat(ri) {
   popup(player.x, player.y - 46, 'RING LOCKED', '#ffd79a');
   tone(990, 0.12, 'triangle', 0.07); later(0.1, () => tone(1320, 0.16, 'triangle', 0.07));
   rumble(0.5, 0.3, 160);
-  gfLock = Math.max(gfLock, 0.8);   // reuse the armour-plate flash so the lock reads on the ship too
+  if (bioLook && artOk('hb0_p0')) hvRingLock(ri);   // Dec 13: the hunter ship's own ring lock (17d-hunter.js)
+  else gfLock = Math.max(gfLock, 0.8);   // reuse the armour-plate flash so the lock reads on the ship too
 }
 function graftLock() {
   gfLock = 1; shake = Math.max(shake, 0.24); wave(player.x, player.y, 0.7, 0.45); rumble(0.85, 0.5, 170);

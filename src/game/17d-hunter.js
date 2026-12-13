@@ -90,6 +90,7 @@ function drawHunter(p, X, Y) {
   hvEngines(p, X, Y, rg, vx, dt);
   spr(key, X, Y, 1, 0);
   if (!roll && (state === 'play' || state === 'hangar')) { hvPulse(p, X, Y, key); hvMuzzle(p, X, Y, key); }
+  if (HV_LOCK.length) hvLockDraw(X, Y);
   if (Math.abs(k) <= 45) {
     hvChainStep(rg.cl, rg.cr, ax / 2, dt / 2); hvChainStep(rg.cl, rg.cr, ax / 2, dt / 2);
     hvChainDraw(X, Y);
@@ -183,6 +184,8 @@ function hvPulse(p, X, Y, key) {
   const rate = 1 + clamp(heat, 0, 1) * 1.2, ph = (t * rate) % 1, n = graftCount ? graftCount() : 0;
   const reach = 22 + 14 * Math.min(1, n / 30), gain = 1 + 0.25 * clamp(heat, 0, 1) + 0.15 * Math.min(1, n / 30), sp = 110 + 50 * clamp(heat, 0, 1);
   const waves = [[ph / rate, 1], [((ph - 0.16 + 1) % 1) / rate, 0.6]].map(([a, w]) => [a * sp, w]).filter(([f]) => f < reach + 4);
+  const lk = t - (HV.lockT === undefined ? -9 : HV.lockT);   // Dec 13: a ring lock sends one bright wave out through every seam
+  let rch = reach; if (lk >= 0 && lk < 0.4) { rch = 44; waves.push([lk * 150, 1.8]); }
   const hb = heartBeat(), al = ctx.globalAlpha;
   if (hb > 0.05) {   // the swell round the heart window, wider than the hitbox marker
     ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = al * 0.42 * hb; ctx.fillStyle = HV_PL[1];
@@ -192,7 +195,7 @@ function hvPulse(p, X, Y, key) {
   if (!waves.length) return;
   for (let i = 0; i < S.length; i += 3) {
     const d = S[i + 2]; let b = 0;
-    for (const [f, w] of waves) { const z = (d - f) / 4.5; if (z > -2.5 && z < 2.5 && d <= reach) b = Math.max(b, w * Math.exp(-z * z) * (1 - 0.4 * d / reach)); }
+    for (const [f, w] of waves) { const z = (d - f) / 4.5; if (z > -2.5 && z < 2.5 && d <= (w > 1.5 ? rch : reach)) b = Math.max(b, w * Math.exp(-z * z) * (1 - 0.4 * d / (w > 1.5 ? rch : reach))); }
     b *= gain; if (b < 0.18) continue;
     const x = X + S[i], y = Y + S[i + 1];
     ctx.fillStyle = HV_PL[b > 0.66 ? 2 : b > 0.38 ? 1 : 0]; ctx.fillRect(x, y, 1, 1);
@@ -201,4 +204,37 @@ function hvPulse(p, X, Y, key) {
       ctx.fillRect(x - 1, y, 3, 1); ctx.fillRect(x, y - 1, 1, 3); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = al;
     }
   }
+}
+
+// Dec 13 (Pat: "We should probably add or add back an effect that designates when a ring is complete... Something
+// that visually tells the player it happens"): a ring lock on the hunter ship. The ring's beads (6, 12 or 18, at the
+// ring's own size, so ring 1, 2 and 3 read apart) light one after another round the ship in the player's cyan, the
+// circle snaps shut and flashes white, then it rings outward and fades; a bright pulse runs out through the hull's
+// seams from the heart at the same moment. Replaces the gunmetal plates that slammed in for the old ships.
+const HV_LOCK = [];   // { ri, t }
+const HV_LK = ['#ffffff', '#c8f6ff', '#5fdcff', '#2fb0e0', '#1e6f96'];
+function hvRingLock(ri) { HV_LOCK.push({ ri, t0: t }); if (HV_LOCK.length > 3) HV_LOCK.shift(); HV.lockT = t; }
+function hvLockDraw(X, Y) {
+  const al = ctx.globalAlpha, op = ctx.globalCompositeOperation;
+  for (let i = HV_LOCK.length - 1; i >= 0; i--) {
+    const L = HV_LOCK[i], u = t - L.t0; if (u >= 0.62 || u < 0) { HV_LOCK.splice(i, 1); continue; }
+    const n = RING_N[L.ri], R0 = (RING_R[L.ri] + 6) * shellK, TR = 0.13;   // TR: the beads take this long to go round
+    ctx.globalCompositeOperation = 'lighter';
+    // the beads: each lights as the sweep passes it, flares, then holds dimmer until the ring closes
+    for (let j = 0; j < n; j++) {
+      const a = -Math.PI / 2 + j * TAU / n, on = TR * j / n; if (u < on) continue;
+      const b = u - on, k = u < TR + 0.08 ? (b < 0.05 ? 1 : 0.65) : Math.max(0, 1 - (u - TR - 0.08) / 0.3);
+      if (k <= 0) continue;
+      const R = R0 + (u > TR ? Math.min(14, (u - TR) * 60) : 0), x = Math.round(X + Math.cos(a) * R), y = Math.round(Y + Math.sin(a) * R);
+      ctx.globalAlpha = al * k; ctx.fillStyle = b < 0.05 ? HV_LK[0] : HV_LK[1]; ctx.fillRect(x - 1, y, 3, 1); ctx.fillRect(x, y - 1, 1, 3);
+      ctx.globalAlpha = al * k * 0.45; ctx.fillStyle = HV_LK[2]; ctx.fillRect(x - 2, y - 2, 5, 5);
+    }
+    // the circle: snaps shut once the last bead lights, white for a beat, then grows and thins as it fades
+    if (u >= TR) {
+      const v = u - TR, R = R0 + Math.min(14, v * 60), k = v < 0.06 ? 1 : Math.max(0, 1 - (v - 0.06) / 0.36);
+      ctx.globalAlpha = al * k * 0.5; ctx.fillStyle = HV_LK[3]; pxArc(X, Y, R, 0, TAU, v < 0.1 ? 4 : 3);
+      ctx.globalAlpha = al * k; ctx.fillStyle = v < 0.06 ? HV_LK[0] : v < 0.16 ? HV_LK[1] : HV_LK[2]; pxArc(X, Y, R, 0, TAU, v < 0.1 ? 2 : 1);
+    }
+  }
+  ctx.globalAlpha = al; ctx.globalCompositeOperation = op;
 }
