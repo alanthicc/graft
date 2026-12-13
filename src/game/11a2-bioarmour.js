@@ -20,8 +20,11 @@ function bioLane(e, src, n, spd) {
 // after the Warden: its wreck spills two slow rings of pink seeds (a kill only), then pink seed pods drop into the
 // quiet gap before the next wave. A pod you shoot pops with nothing, so the spill is what you can count on.
 function bioAfterWarden(x, y) {
-  if (x !== undefined) for (const [d, n, sp] of [[0.6, 20, 62], [1.4, 24, 74]]) later(d, () => { for (let q = 0; q < n; q++) eshotX(x, y, q * TAU / n + d, sp, { look: 0 }); });
-  later(2.2, () => podSwarm('rain', 6));
+  // Dec 13: the rings are set (one seed straight down, the second a half step round), the popcorn holds off while they
+  // spread, and the pods come down as a V
+  if (x !== undefined) for (const [d, n, sp, o] of [[0.6, 20, 62, 0], [1.4, 24, 74, 0.5]]) later(d, () => { for (let q = 0; q < n; q++) eshotX(x, y, Math.PI / 2 + (q + o) * TAU / n, sp, { look: 0 }); });
+  bioQuiet(3.2);
+  later(2.2, () => podForm('v', 7));
 }
 // Bank index from sideways speed, computed in update() and stored on the enemy (draw() only reads it).
 // CORRECTED SIGN (Dec 12, measured from the sprites): +vx (moving screen-right) -> +index, i.e. the k6 /
@@ -101,7 +104,13 @@ function bioSpear(x, o) {
   e.boxes = [[0, -12, 30], [0, -56, 16], [0, 30, 18]];
   return e;
 }
-function spearRow(n) { n = n || 4; for (let i = 0; i < n; i++) later(i * 0.25, () => bioSpear(50 + i * (260 / Math.max(1, n - 1)), { ty: 90 + (i % 2) * 40 })); }
+// Dec 13: a row is a formation (kill it all for the wipe bonus); it drops in from the middle out, the middle highest,
+// so its wedges make spokes that close on you
+function spearRow(n) {
+  n = n || 4; const fm = bioForm(n, 'WING', 300), h = (n - 1) / 2;
+  for (let i = 0; i < n; i++) later(Math.abs(i - h) * 0.22, () => bioJoin(bioSpear(50 + i * (260 / Math.max(1, n - 1)), { ty: 85 + Math.abs(i - h) * 28 }), fm));
+}
+function spearPair(x, o) { const fm = bioForm(2, 'WING', 300); for (const s of [-1, 1]) bioJoin(bioSpear(180 + s * x, o), fm); }
 
 // the split shell: 130 x 98. A heavy: drops to a hold and slides slowly; the keel barrel throws a two-arm rice
 // spiral in bursts, the eye drops slow orb rings, and its flank spikes spit red darts once the thorns are on.
@@ -265,48 +274,18 @@ function bioShellBoxes(e) {
 }
 
 // ---------- the sentinel: round 1 (178 x 232) ----------
-// Holds the stage like the Broodline does. Two cannon arms and an eye in the hollow. First it alternates aimed red
-// dart streams from the arms with pink orb rings from the eye; below half it turns: the eye throws a three-arm rice
-// spiral, then the arms wide rice fans, taking turns. It leaves after 34 s if it isn't down.
+// Holds the stage like the Broodline does. Two cannon arms and an eye in the hollow. Dec 13: its fight is in
+// 11a7-bio-waves.js (wardenUpdate / wardenDraw / wardenKill): an entrance that locks in with a bloom, three acts that
+// follow its health with an arm torn off at each third, glowing seams as it is hurt, and a rewarding kill.
+// It leaves after 36 s if it isn't down.
 function startBioMid() {
   holdTimeline = true;
   showNamePlate('BONE WARDEN', 'SENTINEL', 'A SHIP THAT GREW ITS ARMOUR', '#ffb347', 2.6); sfx.alarm();
-  const e = spawn({ type: 'biomid', name: 'BONE WARDEN', bio: true, big: true, boss: true, x: 180, y: -140, ty: 150, hp: 380, score: 12000, em: {}, tt: 0, spin: 0, life: 34,
-    update(e, dt) {
-      e.t += dt;
-      e.bk = bioBankIdx(e, e.t > e.life ? 0 : Math.cos(e.t * 0.45) * 19.8 * Math.min(1, e.t / 3), 0.10, 3, dt);   // banks with its slow sway, up to 10 degrees; level as it withdraws
-      if (e.t > e.life) { e.y -= Math.min(110, (e.t - e.life) * 120) * dt; if (e.y < -180) { e.gone = true; bossRef = null; holdTimeline = false; showToast('THE WARDEN WITHDREW', '#7f9c94'); bioAfterWarden(); } return; }
-      e.y += (e.ty - e.y) * Math.min(1, dt * 1.1);
-      e.x = 180 + Math.sin(e.t * 0.45) * 44 * Math.min(1, e.t / 3);
-      if (e.y < e.ty - 20) return;
-      e.tt += dt;
-      const late = e.hp < e.maxhp * 0.5, eye = bioAt(e, 'bio_r1', 86, 137);
-      if (!late) {
-        // Dec 13 skimming fix: one column of 5 darts per arm volley (was three columns of 6), and a pink lane from the eye
-        // halfway between volleys
-        bioEvery(e, 'arm', 1.6, 0.4, () => { e.side = -(e.side || 1); const [bx, by] = bioAt(e, 'bio_r1', e.side < 0 ? 22 : 152, 226); for (let k = 0; k < 5; k++) later(k * 0.07, () => { if (!e.dead) eshotX(bx, by, aim(bx, by), 150, null, true); }); });
-        bioEvery(e, 'lane', 1.6, 1.2, () => bioLane(e, () => bioAt(e, 'bio_r1', 86, 137), 7, 120));
-        bioEvery(e, 'ring', 2.4, 1.2, () => { for (let q = 0; q < 16; q++) eshotX(eye[0], eye[1], q * TAU / 16 + e.tt * 0.3, 60, { look: 0 }); });
-      } else {
-        // Dec 12 (Pat 6:33 PM: bullets "feel random at times"; 6:57 PM "Go on"): the two moves take turns. The spiral used
-        // to run nonstop while both arm fans fired into it. Now each 3.4 s cycle: the eye spins a three-arm spiral for
-        // 2 s (turning the other way each cycle), a short gap, then both arms throw their aimed 9-rice fans at 2.4 s.
-        if (e.lateT === undefined) e.lateT = e.tt;
-        const lt = e.tt - e.lateT, cq = lt % 3.4, cn = Math.floor(lt / 3.4), dir = cn % 2 ? -1 : 1;
-        if (cq < 2.0) bioEvery(e, 'sp', 0.12, 0, () => { e.spin += 0.21 * dir; for (let a = 0; a < 3; a++) eshotX(eye[0], eye[1], a * TAU / 3 + e.spin, 80, { look: 1 }); });
-        else e.em.sp = e.tt;
-        if (cq >= 2.4 && e.fanN !== cn) { e.fanN = cn; for (const u of [22, 152]) { const [bx, by] = bioAt(e, 'bio_r1', u, 226); const a0 = aim(bx, by); for (let j = -4; j <= 4; j++) eshotX(bx, by, a0 + j * 0.14, 95, { look: 1 }); } }
-      }
-    },
-    draw(e) {   // banks into its sway with Blender frames (bio_r1_k0..k6 = -15..+15 degrees, k3 level)
-      const [gx, gy] = bioAt(e, 'bio_r1', 87, 30);   // the engine wash behind its crest
-      glowDot(gx, gy, 22 + 3 * Math.sin(t * 9), 'rgba(255,170,80,0.35)');
-      const k = 'bio_r1_k' + (3 + (e.bk || 0));
-      spr(k, e.x, e.y, 1, 0); sprGlow(k + '_glow', e.x, e.y, 1, 0, 0.8 + 0.5 * Math.sin(e.t * 4));
-      const [ex, ey] = bioAt(e, 'bio_r1', 86, 137); if (e.hp < e.maxhp * 0.5) glowDot(ex, ey, 14 + 3 * Math.sin(t * 14), 'rgba(255,154,42,0.55)');
-    },
-    onDeath(e) { holdTimeline = false; bossRef = null; flash = Math.max(flash, FLASH_WASH + 0.04); cancelBullets(); bigBlast(e.x, e.y, 70, 10); showBanner('WARDEN DOWN', '', '#ffb347', 2); bioAfterWarden(e.x, e.y + 20); } });
+  const e = spawn({ type: 'biomid', name: 'BONE WARDEN', bio: true, big: true, boss: true, x: 180, y: -140, ty: 150, hp: 460, score: 12000, em: {}, tt: 0, spin: 0, life: 36,
+    deathTilt: -1, update: wardenUpdate, draw: wardenDraw,
+    onDeath(e) { holdTimeline = false; bossRef = null; flash = Math.max(flash, FLASH_WASH + 0.04); cancelBullets(); wardenKill(e); bigBlast(e.x, e.y, 70, 10); showBanner('WARDEN DOWN', '', '#ffb347', 2); bioAfterWarden(e.x, e.y + 20); } });
   e.boxes = [[-2, 18, 34], [0, -40, 38], [-62, 82, 16], [62, 82, 16]];
+  wardenInit(e);
   bossRef = e;
 }
 
@@ -400,57 +379,71 @@ function osDraw(e) {
 // (hive intro, then the twin-Lancer duet), and a hive encore + boss run-in with no gap wider than 4 s.
 // Length kept at ~108 s of clock (~215-235 s total). Entries in chronological order: the old array listed the
 // 29.5 s Lancer before the 26 s shells, and the sequential runner fired them together as a 3-heavy pile-up.
+// Dec 13 (Pat: waves "felt random at times"; "frenetic, fast, spectacle"): re-cut with a rhythm. Every section has
+// one idea; formations enter in shapes (11a7-bio-waves.js); a short breather (bioQuiet: the popcorn holds 1.8-3 s
+// and nothing new comes) stands before each heavy hit; the run-in to each boss climbs with no gap. The times below
+// are the final clock (the 20% squeeze of the Dec 12 fast pass is folded in). Clock: Warden at 42, Ossuary at 89.
 const TL2B = [
   [1.0, () => showBanner('STAGE 2', 'HIGH ORBIT  ·  BIO ARMOUR TEST', '#9fd8ff', 2.6)],
-  // 1 · OPENER — seed rain (teach the pod)
-  [2.6, () => podSwarm('rain', 8)],
-  [5.5, () => { bioSpear(100); bioSpear(260); }, 'H'],
-  [7.5, () => fighterSnake('left', 6)],
-  [9.5, () => podSwarm('left', 6)],
-  [11.5, () => podSwarm('right', 6)],
-  // 2 · FIRST HEAVY — the shell opens (teach the open/shut + platelets)
-  [14, () => bioShell(180), 'H'],
-  [18, () => { bioSpear(70); bioSpear(180, { ty: 150 }); bioSpear(290); }, 'H'],
-  [20.5, () => fighterSnake('right', 6)],
-  // 3 · LASER SCHOOL — Stage 2's one new thing (answers the old 20-30 s sap-beam quiet)
-  [23, () => podSwarm('rain', 10)],
-  [26, () => { bioShell(100, { ty: 115 }); later(1.2, () => bioShell(260, { ty: 140 })); }, 'H'],
-  [29.5, () => { showBanner('LASERS', 'RIDE THE BEAM EDGE — IT GRAFTS PLATES', '#ff5ad2', 2.6); bioLancer(180, { hold: 8 }); }, 'H'],
-  [33, () => spearRow(4), 'H'],
-  [37, () => { podSwarm('left', 6); podSwarm('right', 6); }],
-  // 4 · MID-RAMP — walls and snakes
-  // Dec 13: the bio gunship (turrets that aim, iris ports, peeling plates) takes the two big lone-heavy slots
-  [40, () => { bioGunship(180); bioSpear(60); bioSpear(300); }, 'H'],
-  [43.5, () => fighterSnake('both', 5)],
-  [46, () => podSwarm('rain', 12)],
-  // 5 · MIDBOSS — Bone Warden (holds the clock; leaves after 34 s)
-  [50, () => startBioMid()],
-  // 6 · POST-MIDBOSS — the family, together (hive intro, then the laser duet)
-  [53, () => { bioSpear(90); bioSpear(270); podSwarm('left', 5); }, 'H'],
-  [57, () => { bioShell(90); bioShell(270, { ty: 150 }); }, 'H'],
-  [62, () => spearRow(5), 'H'],
-  [66, () => bioHive(180, { hold: 10 }), 'H'],
-  [69, () => { bioGunship(180, { ty: 110 }); bioSpear(70); bioSpear(290); }, 'H'],
-  [73, () => { podSwarm('left', 7); podSwarm('right', 7); }],
-  [76, () => { bioLancer(85, { hold: 7 }); bioLancer(275, { hold: 7 }); }, 'H'],
-  [80, () => spearRow(4), 'H'],
-  [82, () => bioShell(180, { ty: 150 }), 'H'],
-  // 7 · HIVE ENCORE + BOSS RUN-IN (answers the old 115 s Matriarch gap)
-  [83, () => fighterSnake('right', 7)],
-  [85, () => { podSwarm('rain', 10); bioSpear(120); bioSpear(240); }, 'H'],
-  [89, () => { bioShell(80, { ty: 120 }); bioShell(280, { ty: 145 }); }, 'H'],
-  [92, () => bioHive(180, { hold: 10 }), 'H'],
-  [95, () => spearRow(5), 'H'],
-  [99, () => podSwarm('rain', 12)],
-  [102, () => { bioSpear(60, { hp: 22 }); bioSpear(300, { hp: 22 }); podSwarm('left', 5); podSwarm('right', 5); }, 'H'],
-  [105, () => fighterSnake('both', 6)],
-  [108, () => startOssuary()],
+  // 1 · HOOK — squadrons from the first second, a loop pair, a pod V, a sweep from each side, the first spears
+  [1.4, () => diverV(W / 2, 5, 1)],
+  [2.8, () => { loopChain(W / 2 - 100, 5, 1); later(0.5, () => loopChain(W / 2 + 100, 5, -1)); }],
+  [5.0, () => podForm('v', 7)],
+  [6.4, () => sweepLine(-1, 7, 140)],
+  [8.0, () => spearPair(90), 'H'],
+  [9.4, () => sweepLine(1, 7, 190)],
+  [11.2, () => bioQuiet(2.2)],
+  // 2 · THE SHELL OPENS — one shell, pods down both its sides, a mirrored snake, a spear V, then an X of fliers
+  [12.8, () => bioShell(180), 'H'],
+  [14.2, () => podForm('cols', 4)],
+  [16.6, () => fighterSnake('both', 5)],
+  [18.2, () => spearRow(3), 'H'],
+  [20.0, () => crossPair(5)],
+  [21.4, () => bioQuiet(2)],
+  // 3 · LASER SCHOOL — Stage 2's one new thing; pods drift across the beams, then a spear row and two sweeps
+  [22.8, () => { showBanner('LASERS', 'RIDE THE BEAM EDGE — IT GRAFTS PLATES', '#ff5ad2', 2.6); bioLancer(180, { hold: 8 }); }, 'H'],
+  [25.0, () => podForm('left', 6)],
+  [26.8, () => podForm('right', 6)],
+  [28.4, () => spearRow(4), 'H'],
+  [30.2, () => { sweepLine(-1, 6, 150); later(0.9, () => sweepLine(1, 6, 210)); }],
+  [32.0, () => bioQuiet(1.8)],
+  // 4 · THE GUNSHIP — walls and snakes, then the crescendo into the Warden: loops, a pod zip, V after V, a hush
+  [33.4, () => { bioGunship(180); spearPair(120); }, 'H'],
+  [35.8, () => fighterSnake('both', 5)],
+  [37.2, () => podForm('zip', 10)],
+  [38.6, () => { loopChain(W / 2 - 110, 5, 1); loopChain(W / 2 + 110, 5, -1); }],
+  [39.8, () => { diverV(W / 2 - 120, 5, -1); later(0.6, () => diverV(W / 2 + 120, 5, 1)); }],
+  [41.0, () => bioQuiet(3)],
+  // 5 · MIDBOSS — Bone Warden (holds the clock; leaves after 36 s)
+  [42.0, () => startBioMid()],
+  // 6 · THE FAMILY TOGETHER — spears and a pod line, mirrored shells, a spear row, the hive, the gunship, the duet
+  [44.6, () => { spearPair(90); podForm('left', 5); }, 'H'],
+  [47.4, () => { bioShell(90); bioShell(270, { ty: 150 }); }, 'H'],
+  [51.0, () => crossPair(5)],
+  [52.2, () => spearRow(5), 'H'],
+  [54.6, () => bioQuiet(2)],
+  [55.8, () => bioHive(180, { hold: 10 }), 'H'],
+  [58.0, () => sweepLine(-1, 7, 250)],
+  [59.8, () => { bioGunship(180, { ty: 110 }); spearPair(110); }, 'H'],
+  [62.8, () => { podForm('left', 6); podForm('right', 6); }],
+  [64.4, () => bioQuiet(1.8)],
+  [65.6, () => { bioLancer(85, { hold: 7 }); bioLancer(275, { hold: 7 }); }, 'H'],
+  [68.8, () => spearRow(4), 'H'],
+  [70.4, () => bioShell(180, { ty: 150 }), 'H'],
+  // 7 · RUN-IN — everything at once and climbing: snakes, a pod zip under spears, shells, the hive, a spear row,
+  // then a last barrage of formations, a hush, and the Ossuary
+  [71.4, () => fighterSnake('right', 7)],
+  [72.8, () => { podForm('zip', 10); spearPair(60); }, 'H'],
+  [76.0, () => { bioShell(80, { ty: 120 }); bioShell(280, { ty: 145 }); }, 'H'],
+  [78.4, () => bioHive(180, { hold: 10 }), 'H'],
+  [80.8, () => spearRow(5), 'H'],
+  [82.6, () => { loopChain(W / 2 - 110, 5, 1); loopChain(W / 2 + 110, 5, -1); }],
+  [83.8, () => { spearPair(120, { hp: 22 }); podForm('cols', 4); }, 'H'],
+  [85.4, () => fighterSnake('both', 6)],
+  [86.6, () => { sweepLine(-1, 6, 140); later(0.5, () => sweepLine(1, 6, 200)); }],
+  [87.8, () => bioQuiet(4)],
+  [89.0, () => startOssuary()],
 ];
-// Dec 12 fast pass (Pat 5:48 PM: "Gotta overhaul how the game feels. Need it more frenetic. Fast. Lots of fast feeling
-// activity instead of slow plodding along while you dodge slow bullets. Spectacle"): the waves come 20% closer
-// together (so they overlap), and between them a stream of popcorn divers (bioPopcornTick) keeps something dying
-// every second. The pink graftable bullets keep their speed: grazing needs bullets you can read and catch.
-for (const ev of TL2B) if (ev[0] > 1) ev[0] = Math.round((1 + (ev[0] - 1) * 0.8) * 100) / 100;
 // Dec 12 (Pat 6:33 PM: bullets "feel random at times"; 7:01 PM "Yup go on"): waves marked 'H' bring heavies (shells,
 // carriers, spearheads). The 20% squeeze piled them up (two shells + the laser carrier + a spear row at once, ~140
 // bullets). Now the clock waits before an 'H' wave while more than one heavy is still holding on screen (spearheads
@@ -498,14 +491,11 @@ function bioDiver(x0, tx, ty, dir, delay) {
 }
 let popT = 0;
 function bioPopcornTick(dt) {
-  if (!bioLook || stageN !== 2 || state !== 'play' || holdTimeline || bossRef || talk || victory) { popT = 0; return; }
+  if (!bioLook || stageN !== 2 || state !== 'play' || holdTimeline || bossRef || talk || victory) { popT = 0; popQuietT = 0; return; }
+  if (popQuietT > 0) { popQuietT -= dt; popT = Math.max(popT, 0.5); return; }   // Dec 13: a breather
   if ((popT -= dt) > 0) return;
   let small = 0; for (const e of enemies) if (e.bio && !e.big && !e.dead) small++;
   if (small > 9) { popT = 0.4; return; }
-  popT = rand(1.3, 1.9);
-  const side = Math.random() < 0.5 ? -1 : 1, cx = rand(fieldL() + 90, fieldR() - 90), ty = rand(130, 230);
-  for (let i = 0; i < 3; i++) {   // a V of three: the leader deepest
-    const off = (i - 1) * 46, x0 = cx + off * 1.6 + side * 60;
-    bioDiver(x0, cx + off, ty - Math.abs(i - 1) * 26, off === 0 ? side : Math.sign(off), i === 1 ? 0 : 0.08);
-  }
+  popT = 1.6;
+  bioPopSquad();   // Dec 13: a fixed rotation of designed squadrons (11a7), not a V at a random spot
 }
