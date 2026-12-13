@@ -228,19 +228,23 @@ function osDraw(e) {
   const strobe = RM ? true : (Math.floor(t * 60) & 3) < 2;
   const lit = (k) => { const o = e.by[k]; return o && !o.dead && o.flashT > 0 && strobe ? 1 : FL0; };
   // the hull, with any piece sheared off at death clipped out of it and drawn falling away on its own
+  // phase 3: the hull is burnt and split open along its plate seams (bio_os_dmg, tools/art/fx/ossuary/damage.py);
+  // it swaps in under the white flash that ends phase 2, so the change is never seen happening
+  const HULL = e.ph === 3 && artOk('bio_os_dmg') ? 'bio_os_dmg' : 'bio_b4';
   const sh = e.shear ? OS_SHEAR.filter(s => e.shear[s.k]) : [];
   if (sh.length) {
-    spr('bio_b4', e.x, e.y, 1, 0);
+    spr(HULL, e.x, e.y, 1, 0);
     if (!osWound) osWound = tintOf(SPR.bio_b4.im, '#3a0d16') || 0;
     for (const s of sh) { const q = e.shear[s.k];
       // the raw wine wound left behind: the hull's own outline inside the piece, filled flat
       if (osWound) { const S = SPR.bio_b4; ctx.save(); ctx.beginPath(); osPoly(e, s.P, 0, 0); ctx.clip(); ctx.globalAlpha = 0.8; ctx.drawImage(osWound, Math.round(e.x - S.w / 2), Math.round(e.y - S.h / 2), S.w, S.h); ctx.restore(); }
       const c = s.P.reduce((a, p) => [a[0] + p[0] / s.P.length, a[1] + p[1] / s.P.length], [0, 0]), [wx, wy] = osAt(e, c[0], c[1]); glowDot(wx, wy, 16 + 3 * Math.sin(t * 17), 'rgba(255,140,50,0.6)');
       ctx.save(); ctx.globalAlpha = clamp(1.6 - (T0(e) - q.t0), 0, 1); ctx.beginPath(); osPoly(e, s.P, q.dx || 0, q.dy || 0); ctx.clip();
-      spr('bio_b4', e.x + (q.dx || 0), e.y + (q.dy || 0), 1, 0); ctx.restore(); }
-  } else spr('bio_b4', e.x, e.y, 1, 0);
+      spr(HULL, e.x + (q.dx || 0), e.y + (q.dy || 0), 1, 0); ctx.restore(); }
+  } else spr(HULL, e.x, e.y, 1, 0);
   for (const k of ['TL', 'BL', 'TR', 'BR', 'AL', 'AR']) if (!e.lost.includes(k)) { FL = lit(k); spr('bio_b4_' + k, e.x, e.y, 1, 0); FL = FL0; }
   sprGlow('bio_b4_glow', e.x, e.y, 1, 0, 0.8 + 0.5 * Math.sin(e.clock * 4));
+  if (HULL === 'bio_os_dmg') sprGlow('bio_os_dmg_glow', e.x, e.y, 1, 0, 0.55 + 0.35 * Math.sin(e.clock * 3.1) + 0.25 * (1 - Math.max(0, e.hp) / (e.maxhp || 1)));   // the seams breathe and burn hotter as it dies
   // a weakened part glows hot from inside; a lost part's socket is an open amber wound
   for (const k in e.by) { const o = e.by[k]; if (o.dead || !(o.maxhp > 0)) continue; const f = o.hp / o.maxhp; if (f < 0.6) glowDot(o.x, o.y, 6 + 8 * (0.6 - f) + 2 * Math.sin(t * 13 + o.u), 'rgba(255,140,50,' + (0.25 + 0.6 * (0.6 - f)).toFixed(3) + ')'); }
   for (const k of e.lost) { const [x, y] = osAt(e, ...OS_SOCK[k]), A = k[0] === 'A' ? 1.4 : 1;
