@@ -5,7 +5,7 @@ const plEase = u => u < 0 ? 0 : u > 1 ? 1 : 1 - Math.pow(1 - u, 3);
 // stage: it turns 30 degrees, its clouds drift faster than the ground, and it grows a little as we come down toward it.
 // Neighbouring steps crossfade, so it moves without a visible jump. It sits in the far background (it slides with the
 // side pan at half speed like the deep space layer) and is kept well under the bullets' brightness.
-const BIO_PL_N = 40, BIO_PL_T = 200;
+const BIO_PL_N = 20, BIO_PL_T = 200;
 function bioPlanet() {
   if (!artOk('bio_pl_00')) return;
   const k = clamp(bgT / BIO_PL_T, 0, 1) * (BIO_PL_N - 1), i = Math.min(BIO_PL_N - 2, Math.floor(k)), f = k - i;
