@@ -283,7 +283,7 @@ function startBioMid() {
   showNamePlate('BONE WARDEN', 'SENTINEL', 'A SHIP THAT GREW ITS ARMOUR', '#ffb347', 2.6); sfx.alarm();
   const e = spawn({ type: 'biomid', name: 'BONE WARDEN', bio: true, big: true, boss: true, x: 180, y: -140, ty: 150, hp: 460, score: 12000, em: {}, tt: 0, spin: 0, life: 36,
     deathTilt: -1, update: wardenUpdate, draw: wardenDraw,
-    onDeath(e) { holdTimeline = false; bossRef = null; flash = Math.max(flash, FLASH_WASH + 0.04); cancelBullets(); wardenKill(e); bigBlast(e.x, e.y, 70, 10); showBanner('WARDEN DOWN', '', '#ffb347', 2); bioAfterWarden(e.x, e.y + 20); } });
+    onDeath(e) { if (stageStats) stageStats.wardenDown = true; holdTimeline = false; bossRef = null; flash = Math.max(flash, FLASH_WASH + 0.04); cancelBullets(); wardenKill(e); bigBlast(e.x, e.y, 70, 10); showBanner('WARDEN DOWN', '', '#ffb347', 2); bioAfterWarden(e.x, e.y + 20); } });
   e.boxes = [[-2, 18, 34], [0, -40, 38], [-62, 82, 16], [62, 82, 16]];
   wardenInit(e);
   bossRef = e;

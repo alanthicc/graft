@@ -238,6 +238,7 @@ const RES_ROWS = 10, RES_T0 = 1.4, RES_DT = 0.26, RES_STAMP = RES_T0 + RES_ROWS 
 const GRADE_COL = { S: '#ffd76a', A: '#b8ffcf', B: '#9fe6ff', C: '#cdd3da', D: '#ff8f9a' };
 const fmtClock = (s) => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
 function resultRows() {
+  if (bioRes()) return bioResultRows();   // bio Stage 2 has its own tally (11a9-bio-results.js)
   const s = stageStats || { g: 0, chain: 0, lost: 0, rel: 0, pts: [0, 0, 0], score: 0 };
   return [
     // Dec 4 (Pat): the first three are grade points out of 100, not score, so they read as a share of their most
@@ -253,6 +254,7 @@ function updateResults() {
   if (state !== 'clear' || !stageStats) return;
   const n = Math.floor((stateT - RES_T0) / RES_DT) + 1, shown = clamp(n, 0, RES_ROWS);
   if (shown > (stageStats.shown || 0)) { stageStats.shown = shown; tone(380 + shown * 70, 0.05, 'square', 0.04); }
+  if (bioRes() && shown > 0 && stateT - RES_T0 - (shown - 1) * RES_DT < 0.5 && gate('resroll', 45)) tone(1500 + shown * 60, 0.018, 'square', 0.012);   // bio: a fast counter tick while a row rolls up
   if (stateT >= RES_STAMP && !stageStats.stamped) {
     stageStats.stamped = true; shake = Math.max(shake, 0.35); flash = Math.max(flash, 0.2); sfx.armor(); sfx.boom(true, W / 2);
     // the grade lands with an explosion (Pat, Dec 1: "its better than the thud")
@@ -265,15 +267,18 @@ function drawClear() {
   dim(clamp(stateT - 1.0, 0, 1) * 0.62);
   const last = stageN >= LAST_STAGE;
   card(140, 352);
-  steelText(last ? 'HIVE BROKEN' : 'SKY HELD', W / 2, 178, last ? 24 : 28, '#ffe2a8', '#c8781e');
+  if (bioRes()) steelText('OSSUARY FALLEN', W / 2, 178, 24, '#f3e6d6', '#8a2434');
+  else steelText(last ? 'HIVE BROKEN' : 'SKY HELD', W / 2, 178, last ? 24 : 28, '#ffe2a8', '#c8781e');
   const rush = practice && practice.kind === 'rush';
-  txt(rush ? 'BOSS RUSH  ·  ' + stageN + ' OF ' + LAST_STAGE + '  ·  TOTAL ' + fmtClock(practice.total) + (practice.best ? '  ·  NEW BEST' : '') : 'STAGE ' + stageN + '  ·  ' + STAGE_NAMES[stageN] + '  ·  CLEAR', W / 2, 198, 9, UI.sub, 'center', FM, 500);
+  txt(rush ? 'BOSS RUSH  ·  ' + stageN + ' OF ' + LAST_STAGE + '  ·  TOTAL ' + fmtClock(practice.total) + (practice.best ? '  ·  NEW BEST' : '') : 'STAGE ' + stageN + '  ·  ' + (bioRes() ? 'BIO ARMOUR' : STAGE_NAMES[stageN]) + '  ·  CLEAR', W / 2, 198, 9, UI.sub, 'center', FM, 500);
   ctx.fillStyle = UI.vein; ctx.fillRect(54, 208, W - 108, 0.5);
   const rows = resultRows(), shown = clamp(Math.floor((stateT - RES_T0) / RES_DT) + 1, 0, RES_ROWS);
   for (let i = 0; i < shown; i++) {
     const y = 226 + i * 15, r = rows[i], big = i === RES_ROWS - 1, a = clamp((stateT - RES_T0 - i * RES_DT) / 0.15, 0, 1);   // Dec 10 (Pat): 15px spacing, not 17, so the tenth row (MEDALS) fits above the grade stamp
     if (i === 3 || i === 8) { ctx.fillStyle = UI.vein; ctx.fillRect(54, y - 10, W - 108, 0.5); }
     ctx.globalAlpha = a;
+    const rk = bioRes() ? clamp((stateT - RES_T0 - i * RES_DT) / 0.5, 0, 1) : 1;   // bio: the numbers roll up as the row lands
+    if (rk < 1) { r[1] = bioRoll(r[1], rk); r[2] = bioRoll(r[2], rk); }   // only plain numbers roll; 2/35 and 0:55 stay as they are
     txt(r[0], 56, y, big ? 11 : 10, big ? UI.txt : UI.soft, 'left', FM, 500);
     txt(String(r[1]), 252, y, big ? 12 : 10, UI.txt, 'right', FM, 600);
     if (r[2]) txt(r[2], 304, y, 9, r[3] ? UI.sub : r[2] === 'BEST' ? UI.amber : UI.seed, 'right', FM, 500);

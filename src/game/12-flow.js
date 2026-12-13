@@ -80,10 +80,12 @@ function saveGuardianBest(n, bt) {
 }
 function stageClear() {
   victory = null;
-  bonus = lives * 10000; addScore(bonus, true); gradeStage();
+  gradeStage();
+  if (!bioRes()) { bonus = lives * 10000; addScore(bonus, true); }
   // boss time bonus: 1000 for every second the guardian died under its par. Dec 2 playtest: the Root's five phases
   // take about two minutes, so its par is longer and a good kill pays about what the other guardians do
-  const bt = stageStats.bossT || 0, par = BOSS_PAR[stageN] || 100; stageStats.bossBonus = bt > 0 ? Math.max(0, Math.round(par - bt)) * 1000 : 0; addScore(stageStats.bossBonus, true);
+  const bt = stageStats.bossT || 0, par = BOSS_PAR[stageN] || 100;
+  if (bioRes()) bioClearBonus(); else { stageStats.bossBonus = bt > 0 ? Math.max(0, Math.round(par - bt)) * 1000 : 0; addScore(stageStats.bossBonus, true); }   // bio Stage 2 pays its own bonuses (11a9-bio-results.js)
   if (bt > 0 && !attract && !newLook) saveGuardianBest(stageN, bt);
   if (practice && practice.kind === 'rush') {
     practice.total += bt;

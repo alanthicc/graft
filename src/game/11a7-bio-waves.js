@@ -10,7 +10,7 @@
 const bioView = (x, y, m) => (m = m || 10, x > camX + m && x < camX + W - m && (y === undefined || (y > 8 && y < H - 60)));
 
 // ---------- formation bookkeeping and the wipe bonus ----------
-function bioForm(n, kind, per) { return { n, k: 0, kind: kind || 'SQUADRON', per: per || 120 }; }
+function bioForm(n, kind, per) { bioStat('formN'); return { n, k: 0, kind: kind || 'SQUADRON', per: per || 120 }; }
 function bioJoin(e, fm) {
   if (!fm || !e) return e;
   const od = e.onDeath; e.fm = fm;
@@ -19,7 +19,7 @@ function bioJoin(e, fm) {
 }
 function bioFormBonus(fm, x, y) {
   const pts = fm.n * fm.per;
-  addScore(pts);
+  addScore(pts); bioStat('formK'); bioStat('formPts', pts);
   popup(x, y - 24, fm.kind + ' +' + pts, '#ffcf8a', 12);
   parts.push({ x, y, vx: 0, vy: 0, life: 0.38, max: 0.38, size: 46 + fm.n * 3, kind: 'ring', color: '#ffb347' });
   parts.push({ x, y, vx: 0, vy: 0, life: 0.26, max: 0.26, size: 24, kind: 'ring', color: '#fff2d8' });

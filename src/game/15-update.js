@@ -30,6 +30,7 @@ function update(dt) {
     stageStats.chain = Math.max(stageStats.chain, chain); stageStats.t += dt;
     // the guardian's clock runs from the end of its intro to its death
     if (bossRef && bossRef.guardian && !bossRef.dead && !bossRef.dying && bossRef.phase !== 'enter' && !(cine && cine.t < CINE_LEN)) stageStats.bossT = (stageStats.bossT || 0) + dt;
+    if (bossRef && bossRef.type === 'biomid' && !bossRef.dead && !bossRef.dying && (bossRef.tt || 0) > 0) stageStats.wardenT = (stageStats.wardenT || 0) + dt;   // bio Stage 2: the Warden's clock for the tally
   }
   updateAtk(dt); goalTick();
   for (let i = 0; i < 3; i++) ringRot[i] += RING_SPIN[i] * dt;
