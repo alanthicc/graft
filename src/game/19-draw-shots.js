@@ -84,6 +84,20 @@ function drawWpnMain(s) {
   ctx.fillStyle = r[0]; pxLine(s.x, s.y - 7, s.x, s.y - 2, (focusing ? 0.45 : 0.3) * k);
   if (shotFx()) { glow(s.x, s.y - 2, 6 * k, hexA(r[2], focusing ? 0.5 : 0.32)); glow(s.x, s.y + 8 * L, 4 * k, hexA(r[3], 0.22)); }
 }
+// Dec 12 (Pat on v196: "they might need more oomph... making some bullets wider even. Just more"): on the hunter ship
+// every straight shot is drawn wider than it is long-scaled (WPN_WIDE), with a soft sheath of the weapon's colour round
+// it, and two fading after-images behind it along its flight, so a volley reads as a heavy stream. Curving darts
+// (SEEKER) and tumbling blades (SHEAR) keep their own trails and an even scale.
+const WPN_STRAIGHT = { main: 1, lance: 1, talon: 1, spear: 1, pearl: 1, wing: 1 };
+const WPN_WIDE = () => focusing ? 1.45 : 1.35;
+function wpnSheath(s) {
+  if (!shotFx()) return;
+  const r = wpnRamp(), k = shotK(), a0 = ctx.globalAlpha, L = (s.kind === 'spear' || s.kind === 'lance') ? 30 : focusing ? 34 : 28;
+  const [ux, uy] = s.vx ? unitOf(s) : [0, -1];   // along the flight, so the wing shots' sheaths lean with them
+  ctx.globalAlpha = a0 * 0.22; ctx.fillStyle = r[3]; pxLine(s.x + ux * 8, s.y + uy * 8, s.x - ux * L, s.y - uy * L, 2.3 * k);
+  ctx.globalAlpha = a0 * 0.3; ctx.fillStyle = r[2]; pxLine(s.x + ux * 7, s.y + uy * 7, s.x - ux * L * 0.55, s.y - uy * L * 0.55, 1.75 * k);
+  ctx.globalAlpha = a0;
+}
 function drawShipShot(s) {
   const sk = shotK();   // Dec 10 (Pat): every player bolt is drawn thicker; Focus thicker still
   // the Lancer's wing shots: cyan arrow bolts with a streak
@@ -223,13 +237,27 @@ function drawShots() {
     // effects no?"): on the hunter ship every player shot is drawn half again as big (Focus 1.75x), length and width,
     // still on the art grid (pxLine snaps) and still under the enemy bullets; hit areas are unchanged
     const big = wpnOn() ? (focusing ? 1.75 : 1.5) : 1;
+    const wo = wpnOn();
     const one = (s) => {
       if (s.kind === 'needle') { ctx.fillStyle = '#ffb347'; pxLine(s.x, s.y - 2, s.x - s.vx * 0.004, s.y + 2, 0.5 * shotK()); return; }
+      if (wo && WPN_STRAIGHT[s.kind || 'main']) wpnSheath(s);
       if (drawShipShot(s)) return;
-      if (wpnOn()) { drawWpnMain(s); return; }
+      if (wo) { drawWpnMain(s); return; }
       drawMainShot(s, pbArt() ? SPR['pb_shot_' + (Math.floor(t * 14 + s.x * 0.3) & 1)].im : PB.shot);
     };
-    for (const s of shots) { if (big !== 1) scaledAt(s.x, s.y, big, () => one(s)); else one(s); }
+    const at = (s, ox, oy, fn) => {   // the shot's own frame: a straight shot leans with its flight and is drawn wide
+      if (big === 1) return fn();
+      const st = wo && WPN_STRAIGHT[s.kind || 'main'], kx = big * (st ? WPN_WIDE() : 1);
+      ctx.save(); ctx.translate(s.x + ox, s.y + oy); ctx.scale(kx, big); ctx.translate(-s.x, -s.y); fn(); ctx.restore();
+    };
+    for (const s of shots) {
+      if (wo && shotFx() && WPN_STRAIGHT[s.kind || 'main']) {   // two after-images, back along the flight
+        const a0 = ctx.globalAlpha, vx = s.vx || 0, vy = s.vy || -1000;
+        for (const [g, al] of [[2, 0.16], [1, 0.34]]) { ctx.globalAlpha = a0 * al; at(s, -vx * 0.014 * g, -vy * 0.014 * g, () => one(s)); }
+        ctx.globalAlpha = a0;
+      }
+      at(s, 0, 0, () => one(s));
+    }
     ctx.globalAlpha = 1;
     for (const s of shards) pixDraw(PB.shard[s.ripe > 0.99 ? 1 : 0][dir16(s.vx, s.vy)], s.x, s.y);
     ctx.globalCompositeOperation = 'source-over';
@@ -429,6 +457,13 @@ function drawHits(dot) {
       ctx.fillStyle = r[0]; dot(q.x, q.y, a < 0.5 ? 3 : 2);
     }
     else if (q.kind === 'chip') { if (q.life / q.max > 0.15) { ctx.fillStyle = q.color; dot(q.x, q.y, q.size); } }
+    else if (q.kind === 'wst') {   // the hunter ship's impact star: a cross in the weapon's ramp, white heart, diagonal glints
+      const k = q.life / q.max, r = q.ramp, L = Math.max(1, Math.round(q.size * (0.45 + 0.55 * k))), D = Math.round(L * 0.45);
+      ctx.fillStyle = r[k > 0.5 ? 2 : 3]; for (let i = 1; i <= L; i++) { dot(q.x + i, q.y, 1); dot(q.x - i, q.y, 1); dot(q.x, q.y + i, 1); dot(q.x, q.y - i, 1); }
+      ctx.fillStyle = r[k > 0.5 ? 1 : 2]; for (let i = 1; i <= Math.ceil(L * 0.55); i++) { dot(q.x + i, q.y, 1); dot(q.x - i, q.y, 1); dot(q.x, q.y + i, 1); dot(q.x, q.y - i, 1); }
+      for (let i = 1; i <= D; i++) { dot(q.x + i, q.y + i, 1); dot(q.x - i, q.y + i, 1); dot(q.x + i, q.y - i, 1); dot(q.x - i, q.y - i, 1); }
+      ctx.fillStyle = r[0]; dot(q.x, q.y, k > 0.5 ? 3 : 2);
+    }
     else if (q.kind === 'hit') {   // a four-point star: a white heart and arms that shrink, the arms cooling a step
       const k = q.life / q.max, L = Math.max(1, Math.round(q.size * k));
       ctx.fillStyle = k > 0.5 ? '#ffe2a8' : '#ffcc6e';
@@ -447,7 +482,7 @@ function drawParts() {
     const k = q.life / q.max;
     if (q.kind === 'spark' || q.kind === 'sip') { ctx.globalAlpha = k; ctx.fillStyle = q.color; ctx.fillRect(q.x - q.size / 2, q.y - q.size / 2, q.size, q.size); }
     else if (q.kind === 'twk') drawTwinkle(q, k, (x1, y1, x2, y2, w) => { ctx.strokeStyle = ctx.fillStyle; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); });
-    else if (q.kind === 'ring') { ctx.globalAlpha = k; ctx.strokeStyle = '#fff6dc'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(q.x, q.y, q.size * (1.2 - k), 0, TAU); ctx.stroke(); }
+    else if (q.kind === 'ring') { ctx.globalAlpha = k * (q.fa || 1); ctx.strokeStyle = q.color || '#fff6dc'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(q.x, q.y, q.size * (1.2 - k), 0, TAU); ctx.stroke(); }
     else if (q.kind === 'muzzle') { ctx.globalAlpha = k * (q.fa || 1); ctx.fillStyle = q.color; ctx.beginPath(); ctx.arc(q.x, q.y, q.size * (1.4 - k * 0.6), 0, TAU); ctx.fill(); }
     else if (q.kind === 'crack') { ctx.globalAlpha = k; ctx.strokeStyle = q.color; ctx.lineWidth = q.size * (0.4 + k); ctx.beginPath(); ctx.moveTo(q.x, q.y); ctx.lineTo(q.x2, q.y2); ctx.stroke(); }
     else if (q.kind === 'wave') { const wr = q.size * (1.05 - k * (q.clear ? 0.4 : 0.6)); if (q.clear) { ctx.globalAlpha = k * 0.2; ctx.fillStyle = '#ffd79a'; ctx.beginPath(); ctx.arc(player.x, player.y, wr, 0, TAU); ctx.fill(); } ctx.globalAlpha = k * 0.7; ctx.strokeStyle = '#ffd79a'; ctx.lineWidth = 2 + 4 * k; ctx.beginPath(); ctx.arc(player.x, player.y, wr, 0, TAU); ctx.stroke(); }   // Dec 10 (Pat): a clearing wave starts at 0.65 of its size, so the ring is the edge of what's being cleared; decorative waves keep 0.45. The filled disc under a clearing wave makes the release read as a blast, not a circle.
@@ -483,7 +518,7 @@ function drawPartsPix() {
   for (const q of parts) {
     const k = q.life / q.max;
     if (q.kind === 'spark' || q.kind === 'sip') { ctx.globalAlpha = qa(k); ctx.fillStyle = q.color; artDot(q.x, q.y, q.size * 0.75); }
-    else if (q.kind === 'ring') { ctx.globalAlpha = k; ctx.fillStyle = '#fff6dc'; pxDisc(q.x, q.y, q.size * (1.2 - k), 1.5); }
+    else if (q.kind === 'ring') { ctx.globalAlpha = k * (q.fa || 1); ctx.fillStyle = q.color || '#fff6dc'; pxDisc(q.x, q.y, q.size * (1.2 - k), 1.5); }
     else if (q.kind === 'muzzle') { ctx.globalAlpha = k * (q.fa || 1); ctx.fillStyle = q.color; pxDisc(q.x, q.y, q.size * (1.4 - k * 0.6)); }
     else if (q.kind === 'crack') { ctx.globalAlpha = qa(k); ctx.fillStyle = q.color; pxLine(q.x, q.y, q.x2, q.y2, q.size * (0.4 + k)); ctx.fillStyle = '#ffffff'; pxLine(q.x, q.y, q.x2, q.y2, q.size * 0.35 * k); }
     else if (q.kind === 'wave') { const wr = q.size * (1.05 - k * (q.clear ? 0.4 : 0.6)); if (q.clear) { ctx.globalAlpha = k * 0.2; ctx.fillStyle = '#ffd79a'; pxDisc(player.x, player.y, wr); } ctx.globalAlpha = k * 0.7; ctx.fillStyle = '#ffd79a'; pxDisc(player.x, player.y, wr, 1.5 + 3 * k); }   // Dec 10 (Pat): clearing wave starts at 0.65, decorative waves keep 0.45 — see the non-pixel branch above

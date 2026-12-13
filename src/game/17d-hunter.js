@@ -140,11 +140,24 @@ function hvMuzzle(p, X, Y, key) {
   const st = age < 0.022 ? 0 : age < 0.044 ? 1 : 2, T = HV_TIPS[key]; if (!T) return;
   const one = T.length < 2, big = one && hvK > 0.5 ? 1 : 0, v = (p.vol || 0) % 2, al = ctx.globalAlpha;
   const px = (x, y, c) => { ctx.fillStyle = c; ctx.fillRect(x, y, 1, 1); };
+  if (wpnOn() && p.mzSp !== p.fireT && shotFx() && parts.length < 900) {   // once a volley: a few sparks thrown up and out of the prongs
+    p.mzSp = p.fireT;
+    T.forEach((tp, i) => { const x = X + tp[0], y = Y + tp[1], sd = T.length < 2 ? 0 : i ? 1 : -1;
+      for (let j = 0; j < 2; j++) { const a = -Math.PI / 2 + sd * rand(0.15, 0.7) + rand(-0.25, 0.25), v = rand(160, 320), L = rand(0.08, 0.15);
+        parts.push({ x, y: y - 3, vx: Math.cos(a) * v + (p.vx || 0) * 0.3, vy: Math.sin(a) * v, life: L, max: L, size: 1.6, kind: 'spark', color: r[j ? 1 : 0] }); } });
+  }
   T.forEach((tp, i) => {
     const x = X + Math.round(tp[0] - 0.5), y = Y + Math.round(tp[1]), sides = one ? [-1, 1] : [i ? 1 : -1];
     if (st === 0) {
       ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = al * 0.24; ctx.fillStyle = MZ[3];
       const R = 3 + big + (wpnOn() ? 3 : 0); for (let j = -R; j <= R; j++) { const hw = R - Math.abs(j); ctx.fillRect(x - hw, y - 2 + j, 2 * hw + 1, 1); }   // a diamond of glow
+      ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = al;
+    }
+    if (wpnOn() && st < 2 && shotFx()) {   // Dec 12 (Pat: "more oomph"): a soft bloom and a wide flame tongue up each barrel
+      ctx.globalCompositeOperation = 'lighter';
+      glow(x + 0.5, y - 4, (st ? 9 : 13) + 3 * big, hexA(MZ[3], st ? 0.3 : 0.5));
+      ctx.globalAlpha = al * (st ? 0.45 : 0.7); ctx.fillStyle = MZ[2];
+      const F = (st ? 7 : 11) + 3 * big; for (let j = 0; j < F; j++) { const hw = Math.round((1 - j / F) * (st ? 1.5 : 2.5)); ctx.fillRect(x - hw, y - 2 - j, 2 * hw + 1, 1); }
       ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = al;
     }
     const sp = Math.max(1, [5 + 2 * big + v + wm[0], 3 + big + (wm[0] > 0 ? 1 : 0), 1][st]);   // the spike straight up the barrel

@@ -85,6 +85,10 @@ function shotSplash(s, x, y, big) {
   parts.push({ x, y, vx: 0, vy: 0, life: 0.13, max: 0.13, size: 8 * m, kind: 'splat', ang: back + Math.PI / 2, ramp });
   parts.push({ x: x - ux * 3, y: y - uy * 3, vx: 0, vy: 0, life: 0.14, max: 0.14, size: 6.5 * m, kind: 'muzzle', color: ramp[2], fa: 0.4 });   // soft halo
   parts.push({ x: x - ux * 2, y: y - uy * 2, vx: 0, vy: 0, life: 0.1, max: 0.1, size: 3.5 * m, kind: 'muzzle', color: ramp[1] });   // hot flare
+  if (wpnOn()) {   // Dec 12 (Pat: "more oomph"): a bright star and a ring in the weapon's colour where each shot lands
+    parts.push({ x: x - ux * 2, y: y - uy * 2, vx: 0, vy: 0, life: 0.1, max: 0.1, size: (big ? 9 : 7), kind: 'wst', ramp });
+    parts.push({ x, y, vx: 0, vy: 0, life: 0.14, max: 0.14, size: big ? 15 : 11, kind: 'ring', color: ramp[1], fa: 0.75 });
+  }
   const n = (big ? 13 : 10) + (Math.random() < 0.5 ? 1 : 0);
   for (let i = 0; i < n; i++) {
     const side = i < 4, a = side ? back + (i & 1 ? 1 : -1) * rand(1.05, 1.5) : back + rand(-0.95, 0.95), v = (side ? rand(150, 240) : rand(200, 380)) * m, L = rand(0.2, 0.36);
