@@ -103,7 +103,8 @@ function drawBuds() {
   if (!buds.length) return;
   const baked = !artOk('md_0_0') && medalBakes();
   for (const b of buds) {
-    const tier = b.tier || 0, R = medalR(tier), k = ((Math.floor(b.r * 1.8 / TAU * MEDAL_SPIN) % MEDAL_SPIN) + MEDAL_SPIN) % MEDAL_SPIN, f = medalFrame(k);
+    const bm = bioLook && artOk('bm_0_0');   // bio Stage 2: Pat's Gemini star medals on ribbons (tools/art/fx/bio_medals.py)
+    const tier = b.tier || 0, R = bm ? 9 : medalR(tier), k = ((Math.floor(b.r * 1.8 / TAU * MEDAL_SPIN) % MEDAL_SPIN) + MEDAL_SPIN) % MEDAL_SPIN, f = medalFrame(k);
     const pulse = 0.75 + 0.25 * Math.sin(b.t * 7);
     // white corner brackets that breathe in and out: pickup language, not bullet language. A round glow in the
     // medal's metal read as one more orange shot on the busy stages, so the medal frames itself instead
@@ -113,12 +114,12 @@ function drawBuds() {
     ctx.fillStyle = '#ffffff';
     for (const sx of [-1, 1]) for (const sy of [-1, 1]) { ctx.fillRect(b.x + sx * q - (sx > 0 ? L : 0), b.y + sy * q - 0.5, L + 1, 1); ctx.fillRect(b.x + sx * q - 0.5, b.y + sy * q - (sy > 0 ? L : 0), 1, L + 1); }
     ctx.globalAlpha = 1;
-    const mk = 'md_' + tier + '_' + k;   // v35: hand-shaded sprites (tools/art/fx/medals.py) when they loaded
+    const mk = (bm ? 'bm_' : 'md_') + tier + '_' + k;   // v35: hand-shaded sprites (tools/art/fx/medals.py) when they loaded
     if (artOk(mk)) { SPR[mk].pulse = false; spr(mk, b.x, b.y, 1); }
     else if (baked) pixDraw(MB.im[tier][k], b.x, b.y);
     else { ctx.save(); ctx.translate(Math.round(b.x), Math.round(b.y)); paintMedal(ctx, tier, f.w, f.front); ctx.restore(); }
     // a four-point sparkle that flashes across the face as it turns toward you
-    if (f.front && f.w > 0.9 && (b.t * 2) % 2 < 0.3) {
+    if (!bm && f.front && f.w > 0.9 && (b.t * 2) % 2 < 0.3) {
       const sx = Math.round((b.x + R * 0.35) * PXS) / PXS, sy = Math.round((b.y - R * 0.45) * PXS) / PXS, L = 1 + tier * 0.5;
       ctx.fillStyle = '#ffffff'; ctx.fillRect(sx - 0.5, sy - 0.5 - L, 1, 1 + 2 * L); ctx.fillRect(sx - 0.5 - L, sy - 0.5, 1 + 2 * L, 1);
     }
