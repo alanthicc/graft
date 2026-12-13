@@ -16,12 +16,12 @@ function bioFighter(x0, dir, o) {
   const e = spawn({ type: 'biofighter', bio: true, x: x0, x0, dir, y: -40, hp: o.hp || 3, score: 200, vx: 0, shot: false, red: !!o.red,
     update(e, dt) {
       e.t += dt;
-      e.y = -40 + 170 * e.t; e.x = e.x0 + e.dir * 110 * Math.sin(1.5 * e.t); e.vx = e.dir * 165 * Math.cos(1.5 * e.t);
+      e.y = -40 + 240 * e.t; e.x = e.x0 + e.dir * 110 * Math.sin(2.1 * e.t); e.vx = e.dir * 231 * Math.cos(2.1 * e.t);   // fast pass: 170 -> 240 px/s down, snakes quicker
       e.bk = bioBankIdx(e, e.vx, 0.018, 3, dt);   // banks into each snake turn: full sideways speed is 30 degrees
-      if (!e.shot && e.t > 1.1 && e.y < H * 0.62) {   // one aimed seed from the orb under its nose
+      if (!e.shot && e.t > 0.8 && e.y < H * 0.62) {   // one aimed seed from the orb under its nose
         e.shot = true; const [bx, by] = bioAt(e, 'bio_ff_k3', 41, 77);
         eshotX(bx, by, aim(bx, by), 125, { look: 0 });
-        if (e.red && thornsOn()) eshotX(bx, by, aim(bx, by), 165, null, true);
+        if (e.red && thornsOn()) eshotX(bx, by, aim(bx, by), 235, null, true);
       }
       if (e.y > H + 60) e.gone = true;
     },
@@ -47,8 +47,8 @@ function bioLancer(x, o) {
     update(e, dt) {
       e.t += dt;
       e.bk = bioBankIdx(e, e.t > e.hold ? 0 : 26 * Math.cos(0.5 * e.t + e.ph), 0.10, 3, dt);   // banks with the sway that carries its beams across the screen (analytic, not a per-frame delta — the delta jittered the frame)
-      if (e.t > e.hold) { e.y -= Math.min(200, (e.t - e.hold) * 160) * dt; if (e.y < -160) e.gone = true; return; }
-      e.y += (e.ty - e.y) * Math.min(1, dt * 1.8);
+      if (e.t > e.hold) { e.y -= Math.min(460, (e.t - e.hold) * 520) * dt; if (e.y < -160) e.gone = true; return; }
+      e.y += Math.min(480 * dt, (e.ty - e.y) * Math.min(1, dt * 4.5));   // fast pass: drops in and pulls out hard
       e.x = e.x0 + 52 * Math.sin(0.5 * e.t + e.ph) - 52 * Math.sin(e.ph);
       if (e.y < e.ty - 20) return;
       e.tt += dt;
@@ -86,8 +86,8 @@ function bioHive(x, o) {
     update(e, dt) {
       e.t += dt;
       e.bk = bioBankIdx(e, e.t > e.hold ? 0 : 10.88 * Math.cos(0.32 * e.t + e.ph), 0.09, 1, dt);   // slow mothership: a gentle bank with its sway, analytic not a per-frame delta
-      if (e.t > e.hold) { e.y -= Math.min(120, (e.t - e.hold) * 70) * dt; if (e.y < -120) e.gone = true; return; }
-      e.y += (e.ty - e.y) * Math.min(1, dt * 1.2);
+      if (e.t > e.hold) { e.y -= Math.min(300, (e.t - e.hold) * 260) * dt; if (e.y < -120) e.gone = true; return; }
+      e.y += Math.min(320 * dt, (e.ty - e.y) * Math.min(1, dt * 3));   // fast pass: a heavier mothership, but it still arrives quickly
       e.x = e.x0 + 34 * Math.sin(0.32 * e.t + e.ph) - 34 * Math.sin(e.ph);
       e.puff = e.puff.filter(p => (p.t += dt) < 0.5);
       if (e.y < e.ty - 20) return;
@@ -97,7 +97,7 @@ function bioHive(x, o) {
         bioPod(bx + s * 16, { y: by, vy: 70, vx: s * 34, amp: 10, burstY: rand(360, 450) }); e.puff.push({ u, v, t: 0 });
       });
       bioEvery(e, 'ring', 3.4, 2.0, () => { for (const u of [30, 122]) { const [bx, by] = bioAt(e, 'bio_hc_k1', u, 88), a0 = rand(0, TAU); for (let i = 0; i < 8; i++) eshotX(bx, by, a0 + i * TAU / 8, 55, { look: 0 }); } });
-      if (thornsOn()) bioEvery(e, 'dart', 2.8, 1.4, () => { const [bx, by] = bioAt(e, 'bio_hc_k1', 76, 128); eshotX(bx, by, aim(bx, by), 160, null, true); });
+      if (thornsOn()) bioEvery(e, 'dart', 2.8, 1.4, () => { const [bx, by] = bioAt(e, 'bio_hc_k1', 76, 128); eshotX(bx, by, aim(bx, by), 225, null, true); });
     },
     draw(e) {
       const k = 'bio_hc_k' + (1 + (e.bk || 0));

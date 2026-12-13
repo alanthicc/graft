@@ -38,6 +38,22 @@ function shatter(e) {
       rot: rand(0, TAU), vr: rand(-9, 9), size: sc * rand(0.75, 1.15), life, max: life, burn: Math.random() < 0.4 });
   }
 }
+// Dec 12 fast pass (Pat 5:48 PM: "Lots of fast feeling activity... Spectacle"): every bio kill blows up 1.35x bigger
+// and throws bone chips (not steel plates) that skid away fast, and kills less than 1.2 s apart count up a HIT run
+// at the left under the score. The HIT run is display only for now (no score effect).
+let hitRun = 0, hitRunT = 0, hitRunLast = 0, hitRunShowT = 0;
+const BONE_CHIP = ['#f8f4ec', '#e9e0cf', '#d2c4ab', '#b6a48a', '#8f7c64', '#6a2630'];
+function bioKillPop(e) {
+  explode(e.x, e.y, (e.big ? 1.7 : (e.small ? 0.6 : 1)) * 1.35);
+  if (parts.length < 1100) {
+    const n = e.big ? 16 : e.small ? 6 : 10;
+    for (let i = 0; i < n; i++) {
+      const a = rand(0, TAU), sp = rand(140, 340) * (e.big ? 1.2 : 1), life = rand(0.35, 0.7);
+      parts.push({ x: e.x + Math.cos(a) * 4, y: e.y + Math.sin(a) * 4, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp + 40, life, max: life, size: Math.random() < 0.3 ? 2 : 1, kind: 'chip', color: BONE_CHIP[(Math.random() * BONE_CHIP.length) | 0] });
+    }
+  }
+  hitRun = t - hitRunT <= 1.2 ? hitRun + 1 : 1; hitRunT = t; hitRunShowT = t;
+}
 function kill(e, mult) {
   if (bossDeathStart(e)) return;   // v39: bosses come apart in stages first
   e.dead = true;
@@ -49,8 +65,8 @@ function kill(e, mult) {
     if (mult > 1 || e.score >= 500) popup(e.x, e.y - 10, String(pts), mult > 1 ? '#ffd79a' : '#e6f2ea', 14);   // Dec 9 (Pat): big kills pop bigger than medal pops
     else popup(e.x, e.y - 10, String(pts), '#9ea8b5', 8);   // Dec 10 (Pat): every kill pops — small kills pop small and quiet
   }
-  if (!e.boss) explode(e.x, e.y, e.big ? 1.7 : (e.small ? 0.6 : 1));
-  shatter(e);
+  if (e.bio && !e.boss) bioKillPop(e);   // Dec 12 fast pass: bigger blasts, bone chips and the HIT counter in the bio stage
+  else { if (!e.boss) explode(e.x, e.y, e.big ? 1.7 : (e.small ? 0.6 : 1)); shatter(e); }
   dropBuds(e);
   if (e.big && !e.boss && !e.noShake) impact('big');
   if (e.boss) impact('blast', 1.2);

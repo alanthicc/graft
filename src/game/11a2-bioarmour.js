@@ -43,14 +43,15 @@ function bioPod(x0, o) {
 function bioPodBurst(e, self) {
   const n = self ? 10 : 8, a0 = rand(0, TAU);
   for (let i = 0; i < n; i++) eshotX(e.x, e.y, a0 + i * TAU / n, self ? 62 : 52, { look: 0 });
-  if (self && thornsOn()) eshotX(e.x, e.y, aim(e.x, e.y), 150, null, true);
+  if (self && thornsOn()) eshotX(e.x, e.y, aim(e.x, e.y), 215, null, true);   // fast pass: red darts quicker (pink seeds keep their speed)
 }
 // swarms: 'rain' drops pods across the top at random, 'left' / 'right' a diagonal line drifting across
 function podSwarm(kind, n) {
   n = (n || 8) + heatExtra(n || 8);
-  for (let i = 0; i < n; i++) later(i * (kind === 'rain' ? 0.32 : 0.28), () => {
-    if (kind === 'rain') bioPod(rand(30, W - 30), { vy: rand(80, 115) });
-    else bioPod(kind === 'left' ? 40 + i * 18 : W - 40 - i * 18, { vy: 105, vx: kind === 'left' ? 22 : -22, amp: 6 });
+  // Dec 12 fast pass (Pat: "Need it more frenetic. Fast"): pods fall ~1.5x faster and come closer together
+  for (let i = 0; i < n; i++) later(i * (kind === 'rain' ? 0.2 : 0.17), () => {
+    if (kind === 'rain') bioPod(rand(30, W - 30), { vy: rand(125, 170) });
+    else bioPod(kind === 'left' ? 40 + i * 18 : W - 40 - i * 18, { vy: 150, vx: kind === 'left' ? 32 : -32, amp: 6 });
   });
 }
 
@@ -58,18 +59,21 @@ function podSwarm(kind, n) {
 // dart pairs at you; then it drops away down the screen
 function bioSpear(x, o) {
   o = o || {};
-  const e = spawn({ type: 'biospear', bio: true, big: true, x, x0: x, y: -100, ty: o.ty || rand(95, 140), hp: o.hp || 16, score: 600, hold: o.hold || 4.6,
+  const e = spawn({ type: 'biospear', bio: true, big: true, x, x0: x, y: -100, ty: o.ty || rand(95, 140), hp: o.hp || 16, score: 600, hold: o.hold || 3.4,
     em: {}, tt: 0, ph: rand(0, TAU),
     update(e, dt) {
       e.t += dt;
-      e.bk = bioBankIdx(e, e.t < e.hold ? Math.cos(e.t * 1.1 + e.ph) * 11 : 0, 0.18, 3, dt);   // banks with its sway while holding, eases level as it dives off
-      if (e.t < e.hold) e.y += (e.ty - e.y) * Math.min(1, dt * 2.2);
-      else { e.y += Math.min(260, (e.t - e.hold) * 220) * dt; if (e.y > H + 100) e.gone = true; return; }
+      const ex = e.t < e.hold ? 0 : (e.x < W / 2 ? -1 : 1) * Math.min(300, (e.t - e.hold) * 340);   // fast pass: it peels off toward its own side as it dives
+      e.bk = bioBankIdx(e, e.t < e.hold ? Math.cos(e.t * 1.1 + e.ph) * 11 : ex * 0.06, 0.18, 3, dt);   // banks with its sway while holding, then into its peel
+      // fast pass: it rushes in (up to 560 px/s, braking hard at its hold), then dives away fast and out to the side,
+      // so it clears the screen quickly without spearing a ship that sits under it
+      if (e.t < e.hold) e.y += Math.min(560 * dt, (e.ty - e.y) * Math.min(1, dt * 6));
+      else { e.y += Math.min(460, (e.t - e.hold) * 520) * dt; e.x += ex * dt; if (e.y > H + 100 || e.x < -90 || e.x > W + 90) e.gone = true; return; }
       e.x = e.x0 + Math.sin(e.t * 1.1 + e.ph) * 10;
       if (e.y < e.ty - 30) return;
       e.tt += dt;
       bioEvery(e, 'fan', 1.35, 0.3, () => { for (const u of [33, 47, 63]) { const [bx, by] = bioAt(e, 'bio_r4', u, 166); for (let j = -1; j <= 1; j++) eshotX(bx, by, Math.PI / 2 + j * 0.16 + (u - 48) * 0.012, 100, { look: 1 }); } });
-      if (thornsOn()) bioEvery(e, 'dart', 2.1, 1.0, () => { for (const u of [10, 89]) { const [bx, by] = bioAt(e, 'bio_r4', u, 122); for (let k = 0; k < 2; k++) later(k * 0.1, () => { if (!e.dead) eshotX(bx, by, aim(bx, by), 160, null, true); }); } });
+      if (thornsOn()) bioEvery(e, 'dart', 2.1, 1.0, () => { for (const u of [10, 89]) { const [bx, by] = bioAt(e, 'bio_r4', u, 122); for (let k = 0; k < 2; k++) later(k * 0.1, () => { if (!e.dead) eshotX(bx, by, aim(bx, by), 230, null, true); }); } });
     },
     draw(e) {   // banks into its sway with frames rendered in Blender (bio_r4_k0..k6 = -30..+30 degrees, k3 level)
       const k = 'bio_r4_k' + (3 + (e.bk || 0));
@@ -95,14 +99,14 @@ function shellOpen(tt) {
 }
 function bioShell(x, o) {
   o = o || {};
-  const e = spawn({ type: 'bioshell', bio: true, big: true, x, x0: x, y: -70, ty: o.ty || 125, hp: o.hp || 50, score: 2000, hold: o.hold || 9,
+  const e = spawn({ type: 'bioshell', bio: true, big: true, x, x0: x, y: -70, ty: o.ty || 125, hp: o.hp || 50, score: 2000, hold: o.hold || 7,
     em: {}, tt: 0, spin: 0, ph: rand(0, TAU),
     update(e, dt) {
       e.t += dt;
       for (const q of e.falls) { const f = Math.pow(0.965, dt * 60); q.vx *= f; q.vy = q.vy * f + 90 * dt; q.x += q.vx * dt; q.y += q.vy * dt; q.life -= dt; }
       e.falls = e.falls.filter(q => q.life > 0);
-      if (e.t < e.hold) e.y += (e.ty - e.y) * Math.min(1, dt * 1.5);
-      else { e.y -= Math.min(90, (e.t - e.hold) * 110) * dt; if (e.y < -90) e.gone = true; e.op = Math.max(0, e.op - dt * 2.5); bioShellBoxes(e); return; }
+      if (e.t < e.hold) e.y += Math.min(420 * dt, (e.ty - e.y) * Math.min(1, dt * 4));   // fast pass: drops in hard
+      else { e.y -= Math.min(320, (e.t - e.hold) * 420) * dt; if (e.y < -90) e.gone = true; e.op = Math.max(0, e.op - dt * 2.5); bioShellBoxes(e); return; }
       e.x = e.x0 + Math.sin(e.t * 0.6 + e.ph) * 26 * Math.min(1, e.t / 2);
       if (e.y < e.ty - 30) return;
       e.tt += dt;
@@ -114,7 +118,7 @@ function bioShell(x, o) {
       // a side whose half was shot off: its two bared orbs fire aimed rice pairs (the weapons were under the shell)
       for (const sd of ['L', 'R']) if (e.brk[sd]) bioEvery(e, 'orb' + sd, 1.5, sd === 'L' ? 0.3 : 1.05, () => {
         for (const [u, v] of SHELL_ORBS[sd]) { const [bx, by] = bioAt(e, 'bio_r5', u, v), a0 = aim(bx, by); for (const w of [-0.09, 0.09]) eshotX(bx, by, a0 + w, 110, { look: 1 }); } });
-      if (thornsOn()) bioEvery(e, 'dart', 2.8, 2.2, () => { const d = shellGap(e); for (const [sd, u] of [['L', 30 - d], ['R', 101 + d]]) { if (e.brk[sd]) continue; const [bx, by] = bioAt(e, 'bio_r5', u, 12); eshotX(bx, by, aim(bx, by), 155, null, true); } });
+      if (thornsOn()) bioEvery(e, 'dart', 2.8, 2.2, () => { const d = shellGap(e); for (const [sd, u] of [['L', 30 - d], ['R', 101 + d]]) { if (e.brk[sd]) continue; const [bx, by] = bioAt(e, 'bio_r5', u, 12); eshotX(bx, by, aim(bx, by), 225, null, true); } });
     },
     draw(e) {
       const d = shellGap(e), gl = 0.7 + 0.4 * Math.sin(e.t * 4 + e.ph), bare = e.brk.L || e.brk.R;
@@ -388,7 +392,7 @@ const TL2B = [
   // 3 · LASER SCHOOL — Stage 2's one new thing (answers the old 20-30 s sap-beam quiet)
   [23, () => podSwarm('rain', 10)],
   [26, () => { bioShell(100, { ty: 115 }); later(1.2, () => bioShell(260, { ty: 140 })); }],
-  [29.5, () => { showBanner('LASERS', 'RIDE THE BEAM EDGE — IT GRAFTS PLATES', '#ff5ad2', 2.6); bioLancer(180, { hold: 10 }); }],
+  [29.5, () => { showBanner('LASERS', 'RIDE THE BEAM EDGE — IT GRAFTS PLATES', '#ff5ad2', 2.6); bioLancer(180, { hold: 8 }); }],
   [33, () => spearRow(4)],
   [37, () => { podSwarm('left', 6); podSwarm('right', 6); }],
   // 4 · MID-RAMP — walls and snakes
@@ -401,20 +405,66 @@ const TL2B = [
   [53, () => { bioSpear(90); bioSpear(270); podSwarm('left', 5); }],
   [57, () => { bioShell(90); bioShell(270, { ty: 150 }); }],
   [62, () => spearRow(5)],
-  [66, () => bioHive(180, { hold: 13 })],
+  [66, () => bioHive(180, { hold: 10 })],
   [69, () => { bioShell(180, { hp: 60 }); bioSpear(70); bioSpear(290); }],
   [73, () => { podSwarm('left', 7); podSwarm('right', 7); }],
-  [76, () => { bioLancer(85, { hold: 9 }); bioLancer(275, { hold: 9 }); }],
+  [76, () => { bioLancer(85, { hold: 7 }); bioLancer(275, { hold: 7 }); }],
   [80, () => spearRow(4)],
   [82, () => bioShell(180, { ty: 150 })],
   // 7 · HIVE ENCORE + BOSS RUN-IN (answers the old 115 s Matriarch gap)
   [83, () => fighterSnake('right', 7)],
   [85, () => { podSwarm('rain', 10); bioSpear(120); bioSpear(240); }],
   [89, () => { bioShell(80, { ty: 120 }); bioShell(280, { ty: 145 }); }],
-  [92, () => bioHive(180, { hold: 13 })],
+  [92, () => bioHive(180, { hold: 10 })],
   [95, () => spearRow(5)],
   [99, () => podSwarm('rain', 12)],
   [102, () => { bioSpear(60, { hp: 22 }); bioSpear(300, { hp: 22 }); podSwarm('left', 5); podSwarm('right', 5); }],
   [105, () => fighterSnake('both', 6)],
   [108, () => startOssuary()],
 ];
+// Dec 12 fast pass (Pat 5:48 PM: "Gotta overhaul how the game feels. Need it more frenetic. Fast. Lots of fast feeling
+// activity instead of slow plodding along while you dodge slow bullets. Spectacle"): the waves come 20% closer
+// together (so they overlap), and between them a stream of popcorn divers (bioPopcornTick) keeps something dying
+// every second. The pink graftable bullets keep their speed: grazing needs bullets you can read and catch.
+for (const ev of TL2B) if (ev[0] > 1) ev[0] = Math.round((1 + (ev[0] - 1) * 0.8) * 100) / 100;
+
+// ---------- popcorn divers (fast pass) ----------
+// Small fast-fighter crescents (bio_ff frames) that rush in on a curve, brake, fire one aimed pink seed, then peel
+// off sideways at full speed. Two hits each. They come in threes between the timeline's waves while the screen is
+// thin, and stop for the midboss and the boss.
+function bioDiver(x0, tx, ty, dir, delay) {
+  const e = spawn({ type: 'biodiver', bio: true, small: true, x: x0, y: -40, x0, tx, ty, dir, hp: 2, score: 120, shot: false, ph: 0, vx: 0, vy: 0, wait: delay || 0,
+    update(e, dt) {
+      e.t += dt; if (e.t < e.wait) { e.y = -60; return; }
+      const u = e.t - e.wait;
+      if (u < 0.55) {   // rush in: an eased curve from the top edge to the brake point
+        const k = u / 0.55, s = 1 - (1 - k) * (1 - k) * (1 - k), px = e.x, py = e.y;
+        e.x = e.x0 + (e.tx - e.x0) * s; e.y = -40 + (e.ty + 40) * s;
+        e.vx = (e.x - px) / Math.max(dt, 1e-3); e.vy = (e.y - py) / Math.max(dt, 1e-3);
+      } else if (u < 0.95) {   // brake and fire once
+        e.vx *= Math.pow(0.02, dt); e.vy *= Math.pow(0.02, dt); e.x += e.vx * dt; e.y += e.vy * dt;
+        if (!e.shot && u > 0.7) { e.shot = true; const [bx, by] = bioAt(e, 'bio_ff_k3', 41, 77); eshotX(bx, by, aim(bx, by), 125, { look: 0 }); }
+      } else {   // peel off sideways and down, accelerating
+        const a = Math.min(1, (u - 0.95) * 2);
+        e.vx += e.dir * 900 * dt * a; e.vy += 380 * dt * a; e.x += e.vx * dt; e.y += e.vy * dt;
+      }
+      e.bk = bioBankIdx(e, e.vx, 0.012, 3, dt);
+      if (e.y > H + 60 || e.x < -80 || e.x > W + 80) e.gone = true;
+    },
+    draw(e) { if (e.t < e.wait) return; spr('bio_ff_k' + (3 + (e.bk || 0)), e.x, e.y, 1, 0); } });
+  e.boxes = [[0, 12, 15], [-22, -8, 8], [22, -8, 8]];
+  return e;
+}
+let popT = 0;
+function bioPopcornTick(dt) {
+  if (!bioLook || stageN !== 2 || state !== 'play' || holdTimeline || bossRef || talk || victory) { popT = 0; return; }
+  if ((popT -= dt) > 0) return;
+  let small = 0; for (const e of enemies) if (e.bio && !e.big && !e.dead) small++;
+  if (small > 9) { popT = 0.4; return; }
+  popT = rand(1.3, 1.9);
+  const side = Math.random() < 0.5 ? -1 : 1, cx = rand(90, W - 90), ty = rand(130, 230);
+  for (let i = 0; i < 3; i++) {   // a V of three: the leader deepest
+    const off = (i - 1) * 46, x0 = cx + off * 1.6 + side * 60;
+    bioDiver(x0, cx + off, ty - Math.abs(i - 1) * 26, off === 0 ? side : Math.sign(off), i === 1 ? 0 : 0.08);
+  }
+}

@@ -11,7 +11,8 @@ function update(dt) {
   if (talk) { updateTalk(dt); return; }
   for (let i = waves.length - 1; i >= 0; i--) if ((waves[i].t += dt) >= waves[i].life) waves.splice(i, 1);
   // speed: fast cruise, eases off for bosses, surges when the stage is cleared
-  const vT = state === 'clear' ? 520 : state === 'play' ? (victory ? 330 : bossRef ? 185 : 280) : state === 'paused' ? 0 : 70;
+  const fastBio = bioLook && stageN === 2;   // Dec 12 fast pass (Pat: "Need it more frenetic. Fast"): the bio stage cruises 1.5x faster
+  const vT = state === 'clear' ? 520 : state === 'play' ? (victory ? 330 : bossRef ? (fastBio ? 260 : 185) : fastBio ? 420 : 280) : state === 'paused' ? 0 : 70;
   scrollV += (vT - scrollV) * Math.min(1, dt * 1.6);
   scroll += scrollV * dt;
   // the sky turns from dawn to the hive's red light as the boss closes in, and back once it is beaten
@@ -39,6 +40,7 @@ function update(dt) {
   if (state === 'play') escortTick(dt);   // v36: a light stream of fodder during the mid-bosses
   if (state === 'play' && practice && practice.kind === 'mid') practiceMidTick(dt);
   if (state === 'play' && practice && practice.kind === 'wave') practiceWaveTick(dt);
+  bioPopcornTick(dt);   // fast pass: popcorn divers between the bio stage's waves (11a2)
   if (state === 'play' && !holdTimeline) { stageT += dt; while (evIdx < TIMELINE.length && TIMELINE[evIdx][0] <= stageT) TIMELINE[evIdx++][1](); }
   if (relHeld) { relHeldT += dt; if (!relDone && relHeldT >= 0.4) { relDone = true; release(true); } }
   updatePlayer(dt); updateOgReady(dt); updateLesson(dt);
@@ -101,8 +103,9 @@ function updatePlayer(dt) {
     p.fireCd = 0.07;
     const sp2 = newLook ? (focusing ? 4 : 9) : focusing ? 3 : 6;   // Dec 11: the NEW LOOK stage tries a heavier main shot (19-draw-shots.js)
     const sy = infShip ? 50 : 14;   // the infected ship's guns sit up its nose, beside the prongs' roots
-    shots.push({ x: p.x - sp2, y: p.y - sy, vy: -760, dmg: 1 });
-    shots.push({ x: p.x + sp2, y: p.y - sy, vy: -760, dmg: 1 });
+    const svy = bioLook ? -1000 : -760;   // fast pass: the bio stage's main shot travels faster (same damage and rate)
+    shots.push({ x: p.x - sp2, y: p.y - sy, vy: svy, dmg: 1 });
+    shots.push({ x: p.x + sp2, y: p.y - sy, vy: svy, dmg: 1 });
     fireArray(p);
     p.fireT = t;   // Dec 12: the hunter ship (bio Stage 2) draws its own flashes at its two prong barrels (17d-hunter.js)
     if (!(bioLook && artOk('hb0_p0'))) parts.push({ x: p.x, y: p.y - (infShip ? 54 : 16), vx: 0, vy: 0, life: 0.09, max: 0.09, size: (focusing ? 9 : 6) * (newLook ? 1.35 : 1), kind: 'muzzle', color: '#d8fff0' });   // Dec 10 (Pat): a muzzle flash at the nose each volley, bigger on Focus, so the gun reads as firing hard

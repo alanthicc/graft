@@ -82,6 +82,15 @@ function drawHUD() {
   // Dec 10 (Pat): chain decay — the countdown ticks next to the chain, red under 2s (Ketsui's ticking number, not a bar)
   if (chain > 0) txt(Math.ceil(chainT), 124, 46, 8, chainT <= 2 ? '#ff8f8f' : UI.sub);
   if (st) { ctx.globalAlpha = 0.5 + 0.5 * clamp(streakT / STREAK_TIME, 0, 1); txt('STREAK ' + streak + ' x' + streakMult().toFixed(1), 134, 46, 10, '#ff9cc8'); ctx.globalAlpha = 1; }
+  // Dec 12 fast pass: the HIT run (kills less than 1.2 s apart, 08-damage.js), big digits under the score plate from 3 kills up
+  if (bioLook && hitRun >= 3 && t - hitRunT < 1.6) {
+    const live = t - hitRunT <= 1.2, pop = clamp(1 - (t - hitRunShowT) / 0.15, 0, 1);
+    ctx.globalAlpha = live ? 1 : clamp(1 - (t - hitRunT - 1.2) / 0.4, 0, 1);
+    const y = bossRef ? 100 : 76;
+    txt(String(hitRun), 12, y, 18 + pop * 5, hitRun >= 50 ? '#ffb070' : '#ffe8cc');
+    txt('HIT', 14 + pixTextWidth(String(hitRun), 18 + pop * 5), y, 10, UI.sub, 'left', FM, 500);
+    ctx.globalAlpha = 1;
+  }
   for (let i = 0; i < Math.min(lives - 1, 6); i++) drawShip(W - 16 - i * 16, 17, 0.45);
   if (MODE.key !== 'arcade') txt(MODE.name, W - 10, 40, 8, UI.sub, 'right', FM, 500);
   if (heatStep > hudPrevHeatStep) hudHeatFlashT = t;

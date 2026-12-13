@@ -102,3 +102,17 @@ For the Blender work Pat handed to Muse, read `tools/art/blender/README-muse.md`
   bullet inside the graze ring now grafts at its closest pass (the first frame it moves half a unit or more away from
   the heart) instead of when it leaves the ring. Same 18-unit ring; red darts, scorch shots and a full shell still
   settle on leaving. Bots over 12 runs (S1, S2): grafts +4%, deaths 6 vs 7, i.e. no easier. `grafted()` in 15-update.js.
+
+## Dec 12: fast pass on the bio Stage 2 (branch claude/s1-newlook)
+
+Pat, 5:48 PM: "Gotta overhaul how the game feels. Need it more frenetic. Fast. Lots of fast feeling activity instead
+of slow plodding along while you dodge slow bullets. Spectacle". One round of speed changes, bio look only; the pink
+graftable bullets keep their speed (grazing needs bullets you can read).
+- Scroll 280 -> 420 in the bio stage (boss 260); far layer drifts 0.08; two dim dust-streak layers (`bioStreaks`, 16b).
+- Pods fall ~1.5x faster and closer together; spears, shells, laser and hive carriers rush in and pull out hard
+  (spears peel off to their own side as they dive); shorter holds; fighters 240 px/s.
+- Red darts ~1.45x faster (they are the ones you dodge, not graft).
+- TL2B times after the opening banner squeezed by 0.8; popcorn divers (`bioDiver`, `bioPopcornTick` in 11a2) come in
+  V's of three between waves while fewer than 10 small bio enemies are up, never in the midboss or boss.
+- Bio kills: 1.35x blasts, bone chips instead of steel plates, a display-only HIT run counter (kills < 1.2 s apart,
+  `bioKillPop` in 08-damage.js, drawn in drawHUD). Main shot 760 -> 1000 px/s (same damage and rate).

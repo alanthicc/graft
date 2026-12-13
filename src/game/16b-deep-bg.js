@@ -120,9 +120,25 @@ function drawSacDrift() {
   }
   ctx.globalAlpha = 1;
 }
+// Dec 12 fast pass (Pat: "Need it more frenetic. Fast... Spectacle"): two layers of dust streaks between the far
+// space and the ships, so the speed reads even though the far layer barely moves. Kept dim (well under the bullets):
+// a near layer of longer, brighter streaks and a farther layer of short specks. Their length follows the cruise speed.
+const BIO_DUST = Array.from({ length: 34 }, (_, i) => ({ x: rand(4, W - 4), y: rand(0, H), k: i < 12 ? rand(1.1, 1.6) : rand(0.45, 0.7), near: i < 12 }));
+function bioStreaks() {
+  const sl = clamp((scrollV - 60) / 360, 0, 1);
+  if (sl < 0.03 || !PIX) return;
+  ctx.globalCompositeOperation = 'lighter';
+  for (const d of BIO_DUST) {
+    const y = (d.y + scroll * d.k) % (H + 80) - 40, len = (d.near ? 6 + 34 * sl : 2 + 8 * sl) * d.k;
+    ctx.fillStyle = d.near ? 'rgba(214,196,184,' + (0.07 + 0.08 * sl).toFixed(3) + ')' : 'rgba(170,150,190,' + (0.06 + 0.06 * sl).toFixed(3) + ')';
+    pxLine(d.x, y, d.x, y - len, d.near ? 1 : 0.5);
+  }
+  ctx.globalCompositeOperation = 'source-over';
+}
 function drawOrbit() {
   ctx.fillStyle = '#04050c'; ctx.fillRect(-20, -20, W + 40, H + 40);
-  deepTile(bioLook && artOk('bio_far') ? 'bio_far' : 'space_far', 0.05);   // Dec 12 (Pat): his Gemini deep-space layer in the bio Stage 2
+  deepTile(bioLook && artOk('bio_far') ? 'bio_far' : 'space_far', bioLook ? 0.08 : 0.05);   // Dec 12 (Pat): his Gemini deep-space layer in the bio Stage 2; fast pass: it drifts a little quicker
+  if (bioLook) bioStreaks();
   // twinkle: a few stars flare and fade
   ctx.globalCompositeOperation = 'lighter';
   for (let i = 0; i < 10; i++) {
