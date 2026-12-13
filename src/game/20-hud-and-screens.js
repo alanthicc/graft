@@ -130,7 +130,8 @@ function drawHUD() {
   if (n) {
     const ph = previewRelease(true), pt = previewRelease(false);
     txt((touchMode ? 'HOLD ' : 'HOLD X ') + '+' + ph.pts, 192, y - 10, 9, ph.n >= 12 ? UI.seed : '#ffd79a');
-    txt(ph.n >= 12 ? 'CHAIN+' : (12 - ph.n) + ' TO CHAIN', 349, y - 10, 8, ph.n >= 12 ? UI.seed : UI.mute, 'right', FM, 500);
+    if (bioLook) { const k = bioPlatesToChain(); txt(k ? k + ' TO CHAIN' : 'BUILD DONE', 349, y - 10, 8, k ? UI.mute : UI.seed, 'right', FM, 500); }   // Dec 13: bio stage chains on ring locks
+    else txt(ph.n >= 12 ? 'CHAIN+' : (12 - ph.n) + ' TO CHAIN', 349, y - 10, 8, ph.n >= 12 ? UI.seed : UI.mute, 'right', FM, 500);
     txt((padMode ? (padPS ? 'TAP CROSS ' : 'TAP A ') : touchMode ? 'TAP ' : 'TAP X ') + '+' + pt.pts + ' (' + pt.n + ')', 192, y + 1, 8, pt.n >= 12 ? UI.seed : UI.soft, 'left', FM, 500);
   } else txt('GRAZE SEEDS TO GROW', 192, y - 4, 9, UI.mute);
   if (toast) { const a = clamp(Math.min(toast.t * 6, (2.8 - toast.t) * 3), 0, 1); ctx.globalAlpha = a; txt(toast.text, W / 2, H - 50, 9, toast.color, 'center'); ctx.globalAlpha = 1; }

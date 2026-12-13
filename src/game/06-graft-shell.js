@@ -25,11 +25,32 @@ function addGraft(bx, by) {
   const [ri, si] = pick;
   const g = rings[ri][si] = { ring: ri, slot: si, age: 0, fly: GRAFT_FLY, fx: bx, fy: by, regrow: lpSocks[ri * 100 + si] !== undefined };
   graftFeelAdd(g);
-  chainT = CHAIN_TIME;   // Dec 10 (Pat): a graft resets the chain-decay timer
+  chainT = chainTime();   // Dec 10 (Pat): a graft resets the chain-decay timer
+  if (bioLook && ringCount(ri) === RING_N[ri] && !ringPaid[ri]) bioRingChain(ri);
   if (ringCount(ri) === RING_N[ri] && graftCount() < 36) { ringLockPending = true; g.ringLock = true; ringCompleteBeat(ri); }   // a whole ring just locked
   return g;
 }
+// Dec 13 (Pat, bio Stage 2 only: "Alter it and batch it"): in the bio stage the chain grows on ring locks, not on
+// releases of 12+. Each ring pays +1 chain the first time it locks; it pays again only after you throw that ring off
+// in a release (a tap throws the outer ring, a hold throws them all). A ring that darts break and you patch back up
+// doesn't pay twice, so there's nothing to milk. The chain also lasts 10 s between grafts instead of 6, and darts
+// emptying a ring no longer cost a chain. Other stages keep the old rules.
+const ringPaid = [false, false, false];
+const chainTime = () => bioLook ? 10 : CHAIN_TIME;
+function bioRingChain(ri) {
+  ringPaid[ri] = true;
+  chain = Math.min(10, chain + 1); bestChain = Math.max(bestChain, chain); chainT = chainTime();
+  const p = player;
+  popup(p.x, p.y - 60, 'CHAIN ' + chain, '#b8ffcf');
+  if (graftCount() < 36) say(chain >= 10 ? 'Max chain!' : 'Chain ' + CHAIN_WORDS[chain] + '.', 2);
+}
+function bioPlatesToChain() {   // plates still needed to lock the nearest ring that hasn't paid this build (0: all paid)
+  let need = 0;
+  for (let ri = 0; ri < 3; ri++) if (!ringPaid[ri]) { const k = RING_N[ri] - ringCount(ri); if (!need || k < need) need = k; }
+  return need;
+}
 function clearShell(burst) {
+  ringPaid.fill(false);
   for (let ri = 0; ri < 3; ri++) for (let si = 0; si < RING_N[ri]; si++) {
     const g = rings[ri][si]; if (!g) continue;
     if (burst) { const [x, y] = graftPos(g); spark(x, y, 4, '#b8ffcf', 120); if (g.fly <= 0) lpThrow(g); }
@@ -57,7 +78,7 @@ function breakGraft(ri, si) {
   }
   const [bx, by] = slotPos(ri, si);
   sfx.armor(bx); impact('crack', gate('crackHit', 160) ? 1 : 0.45);   // a burst of darts: one freeze, then lighter jolts
-  if (before > 0 && ringCount(ri) === 0 && chain > 0) { chain--; sfx.chainDown(); popup(player.x, player.y - 40, 'CHAIN -1', '#ff8f8f'); }
+  if (!bioLook && before > 0 && ringCount(ri) === 0 && chain > 0) { chain--; sfx.chainDown(); popup(player.x, player.y - 40, 'CHAIN -1', '#ff8f8f'); }
 }
 // Dec 10 (Pat): graft colour, mint fresh to amber ripe. Two uses, do not confuse them: (1) the OLD ORB LOOK —
 // the fallback discs/cells in drawShellPix and drawShellAt's no-art branch, which never run with the ship art;
@@ -101,6 +122,7 @@ function release(all) {
     if (g.fly <= 0) lpThrow(g);
     shards.push({ x, y, vx: Math.cos(a) * 200, vy: Math.sin(a) * 200 - 80, t: 0, life: 2.6, relMult, relN: N, ripe: Math.min(1, g.age / RIPE_TIME) });
     rings[g.ring][g.slot] = null;
+    ringPaid[g.ring] = false;   // Dec 13: a ring you throw off can pay its chain again once it locks again (bio stage)
   }
   if (all) lpSocksClear();
   const bank = buzzBank; value += bank; buzzBank = 0; buzzN = 0;   // v40: buzzes banked at full graft
@@ -120,8 +142,8 @@ function release(all) {
   // Dec 10 (Pat): release as a bet — heat per release ~3x what it was, so a full 36-plate release moves about half a heat step.
   // The cost is shown at the moment of the decision: a +HEAT popup at the ship and the HEAT line pops, like the CHAIN line does
   if (N >= 6) { const h0 = heat; heatAdd(0.006 + N * 0.003); if (heat > h0) { hudHeatFlashT = t; popup(p.x, p.y - 106, '+HEAT', '#ff9a4a'); } }
-  if (N >= 12) { chain = Math.min(10, chain + 1); bestChain = Math.max(bestChain, chain); popup(p.x, p.y - 60, 'CHAIN ' + chain, '#b8ffcf'); if (!(all && N === 36)) say(chain >= 10 ? 'Max chain!' : 'Chain ' + CHAIN_WORDS[chain] + '.', 2); }
-  chainT = CHAIN_TIME;   // Dec 10 (Pat): a release resets the chain-decay timer
+  if (N >= 12 && !bioLook) { chain = Math.min(10, chain + 1); bestChain = Math.max(bestChain, chain); popup(p.x, p.y - 60, 'CHAIN ' + chain, '#b8ffcf'); if (!(all && N === 36)) say(chain >= 10 ? 'Max chain!' : 'Chain ' + CHAIN_WORDS[chain] + '.', 2); }
+  chainT = chainTime();   // Dec 10 (Pat): a release resets the chain-decay timer
   // Dec 10 (Pat): widen the sweep instead of a safe window — the release's defence stays spatial. The wave
   // starts 10 wider (R = 50 + 4N) and the instant halo reaches 0.65 of it instead of 0.45, so a 12-plate
   // release clears ~68 at once instead of ~44; the full reach barely moves at 36 plates, so Overgrowth

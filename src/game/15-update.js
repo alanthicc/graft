@@ -24,7 +24,7 @@ function update(dt) {
   shake = Math.max(0, shake - dt * 1.5); flash = Math.max(0, flash - dt); updateOvergrowthFx(dt); updateResults();
   if (streakT > 0 && state === 'play') { streakT -= dt; if (streakT <= 0) endStreak(); }
   // Dec 10 (Pat): chain decay — the chain leaks one step at a time if you stop grafting or releasing
-  if (chainT > 0 && chain > 0 && state === 'play') { chainT -= dt; if (chainT <= 0) { chain--; sfx.chainDown(); popup(player.x, player.y - 40, 'CHAIN -1', '#ff8f8f'); chainT = chain > 0 ? CHAIN_TIME : 0; } }
+  if (chainT > 0 && chain > 0 && state === 'play') { chainT -= dt; if (chainT <= 0) { chain--; sfx.chainDown(); popup(player.x, player.y - 40, 'CHAIN -1', '#ff8f8f'); chainT = chain > 0 ? chainTime() : 0; } }
   if (stageStats && state === 'play') {
     stageStats.chain = Math.max(stageStats.chain, chain); stageStats.t += dt;
     // the guardian's clock runs from the end of its intro to its death
