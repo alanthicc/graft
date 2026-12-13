@@ -113,6 +113,7 @@ function partBlast(x, y, spread, count, shk) {   // shk: share of the wreck shak
   });
 }
 function cancelBullets() {
+  if (bioLook) { bioCancelToShards(); eBullets.length = 0; return; }   // bio Stage 2: bullets become gold shards (11a8-bio-cancel.js)
   let n = 0;
   for (const b of eBullets) { n++; parts.push({ x: b.x, y: b.y, vx: rand(-20, 20), vy: -50, life: 0.6, max: 0.6, size: 3, kind: 'spark', color: '#ffe48a' }); }
   if (n) { addScore(n * 10); popup(180, 300, 'BULLETS CANCELLED +' + n * 10, '#ffe48a'); }

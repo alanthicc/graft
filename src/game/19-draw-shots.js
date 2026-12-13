@@ -481,6 +481,7 @@ function drawParts() {
   for (const q of parts) {
     const k = q.life / q.max;
     if (q.kind === 'spark' || q.kind === 'sip') { ctx.globalAlpha = k; ctx.fillStyle = q.color; ctx.fillRect(q.x - q.size / 2, q.y - q.size / 2, q.size, q.size); }
+    else if (q.kind === 'goldbit') bioShardDraw(q, (x, y, r) => ctx.fillRect(x - r, y - r, 2 * r, 2 * r));
     else if (q.kind === 'twk') drawTwinkle(q, k, (x1, y1, x2, y2, w) => { ctx.strokeStyle = ctx.fillStyle; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); });
     else if (q.kind === 'ring') { ctx.globalAlpha = k * (q.fa || 1); ctx.strokeStyle = q.color || '#fff6dc'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(q.x, q.y, q.size * (1.2 - k), 0, TAU); ctx.stroke(); }
     else if (q.kind === 'muzzle') { ctx.globalAlpha = k * (q.fa || 1); ctx.fillStyle = q.color; ctx.beginPath(); ctx.arc(q.x, q.y, q.size * (1.4 - k * 0.6), 0, TAU); ctx.fill(); }
@@ -518,6 +519,7 @@ function drawPartsPix() {
   for (const q of parts) {
     const k = q.life / q.max;
     if (q.kind === 'spark' || q.kind === 'sip') { ctx.globalAlpha = qa(k); ctx.fillStyle = q.color; artDot(q.x, q.y, q.size * 0.75); }
+    else if (q.kind === 'goldbit') bioShardDraw(q, artDot);
     else if (q.kind === 'ring') { ctx.globalAlpha = k * (q.fa || 1); ctx.fillStyle = q.color || '#fff6dc'; pxDisc(q.x, q.y, q.size * (1.2 - k), 1.5); }
     else if (q.kind === 'muzzle') { ctx.globalAlpha = k * (q.fa || 1); ctx.fillStyle = q.color; pxDisc(q.x, q.y, q.size * (1.4 - k * 0.6)); }
     else if (q.kind === 'crack') { ctx.globalAlpha = qa(k); ctx.fillStyle = q.color; pxLine(q.x, q.y, q.x2, q.y2, q.size * (0.4 + k)); ctx.fillStyle = '#ffffff'; pxLine(q.x, q.y, q.x2, q.y2, q.size * 0.35 * k); }

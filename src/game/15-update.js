@@ -416,7 +416,7 @@ function grazeSpark(b, n) {
 }
 function graftTwinkle(b) { parts.push({ kind: 'twk', x: b.x, y: b.y, vx: 0, vy: 0, life: 0.36, max: 0.36, size: 1, color: TWK_COL[b.tint || ''] || '#fff0f6', rot: Math.random() * 0.6 - 0.3 }); }
 function updateParts(dt) {
-  const add = [];
+  const add = []; bioShardTick -= dt;
   for (const q of parts) {
     if (q.wait > 0) { q.wait -= dt; continue; }
     q.life -= dt; q.x += q.vx * dt; q.y += q.vy * dt;
@@ -430,6 +430,7 @@ function updateParts(dt) {
       q.vx *= 0.965; q.vy = q.vy * 0.965 + 1.5; q.rot += q.vr * dt; q.vr *= 0.985;
       if (q.burn && q.life > q.max * 0.5 && Math.random() < 0.25) add.push({ x: q.x, y: q.y, vx: rand(-8, 8), vy: rand(8, 20), life: rand(0.25, 0.4), max: 0.4, size: 2.5 * q.size, kind: 'smoke' });
     }
+    else if (q.kind === 'goldbit') bioShardUpdate(q, dt);
     else if (q.kind === 'sip') { const f = Math.min(1, dt * 22); q.x += (player.x - q.x) * f; q.y += (player.y - 4 - q.y) * f; }
     else if (q.kind === 'wave') { if (q.clear && q.life > 0) haloSweep(player.x, player.y, q.size * (1.05 - 0.4 * q.life / q.max) + 4); }   // Dec 10 (Pat): the release wave starts at 0.65 of its size, not 0.45 — matches the instant halo and the drawn ring
     else if (q.kind !== 'text') { q.vx *= 0.95; q.vy *= 0.95; }
