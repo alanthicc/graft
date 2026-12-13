@@ -118,14 +118,15 @@ function bioShell(x, o) {
       if (e.y < e.ty - 30) return;
       e.tt += dt;
       const w = shellOpen(e.tt); e.op = w * w * (3 - 2 * w); bioShellBoxes(e);
-      // a burst of the spiral every 2.6 s, 1.3 s long
+      // a burst of the spiral every 2.6 s, 1.3 s long. Dec 12 (Pat 7:07 PM "Ok"): thinner so one shell isn't ~140 bullets on
+      // screen: a pair every 0.15 s (was 0.11; the same sweep, wider steps) and a 10-seed ring (was 14). Same speeds.
       const cyc = (e.tt - 0.6) % 2.6;
-      if (e.tt > 0.6 && cyc < 1.3) bioEvery(e, 'sp', 0.11, 0.6, () => { e.spin += 0.29; const [bx, by] = bioAt(e, 'bio_r5', 62, 94); for (const s of [1, -1]) eshotX(bx, by, Math.PI / 2 + s * Math.sin(e.spin) * 1.1, 92, { look: 1 }); });
+      if (e.tt > 0.6 && cyc < 1.3) bioEvery(e, 'sp', 0.15, 0.6, () => { e.spin += 0.4; const [bx, by] = bioAt(e, 'bio_r5', 62, 94); for (const s of [1, -1]) eshotX(bx, by, Math.PI / 2 + s * Math.sin(e.spin) * 1.1, 92, { look: 1 }); });
       // Dec 12 (Pat 6:33 PM: bullets "feel random at times"; 6:46 PM "Yes"): one pattern at a time. The eye ring used to
       // fire every 3 s whatever the shell was doing and landed in the spiral. Now it fires once each cycle, 0.1 s after
       // the halves have shut (the spiral is done), and its seeds sit a half step apart from the last ring's.
       const rq = (e.tt - 0.3) % 2.6, rn = Math.floor((e.tt - 0.3) / 2.6);
-      if (e.tt > 0.3 && rq >= 2.1 && e.ringN !== rn) { e.ringN = rn; const [bx, by] = bioAt(e, 'bio_r5', 62, 36); for (let q = 0; q < 14; q++) eshotX(bx, by, Math.PI / 2 + (q + (rn % 2) * 0.5) * TAU / 14, 58, { look: 0 }); }
+      if (e.tt > 0.3 && rq >= 2.1 && e.ringN !== rn) { e.ringN = rn; const [bx, by] = bioAt(e, 'bio_r5', 62, 36); for (let q = 0; q < 10; q++) eshotX(bx, by, Math.PI / 2 + (q + (rn % 2) * 0.5) * TAU / 10, 58, { look: 0 }); }
       // a side whose half was shot off: its two bared orbs fire aimed rice pairs (the weapons were under the shell)
       for (const sd of ['L', 'R']) if (e.brk[sd]) bioEvery(e, 'orb' + sd, 1.5, sd === 'L' ? 0.3 : 1.05, () => {
         for (const [u, v] of SHELL_ORBS[sd]) { const [bx, by] = bioAt(e, 'bio_r5', u, v), a0 = aim(bx, by); for (const w of [-0.09, 0.09]) eshotX(bx, by, a0 + w, 110, { look: 1 }); } });
