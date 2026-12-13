@@ -378,7 +378,12 @@ function render() {
     const ef = flash * flashK(); if (ef > 0) { ctx.fillStyle = 'rgba(255,255,255,' + Math.min(0.8, ef * 2).toFixed(2) + ')'; ctx.fillRect(-20, -20, W + 40, H + 40); }
     ctx.setTransform(sx, 0, 0, sy, 0, 0); drawTalk(); return;
   }
-  drawBackground(); if (state === 'play' || state === 'paused') drawReadDim();
+  // Dec 13 side pan (bio stage only, camX 0 elsewhere): the far background slides half as far as the play field
+  const cx = camPx(); bgPanX = PIX ? Math.round(cx * 0.5 * PXS) / PXS : cx * 0.5;
+  if (bgPanX) { ctx.save(); ctx.translate(-bgPanX, 0); }
+  drawBackground(); if (bgPanX) ctx.restore();
+  if (state === 'play' || state === 'paused') drawReadDim();
+  ctx.save(); if (cx) ctx.translate(-cx, 0);
   if (!menuBg() && stageN === 1) dncShadeDraw();
   if (!menuBg()) {
     if (state === 'hangar') hangarZoom(true);
@@ -399,6 +404,7 @@ function render() {
     drawCore(); drawSlowMo();
     if (state === 'hangar') hangarZoom(false);
   } else drawParts();
+  ctx.restore();
   drawDanger();
   const fa = flash * flashK();
   if (fa > 0) { ctx.fillStyle = 'rgba(255,245,225,' + Math.min(0.6, fa * 2).toFixed(2) + ')'; ctx.fillRect(-20, -20, W + 40, H + 40); }

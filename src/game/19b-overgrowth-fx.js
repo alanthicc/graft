@@ -22,7 +22,7 @@ function drawOvergrowthFx() {
   ctx.save();
   // golden wash over the whole field, strongest at the start, with a slow pulse — Dec 10 (Pat): peak 0.35, not 0.5, so the wash tints the screen gold without adding to the white-out
   ctx.globalAlpha = Math.max(0, 0.35 * (1 - k) * (0.8 + 0.2 * Math.sin(t * 18)));
-  ctx.fillStyle = '#ffb347'; ctx.fillRect(-20, -20, W + 40, H + 40);
+  ctx.fillStyle = '#ffb347'; ctx.fillRect(-20 - PAN, -20, W + 40 + 2 * PAN, H + 40);
   ctx.globalCompositeOperation = 'lighter';
   // a hot core flare and two bright rings chasing the shockwaves
   const cf = Math.max(0, 1 - t / 0.5);

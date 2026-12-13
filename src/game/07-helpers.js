@@ -83,7 +83,7 @@ function explode(x, y, s, hue) {
 // lockstep, so the gap set at spawn lasts their whole life; size-14 text is 10.5 tall, so 12 clears everything.
 // No cap on the nudges: y only ever moves up, so it always lands clear of the topmost popup and stops
 function popup(x, y, txt, color, size) {
-  x = clamp(x, 40, W - 40); size = size || 10;
+  x = clamp(x, camX + 40, camX + W - 40); size = size || 10;   // Dec 13: inside the panned view (camX 0 elsewhere)
   const w = pixTextWidth(txt, size);
   for (;;) {
     let hit = false;

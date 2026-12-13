@@ -4,6 +4,7 @@ function update(dt) {
   if (frozen()) return;
   if (hitStop > 0) { hitStop -= dt; return; }
   stateT += dt;
+  panUpdate(dt);
   attractTick(dt); continueTick(dt);
   if (state === 'ending' || state === 'credits') { updateTalk(dt); updateEnding(dt); updateParts(dt); flash = Math.max(0, flash - dt); shake = Math.max(0, shake - dt * 1.5); return; }
   if (state === 'gallery') { galleryTick(dt); return; }
@@ -95,7 +96,7 @@ function updatePlayer(dt) {
   const bx0 = p.x;
   p.x += mx * sp * dt + clamp(touchDX * tk, -36, 36); p.y += my * sp * dt + clamp(touchDY * tk, -36, 36);
   touchDX = touchDY = 0;
-  p.x = clamp(p.x, 10, W - 10); p.y = clamp(p.y, 90, H - 14);
+  p.x = clamp(p.x, fieldL() + 10, fieldR() - 10); p.y = clamp(p.y, 90, H - 14);   // Dec 13: the bio stage's wider field
   vesselTouch(p, dt);   // Stage 4's vessel walls and valves (16g)
   // the ship rolls into a sideways slide and levels out when it stops
   p.bank = (p.bank || 0) + (clamp((p.x - bx0) / Math.max(dt, 1e-3) / 150, -1, 1) - (p.bank || 0)) * Math.min(1, dt * 11);   // v36: harder and quicker into the bank
@@ -141,7 +142,7 @@ function gullGuns(p, tier) {
 // still beat guardians faster than the Lancer). Open, they spread across targets; on focus they all lock onto one.
 const LOCK_K = 0.6, SPREAD_K = 0.5;   // Dec 4 (Pat): open darts reach everything on screen, so they hit softer than focus
 function lockScore(e, x, y) {
-  if (e.dead || e.dying || e.invuln || e.needRelease || e.under || e.y < -10 || e.y > H - 30 || e.x < -10 || e.x > W + 10) return -1;
+  if (e.dead || e.dying || e.invuln || e.needRelease || e.under || e.y < -10 || e.y > H - 30 || e.x < fieldL() - 10 || e.x > fieldR() + 10) return -1;
   if (typeof cineLocked === 'function' && cineLocked(e)) return -1;
   const d = Math.hypot(e.x - x, (e.y - y) * 0.8) + 20;
   return (e.part ? 2.2 : 1) * (e.boss || e.big ? 1.4 : 1) * (e.armor ? 0.4 : 1) / d;
@@ -246,7 +247,7 @@ function updateShots(dt) {
     if (s.kind === 'lock') steerLock(s, dt); else if (s.kind === 'shear' || s.kind === 'scythe') { s.life -= dt; if (s.life <= 0) s.hit = true; }
     s.y += s.vy * dt; if (s.vx) s.x += s.vx * dt;
   }
-  shots = shots.filter(s => s.y > -20 && s.y < H + 20 && s.x > -20 && s.x < W + 20 && !s.hit);
+  shots = shots.filter(s => s.y > -20 && s.y < H + 20 && s.x > fieldL() - 20 && s.x < fieldR() + 20 && !s.hit);
   for (const s of shards) {
     s.t += dt; s.life -= dt;
     let spd = Math.hypot(s.vx, s.vy);
@@ -349,7 +350,7 @@ function updateEnemyBullets(dt) {
     b.x += b.vx * dt; b.y += b.vy * dt;
     // Dec 7 (Pat): a slow shot still drifting across the screen no longer vanishes when its 12 s run out; it keeps
     // going until it leaves (up to 40 s more). Held and caged shots (standing still) still time out as before
-    if (b.life > 0 && (b.life -= dt) <= 0 && (b.ext || 0) < 20 && b.vx * b.vx + b.vy * b.vy > 16 && b.x > -10 && b.x < W + 10 && b.y > -10 && b.y < H + 10) { b.life += 2; b.ext = (b.ext || 0) + 1; }
+    if (b.life > 0 && (b.life -= dt) <= 0 && (b.ext || 0) < 20 && b.vx * b.vx + b.vy * b.vy > 16 && b.x > fieldL() - 10 && b.x < fieldR() + 10 && b.y > -10 && b.y < H + 10) { b.life += 2; b.ext = (b.ext || 0) + 1; }
     if (!live || b.life <= 0 || b.ghost) continue;
     const dx = b.x - p.x, dy = b.y - p.y, d2 = dx * dx + dy * dy;
     if (d2 < 64 * 64) nearD = Math.min(nearD, Math.sqrt(d2));
@@ -395,7 +396,7 @@ function updateEnemyBullets(dt) {
   }
   p.nearD = nearD;
   eBullets = eBullets.filter(b => {
-    const inb = b.x > -20 && b.x < W + 20 && b.y > -20 && b.y < H + 20;
+    const fl = fieldL(), fr = fieldR(), inb = b.x > fl - 20 && b.x < fr + 20 && b.y > -20 && b.y < H + 20;
     return b.life > 0 && inb;
   });
   if (eBullets.length > 900) eBullets.splice(0, eBullets.length - 900);

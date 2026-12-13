@@ -27,7 +27,7 @@ function drawSlowMo() {
   const k = slowK(); if (k >= 1) return;
   const s = (1 - k) / Math.max(0.01, 1 - slowLo), h = Math.round(30 * s);
   ctx.fillStyle = 'rgba(0,0,0,' + (0.8 * s).toFixed(2) + ')';
-  ctx.fillRect(-20, -20, W + 40, h + 20); ctx.fillRect(-20, H - h, W + 40, h + 20);
+  ctx.fillRect(-20 - PAN, -20, W + 40 + 2 * PAN, h + 20); ctx.fillRect(-20 - PAN, H - h, W + 40 + 2 * PAN, h + 20);
 }
 function bossDeathStart(e) {
   if (!e.boss || e.deathDone || e.dying || e.type === 'tesseract' || e.noStagedDeath) return false;

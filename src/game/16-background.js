@@ -61,6 +61,7 @@ function skyTile(k, speed) {
   const th = SPR[k].h || H;
   let y = ((scroll * speed * SKY_SPD) % th + th) % th; y = Math.round(y * PXS) / PXS;
   ctx.drawImage(SPR[k].im, 0, y - th, W, th); ctx.drawImage(SPR[k].im, 0, y, W, th);
+  if (bgPanX) for (const ox of [0, 2 * W]) { ctx.save(); ctx.translate(ox, 0); ctx.scale(-1, 1); ctx.drawImage(SPR[k].im, 0, y - th, W, th); ctx.drawImage(SPR[k].im, 0, y, W, th); ctx.restore(); }   // Dec 13 side pan: mirrored edges
 }
 function drawSky2D() {
   if (pixSky()) {
