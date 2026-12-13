@@ -65,6 +65,7 @@ function bossDying(e, dt) {
   const sh = 1.5 + 6 * u;
   e.x = d.bx + rand(-sh, sh); e.y = d.by + 26 * u * u + rand(-sh, sh) * 0.6;
   e.dieTilt = d.tilt * u * u;
+  if (e.dyingFx) e.dyingFx(e, dt);   // Dec 13: a boss's own death choreography on top (the bio Ossuary only)
   // fires and smoke venting from the hull
   d.nextFire -= dt;
   if (d.nextFire <= 0) {

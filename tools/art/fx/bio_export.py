@@ -27,7 +27,7 @@ def main():
     mp = os.path.join(OUT, 'manifest.json'); man = json.load(open(mp))
     # backgrounds made by their own cutters stay: bio_far (tools/art/fx/s2_far_cut.py), planet steps bio_pl_* (tools/art/blender/planet/post_seq.py),
     # tether/satellites/debris bio_teth, bio_sat*, bio_deb* (tools/art/fx/s2_layers_cut.py). Dec 13, this sweep had dropped bio_far
-    KEEP = ('bio_far', 'bio_planet', 'bio_pl_', 'bio_teth', 'bio_sat', 'bio_deb')
+    KEEP = ('bio_far', 'bio_planet', 'bio_pl_', 'bio_teth', 'bio_sat', 'bio_deb', 'bio_os_')
     for k in [k for k in man if k.startswith('bio_') and not k.startswith(KEEP)]: del man[k]
     def put(name, a):
         im = Image.fromarray(a, 'RGBA'); im.save(os.path.join(OUT, name + '.png'), optimize=True)
