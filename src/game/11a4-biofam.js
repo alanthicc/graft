@@ -59,8 +59,12 @@ function bioLancer(x, o) {
           laser(e, { ox: u - 47, oy: v - 104.5, a, av: pinch ? s * 0.24 / 1.9 : 0, track: false, warn: 1.0, burn: 1.9, w: 3, quiet: i > 0 });   // Dec 12 (Pat): Stage 2 lasers are pink and graftable — the heat laser is Stage 3 only, so no heat flag here and the beam edge grafts plates
         });
       });
-      bioEvery(e, 'fan', 2.2, 1.9, () => { const [bx, by] = bioAt(e, 'bio_lc_k3', 47, 82); for (let j = -2; j <= 2; j++) eshotX(bx, by, Math.PI / 2 + j * 0.2, 90, { look: 1 }); });
-      if (thornsOn()) bioEvery(e, 'dart', 3.1, 2.6, () => { const [bx, by] = bioAt(e, 'bio_lc_k3', 47, 66); for (let k = 0; k < 3; k++) later(k * 0.12, () => { if (!e.dead) eshotX(bx, by, aim(bx, by), 165, null, true); }); });
+      // Dec 12 (Pat 6:33 PM: bullets "feel random at times"; 7:00 PM "Keep going"): the fan and the darts used to run on
+      // their own clocks (2.2 s, 3.1 s) and landed on the beams at random. Now all three share the 4.4 s beam cycle: beams
+      // warm and burn (0.6 to 3.5 s), then the fan once they are out, then the aimed dart stream, then quiet till the
+      // next charge. The darts fly at 225 like the stage's other red darts (were 165).
+      bioEvery(e, 'fan', 4.4, 3.7, () => { const [bx, by] = bioAt(e, 'bio_lc_k3', 47, 82); for (let j = -2; j <= 2; j++) eshotX(bx, by, Math.PI / 2 + j * 0.2, 90, { look: 1 }); });
+      if (thornsOn()) bioEvery(e, 'dart', 4.4, 4.3, () => { const [bx, by] = bioAt(e, 'bio_lc_k3', 47, 66); for (let k = 0; k < 3; k++) later(k * 0.12, () => { if (!e.dead) eshotX(bx, by, aim(bx, by), 225, null, true); }); });
     },
     draw(e) {
       const k = 'bio_lc_k' + (3 + (e.bk || 0));
