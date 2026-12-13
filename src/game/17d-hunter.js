@@ -89,7 +89,7 @@ function drawHunter(p, X, Y) {
   ctx.restore();
   hvEngines(p, X, Y, rg, vx, dt);
   spr(key, X, Y, 1, 0);
-  if (!roll && (state === 'play' || state === 'hangar')) { hvPulse(p, X, Y, key); hvMuzzle(p, X, Y, key); }
+  if (!roll && (state === 'play' || state === 'hangar')) { hvPulse(p, X, Y, key); hvSpear(X, Y, key); hvMuzzle(p, X, Y, key); }
   if (HV_LOCK.length) hvLockDraw(X, Y);
   if (Math.abs(k) <= 45) {
     hvChainStep(rg.cl, rg.cr, ax / 2, dt / 2); hvChainStep(rg.cl, rg.cr, ax / 2, dt / 2);
@@ -237,4 +237,84 @@ function hvLockDraw(X, Y) {
     }
   }
   ctx.globalAlpha = al; ctx.globalCompositeOperation = op;
+}
+
+// Dec 13 (bio Stage 2, free hand): the Focus seam. When the prongs finish closing into the spear, a bright line runs
+// up the spear's seam from its base to the tip in about a sixth of a second and pops a small white star at the tip;
+// while you hold Focus the seam keeps a low cyan glow that breathes, a little faster with heat. Drawn over the hull.
+function hvSpear(X, Y, key) {
+  if (hvK >= 1 && (HV.k0 === undefined || HV.k0 < 1)) HV.focT = t;
+  HV.k0 = hvK;
+  const S = HV_SPEAR[key]; if (!S || hvK < 1) return;
+  const u = t - (HV.focT === undefined ? -9 : HV.focT), al = ctx.globalAlpha, op = ctx.globalCompositeOperation;
+  let top = 0; for (let i = 2; i < S.length; i += 3) top = Math.max(top, S[i]);
+  const f = u * 90, hot = clamp(heat, 0, 1), br = 0.22 + 0.1 * Math.sin(t * (5 + 3 * hot)) + 0.12 * hot;
+  ctx.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < S.length; i += 3) {
+    const x = X + S[i], y = Y + S[i + 1], d = S[i + 2], z = (d - f) / 2.5;
+    const b = u < 0.35 ? Math.max(br, 1.4 * Math.exp(-z * z) * (1 - u / 0.35)) : br;
+    ctx.globalAlpha = al * Math.min(1, b); ctx.fillStyle = b > 0.8 ? '#ffffff' : HV_PL[2]; ctx.fillRect(x, y, 1, 1);
+    if (b > 0.5) { ctx.globalAlpha = al * 0.35 * b; ctx.fillStyle = HV_PL[1]; ctx.fillRect(x - 1, y, 3, 1); }
+  }
+  const tu = u - top / 90;   // the tip star, once the line gets there
+  if (tu > 0 && tu < 0.14) {
+    let tx = 0, ty = 99; for (let i = 0; i < S.length; i += 3) if (S[i + 1] < ty) { ty = S[i + 1]; tx = S[i]; }
+    const k = 1 - tu / 0.14, R = 1 + Math.round(3 * k);
+    ctx.globalAlpha = al * k; ctx.fillStyle = '#ffffff'; ctx.fillRect(X + tx - R, Y + ty - 1, 2 * R + 1, 1); ctx.fillRect(X + tx, Y + ty - 1 - R, 1, 2 * R + 1);
+    ctx.globalAlpha = al * 0.4 * k; ctx.fillStyle = HV_PL[2]; ctx.fillRect(X + tx - 1, Y + ty - 2, 3, 3);
+  }
+  ctx.globalCompositeOperation = op; ctx.globalAlpha = al;
+}
+
+// Dec 13 (bio Stage 2, free hand): the hurt reaction. When the ship is lost its two sash tails tear free and fall away,
+// flipping edge-on and back (squashed frames, never rotated) as they burn up from the frayed end with an ember line,
+// and a handful of scraps of the same cloth flutter down with a glowing edge that goes dark. Drawn under the bullets.
+const HV_RAGS = [], HV_EMB = ['#fff0c8', '#ffb347', '#e0582a', '#7a2a1e'], HV_CLOTH = ['#0c0e12', '#25232a', '#3f2b39', '#3c333b'];
+function hvRip(p) {
+  if (!artOk('hv_tl')) return;
+  const r0 = HV_BANK[0];
+  [['hv_tl', r0.tl, HV_TAIL.l, -1], ['hv_tr', r0.tr, HV_TAIL.r, 1]].forEach(([k, rt, off, s]) => HV_RAGS.push({
+    k, x: p.x + rt[0] + off[0], y: p.y + rt[1] + off[1], vx: s * rand(30, 55), vy: rand(-40, -15), t: 0, life: 1.5, ph: rand(0, 6) }));
+  for (let i = 0; i < 12; i++) {
+    const a = rand(0, TAU), v = rand(40, 120);
+    HV_RAGS.push({ x: p.x + rand(-8, 8), y: p.y + rand(4, 26), vx: Math.cos(a) * v, vy: Math.sin(a) * v - 30, t: 0, life: rand(0.7, 1.3), ph: rand(0, 6), w: 2 + (i % 3), c: HV_CLOTH[1 + (i % 3)] });
+  }
+}
+function hvRagsUpdate(dt) {   // called from updateParts, so the rags move with the game clock
+  for (let i = HV_RAGS.length - 1; i >= 0; i--) {
+    const q = HV_RAGS[i]; q.t += dt;
+    if (q.t >= q.life) { HV_RAGS.splice(i, 1); continue; }
+    q.vx *= 1 - dt * 2.2; q.vy = q.vy * (1 - dt * 2.2) + 70 * dt;   // cloth: heavy drag, a slow fall
+    if (!q.k && !q.w) q.vy -= 110 * dt;   // embers rise
+    q.x += (q.vx + (q.w || q.k ? 22 * Math.sin(q.t * 7 + q.ph) : 0)) * dt; q.y += q.vy * dt;
+    if (q.k && Math.random() < 0.5) { const s = SPR[q.k], u = q.t / q.life; if (s && u > 0.15) { const keep = Math.round(s.h * (1 - (u - 0.15) / 0.85)); HV_RAGS.push({ x: q.x + rand(0, s.w), y: q.y + keep, vx: rand(-15, 15), vy: rand(-50, -20), t: 0, life: rand(0.3, 0.6), ph: 0, w: 0 }); } }
+  }
+}
+function drawHvRags() {
+  if (!HV_RAGS.length) return;
+  const al = ctx.globalAlpha;
+  for (const q of HV_RAGS) {
+    const u = q.t / q.life;
+    if (q.k) {   // a whole tail: burns up from its frayed end
+      const s = SPR[q.k]; if (!s) continue;
+      const keep = Math.max(0, Math.round(s.h * (1 - Math.max(0, u - 0.15) / 0.85))), c = Math.cos(q.t * 9 + q.ph), sw = Math.max(1, Math.round(s.w * Math.abs(c)));
+      const left = Math.round(q.x + (s.w - sw) / 2), top = Math.round(q.y);
+      ctx.globalAlpha = al;
+      for (let r = 0; r < keep; r++) { const dx = Math.round(1.5 * Math.sin(q.t * 11 - r * 0.3)); ctx.drawImage(s.im, 0, r, s.w, 1, left + dx, top + r, sw, 1); }
+      if (keep > 0 && keep < s.h) {   // the burning edge
+        for (let x = 0; x < sw; x++) { const e = (x * 7 + Math.floor(q.t * 20)) % 4; ctx.fillStyle = HV_EMB[e < 2 ? e + 1 : 2]; ctx.fillRect(left + x, top + keep - 1, 1, 1); }
+        ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = al * 0.45; ctx.fillStyle = HV_EMB[1]; ctx.fillRect(left - 1, top + keep - 2, sw + 2, 2);
+        ctx.globalCompositeOperation = 'source-over';
+      }
+    } else if (q.w) {   // a scrap: flips edge-on, its glowing edge fades to dark
+      const n = Math.max(1, Math.round(q.w * Math.abs(Math.cos(q.t * 10 + q.ph)))), x0 = Math.round(q.x - n / 2), y0 = Math.round(q.y);
+      ctx.globalAlpha = al * (u > 0.75 ? (1 - u) / 0.25 : 1);
+      ctx.fillStyle = q.c; ctx.fillRect(x0, y0, n, 2);
+      ctx.fillStyle = HV_EMB[Math.min(3, Math.floor(u * 4))]; ctx.fillRect(x0, y0 + 1, n, 1);
+    } else {   // an ember rising off a burning edge
+      ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = al * (1 - u); ctx.fillStyle = HV_EMB[u < 0.3 ? 0 : 1]; ctx.fillRect(Math.round(q.x), Math.round(q.y), 1, 1);
+      ctx.globalCompositeOperation = 'source-over';
+    }
+  }
+  ctx.globalAlpha = al;
 }

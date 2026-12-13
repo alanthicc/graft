@@ -329,7 +329,7 @@ function playerHit() {
   chain = 0; chainT = 0; relHeld = false; streak = 0; streakT = 0;
   clearShell(true); buzzReset();
   sfx.die(p.x); explode(p.x, p.y, 1.8, '#e6fff4'); impact('player');
-  if (bioLook) bioDeathClear();   // bio Stage 2: the death explosion wipes the screen under a white flash (11a8-bio-cancel.js)
+  if (bioLook) { bioDeathClear(); if (typeof hvRip === 'function' && artOk('hv_ship0')) hvRip(p); }   // bio Stage 2: the death explosion wipes the screen under a white flash (11a8-bio-cancel.js)
   if (lives === 1) later(1.7, () => { if (state === 'play') { showToast('LAST SHIP', '#ff5d6c'); sfx.danger(); } });
 }
 function bumpStreak() {
@@ -418,7 +418,7 @@ function grazeSpark(b, n) {
 }
 function graftTwinkle(b) { parts.push({ kind: 'twk', x: b.x, y: b.y, vx: 0, vy: 0, life: 0.36, max: 0.36, size: 1, color: TWK_COL[b.tint || ''] || '#fff0f6', rot: Math.random() * 0.6 - 0.3 }); }
 function updateParts(dt) {
-  const add = []; bioShardTick -= dt;
+  const add = []; bioShardTick -= dt; if (HV_RAGS.length) hvRagsUpdate(dt);
   for (const q of parts) {
     if (q.wait > 0) { q.wait -= dt; continue; }
     q.life -= dt; q.x += q.vx * dt; q.y += q.vy * dt;
