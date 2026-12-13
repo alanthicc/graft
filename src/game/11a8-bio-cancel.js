@@ -27,9 +27,25 @@ function bioShardUpdate(q, dt) {
     if (bioShardLeft === 0 && bioShardSum) { popup(player.x, player.y - 48, 'GOLD +' + bioShardSum, '#ffd27a', 14); bioShardSum = 0; }
   }
 }
-function bioShardDraw(q, dotFn) {   // a 2-step gold chip with a white glint while it streams in
-  ctx.globalAlpha = 1; ctx.fillStyle = '#7a4a12'; dotFn(q.x, q.y, q.size * 0.75 + 1); ctx.fillStyle = q.t < q.hov ? '#e8b24c' : q.color; dotFn(q.x, q.y, q.size * 0.75);
-  if (q.t >= q.hov) { ctx.fillStyle = '#fff6dc'; dotFn(q.x, q.y, q.size * 0.4); }
+// Dec 13 (Pat: "Instead of little gold pixels can we make them actual little coins"): each chip is a 7 x 7 pixel
+// coin that spins edge-on and back (face, three-quarter, half, edge), drawn pixel by pixel on the art grid, light from
+// the top left with a stamped dark centre. It spins slowly while it hangs in the air and fast as it streams in.
+const BIO_COIN = [
+  ['..ooo..', '.ollgo.', 'olggggo', 'olgddgo', 'olggddo', '.oggdo.', '..ooo..'],
+  ['.ooo.', 'ollgo', 'olggo', 'olgdo', 'oggdo', 'ogddo', '.ooo.'],
+  ['.o.', 'olo', 'olo', 'ogo', 'ogo', 'odo', '.o.'],
+  ['o', 'l', 'g', 'g', 'g', 'd', 'o'],
+];
+const BIO_COIN_SEQ = [0, 1, 2, 3, 2, 1], BIO_COIN_COL = { o: '#5a3208', d: '#b8761e', g: '#e8b24c', l: '#ffe48a', w: '#fff6dc' };
+function bioShardDraw(q, dotFn) {
+  const fast = q.t >= q.hov, ph = (q.ph === undefined ? (q.ph = Math.random() * 6) : q.ph) + q.t * (fast ? 16 : 7);
+  const fr = BIO_COIN[BIO_COIN_SEQ[(ph | 0) % 6]], w = fr[0].length, x0 = Math.round(q.x) - (w >> 1), y0 = Math.round(q.y) - 3;
+  ctx.globalAlpha = 1;
+  for (const c of 'oldg') {
+    ctx.fillStyle = BIO_COIN_COL[c];
+    for (let r = 0; r < 7; r++) { const row = fr[r]; for (let i = 0; i < w; i++) if (row[i] === c) dotFn(x0 + i + 0.5, y0 + r + 0.5, 0.5); }
+  }
+  if (fast && fr === BIO_COIN[0]) { ctx.fillStyle = BIO_COIN_COL.w; dotFn(x0 + 2.5, y0 + 1.5, 0.5); }   // a glint on the face as it streams in
 }
 // Dec 13 (Pat: "Whatever you recommend"): in the bio stage a lost ship clears the screen the moment it explodes,
 // under a full white flash, the way dense bullet games do. No gold and no score: dying never pays.
