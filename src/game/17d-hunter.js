@@ -116,15 +116,16 @@ function hvEngines(p, X, Y, rg, vx, dt) {
   const vy = dt > 0 ? clamp((p.y - (HV.y0 === undefined ? p.y : HV.y0)) / dt, -600, 600) : 0; HV.y0 = p.y;
   const fwd = clamp(-vy / 260, -1, 1), side = clamp(vx / 260, -1, 1), foc = hvK, e = Math.min(1, dt * 12);
   HV.fwd = (HV.fwd || 0) + (fwd - (HV.fwd || 0)) * e; HV.side = (HV.side || 0) + (side - (HV.side || 0)) * e;
-  const base = 10 - 3 * foc + (HV.fwd > 0 ? 7 : 5) * HV.fwd, flick = (Math.floor(t * 24) % 3) - 1;
+  const base = 12 - 3.5 * foc + (HV.fwd > 0 ? 8.5 : 6) * HV.fwd, flick = (Math.floor(t * 24) % 3) - 1;
   // sliding right, the left engine pushes: it burns longer (and the right one shorter), and both tails lean left
   for (const [n, sd] of [[rg.nl, -1], [rg.nr, 1]]) {
     const L = Math.max(3, Math.round(base - 2.5 * sd * HV.side + flick * (sd < 0 ? 1 : -1))), hot = HV.fwd > 0.25 ? 2 : HV.fwd > -0.3 ? 1 : 0;
     const x0 = X + Math.round(n[0]), y0 = Y + Math.round(n[1]);
     for (let r = 0; r < L; r++) {
-      const u = r / L, dx = Math.round(-HV.side * 3 * u * u), w = u < 0.55 ? 4 : u < 0.85 ? 2 : 1, x = x0 - 2 + dx + (4 - w) / 2;   // the nozzle is 4 px wide, centred on its point
-      if (w === 4) { ctx.fillStyle = HV_FL[3]; ctx.fillRect(x, y0 + r, 1, 1); ctx.fillRect(x + 3, y0 + r, 1, 1); ctx.fillStyle = r < hot ? HV_FL[0] : r < hot + 2 && foc < 0.5 ? HV_FL[1] : HV_FL[2]; ctx.fillRect(x + 1, y0 + r, 2, 1); }
-      else { ctx.fillStyle = w === 2 && r < hot ? HV_FL[1] : HV_FL[w === 2 ? 2 : 3]; ctx.fillRect(x, y0 + r, w, 1); }
+      // Dec 12 (Pat picked the 1.25x engine pods): the nozzle is 5 px wide now (was 4), centred on its point
+      const u = r / L, dx = Math.round(-HV.side * 3 * u * u), w = u < 0.55 ? 5 : u < 0.85 ? 3 : 1, x = x0 - 2 + dx + (5 - w) / 2;
+      if (w === 5) { ctx.fillStyle = HV_FL[3]; ctx.fillRect(x, y0 + r, 1, 1); ctx.fillRect(x + 4, y0 + r, 1, 1); ctx.fillStyle = r < hot ? HV_FL[0] : r < hot + 2 && foc < 0.5 ? HV_FL[1] : HV_FL[2]; ctx.fillRect(x + 1, y0 + r, 3, 1); }
+      else { ctx.fillStyle = w === 3 && r < hot ? HV_FL[1] : HV_FL[w === 3 ? 2 : 3]; ctx.fillRect(x, y0 + r, w, 1); }
     }
   }
 }

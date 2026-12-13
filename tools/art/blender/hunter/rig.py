@@ -10,7 +10,7 @@ def P(x, y, a, z=None):
     zz = pv.HM[int(y), int(x)] * pv.ZK if z is None else z; r = math.radians(a)
     return 1 + (432 + (x - 432) * math.cos(r) + zz * math.sin(r)) * SX, 1 + y * SY
 HEART = (428.7, 518.4)
-pts = {'nl': (365, 965), 'nr': (504, 965), 'tl': (344, 736), 'tr': (520, 738), 'cl': (350, 612), 'cr': (516, 716)}
+pts = {'nl': (347.5, 1009), 'nr': (521.3, 1009), 'tl': (344, 736), 'tr': (520, 738), 'cl': (350, 612), 'cr': (516, 716)}
 rig = {'bank': {}, 'roll': {}}
 DEEP = 38   # Dec 12 (Pat: at the deepest bank "another copy of the ship on the edge... Doesnt look like one single nose cone"):
             # the ±45 frames are rendered at ±38 with a darker underside, so the far edge reads as the hull's side
