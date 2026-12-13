@@ -231,10 +231,10 @@ function osDraw(e) {
   const sh = e.shear ? OS_SHEAR.filter(s => e.shear[s.k]) : [];
   if (sh.length) {
     spr('bio_b4', e.x, e.y, 1, 0);
-    if (!osWound) osWound = tintOf(SPR.bio_b4.im, '#4a121c') || 0;
+    if (!osWound) osWound = tintOf(SPR.bio_b4.im, '#3a0d16') || 0;
     for (const s of sh) { const q = e.shear[s.k];
       // the raw wine wound left behind: the hull's own outline inside the piece, filled flat
-      if (osWound) { const S = SPR.bio_b4; ctx.save(); ctx.beginPath(); osPoly(e, s.P, 0, 0); ctx.clip(); ctx.globalAlpha = 0.94; ctx.drawImage(osWound, Math.round(e.x - S.w / 2), Math.round(e.y - S.h / 2), S.w, S.h); ctx.restore(); }
+      if (osWound) { const S = SPR.bio_b4; ctx.save(); ctx.beginPath(); osPoly(e, s.P, 0, 0); ctx.clip(); ctx.globalAlpha = 0.8; ctx.drawImage(osWound, Math.round(e.x - S.w / 2), Math.round(e.y - S.h / 2), S.w, S.h); ctx.restore(); }
       const c = s.P.reduce((a, p) => [a[0] + p[0] / s.P.length, a[1] + p[1] / s.P.length], [0, 0]), [wx, wy] = osAt(e, c[0], c[1]); glowDot(wx, wy, 16 + 3 * Math.sin(t * 17), 'rgba(255,140,50,0.6)');
       ctx.save(); ctx.globalAlpha = clamp(1.6 - (T0(e) - q.t0), 0, 1); ctx.beginPath(); osPoly(e, s.P, q.dx || 0, q.dy || 0); ctx.clip();
       spr('bio_b4', e.x + (q.dx || 0), e.y + (q.dy || 0), 1, 0); ctx.restore(); }
