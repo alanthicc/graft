@@ -313,7 +313,7 @@ function drawPlayer() {
   const p = player;
   if (!infShip) drawArmourFx(); spDrawFx();   // the infected ship has no plates to tear away
   if (!p.alive || shipHidden()) return;
-  if (p.inv > 0 && Math.floor(t * 18) % 2 === 0) ctx.globalAlpha = 0.4;
+  if (p.inv > (p.invRing || 0) + 1e-6 && Math.floor(t * 18) % 2 === 0) ctx.globalAlpha = 0.4;   // a ring lock's safety (invRing) doesn't blink
   SHIP_BANK = p.roll || p.spin ? 0 : Math.round(clamp(p.bank || 0, -1, 1) * 2);
   if (infShip && artOk('iv_ship0')) { SHIP_BANK = 0; drawInfected(p); return; }
   const RA = rollArt(); SHIP_ROLL = RA ? (p.roll || clamp(p.bank || 0, -1, 1) * BANK_MAX) : 0;

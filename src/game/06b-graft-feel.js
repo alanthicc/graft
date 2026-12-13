@@ -35,6 +35,9 @@ function ringCompleteBeat(ri) {
   // and a popup, so the moment reads as a reward (Akai Katana's routing-invincibility beat, in GRAFT's
   // language). The heavy ring-lock sound still lands on the next graft catch, as before.
   if (!player.alive || state !== 'play') return;
+  // Dec 13 (Pat: "There are still moments where the player ships seems to blink after some condition is met"): the
+  // half second of safety stays, but it no longer uses the respawn blink; invRing marks it as the quiet kind
+  if (player.inv < 0.5) player.invRing = 0.5;
   player.inv = Math.max(player.inv, 0.5);
   wave(player.x, player.y, 0.9, 0.6);
   popup(player.x, player.y - 46, 'RING LOCKED', '#ffd79a');

@@ -80,7 +80,7 @@ function updatePlayer(dt) {
     if (lives > 0 && p.respawn <= 0 && state === 'play') { Object.assign(p, { alive: true, x: 180, y: H + 30, inv: 2.6, enter: 0.7 }); eBullets.length = 0; }
     touchDX = touchDY = 0; return;
   }
-  p.inv = Math.max(0, p.inv - dt); p.fireCd -= dt;
+  p.inv = Math.max(0, p.inv - dt); p.invRing = Math.max(0, (p.invRing || 0) - dt); p.fireCd -= dt;
   if (victory) { updateVictory(p, dt); touchDX = touchDY = 0; return; }
   if (state === 'clear') { p.roll = 0; p.spin = 0; if (stateT > 1.2) p.y -= (60 + stateT * 220) * dt; touchDX = touchDY = 0; return; }
   if (p.enter > 0) { p.enter -= dt; if (launch && launch.t < 3) launchMove(p, dt); else p.y += (560 - p.y) * Math.min(1, dt * 5); touchDX = touchDY = 0; return; }
