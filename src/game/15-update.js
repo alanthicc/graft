@@ -374,7 +374,8 @@ function updateEnemyBullets(dt) {
     // Red darts, scorch shots and a full shell still settle when the bullet leaves, as before.
     let out = false;
     if (d2 < GRAZE_R * GRAZE_R) {
-      if (!b.grazed) { b.grazed = true; b.gd = d2; grazeFlash = 1; if (b.scorch) scorchBrush(b); else if (!b.thorn) sfx.graze(b.x); }
+      if (b.grazed && !b.thorn && !b.scorch && Math.random() < dt * 9) grazeSpark(b, 1);   // Dec 12: a thin trickle while it stays close
+      if (!b.grazed) { b.grazed = true; b.gd = d2; grazeFlash = 1; if (b.scorch) scorchBrush(b); else if (!b.thorn) { sfx.graze(b.x); grazeSpark(b, 3); } }
       else if (!b.thorn && !b.scorch && Math.sqrt(d2) > Math.sqrt(b.gd) + 0.5 && graftCount() < 36) {
         if (addGraft(b.x, b.y)) { b.grazed = false; grafted(b); continue; }
         b.gd = d2;   // no plate free to take it: it settles when it leaves, as before
@@ -402,6 +403,16 @@ function updateEnemyBullets(dt) {
 function grafted(b) { graftTwinkle(b); b.life = 0; bumpStreak(); stats.grafts++; addScore(40 * chainMult() * streakMult()); sfx.graft(graftCount(), b.x); impact('graft'); if (graftCount() === 36) fullGraftEvent(); bloomNote(); hudScoreFlashT = t; }
 // Dec 3 (Pat): a soft twinkle where a grafted bullet was taken, in the bullet's own colour, as the ship reaches for it
 const TWK_COL = { '': '#ffc4e2', cy: '#aef4ff', py: '#ffe4a0' };
+// Dec 12 (graze sparks, Pat 7:30 PM "Allright next"): a pink bullet passing inside the graze ring scrapes a few mint
+// sparks off your field where it crosses, flung along the bullet's path and outward, under the bullets.
+function grazeSpark(b, n) {
+  const p = player, a = Math.atan2(b.y - p.y, b.x - p.x), sp = Math.hypot(b.vx || 0, b.vy || 0) || 1;
+  const ex = p.x + Math.cos(a) * GRAZE_R * 0.8, ey = p.y + Math.sin(a) * GRAZE_R * 0.8;
+  for (let i = 0; i < n; i++) {
+    const v = rand(50, 120), ox = Math.cos(a) * v * 0.6 + (b.vx || 0) / sp * v, oy = Math.sin(a) * v * 0.6 + (b.vy || 0) / sp * v;
+    parts.push({ x: ex + rand(-2, 2), y: ey + rand(-2, 2), vx: ox, vy: oy, life: rand(0.12, 0.26), max: 0.26, size: rand(1.2, 2.2), kind: 'spark', color: i % 3 === 2 ? '#f4fff8' : '#b8ffcf' });
+  }
+}
 function graftTwinkle(b) { parts.push({ kind: 'twk', x: b.x, y: b.y, vx: 0, vy: 0, life: 0.36, max: 0.36, size: 1, color: TWK_COL[b.tint || ''] || '#fff0f6', rot: Math.random() * 0.6 - 0.3 }); }
 function updateParts(dt) {
   const add = [];
