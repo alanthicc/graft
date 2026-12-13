@@ -1,0 +1,60 @@
+// ---------- bio Stage 2 sounds (Dec 13, the bio sound pass; used only by the bio code) ----------
+// Hard and visceral, never cartoony (Nov 30 rule): metal that rings, bone that snaps, flesh that tears.
+// Built from the same voices as the rest (sv oscillator, sn noise, crackle) so they sit on the same bus and room.
+const bioSfx = {
+  // one coin arriving at the ship: a small struck metal (two inharmonic partials) and a tick of grit.
+  // n counts the coins of this cancel, so a long stream climbs a little in pitch as it pours in
+  coin(n) {
+    if (!gate('bcoin', 34)) return;
+    const f = midi(88 + Math.min(10, (n | 0) >> 3)) * (0.985 + Math.random() * 0.03);
+    sv('sine', f, 0, 0.07, 0.024, { verb: 0.15 });
+    sv('sine', f * 2.76, 0, 0.035, 0.012);
+    sn(0.008, 0.03, 'highpass', 6500, 0);
+  },
+  // the flash turning the board to gold: a bright metal shimmer that rises over the white flash, scaled by how much turned
+  cancel(n) {
+    if (!gate('bcancel', 300)) return;
+    const k = Math.min(1, (n || 0) / 120), m = 6 + Math.round(k * 8);
+    sn(0.35 + 0.2 * k, 0.05 + 0.05 * k, 'highpass', 2500, 9000, { attack: 0.05, verb: 0.6 });
+    for (let i = 0; i < m; i++) {
+      const f = midi(84 + [0, 3, 7, 10, 12, 15, 19, 22][i % 8] + 12 * Math.floor(i / 8));
+      sv('sine', f, 0, 0.22, 0.02 + 0.012 * k, { delay: 0.05 + i * 0.03, verb: 0.5 });
+      sv('sine', f * 2.76, 0, 0.08, 0.008, { delay: 0.05 + i * 0.03 });
+    }
+  },
+  // a star medal caught: the chain note (sfx.bud) over a struck medal, duller bronze, brighter longer gold
+  medal(tier, lv) {
+    sfx.bud(lv);
+    const f = [1320, 1760, 2350][tier | 0] * (0.98 + Math.random() * 0.04), ring = [0.08, 0.13, 0.22][tier | 0];
+    sv('sine', f, 0, ring, 0.03, { verb: 0.3 });
+    sv('sine', f * 2.4, 0, ring * 0.5, 0.012);
+    sn(0.01, 0.05, 'bandpass', 5200, 0, { q: 2 });
+  },
+  // a bone plate snapping off (Ossuary parts): a dry crack, a hollow knock, a short creak of the socket
+  snap(big) {
+    if (!gate('bsnap', 60)) return;
+    const k = big ? 1 : 0.6;
+    sn(0.012, 0.32 * k, 'highpass', 3500, 0);
+    sn(0.06, 0.2 * k, 'bandpass', 2800, 1200, { q: 4 });
+    crackle(big ? 7 : 4, 0.06, 0.12 * k);
+    sv('sine', 210, 70, 0.14, 0.3 * k, { dirt: true });
+    sv('sawtooth', 150, 96, 0.28, 0.05 * k, { lp: 700, q: 9, delay: 0.04, verb: 0.3 });
+  },
+  // the Warden's arm tearing off: a wet rip that drags down, gristle crackling through it, and a low groan under
+  tear() {
+    if (!gate('btear', 400)) return;
+    sn(0.42, 0.34, 'bandpass', 1400, 160, { q: 2.2, attack: 0.01, brown: true, dirt: true });
+    sn(0.3, 0.12, 'bandpass', 3200, 700, { q: 3, delay: 0.03 });
+    crackle(9, 0.38, 0.16);
+    sv('sawtooth', 96, 38, 0.7, 0.12, { lp: 420, lp1: 120, q: 6, verb: 0.5 });
+    sv('sine', 70, 32, 0.5, 0.35, { dirt: true, delay: 0.05 });
+  },
+  // a huge bone part shearing off the dying Ossuary: a long groan of stressed bone ending in a crack
+  shear() {
+    if (!gate('bshear', 250)) return;
+    sv('sawtooth', 62, 31, 0.9, 0.1, { lp: 320, lp1: 140, q: 8, verb: 0.7 });
+    sv('sawtooth', 62.7, 31.4, 0.9, 0.07, { lp: 320, lp1: 140, q: 8 });
+    sn(0.5, 0.08, 'bandpass', 400, 1600, { q: 5, attack: 0.3 });
+    this.snap(true);
+  },
+};

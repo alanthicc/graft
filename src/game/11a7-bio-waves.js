@@ -175,7 +175,7 @@ function wardenInit(e) {
 function wardenArmOff(e, sd) {
   e.arms[sd] = false; e.boxes = e.boxes.filter(b => b !== e.armBox[sd]); e.quiet = 1.2; e.em = {}; e.cyc0 = e.tt + 1.2;
   const [ax, ay, aw, ah] = WD_ARM[sd], [x, y] = bioAt(e, 'bio_r1', ax + aw / 2, ay + ah / 2), s = sd === 'L' ? -1 : 1;
-  partBlast(x, y - 20, 16, 4, 0.8); shake = Math.max(shake, 0.5); sfx.boom(true, x);
+  partBlast(x, y - 20, 16, 4, 0.8); shake = Math.max(shake, 0.5); sfx.boom(true, x); bioSfx.tear();
   flash = Math.max(flash, FLASH_WASH + 0.04); cancelBullets();   // each act ends under a full white flash (the board clears)
   e.falls.push({ sd, dx: 0, dy: 0, vx: s * 40, vy: -30, t: 0, k: 'bio_r1_k' + (3 + (e.bk || 0)) });
   popup(x, y - 30, 'ARM OFF', '#ffcf8a', 12);

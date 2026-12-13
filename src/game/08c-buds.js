@@ -16,7 +16,7 @@ function dropBuds(e) {
 function catchBud(b) {
   const v = budValue(); addScore(v);
   popup(b.x, b.y - 8, budLv === BUD_V.length - 1 ? 'MAX ' + v : String(v), MEDAL[b.tier][2]);
-  sfx.bud(budLv);
+  if (bioLook) bioSfx.medal(b.tier, budLv); else sfx.bud(budLv);
   for (let i = 0; i < 5; i++) { const a = rand(0, TAU); parts.push({ x: b.x, y: b.y, vx: Math.cos(a) * 60, vy: Math.sin(a) * 60, life: 0.25, max: 0.25, size: 1.6, kind: 'spark', color: MEDAL[b.tier][1] }); }
   budLv = Math.min(BUD_V.length - 1, budLv + 1); budBest = Math.max(budBest, budLv);
   if (stageStats) { stageStats.buds = (stageStats.buds || 0) + 1; stageStats.budScore = (stageStats.budScore || 0) + v; }   // Dec 10 (Pat): the medal tally on the results screen needs the stage's medal total, not just the count

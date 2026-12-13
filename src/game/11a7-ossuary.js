@@ -74,7 +74,7 @@ function osChips(x, y, n, sp) {
 }
 function osPartGone(o) {
   const e = o.parent, [fu, fv, side] = OS_FALL[o.k], arm = o.k[0] === 'A';
-  partBlast(o.x, o.y, arm ? 24 : 14, arm ? 4 : 2, 0.3);
+  partBlast(o.x, o.y, arm ? 24 : 14, arm ? 4 : 2, 0.3); bioSfx.snap(arm);
   e.lost.push(o.k);
   // the part itself breaks off and tumbles away down the screen
   const [fx, fy] = osAt(e, fu, fv);
@@ -201,7 +201,7 @@ function osDying(e, dt) {
   for (const s of OS_SHEAR) if (T >= s.at && !e.shear[s.k]) {
     e.shear[s.k] = { t0: T, vx: s.vx };
     const cu = s.P.reduce((a, p) => a + p[0], 0) / s.P.length, cv = s.P.reduce((a, p) => a + p[1], 0) / s.P.length, [x, y] = osAtT(e, cu, cv);
-    explode(x, y, 2.0); osChips(x, y, 20, 260); spark(x, y, 16, '#ffcc6e', 240); shake = Math.max(shake, 0.6);
+    explode(x, y, 2.0); bioSfx.shear(); osChips(x, y, 20, 260); spark(x, y, 16, '#ffcc6e', 240); shake = Math.max(shake, 0.6);
   }
   for (const k in e.shear) { const q = e.shear[k], a = T - q.t0; q.dx = q.vx * a; q.dy = -14 * a + 120 * a * a;
     if (Math.random() < dt * 14) { const s = OS_SHEAR.find(z => z.k === k), [x, y] = osAtT(e, s.P[0][0] + q.dx, s.P[0][1] + q.dy); parts.push({ x: x + rand(-8, 8), y: y + rand(-8, 8), vx: rand(-10, 10), vy: rand(-30, -10), life: 0.8, max: 0.8, size: rand(4, 7), kind: 'smoke' }); } }

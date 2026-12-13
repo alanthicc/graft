@@ -14,6 +14,7 @@ function bioCancelToShards() {
     parts.push({ kind: 'goldbit', x: b.x, y: b.y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 25, life: 6, max: 6, t: 0,
       hov: 0.45 + Math.min(0.5, i * 0.004) + rand(0, 0.12), size: 4.4, color: '#ffe48a', v });
   });
+  bioSfx.cancel(n);
   popup(player.x, player.y - 70, n + ' CANCELLED  x' + chainMult().toFixed(1), '#ffe48a', 12);
 }
 function bioShardUpdate(q, dt) {
@@ -23,7 +24,7 @@ function bioShardUpdate(q, dt) {
   q.vx += dx / d * acc * dt; q.vy += dy / d * acc * dt; q.vx *= 1 - dt * 4; q.vy *= 1 - dt * 4;
   if (d < 12 || q.life < 0.1) {
     q.life = 0; addScore(q.v); bioStat('gold'); bioStat('goldPts', q.v); bioShardN++; bioShardSum += q.v; bioShardLeft = Math.max(0, bioShardLeft - 1);
-    if (bioShardTick <= 0) { bioShardTick = 0.035; sv('triangle', midi(84 + Math.min(24, bioShardN >> 2)), 0, 0.05, 0.022); }
+    if (bioShardTick <= 0) { bioShardTick = 0.035; bioSfx.coin(bioShardN); }
     if (bioShardLeft === 0 && bioShardSum) { popup(player.x, player.y - 48, 'GOLD +' + bioShardSum, '#ffd27a', 14); bioShardSum = 0; }
   }
 }
