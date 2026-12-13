@@ -138,7 +138,8 @@ function bioStreaks() {
 function drawOrbit() {
   ctx.fillStyle = '#04050c'; ctx.fillRect(-20, -20, W + 40, H + 40);
   deepTile(bioLook && artOk('bio_far') ? 'bio_far' : 'space_far', bioLook ? 0.08 : 0.05);   // Dec 12 (Pat): his Gemini deep-space layer in the bio Stage 2; fast pass: it drifts a little quicker
-  if (bioLook) bioStreaks();
+  if (bioLook) { bioPlanet(); bioMidLayers(); }
+  if (bioLook) { bioStreaks(); bioNearLayer(); }
   // twinkle: a few stars flare and fade
   ctx.globalCompositeOperation = 'lighter';
   for (let i = 0; i < 10; i++) {
@@ -150,11 +151,11 @@ function drawOrbit() {
   ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
   // the hive's nest, far ahead and slowly growing, lit by the planet
   const nestK = clamp(bgT / 95, 0, 1);
-  drawHive(250, 120 + 10 * Math.sin(t * 0.2), 0.5 + 0.5 * nestK, 0.15 + 0.35 * nestK);
+  if (!bioLook) drawHive(250, 120 + 10 * Math.sin(t * 0.2), 0.5 + 0.5 * nestK, 0.15 + 0.35 * nestK);   // Dec 13: the bio stage's infected planet takes the nest's place
   if (stageN === 2 && !bioLook) drawSacDrift();   // Dec 12 (Pat): no falling Matriarch debris in the bio-armour Stage 2
   // the world falling away below: the pixel world (tools/art/fx/orbit_world.py) drifts down slowly for about
   // 14 seconds, with the air war still going on over its surface
-  if (artOk('planet_px') && bgT < 16) {
+  if (artOk('planet_px') && bgT < 16 && !bioLook) {   // Dec 13: no second world under the infected planet in the bio stage
     const y = Math.round(230 + 6 * bgT + 1.6 * bgT * bgT);
     if (y + 50 < H) {
       ctx.drawImage(SPR.planet_px.im, -20, y, 400, 560);
