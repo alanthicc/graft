@@ -10,6 +10,19 @@
 let bioLook = false;
 const bioAt = (e, k, u, v) => [e.x - ART_DIM[k].w / 2 + u, e.y - ART_DIM[k].h / 2 + v];   // art pixel (u, v) of sprite k drawn at e
 function bioEvery(e, id, period, offset, fn) { const at = e.em[id] ?? (e.em[id] = offset); if (e.tt >= at) { fn(); e.em[id] = at + period; } }
+// Dec 13 skimming fix (Pat 9:36 AM "Yes"; bio stage only): a lane of pink rice, two lines aimed to pass about 12 px
+// either side of where you are when it starts, so holding still between them grazes (and grafts) every shot. The big
+// enemies use it between their red dart volleys, which are thinner now, so the plates you build there survive.
+function bioLane(e, src, n, spd) {
+  const [x, y] = src(), d = Math.max(60, Math.hypot(player.x - x, player.y - y)), off = Math.atan2(12, d), a = aim(x, y);
+  for (let k = 0; k < n; k++) later(k * 0.09, () => { if (e.dead || e.pend) return; const [sx, sy] = src(); for (const s of [-1, 1]) eshotX(sx, sy, a + s * off, spd, { look: 1 }); });
+}
+// after the Warden: its wreck spills two slow rings of pink seeds (a kill only), then pink seed pods drop into the
+// quiet gap before the next wave. A pod you shoot pops with nothing, so the spill is what you can count on.
+function bioAfterWarden(x, y) {
+  if (x !== undefined) for (const [d, n, sp] of [[0.6, 20, 62], [1.4, 24, 74]]) later(d, () => { for (let q = 0; q < n; q++) eshotX(x, y, q * TAU / n + d, sp, { look: 0 }); });
+  later(2.2, () => podSwarm('rain', 6));
+}
 // Bank index from sideways speed, computed in update() and stored on the enemy (draw() only reads it).
 // CORRECTED SIGN (Dec 12, measured from the sprites): +vx (moving screen-right) -> +index, i.e. the k6 /
 // nose-right frame — the raised centreline/eye shifts right as the frame angle goes positive, and the hunter
@@ -276,14 +289,17 @@ function startBioMid() {
     update(e, dt) {
       e.t += dt;
       e.bk = bioBankIdx(e, e.t > e.life ? 0 : Math.cos(e.t * 0.45) * 19.8 * Math.min(1, e.t / 3), 0.10, 3, dt);   // banks with its slow sway, up to 10 degrees; level as it withdraws
-      if (e.t > e.life) { e.y -= Math.min(110, (e.t - e.life) * 120) * dt; if (e.y < -180) { e.gone = true; bossRef = null; holdTimeline = false; showToast('THE WARDEN WITHDREW', '#7f9c94'); } return; }
+      if (e.t > e.life) { e.y -= Math.min(110, (e.t - e.life) * 120) * dt; if (e.y < -180) { e.gone = true; bossRef = null; holdTimeline = false; showToast('THE WARDEN WITHDREW', '#7f9c94'); bioAfterWarden(); } return; }
       e.y += (e.ty - e.y) * Math.min(1, dt * 1.1);
       e.x = 180 + Math.sin(e.t * 0.45) * 44 * Math.min(1, e.t / 3);
       if (e.y < e.ty - 20) return;
       e.tt += dt;
       const late = e.hp < e.maxhp * 0.5, eye = bioAt(e, 'bio_r1', 86, 137);
       if (!late) {
-        bioEvery(e, 'arm', 1.6, 0.4, () => { e.side = -(e.side || 1); const [bx, by] = bioAt(e, 'bio_r1', e.side < 0 ? 22 : 152, 226); for (const w of [-0.1, 0, 0.1]) for (let k = 0; k < 6; k++) later(k * 0.07, () => { if (!e.dead) eshotX(bx, by, aim(bx, by) + w, 150, null, true); }); });
+        // Dec 13 skimming fix: one column of 5 darts per arm volley (was three columns of 6), and a pink lane from the eye
+        // halfway between volleys
+        bioEvery(e, 'arm', 1.6, 0.4, () => { e.side = -(e.side || 1); const [bx, by] = bioAt(e, 'bio_r1', e.side < 0 ? 22 : 152, 226); for (let k = 0; k < 5; k++) later(k * 0.07, () => { if (!e.dead) eshotX(bx, by, aim(bx, by), 150, null, true); }); });
+        bioEvery(e, 'lane', 1.6, 1.2, () => bioLane(e, () => bioAt(e, 'bio_r1', 86, 137), 7, 120));
         bioEvery(e, 'ring', 2.4, 1.2, () => { for (let q = 0; q < 16; q++) eshotX(eye[0], eye[1], q * TAU / 16 + e.tt * 0.3, 60, { look: 0 }); });
       } else {
         // Dec 12 (Pat 6:33 PM: bullets "feel random at times"; 6:57 PM "Go on"): the two moves take turns. The spiral used
@@ -303,7 +319,7 @@ function startBioMid() {
       spr(k, e.x, e.y, 1, 0); sprGlow(k + '_glow', e.x, e.y, 1, 0, 0.8 + 0.5 * Math.sin(e.t * 4));
       const [ex, ey] = bioAt(e, 'bio_r1', 86, 137); if (e.hp < e.maxhp * 0.5) glowDot(ex, ey, 14 + 3 * Math.sin(t * 14), 'rgba(255,154,42,0.55)');
     },
-    onDeath(e) { holdTimeline = false; bossRef = null; flash = Math.max(flash, FLASH_WASH + 0.04); cancelBullets(); bigBlast(e.x, e.y, 70, 10); showBanner('WARDEN DOWN', '', '#ffb347', 2); } });
+    onDeath(e) { holdTimeline = false; bossRef = null; flash = Math.max(flash, FLASH_WASH + 0.04); cancelBullets(); bigBlast(e.x, e.y, 70, 10); showBanner('WARDEN DOWN', '', '#ffb347', 2); bioAfterWarden(e.x, e.y + 20); } });
   e.boxes = [[-2, 18, 34], [0, -40, 38], [-62, 82, 16], [62, 82, 16]];
   bossRef = e;
 }
@@ -363,7 +379,8 @@ function osUpdate(e, dt) {
       for (let band = 0; band < 3; band++) later(band * 0.18, () => { if (e.dead || e.pend || !osLive(e, k)) return; const [x, y] = osAt(e, OS_CL[k][2], OS_CL[k][3]);
         for (let j = 0; j < 7; j++) eshotX(x, y, a0 - 0.45 + j * 0.15 + band * 0.05, 90, { look: 1 }); }); });
     for (const k of ['BL', 'BR']) if (osLive(e, k)) bioEvery(e, k, 1.9, k === 'BL' ? 0.8 : 1.75, () => {
-      for (let i = 0; i < 3; i++) later(i * 0.09, () => { if (e.dead || e.pend || !osLive(e, k)) return; const [x, y] = osAt(e, OS_CL[k][2], OS_CL[k][3]); for (const w of [-0.12, 0, 0.12]) eshotX(x, y, aim(x, y) + w, 165, null, true); }); });
+      for (let i = 0; i < 3; i++) later(i * 0.09, () => { if (e.dead || e.pend || !osLive(e, k)) return; const [x, y] = osAt(e, OS_CL[k][2], OS_CL[k][3]); eshotX(x, y, aim(x, y), 165, null, true); }); });   // Dec 13: one dart a burst (was three)
+    bioEvery(e, 'lane', 2.6, 1.0, () => bioLane(e, () => osAt(e, ...OS_FACES[1]), 7, 115));   // Dec 13 skimming fix
     bioEvery(e, 'ring', 3.4, 1.6, () => { const [x, y] = F[1]; for (let q = 0; q < 18; q++) eshotX(x, y, q * TAU / 18 + e.tt * 0.2, 55, { look: 0 }); });
   } else if (e.ph === 2) {
     for (const k of ['AL', 'AR']) if (osLive(e, k)) bioEvery(e, k, 2.2, k === 'AL' ? 0.2 : 1.3, () => {
@@ -371,11 +388,13 @@ function osUpdate(e, dt) {
       for (const w of [-0.35, 0, 0.35]) { const b = eshotX(x, y, Math.PI / 2 + w + (k === 'AL' ? 0.1 : -0.1), 75, { look: 0 }); if (b) e.shells.push({ b, t: 0, at: rand(1.0, 1.3) }); }
       explode(x, y + 6, 0.5); });
     bioEvery(e, 'wheel', 0.16, 0.5, () => { e.spin += 0.17; const [x, y] = F[1]; for (let a = 0; a < 5; a++) eshotX(x, y, a * TAU / 5 + e.spin, 72, { look: 1 }); });
-    bioEvery(e, 'dart', 2.9, 2.0, () => { const [x, y] = osAt(e, ...OS_MOUTH); for (let k = 0; k < 5; k++) later(k * 0.08, () => { if (!e.dead && !e.pend) eshotX(x, y, aim(x, y), 165, null, true); }); });
+    bioEvery(e, 'lane', 2.9, 0.6, () => bioLane(e, () => osAt(e, ...OS_MOUTH), 6, 120));   // Dec 13 skimming fix
+    bioEvery(e, 'dart', 2.9, 2.0, () => { const [x, y] = osAt(e, ...OS_MOUTH); for (let k = 0; k < 3; k++) later(k * 0.08, () => { if (!e.dead && !e.pend) eshotX(x, y, aim(x, y), 165, null, true); }); });
   } else if (e.ph === 3) {
     bioEvery(e, 'sp', 0.14, 0, () => { e.spin += 0.19; F.forEach(([x, y], i) => { const dir = i === 1 ? -1 : 1; for (let a = 0; a < 2; a++) eshotX(x, y, a * Math.PI + dir * e.spin + i * 0.7, 74, { look: 1 }); }); });
     bioEvery(e, 'orb', 3.0, 1.2, () => { const [x, y] = F[1]; for (let q = 0; q < 12; q++) eshotX(x, y, q * TAU / 12 - e.tt * 0.4, 48, { look: 0 }); });
-    bioEvery(e, 'dart', 2.4, 1.0, () => { const [x, y] = osAt(e, ...OS_MOUTH); for (const w of [-0.07, 0.07]) for (let k = 0; k < 7; k++) later(k * 0.07, () => { if (!e.dead && !e.pend) eshotX(x, y, aim(x, y) + w, 165, null, true); }); });
+    bioEvery(e, 'dart', 2.4, 1.0, () => { const [x, y] = osAt(e, ...OS_MOUTH); for (let k = 0; k < 5; k++) later(k * 0.07, () => { if (!e.dead && !e.pend) eshotX(x, y, aim(x, y), 165, null, true); }); });   // Dec 13: one stream of 5 (was two of 7)
+    bioEvery(e, 'lane', 2.4, 2.2, () => bioLane(e, () => osAt(e, ...OS_MOUTH), 7, 120));   // Dec 13 skimming fix
   }
   // a destroyed part keeps smouldering
   if (e.lost && Math.random() < dt * 8) { const k = e.lost[Math.floor(Math.random() * e.lost.length)], P = OS_CL[k] || OS_ARM[k], [x, y] = osAt(e, k[0] === 'A' ? P[0] : (k[1] === 'L' ? 34 : 208), k[0] === 'A' ? 262 : P[1]); spark(x, y, 2, '#ffb347', 60); }
