@@ -149,7 +149,7 @@ function bioShell(x, o) {
       const d = shellGap(e), gl = 0.7 + 0.4 * Math.sin(e.t * 4 + e.ph), bare = e.brk.L || e.brk.R;
       const hit = (sd) => { const h = e.halves[sd]; return h && !h.dead && h.flashT > 0 && (Math.floor(t * 60) & 3) < 2; };
       if (d < 1 && !bare && !e.pl.L && !e.pl.R && !hit('L') && !hit('R')) { spr('bio_r5', e.x, e.y, 1, 0); sprGlow('bio_r5_glow', e.x, e.y, 1, 0, gl); return; }
-      spr('bio_r5_F', e.x, e.y, 1, 0); sprGlow('bio_r5_F_glow', e.x, e.y, 1, 0, 0.45 + 0.35 * Math.max(e.op, bare ? 0.6 : 0));
+      spr('bio_r5_F', e.x, e.y, 1, 0); sprGlow('bio_r5_F_glow', e.x, e.y, 1, 0, 0.2 + 0.2 * Math.max(e.op, bare ? 0.6 : 0));   // Dec 13: the pixel amber kept faint; the drawn glow (shellVeins) carries the light
       spr('bio_r5_S', e.x, e.y, 1, 0); sprGlow('bio_r5_S_glow', e.x, e.y, 1, 0, gl);
       shellVeins(e);
       const pf = FL;
@@ -226,17 +226,7 @@ const SHELL_VEINS = SHELL_VEIN_PTS.map(pts => {   // Catmull-Rom through the poi
 });
 // Dec 12 (Pat: "make the energy more of a glow that fills the line to the cannon"): each channel is a dark groove
 // in the flesh that fills with light from the orb down to the muzzle as the shell opens, reaching the muzzle as the
-// spiral starts, then holds full (a slow shimmer runs down it) and fades as the halves shut. Every channel pixel
-// knows how far along its vein it sits (SHELL_GLOW), so the fill front moves one art pixel at a time.
-const SHELL_GLOW = SHELL_VEINS.map(pth => {
-  const best = new Map();
-  pth.forEach(([x, y], i) => { for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) {
-    const r = Math.max(Math.abs(dx), Math.abs(dy)); if (r === 2 && dx && dy) continue;   // a soft, rounded edge
-    const k = (x + dx) + ',' + (y + dy), o = best.get(k);
-    if (!o || r < o[3] || (r === o[3] && i < o[2])) best.set(k, [x + dx, y + dy, i, r]);
-  } });
-  return [...best.values()];
-});
+// spiral starts, then holds full and fades as the halves shut.
 function shellFill(e) {   // 0..1: how far down the channels the light has come in this burst
   if (e.tt < 0.3) return 0;
   const q = (e.tt - 0.3) % 2.6; return q < 1.6 ? Math.max(0, Math.min(1, (q - 0.04) / 0.32)) : 1;
@@ -251,25 +241,21 @@ function shellVeins(e) {
   ctx.fillStyle = '#1a0406';
   for (let v = 0; v < SHELL_VEINS.length; v++) { const pth = SHELL_VEINS[v]; ctx.globalAlpha = 0.75 * Math.min(1, litOf(v));
     for (const [x, y] of pth) ctx.fillRect(x0 + x - 1, y0 + y, 3, 1); }
-  // the light: one level per pixel (the brightest of any channel over it), so shared stretches don't add up
-  const lv = new Map();
-  for (let v = 0; v < SHELL_GLOW.length; v++) {
-    const lit = litOf(v); if (!(lit > 0)) continue;
-    const len = SHELL_VEINS[v].length, n = fillOf(v) * len;
-    for (const [x, y, i, r] of SHELL_GLOW[v]) {
-      if (i > n) continue;
-      const front = n < len ? Math.max(0, 1 - (n - i) / 4) : 0;   // the hot leading edge while it fills
-      const shim = 0.86 + 0.14 * Math.sin(i * 0.45 - e.tt * 7 + v);
-      let l = (r === 0 ? 1 : r === 1 ? 0.42 : 0.16) * shim + front * (r === 0 ? 0.6 : r === 1 ? 0.35 : 0.12);
-      l *= lit; const k = x + y * 256; if (!(lv.get(k) >= l)) lv.set(k, l);
-    }
-  }
-  ctx.globalCompositeOperation = 'lighter';
-  for (const [k, l] of lv) {
-    ctx.fillStyle = l > 1.05 ? '#fff3d0' : l > 0.7 ? '#ffd98a' : l > 0.3 ? '#ffb24c' : '#e8792a';
-    ctx.globalAlpha = Math.min(1, l > 0.7 ? l * 0.9 : l * 1.1); ctx.fillRect(x0 + (k % 256), y0 + Math.floor(k / 256), 1, 1);
-  }
   ctx.restore();
+  // Dec 13 (Pat: game-drawn energy "instead of pixel ones... it looks a little funny on the clam shell"): the light is
+  // soft glow drawn by the game, not orange pixels. A faint pale thread runs in the groove; soft amber glows sit along
+  // it every few pixels up to the fill front; the front itself is a brighter bloom; the orbs feeding it glow too.
+  for (let v = 0; v < SHELL_VEINS.length; v++) {
+    const lit = litOf(v); if (!(lit > 0)) continue;
+    const pth = SHELL_VEINS[v], len = pth.length, n = Math.min(len - 1, Math.floor(fillOf(v) * len));
+    ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = '#ffd98a'; ctx.globalAlpha = 0.32 * lit;
+    for (let i = 0; i <= n; i++) ctx.fillRect(x0 + pth[i][0], y0 + pth[i][1], 1, 1);
+    ctx.restore();
+    for (let i = v & 1; i <= n; i += 3) { const sh = 0.8 + 0.2 * Math.sin(i * 0.45 - e.tt * 7 + v);
+      glowDot(x0 + pth[i][0] + 0.5, y0 + pth[i][1] + 0.5, 3.2, 'rgba(255,165,60,' + (0.3 * lit * sh).toFixed(3) + ')'); }
+    if (n < len - 1) glowDot(x0 + pth[n][0] + 0.5, y0 + pth[n][1] + 0.5, 6, 'rgba(255,205,120,' + (0.55 * lit).toFixed(3) + ')');
+  }
+  for (const sd of ['L', 'R']) for (const [u, v] of SHELL_ORBS[sd]) { const l = litOf(sd === 'L' ? 0 : 2); if (l > 0) glowDot(x0 + u + 0.5, y0 + v + 0.5, 7, 'rgba(255,170,70,' + (0.35 * l).toFixed(3) + ')'); }
 }
 // how far each half has slid, in whole art pixels (one pixel size: the halves move on the grid)
 function shellGap(e) { return Math.round((e.op || 0) * 18); }
@@ -433,7 +419,8 @@ const TL2B = [
   [33, () => spearRow(4), 'H'],
   [37, () => { podSwarm('left', 6); podSwarm('right', 6); }],
   // 4 · MID-RAMP — walls and snakes
-  [40, () => { bioShell(180, { ty: 140 }); bioSpear(60); bioSpear(300); }, 'H'],
+  // Dec 13: the bio gunship (turrets that aim, iris ports, peeling plates) takes the two big lone-heavy slots
+  [40, () => { bioGunship(180); bioSpear(60); bioSpear(300); }, 'H'],
   [43.5, () => fighterSnake('both', 5)],
   [46, () => podSwarm('rain', 12)],
   // 5 · MIDBOSS — Bone Warden (holds the clock; leaves after 34 s)
@@ -443,7 +430,7 @@ const TL2B = [
   [57, () => { bioShell(90); bioShell(270, { ty: 150 }); }, 'H'],
   [62, () => spearRow(5), 'H'],
   [66, () => bioHive(180, { hold: 10 }), 'H'],
-  [69, () => { bioShell(180, { hp: 60 }); bioSpear(70); bioSpear(290); }, 'H'],
+  [69, () => { bioGunship(180, { ty: 110 }); bioSpear(70); bioSpear(290); }, 'H'],
   [73, () => { podSwarm('left', 7); podSwarm('right', 7); }],
   [76, () => { bioLancer(85, { hold: 7 }); bioLancer(275, { hold: 7 }); }, 'H'],
   [80, () => spearRow(4), 'H'],
@@ -472,7 +459,7 @@ for (const ev of TL2B) if (ev[0] > 1) ev[0] = Math.round((1 + (ev[0] - 1) * 0.8)
 let tlWaitT = 0;
 function bioHeavyLoad() {
   let n = 0;
-  for (const e of enemies) if (!e.dead && !e.gone && e.y > -40 && e.t < e.hold) n += e.type === 'biospear' ? 1 / 3 : (e.type === 'bioshell' || e.type === 'biolancer' || e.type === 'biohive') ? 1 : 0;
+  for (const e of enemies) if (!e.dead && !e.gone && e.y > -40 && e.t < e.hold) n += e.type === 'biospear' ? 1 / 3 : (e.type === 'bioshell' || e.type === 'biolancer' || e.type === 'biohive' || e.type === 'biogunship') ? 1 : 0;
   return n;
 }
 function tlWait(dt) {

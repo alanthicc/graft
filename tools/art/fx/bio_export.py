@@ -80,6 +80,10 @@ def main():
     put('bio_b4', body); extras('bio_b4', im)
     for k, m in parts.items():
         p = np.zeros_like(im); p[m] = im[m]; put('bio_b4_' + k, p)
+    # Dec 13: the modular bio gunship's layers (tools/art/fx/bio_gunship.py), so a rerun here keeps them
+    import sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    from bio_gunship import gunship
+    gunship(lambda name, a: put(name, np.ascontiguousarray(a).astype(np.uint8)))
     json.dump(man, open(mp, 'w'), indent=1, sort_keys=True)
     print({k: (man[k]['w'], man[k]['h']) for k in man if k.startswith('bio_') and '_' not in k[4:]})
 
