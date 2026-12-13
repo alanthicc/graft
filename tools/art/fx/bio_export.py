@@ -25,7 +25,8 @@ def amber(a):
 
 def main():
     mp = os.path.join(OUT, 'manifest.json'); man = json.load(open(mp))
-    for k in [k for k in man if k.startswith('bio_')]: del man[k]
+    # backgrounds made by their own cutters (bio_far by tools/art/fx/s2_far_cut.py) stay: Dec 13, this sweep had dropped bio_far
+    for k in [k for k in man if k.startswith('bio_') and k not in ('bio_far', 'bio_planet')]: del man[k]
     def put(name, a):
         im = Image.fromarray(a, 'RGBA'); im.save(os.path.join(OUT, name + '.png'), optimize=True)
         man[name] = {'w': float(im.width), 'h': float(im.height), 'px': 0.0, 'py': 0.0}
