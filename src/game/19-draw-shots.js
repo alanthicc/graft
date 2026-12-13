@@ -71,6 +71,19 @@ function drawMainShot(s, shot) {
   if (shotFx()) glow(s.x, s.y, 6 * k, focusing ? 'rgba(92,240,176,0.5)' : 'rgba(92,240,176,0.32)');
   pixDrawK(shot, s.x, s.y, k);
 }
+// Dec 12 (weapon refresh, Pat: "refresh the weapon effects when we change the hangar"): on the hunter ship the shared
+// main shot is a plasma bolt in the picked weapon's own colour (wpnRamp: hot, light, mid, deep, dark): a dark tail,
+// a sheath, a bright body and a white-hot head, with a soft glow; Focus brightens the core.
+const hexA = (h, a) => 'rgba(' + parseInt(h.slice(1, 3), 16) + ',' + parseInt(h.slice(3, 5), 16) + ',' + parseInt(h.slice(5, 7), 16) + ',' + a + ')';
+function drawWpnMain(s) {
+  const k = shotK(), r = wpnRamp(), L = focusing ? 1.6 : 1.25;   // a long streak: volleys read as a stream, Focus as near a beam
+  ctx.fillStyle = r[4]; pxLine(s.x, s.y + 3, s.x, s.y + 24 * L, 1.4 * k);
+  ctx.fillStyle = r[3]; pxLine(s.x, s.y - 5, s.x, s.y + 15 * L, 1.15 * k);
+  ctx.fillStyle = r[2]; pxLine(s.x, s.y - 6, s.x, s.y + 8 * L, 0.8 * k);
+  ctx.fillStyle = r[1]; pxLine(s.x, s.y - 7, s.x, s.y + 3 * L, 0.5 * k);
+  ctx.fillStyle = r[0]; pxLine(s.x, s.y - 7, s.x, s.y - 2, (focusing ? 0.45 : 0.3) * k);
+  if (shotFx()) { glow(s.x, s.y - 2, 6 * k, hexA(r[2], focusing ? 0.5 : 0.32)); glow(s.x, s.y + 8 * L, 4 * k, hexA(r[3], 0.22)); }
+}
 function drawShipShot(s) {
   const sk = shotK();   // Dec 10 (Pat): every player bolt is drawn thicker; Focus thicker still
   // the Lancer's wing shots: cyan arrow bolts with a streak
@@ -90,7 +103,7 @@ function drawShipShot(s) {
     ctx.fillStyle = dk; pxLine(s.x, s.y - 7, s.x, s.y + 28, 2.6 * sk);
     ctx.fillStyle = md; pxLine(s.x, s.y - 9, s.x, s.y + 22, 1.5 * sk);
     ctx.fillStyle = hi; pxLine(s.x, s.y - 11, s.x, s.y + 16, 0.6 * sk); pxLine(s.x - 3.2, s.y - 5, s.x + 3.2, s.y - 5, 0.55 * sk);
-    if (gull) { ctx.fillStyle = '#ffd36a'; pxLine(s.x, s.y - 12, s.x, s.y - 8, 0.8 * sk); }
+    if (gull) { ctx.fillStyle = wpnOn() ? '#f2fbff' : '#ffd36a'; pxLine(s.x, s.y - 12, s.x, s.y - 8, 0.8 * sk); }
     if (shotFx()) glow(s.x, s.y - 6, 7 * sk, gull ? 'rgba(74,140,255,0.4)' : 'rgba(63,210,255,0.4)');
     return true;
   }
@@ -111,7 +124,7 @@ function drawShipShot(s) {
     ctx.fillStyle = '#1d3f9a'; pxLine(s.x, s.y + 3, s.x - lean * 0.012, s.y + 16, 1.0 * sk);
     ctx.fillStyle = '#4a8cff'; pxLine(s.x, s.y - 5, s.x - lean * 0.008, s.y + 6, 1.6 * sk);
     ctx.fillStyle = '#dcecff'; pxLine(s.x, s.y - 4, s.x, s.y + 2, 0.6 * sk);
-    ctx.fillStyle = '#ffd36a'; pxLine(s.x, s.y - 7, s.x, s.y - 4, 0.8 * sk);
+    ctx.fillStyle = wpnOn() ? '#f2fbff' : '#ffd36a'; pxLine(s.x, s.y - 7, s.x, s.y - 4, 0.8 * sk);
     if (shotFx()) glow(s.x, s.y - 2, 5 * sk, 'rgba(74,140,255,0.33)');
     return true;
   }
@@ -126,11 +139,11 @@ function drawShipShot(s) {
     const a0 = ctx.globalAlpha, amp = c ? 3.6 : 2.6;
     for (let k = 0; k < 2; k++) for (let j = 0; j < 14; j++) {
       const yy = s.y - 8 + j * 2.6, ph = t * 4 + j * 0.55 + k * Math.PI, off = Math.sin(ph) * amp, front = Math.cos(ph) > 0;
-      ctx.globalAlpha = a0 * (1 - j / 15) * (front ? 1 : 0.7); ctx.fillStyle = front ? '#ffe08a' : '#a8741e';
+      ctx.globalAlpha = a0 * (1 - j / 15) * (front ? 1 : 0.7); ctx.fillStyle = wpnOn() ? (front ? '#dcecff' : '#2a5cd8') : front ? '#ffe08a' : '#a8741e';   // the hunter ship's TALON: an ice-white coil, no gold
       pxLine(s.x + off, yy, s.x + off, yy + 1.4, 0.9 * sk);
     }
     ctx.globalAlpha = a0;
-    if (shotFx()) { glow(s.x, s.y - 8, (c ? 8 : 6) * sk, c ? 'rgba(255,210,120,0.5)' : 'rgba(122,184,255,0.42)'); glow(s.x, s.y - 9, 2.5 * sk, 'rgba(255,242,200,0.6)'); }
+    if (shotFx()) { glow(s.x, s.y - 8, (c ? 8 : 6) * sk, c && !wpnOn() ? 'rgba(255,210,120,0.5)' : c ? 'rgba(190,220,255,0.55)' : 'rgba(122,184,255,0.42)'); glow(s.x, s.y - 9, 2.5 * sk, 'rgba(255,242,200,0.6)'); }
     return true;
   }
   // the Mantis's shears (Dec 3, Pat: the shots looked plain): each shard is a thin mint blade that tumbles end over
@@ -178,14 +191,15 @@ function drawShipShot(s) {
       let px = s.x, py = s.y; const n = tr.length / 2;
       for (let j = 0; j < n; j++) {
         const u = j / n, qx = tr[j * 2], qy = tr[j * 2 + 1];
-        ctx.globalAlpha = a0 * (1 - u) * 0.8; ctx.fillStyle = u < 0.4 ? '#2bd6e8' : '#8a7bff'; pxLine(px, py, qx, qy, (1 - u * 0.5) * sk);
+        ctx.globalAlpha = a0 * (1 - u) * 0.8; ctx.fillStyle = wpnOn() ? (u < 0.4 ? '#9a88ff' : '#3d2f8f') : u < 0.4 ? '#2bd6e8' : '#8a7bff'; pxLine(px, py, qx, qy, (1 - u * 0.5) * sk);
         px = qx; py = qy;
       }
       ctx.globalAlpha = a0;
     }
-    ctx.fillStyle = '#2bd6e8'; pxLine(s.x - ux * 5, s.y - uy * 5, s.x + ux * 2, s.y + uy * 2, 1.1 * sk);
-    ctx.fillStyle = '#e8fdff'; pxLine(s.x - ux * 2, s.y - uy * 2, s.x + ux * 3, s.y + uy * 3, 0.6 * sk);
-    if (shotFx()) glow(s.x, s.y, 5 * sk, 'rgba(43,214,232,0.38)');
+    const lw = wpnOn();
+    ctx.fillStyle = lw ? '#9a88ff' : '#2bd6e8'; pxLine(s.x - ux * 5, s.y - uy * 5, s.x + ux * 2, s.y + uy * 2, 1.1 * sk);
+    ctx.fillStyle = lw ? '#f4f1ff' : '#e8fdff'; pxLine(s.x - ux * 2, s.y - uy * 2, s.x + ux * 3, s.y + uy * 3, 0.6 * sk);
+    if (shotFx()) glow(s.x, s.y, 5 * sk, lw ? 'rgba(154,136,255,0.42)' : 'rgba(43,214,232,0.38)');
     return true;
   }
   return false;
@@ -195,7 +209,7 @@ function drawLockOn() {
   const e = lockOn; if (!e || e.dead) return;
   const r = (e.boxes && e.boxes[0] ? e.boxes[0][2] : 10) + 6 + Math.max(0, 1 - lockT * 5) * 22, a = Math.max(0, lockT - 0.2) * 1.4;
   ctx.save(); ctx.translate(e.x + (e.boxes && e.boxes[0] ? e.boxes[0][0] : 0), e.y + (e.boxes && e.boxes[0] ? e.boxes[0][1] : 0)); ctx.rotate(a);
-  ctx.strokeStyle = 'rgba(43,214,232,0.85)'; ctx.lineWidth = 1.2;
+  ctx.strokeStyle = wpnOn() ? 'rgba(154,136,255,0.9)' : 'rgba(43,214,232,0.85)'; ctx.lineWidth = 1.2;
   for (let q = 0; q < 4; q++) { ctx.rotate(Math.PI / 2); ctx.beginPath(); ctx.moveTo(r, r - 5); ctx.lineTo(r, r); ctx.lineTo(r - 5, r); ctx.stroke(); }
   ctx.restore();
 }
@@ -205,11 +219,17 @@ function drawShots() {
   pkDraw();
   if (pixBullets()) {
     if (READ.shots) ctx.globalAlpha = 0.6;
-    for (const s of shots) {
-      if (s.kind === 'needle') { ctx.fillStyle = '#ffb347'; pxLine(s.x, s.y - 2, s.x - s.vx * 0.004, s.y + 2, 0.5 * shotK()); continue; }
-      if (drawShipShot(s)) continue;
+    // Dec 12 (Pat: "we need to tune the size of the weapon effects... The games we are using for influence have big
+    // effects no?"): on the hunter ship every player shot is drawn half again as big (Focus 1.75x), length and width,
+    // still on the art grid (pxLine snaps) and still under the enemy bullets; hit areas are unchanged
+    const big = wpnOn() ? (focusing ? 1.75 : 1.5) : 1;
+    const one = (s) => {
+      if (s.kind === 'needle') { ctx.fillStyle = '#ffb347'; pxLine(s.x, s.y - 2, s.x - s.vx * 0.004, s.y + 2, 0.5 * shotK()); return; }
+      if (drawShipShot(s)) return;
+      if (wpnOn()) { drawWpnMain(s); return; }
       drawMainShot(s, pbArt() ? SPR['pb_shot_' + (Math.floor(t * 14 + s.x * 0.3) & 1)].im : PB.shot);
-    }
+    };
+    for (const s of shots) { if (big !== 1) scaledAt(s.x, s.y, big, () => one(s)); else one(s); }
     ctx.globalAlpha = 1;
     for (const s of shards) pixDraw(PB.shard[s.ripe > 0.99 ? 1 : 0][dir16(s.vx, s.vy)], s.x, s.y);
     ctx.globalCompositeOperation = 'source-over';

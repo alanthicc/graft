@@ -65,9 +65,11 @@ const SPLASH_RAMP = {
   cyan: ['#eafcff', '#9be9ff', '#3fd2ff', '#2bd6e8', '#0f6f94'],
   blue: ['#f2fbff', '#dcecff', '#4a8cff', '#2a5cd8', '#1d3f9a'],
   pearl: ['#ffffff', '#f4f8ff', '#c9d6f2', '#8f9dbd', '#5d6b8c'],
+  lilac: ['#f4f1ff', '#cfc6ff', '#9a88ff', '#6f5fe0', '#3d2f8f'],   // Dec 12: the SEEKER weapon's own colour (hunter ship)
 };
 function splashRamp(s) {
   const k = s && s.kind;
+  if (wpnOn() && (!k || (k === 'lock' && SHIP === 2))) return wpnRamp();   // Dec 12: the hunter ship's main shot and seeker darts splash in the weapon's own colour
   if (k === 'wing' || k === 'lock' || (k === 'lance' && SHIP !== 1)) return SPLASH_RAMP.cyan;
   if (k === 'talon' || k === 'spear' || k === 'lance') return SPLASH_RAMP.blue;
   if (k === 'pearl') return SPLASH_RAMP.pearl;
@@ -79,7 +81,7 @@ function splashRamp(s) {
 function shotSplash(s, x, y, big) {
   if (parts.length > 1000) return;
   const ramp = splashRamp(s), sp = Math.hypot(s.vx || 0, s.vy || -1) || 1, ux = (s.vx || 0) / sp, uy = (s.vy || -1) / sp, back = Math.atan2(-uy, -ux);
-  const m = big ? 1.35 : 1;
+  const m = (big ? 1.35 : 1) * (wpnOn() ? 1.35 : 1);   // big effects on the hunter ship
   parts.push({ x, y, vx: 0, vy: 0, life: 0.13, max: 0.13, size: 8 * m, kind: 'splat', ang: back + Math.PI / 2, ramp });
   parts.push({ x: x - ux * 3, y: y - uy * 3, vx: 0, vy: 0, life: 0.14, max: 0.14, size: 6.5 * m, kind: 'muzzle', color: ramp[2], fa: 0.4 });   // soft halo
   parts.push({ x: x - ux * 2, y: y - uy * 2, vx: 0, vy: 0, life: 0.1, max: 0.1, size: 3.5 * m, kind: 'muzzle', color: ramp[1] });   // hot flare
