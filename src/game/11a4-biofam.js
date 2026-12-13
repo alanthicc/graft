@@ -33,7 +33,7 @@ function bioFighter(x0, dir, o) {
 }
 function fighterSnake(side, n) {
   n = (n || 6) + heatExtra(n || 6);
-  const go = (x0, dir) => { for (let i = 0; i < n; i++) later(i * 0.22, () => bioFighter(x0, dir, { red: i % 3 === 2 })); };
+  const go = (x0, dir) => { const fm = bioForm(n, 'FLIGHT', 120); for (let i = 0; i < n; i++) later(i * 0.22, () => bioJoin(bioFighter(x0, dir, { red: i % 3 === 2 }), fm)); };   // Dec 13: each line is a formation (wipe bonus)
   if (side !== 'right') go(spreadX(95), 1);   // Dec 13: from further out in the panned field
   if (side !== 'left') go(spreadX(W - 95), -1);
 }
