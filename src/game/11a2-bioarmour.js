@@ -267,7 +267,7 @@ function bioShellBoxes(e) {
 // ---------- the sentinel: round 1 (178 x 232) ----------
 // Holds the stage like the Broodline does. Two cannon arms and an eye in the hollow. First it alternates aimed red
 // dart streams from the arms with pink orb rings from the eye; below half it turns: the eye throws a three-arm rice
-// spiral and the arms wide rice fans. It leaves after 34 s if it isn't down.
+// spiral, then the arms wide rice fans, taking turns. It leaves after 34 s if it isn't down.
 function startBioMid() {
   holdTimeline = true;
   showNamePlate('BONE WARDEN', 'SENTINEL', 'A SHIP THAT GREW ITS ARMOUR', '#ffb347', 2.6); sfx.alarm();
@@ -285,8 +285,14 @@ function startBioMid() {
         bioEvery(e, 'arm', 1.6, 0.4, () => { e.side = -(e.side || 1); const [bx, by] = bioAt(e, 'bio_r1', e.side < 0 ? 22 : 152, 226); for (const w of [-0.1, 0, 0.1]) for (let k = 0; k < 6; k++) later(k * 0.07, () => { if (!e.dead) eshotX(bx, by, aim(bx, by) + w, 150, null, true); }); });
         bioEvery(e, 'ring', 2.4, 1.2, () => { for (let q = 0; q < 16; q++) eshotX(eye[0], eye[1], q * TAU / 16 + e.tt * 0.3, 60, { look: 0 }); });
       } else {
-        bioEvery(e, 'sp', 0.12, 0, () => { e.spin += 0.21; for (let a = 0; a < 3; a++) eshotX(eye[0], eye[1], a * TAU / 3 + e.spin, 80, { look: 1 }); });
-        bioEvery(e, 'fan', 2.2, 0.8, () => { for (const u of [22, 152]) { const [bx, by] = bioAt(e, 'bio_r1', u, 226); const a0 = aim(bx, by); for (let j = -4; j <= 4; j++) eshotX(bx, by, a0 + j * 0.14, 95, { look: 1 }); } });
+        // Dec 12 (Pat 6:33 PM: bullets "feel random at times"; 6:57 PM "Go on"): the two moves take turns. The spiral used
+        // to run nonstop while both arm fans fired into it. Now each 3.4 s cycle: the eye spins a three-arm spiral for
+        // 2 s (turning the other way each cycle), a short gap, then both arms throw their aimed 9-rice fans at 2.4 s.
+        if (e.lateT === undefined) e.lateT = e.tt;
+        const lt = e.tt - e.lateT, cq = lt % 3.4, cn = Math.floor(lt / 3.4), dir = cn % 2 ? -1 : 1;
+        if (cq < 2.0) bioEvery(e, 'sp', 0.12, 0, () => { e.spin += 0.21 * dir; for (let a = 0; a < 3; a++) eshotX(eye[0], eye[1], a * TAU / 3 + e.spin, 80, { look: 1 }); });
+        else e.em.sp = e.tt;
+        if (cq >= 2.4 && e.fanN !== cn) { e.fanN = cn; for (const u of [22, 152]) { const [bx, by] = bioAt(e, 'bio_r1', u, 226); const a0 = aim(bx, by); for (let j = -4; j <= 4; j++) eshotX(bx, by, a0 + j * 0.14, 95, { look: 1 }); } }
       }
     },
     draw(e) {   // banks into its sway with Blender frames (bio_r1_k0..k6 = -15..+15 degrees, k3 level)

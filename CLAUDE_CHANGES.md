@@ -122,4 +122,5 @@ graftable bullets keep their speed (grazing needs bullets you can read).
   straight down. The hive carrier's two rings use the same fixed angle.
 - Split shell fires one pattern at a time (Pat 6:46 PM "Yes"): spiral only while open, the eye's 14-seed ring once each cycle just after the halves shut, a half step turned from the last ring. Red darts unchanged.
 - Spearhead fires one shape (Pat 6:50 PM "Keep going"): one tight 5-rice wedge aimed at you from the nose barrel every 1.35 s (was three overlapping straight-down fans, 9 rice), and one red dart pair once per hold (was two pairs every 2.1 s).
+- Bone Warden second half takes turns (Pat 6:57 PM "Go on"): each 3.4 s cycle the eye spins its three-arm spiral for 2 s (other way each cycle), then both arms throw their aimed 9-rice fans at 2.4 s (was a nonstop spiral with fans every 2.2 s on top).
 - No screen shake from enemies outside the midboss and boss (Pat 6:47 PM): impact() skips shake for big/blast/part unless bossRef is set; same for the shell half breaking, close kills and Stage 3 enemy lasers lighting. Hits on you, plate cracks and boss moments keep theirs.
