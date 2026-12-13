@@ -58,8 +58,8 @@ function podSwarm(kind, n) {
   });
 }
 
-// the spearhead: 98 x 168. Dives to a hold, its three bow barrels throw narrow pink rice fans, the flank barrels red
-// dart pairs at you; then it drops away down the screen
+// the spearhead: 98 x 168. Dives to a hold, its nose barrel throws a tight pink rice wedge at you, the flank barrels
+// one red dart pair; then it drops away down the screen
 function bioSpear(x, o) {
   o = o || {};
   const e = spawn({ type: 'biospear', bio: true, big: true, x, x0: x, y: -100, ty: o.ty || rand(95, 140), hp: o.hp || 16, score: 600, hold: o.hold || 3.4,
@@ -75,8 +75,12 @@ function bioSpear(x, o) {
       e.x = e.x0 + Math.sin(e.t * 1.1 + e.ph) * 10;
       if (e.y < e.ty - 30) return;
       e.tt += dt;
-      bioEvery(e, 'fan', 1.35, 0.3, () => { for (const u of [33, 47, 63]) { const [bx, by] = bioAt(e, 'bio_r4', u, 166); for (let j = -1; j <= 1; j++) eshotX(bx, by, Math.PI / 2 + j * 0.16 + (u - 48) * 0.012, 100, { look: 1 }); } });
-      if (thornsOn()) bioEvery(e, 'dart', 2.1, 1.0, () => { for (const u of [10, 89]) { const [bx, by] = bioAt(e, 'bio_r4', u, 122); for (let k = 0; k < 2; k++) later(k * 0.1, () => { if (!e.dead) eshotX(bx, by, aim(bx, by), 230, null, true); }); } });
+      // Dec 12 (Pat 6:33 PM: bullets "feel random at times"; 6:50 PM "Keep going"): one clear shape per spearhead. It used
+      // to throw three overlapping straight-down fans (9 rice a volley) plus two aimed dart pairs every 2.1 s, so a row of
+      // four put out a haze. Now the nose barrel throws one tight 5-rice wedge aimed at you, and a row of spears makes
+      // spokes that close on your ship. The flank barrels fire one red dart pair, once, a beat after it settles.
+      bioEvery(e, 'fan', 1.35, 0.3, () => { const [bx, by] = bioAt(e, 'bio_r4', 48, 166), a = aim(bx, by); for (let j = -2; j <= 2; j++) eshotX(bx, by, a + j * 0.1, 100, { look: 1 }); });
+      if (thornsOn() && !e.darted && e.tt >= 1.0) { e.darted = true; for (const u of [10, 89]) { const [bx, by] = bioAt(e, 'bio_r4', u, 122); eshotX(bx, by, aim(bx, by), 230, null, true); } }
     },
     draw(e) {   // banks into its sway with frames rendered in Blender (bio_r4_k0..k6 = -30..+30 degrees, k3 level)
       const k = 'bio_r4_k' + (3 + (e.bk || 0));
