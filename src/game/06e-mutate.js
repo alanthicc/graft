@@ -46,7 +46,7 @@ function updateMut(dt) {
     const v = mutVeins[i]; v.t += dt;
     if (v.t >= v.dur) {
       const [r2, s2] = v.to;
-      if (!rings[r2][s2]) { const g = rings[r2][s2] = { ring: r2, slot: s2, age: 0, fly: 0.12, fx: 0, fy: 0, regrow: true }; [g.fx, g.fy] = slotPos(r2, s2); graftFeelAdd(g); const [x, y] = slotPos(r2, s2); spark(x, y, 5, '#ff5a5a', 80); popup(x, y - 10, 'REGROWN', '#ff9a90'); }
+      if (!rings[r2][s2]) { const g = rings[r2][s2] = { ring: r2, slot: s2, age: bioLook ? RIPE_TIME : 0, fly: 0.12, fx: 0, fy: 0, regrow: true }; [g.fx, g.fy] = slotPos(r2, s2); graftFeelAdd(g); const [x, y] = slotPos(r2, s2); spark(x, y, 5, '#ff5a5a', 80); popup(x, y - 10, 'REGROWN', '#ff9a90'); }
       mutVeins.splice(i, 1);
     }
   }

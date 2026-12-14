@@ -96,7 +96,7 @@ function drawHUD() {
   if (heatStep > hudPrevHeatStep) hudHeatFlashT = t;
   hudPrevHeatStep = heatStep;
   const hf = clamp(1 - (t - hudHeatFlashT) / 0.4, 0, 1);
-  if (heat >= 0.05) txt('HEAT x' + heatScore().toFixed(2), W - 10, 51, 8 + hf * 3, ['#ffcf7a', '#ffcf7a', '#ff9a4a', '#ff5d6c', '#ff5d6c'][heatStep], 'right', FM, 500);
+  if (heat >= 0.05) txt((bioLook ? 'INFECTION x' : 'HEAT x') + heatScore().toFixed(2), W - 10, 51, 8 + hf * 3, ['#ffcf7a', '#ffcf7a', '#ff9a4a', '#ff5d6c', '#ff5d6c'][heatStep], 'right', FM, 500);
   if (practice && practice.kind === 'wave' && practice.waves) txt('WAVE ' + (practice.wave + 1) + '/' + practice.waves.length + ' · ' + practice.waves[practice.wave].name.toUpperCase(), W / 2, 62, 8, '#9fd8ff', 'center', FM, 500);
   if (bossRef && !bossRef.dead && bossRef.phase !== 'enter') {
     let hp = Math.max(0, bossRef.hp), max = bossRef.maxhp + (bossRef.childMax || 0);
@@ -119,6 +119,7 @@ function drawHUD() {
   // the shell panel: one cell per seed, green when fresh, amber when ripe
   const n = graftCount(), rs = ringsStarted();
   let ripe = 0; for (const r of rings) for (const g of r) if (g && g.age >= RIPE_TIME) ripe++;
+  if (bioLook) ripe = n === 36 ? 36 : 0;   // Dec 14: no ripening in the bio stage; the bar turns amber only when the shell is full
   const y = H - 14;
   plate(5, y - 23, 174, 31, { vein: false, c: 5 });
   txt('SHELL', 12, y - 10, 9, UI.sub);

@@ -6,6 +6,11 @@ const rings = [new Array(6).fill(null), new Array(12).fill(null), new Array(18).
 const ringRot = [0, 0, 0];
 let shellK = 1, focusing = false, touchFocus = false;
 const ripeOf = (g) => 1 + 2 * Math.min(1, g.age / RIPE_TIME);
+// Dec 14 (Pat, "Sounds good, do it" to dropping ripeness in the bio stage): no ripening clock there. A plate is whole
+// the moment it lands, and each plate's worth rides on how many you let go at once: 1x for one, up to 3x for the
+// whole shell of 36. Holding for the bigger release is the risk, with no timer on it.
+const bioPlateK = (n) => 1 + 2 * Math.min(1, n / 36);
+const plateK = (g, n) => bioLook ? bioPlateK(n) : ripeOf(g);
 function graftCount() { let n = 0; for (const r of rings) for (const g of r) if (g) n++; return n; }
 function ringCount(i) { let n = 0; for (const g of rings[i]) if (g) n++; return n; }
 function ringsStarted() { let n = 0; for (let i = 0; i < 3; i++) if (ringCount(i)) n++; return n; }
@@ -23,7 +28,7 @@ function graftPos(g) {
 function addGraft(bx, by) {
   const pick = lpPick(bx, by); if (!pick) return false;
   const [ri, si] = pick;
-  const g = rings[ri][si] = { ring: ri, slot: si, age: 0, fly: GRAFT_FLY, fx: bx, fy: by, regrow: lpSocks[ri * 100 + si] !== undefined };
+  const g = rings[ri][si] = { ring: ri, slot: si, age: bioLook ? RIPE_TIME : 0, fly: GRAFT_FLY, fx: bx, fy: by, regrow: lpSocks[ri * 100 + si] !== undefined };
   graftFeelAdd(g);
   chainT = chainTime();   // Dec 10 (Pat): a graft resets the chain-decay timer
   if (ringCount(ri) === RING_N[ri] && graftCount() < 36) { ringLockPending = true; g.ringLock = true; ringCompleteBeat(ri); }   // a whole ring just locked
@@ -84,7 +89,7 @@ function pickRelease(all) {
 }
 function previewRelease(all) {
   const list = pickRelease(all);
-  let v = buzzBank; for (const g of list) v += g.vine ? 0 : 50 * ripeOf(g) * (g.scorch > 0 ? 2 : 1);
+  let v = buzzBank; for (const g of list) v += g.vine ? 0 : 50 * plateK(g, list.length) * (g.scorch > 0 ? 2 : 1);
   // Dec 13 overnight: the preview must be the payout. addScore applies MODE.scoreK and heatScore on top of
   // chainMult, so the old preview understated a hot release by up to a third — a preview that lies teaches
   // the player to ignore previews. (LAST SECOND close bonus is not previewed: it depends on the moment.)
@@ -107,10 +112,10 @@ function release(all) {
   const hot = scorchCount(list);
   const cut = list.filter(g => g.vine).length;   // Dec 1: vine plates (Stage 5) are cut away for nothing   // Dec 1: burning plates (scorch shots) score double when you release them in time
   for (const g of list) {
-    value += g.vine ? 0 : 50 * ripeOf(g) * (g.scorch > 0 ? 2 : 1);
+    value += g.vine ? 0 : 50 * plateK(g, N) * (g.scorch > 0 ? 2 : 1);
     const [x, y] = graftPos(g), a = Math.atan2(y - p.y, x - p.x);
     if (g.fly <= 0) lpThrow(g);
-    shards.push({ x, y, vx: Math.cos(a) * 200, vy: Math.sin(a) * 200 - 80, t: 0, life: 2.6, relMult, relN: N, ripe: Math.min(1, g.age / RIPE_TIME) });
+    shards.push({ x, y, vx: Math.cos(a) * 200, vy: Math.sin(a) * 200 - 80, t: 0, life: 2.6, relMult, relN: N, ripe: bioLook ? (N >= 36 ? 1 : 0) : Math.min(1, g.age / RIPE_TIME) });
     rings[g.ring][g.slot] = null;
   }
   if (all) lpSocksClear();
