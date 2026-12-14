@@ -107,7 +107,7 @@ function release(all) {
   stats.releases++;
   const N = list.length, relMult = 1 + N / 6;
   wave(p.x, p.y, 0.5 + N / 30, 0.5 + N / 60);
-  const overgrowth = all && N === 36 && list.every(g => g.age >= RIPE_TIME && g.fly <= 0);
+  const overgrowth = all && N === 36 && (bioLook ? ogFullT >= RIPE_TIME : list.every(g => g.age >= RIPE_TIME && g.fly <= 0));   // Dec 14 (Pat): bio keeps the Overgrowth timer after a full plate count, no ripeness
   let value = 0;
   const hot = scorchCount(list);
   const cut = list.filter(g => g.vine).length;   // Dec 1: vine plates (Stage 5) are cut away for nothing   // Dec 1: burning plates (scorch shots) score double when you release them in time
@@ -170,14 +170,18 @@ function release(all) {
 }
 
 
-// all 36 ripe: overgrowth is ready. Say so once, and keep a gold ring round the shell while it holds
-let ogReady = false, ogReadyT = 0;
+// all 36 ripe: overgrowth is ready. Say so once, and keep a gold ring round the shell while it holds.
+// Dec 14 (Pat): in the bio stage ripeness is gone, so the timer runs from a full plate count instead —
+// hold all 36 for RIPE_TIME and Overgrowth is ready; drop below full and the timer resets.
+let ogReady = false, ogReadyT = 0, ogFullT = 0;
 function shellRipe() {
   if (graftCount() !== 36) return false;
+  if (bioLook) return ogFullT >= RIPE_TIME;
   for (const r of rings) for (const g of r) if (!g || g.age < RIPE_TIME || g.fly > 0) return false;
   return true;
 }
 function updateOgReady(dt) {
+  ogFullT = graftCount() === 36 ? ogFullT + dt : 0;
   const now = player.alive && state === 'play' && shellRipe();
   if (now && !ogReady) { ogReadyT = 1; showToast('OVERGROWTH READY', '#ffb347'); tone(990, 0.12, 'triangle', 0.07); later(0.12, () => tone(1320, 0.18, 'triangle', 0.07)); wave(player.x, player.y, 0.8, 0.5); }
   ogReady = now; ogReadyT = Math.max(0, ogReadyT - dt);
