@@ -31,7 +31,7 @@ Pat asked me to put down everything we haven't covered, so the three of us work 
 
 ## 3. Feel and feedback rules
 - **Screen shake** only for mid-bosses, end bosses and hits on the player (Dec 12: "remove the screen shake from enemies").
-- **Bullets clear only under a full white flash.** Every boss death ends on a full white flash. The death tilt is to the left only. Player death has a white flash and a bullet clear, with no gold.
+- **Bullets clear only under a full white flash.** Every boss death ends on a full white flash. Player death has a white flash and a bullet clear, with no gold.
 - **Boss music** plays hard through the death and stops at the score screen.
 - **Sounds** are "hard and visceral. No cartoony playful sounds."
 - **Each stage introduces one new thing:** S1 red darts, S2 lasers, S3 solar flares, S4 flukes and slowing shots. Stage 5 uses everything.
@@ -47,7 +47,13 @@ Pat asked me to put down everything we haven't covered, so the three of us work 
 - The graft display on the Hunter is "Good concept. Not ready to settle on this yet": keep brainstorming.
 
 ## 5. Gemini prompting (Pat runs Gemini; we write the prompts)
-- **Every prompt carries the style paragraph inside it** (Dec 12: "include the style guide to the prompts so I dont have to keep copy and pasting").
+- **Every prompt carries the style paragraph inside it** (Dec 12: "include the style guide to the prompts so I dont have to keep copy and pasting"). The canonical bio one is below (from the modular gunship prompt). End it with the magenta background line for anything we cut.
+
+```
+Style: a sophisticated grown war machine for a top-down vertical shoot-'em-up, seen from straight above with its nose pointing down the picture. Its outline is simple and bold so it reads instantly at a glance, and only up close do you see how much detail is packed in. It is built from three materials with clear contrast. First, hard armour shells: smooth, rounded, padded-looking plates of pale bone, layered and overlapping, grown to a plan and mostly symmetric, in ivory, smoky grey and cool lilac-grey with a little brown staining, matte with a soft sheen. Second, living muscle in the gaps between shells: wet, dark wine-red, with fine lengthwise striations and a few thin rust-brown stripes, showing at joints, seams and anywhere a shell has parted. Third, a few large dark matte masses of torn cloth or coarse fur trailing behind, never small props. Its weapons are organs: glowing amber orbs set in sockets of muscle, bone barrels bound in place with sinew, and blades that slide out of sheaths. Its crew is one or more small calm expressionless pale faces, set like emblems deep in armoured hollows. Its engines are grown shell thrusters with a faint pale glow. Light from the top left. Smooth pre-rendered finish, a clean high-resolution illustration, not pixel art. Plain flat pure magenta #FF00FF background with no gradient, no ground, no shadow and no glow bleeding into it, no text.
+```
+
+Add per prompt: what the piece is, its size class, nose direction, "centred with a margin of background all round", "No pink, magenta, gold or yellow anywhere on the machine", and the ban list (no ribs, no hat, ribbons, jewellery, teeth, claws, text).
 - **Never name a film, game, studio or artist** in a Gemini or music prompt. Describe the traits in plain words.
 - **Words-only beats attached pictures.** Gemini copies or edits whatever you attach: the gunship came from words alone, and attaching it made shrunken copies. Attach a picture only when copying is the goal (a v2 of the same thing, or a pose change on a picked design). Use a new chat per prompt so earlier pictures don't leak in.
 - **Ask for a clean hi-res illustration, not pixel art.** We do the pixel cut ourselves. If you do ask for pixel art, Gemini draws 4 or 8 px blocks at uneven sizes.
@@ -64,7 +70,7 @@ Pat asked me to put down everything we haven't covered, so the three of us work 
 - **Gemini share links can't be opened here.** Pat has to attach the picture. He can't copy or save from chat either, so give prompts in code blocks or on a page with Copy and Save buttons, and give him pictures he can save.
 
 ## 6. Cutting a Gemini picture into a sprite (our pipeline)
-1. **Key the magenta by colour distance to the background,** not by a hard threshold. Then unmix magenta from the edge pixels (subtract the magenta share back out), so edges don't come out pink. Glows (engines, amber lights) get their own rule, because a glow over magenta keys wrong. See graft-repo/bioarmour/cutdk.py for one example (engine glow kept warm white, not pink).
+1. **Key the magenta by colour distance to the background,** not by a hard threshold. Then unmix magenta from the edge pixels (subtract the magenta share back out), so edges don't come out pink. Glows (engines, amber lights) get their own rule, because a glow over magenta keys wrong. See tools/art/fx/cutdk.py for one example (engine glow kept warm white, not pink).
 2. **Shrink with a filtered box average** to the target art size (the rendered, Akai Katana look). Don't use nearest-neighbour from a huge picture, which makes noise.
 3. **Snap to the shared FAM families** (keep accents through the snap), and add the 1 px ink outline where the look calls for it.
 4. **Split the glow into its own mask sprite** (`*_glow`) so it can pulse with `sprGlow`.
@@ -73,9 +79,12 @@ Pat asked me to put down everything we haven't covered, so the three of us work 
 7. **Checks:**
    - `python3 tools/art/palcheck.py [prefix]`
    - Render real game frames and run `python3 tools/art/screencheck.py frame.png` (off-ramp art shows magenta).
-   - Bots: KIND=bio POL=bot30 on two seeds, with no deaths.
+   - Bots: `STAGES=2 SHIPS=0 SEEDS=1 SEED0=6 KIND=bio POL=bot30 node test/measure-bio.js dist/graft-test.html out.json` (and SEED0=9), no deaths. bot30 lives in that script.
 
-## 7. Working with Pat
+## 7. Rules that were one-offs
+- The left-only death tilt was only for the Dreadnought request (the right tilt looked odd there). Pat, Dec 14: "Its not a hard rule".
+
+## 8. Working with Pat
 - **Pictures, then test, then his verdict.** For visual changes, show a preview before code, unless he says "just push to test".
 - **Lead with the answer** in plain full sentences, no dashes, and keep it short.
 - **Tell him when an idea drifts** from the research or the art rules ("always remind me if my ideas drift away from the Research and art").
