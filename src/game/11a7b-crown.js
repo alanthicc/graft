@@ -6,7 +6,7 @@
 // starboard bay, then chest (fin roots gate the heart). Bite held out. The old act 1 keel climb was cut
 // on Pat's verdict; admAct1/organs remain below, unspawned.
 const CR_ORG_N = 9, CR_ORG_HP = 60, CR_SPD = 0.13, CR_FAST = 2.4, CR_ENTER = 3.2;
-const ADM_BAY_HP = 300, ADM_HEART_HP = 650, ADM_SC = 1.35, ADM_ROOT_HP = 220, ADM_BATT_HP = 190;   // rig slice: 330 art px -> ~445 wide, wingtips off-screen (Pat: bigger even if off-screen)
+const ADM_BAY_HP = 300, ADM_HEART_HP = 650, ADM_SC = 1.35, ADM_ROOT_HP = 220, ADM_BATT_HP = 190, ADM_POD_HP = 180;   // rig slice: 330 art px -> ~445 wide, wingtips off-screen (Pat: bigger even if off-screen)
 // Dec 14 spectacle rig (Pat: hull double 880x1250 layout, three keeper parts): layout px -> game units
 const ADM2 = 0.82, ADM2_HULL_SC = 1, ADM2_SH_SC = 1, ADM2_HEART_SC = 1, ADM2_FREE_SC = 1;   // sprites baked at drawn size (Claude pixel rule)
 const CR_ORG_A = (i) => -1.3 - 0.45 * i, CR_KNOT_A = -5.55, CR_KNOT_Y = 150;
@@ -22,6 +22,11 @@ const admChest = (e) => [e.x, e.y + 115 * ADM2];   // seated down into cavity, u
 const admRoot = (e, side) => [e.x + side * 112, e.y + 95 * ADM2 + 26];   // petal organs flanking the seated heart
 const admShoulder = (e, side) => admBay(e, side);   // Pat Dec 14: shell centred on socket, hiding damaged flesh
 const admBattery = (e, side) => [e.x + side * 150, e.y + 150];   // flank battery on command-fin plate, visible in its section
+// Dec 14 iris doors (Pat art, one door mirrored): closed pair meets at centre seam over chest cavity
+// (offset 40), open pair slides out to 96 revealing seated heart. Act 3: detach, orbit as pod shields.
+const admDoor = (e, side) => { const [cx, cy] = admChest(e); return [cx + side * (40 + 56 * (e.doorOpen || 0)), cy]; };
+// hit blink strobes 2 of 4 frames under steady fire (Claude Dec 14), only the part hit flashes
+const admLit = (o, FL0) => o.flashT > 0 && (Math.floor(t * 60) & 3) < 2 ? 1 : FL0;
 // section holds (rebuild spec: pan to sections to destroy). Port bay centred, then starboard, then chest.
 const ADM_SEC_X = { port: 414, stbd: -54, chest: 180 };   // pan holds centre each lens bay / the chest
 // Dec 14 Pat on the rig slice: "Could hit a target. No reticle. Couldn't pan to the target if it was available."
@@ -123,7 +128,7 @@ function admAct2Start(e, first) {
       onDeath(o) { partBlast(o.x, o.y, 30, 6, 0); bioSfx.snap(true); spark(o.x, o.y, 22, '#ffb347', 220);   // Dec 14 (Pat): parts never shake
         const [sx, sy] = admShoulder(o.parent, o.side);   // spectacle: the whole shoulder tears off and falls past the player
         (o.parent.falls = o.parent.falls || []).push({ side: o.side, x: sx, y: sy, vy: 26, vx: o.side * 34, rot: 0, vr: o.side * 0.55, t: 0 });
-        showToast('SHOULDER TORN AWAY', '#b8ffcf'); } });
+        } });
     o.boxes = [[0, 0, 38]];
     bioMark(() => ({ x: o.x, y: o.y, r: 38, live: !o.dead && e.stage === 2, broke: o.dead, hit: o.flashT > 0, lk: lockOn === o, ready: !!o.avail }), side < 0 ? 0.4 : 0.8);
     return o;
@@ -145,6 +150,15 @@ function admAct2Start(e, first) {
     return o;
   });
   e.childMax = (ADM_BAY_HP + ADM_BATT_HP) * 2;
+  e.doorOpen = 0; e.revealT = 0;
+  e.doors = [-1, 1].map(side => {
+    const o = spawn({ type: 'adm_iris', part: true, bigPart: true, parent: e, big: true, noTouch: true, side,
+      x: e.x + side * 40, y: 124, hp: 9999, maxhp: 9999, score: 0, em: {}, tt: 0, boxes: [], invuln: true, steal: true,
+      update(o, dt) { o.t += dt; [o.x, o.y] = admDoor(o.parent, o.side); o.avail = false; o.invuln = true; },
+      draw() {}, onDeath(o) {} });
+    o.boxes = [];   // visual armour only: never blocks shots to the fin roots behind it
+    return o;
+  });
 }
 function admChestStart(e) {
   e.sec = 'chest'; e.shield = true; showBanner('ACT 2', 'THE CHEST', '#ffb347', 2.4);
@@ -171,10 +185,12 @@ function admAct2(e, dt) {
   // section pan: hull eases between holds, slow drift sway while holding (Dreadnought grammar)
   const tx = ADM_SEC_X[e.sec] + Math.sin(e.tt * 0.32) * 8;
   e.x += (tx - e.x) * Math.min(1, dt * 0.7);
-  if (e.sec === 'port' && e.bays[0].dead && e.batts[0].dead) { e.sec = 'stbd'; showToast('SHE TURNS', '#ff8f8f'); }
+  if (e.sec === 'port' && e.bays[0].dead && e.batts[0].dead) e.sec = 'stbd';
   else if (e.sec === 'stbd' && e.bays[1].dead && e.batts[1].dead) admChestStart(e);
   if (e.sec === 'chest') e.petal = Math.min(1, e.petal + dt * 0.35);   // chest petals slide open, hold, no stutter
-  if (e.shield && e.roots.length && e.roots.every(o => o.dead)) { e.shield = false; showToast('HEART EXPOSED', '#b8ffcf'); }
+  // fin roots dead: iris doors slide open, heart revealed for a beat before it tears free
+  if (e.shield && e.roots.length && e.roots.every(o => o.dead)) { e.shield = false; e.revealT = 0; cancelBullets(); flash = Math.max(flash, FLASH_WASH); sfx.boom(true, e.x); }
+  if (!e.shield && e.sec === 'chest') { e.doorOpen = Math.min(1, (e.doorOpen || 0) + dt * 0.8); e.revealT = (e.revealT || 0) + dt; }
   if (e.tt < 2.2) return;
   const T = e.tt - 2.2;
   // birth streams: bays take turns pouring pods in a shaped lane
@@ -204,22 +220,42 @@ function admAct2(e, dt) {
   if (e.sec === 'chest') e.breathGap = bioCurtainTick(e, dt, 150, (e.roots || []).filter(o => o.dead).length);
   bioEvery(e, 'spear', 3.0, 2.4, () => { const [fx, fy] = admFace(e), a = aim(fx, fy);
     for (const s of [-1, 1]) bioSpear(fx + s * 10, fy + 8, a + s * 0.16, 278, 5, 6); });
-  if ((e.sec === 'chest' && e.roots.length && e.roots.every(o => o.dead)) || T > 85) admAct3Start(e);
+  if ((e.sec === 'chest' && e.roots.length && e.roots.every(o => o.dead) && (e.revealT || 0) > 1.8) || T > 85) admAct3Start(e);
 }
 function admAct3Start(e) {
   e.stage = 3; e.tt = 0; e.em = {}; e.bite = null; e.ret = null; e.curt = null;
   for (const o of [...e.bays, ...(e.batts || []), ...(e.roots || [])]) if (!o.dead) { o.dead = true; o.gone = true; }
-  e.invuln = false; e.hp = e.maxhp = ADM_HEART_HP; e.childMax = 0; e.boxes = [[0, 0, 34]];
-  e.hullY = e.y; e.x = 180; e.y = 210;
+  for (const o of e.doors || []) { o.dead = true; o.gone = true; }
+  e.invuln = true; e.hp = e.maxhp = ADM_HEART_HP; e.childMax = ADM_POD_HP * 2; e.boxes = [[0, 0, 34]];
+  e.hullY = e.y; e.x = 180; e.y = 210; e.podA = 0;
+  e.pods = [-1, 1].map(side => {
+    const o = spawn({ type: 'adm_pod', part: true, bigPart: true, parent: e, big: true, noTouch: true, side,
+      x: e.x + side * 96, y: e.y, hp: ADM_POD_HP, maxhp: ADM_POD_HP, score: 8000, em: {}, tt: 0, boxes: [],
+      update(o, dt) { o.t += dt; const a = o.parent.podA + (o.side < 0 ? Math.PI : 0);
+        o.x = o.parent.x + Math.cos(a) * 96; o.y = o.parent.y + Math.sin(a) * 62;
+        o.avail = o.parent.stage === 3 && admAvail(o); o.invuln = !o.avail;
+        if (o.avail && !o.parent.dying) { o.tt += dt;
+          bioEvery(o, 'fan', 2.8, 1.2, () => { const aa = aim(o.x, o.y); for (let j = -1; j <= 1; j++) eshotX(o.x, o.y + 26, aa + j * 0.16, 118, { look: 1 }); }); } },
+      draw() {},
+      onDeath(o) { partBlast(o.x, o.y, 30, 6, 0); bioSfx.snap(true); spark(o.x, o.y, 24, '#ffb347', 230);
+        const f = { side: o.side, x: o.x, y: o.y, vy: 30, vx: o.side * 40, rot: 0, vr: o.side * 0.8, t: 0, small: true, pod: true };
+        (o.parent.falls = o.parent.falls || []).push(f); } });
+    o.boxes = [[0, 0, 18]];   // spawn scales bigPart boxes x2.21: ~40 radius shield
+    bioMark(() => ({ x: o.x, y: o.y, r: 32, live: !o.dead && e.stage === 3, broke: o.dead, hit: o.flashT > 0, lk: lockOn === o, ready: !!o.avail }), side < 0 ? 0.2 : 0.6);
+    return o;
+  });
   flash = Math.max(flash, FLASH_WASH + 0.04); cancelBullets();
   sfx.boom(true, e.x); bioSfx.groan && bioSfx.groan(); tone(30, 1.8, 'sawtooth', 0.13, 0.8);
-  bioMark(() => ({ x: e.x, y: e.y, r: 34, live: e.stage === 3 && !e.dead, broke: e.dead, hit: e.flashT > 0, lk: lockOn === e, ready: true }), 0.4);
+  bioMark(() => ({ x: e.x, y: e.y, r: 34, live: e.stage === 3 && !e.dead, broke: e.dead, hit: e.flashT > 0, lk: lockOn === e, ready: !(e.pods || []).some(o => !o.dead) }), 0.4);
   showBanner('ACT 3', 'THE HEART TEARS FREE', '#ff6b7e', 2.6);
-  showToast('IT HARVESTS YOU', '#ff8f8f');
 }
 function admAct3(e, dt) {
   e.tt += dt;
   e.hullY -= dt * 26;   // the blind flagship drifts up and away
+  e.podA = (e.podA || 0) + dt * 0.55;
+  e.invuln = (e.pods || []).some(o => !o.dead);   // pod shields gate the heart: break both doors first
+  for (const f of e.falls || []) { f.t += dt; f.vy += dt * 130; f.x += f.vx * dt; f.y += f.vy * dt; f.rot += f.vr * dt; }
+  e.falls = (e.falls || []).filter(f => f.y < H + 220);
   const low = e.hp < e.maxhp * 0.45;
   if (!e.bite) {
     e.x = 180 + Math.sin(e.tt * 0.7) * 92;
@@ -267,8 +303,8 @@ function admBiteTick(e, dt) {
       const caught = player.alive && player.inv <= 0 && Math.hypot(player.x - b.tx, player.y - b.ty) < 48;
       if (caught && !b.tease) admSteal(e, b);
       else if (!b.tease) {
-        e.punish = 2.6; showToast('EXPOSED', '#b8ffcf'); spark(b.hx, b.hy, 14, '#b8ffcf', 160);
-      } else showToast('IT TASTED THE AIR', '#ff8f8f');
+        e.punish = 2.6; spark(b.hx, b.hy, 14, '#b8ffcf', 160);
+      }
     }
   } else if (b.st === 'hold') {
     if (b.t >= (b.tease ? 0.5 : 0.85)) { b.st = 'back'; b.t = 0; }
@@ -314,30 +350,31 @@ function crDraw(e) {
         ctx.drawImage(T.im, q(cx - ccx), q(cy - ccy), T.w, T.h);
       }
     }
-    const u = e.phase === 'enter' ? 0 : (e.keelU || 0);
-    const ky = -300 + 330 * (u * u * (3 - 2 * u));
-    if (ky > -320) {
-      ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.beginPath(); ctx.ellipse(180, ky + 215, 165, 42, 0, 0, TAU); ctx.fill();
-      spr('bio_adm_keel', 180, ky, 0.92, 0);
-      spr('bio_adm_fringe', 74, ky + 120, 0.62, 0.5); spr('bio_adm_fringe', 286, ky + 120, 0.62, -0.5);
-    }
-    return;
+    return;   // keel climb cut for good (Pat): no entry draw, no off-grid scales
   }
   if (e.stage === 2) {
     // spectacle rig: hull base (sockets exposed) -> seated heart -> mirrored shoulder shells -> glow.
     // Bronze only (Pat: gold = pickups). Off-section shoulder dark/armoured, current section lit.
-    FL = e.flashT > 0 ? 1 : FL0;
+    FL = admLit(e, FL0);
     spr('bio_adm2_hull', e.x, e.y, ADM2_HULL_SC, 0);
     FL = FL0;
     const [cx, cy] = admChest(e);
     spr('bio_adm2_heart', cx, cy, ADM2_HEART_SC, 0);   // seated upright, no overlay (Pat: crooked/floating pieces)
     glowDot(cx, cy, 30 + 9 * Math.sin(e.t * 6), 'rgba(255,160,70,0.32)');
+    for (const o of e.doors || []) {   // iris doors over chest cavity, mirrored pair, centre seam closed
+      const [dx, dy] = admDoor(e, o.side);
+      ctx.save(); FL = admLit(o, FL0);
+      if (o.side > 0) { ctx.translate(2 * dx, 0); ctx.scale(-1, 1); }
+      spr('bio_adm2_iris', dx, dy, 1, 0);
+      FL = FL0; ctx.restore();
+      glowDot(dx + o.side * 18, dy - 62, 12 + 3 * Math.sin(e.t * 6 + o.side), 'rgba(255,160,70,0.45)');
+    }
     for (const o of e.bays) {
       if (o.dead) { glowDot(o.x, o.y, 26, 'rgba(120,20,36,0.5)');   // exposed socket flesh
         if (Math.random() < 0.12) spark(o.x + rand(-12, 12), o.y + rand(-12, 12), 1, '#ff9a5a', 50); continue; }
       const [sx, sy] = admShoulder(e, o.side);
       ctx.save();
-      FL = o.flashT > 0 ? 1 : FL0;
+      FL = admLit(o, FL0);
       if (o.side < 0) { ctx.translate(2 * sx, 0); ctx.scale(-1, 1); spr('bio_adm2_shoulder', sx, sy, ADM2_SH_SC, 0); }
       else spr('bio_adm2_shoulder', sx, sy, ADM2_SH_SC, 0);
       FL = FL0; ctx.restore();
@@ -360,20 +397,29 @@ function crDraw(e) {
     spr('bio_adm2_hull', 180, e.hullY, ADM2_HULL_SC, 0);   // no free-rotation tilt (Claude Dec 14)
     ctx.restore();
   }
-  FL = e.flashT > 0 ? 1 : FL0;
+  FL = admLit(e, FL0);
   spr('bio_adm2_heart_free', e.x, e.y, ADM2_FREE_SC, 0);   // upright, no fringe floaters (Pat)
   FL = FL0;
   const pulse = 0.6 + 0.4 * Math.sin(e.t * (e.punish > 0 ? 14 : 6));
   glowDot(e.x, e.y + 6, 30 * pulse + 12, e.punish > 0 ? 'rgba(150,255,200,0.4)' : 'rgba(255,90,110,0.35)');
+  for (const o of e.pods || []) if (!o.dead) {   // detached iris doors orbit as pod shields
+    ctx.save(); FL = admLit(o, FL0);
+    if (o.side > 0) { ctx.translate(2 * o.x, 0); ctx.scale(-1, 1); }
+    spr('bio_adm2_iris_pod', o.x, o.y, 1, 0);
+    FL = FL0; ctx.restore();
+    glowDot(o.x + o.side * 12, o.y - 40, 10 + 3 * Math.sin(e.t * 6 + o.side), 'rgba(255,160,70,0.5)');
+  }
+  for (const f of e.falls || []) if (f.pod) admFallDraw(f);
   admBiteDraw(e); bioReticleDraw(e);
 }
 
 // Falling shells: rotsprite turn frames baked at art size (15-degree steps, nearest pixel), small
 // version separately cut at bake time — no free rotation, no draw-time scale (Claude Dec 14).
-let ADM_FALL = undefined;
-function admFallBake() {
-  if (ADM_FALL !== undefined) return ADM_FALL;
-  const s = SPR['bio_adm2_shoulder']; if (!s || !artOk('bio_adm2_shoulder')) return (ADM_FALL = null);
+let ADM_FALL = {};
+function admFallBake(key) {
+  key = key || 'bio_adm2_shoulder';
+  if (ADM_FALL[key] !== undefined) return ADM_FALL[key];
+  const s = SPR[key]; if (!s || !artOk(key)) return (ADM_FALL[key] = null);
   const mk = (sc) => {
     const w = Math.max(1, Math.round(s.w * sc)), h = Math.max(1, Math.round(s.h * sc));
     const base = document.createElement('canvas'); base.width = w; base.height = h;
@@ -395,12 +441,12 @@ function admFallBake() {
     }
     return { frames, D };
   };
-  const full = mk(ADM2_SH_SC), small = mk(ADM2_SH_SC * 0.62);
-  return (ADM_FALL = full && small ? { full, small } : null);
+  const full = mk(1), small = mk(0.62);
+  return (ADM_FALL[key] = full && small ? { full, small } : null);
 }
 function admFallDraw(f) {
-  const B = admFallBake(); if (!B) return;
-  const set = f.small ? B.small : B.full;
+  const B = admFallBake(f.pod ? 'bio_adm2_iris_pod' : 'bio_adm2_shoulder'); if (!B) return;
+  const set = f.pod ? B.full : (f.small ? B.small : B.full);
   const rot = f.side < 0 && !f.small ? -f.rot : f.rot;
   const i = ((Math.round(rot / (Math.PI / 12)) % 24) + 24) % 24;
   ctx.save(); ctx.imageSmoothingEnabled = false;
@@ -411,7 +457,7 @@ function admFallDraw(f) {
 function admPartDraw(o) {   // solid readable hull part: bone plate, bronze rim, wine socket, amber orb, barrel
   ctx.save(); ctx.translate(o.x, o.y);
   ctx.fillStyle = '#17121c'; ctx.beginPath(); ctx.moveTo(0,-34); ctx.lineTo(30,-14); ctx.lineTo(24,24); ctx.lineTo(0,36); ctx.lineTo(-24,24); ctx.lineTo(-30,-14); ctx.closePath(); ctx.fill();
-  ctx.fillStyle = o.flashT > 0 ? '#fff2d8' : '#d8cfba'; ctx.beginPath(); ctx.moveTo(0,-30); ctx.lineTo(26,-12); ctx.lineTo(20,21); ctx.lineTo(0,32); ctx.lineTo(-20,21); ctx.lineTo(-26,-12); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = o.flashT > 0 && (Math.floor(t * 60) & 3) < 2 ? '#fff2d8' : '#d8cfba'; ctx.beginPath(); ctx.moveTo(0,-30); ctx.lineTo(26,-12); ctx.lineTo(20,21); ctx.lineTo(0,32); ctx.lineTo(-20,21); ctx.lineTo(-26,-12); ctx.closePath(); ctx.fill();
   ctx.strokeStyle = '#8a6a3a'; ctx.lineWidth = 2.5; ctx.stroke();
   ctx.fillStyle = '#5a1420'; ctx.beginPath(); ctx.ellipse(0,0,15,17,0,0,TAU); ctx.fill();
   ctx.fillStyle = '#ffb347'; ctx.beginPath(); ctx.arc(0,0,7+Math.sin(o.t*6)*1.2,0,TAU); ctx.fill();
