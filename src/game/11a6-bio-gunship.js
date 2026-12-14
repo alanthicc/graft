@@ -58,8 +58,8 @@ function bioGunship(x, o) {
       for (const [u, v] of MG_DATA.engines) {
         const [gx, gy] = mgPt(e, u, v), L = 8 + e.thr * 14;
         for (let k = 0; k < 5; k++) { const f = k / 4, fl = 0.85 + 0.3 * Math.sin(e.t * 31 + k * 1.7 + u);
-          glowDot(gx, gy - 1 - f * L * fl, (6.5 - f * 3.5) * (0.8 + e.thr * 0.25), 'rgba(200,232,255,' + (0.6 * (1 - f * 0.6) * Math.min(1, e.thr)).toFixed(3) + ')'); }
-        glowDot(gx, gy + 1, 5.5, 'rgba(240,250,255,0.65)');
+          glowDot(gx, gy - 1 - f * L * fl, (6.5 - f * 3.5) * (0.8 + e.thr * 0.25), 'rgba(255,214,160,' + (0.6 * (1 - f * 0.6) * Math.min(1, e.thr)).toFixed(3) + ')'); }
+        glowDot(gx, gy + 1, 5.5, 'rgba(255,236,200,0.65)');
       }
       // the body: whole while no plate is off; then the flesh, what stays, and the plates still on
       const pf = FL;
@@ -69,14 +69,18 @@ function bioGunship(x, o) {
         const P = MG_DATA.plates; for (let i = e.pl; i < P.length; i++) spr(P[i][0], e.x, e.y, 1, 0);
       }
       FL = false;
+      // Dec 13 6:56 PM (Pat: "a glowing amber core where its heart would be... crank it up, i want to see it spilling light
+      // onto the ship"): the heart's light on the hull (bio_mg_H, by tools/art/fx/bio_gunship_tone.py), breathing, flaring
+      // as it charges; still under every bullet
+      sprGlow('bio_mg_H', e.x, e.y, 1, 0, 0.75 + 0.25 * pul + 0.9 * ch);
       // the light: the veins glow over their dim grooves, breathing, brighter as the core charges
       sprGlow('bio_mg_L', e.x, e.y, 1, 0, 0.4 + 0.15 * pul + 0.45 * ch);   // Dec 13 (Pat): stronger, so it reads in a fight
       const [ox, oy] = mgPt(e, 0, 0), ga = (0.3 + 0.1 * pul + 0.3 * ch).toFixed(3);
       for (const [u, v] of MG_DATA.glow) glowDot(ox + u, oy + v, 5, 'rgba(255,160,60,' + ga + ')');
       const [cx, cy] = mgPt(e, ...MG_DATA.core);
-      glowDot(cx, cy, 20 + 6 * ch, 'rgba(255,150,50,' + (0.16 + 0.06 * pul + 0.14 * ch).toFixed(3) + ')');
-      glowDot(cx, cy, 11 + 5 * ch, 'rgba(255,165,60,' + (0.45 + 0.15 * pul + 0.3 * ch).toFixed(3) + ')');
-      glowDot(cx, cy, 4, 'rgba(255,228,170,' + (0.7 + 0.3 * ch).toFixed(3) + ')');
+      glowDot(cx, cy, 26 + 8 * ch, 'rgba(255,150,50,' + (0.24 + 0.08 * pul + 0.18 * ch).toFixed(3) + ')');
+      glowDot(cx, cy, 12 + 6 * ch, 'rgba(255,170,70,' + (0.6 + 0.15 * pul + 0.25 * ch).toFixed(3) + ')');
+      glowDot(cx, cy, 5, 'rgba(255,236,190,' + (0.85 + 0.15 * ch).toFixed(3) + ')');
       if (q >= 1.1 && q < 2.1) {   // the charge runs down the spine from the core to the ports
         const s = (q - 1.1) / 1.0, last = MG_DATA.ports[2][1];
         for (let k = 0; k < 3; k++) { const y = cy + (last - MG_DATA.core[1]) * ((s * 1.25 - k * 0.12) % 1); if (y > cy) glowDot(cx - 0.5, y, 4.5 - k, 'rgba(255,190,90,' + (0.5 - k * 0.12).toFixed(3) + ')'); }

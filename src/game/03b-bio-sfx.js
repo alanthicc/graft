@@ -23,15 +23,22 @@ const bioSfx = {
       sv('sine', f * 2.76, 0, 0.08, 0.02, { delay: 0.05 + i * 0.03 });
     }
   },
-  // a star medal caught: the chain note (sfx.bud) over a struck medal, duller bronze, brighter longer gold
+  // a star medal caught. Dec 13 (Pat: "The Medals sound im not in love with"): no more chime. A heavy struck metal
+  // star instead: a low thump of weight landing, a short clank with inharmonic partials (cast metal, not a bell), a
+  // grit tick. Bronze is dull and short, silver brighter, gold rings longer with a second clank. Pitch climbs a little
+  // with the chain level, so the climb still reads.
   medal(tier, lv) {
-    sfx.bud(lv);   // the chain note always climbs
-    if (!gate('bmedal', 40)) return;   // Dec 13 overnight: the struck ring is gated — a medal stream or the end-of-stage home pull catches many in a few frames and the rings stacked, worse since the volume pass
-    const f = [1320, 1760, 2350][tier | 0] * (0.98 + Math.random() * 0.04), ring = [0.14, 0.22, 0.36][tier | 0];
-    sv('sine', f, 0, ring, 0.1, { verb: 0.35 });          // Dec 13: ~3x louder and longer (Pat could hardly hear them)
-    sv('sine', f * 2.4, 0, ring * 0.6, 0.04);
-    sv('triangle', f * 0.5, 0, ring * 0.7, 0.05, { verb: 0.3 });
-    sn(0.015, 0.14, 'bandpass', 5200, 0, { q: 2 });
+    // Dec 13 7 PM (Pat: "The Medals sound im not in love with"): a heavy struck clank that climbs with the chain, in place
+    // of the bright ring and the separate chain note; one gate so a stream of medals can't stack
+    if (!gate('bmedal', 40)) return;
+    const T = tier | 0, up = Math.pow(2, Math.min(10, lv | 0) / 36), f = [430, 520, 610][T] * up * (0.98 + Math.random() * 0.04);
+    const ring = [0.09, 0.14, 0.24][T];
+    sv('sine', 170, 70, 0.1, 0.2, { dirt: true });
+    sv('triangle', f, f * 0.97, ring, 0.09, { verb: 0.25 });
+    sv('sine', f * 2.31, 0, ring * 0.7, 0.05);
+    sv('sine', f * 3.87, 0, ring * 0.4, 0.025 + 0.01 * T);
+    sn(0.03, 0.16, 'bandpass', 2600, 900, { q: 3 });
+    if (T === 2) { sv('triangle', f * 1.5, 0, 0.3, 0.05, { delay: 0.07, verb: 0.45 }); sv('sine', f * 3.46, 0, 0.18, 0.02, { delay: 0.07 }); }
   },
   // a bone plate snapping off (Ossuary parts): a dry crack, a hollow knock, a short creak of the socket
   snap(big) {

@@ -244,15 +244,15 @@ function osDraw(e) {
       spr(HULL, e.x + (q.dx || 0), e.y + (q.dy || 0), 1, 0); ctx.restore(); }
   } else spr(HULL, e.x, e.y, 1, 0);
   for (const k of ['TL', 'BL', 'TR', 'BR', 'AL', 'AR']) if (!e.lost.includes(k)) { FL = lit(k); spr('bio_b4_' + k, e.x, e.y, 1, 0); FL = FL0; }
-  sprGlow('bio_b4_glow', e.x, e.y, 1, 0, 0.8 + 0.5 * Math.sin(e.clock * 4));
-  if (HULL === 'bio_os_dmg') sprGlow('bio_os_dmg_glow', e.x, e.y, 1, 0, 0.55 + 0.35 * Math.sin(e.clock * 3.1) + 0.25 * (1 - Math.max(0, e.hp) / (e.maxhp || 1)));   // the seams breathe and burn hotter as it dies
+  sprGlow('bio_b4_glow', e.x, e.y, 1, 0, 1.3 + 0.5 * Math.sin(e.clock * 4));
+  if (HULL === 'bio_os_dmg') sprGlow('bio_os_dmg_glow', e.x, e.y, 1, 0, 1.0 + 0.35 * Math.sin(e.clock * 3.1) + 0.5 * (1 - Math.max(0, e.hp) / (e.maxhp || 1)));   // Dec 13 6:57 PM (Pat: "crank it up on the Ossuary"): over 1 it lays a second pass   // the seams breathe and burn hotter as it dies
   // a weakened part glows hot from inside; a lost part's socket is an open amber wound
-  for (const k in e.by) { const o = e.by[k]; if (o.dead || !(o.maxhp > 0)) continue; const f = o.hp / o.maxhp; if (f < 0.6) glowDot(o.x, o.y, 6 + 8 * (0.6 - f) + 2 * Math.sin(t * 13 + o.u), 'rgba(255,140,50,' + (0.25 + 0.6 * (0.6 - f)).toFixed(3) + ')'); }
+  for (const k in e.by) { const o = e.by[k]; if (o.dead || !(o.maxhp > 0)) continue; const f = o.hp / o.maxhp; if (f < 0.6) glowDot(o.x, o.y, 10 + 16 * (0.6 - f) + 2 * Math.sin(t * 13 + o.u), 'rgba(255,140,50,' + (0.3 + 0.9 * (0.6 - f)).toFixed(3) + ')'); }
   for (const k of e.lost) { const [x, y] = osAt(e, ...OS_SOCK[k]), A = k[0] === 'A' ? 1.4 : 1;
-    glowDot(x, y, 12 * A, 'rgba(120,20,36,0.55)'); glowDot(x, y, (5 + 1.5 * Math.sin(t * 9 + x)) * A, 'rgba(255,150,60,0.75)'); }
-  const [mx, my] = osAt(e, ...OS_MOUTH); glowDot(mx, my, (e.ph === 3 ? 18 : 10) + 3 * Math.sin(e.clock * 12), 'rgba(255,154,42,' + (e.ph === 3 ? 0.8 : 0.45) + ')');
+    glowDot(x, y, 22 * A, 'rgba(255,120,40,0.22)'); glowDot(x, y, 12 * A, 'rgba(120,20,36,0.55)'); glowDot(x, y, (6 + 1.5 * Math.sin(t * 9 + x)) * A, 'rgba(255,160,70,0.9)'); }
+  const [mx, my] = osAt(e, ...OS_MOUTH); glowDot(mx, my, (e.ph === 3 ? 40 : 26) + 4 * Math.sin(e.clock * 12), 'rgba(255,140,40,' + (e.ph === 3 ? 0.32 : 0.2) + ')'); glowDot(mx, my, (e.ph === 3 ? 20 : 13) + 3 * Math.sin(e.clock * 12), 'rgba(255,164,60,' + (e.ph === 3 ? 0.9 : 0.6) + ')');
   // phase 3: the faces burn hotter as they are hurt
-  if (e.ph === 3 && e.maxhp > 0) { const f = 1 - Math.max(0, e.hp) / e.maxhp; for (const [u, v] of OS_FACES) { const [x, y] = osAt(e, u, v); glowDot(x, y + 2, 6 + 7 * f + 1.5 * Math.sin(t * 15 + u), 'rgba(255,120,40,' + (0.15 + 0.45 * f).toFixed(3) + ')'); } }
+  if (e.ph === 3 && e.maxhp > 0) { const f = 1 - Math.max(0, e.hp) / e.maxhp; for (const [u, v] of OS_FACES) { const [x, y] = osAt(e, u, v); glowDot(x, y + 2, 14 + 12 * f + 2 * Math.sin(t * 15 + u), 'rgba(255,120,40,' + (0.12 + 0.25 * f).toFixed(3) + ')'); glowDot(x, y + 2, 6 + 7 * f + 1.5 * Math.sin(t * 15 + u), 'rgba(255,150,60,' + (0.3 + 0.55 * f).toFixed(3) + ')'); } }
   // the broken-off parts tumbling away
   for (const q of e.falls) { ctx.save(); ctx.globalAlpha = Math.min(1, q.life / q.max * 3); const n = ((Math.round(q.fr) % 8) + 8) % 8; spr(q.key + n, Math.round(q.x), Math.round(q.y), 1, 0); ctx.restore(); }
 }

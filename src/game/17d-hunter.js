@@ -52,14 +52,46 @@ function hvChainDraw(X, Y) {
     for (const [dx, dy, c] of HV_CHARM[nm]) { ctx.fillStyle = c; ctx.fillRect(X + x1 + dx, Y + y1 + dy, 1, 1); }
   });
 }
-// one sash tail: its rows slide sideways, more toward the frayed end (trail + ripple)
+// one sash tail: its rows slide sideways, more toward the frayed end (trail + ripple).
+// Dec 13 (Pat: "wondering if we should exaggerate their length... having them trail might be a cool effect"): the
+// cloth is spliced longer. Rows 0..HV_CUT-1 are the sprite's own; then HV_EXT rows of the same cloth (each a body row
+// of the sprite, cycled, its opaque span resampled to a width that narrows toward the end, nearest pixels only);
+// then the sprite's own frayed end. The slide grows with the length, so the long tail trails and ripples further.
+let HV_EXT = 40;   // Dec 13 6:53 PM Pat picked the 2x sash
+const HV_CUT = 33, HV_BODY = [24, 33], HV_SPAN = {};
+function hvSpans(k, s) {
+  if (HV_SPAN[k] !== undefined) return HV_SPAN[k];
+  try {
+    const c = document.createElement('canvas'); c.width = s.w; c.height = s.h; const g = c.getContext('2d'); g.drawImage(s.im, 0, 0);
+    const d = g.getImageData(0, 0, s.w, s.h).data, sp = [];
+    for (let r = 0; r < s.h; r++) { let a = -1, b = -1; for (let x = 0; x < s.w; x++) if (d[(r * s.w + x) * 4 + 3] > 128) { if (a < 0) a = x; b = x; } sp.push([a, b]); }
+    return (HV_SPAN[k] = sp);
+  } catch (e) { return (HV_SPAN[k] = null); }
+}
 function hvTail(k, X, Y, root, off, ph) {
   const s = SPR[k]; if (!s || !artOk(k)) return;
   const im = s.im, w = s.w, h = s.h, left = X + root[0] + off[0], top = Math.round(Y + root[1] + off[1]);
-  for (let r = 0; r < h; r++) {
-    const u = r / (h - 1), dx = HV.lag * Math.pow(u, 1.5) + (0.6 + 1.6 * u) * u * Math.sin(t * TAU * 2.6 - 5.5 * u + ph);
-    ctx.drawImage(im, 0, r, w, 1, Math.round(left + dx), top + r, w, 1);
+  const sp = HV_EXT > 0 ? hvSpans(k, s) : null, E = sp ? HV_EXT : 0, H = h + E, gain = 1 + 0.9 * E / h;
+  const slide = (R) => { const u = R / (H - 1); return HV.lag * gain * Math.pow(u, 1.5) + (0.6 + 1.6 * gain * u) * u * Math.sin(t * TAU * 2.6 - 5.5 * u * gain + ph); };
+  const cut = E ? HV_CUT : h;
+  for (let r = 0; r < cut; r++) ctx.drawImage(im, 0, r, w, 1, Math.round(left + slide(r)), top + r, w, 1);
+  if (!E) return;
+  // the spliced cloth: centre carries on from the cut row with the sprite's own drift, damped toward straight down
+  const [a0, b0] = sp[HV_CUT - 1], [a1, b1] = sp[HV_BODY[0]], c0 = (a0 + b0) / 2, drift = ((a0 + b0) - (a1 + b1)) / 2 / (HV_CUT - 1 - HV_BODY[0]), w0 = b0 - a0 + 1;
+  const [ea, eb] = sp[HV_CUT], we = Math.max(2, eb - ea + 1), n = HV_BODY[1] - HV_BODY[0];
+  for (let j = 0; j < E; j++) {
+    const u = j / E, q = (j >> 1) % (2 * n - 2), sr = HV_BODY[0] + (q < n ? q : 2 * n - 2 - q), [sa, sb] = sp[sr]; if (sa < 0) continue;
+    const ww = Math.max(we, Math.round(w0 + (we - w0) * u)), sw = sb - sa + 1;
+    const cx = c0 + drift * j * (1 - 0.5 * u), x0 = Math.round(left + cx - ww / 2 + 0.5 + slide(HV_CUT + j)), y = top + HV_CUT + j;
+    for (let i = 0; i < ww; i++) {
+      // ragged: now and then an edge pixel is missing, more toward the singed end
+      if ((i === 0 || i === ww - 1) && ((j * 13 + i * 7 + (k === 'hv_tl' ? 0 : 5)) % 11) < 3 * u) continue;
+      ctx.drawImage(im, sa + Math.min(sw - 1, Math.floor(i * sw / ww)), sr, 1, 1, x0 + i, y, 1, 1);
+    }
   }
+  // the sprite's own frayed end, after the splice; it keeps the narrowed centre line
+  const ce = c0 + drift * E * 0.5, sh = Math.round(ce - (ea + eb) / 2);
+  for (let r = HV_CUT; r < h; r++) ctx.drawImage(im, 0, r, w, 1, Math.round(left + sh + slide(E + r)), top + E + r, w, 1);
 }
 // draws the hunter ship; returns the hull's sprite key (for the stage-step flash), or null if its art isn't there
 function drawHunter(p, X, Y) {

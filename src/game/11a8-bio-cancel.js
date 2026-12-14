@@ -54,5 +54,5 @@ function bioDeathClear() {
   let k = 0;
   for (const b of eBullets) if ((k++ & 1) === 0) parts.push({ x: b.x, y: b.y, vx: rand(-15, 15), vy: rand(-30, 10), life: 0.35, max: 0.35, size: 2.2, kind: 'spark', color: '#f3e6e8' });
   eBullets.length = 0;
-  flash = Math.max(flash, FLASH_WASH + 0.04);
+  flash = Math.max(flash, 0.62);   // Dec 13 (Pat didn't notice it): a full white (0.8) held a moment, then fading over ~0.6 s
 }

@@ -51,15 +51,17 @@ function bioMidLayers() {
 // past. Still behind every ship and bullet, cut dark, and only one or two on screen at a time; it slides with the full
 // side pan (it is nearest). 2:39 PM (Pat: "more dynamic floating directions"): each piece takes its own heading (most
 // fall at a slant, some cut across from a side) and many tumble, stepping through turn frames made every 45 degrees in
-// the cut (bio_debNNr1..7), so nothing is turned in the game.
-const DEB_N = 24, DEB_SLOT = 1.1;
+// the cut (bio_debNNr1..), so nothing is turned in the game. 6:50 PM (Pat: "flys maybe a little too fast sometimes, and the
+// pieces that are turning need more turning frames"): top speed cut from 540 to 400, and only the smaller pieces tumble,
+// stepping a frame every 15 degrees (24 frames) at up to about two thirds of a turn a second; big pieces just drift.
+const DEB_N = 24, DEB_SLOT = 1.1, DEB_F = 24;
 function bioNearLayer() {
   if (!artOk('bio_deb00')) return;
   const nx = -(camPx() * 0.5), q = v => Math.round(v * PXS) / PXS;
-  for (let s = Math.floor(bgT / DEB_SLOT) - 3; s <= Math.floor(bgT / DEB_SLOT); s++) {
+  for (let s = Math.floor(bgT / DEB_SLOT) - 4; s <= Math.floor(bgT / DEB_SLOT); s++) {
     if (s < 2 || hash(s * 2.3 + 7) < 0.35) continue;
     const id = 'bio_deb' + String(Math.floor(hash(s * 4.1) * DEB_N)).padStart(2, '0'), age = bgT - s * DEB_SLOT;
-    const v = 300 + hash(s * 6.7) * 240, side = hash(s * 1.7) < 0.22;
+    const v = 230 + hash(s * 6.7) * 170, side = hash(s * 1.7) < 0.22;
     let x, y, vx, vy;
     if (side) {                                         // cuts across from one side, drifting down a little
       const dir = hash(s * 5.9) < 0.5 ? 1 : -1, a = (0.15 + hash(s * 7.7) * 0.35);
@@ -71,8 +73,8 @@ function bioNearLayer() {
       x = -60 + hash(s * 9.3) * 480 - vx * 0.6 + vx * age; y = -60 + vy * age;
     }
     if (y > H + 80 || x < -200 || x > W + 200) continue;
-    const spin = hash(s * 8.1) < 0.3 ? 0 : (hash(s * 3.9) - 0.5) * 2.6;   // turns a second, either way
-    const fi = ((Math.floor((hash(s * 2.9) + spin * age) * 8) % 8) + 8) % 8, S = SPR[fi ? id + 'r' + fi : id] || SPR[id];
+    const tumbles = !!SPR[id + 'r1'], spin = !tumbles || hash(s * 8.1) < 0.2 ? 0 : (hash(s * 3.9) < 0.5 ? -1 : 1) * (0.25 + hash(s * 6.1) * 0.4);   // turns a second
+    const fi = tumbles ? ((Math.floor((hash(s * 2.9) + spin * age) * DEB_F) % DEB_F) + DEB_F) % DEB_F : 0, S = SPR[fi ? id + 'r' + fi : id] || SPR[id];
     if (hash(s * 3.3) < 0.5) ctx.drawImage(S.im, q(nx + x - S.w / 2), q(y - S.h / 2), S.w, S.h);
     else { ctx.save(); ctx.translate(q(nx + x + S.w / 2), q(y - S.h / 2)); ctx.scale(-1, 1); ctx.drawImage(S.im, 0, 0, S.w, S.h); ctx.restore(); }
   }

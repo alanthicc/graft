@@ -24,9 +24,9 @@ def key(path):
   rgb[fix, 0] -= ex[fix] * 0.95; rgb[fix, 2] -= ex[fix] * 0.95
   return np.dstack([np.clip(rgb, 0, 255), al * 255])
 rgba = key(SRC)
-def shrink(arr, w, gain):
+def shrink(arr, w, gain, h=None):
     im = Image.fromarray(arr.astype(np.uint8), 'RGBA')
-    h = round(im.height * w / im.width)
+    h = h or round(im.height * w / im.width)
     # premultiply for a clean filtered shrink
     p = arr.copy(); p[..., :3] *= p[..., 3:] / 255
     s = np.asarray(Image.fromarray(p.astype(np.uint8), 'RGBA').resize((w, h), Image.LANCZOS)).astype(np.float32)
@@ -85,19 +85,30 @@ for i, o in enumerate(objs):
 # close debris: every piece on the sheet, shrunk to about a third (near the camera, so big), much darker so the near
 # layer never competes with the bullets
 DEB = os.path.join(ROOT, 'art/gen/bioarmour/s2_debris_gemini_v1.png'); GAIN_D = 0.48
+DEB_F, DEB_SPIN_MAX = 24, 40000          # turn frames per tumbling piece; pieces bigger than this (source px) don't tumble
 D = key(DEB); m = ndimage.binary_dilation(D[..., 3] > 40, iterations=4)
 lab, n = ndimage.label(m); objs = [o for o in ndimage.find_objects(lab) if (o[0].stop - o[0].start) * (o[1].stop - o[1].start) > 1500]
 objs.sort(key=lambda o: (o[0].start // 200, o[1].start))
 for i, o in enumerate(objs):
     k = lab[o][lab[o] > 0]; lid = np.bincount(k).argmax()
     cut = D[o].copy(); cut[..., 3] *= (lab[o] == lid)
-    put(f'bio_deb{i:02d}', quant(shrink(cut, max(12, round(cut.shape[1] * 0.32)), GAIN_D), 40))
-    # Dec 13 2:39 PM (Pat: "more dynamic floating directions for the debris"): turn frames every 45 degrees, made at
-    # full size then shrunk the same way, so pieces tumble with no rotation in the game. Frame 0 is the piece above.
-    pad = np.pad(cut, ((40, 40), (40, 40), (0, 0)))
-    for r in range(1, 8):
-        rr = np.asarray(Image.fromarray(premul(pad).astype(np.uint8), 'RGBA').rotate(r * 45, Image.BICUBIC, expand=True)).astype(np.float32)
+    put(f'bio_deb{i:02d}', quant(shrink(cut, max(6, 2 * round(cut.shape[1] * 0.16)), GAIN_D, max(6, 2 * round(cut.shape[0] * 0.16))), 40))
+    # Dec 13 2:39 PM (Pat: "more dynamic floating directions for the debris"): turn frames, made at full size then shrunk
+    # the same way, so pieces tumble with no rotation in the game. Frame 0 is the piece above.
+    # Dec 13 6:50 PM (Pat: "the pieces that are turning need more turning frames, they look a little odd when they
+    # rotate"): only the smaller pieces tumble now, with a frame every 15 degrees (was 45), and every frame is cut
+    # square around the same turning centre at an even size, so the piece no longer hops as it turns. The big pieces
+    # drift without turning (heavy, and their frames would not fit in the page).
+    for f in os.listdir(OUT):
+        if f.startswith(f'bio_deb{i:02d}r'): os.remove(os.path.join(OUT, f)); man.pop(f[:-4], None)
+    if cut.shape[0] * cut.shape[1] > DEB_SPIN_MAX: continue
+    pad = np.pad(cut, ((60, 60), (60, 60), (0, 0)))
+    for r in range(1, DEB_F):
+        rr = np.asarray(Image.fromarray(premul(pad).astype(np.uint8), 'RGBA').rotate(r * 360 / DEB_F, Image.BICUBIC, expand=True)).astype(np.float32)
         a_ = rr[..., 3:] / 255; rr[..., :3] = np.where(a_ > 0.01, rr[..., :3] / np.maximum(a_, 0.01), 0)
-        ys, xs = np.nonzero(rr[..., 3] > 8); rr = rr[ys.min():ys.max() + 1, xs.min():xs.max() + 1]
-        put(f'bio_deb{i:02d}r{r}', quant(shrink(rr, max(12, round(rr.shape[1] * 0.32)), GAIN_D), 40))
+        ys, xs = np.nonzero(rr[..., 3] > 8); cy, cx = rr.shape[0] / 2, rr.shape[1] / 2
+        hy = int(np.ceil(max(cy - ys.min(), ys.max() + 1 - cy))); hx = int(np.ceil(max(cx - xs.min(), xs.max() + 1 - cx)))
+        rr = rr[int(cy) - hy:int(cy) + hy, int(cx) - hx:int(cx) + hx]
+        w = max(6, 2 * round(rr.shape[1] * 0.16)); h = max(6, 2 * round(rr.shape[0] * 0.16))
+        put(f'bio_deb{i:02d}r{r}', quant(shrink(rr, w, GAIN_D, h), 40))
 json.dump(man, open(man_p, 'w'), indent=1, sort_keys=True)
