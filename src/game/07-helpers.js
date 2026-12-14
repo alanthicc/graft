@@ -93,9 +93,9 @@ function popup(x, y, txt, color, size) {
   }
   parts.push({ x, y, vx: 0, vy: -32, life: 1, max: 1, kind: 'text', txt, color: color || '#e6f2ea', size });   // Dec 9 (Pat): big kills pop bigger than medal pops, so size is per popup
 }
-function bigBlast(x, y, spread, count) {
+function bigBlast(x, y, spread, count, quiet) {   // quiet: a heavy's death, not a boss's — blasts without the boss impact (Dec 13 Pat: shake only for mid/end bosses)
   for (let i = 0; i < count; i++) later(i * 0.1, () => explode(x + rand(-spread, spread), y + rand(-spread, spread), rand(1.2, 2)));
-  later(count * 0.1, () => { if (bossRef && (BANK.sx_big_enemy || []).length) { explode(x, y, 3); } else { sfx.bossDeath(x); explode(x, y, 3); } impact('boss'); });   // Dec 3: a phase change (the boss lives on) keeps the big blast
+  later(count * 0.1, () => { if (bossRef && (BANK.sx_big_enemy || []).length) { explode(x, y, 3); } else { sfx.bossDeath(x); explode(x, y, 3); } if (!quiet) impact('boss'); });   // Dec 3: a phase change (the boss lives on) keeps the big blast
 }
 // v52: a boss part breaking (a Dreadnought cannon, a Halberd gunship). Pat: the boss blast's white flash wiped the
 // bullets every time one died, which erased the challenge. This one is all fire, plating and shake, with no white,

@@ -102,7 +102,7 @@ function bioGunship(x, o) {
       for (const f of e.falls) { ctx.globalAlpha = Math.min(1, f.life / f.max * 2.5); spr(f.key, Math.round(f.x), Math.round(f.y), 1, 0); }
       ctx.globalAlpha = 1; FL = pf;
     },
-    onDeath(e) { for (const f of e.falls) parts.push(f); e.falls = []; bigBlast(e.x, e.y, 50, 7); for (const tu of e.tur) if (!tu.dead) { tu.dead = true; } } });
+    onDeath(e) { for (const f of e.falls) parts.push(f); e.falls = []; bigBlast(e.x, e.y, 50, 7, true); for (const tu of e.tur) if (!tu.dead) { tu.dead = true; } } });   // Dec 13 (Pat): a heavy, not a boss — no boss shake
   e.hp0 = e.hp; e.tur = [];
   // the two turret pods: parts with their own hit points, drawn by the ship
   MG_DATA.sockets.forEach(([u, v], i) => {

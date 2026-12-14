@@ -108,7 +108,7 @@ function bioHive(x, o) {
       spr(k, e.x, e.y, 1, 0); sprGlow(k + '_glow', e.x, e.y, 1, 0, 0.7 + 0.3 * Math.sin(e.t * 4));
       for (const p of e.puff) { const [gx, gy] = bioAt(e, 'bio_hc_k1', p.u, p.v); glowDot(gx, gy, 12 * (1 - p.t / 0.5), 'rgba(255,154,42,0.7)'); } },
     onDeath(e) {   // spills the pods it still held
-      bigBlast(e.x, e.y, 70, 10);
+      bigBlast(e.x, e.y, 70, 10, true);   // Dec 13 (Pat): a heavy, not a boss — no boss shake
       for (let i = 0; i < 4; i++) { const [u, v] = HC_SOCKETS[(e.next + i * 2) % HC_SOCKETS.length], [bx, by] = bioAt(e, 'bio_hc_k1', u, v); bioPod(bx, { y: by, vy: 75, vx: (u < 76 ? -1 : 1) * (30 + i * 10), amp: 8, burstY: 420 }); }
     } });
   e.boxes = [[0, 0, 54], [-50, 2, 18], [50, 2, 18]];
