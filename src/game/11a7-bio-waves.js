@@ -105,6 +105,25 @@ function crossPair(n) {
       2.2, { wait: i * 0.18 + (s > 0 ? 0.09 : 0), fireAt: 0.95, fire: fireAim(110) }), fm);
   }
 }
+// Dec 14 (waves pass, Pat's love of corkscrews): two strands that braid down the middle as a double helix, swing
+// wide at the bottom of the braid and climb out the sides. Each flier throws one seed straight down as it crosses
+// the centre line, so the braid leaves a corkscrew of seeds falling down the middle; step off the line, or graze it
+function bioBraid(n) {
+  n = n + heatExtra(n); const fm = bioForm(2 * n, 'SQUADRON'), D = 2.9, A = 92;
+  for (const sg of [-1, 1]) for (let i = 0; i < n; i++) {
+    const path = (q) => {
+      const u = q / D;
+      if (u < 0.62) { const v = u / 0.62; return [W / 2 + sg * A * Math.sin(v * TAU * 1.5), -40 + 280 * v]; }
+      const v = (u - 0.62) / 0.38; return [W / 2 + sg * (A * Math.sin(TAU * 1.5) + 260 * v * v), 240 - 300 * v];
+    };
+    const f = bioJoin(bioFlier(path, D, { wait: i * 0.22 + (sg > 0 ? 0.11 : 0) }), fm), up = f.update; let cross = 0, last = 0;
+    f.update = (e, dt) => {
+      up(e, dt); const sd = Math.sign(e.x - W / 2);
+      if (e.t > e.wait && sd && last && sd !== last && e.y > 0 && e.y < 240 && bioView(e.x, e.y) && ++cross === 2) { const [bx, by] = ffMuzzle(e); eshotX(bx, by, Math.PI / 2, 96, { look: 0 }); }
+      if (sd) last = sd;
+    };
+  }
+}
 // the popcorn diver squadron as a V: the leader deepest, the wings behind it in pairs, all braking at once; their
 // aimed seeds close on you like spokes
 function diverV(cx, n, side) {
