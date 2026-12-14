@@ -171,7 +171,7 @@ const WD_SEAMS = [[0.8, [[38, 92], [45, 97], [52, 98], [58, 105], [64, 111]]], [
 function wardenInit(e) {
   e.arms = { L: true, R: true }; e.falls = []; e.act = 0; e.quiet = 0; e.lock = false;
   e.armBox = { L: e.boxes[2], R: e.boxes[3] };
-  for (const sd of ['L', 'R']) { const b = e.armBox[sd]; bioMark(() => ({ x: e.x + b[0], y: e.y + b[1], r: Math.min(b[2], 26), live: e.arms[sd] && !e.dead && !e.dying, broke: !e.arms[sd], hit: e.flashT > 0, lk: false, ready: !e.invuln && (e.lock || e.t > 2.5) }), 0.3); }   // Dec 13: target marks fly in onto the arms
+  for (const sd of ['L', 'R']) { const b = e.armBox[sd]; bioMark(() => ({ x: e.x + b[0], y: e.y + b[1], r: Math.min(b[2], 26), live: e.arms[sd] && !e.dead && !e.dying, broke: !e.arms[sd], hit: e.flashT > 0 && e.hitX !== undefined && Math.hypot(e.hitX - (e.x + b[0]), e.hitY - (e.y + b[1])) < b[2] + 6, lk: false, ready: !e.invuln && (e.lock || e.t > 2.5) }), 0.3); }   // Dec 13: target marks fly in onto the arms; Dec 14: pinch only when that arm is struck
 }
 function wardenArmOff(e, sd) {
   e.arms[sd] = false; e.boxes = e.boxes.filter(b => b !== e.armBox[sd]); e.quiet = 1.2; e.em = {}; e.cyc0 = e.tt + 1.2;
@@ -199,7 +199,6 @@ function wardenUpdate(e, dt) {
   e.ph = (e.ph || 0) + dt * sf; e.x = 180 + Math.sin(e.ph) * e.sw * Math.min(1, e.t / 3);
   // the stumps smoulder
   for (const sd of ['L', 'R']) if (!e.arms[sd] && Math.random() < dt * 10) { const [x, y] = bioAt(e, 'bio_r1', ...WD_STUMP[sd]); spark(x, y + 4, 1, '#ffb347', 70); if (Math.random() < 0.3) parts.push({ x, y, vx: rand(-10, 10), vy: rand(20, 50), life: 1, max: 1, size: rand(6, 10), kind: 'smoke' }); }
-  if (e.y > e.ty - 80 && !e.talked) { e.talked = true; if (bioLook && storyOn) storyTalk('biomid', null, true); }   // Dec 14: the bio story, as it sinks into view
   if (e.y < e.ty - 20) { shake = Math.max(shake, 0.1); return; }   // the rumble as it sinks in
   if (!e.lock) {   // locks in: eye flare, a ring of light, and a two-ring bloom of seeds
     e.lock = true; e.flare = 0.6; shake = Math.max(shake, 0.45); sfx.boom(true, e.x);

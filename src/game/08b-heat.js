@@ -44,6 +44,7 @@ function pointBlank(e) {
 // every hit kicks the enemy back a little and throws sparks; armour throws chips
 // (v31: a harder shove, a few frames of shudder, and sparks that spray back toward the gun)
 function hitKick(e, kx, ky, x, y) {
+  e.hitX = x; e.hitY = y;   // Dec 14: last strike point, so multi-box bosses can tell which part was hit (Warden arm marks)
   const m = e.boss ? 0.3 : e.part ? 0.45 : e.big ? 0.6 : e.armor ? 0.5 : 1.5;
   e.kbx = clamp((e.kbx || 0) + kx * m, -7, 7); e.kby = clamp((e.kby || 0) + ky * m, -7, 7);
   e.jit = 0.07;
