@@ -10,7 +10,7 @@
 //    to a ring of plates and grafts them onto itself (stealHome); missed, the face is exposed at double
 //    damage. Seed rings to graze back, red triplets when your shell is full.
 const CR_ORG_N = 9, CR_ORG_HP = 60, CR_SPD = 0.13, CR_FAST = 2.4, CR_ENTER = 3.2;
-const ADM_BAY_HP = 300, ADM_HEART_HP = 720, ADM_SC = 0.9;   // flagship art scale: 330 art px -> ~297 wide
+const ADM_BAY_HP = 300, ADM_HEART_HP = 600, ADM_SC = 0.9;   // flagship art scale: 330 art px -> ~297 wide
 const CR_ORG_A = (i) => -1.3 - 0.45 * i, CR_KNOT_A = -5.55, CR_KNOT_Y = 150;
 function crPt(e, a, off) {
   const [, vx, vy] = TETH_Z[TETH_Z.length - 1], L = Math.hypot(vx, vy), p = a + e.s;
@@ -43,6 +43,10 @@ function startCrown() {
     bioMark(() => ({ x: o.x, y: o.y - 4, r: 22, live: !o.dead && !o.gone && o.y > 10 && o.y < H, broke: o.dead, hit: o.flashT > 0, lk: lockOn === o, ready: !o.invuln }), 0.3 + i * 0.12);
   }
   underAll(e); bossRef = e; e.song = 'bmatriarch';
+  // Dec 14 Pat on v222: "First stage climbing the tower should just be cut. Its a non challenge and just a slow grind to
+  // actually seeing the boss." The fight opens on the flagship lowering over you; the spine organs are never spawned.
+  for (const o of e.orgs) o.gone = true;
+  e.phase = 'fight'; admAct2Start(e, true);
   return e;
 }
 function crOrgUpdate(o, dt) {
@@ -95,12 +99,12 @@ function admAct1(e, dt) {
   });
   if (e.s >= sEnd && !e.orgs.some(o => !o.dead && !o.gone && o.y < 390)) admAct2Start(e);
 }
-function admAct2Start(e) {
+function admAct2Start(e, first) {
   e.stage = 2; e.tt = 0; e.em = {}; e.invuln = true; e.hp = e.maxhp = 0; e.boxes = [];
   e.x = 180; e.y = -60; e.ty = 98;
-  flash = Math.max(flash, FLASH_WASH + 0.04); cancelBullets(); shake = Math.max(shake, 0.7);
+  if (!first) { flash = Math.max(flash, FLASH_WASH + 0.04); cancelBullets(); shake = Math.max(shake, 0.7); }
   sfx.boom(true, e.x); tone(36, 1.4, 'sawtooth', 0.12, 0.7);
-  showBanner('ACT 2', 'THE BAYS', '#ffb347', 2.4);
+  later(3.4, () => { if (!e.dead && e.stage === 2) showBanner('ACT 1', 'THE BAYS', '#ffb347', 2.4); });
   e.bays = [-1, 1].map(side => {
     const o = spawn({ type: 'adm_bay', part: true, bigPart: true, parent: e, big: true, noTouch: true, side,
       x: 180 + side * 106, y: 174, hp: ADM_BAY_HP, maxhp: ADM_BAY_HP, score: 8000, em: {}, tt: 0, boxes: [],
@@ -134,13 +138,15 @@ function admAct2(e, dt) {
     laser(e, { ox: fx - e.x, oy: fy - e.y, a: Math.PI / 2 - dir * 0.62, av: dir * 0.42, warn: 1.05, burn: 2.6, w: 3.2, track: false });
   });
   // hull guns: aimed rice fans from the chest between sweeps
-  bioEvery(e, 'fan', 3.1, 1.8, () => { const [cx, cy] = admChest(e), a = aim(cx, cy);
-    for (let j = -4; j <= 4; j++) eshotX(cx, cy + 14, a + j * 0.11, 112, { look: 1 }); });
-  if (thornsOn()) bioEvery(e, 'dart', 4.6, 2.6, () => { const [fx, fy] = admFace(e), a = aim(fx, fy);
-    for (let j = -1; j <= 1; j++) eshotX(fx, fy + 8, a + j * 0.09, 238, null, true); });
-  // the tendril tease: once, it lashes at where you were and steals nothing yet
-  if (!e.teased && T > 13) { e.teased = true; admBiteStart(e, true); }
-  admBiteTick(e, dt);
+  // Dec 14 pattern pass (Pat: "easily dodged and mild... mix in new shapes and size attacks"): the chest pours two
+  // weaving rice ribbons that cross; each open bay lobs a spore that bursts into rice and seeds mid-screen; the face
+  // throws red thorn spears in pairs aimed either side of you, so the safe lane between them is narrow
+  bioEvery(e, 'ribbon', 3.1, 1.8, () => { const [cx, cy] = admChest(e), a = aim(cx, cy);
+    for (const s of [-1, 1]) bioRibbon(e, s * 16, cy - e.y + 14, a + s * 0.34, 126, 16, 0.055, s * 2.6, 3.4); });
+  bioEvery(e, 'spore', 4.2, 3.0, () => { for (const o of e.bays) if (!o.dead && !o.invuln)
+    bioSpore(o.x, o.y + 16, aim(o.x, o.y) + o.side * 0.25, 62, 1.9, 14, 98, e); });
+  bioEvery(e, 'spear', 3.6, 2.4, () => { const [fx, fy] = admFace(e), a = aim(fx, fy);
+    for (const s of [-1, 1]) bioSpear(fx + s * 10, fy + 8, a + s * 0.16, 250, 5, 6); });
   if (e.bays.every(o => o.dead) || T > 52) admAct3Start(e);
 }
 function admAct3Start(e) {
@@ -150,7 +156,7 @@ function admAct3Start(e) {
   e.hullY = e.y; e.x = 180; e.y = 210;
   flash = Math.max(flash, FLASH_WASH + 0.04); cancelBullets(); shake = Math.max(shake, 0.9);
   sfx.boom(true, e.x); bioSfx.groan && bioSfx.groan(); tone(30, 1.8, 'sawtooth', 0.13, 0.8);
-  showBanner('ACT 3', 'THE HEART TEARS FREE', '#ff6b7e', 2.6);
+  showBanner('ACT 2', 'THE HEART TEARS FREE', '#ff6b7e', 2.6);
   showToast('IT HARVESTS YOU', '#ff8f8f');
 }
 function admAct3(e, dt) {
@@ -164,16 +170,20 @@ function admAct3(e, dt) {
   e.dmgK = e.punish > 0 ? 2 : 1;
   if (e.punish > 0) e.punish -= dt;
   if (e.tt < 1.6) return;
-  bioEvery(e, 'bite', low ? 6.0 : 7.2, 2.2, () => { if (!e.bite) admBiteStart(e, false); });
-  bioEvery(e, 'ring', 4.4, 3.6, () => { const n = 18;
-    for (let i = 0; i < n; i++) eshotX(e.x, e.y + 10, Math.PI / 2 + i * TAU / n, 78, { look: 0 }); });
-  // full shell invites the bite; a fat shell also draws red triplets aimed at it
-  if (graftCount() >= 24) bioEvery(e, 'dart', 3.4, 1.2, () => { const a = aim(e.x, e.y);
-    for (let j = -1; j <= 1; j++) eshotX(e.x, e.y + 16, a + j * 0.1, 242, null, true); });
-  else e.em.dart = e.tt + 1.2;
-  // it spits pods as it loses mass
-  bioEvery(e, 'spit', 5.2, 4.4, () => { for (const s of [-1, 1]) bioPod(e.x + s * 44, { y: e.y + 24, vy: 128, amp: 8, burstY: 480 }); });
-  admBiteTick(e, dt);
+  // Dec 14 pattern pass: nested rings in three sizes at three speeds (orbs slow, seeds, rice fast), set half a step
+  // apart so the gaps never line up; seed clusters that open into flowers on your side of the screen; spores; and
+  // red spear fans, more of them as it weakens
+  bioEvery(e, 'ring', low ? 3.4 : 4.0, 2.0, () => { const n = low ? 20 : 16, off = rand(0, TAU);
+    for (let i = 0; i < n; i++) {
+      eshotX(e.x, e.y + 10, off + i * TAU / n, 58, { look: 2 });
+      eshotX(e.x, e.y + 10, off + (i + 0.5) * TAU / n, 86, { look: 0 });
+      eshotX(e.x, e.y + 10, off + (i + 0.25) * TAU / n, 128, { look: 1 });
+    } tone(110, 0.3, 'sawtooth', 0.05, 70); });
+  bioEvery(e, 'cluster', 3.0, 0.9, () => { const a = aim(e.x, e.y);
+    for (const s of [-1, 0, 1]) bioCluster(e.x + s * 30, e.y + 20, a + s * 0.42, 132, 8, 1.1, 118); });
+  bioEvery(e, 'spore', 5.0, 3.4, () => { for (const s of [-1, 1]) bioSpore(e.x + s * 40, e.y + 24, Math.PI / 2 + s * 0.5, 66, 2.1, 16, 100, e); });
+  bioEvery(e, 'spear', low ? 2.2 : 3.0, 1.6, () => { const a = aim(e.x, e.y), k = low ? 2 : 1;
+    for (let j = -k; j <= k; j++) bioSpear(e.x, e.y + 16, a + j * 0.22, 236, 5, 6); });
 }
 // the bite: telegraph on your position, strike, steal or be punished
 function admBiteStart(e, tease) {
@@ -257,8 +267,8 @@ function crDraw(e) {
   if (e.stage === 2) {
     // fringe behind the hull, swaying (separate layer, Claude's rig note)
     const sway = Math.sin(e.t * 1.4) * 4;
-    spr('bio_adm_fringe', e.x - 128 + sway, e.y - 30, 0.78, 0.42);
-    spr('bio_adm_fringe', e.x + 128 - sway, e.y - 30, 0.78, -0.42);
+    spr('bio_adm_fringe', e.x - 128 + sway, e.y - 30, 0.78, 0);
+    spr('bio_adm_fringe', e.x + 128 - sway, e.y - 30, 0.78, 0);
     FL = e.flashT > 0 ? 1 : FL0;
     spr('bio_adm', e.x, e.y, ADM_SC, 0);
     FL = FL0;
@@ -287,8 +297,8 @@ function crDraw(e) {
     ctx.restore();
   }
   const sway = Math.sin(e.t * 2.1) * 6;
-  spr('bio_adm_fringe', e.x - 52 + sway, e.y - 46, 0.55, 0.5);
-  spr('bio_adm_fringe', e.x + 52 - sway, e.y - 46, 0.55, -0.5);
+  spr('bio_adm_fringe', e.x - 52 + sway, e.y - 46, 0.55, 0);
+  spr('bio_adm_fringe', e.x + 52 - sway, e.y - 46, 0.55, 0);
   FL = e.flashT > 0 ? 1 : FL0;
   spr('bio_adm_heart', e.x, e.y, 0.92, Math.sin(e.t * 1.7) * 0.05);
   FL = FL0;

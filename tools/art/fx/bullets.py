@@ -149,10 +149,10 @@ NDL = [(7.6, 0), (3, -1.5), (-3.5, -1.5), (-7.4, 0), (-3.5, 1.5), (3, 1.5)]
 SHELL = [(6.6, 0), (5.4, -2.1), (2.4, -3.0), (-4.6, -3.0), (-6.2, -1.6), (-6.2, 1.6), (-4.6, 3.0), (2.4, 3.0), (5.4, 2.1)]
 VINE = [(6.4, 0), (2.2, -2.0), (0.4, -4.6), (-1.4, -2.0), (-5.8, 0), (-1.4, 2.0), (0.4, 4.6), (2.2, 2.0)]
 
-def pod_img(n, r, frame, nf, pal):
+def pod_img(n, r, frame, nf, pal, crust_hex='#3e1406'):
     """v46: the big pod: a molten core under a thick dark crust, the crust split by glowing cracks that turn slowly,
     so it reads at a glance as a heavy obstacle rather than a seed."""
-    crust = hx('#3e1406')
+    crust = hx(crust_hex)
     body = raster(n, lambda X, Y: X * X + Y * Y <= r * r)
     img = np.zeros((n, n, 4), np.uint8)
     c = (n - 1) / 2
@@ -209,6 +209,10 @@ def main():
                 if tk == 'fr': to_png(rotated(17, SHELL, a, pal, f, [6, 4.5]), pre + 'shell%d_%d' % (d, f), out)
     for f in range(6): to_png(note_img(17, f, 6, SONG), 'pb_note_%d' % f, out)
     for f in range(4): to_png(pod_img(21, 9.4, f, 4, TINTS['fr']), 'pb_fr_pod_%d' % f, out)   # v46 the big orange pod
+    # Dec 14 bio Stage 2 (Pat: "mix in new shapes and size attacks"): the spore, a pink seed's big sister under a wine
+    # crust; it bursts into rice partway down. About 1.4x an orb, not a beach ball (Dec 12 he cut the huge seed pods).
+    SPORE = dict(SEED); SPORE['nu'] = hx('#fff0f6')
+    for f in range(4): to_png(pod_img(21, 9.4, f, 4, SPORE, '#5e1238'), 'pb_spore_%d' % f, out)
     needle = [(0, -7.2), (1.6, -3), (1.6, 4.5), (0, 6.5), (-1.6, 4.5), (-1.6, -3)]
     for f in range(2):
         to_png(rotated(15, [(y, -x) for x, y in needle], -math.pi / 2, SHOT, f, [5, 3]), 'pb_shot_%d' % f, out)

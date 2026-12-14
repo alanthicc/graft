@@ -7,7 +7,7 @@ const ATK_NAMES = {
   halberd: ['FIGURE EIGHT', 'BROKEN FORMATION', 'LAST HALBERD'],
   warship: ['SEALED HULL', 'DOME BATTERY', 'THE EYE OPENS'],
   battleship: ['FOUR GUNS', 'THE HORNS', 'OPEN WOUND'],
-  crown: ['THE CLIMB', 'THE KNOT'],   // Dec 14: the bio test stage's new end boss (placeholder, 11a7b-crown.js)
+  crown: ['THE APPROACH', 'THE BAYS', 'THE HEART TEARS FREE'],   // Dec 14: the bio test stage's end boss, the Pale Admiral (11a7b-crown.js); act 1 cut on Pat's word
   ossuary: ['BONE CURTAIN', 'MARROW SHELLS', 'REQUIEM SPIRAL'],   // Dec 12: the bio-armour test stage's guardian (11a2-bioarmour.js)   // Dec 11: the NEW LOOK test stage's guardian (11a-newlook.js)
   brood: ['ACID RIPPLE', 'MANDIBLE STORM'],
   matriarch: ['PINCER DANCE', 'SILK AND SPIRAL', 'BROOD FURY'],

@@ -306,6 +306,8 @@ function drawEBullets() {
       if (b.look === 8) { const sk = SPR['pb_fr_shell' + dir16(b.vx, b.vy) + '_' + (ph & 1)]; if (sk) return [sk.im]; }
       // v46: the heavy orange pod, a molten core in a cracked crust
       if (b.look === 9 && SPR['pb_fr_pod_0']) return [SPR['pb_fr_pod_' + (ph & 3)].im, b.sk];
+      // Dec 14 bio Stage 2: the spore, a pink pod under a wine crust that bursts into rice
+      if (b.look === 10 && SPR['pb_spore_0']) return [SPR['pb_spore_' + (ph & 3)].im];
       if (b.look === 7) return [SPR['pb_note_' + ((Math.floor(b.life * 9 + b.x * 0.05) % 6 + 6) % 6)].im];
       if (b.look >= 3) {
         const tq = SPR[tp + 'ring_0'] ? tp : 'pb_', d = dir16(b.vx, b.vy);
@@ -318,7 +320,7 @@ function drawEBullets() {
     const traced = READ.rim && pbArt() && RIM_TRACE;
     if (READ.rim && !traced) {
       ctx.fillStyle = 'rgba(6,2,10,0.82)'; ctx.beginPath();   // Dec 4: darker and a little wider, so seeds read over pink flesh and pale steel
-      for (const b of eBullets) { const R = ((b.r || 3) * (b.look === 2 || b.look === 9 ? 1.5 : 1.1) + 2.9) * (BG && boldOk ? 1.8 : 1); ctx.moveTo(b.x + R, b.y); ctx.arc(b.x, b.y, R, 0, TAU); }
+      for (const b of eBullets) { const R = ((b.r || 3) * (b.look === 2 || b.look >= 9 && b.look !== 7 && b.look <= 10 ? 1.5 : 1.1) + 2.9) * (BG && boldOk ? 1.8 : 1); ctx.moveTo(b.x + R, b.y); ctx.arc(b.x, b.y, R, 0, TAU); }
       ctx.fill();
     }
     if (pbArt()) {
@@ -349,8 +351,8 @@ function drawEBullets() {
       if (b.scorch) { drawScorchShot(b); continue; }
       if (b.vine) { drawVineShot(b); continue; }
       if (b.thorn) { pixDraw(PB.thorn[dir16(b.vx, b.vy)], b.x, b.y); continue; }
-      if (b.look === 1 || b.look === 3 || (b.look >= 5 && b.look !== 7 && b.look !== 9)) { pixDraw(PB.rice[dir16(b.vx, b.vy) & 7], b.x, b.y); continue; }
-      if (b.look === 2 || b.look === 4 || b.look === 7 || b.look === 9) { pixDraw(PB.orb, b.x, b.y); continue; }
+      if (b.look === 1 || b.look === 3 || (b.look >= 5 && b.look !== 7 && b.look < 9)) { pixDraw(PB.rice[dir16(b.vx, b.vy) & 7], b.x, b.y); continue; }
+      if (b.look === 2 || b.look === 4 || b.look === 7 || b.look >= 9) { pixDraw(PB.orb, b.x, b.y); continue; }
       pixDraw(PB.seedBody, b.x, b.y);
       pixDraw(PB.nucleus, b.x + Math.sin(b.life * 7) * 0.8, b.y + Math.cos(b.life * 7) * 0.8);
     }
