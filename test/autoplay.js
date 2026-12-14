@@ -4,7 +4,10 @@
 // releases, bullet density over time, boss fight length, and every sprite the game asked for that doesn't exist.
 //
 // usage: node test/autoplay.js dist/graft-test.html [out.json]
-//   env STAGES=1,2,3,4,5  SHIPS=0  SEEDS=3  CAP=420 (seconds per stage)  KIND=stage (new = the test-only NEW LOOK Stage 1)
+//   env STAGES=1,2,3,4,5  SHIPS=0  SEEDS=3  CAP=420 (seconds per stage)  LIVES=99 (default: refilled every frame,
+//   so the bot never runs out; LIVES=3 caps the bot at 3 ships for a realistic tally / game-over check)
+//   KIND=stage (new/newboss = the test-only NEW LOOK Stage 1, bio/bioboss = the bio-armour Stage 2 test,
+//   v2 = the Stage 3 v2 copy; use STAGES=2 with KIND=bio, STAGES=3 with KIND=v2)
 // The bot is not invincible. It reads enemy bullets, enemy bodies, lasers, flares, shells and Stage 4's valves; deaths to anything else
 // vessel walls) show up under their own kinds, so they can be told apart from deaths the bullets earned.
 const fs = require('fs'), vm = require('vm');
@@ -25,7 +28,7 @@ win.window = win; vm.createContext(sb);
 
 // the bot and the logger, spliced into the game's own scope so they see its internals
 const BOT = String.raw`
-globalThis.__autoplay = function (STAGE, SHIP_I, CAP, setSeed, KIND) {
+globalThis.__autoplay = function (STAGE, SHIP_I, CAP, setSeed, KIND, LIVESV) {
   setSeed();
   const miss = {}, missGlow = {};
   if (!globalThis.__wrapped) {
@@ -61,7 +64,7 @@ globalThis.__autoplay = function (STAGE, SHIP_I, CAP, setSeed, KIND) {
   while (frames < 60 * CAP) {
     if (!(state === 'play' || state === 'paused' || frames < 30)) break;
     frames++;
-    talk = null; lesson = null; lives = 99; if (state === 'paused') state = 'play';
+    talk = null; lesson = null; if (LIVESV === undefined || LIVESV >= 99) lives = 99; else lives = Math.min(lives, LIVESV); if (state === 'paused') state = 'play';
     const p = player; keys.left = keys.right = keys.up = keys.down = false; keys.focus = false;
     if (p.alive && p.enter <= 0) {
       // where to be: under the nearest live enemy to shoot it, low on the screen
@@ -86,7 +89,7 @@ globalThis.__autoplay = function (STAGE, SHIP_I, CAP, setSeed, KIND) {
         let risk = 0, minc = 99, graze = 0;
         for (let k = 1; k <= 8; k++) {
           const tt = k * 3 / 60, mv = Math.min(tt, 0.25);
-          const px = clamp(p.x + d[0] * sp * mv, 10, W - 10), py = clamp(p.y + d[1] * sp * mv, 90, H - 14);
+          const px = clamp(p.x + d[0] * sp * mv, fieldL() + 10, fieldR() - 10), py = clamp(p.y + d[1] * sp * mv, 90, H - 14);
           for (const b of near) {
             const bx = b.x + b.vx * tt, by = b.y + b.vy * tt, c = Math.hypot(bx - px, by - py) - (b.r * 0.55 + 1.6);
             if (c < minc) minc = c;
@@ -111,7 +114,7 @@ globalThis.__autoplay = function (STAGE, SHIP_I, CAP, setSeed, KIND) {
           }
         }
         let s = -risk * 40 - (minc < 1 ? 300 : 0);
-        const px = clamp(p.x + d[0] * sp * 0.12, 10, W - 10), py = clamp(p.y + d[1] * sp * 0.12, 90, H - 14);
+        const px = clamp(p.x + d[0] * sp * 0.12, fieldL() + 10, fieldR() - 10), py = clamp(p.y + d[1] * sp * 0.12, 90, H - 14);
         s -= Math.abs(px - tx) * 0.05 + Math.abs(py - ty) * 0.03;
         s += Math.min(graze, 4) * 0.3;
         if (foc && risk < 0.05) s -= 0.4;                 // only slow down when it helps
@@ -155,12 +158,13 @@ vm.runInContext(js.slice(0, k) + '\n' + BOT + '\n' + js.slice(k), sb);
 const STAGES = (process.env.STAGES || '1,2,3,4,5').split(',').map(Number);
 const SHIPS_I = (process.env.SHIPS || '0').split(',').map(Number);
 const SEEDS = +(process.env.SEEDS || 3), CAP = +(process.env.CAP || 420);
-const KIND = process.env.KIND || 'stage';   // practice kind: 'stage' (default) or 'v2' (Stage 3 v2 copy)
+const KIND = process.env.KIND || 'stage';   // practice kind: 'stage' (default), 'new', 'bio', 'bioboss', 'v2' (Stage 3 v2 copy)
+const LIVES = +(process.env.LIVES || 99);   // 99 = refilled every frame (default); lower caps the bot's ships
 const all = [];
 for (const st of STAGES) for (const sh of SHIPS_I) for (let s = 1; s <= SEEDS; s++) {
   const t0 = Date.now();
   let R;
-  try { R = sb.__autoplay(st, sh, CAP, () => { seed = s * 7919 + st * 104729 + sh; }, KIND); }
+  try { R = sb.__autoplay(st, sh, CAP, () => { seed = s * 7919 + st * 104729 + sh; }, KIND, LIVES); }
   catch (e) { R = { stage: st, ship: sh, seed: s, error: String(e.stack || e).split('\n').slice(0, 4).join(' | ') }; }
   R.seed = s; R.ms = Date.now() - t0; all.push(R);
   if (R.error) { console.log(`S${st} ship ${sh} seed ${s}  ERROR ${R.error}`); continue; }
