@@ -7,9 +7,9 @@ from PIL import Image
 from scipy import ndimage
 SRC=os.path.join(ROOT,'art/gen/bioarmour/admiral2')
 OUT=os.path.join(ROOT,'art/pixel')
-PARTS={'bio_adm2_hull':('pale-admiral-hull-base-pat-2026-12-14.png',330),
-'bio_adm2_shoulder':('pale-admiral-shoulder-shell-pat-2026-12-14.png',130),
-'bio_adm2_heart':('pale-admiral-heart-body-pat-2026-12-14.png',90)}
+PARTS={'bio_adm2_hull':('pale-admiral-hull-base-pat-2026-12-14.png',722),
+'bio_adm2_shoulder':('pale-admiral-shoulder-shell-pat-2026-12-14.png',213),
+'bio_adm2_heart':('pale-admiral-heart-body-pat-2026-12-14.png',148),'bio_adm2_heart_free':('pale-admiral-heart-body-pat-2026-12-14.png',122)}
 def key(im):
     a=np.asarray(im.convert('RGB')).astype(np.float32)
     # magenta distance: bg where R,B high, G low
@@ -19,12 +19,12 @@ def key(im):
     border=set(np.unique(np.concatenate([lab[0],lab[-1],lab[:,0],lab[:,-1]])))-{0}
     bg=np.isin(lab,list(border))
     alpha=np.where(bg,0,255).astype(np.uint8)
-    alpha=ndimage.binary_erosion(alpha>0,iterations=1).astype(np.uint8)*255
+    alpha=ndimage.binary_erosion(alpha>0,iterations=2).astype(np.uint8)*255
     # despill: clamp magenta cast
     rgb=a.copy(); spill=np.minimum(rgb[...,0],rgb[...,2])-rgb[...,1]
     m=spill>0
-    rgb[...,0]=np.where(m,rgb[...,0]-spill*0.7,rgb[...,0])
-    rgb[...,2]=np.where(m,rgb[...,2]-spill*0.7,rgb[...,2])
+    rgb[...,0]=np.where(m,rgb[...,0]-spill*1.0,rgb[...,0])
+    rgb[...,2]=np.where(m,rgb[...,2]-spill*1.0,rgb[...,2])
     out=np.dstack([np.clip(rgb,0,255),alpha]).astype(np.uint8)
     return Image.fromarray(out,'RGBA')
 man=json.load(open(os.path.join(OUT,'manifest.json')))
