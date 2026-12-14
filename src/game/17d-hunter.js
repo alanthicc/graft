@@ -68,11 +68,11 @@ function hvSpans(k, s) {
     return (HV_SPAN[k] = sp);
   } catch (e) { return (HV_SPAN[k] = null); }
 }
-function hvTail(k, X, Y, root, off, ph) {
+function hvTail(k, X, Y, root, off, ph, flat) {
   const s = SPR[k]; if (!s || !artOk(k)) return;
   const im = s.im, w = s.w, h = s.h, left = X + root[0] + off[0], top = Math.round(Y + root[1] + off[1]);
   const sp = HV_EXT > 0 ? hvSpans(k, s) : null, E = sp ? HV_EXT : 0, H = h + E, gain = 1 + 0.9 * E / h;
-  const slide = (R) => { const u = R / (H - 1); return HV.lag * gain * Math.pow(u, 1.5) + (0.6 + 1.6 * gain * u) * u * Math.sin(t * TAU * 2.6 - 5.5 * u * gain + ph); };
+  const slide = flat ? () => 0 : (R) => { const u = R / (H - 1); return HV.lag * gain * Math.pow(u, 1.5) + (0.6 + 1.6 * gain * u) * u * Math.sin(t * TAU * 2.6 - 5.5 * u * gain + ph); };
   const cut = E ? HV_CUT : h;
   for (let r = 0; r < cut; r++) ctx.drawImage(im, 0, r, w, 1, Math.round(left + slide(r)), top + r, w, 1);
   if (!E) return;
@@ -93,6 +93,88 @@ function hvTail(k, X, Y, root, off, ph) {
   const ce = c0 + drift * E * 0.5, sh = Math.round(ce - (ea + eb) / 2);
   for (let r = HV_CUT; r < h; r++) ctx.drawImage(im, 0, r, w, 1, Math.round(left + sh + slide(E + r)), top + E + r, w, 1);
 }
+// Dec 14 (Pat: "Go. Lets see it"; plan agreed with Claude on issue #6): sash physics. Each tail is a verlet rope
+// (7 points, 6 segments) pinned at its waist root, length constraint solved 3 times per substep, drag plus a
+// down-screen pull (gravity and the airflow of flight), sideways force from the ship's acceleration and steady
+// speed so the tails stream away from the motion, a bank impulse at the pin, and a tangential push from the
+// victory corkscrew's spin so the same sim swirls them round. The painted tail (2x splice and all) is baked
+// flat once, cut into 6 slices along its length, and each slice pre-made at 15-degree steps (nearest pixels,
+// rotsprite style) with a 3-row overlap; drawing picks the nearest step for each rope segment. The rope only
+// moves the pieces: the pixels Pat likes stay the same, nothing rotates freely, no seams.
+const HV_SASH = {}, HV_SEG = 6;
+function hvSashBake(k) {
+  const st = HV_SASH[k] || (HV_SASH[k] = {});
+  if (st.bake !== undefined) return st.bake;
+  const s = SPR[k]; if (!s || !artOk(k)) return (st.bake = null);
+  const off = HV_TAIL[k === 'hv_tl' ? 'l' : 'r'], H = s.h + (hvSpans(k, s) ? HV_EXT : 0), w = s.w;
+  const cv = document.createElement('canvas'); cv.width = w; cv.height = H;
+  const keep = ctx; ctx = cv.getContext('2d');
+  try { hvTail(k, -off[0], -off[1], [0, 0], off, 0, true); } finally { ctx = keep; }
+  let img; try { img = cv.getContext('2d').getImageData(0, 0, w, H); } catch (e) { return (st.bake = null); }
+  const seg = H / HV_SEG, slices = [];
+  for (let i = 0; i < HV_SEG; i++) {
+    const y0 = Math.floor(i * seg), y1 = Math.min(H, Math.ceil((i + 1) * seg) + (i < HV_SEG - 1 ? 3 : 0)), cx = w / 2;
+    const variants = {};
+    for (let a = -75; a <= 75; a += 15) {
+      const th = a * Math.PI / 180, c = Math.cos(th), sn = Math.sin(th);
+      let mnx = 1e9, mny = 1e9, mxx = -1e9, mxy = -1e9;
+      for (const [px, py] of [[0, y0], [w, y0], [0, y1], [w, y1]]) {
+        const dx = px - cx, dy = py - y0, rx = dx * c + dy * sn, ry = -dx * sn + dy * c;
+        mnx = Math.min(mnx, rx); mxx = Math.max(mxx, rx); mny = Math.min(mny, ry); mxy = Math.max(mxy, ry);
+      }
+      const vw = Math.ceil(mxx - mnx) + 1, vh = Math.ceil(mxy - mny) + 1;
+      const vc = document.createElement('canvas'); vc.width = vw; vc.height = vh;
+      const vg = vc.getContext('2d'), out = vg.createImageData(vw, vh);
+      for (let y = 0; y < vh; y++) for (let x = 0; x < vw; x++) {
+        const rx = x + mnx, ry = y + mny;
+        const sx = Math.round(cx + rx * c - ry * sn), sy = Math.round(y0 + rx * sn + ry * c);
+        if (sx < 0 || sx >= w || sy < y0 || sy >= y1) continue;
+        const si = (sy * w + sx) * 4, di = (y * vw + x) * 4;
+        if (img.data[si + 3] < 8) continue;
+        out.data[di] = img.data[si]; out.data[di + 1] = img.data[si + 1]; out.data[di + 2] = img.data[si + 2]; out.data[di + 3] = img.data[si + 3];
+      }
+      vg.putImageData(out, 0, 0);
+      variants[a] = { cv: vc, ax: -mnx, ay: -mny };
+    }
+    slices.push(variants);
+  }
+  return (st.bake = { w, H, seg, slices });
+}
+function hvSash(k, X, Y, root, off, ph, vx, ax, bankImp, spin, dt) {
+  const bake = hvSashBake(k); if (!bake) { hvTail(k, X, Y, root, off, ph); return; }
+  const st = HV_SASH[k], pin = [root[0] + off[0] + bake.w / 2, root[1] + off[1]];
+  if (!st.p || Math.hypot(st.p[0][0] - pin[0], st.p[0][1] - pin[1]) > 14) {
+    st.p = []; for (let i = 0; i <= HV_SEG; i++) st.p.push([pin[0], pin[1] + i * bake.seg]);
+    st.q = st.p.map(q => q.slice());
+  }
+  if (dt > 0) for (let sub = 0; sub < 2; sub++) {
+    const h = dt / 2, damp = Math.exp(-2.4 * h), sp = clamp(spin, -7, 7);
+    for (let i = 1; i <= HV_SEG; i++) {
+      const u = i / HV_SEG, p = st.p[i], q = st.q[i];
+      const gx = clamp(-ax * 0.18, -320, 320) - vx * 0.45 - clamp(bankImp, -3, 3) * 60 * u
+        + sp * 40 * u + Math.sin(t * TAU * 2.6 - 5.5 * u + ph) * 55 * u;
+      const gy = 300 * (1 - 0.4 * Math.min(1, Math.abs(sp) / 5));
+      const nx = p[0] + (p[0] - q[0]) * damp + gx * h * h, ny = p[1] + (p[1] - q[1]) * damp + gy * h * h;
+      q[0] = p[0]; q[1] = p[1]; p[0] = nx; p[1] = ny;
+    }
+    for (let it = 0; it < 3; it++) {
+      st.p[0][0] = pin[0]; st.p[0][1] = pin[1];
+      for (let i = 0; i < HV_SEG; i++) {
+        const a = st.p[i], b = st.p[i + 1], dx = b[0] - a[0], dy = b[1] - a[1];
+        const L = Math.hypot(dx, dy) + 1e-6, kk = (L - bake.seg) / L;
+        if (i === 0) { b[0] -= dx * kk; b[1] -= dy * kk; }
+        else { a[0] += dx * kk * 0.5; a[1] += dy * kk * 0.5; b[0] -= dx * kk * 0.5; b[1] -= dy * kk * 0.5; }
+      }
+    }
+    st.p[0][0] = pin[0]; st.p[0][1] = pin[1];
+  }
+  for (let i = HV_SEG - 1; i >= 0; i--) {
+    const a = st.p[i], b = st.p[i + 1];
+    const step = clamp(Math.round(Math.atan2(b[0] - a[0], b[1] - a[1]) * 180 / Math.PI / 15) * 15, -75, 75);
+    const v = bake.slices[i][step];
+    ctx.drawImage(v.cv, Math.round(X + a[0] - v.ax), Math.round(Y + a[1] - v.ay));
+  }
+}
 // draws the hunter ship; returns the hull's sprite key (for the stage-step flash), or null if its art isn't there
 function drawHunter(p, X, Y) {
   if (!artOk('hb0_p0')) return null;
@@ -108,16 +190,15 @@ function drawHunter(p, X, Y) {
     key = 'hb' + Math.round(hvK * 3) + '_' + (a < 0 ? 'm' : 'p') + Math.abs(a); rg = HV_BANK[a];
   }
   if (!artOk(key)) return null;
-  // the tails trail away from the motion (or the spin), on a spring: one swing when you stop, then they settle
+  // the sash tails: verlet ropes (hvSash), fed the ship's speed, acceleration, bank rate and corkscrew spin
   const spin = roll ? (roll - (HV.r0 || roll)) / Math.max(dt, 1e-3) : 0; HV.r0 = roll;
-  const lt = roll ? clamp(spin * 0.6, -6, 6) : clamp(-vx * 0.06, -7, 7);
-  HV.lv += ((lt - HV.lag) * 60 - HV.lv * 9) * dt; HV.lag += HV.lv * dt;
+  const bankImp = dt > 0 ? ((p.bank || 0) - (HV.bank0 || 0)) / dt : 0; HV.bank0 = p.bank || 0;
   const r0 = HV_BANK[roll ? 0 : Math.round(clamp(p.bank || 0, -1, 1) * 3) * 15];
   const c = roll ? Math.cos(k * Math.PI / 180) : 1;
   ctx.save();
   if (roll && Math.abs(c) < 0.999) { ctx.translate(X, 0); ctx.scale((c < 0 ? -1 : 1) * Math.max(0.08, Math.abs(c)), 1); ctx.translate(-X, 0); }
   if (ogReady) { hvAura(X, Y, k); hvOutline(key, X, Y); } else if (HV_MOTES.length) HV_MOTES.length = 0;   // Overgrowth ready: a cyan aura, then the breathing outline, round the hull and under it
-  hvTail('hv_tl', X, Y, r0.tl, HV_TAIL.l, 0); hvTail('hv_tr', X, Y, r0.tr, HV_TAIL.r, 1.9);
+  hvSash('hv_tl', X, Y, r0.tl, HV_TAIL.l, 0, vx, ax, bankImp, spin, dt); hvSash('hv_tr', X, Y, r0.tr, HV_TAIL.r, 1.9, vx, ax, bankImp, spin, dt);
   ctx.restore();
   hvEngines(p, X, Y, rg, vx, dt);
   spr(key, X, Y, 1, 0);
