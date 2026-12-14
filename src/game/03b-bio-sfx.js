@@ -25,7 +25,8 @@ const bioSfx = {
   },
   // a star medal caught: the chain note (sfx.bud) over a struck medal, duller bronze, brighter longer gold
   medal(tier, lv) {
-    sfx.bud(lv);
+    sfx.bud(lv);   // the chain note always climbs
+    if (!gate('bmedal', 40)) return;   // Dec 13 overnight: the struck ring is gated — a medal stream or the end-of-stage home pull catches many in a few frames and the rings stacked, worse since the volume pass
     const f = [1320, 1760, 2350][tier | 0] * (0.98 + Math.random() * 0.04), ring = [0.14, 0.22, 0.36][tier | 0];
     sv('sine', f, 0, ring, 0.1, { verb: 0.35 });          // Dec 13: ~3x louder and longer (Pat could hardly hear them)
     sv('sine', f * 2.4, 0, ring * 0.6, 0.04);

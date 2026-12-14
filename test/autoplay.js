@@ -40,7 +40,7 @@ globalThis.__autoplay = function (STAGE, SHIP_I, CAP, setSeed, KIND, LIVESV) {
     const _rel = release; release = function (all) { if (globalThis.__rel) globalThis.__rel(graftCount()); return _rel(all); };
   }
   setShip(SHIP_I); startStage = STAGE; startKind = KIND || 'stage'; startGame(); practice = null; talk = null; lesson = null;
-  const R = { stage: STAGE, ship: SHIPS[SHIP_I], deaths: [], grazes: 0, near: 0, broke: 0, releases: [], maxGrafts: 0, buckets: [], boss: null, end: '', t: 0, score: 0, miss, missGlow };
+  const R = { stage: STAGE, ship: SHIPS[SHIP_I], deaths: [], grazes: 0, near: 0, broke: 0, releases: [], maxGrafts: 0, buckets: [], plates: [], boss: null, end: '', t: 0, score: 0, miss, missGlow };
   globalThis.__miss = (k, g) => { (g ? missGlow : miss)[k] = (g ? missGlow : miss)[k] || stageT.toFixed(0); };
   globalThis.__broke = () => R.broke++;
   globalThis.__rel = (n) => R.releases.push(n);
@@ -133,6 +133,7 @@ globalThis.__autoplay = function (STAGE, SHIP_I, CAP, setSeed, KIND, LIVESV) {
     if (frames % 6 === 0) render();
     // logging
     const bk = B(Math.floor(stageT / 5));
+    if (frames % 30 === 0) R.plates.push({ t: +stageT.toFixed(1), n: graftCount() });   // Dec 13 overnight: plate feed over the timeline clock (stageT pauses with the timeline)
     bk.maxB = Math.max(bk.maxB, eBullets.length); bk.sumB += eBullets.length; bk.n++; bk.enemies = Math.max(bk.enemies, enemies.filter(e => !e.dead).length);
     if (p.alive) for (const b of eBullets) {
       if (b.grazed && !grazed.has(b)) { grazed.add(b); R.grazes++; bk.grazes++; }

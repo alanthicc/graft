@@ -59,7 +59,7 @@ function bioFlier(path, dur, o) {
       e.t += dt; const s = e.t - e.wait; if (s < 0) { e.y = -400; return; }
       const px = e.x, [x, y] = e.path(s); e.x = x; e.y = y;
       const vx = s > dt ? (x - px) / Math.max(dt, 1e-3) : 0;
-      e.bk = bioBankIdx(e, vx, 0.012, 3, dt);
+      e.bk = bioBankIdx(e, vx, 0.012, 2, dt);   // Dec 13 overnight: formation fliers cap at 20 degrees — at 30 the loop chains and Vs sat on the side-stretched frame and read as wobble, not turning
       if (!e.shot && e.fire && e.fireAt >= 0 && s >= e.fireAt && bioView(e.x, e.y)) { e.shot = true; e.fire(e); }
       if (s > e.dur) e.gone = true;
     },

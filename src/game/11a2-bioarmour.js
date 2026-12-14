@@ -316,12 +316,15 @@ const TL2B = [
   [18.2, () => spearRow(3), 'H'],
   [20.0, () => crossPair(5)],
   [21.4, () => bioQuiet(2)],
-  // 3 · LASER SCHOOL — Stage 2's one new thing; pods drift across the beams, then a spear row and two sweeps
+  // 3 · LASER SCHOOL — Stage 2's one new thing; pods drift across the beams, then two sweeps, then a spear row
+  // Dec 13 overnight (Claude's lever): the spear row used to land at 28.4, 5.6 s after the first beam — too soon
+  // to have learned riding the edge. The gentle sweeps come first now; the spear row is the graduation at 30.6,
+  // as the carrier leaves, giving ~7.8 s of beam teaching before real bullets.
   [22.8, () => { showBanner('LASERS', 'RIDE THE BEAM EDGE — IT GRAFTS PLATES', '#ff5ad2', 2.6); bioLancer(180, { hold: 8 }); }, 'H'],
   [25.0, () => podForm('left', 6)],
   [26.8, () => podForm('right', 6)],
-  [28.4, () => spearRow(4), 'H'],
-  [30.2, () => { sweepLine(-1, 6, 150); later(0.9, () => sweepLine(1, 6, 210)); }],
+  [28.6, () => { sweepLine(-1, 6, 150); later(0.9, () => sweepLine(1, 6, 210)); }],
+  [30.6, () => spearRow(4), 'H'],
   [32.0, () => bioQuiet(1.8)],
   // 4 · THE GUNSHIP — walls and snakes, then the crescendo into the Warden: loops, a pod zip, V after V, a hush
   [33.4, () => { bioGunship(180); spearPair(120); }, 'H'],
