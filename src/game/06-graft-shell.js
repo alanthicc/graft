@@ -85,7 +85,10 @@ function pickRelease(all) {
 function previewRelease(all) {
   const list = pickRelease(all);
   let v = buzzBank; for (const g of list) v += g.vine ? 0 : 50 * ripeOf(g) * (g.scorch > 0 ? 2 : 1);
-  return { n: list.length, pts: Math.round(v * chainMult() * MODE.scoreK) };
+  // Dec 13 overnight: the preview must be the payout. addScore applies MODE.scoreK and heatScore on top of
+  // chainMult, so the old preview understated a hot release by up to a third — a preview that lies teaches
+  // the player to ignore previews. (LAST SECOND close bonus is not previewed: it depends on the moment.)
+  return { n: list.length, pts: Math.round(v * chainMult() * MODE.scoreK * heatScore()) };
 }
 // clears enemy bullets within r of (x, y), with a spark where each one breaks
 function haloSweep(x, y, r) {
@@ -117,13 +120,13 @@ function release(all) {
   for (const b of eBullets) if (b.life > 0 && (b.x - p.x) ** 2 + (b.y - p.y) ** 2 < GRAZE_R * GRAZE_R) close++;
   const closeBonus = close * 100;
   if (close) value += closeBonus;
-  const pts = Math.round(value * chainMult());
-  addScore(pts);
+  const pts = Math.round(value * chainMult() * MODE.scoreK * heatScore());   // Dec 13 overnight: popup shows what addScore actually pays (was value x chain only)
+  addScore(Math.round(value * chainMult()));   // addScore applies scoreK and heatScore itself; pts above is display-only
   popup(p.x, p.y - 46, '+' + pts + (N > 1 ? '  x' + relMult.toFixed(1) : ''), '#ffd79a');
-  if (close) popup(p.x, p.y - 94, 'LAST SECOND +' + Math.round(closeBonus * chainMult()), '#ff9a4a');
+  if (close) popup(p.x, p.y - 94, 'LAST SECOND +' + Math.round(closeBonus * chainMult() * MODE.scoreK * heatScore()), '#ff9a4a');
   if (cut) popup(p.x, p.y - 82, 'VINES CUT  ' + cut, '#e0708a');
   if (hot) popup(p.x, p.y - 70, 'HOT PLATES x2  (' + hot + ')', '#ffb347');
-  if (bank) popup(p.x, p.y - 58, 'BUZZ BANK +' + Math.round(bank * chainMult() * MODE.scoreK), '#ffd27a');
+  if (bank) popup(p.x, p.y - 58, 'BUZZ BANK +' + Math.round(bank * chainMult() * MODE.scoreK * heatScore()), '#ffd27a');
   bestRelease = Math.max(bestRelease, N); if (stageStats) stageStats.rel = Math.max(stageStats.rel, N);
   // Dec 10 (Pat): release as a bet — heat per release ~3x what it was, so a full 36-plate release moves about half a heat step.
   // The cost is shown at the moment of the decision: a +HEAT popup at the ship and the HEAT line pops, like the CHAIN line does

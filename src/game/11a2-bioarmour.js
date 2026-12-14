@@ -308,6 +308,7 @@ const TL2B = [
   [6.4, () => sweepLine(-1, 7, 140)],
   [8.0, () => spearPair(90), 'H'],
   [9.4, () => sweepLine(1, 7, 190)],
+  [10.6, () => supplyPod(64)],   // Dec 13 overnight: destructibles come to the bio stage (Batsugun secret-hunting) — a plain pod drifting through the shell section, medals for whoever breaks off to shoot it
   [11.2, () => bioQuiet(2.2)],
   // 2 · THE SHELL OPENS — one shell, pods down both its sides, a mirrored snake, a spear V, then an X of fliers
   [12.8, () => bioShell(180), 'H'],
@@ -340,11 +341,13 @@ const TL2B = [
   [47.4, () => { bioShell(90); bioShell(270, { ty: 150 }); }, 'H'],
   [51.0, () => crossPair(5)],
   [52.2, () => spearRow(5), 'H'],
+  [53.8, () => vault(262, { ty: 200 })],   // Dec 13 overnight: a vault in the hush before the hive — you arrive with plates from the shells and spear row; spend them here or keep them for the hive
   [54.6, () => bioQuiet(2)],
   [55.8, () => bioHive(180, { hold: 10 }), 'H'],
   [58.0, () => sweepLine(-1, 7, 250)],
   [59.8, () => { bioGunship(180, { ty: 110 }); spearPair(110); }, 'H'],
   [62.8, () => { podForm('left', 6); podForm('right', 6); }],
+  [63.6, () => supplyPod(296)],   // Dec 13 overnight: an edge pod to tempt you out of the duet's safe lanes
   [64.4, () => bioQuiet(1.8)],
   [65.6, () => { bioLancer(85, { hold: 7 }); bioLancer(275, { hold: 7 }); }, 'H'],
   [68.8, () => spearRow(4), 'H'],
@@ -360,6 +363,7 @@ const TL2B = [
   [83.8, () => { spearPair(120, { hp: 22 }); podForm('cols', 4); }, 'H'],
   [85.4, () => fighterSnake('both', 6)],
   [86.6, () => { sweepLine(-1, 6, 140); later(0.5, () => sweepLine(1, 6, 200)); }],
+  [86.8, () => supplyPod(180, { core: true })],   // Dec 13 overnight: the run-in strips every plate (bot: 0 left in 10/10 runs at 89), so the feed belongs HERE — a graft-core pod in the hush, shoot it open and enter the Ossuary with a ring of ripe plates, or ignore it and enter naked. It glints gold for those who look.
   [87.8, () => bioQuiet(4)],
   [89.0, () => startOssuary()],
 ];
