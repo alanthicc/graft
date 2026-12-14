@@ -3,7 +3,7 @@
 // are sized for this stage's scoring (a clean bot run scores about 3 million), and every number rolls up as its row
 // lands. Gold and squadrons were already paid during the stage, so their rows are a tally; the boss times, ships left
 // and no-miss are paid here.
-const BIO_PAR_WARDEN = 30, BIO_PAR_OSS = 100, BIO_SEC_PTS = 5000, BIO_SHIP_PTS = 100000, BIO_NOMISS = 300000;
+const BIO_PAR_WARDEN = 20, BIO_PAR_OSS = 70, BIO_SEC_PTS = 5000, BIO_SHIP_PTS = 100000, BIO_NOMISS = 300000;
 function bioRes() { return bioLook && stageN === 2; }
 function bioStat(k, v) { if (stageStats) stageStats[k] = (stageStats[k] || 0) + (v === undefined ? 1 : v); }
 function bioClearBonus() {

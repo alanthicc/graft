@@ -1,4 +1,4 @@
-// ---------- bio Stage 2: cancelled bullets turn into gold score shards (Dec 13, Claude's free hand on the bio test) ----------
+// ---------- bio Stage 2: cancelled bullets turn into gold coins (Dec 13, Claude's free hand on the bio test) ----------
 // The arcade payoff for breaking a boss phase: every bullet wiped by the full white flash (the only time bullets clear)
 // becomes a small gold shard. The shards hang for a beat where the bullets were, then all stream into the ship and
 // pay out as they land, worth more at a higher chain. Gold is the pickup colour, so they read as things you collect.
