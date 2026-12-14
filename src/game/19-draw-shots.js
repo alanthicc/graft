@@ -228,7 +228,7 @@ function drawLockOn() {
   ctx.restore();
 }
 function drawShots() {
-  drawLockOn();
+  drawLockOn(); drawBioMarks();
   ctx.globalCompositeOperation = 'lighter';
   pkDraw();
   if (pixBullets()) {

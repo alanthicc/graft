@@ -63,6 +63,7 @@ function osPhase(e, p) {
     update(o, dt) { o.t += dt; [o.x, o.y] = osAt(o.parent, o.u, o.v); o.invuln = o.parent.phase === 'enter'; }, draw() {}, onDeath: osPartGone }); o.boxes = [[0, dy || 0, r]]; [o.x, o.y] = osAt(e, u, v); e.by[k] = o; };
   if (p === 1) { for (const k in OS_CL) part(k, OS_CL[k][0], OS_CL[k][1], OS_HP.cl, 17); e.childMax = 4 * OS_HP.cl; }
   else if (p === 2) { for (const k in OS_ARM) part(k, OS_ARM[k][0], OS_ARM[k][1], OS_HP.arm, 24); e.childMax = 2 * OS_HP.arm; showBanner('PHASE 2', 'MARROW SHELLS', '#ffb347', 2.2); }
+  if (p < 3) for (const k in e.by) { const o = e.by[k]; if (!o.dead) bioMark(() => ({ x: o.x + o.boxes[0][0], y: o.y + o.boxes[0][1], r: o.boxes[0][2], live: !o.dead && !e.dead && !e.dying, broke: o.dead, hit: o.flashT > 0, lk: lockOn === o, ready: !o.invuln }), p === 1 ? 0.2 : 0.6); }   // Dec 13: target marks fly in onto the breakable parts
   else { e.childMax = 0; e.invuln = false; e.hp = e.maxhp = OS_HP.face; e.boxes = [[-2, 2, 26]]; showBanner('PHASE 3', 'REQUIEM SPIRAL', '#ffb347', 2.2); }
 }
 const osLive = (e, k) => { const o = e.by[k]; return !!o && !o.dead; };
