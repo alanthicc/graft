@@ -37,11 +37,12 @@ const STORY = {
 };
 // Dec 14 (Pat: "Rewrite is fine", Wren he/him): the bio-armour Stage 2 tells its own story (test link only).
 // The fleet was grown from bone in Maro's yards; the hulls kept growing, took their crews into the armour and climbed
-// the Spire to orbit. Wren is a hunter on contract for the flagship, flying a ship grown from the same stock, so every
-// shot it keeps makes it a little more like them (INFECTION). Shown in the bio practice picks, unless story is off.
+// the Spire to orbit. Wren is a hunter on contract for the flagship, flying his own ship (Pat: the sash and trinkets
+// are his); the contract fitted it with Maro's grown heart and its weapons. The heart keeps every shot it touches, so
+// the ship grows a little more like them (INFECTION). Shown in the bio practice picks, unless story is off.
 STORY.bio_s2 = [['maro', 0, "That's the Spire. The fleet we grew climbed it, and it never came back down."],
                 ['wren', 1, 'The contract is for the flagship. Everything else is a bonus.'],
-                ['maro', 0, 'Careful. Every shot your ship keeps makes it a little more like theirs.']];
+                ['maro', 0, "The heart I put in your ship keeps every shot it touches. Don't let it keep too much."]];
 STORY.biomid = [['maro', 1, 'A Warden. It grew that armour right over its own gun crews.'],
                 ['wren', 1, "Then I'll cut them loose."]];
 STORY.ossuary = [['wren', 0, 'That whole hull is bone. Whose?'],

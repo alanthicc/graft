@@ -7,7 +7,10 @@ let buds = [], budLv = 0, budBest = 0;
 function budValue() { return BUD_V[budLv]; }
 function dropBuds(e) {
   if (!e.score || e.noBuds) return;
-  const n = e.buds ?? (e.boss ? 22 : e.part ? 6 : e.big ? 4 : e.small ? (Math.random() < 0.5 ? 1 : 0) : 1);
+  // Dec 14 (bio Stage 2 only): popcorn in a formation drops none of its own; the formation pays its medals when you
+  // wipe it out (bioFormBonus). Single drops from every pod and flier piled 40-60 medals on screen by mid-stage, over
+  // the bullets; now a medal means you cleared a whole squadron, which is what makes it a reward.
+  const n = e.buds ?? (bioLook && e.fm && !e.big && !e.boss && !e.part ? 0 : e.boss ? 22 : e.part ? 6 : e.big ? 4 : e.small ? (Math.random() < 0.5 ? 1 : 0) : 1);
   for (let i = 0; i < n; i++) {
     const a = rand(-Math.PI * 0.95, -Math.PI * 0.05), s = n > 1 ? rand(40, e.budSpd || (e.boss ? 170 : 110)) : rand(10, 40);
     buds.push({ x: e.x + rand(-6, 6), y: e.y + rand(-6, 6), vx: Math.cos(a) * s, vy: Math.sin(a) * s, t: rand(0, 6), r: rand(0, TAU), pull: 0, tier: medalTier(budLv) });
