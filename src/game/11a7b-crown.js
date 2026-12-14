@@ -24,6 +24,11 @@ const admChest = (e) => [e.x, e.y + 47 * ADM_SC];
 const admRoot = (e, side) => [e.x + side * 58 * ADM_SC, e.y + 120 * ADM_SC];
 // section holds (rebuild spec: pan to sections to destroy). Port bay centred, then starboard, then chest.
 const ADM_SEC_X = { port: 329, stbd: 31, chest: 180 };
+// Dec 14 Pat on the rig slice: "Could hit a target. No reticle. Couldn't pan to the target if it was available."
+// Root cause: bays were invuln while parent.y < 40, but the hull rests at ty=26, so they could never die, the
+// death-gated pan never fired, and reticles never became ready. Availability now follows the section: a part is
+// shootable (and reticle-marked) only when its section is current AND the pan has brought it inside the field.
+const admAvail = (o) => o.x > fieldL() + 16 && o.x < fieldR() - 16 && o.y > 36 && o.y < H - 60;
 function startCrown() {
   holdTimeline = true; thornsFlag = true;
   showNamePlate('THE PALE ADMIRAL', 'GUARDIAN', 'THE FLAGSHIP GREW INTO THE SPIRE', '#ff6b7e', 3.6); sfx.alarm();
@@ -111,12 +116,14 @@ function admAct2Start(e, first) {
   e.bays = [-1, 1].map(side => {
     const o = spawn({ type: 'adm_bay', part: true, bigPart: true, parent: e, big: true, noTouch: true, side,
       x: e.x + side * 118 * ADM_SC, y: 140, hp: ADM_BAY_HP, maxhp: ADM_BAY_HP, score: 8000, em: {}, tt: 0, boxes: [],
-      update(o, dt) { o.t += dt; [o.x, o.y] = admBay(o.parent, o.side); o.invuln = o.parent.y < 40; },
+      update(o, dt) { o.t += dt; [o.x, o.y] = admBay(o.parent, o.side);
+        o.avail = o.parent.stage === 2 && ((o.parent.sec === 'port' && o.side < 0) || (o.parent.sec === 'stbd' && o.side > 0)) && admAvail(o);
+        o.invuln = !o.avail; },
       draw() {},
       onDeath(o) { partBlast(o.x, o.y, 30, 6, 0.5); bioSfx.snap(true); spark(o.x, o.y, 22, '#ffb347', 220); shake = Math.max(shake, 0.45);
         showToast('BAY SEALED', '#b8ffcf'); } });
     o.boxes = [[0, 0, 38]];
-    bioMark(() => ({ x: o.x, y: o.y, r: 38, live: !o.dead && e.stage === 2, broke: o.dead, hit: o.flashT > 0, lk: lockOn === o, ready: !o.invuln }), side < 0 ? 0.4 : 0.8);
+    bioMark(() => ({ x: o.x, y: o.y, r: 38, live: !o.dead && e.stage === 2, broke: o.dead, hit: o.flashT > 0, lk: lockOn === o, ready: !!o.avail }), side < 0 ? 0.4 : 0.8);
     return o;
   });
   e.childMax = ADM_BAY_HP * 2;
@@ -126,12 +133,13 @@ function admChestStart(e) {
   e.roots = [-1, 1].map(side => {
     const o = spawn({ type: 'adm_root', part: true, bigPart: true, parent: e, big: true, noTouch: true, side,
       x: 180 + side * 78, y: 188, hp: ADM_ROOT_HP, maxhp: ADM_ROOT_HP, score: 8000, em: {}, tt: 0, boxes: [],
-      update(o, dt) { o.t += dt; [o.x, o.y] = admRoot(o.parent, o.side); },
+      update(o, dt) { o.t += dt; [o.x, o.y] = admRoot(o.parent, o.side);
+        o.avail = o.parent.stage === 2 && o.parent.sec === 'chest' && admAvail(o); o.invuln = !o.avail; },
       draw() {},
       onDeath(o) { partBlast(o.x, o.y, 34, 7, 0.6); bioSfx.snap(true); spark(o.x, o.y, 26, '#ffb347', 240); shake = Math.max(shake, 0.55);
         showToast(o.side < 0 ? 'LEFT FIN FALLS' : 'RIGHT FIN FALLS', '#b8ffcf'); } });
     o.boxes = [[0, 0, 30]];
-    bioMark(() => ({ x: o.x, y: o.y, r: 30, live: !o.dead && e.stage === 2 && e.sec === 'chest', broke: o.dead, hit: o.flashT > 0, lk: lockOn === o, ready: true }), side < 0 ? 0.4 : 0.8);
+    bioMark(() => ({ x: o.x, y: o.y, r: 30, live: !o.dead && e.stage === 2 && e.sec === 'chest', broke: o.dead, hit: o.flashT > 0, lk: lockOn === o, ready: !!o.avail }), side < 0 ? 0.4 : 0.8);
     return o;
   });
   e.childMax = ADM_ROOT_HP * 2;
@@ -149,7 +157,7 @@ function admAct2(e, dt) {
   const T = e.tt - 2.2;
   // birth streams: bays take turns pouring pods in a shaped lane
   bioEvery(e, 'birth', 2.7, 0.6, () => {
-    const live = e.bays.filter(o => !o.dead);
+    const live = e.bays.filter(o => !o.dead && o.avail);
     if (!live.length) return;
     const o = live[(e.birthN = (e.birthN || 0) + 1) % live.length];
     for (let i = 0; i < 3; i++) later(i * 0.34, () => { if (!o.dead && e.stage === 2 && !e.dying) bioPod(o.x + (i - 1) * 16, { y: o.y + 18, vy: 118, amp: 5, burstY: 470 }); });
@@ -166,7 +174,7 @@ function admAct2(e, dt) {
   // throws red thorn spears in pairs aimed either side of you, so the safe lane between them is narrow
   bioEvery(e, 'ribbon', 3.1, 1.8, () => { const [cx, cy] = admChest(e), a = aim(cx, cy);
     for (const s of [-1, 1]) bioRibbon(e, s * 16, cy - e.y + 14, a + s * 0.34, 126, 16, 0.055, s * 2.6, 3.4); });
-  bioEvery(e, 'spore', 4.2, 3.0, () => { for (const o of e.bays) if (!o.dead && !o.invuln)
+  bioEvery(e, 'spore', 4.2, 3.0, () => { for (const o of e.bays) if (!o.dead && o.avail)
     bioSpore(o.x, o.y + 16, aim(o.x, o.y) + o.side * 0.25, 62, 1.9, 14, 98, e); });
   bioEvery(e, 'spear', 3.6, 2.4, () => { const [fx, fy] = admFace(e), a = aim(fx, fy);
     for (const s of [-1, 1]) bioSpear(fx + s * 10, fy + 8, a + s * 0.16, 250, 5, 6); });
@@ -179,6 +187,7 @@ function admAct3Start(e) {
   e.hullY = e.y; e.x = 180; e.y = 210;
   flash = Math.max(flash, FLASH_WASH + 0.04); cancelBullets(); shake = Math.max(shake, 0.9);
   sfx.boom(true, e.x); bioSfx.groan && bioSfx.groan(); tone(30, 1.8, 'sawtooth', 0.13, 0.8);
+  bioMark(() => ({ x: e.x, y: e.y, r: 34, live: e.stage === 3 && !e.dead, broke: e.dead, hit: e.flashT > 0, lk: lockOn === e, ready: true }), 0.4);
   showBanner('ACT 3', 'THE HEART TEARS FREE', '#ff6b7e', 2.6);
   showToast('IT HARVESTS YOU', '#ff8f8f');
 }
@@ -230,7 +239,6 @@ function admBiteTick(e, dt) {
       if (caught && !b.tease) admSteal(e, b);
       else if (!b.tease) {
         e.punish = 2.6; showToast('EXPOSED', '#b8ffcf'); spark(b.hx, b.hy, 14, '#b8ffcf', 160);
-        bioMark(() => ({ x: e.x, y: e.y, r: 34, live: e.punish > 0 && !e.dead, broke: e.dead, hit: e.flashT > 0, lk: lockOn === e, ready: true }), 0);
       } else showToast('IT TASTED THE AIR', '#ff8f8f');
       shake = Math.max(shake, 0.35);
     }
@@ -301,7 +309,9 @@ function crDraw(e) {
     FL = FL0;
     // open bays glow over the lens; sealed bays go dark and smoke
     for (const o of e.bays) {
-      if (!o.dead) {
+      if (!o.dead && !o.avail) {
+        glowDot(o.x, o.y, 22, 'rgba(40,16,24,0.55)');   // off-section bay: armoured, dark, clearly not the target yet
+      } else if (!o.dead) {
         ctx.save(); ctx.beginPath(); ctx.arc(o.x, o.y, 38, 0, TAU); ctx.clip();
         FL = o.flashT > 0 ? 1 : FL0; spr('bio_adm_bay', o.x, o.y, 0.66, e.t * 0.15 * o.side); FL = FL0;
         ctx.restore();
