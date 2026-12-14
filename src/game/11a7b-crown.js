@@ -139,7 +139,7 @@ function admAct2Start(e, first) {
           bioEvery(o, 'dart', 3.4, 1.7, () => eshotX(o.x, o.y + 18, aim(o.x, o.y), 252, null, true)); } },
       draw() {},
       onDeath(o) { partBlast(o.x, o.y, 26, 5, 0); bioSfx.snap(true); spark(o.x, o.y, 20, '#ffb347', 210);
-        showToast('FLANK BATTERY DOWN', '#b8ffcf'); } });
+} });
     o.boxes = [[0, 0, 30]];
     bioMark(() => ({ x: o.x, y: o.y, r: 30, live: !o.dead && e.stage === 2, broke: o.dead, hit: o.flashT > 0, lk: lockOn === o, ready: !!o.avail }), side < 0 ? 0.6 : 1.0);
     return o;
@@ -147,7 +147,7 @@ function admAct2Start(e, first) {
   e.childMax = (ADM_BAY_HP + ADM_BATT_HP) * 2;
 }
 function admChestStart(e) {
-  e.sec = 'chest'; e.shield = true; showBanner('ACT 2', 'THE CHEST', '#ffb347', 2.4); later(2.5, () => { if (!e.dead && e.sec === 'chest') showToast('BREAK THE FIN ROOTS', '#ffb347'); });
+  e.sec = 'chest'; e.shield = true; showBanner('ACT 2', 'THE CHEST', '#ffb347', 2.4);
   e.roots = [-1, 1].map(side => {
     const o = spawn({ type: 'adm_root', part: true, bigPart: true, parent: e, big: true, noTouch: true, side,
       x: 180 + side * 112, y: 134, hp: ADM_ROOT_HP, maxhp: ADM_ROOT_HP, score: 8000, em: {}, tt: 0, boxes: [],
@@ -155,7 +155,7 @@ function admChestStart(e) {
         o.avail = o.parent.stage === 2 && o.parent.sec === 'chest' && admAvail(o); o.invuln = !o.avail; },
       draw() {},
       onDeath(o) { partBlast(o.x, o.y, 34, 7, 0); bioSfx.snap(true); spark(o.x, o.y, 26, '#ffb347', 240);
-        showToast(o.side < 0 ? 'LEFT FIN ROOT DOWN' : 'RIGHT FIN ROOT DOWN', '#b8ffcf'); } });
+} });
     o.boxes = [[0, 0, 30]];
     bioMark(() => ({ x: o.x, y: o.y, r: 30, live: !o.dead && e.stage === 2 && e.sec === 'chest', broke: o.dead, hit: o.flashT > 0, lk: lockOn === o, ready: !!o.avail }), side < 0 ? 0.4 : 0.8);
     return o;
@@ -345,14 +345,9 @@ function crDraw(e) {
       else glowDot(o.x, o.y, 24, 'rgba(40,16,24,0.45)');
       if (o.hp < o.maxhp * 0.45 && Math.random() < 0.3) spark(o.x + rand(-16, 16), o.y + rand(-16, 16), 1, '#ffcc6e', 70);
     }
-    for (const f of e.falls || []) {   // torn shells falling past the player, no touch
-      ctx.save();
-      if (f.side < 0 && !f.small) { ctx.translate(2 * f.x, 0); ctx.scale(-1, 1); spr('bio_adm2_shoulder', f.x, f.y, ADM2_SH_SC * (f.small ? 0.62 : 1), -f.rot); }
-      else spr('bio_adm2_shoulder', f.x, f.y, ADM2_SH_SC * (f.small ? 0.62 : 1), f.rot);
-      ctx.restore();
-    }
-    for (const o of e.batts || []) if (!o.dead) admPartDraw(o, 'FLANK');
-    if (e.sec === 'chest') for (const o of e.roots) if (!o.dead) admPartDraw(o, 'ROOT');
+    for (const f of e.falls || []) admFallDraw(f);   // torn shells falling past the player, no touch
+    for (const o of e.batts || []) if (!o.dead) admPartDraw(o);
+    if (e.sec === 'chest') for (const o of e.roots) if (!o.dead) admPartDraw(o);
     const [fx, fy] = admFace(e);
     const look = clamp((player.x - fx) * 0.02, -3, 3);   // mask eyes track you
     glowDot(fx - 13 + look, fy - 6, 6, 'rgba(255,160,70,0.8)'); glowDot(fx + 13 + look, fy - 6, 6, 'rgba(255,160,70,0.8)');
@@ -362,7 +357,7 @@ function crDraw(e) {
   // act 3: the damaged flagship drifts up and away, the heart comes at you
   if (e.hullY > -560) {
     ctx.save(); ctx.globalAlpha = clamp(1 - Math.max(0, -e.hullY - 60) / 240, 0.25, 1);
-    spr('bio_adm2_hull', 180, e.hullY, ADM2_HULL_SC, e.dying ? -0.06 : 0);
+    spr('bio_adm2_hull', 180, e.hullY, ADM2_HULL_SC, 0);   // no free-rotation tilt (Claude Dec 14)
     ctx.restore();
   }
   FL = e.flashT > 0 ? 1 : FL0;
@@ -372,7 +367,48 @@ function crDraw(e) {
   glowDot(e.x, e.y + 6, 30 * pulse + 12, e.punish > 0 ? 'rgba(150,255,200,0.4)' : 'rgba(255,90,110,0.35)');
   admBiteDraw(e); bioReticleDraw(e);
 }
-function admPartDraw(o, label) {   // solid readable hull part: bone plate, bronze rim, wine socket, amber orb, barrel
+
+// Falling shells: rotsprite turn frames baked at art size (15-degree steps, nearest pixel), small
+// version separately cut at bake time — no free rotation, no draw-time scale (Claude Dec 14).
+let ADM_FALL = undefined;
+function admFallBake() {
+  if (ADM_FALL !== undefined) return ADM_FALL;
+  const s = SPR['bio_adm2_shoulder']; if (!s || !artOk('bio_adm2_shoulder')) return (ADM_FALL = null);
+  const mk = (sc) => {
+    const w = Math.max(1, Math.round(s.w * sc)), h = Math.max(1, Math.round(s.h * sc));
+    const base = document.createElement('canvas'); base.width = w; base.height = h;
+    const bg = base.getContext('2d'); bg.imageSmoothingEnabled = false; bg.drawImage(s.im, 0, 0, w, h);
+    let src; try { src = bg.getImageData(0, 0, w, h); } catch (e) { return null; }
+    const D = Math.ceil(Math.hypot(w, h)), frames = [];
+    for (let i = 0; i < 24; i++) {
+      const a = i * Math.PI / 12, ca = Math.cos(a), sa = Math.sin(a);
+      const cv = document.createElement('canvas'); cv.width = D; cv.height = D;
+      const g = cv.getContext('2d'), out = g.createImageData(D, D);
+      for (let y = 0; y < D; y++) for (let x = 0; x < D; x++) {
+        const dx = x - D / 2, dy = y - D / 2;
+        const sx = Math.round(dx * ca + dy * sa + w / 2), sy = Math.round(-dx * sa + dy * ca + h / 2);
+        if (sx < 0 || sy < 0 || sx >= w || sy >= h) continue;
+        const si = (sy * w + sx) * 4, di = (y * D + x) * 4;
+        out.data[di] = src.data[si]; out.data[di + 1] = src.data[si + 1]; out.data[di + 2] = src.data[si + 2]; out.data[di + 3] = src.data[si + 3];
+      }
+      g.putImageData(out, 0, 0); frames.push(cv);
+    }
+    return { frames, D };
+  };
+  const full = mk(ADM2_SH_SC), small = mk(ADM2_SH_SC * 0.62);
+  return (ADM_FALL = full && small ? { full, small } : null);
+}
+function admFallDraw(f) {
+  const B = admFallBake(); if (!B) return;
+  const set = f.small ? B.small : B.full;
+  const rot = f.side < 0 && !f.small ? -f.rot : f.rot;
+  const i = ((Math.round(rot / (Math.PI / 12)) % 24) + 24) % 24;
+  ctx.save(); ctx.imageSmoothingEnabled = false;
+  if (f.side < 0 && !f.small) { ctx.translate(2 * f.x, 0); ctx.scale(-1, 1); }
+  ctx.drawImage(set.frames[i], Math.round(f.x - set.D / 2), Math.round(f.y - set.D / 2));
+  ctx.restore();
+}
+function admPartDraw(o) {   // solid readable hull part: bone plate, bronze rim, wine socket, amber orb, barrel
   ctx.save(); ctx.translate(o.x, o.y);
   ctx.fillStyle = '#17121c'; ctx.beginPath(); ctx.moveTo(0,-34); ctx.lineTo(30,-14); ctx.lineTo(24,24); ctx.lineTo(0,36); ctx.lineTo(-24,24); ctx.lineTo(-30,-14); ctx.closePath(); ctx.fill();
   ctx.fillStyle = o.flashT > 0 ? '#fff2d8' : '#d8cfba'; ctx.beginPath(); ctx.moveTo(0,-30); ctx.lineTo(26,-12); ctx.lineTo(20,21); ctx.lineTo(0,32); ctx.lineTo(-20,21); ctx.lineTo(-26,-12); ctx.closePath(); ctx.fill();
@@ -380,7 +416,6 @@ function admPartDraw(o, label) {   // solid readable hull part: bone plate, bron
   ctx.fillStyle = '#5a1420'; ctx.beginPath(); ctx.ellipse(0,0,15,17,0,0,TAU); ctx.fill();
   ctx.fillStyle = '#ffb347'; ctx.beginPath(); ctx.arc(0,0,7+Math.sin(o.t*6)*1.2,0,TAU); ctx.fill();
   ctx.fillStyle = '#2a2118'; ctx.fillRect(-4,20,8,20); ctx.fillStyle = '#8a6a3a'; ctx.fillRect(-4,34,8,4);
-  ctx.fillStyle = '#17121c'; ctx.font = 'bold 7px sans-serif'; ctx.textAlign = 'center'; ctx.fillText(label,0,-36);
   ctx.restore();
   if (o.hp < o.maxhp * 0.45 && Math.random() < 0.3) spark(o.x + rand(-14,14), o.y + rand(-14,14), 1, '#ffcc6e', 70);
 }
