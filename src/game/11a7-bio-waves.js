@@ -170,11 +170,19 @@ const WD_SEAMS = [[0.8, [[38, 92], [45, 97], [52, 98], [58, 105], [64, 111]]], [
   [0.3, [[30, 108], [22, 116], [14, 121]]], [0.3, [[147, 108], [155, 116], [163, 121]]]];
 function wardenInit(e) {
   e.arms = { L: true, R: true }; e.falls = []; e.act = 0; e.quiet = 0; e.lock = false;
+  e.armDmg = { L: 0, R: 0 }; e.lastHp = e.hp; e.firstOff = null; e.hitAt = wardenHitAt;   // Dec 14 (Pat): what you shoot is what breaks off
   e.armBox = { L: e.boxes[2], R: e.boxes[3] };
   for (const sd of ['L', 'R']) { const b = e.armBox[sd]; bioMark(() => ({ x: e.x + b[0], y: e.y + b[1], r: Math.min(b[2], 26), live: e.arms[sd] && !e.dead && !e.dying, broke: !e.arms[sd], hit: e.flashT > 0 && e.hitX !== undefined && Math.hypot(e.hitX - (e.x + b[0]), e.hitY - (e.y + b[1])) < b[2] + 6, lk: false, ready: !e.invuln && (e.lock || e.t > 2.5) }), 0.3); }   // Dec 13: target marks fly in onto the arms; Dec 14: pinch only when that arm is struck
 }
+function wardenHitAt(e, x, y) {   // the health lost since the last strike lands where this strike did
+  const dh = e.lastHp - e.hp; e.lastHp = e.hp; if (!(dh > 0) || !e.arms) return;
+  let hit = null;
+  for (const sd of ['L', 'R']) { const b = e.armBox[sd]; if (e.arms[sd] && Math.hypot(x - (e.x + b[0]), y - (e.y + b[1])) < b[2] + 10) hit = sd; }
+  if (hit) e.armDmg[hit] += dh;
+  else if (Math.abs(x - e.x) > 10) e.armDmg[x < e.x ? 'L' : 'R'] += dh / 3;
+}
 function wardenArmOff(e, sd) {
-  e.arms[sd] = false; e.boxes = e.boxes.filter(b => b !== e.armBox[sd]); e.quiet = 1.2; e.em = {}; e.cyc0 = e.tt + 1.2;
+  e.arms[sd] = false; if (!e.firstOff) e.firstOff = sd; e.boxes = e.boxes.filter(b => b !== e.armBox[sd]); e.quiet = 1.2; e.em = {}; e.cyc0 = e.tt + 1.2;
   const [ax, ay, aw, ah] = WD_ARM[sd], [x, y] = bioAt(e, 'bio_r1', ax + aw / 2, ay + ah / 2), s = sd === 'L' ? -1 : 1;
   partBlast(x, y - 20, 16, 4, 0.8); shake = Math.max(shake, 0.5); sfx.boom(true, x); bioSfx.tear();
   flash = Math.max(flash, FLASH_WASH + 0.04); cancelBullets();   // each act ends under a full white flash (the board clears)
@@ -210,10 +218,17 @@ function wardenUpdate(e, dt) {
   e.flare = Math.max(0, (e.flare || 0) - dt);
   e.tt += dt;
   // the acts follow its health; an arm tears off at each third
-  const hf = e.hp / e.maxhp;
-  if (e.arms.L && hf < 0.66) wardenArmOff(e, 'L');
-  if (e.arms.R && hf < 0.33) { if (e.arms.L) wardenArmOff(e, 'L'); wardenArmOff(e, 'R'); }
-  e.act = e.arms.R ? (e.arms.L ? 1 : 2) : 3;
+  // Dec 14 (Pat: "it should matter what you are shooting and what actually breaks off"): each arm counts the damage
+  // that lands on it (a strike inside its box counts in full; a body strike counts a third to the side it landed on).
+  // An arm tears off once it has taken a quarter of the Warden's health, and at each third of the health bar the
+  // arm that has taken more goes, so the acts still come on time if you only shoot the eye
+  // (counted per strike in wardenHitAt, called from hitKick)
+  const hf = e.hp / e.maxhp, more = () => e.arms.L && e.arms.R ? (e.armDmg.R > e.armDmg.L ? 'R' : 'L') : e.arms.L ? 'L' : 'R';
+  for (const sd of ['L', 'R']) if (e.arms[sd] && e.armDmg[sd] >= e.maxhp * 0.25) wardenArmOff(e, sd);
+  if ((e.arms.L && e.arms.R) && hf < 0.66) wardenArmOff(e, more());
+  if ((e.arms.L || e.arms.R) && hf < 0.33) { if (e.arms.L && e.arms.R) wardenArmOff(e, more()); wardenArmOff(e, more()); }
+  const nOff = (e.arms.L ? 0 : 1) + (e.arms.R ? 0 : 1);
+  e.act = 1 + nOff;
   e.stage = e.act; e.stages = 3;   // Dec 14: its three acts show as the phase diamonds beside its name, like the Ossuary's
   if ((e.quiet -= dt) > 0 || e.tt < e.cyc0) return;
   if (e.em.sp === undefined) { e.em.sp = e.tt; e.em.sp2 = e.tt + 0.09; }   // the spirals' clocks start now (bioEvery would catch up from 0)
@@ -226,12 +241,13 @@ function wardenUpdate(e, dt) {
     once('ln', 0.8, () => bioLane(e, () => bioAt(e, 'bio_r1', ...WD_EYE), 7, 118));
     once('dr', 1.6, darts('R'));
     once('rg', 2.4, () => { for (let k = 0; k < 14; k++) eshotX(eye[0], eye[1], Math.PI / 2 + (k + (n % 2) * 0.5) * TAU / 14, 66, { look: 0 }); });
-  } else if (e.act === 2) {   // 3.4 s: eye spiral (turning the other way each time), the right arm's fan, the stump's ring
+  } else if (e.act === 2) {   // 3.4 s: eye spiral (turning the other way each time), the arm left's fan, the stump's ring
+    const keep = e.arms.L ? 'L' : 'R', gone = keep === 'L' ? 'R' : 'L';
     const q = c % 3.4, n = Math.floor(c / 3.4), dir = n % 2 ? -1 : 1;
     if (q < 2.0) bioEvery(e, 'sp', 0.14, 0, () => { e.spin = (e.spin || 0) + 0.24 * dir; for (let a = 0; a < 3; a++) eshotX(eye[0], eye[1], a * TAU / 3 + e.spin, 88, { look: 1 }); });
     else e.em.sp = e.tt;
-    if (q >= 2.3 && e.fanN !== n) { e.fanN = n; const [bx, by] = bioAt(e, 'bio_r1', ...WD_MUZ.R), a0 = aim(bx, by); for (let j = -4; j <= 4; j++) eshotX(bx, by, a0 + j * 0.14, 96, { look: 1 }); }
-    if (q >= 2.9 && e.bleedN !== n) { e.bleedN = n; const [bx, by] = bioAt(e, 'bio_r1', ...WD_STUMP.L); for (let k = 0; k < 10; k++) eshotX(bx, by, Math.PI / 2 + k * TAU / 10, 58, { look: 0 }); }
+    if (q >= 2.3 && e.fanN !== n) { e.fanN = n; const [bx, by] = bioAt(e, 'bio_r1', ...WD_MUZ[keep]), a0 = aim(bx, by); for (let j = -4; j <= 4; j++) eshotX(bx, by, a0 + j * 0.14, 96, { look: 1 }); }
+    if (q >= 2.9 && e.bleedN !== n) { e.bleedN = n; const [bx, by] = bioAt(e, 'bio_r1', ...WD_STUMP[gone]); for (let k = 0; k < 10; k++) eshotX(bx, by, Math.PI / 2 + k * TAU / 10, 58, { look: 0 }); }
   } else {   // 3.2 s: two spirals woven the opposite ways (rice out fast, seeds slow), then dart pairs from both stumps
     const q = c % 3.2, n = Math.floor(c / 3.2);
     if (q < 2.0) {
