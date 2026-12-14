@@ -199,6 +199,7 @@ function wardenUpdate(e, dt) {
   e.ph = (e.ph || 0) + dt * sf; e.x = 180 + Math.sin(e.ph) * e.sw * Math.min(1, e.t / 3);
   // the stumps smoulder
   for (const sd of ['L', 'R']) if (!e.arms[sd] && Math.random() < dt * 10) { const [x, y] = bioAt(e, 'bio_r1', ...WD_STUMP[sd]); spark(x, y + 4, 1, '#ffb347', 70); if (Math.random() < 0.3) parts.push({ x, y, vx: rand(-10, 10), vy: rand(20, 50), life: 1, max: 1, size: rand(6, 10), kind: 'smoke' }); }
+  if (e.y > e.ty - 80 && !e.talked) { e.talked = true; if (bioLook && storyOn) storyTalk('biomid', null, true); }   // Dec 14: the bio story, as it sinks into view
   if (e.y < e.ty - 20) { shake = Math.max(shake, 0.1); return; }   // the rumble as it sinks in
   if (!e.lock) {   // locks in: eye flare, a ring of light, and a two-ring bloom of seeds
     e.lock = true; e.flare = 0.6; shake = Math.max(shake, 0.45); sfx.boom(true, e.x);

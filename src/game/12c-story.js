@@ -35,6 +35,18 @@ const STORY = {
         ['maro', 1, 'Wren? ...Wren.']],
   post: [['wren', 0, '...Maro? I can see the sky.', 'static']],
 };
+// Dec 14 (Pat: "Rewrite is fine", Wren he/him): the bio-armour Stage 2 tells its own story (test link only).
+// The fleet was grown from bone in Maro's yards; the hulls kept growing, took their crews into the armour and climbed
+// the Spire to orbit. Wren is a hunter on contract for the flagship, flying a ship grown from the same stock, so every
+// shot it keeps makes it a little more like them (INFECTION). Shown in the bio practice picks, unless story is off.
+STORY.bio_s2 = [['maro', 0, "That's the Spire. The fleet we grew climbed it, and it never came back down."],
+                ['wren', 1, 'The contract is for the flagship. Everything else is a bonus.'],
+                ['maro', 0, 'Careful. Every shot your ship keeps makes it a little more like theirs.']];
+STORY.biomid = [['maro', 1, 'A Warden. It grew that armour right over its own gun crews.'],
+                ['wren', 1, "Then I'll cut them loose."]];
+STORY.ossuary = [['wren', 0, 'That whole hull is bone. Whose?'],
+                 ['maro', 1, 'Everyone who ever crewed this fleet. It keeps them.'],
+                 ['wren', 1, 'Not after today.']];
 STORY.helio = [['wren', 0, "It's catching the sun in mirrors."], ['maro', 0, 'Then break the mirrors.']];   // v36: the Heliostat, in the Corona's place
 
 const NAMES = { wren: 'WREN', maro: 'MARO' }, VOICE_COL = { wren: '#8fd8ff', maro: '#d6b8ff' };

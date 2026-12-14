@@ -29,7 +29,7 @@ function startGame() {
   else if (practice && practice.kind === 'wave') { waveSetup(); stageEntry(); }
   else if (stageN === 1) startLaunch(); else stageEntry();
   if (practice && practice.kind !== 'demo') practiceShell();
-  markReached(stageN); storyTalk('s' + stageN); startLesson();
+  markReached(stageN); if (bioLook && stageN === 2 && practice && practice.kind === 'stage') { if (storyOn) storyTalk('bio_s2', null, true); } else storyTalk('s' + stageN); startLesson();
 }
 // Dec 3 (Pat): practice starts with the armour a run would have grown by then, not a bare ship.
 // Plates by stage start, plus a few more for a pick that starts further in; inner rings fill first.

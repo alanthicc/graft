@@ -116,6 +116,7 @@ function osUpdate(e, dt) {
     e.dim = Math.min(0.42, e.ent * 0.5);
     e.y = -240 + (e.ty + 240) * u; e.x = 180;
     if (e.ent > 1.0 && gate('osRumble', 700)) tone(42, 0.7, 'sine', 0.1, 0.8);
+    if (e.ent > 3.9 && !e.talked) { e.talked = true; if (bioLook && storyOn) storyTalk('ossuary', null, true); }   // Dec 14: the bio story, once the hull is in view
     if (e.ent >= OS_ENTER) { e.phase = 'fight'; e.y = e.ty; shake = Math.max(shake, 0.7); e.shud = 0.6; sfx.boom(true, e.x); tone(36, 1.0, 'sawtooth', 0.12, 0.6);
       showBanner('PHASE 1', 'BONE CURTAIN', '#ffb347', 2.2); }
     return;

@@ -10,6 +10,7 @@ fight is kept as `startBossClassic`. Main files: `src/game/10b1-chase-parts.js` 
 (everything else), sprites `art/pixel/st_dnc_*` (hull, damaged hull, 39 part crops, 384 turret head turn frames,
 eye), cutters in `tools/art/fx/dn_*.py`.
 
+- Dec 14 (Claude, Pat "Rewrite is fine", Wren he/him): bio Stage 2 tells its own story in three short scenes (STORY.bio_s2 before the stage, STORY.biomid as the Warden sinks in, STORY.ossuary as the Ossuary arrives; 12c-story.js). Shown in the bio picks (practice otherwise skips story), skipped with pause, off with story off. Draft story doc for Pat: https://claude.ai/artifact/G2Pxo2GMvrHsGdDzBbxqjV
 - **Acts:** engines (nacelle plumes open and shut lanes, nacelles never fire), gun decks (flak turrets, missile
   pits, vents with red thorn rings, the hatch that only cracks under a release and hides a graft core), the bow
   (bow guns cover the cockpit; the cockpit is the target on its own health, 150, and shooting it off opens the eye).
