@@ -7,28 +7,30 @@ const bioSfx = {
   coin(n) {
     if (!gate('bcoin', 34)) return;
     const f = midi(88 + Math.min(10, (n | 0) >> 3)) * (0.985 + Math.random() * 0.03);
-    sv('sine', f, 0, 0.07, 0.024, { verb: 0.15 });
-    sv('sine', f * 2.76, 0, 0.035, 0.012);
-    sn(0.008, 0.03, 'highpass', 6500, 0);
+    sv('sine', f, 0, 0.08, 0.075, { verb: 0.2 });          // Dec 13: ~3x louder (Pat could hardly hear them)
+    sv('sine', f * 2.76, 0, 0.04, 0.035);
+    sv('triangle', f * 0.5, 0, 0.05, 0.03);                // a lower body so it carries on phone speakers
+    sn(0.01, 0.07, 'highpass', 6000, 0);
   },
   // the flash turning the board to gold: a bright metal shimmer that rises over the white flash, scaled by how much turned
   cancel(n) {
     if (!gate('bcancel', 300)) return;
     const k = Math.min(1, (n || 0) / 120), m = 6 + Math.round(k * 8);
-    sn(0.35 + 0.2 * k, 0.05 + 0.05 * k, 'highpass', 2500, 9000, { attack: 0.05, verb: 0.6 });
+    sn(0.35 + 0.2 * k, 0.12 + 0.1 * k, 'highpass', 2500, 9000, { attack: 0.05, verb: 0.6 });
     for (let i = 0; i < m; i++) {
       const f = midi(84 + [0, 3, 7, 10, 12, 15, 19, 22][i % 8] + 12 * Math.floor(i / 8));
-      sv('sine', f, 0, 0.22, 0.02 + 0.012 * k, { delay: 0.05 + i * 0.03, verb: 0.5 });
-      sv('sine', f * 2.76, 0, 0.08, 0.008, { delay: 0.05 + i * 0.03 });
+      sv('sine', f, 0, 0.22, 0.05 + 0.03 * k, { delay: 0.05 + i * 0.03, verb: 0.5 });
+      sv('sine', f * 2.76, 0, 0.08, 0.02, { delay: 0.05 + i * 0.03 });
     }
   },
   // a star medal caught: the chain note (sfx.bud) over a struck medal, duller bronze, brighter longer gold
   medal(tier, lv) {
     sfx.bud(lv);
-    const f = [1320, 1760, 2350][tier | 0] * (0.98 + Math.random() * 0.04), ring = [0.08, 0.13, 0.22][tier | 0];
-    sv('sine', f, 0, ring, 0.03, { verb: 0.3 });
-    sv('sine', f * 2.4, 0, ring * 0.5, 0.012);
-    sn(0.01, 0.05, 'bandpass', 5200, 0, { q: 2 });
+    const f = [1320, 1760, 2350][tier | 0] * (0.98 + Math.random() * 0.04), ring = [0.14, 0.22, 0.36][tier | 0];
+    sv('sine', f, 0, ring, 0.1, { verb: 0.35 });          // Dec 13: ~3x louder and longer (Pat could hardly hear them)
+    sv('sine', f * 2.4, 0, ring * 0.6, 0.04);
+    sv('triangle', f * 0.5, 0, ring * 0.7, 0.05, { verb: 0.3 });
+    sn(0.015, 0.14, 'bandpass', 5200, 0, { q: 2 });
   },
   // a bone plate snapping off (Ossuary parts): a dry crack, a hollow knock, a short creak of the socket
   snap(big) {
@@ -50,11 +52,22 @@ const bioSfx = {
     sv('sine', 70, 32, 0.5, 0.35, { dirt: true, delay: 0.05 });
   },
   // a huge bone part shearing off the dying Ossuary: a long groan of stressed bone ending in a crack
+  // Dec 13: pitched up into the range phone speakers play (the old 31-62 Hz groan was inaudible there) and louder
   shear() {
     if (!gate('bshear', 250)) return;
-    sv('sawtooth', 62, 31, 0.9, 0.1, { lp: 320, lp1: 140, q: 8, verb: 0.7 });
-    sv('sawtooth', 62.7, 31.4, 0.9, 0.07, { lp: 320, lp1: 140, q: 8 });
-    sn(0.5, 0.08, 'bandpass', 400, 1600, { q: 5, attack: 0.3 });
+    sv('sawtooth', 124, 62, 0.9, 0.22, { lp: 900, lp1: 300, q: 8, verb: 0.7 });
+    sv('sawtooth', 125.4, 62.8, 0.9, 0.16, { lp: 900, lp1: 300, q: 8 });
+    sn(0.5, 0.2, 'bandpass', 500, 1800, { q: 5, attack: 0.3 });
     this.snap(true);
+  },
+  // the Ossuary's death groan, at the start of its death: a long bending creak of the whole bone hull, low but
+  // with its body in the 100-700 Hz range so it carries over the blasts and on small speakers
+  groan() {
+    if (!gate('bgroan', 2500)) return;
+    sv('sawtooth', 150, 58, 2.6, 0.26, { lp: 1100, lp1: 260, q: 10, attack: 0.25, verb: 0.8 });
+    sv('sawtooth', 151.8, 57, 2.6, 0.18, { lp: 1100, lp1: 260, q: 10, attack: 0.25 });
+    sv('square', 75, 30, 2.4, 0.12, { lp: 400, q: 4, attack: 0.3, dirt: true });
+    sn(2.2, 0.16, 'bandpass', 700, 260, { q: 7, attack: 0.4, verb: 0.6 });
+    crackle(12, 1.6, 0.14);
   },
 };

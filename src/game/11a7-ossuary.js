@@ -193,6 +193,7 @@ function osDying(e, dt) {
   const d = e.dying, T = d.t, u = clamp(T / DEATH_LEN, 0, 1);
   e.y += 34 * u * u; e.dim = Math.max(0, e.dim - dt * 0.12);
   osFx(e, dt);
+  if (!d.groaned && T >= 0.08) { d.groaned = 1; bioSfx.groan(); }
   // the blasts walk across the hull
   const i = Math.floor((T - 0.25) / 0.15);
   if (i >= 0 && i < OS_WALK.length && d.walk !== i) { d.walk = i; const [x, y] = osAtT(e, ...OS_WALK[i]); explode(x, y, i % 3 === 2 ? 1.8 : 1.3); osChips(x, y, 6, 180); }
