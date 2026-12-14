@@ -203,7 +203,7 @@ function wardenHitAt(e, x, y) {   // the health lost since the last strike lands
 function wardenArmOff(e, sd) {
   e.arms[sd] = false; if (!e.firstOff) e.firstOff = sd; e.boxes = e.boxes.filter(b => b !== e.armBox[sd]); e.quiet = 1.2; e.em = {}; e.cyc0 = e.tt + 1.2;
   const [ax, ay, aw, ah] = WD_ARM[sd], [x, y] = bioAt(e, 'bio_r1', ax + aw / 2, ay + ah / 2), s = sd === 'L' ? -1 : 1;
-  partBlast(x, y - 20, 16, 4, 0.8); if (!e.elite) shake = Math.max(shake, 0.5); sfx.boom(true, x); bioSfx.tear();
+  partBlast(x, y - 20, 16, 4, 0);   // Dec 14 (Pat): parts never shake sfx.boom(true, x); bioSfx.tear();
   flash = Math.max(flash, FLASH_WASH + 0.04); cancelBullets();   // each act ends under a full white flash (the board clears)
   e.falls.push({ sd, dx: 0, dy: 0, vx: s * 40, vy: -30, t: 0, k: 'bio_r1_k' + (3 + (e.bk || 0)) });
   popup(x, y - 30, 'ARM OFF', '#ffcf8a', 12);
@@ -216,7 +216,7 @@ function wardenUpdate(e, dt) {
   const late = e.act === 3, sway = late ? 62 : 44, sf = late ? 0.75 : 0.45;
   e.bk = bioBankIdx(e, e.t > e.life ? 0 : Math.cos(e.t * sf) * sway * sf * Math.min(1, e.t / 3), 0.10, 3, dt);
   if (e.t > e.life) {   // withdraws: its engines flare and it climbs away
-    if (!e.leaving) { e.leaving = true; showToast('THE WARDEN WITHDRAWS', '#7f9c94'); }
+    if (!e.leaving) { e.leaving = true; }   // Dec 14 (Pat): no Warden banner/toast, down or withdrawing
     e.y -= Math.min(140, (e.t - e.life) * 150) * dt;
     if (e.y < -180) { e.gone = true; if (e.elite) return; bossRef = null; holdTimeline = false; bioAfterWarden(); }
     return;
@@ -226,9 +226,9 @@ function wardenUpdate(e, dt) {
   e.ph = (e.ph || 0) + dt * sf; e.x = 180 + Math.sin(e.ph) * e.sw * Math.min(1, e.t / 3);
   // the stumps smoulder
   for (const sd of ['L', 'R']) if (!e.arms[sd] && Math.random() < dt * 10) { const [x, y] = bioAt(e, 'bio_r1', ...WD_STUMP[sd]); spark(x, y + 4, 1, '#ffb347', 70); if (Math.random() < 0.3) parts.push({ x, y, vx: rand(-10, 10), vy: rand(20, 50), life: 1, max: 1, size: rand(6, 10), kind: 'smoke' }); }
-  if (e.y < e.ty - 20) { shake = Math.max(shake, 0.1); return; }   // the rumble as it sinks in
+  if (e.y < e.ty - 20) { return; }   // sinks in (Dec 14 Pat: shake only on mid/end boss death)
   if (!e.lock) {   // locks in: eye flare, a ring of light, and a two-ring bloom of seeds
-    e.lock = true; e.flare = 0.6; shake = Math.max(shake, 0.45); sfx.boom(true, e.x);
+    e.lock = true; e.flare = 0.6; sfx.boom(true, e.x);
     const [x, y] = bioAt(e, 'bio_r1', ...WD_EYE);
     parts.push({ x, y, vx: 0, vy: 0, life: 0.5, max: 0.5, size: 150, kind: 'ring', color: '#ffb347' });
     for (const [d, n, sp, o] of [[0.25, 18, 72, 0], [0.5, 18, 88, 0.5]]) later(d, () => { if (e.dead) return; const [ex, ey] = bioAt(e, 'bio_r1', ...WD_EYE); for (let q = 0; q < n; q++) eshotX(ex, ey, Math.PI / 2 + (q + o) * TAU / n, sp, { look: 0 }); });
@@ -319,5 +319,5 @@ function wardenKill(e) {
   for (let i = 0; i < 60; i++) { const a = rand(0, TAU), sp = rand(160, 460), life = rand(0.5, 1.1);
     parts.push({ x: e.x + Math.cos(a) * 20, y: e.y + Math.sin(a) * 30, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp + 40, life, max: life, size: Math.random() < 0.35 ? 2 : 1, kind: 'chip', color: BONE_CHIP[(Math.random() * BONE_CHIP.length) | 0] }); }
   for (const sd of ['L', 'R']) if (e.arms[sd]) { const [x, y] = bioAt(e, 'bio_r1', ...WD_MUZ[sd]); later(0.15, () => explode(x, y - 30, 1.6)); }
-  shake = Math.max(shake, 0.8);
+  if (!e.elite) shake = Math.max(shake, 0.8);   // sentinel death only; wave elite never shakes (Pat Dec 14)
 }

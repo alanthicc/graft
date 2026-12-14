@@ -9,10 +9,11 @@ bullet patterns. Claude made the enemies' art, moves and attacks; this note says
   branch first, push when done, and tell Pat so Claude pulls before its next push. Only one of us pushes at a time.
 - The stage is the `TL2B` array at the bottom of `src/game/11a2-bioarmour.js`. Each entry is `[seconds, () => ...]`.
   The bio look is the title pick `BIO ARMOUR · STAGE 2` (`bioLook`); `BIO ARMOUR · GUARDIAN` jumps to the boss.
-- Enemies: `src/game/11a2-bioarmour.js` (seed pod, spearhead, split shell, Bone Warden, Ossuary) and
-  `src/game/11a4-biofam.js` (fast fighter, laser carrier, hive carrier). Art is done: please don't re-cut sprites.
-- `startBioMid()` and `startOssuary()` set `holdTimeline = true`, so the timeline clock stops until they leave or die.
-  Entries after 50 s really happen after the midboss.
+- Enemies: `src/game/11a2-bioarmour.js` (seed pod, spearhead, split shell, Bone Warden wave elite),
+  `src/game/11a4-biofam.js` (fast fighter, laser carrier; hive/Sower/Cantor parked Dec 14), Ossuary in
+  `11a7-ossuary.js`, Pale Admiral in `11a7b-crown.js`. Art is done: please don't re-cut sprites.
+- `startOssuaryMid()` (42 s) and `startCrown()` (84.4 s) set `holdTimeline = true`, so the clock stops
+  until they die. Entries after 42 s really happen after the mid-boss.
 
 ## The cast
 
@@ -29,8 +30,9 @@ bullet patterns. Claude made the enemies' art, moves and attacks; this note says
 | `bioHive(x, { ty, hold, hp })` | PARKED Dec 14 (Pat reset, design not loved) — not in TL2B. Hive carrier: big and slow, releases its flank seed pods one by one (1.5 s), slow seed rings from both flanks, spills 4 pods when killed. hp 110, hold 15 s. | Mini-carrier |
 | `bioSowerCarrier(x, { ty, hold, hp, dir })` | PARKED Dec 14 (Pat reset, look not settled) — not in TL2B. Sower (Dec 14 prototype, `11a4b-bio-sower-cantor.js`, hive art): S-weaves banking into its turns, two pink rice lines from its flank hoppers with a corridor between, red keel dart down the middle every 4 s. Death spills a short rice pair + medals. hp 85 (150 solo), hold 11 s. Solo at 32.4; the clock gate holds the next heavy wave while it is up. | Lane maker |
 | `bioCantor(x, { ty, hold, hp, dir, chordOff })` | PARKED Dec 14 (Pat reset, look not settled) — not in TL2B. Cantor (Dec 14 prototype, laser-carrier art): sways banking into the sway, chord of 5-7 pink seeds in a shallow arc that hang 1.2 s pulsing then fall together; every 3rd chord the centre is a red dart that does not hang. Death spills slow seeds. Support only, never shields boss parts; pair with `chordOff` 0 / 1.3 to alternate. hp 70 (130 solo), hold 10 s. Solo at 54.4, same clock gate. | Support |
-| `startBioMid()` | Bone Warden midboss (holds the timeline, leaves after 34 s). | Midboss |
-| `startOssuary()` | Ossuary end boss, three phases. | Boss |
+| `wardenWave(x)` | Bone Warden once in the waves (57.6 s, no banner/toast per Pat, climbs away after 18 s). `startBioMid()` sentinel form kept, uncalled. | Wave elite |
+| `startOssuaryMid()` | Ossuary mid-boss (Dec 14 reshuffle), holds the clock. | Midboss |
+| `startCrown()` | THE PALE ADMIRAL end boss, section-pan rig; couched for wow factor/credits (Pat Dec 14), boss scene on entry. | Boss |
 
 `n` grows by itself with heat (`heatExtra`), so write the calm count.
 

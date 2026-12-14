@@ -33,13 +33,14 @@ const IMPACT = {
   crack:  { stop: 0.035, shake: 0.32, flash: 0,    rs: 0.55, rw: 0.4,  ms: 150 },   // Dec 2: a dart tearing a plate lands as a hit
   graft:  { stop: 0,    shake: 0,    flash: 0,    rs: 0,    rw: 0.18, ms: 35 },
 };
-const ENEMY_SHAKE = { big: 1, blast: 1, part: 1 };
+const ENEMY_SHAKE = { big: 1, blast: 1, part: 1, phase: 1, wreck: 1 };   // Dec 14 (Pat): shake only on mid/end boss DEATH, never destroyable parts
 function impact(kind, k) {
   const m = IMPACT[kind]; if (!m) return; k = k === undefined ? 1 : k;
   if (m.stop) hitStop = Math.max(hitStop, m.stop * k);
-  // Dec 12 (Pat 6:47 PM): "remove the screen shake from enemies... Save for mid and end bosses". An enemy dying
-  // (big, blast, part) only shakes while a midboss or end boss is up; hits on you, plate cracks and boss moments keep theirs
-  if (m.shake && (bossRef || !ENEMY_SHAKE[kind])) shake = Math.max(shake, m.shake * k);
+  // Dec 12 (Pat): "remove the screen shake from enemies... Save for mid and end bosses"; Dec 14: only on
+  // mid/end boss DEATH, not destroyable parts — enemy kinds never shake; boss death, hits on you and plate
+  // cracks (player-side) keep theirs
+  if (m.shake && !ENEMY_SHAKE[kind]) shake = Math.max(shake, m.shake * k);
   if (m.flash) flash = Math.max(flash, m.flash * k * (typeof sunfall !== 'undefined' && sunfall ? 0.2 : 1));   // the falling sun is its own light: no white wash over it
   if (m.ms) rumble(m.rs * k, m.rw * k, m.ms * Math.max(0.5, k));
 }

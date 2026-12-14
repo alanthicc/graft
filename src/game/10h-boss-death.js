@@ -11,7 +11,7 @@
 const DEATH_A = 1.0, DEATH_B = 2.2, DEATH_LEN = 2.9;
 const deathRings = [];
 // Dec 1 (Pat's list): slow-motion boss deaths. Time drops to a crawl as a boss breaks and again as it blooms,
-// with dark bars closing in top and bottom, then eases back. An end boss gets both; a mid-boss just the bloom.
+// with dark bars closing in top and bottom, then eases back. Dec 14 (Pat): end/final boss only; mid-boss none.
 let slowT = 0, slowLen = 0, slowLo = 1;
 const endBossOf = (e) => e.guardian || ['warship', 'matriarch', 'helio', 'firstgraft', 'root'].includes(e.type);
 function slowMo(len, lo) { if (RM) lo = Math.max(lo, 0.55); if (slowT > 0 && slowLo <= lo) return; slowT = slowLen = len; slowLo = lo; }
@@ -93,7 +93,7 @@ function bossDying(e, dt) {
     // the bloom: a white flash, a shockwave ring, then the boss's own death
     flash = Math.max(flash, e.type === 'helio' ? 0.25 : 0.9); if (!e.elite) shake = Math.max(shake, 1); hitStop = Math.max(hitStop || 0, 0.15);   // the Heliostat's sun is its own light: a short pop, not a wash
     deathRings.push({ x: e.x, y: e.y, t0: t });
-    slowMo(endBossOf(e) ? 1.5 : 0.85, 0.38);
+    if (endBossOf(e)) slowMo(1.5, 0.38);   // Dec 14 (Pat): slomo only on final/end boss death, not mid-boss or elite
     spark(e.x, e.y, 40, '#ffffff', 320); spark(e.x, e.y, 30, '#ff9ac0', 240);
     if ((BANK.sx_guardian_death || []).length) sfx.bossDeath(e.x);   // Dec 3: Pat's guardian death lands on the bloom
     explode(e.x, e.y, 3.2);

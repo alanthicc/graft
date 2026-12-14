@@ -1,14 +1,10 @@
 // ---------- bio Stage 2: the end boss, THE PALE ADMIRAL (Dec 14) ----------
 // Pat: Ossuary to mid-boss, Warden to the waves, "go all out on a new end boss"; Zeiram language made our own,
 // face-cores on heavies and up, no ribs, bronze not gold. Art is Pat's Gemini work (tools/art/fx/admiral/cut.py).
-// Three acts, each a reform (design: graft-endboss-design-2026-12-14.md):
-//  act 1 THE APPROACH: climb the Spire's spine under the flagship's keel. Face-bud gun organs on the spine,
-//    seed walls with a drifting gap — the feed act after the run-in strips you.
-//  act 2 THE BAYS: the flagship lowers, mask face watching (armoured, no box). Lens bays birth the family;
-//    shoot a bay shut to stop its stream. Pink graftable laser sweeps between births. One tendril tease.
-//  act 3 THE HEART TEARS FREE: the chest figure rips loose on its tendril and bites — caught, it steals up
-//    to a ring of plates and grafts them onto itself (stealHome); missed, the face is exposed at double
-//    damage. Seed rings to graze back, red triplets when your shell is full.
+// Rig as flown Dec 14 (Pat couched her for wow factor/credits; she stays end boss of the test meanwhile):
+// the flagship lowers overhead, wingtips off-screen, and the fight pans section to section — port bay,
+// starboard bay, then chest (fin roots gate the heart). Bite held out. The old act 1 keel climb was cut
+// on Pat's verdict; admAct1/organs remain below, unspawned.
 const CR_ORG_N = 9, CR_ORG_HP = 60, CR_SPD = 0.13, CR_FAST = 2.4, CR_ENTER = 3.2;
 const ADM_BAY_HP = 220, ADM_HEART_HP = 500, ADM_SC = 1.35, ADM_ROOT_HP = 160;   // rig slice: 330 art px -> ~445 wide, wingtips off-screen (Pat: bigger even if off-screen)
 const CR_ORG_A = (i) => -1.3 - 0.45 * i, CR_KNOT_A = -5.55, CR_KNOT_Y = 150;
@@ -110,7 +106,7 @@ function admAct1(e, dt) {
 function admAct2Start(e, first) {
   e.stage = 2; e.tt = 0; e.em = {}; e.invuln = true; e.hp = e.maxhp = 0; e.boxes = [];
   e.x = ADM_SEC_X.port; e.y = -140; e.ty = 26; e.sec = 'port'; e.petal = 0; e.roots = [];
-  if (!first) { flash = Math.max(flash, FLASH_WASH + 0.04); cancelBullets(); shake = Math.max(shake, 0.7); }
+  if (!first) { flash = Math.max(flash, FLASH_WASH + 0.04); cancelBullets(); }
   sfx.boom(true, e.x); tone(36, 1.4, 'sawtooth', 0.12, 0.7);
   later(3.4, () => { if (!e.dead && e.stage === 2) showBanner('ACT 1', 'THE SHOULDERS', '#ffb347', 2.4); });
   e.bays = [-1, 1].map(side => {
@@ -120,7 +116,7 @@ function admAct2Start(e, first) {
         o.avail = o.parent.stage === 2 && ((o.parent.sec === 'port' && o.side < 0) || (o.parent.sec === 'stbd' && o.side > 0)) && admAvail(o);
         o.invuln = !o.avail; },
       draw() {},
-      onDeath(o) { partBlast(o.x, o.y, 30, 6, 0.5); bioSfx.snap(true); spark(o.x, o.y, 22, '#ffb347', 220); shake = Math.max(shake, 0.45);
+      onDeath(o) { partBlast(o.x, o.y, 30, 6, 0); bioSfx.snap(true); spark(o.x, o.y, 22, '#ffb347', 220);   // Dec 14 (Pat): parts never shake
         showToast('BAY SEALED', '#b8ffcf'); } });
     o.boxes = [[0, 0, 38]];
     bioMark(() => ({ x: o.x, y: o.y, r: 38, live: !o.dead && e.stage === 2, broke: o.dead, hit: o.flashT > 0, lk: lockOn === o, ready: !!o.avail }), side < 0 ? 0.4 : 0.8);
@@ -136,7 +132,7 @@ function admChestStart(e) {
       update(o, dt) { o.t += dt; [o.x, o.y] = admRoot(o.parent, o.side);
         o.avail = o.parent.stage === 2 && o.parent.sec === 'chest' && admAvail(o); o.invuln = !o.avail; },
       draw() {},
-      onDeath(o) { partBlast(o.x, o.y, 34, 7, 0.6); bioSfx.snap(true); spark(o.x, o.y, 26, '#ffb347', 240); shake = Math.max(shake, 0.55);
+      onDeath(o) { partBlast(o.x, o.y, 34, 7, 0); bioSfx.snap(true); spark(o.x, o.y, 26, '#ffb347', 240);
         showToast(o.side < 0 ? 'LEFT FIN FALLS' : 'RIGHT FIN FALLS', '#b8ffcf'); } });
     o.boxes = [[0, 0, 30]];
     bioMark(() => ({ x: o.x, y: o.y, r: 30, live: !o.dead && e.stage === 2 && e.sec === 'chest', broke: o.dead, hit: o.flashT > 0, lk: lockOn === o, ready: !!o.avail }), side < 0 ? 0.4 : 0.8);
@@ -146,6 +142,7 @@ function admChestStart(e) {
 }
 function admAct2(e, dt) {
   e.tt += dt;
+  if (e.tt > 1.0 && !e.talked) { e.talked = true; if (bioLook && storyOn) storyTalk('admiral', null, true); }   // Dec 14: boss scene while she lowers, before the first attack; pause skips
   e.y += (e.ty - e.y) * Math.min(1, dt * 0.55);
   // section pan: hull eases between holds, slow drift sway while holding (Dreadnought grammar)
   const tx = ADM_SEC_X[e.sec] + Math.sin(e.tt * 0.32) * 8;
@@ -185,7 +182,7 @@ function admAct3Start(e) {
   for (const o of [...e.bays, ...(e.roots || [])]) if (!o.dead) { o.dead = true; o.gone = true; }
   e.invuln = false; e.hp = e.maxhp = ADM_HEART_HP; e.childMax = 0; e.boxes = [[0, 0, 34]];
   e.hullY = e.y; e.x = 180; e.y = 210;
-  flash = Math.max(flash, FLASH_WASH + 0.04); cancelBullets(); shake = Math.max(shake, 0.9);
+  flash = Math.max(flash, FLASH_WASH + 0.04); cancelBullets();
   sfx.boom(true, e.x); bioSfx.groan && bioSfx.groan(); tone(30, 1.8, 'sawtooth', 0.13, 0.8);
   bioMark(() => ({ x: e.x, y: e.y, r: 34, live: e.stage === 3 && !e.dead, broke: e.dead, hit: e.flashT > 0, lk: lockOn === e, ready: true }), 0.4);
   showBanner('ACT 3', 'THE HEART TEARS FREE', '#ff6b7e', 2.6);
@@ -240,7 +237,6 @@ function admBiteTick(e, dt) {
       else if (!b.tease) {
         e.punish = 2.6; showToast('EXPOSED', '#b8ffcf'); spark(b.hx, b.hy, 14, '#b8ffcf', 160);
       } else showToast('IT TASTED THE AIR', '#ff8f8f');
-      shake = Math.max(shake, 0.35);
     }
   } else if (b.st === 'hold') {
     if (b.t >= (b.tease ? 0.5 : 0.85)) { b.st = 'back'; b.t = 0; }

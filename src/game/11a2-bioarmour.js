@@ -200,7 +200,6 @@ function shellHalfGone(h) {
   e.brk[sd] = true; e.em['orb' + sd] = e.tt + 0.6;
   // a small burst where the half was, and every plate still on it comes off at once
   for (const v of [-18, 6, 26]) later(rand(0, 0.12), () => explode(x + s * 26, y + v, 0.6));
-  if (bossRef) shake = Math.max(shake, 0.2);   // Dec 12 (Pat): no enemy shake outside the midboss and boss
   while (e.pl[sd] < SHELL_PLATES[sd].length) shellPlateOff(e, sd, e.pl[sd]++, 1.8);
 }
 // one shell plate comes off: it starts exactly where it was drawn (on the shell's own canvas) and flies out from the
@@ -280,10 +279,10 @@ function bioShellBoxes(e) {
 // It leaves after 36 s if it isn't down.
 function startBioMid() {
   holdTimeline = true;
-  showNamePlate('BONE WARDEN', 'SENTINEL', 'A SHIP THAT GREW ITS ARMOUR', '#ffb347', 2.6); sfx.alarm();
+  sfx.alarm();   // Dec 14 (Pat): no banner for the Warden, or when it is down
   const e = spawn({ type: 'biomid', name: 'BONE WARDEN', bio: true, big: true, boss: true, x: 180, y: -140, ty: 150, hp: 460, score: 12000, em: {}, tt: 0, spin: 0, life: 36,
     deathTilt: -1, update: wardenUpdate, draw: wardenDraw,
-    onDeath(e) { if (stageStats) stageStats.wardenDown = true; holdTimeline = false; bossRef = null; flash = Math.max(flash, FLASH_WASH + 0.04); cancelBullets(); wardenKill(e); bigBlast(e.x, e.y, 70, 10); showBanner('WARDEN DOWN', '', '#ffb347', 2); bioAfterWarden(e.x, e.y + 20); } });
+    onDeath(e) { if (stageStats) stageStats.wardenDown = true; holdTimeline = false; bossRef = null; flash = Math.max(flash, FLASH_WASH + 0.04); cancelBullets(); wardenKill(e); bigBlast(e.x, e.y, 70, 10); bioAfterWarden(e.x, e.y + 20); } });
   e.boxes = [[-2, 18, 34], [0, -40, 38], [-62, 82, 16], [62, 82, 16]];
   wardenInit(e);
   bossRef = e;
@@ -293,10 +292,10 @@ function startBioMid() {
 // climbs away after 18 s if it is still up. The waves keep coming around it (it counts as one heavy). Its wreck
 // still spills its seed rings under a white flash, without the hush the sentinel used to leave.
 function wardenWave(x) {
-  showToast('BONE WARDEN', '#ffb347'); sfx.alarm();
+  sfx.alarm();   // Dec 14 (Pat): no banner for the Warden, or when it is down
   const e = spawn({ type: 'biomid', name: 'BONE WARDEN', elite: true, bio: true, big: true, boss: true, x: x || 180, y: -140, ty: 130, hp: 300, score: 8000, em: {}, tt: 0, spin: 0, life: 18, hold: 18,
     deathTilt: -1, update: wardenUpdate, draw: wardenDraw,
-    onDeath(e) { if (stageStats) stageStats.wardenDown = true; flash = Math.max(flash, FLASH_WASH + 0.04); cancelBullets(); wardenKill(e); bigBlast(e.x, e.y, 70, 10, true); showBanner('WARDEN DOWN', '', '#ffb347', 1.6);
+    onDeath(e) { if (stageStats) stageStats.wardenDown = true; flash = Math.max(flash, FLASH_WASH + 0.04); cancelBullets(); wardenKill(e); bigBlast(e.x, e.y, 70, 10, true);
       for (const [d, n, sp, o] of [[0.6, 20, 62, 0], [1.4, 24, 74, 0.5]]) later(d, () => { for (let q = 0; q < n; q++) eshotX(e.x, e.y + 20, Math.PI / 2 + (q + o) * TAU / n, sp, { look: 0 }); }); } });
   e.boxes = [[-2, 18, 34], [0, -40, 38], [-62, 82, 16], [62, 82, 16]];
   wardenInit(e);
@@ -305,14 +304,14 @@ function wardenWave(x) {
 
 // about as long as today's Stage 2 (guardian at ~130 s there, with the Broodline hold in the middle)
 // Dec 12 (Muse, arranged from Claude's docs/stage2-bio-for-muse.md): seven sections, one idea each — seed rain,
-// the shell opens, laser school (Stage 2's one new thing), walls and snakes, the Warden, the family together
-// (hive intro, then the twin-Lancer duet), and a hive encore + boss run-in with no gap wider than 4 s.
-// Length kept at ~108 s of clock (~215-235 s total). Entries in chronological order: the old array listed the
+// the shell opens, laser school (Stage 2's one new thing), the gunship, the Ossuary mid-boss, the family
+// together (braid, Warden wave elite, twin-Lancer duet), and the Admiral run-in with no gap wider than 4 s.
+// Clock ends 84.4 s. Entries in chronological order: the old array listed the
 // 29.5 s Lancer before the 26 s shells, and the sequential runner fired them together as a 3-heavy pile-up.
 // Dec 13 (Pat: waves "felt random at times"; "frenetic, fast, spectacle"): re-cut with a rhythm. Every section has
 // one idea; formations enter in shapes (11a7-bio-waves.js); a short breather (bioQuiet: the popcorn holds 1.8-3 s
 // and nothing new comes) stands before each heavy hit; the run-in to each boss climbs with no gap. The times below
-// are the final clock (the 20% squeeze of the Dec 12 fast pass is folded in). Clock: Warden at 42, Ossuary at 89.
+// are the final clock (the 20% squeeze of the Dec 12 fast pass is folded in). Clock: Ossuary mid-boss at 42, Admiral at 84.4.
 const TL2B = [
   [1.0, () => showBanner('STAGE 2', 'HIGH ORBIT  ·  BIO ARMOUR TEST', '#9fd8ff', 2.6)],
   // 1 · HOOK — squadrons from the first second, a loop pair, a pod V, a sweep from each side, the first spears
@@ -342,7 +341,7 @@ const TL2B = [
   [30.6, () => spearRow(4), 'H'],
   [32.0, () => bioQuiet(1.8)],
   // PARKED Dec 14 (Pat: reset — look not settled, needs work). Sower solo was here at 32.4; function/art kept in 11a4b, not deleted.
-  // 4 · THE GUNSHIP — walls and snakes, then the crescendo into the Warden: loops, a pod zip, V after V, a hush
+  // 4 · THE GUNSHIP — walls and snakes, then the crescendo into the mid-boss: loops, a pod zip, V after V, a hush
   [33.4, () => { bioGunship(180); spearPair(120); }, 'H'],
   [35.8, () => fighterSnake('both', 5)],
   [37.2, () => podForm('zip', 10)],
@@ -369,7 +368,7 @@ const TL2B = [
   [66.6, () => spearRow(4), 'H'],
   [68.2, () => bioShell(180, { ty: 150 }), 'H'],
   // 7 · RUN-IN — everything at once and climbing: snakes, a pod zip under spears, shells, a spear row,
-  // then a last barrage of formations, a hush, and the Ossuary
+  // then a last barrage of formations, a hush, and the Admiral
   [69.2, () => fighterSnake('right', 7)],
   [70.6, () => { podForm('zip', 10); spearPair(60); }, 'H'],
   [73.8, () => { bioShell(80, { ty: 120 }); bioShell(280, { ty: 145 }); }, 'H'],
@@ -379,9 +378,9 @@ const TL2B = [
   [79.2, () => { spearPair(120, { hp: 22 }); podForm('cols', 4); }, 'H'],
   [80.8, () => fighterSnake('both', 6)],
   [82.0, () => { sweepLine(-1, 6, 140); later(0.5, () => sweepLine(1, 6, 200)); }],
-  [82.2, () => supplyPod(180, { core: true })],   // Dec 13 overnight: the run-in strips every plate (bot: 0 left in 10/10 runs at the boss), so the feed belongs HERE — a graft-core pod in the hush, shoot it open and enter the Ossuary with a ring of ripe plates, or ignore it and enter naked. It glints gold for those who look.
+  [82.2, () => supplyPod(180, { core: true })],   // Dec 13 overnight: the run-in strips every plate (bot: 0 left in 10/10 runs at the boss), so the feed belongs HERE — a graft-core pod in the hush, shoot it open and enter the Admiral with a ring of plates, or ignore it and enter naked. It glints gold for those who look.
   [83.2, () => bioQuiet(4)],
-  [84.4, () => startCrown()],   // Dec 14: the new end boss slot (a placeholder until its art and acts 2-3 exist)
+  [84.4, () => startCrown()],   // Dec 14: THE PALE ADMIRAL, end boss (couched for wow factor/credits, Pat; rig + scene in)
 ];
 // Dec 12 (Pat 6:33 PM: bullets "feel random at times"; 7:01 PM "Yup go on"): waves marked 'H' bring heavies (shells,
 // carriers, spearheads). The 20% squeeze piled them up (two shells + the laser carrier + a spear row at once, ~140

@@ -17,7 +17,7 @@ function checkRage(e) {
   if (e.onZero ? e.stage !== (e.stages || 3) : e.hp > e.maxhp * 0.5) return;
   e.rage = true; e.rageT = e.rageFirst ?? 1.6; e.rageRot = e.spin || 0;   // e.rageFirst: a boss that dies fast can throw its first ring sooner
   showToast('IT IS FIGHTING FOR ITS LIFE', '#ff6b7e'); if (!bossSnd(e, 'Cue', 0.85)) sfx.alarm();
-  flash = Math.max(flash, 0.3); shake = Math.max(shake, 0.4);
+  flash = Math.max(flash, 0.3);   // Dec 14 (Pat): no shake except mid/end boss death
 }
 // rage builds as it bleeds: a little faster and a ring every 3.6 s at first, up to 1.3x and every 2.4 s near death,
 // so the crafted patterns still read at the start of the phase

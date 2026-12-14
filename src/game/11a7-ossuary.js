@@ -81,7 +81,7 @@ function osChips(x, y, n, sp) {
 }
 function osPartGone(o) {
   const e = o.parent, [fu, fv, side] = OS_FALL[o.k], arm = o.k[0] === 'A';
-  partBlast(o.x, o.y, arm ? 24 : 14, arm ? 4 : 2, 0.3); bioSfx.snap(arm);
+  partBlast(o.x, o.y, arm ? 24 : 14, arm ? 4 : 2, 0);   // Dec 14 (Pat): parts never shake bioSfx.snap(arm);
   e.lost.push(o.k);
   // the part itself breaks off and tumbles away down the screen
   const [fx, fy] = osAt(e, fu, fv);
@@ -91,7 +91,7 @@ function osPartGone(o) {
   e.shud = Math.max(e.shud, 0.35);
   if (enemies.some(p => p.parent === e && !p.dead && p !== o)) return;
   // the last part of the phase: a full white flash clears the field, the ship shudders and roars, then the next phase
-  e.pend = true; flash = Math.max(flash, FLASH_WASH + 0.04); cancelBullets(); e.shells = []; shake = Math.max(shake, 0.8); sfx.boom(true, o.x);
+  e.pend = true; flash = Math.max(flash, FLASH_WASH + 0.04); cancelBullets(); e.shells = []; sfx.boom(true, o.x);
   e.shud = 1.3; tone(38, 1.1, 'sawtooth', 0.12, 0.6); tone(55, 0.9, 'sine', 0.2, 0.5);
   later(1.6, () => { if (e.dead || e.dying) return; osPhase(e, e.ph + 1); });
 }
@@ -123,7 +123,7 @@ function osUpdate(e, dt) {
     e.y = -240 + (e.ty + 240) * u; e.x = 180;
     if (e.ent > 1.0 && gate('osRumble', 700)) tone(42, 0.7, 'sine', 0.1, 0.8);
     if (e.ent > 3.9 && !e.talked) { e.talked = true; if (bioLook && storyOn) storyTalk('ossuary', null, true); }   // Dec 14: the bio story, once the hull is in view
-    if (e.ent >= OS_ENTER) { e.phase = 'fight'; e.y = e.ty; shake = Math.max(shake, 0.7); e.shud = 0.6; sfx.boom(true, e.x); tone(36, 1.0, 'sawtooth', 0.12, 0.6);
+    if (e.ent >= OS_ENTER) { e.phase = 'fight'; e.y = e.ty; e.shud = 0.6; sfx.boom(true, e.x); tone(36, 1.0, 'sawtooth', 0.12, 0.6);
       showBanner('PHASE 1', 'BONE CURTAIN', '#ffb347', 2.2); }
     return;
   }

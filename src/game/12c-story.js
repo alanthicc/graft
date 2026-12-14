@@ -43,8 +43,11 @@ const STORY = {
 STORY.bio_s2 = [['maro', 0, "That's the Spire. The fleet we grew climbed it, and it never came back down."],
                 ['wren', 1, 'The contract is for the flagship. Everything else is a bonus.'],
                 ['maro', 0, "The heart I put in your ship keeps every shot it touches. Don't let it keep too much."]];
-STORY.biomid = [['maro', 1, 'A Warden. It grew that armour right over its own gun crews.'],
-                ['wren', 1, "Then I'll cut them loose."]];
+// Dec 14 coherence tidy (Pat: middle scenes fine, a new boss scene could be useful): the orphaned Warden
+// scene is cut (wave elite now, no banner, no rescue promised); the Admiral gets the contract payoff.
+STORY.admiral = [['maro', 1, 'There she is. The flagship grew into the Spire, and the fleet grew around her.'],
+                 ['wren', 1, 'Then the contract ends here.'],
+                 ['maro', 1, 'Careful, Wren. Your heart is answering hers.']];
 STORY.ossuary = [['wren', 0, 'That whole hull is bone. Whose?'],
                  ['maro', 1, 'Everyone who ever crewed this fleet. It keeps them.'],
                  ['wren', 1, 'Not after today.']];

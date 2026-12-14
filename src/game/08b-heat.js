@@ -37,7 +37,7 @@ function pointBlank(e) {
     const a = away + (i - (n - 1) / 2) * 0.7, v = 38 + i * 6;
     eBullets.push({ x: e.x, y: e.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v + 18, r: 4, thorn: false, life: 6, grazed: false, scored: false });
   }
-  if (near) { hitStop = Math.max(hitStop, 0.03); if (bossRef) shake = Math.max(shake, 0.18); }   // Dec 12 (Pat): no enemy shake outside the midboss and boss
+  if (near) { hitStop = Math.max(hitStop, 0.03); }   // Dec 14 (Pat): shake only on mid/end boss death
   return k;
 }
 
