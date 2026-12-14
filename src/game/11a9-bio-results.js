@@ -3,7 +3,7 @@
 // are sized for this stage's scoring (a clean bot run scores about 3 million), and every number rolls up as its row
 // lands. Gold and squadrons were already paid during the stage, so their rows are a tally; the boss times, ships left
 // and no-miss are paid here.
-const BIO_PAR_OSS = 48, BIO_PAR_CROWN = 75,   // Dec 14 reshuffle (Ossuary par about 20% over the bot time, as before): the Ossuary is the mid-boss (60% health), the Spire Crown the end boss
+const BIO_PAR_OSS = 48, BIO_PAR_CROWN = 125,   // Dec 14 reshuffle (Ossuary par about 20% over the bot time, as before): the Ossuary is the mid-boss (60% health), the Spire Crown the end boss
       BIO_SEC_PTS = 5000, BIO_SHIP_PTS = 100000, BIO_NOMISS = 300000;
 function bioRes() { return bioLook && stageN === 2; }
 function bioStat(k, v) { if (stageStats) stageStats[k] = (stageStats[k] || 0) + (v === undefined ? 1 : v); }
