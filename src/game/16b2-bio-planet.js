@@ -17,21 +17,21 @@ function bioPlanet() {
 // the planet slides in from the left before the Bone Warden and away after it, scrolling faster than the planet; single
 // overgrown satellites drift down now and then. Both are nearer than the planet, so they slide further with the side
 // pan (0.75 of the view instead of the far layers' half). Darkened in the cut (tools/art/fx/s2_tether_cut.py).
-// Dec 14 (Pat: "Can the bone tower in the background sloooowly float closer as the stage progresses"): once it has
-// slid in, the tether stays for the rest of the stage and comes in from far off (a little over half its old size, dimmer)
-// to a little nearer than it used to be (1.1x) by the stage's end, stepping through sizes made in the cut
-// (tools/art/fx/s2_teth_steps.py, 16b4-teth-steps.js) and crossfading neighbours briefly, never scaled here. Nearer, it
-// scrolls faster and slides further with the side pan, as a nearer layer should.
-const TETH_IN = 28, TETH_OUT = 1e9, TETH_NEAR = 195, SAT_SLOT = 13;
+// Dec 14 (Pat: "Can the bone tower in the background sloooowly float closer"; 7:44 AM: "I kinda like where the bone
+// tower was previously and how it eventually scrolled away. I just wanted it to loom closer while it was on screen"):
+// it slides in and away as before, and while it is up it looms from 0.8x to 1.1x, stepping through sizes made in the
+// cut (tools/art/fx/s2_teth_steps.py, 16b4-teth-steps.js) and crossfading neighbours briefly, never scaled here.
+// Nearer, it scrolls faster and slides further with the side pan, as a nearer layer should.
+const TETH_IN = 28, TETH_OUT = 84, TETH_NEAR = 89, SAT_SLOT = 13;
 function bioTethZ() {
   const n = TETH_Z.length, k = clamp((bgT - TETH_IN) / (TETH_NEAR - TETH_IN), 0, 1) * (n - 1), i = Math.min(n - 2, Math.floor(k)), f = k - i;
   return { i, f: f < 0.7 ? 0 : (f - 0.7) / 0.3 };   // holds each size, then a short crossfade into the next
 }
 function bioMidLayers() {
   let nx = -(camPx() * 0.25); const q = v => Math.round(v * PXS) / PXS;
-  if (artOk('bio_tz00') && typeof TETH_Z !== 'undefined' && bgT > TETH_IN) {
-    const slide = bgT < TETH_IN + 5 ? 1 - plEase((bgT - TETH_IN) / 5) : 0, z = bioTethZ();
-    const len1 = Math.hypot(TETH_Z[9][1], TETH_Z[9][2]), fr = ((scroll * 0.22 / len1) % 1 + 1) % 1;   // the same place along the spine at every size
+  if (artOk('bio_tz00') && typeof TETH_Z !== 'undefined' && bgT > TETH_IN && bgT < TETH_OUT + 5) {
+    const slide = bgT < TETH_IN + 5 ? 1 - plEase((bgT - TETH_IN) / 5) : bgT > TETH_OUT ? plEase((bgT - TETH_OUT) / 5) : 0, z = bioTethZ();
+    const len1 = Math.hypot(TETH_Z[4][1], TETH_Z[4][2]), fr = ((scroll * 0.22 / len1) % 1 + 1) % 1;   // the same place along the spine at every size
     const draw = (j, al) => {
       const [sz, vx, vy, ccx, ccy] = TETH_Z[j], T = SPR['bio_tz' + String(j).padStart(2, '0')], xA = -(camPx() * 0.25 * sz) + 70 - 300 * slide;
       ctx.globalAlpha = al;

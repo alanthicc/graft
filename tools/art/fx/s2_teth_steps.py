@@ -22,7 +22,7 @@ rot = np.asarray(Image.fromarray(p.astype(np.uint8), 'RGBA').rotate(-LEAN, Image
 cy, cx = rot.shape[0] / 2, rot.shape[1] / 2
 ys, xs = np.nonzero(rot[..., 3] > 0); y0, y1, x0, x1 = ys.min(), ys.max() + 1, xs.min(), xs.max() + 1
 rot = rot[y0:y1, x0:x1]; cy -= y0; cx -= x0
-N = 12; SIZES = np.linspace(0.55, 1.1, N); GAINS = np.linspace(0.46, 0.64, N)
+N = 7; SIZES = np.linspace(0.8, 1.1, N); GAINS = np.linspace(0.56, 0.64, N)   # Dec 14 7:44 AM (Pat): loom closer only while on screen, from about where it was
 rows = []
 for i, (sz, g) in enumerate(zip(SIZES, GAINS)):
     f = TETH_W * sz / loop.shape[1]; ww = round(rot.shape[1] * f); hh = round(rot.shape[0] * f)
