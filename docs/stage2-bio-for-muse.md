@@ -26,9 +26,9 @@ bullet patterns. Claude made the enemies' art, moves and attacks; this note says
 | `spearRow(n)` | n spearheads across the screen. | Wall |
 | `bioShell(x, { ty, hp })` | Split shell: opens, fires a spiral, shuts; shoot the halves off. hp 50. | Heavy |
 | `bioLancer(x, { ty, hold, hp })` | Laser carrier: sways and burns two pink beams straight down from its orbs every 4.4 s (every other burst they start leaning out and close). Safe lane between the beams; rice fan from the eye; red darts with thorns. hp 42, hold 13 s. | Lane maker |
-| `bioHive(x, { ty, hold, hp })` | Hive carrier: big and slow, releases its flank seed pods one by one (1.5 s), slow seed rings from both flanks, spills 4 pods when killed. hp 110, hold 15 s. | Mini-carrier |
-| `bioSowerCarrier(x, { ty, hold, hp, dir })` | Sower (Dec 14 prototype, `11a4b-bio-sower-cantor.js`, hive art): S-weaves banking into its turns, two pink rice lines from its flank hoppers with a corridor between, red keel dart down the middle every 4 s. Death spills a short rice pair + medals. hp 85 (150 solo), hold 11 s. Solo at 32.4; the clock gate holds the next heavy wave while it is up. | Lane maker |
-| `bioCantor(x, { ty, hold, hp, dir, chordOff })` | Cantor (Dec 14 prototype, laser-carrier art): sways banking into the sway, chord of 5-7 pink seeds in a shallow arc that hang 1.2 s pulsing then fall together; every 3rd chord the centre is a red dart that does not hang. Death spills slow seeds. Support only, never shields boss parts; pair with `chordOff` 0 / 1.3 to alternate. hp 70 (130 solo), hold 10 s. Solo at 54.4, same clock gate. | Support |
+| `bioHive(x, { ty, hold, hp })` | PARKED Dec 14 (Pat reset, design not loved) — not in TL2B. Hive carrier: big and slow, releases its flank seed pods one by one (1.5 s), slow seed rings from both flanks, spills 4 pods when killed. hp 110, hold 15 s. | Mini-carrier |
+| `bioSowerCarrier(x, { ty, hold, hp, dir })` | PARKED Dec 14 (Pat reset, look not settled) — not in TL2B. Sower (Dec 14 prototype, `11a4b-bio-sower-cantor.js`, hive art): S-weaves banking into its turns, two pink rice lines from its flank hoppers with a corridor between, red keel dart down the middle every 4 s. Death spills a short rice pair + medals. hp 85 (150 solo), hold 11 s. Solo at 32.4; the clock gate holds the next heavy wave while it is up. | Lane maker |
+| `bioCantor(x, { ty, hold, hp, dir, chordOff })` | PARKED Dec 14 (Pat reset, look not settled) — not in TL2B. Cantor (Dec 14 prototype, laser-carrier art): sways banking into the sway, chord of 5-7 pink seeds in a shallow arc that hang 1.2 s pulsing then fall together; every 3rd chord the centre is a red dart that does not hang. Death spills slow seeds. Support only, never shields boss parts; pair with `chordOff` 0 / 1.3 to alternate. hp 70 (130 solo), hold 10 s. Solo at 54.4, same clock gate. | Support |
 | `startBioMid()` | Bone Warden midboss (holds the timeline, leaves after 34 s). | Midboss |
 | `startOssuary()` | Ossuary end boss, three phases. | Boss |
 
@@ -57,4 +57,4 @@ bullet patterns. Claude made the enemies' art, moves and attacks; this note says
 node tools/build.mjs --test
 STAGES=2 SHIPS=0 SEEDS=1 KIND=bio node test/autoplay.js dist/graft-test.html
 ```
-The bot should clear with no missing sprites. With today's order it clears at about 222 s with 0 deaths.
+The bot should clear with no missing sprites. After the Dec 14 reset (Sower, Cantor and hive carrier parked out of TL2B) bot30 clears at 235.2 s (seed 6) and 224.3 s (seed 9), 0 deaths, no missing sprites; before the reset it was about 252 / 259 s.

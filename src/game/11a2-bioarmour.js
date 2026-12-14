@@ -341,9 +341,7 @@ const TL2B = [
   [28.6, () => { sweepLine(-1, 6, 150); later(0.9, () => sweepLine(1, 6, 210)); }],
   [30.6, () => spearRow(4), 'H'],
   [32.0, () => bioQuiet(1.8)],
-  // Dec 14 prototype: the Sower solo in the hush after laser school. The clock gate below holds the gunship
-  // wave while it is on screen, so its rice lines are read alone and every later spacing is unchanged.
-  [32.4, () => { showToast('THE SOWER', '#ffb347'); bioQuiet(6); bioSowerCarrier(180, { hold: 11, hp: 150 }); }, 'H'],
+  // PARKED Dec 14 (Pat: reset — look not settled, needs work). Sower solo was here at 32.4; function/art kept in 11a4b, not deleted.
   // 4 · THE GUNSHIP — walls and snakes, then the crescendo into the Warden: loops, a pod zip, V after V, a hush
   [33.4, () => { bioGunship(180); spearPair(120); }, 'H'],
   [35.8, () => fighterSnake('both', 5)],
@@ -353,39 +351,37 @@ const TL2B = [
   [41.0, () => bioQuiet(3)],
   // 5 · MIDBOSS — the Ossuary (Dec 14 reshuffle, Pat via Muse: the Warden was far too easy as the mid-boss). Holds the clock.
   [42.0, () => startOssuaryMid()],
-  // 6 · THE FAMILY TOGETHER — spears and a pod line, mirrored shells, a spear row, the hive, the gunship, the duet
+  // 6 · THE FAMILY TOGETHER — spears and a pod line, mirrored shells, a spear row, a braid, the Warden, the duet
   [44.6, () => { spearPair(90); podForm('left', 5); }, 'H'],
   [47.4, () => { bioShell(90); bioShell(270, { ty: 150 }); }, 'H'],
   [51.0, () => crossPair(5)],
   [52.2, () => spearRow(5), 'H'],
-  [53.8, () => vault(262, { ty: 200 })],   // Dec 13 overnight: a vault in the hush before the hive — you arrive with plates from the shells and spear row; spend them here or keep them for the hive
-  // Dec 14 prototype: the Cantor solo in the hush before the hive (never with the Sower). The clock gate holds
-  // the hive wave while it sings, so the chord hang is read alone and the hive/warden spacing is unchanged.
-  [54.4, () => { showToast('THE CANTOR', '#ffb347'); bioQuiet(6); bioCantor(180, { hold: 10, hp: 130 }); }, 'H'],
+  [53.8, () => vault(262, { ty: 200 })],   // Dec 13 overnight: a vault in the hush before the braid and Warden — you arrive with plates from the shells and spear row; spend them here or keep them for the Warden
+  // PARKED Dec 14 (Pat: reset — look not settled, needs work). Cantor solo was here at 54.4; function/art kept in 11a4b, not deleted.
   [54.6, () => bioQuiet(2)],
-  [55.8, () => bioHive(180, { hold: 10 }), 'H'],
-  [58.0, () => bioBraid(4)],   // Dec 14 waves pass: a braid of fliers drops a corkscrew of seeds down the middle (was a sweep line)
-  [59.8, () => { wardenWave(180); spearPair(110); }, 'H'],   // Dec 14: the Bone Warden once in the waves (was the gunship here); climbs away after 18 s
-  [62.8, () => { podForm('left', 6); podForm('right', 6); }],
-  [63.6, () => supplyPod(296)],   // Dec 13 overnight: an edge pod to tempt you out of the duet's safe lanes
-  [64.4, () => bioQuiet(1.8)],
-  [65.6, () => { bioLancer(85, { hold: 7 }); bioLancer(275, { hold: 7 }); }, 'H'],
-  [68.8, () => spearRow(4), 'H'],
-  [70.4, () => bioShell(180, { ty: 150 }), 'H'],
-  // 7 · RUN-IN — everything at once and climbing: snakes, a pod zip under spears, shells, the hive, a spear row,
+  // PARKED Dec 14 (Pat: reset — not in love with the design). Hive carrier was here at 55.8; bioHive/art kept in 11a4, not deleted. Later waves moved earlier to close the gap.
+  [55.8, () => bioBraid(4)],   // Dec 14 waves pass: a braid of fliers drops a corkscrew of seeds down the middle (was a sweep line)
+  [57.6, () => { wardenWave(180); spearPair(110); }, 'H'],   // Dec 14: the Bone Warden once in the waves (was the gunship here); climbs away after 18 s
+  [60.6, () => { podForm('left', 6); podForm('right', 6); }],
+  [61.4, () => supplyPod(296)],   // Dec 13 overnight: an edge pod to tempt you out of the duet's safe lanes
+  [62.2, () => bioQuiet(1.8)],
+  [63.4, () => { bioLancer(85, { hold: 7 }); bioLancer(275, { hold: 7 }); }, 'H'],
+  [66.6, () => spearRow(4), 'H'],
+  [68.2, () => bioShell(180, { ty: 150 }), 'H'],
+  // 7 · RUN-IN — everything at once and climbing: snakes, a pod zip under spears, shells, a spear row,
   // then a last barrage of formations, a hush, and the Ossuary
-  [71.4, () => fighterSnake('right', 7)],
-  [72.8, () => { podForm('zip', 10); spearPair(60); }, 'H'],
-  [76.0, () => { bioShell(80, { ty: 120 }); bioShell(280, { ty: 145 }); }, 'H'],
-  [78.4, () => bioHive(180, { hold: 10 }), 'H'],
-  [80.8, () => spearRow(5), 'H'],
-  [82.6, () => { loopChain(W / 2 - 110, 5, 1); loopChain(W / 2 + 110, 5, -1); }],
-  [83.8, () => { spearPair(120, { hp: 22 }); podForm('cols', 4); }, 'H'],
-  [85.4, () => fighterSnake('both', 6)],
-  [86.6, () => { sweepLine(-1, 6, 140); later(0.5, () => sweepLine(1, 6, 200)); }],
-  [86.8, () => supplyPod(180, { core: true })],   // Dec 13 overnight: the run-in strips every plate (bot: 0 left in 10/10 runs at 89), so the feed belongs HERE — a graft-core pod in the hush, shoot it open and enter the Ossuary with a ring of ripe plates, or ignore it and enter naked. It glints gold for those who look.
-  [87.8, () => bioQuiet(4)],
-  [89.0, () => startCrown()],   // Dec 14: the new end boss slot (a placeholder until its art and acts 2-3 exist)
+  [69.2, () => fighterSnake('right', 7)],
+  [70.6, () => { podForm('zip', 10); spearPair(60); }, 'H'],
+  [73.8, () => { bioShell(80, { ty: 120 }); bioShell(280, { ty: 145 }); }, 'H'],
+  // PARKED Dec 14 (Pat: reset — not in love with the design). Hive carrier was here at 78.4; bioHive/art kept in 11a4, not deleted. Later waves moved earlier to close the gap.
+  [76.2, () => spearRow(5), 'H'],
+  [78.0, () => { loopChain(W / 2 - 110, 5, 1); loopChain(W / 2 + 110, 5, -1); }],
+  [79.2, () => { spearPair(120, { hp: 22 }); podForm('cols', 4); }, 'H'],
+  [80.8, () => fighterSnake('both', 6)],
+  [82.0, () => { sweepLine(-1, 6, 140); later(0.5, () => sweepLine(1, 6, 200)); }],
+  [82.2, () => supplyPod(180, { core: true })],   // Dec 13 overnight: the run-in strips every plate (bot: 0 left in 10/10 runs at the boss), so the feed belongs HERE — a graft-core pod in the hush, shoot it open and enter the Ossuary with a ring of ripe plates, or ignore it and enter naked. It glints gold for those who look.
+  [83.2, () => bioQuiet(4)],
+  [84.4, () => startCrown()],   // Dec 14: the new end boss slot (a placeholder until its art and acts 2-3 exist)
 ];
 // Dec 12 (Pat 6:33 PM: bullets "feel random at times"; 7:01 PM "Yup go on"): waves marked 'H' bring heavies (shells,
 // carriers, spearheads). The 20% squeeze piled them up (two shells + the laser carrier + a spear row at once, ~140
@@ -402,9 +398,9 @@ function tlWait(dt) {
   const ev = TIMELINE === TL2B && TIMELINE[evIdx];
   if (!ev || ev[2] !== 'H' || ev[0] > stageT + dt) { tlWaitT = 0; return false; }
   if (tlWaitT < 2 && bioHeavyLoad() > 1.05) { tlWaitT += dt; return true; }
-  // Dec 14 prototype: a Sower or Cantor solo intro holds the clock (up to 14 s) before the next heavy wave, so
-  // the new pattern is read alone without shifting any later timeline time. Kill it fast and the wave comes
-  // sooner; leave it and it climbs away at its hold and the clock resumes.
+  // Dec 14 prototype (Sower/Cantor PARKED later Dec 14, Pat reset — neither spawns now, so this never fires;
+  // kept for their return): a solo intro holds the clock (up to 14 s) before the next heavy wave, so the new
+  // pattern is read alone without shifting any later timeline time.
   const solo = enemies.some(e => !e.dead && !e.gone && e.y > -40 && e.t < e.hold && (e.type === 'biosower' || e.type === 'biocantor'));
   if (solo && tlWaitT < 14) { tlWaitT += dt; return true; }
   return false;
