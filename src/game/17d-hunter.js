@@ -116,7 +116,7 @@ function drawHunter(p, X, Y) {
   const c = roll ? Math.cos(k * Math.PI / 180) : 1;
   ctx.save();
   if (roll && Math.abs(c) < 0.999) { ctx.translate(X, 0); ctx.scale((c < 0 ? -1 : 1) * Math.max(0.08, Math.abs(c)), 1); ctx.translate(-X, 0); }
-  if (ogReady) hvOutline(key, X, Y);   // Overgrowth ready: the breathing outline, round the hull and under it
+  if (ogReady) { hvAura(X, Y, k); hvOutline(key, X, Y); } else if (HV_MOTES.length) HV_MOTES.length = 0;   // Overgrowth ready: a cyan aura, then the breathing outline, round the hull and under it
   hvTail('hv_tl', X, Y, r0.tl, HV_TAIL.l, 0); hvTail('hv_tr', X, Y, r0.tr, HV_TAIL.r, 1.9);
   ctx.restore();
   hvEngines(p, X, Y, rg, vx, dt);
@@ -128,6 +128,36 @@ function drawHunter(p, X, Y) {
     hvChainDraw(X, Y);
   }
   return key;
+}
+
+// Dec 13 (Pat: "the Overgrowth outline is good but i wonder if it should cast some kinda glowing aura as well, just
+// more visual confirmation to the player they have a strong screen clearing bomb ready"): while Overgrowth is ready, a
+// soft cyan light breathes round the ship, a thin ring swells off it every 2 s, and pixel motes lift off the wings.
+// All of it sits under the hull and under the enemy bullets (the ship is drawn before them), so they stay brightest.
+const HV_MOTES = [];
+function hvAura(X, Y, k) {
+  if (k) return;   // not in the victory roll
+  const br = 0.5 + 0.5 * Math.sin(t * 3), f = Math.min(1, ogReadyT + buzzFlare * 0.7);
+  glowDot(X, Y + 4, 40 + 6 * br + 14 * f, 'rgba(95,220,255,' + (0.13 + 0.07 * br + 0.25 * f).toFixed(3) + ')');
+  glowDot(X, Y + 2, 20 + 3 * br, 'rgba(160,240,255,' + (0.12 + 0.06 * br).toFixed(3) + ')');
+  const ph = (t % 2) / 2, rr = 24 + ph * 34, ra = (1 - ph) * (1 - ph) * 0.4, al = ctx.globalAlpha;
+  ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = al * ra; ctx.strokeStyle = '#5fdcff'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.ellipse(X, Y + 4, rr, rr * 0.82, 0, 0, TAU); ctx.stroke();
+  ctx.globalAlpha = al; ctx.globalCompositeOperation = 'source-over';
+  // motes: a few at a time from along the wing blades, drifting up and back as the ship flies, fading out
+  if (state === 'play' && Math.random() < 0.35) {
+    const sd = Math.random() < 0.5 ? -1 : 1, u = Math.random();
+    HV_MOTES.push({ x: sd * (8 + u * 40), y: 2 + u * 24, vx: sd * (4 + Math.random() * 8), vy: -(14 + Math.random() * 16), a: 0 });
+  }
+  ctx.globalCompositeOperation = 'lighter';
+  for (let i = HV_MOTES.length - 1; i >= 0; i--) {
+    const m = HV_MOTES[i]; m.a += 1 / 60; m.x += m.vx / 60; m.y += m.vy / 60;
+    if (m.a > 0.9) { HV_MOTES.splice(i, 1); continue; }
+    ctx.globalAlpha = al * (1 - m.a / 0.9) * 0.85; ctx.fillStyle = m.a < 0.25 ? '#e8fffe' : '#5fdcff';
+    ctx.fillRect(Math.round(X + m.x) - 1, Math.round(Y + m.y) - 1, 2, 2);
+  }
+  ctx.globalAlpha = al; ctx.globalCompositeOperation = 'source-over';
+  if (HV_MOTES.length > 40) HV_MOTES.splice(0, HV_MOTES.length - 40);
 }
 
 // Dec 12 (Pat: "The outline when Overgrowth Ready is gone, can we add that back?"): the same breathing outline the other
