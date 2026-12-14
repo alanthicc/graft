@@ -70,6 +70,8 @@ function crUpdate(e, dt) {
     const sEnd = CR_KNOT_A * -1 + (CR_KNOT_Y - H / 2) / TETH_Z[TETH_Z.length - 1][2];
     e.s = Math.min(sEnd, e.s + dt * CR_SPD * (live ? 1 : CR_FAST));
     if (e.s >= sEnd && !e.orgs.some(o => !o.dead && !o.gone && o.y < 390)) crKnot(e);
+    e.keelU = Math.max(0, Math.min(1, e.s / sEnd));
+    if (!e.keelSnd && crKeelY(e) > 0) { e.keelSnd = true; tone(32, 2.2, 'sawtooth', 0.1, 0.9); }
   }
   [e.x, e.y] = crPt(e, CR_KNOT_A, 0);
   if (e.stage !== 2 || e.dying || cine) return;
@@ -87,6 +89,42 @@ function crKnot(e) {
   flash = Math.max(flash, FLASH_WASH + 0.04); cancelBullets(); shake = Math.max(shake, 0.6); sfx.boom(true, e.x); tone(40, 1.0, 'sawtooth', 0.12, 0.6);
   showBanner('ACT 2', 'THE KNOT', '#ffb347', 2.2);
 }
+// the keel: the flagship hangs over the top of the Spire, so the climb ends in its shadow. Its belly comes down from the top
+// of the screen as you climb and stops just above the knot. A placeholder silhouette until Muse's hull art exists: dark
+// plate columns on the 1 px grid with a dim bone rim lit from the top-left, a keel ridge over the knot, amber bay lights
+// along the rim, and three stepped bands of shadow under it (no smooth gradient, art rule 7). Darker than every bullet.
+const CR_KEEL_END = 100;
+function crKeelY(e) { const u = Math.max(0, ((e.keelU || 0) - 0.12) / 0.88), v = u * u * (3 - 2 * u); return -70 + (CR_KEEL_END + 70) * v; }
+function crKeel(e) {
+  const ky = Math.round(crKeelY(e)); if (ky < -60) return;
+  const cw = 6, cols = [];
+  for (let c = -1; c <= 61; c++) {
+    const x = c * cw, dx = (x + cw / 2 - 180) / 196, ridge = Math.abs(x + cw / 2 - 180) < 26 ? 12 : 0;
+    cols.push([x, ky + Math.round(24 * (1 - dx * dx) - ((c * 7) % 3) * 3 + ridge - 24)]);
+  }
+  for (const [x, y] of cols) {
+    for (let b = 0; b < 3; b++) { ctx.fillStyle = 'rgba(0,0,0,' + [0.34, 0.2, 0.09][b] + ')'; ctx.fillRect(x, y + 1 + b * 8, cw, 8); }
+  }
+  for (let i = 0; i < cols.length; i++) {
+    const [x, y] = cols[i];
+    // a dark grown belly with fine striations running down to the rim (no rows, no ribs), split into broad plates by a
+    // seam every five columns, each plate lit a step brighter on its left (light from the top-left)
+    const top = -14, h = y - 5 - top, pl = i % 5;
+    ctx.fillStyle = pl === 0 ? '#1d1722' : '#15111a'; ctx.fillRect(x, top, cw, h);
+    for (let q = 0; q < 3; q++) {
+      const hs = ((i * 13 + q * 7) % 11) / 10, len = Math.round(h * (0.35 + 0.6 * hs));
+      ctx.fillStyle = ['#221b27', '#1c1621', '#271f2b'][(i + q) % 3]; ctx.fillRect(x + q * 2, y - 5 - len, 1, len);
+    }
+    if (pl === 4) { ctx.fillStyle = '#09070c'; ctx.fillRect(x + cw - 1, top, 1, h); }
+    if (pl === 0) { ctx.fillStyle = '#2b2330'; ctx.fillRect(x, top, 1, h); }
+    ctx.fillStyle = '#0b0910'; ctx.fillRect(x, y - 5, cw, 5);
+    ctx.fillStyle = (i % 2) ? '#5a4842' : '#4c3d3a'; ctx.fillRect(x, y - 3, cw, 1);
+    ctx.fillStyle = '#2a2026'; ctx.fillRect(x, y - 2, cw, 1);
+    ctx.fillStyle = '#07060a'; ctx.fillRect(x, y - 1, cw, 1);
+    const nx = cols[i + 1]; if (nx && nx[1] !== y) { ctx.fillStyle = '#07060a'; ctx.fillRect(x + cw - 1, Math.min(y, nx[1]) - 5, 1, Math.abs(y - nx[1]) + 5); }
+    if (i % 5 === 2) { const on = 0.55 + 0.4 * Math.sin(e.t * 2.4 + i); ctx.globalAlpha = on * 0.35; ctx.fillStyle = '#e88a2a'; ctx.fillRect(x, y - 11, 6, 6); ctx.globalAlpha = on; ctx.fillRect(x + 1, y - 10, 4, 4); ctx.fillStyle = '#ffb866'; ctx.fillRect(x + 2, y - 9, 2, 2); ctx.globalAlpha = 1; }
+  }
+}
 function crDraw(e) {
   // the spine: the background tether art at its nearest size, tiled down its own line through the screen centre
   const j = TETH_Z.length - 1, [, vx, vy, ccx, ccy] = TETH_Z[j], T = SPR['bio_tz' + String(j).padStart(2, '0')];
@@ -98,6 +136,7 @@ function crDraw(e) {
       ctx.drawImage(T.im, q(cx - ccx), q(cy - ccy), T.w, T.h);
     }
   }
+  crKeel(e);
   // the knot: a cluster of seed pods grown into the spine, dormant through the climb. Drawn at art size (one pixel
   // size, art rule 1): three pods leaning out from a fourth at the heart, the heart's glow pulsing faster when it's hurt
   if (e.y > -120 && e.y < H + 120) {
