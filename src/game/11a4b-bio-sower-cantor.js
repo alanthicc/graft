@@ -4,12 +4,12 @@
 //     telegraphs where its two pink rice lines will bend. The lines pour from its flank hoppers with a clear
 //     corridor between them; ride a lane to graze, and every ~4 s its centre keel spits one red dart straight
 //     down the corridor middle, forcing you off the centre line. Killed, the hoppers spill a short rice pair
-//     and medals (no ring). Prototype art: the hive carrier (bio_hc, bank frames k0..k2).
+//     and medals (no ring). Art: Pat's Gemini Sower (bio_sower), wine wing membranes, amber orb glow, fringe flutter layer.
 //   the Cantor: a tall narrow choir machine that holds upper-mid, swaying and banking into the sway. It releases
 //     a chord of 5-7 pink seeds in a shallow arc; they hang ~1.2 s pulsing (the pulse quickens for the last
 //     0.3 s) and then accelerate down together. Every third chord the centre seed is a red dart that does not
 //     hang. Support only: it never shields boss parts; a pair alternates chords with chordOff 0 / 1.3. Killed,
-//     its chambers spill slow seeds. Prototype art: the laser carrier (bio_lc, bank frames k0..k6).
+//     its chambers spill slow seeds. Art: Pat's Gemini Cantor (bio_cantor), amber orb glow, fringe flutter layer.
 // Colour rules hold: pink rice/seeds graft on a graze and kill on core contact, red darts never graft and crack
 // a plate. Both are regular heavies, not bosses: quiet bigBlast, no boss shake.
 // Calling them (for the stage timeline):
@@ -39,7 +39,8 @@ function bioFaceCore(x, y, s, ph) {
 }
 
 // ---------- the Sower ----------
-const SOWER_HOPPERS = [[27, 88], [126, 88]];   // flank hoppers in bio_hc_k1, ~99 apart: the corridor between the lines
+const SOWER_HOPPERS = [[40, 102], [128, 102]];   // flank hoppers in bio_sower, 88 apart: the corridor between the lines
+const SOWER_ORBS = [[49, 68], [119, 68], [84, 156]];   // amber orbs: shoulder lenses + bow face-core
 function bioSowerCarrier(x, o) {
   o = o || {}; x = spreadX(x, 120);   // its weave reaches ~72 either side of x0
   const dir = o.dir || 1;
@@ -49,39 +50,42 @@ function bioSowerCarrier(x, o) {
       e.t += dt;
       // slow S-weave: x0 + dir*72*sin(0.45 t), so sideways speed peaks at ~32 through the middle and the bank
       // (level at each turn, full through the crossing) reads ahead of where the rice lines bend
-      e.bk = bioBankIdx(e, e.t > e.hold ? 0 : e.dir * 32.4 * Math.cos(0.45 * e.t), 0.04, 1, dt);   // bio_hc has only k0..k2
+      e.bk = bioBankIdx(e, e.t > e.hold ? 0 : e.dir * 32.4 * Math.cos(0.45 * e.t), 0.04, 3, dt);
       if (e.t > e.hold) { e.y -= Math.min(300, (e.t - e.hold) * 260) * dt; if (e.y < -120) e.gone = true; return; }
       e.y += Math.min(320 * dt, (e.ty - e.y) * Math.min(1, dt * 3));
       e.x = e.x0 + e.dir * 72 * Math.sin(0.45 * e.t);
       if (e.y < e.ty - 20) return;
       e.tt += dt;
       bioEvery(e, 'rice', 0.18, 0.3, () => {   // two parallel pink rice lines straight down from the hoppers
-        for (const [u, v] of SOWER_HOPPERS) { const [bx, by] = bioAt(e, 'bio_hc_k1', u, v); eshotX(bx, by, Math.PI / 2, 112, { look: 1 }); }
+        for (const [u, v] of SOWER_HOPPERS) { const [bx, by] = bioAt(e, 'bio_sower', u, v); eshotX(bx, by, Math.PI / 2, 112, { look: 1 }); }
       });
       if (thornsOn()) bioEvery(e, 'dart', 4.0, 1.6, () => {   // the keel dart down the corridor middle
-        const [bx, by] = bioAt(e, 'bio_hc_k1', 76, 128); eshotX(bx, by, Math.PI / 2, 225, null, true);
+        const [bx, by] = bioAt(e, 'bio_sower', 84, 182); eshotX(bx, by, Math.PI / 2, 225, null, true);
       });
     },
     draw(e) {
-      const k = 'bio_hc_k' + (1 + (e.bk || 0));
-      spr(k, e.x, e.y, 1, 0); sprGlow(k + '_glow', e.x, e.y, 1, 0, 0.7 + 0.3 * Math.sin(e.t * 4));
-      bioFaceCore(Math.round(e.x), Math.round(e.y) - 10, 1, e.t);
+      const rot = (e.bk || 0) * 0.045, sway = Math.sin(e.t * 6.3) * 2.2 - (e.bk || 0) * 1.6;
+      spr('bio_sower', e.x, e.y, 1, rot);
+      spr('bio_sower_fringe', e.x + sway, e.y - 1 + Math.sin(e.t * 8.1) * 1.2, 1, rot + Math.sin(e.t * 5.2) * 0.02);
+      for (const [u, v] of SOWER_ORBS) { const [ox, oy] = bioAt(e, 'bio_sower', u, v), pu = 0.65 + 0.35 * Math.sin(e.t * 4.4 + u);
+        glowDot(ox, oy, 10 * pu, 'rgba(255,170,40,' + (0.35 * pu).toFixed(3) + ')'); }
       // the keel glows red for half a second before the dart, so the lane switch is a read, not a surprise
       if (thornsOn() && e.tt > 0.6 && e.t <= e.hold) {
         const d = (e.tt - 1.6) % 4.0;
-        if (d > 3.5) { const [bx, by] = bioAt(e, 'bio_hc_k1', 76, 128), k2 = (d - 3.5) / 0.5; glowDot(bx, by, 6 + 10 * k2, 'rgba(255,45,70,' + (0.35 + 0.5 * k2).toFixed(3) + ')'); }
+        if (d > 3.5) { const [bx, by] = bioAt(e, 'bio_sower', 84, 182), k2 = (d - 3.5) / 0.5; glowDot(bx, by, 6 + 10 * k2, 'rgba(255,45,70,' + (0.35 + 0.5 * k2).toFixed(3) + ')'); }
       } },
     onDeath(e) {   // the hoppers spill a short rice pair and its medals; no ring
       bigBlast(e.x, e.y, 55, 6, true);   // a heavy, not a boss: no boss shake
-      for (const [u, v] of SOWER_HOPPERS) { const [bx, by] = bioAt(e, 'bio_hc_k1', u, v);
+      for (const [u, v] of SOWER_HOPPERS) { const [bx, by] = bioAt(e, 'bio_sower', u, v);
         for (let i = 0; i < 5; i++) later(i * 0.07, () => eshotX(bx, by, Math.PI / 2, 92, { look: 1 })); }
     } });
-  e.boxes = [[0, 0, 54], [-50, 2, 18], [50, 2, 18]];
+  e.boxes = [[0, -24, 46], [-54, 6, 20], [54, 6, 20], [0, 56, 24]];
   return e;
 }
 
 // ---------- the Cantor ----------
-const CANTOR_CHAMBERS = [[28, 189], [65, 189]];   // the laser carrier's orb tips, here the chord chambers
+const CANTOR_CHAMBERS = [[59, 69], [59, 112], [59, 156]];   // seed chambers down the spine
+const CANTOR_ORBS = [[42, 57], [76, 57]];   // amber orbs flanking the top chamber
 function bioCantor(x, o) {
   o = o || {}; x = spreadX(x, 125);   // its sway plus the chord arc reach ~122 either side
   const dir = o.dir || 1;
@@ -107,9 +111,11 @@ function bioCantor(x, o) {
       });
     },
     draw(e) {
-      const k = 'bio_lc_k' + (3 + (e.bk || 0));
-      spr(k, e.x, e.y, 1, 0); sprGlow(k + '_glow', e.x, e.y, 1, 0, 0.7 + 0.4 * Math.sin(e.t * 5));
-      bioFaceCore(Math.round(e.x), Math.round(e.y) - 38, 1, e.t + 2);
+      const rot = (e.bk || 0) * 0.04, sway = Math.sin(e.t * 5.6 + 1.7) * 2.4 - (e.bk || 0) * 1.8;
+      spr('bio_cantor', e.x, e.y, 1, rot);
+      spr('bio_cantor_fringe', e.x + sway, e.y - 1 + Math.sin(e.t * 7.4) * 1.3, 1, rot + Math.sin(e.t * 4.6) * 0.02);
+      for (const [u, v] of CANTOR_ORBS) { const [ox, oy] = bioAt(e, 'bio_cantor', u, v), pu = 0.65 + 0.35 * Math.sin(e.t * 5 + u);
+        glowDot(ox, oy, 11 * pu, 'rgba(255,170,40,' + (0.4 * pu).toFixed(3) + ')'); }
       // the chambers light the arc slots for a beat before the chord lands (red where the dart will be)
       if (e.t <= e.hold && e.y >= e.ty - 20) {
         const ph = (e.tt - (0.8 + e.chordOff)) % 2.6;
@@ -132,10 +138,10 @@ function bioCantor(x, o) {
       } },
     onDeath(e) {   // the chambers spill slow seeds in two short fans; no ring
       bigBlast(e.x, e.y, 45, 6, true);   // a heavy, not a boss: no boss shake
-      for (const [u, v] of CANTOR_CHAMBERS) { const [bx, by] = bioAt(e, 'bio_lc_k3', u, v), s = u < 47 ? -1 : 1;
-        for (const w of [0.12, 0.38]) eshotX(bx, by, Math.PI / 2 + s * w, 58, { look: 0 }); }
+      for (const [u, v] of CANTOR_CHAMBERS) { const [bx, by] = bioAt(e, 'bio_cantor', u, v);
+        for (const w of [-0.3, 0.3]) eshotX(bx, by, Math.PI / 2 + w, 58, { look: 0 }); }
       for (const w of [-0.18, 0, 0.18]) eshotX(e.x, e.y + 58, Math.PI / 2 + w, 52, { look: 0 });
     } });
-  e.boxes = [[0, -38, 28], [-19, 18, 11], [19, 18, 11], [-19, 55, 11], [19, 55, 11], [-19, 80, 11], [19, 80, 11]];
+  e.boxes = [[0, -74, 25], [0, -12, 27], [0, 44, 23], [0, 90, 15]];
   return e;
 }
