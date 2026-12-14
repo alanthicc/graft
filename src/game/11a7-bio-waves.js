@@ -214,6 +214,7 @@ function wardenUpdate(e, dt) {
   if (e.arms.L && hf < 0.66) wardenArmOff(e, 'L');
   if (e.arms.R && hf < 0.33) { if (e.arms.L) wardenArmOff(e, 'L'); wardenArmOff(e, 'R'); }
   e.act = e.arms.R ? (e.arms.L ? 1 : 2) : 3;
+  e.stage = e.act; e.stages = 3;   // Dec 14: its three acts show as the phase diamonds beside its name, like the Ossuary's
   if ((e.quiet -= dt) > 0 || e.tt < e.cyc0) return;
   if (e.em.sp === undefined) { e.em.sp = e.tt; e.em.sp2 = e.tt + 0.09; }   // the spirals' clocks start now (bioEvery would catch up from 0)
   const eye = bioAt(e, 'bio_r1', ...WD_EYE), c = e.tt - e.cyc0;
