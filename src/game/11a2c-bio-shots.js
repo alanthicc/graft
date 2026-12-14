@@ -54,6 +54,19 @@ function bioEgg(x, y, a, spd) {
   if (b) b.r = 6;
   return b;
 }
+// ECHO (Dec 14 Pat pick, issue #5 Claude #6): pink fan fires real; hollow ghost copies travel the same lanes
+// 0.8s behind (spawned behind the muzzle, outline only: b.ghost = no hitbox, no graze), pop solid at 1.1s with
+// spark+tick, then normal pink seeds with their own graze flag. Dodge/graze each lane twice.
+function bioEchoFan(host, x, y, a, spd, n, spread) {
+  const m = n || 5, sp = spread || 0.16, v = spd || 96;
+  for (let i = 0; i < m; i++) {
+    const aa = a + (i - (m - 1) / 2) * sp;
+    eshotX(x, y, aa, v, { look: 0 });
+    const g = eshotX(x - Math.cos(aa) * v * 0.8, y - Math.sin(aa) * v * 0.8, aa, v, { look: 0, ghost: true, echo: true, echoT: 1.1 });
+    if (g) g.r = 4;
+  }
+  tone(520, 0.14, 'sine', 0.03, 780);
+}
 // RETICLE: boss paints Wren. TRACK 1.0s dashed, turn cap 1.6 rad/s; FREEZE 0.35s solid+tick; FIRE bioSpear 420/5/6.
 // Line never a hitbox. Start angle from boss pose (down), not player. State on host e.ret; origin fn returns [x,y].
 function bioReticleTick(e, dt, origin, period) {

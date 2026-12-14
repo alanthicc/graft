@@ -111,6 +111,17 @@ function hvSashBake(k) {
   const keep = ctx; ctx = cv.getContext('2d');
   try { hvTail(k, -off[0], -off[1], [0, 0], off, 0, true); } finally { ctx = keep; }
   let img; try { img = cv.getContext('2d').getImageData(0, 0, w, H); } catch (e) { return (st.bake = null); }
+  // Dec 14 (Pat): sash reads very brown from the waist, greyer in source — gradient tune in the bake:
+  // desaturate toward grey at the root, fading out by 65% of the length, so browning only starts toward the tips
+  for (let y = 0; y < H; y++) {
+    const u = y / Math.max(1, H - 1), gm = 0.65 * Math.max(0, 1 - u / 0.65);
+    if (gm <= 0) break;
+    for (let x = 0; x < w; x++) {
+      const i = (y * w + x) * 4; if (img.data[i + 3] < 8) continue;
+      const lum = 0.299 * img.data[i] + 0.587 * img.data[i + 1] + 0.114 * img.data[i + 2];
+      img.data[i] += (lum - img.data[i]) * gm; img.data[i + 1] += (lum - img.data[i + 1]) * gm; img.data[i + 2] += (lum - img.data[i + 2]) * gm;
+    }
+  }
   const seg = H / HV_SEG, slices = [];
   for (let i = 0; i < HV_SEG; i++) {
     const y0 = Math.floor(i * seg), y1 = Math.min(H, Math.ceil((i + 1) * seg) + (i < HV_SEG - 1 ? 3 : 0)), cx = w / 2;

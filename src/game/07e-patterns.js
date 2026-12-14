@@ -15,6 +15,8 @@ function eshotX(x, y, a, spd, o, thorn) {
 }
 function bulletMove(b, dt) {
   b.age += dt;
+  // Dec 14 echo shots (#5): hollow ghost (no hitbox/graze via b.ghost) pops solid when echoT runs out
+  if (b.echoT > 0 && (b.echoT -= dt) <= 0) { b.ghost = false; spark(b.x, b.y, 4, '#ffc4e2', 70); tone(660, 0.08, 'sine', 0.025, 990); }
   // v64, Stage 4's heart patterns (11d5): a caged seed rides its ring; a leaflet seed is flung out from the wall and
   // brakes while the blood carries it down
   if (b.cage) { cageMove(b); return; }

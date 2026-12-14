@@ -295,6 +295,19 @@ function drawEggCracks() {
   }
   ctx.restore();
 }
+// Dec 14 echo ghosts (#5): hollow pink outline only while ghost (no fill, no rim, no halo = not yet real);
+// ring shrinks toward solidify, then pop spark in bulletMove. Never grazeable-looking before solid.
+function drawEchoGhosts() {
+  ctx.save();
+  for (const b of eBullets) if (b.echo && b.ghost) {
+    const k = Math.max(0, Math.min(1, 1 - b.echoT / 1.1)), R = 7 - 2 * k;
+    ctx.globalAlpha = 0.35 + 0.45 * k; ctx.strokeStyle = '#ff9cc8'; ctx.lineWidth = 1.4;
+    ctx.setLineDash([4, 3]); ctx.beginPath(); ctx.arc(b.x, b.y, R, 0, TAU); ctx.stroke();
+    ctx.setLineDash([]); ctx.globalAlpha = 0.5 + 0.5 * k; ctx.strokeStyle = '#fff0f6'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.arc(b.x, b.y, 2.2, 0, TAU); ctx.stroke();
+  }
+  ctx.restore();
+}
 function drawEBullets() {
   // v35: a leech's clot throbs red, faster as it nears bursting, so it reads as "about to pop"
   for (const b of eBullets) if (b.clot) { const k = Math.min(1, b.age / 0.95), th = 0.5 + 0.5 * Math.sin(b.age * (10 + 22 * k)); glowDot(b.x, b.y, 9 + 5 * k + 3 * th, 'rgba(255,45,70,' + (0.35 + 0.35 * th).toFixed(2) + ')'); }
@@ -302,7 +315,7 @@ function drawEBullets() {
     const BG = boldOn(), pixDraw = BG ? (c, x, y) => pixDraw0(bold(c), x, y) : pixDraw0, pixDrawK = BG ? (c, x, y, k) => pixDrawK0(bold(c), x, y, k) : pixDrawK0;
     // Dec 4: the halo goes under the dark rim, so the glow can't wash the rim out over pale steel or pink flesh
     ctx.globalCompositeOperation = 'lighter';
-    for (const b of eBullets) if (!b.scorch && !b.vine) pixDraw(b.thorn ? PB.thornHalo : (b.tint && tintHalo(b.tint)) || PB.seedHalo, b.x, b.y);
+    for (const b of eBullets) if (!b.scorch && !b.vine && !(b.echo && b.ghost)) pixDraw(b.thorn ? PB.thornHalo : (b.tint && tintHalo(b.tint)) || PB.seedHalo, b.x, b.y);
     ctx.globalCompositeOperation = 'source-over';
     // Dec 11 (Pat: "trim the black circles so the border traces the shape of the bullet"): with the hand-pixelled sheet
     // each shot's dark rim is its own silhouette grown a pixel or two (ink, below), drawn for every shot before any
@@ -334,9 +347,9 @@ function drawEBullets() {
     }
     if (pbArt()) {
       // v35/v47: each shot keeps its own frame offset, so a wall of them glitters instead of blinking in step
-      for (const b of eBullets) if (!b.scorch && !b.vine) b.ph = Math.floor(t * 10 + (b.p0 ?? (b.p0 = Math.random() * 8)));
+      for (const b of eBullets) if (!b.scorch && !b.vine && !(b.echo && b.ghost)) b.ph = Math.floor(t * 10 + (b.p0 ?? (b.p0 = Math.random() * 8)));
       if (traced) for (const b of eBullets) {
-        if (b.scorch || b.vine) continue;
+        if (b.scorch || b.vine || (b.echo && b.ghost)) continue;
         const [im, k] = ebSprite(b, b.ph), c = ink(BG ? bold(im) : im, BG && boldOk ? RIM_BOLD : RIM_ART);
         if (c) { if (k) pixDrawK0(c, b.x, b.y, k); else pixDraw0(c, b.x, b.y); }
       }
@@ -351,10 +364,11 @@ function drawEBullets() {
       for (const b of eBullets) {
         if (b.scorch) { drawScorchShot(b); continue; }
         if (b.vine) { drawVineShot(b); continue; }
+        if (b.echo && b.ghost) continue;
         const [im, k] = ebSprite(b, b.ph);
         if (k) pixDrawK(im, b.x, b.y, k); else pixDraw(im, b.x, b.y);
       }
-      drawEggCracks(); return;
+      drawEggCracks(); drawEchoGhosts(); return;
     }
     for (const b of eBullets) {
       if (b.scorch) { drawScorchShot(b); continue; }
@@ -365,7 +379,7 @@ function drawEBullets() {
       pixDraw(PB.seedBody, b.x, b.y);
       pixDraw(PB.nucleus, b.x + Math.sin(b.life * 7) * 0.8, b.y + Math.cos(b.life * 7) * 0.8);
     }
-    drawEggCracks(); return;
+    drawEggCracks(); drawEchoGhosts(); return;
   }
   // seeds: soft spore cells with a nucleus. Thorns: dark barbed spines.
   ctx.globalCompositeOperation = 'lighter';
@@ -403,7 +417,7 @@ function drawEBullets() {
     ctx.fillStyle = '#ffd0d4'; ctx.fillRect(0, -0.5, L * 0.6, 1);
     ctx.restore();
   }
-  drawEggCracks();
+  drawEggCracks(); drawEchoGhosts();
 }
 // explosion colours: a fireball puff's age 0..1 picks how hot it still is
 const FIRE = ['#fffef8', '#ffe2a8', '#ffaa38', '#fa6a1e', '#a8291a', '#4e1514'];   // the shared fire ramp (tools/art/onramps.py R['fire'])

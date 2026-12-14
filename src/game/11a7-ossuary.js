@@ -159,7 +159,8 @@ function osUpdate(e, dt) {
     at('cTR', 1.3, () => curtain('TR', -1));
     at('dart', 2.6, () => { for (const k of ['BL', 'BR']) if (osLive(e, k)) for (let i = 0; i < 3; i++) later(i * 0.09, () => { if (e.dead || e.pend || !osLive(e, k)) return; const [x, y] = osAt(e, OS_CL[k][2], OS_CL[k][3]); eshotX(x, y, aim(x, y), 165, null, true); }); });
     at('lane', 3.1, () => bioLane(e, () => osAt(e, ...OS_FACES[1]), 7, 115));
-    at('ring', 3.9, () => { const [x, y] = F[1]; for (let q = 0; q < 18; q++) eshotX(x, y, (q + (cn % 2) * 0.5) * TAU / 18, 55, { look: 0 }); });
+    at('ring', 3.9, () => { const [x, y] = F[1]; if (cn % 2) bioEchoFan(e, x, y + 14, aim(x, y), 96, 5, 0.17);   // Dec 14 echo (#5): alternate cycles with ring
+      else for (let q = 0; q < 18; q++) eshotX(x, y, (q + (cn % 2) * 0.5) * TAU / 18, 55, { look: 0 }); });
     at('egg', 4.6, () => { for (const s of [-1, 1]) { const [x, y] = F[s < 0 ? 0 : 2]; bioEgg(x, y + 14, aim(x, y) + s * 0.3, 62); } });   // Dec 14 eggs (#5)
   } else if (e.ph === 2) {
     P = lostN > 4 ? OS_P2 - 0.9 : OS_P2; [cn, cq] = osCycle(e, T, P);

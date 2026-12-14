@@ -216,6 +216,7 @@ function admAct3(e, dt) {
     if ((e.eggN = (e.eggN || 0) + 1) % 2) for (const s of [-1, 1]) bioEgg(e.x + s * 34, e.y + 20, a + s * 0.38, 70);
     else for (const s of [-1, 0, 1]) bioCluster(e.x + s * 30, e.y + 20, a + s * 0.42, 132, 8, 1.1, 118); });
   bioReticleTick(e, dt, () => [e.x, e.y + 10], 5.5);
+  bioEvery(e, 'echo', 4.6, 2.6, () => bioEchoFan(e, e.x, e.y + 18, aim(e.x, e.y), 102, 5, 0.15));   // Dec 14 echo (#5)
   bioEvery(e, 'spore', 5.0, 3.4, () => { for (const s of [-1, 1]) bioSpore(e.x + s * 40, e.y + 24, Math.PI / 2 + s * 0.5, 66, 2.1, 16, 100, e); });
   bioEvery(e, 'spear', low ? 2.2 : 3.0, 1.6, () => { const a = aim(e.x, e.y), k = low ? 2 : 1;
     for (let j = -k; j <= k; j++) bioSpear(e.x, e.y + 16, a + j * 0.22, 236, 5, 6); });
