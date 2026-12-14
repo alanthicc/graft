@@ -125,7 +125,7 @@ function stagePickLabel() {
 }
 // v37: sentinel practice: the stage's mid-boss alone. Once it has come and gone (killed or withdrawn), the results
 // come up and the run ends there.
-const MID_STARTS = ['startMidboss', 'startBroodline', 'startBioMid', 'startLoom', 'startChoir', 'startTesseract'];
+const MID_STARTS = ['startMidboss', 'startBroodline', 'startBioMid', 'startOssuaryMid', 'startLoom', 'startChoir', 'startTesseract'];
 function skipToMid() { skipToGuardian(MID_STARTS); }
 // Dec 3 (Pat): back-half practice: the stage from the first wave after its sentinel, so the later waves can be
 // drilled without replaying the front half
@@ -183,7 +183,7 @@ function practiceWaveTick(dt) {
 }
 // jump a stage's timeline to just before its guardian arrives
 function skipToGuardian(list) {
-  const names = list || ['startBoss', 'startBattleship', 'startOssuary', 'startMatriarch', 'startCorona', 'startHeliostat', 'startFirstGraft', 'startRoot'];
+  const names = list || ['startBoss', 'startBattleship', 'startOssuary', 'startCrown', 'startMatriarch', 'startCorona', 'startHeliostat', 'startFirstGraft', 'startRoot'];
   for (let i = 0; i < TIMELINE.length; i++) {
     const src = String(TIMELINE[i][1]);
     if (names.some(n => src.includes(n + '('))) { evIdx = i; stageT = Math.max(0, TIMELINE[i][0] - 2.5); bgT = stageT; return; }

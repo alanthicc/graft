@@ -31,6 +31,7 @@ function update(dt) {
     // the guardian's clock runs from the end of its intro to its death
     if (bossRef && bossRef.guardian && !bossRef.dead && !bossRef.dying && bossRef.phase !== 'enter' && !(cine && cine.t < CINE_LEN)) stageStats.bossT = (stageStats.bossT || 0) + dt;
     if (bossRef && bossRef.type === 'biomid' && !bossRef.dead && !bossRef.dying && (bossRef.tt || 0) > 0) stageStats.wardenT = (stageStats.wardenT || 0) + dt;   // bio Stage 2: the Warden's clock for the tally
+    if (bossRef && bossRef.type === 'ossuary' && bossRef.mid && !bossRef.dead && !bossRef.dying && bossRef.phase !== 'enter') stageStats.ossT = (stageStats.ossT || 0) + dt;   // Dec 14: the Ossuary as the bio mid-boss
   }
   updateAtk(dt); goalTick();
   for (let i = 0; i < 3; i++) ringRot[i] += RING_SPIN[i] * dt;

@@ -41,11 +41,16 @@ function osCycle(e, T, P) {
 }
 const osSmooth = (u) => u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u);
 let osShadow = null, osWound = null;
-function startOssuary() {
+// Dec 14 (Pat via Muse: the Warden is too easy for a mid-boss; the Ossuary becomes the mid-boss, a new end boss
+// comes after): startOssuaryMid() is the same fight as a sentinel. Its parts and faces have 60% of the health, it
+// holds the clock while it fights, and its death clears the field under a full white flash and the stage goes on.
+function startOssuaryMid() { return startOssuary({ mid: true }); }
+function startOssuary(o) {
+  o = o || {}; const mid = !!o.mid;
   holdTimeline = true; thornsFlag = true;
-  showNamePlate('OSSUARY', 'GUARDIAN', 'A WARSHIP GROWN FROM BONE', '#ff6b7e', 3.6); sfx.alarm();
-  const e = spawn({ type: 'ossuary', name: 'OSSUARY', guardian: true, x: 180, y: -240, ty: 150, hp: 0, maxhp: 0, boss: true, big: true, invuln: true, noTouch: true, noSteal: true,
-    score: 30000, deathTilt: -1, ph: 0, tt: 0, clock: 0, em: {}, shells: [], stage: 0, stages: 3, childMax: 0, boxes: [], sw: 0, spin: 0,
+  showNamePlate('OSSUARY', mid ? 'SENTINEL' : 'GUARDIAN', 'A WARSHIP GROWN FROM BONE', '#ff6b7e', 3.6); sfx.alarm();
+  const e = spawn({ type: 'ossuary', name: 'OSSUARY', guardian: !mid, mid, hpK: mid ? 0.6 : 1, x: 180, y: -240, ty: 150, hp: 0, maxhp: 0, boss: true, big: true, invuln: true, noTouch: true, noSteal: true,
+    score: mid ? 20000 : 30000, deathTilt: -1, ph: 0, tt: 0, clock: 0, em: {}, shells: [], stage: 0, stages: 3, childMax: 0, boxes: [], sw: 0, spin: 0,
     phase: 'enter', ent: 0, dim: 0, shud: 0, falls: [], lost: [], by: {}, cyc: null,
     deathBoxes: [[0, -20, 80], [-60, 40, 50], [60, 40, 50], [0, 110, 50]],
     update: osUpdate, draw: osDraw, dyingFx: osDying,
@@ -53,18 +58,19 @@ function startOssuary() {
       flash = Math.max(flash, FLASH_WASH + 0.04); cancelBullets(); e.shells = []; bossRef = null;
       for (const [u, v] of [[60, 110], [182, 110], [121, 230]]) { const [x, y] = osAt(e, u, v); explode(x, y, 2.4); }
       bigBlast(e.x, e.y + 10, 120, 20); shake = Math.max(shake, 1.2);
-      startVictory(e); } });
-  underAll(e); bossRef = e; e.song = 'bmatriarch';
+      if (e.mid) { if (stageStats) stageStats.ossDown = true; holdTimeline = false; showBanner('OSSUARY DOWN', '', '#ffb347', 2); bioAfterWarden(e.x, e.y + 20); }
+      else startVictory(e); } });
+  underAll(e); bossRef = e; if (!mid) e.song = 'bmatriarch';
   osPhase(e, 1);
 }
 function osPhase(e, p) {
   e.ph = p; e.tt = 0; e.em = {}; e.pend = false; e.stage = p; e.cyc = null;
   const part = (k, u, v, hp, r, dy) => { const o = spawn({ type: 'os_part', part: true, bigPart: true, parent: e, big: true, noTouch: true, k, u, v, hp, maxhp: hp, score: p === 1 ? 3000 : 5000, boxes: [],
     update(o, dt) { o.t += dt; [o.x, o.y] = osAt(o.parent, o.u, o.v); o.invuln = o.parent.phase === 'enter'; }, draw() {}, onDeath: osPartGone }); o.boxes = [[0, dy || 0, r]]; [o.x, o.y] = osAt(e, u, v); e.by[k] = o; };
-  if (p === 1) { for (const k in OS_CL) part(k, OS_CL[k][0], OS_CL[k][1], OS_HP.cl, 17); e.childMax = 4 * OS_HP.cl; }
-  else if (p === 2) { for (const k in OS_ARM) part(k, OS_ARM[k][0], OS_ARM[k][1], OS_HP.arm, 24); e.childMax = 2 * OS_HP.arm; showBanner('PHASE 2', 'MARROW SHELLS', '#ffb347', 2.2); }
+  if (p === 1) { for (const k in OS_CL) part(k, OS_CL[k][0], OS_CL[k][1], Math.round(OS_HP.cl * e.hpK), 17); e.childMax = 4 * Math.round(OS_HP.cl * e.hpK); }
+  else if (p === 2) { for (const k in OS_ARM) part(k, OS_ARM[k][0], OS_ARM[k][1], Math.round(OS_HP.arm * e.hpK), 24); e.childMax = 2 * Math.round(OS_HP.arm * e.hpK); showBanner('PHASE 2', 'MARROW SHELLS', '#ffb347', 2.2); }
   if (p < 3) for (const k in e.by) { const o = e.by[k]; if (!o.dead) bioMark(() => ({ x: o.x + o.boxes[0][0], y: o.y + o.boxes[0][1], r: o.boxes[0][2], live: !o.dead && !e.dead && !e.dying, broke: o.dead, hit: o.flashT > 0, lk: lockOn === o, ready: !o.invuln }), p === 1 ? 0.2 : 0.6); }   // Dec 13: target marks fly in onto the breakable parts
-  else { e.childMax = 0; e.invuln = false; e.hp = e.maxhp = OS_HP.face; e.boxes = [[-2, 2, 26]]; showBanner('PHASE 3', 'REQUIEM SPIRAL', '#ffb347', 2.2); }
+  else { e.childMax = 0; e.invuln = false; e.hp = e.maxhp = Math.round(OS_HP.face * e.hpK); e.boxes = [[-2, 2, 26]]; showBanner('PHASE 3', 'REQUIEM SPIRAL', '#ffb347', 2.2); }
 }
 const osLive = (e, k) => { const o = e.by[k]; return !!o && !o.dead; };
 // bone chips flung from a break

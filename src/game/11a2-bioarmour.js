@@ -288,6 +288,20 @@ function startBioMid() {
   wardenInit(e);
   bossRef = e;
 }
+// Dec 14 (Pat via Muse: the Warden is far too easy for a mid-boss, but he likes the variety, so it shows up once in
+// the waves): the elite Warden. Same ship and the same arm breaks, but it doesn't stop the clock, has no boss bar, and
+// climbs away after 18 s if it is still up. The waves keep coming around it (it counts as one heavy). Its wreck
+// still spills its seed rings under a white flash, without the hush the sentinel used to leave.
+function wardenWave(x) {
+  showToast('BONE WARDEN', '#ffb347'); sfx.alarm();
+  const e = spawn({ type: 'biomid', name: 'BONE WARDEN', elite: true, bio: true, big: true, boss: true, x: x || 180, y: -140, ty: 130, hp: 300, score: 8000, em: {}, tt: 0, spin: 0, life: 18, hold: 18,
+    deathTilt: -1, update: wardenUpdate, draw: wardenDraw,
+    onDeath(e) { if (stageStats) stageStats.wardenDown = true; flash = Math.max(flash, FLASH_WASH + 0.04); cancelBullets(); wardenKill(e); bigBlast(e.x, e.y, 70, 10, true); showBanner('WARDEN DOWN', '', '#ffb347', 1.6);
+      for (const [d, n, sp, o] of [[0.6, 20, 62, 0], [1.4, 24, 74, 0.5]]) later(d, () => { for (let q = 0; q < n; q++) eshotX(e.x, e.y + 20, Math.PI / 2 + (q + o) * TAU / n, sp, { look: 0 }); }); } });
+  e.boxes = [[-2, 18, 34], [0, -40, 38], [-62, 82, 16], [62, 82, 16]];
+  wardenInit(e);
+  return e;
+}
 
 // about as long as today's Stage 2 (guardian at ~130 s there, with the Broodline hold in the middle)
 // Dec 12 (Muse, arranged from Claude's docs/stage2-bio-for-muse.md): seven sections, one idea each — seed rain,
@@ -334,8 +348,8 @@ const TL2B = [
   [38.6, () => { loopChain(W / 2 - 110, 5, 1); loopChain(W / 2 + 110, 5, -1); }],
   [39.8, () => { diverV(W / 2 - 120, 5, -1); later(0.6, () => diverV(W / 2 + 120, 5, 1)); }],
   [41.0, () => bioQuiet(3)],
-  // 5 · MIDBOSS — Bone Warden (holds the clock; leaves after 36 s)
-  [42.0, () => startBioMid()],
+  // 5 · MIDBOSS — the Ossuary (Dec 14 reshuffle, Pat via Muse: the Warden was far too easy as the mid-boss). Holds the clock.
+  [42.0, () => startOssuaryMid()],
   // 6 · THE FAMILY TOGETHER — spears and a pod line, mirrored shells, a spear row, the hive, the gunship, the duet
   [44.6, () => { spearPair(90); podForm('left', 5); }, 'H'],
   [47.4, () => { bioShell(90); bioShell(270, { ty: 150 }); }, 'H'],
@@ -345,7 +359,7 @@ const TL2B = [
   [54.6, () => bioQuiet(2)],
   [55.8, () => bioHive(180, { hold: 10 }), 'H'],
   [58.0, () => bioBraid(4)],   // Dec 14 waves pass: a braid of fliers drops a corkscrew of seeds down the middle (was a sweep line)
-  [59.8, () => { bioGunship(180, { ty: 110 }); spearPair(110); }, 'H'],
+  [59.8, () => { wardenWave(180); spearPair(110); }, 'H'],   // Dec 14: the Bone Warden once in the waves (was the gunship here); climbs away after 18 s
   [62.8, () => { podForm('left', 6); podForm('right', 6); }],
   [63.6, () => supplyPod(296)],   // Dec 13 overnight: an edge pod to tempt you out of the duet's safe lanes
   [64.4, () => bioQuiet(1.8)],
@@ -365,7 +379,7 @@ const TL2B = [
   [86.6, () => { sweepLine(-1, 6, 140); later(0.5, () => sweepLine(1, 6, 200)); }],
   [86.8, () => supplyPod(180, { core: true })],   // Dec 13 overnight: the run-in strips every plate (bot: 0 left in 10/10 runs at 89), so the feed belongs HERE — a graft-core pod in the hush, shoot it open and enter the Ossuary with a ring of ripe plates, or ignore it and enter naked. It glints gold for those who look.
   [87.8, () => bioQuiet(4)],
-  [89.0, () => startOssuary()],
+  [89.0, () => startCrown()],   // Dec 14: the new end boss slot (a placeholder until its art and acts 2-3 exist)
 ];
 // Dec 12 (Pat 6:33 PM: bullets "feel random at times"; 7:01 PM "Yup go on"): waves marked 'H' bring heavies (shells,
 // carriers, spearheads). The 20% squeeze piled them up (two shells + the laser carrier + a spear row at once, ~140
@@ -375,7 +389,7 @@ const TL2B = [
 let tlWaitT = 0;
 function bioHeavyLoad() {
   let n = 0;
-  for (const e of enemies) if (!e.dead && !e.gone && e.y > -40 && e.t < e.hold) n += e.type === 'biospear' ? 1 / 3 : (e.type === 'bioshell' || e.type === 'biolancer' || e.type === 'biohive' || e.type === 'biogunship') ? 1 : 0;
+  for (const e of enemies) if (!e.dead && !e.gone && e.y > -40 && e.t < e.hold) n += e.type === 'biospear' ? 1 / 3 : (e.type === 'bioshell' || e.type === 'biolancer' || e.type === 'biohive' || e.type === 'biogunship' || e.type === 'biomid') ? 1 : 0;
   return n;
 }
 function tlWait(dt) {

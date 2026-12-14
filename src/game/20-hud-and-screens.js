@@ -268,7 +268,7 @@ function drawClear() {
   dim(clamp(stateT - 1.0, 0, 1) * 0.62);
   const last = stageN >= LAST_STAGE;
   card(140, 352);
-  if (bioRes()) steelText('OSSUARY FALLEN', W / 2, 178, 24, '#f3e6d6', '#8a2434');
+  if (bioRes()) steelText('SPIRE FALLEN', W / 2, 178, 24, '#f3e6d6', '#8a2434');
   else steelText(last ? 'HIVE BROKEN' : 'SKY HELD', W / 2, 178, last ? 24 : 28, '#ffe2a8', '#c8781e');
   const rush = practice && practice.kind === 'rush';
   txt(rush ? 'BOSS RUSH  ·  ' + stageN + ' OF ' + LAST_STAGE + '  ·  TOTAL ' + fmtClock(practice.total) + (practice.best ? '  ·  NEW BEST' : '') : 'STAGE ' + stageN + '  ·  ' + (bioRes() ? 'BIO ARMOUR' : STAGE_NAMES[stageN]) + '  ·  CLEAR', W / 2, 198, 9, UI.sub, 'center', FM, 500);

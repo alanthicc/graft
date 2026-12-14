@@ -36,7 +36,7 @@ function bossDeathStart(e) {
   e.hp = 0.001; e.invuln = true; e.noTouch = true; e.rage = false;
   e.dyingUpdate = e.update; e.update = bossDying;
   cancelBullets();
-  flash = Math.max(flash, e.type === 'helio' ? 0.12 : 0.35); shake = Math.max(shake, 0.6); hitStop = Math.max(hitStop || 0, 0.12);
+  flash = Math.max(flash, e.type === 'helio' ? 0.12 : 0.35); if (!e.elite) shake = Math.max(shake, 0.6);   // Dec 14: e.elite, a bio wave heavy that dies like a boss (no shake: Pat, shake only for mid/end bosses) hitStop = Math.max(hitStop || 0, 0.12);
   if (!bossSnd(e, 'Break', 0.95)) sfx.boom(true, e.x); impact('big');   // v40: its own break-apart sound
   if (endBossOf(e)) slowMo(1.0, 0.45);   // Dec 2 (Pat): a touch less slow, so it reads as slow motion, not lag
   // the parts go first, one after another
@@ -80,7 +80,7 @@ function bossDying(e, dt) {
     const [x, y] = deathPoint(e, 0.9);
     explode(x, y, rand(1.3, 2.1)); spark(x, y, 8, '#ffd79a', 180);
     if (Math.random() < 0.4) { shatter(e); wreckFall(x, y, 1.2); }
-    shake = Math.max(shake, 0.35); flash = Math.max(flash, 0.06);
+    if (!e.elite) shake = Math.max(shake, 0.35); flash = Math.max(flash, 0.06);
     if (gate('deathBlast', 90)) sfx.boom(Math.random() < 0.35, x);
   }
   // critical: white pulses, faster and faster, sparks drawn into the core
@@ -91,7 +91,7 @@ function bossDying(e, dt) {
   }
   if (T >= DEATH_LEN) {
     // the bloom: a white flash, a shockwave ring, then the boss's own death
-    flash = Math.max(flash, e.type === 'helio' ? 0.25 : 0.9); shake = Math.max(shake, 1); hitStop = Math.max(hitStop || 0, 0.15);   // the Heliostat's sun is its own light: a short pop, not a wash
+    flash = Math.max(flash, e.type === 'helio' ? 0.25 : 0.9); if (!e.elite) shake = Math.max(shake, 1); hitStop = Math.max(hitStop || 0, 0.15);   // the Heliostat's sun is its own light: a short pop, not a wash
     deathRings.push({ x: e.x, y: e.y, t0: t });
     slowMo(endBossOf(e) ? 1.5 : 0.85, 0.38);
     spark(e.x, e.y, 40, '#ffffff', 320); spark(e.x, e.y, 30, '#ff9ac0', 240);

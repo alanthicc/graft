@@ -203,7 +203,7 @@ function wardenHitAt(e, x, y) {   // the health lost since the last strike lands
 function wardenArmOff(e, sd) {
   e.arms[sd] = false; if (!e.firstOff) e.firstOff = sd; e.boxes = e.boxes.filter(b => b !== e.armBox[sd]); e.quiet = 1.2; e.em = {}; e.cyc0 = e.tt + 1.2;
   const [ax, ay, aw, ah] = WD_ARM[sd], [x, y] = bioAt(e, 'bio_r1', ax + aw / 2, ay + ah / 2), s = sd === 'L' ? -1 : 1;
-  partBlast(x, y - 20, 16, 4, 0.8); shake = Math.max(shake, 0.5); sfx.boom(true, x); bioSfx.tear();
+  partBlast(x, y - 20, 16, 4, 0.8); if (!e.elite) shake = Math.max(shake, 0.5); sfx.boom(true, x); bioSfx.tear();
   flash = Math.max(flash, FLASH_WASH + 0.04); cancelBullets();   // each act ends under a full white flash (the board clears)
   e.falls.push({ sd, dx: 0, dy: 0, vx: s * 40, vy: -30, t: 0, k: 'bio_r1_k' + (3 + (e.bk || 0)) });
   popup(x, y - 30, 'ARM OFF', '#ffcf8a', 12);
@@ -218,7 +218,7 @@ function wardenUpdate(e, dt) {
   if (e.t > e.life) {   // withdraws: its engines flare and it climbs away
     if (!e.leaving) { e.leaving = true; showToast('THE WARDEN WITHDRAWS', '#7f9c94'); }
     e.y -= Math.min(140, (e.t - e.life) * 150) * dt;
-    if (e.y < -180) { e.gone = true; bossRef = null; holdTimeline = false; bioAfterWarden(); }
+    if (e.y < -180) { e.gone = true; if (e.elite) return; bossRef = null; holdTimeline = false; bioAfterWarden(); }
     return;
   }
   e.y += (e.ty - e.y) * Math.min(1, dt * 1.1);
