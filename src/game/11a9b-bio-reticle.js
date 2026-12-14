@@ -52,10 +52,13 @@ function drawBioMarks() {
       }
     } else {
       m.lock = Math.max(0, m.lock - dt * 6);
-      // turn with the Focus lock on this part, so its points sit between the lock's corners (no overlap)
-      const want = g.lk ? Math.max(0, lockT - 0.2) * 1.4 : 0;
-      let dr = ((want - (m.rot || 0)) % (Math.PI / 2) + Math.PI * 0.75) % (Math.PI / 2) - Math.PI / 4;
-      m.rot = (m.rot || 0) + dr * Math.min(1, dt * (g.lk ? 30 : 6));
+      // turn with the Focus lock on this part, so its points sit between the lock's corners (no overlap);
+      // with no lock on it, idle-spin slowly so the mark never sits static (Dec 14 Pat)
+      if (g.lk) {
+        const want = Math.max(0, lockT - 0.2) * 1.4;
+        let dr = ((want - (m.rot || 0)) % (Math.PI / 2) + Math.PI * 0.75) % (Math.PI / 2) - Math.PI / 4;
+        m.rot = (m.rot || 0) + dr * Math.min(1, dt * 30);
+      } else m.rot = (m.rot || 0) + dt * 0.35;
       x = g.x; y = g.y; sc = 1; rot = m.rot; alpha = 1;
       open = 8 * m.lock - (g.hit ? 2 : 0) + 0.8 * Math.sin(t * 4 + i);   // snaps shut, then breathes; pinches on hits
     }
