@@ -341,6 +341,9 @@ const TL2B = [
   [28.6, () => { sweepLine(-1, 6, 150); later(0.9, () => sweepLine(1, 6, 210)); }],
   [30.6, () => spearRow(4), 'H'],
   [32.0, () => bioQuiet(1.8)],
+  // Dec 14 prototype: the Sower solo in the hush after laser school. The clock gate below holds the gunship
+  // wave while it is on screen, so its rice lines are read alone and every later spacing is unchanged.
+  [32.4, () => { showToast('THE SOWER', '#ffb347'); bioQuiet(6); bioSowerCarrier(180, { hold: 11, hp: 150 }); }, 'H'],
   // 4 · THE GUNSHIP — walls and snakes, then the crescendo into the Warden: loops, a pod zip, V after V, a hush
   [33.4, () => { bioGunship(180); spearPair(120); }, 'H'],
   [35.8, () => fighterSnake('both', 5)],
@@ -356,6 +359,9 @@ const TL2B = [
   [51.0, () => crossPair(5)],
   [52.2, () => spearRow(5), 'H'],
   [53.8, () => vault(262, { ty: 200 })],   // Dec 13 overnight: a vault in the hush before the hive — you arrive with plates from the shells and spear row; spend them here or keep them for the hive
+  // Dec 14 prototype: the Cantor solo in the hush before the hive (never with the Sower). The clock gate holds
+  // the hive wave while it sings, so the chord hang is read alone and the hive/warden spacing is unchanged.
+  [54.4, () => { showToast('THE CANTOR', '#ffb347'); bioQuiet(6); bioCantor(180, { hold: 10, hp: 130 }); }, 'H'],
   [54.6, () => bioQuiet(2)],
   [55.8, () => bioHive(180, { hold: 10 }), 'H'],
   [58.0, () => bioBraid(4)],   // Dec 14 waves pass: a braid of fliers drops a corkscrew of seeds down the middle (was a sweep line)
@@ -389,13 +395,18 @@ const TL2B = [
 let tlWaitT = 0;
 function bioHeavyLoad() {
   let n = 0;
-  for (const e of enemies) if (!e.dead && !e.gone && e.y > -40 && e.t < e.hold) n += e.type === 'biospear' ? 1 / 3 : (e.type === 'bioshell' || e.type === 'biolancer' || e.type === 'biohive' || e.type === 'biogunship' || e.type === 'biomid') ? 1 : 0;
+  for (const e of enemies) if (!e.dead && !e.gone && e.y > -40 && e.t < e.hold) n += e.type === 'biospear' ? 1 / 3 : (e.type === 'bioshell' || e.type === 'biolancer' || e.type === 'biohive' || e.type === 'biogunship' || e.type === 'biomid' || e.type === 'biosower' || e.type === 'biocantor') ? 1 : 0;
   return n;
 }
 function tlWait(dt) {
   const ev = TIMELINE === TL2B && TIMELINE[evIdx];
   if (!ev || ev[2] !== 'H' || ev[0] > stageT + dt) { tlWaitT = 0; return false; }
   if (tlWaitT < 2 && bioHeavyLoad() > 1.05) { tlWaitT += dt; return true; }
+  // Dec 14 prototype: a Sower or Cantor solo intro holds the clock (up to 14 s) before the next heavy wave, so
+  // the new pattern is read alone without shifting any later timeline time. Kill it fast and the wave comes
+  // sooner; leave it and it climbs away at its hold and the clock resumes.
+  const solo = enemies.some(e => !e.dead && !e.gone && e.y > -40 && e.t < e.hold && (e.type === 'biosower' || e.type === 'biocantor'));
+  if (solo && tlWaitT < 14) { tlWaitT += dt; return true; }
   return false;
 }
 
