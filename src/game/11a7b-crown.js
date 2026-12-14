@@ -172,13 +172,17 @@ function admAct2(e, dt) {
   bioEvery(e, 'ribbon', 3.1, 1.8, () => { const [cx, cy] = admChest(e), a = aim(cx, cy);
     for (const s of [-1, 1]) bioRibbon(e, s * 16, cy - e.y + 14, a + s * 0.34, 126, 16, 0.055, s * 2.6, 3.4); });
   bioEvery(e, 'spore', 4.2, 3.0, () => { for (const o of e.bays) if (!o.dead && o.avail)
-    bioSpore(o.x, o.y + 16, aim(o.x, o.y) + o.side * 0.25, 62, 1.9, 14, 98, e); });
+    if ((e.eggN = (e.eggN || 0) + 1) % 2) bioEgg(o.x, o.y + 16, aim(o.x, o.y) + o.side * 0.2, 66);
+    else bioSpore(o.x, o.y + 16, aim(o.x, o.y) + o.side * 0.25, 62, 1.9, 14, 98, e); });
+  // Dec 14 Pat All (#5): reticle from mask orb; breathing curtain in chest section, petals sync to gap
+  bioReticleTick(e, dt, () => admFace(e), 6.5);
+  if (e.sec === 'chest') e.breathGap = bioCurtainTick(e, dt, 150, (e.roots || []).filter(o => o.dead).length);
   bioEvery(e, 'spear', 3.6, 2.4, () => { const [fx, fy] = admFace(e), a = aim(fx, fy);
     for (const s of [-1, 1]) bioSpear(fx + s * 10, fy + 8, a + s * 0.16, 250, 5, 6); });
   if ((e.sec === 'chest' && e.roots.length && e.roots.every(o => o.dead)) || T > 85) admAct3Start(e);
 }
 function admAct3Start(e) {
-  e.stage = 3; e.tt = 0; e.em = {}; e.bite = null;
+  e.stage = 3; e.tt = 0; e.em = {}; e.bite = null; e.ret = null; e.curt = null;
   for (const o of [...e.bays, ...(e.roots || [])]) if (!o.dead) { o.dead = true; o.gone = true; }
   e.invuln = false; e.hp = e.maxhp = ADM_HEART_HP; e.childMax = 0; e.boxes = [[0, 0, 34]];
   e.hullY = e.y; e.x = 180; e.y = 210;
@@ -209,7 +213,9 @@ function admAct3(e, dt) {
       eshotX(e.x, e.y + 10, off + (i + 0.25) * TAU / n, 128, { look: 1 });
     } tone(110, 0.3, 'sawtooth', 0.05, 70); });
   bioEvery(e, 'cluster', 3.0, 0.9, () => { const a = aim(e.x, e.y);
-    for (const s of [-1, 0, 1]) bioCluster(e.x + s * 30, e.y + 20, a + s * 0.42, 132, 8, 1.1, 118); });
+    if ((e.eggN = (e.eggN || 0) + 1) % 2) for (const s of [-1, 1]) bioEgg(e.x + s * 34, e.y + 20, a + s * 0.38, 70);
+    else for (const s of [-1, 0, 1]) bioCluster(e.x + s * 30, e.y + 20, a + s * 0.42, 132, 8, 1.1, 118); });
+  bioReticleTick(e, dt, () => [e.x, e.y + 10], 5.5);
   bioEvery(e, 'spore', 5.0, 3.4, () => { for (const s of [-1, 1]) bioSpore(e.x + s * 40, e.y + 24, Math.PI / 2 + s * 0.5, 66, 2.1, 16, 100, e); });
   bioEvery(e, 'spear', low ? 2.2 : 3.0, 1.6, () => { const a = aim(e.x, e.y), k = low ? 2 : 1;
     for (let j = -k; j <= k; j++) bioSpear(e.x, e.y + 16, a + j * 0.22, 236, 5, 6); });
@@ -320,7 +326,7 @@ function crDraw(e) {
     }
     // chest: seated figure revealed as petals (fringe masses) slide apart; fin roots drawn as organs
     if (e.sec === 'chest') {
-      const [cx, cy] = admChest(e), open = e.petal * 54;
+      const [cx, cy] = admChest(e), open = e.petal * (30 + ((e.breathGap || 70) - 34) / 78 * 34);   // petals breathe with curtain
       spr('bio_adm_heart', cx, cy, 0.62, 0);
       glowDot(cx, cy, 26 + 8 * Math.sin(e.t * 6), 'rgba(255,90,110,0.35)');
       spr('bio_adm_fringe', cx - 46 - open, cy - 30, 0.5, 0);
@@ -335,7 +341,7 @@ function crDraw(e) {
     const [fx, fy] = admFace(e);
     const look = clamp((player.x - fx) * 0.02, -3, 3);   // mask eyes track you
     glowDot(fx - 13 + look, fy - 6, 6, 'rgba(255,90,110,0.8)'); glowDot(fx + 13 + look, fy - 6, 6, 'rgba(255,90,110,0.8)');
-    admBiteDraw(e);
+    admBiteDraw(e); bioReticleDraw(e);
     return;
   }
   // act 3: the damaged flagship drifts up and away, the heart comes at you
@@ -352,7 +358,7 @@ function crDraw(e) {
   FL = FL0;
   const pulse = 0.6 + 0.4 * Math.sin(e.t * (e.punish > 0 ? 14 : 6));
   glowDot(e.x, e.y + 6, 30 * pulse + 12, e.punish > 0 ? 'rgba(150,255,200,0.4)' : 'rgba(255,90,110,0.35)');
-  admBiteDraw(e);
+  admBiteDraw(e); bioReticleDraw(e);
 }
 function admBiteDraw(e) {
   const b = e.bite; if (!b) return;

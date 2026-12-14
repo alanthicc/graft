@@ -42,3 +42,56 @@ function bioCluster(x, y, a, spd, n, openT, outS) {
   }
   eshotX(x, y, a, spd, { look: 2 });
 }
+// Dec 14 Pat "All": reticle / eggs / curtain per spec (issue #5). Pink grafts, red never, core contact kills.
+// EGG: pink orb, pop 1.4s, fixed 5-rice fan at launch angle +-0.5 steps (learnable, unlike spore's random ring).
+// Cracks drawn last 0.4s along hatch angles (19-draw-shots, b.cracks). No multiplier.
+function bioEgg(x, y, a, spd) {
+  const cracks = [-1, -0.5, 0, 0.5, 1].map(k => a + k * 0.5);
+  const b = eshotX(x, y, a, spd || 64, { look: 2, pop: 1.4, cracks, onPop(b) {
+    for (const ca of b.cracks) eshotX(b.x, b.y, ca, 112, { look: 1 });
+    spark(b.x, b.y, 6, '#ff9cc8', 90); tone(320, 0.12, 'square', 0.03, 160);
+  } });
+  if (b) b.r = 6;
+  return b;
+}
+// RETICLE: boss paints Wren. TRACK 1.0s dashed, turn cap 1.6 rad/s; FREEZE 0.35s solid+tick; FIRE bioSpear 420/5/6.
+// Line never a hitbox. Start angle from boss pose (down), not player. State on host e.ret; origin fn returns [x,y].
+function bioReticleTick(e, dt, origin, period) {
+  if (!thornsOn() || e.dead || e.dying) { e.ret = null; return; }
+  const r = e.ret || (e.ret = { st: 'wait', t: period || 5.5, a: Math.PI / 2 });
+  r.t -= dt;
+  const [ox, oy] = origin(); r.ox = ox; r.oy = oy;
+  if (r.st === 'wait') { if (r.t <= 0) { r.st = 'track'; r.t = 1.0; r.a = Math.PI / 2; } return; }
+  if (r.st === 'track') {
+    let d = aim(ox, oy) - r.a; while (d > Math.PI) d -= TAU; while (d < -Math.PI) d += TAU;
+    r.a += clamp(d, -1.6 * dt, 1.6 * dt);
+    if (r.t <= 0) { r.st = 'freeze'; r.t = 0.35; tone(880, 0.07, 'square', 0.045); }
+    return;
+  }
+  if (r.t <= 0) { bioSpear(ox, oy, r.a, 420, 5, 6); tone(140, 0.16, 'square', 0.05, 70); r.st = 'wait'; r.t = period || 5.5; }
+}
+function bioReticleDraw(e) {
+  const r = e.ret; if (!r || r.st === 'wait') return;
+  const L = 520, ex = r.ox + Math.cos(r.a) * L, ey = r.oy + Math.sin(r.a) * L;
+  ctx.save();
+  if (r.st === 'track') { ctx.globalAlpha = 0.55; ctx.strokeStyle = '#ff2a3c'; ctx.lineWidth = 1; ctx.setLineDash([7, 6]); }
+  else { ctx.globalAlpha = 0.95; ctx.strokeStyle = '#ff2a3c'; ctx.lineWidth = 2; }
+  ctx.beginPath(); ctx.moveTo(r.ox, r.oy); ctx.lineTo(ex, ey); ctx.stroke();
+  if (r.st === 'freeze') { ctx.strokeStyle = '#ffd0d4'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(r.ox, r.oy); ctx.lineTo(ex, ey); ctx.stroke(); }
+  ctx.restore();
+  glowDot(r.ox, r.oy, r.st === 'freeze' ? 9 : 6, 'rgba(255,42,60,0.75)');
+}
+// CURTAIN: pink seed rows, fixed centre gap breathing gMin>=34..gMax, beat speeds per stripped part cap 1.6x.
+// Returns gap width so caller can sync petals to same sine. Row every 0.55s, step 26 (graze-farm guard).
+function bioCurtainTick(e, dt, y, stripped) {
+  const c = e.curt || (e.curt = { beat: 0, row: 0 });
+  const rate = Math.min(1.6, 1 + 0.3 * (stripped || 0));
+  c.beat += dt * rate * 1.5; c.row -= dt;
+  const gap = 34 + (112 - 34) * (0.5 + 0.5 * Math.sin(c.beat));
+  if (c.row <= 0) {
+    c.row = 0.55;
+    for (let x = 18; x <= W - 18; x += 26) { if (Math.abs(x - 180) < gap / 2) continue; eshotX(x, y, Math.PI / 2, 74, { look: 0 }); }
+    tone(96, 0.3, 'sine', 0.035, 64);
+  }
+  return gap;
+}

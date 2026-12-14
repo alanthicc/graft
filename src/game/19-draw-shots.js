@@ -286,6 +286,15 @@ function tintHalo(k) {
   const c = TINT_HALO[k]; if (!c) return (TH[k] = null);
   return (TH[k] = pixBake(16, 16, g => { const rg = g.createRadialGradient(0, 0, 3, 0, 0, 7); rg.addColorStop(0, 'rgba(' + c + ',0.55)'); rg.addColorStop(1, 'rgba(' + c + ',0)'); g.fillStyle = rg; g.fillRect(-8, -8, 16, 16); }, ['#' + c.split(',').map(v => (+v).toString(16).padStart(2, '0')).join('')], [0, 0.18, 0.4]) || null);
 }
+// Dec 14 eggs (issue #5): cracks in last 0.4s along fixed hatch angles, bright lines on the orb
+function drawEggCracks() {
+  ctx.save(); ctx.strokeStyle = '#fff0f6'; ctx.lineWidth = 1.2;
+  for (const b of eBullets) if (b.cracks && b.pop && b.age >= b.pop - 0.4) {
+    const k = (b.age - (b.pop - 0.4)) / 0.4;
+    for (const a of b.cracks) { ctx.beginPath(); ctx.moveTo(b.x, b.y); ctx.lineTo(b.x + Math.cos(a) * (4 + 5 * k), b.y + Math.sin(a) * (4 + 5 * k)); ctx.stroke(); }
+  }
+  ctx.restore();
+}
 function drawEBullets() {
   // v35: a leech's clot throbs red, faster as it nears bursting, so it reads as "about to pop"
   for (const b of eBullets) if (b.clot) { const k = Math.min(1, b.age / 0.95), th = 0.5 + 0.5 * Math.sin(b.age * (10 + 22 * k)); glowDot(b.x, b.y, 9 + 5 * k + 3 * th, 'rgba(255,45,70,' + (0.35 + 0.35 * th).toFixed(2) + ')'); }
@@ -345,7 +354,7 @@ function drawEBullets() {
         const [im, k] = ebSprite(b, b.ph);
         if (k) pixDrawK(im, b.x, b.y, k); else pixDraw(im, b.x, b.y);
       }
-      return;
+      drawEggCracks(); return;
     }
     for (const b of eBullets) {
       if (b.scorch) { drawScorchShot(b); continue; }
@@ -356,7 +365,7 @@ function drawEBullets() {
       pixDraw(PB.seedBody, b.x, b.y);
       pixDraw(PB.nucleus, b.x + Math.sin(b.life * 7) * 0.8, b.y + Math.cos(b.life * 7) * 0.8);
     }
-    return;
+    drawEggCracks(); return;
   }
   // seeds: soft spore cells with a nucleus. Thorns: dark barbed spines.
   ctx.globalCompositeOperation = 'lighter';
@@ -394,6 +403,7 @@ function drawEBullets() {
     ctx.fillStyle = '#ffd0d4'; ctx.fillRect(0, -0.5, L * 0.6, 1);
     ctx.restore();
   }
+  drawEggCracks();
 }
 // explosion colours: a fireball puff's age 0..1 picks how hot it still is
 const FIRE = ['#fffef8', '#ffe2a8', '#ffaa38', '#fa6a1e', '#a8291a', '#4e1514'];   // the shared fire ramp (tools/art/onramps.py R['fire'])
