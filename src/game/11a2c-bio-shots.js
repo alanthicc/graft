@@ -10,7 +10,7 @@
 const bioLive = (h) => !h || (!h.dead && !h.dying && !h.gone);
 function bioSpore(x, y, a, spd, popT, n, rs, host) {
   const b = eshotX(x, y, a, spd, { look: 10, pop: popT, onPop(b) {
-    if (!bioLive(host)) return;
+    // the burst is the spore's own: it pops even if its host bay died first (no silent vanish)
     const off = rand(0, TAU), m = n || 14, s = rs || 96;
     for (let i = 0; i < m; i++) eshotX(b.x, b.y, off + i * TAU / m, s, { look: 1 });
     for (let i = 0; i < m / 2; i++) eshotX(b.x, b.y, off + (i + 0.5) * TAU / (m / 2), s * 0.62, { look: 0 });

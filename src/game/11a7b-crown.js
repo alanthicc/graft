@@ -10,7 +10,7 @@
 //    to a ring of plates and grafts them onto itself (stealHome); missed, the face is exposed at double
 //    damage. Seed rings to graze back, red triplets when your shell is full.
 const CR_ORG_N = 9, CR_ORG_HP = 60, CR_SPD = 0.13, CR_FAST = 2.4, CR_ENTER = 3.2;
-const ADM_BAY_HP = 300, ADM_HEART_HP = 600, ADM_SC = 0.9;   // flagship art scale: 330 art px -> ~297 wide
+const ADM_BAY_HP = 220, ADM_HEART_HP = 500, ADM_SC = 1.35, ADM_ROOT_HP = 160;   // rig slice: 330 art px -> ~445 wide, wingtips off-screen (Pat: bigger even if off-screen)
 const CR_ORG_A = (i) => -1.3 - 0.45 * i, CR_KNOT_A = -5.55, CR_KNOT_Y = 150;
 function crPt(e, a, off) {
   const [, vx, vy] = TETH_Z[TETH_Z.length - 1], L = Math.hypot(vx, vy), p = a + e.s;
@@ -21,6 +21,9 @@ function crPt(e, a, off) {
 const admFace = (e) => [e.x, e.y + 165 * ADM_SC];
 const admBay = (e, side) => [e.x + side * 118 * ADM_SC, e.y + 84 * ADM_SC];
 const admChest = (e) => [e.x, e.y + 47 * ADM_SC];
+const admRoot = (e, side) => [e.x + side * 58 * ADM_SC, e.y + 120 * ADM_SC];
+// section holds (rebuild spec: pan to sections to destroy). Port bay centred, then starboard, then chest.
+const ADM_SEC_X = { port: 329, stbd: 31, chest: 180 };
 function startCrown() {
   holdTimeline = true; thornsFlag = true;
   showNamePlate('THE PALE ADMIRAL', 'GUARDIAN', 'THE FLAGSHIP GREW INTO THE SPIRE', '#ff6b7e', 3.6); sfx.alarm();
@@ -101,27 +104,47 @@ function admAct1(e, dt) {
 }
 function admAct2Start(e, first) {
   e.stage = 2; e.tt = 0; e.em = {}; e.invuln = true; e.hp = e.maxhp = 0; e.boxes = [];
-  e.x = 180; e.y = -60; e.ty = 98;
+  e.x = ADM_SEC_X.port; e.y = -140; e.ty = 26; e.sec = 'port'; e.petal = 0; e.roots = [];
   if (!first) { flash = Math.max(flash, FLASH_WASH + 0.04); cancelBullets(); shake = Math.max(shake, 0.7); }
   sfx.boom(true, e.x); tone(36, 1.4, 'sawtooth', 0.12, 0.7);
-  later(3.4, () => { if (!e.dead && e.stage === 2) showBanner('ACT 1', 'THE BAYS', '#ffb347', 2.4); });
+  later(3.4, () => { if (!e.dead && e.stage === 2) showBanner('ACT 1', 'THE SHOULDERS', '#ffb347', 2.4); });
   e.bays = [-1, 1].map(side => {
     const o = spawn({ type: 'adm_bay', part: true, bigPart: true, parent: e, big: true, noTouch: true, side,
-      x: 180 + side * 106, y: 174, hp: ADM_BAY_HP, maxhp: ADM_BAY_HP, score: 8000, em: {}, tt: 0, boxes: [],
+      x: e.x + side * 118 * ADM_SC, y: 140, hp: ADM_BAY_HP, maxhp: ADM_BAY_HP, score: 8000, em: {}, tt: 0, boxes: [],
       update(o, dt) { o.t += dt; [o.x, o.y] = admBay(o.parent, o.side); o.invuln = o.parent.y < 40; },
       draw() {},
       onDeath(o) { partBlast(o.x, o.y, 30, 6, 0.5); bioSfx.snap(true); spark(o.x, o.y, 22, '#ffb347', 220); shake = Math.max(shake, 0.45);
         showToast('BAY SEALED', '#b8ffcf'); } });
-    o.boxes = [[0, 0, 30]];
-    bioMark(() => ({ x: o.x, y: o.y, r: 30, live: !o.dead && e.stage === 2, broke: o.dead, hit: o.flashT > 0, lk: lockOn === o, ready: !o.invuln }), side < 0 ? 0.4 : 0.8);
+    o.boxes = [[0, 0, 38]];
+    bioMark(() => ({ x: o.x, y: o.y, r: 38, live: !o.dead && e.stage === 2, broke: o.dead, hit: o.flashT > 0, lk: lockOn === o, ready: !o.invuln }), side < 0 ? 0.4 : 0.8);
     return o;
   });
   e.childMax = ADM_BAY_HP * 2;
 }
+function admChestStart(e) {
+  e.sec = 'chest'; showBanner('ACT 2', 'THE CHEST', '#ffb347', 2.4);
+  e.roots = [-1, 1].map(side => {
+    const o = spawn({ type: 'adm_root', part: true, bigPart: true, parent: e, big: true, noTouch: true, side,
+      x: 180 + side * 78, y: 188, hp: ADM_ROOT_HP, maxhp: ADM_ROOT_HP, score: 8000, em: {}, tt: 0, boxes: [],
+      update(o, dt) { o.t += dt; [o.x, o.y] = admRoot(o.parent, o.side); },
+      draw() {},
+      onDeath(o) { partBlast(o.x, o.y, 34, 7, 0.6); bioSfx.snap(true); spark(o.x, o.y, 26, '#ffb347', 240); shake = Math.max(shake, 0.55);
+        showToast(o.side < 0 ? 'LEFT FIN FALLS' : 'RIGHT FIN FALLS', '#b8ffcf'); } });
+    o.boxes = [[0, 0, 30]];
+    bioMark(() => ({ x: o.x, y: o.y, r: 30, live: !o.dead && e.stage === 2 && e.sec === 'chest', broke: o.dead, hit: o.flashT > 0, lk: lockOn === o, ready: true }), side < 0 ? 0.4 : 0.8);
+    return o;
+  });
+  e.childMax = ADM_ROOT_HP * 2;
+}
 function admAct2(e, dt) {
   e.tt += dt;
   e.y += (e.ty - e.y) * Math.min(1, dt * 0.55);
-  e.x = 180 + Math.sin(e.tt * 0.32) * 16;
+  // section pan: hull eases between holds, slow drift sway while holding (Dreadnought grammar)
+  const tx = ADM_SEC_X[e.sec] + Math.sin(e.tt * 0.32) * 8;
+  e.x += (tx - e.x) * Math.min(1, dt * 0.7);
+  if (e.sec === 'port' && e.bays[0].dead) { e.sec = 'stbd'; showToast('SHE TURNS', '#ff8f8f'); }
+  else if (e.sec === 'stbd' && e.bays[1].dead) admChestStart(e);
+  if (e.sec === 'chest') e.petal = Math.min(1, e.petal + dt * 0.35);   // chest petals slide open, hold, no stutter
   if (e.tt < 2.2) return;
   const T = e.tt - 2.2;
   // birth streams: bays take turns pouring pods in a shaped lane
@@ -147,16 +170,16 @@ function admAct2(e, dt) {
     bioSpore(o.x, o.y + 16, aim(o.x, o.y) + o.side * 0.25, 62, 1.9, 14, 98, e); });
   bioEvery(e, 'spear', 3.6, 2.4, () => { const [fx, fy] = admFace(e), a = aim(fx, fy);
     for (const s of [-1, 1]) bioSpear(fx + s * 10, fy + 8, a + s * 0.16, 250, 5, 6); });
-  if (e.bays.every(o => o.dead) || T > 52) admAct3Start(e);
+  if ((e.sec === 'chest' && e.roots.length && e.roots.every(o => o.dead)) || T > 85) admAct3Start(e);
 }
 function admAct3Start(e) {
   e.stage = 3; e.tt = 0; e.em = {}; e.bite = null;
-  for (const o of e.bays) if (!o.dead) { o.dead = true; o.gone = true; }
+  for (const o of [...e.bays, ...(e.roots || [])]) if (!o.dead) { o.dead = true; o.gone = true; }
   e.invuln = false; e.hp = e.maxhp = ADM_HEART_HP; e.childMax = 0; e.boxes = [[0, 0, 34]];
   e.hullY = e.y; e.x = 180; e.y = 210;
   flash = Math.max(flash, FLASH_WASH + 0.04); cancelBullets(); shake = Math.max(shake, 0.9);
   sfx.boom(true, e.x); bioSfx.groan && bioSfx.groan(); tone(30, 1.8, 'sawtooth', 0.13, 0.8);
-  showBanner('ACT 2', 'THE HEART TEARS FREE', '#ff6b7e', 2.6);
+  showBanner('ACT 3', 'THE HEART TEARS FREE', '#ff6b7e', 2.6);
   showToast('IT HARVESTS YOU', '#ff8f8f');
 }
 function admAct3(e, dt) {
@@ -267,16 +290,20 @@ function crDraw(e) {
   if (e.stage === 2) {
     // fringe behind the hull, swaying (separate layer, Claude's rig note)
     const sway = Math.sin(e.t * 1.4) * 4;
-    spr('bio_adm_fringe', e.x - 128 + sway, e.y - 30, 0.78, 0);
-    spr('bio_adm_fringe', e.x + 128 - sway, e.y - 30, 0.78, 0);
+    // fringe skirts: separate layers; the stripped side tears away (shorter, faded) once its bay dies
+    for (const o of e.bays) {
+      ctx.save(); if (o.dead) ctx.globalAlpha = 0.45;
+      spr('bio_adm_fringe', e.x + o.side * 190 + sway * -o.side, e.y - (o.dead ? 90 : 40), o.dead ? 0.7 : 1.05, 0);
+      ctx.restore();
+    }
     FL = e.flashT > 0 ? 1 : FL0;
     spr('bio_adm', e.x, e.y, ADM_SC, 0);
     FL = FL0;
     // open bays glow over the lens; sealed bays go dark and smoke
     for (const o of e.bays) {
       if (!o.dead) {
-        ctx.save(); ctx.beginPath(); ctx.arc(o.x, o.y, 27, 0, TAU); ctx.clip();
-        FL = o.flashT > 0 ? 1 : FL0; spr('bio_adm_bay', o.x, o.y, 0.46, e.t * 0.15 * o.side); FL = FL0;
+        ctx.save(); ctx.beginPath(); ctx.arc(o.x, o.y, 38, 0, TAU); ctx.clip();
+        FL = o.flashT > 0 ? 1 : FL0; spr('bio_adm_bay', o.x, o.y, 0.66, e.t * 0.15 * o.side); FL = FL0;
         ctx.restore();
         glowDot(o.x, o.y, 15 + 4 * Math.sin(e.t * 6 + o.side), 'rgba(255,160,70,0.55)');
         if (o.hp < o.maxhp * 0.45 && Math.random() < 0.3) spark(o.x + rand(-14, 14), o.y + rand(-14, 14), 1, '#ffcc6e', 70);
@@ -285,8 +312,23 @@ function crDraw(e) {
         if (Math.random() < 0.12) spark(o.x + rand(-10, 10), o.y + rand(-10, 10), 1, '#ff9a5a', 50);
       }
     }
+    // chest: seated figure revealed as petals (fringe masses) slide apart; fin roots drawn as organs
+    if (e.sec === 'chest') {
+      const [cx, cy] = admChest(e), open = e.petal * 54;
+      spr('bio_adm_heart', cx, cy, 0.62, 0);
+      glowDot(cx, cy, 26 + 8 * Math.sin(e.t * 6), 'rgba(255,90,110,0.35)');
+      spr('bio_adm_fringe', cx - 46 - open, cy - 30, 0.5, 0);
+      spr('bio_adm_fringe', cx + 46 + open, cy - 30, 0.5, 0);
+      for (const o of e.roots) if (!o.dead) {
+        FL = o.flashT > 0 ? 1 : FL0; spr('bio_pod_k3', o.x, o.y, 1.15, 0); FL = FL0;
+        ctx.fillStyle = '#e8e2d4'; ctx.beginPath(); ctx.ellipse(o.x, o.y - 8, 6, 8, 0, 0, TAU); ctx.fill();
+        ctx.fillStyle = '#14101a'; ctx.fillRect(o.x - 4, o.y - 11, 2.6, 1.8); ctx.fillRect(o.x + 1.4, o.y - 11, 2.6, 1.8);
+        if (o.hp < o.maxhp * 0.45 && Math.random() < 0.3) spark(o.x + rand(-12, 12), o.y + rand(-12, 12), 1, '#ffcc6e', 70);
+      }
+    }
     const [fx, fy] = admFace(e);
-    glowDot(fx - 9, fy - 4, 4.5, 'rgba(255,90,110,0.8)'); glowDot(fx + 9, fy - 4, 4.5, 'rgba(255,90,110,0.8)');
+    const look = clamp((player.x - fx) * 0.02, -3, 3);   // mask eyes track you
+    glowDot(fx - 13 + look, fy - 6, 6, 'rgba(255,90,110,0.8)'); glowDot(fx + 13 + look, fy - 6, 6, 'rgba(255,90,110,0.8)');
     admBiteDraw(e);
     return;
   }
