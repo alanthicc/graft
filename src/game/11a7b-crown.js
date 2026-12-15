@@ -29,6 +29,10 @@ const admDoor = (e, side) => { const [cx, cy] = admChest(e); return [cx + side *
 const admLit = (o, FL0) => o.flashT > 0 && (Math.floor(t * 60) & 3) < 2 ? 1 : FL0;
 // section holds (rebuild spec: pan to sections to destroy). Port bay centred, then starboard, then chest.
 const ADM_SEC_X = { port: 414, stbd: -54, chest: 180 };   // pan holds centre each lens bay / the chest
+const ADM_SWEEP_SETTLE = 20;   // Dec 15 fairness A: no mask sweep starts until the section pan has settled
+const admRootsDead = (e) => e.sec === 'chest' && !!(e.roots && e.roots.length) && e.roots.every(o => o.dead);
+const admSweepSettled = (e) => Math.abs(ADM_SEC_X[e.sec] - e.x) <= ADM_SWEEP_SETTLE;
+function admEndSweeps(e) { for (const h of hazards) if (h.admOwner === e && h.admSec !== e.sec) h.dead = true; }
 // Dec 14 Pat on the rig slice: "Could hit a target. No reticle. Couldn't pan to the target if it was available."
 // Root cause: bays were invuln while parent.y < 40, but the hull rests at ty=26, so they could never die, the
 // death-gated pan never fired, and reticles never became ready. Availability now follows the section: a part is
@@ -201,6 +205,7 @@ function admAct2(e, dt) {
   e.x += (tx - e.x) * Math.min(1, dt * 0.7);
   if (e.sec === 'port' && e.bays[0].dead && e.batts[0].dead) e.sec = 'stbd';
   else if (e.sec === 'stbd' && e.bays[1].dead && e.batts[1].dead) admChestStart(e);
+  admEndSweeps(e);   // a section change ends any mask sweep instead of dragging it across the pan
   if (e.sec === 'chest') e.petal = Math.min(1, e.petal + dt * 0.35);   // chest petals slide open, hold, no stutter
   // fin roots dead: iris doors slide open, heart revealed for a beat before it tears free
   if (e.shield && e.roots.length && e.roots.every(o => o.dead)) { e.shield = false; e.revealT = 0; cancelBullets(); flash = Math.max(flash, FLASH_WASH); sfx.boom(true, e.x); }
@@ -217,21 +222,28 @@ function admAct2(e, dt) {
   });
   // pink graftable laser sweeps from the mask face, crossing the lane the births pushed you into
   bioEvery(e, 'sweep', e.face && e.face.avail ? 5.0 : e.sec === 'port' ? 7.5 : 7.0, 3.4, () => {   // second shoulder adapts
+    if (!admSweepSettled(e)) return;   // fairness A: never start while the 468px section pan is still travelling
     const [fx, fy] = admFace(e), dir = (e.sweepN = (e.sweepN || 0) + 1) % 2 ? 1 : -1;
-    laser(e, { ox: fx - e.x, oy: fy - e.y, a: Math.PI / 2 - dir * 0.62, av: dir * 0.42, warn: 1.25, burn: 2.6, w: 3.2, track: false, widePreview: true });
+    // Fixed world origin: warning and burn stay where they were telegraphed even as the hull finishes settling.
+    // The getter still kills the beam with the Admiral/act; admEndSweeps kills it on a section change.
+    const src = { x: fx, y: fy, get dead() { return e.dead || e.dying || e.stage !== 2; } };
+    const h = laser(src, { a: Math.PI / 2 - dir * 0.62, av: dir * 0.42, warn: 1.25, burn: 2.6, w: 3.2, track: false, widePreview: true });
+    h.admOwner = e; h.admSec = e.sec;
   });
   // hull guns: aimed rice fans from the chest between sweeps
   // Dec 14 pattern pass (Pat: "easily dodged and mild... mix in new shapes and size attacks"): the chest pours two
   // weaving rice ribbons that cross; each open bay lobs a spore that bursts into rice and seeds mid-screen; the face
   // throws red thorn spears in pairs aimed either side of you, so the safe lane between them is narrow
-  bioEvery(e, 'ribbon', 2.6, 1.8, () => { const [cx, cy] = admChest(e), a = aim(cx, cy);
+  bioEvery(e, 'ribbon', 2.6, 1.8, () => { if (admRootsDead(e)) return;   // face phase owns its patterns (B later); chest ribbons stop with the roots
+    const [cx, cy] = admChest(e), a = aim(cx, cy);
     for (const s of [-1, 1]) bioRibbon(e, s * 16, cy - e.y + 14, a + s * 0.34, 142, 18, 0.055, s * 2.6, 3.4); });
   bioEvery(e, 'spore', 3.6, 3.0, () => { for (const o of e.bays) if (!o.dead && o.avail)
     if ((e.eggN = (e.eggN || 0) + 1) % 2) bioEgg(o.x, o.y + 16, aim(o.x, o.y) + o.side * 0.2, 66);
     else bioSpore(o.x, o.y + 16, aim(o.x, o.y) + o.side * 0.25, 62, 1.9, 14, 98, e); });
   // Dec 14 Pat All (#5): reticle from mask orb; breathing curtain in chest section, petals sync to gap
   bioReticleTick(e, dt, () => admFace(e), 5.8);
-  if (e.sec === 'chest') e.breathGap = bioCurtainTick(e, dt, 150, (e.roots || []).filter(o => o.dead).length);
+  if (e.sec === 'chest' && !admRootsDead(e)) e.breathGap = bioCurtainTick(e, dt, 150, (e.roots || []).filter(o => o.dead).length);
+  else if (admRootsDead(e)) e.curt = null;   // stop spawning/ticking at once; rows already falling finish naturally
   bioEvery(e, 'spear', 3.0, 2.4, () => { const [fx, fy] = admFace(e), a = aim(fx, fy);
     for (const s of [-1, 1]) bioSpear(fx + s * 10, fy + 8, a + s * 0.16, 278, 5, 6); });
   if (T > 85) admAct3Start(e);   // fallback only: normally breaking the face tears heart free
