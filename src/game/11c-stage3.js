@@ -65,7 +65,7 @@ function laser(src, o) {
         const k = h.t / h.warn;
         // v2: the preview is as wide as the beam, faint, in a pale cool colour distinct from the beam, so the
         // warning reads as wide as the thing it warns about
-        if (stageV2) { ctx.globalAlpha = 0.10 + 0.08 * k; ctx.fillStyle = '#bfe8ff'; pxLine(x, y, x1, y1, h.w * 2.6); }
+        if (stageV2 || o.widePreview) { ctx.globalAlpha = 0.10 + 0.08 * k; ctx.fillStyle = '#bfe8ff'; pxLine(x, y, x1, y1, h.w * 2.6); }
         ctx.globalAlpha = 0.2 + 0.5 * k * (Math.floor(t * (16 + 30 * k)) % 2); ctx.fillStyle = h.col; pxLine(x, y, x1, y1, 0.5);
         ctx.globalAlpha = 0.5 * k; pxGlow(x, y, 4 + 6 * k, h.sap || h.heat ? SAP_GLOW : 'rgba(255,140,230,0.9)');
         if (h.av) sweepTell(h, o, x, y, k);

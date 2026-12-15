@@ -108,7 +108,7 @@ function admAct1(e, dt) {
       if (Math.abs(x - gapX) < 46) continue;
       eshotX(x, -12, Math.PI / 2, 58, { look: 0 });
     }
-    tone(90, 0.5, 'sine', 0.05, 60);
+    tone(90, 0.5, 'sine', 0.05, 0.67);
   });
   if (e.s >= sEnd && !e.orgs.some(o => !o.dead && !o.gone && o.y < 390)) admAct2Start(e);
 }
@@ -198,12 +198,12 @@ function admAct2(e, dt) {
     if (!live.length) return;
     const o = live[(e.birthN = (e.birthN || 0) + 1) % live.length];
     for (let i = 0; i < 3; i++) later(i * 0.34, () => { if (!o.dead && e.stage === 2 && !e.dying) bioPod(o.x + (i - 1) * 16, { y: o.y + 18, vy: 118, amp: 5, burstY: 470 }); });
-    tone(140, 0.4, 'sine', 0.05, 90);
+    tone(140, 0.4, 'sine', 0.05, 0.64);
   });
   // pink graftable laser sweeps from the mask face, crossing the lane the births pushed you into
   bioEvery(e, 'sweep', 7.5, 3.4, () => {
     const [fx, fy] = admFace(e), dir = (e.sweepN = (e.sweepN || 0) + 1) % 2 ? 1 : -1;
-    laser(e, { ox: fx - e.x, oy: fy - e.y, a: Math.PI / 2 - dir * 0.62, av: dir * 0.42, warn: 1.05, burn: 2.6, w: 3.2, track: false });
+    laser(e, { ox: fx - e.x, oy: fy - e.y, a: Math.PI / 2 - dir * 0.62, av: dir * 0.42, warn: 1.25, burn: 2.6, w: 3.2, track: false, widePreview: true });
   });
   // hull guns: aimed rice fans from the chest between sweeps
   // Dec 14 pattern pass (Pat: "easily dodged and mild... mix in new shapes and size attacks"): the chest pours two
@@ -270,7 +270,7 @@ function admAct3(e, dt) {
       eshotX(e.x, e.y + 10, off + i * TAU / n, 58, { look: 2 });
       eshotX(e.x, e.y + 10, off + (i + 0.5) * TAU / n, 86, { look: 0 });
       eshotX(e.x, e.y + 10, off + (i + 0.25) * TAU / n, 128, { look: 1 });
-    } tone(110, 0.3, 'sawtooth', 0.05, 70); });
+    } tone(110, 0.3, 'sawtooth', 0.05, 0.64); });
   bioEvery(e, 'cluster', 2.6, 0.9, () => { const a = aim(e.x, e.y);
     if ((e.eggN = (e.eggN || 0) + 1) % 2) for (const s of [-1, 1]) bioEgg(e.x + s * 34, e.y + 20, a + s * 0.38, 70);
     else for (const s of [-1, 0, 1]) bioCluster(e.x + s * 30, e.y + 20, a + s * 0.42, 132, 8, 1.1, 118); });
@@ -292,7 +292,7 @@ function admBiteTick(e, dt) {
   if (b.st === 'tele') {
     if (b.t < 0.75) { b.tx = player.x; b.ty = player.y; }   // tracks, then locks
     b.hx = ox; b.hy = oy;
-    if (b.t >= 1.15) { b.st = 'strike'; b.t = 0; tone(90, 0.3, 'square', 0.07, 45); }
+    if (b.t >= 1.15) { b.st = 'strike'; b.t = 0; tone(90, 0.3, 'square', 0.07, 0.5); }
   } else if (b.st === 'strike') {
     const u = Math.min(1, b.t / 0.32), s = u * u;
     b.hx = ox + (b.tx - ox) * s; b.hy = oy + (b.ty - oy) * s;

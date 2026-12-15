@@ -14,7 +14,7 @@ function bioSpore(x, y, a, spd, popT, n, rs, host) {
     const off = rand(0, TAU), m = n || 14, s = rs || 96;
     for (let i = 0; i < m; i++) eshotX(b.x, b.y, off + i * TAU / m, s, { look: 1 });
     for (let i = 0; i < m / 2; i++) eshotX(b.x, b.y, off + (i + 0.5) * TAU / (m / 2), s * 0.62, { look: 0 });
-    spark(b.x, b.y, 8, '#ff9cc8', 120); tone(180, 0.18, 'square', 0.035, 90);
+    spark(b.x, b.y, 8, '#ff9cc8', 120); tone(180, 0.18, 'square', 0.035, 0.5);
   } });
   if (b) b.r = 7;
   return b;
@@ -62,10 +62,10 @@ function bioEchoFan(host, x, y, a, spd, n, spread) {
   for (let i = 0; i < m; i++) {
     const aa = a + (i - (m - 1) / 2) * sp;
     eshotX(x, y, aa, v, { look: 0 });
-    const g = eshotX(x - Math.cos(aa) * v * 0.8, y - Math.sin(aa) * v * 0.8, aa, v, { look: 0, ghost: true, echo: true, echoT: 1.1 });
+    const g = eshotX(x - Math.cos(aa) * v * 0.8, y - Math.sin(aa) * v * 0.8, aa, v, { look: 0, ghost: true, echo: true, echoT: 1.1, popTone: i === 0 });
     if (g) g.r = 4;
   }
-  tone(520, 0.14, 'sine', 0.03, 780);
+  tone(520, 0.14, 'sine', 0.03, 1.5);
 }
 // RETICLE: boss paints Wren. TRACK 1.0s dashed, turn cap 1.6 rad/s; FREEZE 0.35s solid+tick; FIRE bioSpear 420/5/6.
 // Line never a hitbox. Start angle from boss pose (down), not player. State on host e.ret; origin fn returns [x,y].
@@ -81,14 +81,14 @@ function bioReticleTick(e, dt, origin, period) {
     if (r.t <= 0) { r.st = 'freeze'; r.t = 0.35; tone(880, 0.07, 'square', 0.045); }
     return;
   }
-  if (r.t <= 0) { bioSpear(ox, oy, r.a, 420, 5, 6); tone(140, 0.16, 'square', 0.05, 70); r.st = 'wait'; r.t = period || 5.5; }
+  if (r.t <= 0) { bioSpear(ox, oy, r.a, 420, 5, 6); tone(140, 0.16, 'square', 0.05, 0.5); r.st = 'wait'; r.t = period || 5.5; }
 }
 function bioReticleDraw(e) {
   const r = e.ret; if (!r || r.st === 'wait') return;
   const L = 520, ex = r.ox + Math.cos(r.a) * L, ey = r.oy + Math.sin(r.a) * L;
   ctx.save();
   if (r.st === 'track') { ctx.globalAlpha = 0.55; ctx.strokeStyle = '#ff2a3c'; ctx.lineWidth = 1; ctx.setLineDash([7, 6]); }
-  else { ctx.globalAlpha = 0.95; ctx.strokeStyle = '#ff2a3c'; ctx.lineWidth = 2; }
+  else { ctx.globalAlpha = Math.floor(t * 24) % 2 ? 0.95 : 0.45; ctx.strokeStyle = '#ff2a3c'; ctx.lineWidth = 2; }
   ctx.beginPath(); ctx.moveTo(r.ox, r.oy); ctx.lineTo(ex, ey); ctx.stroke();
   if (r.st === 'freeze') { ctx.strokeStyle = '#ffd0d4'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(r.ox, r.oy); ctx.lineTo(ex, ey); ctx.stroke(); }
   ctx.restore();
@@ -104,7 +104,7 @@ function bioCurtainTick(e, dt, y, stripped) {
   if (c.row <= 0) {
     c.row = 0.55;
     for (let x = 18; x <= W - 18; x += 26) { if (Math.abs(x - 180) < gap / 2) continue; eshotX(x, y, Math.PI / 2, 74, { look: 0 }); }
-    tone(96, 0.3, 'sine', 0.035, 64);
+    tone(96, 0.3, 'sine', 0.035, 0.67);
   }
   return gap;
 }
