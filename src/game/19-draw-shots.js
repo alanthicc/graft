@@ -88,7 +88,7 @@ function drawWpnMain(s) {
 // every straight shot is drawn wider than it is long-scaled (WPN_WIDE), with a soft sheath of the weapon's colour round
 // it, and two fading after-images behind it along its flight, so a volley reads as a heavy stream. Curving darts
 // (SEEKER) and tumbling blades (SHEAR) keep their own trails and an even scale.
-const WPN_STRAIGHT = { main: 1, lance: 1, talon: 1, spear: 1, pearl: 1, wing: 1, leechmaw: 1 };
+const WPN_STRAIGHT = { main: 1, lance: 1, talon: 1, spear: 1, pearl: 1, wing: 1 };   // leechmaw left Dec 15 (#11): the shared recipe draws its own glow/trail
 const WPN_WIDE = () => focusing ? 1.45 : 1.35;
 function wpnSheath(s) {
   if (!shotFx()) return;
@@ -97,6 +97,56 @@ function wpnSheath(s) {
   ctx.globalAlpha = a0 * 0.22; ctx.fillStyle = r[3]; pxLine(s.x + ux * 8, s.y + uy * 8, s.x - ux * L, s.y - uy * L, 2.3 * k);
   ctx.globalAlpha = a0 * 0.3; ctx.fillStyle = r[2]; pxLine(s.x + ux * 7, s.y + uy * 7, s.x - ux * L * 0.55, s.y - uy * L * 0.55, 1.75 * k);
   ctx.globalAlpha = a0;
+}
+// Dec 15 (#11, Pat via Claude): one weapon-drawing recipe for all six guns — mix of pixels and glow for
+// depth and energy, always behind the enemy bullets. Three layers, back to front: (1) glow, one cached
+// soft radial-gradient sprite at the head, same alpha budget every gun (0.30 signature / 0.40 apex);
+// (2) trail, one smooth tapered streak fading to nothing; (3) pixel core, a crisp shape on the 2 px grid
+// in the ramp's hot/light colours — the gun's identity. Only shape and colour (SPLASH_RAMP) change per
+// gun. LEECH moves onto it first; the other five follow in one pass once Pat judges the recipe.
+// No shadowBlur; glow capped so no player effect outshines an enemy bullet.
+const WPN_GLOW = {};
+function wpnGlowSprite(ramp) {
+  const key = ramp[2];
+  if (WPN_GLOW[key]) return WPN_GLOW[key];
+  const c = document.createElement('canvas'); c.width = c.height = 36;
+  const g = c.getContext('2d'), rg = g.createRadialGradient(18, 18, 0, 18, 18, 18);
+  rg.addColorStop(0, hexA(ramp[0], 0.85)); rg.addColorStop(0.35, hexA(ramp[2], 0.45)); rg.addColorStop(1, hexA(ramp[2], 0));
+  g.fillStyle = rg; g.fillRect(0, 0, 36, 36);
+  return (WPN_GLOW[key] = c);
+}
+// pts: head-to-tail centreline points; one tapered polygon, wide at the head, gone at the tail
+function wpnTrail(pts, w, col) {
+  ctx.fillStyle = col; ctx.beginPath();
+  pts.forEach(([x, y], j) => { const ww = w * (1 - j / (pts.length - 1)); j ? ctx.lineTo(x - ww, y) : ctx.moveTo(x - ww, y); });
+  for (let j = pts.length - 1; j >= 0; j--) { const ww = w * (1 - j / (pts.length - 1)); ctx.lineTo(pts[j][0] + ww, pts[j][1]); }
+  ctx.closePath(); ctx.fill();
+}
+function drawWpnShot(s, shape, ramp, sizeClass) {
+  const apex = sizeClass === 'apex', a0 = ctx.globalAlpha, sk = shotK();
+  // the shot's centreline, head to tail, following its wave (braid: two strands round the centre)
+  const L = apex ? 34 : 24, strands = s.braid ? [-1, 1] : [0];
+  const line = (sd) => {
+    const pts = [];
+    for (let j = 0; j <= 5; j++) {
+      const u = j / 5;
+      pts.push([s.x + Math.sin((s.age || 0) * 11 + (s.ph || 0) - u * 2.6) * (s.braid ? 5 : 3) * (1 - u * 0.6) + sd * Math.cos((s.age || 0) * 11 - u * 2.6) * 4.5,
+                s.y - 4 + u * L]);
+    }
+    return pts;
+  };
+  ctx.save(); ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';   // glow/trail stay soft in pixel mode, as with the pearls
+  if (shotFx()) {
+    const d = (apex ? 24 : 17) * sk;
+    ctx.globalAlpha = a0 * (apex ? 0.4 : 0.3);   // the shared alpha budget: no gun reads louder than another
+    ctx.drawImage(wpnGlowSprite(ramp), s.x - d / 2, s.y - 4 - d / 2, d, d);
+  }
+  for (const sd of strands) {
+    wpnTrail(line(sd), (apex ? 3.4 : 2.4) * sk, hexA(ramp[3], 0.32));
+    wpnTrail(line(sd), (apex ? 2 : 1.4) * sk, hexA(ramp[2], 0.35));
+  }
+  ctx.restore(); ctx.globalAlpha = a0;
+  shape(s, ramp, sk);   // pixel core last, over its own glow, smoothing off (pxLine snaps to the grid)
 }
 function drawShipShot(s) {
   const sk = shotK();   // Dec 10 (Pat): every player bolt is drawn thicker; Focus thicker still
@@ -217,10 +267,16 @@ function drawShipShot(s) {
     return true;
   }
   if (s.kind === 'leech' || s.kind === 'leechmaw') {
-    const maw = s.kind === 'leechmaw', a0 = ctx.globalAlpha;
-    for (let j=0;j<7;j++) { const u=j/6, yy=s.y+j*(maw?6:4.5), xx=s.x+Math.sin((s.age||0)*11+(s.ph||0)-j*0.55)*(maw?1.5:4)*(1-u*0.5);
-      ctx.globalAlpha=a0*(1-u*0.75); ctx.fillStyle=j<2?(s.hot?'#ffffff':'#fff0ff'):j<4?'#a43cff':'#34105f'; pxLine(xx,yy,xx,yy+5,(maw?2.2:1.35)*sk*(1-u*0.45)); }
-    ctx.globalAlpha=a0; if (shotFx()) glow(s.x,s.y-3,(maw?9:6)*sk,'rgba(164,60,255,0.45)');
+    // LEECH on the shared recipe (#11): ultraviolet glow + tapered trail, crisp fang (maw: long lance)
+    // pixel core. One shape per shot — no stepped fragments.
+    const maw = s.kind === 'leechmaw';
+    drawWpnShot(s, (q, r, k) => {
+      ctx.fillStyle = r[2]; pxLine(q.x, q.y - 3, q.x, q.y + (maw ? 16 : 9), (maw ? 1.5 : 1.1) * k);
+      ctx.fillStyle = r[1]; pxLine(q.x, q.y - 5, q.x, q.y + (maw ? 10 : 5), 0.75 * k);
+      ctx.fillStyle = q.hot ? '#ffffff' : r[0]; pxLine(q.x, q.y - 7, q.x, q.y - 1, 0.5 * k);
+      if (maw) { ctx.fillStyle = r[1]; pxLine(q.x - 3, q.y - 4, q.x + 3, q.y - 4, 0.55 * k); }
+      else for (const sd of [-1, 1]) { ctx.fillStyle = r[1]; pxLine(q.x, q.y - 4, q.x + sd * 2.4, q.y - 1, 0.45 * k); }   // the fang's two prongs
+    }, SPLASH_RAMP.ultraviolet, maw ? 'apex' : 'sig');
     return true;
   }
   return false;
@@ -235,7 +291,21 @@ function drawLockOn() {
   ctx.restore();
 }
 function drawShots() {
-  if (typeof leechDepth !== 'undefined' && leechDepth > 0 && player.alive && state === 'play') txt('FRENZY x' + leechDepth, player.x, player.y + 54 * shellK, 8, '#d7a6ff', 'center');   // Dec 15 (#11): frenzy reads through the gun + this tag, never a standing ring
+  // LEECH siphon threads (#11): one smooth curve per pulled seed, muzzle to bullet, low alpha, under the
+  // bullets. No ring or cone round the ship; pulled seeds stay pink (colour means graftable).
+  if (typeof leechOn === 'function' && leechOn() && focusing && player.alive && state === 'play') {
+    ctx.save(); ctx.imageSmoothingEnabled = true; ctx.lineCap = 'round';
+    for (const b of eBullets) {
+      if (!b.sipT || t - b.sipT > 0.08 || b.life <= 0) continue;
+      const mx = player.x + (b.sipSd || 1) * 9, my = player.y - 46;
+      const cx = (mx + b.x) / 2 + (b.sipSd || 1) * 6, cy = (my + b.y) / 2;
+      ctx.strokeStyle = 'rgba(164,60,255,0.16)'; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(mx, my); ctx.quadraticCurveTo(cx, cy, b.x, b.y); ctx.stroke();
+      ctx.strokeStyle = 'rgba(224,176,255,0.3)';
+      ctx.beginPath(); ctx.moveTo((mx + cx) / 2, (my + cy) / 2); ctx.quadraticCurveTo(cx, cy, b.x, b.y); ctx.stroke();
+    }
+    ctx.restore();
+  }
   drawLockOn(); drawBioMarks();
   ctx.globalCompositeOperation = 'lighter';
   pkDraw();
@@ -515,6 +585,7 @@ function drawParts() {
   for (const q of parts) {
     const k = q.life / q.max;
     if (q.kind === 'spark' || q.kind === 'sip') { ctx.globalAlpha = k; ctx.fillStyle = q.color; ctx.fillRect(q.x - q.size / 2, q.y - q.size / 2, q.size, q.size); }
+    else if (q.kind === 'leechmote') { const u = 1 - q.life / q.max; ctx.save(); ctx.imageSmoothingEnabled = true; ctx.globalAlpha = Math.min(1, q.life / q.max * 2) * 0.55; ctx.drawImage(wpnGlowSprite(['#fff0f6', '#ffc4e2', '#ff69b4', '#c2187a', '#5c0a38']), q.x - q.size / 2, q.y - q.size / 2, q.size, q.size); ctx.globalAlpha = Math.min(1, q.life / q.max * 2) * 0.55 * u; ctx.drawImage(wpnGlowSprite(SPLASH_RAMP.ultraviolet), q.x - q.size / 2, q.y - q.size / 2, q.size, q.size); ctx.restore(); }
     else if (q.kind === 'goldbit') bioShardDraw(q, (x, y, r) => ctx.fillRect(x - r, y - r, 2 * r, 2 * r));
     else if (q.kind === 'twk') drawTwinkle(q, k, (x1, y1, x2, y2, w) => { ctx.strokeStyle = ctx.fillStyle; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); });
     else if (q.kind === 'ring') { ctx.globalAlpha = k * (q.fa || 1); ctx.strokeStyle = q.color || '#fff6dc'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(q.x, q.y, q.size * (1.2 - k), 0, TAU); ctx.stroke(); }
@@ -553,6 +624,7 @@ function drawPartsPix() {
   for (const q of parts) {
     const k = q.life / q.max;
     if (q.kind === 'spark' || q.kind === 'sip') { ctx.globalAlpha = qa(k); ctx.fillStyle = q.color; artDot(q.x, q.y, q.size * 0.75); }
+    else if (q.kind === 'leechmote') { const u = 1 - q.life / q.max; ctx.save(); ctx.imageSmoothingEnabled = true; ctx.globalAlpha = Math.min(1, q.life / q.max * 2) * 0.55; ctx.drawImage(wpnGlowSprite(['#fff0f6', '#ffc4e2', '#ff69b4', '#c2187a', '#5c0a38']), q.x - q.size / 2, q.y - q.size / 2, q.size, q.size); ctx.globalAlpha = Math.min(1, q.life / q.max * 2) * 0.55 * u; ctx.drawImage(wpnGlowSprite(SPLASH_RAMP.ultraviolet), q.x - q.size / 2, q.y - q.size / 2, q.size, q.size); ctx.restore(); }
     else if (q.kind === 'goldbit') bioShardDraw(q, artDot);
     else if (q.kind === 'ring') { ctx.globalAlpha = k * (q.fa || 1); ctx.fillStyle = q.color || '#fff6dc'; pxDisc(q.x, q.y, q.size * (1.2 - k), 1.5); }
     else if (q.kind === 'muzzle') { ctx.globalAlpha = k * (q.fa || 1); ctx.fillStyle = q.color; pxDisc(q.x, q.y, q.size * (1.4 - k * 0.6)); }

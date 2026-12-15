@@ -60,21 +60,30 @@ function update(dt) {
   if (state === 'play' && lives <= 0 && !player.alive && player.respawn <= 0) gameOver();
 }
 
-// Dec 15 LEECH rework (#11, Pat via Claude): no plate scaling, no stored meter. A steady mid-tier ultraviolet
-// stream between grafts; the act of grafting opens a frenzy window (~1.0 s, 1.5x in Focus), each new graft
-// refreshes it and deepens the chain to depth 3. Signature damage x2.5 / x3.25 / x4 by depth and the shot
-// itself changes. On lapse the depth steps down one (0.5 s tail) instead of cliff-resetting.
+// Dec 15 LEECH rework (#11, Pat via Claude): no plate scaling, no stored meter. Between grafts LEECH fires
+// only the shared twin base shot, like every gun at 0-5 plates (Pat Dec 15); the act of grafting opens a
+// frenzy window (~1.0 s, 1.5x in Focus), each new graft refreshes it and deepens the chain to depth 3.
+// Signature damage x2.5 / x3.25 / x4 on the 1.5 mid-tier budget and the shot itself changes. On lapse the
+// depth steps down one (0.5 s tail) instead of cliff-resetting. Focus is SIPHON (Pat Dec 15): pink seeds
+// near the Hunter curve in toward her (updateEnemyBullets), trading frenzy damage for more grafts.
 let leechDepth = 0, leechFrenzyT = 0;
 const leechOn = () => wpnOn() && bioWpn === 5;
 function leechFrenzy(x, y) {
   if (!leechOn() || !player.alive) return;
+  const was = leechDepth;
   leechDepth = leechFrenzyT > 0 ? Math.min(3, leechDepth + 1) : 1;
   leechFrenzyT = focusing ? 1.5 : 1.0;
-  // pink motes from the grafted bullet spiral into the muzzles and turn violet
-  for (let i = 0; i < 5 + leechDepth * 2; i++) {
-    const a = i / (5 + leechDepth * 2) * TAU, tx = player.x + (i % 2 ? 9 : -9), ty = player.y - 46;
-    parts.push({ x: x + Math.cos(a) * 5, y: y + Math.sin(a) * 5, vx: (tx - x) * 3.2 + Math.cos(a) * 36, vy: (ty - y) * 3.2 + Math.sin(a) * 36, life: 0.3, max: 0.3, size: 1.7, kind: 'spark', color: i % 2 ? '#ff69b4' : '#a43cff' });
+  // 3-4 soft globes arc from the grafted bullet into the muzzles, pink fading to violet (beautify, #11);
+  // no spark spray. Drawn by drawParts with the shared weapon glow sprite.
+  const n = leechDepth >= 3 ? 4 : 3;
+  for (let i = 0; i < n; i++) {
+    const sd = i % 2 ? 1 : -1;
+    parts.push({ kind: 'leechmote', x, y, sx: x, sy: y, sd, ph: i * 1.7, vx: 0, vy: 0, life: 0.35, max: 0.35, size: 11 + leechDepth * 2 });
   }
+  // depth tell without text (Claude #11: no mid-fight toasts): a brief white muzzle flash on each step up,
+  // and the frenzy tone already steps pitch with depth
+  if (leechDepth > was) for (const sd of [-1, 1])
+    parts.push({ x: player.x + sd * 9, y: player.y - 46, vx: 0, vy: 0, life: 0.12, max: 0.12, size: 6 + leechDepth * 2, kind: 'muzzle', color: '#ffffff', fa: 0.8 });
   if (gate('leechFrenzy', 90)) tone(620 + leechDepth * 180, 0.09, 'sawtooth', 0.03, 1.6);
 }
 function leechTick(dt) {
@@ -244,25 +253,19 @@ function steerLock(s, dt) {
   s.vx = Math.cos(ang) * spd; s.vy = Math.sin(ang) * spd;
 }
 function leechGuns(p) {
-  // steady base: signature 1.5/volley (the other guns' mid tier), whatever the shell holds. Frenzy multiplies
-  // the signature and changes the shot: fang darts + helix fan out together, white-hot maw at depth 3.
-  const d = leechDepth, dm = 1.5 * (d === 0 ? 1 : d === 1 ? 2.5 : d === 2 ? 3.25 : 4);
-  if (focusing) {   // alternate fire: twin siphon tendrils converge, then run straight as one hungry stream
-    const sh = d >= 3 ? 0.34 : d >= 2 ? 0.42 : 0.5;   // streams share the dm budget; extras/maw take their cut
-    for (const sd of [-1,1]) shots.push({x:p.x+sd*24,y:p.y-8,vx:-sd*150,vy:-920,dmg:dm*sh,kind:'leech',sd,ph:sd*1.7,x0:p.x+sd*24,age:0,focus:1,hot:d>=3});
-    if (d >= 2) for (const sd of [-1,1]) shots.push({x:p.x+sd*30,y:p.y-2,vx:-sd*210,vy:-880,dmg:dm*0.08,kind:'leech',sd,ph:sd*3.1,x0:p.x+sd*30,age:0,focus:1,hot:d>=3});
-    if (d >= 3 && p.vol % 2 === 1) shots.push({x:p.x,y:p.y-24,vy:-980,dmg:dm*0.32,kind:'leechmaw',hot:1});
-    return;
-  }
-  if (d === 0) {   // quiet stream: two curved fang darts
-    for (const sd of [-1,1]) shots.push({x:p.x+sd*15,y:p.y-6,vx:sd*55,vy:-860,dmg:dm/2,kind:'leech',sd,ph:sd*1.7,x0:p.x+sd*15,age:0});
-    return;
-  }
-  const sh = d >= 3 ? 0.17 : d >= 2 ? 0.21 : 0.25;
-  for (const sd of [-1,1]) shots.push({x:p.x+sd*15,y:p.y-6,vx:sd*90,vy:-880,dmg:dm*sh,kind:'leech',sd,ph:sd*1.7,x0:p.x+sd*15,age:0,hot:d>=3});
-  for (const sd of [-1,1]) shots.push({x:p.x,y:p.y-18,vx:0,vy:-920,dmg:dm*sh,kind:'leech',sd,ph:sd*Math.PI/2,x0:p.x,age:0,helix:1,hot:d>=3});
-  if (d >= 2) for (const sd of [-1,1]) shots.push({x:p.x+sd*20,y:p.y-2,vx:sd*190,vy:-840,dmg:dm*0.08,kind:'leech',sd,ph:sd*2.6,x0:p.x+sd*20,age:0,hot:d>=3});
-  if (d >= 3 && p.vol % 2 === 1) shots.push({x:p.x,y:p.y-24,vy:-980,dmg:dm*0.32,kind:'leechmaw',hot:1});
+  // Depth 0: nothing here — only the shared twin base shot, like every gun at 0-5 plates (Pat Dec 15).
+  // Frenzy: signature budget 1.5 x2.5 / x3.25 / x4 by depth, fired every OTHER volley at double damage
+  // (fewer, bigger shots — beautify #11), so the per-volley average is unchanged. Focus (SIPHON) fires
+  // the same shapes tighter at 0.6x: siphoning trades damage now for grafts and a longer frenzy next.
+  const d = leechDepth;
+  if (d === 0 || p.vol % 2 === 1) return;
+  const B = 2 * 1.5 * (d === 1 ? 2.5 : d === 2 ? 3.25 : 4) * (focusing ? 0.6 : 1);
+  const fk = focusing ? 0.6 : 1, hot = d >= 3 ? 1 : 0;
+  const sh = d >= 3 ? 0.17 : d >= 2 ? 0.21 : 0.25;   // fang share; braid takes double, extras/maw their cut (sums to B)
+  for (const sd of [-1, 1]) shots.push({ x: p.x + sd * 15 * fk, y: p.y - 6, vx: sd * 90 * fk, vy: -880, dmg: B * sh, kind: 'leech', sd, ph: sd * 1.7, x0: p.x + sd * 15 * fk, age: 0, focus: focusing ? 1 : 0, hot });
+  shots.push({ x: p.x, y: p.y - 18, vx: 0, vy: -920, dmg: B * sh * 2, kind: 'leech', sd: 0, ph: 0, x0: p.x, age: 0, braid: 1, focus: focusing ? 1 : 0, hot });   // the helix pair merged into one braided ribbon
+  if (d >= 2) for (const sd of [-1, 1]) shots.push({ x: p.x + sd * 20 * fk, y: p.y - 2, vx: sd * 190 * fk, vy: -840, dmg: B * 0.08, kind: 'leech', sd, ph: sd * 2.6, x0: p.x + sd * 20 * fk, age: 0, focus: focusing ? 1 : 0, hot });
+  if (d >= 3) shots.push({ x: p.x, y: p.y - 24, vy: -980, dmg: B * 0.16, kind: 'leechmaw', hot: 1 });
 }
 function fireArray(p) {
   const tier = fireTier(), fk = focusing ? 0.3 : 1;
@@ -290,7 +293,7 @@ function nearestTarget(x, y, relN) {
 function updateShots(dt) {
   updateLock(dt);
   for (const s of shots) {
-    if (s.kind === 'lock') steerLock(s, dt); else if (s.kind === 'leech') { s.age=(s.age||0)+dt; const amp=s.focus?3:(s.helix?17:11); s.x=(s.x0||s.x)+(s.vx||0)*s.age*(s.focus?0.55:0.25)+Math.sin(s.age*11+s.ph)*amp*Math.min(1,s.age*5); } else if (s.kind === 'shear' || s.kind === 'scythe') { s.life -= dt; if (s.life <= 0) s.hit = true; }
+    if (s.kind === 'lock') steerLock(s, dt); else if (s.kind === 'leech') { s.age=(s.age||0)+dt; const amp=s.braid?6:(s.focus?3:8); s.x=(s.x0||s.x)+(s.vx||0)*s.age*(s.focus?0.55:0.25)+Math.sin(s.age*11+s.ph)*amp*Math.min(1,s.age*5); } else if (s.kind === 'shear' || s.kind === 'scythe') { s.life -= dt; if (s.life <= 0) s.hit = true; }
     s.y += s.vy * dt; if (s.vx) s.x += s.vx * dt;
   }
   shots = shots.filter(s => s.y > -20 && s.y < H + 20 && s.x > fieldL() - 20 && s.x < fieldR() + 20 && !s.hit);
@@ -392,8 +395,22 @@ function updateEnemyBullets(dt) {
   const gp = [];
   if (live) for (let ri = 0; ri < 3; ri++) for (let si = 0; si < RING_N[ri]; si++) { const g = rings[ri][si]; if (g && g.fly <= 0 && !spGone(ri, si)) { const [x, y] = slotPos(ri, si); gp.push(x, y, ri, si, Math.max(3.5, lpRow(lpIndex(ri, si))[6] * SHIP_S * 0.9)); } }
   let nearD = 99;
+  const siphon = live && focusing && leechOn();   // LEECH Focus move (Pat Dec 15): pink seeds curve in
   for (const b of eBullets) {
     if (b.mv) bulletMove(b, dt);
+    if (siphon && !b.thorn && !b.scorch && !b.ghost && !b.vine && b.life > 0) {
+      // a bend, not a snap: pull toward the heart, speed capped at the bullet's own; inside the graze
+      // ring it is left alone (it is being grafted). Red is never pulled. Core contact stays lethal —
+      // a careless siphon in a dense pattern can kill you; that risk is the move.
+      const dx = p.x - b.x, dy = p.y - b.y, d = Math.hypot(dx, dy);
+      if (d < 45 && d > GRAZE_R) {
+        if (b.sipSpd === undefined) b.sipSpd = Math.hypot(b.vx, b.vy) || 1;
+        b.vx += dx / d * 160 * dt; b.vy += dy / d * 160 * dt;   // top of Claude range: the move should feel like a move
+        const sp = Math.hypot(b.vx, b.vy);
+        if (sp > b.sipSpd) { b.vx *= b.sipSpd / sp; b.vy *= b.sipSpd / sp; }
+        b.sipT = t; b.sipSd = b.x < p.x ? -1 : 1;
+      }
+    }
     b.x += b.vx * dt; b.y += b.vy * dt;
     // Dec 7 (Pat): a slow shot still drifting across the screen no longer vanishes when its 12 s run out; it keeps
     // going until it leaves (up to 40 s more). Held and caged shots (standing still) still time out as before
@@ -483,6 +500,7 @@ function updateParts(dt) {
     }
     else if (q.kind === 'goldbit') bioShardUpdate(q, dt);
     else if (q.kind === 'sip') { const f = Math.min(1, dt * 22); q.x += (player.x - q.x) * f; q.y += (player.y - 4 - q.y) * f; }
+    else if (q.kind === 'leechmote') { const u = 1 - q.life / q.max, e = u * u * (3 - 2 * u); q.x = q.sx + (player.x + q.sd * 9 - q.sx) * e + Math.sin(u * Math.PI) * 10 * q.sd; q.y = q.sy + (player.y - 46 - q.sy) * e - Math.sin(u * Math.PI) * 6; }
     else if (q.kind === 'wave') { if (q.clear && q.life > 0) haloSweep(player.x, player.y, q.size * (1.05 - 0.4 * q.life / q.max) + 4); }   // Dec 10 (Pat): the release wave starts at 0.65 of its size, not 0.45 — matches the instant halo and the drawn ring
     else if (q.kind !== 'text') { q.vx *= 0.95; q.vy *= 0.95; }
   }

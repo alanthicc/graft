@@ -24,7 +24,7 @@ const WPN = [
   { name: 'SEEKER', a: 'Darts that seek out weak points.', b: 'Focus piles them all onto one target.', ramp: 'lilac', mz: [1, 0] },
   { name: 'SHEAR', a: 'Short-range blades. Fly in close.', b: 'Focus: crossing arcs. Close kills pay more.', ramp: 'mint', mz: [-1, 2] },
   { name: 'PEARL', a: 'Fine pearl darts.', b: 'Focus: each full plate becomes a drone that fires.', ramp: 'pearl', mz: [1, 0] },
-  { name: 'LEECH', a: 'Steady ultraviolet stream. Grafting wakes it.', b: 'Focus siphon: each graft frenzies longer.', ramp: 'ultraviolet', mz: [2, 2] },
+  { name: 'LEECH', a: 'Base shot. Grafting wakes the frenzy.', b: 'Focus siphon pulls pink seeds in.', ramp: 'ultraviolet', mz: [2, 2] },
 ];
 const wpnOn = () => bioLook && artOk('hb0_p0');
 // Dec 15 (#11, Claude): the bio gun gets its own index. SHIP 5 is OLD_LANCER (plate layout, hiscore, armour
@@ -38,7 +38,8 @@ function hangarLook() {
   bioLook = TEST_BUILD && (startKind === 'bio' || startKind === 'bioboss');
   infShip = TEST_BUILD && (startKind === 'newship' || bioLook);
   newLook = TEST_BUILD && (startKind === 'new' || startKind === 'newboss' || infShip);
-  const bio = wpnOn(); if (bio && bioWpn < SHIPS.length && SHIP !== bioWpn) setShip(bioWpn);
+  const bio = wpnOn(); if (bio && bioWpn === 5 && SHIP !== 0) setShip(0);   // Dec 15 (#11, Claude): LEECH pins to the plain Lancer base, whichever gun you scrolled from (ship-keyed systems + score file stay put)
+  if (bio && bioWpn < SHIPS.length && SHIP !== bioWpn) setShip(bioWpn);
   HANGAR_Z = 2; HANGAR_Y = bio ? 330 : 440;
   return bio;
 }
@@ -64,9 +65,9 @@ function hangarReset() {
 }
 function hgTarget(e) { Object.assign(e, { t: 0, flashT: 0, dead: false, gone: false }); enemies.push(e); return e; }
 function hangarShip(d) {
-  if (wpnOn()) {   // bio weapon select: six guns on bioWpn; SHIP follows for 0-4, stays put for LEECH
+  if (wpnOn()) {   // bio weapon select: six guns on bioWpn; SHIP follows for 0-4, pins to 0 for LEECH
     bioWpn = (bioWpn + d + WPN.length) % WPN.length; store('graft.wpn', String(bioWpn));
-    if (bioWpn < SHIPS.length) { setShip(bioWpn); store('graft.ship', String(SHIP)); }
+    if (bioWpn < SHIPS.length) { setShip(bioWpn); store('graft.ship', String(SHIP)); } else setShip(0);   // LEECH: plain Lancer base (Claude #11)
     hangarReset(); tone(640 + bioWpn * 80, 0.04, 'triangle', 0.04); return;
   }
   setShip((SHIP + d + SHIPS.length) % SHIPS.length); store('graft.ship', String(SHIP));
