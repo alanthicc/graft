@@ -24,6 +24,20 @@ function bioSpear(x, y, a, spd, n, gap) {
   const k = n || 5, g = gap || 6, ca = Math.cos(a), sa = Math.sin(a);
   for (let i = 0; i < k; i++) eshotX(x - ca * g * i, y - sa * g * i, a, spd, null, true);
 }
+// BONE LANCE (#3): one long red quill instead of five reticle darts. Segment hitbox in updateEnemyBullets.
+function bioLance(x, y, a) {
+  if (!thornsOn()) return null;
+  const b = eshotX(x, y, a, 440, { lance: true, ang: a }, true);
+  if (b) { b.r = 2; b.lance = true; }
+  tone(82, 0.22, 'square', 0.07, 0.45);   // thunk
+  return b;
+}
+function lanceDist2(b, x, y) {
+  const sp = Math.hypot(b.vx, b.vy) || 1, ux = b.vx / sp, uy = b.vy / sp;
+  const u = clamp((x - b.x) * ux + (y - b.y) * uy, -17, 17);
+  const dx = x - (b.x + ux * u), dy = y - (b.y + uy * u);
+  return dx * dx + dy * dy;
+}
 // a ribbon: n rice from (x, y) one every dt seconds, each weaving the same way, so the stream is one moving curve
 function bioRibbon(host, ox, oy, a, spd, n, dt, amp, f) {
   for (let i = 0; i < n; i++) later(i * dt, () => {
@@ -81,7 +95,7 @@ function bioReticleTick(e, dt, origin, period) {
     if (r.t <= 0) { r.st = 'freeze'; r.t = 0.35; tone(880, 0.07, 'square', 0.045); }
     return;
   }
-  if (r.t <= 0) { bioSpear(ox, oy, r.a, 420, 5, 6); tone(140, 0.16, 'square', 0.05, 0.5); r.st = 'wait'; r.t = period || 5.5; }
+  if (r.t <= 0) { bioLance(ox, oy, r.a); r.st = 'wait'; r.t = period || 5.5; }
 }
 function bioReticleDraw(e) {
   const r = e.ret; if (!r || r.st === 'wait') return;

@@ -511,6 +511,21 @@ function drawEchoGhosts() {
   }
   ctx.restore();
 }
+function drawBoneLances() {
+  for (const b of eBullets) if (b.lance && b.life > 0) {
+    const sp = Math.hypot(b.vx, b.vy) || 1, ux = b.vx / sp, uy = b.vy / sp, nx = -uy, ny = ux;
+    ctx.save();
+    for (let g = 2; g >= 1; g--) { ctx.globalAlpha = 0.10 + 0.06 * (2 - g); ctx.fillStyle = '#ff2a3c';
+      pxLine(b.x - ux * (17 + g * 7), b.y - uy * (17 + g * 7), b.x + ux * (17 - g * 3), b.y + uy * (17 - g * 3), 2); }
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = '#5d0a14'; pxLine(b.x - ux * 17, b.y - uy * 17, b.x + ux * 17, b.y + uy * 17, 2);   // 34x4 shaft on 2px grid
+    ctx.fillStyle = '#d4202f'; pxLine(b.x - ux * 15, b.y - uy * 15, b.x + ux * 17, b.y + uy * 17, 1);
+    ctx.fillStyle = '#ffd0d4'; pxLine(b.x - ux * 8, b.y - uy * 8, b.x + ux * 17, b.y + uy * 17, 0.5);   // pale-red core to sharp tip
+    for (const sd of [-1, 1]) for (const u of [-10, -3, 4])   // backswept barbs
+      { ctx.fillStyle = '#a51222'; pxLine(b.x + ux * u, b.y + uy * u, b.x + ux * (u - 6) + nx * sd * 5, b.y + uy * (u - 6) + ny * sd * 5, 0.7); }
+    ctx.restore();
+  }
+}
 function drawEBullets() {
   // v35: a leech's clot throbs red, faster as it nears bursting, so it reads as "about to pop"
   for (const b of eBullets) if (b.clot) { const k = Math.min(1, b.age / 0.95), th = 0.5 + 0.5 * Math.sin(b.age * (10 + 22 * k)); glowDot(b.x, b.y, 9 + 5 * k + 3 * th, 'rgba(255,45,70,' + (0.35 + 0.35 * th).toFixed(2) + ')'); }
@@ -518,7 +533,7 @@ function drawEBullets() {
     const BG = boldOn(), pixDraw = BG ? (c, x, y) => pixDraw0(bold(c), x, y) : pixDraw0, pixDrawK = BG ? (c, x, y, k) => pixDrawK0(bold(c), x, y, k) : pixDrawK0;
     // Dec 4: the halo goes under the dark rim, so the glow can't wash the rim out over pale steel or pink flesh
     ctx.globalCompositeOperation = 'lighter';
-    for (const b of eBullets) if (!b.scorch && !b.vine && !(b.echo && b.ghost)) pixDraw(b.thorn ? PB.thornHalo : (b.tint && tintHalo(b.tint)) || PB.seedHalo, b.x, b.y);
+    for (const b of eBullets) if (!b.lance && !b.scorch && !b.vine && !(b.echo && b.ghost)) pixDraw(b.thorn ? PB.thornHalo : (b.tint && tintHalo(b.tint)) || PB.seedHalo, b.x, b.y);
     ctx.globalCompositeOperation = 'source-over';
     // Dec 11 (Pat: "trim the black circles so the border traces the shape of the bullet"): with the hand-pixelled sheet
     // each shot's dark rim is its own silhouette grown a pixel or two (ink, below), drawn for every shot before any
@@ -552,7 +567,7 @@ function drawEBullets() {
       // v35/v47: each shot keeps its own frame offset, so a wall of them glitters instead of blinking in step
       for (const b of eBullets) if (!b.scorch && !b.vine && !(b.echo && b.ghost)) b.ph = Math.floor(t * 10 + (b.p0 ?? (b.p0 = Math.random() * 8)));
       if (traced) for (const b of eBullets) {
-        if (b.scorch || b.vine || (b.echo && b.ghost)) continue;
+        if (b.lance || b.scorch || b.vine || (b.echo && b.ghost)) continue;
         const [im, k] = ebSprite(b, b.ph), c = ink(BG ? bold(im) : im, BG && boldOk ? RIM_BOLD : RIM_ART);
         if (c) { if (k) pixDrawK0(c, b.x, b.y, k); else pixDraw0(c, b.x, b.y); }
       }
@@ -565,15 +580,17 @@ function drawEBullets() {
       }
       ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
       for (const b of eBullets) {
+        if (b.lance) continue;
         if (b.scorch) { drawScorchShot(b); continue; }
         if (b.vine) { drawVineShot(b); continue; }
         if (b.echo && b.ghost) continue;
         const [im, k] = ebSprite(b, b.ph);
         if (k) pixDrawK(im, b.x, b.y, k); else pixDraw(im, b.x, b.y);
       }
-      drawEggCracks(); drawEchoGhosts(); return;
+      drawBoneLances(); drawEggCracks(); drawEchoGhosts(); return;
     }
     for (const b of eBullets) {
+      if (b.lance) continue;
       if (b.scorch) { drawScorchShot(b); continue; }
       if (b.vine) { drawVineShot(b); continue; }
       if (b.thorn) { pixDraw(PB.thorn[dir16(b.vx, b.vy)], b.x, b.y); continue; }
@@ -582,7 +599,7 @@ function drawEBullets() {
       pixDraw(PB.seedBody, b.x, b.y);
       pixDraw(PB.nucleus, b.x + Math.sin(b.life * 7) * 0.8, b.y + Math.cos(b.life * 7) * 0.8);
     }
-    drawEggCracks(); drawEchoGhosts(); return;
+    drawBoneLances(); drawEggCracks(); drawEchoGhosts(); return;
   }
   // seeds: soft spore cells with a nucleus. Thorns: dark barbed spines.
   ctx.globalCompositeOperation = 'lighter';
@@ -611,7 +628,7 @@ function drawEBullets() {
   for (const b of eBullets) if (!b.thorn && !b.look) { const ox = b.x + Math.sin(b.life * 7) * 0.8, oy = b.y + Math.cos(b.life * 7) * 0.8; ctx.moveTo(ox + b.r * 0.32, oy); ctx.arc(ox, oy, b.r * 0.32, 0, TAU); }
   ctx.fill();
   for (const b of eBullets) {
-    if (!b.thorn) continue;
+    if (!b.thorn || b.lance) continue;
     const a = Math.atan2(b.vy, b.vx), L = b.r * 2.8, w = b.r * 0.75;
     ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(a);
     ctx.fillStyle = '#d4202f'; ctx.strokeStyle = '#1e0004'; ctx.lineWidth = 1;
@@ -620,7 +637,7 @@ function drawEBullets() {
     ctx.fillStyle = '#ffd0d4'; ctx.fillRect(0, -0.5, L * 0.6, 1);
     ctx.restore();
   }
-  drawEggCracks(); drawEchoGhosts();
+  drawBoneLances(); drawEggCracks(); drawEchoGhosts();
 }
 // explosion colours: a fireball puff's age 0..1 picks how hot it still is
 const FIRE = ['#fffef8', '#ffe2a8', '#ffaa38', '#fa6a1e', '#a8291a', '#4e1514'];   // the shared fire ramp (tools/art/onramps.py R['fire'])

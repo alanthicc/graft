@@ -459,7 +459,8 @@ function updateEnemyBullets(dt) {
     // going until it leaves (up to 40 s more). Held and caged shots (standing still) still time out as before
     if (b.life > 0 && (b.life -= dt) <= 0 && (b.ext || 0) < 20 && b.vx * b.vx + b.vy * b.vy > 16 && b.x > fieldL() - 10 && b.x < fieldR() + 10 && b.y > -10 && b.y < H + 10) { b.life += 2; b.ext = (b.ext || 0) + 1; }
     if (!live || b.life <= 0 || b.ghost) continue;
-    const dx = b.x - p.x, dy = b.y - p.y, d2 = dx * dx + dy * dy;
+    const dx = b.x - p.x, dy = b.y - p.y, d2 = b.lance ? lanceDist2(b, p.x, p.y) : dx * dx + dy * dy;
+    if (b.lance && b.y > H - 10 && !b.splintered) { b.splintered = true; spark(b.x, H - 6, 8, '#ffd0d4', 130); }
     if (d2 < 64 * 64) nearD = Math.min(nearD, Math.sqrt(d2));
     const hitR = b.r * 0.55 + 1.6;
     if (canDie && d2 < hitR * hitR) { b.life = 0; playerHit(); return; }
@@ -470,7 +471,8 @@ function updateEnemyBullets(dt) {
       let broke = false;
       for (let i = 0; i < gp.length; i += 5) {
         const ex = gp[i] - b.x, ey = gp[i + 1] - b.y, rr = gp[i + 4] + b.r;
-        if (ex * ex + ey * ey < rr * rr && rings[gp[i + 2]][gp[i + 3]]) { if (mutMirror(gp[i + 2], gp[i + 3], b)) { b.life = 0; broke = true; break; } if (b.scorch) scorchPlate(gp[i + 2], gp[i + 3], b); else breakGraft(gp[i + 2], gp[i + 3]); b.life = 0; broke = true; break; }
+        const pd2 = b.lance ? lanceDist2(b, gp[i], gp[i + 1]) : ex * ex + ey * ey;
+        if (pd2 < rr * rr && rings[gp[i + 2]][gp[i + 3]]) { if (mutMirror(gp[i + 2], gp[i + 3], b)) { b.life = 0; broke = true; break; } if (b.scorch) scorchPlate(gp[i + 2], gp[i + 3], b); else breakGraft(gp[i + 2], gp[i + 3]); b.life = 0; broke = true; break; }
       }
       if (broke) continue;
     }
