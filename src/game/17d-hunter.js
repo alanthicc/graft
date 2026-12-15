@@ -398,25 +398,38 @@ function hvMembrane(p, X, Y, key) {
 // of stacking as one outline. Pearls swim round them at alternating speeds, far half behind the hull,
 // near half over the plates; v7 glows/trails/Ready aura stay.
 // Dec 15 v9 (Pat clarification: "snow globe — pearls like snow floating around the Hunter volume"):
-// not rings, not orbiting satellites. Each plate's pearl is suspended at a fixed point inside an
-// ellipsoid volume round the ship (stratified heights, golden-angle spread, varied depth), drifting
-// slowly with a tiny swirl; banking sloshes the whole globe a few px against the lean. Far pearls
-// draw behind the hull, near pearls cross in front, size/alpha by depth — the hug is the volume
-// itself. The membrane is the globe skin: a faint stepped ellipse + glass highlight, bright green,
-// cyan only at Ready. No film arcs, no trails: snow doesn't stream.
-const HV_PEARL = { d: [7, 8, 9] };
+// pearls suspended through an ellipsoid volume, globe skin membrane. Superseded same morning:
+// Dec 15 v10 (Pat picked variant A off the sheet: "Gyroscope is closest", then "Tilt gyroscopic
+// rings different arcs just a bit"): three tilted great-circle bands on one invisible ellipsoid
+// hugging the Hunter — outer band reaching just a bit past wingtips and nose/tail, inner two
+// inside her span — each band on its own arc so they cross like a gyroscope instead of stacking
+// as one outline. True 3D: each band is a great circle (orthonormal u/v basis), the whole sphere
+// precesses slowly and each band's pearls drift along it at alternating speeds, so pearls swim
+// round her, passing behind the hull on the far side and crossing in front on the near side,
+// size/alpha by depth. Banking leans the sphere. The membrane is bright-green film strung
+// between neighbouring pearls along a band (gaps where bare stay gaps), cyan only at Ready.
+// No globe skin, no bubble outline; the core stays exposed inside the wrap.
+const HV_PEARL = { d: [7, 8, 9],
+  // great-circle bases, one per graft ring: u/v orthonormal, tilts differ so bands cross
+  u: [[1, 0, 0], [0.5, 0.866, 0], [-0.5, 0.866, 0]],
+  v: [[0, 0.42, 0.91], [-0.6, 0.35, 0.72], [0.6, 0.35, 0.72]],   // steep tilts: bands project as elongated crossing ellipses, not one circle
+  rad: [0.86, 0.94, 1.02],            // x50 / y56 base: outer band just past hull edges
+  drift: [0.11, -0.085, 0.065],        // pearls swim along their band, alternating
+  prec: [0.045, -0.035, 0.028] };      // bands precess at their own slow rates
 function hvPearlPos(ri, si, X, Y, p) {
-  const i = [0, 6, 18][ri] + si;   // global slot 0..35
   const bank = clamp(p.bank || 0, -1, 1);
   const k = (0.92 + 0.08 * shellK) * (1 - 0.06 * hvK);
-  const yy = -0.92 + 1.84 * ((i * 13) % 36 + 0.5) / 36;
-  const a = i * 2.399963 + t * 0.03;   // golden angle + a barely-there swirl
-  let rr = Math.sqrt(Math.max(0.05, 1 - yy * yy)) * (0.38 + 0.58 * ((i * 29) % 17) / 16);
-  if (rr < 0.24) rr = 0.24;
-  const driftX = Math.sin(t * 0.45 + i * 1.7) * 1.6, driftY = Math.sin(t * 0.6 + i * 2.3) * 2;
-  const z = Math.sin(a) * rr;
-  return { x: Math.round(X + (Math.cos(a) * rr * 54 + driftX - bank * 4) * k),
-           y: Math.round(Y + 2 + (yy * 58 + driftY) * k), z, far: z < 0 };
+  const a = si / RING_N[ri] * TAU + ri * 0.7 + t * HV_PEARL.drift[ri];
+  const u = HV_PEARL.u[ri], v = HV_PEARL.v[ri], ca = Math.cos(a), sa = Math.sin(a);
+  let x = ca * u[0] + sa * v[0], y = ca * u[1] + sa * v[1], z = ca * u[2] + sa * v[2];
+  // precession: slow turn round the vertical axis (own rate per band) + a small nod, bank lean
+  const pr = t * HV_PEARL.prec[ri] + bank * 0.16, cp = Math.cos(pr), sp = Math.sin(pr);
+  const x2 = x * cp + z * sp; z = -x * sp + z * cp; x = x2;
+  const nod = Math.sin(t * 0.21 + ri * 2.1) * 0.07, cn = Math.cos(nod), sn = Math.sin(nod);
+  const y2 = y * cn - z * sn; z = y * sn + z * cn; y = y2;
+  const r = HV_PEARL.rad[ri];
+  return { x: Math.round(X + (x * 50 * r + bank * 3) * k),
+           y: Math.round(Y + 2 + y * 56 * r * k), z, far: z < 0 };
 }
 function hvMemPearls(p, X, Y, layer) {   // layer 'far' = behind hull, 'near' = over plates; undefined = both
   if (!bioLook || state === 'title') return;
@@ -425,23 +438,27 @@ function hvMemPearls(p, X, Y, layer) {   // layer 'far' = behind hull, 'near' = 
     const g = rings[ri][si]; if (!g || g.fly > 0) continue;
     pearls.push({ ri, si, pos: hvPearlPos(ri, si, X, Y, p), pop: clamp(1 - (t - (HV_MEM.born[ri * 100 + si] ?? -9)) / 0.35, 0, 1) });
   }
-  // globe skin: faint stepped ellipse + glass highlight; far pass draws the whole skin behind the
-  // hull, near pass redraws only the lower front arc over the plates so the volume wraps her
-  if (pearls.length) {
-    const breathe = 0.5 + 0.5 * Math.sin(t * 2.2), k = (0.92 + 0.08 * shellK) * (1 - 0.06 * hvK);
-    const bank = clamp(p.bank || 0, -1, 1), cx = X - bank * 4 * k, cy = Y + 2;
-    const skinA = al * Math.min(1, pearls.length / 12) * (0.16 + 0.05 * breathe + (ogReady ? 0.3 * heartBeat() : 0));
-    ctx.fillStyle = ogReady ? '#5fdcff' : '#86efac';
-    for (let i = 0; i < 72; i++) {
-      const a = i / 72 * TAU;
-      if (layer === 'near' && Math.sin(a) < 0.15) continue;   // near: lower front arc only
-      ctx.globalAlpha = skinA * (layer === 'near' ? 0.8 : 1);
-      ctx.fillRect(Math.round(cx + Math.cos(a) * 56 * k), Math.round(cy + Math.sin(a) * 60 * k), 2, 2);
-    }
-    if (layer !== 'near') {   // glass highlight, upper left
-      ctx.globalAlpha = skinA * 1.6; ctx.fillStyle = '#dcfff0';
-      for (let i = 0; i <= 10; i++) { const a = Math.PI * (0.72 + i / 10 * 0.42);
-        ctx.fillRect(Math.round(cx + Math.cos(a) * 50 * k), Math.round(cy + Math.sin(a) * 54 * k), 2, 2); }
+  // membrane film: bright-green stepped strands strung between neighbouring pearls along each
+  // band, sampled along the great circle so the strand curves with the sphere; a segment draws
+  // in the layer its depth puts it in, so film passes behind the hull and crosses in front.
+  // Gaps where you are bare stay gaps — no strand, no bubble outline. Cyan only at Ready.
+  {
+    const bySlot = {};
+    for (const pl of pearls) bySlot[pl.ri * 100 + pl.si] = pl;
+    ctx.fillStyle = ogReady ? '#5fdcff' : '#4ade80';
+    for (const pl of pearls) {
+      const nxt = bySlot[pl.ri * 100 + (pl.si + 1) % RING_N[pl.ri]];
+      const steps = nxt ? 14 : 3;   // lone pearl gets a short stub of film, not a strand
+      for (let i = 0; i <= steps; i++) {
+        const u = i / steps;
+        const q = hvPearlPos(pl.ri, pl.si + u * (nxt ? 1 : 0.22), X, Y, p);
+        if (layer && q.far !== (layer === 'far')) continue;
+        const fade = nxt ? Math.sin(u * Math.PI) * 0.7 + 0.3 : 1 - u;
+        ctx.globalAlpha = al * fade * (q.far ? 0.13 : 0.26) * (ogReady ? 1 + heartBeat() * 0.9 : 1);
+        ctx.fillRect(q.x - 1, q.y - 1, 3, 3);
+        ctx.globalAlpha = al * fade * (q.far ? 0.22 : 0.42) * (ogReady ? 1 + heartBeat() * 0.9 : 1);
+        ctx.fillRect(q.x, q.y, 1, 1);
+      }
     }
     ctx.globalAlpha = al;
   }
