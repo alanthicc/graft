@@ -42,7 +42,7 @@ function startCrown() {
   holdTimeline = true; thornsFlag = true;
   showNamePlate('THE PALE ADMIRAL', 'GUARDIAN', 'THE FLAGSHIP GREW INTO THE SPIRE', '#ff6b7e', 3.6); sfx.alarm();
   const e = spawn({ type: 'crown', name: 'THE PALE ADMIRAL', guardian: true, x: 180, y: -200, hp: 0, maxhp: 0, boss: true, big: true, invuln: true, noTouch: true, noSteal: true,
-    score: 60000, deathTilt: -1, stage: 1, stages: 3, childMax: CR_ORG_N * CR_ORG_HP, boxes: [], phase: 'enter', ent: 0, s: 0, slide: H + 200, em: {}, tt: 0, spin: 0,
+    score: 60000, deathTilt: -1, deathLen: 3.8, stage: 1, stages: 3, childMax: CR_ORG_N * CR_ORG_HP, boxes: [], phase: 'enter', ent: 0, s: 0, slide: H + 200, em: {}, tt: 0, spin: 0,
     ax: 180, bays: [], bite: null, hullY: -320, deathBoxes: [[0, 0, 60], [-50, -40, 44], [50, -40, 44], [0, 70, 40]],
     update: crUpdate, draw: crDraw, dyingFx: admDying,
     onDeath(e) {
@@ -402,10 +402,38 @@ function admSteal(e, b) {
 }
 function admDying(e, dt) {
   const d = e.dying, T = d.t;
-  e.hullY = (e.hullY || e.y) - dt * 12;
+  // death cinema: retreating hull drops back into view shuddering, splits at chest seam, halves tumble
+  // outward/down past Wren, shattered mask falls last through centre. No bullets; shake/slomo stay death-only.
+  e.hullY += (-24 - (e.hullY ?? e.y)) * Math.min(1, dt * 0.85);
   if (Math.random() < dt * 16) explode(e.x + rand(-70, 70), e.y + rand(-60, 60), 1.4);
   if (!d.groaned && T >= 0.1) { d.groaned = 1; if (bioSfx.groan) bioSfx.groan(); }
   if (T > 0.9 && !d.snapped) { d.snapped = 1; shake = Math.max(shake, 0.8); if (bioSfx.snap) bioSfx.snap(true); }
+  d.admFalls = d.admFalls || [];
+  if (T >= 1.15 && !d.split) { d.split = 1; shake = Math.max(shake, 0.7); if (bioSfx.snap) bioSfx.snap(true);
+    for (const side of [-1, 1]) d.admFalls.push({ kind: 'half', side, x: 180, y: e.hullY, vx: side * 58, vy: 34, rot: 0, vr: side * 0.48, t: 0 }); }
+  if (T >= 2.05 && !d.maskFall) { d.maskFall = 1;
+    d.admFalls.push({ kind: 'mask', side: 0, x: 180, y: e.hullY + 325, vx: 0, vy: 26, rot: 0, vr: 0.18, t: 0 }); }
+  for (const f of d.admFalls) { f.t += dt; f.vy += dt * 118; f.x += f.vx * dt; f.y += f.vy * dt; f.rot += f.vr * dt; }
+  d.admFalls = d.admFalls.filter(f => f.y < H + 620);
+}
+function admDeathDraw(e, maskOnly) {
+  const falls = e.dying && e.dying.admFalls && e.dying.admFalls.filter(f => maskOnly ? f.kind === 'mask' : f.kind !== 'mask');
+  if (!falls || !falls.length) return false;
+  for (const f of falls) {
+    ctx.save(); ctx.imageSmoothingEnabled = false; ctx.translate(f.x, f.y); ctx.rotate(f.rot);
+    if (f.kind === 'half') {
+      ctx.beginPath(); ctx.rect(f.side < 0 ? -430 : 0, -560, 430, 1120); ctx.clip();
+      spr('bio_adm2_hull', 0, 0, ADM2_HULL_SC, 0);
+      ctx.fillStyle = 'rgba(255,120,90,0.5)'; ctx.fillRect(f.side < 0 ? -3 : 0, -420, 3, 760);   // burning seam
+    } else {
+      ctx.beginPath(); ctx.ellipse(0, 0, 72, 92, 0, 0, TAU); ctx.clip();
+      spr('bio_adm2_hull', 0, -325, ADM2_HULL_SC, 0);   // mask region of hull, falling last
+      ctx.strokeStyle = 'rgba(20,14,20,0.9)'; ctx.lineWidth = 2;
+      for (let i = 0; i < 7; i++) { const a = i * 2.399 + 0.4; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.cos(a) * 66, Math.sin(a) * 84); ctx.stroke(); }
+    }
+    ctx.restore();
+  }
+  return true;
 }
 function crDraw(e) {
   const FL0 = FL;
@@ -470,7 +498,7 @@ function crDraw(e) {
     return;
   }
   // act 3: the damaged flagship drifts up and away, the heart comes at you
-  if (e.hullY > -560) {
+  if (!admDeathDraw(e, false) && e.hullY > -560) {
     ctx.save(); ctx.globalAlpha = clamp(1 - Math.max(0, -e.hullY - 60) / 240, 0.25, 1);
     spr('bio_adm2_hull', 180, e.hullY, ADM2_HULL_SC, 0);   // no free-rotation tilt (Claude Dec 14)
     ctx.restore();
@@ -495,7 +523,7 @@ function crDraw(e) {
   const beatHz = 5 + 7 * (1 - Math.max(0, e.hp) / e.maxhp);
   const pulse = 0.6 + 0.4 * Math.sin(e.t * beatHz);
   glowDot(e.x, e.y + 6, 30 * pulse + 12, e.punish > 0 ? 'rgba(150,255,200,0.4)' : 'rgba(255,90,110,0.35)');
-  admBiteDraw(e); bioReticleDraw(e);
+  admDeathDraw(e, true); admBiteDraw(e); bioReticleDraw(e);
 }
 
 // Falling shells: rotsprite turn frames baked at art size (15-degree steps, nearest pixel), small

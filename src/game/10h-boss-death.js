@@ -60,7 +60,8 @@ function wreckFall(x, y, k) {
 }
 function bossDying(e, dt) {
   const d = e.dying; d.t += dt;
-  const T = d.t, u = clamp((T - DEATH_A) / (DEATH_LEN - DEATH_A), 0, 1);
+  const LEN = e.deathLen || DEATH_LEN, A = DEATH_A * LEN / DEATH_LEN, B = DEATH_B * LEN / DEATH_LEN;
+  const T = d.t, u = clamp((T - A) / (LEN - A), 0, 1);
   // shudder, sink and tilt, harder as it goes
   const sh = 1.5 + 6 * u;
   e.x = d.bx + rand(-sh, sh); e.y = d.by + 26 * u * u + rand(-sh, sh) * 0.6;
@@ -75,7 +76,7 @@ function bossDying(e, dt) {
     parts.push({ x, y, vx: rand(-15, 15), vy: rand(-30, -5), life: 1.1, max: 1.1, size: rand(8, 14), kind: 'smoke' });
   }
   // the breaches: blasts across the body, armour spraying off
-  if (T >= DEATH_A && T < DEATH_B && T >= d.nextBlast) {
+  if (T >= A && T < B && T >= d.nextBlast) {
     d.nextBlast = T + rand(0.1, 0.17);
     const [x, y] = deathPoint(e, 0.9);
     explode(x, y, rand(1.3, 2.1)); spark(x, y, 8, '#ffd79a', 180);
@@ -84,12 +85,12 @@ function bossDying(e, dt) {
     if (gate('deathBlast', 90)) sfx.boom(Math.random() < 0.35, x);
   }
   // critical: white pulses, faster and faster, sparks drawn into the core
-  if (T >= DEATH_B) {
+  if (T >= B) {
     if (!d.crit) { d.crit = true; d.critSnd = bossSnd(e, 'Crit', 0.75); }
-    if (T >= d.nextFlash) { const v = (T - DEATH_B) / (DEATH_LEN - DEATH_B); d.nextFlash = T + 0.16 * (1 - v) + 0.035; e.flashT = 0.05; if (!d.critSnd && gate('deathTick', 40)) tone(500 + 900 * v, 0.05, 'square', 0.05); }
+    if (T >= d.nextFlash) { const v = (T - B) / (LEN - B); d.nextFlash = T + 0.16 * (1 - v) + 0.035; e.flashT = 0.05; if (!d.critSnd && gate('deathTick', 40)) tone(500 + 900 * v, 0.05, 'square', 0.05); }
     for (let i = 0; i < 3; i++) { const a = rand(0, TAU), r = rand(70, 140); parts.push({ x: e.x + Math.cos(a) * r, y: e.y + Math.sin(a) * r, vx: -Math.cos(a) * r * 3.2, vy: -Math.sin(a) * r * 3.2, life: 0.3, max: 0.3, size: 2, kind: 'spark', color: '#ffe6f2' }); }
   }
-  if (T >= DEATH_LEN) {
+  if (T >= LEN) {
     // the bloom: a white flash, a shockwave ring, then the boss's own death
     flash = Math.max(flash, e.type === 'helio' ? 0.25 : 0.9); if (!e.elite) shake = Math.max(shake, 1); hitStop = Math.max(hitStop || 0, 0.15);   // the Heliostat's sun is its own light: a short pop, not a wash
     deathRings.push({ x: e.x, y: e.y, t0: t });
