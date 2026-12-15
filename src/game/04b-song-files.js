@@ -93,6 +93,7 @@ function recFollow() {
 // called by musicTick: true while a recorded song plays (or is still loading) for this song, so the band stays quiet
 function recTick(want) {
   recFollow();
+  if (typeof bioBreathTick === "function") bioBreathTick(0.025);   // Dec 14 overnight: bio S2 song breathes with the hushes (11a2d); open everywhere else
   if (rec.noteT > 0) rec.noteT -= 0.025;
   const slot = recSlot(want);
   // fetch ahead: the boss song of the stage being played, and the title song on the menus
