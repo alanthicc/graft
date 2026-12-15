@@ -58,7 +58,7 @@ function startOssuary(o) {
       flash = Math.max(flash, FLASH_WASH + 0.04); cancelBullets(); e.shells = []; bossRef = null;
       for (const [u, v] of [[60, 110], [182, 110], [121, 230]]) { const [x, y] = osAt(e, u, v); explode(x, y, 2.4); }
       bigBlast(e.x, e.y + 10, 120, 20); shake = Math.max(shake, 1.2);
-      if (e.mid) { if (stageStats) stageStats.ossDown = true; holdTimeline = false; bioAfterWarden(e.x, e.y + 20); }
+      if (e.mid) { if (stageStats) stageStats.ossDown = true; holdTimeline = false; bioAfterWarden(e.x, e.y + 20); bioWreckStart(e); }
       else startVictory(e); } });
   underAll(e); bossRef = e; if (!mid) e.song = 'bmatriarch';
   osPhase(e, 1);

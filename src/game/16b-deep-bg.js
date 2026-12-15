@@ -138,7 +138,7 @@ function bioStreaks() {
 function drawOrbit() {
   ctx.fillStyle = '#04050c'; ctx.fillRect(-20, -20, W + 40, H + 40);
   deepTile(bioLook && artOk('bio_far') ? 'bio_far' : 'space_far', bioLook ? 0.08 : 0.05);   // Dec 12 (Pat): his Gemini deep-space layer in the bio Stage 2; fast pass: it drifts a little quicker
-  if (bioLook) { bioPlanet(); bioMidLayers(); }
+  if (bioLook) { bioPlanet(); bioMidLayers(); bioWreck(); }
   if (bioLook) { bioStreaks(); bioNearLayer(); }
   // twinkle: a few stars flare and fade
   ctx.globalCompositeOperation = 'lighter';
