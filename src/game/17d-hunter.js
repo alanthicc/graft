@@ -196,7 +196,7 @@ function hvSash(k, X, Y, root, off, ph, vx, ax, bankImp, spin, dt) {
 // Everything is cached per bank frame + band + ready + tear state, built lazily from the current art: no new
 // PNGs, nothing per frame but one drawImage. Membrane behind the hull, sash tails after it, bullets on top.
 const HV_MEM = { cache: {}, torn: {}, tornN: 0, capX: {}, prevN: 0, prevSlots: null, tears: [], pulseT: -9, fill: 0, born: {} };
-const HV_MEM_COL = ['#174d31', '#237a49', '#3da35d'];
+const HV_MEM_COL = ['#174d31', '#2e9e5b', '#63e08a'];   // Dec 15 v5: brighter green film (Pat: cyan or bright green; cyan stays Ready-only)
 function hvMemDilate(src, r, w, h) {
   let cur = document.createElement('canvas'); cur.width = w; cur.height = h;
   cur.getContext('2d').drawImage(src, 0, 0);
@@ -322,7 +322,7 @@ function hvMembrane(p, X, Y, key) {
       for (const id of HV_MEM.prevSlots) {
         if (slots.includes(id) || HV_MEM.tears.length >= 3) continue;
         const [sx, sy] = slotPos(Math.floor(id / 100), id % 100);
-        HV_MEM.tears.push({ a: Math.atan2(sy - p.y, sx - p.x), t0: t });
+        HV_MEM.tears.push({ a: Math.atan2(sy - p.y, sx - p.x), t0: t, id });   // id: v5 pearl tear rings at the lost pearl's orbit spot
       }
     } else if (drop > 5) HV_MEM.tears.length = 0;
   }
@@ -347,7 +347,7 @@ function hvMembrane(p, X, Y, key) {
   }
   const s = SPR[key], d = ART_DIM[key], al = ctx.globalAlpha;
   const breathe = 0.5 + 0.5 * Math.sin(t * 2.2);
-  ctx.globalAlpha = al * (0.13 + 0.025 * band + 0.02 * breathe + (ogReady ? 0.06 * heartBeat() : 0));
+  ctx.globalAlpha = al * (0.05 + 0.012 * band + 0.01 * breathe + (ogReady ? 0.04 * heartBeat() : 0));   // v5: sac is a faint wash; the membrane is the pearl film
   ctx.drawImage(cv, Math.round(X - s.w / 2 - (d.px || 0)), Math.round(Y - s.h / 2 - (d.py || 0)));
   ctx.globalAlpha = al;
   // graft ripple: dim, gone in a quarter second, never a standing glow
@@ -371,28 +371,81 @@ function hvMembrane(p, X, Y, key) {
     }
   }
 }
-// Dec 15 v4 (Pat flight: v3 webbing was harder to read than v2): back to contents, not container, but
-// answering Claude's doubling catch — each stronger pink seed bead is centred exactly on its plate slot,
-// so plate and bead read as one grafted seed with a bright carried core, not two markers side by side.
-// The sac film is much thinner than v2, a faint carrier rather than a bubble wall; fill is countable
-// things, a crack visibly takes one away, and the heart/core stays clear and always exposed.
-function hvMemBeads(p, X, Y) {
+// Dec 15 v5 (Pat: "pink pearls of energy floating and wrapping around the Hunter, maybe in a thin
+// see-through membrane of cyan or bright green"): one glossy pink pearl per occupied plate, floating on
+// three slow elliptical orbit bands by ring, alternating direction, far-side pearls smaller and dimmer so
+// the wrap has depth. The membrane is bright-green film arcs between neighbouring pearls on a band (a
+// short stub round a lone pearl), never a full ellipse, so gaps where you are bare stay gaps and nothing
+// reads as a bubble or shield; the core stays exposed inside the wrap. Cyan stays Ready-only: film edges
+// go cyan and pearls pulse. Drawn after drawShellAt (17-draw-ship.js) so plate art never covers a pearl,
+// the v4 rim-halo catch Claude flagged on issue #6; bullets still draw on top. A crack takes a pearl away
+// and leaves a pale broken-film ring at its orbit spot, closing over 4 s; a release is not a tear.
+const HV_PEARL = { rx: [30, 38, 46], ry: [34, 40, 46], sp: [0.25, -0.18, 0.12], d: [7, 8, 9] };
+function hvPearlAt(ri, a, X, Y, p) {
+  const k = 0.85 + 0.15 * shellK, bx = 1 - 0.16 * Math.abs(clamp(p.bank || 0, -1, 1));
+  return { a, x: X + Math.cos(a) * HV_PEARL.rx[ri] * k * bx + (p.bank || 0) * 3, y: Y + 2 + Math.sin(a) * HV_PEARL.ry[ri] * k, far: Math.sin(a) < 0 };
+}
+function hvPearlPos(ri, si, X, Y, p) { return hvPearlAt(ri, si / RING_N[ri] * TAU + ri * 0.7 + t * HV_PEARL.sp[ri], X, Y, p); }
+function hvMemPearls(p, X, Y) {
   if (!bioLook || state === 'title') return;
-  const al = ctx.globalAlpha;
+  const al = ctx.globalAlpha, pearls = [], occ = [{}, {}, {}];
   for (let ri = 0; ri < 3; ri++) for (let si = 0; si < RING_N[ri]; si++) {
     const g = rings[ri][si]; if (!g || g.fly > 0) continue;
-    const [sx, sy] = slotPos(ri, si);
-    const bx = Math.round(X + sx - p.x), by = Math.round(Y + sy - p.y);
-    const pop = clamp(1 - (t - (HV_MEM.born[ri * 100 + si] ?? -9)) / 0.35, 0, 1);
-    const w = ri === 2 ? 10 : 9, h = ri === 2 ? 11 : 10, ex = pop > 0.5 ? 2 : 0;
-    ctx.globalAlpha = al * (0.95);
-    for (let ry = 0; ry < h + ex * 2; ry++) {   // stepped oval, seed-shaped not square
-      const u = Math.abs(ry - (h + ex * 2 - 1) / 2) / ((h + ex * 2) / 2), rw = Math.max(2, Math.round((w + ex * 2) * Math.sqrt(Math.max(0.12, 1 - u * u))));
-      ctx.fillStyle = '#7a1f3d'; ctx.fillRect(bx - (rw >> 1), by - ((h + ex * 2) >> 1) + ry, rw, 1);
-      if (rw > 3) { ctx.fillStyle = pop > 0 ? '#ffd3e2' : '#ff9ec0'; ctx.fillRect(bx - (rw >> 1) + 1, by - ((h + ex * 2) >> 1) + ry, rw - 2, 1); }
+    occ[ri][si] = 1;
+    pearls.push({ ri, si, pos: hvPearlPos(ri, si, X, Y, p), pop: clamp(1 - (t - (HV_MEM.born[ri * 100 + si] ?? -9)) / 0.35, 0, 1) });
+  }
+  // membrane film: arcs between neighbouring pearls, stub round a lone pearl; broken where bare
+  const breathe = 0.5 + 0.5 * Math.sin(t * 2.2);
+  for (let ri = 0; ri < 3; ri++) {
+    const step = TAU / RING_N[ri];
+    for (let si = 0; si < RING_N[ri]; si++) {
+      if (!occ[ri][si]) continue;
+      const nxt = (si + 1) % RING_N[ri], prv = (si + RING_N[ri] - 1) % RING_N[ri];
+      let a0, a1;
+      if (occ[ri][nxt]) { a0 = si / RING_N[ri] * TAU + ri * 0.7 + t * HV_PEARL.sp[ri]; a1 = a0 + step; }
+      else if (!occ[ri][prv]) { const c = si / RING_N[ri] * TAU + ri * 0.7 + t * HV_PEARL.sp[ri]; a0 = c - step * 0.45; a1 = c + step * 0.45; }
+      else continue;
+      const steps = 10;
+      for (let i = 0; i <= steps; i++) {
+        const q = hvPearlAt(ri, a0 + (a1 - a0) * i / steps, X, Y, p), fade = q.far ? 0.55 : 1;
+        ctx.globalAlpha = al * fade * (0.035 + 0.01 * breathe); ctx.fillStyle = '#4ade80';
+        ctx.fillRect(Math.round(q.x) - 2, Math.round(q.y) - 2, 5, 5);
+        ctx.globalAlpha = al * fade * (ogReady ? 0.35 : 0.14); ctx.fillStyle = ogReady ? '#5fdcff' : '#86efac';
+        const nx = Math.cos(q.a), ny = Math.sin(q.a);
+        ctx.fillRect(Math.round(q.x + nx * 4), Math.round(q.y + ny * 4), 2, 2);
+        ctx.fillRect(Math.round(q.x - nx * 4), Math.round(q.y - ny * 4), 2, 2);
+      }
     }
-    ctx.fillStyle = '#e5487c'; ctx.fillRect(bx - 1, by - 1, 3, 4);
-    ctx.fillStyle = '#ffe3ee'; ctx.fillRect(bx - (w >> 1) + 1, by - (h >> 1) + 1, 2, 2);
+  }
+  // crack tears: pale broken-film ring where the pearl was, closing over 4 s
+  for (const tr of HV_MEM.tears) {
+    if (tr.id === undefined) continue;
+    const ri = Math.floor(tr.id / 100), si = tr.id % 100, close = clamp((t - tr.t0) / 4, 0, 1);
+    if (close >= 1 || (rings[ri] && rings[ri][si])) continue;
+    const q = hvPearlPos(ri, si, X, Y, p), r = 6.5 * (1 - close * 0.4);
+    ctx.globalAlpha = al * 0.7 * (1 - close); ctx.fillStyle = '#d9f99d';
+    for (let i = 0; i < 12; i += 2) { const a = i / 12 * TAU + t * 0.6; ctx.fillRect(Math.round(q.x + Math.cos(a) * r), Math.round(q.y + Math.sin(a) * r), 2, 2); }
+  }
+  // pearls last, far side first: glossy stepped discs, rounder and bigger than a seed, white highlight
+  pearls.sort((u, v) => (u.pos.far ? 0 : 1) - (v.pos.far ? 0 : 1));
+  for (const pl of pearls) {
+    const q = pl.pos, bx = Math.round(q.x), by = Math.round(q.y);
+    const d = HV_PEARL.d[pl.ri] + (pl.pop > 0.5 ? 2 : 0) + (ogReady && heartBeat() > 0.5 ? 1 : 0) - (q.far ? 2 : 0);
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.globalAlpha = al * (q.far ? 0.06 : 0.13); ctx.fillStyle = '#ff5f9e';
+    for (let ry = 0; ry < d + 4; ry++) {
+      const u = Math.abs(ry - (d + 3) / 2) / ((d + 4) / 2), rw = Math.max(2, Math.round((d + 4) * Math.sqrt(Math.max(0.1, 1 - u * u))));
+      ctx.fillRect(bx - (rw >> 1), by - ((d + 4) >> 1) + ry, rw, 1);
+    }
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.globalAlpha = al * (q.far ? 0.6 : 0.97);
+    for (let ry = 0; ry < d; ry++) {
+      const u = Math.abs(ry - (d - 1) / 2) / (d / 2), rw = Math.max(2, Math.round(d * Math.sqrt(Math.max(0.1, 1 - u * u))));
+      ctx.fillStyle = '#8a2450'; ctx.fillRect(bx - (rw >> 1), by - (d >> 1) + ry, rw, 1);
+      if (rw > 3) { ctx.fillStyle = pl.pop > 0 || ogReady ? '#ffd3e2' : '#ff8fb8'; ctx.fillRect(bx - (rw >> 1) + 1, by - (d >> 1) + ry, rw - 2, 1); }
+    }
+    ctx.fillStyle = '#e5487c'; ctx.fillRect(bx - 1, by - 1, 2, 3);
+    ctx.fillStyle = '#ffffff'; ctx.fillRect(bx - (d >> 1) + 1, by - (d >> 1) + 1, 2, 2);
   }
   ctx.globalAlpha = al;
 }
@@ -424,7 +477,6 @@ function drawHunter(p, X, Y) {
   ctx.restore();
   hvEngines(p, X, Y, rg, vx, dt);
   spr(key, X, Y, 1, 0);
-  hvMemBeads(p, X, Y);   // Dec 15 v4: strong seed cores centred on the plates, over the hull
   if (!roll && (state === 'play' || state === 'hangar')) { hvPulse(p, X, Y, key); hvSpear(X, Y, key); hvMuzzle(p, X, Y, key); }
   if (HV_LOCK.length) hvLockDraw(X, Y);
   if (Math.abs(k) <= 45) {
