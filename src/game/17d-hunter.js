@@ -386,14 +386,24 @@ function hvMembrane(p, X, Y, key) {
 // from the core, so the heart window stays clear. Spin halved, pearls bob +-1 px, tilt breathes +-2 degrees
 // over ~4 s, positions whole-pixel. Depth split: the far half of each band draws before the hull (in
 // drawHunter), the near half after the plates (17-draw-ship.js), so pearls truly wrap the ship.
-const HV_PEARL = { rx: [30, 38, 46], ry: [13, 16, 20], tilt: [14, -10, 6], sp: [0.12, -0.09, 0.06], d: [7, 8, 9] };
+// Dec 15 v7 (Pat via Claude #6 7740821061: pearls actually orbiting like little satellites, full length of
+// the Hunter, rings spread out, little glows, crank the effects and the Ready aura/motes; cohesive and
+// pleasant at full graft + Ready): bands are steep 3D loops round the ship's long axis — length 56/68/80
+// runs nose-to-tail and past both ends, width 20/28/36 keeps the rotated half-width (<=37 px) inside the
+// wingtips, tilts -26/+17/-7 degrees off vertical so the loops cross instead of stacking. Far half still
+// draws behind the hull, near half over the plates: that split is what sells going around. Each pearl gets
+// a stepped additive halo and a short fading trail along its orbit (no shadowBlur), whiter body with a
+// pink core so it separates from bullet pink, bank leans the loops, Focus tightens them. Bullets draw on
+// top and stay the brightest thing on screen; pearl/aura brightness stays under them.
+const HV_PEARL = { len: [56, 68, 80], wid: [20, 28, 36], tilt: [-26, 17, -7], sp: [0.35, -0.26, 0.18], d: [7, 8, 9] };
 function hvPearlAt(ri, a, X, Y, p, si) {
-  const k = 0.85 + 0.15 * shellK, bx = 1 - 0.16 * Math.abs(clamp(p.bank || 0, -1, 1));
-  const th = (HV_PEARL.tilt[ri] + 2 * Math.sin(t * TAU / 4 + ri * 2.1)) * Math.PI / 180;
-  const ex = Math.cos(a) * HV_PEARL.rx[ri] * k * bx, ey = Math.sin(a) * HV_PEARL.ry[ri] * k;
+  const bank = clamp(p.bank || 0, -1, 1);
+  const k = (0.85 + 0.15 * shellK) * (1 - 0.1 * hvK), bx = 1 - 0.14 * Math.abs(bank);
+  const th = (HV_PEARL.tilt[ri] + bank * 10 + 2 * Math.sin(t * TAU / 4 + ri * 2.1)) * Math.PI / 180;
+  const u = Math.cos(a) * HV_PEARL.len[ri] * k, v = Math.sin(a) * HV_PEARL.wid[ri] * k * bx;
   const bob = si === undefined ? 0 : Math.sin(t * 1.7 + si * 1.3 + ri * 2.4);
-  return { a, x: Math.round(X + ex * Math.cos(th) - ey * Math.sin(th) + (p.bank || 0) * 3),
-           y: Math.round(Y + 2 + ex * Math.sin(th) + ey * Math.cos(th) + bob), far: Math.sin(a) < 0 };
+  return { a, x: Math.round(X + u * Math.sin(th) + v * Math.cos(th) + bank * 4),
+           y: Math.round(Y + 2 - u * Math.cos(th) + v * Math.sin(th) + bob), far: Math.sin(a) < 0 };
 }
 function hvPearlPos(ri, si, X, Y, p) { return hvPearlAt(ri, si / RING_N[ri] * TAU + ri * 0.7 + t * HV_PEARL.sp[ri], X, Y, p, si); }
 function hvMemPearls(p, X, Y, layer) {   // layer 'far' = behind hull, 'near' = over plates; undefined = both
@@ -416,12 +426,12 @@ function hvMemPearls(p, X, Y, layer) {   // layer 'far' = behind hull, 'near' = 
       else if (!occ[ri][prv]) { const c = si / RING_N[ri] * TAU + ri * 0.7 + t * HV_PEARL.sp[ri]; a0 = c - step * 0.45; a1 = c + step * 0.45; }
       else continue;
       if (layer && (Math.sin((a0 + a1) / 2) < 0) !== (layer === 'far')) continue;
-      const steps = 10;
+      const steps = 14;
       for (let i = 0; i <= steps; i++) {
         const q = hvPearlAt(ri, a0 + (a1 - a0) * i / steps, X, Y, p), fade = q.far ? 0.55 : 1;
-        ctx.globalAlpha = al * fade * (0.035 + 0.01 * breathe); ctx.fillStyle = '#4ade80';
+        ctx.globalAlpha = al * fade * (0.06 + 0.02 * breathe + (ogReady ? 0.05 * heartBeat() : 0)); ctx.fillStyle = '#4ade80';
         ctx.fillRect(Math.round(q.x) - 2, Math.round(q.y) - 2, 5, 5);
-        ctx.globalAlpha = al * fade * (ogReady ? 0.35 : 0.14); ctx.fillStyle = ogReady ? '#5fdcff' : '#86efac';
+        ctx.globalAlpha = al * fade * (ogReady ? 0.5 : 0.22); ctx.fillStyle = ogReady ? '#5fdcff' : '#86efac';
         const nd = Math.hypot(q.x - X, q.y - Y - 2) || 1, nx = (q.x - X) / nd, ny = (q.y - Y - 2) / nd;
         ctx.fillRect(Math.round(q.x + nx * 4), Math.round(q.y + ny * 4), 2, 2);
         ctx.fillRect(Math.round(q.x - nx * 4), Math.round(q.y - ny * 4), 2, 2);
@@ -443,19 +453,30 @@ function hvMemPearls(p, X, Y, layer) {   // layer 'far' = behind hull, 'near' = 
   for (const pl of pearls) {
     const q = pl.pos, bx = q.x, by = q.y;
     if (layer && q.far !== (layer === 'far')) continue;
-    const d = HV_PEARL.d[pl.ri] + (pl.pop > 0.5 ? 2 : 0) + (ogReady && heartBeat() > 0.5 ? 1 : 0) - (q.far ? 2 : 0);
+    const hb = ogReady ? heartBeat() : 0;
+    const d = HV_PEARL.d[pl.ri] + (pl.pop > 0.5 ? 2 : 0) + (hb > 0.5 ? 2 : 0) - (q.far ? 2 : 0);
     ctx.globalCompositeOperation = 'lighter';
-    ctx.globalAlpha = al * (q.far ? 0.06 : 0.13); ctx.fillStyle = '#ff5f9e';
-    for (let ry = 0; ry < d + 4; ry++) {
-      const u = Math.abs(ry - (d + 3) / 2) / ((d + 4) / 2), rw = Math.max(2, Math.round((d + 4) * Math.sqrt(Math.max(0.1, 1 - u * u))));
-      ctx.fillRect(bx - (rw >> 1), by - ((d + 4) >> 1) + ry, rw, 1);
+    // trail: fading stepped ghosts back along the orbit, so the satellite motion reads at a glance
+    const dir = Math.sign(HV_PEARL.sp[pl.ri]) || 1;
+    for (let gi = 5; gi >= 1; gi--) {
+      const gq = hvPearlAt(pl.ri, q.a - dir * 0.055 * gi, X, Y, p, pl.si), gd = Math.max(3, d - gi);
+      ctx.globalAlpha = al * (q.far ? 0.05 : 0.11) * (1 - gi / 6) * (1 + hb * 0.6); ctx.fillStyle = '#ff7fb0';
+      ctx.fillRect(gq.x - (gd >> 1), gq.y - (gd >> 1), gd, gd);
+    }
+    // halo: two stepped additive discs, brighter on the Ready heartbeat, still under bullet brightness
+    for (const [hd, ha] of [[d + 12, q.far ? 0.07 : 0.14], [d + 6, q.far ? 0.1 : 0.2]]) {
+      ctx.globalAlpha = al * ha * (1 + hb * 0.8); ctx.fillStyle = '#ff5f9e';
+      for (let ry = 0; ry < hd; ry++) {
+        const u = Math.abs(ry - (hd - 1) / 2) / (hd / 2), rw = Math.max(2, Math.round(hd * Math.sqrt(Math.max(0.1, 1 - u * u))));
+        ctx.fillRect(bx - (rw >> 1), by - (hd >> 1) + ry, rw, 1);
+      }
     }
     ctx.globalCompositeOperation = 'source-over';
     ctx.globalAlpha = al * (q.far ? 0.6 : 0.97);
     for (let ry = 0; ry < d; ry++) {
       const u = Math.abs(ry - (d - 1) / 2) / (d / 2), rw = Math.max(2, Math.round(d * Math.sqrt(Math.max(0.1, 1 - u * u))));
-      ctx.fillStyle = '#8a2450'; ctx.fillRect(bx - (rw >> 1), by - (d >> 1) + ry, rw, 1);
-      if (rw > 3) { ctx.fillStyle = pl.pop > 0 || ogReady ? '#ffd3e2' : '#ff8fb8'; ctx.fillRect(bx - (rw >> 1) + 1, by - (d >> 1) + ry, rw - 2, 1); }
+      ctx.fillStyle = '#a83a68'; ctx.fillRect(bx - (rw >> 1), by - (d >> 1) + ry, rw, 1);
+      if (rw > 3) { ctx.fillStyle = pl.pop > 0 || ogReady ? '#fff0f5' : '#ffe3ee'; ctx.fillRect(bx - (rw >> 1) + 1, by - (d >> 1) + ry, rw - 2, 1); }
     }
     ctx.fillStyle = '#e5487c'; ctx.fillRect(bx - 1, by - 1, 2, 3);
     ctx.fillStyle = '#ffffff'; ctx.fillRect(bx - (d >> 1) + 1, by - (d >> 1) + 1, 2, 2);
@@ -507,27 +528,31 @@ function drawHunter(p, X, Y) {
 const HV_MOTES = [];
 function hvAura(X, Y, k) {
   if (k) return;   // not in the victory roll
-  const br = 0.5 + 0.5 * Math.sin(t * 3), f = Math.min(1, ogReadyT + buzzFlare * 0.7);
-  glowDot(X, Y + 4, 40 + 6 * br + 14 * f, 'rgba(95,220,255,' + (0.13 + 0.07 * br + 0.25 * f).toFixed(3) + ')');
-  glowDot(X, Y + 2, 20 + 3 * br, 'rgba(160,240,255,' + (0.12 + 0.06 * br).toFixed(3) + ')');
-  const ph = (t % 2) / 2, rr = 24 + ph * 34, ra = (1 - ph) * (1 - ph) * 0.4, al = ctx.globalAlpha;
+  const br = 0.5 + 0.5 * Math.sin(t * 3), f = Math.min(1, ogReadyT + buzzFlare * 0.7), big = bioLook ? 1 : 0, hb = heartBeat();
+  // Dec 15 v7 (Pat: crank up the Ready aura and motes, these games go big): bio aura roughly doubles,
+  // pulsing on the heartbeat with the pearls; still under the hull and under enemy bullets
+  glowDot(X, Y + 4, 40 + 6 * br + 14 * f + big * (22 + 10 * hb), 'rgba(95,220,255,' + (0.13 + 0.07 * br + 0.25 * f + big * (0.08 + 0.1 * hb)).toFixed(3) + ')');
+  glowDot(X, Y + 2, 20 + 3 * br + big * (14 + 6 * hb), 'rgba(160,240,255,' + (0.12 + 0.06 * br + big * (0.08 + 0.08 * hb)).toFixed(3) + ')');
+  if (big) glowDot(X, Y + 4, 84 + 14 * br + 18 * hb, 'rgba(74,222,128,' + (0.05 + 0.04 * br + 0.05 * hb).toFixed(3) + ')');   // green wash ties aura to the pearl film
+  const ph = (t % 2) / 2, rr = 24 + ph * (34 + big * 30), ra = (1 - ph) * (1 - ph) * (0.4 + big * 0.25), al = ctx.globalAlpha;
   ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = al * ra; ctx.strokeStyle = '#5fdcff'; ctx.lineWidth = 2;
   ctx.beginPath(); ctx.ellipse(X, Y + 4, rr, rr * 0.82, 0, 0, TAU); ctx.stroke();
+  if (big) { const ph2 = ((t + 1) % 2) / 2, rr2 = 24 + ph2 * 64; ctx.globalAlpha = al * (1 - ph2) * (1 - ph2) * 0.45; ctx.strokeStyle = '#86efac'; ctx.beginPath(); ctx.ellipse(X, Y + 4, rr2, rr2 * 0.82, 0, 0, TAU); ctx.stroke(); }
   ctx.globalAlpha = al; ctx.globalCompositeOperation = 'source-over';
   // motes: a few at a time from along the wing blades, drifting up and back as the ship flies, fading out
-  if (state === 'play' && Math.random() < 0.35) {
+  if (state === 'play' && Math.random() < (bioLook ? 0.95 : 0.35)) {
     const sd = Math.random() < 0.5 ? -1 : 1, u = Math.random();
     HV_MOTES.push({ x: sd * (8 + u * 40), y: 2 + u * 24, vx: sd * (4 + Math.random() * 8), vy: -(14 + Math.random() * 16), a: 0 });
   }
   ctx.globalCompositeOperation = 'lighter';
   for (let i = HV_MOTES.length - 1; i >= 0; i--) {
     const m = HV_MOTES[i]; m.a += 1 / 60; m.x += m.vx / 60; m.y += m.vy / 60;
-    if (m.a > 0.9) { HV_MOTES.splice(i, 1); continue; }
-    ctx.globalAlpha = al * (1 - m.a / 0.9) * 0.85; ctx.fillStyle = m.a < 0.25 ? '#e8fffe' : '#5fdcff';
-    ctx.fillRect(Math.round(X + m.x) - 1, Math.round(Y + m.y) - 1, 2, 2);
+    if (m.a > (bioLook ? 1.3 : 0.9)) { HV_MOTES.splice(i, 1); continue; }
+    ctx.globalAlpha = al * Math.max(0, 1 - m.a / (bioLook ? 1.3 : 0.9)) * 0.9; ctx.fillStyle = m.a < 0.25 ? '#e8fffe' : (i % 3 ? '#5fdcff' : '#86efac');
+    const ms = bioLook && i % 4 === 0 ? 3 : 2; ctx.fillRect(Math.round(X + m.x) - 1, Math.round(Y + m.y) - 1, ms, ms);
   }
   ctx.globalAlpha = al; ctx.globalCompositeOperation = 'source-over';
-  if (HV_MOTES.length > 40) HV_MOTES.splice(0, HV_MOTES.length - 40);
+  if (HV_MOTES.length > (bioLook ? 110 : 40)) HV_MOTES.splice(0, HV_MOTES.length - (bioLook ? 110 : 40));
 }
 
 // Dec 12 (Pat: "The outline when Overgrowth Ready is gone, can we add that back?"): the same breathing outline the other
