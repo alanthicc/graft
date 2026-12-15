@@ -298,7 +298,7 @@ function drawInfected(p) {
   }
   ctx.globalAlpha = 1;
   drawShellAt(p.x, p.y, liveShell(), shellK);
-  if (hv) hvMemPearls(p, X, Y);   // Dec 15 v5: orbiting graft pearls over the plates, under the bullets
+  if (hv) hvMemPearls(p, X, Y, 'near');   // Dec 15 v6: near half of the tilted pearl bands over the plates (far half behind hull in drawHunter), under the bullets
   drawGraftLock(p.x, p.y);
   drawBuzz();
   if (relHeld && !relDone && relHeldT > 0.08 && graftCount()) {
