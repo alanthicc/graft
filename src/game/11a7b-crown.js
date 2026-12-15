@@ -6,7 +6,7 @@
 // starboard bay, then chest (fin roots gate the heart). Bite held out. The old act 1 keel climb was cut
 // on Pat's verdict; admAct1/organs remain below, unspawned.
 const CR_ORG_N = 9, CR_ORG_HP = 60, CR_SPD = 0.13, CR_FAST = 2.4, CR_ENTER = 3.2;
-const ADM_BAY_HP = 300, ADM_HEART_HP = 650, ADM_SC = 1.35, ADM_ROOT_HP = 220, ADM_BATT_HP = 190, ADM_POD_HP = 180;   // rig slice: 330 art px -> ~445 wide, wingtips off-screen (Pat: bigger even if off-screen)
+const ADM_BAY_HP = 255, ADM_HEART_HP = 650, ADM_SC = 1.35, ADM_ROOT_HP = 220, ADM_BATT_HP = 160, ADM_POD_HP = 180, ADM_FACE_HP = 260;   // Dec 15 face fight: bay/battery trimmed ~15% so face window adds spectacle, not grind   // rig slice: 330 art px -> ~445 wide, wingtips off-screen (Pat: bigger even if off-screen)
 // Dec 14 spectacle rig (Pat: hull double 880x1250 layout, three keeper parts): layout px -> game units
 const ADM2 = 0.82, ADM2_HULL_SC = 1, ADM2_SH_SC = 1, ADM2_HEART_SC = 1, ADM2_FREE_SC = 1;   // sprites baked at drawn size (Claude pixel rule)
 const CR_ORG_A = (i) => -1.3 - 0.45 * i, CR_KNOT_A = -5.55, CR_KNOT_Y = 150;
@@ -176,7 +176,19 @@ function admChestStart(e) {
     bioMark(() => ({ x: o.x, y: o.y, r: 30, live: !o.dead && e.stage === 2 && e.sec === 'chest', broke: o.dead, hit: o.flashT > 0, lk: lockOn === o, ready: !!o.avail }), side < 0 ? 0.4 : 0.8);
     return o;
   });
-  e.childMax = ADM_ROOT_HP * 2;
+  // Dec 15 (Pat via Claude #3): mask face-core is last guard; heart stays seated until face breaks
+  const fo = spawn({ type: 'adm_face', part: true, bigPart: true, parent: e, big: true, noTouch: true,
+    x: 180, y: 355, hp: ADM_FACE_HP, maxhp: ADM_FACE_HP, score: 12000, em: {}, tt: 0, boxes: [], invuln: true,
+    update(o, dt) { o.t += dt; [o.x, o.y] = admFace(o.parent);
+      o.avail = o.parent.stage === 2 && o.parent.sec === 'chest' && o.parent.roots.every(q => q.dead) && (o.parent.doorOpen || 0) > 0.8 && admAvail(o);
+      o.invuln = !o.avail; },
+    draw() {},
+    onDeath(o) { const p = o.parent; if (p.stage !== 2) return;
+      flash = Math.max(flash, FLASH_WASH + 0.08); cancelBullets(); partBlast(o.x, o.y, 46, 10, 0);
+      bioSfx.snap(true); spark(o.x, o.y, 36, '#e8e2d4', 280); admAct3Start(p); } });
+  fo.boxes = [[0, 0, 26]]; e.face = fo;
+  bioMark(() => ({ x: fo.x, y: fo.y, r: 26, live: !fo.dead && e.stage === 2 && e.sec === 'chest' && e.roots.every(q => q.dead), broke: fo.dead, hit: fo.flashT > 0, lk: lockOn === fo, ready: !!fo.avail }), 0.2);
+  e.childMax = ADM_ROOT_HP * 2 + ADM_FACE_HP;
 }
 function admAct2(e, dt) {
   e.tt += dt;
@@ -204,7 +216,7 @@ function admAct2(e, dt) {
     tone(140, 0.4, 'sine', 0.05, 0.64);
   });
   // pink graftable laser sweeps from the mask face, crossing the lane the births pushed you into
-  bioEvery(e, 'sweep', e.sec === 'port' ? 7.5 : 7.0, 3.4, () => {   // second shoulder adapts
+  bioEvery(e, 'sweep', e.face && e.face.avail ? 5.0 : e.sec === 'port' ? 7.5 : 7.0, 3.4, () => {   // second shoulder adapts
     const [fx, fy] = admFace(e), dir = (e.sweepN = (e.sweepN || 0) + 1) % 2 ? 1 : -1;
     laser(e, { ox: fx - e.x, oy: fy - e.y, a: Math.PI / 2 - dir * 0.62, av: dir * 0.42, warn: 1.25, burn: 2.6, w: 3.2, track: false, widePreview: true });
   });
@@ -222,11 +234,11 @@ function admAct2(e, dt) {
   if (e.sec === 'chest') e.breathGap = bioCurtainTick(e, dt, 150, (e.roots || []).filter(o => o.dead).length);
   bioEvery(e, 'spear', 3.0, 2.4, () => { const [fx, fy] = admFace(e), a = aim(fx, fy);
     for (const s of [-1, 1]) bioSpear(fx + s * 10, fy + 8, a + s * 0.16, 278, 5, 6); });
-  if ((e.sec === 'chest' && e.roots.length && e.roots.every(o => o.dead) && (e.revealT || 0) > 1.8) || T > 85) admAct3Start(e);
+  if (T > 85) admAct3Start(e);   // fallback only: normally breaking the face tears heart free
 }
 function admAct3Start(e) {
   e.stage = 3; e.tt = 0; e.em = {}; e.bite = null; e.ret = null; e.curt = null;
-  for (const o of [...e.bays, ...(e.batts || []), ...(e.roots || [])]) if (!o.dead) { o.dead = true; o.gone = true; }
+  for (const o of [...e.bays, ...(e.batts || []), ...(e.roots || []), ...(e.face ? [e.face] : [])]) if (!o.dead) { o.dead = true; o.gone = true; }
   for (const o of e.doors || []) { o.dead = true; o.gone = true; }
   e.invuln = true; e.hp = e.maxhp = ADM_HEART_HP; e.childMax = ADM_POD_HP * 2; e.boxes = [[0, 0, 34]];
   e.hullY = e.y; e.x = 180; e.y = 210; e.podA = 0;
@@ -389,6 +401,14 @@ function crDraw(e) {
     const [fx, fy] = admFace(e);
     const look = clamp((player.x - fx) * 0.02, -3, 3);   // mask eyes track you
     glowDot(fx - 13 + look, fy - 6, 6, 'rgba(255,160,70,0.8)'); glowDot(fx + 13 + look, fy - 6, 6, 'rgba(255,160,70,0.8)');
+    if (e.face && !e.face.dead && e.face.hp < e.face.maxhp) {   // procedural mask cracks until Pat paints a cracked frame
+      const dmg = 1 - e.face.hp / e.face.maxhp, n = 2 + Math.floor(dmg * 6);
+      ctx.save(); ctx.strokeStyle = 'rgba(20,14,20,0.85)'; ctx.lineWidth = 1.6;
+      for (let i = 0; i < n; i++) { const a = i * 2.399 + 0.4, L = 18 + dmg * 42;
+        ctx.beginPath(); ctx.moveTo(fx, fy); ctx.lineTo(fx + Math.cos(a) * L * 0.55, fy + Math.sin(a) * L * 0.55);
+        ctx.lineTo(fx + Math.cos(a + 0.35) * L, fy + Math.sin(a + 0.35) * L); ctx.stroke(); }
+      ctx.restore();
+    }
     admBiteDraw(e); bioReticleDraw(e);
     return;
   }
