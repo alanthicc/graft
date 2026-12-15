@@ -397,48 +397,53 @@ function hvMembrane(p, X, Y, key) {
 // and the inner two hug the ship — each on its own arc (-16/+11/-5 degrees) so the three cross instead
 // of stacking as one outline. Pearls swim round them at alternating speeds, far half behind the hull,
 // near half over the plates; v7 glows/trails/Ready aura stay.
-const HV_PEARL = { rx: [42, 48, 54], ry: [46, 52, 58], tilt: [-16, 11, -5], sp: [0.3, -0.23, 0.17], d: [7, 8, 9] };
-function hvPearlAt(ri, a, X, Y, p, si) {
+// Dec 15 v9 (Pat clarification: "snow globe — pearls like snow floating around the Hunter volume"):
+// not rings, not orbiting satellites. Each plate's pearl is suspended at a fixed point inside an
+// ellipsoid volume round the ship (stratified heights, golden-angle spread, varied depth), drifting
+// slowly with a tiny swirl; banking sloshes the whole globe a few px against the lean. Far pearls
+// draw behind the hull, near pearls cross in front, size/alpha by depth — the hug is the volume
+// itself. The membrane is the globe skin: a faint stepped ellipse + glass highlight, bright green,
+// cyan only at Ready. No film arcs, no trails: snow doesn't stream.
+const HV_PEARL = { d: [7, 8, 9] };
+function hvPearlPos(ri, si, X, Y, p) {
+  const i = [0, 6, 18][ri] + si;   // global slot 0..35
   const bank = clamp(p.bank || 0, -1, 1);
-  const k = (0.92 + 0.08 * shellK) * (1 - 0.06 * hvK), bx = 1 - 0.08 * Math.abs(bank);
-  const th = (HV_PEARL.tilt[ri] + bank * 6 + 1.5 * Math.sin(t * TAU / 4 + ri * 2.1)) * Math.PI / 180;
-  const u = Math.cos(a) * HV_PEARL.rx[ri] * k * bx, v = Math.sin(a) * HV_PEARL.ry[ri] * k;
-  const bob = si === undefined ? 0 : Math.sin(t * 1.7 + si * 1.3 + ri * 2.4);
-  return { a, x: Math.round(X + u * Math.cos(th) - v * Math.sin(th) + bank * 3),
-           y: Math.round(Y + 2 + u * Math.sin(th) + v * Math.cos(th) + bob), far: Math.sin(a) < 0 };
+  const k = (0.92 + 0.08 * shellK) * (1 - 0.06 * hvK);
+  const yy = -0.92 + 1.84 * ((i * 13) % 36 + 0.5) / 36;
+  const a = i * 2.399963 + t * 0.03;   // golden angle + a barely-there swirl
+  let rr = Math.sqrt(Math.max(0.05, 1 - yy * yy)) * (0.38 + 0.58 * ((i * 29) % 17) / 16);
+  if (rr < 0.24) rr = 0.24;
+  const driftX = Math.sin(t * 0.45 + i * 1.7) * 1.6, driftY = Math.sin(t * 0.6 + i * 2.3) * 2;
+  const z = Math.sin(a) * rr;
+  return { x: Math.round(X + (Math.cos(a) * rr * 54 + driftX - bank * 4) * k),
+           y: Math.round(Y + 2 + (yy * 58 + driftY) * k), z, far: z < 0 };
 }
-function hvPearlPos(ri, si, X, Y, p) { return hvPearlAt(ri, si / RING_N[ri] * TAU + ri * 0.7 + t * HV_PEARL.sp[ri], X, Y, p, si); }
 function hvMemPearls(p, X, Y, layer) {   // layer 'far' = behind hull, 'near' = over plates; undefined = both
   if (!bioLook || state === 'title') return;
-  const al = ctx.globalAlpha, pearls = [], occ = [{}, {}, {}];
+  const al = ctx.globalAlpha, pearls = [];
   for (let ri = 0; ri < 3; ri++) for (let si = 0; si < RING_N[ri]; si++) {
     const g = rings[ri][si]; if (!g || g.fly > 0) continue;
-    occ[ri][si] = 1;
     pearls.push({ ri, si, pos: hvPearlPos(ri, si, X, Y, p), pop: clamp(1 - (t - (HV_MEM.born[ri * 100 + si] ?? -9)) / 0.35, 0, 1) });
   }
-  // membrane film: arcs between neighbouring pearls, stub round a lone pearl; broken where bare
-  const breathe = 0.5 + 0.5 * Math.sin(t * 2.2);
-  for (let ri = 0; ri < 3; ri++) {
-    const step = TAU / RING_N[ri];
-    for (let si = 0; si < RING_N[ri]; si++) {
-      if (!occ[ri][si]) continue;
-      const nxt = (si + 1) % RING_N[ri], prv = (si + RING_N[ri] - 1) % RING_N[ri];
-      let a0, a1;
-      if (occ[ri][nxt]) { a0 = si / RING_N[ri] * TAU + ri * 0.7 + t * HV_PEARL.sp[ri]; a1 = a0 + step; }
-      else if (!occ[ri][prv]) { const c = si / RING_N[ri] * TAU + ri * 0.7 + t * HV_PEARL.sp[ri]; a0 = c - step * 0.45; a1 = c + step * 0.45; }
-      else continue;
-      if (layer && (Math.sin((a0 + a1) / 2) < 0) !== (layer === 'far')) continue;
-      const steps = 14;
-      for (let i = 0; i <= steps; i++) {
-        const q = hvPearlAt(ri, a0 + (a1 - a0) * i / steps, X, Y, p), fade = q.far ? 0.55 : 1;
-        ctx.globalAlpha = al * fade * (0.06 + 0.02 * breathe + (ogReady ? 0.05 * heartBeat() : 0)); ctx.fillStyle = '#4ade80';
-        ctx.fillRect(Math.round(q.x) - 2, Math.round(q.y) - 2, 5, 5);
-        ctx.globalAlpha = al * fade * (ogReady ? 0.5 : 0.22); ctx.fillStyle = ogReady ? '#5fdcff' : '#86efac';
-        const nd = Math.hypot(q.x - X, q.y - Y - 2) || 1, nx = (q.x - X) / nd, ny = (q.y - Y - 2) / nd;
-        ctx.fillRect(Math.round(q.x + nx * 4), Math.round(q.y + ny * 4), 2, 2);
-        ctx.fillRect(Math.round(q.x - nx * 4), Math.round(q.y - ny * 4), 2, 2);
-      }
+  // globe skin: faint stepped ellipse + glass highlight; far pass draws the whole skin behind the
+  // hull, near pass redraws only the lower front arc over the plates so the volume wraps her
+  if (pearls.length) {
+    const breathe = 0.5 + 0.5 * Math.sin(t * 2.2), k = (0.92 + 0.08 * shellK) * (1 - 0.06 * hvK);
+    const bank = clamp(p.bank || 0, -1, 1), cx = X - bank * 4 * k, cy = Y + 2;
+    const skinA = al * Math.min(1, pearls.length / 12) * (0.16 + 0.05 * breathe + (ogReady ? 0.3 * heartBeat() : 0));
+    ctx.fillStyle = ogReady ? '#5fdcff' : '#86efac';
+    for (let i = 0; i < 72; i++) {
+      const a = i / 72 * TAU;
+      if (layer === 'near' && Math.sin(a) < 0.15) continue;   // near: lower front arc only
+      ctx.globalAlpha = skinA * (layer === 'near' ? 0.8 : 1);
+      ctx.fillRect(Math.round(cx + Math.cos(a) * 56 * k), Math.round(cy + Math.sin(a) * 60 * k), 2, 2);
     }
+    if (layer !== 'near') {   // glass highlight, upper left
+      ctx.globalAlpha = skinA * 1.6; ctx.fillStyle = '#dcfff0';
+      for (let i = 0; i <= 10; i++) { const a = Math.PI * (0.72 + i / 10 * 0.42);
+        ctx.fillRect(Math.round(cx + Math.cos(a) * 50 * k), Math.round(cy + Math.sin(a) * 54 * k), 2, 2); }
+    }
+    ctx.globalAlpha = al;
   }
   // crack tears: pale broken-film ring where the pearl was, closing over 4 s
   for (const tr of HV_MEM.tears) {
@@ -451,20 +456,13 @@ function hvMemPearls(p, X, Y, layer) {   // layer 'far' = behind hull, 'near' = 
     for (let i = 0; i < 12; i += 2) { const a = i / 12 * TAU + t * 0.6; ctx.fillRect(Math.round(q.x + Math.cos(a) * r), Math.round(q.y + Math.sin(a) * r), 2, 2); }
   }
   // pearls last, far side first: glossy stepped discs, rounder and bigger than a seed, white highlight
-  pearls.sort((u, v) => (u.pos.far ? 0 : 1) - (v.pos.far ? 0 : 1));
+  pearls.sort((u, v) => u.pos.z - v.pos.z);
   for (const pl of pearls) {
     const q = pl.pos, bx = q.x, by = q.y;
     if (layer && q.far !== (layer === 'far')) continue;
     const hb = ogReady ? heartBeat() : 0;
-    const d = HV_PEARL.d[pl.ri] + (pl.pop > 0.5 ? 2 : 0) + (hb > 0.5 ? 2 : 0) - (q.far ? 2 : 0);
+    const d = Math.max(4, HV_PEARL.d[pl.ri] + Math.round(q.z * 2) + (pl.pop > 0.5 ? 2 : 0) + (hb > 0.5 ? 2 : 0));
     ctx.globalCompositeOperation = 'lighter';
-    // trail: fading stepped ghosts back along the orbit, so the satellite motion reads at a glance
-    const dir = Math.sign(HV_PEARL.sp[pl.ri]) || 1;
-    for (let gi = 5; gi >= 1; gi--) {
-      const gq = hvPearlAt(pl.ri, q.a - dir * 0.055 * gi, X, Y, p, pl.si), gd = Math.max(3, d - gi);
-      ctx.globalAlpha = al * (q.far ? 0.05 : 0.11) * (1 - gi / 6) * (1 + hb * 0.6); ctx.fillStyle = '#ff7fb0';
-      ctx.fillRect(gq.x - (gd >> 1), gq.y - (gd >> 1), gd, gd);
-    }
     // halo: two stepped additive discs, brighter on the Ready heartbeat, still under bullet brightness
     for (const [hd, ha] of [[d + 12, q.far ? 0.07 : 0.14], [d + 6, q.far ? 0.1 : 0.2]]) {
       ctx.globalAlpha = al * ha * (1 + hb * 0.8); ctx.fillStyle = '#ff5f9e';
