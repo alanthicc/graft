@@ -306,12 +306,12 @@ function wardenWave(x) {
 // Dec 12 (Muse, arranged from Claude's docs/stage2-bio-for-muse.md): seven sections, one idea each — seed rain,
 // the shell opens, laser school (Stage 2's one new thing), the gunship, the Ossuary mid-boss, the family
 // together (braid, Warden wave elite, twin-Lancer duet), and the Admiral run-in with no gap wider than 4 s.
-// Clock ends 88.0 s. Entries in chronological order: the old array listed the
+// Clock ends 91.8 s (Dec 14 evening boss gates, below). Entries in chronological order: the old array listed the
 // 29.5 s Lancer before the 26 s shells, and the sequential runner fired them together as a 3-heavy pile-up.
 // Dec 13 (Pat: waves "felt random at times"; "frenetic, fast, spectacle"): re-cut with a rhythm. Every section has
 // one idea; formations enter in shapes (11a7-bio-waves.js); a short breather (bioQuiet: the popcorn holds 1.8-3 s
 // and nothing new comes) stands before each heavy hit; the run-in to each boss climbs with no gap. The times below
-// are the final clock (the 20% squeeze of the Dec 12 fast pass is folded in). Clock: Ossuary mid-boss at 42, Admiral at 88.0.
+// are the final clock (the 20% squeeze of the Dec 12 fast pass is folded in). Clock: Ossuary mid-boss at 44.0, Admiral at 91.8 (boss gates Dec 14 evening).
 const TL2B = [
   [1.0, () => showBanner('STAGE 2', 'HIGH ORBIT  ·  BIO ARMOUR TEST', '#9fd8ff', 2.6)],
   // 1 · HOOK — squadrons from the first second, a loop pair, a pod V, a sweep from each side, the first spears
@@ -347,49 +347,49 @@ const TL2B = [
   [37.2, () => podForm('zip', 10)],
   [38.6, () => { loopChain(W / 2 - 110, 5, 1); loopChain(W / 2 + 110, 5, -1); }],
   [39.8, () => { diverV(W / 2 - 120, 5, -1); later(0.6, () => diverV(W / 2 + 120, 5, 1)); }],
-  [41.0, () => bioQuiet(3)],
+  [41.0, () => bioQuiet(3), 'B'],   // 'B': boss gate (below) — hush waits for prior heavies to clear/exit, capped; then a true 3 s hush
   // 5 · MIDBOSS — the Ossuary (Dec 14 reshuffle, Pat via Muse: the Warden was far too easy as the mid-boss). Holds the clock.
-  [42.0, () => startOssuaryMid()],
+  [44.0, () => startOssuaryMid()],
   // 6 · THE FAMILY TOGETHER — spears and a pod line, mirrored shells, a spear row, a braid, the Warden, the duet
-  [44.6, () => { spearPair(90); podForm('left', 5); }, 'H'],
-  [47.4, () => { bioShell(90); bioShell(270, { ty: 150 }); }, 'H'],
-  [51.0, () => crossPair(5)],
-  [52.2, () => spearRow(5), 'H'],
-  [53.8, () => vault(262, { ty: 200 })],   // Dec 13 overnight: a vault in the hush before the braid and Warden — you arrive with plates from the shells and spear row; spend them here or keep them for the Warden
+  [46.6, () => { spearPair(90); podForm('left', 5); }, 'H'],
+  [49.4, () => { bioShell(90); bioShell(270, { ty: 150 }); }, 'H'],
+  [53.0, () => crossPair(5)],
+  [54.2, () => spearRow(5), 'H'],
+  [55.8, () => vault(262, { ty: 200 })],   // Dec 13 overnight: a vault in the hush before the braid and Warden — you arrive with plates from the shells and spear row; spend them here or keep them for the Warden
   // PARKED Dec 14 (Pat: reset — look not settled, needs work). Cantor solo was here at 54.4; function/art kept in 11a4b, not deleted.
-  [54.6, () => bioQuiet(2)],
+  [56.6, () => bioQuiet(2)],
   // PARKED Dec 14 (Pat: reset — not in love with the design). Hive carrier was here at 55.8; bioHive/art kept in 11a4, not deleted. Later waves moved earlier to close the gap.
-  [55.8, () => bioBraid(4)],   // Dec 14 waves pass: a braid of fliers drops a corkscrew of seeds down the middle (was a sweep line)
+  [57.8, () => bioBraid(4)],   // Dec 14 waves pass: a braid of fliers drops a corkscrew of seeds down the middle (was a sweep line)
   // Dec 14 evening (Pat flew it: "Warden gets a little overcrowded, waves mush over each other; add strategic
   // slices of seconds by all means"): the braid tail, Warden + spear pair at once, pods and the duet all landed
   // inside 8 s. Now each idea gets its own beat, per the research (one readable shape at a time, staged
   // arrivals): hush while the braid exits, Warden solo with popcorn held, spear pair as a second beat once he
-  // is read, pods as recovery, hush, then the duet. Everything from the duet on shifts +3.6 s; Admiral 88.0.
-  // Claude's review same evening: he can live 18 s, so the 65.8 hush is gated on his death/exit (cap 4 s, 'W'
+  // is read, pods as recovery, hush, then the duet. Everything from the duet on shifted +3.6 s then.
+  // Claude's review same evening: he can live 18 s, so the 67.8 hush is gated on his death/exit (cap 4 s, 'W'
   // in tlWait below) — a slow kill no longer gets the duet on top of him, and popcorn keeps coming while it holds.
-  [58.6, () => bioQuiet(1.8)],
-  [60.2, () => { wardenWave(180); bioQuiet(3); }, 'H'],   // Dec 14: the Bone Warden once in the waves (was the gunship here); climbs away after 18 s
-  [62.6, () => spearPair(110), 'H'],
-  [64.2, () => { podForm('left', 6); podForm('right', 6); }],
-  [65.0, () => supplyPod(296)],   // Dec 13 overnight: an edge pod to tempt you out of the duet's safe lanes
-  [65.8, () => bioQuiet(1.8), 'W'],   // 'W': duet gate (below) — the hush waits for the Warden, capped
-  [67.0, () => { bioLancer(85, { hold: 7 }); bioLancer(275, { hold: 7 }); }, 'H'],
-  [70.2, () => spearRow(4), 'H'],
-  [71.8, () => bioShell(180, { ty: 150 }), 'H'],
+  [60.6, () => bioQuiet(1.8)],
+  [62.2, () => { wardenWave(180); bioQuiet(3); }, 'H'],   // Dec 14: the Bone Warden once in the waves (was the gunship here); climbs away after 18 s
+  [64.6, () => spearPair(110), 'H'],
+  [66.2, () => { podForm('left', 6); podForm('right', 6); }],
+  [67.0, () => supplyPod(296)],   // Dec 13 overnight: an edge pod to tempt you out of the duet's safe lanes
+  [67.8, () => bioQuiet(1.8), 'W'],   // 'W': duet gate (below) — the hush waits for the Warden, capped
+  [69.0, () => { bioLancer(85, { hold: 7 }); bioLancer(275, { hold: 7 }); }, 'H'],
+  [72.2, () => spearRow(4), 'H'],
+  [73.8, () => bioShell(180, { ty: 150 }), 'H'],
   // 7 · RUN-IN — everything at once and climbing: snakes, a pod zip under spears, shells, a spear row,
   // then a last barrage of formations, a hush, and the Admiral
-  [72.8, () => fighterSnake('right', 7)],
-  [74.2, () => { podForm('zip', 10); spearPair(60); }, 'H'],
-  [77.4, () => { bioShell(80, { ty: 120 }); bioShell(280, { ty: 145 }); }, 'H'],
+  [74.8, () => fighterSnake('right', 7)],
+  [76.2, () => { podForm('zip', 10); spearPair(60); }, 'H'],
+  [79.4, () => { bioShell(80, { ty: 120 }); bioShell(280, { ty: 145 }); }, 'H'],
   // PARKED Dec 14 (Pat: reset — not in love with the design). Hive carrier was here at 78.4; bioHive/art kept in 11a4, not deleted. Later waves moved earlier to close the gap.
-  [79.8, () => spearRow(5), 'H'],
-  [81.6, () => { loopChain(W / 2 - 110, 5, 1); loopChain(W / 2 + 110, 5, -1); }],
-  [82.8, () => { spearPair(120, { hp: 22 }); podForm('cols', 4); }, 'H'],
-  [84.4, () => fighterSnake('both', 6)],
-  [85.6, () => { sweepLine(-1, 6, 140); later(0.5, () => sweepLine(1, 6, 200)); }],
-  [85.8, () => supplyPod(180, { core: true })],   // Dec 13 overnight: the run-in strips every plate (bot: 0 left in 10/10 runs at the boss), so the feed belongs HERE — a graft-core pod in the hush, shoot it open and enter the Admiral with a ring of plates, or ignore it and enter naked. It glints gold for those who look.
-  [86.8, () => bioQuiet(4)],
-  [88.0, () => startCrown()],   // Dec 14: THE PALE ADMIRAL, end boss (couched for wow factor/credits, Pat; rig + scene in)
+  [81.8, () => spearRow(5), 'H'],
+  [83.6, () => { loopChain(W / 2 - 110, 5, 1); loopChain(W / 2 + 110, 5, -1); }],
+  [84.8, () => { spearPair(120, { hp: 22 }); podForm('cols', 4); }, 'H'],
+  [86.4, () => fighterSnake('both', 6)],
+  [87.6, () => { sweepLine(-1, 6, 140); later(0.5, () => sweepLine(1, 6, 200)); }],
+  [87.8, () => supplyPod(180, { core: true })],   // Dec 13 overnight: the run-in strips every plate (bot: 0 left in 10/10 runs at the boss), so the feed belongs HERE — a graft-core pod in the hush, shoot it open and enter the Admiral with a ring of plates, or ignore it and enter naked. It glints gold for those who look.
+  [88.8, () => bioQuiet(3), 'B'],   // 'B': boss gate — as at 41.0; true 3 s hush before the Admiral
+  [91.8, () => startCrown()],   // Dec 14: THE PALE ADMIRAL, end boss (couched for wow factor/credits, Pat; rig + scene in)
 ];
 // Dec 12 (Pat 6:33 PM: bullets "feel random at times"; 7:01 PM "Yup go on"): waves marked 'H' bring heavies (shells,
 // carriers, spearheads). The 20% squeeze piled them up (two shells + the laser carrier + a spear row at once, ~140
@@ -406,11 +406,24 @@ function tlWait(dt) {
   const ev = TIMELINE === TL2B && TIMELINE[evIdx];
   if (!ev || ev[0] > stageT + dt) { tlWaitT = 0; return false; }
   // Dec 14 evening (Claude's review of the spacing pass, Pat approved "if it doesn't make a lull"): the duet gate.
-  // The Warden lives up to 18 s from 60.2, so a slow kill got the duet overlap back at 67.0. The clock now holds
-  // before the 65.8 hush until the wave Warden is dead or climbing away, capped at 4 s so it never stalls; then
+  // The Warden lives up to 18 s from 62.2, so a slow kill got the duet overlap back at 69.0. The clock now holds
+  // before the 67.8 hush until the wave Warden is dead or climbing away, capped at 4 s so it never stalls; then
   // the hush starts when he's gone. No lull: this is tlWait, not holdTimeline, so the popcorn squads keep coming
-  // at their normal rate during the hold (no bioQuiet until the hush itself), and the pods/supply at 64.2/65.0
-  // already arrived on time — only the duet and everything after it wait. Fast kill: nothing waits, 1f27b248 timing.
+  // at their normal rate during the hold (no bioQuiet until the hush itself), and the pods/supply at 66.2/67.0
+  // already arrived on time — only the duet and everything after it wait. Fast kill: nothing waits.
+  // Dec 14 evening (pacing audit rec 1, Pat: "Yup do it"): boss gates. Both boss entries were ungated — an
+  // unkilled gunship (33.4 + 9 s hold) was still firing into the Ossuary's entrance, run-in shells/spears
+  // could be up at the Admiral, and the pre-boss hush was 1.0-1.2 s of clock against the 3-4 s research
+  // rule (bioQuiet only holds popcorn). Now the pre-boss hush itself is gated 'B': the clock holds before
+  // it while any heavy is still holding/firing (bioHeavyLoad > 0; past hold they exit and stop firing),
+  // capped at 4 s so it never stalls, popcorn keeping coming during the hold (no lull, as the duet gate).
+  // Once clear (or capped) the hush runs a true 3 s of clock before the boss entry: 41.0 -> Ossuary 44.0
+  // (everything after shifted +2 s to keep the post-boss gap), 88.8 -> Admiral 91.8. Fast kills: the gate
+  // may still wait out a live heavy's hold — that is the point — but never past the cap.
+  if (ev[2] === 'B') {
+    if (bioHeavyLoad() > 0 && tlWaitT < 4) { tlWaitT += dt; return true; }
+    tlWaitT = 0; return false;
+  }
   if (ev[2] === 'W') {
     const wardenUp = enemies.some(e => e.type === 'biomid' && e.elite && !e.dead && !e.gone && !e.leaving);
     if (wardenUp && tlWaitT < 4) { tlWaitT += dt; return true; }
