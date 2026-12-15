@@ -115,7 +115,7 @@ function release(all) {
     value += g.vine ? 0 : 50 * plateK(g, N) * (g.scorch > 0 ? 2 : 1);
     const [x, y] = graftPos(g), a = Math.atan2(y - p.y, x - p.x);
     if (g.fly <= 0) lpThrow(g);
-    shards.push({ x, y, vx: Math.cos(a) * 200, vy: Math.sin(a) * 200 - 80, t: 0, life: 2.6, relMult, relN: N, ripe: bioLook ? (N >= 36 ? 1 : 0) : Math.min(1, g.age / RIPE_TIME) });
+    if (!bioLook) shards.push({ x, y, vx: Math.cos(a) * 200, vy: Math.sin(a) * 200 - 80, t: 0, life: 2.6, relMult, relN: N, ripe: Math.min(1, g.age / RIPE_TIME) });   // bio strip: release is sweep/score, no shard shots
     rings[g.ring][g.slot] = null;
   }
   if (all) lpSocksClear();

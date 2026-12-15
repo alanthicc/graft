@@ -310,7 +310,8 @@ function fireArray(p) {
   p.vol = (p.vol || 0) + 1;
   const gun = gunIdx();
   if (gun === 1) gullGuns(p, tier); else if (gun === 2) haloGuns(p, tier); else if (gun === MANTIS) mantisGuns(p, tier); else if (gun === SPIRE) spireGuns(p, tier); else if (gun === 5) leechGuns(p); else lancerGuns(p, tier);
-  // ripe seeds fire needles in turn, two per volley at most
+  // ripe seeds fire needles in turn, two per volley at most (bio strip #11: count-only plates, no needles)
+  if (bioLook) return;
   const ripe = [];
   for (const ring of rings) for (const g of ring) if (g && g.fly <= 0 && g.age >= RIPE_TIME) ripe.push(g);
   for (let k = 0; k < Math.min(2, ripe.length); k++) {
