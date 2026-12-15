@@ -123,11 +123,14 @@ function wpnTrail(pts, w, col) {
   ctx.closePath(); ctx.fill();
 }
 function drawWpnShot(s, shape, ramp, sizeClass) {
-  const apex = sizeClass === 'apex' || (s.braid && s.depth >= 3), a0 = ctx.globalAlpha, sk = shotK();
+  const SZ = { sig: [17, 0.30, 40], mid: [20, 0.35, 46], apex: [24, 0.40, 52] };
+  const cls = sizeClass === 'apex' || (s.kind === 'leech' && s.depth >= 3) ? 'apex'
+            : s.kind === 'leech' && s.depth === 2 ? 'mid' : sizeClass;
+  const [gd, ga, helixL] = SZ[cls] || SZ.sig, apex = cls === 'apex', a0 = ctx.globalAlpha, sk = shotK();
   ctx.save(); ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';   // glow/trail stay soft in pixel mode, as with the pearls
   if (shotFx()) {
-    const d = (apex ? 24 : 17) * sk;
-    ctx.globalAlpha = a0 * (apex ? 0.4 : 0.3);   // the shared alpha budget: no gun reads louder than another
+    const d = gd * sk;
+    ctx.globalAlpha = a0 * ga;   // the shared alpha budget: no gun reads louder than another
     ctx.drawImage(wpnGlowSprite(ramp), s.x - d / 2, s.y - 4 - d / 2, d, d);
   }
   if (s.braid) {
@@ -136,7 +139,7 @@ function drawWpnShot(s, shape, ramp, sizeClass) {
     // with frenzy depth and tapers to the tail. Depth cue segment by segment: the back strand is violet
     // #a43cff at half alpha, the front strand pale lilac #e0b0ff at full alpha, swapping at each crossing.
     // Violet/lilac only, never pink (pink means graftable). Hitbox/damage untouched; maw rides the axis.
-    const L = apex ? 52 : 40, A = (s.depth >= 3 ? 6 : s.depth === 2 ? 4.5 : 3) * sk, step = 2;
+    const L = helixL, A = (s.depth >= 3 ? 6 : s.depth === 2 ? 4.5 : 3) * sk, step = 2, heat = s.depth >= 3 ? 2 : s.depth === 2 ? 1 : 0;
     const pt = (sd, dist) => {
       const th = (s.age || 0) * 14 + (s.ph || 0) - dist * (Math.PI * 2 / 20);
       return [s.x + sd * A * Math.sin(th) * (1 - dist / L * 0.55), s.y - 4 + dist, th];
@@ -147,19 +150,20 @@ function drawWpnShot(s, shape, ramp, sizeClass) {
         const [x1, y1, th] = pt(sd, dist), [x2, y2] = pt(sd, dist + step);
         if ((sd * Math.cos(th) > 0) !== frontPass) continue;   // this segment's strand is behind/in front here
         const taper = 1 - dist / L * 0.65;
-        ctx.globalAlpha = a0 * (frontPass ? 1 : 0.5) * (0.35 + 0.65 * taper);
-        ctx.strokeStyle = frontPass ? '#e0b0ff' : '#a43cff';
-        ctx.lineWidth = (frontPass ? 1.7 : 1.4) * sk * taper + 0.4;
+        ctx.globalAlpha = a0 * (frontPass ? (heat ? 1 : 0.85) : 0.5) * (0.35 + 0.65 * taper);
+        ctx.strokeStyle = frontPass && heat ? '#e0b0ff' : '#a43cff';
+        ctx.lineWidth = ((frontPass ? 1.7 : 1.4) + heat * 0.3) * sk * taper + 0.4;
         ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
       }
     }
     if (shotFx()) {   // small cached glow dot at each crossing, inside the same alpha budget
-      ctx.globalAlpha = a0 * (apex ? 0.4 : 0.3) * 0.6;
+      ctx.globalAlpha = a0 * ga * 0.6;
       for (let dist = 0; dist <= L; dist += step) {
         const th = (s.age || 0) * 14 + (s.ph || 0) - dist * (Math.PI * 2 / 20);
         if (Math.abs(Math.sin(th)) >= 0.15) continue;
         const d = 11 * sk;
         ctx.drawImage(wpnGlowSprite(ramp), s.x - d / 2, s.y - 4 + dist - d / 2, d, d);
+        if (heat >= 2) { ctx.globalAlpha = a0 * 0.8; ctx.fillStyle = '#ffffff'; ctx.fillRect(Math.round(s.x / PXS) * PXS - 1, Math.round((s.y - 4 + dist) / PXS) * PXS - 1, 2, 2); ctx.globalAlpha = a0 * ga * 0.6; }
         dist += 6;   // one dot per crossing, not per sample
       }
     }
@@ -299,13 +303,15 @@ function drawShipShot(s) {
     // LEECH on the shared recipe (#11): ultraviolet glow + tapered trail, crisp fang (maw: long lance)
     // pixel core. One shape per shot — no stepped fragments.
     const maw = s.kind === 'leechmaw';
+    const hd = s.depth || 1, tip = hd >= 3 ? '#ffffff' : hd === 2 ? SPLASH_RAMP.ultraviolet[1] : SPLASH_RAMP.ultraviolet[2];
+    const fangLen = hd >= 3 ? 14 : hd === 2 ? 12 : 9, prong = hd >= 2 ? 3.2 : 2.4;
     drawWpnShot(s, (q, r, k) => {
-      ctx.fillStyle = r[2]; pxLine(q.x, q.y - 3, q.x, q.y + (maw ? 16 : 9), (maw ? 1.5 : 1.1) * k);
-      ctx.fillStyle = r[1]; pxLine(q.x, q.y - 5, q.x, q.y + (maw ? 10 : 5), 0.75 * k);
-      ctx.fillStyle = q.hot ? '#ffffff' : r[0]; pxLine(q.x, q.y - 7, q.x, q.y - 1, 0.5 * k);
+      ctx.fillStyle = r[2]; pxLine(q.x, q.y - 3, q.x, q.y + (maw ? 16 : fangLen), (maw ? 1.5 : 1.1) * k);
+      ctx.fillStyle = r[1]; pxLine(q.x, q.y - 5, q.x, q.y + (maw ? 10 : fangLen - 4), 0.75 * k);
+      ctx.fillStyle = maw ? '#ffffff' : tip; pxLine(q.x, q.y - 7, q.x, q.y - 1, 0.5 * k);
       if (maw) { ctx.fillStyle = r[1]; pxLine(q.x - 3, q.y - 4, q.x + 3, q.y - 4, 0.55 * k); }
-      else for (const sd of [-1, 1]) { ctx.fillStyle = r[1]; pxLine(q.x, q.y - 4, q.x + sd * 2.4, q.y - 1, 0.45 * k); }   // the fang's two prongs
-    }, SPLASH_RAMP.ultraviolet, maw ? 'apex' : 'sig');
+      else for (const sd of [-1, 1]) { ctx.fillStyle = r[1]; pxLine(q.x, q.y - 4, q.x + sd * prong, q.y - 1, 0.45 * k); }   // split prongs widen at Hunger
+    }, SPLASH_RAMP.ultraviolet, maw || hd >= 3 ? 'apex' : hd === 2 ? 'mid' : 'sig');
     return true;
   }
   return false;

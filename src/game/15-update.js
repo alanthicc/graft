@@ -117,8 +117,10 @@ function leechFrenzy(x, y) {
   }
   // depth tell without text (Claude #11: no mid-fight toasts): a brief white muzzle flash on each step up,
   // and the frenzy tone already steps pitch with depth
-  if (leechDepth > was) for (const sd of [-1, 1])
+  if (leechDepth > was) for (const sd of [-1, 1]) {
     parts.push({ x: player.x + sd * 9, y: player.y - 46, vx: 0, vy: 0, life: 0.12, max: 0.12, size: 6 + leechDepth * 2, kind: 'muzzle', color: '#ffffff', fa: 0.8 });
+    if (leechDepth >= 3) parts.push({ x: player.x + sd * 9, y: player.y - 46, vx: 0, vy: 0, life: 0.12, max: 0.12, size: 10, kind: 'muzzle', color: '#e0b0ff', fa: 0.8, wait: 0.06 });
+  }
   if (gate('leechFrenzy', 90)) tone(620 + leechDepth * 180, 0.09, 'sawtooth', 0.03, 1.6);
 }
 function leechTick(dt) {
@@ -298,10 +300,10 @@ function leechGuns(p) {
   const B = 2 * 1.5 * (d === 1 ? 2.5 : d === 2 ? 3.25 : 4) * (focusing ? 0.6 : 1);
   const fk = focusing ? 0.6 : 1, hot = d >= 3 ? 1 : 0;
   const sh = d >= 3 ? 0.17 : d >= 2 ? 0.21 : 0.25;   // fang share; braid takes double, extras/maw their cut (sums to B)
-  for (const sd of [-1, 1]) shots.push({ x: p.x + sd * 15 * fk, y: p.y - 6, vx: sd * 90 * fk, vy: -880, dmg: B * sh, kind: 'leech', sd, ph: sd * 1.7, x0: p.x + sd * 15 * fk, age: 0, focus: focusing ? 1 : 0, hot });
+  for (const sd of [-1, 1]) shots.push({ x: p.x + sd * 15 * fk, y: p.y - 6, vx: sd * 90 * fk, vy: -880, dmg: B * sh, kind: 'leech', sd, ph: sd * 1.7, x0: p.x + sd * 15 * fk, age: 0, depth: d, focus: focusing ? 1 : 0, hot });
   shots.push({ x: p.x, y: p.y - 18, vx: 0, vy: -920, dmg: B * sh * 2, kind: 'leech', sd: 0, ph: 0, x0: p.x, age: 0, braid: 1, depth: d, focus: focusing ? 1 : 0, hot });   // centre frenzy shot: entwining double helix (Pat Dec 15)
-  if (d >= 2) for (const sd of [-1, 1]) shots.push({ x: p.x + sd * 20 * fk, y: p.y - 2, vx: sd * 190 * fk, vy: -840, dmg: B * 0.08, kind: 'leech', sd, ph: sd * 2.6, x0: p.x + sd * 20 * fk, age: 0, focus: focusing ? 1 : 0, hot });
-  if (d >= 3) shots.push({ x: p.x, y: p.y - 24, vy: -980, dmg: B * 0.16, kind: 'leechmaw', hot: 1 });
+  if (d >= 2) for (const sd of [-1, 1]) shots.push({ x: p.x + sd * 20 * fk, y: p.y - 2, vx: sd * 190 * fk, vy: -840, dmg: B * 0.08, kind: 'leech', sd, ph: sd * 2.6, x0: p.x + sd * 20 * fk, age: 0, depth: d, focus: focusing ? 1 : 0, hot });
+  if (d >= 3) shots.push({ x: p.x, y: p.y - 24, vy: -980, dmg: B * 0.16, kind: 'leechmaw', depth: d, hot: 1 });
 }
 function fireArray(p) {
   const tier = fireTier(), fk = focusing ? 0.3 : 1;
@@ -329,7 +331,9 @@ function nearestTarget(x, y, relN) {
 function updateShots(dt) {
   updateLock(dt);
   for (const s of shots) {
-    if (s.kind === 'lock') steerLock(s, dt); else if (s.kind === 'leech') { s.age=(s.age||0)+dt; const amp=s.braid?6:(s.focus?3:8); s.x=(s.x0||s.x)+(s.vx||0)*s.age*(s.focus?0.55:0.25)+Math.sin(s.age*11+s.ph)*amp*Math.min(1,s.age*5); } else if (s.kind === 'shear' || s.kind === 'scythe') { s.life -= dt; if (s.life <= 0) s.hit = true; }
+    if (s.kind === 'lock') steerLock(s, dt); else if (s.kind === 'leech') { s.age=(s.age||0)+dt; const amp=s.braid?6:(s.focus?3:8); s.x=(s.x0||s.x)+(s.vx||0)*s.age*(s.focus?0.55:0.25)+Math.sin(s.age*11+s.ph)*amp*Math.min(1,s.age*5);
+      if (s.braid && s.depth >= 2) { s.spk = (s.spk || 0) - dt; if (s.spk <= 0) { s.spk = 0.09; parts.push({ kind: 'spark', x: s.x + (Math.random() * 2 - 1) * 3, y: s.y + 6, vx: (Math.random() * 2 - 1) * 30, vy: 90, life: 0.14, max: 0.14, size: 2, color: s.depth >= 3 ? '#ffffff' : '#e0b0ff' }); } }
+    } else if (s.kind === 'shear' || s.kind === 'scythe') { s.life -= dt; if (s.life <= 0) s.hit = true; }
     s.y += s.vy * dt; if (s.vx) s.x += s.vx * dt;
   }
   shots = shots.filter(s => s.y > -20 && s.y < H + 20 && s.x > fieldL() - 20 && s.x < fieldR() + 20 && !s.hit);
