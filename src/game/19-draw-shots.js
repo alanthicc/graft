@@ -110,6 +110,7 @@ const WPN_GLOW = {};
 function wpnGlowSprite(ramp) {
   const key = ramp[2];
   if (WPN_GLOW[key]) return WPN_GLOW[key];
+  if (!document.createElement) return null;   // unit harness has no canvas factory
   const c = document.createElement('canvas'); c.width = c.height = 36;
   const g = c.getContext('2d'), rg = g.createRadialGradient(18, 18, 0, 18, 18, 18);
   rg.addColorStop(0, hexA(ramp[0], 0.85)); rg.addColorStop(0.35, hexA(ramp[2], 0.45)); rg.addColorStop(1, hexA(ramp[2], 0));
@@ -132,7 +133,7 @@ function drawWpnShot(s, shape, ramp, sizeClass) {
   if (shotFx()) {
     const d = gd * sk;
     ctx.globalAlpha = a0 * ga;   // the shared alpha budget: no gun reads louder than another
-    ctx.drawImage(wpnGlowSprite(ramp), s.x - d / 2, s.y - 4 - d / 2, d, d);
+    const glowIm = wpnGlowSprite(ramp); if (glowIm) ctx.drawImage(glowIm, s.x - d / 2, s.y - 4 - d / 2, d, d);
   }
   if (s.braid) {
     // LEECH centre frenzy shot (Pat Dec 15 via Claude #11): an entwining double helix, not a braid ribbon.
@@ -163,7 +164,7 @@ function drawWpnShot(s, shape, ramp, sizeClass) {
         const th = (s.age || 0) * 14 + (s.ph || 0) - dist * (Math.PI * 2 / 20);
         if (Math.abs(Math.sin(th)) >= 0.15) continue;
         const d = 11 * sk;
-        ctx.drawImage(wpnGlowSprite(ramp), s.x - d / 2, s.y - 4 + dist - d / 2, d, d);
+        const glowIm = wpnGlowSprite(ramp); if (glowIm) ctx.drawImage(glowIm, s.x - d / 2, s.y - 4 + dist - d / 2, d, d);
         if (heat >= 2) { ctx.globalAlpha = a0 * 0.8; ctx.fillStyle = '#ffffff'; ctx.fillRect(Math.round(s.x / PXS) * PXS - 1, Math.round((s.y - 4 + dist) / PXS) * PXS - 1, 2, 2); ctx.globalAlpha = a0 * ga * 0.6; }
         dist += 6;   // one dot per crossing, not per sample
       }
@@ -350,6 +351,7 @@ function drawLockOn() {
 let LEECH_CORE = null;
 function leechCoreSprite() {
   if (LEECH_CORE) return LEECH_CORE;
+  if (!document.createElement) return null;
   const c = document.createElement('canvas'); c.width = c.height = 28;
   const g = c.getContext('2d'), rg = g.createRadialGradient(14, 14, 0, 14, 14, 14);
   rg.addColorStop(0, 'rgba(224,176,255,0.85)'); rg.addColorStop(0.35, 'rgba(164,60,255,0.45)'); rg.addColorStop(1, 'rgba(106,31,208,0)');
@@ -371,7 +373,7 @@ function drawLeechVortex() {
   // Core heart: cached 28 px radial sprite, breathing with the hum's 0.7 Hz LFO.
   const pulse = 0.5 + 0.5 * Math.sin(leechVortexT * TAU * 0.7);
   ctx.globalAlpha = (0.18 + 0.12 * pulse) * fade;
-  ctx.drawImage(leechCoreSprite(), cx - 14, cy - 14, 28, 28);
+  const coreIm = leechCoreSprite(); if (coreIm) ctx.drawImage(coreIm, cx - 14, cy - 14, 28, 28);
   // Six open reach ticks at the true pull edge, counter-rotating.
   ctx.strokeStyle = '#a43cff'; ctx.lineWidth = 2; ctx.globalAlpha = 0.22 * fade;
   for (let i = 0; i < 6; i++) {
@@ -407,7 +409,7 @@ function drawLeechVortex() {
     const [x, y] = pt(arm, ph, off), d = 10 + ph * 7;
     const aIn = 0.3 * (0.35 + 0.65 * ph) * (ph > 0.88 ? (1 - ph) / 0.12 : 1);
     ctx.globalAlpha = Math.min(0.45, aIn + load * 0.5) * fade;
-    ctx.drawImage(glow, x - d / 2, y - d / 2, d, d);
+    if (glow) ctx.drawImage(glow, x - d / 2, y - d / 2, d, d);
     ctx.globalAlpha = Math.min(0.45, 0.42 * (0.35 + 0.65 * ph)) * fade; ctx.fillStyle = '#e0b0ff';
     ctx.fillRect(Math.round(x / PXS) * PXS - 1, Math.round(y / PXS) * PXS - 1, 2, 2);
   }
@@ -745,7 +747,7 @@ function drawParts() {
   for (const q of parts) {
     const k = q.life / q.max;
     if (q.kind === 'spark' || q.kind === 'sip') { ctx.globalAlpha = k; ctx.fillStyle = q.color; ctx.fillRect(q.x - q.size / 2, q.y - q.size / 2, q.size, q.size); }
-    else if (q.kind === 'leechmote') { const u = 1 - q.life / q.max; ctx.save(); ctx.imageSmoothingEnabled = true; ctx.globalAlpha = Math.min(1, q.life / q.max * 2) * 0.55; ctx.drawImage(wpnGlowSprite(['#fff0f6', '#ffc4e2', '#ff69b4', '#c2187a', '#5c0a38']), q.x - q.size / 2, q.y - q.size / 2, q.size, q.size); ctx.globalAlpha = Math.min(1, q.life / q.max * 2) * 0.55 * u; ctx.drawImage(wpnGlowSprite(SPLASH_RAMP.ultraviolet), q.x - q.size / 2, q.y - q.size / 2, q.size, q.size); ctx.restore(); }
+    else if (q.kind === 'leechmote') { const u = 1 - q.life / q.max; ctx.save(); ctx.imageSmoothingEnabled = true; ctx.globalAlpha = Math.min(1, q.life / q.max * 2) * 0.55; { const gi = wpnGlowSprite(['#fff0f6', '#ffc4e2', '#ff69b4', '#c2187a', '#5c0a38']); if (gi) ctx.drawImage(gi, q.x - q.size / 2, q.y - q.size / 2, q.size, q.size); } ctx.globalAlpha = Math.min(1, q.life / q.max * 2) * 0.55 * u; { const gi = wpnGlowSprite(SPLASH_RAMP.ultraviolet); if (gi) ctx.drawImage(gi, q.x - q.size / 2, q.y - q.size / 2, q.size, q.size); } ctx.restore(); }
     else if (q.kind === 'goldbit') bioShardDraw(q, (x, y, r) => ctx.fillRect(x - r, y - r, 2 * r, 2 * r));
     else if (q.kind === 'twk') drawTwinkle(q, k, (x1, y1, x2, y2, w) => { ctx.strokeStyle = ctx.fillStyle; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); });
     else if (q.kind === 'ring') { ctx.globalAlpha = k * (q.fa || 1); ctx.strokeStyle = q.color || '#fff6dc'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(q.x, q.y, q.size * (1.2 - k), 0, TAU); ctx.stroke(); }
@@ -784,7 +786,7 @@ function drawPartsPix() {
   for (const q of parts) {
     const k = q.life / q.max;
     if (q.kind === 'spark' || q.kind === 'sip') { ctx.globalAlpha = qa(k); ctx.fillStyle = q.color; artDot(q.x, q.y, q.size * 0.75); }
-    else if (q.kind === 'leechmote') { const u = 1 - q.life / q.max; ctx.save(); ctx.imageSmoothingEnabled = true; ctx.globalAlpha = Math.min(1, q.life / q.max * 2) * 0.55; ctx.drawImage(wpnGlowSprite(['#fff0f6', '#ffc4e2', '#ff69b4', '#c2187a', '#5c0a38']), q.x - q.size / 2, q.y - q.size / 2, q.size, q.size); ctx.globalAlpha = Math.min(1, q.life / q.max * 2) * 0.55 * u; ctx.drawImage(wpnGlowSprite(SPLASH_RAMP.ultraviolet), q.x - q.size / 2, q.y - q.size / 2, q.size, q.size); ctx.restore(); }
+    else if (q.kind === 'leechmote') { const u = 1 - q.life / q.max; ctx.save(); ctx.imageSmoothingEnabled = true; ctx.globalAlpha = Math.min(1, q.life / q.max * 2) * 0.55; { const gi = wpnGlowSprite(['#fff0f6', '#ffc4e2', '#ff69b4', '#c2187a', '#5c0a38']); if (gi) ctx.drawImage(gi, q.x - q.size / 2, q.y - q.size / 2, q.size, q.size); } ctx.globalAlpha = Math.min(1, q.life / q.max * 2) * 0.55 * u; { const gi = wpnGlowSprite(SPLASH_RAMP.ultraviolet); if (gi) ctx.drawImage(gi, q.x - q.size / 2, q.y - q.size / 2, q.size, q.size); } ctx.restore(); }
     else if (q.kind === 'goldbit') bioShardDraw(q, artDot);
     else if (q.kind === 'ring') { ctx.globalAlpha = k * (q.fa || 1); ctx.fillStyle = q.color || '#fff6dc'; pxDisc(q.x, q.y, q.size * (1.2 - k), 1.5); }
     else if (q.kind === 'muzzle') { ctx.globalAlpha = k * (q.fa || 1); ctx.fillStyle = q.color; pxDisc(q.x, q.y, q.size * (1.4 - k * 0.6)); }
