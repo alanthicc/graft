@@ -204,14 +204,17 @@ function admAct2(e, dt) {
   // section pan: hull eases between holds, slow drift sway while holding (Dreadnought grammar)
   const tx = ADM_SEC_X[e.sec] + Math.sin(e.tt * 0.32) * 8;
   e.x += (tx - e.x) * Math.min(1, dt * 0.7);
+  const secWas = e.sec;
   if (e.sec === 'port' && e.bays[0].dead && e.batts[0].dead) e.sec = 'stbd';
   else if (e.sec === 'stbd' && e.bays[1].dead && e.batts[1].dead) admChestStart(e);
+  e.secT = e.sec === secWas ? (e.secT || 0) + dt : 0;
   admEndSweeps(e);   // a section change ends any mask sweep instead of dragging it across the pan
   if (e.sec === 'chest') e.petal = Math.min(1, e.petal + dt * 0.35);   // chest petals slide open, hold, no stutter
   // fin roots dead: iris doors slide open, heart revealed for a beat before it tears free
   if (e.shield && e.roots.length && e.roots.every(o => o.dead)) { e.shield = false; e.revealT = 0; cancelBullets(); flash = Math.max(flash, FLASH_WASH); sfx.boom(true, e.x); }
   if (!e.shield && e.sec === 'chest') { e.doorOpen = Math.min(1, (e.doorOpen || 0) + dt * 0.8); e.revealT = (e.revealT || 0) + dt; }
   if (e.tt < 2.2) return;
+  admFlankTick(e, dt);
   const T = e.tt - 2.2;
   // birth streams: bays take turns pouring pods in a shaped lane
   bioEvery(e, 'birth', ((e.sec === 'port' && e.batts[0].dead) || (e.sec === 'stbd' && e.batts[1].dead)) ? 1.8 : e.sec === 'stbd' ? 2.0 : 2.2, 0.6, () => {   // starboard hotter; bay survivor inherits assault if battery breaks first
@@ -258,6 +261,24 @@ function admAct2(e, dt) {
       if (lowFace) bioSpear(fx, fy - 2, a, 258, 5, 6); });
   }
   if ((e.chestT || 0) > 85) admAct3Start(e);   // fallback anchored at chest start: slow shoulder run cannot skip face
+}
+function admFlankTick(e, dt) {
+  e.flankCd = Math.max(0, (e.flankCd || 0) - dt);
+  const side = player.x < fieldL() + 60 ? -1 : player.x > fieldR() - 60 ? 1 : 0;
+  const shoulder = e.sec === 'port' || e.sec === 'stbd';
+  if (!shoulder || !side || !player.alive || player.y < 220 || (e.secT || 0) < 1.5) { e.wallT = 0; e.wallSide = 0; return; }
+  if (e.wallSide !== side) { e.wallSide = side; e.wallT = 0; }
+  e.wallT = (e.wallT || 0) + dt;
+  if (e.wallT < 1.5 || e.flankCd > 0) return;
+  e.wallT = 0; e.flankCd = 4;
+  const edge = side < 0 ? fieldL() : fieldR(), x0 = edge + side * 48, x1 = edge - side * 34, x2 = edge - side * 92;
+  for (let i = 0; i < 5; i++) {
+    const path = (q) => { const u = Math.min(1, q / 3.2), k = u * u * (3 - 2 * u);
+      const x = u < 0.45 ? x0 + (x1 - x0) * (u / 0.45) : x1 + (x2 - x1) * ((u - 0.45) / 0.55);
+      return [x, 76 + 354 * k]; };   // curves out above the player band, never dives onto a wall camper
+    bioFlier(path, 3.25, { wait: i * 0.22, hp: 2, fireAt: 1.35, fire: fireAim(104) });
+  }
+  tone(180, 0.35, 'sawtooth', 0.04, 0.7);
 }
 function admAct3Start(e) {
   e.stage = 3; e.tt = 0; e.em = {}; e.bite = null; e.ret = null; e.curt = null;
