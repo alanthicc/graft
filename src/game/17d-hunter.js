@@ -186,6 +186,172 @@ function hvSash(k, X, Y, root, off, ph, vx, ax, bankImp, spin, dt) {
     ctx.drawImage(v.cv, Math.round(X + a[0] - v.ax), Math.round(Y + a[1] - v.ay));
   }
 }
+// Dec 15 (Pat: membrane A green sac; Muse + Claude agreed on issue #6): the graft display, first test-stage
+// version. A physical sac, not an energy shield: the hull frame's own silhouette grown outward by the plate
+// count (5 fill bands, hard wingtip cap), translucent green film with a darker rim, ship-space mottling so
+// the texture never swims, 5 vein trunks from the heart, a broken wet streak top-left. Energy language is
+// reserved for Overgrowth Ready (cyan rim inside the cap + the existing aura/motes + heartbeat vein flare)
+// and a dim quarter-second ripple when a plate lands. Tearing is procedural: a crack cuts a stepped wedge
+// from the rim toward the crack point with a puncture and a paler regrowth ring, closing over a few seconds.
+// Everything is cached per bank frame + band + ready + tear state, built lazily from the current art: no new
+// PNGs, nothing per frame but one drawImage. Membrane behind the hull, sash tails after it, bullets on top.
+const HV_MEM = { cache: {}, prevN: 0, prevSlots: null, tears: [], pulseT: -9, fill: 0 };
+const HV_MEM_COL = ['#174d31', '#237a49', '#3da35d'];
+function hvMemDilate(src, r, w, h) {
+  let cur = document.createElement('canvas'); cur.width = w; cur.height = h;
+  cur.getContext('2d').drawImage(src, 0, 0);
+  for (let i = 0; i < r; i++) {
+    const nxt = document.createElement('canvas'); nxt.width = w; nxt.height = h;
+    const g = nxt.getContext('2d');
+    for (const [dx, dy] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) g.drawImage(cur, dx, dy);
+    cur = nxt;
+  }
+  return cur;
+}
+function hvMemBuild(key, band, ready, tearSig) {
+  const s = SPR[key], d = ART_DIM[key]; if (!s || !d) return null;
+  const w = s.w, h = s.h, grow = [0, 2, 4, 6, 8][band];
+  if (!grow) return null;
+  const sacR = ready ? Math.max(1, grow - 2) : grow;
+  const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+  const g = cv.getContext('2d');
+  if (ready) {   // cyan rim inside the hard cap: faint outer line, bright line, sac shrunk to fit
+    const faint = tintOf(s.im, '#2fb0e0'), rim = tintOf(s.im, '#5fdcff');
+    if (faint) { g.globalAlpha = 0.22; g.drawImage(hvMemDilate(faint, grow, w, h), 0, 0); }
+    if (rim) { g.globalAlpha = 0.85; g.drawImage(hvMemDilate(rim, grow - 1, w, h), 0, 0); }
+    g.globalAlpha = 1;
+  }
+  const layers = [[HV_MEM_COL[0], sacR, 0.95], [HV_MEM_COL[1], Math.max(0, sacR - 1), 0.9], [HV_MEM_COL[2], Math.max(0, sacR - 3), 0.4]];
+  for (const [col, r, a] of layers) {
+    const tint = tintOf(s.im, col); if (!tint) continue;
+    g.globalAlpha = a; g.drawImage(hvMemDilate(tint, r, w, h), 0, 0);
+  }
+  g.globalAlpha = 1;
+  // detail clipped to the sac: ship-space mottling (fixed seed, anchored to the ship, never stretches),
+  // vein trunks from the heart, broken wet streak top-left
+  const det = document.createElement('canvas'); det.width = w; det.height = h;
+  const dg = det.getContext('2d'), hx = w / 2 + (d.px || 0), hy = h / 2 + (d.py || 0);
+  for (let y = 0; y < h; y += 3) for (let x = 0; x < w; x += 3) {
+    const n = ((x * 73856093) ^ (y * 19349663)) >>> 0;
+    if (n % 5 === 0) { dg.globalAlpha = 0.16; dg.fillStyle = n % 10 === 0 ? HV_MEM_COL[2] : HV_MEM_COL[0]; dg.fillRect(x, y, 2, 2); }
+  }
+  dg.globalAlpha = 0.55; dg.fillStyle = HV_MEM_COL[0];
+  for (const [ex, ey, fx, fy] of [[-44, 16, -26, 4], [-32, 40, -16, 22], [0, 50, 0, 26], [32, 40, 16, 22], [44, 16, 26, 4]]) {
+    const steps = Math.max(Math.abs(ex), Math.abs(ey));
+    for (let i = 0; i <= steps; i++) {
+      const u = i / steps, bend = Math.sin(u * Math.PI) * 3;
+      dg.fillRect(Math.round(hx + ex * u + bend * Math.sign(ex || 1) * 0.3), Math.round(hy + ey * u), i % 3 ? 1 : 2, 1);
+    }
+    const fs = Math.max(Math.abs(fx), Math.abs(fy));
+    for (let i = 0; i <= fs; i++) { const u = i / fs; dg.fillRect(Math.round(hx + ex * 0.55 + fx * u * 0.5), Math.round(hy + ey * 0.55 + fy * u * 0.5), 1, 1); }
+  }
+  dg.globalAlpha = 0.5; dg.fillStyle = '#bfe8c8';
+  for (const [sx, sy, len] of [[-40, -16, 9], [-34, -22, 6], [-28, -12, 5]]) for (let i = 0; i < len; i++) if (i % 3 !== 2) dg.fillRect(Math.round(hx + sx + i), Math.round(hy + sy + i * 0.4), 1, 1);
+  dg.globalAlpha = 1; dg.globalCompositeOperation = 'destination-in';
+  const maskTint = tintOf(s.im, '#ffffff');
+  if (maskTint) dg.drawImage(hvMemDilate(maskTint, Math.max(0, sacR - 1), w, h), 0, 0);
+  g.drawImage(det, 0, 0);
+  // hard wingtip cap (Claude, issue #6): the sac may fill the concave space under the wings but never
+  // widens the ship — clip everything outside the hull frame's own opaque x-range
+  try {
+    const src = document.createElement('canvas'); src.width = w; src.height = h;
+    const sg = src.getContext('2d'); sg.drawImage(s.im, 0, 0);
+    const px = sg.getImageData(0, 0, w, h).data;
+    let minX = w, maxX = -1;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (px[(y * w + x) * 4 + 3] > 128) { if (x < minX) minX = x; if (x > maxX) maxX = x; }
+    if (maxX >= 0) {
+      g.globalCompositeOperation = 'destination-out'; g.fillStyle = '#000';
+      g.fillRect(0, 0, minX, h); g.fillRect(maxX + 1, 0, w - maxX - 1, h);
+      g.globalCompositeOperation = 'source-over';
+    }
+  } catch (e) { /* cap is cosmetic; the sac still draws */ }
+  // tearing: stepped wedge from the rim toward the crack point + puncture with paler regrowth ring
+  for (const tr of HV_MEM.tears) {
+    const age = t - tr.t0, close = clamp(age / 4, 0, 1);
+    if (close >= 1) continue;
+    const depth = (16 + grow) * (1 - close * 0.75), half = 0.16 * (1 - close * 0.5);
+    const rx = hx + Math.cos(tr.a) * 52, ry = hy + Math.sin(tr.a) * 52;
+    const ix = hx + Math.cos(tr.a) * Math.max(6, 52 - depth), iy = hy + Math.sin(tr.a) * Math.max(6, 52 - depth);
+    // only tear where the sac actually is — a crack toward a gap must not leave a floating ring
+    let sacHere = 0;
+    try { sacHere = g.getImageData(clamp(Math.round(ix), 0, w - 1), clamp(Math.round(iy), 0, h - 1), 1, 1).data[3]; } catch (e) { sacHere = 255; }
+    if (sacHere < 24) continue;
+    g.globalCompositeOperation = 'destination-out'; g.fillStyle = '#000';
+    for (let i = 0; i <= 10; i++) {
+      const u = i / 10, cx = rx + (ix - rx) * u, cy = ry + (iy - ry) * u, hw = Math.max(0.5, Math.tan(half) * depth * (1 - u) + (i % 2 ? 1 : 0));
+      const pxn = -Math.sin(tr.a), pyn = Math.cos(tr.a);
+      g.beginPath();
+      g.moveTo(cx - pxn * hw, cy - pyn * hw); g.lineTo(cx + pxn * hw, cy + pyn * hw);
+      g.lineTo(cx + pxn * hw + Math.cos(tr.a) * 3, cy + pyn * hw + Math.sin(tr.a) * 3);
+      g.lineTo(cx - pxn * hw + Math.cos(tr.a) * 3, cy - pyn * hw + Math.sin(tr.a) * 3);
+      g.closePath(); g.fill();
+    }
+    const pr = 3.5 * (1 - close * 0.7);
+    g.beginPath(); g.arc(ix, iy, pr, 0, TAU); g.fill();
+    g.globalCompositeOperation = 'source-over';
+    g.globalAlpha = 0.75; g.strokeStyle = '#bfe8c8'; g.lineWidth = 1;
+    g.beginPath(); g.arc(ix, iy, pr + 1, 0, TAU); g.stroke(); g.globalAlpha = 1;
+  }
+  return cv;
+}
+function hvMembrane(p, X, Y, key) {
+  if (!bioLook || state === 'title') return;
+  const n = graftCount();
+  // plate events by diffing slots: a small drop is a crack (tear there), a big drop is a release (no tear),
+  // a rise is a graft landing (dim ripple)
+  const slots = [];
+  for (let ri = 0; ri < 3; ri++) for (let si = 0; si < RING_N[ri]; si++) if (rings[ri][si]) slots.push(ri * 100 + si);
+  if (HV_MEM.prevSlots && state === 'play') {
+    const drop = HV_MEM.prevN - n;
+    if (n > HV_MEM.prevN) HV_MEM.pulseT = t;
+    if (drop >= 1 && drop <= 5) {
+      for (const id of HV_MEM.prevSlots) {
+        if (slots.includes(id) || HV_MEM.tears.length >= 3) continue;
+        const [sx, sy] = slotPos(Math.floor(id / 100), id % 100);
+        HV_MEM.tears.push({ a: Math.atan2(sy - p.y, sx - p.x), t0: t });
+      }
+    } else if (drop > 5) HV_MEM.tears.length = 0;
+  }
+  HV_MEM.prevN = n; HV_MEM.prevSlots = slots;
+  HV_MEM.tears = HV_MEM.tears.filter(tr => t - tr.t0 < 4);
+  HV_MEM.fill += (n / 36 - HV_MEM.fill) * 0.12;
+  if (n === 0 && HV_MEM.fill < 0.02) return;
+  const band = clamp(Math.ceil(HV_MEM.fill * 4), 0, 4);
+  if (!band) return;
+  const tearSig = HV_MEM.tears.map(tr => Math.round(tr.a * 8) + ':' + Math.floor((t - tr.t0) * 2)).join(',');
+  const ck = key + '|' + band + '|' + (ogReady ? 1 : 0) + '|' + tearSig;
+  let cv = HV_MEM.cache[ck];
+  if (cv === undefined) {
+    if (Object.keys(HV_MEM.cache).length > 220) HV_MEM.cache = {};
+    cv = HV_MEM.cache[ck] = hvMemBuild(key, band, ogReady, tearSig);
+  }
+  if (!cv) return;
+  const s = SPR[key], d = ART_DIM[key], al = ctx.globalAlpha;
+  const breathe = 0.5 + 0.5 * Math.sin(t * 2.2);
+  ctx.globalAlpha = al * (0.42 + 0.1 * HV_MEM.fill + 0.05 * breathe + (ogReady ? 0.08 * heartBeat() : 0));
+  ctx.drawImage(cv, Math.round(X - s.w / 2 - (d.px || 0)), Math.round(Y - s.h / 2 - (d.py || 0)));
+  ctx.globalAlpha = al;
+  // graft ripple: dim, gone in a quarter second, never a standing glow
+  const pu = (t - HV_MEM.pulseT) / 0.25;
+  if (pu >= 0 && pu < 1 && state === 'play') {
+    ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = al * 0.28 * (1 - pu);
+    ctx.strokeStyle = '#7fd89a'; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.ellipse(X, Y + 4, 26 + pu * 26, (26 + pu * 26) * 0.82, 0, 0, TAU); ctx.stroke();
+    ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = al;
+  }
+  // ready heartbeat: veins flare with the core beat (R3 under the cyan rim)
+  if (ogReady) {
+    const hb = heartBeat();
+    if (hb > 0.1) {
+      ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = al * 0.35 * hb; ctx.fillStyle = '#3da35d';
+      for (const [ex, ey] of [[-44, 16], [-32, 40], [0, 50], [32, 40], [44, 16]]) {
+        const steps = Math.max(Math.abs(ex), Math.abs(ey));
+        for (let i = 0; i <= steps; i += 2) { const u = i / steps; ctx.fillRect(Math.round(X + ex * u), Math.round(Y + ey * u), 2, 1); }
+      }
+      ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = al;
+    }
+  }
+}
 // draws the hunter ship; returns the hull's sprite key (for the stage-step flash), or null if its art isn't there
 function drawHunter(p, X, Y) {
   if (!artOk('hb0_p0')) return null;
@@ -209,6 +375,7 @@ function drawHunter(p, X, Y) {
   ctx.save();
   if (roll && Math.abs(c) < 0.999) { ctx.translate(X, 0); ctx.scale((c < 0 ? -1 : 1) * Math.max(0.08, Math.abs(c)), 1); ctx.translate(-X, 0); }
   if (ogReady) { hvAura(X, Y, k); hvOutline(key, X, Y); } else if (HV_MOTES.length) HV_MOTES.length = 0;   // Overgrowth ready: a cyan aura, then the breathing outline, round the hull and under it
+  hvMembrane(p, X, Y, key);   // Dec 15: membrane A sac under the hull, sash tails after it
   hvSash('hv_tl', X, Y, r0.tl, HV_TAIL.l, 0, vx, ax, bankImp, spin, dt); hvSash('hv_tr', X, Y, r0.tr, HV_TAIL.r, 1.9, vx, ax, bankImp, spin, dt);
   ctx.restore();
   hvEngines(p, X, Y, rg, vx, dt);
