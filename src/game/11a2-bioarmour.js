@@ -365,12 +365,14 @@ const TL2B = [
   // inside 8 s. Now each idea gets its own beat, per the research (one readable shape at a time, staged
   // arrivals): hush while the braid exits, Warden solo with popcorn held, spear pair as a second beat once he
   // is read, pods as recovery, hush, then the duet. Everything from the duet on shifts +3.6 s; Admiral 88.0.
+  // Claude's review same evening: he can live 18 s, so the 65.8 hush is gated on his death/exit (cap 4 s, 'W'
+  // in tlWait below) — a slow kill no longer gets the duet on top of him, and popcorn keeps coming while it holds.
   [58.6, () => bioQuiet(1.8)],
   [60.2, () => { wardenWave(180); bioQuiet(3); }, 'H'],   // Dec 14: the Bone Warden once in the waves (was the gunship here); climbs away after 18 s
   [62.6, () => spearPair(110), 'H'],
   [64.2, () => { podForm('left', 6); podForm('right', 6); }],
   [65.0, () => supplyPod(296)],   // Dec 13 overnight: an edge pod to tempt you out of the duet's safe lanes
-  [65.8, () => bioQuiet(1.8)],
+  [65.8, () => bioQuiet(1.8), 'W'],   // 'W': duet gate (below) — the hush waits for the Warden, capped
   [67.0, () => { bioLancer(85, { hold: 7 }); bioLancer(275, { hold: 7 }); }, 'H'],
   [70.2, () => spearRow(4), 'H'],
   [71.8, () => bioShell(180, { ty: 150 }), 'H'],
@@ -402,7 +404,19 @@ function bioHeavyLoad() {
 }
 function tlWait(dt) {
   const ev = TIMELINE === TL2B && TIMELINE[evIdx];
-  if (!ev || ev[2] !== 'H' || ev[0] > stageT + dt) { tlWaitT = 0; return false; }
+  if (!ev || ev[0] > stageT + dt) { tlWaitT = 0; return false; }
+  // Dec 14 evening (Claude's review of the spacing pass, Pat approved "if it doesn't make a lull"): the duet gate.
+  // The Warden lives up to 18 s from 60.2, so a slow kill got the duet overlap back at 67.0. The clock now holds
+  // before the 65.8 hush until the wave Warden is dead or climbing away, capped at 4 s so it never stalls; then
+  // the hush starts when he's gone. No lull: this is tlWait, not holdTimeline, so the popcorn squads keep coming
+  // at their normal rate during the hold (no bioQuiet until the hush itself), and the pods/supply at 64.2/65.0
+  // already arrived on time — only the duet and everything after it wait. Fast kill: nothing waits, 1f27b248 timing.
+  if (ev[2] === 'W') {
+    const wardenUp = enemies.some(e => e.type === 'biomid' && e.elite && !e.dead && !e.gone && !e.leaving);
+    if (wardenUp && tlWaitT < 4) { tlWaitT += dt; return true; }
+    tlWaitT = 0; return false;
+  }
+  if (ev[2] !== 'H') { tlWaitT = 0; return false; }
   if (tlWaitT < 2 && bioHeavyLoad() > 1.05) { tlWaitT += dt; return true; }
   // Dec 14 prototype (Sower/Cantor PARKED later Dec 14, Pat reset — neither spawns now, so this never fires;
   // kept for their return): a solo intro holds the clock (up to 14 s) before the next heavy wave, so the new
