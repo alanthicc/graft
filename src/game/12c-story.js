@@ -48,7 +48,7 @@ STORY.bio_s2 = [['maro', 0, "That's the Spire. The fleet we grew climbed it, and
 STORY.admiral = [['maro', 1, 'There she is. The flagship grew into the Spire, and the fleet grew around her.'],
                  ['wren', 1, 'Then the contract ends here.'],
                  ['maro', 1, 'Careful, Wren. Your heart is answering hers.']];
-STORY.ossuary = [['wren', 0, 'That whole hull is bone. Whose?'],
+STORY.ossuary = [['wren', 0, 'The entire hull is bone, whose?'],
                  ['maro', 1, 'Everyone who ever crewed this fleet. It keeps them.'],
                  ['wren', 1, 'Not after today.']];
 STORY.helio = [['wren', 0, "It's catching the sun in mirrors."], ['maro', 0, 'Then break the mirrors.']];   // v36: the Heliostat, in the Corona's place
