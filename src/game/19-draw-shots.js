@@ -319,37 +319,91 @@ function drawLockOn() {
   for (let q = 0; q < 4; q++) { ctx.rotate(Math.PI / 2); ctx.beginPath(); ctx.moveTo(r, r - 5); ctx.lineTo(r, r); ctx.lineTo(r - 5, r); ctx.stroke(); }
   ctx.restore();
 }
-// LEECH siphon vortex (#11, Pat Dec 15): the field itself, not just the threads on caught seeds. Three
-// broken spiral arms and deterministic motes flow from SIPHON_R inward and fade before the core, so it
-// reads as suction, never a closed shield ring. Violet/lilac only; drawn under enemy bullets.
+// LEECH siphon vortex beauty pass (#11, Pat Dec 15: v254 was "very plain and hard to see"): additive
+// violet/lilac energy accelerates down three broken arms, pixel motes ride those arms with comet tails,
+// reach ticks mark SIPHON_R without closing into a shield ring, and catch/gulp/load/exhale make the pull
+// react. Still in drawShots under enemy bullets; per-element alpha capped at 0.45, inner lilac at 0.35.
+let LEECH_CORE = null;
+function leechCoreSprite() {
+  if (LEECH_CORE) return LEECH_CORE;
+  const c = document.createElement('canvas'); c.width = c.height = 28;
+  const g = c.getContext('2d'), rg = g.createRadialGradient(14, 14, 0, 14, 14, 14);
+  rg.addColorStop(0, 'rgba(224,176,255,0.85)'); rg.addColorStop(0.35, 'rgba(164,60,255,0.45)'); rg.addColorStop(1, 'rgba(106,31,208,0)');
+  g.fillStyle = rg; g.fillRect(0, 0, 28, 28);
+  return (LEECH_CORE = c);
+}
 function drawLeechVortex() {
-  if (typeof leechVortexOn === 'undefined' || !leechVortexOn || !player.alive || state !== 'play') return;
+  if (typeof leechVortexOn === 'undefined' || (!leechVortexOn && !(leechVortexOutT > 0)) || !player.alive || state !== 'play') return;
   const cx = player.x, cy = player.y, spin = leechVortexT * 2.2;
-  ctx.save(); ctx.imageSmoothingEnabled = true; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  const outU = leechVortexOn ? 0 : 1 - leechVortexOutT / 0.2, fade = leechVortexOn ? 1 : Math.max(0, 1 - outU);
+  const load = leechVortexOn ? (leechLoad || 0) : 0;
+  const pt = (arm, ph, off) => {
+    const e = ph * ph, r = SIPHON_R + (10 - SIPHON_R) * e;
+    const a = spin + arm * TAU / 3 + e * 2.6 + (off || 0);
+    return [cx + Math.cos(a) * r, cy + Math.sin(a) * r];
+  };
+  ctx.save(); ctx.imageSmoothingEnabled = true; ctx.globalCompositeOperation = 'lighter';
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  // Core heart: cached 28 px radial sprite, breathing with the hum's 0.7 Hz LFO.
+  const pulse = 0.5 + 0.5 * Math.sin(leechVortexT * TAU * 0.7);
+  ctx.globalAlpha = (0.18 + 0.12 * pulse) * fade;
+  ctx.drawImage(leechCoreSprite(), cx - 14, cy - 14, 28, 28);
+  // Six open reach ticks at the true pull edge, counter-rotating.
+  ctx.strokeStyle = '#a43cff'; ctx.lineWidth = 2; ctx.globalAlpha = 0.22 * fade;
+  for (let i = 0; i < 6; i++) {
+    const a = -spin * 0.55 + i * TAU / 6;
+    ctx.beginPath(); ctx.arc(cx, cy, SIPHON_R, a, a + 8 * Math.PI / 180); ctx.stroke();
+  }
+  // Arms share the motes' eased curve; dashes scroll inward, width/heat grow toward the core.
+  const scroll = (leechVortexT * 6) % 1;
   for (let arm = 0; arm < 3; arm++) {
     for (let j = 0; j < 18; j++) {
-      const u0 = j / 18, u1 = (j + 0.72) / 18;   // gaps keep the arms broken, not a ring
-      const pt = (u) => { const r = SIPHON_R + (14 - SIPHON_R) * u, a = spin + arm * TAU / 3 + u * 1.25; return [cx + Math.cos(a) * r, cy + Math.sin(a) * r]; };
-      const [x0, y0] = pt(u0), [x1, y1] = pt(u1);
-      ctx.globalAlpha = 0.25 * (1 - u0 * 0.45);
-      ctx.strokeStyle = arm === 1 ? '#e0b0ff' : '#a43cff';
-      ctx.lineWidth = 1 + 2.2 * (1 - u0);
+      const u0 = ((j + scroll) % 18) / 18, u1 = Math.min(1, u0 + 0.72 / 18);
+      if (u1 <= u0) continue;
+      const [x0, y0] = pt(arm, u0), [x1, y1] = pt(arm, u1);
+      ctx.strokeStyle = u0 >= 0.75 ? '#e0b0ff' : u0 >= 0.5 ? '#a43cff' : '#6a1fd0';
+      ctx.globalAlpha = Math.min(0.45, (u0 >= 0.75 ? 0.35 : 0.27 + 0.13 * u0) + load) * fade;
+      ctx.lineWidth = 1 + 2 * u0;
       ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
     }
   }
+  // 24 deterministic motes ride the arms: ultraviolet glow, 2x2 lilac pixel head, 3-sample comet tail.
   const glow = wpnGlowSprite(SPLASH_RAMP.ultraviolet);
-  for (let i = 0; i < 18; i++) {
-    const ph = (leechVortexT / 0.5 + i / 18) % 1, r = SIPHON_R + (14 - SIPHON_R) * ph;
-    const a = spin + i * 2.399963 + ph * 1.25, d = 9 + ph * 6;
-    ctx.globalAlpha = 0.3 * (0.25 + 0.75 * ph) * (ph > 0.82 ? (1 - ph) / 0.18 : 1);
-    ctx.drawImage(glow, cx + Math.cos(a) * r - d / 2, cy + Math.sin(a) * r - d / 2, d, d);
+  for (let i = 0; i < 24; i++) {
+    const arm = i % 3, off = ((i * 37) % 7 - 3) * 0.015;
+    let ph = (leechVortexT / 0.5 + i / 24) % 1;
+    if (!leechVortexOn) ph = Math.max(0, ph - outU * 0.35);   // exhale: motes drift back outward
+    const tailA = [0.35, 0.2, 0.1];
+    for (let k = 0; k < 3; k++) {
+      const tp = ph - 0.04 * (k + 1); if (tp < 0) continue;
+      const [tx, ty] = pt(arm, tp, off);
+      ctx.globalAlpha = tailA[k] * fade; ctx.fillStyle = '#a43cff';
+      ctx.fillRect(Math.round(tx / PXS) * PXS - 1, Math.round(ty / PXS) * PXS - 1, 2, 2);
+    }
+    const [x, y] = pt(arm, ph, off), d = 10 + ph * 7;
+    const aIn = 0.3 * (0.35 + 0.65 * ph) * (ph > 0.88 ? (1 - ph) / 0.12 : 1);
+    ctx.globalAlpha = Math.min(0.45, aIn + load * 0.5) * fade;
+    ctx.drawImage(glow, x - d / 2, y - d / 2, d, d);
+    ctx.globalAlpha = Math.min(0.45, 0.42 * (0.35 + 0.65 * ph)) * fade; ctx.fillStyle = '#e0b0ff';
+    ctx.fillRect(Math.round(x / PXS) * PXS - 1, Math.round(y / PXS) * PXS - 1, 2, 2);
   }
-  if (leechInhaleT > 0) {
-    const u = 1 - leechInhaleT / 0.25, r = 50 + (14 - 50) * u;
-    for (let i = 0; i < 10; i++) {
-      const a = i * TAU / 10 + u * 1.1, d = 11;
-      ctx.globalAlpha = 0.3 * Math.sin(Math.PI * Math.min(1, u));
-      ctx.drawImage(glow, cx + Math.cos(a) * r - d / 2, cy + Math.sin(a) * r - d / 2, d, d);
+  // Gulp: three broken arcs contract 20 -> 6 px when a graft lands while siphoning.
+  if (leechGulpT > 0 && leechVortexOn) {
+    const u = 1 - leechGulpT / 0.2, r = 20 + (6 - 20) * u;
+    ctx.strokeStyle = '#e0b0ff'; ctx.lineWidth = 2; ctx.globalAlpha = 0.35 * (1 - u * 0.55);
+    for (let i = 0; i < 3; i++) { const a = spin + i * TAU / 3; ctx.beginPath(); ctx.arc(cx, cy, r, a, a + 0.9); ctx.stroke(); }
+  }
+  // Inhale: 12 radial streaks rush 60 px -> core over 0.25 s (Pat approved Claude's spec).
+  if (leechInhaleT > 0 && leechVortexOn) {
+    const u = 1 - leechInhaleT / 0.25, e = u * u, r = 60 + (10 - 60) * e;
+    ctx.strokeStyle = '#e0b0ff'; ctx.lineWidth = 2;
+    for (let i = 0; i < 12; i++) {
+      const a = i * TAU / 12 + u * 0.7;
+      ctx.globalAlpha = 0.4 * Math.sin(Math.PI * Math.min(1, u));
+      ctx.beginPath();
+      ctx.moveTo(cx + Math.cos(a) * (r + 10), cy + Math.sin(a) * (r + 10));
+      ctx.lineTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r);
+      ctx.stroke();
     }
   }
   ctx.restore(); ctx.globalAlpha = 1;

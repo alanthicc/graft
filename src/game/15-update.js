@@ -70,26 +70,42 @@ function update(dt) {
 // depth steps down one (0.5 s tail) instead of cliff-resetting. Focus is SIPHON (Pat Dec 15): pink seeds
 // near the Hunter curve in toward her (updateEnemyBullets), trading frenzy damage for more grafts.
 let leechDepth = 0, leechFrenzyT = 0;
-let leechVortexOn = false, leechVortexT = 0, leechInhaleT = 0, leechInhaleCd = 0;
+let leechVortexOn = false, leechVortexT = 0, leechInhaleT = 0, leechInhaleCd = 0, leechVortexOutT = 0, leechCatchCd = 0, leechGulpT = 0, leechLoad = 0;
 const leechOn = () => wpnOn() && bioWpn === 5;
 const leechSiphonOn = () => leechOn() && focusing && player.alive && state === 'play' && !victory;
 function leechVortexStop() {
-  leechVortexOn = false; leechVortexT = 0; leechInhaleT = 0;
+  leechVortexOn = false; leechVortexT = 0; leechInhaleT = 0; leechVortexOutT = 0; leechGulpT = 0; leechLoad = 0;
   if (typeof leechHum === 'function') leechHum(false);
 }
 function leechVortexTick(dt) {
-  leechInhaleCd = Math.max(0, leechInhaleCd - dt);
-  if (!leechSiphonOn()) { leechVortexStop(); return; }
+  leechInhaleCd = Math.max(0, leechInhaleCd - dt); leechCatchCd = Math.max(0, leechCatchCd - dt); leechGulpT = Math.max(0, leechGulpT - dt);
+  if (!leechSiphonOn()) {
+    // Focus release exhales for 0.2 s; death, victory, weapon change and non-play remain hard stops.
+    if (leechVortexOn && leechOn() && player.alive && state === 'play' && !victory && !focusing) {
+      leechVortexOn = false; leechInhaleT = 0; leechVortexOutT = 0.2; leechLoad = 0; leechHum(false);
+    } else if (leechVortexOutT > 0 && leechOn() && player.alive && state === 'play' && !victory && !focusing) {
+      leechVortexT += dt; leechVortexOutT = Math.max(0, leechVortexOutT - dt);
+    } else leechVortexStop();
+    return;
+  }
   if (!leechVortexOn) {
-    leechVortexT = 0;
+    if (leechVortexOutT <= 0) leechVortexT = 0;
+    leechVortexOutT = 0;
     if (leechInhaleCd <= 0) { leechInhaleT = 0.25; leechInhaleCd = 0.65; leechInhaleSfx(); }
   }
   leechVortexOn = true; leechVortexT += dt; leechInhaleT = Math.max(0, leechInhaleT - dt);
   leechHum(true);
 }
+function leechCatchSpark(b) {
+  if (leechCatchCd > 0) return;
+  leechCatchCd = 0.06;
+  const dx = player.x - b.x, dy = player.y - b.y, d = Math.hypot(dx, dy) || 1, ux = dx / d, uy = dy / d;
+  for (let i = -1; i <= 1; i++) parts.push({ x: b.x - uy * i * 3, y: b.y + ux * i * 3, vx: ux * (150 + Math.abs(i) * 25) - uy * i * 18, vy: uy * (150 + Math.abs(i) * 25) + ux * i * 18, life: 0.16, max: 0.16, size: 2, kind: 'spark', color: '#e0b0ff' });
+}
 function leechFrenzy(x, y) {
   if (!leechOn() || !player.alive) return;
   const was = leechDepth;
+  if (leechVortexOn) leechGulpT = 0.2;   // beauty pass: the siphon visibly swallows a graft
   leechDepth = leechFrenzyT > 0 ? Math.min(3, leechDepth + 1) : 1;
   leechFrenzyT = focusing ? 1.5 : 1.0;
   // 3-4 soft globes arc from the grafted bullet into the muzzles, pink fading to violet (beautify, #11);
@@ -416,6 +432,7 @@ function updateEnemyBullets(dt) {
   if (live) for (let ri = 0; ri < 3; ri++) for (let si = 0; si < RING_N[ri]; si++) { const g = rings[ri][si]; if (g && g.fly <= 0 && !spGone(ri, si)) { const [x, y] = slotPos(ri, si); gp.push(x, y, ri, si, Math.max(3.5, lpRow(lpIndex(ri, si))[6] * SHIP_S * 0.9)); } }
   let nearD = 99;
   const siphon = live && focusing && leechOn();   // LEECH Focus move (Pat Dec 15): pink seeds curve in
+  let siphonLoad = 0;
   for (const b of eBullets) {
     if (b.mv) bulletMove(b, dt);
     if (siphon && !b.thorn && !b.scorch && !b.ghost && !b.vine && b.life > 0) {
@@ -424,6 +441,8 @@ function updateEnemyBullets(dt) {
       // a careless siphon in a dense pattern can kill you; that risk is the move.
       const dx = p.x - b.x, dy = p.y - b.y, d = Math.hypot(dx, dy);
       if (d < SIPHON_R && d > GRAZE_R) {
+        siphonLoad++;
+        if (t - (b.sipT || -9) > 0.12) leechCatchSpark(b);
         if (b.sipSpd === undefined) b.sipSpd = Math.hypot(b.vx, b.vy) || 1;
         b.vx += dx / d * SIPHON_PULL * dt; b.vy += dy / d * SIPHON_PULL * dt;   // top of Claude range: the move should feel like a move
         const sp = Math.hypot(b.vx, b.vy);
@@ -482,6 +501,7 @@ function updateEnemyBullets(dt) {
       hudScoreFlashT = t;   // Dec 10 (Pat): graze score tick — the score line pulses while grazing pays out
     }
   }
+  leechLoad = siphon ? Math.min(0.16, siphonLoad * 0.04) : 0;
   p.nearD = nearD;
   eBullets = eBullets.filter(b => {
     const fl = fieldL(), fr = fieldR(), inb = b.x > fl - 20 && b.x < fr + 20 && b.y > -20 && b.y < H + 20;
