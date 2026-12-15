@@ -195,7 +195,7 @@ function hvSash(k, X, Y, root, off, ph, vx, ax, bankImp, spin, dt) {
 // from the rim toward the crack point with a puncture and a paler regrowth ring, closing over a few seconds.
 // Everything is cached per bank frame + band + ready + tear state, built lazily from the current art: no new
 // PNGs, nothing per frame but one drawImage. Membrane behind the hull, sash tails after it, bullets on top.
-const HV_MEM = { cache: {}, torn: {}, tornN: 0, capX: {}, prevN: 0, prevSlots: null, tears: [], pulseT: -9, fill: 0 };
+const HV_MEM = { cache: {}, torn: {}, tornN: 0, capX: {}, prevN: 0, prevSlots: null, tears: [], pulseT: -9, fill: 0, born: {} };
 const HV_MEM_COL = ['#174d31', '#237a49', '#3da35d'];
 function hvMemDilate(src, r, w, h) {
   let cur = document.createElement('canvas'); cur.width = w; cur.height = h;
@@ -221,7 +221,7 @@ function hvMemBuild(key, band, ready) {
     if (rim) { g.globalAlpha = 0.85; g.drawImage(hvMemDilate(rim, grow - 1, w, h), 0, 0); }
     g.globalAlpha = 1;
   }
-  const layers = [[HV_MEM_COL[0], sacR, 0.95], [HV_MEM_COL[1], Math.max(0, sacR - 1), 0.9], [HV_MEM_COL[2], Math.max(0, sacR - 3), 0.4]];
+  const layers = [[HV_MEM_COL[0], sacR, 0.8], [HV_MEM_COL[1], Math.max(0, sacR - 1), 0.62], [HV_MEM_COL[2], Math.max(0, sacR - 3), 0.25]];
   for (const [col, r, a] of layers) {
     const tint = tintOf(s.im, col); if (!tint) continue;
     g.globalAlpha = a; g.drawImage(hvMemDilate(tint, r, w, h), 0, 0);
@@ -317,7 +317,7 @@ function hvMembrane(p, X, Y, key) {
   for (let ri = 0; ri < 3; ri++) for (let si = 0; si < RING_N[ri]; si++) if (rings[ri][si]) slots.push(ri * 100 + si);
   if (HV_MEM.prevSlots && state === 'play') {
     const drop = HV_MEM.prevN - n;
-    if (n > HV_MEM.prevN) HV_MEM.pulseT = t;
+    if (n > HV_MEM.prevN) { HV_MEM.pulseT = t; for (const id of slots) if (!HV_MEM.prevSlots.includes(id)) HV_MEM.born[id] = t; }
     if (drop >= 1 && drop <= 5) {
       for (const id of HV_MEM.prevSlots) {
         if (slots.includes(id) || HV_MEM.tears.length >= 3) continue;
@@ -347,16 +347,16 @@ function hvMembrane(p, X, Y, key) {
   }
   const s = SPR[key], d = ART_DIM[key], al = ctx.globalAlpha;
   const breathe = 0.5 + 0.5 * Math.sin(t * 2.2);
-  ctx.globalAlpha = al * (0.42 + 0.1 * HV_MEM.fill + 0.05 * breathe + (ogReady ? 0.08 * heartBeat() : 0));
+  ctx.globalAlpha = al * (0.24 + 0.05 * band + 0.03 * breathe + (ogReady ? 0.08 * heartBeat() : 0));
   ctx.drawImage(cv, Math.round(X - s.w / 2 - (d.px || 0)), Math.round(Y - s.h / 2 - (d.py || 0)));
   ctx.globalAlpha = al;
   // graft ripple: dim, gone in a quarter second, never a standing glow
   const pu = (t - HV_MEM.pulseT) / 0.25;
   if (pu >= 0 && pu < 1 && state === 'play') {
-    ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = al * 0.28 * (1 - pu);
-    ctx.strokeStyle = '#7fd89a'; ctx.lineWidth = 1.5;
-    ctx.beginPath(); ctx.ellipse(X, Y + 4, 26 + pu * 26, (26 + pu * 26) * 0.82, 0, 0, TAU); ctx.stroke();
-    ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = al;
+    ctx.globalAlpha = al * 0.3 * (1 - pu); ctx.fillStyle = '#7fd89a';
+    const rr = 20 + pu * 22;
+    for (let i = 0; i < 24; i++) { const a = i / 24 * TAU; ctx.fillRect(Math.round(X + Math.cos(a) * rr), Math.round(Y + 4 + Math.sin(a) * rr * 0.82), 2, 2); }
+    ctx.globalAlpha = al;
   }
   // ready heartbeat: veins flare with the core beat (R3 under the cyan rim)
   if (ogReady) {
@@ -370,6 +370,30 @@ function hvMembrane(p, X, Y, key) {
       ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = al;
     }
   }
+}
+// Dec 15 v2 (Pat flight: "just a green bubble/aura"): the contents, not the container. One pink seed bead
+// per occupied slot, drawn over the hull with a translucent green film tint on top, so the sac reads as a
+// bag of grafted seeds being carried — fill is countable things, a crack visibly takes one away, and nothing
+// about it says shield. A fresh bead pops bright and settles where the seed landed. Core stays clear.
+function hvMemBeads(p, X, Y) {
+  if (!bioLook || state === 'title') return;
+  const al = ctx.globalAlpha;
+  for (let ri = 0; ri < 3; ri++) for (let si = 0; si < RING_N[ri]; si++) {
+    const g = rings[ri][si]; if (!g || g.fly > 0) continue;
+    const [sx, sy] = slotPos(ri, si);
+    const bx = Math.round(X + (sx - p.x) * 0.88), by = Math.round(Y + (sy - p.y) * 0.88);
+    const pop = clamp(1 - (t - (HV_MEM.born[ri * 100 + si] ?? -9)) / 0.35, 0, 1);
+    const w = ri === 2 ? 8 : 7, h = ri === 2 ? 9 : 8, ex = pop > 0.5 ? 2 : 0;
+    ctx.globalAlpha = al * (0.95);
+    for (let ry = 0; ry < h + ex * 2; ry++) {   // stepped oval, seed-shaped not square
+      const u = Math.abs(ry - (h + ex * 2 - 1) / 2) / ((h + ex * 2) / 2), rw = Math.max(2, Math.round((w + ex * 2) * Math.sqrt(Math.max(0.12, 1 - u * u))));
+      ctx.fillStyle = '#7a1f3d'; ctx.fillRect(bx - (rw >> 1), by - ((h + ex * 2) >> 1) + ry, rw, 1);
+      if (rw > 3) { ctx.fillStyle = pop > 0 ? '#ffd3e2' : '#ff9ec0'; ctx.fillRect(bx - (rw >> 1) + 1, by - ((h + ex * 2) >> 1) + ry, rw - 2, 1); }
+    }
+    ctx.fillStyle = '#e5487c'; ctx.fillRect(bx - 1, by - 1, 3, 4);
+    ctx.fillStyle = '#ffe3ee'; ctx.fillRect(bx - (w >> 1) + 1, by - (h >> 1) + 1, 2, 2);
+  }
+  ctx.globalAlpha = al;
 }
 // draws the hunter ship; returns the hull's sprite key (for the stage-step flash), or null if its art isn't there
 function drawHunter(p, X, Y) {
@@ -399,6 +423,7 @@ function drawHunter(p, X, Y) {
   ctx.restore();
   hvEngines(p, X, Y, rg, vx, dt);
   spr(key, X, Y, 1, 0);
+  hvMemBeads(p, X, Y);   // Dec 15 v2: grafted seeds visible inside the sac, over the hull under the film
   if (!roll && (state === 'play' || state === 'hangar')) { hvPulse(p, X, Y, key); hvSpear(X, Y, key); hvMuzzle(p, X, Y, key); }
   if (HV_LOCK.length) hvLockDraw(X, Y);
   if (Math.abs(k) <= 45) {
