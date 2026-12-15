@@ -6,7 +6,7 @@
 // starboard bay, then chest (fin roots gate the heart). Bite held out. The old act 1 keel climb was cut
 // on Pat's verdict; admAct1/organs remain below, unspawned.
 const CR_ORG_N = 9, CR_ORG_HP = 60, CR_SPD = 0.13, CR_FAST = 2.4, CR_ENTER = 3.2;
-const ADM_BAY_HP = 255, ADM_HEART_HP = 500, ADM_SC = 1.35, ADM_ROOT_HP = 220, ADM_BATT_HP = 160, ADM_ART_HP = 150, ADM_FACE_HP = 340;   // Q0 Dec 15 (Pat): heart 650→500, phase was ~45% of fight; face fight bay/battery trimmed ~15%   // rig slice: 330 art px -> ~445 wide, wingtips off-screen (Pat: bigger even if off-screen)
+const ADM_BAY_HP = 255, ADM_SC = 1.35, ADM_ROOT_HP = 220, ADM_BATT_HP = 160;   // face/heart/artery HP read TUNE (Q3)   // Q0 Dec 15 (Pat): heart 650→500, phase was ~45% of fight; face fight bay/battery trimmed ~15%   // rig slice: 330 art px -> ~445 wide, wingtips off-screen (Pat: bigger even if off-screen)
 // Dec 14 spectacle rig (Pat: hull double 880x1250 layout, three keeper parts): layout px -> game units
 const ADM2 = 0.82, ADM2_HULL_SC = 1, ADM2_SH_SC = 1, ADM2_HEART_SC = 1, ADM2_FREE_SC = 1;   // sprites baked at drawn size (Claude pixel rule)
 const CR_ORG_A = (i) => -1.3 - 0.45 * i, CR_KNOT_A = -5.55, CR_KNOT_Y = 150;
@@ -189,7 +189,7 @@ function admChestStart(e) {
   });
   // Dec 15 (Pat via Claude #3): mask face-core is last guard; heart stays seated until face breaks
   const fo = spawn({ type: 'adm_face', part: true, bigPart: true, parent: e, big: true, noTouch: true,
-    x: 180, y: 355, hp: ADM_FACE_HP, maxhp: ADM_FACE_HP, score: 12000, em: {}, tt: 0, boxes: [], invuln: true,
+    x: 180, y: 355, hp: TUNE.faceHp, maxhp: TUNE.faceHp, score: 12000, em: {}, tt: 0, boxes: [], invuln: true,
     update(o, dt) { o.t += dt; [o.x, o.y] = admFace(o.parent);
       o.avail = o.parent.stage === 2 && o.parent.sec === 'chest' && o.parent.roots.every(q => q.dead) && (o.parent.doorOpen || 0) > 0.8 && admAvail(o);
       o.invuln = !o.avail; },
@@ -199,7 +199,7 @@ function admChestStart(e) {
       bioSfx.snap(true); spark(o.x, o.y, 36, '#e8e2d4', 280); admAct3Start(p); } });
   fo.boxes = [[0, 0, 26]]; e.face = fo;
   bioMark(() => ({ x: fo.x, y: fo.y, r: 26, live: !fo.dead && e.stage === 2 && e.sec === 'chest' && e.roots.every(q => q.dead), broke: fo.dead, hit: fo.flashT > 0, lk: lockOn === fo, ready: !!fo.avail }), 0.2);
-  e.childMax = ADM_ROOT_HP * 2 + ADM_FACE_HP;
+  e.childMax = ADM_ROOT_HP * 2 + TUNE.faceHp;
 }
 function admAct2(e, dt) {
   e.tt += dt; if (e.sec === 'chest') e.chestT = (e.chestT || 0) + dt;
@@ -232,7 +232,7 @@ function admAct2(e, dt) {
     tone(140, 0.4, 'sine', 0.05, 0.64);
   });
   // pink graftable laser sweeps from the mask face, crossing the lane the births pushed you into
-  bioEvery(e, 'sweep', e.face && e.face.avail ? 5.0 : e.sec === 'port' ? 7.5 : 7.0, 3.4, () => {   // second shoulder adapts
+  bioEvery(e, 'sweep', e.face && e.face.avail ? TUNE.sweepPeriod : e.sec === 'port' ? 7.5 : 7.0, 3.4, () => {   // second shoulder adapts
     if (!admSweepSettled(e)) return;   // fairness A: never start while the 468px section pan is still travelling
     const [fx, fy] = admFace(e), dir = (e.sweepN = (e.sweepN || 0) + 1) % 2 ? 1 : -1;
     // Fixed world origin: warning and burn stay where they were telegraphed even as the hull finishes settling.
@@ -260,7 +260,7 @@ function admAct2(e, dt) {
   if (e.face && e.face.avail && !e.face.dead) {
     if (!e.faceOn) { e.faceOn = true; e.em.faceSpiral = e.tt + 0.3; e.em.eyeSpears = e.tt + 1.2; }   // no catch-up burst from absolute tt
     const lowFace = e.face.hp < e.face.maxhp * 0.4;
-    bioEvery(e, 'faceSpiral', 0.24, 0.3, () => { const [fx, fy] = admFace(e); e.faceA = (e.faceA || 0) + 0.42;
+    bioEvery(e, 'faceSpiral', TUNE.spiralPeriod, 0.3, () => { const [fx, fy] = admFace(e); e.faceA = (e.faceA || 0) + 0.42;
       const arms = lowFace ? 3 : 2;
       for (let i = 0; i < arms; i++) eshotX(fx, fy + 20, Math.PI / 2 + Math.sin(e.faceA + i * TAU / arms) * 0.72, 80, { look: 0 }); });
     bioEvery(e, 'eyeSpears', 2.6, 1.2, () => { const [fx, fy] = admFace(e), a = aim(fx, fy);
@@ -276,7 +276,7 @@ function admFlankTick(e, dt) {
   if (!shoulder || !side || !player.alive || player.y < 220 || (e.secT || 0) < 1.5) { e.wallT = 0; e.wallSide = 0; return; }
   if (e.wallSide !== side) { e.wallSide = side; e.wallT = 0; }
   e.wallT = (e.wallT || 0) + dt;
-  if (e.wallT < 1.5 || e.flankCd > 0) return;
+  if (e.wallT < TUNE.wallCamp || e.flankCd > 0) return;
   e.wallT = 0; e.flankCd = 4;
   const edge = side < 0 ? fieldL() : fieldR(), x0 = edge + side * 48, x1 = edge - side * 34, x2 = edge - side * 92;
   for (let i = 0; i < 5; i++) {
@@ -291,11 +291,11 @@ function admAct3Start(e) {
   e.stage = 3; e.tt = 0; e.em = {}; e.bite = null; e.ret = null; e.curt = null;
   for (const o of [...e.bays, ...(e.batts || []), ...(e.roots || []), ...(e.face ? [e.face] : [])]) if (!o.dead) { o.dead = true; o.gone = true; }
   for (const o of e.doors || []) { o.dead = true; o.gone = true; }
-  e.invuln = true; e.hp = e.maxhp = ADM_HEART_HP; e.childMax = ADM_ART_HP * 2; e.boxes = [[0, 0, 34]];
+  e.invuln = true; e.hp = e.maxhp = TUNE.heartHp; e.childMax = TUNE.artHp * 2; e.boxes = [[0, 0, 34]];
   e.hullY = e.y; e.x = 180; e.y = 210; e.heartState = 'stalk'; e.flinchT = 0; e.braceT = 0; e.ringT = 2.0; e.lastHp = e.hp; e.lastGrafts = graftCount();
   e.arteries = [-1, 1].map((side, i) => {   // two side knots beside heart: never shielded by invuln heart body
     const o = spawn({ type: 'adm_artery', part: true, bigPart: true, parent: e, big: true, noTouch: true, side,
-      x: e.x + side * 108, y: e.y - 8, hp: ADM_ART_HP, maxhp: ADM_ART_HP, score: 8000, em: {}, tt: 0, boxes: [],
+      x: e.x + side * 108, y: e.y - 8, hp: TUNE.artHp, maxhp: TUNE.artHp, score: 8000, em: {}, tt: 0, boxes: [],
       update(o, dt) { o.t += dt; const p = o.parent;
         o.ax = 180 + o.side * 118; o.ay = p.hullY + 100;
         o.x = p.x + o.side * 108 + Math.sin(o.t * 2.1 + o.side) * 5;

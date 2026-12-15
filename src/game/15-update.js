@@ -1,6 +1,5 @@
 // ---------- update ----------
-// LEECH siphon tuning (#11, Pat via Claude Dec 15): one-line levers after Pat's runs.
-const SIPHON_R = 45, SIPHON_PULL = 160;
+// LEECH siphon tuning reads TUNE (Q3 test panel; defaults in 00-core.js).
 function update(dt) {
   t += dt;
   if (state !== 'play' && typeof leechVortexStop === 'function') leechVortexStop();
@@ -107,7 +106,7 @@ function leechFrenzy(x, y) {
   const was = leechDepth;
   if (leechVortexOn) leechGulpT = 0.2;   // beauty pass: the siphon visibly swallows a graft
   leechDepth = leechFrenzyT > 0 ? Math.min(3, leechDepth + 1) : 1;
-  leechFrenzyT = focusing ? 1.5 : 1.0;
+  leechFrenzyT = TUNE.frenzyWindow * (focusing ? 1.5 : 1);
   // 3-4 soft globes arc from the grafted bullet into the muzzles, pink fading to violet (beautify, #11);
   // no spark spray. Drawn by drawParts with the shared weapon glow sprite.
   const n = leechDepth >= 3 ? 4 : 3;
@@ -410,7 +409,7 @@ function hitEnemies() {
 }
 function playerHit() {
   const p = player;
-  if (!p.alive || p.inv > 0 || p.enter > 0 || state !== 'play' || victory || shipShielded()) return;
+  if (!p.alive || p.inv > 0 || p.enter > 0 || state !== 'play' || victory || shipShielded() || TUNE.invincible) return;
   atkBroke(); p.alive = false; lives--; p.respawn = 1.6; if (stageStats) stageStats.lost++;
   // Dec 9: losing a ship no longer cools heat. Cooling on death was a life-throwing exploit (die to drop heat
   // by 0.3 and its score multiplier), so heat now only ever falls when a graft breaks, never when a ship is lost.
@@ -445,11 +444,11 @@ function updateEnemyBullets(dt) {
       // ring it is left alone (it is being grafted). Red is never pulled. Core contact stays lethal —
       // a careless siphon in a dense pattern can kill you; that risk is the move.
       const dx = p.x - b.x, dy = p.y - b.y, d = Math.hypot(dx, dy);
-      if (d < SIPHON_R && d > GRAZE_R) {
+      if (d < TUNE.siphonR && d > GRAZE_R) {
         siphonLoad++;
         if (t - (b.sipT || -9) > 0.12) leechCatchSpark(b);
         if (b.sipSpd === undefined) b.sipSpd = Math.hypot(b.vx, b.vy) || 1;
-        b.vx += dx / d * SIPHON_PULL * dt; b.vy += dy / d * SIPHON_PULL * dt;   // top of Claude range: the move should feel like a move
+        b.vx += dx / d * TUNE.siphonPull * dt; b.vy += dy / d * TUNE.siphonPull * dt;   // top of Claude range: the move should feel like a move
         const sp = Math.hypot(b.vx, b.vy);
         if (sp > b.sipSpd) { b.vx *= b.sipSpd / sp; b.vy *= b.sipSpd / sp; }
         b.sipT = t; b.sipSd = b.x < p.x ? -1 : 1;

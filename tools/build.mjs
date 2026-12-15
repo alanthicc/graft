@@ -5,7 +5,8 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const dir = join(root, 'src', 'game');
-const files = readdirSync(dir).filter(f => f.endsWith('.js')).sort();
+const testBuild = process.argv.includes('--test');
+const files = readdirSync(dir).filter(f => f.endsWith('.js') && (testBuild || f !== '21b-tune-panel.js')).sort();
 // sprites: art/pixel (the pixel-art set, made by tools/art/pixelize.py) or, with --painted or when it is missing,
 // art/sprites (the painted set). manifest.json lists {name: {w, h, px, py}} in game units; each PNG is inlined as a data URL
 const pixDir = join(root, 'art', 'pixel'), painted = process.argv.includes('--painted') || !existsSync(join(pixDir, 'manifest.json'));
@@ -24,7 +25,6 @@ const art = `// == art (${Object.keys(src).length} ${painted ? 'painted' : 'pixe
 // adds loop points. The game fetches a song when it is needed, so publish dist/music/ next to the game.
 // Dec 15: the bio test stage's song (bio2) is inlined as a data URL in the --test build only, so the
 // single-file test link Pat downloads can actually play it; the normal build keeps it external.
-const testBuild = process.argv.includes('--test');
 const musDir = join(root, 'music'), songs = {}, EXT = ['mp3', 'm4a', 'ogg', 'wav'];
 if (existsSync(musDir)) {
   const loops = existsSync(join(musDir, 'loops.json')) ? JSON.parse(readFileSync(join(musDir, 'loops.json'), 'utf8')) : {};

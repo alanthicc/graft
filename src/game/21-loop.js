@@ -33,7 +33,7 @@ function loop(now) {
   perfWatch(d);
   let n = 0;
   const cap = PERF.lite ? 3 : 8;   // a slow device runs a little slow rather than piling up catch-up steps
-  while (acc >= STEP && n < cap) { update(slowStep(STEP)); acc -= STEP; n++; }
+  while (acc >= STEP && n < cap) { update(tuneStep(slowStep(STEP))); acc -= STEP; n++; }
   if (n >= cap) acc = 0;
   render();
   if (TEST_BUILD) fpsMeter(d);

@@ -52,5 +52,9 @@ const numSetting = (k, d) => { const v = parseInt(store(k), 10); return isNaN(v)
 let musVol = numSetting('graft.musvol', 10), sfxVol = numSetting('graft.sfxvol', 10), shakeLvl = numSetting('graft.shake', 2);
 let hiscore = parseInt(store(hiKey()) || '0', 10) || 0;
 let muted = store('graft.mute') === '1';
+// Q3 tuning values: defaults live here so every build reads the same numbers; only the test build can change them.
+const TUNE = { siphonR: 45, siphonPull: 160, frenzyWindow: 1.0, faceHp: 340, heartHp: 500, artHp: 150,
+  sweepPeriod: 5.0, spiralPeriod: 0.24, wallCamp: 1.5, gameSpeed: 1.0, invincible: false, invincibleUsed: false };
+const tuneStep = (step) => step * TUNE.gameSpeed;
 let musicOn = store('graft.music') !== '0';
 

@@ -94,7 +94,7 @@ function stageClear() {
   goalClear();
   state = 'clear'; stateT = 0; saveHi(); sfx.oneup(); say(stageN >= LAST_STAGE ? 'The hive is broken.' : 'Stage clear.', 5);
 }
-function saveHi() { if (!practice && score > hiscore) { hiscore = score; store(hiKey(), String(hiscore)); } }
+function saveHi() { if (!practice && !TUNE.invincible && !TUNE.invincibleUsed && score > hiscore) { hiscore = score; store(hiKey(), String(hiscore)); } }
 function toggleMode(d) {
   MODE = MODES[MODE_ORDER[(MODE_ORDER.indexOf(MODE.key) + (d || 1) + MODE_ORDER.length) % MODE_ORDER.length]];
   store('graft.mode', MODE.key);

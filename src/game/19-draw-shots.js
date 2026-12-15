@@ -364,7 +364,7 @@ function drawLeechVortex() {
   const outU = leechVortexOn ? 0 : 1 - leechVortexOutT / 0.2, fade = leechVortexOn ? 1 : Math.max(0, 1 - outU);
   const load = leechVortexOn ? (leechLoad || 0) : 0;
   const pt = (arm, ph, off) => {
-    const e = ph * ph, r = SIPHON_R + (10 - SIPHON_R) * e;
+    const e = ph * ph, r = TUNE.siphonR + (10 - TUNE.siphonR) * e;
     const a = spin + arm * TAU / 3 + e * 2.6 + (off || 0);
     return [cx + Math.cos(a) * r, cy + Math.sin(a) * r];
   };
@@ -378,7 +378,7 @@ function drawLeechVortex() {
   ctx.strokeStyle = '#a43cff'; ctx.lineWidth = 2; ctx.globalAlpha = 0.22 * fade;
   for (let i = 0; i < 6; i++) {
     const a = -spin * 0.55 + i * TAU / 6;
-    ctx.beginPath(); ctx.arc(cx, cy, SIPHON_R, a, a + 8 * Math.PI / 180); ctx.stroke();
+    ctx.beginPath(); ctx.arc(cx, cy, TUNE.siphonR, a, a + 8 * Math.PI / 180); ctx.stroke();
   }
   // Arms share the motes' eased curve; dashes scroll inward, width/heat grow toward the core.
   const scroll = (leechVortexT * 6) % 1;
