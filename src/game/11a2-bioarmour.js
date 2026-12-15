@@ -371,7 +371,7 @@ const TL2B = [
   [62.2, () => { wardenWave(180); bioQuiet(3); }, 'H'],   // Dec 14: the Bone Warden once in the waves (was the gunship here); climbs away after 18 s
   [65.6, () => spearPair(110), 'H'],   // rec 4: Warden solo 2.4->3.4 s, popcorn hush ends first; everything from pods on +1.0 s
   [67.2, () => { podForm('left', 6); podForm('right', 6); }],
-  [68.0, () => supplyPod(296)],   // Dec 13 overnight: an edge pod to tempt you out of the duet's safe lanes
+  [68.0, () => supplyPod(296, { bounty: 'b2_pod' })],   // Dec 13 overnight: an edge pod to tempt you out of the duet's safe lanes
   [68.8, () => bioQuiet(2.6), 'W'],   // rec 5: duet staged arrival, popcorn held ~1.4 s past entry,   // 'W': duet gate (below) — the hush waits for the Warden, capped
   [70.0, () => { bioLancer(85, { hold: 7 }); bioLancer(275, { hold: 7 }); }, 'H'],
   // Dec 14 evening (pacing audit rec 2, Pat picked it): the duet follow-up could triple-stack for a slow

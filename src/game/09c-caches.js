@@ -13,13 +13,13 @@ let cores = [], vaultTold = false;
 function underAll(e) { const i = enemies.indexOf(e); if (i > 0) { enemies.splice(i, 1); enemies.unshift(e); } return e; }
 function supplyPod(x, o) {
   o = o || {};
-  return underAll(spawn({ type: 'pod', cache: true, noTouch: true, x, x0: x, y: -34, hp: 30, score: 800, buds: 14, budSpd: 170, core: !!o.core,   // Dec 8 Pat: more hit points, more medals
+  return underAll(spawn({ type: 'pod', cache: true, noTouch: true, x, x0: x, y: -34, hp: 30, score: 800, buds: 14, budSpd: 170, core: !!o.core, bounty: o.bounty,   // Dec 8 Pat: more hit points, more medals
     boxes: [[-15, 0, 12], [0, 0, 12], [15, 0, 12]],   // Dec 8: the tech pod lies on its side (Pat), 57 x 25
     update(e, dt) {
       e.t += dt; e.y += 40 * dt; e.x = e.x0 + Math.sin(e.t * 0.9) * 3;
       if (e.y > H + 40) e.gone = true;
     },
-    onDeath(e) { sfx.boom(e.x); spark(e.x, e.y, 8, '#ffb347', 120); if (e.core) dropCore(e.x, e.y); },
+    onDeath(e) { sfx.boom(e.x); spark(e.x, e.y, 8, '#ffb347', 120); if (e.core) dropCore(e.x, e.y); if (e.bounty) { bioStat('podK'); goalMeet(e.bounty); } },
     draw: drawPod }));
 }
 function vault(x, o) {

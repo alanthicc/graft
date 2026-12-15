@@ -298,13 +298,13 @@ function drawClear() {
     txt(stageStats.total + ' / 100', W / 2 + 54, gy - 10, 9, UI.sub, 'center', FM, 500);
     if (g === 'S') { ctx.globalAlpha = 0.5 + 0.5 * Math.sin(t * 6); txt('FLAWLESS GROWTH', W / 2, gy + 18, 9, col, 'center', FD, 600); ctx.globalAlpha = 1; }
   }
-  if (stateT >= RES_STAMP + 0.4 && stageStats && GOALS[stageN]) {
+  if (stateT >= RES_STAMP + 0.4 && stageStats && goalList(stageN)) {
     // this stage's five stars, the new ones flashing, and what was just met (Dec 4, Pat)
     ctx.globalAlpha = clamp((stateT - RES_STAMP - 0.4) / 0.3, 0, 1);
     // Dec 4 (Pat): up between the grade and the prompt, under FLAWLESS GROWTH when it shows
     const sy = stageStats.grade === 'S' ? 434 : 428;
     drawStageStars(stageN, W / 2, sy, 5);
-    const nu = (gs.fresh || []).map(id => ([...GOALS[stageN], ...SHIP_GOALS].find(g => g.id === id) || {}).name).filter(Boolean);
+    const nu = (gs.fresh || []).map(id => ([...goalList(stageN), ...SHIP_GOALS].find(g => g.id === id) || {}).name).filter(Boolean);
     if (nu.length) txt('NEW  ·  ' + nu.join('  ·  '), W / 2, sy + 15, 7, UI.amber, 'center', FM, 500);
     ctx.globalAlpha = 1;
   }
@@ -328,10 +328,10 @@ function drawPaused() {
     if (sel) { plate(88, y - 11, W - 176, 20, { c: 3, rivets: false }); chevron(98, y - 1, 1, UI.red); chevron(262, y - 1, -1, UI.red); }
     txt(names[r], W / 2, y + 3, 11, sel ? (r === 'quit' && quitArm ? UI.red : UI.amber) : UI.soft, 'center', FD, 600);
   });
-  if (GOALS[stageN] && !attract) {
-    const y0 = 408 + extra, L = GOALS[stageN].length + 1;
+  if (goalList(stageN) && !attract) {
+    const y0 = 408 + extra, L = goalList(stageN).length + 1;
     plate(30, y0, W - 60, 30 + L * 22, { c: 6, vein: true, node: W / 2 });
-    txt('GOALS  ·  STAGE ' + stageN, 46, y0 + 16, 8, UI.sub, 'left', FM, 500);
+    txt((bioGoals(stageN) ? 'BOUNTIES' : 'GOALS') + '  ·  STAGE ' + stageN, 46, y0 + 16, 8, UI.sub, 'left', FM, 500);
     txt(stageStars(stageN) + ' / 5', W - 46, y0 + 16, 8, UI.amber, 'right', FM, 500);
     drawGoalList(44, y0 + 38, W - 88, gs.fresh);
     if (MODE.key === 'casual') txt('CASUAL MODE DOES NOT COUNT', W / 2, y0 + 30 + L * 22 - 4, 6.5, UI.mute, 'center', FM, 500);

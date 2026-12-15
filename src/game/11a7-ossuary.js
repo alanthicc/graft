@@ -81,7 +81,7 @@ function osChips(x, y, n, sp) {
 }
 function osPartGone(o) {
   const e = o.parent, [fu, fv, side] = OS_FALL[o.k], arm = o.k[0] === 'A';
-  partBlast(o.x, o.y, arm ? 24 : 14, arm ? 4 : 2, 0);   // Dec 14 (Pat): parts never shake bioSfx.snap(arm);
+  partBlast(o.x, o.y, arm ? 24 : 14, arm ? 4 : 2, 0); bioSfx.snap(arm);   // Dec 14 (Pat): parts never shake (Dec 15: the snap was stuck inside this comment)
   e.lost.push(o.k);
   // the part itself breaks off and tumbles away down the screen
   const [fx, fy] = osAt(e, fu, fv);

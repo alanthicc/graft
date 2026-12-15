@@ -19,7 +19,7 @@ function bioJoin(e, fm) {
 }
 function bioFormBonus(fm, x, y) {
   const pts = fm.n * fm.per;
-  addScore(pts); bioStat('formK'); bioStat('formPts', pts);
+  addScore(pts); bioStat('formK'); bioStat('formPts', pts);   goalAdd('b2_sweep');   // Dec 15: CLEAN SWEEP bounty
   popup(x, y - 24, fm.kind + ' +' + pts, '#ffcf8a', 12);
   parts.push({ x, y, vx: 0, vy: 0, life: 0.38, max: 0.38, size: 46 + fm.n * 3, kind: 'ring', color: '#ffb347' });
   parts.push({ x, y, vx: 0, vy: 0, life: 0.26, max: 0.26, size: 24, kind: 'ring', color: '#fff2d8' });
@@ -201,9 +201,9 @@ function wardenHitAt(e, x, y) {   // the health lost since the last strike lands
   else if (Math.abs(x - e.x) > 10) e.armDmg[x < e.x ? 'L' : 'R'] += dh / 3;
 }
 function wardenArmOff(e, sd) {
-  e.arms[sd] = false; if (!e.firstOff) e.firstOff = sd; e.boxes = e.boxes.filter(b => b !== e.armBox[sd]); e.quiet = 1.2; e.em = {}; e.cyc0 = e.tt + 1.2;
+  e.arms[sd] = false; if (!e.firstOff) e.firstOff = sd; else { bioStat('wardBoth'); if (stageStats) stageStats.wardBothT = e.t; if (e.t < 9) goalMeet('b2_arms'); }   /* Dec 15: DISARMED bounty */ e.boxes = e.boxes.filter(b => b !== e.armBox[sd]); e.quiet = 1.2; e.em = {}; e.cyc0 = e.tt + 1.2;
   const [ax, ay, aw, ah] = WD_ARM[sd], [x, y] = bioAt(e, 'bio_r1', ax + aw / 2, ay + ah / 2), s = sd === 'L' ? -1 : 1;
-  partBlast(x, y - 20, 16, 4, 0);   // Dec 14 (Pat): parts never shake sfx.boom(true, x); bioSfx.tear();
+  partBlast(x, y - 20, 16, 4, 0); sfx.boom(true, x); bioSfx.tear();   // Dec 14 (Pat): parts never shake (Dec 15: sounds were stuck inside this comment)
   flash = Math.max(flash, FLASH_WASH + 0.04); cancelBullets();   // each act ends under a full white flash (the board clears)
   e.falls.push({ sd, dx: 0, dy: 0, vx: s * 40, vy: -30, t: 0, k: 'bio_r1_k' + (3 + (e.bk || 0)) });
   popup(x, y - 30, 'ARM OFF', '#ffcf8a', 12);

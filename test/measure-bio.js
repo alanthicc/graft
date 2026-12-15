@@ -156,7 +156,7 @@ globalThis.__autoplay = function (STAGE, SHIP_I, CAP, setSeed, KIND) {
   for (const bk of R.buckets) if (bk) { bk.meanB = Math.round(bk.sumB / Math.max(1, bk.n)); delete bk.sumB; delete bk.n; }
   R.buckets = R.buckets.filter(Boolean);
   if (bossOn >= 0 && !R.boss) R.boss = { name: bossName, from: R.bossAtStageT, secs: null, alive: +((frames - bossOn) / 60).toFixed(1) };
-  R.end = state; R.t = +stageT.toFixed(1); R.wall = +(frames / 60).toFixed(1); R.score = score; R.grafts = stats.grafts - (stageStats ? stageStats.grafts : 0); R.sst = stageStats ? { chain: stageStats.chain, lost: stageStats.lost, bossT: stageStats.bossT, rel: stageStats.rel, grade: stageStats.grade, total: stageStats.total, gold: stageStats.gold, goldPts: stageStats.goldPts, formK: stageStats.formK, formN: stageStats.formN, formPts: stageStats.formPts, bonus, bb: stageStats.bossBonus, w: stageStats.wardenT, lives } : null;
+  R.end = state; R.t = +stageT.toFixed(1); R.wall = +(frames / 60).toFixed(1); R.score = score; R.grafts = stats.grafts - (stageStats ? stageStats.grafts : 0); R.sst = stageStats ? { chain: stageStats.chain, lost: stageStats.lost, bossT: stageStats.bossT, rel: stageStats.rel, grade: stageStats.grade, total: stageStats.total, gold: stageStats.gold, goldPts: stageStats.goldPts, formK: stageStats.formK, formN: stageStats.formN, formPts: stageStats.formPts, bonus, bb: stageStats.bossBonus, w: stageStats.wardenT, lives, ossDown: stageStats.ossDown, ossT: stageStats.ossT, wardBoth: stageStats.wardBoth, wardBothT: stageStats.wardBothT, podK: stageStats.podK, fresh: (typeof gs !== "undefined" && gs.fresh) ? gs.fresh.slice() : null } : null;
   globalThis.__miss = globalThis.__hit = globalThis.__broke = globalThis.__rel = null;
   return R;
 };`;

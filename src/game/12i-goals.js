@@ -50,6 +50,18 @@ const SHIP_GOALS = [
   { id: 'sh_mantis', ship: 3, name: 'POINT BLANK', desc: 'Mantis: 50 point-blank kills in one stage', need: 50, key: 'pb' },
 ];
 const GOAL_COUNT = 25 + SHIP_GOALS.length;
+// Dec 15 overnight (idea C): the bio Stage 2 test flies its own five, framed as bounties on Wren's contract.
+// Limits from 10 bot runs (Dec 15): the bot meets the Warden, Ossuary and squadron ones about half the time and
+// the clean run about 4 in 10; the supply pod is the easy one. They sit apart from the 25 (not counted toward GOAL_COUNT or the lore cards) while the bio stage is a test.
+const BIO_GOALS = [
+  { id: 'b2_arms', name: 'DISARMED', desc: 'Tear both arms off the Bone Warden inside 9 seconds', where: 'stage' },
+  { id: 'b2_pod', name: 'SUPPLY RUN', desc: 'Crack the supply pod on the edge before it drifts past', where: 'stage' },
+  { id: 'b2_oss', name: 'OSSUARY RUN', desc: 'Bring down the Ossuary inside 36 seconds', where: 'stage' },
+  { id: 'b2_sweep', name: 'CLEAN SWEEP', desc: 'Wipe 38 squadrons whole', where: 'stage', need: 38, key: 'sweep' },
+  { id: 'b2_clean', name: 'UNTOUCHED', desc: 'Clear the stage without losing a ship', where: 'stage' },
+];
+function bioGoals(n) { return bioLook && n === 2; }
+function goalList(n) { return bioGoals(n) ? BIO_GOALS : GOALS[n]; }
 // the lore cards: one on each guardian's gallery page, opened every 5 stars (Pat may rewrite these)
 const LORE = [
   { at: 5, type: 'warship', lines: ["The city's last warship. When the growth reached", 'the airfield, the crew sealed the hatches and flew.', 'The hive was already aboard.'] },
@@ -62,8 +74,8 @@ const LORE = [
 let goalsDone = null;
 function goalSet() { if (!goalsDone) { try { goalsDone = new Set(JSON.parse(store('graft.goals') || '[]')); } catch (e) { goalsDone = new Set(); } } return goalsDone; }
 function goalHas(id) { return goalSet().has(id); }
-function starCount() { return goalSet().size; }
-function stageStars(n) { return (GOALS[n] || []).filter(g => goalHas(g.id)).length; }
+function starCount() { let k = 0; for (const id of goalSet()) if (!id.startsWith('b2_')) k++; return k; }
+function stageStars(n) { return (goalList(n) || []).filter(g => goalHas(g.id)).length; }
 function loreOpen(type) { const l = LORE.find(o => o.type === type); return l && (TEST_BUILD || starCount() >= l.at) ? l : null; }
 
 // this stage's tally (reset as each stage begins), this run's (reset by startGame), and the focus hold for the Halo
@@ -82,18 +94,20 @@ function goalWhere(g) {
 }
 function goalMeet(id) {
   if (!goalLive() || goalHas(id)) return;
-  const g = (GOALS[stageN] || []).find(o => o.id === id) || SHIP_GOALS.find(o => o.id === id);
+  const g = (goalList(stageN) || []).find(o => o.id === id) || SHIP_GOALS.find(o => o.id === id);
   if (!g || (g.where && !goalWhere(g)) || (g.ship !== undefined && g.ship !== SHIP)) return;
   const before = starCount();
   goalSet().add(id); try { store('graft.goals', JSON.stringify([...goalsDone])); } catch (e) {}
   gs.fresh.push(id);
+  // Dec 15: no mid-fight text in the bio stage (Pat, "I dont want chat spam"); the pause and clear screens list it
+  if (bioGoals(stageN)) { sfx.oneup(); return; }
   showToast('GOAL  ·  ' + g.name, '#ffe48a'); sfx.oneup();
   const lore = LORE.find(l => before < l.at && starCount() >= l.at);
   if (lore) later(2.6, () => showToast('LORE CARD OPENED IN THE GALLERY', '#c9a8ff'));
 }
 // a counted goal: add to its tally and meet it once the tally is full
 function goalAdd(id, n) {
-  const g = (GOALS[stageN] || []).find(o => o.id === id) || SHIP_GOALS.find(o => o.id === id);
+  const g = (goalList(stageN) || []).find(o => o.id === id) || SHIP_GOALS.find(o => o.id === id);
   if (!g || !goalLive()) return;
   const bag = g.id === 'sh_gull' ? grun : gs;
   bag[g.key] = (bag[g.key] || 0) + (n || 1);
@@ -158,6 +172,10 @@ function goalClear() {
   if (stageN === 5 && budLv >= 8) goalMeet('s5_gold');
   if (stageN === 5 && !practice && continues === 0) goalMeet('s5_credit');
   if (SHIP === 0 && gs.steady === true && s.bossT > 0) goalMeet('sh_lancer');
+  if (bioGoals(stageN)) {
+    if (s.ossDown && s.ossT > 0 && s.ossT < 36) goalMeet('b2_oss');
+    if (whole && !s.lost) goalMeet('b2_clean');
+  }
 }
 
 // ---------- drawing ----------
@@ -176,12 +194,12 @@ function drawStar(x, y, r, on, col) {
   ctx.globalAlpha = a0;
 }
 function drawStageStars(n, cx, y, r) {
-  const L = GOALS[n] || [], gap = r * 2.6;
+  const L = goalList(n) || [], gap = r * 2.6;
   L.forEach((g, i) => drawStar(cx + (i - (L.length - 1) / 2) * gap, y, r, goalHas(g.id)));
 }
 // the goal list: this stage's five and the ship's own, each with a star, the name and what it asks
 function drawGoalList(x, y, w, fresh, list, gap) {
-  const own = !list, L = list || [...(GOALS[stageN] || []), SHIP_GOALS[SHIP]].filter(Boolean), dy = gap || 22;
+  const own = !list, L = list || [...(goalList(stageN) || []), SHIP_GOALS[SHIP]].filter(Boolean), dy = gap || 22;
   L.forEach((g, i) => {
     const yy = y + i * dy, on = goalHas(g.id), nu = fresh && fresh.includes(g.id);
     if (own && i === L.length - 1) { ctx.fillStyle = UI.vein; ctx.fillRect(x, yy - 12, w, 0.5); }
