@@ -392,8 +392,11 @@ const TL2B = [
   [83.6, () => { loopChain(W / 2 - 110, 5, 1); loopChain(W / 2 + 110, 5, -1); }],
   [84.8, () => { spearPair(120, { hp: 22 }); podForm('cols', 4); }, 'H'],
   [86.4, () => fighterSnake('both', 6)],
-  [87.6, () => { sweepLine(-1, 6, 140); later(0.5, () => sweepLine(1, 6, 200)); }],
-  [87.8, () => supplyPod(180, { core: true })],   // Dec 13 overnight: the run-in strips every plate (bot: 0 left in 10/10 runs at the boss), so the feed belongs HERE — a graft-core pod in the hush, shoot it open and enter the Admiral with a ring of plates, or ignore it and enter naked. It glints gold for those who look.
+  // Dec 14 evening (pacing audit rec 7, Pat picked it): the feed pod shared its beat with the 87.6 sweeps,
+  // leaving ~1 s to decide before the hush — and the sweeps themselves fired their seed curtain at ~90,
+  // inside the pre-boss hush. Sweeps dropped, feed pod 1 s earlier: the snake is the last traffic, then
+  // 2 s of clock to read the gold glint and choose (shoot it open, or enter naked) before the hush.
+  [86.8, () => supplyPod(180, { core: true })],   // Dec 13 overnight: the run-in strips every plate (bot: 0 left in 10/10 runs at the boss), so the feed belongs HERE — a graft-core pod before the hush, shoot it open and enter the Admiral with a ring of plates, or ignore it and enter naked. It glints gold for those who look.
   [88.8, () => bioQuiet(3), 'B'],   // 'B': boss gate — as at 41.0; true 3 s hush before the Admiral
   [91.8, () => startCrown()],   // Dec 14: THE PALE ADMIRAL, end boss (couched for wow factor/credits, Pat; rig + scene in)
 ];
