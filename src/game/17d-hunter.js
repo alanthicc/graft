@@ -388,22 +388,24 @@ function hvMembrane(p, X, Y, key) {
 // drawHunter), the near half after the plates (17-draw-ship.js), so pearls truly wrap the ship.
 // Dec 15 v7 (Pat via Claude #6 7740821061: pearls actually orbiting like little satellites, full length of
 // the Hunter, rings spread out, little glows, crank the effects and the Ready aura/motes; cohesive and
-// pleasant at full graft + Ready): bands are steep 3D loops round the ship's long axis — length 56/68/80
-// runs nose-to-tail and past both ends, width 20/28/36 keeps the rotated half-width (<=37 px) inside the
-// wingtips, tilts -26/+17/-7 degrees off vertical so the loops cross instead of stacking. Far half still
-// draws behind the hull, near half over the plates: that split is what sells going around. Each pearl gets
-// a stepped additive halo and a short fading trail along its orbit (no shadowBlur), whiter body with a
-// pink core so it separates from bullet pink, bank leans the loops, Focus tightens them. Bullets draw on
-// top and stay the brightest thing on screen; pearl/aura brightness stays under them.
-const HV_PEARL = { len: [56, 68, 80], wid: [20, 28, 36], tilt: [-26, 17, -7], sp: [0.35, -0.26, 0.18], d: [7, 8, 9] };
+// pleasant at full graft + Ready): steep 3D loops, stepped additive halos/trails (no shadowBlur), whiter
+// body with a pink core so it separates from bullet pink. Bullets draw on top and stay brightest.
+// Dec 15 v8 (Pat correction: "No. Extending just a bit from top to bottom and left to right. Three rings
+// at different arcs with satellites of pearls swimming around the Hunter"): v7's steep full-length loops
+// overshot. The rings are now near-hull ellipses — rx 42/48/54, ry 46/52/58 against a hull spanning
+// about +-52 px wide and -49/+56 tall, so the outer ring reaches just a bit past wingtips and nose/tail
+// and the inner two hug the ship — each on its own arc (-16/+11/-5 degrees) so the three cross instead
+// of stacking as one outline. Pearls swim round them at alternating speeds, far half behind the hull,
+// near half over the plates; v7 glows/trails/Ready aura stay.
+const HV_PEARL = { rx: [42, 48, 54], ry: [46, 52, 58], tilt: [-16, 11, -5], sp: [0.3, -0.23, 0.17], d: [7, 8, 9] };
 function hvPearlAt(ri, a, X, Y, p, si) {
   const bank = clamp(p.bank || 0, -1, 1);
-  const k = (0.85 + 0.15 * shellK) * (1 - 0.1 * hvK), bx = 1 - 0.14 * Math.abs(bank);
-  const th = (HV_PEARL.tilt[ri] + bank * 10 + 2 * Math.sin(t * TAU / 4 + ri * 2.1)) * Math.PI / 180;
-  const u = Math.cos(a) * HV_PEARL.len[ri] * k, v = Math.sin(a) * HV_PEARL.wid[ri] * k * bx;
+  const k = (0.92 + 0.08 * shellK) * (1 - 0.06 * hvK), bx = 1 - 0.08 * Math.abs(bank);
+  const th = (HV_PEARL.tilt[ri] + bank * 6 + 1.5 * Math.sin(t * TAU / 4 + ri * 2.1)) * Math.PI / 180;
+  const u = Math.cos(a) * HV_PEARL.rx[ri] * k * bx, v = Math.sin(a) * HV_PEARL.ry[ri] * k;
   const bob = si === undefined ? 0 : Math.sin(t * 1.7 + si * 1.3 + ri * 2.4);
-  return { a, x: Math.round(X + u * Math.sin(th) + v * Math.cos(th) + bank * 4),
-           y: Math.round(Y + 2 - u * Math.cos(th) + v * Math.sin(th) + bob), far: Math.sin(a) < 0 };
+  return { a, x: Math.round(X + u * Math.cos(th) - v * Math.sin(th) + bank * 3),
+           y: Math.round(Y + 2 + u * Math.sin(th) + v * Math.cos(th) + bob), far: Math.sin(a) < 0 };
 }
 function hvPearlPos(ri, si, X, Y, p) { return hvPearlAt(ri, si / RING_N[ri] * TAU + ri * 0.7 + t * HV_PEARL.sp[ri], X, Y, p, si); }
 function hvMemPearls(p, X, Y, layer) {   // layer 'far' = behind hull, 'near' = over plates; undefined = both
