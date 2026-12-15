@@ -68,6 +68,7 @@ const SPLASH_RAMP = {
   blue: ['#f2fbff', '#dcecff', '#4a8cff', '#2a5cd8', '#1d3f9a'],
   pearl: ['#ffffff', '#f4f8ff', '#c9d6f2', '#8f9dbd', '#5d6b8c'],
   lilac: ['#f4f1ff', '#cfc6ff', '#9a88ff', '#6f5fe0', '#3d2f8f'],   // Dec 12: the SEEKER weapon's own colour (hunter ship)
+  ultraviolet: ['#fff0ff', '#d7a6ff', '#9640ff', '#6d1fd1', '#34105f'],   // Dec 15 LEECH: ultraviolet, clear of pink seeds/red danger/gold/amber
 };
 function splashRamp(s) {
   const k = s && s.kind;

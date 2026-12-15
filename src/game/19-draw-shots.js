@@ -88,7 +88,7 @@ function drawWpnMain(s) {
 // every straight shot is drawn wider than it is long-scaled (WPN_WIDE), with a soft sheath of the weapon's colour round
 // it, and two fading after-images behind it along its flight, so a volley reads as a heavy stream. Curving darts
 // (SEEKER) and tumbling blades (SHEAR) keep their own trails and an even scale.
-const WPN_STRAIGHT = { main: 1, lance: 1, talon: 1, spear: 1, pearl: 1, wing: 1 };
+const WPN_STRAIGHT = { main: 1, lance: 1, talon: 1, spear: 1, pearl: 1, wing: 1, leechmaw: 1 };
 const WPN_WIDE = () => focusing ? 1.45 : 1.35;
 function wpnSheath(s) {
   if (!shotFx()) return;
@@ -216,6 +216,13 @@ function drawShipShot(s) {
     if (shotFx()) glow(s.x, s.y, 5 * sk, lw ? 'rgba(154,136,255,0.42)' : 'rgba(43,214,232,0.38)');
     return true;
   }
+  if (s.kind === 'leech' || s.kind === 'leechmaw') {
+    const maw = s.kind === 'leechmaw', a0 = ctx.globalAlpha;
+    for (let j=0;j<7;j++) { const u=j/6, yy=s.y+j*(maw?6:4.5), xx=s.x+Math.sin((s.age||0)*11+(s.ph||0)-j*0.55)*(maw?1.5:4)*(1-u*0.5);
+      ctx.globalAlpha=a0*(1-u*0.75); ctx.fillStyle=j<2?'#fff0ff':j<4?'#9640ff':'#34105f'; pxLine(xx,yy,xx,yy+5,(maw?2.2:1.35)*sk*(1-u*0.45)); }
+    ctx.globalAlpha=a0; if (shotFx()) glow(s.x,s.y-3,(maw?9:6)*sk,'rgba(150,64,255,0.45)');
+    return true;
+  }
   return false;
 }
 // the focused lock: four corner brackets close in on the target, then spin slowly once locked
@@ -228,6 +235,7 @@ function drawLockOn() {
   ctx.restore();
 }
 function drawShots() {
+  if (SHIP === 5 && wpnOn() && player.alive) { ctx.globalAlpha=0.25+leechFeed*0.65; ctx.fillStyle='#9640ff'; pxArc(player.x,player.y,27+leechFeed*5,-Math.PI/2,-Math.PI/2+TAU*Math.max(0.03,leechFeed),2); ctx.globalAlpha=1; }   // LEECH feed arc
   drawLockOn(); drawBioMarks();
   ctx.globalCompositeOperation = 'lighter';
   pkDraw();

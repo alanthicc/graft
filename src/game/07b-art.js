@@ -153,7 +153,7 @@ const OLD_LANCER = 5, PIKE = 1, MANTIS = 3, SPIRE = 4;
 // its target, so it keeps more speed; the Halo's darts aim themselves, so it slows the most, for threading tight gaps.
 // The Mantis has to weave in close, so it keeps the Gull's speed.
 // The Spire's drones fire straight ahead of it, so it keeps the Lancer's middle speed.
-const SHIP_FOCUS = [0.45, 0.55, 0.37, 0.55, 0.45], SHIP_FOCUS_WORD = ['MEDIUM', 'FAST', 'SLOW', 'FAST', 'MEDIUM'];
+const SHIP_FOCUS = [0.45, 0.55, 0.37, 0.55, 0.45, 0.45], SHIP_FOCUS_WORD = ['MEDIUM', 'FAST', 'SLOW', 'FAST', 'MEDIUM', 'MEDIUM'];
 let SHIP = (() => { const v = parseInt(store('graft.ship'), 10); return v >= 1 && v <= 4 ? v : 0; })();
 let SHIP_K = {};
 function setShip(v) { SHIP = v; LP = SHIP_LP()[SHIP]; SHIP_K = {}; hiShip = v === OLD_LANCER ? 0 : v; loadHi(); }

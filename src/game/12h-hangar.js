@@ -24,6 +24,7 @@ const WPN = [
   { name: 'SEEKER', a: 'Darts that seek out weak points.', b: 'Focus piles them all onto one target.', ramp: 'lilac', mz: [1, 0] },
   { name: 'SHEAR', a: 'Short-range blades. Fly in close.', b: 'Focus: crossing arcs. Close kills pay more.', ramp: 'mint', mz: [-1, 2] },
   { name: 'PEARL', a: 'Fine pearl darts.', b: 'Focus: each full plate becomes a drone that fires.', ramp: 'pearl', mz: [1, 0] },
+  { name: 'LEECH', a: 'Base shot feeds on pink seeds.', b: 'Focus siphon: ride the line, melt faster.', ramp: 'ultraviolet', mz: [2, 2] },
 ];
 const wpnOn = () => bioLook && artOk('hb0_p0');
 const wpnRamp = () => SPLASH_RAMP[(WPN[SHIP] || WPN[0]).ramp];   // light to dark: hot, light, mid, deep, dark
@@ -57,7 +58,8 @@ function hangarReset() {
 }
 function hgTarget(e) { Object.assign(e, { t: 0, flashT: 0, dead: false, gone: false }); enemies.push(e); return e; }
 function hangarShip(d) {
-  setShip((SHIP + d + SHIPS.length) % SHIPS.length); store('graft.ship', String(SHIP));
+  const n = wpnOn() ? WPN.length : SHIPS.length;   // bio weapon select gains LEECH as a sixth gun; ship select stays five
+  setShip((SHIP + d + n) % n); store('graft.ship', String(SHIP));
   hangarReset(); tone(640 + SHIP * 80, 0.04, 'triangle', 0.04);
 }
 function hangarGo() { if (stateT < 0.12) return; startGame(); }
