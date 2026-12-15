@@ -6,7 +6,7 @@
 // starboard bay, then chest (fin roots gate the heart). Bite held out. The old act 1 keel climb was cut
 // on Pat's verdict; admAct1/organs remain below, unspawned.
 const CR_ORG_N = 9, CR_ORG_HP = 60, CR_SPD = 0.13, CR_FAST = 2.4, CR_ENTER = 3.2;
-const ADM_BAY_HP = 255, ADM_HEART_HP = 650, ADM_SC = 1.35, ADM_ROOT_HP = 220, ADM_BATT_HP = 160, ADM_POD_HP = 180, ADM_FACE_HP = 340;   // Dec 15 face fight: bay/battery trimmed ~15% so face window adds spectacle, not grind   // rig slice: 330 art px -> ~445 wide, wingtips off-screen (Pat: bigger even if off-screen)
+const ADM_BAY_HP = 255, ADM_HEART_HP = 650, ADM_SC = 1.35, ADM_ROOT_HP = 220, ADM_BATT_HP = 160, ADM_ART_HP = 150, ADM_FACE_HP = 340;   // Dec 15 face fight: bay/battery trimmed ~15% so face window adds spectacle, not grind   // rig slice: 330 art px -> ~445 wide, wingtips off-screen (Pat: bigger even if off-screen)
 // Dec 14 spectacle rig (Pat: hull double 880x1250 layout, three keeper parts): layout px -> game units
 const ADM2 = 0.82, ADM2_HULL_SC = 1, ADM2_SH_SC = 1, ADM2_HEART_SC = 1, ADM2_FREE_SC = 1;   // sprites baked at drawn size (Claude pixel rule)
 const CR_ORG_A = (i) => -1.3 - 0.45 * i, CR_KNOT_A = -5.55, CR_KNOT_Y = 150;
@@ -284,39 +284,51 @@ function admAct3Start(e) {
   e.stage = 3; e.tt = 0; e.em = {}; e.bite = null; e.ret = null; e.curt = null;
   for (const o of [...e.bays, ...(e.batts || []), ...(e.roots || []), ...(e.face ? [e.face] : [])]) if (!o.dead) { o.dead = true; o.gone = true; }
   for (const o of e.doors || []) { o.dead = true; o.gone = true; }
-  e.invuln = true; e.hp = e.maxhp = ADM_HEART_HP; e.childMax = ADM_POD_HP * 2; e.boxes = [[0, 0, 34]];
-  e.hullY = e.y; e.x = 180; e.y = 210; e.podA = 0;
-  e.pods = [-1, 1].map(side => {
-    const o = spawn({ type: 'adm_pod', part: true, bigPart: true, parent: e, big: true, noTouch: true, side,
-      x: e.x + side * 96, y: e.y, hp: ADM_POD_HP, maxhp: ADM_POD_HP, score: 8000, em: {}, tt: 0, boxes: [],
-      update(o, dt) { o.t += dt; const a = o.parent.podA + (o.side < 0 ? Math.PI : 0);
-        o.x = o.parent.x + Math.cos(a) * 96; o.y = o.parent.y + Math.sin(a) * 62;
-        o.avail = o.parent.stage === 3 && admAvail(o); o.invuln = !o.avail;
-        if (o.avail && !o.parent.dying) { o.tt += dt;
-          bioEvery(o, 'fan', o.parent.pods.every(q => !q.dead) ? 2.4 : 2.8, 1.2, () => { const aa = aim(o.x, o.y); for (let j = -1; j <= 1; j++) eshotX(o.x, o.y + 26, aa + j * 0.16, 118, { look: 1 }); }); } },
+  e.invuln = true; e.hp = e.maxhp = ADM_HEART_HP; e.childMax = ADM_ART_HP * 2; e.boxes = [[0, 0, 34]];
+  e.hullY = e.y; e.x = 180; e.y = 210; e.heartState = 'stalk'; e.flinchT = 0; e.braceT = 0; e.ringT = 2.0; e.lastHp = e.hp; e.lastGrafts = graftCount();
+  e.arteries = [-1, 1].map((side, i) => {   // two side knots beside heart: never shielded by invuln heart body
+    const o = spawn({ type: 'adm_artery', part: true, bigPart: true, parent: e, big: true, noTouch: true, side,
+      x: e.x + side * 108, y: e.y - 8, hp: ADM_ART_HP, maxhp: ADM_ART_HP, score: 8000, em: {}, tt: 0, boxes: [],
+      update(o, dt) { o.t += dt; const p = o.parent;
+        o.ax = 180 + o.side * 118; o.ay = p.hullY + 100;
+        o.x = p.x + o.side * 108 + Math.sin(o.t * 2.1 + o.side) * 5;
+        o.y = p.y - 8 + Math.cos(o.t * 1.7 + o.side) * 5;
+        o.avail = p.stage === 3 && admAvail(o); o.invuln = !o.avail;
+        if (o.avail && !p.dying) { o.tt += dt;
+          bioEvery(o, 'fan', 2.8, 1.2 + i * 0.5, () => { const aa = aim(o.x, o.y); for (let j = -1; j <= 1; j++) eshotX(o.x, o.y + 18, aa + j * 0.16, 112, { look: 1 }); }); } },
       draw() {},
-      onDeath(o) { partBlast(o.x, o.y, 30, 6, 0); bioSfx.snap(true); spark(o.x, o.y, 24, '#ffb347', 230);
-        const f = { side: o.side, x: o.x, y: o.y, vy: 30, vx: o.side * 40, rot: 0, vr: o.side * 0.8, t: 0, small: true, pod: true };
-        (o.parent.falls = o.parent.falls || []).push(f); } });
-    o.boxes = [[0, 0, 18]];   // spawn scales bigPart boxes x2.21: ~40 radius shield
-    bioMark(() => ({ x: o.x, y: o.y, r: 32, live: !o.dead && e.stage === 3, broke: o.dead, hit: o.flashT > 0, lk: lockOn === o, ready: !!o.avail }), side < 0 ? 0.2 : 0.6);
+      onDeath(o) { partBlast(o.x, o.y, 30, 6, 0); bioSfx.snap(true); spark(o.x, o.y, 28, '#ff8fa8', 260);
+        for (let j = 0; j < 8; j++) eshotX(o.x, o.y, Math.PI / 2 + (j - 3.5) * 0.22, 92, { look: 0 });   // snap whip: pink seed spray
+        o.parent.flinchT = Math.max(o.parent.flinchT || 0, 0.45); } });
+    o.boxes = [[0, 0, 15]];
+    bioMark(() => ({ x: o.x, y: o.y, r: 24, live: !o.dead && e.stage === 3, broke: o.dead, hit: o.flashT > 0, lk: lockOn === o, ready: !!o.avail }), 0.2 + i * 0.3);
     return o;
   });
+  e.pods = e.arteries;   // legacy readers: gate is arteries now, no orbiting crescents
   flash = Math.max(flash, FLASH_WASH + 0.04); cancelBullets();
   sfx.boom(true, e.x); bioSfx.groan && bioSfx.groan(); tone(30, 1.8, 'sawtooth', 0.13, 0.8);
-  bioMark(() => ({ x: e.x, y: e.y, r: 34, live: e.stage === 3 && !e.dead, broke: e.dead, hit: e.flashT > 0, lk: lockOn === e, ready: !(e.pods || []).some(o => !o.dead) }), 0.4);
+  bioMark(() => ({ x: e.x, y: e.y, r: 34, live: e.stage === 3 && !e.dead, broke: e.dead, hit: e.flashT > 0, lk: lockOn === e, ready: !(e.arteries || []).some(o => !o.dead) }), 0.4);
 }
 function admAct3(e, dt) {
   e.tt += dt;
-  e.hullY -= dt * 26;   // the blind flagship drifts up and away
-  e.podA = (e.podA || 0) + dt * 0.68;   // Dec 15 challenge: pods press harder
-  e.invuln = (e.pods || []).some(o => !o.dead);   // pod shields gate the heart: break both doors first
+  e.hullY -= dt * 26;   // the blind flagship drifts up and away, arteries stretching after it
+  e.invuln = (e.arteries || []).some(o => !o.dead);   // sever all artery knots to free the heart
   for (const f of e.falls || []) { f.t += dt; f.vy += dt * 130; f.x += f.vx * dt; f.y += f.vy * dt; f.rot += f.vr * dt; }
   e.falls = (e.falls || []).filter(f => f.y < H + 220);
-  const low = e.hp < e.maxhp * 0.45;
+  const low = e.hp < e.maxhp * 0.45, circle = e.hp < e.maxhp * 0.4;
+  const grafts = graftCount();
+  if ((e.lastHp - e.hp > 34) || grafts - (e.lastGrafts || 0) >= 6) e.flinchT = Math.max(e.flinchT || 0, 0.45);
+  e.lastHp = e.hp; e.lastGrafts = grafts;
+  e.flinchT = Math.max(0, (e.flinchT || 0) - dt);
+  e.ringT = (e.ringT ?? 2.0) - dt; e.braceT = e.ringT <= 0.6 && e.tt >= 1.6 ? 0.6 - Math.max(0, e.ringT) : 0;
+  e.heartState = e.flinchT > 0 ? 'flinch' : e.braceT > 0 ? 'brace' : circle ? 'circle' : 'stalk';
   if (!e.bite) {
-    e.x = 180 + Math.sin(e.tt * 0.7) * 92;
-    e.y = 196 + Math.sin(e.tt * 1.13) * 42;
+    if (circle) { e.x = 180 + Math.sin(e.tt * 0.82) * 124; e.y = 214 + Math.cos(e.tt * 0.82) * 54; }
+    else {
+      const tx = clamp(player.x, 70, W - 70), ty = e.flinchT > 0 ? 158 : 196 + Math.sin(e.tt * 1.13) * 24;
+      e.x += clamp(tx - e.x, -58 * dt, 58 * dt);   // stalk: lags toward Wren, stays high, no bite/touch
+      e.y += (ty - e.y) * Math.min(1, dt * 2.2);
+    }
   }
   e.dmgK = e.punish > 0 ? 2 : 1;
   if (e.punish > 0) e.punish -= dt;
@@ -324,12 +336,13 @@ function admAct3(e, dt) {
   // Dec 14 pattern pass: nested rings in three sizes at three speeds (orbs slow, seeds, rice fast), set half a step
   // apart so the gaps never line up; seed clusters that open into flowers on your side of the screen; spores; and
   // red spear fans, more of them as it weakens
-  bioEvery(e, 'ring', low ? 3.0 : (e.pods || []).some(o => o.dead) ? 3.3 : 3.6, 2.0, () => { const n = low ? 20 : 16, off = rand(0, TAU);
+  if (e.ringT <= 0) { e.ringT = low ? 3.0 : (e.arteries || []).some(o => o.dead) ? 3.3 : 3.6;
+    const n = low ? 20 : 16, off = rand(0, TAU);
     for (let i = 0; i < n; i++) {
       eshotX(e.x, e.y + 10, off + i * TAU / n, 58, { look: 2 });
       eshotX(e.x, e.y + 10, off + (i + 0.5) * TAU / n, 86, { look: 0 });
       eshotX(e.x, e.y + 10, off + (i + 0.25) * TAU / n, 128, { look: 1 });
-    } tone(110, 0.3, 'sawtooth', 0.05, 0.64); });
+    } tone(110, 0.3, 'sawtooth', 0.05, 0.64); }
   bioEvery(e, 'cluster', 2.6, 0.9, () => { const a = aim(e.x, e.y);
     if ((e.eggN = (e.eggN || 0) + 1) % 2) for (const s of [-1, 1]) bioEgg(e.x + s * 34, e.y + 20, a + s * 0.38, 70);
     else for (const s of [-1, 0, 1]) bioCluster(e.x + s * 30, e.y + 20, a + s * 0.42, 132, 8, 1.1, 118); });
@@ -462,19 +475,26 @@ function crDraw(e) {
     spr('bio_adm2_hull', 180, e.hullY, ADM2_HULL_SC, 0);   // no free-rotation tilt (Claude Dec 14)
     ctx.restore();
   }
+  for (const o of e.arteries || []) if (!o.dead) {   // fleshy artery tethers to retreating hull, knot is target
+    ctx.save(); ctx.lineCap = 'round';
+    for (const [col, w] of [['#5d1220', 11], ['#a52740', 6], ['#e8dcc8', 2]]) {
+      ctx.strokeStyle = col; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(e.x + o.side * 24, e.y - 34);
+      ctx.quadraticCurveTo(o.x, o.y, o.ax ?? o.x, o.ay ?? o.y - 80); ctx.stroke(); }
+    ctx.fillStyle = o.flashT > 0 && (Math.floor(t * 60) & 3) < 2 ? '#fff2d8' : '#c94a62';
+    ctx.beginPath(); ctx.ellipse(o.x, o.y, 15, 19, o.side * 0.25, 0, TAU); ctx.fill();
+    ctx.fillStyle = '#e8dcc8'; ctx.beginPath(); ctx.ellipse(o.x, o.y - 3, 7, 10, o.side * 0.25, 0, TAU); ctx.fill();
+    ctx.fillStyle = '#ffb347'; ctx.fillRect(o.x - 2, o.y - 5, 4, 4); ctx.restore();
+    glowDot(o.x, o.y, 13 + 3 * Math.sin(e.t * 6 + o.side), 'rgba(255,120,140,0.45)');
+  }
+  ctx.save(); ctx.translate(e.x, e.y);
+  const sq = e.heartState === 'brace' ? [1.12, 0.88] : e.heartState === 'flinch' ? [0.94, 1.08] : [1, 1];
+  ctx.scale(sq[0], sq[1]); ctx.translate(-e.x, -e.y);
   FL = admLit(e, FL0);
   spr('bio_adm2_heart_free', e.x, e.y, ADM2_FREE_SC, 0);   // upright, no fringe floaters (Pat)
-  FL = FL0;
-  const pulse = 0.6 + 0.4 * Math.sin(e.t * (e.punish > 0 ? 14 : 6));
+  FL = FL0; ctx.restore();
+  const beatHz = 5 + 7 * (1 - Math.max(0, e.hp) / e.maxhp);
+  const pulse = 0.6 + 0.4 * Math.sin(e.t * beatHz);
   glowDot(e.x, e.y + 6, 30 * pulse + 12, e.punish > 0 ? 'rgba(150,255,200,0.4)' : 'rgba(255,90,110,0.35)');
-  for (const o of e.pods || []) if (!o.dead) {   // detached iris doors orbit as pod shields
-    ctx.save(); FL = admLit(o, FL0);
-    if (o.side > 0) { ctx.translate(2 * o.x, 0); ctx.scale(-1, 1); }
-    spr('bio_adm2_iris_pod', o.x, o.y, 1, 0);
-    FL = FL0; ctx.restore();
-    glowDot(o.x + o.side * 12, o.y - 40, 10 + 3 * Math.sin(e.t * 6 + o.side), 'rgba(255,160,70,0.5)');
-  }
-  for (const f of e.falls || []) if (f.pod) admFallDraw(f);
   admBiteDraw(e); bioReticleDraw(e);
 }
 
