@@ -26,10 +26,10 @@ function sapGraft(x, y) {
   const sc = 10 * chainMult() * streakMult();
   goalSap();
   if (graftCount() < 36 && addGraft(x, y)) {
-    bumpStreak(); stats.grafts++; addScore(sc); sfx.graft(graftCount(), x); impact('graft');
+    bumpStreak(); stats.grafts++; addScore(sc); sfx.graft(graftCount(), x); impact('graft'); if (typeof leechFrenzy === 'function') leechFrenzy(x, y);   // Dec 15 (#11): a sap graft is a graft — it frenzies LEECH too
     if (graftCount() === 36) fullGraftEvent();
     bloomNote();
-  } else { bumpStreak(); addScore(sc); sfx.graze(x); }
+  } else { bumpStreak(); addScore(sc); sfx.graze(x); if (graftCount() >= 36 && typeof leechFrenzy === 'function') leechFrenzy(x, y); }
 }
 // while you ride the edge, a bead of sap gathers where you touch the beam
 function sapDraw(h, swell) {

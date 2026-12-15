@@ -68,11 +68,11 @@ const SPLASH_RAMP = {
   blue: ['#f2fbff', '#dcecff', '#4a8cff', '#2a5cd8', '#1d3f9a'],
   pearl: ['#ffffff', '#f4f8ff', '#c9d6f2', '#8f9dbd', '#5d6b8c'],
   lilac: ['#f4f1ff', '#cfc6ff', '#9a88ff', '#6f5fe0', '#3d2f8f'],   // Dec 12: the SEEKER weapon's own colour (hunter ship)
-  ultraviolet: ['#fff0ff', '#d7a6ff', '#9640ff', '#6d1fd1', '#34105f'],   // Dec 15 LEECH: ultraviolet, clear of pink seeds/red danger/gold/amber
+  ultraviolet: ['#fff0ff', '#e0b0ff', '#a43cff', '#6d1fd1', '#34105f'],   // Dec 15 LEECH: ultraviolet, clear of pink seeds/red danger/gold/amber
 };
 function splashRamp(s) {
   const k = s && s.kind;
-  if (wpnOn() && (!k || (k === 'lock' && SHIP === 2))) return wpnRamp();   // Dec 12: the hunter ship's main shot and seeker darts splash in the weapon's own colour
+  if (wpnOn() && (!k || k === 'lock' || k === 'leech' || k === 'leechmaw')) return wpnRamp();   // Dec 12: the hunter ship's main shot and seeker darts splash in the weapon's own colour
   if (k === 'wing' || k === 'lock' || (k === 'lance' && SHIP !== 1)) return SPLASH_RAMP.cyan;
   if (k === 'talon' || k === 'spear' || k === 'lance') return SPLASH_RAMP.blue;
   if (k === 'pearl') return SPLASH_RAMP.pearl;

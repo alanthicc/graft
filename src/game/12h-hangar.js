@@ -24,16 +24,22 @@ const WPN = [
   { name: 'SEEKER', a: 'Darts that seek out weak points.', b: 'Focus piles them all onto one target.', ramp: 'lilac', mz: [1, 0] },
   { name: 'SHEAR', a: 'Short-range blades. Fly in close.', b: 'Focus: crossing arcs. Close kills pay more.', ramp: 'mint', mz: [-1, 2] },
   { name: 'PEARL', a: 'Fine pearl darts.', b: 'Focus: each full plate becomes a drone that fires.', ramp: 'pearl', mz: [1, 0] },
-  { name: 'LEECH', a: 'Base shot feeds on pink seeds.', b: 'Focus siphon: ride the line, melt faster.', ramp: 'ultraviolet', mz: [2, 2] },
+  { name: 'LEECH', a: 'Steady ultraviolet stream. Grafting wakes it.', b: 'Focus siphon: each graft frenzies longer.', ramp: 'ultraviolet', mz: [2, 2] },
 ];
 const wpnOn = () => bioLook && artOk('hb0_p0');
-const wpnRamp = () => SPLASH_RAMP[(WPN[SHIP] || WPN[0]).ramp];   // light to dark: hot, light, mid, deep, dark
+// Dec 15 (#11, Claude): the bio gun gets its own index. SHIP 5 is OLD_LANCER (plate layout, hiscore, armour
+// paths all key off it), so LEECH must not ride on SHIP. bioWpn 0-5 picks the gun in bio; SHIP stays 0-4
+// (ship, plates, hiscore, focus speed). Guns 0-4 keep SHIP in step so their ship systems (drones, lock) work.
+let bioWpn = (() => { const v = parseInt(store('graft.wpn'), 10); return v >= 0 && v < WPN.length ? v : SHIP; })();
+const gunIdx = () => wpnOn() ? bioWpn : SHIP;
+const wpnRamp = () => SPLASH_RAMP[(WPN[gunIdx()] || WPN[0]).ramp];   // light to dark: hot, light, mid, deep, dark
 // the run's look flags, as startGame sets them, so the hangar shows the ship the pick will fly
 function hangarLook() {
   bioLook = TEST_BUILD && (startKind === 'bio' || startKind === 'bioboss');
   infShip = TEST_BUILD && (startKind === 'newship' || bioLook);
   newLook = TEST_BUILD && (startKind === 'new' || startKind === 'newboss' || infShip);
-  const bio = wpnOn(); HANGAR_Z = 2; HANGAR_Y = bio ? 330 : 440;
+  const bio = wpnOn(); if (bio && bioWpn < SHIPS.length && SHIP !== bioWpn) setShip(bioWpn);
+  HANGAR_Z = 2; HANGAR_Y = bio ? 330 : 440;
   return bio;
 }
 function openHangar() {
@@ -42,7 +48,7 @@ function openHangar() {
 }
 function hangarReset() {
   clearShell(false); shots = []; shards = []; enemies = []; parts = [];
-  foldF = 0; foldV = 0; focusing = false; hvK = 0;
+  foldF = 0; foldV = 0; focusing = false; hvK = 0; if (typeof leechDepth !== 'undefined') { leechDepth = 0; leechFrenzyT = 0; }
   Object.assign(player, { x: 180, y: HANGAR_Y, alive: true, inv: 0, respawn: 0, fireCd: 0.3, enter: 0, roll: 0, spin: 0, bank: 0, vol: 0 });
   hg.t = 0; hg.n = 0;
   // two practice targets drifting above, off to each side, so the lock-on darts have somewhere to go
@@ -58,8 +64,12 @@ function hangarReset() {
 }
 function hgTarget(e) { Object.assign(e, { t: 0, flashT: 0, dead: false, gone: false }); enemies.push(e); return e; }
 function hangarShip(d) {
-  const n = wpnOn() ? WPN.length : SHIPS.length;   // bio weapon select gains LEECH as a sixth gun; ship select stays five
-  setShip((SHIP + d + n) % n); store('graft.ship', String(SHIP));
+  if (wpnOn()) {   // bio weapon select: six guns on bioWpn; SHIP follows for 0-4, stays put for LEECH
+    bioWpn = (bioWpn + d + WPN.length) % WPN.length; store('graft.wpn', String(bioWpn));
+    if (bioWpn < SHIPS.length) { setShip(bioWpn); store('graft.ship', String(SHIP)); }
+    hangarReset(); tone(640 + bioWpn * 80, 0.04, 'triangle', 0.04); return;
+  }
+  setShip((SHIP + d + SHIPS.length) % SHIPS.length); store('graft.ship', String(SHIP));
   hangarReset(); tone(640 + SHIP * 80, 0.04, 'triangle', 0.04);
 }
 function hangarGo() { if (stateT < 0.12) return; startGame(); }
@@ -134,7 +144,7 @@ function hangarKey(e) {
 function hangarTap(gx, gy) { if (gy > 120 && gx < W / 4) hangarShip(-1); else if (gy > 120 && gx > W * 3 / 4) hangarShip(1); else if (gy > 60) hangarGo(); else hangarBack(); }
 // the weapon select (bio Stage 2, test build): same layout as the ship select, worded for weapons, in the weapon's colour
 function drawWeaponPick() {
-  const w = WPN[SHIP] || WPN[0], r = wpnRamp();
+  const w = WPN[bioWpn] || WPN[0], r = wpnRamp();
   plate(24, 14, W - 48, 34, { c: 6, vein: true, node: W / 2 });
   steelText('CHOOSE YOUR WEAPON', W / 2, 38, 16);
   txt(MODE.name, W - 36, 36, 7, MODE.key === 'arcade' ? UI.amber : UI.seed, 'right', FM, 500);
@@ -142,11 +152,11 @@ function drawWeaponPick() {
   txt(ph, W / 2, 66, 8, focusing ? r[1] : UI.sub, 'center', FM, 500);
   plate(24, 510, W - 48, 102, { c: 8, vein: true, node: W / 2 });
   chevron(40, 546, -1, UI.red); chevron(W - 40, 546, 1, UI.red);
-  txt((SHIP + 1) + ' / ' + WPN.length, W / 2, 528, 7, UI.mute, 'center', FM, 500);
+  txt((bioWpn + 1) + ' / ' + WPN.length, W / 2, 528, 7, UI.mute, 'center', FM, 500);
   txt(w.name, W / 2, 550, 16, r[1], 'center', FD, 600);
   txt(w.a, W / 2, 566, 7, UI.soft, 'center', FM, 500);
   txt(w.b, W / 2, 578, 7, r[2], 'center', FM, 500);
-  txt('FOCUS ' + (SHIP_FOCUS_WORD[SHIP] || 'MEDIUM'), W / 2 - 8, 591, 7, r[2], 'right', FM, 500);
+  txt('FOCUS ' + (SHIP_FOCUS_WORD[bioWpn] || 'MEDIUM'), W / 2 - 8, 591, 7, r[2], 'right', FM, 500);
   txt('HI ' + pad(hiscore, 8), W / 2 + 8, 591, 7, UI.amber, 'left', FM, 500);
   txt(padMode ? (padPS ? 'LEFT/RIGHT: WEAPON   CROSS: FLY   CIRCLE: BACK' : 'LEFT/RIGHT: WEAPON   A: FLY   B: BACK') : touchMode ? 'Tap the sides to change weapon, the middle to fly' : 'LEFT/RIGHT: WEAPON   ENTER: FLY   ESC: BACK', W / 2, 604, 7, UI.mute, 'center', FM, 500);
 }

@@ -113,7 +113,7 @@ function optValue(r) {
   if (r === 'music') return musVol;
   if (r === 'sfx') return sfxVol;
   if (r === 'graftsnd') return GRAFT_SNDS[graftSnd];
-  if (r === 'ship') return (SHIPS[SHIP] || 'LEECH');
+  if (r === 'ship') return SHIPS[SHIP];
   if (r === 'voice') return voiceOn ? 'ON' : 'OFF';
   if (r === 'shake') return SHAKE_NAMES[shakeLvl];
   if (r === 'flash') return softFlash ? 'SOFT' : 'FULL';

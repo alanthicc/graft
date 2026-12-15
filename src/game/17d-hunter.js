@@ -635,7 +635,7 @@ function hvEngines(p, X, Y, rg, vx, dt) {
 const HV_MZ = ['#ffffff', '#f4fffa', '#7dffc8', '#5cf0b0', '#2fb67c'];
 function hvMuzzle(p, X, Y, key) {
   // Dec 12 (weapon refresh): the flash takes the picked weapon's colour, and its shape (WPN mz: spike, splay)
-  const r = wpnRamp(), MZ = ['#ffffff', r[0], r[1], r[2], r[3]], wm0 = (WPN[SHIP] || WPN[0]).mz, wm = wpnOn() ? [wm0[0] + 3, wm0[1] + 2] : wm0;   // big effects: +3 spike, +2 splay
+  const r = wpnRamp(), MZ = ['#ffffff', r[0], r[1], r[2], r[3]], wm0 = (WPN[gunIdx()] || WPN[0]).mz, wm = wpnOn() ? [wm0[0] + 3 + (typeof leechDepth !== 'undefined' ? leechDepth : 0), wm0[1] + 2 + (typeof leechDepth !== 'undefined' ? leechDepth : 0)] : wm0;   // LEECH frenzy: muzzle flare grows with depth (#11)   // big effects: +3 spike, +2 splay
   const age = t - (p.fireT === undefined ? -9 : p.fireT); if (age < 0 || age >= 0.066) return;
   const st = age < 0.022 ? 0 : age < 0.044 ? 1 : 2, T = HV_TIPS[key]; if (!T) return;
   const one = T.length < 2, big = one && hvK > 0.5 ? 1 : 0, v = (p.vol || 0) % 2, al = ctx.globalAlpha;

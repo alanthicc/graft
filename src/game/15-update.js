@@ -60,12 +60,26 @@ function update(dt) {
   if (state === 'play' && lives <= 0 && !player.alive && player.respawn <= 0) gameOver();
 }
 
-let leechFeed = 0;   // Dec 15 LEECH prototype (#11): 0 starved .. 1 gorged, fed by pink seeds in the graze ring
+// Dec 15 LEECH rework (#11, Pat via Claude): no plate scaling, no stored meter. A steady mid-tier ultraviolet
+// stream between grafts; the act of grafting opens a frenzy window (~1.0 s, 1.5x in Focus), each new graft
+// refreshes it and deepens the chain to depth 3. Signature damage x2.5 / x3.25 / x4 by depth and the shot
+// itself changes. On lapse the depth steps down one (0.5 s tail) instead of cliff-resetting.
+let leechDepth = 0, leechFrenzyT = 0;
+const leechOn = () => wpnOn() && bioWpn === 5;
+function leechFrenzy(x, y) {
+  if (!leechOn() || !player.alive) return;
+  leechDepth = leechFrenzyT > 0 ? Math.min(3, leechDepth + 1) : 1;
+  leechFrenzyT = focusing ? 1.5 : 1.0;
+  // pink motes from the grafted bullet spiral into the muzzles and turn violet
+  for (let i = 0; i < 5 + leechDepth * 2; i++) {
+    const a = i / (5 + leechDepth * 2) * TAU, tx = player.x + (i % 2 ? 9 : -9), ty = player.y - 46;
+    parts.push({ x: x + Math.cos(a) * 5, y: y + Math.sin(a) * 5, vx: (tx - x) * 3.2 + Math.cos(a) * 36, vy: (ty - y) * 3.2 + Math.sin(a) * 36, life: 0.3, max: 0.3, size: 1.7, kind: 'spark', color: i % 2 ? '#ff69b4' : '#a43cff' });
+  }
+  if (gate('leechFrenzy', 90)) tone(620 + leechDepth * 180, 0.09, 'sawtooth', 0.03, 1.6);
+}
 function leechTick(dt) {
-  if (!(SHIP === 5 && wpnOn() && player.alive && state === 'play')) { leechFeed = Math.max(0, leechFeed - dt * 0.25); return; }
-  let near = 0; for (const b of eBullets) if (b.life > 0 && !b.thorn && !b.scorch && !b.ghost && (b.x-player.x)**2 + (b.y-player.y)**2 < GRAZE_R*GRAZE_R) near++;
-  if (near) { leechFeed = Math.min(1, leechFeed + dt * (0.16 + Math.min(near,6)*0.07) * (focusing ? 1.7 : 1)); if (Math.random() < dt*18) parts.push({x:player.x+rand(-24,24),y:player.y+rand(-18,18),vx:rand(-25,25),vy:rand(-45,-15),life:0.32,max:0.32,size:1.6,kind:'spark',color:Math.random()<0.5?'#ff69b4':'#9640ff'}); }
-  else leechFeed = Math.max(0, leechFeed - dt * 0.14);
+  if (!leechOn() || !player.alive || state !== 'play') { leechDepth = 0; leechFrenzyT = 0; return; }
+  if (leechFrenzyT > 0) { leechFrenzyT -= dt; if (leechFrenzyT <= 0) { leechDepth--; leechFrenzyT = leechDepth > 0 ? 0.5 : 0; } }
 }
 function updatePlayer(dt) {
   const p = player;
@@ -214,7 +228,7 @@ function scytheHits(s, blocked) {
   }
 }
 function updateLock(dt) {
-  if (SHIP !== 2 || !focusing || !player.alive || (state !== 'play' && state !== 'hangar') || fireTier() < 1) { lockOn = null; lockT = 0; return; }
+  if (gunIdx() !== 2 || !focusing || !player.alive || (state !== 'play' && state !== 'hangar') || fireTier() < 1) { lockOn = null; lockT = 0; return; }
   if (!lockOn || lockScore(lockOn, player.x, player.y) < 0) { lockOn = lockTarget(player.x, player.y); lockT = 0; }
   lockT += dt;
 }
@@ -229,23 +243,32 @@ function steerLock(s, dt) {
   ang += clamp(da, -9 * dt, 9 * dt);
   s.vx = Math.cos(ang) * spd; s.vy = Math.sin(ang) * spd;
 }
-function leechGuns(p, tier) {
-  const dm0 = (tier >= 1 ? 1 : 0) + (tier >= 2 && p.vol % 2 === 0 ? 1 : 0) + (tier >= 3 && p.vol % 2 === 1 ? 1.6 : 0);
-  if (!dm0) return;
-  const dm = dm0 * (1 + 0.6 * leechFeed);   // feed is a bonus inside the plate tier, never a tier of its own
+function leechGuns(p) {
+  // steady base: signature 1.5/volley (the other guns' mid tier), whatever the shell holds. Frenzy multiplies
+  // the signature and changes the shot: fang darts + helix fan out together, white-hot maw at depth 3.
+  const d = leechDepth, dm = 1.5 * (d === 0 ? 1 : d === 1 ? 2.5 : d === 2 ? 3.25 : 4);
   if (focusing) {   // alternate fire: twin siphon tendrils converge, then run straight as one hungry stream
-    for (const sd of [-1,1]) shots.push({x:p.x+sd*24,y:p.y-8,vx:-sd*150,vy:-920,dmg:dm/2,kind:'leech',sd,ph:sd*1.7,x0:p.x+sd*24,age:0,focus:1});
-    if (tier >= 3 && p.vol % 2 === 1) shots.push({x:p.x,y:p.y-24,vy:-980,dmg:dm*0.45,kind:'leechmaw'});
+    const sh = d >= 3 ? 0.34 : d >= 2 ? 0.42 : 0.5;   // streams share the dm budget; extras/maw take their cut
+    for (const sd of [-1,1]) shots.push({x:p.x+sd*24,y:p.y-8,vx:-sd*150,vy:-920,dmg:dm*sh,kind:'leech',sd,ph:sd*1.7,x0:p.x+sd*24,age:0,focus:1,hot:d>=3});
+    if (d >= 2) for (const sd of [-1,1]) shots.push({x:p.x+sd*30,y:p.y-2,vx:-sd*210,vy:-880,dmg:dm*0.08,kind:'leech',sd,ph:sd*3.1,x0:p.x+sd*30,age:0,focus:1,hot:d>=3});
+    if (d >= 3 && p.vol % 2 === 1) shots.push({x:p.x,y:p.y-24,vy:-980,dmg:dm*0.32,kind:'leechmaw',hot:1});
     return;
   }
-  for (const sd of [-1,1]) shots.push({x:p.x+sd*15,y:p.y-6,vx:sd*55,vy:-860,dmg:dm/(tier>=2?4:2),kind:'leech',sd,ph:sd*1.7,x0:p.x+sd*15,age:0});
-  if (tier >= 2) for (const sd of [-1,1]) shots.push({x:p.x,y:p.y-18,vx:0,vy:-900,dmg:dm/4,kind:'leech',sd,ph:sd*Math.PI/2,x0:p.x,age:0,helix:1});
-  if (tier >= 3 && p.vol % 2 === 1) shots.push({x:p.x,y:p.y-24,vy:-980,dmg:dm*0.4,kind:'leechmaw'});
+  if (d === 0) {   // quiet stream: two curved fang darts
+    for (const sd of [-1,1]) shots.push({x:p.x+sd*15,y:p.y-6,vx:sd*55,vy:-860,dmg:dm/2,kind:'leech',sd,ph:sd*1.7,x0:p.x+sd*15,age:0});
+    return;
+  }
+  const sh = d >= 3 ? 0.17 : d >= 2 ? 0.21 : 0.25;
+  for (const sd of [-1,1]) shots.push({x:p.x+sd*15,y:p.y-6,vx:sd*90,vy:-880,dmg:dm*sh,kind:'leech',sd,ph:sd*1.7,x0:p.x+sd*15,age:0,hot:d>=3});
+  for (const sd of [-1,1]) shots.push({x:p.x,y:p.y-18,vx:0,vy:-920,dmg:dm*sh,kind:'leech',sd,ph:sd*Math.PI/2,x0:p.x,age:0,helix:1,hot:d>=3});
+  if (d >= 2) for (const sd of [-1,1]) shots.push({x:p.x+sd*20,y:p.y-2,vx:sd*190,vy:-840,dmg:dm*0.08,kind:'leech',sd,ph:sd*2.6,x0:p.x+sd*20,age:0,hot:d>=3});
+  if (d >= 3 && p.vol % 2 === 1) shots.push({x:p.x,y:p.y-24,vy:-980,dmg:dm*0.32,kind:'leechmaw',hot:1});
 }
 function fireArray(p) {
   const tier = fireTier(), fk = focusing ? 0.3 : 1;
   p.vol = (p.vol || 0) + 1;
-  if (SHIP === 1) gullGuns(p, tier); else if (SHIP === 2) haloGuns(p, tier); else if (SHIP === MANTIS) mantisGuns(p, tier); else if (SHIP === SPIRE) spireGuns(p, tier); else if (SHIP === 5 && wpnOn()) leechGuns(p, tier); else lancerGuns(p, tier);
+  const gun = gunIdx();
+  if (gun === 1) gullGuns(p, tier); else if (gun === 2) haloGuns(p, tier); else if (gun === MANTIS) mantisGuns(p, tier); else if (gun === SPIRE) spireGuns(p, tier); else if (gun === 5) leechGuns(p); else lancerGuns(p, tier);
   // ripe seeds fire needles in turn, two per volley at most
   const ripe = [];
   for (const ring of rings) for (const g of ring) if (g && g.fly <= 0 && g.age >= RIPE_TIME) ripe.push(g);
@@ -405,6 +428,10 @@ function updateEnemyBullets(dt) {
         if (addGraft(b.x, b.y)) { b.grazed = false; grafted(b); continue; }
         b.gd = d2;   // no plate free to take it: it settles when it leaves, as before
       }
+      else if (!b.thorn && !b.scorch && Math.sqrt(d2) > Math.sqrt(b.gd) + 0.5 && graftCount() >= 36 && leechOn()) {
+        // full shell (#11): the closest pass that would have grafted triggers the frenzy instead, bullet drunk as a buzz
+        b.grazed = false; leechFrenzy(b.x, b.y); buzzGraze(b); continue;
+      }
       else b.gd = Math.min(b.gd, d2);
     }
     else if (b.grazed) out = true;
@@ -425,7 +452,7 @@ function updateEnemyBullets(dt) {
   });
   if (eBullets.length > 900) eBullets.splice(0, eBullets.length - 900);
 }
-function grafted(b) { if (SHIP === 5 && wpnOn()) leechFeed = Math.min(1, leechFeed + 0.12); graftTwinkle(b); b.life = 0; bumpStreak(); stats.grafts++; addScore(40 * chainMult() * streakMult()); sfx.graft(graftCount(), b.x); impact('graft'); if (graftCount() === 36) fullGraftEvent(); bloomNote(); hudScoreFlashT = t; }
+function grafted(b) { leechFrenzy(b.x, b.y); graftTwinkle(b); b.life = 0; bumpStreak(); stats.grafts++; addScore(40 * chainMult() * streakMult()); sfx.graft(graftCount(), b.x); impact('graft'); if (graftCount() === 36) fullGraftEvent(); bloomNote(); hudScoreFlashT = t; }
 // Dec 3 (Pat): a soft twinkle where a grafted bullet was taken, in the bullet's own colour, as the ship reaches for it
 const TWK_COL = { '': '#ffc4e2', cy: '#aef4ff', py: '#ffe4a0' };
 // Dec 12 (graze sparks, Pat 7:30 PM "Allright next"): a pink bullet passing inside the graze ring scrapes a few mint

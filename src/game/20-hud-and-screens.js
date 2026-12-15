@@ -214,7 +214,7 @@ function drawTitle() {
   if (gb && gb.t) txt('BEST ' + fmtClock(gb.t) + '  ·  NO-HIT ' + gb.c + ' / ' + gb.n, W / 2, 548, 7, UI.soft, 'center', FM, 500);
   ctx.globalAlpha = 0.55 + 0.45 * pl; txt(prompt2('TO LAUNCH'), W / 2, 566, 13, UI.amber, 'center', FD, 600); ctx.globalAlpha = 1;
   const top = topList()[0];
-  txt('HI ' + pad(top ? Math.max(top.s, hiscore) : hiscore, 8) + '  ' + (top ? top.n + '  ' : '') + MODE.name + '  ' + (SHIPS[SHIP] || 'LEECH'), W / 2, 582, 10, UI.sub, 'center');
+  txt('HI ' + pad(top ? Math.max(top.s, hiscore) : hiscore, 8) + '  ' + (top ? top.n + '  ' : '') + MODE.name + '  ' + SHIPS[SHIP], W / 2, 582, 10, UI.sub, 'center');
   txt(padMode ? (padPS ? 'D-PAD: DIFFICULTY / STAGE   SQUARE: TOP TEN' : 'D-PAD: DIFFICULTY / STAGE   X: TOP TEN') : touchMode ? 'Tap a box to change it.  Tap HI for the top ten.' : 'LEFT/RIGHT: DIFFICULTY   UP/DOWN: STAGE   H: TOP TEN   G: GALLERY', W / 2, 595, 7, UI.mute, 'center', FM, 500);
   // Dec 4: three boxes, the goals in the middle
   const box = (x, label, key) => { plate(x, 603, 88, 20, { c: 4, rivets: false }); txt(label, x + (key ? 38 : 44), 616, 9, UI.soft, 'center', FD, 600); if (key) txt(key, x + 84, 616, 6.5, UI.mute, 'right', FM, 500); };

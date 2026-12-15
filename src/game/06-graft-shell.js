@@ -51,7 +51,6 @@ function clearShell(burst) {
   lpSocksClear();
 }
 function breakGraft(ri, si) {
-  if (typeof leechFeed !== 'undefined' && SHIP === 5) leechFeed = Math.max(0, leechFeed - 0.25);   // red crack drains LEECH
   const before = ringCount(ri);
   heatAdd(-0.01);
   const kill = [si];
