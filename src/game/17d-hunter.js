@@ -195,7 +195,7 @@ function hvSash(k, X, Y, root, off, ph, vx, ax, bankImp, spin, dt) {
 // from the rim toward the crack point with a puncture and a paler regrowth ring, closing over a few seconds.
 // Everything is cached per bank frame + band + ready + tear state, built lazily from the current art: no new
 // PNGs, nothing per frame but one drawImage. Membrane behind the hull, sash tails after it, bullets on top.
-const HV_MEM = { cache: {}, prevN: 0, prevSlots: null, tears: [], pulseT: -9, fill: 0 };
+const HV_MEM = { cache: {}, torn: {}, tornN: 0, capX: {}, prevN: 0, prevSlots: null, tears: [], pulseT: -9, fill: 0 };
 const HV_MEM_COL = ['#174d31', '#237a49', '#3da35d'];
 function hvMemDilate(src, r, w, h) {
   let cur = document.createElement('canvas'); cur.width = w; cur.height = h;
@@ -208,7 +208,7 @@ function hvMemDilate(src, r, w, h) {
   }
   return cur;
 }
-function hvMemBuild(key, band, ready, tearSig) {
+function hvMemBuild(key, band, ready) {
   const s = SPR[key], d = ART_DIM[key]; if (!s || !d) return null;
   const w = s.w, h = s.h, grow = [0, 2, 4, 6, 8][band];
   if (!grow) return null;
@@ -254,17 +254,31 @@ function hvMemBuild(key, band, ready, tearSig) {
   // hard wingtip cap (Claude, issue #6): the sac may fill the concave space under the wings but never
   // widens the ship — clip everything outside the hull frame's own opaque x-range
   try {
-    const src = document.createElement('canvas'); src.width = w; src.height = h;
-    const sg = src.getContext('2d'); sg.drawImage(s.im, 0, 0);
-    const px = sg.getImageData(0, 0, w, h).data;
-    let minX = w, maxX = -1;
-    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (px[(y * w + x) * 4 + 3] > 128) { if (x < minX) minX = x; if (x > maxX) maxX = x; }
+    let cap = HV_MEM.capX[key];
+    if (!cap) {
+      const src = document.createElement('canvas'); src.width = w; src.height = h;
+      const sg = src.getContext('2d'); sg.drawImage(s.im, 0, 0);
+      const px = sg.getImageData(0, 0, w, h).data;
+      let mn = w, mx = -1;
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (px[(y * w + x) * 4 + 3] > 128) { if (x < mn) mn = x; if (x > mx) mx = x; }
+      cap = HV_MEM.capX[key] = [mn, mx];
+    }
+    const minX = cap[0], maxX = cap[1];
     if (maxX >= 0) {
       g.globalCompositeOperation = 'destination-out'; g.fillStyle = '#000';
       g.fillRect(0, 0, minX, h); g.fillRect(maxX + 1, 0, w - maxX - 1, h);
       g.globalCompositeOperation = 'source-over';
     }
   } catch (e) { /* cap is cosmetic; the sac still draws */ }
+  return cv;
+}
+// Dec 15 (Claude review): tears are cut into a copy of the cached base sac, so a crack costs one drawImage
+// and a few fills instead of a full rebuild, and the base cache never has to be thrown away mid-fight
+function hvMemTear(base, key, band) {
+  const d = ART_DIM[key], w = base.width, h = base.height, grow = [0, 2, 4, 6, 8][band];
+  const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+  const g = cv.getContext('2d'); g.drawImage(base, 0, 0);
+  const hx = w / 2 + (d.px || 0), hy = h / 2 + (d.py || 0);
   // tearing: stepped wedge from the rim toward the crack point + puncture with paler regrowth ring
   for (const tr of HV_MEM.tears) {
     const age = t - tr.t0, close = clamp(age / 4, 0, 1);
@@ -318,14 +332,19 @@ function hvMembrane(p, X, Y, key) {
   if (n === 0 && HV_MEM.fill < 0.02) return;
   const band = clamp(Math.ceil(HV_MEM.fill * 4), 0, 4);
   if (!band) return;
-  const tearSig = HV_MEM.tears.map(tr => Math.round(tr.a * 8) + ':' + Math.floor((t - tr.t0) * 2)).join(',');
-  const ck = key + '|' + band + '|' + (ogReady ? 1 : 0) + '|' + tearSig;
+  const ck = key + '|' + band + '|' + (ogReady ? 1 : 0);
   let cv = HV_MEM.cache[ck];
-  if (cv === undefined) {
-    if (Object.keys(HV_MEM.cache).length > 220) HV_MEM.cache = {};
-    cv = HV_MEM.cache[ck] = hvMemBuild(key, band, ogReady, tearSig);
-  }
+  if (cv === undefined) cv = HV_MEM.cache[ck] = hvMemBuild(key, band, ogReady);   // bounded: hull keys x 4 bands x 2, never cleared
   if (!cv) return;
+  if (HV_MEM.tears.length) {
+    const tk = ck + '|' + HV_MEM.tears.map(tr => Math.round(tr.a * 8) + ':' + Math.floor((t - tr.t0) * 2)).join(',');
+    let tv = HV_MEM.torn[tk];
+    if (tv === undefined) {
+      if (++HV_MEM.tornN > 48) { HV_MEM.torn = {}; HV_MEM.tornN = 1; }   // tear states are short-lived; only these get dropped
+      tv = HV_MEM.torn[tk] = hvMemTear(cv, key, band);
+    }
+    cv = tv;
+  }
   const s = SPR[key], d = ART_DIM[key], al = ctx.globalAlpha;
   const breathe = 0.5 + 0.5 * Math.sin(t * 2.2);
   ctx.globalAlpha = al * (0.42 + 0.1 * HV_MEM.fill + 0.05 * breathe + (ogReady ? 0.08 * heartBeat() : 0));
