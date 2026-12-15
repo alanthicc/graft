@@ -18,7 +18,10 @@ function attractTick(dt) {
 }
 function startAttract() {
   titleIdle = 0;
-  const st = [2, 3, 4, 5, 1][attractN % 5];
+  // Dec 15 overnight (idea A): in the test build the bio-armour Stage 2 leads the rotation, so the cabinet shows it off
+  const rot = TEST_BUILD ? ['bio', 2, 3, 4, 5, 1] : [2, 3, 4, 5, 1], pick = rot[attractN % rot.length];
+  const st = pick === 'bio' ? 2 : pick, looks = [bioLook, infShip, newLook];
+  bioLook = infShip = newLook = pick === 'bio';
   // Dec 3 (Pat): the demo takes turns with the ships, Lancer, Pike, Halo, Mantis, and puts the player's own pick back after
   const ownShip = SHIP; setShip(attractN++ % SHIPS.length);
   clearField(); parts = []; budLv = 0; budBest = 0;
@@ -29,12 +32,13 @@ function startAttract() {
   practice = { kind: 'demo' };
   beginStage(st);
   state = 'play'; skyMood = 0; talk = null; lesson = null; ending = null;
-  attract = { t: 0, relCd: 9, saved: practice, music: musicOn, ship: ownShip };
+  attract = { t: 0, relCd: 9, saved: practice, music: musicOn, ship: ownShip, looks };
   if (st === 1) startLaunch(); else stageEntry();
 }
 function endAttract() {
   if (!attract) return;
-  const music = attract.music, ship = attract.ship; attract = null;
+  const music = attract.music, ship = attract.ship, looks = attract.looks; attract = null;
+  if (looks) [bioLook, infShip, newLook] = looks;
   if (ship !== undefined && ship !== SHIP) setShip(ship);
   musicOn = music; if (musicGain) { try { musicGain.gain.cancelScheduledValues(0); } catch (e) {} musicGain.gain.value = musicOn ? MUSIC_VOL : 0; }
   clearField(); parts = []; state = 'title'; stateT = 0; talk = null; lesson = null; ending = null; practice = null; titleIdle = 0;
