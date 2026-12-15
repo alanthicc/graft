@@ -139,8 +139,9 @@ function admAct2Start(e, first) {
         o.avail = o.parent.stage === 2 && ((o.parent.sec === 'port' && o.side < 0) || (o.parent.sec === 'stbd' && o.side > 0)) && admAvail(o);
         o.invuln = !o.avail;
         if (o.avail && !o.parent.dying) { o.tt += dt;
-          bioEvery(o, 'fan', 2.1, 0.8, () => { const a = aim(o.x, o.y); for (let j = -2; j <= 2; j++) eshotX(o.x, o.y + 36, a + j * 0.14, 132, { look: 1 }); });
-          bioEvery(o, 'dart', 3.4, 1.7, () => eshotX(o.x, o.y + 36, aim(o.x, o.y), 252, null, true)); } },
+          const solo = o.parent.bays[o.side < 0 ? 0 : 1].dead;   // Dec 15 challenge: survivor inherits the assault
+          bioEvery(o, 'fan', solo ? 1.7 : 2.1, 0.8, () => { const a = aim(o.x, o.y); for (let j = -2; j <= 2; j++) eshotX(o.x, o.y + 36, a + j * 0.14, 132, { look: 1 }); });
+          bioEvery(o, 'dart', solo ? 2.8 : 3.4, 1.7, () => eshotX(o.x, o.y + 36, aim(o.x, o.y), 252, null, true)); } },
       draw() {},
       onDeath(o) { partBlast(o.x, o.y, 26, 5, 0); bioSfx.snap(true); spark(o.x, o.y, 20, '#ffb347', 210);
 } });
@@ -165,7 +166,9 @@ function admChestStart(e) {
     const o = spawn({ type: 'adm_root', part: true, bigPart: true, parent: e, big: true, noTouch: true, side,
       x: 180 + side * 112, y: 134, hp: ADM_ROOT_HP, maxhp: ADM_ROOT_HP, score: 8000, em: {}, tt: 0, boxes: [],
       update(o, dt) { o.t += dt; [o.x, o.y] = admRoot(o.parent, o.side);
-        o.avail = o.parent.stage === 2 && o.parent.sec === 'chest' && admAvail(o); o.invuln = !o.avail; },
+        o.avail = o.parent.stage === 2 && o.parent.sec === 'chest' && admAvail(o); o.invuln = !o.avail;
+        if (o.avail && !o.parent.dying) { o.tt += dt;   // Dec 15 challenge: roots shoot slow offset fans
+          bioEvery(o, 'fan', 2.6, o.side < 0 ? 0.5 : 1.8, () => { const a = aim(o.x, o.y); for (let j = -1; j <= 1; j++) eshotX(o.x, o.y + 28, a + j * 0.14, 118, { look: 1 }); }); } },
       draw() {},
       onDeath(o) { partBlast(o.x, o.y, 34, 7, 0); bioSfx.snap(true); spark(o.x, o.y, 26, '#ffb347', 240);
 } });
@@ -193,7 +196,7 @@ function admAct2(e, dt) {
   if (e.tt < 2.2) return;
   const T = e.tt - 2.2;
   // birth streams: bays take turns pouring pods in a shaped lane
-  bioEvery(e, 'birth', 2.2, 0.6, () => {
+  bioEvery(e, 'birth', ((e.sec === 'port' && e.batts[0].dead) || (e.sec === 'stbd' && e.batts[1].dead)) ? 1.8 : e.sec === 'stbd' ? 2.0 : 2.2, 0.6, () => {   // starboard hotter; bay survivor inherits assault if battery breaks first
     const live = e.bays.filter(o => !o.dead && o.avail);
     if (!live.length) return;
     const o = live[(e.birthN = (e.birthN || 0) + 1) % live.length];
@@ -201,7 +204,7 @@ function admAct2(e, dt) {
     tone(140, 0.4, 'sine', 0.05, 0.64);
   });
   // pink graftable laser sweeps from the mask face, crossing the lane the births pushed you into
-  bioEvery(e, 'sweep', 7.5, 3.4, () => {
+  bioEvery(e, 'sweep', e.sec === 'port' ? 7.5 : 7.0, 3.4, () => {   // second shoulder adapts
     const [fx, fy] = admFace(e), dir = (e.sweepN = (e.sweepN || 0) + 1) % 2 ? 1 : -1;
     laser(e, { ox: fx - e.x, oy: fy - e.y, a: Math.PI / 2 - dir * 0.62, av: dir * 0.42, warn: 1.25, burn: 2.6, w: 3.2, track: false, widePreview: true });
   });
@@ -234,7 +237,7 @@ function admAct3Start(e) {
         o.x = o.parent.x + Math.cos(a) * 96; o.y = o.parent.y + Math.sin(a) * 62;
         o.avail = o.parent.stage === 3 && admAvail(o); o.invuln = !o.avail;
         if (o.avail && !o.parent.dying) { o.tt += dt;
-          bioEvery(o, 'fan', 2.8, 1.2, () => { const aa = aim(o.x, o.y); for (let j = -1; j <= 1; j++) eshotX(o.x, o.y + 26, aa + j * 0.16, 118, { look: 1 }); }); } },
+          bioEvery(o, 'fan', o.parent.pods.every(q => !q.dead) ? 2.4 : 2.8, 1.2, () => { const aa = aim(o.x, o.y); for (let j = -1; j <= 1; j++) eshotX(o.x, o.y + 26, aa + j * 0.16, 118, { look: 1 }); }); } },
       draw() {},
       onDeath(o) { partBlast(o.x, o.y, 30, 6, 0); bioSfx.snap(true); spark(o.x, o.y, 24, '#ffb347', 230);
         const f = { side: o.side, x: o.x, y: o.y, vy: 30, vx: o.side * 40, rot: 0, vr: o.side * 0.8, t: 0, small: true, pod: true };
@@ -250,7 +253,7 @@ function admAct3Start(e) {
 function admAct3(e, dt) {
   e.tt += dt;
   e.hullY -= dt * 26;   // the blind flagship drifts up and away
-  e.podA = (e.podA || 0) + dt * 0.55;
+  e.podA = (e.podA || 0) + dt * 0.68;   // Dec 15 challenge: pods press harder
   e.invuln = (e.pods || []).some(o => !o.dead);   // pod shields gate the heart: break both doors first
   for (const f of e.falls || []) { f.t += dt; f.vy += dt * 130; f.x += f.vx * dt; f.y += f.vy * dt; f.rot += f.vr * dt; }
   e.falls = (e.falls || []).filter(f => f.y < H + 220);
@@ -265,7 +268,7 @@ function admAct3(e, dt) {
   // Dec 14 pattern pass: nested rings in three sizes at three speeds (orbs slow, seeds, rice fast), set half a step
   // apart so the gaps never line up; seed clusters that open into flowers on your side of the screen; spores; and
   // red spear fans, more of them as it weakens
-  bioEvery(e, 'ring', low ? 3.0 : 3.6, 2.0, () => { const n = low ? 20 : 16, off = rand(0, TAU);
+  bioEvery(e, 'ring', low ? 3.0 : (e.pods || []).some(o => o.dead) ? 3.3 : 3.6, 2.0, () => { const n = low ? 20 : 16, off = rand(0, TAU);
     for (let i = 0; i < n; i++) {
       eshotX(e.x, e.y + 10, off + i * TAU / n, 58, { look: 2 });
       eshotX(e.x, e.y + 10, off + (i + 0.5) * TAU / n, 86, { look: 0 });
