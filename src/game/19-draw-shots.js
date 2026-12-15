@@ -53,7 +53,8 @@ function ink(c, r) {
 }
 function drawReadDim() { const k = READ.dim ? READ_DIM[stageN] || 0 : 0; if (k > 0) { ctx.fillStyle = 'rgba(4,2,8,' + k + ')'; ctx.fillRect(-20, -20, W + 40, H + 40); } }
 // a glow that leaves the composite mode as it found it
-function glow(x, y, r, c) { const op = ctx.globalCompositeOperation; glowDot(x, y, r, c); ctx.globalCompositeOperation = op; }
+let WPN_RECIPE = false;   // five-gun rollout: recipe glow replaces per-shape glow, one alpha budget
+function glow(x, y, r, c) { if (WPN_RECIPE) return; const op = ctx.globalCompositeOperation; glowDot(x, y, r, c); ctx.globalCompositeOperation = op; }
 // Dec 3 (Pat liked the before-and-after picture): every ship's shots get their own look. Glows and after-images are
 // left out on a device that can't keep up (PERF.lite), so slow phones keep the plain shapes.
 const shotFx = () => !PERF.lite;
@@ -169,10 +170,10 @@ function drawWpnShot(s, shape, ramp, sizeClass) {
     }
   } else {
     // the shot's centreline, head to tail, following its wave
-    const L = apex ? 34 : 24, pts = [];
+    const L = apex ? 34 : 24, pts = [], [ux, uy] = unitOf(s), nx = -uy, ny = ux;
     for (let j = 0; j <= 5; j++) {
-      const u = j / 5;
-      pts.push([s.x + Math.sin((s.age || 0) * 11 + (s.ph || 0) - u * 2.6) * 3 * (1 - u * 0.6), s.y - 4 + u * L]);
+      const u = j / 5, wave = Math.sin((s.age || 0) * 11 + (s.ph || 0) - u * 2.6) * 3 * (1 - u * 0.6);
+      pts.push([s.x + ux * (4 - u * L) + nx * wave, s.y + uy * (4 - u * L) + ny * wave]);
     }
     ctx.globalAlpha = a0;
     wpnTrail(pts, (apex ? 3.4 : 2.4) * sk, hexA(ramp[3], 0.32));
@@ -181,7 +182,7 @@ function drawWpnShot(s, shape, ramp, sizeClass) {
   ctx.restore(); ctx.globalAlpha = a0;
   shape(s, ramp, sk);   // pixel core last, over its own glow, smoothing off (pxLine snaps to the grid)
 }
-function drawShipShot(s) {
+function drawShipShotCore(s) {
   const sk = shotK();   // Dec 10 (Pat): every player bolt is drawn thicker; Focus thicker still
   // the Lancer's wing shots: cyan arrow bolts with a streak
   if (s.kind === 'wing') {
@@ -315,6 +316,23 @@ function drawShipShot(s) {
     return true;
   }
   return false;
+}
+function drawShipShot(s) {
+  // Five-gun rollout (#11): Spread cyan, Talon blue, Seeker lilac/cyan, Shear mint, Pearl white all use
+  // LEECH recipe (cached glow + tapered trail + crisp pixel core), identities/shapes preserved in core.
+  const R = {
+    wing: [SPLASH_RAMP.cyan, 'sig'],
+    lance: [SHIP === 1 ? SPLASH_RAMP.blue : SPLASH_RAMP.cyan, 'apex'],
+    talon: [SPLASH_RAMP.blue, 'sig'],
+    spear: [SPLASH_RAMP.blue, 'apex'],
+    pearl: [SPLASH_RAMP.pearl, s.big ? 'apex' : 'sig'],
+    shear: [SPLASH_RAMP.mint, 'sig'],
+    scythe: [SPLASH_RAMP.mint, 'apex'],
+    lock: [wpnOn() ? SPLASH_RAMP.lilac : SPLASH_RAMP.cyan, 'sig'],
+  }[s.kind];
+  if (!R) return drawShipShotCore(s);
+  drawWpnShot(s, () => { WPN_RECIPE = true; const r = drawShipShotCore(s); WPN_RECIPE = false; return r; }, R[0], R[1]);
+  return true;
 }
 // the focused lock: four corner brackets close in on the target, then spin slowly once locked
 function drawLockOn() {
