@@ -1,0 +1,39 @@
+# Automatic review on every push to a claude/ branch (Claude, Dec 15; Pat: "do everything you can").
+# Builds the test copy, runs the review checks, then a bot flies the bio boss once and posts phase
+# lengths and bullet counts to the run summary. A red check means: fix before starting the next queue item.
+name: Review checks
+on:
+  push:
+    branches: ['claude/**']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Build test copy
+        run: node tools/build.mjs --test
+      - name: Review checks
+        run: node tools/review.mjs
+      - name: Bot flies the Pale Admiral
+        run: |
+          STAGES=2 KIND=bioboss SEEDS=1 CAP=240 node test/autoplay.js dist/graft-test.html bot.json | tee bot.txt
+          node -e '
+            const R = require("./bot.json")[0], fs = require("fs");
+            let md = "### Bot run: Pale Admiral\n\n";
+            if (R.error) { md += "ERROR: " + R.error + "\n"; fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, md); process.exit(1); }
+            md += "Fight " + (R.boss && R.boss.secs != null ? R.boss.secs + " s" : "not beaten") + ", bot deaths " + R.deaths.length + ", grazes " + R.grazes + ", missing sprites " + Object.keys(R.miss).length + "\n\n";
+            md += "| Phase | Starts at | Lasts | Avg enemy bullets |\n|---|---|---|---|\n";
+            for (const q of R.phases || []) md += "| " + q.k + " | " + q.at + " s | " + q.secs + " s | " + q.bullets + " |\n";
+            fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, md);
+            if (!R.boss || R.boss.secs == null || Object.keys(R.miss).length) process.exit(1);
+          '

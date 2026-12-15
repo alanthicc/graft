@@ -143,11 +143,19 @@ globalThis.__autoplay = function (STAGE, SHIP_I, CAP, setSeed, KIND, LIVESV) {
     const bo = enemies.find(e => e.boss && !e.dead && !e.dying);
     if (bo && bossOn < 0) { bossOn = frames; bossName = bo.name || bo.type; R.bossAtStageT = +stageT.toFixed(1); }
     if (bo) bossLast = frames;
+    if (bo) {   // Dec 15 (Claude): boss phase log + wall-hug share, so dead air and phase lengths show as numbers
+      const ph = bo.stage + (bo.sec ? ':' + bo.sec : '') + (bo.face && bo.face.avail && !bo.face.dead ? '+face' : '');
+      const P = R.phases || (R.phases = []), cur = P[P.length - 1];
+      if (!cur || cur.k !== ph) P.push({ k: ph, at: +((frames - bossOn) / 60).toFixed(1), secs: 0, bullets: 0, hug: 0, n: 0 });
+      const q = P[P.length - 1]; q.n++; q.secs = +(q.n / 60).toFixed(1); q.bullets += eBullets.length;
+      if (p.alive && (p.x < fieldL() + 40 || p.x > fieldR() - 40)) q.hug++;
+    }
     if (bossOn >= 0 && !R.boss && !bo && frames - bossLast > 120) R.boss = { name: bossName, from: R.bossAtStageT, secs: +((bossLast - bossOn) / 60).toFixed(1) };
   }
   for (const dd of R.deaths) B(Math.floor(dd.t / 5)).deaths++;
   for (const bk of R.buckets) if (bk) { bk.meanB = Math.round(bk.sumB / Math.max(1, bk.n)); delete bk.sumB; delete bk.n; }
   R.buckets = R.buckets.filter(Boolean);
+  for (const q of R.phases || []) { q.bullets = Math.round(q.bullets / Math.max(1, q.n)); q.hug = +(q.hug / Math.max(1, q.n)).toFixed(2); delete q.n; }
   if (bossOn >= 0 && !R.boss) R.boss = { name: bossName, from: R.bossAtStageT, secs: null, alive: +((frames - bossOn) / 60).toFixed(1) };
   R.end = state; R.t = +stageT.toFixed(1); R.wall = +(frames / 60).toFixed(1); R.score = score;
   globalThis.__miss = globalThis.__hit = globalThis.__broke = globalThis.__rel = null;
