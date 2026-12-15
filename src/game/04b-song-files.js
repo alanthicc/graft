@@ -4,7 +4,7 @@
 // no gap; a slot without one keeps the coded music, and so does any file that fails to load. music/loops.json can
 // give a song its loop points in seconds, e.g. { "stage1": { "loopStart": 8.0, "loopEnd": 184.5 } }: the intro plays
 // once and the stretch between the two points repeats. Without them the whole song repeats, trimmed of silence.
-const SONG_SLOTS = { title: 'title', vault: 'stage1', hive: 'stage2', corona: 'stage3', heart: 'stage4', root: 'stage5',
+const SONG_SLOTS = { title: 'title', vault: 'stage1', hive: 'stage2', bio: 'bio2', corona: 'stage3', heart: 'stage4', root: 'stage5',
   bwarden: 'boss1', bmatriarch: 'boss2', bcorona: 'boss3', bfirst: 'boss4', broot: 'boss5', boss: 'boss', ending: 'ending',
   hangar: 'hangar', results: 'results', gameover: 'gameover', wave: 'wave' };   // Dec 6: Pat's songs for screens that had none; Dec 9: the wave room's own slot, silent until a wave.mp3 is dropped in music/
 const SONG_RMS = 1.4;   // how loud a song plays into musicGain (the band sits about here)
@@ -108,7 +108,7 @@ function recTick(want) {
 }
 // try songs without rebuilding: drag files named like the slots (stage1.wav, boss3.mp3, title.mp3 ...) onto the game.
 // They play at once and last until the page is reloaded; they work even when graft.html is opened from disk.
-const DROP_NAME = /^(title|stage[1-5]|boss[1-5]?|ending)\.(mp3|wav|m4a|ogg|flac|aac)$/i;
+const DROP_NAME = /^(title|stage[1-5]|bio2|boss[1-5]?|ending)\.(mp3|wav|m4a|ogg|flac|aac)$/i;
 if (typeof window !== 'undefined' && window.addEventListener) {
   window.addEventListener('dragover', e => { e.preventDefault(); });
   window.addEventListener('drop', e => {

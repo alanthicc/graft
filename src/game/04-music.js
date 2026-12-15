@@ -540,7 +540,11 @@ function musicTick() {
   // over. Recorded only: without the file the hangar falls back to the title song and the other two stay quiet
   const own = k => (typeof recSlot === 'function' && recSlot(k) ? k : null);
   const isWave = practice && practice.kind === 'wave';
-  const want = attract ? 'title' : state === 'play' ? (isWave ? own('wave') : (fight || (SONGS[ss] ? ss : 'vault'))) : state === 'ending' || state === 'credits' ? 'ending'
+  // Dec 15 (Pat): the bio armour test stage has its own recorded song (music/bio2.mp3, "Vertical
+  // Annihilation"); normal Stage 2 keeps hive/stage2, and end bosses still take over as before.
+  // Recorded only: without the file the bio stage falls back to the hive song like normal Stage 2.
+  const bioSong = typeof bioLook !== 'undefined' && bioLook && stageN === 2 ? own('bio') : null;
+  const want = attract ? 'title' : state === 'play' ? (isWave ? own('wave') : (fight || bioSong || (SONGS[ss] ? ss : 'vault'))) : state === 'ending' || state === 'credits' ? 'ending'
     : state === 'clear' ? own('results') : state === 'over' ? (contWait ? null : own('gameover'))
     : state === 'gallery' || state === 'hangar' ? own('hangar') || 'title' : menuBg() ? 'title' : null;
   recFollow();

@@ -6,6 +6,7 @@ Drop recorded songs here, named by slot. Any slot without a file keeps the coded
 |---|---|
 | title.mp3 | title screen and menus |
 | stage1.mp3 … stage5.mp3 | each stage |
+| bio2.mp3 | bio armour test Stage 2 only (normal Stage 2 keeps stage2.mp3) |
 | boss1.mp3 … boss5.mp3 | each stage's boss |
 | boss.mp3 | any boss without its own song |
 | ending.mp3 | ending and credits |

@@ -22,6 +22,9 @@ for (const [k, d] of Object.entries(man)) { const f = join(artDir, k + '.png'); 
 const art = `// == art (${Object.keys(src).length} ${painted ? 'painted' : 'pixel'} sprites) ==\nconst ART_PIX = ${!painted};\nconst ART_SRC = ${JSON.stringify(src)};\nconst ART_DIM = ${JSON.stringify(dim)};\n`;
 // v35 songs: music/<slot>.mp3 (or .m4a, .ogg, .wav) is copied to dist/music/ and listed in SONG_FILES; music/loops.json
 // adds loop points. The game fetches a song when it is needed, so publish dist/music/ next to the game.
+// Dec 15: the bio test stage's song (bio2) is inlined as a data URL in the --test build only, so the
+// single-file test link Pat downloads can actually play it; the normal build keeps it external.
+const testBuild = process.argv.includes('--test');
 const musDir = join(root, 'music'), songs = {}, EXT = ['mp3', 'm4a', 'ogg', 'wav'];
 if (existsSync(musDir)) {
   const loops = existsSync(join(musDir, 'loops.json')) ? JSON.parse(readFileSync(join(musDir, 'loops.json'), 'utf8')) : {};
@@ -30,7 +33,8 @@ if (existsSync(musDir)) {
     const m = f.match(/^([a-z0-9]+)\.([a-z0-9]+)$/i); if (!m || !EXT.includes(m[2].toLowerCase())) continue;
     const slot = m[1].toLowerCase(); if (songs[slot]) continue;
     copyFileSync(join(musDir, f), join(root, 'dist', 'music', f));
-    songs[slot] = Object.assign({ src: 'music/' + f }, loops[slot] || {});
+    const src = testBuild && slot === 'bio2' ? 'data:audio/mpeg;base64,' + readFileSync(join(musDir, f)).toString('base64') : 'music/' + f;
+    songs[slot] = Object.assign({ src }, loops[slot] || {});
   }
 }
 const songsJs = `const SONG_FILES = ${JSON.stringify(songs)};\n`;
