@@ -10,7 +10,9 @@ OUT=os.path.join(ROOT,'art/pixel')
 PARTS={'bio_adm2_hull':('pale-admiral-hull-base-pat-2026-12-14.png',722),
 'bio_adm2_shoulder':('pale-admiral-shoulder-shell-pat-2026-12-14.png',213),
 'bio_adm2_heart':('pale-admiral-heart-body-pat-2026-12-14.png',148),'bio_adm2_heart_free':('pale-admiral-heart-body-pat-2026-12-14.png',122),
-'bio_adm2_iris':('pale-admiral-iris-door-pat-2026-12-14.png',110),'bio_adm2_iris_pod':('pale-admiral-iris-door-pat-2026-12-14.png',72)}
+'bio_adm2_iris':('pale-admiral-iris-door-pat-2026-12-14.png',110),'bio_adm2_iris_pod':('pale-admiral-iris-door-pat-2026-12-14.png',72),
+'bio_adm2_battery':('pale-admiral-thorn-battery-pat-2026-12-14.png',76),
+'bio_adm2_finroot':('pale-admiral-fin-root-pat-2026-12-14.png',78)}
 def key(im):
     a=np.asarray(im.convert('RGB')).astype(np.float32)
     # magenta distance: bg where R,B high, G low

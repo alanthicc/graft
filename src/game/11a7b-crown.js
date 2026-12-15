@@ -85,7 +85,7 @@ function crUpdate(e, dt) {
   if (e.phase === 'enter') {
     e.ent += dt; const u = Math.min(1, e.ent / CR_ENTER);
     e.slide = (H + 200) * (1 - u * u * (3 - 2 * u));
-    if (e.ent >= CR_ENTER) { e.phase = 'fight'; e.slide = 0; showBanner('ACT 1', 'THE APPROACH', '#ffb347', 2.2); }
+    if (e.ent >= CR_ENTER) { e.phase = 'fight'; e.slide = 0; }   // no act title cards (Pat Dec 14)
     [e.x, e.y] = crPt(e, CR_KNOT_A, 0); return;
   }
   if (e.dying || cine) return;
@@ -117,7 +117,6 @@ function admAct2Start(e, first) {
   e.x = ADM_SEC_X.port; e.y = -260; e.ty = 30; e.falls = []; e.shield = false; e.sec = 'port'; e.petal = 0; e.roots = [];
   if (!first) { flash = Math.max(flash, FLASH_WASH + 0.04); cancelBullets(); }
   sfx.boom(true, e.x); tone(36, 1.4, 'sawtooth', 0.12, 0.7);
-  later(3.4, () => { if (!e.dead && e.stage === 2) showBanner('ACT 1', 'THE SHOULDERS', '#ffb347', 2.4); });
   e.bays = [-1, 1].map(side => {
     const o = spawn({ type: 'adm_bay', part: true, bigPart: true, parent: e, big: true, noTouch: true, side,
       x: e.x + side * 285 * ADM2, y: 240, hp: ADM_BAY_HP, maxhp: ADM_BAY_HP, score: 8000, em: {}, tt: 0, boxes: [],
@@ -140,8 +139,8 @@ function admAct2Start(e, first) {
         o.avail = o.parent.stage === 2 && ((o.parent.sec === 'port' && o.side < 0) || (o.parent.sec === 'stbd' && o.side > 0)) && admAvail(o);
         o.invuln = !o.avail;
         if (o.avail && !o.parent.dying) { o.tt += dt;
-          bioEvery(o, 'fan', 2.1, 0.8, () => { const a = aim(o.x, o.y); for (let j = -2; j <= 2; j++) eshotX(o.x, o.y + 18, a + j * 0.14, 132, { look: 1 }); });
-          bioEvery(o, 'dart', 3.4, 1.7, () => eshotX(o.x, o.y + 18, aim(o.x, o.y), 252, null, true)); } },
+          bioEvery(o, 'fan', 2.1, 0.8, () => { const a = aim(o.x, o.y); for (let j = -2; j <= 2; j++) eshotX(o.x, o.y + 36, a + j * 0.14, 132, { look: 1 }); });
+          bioEvery(o, 'dart', 3.4, 1.7, () => eshotX(o.x, o.y + 36, aim(o.x, o.y), 252, null, true)); } },
       draw() {},
       onDeath(o) { partBlast(o.x, o.y, 26, 5, 0); bioSfx.snap(true); spark(o.x, o.y, 20, '#ffb347', 210);
 } });
@@ -161,7 +160,7 @@ function admAct2Start(e, first) {
   });
 }
 function admChestStart(e) {
-  e.sec = 'chest'; e.shield = true; showBanner('ACT 2', 'THE CHEST', '#ffb347', 2.4);
+  e.sec = 'chest'; e.shield = true;
   e.roots = [-1, 1].map(side => {
     const o = spawn({ type: 'adm_root', part: true, bigPart: true, parent: e, big: true, noTouch: true, side,
       x: 180 + side * 112, y: 134, hp: ADM_ROOT_HP, maxhp: ADM_ROOT_HP, score: 8000, em: {}, tt: 0, boxes: [],
@@ -247,7 +246,6 @@ function admAct3Start(e) {
   flash = Math.max(flash, FLASH_WASH + 0.04); cancelBullets();
   sfx.boom(true, e.x); bioSfx.groan && bioSfx.groan(); tone(30, 1.8, 'sawtooth', 0.13, 0.8);
   bioMark(() => ({ x: e.x, y: e.y, r: 34, live: e.stage === 3 && !e.dead, broke: e.dead, hit: e.flashT > 0, lk: lockOn === e, ready: !(e.pods || []).some(o => !o.dead) }), 0.4);
-  showBanner('ACT 3', 'THE HEART TEARS FREE', '#ff6b7e', 2.6);
 }
 function admAct3(e, dt) {
   e.tt += dt;
@@ -383,8 +381,8 @@ function crDraw(e) {
       if (o.hp < o.maxhp * 0.45 && Math.random() < 0.3) spark(o.x + rand(-16, 16), o.y + rand(-16, 16), 1, '#ffcc6e', 70);
     }
     for (const f of e.falls || []) admFallDraw(f);   // torn shells falling past the player, no touch
-    for (const o of e.batts || []) if (!o.dead) admPartDraw(o);
-    if (e.sec === 'chest') for (const o of e.roots) if (!o.dead) admPartDraw(o);
+    for (const o of e.batts || []) if (!o.dead) admPartDraw(o, 'bio_adm2_battery', FL0);
+    if (e.sec === 'chest') for (const o of e.roots) if (!o.dead) admPartDraw(o, 'bio_adm2_finroot', FL0);
     const [fx, fy] = admFace(e);
     const look = clamp((player.x - fx) * 0.02, -3, 3);   // mask eyes track you
     glowDot(fx - 13 + look, fy - 6, 6, 'rgba(255,160,70,0.8)'); glowDot(fx + 13 + look, fy - 6, 6, 'rgba(255,160,70,0.8)');
@@ -454,15 +452,22 @@ function admFallDraw(f) {
   ctx.drawImage(set.frames[i], Math.round(f.x - set.D / 2), Math.round(f.y - set.D / 2));
   ctx.restore();
 }
-function admPartDraw(o) {   // solid readable hull part: bone plate, bronze rim, wine socket, amber orb, barrel
-  ctx.save(); ctx.translate(o.x, o.y);
-  ctx.fillStyle = '#17121c'; ctx.beginPath(); ctx.moveTo(0,-34); ctx.lineTo(30,-14); ctx.lineTo(24,24); ctx.lineTo(0,36); ctx.lineTo(-24,24); ctx.lineTo(-30,-14); ctx.closePath(); ctx.fill();
-  ctx.fillStyle = o.flashT > 0 && (Math.floor(t * 60) & 3) < 2 ? '#fff2d8' : '#d8cfba'; ctx.beginPath(); ctx.moveTo(0,-30); ctx.lineTo(26,-12); ctx.lineTo(20,21); ctx.lineTo(0,32); ctx.lineTo(-20,21); ctx.lineTo(-26,-12); ctx.closePath(); ctx.fill();
-  ctx.strokeStyle = '#8a6a3a'; ctx.lineWidth = 2.5; ctx.stroke();
-  ctx.fillStyle = '#5a1420'; ctx.beginPath(); ctx.ellipse(0,0,15,17,0,0,TAU); ctx.fill();
-  ctx.fillStyle = '#ffb347'; ctx.beginPath(); ctx.arc(0,0,7+Math.sin(o.t*6)*1.2,0,TAU); ctx.fill();
-  ctx.fillStyle = '#2a2118'; ctx.fillRect(-4,20,8,20); ctx.fillStyle = '#8a6a3a'; ctx.fillRect(-4,34,8,4);
-  ctx.restore();
+function admPartDraw(o, key, FL0) {   // Pat Dec 14 art: thorn battery / fin root, left part mirrored for right
+  if (artOk(key)) {
+    ctx.save(); FL = admLit(o, FL0);
+    if (o.side > 0) { ctx.translate(2 * o.x, 0); ctx.scale(-1, 1); }
+    spr(key, o.x, o.y, 1, 0);   // baked at drawn size, scale 1 (Claude pixel rule)
+    FL = FL0; ctx.restore();
+    const orbY = key === 'bio_adm2_battery' ? -22 : 8;   // face-bud amber orb
+    glowDot(o.x, o.y + orbY, 10 + 3 * Math.sin(o.t * 6 + o.side), o.avail ? 'rgba(255,160,70,0.5)' : 'rgba(40,16,24,0.4)');
+  } else {   // fallback stand-in only until art loads
+    ctx.save(); ctx.translate(o.x, o.y);
+    ctx.fillStyle = o.flashT > 0 && (Math.floor(t * 60) & 3) < 2 ? '#fff2d8' : '#d8cfba';
+    ctx.beginPath(); ctx.moveTo(0,-30); ctx.lineTo(26,-12); ctx.lineTo(20,21); ctx.lineTo(0,32); ctx.lineTo(-20,21); ctx.lineTo(-26,-12); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = '#8a6a3a'; ctx.lineWidth = 2.5; ctx.stroke();
+    ctx.fillStyle = '#ffb347'; ctx.beginPath(); ctx.arc(0,0,7,0,TAU); ctx.fill();
+    ctx.restore();
+  }
   if (o.hp < o.maxhp * 0.45 && Math.random() < 0.3) spark(o.x + rand(-14,14), o.y + rand(-14,14), 1, '#ffcc6e', 70);
 }
 function admBiteDraw(e) {

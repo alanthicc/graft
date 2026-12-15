@@ -58,7 +58,7 @@ function startOssuary(o) {
       flash = Math.max(flash, FLASH_WASH + 0.04); cancelBullets(); e.shells = []; bossRef = null;
       for (const [u, v] of [[60, 110], [182, 110], [121, 230]]) { const [x, y] = osAt(e, u, v); explode(x, y, 2.4); }
       bigBlast(e.x, e.y + 10, 120, 20); shake = Math.max(shake, 1.2);
-      if (e.mid) { if (stageStats) stageStats.ossDown = true; holdTimeline = false; showBanner('OSSUARY DOWN', '', '#ffb347', 2); bioAfterWarden(e.x, e.y + 20); }
+      if (e.mid) { if (stageStats) stageStats.ossDown = true; holdTimeline = false; bioAfterWarden(e.x, e.y + 20); }
       else startVictory(e); } });
   underAll(e); bossRef = e; if (!mid) e.song = 'bmatriarch';
   osPhase(e, 1);
@@ -68,9 +68,9 @@ function osPhase(e, p) {
   const part = (k, u, v, hp, r, dy) => { const o = spawn({ type: 'os_part', part: true, bigPart: true, parent: e, big: true, noTouch: true, k, u, v, hp, maxhp: hp, score: p === 1 ? 3000 : 5000, boxes: [],
     update(o, dt) { o.t += dt; [o.x, o.y] = osAt(o.parent, o.u, o.v); o.invuln = o.parent.phase === 'enter'; }, draw() {}, onDeath: osPartGone }); o.boxes = [[0, dy || 0, r]]; [o.x, o.y] = osAt(e, u, v); e.by[k] = o; };
   if (p === 1) { for (const k in OS_CL) part(k, OS_CL[k][0], OS_CL[k][1], Math.round(OS_HP.cl * e.hpK), 17); e.childMax = 4 * Math.round(OS_HP.cl * e.hpK); }
-  else if (p === 2) { for (const k in OS_ARM) part(k, OS_ARM[k][0], OS_ARM[k][1], Math.round(OS_HP.arm * e.hpK), 24); e.childMax = 2 * Math.round(OS_HP.arm * e.hpK); showBanner('PHASE 2', 'MARROW SHELLS', '#ffb347', 2.2); }
+  else if (p === 2) { for (const k in OS_ARM) part(k, OS_ARM[k][0], OS_ARM[k][1], Math.round(OS_HP.arm * e.hpK), 24); e.childMax = 2 * Math.round(OS_HP.arm * e.hpK); }
   if (p < 3) for (const k in e.by) { const o = e.by[k]; if (!o.dead) bioMark(() => ({ x: o.x + o.boxes[0][0], y: o.y + o.boxes[0][1], r: o.boxes[0][2], live: !o.dead && !e.dead && !e.dying, broke: o.dead, hit: o.flashT > 0, lk: lockOn === o, ready: !o.invuln }), p === 1 ? 0.2 : 0.6); }   // Dec 13: target marks fly in onto the breakable parts
-  else { e.childMax = 0; e.invuln = false; e.hp = e.maxhp = Math.round(OS_HP.face * e.hpK); e.boxes = [[-2, 2, 26]]; showBanner('PHASE 3', 'REQUIEM SPIRAL', '#ffb347', 2.2); }
+  else { e.childMax = 0; e.invuln = false; e.hp = e.maxhp = Math.round(OS_HP.face * e.hpK); e.boxes = [[-2, 2, 26]]; }
 }
 const osLive = (e, k) => { const o = e.by[k]; return !!o && !o.dead; };
 // bone chips flung from a break
@@ -124,7 +124,7 @@ function osUpdate(e, dt) {
     if (e.ent > 1.0 && gate('osRumble', 700)) tone(42, 0.7, 'sine', 0.1, 0.8);
     if (e.ent > 3.9 && !e.talked) { e.talked = true; if (bioLook && storyOn) storyTalk('ossuary', null, true); }   // Dec 14: the bio story, once the hull is in view
     if (e.ent >= OS_ENTER) { e.phase = 'fight'; e.y = e.ty; e.shud = 0.6; sfx.boom(true, e.x); tone(36, 1.0, 'sawtooth', 0.12, 0.6);
-      showBanner('PHASE 1', 'BONE CURTAIN', '#ffb347', 2.2); }
+      }   // no phase banners (Pat Dec 14)
     return;
   }
   e.dim += ((e.ph === 3 ? 0.2 : 0.14) - e.dim) * Math.min(1, dt * 0.8);
