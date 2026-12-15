@@ -6,7 +6,7 @@
 // starboard bay, then chest (fin roots gate the heart). Bite held out. The old act 1 keel climb was cut
 // on Pat's verdict; admAct1/organs remain below, unspawned.
 const CR_ORG_N = 9, CR_ORG_HP = 60, CR_SPD = 0.13, CR_FAST = 2.4, CR_ENTER = 3.2;
-const ADM_BAY_HP = 255, ADM_HEART_HP = 650, ADM_SC = 1.35, ADM_ROOT_HP = 220, ADM_BATT_HP = 160, ADM_POD_HP = 180, ADM_FACE_HP = 260;   // Dec 15 face fight: bay/battery trimmed ~15% so face window adds spectacle, not grind   // rig slice: 330 art px -> ~445 wide, wingtips off-screen (Pat: bigger even if off-screen)
+const ADM_BAY_HP = 255, ADM_HEART_HP = 650, ADM_SC = 1.35, ADM_ROOT_HP = 220, ADM_BATT_HP = 160, ADM_POD_HP = 180, ADM_FACE_HP = 340;   // Dec 15 face fight: bay/battery trimmed ~15% so face window adds spectacle, not grind   // rig slice: 330 art px -> ~445 wide, wingtips off-screen (Pat: bigger even if off-screen)
 // Dec 14 spectacle rig (Pat: hull double 880x1250 layout, three keeper parts): layout px -> game units
 const ADM2 = 0.82, ADM2_HULL_SC = 1, ADM2_SH_SC = 1, ADM2_HEART_SC = 1, ADM2_FREE_SC = 1;   // sprites baked at drawn size (Claude pixel rule)
 const CR_ORG_A = (i) => -1.3 - 0.45 * i, CR_KNOT_A = -5.55, CR_KNOT_Y = 150;
@@ -18,7 +18,7 @@ function crPt(e, a, off) {
 // flagship geometry at act 2 rest (art fractions measured on Pat's hero picture)
 const admFace = (e) => [e.x, e.y + 397 * ADM2];            // mask face-core orb, layout (440,1022)
 const admBay = (e, side) => [e.x + side * 285 * ADM2, e.y + 260 * ADM2];   // lens-bay centres, layout x 155/725 y 885
-const admChest = (e) => [e.x, e.y + 115 * ADM2];   // seated down into cavity, upright            // seated heart, layout (440,720)
+const admChest = (e) => [e.x, e.y + 115 * ADM2 + 24];   // Dec 15 B+C: heart/doors seat 24px lower, filling cavity above mask
 const admRoot = (e, side) => [e.x + side * 112, e.y + 95 * ADM2 + 26];   // petal organs flanking the seated heart
 const admShoulder = (e, side) => admBay(e, side);   // Pat Dec 14: shell centred on socket, hiding damaged flesh
 const admBattery = (e, side) => [e.x + side * 150, e.y + 150];   // flank battery on command-fin plate, visible in its section
@@ -165,7 +165,7 @@ function admAct2Start(e, first) {
   });
 }
 function admChestStart(e) {
-  e.sec = 'chest'; e.shield = true;
+  e.sec = 'chest'; e.shield = true; e.chestT = 0; e.faceA = 0;
   e.roots = [-1, 1].map(side => {
     const o = spawn({ type: 'adm_root', part: true, bigPart: true, parent: e, big: true, noTouch: true, side,
       x: 180 + side * 112, y: 134, hp: ADM_ROOT_HP, maxhp: ADM_ROOT_HP, score: 8000, em: {}, tt: 0, boxes: [],
@@ -195,7 +195,8 @@ function admChestStart(e) {
   e.childMax = ADM_ROOT_HP * 2 + ADM_FACE_HP;
 }
 function admAct2(e, dt) {
-  e.tt += dt;
+  e.tt += dt; if (e.sec === 'chest') e.chestT = (e.chestT || 0) + dt;
+  e.ty = admRootsDead(e) ? -20 : 30;   // face phase: hull eases up 50px, roomier mask fight
   if (e.tt > 1.0 && !e.talked) { e.talked = true; if (bioLook && storyOn) storyTalk('admiral', null, true); }   // Dec 14: boss scene while she lowers, before the first attack; pause skips
   e.y += (e.ty - e.y) * Math.min(1, dt * 0.55);
   for (const f of e.falls || []) { f.t += dt; f.vy += dt * 130; f.x += f.vx * dt; f.y += f.vy * dt; f.rot += f.vr * dt; }
@@ -241,12 +242,22 @@ function admAct2(e, dt) {
     if ((e.eggN = (e.eggN || 0) + 1) % 2) bioEgg(o.x, o.y + 16, aim(o.x, o.y) + o.side * 0.2, 66);
     else bioSpore(o.x, o.y + 16, aim(o.x, o.y) + o.side * 0.25, 62, 1.9, 14, 98, e); });
   // Dec 14 Pat All (#5): reticle from mask orb; breathing curtain in chest section, petals sync to gap
-  bioReticleTick(e, dt, () => admFace(e), 5.8);
+  if (!admRootsDead(e)) bioReticleTick(e, dt, () => admFace(e), 5.8); else e.ret = null;
   if (e.sec === 'chest' && !admRootsDead(e)) e.breathGap = bioCurtainTick(e, dt, 150, (e.roots || []).filter(o => o.dead).length);
   else if (admRootsDead(e)) e.curt = null;   // stop spawning/ticking at once; rows already falling finish naturally
-  bioEvery(e, 'spear', 3.0, 2.4, () => { const [fx, fy] = admFace(e), a = aim(fx, fy);
+  if (!admRootsDead(e)) bioEvery(e, 'spear', 3.0, 2.4, () => { const [fx, fy] = admFace(e), a = aim(fx, fy);
     for (const s of [-1, 1]) bioSpear(fx + s * 10, fy + 8, a + s * 0.16, 278, 5, 6); });
-  if (T > 85) admAct3Start(e);   // fallback only: normally breaking the face tears heart free
+  if (e.face && e.face.avail && !e.face.dead) {
+    if (!e.faceOn) { e.faceOn = true; e.em.faceSpiral = e.tt + 0.3; e.em.eyeSpears = e.tt + 1.2; }   // no catch-up burst from absolute tt
+    const lowFace = e.face.hp < e.face.maxhp * 0.4;
+    bioEvery(e, 'faceSpiral', 0.24, 0.3, () => { const [fx, fy] = admFace(e); e.faceA = (e.faceA || 0) + 0.42;
+      const arms = lowFace ? 3 : 2;
+      for (let i = 0; i < arms; i++) eshotX(fx, fy + 20, Math.PI / 2 + Math.sin(e.faceA + i * TAU / arms) * 0.72, 80, { look: 0 }); });
+    bioEvery(e, 'eyeSpears', 2.6, 1.2, () => { const [fx, fy] = admFace(e), a = aim(fx, fy);
+      for (const sd of [-1, 1]) bioSpear(fx + sd * 13, fy - 6, a + sd * 0.09, 258, 5, 6);
+      if (lowFace) bioSpear(fx, fy - 2, a, 258, 5, 6); });
+  }
+  if ((e.chestT || 0) > 85) admAct3Start(e);   // fallback anchored at chest start: slow shoulder run cannot skip face
 }
 function admAct3Start(e) {
   e.stage = 3; e.tt = 0; e.em = {}; e.bite = null; e.ret = null; e.curt = null;
@@ -380,7 +391,7 @@ function crDraw(e) {
   if (e.stage === 2) {
     // spectacle rig: hull base (sockets exposed) -> seated heart -> mirrored shoulder shells -> glow.
     // Bronze only (Pat: gold = pickups). Off-section shoulder dark/armoured, current section lit.
-    FL = admLit(e, FL0);
+    FL = admLit(e.face && e.face.avail ? e.face : e, FL0);   // face hit tint strobes 2 of 4 frames
     spr('bio_adm2_hull', e.x, e.y, ADM2_HULL_SC, 0);
     FL = FL0;
     const [cx, cy] = admChest(e);
