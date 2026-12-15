@@ -422,7 +422,7 @@ function hvMembrane(p, X, Y, key) {
 // 7742684282): sphere shrinks x52/y58 -> x40/y46 so rings hug the hull, drift ~4x faster
 // (0.45/-0.36/0.28 rad/s), positions sub-pixel so the orbit glides, sway moves to the
 // screen plane (about z) so closer rings keep heart clearance, bank lean stays a small
-// vertical-axis turn. Pearls are pre-rendered radial-gradient globes (10/14/18 px, cached,
+// vertical-axis turn. Pearls are pre-rendered radial-gradient globes (drawn 10/14/18 px from 2x sprites, cached,
 // drawn 'lighter', near alpha capped 0.75 so bullets stay brightest) with one crisp white
 // centre pixel — Pat's mix of effect and pixel; the 2 px grid relaxes for pearls only,
 // no shadowBlur. Film becomes faint soft dots; Ready globes swell/warm on the heartbeat.
@@ -459,9 +459,9 @@ function hvPearlGlobes() {   // v12 soft globes: radial gradients pre-rendered o
     g.fillStyle = rg; g.fillRect(0, 0, d, d); return c;
   };
   const pearl = [[0, 'rgba(255,244,248,1)'], [0.35, 'rgba(255,127,176,0.55)'], [1, 'rgba(255,127,176,0)']];
-  HV_PEARL.globes = { pearl: [10, 14, 18].map(d => mk(d, pearl)),
-    film: mk(8, [[0, 'rgba(74,222,128,0.8)'], [1, 'rgba(74,222,128,0)']]),
-    filmReady: mk(8, [[0, 'rgba(95,220,255,0.9)'], [1, 'rgba(95,220,255,0)']]) };
+  HV_PEARL.globes = { pearl: [20, 28, 36].map(d => mk(d, pearl)),   // 2x (PXS) sprites, drawn at 10/14/18 game px
+    film: mk(16, [[0, 'rgba(74,222,128,0.8)'], [1, 'rgba(74,222,128,0)']]),
+    filmReady: mk(16, [[0, 'rgba(95,220,255,0.9)'], [1, 'rgba(95,220,255,0)']]) };
   return HV_PEARL.globes;
 }
 function hvMemPearls(p, X, Y, layer) {   // layer 'far' = behind hull, 'near' = over plates; undefined = both
@@ -478,6 +478,7 @@ function hvMemPearls(p, X, Y, layer) {   // layer 'far' = behind hull, 'near' = 
   {
     const bySlot = {}, filmSpr = ogReady ? hvPearlGlobes().filmReady : hvPearlGlobes().film;
     for (const pl of pearls) bySlot[pl.ri * 100 + pl.si] = pl;
+    ctx.save(); ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';   // soft dots must not step in pixel mode (Claude #6)
     ctx.globalCompositeOperation = 'lighter';
     for (const pl of pearls) {
       const nxt = bySlot[pl.ri * 100 + (pl.si + 1) % RING_N[pl.ri]];
@@ -491,7 +492,7 @@ function hvMemPearls(p, X, Y, layer) {   // layer 'far' = behind hull, 'near' = 
         ctx.drawImage(filmSpr, q.x - 3, q.y - 3, 6, 6);   // faint soft dot, no stepped strand
       }
     }
-    ctx.globalAlpha = al; ctx.globalCompositeOperation = 'source-over';
+    ctx.restore(); ctx.globalAlpha = al; ctx.globalCompositeOperation = 'source-over';
   }
   // crack tears: pale broken-film ring where the pearl was, closing over 4 s
   for (const tr of HV_MEM.tears) {
@@ -507,19 +508,20 @@ function hvMemPearls(p, X, Y, layer) {   // layer 'far' = behind hull, 'near' = 
   // by depth, additive, sub-pixel, one crisp white centre pixel so it still reads as a pearl
   pearls.sort((u, v) => u.pos.z - v.pos.z);
   const globes = hvPearlGlobes().pearl;
+  ctx.save(); ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';   // globes stay soft in pixel mode (Claude #6)
   ctx.globalCompositeOperation = 'lighter';
   for (const pl of pearls) {
     const q = pl.pos;
     if (layer && q.far !== (layer === 'far')) continue;
     const hb = ogReady ? heartBeat() : 0;
-    const spr = globes[q.z < -0.33 ? 0 : q.z > 0.33 ? 2 : 1];   // size by depth: far smaller
-    const d = spr.width * (1 + pl.pop * 0.35 + hb * 0.18);      // landing pop; Ready swell
+    const gi = q.z < -0.33 ? 0 : q.z > 0.33 ? 2 : 1, spr = globes[gi];   // size by depth: far smaller
+    const d = [10, 14, 18][gi] * (1 + pl.pop * 0.35 + hb * 0.18);   // sprite is 2x, drawn at game size      // landing pop; Ready swell
     ctx.globalAlpha = al * Math.min(0.75, (q.far ? 0.38 : 0.68) * (1 + hb * 0.25 + pl.pop * 0.3));
     ctx.drawImage(spr, q.x - d / 2, q.y - d / 2, d, d);
     ctx.globalAlpha = al * (q.far ? 0.5 : 0.9);
     ctx.fillStyle = '#ffffff'; ctx.fillRect(q.x - 1, q.y - 1, 2, 2);   // crisp centre pixel
   }
-  ctx.globalCompositeOperation = 'source-over';
+  ctx.restore(); ctx.globalCompositeOperation = 'source-over';
   ctx.globalAlpha = al;
 }
 // draws the hunter ship; returns the hull's sprite key (for the stage-step flash), or null if its art isn't there
