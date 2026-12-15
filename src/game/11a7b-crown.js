@@ -40,9 +40,9 @@ function admEndSweeps(e) { for (const h of hazards) if (h.admOwner === e && h.ad
 const admAvail = (o) => o.x > fieldL() + 16 && o.x < fieldR() - 16 && o.y > 36 && o.y < H - 60;
 function startCrown() {
   holdTimeline = true; thornsFlag = true;
-  showNamePlate('THE PALE ADMIRAL', 'GUARDIAN', 'THE FLAGSHIP GREW INTO THE SPIRE', '#ff6b7e', 3.6); sfx.alarm();
+  showNamePlate('THE PALE ADMIRAL', 'GUARDIAN', 'THE FLAGSHIP GREW INTO THE SPIRE', '#ff6b7e', 5.2); sfx.alarm();
   const e = spawn({ type: 'crown', name: 'THE PALE ADMIRAL', guardian: true, x: 180, y: -200, hp: 0, maxhp: 0, boss: true, big: true, invuln: true, noTouch: true, noSteal: true,
-    score: 60000, deathTilt: -1, deathLen: 3.8, stage: 1, stages: 3, childMax: CR_ORG_N * CR_ORG_HP, boxes: [], phase: 'enter', ent: 0, s: 0, slide: H + 200, em: {}, tt: 0, spin: 0,
+    score: 60000, deathTilt: -1, deathLen: 3.8, stage: 1, stages: 3, childMax: CR_ORG_N * CR_ORG_HP, boxes: [], phase: 'flyover', flyT: 0, flyY: H + 300, ent: 0, s: 0, slide: H + 200, em: {}, tt: 0, spin: 0,
     ax: 180, bays: [], bite: null, hullY: -320, deathBoxes: [[0, 0, 60], [-50, -40, 44], [50, -40, 44], [0, 70, 40]],
     update: crUpdate, draw: crDraw, dyingFx: admDying,
     onDeath(e) {
@@ -63,8 +63,7 @@ function startCrown() {
   // Dec 14 Pat on v222: "First stage climbing the tower should just be cut. Its a non challenge and just a slow grind to
   // actually seeing the boss." The fight opens on the flagship lowering over you; the spine organs are never spawned.
   for (const o of e.orgs) o.gone = true;
-  e.phase = 'fight'; admAct2Start(e, true);
-  return e;
+  return e;   // flyover first (background flagship), then admAct2Start lowers full hull
 }
 function crOrgUpdate(o, dt) {
   const e = o.parent; o.t += dt;
@@ -86,6 +85,14 @@ function crOrgDraw(o) {
 }
 function crUpdate(e, dt) {
   e.t += dt;
+  if (e.phase === 'flyover') {
+    e.flyT += dt;
+    const u = Math.min(1, e.flyT / 4.0), k = u * u * (3 - 2 * u);
+    e.flyY = (H + 300) + (-420 - (H + 300)) * k;   // rises below, past Wren, out the top in ~4s
+    e.x = 180; e.y = -260; e.invuln = true; e.boxes = [];
+    if (e.flyT >= 4.8) { e.phase = 'fight'; admAct2Start(e, true); }   // 0.8s later full hull lowers as today
+    return;
+  }
   if (e.phase === 'enter') {
     e.ent += dt; const u = Math.min(1, e.ent / CR_ENTER);
     e.slide = (H + 200) * (1 - u * u * (3 - 2 * u));
@@ -435,8 +442,24 @@ function admDeathDraw(e, maskOnly) {
   }
   return true;
 }
+let ADM_FLY = null;
+function admFlySprite() {
+  if (ADM_FLY !== undefined && ADM_FLY) return ADM_FLY;
+  const s = SPR['bio_adm2_hull']; if (!s || !artOk('bio_adm2_hull')) return null;
+  const w = Math.round(s.w * 0.42), h = Math.round(s.h * 0.42), c = document.createElement('canvas');
+  c.width = w; c.height = h; const g = c.getContext('2d'); g.imageSmoothingEnabled = false;
+  g.drawImage(s.im, 0, 0, w, h);   // baked 0.42 scale, nearest pixel
+  g.globalCompositeOperation = 'source-atop'; g.fillStyle = 'rgba(4,6,14,0.55)'; g.fillRect(0, 0, w, h);
+  return (ADM_FLY = c);
+}
 function crDraw(e) {
   const FL0 = FL;
+  if (e.phase === 'flyover') {
+    const c = admFlySprite(); if (!c) return;
+    ctx.save(); ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(c, Math.round(180 - c.width / 2), Math.round(e.flyY - c.height / 2));
+    ctx.restore(); return;
+  }
   if (e.stage === 1 || e.phase === 'enter') {
     // the spine tiled down its line, the keel lowering over it as you climb
     const j = TETH_Z.length - 1, [, vx, vy, ccx, ccy] = TETH_Z[j], T = SPR['bio_tz' + String(j).padStart(2, '0')];
