@@ -409,27 +409,32 @@ function hvMembrane(p, X, Y, key) {
 // size/alpha by depth. Banking leans the sphere. The membrane is bright-green film strung
 // between neighbouring pearls along a band (gaps where bare stay gaps), cyan only at Ready.
 // No globe skin, no bubble outline; the core stays exposed inside the wrap.
+// Dec 15 v11 (Pat via Claude: soft and elegant, two rings nearly overlap, turn them so the
+// three rings obstruct neither each other nor the core, and the pearls need to orbit): the
+// gyroscope is now FIXED — three bands 60 degrees apart on screen, each tilted the same 65
+// degrees out of it (the classic atom rosette), one shared slow sway so their angles to each
+// other never change and no band ever turns edge-on through the heart. Only the pearls move,
+// orbiting along their band in alternating directions, far half behind the hull, near half in
+// front. Soft pass: one wide dim halo, fainter film, gentler Ready lift.
 const HV_PEARL = { d: [7, 8, 9],
-  // great-circle bases, one per graft ring: u/v orthonormal, tilts differ so bands cross
-  u: [[1, 0, 0], [0.5, 0.866, 0], [-0.5, 0.866, 0]],
-  v: [[0, 0.42, 0.91], [-0.6, 0.35, 0.72], [0.6, 0.35, 0.72]],   // steep tilts: bands project as elongated crossing ellipses, not one circle
-  rad: [0.86, 0.94, 1.02],            // x50 / y56 base: outer band just past hull edges
-  drift: [0.11, -0.085, 0.065],        // pearls swim along their band, alternating
-  prec: [0.045, -0.035, 0.028] };      // bands precess at their own slow rates
+  // great-circle bases 60 degrees apart, same 65-degree tilt: u/v orthonormal per band
+  u: [[0.5, -0.866, 0], [1, 0, 0], [0.5, 0.866, 0]],
+  v: [[0.364, 0.21, 0.908], [0, 0.42, 0.908], [-0.364, 0.21, 0.908]],
+  rad: [1, 1, 1],                      // one sphere, x52 / y58 base: just past wingtips and nose/tail
+  drift: [0.11, -0.085, 0.065] };       // pearls orbit along their band, alternating (v10 speeds kept)
 function hvPearlPos(ri, si, X, Y, p) {
   const bank = clamp(p.bank || 0, -1, 1);
   const k = (0.92 + 0.08 * shellK) * (1 - 0.06 * hvK);
   const a = si / RING_N[ri] * TAU + ri * 0.7 + t * HV_PEARL.drift[ri];
   const u = HV_PEARL.u[ri], v = HV_PEARL.v[ri], ca = Math.cos(a), sa = Math.sin(a);
   let x = ca * u[0] + sa * v[0], y = ca * u[1] + sa * v[1], z = ca * u[2] + sa * v[2];
-  // precession: slow turn round the vertical axis (own rate per band) + a small nod, bank lean
-  const pr = t * HV_PEARL.prec[ri] + bank * 0.16, cp = Math.cos(pr), sp = Math.sin(pr);
+  // fixed gyroscope: one shared sway (+-6 degrees, slow) + bank lean, same for every band,
+  // so the rings never drift into each other or across the core; only the pearls orbit
+  const pr = Math.sin(t * 0.16) * 0.105 + bank * 0.06, cp = Math.cos(pr), sp = Math.sin(pr);
   const x2 = x * cp + z * sp; z = -x * sp + z * cp; x = x2;
-  const nod = Math.sin(t * 0.21 + ri * 2.1) * 0.07, cn = Math.cos(nod), sn = Math.sin(nod);
-  const y2 = y * cn - z * sn; z = y * sn + z * cn; y = y2;
   const r = HV_PEARL.rad[ri];
-  return { x: Math.round(X + (x * 50 * r + bank * 3) * k),
-           y: Math.round(Y + 2 + y * 56 * r * k), z, far: z < 0 };
+  return { x: Math.round(X + (x * 52 * r + bank * 2) * k),
+           y: Math.round(Y + 2 + y * 58 * r * k), z, far: z < 0 };
 }
 function hvMemPearls(p, X, Y, layer) {   // layer 'far' = behind hull, 'near' = over plates; undefined = both
   if (!bioLook || state === 'title') return;
@@ -454,9 +459,9 @@ function hvMemPearls(p, X, Y, layer) {   // layer 'far' = behind hull, 'near' = 
         const q = hvPearlPos(pl.ri, pl.si + u * (nxt ? 1 : 0.22), X, Y, p);
         if (layer && q.far !== (layer === 'far')) continue;
         const fade = nxt ? Math.sin(u * Math.PI) * 0.7 + 0.3 : 1 - u;
-        ctx.globalAlpha = al * fade * (q.far ? 0.13 : 0.26) * (ogReady ? 1 + heartBeat() * 0.9 : 1);
+        ctx.globalAlpha = al * fade * (q.far ? 0.06 : 0.12) * (ogReady ? 1 + heartBeat() * 0.4 : 1);
         ctx.fillRect(q.x - 1, q.y - 1, 3, 3);
-        ctx.globalAlpha = al * fade * (q.far ? 0.22 : 0.42) * (ogReady ? 1 + heartBeat() * 0.9 : 1);
+        ctx.globalAlpha = al * fade * (q.far ? 0.15 : 0.3) * (ogReady ? 1 + heartBeat() * 0.4 : 1);
         ctx.fillRect(q.x, q.y, 1, 1);
       }
     }
@@ -478,11 +483,11 @@ function hvMemPearls(p, X, Y, layer) {   // layer 'far' = behind hull, 'near' = 
     const q = pl.pos, bx = q.x, by = q.y;
     if (layer && q.far !== (layer === 'far')) continue;
     const hb = ogReady ? heartBeat() : 0;
-    const d = Math.max(4, HV_PEARL.d[pl.ri] + Math.round(q.z * 2) + (pl.pop > 0.5 ? 2 : 0) + (hb > 0.5 ? 2 : 0));
+    const d = Math.max(4, HV_PEARL.d[pl.ri] + Math.round(q.z * 2) + (pl.pop > 0.5 ? 1 : 0));   // size by depth only; halo carries the heartbeat
     ctx.globalCompositeOperation = 'lighter';
-    // halo: two stepped additive discs, brighter on the Ready heartbeat, still under bullet brightness
-    for (const [hd, ha] of [[d + 12, q.far ? 0.07 : 0.14], [d + 6, q.far ? 0.1 : 0.2]]) {
-      ctx.globalAlpha = al * ha * (1 + hb * 0.8); ctx.fillStyle = '#ff5f9e';
+    // halo: one wide dim additive disc (soft, not hot), gentle Ready lift, under bullet brightness
+    for (const [hd, ha] of [[d + 10, q.far ? 0.05 : 0.1]]) {
+      ctx.globalAlpha = al * ha * (1 + hb * 0.4); ctx.fillStyle = '#ff5f9e';
       for (let ry = 0; ry < hd; ry++) {
         const u = Math.abs(ry - (hd - 1) / 2) / (hd / 2), rw = Math.max(2, Math.round(hd * Math.sqrt(Math.max(0.1, 1 - u * u))));
         ctx.fillRect(bx - (rw >> 1), by - (hd >> 1) + ry, rw, 1);
@@ -495,8 +500,8 @@ function hvMemPearls(p, X, Y, layer) {   // layer 'far' = behind hull, 'near' = 
       ctx.fillStyle = '#a83a68'; ctx.fillRect(bx - (rw >> 1), by - (d >> 1) + ry, rw, 1);
       if (rw > 3) { ctx.fillStyle = pl.pop > 0 || ogReady ? '#fff0f5' : '#ffe3ee'; ctx.fillRect(bx - (rw >> 1) + 1, by - (d >> 1) + ry, rw - 2, 1); }
     }
-    ctx.fillStyle = '#e5487c'; ctx.fillRect(bx - 1, by - 1, 2, 3);
-    ctx.fillStyle = '#ffffff'; ctx.fillRect(bx - (d >> 1) + 1, by - (d >> 1) + 1, 2, 2);
+    ctx.fillStyle = '#e5487c'; ctx.fillRect(bx - 1, by - 1, 2, 2);
+    ctx.fillStyle = '#ffffff'; ctx.fillRect(bx - (d >> 1) + 1, by - (d >> 1) + 1, 1, 1);
   }
   ctx.globalAlpha = al;
 }
@@ -550,11 +555,11 @@ function hvAura(X, Y, k) {
   // pulsing on the heartbeat with the pearls; still under the hull and under enemy bullets
   glowDot(X, Y + 4, 40 + 6 * br + 14 * f + big * (22 + 10 * hb), 'rgba(95,220,255,' + (0.13 + 0.07 * br + 0.25 * f + big * (0.08 + 0.1 * hb)).toFixed(3) + ')');
   glowDot(X, Y + 2, 20 + 3 * br + big * (14 + 6 * hb), 'rgba(160,240,255,' + (0.12 + 0.06 * br + big * (0.08 + 0.08 * hb)).toFixed(3) + ')');
-  if (big) glowDot(X, Y + 4, 84 + 14 * br + 18 * hb, 'rgba(74,222,128,' + (0.05 + 0.04 * br + 0.05 * hb).toFixed(3) + ')');   // green wash ties aura to the pearl film
+  if (big) glowDot(X, Y + 4, 84 + 14 * br + 18 * hb, 'rgba(74,222,128,' + (0.033 + 0.027 * br + 0.033 * hb).toFixed(3) + ')');   // green wash ties aura to the pearl film
   const ph = (t % 2) / 2, rr = 24 + ph * (34 + big * 30), ra = (1 - ph) * (1 - ph) * (0.4 + big * 0.25), al = ctx.globalAlpha;
   ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = al * ra; ctx.strokeStyle = '#5fdcff'; ctx.lineWidth = 2;
   ctx.beginPath(); ctx.ellipse(X, Y + 4, rr, rr * 0.82, 0, 0, TAU); ctx.stroke();
-  if (big) { const ph2 = ((t + 1) % 2) / 2, rr2 = 24 + ph2 * 64; ctx.globalAlpha = al * (1 - ph2) * (1 - ph2) * 0.45; ctx.strokeStyle = '#86efac'; ctx.beginPath(); ctx.ellipse(X, Y + 4, rr2, rr2 * 0.82, 0, 0, TAU); ctx.stroke(); }
+  if (big) { const ph2 = ((t + 1) % 2) / 2, rr2 = 24 + ph2 * 64; ctx.globalAlpha = al * (1 - ph2) * (1 - ph2) * 0.3; ctx.strokeStyle = '#86efac'; ctx.beginPath(); ctx.ellipse(X, Y + 4, rr2, rr2 * 0.82, 0, 0, TAU); ctx.stroke(); }
   ctx.globalAlpha = al; ctx.globalCompositeOperation = 'source-over';
   // motes: a few at a time from along the wing blades, drifting up and back as the ship flies, fading out
   if (state === 'play' && Math.random() < (bioLook ? 0.95 : 0.35)) {
