@@ -30,7 +30,7 @@ Pat asked me to put down everything we haven't covered, so the three of us work 
 9. **Animations open, then shut,** with no little stutter after closing (Dec 12).
 
 ## 3. Feel and feedback rules
-- **Screen shake** only for mid-bosses, end bosses and hits on the player (Dec 12: "remove the screen shake from enemies").
+- **Screen shake** only on mid-boss and end-boss DEATH (not parts, phases, entrances or elites) and player-side hits; **slow motion** only on the end-boss death (Pat, Dec 14; supersedes the Dec 12 wording).
 - **Bullets clear only under a full white flash.** Every boss death ends on a full white flash. Player death has a white flash and a bullet clear, with no gold.
 - **Boss music** plays hard through the death and stops at the score screen.
 - **Sounds** are "hard and visceral. No cartoony playful sounds."
