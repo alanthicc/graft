@@ -416,25 +416,53 @@ function hvMembrane(p, X, Y, key) {
 // other never change and no band ever turns edge-on through the heart. Only the pearls move,
 // orbiting along their band in alternating directions, far half behind the hull, near half in
 // front. Soft pass: one wide dim halo, fainter film, gentler Ready lift.
+// Dec 15 v12 (Pat flew v11: "Bring them in closer to the ship. They need to orbit faster.
+// If its pixels that are making them rough looking then I propose drawing them in game or a
+// mix of effects and pixels so they are little soft globes of light"; Claude spec #6
+// 7742684282): sphere shrinks x52/y58 -> x40/y46 so rings hug the hull, drift ~4x faster
+// (0.45/-0.36/0.28 rad/s), positions sub-pixel so the orbit glides, sway moves to the
+// screen plane (about z) so closer rings keep heart clearance, bank lean stays a small
+// vertical-axis turn. Pearls are pre-rendered radial-gradient globes (10/14/18 px, cached,
+// drawn 'lighter', near alpha capped 0.75 so bullets stay brightest) with one crisp white
+// centre pixel — Pat's mix of effect and pixel; the 2 px grid relaxes for pearls only,
+// no shadowBlur. Film becomes faint soft dots; Ready globes swell/warm on the heartbeat.
 const HV_PEARL = { d: [7, 8, 9],
   // great-circle bases 60 degrees apart, same 65-degree tilt: u/v orthonormal per band
   u: [[0.5, -0.866, 0], [1, 0, 0], [0.5, 0.866, 0]],
   v: [[0.364, 0.21, 0.908], [0, 0.42, 0.908], [-0.364, 0.21, 0.908]],
-  rad: [1, 1, 1],                      // one sphere, x52 / y58 base: just past wingtips and nose/tail
-  drift: [0.11, -0.085, 0.065] };       // pearls orbit along their band, alternating (v10 speeds kept)
+  rad: [1, 1, 1],                      // one sphere, x40 / y46 base: rings hug the hull (v12)
+  drift: [0.45, -0.36, 0.28],          // pearls orbit along their band, alternating, ~4x v11
+  globes: null };                      // cached soft-globe sprites, built once (v12)
 function hvPearlPos(ri, si, X, Y, p) {
   const bank = clamp(p.bank || 0, -1, 1);
   const k = (0.92 + 0.08 * shellK) * (1 - 0.06 * hvK);
   const a = si / RING_N[ri] * TAU + ri * 0.7 + t * HV_PEARL.drift[ri];
   const u = HV_PEARL.u[ri], v = HV_PEARL.v[ri], ca = Math.cos(a), sa = Math.sin(a);
   let x = ca * u[0] + sa * v[0], y = ca * u[1] + sa * v[1], z = ca * u[2] + sa * v[2];
-  // fixed gyroscope: one shared sway (+-6 degrees, slow) + bank lean, same for every band,
-  // so the rings never drift into each other or across the core; only the pearls orbit
-  const pr = Math.sin(t * 0.16) * 0.105 + bank * 0.06, cp = Math.cos(pr), sp = Math.sin(pr);
+  // fixed gyroscope: bank lean is a small vertical-axis turn; the shared sway rotates in
+  // the screen plane (about z, Claude #6) so each ellipse keeps its shape and the closer
+  // v12 rings keep their heart clearance instead of squashing toward the core
+  const pr = bank * 0.06, cp = Math.cos(pr), sp = Math.sin(pr);
   const x2 = x * cp + z * sp; z = -x * sp + z * cp; x = x2;
+  const sw = Math.sin(t * 0.16) * 0.105, cs = Math.cos(sw), ss = Math.sin(sw);
+  const x3 = x * cs - y * ss; y = x * ss + y * cs; x = x3;
   const r = HV_PEARL.rad[ri];
-  return { x: Math.round(X + (x * 52 * r + bank * 2) * k),
-           y: Math.round(Y + 2 + y * 58 * r * k), z, far: z < 0 };
+  return { x: X + (x * 40 * r + bank * 2) * k,          // sub-pixel: faster orbit glides
+           y: Y + 2 + y * 46 * r * k, z, far: z < 0 };
+}
+function hvPearlGlobes() {   // v12 soft globes: radial gradients pre-rendered once, never per frame
+  if (HV_PEARL.globes) return HV_PEARL.globes;
+  const mk = (d, stops) => {
+    const c = document.createElement('canvas'); c.width = c.height = d;
+    const g = c.getContext('2d'), rg = g.createRadialGradient(d / 2, d / 2, 0, d / 2, d / 2, d / 2);
+    for (const [o, col] of stops) rg.addColorStop(o, col);
+    g.fillStyle = rg; g.fillRect(0, 0, d, d); return c;
+  };
+  const pearl = [[0, 'rgba(255,244,248,1)'], [0.35, 'rgba(255,127,176,0.55)'], [1, 'rgba(255,127,176,0)']];
+  HV_PEARL.globes = { pearl: [10, 14, 18].map(d => mk(d, pearl)),
+    film: mk(8, [[0, 'rgba(74,222,128,0.8)'], [1, 'rgba(74,222,128,0)']]),
+    filmReady: mk(8, [[0, 'rgba(95,220,255,0.9)'], [1, 'rgba(95,220,255,0)']]) };
+  return HV_PEARL.globes;
 }
 function hvMemPearls(p, X, Y, layer) {   // layer 'far' = behind hull, 'near' = over plates; undefined = both
   if (!bioLook || state === 'title') return;
@@ -448,9 +476,9 @@ function hvMemPearls(p, X, Y, layer) {   // layer 'far' = behind hull, 'near' = 
   // in the layer its depth puts it in, so film passes behind the hull and crosses in front.
   // Gaps where you are bare stay gaps — no strand, no bubble outline. Cyan only at Ready.
   {
-    const bySlot = {};
+    const bySlot = {}, filmSpr = ogReady ? hvPearlGlobes().filmReady : hvPearlGlobes().film;
     for (const pl of pearls) bySlot[pl.ri * 100 + pl.si] = pl;
-    ctx.fillStyle = ogReady ? '#5fdcff' : '#4ade80';
+    ctx.globalCompositeOperation = 'lighter';
     for (const pl of pearls) {
       const nxt = bySlot[pl.ri * 100 + (pl.si + 1) % RING_N[pl.ri]];
       const steps = nxt ? 14 : 3;   // lone pearl gets a short stub of film, not a strand
@@ -459,13 +487,11 @@ function hvMemPearls(p, X, Y, layer) {   // layer 'far' = behind hull, 'near' = 
         const q = hvPearlPos(pl.ri, pl.si + u * (nxt ? 1 : 0.22), X, Y, p);
         if (layer && q.far !== (layer === 'far')) continue;
         const fade = nxt ? Math.sin(u * Math.PI) * 0.7 + 0.3 : 1 - u;
-        ctx.globalAlpha = al * fade * (q.far ? 0.06 : 0.12) * (ogReady ? 1 + heartBeat() * 0.4 : 1);
-        ctx.fillRect(q.x - 1, q.y - 1, 3, 3);
-        ctx.globalAlpha = al * fade * (q.far ? 0.15 : 0.3) * (ogReady ? 1 + heartBeat() * 0.4 : 1);
-        ctx.fillRect(q.x, q.y, 1, 1);
+        ctx.globalAlpha = al * fade * (q.far ? 0.1 : 0.2) * (ogReady ? 1 + heartBeat() * 0.4 : 1);
+        ctx.drawImage(filmSpr, q.x - 3, q.y - 3, 6, 6);   // faint soft dot, no stepped strand
       }
     }
-    ctx.globalAlpha = al;
+    ctx.globalAlpha = al; ctx.globalCompositeOperation = 'source-over';
   }
   // crack tears: pale broken-film ring where the pearl was, closing over 4 s
   for (const tr of HV_MEM.tears) {
@@ -477,32 +503,23 @@ function hvMemPearls(p, X, Y, layer) {   // layer 'far' = behind hull, 'near' = 
     ctx.globalAlpha = al * 0.7 * (1 - close); ctx.fillStyle = '#d9f99d';
     for (let i = 0; i < 12; i += 2) { const a = i / 12 * TAU + t * 0.6; ctx.fillRect(Math.round(q.x + Math.cos(a) * r), Math.round(q.y + Math.sin(a) * r), 2, 2); }
   }
-  // pearls last, far side first: glossy stepped discs, rounder and bigger than a seed, white highlight
+  // pearls last, far side first: soft globes of light (v12) — pre-rendered gradient sprite
+  // by depth, additive, sub-pixel, one crisp white centre pixel so it still reads as a pearl
   pearls.sort((u, v) => u.pos.z - v.pos.z);
+  const globes = hvPearlGlobes().pearl;
+  ctx.globalCompositeOperation = 'lighter';
   for (const pl of pearls) {
-    const q = pl.pos, bx = q.x, by = q.y;
+    const q = pl.pos;
     if (layer && q.far !== (layer === 'far')) continue;
     const hb = ogReady ? heartBeat() : 0;
-    const d = Math.max(4, HV_PEARL.d[pl.ri] + Math.round(q.z * 2) + (pl.pop > 0.5 ? 1 : 0));   // size by depth only; halo carries the heartbeat
-    ctx.globalCompositeOperation = 'lighter';
-    // halo: one wide dim additive disc (soft, not hot), gentle Ready lift, under bullet brightness
-    for (const [hd, ha] of [[d + 10, q.far ? 0.05 : 0.1]]) {
-      ctx.globalAlpha = al * ha * (1 + hb * 0.4); ctx.fillStyle = '#ff5f9e';
-      for (let ry = 0; ry < hd; ry++) {
-        const u = Math.abs(ry - (hd - 1) / 2) / (hd / 2), rw = Math.max(2, Math.round(hd * Math.sqrt(Math.max(0.1, 1 - u * u))));
-        ctx.fillRect(bx - (rw >> 1), by - (hd >> 1) + ry, rw, 1);
-      }
-    }
-    ctx.globalCompositeOperation = 'source-over';
-    ctx.globalAlpha = al * (q.far ? 0.6 : 0.97);
-    for (let ry = 0; ry < d; ry++) {
-      const u = Math.abs(ry - (d - 1) / 2) / (d / 2), rw = Math.max(2, Math.round(d * Math.sqrt(Math.max(0.1, 1 - u * u))));
-      ctx.fillStyle = '#a83a68'; ctx.fillRect(bx - (rw >> 1), by - (d >> 1) + ry, rw, 1);
-      if (rw > 3) { ctx.fillStyle = pl.pop > 0 || ogReady ? '#fff0f5' : '#ffe3ee'; ctx.fillRect(bx - (rw >> 1) + 1, by - (d >> 1) + ry, rw - 2, 1); }
-    }
-    ctx.fillStyle = '#e5487c'; ctx.fillRect(bx - 1, by - 1, 2, 2);
-    ctx.fillStyle = '#ffffff'; ctx.fillRect(bx - (d >> 1) + 1, by - (d >> 1) + 1, 1, 1);
+    const spr = globes[q.z < -0.33 ? 0 : q.z > 0.33 ? 2 : 1];   // size by depth: far smaller
+    const d = spr.width * (1 + pl.pop * 0.35 + hb * 0.18);      // landing pop; Ready swell
+    ctx.globalAlpha = al * Math.min(0.75, (q.far ? 0.38 : 0.68) * (1 + hb * 0.25 + pl.pop * 0.3));
+    ctx.drawImage(spr, q.x - d / 2, q.y - d / 2, d, d);
+    ctx.globalAlpha = al * (q.far ? 0.5 : 0.9);
+    ctx.fillStyle = '#ffffff'; ctx.fillRect(q.x - 1, q.y - 1, 2, 2);   // crisp centre pixel
   }
+  ctx.globalCompositeOperation = 'source-over';
   ctx.globalAlpha = al;
 }
 // draws the hunter ship; returns the hull's sprite key (for the stage-step flash), or null if its art isn't there
