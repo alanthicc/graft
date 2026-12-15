@@ -123,27 +123,56 @@ function wpnTrail(pts, w, col) {
   ctx.closePath(); ctx.fill();
 }
 function drawWpnShot(s, shape, ramp, sizeClass) {
-  const apex = sizeClass === 'apex', a0 = ctx.globalAlpha, sk = shotK();
-  // the shot's centreline, head to tail, following its wave (braid: two strands round the centre)
-  const L = apex ? 34 : 24, strands = s.braid ? [-1, 1] : [0];
-  const line = (sd) => {
-    const pts = [];
-    for (let j = 0; j <= 5; j++) {
-      const u = j / 5;
-      pts.push([s.x + Math.sin((s.age || 0) * 11 + (s.ph || 0) - u * 2.6) * (s.braid ? 5 : 3) * (1 - u * 0.6) + sd * Math.cos((s.age || 0) * 11 - u * 2.6) * 4.5,
-                s.y - 4 + u * L]);
-    }
-    return pts;
-  };
+  const apex = sizeClass === 'apex' || (s.braid && s.depth >= 3), a0 = ctx.globalAlpha, sk = shotK();
   ctx.save(); ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';   // glow/trail stay soft in pixel mode, as with the pearls
   if (shotFx()) {
     const d = (apex ? 24 : 17) * sk;
     ctx.globalAlpha = a0 * (apex ? 0.4 : 0.3);   // the shared alpha budget: no gun reads louder than another
     ctx.drawImage(wpnGlowSprite(ramp), s.x - d / 2, s.y - 4 - d / 2, d, d);
   }
-  for (const sd of strands) {
-    wpnTrail(line(sd), (apex ? 3.4 : 2.4) * sk, hexA(ramp[3], 0.32));
-    wpnTrail(line(sd), (apex ? 2 : 1.4) * sk, hexA(ramp[2], 0.35));
+  if (s.braid) {
+    // LEECH centre frenzy shot (Pat Dec 15 via Claude #11): an entwining double helix, not a braid ribbon.
+    // Two strands pi apart round the axis; crossings every ~10 px, full turn every 20 px, amplitude grows
+    // with frenzy depth and tapers to the tail. Depth cue segment by segment: the back strand is violet
+    // #a43cff at half alpha, the front strand pale lilac #e0b0ff at full alpha, swapping at each crossing.
+    // Violet/lilac only, never pink (pink means graftable). Hitbox/damage untouched; maw rides the axis.
+    const L = apex ? 52 : 40, A = (s.depth >= 3 ? 6 : s.depth === 2 ? 4.5 : 3) * sk, step = 2;
+    const pt = (sd, dist) => {
+      const th = (s.age || 0) * 14 + (s.ph || 0) - dist * (Math.PI * 2 / 20);
+      return [s.x + sd * A * Math.sin(th) * (1 - dist / L * 0.55), s.y - 4 + dist, th];
+    };
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    for (const frontPass of [false, true]) for (const sd of [-1, 1]) {
+      for (let dist = 0; dist < L; dist += step) {
+        const [x1, y1, th] = pt(sd, dist), [x2, y2] = pt(sd, dist + step);
+        if ((sd * Math.cos(th) > 0) !== frontPass) continue;   // this segment's strand is behind/in front here
+        const taper = 1 - dist / L * 0.65;
+        ctx.globalAlpha = a0 * (frontPass ? 1 : 0.5) * (0.35 + 0.65 * taper);
+        ctx.strokeStyle = frontPass ? '#e0b0ff' : '#a43cff';
+        ctx.lineWidth = (frontPass ? 1.7 : 1.4) * sk * taper + 0.4;
+        ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+      }
+    }
+    if (shotFx()) {   // small cached glow dot at each crossing, inside the same alpha budget
+      ctx.globalAlpha = a0 * (apex ? 0.4 : 0.3) * 0.6;
+      for (let dist = 0; dist <= L; dist += step) {
+        const th = (s.age || 0) * 14 + (s.ph || 0) - dist * (Math.PI * 2 / 20);
+        if (Math.abs(Math.sin(th)) >= 0.15) continue;
+        const d = 11 * sk;
+        ctx.drawImage(wpnGlowSprite(ramp), s.x - d / 2, s.y - 4 + dist - d / 2, d, d);
+        dist += 6;   // one dot per crossing, not per sample
+      }
+    }
+  } else {
+    // the shot's centreline, head to tail, following its wave
+    const L = apex ? 34 : 24, pts = [];
+    for (let j = 0; j <= 5; j++) {
+      const u = j / 5;
+      pts.push([s.x + Math.sin((s.age || 0) * 11 + (s.ph || 0) - u * 2.6) * 3 * (1 - u * 0.6), s.y - 4 + u * L]);
+    }
+    ctx.globalAlpha = a0;
+    wpnTrail(pts, (apex ? 3.4 : 2.4) * sk, hexA(ramp[3], 0.32));
+    wpnTrail(pts, (apex ? 2 : 1.4) * sk, hexA(ramp[2], 0.35));
   }
   ctx.restore(); ctx.globalAlpha = a0;
   shape(s, ramp, sk);   // pixel core last, over its own glow, smoothing off (pxLine snaps to the grid)

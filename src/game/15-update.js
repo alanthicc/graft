@@ -1,4 +1,6 @@
 // ---------- update ----------
+// LEECH siphon tuning (#11, Pat via Claude Dec 15): one-line levers after Pat's runs.
+const SIPHON_R = 45, SIPHON_PULL = 160;
 function update(dt) {
   t += dt;
   if (frozen()) return;
@@ -263,7 +265,7 @@ function leechGuns(p) {
   const fk = focusing ? 0.6 : 1, hot = d >= 3 ? 1 : 0;
   const sh = d >= 3 ? 0.17 : d >= 2 ? 0.21 : 0.25;   // fang share; braid takes double, extras/maw their cut (sums to B)
   for (const sd of [-1, 1]) shots.push({ x: p.x + sd * 15 * fk, y: p.y - 6, vx: sd * 90 * fk, vy: -880, dmg: B * sh, kind: 'leech', sd, ph: sd * 1.7, x0: p.x + sd * 15 * fk, age: 0, focus: focusing ? 1 : 0, hot });
-  shots.push({ x: p.x, y: p.y - 18, vx: 0, vy: -920, dmg: B * sh * 2, kind: 'leech', sd: 0, ph: 0, x0: p.x, age: 0, braid: 1, focus: focusing ? 1 : 0, hot });   // the helix pair merged into one braided ribbon
+  shots.push({ x: p.x, y: p.y - 18, vx: 0, vy: -920, dmg: B * sh * 2, kind: 'leech', sd: 0, ph: 0, x0: p.x, age: 0, braid: 1, depth: d, focus: focusing ? 1 : 0, hot });   // centre frenzy shot: entwining double helix (Pat Dec 15)
   if (d >= 2) for (const sd of [-1, 1]) shots.push({ x: p.x + sd * 20 * fk, y: p.y - 2, vx: sd * 190 * fk, vy: -840, dmg: B * 0.08, kind: 'leech', sd, ph: sd * 2.6, x0: p.x + sd * 20 * fk, age: 0, focus: focusing ? 1 : 0, hot });
   if (d >= 3) shots.push({ x: p.x, y: p.y - 24, vy: -980, dmg: B * 0.16, kind: 'leechmaw', hot: 1 });
 }
@@ -403,9 +405,9 @@ function updateEnemyBullets(dt) {
       // ring it is left alone (it is being grafted). Red is never pulled. Core contact stays lethal —
       // a careless siphon in a dense pattern can kill you; that risk is the move.
       const dx = p.x - b.x, dy = p.y - b.y, d = Math.hypot(dx, dy);
-      if (d < 45 && d > GRAZE_R) {
+      if (d < SIPHON_R && d > GRAZE_R) {
         if (b.sipSpd === undefined) b.sipSpd = Math.hypot(b.vx, b.vy) || 1;
-        b.vx += dx / d * 160 * dt; b.vy += dy / d * 160 * dt;   // top of Claude range: the move should feel like a move
+        b.vx += dx / d * SIPHON_PULL * dt; b.vy += dy / d * SIPHON_PULL * dt;   // top of Claude range: the move should feel like a move
         const sp = Math.hypot(b.vx, b.vy);
         if (sp > b.sipSpd) { b.vx *= b.sipSpd / sp; b.vy *= b.sipSpd / sp; }
         b.sipT = t; b.sipSd = b.x < p.x ? -1 : 1;
