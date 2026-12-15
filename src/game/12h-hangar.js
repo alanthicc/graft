@@ -49,7 +49,7 @@ function openHangar() {
 }
 function hangarReset() {
   clearShell(false); shots = []; shards = []; enemies = []; parts = [];
-  foldF = 0; foldV = 0; focusing = false; hvK = 0; if (typeof leechDepth !== 'undefined') { leechDepth = 0; leechFrenzyT = 0; }
+  foldF = 0; foldV = 0; focusing = false; hvK = 0; if (typeof leechDepth !== 'undefined') { leechDepth = 0; leechFrenzyT = 0; } if (typeof leechVortexStop === 'function') leechVortexStop();
   Object.assign(player, { x: 180, y: HANGAR_Y, alive: true, inv: 0, respawn: 0, fireCd: 0.3, enter: 0, roll: 0, spin: 0, bank: 0, vol: 0 });
   hg.t = 0; hg.n = 0;
   // two practice targets drifting above, off to each side, so the lock-on darts have somewhere to go

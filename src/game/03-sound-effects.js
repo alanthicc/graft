@@ -62,6 +62,36 @@ function sn(dur, vol, type, f0, f1, o) {
   src.connect(f); f.connect(g); g.connect(busOf(o)); if (o.verb) { const s = actx.createGain(); s.gain.value = o.verb; g.connect(s); s.connect(verbSend); }
   src.start(at, Math.random() * Math.max(0.01, buf.duration - dur - 0.1)); src.stop(at + dur + 0.05);
 }
+// LEECH siphon voice (#11, Pat Dec 15): one managed low hum while Focus is held, never a stack of tones.
+// The inhale is a short rising filtered-noise whoosh; leechVortexTick gates repeats against Focus tapping.
+let leechHumVoice = null;
+function leechInhaleSfx() {
+  sn(0.25, 0.045, 'bandpass', 520, 2400, { q: 2.2, attack: 0.04 });
+  sv('sine', 180, 420, 0.22, 0.022, { lp: 900, attack: 0.03 });
+}
+function leechHum(on) {
+  if (!on) {
+    if (!leechHumVoice) return;
+    const v = leechHumVoice; leechHumVoice = null;
+    try {
+      const at = actx.currentTime;
+      v.g.gain.cancelScheduledValues(at); v.g.gain.setValueAtTime(Math.max(0.0001, v.g.gain.value), at);
+      v.g.gain.exponentialRampToValueAtTime(0.0001, at + 0.18);
+      v.osc.stop(at + 0.22); v.lfo.stop(at + 0.22);
+    } catch (e) {}
+    return;
+  }
+  if (leechHumVoice || !actx || muted || !sfxBus) return;
+  const at = actx.currentTime, osc = actx.createOscillator(), g = actx.createGain(), f = actx.createBiquadFilter();
+  const lfo = actx.createOscillator(), lg = actx.createGain();
+  osc.type = 'triangle'; osc.frequency.setValueAtTime(82, at); osc.frequency.linearRampToValueAtTime(76, at + 0.4);
+  f.type = 'lowpass'; f.frequency.value = 420; f.Q.value = 0.7;
+  g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(0.032, at + 0.16);
+  lfo.type = 'sine'; lfo.frequency.value = 0.7; lg.gain.value = 0.007;
+  osc.connect(f); f.connect(g); g.connect(sfxBus); lfo.connect(lg); lg.connect(g.gain);
+  osc.start(at); lfo.start(at);
+  leechHumVoice = { osc, g, lfo };
+}
 // v37: one voice of the Choir: a buzzing reed through two vowel formants that slide from "ah" to a thin "ee",
 // a slow wide vibrato, a scoop up into the note and a sag off the end, sent long into the room
 function choirVoice(f, dur, vol, delay, sag) {

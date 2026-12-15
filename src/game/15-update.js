@@ -3,6 +3,7 @@
 const SIPHON_R = 45, SIPHON_PULL = 160;
 function update(dt) {
   t += dt;
+  if (state !== 'play' && typeof leechVortexStop === 'function') leechVortexStop();
   if (frozen()) return;
   if (hitStop > 0) { hitStop -= dt; return; }
   stateT += dt;
@@ -69,7 +70,23 @@ function update(dt) {
 // depth steps down one (0.5 s tail) instead of cliff-resetting. Focus is SIPHON (Pat Dec 15): pink seeds
 // near the Hunter curve in toward her (updateEnemyBullets), trading frenzy damage for more grafts.
 let leechDepth = 0, leechFrenzyT = 0;
+let leechVortexOn = false, leechVortexT = 0, leechInhaleT = 0, leechInhaleCd = 0;
 const leechOn = () => wpnOn() && bioWpn === 5;
+const leechSiphonOn = () => leechOn() && focusing && player.alive && state === 'play' && !victory;
+function leechVortexStop() {
+  leechVortexOn = false; leechVortexT = 0; leechInhaleT = 0;
+  if (typeof leechHum === 'function') leechHum(false);
+}
+function leechVortexTick(dt) {
+  leechInhaleCd = Math.max(0, leechInhaleCd - dt);
+  if (!leechSiphonOn()) { leechVortexStop(); return; }
+  if (!leechVortexOn) {
+    leechVortexT = 0;
+    if (leechInhaleCd <= 0) { leechInhaleT = 0.25; leechInhaleCd = 0.65; leechInhaleSfx(); }
+  }
+  leechVortexOn = true; leechVortexT += dt; leechInhaleT = Math.max(0, leechInhaleT - dt);
+  leechHum(true);
+}
 function leechFrenzy(x, y) {
   if (!leechOn() || !player.alive) return;
   const was = leechDepth;
@@ -89,6 +106,7 @@ function leechFrenzy(x, y) {
   if (gate('leechFrenzy', 90)) tone(620 + leechDepth * 180, 0.09, 'sawtooth', 0.03, 1.6);
 }
 function leechTick(dt) {
+  leechVortexTick(dt);
   if (!leechOn() || !player.alive || state !== 'play') { leechDepth = 0; leechFrenzyT = 0; return; }
   if (leechFrenzyT > 0) { leechFrenzyT -= dt; if (leechFrenzyT <= 0) { leechDepth--; leechFrenzyT = leechDepth > 0 ? 0.5 : 0; } }
 }

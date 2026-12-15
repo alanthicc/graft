@@ -319,7 +319,43 @@ function drawLockOn() {
   for (let q = 0; q < 4; q++) { ctx.rotate(Math.PI / 2); ctx.beginPath(); ctx.moveTo(r, r - 5); ctx.lineTo(r, r); ctx.lineTo(r - 5, r); ctx.stroke(); }
   ctx.restore();
 }
+// LEECH siphon vortex (#11, Pat Dec 15): the field itself, not just the threads on caught seeds. Three
+// broken spiral arms and deterministic motes flow from SIPHON_R inward and fade before the core, so it
+// reads as suction, never a closed shield ring. Violet/lilac only; drawn under enemy bullets.
+function drawLeechVortex() {
+  if (typeof leechVortexOn === 'undefined' || !leechVortexOn || !player.alive || state !== 'play') return;
+  const cx = player.x, cy = player.y, spin = leechVortexT * 2.2;
+  ctx.save(); ctx.imageSmoothingEnabled = true; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  for (let arm = 0; arm < 3; arm++) {
+    for (let j = 0; j < 18; j++) {
+      const u0 = j / 18, u1 = (j + 0.72) / 18;   // gaps keep the arms broken, not a ring
+      const pt = (u) => { const r = SIPHON_R + (14 - SIPHON_R) * u, a = spin + arm * TAU / 3 + u * 1.25; return [cx + Math.cos(a) * r, cy + Math.sin(a) * r]; };
+      const [x0, y0] = pt(u0), [x1, y1] = pt(u1);
+      ctx.globalAlpha = 0.25 * (1 - u0 * 0.45);
+      ctx.strokeStyle = arm === 1 ? '#e0b0ff' : '#a43cff';
+      ctx.lineWidth = 1 + 2.2 * (1 - u0);
+      ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+    }
+  }
+  const glow = wpnGlowSprite(SPLASH_RAMP.ultraviolet);
+  for (let i = 0; i < 18; i++) {
+    const ph = (leechVortexT / 0.5 + i / 18) % 1, r = SIPHON_R + (14 - SIPHON_R) * ph;
+    const a = spin + i * 2.399963 + ph * 1.25, d = 9 + ph * 6;
+    ctx.globalAlpha = 0.3 * (0.25 + 0.75 * ph) * (ph > 0.82 ? (1 - ph) / 0.18 : 1);
+    ctx.drawImage(glow, cx + Math.cos(a) * r - d / 2, cy + Math.sin(a) * r - d / 2, d, d);
+  }
+  if (leechInhaleT > 0) {
+    const u = 1 - leechInhaleT / 0.25, r = 50 + (14 - 50) * u;
+    for (let i = 0; i < 10; i++) {
+      const a = i * TAU / 10 + u * 1.1, d = 11;
+      ctx.globalAlpha = 0.3 * Math.sin(Math.PI * Math.min(1, u));
+      ctx.drawImage(glow, cx + Math.cos(a) * r - d / 2, cy + Math.sin(a) * r - d / 2, d, d);
+    }
+  }
+  ctx.restore(); ctx.globalAlpha = 1;
+}
 function drawShots() {
+  drawLeechVortex();
   // LEECH siphon threads (#11): one smooth curve per pulled seed, muzzle to bullet, low alpha, under the
   // bullets. No ring or cone round the ship; pulled seeds stay pink (colour means graftable).
   if (typeof leechOn === 'function' && leechOn() && focusing && player.alive && state === 'play') {
