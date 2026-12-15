@@ -36,7 +36,7 @@ function bossDeathStart(e) {
   e.hp = 0.001; e.invuln = true; e.noTouch = true; e.rage = false;
   e.dyingUpdate = e.update; e.update = bossDying;
   cancelBullets();
-  flash = Math.max(flash, e.type === 'helio' ? 0.12 : 0.35); if (!e.elite) shake = Math.max(shake, 0.6);   // Dec 14: e.elite, a bio wave heavy that dies like a boss (no shake: Pat, shake only for mid/end bosses) hitStop = Math.max(hitStop || 0, 0.12);
+  flash = Math.max(flash, e.type === 'helio' ? 0.12 : 0.35); if (!e.elite) shake = Math.max(shake, 0.6); hitStop = Math.max(hitStop || 0, 0.12);   // Dec 14: e.elite, a bio wave heavy that dies like a boss (no shake: Pat, shake only for mid/end bosses; hitStop restored Dec 15, it was stuck inside this comment)
   if (!bossSnd(e, 'Break', 0.95)) sfx.boom(true, e.x); impact('big');   // v40: its own break-apart sound
   if (endBossOf(e)) slowMo(1.0, 0.45);   // Dec 2 (Pat): a touch less slow, so it reads as slow motion, not lag
   // the parts go first, one after another
