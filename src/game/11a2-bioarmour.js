@@ -374,8 +374,14 @@ const TL2B = [
   [67.0, () => supplyPod(296)],   // Dec 13 overnight: an edge pod to tempt you out of the duet's safe lanes
   [67.8, () => bioQuiet(1.8), 'W'],   // 'W': duet gate (below) — the hush waits for the Warden, capped
   [69.0, () => { bioLancer(85, { hold: 7 }); bioLancer(275, { hold: 7 }); }, 'H'],
-  [72.2, () => spearRow(4), 'H'],
-  [73.8, () => bioShell(180, { ty: 150 }), 'H'],
+  // Dec 14 evening (pacing audit rec 2, Pat picked it): the duet follow-up could triple-stack for a slow
+  // player — duet (load 2, hold to 76.0) + spear row 72.2 + shell 73.8, and the plain 'H' gate (cap 2 s)
+  // could only buy 2 s against a 7 s hold. The two follow-up waves get stronger gates ('D'/'d' in tlWait):
+  // the spear row waits up to 4 s while load > 1.05 (both Lancers still up), and the shell waits up to 4 s
+  // while load > 1.4 — spears alone (4 x 1/3) may stack with it, a Lancer plus spears may not. Fast duet
+  // kill: nothing waits and the timing is unchanged. Popcorn keeps coming during any hold, as with 'W'/'B'.
+  [72.2, () => spearRow(4), 'D'],
+  [73.8, () => bioShell(180, { ty: 150 }), 'd'],
   // 7 · RUN-IN — everything at once and climbing: snakes, a pod zip under spears, shells, a spear row,
   // then a last barrage of formations, a hush, and the Admiral
   [74.8, () => fighterSnake('right', 7)],
@@ -427,6 +433,15 @@ function tlWait(dt) {
   if (ev[2] === 'W') {
     const wardenUp = enemies.some(e => e.type === 'biomid' && e.elite && !e.dead && !e.gone && !e.leaving);
     if (wardenUp && tlWaitT < 4) { tlWaitT += dt; return true; }
+    tlWaitT = 0; return false;
+  }
+  // Dec 14 evening (pacing audit rec 2): duet follow-up gates, see the timeline note at 72.2. 'D' (spear
+  // row) is the 'H' rule with the cap raised to 4 s, enough to outlast the duet's hold; 'd' (shell) also
+  // caps at 4 s but only waits above load 1.4, so the spear row alone does not delay it — only a surviving
+  // Lancer on top of the spears does. Either way the three shapes cannot all fire at once.
+  if (ev[2] === 'D' || ev[2] === 'd') {
+    const thr = ev[2] === 'D' ? 1.05 : 1.4;
+    if (bioHeavyLoad() > thr && tlWaitT < 4) { tlWaitT += dt; return true; }
     tlWaitT = 0; return false;
   }
   if (ev[2] !== 'H') { tlWaitT = 0; return false; }
