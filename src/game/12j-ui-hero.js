@@ -28,9 +28,9 @@ function uiSash(cx, y, w) {
 // the token cursor: a spinning bronze disc, mask face one side, wine knot the
 // back; it spring-drops to the selected row with a little overshoot
 const uiTok = {};
-function uiToken(key, x, targetY) {
+function uiToken(key, x, targetY, startY) {
   let s = uiTok[key];
-  if (!s) s = uiTok[key] = { y: targetY, v: 0, spin: 0 };
+  if (!s) s = uiTok[key] = { y: startY === undefined ? targetY : startY, v: 0, spin: 0 };
   const dt = 1 / 60;
   s.v += ((targetY - s.y) * 90 - s.v * 11) * dt;
   s.y += s.v * dt;

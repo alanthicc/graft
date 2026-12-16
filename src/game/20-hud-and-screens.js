@@ -211,7 +211,7 @@ function drawOver() {
   if (stateT > 1.2) blinkPrompt(prompt2(!practice && scoreQualifies(score) ? 'TO ENTER YOUR NAME' : 'TO TRY AGAIN'), 362);
 }
 // the stage results: each line ticks in, then the grade stamps down
-const RES_ROWS = 10, RES_T0 = 1.4, RES_DT = 0.26, RES_STAMP = RES_T0 + RES_ROWS * RES_DT + 0.35, RESULT_READY = RES_STAMP + 0.5;
+const RES_ROWS = 13, RES_T0 = 1.4, RES_DT = 0.24, RES_STAMP = RES_T0 + RES_ROWS * RES_DT + 0.35, RESULT_READY = RES_STAMP + 0.5;   // 10 tally rows + 3 section heads
 const GRADE_COL = { S: '#ffd76a', A: '#b8ffcf', B: '#9fe6ff', C: '#cdd3da', D: '#ff8f9a' };
 const fmtClock = (s) => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
 function resultRows() {
@@ -221,9 +221,10 @@ function resultRows() {
     // Dec 4 (Pat): the first three are grade points out of 100, not score, so they read as a share of their most
     // (35/35) in a quieter colour, above a line; the score bonuses below keep their plus signs
     ['GRAFTED', s.g, s.pts[0] + '/35', 1], ['BEST CHAIN', s.chain, s.pts[1] + '/30', 1], ['SHIPS LOST', s.lost, s.pts[2] + '/35', 1],
-    ['BIGGEST RELEASE', s.rel, ''], ['SHIPS LEFT', lives + ' x 10000', '+' + bonus], ['BOSS TIME', fmtClock(s.bossT || 0) + (s.newBestT ? '  BEST' : ''), '+' + (s.bossBonus || 0)],
-    (() => { const [c, n, p] = atkTally(); return ['NO-HIT ATTACKS', c + ' / ' + n, c ? '+' + p : '']; })(),
-    ['MEDALS', s.buds || 0, String(s.budScore || 0), 1],   // Dec 10 (Pat): the medal tally — how many you caught and what they were worth. Medals already paid on catch, so this is a tally, not a bonus, and it does not touch the grade
+    ['BIGGEST RELEASE', s.rel, ''],
+    ['MEDALS', s.buds || 0, String(s.budScore || 0), 1, 'already paid'],   // Dec 10 (Pat): medals already paid on catch, so this is a tally, not a bonus, and it does not touch the grade
+    ['SHIPS LEFT', lives + ' x 10000', '+' + bonus, 0, '', 1], ['BOSS TIME', fmtClock(s.bossT || 0) + (s.newBestT ? '  BEST' : ''), '+' + (s.bossBonus || 0), 0, '', 1],
+    (() => { const [c, n, p] = atkTally(); return ['NO-HIT ATTACKS', c + ' / ' + n, c ? '+' + p : '', 0, '', 1]; })(),
     ['STAGE SCORE', pad(Math.max(0, score - s.score), 8), ''], ['TOTAL', pad(score, 8), score >= hiscore && score > 0 ? 'BEST' : ''],
   ];
 }
@@ -241,30 +242,55 @@ function updateResults() {
 }
 function drawClear() {
   if (stateT < 1.0) return;
-  dim(clamp(stateT - 1.0, 0, 1) * 0.62);
+  // Dec 16 (Pat): results sit on the darkened stage itself, like pause — no
+  // steel card, no hero painting. The whole text block sits lower than the
+  // mock; CONTINUE rests where the old FOR STAGE prompt did, token beside it.
+  dim(clamp(stateT - 1.0, 0, 1) * 0.55);
+  const lg = ctx.createLinearGradient(0, 0, 0, H);
+  lg.addColorStop(0, 'rgba(10,14,20,0.42)'); lg.addColorStop(0.3, 'rgba(10,14,20,0.10)');
+  lg.addColorStop(0.65, 'rgba(10,14,20,0.30)'); lg.addColorStop(1, 'rgba(8,11,16,0.72)');
+  ctx.fillStyle = lg; ctx.fillRect(0, 0, W, H);
   const last = stageN >= LAST_STAGE;
-  card(140, 352);
-  if (bioRes()) steelText('SPIRE FALLEN', W / 2, 178, 24, '#f3e6d6', '#8a2434');
-  else steelText(last ? 'HIVE BROKEN' : 'SKY HELD', W / 2, 178, last ? 24 : 28, '#ffe2a8', '#c8781e');
+  if (bioRes()) steelText('SPIRE FALLEN', W / 2, 134, 24, '#f3e6d6', '#8a2434');
+  else steelText(last ? 'HIVE BROKEN' : 'SKY HELD', W / 2, 134, last ? 24 : 28, '#ffe2a8', '#c8781e');
   const rush = practice && practice.kind === 'rush';
-  txt(rush ? 'BOSS RUSH  ·  ' + stageN + ' OF ' + LAST_STAGE + '  ·  TOTAL ' + fmtClock(practice.total) + (practice.best ? '  ·  NEW BEST' : '') : 'STAGE ' + stageN + '  ·  ' + (bioRes() ? 'BIO ARMOUR' : STAGE_NAMES[stageN]) + '  ·  CLEAR', W / 2, 198, 9, UI.sub, 'center', FM, 500);
-  ctx.fillStyle = UI.vein; ctx.fillRect(54, 208, W - 108, 0.5);
-  const rows = resultRows(), shown = clamp(Math.floor((stateT - RES_T0) / RES_DT) + 1, 0, RES_ROWS);
-  for (let i = 0; i < shown; i++) {
-    const y = 226 + i * 15, r = rows[i], big = i === RES_ROWS - 1, a = clamp((stateT - RES_T0 - i * RES_DT) / 0.15, 0, 1);   // Dec 10 (Pat): 15px spacing, not 17, so the tenth row (MEDALS) fits above the grade stamp
-    if (i === 3 || i === 8) { ctx.fillStyle = UI.vein; ctx.fillRect(54, y - 10, W - 108, 0.5); }
-    ctx.globalAlpha = a;
-    const rk = bioRes() ? clamp((stateT - RES_T0 - i * RES_DT) / 0.5, 0, 1) : 1;   // bio: the numbers roll up as the row lands
-    if (rk < 1) { r[1] = bioRoll(r[1], rk); r[2] = bioRoll(r[2], rk); }   // only plain numbers roll; 2/35 and 0:55 stay as they are
-    txt(r[0], 56, y, big ? 11 : 10, big ? UI.txt : UI.soft, 'left', FM, 500);
-    txt(String(r[1]), 252, y, big ? 12 : 10, UI.txt, 'right', FM, 600);
-    if (r[2]) txt(r[2], 304, y, 9, r[3] ? UI.sub : r[2] === 'BEST' ? UI.amber : UI.seed, 'right', FM, 500);
-    ctx.globalAlpha = 1;
-  }
+  txt(rush ? 'BOSS RUSH  ·  ' + stageN + ' OF ' + LAST_STAGE + '  ·  TOTAL ' + fmtClock(practice.total) + (practice.best ? '  ·  NEW BEST' : '') : 'STAGE ' + stageN + '  ·  ' + (bioRes() ? 'BIO ARMOUR' : STAGE_NAMES[stageN]) + '  ·  CLEAR', W / 2, 154, 9, UI.sub, 'center', FM, 500);
+  uiSash(W / 2, 166, 220);
+  const rows = resultRows();
+  // three honest groups: grade points, what the stage already paid, and the
+  // bonuses paid on this screen (the only gold figures, BEST aside)
+  const entries = [];
+  rows.forEach((r, i) => {
+    if (i === 0) entries.push({ sec: 'GRADE POINTS' });
+    if (i === 3) entries.push({ sec: 'THE TALLY' });
+    if (i === (bioRes() ? 6 : 5)) entries.push({ sec: 'PAID HERE' });
+    entries.push({ r, big: i >= rows.length - 2 });
+  });
+  const shown = clamp(Math.floor((stateT - RES_T0) / RES_DT) + 1, 0, RES_ROWS);
+  let y = 188;
+  entries.forEach((e, i) => {
+    const a = clamp((stateT - RES_T0 - i * RES_DT) / 0.15, 0, 1), slide = (1 - a) * 13;
+    if (i < shown && a > 0) {
+      ctx.globalAlpha = a;
+      if (e.sec) {
+        txt(e.sec, 42 + slide, y, 9, UI.sub, 'left', FM, 600);
+        ctx.fillStyle = 'rgba(233,225,205,0.28)'; ctx.fillRect(42 + slide, y + 5, W - 84, 0.5);
+      } else {
+        const r = e.r.slice(), rk = clamp((stateT - RES_T0 - i * RES_DT) / 0.5, 0, 1);
+        if (rk < 1) { r[1] = bioRoll(r[1], rk); r[2] = bioRoll(r[2], rk); }
+        txt(r[0], 42 + slide, y, e.big ? 11 : 10, e.big ? '#ffffff' : UI.soft, 'left', FM, e.big ? 600 : 500);
+        txt(String(r[1]), 235, y, e.big ? 12 : 10, UI.txt, 'right', FM, 600);
+        if (r[2]) txt(r[2], 318, y, 9, r[5] || r[2] === 'BEST' ? '#f0c75e' : UI.sub, 'right', FM, r[5] ? 600 : 500);
+        if (r[4]) txt(r[4], 318, y + 9, 7, UI.mute, 'right', FM, 500);
+      }
+      ctx.globalAlpha = 1;
+    }
+    y += e.sec ? 20 : 17 + (e.r && e.r[4] ? 9 : 0);
+  });
+  const gy = y + 34;
   if (stateT >= RES_STAMP && stageStats) {
     // the grade lands like a stamp: big, then settles, with a ring flaring out behind it
     const g = stageStats.grade, u = clamp((stateT - RES_STAMP) / 0.22, 0, 1), sc = 1 + (1 - u) * 1.6, col = GRADE_COL[g];
-    const gy = 400;
     const rk = clamp((stateT - RES_STAMP) / 0.6, 0, 1);
     if (rk < 1) { ctx.globalAlpha = 1 - rk; ctx.strokeStyle = col; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(W / 2, gy - 12, 26 + rk * 60, 0, TAU); ctx.stroke(); ctx.globalAlpha = 1; }
     txt('GRADE', W / 2 - 54, gy - 10, 9, UI.sub, 'center', FM, 500);
@@ -274,18 +300,25 @@ function drawClear() {
     txt(stageStats.total + ' / 100', W / 2 + 54, gy - 10, 9, UI.sub, 'center', FM, 500);
     if (g === 'S') { ctx.globalAlpha = 0.5 + 0.5 * Math.sin(t * 6); txt('FLAWLESS GROWTH', W / 2, gy + 18, 9, col, 'center', FD, 600); ctx.globalAlpha = 1; }
   }
+  let cy = gy + 58;
   if (stateT >= RES_STAMP + 0.4 && stageStats && goalList(stageN)) {
-    // this stage's five stars, the new ones flashing, and what was just met (Dec 4, Pat)
     ctx.globalAlpha = clamp((stateT - RES_STAMP - 0.4) / 0.3, 0, 1);
-    // Dec 4 (Pat): up between the grade and the prompt, under FLAWLESS GROWTH when it shows
-    const sy = stageStats.grade === 'S' ? 434 : 428;
+    const sy = gy + (stageStats.grade === 'S' ? 34 : 28);
     drawStageStars(stageN, W / 2, sy, 5);
     const nu = (gs.fresh || []).map(id => ([...goalList(stageN), ...SHIP_GOALS].find(g => g.id === id) || {}).name).filter(Boolean);
     if (nu.length) txt('NEW  ·  ' + nu.join('  ·  '), W / 2, sy + 15, 7, UI.amber, 'center', FM, 500);
     ctx.globalAlpha = 1;
+    cy = sy + (nu.length ? 38 : 30);
   }
-  if (stateT > RESULT_READY) blinkPrompt(prompt2(practice ? 'FOR TITLE' : last ? 'TO CONTINUE' : 'FOR STAGE ' + (stageN + 1)), 466);
-  if (last && stateT > RESULT_READY) txt('ALL CLEAR  ·  THANK YOU FOR PLAYING', W / 2, 482, 8, UI.amber, 'center', FM, 500);
+  if (stateT > RESULT_READY) {
+    const label = practice ? 'TITLE' : 'CONTINUE';
+    ctx.globalAlpha = 0.75 + 0.25 * Math.sin(t * 4);
+    txt(label, 150, cy, 13, '#ffffff', 'left', FD, 600);
+    ctx.globalAlpha = 1;
+    txt(prompt2('').trim(), 150, cy + 15, 7, UI.sub, 'left', FM, 500);
+    uiToken('results', 316, cy - 4, gy - 12);
+    if (last) txt('ALL CLEAR  ·  THANK YOU FOR PLAYING', W / 2, cy + 32, 8, UI.amber, 'center', FM, 500);
+  } else delete uiTok.results;
 }
 function drawStats(y, c) {
   txt('GRAFTED ' + stats.grafts + '   RELEASES ' + stats.releases + '   OVERGROWTHS ' + stats.overgrowths, W / 2, y, 9, c, 'center', FM, 500);

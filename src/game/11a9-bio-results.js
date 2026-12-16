@@ -21,10 +21,10 @@ function bioResultRows() {
   return [
     ['GRAFTED', s.g, s.pts[0] + '/35', 1], ['BEST CHAIN', s.chain, s.pts[1] + '/30', 1], ['SHIPS LOST', s.lost, s.pts[2] + '/35', 1],
     ['BIGGEST RELEASE', s.rel, ''],
-    ['GOLD', s.gold || 0, String(s.goldPts || 0), 1],
-    ['SQUADRONS WIPED', (s.formK || 0) + ' / ' + (s.formN || 0), String(s.formPts || 0), 1],
-    ['BOSS TIMES', wt + '  ·  ' + fmtClock(s.bossT || 0), '+' + s.bossBonus],
-    ['SHIPS LEFT', (s.noMiss ? 'NO MISS  ·  ' : '') + lives + ' x 100K', '+' + (bonus || 0)],
+    ['GOLD', s.gold || 0, String(s.goldPts || 0), 1, 'already paid'],
+    ['SQUADRONS WIPED', (s.formK || 0) + ' / ' + (s.formN || 0), String(s.formPts || 0), 1, 'already paid'],
+    ['BOSS TIMES', wt + '  ·  ' + fmtClock(s.bossT || 0), '+' + s.bossBonus, 0, '', 1],
+    ['SHIPS LEFT', (s.noMiss ? 'NO MISS  ·  ' : '') + lives + ' x 100K', '+' + (bonus || 0), 0, '', 1],
     ['STAGE SCORE', pad(Math.max(0, score - s.score), 8), ''], ['TOTAL', pad(score, 8), score >= hiscore && score > 0 ? 'BEST' : ''],
   ];
 }
