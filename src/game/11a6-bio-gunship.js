@@ -5,8 +5,8 @@
 // flesh under its plates), cut by tools/art/fx/bio_gunship.py into layers (MG_DATA, 11a5b):
 //   two turret pods  own targets: they track you, crack open, charge at the muzzle, fire, shut. Shot off, a pod
 //                    tumbles away and its socket smokes; the ship keeps fighting with what it has left
-//   three iris ports down the spine: light runs from the core down to them, they open top to bottom, each throws a
-//                    fan of pink seeds, then they shut
+//   three iris ports down the spine: light runs from the core down to them, they open top to bottom, then together
+//                    throw one wide sparse pink fan (the Gunship Fan: drift across it and rake the grazes), then shut
 //   the hull         shell plates peel off with damage (lowest first), baring the muscle and its amber veins
 //   the face         one red dart pair at the end of each cycle once the thorns are on
 // One pattern at a time (Pat, Dec 12): turrets, then ports, then darts, then a beat of quiet, every 4.2 s.
@@ -44,11 +44,13 @@ function bioGunship(x, o) {
       if (e.y < e.ty - 25) return;
       e.tt += dt;
       const q = mgPhase(e), cyc = Math.floor((e.tt - 0.4) / MG_CYC); if (q < 0) return;
-      // the ports: each throws one fan of five pink seeds straight down as it finishes opening (graft them)
-      MG_DATA.ports.forEach(([u, v], i) => {
-        if (mgPort(q, i) >= 1 && e.em['p' + i] !== cyc) { e.em['p' + i] = cyc; const [bx, by] = mgPt(e, u, v), w = 0.16 + i * 0.05;
-          for (let j = -2; j <= 2; j++) eshotX(bx, by + 3, Math.PI / 2 + j * w + (cyc % 2 ? w / 2 : 0), 82 + i * 8, { look: 0 }); }
-      });
+      // Gunship Fan (bullet calligraphy, Pat Dec 15): once the last port opens, the three ports throw ONE wide,
+      // sparse pink fan between them — nine slow seeds, each port owning a third of the arc, the whole fan
+      // leaning a little left one cycle and right the next. Drift across it and rake 3-5 grazes; the red
+      // pair below closes the phrase. Pink slow and never aimed; red fast and aimed.
+      if (mgPort(q, 2) >= 1 && e.em.fan !== cyc) { e.em.fan = cyc; const lean = cyc % 2 ? 0.08 : -0.08;
+        for (let j = -4; j <= 4; j++) { const [u, v] = MG_DATA.ports[j <= -2 ? 0 : j <= 1 ? 1 : 2], [bx, by] = mgPt(e, u, v);
+          eshotX(bx, by + 3, Math.PI / 2 + lean + j * 0.16, 84, { look: 0 }); } }
       // the face: one red dart pair, aimed, after the ports have shut
       if (thornsOn() && q >= 3.25 && e.em.d !== cyc) { e.em.d = cyc; const [bx, by] = mgPt(e, 57, 150); for (const s of [-1, 1]) eshotX(bx + s * 6, by, aim(bx, by) + s * 0.05, 225, null, true); }
     },
