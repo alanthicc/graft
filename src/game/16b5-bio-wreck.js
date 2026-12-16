@@ -11,6 +11,7 @@ let bioWreckS = null, bioWreckArt = null;
 function bioWreckStart(e) {
   if (!bioLook || stageN !== 2 || !artOk('bio_b4')) return;
   bioWreckS = { t0: bgT, x: e.x, y: e.y, cut: Object.keys(e.shear || {}) };
+  bioEclipseStart();   // Dec 16: eclipse crosses in the wreck hush, settlement lights go dark below
   bioWreckArt = null;   // made on first draw, with this fight's cuts
 }
 function bioWreckMake(cut) {

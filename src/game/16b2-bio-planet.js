@@ -13,6 +13,83 @@ function bioPlanet() {
   ctx.drawImage(a.im, -45, 0, 450, 640);
   if (f > 0.01 && b) { ctx.globalAlpha = f; ctx.drawImage(b.im, -45, 0, 450, 640); ctx.globalAlpha = 1; }
 }
+// Dec 16 (Pat: dread + story, sparse lights some go dark, done right like from space): post-Ossuary eclipse.
+// A vast dark limb crosses the planet in the wreck hush, bone-grey rim on the leading edge only. Below it,
+// clustered settlement lights — coastal cities, river chains, sparse inland towns, varying density, never
+// uniform random dots — show as dim bone-white pinpricks (no gold: gold is pickups). During the eclipse
+// two clusters and part of a third extinguish for good: last bastions losing power to the infection.
+// Survivors stay faint after. All under dynamic dim + bullets; darkening only, readability-safe.
+let bioEclipseT0 = null, bioLights = null;
+function bioEclipseStart() { if (bioLook && stageN === 2) bioEclipseT0 = bgT + 2; }
+function bioLightField() {
+  if (bioLights) return bioLights;
+  const pts = [];
+  // settlement clusters: [cx, cy, spreadX, spreadY, count, seed, dieAt] dieAt = eclipse-age a cluster starts
+  // going dark (Infinity = survives). Density varies hard: one dense coastal city, sparse inland towns.
+  // mapped onto the visible landmass / terminator (dark side right, land lower-left in every planet frame)
+  const towns = [
+    [70, 432, 30, 12, 30, 11, Infinity], [122, 502, 20, 10, 18, 23, 5.2], [188, 382, 24, 10, 20, 37, Infinity],
+    [218, 472, 16, 9, 12, 41, 6.4], [96, 576, 24, 10, 14, 53, Infinity], [36, 548, 13, 8, 7, 67, Infinity],
+    [152, 612, 16, 7, 8, 71, Infinity]
+  ];
+  for (const [cx, cy, sx, sy, n, seed, dieAt] of towns) for (let i = 0; i < n; i++) {
+    const a = hash(seed * 131 + i * 17) * TAU, r = Math.pow(hash(seed * 137 + i * 19), 1.6);   // dense core, thin edge
+    pts.push({ x: cx + Math.cos(a) * r * sx, y: cy + Math.sin(a) * r * sy, s: 0.9 + hash(seed + i * 3) * 0.9, a: 0.35 + hash(seed + i * 7) * 0.65, dieAt: dieAt + hash(seed + i * 11) * 1.6 });
+  }
+  // river / coast networks: lights strung along winding polylines, spacing irregular, brighter at bends (ports)
+  const rivers = [
+    [[238, 302], [212, 362], [192, 432], [162, 512], [136, 592]],          // terminator coast chain
+    [[18, 392], [54, 442], [70, 502], [54, 572]],                          // western coast
+    [[152, 622], [186, 562], [206, 502], [228, 432]]                       // river into the dark side
+  ];
+  rivers.forEach((line, li) => {
+    for (let s = 0; s < line.length - 1; s++) {
+      const [x0, y0] = line[s], [x1, y1] = line[s + 1], seg = Math.hypot(x1 - x0, y1 - y0), n = Math.max(2, Math.round(seg / 9));
+      for (let i = 0; i < n; i++) {
+        const u = (i + hash(li * 211 + s * 31 + i * 13) * 0.7) / n;
+        if (hash(li * 223 + s * 37 + i * 17) < 0.3) continue;   // gaps: unlit stretches between settlements
+        pts.push({ x: x0 + (x1 - x0) * u + (hash(li + i * 3 + s) - 0.5) * 5, y: y0 + (y1 - y0) * u + (hash(li + i * 5 + s) - 0.5) * 4, s: 0.8 + hash(li * 7 + i + s) * 0.8, a: 0.3 + hash(li * 11 + i * 3) * 0.6, dieAt: li === 2 && s > 1 ? 6.0 + hash(i * 7 + s) * 1.8 : Infinity });
+      }
+    }
+  });
+  bioLights = pts;
+  return pts;
+}
+function bioEclipse() {
+  if (!bioLook || stageN !== 2) return;
+  const age = bioEclipseT0 === null ? -1 : bgT - bioEclipseT0;
+  if (age < -2) { bioEclipseT0 = null; return; }   // stage restarted under us
+  const CROSS = 9, u = clamp(age / CROSS, 0, 1), ease = u * u * (3 - 2 * u);
+  if (age >= 0 && age < CROSS + 2) {
+    // the limb: huge dark ellipse crossing left to right, fading in/out at the edges of the pass
+    const cx = -270 + ease * (W + 540), cy = 470, fade = Math.min(1, age / 1.5, (CROSS + 2 - age) / 2);
+    const g = ctx.createRadialGradient(cx, cy, 170, cx, cy, 275);
+    g.addColorStop(0, 'rgba(3,4,10,' + (0.62 * fade).toFixed(3) + ')');
+    g.addColorStop(0.82, 'rgba(3,4,10,' + (0.5 * fade).toFixed(3) + ')');
+    g.addColorStop(1, 'rgba(3,4,10,0)');
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.ellipse(cx, cy, 275, 300, 0, 0, TAU); ctx.fill();
+    // bone-grey rim on the leading (right) edge only — not amber, not gold
+    ctx.strokeStyle = 'rgba(196,192,178,' + (0.2 * fade).toFixed(3) + ')'; ctx.lineWidth = 5;
+    ctx.beginPath(); ctx.ellipse(cx, cy, 264, 289, 0, -1.15, 1.15); ctx.stroke();
+    ctx.strokeStyle = 'rgba(214,210,196,' + (0.34 * fade).toFixed(3) + ')'; ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.ellipse(cx, cy, 268, 293, 0, -1.05, 1.05); ctx.stroke();
+  }
+  // settlement lights: barely there before, clear against the shadow, faint survivors after
+  const base = age < 0 ? 0.07 : age < CROSS ? 0.14 + 0.34 * Math.sin(Math.min(1, age / CROSS) * Math.PI) : 0.2;
+  ctx.save();
+  ctx.beginPath(); ctx.rect(-60, 150, W + 120, H - 150); ctx.clip();   // planet surface only, never the sky
+  for (const p of bioLightField()) {
+    let a = base * p.a;
+    if (age >= p.dieAt) a *= Math.max(0, 1 - (age - p.dieAt) / 1.4);   // this bastion goes dark, for good
+    if (a < 0.01) continue;
+    ctx.fillStyle = 'rgba(232,228,214,' + (a * 0.16).toFixed(3) + ')';   // atmospheric halo
+    ctx.beginPath(); ctx.arc(p.x, p.y, p.s * 2.6, 0, TAU); ctx.fill();
+    ctx.fillStyle = 'rgba(238,234,222,' + a.toFixed(3) + ')';            // bone-white pinprick, no gold
+    ctx.fillRect(p.x - p.s / 2, p.y - p.s / 2, p.s, p.s);
+  }
+  ctx.restore();
+}
 // Dec 13 (Pat's Gemini prompt 3): the middle layers, between the planet and the fight. A giant bone tether rising from
 // the planet slides in from the left before the Bone Warden and away after it, scrolling faster than the planet; single
 // overgrown satellites drift down now and then. Both are nearer than the planet, so they slide further with the side
