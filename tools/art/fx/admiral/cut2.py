@@ -15,6 +15,7 @@ PARTS={'bio_adm2_hull':('pale-admiral-hull-base-pat-2026-12-14.png',722),
 'bio_adm2_finroot':('pale-admiral-fin-root-pat-2026-12-14.png',78),
 'bio_adm2_knot':('pale-admiral-artery-knot-pat-2026-12-15.png',38)}   # Pat Dec 15 artery knot, trimmed vs r15 hitbox
 # bio_adm2_mask_cracked (Pat Dec 15): registered overlay, gen scaled .415 at hull (168,632), crop hull (286,760)-(436,950) = 150x190, edge-feathered, drawn e.y+331
+# bio_adm2_heart_damaged (Pat Dec 15): gen scaled .9 offset (4,4) into free-heart ref canvas, crop (66,84)-(722,1011), cut 122x169 palette, alpha ramp dmg*1.6 in squash
 def key(im):
     a=np.asarray(im.convert('RGB')).astype(np.float32)
     # magenta distance: bg where R,B high, G low

@@ -560,6 +560,11 @@ function crDraw(e) {
   ctx.scale(sq[0], sq[1]); ctx.translate(-e.x, -e.y);
   FL = admLit(e, FL0);
   spr('bio_adm2_heart_free', e.x, e.y, ADM2_FREE_SC, 0);   // upright, no fringe floaters (Pat)
+  if (e.hp < e.maxhp && artOk('bio_adm2_heart_damaged')) {   // Pat Dec 15 damaged heart overlay, alpha ramps with damage
+    ctx.globalAlpha = clamp((1 - e.hp / e.maxhp) * 1.6, 0, 1);
+    spr('bio_adm2_heart_damaged', e.x, e.y, ADM2_FREE_SC, 0);   // registered 122x169, orb/chin within ~1px
+    ctx.globalAlpha = 1;
+  }
   FL = FL0; ctx.restore();
   const beatHz = 5 + 7 * (1 - Math.max(0, e.hp) / e.maxhp);
   const pulse = 0.6 + 0.4 * Math.sin(e.t * beatHz);
