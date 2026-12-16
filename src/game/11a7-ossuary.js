@@ -239,7 +239,7 @@ function osDraw(e) {
   const strobe = RM ? true : (Math.floor(t * 60) & 3) < 2;
   const lit = (k) => { const o = e.by[k]; return o && !o.dead && o.flashT > 0 && strobe ? 1 : FL0; };
   // the hull, with any piece sheared off at death clipped out of it and drawn falling away on its own
-  // phase 3: the hull is burnt and split open along its plate seams (bio_os_dmg, tools/art/fx/ossuary/damage.py);
+  // phase 3: Pat's painted damaged hull (bio_os_dmg, tools/art/fx/ossuary/painted_damage.py; seam glow retained from damage.py);
   // it swaps in under the white flash that ends phase 2, so the change is never seen happening
   const HULL = e.ph === 3 && artOk('bio_os_dmg') ? 'bio_os_dmg' : 'bio_b4';
   const sh = e.shear ? OS_SHEAR.filter(s => e.shear[s.k]) : [];
