@@ -532,17 +532,29 @@ function drawEchoGhosts() {
   ctx.restore();
 }
 function drawBoneLances() {
+  // Q6 (Pat): Stinger heavier with strong black outline + real arrowhead, not a needle.
   for (const b of eBullets) if (b.lance && b.life > 0) {
     const sp = Math.hypot(b.vx, b.vy) || 1, ux = b.vx / sp, uy = b.vy / sp, nx = -uy, ny = ux;
+    const P = (u, n) => [b.x + ux * u + nx * n, b.y + uy * u + ny * n];
+    const head = (grow) => { ctx.beginPath();
+      const pts = [[20 + grow, 0], [10, 7 + grow], [12, 2], [12, -2], [10, -7 - grow]];
+      pts.forEach(([u, n], i) => { const [x, y] = P(u, n); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); });
+      ctx.closePath(); ctx.fill(); };
     ctx.save();
     for (let g = 2; g >= 1; g--) { ctx.globalAlpha = 0.10 + 0.06 * (2 - g); ctx.fillStyle = '#ff2a3c';
-      pxLine(b.x - ux * (17 + g * 7), b.y - uy * (17 + g * 7), b.x + ux * (17 - g * 3), b.y + uy * (17 - g * 3), 2); }
+      pxLine(b.x - ux * (20 + g * 7), b.y - uy * (20 + g * 7), b.x + ux * (20 - g * 3), b.y + uy * (20 - g * 3), 2); }
     ctx.globalAlpha = 1;
-    ctx.fillStyle = '#5d0a14'; pxLine(b.x - ux * 17, b.y - uy * 17, b.x + ux * 17, b.y + uy * 17, 2);   // 34x4 shaft on 2px grid
-    ctx.fillStyle = '#d4202f'; pxLine(b.x - ux * 15, b.y - uy * 15, b.x + ux * 17, b.y + uy * 17, 1);
-    ctx.fillStyle = '#ffd0d4'; pxLine(b.x - ux * 8, b.y - uy * 8, b.x + ux * 17, b.y + uy * 17, 0.5);   // pale-red core to sharp tip
-    for (const sd of [-1, 1]) for (const u of [-10, -3, 4])   // backswept barbs
-      { ctx.fillStyle = '#a51222'; pxLine(b.x + ux * u, b.y + uy * u, b.x + ux * (u - 6) + nx * sd * 5, b.y + uy * (u - 6) + ny * sd * 5, 0.7); }
+    // outline silhouette first, 2px wider every side than body, under all colour
+    ctx.fillStyle = 'rgba(6,2,10,0.85)';
+    pxLine(b.x - ux * 22, b.y - uy * 22, b.x + ux * 14, b.y + uy * 14, 6);
+    head(2);
+    for (const sd of [-1, 1]) for (const u of [-12, -4, 4]) { const [x0,y0]=P(u,0),[x1,y1]=P(u-7,sd*9); pxLine(x0,y0,x1,y1,2); }
+    // shaft 8px: dark edge, red body 4px, pale core 2px to tip
+    ctx.fillStyle = '#5d0a14'; pxLine(b.x - ux * 20, b.y - uy * 20, b.x + ux * 12, b.y + uy * 12, 4);
+    ctx.fillStyle = '#d4202f'; pxLine(b.x - ux * 18, b.y - uy * 18, b.x + ux * 12, b.y + uy * 12, 2);
+    head(0);
+    ctx.fillStyle = '#ffd0d4'; pxLine(b.x - ux * 8, b.y - uy * 8, b.x + ux * 19, b.y + uy * 19, 1);
+    for (const sd of [-1, 1]) for (const u of [-12, -4, 4]) { ctx.fillStyle = '#a51222'; const [x0,y0]=P(u,0),[x1,y1]=P(u-6,sd*7); pxLine(x0,y0,x1,y1,1); }
     ctx.restore();
   }
 }

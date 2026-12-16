@@ -28,13 +28,13 @@ function bioSpear(x, y, a, spd, n, gap) {
 function bioLance(x, y, a) {
   if (!thornsOn()) return null;
   const b = eshotX(x, y, a, 440, { lance: true, ang: a }, true);
-  if (b) { b.r = 2; b.lance = true; }
+  if (b) { b.r = 4; b.lance = true; }   // Q6: heavier Stinger hitbox
   tone(82, 0.22, 'square', 0.07, 0.45);   // thunk
   return b;
 }
 function lanceDist2(b, x, y) {
   const sp = Math.hypot(b.vx, b.vy) || 1, ux = b.vx / sp, uy = b.vy / sp;
-  const u = clamp((x - b.x) * ux + (y - b.y) * uy, -17, 17);
+  const u = clamp((x - b.x) * ux + (y - b.y) * uy, -20, 20);
   const dx = x - (b.x + ux * u), dy = y - (b.y + uy * u);
   return dx * dx + dy * dy;
 }
