@@ -135,12 +135,10 @@ function bioStreaks() {
   }
   ctx.globalCompositeOperation = 'source-over';
 }
-function drawOrbit() {
-  ctx.fillStyle = '#04050c'; ctx.fillRect(-20, -20, W + 40, H + 40);
-  deepTile(bioLook && artOk('bio_far') ? 'bio_far' : 'space_far', bioLook ? 0.08 : 0.05);   // Dec 12 (Pat): his Gemini deep-space layer in the bio Stage 2; fast pass: it drifts a little quicker
-  if (bioLook) { bioPlanet(); bioEclipse(); bioWreck(); bioMidLayers(); }   // eclipse limb + settlement lights on the planet, wreck sinks behind tether/satellites
-  if (bioLook) { bioStreaks(); bioNearLayer(); }
-  // twinkle: a few stars flare and fade
+// twinkle: a few stars flare and fade, scrolling with the far layer. Dec 16 (Pat: "I like them, I just
+// need them to appear behind the planet, not in front"): drawn right after the deep-space tile, before
+// the planet and every nearer layer, so the planet occludes them like real stars.
+function starTwinkle() {
   ctx.globalCompositeOperation = 'lighter';
   for (let i = 0; i < 10; i++) {
     const ph = (t * 0.3 + hash(i * 5.3)) % 1, a = Math.max(0, Math.sin(ph * Math.PI)) ** 4;
@@ -149,6 +147,13 @@ function drawOrbit() {
     ctx.globalAlpha = a; ctx.fillStyle = '#dfe8ff'; ctx.fillRect(Math.round(x * PXS) / PXS - 1.5, Math.round(y * PXS) / PXS, 3.5, 0.5); ctx.fillRect(Math.round(x * PXS) / PXS, Math.round(y * PXS) / PXS - 1.5, 0.5, 3.5);
   }
   ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+}
+function drawOrbit() {
+  ctx.fillStyle = '#04050c'; ctx.fillRect(-20, -20, W + 40, H + 40);
+  deepTile(bioLook && artOk('bio_far') ? 'bio_far' : 'space_far', bioLook ? 0.08 : 0.05);   // Dec 12 (Pat): his Gemini deep-space layer in the bio Stage 2; fast pass: it drifts a little quicker
+  starTwinkle();   // behind the planet (Dec 16, Pat)
+  if (bioLook) { bioPlanet(); bioEclipse(); bioWreck(); bioMidLayers(); }   // eclipse limb + settlement lights on the planet, wreck sinks behind tether/satellites
+  if (bioLook) { bioStreaks(); bioNearLayer(); }
   // the hive's nest, far ahead and slowly growing, lit by the planet
   const nestK = clamp(bgT / 95, 0, 1);
   if (!bioLook) drawHive(250, 120 + 10 * Math.sin(t * 0.2), 0.5 + 0.5 * nestK, 0.15 + 0.35 * nestK);   // Dec 13: the bio stage's infected planet takes the nest's place
