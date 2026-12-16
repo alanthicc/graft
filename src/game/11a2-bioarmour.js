@@ -292,13 +292,15 @@ function startBioMid() {
 }
 // Dec 14 (Pat via Muse: the Warden is far too easy for a mid-boss, but he likes the variety, so it shows up once in
 // the waves): the elite Warden. Same ship and the same arm breaks, but it doesn't stop the clock, has no boss bar, and
-// climbs away after 18 s if it is still up. The waves keep coming around it (it counts as one heavy). Its wreck
-// still spills its seed rings under a white flash, without the hush the sentinel used to leave.
+// climbs away after 18 s if it is still up. The waves keep coming around it (it counts as one heavy).
+// Dec 16 (Pat): a regular enemy now, so no boss treatment at all. No warning alarm (the heavy entrance chevron
+// marks it like the shell, Lancer and gunship), no boss flag (no staged death, rage, boss buds or boss impact),
+// and its death is a readable heavy kill: bone burst, ring and seed rings, with no white wash, no bullet cancel
+// and no slowdown beyond the standard big-enemy impact every heavy gets.
 function wardenWave(x) {
-  sfx.alarm();   // Dec 14 (Pat): no banner for the Warden, or when it is down
-  const e = spawn({ type: 'biomid', name: 'BONE WARDEN', elite: true, bio: true, big: true, boss: true, x: x || 180, y: -140, ty: 130, hp: 300, score: 8000, em: {}, tt: 0, spin: 0, life: 18, hold: 18,
+  const e = spawn({ type: 'biomid', name: 'BONE WARDEN', elite: true, bio: true, big: true, x: x || 180, y: -140, ty: 130, hp: 300, score: 8000, em: {}, tt: 0, spin: 0, life: 18, hold: 18,
     deathTilt: -1, update: wardenUpdate, draw: wardenDraw,
-    onDeath(e) { if (stageStats) stageStats.wardenDown = true; flash = Math.max(flash, FLASH_WASH + 0.04); cancelBullets(); wardenKill(e); bigBlast(e.x, e.y, 70, 10, true);
+    onDeath(e) { if (stageStats) stageStats.wardenDown = true; wardenKill(e);
       for (const [d, n, sp, o] of [[0.6, 20, 62, 0], [1.4, 24, 74, 0.5]]) later(d, () => { for (let q = 0; q < n; q++) eshotX(e.x, e.y + 20, Math.PI / 2 + (q + o) * TAU / n, sp, { look: 0 }); }); } });
   e.boxes = [[-2, 18, 34], [0, -40, 38], [-62, 82, 16], [62, 82, 16]];
   wardenInit(e);

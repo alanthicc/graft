@@ -50,8 +50,9 @@ function bioWarn(side, wy, dur) {
 
 // Dec 15 heavy top-entry markers: shell, Lancer and gunship drop in from above with no warning; an amber
 // chevron at the top edge (x clamped into the panned view) marks where each will land, fading out as the
-// hull itself becomes visible. The Warden keeps its WARNING plate instead. No timing changes — draw only.
-const BIO_TOP_WARN = { bioshell: 1, biolancer: 1, biogunship: 1 };
+// hull itself becomes visible. Dec 16 (Pat): the Warden is a regular heavy now, so it gets the same chevron
+// instead of a warning alarm. No timing changes, draw only.
+const BIO_TOP_WARN = { bioshell: 1, biolancer: 1, biogunship: 1, biomid: 1 };
 function drawBioTopWarn() {
   if (!bioLook) return;
   for (const e of enemies) {
@@ -226,8 +227,10 @@ function wardenHitAt(e, x, y) {   // the health lost since the last strike lands
 function wardenArmOff(e, sd) {
   e.arms[sd] = false; if (!e.firstOff) e.firstOff = sd; else { bioStat('wardBoth'); if (stageStats) stageStats.wardBothT = e.t; if (e.t < 9) goalMeet('b2_arms'); }   /* Dec 15: DISARMED bounty */ e.boxes = e.boxes.filter(b => b !== e.armBox[sd]); e.quiet = 1.2; e.em = {}; e.cyc0 = e.tt + 1.2;
   const [ax, ay, aw, ah] = WD_ARM[sd], [x, y] = bioAt(e, 'bio_r1', ax + aw / 2, ay + ah / 2), s = sd === 'L' ? -1 : 1;
-  partBlast(x, y - 20, 16, 4, 0); sfx.boom(true, x); bioSfx.tear();   // Dec 14 (Pat): parts never shake (Dec 15: sounds were stuck inside this comment)
-  flash = Math.max(flash, FLASH_WASH + 0.04); cancelBullets();   // each act ends under a full white flash (the board clears)
+  partBlast(x, y - 20, 16, 4, 0); sfx.boom(true, x); bioSfx.tear();   // Dec 14 (Pat): parts never shake
+  // Dec 16 (Pat): the wave Warden is a regular enemy, so an arm coming off no longer whites out the screen
+  // or clears the board. The old sentinel form (startBioMid, not in the timeline) keeps its act-end wash.
+  if (!e.elite) { flash = Math.max(flash, FLASH_WASH + 0.04); cancelBullets(); }
   e.falls.push({ sd, dx: 0, dy: 0, vx: s * 40, vy: -30, t: 0, k: 'bio_r1_k' + (3 + (e.bk || 0)) });
   popup(x, y - 30, 'ARM OFF', '#ffcf8a', 12);
 }
@@ -271,7 +274,7 @@ function wardenUpdate(e, dt) {
   if ((e.arms.L || e.arms.R) && hf < 0.33) { if (e.arms.L && e.arms.R) wardenArmOff(e, more()); wardenArmOff(e, more()); }
   const nOff = (e.arms.L ? 0 : 1) + (e.arms.R ? 0 : 1);
   e.act = 1 + nOff;
-  e.stage = e.act; e.stages = 3;   // Dec 14: its three acts show as the phase diamonds beside its name, like the Ossuary's
+  if (!e.elite) { e.stage = e.act; e.stages = 3; }   // sentinel only: phase diamonds beside its name, like the Ossuary's
   if ((e.quiet -= dt) > 0 || e.tt < e.cyc0) return;
   if (e.em.sp === undefined) { e.em.sp = e.tt; e.em.sp2 = e.tt + 0.09; }   // the spirals' clocks start now (bioEvery would catch up from 0)
   const eye = bioAt(e, 'bio_r1', ...WD_EYE), c = e.tt - e.cyc0;
@@ -333,8 +336,8 @@ function wardenDraw(e) {
   const [ex, ey] = bioAt(e, 'bio_r1', ...WD_EYE);
   if (e.act >= 2 || e.flare > 0) glowDot(ex, ey, 14 + 3 * Math.sin(t * 14) + 40 * (e.flare || 0), 'rgba(255,154,42,' + (0.55 + 0.4 * Math.min(1, (e.flare || 0) * 2)).toFixed(3) + ')');
 }
-// the kill: a fast-kill bonus, bone flung out in a burst, a ring of light; the white flash and the bullet cancel come
-// from its own onDeath
+// the kill: a fast-kill bonus, bone flung out in a burst, a ring of light. Dec 16 (Pat): no white flash and
+// no bullet cancel for the wave Warden, it dies like the heavy it is.
 function wardenKill(e) {
   const left = Math.max(0, e.life - e.t), bonus = Math.round(left) * 1000;
   if (bonus > 0) { const paid = paidPts(bonus); addScore(bonus); later(0.6, () => popup(e.x, e.y + 40, 'FAST KILL +' + paid, '#ffcf8a', 14)); }   // Dec 15: paid figure, captured when paid
