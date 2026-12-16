@@ -10,13 +10,8 @@
 let bioLook = false;
 const bioAt = (e, k, u, v) => [e.x - ART_DIM[k].w / 2 + u, e.y - ART_DIM[k].h / 2 + v];   // art pixel (u, v) of sprite k drawn at e
 function bioEvery(e, id, period, offset, fn) { const at = e.em[id] ?? (e.em[id] = offset); if (e.tt >= at) { fn(); e.em[id] = at + period; } }
-// Dec 15 calligraphy comma: pink is aimed PAST you, never at you. bioPast returns the heading whose line
-// passes 15 px beside the core (perpendicular offset, toward mid-field), inside the 18 px graze ring and
-// clear of the hitbox — holding still grazes it, the comma's counter is the reward line. Red stays aimed.
-function bioPast(x, y) {
-  const a = aim(x, y), s = player.x <= camX + W / 2 ? 1 : -1;
-  return Math.atan2(player.y + Math.cos(a) * 15 * s - y, player.x - Math.sin(a) * 15 * s - x);
-}
+// Dec 16 (Pat flight verdict): calligraphy comma REVERTED — pink aimed past the core let him stand still
+// to Ossuary half-health. Popcorn pink aims at you again; stillness must be punished. Red stays aimed.
 // Dec 13 skimming fix (Pat 9:36 AM "Yes"; bio stage only): a lane of pink rice, two lines aimed to pass about 12 px
 // either side of where you are when it starts, so holding still between them grazes (and grafts) every shot. The big
 // enemies use it between their red dart volleys, which are thinner now, so the plates you build there survive.
@@ -480,7 +475,7 @@ function bioDiver(x0, tx, ty, dir, delay) {
         e.vx = (e.x - px) / Math.max(dt, 1e-3); e.vy = (e.y - py) / Math.max(dt, 1e-3);
       } else if (u < 0.95) {   // brake and fire once
         e.vx *= Math.pow(0.02, dt); e.vy *= Math.pow(0.02, dt); e.x += e.vx * dt; e.y += e.vy * dt;
-        if (!e.shot && u > 0.7) { e.shot = true; const [bx, by] = bioAt(e, 'bio_ff_k3', 41, 77); eshotX(bx, by, bioPast(bx, by), 110, { look: 0 }); }   // Dec 15 comma: past you at 110, not at you
+        if (!e.shot && u > 0.7) { e.shot = true; const [bx, by] = bioAt(e, 'bio_ff_k3', 41, 77); eshotX(bx, by, aim(bx, by), 110, { look: 0 }); }   // aimed at you (comma reverted Dec 16)
       } else {   // peel off sideways and down, accelerating
         const a = Math.min(1, (u - 0.95) * 2);
         e.vx += e.dir * 900 * dt * a; e.vy += 380 * dt * a; e.x += e.vx * dt; e.y += e.vy * dt;

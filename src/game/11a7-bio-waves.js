@@ -92,7 +92,7 @@ function bioFlier(path, dur, o) {
 }
 const ffMuzzle = (e) => bioAt(e, 'bio_ff_k3', 41, 77);
 const fireDown = (spd) => (e) => { const [bx, by] = ffMuzzle(e); eshotX(bx, by, Math.PI / 2, spd || 92, { look: 0 }); };
-const fireAim = (spd, look) => (e) => { const [bx, by] = ffMuzzle(e); eshotX(bx, by, bioPast(bx, by), spd || 110, { look: look || 0 }); };   // Dec 15 comma: loop/cross seeds pass beside the core
+const fireAim = (spd, look) => (e) => { const [bx, by] = ffMuzzle(e); eshotX(bx, by, aim(bx, by), spd || 110, { look: look || 0 }); };   // aimed at you (comma reverted Dec 16)
 const bez = (a, b, c, u) => (1 - u) * (1 - u) * a + 2 * (1 - u) * u * b + u * u * c;
 
 // a line of n sweeping in from one side at height y0, dipping through a shallow U across the screen and out the far

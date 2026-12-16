@@ -18,9 +18,9 @@ function bioFighter(x0, dir, o) {
       e.t += dt;
       e.y = -40 + 240 * e.t; e.x = e.x0 + e.dir * 110 * Math.sin(2.1 * e.t); e.vx = e.dir * 231 * Math.cos(2.1 * e.t);   // fast pass: 170 -> 240 px/s down, snakes quicker
       e.bk = bioBankIdx(e, e.vx, 0.018, 3, dt);   // banks into each snake turn: full sideways speed is 30 degrees
-      if (!e.shot && e.t > 0.8 && e.y < H * 0.62) {   // one seed from the orb under its nose, aimed past you (Dec 15 comma)
+      if (!e.shot && e.t > 0.8 && e.y < H * 0.62) {   // one seed from the orb under its nose, aimed at you (comma reverted Dec 16)
         e.shot = true; const [bx, by] = bioAt(e, 'bio_ff_k3', 41, 77);
-        eshotX(bx, by, bioPast(bx, by), 110, { look: 0 });
+        eshotX(bx, by, aim(bx, by), 110, { look: 0 });
         if (e.red && thornsOn()) eshotX(bx, by, aim(bx, by), 235, null, true);
       }
       if (e.y > H + 60) e.gone = true;
