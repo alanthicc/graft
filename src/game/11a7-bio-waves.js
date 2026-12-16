@@ -305,7 +305,10 @@ function wardenUpdate(e, dt) {
     once('dl', 0, darts('L'));
     once('ln', 0.8, () => bioLane(e, () => bioAt(e, 'bio_r1', ...WD_EYE), 7, 118));
     once('dr', 1.6, darts('R'));
-    once('rg', 2.4, () => { for (let k = 0; k < 14; k++) eshotX(eye[0], eye[1], Math.PI / 2 + (k + (n % 2) * 0.5) * TAU / 14, 66, { look: 0 }); });
+    // Dec 16 HELD BREATH (Pat: all of them): the eye bloom brakes to a hang — a telegraph rest you can
+    // read — then every seed re-aims at Wren at once. Standing still through the rest is exactly what it
+    // punishes; move during the hang and the volley crosses where you were.
+    once('rg', 2.4, () => stopAim(eye[0], eye[1], 14, 104, Math.PI / 2 + (n % 2) * 0.22, 0.95, 132));
   } else if (e.act === 2) {   // 3.4 s: eye spiral (turning the other way each time), the arm left's fan, the stump's ring
     const keep = e.arms.L ? 'L' : 'R', gone = keep === 'L' ? 'R' : 'L';
     const q = c % 3.4, n = Math.floor(c / 3.4), dir = n % 2 ? -1 : 1;
