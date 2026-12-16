@@ -180,6 +180,26 @@ function podForm(kind, n) {
   }
 }
 
+// Dec 16 SUTURE ZIPPER (Pat ok): two fighter columns drop pink seed teeth either side of an empty lane.
+// The lane centre walks -60 -> +60 and back row by row, so the safe line is an S you weave, grazing teeth on
+// both edges; alternate rows bite 10px inward like zipper teeth closing. One red dart down the lane entrance
+// opens the phrase (fast punctuation, never same-speed layering). Camp-safe by construction: park anywhere
+// and within a few rows a tooth column walks onto you — the comma lesson, answered with a moving lane.
+function sutureZipper(rows, flip) {
+  rows = rows || 6; const fm = bioForm(2 * rows + 1, 'SUTURE', 120), sgn = flip ? -1 : 1;
+  const lane = (i) => W / 2 + sgn * 60 * Math.sin(i / Math.max(1, rows - 1) * Math.PI * 1.5 - Math.PI / 2);
+  // the red punctuation: one fighter dives to the lane mouth, throws the dart straight down it, peels away
+  bioJoin(bioFlier((q) => { const u = Math.min(1, q / 0.7); return [lane(0), -40 + 150 * u - Math.max(0, q - 0.9) * 260]; },
+    1.7, { fireAt: 0.68, fire: (e) => { if (thornsOn()) { const [bx, by] = ffMuzzle(e); eshotX(bx, by, Math.PI / 2, 230, null, true); } } }), fm);
+  for (let i = 0; i < rows; i++) for (const s of [-1, 1]) {
+    const bite = i % 2 ? 10 : 0, tx = lane(i) + s * (58 - bite);
+    bioJoin(bioFlier((q) => {
+      const u = Math.min(1, q / 0.8), peel = Math.max(0, q - 1.05);
+      return [tx + s * peel * peel * 190, -40 + 185 * u - peel * 240];
+    }, 1.8, { wait: 0.25 + i * 0.45, fireAt: 0.78, fire: fireDown(92) }), fm);
+  }
+}
+
 // ---------- the popcorn, designed ----------
 // Between the timeline's waves a squadron comes every 1.6 s while the screen is thin, in a fixed rotation of shapes
 // and places (it used to be one V at a random spot every 1.3-1.9 s). bioQuiet(s) holds it for a breather.

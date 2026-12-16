@@ -330,7 +330,7 @@ const TL2B = [
   [11.2, () => bioQuiet(3.0)],   // rec 5: staged arrival — heavy enters inside the hush, popcorn held ~1.4 s past entry so its first pattern reads solo,
   // 2 · THE SHELL OPENS — one shell, pods down both its sides, a mirrored snake, a spear V, then an X of fliers
   [12.8, () => bioShell(180), 'H'],
-  [14.2, () => podForm('cols', 4)],
+  [14.2, () => sutureZipper(6)],   // Dec 16: Suture Zipper taught beside the shell (was pod columns)
   [16.6, () => fighterSnake('both', 5)],
   [18.2, () => spearRow(3), 'H'],
   [20.0, () => crossPair(5)],
@@ -395,7 +395,7 @@ const TL2B = [
   // PARKED Dec 14 (Pat: reset — not in love with the design). Hive carrier was here at 78.4; bioHive/art kept in 11a4, not deleted. Later waves moved earlier to close the gap.
   [82.8, () => spearRow(5), 'H'],
   [84.6, () => { loopChain(W / 2 - 110, 5, 1); loopChain(W / 2 + 110, 5, -1); }],
-  [85.8, () => { spearPair(120, { hp: 22 }); podForm('cols', 4); }, 'H'],
+  [85.8, () => { spearPair(120, { hp: 22 }); sutureZipper(5, true); }, 'H'],   // Dec 16: zipper callback, mirrored, in the run-in
   [87.4, () => fighterSnake('both', 6)],
   // Dec 14 evening (pacing audit rec 7, Pat picked it): the feed pod shared its beat with the 87.6 sweeps,
   // leaving ~1 s to decide before the hush — and the sweeps themselves fired their seed curtain at ~90,
