@@ -531,11 +531,21 @@ function crDraw(e) {
     for (const [col, w] of [['#5d1220', 11], ['#a52740', 6], ['#e8dcc8', 2]]) {
       ctx.strokeStyle = col; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(e.x + o.side * 24, e.y - 34);
       ctx.quadraticCurveTo(o.x, o.y, o.ax ?? o.x, o.ay ?? o.y - 80); ctx.stroke(); }
-    ctx.fillStyle = o.flashT > 0 && (Math.floor(t * 60) & 3) < 2 ? '#fff2d8' : '#c94a62';
-    ctx.beginPath(); ctx.ellipse(o.x, o.y, 15, 19, o.side * 0.25, 0, TAU); ctx.fill();
-    ctx.fillStyle = '#e8dcc8'; ctx.beginPath(); ctx.ellipse(o.x, o.y - 3, 7, 10, o.side * 0.25, 0, TAU); ctx.fill();
-    ctx.fillStyle = '#ffb347'; ctx.fillRect(o.x - 2, o.y - 5, 4, 4); ctx.restore();
-    glowDot(o.x, o.y, 13 + 3 * Math.sin(e.t * 6 + o.side), 'rgba(255,120,140,0.45)');
+    ctx.restore();
+    // Pat Dec 15 artery knot art (38x50, hitbox r15 unchanged), mirrored for right knot, tethers tuck under sockets
+    if (artOk('bio_adm2_knot')) {
+      ctx.save(); FL = admLit(o, FL0);
+      if (o.side > 0) { ctx.translate(2 * o.x, 0); ctx.scale(-1, 1); }
+      spr('bio_adm2_knot', o.x, o.y, 1, 0);
+      sprGlow('bio_adm2_knot_glow', o.x, o.y, 1, 0, 0.7 + 0.4 * Math.sin(e.t * 6 + o.side));
+      FL = FL0; ctx.restore();
+    } else {
+      ctx.fillStyle = o.flashT > 0 && (Math.floor(t * 60) & 3) < 2 ? '#fff2d8' : '#c94a62';
+      ctx.beginPath(); ctx.ellipse(o.x, o.y, 15, 19, o.side * 0.25, 0, TAU); ctx.fill();
+      ctx.fillStyle = '#e8dcc8'; ctx.beginPath(); ctx.ellipse(o.x, o.y - 3, 7, 10, o.side * 0.25, 0, TAU); ctx.fill();
+      ctx.fillStyle = '#ffb347'; ctx.fillRect(o.x - 2, o.y - 5, 4, 4);
+    }
+    glowDot(o.x, o.y - 3, 13 + 3 * Math.sin(e.t * 6 + o.side), 'rgba(255,160,70,0.45)');
   }
   ctx.save(); ctx.translate(e.x, e.y);
   const sq = e.heartState === 'brace' ? [1.12, 0.88] : e.heartState === 'flinch' ? [0.94, 1.08] : [1, 1];
