@@ -53,10 +53,14 @@ function hitKick(e, kx, ky, x, y) {
   // its sparks cool down the shared fire ramp as they fly (was a white disc and mint and gold sparks: mint sits beside
   // the player's cyan, gold is the pickups' colour). Steel throws chips in the steel ramp's greys.
   parts.push({ x, y, vx: 0, vy: 0, life: 0.07, max: 0.07, size: e.armor ? 2 : 3, kind: 'hit' });
-  if (parts.length < 900 && Math.random() < 0.6) { const a = Math.PI / 2 + rand(-0.9, 0.9), v = rand(90, 170); parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: rand(0.12, 0.24), max: 0.24, size: rand(1.2, 2), kind: 'hs' }); }
+  // Dec 16 material grammar: same particles, material read. Part sparks tint amber (enemy glow) with no
+  // extra count; tagged flesh swaps its two sparks for slower dark-wine droplets, under enemy bullets.
+  const mat = hitMaterial(e);
+  if (parts.length < 900 && Math.random() < 0.6) { const a = Math.PI / 2 + rand(-0.9, 0.9), v = rand(90, 170); parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: rand(0.12, 0.24), max: 0.24, size: rand(1.2, 2), kind: 'hs', color: mat === 'part' ? '#ffb347' : undefined }); }
   if (e.armor) {
     if (Math.random() < 0.55) for (let i = 0; i < 2; i++) parts.push({ x, y, vx: rand(-90, 90), vy: rand(30, 140), life: rand(0.25, 0.5), max: 0.5, size: rand(1.8, 3) > 2.6 ? 2 : 1, kind: 'chip', color: HIT_CHIP[(i + (Math.random() < 0.5 ? 1 : 0)) % 3] });
-  } else for (let i = 0; i < 2; i++) parts.push({ x, y, vx: rand(-70, 70), vy: rand(10, 110), life: rand(0.1, 0.2), max: 0.2, size: rand(1.5, 2.4), kind: 'hs' });
+  } else if (mat === 'flesh') for (let i = 0; i < 2; i++) parts.push({ x, y, vx: rand(-45, 45), vy: rand(25, 80), life: rand(0.25, 0.4), max: 0.4, size: Math.random() < 0.35 ? 2 : 1, kind: 'chip', color: WINE_DROP[i % 3] });
+  else for (let i = 0; i < 2; i++) parts.push({ x, y, vx: rand(-70, 70), vy: rand(10, 110), life: rand(0.1, 0.2), max: 0.2, size: rand(1.5, 2.4), kind: 'hs', color: mat === 'part' ? '#ffb347' : undefined });
 }
 // Dec 12 (Pat: "a splash of your firing weapon type"): every hit throws a small splash of the shot's own energy back off
 // the surface it struck, in the weapon's own colours: a flat splat where it lands, then droplets that spray back
@@ -99,6 +103,7 @@ function shotSplash(s, x, y, big) {
   }
 }
 const HIT_CHIP = ['#4a5361', '#7f8a98', '#b9c2cc'];   // shared steel ramp (tools/art/onramps.py R['steel'])
+const WINE_DROP = ['#6a2630', '#7d2f3a', '#571e28'];   // Dec 16: dark wine only, never danger-red, for tagged flesh hits
 function kickDecay(e, dt) {
   if (e.jit > 0) e.jit -= dt;
   // badly hurt enemies smoke and spit the odd spark, so you can see which one is about to go

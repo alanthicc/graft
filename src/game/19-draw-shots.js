@@ -739,7 +739,7 @@ function drawBlasts(disc, dot) {
 const HS_RAMP = ['#fffef8', '#ffe2a8', '#ffcc6e', '#ff8c26', '#e04a16'];
 function drawHits(dot) {
   for (const q of parts) {
-    if (q.kind === 'hs') { const a = 1 - q.life / q.max; ctx.fillStyle = HS_RAMP[Math.min(4, Math.floor(a * 5))]; dot(q.x, q.y, 1); }
+    if (q.kind === 'hs') { const a = 1 - q.life / q.max; ctx.fillStyle = q.color || HS_RAMP[Math.min(4, Math.floor(a * 5))]; dot(q.x, q.y, 1); }   // Dec 16: part hits tint existing sparks amber
     else if (q.kind === 'spl') {   // a splash droplet with a one-step tail, cooling down its shot's ramp
       const a = 1 - q.life / q.max, r = q.ramp, i = Math.min(r.length - 2, Math.floor(a * (r.length - 1)));
       ctx.fillStyle = r[Math.min(r.length - 1, i + 2)]; dot(q.x - q.vx * 0.03, q.y - q.vy * 0.03, 1);

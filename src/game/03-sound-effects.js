@@ -451,7 +451,20 @@ const sfx = {
   thornLock() {},
   sowerDie(x) { if (gate('sDie', 120)) bank('en_sowerDie', 0.8, { pan: panX(x), vary: 0.05, verb: 0.15 }); },
   // v49: shots glancing off plating they can't hurt: a dull heavy clank (Pat's pick "Plate"), six takes in turn
-  clang(x) { if (!gate('clang', 45)) return; this.clangN = ((this.clangN || 0) + 1) % CLANG_N; if (!bank('en_clang' + this.clangN, 0.38, { pan: panX(x), vary: 0.06 })) sfx.ping(); },
+  clang(x, vol) { if (!gate('clang', 45)) return; this.clangN = ((this.clangN || 0) + 1) % CLANG_N; if (!bank('en_clang' + this.clangN, vol === undefined ? 0.38 : vol, { pan: panX(x), vary: 0.06 })) sfx.ping(); },
+  // Dec 16 material grammar: bared flesh answers wet and quiet under the recorded hit (tagged targets only).
+  // Reuses the graft wet bank slowed down; fallback is a low thud, never louder than the hit itself.
+  fleshHit(x) {
+    if (!gate('fleshHit', 75)) return;
+    if (bank('gv_wet', 0.16, { pan: panX(x), vary: 0.08, rate: 0.75 })) return;
+    sn(0.05, 0.05, 'lowpass', 500, 200);
+    sv('sine', 130, 70, 0.07, 0.05, { dirt: true });
+  },
+  // Dec 16 sustained-fire tick: climbs with semis (0..7), deliberately under the graze/graft ladders
+  hitTick(x, semis) {
+    if (!gate('hitTick', 60)) return;
+    sv('triangle', 660 * Math.pow(2, (semis || 0) / 12), 0, 0.035, 0.022);
+  },
   // v49: the Stage 2 regulars' own sounds (Pat's yes Nov 30)
   miteDie(x) { if (gate('mDie', 45)) bank('en_miteDie', 0.42, { pan: panX(x), vary: 0.12 }); },
   leechLatch(x) { if (gate('lLatch', 120)) bank('en_leechLatch', 0.55, { pan: panX(x), vary: 0.06 }); },

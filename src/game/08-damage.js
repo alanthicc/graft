@@ -1,10 +1,57 @@
 // ---------- damage ----------
+// Dec 16 material grammar (Pat): feedback-only classification. Armour/flesh/part already had chips, splash,
+// flash and cracks; what was missing was routing. Nothing here changes damage numbers or existing sounds:
+// the recorded hit always plays, material layers sit quietly under it. Flesh is explicit tags only —
+// artery knots and the Admiral heart (crown in Act 3) — never "all bio enemies".
+const FLESH_TYPES = new Set(['adm_artery']);
+function hitMaterial(e) {
+  if (e.armor) return 'armor';
+  if (e.flesh || FLESH_TYPES.has(e.type) || (e.type === 'crown' && e.stage === 3)) return 'flesh';
+  if (e.part || e.bigPart) return 'part';
+  return 'normal';
+}
+// sustained-fire pitch ladder (Pat Dec 16): a quiet tick climbs a semitone per hit on the same sturdy
+// target, capped +7, resetting on target switch or a >0.6 s gap. Volume stays under the graze/graft ladders.
+let hitLadderE = null, hitLadderN = 0, hitLadderT = -9;
+function hitLadder(e) {
+  if (!(e.part || e.bigPart || e.boss || e.armor || (e.maxhp || 0) >= 30)) return;
+  if (e !== hitLadderE || t - hitLadderT > 0.6) { hitLadderE = e; hitLadderN = 0; }
+  hitLadderT = t;
+  sfx.hitTick(e.x, Math.min(hitLadderN, 7));
+  hitLadderN++;
+}
+// threshold beat: one chip burst + crack at 75/50/25% for generic parts/armour only. Targets with bespoke
+// damage beats (Admiral/Ossuary parts, plate blow-off, damaged overlays) are excluded so nothing doubles.
+function hitThreshold(e, prevFrac) {
+  if (!(e.part || e.bigPart || e.armor) || !(e.maxhp >= 30) || e.bio || e.boss) return;
+  const frac = e.hp / e.maxhp;
+  for (let i = 0; i < 3; i++) {
+    const th = 0.75 - i * 0.25, bit = 1 << i;
+    if (prevFrac > th && frac <= th && !(e.matThresh & bit)) {
+      e.matThresh = (e.matThresh || 0) | bit;
+      sfx.crack();
+      if (parts.length < 1000) for (let j = 0; j < 6; j++) {
+        const a = rand(0, TAU), v = rand(60, 170), life = rand(0.25, 0.5);
+        parts.push({ x: e.x, y: e.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v + 30, life, max: life, size: Math.random() < 0.35 ? 2 : 1, kind: 'chip', color: HIT_CHIP[j % 3] });
+      }
+    }
+  }
+}
 function damage(e, d, mult) {
   if (e.invuln || e.dead || cineLocked(e)) return false;
   if (e.absorb && e.absorb(e, d)) return true;
+  const prevFrac = e.maxhp > 0 ? e.hp / e.maxhp : 1;
   d *= stealArmour(e) * (e.dmgK || 1); e.hp -= d; e.flashT = 0.07;
   if (e.hp <= 0) { if (e.onZero && e.onZero(e)) { impact('phase'); return true; } kill(e, mult || 1); }
-  else { sfx.hit(e.x); checkRage(e); }
+  else {
+    sfx.hit(e.x);   // Pat's recorded hit, unchanged, always first
+    const mat = hitMaterial(e);
+    if (mat === 'armor') sfx.clang(e.x, 0.16);        // dormant clang bank, quiet layer under the recorded hit
+    else if (mat === 'flesh') sfx.fleshHit(e.x);      // quiet wet layer, tagged flesh only
+    hitLadder(e);
+    hitThreshold(e, prevFrac);
+    checkRage(e);
+  }
   return true;
 }
 // rage: a boss in its last phase, down to 15% health, makes a last push. A warning, a red glow and pulsing screen
