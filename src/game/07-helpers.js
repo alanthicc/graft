@@ -4,7 +4,7 @@ function addScore(n, flat) {
   // Dec 4 (Pat): extra ships only at 1, 3 and 6 million; every 400,000 handed a good run 20 or more spares
   while (score >= nextExtra) { nextExtra = EXTRA_AT.find(v => v > nextExtra) || Infinity; lives++; sfx.oneup(); showToast('EXTRA SHIP', '#b8ffcf'); }
 }
-function showBanner(text, sub, color, dur) { voiceFor(text); banner = { text, sub: sub || '', t: 0, dur: dur || 2.6, color: color || '#e6f2ea' }; }
+function showBanner(text, sub, color, dur, o) { voiceFor(text); banner = { text, sub: sub || '', t: 0, dur: dur || 2.6, color: color || '#e6f2ea', dip: !!(o && o.dip) }; }   // Q8: dip banners sink the song with them
 // Dec 9: a boss name plate — the boss's name big, with WARNING and its rank as a kicker and its warning line
 // below, so the name is the headline instead of the word WARNING. Same banner slot, same alarm.
 function showNamePlate(name, kind, sub, color, dur) { voiceFor('WARNING'); banner = { text: name, kind: kind || '', sub: sub || '', t: 0, dur: dur || 2.6, color: color || '#e6f2ea', plate: true }; }

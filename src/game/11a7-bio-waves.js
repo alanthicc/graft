@@ -159,8 +159,8 @@ function podForm(kind, n) {
 // ---------- the popcorn, designed ----------
 // Between the timeline's waves a squadron comes every 1.6 s while the screen is thin, in a fixed rotation of shapes
 // and places (it used to be one V at a random spot every 1.3-1.9 s). bioQuiet(s) holds it for a breather.
-let popQuietT = 0, popN = 0;
-function bioQuiet(s) { popQuietT = Math.max(popQuietT, s); }
+let popQuietT = 0, popN = 0, popQuietNoBreath = false;   // Q8: hushes that must not muffle early
+function bioQuiet(s, noBreath) { popQuietT = Math.max(popQuietT, s); if (noBreath) popQuietNoBreath = true; }
 const POP_SEQ = [['v', -1], ['loop', 1], ['v', 1], ['sweep', -1], ['v', 0], ['loop', -1], ['cross'], ['sweep', 1]];
 function bioPopSquad() {
   const [k, s] = POP_SEQ[popN++ % POP_SEQ.length];

@@ -15,7 +15,7 @@ function breathNodes() {
   } catch (e) { return null; }
   return BREATH.lp;
 }
-function breathSet(muffle, sweep) {
+function breathSet(muffle, sweep) {   // sweep = ramp seconds (Q8 banner uses 0.25 in, 0.9 out)
   if (BREATH.on === muffle) return;
   BREATH.on = muffle;
   const lp = breathNodes(); if (!lp) return;
@@ -23,16 +23,19 @@ function breathSet(muffle, sweep) {
   try {
     f.cancelScheduledValues(at); f.setValueAtTime(Math.max(200, f.value), at);
     g.cancelScheduledValues(at); g.setValueAtTime(g.value, at);
-    if (muffle) { f.exponentialRampToValueAtTime(750, at + 0.6); g.linearRampToValueAtTime(0.72, at + 0.6); }
+    if (muffle) { const r = sweep || 0.6; f.exponentialRampToValueAtTime(750, at + r); g.linearRampToValueAtTime(0.72, at + r); }
     else { f.exponentialRampToValueAtTime(top, at + (sweep || 0.9)); g.linearRampToValueAtTime(1, at + (sweep || 0.9) * 0.6); }
   } catch (e) {}
 }
 function bioBreathTick(dt) {
   const bio = bioLook && stageN === 2 && state === 'play' && !bossRef && !victory && !talk;
   if (!bio) { if (BREATH.on) breathSet(false, 0.5); return; }
-  if (popQuietT <= 0) BREATH.done = false;   // a hush that has opened once stays open until it ends
+  if (popQuietT <= 0) { BREATH.done = false; popQuietNoBreath = false; }
+  const bd = banner && banner.dip && banner.t < banner.dur;   // Q8: dip lands with the LASERS banner
+  if (bd) { if (!BREATH.on) breathSet(true, 0.25); BREATH.done = true; return; }
+  if (BREATH.on && BREATH.done && popQuietT <= 0) { breathSet(false, 0.9); return; }
   if (!BREATH.on) {
-    if (popQuietT > 0.6 && !BREATH.done) { BREATH.load0 = bioHeavyLoad(); breathSet(true); }
+    if (popQuietT > 0.6 && !BREATH.done && !popQuietNoBreath) { BREATH.load0 = bioHeavyLoad(); breathSet(true); }
     return;
   }
   if (bioHeavyLoad() > BREATH.load0 + 0.3) { BREATH.done = true; breathSet(false, 0.35); }   // the heavy is here: open fast
