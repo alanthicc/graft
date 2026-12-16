@@ -117,22 +117,29 @@ function hangarZoom(on) {
   if (on) { ctx.save(); ctx.translate(180, HANGAR_Y); ctx.scale(HANGAR_Z, HANGAR_Z); ctx.translate(-180, -HANGAR_Y); } else ctx.restore();
 }
 function drawHangar() {
-  if (wpnOn()) { drawWeaponPick(); return; }
-  const info = HANGAR_INFO[SHIP] || HANGAR_INFO[0];
-  plate(24, 14, W - 48, 34, { c: 6, vein: true, node: W / 2 });
-  steelText('CHOOSE YOUR SHIP', W / 2, 38, 16);
-  txt(MODE.name, W - 36, 36, 7, MODE.key === 'arcade' ? UI.amber : UI.seed, 'right', FM, 500);
-  const ph = hg.t < 0.8 ? 'BARE JET' : hg.t < 3.2 ? 'GRAFTING  ' + hg.n + ' / 36' : focusing ? 'FOCUS' : 'OPEN';
-  txt(ph, W / 2, 66, 8, focusing ? '#9fd8ff' : UI.sub, 'center', FM, 500);
-  plate(24, 510, W - 48, 102, { c: 8, vein: true, node: W / 2 });
-  chevron(40, 546, -1, UI.red); chevron(W - 40, 546, 1, UI.red);
-  txt((SHIP + 1) + ' / ' + SHIPS.length, W / 2, 528, 7, UI.mute, 'center', FM, 500);
-  txt(info[0], W / 2, 550, 16, UI.txt, 'center', FD, 600);
-  txt(info[1], W / 2, 566, 7, UI.soft, 'center', FM, 500);
-  txt(info[2], W / 2, 578, 7, '#9fd8ff', 'center', FM, 500);
-  txt('FOCUS ' + (SHIP_FOCUS_WORD[SHIP] || 'MEDIUM'), W / 2 - 8, 591, 7, '#9fd8ff', 'right', FM, 500);
-  txt('HI ' + pad(hiscore, 8), W / 2 + 8, 591, 7, UI.amber, 'left', FM, 500);
-  txt(padMode ? (padPS ? 'LEFT/RIGHT: SHIP   CROSS: FLY   CIRCLE: BACK' : 'LEFT/RIGHT: SHIP   A: FLY   B: BACK') : touchMode ? 'Tap the sides to change ship, the middle to fly' : 'LEFT/RIGHT: SHIP   ENTER: FLY   ESC: BACK', W / 2, 604, 7, UI.mute, 'center', FM, 500);
+  // Dec 16 (Pat): hero painting, weapon name at top where GRAFT sat (scroll
+  // there), tall BASIC / FOCUS preview windows up under the HANGAR header.
+  const bio = wpnOn(), gun = bio ? bioWpn : SHIP;
+  const name = bio ? WPN[gun].name : (HANGAR_INFO[SHIP] || HANGAR_INFO[0])[0];
+  const desc = bio ? [WPN[gun].a, WPN[gun].b] : [(HANGAR_INFO[SHIP] || HANGAR_INFO[0])[1], (HANGAR_INFO[SHIP] || HANGAR_INFO[0])[2]];
+  const names = bio ? WPN.map(w => w.name) : SHIPS;
+  const r = bio ? wpnRamp() : SPLASH_RAMP[['cyan','blue','lilac','mint','pearl'][gun] || 'cyan'];
+  if (!uiHeroBg()) dim(0.25);
+  txt('HANGAR', 24, 36, 11, 'rgba(238,232,216,0.9)', 'left', FD, 600);
+  txt(MODE.name, W - 24, 36, 8, MODE.key === 'arcade' ? UI.amber : UI.seed, 'right', FM, 500);
+  const prev = names[(gun + names.length - 1) % names.length], next = names[(gun + 1) % names.length];
+  txt(prev, 58, 82, 10, 'rgba(232,237,242,0.45)', 'center', FD, 600);
+  txt(next, W - 58, 82, 10, 'rgba(232,237,242,0.45)', 'center', FD, 600);
+  chevron(22, 76, -1, r[1]); chevron(W - 22, 76, 1, r[1]);
+  steelText(name, W / 2, 88, 34, '#ffffff', r[2], null);
+  uiSash(W / 2, 98, 190);
+  uiToken('hangar', W / 2 + pixTextWidth(name, 34) / 2 + 26, 76);
+  uiPreviewWindow(18, 118, 158, 392, 'BASIC', gun, false, r[1]);
+  uiPreviewWindow(184, 118, 158, 392, 'FOCUS', gun, true, r[1]);
+  txt(desc[0], W / 2, 532, 9, '#ffffff', 'center', FM, 500);
+  txt(desc[1], W / 2, 547, 8, r[1], 'center', FM, 500);
+  txt((gun + 1) + ' / ' + names.length + '   FOCUS ' + (SHIP_FOCUS_WORD[gun] || 'MEDIUM') + '   HI ' + pad(hiscore, 8), W / 2, 568, 8, 'rgba(238,232,216,0.85)', 'center', FM, 500);
+  txt(padMode ? (padPS ? 'LEFT/RIGHT: ' + (bio ? 'WEAPON' : 'SHIP') + '   CROSS: FLY   CIRCLE: BACK' : 'LEFT/RIGHT: ' + (bio ? 'WEAPON' : 'SHIP') + '   A: FLY   B: BACK') : touchMode ? 'Tap the sides to change, the middle to fly' : 'LEFT/RIGHT: ' + (bio ? 'WEAPON' : 'SHIP') + '   ENTER: FLY   ESC: BACK', W / 2, 590, 7, 'rgba(220,228,238,0.7)', 'center', FM, 500);
 }
 function hangarKey(e) {
   e.preventDefault(); if (e.repeat) return;
@@ -142,22 +149,4 @@ function hangarKey(e) {
   else if (e.code === 'Escape' || e.code === 'Backspace' || isPauseKey(e.code)) hangarBack();
   else if (e.code === 'Enter' || e.code === 'NumpadEnter' || e.code === 'Space' || e.code === 'KeyZ' || act === 'release') hangarGo();
 }
-function hangarTap(gx, gy) { if (gy > 120 && gx < W / 4) hangarShip(-1); else if (gy > 120 && gx > W * 3 / 4) hangarShip(1); else if (gy > 60) hangarGo(); else hangarBack(); }
-// the weapon select (bio Stage 2, test build): same layout as the ship select, worded for weapons, in the weapon's colour
-function drawWeaponPick() {
-  const w = WPN[bioWpn] || WPN[0], r = wpnRamp();
-  plate(24, 14, W - 48, 34, { c: 6, vein: true, node: W / 2 });
-  steelText('CHOOSE YOUR WEAPON', W / 2, 38, 16);
-  txt(MODE.name, W - 36, 36, 7, MODE.key === 'arcade' ? UI.amber : UI.seed, 'right', FM, 500);
-  const ph = hg.t < 0.8 ? 'NO GRAFT' : hg.t < 3.2 ? 'GRAFTING  ' + hg.n + ' / 36' : focusing ? 'FOCUS' : 'FULL GRAFT';
-  txt(ph, W / 2, 66, 8, focusing ? r[1] : UI.sub, 'center', FM, 500);
-  plate(24, 510, W - 48, 102, { c: 8, vein: true, node: W / 2 });
-  chevron(40, 546, -1, UI.red); chevron(W - 40, 546, 1, UI.red);
-  txt((bioWpn + 1) + ' / ' + WPN.length, W / 2, 528, 7, UI.mute, 'center', FM, 500);
-  txt(w.name, W / 2, 550, 16, r[1], 'center', FD, 600);
-  txt(w.a, W / 2, 566, 7, UI.soft, 'center', FM, 500);
-  txt(w.b, W / 2, 578, 7, r[2], 'center', FM, 500);
-  txt('FOCUS ' + (SHIP_FOCUS_WORD[bioWpn] || 'MEDIUM'), W / 2 - 8, 591, 7, r[2], 'right', FM, 500);
-  txt('HI ' + pad(hiscore, 8), W / 2 + 8, 591, 7, UI.amber, 'left', FM, 500);
-  txt(padMode ? (padPS ? 'LEFT/RIGHT: WEAPON   CROSS: FLY   CIRCLE: BACK' : 'LEFT/RIGHT: WEAPON   A: FLY   B: BACK') : touchMode ? 'Tap the sides to change weapon, the middle to fly' : 'LEFT/RIGHT: WEAPON   ENTER: FLY   ESC: BACK', W / 2, 604, 7, UI.mute, 'center', FM, 500);
-}
+function hangarTap(gx, gy) { if (gy < 52 && gx < 90) hangarBack(); else if (gx < W / 4) hangarShip(-1); else if (gx > W * 3 / 4) hangarShip(1); else hangarGo(); }

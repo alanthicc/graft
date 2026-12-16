@@ -98,8 +98,8 @@ function pollPad() {
   else if (down(0) && state !== 'play') primaryAction();
   if (down(8)) setMusic(!musicOn);
   if (down(11)) { rumbleOn = !rumbleOn; store('graft.rumble', rumbleOn ? '1' : '0'); showToast(rumbleOn ? 'RUMBLE ON' : 'RUMBLE OFF', '#7fe0b0'); if (rumbleOn) rumble(0.5, 0.5, 160); }
-  if (state === 'title' && ((ax < -0.6 && padPrevAx >= -0.6) || (ax > 0.6 && padPrevAx <= 0.6))) toggleMode(ax < 0 ? -1 : 1);
-  if (state === 'title' && ((ay < -0.6 && padPrevAy >= -0.6) || (ay > 0.6 && padPrevAy <= 0.6))) toggleStage(ay < 0 ? -1 : 1);
+  if (state === 'title' && ((ax < -0.6 && padPrevAx >= -0.6) || (ax > 0.6 && padPrevAx <= 0.6))) titleAdjust(ax < 0 ? -1 : 1);
+  if (state === 'title' && ((ay < -0.6 && padPrevAy >= -0.6) || (ay > 0.6 && padPrevAy <= 0.6))) titleMove(ay < 0 ? -1 : 1);
   if (state === 'paused' && ((ay < -0.6 && padPrevAy >= -0.6) || (ay > 0.6 && padPrevAy <= 0.6))) pauseMove(ay < 0 ? -1 : 1);
   if (state === 'paused' && down(1)) togglePause();
   padPrev = now; padPrevAx = ax; padPrevAy = ay;
@@ -121,12 +121,7 @@ window.addEventListener('pointerdown', (e) => {
   if (state === 'goals') { goalsTap(gx, gy); return; }
   if (state === 'hangar') { hangarTap(gx, gy); return; }
   if (talk && state === 'play') { talkNext(); return; }
-  if (state === 'title') {
-    if (gy > 470 && gy < 512) { toggleMode(1); return; }
-    if (gy >= 512 && gy < 546) { toggleStage(1); return; }
-    if (gy >= 600 && gy < 626) { if (gx >= W * 0.62) openGallery(); else if (gx >= W * 0.37) openGoals(); else openOptions('title'); return; }
-    if (gy >= 566 && gy < 590) { openScores(); return; }
-  }
+  if (state === 'title') { titleTap(gx, gy); return; }
   if (state === 'paused') { const i = Math.floor((gy - PAUSE_Y0 + PAUSE_DY / 2) / PAUSE_DY); if (i >= 0 && i < pauseRows().length) pauseSelect(i); else togglePause(); return; }
   if (state !== 'play') { primaryAction(); return; }
   if (movePtr === null) { movePtr = e.pointerId; lastPX = e.clientX; lastPY = e.clientY; }

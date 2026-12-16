@@ -171,56 +171,32 @@ function dim(a) { ctx.fillStyle = 'rgba(5,6,9,' + a + ')'; ctx.fillRect(0, 0, W,
 // Dec 2 (Pat): the title's Lancer shows every plate ripened to bone, the full graft
 const DEMO = (() => { const l = []; for (let ri = 0; ri < 3; ri++) for (let si = 0; si < RING_N[ri]; si++) l.push({ ring: ri, slot: si, age: RIPE_TIME + 9 }); return l; })();
 function drawTitle() {
-  dim(0.1);
-  drawTitleLogoGlow(W / 2, 150);
-  steelText('GRAFT', W / 2, 150, 54, '#eef1f5', '#7f8a98', UI.red);
-  drawTitleLogoFx(W / 2, 150);
-  plate(W / 2 - 84, 160, 168, 6, { c: 2, rivets: false });
-  ctx.fillStyle = UI.vein; ctx.fillRect(W / 2 - 78, 162.5, 156, 0.5); uiNode(W / 2, 162.75, 1.6);
-  txt('A VERTICAL SHOOTER  ·  ' + LAST_STAGE + ' STAGES', W / 2, 184, 9, UI.sub, 'center', FM, 500);
-  const cx = W / 2, cy = 262 + Math.sin(t * 1.6) * 4;
-  drawArmour(cx, cy, DEMO, 'under', 1.45);
-  drawShip(cx, cy, 1.45);
-  drawArmour(cx, cy, DEMO, 'over', 1.45);
-  if (!lpArt()) drawShellAt(cx, cy, DEMO.map(g => { const a = g.slot * TAU / RING_N[g.ring] + ringRot[g.ring], r = RING_R[g.ring] * 1.3; return Object.assign({ pos: [cx + Math.cos(a) * r, cy + Math.sin(a) * r] }, g); }), 1.3);
-  ctx.fillStyle = '#fff'; if (PIX) pxDisc(cx, cy, 2.2); else { ctx.beginPath(); ctx.arc(cx, cy, 2.2, 0, TAU); ctx.fill(); }
-  const lines = [
-    ['Only the white core kills you.', UI.txt],
-    ['Brush past pink seeds to graft them on.', '#ff8fbf'],
-    ['Grafts ripen to amber and score more.', '#ffd79a'],
-    ['Each ring you grow slows you down.', UI.soft],
-    [padMode ? (padPS ? 'CROSS: tap sheds the outer ring,' : 'A: tap sheds the outer ring,') : touchMode ? 'RELEASE: tap sheds the outer ring,' : 'X: tap sheds the outer ring,', UI.soft],
-    ['hold fires the whole shell. 12+ builds chain.', UI.soft],
-    ['Red thorns crack grafts. Dodge them.', UI.red],
-    [padMode ? (padPS ? 'Stick or d-pad flies. Hold R1 to focus.' : 'Stick or d-pad flies. Hold RB to focus.') : touchMode ? 'Drag to fly. FOCUS slows you down.' : 'Arrows or WASD fly. Hold Shift to focus.', UI.soft],
-  ];
-  plate(26, 334, W - 52, 138, { c: 7, vein: true, node: 40, ph: 0.2 });
-  lines.forEach((l, i) => txt(l[0], W / 2, 352 + i * 14.5, 10, l[1], 'center', FM, 500));
-  plate(56, 478, 248, 32, { c: 5 });
-  const pl = 0.5 + 0.5 * Math.sin(t * 4);
-  for (let i = 0; i < 2; i++) { chevron(72 - i * 4, 494, -1, i ? UI.vein : UI.red); chevron(288 + i * 4, 494, 1, i ? UI.vein : UI.red); }
-  txt(MODE.name, W / 2, 494, 12, MODE.key === 'arcade' ? UI.amber : UI.seed, 'center', FD, 600);
-  txt(MODE.desc, W / 2, 505, 7, UI.soft, 'center', FM, 500);
-  // the stage pick, for testing and for jumping back in
-  // Dec 4 (Pat): as wide as the mode box, so the longest picks and their grade never run into the diamonds
-  plate(56, 516, 248, 24, { c: 4 });
-  diamond(68, 528, 2.5, UI.red); diamond(292, 528, 2.5, UI.red);
+  // Dec 16 (Pat): the hero painting is the title; quiet rows lower-left,
+  // token cursor on the right, sash flowing under GRAFT. No box, no slogan.
+  const hero = uiHeroBg();
+  if (!hero) dim(0.1);
+  steelText('GRAFT', W / 2, 92, 52, '#f2f4f6', '#8a97a5', '#a83246');
+  uiSash(W / 2, 104, 210);
+  txt('PINK GRAFTS  ·  RED CRACKS  ·  GOLD PAYS', W / 2, 128, 8, 'rgba(238,232,216,0.85)', 'center', FM, 500);
   const gr = startKind !== 'run' && startKind !== 'rush' && store('graft.grade.' + MODE.key + '.' + startStage);
-  txt(stagePickLabel(), W / 2, 531, startKind === 'run' ? 10 : 9, startKind === 'run' ? UI.txt : startKind === 'boss' ? UI.amber : startKind === 'mid' ? '#9fd8ff' : startKind === 'late' ? '#c9a8ff' : startKind === 'rush' ? '#ff6b7e' : '#ff9cc8', 'center', FD, 600);
-  if (gr) txt(gr, 284, 531, 9, GRADE_COL[gr] || UI.soft, 'right', FD, 600);
-  const gb = (startKind === 'boss' || startKind === 'rush') && (startKind === 'rush' ? null : guardianBest(startStage));
-  if (startKind === 'run') { drawStar(W / 2 - 30, 546, 4, true); txt(starCount() + ' / ' + GOAL_COUNT + ' STARS', W / 2 - 22, 549, 7, UI.soft, 'left', FM, 500); }
-  else if (startKind !== 'boss' && startKind !== 'rush') drawStageStars(startStage, W / 2, 546, 3.6);
-  if (gb && gb.t) txt('BEST ' + fmtClock(gb.t) + '  ·  NO-HIT ' + gb.c + ' / ' + gb.n, W / 2, 548, 7, UI.soft, 'center', FM, 500);
-  ctx.globalAlpha = 0.55 + 0.45 * pl; txt(prompt2('TO LAUNCH'), W / 2, 566, 13, UI.amber, 'center', FD, 600); ctx.globalAlpha = 1;
+  const rows = [
+    ['LAUNCH', prompt2('').trim()],
+    ['MODE', MODE.name],
+    ['STAGE', stagePickLabel() + (gr ? '  ' + gr : '')],
+    ['OPTIONS', padMode ? (padPS ? 'TRIANGLE' : 'Y') : touchMode ? '' : 'O'],
+    ['GOALS', starCount() + ' / ' + GOAL_COUNT + ' STARS'],
+    ['GALLERY', padMode ? (padPS ? 'CIRCLE' : 'B') : touchMode ? '' : 'G'],
+  ];
+  rows.forEach((r, i) => {
+    const y = TITLE_Y0 + i * TITLE_DY, sel = i === titleRow;
+    if (sel) { ctx.fillStyle = 'rgba(10,14,22,0.45)'; ctx.fillRect(34, y - 14, 292, 21); ctx.fillStyle = '#c8a35e'; ctx.fillRect(44, y + 5, 190, 1); }
+    txt(r[0], 46, y, sel ? 13 : 11, sel ? '#ffffff' : 'rgba(232,237,242,0.78)', 'left', FD, 600);
+    if (r[1]) txt(r[1], 300, y, 9, sel ? '#ffe2a8' : 'rgba(220,228,238,0.72)', 'right', FM, 500);
+  });
+  uiToken('title', 330, TITLE_Y0 + titleRow * TITLE_DY - 4);
   const top = topList()[0];
-  txt('HI ' + pad(top ? Math.max(top.s, hiscore) : hiscore, 8) + '  ' + (top ? top.n + '  ' : '') + MODE.name + '  ' + SHIPS[SHIP], W / 2, 582, 10, UI.sub, 'center');
-  txt(padMode ? (padPS ? 'D-PAD: DIFFICULTY / STAGE   SQUARE: TOP TEN' : 'D-PAD: DIFFICULTY / STAGE   X: TOP TEN') : touchMode ? 'Tap a box to change it.  Tap HI for the top ten.' : 'LEFT/RIGHT: DIFFICULTY   UP/DOWN: STAGE   H: TOP TEN   G: GALLERY', W / 2, 595, 7, UI.mute, 'center', FM, 500);
-  // Dec 4: three boxes, the goals in the middle
-  const box = (x, label, key) => { plate(x, 603, 88, 20, { c: 4, rivets: false }); txt(label, x + (key ? 38 : 44), 616, 9, UI.soft, 'center', FD, 600); if (key) txt(key, x + 84, 616, 6.5, UI.mute, 'right', FM, 500); };
-  box(42, 'OPTIONS', padMode ? (padPS ? '△' : 'Y') : touchMode ? '' : 'O');
-  box(136, 'GOALS', padMode ? (padPS ? 'R1' : 'RB') : touchMode ? '' : 'T');
-  box(230, 'GALLERY', padMode ? (padPS ? '○' : 'B') : touchMode ? '' : 'G');
+  txt('HI ' + pad(top ? Math.max(top.s, hiscore) : hiscore, 8) + '  ' + (top ? top.n + '  ' : '') + SHIPS[SHIP], 46, 622, 9, 'rgba(238,232,216,0.8)', 'left');
+  txt(padMode ? 'STICK: MOVE / CHANGE   CROSS: PICK' : touchMode ? 'Tap a row. Tap again to pick.' : 'UP/DOWN: MOVE   LEFT/RIGHT: CHANGE   ENTER: PICK', W / 2, 636, 7, 'rgba(220,228,238,0.65)', 'center', FM, 500);
 }
 // a centred steel card for the end and pause screens
 function card(y, h) { plate(30, y, W - 60, h, { c: 8, vein: true, node: W / 2 }); }
@@ -417,7 +393,7 @@ function render() {
   if (fa > 0) { ctx.fillStyle = 'rgba(255,245,225,' + Math.min(0.6, fa * 2).toFixed(2) + ')'; ctx.fillRect(-20, -20, W + 40, H + 40); }
   ctx.setTransform(sx, 0, 0, sy, 0, 0);
   if (state === 'title') drawTitle();
-  else if (onTitle()) { dim(0.35); drawOptions(); }
+  else if (onTitle()) drawOptions();
   else if (state === 'names') drawNames();
   else if (state === 'scores') drawScores();
   else if (state === 'goals') drawGoals();

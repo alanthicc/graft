@@ -131,7 +131,7 @@ function togglePause() {
 }
 function primaryAction() {
   ensureAudio();
-  if (state === 'title') openHangar();
+  if (state === 'title') titleActivate();
   else if (state === 'paused') pauseSelect();
   else if (state === 'over' && contLeft > 0) { if (stateT > 0.5) takeContinue(); }
   else if (state === 'over' && stateT > 1.2) { if (!practice && scoreQualifies(score)) startNames(String(stageN)); else startGame(); }

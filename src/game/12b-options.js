@@ -127,14 +127,18 @@ const OPT_LABEL = { mode: 'DIFFICULTY', music: 'MUSIC', sfx: 'EFFECTS', graftsnd
   up: 'UP', down: 'DOWN', left: 'LEFT', right: 'RIGHT', focus: 'FOCUS', release: 'RELEASE', pause: 'PAUSE', reset: 'RESET TO DEFAULTS' };
 function drawOptions() {
   opt.t += 1 / 60;
-  if (optFrom === 'paused') dim(0.6);
+  // Dec 16 (Pat): options from the title sit on the hero painting; from
+  // pause they keep the darkened game, like pause itself
+  if (optFrom === 'paused') dim(0.6); else uiHeroBg();
   const rows = optRows(), h = 96 + rows.length * OPT_DY;
-  plate(24, OPT_Y0 - 66, W - 48, h, { c: 8, vein: true, node: W / 2 });
-  steelText(opt.page === 'main' ? 'OPTIONS' : 'CONTROLS', W / 2, OPT_Y0 - 30, 24);
+  ctx.fillStyle = 'rgba(8,12,20,0.62)'; ctx.fillRect(18, OPT_Y0 - 72, W - 36, h + 12);
+  ctx.strokeStyle = 'rgba(232,237,242,0.3)'; ctx.lineWidth = 1; ctx.strokeRect(18.5, OPT_Y0 - 71.5, W - 37, h + 11);
+  steelText(opt.page === 'main' ? 'OPTIONS' : 'CONTROLS', W / 2, OPT_Y0 - 34, 26, '#f2f4f6', '#8a97a5', null);
+  uiSash(W / 2, OPT_Y0 - 24, 170);
   if (opt.page === 'controls') { txt('KEY', 214, OPT_Y0 - 12, 8, opt.col ? UI.mute : UI.amber, 'center', FD, 600); txt('PAD', 290, OPT_Y0 - 12, 8, opt.col ? UI.amber : UI.mute, 'center', FD, 600); }
   rows.forEach((r, i) => {
     const y = OPT_Y0 + i * OPT_DY, sel = i === opt.row, lock = r === 'mode' && optFrom === 'paused';
-    if (sel) { plate(36, y - 11, W - 72, 20, { c: 3, rivets: false }); chevron(46, y - 1, 1, UI.red); }
+    if (sel) { ctx.fillStyle = 'rgba(255,255,255,0.09)'; ctx.fillRect(30, y - 11, W - 60, 20); ctx.fillStyle = '#c8a35e'; ctx.fillRect(44, y + 7, 150, 1); }
     const lc = lock ? UI.mute : sel ? UI.txt : UI.soft;
     txt(OPT_LABEL[r], 56, y + 3, 10, lc, 'left', FD, 600);
     if (opt.page === 'main') {
@@ -155,6 +159,7 @@ function drawOptions() {
       txt(pv, 290, y + 3, 9, sel && opt.col === 1 ? UI.amber : PADBIND[r] ? UI.soft : UI.mute, 'center', FD, 600);
     }
   });
+  uiToken('options', 334, OPT_Y0 + opt.row * OPT_DY - 2);
   const hy = OPT_Y0 + rows.length * OPT_DY + 12;
   const hint = opt.listen ? (opt.listen.pad ? 'Press a pad button.  ESC cancels.' : 'Press a key.  ESC cancels.')
     : touchMode && !padMode ? 'Tap a row to change it.  Tap outside to go back.'
