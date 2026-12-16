@@ -394,7 +394,7 @@ const TL2B = [
   [80.4, () => { bioShell(80, { ty: 120 }); bioShell(280, { ty: 145 }); }, 'H'],
   // PARKED Dec 14 (Pat: reset — not in love with the design). Hive carrier was here at 78.4; bioHive/art kept in 11a4, not deleted. Later waves moved earlier to close the gap.
   [82.8, () => spearRow(5), 'H'],
-  [84.6, () => { loopChain(W / 2 - 110, 5, 1); loopChain(W / 2 + 110, 5, -1); }],
+  [84.6, () => latticeVeil()],   // Dec 16: Lattice Veil replaces the loop chains — counter-turning sheets, thread the diamonds
   [85.8, () => { spearPair(120, { hp: 22 }); sutureZipper(5, true); }, 'H'],   // Dec 16: zipper callback, mirrored, in the run-in
   [87.4, () => fighterSnake('both', 6)],
   // Dec 14 evening (pacing audit rec 7, Pat picked it): the feed pod shared its beat with the 87.6 sweeps,

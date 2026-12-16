@@ -200,6 +200,16 @@ function sutureZipper(rows, flip) {
   }
 }
 
+// Dec 16 LATTICE VEIL (Pat: all of them): two counter-turning seed sheets cross into travelling
+// diamonds in the run-in. Sparse and slow on purpose — three veils, 8 seeds a sheet — so the gaps
+// stay threadable and grazable under crescendo load; no red, the spear row before it was punctuation.
+function latticeVeil() {
+  for (let i = 0; i < 3; i++) later(i * 0.6, () => {
+    lattice(96, 64, 8, 74, i * 0.42, 0.34);
+    lattice(264, 64, 8, 74, -i * 0.42 + 0.4, -0.34);
+  });
+}
+
 // ---------- the popcorn, designed ----------
 // Between the timeline's waves a squadron comes every 1.6 s while the screen is thin, in a fixed rotation of shapes
 // and places (it used to be one V at a random spot every 1.3-1.9 s). bioQuiet(s) holds it for a breather.
