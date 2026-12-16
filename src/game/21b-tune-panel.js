@@ -1,7 +1,7 @@
 // ---------- Q3: test-only tuning panel ----------
 // This whole file is excluded from the normal build by tools/build.mjs. Pat can tune the numbers below
 // while flying the test link, screenshot the changed-values line at the top, and send it back to bake in.
-const TUNE_DEFAULTS = { siphonR: 45, siphonPull: 160, frenzyWindow: 1.0, faceHp: 340, heartHp: 500, artHp: 150,
+const TUNE_DEFAULTS = { siphonR: 45, siphonPull: 160, frenzyWindow: 1.0, faceHp: 340, heartHp: 500,
   sweepPeriod: 5.0, spiralPeriod: 0.24, wallCamp: 1.5, gameSpeed: 1.0, invincible: false };
 const TUNE_KNOBS = [
   { key: 'siphonR', code: 'SR', name: 'SIPHON R', step: 5, min: 10, max: 120, dec: 0 },
@@ -9,7 +9,6 @@ const TUNE_KNOBS = [
   { key: 'frenzyWindow', code: 'FW', name: 'FRENZY WINDOW', step: 0.1, min: 0.1, max: 3, dec: 1 },
   { key: 'faceHp', code: 'FHP', name: 'FACE HP', step: 20, min: 20, max: 1200, dec: 0 },
   { key: 'heartHp', code: 'HHP', name: 'HEART HP', step: 50, min: 50, max: 2000, dec: 0 },
-  { key: 'artHp', code: 'AHP', name: 'ARTERY HP', step: 10, min: 10, max: 600, dec: 0 },
   { key: 'sweepPeriod', code: 'SW', name: 'FACE SWEEP', step: 0.5, min: 0.5, max: 15, dec: 1 },
   { key: 'spiralPeriod', code: 'FS', name: 'FACE SPIRAL', step: 0.02, min: 0.04, max: 1, dec: 2 },
   { key: 'wallCamp', code: 'WC', name: 'WALL CAMP', step: 0.25, min: 0.25, max: 6, dec: 2 },
@@ -49,7 +48,7 @@ function tuneApplyLiveHp() {
   if (!e || e.type !== 'crown') return;
   const scale = (o, max) => { if (!o || o.dead) return; const f = o.maxhp > 0 ? clamp(o.hp / o.maxhp, 0, 1) : 1; o.maxhp = max; o.hp = Math.max(1, Math.round(max * f)); };
   scale(e.face, TUNE.faceHp);
-  if (e.stage === 3) { scale(e, TUNE.heartHp); for (const o of e.arteries || []) scale(o, TUNE.artHp); e.childMax = TUNE.artHp * 2; }
+  if (e.stage === 3) { scale(e, TUNE.heartHp); e.childMax = 0; }
 }
 function tuneAdjust(i, dir) {
   const k = TUNE_KNOBS[i]; if (!k) return;
@@ -127,7 +126,6 @@ function tuneJump(phase) {
       else {
         admAct3Start(e); e.tt = 1.7; e.hullY = -120;
         if (phase === 'death') {
-          for (const o of e.arteries || []) killPart(o);
           e.invuln = false; e.hp = 1; damage(e, 9999, 1);
         }
       }

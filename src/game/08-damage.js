@@ -2,8 +2,8 @@
 // Dec 16 material grammar (Pat): feedback-only classification. Armour/flesh/part already had chips, splash,
 // flash and cracks; what was missing was routing. Nothing here changes damage numbers or existing sounds:
 // the recorded hit always plays, material layers sit quietly under it. Flesh is explicit tags only —
-// artery knots and the Admiral heart (crown in Act 3) — never "all bio enemies".
-const FLESH_TYPES = new Set(['adm_artery']);
+// knot-art fin roots and the Admiral heart (crown in Act 3) — never "all bio enemies".
+const FLESH_TYPES = new Set(['adm_root']);
 function hitMaterial(e) {
   if (e.armor) return 'armor';
   if (e.flesh || FLESH_TYPES.has(e.type) || (e.type === 'crown' && e.stage === 3)) return 'flesh';

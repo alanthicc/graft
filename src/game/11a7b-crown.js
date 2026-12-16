@@ -6,7 +6,7 @@
 // starboard bay, then chest (fin roots gate the heart). Bite held out. The old act 1 keel climb was cut
 // on Pat's verdict; admAct1/organs remain below, unspawned.
 const CR_ORG_N = 9, CR_ORG_HP = 60, CR_SPD = 0.13, CR_FAST = 2.4, CR_ENTER = 3.2;
-const ADM_BAY_HP = 255, ADM_SC = 1.35, ADM_ROOT_HP = 220, ADM_BATT_HP = 160;   // face/heart/artery HP read TUNE (Q3)   // Q0 Dec 15 (Pat): heart 650→500, phase was ~45% of fight; face fight bay/battery trimmed ~15%   // rig slice: 330 art px -> ~445 wide, wingtips off-screen (Pat: bigger even if off-screen)
+const ADM_BAY_HP = 255, ADM_SC = 1.35, ADM_ROOT_HP = 220, ADM_BATT_HP = 160;   // face/heart HP read TUNE (Q3)   // Q0 Dec 15 (Pat): heart 650→500, phase was ~45% of fight; face fight bay/battery trimmed ~15%   // rig slice: 330 art px -> ~445 wide, wingtips off-screen (Pat: bigger even if off-screen)
 // Dec 14 spectacle rig (Pat: hull double 880x1250 layout, three keeper parts): layout px -> game units
 const ADM2 = 0.82, ADM2_HULL_SC = 1, ADM2_SH_SC = 1, ADM2_HEART_SC = 1, ADM2_FREE_SC = 1;   // sprites baked at drawn size (Claude pixel rule)
 const CR_ORG_A = (i) => -1.3 - 0.45 * i, CR_KNOT_A = -5.55, CR_KNOT_Y = 150;
@@ -310,35 +310,18 @@ function admAct3Start(e) {
   e.stage = 3; e.tt = 0; e.em = {}; e.bite = null; e.ret = null; e.curt = null;
   for (const o of [...e.bays, ...(e.batts || []), ...(e.roots || []), ...(e.face ? [e.face] : [])]) if (!o.dead) { o.dead = true; o.gone = true; }
   for (const o of e.doors || []) { o.dead = true; o.gone = true; }
-  e.invuln = true; e.hp = e.maxhp = TUNE.heartHp; e.childMax = TUNE.artHp * 2; e.boxes = [[0, 0, 34]];
+  // Dec 16 Pat trim: no floating artery orbs gating the heart — it disengages directly fightable.
+  // Knot art moved to the chest fin roots (curtain phase), mechanics/gates unchanged there.
+  e.invuln = false; e.hp = e.maxhp = TUNE.heartHp; e.childMax = 0; e.boxes = [[0, 0, 34]];
   e.hullY = e.y; e.x = 180; e.y = 210; e.heartState = 'stalk'; e.flinchT = 0; e.braceT = 0; e.ringT = 2.0; e.lastHp = e.hp; e.lastGrafts = graftCount();
-  e.arteries = [-1, 1].map((side, i) => {   // two side knots beside heart: never shielded by invuln heart body
-    const o = spawn({ type: 'adm_artery', part: true, bigPart: true, parent: e, big: true, noTouch: true, side,
-      x: e.x + side * 108, y: e.y - 8, hp: TUNE.artHp, maxhp: TUNE.artHp, score: 8000, em: {}, tt: 0, boxes: [],
-      update(o, dt) { o.t += dt; const p = o.parent;
-        o.ax = 180 + o.side * 118; o.ay = p.hullY + 100;
-        o.x = p.x + o.side * 108 + Math.sin(o.t * 2.1 + o.side) * 5;
-        o.y = p.y - 8 + Math.cos(o.t * 1.7 + o.side) * 5;
-        o.avail = p.stage === 3 && admAvail(o); o.invuln = !o.avail;
-        if (o.avail && !p.dying) { o.tt += dt;
-          bioEvery(o, 'fan', 2.8, 1.2 + i * 0.5, () => { const aa = aim(o.x, o.y); for (let j = -1; j <= 1; j++) eshotX(o.x, o.y + 18, aa + j * 0.16, 112, { look: 1 }); }); } },
-      draw() {},
-      onDeath(o) { partBlast(o.x, o.y, 30, 6, 0); bioSfx.snap(true); spark(o.x, o.y, 28, '#ff8fa8', 260);
-        for (let j = 0; j < 8; j++) eshotX(o.x, o.y, Math.PI / 2 + (j - 3.5) * 0.22, 92, { look: 0 });   // snap whip: pink seed spray
-        o.parent.flinchT = Math.max(o.parent.flinchT || 0, 0.45); } });
-    o.boxes = [[0, 0, 15]];
-    bioMark(() => ({ x: o.x, y: o.y, r: 24, live: !o.dead && e.stage === 3, broke: o.dead, hit: o.flashT > 0, lk: lockOn === o, ready: !!o.avail }), 0.2 + i * 0.3);
-    return o;
-  });
-  e.pods = e.arteries;   // legacy readers: gate is arteries now, no orbiting crescents
+  e.arteries = []; e.pods = [];   // legacy readers: no gate parts in Act 3 any more
   flash = Math.max(flash, FLASH_WASH + 0.04); cancelBullets();
   sfx.boom(true, e.x); bioSfx.groan && bioSfx.groan(); tone(30, 1.8, 'sawtooth', 0.13, 0.8);
-  bioMark(() => ({ x: e.x, y: e.y, r: 34, live: e.stage === 3 && !e.dead, broke: e.dead, hit: e.flashT > 0, lk: lockOn === e, ready: !(e.arteries || []).some(o => !o.dead) }), 0.4);
+  bioMark(() => ({ x: e.x, y: e.y, r: 34, live: e.stage === 3 && !e.dead, broke: e.dead, hit: e.flashT > 0, lk: lockOn === e, ready: true }), 0.4);
 }
 function admAct3(e, dt) {
   e.tt += dt;
-  e.hullY -= dt * 26;   // the blind flagship drifts up and away, arteries stretching after it
-  e.invuln = (e.arteries || []).some(o => !o.dead);   // sever all artery knots to free the heart
+  e.hullY -= dt * 26;   // the blind flagship drifts up and away; heart already free and fightable (Pat trim)
   for (const f of e.falls || []) { f.t += dt; f.vy += dt * 130; f.x += f.vx * dt; f.y += f.vy * dt; f.rot += f.vr * dt; }
   e.falls = (e.falls || []).filter(f => f.y < H + 220);
   const low = e.hp < e.maxhp * 0.45, circle = e.hp < e.maxhp * 0.4;
@@ -362,7 +345,7 @@ function admAct3(e, dt) {
   // Dec 14 pattern pass: nested rings in three sizes at three speeds (orbs slow, seeds, rice fast), set half a step
   // apart so the gaps never line up; seed clusters that open into flowers on your side of the screen; spores; and
   // red spear fans, more of them as it weakens
-  if (e.ringT <= 0) { e.ringT = low ? 3.0 : (e.arteries || []).some(o => o.dead) ? 3.3 : 3.6;
+  if (e.ringT <= 0) { e.ringT = low ? 3.0 : 3.6;
     const n = low ? 20 : 16, off = rand(0, TAU);
     for (let i = 0; i < n; i++) {
       eshotX(e.x, e.y + 10, off + i * TAU / n, 58, { look: 2 });
@@ -527,7 +510,7 @@ function crDraw(e) {
     }
     for (const f of e.falls || []) admFallDraw(f);   // torn shells falling past the player, no touch
     for (const o of e.batts || []) if (!o.dead) admPartDraw(o, 'bio_adm2_battery', FL0);
-    if (e.sec === 'chest') for (const o of e.roots) if (!o.dead) admPartDraw(o, 'bio_adm2_finroot', FL0);
+    if (e.sec === 'chest') for (const o of e.roots) if (!o.dead) admRootDraw(o, FL0);   // Dec 16 Pat: knot art on fin roots
     const [fx, fy] = admFace(e);
     const look = clamp((player.x - fx) * 0.02, -3, 3);   // mask eyes track you
     glowDot(fx - 13 + look, fy - 6, 6, 'rgba(255,160,70,0.8)'); glowDot(fx + 13 + look, fy - 6, 6, 'rgba(255,160,70,0.8)');
@@ -555,27 +538,6 @@ function crDraw(e) {
     spr('bio_adm2_hull', 180, e.hullY, ADM2_HULL_SC, 0);   // no free-rotation tilt (Claude Dec 14)
     admChestPlatesDraw(e, 180, e.hullY);   // blown plates stay blown in retreat
     ctx.restore();
-  }
-  for (const o of e.arteries || []) if (!o.dead) {   // fleshy artery tethers to retreating hull, knot is target
-    ctx.save(); ctx.lineCap = 'round';
-    for (const [col, w] of [['#5d1220', 11], ['#a52740', 6], ['#e8dcc8', 2]]) {
-      ctx.strokeStyle = col; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(e.x + o.side * 24, e.y - 34);
-      ctx.quadraticCurveTo(o.x, o.y, o.ax ?? o.x, o.ay ?? o.y - 80); ctx.stroke(); }
-    ctx.restore();
-    // Pat Dec 15 artery knot art (38x50, hitbox r15 unchanged), mirrored for right knot, tethers tuck under sockets
-    if (artOk('bio_adm2_knot')) {
-      ctx.save(); FL = admLit(o, FL0);
-      if (o.side > 0) { ctx.translate(2 * o.x, 0); ctx.scale(-1, 1); }
-      spr('bio_adm2_knot', o.x, o.y, 1, 0);
-      sprGlow('bio_adm2_knot_glow', o.x, o.y, 1, 0, 0.7 + 0.4 * Math.sin(e.t * 6 + o.side));
-      FL = FL0; ctx.restore();
-    } else {
-      ctx.fillStyle = o.flashT > 0 && (Math.floor(t * 60) & 3) < 2 ? '#fff2d8' : '#c94a62';
-      ctx.beginPath(); ctx.ellipse(o.x, o.y, 15, 19, o.side * 0.25, 0, TAU); ctx.fill();
-      ctx.fillStyle = '#e8dcc8'; ctx.beginPath(); ctx.ellipse(o.x, o.y - 3, 7, 10, o.side * 0.25, 0, TAU); ctx.fill();
-      ctx.fillStyle = '#ffb347'; ctx.fillRect(o.x - 2, o.y - 5, 4, 4);
-    }
-    glowDot(o.x, o.y - 3, 13 + 3 * Math.sin(e.t * 6 + o.side), 'rgba(255,160,70,0.45)');
   }
   ctx.save(); ctx.translate(e.x, e.y);
   const sq = e.heartState === 'brace' ? [1.12, 0.88] : e.heartState === 'flinch' ? [0.94, 1.08] : [1, 1];
@@ -635,6 +597,17 @@ function admFallDraw(f) {
   if (mirror) { ctx.translate(2 * f.x, 0); ctx.scale(-1, 1); }
   ctx.drawImage(set.frames[i], Math.round(f.x - set.D / 2), Math.round(f.y - set.D / 2));
   ctx.restore();
+}
+function admRootDraw(o, FL0) {   // Dec 16 Pat: artery-knot art (38x50) at 2x = 76x100, matching old finroot footprint/hitbox
+  if (artOk('bio_adm2_knot')) {
+    ctx.save(); FL = admLit(o, FL0);
+    if (o.side > 0) { ctx.translate(2 * o.x, 0); ctx.scale(-1, 1); }
+    spr('bio_adm2_knot', o.x, o.y, 2, 0);
+    sprGlow('bio_adm2_knot_glow', o.x, o.y, 2, 0, 0.7 + 0.4 * Math.sin(o.t * 6 + o.side));
+    FL = FL0; ctx.restore();
+    glowDot(o.x, o.y - 6, 16 + 4 * Math.sin(o.t * 6 + o.side), o.avail ? 'rgba(255,160,70,0.5)' : 'rgba(40,16,24,0.4)');
+  } else admPartDraw(o, 'bio_adm2_finroot', FL0);   // fallback until knot art loads
+  if (o.hp < o.maxhp * 0.45 && Math.random() < 0.3) spark(o.x + rand(-14,14), o.y + rand(-14,14), 1, '#ffcc6e', 70);
 }
 function admPartDraw(o, key, FL0) {   // Pat Dec 14 art: thorn battery / fin root, left part mirrored for right
   if (artOk(key)) {
