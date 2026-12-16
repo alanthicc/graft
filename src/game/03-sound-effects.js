@@ -26,15 +26,21 @@ function buildSfxBus() {
   verbSend.connect(conv); conv.connect(tone2); tone2.connect(master);
 }
 // dip the music to `depth` of its level at once, hold, then let it swell back over `rel` seconds
-function duck(depth, hold, rel) {
+let duckEnd = 0, duckDepth = 1;   // Q7: a deep scheduled dip (death) can't be wiped by shallow kill ducks
+function duck(depth, hold, rel, delay, fall) {
   if (!actx || !musicGain || !musicOn) return;
-  const g = musicGain.gain, at = actx.currentTime;
+  const now = actx.currentTime, at = now + (delay || 0), f = fall || 0.015;
+  if (now < duckEnd && depth > duckDepth) return;
+  duckEnd = at + f + hold + rel; duckDepth = depth;
+  const g = musicGain.gain;
   try {
-    if (g.cancelScheduledValues) g.cancelScheduledValues(at);
-    g.setValueAtTime(Math.min(g.value, MUSIC_VOL), at);
-    g.linearRampToValueAtTime(MUSIC_VOL * depth, at + 0.015);
-    g.setValueAtTime(MUSIC_VOL * depth, at + 0.015 + hold);
-    g.linearRampToValueAtTime(MUSIC_VOL, at + 0.015 + hold + rel);
+    if (g.cancelScheduledValues) g.cancelScheduledValues(now);
+    const cur = Math.min(g.value, MUSIC_VOL);
+    g.setValueAtTime(cur, now);
+    if (delay) g.setValueAtTime(cur, at);
+    g.linearRampToValueAtTime(MUSIC_VOL * depth, at + f);
+    g.setValueAtTime(MUSIC_VOL * depth, at + f + hold);
+    g.linearRampToValueAtTime(MUSIC_VOL, at + f + hold + rel);
   } catch (e) {}
 }
 function now0(delay) { return actx.currentTime + (delay || 0); }
@@ -340,13 +346,13 @@ const sfx = {
   },
   // losing your ship: a big blast, a shrieking wilt down through the range, and a hollow sub hit
   die(x) {
-    if (bank('sx_ship_destroyed', 1.05, { pan: panX(x), verb: 0.5, vary: 0 })) { lastSfx.boomBig = performance.now(); duck(0.15, 0.6, 1.8); return; }   // Dec 3: Pat's recorded loss; holds back the blast fired with it
+    if (bank('sx_ship_destroyed', 1.05, { pan: panX(x), verb: 0.5, vary: 0 })) { lastSfx.boomBig = performance.now(); duck(0.15, 0.6, 1.8, 0.7, 0.25); return; }   // Q7: dip after the blast, not under it
     lastSfx.boomBig = 0;
     if (!bank('blastL', 1.1, { pan: panX(x), verb: 0.9, rate: 1.15, vary: 0.03 })) this.boomBig();
     sv('sawtooth', 620, 40, 1.5, 0.16, { lp: 3000, lp1: 140, q: 7, verb: 0.9 });
     sv('sawtooth', 628, 41, 1.5, 0.11, { lp: 3000, lp1: 140, q: 7 });
     sv('sine', 55, 30, 1.4, 0.6, { delay: 0.12 });
-    duck(0.15, 0.6, 1.8);
+    duck(0.15, 0.6, 1.8, 0.7, 0.25);   // Q7
   },
   // warning: an organic two-tone siren through a resonant filter
   // a boss is coming: three klaxon blasts over a low, swelling danger drone
