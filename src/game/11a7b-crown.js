@@ -31,6 +31,24 @@ const admLit = (o, FL0) => o.flashT > 0 && (Math.floor(t * 60) & 3) < 2 ? 1 : FL
 const ADM_SEC_X = { port: 414, stbd: -54, chest: 180 };   // pan holds centre each lens bay / the chest
 const ADM_SWEEP_SETTLE = 20;   // Dec 15 fairness A: no mask sweep starts until the section pan has settled
 const admRootsDead = (e) => e.sec === 'chest' && !!(e.roots && e.roots.length) && e.roots.every(o => o.dead);
+// Pat Dec 15 chest flesh: exactly two chevron plates over the bared region (Ossuary lesson),
+// plate cut from reference, flesh from Pat gen, identity registration. Root death blows its plate.
+const ADM_CHEST_PLATE = { '-1': [-59, 143], '1': [70, 139] };   // hull-centre offsets, tools/art/fx/admiral/chest_flesh.py
+function admChestPlateOff(e, side) {
+  if (!e.chestPlates || !e.chestPlates[side]) return;
+  e.chestPlates[side] = false;
+  const [ox, oy] = ADM_CHEST_PLATE[side];
+  (e.falls = e.falls || []).push({ kind: 'chestplate', side, key: 'bio_adm2_chest_p' + (side < 0 ? 'L' : 'R'),
+    x: e.x + ox, y: e.y + oy, vy: 26, vx: side * 34, rot: 0, vr: side * 0.55, t: 0 });
+  spark(e.x + ox, e.y + oy, 18, '#e8dcc8', 190);
+}
+function admChestPlatesDraw(e, cx, cy) {
+  for (const side of [-1, 1]) {
+    const on = !e.chestPlates || e.chestPlates[side];
+    const key = 'bio_adm2_chest_' + (on ? 'p' : 'F') + (side < 0 ? 'L' : 'R');
+    if (artOk(key)) spr(key, cx + ADM_CHEST_PLATE[side][0], cy + ADM_CHEST_PLATE[side][1], 1, 0);
+  }
+}
 const admSweepSettled = (e) => Math.abs(ADM_SEC_X[e.sec] - e.x) <= ADM_SWEEP_SETTLE;
 function admEndSweeps(e) { for (const h of hazards) if (h.admOwner === e && h.admSec !== e.sec) h.dead = true; }
 // Dec 14 Pat on the rig slice: "Could hit a target. No reticle. Couldn't pan to the target if it was available."
@@ -126,6 +144,7 @@ function admAct1(e, dt) {
 function admAct2Start(e, first) {
   e.stage = 2; e.tt = 0; e.em = {}; e.invuln = true; e.hp = e.maxhp = 0; e.boxes = [];
   e.x = ADM_SEC_X.port; e.y = -260; e.ty = 30; e.falls = []; e.shield = false; e.sec = 'port'; e.petal = 0; e.roots = [];
+  e.chestPlates = { '-1': true, '1': true };
   if (!first) { flash = Math.max(flash, FLASH_WASH + 0.04); cancelBullets(); }
   sfx.boom(true, e.x); tone(36, 1.4, 'sawtooth', 0.12, 0.7);
   e.bays = [-1, 1].map(side => {
@@ -182,7 +201,7 @@ function admChestStart(e) {
           bioEvery(o, 'fan', 2.6, o.side < 0 ? 0.5 : 1.8, () => { const a = aim(o.x, o.y); for (let j = -1; j <= 1; j++) eshotX(o.x, o.y + 28, a + j * 0.14, 118, { look: 1 }); }); } },
       draw() {},
       onDeath(o) { partBlast(o.x, o.y, 34, 7, 0); bioSfx.snap(true); spark(o.x, o.y, 26, '#ffb347', 240);
-} });
+        admChestPlateOff(o.parent, o.side); } });
     o.boxes = [[0, 0, 30]];
     bioMark(() => ({ x: o.x, y: o.y, r: 30, live: !o.dead && e.stage === 2 && e.sec === 'chest', broke: o.dead, hit: o.flashT > 0, lk: lockOn === o, ready: !!o.avail }), side < 0 ? 0.4 : 0.8);
     return o;
@@ -431,6 +450,7 @@ function admDeathDraw(e, maskOnly) {
     if (f.kind === 'half') {
       ctx.beginPath(); ctx.rect(f.side < 0 ? -430 : 0, -560, 430, 1120); ctx.clip();
       spr('bio_adm2_hull', 0, 0, ADM2_HULL_SC, 0);
+      admChestPlatesDraw(e, 0, 0);   // flesh state carries into death halves, plates never reappear
       ctx.fillStyle = 'rgba(255,120,90,0.5)'; ctx.fillRect(f.side < 0 ? -3 : 0, -420, 3, 760);   // burning seam
     } else {
       ctx.beginPath(); ctx.ellipse(0, 0, 72, 92, 0, 0, TAU); ctx.clip();
@@ -479,6 +499,7 @@ function crDraw(e) {
     // Bronze only (Pat: gold = pickups). Off-section shoulder dark/armoured, current section lit.
     FL = admLit(e.face && e.face.avail ? e.face : e, FL0);   // face hit tint strobes 2 of 4 frames
     spr('bio_adm2_hull', e.x, e.y, ADM2_HULL_SC, 0);
+    admChestPlatesDraw(e, e.x, e.y);   // plates on = composite matches hull; off = flesh shows
     FL = FL0;
     const [cx, cy] = admChest(e);
     spr('bio_adm2_heart', cx, cy, ADM2_HEART_SC, 0);   // seated upright, no overlay (Pat: crooked/floating pieces)
@@ -532,6 +553,7 @@ function crDraw(e) {
   if (!admDeathDraw(e, false) && e.hullY > -560) {
     ctx.save(); ctx.globalAlpha = clamp(1 - Math.max(0, -e.hullY - 60) / 240, 0.25, 1);
     spr('bio_adm2_hull', 180, e.hullY, ADM2_HULL_SC, 0);   // no free-rotation tilt (Claude Dec 14)
+    admChestPlatesDraw(e, 180, e.hullY);   // blown plates stay blown in retreat
     ctx.restore();
   }
   for (const o of e.arteries || []) if (!o.dead) {   // fleshy artery tethers to retreating hull, knot is target
@@ -604,12 +626,13 @@ function admFallBake(key) {
   return (ADM_FALL[key] = full && small ? { full, small } : null);
 }
 function admFallDraw(f) {
-  const B = admFallBake(f.pod ? 'bio_adm2_iris_pod' : 'bio_adm2_shoulder'); if (!B) return;
-  const set = f.pod ? B.full : (f.small ? B.small : B.full);
-  const rot = f.side < 0 && !f.small ? -f.rot : f.rot;
+  const B = admFallBake(f.key || (f.pod ? 'bio_adm2_iris_pod' : 'bio_adm2_shoulder')); if (!B) return;
+  const set = f.pod || f.key ? B.full : (f.small ? B.small : B.full);
+  const mirror = f.side < 0 && !f.small && !f.key;   // chest plates are side-specific cuts, never mirrored
+  const rot = mirror ? -f.rot : f.rot;
   const i = ((Math.round(rot / (Math.PI / 12)) % 24) + 24) % 24;
   ctx.save(); ctx.imageSmoothingEnabled = false;
-  if (f.side < 0 && !f.small) { ctx.translate(2 * f.x, 0); ctx.scale(-1, 1); }
+  if (mirror) { ctx.translate(2 * f.x, 0); ctx.scale(-1, 1); }
   ctx.drawImage(set.frames[i], Math.round(f.x - set.D / 2), Math.round(f.y - set.D / 2));
   ctx.restore();
 }
