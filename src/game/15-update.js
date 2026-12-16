@@ -15,8 +15,14 @@ function update(dt) {
   for (let i = waves.length - 1; i >= 0; i--) if ((waves[i].t += dt) >= waves[i].life) waves.splice(i, 1);
   // speed: fast cruise, eases off for bosses, surges when the stage is cleared
   const fastBio = bioLook && stageN === 2;   // Dec 12 fast pass (Pat: "Need it more frenetic. Fast"): the bio stage cruises 1.5x faster
-  const vT = state === 'clear' ? 520 : state === 'play' ? (victory ? 330 : bossRef ? (fastBio ? 260 : 185) : fastBio ? 420 : 280) : state === 'paused' ? 0 : 70;
-  scrollV += (vT - scrollV) * Math.min(1, dt * 1.6);
+  // Dec 16 authored scroll breathing (Pat): traditional set-piece ramps, not constant variation.
+  // Bio hushes ease toward 300 for dread; the Admiral run-in (75.8-89.8) surges to 470; cruise stays
+  // 420. Boss speed and its existing ramp are untouched. The slower non-boss ramp makes each change
+  // read as momentum over a couple of seconds, and scroll never moves enemy bullets or aimed fire.
+  const bioScroll = fastBio && state === 'play' && !bossRef && !victory;
+  const bioRunIn = bioScroll && stageT >= 75.8 && stageT < 89.8;
+  const vT = state === 'clear' ? 520 : state === 'play' ? (victory ? 330 : bossRef ? (fastBio ? 260 : 185) : bioScroll ? (popQuietT > 0 ? 300 : bioRunIn ? 470 : 420) : fastBio ? 420 : 280) : state === 'paused' ? 0 : 70;
+  scrollV += (vT - scrollV) * Math.min(1, dt * (bioScroll ? 0.55 : 1.6));
   scroll += scrollV * dt;
   // the sky turns from dawn to the hive's red light as the boss closes in, and back once it is beaten
   const moodT = state === 'play' || state === 'paused' ? (stageN === 1 ? clamp((stageT - 8) / 89, 0, 1) : bossRef ? 1 : clamp((stageT - (TIMELINE[TIMELINE.length - 1][0] - 41)) / 38, 0, 1)) : 0;   // v45 (Pat): Stage 1 reddens steadily over the level, no jump at the Halberd Fleet; v46: other stages redden over the last 38 s before their boss
