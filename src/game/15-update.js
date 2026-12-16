@@ -27,7 +27,7 @@ function update(dt) {
   shake = Math.max(0, shake - dt * 1.5); flash = Math.max(0, flash - dt); updateOvergrowthFx(dt); updateResults();
   if (streakT > 0 && state === 'play') { streakT -= dt; if (streakT <= 0) endStreak(); }
   // Dec 10 (Pat): chain decay — the chain leaks one step at a time if you stop grafting or releasing
-  if (chainT > 0 && chain > 0 && state === 'play') { chainT -= dt; if (chainT <= 0) { chain--; sfx.chainDown(); popup(player.x, player.y - 40, 'CHAIN -1', '#ff8f8f'); chainT = chain > 0 ? chainTime() : 0; } }
+  if (chainT > 0 && chain > 0 && state === 'play') { const prevChainT = chainT; chainT -= dt; if (prevChainT > 1 && chainT <= 1 && chainT > 0) sfx.chainWarn(); if (chainT <= 0) { chain--; sfx.chainDown(); popup(player.x, player.y - 40, 'CHAIN -1', '#ff8f8f'); chainT = chain > 0 ? chainTime() : 0; } }
   if (stageStats && state === 'play') {
     stageStats.chain = Math.max(stageStats.chain, chain); stageStats.t += dt;
     // the guardian's clock runs from the end of its intro to its death
@@ -418,7 +418,7 @@ function bumpStreak() {
   if (streak % 10 === 0) { popup(player.x, player.y - 34, 'STREAK ' + streak, '#ff9cc8'); if (gate('streak', 200)) tone(880 + Math.min(streak, 60) * 12, 0.1, 'square', 0.04); }
 }
 function endStreak() {
-  if (streak >= 8) { const b = Math.round(100 * streak * chainMult()); /* Dec 4: 20 -> 100 */ addScore(b); popup(player.x, player.y - 48, 'STREAK ' + streak + '  +' + Math.round(b * MODE.scoreK), '#ffc4dc'); }
+  if (streak >= 8) { const b = Math.round(100 * streak * chainMult()); /* Dec 4: 20 -> 100 */ addScore(b); popup(player.x, player.y - 48, 'STREAK ' + streak + '  +' + paidPts(b), '#ffc4dc'); } // Dec 16: paid figure incl. heat
   streak = 0; streakT = 0;
 }
 function updateEnemyBullets(dt) {

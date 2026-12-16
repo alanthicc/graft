@@ -479,6 +479,8 @@ const sfx = {
   bloom() { sn(0.04, 0.4, 'highpass', 900, 0); sv('sine', 140, 50, 0.2, 0.4, { dirt: true }); sv('sine', 220, 520, 0.18, 0.12, { verb: 0.5 }); crackle(6, 0.12, 0.08); },
   // an enemy firing thorns: a sharp rising zip
   thorn() { if (!gate('thorn', 90)) return; sn(0.09, 0.08, 'bandpass', 1800, 6500, { q: 1.2 }); sn(0.03, 0.05, 'highpass', 5000, 0); },
+  // Dec 16 scoring theatre: one soft pre-expiry tick as the chain countdown crosses 1s (warning, not loss)
+  chainWarn() { sv('triangle', 880, 660, 0.07, 0.03); },
   chainDown() { sv('sawtooth', 220, 70, 0.45, 0.07, { lp: 1200, lp1: 200, q: 4 }); sv('sawtooth', 223, 71, 0.45, 0.05, { lp: 1200, lp1: 200, q: 4 }); sn(0.4, 0.06, 'lowpass', 1500, 200); },
 };
 function setMuted(m) {

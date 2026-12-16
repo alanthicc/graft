@@ -16,7 +16,7 @@ function buzzGraze(b) {
   // Dec 2 (Pat): at full graft the ship drinks the bullet too, as a graft would: it's gone, and a gold glint
   // streaks into the core
   b.life = 0; parts.push({ x: b.x, y: b.y, vx: 0, vy: 0, life: 0.16, max: 0.16, size: 3.2, kind: 'sip', color: '#ffe3a0' });
-  if (gate('buzzPop', 110)) popup(player.x + rand(-10, 10), player.y - 30, '+' + Math.round(v * MODE.scoreK), '#ffd27a');
+  if (gate('buzzPop', 110)) popup(player.x + rand(-10, 10), player.y - 30, '+' + paidPts(v * chainMult() * streakMult()), '#ffd27a'); // Dec 16: paid figure incl. chain/streak/heat
   if (gate('buzz', 35)) tone(1100 + Math.min(buzzN, 24) * 45, 0.05, 'triangle', 0.035);
 }
 function updateBuzz(dt) {

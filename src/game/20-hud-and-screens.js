@@ -80,7 +80,7 @@ function drawHUD() {
   // Dec 10 (Pat): the multiplier sits at 86, not 72 — at chain 10 the flashing CHAIN text ends at 82.5 and used to run into it
   txt('x' + cm.toFixed(1), 86, 46, 10 + cf * 4, chain ? UI.amber : UI.mute);
   // Dec 10 (Pat): chain decay — the countdown ticks next to the chain, red under 2s (Ketsui's ticking number, not a bar)
-  if (chain > 0) txt(Math.ceil(chainT), 124, 46, 8, chainT <= 2 ? '#ff8f8f' : UI.sub);
+  if (chain > 0) { const warn = chainT <= 2, pulse = warn ? 0.5 + 0.5 * Math.sin(t * 12) : 0; txt(Math.ceil(chainT), 124, 46, 8 + pulse * 2, warn ? '#ff8f8f' : UI.sub); } // Dec 16: countdown pulses in the last 2s
   if (st) { ctx.globalAlpha = 0.5 + 0.5 * clamp(streakT / STREAK_TIME, 0, 1); txt('STREAK ' + streak + ' x' + streakMult().toFixed(1), 134, 46, 10, '#ff9cc8'); ctx.globalAlpha = 1; }
   // Dec 12 fast pass: the HIT run (kills less than 1.2 s apart, 08-damage.js), big digits under the score plate from 3 kills up
   if (bioLook && hitRun >= 3 && t - hitRunT < 1.6) {
