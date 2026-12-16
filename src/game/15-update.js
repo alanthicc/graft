@@ -184,12 +184,12 @@ function updatePlayer(dt) {
   }
 }
 // The firing array grows with the graft, to make up for the weight of the shell:
-// 6+ seeds add wing guns, 18+ a wider pair, 30+ a heavy centre lance, and every ripe seed takes turns firing a needle.
+// 6+ seeds add wing guns, 18+ a wider pair, 30+ a heavy centre lance, ripe seeds no longer fire needles (Q5).
 // Focus pulls the spread in tight.
 function fireTier() { const n = graftCount(); return n >= 30 ? 3 : n >= 18 ? 2 : n >= 6 ? 1 : 0; }
 function angShot(x, y, a, dmg, kind) { shots.push({ x, y, vx: Math.sin(a) * 760, vy: -Math.cos(a) * 760, dmg, kind }); }
 // Dec 3 (Pat, batch item 6): each ship has its own graft-tier guns, at equal damage per volley. The base gun and the
-// ripe needles stay shared. Lancer: a wide fan that pinches tight on focus, with the lance down the middle.
+// Q5: no ripe needles. Lancer: wide fan pinching tight on focus, lance down the middle.
 // Pike (the Gull's gun, kept when the Pike took its place): narrow, heavy talon bolts packed close together, and on focus they all merge into one spear that pierces.
 function lancerGuns(p, tier) {
   const fk = focusing ? 0.3 : 1;
@@ -309,15 +309,7 @@ function fireArray(p) {
   p.vol = (p.vol || 0) + 1;
   const gun = gunIdx();
   if (gun === 1) gullGuns(p, tier); else if (gun === 2) haloGuns(p, tier); else if (gun === MANTIS) mantisGuns(p, tier); else if (gun === SPIRE) spireGuns(p, tier); else if (gun === 5) leechGuns(p); else lancerGuns(p, tier);
-  // ripe seeds fire needles in turn, two per volley at most (bio strip #11: count-only plates, no needles)
-  if (bioLook) return;
-  const ripe = [];
-  for (const ring of rings) for (const g of ring) if (g && g.fly <= 0 && g.age >= RIPE_TIME) ripe.push(g);
-  for (let k = 0; k < Math.min(2, ripe.length); k++) {
-    const g = ripe[(p.vol * 2 + k) % ripe.length], [x, y] = slotPos(g.ring, g.slot);
-    const ox = x - p.x, oy = y - p.y, d = Math.hypot(ox, oy) || 1;
-    angShot(x, y, Math.atan2(ox / d * 0.35 * fk, 1), 0.35, 'needle');
-  }
+  // Q5: ripe-plate needles gone in every stage — only Ring/Overgrowth launches missiles
 }
 function nearestTarget(x, y, relN) {
   let best = null, bd = 1e9;
@@ -350,7 +342,7 @@ function updateShots(dt) {
       s.vx = Math.cos(ang) * spd; s.vy = Math.sin(ang) * spd;
     } else { s.vx *= 0.9; s.vy *= 0.9; }
     s.x += s.vx * dt; s.y += s.vy * dt;
-    if (Math.random() < 0.5) parts.push({ x: s.x, y: s.y, vx: 0, vy: 0, life: 0.18, max: 0.18, size: 2, kind: 'spark', color: s.ripe > 0.99 ? '#ffb347' : '#b8ffcf' });
+    if (Math.random() < 0.5) parts.push({ x: s.x, y: s.y, vx: 0, vy: 0, life: 0.18, max: 0.18, size: 2, kind: 'spark', color: '#ffb347' });
   }
   shards = shards.filter(s => s.life > 0 && !s.hit && s.x > -30 && s.x < W + 30 && s.y > -30 && s.y < H + 30);
 }

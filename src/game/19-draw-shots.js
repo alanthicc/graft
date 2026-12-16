@@ -482,7 +482,7 @@ function drawShots() {
       at(s, 0, 0, () => one(s));
     }
     ctx.globalAlpha = 1;
-    for (const s of shards) pixDraw(PB.shard[s.ripe > 0.99 ? 1 : 0][dir16(s.vx, s.vy)], s.x, s.y);
+    for (const s of shards) pixDraw(PB.shard[1][dir16(s.vx, s.vy)], s.x, s.y);
     ctx.globalCompositeOperation = 'source-over';
     return;
   }
@@ -495,7 +495,7 @@ function drawShots() {
   for (const s of shards) {
     const a = Math.atan2(s.vy, s.vx);
     ctx.save(); ctx.translate(s.x, s.y); ctx.rotate(a);
-    ctx.fillStyle = s.ripe > 0.99 ? 'rgba(255,179,71,0.55)' : 'rgba(184,255,207,0.5)';
+    ctx.fillStyle = 'rgba(255,179,71,0.55)';   // Q5: release missiles always gold, never green
     ctx.beginPath(); ctx.ellipse(-2, 0, 8, 3.2, 0, 0, TAU); ctx.fill();
     ctx.fillStyle = '#fffbea'; ctx.beginPath(); ctx.ellipse(1, 0, 4, 1.4, 0, 0, TAU); ctx.fill();
     ctx.restore();
