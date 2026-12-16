@@ -32,6 +32,7 @@ function duck(depth, hold, rel, delay, fall) {
   const now = actx.currentTime, at = now + (delay || 0), f = fall || 0.015;
   if (now < duckEnd && depth > duckDepth) return;
   duckEnd = at + f + hold + rel; duckDepth = depth;
+  if (typeof smear === 'function') smear(smearHz(depth), at, Math.max(f, 0.06), hold, rel);   // Q9
   const g = musicGain.gain;
   try {
     if (g.cancelScheduledValues) g.cancelScheduledValues(now);
@@ -42,6 +43,28 @@ function duck(depth, hold, rel, delay, fall) {
     g.setValueAtTime(MUSIC_VOL * depth, at + f + hold);
     g.linearRampToValueAtTime(MUSIC_VOL, at + f + hold + rel);
   } catch (e) {}
+}
+// Q9: low-pass smear on every music dip, scaled by depth
+function smearHz(depth) {
+  if (depth <= 0.15) return 500;
+  if (depth <= 0.45) return 500 + (depth - 0.15) / 0.3 * 300;
+  if (depth >= 0.75) return 4000;
+  return 800 * Math.pow(5, (depth - 0.45) / 0.3);
+}
+function smearFilters() { const a = []; if (musLP) a.push(musLP); if (typeof rec !== 'undefined' && rec && rec.lp) a.push(rec.lp); return a; }
+function smear(f, at, fall, hold, rel) {
+  if (!actx) return; const top = actx.sampleRate / 2 - 100;
+  for (const lp of smearFilters()) try {
+    const fr = lp.frequency; fr.cancelScheduledValues(at);
+    fr.setValueAtTime(Math.max(200, Math.min(top, fr.value)), at);
+    fr.exponentialRampToValueAtTime(Math.max(200, f), at + fall);
+    fr.setValueAtTime(Math.max(200, f), at + fall + hold);
+    fr.exponentialRampToValueAtTime(top, at + fall + hold + rel);
+  } catch (e) {}
+}
+function smearSet(f, tc) {
+  if (!actx) return; const at = actx.currentTime, top = actx.sampleRate / 2 - 100;
+  for (const lp of smearFilters()) try { lp.frequency.cancelScheduledValues(at); lp.frequency.setTargetAtTime(f || top, at, tc); } catch (e) {}
 }
 function now0(delay) { return actx.currentTime + (delay || 0); }
 const busOf = (o) => (o.dirt ? dirtBus : sfxBus);

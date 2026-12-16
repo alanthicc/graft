@@ -79,11 +79,12 @@ function recHush(on) {
   if (!rec.gain || rec.hush === on) return;
   rec.hush = on; const at = actx.currentTime, g = rec.gain.gain;
   try { g.cancelScheduledValues(at); g.setValueAtTime(g.value, at); g.linearRampToValueAtTime((on ? 0.18 : 1) * rec.lvl, at + 0.3); } catch (e) {}
+  if (typeof smearSet === 'function') smearSet(on ? 1500 : 0, on ? 0.1 : 0.25);   // Q9 addendum: pause smear, volume unchanged
 }
 // songs arrive mastered, so they skip the band's glue compressor (which held them down) and go straight to master,
 // through a gain that follows musicGain: the music volume, mute and the voice ducking still apply
 function recBus() {
-  if (!rec.bus) { rec.bus = actx.createGain(); rec.bus.gain.value = musicGain.gain.value; rec.bus.connect(master); }
+  if (!rec.bus) { rec.bus = actx.createGain(); rec.bus.gain.value = musicGain.gain.value; rec.lp = actx.createBiquadFilter(); rec.lp.type = 'lowpass'; rec.lp.Q.value = 0.8; rec.lp.frequency.value = actx.sampleRate / 2 - 100; rec.bus.connect(rec.lp); rec.lp.connect(master); }   // Q9
   return rec.bus;
 }
 function recFollow() {

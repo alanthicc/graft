@@ -44,7 +44,7 @@ function voLoad() {
   }
 }
 function voBusy() { return !!(vo.src && actx && actx.currentTime < vo.end); }
-function voDuck(on) { if (!musicGain || !musicOn || !actx) return; const g = musicGain.gain, at = actx.currentTime; g.cancelScheduledValues(at); g.setTargetAtTime(on ? MUSIC_VOL * 0.55 : MUSIC_VOL, at, on ? 0.05 : 0.25); }
+function voDuck(on) { if (!musicGain || !musicOn || !actx) return; const g = musicGain.gain, at = actx.currentTime; g.cancelScheduledValues(at); g.setTargetAtTime(on ? MUSIC_VOL * 0.55 : MUSIC_VOL, at, on ? 0.05 : 0.25); if (typeof smearSet === 'function') smearSet(on ? 1200 : 0, on ? 0.05 : 0.25); }   // Q9 voice smear
 function voStop() { vo.pend = null; if (vo.src) { try { vo.src.onended = null; vo.src.stop(); } catch (e) {} vo.src = null; vo.end = 0; voDuck(false); } }
 function voStart(k, pri) {
   const b = vo.bufs[k]; if (!b || !vo.gain || !voiceOn || muted) return;

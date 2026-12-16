@@ -10,7 +10,7 @@ function breathNodes() {
   try {
     const lp = actx.createBiquadFilter(), dip = actx.createGain();
     lp.type = 'lowpass'; lp.Q.value = 0.8; lp.frequency.value = actx.sampleRate / 2 - 100; dip.gain.value = 1;
-    bus.disconnect(); bus.connect(lp); lp.connect(dip); dip.connect(master);
+    if (rec.lp) { rec.lp.disconnect(); rec.lp.connect(lp); } else { bus.disconnect(); bus.connect(lp); } lp.connect(dip); dip.connect(master);   // Q9: BREATH stacks after rec.lp
     BREATH.lp = lp; BREATH.dip = dip;
   } catch (e) { return null; }
   return BREATH.lp;

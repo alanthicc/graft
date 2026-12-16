@@ -27,8 +27,8 @@ function say(text, pri) {
     const u = new SpeechSynthesisUtterance(String(text).replace(/\. (?=\S)/g, '... '));
     if (voicePick) { u.voice = voicePick; u.lang = voicePick.lang; }
     u.rate = 0.6; u.pitch = 0.02; u.volume = 1;
-    u.onstart = () => { if (musicGain && musicOn && actx) { const g = musicGain.gain, at = actx.currentTime; g.cancelScheduledValues(at); g.setTargetAtTime(MUSIC_VOL * 0.55, at, 0.05); } };
-    u.onend = u.onerror = () => { voiceBusyT = 0; if (musicGain && musicOn && actx) { const g = musicGain.gain, at = actx.currentTime; g.cancelScheduledValues(at); g.setTargetAtTime(MUSIC_VOL, at, 0.25); } };
+    u.onstart = () => { if (musicGain && musicOn && actx) { const g = musicGain.gain, at = actx.currentTime; g.cancelScheduledValues(at); g.setTargetAtTime(MUSIC_VOL * 0.55, at, 0.05); if (typeof smearSet === 'function') smearSet(1200, 0.05); } };
+    u.onend = u.onerror = () => { voiceBusyT = 0; if (musicGain && musicOn && actx) { const g = musicGain.gain, at = actx.currentTime; g.cancelScheduledValues(at); g.setTargetAtTime(MUSIC_VOL, at, 0.25); if (typeof smearSet === 'function') smearSet(0, 0.25); } };
     voiceBusyT = pri; speechSynthesis.speak(u);
   } catch (e) {}
 }
