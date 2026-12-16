@@ -435,8 +435,9 @@ function admDeathDraw(e, maskOnly) {
     } else {
       ctx.beginPath(); ctx.ellipse(0, 0, 72, 92, 0, 0, TAU); ctx.clip();
       spr('bio_adm2_hull', 0, -325, ADM2_HULL_SC, 0);   // mask region of hull, falling last
-      ctx.strokeStyle = 'rgba(20,14,20,0.9)'; ctx.lineWidth = 2;
-      for (let i = 0; i < 7; i++) { const a = i * 2.399 + 0.4; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.cos(a) * 66, Math.sin(a) * 84); ctx.stroke(); }
+      if (artOk('bio_adm2_mask_cracked')) spr('bio_adm2_mask_cracked', 0, 6, 1, 0);   // shattered face falls cracked
+      else { ctx.strokeStyle = 'rgba(20,14,20,0.9)'; ctx.lineWidth = 2;
+        for (let i = 0; i < 7; i++) { const a = i * 2.399 + 0.4; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.cos(a) * 66, Math.sin(a) * 84); ctx.stroke(); } }
     }
     ctx.restore();
   }
@@ -509,13 +510,20 @@ function crDraw(e) {
     const [fx, fy] = admFace(e);
     const look = clamp((player.x - fx) * 0.02, -3, 3);   // mask eyes track you
     glowDot(fx - 13 + look, fy - 6, 6, 'rgba(255,160,70,0.8)'); glowDot(fx + 13 + look, fy - 6, 6, 'rgba(255,160,70,0.8)');
-    if (e.face && !e.face.dead && e.face.hp < e.face.maxhp) {   // procedural mask cracks until Pat paints a cracked frame
-      const dmg = 1 - e.face.hp / e.face.maxhp, n = 2 + Math.floor(dmg * 6);
-      ctx.save(); ctx.strokeStyle = 'rgba(20,14,20,0.85)'; ctx.lineWidth = 1.6;
-      for (let i = 0; i < n; i++) { const a = i * 2.399 + 0.4, L = 18 + dmg * 42;
-        ctx.beginPath(); ctx.moveTo(fx, fy); ctx.lineTo(fx + Math.cos(a) * L * 0.55, fy + Math.sin(a) * L * 0.55);
-        ctx.lineTo(fx + Math.cos(a + 0.35) * L, fy + Math.sin(a + 0.35) * L); ctx.stroke(); }
-      ctx.restore();
+    if (e.face && !e.face.dead && e.face.hp < e.face.maxhp) {   // Pat Dec 15 cracked mask overlay, alpha ramps with face damage
+      const dmg = 1 - e.face.hp / e.face.maxhp;
+      if (artOk('bio_adm2_mask_cracked')) {
+        ctx.save(); ctx.globalAlpha = clamp(dmg * 1.6, 0, 1); FL = admLit(e.face, FL0);
+        spr('bio_adm2_mask_cracked', e.x, e.y + 331, 1, 0);   // registered to hull mask (scale .415, eyes/chin within ~2px)
+        FL = FL0; ctx.restore();
+      } else {
+        const n = 2 + Math.floor(dmg * 6);
+        ctx.save(); ctx.strokeStyle = 'rgba(20,14,20,0.85)'; ctx.lineWidth = 1.6;
+        for (let i = 0; i < n; i++) { const a = i * 2.399 + 0.4, L = 18 + dmg * 42;
+          ctx.beginPath(); ctx.moveTo(fx, fy); ctx.lineTo(fx + Math.cos(a) * L * 0.55, fy + Math.sin(a) * L * 0.55);
+          ctx.lineTo(fx + Math.cos(a + 0.35) * L, fy + Math.sin(a + 0.35) * L); ctx.stroke(); }
+        ctx.restore();
+      }
     }
     admBiteDraw(e); bioReticleDraw(e);
     return;
