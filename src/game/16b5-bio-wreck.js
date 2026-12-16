@@ -1,7 +1,8 @@
 // ---------- the Ossuary's wreck (bio Stage 2 only) ----------
 // Dec 15 overnight (Claude, under Pat's playground mandate; reversible): when the Ossuary falls as the mid-boss, its
-// hull doesn't just vanish under the white flash. A dark copy of it, with the shoulders and keel it lost cut away,
-// is left in the middle layer and sinks toward the planet: it drifts down and away, steps down through smaller sizes
+// hull doesn't just vanish under the white flash. A dark copy of it in its death state — chest plates blown,
+// flesh exposed, shear wounds wine-dark — is left in the middle layer and sinks toward the planet: it drifts
+// down and away, steps down through smaller sizes
 // made at art size (never scaled in the draw, so the one pixel size holds), its seams cool from amber to nothing, and
 // it fades out among the satellites. It stays far darker than any bullet and slides with the side pan like the tether.
 // The fight you just won stays on screen for a while, the way a big kill stays in the scenery.
@@ -20,12 +21,20 @@ function bioWreckMake(cut) {
     const w = Math.max(2, Math.round(S.w * k)), h = Math.max(2, Math.round(S.h * k));
     const c = document.createElement('canvas'); c.width = w; c.height = h;
     const x = c.getContext('2d'); x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high';
-    x.drawImage(S.im, 0, 0, w, h);
-    // the parts it lost in the death are gone from the wreck too
+    // Dec 16 (Pat: "there is a cutout where its chest is. It needs to be the sprite with the exposed
+    // chest that falls"): composite the death state the fight ended in — flesh underlayer, damaged
+    // base over it, both chest plates already blown off (osDying) so no plates drawn. The plain
+    // bio_b4 hull has neither the exposed chest nor the damage.
+    if (artOk('bio_os_F') && artOk('bio_osd_B')) { x.drawImage(SPR.bio_os_F.im, 0, 0, w, h); x.drawImage(SPR.bio_osd_B.im, 0, 0, w, h); }
+    else x.drawImage(artOk('bio_os_dmg') ? SPR.bio_os_dmg.im : S.im, 0, 0, w, h);
+    // the shoulders it lost are gone from the wreck too (edge notches). The keel polygon is NOT
+    // cut: it sits over the chest, and cutting it punched the transparent hole Pat saw — the
+    // exposed flesh fills that whole region now, which is the sprite he asked to see fall.
     x.globalCompositeOperation = 'destination-out'; x.fillStyle = '#000';
-    for (const s of OS_SHEAR) if (cut.includes(s.k)) { x.beginPath(); s.P.forEach(([u, v], i) => (i ? x.lineTo : x.moveTo).call(x, u * w / S.w, v * h / S.h)); x.closePath(); x.fill(); }
-    // burnt dark: the shape and a trace of its light, well under the bullets
-    x.globalCompositeOperation = 'source-atop'; x.fillStyle = 'rgba(9,6,13,0.82)'; x.fillRect(0, 0, w, h);
+    for (const s of OS_SHEAR) if (s.k !== 'KL' && cut.includes(s.k)) { x.beginPath(); s.P.forEach(([u, v], i) => (i ? x.lineTo : x.moveTo).call(x, u * w / S.w, v * h / S.h)); x.closePath(); x.fill(); }
+    // burnt dark: the shape and a trace of its light, well under the bullets; a touch lighter
+    // than before so the exposed chest flesh still reads as it falls
+    x.globalCompositeOperation = 'source-atop'; x.fillStyle = 'rgba(9,6,13,0.78)'; x.fillRect(0, 0, w, h);
     out.push({ im: c, w, h });
   }
   return out;
