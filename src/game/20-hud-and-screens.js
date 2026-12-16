@@ -139,9 +139,83 @@ function drawHUD() {
   } else txt('GRAZE SEEDS TO GROW', 192, y - 4, 9, UI.mute);
   if (toast) { const a = clamp(Math.min(toast.t * 6, (2.8 - toast.t) * 3), 0, 1); ctx.globalAlpha = a; txt(toast.text, W / 2, H - 50, 9, toast.color, 'center'); ctx.globalAlpha = 1; }
 }
+// Dec 16 (Pat): bio boss WARNING as a hazard sign, not a cozy hello. The centre
+// yellow bar slides in from the right, the inverted black WARNING bars from the
+// left, and they land connected. The boss name scrolls inside knockout letters
+// stretched strip-to-strip, so the stage shows through the letterforms. No sash,
+// token, fringe, infection or warning triangle; Claude to give his spin on return.
+let warnBandCv = null, warnBandCtx = null;
+function warnStripes(g, x, y, w, h, fg, bg, scale) {
+  g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip();
+  g.fillStyle = bg; g.fillRect(x, y, w, h); g.fillStyle = fg;
+  const step = 20 * scale, sw = 10 * scale;
+  for (let sx = x - h - step; sx < x + w + step; sx += step) {
+    g.beginPath(); g.moveTo(sx, y + h); g.lineTo(sx + h, y); g.lineTo(sx + h + sw, y); g.lineTo(sx + sw, y + h); g.closePath(); g.fill();
+  }
+  g.restore();
+}
+function warnGlyphs(g, s, x, y, u, h, color) {
+  g.fillStyle = color;
+  for (let i = 0; i < s.length; i++) {
+    const runs = GLYPHS[s[i]]; if (!runs) continue;
+    for (const [r, c, n] of runs) g.fillRect(x + (i * 6 + c) * u, y + r * h / 7, (n + 0.35) * u, h / 7);
+  }
+}
+function drawBioWarning(b) {
+  const smallH = 37, mainH = 200, stripH = 14, y0 = 183;
+  const ease = u => { u = clamp(u, 0, 1); return 1 - Math.pow(1 - u, 3); };
+  const inE = RM ? 1 : ease(b.t / 0.5), outE = RM ? 0 : ease((b.t - (b.dur - 0.45)) / 0.45);
+  const centreX = (1 - inE + outE) * W, smallX = -(1 - inE + outE) * W;
+  // centre band is repainted on its own canvas so destination-out can knock the
+  // name clean through the yellow; the frozen stage remains visible in the letters
+  if (!warnBandCv) {
+    try {
+      warnBandCv = document.createElement('canvas');
+      warnBandCv.width = W * PXS; warnBandCv.height = mainH * PXS;
+      warnBandCtx = warnBandCv.getContext('2d');
+    } catch (e) { warnBandCv = null; warnBandCtx = null; }
+  }
+  if (!warnBandCtx) return false;
+  const g = warnBandCtx, s = PXS;
+  g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
+  g.clearRect(0, 0, W * s, mainH * s);
+  g.fillStyle = '#f7c948'; g.fillRect(0, 0, W * s, mainH * s);
+  warnStripes(g, 0, 0, W * s, stripH * s, '#111111', '#f7c948', s);
+  warnStripes(g, 0, (mainH - stripH) * s, W * s, stripH * s, '#111111', '#f7c948', s);
+  const name = b.text + '   ', u = 11, period = name.length * 6 * u;
+  const scroll = RM ? Math.max(0, (period - W) / 2) : (b.t * 95) % period;
+  g.globalCompositeOperation = 'destination-out'; g.fillStyle = '#000';
+  for (let x = -scroll - period; x < W; x += period) {
+    for (let i = 0; i < name.length; i++) {
+      const runs = GLYPHS[name[i]]; if (!runs) continue;
+      for (const [r, c, n] of runs) {
+        g.fillRect((x + (i * 6 + c) * u) * s, (stripH + r * (mainH - stripH * 2) / 7) * s,
+          (n + 0.35) * u * s, (mainH - stripH * 2) / 7 * s);
+      }
+    }
+  }
+  g.globalCompositeOperation = 'source-over';
+  ctx.globalAlpha = 1;
+  // inverted small bars: black field, yellow WARNING, hazard edge on the outside;
+  // top scrolls fast one way, bottom slower the other
+  for (const [yy, dir, speed, edgeY] of [[y0, -1, 150, y0], [y0 + smallH + mainH, 1, 85, y0 + smallH + mainH + smallH - 6]]) {
+    ctx.save(); ctx.beginPath(); ctx.rect(smallX, yy, W, smallH); ctx.clip();
+    ctx.fillStyle = '#111111'; ctx.fillRect(smallX, yy, W, smallH);
+    warnStripes(ctx, smallX, edgeY, W, 6, '#f7c948', '#111111', 1);
+    const word = 'WARNING   ', wu = 2.2, wp = word.length * 6 * wu;
+    const off = RM ? 0 : ((dir * b.t * speed) % wp + wp) % wp;
+    for (let x = smallX - wp + off; x < smallX + W; x += wp) warnGlyphs(ctx, word, x, yy + 9, wu, 19, '#f7c948');
+    ctx.restore();
+  }
+  ctx.drawImage(warnBandCv, centreX, y0 + smallH, W, mainH);
+  if (b.sub && inE > 0.7 && outE < 0.3) txt(b.sub, W / 2, y0 + smallH * 2 + mainH + 20, 9, UI.soft, 'center', FM, 500);
+  ctx.globalAlpha = 1;
+  return true;
+}
 function drawBanner() {
   if (!banner) return;
   const b = banner, a = clamp(Math.min(b.t * 4, (b.dur - b.t) * 3), 0, 1), y = 270;
+  if (b.plate && bioLook && (b.text === 'OSSUARY' || b.text === 'THE PALE ADMIRAL') && drawBioWarning(b)) return;
   ctx.globalAlpha = a;
   if (b.plate) {
     // the name slides in from the left and a bar sweeps under it
