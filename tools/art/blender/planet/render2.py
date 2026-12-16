@@ -35,8 +35,23 @@ spk = nt.nodes.new('ShaderNodeMapRange'); spk.inputs['From Min'].default_value =
 nt.links.new(noi.outputs['Fac'], spk.inputs['Value'])
 m1 = nt.nodes.new('ShaderNodeMath'); m1.operation = 'MULTIPLY'; nt.links.new(inf.outputs['Color'], m1.inputs[0]); nt.links.new(spk.outputs['Result'], m1.inputs[1])
 m2 = nt.nodes.new('ShaderNodeMath'); m2.operation = 'MULTIPLY'; nt.links.new(m1.outputs['Value'], m2.inputs[0]); nt.links.new(night.outputs['Result'], m2.inputs[1])
-m3 = nt.nodes.new('ShaderNodeMath'); m3.operation = 'MULTIPLY'; m3.inputs[1].default_value = 1.4; nt.links.new(m2.outputs['Value'], m3.inputs[0]); nt.links.new(m3.outputs['Value'], bs.inputs['Emission Strength'])
-bs.inputs['Emission Color'].default_value = (1.0, 0.42, 0.12, 1)
+m3 = nt.nodes.new('ShaderNodeMath'); m3.operation = 'MULTIPLY'; m3.inputs[1].default_value = 1.4; nt.links.new(m2.outputs['Value'], m3.inputs[0])
+# Dec 16: sparsified settlement lights (lights.png, bone-white, blacks crushed) join the amber
+# infection speckle as night-side emission, so they rotate with the globe and the terminator
+# hides them on the day side. Emission colour carries both, strength is 1.
+amb = nt.nodes.new('ShaderNodeVectorMath'); amb.operation = 'SCALE'; amb.inputs[0].default_value = (1.0, 0.42, 0.12)
+nt.links.new(m3.outputs['Value'], amb.inputs['Scale'])
+emcol = amb
+if os.path.exists(os.path.abspath('lights.png')):
+    lit = nt.nodes.new('ShaderNodeTexImage'); lit.image = bpy.data.images.load(os.path.abspath('lights.png')); lit.interpolation = 'Cubic'
+    lscale = nt.nodes.new('ShaderNodeVectorMath'); lscale.operation = 'SCALE'
+    nt.links.new(lit.outputs['Color'], lscale.inputs[0]); nt.links.new(night.outputs['Result'], lscale.inputs['Scale'])
+    lmul = nt.nodes.new('ShaderNodeVectorMath'); lmul.operation = 'SCALE'; lmul.inputs['Scale'].default_value = 3.5
+    nt.links.new(lscale.outputs['Vector'], lmul.inputs[0])
+    emcol = nt.nodes.new('ShaderNodeVectorMath'); emcol.operation = 'ADD'
+    nt.links.new(amb.outputs['Vector'], emcol.inputs[0]); nt.links.new(lmul.outputs['Vector'], emcol.inputs[1])
+nt.links.new(emcol.outputs['Vector'], bs.inputs['Emission Color'])
+bs.inputs['Emission Strength'].default_value = 1.0
 lw0 = nt.nodes.new('ShaderNodeLayerWeight'); lw0.inputs['Blend'].default_value = 0.2
 pw0 = nt.nodes.new('ShaderNodeMath'); pw0.operation = 'POWER'; pw0.inputs[1].default_value = 3.0; nt.links.new(lw0.outputs['Facing'], pw0.inputs[0])
 dy = nt.nodes.new('ShaderNodeMapRange'); dy.inputs['From Min'].default_value = -0.2; dy.inputs['From Max'].default_value = 0.7; nt.links.new(dot.outputs['Value'], dy.inputs['Value'])
