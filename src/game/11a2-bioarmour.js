@@ -329,7 +329,7 @@ const TL2B = [
   [16.6, () => fighterSnake('both', 5)],
   [18.2, () => spearRow(3), 'H'],
   [20.0, () => crossPair(5)],
-  [21.4, () => bioQuiet(2.8, true)],   // rec 5: as 11.2 — Lancer gets ~1.4 s of beam teaching before popcorn resumes,
+  [21.4, () => bioQuiet(2.8)],   // rec 5: as 11.2 — Lancer gets ~1.4 s of beam teaching before popcorn resumes,
   // 3 · LASER SCHOOL — Stage 2's one new thing; pods drift across the beams, then two sweeps, then a spear row
   // Dec 13 overnight (Claude's lever): the spear row used to land at 28.4, 5.6 s after the first beam — too soon
   // to have learned riding the edge. The gentle sweeps come first now; the spear row is the graduation at 30.6,
@@ -347,7 +347,7 @@ const TL2B = [
   [37.2, () => podForm('zip', 10)],
   [38.6, () => { loopChain(W / 2 - 110, 5, 1); loopChain(W / 2 + 110, 5, -1); }],
   [39.8, () => { diverV(W / 2 - 120, 5, -1); later(0.6, () => diverV(W / 2 + 120, 5, 1)); }],
-  [41.0, () => bioQuiet(3, true), 'B'],   // 'B': boss gate (below) — hush waits for prior heavies to clear/exit, capped; then a true 3 s hush
+  [41.0, () => bioQuiet(3), 'B'],   // 'B': boss gate (below) — hush waits for prior heavies to clear/exit, capped; then a true 3 s hush
   // 5 · MIDBOSS — the Ossuary (Dec 14 reshuffle, Pat via Muse: the Warden was far too easy as the mid-boss). Holds the clock.
   [44.0, () => startOssuaryMid()],
   // 6 · THE FAMILY TOGETHER — spears and a pod line, mirrored shells, a spear row, a braid, the Warden, the duet
@@ -397,7 +397,7 @@ const TL2B = [
   // inside the pre-boss hush. Sweeps dropped, feed pod 1 s earlier: the snake is the last traffic, then
   // 2 s of clock to read the gold glint and choose (shoot it open, or enter naked) before the hush.
   [87.8, () => supplyPod(180, { core: true })],   // Dec 13 overnight: the run-in strips every plate (bot: 0 left in 10/10 runs at the boss), so the feed belongs HERE — a graft-core pod before the hush, shoot it open and enter the Admiral with a ring of plates, or ignore it and enter naked. It glints gold for those who look.
-  [89.8, () => bioQuiet(3, true), 'B'],   // 'B': boss gate — as at 41.0; true 3 s hush before the Admiral
+  [89.8, () => bioQuiet(3), 'B'],   // 'B': boss gate — as at 41.0; true 3 s hush before the Admiral
   [92.8, () => startCrown()],   // Dec 14: THE PALE ADMIRAL, end boss (couched for wow factor/credits, Pat; rig + scene in)
 ];
 // Dec 12 (Pat 6:33 PM: bullets "feel random at times"; 7:01 PM "Yup go on"): waves marked 'H' bring heavies (shells,

@@ -305,23 +305,23 @@ const sfx = {
   boom(big, x) {
     if (!big && !gate('boom', 40)) return;
     if (big) return this.boomBig(0, x);
-    if (bank('sx_small_kill', 0.85, { pan: panX(x), verb: 0.2, vary: 0.08 })) { duck(0.7, 0.04, 0.3); return; }   // Dec 3: Pat's recorded kill
-    if (bank('blastS', 0.95, { pan: panX(x), verb: 0.35, vary: 0.1 })) { sv('sine', 120, 40, 0.22, 0.45, { dirt: true }); duck(0.6, 0.05, 0.35); return; }
+    if (bank('sx_small_kill', 0.85, { pan: panX(x), verb: 0.2, vary: 0.08 })) { if (bossRef) duck(0.7, 0.04, 0.3); return; }   // Q10   // Dec 3: Pat's recorded kill
+    if (bank('blastS', 0.95, { pan: panX(x), verb: 0.35, vary: 0.1 })) { sv('sine', 120, 40, 0.22, 0.45, { dirt: true }); if (bossRef) duck(0.6, 0.05, 0.35); return; }
     sn(0.03, 0.55, 'highpass', 2200, 0);
     sv('square', 1900, 80, 0.07, 0.16, { dirt: true });
     sn(0.5, 0.6, 'lowpass', 5200, 170, { dirt: true, verb: 0.4 });
     sv('sine', 160, 38, 0.32, 0.8, { dirt: true });
     sn(0.35, 0.3, 'lowpass', 600, 90, { brown: true });
     crackle(6, 0.25, 0.14, 0.03);
-    duck(0.65, 0.04, 0.3);
+    if (bossRef) duck(0.65, 0.04, 0.3);   // Q10: regular enemies never dip
   },
   boomBig(d0, x) {
     d0 = d0 || 0;
     if (!d0 && !gate('boomBig', 70)) return;
-    if (bank('sx_big_enemy', 1.0, { pan: panX(x), verb: 0.45, delay: d0, vary: 0.06 })) { if (!d0) duck(0.3, 0.25, 1.1); return; }   // Dec 3: Pat's recorded blast
+    if (bank('sx_big_enemy', 1.0, { pan: panX(x), verb: 0.45, delay: d0, vary: 0.06 })) { if (!d0 && bossRef) duck(0.3, 0.25, 1.1); return; }   // Dec 3: Pat's recorded blast
     if (bank('blastM', 1.0, { pan: panX(x), verb: 0.6, delay: d0, vary: 0.08 })) {
       sv('sine', 90, 28, 0.9, 0.7, { dirt: true, delay: d0 });
-      if (!d0) duck(0.3, 0.25, 1.1);
+      if (!d0 && bossRef) duck(0.3, 0.25, 1.1);
       return;
     }
     const D = (o) => Object.assign(o || {}, { delay: ((o && o.delay) || 0) + d0 });
@@ -334,7 +334,7 @@ const sfx = {
     sn(2.0, 0.65, 'lowpass', 420, 60, D({ brown: true, attack: 0.02 }));           // rumble
     crackle(18, 0.9, 0.16, 0.04 + d0);
     for (let i = 0; i < 4; i++) sv('triangle', 900 + Math.random() * 1600, 0, 0.3 + Math.random() * 0.4, 0.03, D({ delay: 0.1 + Math.random() * 0.6, verb: 0.7 })); // debris
-    if (!d0) duck(0.3, 0.25, 1.1);
+    if (!d0 && bossRef) duck(0.3, 0.25, 1.1);
   },
   // a boss's last blast: two huge detonations, a long collapse and a low metal groan
   bossDeath(x) {
@@ -420,7 +420,7 @@ const sfx = {
     lfo.start(at); lfo.stop(end + 0.1);
     sv('sine', 55, 105, dur, 0.22, { attack: dur * 0.7, sweep: dur });
     sn(dur, 0.14, 'lowpass', 120, 900, { brown: true, attack: dur * 0.8 });
-    duck(0.45, dur, 0.35);
+    if (bossRef) duck(0.45, dur, 0.35);   // Q10
   },
   // a line of dialogue typing out: a blip, higher for Maro (Dec 5: louder, to carry over the song intros)
   blip(who) { if (!gate('blip', 45)) return; sv('square', who === 'maro' ? 740 : 494, 0, 0.035, 0.05, { lp: 3200 }); },
@@ -434,7 +434,7 @@ const sfx = {
     sv('sawtooth', 52, 47, b + 0.2, 0.06 * k, { lp: 380, lp1: 140, q: 3, attack: 0.03, dirt: true });
     sv('sawtooth', 52.7, 47.5, b + 0.2, 0.05 * k, { lp: 380, lp1: 140, q: 3, attack: 0.03 });
     sn(b + 0.15, 0.08 * k, 'bandpass', 240, 160, { brown: true, q: 1.5, attack: 0.03 });
-    duck(0.75, 0.05, 0.3);
+    if (bossRef) duck(0.75, 0.05, 0.3);   // Q10
   },
   // v44: the Stage 1 regulars' own sounds (03d-enemy-voice.js); each falls back to nothing until the bank is ready
   needlerAim(x) { if (gate('nAim', 120)) bank('en_needlerAim', 0.32, { pan: panX(x), vary: 0.05 }); },
