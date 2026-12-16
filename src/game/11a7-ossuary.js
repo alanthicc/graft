@@ -51,10 +51,11 @@ function startOssuary(o) {
   showNamePlate('OSSUARY', mid ? 'SENTINEL' : 'GUARDIAN', 'A WARSHIP GROWN FROM BONE', '#ff6b7e', 3.6); sfx.alarm();
   const e = spawn({ type: 'ossuary', name: 'OSSUARY', guardian: !mid, mid, hpK: mid ? 0.6 : 1, x: 180, y: -240, ty: 150, hp: 0, maxhp: 0, boss: true, big: true, invuln: true, noTouch: true, noSteal: true,
     score: mid ? 20000 : 30000, deathTilt: -1, ph: 0, tt: 0, clock: 0, em: {}, shells: [], stage: 0, stages: 3, childMax: 0, boxes: [], sw: 0, spin: 0,
-    phase: 'enter', ent: 0, dim: 0, shud: 0, falls: [], lost: [], by: {}, cyc: null,
+    phase: 'enter', ent: 0, dim: 0, shud: 0, falls: [], plateFalls: [], plN: 0, lost: [], by: {}, cyc: null,
     deathBoxes: [[0, -20, 80], [-60, 40, 50], [60, 40, 50], [0, 110, 50]],
     update: osUpdate, draw: osDraw, dyingFx: osDying,
     onDeath(e) {
+      for (const q of e.plateFalls) parts.push(q); e.plateFalls = [];   // split-shell precedent: loose plates hand to particles
       flash = Math.max(flash, FLASH_WASH + 0.04); cancelBullets(); e.shells = []; bossRef = null;
       for (const [u, v] of [[60, 110], [182, 110], [121, 230]]) { const [x, y] = osAt(e, u, v); explode(x, y, 2.4); }
       bigBlast(e.x, e.y + 10, 120, 20); shake = Math.max(shake, 1.2);
@@ -95,8 +96,29 @@ function osPartGone(o) {
   e.shud = 1.3; tone(38, 1.1, 'sawtooth', 0.12, 0.6); tone(55, 0.9, 'sine', 0.2, 0.5);
   later(1.6, () => { if (e.dead || e.dying) return; osPhase(e, e.ph + 1); });
 }
+// Dec 15 (Pat: flesh layer so armour panels blow off like other enemies; revised same evening:
+// two big plates maximum, only over the generated central/lower bared flesh, rest of hull never
+// ablates). Split-shell process: flesh underlayer (bio_os_F), seam components grouped/clipped
+// into OS_PLATES (11a6z, tools/art/fx/ossuary/flesh_plates.py). Both plates stay on through
+// phases 1-2; lower blows at phase-3 half health, upper at 20% (or death shear). Quiet snap.
+function osPlateOff(e, i, kick) {
+  const [key, cx, cy] = OS_PLATES[i];
+  e.plateFalls.push({ kind: 'plate', key: (e.ph === 3 ? 'bio_osd_p' : 'bio_os_p') + i, x: Math.round(e.x), y: Math.round(e.y),
+    vx: (i ? -18 : 14) * kick * rand(0.7, 1.3), vy: rand(25, 55) * kick,
+    rot: 0, vr: 0, size: 1, life: 1.1, max: 1.1, burn: true });
+  const [x, y] = osAt(e, cx, cy); osChips(x, y, 8, 150);
+}
+function osAblate(e) {
+  if (!artOk('bio_os_F') || e.ph !== 3 || !(e.maxhp > 0)) return;
+  const f = Math.max(0, e.hp) / e.maxhp, want = f <= 0.2 ? 2 : f <= 0.5 ? 1 : 0;
+  let snapped = false;
+  while (e.plN < want) { osPlateOff(e, e.plN++, 1); snapped = true; }
+  if (snapped) bioSfx.snap(false);
+}
 // the tumbling parts and the smouldering sockets (run while it fights and while it dies)
 function osFx(e, dt) {
+  for (const q of e.plateFalls) { const f = Math.pow(0.97, dt * 60); q.vx *= f; q.vy = q.vy * f + 110 * dt; q.x += q.vx * dt; q.y += q.vy * dt; q.life -= dt; }
+  e.plateFalls = e.plateFalls.filter(q => q.life > 0);
   for (const q of e.falls) {
     q.vy += 150 * dt; q.vx *= Math.pow(0.6, dt); q.x += q.vx * dt; q.y += q.vy * dt; q.fr += q.vr * dt; q.life -= dt;
     q.sm -= dt; if (q.sm <= 0) { q.sm = 0.05; parts.push({ x: q.x + rand(-4, 4), y: q.y + rand(-4, 4), vx: rand(-10, 10), vy: rand(-30, -10), life: 0.9, max: 0.9, size: rand(4, 7), kind: 'smoke' });
@@ -115,7 +137,7 @@ function osFx(e, dt) {
 }
 function osUpdate(e, dt) {
   e.t += dt; e.clock += dt;
-  osFx(e, dt);
+  osFx(e, dt); osAblate(e);
   if (e.phase === 'enter') {
     // the entrance: dim, shadow first, then the hull slides in on its engines and lands with a shudder
     e.ent += dt; const u = osSmooth((e.ent - 1.0) / (OS_ENTER - 1.2));
@@ -203,6 +225,7 @@ function osDying(e, dt) {
   const d = e.dying, T = d.t, u = clamp(T / DEATH_LEN, 0, 1);
   e.y += 34 * u * u; e.dim = Math.max(0, e.dim - dt * 0.12);
   osFx(e, dt);
+  if (!d.platesOff) { d.platesOff = 1; while (e.plN < OS_PLATES.length) osPlateOff(e, e.plN++, 1.8); }   // death shear: the held plates go at once (shell-half precedent)
   if (!d.groaned && T >= 0.08) { d.groaned = 1; bioSfx.groan(); }
   // the blasts walk across the hull
   const i = Math.floor((T - 0.25) / 0.15);
@@ -242,17 +265,28 @@ function osDraw(e) {
   // phase 3: Pat's painted damaged hull (bio_os_dmg, tools/art/fx/ossuary/painted_damage.py; seam glow retained from damage.py);
   // it swaps in under the white flash that ends phase 2, so the change is never seen happening
   const HULL = e.ph === 3 && artOk('bio_os_dmg') ? 'bio_os_dmg' : 'bio_b4';
+  // gunship draw precedent: whole while no plate is off; then flesh, what stays, plates still on
+  const layered = artOk('bio_os_F') && artOk('bio_os_B') && (e.plN || e.dying);
+  const hullDraw = (dx, dy) => {
+    if (!layered) { spr(HULL, e.x + dx, e.y + dy, 1, 0); return; }
+    FL = false; spr('bio_os_F', e.x + dx, e.y + dy, 1, 0); FL = FL0;
+    spr(e.ph === 3 ? 'bio_osd_B' : 'bio_os_B', e.x + dx, e.y + dy, 1, 0);
+    for (let i = e.plN; i < OS_PLATES.length; i++) spr((e.ph === 3 ? 'bio_osd_p' : 'bio_os_p') + i, e.x + dx, e.y + dy, 1, 0);
+  };
   const sh = e.shear ? OS_SHEAR.filter(s => e.shear[s.k]) : [];
   if (sh.length) {
-    spr(HULL, e.x, e.y, 1, 0);
+    hullDraw(0, 0);
     if (!osWound) osWound = tintOf(SPR.bio_b4.im, '#3a0d16') || 0;
     for (const s of sh) { const q = e.shear[s.k];
       // the raw wine wound left behind: the hull's own outline inside the piece, filled flat
       if (osWound) { const S = SPR.bio_b4; ctx.save(); ctx.beginPath(); osPoly(e, s.P, 0, 0); ctx.clip(); ctx.globalAlpha = 0.8; ctx.drawImage(osWound, Math.round(e.x - S.w / 2), Math.round(e.y - S.h / 2), S.w, S.h); ctx.restore(); }
       const c = s.P.reduce((a, p) => [a[0] + p[0] / s.P.length, a[1] + p[1] / s.P.length], [0, 0]), [wx, wy] = osAt(e, c[0], c[1]); glowDot(wx, wy, 16 + 3 * Math.sin(t * 17), 'rgba(255,140,50,0.6)');
       ctx.save(); ctx.globalAlpha = clamp(1.6 - (T0(e) - q.t0), 0, 1); ctx.beginPath(); osPoly(e, s.P, q.dx || 0, q.dy || 0); ctx.clip();
-      spr(HULL, e.x + (q.dx || 0), e.y + (q.dy || 0), 1, 0); ctx.restore(); }
-  } else spr(HULL, e.x, e.y, 1, 0);
+      hullDraw(q.dx || 0, q.dy || 0); ctx.restore(); }
+  } else hullDraw(0, 0);
+  FL = false;
+  for (const q of e.plateFalls) { ctx.globalAlpha = Math.min(1, q.life / q.max * 2.5); spr(q.key, Math.round(q.x), Math.round(q.y), 1, 0); }
+  ctx.globalAlpha = 1; FL = FL0;
   for (const k of ['TL', 'BL', 'TR', 'BR', 'AL', 'AR']) if (!e.lost.includes(k)) { FL = lit(k); spr('bio_b4_' + k, e.x, e.y, 1, 0); FL = FL0; }
   sprGlow('bio_b4_glow', e.x, e.y, 1, 0, 1.3 + 0.5 * Math.sin(e.clock * 4));
   if (HULL === 'bio_os_dmg') sprGlow('bio_os_dmg_glow', e.x, e.y, 1, 0, 1.0 + 0.35 * Math.sin(e.clock * 3.1) + 0.5 * (1 - Math.max(0, e.hp) / (e.maxhp || 1)));   // Dec 13 6:57 PM (Pat: "crank it up on the Ossuary"): over 1 it lays a second pass   // the seams breathe and burn hotter as it dies
