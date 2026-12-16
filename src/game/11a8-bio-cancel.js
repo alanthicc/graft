@@ -23,7 +23,7 @@ function bioShardUpdate(q, dt) {
   const dx = player.x - q.x, dy = player.y - 4 - q.y, d = Math.hypot(dx, dy) || 1, acc = 1500 + 2600 * Math.min(1, (q.t - q.hov) * 2);
   q.vx += dx / d * acc * dt; q.vy += dy / d * acc * dt; q.vx *= 1 - dt * 4; q.vy *= 1 - dt * 4;
   if (d < 12 || q.life < 0.1) {
-    q.life = 0; addScore(q.v); bioStat('gold'); bioStat('goldPts', q.v); bioShardN++; bioShardSum += q.v; bioShardLeft = Math.max(0, bioShardLeft - 1);
+    q.life = 0; addScore(q.v); bioStat('gold'); bioStat('goldPts', q.v); bioShardN++; bioShardSum += paidPts(q.v); bioShardLeft = Math.max(0, bioShardLeft - 1);   // Dec 15: the GOLD sum is what the coins actually paid
     if (bioShardTick <= 0) { bioShardTick = 0.035; bioSfx.coin(bioShardN); }
     if (bioShardLeft === 0 && bioShardSum) { popup(player.x, player.y - 48, 'GOLD +' + bioShardSum, '#ffd27a', 14); bioShardSum = 0; }
   }

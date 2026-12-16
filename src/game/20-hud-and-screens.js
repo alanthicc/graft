@@ -407,6 +407,7 @@ function render() {
     drawParts(); drawHvRags(); drawBossDeath(); drawSunfall();
     drawOvergrowthFx();
     drawEBullets();
+    drawBioTopWarn();   // Dec 15: heavy top-entry chevrons (11a7), under the HUD
     drawCore(); drawSlowMo();
     if (state === 'hangar') hangarZoom(false);
   } else drawParts();

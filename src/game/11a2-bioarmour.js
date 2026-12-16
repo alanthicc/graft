@@ -10,6 +10,13 @@
 let bioLook = false;
 const bioAt = (e, k, u, v) => [e.x - ART_DIM[k].w / 2 + u, e.y - ART_DIM[k].h / 2 + v];   // art pixel (u, v) of sprite k drawn at e
 function bioEvery(e, id, period, offset, fn) { const at = e.em[id] ?? (e.em[id] = offset); if (e.tt >= at) { fn(); e.em[id] = at + period; } }
+// Dec 15 calligraphy comma: pink is aimed PAST you, never at you. bioPast returns the heading whose line
+// passes 15 px beside the core (perpendicular offset, toward mid-field), inside the 18 px graze ring and
+// clear of the hitbox — holding still grazes it, the comma's counter is the reward line. Red stays aimed.
+function bioPast(x, y) {
+  const a = aim(x, y), s = player.x <= camX + W / 2 ? 1 : -1;
+  return Math.atan2(player.y + Math.cos(a) * 15 * s - y, player.x - Math.sin(a) * 15 * s - x);
+}
 // Dec 13 skimming fix (Pat 9:36 AM "Yes"; bio stage only): a lane of pink rice, two lines aimed to pass about 12 px
 // either side of where you are when it starts, so holding still between them grazes (and grafts) every shot. The big
 // enemies use it between their red dart volleys, which are thinner now, so the plates you build there survive.
@@ -96,7 +103,8 @@ function bioSpear(x, o) {
       // four put out a haze. Now the nose barrel throws one tight 5-rice wedge aimed at you, and a row of spears makes
       // spokes that close on your ship. The flank barrels fire one red dart pair, once, a beat after it settles.
       bioEvery(e, 'fan', 1.35, 0.3, () => { const [bx, by] = bioAt(e, 'bio_r4', 48, 166), a = aim(bx, by); for (let j = -2; j <= 2; j++) eshotX(bx, by, a + j * 0.1, 100, { look: 1 }); });
-      if (thornsOn() && !e.darted && e.tt >= 1.0) { e.darted = true; for (const u of [10, 89]) { const [bx, by] = bioAt(e, 'bio_r4', u, 122); eshotX(bx, by, aim(bx, by), 230, null, true); } }
+      // Dec 15: the red pair punctuates AFTER the wedge has passed (tt 2.3, was 1.0 mid-wedge)
+      if (thornsOn() && !e.darted && e.tt >= 2.3) { e.darted = true; for (const u of [10, 89]) { const [bx, by] = bioAt(e, 'bio_r4', u, 122); eshotX(bx, by, aim(bx, by), 230, null, true); } }
     },
     draw(e) {   // banks into its sway with frames rendered in Blender (bio_r4_k0..k6 = -30..+30 degrees, k3 level)
       const k = 'bio_r4_k' + (3 + (e.bk || 0));
@@ -458,7 +466,7 @@ function tlWait(dt) {
 }
 
 // ---------- popcorn divers (fast pass) ----------
-// Small fast-fighter crescents (bio_ff frames) that rush in on a curve, brake, fire one aimed pink seed, then peel
+// Small fast-fighter crescents (bio_ff frames) that rush in on a curve, brake, fire one pink seed past you (comma), then peel
 // off sideways at full speed. Two hits each. They come in threes between the timeline's waves while the screen is
 // thin, and stop for the midboss and the boss.
 function bioDiver(x0, tx, ty, dir, delay) {
@@ -472,7 +480,7 @@ function bioDiver(x0, tx, ty, dir, delay) {
         e.vx = (e.x - px) / Math.max(dt, 1e-3); e.vy = (e.y - py) / Math.max(dt, 1e-3);
       } else if (u < 0.95) {   // brake and fire once
         e.vx *= Math.pow(0.02, dt); e.vy *= Math.pow(0.02, dt); e.x += e.vx * dt; e.y += e.vy * dt;
-        if (!e.shot && u > 0.7) { e.shot = true; const [bx, by] = bioAt(e, 'bio_ff_k3', 41, 77); eshotX(bx, by, aim(bx, by), 125, { look: 0 }); }
+        if (!e.shot && u > 0.7) { e.shot = true; const [bx, by] = bioAt(e, 'bio_ff_k3', 41, 77); eshotX(bx, by, bioPast(bx, by), 110, { look: 0 }); }   // Dec 15 comma: past you at 110, not at you
       } else {   // peel off sideways and down, accelerating
         const a = Math.min(1, (u - 0.95) * 2);
         e.vx += e.dir * 900 * dt * a; e.vy += 380 * dt * a; e.x += e.vx * dt; e.y += e.vy * dt;

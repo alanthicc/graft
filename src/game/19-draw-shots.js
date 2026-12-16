@@ -51,7 +51,25 @@ function ink(c, r) {
     g.putImageData(im, 0, 0); return (m[r] = o);
   } catch (e) { return (m[r] = null); }
 }
-function drawReadDim() { const k = READ.dim ? READ_DIM[stageN] || 0 : 0; if (k > 0) { ctx.fillStyle = 'rgba(4,2,8,' + k + ')'; ctx.fillRect(-20, -20, W + 40, H + 40); } }
+// Dec 15 dynamic readability dim (bio stage only): the backdrop eases from the base 0.06 down to 0.14 when
+// the screen loads up (many bullets or two heavies) and 0.18 at boss / very high bullet counts, so pink
+// keeps reading against the busy bio background. Hysteresis (on at 90 bullets, off under 55) plus smoothing
+// keeps it from pumping; other stages keep their fixed READ_DIM.
+let bioDimK = 0.06, bioDimHi = false;
+function drawReadDim() {
+  if (!READ.dim) return;
+  let k = READ_DIM[stageN] || 0;
+  if (bioLook && stageN === 2) {
+    let heavy = 0; for (const e of enemies) if (e.big && !e.dead && !e.gone && e.y > -60) heavy++;
+    const nb = eBullets.length, boss = !!(bossRef && !bossRef.dead);
+    if (!bioDimHi && (nb > 90 || heavy >= 2 || boss)) bioDimHi = true;
+    else if (bioDimHi && nb < 55 && heavy < 2 && !boss) bioDimHi = false;
+    const target = bioDimHi ? (boss || nb > 140 ? 0.18 : 0.14) : 0.06;
+    bioDimK += (target - bioDimK) * 0.03;
+    k = bioDimK;
+  }
+  if (k > 0.005) { ctx.fillStyle = 'rgba(4,2,8,' + k.toFixed(3) + ')'; ctx.fillRect(-20, -20, W + 40, H + 40); }
+}
 // a glow that leaves the composite mode as it found it
 let WPN_RECIPE = false;   // five-gun rollout: recipe glow replaces per-shape glow, one alpha budget
 function glow(x, y, r, c) { if (WPN_RECIPE) return; const op = ctx.globalCompositeOperation; glowDot(x, y, r, c); ctx.globalCompositeOperation = op; }
@@ -769,7 +787,7 @@ function drawParts() {
     else if (q.kind === 'halo') { ctx.globalAlpha = k * 0.12; ctx.fillStyle = '#ffd79a'; ctx.beginPath(); ctx.arc(player.x, player.y, q.size, 0, TAU); ctx.fill(); }   // Dec 10 (Pat): the glow that lingers at a release wave's full reach after the ring passes
   }
   ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
-  for (const q of parts) if (q.kind === 'text') { ctx.globalAlpha = clamp(q.life / q.max * 2, 0, 1); txt(q.txt, q.x, q.y, q.size || 10, q.color, 'center', FM, 600); }
+  for (const q of parts) if (q.kind === 'text') { const sz = q.size || 10, pop = sz >= 12 ? 1 + 0.5 * Math.exp(-(1 - q.life / q.max) * 9) : 1; ctx.globalAlpha = clamp(q.life / q.max * 2, 0, 1); txt(q.txt, q.x, q.y, sz * pop, q.color, 'center', FM, 600); }   // Dec 15: big popups scale-pop in and settle
   ctx.globalAlpha = 1;
 }
 
@@ -809,6 +827,6 @@ function drawPartsPix() {
   }
   PX_ART = pa;
   ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
-  for (const q of parts) if (q.kind === 'text') { ctx.globalAlpha = clamp(q.life / q.max * 2, 0, 1); txt(q.txt, q.x, q.y, q.size || 10, q.color, 'center', FM, 600); }
+  for (const q of parts) if (q.kind === 'text') { const sz = q.size || 10, pop = sz >= 12 ? 1 + 0.5 * Math.exp(-(1 - q.life / q.max) * 9) : 1; ctx.globalAlpha = clamp(q.life / q.max * 2, 0, 1); txt(q.txt, q.x, q.y, sz * pop, q.color, 'center', FM, 600); }   // Dec 15: big popups scale-pop in and settle
   ctx.globalAlpha = 1;
 }

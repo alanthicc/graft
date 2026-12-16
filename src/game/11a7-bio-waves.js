@@ -20,7 +20,7 @@ function bioJoin(e, fm) {
 function bioFormBonus(fm, x, y) {
   const pts = fm.n * fm.per;
   addScore(pts); bioStat('formK'); bioStat('formPts', pts);   goalAdd('b2_sweep');   // Dec 15: CLEAN SWEEP bounty
-  popup(x, y - 24, fm.kind + ' +' + pts, '#ffcf8a', 12);
+  popup(x, y - 24, fm.kind + ' +' + paidPts(pts), '#ffcf8a', 12);   // Dec 15: paid, not pre-multiplier
   parts.push({ x, y, vx: 0, vy: 0, life: 0.38, max: 0.38, size: 46 + fm.n * 3, kind: 'ring', color: '#ffb347' });
   parts.push({ x, y, vx: 0, vy: 0, life: 0.26, max: 0.26, size: 24, kind: 'ring', color: '#fff2d8' });
   spark(x, y, 14, '#ffb347', 220);
@@ -48,6 +48,29 @@ function bioWarn(side, wy, dur) {
     } });
 }
 
+// Dec 15 heavy top-entry markers: shell, Lancer and gunship drop in from above with no warning; an amber
+// chevron at the top edge (x clamped into the panned view) marks where each will land, fading out as the
+// hull itself becomes visible. The Warden keeps its WARNING plate instead. No timing changes — draw only.
+const BIO_TOP_WARN = { bioshell: 1, biolancer: 1, biogunship: 1 };
+function drawBioTopWarn() {
+  if (!bioLook) return;
+  for (const e of enemies) {
+    if (!BIO_TOP_WARN[e.type] || e.dead || e.gone || e.dying || e.y >= 10) continue;
+    if (e.hold && e.t > e.hold) continue;   // climbing away after its hold is not an entry
+    const a = clamp((10 - e.y) / 70, 0, 1);
+    if (a <= 0.02) continue;
+    const x = Math.round(clamp(e.x, camX + 18, camX + W - 18)), blink = (t * 6 | 0) % 2 ? 0.55 : 1;
+    glowDot(x, 12, 18, 'rgba(255,150,50,' + (0.25 * a * blink).toFixed(3) + ')');
+    ctx.fillStyle = '#ffb347';
+    for (let c = 0; c < 3; c++) {   // chevrons pointing down, the lowest the brightest
+      const cy = 4 + c * 6;
+      ctx.globalAlpha = a * blink * (0.45 + c * 0.28);
+      for (let i = 0; i < 6; i++) { ctx.fillRect(x - 6 + i, cy + i, 2, 1); ctx.fillRect(x + 4 - i, cy + i, 2, 1); }
+    }
+    ctx.globalAlpha = 1;
+  }
+}
+
 // ---------- a flier on a path (the fast fighter's art) ----------
 // path(s) gives the position s seconds after it starts; it banks with its own sideways speed. fire(e) runs once when
 // it reaches fireAt (or the first moment after that it is on view). Two hits, small, like the popcorn divers.
@@ -69,7 +92,7 @@ function bioFlier(path, dur, o) {
 }
 const ffMuzzle = (e) => bioAt(e, 'bio_ff_k3', 41, 77);
 const fireDown = (spd) => (e) => { const [bx, by] = ffMuzzle(e); eshotX(bx, by, Math.PI / 2, spd || 92, { look: 0 }); };
-const fireAim = (spd, look) => (e) => { const [bx, by] = ffMuzzle(e); eshotX(bx, by, aim(bx, by), spd || 118, { look: look || 0 }); };
+const fireAim = (spd, look) => (e) => { const [bx, by] = ffMuzzle(e); eshotX(bx, by, bioPast(bx, by), spd || 110, { look: look || 0 }); };   // Dec 15 comma: loop/cross seeds pass beside the core
 const bez = (a, b, c, u) => (1 - u) * (1 - u) * a + 2 * (1 - u) * u * b + u * u * c;
 
 // a line of n sweeping in from one side at height y0, dipping through a shallow U across the screen and out the far
@@ -314,7 +337,7 @@ function wardenDraw(e) {
 // from its own onDeath
 function wardenKill(e) {
   const left = Math.max(0, e.life - e.t), bonus = Math.round(left) * 1000;
-  if (bonus > 0) { addScore(bonus); later(0.6, () => popup(e.x, e.y + 40, 'FAST KILL +' + bonus, '#ffcf8a', 14)); }
+  if (bonus > 0) { const paid = paidPts(bonus); addScore(bonus); later(0.6, () => popup(e.x, e.y + 40, 'FAST KILL +' + paid, '#ffcf8a', 14)); }   // Dec 15: paid figure, captured when paid
   parts.push({ x: e.x, y: e.y, vx: 0, vy: 0, life: 0.6, max: 0.6, size: 220, kind: 'ring', color: '#ffb347' });
   for (let i = 0; i < 60; i++) { const a = rand(0, TAU), sp = rand(160, 460), life = rand(0.5, 1.1);
     parts.push({ x: e.x + Math.cos(a) * 20, y: e.y + Math.sin(a) * 30, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp + 40, life, max: life, size: Math.random() < 0.35 ? 2 : 1, kind: 'chip', color: BONE_CHIP[(Math.random() * BONE_CHIP.length) | 0] }); }

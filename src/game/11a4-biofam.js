@@ -18,9 +18,9 @@ function bioFighter(x0, dir, o) {
       e.t += dt;
       e.y = -40 + 240 * e.t; e.x = e.x0 + e.dir * 110 * Math.sin(2.1 * e.t); e.vx = e.dir * 231 * Math.cos(2.1 * e.t);   // fast pass: 170 -> 240 px/s down, snakes quicker
       e.bk = bioBankIdx(e, e.vx, 0.018, 3, dt);   // banks into each snake turn: full sideways speed is 30 degrees
-      if (!e.shot && e.t > 0.8 && e.y < H * 0.62) {   // one aimed seed from the orb under its nose
+      if (!e.shot && e.t > 0.8 && e.y < H * 0.62) {   // one seed from the orb under its nose, aimed past you (Dec 15 comma)
         e.shot = true; const [bx, by] = bioAt(e, 'bio_ff_k3', 41, 77);
-        eshotX(bx, by, aim(bx, by), 125, { look: 0 });
+        eshotX(bx, by, bioPast(bx, by), 110, { look: 0 });
         if (e.red && thornsOn()) eshotX(bx, by, aim(bx, by), 235, null, true);
       }
       if (e.y > H + 60) e.gone = true;
@@ -54,16 +54,22 @@ function bioLancer(x, o) {
       e.tt += dt;
       bioEvery(e, 'beam', 4.4, 0.6, () => {   // both orbs charge, then burn straight down while it sways
         const pinch = e.burst++ % 2 === 1; e.chargeT = e.tt;
+        // Dec 15 Lancer rails: while the beams warn, a column of 4 seeds drops down the safe lane between
+        // them, inheriting the sway (vx from the sway derivative) at vy 140 — riding the lane feeds you,
+        // and the column stays in the lane as the beams sweep. Replaces the old post-beam fan.
+        for (let k = 0; k < 4; k++) later(k * 0.22, () => {
+          if (e.dead || e.gone) return;
+          const [, by] = bioAt(e, 'bio_lc_k3', 47, 189), vx = 26 * Math.cos(0.5 * e.t + e.ph);
+          eshotX(e.x, by, Math.atan2(140, vx), Math.hypot(vx, 140), { look: 0 });
+        });
         LC_ORBS.forEach(([u, v], i) => {
           const s = i ? 1 : -1, a = Math.PI / 2 - (pinch ? s * 0.24 : 0);
           laser(e, { ox: u - 47, oy: v - 104.5, a, av: pinch ? s * 0.24 / 1.9 : 0, track: false, warn: 1.0, burn: 1.9, w: 3, quiet: i > 0 });   // Dec 12 (Pat): Stage 2 lasers are pink and graftable — the heat laser is Stage 3 only, so no heat flag here and the beam edge grafts plates
         });
       });
-      // Dec 12 (Pat 6:33 PM: bullets "feel random at times"; 7:00 PM "Keep going"): the fan and the darts used to run on
-      // their own clocks (2.2 s, 3.1 s) and landed on the beams at random. Now all three share the 4.4 s beam cycle: beams
-      // warm and burn (0.6 to 3.5 s), then the fan once they are out, then the aimed dart stream, then quiet till the
-      // next charge. The darts fly at 225 like the stage's other red darts (were 165).
-      bioEvery(e, 'fan', 4.4, 3.7, () => { const [bx, by] = bioAt(e, 'bio_lc_k3', 47, 82); for (let j = -2; j <= 2; j++) eshotX(bx, by, Math.PI / 2 + j * 0.2, 90, { look: 1 }); });
+      // Dec 12 (Pat 6:33 PM: bullets "feel random at times"; 7:00 PM "Keep going"): everything shares the 4.4 s
+      // beam cycle. Dec 15: the post-beam fan is gone — the rails seed column (above) fires during the warn,
+      // the beams warm and burn (0.6 to 3.5 s), then the aimed dart stream, then quiet till the next charge.
       if (thornsOn()) bioEvery(e, 'dart', 4.4, 4.3, () => { const [bx, by] = bioAt(e, 'bio_lc_k3', 47, 66); for (let k = 0; k < 3; k++) later(k * 0.12, () => { if (!e.dead) eshotX(bx, by, aim(bx, by), 225, null, true); }); });
     },
     draw(e) {

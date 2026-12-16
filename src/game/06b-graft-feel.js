@@ -10,6 +10,10 @@
 // GF.biteStop is the one knob for the freeze: set it to 0 to cut it.
 const GF = { biteStop: 0.02, flinch: 2.3, runGap: 0.2, veinT: 0.22 };
 let gfRun = 0, gfLastAt = -9, gfPump = 0, gfRunHeat = 0, gfFlinchX = 0, gfFlinchY = 0, gfLock = 0, grazeFlash = 0;
+// Dec 15 graze ladder: pink entries inside the ring climb a semitone each while they keep coming
+// (a gap over 0.6 s resets the run), capped at +7. Red never climbs — see 15-update.
+let grzRun = 0, grzLastAt = -9;
+function grazeLadder() { grzRun = t - grzLastAt > 0.6 ? 0 : Math.min(7, grzRun + 1); grzLastAt = t; return grzRun; }
 const gfVeins = [];
 // a seed has just been grafted (the tendril is lashing out for it)
 function graftFeelAdd(g) {
@@ -29,7 +33,14 @@ function graftClamp(g) {
   gvClamp(g);
 }
 // the seed seats in its slot: a bead of light starts down the tendril
-function graftSeat(g) { g.pop = 1; gvSeat(g); gfVeins.push({ ring: g.ring, slot: g.slot, t: 0, run: g.run || 1 }); }
+function graftSeat(g) {
+  g.pop = 1; gvSeat(g); gfVeins.push({ ring: g.ring, slot: g.slot, t: 0, run: g.run || 1 });
+  // Dec 15 seat thunk: a mint burst at the slot, bigger the longer the graft run, with a low thunk under
+  // it from the second link up. Gated on the particle budget so a dense cancel never floods; no motes, no gold.
+  const run = g.run || 1;
+  if (parts.length < 1100) { const [x, y] = slotPos(g.ring, g.slot); spark(x, y, Math.min(2 + run, 9), '#b8ffcf', 60 + run * 9); }
+  if (run >= 2 && gate('seatThunk', 60)) tone(74, 0.1, 'sine', Math.min(0.16, 0.05 + run * 0.012), 0.55);
+}
 function ringCompleteBeat(ri) {
   // Dec 9 (Pat): a completed ring pays off at once — half a second of invulnerability, a chime, a wave
   // and a popup, so the moment reads as a reward (Akai Katana's routing-invincibility beat, in GRAFT's

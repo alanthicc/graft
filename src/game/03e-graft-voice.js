@@ -202,7 +202,7 @@ function gvSeat(g) {
 }
 // the catch: the tendril lashes out (in place of the old graft sound, which fired here)
 function gvCatch(x) { if (gate('gvlash', 40)) bank('gv_lash', 0.18, { pan: panX(x), vary: 0.08 }); }
-function gvGraze(x) { if (gate('graze', 45) && !bank('sx_graze', 0.32, { pan: panX(x), vary: 0.1 })) bank('gv_skritch', 0.12, { pan: panX(x), vary: 0.1 }); }   // Dec 3: Pat's recorded graze
+function gvGraze(x, semis) { const rate = Math.pow(2, (semis || 0) / 12); if (gate('graze', 45) && !bank('sx_graze', 0.32, { pan: panX(x), vary: 0.03, rate })) bank('gv_skritch', 0.12, { pan: panX(x), vary: 0.03, rate }); }   // Dec 3: Pat's recorded graze; Dec 15: pitch climbs the graze ladder (+7 semis cap, 06b)
 // Options: hearing a voice plays a short run, catch to seat, so you hear the whole graft
 function gvDemo() {
   for (let i = 0; i < 5; i++) {

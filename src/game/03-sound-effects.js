@@ -223,7 +223,10 @@ const sfx = {
     sn(0.45, 0.05, 'bandpass', 900, 3200, { attack: 0.08, q: 1.2, verb: 0.4 });
     [440, 554.4, 659.3].forEach((f, i) => sv('triangle', f, f, 0.9, 0.035, { delay: 0.03 + i * 0.035, attack: 0.02, lp: 3000, verb: 0.6 }));
   },
-  graze(x) { if (gvOn() || (BANK.sx_graze || []).length) return gvGraze(x); if (gate('graze', 50)) sn(0.025, 0.04, 'highpass', 6500, 9000); },
+  graze(x, semis) { if (gvOn() || (BANK.sx_graze || []).length) return gvGraze(x, semis); if (gate('graze', 50)) sn(0.025, 0.04, 'highpass', 6500 * Math.pow(2, (semis || 0) / 12), 9000); },
+  // Dec 15: a red dart entering the graze ring gets one flat, low tick — same pitch every time, no ladder,
+  // so the ear learns pink climbs and red does not
+  redGraze(x) { if (gate('redGraze', 80)) { sv('square', 176, 132, 0.035, 0.03, { lp: 900 }); sn(0.02, 0.025, 'bandpass', 700, 500, { q: 2 }); } },
   // a graft breaking: brittle crunch grains, a glassy ring and a dull knock
   crack() {
     if (!gate('crack', 45)) return;

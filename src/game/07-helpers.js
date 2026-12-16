@@ -1,4 +1,7 @@
 // ---------- helpers ----------
+// Dec 15 popup honesty: what addScore actually pays for n (mode and heat multipliers included), so a
+// popup never promises less (or more) than the score line received
+const paidPts = (n) => Math.round(n * MODE.scoreK * heatScore());
 function addScore(n, flat) {
   score += Math.round(n * MODE.scoreK * (flat ? 1 : heatScore()));
   // Dec 4 (Pat): extra ships only at 1, 3 and 6 million; every 400,000 handed a good run 20 or more spares
@@ -42,7 +45,7 @@ function blastSprite(x, y, s, wait) {
   const L = n * dt; parts.push({ x, y, vx: rand(-4, 4), vy: 12, life: L, max: L, kind: 'xp', key, n, wait: wait || 0 });
   return true;
 }
-function explode(x, y, s, hue) {
+function explode(x, y, s, hue, quiet) {   // quiet: secondary blasts keep the boom but skip impact — no extra hit-stop/flash/rumble (Dec 15 tiered death pops)
   s = s || 1;
   if (s >= 1.2) wave(x, y, Math.min(1.5, s * 0.4), 0.35 + s * 0.08);
   const rs = Math.sqrt(s);
@@ -76,7 +79,7 @@ function explode(x, y, s, hue) {
   for (let i = 0; i < Math.round(2.5 * s); i++) { const a = rand(0, TAU), v = rand(30, 110) * s; parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: rand(0.5, 0.9), max: 0.9, size: rand(2, 3.5) * rs, kind: 'goo' }); }
   if (parts.length > 1200) parts.splice(0, parts.length - 1200);
   sfx.boom(s > 1.6, x);
-  impact(s > 1.6 ? 'blast' : 'kill', s > 1.6 ? Math.min(1.3, s / 2) : Math.min(1.2, s));
+  if (!quiet) impact(s > 1.6 ? 'blast' : 'kill', s > 1.6 ? Math.min(1.3, s / 2) : Math.min(1.2, s));
 }
 // Dec 10 (Pat): popups deconflict — a new popup nudges up clear of any live popup it would sit on, so a release
 // that fires BUZZ BANK and CHAIN together (or a streak paying out as you release) never garbles. Popups rise in

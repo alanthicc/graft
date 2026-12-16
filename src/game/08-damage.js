@@ -44,7 +44,16 @@ function shatter(e) {
 let hitRun = 0, hitRunT = 0, hitRunLast = 0, hitRunShowT = 0;
 const BONE_CHIP = ['#f8f4ec', '#e9e0cf', '#d2c4ab', '#b6a48a', '#8f7c64', '#6a2630'];
 function bioKillPop(e) {
-  explode(e.x, e.y, (e.big ? 1.7 : (e.small ? 0.6 : 1)) * 1.35);
+  // Dec 15 tiered death pops: popcorn (small) pops once, smaller — no 1.35x, so it drops a drawn-blast size
+  // step below standard; standard kills are as before; a heavy (big, not a boss) gets its main blast plus
+  // 2-3 quiet secondaries around the hull a beat later. Chips and the HIT run below are unchanged.
+  if (e.small) explode(e.x, e.y, 0.6);
+  else if (e.big && !e.boss) {
+    const x = e.x, y = e.y;
+    explode(x, y, 1.7 * 1.35);
+    for (let i = 0, m = 2 + (Math.random() < 0.5 ? 1 : 0); i < m; i++)
+      later(Math.min(0.14, 0.07 * (i + 1)), () => explode(x + rand(-22, 22), y + rand(-14, 14), rand(0.6, 0.9), null, true));
+  } else explode(e.x, e.y, 1.35);
   if (parts.length < 1100) {
     const n = e.big ? 16 : e.small ? 6 : 10;
     for (let i = 0; i < n; i++) {
@@ -60,10 +69,11 @@ function kill(e, mult) {
   const pb = pointBlank(e); mult = (mult || 1) * pb; goalKill(e, pb);
   heatAdd(e.boss ? 0.05 : e.big ? 0.012 : 0.004);
   if (e.score) {
-    const pts = Math.round(e.score * mult * chainMult());
+    const pts = Math.round(e.score * mult * chainMult()), paid = paidPts(pts);
     addScore(pts);
-    if (mult > 1 || e.score >= 500) popup(e.x, e.y - 10, String(pts), mult > 1 ? '#ffd79a' : '#e6f2ea', 14);   // Dec 9 (Pat): big kills pop bigger than medal pops
-    else popup(e.x, e.y - 10, String(pts), '#9ea8b5', 8);   // Dec 10 (Pat): every kill pops — small kills pop small and quiet
+    if (paid >= 5000) hudScoreFlashT = t;   // Dec 15: a big kill flashes the HUD score line as it lands
+    if (mult > 1 || e.score >= 500) popup(e.x, e.y - 10, String(paid), mult > 1 ? '#ffd79a' : '#e6f2ea', 14);   // Dec 9 (Pat): big kills pop bigger than medal pops; Dec 15: the number is what was paid
+    else popup(e.x, e.y - 10, String(paid), '#9ea8b5', 8);   // Dec 10 (Pat): every kill pops — small kills pop small and quiet
   }
   if (e.bio && !e.boss) bioKillPop(e);   // Dec 12 fast pass: bigger blasts, bone chips and the HIT counter in the bio stage
   else { if (!e.boss) explode(e.x, e.y, e.big ? 1.7 : (e.small ? 0.6 : 1)); shatter(e); }

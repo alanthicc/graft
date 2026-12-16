@@ -477,7 +477,7 @@ function updateEnemyBullets(dt) {
     let out = false;
     if (d2 < GRAZE_R * GRAZE_R) {
       if (b.grazed && !b.thorn && !b.scorch && Math.random() < dt * 9) grazeSpark(b, 1);   // Dec 12: a thin trickle while it stays close
-      if (!b.grazed) { b.grazed = true; b.gd = d2; grazeFlash = 1; if (b.scorch) scorchBrush(b); else if (!b.thorn) { sfx.graze(b.x); grazeSpark(b, 3); } }
+      if (!b.grazed) { b.grazed = true; b.gd = d2; grazeFlash = 1; if (b.scorch) scorchBrush(b); else if (!b.thorn) { sfx.graze(b.x, grazeLadder()); grazeSpark(b, 3); } else { sfx.redGraze(b.x); spark(b.x, b.y, 1, '#8a4a52', 45); } }   // Dec 15: pink climbs the ladder, red entry is one flat tick + one dull spark
       else if (!b.thorn && !b.scorch && Math.sqrt(d2) > Math.sqrt(b.gd) + 0.5 && graftCount() < 36) {
         if (addGraft(b.x, b.y)) { b.grazed = false; grafted(b); continue; }
         b.gd = d2;   // no plate free to take it: it settles when it leaves, as before
