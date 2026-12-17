@@ -106,28 +106,35 @@ function toggleStage(d) {
   const p = l[(i + (d || 1) + l.length) % l.length]; startStage = p.st; startKind = p.kind;
   ensureAudio(); tone(startKind === 'run' ? 520 : 780, 0.08, 'triangle', 0.06);
 }
-// the pause menu: resume, options, or quit to the title (quitting asks once more); in practice also retry, which
-// starts the same pick again at once (Dec 3, Pat)
-const PAUSE_RUN = ['resume', 'options', 'quit'], PAUSE_PRACTICE = ['resume', 'retry', 'options', 'quit'];
-function pauseRows() { return practice && practice.kind !== 'demo' ? PAUSE_PRACTICE : PAUSE_RUN; }
-let pauseRow = 0, quitArm = false;
-function pauseMove(d) { const n = pauseRows().length; pauseRow = (pauseRow + d + n) % n; quitArm = false; tone(720, 0.05, 'triangle', 0.05); }
+// the pause menu: resume, this stage's bounties/goals (Dec 16, Pat: look at
+// them mid-run to see how each is achieved), options, or quit to the title
+// (quitting asks once more); in practice also retry (Dec 3, Pat)
+const PAUSE_RUN = ['resume', 'bounties', 'options', 'quit'], PAUSE_PRACTICE = ['resume', 'retry', 'bounties', 'options', 'quit'];
+function pauseRows() {
+  const rows = practice && practice.kind !== 'demo' ? PAUSE_PRACTICE : PAUSE_RUN;
+  return goalList(stageN) && !attract ? rows : rows.filter(r => r !== 'bounties');
+}
+let pauseRow = 0, quitArm = false, pausePage = 'main';
+function pauseMove(d) { if (pausePage !== 'main') return; const n = pauseRows().length; pauseRow = (pauseRow + d + n) % n; quitArm = false; tone(720, 0.05, 'triangle', 0.05); }
+function pauseBack() { if (pausePage === 'main') return false; pausePage = 'main'; tone(520, 0.05, 'triangle', 0.05); return true; }
 function pauseSelect(row) {
+  if (pausePage !== 'main') { pauseBack(); return; }
   if (row !== undefined) { if (row !== pauseRow) quitArm = false; pauseRow = row; }
   const r = pauseRows()[pauseRow];
   if (r === 'resume') togglePause();
-  else if (r === 'retry') { quitArm = false; pauseRow = 0; startGame(); }
+  else if (r === 'retry') { quitArm = false; pauseRow = 0; pausePage = 'main'; startGame(); }
+  else if (r === 'bounties') { quitArm = false; pausePage = 'bounties'; tone(720, 0.05, 'triangle', 0.05); }
   else if (r === 'options') openOptions('paused');
   else if (!quitArm) { quitArm = true; tone(440, 0.08, 'triangle', 0.06); }
   else quitToTitle();
 }
 function quitToTitle() {
-  saveHi(); clearField(); parts = []; state = 'title'; stateT = 0; contLeft = 0; quitArm = false; pauseRow = 0; talk = null; lesson = null; ending = null; practice = null;
+  saveHi(); clearField(); parts = []; state = 'title'; stateT = 0; contLeft = 0; quitArm = false; pauseRow = 0; pausePage = 'main'; talk = null; lesson = null; ending = null; practice = null;
   btnPause.textContent = 'PAUSE'; tone(520, 0.08, 'triangle', 0.06);
 }
 function togglePause() {
-  if (state === 'play') { state = 'paused'; pauseRow = 0; quitArm = false; btnPause.textContent = 'RESUME'; }
-  else if (state === 'paused') { state = 'play'; btnPause.textContent = 'PAUSE'; }
+  if (state === 'play') { state = 'paused'; pauseRow = 0; quitArm = false; pausePage = 'main'; btnPause.textContent = 'RESUME'; }
+  else if (state === 'paused') { state = 'play'; pausePage = 'main'; btnPause.textContent = 'PAUSE'; }
 }
 function primaryAction() {
   ensureAudio();

@@ -93,15 +93,15 @@ function pollPad() {
   if (state === 'play' && padDown('release', now, padPrev)) relPress();
   if (state === 'play' && practice && practice.kind === 'wave') { if (down(3)) waveStep(1); else if (down(1)) waveStep(-1); }   // Dec 9: wave room on a pad, Triangle/Circle (Y/B) step waves, like Q/E
   if (relHeld && !padHas('release', now) && PADBIND.release.some(i => padPrev[i])) relUp();
-  if ((state === 'title' || state === 'paused') && down(3)) { openOptions(state); padPrev = now; return; }
-  if (padDown('pause', now, padPrev)) { if (state === 'play' || state === 'paused') togglePause(); else primaryAction(); }
+  if ((state === 'title' || (state === 'paused' && pausePage === 'main')) && down(3)) { openOptions(state); padPrev = now; return; }
+  if (padDown('pause', now, padPrev)) { if (state === 'paused' && pauseBack()) {} else if (state === 'play' || state === 'paused') togglePause(); else primaryAction(); }
   else if (down(0) && state !== 'play') primaryAction();
   if (down(8)) setMusic(!musicOn);
   if (down(11)) { rumbleOn = !rumbleOn; store('graft.rumble', rumbleOn ? '1' : '0'); showToast(rumbleOn ? 'RUMBLE ON' : 'RUMBLE OFF', '#7fe0b0'); if (rumbleOn) rumble(0.5, 0.5, 160); }
   if (state === 'title' && ((ax < -0.6 && padPrevAx >= -0.6) || (ax > 0.6 && padPrevAx <= 0.6))) titleAdjust(ax < 0 ? -1 : 1);
   if (state === 'title' && ((ay < -0.6 && padPrevAy >= -0.6) || (ay > 0.6 && padPrevAy <= 0.6))) titleMove(ay < 0 ? -1 : 1);
   if (state === 'paused' && ((ay < -0.6 && padPrevAy >= -0.6) || (ay > 0.6 && padPrevAy <= 0.6))) pauseMove(ay < 0 ? -1 : 1);
-  if (state === 'paused' && down(1)) togglePause();
+  if (state === 'paused' && down(1) && !pauseBack()) togglePause();
   padPrev = now; padPrevAx = ax; padPrevAy = ay;
 }
 function prompt2(rest) { return (touchMode && !padMode ? 'TAP ' : padMode ? (padPS ? 'PRESS CROSS ' : 'PRESS A ') : 'PRESS ENTER ') + rest; }
@@ -122,7 +122,7 @@ window.addEventListener('pointerdown', (e) => {
   if (state === 'hangar') { hangarTap(gx, gy); return; }
   if (talk && state === 'play') { talkNext(); return; }
   if (state === 'title') { titleTap(gx, gy); return; }
-  if (state === 'paused') { const i = Math.floor((gy - PAUSE_Y0 + PAUSE_DY / 2) / PAUSE_DY); if (i >= 0 && i < pauseRows().length) pauseSelect(i); else togglePause(); return; }
+  if (state === 'paused') { if (pauseBack()) return; const i = Math.floor((gy - PAUSE_Y0 + PAUSE_DY / 2) / PAUSE_DY); if (i >= 0 && i < pauseRows().length && gx >= 30 && gx <= W - 14) pauseSelect(i); return; }
   if (state !== 'play') { primaryAction(); return; }
   if (movePtr === null) { movePtr = e.pointerId; lastPX = e.clientX; lastPY = e.clientY; }
 });

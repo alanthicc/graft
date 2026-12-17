@@ -426,27 +426,82 @@ function drawStats(y, c) {
   txt('BEST CHAIN ' + bestChain + '   BEST STREAK ' + stats.bestStreak + '   BIGGEST RELEASE ' + bestRelease, W / 2, y + 16, 9, c, 'center', FM, 500);
   if (MODE.key !== 'arcade') txt(MODE.name + ' MODE', W / 2, y + 32, 8, UI.sub, 'center', FM, 500);
 }
-const PAUSE_Y0 = 302, PAUSE_DY = 26;
-function drawPaused() {
+const PAUSE_Y0 = 244, PAUSE_DY = 34;
+function pauseShade() {
   dim(0.6);
-  const rows = pauseRows(), extra = (rows.length - 3) * PAUSE_DY;
-  plate(60, 236, W - 120, 160 + extra, { c: 7, vein: true, node: W / 2 });
-  steelText('PAUSED', W / 2, 270, 26);
-  const names = { resume: 'RESUME', retry: 'RETRY', options: 'OPTIONS', quit: quitArm ? 'QUIT? PICK AGAIN' : 'QUIT TO TITLE' };
+  const g = ctx.createRadialGradient(W / 2, 360, 50, W / 2, 360, 330);
+  g.addColorStop(0, 'rgba(6,9,14,0.52)'); g.addColorStop(1, 'rgba(6,9,14,0)');
+  ctx.fillStyle = g; ctx.fillRect(0, 70, W, 560);
+}
+function pauseHeader(label, y) {
+  steelText(label, W / 2, y, 26, '#f3e6d6', '#9a8a72', null);
+  ctx.fillStyle = '#c8a35e'; ctx.fillRect(W / 2 - 62, y + 10, 124, 1);
+}
+function pauseGoalStatus(g) {
+  if ((gs.fresh || []).includes(g.id)) return 'NEW';
+  if (goalHas(g.id)) return 'DONE';
+  if (MODE.key === 'casual') return 'NOT COUNTED';
+  if (g.where && !goalWhere(g)) return g.where === 'run' ? 'FULL RUN' : g.where === 'boss' ? 'BOSS FIGHT' : 'FULL STAGE';
+  if (g.key && g.need) { const bag = g.id === 'sh_gull' ? grun : gs; return Math.min(bag[g.key] || 0, g.need) + ' / ' + g.need; }
+  return 'OPEN';
+}
+function pauseWrap(s, maxW, size) {
+  const width = (v) => PIX ? pixTextWidth(v, size, false) : (ctx.font = '500 ' + size + 'px ' + FM, ctx.measureText(v).width);
+  const lines = []; let line = '';
+  for (const word of String(s).split(' ')) {
+    const next = line ? line + ' ' + word : word;
+    if (line && width(next) > maxW) { lines.push(line); line = word; } else line = next;
+  }
+  if (line) lines.push(line);
+  return lines.slice(0, 2);
+}
+function drawPauseBounties() {
+  const bio = bioGoals(stageN), label = bio ? 'BOUNTIES' : 'GOALS';
+  pauseHeader(label, 88);
+  txt((bio ? 'BIO STAGE 2' : 'STAGE ' + stageN) + '  ·  ' + stageStars(stageN) + ' / 5', W / 2, 122, 8, UI.sub, 'center', FM, 500);
+  const L = [...(goalList(stageN) || []), SHIP_GOALS[SHIP]].filter(Boolean);
+  L.forEach((g, i) => {
+    const y = 154 + i * 62, on = goalHas(g.id), fresh = (gs.fresh || []).includes(g.id), status = pauseGoalStatus(g);
+    if (i === L.length - 1 && SHIP_GOALS[SHIP]) { ctx.fillStyle = 'rgba(200,163,94,0.45)'; ctx.fillRect(42, y - 22, W - 84, 1); }
+    if (fresh) ctx.globalAlpha = 0.65 + 0.35 * Math.sin(t * 6);
+    drawStar(48, y - 4, 5, on, fresh ? '#ffffff' : '#c8a35e');
+    ctx.globalAlpha = 1;
+    txt(g.name, 62, y, 10, on ? '#f3e6d6' : UI.txt, 'left', FD, 600);
+    txt(status, 330, y, 8, fresh ? '#ffffff' : on ? '#c8a35e' : UI.sub, 'right', FM, 500);
+    pauseWrap(g.desc, 268, 8.5).forEach((line, k) => txt(line, 62, y + 16 + k * 13, 8.5, UI.soft, 'left', FM, 500));
+  });
+  const by = 154 + L.length * 62 + 8;
+  ctx.fillStyle = 'rgba(10,14,22,0.45)'; ctx.fillRect(34, by - 14, 292, 21);
+  ctx.fillStyle = '#c8a35e'; ctx.fillRect(44, by + 5, 120, 1);
+  txt('BACK', 46, by, 13, '#ffffff', 'left', FD, 600);
+  uiToken('pause', 330, by - 4, 118);
+  txt(padMode ? (padPS ? 'CROSS / CIRCLE: BACK' : 'A / B: BACK') : touchMode ? 'Tap to go back' : 'ENTER / ESC: BACK', W / 2, 620, 7, UI.mute, 'center', FM, 500);
+}
+function drawPaused() {
+  pauseShade();
+  if (pausePage === 'bounties') { drawPauseBounties(); return; }
+  pauseHeader('PAUSED', 196);
+  const rows = pauseRows(), bio = bioGoals(stageN);
+  const names = { resume: 'RESUME', retry: 'RETRY', bounties: bio ? 'BOUNTIES' : 'GOALS', options: 'OPTIONS', quit: quitArm ? 'QUIT? PICK AGAIN' : 'QUIT TO TITLE' };
+  const values = { bounties: stageStars(stageN) + ' / 5', options: padMode ? (padPS ? 'TRIANGLE' : 'Y') : touchMode ? '' : 'O' };
   rows.forEach((r, i) => {
     const y = PAUSE_Y0 + i * PAUSE_DY, sel = i === pauseRow;
-    if (sel) { plate(88, y - 11, W - 176, 20, { c: 3, rivets: false }); chevron(98, y - 1, 1, UI.red); chevron(262, y - 1, -1, UI.red); }
-    txt(names[r], W / 2, y + 3, 11, sel ? (r === 'quit' && quitArm ? UI.red : UI.amber) : UI.soft, 'center', FD, 600);
+    if (sel) { ctx.fillStyle = 'rgba(10,14,22,0.45)'; ctx.fillRect(34, y - 14, 292, 21); ctx.fillStyle = r === 'quit' && quitArm ? UI.red : '#c8a35e'; ctx.fillRect(44, y + 5, 190, 1); }
+    txt(names[r], 46, y, sel ? 13 : 11, r === 'quit' && quitArm ? UI.red : sel ? '#ffffff' : 'rgba(232,237,242,0.78)', 'left', FD, 600);
+    if (values[r]) txt(values[r], 300, y, 9, sel ? '#ffe2a8' : 'rgba(220,228,238,0.72)', 'right', FM, 500);
   });
+  uiToken('pause', 330, PAUSE_Y0 + pauseRow * PAUSE_DY - 4, 220);
   if (goalList(stageN) && !attract) {
-    const y0 = 408 + extra, L = goalList(stageN).length + 1;
-    plate(30, y0, W - 60, 30 + L * 22, { c: 6, vein: true, node: W / 2 });
-    txt((bioGoals(stageN) ? 'BOUNTIES' : 'GOALS') + '  ·  STAGE ' + stageN, 46, y0 + 16, 8, UI.sub, 'left', FM, 500);
-    txt(stageStars(stageN) + ' / 5', W - 46, y0 + 16, 8, UI.amber, 'right', FM, 500);
-    drawGoalList(44, y0 + 38, W - 88, gs.fresh);
-    if (MODE.key === 'casual') txt('CASUAL MODE DOES NOT COUNT', W / 2, y0 + 30 + L * 22 - 4, 6.5, UI.mute, 'center', FM, 500);
+    const y0 = PAUSE_Y0 + rows.length * PAUSE_DY + 34;
+    txt((bio ? 'BOUNTIES' : 'GOALS') + '  ·  ' + (bio ? 'BIO STAGE 2' : 'STAGE ' + stageN), 46, y0, 8, UI.sub, 'left', FM, 500);
+    goalList(stageN).forEach((g, i) => {
+      const x = i < 3 ? 46 : 196, y = y0 + 22 + (i % 3) * 20, on = goalHas(g.id);
+      drawStar(x + 5, y - 3, 4, on, '#c8a35e');
+      txt(g.name, x + 15, y, 8, on ? '#f3e6d6' : UI.soft, 'left', FM, 500);
+    });
+    txt(MODE.key === 'casual' ? 'CASUAL MODE DOES NOT COUNT' : 'PICK ' + (bio ? 'BOUNTIES' : 'GOALS') + ' TO SEE HOW EACH IS DONE', 46, y0 + 92, 7, UI.mute, 'left', FM, 500);
   }
-  txt(padMode ? (padPS ? 'STICK: MOVE   CROSS: PICK   CIRCLE: RESUME' : 'STICK: MOVE   A: PICK   B: RESUME') : touchMode ? 'Tap a choice' : 'UP/DOWN: MOVE   ENTER: PICK   P / ESC: RESUME', W / 2, 384 + extra, 7, UI.mute, 'center', FM, 500);
+  txt(padMode ? (padPS ? 'STICK: MOVE   CROSS: PICK   CIRCLE: RESUME' : 'STICK: MOVE   A: PICK   B: RESUME') : touchMode ? 'Tap a choice' : 'UP/DOWN: MOVE   ENTER: PICK   P / ESC: RESUME', W / 2, 620, 7, UI.mute, 'center', FM, 500);
 }
 
 // an enemy, pushed back by its knockback (by whole pixels in pixel mode), with its armour cracks on top
