@@ -112,12 +112,14 @@ function takeContinue() {
 }
 function hurryContinue() { contLeft = Math.floor(contLeft - 1e-6); if (contLeft <= 0) { contLeft = 0; stateT = 0; } }
 function drawContinue() {
-  dim(clamp(stateT * 2, 0, 1) * 0.55);
-  card(206, 196);
-  steelText('CONTINUE?', W / 2, 250, 28, '#eef1f5', '#7f8a98', UI.red);
+  endShade(clamp(stateT * 2, 0, 1) * 0.55);
+  ctx.globalAlpha = clamp(stateT / 0.45, 0, 1);
+  endHeader('CONTINUE?', 150);
   const n = Math.max(0, Math.ceil(contLeft - 1)), f = 1 - (contLeft - Math.floor(contLeft));
-  const sz = 64 * (1 + 0.25 * Math.max(0, 1 - f * 4));
-  steelText(String(n), W / 2, 330 + sz * 0.3, sz, n <= 3 ? '#ffb0b8' : '#ffe2a8', n <= 3 ? '#b3243a' : '#b0702a');
-  txt('SCORE ' + pad(score, 8) + '   ' + (contsLeft() === 1 ? 'LAST CONTINUE' : contsLeft() + ' CONTINUES LEFT'), W / 2, 368, 10, UI.txt, 'center');
-  blinkPrompt(prompt2('TO CONTINUE'), 388);
+  const sz = 88 * (1 + 0.16 * Math.max(0, 1 - f * 4));
+  steelText(String(n), W / 2, 292, sz, n <= 3 ? '#ff8f9a' : '#f3e6d6', n <= 3 ? '#b3243a' : '#9a8a72', null);
+  txt(contsLeft() === 1 ? 'LAST CONTINUE' : contsLeft() + ' CONTINUES LEFT', W / 2, 320, 10, UI.soft, 'center', FM, 600);
+  txt('SCORE ' + pad(score, 8), W / 2, 345, 10, UI.sub, 'center', FM, 500);
+  ctx.globalAlpha = 1;
+  endRow('continue', 'CONTINUE', prompt2('TO CONTINUE') + (touchMode && !padMode ? '' : '  ·  RELEASE HURRIES THE COUNT'));
 }

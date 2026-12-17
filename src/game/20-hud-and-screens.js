@@ -302,14 +302,44 @@ function drawTitle() {
 // a centred steel card for the end and pause screens
 function card(y, h) { plate(30, y, W - 60, h, { c: 8, vein: true, node: W / 2 }); }
 function blinkPrompt(s, y) { ctx.globalAlpha = 0.55 + 0.45 * Math.sin(t * 4); txt(s, W / 2, y, 12, UI.amber, 'center', FD, 600); ctx.globalAlpha = 1; }
+// Dec 16 (Pat): continue / withered sit on the darkened stage like pause and
+// results — no steel card, no vein. Bone header, bronze hairline, one quiet
+// row lower-left with the spinning token beside it.
+function endShade(a) {
+  dim(a);
+  const g = ctx.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0, 'rgba(10,14,20,0.42)'); g.addColorStop(0.3, 'rgba(10,14,20,0.10)');
+  g.addColorStop(0.65, 'rgba(10,14,20,0.30)'); g.addColorStop(1, 'rgba(8,11,16,0.72)');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+}
+function endHeader(label, y) {
+  steelText(label, W / 2, y, 26, '#f3e6d6', '#9a8a72', null);
+  ctx.fillStyle = '#c8a35e'; ctx.fillRect(W / 2 - 62, y + 10, 124, 1);
+}
+function endRow(key, label, hint) {
+  const y = 505;
+  ctx.fillStyle = 'rgba(10,14,22,0.45)'; ctx.fillRect(34, y - 14, 292, 21);
+  ctx.fillStyle = '#c8a35e'; ctx.fillRect(44, y + 5, 190, 1);
+  ctx.globalAlpha = 0.75 + 0.25 * Math.sin(t * 4);
+  txt(label, 46, y, 13, '#ffffff', 'left', FD, 600);
+  ctx.globalAlpha = 1;
+  txt(hint, 46, y + 21, 7, UI.sub, 'left', FM, 500);
+  uiToken(key, 330, y - 4, 180);
+}
 function drawOver() {
-  dim(clamp(stateT, 0, 1) * 0.6);
-  if (stateT < 0.6) return;
-  card(214, 172);
-  steelText('WITHERED', W / 2, 252, 30, '#ffb0b8', '#b3243a');
-  txt('SCORE ' + pad(score, 8) + (score >= hiscore && score > 0 ? '  NEW BEST' : ''), W / 2, 280, 11, UI.txt, 'center');
-  drawStats(300, UI.soft);
-  if (stateT > 1.2) blinkPrompt(prompt2(!practice && scoreQualifies(score) ? 'TO ENTER YOUR NAME' : 'TO TRY AGAIN'), 362);
+  endShade(clamp(stateT, 0, 1) * 0.6);
+  if (stateT < 0.6) { delete uiTok.over; return; }
+  ctx.globalAlpha = clamp((stateT - 0.6) / 0.45, 0, 1);
+  endHeader('WITHERED', 150);
+  txt('SCORE', W / 2, 204, 9, UI.sub, 'center', FM, 600);
+  txt(pad(score, 8), W / 2, 241, 38, '#ffffff', 'center', FD, 700);
+  if (score >= hiscore && score > 0) txt('NEW BEST', W / 2, 262, 10, '#c8a35e', 'center', FD, 600);
+  drawStats(310);
+  ctx.globalAlpha = 1;
+  if (stateT > 1.2) {
+    const name = !practice && scoreQualifies(score);
+    endRow('over', name ? 'ENTER NAME' : 'TRY AGAIN', prompt2(name ? 'TO ENTER YOUR NAME' : 'TO TRY AGAIN'));
+  } else delete uiTok.over;
 }
 // the stage results: each line ticks in, then the grade stamps down
 const RES_ROWS = 13, RES_T0 = 1.4, RES_DT = 0.24, RES_STAMP = RES_T0 + RES_ROWS * RES_DT + 0.35, RESULT_READY = RES_STAMP + 0.5;   // 10 tally rows + 3 section heads
@@ -421,10 +451,18 @@ function drawClear() {
     if (last) txt('ALL CLEAR  ·  THANK YOU FOR PLAYING', W / 2, cy + 32, 8, UI.amber, 'center', FM, 500);
   } else delete uiTok.results;
 }
-function drawStats(y, c) {
-  txt('GRAFTED ' + stats.grafts + '   RELEASES ' + stats.releases + '   OVERGROWTHS ' + stats.overgrowths, W / 2, y, 9, c, 'center', FM, 500);
-  txt('BEST CHAIN ' + bestChain + '   BEST STREAK ' + stats.bestStreak + '   BIGGEST RELEASE ' + bestRelease, W / 2, y + 16, 9, c, 'center', FM, 500);
-  if (MODE.key !== 'arcade') txt(MODE.name + ' MODE', W / 2, y + 32, 8, UI.sub, 'center', FM, 500);
+function drawStats(y) {
+  const rows = [
+    ['GRAFTED', stats.grafts], ['RELEASES', stats.releases], ['OVERGROWTHS', stats.overgrowths],
+    ['BEST CHAIN', bestChain], ['BEST STREAK', stats.bestStreak], ['BIGGEST RELEASE', bestRelease],
+  ];
+  rows.forEach((r, i) => {
+    const yy = y + i * 23;
+    txt(r[0], 75, yy, 10, UI.soft, 'left', FM, 500);
+    txt(String(r[1]), 285, yy, 11, '#f3e6d6', 'right', FM, 600);
+    ctx.fillStyle = 'rgba(233,225,205,0.16)'; ctx.fillRect(75, yy + 6, 210, 0.5);
+  });
+  if (MODE.key !== 'arcade') txt(MODE.name + ' MODE', W / 2, y + rows.length * 23 + 16, 8, UI.sub, 'center', FM, 500);
 }
 const PAUSE_Y0 = 244, PAUSE_DY = 34;
 function pauseShade() {
