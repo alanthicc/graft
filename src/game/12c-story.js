@@ -82,7 +82,7 @@ function talkNext() {
   tone(660, 0.03, 'triangle', 0.03);
 }
 function talkSkip() { if (talk) talkEnd(); }
-function talkEnd() { const d = talk && talk.done; talk = null; if (d) d(); }
+function talkEnd() { const d = talk && talk.done; talk = null; if (stageIntro && !stageIntro.done) stageIntro.t = Math.max(stageIntro.t, stageIntro.dur - 0.8); if (d) d(); }   // skip/end: card lifts within 0.8s, never hangs
 function updateTalk(dt) {
   if (!talk) return;
   talk.t += dt;

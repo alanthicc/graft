@@ -239,7 +239,54 @@ function drawBioWarning(b) {
   ctx.globalAlpha = 1;
   return true;
 }
+
+// Dec 16 (Pat): stage intro card — ghost numeral, huge stage name, sash and
+// token in the locked UI language; story strip draws under it (drawTalk after
+// drawBanner). Card holds 2.6s alone, or over the story scene until it ends
+// (talkEnd caps the tail at 0.8s so skip never leaves it hanging).
+let stageIntro = null;
+const INTRO_CONTRACT = { 1: 'CONTRACT — THE DREADNOUGHT', 2: 'CONTRACT — THE FLAGSHIP', 3: 'CONTRACT — THE SUN', 4: 'CONTRACT — THE FIRST GRAFT', 5: 'CONTRACT — THE ROOT' };
+function stageIntroStart(label, sub, dur, withStory) {
+  const n = stageN, name = STAGE_NAMES[n] || '';
+  voiceFor(label || (n === LAST_STAGE ? 'FINAL STAGE' : 'STAGE ' + n));
+  stageIntro = { n, label: label || (n === LAST_STAGE ? 'FINAL STAGE' : 'STAGE ' + n) + (stageV2 ? ' v2' : ''),
+    name, sub: sub && sub !== name ? sub.replace(name + '  ·  ', '') : (bioLook && n === 2 ? 'BIO ARMOUR TEST' : stageV2 ? 'PRACTICE COPY' : ''),
+    contract: INTRO_CONTRACT[n] || '', t: 0, dur: withStory ? 99 : (dur || 2.6), story: !!withStory, done: false };
+  delete uiTok.intro;
+}
+function stageIntroTick(dt) {
+  if (!stageIntro || stageIntro.done) return;
+  stageIntro.t += dt;
+  // story never started (off/practice): fall back to the plain 2.6s card
+  if (stageIntro.story && !talk && stageIntro.dur > 10 && stageIntro.t < 2) stageIntro.dur = 2.6;
+  // over story: hold until talk ends (talkEnd sets the 0.8s tail); alone: dur
+  if (stageIntro.story && talk) stageIntro.dur = Math.max(stageIntro.dur, stageIntro.t + 0.8);
+  if (stageIntro.t >= stageIntro.dur) { stageIntro.done = true; }
+}
+function drawStageIntro() {
+  const c = stageIntro; if (!c || c.done) return;
+  const inE = clamp(c.t / 0.45, 0, 1), outE = clamp((c.dur - c.t) / 0.5, 0, 1);
+  const a = Math.min(inE, c.story && talk ? 1 : outE); if (a <= 0) return;
+  const lift = (1 - outE) * -26 * (c.story && talk ? 0 : 1);
+  ctx.globalAlpha = a * 0.42; dim(0.55); ctx.globalAlpha = a;
+  // ghost numeral, corner-numeral language
+  txt(String(c.n), 348, 238 + lift, 150, 'rgba(238,232,216,0.13)', 'right', FD, 800);
+  txt(c.label, 46, 168 + lift, 10, '#c8a35e', 'left', FM, 600);
+  // name clip-reveals left to right
+  const size = c.name.length > 12 ? 30 : 38, rev = clamp((c.t - 0.12) / 0.55, 0, 1);
+  ctx.save(); ctx.beginPath(); ctx.rect(40, 176 + lift, 320 * rev, 52); ctx.clip();
+  txt(c.name, 44, 214 + lift, size, '#f3e6d6', 'left', FD, 800);
+  ctx.restore();
+  const hw = 252 * clamp((c.t - 0.35) / 0.6, 0, 1);
+  ctx.fillStyle = '#c8a35e'; ctx.fillRect(46, 226 + lift, hw, 1);
+  if (c.t > 0.5) { ctx.globalAlpha = a * clamp((c.t - 0.5) / 0.4, 0, 1); uiSash(172, 236 + lift, 252); ctx.globalAlpha = a; }
+  if (c.contract) txt(c.contract, 46, 262 + lift, 9, UI.soft, 'left', FM, 500);
+  if (c.sub) txt(c.sub, 46, 278 + lift, 8, UI.sub, 'left', FM, 500);
+  uiToken('intro', 322, 222 + lift, 150);
+  ctx.globalAlpha = 1;
+}
 function drawBanner() {
+  drawStageIntro();
   if (!banner) return;
   const b = banner, a = clamp(Math.min(b.t * 4, (b.dur - b.t) * 3), 0, 1), y = 270;
   if (b.plate && bioLook && (b.text === 'OSSUARY' || b.text === 'THE PALE ADMIRAL') && drawBioWarning(b)) return;

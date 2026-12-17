@@ -1,6 +1,6 @@
 // ---------- flow ----------
 function clearField(keepShell) {
-  bossRef = null; ogFx = null; holdTimeline = false; banner = null; toast = null; flash = 0; shake = 0; hitStop = 0; victory = null; hitRun = 0;
+  bossRef = null; ogFx = null; holdTimeline = false; banner = null; toast = null; stageIntro = null; flash = 0; shake = 0; hitStop = 0; victory = null; hitRun = 0;
   shots = []; shards = []; eBullets = []; enemies = []; delayed = []; buds = []; cachesReset(); hazards = []; cine = null; fleshReset(); stealClear(); mutClear(); atkClear(); slowClear(); rivalReset(); bloomReset(); buzzReset(); if (typeof leechDepth !== 'undefined') { leechDepth = 0; leechFrenzyT = 0; } if (typeof leechVortexStop === 'function') leechVortexStop(); deathRings.length = 0; wrecks = []; wreckRain = 0; sacGore = []; sacRain = 0; sunfallReset(); if (typeof HV_RAGS !== 'undefined') HV_RAGS.length = 0;   // Dec 13 overnight: hunter rags never cleared — a restart inside their 1.5 s life finished burning them in the next stage
   stageT = 0; stateT = 0; evIdx = 0; chain = 0; chainT = 0; thornsFlag = false; stageV2 = false;
   if (!keepShell) clearShell(false);
@@ -29,7 +29,11 @@ function startGame() {
   else if (practice && practice.kind === 'wave') { waveSetup(); stageEntry(); }
   else if (stageN === 1) startLaunch(); else stageEntry();
   if (practice && practice.kind !== 'demo') practiceShell();
-  markReached(stageN); if (bioLook && stageN === 2 && practice && practice.kind === 'stage') { if (storyOn) storyTalk('bio_s2', null, true); } else storyTalk('s' + stageN); startLesson();
+  markReached(stageN);
+  // Dec 16 (Pat): intro card plays with the story scene (strip underneath),
+  // or alone when story is off / practice. Boss/mid/late/wave picks get none.
+  if (!practice || practice.kind === 'stage' || practice.kind === 'v2') stageIntroStart(null, null, 2.6, true);
+  if (bioLook && stageN === 2 && practice && practice.kind === 'stage') { if (storyOn) storyTalk('bio_s2', null, true); } else storyTalk('s' + stageN); startLesson();
 }
 // Dec 3 (Pat): practice starts with the armour a run would have grown by then, not a bare ship.
 // Plates by stage start, plus a few more for a pick that starts further in; inner rings fill first.
@@ -56,7 +60,7 @@ function nextStage() {
   heat *= 0.5; heatStep = Math.floor(heat * 4 + 1e-6);   // a breather: the new stage starts cooler
   Object.assign(player, { alive: true, inv: 2, respawn: 0, fireCd: 0, roll: 0, spin: 0 });
   state = 'play'; skyMood = 0; stageEntry(); lesson = null;
-  markReached(stageN); storyTalk('s' + stageN);
+  markReached(stageN); stageIntroStart(null, null, 2.6, true); storyTalk('s' + stageN);
 }
 function stageEntry() { launch = null; Object.assign(player, { x: 180, y: H + 40, enter: 1.4, inv: 2.4 }); scrollV = 420; }
 function gameOver() { if (offerContinue()) return; state = 'over'; stateT = 0; saveHi(); }

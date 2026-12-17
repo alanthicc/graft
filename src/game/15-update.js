@@ -11,7 +11,7 @@ function update(dt) {
   if (state === 'ending' || state === 'credits') { updateTalk(dt); updateEnding(dt); updateParts(dt); flash = Math.max(0, flash - dt); shake = Math.max(0, shake - dt * 1.5); return; }
   if (state === 'gallery') { galleryTick(dt); return; }
   if (state === 'hangar') { hangarTick(dt); return; }
-  if (talk) { updateTalk(dt); return; }
+  if (talk) { updateTalk(dt); stageIntroTick(dt); return; }
   for (let i = waves.length - 1; i >= 0; i--) if ((waves[i].t += dt) >= waves[i].life) waves.splice(i, 1);
   // speed: fast cruise, eases off for bosses, surges when the stage is cleared
   const fastBio = bioLook && stageN === 2;   // Dec 12 fast pass (Pat: "Need it more frenetic. Fast"): the bio stage cruises 1.5x faster
@@ -29,6 +29,7 @@ function update(dt) {
   skyMood += (moodT - skyMood) * Math.min(1, dt * 0.5);
   if (state === 'play') updateLaunch(dt); else if (state !== 'paused') launch = null;
   if (banner) { banner.t += dt; if (banner.t > banner.dur) banner = null; }
+  stageIntroTick(dt);
   if (toast) { toast.t += dt; if (toast.t > 2.8) toast = null; }
   shake = Math.max(0, shake - dt * 1.5); flash = Math.max(0, flash - dt); updateOvergrowthFx(dt); updateResults();
   if (streakT > 0 && state === 'play') { streakT -= dt; if (streakT <= 0) endStreak(); }
