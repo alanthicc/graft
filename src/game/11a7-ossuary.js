@@ -293,9 +293,6 @@ function osDraw(e) {
   // a weakened part glows hot from inside; a lost part's socket is an open amber wound
   for (const k in e.by) { const o = e.by[k]; if (o.dead || !(o.maxhp > 0)) continue; const f = o.hp / o.maxhp; if (f < 0.6) glowDot(o.x, o.y, 10 + 16 * (0.6 - f) + 2 * Math.sin(t * 13 + o.u), 'rgba(255,140,50,' + (0.3 + 0.9 * (0.6 - f)).toFixed(3) + ')'); }
   for (const k of e.lost) { const [x, y] = osAt(e, ...OS_SOCK[k]), A = k[0] === 'A' ? 1.4 : 1;
-    // Dec 16 torn sockets fitted by break: crescent (hollow outward) for side clusters, vertical slit for downward-ripped arms
-    const sock = k[0] === 'A' ? 'bio_sock_slit' : 'bio_sock_crescent';
-    if (artOk(sock)) { ctx.save(); if (k[1] === 'L' && k[0] !== 'A') { ctx.translate(2 * x, 0); ctx.scale(-1, 1); } spr(sock, x, y, 1, 0); ctx.restore(); }
     glowDot(x, y, 22 * A, 'rgba(255,120,40,0.22)'); glowDot(x, y, 12 * A, 'rgba(120,20,36,0.55)'); glowDot(x, y, (6 + 1.5 * Math.sin(t * 9 + x)) * A, 'rgba(255,160,70,0.9)'); }
   const [mx, my] = osAt(e, ...OS_MOUTH); glowDot(mx, my, (e.ph === 3 ? 40 : 26) + 4 * Math.sin(e.clock * 12), 'rgba(255,140,40,' + (e.ph === 3 ? 0.32 : 0.2) + ')'); glowDot(mx, my, (e.ph === 3 ? 20 : 13) + 3 * Math.sin(e.clock * 12), 'rgba(255,164,60,' + (e.ph === 3 ? 0.9 : 0.6) + ')');
   // phase 3: the faces burn hotter as they are hurt
