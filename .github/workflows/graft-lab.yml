@@ -1,0 +1,29 @@
+name: GRAFT Laboratory
+on:
+  push:
+    branches: ['lab/reproducible-toolkit']
+    paths: ['laboratory/**', '.github/workflows/graft-lab.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install supporting tools
+        run: sudo apt-get update && sudo apt-get install -y blender ffmpeg python3-pil python3-numpy
+      - name: Bootstrap engine
+        run: bash laboratory/bootstrap.sh
+      - name: Validate scripts
+        run: bash -n laboratory/bootstrap.sh laboratory/build.sh
+      - name: Export experiment
+        if: ${{ hashFiles('laboratory/reliquary/project.godot') != '' }}
+        run: bash laboratory/build.sh laboratory/reliquary
+      - uses: actions/upload-artifact@v4
+        if: ${{ hashFiles('laboratory/reliquary/project.godot') != '' }}
+        with:
+          name: reliquary-build
+          path: lab-build/
+          if-no-files-found: error
