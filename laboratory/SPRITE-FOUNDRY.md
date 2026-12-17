@@ -1,0 +1,22 @@
+# GRAFT Sprite Foundry — Kagura v3 baseline
+
+## Creative ruling
+The user approved Kagura v3 as the technical baseline, with accessory placement still needing work. Strictly 2D runtime sprites, depth and weight through illustration and animation. Classic, Neo Arcade and Modern should be selectable visual modes with identical simulation and hitboxes. Engine migration remains a separate decision (#14).
+
+## Repeatable production sequence
+1. Approve a restrained top-down, nose-down enemy concept at gameplay scale. Preserve high-resolution unpixelated master art. Follow existing art bible; mask cores reserved for heavies+.
+2. Generate a clean rigid hull and individual full-resolution accessories as separate images, not labeled presentation sheets. Only split rigid armour/weapons when articulation or damage requires it; provide actual underpaint for occluded surfaces. Keep originals immutable.
+3. Clean alpha, remove fringe/background glow, inspect on light and dark backgrounds. Assemble neutral pose against master; establish normalized pivot, attachment sockets, scale, layer order and occlusion. Reject floating ornaments and gaps before animation.
+4. Generate 21 banking poses from the same artwork using approximate surface-depth projection offline; transform sockets using the same mapping. Preserve opaque interiors, silhouette and consistent anatomy. Blender proxy is optional offline tooling, not runtime 3D. Compare at 150/220 px in 360 px playfield.
+5. Simulate accessories separately: fixed timestep, anchored Verlet distance/bend constraints, damping, airflow and acceleration/recoil forces. Chain links have fixed lengths, bell pivots at terminal joints; no perpetual sinusoidal bounce. Cloth needs continuous textured mesh refinement; hair/fur are future material types, not requirements for every enemy. Conceal roots behind shoulder/engine armour; stagger smaller bells and use structurally credible sockets. For nose-down forward motion cloth trails rearward.
+6. Composite all enemy layers on one stable pixel grid, then apply visual treatment. Modern retains detail, Neo Arcade fine quantization, Classic coarser resolution/stronger quantization. Avoid baked pixelation, double resampling, shimmer and palette confusion. Keep threat/HUD readability independent of cosmetic modes.
+7. Export transparent banking atlas, individual material textures, versioned rig JSON (frame rects, pivots, sockets per frame, layer order, physical parameters, gameplay footprint), source hashes and provenance. Dynamic materials remain runtime rig data, not baked into static atlas. Validate schema and assets before import.
+
+## Evidence and limits
+User played successive HTML proofs and approved v3; likes Classic increasingly. Prior failures: fully modeled VOW looked cartoony; independent illustrated poses varied; extraction from labeled sheets produced stray text, holes and misalignment. Separate Kagura assets plus projection and constraints solved the core visual direction. Prototype files: GRAFT-Kagura-Foundry-v3.html, Kagura-Foundry-Assets.zip, Kagura-Banking-Atlas.png, Kagura-Rig.json. Binary files not yet ingested here. Browser feedback is user observation, not measured performance. Continuous cloth mesh, exact socket placement, export/import validation and Godot integration pending.
+
+## Proposed next playable milestone
+One existing stage slice, one Kagura heavy, existing Hunter, authentic bullet/graft rules and all three cosmetic modes. Preserve existing art and timeline; no new stage assignment or engine decision by fiat. Compare stationary, lateral reversal, braking, recoil, damage and dense bullets at game scale; check no floating roots, alpha holes, unstable pixels, obscured threats or mode-dependent gameplay. Measure frame pacing and authoring time on target desktop. Use existing #14 parity gates. Avoid spending another cycle on standalone art demos once this passes.
+
+## Review and ownership
+Muse: consolidate into existing art bible, review restraint, sockets, silhouette and palette/readability; do not duplicate documentation. Claude: review atlas/rig contract, fixed-step solver, batching and engine-neutral import, propose smallest integration slice and single-writer branch. ChatGPT: own Foundry proof refinement and visual acceptance tests, coordinate handoff. These are proposed assignments pending agreement. User retains final authority. Muse's infrastructure checksum/version-pin review remains open; do not call CI/export validated until tested.
