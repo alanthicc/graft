@@ -43,12 +43,12 @@ function namesKey(e) {
   else if (/^Digit[0-9]$/.test(e.code)) nameType(e.code.slice(5));
   else if (e.code === 'Period') nameType('.'); else if (e.code === 'Minus') nameType('-'); else if (e.code === 'Space') nameType(' ');
 }
-const NAME_X = [W / 2 - 40, W / 2, W / 2 + 40], NAME_Y = 300;
+const NAME_X = [W / 2 - 70, W / 2, W / 2 + 70], NAME_Y = 360;   // Dec 16 (Pat): huge initials, token at the slot
 function namesTap(gx, gy) {
-  if (gy > NAME_Y + 56 && gy < NAME_Y + 92) { nameConfirm(); return; }
-  for (let k = 0; k < 3; k++) if (Math.abs(gx - NAME_X[k]) < 20) {
+  if (gy > 486 && gy < 532) { nameConfirm(); return; }   // the KEEP IT row
+  for (let k = 0; k < 3; k++) if (Math.abs(gx - NAME_X[k]) < 34) {
     names.i = k;
-    if (gy < NAME_Y - 14 && gy > NAME_Y - 52) nameSpin(-1); else if (gy > NAME_Y + 10 && gy < NAME_Y + 48) nameSpin(1);
+    if (gy < NAME_Y - 28 && gy > NAME_Y - 96) nameSpin(-1); else if (gy > NAME_Y + 18 && gy < NAME_Y + 86) nameSpin(1);
     return;
   }
 }

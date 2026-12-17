@@ -116,7 +116,7 @@ window.addEventListener('pointerdown', (e) => {
   const vr = viewEl().getBoundingClientRect(), gy = (e.clientY - vr.top) / Math.max(1, vr.height) * H, gx = (e.clientX - vr.left) / Math.max(1, vr.width) * W;
   if (state === 'options') { optTap(gx, gy); return; }
   if (state === 'names') { namesTap(gx, gy); return; }
-  if (state === 'scores') { if (gy > 150 && gy < 200 && (gx < 110 || gx > W - 110)) scoresShip(gx < W / 2 ? -1 : 1); else if (stateT > 0.3) closeScores(); return; }
+  if (state === 'scores') { if (gy > 168 && gy < 224 && (gx < 110 || gx > W - 110)) scoresShip(gx < W / 2 ? -1 : 1); else if (stateT > 0.3) closeScores(); return; }
   if (state === 'gallery') { galleryTap(gx); return; }
   if (state === 'goals') { goalsTap(gx, gy); return; }
   if (state === 'hangar') { hangarTap(gx, gy); return; }

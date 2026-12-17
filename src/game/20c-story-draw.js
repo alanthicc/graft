@@ -343,40 +343,59 @@ function drawEnding() {
 }
 
 // ---------- the name and the top ten ----------
+// Dec 16 (Pat): name entry on the darkened stage, top ten on the hero
+// painting — bone/bronze, token cursor, no steel card or vein. Rendering
+// only: input, storage, qualifying and ship scroll are untouched.
 function drawNames() {
-  dim(0.7);
-  card(196, 236);
-  steelText('NEW HIGH SCORE', W / 2, 232, 20, '#ffe6a8', '#c8902a', UI.red);
-  txt(pad(score, 8) + '  ·  ' + MODE.name, W / 2, 252, 10, UI.txt, 'center', FD, 600);
+  endShade(clamp(stateT * 2, 0, 1) * 0.6);
+  endHeader('NEW HIGH SCORE', 150);
+  uiSash(W / 2, 170, 210);
+  txt(pad(score, 8), W / 2, 232, 38, '#ffffff', 'center', FD, 700);
+  const rank = Math.min(10, topList().filter(r => r.s > score).length + 1);
+  txt('RANK ' + String(rank).padStart(2, '0') + '  ·  ' + MODE.name + '  ·  ' + SHIPS[SHIP], W / 2, 256, 9, UI.sub, 'center', FM, 600);
   for (let k = 0; k < 3; k++) {
-    const x = NAME_X[k], sel = k === names.i;
-    plate(x - 15, NAME_Y - 16, 30, 30, { c: 4, rivets: false, bg: sel ? 'rgba(60,24,34,0.95)' : UI.bg });
-    txt(NAME_CH[names.ch[k]] === ' ' ? '_' : NAME_CH[names.ch[k]], x, NAME_Y + 6, 18, sel ? UI.amber : UI.txt, 'center', FD, 800);
-    ctx.fillStyle = sel ? UI.red : UI.mute;
-    ctx.fillRect(x - 4, NAME_Y - 30, 8, 1); ctx.fillRect(x - 2, NAME_Y - 32, 4, 1); ctx.fillRect(x - 0.5, NAME_Y - 33, 1, 1);
-    ctx.fillRect(x - 4, NAME_Y + 26, 8, 1); ctx.fillRect(x - 2, NAME_Y + 28, 4, 1); ctx.fillRect(x - 0.5, NAME_Y + 29, 1, 1);
+    const x = NAME_X[k], sel = k === names.i, ch = i => NAME_CH[(names.ch[k] + i + NAME_CH.length) % NAME_CH.length] === ' ' ? '_' : NAME_CH[(names.ch[k] + i + NAME_CH.length) % NAME_CH.length];
+    ctx.globalAlpha = sel ? 0.4 : 0.22;
+    txt(ch(-1), x, NAME_Y - 52, 20, '#ece2cc', 'center', FD, 600);
+    txt(ch(1), x, NAME_Y + 66, 20, '#ece2cc', 'center', FD, 600);
+    ctx.globalAlpha = 1;
+    txt(ch(0), x, NAME_Y + 16, 46, sel ? '#ffffff' : 'rgba(232,237,242,0.72)', 'center', FD, 700);
+    ctx.fillStyle = sel ? '#c8a35e' : 'rgba(200,163,94,0.3)';
+    ctx.fillRect(x - 24, NAME_Y + 28, 48, sel ? 2 : 1);
   }
-  plate(W / 2 - 50, NAME_Y + 58, 100, 30, { c: 4 });
-  txt('KEEP IT', W / 2, NAME_Y + 77, 11, UI.amber, 'center', FD, 700);
-  txt(touchMode && !padMode ? 'Tap the arrows to change a letter.' : padMode ? 'D-PAD: CHANGE   ' + (padPS ? 'CROSS' : 'A') + ': NEXT / KEEP' : 'TYPE YOUR INITIALS   ENTER: KEEP', W / 2, NAME_Y + 108, 7, UI.mute, 'center', FM, 500);
+  uiToken('names', NAME_X[names.i] + 42, NAME_Y - 6, 180);
+  endRow('keep', 'KEEP IT', touchMode && !padMode ? 'TAP A LETTER, THEN KEEP IT' : padMode ? 'D-PAD: CHANGE   ' + (padPS ? 'CROSS' : 'A') + ': NEXT / KEEP' : 'TYPE YOUR INITIALS   ENTER: KEEP');
 }
 function drawScores() {
-  dim(0.75);
-  card(118, 400);
-  steelText('TOP TEN', W / 2, 156, 26, '#eef1f5', '#7f8a98', UI.red);
+  if (!uiHeroBg()) dim(0.75); else dim(0.28);
   const sv = scoresView || { sh: SHIP, mark: -1 };
-  txt(MODE.name + '  ·  ' + SHIPS[sv.sh], W / 2, 176, 10, MODE.key === 'arcade' ? UI.amber : UI.seed, 'center', FD, 600);
-  for (let i = 0; i < 2; i++) { chevron(84 - i * 4, 172, -1, i ? UI.vein : UI.red); chevron(W - 84 + i * 4, 172, 1, i ? UI.vein : UI.red); }
+  endHeader('TOP TEN', 92);
+  uiSash(W / 2, 112, 190);
+  const prev = SHIPS[(sv.sh + SHIPS.length - 1) % SHIPS.length], next = SHIPS[(sv.sh + 1) % SHIPS.length];
+  ctx.globalAlpha = 0.4;
+  txt(prev, 62, 202, 13, '#ece2cc', 'center', FD, 600);
+  txt(next, W - 62, 202, 13, '#ece2cc', 'center', FD, 600);
+  ctx.globalAlpha = 1;
+  steelText(SHIPS[sv.sh], W / 2, 206, 30, '#f3e6d6', '#9a8a72', null);
+  txt(MODE.name, W / 2, 226, 9, UI.sub, 'center', FM, 600);
   const l = topList(sv.sh);
-  if (!l.length) txt('No runs yet. Go and set one.', W / 2, 300, 10, UI.soft, 'center', FM, 500);
+  if (!l.length) txt('No runs yet. Go and set one.', W / 2, 330, 11, UI.soft, 'center', FM, 500);
   l.forEach((r, i) => {
-    const y = 204 + i * 26, me = i === sv.mark && sv.sh === sv.markSh, c = me ? UI.amber : i === 0 ? '#ffd76a' : UI.txt;
-    if (me) plate(44, y - 13, W - 88, 20, { c: 3, rivets: false, bg: 'rgba(60,24,34,0.9)' });
-    txt(String(i + 1).padStart(2, ' '), 62, y + 2, 10, me ? UI.amber : UI.sub, 'right', FD, 600);
-    txt(r.n || '---', 76, y + 2, 11, c, 'left', FD, 700);
-    txt(pad(r.s, 8), 240, y + 2, 11, c, 'right', FD, 600);
-    txt(r.st === 'ALL' ? 'CLEAR' : 'ST ' + r.st, 300, y + 2, 8, r.st === 'ALL' ? '#ffd76a' : UI.soft, 'right', FM, 600);
+    const y = 262 + i * 27, me = i === sv.mark && sv.sh === sv.markSh;
+    if (me) { ctx.fillStyle = 'rgba(10,14,22,0.5)'; ctx.fillRect(34, y - 15, 292, 22); }
+    ctx.fillStyle = me ? '#c8a35e' : 'rgba(200,163,94,0.22)'; ctx.fillRect(44, y + 6, 272, 1);
+    txt(String(i + 1).padStart(2, '0'), 66, y, 10, '#c8a35e', 'right', FD, 600);
+    txt(r.n || '---', 80, y, 12, me || i === 0 ? '#ffffff' : 'rgba(232,237,242,0.85)', 'left', FD, 700);
+    txt(pad(r.s, 8), 252, y, 12, me || i === 0 ? '#ffffff' : 'rgba(232,237,242,0.85)', 'right', FD, 600);
+    txt(r.st === 'ALL' ? 'CLEAR' : 'ST ' + r.st, 314, y, 8, r.st === 'ALL' ? '#c8a35e' : UI.soft, 'right', FM, 600);
+    if (me) uiToken('scores', 330, y - 4, 150);
   });
-  txt(padMode ? 'D-PAD LEFT / RIGHT: OTHER SHIP' : touchMode ? 'Tap an arrow for the other ship.' : 'LEFT / RIGHT: OTHER SHIP', W / 2, 470, 7, UI.mute, 'center', FM, 500);
-  if (stateT > 0.6) blinkPrompt(prompt2('TO GO BACK'), 488);
+  if (!(sv.mark >= 0 && sv.sh === sv.markSh)) delete uiTok.scores;
+  txt(padMode ? 'D-PAD LEFT / RIGHT: OTHER SHIP' : touchMode ? 'Tap a ship name for the other ship.' : 'LEFT / RIGHT: OTHER SHIP', W / 2, 562, 8, UI.sub, 'center', FM, 500);
+  if (stateT > 0.6) {
+    ctx.globalAlpha = 0.75 + 0.25 * Math.sin(t * 4);
+    txt('BACK', 46, 592, 13, '#ffffff', 'left', FD, 600);
+    ctx.globalAlpha = 1;
+    txt(prompt2('TO GO BACK'), 46, 610, 7, UI.sub, 'left', FM, 500);
+  }
 }
