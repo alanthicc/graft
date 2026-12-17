@@ -66,77 +66,104 @@ function chevron(x, y, dir, col) { ctx.fillStyle = col; for (let i = 0; i < 4; i
 function diamond(x, y, r, col) { ctx.fillStyle = col; for (let i = -r; i < r; i += 0.5) { const hw = r - Math.abs(i + 0.25); ctx.fillRect(x - hw, y + i, hw * 2, 0.5); } }
 // Dec 10 (Pat): the HUD reacts — the CHAIN line pops when the chain grows, the HEAT line flashes when heat steps up
 let hudPrevChain = 0, hudChainFlashT = -99, hudPrevHeatStep = 0, hudHeatFlashT = -99, hudScoreFlashT = -99;
+let hudChainMile = 0, hudChainPopT = -99, hudStreakMile = 0, hudStreakPopT = -99;
 function drawHUD() {
-  const cm = chainMult(), st = streak >= 3;
-  plate(5, 5, st ? 224 : 148, 50, { vein: true, node: 12 });
-  const sf = clamp(1 - (t - hudScoreFlashT) / 0.4, 0, 1);
-  txt(pad(score, 8), 12, 21, 15 + sf * 3, UI.txt);
-  txt('HI ' + pad(attract ? hiscore : Math.max(hiscore, score), 8), 12, 33, 9, UI.sub, 'left', FM, 500);
-  txt('MEDAL ' + budValue(), 146, 33, 9, budLv ? MEDAL[medalTier(budLv)][1] : UI.mute, 'right', FM, 500);
+  // Dec 16 (Pat): corner-numeral HUD. PLAYER xN text, no stage name or ship
+  // icons; one huge percentage top-right; shell/score bottom strips;
+  // chain/streak only pop up when pertinent. Pearl ring stays at the ship.
+  const cm = chainMult();
   if (chain > hudPrevChain) hudChainFlashT = t;
   hudPrevChain = chain;
-  const cf = clamp(1 - (t - hudChainFlashT) / 0.4, 0, 1);
-  txt('CHAIN ' + chain, 12, 46, 10 + cf * 4, chain ? UI.seed : UI.mute);
-  // Dec 10 (Pat): the multiplier sits at 86, not 72 — at chain 10 the flashing CHAIN text ends at 82.5 and used to run into it
-  txt('x' + cm.toFixed(1), 86, 46, 10 + cf * 4, chain ? UI.amber : UI.mute);
-  // Dec 10 (Pat): chain decay — the countdown ticks next to the chain, red under 2s (Ketsui's ticking number, not a bar)
-  if (chain > 0) { const warn = chainT <= 2, pulse = warn ? 0.5 + 0.5 * Math.sin(t * 12) : 0; txt(Math.ceil(chainT), 124, 46, 8 + pulse * 2, warn ? '#ff8f8f' : UI.sub); } // Dec 16: countdown pulses in the last 2s
-  if (st) { ctx.globalAlpha = 0.5 + 0.5 * clamp(streakT / STREAK_TIME, 0, 1); txt('STREAK ' + streak + ' x' + streakMult().toFixed(1), 134, 46, 10, '#ff9cc8'); ctx.globalAlpha = 1; }
-  // Dec 12 fast pass: the HIT run (kills less than 1.2 s apart, 08-damage.js), big digits under the score plate from 3 kills up
-  if (bioLook && hitRun >= 3 && t - hitRunT < 1.6) {
-    const live = t - hitRunT <= 1.2, pop = clamp(1 - (t - hitRunShowT) / 0.15, 0, 1);
-    ctx.globalAlpha = live ? 1 : clamp(1 - (t - hitRunT - 1.2) / 0.4, 0, 1);
-    const y = bossRef ? 100 : 76;
-    txt(String(hitRun), 12, y, 18 + pop * 5, hitRun >= 50 ? '#ffb070' : '#ffe8cc');
-    txt('HIT', 14 + pixTextWidth(String(hitRun), 18 + pop * 5), y, 10, UI.sub, 'left', FM, 500);
-    ctx.globalAlpha = 1;
-  }
-  for (let i = 0; i < Math.min(lives - 1, 6); i++) drawShip(W - 16 - i * 16, 17, 0.45);
-  if (MODE.key !== 'arcade') txt(MODE.name, W - 10, 40, 8, UI.sub, 'right', FM, 500);
+  const chainMile = Math.floor(chain / 25);
+  if (chainMile > hudChainMile && chain > 0) hudChainPopT = t;
+  hudChainMile = chainMile;
+  const streakMile = Math.floor(streak / 25);
+  if (streakMile > hudStreakMile && streak > 0) hudStreakPopT = t;
+  hudStreakMile = streakMile;
   if (heatStep > hudPrevHeatStep) hudHeatFlashT = t;
   hudPrevHeatStep = heatStep;
   const hf = clamp(1 - (t - hudHeatFlashT) / 0.4, 0, 1);
-  if (heat >= 0.05) txt((bioLook ? 'INFECTION x' : 'HEAT x') + heatScore().toFixed(2), W - 10, 51, 8 + hf * 3, ['#ffcf7a', '#ffcf7a', '#ff9a4a', '#ff5d6c', '#ff5d6c'][heatStep], 'right', FM, 500);
-  if (practice && practice.kind === 'wave' && practice.waves) txt('WAVE ' + (practice.wave + 1) + '/' + practice.waves.length + ' · ' + practice.waves[practice.wave].name.toUpperCase(), W / 2, 62, 8, '#9fd8ff', 'center', FM, 500);
+  // boss health first: it owns the huge corner numeral while a boss lives
+  let bossF = null;
   if (bossRef && !bossRef.dead && bossRef.phase !== 'enter') {
-    let hp = Math.max(0, bossRef.hp), max = bossRef.maxhp + (bossRef.childMax || 0);
-    for (const e of enemies) if (e.parent === bossRef && !e.dead && !e.steal) hp += Math.max(0, e.hp);   // v53: grabbers and stolen plates aren't part of its health
-    // Dec 1 (Pat): the bar sits just under the name, with the stage diamonds beside the name, so less of the boss is covered
-    txt(bossRef.name, W / 2, 70, 9, '#ff9aa8', 'center');
-    if (bossRef.stage) { const nd = bossRef.stages || 3, dx = W / 2 + pixTextWidth(bossRef.name, 9) / 2 + 7; for (let i = 0; i < nd; i++) diamond(dx + i * 6, 66.5, 2, i < bossRef.stage ? UI.red : UI.lo); }
-    plate(24, 73, W - 48, 9, { c: 3, rivets: false });
-    const x0 = 28, bw = W - 56, f = clamp(hp / max, 0, 1);
-    // Dec 10 (Pat): destruction % — counts up as the boss is broken (Radiant Silvergun), from the same hp/max as the bar
-    const pct = max > 0 ? Math.round((1 - f) * 100) : 0;
-    txt(pct + '%', W - 24, 70, 9, '#ff9aa8', 'right');
-    ctx.fillStyle = UI.well; ctx.fillRect(x0, 76, bw, 3);
-    ctx.fillStyle = '#b3243a'; ctx.fillRect(x0, 76, bw * f, 3);
-    ctx.fillStyle = UI.red; ctx.fillRect(x0, 76, bw * f, 1);
-    ctx.fillStyle = UI.edge; for (let i = 1; i < 20; i++) ctx.fillRect(x0 + bw * i / 20, 76, 0.5, 3);
-    if (f > 0) uiNode(x0 + bw * f, 77.5, 1.2);
+    let hp = Math.max(0, bossRef.hp); const max = bossRef.maxhp + (bossRef.childMax || 0);
+    for (const e of enemies) if (e.parent === bossRef && !e.dead && !e.steal) hp += Math.max(0, e.hp);
+    bossF = max > 0 ? clamp(hp / max, 0, 1) : 0;
+  }
+  txt('PLAYER x' + lives, 10, 20, 11, UI.txt, 'left', FD, 700);
+  if (MODE.key !== 'arcade') txt(MODE.name, 10, 33, 8, UI.sub, 'left', FM, 500);
+  if (bossF !== null) {
+    txt('BOSS LIFE', W - 10, 16, 8, UI.sub, 'right', FM, 500);
+    txt((bossF * 100).toFixed(3) + '%', W - 10, 44, 27, '#7de8ff', 'right', FD, 800);
+    txt(bossRef.name, W - 10, 58, 8, UI.soft, 'right', FM, 500);
+    if (bossRef.stage) { const nd = bossRef.stages || 3; for (let i = 0; i < nd; i++) diamond(W - 14 - i * 9, 67, 2.5, i < bossRef.stage ? '#c8a35e' : UI.lo); }
+    ctx.fillStyle = UI.well; ctx.fillRect(W - 150, 74, 140, 3);
+    ctx.fillStyle = '#b3243a'; ctx.fillRect(W - 150, 74, 140 * bossF, 3);
+    ctx.fillStyle = UI.red; ctx.fillRect(W - 150, 74, 140 * bossF, 1);
+    if (bossF > 0) uiNode(W - 150 + 140 * bossF, 75.5, 1.1);
+  } else {
+    txt(bioLook ? 'INFECTION' : 'HEAT', W - 10, 16, 8, UI.sub, 'right', FM, 500);
+    txt((heat * 100).toFixed(3) + '%', W - 10, 44, 27 + hf * 3, heatStep >= 3 ? '#ff5d6c' : '#ff9cc8', 'right', FD, 800);
+    txt('MAXIMUM x' + heatScore().toFixed(2), W - 10, 58, 8, UI.soft, 'right', FM, 500);
+  }
+  // pertinent popups: milestones briefly, chain expiry while it matters
+  const chainEnding = chain > 0 && chainT <= 2;
+  const chainPopA = chainEnding ? 0.65 + 0.35 * Math.sin(t * 12) : clamp(1 - (t - hudChainPopT) / 2, 0, 1);
+  if (chain > 0 && chainPopA > 0) {
+    ctx.globalAlpha = chainPopA;
+    txt(chainEnding ? 'CHAIN ENDING' : 'CHAIN', 10, 286, 9, chainEnding ? '#ff8f8f' : UI.sub, 'left', FM, 600);
+    txt(String(chain), 10, 314, 28, chainEnding ? '#ff8f8f' : UI.txt, 'left', FD, 800);
+    txt('x' + cm.toFixed(1), 10, 330, 10, UI.amber, 'left', FM, 600);
+    if (chainEnding) { ctx.fillStyle = UI.well; ctx.fillRect(10, 338, 72, 3); ctx.fillStyle = UI.red; ctx.fillRect(10, 338, 72 * clamp(chainT / 2, 0, 1), 3); }
+    ctx.globalAlpha = 1;
+  }
+  const streakPopA = clamp(1 - (t - hudStreakPopT) / 2, 0, 1);
+  if (streak >= 25 && streakPopA > 0) {
+    ctx.globalAlpha = streakPopA;
+    txt('STREAK', W - 10, 286, 9, UI.sub, 'right', FM, 600);
+    txt(String(streak), W - 10, 314, 28, '#ff9cc8', 'right', FD, 800);
+    txt('x' + streakMult().toFixed(1), W - 10, 330, 10, UI.amber, 'right', FM, 600);
+    ctx.globalAlpha = 1;
+  }
+  if (bioLook && hitRun >= 25 && t - hitRunT < 1.6) {
+    const live = t - hitRunT <= 1.2, pop = clamp(1 - (t - hitRunShowT) / 0.15, 0, 1);
+    ctx.globalAlpha = live ? 1 : clamp(1 - (t - hitRunT - 1.2) / 0.4, 0, 1);
+    txt(String(hitRun) + ' HIT', 10, 96, 16 + pop * 4, hitRun >= 50 ? '#ffb070' : '#ffe8cc');
+    ctx.globalAlpha = 1;
+  }
+  if (practice && practice.kind === 'wave' && practice.waves) txt('WAVE ' + (practice.wave + 1) + '/' + practice.waves.length, W / 2, 62, 8, '#9fd8ff', 'center', FM, 500);
+  // chain arc at the ship (pearl shell ring already draws there)
+  if (player && player.alive && chain > 0 && state === 'play') {
+    const f = clamp(chainT / chainTime(), 0, 1), warn = chainT <= 2;
+    ctx.save(); ctx.globalAlpha = warn ? 0.9 : 0.45;
+    ctx.strokeStyle = warn ? '#ff5d6c' : '#7de8ff'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(player.x, player.y, 46, -Math.PI / 2, -Math.PI / 2 + TAU * f); ctx.stroke();
+    ctx.restore();
   }
   drawAtk();
-  // the shell panel: one cell per seed, green when fresh, amber when ripe
   const n = graftCount(), rs = ringsStarted();
   let ripe = 0; for (const r of rings) for (const g of r) if (g && g.age >= RIPE_TIME) ripe++;
-  if (bioLook) ripe = n === 36 ? 36 : 0;   // Dec 14: no ripening in the bio stage; the bar turns amber only when the shell is full
-  const y = H - 14;
-  plate(5, y - 23, 174, 31, { vein: false, c: 5 });
-  txt('SHELL', 12, y - 10, 9, UI.sub);
-  txt(n + '/36', 46, y - 10, 11, n === 36 ? UI.amber : UI.txt);
-  for (let i = 0; i < 3; i++) diamond(96 + i * 8, y - 13, 2.5, ringCount(i) === RING_N[i] ? UI.amber : ringCount(i) ? UI.seed : UI.lo);
-  txt(rs ? '-' + rs * 8 + '% SPD' : 'FULL SPD', 124, y - 10, 8, rs ? '#ffd79a' : UI.mute, 'left', FM, 500);
-  for (let i = 0; i < 36; i++) { ctx.fillStyle = i < ripe ? UI.amber : i < n ? UI.seed : UI.well; ctx.fillRect(12 + i * 160 / 36, y - 2, 3.5, 3); }
-  plate(185, y - 23, 170, 31, { vein: true, node: 192, ph: 0.4, c: 5 });
+  if (bioLook) ripe = n === 36 ? 36 : 0;
+  const y = H - 12;
+  txt('SHELL ' + n + '/36', 10, y - 24, 10, n === 36 ? UI.amber : UI.txt, 'left', FM, 600);
+  for (let i = 0; i < 3; i++) diamond(92 + i * 9, y - 27, 2.5, ringCount(i) === RING_N[i] ? UI.amber : ringCount(i) ? UI.seed : UI.lo);
+  txt(rs ? '-' + rs * 8 + '% SPD' : 'FULL SPD', 124, y - 24, 8, rs ? '#ffd79a' : UI.mute, 'left', FM, 500);
+  ctx.fillStyle = UI.well; ctx.fillRect(10, y - 18, 160, 6);
+  ctx.fillStyle = n === 36 ? UI.amber : '#b3243a'; ctx.fillRect(10, y - 18, 160 * n / 36, 6);
+  ctx.fillStyle = '#ff9cc8'; ctx.fillRect(10, y - 18, 160 * Math.min(n, ripe) / 36, 2);
+  ctx.fillStyle = UI.edge; for (let i = 1; i < 36; i++) ctx.fillRect(10 + 160 * i / 36, y - 18, 0.5, 6);
   if (n) {
     const ph = previewRelease(true), pt = previewRelease(false);
-    // Dec 13: the bio stage chains on full rings thrown; hold and tap light green when they would add chain
-    const hf = bioLook ? bioFullIn(pickRelease(true)) : 0, tf = bioLook ? bioFullIn(pickRelease(false)) : 0;
-    txt((touchMode ? 'HOLD ' : 'HOLD X ') + '+' + ph.pts, 192, y - 10, 9, (bioLook ? hf : ph.n >= 12) ? UI.seed : '#ffd79a');
-    if (bioLook) txt(hf ? (tf === hf ? 'CHAIN+' + hf : 'HOLD CHAIN+' + hf) : bioPlatesToRing() + ' TO CHAIN', 349, y - 10, 8, hf ? UI.seed : UI.mute, 'right', FM, 500);
-    else txt(ph.n >= 12 ? 'CHAIN+' : (12 - ph.n) + ' TO CHAIN', 349, y - 10, 8, ph.n >= 12 ? UI.seed : UI.mute, 'right', FM, 500);
-    txt((padMode ? (padPS ? 'TAP CROSS ' : 'TAP A ') : touchMode ? 'TAP ' : 'TAP X ') + '+' + pt.pts + ' (' + pt.n + ')', 192, y + 1, 8, (bioLook ? tf : pt.n >= 12) ? UI.seed : UI.soft, 'left', FM, 500);
-  } else txt('GRAZE SEEDS TO GROW', 192, y - 4, 9, UI.mute);
+    const hf2 = bioLook ? bioFullIn(pickRelease(true)) : 0, tf = bioLook ? bioFullIn(pickRelease(false)) : 0;
+    txt((touchMode ? 'HOLD ' : 'HOLD X ') + '+' + ph.pts, 10, y - 2, 8, (bioLook ? hf2 : ph.n >= 12) ? UI.seed : '#ffd79a', 'left', FM, 500);
+    txt((padMode ? (padPS ? 'TAP CROSS ' : 'TAP A ') : touchMode ? 'TAP ' : 'TAP X ') + '+' + pt.pts + ' (' + pt.n + ')', 92, y - 2, 8, (bioLook ? tf : pt.n >= 12) ? UI.seed : UI.soft, 'left', FM, 500);
+    txt(bioLook ? (hf2 ? 'CHAIN+' + hf2 : bioPlatesToRing() + ' TO CHAIN') : (ph.n >= 12 ? 'CHAIN+' : (12 - ph.n) + ' TO CHAIN'), 170, y - 2, 7, (bioLook ? hf2 : ph.n >= 12) ? UI.seed : UI.mute, 'left', FM, 500);
+  } else txt('GRAZE SEEDS TO GROW', 10, y - 2, 8, UI.mute, 'left', FM, 500);
+  const sf = clamp(1 - (t - hudScoreFlashT) / 0.4, 0, 1);
+  txt('SCORE', W - 10, y - 42, 8, UI.sub, 'right', FM, 500);
+  txt(pad(score, 8), W - 10, y - 20, 17 + sf * 3, UI.txt, 'right', FD, 700);
+  txt('HI ' + pad(attract ? hiscore : Math.max(hiscore, score), 8), W - 10, y - 8, 8, UI.sub, 'right', FM, 500);
+  txt('MEDAL ' + budValue(), W - 10, y + 4, 8, budLv ? MEDAL[medalTier(budLv)][1] : UI.mute, 'right', FM, 500);
   if (toast) { const a = clamp(Math.min(toast.t * 6, (2.8 - toast.t) * 3), 0, 1); ctx.globalAlpha = a; txt(toast.text, W / 2, H - 50, 9, toast.color, 'center'); ctx.globalAlpha = 1; }
 }
 // Dec 16 (Pat): bio boss WARNING as a hazard sign, not a cozy hello. The centre
