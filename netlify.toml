@@ -1,8 +1,9 @@
 # Netlify test site (graft-test, private to Pat) — deploys branch
 # claude/s1-newlook only; production branch is set in the Netlify UI.
-# Build script optimizes bio_*.png with pinned oxipng (lossless,
-# deploy-checkout only, falls back unoptimized on any failure),
-# then builds the test page. See tools/netlify-build.sh.
+# Build script palette-steps bio_*.png to 128 colours with pinned
+# pngquant (quality-gated, Pat approved 2026-12-16), then optimizes
+# with pinned oxipng lossless — deploy-checkout only, falls back
+# unoptimized on any failure — then builds the test page. See tools/netlify-build.sh.
 [build]
   command = "bash tools/netlify-build.sh"
   publish = "dist"
