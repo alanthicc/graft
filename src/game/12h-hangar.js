@@ -133,7 +133,7 @@ function drawHangar() {
   chevron(22, 76, -1, r[1]); chevron(W - 22, 76, 1, r[1]);
   steelText(name, W / 2, 88, 34, '#ffffff', r[2], null);
   uiSash(W / 2, 98, 190);
-  uiToken('hangar', W / 2 + pixTextWidth(name, 34) / 2 + 26, 76);
+  uiToken('hangar', W / 2 + txtWidth(name, 34, FD, 700) / 2 + 26, 76);
   uiPreviewWindow(18, 118, 158, 392, 'BASIC', gun, false, r[1]);
   uiPreviewWindow(184, 118, 158, 392, 'FOCUS', gun, true, r[1]);
   txt(desc[0], W / 2, 532, 9, '#ffffff', 'center', FM, 500);

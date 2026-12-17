@@ -27,6 +27,6 @@ function updateBuzz(dt) {
 function drawBuzz() {
   const p = player; if (buzzN < 2 || !p.alive || state !== 'play') return;
   ctx.globalAlpha = Math.min(1, buzzT / 0.4);
-  txt('BUZZ x' + buzzN, p.x, p.y + 54 * shellK, 8, '#ffd27a', 'center');
+  txtPix('BUZZ x' + buzzN, p.x, p.y + 54 * shellK, 8, '#ffd27a', 'center');
   ctx.globalAlpha = 1;
 }

@@ -76,7 +76,7 @@ function drawAtk() {
   if (!a.hit) { ctx.fillStyle = '#ffd76a'; ctx.fillRect(ATK_X, ATK_LY, ATK_W * atkBonus(a) / a.full, 1); }
   atkText(a.name, ATK_X, ATK_TY, 8, a.hit ? UI.mute : flick ? '#fff6d8' : '#ffd76a', 'left');
   if (a.hit) {
-    ctx.fillStyle = '#ff8f9a'; ctx.globalAlpha = a.shown * 0.8; ctx.fillRect(ATK_X - 1, ATK_TY - 3, pixTextWidth(a.name, 8) + 2, 0.75); ctx.globalAlpha = a.shown;
+    ctx.fillStyle = '#ff8f9a'; ctx.globalAlpha = a.shown * 0.8; ctx.fillRect(ATK_X - 1, ATK_TY - 3, txtWidth(a.name, 8, FM, 600) + 2, 0.75); ctx.globalAlpha = a.shown;
     if (!(a.out < 1.2 && Math.floor(a.out * 8) % 2)) atkText('BONUS LOST', ATK_X + ATK_W, ATK_TY, 8, '#ff8f9a', 'right', FM, 500);
   } else atkText(String(Math.round(atkBonus(a) * MODE.scoreK)), ATK_X + ATK_W, ATK_TY, 8, '#ffe9a8', 'right', FM, 500);
   ctx.restore();

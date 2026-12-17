@@ -39,8 +39,14 @@ function loop(now) {
   if (TEST_BUILD) fpsMeter(d);
   if (GL) GL.frame(cvs, d);
 }
-if (document.fonts && document.fonts.load) { document.fonts.load('800 20px "Unbounded"').catch(() => {}); document.fonts.load('600 12px "IBM Plex Mono"').catch(() => {}); }
+// Dec 17: embedded UI faces gate rendering (not the loop) so title widths never
+// flash in a fallback face; a timeout keeps a slow font from holding the screen.
+const fontGate = (document.fonts && document.fonts.load)
+  ? Promise.all(['600 20px "Barlow Condensed"', '700 20px "Barlow Condensed"', '500 12px "IBM Plex Mono"', '600 12px "IBM Plex Mono"'].map(f => document.fonts.load(f).catch(() => {})))
+  : Promise.resolve();
 window.__graft = { render, update, startGame, release, keys, player, graftCount,
   get state() { return state; }, get stageT() { return stageT; }, get enemies() { return enemies; }, get eBullets() { return eBullets; },
   get score() { return score; }, get lives() { return lives; }, get chain() { return chain; }, get bestRelease() { return bestRelease; }, get streak() { return streak; }, get stats() { return stats; }, get mode() { return MODE.key; }, get stageN() { return stageN; }, get stageStats() { return stageStats; }, get startStage() { return startStage; }, get heat() { return heat; }, get opt() { return opt; }, get padBind() { return PADBIND; }, get keyBind() { return BIND; }, get musVol() { return musVol; }, get buds() { return buds; }, get budLv() { return budLv; }, toggleMode, openOptions };
+fontGate.then(() => { fontReady = true; }, () => { fontReady = true; });
+if (typeof setTimeout !== 'undefined') setTimeout(() => { fontReady = true; }, 1200);
 requestAnimationFrame(loop);

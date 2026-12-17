@@ -639,7 +639,7 @@ function drawCarrier(cx, cy, s, a, L) {
   // centreline and bow number
   ctx.strokeStyle = 'rgba(235,240,245,0.4)'; ctx.lineWidth = 1.5; ctx.setLineDash([10, 10]);
   ctx.beginPath(); ctx.moveTo(0, 60); ctx.lineTo(0, 290); ctx.stroke(); ctx.setLineDash([]);
-  ctx.fillStyle = 'rgba(235,240,245,0.38)'; ctx.font = '700 20px "IBM Plex Mono", monospace'; ctx.textAlign = 'center';
+  ctx.fillStyle = 'rgba(235,240,245,0.38)'; ctx.font = '600 20px ' + FM; ctx.textAlign = 'center';
   ctx.fillText('07', 0, -170);
   // island tower to starboard, with a turning radar bar and its shadow on the deck
   ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fillRect(46, -36, 18, 74);

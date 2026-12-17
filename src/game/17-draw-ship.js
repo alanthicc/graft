@@ -307,7 +307,7 @@ function drawInfected(p) {
     if (PIX) { ctx.fillStyle = '#ffb347'; pxArc(p.x, p.y, 38 * shellK, -Math.PI / 2, -Math.PI / 2 + k * TAU, 1.5); }
     else { ctx.beginPath(); ctx.arc(p.x, p.y, 38 * shellK, -Math.PI / 2, -Math.PI / 2 + k * TAU); ctx.stroke(); }
     const pv = previewRelease(true);
-    txt('+' + pv.pts + (pv.n >= 12 ? '  CHAIN+' : ''), p.x, p.y - 44 * shellK, 9, pv.n >= 12 ? '#b8ffcf' : '#ffd79a', 'center');
+    txtPix('+' + pv.pts + (pv.n >= 12 ? '  CHAIN+' : ''), p.x, p.y - 44 * shellK, 9, pv.n >= 12 ? '#b8ffcf' : '#ffd79a', 'center');
   }
 }
 function drawPlayer() {
@@ -385,7 +385,7 @@ function drawPlayer() {
     if (PIX) { ctx.fillStyle = '#ffb347'; pxArc(p.x, p.y, 38 * shellK, -Math.PI / 2, -Math.PI / 2 + k * TAU, 1.5); }
     else { ctx.beginPath(); ctx.arc(p.x, p.y, 38 * shellK, -Math.PI / 2, -Math.PI / 2 + k * TAU); ctx.stroke(); }
     const pv = previewRelease(true);
-    txt('+' + pv.pts + (pv.n >= 12 ? '  CHAIN+' : ''), p.x, p.y - 44 * shellK, 9, pv.n >= 12 ? '#b8ffcf' : '#ffd79a', 'center');
+    txtPix('+' + pv.pts + (pv.n >= 12 ? '  CHAIN+' : ''), p.x, p.y - 44 * shellK, 9, pv.n >= 12 ? '#b8ffcf' : '#ffd79a', 'center');
   }
 }
 // Dec 6 (Pat: "I like that spark where the blades meet... a little bigger or brighter or have a glow"): once both

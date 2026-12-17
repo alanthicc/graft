@@ -1,8 +1,40 @@
 // ---------- HUD and screens ----------
-function txt(s, x, y, size, color, align, font, weight) {
-  if (PIX) return pixText(s, x, y, size, color || '#e6f2ea', align || 'left', (weight || 600) >= 700 || font === FD);
-  ctx.font = (weight || 600) + ' ' + size + 'px ' + (font || FM); ctx.textAlign = align || 'left'; ctx.textBaseline = 'alphabetic';
-  ctx.fillStyle = color || '#e6f2ea'; ctx.fillText(s, x, y);
+// Dec 17 (Pat): UI/HUD/story/banner text is smooth Barlow Condensed (display) +
+// IBM Plex Mono (labels/numbers), matching the approved mocks; the 5x7 pixel
+// font stays in-world only (txtPix: popups, BUZZ, release preview, RELEASE).
+// Condensed display runs narrower than the pixel face at the same nominal size,
+// so display sizes bump up centrally to keep header presence; tracked caps get
+// a little letter-spacing. Only the embedded weights are requested (display
+// 600/700, mono 500/600) so no faux-bold synthesis smears the letterforms.
+const txtEff = (size, font) => font === FD ? size * (size >= 24 ? 1.2 : size >= 17 ? 1.15 : size >= 11 ? 1.08 : 1.04) : size;
+const txtWt = (font, weight) => font === FD ? ((weight || 600) >= 700 ? 700 : 600) : ((weight || 500) >= 600 ? 600 : 500);
+const txtTrack = (size, font, tracking) => tracking !== undefined ? tracking : (font === FD && size >= 11 ? txtEff(size, font) * 0.03 : 0);
+function txtSet(size, font, weight) { ctx.font = txtWt(font, weight) + ' ' + txtEff(size, font) + 'px ' + (font || FM); }
+function txtWidth(s, size, font, weight, tracking) {
+  font = font || FM; txtSet(size, font, weight);
+  const tr = txtTrack(size, font, tracking);
+  const m = ctx.measureText(String(s));
+  return (m && m.width !== undefined ? m.width : String(s).length * txtEff(size, font) * 0.5) + tr * Math.max(0, String(s).length - 1);
+}
+function txt(s, x, y, size, color, align, font, weight, tracking) {
+  s = String(s); font = font || FM; align = align || 'left';
+  txtSet(size, font, weight); ctx.textBaseline = 'alphabetic';
+  const tr = txtTrack(size, font, tracking), w = txtWidth(s, size, font, weight, tr);
+  let x0 = align === 'center' ? x - w / 2 : align === 'right' ? x - w : x;
+  const draw = (dx, dy, col) => {
+    ctx.fillStyle = col; ctx.textAlign = 'left';
+    if (!tr) { ctx.fillText(s, x0 + dx, y + dy); return; }
+    let cx = x0 + dx;
+    for (const ch of s) { ctx.fillText(ch, cx, y + dy); const m = ctx.measureText(ch); cx += (m && m.width !== undefined ? m.width : txtEff(size, font) * 0.5) + tr; }
+  };
+  // small text over stage/painting keeps the pixel font's readable drop shadow
+  if (size <= 13) draw(0.6, 0.6, 'rgba(5,8,12,0.55)');
+  draw(0, 0, color || '#e6f2ea');
+}
+// in-world pixel text (popups and prompts inside the playfield)
+function txtPix(s, x, y, size, color, align, weight) {
+  if (PIX) return pixText(s, x, y, size, color || '#e6f2ea', align || 'left', (weight || 600) >= 700);
+  return txt(s, x, y, size, color, align, FM, 600);
 }
 const pad = (n, l) => String(Math.floor(n)).padStart(l, '0');
 // the HUD and menus share the ships' look: dark steel plates with chamfered corners, bevelled edges, rivets and a
@@ -56,11 +88,11 @@ function plate(x, y, w, h, o) {
 }
 // big lettering cast in steel: a dark drop shadow, a mid-steel body, a bright upper half and a red seam
 function steelText(str, x, y, size, top, body, seam) {
-  const u = PIX ? fontPx(size) / PXS : size / 9.5, gt = Math.round(y * PXS) / PXS - 7 * u;   // glyph top; glyphs are 7 rows tall
-  txt(str, x, y, size, body || '#7f8a98', 'center', FD, 800);
-  ctx.save(); ctx.beginPath(); ctx.rect(0, gt - u, W, u * 4.4); ctx.clip();
-  txt(str, x, y, size, top || '#e8edf2', 'center', FD, 800); ctx.restore();
-  if (seam) { ctx.save(); ctx.beginPath(); ctx.rect(0, gt + u * 3.4, W, u); ctx.clip(); txt(str, x, y, size, seam, 'center', FD, 800); ctx.restore(); }
+  const cap = txtEff(size, FD) * 0.72, gt = y - cap;   // Barlow cap height; baseline is y
+  txt(str, x, y, size, body || '#7f8a98', 'center', FD, 700);
+  ctx.save(); ctx.beginPath(); ctx.rect(0, gt - cap * 0.06, W, cap * 0.56); ctx.clip();
+  txt(str, x, y, size, top || '#e8edf2', 'center', FD, 700); ctx.restore();
+  if (seam) { ctx.save(); ctx.beginPath(); ctx.rect(0, gt + cap * 0.48, W, cap * 0.15); ctx.clip(); txt(str, x, y, size, seam, 'center', FD, 700); ctx.restore(); }
 }
 function chevron(x, y, dir, col) { ctx.fillStyle = col; for (let i = 0; i < 4; i++) { ctx.fillRect(x + dir * i * 0.5, y - 2 + i * 0.5, 1, 0.5); ctx.fillRect(x + dir * i * 0.5, y + 1.5 - i * 0.5, 1, 0.5); } }
 function diamond(x, y, r, col) { ctx.fillStyle = col; for (let i = -r; i < r; i += 0.5) { const hw = r - Math.abs(i + 0.25); ctx.fillRect(x - hw, y + i, hw * 2, 0.5); } }
@@ -181,12 +213,13 @@ function warnStripes(g, x, y, w, h, fg, bg, scale) {
   }
   g.restore();
 }
-function warnGlyphs(g, s, x, y, u, h, color) {
-  g.fillStyle = color;
-  for (let i = 0; i < s.length; i++) {
-    const runs = GLYPHS[s[i]]; if (!runs) continue;
-    for (const [r, c, n] of runs) g.fillRect(x + (i * 6 + c) * u, y + r * h / 7, (n + 0.35) * u, h / 7);
-  }
+// smooth hazard lettering stretched to the old pixel period, so scroll speed
+// and spacing are unchanged while the letterforms match the v5 mock
+function warnText(g, s, x, y, h, color, period) {
+  g.save(); g.fillStyle = color; g.textAlign = 'left'; g.textBaseline = 'alphabetic';
+  g.font = '700 ' + (h / 0.72) + 'px ' + FD;
+  const mw = g.measureText(s), w = (mw && mw.width) || period;
+  g.translate(x, y + h); g.scale(period / w, 1); g.fillText(s, 0, 0); g.restore();
 }
 function drawBioWarning(b) {
   const smallH = 37, mainH = 200, stripH = 14, y0 = 183;
@@ -209,18 +242,12 @@ function drawBioWarning(b) {
   g.fillStyle = '#f7c948'; g.fillRect(0, 0, W * s, mainH * s);
   warnStripes(g, 0, 0, W * s, stripH * s, '#111111', '#f7c948', s);
   warnStripes(g, 0, (mainH - stripH) * s, W * s, stripH * s, '#111111', '#f7c948', s);
-  const name = b.text + '   ', u = 11, period = name.length * 6 * u;
+  const name = b.text + '   ', period = name.length * 66;
   const scroll = RM ? Math.max(0, (period - W) / 2) : (b.t * 95) % period;
-  g.globalCompositeOperation = 'destination-out'; g.fillStyle = '#000';
-  for (let x = -scroll - period; x < W; x += period) {
-    for (let i = 0; i < name.length; i++) {
-      const runs = GLYPHS[name[i]]; if (!runs) continue;
-      for (const [r, c, n] of runs) {
-        g.fillRect((x + (i * 6 + c) * u) * s, (stripH + r * (mainH - stripH * 2) / 7) * s,
-          (n + 0.35) * u * s, (mainH - stripH * 2) / 7 * s);
-      }
-    }
-  }
+  g.globalCompositeOperation = 'destination-out';
+  g.save(); g.scale(s, s);
+  for (let x = -scroll - period; x < W; x += period) warnText(g, name, x, stripH, mainH - stripH * 2, '#000', period);
+  g.restore();
   g.globalCompositeOperation = 'source-over';
   ctx.globalAlpha = 1;
   // inverted small bars: black field, yellow WARNING, hazard edge on the outside;
@@ -231,7 +258,7 @@ function drawBioWarning(b) {
     warnStripes(ctx, smallX, edgeY, W, 6, '#f7c948', '#111111', 1);
     const word = 'WARNING   ', wu = 2.2, wp = word.length * 6 * wu;
     const off = RM ? 0 : ((dir * b.t * speed) % wp + wp) % wp;
-    for (let x = smallX - wp + off; x < smallX + W; x += wp) warnGlyphs(ctx, word, x, yy + 9, wu, 19, '#f7c948');
+    for (let x = smallX - wp + off; x < smallX + W; x += wp) warnText(ctx, word, x, yy + 9, 19, '#f7c948', wp);
     ctx.restore();
   }
   ctx.drawImage(warnBandCv, centreX, y0 + smallH, W, mainH);
@@ -531,7 +558,7 @@ function pauseGoalStatus(g) {
   return 'OPEN';
 }
 function pauseWrap(s, maxW, size) {
-  const width = (v) => PIX ? pixTextWidth(v, size, false) : (ctx.font = '500 ' + size + 'px ' + FM, ctx.measureText(v).width);
+  const width = (v) => txtWidth(v, size, FM, 500);
   const lines = []; let line = '';
   for (const word of String(s).split(' ')) {
     const next = line ? line + ' ' + word : word;
@@ -622,6 +649,7 @@ function drawDanger() {
 }
 function render() {
   ctx.setTransform(sx, 0, 0, sy, 0, 0);
+  if (!fontReady) { dim(1); return; }   // no fallback-face flash on the first title frame
   if (PIX) ctx.imageSmoothingEnabled = false;
   shX = shY = 0;
   if (shake > 0 && !RM && shakeLvl > 0) {

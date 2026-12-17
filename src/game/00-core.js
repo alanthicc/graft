@@ -16,8 +16,9 @@ const btnMusic = document.getElementById('btnMusic');
 const btnPause = document.getElementById('btnPause');
 const btnRelease = document.getElementById('btnRelease');
 const btnFocus = document.getElementById('btnFocus');
-const FD = '"Unbounded", "Arial Black", system-ui, sans-serif';
+const FD = '"Barlow Condensed", "Arial Narrow", system-ui, sans-serif';   // Dec 17 (Pat): display face, embedded subset (shell.html)
 const FM = '"IBM Plex Mono", ui-monospace, Menlo, monospace';
+let fontReady = false;   // set in 21-loop when the embedded faces land; render waits, the loop does not
 const RM = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
 // Dec 3 (Pat): FLASHES in the options. SOFT dims every white flash to about a third; the device's reduced-motion
 // setting halves them as before

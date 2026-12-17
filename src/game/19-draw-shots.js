@@ -787,7 +787,7 @@ function drawParts() {
     else if (q.kind === 'halo') { ctx.globalAlpha = k * 0.12; ctx.fillStyle = '#ffd79a'; ctx.beginPath(); ctx.arc(player.x, player.y, q.size, 0, TAU); ctx.fill(); }   // Dec 10 (Pat): the glow that lingers at a release wave's full reach after the ring passes
   }
   ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
-  for (const q of parts) if (q.kind === 'text') { const sz = q.size || 10, pop = sz >= 12 ? 1 + 0.5 * Math.exp(-(1 - q.life / q.max) * 9) : 1; ctx.globalAlpha = clamp(q.life / q.max * 2, 0, 1); txt(q.txt, q.x, q.y, sz * pop, q.color, 'center', FM, 600); }   // Dec 15: big popups scale-pop in and settle
+  for (const q of parts) if (q.kind === 'text') { const sz = q.size || 10, pop = sz >= 12 ? 1 + 0.5 * Math.exp(-(1 - q.life / q.max) * 9) : 1; ctx.globalAlpha = clamp(q.life / q.max * 2, 0, 1); txtPix(q.txt, q.x, q.y, sz * pop, q.color, 'center', 600); }   // Dec 15: big popups scale-pop in and settle
   ctx.globalAlpha = 1;
 }
 
@@ -827,6 +827,6 @@ function drawPartsPix() {
   }
   PX_ART = pa;
   ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
-  for (const q of parts) if (q.kind === 'text') { const sz = q.size || 10, pop = sz >= 12 ? 1 + 0.5 * Math.exp(-(1 - q.life / q.max) * 9) : 1; ctx.globalAlpha = clamp(q.life / q.max * 2, 0, 1); txt(q.txt, q.x, q.y, sz * pop, q.color, 'center', FM, 600); }   // Dec 15: big popups scale-pop in and settle
+  for (const q of parts) if (q.kind === 'text') { const sz = q.size || 10, pop = sz >= 12 ? 1 + 0.5 * Math.exp(-(1 - q.life / q.max) * 9) : 1; ctx.globalAlpha = clamp(q.life / q.max * 2, 0, 1); txtPix(q.txt, q.x, q.y, sz * pop, q.color, 'center', 600); }   // Dec 15: big popups scale-pop in and settle
   ctx.globalAlpha = 1;
 }
