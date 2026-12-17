@@ -496,7 +496,8 @@ function crDraw(e) {
       glowDot(dx + o.side * 18, dy - 62, 12 + 3 * Math.sin(e.t * 6 + o.side), 'rgba(255,160,70,0.45)');
     }
     for (const o of e.bays) {
-      if (o.dead) { glowDot(o.x, o.y, 26, 'rgba(120,20,36,0.5)');   // exposed socket flesh
+      if (o.dead) { if (artOk('bio_sock_oval')) spr('bio_sock_oval', o.x, o.y, 1, 0);   // Dec 16 torn oval lens socket
+        glowDot(o.x, o.y, 26, 'rgba(120,20,36,0.5)');   // exposed socket flesh
         if (Math.random() < 0.12) spark(o.x + rand(-12, 12), o.y + rand(-12, 12), 1, '#ff9a5a', 50); continue; }
       const [sx, sy] = admShoulder(e, o.side);
       ctx.save();
@@ -509,7 +510,8 @@ function crDraw(e) {
       if (o.hp < o.maxhp * 0.45 && Math.random() < 0.3) spark(o.x + rand(-16, 16), o.y + rand(-16, 16), 1, '#ffcc6e', 70);
     }
     for (const f of e.falls || []) admFallDraw(f);   // torn shells falling past the player, no touch
-    for (const o of e.batts || []) if (!o.dead) admPartDraw(o, 'bio_adm2_battery', FL0);
+    for (const o of e.batts || []) { if (!o.dead) admPartDraw(o, 'bio_adm2_battery', FL0);
+      else if (artOk('bio_sock_stump')) spr('bio_sock_stump', o.x, o.y + 18, 1, 0); }   // Dec 16: stump base where battery tore off (roots skipped: chest flesh is that wound)
     if (e.sec === 'chest') for (const o of e.roots) if (!o.dead) admRootDraw(o, FL0);   // Dec 16 Pat: knot art on fin roots
     const [fx, fy] = admFace(e);
     const look = clamp((player.x - fx) * 0.02, -3, 3);   // mask eyes track you
