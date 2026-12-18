@@ -21,5 +21,5 @@ popcorn between waves, every regular enemy in `scripts/stage.gd`, and in `script
 the wave Warden, the vault (drops a graft core), the Ossuary mid-boss, the lattice veils and the Pale Admiral.
 `scripts/bg.gd` has the full background, the Ossuary wreck and the eclipse included. Sound, title, pause, full
 screen and a Windows export preset are in, and so are the star medals (game.gd `drop_medals`; the bot line ends
-`medals=caught/score best=level`). Nothing of the HTML stage is left unported. The bot prints a second line,
+`medals=caught/score best=level`). Still to port from the HTML stage: the story scenes, boss target marks and the music hush (Muse, Dec 18). The bot prints a second line,
 `HIGH ORBIT STAGE t=... events=... section=... skipped={...}`; `skipped` should stay empty.

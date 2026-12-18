@@ -194,6 +194,7 @@ var focus := false
 var hvk := 0.0                         # Focus pose 0..1
 var bank := 0.0
 var shell_k := 1.0
+var hunter                             # the Hunter's details (hunter.gd)
 var shot_t := 0.0
 var pan := 0.0
 var shots: Array[Shot] = []
@@ -388,6 +389,7 @@ func _ready() -> void:
 	_load_art()
 	stage = preload("res://scripts/stage.gd").new(self)
 	bg = preload("res://scripts/bg.gd").new(self)
+	hunter = preload("res://scripts/hunter.gd").new(self)
 	sfx = preload("res://scripts/sfx.gd").new()
 	add_child(sfx)
 	var args := OS.get_cmdline_user_args()
@@ -513,6 +515,7 @@ func sim(dt: float) -> void:
 	bg.tick(dt)
 	_tick_player(dt)
 	_tick_shell(dt)
+	hunter.tick(dt)
 	_tick_bolts(dt)
 	_tick_foes(dt)
 	_tick_lasers(dt)
@@ -588,6 +591,7 @@ func _tick_player(dt: float) -> void:
 	if shot_t <= 0.0 and clear_t < 0.0:
 		shot_t += SHOT_EVERY
 		sfx.play("sx_gun", 0.2, 0.06, 1.0, 100)
+		hunter.fired()
 		var gap := 1.5 if focus else 3.0
 		for s in [-1.0, 1.0]:
 			var b := Bolt.new()
@@ -616,6 +620,7 @@ func kill_player() -> void:
 	stats.deaths += 1
 	lives -= 1
 	respawn_t = RESPAWN
+	hunter.rip()
 	for i in 3: rings[i].fill(null)
 	chain = 0
 	chain_t = 0.0
@@ -1577,6 +1582,7 @@ func _check(name: String, ok: bool) -> void:
 func _reset() -> void:
 	shots.clear(); foes.clear(); bolts.clear(); shards.clear(); lasers.clear(); parts.clear(); cores.clear()
 	medals.clear(); coins.clear(); coin_n = 0; medal_lv = 0; mrng.seed = 1789
+	hunter.reset()
 	dim = 0.0; shake = 0.0; boss = null; plate = {}
 	for i in 3: rings[i].fill(null)
 	pos = START; alive = true; inv = 0.0; enter_t = 0.0; lives = LIVES; score = 0; chain = 0; streak = 0
@@ -1798,6 +1804,7 @@ func _draw() -> void:
 		else: _spr(f.key, c3)
 	_draw_warnings()
 	_draw_parts()
+	hunter.draw_rags()
 	_draw_rings()
 	_draw_cores()
 	_draw_medals()
@@ -1809,14 +1816,14 @@ func _draw() -> void:
 		for ri in 3:
 			for si in RING_N[ri]:
 				var g = rings[ri][si]
-				if g == null: continue
+				if g == null or (g.fly <= 0.0 and hunter.ok()): continue
 				var p := plate_pos(g)
 				if g.fly > 0.0: draw_line(pos, p, C_WINE, 1.0)
 				var q := Vector2(round(p.x), round(p.y))
 				draw_colored_polygon(PackedVector2Array([q + Vector2(0, -3), q + Vector2(3, 0), q + Vector2(0, 3), q + Vector2(-3, 0)]), C_INK)
 				draw_colored_polygon(PackedVector2Array([q + Vector2(0, -2), q + Vector2(2, 0), q + Vector2(0, 2), q + Vector2(-2, 0)]), C_BONE)
 		var blink := inv > 0.0 and int(t * 20.0) % 2 == 0
-		if not blink:
+		if not hunter.draw(blink) and not blink:
 			var c := pos - SHIP_PIVOT
 			_spr("hv_fl%d" % (int(t * 20.0) % 2), c)
 			_spr("hv_ship%d" % int(round(hvk * 3.0)), c)
