@@ -61,6 +61,7 @@ var hit_t := 0.0
 var last_hp := 0.0
 var last_grafts := 0
 var die_t := -1.0
+var crit_next := 0.0
 var dfalls: Array = []
 var fight_t := 0.0
 var marks := {}
@@ -567,8 +568,19 @@ func _dying(dt: float) -> void:
 		f.vy += dt * 118.0
 		f.dx += f.vx * dt
 		f.dy += f.vy * dt
+	# critical (HTML staged death): white pulses, faster and faster, sparks drawn into the core
+	if die_t >= DEATH_LEN - 0.7 and die_t < DEATH_LEN:
+		g.crit_sparks(e.x, e.y, dt)
+		var cv := (die_t - (DEATH_LEN - 0.7)) / 0.7
+		crit_next -= dt
+		if crit_next <= 0.0:
+			crit_next = 0.16 * (1.0 - cv) + 0.035
+			g.flash = maxf(g.flash, 0.12)
 	if die_t >= DEATH_LEN:
 		# a full white flash, a big blast, a shake and slow motion: the final boss death
+		g.death_ring(e.x, e.y)
+		g.spark(e.x, e.y, 40, Color.WHITE, 320.0)
+		g.spark(e.x, e.y, 30, Color8(0xff, 0x9a, 0xc0), 240.0)
 		e.dying = false
 		e.dead = true
 		g.clear_shots()

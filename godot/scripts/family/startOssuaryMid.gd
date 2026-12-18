@@ -57,6 +57,7 @@ var ck_a := 0.0
 var child_max := 0.0
 var shadow_a := 0.42
 var die_t := -1.0
+var crit_next := 0.0
 var walk_i := -1
 var shear := {}
 
@@ -471,8 +472,19 @@ func _dying(dt: float) -> void:
 		var a: float = die_t - q.t0
 		q.dx = q.vx * a
 		q.dy = -14.0 * a + 120.0 * a * a
+	# critical (HTML staged death): white pulses, faster and faster, sparks drawn into the core
+	if die_t >= DEATH_LEN - 0.7 and die_t < DEATH_LEN:
+		g.crit_sparks(e.x, e.y, dt)
+		var cv := (die_t - (DEATH_LEN - 0.7)) / 0.7
+		crit_next -= dt
+		if crit_next <= 0.0:
+			crit_next = 0.16 * (1.0 - cv) + 0.035
+			g.flash = maxf(g.flash, 0.12)
 	if die_t >= DEATH_LEN:
 		# a full white flash, a big blast and a shake; the stage goes on
+		g.death_ring(e.x, e.y)
+		g.spark(e.x, e.y, 40, Color.WHITE, 320.0)
+		g.spark(e.x, e.y, 30, Color8(0xff, 0x9a, 0xc0), 240.0)
 		e.dying = false
 		e.dead = true
 		g.clear_shots()

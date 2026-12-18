@@ -137,6 +137,10 @@ class Part:
 	var ramp: Array = []               # a splash's own five-step colour ramp, hot to cool
 	var ang: float = 0.0
 	var big: bool = false
+	var wait: float = 0.0              # held back this long before it starts (a staggered blast)
+	var key: String = ""               # a drawn blast's frame key ("xp_x1_")
+	var n: int = 0                     # its frame count
+	var burn: bool = false             # a burning chunk trails smoke
 
 class Foe:
 	# one enemy; its motion and fire live in upd (a Callable(f, dt) built by stage.gd), its state in d
@@ -1239,37 +1243,91 @@ func _draw_medals() -> void:
 
 func spark(x: float, y: float, n: int, col: Color, spd: float) -> void:
 	for i in n:
-		var a := rng.randf() * TAU
-		var v := rng.randf_range(0.3, 1.0) * spd
-		part(x, y, cos(a) * v, sin(a) * v, rng.randf_range(0.2, 0.45), 1.0, "spark", col)
+		var a := fxr.randf() * TAU
+		var v := fxr.randf_range(0.3, 1.0) * spd
+		part(x, y, cos(a) * v, sin(a) * v, fxr.randf_range(0.2, 0.45), 1.0, "spark", col)
 
 func smoke(x: float, y: float, col: Color = SMOKE) -> void:
-	part(x + rng.randf_range(-4, 4), y + rng.randf_range(-4, 4), rng.randf_range(-10, 10), rng.randf_range(-35, -10), 0.9, rng.randf_range(3, 7), "smoke", col)
+	part(x + fxr.randf_range(-4, 4), y + fxr.randf_range(-4, 4), fxr.randf_range(-10, 10), fxr.randf_range(-35, -10), 0.9, fxr.randf_range(3, 7), "smoke", col)
 
 func chips(x: float, y: float, n: int, spd: float) -> void:
 	for i in n:
-		var a := rng.randf() * TAU
-		var v := rng.randf_range(0.4, 1.0) * spd
-		part(x, y, cos(a) * v, sin(a) * v + 30.0, rng.randf_range(0.45, 0.9), 2.0 if rng.randf() < 0.35 else 1.0, "chip", BONE_CHIP[rng.randi() % BONE_CHIP.size()])
+		var a := fxr.randf() * TAU
+		var v := fxr.randf_range(0.4, 1.0) * spd
+		part(x, y, cos(a) * v, sin(a) * v + 30.0, fxr.randf_range(0.45, 0.9), 2.0 if fxr.randf() < 0.35 else 1.0, "chip", BONE_CHIP[fxr.randi() % BONE_CHIP.size()])
+
+# The HTML new-look blast: a drawn fireball (three sizes, three variants), smaller blasts popping round a big one,
+# torn hull chunks flung out (some burning and trailing smoke), embers down the fire ramp and a few wine droplets.
+const BLAST := [["l", 18, 0.055], ["x", 20, 0.052], ["h", 22, 0.056]]
+const EMBER := [Color8(0xff, 0xfe, 0xf8), Color8(0xff, 0xe2, 0xa8), Color8(0xff, 0xcc, 0x6e), Color8(0xff, 0xaa, 0x38), Color8(0xff, 0x8c, 0x26), Color8(0xfa, 0x6a, 0x1e)]
+const DEBRIS := [Color8(0x34, 0x2a, 0x32), Color8(0x4a, 0x3e, 0x46), Color8(0x22, 0x1a, 0x20), Color8(0x62, 0x6d, 0x7b)]
+const GOO := Color8(0x98, 0x1f, 0x31)
+var rings_fx: Array = []               # boss death shockwaves: {x, y, a}
+
+func blast_sprite(x: float, y: float, k: float, wait: float = 0.0) -> void:
+	var b: Array = BLAST[0 if k < 0.8 else (1 if k < 1.5 else 2)]
+	var key := "xp_%s%d_" % [b[0], fxr.randi() % 3]
+	if not tex.has(key + "0") or parts.size() >= PART_CAP: return
+	var q := Part.new()
+	q.x = x; q.y = y; q.vx = fxr.randf_range(-4, 4); q.vy = 12.0; q.kind = "xp"; q.key = key; q.n = b[1]
+	q.life = b[1] * b[2]; q.max = q.life; q.wait = wait
+	parts.append(q)
 
 func explode(x: float, y: float, k: float = 1.0) -> void:
-	# a blast: a short bloom, a ball of fire that cools, smoke that lingers and a few sparks
 	if k >= 3.0:
 		sfx.play("sx_guardian_death", 1.05, 0.0, 1.0, 4000)
 		sfx.duck(0.15, 2.8)
 	elif k >= 1.2:
 		sfx.play("sx_big_enemy", 1.0, 0.06, 1.0, 70)
-	part(x, y, 0, 0, 0.16, 14.0 * k, "bloom", Color(1.0, 0.92, 0.75, 0.55))
-	for i in int(8 * k):
-		var a := rng.randf() * TAU
-		var v := rng.randf_range(10.0, 70.0) * sqrt(k)
-		part(x, y, cos(a) * v, sin(a) * v, rng.randf_range(0.25, 0.55), rng.randf_range(3.0, 6.0) * sqrt(k), "fire", FIRE[0])
-	for i in int(5 * k): smoke(x + rng.randf_range(-6, 6) * k, y + rng.randf_range(-6, 6) * k)
-	spark(x, y, int(6 * k), FIRE[0], 160.0 * sqrt(k))
+	var rs := sqrt(k)
+	blast_sprite(x, y, k)
+	if k >= 1.2:
+		for i in (2 if k < 2.0 else 4):
+			var a := fxr.randf() * TAU
+			var d := fxr.randf_range(8, 16) * rs * 2.2
+			blast_sprite(x + cos(a) * d, y + sin(a) * d, 0.7, 0.07 + i * fxr.randf_range(0.05, 0.1))
+	for i in int(round(3 + 4 * k)):
+		var a := fxr.randf() * TAU
+		var v := fxr.randf_range(70, 230) * rs
+		part(x, y, cos(a) * v, sin(a) * v, fxr.randf_range(0.5, 1.1), fxr.randf_range(1.2, 2.6) * rs, "debris", DEBRIS[fxr.randi() % 4])
+		if not parts.is_empty() and parts[-1].kind == "debris": parts[-1].burn = fxr.randf() < 0.65
+	for i in mini(30, int(round(10 * k))):
+		var a := fxr.randf() * TAU
+		var v := fxr.randf_range(60, 260) * k
+		part(x, y, cos(a) * v, sin(a) * v, fxr.randf_range(0.25, 0.7), fxr.randf_range(1.2, 2.6) * rs, "ember", EMBER[fxr.randi() % 6])
+	for i in int(round(2.5 * k)):
+		var a := fxr.randf() * TAU
+		var v := fxr.randf_range(30, 110) * k
+		part(x, y, cos(a) * v, sin(a) * v, fxr.randf_range(0.5, 0.9), fxr.randf_range(2, 3.5) * rs, "goo", GOO)
+
+func death_ring(x: float, y: float) -> void:
+	# the shockwave of a boss's bloom: a hot white ring and a pink one behind it, racing out across the screen
+	rings_fx.append({"x": x, "y": y, "a": 0.0})
+
+func crit_sparks(x: float, y: float, dt: float) -> void:
+	# a boss gone critical: sparks drawn into its core
+	for i in 3:
+		var a := fxr.randf() * TAU
+		var r := fxr.randf_range(70, 140)
+		part(x + cos(a) * r, y + sin(a) * r, -cos(a) * r * 3.2, -sin(a) * r * 3.2, 0.3, 1.0, "spark", Color8(0xff, 0xe6, 0xf2))
+
+func _draw_rings() -> void:
+	for R in rings_fx:
+		var k: float = R.a / 0.7
+		var r := 20.0 + 300.0 * (1.0 - (1.0 - k) * (1.0 - k))
+		draw_arc(Vector2(R.x, R.y), r * 0.86, 0.0, TAU, 64, Color(Color8(0xff, 0x9a, 0xc0), 0.5 * (1.0 - k)), 10.0 * (1.0 - k) + 2.0)
+		draw_arc(Vector2(R.x, R.y), r, 0.0, TAU, 64, Color(1, 1, 1, 0.9 * (1.0 - k)), 5.0 * (1.0 - k) + 1.0)
 
 func _tick_parts(dt: float) -> void:
+	for R in rings_fx: R.a += dt
+	rings_fx = rings_fx.filter(func(R): return R.a < 0.7)
 	var keep: Array[Part] = []
+	var add: Array[Part] = []
 	for q in parts:
+		if q.wait > 0.0:
+			q.wait -= dt
+			keep.append(q)
+			continue
 		q.life -= dt
 		if q.life <= 0.0: continue
 		match q.kind:
@@ -1282,19 +1340,37 @@ func _tick_parts(dt: float) -> void:
 				q.vx *= pow(0.2, dt)
 				q.vy = q.vy * pow(0.2, dt) - 20.0 * dt
 			"spark": q.vy += 120.0 * dt
+			"ember": q.vy += 60.0 * dt
+			"goo": q.vy += 180.0 * dt
+			"debris":
+				q.vx *= pow(0.22, dt)
+				q.vy *= pow(0.22, dt)
+				if q.burn and q.life > q.max * 0.3 and fxr.randf() < 0.3:
+					var m := Part.new()
+					m.x = q.x; m.y = q.y; m.vx = fxr.randf_range(-8, 8); m.vy = fxr.randf_range(8, 20)
+					m.life = fxr.randf_range(0.25, 0.45); m.max = 0.45; m.size = q.size * fxr.randf_range(0.7, 1.2); m.kind = "smoke"; m.col = SMOKE
+					add.append(m)
 			"spl":
 				q.vx *= pow(0.02, dt)
 				q.vy *= pow(0.02, dt)
 		q.x += q.vx * dt
 		q.y += q.vy * dt
 		keep.append(q)
+	if parts.size() < PART_CAP: keep.append_array(add)
 	parts = keep
 
 func _draw_parts() -> void:
 	for q in parts:
+		if q.wait > 0.0: continue
 		var u := q.life / q.max
 		var c := Vector2(round(q.x), round(q.y))
 		match q.kind:
+			"xp": _spr(q.key + str(mini(q.n - 1, int(floor((1.0 - u) * q.n)))), c)
+			"debris":
+				_dot(q.x, q.y, round(q.size), Color(q.col, minf(1.0, u * 3.0)))
+				if q.burn and u > 0.35: _dot(q.x, q.y, maxf(1.0, round(q.size * 0.5)), EMBER[1] if u > 0.7 else EMBER[4])
+			"ember": _dot(q.x, q.y, maxf(1.0, round(q.size)), Color(q.col, minf(1.0, u * 2.0)))
+			"goo": draw_circle(c, maxf(1.0, round(q.size * 0.85)), Color(q.col, 0.7 * u))
 			"smoke": draw_circle(c, round(q.size), Color(q.col, 0.5 * u))
 			"bloom": draw_circle(c, q.size * (1.4 - 0.4 * u), Color(q.col, q.col.a * u))
 			"fire":
@@ -1722,6 +1798,7 @@ func _draw() -> void:
 		else: _spr(f.key, c3)
 	_draw_warnings()
 	_draw_parts()
+	_draw_rings()
 	_draw_cores()
 	_draw_medals()
 	_draw_coins()
