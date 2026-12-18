@@ -69,6 +69,13 @@ class Shot:
 	var dmin: float = 1e9              # closest distance to the heart so far (graze)
 	var inside: bool = false
 	var p0: float = 0.0
+	var age: float = 0.0
+	var acc: float = 0.0               # speeds up or brakes, held between mins and maxs
+	var mins: float = 0.0
+	var maxs: float = 420.0
+	var hx = null                      # corkscrew: {ox, oy, a, d, sp, ph} (07e-patterns.js v54)
+	var pop: float = -1.0              # bursts at this age through on_pop
+	var on_pop: Callable
 
 class Bolt:
 	var x: float
@@ -109,6 +116,17 @@ class Laser:
 	var skim_p: Vector2
 	var dead: bool = false
 
+class Part:
+	var x: float
+	var y: float
+	var vx: float
+	var vy: float
+	var life: float
+	var max: float
+	var size: float
+	var kind: String                   # fire, smoke, chip, spark, bloom
+	var col: Color
+
 class Foe:
 	# one enemy; its motion and fire live in upd (a Callable(f, dt) built by stage.gd), its state in d
 	var key: String                     # sprite, or the stem of a bank set (key + "0".."6")
@@ -134,6 +152,9 @@ class Foe:
 	var draw_kind: String = ""
 	var drw: Callable                   # draws the foe itself when set (stage.gd); "none" draw_kind = drawn by its parent
 	var parent = null
+	var invuln: bool = false            # shots stop on it but do no harm (a boss on its way in)
+	var dying: bool = false             # a boss coming apart: on the field, past hurting
+	var on_die: Callable                # called when its health runs out; may set dying and dead = false to stage a death
 	var svx: float = 0.0
 	var value: int = 100
 	var dead: bool = false
@@ -172,6 +193,11 @@ var streak := 0
 var streak_t := 0.0
 var heat := 0.0
 var flash := 0.0
+var shake := 0.0                       # only on a mid or end boss death and on player hits
+var dim := 0.0                         # a boss darkens the background behind it
+var boss = null                        # the foe whose bar shows (d.name, d.bar 0..1)
+var plate := {}                        # a boss's name plate on its way in: {t, dur, a, b, c}
+var parts: Array[Part] = []
 var stage
 var stats := {"grafts": 0, "wipes": 0, "red_grazes": 0, "releases": 0, "plates_thrown": 0, "deaths": 0, "kills": 0,
 	"broken": 0, "shots_peak": 0, "overgrowths": 0}
@@ -295,7 +321,12 @@ func sim(dt: float) -> void:
 	_tick_lasers(dt)
 	_tick_shots(dt)
 	_tick_shards(dt)
+	_tick_parts(dt)
 	_tick_score(dt)
+	shake = maxf(0.0, shake - dt)
+	if not plate.is_empty():
+		plate.t += dt
+		if plate.t > plate.dur: plate = {}
 	heat = minf(1.0, heat + 0.002 * dt)
 	flash = maxf(0.0, flash - dt * 2.5)
 	stats.shots_peak = maxi(stats.shots_peak, shots.size())
@@ -387,6 +418,7 @@ func kill_player() -> void:
 	# bullets clear only under a full white flash; heat never falls on a death
 	shots.clear()
 	flash = 1.0
+	shake = maxf(shake, 0.35)
 
 func slot_pos(ri: int, si: int) -> Vector2:
 	var a: float = ring_rot[ri] + TAU * si / RING_N[ri]
@@ -516,9 +548,11 @@ func _tick_bolts(dt: float) -> void:
 	bolts = keep
 
 func damage(f: Foe, d: float) -> void:
+	if f.invuln or f.dying: return
 	f.hp -= d
 	if f.hp <= 0.0 and not f.dead:
 		f.dead = true
+		if f.on_die.is_valid(): f.on_die.call(f)
 		stats.kills += 1
 		var dist := Vector2(f.x, f.y).distance_to(pos)
 		var pb := 2.0 if dist < 48.0 else (1.5 if dist < 80.0 else 1.0)
@@ -539,14 +573,34 @@ func _tick_shots(dt: float) -> void:
 	var hr2 := 0.0
 	var keep: Array[Shot] = []
 	var hit_player := false
+	var pops: Array[Shot] = []
 	for b in shots:
-		b.x += b.vx * dt
-		b.y += b.vy * dt
+		b.age += dt
+		if b.hx != null:
+			# the corkscrew: runs out along its heading while it twists round that line, the twist growing
+			var h: Dictionary = b.hx
+			h.d += h.sp * dt
+			var amp: float = minf(13.0, h.d * 0.3)
+			var o: float = sin(h.d / 15.0 + h.ph) * amp
+			b.x = h.ox + cos(h.a) * h.d - sin(h.a) * o
+			b.y = h.oy + sin(h.a) * h.d + cos(h.a) * o
+		else:
+			if b.acc != 0.0:
+				var sp := Vector2(b.vx, b.vy).length()
+				var a := atan2(b.vy, b.vx) if sp > 0.01 else PI / 2.0
+				sp = clampf(sp + b.acc * dt, b.mins, b.maxs)
+				b.vx = cos(a) * sp
+				b.vy = sin(a) * sp
+			b.x += b.vx * dt
+			b.y += b.vy * dt
+		if b.pop > 0.0 and b.age >= b.pop:
+			pops.append(b)
+			continue
 		b.life -= dt
 		var inside_field := b.x > -PAN - 30.0 and b.x < W + PAN + 30.0 and b.y > -60.0 and b.y < H + 40.0
 		if not inside_field: continue
 		if b.life <= 0.0:
-			if b.ext < 20 and (b.vx != 0.0 or b.vy != 0.0):
+			if b.ext < 20 and (b.vx != 0.0 or b.vy != 0.0 or b.hx != null):
 				b.ext += 1
 				b.life += 2.0
 			else: continue
@@ -589,6 +643,8 @@ func _tick_shots(dt: float) -> void:
 				b.dmin = 1e9
 		keep.append(b)
 	shots = keep
+	for b in pops:
+		if b.on_pop.is_valid(): b.on_pop.call(b)
 	if hit_player: kill_player()
 
 func _tick_shards(dt: float) -> void:
@@ -604,7 +660,7 @@ func _tick_shards(dt: float) -> void:
 			var target: Foe = null
 			var bd := 1e12
 			for f in foes:
-				if f.dead or f.gone or f.y < -20.0: continue
+				if f.dead or f.gone or f.invuln or f.dying or f.y < -20.0: continue
 				var dd := Vector2(f.x - s.x, f.y - s.y).length_squared()
 				if dd < bd:
 					bd = dd
@@ -630,9 +686,9 @@ func _tick_shards(dt: float) -> void:
 
 # ---------------------------------------------------------------- enemy bullets
 
-func fire(x: float, y: float, a: float, spd: float, red: bool, look: int = -1) -> void:
+func fire(x: float, y: float, a: float, spd: float, red: bool, look: int = -1) -> Shot:
 	# look: 0 seed, 1 rice, 2 orb, 3 thorn (red darts are always thorns); -1 picks by speed
-	if shots.size() >= BULLET_CAP: return
+	if shots.size() >= BULLET_CAP: return null
 	var b := Shot.new()
 	var s := spd * (1.0 + 0.28 * heat)
 	b.x = x
@@ -649,6 +705,83 @@ func fire(x: float, y: float, a: float, spd: float, red: bool, look: int = -1) -
 	else:
 		b.look = 1 if spd >= 150.0 else (2 if spd <= 76.0 else 0)
 	shots.append(b)
+	return b
+
+func clear_shots() -> void:
+	# bullets clear only under a full white flash
+	shots.clear()
+	flash = maxf(flash, 1.0)
+
+# ---------------------------------------------------------------- particles: blasts, smoke, chips, sparks
+# Fire on the shared fire ramp (butter yellow, orange, ember red), kept clear of pickup gold and bullet pink, and
+# drawn under the bullets so a bullet is always the brightest thing on screen.
+const FIRE := [Color8(255, 204, 110), Color8(255, 154, 60), Color8(200, 70, 42)]
+const SMOKE := Color8(58, 48, 54)
+const BONE_CHIP := [Color8(216, 207, 192), Color8(168, 156, 138), Color8(110, 100, 88), Color8(122, 40, 52)]
+const PART_CAP := 1400
+
+func part(x: float, y: float, vx: float, vy: float, life: float, size: float, kind: String, col: Color) -> void:
+	if parts.size() >= PART_CAP: return
+	var q := Part.new()
+	q.x = x; q.y = y; q.vx = vx; q.vy = vy; q.life = life; q.max = life; q.size = size; q.kind = kind; q.col = col
+	parts.append(q)
+
+func spark(x: float, y: float, n: int, col: Color, spd: float) -> void:
+	for i in n:
+		var a := rng.randf() * TAU
+		var v := rng.randf_range(0.3, 1.0) * spd
+		part(x, y, cos(a) * v, sin(a) * v, rng.randf_range(0.2, 0.45), 1.0, "spark", col)
+
+func smoke(x: float, y: float, col: Color = SMOKE) -> void:
+	part(x + rng.randf_range(-4, 4), y + rng.randf_range(-4, 4), rng.randf_range(-10, 10), rng.randf_range(-35, -10), 0.9, rng.randf_range(3, 7), "smoke", col)
+
+func chips(x: float, y: float, n: int, spd: float) -> void:
+	for i in n:
+		var a := rng.randf() * TAU
+		var v := rng.randf_range(0.4, 1.0) * spd
+		part(x, y, cos(a) * v, sin(a) * v + 30.0, rng.randf_range(0.45, 0.9), 2.0 if rng.randf() < 0.35 else 1.0, "chip", BONE_CHIP[rng.randi() % BONE_CHIP.size()])
+
+func explode(x: float, y: float, k: float = 1.0) -> void:
+	# a blast: a short bloom, a ball of fire that cools, smoke that lingers and a few sparks
+	part(x, y, 0, 0, 0.16, 14.0 * k, "bloom", Color(1.0, 0.92, 0.75, 0.55))
+	for i in int(8 * k):
+		var a := rng.randf() * TAU
+		var v := rng.randf_range(10.0, 70.0) * sqrt(k)
+		part(x, y, cos(a) * v, sin(a) * v, rng.randf_range(0.25, 0.55), rng.randf_range(3.0, 6.0) * sqrt(k), "fire", FIRE[0])
+	for i in int(5 * k): smoke(x + rng.randf_range(-6, 6) * k, y + rng.randf_range(-6, 6) * k)
+	spark(x, y, int(6 * k), FIRE[0], 160.0 * sqrt(k))
+
+func _tick_parts(dt: float) -> void:
+	var keep: Array[Part] = []
+	for q in parts:
+		q.life -= dt
+		if q.life <= 0.0: continue
+		match q.kind:
+			"smoke":
+				q.vx *= pow(0.5, dt)
+				q.vy *= pow(0.6, dt)
+				q.size += dt * 4.0
+			"chip": q.vy += 300.0 * dt
+			"fire":
+				q.vx *= pow(0.2, dt)
+				q.vy = q.vy * pow(0.2, dt) - 20.0 * dt
+			"spark": q.vy += 120.0 * dt
+		q.x += q.vx * dt
+		q.y += q.vy * dt
+		keep.append(q)
+	parts = keep
+
+func _draw_parts() -> void:
+	for q in parts:
+		var u := q.life / q.max
+		var c := Vector2(round(q.x), round(q.y))
+		match q.kind:
+			"smoke": draw_circle(c, round(q.size), Color(q.col, 0.5 * u))
+			"bloom": draw_circle(c, q.size * (1.4 - 0.4 * u), Color(q.col, q.col.a * u))
+			"fire":
+				var col: Color = FIRE[0] if u > 0.66 else (FIRE[1] if u > 0.33 else FIRE[2])
+				draw_circle(c, maxf(1.0, round(q.size * (0.5 + 0.5 * u))), Color(col, 0.85))
+			_: draw_rect(Rect2(c, Vector2(q.size, q.size)), Color(q.col, minf(1.0, u * 2.0)))
 
 func aim(x: float, y: float) -> float:
 	return atan2(pos.y - y, pos.x - x)
@@ -767,6 +900,12 @@ func _bot_input() -> void:
 	var best_f := false
 	var bs := 1e18
 	var home := Vector2(180.0 + sin(t * 0.3 + rng.seed) * 90.0, 540.0)
+	# line up under the lowest hittable foe on screen, so boss fights measure like a player who aims
+	var tgt: Foe = null
+	for f in foes:
+		if f.dead or f.dying or f.invuln or f.y < 0.0 or f.y > 480.0: continue
+		if tgt == null or f.y > tgt.y: tgt = f
+	if tgt != null: home.x = clampf(tgt.x + sin(t * 0.7) * 14.0, 20.0, 340.0)
 	for fo in [false, true]:
 		for dx in [-1, 0, 1]:
 			for dy in [-1, 0, 1]:
@@ -798,7 +937,8 @@ func _check(name: String, ok: bool) -> void:
 	if not ok: _fails += 1
 
 func _reset() -> void:
-	shots.clear(); foes.clear(); bolts.clear(); shards.clear(); lasers.clear()
+	shots.clear(); foes.clear(); bolts.clear(); shards.clear(); lasers.clear(); parts.clear()
+	dim = 0.0; shake = 0.0; boss = null; plate = {}
 	for i in 3: rings[i].fill(null)
 	pos = START; alive = true; inv = 0.0; enter_t = 0.0; lives = LIVES; score = 0; chain = 0; streak = 0
 	heat = 0.0; shell_k = 1.0; stage.enabled = false
@@ -830,6 +970,19 @@ func _run_fixtures() -> void:
 	fire(pos.x + 12.0, pos.y - 60.0, PI / 2, 100.0, true)
 	for i in 160: sim(STEP)
 	_check("a red graze pays and grafts nothing", stats.red_grazes == 1 and stats.grafts == 0 and score == 15)
+	# 4b. the same near miss with plates on the far side of the heart: it still pays, grafts nothing, breaks nothing
+	_reset()
+	for si in RING_N[0]:
+		if cos(ring_rot[0] + TAU * si / RING_N[0]) < -0.4:
+			var q := Plate.new()
+			q.ring = 0
+			q.slot = si
+			q.fly = 0.0
+			rings[0][si] = q
+	var held := plate_count()
+	fire(pos.x + 12.0, pos.y - 30.0, PI / 2, 100.0, true)
+	for i in 60: sim(STEP)
+	_check("a red near miss with plates on pays and never grafts", held > 0 and stats.red_grazes == 1 and stats.grafts == 0 and stats.broken == 0 and plate_count() == held)
 	# 5. a red dart breaks a plate it touches
 	_reset()
 	add_plate(pos.x - 30.0, pos.y)
@@ -899,14 +1052,26 @@ func _load_art() -> void:
 		var p := "res://art/%s.png" % k
 		if ResourceLoader.exists(p): tex[k] = load(p)
 
-func _spr(k: String, c: Vector2, sc: float = 1.0) -> void:
+func _spr(k: String, c: Vector2, sc: float = 1.0, mod: Color = Color.WHITE) -> void:
 	# a sprite drawn at its manifest size, top-left on a whole art pixel (rule: one pixel size, no free rotation)
 	if not tex.has(k): return
 	var d: Dictionary = dims[k]
 	var w: float = round(d.w * sc)
 	var h: float = round(d.h * sc)
 	var tl := Vector2(round(c.x - w / 2.0 - d.get("px", 0.0)), round(c.y - h / 2.0 - d.get("py", 0.0)))
-	draw_texture_rect(tex[k], Rect2(tl, Vector2(w, h)), false)
+	draw_texture_rect(tex[k], Rect2(tl, Vector2(w, h)), false, mod)
+
+func spr_poly(k: String, c: Vector2, pts: Array, off: Vector2, mod: Color = Color.WHITE) -> void:
+	# part of a sprite cut out along an art-space polygon and drawn moved by off (a hull piece shearing away)
+	if not tex.has(k): return
+	var d: Dictionary = dims[k]
+	var tl := Vector2(round(c.x - d.w / 2.0), round(c.y - d.h / 2.0))
+	var sp := PackedVector2Array()
+	var uv := PackedVector2Array()
+	for p in pts:
+		sp.append(tl + Vector2(p[0], p[1]) + Vector2(round(off.x), round(off.y)))
+		uv.append(Vector2(p[0] / d.w, p[1] / d.h))
+	draw_colored_polygon(sp, mod, uv, tex[k])
 
 func _spr_half(k: String, c: Vector2) -> void:
 	# bullet sheet: pictures are made at screen resolution, so they draw at half their pixel size
@@ -962,12 +1127,17 @@ func _dir16(vx: float, vy: float) -> int:
 func _draw() -> void:
 	draw_rect(Rect2(0, 0, W, H), C_BG)
 	# the view slides up to 90 toward the side the ship flies to
-	draw_set_transform(Vector2(-round(pan), 0))
+	var sk := Vector2.ZERO
+	if shake > 0.0:
+		var k := minf(1.0, shake) * 3.0
+		sk = Vector2(round(sin(t * 91.0) * k), round(cos(t * 77.0) * k))
+	draw_set_transform(Vector2(-round(pan), 0) + sk)
 	# stars (placeholder background, darker than any bullet)
 	for i in 60:
 		var sx := fmod(i * 97.3, W + 2.0 * PAN) - PAN
 		var sy := fmod(i * 53.7 + t * (12.0 + (i % 3) * 10.0), H)
 		draw_rect(Rect2(round(sx), round(sy), 1, 1), Color8(60, 58, 80))
+	if dim > 0.005: draw_rect(Rect2(-PAN, 0, W + 2 * PAN, H), Color8(6, 4, 10, int(255 * minf(1.0, dim))))
 	for f in foes:
 		if f.cache: _spr(("st_pod1" if f.hp < f.hp0 * 0.5 else "st_pod0"), Vector2(f.x, f.y), f.scale)
 	for f in foes:
@@ -984,6 +1154,7 @@ func _draw() -> void:
 		elif f.banked: _spr(f.key + str(f.bk + 3), c3)
 		else: _spr(f.key, c3)
 	_draw_warnings()
+	_draw_parts()
 	for b in bolts:
 		_spr_half("pb_shot_%d" % (int(t * 14.0 + b.x * 0.3) & 1), Vector2(b.x, b.y))
 	if alive:
@@ -1024,5 +1195,17 @@ func _draw() -> void:
 	draw_rect(Rect2(W - 66, 8, 60, 4), Color8(40, 36, 48))
 	draw_rect(Rect2(W - 66, 8, 60.0 * heat, 4), C_WINE)
 	draw_string(font, Vector2(W - 66, 22), "INFECTION", HORIZONTAL_ALIGNMENT_LEFT, -1, 7, C_HUD)
+	if boss != null and not boss.gone and not (boss.dead and not boss.dying):
+		# boss bar: health under the name
+		draw_string(font, Vector2(70, 40), str(boss.d.get("name", "")), HORIZONTAL_ALIGNMENT_LEFT, -1, 8, C_HUD)
+		draw_rect(Rect2(70, 44, 220, 3), Color8(40, 36, 48))
+		draw_rect(Rect2(70, 44, round(220.0 * clampf(boss.d.get("bar", 0.0), 0.0, 1.0)), 3), C_WINE)
+	if not plate.is_empty():
+		var u: float = plate.t / plate.dur
+		var al := minf(1.0, minf(plate.t * 3.0, (1.0 - u) * 4.0))
+		var col := Color(C_HUD, al)
+		draw_string(font, Vector2(0, 250), plate.a, HORIZONTAL_ALIGNMENT_CENTER, W, 22, Color(C_BONE, al))
+		draw_string(font, Vector2(0, 268), plate.b, HORIZONTAL_ALIGNMENT_CENTER, W, 9, col)
+		draw_string(font, Vector2(0, 282), plate.c, HORIZONTAL_ALIGNMENT_CENTER, W, 8, col)
 	if flash > 0.0:
 		draw_rect(Rect2(0, 0, W, H), Color(1, 1, 1, minf(1.0, flash)))

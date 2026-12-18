@@ -1,0 +1,583 @@
+extends RefCounted
+# The OSSUARY as High Orbit's mid-boss (ported from 11a7-ossuary.js, startOssuaryMid: parts and faces at 60% health,
+# it holds the stage clock while it fights, and its death clears the field under a full white flash).
+# A bone warship 242 x 331. Entrance: the background dims, its shadow sweeps down ahead of it, the hull slides in on
+# long engine plumes and lands with a shudder. Three phases, each one signature pattern on a fixed cycle:
+#  1 BONE CURTAIN: the four gun clusters (the parts to break) sweep bands of pink rice across the field, the lower
+#    ones answer with red darts, then a pink lane from the faces, a slow orb ring or an echo fan, and two eggs.
+#  2 MARROW SHELLS: the two cannon arms lob braking seed shells that all burst on one beat into rice rings, then the
+#    centre face turns a rice wheel; a dart triplet and a lane close the cycle.
+#  3 REQUIEM SPIRAL: the faces are the target (painted damaged hull). Mirrored spirals from the side faces, a
+#    double-helix corkscrew from the centre face, darts and a lane. Two flesh plates blow off at 50% and 20%.
+# A broken part tumbles away down the screen and leaves an amber wound. A phase ends under a full white flash.
+# Death: the plates go, blasts walk across the hull, the shoulders and the keel shear off, it sinks, then a full
+# white flash, a shake (a mid-boss death is one of the two places shake is allowed) and the stage goes on.
+# Not yet: the sinking wreck in the background (comes with the planet background), sound, the target marks.
+
+const CL := {"TL": [14, 143, 3, 140], "BL": [10, 194, 2, 197], "TR": [228, 143, 239, 140], "BR": [232, 194, 240, 197]}
+const ARM := {"AL": [42, 292, 38, 324], "AR": [200, 292, 204, 324]}
+const FACES := [[106, 168], [119, 166], [132, 168]]
+const MOUTH := [120, 182]
+const HP := {"cl": 95.0, "arm": 200.0, "face": 600.0}
+const FALL := {"TL": [23, 148, -1], "BL": [11, 195.5, -1], "TR": [219, 148, 1], "BR": [231, 195.5, 1], "AL": [46, 288.5, -1], "AR": [196.5, 288.5, 1]}
+const SOCK := {"TL": [34, 145], "BL": [30, 194], "TR": [208, 145], "BR": [212, 194], "AL": [50, 262], "AR": [192, 262]}
+const SHEAR := [
+	{"k": "SR", "at": 0.75, "vx": 46.0, "P": [[206, 70], [178, 62], [144, 78], [142, 112], [164, 128], [198, 124], [208, 100]]},
+	{"k": "SL", "at": 1.35, "vx": -46.0, "P": [[36, 70], [64, 62], [98, 78], [100, 112], [78, 128], [44, 124], [34, 100]]},
+	{"k": "KL", "at": 1.95, "vx": -14.0, "P": [[86, 238], [156, 238], [152, 268], [121, 298], [90, 268]]}]
+const WALK := [[196, 96], [176, 120], [156, 140], [140, 160], [121, 174], [100, 160], [84, 140], [64, 118], [46, 96], [70, 180], [96, 210], [146, 210], [121, 240], [121, 270]]
+const PLATES := [["p0", 120, 246], ["p1", 125, 207]]
+const P1 := 5.0
+const P2 := 4.8
+const P3 := 5.4
+const ENTER := 5.4
+const DEATH_LEN := 2.9
+const HPK := 0.6
+
+var st
+var g
+var e
+var ph := 0
+var phase := "enter"
+var ent := 0.0
+var clock := 0.0
+var sw := 0.0
+var spin := 0.0
+var shud := 0.0
+var pend := false
+var by := {}
+var lost: Array = []
+var falls: Array = []
+var plate_falls: Array = []
+var pl_n := 0
+var shells: Array = []
+var em := {}
+var cyc = null
+var ck_a := 0.0
+var child_max := 0.0
+var shadow_a := 0.42
+var die_t := -1.0
+var walk_i := -1
+var shear := {}
+
+func spawn(stage, _a: Array) -> void:
+	st = stage
+	g = stage.g
+	st.hold_timeline = true
+	e = g.new_foe("bio_b4", 180.0, -240.0, 1.0, 20000)
+	e.big = true
+	e.touch = false
+	e.invuln = true
+	e.d = {"name": "OSSUARY", "bar": 1.0, "os": self}
+	e.upd = _update
+	e.drw = _draw
+	e.on_die = _die
+	g.boss = e
+	g.plate = {"t": 0.0, "dur": 3.6, "a": "OSSUARY", "b": "SENTINEL", "c": "A WARSHIP GROWN FROM BONE"}
+	_phase(1)
+
+func at(u: float, v: float) -> Vector2:
+	return Vector2(e.x - 121.0 + u, e.y - 165.5 + v)
+
+func live(k: String) -> bool:
+	return by.has(k) and not by[k].dead
+
+static func smooth(u: float) -> float:
+	return 0.0 if u <= 0.0 else (1.0 if u >= 1.0 else u * u * (3.0 - 2.0 * u))
+
+# the cycle clock: when the period changes (a part lost, low health) the count carries on from where it was
+func cycle(T: float, P: float) -> Array:
+	if cyc == null: cyc = {"b": 0.0, "t": T, "p": P}
+	if cyc.p != P:
+		cyc.b += (T - cyc.t) / cyc.p
+		cyc.t = T
+		cyc.p = P
+	var x: float = cyc.b + (T - cyc.t) / P
+	var n := int(floor(x))
+	return [n, (x - n) * P]
+
+func _phase(p: int) -> void:
+	ph = p
+	e.tt = 0.0
+	em = {}
+	pend = false
+	cyc = null
+	if p == 1:
+		for k in CL: _part(k, CL[k][0], CL[k][1], round(HP.cl * HPK), 17.0)
+		child_max = 4.0 * round(HP.cl * HPK)
+	elif p == 2:
+		for k in ARM: _part(k, ARM[k][0], ARM[k][1], round(HP.arm * HPK), 24.0)
+		child_max = 2.0 * round(HP.arm * HPK)
+	else:
+		child_max = 0.0
+		e.invuln = false
+		e.hp = round(HP.face * HPK)
+		e.hp0 = e.hp
+		e.boxes = [Vector3(-2, 2, 26)]
+
+func _part(k: String, u: float, v: float, hp: float, r: float) -> void:
+	var o = g.new_foe("bio_b4_" + k, 0, 0, hp, 3000 if ph == 1 else 5000)
+	o.parent = e
+	o.touch = false
+	o.big = true
+	o.draw_kind = "none"
+	o.boxes = [Vector3(0, 0, r)]
+	o.d = {"k": k, "u": u, "v": v, "flash": 0.0}
+	var p := at(u, v)
+	o.x = p.x
+	o.y = p.y
+	o.upd = func(q, _dt):
+		var pp := at(q.d.u, q.d.v)
+		q.x = pp.x
+		q.y = pp.y
+		q.invuln = phase == "enter" or die_t >= 0.0
+		if q.hp < q.d.get("last", q.hp0): q.d.flash = 0.06
+		q.d.last = q.hp
+		q.d.flash = maxf(0.0, q.d.flash - _dt)
+		if die_t >= 0.0: q.gone = true
+	o.on_die = _part_gone
+	by[k] = o
+
+func _part_gone(o) -> void:
+	var k: String = o.d.k
+	var arm := k[0] == "A"
+	g.explode(o.x, o.y, 1.6 if arm else 1.1)
+	lost.append(k)
+	var fp := at(FALL[k][0], FALL[k][1])
+	var side: float = FALL[k][2]
+	falls.append({"key": "bio_os_%s_r" % k, "x": fp.x, "y": fp.y,
+		"vx": side * g.rng.randf_range(30, 45) if arm else side * g.rng.randf_range(55, 80),
+		"vy": g.rng.randf_range(-20, 0) if arm else g.rng.randf_range(-70, -45),
+		"fr": 0.0, "vr": side * (5.0 if arm else 9.0), "life": 2.6, "max": 2.6, "sm": 0.0})
+	g.chips(o.x, o.y, 26 if arm else 16, 260.0 if arm else 210.0)
+	var sp := at(SOCK[k][0], SOCK[k][1])
+	g.spark(sp.x, sp.y, 14, Color8(255, 179, 71), 200.0)
+	shud = maxf(shud, 0.35)
+	for q in by.values():
+		if not q.dead and q != o: return
+	# the last part of the phase: a full white flash clears the field, the ship shudders, then the next phase
+	pend = true
+	g.clear_shots()
+	shells.clear()
+	shud = 1.3
+	st.later(1.6, func():
+		if e.dead or die_t >= 0.0: return
+		by = {}
+		_phase(ph + 1))
+
+func _plate_off(i: int, kick: float) -> void:
+	var pd: Array = PLATES[i]
+	plate_falls.append({"key": ("bio_osd_" if ph == 3 else "bio_os_") + pd[0], "x": round(e.x), "y": round(e.y),
+		"vx": (-18.0 if i != 0 else 14.0) * kick * g.rng.randf_range(0.7, 1.3), "vy": g.rng.randf_range(25, 55) * kick, "life": 1.1})
+	var p := at(pd[1], pd[2])
+	g.chips(p.x, p.y, 8, 150.0)
+
+func _fx(dt: float) -> void:
+	for q in plate_falls:
+		var f := pow(0.97, dt * 60.0)
+		q.vx *= f; q.vy = q.vy * f + 110.0 * dt
+		q.x += q.vx * dt; q.y += q.vy * dt; q.life -= dt
+	plate_falls = plate_falls.filter(func(q): return q.life > 0.0)
+	for q in falls:
+		q.vy += 150.0 * dt; q.vx *= pow(0.6, dt); q.x += q.vx * dt; q.y += q.vy * dt; q.fr += q.vr * dt; q.life -= dt
+		q.sm -= dt
+		if q.sm <= 0.0:
+			q.sm = 0.05
+			g.smoke(q.x, q.y)
+			if g.rng.randf() < 0.5: g.part(q.x + g.rng.randf_range(-3, 3), q.y, g.rng.randf_range(-20, 20), g.rng.randf_range(-40, -10), 0.35, 4.0, "fire", Color8(255, 204, 110))
+	falls = falls.filter(func(q): return q.life > 0.0 and q.y < 720.0)
+	if die_t >= 0.0: return
+	for k in lost:
+		var s := at(SOCK[k][0], SOCK[k][1])
+		if g.rng.randf() < dt * 5.0: g.smoke(s.x, s.y)
+		if g.rng.randf() < dt * 3.0: g.spark(s.x, s.y, 2, Color8(255, 179, 71), 70.0)
+	for o in by.values():
+		if o.dead: continue
+		var f: float = o.hp / o.hp0
+		if f < 0.5 and g.rng.randf() < dt * (7.0 if f < 0.25 else 3.0): g.smoke(o.x, o.y)
+		if f < 0.25 and g.rng.randf() < dt * 4.0: g.spark(o.x, o.y, 3, Color8(255, 204, 110), 90.0)
+
+func _bar() -> void:
+	if ph == 3: e.d.bar = maxf(0.0, e.hp) / e.hp0
+	elif child_max > 0.0:
+		var s := 0.0
+		for o in by.values(): s += maxf(0.0, o.hp) if not o.dead else 0.0
+		e.d.bar = s / child_max
+
+func _update(_e, dt: float) -> void:
+	clock += dt
+	_fx(dt)
+	if die_t >= 0.0:
+		_dying(dt)
+		return
+	_bar()
+	if ph == 3 and e.hp0 > 0.0:
+		var f: float = maxf(0.0, e.hp) / e.hp0
+		var want := 2 if f <= 0.2 else (1 if f <= 0.5 else 0)
+		while pl_n < want:
+			_plate_off(pl_n, 1.0)
+			pl_n += 1
+	if phase == "enter":
+		ent += dt
+		var u := smooth((ent - 1.0) / (ENTER - 1.2))
+		g.dim = minf(0.42, ent * 0.5)
+		e.y = -240.0 + (150.0 + 240.0) * u
+		e.x = 180.0
+		if ent >= ENTER:
+			phase = "fight"
+			e.y = 150.0
+			shud = 0.6
+		return
+	g.dim += ((0.2 if ph == 3 else 0.14) - g.dim) * minf(1.0, dt * 0.8)
+	var swing: float = [0.0, 22.0, 40.0, 58.0][ph]
+	var per: float = [1.0, 10.0, 9.0, 8.0][ph]
+	sw += (swing - sw) * minf(1.0, dt * 0.8)
+	e.x = 180.0 - sw * sin(clock * TAU / per)
+	e.y = 150.0
+	if shud > 0.0:
+		shud -= dt
+		var k := minf(1.0, shud) * 2.2
+		e.x += g.rng.randf_range(-k, k)
+		e.y += g.rng.randf_range(-k, k) * 0.5 - 4.0 * minf(1.0, shud)
+	# shells: seed orbs from the arms that brake and all burst on their beat into rice rings
+	for s in shells:
+		s.t += dt
+		if s.t > s.at:
+			s.done = true
+			var b = s.b
+			if g.shots.has(b):
+				g.shots.erase(b)
+				g.explode(b.x, b.y, 0.5)
+				for q in s.n: g.fire(b.x, b.y, (q + s.off) * TAU / s.n + PI / 2.0, 80.0, false, 1)
+	shells = shells.filter(func(s): return not s.get("done", false))
+	if pend: return
+	e.tt += dt
+	if e.tt < 1.0: return
+	var F := []
+	for fc in FACES: F.append(at(fc[0], fc[1]))
+	var ln := lost.size()
+	var T: float = e.tt - 1.0
+	if ph == 1: _p1(T, F, ln)
+	elif ph == 2: _p2(T, F, ln)
+	else: _p3(T, F, dt)
+
+func once(id: String, cq: float, cn: int, s: float, fn: Callable) -> void:
+	if cq >= s and em.get(id, -1) != cn:
+		em[id] = cn
+		fn.call()
+
+func _p1(T: float, F: Array, ln: int) -> void:
+	var r := cycle(T, P1 - 0.45 * ln)
+	var cn: int = r[0]
+	var cq: float = r[1]
+	once("cTL", cq, cn, 0.0, func(): _curtain("TL", 1.0, ln))
+	once("cTR", cq, cn, 1.3, func(): _curtain("TR", -1.0, ln))
+	once("dart", cq, cn, 2.6, func():
+		for k in ["BL", "BR"]:
+			if not live(k): continue
+			for i in 3:
+				st.later(i * 0.09, func():
+					if e.dead or pend or not live(k): return
+					var m := at(CL[k][2], CL[k][3])
+					g.fire(m.x, m.y, g.aim(m.x, m.y), 165.0, true, 3)))
+	once("lane", cq, cn, 3.1, func(): _lane(func(): return at(FACES[1][0], FACES[1][1]), 7, 115.0))
+	once("ring", cq, cn, 3.9, func():
+		var c: Vector2 = F[1]
+		if cn % 2 == 1: _echo_fan(c.x, c.y + 14.0, g.aim(c.x, c.y), 96.0, 5, 0.17)
+		else:
+			for q in 18: g.fire(c.x, c.y, q * TAU / 18.0, 55.0, false, 0))
+	once("egg", cq, cn, 4.6, func():
+		for s in [-1.0, 1.0]:
+			var c: Vector2 = F[0 if s < 0.0 else 2]
+			_egg(c.x, c.y + 14.0, g.aim(c.x, c.y) + s * 0.3, 62.0))
+
+func _curtain(k: String, s: float, ln: int) -> void:
+	# each upper gun sweeps bands of rice from its own side across the field; a lower gun takes over a dead upper
+	# gun's curtain; more bands as the ship loses guns
+	var alt := "BL" if k == "TL" else "BR"
+	var gk := k if live(k) else (alt if live(alt) else "")
+	if gk == "": return
+	var nb := 5 + ln
+	for band in nb:
+		st.later(band * 0.14, func():
+			if e.dead or pend or not live(gk): return
+			var m := at(CL[gk][2], CL[gk][3])
+			var c := PI / 2.0 + s * (0.62 - band * 1.0 / (nb - 1)) + s * 0.1
+			for j in range(-3, 4): g.fire(m.x, m.y, c + j * 0.13, 88.0, false, 1))
+
+func _p2(T: float, F: Array, ln: int) -> void:
+	var r := cycle(T, P2 - 0.9 if ln > 4 else P2)
+	var cn: int = r[0]
+	var cq: float = r[1]
+	once("vL", cq, cn, 0.0, func(): _volley("AL", 0, ln))
+	once("vR", cq, cn, 1.3, func(): _volley("AR", 1, ln))
+	once("dart", cq, cn, 2.4, func():
+		var m := at(MOUTH[0], MOUTH[1])
+		for i in 3:
+			st.later(i * 0.08, func():
+				if not e.dead and not pend: g.fire(m.x, m.y, g.aim(m.x, m.y), 165.0, true, 3)))
+	if cq >= 2.8 and cq < 4.0:
+		var dir := -1.0 if cn % 2 == 1 else 1.0
+		var na := 6 if ln > 4 else 5
+		st.every(e, "wheel", 0.16, 0.0, func():
+			spin += 0.17 * dir
+			var c: Vector2 = F[1]
+			for a in na: g.fire(c.x, c.y, a * TAU / na + spin, 72.0, false, 1))
+	else: e.d["em_wheel"] = e.tt
+	once("lane", cq, cn, 4.1, func(): _lane(func(): return at(MOUTH[0], MOUTH[1]), 6, 120.0))
+
+func _volley(k: String, idx: int, ln: int) -> void:
+	# three braking shells from an arm, all bursting on the same beat; the two arms' rings sit half a step apart
+	var alt := "AR" if k == "AL" else "AL"
+	var gk := k if live(k) else (alt if live(alt) else "")
+	if gk == "": return
+	var m := at(ARM[gk][2], ARM[gk][3])
+	var lean := 0.12 if gk == "AL" else -0.12
+	var ws := [-0.6, 0.0, 0.6]
+	for j in 3:
+		var b = g.fire(m.x, m.y, PI / 2.0 + ws[j] + lean, 130.0, false, 0)
+		if b == null: continue
+		b.acc = -90.0
+		b.mins = 22.0
+		shells.append({"b": b, "t": 0.0, "at": 1.0 + 0.14 * (j if gk == "AL" else 2 - j), "n": 12 if ln > 4 else 10, "off": idx * 0.5})
+	g.explode(m.x, m.y + 6.0, 0.5)
+
+func _p3(T: float, F: Array, dt: float) -> void:
+	var f: float = e.hp / e.hp0
+	var late := f < 0.5
+	var last := f < 0.25
+	var r := cycle(T, P3 * (0.85 if last else 1.0))
+	var cn: int = r[0]
+	var cq: float = r[1]
+	# mirrored spirals from the side faces, turning the other way each cycle
+	if cq < 2.2:
+		var dir := -1.0 if cn % 2 == 1 else 1.0
+		var na := 3 if late else 2
+		st.every(e, "sp", 0.13, 0.0, func():
+			spin += 0.2 * dir
+			for i in [0, 2]:
+				var c: Vector2 = F[i]
+				var m := -1.0 if i != 0 else 1.0
+				for a in na: g.fire(c.x, c.y, a * TAU / na + m * spin + (PI if i != 0 else 0.0), 74.0, false, 1))
+	else: e.d["em_sp"] = e.tt
+	if last:
+		once("orb", cq, cn, 2.3, func():
+			var c: Vector2 = F[1]
+			for q in 12: g.fire(c.x, c.y, (q + (cn % 2) * 0.5) * TAU / 12.0, 48.0, false, 0))
+	# then the centre face throws a double-helix corkscrew at you (three under half health)
+	if cq >= 2.5 and cq < 3.7:
+		if em.get("ckN", -1) != cn:
+			em["ckN"] = cn
+			var c0: Vector2 = F[1]
+			ck_a = g.aim(c0.x, c0.y)
+		st.every(e, "ck", 0.1, 0.0, func():
+			var c: Vector2 = F[1]
+			for da in ([-0.55, 0.0, 0.55] if late else [0.0]):
+				for p0 in [0.0, PI]:
+					var b = g.fire(c.x, c.y, ck_a + da, 0.0, false, 1)
+					if b != null: b.hx = {"ox": c.x, "oy": c.y, "a": ck_a + da, "d": 0.0, "sp": 100.0, "ph": p0})
+	else: e.d["em_ck"] = e.tt
+	once("dart", cq, cn, 3.95, func():
+		var m := at(MOUTH[0], MOUTH[1])
+		for i in 5:
+			st.later(i * 0.07, func():
+				if not e.dead and die_t < 0.0: g.fire(m.x, m.y, g.aim(m.x, m.y), 165.0, true, 3)))
+	once("lane", cq, cn, 4.5, func(): _lane(func(): return at(MOUTH[0], MOUTH[1]), 7, 120.0))
+	if g.rng.randf() < dt * (2.0 + 8.0 * (1.0 - f)):
+		var c: Vector2 = F[g.rng.randi() % 3]
+		g.spark(c.x, c.y, 2, Color8(255, 170, 56), 80.0)
+
+# ---------------------------------------------------------------- shared bio shots
+
+func _lane(src: Callable, n: int, spd: float) -> void:
+	# two lines of pink rice aimed to pass about 12 px either side of where you are when it starts:
+	# holding still between them grazes (and grafts) every shot
+	var p0: Vector2 = src.call()
+	var d := maxf(60.0, p0.distance_to(g.pos))
+	var off := atan2(12.0, d)
+	var a: float = g.aim(p0.x, p0.y)
+	for k in n:
+		st.later(k * 0.09, func():
+			if e.dead or pend or die_t >= 0.0: return
+			var p: Vector2 = src.call()
+			for s in [-1.0, 1.0]: g.fire(p.x, p.y, a + s * off, spd, false, 1))
+
+func _egg(x: float, y: float, a: float, spd: float) -> void:
+	# a pink orb that pops after 1.4 s into a fixed 5-rice fan along its launch heading
+	var b = g.fire(x, y, a, spd, false, 2)
+	if b == null: return
+	b.r = 6.0
+	b.pop = 1.4
+	b.on_pop = func(q):
+		for k in [-1.0, -0.5, 0.0, 0.5, 1.0]: g.fire(q.x, q.y, a + k * 0.5, 112.0, false, 1)
+		g.spark(q.x, q.y, 6, Color8(255, 156, 200), 90.0)
+
+func _echo_fan(x: float, y: float, a: float, spd: float, n: int, spread: float) -> void:
+	# a pink fan, then the same lanes again 0.8 s behind it (the HTML's hollow ghosts that turn solid)
+	for i in n:
+		var aa := a + (i - (n - 1) / 2.0) * spread
+		g.fire(x, y, aa, spd, false, 0)
+		st.later(0.8, func():
+			if not e.dead and not pend and die_t < 0.0: g.fire(x, y, aa, spd, false, 0))
+
+# ---------------------------------------------------------------- the staged death
+
+func _die(_e) -> void:
+	# it comes apart over DEATH_LEN seconds before it is gone
+	e.dead = false
+	e.dying = true
+	e.d.bar = 0.0
+	die_t = 0.0
+	g.clear_shots()
+	shells.clear()
+	g.shake = maxf(g.shake, 0.6)
+	while pl_n < PLATES.size():
+		_plate_off(pl_n, 1.8)
+		pl_n += 1
+
+func _dying(dt: float) -> void:
+	die_t += dt
+	var u := clampf(die_t / DEATH_LEN, 0.0, 1.0)
+	e.y += 42.0 * u * u * dt
+	g.dim = maxf(0.0, g.dim - dt * 0.12)
+	if die_t < 1.0 and g.rng.randf() < dt * 12.0:
+		var p := at(g.rng.randf_range(60, 182), g.rng.randf_range(80, 260))
+		g.part(p.x, p.y, g.rng.randf_range(-10, 10), g.rng.randf_range(-50, -20), 0.5, 5.0, "fire", Color8(255, 154, 60))
+	# the blasts walk across the hull
+	var i := int(floor((die_t - 0.25) / 0.15))
+	if i >= 0 and i < WALK.size() and walk_i != i:
+		walk_i = i
+		var w := at(WALK[i][0], WALK[i][1])
+		g.explode(w.x, w.y, 1.8 if i % 3 == 2 else 1.3)
+		g.chips(w.x, w.y, 6, 180.0)
+	# the shoulders and the keel shear off
+	for s in SHEAR:
+		if die_t >= s.at and not shear.has(s.k):
+			shear[s.k] = {"t0": die_t, "vx": s.vx, "dx": 0.0, "dy": 0.0}
+			var cu := 0.0
+			var cv := 0.0
+			for q in s.P:
+				cu += q[0]; cv += q[1]
+			var c := at(cu / s.P.size(), cv / s.P.size())
+			g.explode(c.x, c.y, 2.0)
+			g.chips(c.x, c.y, 20, 260.0)
+			g.spark(c.x, c.y, 16, Color8(255, 204, 110), 240.0)
+	for k in shear:
+		var q: Dictionary = shear[k]
+		var a: float = die_t - q.t0
+		q.dx = q.vx * a
+		q.dy = -14.0 * a + 120.0 * a * a
+	if die_t >= DEATH_LEN:
+		# a full white flash, a big blast and a shake; the stage goes on
+		e.dying = false
+		e.dead = true
+		g.clear_shots()
+		for p in [[60, 110], [182, 110], [121, 230]]:
+			var c := at(p[0], p[1])
+			g.explode(c.x, c.y, 2.4)
+		g.explode(e.x, e.y + 10.0, 3.0)
+		g.shake = maxf(g.shake, 1.2)
+		g.dim = 0.0
+		g.boss = null
+		st.hold_timeline = false
+		# the wreck spills two slow rings of pink seeds, the popcorn holds off, then pods drop in a V
+		var x: float = e.x
+		var y: float = e.y + 20.0
+		for r in [[0.6, 20, 62.0, 0.0], [1.4, 24, 74.0, 0.5]]:
+			st.later(r[0], func():
+				for q in r[1]: g.fire(x, y, PI / 2.0 + (q + r[3]) * TAU / r[1], r[2], false, 0))
+		st.pop_quiet = maxf(st.pop_quiet, 3.2)
+		st.later(2.2, func(): st.pod_form("v", 7))
+		# the falling pieces still tumble for a moment: hand them to a stand-in that only draws them
+		if not falls.is_empty() or not plate_falls.is_empty():
+			var ghost = g.new_foe("bio_b4", e.x, e.y, 1.0, 0)
+			ghost.touch = false
+			ghost.invuln = true
+			ghost.boxes = []
+			ghost.upd = func(q, d2):
+				_fx(d2)
+				if falls.is_empty() and plate_falls.is_empty(): q.gone = true
+			ghost.drw = func(_q): _draw_falls()
+
+# ---------------------------------------------------------------- drawing
+
+func _hull(off: Vector2) -> void:
+	var c := Vector2(e.x, e.y) + off
+	var layered: bool = pl_n > 0 or die_t >= 0.0
+	if not layered:
+		g._spr("bio_os_dmg" if ph == 3 else "bio_b4", c)
+		return
+	g._spr("bio_os_F", c)
+	g._spr("bio_osd_B" if ph == 3 else "bio_os_B", c)
+	for i in range(pl_n, PLATES.size()): g._spr(("bio_osd_" if ph == 3 else "bio_os_") + PLATES[i][0], c)
+
+func _draw(_e) -> void:
+	var c := Vector2(e.x, e.y)
+	# the shadow: during the entrance it sweeps down the screen ahead of the hull, then fades
+	if phase == "enter" or shadow_a > 0.01:
+		if phase != "enter": shadow_a = maxf(0.0, shadow_a - 0.01)
+		var eu := smooth(ent / (ENTER - 0.6)) if phase == "enter" else 1.0
+		var sy: float = -260.0 + (150.0 + 56.0 + 260.0) * eu if phase == "enter" else e.y + 56.0
+		g._spr("bio_b4", Vector2(e.x + 14.0, sy), 1.0, Color(0.02, 0.012, 0.03, shadow_a))
+	# the engines behind its shoulders: long plumes coming in, a steady wash while it fights
+	var thr := 1.0 - 0.6 * smooth((ent - 3.2) / 2.2) if phase == "enter" else (0.2 if die_t >= 0.0 else 0.35)
+	for en in [[55, 74], [187, 74]]:
+		var p := at(en[0], en[1])
+		for i in 6:
+			var r := (20.0 - i * 2.6) * (0.7 + 0.3 * thr) + 3.0 * sin(clock * 11.0 + en[0] + i)
+			if r > 1.0: g.glow(p - Vector2(0, i * 16.0 * thr), r * 0.6, Color(0.75, 0.67, 1.0, 0.45 * (1.0 - i / 6.0) * (0.5 + thr) * 0.6))
+	# the hull, with any piece sheared off at death cut out of it and drawn falling away on its own
+	_hull(Vector2.ZERO)
+	for s in SHEAR:
+		if not shear.has(s.k): continue
+		var q: Dictionary = shear[s.k]
+		var hk := "bio_osd_B" if g.tex.has("bio_osd_B") else "bio_b4"
+		g.spr_poly(hk, c, s.P, Vector2.ZERO, Color8(58, 13, 22))      # the raw wine wound left behind
+		var cu := 0.0
+		var cv := 0.0
+		for pp in s.P:
+			cu += pp[0]; cv += pp[1]
+		g.glow(at(cu / s.P.size(), cv / s.P.size()), 14.0 + 3.0 * sin(clock * 17.0), Color(1.0, 0.55, 0.2, 0.6))
+		var al := clampf(1.6 - (die_t - q.t0), 0.0, 1.0)
+		if al > 0.0:
+			g.spr_poly("bio_os_F", c, s.P, Vector2(q.dx, q.dy), Color(1, 1, 1, al))
+			g.spr_poly(hk, c, s.P, Vector2(q.dx, q.dy), Color(1, 1, 1, al))
+	for k in ["TL", "BL", "TR", "BR", "AL", "AR"]:
+		if lost.has(k): continue
+		var o = by.get(k)
+		var hit: bool = o != null and not o.dead and o.d.flash > 0.0 and (int(g.t * 60.0) & 3) < 2
+		g._spr("bio_b4_" + k, c, 1.0, Color(1.6, 1.5, 1.4) if hit else Color.WHITE)
+	var gl := (1.3 + 0.5 * sin(clock * 4.0)) * 0.6
+	g._spr("bio_b4_glow", c, 1.0, Color(1, 1, 1, minf(1.0, gl)))
+	if ph == 3 and die_t < 0.0:
+		var hurt: float = 1.0 - maxf(0.0, e.hp) / e.hp0
+		g._spr("bio_os_dmg_glow", c, 1.0, Color(1, 1, 1, minf(1.0, 0.6 + 0.25 * sin(clock * 3.1) + 0.4 * hurt)))
+	# a weakened part glows hot from inside; a lost part's socket is an open amber wound
+	for o in by.values():
+		if o.dead: continue
+		var f: float = o.hp / o.hp0
+		if f < 0.6: g.glow(Vector2(o.x, o.y), (10.0 + 16.0 * (0.6 - f)) * 0.6, Color(1.0, 0.55, 0.2, 0.3 + 0.9 * (0.6 - f)))
+	for k in lost:
+		var s := at(SOCK[k][0], SOCK[k][1])
+		var A := 1.4 if k[0] == "A" else 1.0
+		g.glow(s, 12.0 * A, Color(1.0, 0.47, 0.16, 0.22))
+		g.glow(s, 7.0 * A, Color8(120, 20, 36, 140))
+		g.glow(s, (3.5 + 1.0 * sin(clock * 9.0 + s.x)) * A, Color(1.0, 0.63, 0.27, 0.9))
+	var mo := at(MOUTH[0], MOUTH[1])
+	g.glow(mo, (16.0 if ph == 3 else 10.0) + 2.0 * sin(clock * 12.0), Color(1.0, 0.6, 0.2, 0.55 if ph == 3 else 0.4))
+	if ph == 3 and die_t < 0.0:
+		var hf: float = 1.0 - maxf(0.0, e.hp) / e.hp0
+		for fc in FACES:
+			g.glow(at(fc[0], fc[1] + 2), (6.0 + 7.0 * hf) * 0.9, Color(1.0, 0.55, 0.2, 0.25 + 0.5 * hf))
+	# the critical moment: it flashes white faster and faster before it goes
+	if die_t >= 2.2:
+		var rate := 6.0 + 30.0 * (die_t - 2.2)
+		if int(die_t * rate) % 2 == 0: g._spr("bio_b4", c, 1.0, Color(2.0, 2.0, 2.0, 0.5))
+	_draw_falls()
+
+func _draw_falls() -> void:
+	for q in plate_falls:
+		g._spr(q.key, Vector2(round(q.x), round(q.y)), 1.0, Color(1, 1, 1, minf(1.0, q.life / 1.1 * 2.5)))
+	for q in falls:
+		var n: int = posmod(int(round(q.fr)), 8)
+		g._spr(q.key + str(n), Vector2(round(q.x), round(q.y)), 1.0, Color(1, 1, 1, minf(1.0, q.life / q.max * 3.0)))
