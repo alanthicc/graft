@@ -132,8 +132,11 @@ class Part:
 	var life: float
 	var max: float
 	var size: float
-	var kind: String                   # fire, smoke, chip, spark, bloom
+	var kind: String                   # fire, smoke, chip, spark, bloom, splat, spl, wst, ring
 	var col: Color
+	var ramp: Array = []               # a splash's own five-step colour ramp, hot to cool
+	var ang: float = 0.0
+	var big: bool = false
 
 class Foe:
 	# one enemy; its motion and fire live in upd (a Callable(f, dt) built by stage.gd), its state in d
@@ -751,6 +754,7 @@ func _tick_bolts(dt: float) -> void:
 				sfx.play("sx_enemy_hit", 0.55, 0.1, 1.0, 55)
 				if f.hit_at.is_valid(): f.hit_at.call(f, b.x, b.y, 1.0)
 				damage(f, 1.0)
+				splash(b.x, b.y, 0.0, -SHOT_SPEED, SPLASH_MINT, false)
 				hit = true
 				break
 		if not hit and b.y > -20.0: keep.append(b)
@@ -914,6 +918,7 @@ func _tick_shards(dt: float) -> void:
 			if hits(f, s.x, s.y, 3.0):
 				if f.hit_at.is_valid(): f.hit_at.call(f, s.x, s.y, s.dmg)
 				damage(f, s.dmg)
+				splash(s.x, s.y, s.vx, s.vy, SPLASH_CYAN, true)
 				hit = true
 				break
 		if not hit and s.life > 0.0 and s.y > -40.0 and s.y < H + 40.0: keep.append(s)
@@ -960,6 +965,47 @@ func part(x: float, y: float, vx: float, vy: float, life: float, size: float, ki
 	var q := Part.new()
 	q.x = x; q.y = y; q.vx = vx; q.vy = vy; q.life = life; q.max = life; q.size = size; q.kind = kind; q.col = col
 	parts.append(q)
+
+# Hit splash (HTML 08b-heat.js shotSplash; Pat, Dec 12: "a splash of your firing weapon type", then "Generous"): every
+# hit throws a splash of the shot's own energy back off what it struck, in its own colours: a flat splat along the
+# surface, a hot flare in a soft halo, the hunter's impact star and ring, and droplets sprayed back toward the shooter
+# and out along the surface, cooling down the ramp. Small and quick, drawn under the enemy bullets.
+var fxr := RandomNumberGenerator.new()   # effects only, so a splash never moves the gameplay dice
+const SPLASH_MINT := [Color8(244, 255, 250), Color8(125, 255, 200), Color8(92, 240, 176), Color8(47, 182, 124), Color8(19, 122, 85)]
+const SPLASH_CYAN := [Color8(234, 252, 255), Color8(155, 233, 255), Color8(63, 210, 255), Color8(43, 214, 232), Color8(15, 111, 148)]
+
+func splash(x: float, y: float, vx: float, vy: float, ramp: Array, big: bool) -> void:
+	if parts.size() > 1000: return
+	var sp := maxf(1.0, Vector2(vx, vy).length())
+	var ux := vx / sp
+	var uy := vy / sp
+	var back := atan2(-uy, -ux)
+	var m := (1.35 if big else 1.0) * 1.35
+	var q := _part_r(x, y, 0.0, 0.0, 0.13, 8.0 * m, "splat", ramp)
+	q.ang = back + PI / 2.0
+	part(x - ux * 3.0, y - uy * 3.0, 0.0, 0.0, 0.14, 6.5 * m, "bloom", Color(ramp[2], 0.4))
+	part(x - ux * 2.0, y - uy * 2.0, 0.0, 0.0, 0.1, 3.5 * m, "bloom", ramp[1])
+	_part_r(x - ux * 2.0, y - uy * 2.0, 0.0, 0.0, 0.1, 9.0 if big else 7.0, "wst", ramp)
+	var rq := _part_r(x, y, 0.0, 0.0, 0.14, 15.0 if big else 11.0, "ring", ramp)
+	rq.col = Color(ramp[1], 0.75)
+	var n := (13 if big else 10) + (1 if fxr.randf() < 0.5 else 0)
+	for i in n:
+		var side := i < 4
+		var a := back + ((1.0 if i & 1 else -1.0) * fxr.randf_range(1.05, 1.5) if side else fxr.randf_range(-0.95, 0.95))
+		var v := (fxr.randf_range(150, 240) if side else fxr.randf_range(200, 380)) * m
+		var d := _part_r(x, y, cos(a) * v, sin(a) * v, fxr.randf_range(0.2, 0.36), 1.0, "spl", ramp)
+		d.big = i % 3 == 0
+
+func _part_r(x: float, y: float, vx: float, vy: float, life: float, size: float, kind: String, ramp: Array) -> Part:
+	var q := Part.new()
+	q.x = x; q.y = y; q.vx = vx; q.vy = vy; q.life = life; q.max = life; q.size = size; q.kind = kind
+	q.col = ramp[0]; q.ramp = ramp
+	if parts.size() < PART_CAP: parts.append(q)
+	return q
+
+func _dot(x: float, y: float, sz: float, col: Color) -> void:
+	var h := floorf(sz / 2.0)
+	draw_rect(Rect2(round(x) - h, round(y) - h, sz, sz), col)
 
 # ---------------------------------------------------------------- the graft core
 # (HTML 09c-caches.js) in every vault and in a core pod: it pops up, drifts down, and pulls toward the ship once
@@ -1164,6 +1210,9 @@ func _tick_parts(dt: float) -> void:
 				q.vx *= pow(0.2, dt)
 				q.vy = q.vy * pow(0.2, dt) - 20.0 * dt
 			"spark": q.vy += 120.0 * dt
+			"spl":
+				q.vx *= pow(0.02, dt)
+				q.vy *= pow(0.02, dt)
 		q.x += q.vx * dt
 		q.y += q.vy * dt
 		keep.append(q)
@@ -1179,6 +1228,33 @@ func _draw_parts() -> void:
 			"fire":
 				var col: Color = FIRE[0] if u > 0.66 else (FIRE[1] if u > 0.33 else FIRE[2])
 				draw_circle(c, maxf(1.0, round(q.size * (0.5 + 0.5 * u))), Color(col, 0.85))
+			"spl":   # a splash droplet with a one-step tail, cooling down its shot's ramp
+				var a := 1.0 - u
+				var r: Array = q.ramp
+				var i := mini(r.size() - 2, int(floor(a * (r.size() - 1))))
+				_dot(q.x - q.vx * 0.03, q.y - q.vy * 0.03, 1.0, r[mini(r.size() - 1, i + 2)])
+				_dot(q.x - q.vx * 0.015, q.y - q.vy * 0.015, 1.0, r[i + 1])
+				_dot(q.x, q.y, 2.0 if q.big and a < 0.7 else 1.0, r[i])
+			"splat":   # the flat splat where the shot lands, opening out along the surface
+				var a := 1.0 - u
+				var r: Array = q.ramp
+				var L := int(round(1.0 + q.size * sqrt(a)))
+				var dv := Vector2(cos(q.ang), sin(q.ang))
+				for j in range(-L, L + 1): _dot(q.x + dv.x * j, q.y + dv.y * j, 2.0 if absf(j) < L * 0.6 else 1.0, r[2 if a < 0.5 else 3])
+				for j in range(-L + 1, L): _dot(q.x + dv.x * j, q.y + dv.y * j, 1.0, r[1 if a < 0.5 else 2])
+				_dot(q.x, q.y, 3.0 if a < 0.5 else 2.0, r[0])
+			"wst":   # the hunter's impact star: a cross in the ramp, a white heart, diagonal glints
+				var r: Array = q.ramp
+				var L := maxi(1, int(round(q.size * (0.45 + 0.55 * u))))
+				var D := int(round(L * 0.45))
+				for i in range(1, L + 1):
+					for o in [Vector2(i, 0), Vector2(-i, 0), Vector2(0, i), Vector2(0, -i)]: _dot(q.x + o.x, q.y + o.y, 1.0, r[2 if u > 0.5 else 3])
+				for i in range(1, int(ceil(L * 0.55)) + 1):
+					for o in [Vector2(i, 0), Vector2(-i, 0), Vector2(0, i), Vector2(0, -i)]: _dot(q.x + o.x, q.y + o.y, 1.0, r[1 if u > 0.5 else 2])
+				for i in range(1, D + 1):
+					for o in [Vector2(i, i), Vector2(-i, i), Vector2(i, -i), Vector2(-i, -i)]: _dot(q.x + o.x, q.y + o.y, 1.0, r[1 if u > 0.5 else 2])
+				_dot(q.x, q.y, 3.0 if u > 0.5 else 2.0, r[0])
+			"ring": draw_arc(c, q.size * (1.0 - 0.7 * u), 0.0, TAU, 20, Color(q.col, q.col.a * u), 1.0)
 			_: draw_rect(Rect2(c, Vector2(q.size, q.size)), Color(q.col, minf(1.0, u * 2.0)))
 
 func aim(x: float, y: float) -> float:
