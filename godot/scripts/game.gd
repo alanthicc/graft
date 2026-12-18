@@ -396,6 +396,7 @@ func _ready() -> void:
 	if "--title" in args or not autoplay and not ("--clear" in args) and not ("--test" in args) and not ("--bot" in args): mode = "title"
 	if "--clear" in args: stage.later(0.5, func(): stage_clear(80.0))   # preview the clear screen
 	rng.seed = seed
+	mrng.seed = seed * 7919 + 1789
 	if "--test" in args:
 		mode = "test"
 		_run_fixtures()

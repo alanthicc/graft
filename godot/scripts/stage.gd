@@ -237,9 +237,14 @@ func flier(path: Callable, dur: float, wait: float = 0.0, fire_at: float = -1.0,
 		if s > dur: e.gone = true
 	return f
 
-# the popcorn diver: rush in on an eased curve, brake and fire one aimed seed, peel off sideways
+# the popcorn diver: rush in on an eased curve, brake and fire one aimed seed, peel off sideways.
+# Diver v1 (Codex's Foundry package, lab 87854cac, Modern atlas; Pat locked the mask and swept wings) draws the
+# diver, loop and sweep squadrons as bio_dv_k0..6; every other flier keeps bio_ff_k. Same 82x86 frame, muzzle and
+# hit circles: the swept tips are decoration only.
+const DIVER_KEY := "bio_dv_k"
+
 func diver(x0: float, tx: float, ty: float, dir: float, delay: float):
-	var f = g.new_foe("bio_ff_k", x0, -40.0, 2.0, 120)
+	var f = g.new_foe(DIVER_KEY, x0, -40.0, 2.0, 120)
 	f.banked = true
 	f.boxes = [Vector3(0, 12, 15), Vector3(-22, -8, 8), Vector3(22, -8, 8)]
 	f.d = {"shot": false, "vx": 0.0, "vy": 0.0}
@@ -293,7 +298,9 @@ func sweep_line(side: float, n: int, y0: float) -> void:
 		var path := func(s: float) -> Vector2:
 			var u := minf(1.0, s / D)
 			return Vector2(xa + (xc - xa) * (u * (1.15 - 0.15 * u)), y0 + 120.0 * sin(PI * u) - 30.0 * u)
-		_join(flier(path, D, 0.9 + i * 0.17, maxf(0.05, 1.45 - 0.17 * i), seed_down(90.0)), fm)
+		var f = flier(path, D, 0.9 + i * 0.17, maxf(0.05, 1.45 - 0.17 * i), seed_down(90.0))
+		f.key = DIVER_KEY
+		_join(f, fm)
 
 func loop_chain(x: float, n: int, dir: float) -> void:
 	n += heat_extra(n)
@@ -313,7 +320,9 @@ func loop_chain(x: float, n: int, dir: float) -> void:
 		var w := s - T1 - T2
 		return Vector2(x + dir * w * 60.0, cy - w * 420.0)
 	for i in n:
-		_join(flier(path, T1 + T2 + 1.2, i * 0.2, T1 + T2 * 0.25, seed_aim(112.0)), fm)
+		var f = flier(path, T1 + T2 + 1.2, i * 0.2, T1 + T2 * 0.25, seed_aim(112.0))
+		f.key = DIVER_KEY
+		_join(f, fm)
 
 func cross_pair(n: int) -> void:
 	n += heat_extra(n)
