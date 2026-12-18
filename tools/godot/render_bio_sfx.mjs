@@ -218,3 +218,16 @@ for (const [name, kind, seed] of [['bio_fold_in', 'pump', 61], ['bio_fold_out', 
   sn(B, b + 0.15, 0.08 * k, 'bandpass', 240, 160, { brown: true, q: 1.5, attack: 0.03 });
   save('bio_laser_fire', B);
 }
+{ // alarm() (03-sound-effects.js): the boss WARNING siren. The HTML plays the recorded klaxon three
+  // times over a low detuned-saw swell; no klaxon clip is in the Godot bank, so this renders the HTML
+  // fallback's organic two-tone (600/405 Hz alternating, three rounds) over that same low swell.
+  B = mk(3.4);
+  for (let i = 0; i < 3; i++) {
+    sv(B, 'sawtooth', 600, 620, 0.24, 0.15, { delay: i * 0.5, lp: 2600, q: 8, verb: 0.6 });
+    sv(B, 'sawtooth', 405, 415, 0.24, 0.15, { delay: i * 0.5 + 0.25, lp: 1800, q: 8, verb: 0.6 });
+  }
+  sv(B, 'sawtooth', 55, 52, 3, 0.12, { lp: 220, lp1: 600, q: 6, attack: 1.2, verb: 0.6 });
+  sv(B, 'sawtooth', 55.6, 52.4, 3, 0.10, { lp: 220, lp1: 600, q: 6, attack: 1.2 });
+  sn(B, 2.8, 0.06, 'bandpass', 200, 1400, { q: 3, attack: 2 });
+  save('bio_alarm', B);
+}

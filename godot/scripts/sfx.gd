@@ -14,7 +14,8 @@ const FILES := ["sx_armor_deflect.mp3", "sx_big_enemy.mp3", "sx_enemy_hit.mp3", 
 	"sx_small_kill.mp3", "bio_snap.wav", "bio_snap_big.wav", "bio_tear.wav", "bio_shear.wav", "bio_groan.wav",
 	"bio_medal0.wav", "bio_medal1.wav", "bio_medal2.wav", "bio_coin.wav", "bio_cancel.wav",
 	"bio_blip_wren.wav", "bio_blip_maro.wav", "bio_fold_in.wav", "bio_fold_out.wav",
-	"bio_laser_charge.wav", "bio_laser_fire.wav"]
+	"bio_laser_charge.wav", "bio_laser_fire.wav", "bio_alarm.wav",
+	"vo_warning.mp3", "vo_overgrowth.mp3", "vo_overgrowth_ready.mp3"]
 # song: file, where it starts, loop start and end (seconds), fade-in
 const SONGS := {
 	"title": ["title", 0.0, 23.02, 167.0192, 0.0],
@@ -80,12 +81,21 @@ func play(k: String, vol: float, vary: float = 0.06, rate: float = 1.0, gate_ms:
 
 # the music dip: the song ducks under banners, the player's death and pause (Pat, Dec 18; wider than the
 # HTML LASERS-banner-only dip). Pause holds the duck until resume; banner and death dip and recover.
+# The boss WARNING and Overgrowth cues also speak here (Claude's hooks, Dec 18): the HTML alarm() siren
+# plus Pat's recorded announcer lines. play() no-ops on a missing file, so these stay silent, not broken,
+# until bio_alarm.wav is rendered and the vo_*.mp3 clips are copied into audio/sfx/.
 func cue(what: String, _arg: String = "") -> void:
 	match what:
 		"banner": cue_k = minf(cue_k, 0.45); cue_tgt = 1.0; cue_rate = 0.55
 		"death": cue_k = minf(cue_k, 0.15); cue_tgt = 1.0; cue_rate = 0.45
 		"pause": cue_tgt = 0.25; cue_rate = 3.0
 		"resume": cue_tgt = 1.0; cue_rate = 1.2
+		"warning":
+			cue_k = minf(cue_k, 0.45); cue_tgt = 1.0; cue_rate = 0.4
+			play("bio_alarm", 0.9, 0.0, 1.0, 4000)
+			play("vo_warning", 0.9, 0.0)
+		"overgrowth": play("vo_overgrowth", 0.9, 0.0)
+		"overgrowth_ready": play("vo_overgrowth_ready", 0.85, 0.0)
 
 # the song pulled down to lvl, then back up over rel seconds (big blasts, the boss's death)
 func duck(lvl: float, rel: float) -> void:
