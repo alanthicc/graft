@@ -1,0 +1,166 @@
+{
+  "registration": {
+    "canvas": [
+      752,
+      1672
+    ],
+    "pixelsPerUnit": 8,
+    "gameFrame": [
+      94,
+      209
+    ],
+    "pivotPx": [
+      376,
+      836
+    ],
+    "portsPx": {
+      "leftBeam": [
+        224,
+        1512
+      ],
+      "rightBeam": [
+        520,
+        1512
+      ],
+      "auxiliary": [
+        376,
+        528
+      ]
+    },
+    "beamOriginLinePx": 1512,
+    "layersBackToFront": [
+      "parts/prong_left.png",
+      "parts/prong_right.png",
+      "parts/aperture_left.png",
+      "parts/aperture_right.png",
+      "hull.png"
+    ],
+    "chargeMask": "parts/charge_mask.png",
+    "chargeMaskCentersPx": [
+      [
+        224,
+        1516
+      ],
+      [
+        520,
+        1516
+      ]
+    ],
+    "prongGroups": {
+      "left": [
+        "parts/prong_left.png",
+        "parts/aperture_left.png"
+      ],
+      "right": [
+        "parts/prong_right.png",
+        "parts/aperture_right.png"
+      ]
+    },
+    "suggestedProngPivotsPx": [
+      [
+        213,
+        580
+      ],
+      [
+        539,
+        580
+      ]
+    ],
+    "sourceReference": "approved.png"
+  },
+  "sourceSHA256": {
+    "approved.png": "e3d2000592c7ece78582408f7d3f55ab6ab7d69d86e8d081ca4438676741d291",
+    "hull.png": "e1ddafe97809c764f02edc97dd9f06407dc33cd0e98ab48c78e2ea2581a0edb3",
+    "notes.txt": "e35d6f9b21a5d1536f29d9cdd4a2dc2b443f09bf1575c6b0026137fc27c57edc",
+    "parts/aperture_left.png": "9b00d8a8fbf921b6dd7137e9a0bd86ee903ac01b73fd1ab2843790c58b8099b1",
+    "parts/aperture_right.png": "4ee70838c5e3d626ff934ce5a2a01d9e70090c78632fd715f2781d3fa4a7af68",
+    "parts/charge_mask.png": "f549185a441159bcfb38a5674c8cd3f8cb48147d90f8942fbdcd985220f0dbe8",
+    "parts/prong_left.png": "135c23f20f399a6751b08d9faeab92555cae4a99c6c503155dae75b7c14039f5",
+    "parts/prong_right.png": "ecc4feb0b3ffbea2a4f7e1dad57de8bb4d56d1b1b7b524a31eb97a4389d2d663",
+    "reference.png": "fe097eb96650b4dc7b6fa6d7a94b6f7074c0c6b06e1067292d6b1d1b9b1590a3",
+    "registration.json": "7ec580bce26e827bc280ab108c0e58a986bdb65874da86f12108fd3c78f06588",
+    "source.png": "edeb5700d530cbc9c842b086ca4bf1b7646fea72f12be66e44d74c55064fe5e5"
+  },
+  "approvedArchiveSHA256": "b13241c8a707f3cd2bc07a0a34207cbc48703c319d60ba4fb8d751859e725432",
+  "revision": "3d6993495a369958b7d55e3a92ef49bd4131d696",
+  "poses": [
+    {
+      "bank": -3,
+      "upperShiftPx": -21,
+      "upperCompression": 0.081
+    },
+    {
+      "bank": -2,
+      "upperShiftPx": -14,
+      "upperCompression": 0.054
+    },
+    {
+      "bank": -1,
+      "upperShiftPx": -7,
+      "upperCompression": 0.027
+    },
+    {
+      "bank": 0,
+      "upperShiftPx": 0,
+      "upperCompression": 0.0
+    },
+    {
+      "bank": 1,
+      "upperShiftPx": 7,
+      "upperCompression": 0.027
+    },
+    {
+      "bank": 2,
+      "upperShiftPx": 14,
+      "upperCompression": 0.054
+    },
+    {
+      "bank": 3,
+      "upperShiftPx": 21,
+      "upperCompression": 0.081
+    }
+  ],
+  "columns": 7,
+  "frame": [
+    94,
+    209
+  ],
+  "bankIndexOffset": 3,
+  "collision": [
+    [
+      0,
+      -38,
+      28
+    ],
+    [
+      -19,
+      18,
+      11
+    ],
+    [
+      19,
+      18,
+      11
+    ],
+    [
+      -19,
+      55,
+      11
+    ],
+    [
+      19,
+      55,
+      11
+    ],
+    [
+      -19,
+      80,
+      11
+    ],
+    [
+      19,
+      80,
+      11
+    ]
+  ]
+}

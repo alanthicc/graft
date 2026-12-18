@@ -48,18 +48,19 @@ def load_source():
     return reg, hashes
 
 
-def bank_upper(image, bank):
+def bank_upper(image, bank, fade_start=420, fade_end=670, shift_per_bank=5, compression=.018):
     """Compress the upper hull asymmetrically, tapering to fixed armor above the guns."""
     w, h = image.size
+    pivot = w / 2
     # Horizontal mesh rows use inverse source coordinates; all lower gun sockets stay static.
     mesh = []
     for top in range(0, h, 16):
         bottom = min(h, top + 16)
         def edges(y):
-            weight = 1 - min(1, max(0, (y - 420) / 250))
-            shift = bank * 5 * weight
-            scale = 1 - abs(bank) * .018 * weight
-            return (392 + (-392 - shift) / scale, 392 + (392 - shift) / scale)
+            weight = 1 - min(1, max(0, (y - fade_start) / (fade_end - fade_start)))
+            shift = bank * shift_per_bank * weight
+            scale = 1 - abs(bank) * compression * weight
+            return (pivot + (-pivot - shift) / scale, pivot + (pivot - shift) / scale)
         l0, r0 = edges(top)
         l1, r1 = edges(bottom)
         mesh.append(((0, top, w, bottom), (l0, top, l1, bottom, r1, bottom, r0, top)))
@@ -124,13 +125,13 @@ def patch(text, old, new):
     return text.replace(old, new)
 
 
-def build():
-    OUT.mkdir(exist_ok=True)
-    archive = OUT / 'base.tar'
+def build(out=OUT, with_audit=None):
+    out.mkdir(exist_ok=True)
+    archive = out / 'base.tar'
     subprocess.run(['git', 'archive', REV, 'godot', '-o', str(archive)], cwd=HERE.parents[1], check=True)
     with tarfile.open(archive) as tar:
-        tar.extractall(OUT, filter='data')
-    project = OUT / 'godot'
+        tar.extractall(out, filter='data')
+    project = out / 'godot'
     dest = project / 'spear'
     dest.mkdir(exist_ok=True)
     if '--source' in sys.argv:
@@ -154,12 +155,15 @@ def build():
     game = patch(game, '\t\telif f.banked:', '\t\telif f.key == "bio_r4_k": spear_draw(f,c3)\n'
                  '\t\telif f.has_meta("pod_v04") and diver_mode != 0: pod_draw(f,c3)\n\t\telif f.banked:')
     (scripts / 'game.gd').write_text(game + '\n' + (HERE / 'spear.gd').read_text() + '\n' + (HERE / 'pod.gd').read_text(), encoding='utf8')
-    if '--audit' in sys.argv:
-        audit(project)
+    if with_audit is None:
+        with_audit = '--audit' in sys.argv
+    if with_audit:
+        audit(project, out)
+    return project
 
 
-def audit(project):
-    dst = OUT / 'audit'
+def audit(project, out=OUT):
+    dst = out / 'audit'
     shutil.copytree(project, dst, dirs_exist_ok=True, ignore=shutil.ignore_patterns('.godot'))
     game = dst / 'scripts/game.gd'
     code = game.read_text(encoding='utf8').replace('func _process(delta:', 'func original_process(delta:').replace('func _draw() -> void:', 'func audit_draw() -> void:')
