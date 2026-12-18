@@ -567,11 +567,14 @@ func shell(x: float, o: Dictionary):
 				g.fire(m3.x, m3.y, g.aim(m3.x, m3.y), 225.0, true, 3))
 	return f
 
-# supply pod: falls slowly, never shoots, you fly over it; shoot it open (a core pod drops a graft core; medals later)
+# supply pod: falls slowly, never shoots, you fly over it; shoot it open for a burst of 14 medals (a core pod also
+# drops a graft core)
 func supply_pod(x: float, o: Dictionary):
 	var f = g.new_foe("st_pod0", x, -34.0, 30.0, 800)
 	f.cache = true
 	f.touch = false
+	f.buds = 14
+	f.bud_spd = 170.0
 	f.scale = 1.3
 	f.boxes = [Vector3(-15, 0, 12), Vector3(0, 0, 12), Vector3(15, 0, 12)]
 	f.d = {"core": o.get("core", false)}

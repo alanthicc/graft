@@ -2,9 +2,8 @@ extends RefCounted
 # The vault (HTML vault in 09c-caches.js). Armoured cache: main shots only scratch it and fly on over it (thru), so
 # it never screens an enemy; release shards crack it. hp 16, score 5000, box r23, eases to ty, holds, then falls
 # away at 90. Drawn under the enemies (cache), never touched, enemy bullets pass through. Death drops the graft
-# core (game.gd drop_core: a magnet pickup, 12 plates or 10000 into a full shell). Gold means pickups only.
-# Not here yet: the medal burst (buds 18 @ 190) waits for the medal system; the HTML's one-time RELEASE toast is
-# left out on purpose (no text cards during fights).
+# core (game.gd drop_core: a magnet pickup, 12 plates or 10000 into a full shell) and bursts 18 medals at 190.
+# Gold means pickups only. The HTML's one-time RELEASE toast is left out on purpose (no text cards during fights).
 
 func spawn(st, a: Array) -> void:
 	var g = st.g
@@ -17,6 +16,8 @@ func spawn(st, a: Array) -> void:
 	f.cache = true
 	f.thru = true
 	f.touch = false
+	f.buds = 18
+	f.bud_spd = 190.0
 	f.boxes = [Vector3(0, 0, 23)]
 	f.d = {"scratch": 0.0}
 	f.hit_at = func(e, hx, hy, dmg):

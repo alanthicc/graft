@@ -89,3 +89,17 @@ sv(B, 'sawtooth', 151.8, 57, 2.6, 0.18, { lp: 1100, lp1: 260, q: 10, attack: 0.2
 sv(B, 'square', 75, 30, 2.4, 0.12, { lp: 400, q: 4, attack: 0.3, dirt: true });
 sn(B, 2.2, 0.16, 'bandpass', 700, 260, { q: 7, attack: 0.4, verb: 0.6 }); crackle(B, 12, 1.6, 0.14);
 save('bio_groan', B);
+// the star medal caught (03b-bio-sfx.js medal): a heavy struck clank, bronze dull and short, silver brighter, gold
+// rings longer with a second clank. Rendered at chain level 0; sfx.gd raises the speed 2^(lv/36) as the chain climbs.
+// Appended last so the seeded noise of the renders above stays the same.
+for (let T = 0; T < 3; T++) {
+  B = mk(1.6);
+  const f = [430, 520, 610][T], ring = [0.09, 0.14, 0.24][T];
+  sv(B, 'sine', 170, 70, 0.1, 0.2, { dirt: true });
+  sv(B, 'triangle', f, f * 0.97, ring, 0.09, { verb: 0.25 });
+  sv(B, 'sine', f * 2.31, 0, ring * 0.7, 0.05);
+  sv(B, 'sine', f * 3.87, 0, ring * 0.4, 0.025 + 0.01 * T);
+  sn(B, 0.03, 0.16, 'bandpass', 2600, 900, { q: 3 });
+  if (T === 2) { sv(B, 'triangle', f * 1.5, 0, 0.3, 0.05, { delay: 0.07, verb: 0.45 }); sv(B, 'sine', f * 3.46, 0, 0.18, 0.02, { delay: 0.07 }); }
+  save('bio_medal' + T, B);
+}

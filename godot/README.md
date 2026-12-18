@@ -20,5 +20,6 @@ The whole stage is ported: the authored timeline (`data/timeline.json`, exported
 popcorn between waves, every regular enemy in `scripts/stage.gd`, and in `scripts/family/` Kagura (Codex's rig),
 the wave Warden, the vault (drops a graft core), the Ossuary mid-boss, the lattice veils and the Pale Admiral.
 `scripts/bg.gd` has the full background, the Ossuary wreck and the eclipse included. Sound, title, pause, full
-screen and a Windows export preset are in. Not ported: the medal (buds) system. The bot prints a second line,
+screen and a Windows export preset are in, and so are the star medals (game.gd `drop_medals`; the bot line ends
+`medals=caught/score best=level`). Nothing of the HTML stage is left unported. The bot prints a second line,
 `HIGH ORBIT STAGE t=... events=... section=... skipped={...}`; `skipped` should stay empty.

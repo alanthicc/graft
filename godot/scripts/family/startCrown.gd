@@ -578,6 +578,7 @@ func _dying(dt: float) -> void:
 		g.slowmo(1.5, 0.38)
 		g.dim = 0.0
 		g.boss = null
+		g.drop_medals(e.x, e.y, 22, 170.0)   # the bounty: 22 medals burst from the wreck
 		st.hold_timeline = false
 		_log("fell")
 		var ft: float = fight_t

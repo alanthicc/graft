@@ -169,6 +169,8 @@ class Foe:
 	var tag: String = ""                # a name the timeline gates look for ("warden")
 	var svx: float = 0.0
 	var value: int = 100
+	var buds: int = -1                  # medals it sheds when shot down (-1: by kind, see damage())
+	var bud_spd: float = 0.0            # how hard they burst out (0: the usual 110)
 	var dead: bool = false
 	var gone: bool = false
 
@@ -211,12 +213,16 @@ var boss = null                        # the foe whose bar shows (d.name, d.bar 
 var plate := {}                        # a boss's name plate on its way in: {t, dur, a, b, c}
 var parts: Array[Part] = []
 var cores: Array = []                  # graft cores dropped by vaults and core pods (pickup gold)
+var medals: Array = []                 # star medals (buds in the HTML): the risky half of the score
+var medal_lv := 0                      # catches in a row, 0..10: the next medal pays BUD_V[medal_lv]
+var mrng := RandomNumberGenerator.new() # medals draw on their own dice so the stage's own stream stays as it was
 var stage
 var bg
 var sfx
 var song_boss := false   # the end boss's song plays from its entrance through its death, until the tally
 var stats := {"grafts": 0, "wipes": 0, "red_grazes": 0, "releases": 0, "plates_thrown": 0, "deaths": 0, "kills": 0,
-	"broken": 0, "shots_peak": 0, "overgrowths": 0}
+	"broken": 0, "shots_peak": 0, "overgrowths": 0,
+	"medals": 0, "medal_score": 0, "medal_best": 0}
 
 # input (filled from the keyboard and pad, or by the bot)
 var in_move := Vector2.ZERO
@@ -404,9 +410,9 @@ func _ready() -> void:
 			sim(STEP)
 			sim_us += Time.get_ticks_usec() - t0
 		var us := float(sim_us) / n
-		print("HIGH ORBIT BOT seed=%d secs=%.0f score=%d deaths=%d grafts=%d red_grazes=%d releases=%d thrown=%d kills=%d broken=%d peak_bullets=%d sim_step_us=%.1f" % [
+		print("HIGH ORBIT BOT seed=%d secs=%.0f score=%d deaths=%d grafts=%d red_grazes=%d releases=%d thrown=%d kills=%d broken=%d peak_bullets=%d medals=%d/%d best=%d sim_step_us=%.1f" % [
 			seed, secs, score, stats.deaths, stats.grafts, stats.red_grazes, stats.releases, stats.plates_thrown,
-			stats.kills, stats.broken, stats.shots_peak, us])
+			stats.kills, stats.broken, stats.shots_peak, stats.medals, stats.medal_score, stats.medal_best, us])
 		print("HIGH ORBIT STAGE t=%.1f events=%d/%d section=%s skipped=%s" % [stage.stage_t, stage.ev_i, stage.events.size(), stage.section, stage.skipped])
 		get_tree().quit()
 
@@ -506,6 +512,7 @@ func sim(dt: float) -> void:
 	_tick_shards(dt)
 	_tick_parts(dt)
 	_tick_cores(dt)
+	_tick_medals(dt)
 	_tick_score(dt)
 	shake = maxf(0.0, shake - dt)
 	if clear_t >= 0.0: _tick_clear(dt)
@@ -771,6 +778,13 @@ func damage(f: Foe, d: float) -> void:
 			if f.form.k >= f.form.n:
 				add_score(f.form.n * f.form.per * chain_mult())   # the whole formation fell: wipe bonus
 				stats.wipes += 1
+				drop_medals(f.x, f.y, mini(6, 2 + (int(f.form.n) >> 1)))   # and it pays its medals
+		if f != boss:   # a boss sheds its 22 when it finally comes apart (its family file)
+			var nb: int = f.buds
+			if nb < 0:
+				# formation popcorn drops none of its own (the wipe pays); a boss part 6, a heavy 4, a loner 1
+				nb = 0 if f.form != null and not f.big else (6 if f.big and f.parent != null else (4 if f.big else 1))
+			drop_medals(f.x, f.y, nb, f.bud_spd if f.bud_spd > 0.0 else 110.0)
 		heat = minf(1.0, heat + 0.002)
 		# point blank drops slow pink seeds to graft
 		var drops := 3 if dist < 48.0 else (2 if dist < 80.0 else 0)
@@ -1013,6 +1027,97 @@ func _draw_cores() -> void:
 		_spr(k, p)
 		_spr(k + "_glow", p, 1.0, Color(1, 1, 1, 0.45 + 0.3 * pulse))
 
+# ---------------------------------------------------------------- star medals
+# (HTML 08c-buds.js) Shot-down heavies, wiped formations, pods, the vault and the bosses shed star medals on ribbons
+# that burst out, then drift down swaying. Fly within 54 and they pull in; each catch pays more than the last
+# (BUD_V, 50 up to 2000, no chain multiplier); let one fall off the bottom and the climb starts over at 50. The metal
+# is set when a medal drops: bronze, silver from the 5th catch in a row, gold from the 9th. Gold rims and white
+# corner brackets: pickup language. No "MEDAL LOST" popup (no text during fights).
+const BUD_V := [50, 100, 150, 200, 300, 400, 600, 800, 1000, 1500, 2000]
+const MEDAL_FACE := [Color8(240, 138, 60), Color8(228, 237, 246), Color8(255, 204, 34)]
+const MEDAL_SPIN := 16
+
+func medal_tier(lv: int) -> int: return 2 if lv >= 8 else (1 if lv >= 4 else 0)
+
+func drop_medals(x: float, y: float, n: int, spd: float = 110.0) -> void:
+	for i in n:
+		var a := mrng.randf_range(-PI * 0.95, -PI * 0.05)
+		var s := mrng.randf_range(40.0, spd) if n > 1 else mrng.randf_range(10.0, 40.0)
+		medals.append({"x": x + mrng.randf_range(-6, 6), "y": y + mrng.randf_range(-6, 6), "vx": cos(a) * s,
+			"vy": sin(a) * s, "t": mrng.randf_range(0, 6), "r": mrng.randf_range(0, TAU), "pull": 0.0,
+			"tier": medal_tier(medal_lv)})
+
+func _tick_medals(dt: float) -> void:
+	if medals.is_empty(): return
+	var home := clear_t >= 0.0          # the stage is won: every medal left flies home
+	var keep := []
+	for b in medals:
+		b.t += dt
+		b.r += dt * 1.6
+		var dv := Vector2(pos.x - b.x, pos.y - b.y)
+		var d := maxf(1.0, dv.length())
+		if home or (alive and d < BUD_MAG + (30.0 if b.pull > 0.0 else 0.0)):
+			b.pull = minf(1.0, b.pull + dt * 3.0)
+			var acc: float = (900.0 if home else 700.0) * (0.4 + b.pull)
+			b.vx += dv.x / d * acc * dt
+			b.vy += dv.y / d * acc * dt
+			b.vx *= 1.0 - dt * 3.0
+			b.vy *= 1.0 - dt * 3.0
+			if d < BUD_GET and (alive or home):
+				_catch_medal(b)
+				continue
+		else:
+			b.pull = 0.0
+			b.vx += (sin(b.t * 2.1) * 14.0 - b.vx) * minf(1.0, dt * 2.0)
+			b.vy += (BUD_FALL - b.vy) * minf(1.0, dt * 1.6)
+		b.x += b.vx * dt
+		b.y += b.vy * dt
+		if b.x < 6.0:
+			b.x = 6.0
+			b.vx = absf(b.vx)
+		elif b.x > W - 6.0:
+			b.x = W - 6.0
+			b.vx = -absf(b.vx)
+		if b.y > H + 10.0:
+			medal_lv = 0                    # one lost: the climb starts over
+			continue
+		keep.append(b)
+	medals = keep
+
+func _catch_medal(b: Dictionary) -> void:
+	var v: int = BUD_V[medal_lv]
+	var s0 := score
+	add_score(v)
+	stats.medals += 1
+	stats.medal_score += score - s0
+	sfx.play("bio_medal%d" % b.tier, 0.95, 0.02, pow(2.0, minf(10, medal_lv) / 36.0), 40)
+	for i in 5:
+		var a := mrng.randf() * TAU
+		part(b.x, b.y, cos(a) * 60.0, sin(a) * 60.0, 0.25, 1.0, "spark", MEDAL_FACE[b.tier])
+	medal_lv = mini(BUD_V.size() - 1, medal_lv + 1)
+	stats.medal_best = maxi(stats.medal_best, medal_lv)
+
+func _draw_medals() -> void:
+	var ink := Color8(12, 14, 18)
+	for b in medals:
+		var p := Vector2(b.x, b.y)
+		# white corner brackets breathe round it over a dark rim, like the core: pickup language, not a bullet
+		var pulse := 0.75 + 0.25 * sin(b.t * 7.0)
+		var q := roundf(12.0 + 1.2 * pulse)
+		var al := 0.55 + 0.35 * pulse
+		for sx in [-1.0, 1.0]:
+			for sy in [-1.0, 1.0]:
+				var o := (p + Vector2(sx * q, sy * q)).round()
+				draw_rect(Rect2(o.x - (3.0 if sx > 0 else 0.0) - 1.0, o.y - 1.0, 6, 3), Color(ink, al))
+				draw_rect(Rect2(o.x - 1.0, o.y - (3.0 if sy > 0 else 0.0) - 1.0, 3, 6), Color(ink, al))
+		for sx in [-1.0, 1.0]:
+			for sy in [-1.0, 1.0]:
+				var o := (p + Vector2(sx * q, sy * q)).round()
+				draw_rect(Rect2(o.x - (3.0 if sx > 0 else 0.0), o.y, 4, 1), Color(1, 1, 1, al))
+				draw_rect(Rect2(o.x, o.y - (3.0 if sy > 0 else 0.0), 1, 4), Color(1, 1, 1, al))
+		var k := posmod(int(floor(b.r * 1.8 / TAU * MEDAL_SPIN)), MEDAL_SPIN)
+		_spr("bm_%d_%d" % [b.tier, k], p)
+
 func spark(x: float, y: float, n: int, col: Color, spd: float) -> void:
 	for i in n:
 		var a := rng.randf() * TAU
@@ -1246,6 +1351,7 @@ func _check(name: String, ok: bool) -> void:
 
 func _reset() -> void:
 	shots.clear(); foes.clear(); bolts.clear(); shards.clear(); lasers.clear(); parts.clear(); cores.clear()
+	medals.clear(); medal_lv = 0; mrng.seed = 1789
 	dim = 0.0; shake = 0.0; boss = null; plate = {}
 	for i in 3: rings[i].fill(null)
 	pos = START; alive = true; inv = 0.0; enter_t = 0.0; lives = LIVES; score = 0; chain = 0; streak = 0
@@ -1474,6 +1580,7 @@ func _draw() -> void:
 	_draw_warnings()
 	_draw_parts()
 	_draw_cores()
+	_draw_medals()
 	for b in bolts:
 		_spr_half("pb_shot_%d" % (int(t * 14.0 + b.x * 0.3) & 1), Vector2(b.x, b.y))
 	if alive:
