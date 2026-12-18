@@ -698,8 +698,7 @@ func _tick_player(dt: float) -> void:
 func kill_player() -> void:
 	if not alive or inv > 0.0 or enter_t > 0.0: return
 	alive = false
-	sfx.play("sx_ship_destroyed", 1.05, 0.0)
-	sfx.duck(0.15, 1.8)
+	sfx.play("sx_ship_destroyed", 1.05, 0.0)   # the music dip on a death is Muse's audio_cue("death") below
 	stats.deaths += 1
 	lives -= 1
 	respawn_t = RESPAWN
