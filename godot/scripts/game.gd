@@ -1,0 +1,927 @@
+extends Node2D
+# High Orbit core loop, step 2 of the port plan (issue #14). Every number comes from docs/godot-port-spec.md,
+# which was read from the HTML build (claude/s1-newlook). Units are game units: 360 x 640, one unit = one art
+# pixel = two screen pixels. The whole node is scaled by 2, so everything below draws in game units.
+#
+# Run modes (user args after --):
+#   (none)                 play with keyboard or pad
+#   --bot [--seed=N] [--secs=S]   headless dodging bot, prints a summary line
+#   --test                 rule fixtures, prints PASS/FAIL per rule
+
+const W := 360.0
+const H := 640.0
+const PAN := 90.0                      # the field is 540 wide: 90 extra each side (11a5-pan.js)
+const STEP := 1.0 / 120.0              # fixed simulation step; input is read every step
+
+# The Hunter
+const START := Vector2(180, 560)
+const SPEED := 215.0
+const FOCUS_K := 0.45
+const RING_WEIGHT := 0.08              # speed x (1 - 0.08 per ring started)
+const SHOT_EVERY := 0.07
+const SHOT_SPEED := 1000.0
+const RESPAWN := 1.6
+const INVULN := 2.6
+const ENTRY := 0.7
+const LIVES := 3
+const SHIP_PIVOT := Vector2(0.5, -7.5) # manifest px/py: sprite centre = position - pivot
+
+# Shell and graze
+const RING_N := [6, 12, 18]
+const RING_R := [18.0, 27.0, 36.0]
+const RING_SPIN := [0.5, 0.36, 0.24]
+const GRAZE_R := 18.0
+const GRAFT_FLY := 0.26
+const GRAFT_REACH := 0.4
+const HOLD_ALL := 0.4                  # hold release this long to throw every plate
+const OVERGROW_HOLD := 4.0
+const PLATE_HIT_R := 4.0               # how close a red dart must come to a plate to break it
+
+# Score helpers (bio values)
+const CHAIN_TIME := 10.0
+const CHAIN_MAX := 10
+const STREAK_TIME := 1.1
+
+# Enemy bullets
+const BULLET_CAP := 900
+const BULLET_LIFE := 12.0
+
+# Colours. Reserved: pink = graftable, red = never grafts, cyan = player, gold = pickups, amber = enemy glow.
+const C_BG := Color8(7, 6, 11)
+const C_BONE := Color8(216, 203, 176)
+const C_INK := Color8(12, 14, 18)
+const C_WINE := Color8(122, 44, 66)
+const C_CYAN := Color8(110, 236, 255)
+const C_GOLD := Color8(255, 214, 102)
+const C_HUD := Color8(220, 226, 236)
+
+class Shot:
+	var x: float
+	var y: float
+	var vx: float
+	var vy: float
+	var r: float = 4.0
+	var red: bool = false              # red darts never graft and break plates
+	var look: int = 0                  # 0 seed, 1 rice, 2 orb, 3 thorn
+	var life: float = BULLET_LIFE
+	var ext: int = 0
+	var dmin: float = 1e9              # closest distance to the heart so far (graze)
+	var inside: bool = false
+	var p0: float = 0.0
+
+class Bolt:
+	var x: float
+	var y: float
+
+class Plate:
+	var ring: int
+	var slot: int
+	var fly: float = GRAFT_FLY
+	var fx: float
+	var fy: float
+
+class Shard:
+	var x: float
+	var y: float
+	var vx: float
+	var vy: float
+	var t: float = 0.0
+	var life: float = 2.6
+	var dmg: float = 4.0
+
+class Foe:
+	var kind: String
+	var x: float
+	var y: float
+	var tx: float
+	var ty: float
+	var sx: float
+	var sy: float
+	var hp: float
+	var r: float
+	var t: float = 0.0
+	var hold: float = 6.0
+	var enter: float = 1.0
+	var fire_t: float = 0.0
+	var ang: float = 0.0
+	var dead: bool = false
+	var gone: bool = false
+	var value: int = 100
+	var side: float = 1.0
+
+# --- state ---
+var rng := RandomNumberGenerator.new()
+var t := 0.0
+var pos := START
+var alive := true
+var inv := 0.0
+var respawn_t := 0.0
+var enter_t := 0.0
+var lives := LIVES
+var focus := false
+var hvk := 0.0                         # Focus pose 0..1
+var bank := 0.0
+var shell_k := 1.0
+var shot_t := 0.0
+var pan := 0.0
+var shots: Array[Shot] = []
+var bolts: Array[Bolt] = []
+var shards: Array[Shard] = []
+var foes: Array[Foe] = []
+var rings := [[], [], []]
+var ring_rot := [0.0, 0.0, 0.0]
+var rel_held := false
+var rel_held_t := 0.0
+var rel_done := false
+var full_t := 0.0
+var score := 0
+var chain := 0
+var chain_t := 0.0
+var streak := 0
+var streak_t := 0.0
+var heat := 0.0
+var flash := 0.0
+var wave_t := 0.0
+var wave_i := 0
+var stats := {"grafts": 0, "red_grazes": 0, "releases": 0, "plates_thrown": 0, "deaths": 0, "kills": 0,
+	"broken": 0, "shots_peak": 0, "overgrowths": 0}
+
+# input (filled from the keyboard and pad, or by the bot)
+var in_move := Vector2.ZERO
+var in_focus := false
+var in_release := false
+
+var mode := "play"
+var autoplay := false                  # --autoplay: the bot flies a windowed run
+var shot_path := ""                    # --shot=file.png --at=S: save one frame and quit
+var shot_at := 12.0
+var acc := 0.0
+var tex := {}
+var dims := {}
+
+func _ready() -> void:
+	scale = Vector2(2, 2)
+	for i in 3:
+		rings[i].resize(RING_N[i])
+		rings[i].fill(null)
+	_bind_input()
+	_load_art()
+	var args := OS.get_cmdline_user_args()
+	var seed := 6
+	var secs := 60.0
+	for a in args:
+		if a.begins_with("--seed="): seed = int(a.substr(7))
+		elif a.begins_with("--secs="): secs = float(a.substr(7))
+		elif a.begins_with("--shot="): shot_path = a.substr(7)
+		elif a.begins_with("--at="): shot_at = float(a.substr(5))
+		elif a == "--autoplay": autoplay = true
+	if shot_path != "": autoplay = true
+	rng.seed = seed
+	if "--test" in args:
+		mode = "test"
+		_run_fixtures()
+		get_tree().quit()
+	elif "--bot" in args:
+		mode = "bot"
+		var n := int(secs / STEP)
+		var sim_us := 0
+		for i in n:
+			_bot_input()
+			var t0 := Time.get_ticks_usec()
+			sim(STEP)
+			sim_us += Time.get_ticks_usec() - t0
+		var us := float(sim_us) / n
+		print("HIGH ORBIT BOT seed=%d secs=%.0f score=%d deaths=%d grafts=%d red_grazes=%d releases=%d thrown=%d kills=%d broken=%d peak_bullets=%d sim_step_us=%.1f" % [
+			seed, secs, score, stats.deaths, stats.grafts, stats.red_grazes, stats.releases, stats.plates_thrown,
+			stats.kills, stats.broken, stats.shots_peak, us])
+		get_tree().quit()
+
+# ---------------------------------------------------------------- input
+
+func _bind_input() -> void:
+	var keys := {
+		"up": [KEY_UP, KEY_W], "down": [KEY_DOWN, KEY_S], "left": [KEY_LEFT, KEY_A], "right": [KEY_RIGHT, KEY_D],
+		"focus": [KEY_SHIFT], "release": [KEY_X, KEY_K],
+	}
+	var pads := {"focus": [JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER], "release": [JOY_BUTTON_A, JOY_BUTTON_X],
+		"up": [JOY_BUTTON_DPAD_UP], "down": [JOY_BUTTON_DPAD_DOWN], "left": [JOY_BUTTON_DPAD_LEFT], "right": [JOY_BUTTON_DPAD_RIGHT]}
+	for act in keys:
+		if not InputMap.has_action(act): InputMap.add_action(act, 0.3)
+		for k in keys[act]:
+			var e := InputEventKey.new()
+			e.physical_keycode = k
+			InputMap.action_add_event(act, e)
+		for b in pads.get(act, []):
+			var j := InputEventJoypadButton.new()
+			j.button_index = b
+			InputMap.action_add_event(act, j)
+	# the left stick and the triggers
+	var axes := {"left": [JOY_AXIS_LEFT_X, -1.0], "right": [JOY_AXIS_LEFT_X, 1.0], "up": [JOY_AXIS_LEFT_Y, -1.0], "down": [JOY_AXIS_LEFT_Y, 1.0]}
+	for act in axes:
+		var m := InputEventJoypadMotion.new()
+		m.axis = axes[act][0]
+		m.axis_value = axes[act][1]
+		InputMap.action_add_event(act, m)
+	for ax in [JOY_AXIS_TRIGGER_LEFT, JOY_AXIS_TRIGGER_RIGHT]:
+		var m2 := InputEventJoypadMotion.new()
+		m2.axis = ax
+		m2.axis_value = 1.0
+		InputMap.action_add_event("focus", m2)
+
+func _read_input() -> void:
+	in_move = Input.get_vector("left", "right", "up", "down")
+	in_focus = Input.is_action_pressed("focus")
+	in_release = Input.is_action_pressed("release")
+
+func _process(delta: float) -> void:
+	if mode != "play": return
+	acc += minf(delta, 0.1)
+	while acc >= STEP:
+		if autoplay: _bot_input()
+		else: _read_input()
+		sim(STEP)
+		acc -= STEP
+	queue_redraw()
+	if shot_path != "" and t >= shot_at:
+		var path := shot_path
+		shot_path = ""
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png(path)
+		print("saved ", path)
+		get_tree().quit()
+
+# ---------------------------------------------------------------- simulation
+
+func sim(dt: float) -> void:
+	t += dt
+	_tick_waves(dt)
+	_tick_player(dt)
+	_tick_shell(dt)
+	_tick_bolts(dt)
+	_tick_foes(dt)
+	_tick_shots(dt)
+	_tick_shards(dt)
+	_tick_score(dt)
+	heat = minf(1.0, heat + 0.002 * dt)
+	flash = maxf(0.0, flash - dt * 2.5)
+	stats.shots_peak = maxi(stats.shots_peak, shots.size())
+
+func rings_started() -> int:
+	var n := 0
+	for i in 3:
+		if ring_count(i) > 0: n += 1
+	return n
+
+func ring_count(i: int) -> int:
+	var n := 0
+	for g in rings[i]:
+		if g != null: n += 1
+	return n
+
+func plate_count() -> int:
+	return ring_count(0) + ring_count(1) + ring_count(2)
+
+func chain_mult() -> float: return 1.0 + 0.5 * chain
+func streak_mult() -> float: return 1.0 + minf(streak, 30) / 10.0
+func heat_score() -> float: return 1.0 + 0.5 * heat
+
+func add_score(base: float) -> void:
+	score += int(round(base * heat_score()))
+
+func _tick_player(dt: float) -> void:
+	if not alive:
+		respawn_t -= dt
+		if respawn_t <= 0.0:
+			alive = true
+			inv = INVULN
+			enter_t = ENTRY
+			pos = Vector2(START.x, 670)
+		return
+	inv = maxf(0.0, inv - dt)
+	focus = in_focus
+	hvk = move_toward(hvk, 1.0 if focus else 0.0, dt / 0.2)
+	shell_k += ((0.74 if focus else 1.0) - shell_k) * minf(1.0, 10.0 * dt)
+	if enter_t > 0.0:
+		enter_t = maxf(0.0, enter_t - dt)
+		var u := 1.0 - enter_t / ENTRY
+		pos = Vector2(pos.x, lerpf(670.0, START.y, 1.0 - (1.0 - u) * (1.0 - u)))
+		return
+	var mv := in_move
+	if mv.length() > 1.0: mv = mv.normalized()   # diagonal x 0.7071
+	var sp := SPEED * (FOCUS_K if focus else 1.0) * (1.0 - RING_WEIGHT * rings_started())
+	var vx := mv.x * sp
+	pos += mv * sp * dt
+	pos.x = clampf(pos.x, -PAN + 10.0, W + PAN - 10.0)
+	pos.y = clampf(pos.y, 90.0, 626.0)
+	bank += (clampf(vx / 150.0, -1.0, 1.0) - bank) * minf(1.0, 11.0 * dt)
+	# main shot: two bolts 6 apart (3 in Focus), 14 above the ship
+	shot_t -= dt
+	if shot_t <= 0.0:
+		shot_t += SHOT_EVERY
+		var gap := 1.5 if focus else 3.0
+		for s in [-1.0, 1.0]:
+			var b := Bolt.new()
+			b.x = pos.x + s * gap
+			b.y = pos.y - 14.0
+			bolts.append(b)
+	# release: a tap throws the outermost ring that has plates; holding 0.4 s throws them all
+	if in_release and not rel_held:
+		rel_held = true
+		rel_held_t = 0.0
+		rel_done = false
+	elif in_release and rel_held:
+		rel_held_t += dt
+		if not rel_done and rel_held_t >= HOLD_ALL:
+			rel_done = true
+			release(true)
+	elif not in_release and rel_held:
+		if not rel_done: release(false)
+		rel_held = false
+
+func kill_player() -> void:
+	if not alive or inv > 0.0 or enter_t > 0.0: return
+	alive = false
+	stats.deaths += 1
+	lives -= 1
+	respawn_t = RESPAWN
+	for i in 3: rings[i].fill(null)
+	chain = 0
+	chain_t = 0.0
+	streak = 0
+	streak_t = 0.0
+	rel_held = false
+	# bullets clear only under a full white flash; heat never falls on a death
+	shots.clear()
+	flash = 1.0
+
+func slot_pos(ri: int, si: int) -> Vector2:
+	var a: float = ring_rot[ri] + TAU * si / RING_N[ri]
+	return pos + Vector2(cos(a), sin(a)) * RING_R[ri] * shell_k
+
+func plate_pos(g: Plate) -> Vector2:
+	var s := slot_pos(g.ring, g.slot)
+	if g.fly <= 0.0: return s
+	var u := 1.0 - g.fly / GRAFT_FLY
+	if u < GRAFT_REACH: return Vector2(g.fx, g.fy)
+	var v := (u - GRAFT_REACH) / (1.0 - GRAFT_REACH)
+	var k := 1.0 - (1.0 - v) * (1.0 - v)
+	return Vector2(g.fx, g.fy).lerp(s, k)
+
+# the side you graze first grows first; inner ring first; slots alternate sides
+func pick_slot(bx: float) -> Vector2i:
+	var side := 1 if bx < pos.x else 0
+	for ri in 3:
+		for sd in [side, 1 - side]:
+			for si in RING_N[ri]:
+				if rings[ri][si] == null and si % 2 == sd: return Vector2i(ri, si)
+	return Vector2i(-1, -1)
+
+func add_plate(bx: float, by: float) -> bool:
+	var p := pick_slot(bx)
+	if p.x < 0: return false
+	var g := Plate.new()
+	g.ring = p.x
+	g.slot = p.y
+	g.fx = bx
+	g.fy = by
+	rings[p.x][p.y] = g
+	chain_t = CHAIN_TIME
+	stats.grafts += 1
+	add_score(40.0 * chain_mult() * streak_mult())
+	bump_streak()
+	return true
+
+func break_plate(ri: int, si: int) -> void:
+	rings[ri][si] = null
+	stats.broken += 1
+	heat = maxf(0.0, heat - 0.01)
+
+func bump_streak() -> void:
+	streak += 1
+	streak_t = STREAK_TIME
+
+func end_streak() -> void:
+	if streak >= 8: add_score(100.0 * streak * chain_mult())
+	streak = 0
+	streak_t = 0.0
+
+func release(all: bool) -> void:
+	if not alive or enter_t > 0.0: return
+	var list: Array[Plate] = []
+	if all:
+		for ri in 3:
+			for g in rings[ri]:
+				if g != null: list.append(g)
+	else:
+		for ri in [2, 1, 0]:
+			for g in rings[ri]:
+				if g != null: list.append(g)
+			if list.size() > 0: break
+	if list.is_empty(): return
+	var n := list.size()
+	var rel_mult := 1.0 + n / 6.0
+	if all and n == 36 and full_t >= OVERGROW_HOLD: stats.overgrowths += 1
+	# chain: +1 for every full ring thrown (bio)
+	var counts := [0, 0, 0]
+	for g in list: counts[g.ring] += 1
+	var full := 0
+	for ri in 3:
+		if counts[ri] == RING_N[ri]: full += 1
+	if full > 0:
+		chain = mini(CHAIN_MAX, chain + full)
+	chain_t = CHAIN_TIME
+	var value := 0.0
+	for g in list:
+		value += 50.0 * (1.0 + 2.0 * minf(1.0, n / 36.0))
+		var gp := plate_pos(g)
+		var a := atan2(gp.y - pos.y, gp.x - pos.x)
+		var s := Shard.new()
+		s.x = gp.x
+		s.y = gp.y
+		s.vx = cos(a) * 200.0
+		s.vy = sin(a) * 200.0 - 80.0
+		s.dmg = 4.0 * rel_mult
+		shards.append(s)
+		rings[g.ring][g.slot] = null
+	# close call: each enemy bullet inside the graze ring at the moment of release pays 100
+	for b in shots:
+		if Vector2(b.x, b.y).distance_squared_to(pos) < GRAZE_R * GRAZE_R: value += 100.0
+	add_score(value * chain_mult())
+	stats.releases += 1
+	stats.plates_thrown += n
+
+func _tick_shell(dt: float) -> void:
+	for i in 3: ring_rot[i] = fmod(ring_rot[i] + RING_SPIN[i] * dt, TAU)
+	for ri in 3:
+		for g in rings[ri]:
+			if g != null and g.fly > 0.0: g.fly = maxf(0.0, g.fly - dt)
+	full_t = full_t + dt if plate_count() == 36 else 0.0
+
+func _tick_score(dt: float) -> void:
+	if streak_t > 0.0:
+		streak_t -= dt
+		if streak_t <= 0.0: end_streak()
+	if chain > 0 and chain_t > 0.0:
+		chain_t -= dt
+		if chain_t <= 0.0:
+			chain -= 1
+			chain_t = CHAIN_TIME if chain > 0 else 0.0
+
+func _tick_bolts(dt: float) -> void:
+	var keep: Array[Bolt] = []
+	for b in bolts:
+		b.y -= SHOT_SPEED * dt
+		var hit := false
+		for f in foes:
+			if f.dead or f.gone or f.t < 0.6: continue
+			if absf(b.x - f.x) < f.r and absf(b.y - f.y) < f.r:
+				damage(f, 1.0)
+				hit = true
+				break
+		if not hit and b.y > -20.0: keep.append(b)
+	bolts = keep
+
+func damage(f: Foe, d: float) -> void:
+	f.hp -= d
+	if f.hp <= 0.0 and not f.dead:
+		f.dead = true
+		stats.kills += 1
+		var dist := Vector2(f.x, f.y).distance_to(pos)
+		var pb := 2.0 if dist < 48.0 else (1.5 if dist < 80.0 else 1.0)
+		add_score(f.value * pb * chain_mult())
+		heat = minf(1.0, heat + 0.002)
+		# point blank drops slow pink seeds to graft
+		var drops := 3 if dist < 48.0 else (2 if dist < 80.0 else 0)
+		for i in drops:
+			var a := -PI / 2 + (i - (drops - 1) / 2.0) * 0.5
+			fire(f.x, f.y, a + PI, 60.0, false)
+
+func _tick_shots(dt: float) -> void:
+	var hr2 := 0.0
+	var keep: Array[Shot] = []
+	var hit_player := false
+	for b in shots:
+		b.x += b.vx * dt
+		b.y += b.vy * dt
+		b.life -= dt
+		var inside_field := b.x > -PAN - 30.0 and b.x < W + PAN + 30.0 and b.y > -60.0 and b.y < H + 40.0
+		if not inside_field: continue
+		if b.life <= 0.0:
+			if b.ext < 20 and (b.vx != 0.0 or b.vy != 0.0):
+				b.ext += 1
+				b.life += 2.0
+			else: continue
+		if not alive or enter_t > 0.0:
+			keep.append(b)
+			continue
+		var dx := b.x - pos.x
+		var dy := b.y - pos.y
+		var d := sqrt(dx * dx + dy * dy)
+		# heart contact is always lethal (Pat, Dec 17)
+		if d < b.r * 0.55 + 1.6 and inv <= 0.0:
+			hit_player = true
+			keep.append(b)
+			continue
+		var used := false
+		if b.red:
+			# a red dart breaks the first plate it touches
+			for ri in 3:
+				for si in RING_N[ri]:
+					var g = rings[ri][si]
+					if g == null or g.fly > 0.0: continue
+					if slot_pos(ri, si).distance_to(Vector2(b.x, b.y)) < PLATE_HIT_R + b.r * 0.5:
+						break_plate(ri, si)
+						used = true
+						break
+				if used: break
+			if used: continue
+			if d < GRAZE_R: b.inside = true
+			elif b.inside:
+				b.inside = false
+				stats.red_grazes += 1
+				add_score(15.0 * chain_mult() * streak_mult())
+				bump_streak()
+		else:
+			# a pink seed grafts at its closest pass inside the ring: the first step it moves 0.5 farther out
+			if d < b.dmin: b.dmin = d
+			elif b.dmin < GRAZE_R and d >= b.dmin + 0.5:
+				if add_plate(b.x, b.y): continue
+				add_score(10.0 * chain_mult() * streak_mult())   # shell full
+				b.dmin = 1e9
+		keep.append(b)
+	shots = keep
+	if hit_player: kill_player()
+
+func _tick_shards(dt: float) -> void:
+	var keep: Array[Shard] = []
+	for s in shards:
+		s.t += dt
+		s.life -= dt
+		if s.t < 0.12:
+			var k := pow(0.9, dt * 60.0)
+			s.vx *= k
+			s.vy *= k
+		else:
+			var target: Foe = null
+			var bd := 1e12
+			for f in foes:
+				if f.dead or f.gone or f.y < -20.0: continue
+				var dd := Vector2(f.x - s.x, f.y - s.y).length_squared()
+				if dd < bd:
+					bd = dd
+					target = f
+			var spd := minf(480.0, Vector2(s.vx, s.vy).length() + 900.0 * dt)
+			var a := atan2(s.vy, s.vx)
+			if target != null:
+				var want := atan2(target.y - s.y, target.x - s.x)
+				a += clampf(wrapf(want - a, -PI, PI), -10.0 * dt, 10.0 * dt)
+			s.vx = cos(a) * spd
+			s.vy = sin(a) * spd
+		s.x += s.vx * dt
+		s.y += s.vy * dt
+		var hit := false
+		for f in foes:
+			if f.dead or f.gone: continue
+			if Vector2(f.x - s.x, f.y - s.y).length() < f.r + 3.0:
+				damage(f, s.dmg)
+				hit = true
+				break
+		if not hit and s.life > 0.0 and s.y > -40.0 and s.y < H + 40.0: keep.append(s)
+	shards = keep
+
+# ---------------------------------------------------------------- enemy bullets
+
+func fire(x: float, y: float, a: float, spd: float, red: bool) -> void:
+	if shots.size() >= BULLET_CAP: return
+	var b := Shot.new()
+	var s := spd * (1.0 + 0.28 * heat)
+	b.x = x
+	b.y = y
+	b.vx = cos(a) * s
+	b.vy = sin(a) * s
+	b.red = red
+	b.p0 = rng.randf() * 8.0
+	if red:
+		b.r = 3.2
+		b.look = 3
+	else:
+		b.look = 1 if spd >= 150.0 else (2 if spd <= 76.0 else 0)
+	shots.append(b)
+
+func aim(x: float, y: float) -> float:
+	return atan2(pos.y - y, pos.x - x)
+
+# ---------------------------------------------------------------- test waves (placeholder until the timeline runs)
+# Each pattern aims by rule: at the ship, or a fixed half step off it, never at random.
+
+const WAVES := [
+	[1.0, "popcorn", -1], [3.0, "popcorn", 1], [5.0, "spinner", 0], [9.0, "spears", 0],
+	[15.0, "pods", 0], [19.0, "popcorn", -1], [20.0, "popcorn", 1], [23.0, "spinner", 0], [24.0, "spears", 0],
+]
+const WAVE_LOOP := 32.0
+
+func _tick_waves(dt: float) -> void:
+	wave_t += dt
+	while wave_i < WAVES.size() and wave_t >= WAVES[wave_i][0]:
+		_spawn(WAVES[wave_i][1], WAVES[wave_i][2])
+		wave_i += 1
+	if wave_t >= WAVE_LOOP:
+		wave_t -= WAVE_LOOP
+		wave_i = 0
+
+func _foe(kind: String, x: float, y: float, tx: float, ty: float, hp: float, r: float, hold: float, value: int) -> Foe:
+	var f := Foe.new()
+	f.kind = kind
+	f.x = x
+	f.y = y
+	f.sx = x
+	f.sy = y
+	f.tx = tx
+	f.ty = ty
+	f.hp = hp
+	f.r = r
+	f.hold = hold
+	f.value = value
+	foes.append(f)
+	return f
+
+func _spawn(kind: String, side: int) -> void:
+	match kind:
+		"popcorn":
+			for i in 3:
+				var x0 := 180.0 + side * 230.0
+				var f := _foe("popcorn", x0, 60.0 + i * 24.0, 180.0 + side * (40.0 + i * 40.0), 150.0 + i * 30.0, 2.0, 14.0, 1.4, 100)
+				f.side = side
+				f.fire_t = 0.7 + i * 0.15
+		"spinner":
+			var f2 := _foe("spinner", 180.0, -60.0, 180.0, 230.0, 60.0, 26.0, 8.0, 3000)
+			f2.fire_t = 1.2
+		"spears":
+			for s in [-1.0, 1.0]:
+				var f3 := _foe("spear", 180.0 + s * 90.0, -90.0, 180.0 + s * 90.0, 120.0, 22.0, 18.0, 7.0, 1000)
+				f3.fire_t = 1.4 + (0.7 if s > 0 else 0.0)
+		"pods":
+			for s in [-1.0, 1.0]:
+				var f4 := _foe("pod", 180.0 + s * 120.0, -50.0, 180.0 + s * 120.0, 200.0, 12.0, 16.0, 4.0, 500)
+				f4.fire_t = 1.3
+
+func _tick_foes(dt: float) -> void:
+	var keep: Array[Foe] = []
+	var pace := 1.0 + 0.2 * heat
+	for f in foes:
+		if f.dead or f.gone: continue
+		f.t += dt
+		var u := minf(1.0, f.t / f.enter)
+		var e := 1.0 - (1.0 - u) * (1.0 - u)
+		if f.t < f.enter:
+			f.x = lerpf(f.sx, f.tx, e)
+			f.y = lerpf(f.sy, f.ty, e)
+		elif f.t > f.enter + f.hold:
+			f.y -= 160.0 * dt if f.kind != "popcorn" else 0.0
+			if f.kind == "popcorn": f.x += f.side * -260.0 * dt
+			if f.y < -120.0 or f.x < -PAN - 60.0 or f.x > W + PAN + 60.0: f.gone = true
+		if f.t >= f.enter and f.t <= f.enter + f.hold:
+			f.fire_t -= dt * pace
+			if f.fire_t <= 0.0: _foe_fire(f)
+		# body contact kills
+		if alive and Vector2(f.x, f.y).distance_to(pos) < f.r * 0.6 + 2.0: kill_player()
+		if not f.gone: keep.append(f)
+	foes = keep
+
+func _foe_fire(f: Foe) -> void:
+	match f.kind:
+		"popcorn":
+			fire(f.x, f.y + 20.0, aim(f.x, f.y + 20.0), 110.0, false)
+			f.fire_t = 99.0
+		"spinner":
+			for arm in 3:
+				fire(f.x, f.y + 8.0, f.ang + arm * TAU / 3.0, 110.0, false)
+			f.ang += 0.37
+			f.fire_t = 0.12
+		"spear":
+			# a line of red darts 6 apart, aimed
+			var a := aim(f.x, f.y + 30.0)
+			for i in 3:
+				fire(f.x - cos(a) * i * 6.0, f.y + 30.0 - sin(a) * i * 6.0, a, 160.0, true)
+			f.fire_t = 1.4
+		"pod":
+			# a ring of 16 with the ship between two seeds (a half step off the aim)
+			var a2 := aim(f.x, f.y) + PI / 16.0
+			for i in 16:
+				fire(f.x, f.y, a2 + i * TAU / 16.0, 70.0, false)
+			f.fire_t = 1.6
+
+# ---------------------------------------------------------------- bot (headless checks only)
+
+func _danger(p: Vector2) -> float:
+	var s := 0.0
+	for b in shots:
+		var q := Vector2(b.x + b.vx * 0.12, b.y + b.vy * 0.12)
+		var d2 := p.distance_squared_to(q)
+		var hr := b.r * 0.55 + 1.6 + 3.0
+		if d2 < hr * hr: s += 1000.0
+		elif d2 < 900.0: s += (30.0 if b.red else 4.0) / d2
+	for f in foes:
+		if f.dead: continue
+		var d := p.distance_to(Vector2(f.x, f.y))
+		if d < f.r + 14.0: s += 500.0
+	return s
+
+func _bot_input() -> void:
+	var best := Vector2.ZERO
+	var best_f := false
+	var bs := 1e18
+	var home := Vector2(180.0 + sin(t * 0.3 + rng.seed) * 90.0, 540.0)
+	for fo in [false, true]:
+		for dx in [-1, 0, 1]:
+			for dy in [-1, 0, 1]:
+				var mv := Vector2(dx, dy)
+				if mv.length() > 1.0: mv = mv.normalized()
+				var sp := SPEED * (FOCUS_K if fo else 1.0) * 0.12
+				var p := pos + mv * sp
+				var sc := _danger(p) + p.distance_to(home) * 0.0004
+				# lean toward pink seeds to graze them
+				for b in shots:
+					if b.red: continue
+					var d := p.distance_to(Vector2(b.x, b.y))
+					if d > 8.0 and d < GRAZE_R: sc -= 0.002
+				if sc < bs:
+					bs = sc
+					best = mv
+					best_f = fo
+	in_move = best
+	in_focus = best_f
+	var n := plate_count()
+	in_release = (n >= 6 and foes.size() > 0) or (rel_held and rel_held_t < HOLD_ALL + 0.05 and n >= 30)
+
+# ---------------------------------------------------------------- rule fixtures
+
+var _fails := 0
+
+func _check(name: String, ok: bool) -> void:
+	print(("PASS " if ok else "FAIL ") + name)
+	if not ok: _fails += 1
+
+func _reset() -> void:
+	shots.clear(); foes.clear(); bolts.clear(); shards.clear()
+	for i in 3: rings[i].fill(null)
+	pos = START; alive = true; inv = 0.0; enter_t = 0.0; lives = LIVES; score = 0; chain = 0; streak = 0
+	heat = 0.0; shell_k = 1.0; wave_t = -1e9; wave_i = WAVES.size()
+	for k in stats: stats[k] = 0
+
+func _run_fixtures() -> void:
+	# 1. heart contact kills, with plates or without
+	_reset()
+	for i in 6: add_plate(pos.x - 30.0, pos.y)
+	fire(pos.x, pos.y - 30.0, PI / 2, 60.0, false)
+	fire(pos.x + 60.0, pos.y - 200.0, PI / 2, 10.0, false)
+	for i in 120:
+		sim(STEP)
+		if stats.deaths > 0: break
+	_check("pink seed on the heart is lethal with plates on", stats.deaths == 1 and plate_count() == 0)
+	_check("a death clears every bullet under the flash", shots.is_empty() and flash > 0.0)
+	# 2. a pink seed passing 10 away grafts once, at its closest pass
+	_reset()
+	fire(pos.x + 10.0, pos.y - 60.0, PI / 2, 100.0, false)
+	for i in 120: sim(STEP)
+	_check("a pink graze grafts one plate", stats.grafts == 1 and plate_count() == 1 and shots.is_empty())
+	# 3. a pink seed passing outside the ring does nothing
+	_reset()
+	fire(pos.x + 22.0, pos.y - 60.0, PI / 2, 100.0, false)
+	for i in 120: sim(STEP)
+	_check("a pass outside the ring grafts nothing", stats.grafts == 0)
+	# 4. a red dart graze pays when it leaves and never grafts
+	_reset()
+	fire(pos.x + 12.0, pos.y - 60.0, PI / 2, 100.0, true)
+	for i in 160: sim(STEP)
+	_check("a red graze pays and grafts nothing", stats.red_grazes == 1 and stats.grafts == 0 and score == 15)
+	# 5. a red dart breaks a plate it touches
+	_reset()
+	add_plate(pos.x - 30.0, pos.y)
+	for i in 60: sim(STEP)
+	var g: Plate = null
+	for ri in 3:
+		for x in rings[ri]:
+			if x != null: g = x
+	var sp := slot_pos(g.ring, g.slot)
+	fire(sp.x, sp.y - 20.0, PI / 2, 100.0, true)
+	for i in 30: sim(STEP)
+	_check("a red dart breaks a plate", stats.broken == 1 and plate_count() == 0)
+	# 6. a tap throws only the outer ring that has plates; holding throws them all
+	_reset()
+	for i in 10: add_plate(pos.x - 30.0, pos.y)   # 6 inner + 4 middle
+	in_release = true; sim(STEP); in_release = false; sim(STEP)
+	_check("a tap throws only the outermost ring", stats.plates_thrown == 4 and plate_count() == 6)
+	_reset()
+	for i in 10: add_plate(pos.x - 30.0, pos.y)
+	in_release = true
+	for i in int(0.45 / STEP): sim(STEP)
+	in_release = false; sim(STEP)
+	_check("holding 0.4 s throws every plate", stats.plates_thrown == 10 and plate_count() == 0)
+	# 7. a full ring thrown adds one to the chain; release score follows the sheet
+	_reset()
+	for i in 6: add_plate(pos.x - 30.0, pos.y)
+	var before := score
+	in_release = true; sim(STEP); in_release = false; sim(STEP)
+	var want := int(round(6 * 50.0 * (1.0 + 2.0 * 6.0 / 36.0) * 1.5))
+	_check("a full inner ring raises the chain to 1", chain == 1)
+	_check("release pays 50 x (1 + 2N/36) per plate x chain", score - before == want)
+	# 8. Focus slows to 0.45 and rings slow the ship
+	_reset()
+	in_move = Vector2(1, 0); in_focus = true
+	var x0 := pos.x
+	for i in 120: sim(STEP)
+	_check("Focus speed is 215 x 0.45", absf((pos.x - x0) - 215.0 * 0.45) < 0.5)
+	in_move = Vector2.ZERO; in_focus = false
+	print("FIXTURES %s (%d failed)" % ["OK" if _fails == 0 else "FAILED", _fails])
+
+# ---------------------------------------------------------------- drawing
+
+func _load_art() -> void:
+	var f := FileAccess.open("res://art/manifest.json", FileAccess.READ)
+	if f == null: return
+	dims = JSON.parse_string(f.get_as_text())
+	for k in dims:
+		var p := "res://art/%s.png" % k
+		if ResourceLoader.exists(p): tex[k] = load(p)
+
+func _spr(k: String, c: Vector2) -> void:
+	# a sprite drawn at its manifest size, top-left on a whole art pixel (rule: one pixel size, no free rotation)
+	if not tex.has(k): return
+	var d: Dictionary = dims[k]
+	var w: float = d.w
+	var h: float = d.h
+	var tl := Vector2(round(c.x - w / 2.0 - d.get("px", 0.0)), round(c.y - h / 2.0 - d.get("py", 0.0)))
+	draw_texture_rect(tex[k], Rect2(tl, Vector2(w, h)), false)
+
+func _spr_half(k: String, c: Vector2) -> void:
+	# bullet sheet: pictures are made at screen resolution, so they draw at half their pixel size
+	if not tex.has(k): return
+	var d: Dictionary = dims[k]
+	var w: float = d.w
+	var h: float = d.h
+	var tl := Vector2(round((c.x - w / 2.0) * 2.0) / 2.0, round((c.y - h / 2.0) * 2.0) / 2.0)
+	draw_texture_rect(tex[k], Rect2(tl, Vector2(w, h)), false)
+
+func _dir16(vx: float, vy: float) -> int:
+	return ((int(round(atan2(vy, vx) / (TAU / 16.0))) % 16) + 16) % 16
+
+func _draw() -> void:
+	draw_rect(Rect2(0, 0, W, H), C_BG)
+	# the view slides up to 90 toward the side the ship flies to
+	if mode == "play":
+		var want := clampf((pos.x - W / 2.0) / (W / 2.0), -1.0, 1.0) * PAN
+		pan += (want - pan) * 0.08
+	draw_set_transform(Vector2(-round(pan), 0))
+	# stars (placeholder background, darker than any bullet)
+	for i in 60:
+		var sx := fmod(i * 97.3, W + 2.0 * PAN) - PAN
+		var sy := fmod(i * 53.7 + t * (12.0 + (i % 3) * 10.0), H)
+		draw_rect(Rect2(round(sx), round(sy), 1, 1), Color8(60, 58, 80))
+	for f in foes:
+		match f.kind:
+			"popcorn": _spr("bio_ff_k3", Vector2(f.x, f.y))
+			"spear": _spr("bio_r4_k3", Vector2(f.x, f.y))
+			"spinner": _spr("bio_pod_k3", Vector2(f.x, f.y))
+			"pod": _spr("bio_pod_k3", Vector2(f.x, f.y))
+	for b in bolts:
+		_spr_half("pb_shot_%d" % (int(t * 14.0 + b.x * 0.3) & 1), Vector2(b.x, b.y))
+	if alive:
+		# tendrils and plates (placeholder look: the graft display is still Pat's open call)
+		for ri in 3:
+			for si in RING_N[ri]:
+				var g = rings[ri][si]
+				if g == null: continue
+				var p := plate_pos(g)
+				if g.fly > 0.0: draw_line(pos, p, C_WINE, 1.0)
+				var q := Vector2(round(p.x), round(p.y))
+				draw_colored_polygon(PackedVector2Array([q + Vector2(0, -3), q + Vector2(3, 0), q + Vector2(0, 3), q + Vector2(-3, 0)]), C_INK)
+				draw_colored_polygon(PackedVector2Array([q + Vector2(0, -2), q + Vector2(2, 0), q + Vector2(0, 2), q + Vector2(-2, 0)]), C_BONE)
+		var blink := inv > 0.0 and int(t * 20.0) % 2 == 0
+		if not blink:
+			var c := pos - SHIP_PIVOT
+			_spr("hv_fl%d" % (int(t * 20.0) % 2), c)
+			_spr("hv_ship%d" % int(round(hvk * 3.0)), c)
+		if focus:
+			draw_circle(Vector2(round(pos.x), round(pos.y)), 2.0, C_CYAN)
+	for s in shards:
+		draw_rect(Rect2(round(s.x) - 1, round(s.y) - 1, 2, 2), C_GOLD)
+	# enemy bullets last: always the brightest thing on screen
+	for b in shots:
+		var ph := int(t * 10.0 + b.p0)
+		var c2 := Vector2(b.x, b.y)
+		match b.look:
+			3: _spr_half("pb_thorn%d_%d" % [_dir16(b.vx, b.vy), ph & 1], c2)
+			1: _spr_half("pb_rice%d_%d" % [_dir16(b.vx, b.vy) & 7, ph & 1], c2)
+			2: _spr_half("pb_orb_%d" % (ph & 3), c2)
+			_: _spr_half("pb_seed_%d" % (ph & 3), c2)
+	draw_set_transform(Vector2.ZERO)
+	# HUD
+	var font := ThemeDB.fallback_font
+	draw_string(font, Vector2(6, 14), "%d" % score, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, C_HUD)
+	draw_string(font, Vector2(6, 26), "SHIPS %d   PLATES %d   CHAIN %d" % [maxi(lives, 0), plate_count(), chain], HORIZONTAL_ALIGNMENT_LEFT, -1, 8, C_HUD)
+	draw_rect(Rect2(W - 66, 8, 60, 4), Color8(40, 36, 48))
+	draw_rect(Rect2(W - 66, 8, 60.0 * heat, 4), C_WINE)
+	draw_string(font, Vector2(W - 66, 22), "INFECTION", HORIZONTAL_ALIGNMENT_LEFT, -1, 7, C_HUD)
+	if flash > 0.0:
+		draw_rect(Rect2(0, 0, W, H), Color(1, 1, 1, minf(1.0, flash)))
