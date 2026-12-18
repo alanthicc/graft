@@ -5,10 +5,11 @@ extends RefCounted
 # score 8000, ty 130, 18 s life then it climbs away, arms tear off at the health
 # thirds, three acts. bio_r1 art is not in godot/art yet, so the draw is a bone
 # placeholder at the HTML boxes; swap in the sprite when the package lands.
-# Hooks still needed from Claude (stage.gd/game.gd are his): the 'W' timeline
-# gate (hold the 68.8 hush while the Warden is up, cap 4 s) and a hit-position
-# callback for arm damage (what you shoot is what breaks off) — until then arms
-# come off on health thirds, more-damaged side first approximated as L then R.
+# Hooks (Dec 18): tag "warden" holds the 'W' gate (stage.gd); hit_at counts the
+# damage each arm takes (HTML wardenHitAt: a strike on an arm counts in full, a
+# body strike off-centre a third to that side), so what you shoot is what
+# breaks: an arm with 25% of the health in its own damage tears at once, and
+# at the health thirds the more-shot arm goes first. after_die pays the kill.
 
 const EYE := Vector2(-3, 30)
 const MUZ := {"L": Vector2(-65, 119), "R": Vector2(65, 119)}
@@ -24,35 +25,43 @@ func spawn(st, a: Array) -> void:
 	f.heavy = 1.0
 	f.hold = LIFE
 	f.boxes = [Vector3(-2, 18, 34), Vector3(0, -40, 38), ARM_BOX.L, ARM_BOX.R]
-	f.d = {"arms": {"L": true, "R": true}, "falls": [], "act": 0, "quiet": 0.0,
+	f.tag = "warden"
+	f.d = {"arms": {"L": true, "R": true}, "ad": {"L": 0.0, "R": 0.0}, "falls": [], "act": 0, "quiet": 0.0,
 		"lock": false, "leaving": false, "cyc0": 0.0, "spin": 0.0, "spin2": 0.0,
 		"sw": 0.0, "ph": 0.0, "flare": 0.0, "once": {}, "fan_n": -1, "bleed_n": -1, "dart_n": -1}
 	var self_ref = self
 	f.upd = func(e, dt): self_ref._update(st, e, dt, cx)
 	f.drw = func(e): self_ref._draw(g, e)
-	_watch_death(st, f)
+	f.hit_at = func(e, hx, hy, dmg): self_ref._hit_at(e, hx, hy, dmg)
+	f.after_die = func(e): self_ref._paid(st, e)
 
-# game.gd has no onDeath hook yet: poll for death, then the HTML kill payoff —
-# fast-kill bonus and two slow seed rings to graft (0.6 s / 1.4 s).
-func _watch_death(st, f) -> void:
-	st.later(0.05, func():
-		if f.gone:
-			return
-		if not f.dead:
-			_watch_death(st, f)
-			return
-		var g = st.g
-		var left: float = maxf(0.0, LIFE - f.t)
-		if left > 0.5:
-			g.add_score(round(left) * 1000.0)
-		for ring in [[0.6, 20, 62.0, 0.0], [1.4, 24, 74.0, 0.5]]:
-			var d: float = ring[0]
-			var n: int = ring[1]
-			var sp: float = ring[2]
-			var o: float = ring[3]
-			st.later(d, func():
-				for q in n:
-					g.fire(f.x, f.y + 20.0, PI / 2.0 + (q + o) * TAU / n, sp, false, 0)))
+func _hit_at(e, hx: float, hy: float, dmg: float) -> void:
+	if dmg <= 0.0: return
+	var hit := ""
+	for sd in ["L", "R"]:
+		var b: Vector3 = ARM_BOX[sd]
+		if e.d.arms[sd] and Vector2(hx - (e.x + b.x), hy - (e.y + b.y)).length() < b.z + 10.0: hit = sd
+	if hit != "": e.d.ad[hit] += dmg
+	elif absf(hx - e.x) > 10.0: e.d.ad["L" if hx < e.x else "R"] += dmg / 3.0
+
+func _more(e) -> String:
+	if e.d.arms.L and e.d.arms.R: return "R" if e.d.ad.R > e.d.ad.L else "L"
+	return "L" if e.d.arms.L else "R"
+
+# the kill payoff: fast-kill bonus, then two slow seed rings to graft (0.6 s / 1.4 s)
+func _paid(st, f) -> void:
+	var g = st.g
+	var left: float = maxf(0.0, LIFE - f.t)
+	if left > 0.5:
+		g.add_score(round(left) * 1000.0)
+	for ring in [[0.6, 20, 62.0, 0.0], [1.4, 24, 74.0, 0.5]]:
+		var d: float = ring[0]
+		var n: int = ring[1]
+		var sp: float = ring[2]
+		var o: float = ring[3]
+		st.later(d, func():
+			for q in n:
+				g.fire(f.x, f.y + 20.0, PI / 2.0 + (q + o) * TAU / n, sp, false, 0))
 
 func _arm_off(st, e, sd: String) -> void:
 	e.d.arms[sd] = false
@@ -140,12 +149,15 @@ func _update(st, e, dt: float, cx: float) -> void:
 	e.d.flare = maxf(0.0, e.d.flare - dt)
 	e.tt += dt
 	var hf: float = e.hp / e.hp0
+	for sd in ["L", "R"]:
+		if e.d.arms[sd] and e.d.ad[sd] >= e.hp0 * 0.25:
+			_arm_off(st, e, sd)
 	if e.d.arms.L and e.d.arms.R and hf < 0.66:
-		_arm_off(st, e, "L")
+		_arm_off(st, e, _more(e))
 	if (e.d.arms.L or e.d.arms.R) and hf < 0.33:
 		if e.d.arms.L and e.d.arms.R:
-			_arm_off(st, e, "L")
-		_arm_off(st, e, "R" if e.d.arms.R else "L")
+			_arm_off(st, e, _more(e))
+		_arm_off(st, e, _more(e))
 	e.d.act = 1 + (0 if e.d.arms.L else 1) + (0 if e.d.arms.R else 1)
 	e.d.quiet -= dt
 	if e.d.quiet > 0.0 or e.tt < e.d.cyc0:

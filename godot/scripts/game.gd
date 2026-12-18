@@ -163,6 +163,10 @@ class Foe:
 	var invuln: bool = false            # shots stop on it but do no harm (a boss on its way in)
 	var dying: bool = false             # a boss coming apart: on the field, past hurting
 	var on_die: Callable                # called when its health runs out; may set dying and dead = false to stage a death
+	var after_die: Callable             # called once it is dead, after the usual blast and score (a family's payoff)
+	var hit_at: Callable                # (foe, x, y, dmg) before each hit lands: what you shoot is what breaks
+	var thru: bool = false              # armour (the vault): main shots scratch it and fly on; only release shards hurt it
+	var tag: String = ""                # a name the timeline gates look for ("warden")
 	var svx: float = 0.0
 	var value: int = 100
 	var dead: bool = false
@@ -206,6 +210,7 @@ var dim := 0.0                         # a boss darkens the background behind it
 var boss = null                        # the foe whose bar shows (d.name, d.bar 0..1)
 var plate := {}                        # a boss's name plate on its way in: {t, dur, a, b, c}
 var parts: Array[Part] = []
+var cores: Array = []                  # graft cores dropped by vaults and core pods (pickup gold)
 var stage
 var bg
 var sfx
@@ -500,6 +505,7 @@ func sim(dt: float) -> void:
 	_tick_shots(dt)
 	_tick_shards(dt)
 	_tick_parts(dt)
+	_tick_cores(dt)
 	_tick_score(dt)
 	shake = maxf(0.0, shake - dt)
 	if clear_t >= 0.0: _tick_clear(dt)
@@ -731,7 +737,11 @@ func _tick_bolts(dt: float) -> void:
 		for f in foes:
 			if f.dead or f.gone or f.y < -20.0: continue
 			if hits(f, b.x, b.y, 2.0):
+				if f.thru:   # scratched; the shot flies on over it, so a vault never screens an enemy
+					if f.hit_at.is_valid(): f.hit_at.call(f, b.x, b.y, 0.0)
+					continue
 				sfx.play("sx_enemy_hit", 0.55, 0.1, 1.0, 55)
+				if f.hit_at.is_valid(): f.hit_at.call(f, b.x, b.y, 1.0)
 				damage(f, 1.0)
 				hit = true
 				break
@@ -767,6 +777,7 @@ func damage(f: Foe, d: float) -> void:
 		for i in drops:
 			var a := -PI / 2 + (i - (drops - 1) / 2.0) * 0.5
 			fire(f.x, f.y, a + PI, 60.0, false, 0)
+		if f.dead and f.after_die.is_valid(): f.after_die.call(f)
 
 func _tick_shots(dt: float) -> void:
 	var hr2 := 0.0
@@ -886,6 +897,7 @@ func _tick_shards(dt: float) -> void:
 		for f in foes:
 			if f.dead or f.gone: continue
 			if hits(f, s.x, s.y, 3.0):
+				if f.hit_at.is_valid(): f.hit_at.call(f, s.x, s.y, s.dmg)
 				damage(f, s.dmg)
 				hit = true
 				break
@@ -933,6 +945,73 @@ func part(x: float, y: float, vx: float, vy: float, life: float, size: float, ki
 	var q := Part.new()
 	q.x = x; q.y = y; q.vx = vx; q.vy = vy; q.life = life; q.max = life; q.size = size; q.kind = kind; q.col = col
 	parts.append(q)
+
+# ---------------------------------------------------------------- the graft core
+# (HTML 09c-caches.js) in every vault and in a core pod: it pops up, drifts down, and pulls toward the ship once
+# it comes within 64 (94 once pulling). Catching it grafts up to 12 plates and scores 5000, or 10000 into a full
+# shell. Uncaught, it falls off the bottom and is lost. Gold: pickup language.
+const CORE_GIFT := 12
+const CORE_PTS := 5000.0
+const BUD_MAG := 54.0
+const BUD_GET := 16.0
+const BUD_FALL := 58.0
+const CORE_GOLD := Color8(255, 224, 96)
+
+func drop_core(x: float, y: float) -> void:
+	cores.append({"x": x, "y": y, "vx": 0.0, "vy": -95.0, "t": 0.0, "pull": 0.0})
+
+func _tick_cores(dt: float) -> void:
+	var keep := []
+	for c in cores:
+		c.t += dt
+		var dv := Vector2(pos.x - c.x, pos.y - c.y)
+		var d := maxf(1.0, dv.length())
+		if alive and d < BUD_MAG + 10.0 + (30.0 if c.pull > 0.0 else 0.0):
+			c.pull = minf(1.0, c.pull + dt * 3.0)
+			var acc: float = 700.0 * (0.4 + c.pull)
+			c.vx += dv.x / d * acc * dt
+			c.vy += dv.y / d * acc * dt
+			c.vx *= 1.0 - dt * 3.0
+			c.vy *= 1.0 - dt * 3.0
+			if d < BUD_GET + 4.0:
+				_catch_core(c)
+				continue
+		else:
+			c.pull = 0.0
+			c.vx += (sin(c.t * 1.7) * 10.0 - c.vx) * minf(1.0, dt * 2.0)
+			c.vy += (BUD_FALL * 0.8 - c.vy) * minf(1.0, dt * 1.4)
+		c.x = clampf(c.x + c.vx * dt, 8.0, W - 8.0)
+		c.y += c.vy * dt
+		if rng.randf() < dt * 14.0:
+			part(c.x + rng.randf_range(-5, 5), c.y + rng.randf_range(-5, 5), 0.0, -14.0, 0.3, 1.0, "spark", CORE_GOLD)
+		if c.y <= H + 14.0: keep.append(c)
+	cores = keep
+
+func _catch_core(c: Dictionary) -> void:
+	var n := 0
+	for i in CORE_GIFT:
+		if not add_plate(c.x, c.y): break
+		n += 1
+	add_score((CORE_PTS + (0.0 if n > 0 else CORE_PTS)) * chain_mult())   # a full shell takes the core as score
+	spark(c.x, c.y, 20, CORE_GOLD, 200.0)
+	spark(pos.x, pos.y, 12, Color8(255, 215, 154), 160.0)
+	flash = maxf(flash, 0.1)
+
+func _draw_cores() -> void:
+	for c in cores:
+		var k := "st_core%d" % (int(c.t * 6.0) % 4)
+		var p := Vector2(c.x, c.y)
+		# white corner brackets breathe round it, like every pickup
+		var pulse := 0.75 + 0.25 * sin(c.t * 7.0)
+		var q := roundf(11.0 + 1.5 * pulse)
+		var col := Color(1, 1, 1, 0.6 + 0.35 * pulse)
+		for sx in [-1.0, 1.0]:
+			for sy in [-1.0, 1.0]:
+				var o := (p + Vector2(sx * q, sy * q)).round()
+				draw_rect(Rect2(o.x - (3.0 if sx > 0 else 0.0), o.y, 4, 1), col)
+				draw_rect(Rect2(o.x, o.y - (3.0 if sy > 0 else 0.0), 1, 4), col)
+		_spr(k, p)
+		_spr(k + "_glow", p, 1.0, Color(1, 1, 1, 0.45 + 0.3 * pulse))
 
 func spark(x: float, y: float, n: int, col: Color, spd: float) -> void:
 	for i in n:
@@ -1166,7 +1245,7 @@ func _check(name: String, ok: bool) -> void:
 	if not ok: _fails += 1
 
 func _reset() -> void:
-	shots.clear(); foes.clear(); bolts.clear(); shards.clear(); lasers.clear(); parts.clear()
+	shots.clear(); foes.clear(); bolts.clear(); shards.clear(); lasers.clear(); parts.clear(); cores.clear()
 	dim = 0.0; shake = 0.0; boss = null; plate = {}
 	for i in 3: rings[i].fill(null)
 	pos = START; alive = true; inv = 0.0; enter_t = 0.0; lives = LIVES; score = 0; chain = 0; streak = 0
@@ -1376,7 +1455,9 @@ func _draw() -> void:
 	draw_set_transform(Vector2(-round(pan), 0) + sk)
 	if dim > 0.005: draw_rect(Rect2(-PAN, 0, W + 2 * PAN, H), Color8(6, 4, 10, int(255 * minf(1.0, dim))))
 	for f in foes:
-		if f.cache: _spr(("st_pod1" if f.hp < f.hp0 * 0.5 else "st_pod0"), Vector2(f.x, f.y), f.scale)
+		if not f.cache: continue
+		if f.drw.is_valid(): f.drw.call(f)   # caches sit under the enemies (the vault draws itself)
+		else: _spr(("st_pod1" if f.hp < f.hp0 * 0.5 else "st_pod0"), Vector2(f.x, f.y), f.scale)
 	for f in foes:
 		if f.cache: continue
 		var c3 := Vector2(f.x, f.y)
@@ -1392,6 +1473,7 @@ func _draw() -> void:
 		else: _spr(f.key, c3)
 	_draw_warnings()
 	_draw_parts()
+	_draw_cores()
 	for b in bolts:
 		_spr_half("pb_shot_%d" % (int(t * 14.0 + b.x * 0.3) & 1), Vector2(b.x, b.y))
 	if alive:

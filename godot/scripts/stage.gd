@@ -88,6 +88,16 @@ func _gate_wait(dt: float) -> bool:
 		"D": cap = 4.0
 		"d": thr = 1.4; cap = 4.0
 		"H": pass
+		"W":
+			# the hush waits while the wave Warden is up and not leaving, up to 4 s
+			var up := false
+			for f in g.foes:
+				if f.tag == "warden" and not f.dead and not f.gone and not f.d.get("leaving", false): up = true
+			if up and wait_t < 4.0:
+				wait_t += dt
+				return true
+			wait_t = 0.0
+			return false
 		_:
 			wait_t = 0.0
 			return false
@@ -557,7 +567,7 @@ func shell(x: float, o: Dictionary):
 				g.fire(m3.x, m3.y, g.aim(m3.x, m3.y), 225.0, true, 3))
 	return f
 
-# supply pod: falls slowly, never shoots, you fly over it; shoot it open (medals and the graft core come later)
+# supply pod: falls slowly, never shoots, you fly over it; shoot it open (a core pod drops a graft core; medals later)
 func supply_pod(x: float, o: Dictionary):
 	var f = g.new_foe("st_pod0", x, -34.0, 30.0, 800)
 	f.cache = true
@@ -565,6 +575,7 @@ func supply_pod(x: float, o: Dictionary):
 	f.scale = 1.3
 	f.boxes = [Vector3(-15, 0, 12), Vector3(0, 0, 12), Vector3(15, 0, 12)]
 	f.d = {"core": o.get("core", false)}
+	if f.d.core: f.after_die = func(e): g.drop_core(e.x, e.y)
 	f.upd = func(e, dt):
 		e.y += 40.0 * dt
 		e.x = x + sin(e.t * 0.9) * 3.0
