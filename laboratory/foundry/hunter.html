@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>Hunter | Socket inspection</title>
+<style>
+*{box-sizing:border-box}body{background:#101418;color:#ece4d6;font:16px/1.55 system-ui;margin:4vh auto;width:min(970px,94%)}main{display:grid;grid-template-columns:1.35fr 1fr;gap:28px}h1{font-size:32px;margin:0 0 20px}small,output{color:#86d6db;font:14px monospace}canvas{width:100%;background:#080c10;border:1px solid #36434b}section{padding:20px;background:#1a2127;border-radius:8px}label{display:block;margin-bottom:14px}input[type=range]{width:100%;accent-color:#8edce3}button{padding:9px 14px;background:#b6dde0;border:none;border-radius:4px;color:#101418;font-weight:600}p{font-size:14px;color:#c3cacf}b{margin-right:12px} @media(max-width:710px){main{display:block}}
+</style>
+<small>GRAFT / HIGH ORBIT &nbsp; &middot; &nbsp; FOUNDRY</small>
+<h1>Hunter socket inspection</h1>
+<main><div><canvas width="600" height="720" aria-label="Hunter with attachment and plate guides"></canvas></div>
+<section><label>Bank <output id="degrees"></output><input id="bank" type="range" min="-45" max="45" step="15" value="0"></label>
+<label>Focus pose <output id="state"></output><input id="pose" type="range" min="0" max="3" step="1" value="0"></label>
+<label><input type="checkbox" id="focus"> Focus input</label>
+<label><input type="checkbox" id="plates" checked> 36 plate centers</label>
+<label><input type="checkbox" id="hooks" checked> Attachment points</label>
+<button id="toggle">Run rings</button> <button id="reset">Reset</button>
+<p id="info"></p>
+<p><b style="color:#ff645d">Heart</b><b style="color:#92efff">Bolts</b><b style="color:#f3ca82">Sashes</b><b style="color:#acffbb">Chains</b><b style="color:#cfaaff">Nozzles</b></p>
+<p>Pose changes artwork. Focus input sets bolt spacing and ring compression. Inspect them separately during transitions. The circles mark slot centers, not plate artwork.</p>
+<a href="Hunter.sockets.json" style="color:#93dce3">Socket data</a></section></main>
+<script>
+/*PAYLOAD*/
+const $=id=>document.getElementById(id), c=document.querySelector('canvas').getContext('2d');
+const images={}, rotation=[0,0,0];
+let scale=1, run=false, last=0;
+function dot(x,y,r,color){
+ c.strokeStyle=color;c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.stroke();
+}
+function draw(){
+ const f=rig.frames.find(a=>a.pose===+$('pose').value && a.angle===+$('bank').value);
+ $('degrees').value=f.angle+' degrees';$('state').value=f.pose+' / 3';
+ $('info').textContent=f.key+' | heart ('+f.pivot.join(', ')+') | ring scale '+scale.toFixed(3);
+ c.setTransform(4,0,0,4,300,360);c.clearRect(-75,-90,150,180);c.imageSmoothingEnabled=false;
+ c.lineWidth=.35;c.strokeStyle='#27333a';
+ for(let i=-90;i<=90;i+=10){c.beginPath();c.moveTo(-75,i);c.lineTo(75,i);c.moveTo(i,-90);c.lineTo(i,90);c.stroke()}
+ const im=images[f.key];if(im.complete)c.drawImage(im,-f.pivot[0],-f.pivot[1]);
+ if($('plates').checked)for(const [x,y] of slots(rig.rings,rotation,scale))dot(x,y,1.35,'#d2efffc9');
+ c.lineWidth=.65;
+ if($('hooks').checked){
+  for(const [key,[x,y]] of Object.entries(f.offsets)){
+   const col={sash:'#f3ca82',chain:'#acffbb',nozzle:'#cfaaff'}[key.split('_')[0]];
+   if(col)dot(x,y,1.3,col);
+  }
+  for(const sign of [-1,1])dot(sign*rig.boltHalfGap[+$('focus').checked],rig.boltY,.9,'#92efff');
+ }
+ dot(0,0,rig.hitRadius,'#ff645d');
+}
+for(const key in art){const im=images[key]=new Image();im.onload=()=>requestAnimationFrame(draw);im.src=art[key]}
+function tick(now){
+ const dt=Math.min(.05,(now-last)/1000);last=now;
+ const target=rig.focusTarget[+$('focus').checked];
+ if(run || scale!==target){
+  if(run)rig.rings.forEach((r,i)=>rotation[i]+=r.spin*dt);
+  scale+=(target-scale)*Math.min(1,dt*rig.focusRate);
+  if(Math.abs(scale-target)<.00001)scale=target;
+  draw();
+ }
+ requestAnimationFrame(tick);
+}
+$('toggle').onclick=()=>{run=!run;$('toggle').textContent=run?'Pause rings':'Run rings'};
+$('reset').onclick=()=>{if(run)$('toggle').click();rotation.fill(0);$('bank').value=$('pose').value=0;$('focus').checked=false;scale=1;draw()};
+document.oninput=draw;requestAnimationFrame(tick);
+</script></html>
