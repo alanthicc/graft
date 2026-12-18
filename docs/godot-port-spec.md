@@ -45,6 +45,10 @@ off the bio stage, only the bio value is given.
 - Overgrowth: release all 36 after holding a full shell for 4 s.
 
 ## Release
+- Keys: a tap throws only the outermost ring that has plates; holding 0.4 s throws every plate. Autofire is
+  always on. Default keys: arrows or WASD, Focus Shift, release X or K, pause P; pad focus buttons 4-7,
+  release 0 and 2, pause 9.
+- Slot pick: inner ring first; inside a ring the side you graze from fills first (odd or even slots).
 - Each plate becomes a gold shard: launched outward at 200 (+80 up), slows x 0.9 per frame for 0.12 s, then
   speeds up by 900/s to 480 and turns up to 10 rad/s toward the nearest target. Life 2.6 s.
 - Shard damage 4 x relMult, where relMult = 1 + N/6 for a release of N plates.
@@ -52,7 +56,8 @@ off the bio stage, only the bio value is given.
 - Each enemy bullet inside the graze ring at the moment of release pays 100 (close-call bonus).
 
 ## Score helpers
-- Chain multiplier 1 + 0.5 x chain; the chain leaks after 6 s without a graft or release.
+- Chain multiplier 1 + 0.5 x chain. On the bio stage the chain is capped at 10, rises by 1 for each full ring
+  in a release, and leaks one step after 10 s without a graft or release.
 - Streak multiplier 1 + min(streak, 30)/10; the streak lapses after 1.1 s. Ending a streak of 8+ pays
   100 x streak x chain.
 - Point blank: a kill under 48 away pays x2 and drops 3 slow pink seeds; under 80 pays x1.5 and drops 2.
