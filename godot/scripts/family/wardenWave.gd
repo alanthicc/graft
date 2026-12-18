@@ -3,17 +3,17 @@ extends RefCounted
 # 11a7-bio-waves.js). A regular heavy (Pat, Dec 16): no boss ceremony, no banner,
 # no white wash, no bullet cancel, no shake. Numbers are the HTML's: hp 300,
 # score 8000, ty 130, 18 s life then it climbs away, arms tear off at the health
-# thirds, three acts. bio_r1 art is not in godot/art yet, so the draw is a bone
-# placeholder at the HTML boxes; swap in the sprite when the package lands.
+# thirds, three acts. Drawn with the HTML's bio_r1 bank frames (k0..k6) until the
+# Kagura-standard package lands.
 # Hooks (Dec 18): tag "warden" holds the 'W' gate (stage.gd); hit_at counts the
 # damage each arm takes (HTML wardenHitAt: a strike on an arm counts in full, a
 # body strike off-centre a third to that side), so what you shoot is what
 # breaks: an arm with 25% of the health in its own damage tears at once, and
 # at the health thirds the more-shot arm goes first. after_die pays the kill.
 
-const EYE := Vector2(-3, 30)
-const MUZ := {"L": Vector2(-65, 119), "R": Vector2(65, 119)}
-const STUMP := {"L": Vector2(-64, 39), "R": Vector2(64, 39)}
+const EYE := Vector2(-3, 21)          # art (86, 137) in bio_r1 (178 x 232), as the HTML bioAt
+const MUZ := {"L": Vector2(-67, 110), "R": Vector2(63, 110)}
+const STUMP := {"L": Vector2(-65, 30), "R": Vector2(64, 30)}
 const ARM_BOX := {"L": Vector3(-62, 82, 16), "R": Vector3(62, 82, 16)}
 const LIFE := 18.0
 
@@ -71,7 +71,7 @@ func _arm_off(st, e, sd: String) -> void:
 	e.d.once = {}
 	e.d.cyc0 = e.tt + 1.2
 	var s := -1.0 if sd == "L" else 1.0
-	e.d.falls.append({"sd": sd, "dx": 0.0, "dy": 0.0, "vx": s * 40.0, "vy": -30.0, "t": 0.0})
+	e.d.falls.append({"sd": sd, "dx": 0.0, "dy": 0.0, "vx": s * 40.0, "vy": -30.0, "t": 0.0, "k": "bio_r1_k%d" % (3 + int(e.bk))})
 
 func _lane(st, e, src: Vector2, n: int, spd: float) -> void:
 	# bioLane: paired rice straddling the aim line, 7 volleys 0.09 s apart
@@ -240,40 +240,54 @@ func _darts(st, e, sd: String) -> void:
 			if not e.dead and not e.gone:
 				g.fire(m.x, m.y, g.aim(m.x, m.y), 150.0, true, 3))
 
+# bio_r1 bank frames (178 x 233 art px), drawn as the HTML wardenDraw: a torn arm is cut out of the frame and falls
+# away as the same pixels moved whole (no rotation); seams open in glowing cracks as it is hurt
+const W := 178.0
+const H := 233.0
+const ART_ARM := {"L": Rect2(0, 143, 45, 92), "R": Rect2(133, 143, 45, 92)}
+const SEAMS := [[0.8, [[38, 92], [45, 97], [52, 98], [58, 105], [64, 111]]], [0.8, [[139, 92], [132, 97], [125, 98], [119, 105], [113, 111]]],
+	[0.55, [[70, 44], [74, 52], [71, 60], [76, 68], [74, 76]]], [0.55, [[107, 44], [103, 52], [106, 60], [101, 68], [103, 76]]],
+	[0.55, [[56, 150], [62, 157], [66, 166], [63, 176]]], [0.55, [[121, 150], [115, 157], [111, 166], [114, 176]]],
+	[0.3, [[73, 120], [69, 128], [71, 138], [77, 147]]], [0.3, [[104, 120], [108, 128], [106, 138], [100, 147]]],
+	[0.3, [[30, 108], [22, 116], [14, 121]]], [0.3, [[147, 108], [155, 116], [163, 121]]]]
+
+func _rect_pts(r: Rect2) -> Array:
+	return [[r.position.x, r.position.y], [r.end.x, r.position.y], [r.end.x, r.end.y], [r.position.x, r.end.y]]
+
 func _draw(g, e) -> void:
-	# bone placeholder until bio_r1 lands in godot/art (see header)
 	var c := Vector2(round(e.x), round(e.y))
-	var bone := Color8(216, 205, 184)
-	var dark := Color8(58, 50, 46)
-	g.glow(c + Vector2(0, -77), 22.0 + 3.0 * sin(g.t * 9.0), Color(1.0, 0.67, 0.31, 0.35))
-	g.draw_colored_polygon(PackedVector2Array([
-		c + Vector2(-46, -78), c + Vector2(46, -78), c + Vector2(58, 30),
-		c + Vector2(30, 96), c + Vector2(-30, 96), c + Vector2(-58, 30)]), dark)
-	g.draw_colored_polygon(PackedVector2Array([
-		c + Vector2(-38, -70), c + Vector2(38, -70), c + Vector2(48, 24),
-		c + Vector2(24, 88), c + Vector2(-24, 88), c + Vector2(-48, 24)]), bone)
-	for sd in ["L", "R"]:
-		var s := -1.0 if sd == "L" else 1.0
-		if e.d.arms[sd]:
-			g.draw_colored_polygon(PackedVector2Array([
-				c + Vector2(s * 44, 36), c + Vector2(s * 84, 44),
-				c + Vector2(s * 78, 128), c + Vector2(s * 50, 122)]), bone)
-		else:
-			g.glow(c + STUMP[sd] + Vector2(0, 2), 12.0 + 3.0 * sin(g.t * 13.0), Color(1.0, 0.55, 0.16, 0.6))
+	var tl := Vector2(round(c.x - W / 2.0), round(c.y - H / 2.0))
+	var k := "bio_r1_k%d" % (3 + int(e.bk))
+	# the engine wash behind its crest, flaring as it withdraws
+	g.glow(tl + Vector2(87, 30), (34.0 if e.d.leaving else 22.0) + 3.0 * sin(g.t * 9.0), Color(1.0, 0.67, 0.31, 0.55 if e.d.leaving else 0.35))
+	var gl := Color(1, 1, 1, clampf(0.8 + 0.5 * sin(e.t * 4.0), 0.0, 1.0))
+	if e.d.arms.L and e.d.arms.R:
+		g._spr(k, c)
+		g._spr(k + "_glow", c, 1.0, gl)
+	else:
+		var x0 := 0.0 if e.d.arms.L else 45.0
+		var x1 := W if e.d.arms.R else 133.0
+		for kk in [[k, Color.WHITE], [k + "_glow", gl]]:
+			g.spr_poly(kk[0], c, _rect_pts(Rect2(0, 0, W, 143)), Vector2.ZERO, kk[1])
+			g.spr_poly(kk[0], c, _rect_pts(Rect2(x0, 143, x1 - x0, H - 143)), Vector2.ZERO, kk[1])
 	for q in e.d.falls:
-		var s2 := -1.0 if q.sd == "L" else 1.0
-		var o := Vector2(round(q.dx), round(q.dy))
-		g.draw_colored_polygon(PackedVector2Array([
-			c + o + Vector2(s2 * 44, 36), c + o + Vector2(s2 * 84, 44),
-			c + o + Vector2(s2 * 78, 128), c + o + Vector2(s2 * 50, 122)]),
-			Color(bone, clampf((1.6 - q.t) * 1.5, 0.0, 1.0)))
+		g.spr_poly(q.get("k", k), c, _rect_pts(ART_ARM[q.sd]), Vector2(q.dx, q.dy), Color(1, 1, 1, clampf((1.6 - q.t) * 1.5, 0.0, 1.0)))
+	# seams, opened as it is hurt
 	var hf: float = clampf(e.hp / e.hp0, 0.0, 1.0)
-	if hf < 0.8:
-		g.draw_line(c + Vector2(-40, -15), c + Vector2(-18, 4), Color8(255, 150, 50), 1.0)
-		g.draw_line(c + Vector2(40, -15), c + Vector2(18, 4), Color8(255, 150, 50), 1.0)
-	if hf < 0.55:
-		g.draw_line(c + Vector2(-14, -63), c + Vector2(-8, -31), Color8(255, 150, 50), 1.0)
-		g.draw_line(c + Vector2(14, -63), c + Vector2(8, -31), Color8(255, 150, 50), 1.0)
+	for sm in SEAMS:
+		if hf >= sm[0]: continue
+		var kk2: float = minf(1.0, (sm[0] - hf) / 0.12)
+		var pts: Array = sm[1]
+		var pulse := 0.75 + 0.25 * sin(g.t * 6.0 + pts[0][0])
+		for i in range(1, pts.size()):
+			var a := tl + Vector2(pts[i - 1][0], pts[i - 1][1])
+			var b := tl + Vector2(pts[i][0], pts[i][1])
+			g.draw_line(a, b, Color(Color8(26, 4, 6), 0.8 * kk2), 2.0)
+			g.draw_line(a, b, Color(1.0, 0.85, 0.54, 0.6 * kk2 * pulse), 1.0)
+		for p in pts: g.glow(tl + Vector2(p[0] + 0.5, p[1] + 0.5), 4.0, Color(1.0, 0.59, 0.2, 0.3 * kk2 * pulse))
+	for sd in ["L", "R"]:
+		if not e.d.arms[sd]:
+			g.glow(c + STUMP[sd] + Vector2(0, 2), 12.0 + 3.0 * sin(g.t * 13.0), Color(1.0, 0.55, 0.16, 0.6))
+			g.glow(c + STUMP[sd] + Vector2(0, 2), 4.0, Color(1.0, 0.88, 0.67, 0.8))
 	if e.d.act >= 2 or e.d.flare > 0.0:
-		g.glow(c + EYE, 14.0 + 3.0 * sin(g.t * 14.0) + 40.0 * e.d.flare, Color(1.0, 0.6, 0.16, 0.6))
-	g.glow(c + EYE, 5.0, Color(1.0, 0.85, 0.6, 0.9))
+		g.glow(c + EYE, 14.0 + 3.0 * sin(g.t * 14.0) + 40.0 * e.d.flare, Color(1.0, 0.6, 0.16, 0.55 + 0.4 * minf(1.0, e.d.flare * 2.0)))

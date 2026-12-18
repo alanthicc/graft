@@ -1568,13 +1568,7 @@ func _draw() -> void:
 	for f in foes:
 		if f.cache: continue
 		var c3 := Vector2(f.x, f.y)
-		if f.draw_kind == "shell":
-			var gap: float = round(f.d.op * 18.0)
-			_spr("bio_r5_F", c3)
-			_spr("bio_r5_S", c3)
-			_spr("bio_r5_L", c3 - Vector2(gap, 0))
-			_spr("bio_r5_R", c3 + Vector2(gap, 0))
-		elif f.draw_kind == "none": continue
+		if f.draw_kind == "none": continue
 		elif f.drw.is_valid(): f.drw.call(f)
 		elif f.banked: _spr(f.key + str(f.bk + 3), c3)
 		else: _spr(f.key, c3)

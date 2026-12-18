@@ -533,6 +533,51 @@ func shell_open(tt: float) -> float:
 	if q < 2.0: return 1.0 - (q - 1.6) / 0.4
 	return 0.0
 
+# Each half is a part of its own (Pat, Dec 12: "platelets that ablate off, broken along the seams of the shell. Like
+# little puzzle pieces"): as a half is hurt its 15 plates come off lowest first, baring the muscle; shot off, the rest
+# go at once and that side's two bared orbs fire aimed rice pairs. Halves: 20 hp, 500 points, 6 medals, r22 at
+# (+/-44, -2) riding the slide. Under the halves, four energy channels fill with amber light from the orbs to the
+# muzzle as it opens (Pat: "a glow that fills the line to the cannon"). Kagura builds on this with halves off.
+const SHELL_ORBS := {"L": [Vector2(46, 28), Vector2(47, 46)], "R": [Vector2(84, 28), Vector2(83, 46)]}
+const SHELL_PLATES := {"L": [["bio_r5_Lp0", 42, 86], ["bio_r5_Lp1", 43, 76], ["bio_r5_Lp2", 21, 77], ["bio_r5_Lp3", 46, 62],
+	["bio_r5_Lp4", 23, 68], ["bio_r5_Lp5", 33, 55], ["bio_r5_Lp6", 11, 59], ["bio_r5_Lp7", 50, 45], ["bio_r5_Lp8", 10, 38],
+	["bio_r5_Lp9", 25, 45], ["bio_r5_Lp10", 46, 31], ["bio_r5_Lp11", 28, 24], ["bio_r5_Lp12", 19, 15], ["bio_r5_Lp13", 48, 13],
+	["bio_r5_Lp14", 29, 7]], "R": [["bio_r5_Rp0", 89, 86], ["bio_r5_Rp1", 86, 76], ["bio_r5_Rp2", 107, 68], ["bio_r5_Rp3", 117, 57],
+	["bio_r5_Rp4", 84, 62], ["bio_r5_Rp5", 102, 45], ["bio_r5_Rp6", 95, 54], ["bio_r5_Rp7", 80, 45], ["bio_r5_Rp8", 119, 37],
+	["bio_r5_Rp9", 103, 31], ["bio_r5_Rp10", 91, 25], ["bio_r5_Rp11", 110, 15], ["bio_r5_Rp12", 78, 17], ["bio_r5_Rp13", 97, 22],
+	["bio_r5_Rp14", 101, 7]]}
+const SHELL_CRACK_L := [[58, 61], [60, 64], [62, 68], [61, 72], [63, 77], [62, 82], [64, 87], [64, 92]]
+const SHELL_CRACK_R := [[72, 61], [70, 64], [68, 68], [69, 73], [67, 78], [68, 83], [66, 88], [66, 92]]
+var shell_veins := []   # four channels as whole art pixels in bio_r5 (130 x 98), built once
+
+func _shell_veins() -> Array:
+	if not shell_veins.is_empty(): return shell_veins
+	var pts := [
+		[[46, 28], [49, 31], [51, 35], [49, 40], [50, 45], [53, 50], [54, 55], [56, 59]] + SHELL_CRACK_L,
+		[[47, 46], [50, 48], [51, 52], [54, 55], [56, 59]] + SHELL_CRACK_L.slice(0, 5),
+		[[84, 28], [81, 31], [79, 35], [81, 40], [80, 45], [77, 50], [76, 55], [74, 59]] + SHELL_CRACK_R,
+		[[83, 46], [80, 48], [79, 52], [76, 55], [74, 59]] + SHELL_CRACK_R.slice(0, 5)]
+	for ps in pts:
+		var P: Array = [ps[0]] + ps + [ps[ps.size() - 1]]
+		var out: Array[Vector2] = []
+		for i in range(1, P.size() - 2):
+			for st in 10:
+				var tt := st / 10.0
+				var a := Vector2(P[i - 1][0], P[i - 1][1])
+				var b := Vector2(P[i][0], P[i][1])
+				var c := Vector2(P[i + 1][0], P[i + 1][1])
+				var d := Vector2(P[i + 2][0], P[i + 2][1])
+				var q := 0.5 * (2.0 * b + (c - a) * tt + (2.0 * a - 5.0 * b + 4.0 * c - d) * tt * tt + (3.0 * b - a - 3.0 * c + d) * tt * tt * tt)
+				q = q.round()
+				if out.is_empty() or out[out.size() - 1] != q: out.append(q)
+		shell_veins.append(out)
+	return shell_veins
+
+func shell_fill(tt: float) -> float:
+	if tt < 0.3: return 0.0
+	var q := fmod(tt - 0.3, 2.6)
+	return clampf((q - 0.04) / 0.32, 0.0, 1.0) if q < 1.6 else 1.0
+
 func shell(x: float, o: Dictionary):
 	x = spread_x(x, 70.0)
 	var f = g.new_foe("bio_r5", x, -70.0, o.get("hp", 50.0), 2000)
@@ -540,11 +585,22 @@ func shell(x: float, o: Dictionary):
 	f.heavy = 1.0
 	f.hold = o.get("hold", 7.0)
 	f.boxes = [Vector3(0, 0, 34)]
-	f.draw_kind = "shell"
+	f.draw_kind = ""
+	f.drw = func(e): _draw_shell(e)
+	var halves: bool = o.get("halves", true)
 	var ty: float = o.get("ty", 125.0)
 	var ph: float = g.rng.randf() * TAU
-	f.d = {"spin": 0.0, "op": 0.0, "ring": -1}
+	f.d = {"spin": 0.0, "op": 0.0, "ring": -1, "brk": {"L": false, "R": false}, "pl": {"L": 0, "R": 0}, "falls": [],
+		"halves": halves}
 	f.upd = func(e, dt):
+		for q in e.d.falls:
+			var k := pow(0.965, dt * 60.0)
+			q.vx *= k
+			q.vy = q.vy * k + 90.0 * dt
+			q.x += q.vx * dt
+			q.y += q.vy * dt
+			q.life -= dt
+		e.d.falls = e.d.falls.filter(func(q): return q.life > 0.0)
 		if e.t >= e.hold:
 			e.y -= minf(320.0, (e.t - e.hold) * 420.0) * dt
 			e.d.op = maxf(0.0, e.d.op - dt * 2.5)
@@ -557,7 +613,7 @@ func shell(x: float, o: Dictionary):
 		var w := shell_open(e.tt)
 		e.d.op = w * w * (3.0 - 2.0 * w)
 		var gap: float = round(e.d.op * 18.0)
-		e.boxes = [Vector3(0, 0, 34), Vector3(-40 - gap, 0, 22), Vector3(40 + gap, 0, 22)]
+		if not e.d.halves: e.boxes = [Vector3(0, 0, 34), Vector3(-40 - gap, 0, 22), Vector3(40 + gap, 0, 22)]
 		var cyc := fmod(e.tt - 0.6, 2.6)
 		if e.tt > 0.6 and cyc < 1.3:
 			every(e, "sp", 0.15, 0.6, func():
@@ -570,11 +626,117 @@ func shell(x: float, o: Dictionary):
 			e.d.ring = rn
 			var m2 := at(e, "bio_r5", 62, 36)
 			for q in 10: g.fire(m2.x, m2.y, PI / 2.0 + (q + (rn % 2) * 0.5) * TAU / 10.0, 58.0, false, 0)
+		# a side whose half was shot off: its two bared orbs fire aimed rice pairs (the weapons were under the shell)
+		for sd in ["L", "R"]:
+			if e.d.brk[sd]:
+				every(e, "orb" + sd, 1.5, 0.3 if sd == "L" else 1.05, func():
+					for u in SHELL_ORBS[sd]:
+						var mo := at(e, "bio_r5", u.x, u.y)
+						var a0: float = g.aim(mo.x, mo.y)
+						for wv in [-0.09, 0.09]: g.fire(mo.x, mo.y, a0 + wv, 110.0, false, 1))
 		every(e, "dart", 2.8, 2.2, func():
-			for u in [30.0 - gap, 101.0 + gap]:
-				var m3 := at(e, "bio_r5", u, 12)
+			for pr in [["L", 30.0 - gap], ["R", 101.0 + gap]]:
+				if e.d.brk[pr[0]]: continue
+				var m3 := at(e, "bio_r5", pr[1], 12)
 				g.fire(m3.x, m3.y, g.aim(m3.x, m3.y), 225.0, true, 3))
+	if halves:
+		for sd in ["L", "R"]:
+			var h = g.new_foe("bio_r5_" + sd, x, -70.0, o.get("half_hp", 20.0), 500)
+			h.parent = f
+			h.touch = false
+			h.draw_kind = "none"
+			h.buds = 6
+			h.boxes = [Vector3(0, 0, 22)]
+			h.d = {"side": sd}
+			h.upd = func(q, _dt):
+				var p = q.parent
+				if p.dead or p.gone:
+					q.gone = true
+					return
+				q.x = p.x + (-1.0 if sd == "L" else 1.0) * (44.0 + round(p.d.op * 18.0))
+				q.y = p.y - 2.0
+				# one plate off for each share of damage, never the last one (that goes when the half is shot off)
+				var n: int = SHELL_PLATES[sd].size()
+				var want := mini(n - 1, int(floor(n * (1.0 - maxf(0.0, q.hp) / q.hp0))))
+				while p.d.pl[sd] < want:
+					_shell_plate_off(p, sd, p.d.pl[sd], 1.0)
+					p.d.pl[sd] += 1
+			h.after_die = func(q): _shell_half_gone(q.parent, sd)
 	return f
+
+func _shell_half_gone(e, sd: String) -> void:
+	e.d.brk[sd] = true
+	e.d["em_orb" + sd] = e.tt + 0.6
+	var s := -1.0 if sd == "L" else 1.0
+	var d: float = round(e.d.op * 18.0)
+	var x: float = round(e.x) + s * d
+	var y: float = round(e.y)
+	for v in [-18.0, 6.0, 26.0]:
+		later(g.rng.randf() * 0.12, func(): g.explode(x + s * 26.0, y + v, 0.6))
+	while e.d.pl[sd] < SHELL_PLATES[sd].size():
+		_shell_plate_off(e, sd, e.d.pl[sd], 1.8)
+		e.d.pl[sd] += 1
+
+# one plate comes off where it was drawn and flies out from the spine and down, no spin (one pixel size)
+func _shell_plate_off(e, sd: String, i: int, kick: float) -> void:
+	var pl: Array = SHELL_PLATES[sd][i]
+	var s := -1.0 if sd == "L" else 1.0
+	var d: float = round(e.d.op * 18.0)
+	var ov := Vector2(pl[1] - 65.0, pl[2] - 49.0)
+	var r := maxf(1.0, ov.length())
+	e.d.falls.append({"key": pl[0], "x": round(e.x) + s * d, "y": round(e.y), "life": 1.1,
+		"vx": (ov.x / r * 45.0 + s * 25.0) * kick * g.rng.randf_range(0.7, 1.3),
+		"vy": (ov.y / r * 30.0 + g.rng.randf_range(-30.0, 15.0)) * kick})
+
+func _draw_shell(e) -> void:
+	var c := Vector2(e.x, e.y)
+	var gap: float = round(e.d.op * 18.0)
+	var brk: Dictionary = e.d.brk
+	var pl: Dictionary = e.d.pl
+	if gap < 1.0 and not brk.L and not brk.R and pl.L == 0 and pl.R == 0:
+		g._spr("bio_r5", c)
+	else:
+		g._spr("bio_r5_F", c)
+		g._spr("bio_r5_S", c)
+		_draw_shell_veins(e)
+		for sd in ["L", "R"]:
+			if brk[sd]: continue
+			var cc := c + Vector2(-gap if sd == "L" else gap, 0)
+			if pl[sd] == 0: g._spr("bio_r5_" + sd, cc)
+			else:
+				var P: Array = SHELL_PLATES[sd]
+				for i in range(pl[sd], P.size()): g._spr(P[i][0], cc)
+	for q in e.d.falls:
+		g._spr(q.key, Vector2(round(q.x), round(q.y)), 1.0, Color(1, 1, 1, minf(1.0, q.life / 1.1 * 2.5)))
+
+func _draw_shell_veins(e) -> void:
+	var brk: Dictionary = e.d.brk
+	var on := clampf((e.d.op - 0.2) * 1.25, 0.0, 1.0)
+	if on <= 0.0 and not brk.L and not brk.R: return
+	var o := Vector2(round(e.x) - 65.0, round(e.y) - 49.0)
+	var fl := shell_fill(e.tt)
+	var V := _shell_veins()
+	var groove := Color8(26, 4, 6)
+	for v in V.size():
+		var bare: bool = brk["L" if v < 2 else "R"]
+		var lit := maxf(on, 0.7) if bare else on
+		if lit <= 0.0: continue
+		var pth: Array = V[v]
+		for p in pth: g.draw_rect(Rect2(o.x + p.x - 1.0, o.y + p.y, 3, 1), Color(groove, 0.75 * minf(1.0, lit)))
+		var n: int = mini(pth.size() - 1, int(floor((1.0 if bare else fl) * pth.size())))
+		for i2 in n + 1: g.draw_rect(Rect2(o + pth[i2], Vector2(1, 1)), Color(1.0, 0.85, 0.54, 0.55 * lit))
+		var i3 := v & 1
+		while i3 <= n:
+			var sh := 0.8 + 0.2 * sin(i3 * 0.45 - e.tt * 7.0 + v)
+			g.glow(o + pth[i3] + Vector2(0.5, 0.5), 2.6, Color(1.0, 0.65, 0.24, 0.22 * lit * sh))
+			i3 += 3
+		if n < pth.size() - 1: g.glow(o + pth[n] + Vector2(0.5, 0.5), 4.5, Color(1.0, 0.8, 0.47, 0.35 * lit))
+	for sd in ["L", "R"]:
+		var l := maxf(on, 0.7) if brk[sd] else on
+		if l <= 0.0: continue
+		for u in SHELL_ORBS[sd]:
+			g.glow(o + u + Vector2(0.5, 0.5), 6.0, Color(1.0, 0.65, 0.24, 0.22 * l))
+			g.glow(o + u + Vector2(0.5, 0.5), 2.0, Color(1.0, 0.9, 0.67, 0.45 * l))
 
 # supply pod: falls slowly, never shoots, you fly over it; shoot it open for a burst of 14 medals (a core pod also
 # drops a graft core)

@@ -12,6 +12,7 @@ func spawn(st, a: Array) -> void:
 	var g = st.g
 	var o: Dictionary = a[1] if a.size() > 1 else {}
 	if not o.has("hp"): o["hp"] = 70.0
+	o["halves"] = false   # Kagura keeps the single 3-box hull; only the split shell breaks into halves
 	var f = st.shell(float(a[0]) if a.size() > 0 else 180.0, o)
 	f.value = 3000
 	f.draw_kind = ""
