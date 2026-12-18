@@ -90,8 +90,8 @@ def generate(dest):
     print('PASS archive + 11 hashes, exact neutral, seven banks, paired fixed apertures, ports and charge mask')
 
 
-def build():
-    project = spear.build(OUT, with_audit=False)
+def build(out=OUT, with_audit=None):
+    project = spear.build(out, with_audit=False)
     dest = project/'lancer'
     dest.mkdir(exist_ok=True)
     for filename in [*(f'{mode}.png' for mode in spear.MODES),'charge.png','Lancer.rig.json']:
@@ -103,12 +103,15 @@ def build():
     code = spear.patch(code,'\t\telif f.key == "bio_r4_k":',
                        '\t\telif f.key == "bio_lc_k": lancer_draw(f,c3)\n\t\telif f.key == "bio_r4_k":')
     game.write_text(code+'\n'+(HERE/'lancer.gd').read_text(),encoding='utf8')
-    if '--audit' in sys.argv:
-        dst = OUT/'audit'
+    if with_audit is None:
+        with_audit = '--audit' in sys.argv
+    if with_audit:
+        dst = out/'audit'
         shutil.copytree(project,dst,dirs_exist_ok=True,ignore=shutil.ignore_patterns('.godot'))
         game = dst/'scripts/game.gd'
         code = game.read_text(encoding='utf8').replace('func _process(delta:', 'func original_process(delta:').replace('func _draw() -> void:', 'func audit_draw() -> void:')
         game.write_text(code+'\n'+(HERE/'lancer_audit.gd').read_text(),encoding='utf8')
+    return project
 
 
 if __name__ == '__main__':

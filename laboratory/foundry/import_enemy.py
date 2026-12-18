@@ -86,7 +86,7 @@ def import_enemy(root,name):
             require(cell.getpixel((min(int(u*w),w-1),min(int(v*h),h-1)))[3]>=128,f'Uncovered socket {key}')
         frames.append(cell)
     images={}
-    for mode,scale in [(1,2),(2,1),(3,1)]:
+    for mode,scale in [(1,spec.get('classicScale',2)),(2,1),(3,1)]:
         W,H=spec['runtime']
         require(W%scale==H%scale==0,'Noninteger scale')
         W,H=W//scale,H//scale
