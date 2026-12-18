@@ -6,7 +6,9 @@ extends RefCounted
 # streaks, and close debris rushing past. Everything stays well under the bullets'
 # brightness. The whole layer slides with the side pan at half speed; the tether
 # and satellites a quarter more, the near debris the full pan.
-# Not yet ported: the eclipse limb and settlement lights, the Ossuary wreck.
+# When the Ossuary falls, its burnt wreck sinks toward the planet through 5 sizes made
+# at art size (16b5-bio-wreck.js), and two seconds on the moon's eclipse limb crosses
+# the planet while settlement lights flare and some go dark for good (16b2).
 
 var g
 var scroll := 0.0
@@ -29,6 +31,18 @@ const TETH_Z := [[0.800, -57.341, 248.371, 79.00, 136.50], [0.850, -60.925, 263.
 	[1.100, -78.844, 341.511, 109.00, 188.00]]
 
 var dust: Array = []
+# eclipse and settlement lights
+const ECL_CROSS := 9.0
+var ecl_on := false
+var ecl_t0 := 0.0
+var lights: Array = []
+# the Ossuary wreck
+const WRECK_STEPS := [1.0, 0.74, 0.54, 0.4, 0.3]
+const WRECK_AT := [0.0, 2.2, 5.5, 9.5, 14.0]
+const WRECK_LEN := 22.0
+const WRECK_EMBERS := [[140, 160], [121, 174], [100, 160], [96, 210], [146, 210], [121, 240]]
+var wreck := {}
+var wreck_tex: Array = []
 
 func _init(game) -> void:
 	g = game
@@ -106,9 +120,173 @@ func draw(pan: float) -> void:
 	var pf := k - pi
 	_blit("bio_pl_%02d" % pi, ox - 45, 0)
 	if pf > 0.01: _blit("bio_pl_%02d" % (pi + 1), ox - 45, 0, pf)
+	_eclipse(ox, bt)
+	_wreck(ox - pan * 0.25, bt)
 	_mid_layers(ox, pan, bt)
 	_streaks(ox)
 	_near(ox, pan, bt)
+
+# ---------------------------------------------------------------- eclipse and settlement lights
+
+func eclipse_start() -> void:
+	ecl_on = true
+	ecl_t0 = g.t + 2.0
+
+func _light_field() -> Array:
+	if not lights.is_empty(): return lights
+	var towns := [[70, 432, 30, 12, 30, 11, INF], [122, 502, 20, 10, 18, 23, 5.2], [188, 382, 24, 10, 20, 37, INF],
+		[218, 472, 16, 9, 12, 41, 6.4], [96, 576, 24, 10, 14, 53, INF], [36, 548, 13, 8, 7, 67, INF],
+		[152, 612, 16, 7, 8, 71, INF]]
+	for tw in towns:
+		var sd: int = tw[5]
+		for i in int(tw[4]):
+			var a := hash01(sd * 131 + i * 17) * TAU
+			var r := pow(hash01(sd * 137 + i * 19), 1.6)
+			lights.append({"x": tw[0] + cos(a) * r * tw[2], "y": tw[1] + sin(a) * r * tw[3],
+				"s": 0.9 + hash01(sd + i * 3) * 0.9, "a": 0.35 + hash01(sd + i * 7) * 0.65,
+				"die": float(tw[6]) + hash01(sd + i * 11) * 1.6})
+	var rivers := [[[238, 302], [212, 362], [192, 432], [162, 512], [136, 592]],
+		[[18, 392], [54, 442], [70, 502], [54, 572]],
+		[[152, 622], [186, 562], [206, 502], [228, 432]]]
+	for li in rivers.size():
+		var line: Array = rivers[li]
+		for sg in line.size() - 1:
+			var p0: Array = line[sg]
+			var p1: Array = line[sg + 1]
+			var n := maxi(2, roundi(Vector2(p1[0] - p0[0], p1[1] - p0[1]).length() / 9.0))
+			for i in n:
+				var u := (i + hash01(li * 211 + sg * 31 + i * 13) * 0.7) / n
+				if hash01(li * 223 + sg * 37 + i * 17) < 0.3: continue
+				lights.append({"x": p0[0] + (p1[0] - p0[0]) * u + (hash01(li + i * 3 + sg) - 0.5) * 5.0,
+					"y": p0[1] + (p1[1] - p0[1]) * u + (hash01(li + i * 5 + sg) - 0.5) * 4.0,
+					"s": 0.8 + hash01(li * 7 + i + sg) * 0.8, "a": 0.3 + hash01(li * 11 + i * 3) * 0.6,
+					"die": (6.0 + hash01(i * 7 + sg) * 1.8) if (li == 2 and sg > 1) else INF})
+	return lights
+
+func _ecl_alpha(d: float) -> float:
+	# the HTML's radial gradient: 0.62 out to 170, 0.5 at 256, nothing at 275
+	if d <= 170.0: return 0.62
+	if d <= 256.1: return lerpf(0.62, 0.5, (d - 170.0) / 86.1)
+	if d <= 275.0: return lerpf(0.5, 0.0, (d - 256.1) / 18.9)
+	return 0.0
+
+func _eclipse(ox: float, bt: float) -> void:
+	if ecl_on and bt < ecl_t0 - 4.0: ecl_on = false     # a new run started under us
+	var age := (bt - ecl_t0) if ecl_on else -1.0
+	if age >= 0.0 and age < ECL_CROSS + 2.0:
+		var u := clampf(age / ECL_CROSS, 0.0, 1.0)
+		var ease := u * u * (3.0 - 2.0 * u)
+		var cx: float = ox - 270.0 + ease * (g.W + 540.0)
+		var cy := 470.0
+		var fade := minf(1.0, minf(age / 1.5, (ECL_CROSS + 2.0 - age) / 2.0))
+		# the moon's limb: a dark disc, softest at its edge
+		var rings := [0.0, 0.55, 0.8, 0.9, 0.95, 1.0]
+		var N := 56
+		for ri in rings.size() - 1:
+			for j in N:
+				var a0 := TAU * j / N
+				var a1 := TAU * (j + 1) / N
+				var pts := PackedVector2Array()
+				var cols := PackedColorArray()
+				for q in [[rings[ri], a0], [rings[ri + 1], a0], [rings[ri + 1], a1], [rings[ri], a1]]:
+					var v := Vector2(cos(q[1]) * 275.0 * q[0], sin(q[1]) * 300.0 * q[0])
+					pts.append(Vector2(cx, cy) + v)
+					cols.append(Color8(3, 4, 10, int(255.0 * _ecl_alpha(v.length()) * fade)))
+				if pts[1].x < -10 and pts[2].x < -10 and pts[0].x < -10: continue
+				if pts[1].x > g.W + 10 and pts[2].x > g.W + 10 and pts[0].x > g.W + 10: continue
+				g.draw_polygon(pts, cols)
+		# a thin bone-grey rim on the leading edge only
+		for rim in [[264.0, 289.0, 1.15, 5.0, Color8(196, 192, 178), 0.2], [268.0, 293.0, 1.05, 1.6, Color8(214, 210, 196), 0.34]]:
+			var arc := PackedVector2Array()
+			for j in 41:
+				var a: float = lerpf(-rim[2], rim[2], j / 40.0)
+				arc.append(Vector2(cx + cos(a) * rim[0], cy + sin(a) * rim[1]))
+			var rc: Color = rim[4]
+			rc.a = rim[5] * fade
+			g.draw_polyline(arc, rc, rim[3])
+	# settlement lights on the night side: they flare as the limb passes; some go dark for good
+	var base := 0.07
+	if age >= 0.0: base = (0.14 + 0.34 * sin(minf(1.0, age / ECL_CROSS) * PI)) if age < ECL_CROSS else 0.2
+	for p in _light_field():
+		var a: float = base * p.a
+		if age >= p.die: a *= maxf(0.0, 1.0 - (age - p.die) / 1.4)
+		if a < 0.01 or p.y < 150.0: continue
+		var c := Vector2(ox + p.x, p.y)
+		g.draw_circle(c, p.s * 2.6, Color8(232, 228, 214, int(255.0 * a * 0.16)))
+		g.draw_rect(Rect2(c.x - p.s / 2.0, c.y - p.s / 2.0, p.s, p.s), Color8(238, 234, 222, int(255.0 * a)))
+
+# ---------------------------------------------------------------- the Ossuary wreck
+
+func wreck_start(x: float, y: float) -> void:
+	wreck = {"t0": g.t, "x": x, "y": y}
+	eclipse_start()
+
+func _wreck_make() -> Array:
+	# the death state the fight ended in: flesh under the damaged hull, the shoulders it lost cut out,
+	# shrunk smooth to each step size at art size (never scaled in the draw)
+	var out := []
+	if not g.tex.has("bio_os_F") or not g.tex.has("bio_osd_B"): return out
+	var F: Image = g.tex.bio_os_F.get_image()
+	var B: Image = g.tex.bio_osd_B.get_image()
+	if F == null or B == null: return out
+	F.convert(Image.FORMAT_RGBA8)
+	B.convert(Image.FORMAT_RGBA8)
+	var w := F.get_width()
+	var h := F.get_height()
+	var im := Image.create(w, h, false, Image.FORMAT_RGBA8)
+	im.blend_rect(F, Rect2i(0, 0, w, h), Vector2i.ZERO)
+	im.blend_rect(B, Rect2i(0, 0, w, h), Vector2i.ZERO)
+	for s in preload("res://scripts/family/startOssuaryMid.gd").SHEAR:
+		if s.k == "KL": continue          # the keel isn't cut: the exposed chest fills it
+		var poly := PackedVector2Array()
+		var lo := Vector2(1e9, 1e9)
+		var hi := Vector2(-1e9, -1e9)
+		for pp in s.P:
+			var v := Vector2(pp[0], pp[1])
+			poly.append(v)
+			lo = lo.min(v)
+			hi = hi.max(v)
+		for yy in range(maxi(0, int(lo.y)), mini(h, int(hi.y) + 1)):
+			for xx in range(maxi(0, int(lo.x)), mini(w, int(hi.x) + 1)):
+				if Geometry2D.is_point_in_polygon(Vector2(xx + 0.5, yy + 0.5), poly): im.set_pixel(xx, yy, Color(0, 0, 0, 0))
+	for k in WRECK_STEPS:
+		var c := im.duplicate() as Image
+		c.resize(maxi(2, roundi(w * k)), maxi(2, roundi(h * k)), Image.INTERPOLATE_LANCZOS)
+		out.append(ImageTexture.create_from_image(c))
+	return out
+
+func _wreck(nx: float, bt: float) -> void:
+	if wreck.is_empty(): return
+	var a: float = bt - wreck.t0
+	if a < -0.5 or a > WRECK_LEN:
+		wreck = {}
+		return
+	if wreck_tex.is_empty(): wreck_tex = _wreck_make()
+	if wreck_tex.is_empty(): return
+	var i := 0
+	while i < WRECK_AT.size() - 1 and a >= WRECK_AT[i + 1]: i += 1
+	var nxt: float = WRECK_AT[i + 1] if i + 1 < WRECK_AT.size() else INF
+	var f := (1.0 - (nxt - a) / 0.6) if nxt - a < 0.6 else 0.0
+	# it sinks down and toward the middle, slowing as it goes
+	var u := 1.0 - pow(1.0 - minf(1.0, a / WRECK_LEN), 2.0)
+	var cx: float = nx + wreck.x + (180.0 - wreck.x) * 0.4 * u
+	var cy: float = wreck.y + 34.0 + 230.0 * u
+	var fade := (a / 0.4 if a < 0.4 else 1.0) * ((WRECK_LEN - a) / 5.0 if a > WRECK_LEN - 5.0 else 1.0)
+	# burnt dark: the shape and a trace of its light, far under the bullets
+	for pass_i in 2:
+		var j := i + pass_i
+		var al := (1.0 - f * 0.5) if pass_i == 0 else f
+		if j >= wreck_tex.size() or al * fade <= 0.01: continue
+		var tx: Texture2D = wreck_tex[j]
+		g.draw_texture(tx, Vector2(roundf(cx - tx.get_width() / 2.0), roundf(cy - tx.get_height() / 2.0)), Color(0.21, 0.19, 0.24, al * fade))
+	# its seams cool: a few dim embers die out over the first seconds
+	var heat := maxf(0.0, 1.0 - a / 9.0) * fade
+	var k: float = WRECK_STEPS[i]
+	if heat > 0.02:
+		for j in WRECK_EMBERS.size():
+			var em: Array = WRECK_EMBERS[j]
+			var fl := 0.55 + 0.45 * sin(g.t * (5.0 + j) + j * 1.7)
+			g.glow(Vector2(roundf(cx + (em[0] - 121) * k), roundf(cy + (em[1] - 165.5) * k)), 3.0 + 2.0 * k, Color(1.0, 0.59, 0.27, 0.22 * heat * fl))
 
 func _mid_layers(ox: float, pan: float, bt: float) -> void:
 	var H: float = g.H

@@ -476,6 +476,7 @@ func _dying(dt: float) -> void:
 		e.dying = false
 		e.dead = true
 		g.clear_shots()
+		g.bg.wreck_start(e.x, e.y)       # its burnt hull sinks toward the planet; the eclipse follows
 		for p in [[60, 110], [182, 110], [121, 230]]:
 			var c := at(p[0], p[1])
 			g.explode(c.x, c.y, 2.4)
