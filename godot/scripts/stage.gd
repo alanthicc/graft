@@ -399,7 +399,7 @@ func fighter_snake(side: String, n: int) -> void:
 
 # ---------------------------------------------------------------- seed pods
 
-func pod(x0: float, vy: float, vx: float, amp: float):
+func pod(x0: float, vy: float, vx: float, amp: float, burst_y: float = 410.0):
 	var f = g.new_foe("bio_pod_k", x0, -45.0, 3.0, 150)
 	f.banked = true
 	f.boxes = [Vector3(0, -4, 22)]
@@ -411,7 +411,7 @@ func pod(x0: float, vy: float, vx: float, amp: float):
 		e.d.x0 += vx * dt
 		e.x = e.d.x0 + sin(e.t * 1.7 + ph) * amp
 		e.bk = bank_idx(e, vx + cos(e.t * 1.7 + ph) * 1.7 * amp, 0.08, 3, dt)
-		if e.y > 410.0:
+		if e.y > burst_y:
 			# left alone it bursts low: a ring of 10 with one seed straight down, and a red dart aimed at you
 			e.gone = true
 			for i in 10: g.fire(e.x, e.y, PI / 2.0 + i * TAU / 10.0, 62.0, false, 0)

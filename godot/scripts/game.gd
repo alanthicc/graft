@@ -76,6 +76,12 @@ class Shot:
 	var hx = null                      # corkscrew: {ox, oy, a, d, sp, ph} (07e-patterns.js v54)
 	var pop: float = -1.0              # bursts at this age through on_pop
 	var on_pop: Callable
+	var wv: float = 0.0                # weave: heading swings by cos(age * wf) * wv per second (ribbons)
+	var wf: float = 0.0
+	var go_t: float = 0.0              # bloom: at this age set off again on go_a, speeding up to go_max (clusters)
+	var go_a: float = 0.0
+	var go_acc: float = 0.0
+	var go_max: float = 0.0
 
 class Bolt:
 	var x: float
@@ -212,6 +218,12 @@ var autoplay := false                  # --autoplay: the bot flies a windowed ru
 var shot_path := ""                    # --shot=file.png --at=S: save one frame and quit
 var shot_at := 12.0
 var acc := 0.0
+var slow_t := 0.0                      # seconds of slow motion left (real time)
+var slow_k := 1.0                      # game speed while it lasts
+
+func slowmo(dur: float, k: float) -> void:
+	slow_t = dur
+	slow_k = k
 var tex := {}
 var dims := {}
 
@@ -293,7 +305,11 @@ func _read_input() -> void:
 
 func _process(delta: float) -> void:
 	if mode != "play": return
-	acc += minf(delta, 0.1)
+	# slow motion: only on the final boss death (Pat, Dec 14)
+	if slow_t > 0.0:
+		slow_t = maxf(0.0, slow_t - delta)
+		acc += minf(delta, 0.1) * slow_k
+	else: acc += minf(delta, 0.1)
 	while acc >= STEP:
 		if autoplay: _bot_input()
 		else: _read_input()
@@ -585,9 +601,16 @@ func _tick_shots(dt: float) -> void:
 			b.x = h.ox + cos(h.a) * h.d - sin(h.a) * o
 			b.y = h.oy + sin(h.a) * h.d + cos(h.a) * o
 		else:
-			if b.acc != 0.0:
+			if b.acc != 0.0 or b.wv != 0.0 or b.go_t > 0.0:
 				var sp := Vector2(b.vx, b.vy).length()
 				var a := atan2(b.vy, b.vx) if sp > 0.01 else PI / 2.0
+				if b.wv != 0.0: a += cos(b.age * b.wf) * b.wv * dt
+				if b.go_t > 0.0 and b.age >= b.go_t:
+					b.go_t = 0.0
+					a = b.go_a
+					b.acc = b.go_acc
+					b.mins = 0.0
+					b.maxs = b.go_max
 				sp = clampf(sp + b.acc * dt, b.mins, b.maxs)
 				b.vx = cos(a) * sp
 				b.vy = sin(a) * sp
@@ -884,10 +907,26 @@ func _danger(p: Vector2) -> float:
 		var hr := b.r * 0.55 + 1.6 + 3.0
 		if d2 < hr * hr: s += 1000.0
 		elif d2 < 900.0: s += (30.0 if b.red else 4.0) / d2
+		if b.vx * b.vx + b.vy * b.vy > 250.0 * 250.0:
+			# a fast lance: look further down its line
+			for la in [0.25, 0.4]:
+				var q2 := Vector2(b.x + b.vx * la, b.y + b.vy * la)
+				if p.distance_squared_to(q2) < (hr + 6.0) * (hr + 6.0): s += 600.0
 	for h in lasers:
 		var e := beam_ends(h)
 		var dl := p.distance_to(seg_near(p, e[0], e[1]))
 		if dl < h.w + 6.0: s += 800.0 if h.t > h.warn - 0.35 else 50.0
+		if h.av != 0.0 and h.t > h.warn - 0.6:
+			# a sweeping beam: also keep clear of where it will be a moment from now
+			var a0 := h.a
+			for la in [0.25, 0.5, 0.8, 1.2]:
+				if h.t + la > h.warn + h.burn: break
+				h.a = a0 + h.av * maxf(0.0, h.t + la - h.warn) - h.av * maxf(0.0, h.t - h.warn)
+				var e3 := beam_ends(h)
+				var d3 := p.distance_to(seg_near(p, e3[0], e3[1]))
+				# graded, so the bot feels which way is out, not just that it is in
+				if d3 < 45.0: s += (45.0 - d3) * 9.0 / (1.0 + la)
+			h.a = a0
 		elif not h.red and dl < h.w + SAP_BAND and h.t > h.warn: s -= 0.004
 	for f in foes:
 		if f.dead: continue
@@ -1061,6 +1100,15 @@ func _spr(k: String, c: Vector2, sc: float = 1.0, mod: Color = Color.WHITE) -> v
 	var tl := Vector2(round(c.x - w / 2.0 - d.get("px", 0.0)), round(c.y - h / 2.0 - d.get("py", 0.0)))
 	draw_texture_rect(tex[k], Rect2(tl, Vector2(w, h)), false, mod)
 
+func spr_flip(k: String, c: Vector2, sc: float = 1.0, mod: Color = Color.WHITE) -> void:
+	# the same sprite mirrored left to right (a mirror is not a rotation: the pixel grid holds)
+	if not tex.has(k): return
+	var d: Dictionary = dims[k]
+	var w: float = round(d.w * sc)
+	var h: float = round(d.h * sc)
+	var tl := Vector2(round(c.x - w / 2.0 + d.get("px", 0.0)), round(c.y - h / 2.0 - d.get("py", 0.0)))
+	draw_texture_rect(tex[k], Rect2(tl, Vector2(-w, h)), false, mod)
+
 func spr_poly(k: String, c: Vector2, pts: Array, off: Vector2, mod: Color = Color.WHITE) -> void:
 	# part of a sprite cut out along an art-space polygon and drawn moved by off (a hull piece shearing away)
 	if not tex.has(k): return
@@ -1186,6 +1234,7 @@ func _draw() -> void:
 			3: _spr_half("pb_thorn%d_%d" % [_dir16(b.vx, b.vy), ph & 1], c2)
 			1: _spr_half("pb_rice%d_%d" % [_dir16(b.vx, b.vy) & 7, ph & 1], c2)
 			2: _spr_half("pb_orb_%d" % (ph & 3), c2)
+			10: _spr_half("pb_spore_%d" % (ph & 3), c2)
 			_: _spr_half("pb_seed_%d" % (ph & 3), c2)
 	draw_set_transform(Vector2.ZERO)
 	# HUD
