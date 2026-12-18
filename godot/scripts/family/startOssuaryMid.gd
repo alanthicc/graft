@@ -64,6 +64,7 @@ var shear := {}
 func spawn(stage, _a: Array) -> void:
 	st = stage
 	g = stage.g
+	g.story_cue("ossuary")   # Muse's scene, if story.gd is in (no-op for bots and frames)
 	st.hold_timeline = true
 	e = g.new_foe("bio_b4", 180.0, -240.0, 1.0, 20000)
 	e.big = true

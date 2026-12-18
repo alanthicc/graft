@@ -195,6 +195,10 @@ var hvk := 0.0                         # Focus pose 0..1
 var bank := 0.0
 var shell_k := 1.0
 var hunter                             # the Hunter's details (hunter.gd)
+# Muse's pieces (Dec 18, #14): each loads only when its file exists, so the game runs without them.
+var story = null                       # scripts/story.gd: play(id), active(), tick(delta), draw(); the game holds still while active
+var marks = null                       # scripts/marks.gd: add(get, delay), tick(dt), draw(), clear()
+var story_on := true                   # --nostory turns the scenes off
 var shot_t := 0.0
 var pan := 0.0
 var shots: Array[Shot] = []
@@ -328,6 +332,7 @@ func _tick_title(delta: float) -> void:
 	bg.tick(delta)
 	if title_t > 0.6 and (Input.is_action_just_pressed("release") or Input.is_action_just_pressed("pause")):
 		mode = "play"
+		story_cue("bio_s2")
 
 func _draw_title() -> void:
 	var font := ThemeDB.fallback_font
@@ -390,6 +395,8 @@ func _ready() -> void:
 	stage = preload("res://scripts/stage.gd").new(self)
 	bg = preload("res://scripts/bg.gd").new(self)
 	hunter = preload("res://scripts/hunter.gd").new(self)
+	if ResourceLoader.exists("res://scripts/story.gd"): story = load("res://scripts/story.gd").new(self)
+	if ResourceLoader.exists("res://scripts/marks.gd"): marks = load("res://scripts/marks.gd").new(self)
 	sfx = preload("res://scripts/sfx.gd").new()
 	add_child(sfx)
 	var args := OS.get_cmdline_user_args()
@@ -400,6 +407,7 @@ func _ready() -> void:
 		elif a.begins_with("--secs="): secs = float(a.substr(7))
 		elif a.begins_with("--shot="): shot_path = a.substr(7)
 		elif a.begins_with("--at="): shot_at = float(a.substr(5))
+		elif a == "--nostory": story_on = false
 		elif a == "--autoplay": autoplay = true
 	if shot_path != "": autoplay = true
 	if "--title" in args or not autoplay and not ("--clear" in args) and not ("--test" in args) and not ("--bot" in args): mode = "title"
@@ -471,13 +479,21 @@ func _process(delta: float) -> void:
 		if shot_path != "" and title_t >= shot_at: _save_shot()
 		return
 	if mode != "play": return
+	if story != null and story.active():
+		# a story scene: the game holds still; the scene reads its own presses (release = next line, pause = skip)
+		story.tick(delta)
+		queue_redraw()
+		return
 	if paused:
-		if Input.is_action_just_pressed("pause"): paused = false
+		if Input.is_action_just_pressed("pause"):
+			paused = false
+			audio_cue("resume")
 		elif Input.is_action_just_pressed("quit"): get_tree().quit()
 		queue_redraw()
 		return
 	if Input.is_action_just_pressed("pause") and over_t < 0.0 and clear_t < 0.0 and not autoplay:
 		paused = true
+		audio_cue("pause")
 		queue_redraw()
 		return
 	sfx.music("gameover" if over_t >= 0.0 else ("results" if clear_t >= 0.0 else ("boss" if song_boss else "bio")))
@@ -525,6 +541,7 @@ func sim(dt: float) -> void:
 	_tick_cores(dt)
 	_tick_medals(dt)
 	_tick_coins(dt)
+	if marks != null: marks.tick(dt)
 	_tick_score(dt)
 	shake = maxf(0.0, shake - dt)
 	if clear_t >= 0.0: _tick_clear(dt)
@@ -546,6 +563,26 @@ func ring_count(i: int) -> int:
 	for g in rings[i]:
 		if g != null: n += 1
 	return n
+
+# ---- hooks for Muse's story scenes, boss target marks and music dip (#14, Dec 18)
+# story_cue: a scene by id ("bio_s2" at the start, "ossuary", "admiral" as each guardian arrives); bots and frames skip them
+func story_cue(id: String) -> void:
+	if story != null and story_on and not autoplay and shot_path == "": story.play(id)
+
+# mark: a boss part for the target marks. get() returns {x, y, r, live, hit, ready, broke}, as bioMark in the HTML
+func mark(get: Callable, delay: float = 0.0) -> void:
+	if marks != null: marks.add(get, delay)
+
+# mark_foe: the same for a part that is its own foe (Ossuary pods and arms, Admiral parts); ready() says when it can be hurt
+func mark_foe(o, r: float, delay: float = 0.0, ready: Callable = Callable()) -> void:
+	mark(func():
+		var hurt: bool = not o.dead and not o.dying
+		return {"x": o.x, "y": o.y, "r": r, "live": hurt, "hit": o.d.get("flash", 0.0) > 0.0,
+			"ready": hurt and not o.invuln and (not ready.is_valid() or ready.call()), "broke": o.dead}, delay)
+
+# audio_cue: "banner" (with its text), "death", "pause", "resume" for the music dip; quiet until sfx.gd has cue()
+func audio_cue(what: String, arg: String = "") -> void:
+	if sfx != null and sfx.has_method("cue"): sfx.cue(what, arg)
 
 func plate_count() -> int:
 	return ring_count(0) + ring_count(1) + ring_count(2)
@@ -621,6 +658,7 @@ func kill_player() -> void:
 	lives -= 1
 	respawn_t = RESPAWN
 	hunter.rip()
+	audio_cue("death")
 	for i in 3: rings[i].fill(null)
 	chain = 0
 	chain_t = 0.0
@@ -1583,6 +1621,7 @@ func _reset() -> void:
 	shots.clear(); foes.clear(); bolts.clear(); shards.clear(); lasers.clear(); parts.clear(); cores.clear()
 	medals.clear(); coins.clear(); coin_n = 0; medal_lv = 0; mrng.seed = 1789
 	hunter.reset()
+	if marks != null: marks.clear()
 	dim = 0.0; shake = 0.0; boss = null; plate = {}
 	for i in 3: rings[i].fill(null)
 	pos = START; alive = true; inv = 0.0; enter_t = 0.0; lives = LIVES; score = 0; chain = 0; streak = 0
@@ -1811,6 +1850,7 @@ func _draw() -> void:
 	_draw_coins()
 	for b in bolts:
 		_spr_half("pb_shot_%d" % (int(t * 14.0 + b.x * 0.3) & 1), Vector2(b.x, b.y))
+	if marks != null: marks.draw()            # target marks sit with the player's shots, under enemy bullets
 	if alive:
 		# tendrils and plates (placeholder look: the graft display is still Pat's open call)
 		for ri in 3:
@@ -1864,6 +1904,7 @@ func _draw() -> void:
 		draw_string(font, Vector2(0, 282), plate.c, HORIZONTAL_ALIGNMENT_CENTER, W, 8, col)
 	if clear_t >= 0.0: _draw_clear()
 	if over_t >= 0.0: _draw_over()
+	if story != null and story.active(): story.draw()
 	if paused: _draw_pause()
 	if flash > 0.0:
 		draw_rect(Rect2(0, 0, W, H), Color(1, 1, 1, minf(1.0, flash)))

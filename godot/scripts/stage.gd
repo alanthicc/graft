@@ -135,7 +135,7 @@ func run(fn: String, a: Array) -> void:
 		"bioGunship": gunship(a[0], a[1] if a.size() > 1 else {})
 		"bioLancer": lancer(a[0], a[1] if a.size() > 1 else {})
 		"bioQuiet": pop_quiet = maxf(pop_quiet, a[0])
-		"showBanner": pass       # no text cards in High Orbit (Pat: no toasts or cards during fights)
+		"showBanner": g.audio_cue("banner", str(a[0]) if a.size() > 0 else "")   # no text card (Pat): only the music dip
 		_:
 			# enemies another agent ports live in their own file (scripts/family/<fn>.gd with spawn(stage, args)),
 			# so two writers never edit this one

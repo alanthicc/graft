@@ -69,6 +69,7 @@ var marks := {}
 func spawn(stage, _a: Array) -> void:
 	st = stage
 	g = stage.g
+	g.story_cue("admiral")   # Muse's scene, if story.gd is in (no-op for bots and frames)
 	st.hold_timeline = true
 	g.song_boss = true   # the end boss song, from here through the death to the tally
 	e = g.new_foe("bio_adm2_hull", SEC_X.port, -420.0, 1.0, 60000)
