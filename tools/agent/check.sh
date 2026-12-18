@@ -23,5 +23,5 @@ for s in ${SEEDS:-6 9}; do
   ' /tmp/agent-bot-$s.json $s
 done
 # a line like "// foo(bar);" added in the last commit is usually code swallowed by a comment
-sw=$(git show HEAD | grep '^+' | grep -E '//[^/]*[a-zA-Z_]+\([^)]*\);' | grep -v '^+++' | head -5)
+sw=$(git show HEAD | grep '^+' | grep -E '//[^/]*[a-zA-Z_]+\([^)]*\);' | grep -v '^+++' | grep -v '^+\s*#' | head -5)
 [ -n "$sw" ] && { echo "check: possible swallowed code in HEAD:"; echo "$sw"; } || echo "check: no swallowed code in HEAD"

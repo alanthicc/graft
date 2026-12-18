@@ -50,7 +50,16 @@ if (existsSync(sxDir)) for (const f of readdirSync(sxDir).sort()) { const m = f.
 const sfxJs = `const SFX_SRC = ${JSON.stringify(sx)};\n`;
 // --test: the test link's build, with every stage open in practice from the start; written to dist/graft-test.html
 const test = process.argv.includes('--test'), testJs = `const TEST_BUILD = ${test};\n`;
-const js = '(() => {\n"use strict";\n' + art + songsJs + voiceJs + sfxJs + testJs + files.map(f => `// == ${f} ==\n` + readFileSync(join(dir, f), 'utf8')).join('') + '})();\n';
+// Dec 17 (Kagura, issue #15): rigged sprites from art/rigs/<name>/ (made by tools/art/rig_runtime.py from a verified
+// package): rig.json plus its PNGs as data URLs. Test build only, like the bio stage that uses them.
+const rigDir = join(root, 'art', 'rigs'), rigs = {};
+if (test && existsSync(rigDir)) for (const n of readdirSync(rigDir).sort()) {
+  const d = join(rigDir, n); if (!existsSync(join(d, 'rig.json'))) continue;
+  const img = {}; for (const f of readdirSync(d).sort()) if (f.endsWith('.png')) img[f.slice(0, -4)] = 'data:image/png;base64,' + readFileSync(join(d, f)).toString('base64');
+  rigs[n] = { rig: JSON.parse(readFileSync(join(d, 'rig.json'), 'utf8')), img };
+}
+const rigJs = `const RIG_SRC = ${JSON.stringify(rigs)};\n`;
+const js = '(() => {\n"use strict";\n' + art + songsJs + voiceJs + sfxJs + testJs + rigJs + files.map(f => `// == ${f} ==\n` + readFileSync(join(dir, f), 'utf8')).join('') + '})();\n';
 const shell = readFileSync(join(root, 'src', 'shell.html'), 'utf8');
 if (!shell.includes('/*GAME*/')) throw new Error('shell.html is missing the /*GAME*/ marker');
 mkdirSync(join(root, 'dist'), { recursive: true });

@@ -39,11 +39,14 @@ progress is the Bio Armour Stage 2 test ("High Orbit"): Zeiram-inflected grown w
 
 ## Layout
 - `src/game/*.js`: concatenated in file-name order by `tools/build.mjs`, so the number prefix is load order.
-  00-05 core, layout, audio, state; 06 player ship and plates; 07 helpers and art; 08 damage and heat; 09 enemies;
+  00-05 core, layout, audio, state; 06 player ship and plates; 07 helpers and art; 08 damage and heat; 09 enemies (09e rig runtime);
   10 bosses; 11 stages (11a* is the bio stage: 11a2 core and TL2B, 11a6 gunship, 11a7-ossuary mid-boss, 11a7b the
   Pale Admiral end boss); 12 menus, goals, story, attract; 16 backgrounds (16b2-16b5 bio); 17 ship drawing (17c and
   17d the Hunter); 19 shot drawing; 21 the loop (21b is a test-only tune panel).
 - Bio stage timeline: `TL2B` in `src/game/11a2-bioarmour.js`.
+- Rigs: `python3 tools/art/rig_runtime.py <verified package> <Name>` writes `art/rigs/<name>/` (atlas kept
+  byte-exact, small cloth and chain textures, rig.json); the test build embeds it as RIG_SRC; an enemy opts in with
+  `e.rig`. Test keys K (look), J (size), H (hit boxes).
 - Art: `art/pixel/` game sprites plus `manifest.json`; cutters and exporters in `tools/art/` (Blender bank frames
   in `tools/art/blender/`, see its README). `art/gen/` holds raw generated pictures; don't commit new ones there.
 - Music in `music/`, voice in `voice/`, sound effects in `sfx/` (embedded by the build).

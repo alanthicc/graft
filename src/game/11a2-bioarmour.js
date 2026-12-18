@@ -158,6 +158,7 @@ function bioShell(x, o) {
       if (thornsOn()) bioEvery(e, 'dart', 2.8, 2.2, () => { const d = shellGap(e); for (const [sd, u] of [['L', 30 - d], ['R', 101 + d]]) { if (e.brk[sd]) continue; const [bx, by] = bioAt(e, 'bio_r5', u, 12); eshotX(bx, by, aim(bx, by), 225, null, true); } });
     },
     draw(e) {
+      if (e.rig && rigDraw(e)) { rigShellCues(e); return; }   // Dec 17: rigged hull (09e-rig.js), test build only; false = draw the sprite below
       const d = shellGap(e), gl = 0.7 + 0.4 * Math.sin(e.t * 4 + e.ph), bare = e.brk.L || e.brk.R;
       const hit = (sd) => { const h = e.halves[sd]; return h && !h.dead && h.flashT > 0 && (Math.floor(t * 60) & 3) < 2; };
       if (d < 1 && !bare && !e.pl.L && !e.pl.R && !hit('L') && !hit('R')) { spr('bio_r5', e.x, e.y, 1, 0); sprGlow('bio_r5_glow', e.x, e.y, 1, 0, gl); return; }
@@ -180,6 +181,7 @@ function bioShell(x, o) {
   // a half takes damage its plates (SHELL_PLATES, cut along the seams) come off one by one, lowest first, baring the
   // muscle underneath; when it's shot off the rest go at once. The ship fights on with that side's orbs bare, and the
   // bared orbs fire (shellHalfGone). The halves follow the slide, so their hit boxes move with them.
+  e.rig = o.rig && RIG_SRC[o.rig] ? o.rig : null;   // a rig only where the build carries its data (test page)
   e.op = 0; e.brk = { L: false, R: false }; e.halves = {}; e.falls = []; e.pl = { L: 0, R: 0 };
   e.onDeath = (e) => { for (const q of e.falls) parts.push(q); e.falls = []; };
   for (const sd of ['L', 'R']) {
@@ -329,7 +331,7 @@ const TL2B = [
   [10.6, () => supplyPod(64)],   // Dec 13 overnight: destructibles come to the bio stage (Batsugun secret-hunting) — a plain pod drifting through the shell section, medals for whoever breaks off to shoot it
   [11.2, () => bioQuiet(3.0)],   // rec 5: staged arrival — heavy enters inside the hush, popcorn held ~1.4 s past entry so its first pattern reads solo,
   // 2 · THE SHELL OPENS — one shell, pods down both its sides, a mirrored snake, a spear V, then an X of fliers
-  [12.8, () => bioShell(180), 'H'],
+  [12.8, () => bioShell(180, { rig: 'kagura' }), 'H'],   // Dec 17 (Pat: Kagura "Absolutely great"): the first heavy flies Codex's rigged hull
   [14.2, () => sutureZipper(6)],   // Dec 16: Suture Zipper taught beside the shell (was pod columns)
   [16.6, () => fighterSnake('both', 5)],
   [18.2, () => spearRow(3), 'H'],

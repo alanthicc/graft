@@ -59,6 +59,7 @@ function update(dt) {
   updateShots(dt);
   const pace = heatPace();
   for (const e of enemies) { e.update(e, e.boss || e.part ? dt * (e.rage ? ragePace(e) : 1) * heatBossPace() : dt * pace); rageTick(e, dt); if (e.flashT > 0) e.flashT -= dt; kickDecay(e, dt); }
+  rigTick();   // rigged hulls bank and swing their cloth and chains (09e-rig.js; nothing without e.rig)
   heatTick(dt);
   hitEnemies();
   updateEnemyBullets(dt);
