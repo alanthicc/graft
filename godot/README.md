@@ -20,6 +20,6 @@ until their Kagura-standard packages exist.
 The stage now runs the authored High Orbit timeline (`data/timeline.json`, exported from TL2B) with its gates and
 the popcorn squads between waves. `scripts/stage.gd` holds the runner and the ported enemies: divers, loop chains,
 seed pods, sweep lines, cross pairs, braids, the suture zipper, fighter snakes, spearheads, the split shell
-(placeholder layers until the Kagura rig) and supply pods. Not ported yet, so skipped on time: the lancer, gunship,
+(placeholder layers until the Kagura rig), supply pods and the lancer with its pink graftable beams. Not ported yet, so skipped on time: the gunship,
 Warden, vault, Ossuary mid-boss, Admiral and lattice. The bot prints a second line,
 `HIGH ORBIT STAGE t=... events=... section=... skipped={...}`, listing what it skipped.

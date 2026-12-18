@@ -90,6 +90,25 @@ class Shard:
 	var life: float = 2.6
 	var dmg: float = 4.0
 
+class Laser:
+	# a beam from a point on its source: it warns (thin flicker), then burns for burn seconds. Pink beams graft
+	# a plate off their edge every 0.48 s while you ride it; red beams graft nothing (Pat, Dec 12)
+	var src
+	var ox: float
+	var oy: float
+	var a: float
+	var av: float = 0.0
+	var warn: float = 1.0
+	var burn: float = 1.9
+	var w: float = 3.0
+	var len: float = 760.0
+	var red: bool = false
+	var t: float = 0.0
+	var sap_t: float = 0.1
+	var skim: bool = false
+	var skim_p: Vector2
+	var dead: bool = false
+
 class Foe:
 	# one enemy; its motion and fire live in upd (a Callable(f, dt) built by stage.gd), its state in d
 	var key: String                     # sprite, or the stem of a bank set (key + "0".."6")
@@ -137,6 +156,7 @@ var shots: Array[Shot] = []
 var bolts: Array[Bolt] = []
 var shards: Array[Shard] = []
 var foes: Array[Foe] = []
+var lasers: Array[Laser] = []
 var rings := [[], [], []]
 var ring_rot := [0.0, 0.0, 0.0]
 var rel_held := false
@@ -270,6 +290,7 @@ func sim(dt: float) -> void:
 	_tick_shell(dt)
 	_tick_bolts(dt)
 	_tick_foes(dt)
+	_tick_lasers(dt)
 	_tick_shots(dt)
 	_tick_shards(dt)
 	_tick_score(dt)
@@ -630,6 +651,54 @@ func fire(x: float, y: float, a: float, spd: float, red: bool, look: int = -1) -
 func aim(x: float, y: float) -> float:
 	return atan2(pos.y - y, pos.x - x)
 
+const LASER_EVERY := 0.48
+const SAP_BAND := 13.0
+
+func laser(src, ox: float, oy: float, a: float, av: float, warn: float, burn: float, w: float, red: bool) -> Laser:
+	var h := Laser.new()
+	h.src = src; h.ox = ox; h.oy = oy; h.a = a; h.av = av; h.warn = warn; h.burn = burn; h.w = w; h.red = red
+	lasers.append(h)
+	return h
+
+func beam_ends(h: Laser) -> PackedVector2Array:
+	var p0 := Vector2(h.src.x + h.ox, h.src.y + h.oy)
+	return PackedVector2Array([p0, p0 + Vector2(cos(h.a), sin(h.a)) * h.len])
+
+static func seg_near(p: Vector2, a: Vector2, b: Vector2) -> Vector2:
+	var d := b - a
+	var u := clampf((p - a).dot(d) / maxf(1.0, d.length_squared()), 0.0, 1.0)
+	return a + d * u
+
+func _tick_lasers(dt: float) -> void:
+	var keep: Array[Laser] = []
+	for h in lasers:
+		h.t += dt
+		h.skim = false
+		if h.src.dead or h.src.gone: continue
+		if h.t < h.warn:
+			keep.append(h)
+			continue
+		if h.t >= h.warn + h.burn: continue
+		h.a += h.av * dt
+		var e := beam_ends(h)
+		if alive and enter_t <= 0.0:
+			var n := seg_near(pos, e[0], e[1])
+			var d := pos.distance_to(n)
+			if d < h.w + 1.5 and inv <= 0.0:
+				kill_player()
+			elif not h.red and d < h.w + SAP_BAND and n != e[0] and n != e[1]:
+				# riding the pink edge: one plate off the beam every 0.48 s
+				h.skim = true
+				h.skim_p = n
+				h.sap_t -= dt
+				if h.sap_t <= 0.0:
+					h.sap_t = LASER_EVERY
+					if not add_plate(n.x, n.y):
+						add_score(10.0 * chain_mult() * streak_mult())
+						bump_streak()
+		keep.append(h)
+	lasers = keep
+
 func cam_x() -> float:
 	return pan
 
@@ -680,6 +749,11 @@ func _danger(p: Vector2) -> float:
 		var hr := b.r * 0.55 + 1.6 + 3.0
 		if d2 < hr * hr: s += 1000.0
 		elif d2 < 900.0: s += (30.0 if b.red else 4.0) / d2
+	for h in lasers:
+		var e := beam_ends(h)
+		var dl := p.distance_to(seg_near(p, e[0], e[1]))
+		if dl < h.w + 6.0: s += 800.0 if h.t > h.warn - 0.35 else 50.0
+		elif not h.red and dl < h.w + SAP_BAND and h.t > h.warn: s -= 0.004
 	for f in foes:
 		if f.dead: continue
 		var d := p.distance_to(Vector2(f.x, f.y))
@@ -722,7 +796,7 @@ func _check(name: String, ok: bool) -> void:
 	if not ok: _fails += 1
 
 func _reset() -> void:
-	shots.clear(); foes.clear(); bolts.clear(); shards.clear()
+	shots.clear(); foes.clear(); bolts.clear(); shards.clear(); lasers.clear()
 	for i in 3: rings[i].fill(null)
 	pos = START; alive = true; inv = 0.0; enter_t = 0.0; lives = LIVES; score = 0; chain = 0; streak = 0
 	heat = 0.0; shell_k = 1.0; stage.enabled = false
@@ -785,6 +859,25 @@ func _run_fixtures() -> void:
 	var want := int(round(6 * 50.0 * (1.0 + 2.0 * 6.0 / 36.0) * 1.5))
 	_check("a full inner ring raises the chain to 1", chain == 1)
 	_check("release pays 50 x (1 + 2N/36) per plate x chain", score - before == want)
+	# 9. a pink beam grafts off its edge and kills on its core; a red beam grafts nothing
+	_reset()
+	var src := new_foe("bio_lc_k", pos.x + 9.0, pos.y - 200.0, 99.0, 0)
+	src.upd = func(f, dt): pass
+	laser(src, 0.0, 0.0, PI / 2, 0.0, 0.0, 1.0, 3.0, false)
+	for i in int(0.9 / STEP): sim(STEP)
+	_check("riding a pink beam's edge grafts a plate every 0.48 s", plate_count() == 2 and stats.deaths == 0)
+	_reset()
+	src = new_foe("bio_lc_k", pos.x + 9.0, pos.y - 200.0, 99.0, 0)
+	src.upd = func(f, dt): pass
+	laser(src, 0.0, 0.0, PI / 2, 0.0, 0.0, 1.0, 3.0, true)
+	for i in int(0.9 / STEP): sim(STEP)
+	_check("a red beam grafts nothing", plate_count() == 0 and stats.deaths == 0)
+	_reset()
+	src = new_foe("bio_lc_k", pos.x + 3.0, pos.y - 200.0, 99.0, 0)
+	src.upd = func(f, dt): pass
+	laser(src, 0.0, 0.0, PI / 2, 0.0, 0.0, 1.0, 3.0, false)
+	for i in 10: sim(STEP)
+	_check("a beam's core is lethal", stats.deaths == 1)
 	# 8. Focus slows to 0.45 and rings slow the ship
 	_reset()
 	in_move = Vector2(1, 0); in_focus = true
@@ -821,6 +914,25 @@ func _spr_half(k: String, c: Vector2) -> void:
 	var h: float = d.h
 	var tl := Vector2(round((c.x - w / 2.0) * 2.0) / 2.0, round((c.y - h / 2.0) * 2.0) / 2.0)
 	draw_texture_rect(tex[k], Rect2(tl, Vector2(w, h)), false)
+
+func _draw_laser(h: Laser) -> void:
+	var e := beam_ends(h)
+	var col := Color8(255, 61, 90) if h.red else Color8(255, 90, 210)
+	if h.t < h.warn:
+		var k := h.t / h.warn
+		var on := int(t * (16.0 + 30.0 * k)) % 2
+		draw_line(e[0], e[1], Color(col, 0.2 + 0.5 * k * on), 1.0)
+		draw_circle(e[0], 2.0 + 3.0 * k, Color(col, 0.5 * k))
+		return
+	var u := (h.t - h.warn) / h.burn
+	var swell := u / 0.15 if u < 0.15 else ((1.0 - u) / 0.2 if u > 0.8 else 1.0)
+	draw_line(e[0], e[1], Color(col, 0.35 * swell), h.w * 2.6)
+	draw_line(e[0], e[1], Color(col, 0.8 * swell), h.w * 1.3)
+	draw_line(e[0], e[1], Color(1.0, 0.94, 0.98, swell), maxf(1.0, h.w * 0.5))
+	draw_circle(e[0], 5.0, Color(col, 0.6 * swell))
+	if h.skim:
+		draw_circle(h.skim_p, 3.5, Color(col, 0.6 * swell))
+		draw_rect(Rect2(round(h.skim_p.x) - 1, round(h.skim_p.y) - 1, 2, 2), Color(1.0, 0.96, 0.86, swell))
 
 func _draw_warnings() -> void:
 	# amber chevrons at the view edge where a line is about to enter; heavies get one at the top while they come in
@@ -885,6 +997,7 @@ func _draw() -> void:
 			draw_circle(Vector2(round(pos.x), round(pos.y)), 2.0, C_CYAN)
 	for s in shards:
 		draw_rect(Rect2(round(s.x) - 1, round(s.y) - 1, 2, 2), C_GOLD)
+	for h in lasers: _draw_laser(h)
 	# enemy bullets last: always the brightest thing on screen
 	for b in shots:
 		var ph := int(t * 10.0 + b.p0)

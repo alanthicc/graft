@@ -107,6 +107,7 @@ func run(fn: String, a: Array) -> void:
 		"spearRow": spear_row(int(a[0]))
 		"bioShell": shell(a[0], a[1] if a.size() > 1 else {})
 		"supplyPod": supply_pod(a[0], a[1] if a.size() > 1 else {})
+		"bioLancer": lancer(a[0], a[1] if a.size() > 1 else {})
 		"bioQuiet": pop_quiet = maxf(pop_quiet, a[0])
 		"showBanner": pass       # no text cards in High Orbit (Pat: no toasts or cards during fights)
 		_: skipped[fn] = skipped.get(fn, 0) + 1
@@ -558,4 +559,51 @@ func supply_pod(x: float, o: Dictionary):
 		e.y += 40.0 * dt
 		e.x = x + sin(e.t * 0.9) * 3.0
 		if e.y > H + 40.0: e.gone = true
+	return f
+
+# the lancer: drops in, sways 52 either side, and every 4.4 s both orbs burn pink graftable beams straight down
+# (every other cycle they pinch in); a column of 4 seeds drops down the lane between them while they warn; a red
+# dart stream follows the burn
+const LC_ORBS := [Vector2(28, 189), Vector2(65, 189)]
+
+func lancer(x: float, o: Dictionary):
+	x = spread_x(x, 125.0)
+	var f = g.new_foe("bio_lc_k", x, -120.0, o.get("hp", 42.0), 2500)
+	f.banked = true
+	f.big = true
+	f.heavy = 1.0
+	f.hold = o.get("hold", 13.0)
+	f.boxes = [Vector3(0, -38, 28), Vector3(-19, 18, 11), Vector3(19, 18, 11), Vector3(-19, 55, 11), Vector3(19, 55, 11), Vector3(-19, 80, 11), Vector3(19, 80, 11)]
+	var ty: float = o.get("ty", 118.0)
+	var ph: float = g.rng.randf() * TAU
+	f.d = {"burst": 0, "charge": -9.0}
+	f.upd = func(e, dt):
+		e.bk = bank_idx(e, 0.0 if e.t > e.hold else 26.0 * cos(0.5 * e.t + ph), 0.10, 3, dt)
+		if e.t > e.hold:
+			e.y -= minf(460.0, (e.t - e.hold) * 520.0) * dt
+			if e.y < -160.0: e.gone = true
+			return
+		e.y += minf(480.0 * dt, (ty - e.y) * minf(1.0, dt * 4.5))
+		e.x = x + 52.0 * sin(0.5 * e.t + ph) - 52.0 * sin(ph)
+		if e.y < ty - 20.0: return
+		e.tt += dt
+		every(e, "beam", 4.4, 0.6, func():
+			var pinch: bool = e.d.burst % 2 == 1
+			e.d.burst += 1
+			e.d.charge = e.tt
+			for k in 4:
+				later(k * 0.22, func():
+					if e.dead or e.gone: return
+					var by: float = at(e, "bio_lc_k3", 47, 189).y
+					var vx: float = 26.0 * cos(0.5 * e.t + ph)
+					g.fire(e.x, by, atan2(140.0, vx), Vector2(vx, 140.0).length(), false, 0))
+			for i in 2:
+				var s := 1.0 if i == 1 else -1.0
+				var orb: Vector2 = LC_ORBS[i]
+				g.laser(e, orb.x - 47.0, orb.y - 104.5, PI / 2.0 - (s * 0.24 if pinch else 0.0), (s * 0.24 / 1.9) if pinch else 0.0, 1.0, 1.9, 3.0, false))
+		every(e, "dart", 4.4, 4.3, func():
+			var m := at(e, "bio_lc_k3", 47, 66)
+			for k in 3:
+				later(k * 0.12, func():
+					if not e.dead: g.fire(m.x, m.y, g.aim(m.x, m.y), 225.0, true, 3)))
 	return f
