@@ -99,11 +99,24 @@ static func jr(x: float) -> float:
 func bank_deg() -> int:
 	return int(jr(clampf(g.bank, -1.0, 1.0) * 3.0)) * 15
 
+# the victory corkscrew rolls through the HTML's roll frames (hr_*, every 15 degrees); 0 when not rolling
+func roll_k() -> int:
+	if g.victory.is_empty(): return 0
+	var r: float = g.victory.get("roll", 0.0)
+	if r == 0.0: return 0
+	var d := fposmod(rad_to_deg(r) + 180.0, 360.0) - 180.0
+	var k := int(jr(d / 15.0)) * 15
+	return 180 if k == -180 else k
+
 func key() -> String:
+	var rk := roll_k()
+	if rk != 0: return "hr_%s%d" % ["m" if rk < 0 else "p", absi(rk)]
 	var a := bank_deg()
 	return "hb%d_%s%d" % [int(jr(g.hvk * 3.0)), "m" if a < 0 else "p", absi(a)]
 
 func rg() -> Dictionary:
+	var rk := roll_k()
+	if rk != 0 and rig.roll.has(str(rk)): return rig.roll[str(rk)]
 	return rig.bank[str(bank_deg())]
 
 func heart_beat() -> float:
@@ -678,12 +691,12 @@ func draw(blink: bool) -> bool:
 	_pearls(X, Y, true)
 	if not blink:
 		g._spr(k, Vector2(X, Y))
-		if g.mode == "play":
+		if g.mode == "play" and roll_k() == 0:
 			_pulse(X, Y, k)
 			_spear(X, Y, k)
 			_muzzle(X, Y, k)
 	if not locks.is_empty(): _lock_draw(X, Y)
-	if not blink: _chain_draw(X, Y)
+	if not blink and absi(roll_k()) <= 45: _chain_draw(X, Y)
 	_pearls(X, Y, false)
 	return true
 

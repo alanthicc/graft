@@ -5,7 +5,7 @@ extends RefCounted
 #    threes, eggs and spores) and its thorn battery (rice fans, red darts). Starboard: the same on the right, hotter.
 #    Chest: two fin-root knots under the chest plates, then the iris doors slide open and the mask face is the
 #    target. All through: pink sweep lasers from the face (graftable edge), crossing rice ribbons from the chest,
-#    red spear pairs, a red reticle that tracks, freezes and fires a lance, and in the chest a breathing curtain.
+#    red spear pairs, a red reticle that tracks, freezes and fires three long red spears, and in the chest a breathing curtain.
 #    A broken bay tears its whole shoulder shell off; a broken root blows its chest plate.
 #    Camp a wall in a shoulder section and a squadron curves out of that wall.
 #  Act 3, the heart: the blind flagship drifts up and away and the heart itself comes for you. Nested rings in three
@@ -231,7 +231,8 @@ func _act2(dt: float) -> void:
 	e.tt += dt
 	if sec == "chest": chest_t += dt
 	var rd := _roots_dead()
-	var ty := -20.0 if rd else 30.0
+	# with the roots gone the hull backs up the screen so the face phase leaves room to fly (Pat's note Dec 18)
+	var ty := -110.0 if rd else 30.0
 	e.y += (ty - e.y) * minf(1.0, dt * 0.55)
 	# the view holds on one section at a time; the hull sways slowly while it holds
 	var tx: float = SEC_X[sec] + sin(e.tt * 0.32) * 8.0
@@ -325,7 +326,9 @@ func _batt_fire(o, dt: float) -> void:
 		var a: float = g.aim(o.x, o.y)
 		for j in range(-2, 3): g.fire(o.x, o.y + 36.0, a + j * 0.14, 132.0, false, 1))
 	st.every(o, "dart", 2.8 if solo else 3.4, 1.7, func():
-		g.fire(o.x, o.y + 36.0, g.aim(o.x, o.y), 252.0, true, 3))
+		# her red spear (Pat's note Dec 18: bigger and more aggressive than a thorn; still red, never grafts)
+		var b = g.fire(o.x, o.y + 36.0, g.aim(o.x, o.y), 252.0, true, 11)
+		if b != null: b.r = 4.0)
 
 func _root_fire(o, dt: float) -> void:
 	o.tt += dt
@@ -516,8 +519,14 @@ func _reticle(dt: float, o: Vector2, period: float) -> void:
 			ret.st = "freeze"
 			ret.t = 0.35
 	elif ret.t <= 0.0:
-		var b = g.fire(o.x, o.y, ret.a, 440.0, true, 3)
-		if b != null: b.r = 4.0
+		# the lance: three red spears down the frozen line, one behind the other
+		var la: float = ret.a
+		for k in 3:
+			st.later(k * 0.08, func():
+				if die_t >= 0.0 or e.dead: return
+				var b = g.fire(o.x, o.y, la, 460.0, true, 11)
+				if b != null: b.r = 4.0)
+		g.spark(o.x, o.y, 8, Color8(255, 42, 60), 140.0)
 		ret.st = "wait"
 		ret.t = period
 
@@ -595,9 +604,10 @@ func _dying(dt: float) -> void:
 		g.boss = null
 		g.drop_medals(e.x, e.y, 22, 170.0)   # the bounty: 22 medals burst from the wreck
 		st.hold_timeline = false
+		st.over = true            # the stage ends here: no waves after the Admiral (Pat's notes, Dec 18)
 		_log("fell")
 		var ft: float = fight_t
-		st.later(3.0, func(): g.stage_clear(ft))
+		g.start_victory(e.x, e.y, ft)   # the Hunter dives through the wreck and corkscrews away, then the results
 		# the halves still fall for a moment: a stand-in that only draws them
 		var ghost = g.new_foe("bio_adm2_hull", e.x, e.y, 1.0, 0)
 		ghost.touch = false

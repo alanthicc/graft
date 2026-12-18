@@ -222,6 +222,7 @@ var heat := 0.0
 var flash := 0.0
 var shake := 0.0                       # only on a mid or end boss death and on player hits
 var dim := 0.0                         # a boss darkens the background behind it
+var victory := {}                      # the victory corkscrew after the end boss (start_victory)
 var boss = null                        # the foe whose bar shows (d.name, d.bar 0..1)
 var plate := {}                        # a boss's name plate on its way in: {t, dur, a, b, c}
 var parts: Array[Part] = []
@@ -250,6 +251,8 @@ var mode := "play"
 var autoplay := false                  # --autoplay: the bot flies a windowed run
 var shot_path := ""                    # --shot=file.png --at=S: save one frame and quit
 var shot_at := 12.0
+var og_test := -1.0
+var vic_test := -1.0
 var acc := 0.0
 var slow_t := 0.0                      # seconds of slow motion left (real time)
 var slow_k := 1.0                      # game speed while it lasts
@@ -261,6 +264,141 @@ const BOSS_PAR := 75.0
 var clear_t := -1.0
 var clear_rows: Array = []            # [label, value text, bonus, paid]
 var clear_score0 := 0
+
+# ---------------------------------------------------------------- the victory corkscrew
+# (HTML 12-flow.js updateVictory; Pat's notes, Dec 18: "missing the corkscrew and takeoff animation"). When the end
+# boss falls the ship takes over: it lines up under the wreck, dives into the fireball, bursts out of the top, swings
+# wide and comes back low in the middle, holds a beat, then corkscrews up through the roll frames and blasts off the
+# top of the screen. The results come up once it is gone.
+const V_LINE := 0.9
+const V_DIVE := 1.35
+const V_BURST := 2.0
+const V_OUT := 0.45
+const V_SWOOP := 1.2
+const V_SETTLE := 0.6
+const V_CORK := 2.4
+const V_KICK := 0.62
+const V_CLIMB := 150.0
+const V_LOW := 640.0 - 104.0
+
+func start_victory(bx: float, by: float, boss_t: float) -> void:
+	for f in foes:
+		if not f.dead and not f.gone and f.touch and f.value > 0 and not f.invuln:
+			f.dead = true
+			f.gone = true
+			explode(f.x, f.y, 1.4 if f.big else 0.8)
+	clear_shots()
+	if not alive:
+		alive = true
+		pos = Vector2(bx, H + 30.0)
+		respawn_t = 0.0
+	inv = 0.0
+	enter_t = 0.0
+	victory = {"t": 0.0, "bx": bx, "by": by, "x0": pos.x, "y0": pos.y, "burst": false, "cork": false, "blast": false,
+		"roll": 0.0, "vy": 0.0, "ft": boss_t, "done": false}
+
+func victory_hidden() -> bool:
+	return not victory.is_empty() and (victory.done or (victory.t >= V_DIVE and victory.t < V_BURST))
+
+func _vfx(x: float, y: float, vx: float, vy: float, life: float, size: float, kind: String, col: Color = Color.WHITE) -> void:
+	part(x, y, vx, vy, life, size, kind, col)
+
+func _tick_victory(dt: float) -> void:
+	var v := victory
+	if v.done: return
+	v.t += dt
+	var r := fxr
+	var ease := func(u: float) -> float: return 0.0 if u < 0.0 else (1.0 if u > 1.0 else 1.0 - pow(1.0 - u, 3.0))
+	var px := pos.x
+	if v.t < V_LINE:
+		var u: float = ease.call(v.t / V_LINE)
+		pos = Vector2(v.x0 + (v.bx - v.x0) * u, v.y0 + (v.by + 170.0 - v.y0) * u)
+		v.roll = 0.0
+	elif v.t < V_DIVE:
+		var u: float = (v.t - V_LINE) / (V_DIVE - V_LINE)
+		pos = Vector2(v.bx, v.by + 170.0 - 170.0 * u * u)
+		if r.randf() < 0.7: _vfx(pos.x + r.randf_range(-3, 3), pos.y + 16, r.randf_range(-20, 20), r.randf_range(80, 160), 0.3, 2.0, "spark", Color8(0x9f, 0xe6, 0xff))
+	elif v.t < V_BURST:
+		pos = Vector2(v.bx, v.by)
+		if r.randf() < 0.5: explode(v.bx + r.randf_range(-14, 14), v.by + r.randf_range(-14, 14), r.randf_range(0.6, 1.1))
+	else:
+		if not v.burst:
+			v.burst = true
+			explode(v.bx, v.by, 2.4)
+			death_ring(v.bx, v.by)
+			flash = maxf(flash, 0.35)
+			shake = maxf(shake, 0.5)
+			for i in 26:
+				var a := r.randf() * TAU
+				var s := r.randf_range(80, 260)
+				_vfx(v.bx, v.by, cos(a) * s, sin(a) * s, r.randf_range(0.4, 0.8), 2.0, "spark", Color8(0xff, 0xd7, 0x9a) if i % 3 else Color8(0xea, 0xfc, 0xff))
+		var u: float = v.t - V_BURST
+		var CX := W / 2.0
+		var side := -1.0 if v.bx < CX - 20.0 else 1.0
+		var ox: float = v.bx + side * 14.0
+		var oy: float = v.by - 84.0
+		if u < V_OUT:
+			var s: float = ease.call(u / V_OUT)
+			pos = Vector2(v.bx + (ox - v.bx) * s, v.by + (oy - v.by) * s)
+			bank = side * 0.4 * s
+			if r.randf() < 0.6: _vfx(pos.x + r.randf_range(-4, 4), pos.y + 14, r.randf_range(-30, 30), r.randf_range(40, 120), 0.4, 2.0, "spark", Color8(0xff, 0xd7, 0x9a))
+		elif u < V_OUT + V_SWOOP:
+			# a wide arc out to the side and back down to the middle, low, banked hard into the turn
+			var s := (u - V_OUT) / V_SWOOP
+			var e := s * s * (3.0 - 2.0 * s)
+			var q := 1.0 - e
+			var mx := clampf(v.bx + side * 130.0, 40.0, W - 40.0)
+			var my := (oy + V_LOW) / 2.0 - 30.0
+			var n := Vector2(q * q * ox + 2.0 * q * e * mx + e * e * CX, q * q * oy + 2.0 * q * e * my + e * e * V_LOW)
+			var vx := (n.x - pos.x) / maxf(dt, 0.001)
+			pos = n
+			bank += (clampf(vx / 160.0, -1.0, 1.0) - bank) * minf(1.0, dt * 10.0)
+		elif u < V_OUT + V_SWOOP + V_SETTLE:
+			var s := (u - V_OUT - V_SWOOP) / V_SETTLE
+			pos = Vector2(CX, V_LOW + sin(s * PI) * 4.0)
+			bank *= maxf(0.0, 1.0 - dt * 12.0)
+		else:
+			# the corkscrew: nose up, rolling about its own length, slow then fast, then the afterburner kicks
+			var s := (u - V_OUT - V_SWOOP - V_SETTLE) / V_CORK
+			var spin_up := minf(1.0, s / 0.15)
+			bank = 0.0
+			if not v.cork:
+				v.cork = true
+				flash = maxf(flash, 0.18)
+				shake = maxf(shake, 0.55)
+				sfx.play("sx_release", 1.0, 0.0, 0.7)
+				for i in 22:
+					var a := PI / 2.0 + r.randf_range(-0.9, 0.9)
+					var sp := r.randf_range(60, 220)
+					_vfx(pos.x + r.randf_range(-5, 5), pos.y + 20, cos(a) * sp * 1.4, sin(a) * sp, r.randf_range(0.35, 0.6), r.randf_range(5, 10), "fire")
+				for i in 8:
+					var sd := 1.0 if i % 2 else -1.0
+					_vfx(pos.x + sd * r.randf_range(6, 12), pos.y + 26, sd * r.randf_range(90, 170), r.randf_range(10, 50), r.randf_range(0.9, 1.4), r.randf_range(9, 15), "smoke", SMOKE)
+			if r.randf() < 0.9: _vfx(pos.x + r.randf_range(-3, 3), pos.y + 34, r.randf_range(-25, 25), r.randf_range(140, 260), r.randf_range(0.2, 0.35), 2.0, "spark", Color8(0x9f, 0xe6, 0xff) if r.randf() < 0.5 else Color8(0x3a, 0xa8, 0xff))
+			if r.randf() < 0.3: _vfx(pos.x + r.randf_range(-4, 4), pos.y + 84, r.randf_range(-20, 20), r.randf_range(30, 90), r.randf_range(0.8, 1.2), r.randf_range(7, 12), "smoke", SMOKE)
+			v.roll += TAU * (6.0 if v.blast else 3.0) * spin_up * dt / V_CORK
+			pos.x = CX
+			if s < V_KICK: pos.y = V_LOW - V_CLIMB * pow(s / V_KICK, 1.6)
+			else:
+				if not v.blast:
+					v.blast = true
+					v.vy = 260.0
+					flash = maxf(flash, 0.16)
+					shake = maxf(shake, 0.7)
+					sfx.play("sx_big_enemy", 1.0, 0.0, 0.8)
+					death_ring(pos.x, pos.y + 30.0)
+					for i in 26:
+						var a := PI / 2.0 + r.randf_range(-0.5, 0.5)
+						var sp := r.randf_range(200, 480)
+						_vfx(pos.x + r.randf_range(-4, 4), pos.y + 30, cos(a) * sp * 0.8, sin(a) * sp, r.randf_range(0.25, 0.5), 2.0, "spark", Color.WHITE if r.randf() < 0.5 else Color8(0x7f, 0xd8, 0xff))
+				v.vy += 5200.0 * dt
+				pos.y -= v.vy * dt
+				for i in 3: _vfx(pos.x + r.randf_range(-10, 10), pos.y + r.randf_range(-10, 30), 0.0, r.randf_range(500, 900), r.randf_range(0.08, 0.16), 2.0, "spark", Color8(0xcf, 0xef, 0xff) if i else Color.WHITE)
+		if v.t >= V_BURST + V_OUT + V_SWOOP + V_SETTLE + V_CORK or pos.y < -40.0:
+			v.done = true
+			stage_clear(v.ft)
+	if dt > 0.0: hunter_vx = (pos.x - px) / dt
+var hunter_vx := 0.0
 
 func stage_clear(boss_t: float) -> void:
 	if clear_t >= 0.0: return
@@ -437,6 +575,8 @@ func _ready() -> void:
 		elif a.begins_with("--secs="): secs = float(a.substr(7))
 		elif a.begins_with("--shot="): shot_path = a.substr(7)
 		elif a.begins_with("--at="): shot_at = float(a.substr(5))
+		elif a.begins_with("--victory="): vic_test = float(a.substr(10))   # frame check: end the stage at this time
+		elif a.begins_with("--og="): og_test = float(a.substr(5))   # frame check: fill the shell at this time, let it go 4.3 s later
 		elif a == "--nostory": story_on = false
 		elif a.begins_with("--look="): set_look(int(a.substr(7)))
 		elif a == "--autoplay": autoplay = true
@@ -575,6 +715,22 @@ func _process(delta: float) -> void:
 		else: _read_input()
 		sim(STEP)
 		acc -= STEP
+		if vic_test >= 0.0 and t >= vic_test:
+			vic_test = -1.0
+			stage.over = true
+			start_victory(W / 2.0, 120.0, t)
+		if og_test >= 0.0 and t >= og_test and alive:
+			if plate_count() < 36:
+				for ri in 3:
+					for si in RING_N[ri]:
+						if rings[ri][si] == null:
+							var q := Plate.new()
+							q.ring = ri
+							q.slot = si
+							rings[ri][si] = q
+			if full_t >= OVERGROW_HOLD + 0.3:
+				release(true)
+				og_test = -1.0
 	queue_redraw()
 	if shot_path != "" and t >= shot_at: _save_shot()
 
@@ -593,7 +749,8 @@ func sim(dt: float) -> void:
 	_tick_pan()
 	stage.tick(dt)
 	bg.tick(dt)
-	_tick_player(dt)
+	if victory.is_empty(): _tick_player(dt)
+	else: _tick_victory(dt)
 	_tick_shell(dt)
 	hunter.tick(dt)
 	_tick_bolts(dt)
@@ -602,6 +759,7 @@ func sim(dt: float) -> void:
 	_tick_shots(dt)
 	_tick_shards(dt)
 	_tick_parts(dt)
+	_tick_og(dt)
 	_tick_cores(dt)
 	_tick_medals(dt)
 	_tick_coins(dt)
@@ -715,7 +873,7 @@ func _tick_player(dt: float) -> void:
 		rel_held = false
 
 func kill_player() -> void:
-	if not alive or inv > 0.0 or enter_t > 0.0: return
+	if not alive or inv > 0.0 or enter_t > 0.0 or not victory.is_empty(): return
 	alive = false
 	sfx.play("sx_ship_destroyed", 1.05, 0.0)   # the music dip on a death is Muse's audio_cue("death") below
 	stats.deaths += 1
@@ -805,7 +963,8 @@ func release(all: bool) -> void:
 	sfx.play("sx_release", 0.6 + 0.45 * rk, 0.02, 1.05 - 0.1 * rk)
 	if rk > 0.4: sfx.duck(0.6 - rk * 0.3, 0.4)
 	var rel_mult := 1.0 + n / 6.0
-	if all and n == 36 and full_t >= OVERGROW_HOLD: stats.overgrowths += 1
+	var og := all and n == 36 and full_t >= OVERGROW_HOLD
+	if og: stats.overgrowths += 1
 	# chain: +1 for every full ring thrown (bio)
 	var counts := [0, 0, 0]
 	for g in list: counts[g.ring] += 1
@@ -834,6 +993,104 @@ func release(all: bool) -> void:
 	add_score(value * chain_mult())
 	stats.releases += 1
 	stats.plates_thrown += n
+	if og: overgrowth(pos.x, pos.y)
+
+# ---------------------------------------------------------------- Overgrowth (HTML 19b-overgrowth-fx.js, 06-graft-shell.js)
+# Filling all 36 slots, holding them 4 s and letting the whole shell go is the game's biggest moment: the screen bleaches
+# gold, three shockwaves roll out, a storm of seed petals blows to the edges, and every enemy bullet bursts into gold.
+const OG_LIFE := 2.2
+const OG_HUE := [Color8(0xff, 0xf2, 0xb0), Color8(0xff, 0xcf, 0x5a), Color8(0xff, 0xb3, 0x47), Color8(0xc8, 0xff, 0xb0)]
+const OG_SPARK := [Color8(0xff, 0xf6, 0xc8), Color8(0xff, 0xd7, 0x6a), Color8(0xff, 0xb3, 0x47), Color8(0xb8, 0xff, 0xcf)]
+var og_fx := {}
+var og_ready := false
+var og_ready_t := 0.0
+var og_waves: Array = []               # {x, y, a, s, al}: gold rings rolling out
+
+func og_wave(x: float, y: float, sc: float, al: float) -> void:
+	og_waves.append({"x": x, "y": y, "a": 0.0, "s": sc, "al": al})
+
+func overgrowth(x: float, y: float) -> void:
+	og_ready = false
+	var petals: Array = []
+	for i in 64:
+		petals.append({"a": i / 64.0 * TAU + fxr.randf_range(-0.05, 0.05), "v": fxr.randf_range(0.65, 1.15),
+			"s": fxr.randf_range(2.4, 4.6), "hue": i % 4})
+	og_fx = {"x": x, "y": y, "t": 0.0, "petals": petals}
+	flash = maxf(flash, 0.45)
+	shake = maxf(shake, 0.75)
+	og_wave(x, y, 2.2, 0.9)
+	stage.later(0.14, func():
+		og_wave(x, y, 1.6, 0.8)
+		shake = maxf(shake, 0.5))
+	stage.later(0.32, func(): og_wave(x, y, 1.2, 0.7))
+	for i in 70:
+		var a := fxr.randf() * TAU
+		var v := fxr.randf_range(120, 520)
+		part(x, y, cos(a) * v, sin(a) * v, fxr.randf_range(0.5, 1.1), fxr.randf_range(1.6, 3.4), "spark", OG_SPARK[i % 4])
+	# every enemy bullet bursts into gold under the flash
+	for b in shots: spark(b.x, b.y, 2, Color8(0xff, 0xe4, 0x8a), 60.0)
+	shots.clear()
+	add_score(10000.0 * maxf(1.0, chain))
+	sfx.play("sx_release", 1.0, 0.0, 0.82)
+	sfx.play("bio_cancel", 0.9, 0.0, 0.9)
+	sfx.duck(0.3, 1.2)
+	audio_cue("overgrowth")
+
+func _tick_og(dt: float) -> void:
+	for w in og_waves: w.a += dt
+	og_waves = og_waves.filter(func(w): return w.a < 0.9)
+	if not og_fx.is_empty():
+		og_fx.t += dt
+		if og_fx.t >= OG_LIFE: og_fx = {}
+	# hold all 36 for OVERGROW_HOLD and Overgrowth is ready: a gold ring rolls off the shell and a chime, once
+	var now := alive and victory.is_empty() and plate_count() == 36 and full_t >= OVERGROW_HOLD
+	if now and not og_ready:
+		og_ready_t = 1.0
+		og_wave(pos.x, pos.y, 0.8, 0.5)
+		flash = maxf(flash, 0.12)
+		sfx.play("bio_medal2", 0.7, 0.0, 1.25)
+		stage.later(0.12, func(): sfx.play("bio_medal2", 0.6, 0.0, 1.6))
+		audio_cue("overgrowth_ready")
+	og_ready = now
+	og_ready_t = maxf(0.0, og_ready_t - dt)
+
+func _draw_og_under() -> void:
+	# gold rings (drawn with the boss shockwaves, under the bullets)
+	for w in og_waves:
+		var k: float = w.a / 0.9
+		var r: float = 20.0 + 260.0 * w.s * (1.0 - pow(1.0 - k, 2.4))
+		draw_arc(Vector2(w.x, w.y), r, 0.0, TAU, 72, Color(Color8(0xff, 0xd7, 0x6a), w.al * (1.0 - k)), 2.0 + 8.0 * (1.0 - k))
+	# Overgrowth ready: a gold ring round the shell that breathes while it holds, flaring as it arms
+	if og_ready and alive:
+		var br := 0.5 + 0.5 * sin(t * 6.0)
+		var f := minf(1.0, og_ready_t)
+		hunter._px_arc(round(pos.x), round(pos.y), 42.0 + 3.0 * br, 2, Color(Color8(0xff, 0xcf, 0x5a), 0.45 + 0.3 * br + 0.25 * f))
+		if f > 0.0: glow(pos, 30.0 * f + 10.0, Color(Color8(0xff, 0xd7, 0x6a), 0.5 * f))
+
+func _draw_og_over() -> void:
+	# the core flare, the bright rings and the petal storm over the field (the gold wash goes on in screen space)
+	var f := og_fx
+	if f.is_empty(): return
+	var tt: float = f.t
+	var k := tt / OG_LIFE
+	var ease := 1.0 - pow(1.0 - minf(1.0, tt / 0.9), 3.0)
+	var cf := maxf(0.0, 1.0 - tt / 0.5)
+	if cf > 0.0: glow(Vector2(f.x, f.y), 30.0 + 90.0 * (1.0 - cf), Color(Color8(0xff, 0xfb, 0xe8), cf))
+	for j in 2:
+		var tj := tt - j * 0.14
+		if tj <= 0.0 or tj > 1.0: continue
+		var r := 20.0 + 520.0 * (1.0 - pow(1.0 - tj, 2.4))
+		var a := 1.0 - tj
+		draw_arc(Vector2(f.x, f.y), r, 0.0, TAU, 96, Color(Color8(0xb8, 0xff, 0xcf) if j == 1 else Color8(0xff, 0xd7, 0x6a), a * 0.85), 3.0 + 10.0 * a)
+	var pa := maxf(0.0, 1.0 - maxf(0.0, tt - 0.9) / 1.1)
+	for p in f.petals:
+		var r: float = 14.0 + 560.0 * ease * p.v
+		var x: float = f.x + cos(p.a) * r
+		var y: float = f.y + sin(p.a) * r + 40.0 * k * k
+		if y < -20.0 or y > H + 20.0: continue
+		# a petal: a chunky seed on the pixel grid (no free rotation)
+		var sz: float = round(p.s)
+		draw_rect(Rect2(round(x - sz / 2.0), round(y - sz / 2.0), sz, sz), Color(OG_HUE[p.hue], pa))
 
 func _tick_shell(dt: float) -> void:
 	for i in 3: ring_rot[i] = fmod(ring_rot[i] + RING_SPIN[i] * dt, TAU)
@@ -1042,7 +1299,7 @@ func _tick_shards(dt: float) -> void:
 # ---------------------------------------------------------------- enemy bullets
 
 func fire(x: float, y: float, a: float, spd: float, red: bool, look: int = -1) -> Shot:
-	# look: 0 seed, 1 rice, 2 orb, 3 thorn (red darts are always thorns); -1 picks by speed
+	# look: 0 seed, 1 rice, 2 orb, 3 thorn, 11 lance (red darts are thorns, or the Admiral's lance); -1 picks by speed
 	if shots.size() >= BULLET_CAP: return null
 	var b := Shot.new()
 	var s := spd * (1.0 + 0.28 * heat)
@@ -1054,7 +1311,7 @@ func fire(x: float, y: float, a: float, spd: float, red: bool, look: int = -1) -
 	b.p0 = rng.randf() * 8.0
 	if red:
 		b.r = 3.2
-		b.look = 3
+		b.look = 11 if look == 11 else 3   # 11: the Admiral's long red spear
 	elif look >= 0:
 		b.look = look
 	else:
@@ -1701,6 +1958,7 @@ func _reset() -> void:
 	for i in 3: rings[i].fill(null)
 	pos = START; alive = true; inv = 0.0; enter_t = 0.0; lives = LIVES; score = 0; chain = 0; streak = 0
 	heat = 0.0; shell_k = 1.0; stage.enabled = false
+	og_fx = {}; og_waves.clear(); og_ready = false; full_t = 0.0; victory = {}
 	for k in stats: stats[k] = 0
 
 func _run_fixtures() -> void:
@@ -1799,6 +2057,19 @@ func _run_fixtures() -> void:
 	for i in 120: sim(STEP)
 	_check("Focus speed is 215 x 0.45", absf((pos.x - x0) - 215.0 * 0.45) < 0.5)
 	in_move = Vector2.ZERO; in_focus = false
+	# 9. a full shell held 4 s arms Overgrowth; letting it all go wipes the bullets and pays 10000 x chain
+	_reset()
+	for ri in 3:
+		for si in RING_N[ri]:
+			var q := Plate.new()
+			q.ring = ri
+			q.slot = si
+			rings[ri][si] = q
+	for i in 6: fire(40.0 + i * 50.0, 60.0, PI / 2, 10.0, false)
+	for i in int(OVERGROW_HOLD / STEP) + 2: sim(STEP)
+	_check("a full shell held 4 s arms Overgrowth", og_ready)
+	release(true)
+	_check("Overgrowth wipes the bullets and pays 10000 x chain", shots.is_empty() and stats.overgrowths == 1 and score >= 30000 and not og_fx.is_empty())
 	print("FIXTURES %s (%d failed)" % ["OK" if _fails == 0 else "FAILED", _fails])
 
 # ---------------------------------------------------------------- drawing
@@ -1888,10 +2159,78 @@ func _spr_half(k: String, c: Vector2) -> void:
 	var tl := Vector2(round((c.x - w / 2.0) * 2.0) / 2.0, round((c.y - h / 2.0) * 2.0) / 2.0)
 	draw_texture_rect(tex[k], Rect2(tl, Vector2(w, h)), false)
 
+func _shot_key(b: Shot, ph: int) -> String:
+	match b.look:
+		3: return "pb_thorn%d_%d" % [_dir16(b.vx, b.vy), ph & 1]
+		11: return "pb_lance%d_%d" % [_dir16(b.vx, b.vy), ph & 1]
+		1: return "pb_rice%d_%d" % [_dir16(b.vx, b.vy) & 7, ph & 1]
+		2: return "pb_orb_%d" % (ph & 3)
+		10: return "pb_spore_%d" % (ph & 3)
+	return "pb_seed_%d" % (ph & 3)
+
+const INK_R := 2
+const INK_C := Color8(6, 2, 10, 216)
+var _ink_cache := {}
+
+func _ink_half(k: String, c: Vector2) -> void:
+	# a bullet's rim: its silhouette grown INK_R art pixels (a rounded step), in near-black, cached per sprite
+	var it = _ink_cache.get(k)
+	if it == null:
+		if not tex.has(k): return
+		var im: Image = tex[k].get_image()
+		if im.is_compressed(): im.decompress()
+		var w := im.get_width() / 2
+		var h := im.get_height() / 2
+		var r := INK_R
+		var ow := w + 2 * r
+		var oh := h + 2 * r
+		var m := PackedByteArray()
+		m.resize(ow * oh)
+		for y in h:
+			for x in w:
+				if im.get_pixel(x * 2, y * 2).a <= 0.16: continue
+				for dy in range(-r, r + 1):
+					for dx in range(-r, r + 1):
+						if dx * dx + dy * dy <= r * r + r: m[(y + r + dy) * ow + x + r + dx] = 1
+		var o := Image.create(ow * 2, oh * 2, false, Image.FORMAT_RGBA8)
+		for y in oh:
+			for x in ow:
+				if m[y * ow + x] == 1: o.fill_rect(Rect2i(x * 2, y * 2, 2, 2), INK_C)
+		it = ImageTexture.create_from_image(o)
+		_ink_cache[k] = it
+	var w2: float = it.get_width() / 2.0
+	var h2: float = it.get_height() / 2.0
+	var tl := Vector2(round((c.x - w2 / 2.0) * 2.0) / 2.0, round((c.y - h2 / 2.0) * 2.0) / 2.0)
+	draw_texture_rect(it, Rect2(tl, Vector2(w2, h2)), false)
+
+var _glow_cache := {}
+
+func _glow_t(R: int) -> Texture2D:
+	# the HTML glowDot: a radial gradient (full at the centre, 0.42 at 0.45 of the radius, gone at the edge), stepped to
+	# five alpha bands on the art-pixel grid; white, tinted when drawn
+	var it = _glow_cache.get(R)
+	if it != null: return it
+	var im := Image.create(R * 2, R * 2, false, Image.FORMAT_RGBA8)
+	for y in R * 2:
+		for x in R * 2:
+			var d := Vector2(x + 0.5 - R, y + 0.5 - R).length() / R
+			var a := 0.0
+			if d < 0.45: a = lerpf(1.0, 0.42, d / 0.45)
+			elif d < 1.0: a = lerpf(0.42, 0.0, (d - 0.45) / 0.55)
+			var q := 0.0
+			for b in [0.14, 0.32, 0.58, 1.0]:
+				if a >= b * 0.85: q = b
+			im.set_pixel(x, y, Color(1, 1, 1, q))
+	it = ImageTexture.create_from_image(im)
+	_glow_cache[R] = it
+	return it
+
 func glow(c: Vector2, r: float, col: Color) -> void:
-	# a soft dot of light: two rings, the outer fainter (enemy glow is amber; it never outshines a bullet)
-	draw_circle(c, r, Color(col, col.a * 0.45))
-	draw_circle(c, r * 0.55, col)
+	# a soft dot of light that fades out in steps (Pat's note Dec 18: glows, not flat discs); enemy glow is amber and
+	# never outshines a bullet
+	var R := maxi(2, int(round(r * 1.5)))
+	var tl := Vector2(round(c.x) - R, round(c.y) - R)
+	draw_texture_rect(_glow_t(R), Rect2(tl, Vector2(R * 2, R * 2)), false, Color(col.lightened(0.22), col.a))
 
 func _draw_laser(h: Laser) -> void:
 	var e := beam_ends(h)
@@ -1959,13 +2298,14 @@ func _draw() -> void:
 	_draw_parts()
 	hunter.draw_rags()
 	_draw_rings()
+	_draw_og_under()
 	_draw_cores()
 	_draw_medals()
 	_draw_coins()
 	for b in bolts:
 		_spr_half("pb_shot_%d" % (int(t * 14.0 + b.x * 0.3) & 1), Vector2(b.x, b.y))
 	if marks != null: marks.draw()            # target marks sit with the player's shots, under enemy bullets
-	if alive:
+	if alive and not victory_hidden():
 		# tendrils and plates (placeholder look: the graft display is still Pat's open call)
 		for ri in 3:
 			for si in RING_N[ri]:
@@ -1980,7 +2320,7 @@ func _draw() -> void:
 		var drawn: bool = hunter.draw(blink)
 		# the graze ring (Pat, Dec 9; back by his ask Dec 18): a faint circle at the graft radius around the heart,
 		# flaring as a bullet enters it, so you can see where a seed gets caught
-		hunter._px_arc(round(pos.x), round(pos.y), GRAZE_R, 1, Color8(0xb8, 0xff, 0xcf, int(255.0 * (0.3 + graze_flash * 0.55))))
+		if victory.is_empty(): hunter._px_arc(round(pos.x), round(pos.y), GRAZE_R, 1, Color8(0xb8, 0xff, 0xcf, int(255.0 * (0.3 + graze_flash * 0.55))))
 		if not drawn and not blink:
 			var c := pos - SHIP_PIVOT
 			_spr("hv_fl%d" % (int(t * 20.0) % 2), c)
@@ -1991,16 +2331,24 @@ func _draw() -> void:
 		draw_rect(Rect2(round(s.x) - 1, round(s.y) - 1, 2, 2), C_GOLD)
 	for h in lasers: _draw_laser(h)
 	# enemy bullets last: always the brightest thing on screen
+	# each shot's bold dark rim is its own shape grown two art pixels (the HTML ink rim, Pat's note Dec 18), drawn
+	# for every shot before any shot body, so a rim never covers a neighbour
+	var keys: Array = []
+	keys.resize(shots.size())
+	var i := 0
 	for b in shots:
-		var ph := int(t * 10.0 + b.p0)
-		var c2 := Vector2(b.x, b.y)
-		match b.look:
-			3: _spr_half("pb_thorn%d_%d" % [_dir16(b.vx, b.vy), ph & 1], c2)
-			1: _spr_half("pb_rice%d_%d" % [_dir16(b.vx, b.vy) & 7, ph & 1], c2)
-			2: _spr_half("pb_orb_%d" % (ph & 3), c2)
-			10: _spr_half("pb_spore_%d" % (ph & 3), c2)
-			_: _spr_half("pb_seed_%d" % (ph & 3), c2)
+		keys[i] = _shot_key(b, int(t * 10.0 + b.p0))
+		_ink_half(keys[i], Vector2(b.x, b.y))
+		i += 1
+	i = 0
+	for b in shots:
+		_spr_half(keys[i], Vector2(b.x, b.y))
+		i += 1
+	_draw_og_over()
 	draw_set_transform(Vector2.ZERO)
+	if not og_fx.is_empty():
+		var kk: float = og_fx.t / OG_LIFE
+		draw_rect(Rect2(0, 0, W, H), Color(Color8(0xff, 0xb3, 0x47), maxf(0.0, 0.35 * (1.0 - kk) * (0.8 + 0.2 * sin(og_fx.t * 18.0)))))
 	# HUD
 	var font := ThemeDB.fallback_font
 	draw_string(font, Vector2(6, 14), "%d" % score, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, C_HUD)

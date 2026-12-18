@@ -25,6 +25,7 @@ var section := ""
 var skipped := {}
 var warns: Array = []                   # side warnings: {side, y, t, dur}
 var enabled := true
+var over := false                     # the end boss has fallen: no more waves or popcorn, only queued calls
 
 var MG: Dictionary = {}
 
@@ -55,6 +56,7 @@ func tick(dt: float) -> void:
 		else: keep.append(l)
 	laters = keep
 	for l in due: l[1].call()
+	if over: return
 	for w in warns: w.t += dt
 	warns = warns.filter(func(w): return w.t < w.dur)
 	_popcorn(dt)
