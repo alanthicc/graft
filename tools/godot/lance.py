@@ -1,4 +1,4 @@
-# The Pale Admiral's red spear (Pat's play note Dec 18: "A red spear or something bigger and more aggressive? It will
+# The Pale Admiral's red arrow (was a spear) (Pat's play note Dec 18: "A red spear or something bigger and more aggressive? It will
 # still be red so the player knows its ungraftable"). Same recipe as the thorn in tools/art/fx/bullets.py (outline,
 # hard red bands, a glint down the spine, 16 headings drawn at art size, no free rotation), about twice as long.
 #   python3 tools/godot/lance.py   (writes godot/art/pb_lance<d>_<f>.png and merges them into godot/art/manifest.json)
@@ -9,9 +9,10 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
 spec = importlib.util.spec_from_file_location('bullets', os.path.join(ROOT, 'tools', 'art', 'fx', 'bullets.py'))
 B = importlib.util.module_from_spec(spec); spec.loader.exec_module(B)
 OUT = os.path.join(ROOT, 'godot', 'art')
-# pointing +x: a barbed head, a long shaft, a forked tail
-SPEAR = [(16.0, 0), (4.5, -6.2), (7.0, -2.0), (-10.0, -2.0), (-14.5, -5.0), (-12.0, 0), (-14.5, 5.0), (-10.0, 2.0),
-         (7.0, 2.0), (4.5, 6.2)]
+# pointing +x, an arrow from a bow (Pat's note Dec 18 5:32 PM: "look like arrows from a bow. Not an alien ship"):
+# a narrow barbed head, a thin shaft, and two swept fletching vanes at the tail
+SPEAR = [(16.5, 0), (8.0, -4.6), (10.0, -1.0), (-9.0, -1.0), (-12.0, -4.2), (-16.0, -4.2), (-13.5, -1.0), (-13.5, 1.0),
+         (-16.0, 4.2), (-12.0, 4.2), (-9.0, 1.0), (10.0, 1.0), (8.0, 4.6)]
 N = 35
 
 def main():

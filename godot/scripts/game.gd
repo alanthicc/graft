@@ -252,7 +252,9 @@ var autoplay := false                  # --autoplay: the bot flies a windowed ru
 var shot_path := ""                    # --shot=file.png --at=S: save one frame and quit
 var shot_at := 12.0
 var og_test := -1.0
+var warn_sign = null                   # the boss WARNING sign (warn.gd)
 var vic_test := -1.0
+var warn_test := -1.0
 var acc := 0.0
 var slow_t := 0.0                      # seconds of slow motion left (real time)
 var slow_k := 1.0                      # game speed while it lasts
@@ -567,6 +569,7 @@ func _ready() -> void:
 	menus.setup_audio()
 	story_on = menus.story
 	notes = preload("res://scripts/notes.gd").new(self)
+	warn_sign = preload("res://scripts/warn.gd").new(self)
 	var args := OS.get_cmdline_user_args()
 	var seed := 6
 	var secs := 60.0
@@ -576,6 +579,7 @@ func _ready() -> void:
 		elif a.begins_with("--shot="): shot_path = a.substr(7)
 		elif a.begins_with("--at="): shot_at = float(a.substr(5))
 		elif a.begins_with("--victory="): vic_test = float(a.substr(10))   # frame check: end the stage at this time
+		elif a.begins_with("--warn="): warn_test = float(a.substr(7))   # frame check: show the Admiral's WARNING at this time
 		elif a.begins_with("--og="): og_test = float(a.substr(5))   # frame check: fill the shell at this time, let it go 4.3 s later
 		elif a == "--nostory": story_on = false
 		elif a.begins_with("--look="): set_look(int(a.substr(7)))
@@ -715,6 +719,9 @@ func _process(delta: float) -> void:
 		else: _read_input()
 		sim(STEP)
 		acc -= STEP
+		if warn_test >= 0.0 and t >= warn_test:
+			warn_test = -1.0
+			plate = {"t": 0.0, "dur": 4.2, "a": "THE PALE ADMIRAL", "b": "GUARDIAN", "c": "THE FLAGSHIP GREW INTO THE SPIRE"}
 		if vic_test >= 0.0 and t >= vic_test:
 			vic_test = -1.0
 			stage.over = true
@@ -770,6 +777,7 @@ func sim(dt: float) -> void:
 	if not plate.is_empty():
 		plate.t += dt
 		if plate.t > plate.dur: plate = {}
+	if warn_sign != null: warn_sign.tick()
 	heat = minf(1.0, heat + 0.002 * dt)
 	flash = maxf(0.0, flash - dt * 2.5)
 	stats.shots_peak = maxi(stats.shots_peak, shots.size())
@@ -873,7 +881,7 @@ func _tick_player(dt: float) -> void:
 		rel_held = false
 
 func kill_player() -> void:
-	if not alive or inv > 0.0 or enter_t > 0.0 or not victory.is_empty(): return
+	if not alive or inv > 0.0 or guard_t > 0.0 or enter_t > 0.0 or not victory.is_empty(): return
 	alive = false
 	sfx.play("sx_ship_destroyed", 1.05, 0.0)   # the music dip on a death is Muse's audio_cue("death") below
 	stats.deaths += 1
@@ -991,6 +999,13 @@ func release(all: bool) -> void:
 	for b in shots:
 		if Vector2(b.x, b.y).distance_squared_to(pos) < GRAZE_R * GRAZE_R: value += 100.0
 	add_score(value * chain_mult())
+	# the release wave (HTML 06-graft-shell.js, Pat's Dec 18 note: "a get off me move"): a halo bursts off the ship
+	# and wipes every enemy bullet it passes over, R = 50 + 4N; a short moment you can't be hit; a soft flash at 6+
+	var R := 50.0 + 4.0 * n
+	_halo_sweep(pos.x, pos.y, R * 0.65 + 4.0)
+	rel_waves.append({"a": 0.0, "R": R})
+	guard_t = maxf(guard_t, 0.35)
+	if n >= 6: flash = maxf(flash, minf(0.28, 0.06 + n * 0.006))
 	stats.releases += 1
 	stats.plates_thrown += n
 	if og: overgrowth(pos.x, pos.y)
@@ -1036,7 +1051,23 @@ func overgrowth(x: float, y: float) -> void:
 	sfx.duck(0.3, 1.2)
 	audio_cue("overgrowth")
 
+var rel_waves: Array = []
+var guard_t := 0.0
+
+func _halo_sweep(x: float, y: float, r: float) -> void:
+	var keep: Array[Shot] = []
+	for b in shots:
+		if (b.x - x) * (b.x - x) + (b.y - y) * (b.y - y) < r * r:
+			spark(b.x, b.y, 2, Color8(0xff, 0x80, 0x80) if b.red else Color8(0xff, 0xc4, 0xdc), 60.0)
+		else: keep.append(b)
+	shots = keep
+
 func _tick_og(dt: float) -> void:
+	guard_t = maxf(0.0, guard_t - dt)
+	for w in rel_waves:
+		w.a += dt
+		if alive: _halo_sweep(pos.x, pos.y, w.R * (0.65 + 0.4 * minf(1.0, w.a / 0.4)) + 4.0)
+	rel_waves = rel_waves.filter(func(w): return w.a < 0.4)
 	for w in og_waves: w.a += dt
 	og_waves = og_waves.filter(func(w): return w.a < 0.9)
 	if not og_fx.is_empty():
@@ -1055,6 +1086,10 @@ func _tick_og(dt: float) -> void:
 	og_ready_t = maxf(0.0, og_ready_t - dt)
 
 func _draw_og_under() -> void:
+	# the release wave: the edge of what it is clearing
+	for w in rel_waves:
+		var k: float = w.a / 0.4
+		draw_arc(pos, w.R * (0.65 + 0.4 * k) + 4.0, 0.0, TAU, 64, Color(Color8(0xff, 0xe2, 0xa8), 0.75 * (1.0 - k)), 2.0 + 3.0 * (1.0 - k))
 	# gold rings (drawn with the boss shockwaves, under the bullets)
 	for w in og_waves:
 		var k: float = w.a / 0.9
@@ -1958,7 +1993,7 @@ func _reset() -> void:
 	for i in 3: rings[i].fill(null)
 	pos = START; alive = true; inv = 0.0; enter_t = 0.0; lives = LIVES; score = 0; chain = 0; streak = 0
 	heat = 0.0; shell_k = 1.0; stage.enabled = false
-	og_fx = {}; og_waves.clear(); og_ready = false; full_t = 0.0; victory = {}
+	og_fx = {}; og_waves.clear(); og_ready = false; full_t = 0.0; victory = {}; rel_waves.clear(); guard_t = 0.0
 	for k in stats: stats[k] = 0
 
 func _run_fixtures() -> void:
@@ -2362,7 +2397,8 @@ func _draw() -> void:
 		draw_string(font, Vector2(70, 40), str(boss.d.get("name", "")), HORIZONTAL_ALIGNMENT_LEFT, -1, 8, C_HUD)
 		draw_rect(Rect2(70, 44, 220, 3), Color8(40, 36, 48))
 		draw_rect(Rect2(70, 44, round(220.0 * clampf(boss.d.get("bar", 0.0), 0.0, 1.0)), 3), C_WINE)
-	if not plate.is_empty():
+	if warn_sign != null and warn_sign.wants(plate): warn_sign.draw()
+	elif not plate.is_empty():
 		var u: float = plate.t / plate.dur
 		var al := minf(1.0, minf(plate.t * 3.0, (1.0 - u) * 4.0))
 		var col := Color(C_HUD, al)
