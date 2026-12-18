@@ -570,6 +570,8 @@ func _dying(dt: float) -> void:
 		g.boss = null
 		st.hold_timeline = false
 		_log("fell")
+		var ft: float = fight_t
+		st.later(3.0, func(): g.stage_clear(ft))
 		# the halves still fall for a moment: a stand-in that only draws them
 		var ghost = g.new_foe("bio_adm2_hull", e.x, e.y, 1.0, 0)
 		ghost.touch = false

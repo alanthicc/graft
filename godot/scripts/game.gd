@@ -82,6 +82,8 @@ class Shot:
 	var go_a: float = 0.0
 	var go_acc: float = 0.0
 	var go_max: float = 0.0
+	var av: float = 0.0                # turn: heading turns av rad/s until age av_t (lattice, petals)
+	var av_t: float = 99.0
 
 class Bolt:
 	var x: float
@@ -221,6 +223,98 @@ var acc := 0.0
 var slow_t := 0.0                      # seconds of slow motion left (real time)
 var slow_k := 1.0                      # game speed while it lasts
 
+# the stage clear: a tally that rolls up over the darkened stage (HTML drawClear, bio results)
+const CLEAR_ROW_DT := 0.38
+const CLEAR_T0 := 1.6
+const BOSS_PAR := 75.0
+var clear_t := -1.0
+var clear_rows: Array = []            # [label, value text, bonus, paid]
+var clear_score0 := 0
+
+func stage_clear(boss_t: float) -> void:
+	if clear_t >= 0.0: return
+	clear_t = 0.0
+	stage.enabled = false
+	clear_score0 = score
+	var ships: int = maxi(lives, 0)
+	var boss_bonus: int = int(maxf(0.0, BOSS_PAR - boss_t)) * 1000
+	clear_rows = [
+		["GRAFTS", str(stats.grafts), 0],
+		["RED GRAZES", str(stats.red_grazes), 0],
+		["PLATES THROWN", str(stats.plates_thrown), 0],
+		["SHIPS LEFT", "%d x 10000" % ships, ships * 10000],
+		["BOSS TIME", "%d:%02d" % [int(boss_t) / 60, int(boss_t) % 60], boss_bonus],
+	]
+	for r in clear_rows: r.append(false)
+	if mode == "bot": print("HIGH ORBIT CLEAR t=%.1f boss=%.1f ships=%d" % [t, boss_t, ships])
+
+func _tick_clear(dt: float) -> void:
+	clear_t += dt
+	inv = maxf(inv, 0.5)
+	for i in clear_rows.size():
+		var r: Array = clear_rows[i]
+		if not r[3] and clear_t >= CLEAR_T0 + i * CLEAR_ROW_DT:
+			r[3] = true
+			score += r[2]
+	if mode == "play" and clear_t > _clear_ready() and Input.is_action_just_pressed("release"):
+		get_tree().reload_current_scene()
+
+func _clear_ready() -> float:
+	return CLEAR_T0 + (clear_rows.size() + 2) * CLEAR_ROW_DT + 1.0
+
+func _draw_clear() -> void:
+	if clear_t < 1.0: return
+	var font := ThemeDB.fallback_font
+	draw_rect(Rect2(0, 0, W, H), Color(0.03, 0.04, 0.06, clampf(clear_t - 1.0, 0.0, 1.0) * 0.62))
+	var a0 := clampf((clear_t - 1.0) / 0.4, 0.0, 1.0)
+	draw_string(font, Vector2(1, 135), "SPIRE FALLEN", HORIZONTAL_ALIGNMENT_CENTER, W, 24, Color(C_WINE, a0))
+	draw_string(font, Vector2(0, 134), "SPIRE FALLEN", HORIZONTAL_ALIGNMENT_CENTER, W, 24, Color(C_BONE, a0))
+	draw_string(font, Vector2(0, 154), "HIGH ORBIT  ·  CLEAR", HORIZONTAL_ALIGNMENT_CENTER, W, 9, Color(C_HUD, a0 * 0.7))
+	draw_rect(Rect2(W / 2.0 - 110, 164, 220, 1), Color(C_WINE, a0))
+	var y := 196.0
+	var rows: Array = clear_rows.duplicate()
+	rows.append(["STAGE SCORE", "%d" % clear_score0, 0, true])
+	rows.append(["TOTAL", "%d" % score, 0, true])
+	for i in rows.size():
+		var r: Array = rows[i]
+		var u := clampf((clear_t - CLEAR_T0 - i * CLEAR_ROW_DT) / 0.15, 0.0, 1.0)
+		if u <= 0.0: continue
+		var big := i >= rows.size() - 2
+		var sl := (1.0 - u) * 13.0
+		var col := Color(1, 1, 1, u) if big else Color(C_HUD, u * 0.85)
+		draw_string(font, Vector2(42 + sl, y), r[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 11 if big else 10, col)
+		draw_string(font, Vector2(42, y), r[1], HORIZONTAL_ALIGNMENT_RIGHT, 193, 12 if big else 10, Color(C_HUD, u))
+		if r[2] > 0:
+			# bonuses paid on this screen are the only gold figures
+			draw_string(font, Vector2(42, y), "+%d" % r[2], HORIZONTAL_ALIGNMENT_RIGHT, 276, 9, Color(C_GOLD, u))
+		y += 22.0 if i == rows.size() - 3 else 17.0
+	if clear_t > _clear_ready():
+		var pa := 0.75 + 0.25 * sin(t * 4.0)
+		draw_string(font, Vector2(0, y + 40), "PRESS RELEASE TO PLAY AGAIN", HORIZONTAL_ALIGNMENT_CENTER, W, 9, Color(C_HUD, pa))
+
+# game over: an arcade continue (9 s to press release; the score starts again from 0)
+var over_t := -1.0
+var continues := 0
+
+func _tick_over(delta: float) -> void:
+	over_t += delta
+	if over_t > 0.8 and Input.is_action_just_pressed("release"):
+		over_t = -1.0
+		continues += 1
+		lives = LIVES
+		score = 0
+		respawn_t = 0.0
+	elif over_t > 9.8:
+		get_tree().reload_current_scene()
+
+func _draw_over() -> void:
+	var font := ThemeDB.fallback_font
+	draw_rect(Rect2(0, 0, W, H), Color(0.03, 0.04, 0.06, minf(0.6, over_t)))
+	draw_string(font, Vector2(0, 280), "GAME OVER", HORIZONTAL_ALIGNMENT_CENTER, W, 24, C_BONE)
+	draw_string(font, Vector2(0, 306), "CONTINUE?  %d" % maxi(0, 9 - int(over_t)), HORIZONTAL_ALIGNMENT_CENTER, W, 12, C_HUD)
+	var pa := 0.75 + 0.25 * sin(t * 4.0)
+	draw_string(font, Vector2(0, 330), "PRESS RELEASE", HORIZONTAL_ALIGNMENT_CENTER, W, 9, Color(C_HUD, pa))
+
 func slowmo(dur: float, k: float) -> void:
 	slow_t = dur
 	slow_k = k
@@ -245,6 +339,7 @@ func _ready() -> void:
 		elif a.begins_with("--at="): shot_at = float(a.substr(5))
 		elif a == "--autoplay": autoplay = true
 	if shot_path != "": autoplay = true
+	if "--clear" in args: stage.later(0.5, func(): stage_clear(80.0))   # preview the clear screen
 	rng.seed = seed
 	if "--test" in args:
 		mode = "test"
@@ -305,6 +400,10 @@ func _read_input() -> void:
 
 func _process(delta: float) -> void:
 	if mode != "play": return
+	if over_t >= 0.0:
+		_tick_over(delta)
+		queue_redraw()
+		return
 	# slow motion: only on the final boss death (Pat, Dec 14)
 	if slow_t > 0.0:
 		slow_t = maxf(0.0, slow_t - delta)
@@ -340,6 +439,7 @@ func sim(dt: float) -> void:
 	_tick_parts(dt)
 	_tick_score(dt)
 	shake = maxf(0.0, shake - dt)
+	if clear_t >= 0.0: _tick_clear(dt)
 	if not plate.is_empty():
 		plate.t += dt
 		if plate.t > plate.dur: plate = {}
@@ -372,6 +472,9 @@ func add_score(base: float) -> void:
 func _tick_player(dt: float) -> void:
 	if not alive:
 		respawn_t -= dt
+		if respawn_t <= 0.0 and lives < 0 and mode == "play" and not autoplay:
+			if over_t < 0.0: over_t = 0.0
+			return
 		if respawn_t <= 0.0:
 			alive = true
 			inv = INVULN
@@ -396,8 +499,8 @@ func _tick_player(dt: float) -> void:
 	pos.y = clampf(pos.y, 90.0, 626.0)
 	bank += (clampf(vx / 150.0, -1.0, 1.0) - bank) * minf(1.0, 11.0 * dt)
 	# main shot: two bolts 6 apart (3 in Focus), 14 above the ship
-	shot_t -= dt
-	if shot_t <= 0.0:
+	shot_t = maxf(shot_t - dt, -SHOT_EVERY)
+	if shot_t <= 0.0 and clear_t < 0.0:
 		shot_t += SHOT_EVERY
 		var gap := 1.5 if focus else 3.0
 		for s in [-1.0, 1.0]:
@@ -601,10 +704,11 @@ func _tick_shots(dt: float) -> void:
 			b.x = h.ox + cos(h.a) * h.d - sin(h.a) * o
 			b.y = h.oy + sin(h.a) * h.d + cos(h.a) * o
 		else:
-			if b.acc != 0.0 or b.wv != 0.0 or b.go_t > 0.0:
+			if b.acc != 0.0 or b.wv != 0.0 or b.go_t > 0.0 or b.av != 0.0:
 				var sp := Vector2(b.vx, b.vy).length()
 				var a := atan2(b.vy, b.vx) if sp > 0.01 else PI / 2.0
 				if b.wv != 0.0: a += cos(b.age * b.wf) * b.wv * dt
+				if b.av != 0.0 and b.age < b.av_t: a += b.av * dt
 				if b.go_t > 0.0 and b.age >= b.go_t:
 					b.go_t = 0.0
 					a = b.go_a
@@ -1240,7 +1344,7 @@ func _draw() -> void:
 	# HUD
 	var font := ThemeDB.fallback_font
 	draw_string(font, Vector2(6, 14), "%d" % score, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, C_HUD)
-	draw_string(font, Vector2(6, 26), "SHIPS %d   PLATES %d   CHAIN %d" % [maxi(lives, 0), plate_count(), chain], HORIZONTAL_ALIGNMENT_LEFT, -1, 8, C_HUD)
+	draw_string(font, Vector2(6, 26), ("SHIPS %d   PLATES %d   CHAIN %d" % [maxi(lives, 0), plate_count(), chain]) + ("   CONT %d" % continues if continues > 0 else ""), HORIZONTAL_ALIGNMENT_LEFT, -1, 8, C_HUD)
 	draw_rect(Rect2(W - 66, 8, 60, 4), Color8(40, 36, 48))
 	draw_rect(Rect2(W - 66, 8, 60.0 * heat, 4), C_WINE)
 	draw_string(font, Vector2(W - 66, 22), "INFECTION", HORIZONTAL_ALIGNMENT_LEFT, -1, 7, C_HUD)
@@ -1256,5 +1360,7 @@ func _draw() -> void:
 		draw_string(font, Vector2(0, 250), plate.a, HORIZONTAL_ALIGNMENT_CENTER, W, 22, Color(C_BONE, al))
 		draw_string(font, Vector2(0, 268), plate.b, HORIZONTAL_ALIGNMENT_CENTER, W, 9, col)
 		draw_string(font, Vector2(0, 282), plate.c, HORIZONTAL_ALIGNMENT_CENTER, W, 8, col)
+	if clear_t >= 0.0: _draw_clear()
+	if over_t >= 0.0: _draw_over()
 	if flash > 0.0:
 		draw_rect(Rect2(0, 0, W, H), Color(1, 1, 1, minf(1.0, flash)))
