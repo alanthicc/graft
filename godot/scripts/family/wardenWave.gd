@@ -176,13 +176,13 @@ func _update(st, e, dt: float, cx: float) -> void:
 			e.d.em_sp = e.tt
 		if q >= 2.3 and e.d.fan_n != n:
 			e.d.fan_n = n
-			var m := Vector2(e.x, e.y) + MUZ[keep]
+			var m: Vector2 = Vector2(e.x, e.y) + MUZ[keep]
 			var a0: float = g.aim(m.x, m.y)
 			for j in range(-4, 5):
 				g.fire(m.x, m.y, a0 + j * 0.14, 96.0, false, 1)
 		if q >= 2.9 and e.d.bleed_n != n:
 			e.d.bleed_n = n
-			var m2 := Vector2(e.x, e.y) + STUMP[gone]
+			var m2: Vector2 = Vector2(e.x, e.y) + STUMP[gone]
 			for k in 10:
 				g.fire(m2.x, m2.y, PI / 2.0 + k * TAU / 10.0, 58.0, false, 0)
 	else:
@@ -203,7 +203,7 @@ func _update(st, e, dt: float, cx: float) -> void:
 		if q >= 2.4 and e.d.dart_n != n:
 			e.d.dart_n = n
 			for sd in ["L", "R"]:
-				var m := Vector2(e.x, e.y) + STUMP[sd]
+				var m: Vector2 = Vector2(e.x, e.y) + STUMP[sd]
 				for k in 2:
 					st.later(k * 0.1, func():
 						if not e.dead:
@@ -221,7 +221,7 @@ func _every(e, key: String, period: float, fn: Callable) -> void:
 
 func _darts(st, e, sd: String) -> void:
 	var g = st.g
-	var m := Vector2(e.x, e.y) + MUZ[sd]
+	var m: Vector2 = Vector2(e.x, e.y) + MUZ[sd]
 	for k in 5:
 		st.later(k * 0.07, func():
 			if not e.dead and not e.gone:
