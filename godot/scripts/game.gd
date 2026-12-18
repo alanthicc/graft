@@ -31,6 +31,7 @@ const RING_N := [6, 12, 18]
 const RING_R := [18.0, 27.0, 36.0]
 const RING_SPIN := [0.5, 0.36, 0.24]
 const GRAZE_R := 18.0
+var graze_flash := 0.0                 # the graze ring flares as a bullet enters it (HTML grazeFlash)
 const GRAFT_FLY := 0.26
 const GRAFT_REACH := 0.4
 const HOLD_ALL := 0.4                  # hold release this long to throw every plate
@@ -623,6 +624,7 @@ func _tick_player(dt: float) -> void:
 	pos.x = clampf(pos.x, -PAN + 10.0, W + PAN - 10.0)
 	pos.y = clampf(pos.y, 90.0, 626.0)
 	bank += (clampf(vx / 150.0, -1.0, 1.0) - bank) * minf(1.0, 11.0 * dt)
+	graze_flash = maxf(0.0, graze_flash - dt * 3.0)
 	# main shot: two bolts 6 apart (3 in Focus), 14 above the ship
 	shot_t = maxf(shot_t - dt, -SHOT_EVERY)
 	if shot_t <= 0.0 and clear_t < 0.0:
@@ -913,7 +915,9 @@ func _tick_shots(dt: float) -> void:
 						break
 				if used: break
 			if used: continue
-			if d < GRAZE_R: b.inside = true
+			if d < GRAZE_R:
+				if not b.inside: graze_flash = 1.0
+				b.inside = true
 			elif b.inside:
 				b.inside = false
 				stats.red_grazes += 1
@@ -922,6 +926,7 @@ func _tick_shots(dt: float) -> void:
 				bump_streak()
 		else:
 			# a pink seed grafts at its closest pass inside the ring: the first step it moves 0.5 farther out
+			if d < GRAZE_R and b.dmin >= GRAZE_R: graze_flash = 1.0
 			if d < b.dmin: b.dmin = d
 			elif b.dmin < GRAZE_R and d >= b.dmin + 0.5:
 				if add_plate(b.x, b.y): continue
@@ -1863,7 +1868,11 @@ func _draw() -> void:
 				draw_colored_polygon(PackedVector2Array([q + Vector2(0, -3), q + Vector2(3, 0), q + Vector2(0, 3), q + Vector2(-3, 0)]), C_INK)
 				draw_colored_polygon(PackedVector2Array([q + Vector2(0, -2), q + Vector2(2, 0), q + Vector2(0, 2), q + Vector2(-2, 0)]), C_BONE)
 		var blink := inv > 0.0 and int(t * 20.0) % 2 == 0
-		if not hunter.draw(blink) and not blink:
+		var drawn: bool = hunter.draw(blink)
+		# the graze ring (Pat, Dec 9; back by his ask Dec 18): a faint circle at the graft radius around the heart,
+		# flaring as a bullet enters it, so you can see where a seed gets caught
+		hunter._px_arc(round(pos.x), round(pos.y), GRAZE_R, 1, Color8(0xb8, 0xff, 0xcf, int(255.0 * (0.3 + graze_flash * 0.55))))
+		if not drawn and not blink:
 			var c := pos - SHIP_PIVOT
 			_spr("hv_fl%d" % (int(t * 20.0) % 2), c)
 			_spr("hv_ship%d" % int(round(hvk * 3.0)), c)

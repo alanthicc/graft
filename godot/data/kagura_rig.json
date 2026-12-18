@@ -465,7 +465,7 @@
   },
   "runtime": [
    198,
-   150
+   210
   ],
   "classicScale": 1,
   "textures": {
@@ -531,7 +531,8 @@
    -1.5,
    13.5,
    21
-  ]
+  ],
+  "note_claude": "Dec 18: runtime height 150 -> 210 so frames keep the 220x233 source proportions (was squashed to 71%); re-cut from laboratory/kagura/Kagura-Banking-Atlas.png with Lanczos, matching the Modern look"
  },
  "sourceSHA256": {
   "source/hull.png": "2389e6fb36d5898e80f93c81a396cc4808ae3c3bec1e790d821789ca687f86a1",

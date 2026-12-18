@@ -9,23 +9,23 @@ extends RefCounted
 const STEP := 1.0 / 60.0
 const HP := 180.0
 const LIFE := 24.0          # then it climbs away (stage.gd gate "K" holds the next wave until then)
-# points on Codex's 1.5x whole-hull render (kagura-large, 198 x 150, pivot 99, 75)
-const MUZ := Vector2(-6, 66)        # hull art (93, 141)
-const CROWN := Vector2(-6, -21)     # (93, 54)
-const DARTS := [Vector2(-54, -57), Vector2(52, -57)]   # (45, 18), (151, 18)
+# points on the 1.5x whole hull at the source's proportions (198 x 210, pivot 99, 105)
+const MUZ := Vector2(-6, 92)        # hull art (93, 197)
+const CROWN := Vector2(-6, -29)     # (93, 76)
+const DARTS := [Vector2(-54, -80), Vector2(52, -80)]   # (45, 25), (151, 25)
 
 func spawn(st, a: Array) -> void:
 	var g = st.g
 	var o: Dictionary = a[1] if a.size() > 1 else {}
 	var cx: float = st.spread_x(float(a[0]) if a.size() > 0 else 180.0, 80.0)
-	var f = g.new_foe("bio_r5", cx, -80.0, o.get("hp", HP), 6000)
+	var f = g.new_foe("bio_r5", cx, -120.0, o.get("hp", HP), 6000)
 	f.big = true
 	f.heavy = 1.0
 	f.hold = LIFE
 	f.tag = "kagura"
 	f.buds = 14
 	f.bud_spd = 170.0
-	f.boxes = [Vector3(0, 0, 54), Vector3(-63, -6, 30), Vector3(63, -6, 30)]
+	f.boxes = [Vector3(0, 0, 54), Vector3(0, 52, 26), Vector3(-63, -8, 30), Vector3(63, -8, 30)]
 	f.draw_kind = ""
 	var ty: float = o.get("ty", 120.0)
 	var R: Dictionary = _rig(g)
@@ -56,7 +56,7 @@ func _update(st, R: Dictionary, e, dt: float, cx: float, ty: float) -> void:
 	if e.t >= LIFE:
 		e.d["leaving"] = true
 		e.y -= minf(260.0, (e.t - LIFE) * 300.0) * dt
-		if e.y < -120.0: e.gone = true
+		if e.y < -140.0: e.gone = true
 		return
 	e.y += minf(380.0 * dt, (ty - e.y) * minf(1.0, dt * 2.5))
 	e.d.ph += dt * (0.7 if e.d.act == 3 else 0.5)

@@ -547,7 +547,7 @@ func _spear(X: float, Y: float, k: String) -> void:
 		g.draw_rect(Rect2(X + tx - 1, Y + ty - 2, 3, 3), Color(PL[2], 0.4 * kk))
 
 func _px_arc(X: float, Y: float, R: float, sz: int, col: Color) -> void:
-	var n := int(maxf(12.0, R * 2.4))
+	var n := int(maxf(12.0, R * TAU))   # one dot per pixel of the circle: a solid pixel ring
 	for i in n:
 		var a := TAU * i / n
 		g.draw_rect(Rect2(jr(X + cos(a) * R) - floor(sz / 2.0), jr(Y + sin(a) * R) - floor(sz / 2.0), sz, sz), col)
