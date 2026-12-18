@@ -22,7 +22,7 @@ Patrick locked Diver v1 with the small mask and swept wings. This supersedes the
 | 1 | Hunter, 119 x 158 frame | Reuse v3. Only if refreshing, match neutral and fully focused silhouettes, heart position and clean needle nose. Isolate hull, L/R wing assemblies, two jet nozzles, L/R sash tails, chain link and trinket. Wing infection grows outward. No baked plates, trails or ring of jewelry. |
 | 2 | Diver / Loop / Sweep, 82 x 86 | Approved masked Diver v1. Center gun at (41,77) from top left. Relative to center, main target (0,12) radius 15, two wings at (+/-22,-8) radius 8. Snake and cross formations can reuse this family. |
 | 2 | Pod, 57 x 78 | One compact hull. Main target (0,-4) radius 22. Blast originates at center. Only split shutters if they animate. |
-| 3 | Kagura split Shell, 130 x 98 reference | Reuse approved hull, sashes, link and bell. Missing production pieces are separate sliding left/right armor and exposed underbody, with broken edges and open orb ports. Body radius 34. Godot halves start at (+/-40,0) radius 22 and travel 18 outward. Old HTML offsets differ. Spiral (62,94), ring (62,36), upper ports (30,12) and (101,12) before slide, measured from top left. |
+| 3 | Split Shell, 130 x 98 reference | Regular heavy distinct from the one-off Kagura. Separate sliding left/right armor and exposed underbody, broken edges and open orb ports. Body radius 34. Build against the frozen HTML half centers (+/-44,-2), radius 22, traveling 18 outward, per Claude's Dec 18 review. See the registration below. |
 | 3 | Spear, 98 x 168 | Faceless tapered interceptor, center emitter (48,166), side ports (10,122) and (89,122). Keep the long axis readable. |
 | 4 | Lancer, 94 x 209 | Face-core upper assembly, twin prongs, separate beam apertures and charge mask. Keep the beam origin line at y=189 and auxiliary port at (47,66). No baked lasers. |
 | 4 | Gunship, 114 x 160 | Armored central hull, front/back layers, independently aimed turrets, sockets, exposed mounts, moving cloth and hardware. Preserve firing clearance through the traverse. |
@@ -32,6 +32,24 @@ Patrick locked Diver v1 with the small mask and swept wings. This supersedes the
 | Supporting | Supply carrier about 57 x 25 and Vault about 60 x 63 legacy | Reuse existing reference if possible. Separate shell, opening and interior. Bronze carrier, gold reward only. Vault uses a temporary drawing in this Godot revision. |
 
 The zipper and lattice are bullet patterns. No new hulls needed. Planet/background, FX and UI stay with their assigned owners.
+
+## Spear and split-shell registration
+
+Reference commits: `godot/bio` 3d699349 and frozen HTML `claude/s1-newlook` ec05ba33. Claude accepted the shell geometry in [issue #15](https://github.com/alanthicc/graft/issues/15#issuecomment-7847557469). The master designs remain subject to Patrick's approval. Register against the unpadded reference frame with coordinates measured from its top left (x right, y down). Add equal padding on both sides when the moving geometry extends beyond it. All production sheets use one art pixel per game unit, displayed at two screen pixels. Keep the Classic treatment on that same grid for production review.
+
+### Spear
+
+- 98 x 168, pivot (49,84). Target circles centered at (49,72) r30, (49,28) r16, (49,114) r18. Nose emitter (48,166), flank emitters (10,122) and (89,122). These ports are fixed in the simulation through all seven bank states. Position aircraft geometry to cover their sockets in every pose.
+- The existing model banks through indices -3..3. Preserve the long-axis silhouette, recognizable front and three emitter locations. Keep any engine or charge glow separate from the body paint. Supply a neutral assembled reference and independently registered moving layers if the approved design contains articulation.
+- Acceptance: all seven poses share pivot and frame dimensions, have no unexpected clipping or transparent holes, and retain readable ports. Verify the aimed five-seed fans (100 speed) and one two-dart volley (230 speed) as the interceptor holds, then the same timed peel and exit. Test paired and row formations, including overlap and entrance/exit. Compare to the unmodified reference on the same seed.
+
+### Split Shell
+
+- 130 x 98, pivot (65,49), body circle at (65,49) r34. Independent armor part centers at (21,47) and (109,47), r22 each, traveling 18 game units outward from closed to open. The bounding rectangle for the open art is at least 166 x 98, with pivot (83,49). Retain a common registered canvas for the entire assembly and for individual armor pieces.
+- Closed armor overlays the underbody and spine. Provide an assembled closed reference, open reference, core/underbody, central spine, left and right armor, and exposed orb/energy-channel overlays. Paint under occlusion so any combination of missing halves remains valid. Furnish individual registered armor plates with ordered removal and intact assembly references. The frozen HTML has 15 plates per side, removed progressively by damage. Preserve intact opposite-side art and root coverage. If the approved design changes plate count, agree the damage ordering with Claude first.
+- Nose spiral at (62,94), core ring at (62,36). Left/right dart ports start at (30,12)/(101,12) and move outward by the same integer gap as their armor. Underbody orbs at L (46,28)/(47,46), R (84,28)/(83,46) stay fixed. Energy channels from the exposed orbs to the nose use amber accents.
+- Gameplay contract from the frozen HTML: body 50 HP unless provided by the spawn, score 2000. Each half is a separate part with 20 HP unless overridden, score 500, radius 22. Round the gap after smoothstep interpolation of the 2.6 s cycle; the opening starts 0.3 s after attack time begins, reaches full spread at 0.6 s, holds until 1.9 s, and closes by 2.3 s. A retreat closes independently. Only a surviving half fires its own red dart. When it breaks, the two exposed orbs fire aimed rice pairs on a 1.5 s period. Claude handles the part and shot logic in the shared runtime.
+- Acceptance: check closed, fully open, both intermediate opening/closing poses, one half damaged or removed on each side, both halves removed, and retreat with a broken half. Compare original art registration at integer positions. Show collision circles and weapon origins at each state and verify that a destroyed side does not draw or fire an armor dart. Test the affected repeated shell encounters after Kagura; retain Kagura at the first heavy slot.
 
 ## Hunter v1 data contract
 
