@@ -103,3 +103,24 @@ for (let T = 0; T < 3; T++) {
   if (T === 2) { sv(B, 'triangle', f * 1.5, 0, 0.3, 0.05, { delay: 0.07, verb: 0.45 }); sv(B, 'sine', f * 3.46, 0, 0.18, 0.02, { delay: 0.07 }); }
   save('bio_medal' + T, B);
 }
+// gold coins (03b-bio-sfx.js coin and cancel): one coin arriving at the ship, rendered at the first pitch (sfx.gd climbs
+// it with the count); the flash turning the board to gold, rendered for a middling board (k 0.6). Appended last too.
+{
+  const mid = (n) => 440 * Math.pow(2, (n - 69) / 12);
+  B = mk(0.5);
+  const f = mid(88);
+  sv(B, 'sine', f, 0, 0.08, 0.075, { verb: 0.2 });
+  sv(B, 'sine', f * 2.76, 0, 0.04, 0.035);
+  sv(B, 'triangle', f * 0.5, 0, 0.05, 0.03);
+  sn(B, 0.01, 0.07, 'highpass', 6000, 0);
+  save('bio_coin', B);
+  B = mk(1.6);
+  const k = 0.6, m = 6 + Math.round(k * 8);
+  sn(B, 0.35 + 0.2 * k, 0.12 + 0.1 * k, 'highpass', 2500, 9000, { attack: 0.05, verb: 0.6 });
+  for (let i = 0; i < m; i++) {
+    const g = mid(84 + [0, 3, 7, 10, 12, 15, 19, 22][i % 8] + 12 * Math.floor(i / 8));
+    sv(B, 'sine', g, 0, 0.22, 0.05 + 0.03 * k, { delay: 0.05 + i * 0.03, verb: 0.5 });
+    sv(B, 'sine', g * 2.76, 0, 0.08, 0.02, { delay: 0.05 + i * 0.03 });
+  }
+  save('bio_cancel', B);
+}

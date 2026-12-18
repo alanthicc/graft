@@ -10,7 +10,7 @@ const POOL := 24
 const FILES := ["sx_armor_deflect.mp3", "sx_big_enemy.mp3", "sx_enemy_hit.mp3", "sx_graft.mp3", "sx_graze.mp3",
 	"sx_guardian_death.mp3", "sx_gun.mp3", "sx_plate_break.mp3", "sx_release.mp3", "sx_ship_destroyed.mp3",
 	"sx_small_kill.mp3", "bio_snap.wav", "bio_snap_big.wav", "bio_tear.wav", "bio_shear.wav", "bio_groan.wav",
-	"bio_medal0.wav", "bio_medal1.wav", "bio_medal2.wav"]
+	"bio_medal0.wav", "bio_medal1.wav", "bio_medal2.wav", "bio_coin.wav", "bio_cancel.wav"]
 # song: file, where it starts, loop start and end (seconds), fade-in
 const SONGS := {
 	"title": ["title", 0.0, 23.02, 167.0192, 0.0],

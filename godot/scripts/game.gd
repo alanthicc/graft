@@ -517,6 +517,7 @@ func sim(dt: float) -> void:
 	_tick_parts(dt)
 	_tick_cores(dt)
 	_tick_medals(dt)
+	_tick_coins(dt)
 	_tick_score(dt)
 	shake = maxf(0.0, shake - dt)
 	if clear_t >= 0.0: _tick_clear(dt)
@@ -948,9 +949,80 @@ func fire(x: float, y: float, a: float, spd: float, red: bool, look: int = -1) -
 	return b
 
 func clear_shots() -> void:
-	# bullets clear only under a full white flash
+	# bullets clear only under a full white flash; each wiped bullet turns into a gold coin that hangs a moment,
+	# then streams into the ship and pays by the chain (the HTML gold cancel). Player death uses shots.clear().
+	var v := int(round(50.0 * chain_mult()))
+	var i := 0
+	for b in shots:
+		if coins.size() >= COIN_CAP: break
+		var a := fxr.randf() * TAU
+		var sp := fxr.randf_range(20.0, 70.0)
+		coins.append({"x": b.x, "y": b.y, "vx": cos(a) * sp, "vy": sin(a) * sp - 25.0, "t": 0.0,
+			"hov": 0.45 + minf(0.5, i * 0.004) + fxr.randf_range(0.0, 0.12), "v": v, "ph": fxr.randf() * 6.0})
+		i += 1
+	if i > 0: sfx.play("bio_cancel", 0.8, 0.0)
 	shots.clear()
 	flash = maxf(flash, 1.0)
+
+# ---------------------------------------------------------------- gold coins from wiped bullets
+const COIN_CAP := 600
+const COIN_COL := {"o": Color8(0x5a, 0x32, 0x08), "d": Color8(0xb8, 0x76, 0x1e), "g": Color8(0xe8, 0xb2, 0x4c),
+	"l": Color8(0xff, 0xe4, 0x8a), "w": Color8(0xff, 0xf6, 0xdc)}
+const COIN_FR := [
+	["..ooo..", ".ollgo.", "olggggo", "olgddgo", "olggddo", ".oggdo.", "..ooo.."],
+	[".ooo.", "ollgo", "olggo", "olgdo", "oggdo", "ogddo", ".ooo."],
+	[".o.", "olo", "olo", "ogo", "ogo", "odo", ".o."],
+	["o", "l", "g", "g", "g", "d", "o"]]
+const COIN_SEQ := [0, 1, 2, 3, 2, 1]
+var coins: Array = []
+var coin_n := 0                        # coins paid in this pour: the tick climbs with it
+
+func _tick_coins(dt: float) -> void:
+	if coins.is_empty():
+		coin_n = 0
+		return
+	var keep := []
+	var tx := pos.x
+	var ty := pos.y - 4.0
+	for c in coins:
+		c.t += dt
+		if c.t < c.hov or not alive:
+			c.vx *= 1.0 - dt * 5.0
+			c.vy *= 1.0 - dt * 5.0
+		else:
+			var dx: float = tx - c.x
+			var dy: float = ty - c.y
+			var d := maxf(1.0, sqrt(dx * dx + dy * dy))
+			if d < 12.0:
+				add_score(c.v)
+				coin_n += 1
+				sfx.play("bio_coin", 0.45, 0.0, pow(2.0, minf(coin_n >> 3, 10) / 12.0), 35)
+				continue
+			var acc := 1500.0 + 2600.0 * minf(1.0, (c.t - c.hov) * 2.0)
+			c.vx = (c.vx + dx / d * acc * dt) * (1.0 - dt * 4.0)
+			c.vy = (c.vy + dy / d * acc * dt) * (1.0 - dt * 4.0)
+		c.x += c.vx * dt
+		c.y += c.vy * dt
+		if c.t > 6.0: continue
+		keep.append(c)
+	coins = keep
+
+func _draw_coins() -> void:
+	for c in coins:
+		var stream: bool = c.t >= c.hov
+		var f: int = COIN_SEQ[int(floor(c.ph + c.t * (16.0 if stream else 7.0))) % COIN_SEQ.size()]
+		var rows: Array = COIN_FR[f]
+		var w: int = rows[0].length()
+		var ox := roundf(c.x) - floorf(w / 2.0)
+		var oy := roundf(c.y) - 3.0
+		for yy in rows.size():
+			var row: String = rows[yy]
+			for xx in w:
+				var ch := row[xx]
+				if ch == ".": continue
+				draw_rect(Rect2(ox + xx, oy + yy, 1, 1), COIN_COL[ch])
+		if stream and f == 0:
+			draw_rect(Rect2(ox + 2, oy + 1, 1, 1), COIN_COL["w"])
 
 # ---------------------------------------------------------------- particles: blasts, smoke, chips, sparks
 # Fire on the shared fire ramp (butter yellow, orange, ember red), kept clear of pickup gold and bullet pink, and
@@ -1428,7 +1500,7 @@ func _check(name: String, ok: bool) -> void:
 
 func _reset() -> void:
 	shots.clear(); foes.clear(); bolts.clear(); shards.clear(); lasers.clear(); parts.clear(); cores.clear()
-	medals.clear(); medal_lv = 0; mrng.seed = 1789
+	medals.clear(); coins.clear(); coin_n = 0; medal_lv = 0; mrng.seed = 1789
 	dim = 0.0; shake = 0.0; boss = null; plate = {}
 	for i in 3: rings[i].fill(null)
 	pos = START; alive = true; inv = 0.0; enter_t = 0.0; lives = LIVES; score = 0; chain = 0; streak = 0
@@ -1652,6 +1724,7 @@ func _draw() -> void:
 	_draw_parts()
 	_draw_cores()
 	_draw_medals()
+	_draw_coins()
 	for b in bolts:
 		_spr_half("pb_shot_%d" % (int(t * 14.0 + b.x * 0.3) & 1), Vector2(b.x, b.y))
 	if alive:
