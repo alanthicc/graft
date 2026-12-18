@@ -30,8 +30,8 @@ off the bio stage, only the bio value is given.
 - Body contact with an enemy's hit circles (+2) also kills.
 - A death clears the whole shell, the chain and the streak, and wipes the screen under a white flash on the bio
   stage (`bioDeathClear`). Heat never falls on a death.
-- Open question: Codex cited a #15 rule that a core hit with plates spends a plate. The HTML build doesn't do
-  that today. Muse and Pat to confirm before step 2.
+- Settled by Pat (Dec 17): heart contact is always lethal. Every enemy bullet kills on heart contact, pink
+  seeds included, whatever plates you carry. There is no rule that spends a plate instead.
 - Graze ring radius 18 (`GRAZE_R`). A pink bullet grafts at its closest pass inside the ring: the first frame it
   moves 0.5 or more farther out. Red darts never graft; a red graze pays 15 x chain x streak when it leaves.
 - A pink graze with the shell full pays 10 x chain x streak once (or banks a buzz at 36 plates).
