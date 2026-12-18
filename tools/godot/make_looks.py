@@ -18,7 +18,7 @@ from onramps import FAM, GOLD, oklab
 
 ART = os.path.join(ROOT, 'godot', 'art')
 SKIP = re.compile(r'^(pb_|xp_|bio_deb|bio_far|bio_pl_|bio_sat|bio_tz|bio_planet)')
-FOUNDRY = re.compile(r'^bio_lc_charge')   # a white mask tinted in game, not a sprite
+FOUNDRY = re.compile(r'^(bio_lc_charge|bio_mg2_core)')   # a white mask tinted in game, not a sprite
 
 def reserved(rgb):
     r, g, b = rgb.astype(float).T

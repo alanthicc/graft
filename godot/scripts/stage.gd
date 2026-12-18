@@ -881,6 +881,14 @@ static func mg_charge(q: float) -> float:
 	if q < 3.1: return 1.0 - (q - 2.75) / 0.35
 	return 0.0
 
+const MG2_SIZE := Vector2(144, 200)
+const MG2_BANDS := [7, 13, 19, 25, 31, 37, 43, 49]
+
+func _mg2(k: String, o: Vector2, col: int, row: int = 0, mod: Color = Color.WHITE) -> void:
+	# one 144x200 cell of a Gunship v02 sheet, drawn at the cell's top left
+	if not g.tex.has(k): return
+	g.draw_texture_rect_region(g.tex[k], Rect2(o, MG2_SIZE), Rect2(Vector2(col, row) * MG2_SIZE, MG2_SIZE), mod)
+
 func gunship(x: float, o: Dictionary):
 	x = spread_x(x, 110.0)
 	var f = g.new_foe("bio_mg", x, -110.0, o.get("hp", 46.0), 3000)
@@ -933,45 +941,56 @@ func gunship(x: float, o: Dictionary):
 			e.d.dart = cyc
 			var bd := mg_pt(e, 57, 150)
 			for s in [-1.0, 1.0]: g.fire(bd.x + s * 6.0, bd.y, g.aim(bd.x, bd.y) + s * 0.05, 225.0, true, 3)
+	# Gunship v02 (Codex's Foundry package, enlarged 1.25x in a 144x200 cell; Pat asked for it bigger): layered sheets
+	# drawn round the same centre, every anchor (bearings, core, muzzles, ports, engines) on the legacy points, so
+	# no attack, hit circle or timing changes. Eight armour bands peel as the 49 legacy plates come off.
 	f.drw = func(e):
 		var q := mg_phase(e)
 		var ch := 0.0 if q < 0.0 else mg_charge(q)
-		var pul := 0.5 + 0.5 * sin(e.t * 3.2 + ph)
-		var c := Vector2(e.x, e.y)
+		var org := Vector2(round(e.x), round(e.y)) - MG2_SIZE / 2.0
 		for en in MG.engines:
 			var gp := mg_pt(e, en[0], en[1])
 			var L: float = 8.0 + e.d.thr * 14.0
 			for k in 5:
 				var fk := k / 4.0
 				g.glow(gp - Vector2(0, 1.0 + fk * L * (0.85 + 0.3 * sin(e.t * 31.0 + k * 1.7 + en[0]))), (6.5 - fk * 3.5) * 0.7, Color(1.0, 0.84, 0.63, 0.5 * (1.0 - fk * 0.6) * minf(1.0, e.d.thr)))
-		if e.d.pl == 0: g._spr("bio_mg", c)
-		else:
-			g._spr("bio_mg_F", c)
-			g._spr("bio_mg_B", c)
-			for i in range(e.d.pl, plates.size()): g._spr(plates[i][0], c)
-		var cp := mg_pt(e, MG.core[0], MG.core[1])
-		g.glow(cp, 14.0 + 5.0 * ch, Color(1.0, 0.6, 0.2, 0.3 + 0.08 * pul + 0.2 * ch))
-		g.glow(cp, 5.0, Color(1.0, 0.92, 0.75, 0.8 + 0.15 * ch))
-		for gv in MG.glow:
-			g.draw_rect(Rect2(mg_pt(e, gv[0], gv[1]) - Vector2(1, 1), Vector2(2, 2)), Color(1.0, 0.63, 0.24, 0.25 + 0.1 * pul + 0.35 * ch))
+		_mg2("bio_mg2_rear", org, 0)
+		# the cloth: seven bent poses on fixed roots, picked by thrust and age
+		var amp := minf(1.0, 0.35 + e.d.thr * 0.5)
+		var cph: float = e.t * (3.6 + e.d.thr * 1.5)
+		_mg2("bio_mg2_cloth_left", org, clampi(roundi(3.0 + 3.0 * amp * sin(cph)), 0, 6))
+		_mg2("bio_mg2_cloth_right", org, clampi(roundi(3.0 + 3.0 * amp * sin(cph + 0.9)), 0, 6))
+		var gone := 0
+		for th in MG2_BANDS:
+			if e.d.pl < th: break
+			gone += 1
+		_mg2("bio_mg2_armor", org, mini(gone, 7))
+		if g.tex.has("bio_mg2_core"):
+			g.draw_texture_rect(g.tex["bio_mg2_core"], Rect2(org, MG2_SIZE), false, Color(1.0, 0.62, 0.22, 0.30 + 0.10 * sin(e.t * 3.2) + 0.35 * ch))
+		# iris doors on the real ports; the lower edge is where the seeds come from
 		for i in 3:
-			var op := 0.0 if q < 0.0 else mg_port(q, i)
-			if op <= 0.0: continue
 			var pp2: Array = MG.ports[i]
-			var pt := mg_pt(e, pp2[0], pp2[1])
-			var rr: float = round(1.0 + op * 2.4)
-			g.draw_rect(Rect2(round(pt.x) - rr, round(pt.y) - rr, rr * 2.0, rr * 2.0), Color8(22, 6, 10))
-			g.glow(pt, 3.0 + op * 4.0, Color(1.0, 0.69, 0.27, 0.55 * op))
-		g._spr("bio_mg_c%d" % (int(floor(e.t * (6.0 + e.d.thr * 3.0) + ph)) & 3), c)
-		for tu in e.d.tur:
+			var pt := mg_pt(e, pp2[0], pp2[1]).round()
+			var op := 0.0 if q < 0.0 else mg_port(q, i)
+			var rr: float = round(1.0 + op * 2.0)
+			g.draw_rect(Rect2(pt - Vector2(rr + 1.0, rr), Vector2(rr * 2.0 + 2.0, rr * 2.0 + 1.0)), Color8(77, 48, 37))
+			g.draw_rect(Rect2(pt - Vector2(rr, rr - 1.0), Vector2(rr * 2.0, rr * 2.0)), Color8(25, 12, 14))
+			if op > 0.0: g.glow(pt + Vector2(0, 3), 2.0 + op * 3.5, Color(1.0, 0.61, 0.24, op * 0.6))
+		# a short amber cue on the nose fittings before the red dart pair
+		if q >= 3.02 and q < 3.25:
+			for u in [51, 63]:
+				g.glow(mg_pt(e, u, 150), 2.5, Color(1.0, 0.63, 0.24, smoothstep(3.02, 3.25, q) * 0.72))
+		for i in e.d.tur.size():
+			var tu = e.d.tur[i]
 			if tu.dead or tu.gone: continue
-			var sp: Vector2 = Vector2(tu.x, tu.y - 10.0)
-			g._spr("bio_mg_t%sk%d" % [tu.d.st, tu.d.k], sp)
+			_mg2("bio_mg2_turrets", org, tu.d.k, i * 2 + (1 if tu.d.st == "o" else 0))
 			if tu.d.ch > 0.0:
 				var mz: Array = MG.muz[tu.d.st][tu.d.k]
-				g.glow(sp + Vector2(mz[0], mz[1]), 2.0 + tu.d.ch * 4.0, Color(1.0, 0.59, 0.78, 0.25 + 0.4 * tu.d.ch))
+				g.glow(Vector2(tu.x, tu.y - 10.0) + Vector2(mz[0], mz[1]), 2.0 + tu.d.ch * 3.0, Color(1.0, 0.62, 0.24, 0.25 + 0.4 * tu.d.ch))
+		# the coarse falling armour: only the legacy fall at each band's threshold draws its band
 		for fl in e.d.falls:
-			g._spr(fl.key, Vector2(round(fl.x), round(fl.y)))
+			var band: int = MG2_BANDS.find(int(String(fl.key).trim_prefix("bio_mg_p")) + 1)
+			if band >= 0: _mg2("bio_mg2_falls", Vector2(round(fl.x), round(fl.y)) - MG2_SIZE / 2.0, band, 0, Color(1, 1, 1, minf(1.0, fl.life * 2.5)))
 	# the two turret pods: parts with their own hit points, drawn by the ship
 	for i in 2:
 		var so: Array = MG.sockets[i]
