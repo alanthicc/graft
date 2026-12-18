@@ -4,7 +4,7 @@ Working reference: godot/bio 1ab2623, godot/art/manifest.json and godot/scripts/
 
 ## First request
 
-Start with the two small craft. Supply one neutral, fully assembled concept per craft for approval. Reference the existing flight direction and scale. Give the Diver a compact military fuselage with distinct swept wing planes and mechanical joints. Avoid paired horn shapes, bovine or skull silhouettes, eye sockets and mask faces. The Pod should have an unmistakably compact round shell and a central burst mechanism. Compare both at game size on the same background. Diver, Loop and Sweep currently use one fighter sheet, so approve one common silhouette before ordering variants. The prior two local concepts are rejected or unapproved and are not references.
+Patrick locked Diver v1 with the small mask and swept wings. This supersedes the faceless guidance for this hull only. Use the registered package for Diver, Loop and Sweep. See [Diver handoff](diver-v1/README.md). Pod is handled separately in Graft Main.
 
 ## Delivery rules
 
@@ -20,7 +20,7 @@ Start with the two small craft. Supply one neutral, fully assembled concept per 
 | Priority | Asset and game-size guide | Artwork and registration |
 |---|---|---|
 | 1 | Hunter, 119 x 158 frame | Reuse v3. Only if refreshing, match neutral and fully focused silhouettes, heart position and clean needle nose. Isolate hull, L/R wing assemblies, two jet nozzles, L/R sash tails, chain link and trinket. Wing infection grows outward. No baked plates, trails or ring of jewelry. |
-| 2 | Diver / Loop / Sweep, 82 x 86 | One common faceless airframe first. Center gun at (41,77) from top left. Relative to center, main target (0,12) radius 15, two wings at (+/-22,-8) radius 8. Snake and cross formations can reuse this family. |
+| 2 | Diver / Loop / Sweep, 82 x 86 | Approved masked Diver v1. Center gun at (41,77) from top left. Relative to center, main target (0,12) radius 15, two wings at (+/-22,-8) radius 8. Snake and cross formations can reuse this family. |
 | 2 | Pod, 57 x 78 | One compact hull. Main target (0,-4) radius 22. Blast originates at center. Only split shutters if they animate. |
 | 3 | Kagura split Shell, 130 x 98 reference | Reuse approved hull, sashes, link and bell. Missing production pieces are separate sliding left/right armor and exposed underbody, with broken edges and open orb ports. Body radius 34. Godot halves start at (+/-40,0) radius 22 and travel 18 outward. Old HTML offsets differ. Spiral (62,94), ring (62,36), upper ports (30,12) and (101,12) before slide, measured from top left. |
 | 3 | Spear, 98 x 168 | Faceless tapered interceptor, center emitter (48,166), side ports (10,122) and (89,122). Keep the long axis readable. |

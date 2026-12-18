@@ -1,0 +1,158 @@
+{
+  "registration": {
+    "version": 1,
+    "canvas": [
+      984,
+      1032
+    ],
+    "gameFrame": [
+      82,
+      86
+    ],
+    "pixelsPerUnit": 12,
+    "origin": "top left, x right y down",
+    "layersBackToFront": [
+      "parts/wing_left.png",
+      "parts/wing_right.png",
+      "parts/root_left.png",
+      "parts/root_right.png",
+      "hull.png",
+      "parts/mask.png",
+      "parts/lens.png"
+    ],
+    "suggestedWingPivotsPx": {
+      "left": [
+        369,
+        578
+      ],
+      "right": [
+        615,
+        578
+      ]
+    },
+    "lensPx": [
+      492,
+      839
+    ],
+    "gunPx": [
+      492,
+      924
+    ],
+    "hitCirclesGameUnits": [
+      [
+        41,
+        55,
+        15
+      ],
+      [
+        19,
+        35,
+        8
+      ],
+      [
+        63,
+        35,
+        8
+      ]
+    ]
+  },
+  "poses": [
+    {
+      "bank": -3,
+      "wingDegrees": [
+        -1.44,
+        -9
+      ],
+      "wingScaleY": [
+        0.98848,
+        0.9279999999999999
+      ]
+    },
+    {
+      "bank": -2,
+      "wingDegrees": [
+        -0.96,
+        -6
+      ],
+      "wingScaleY": [
+        0.99232,
+        0.952
+      ]
+    },
+    {
+      "bank": -1,
+      "wingDegrees": [
+        -0.48,
+        -3
+      ],
+      "wingScaleY": [
+        0.99616,
+        0.976
+      ]
+    },
+    {
+      "bank": 0,
+      "wingDegrees": [
+        0.0,
+        0.0
+      ],
+      "wingScaleY": [
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "bank": 1,
+      "wingDegrees": [
+        3,
+        0.48
+      ],
+      "wingScaleY": [
+        0.976,
+        0.99616
+      ]
+    },
+    {
+      "bank": 2,
+      "wingDegrees": [
+        6,
+        0.96
+      ],
+      "wingScaleY": [
+        0.952,
+        0.99232
+      ]
+    },
+    {
+      "bank": 3,
+      "wingDegrees": [
+        9,
+        1.44
+      ],
+      "wingScaleY": [
+        0.9279999999999999,
+        0.98848
+      ]
+    }
+  ],
+  "sourceSHA256": {
+    "approved.png": "bde43dcf51d60f701bc47fe5a54ef9d000824d32f5ca14b6db3acf84c20cf8e0",
+    "hull.png": "9c222d65ca1c4c60cce6970c749b13e57d4fd80227a085e3bf05726a71b89766",
+    "notes.txt": "b5ded54d05767cd4a855f150c61043948015690d0f99891fd7a542124ba7d537",
+    "reference.png": "0a485849cf75c7a2e9b523ce832bcb7ffbf8e73a101450568814e2f37d8909cd",
+    "registration.json": "0185b068a82533ce743127b495c6e8980a9e6b720246f8d3b450215aa1a38462",
+    "source.png": "06dee4c2a39ad62c0bba3eef1682f85aa8ffc055bba6ff5039d2601d25f1986f",
+    "parts/lens.png": "bb067703d928b6a6c14a1a2733bc478cc626be6884d28c20680fa73a758a6c7e",
+    "parts/mask.png": "2d019873b934547de4b377d54b72fb01dc274d2cd21e5b0675a45dbb5fe67676",
+    "parts/root_left.png": "e89f3006f4a4fdea30d33dd69a5f85a44dc3c911da32ae583788acd8c6b89929",
+    "parts/root_right.png": "ff56eb1fe1ff9b96bd9200cac1626fd6c30403a411ac19ae888020e2d5862cec",
+    "parts/wing_left.png": "07faefbbf641c9eacbdd320eae8f83be6c16c290bb9a811b5e5bca21b175dd13",
+    "parts/wing_right.png": "ce44a35e883a399772abba1ff33b82395e94fe66bdaf704625b261a1f7e04dfc"
+  },
+  "target": "dab7d2a56dfd83932394e46f981231e094999437",
+  "frames": [
+    "classic 41x43 @2",
+    "neo 82x86 @1",
+    "modern 82x86 @1"
+  ]
+}
