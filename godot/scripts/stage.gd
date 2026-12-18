@@ -26,8 +26,12 @@ var skipped := {}
 var warns: Array = []                   # side warnings: {side, y, t, dur}
 var enabled := true
 
+var MG: Dictionary = {}
+
 func _init(game) -> void:
 	g = game
+	var fg := FileAccess.open("res://data/gunship.json", FileAccess.READ)
+	if fg != null: MG = JSON.parse_string(fg.get_as_text())
 	var f := FileAccess.open("res://data/timeline.json", FileAccess.READ)
 	if f != null:
 		var d = JSON.parse_string(f.get_as_text())
@@ -107,10 +111,16 @@ func run(fn: String, a: Array) -> void:
 		"spearRow": spear_row(int(a[0]))
 		"bioShell": shell(a[0], a[1] if a.size() > 1 else {})
 		"supplyPod": supply_pod(a[0], a[1] if a.size() > 1 else {})
+		"bioGunship": gunship(a[0], a[1] if a.size() > 1 else {})
 		"bioLancer": lancer(a[0], a[1] if a.size() > 1 else {})
 		"bioQuiet": pop_quiet = maxf(pop_quiet, a[0])
 		"showBanner": pass       # no text cards in High Orbit (Pat: no toasts or cards during fights)
-		_: skipped[fn] = skipped.get(fn, 0) + 1
+		_:
+			# enemies another agent ports live in their own file (scripts/family/<fn>.gd with spawn(stage, args)),
+			# so two writers never edit this one
+			var path := "res://scripts/family/%s.gd" % fn
+			if ResourceLoader.exists(path): load(path).new().spawn(self, a)
+			else: skipped[fn] = skipped.get(fn, 0) + 1
 
 # ---------------------------------------------------------------- helpers
 
@@ -606,4 +616,158 @@ func lancer(x: float, o: Dictionary):
 			for k in 3:
 				later(k * 0.12, func():
 					if not e.dead: g.fire(m.x, m.y, g.aim(m.x, m.y), 225.0, true, 3)))
+	return f
+
+# the modular gunship (11a6-bio-gunship.js): two turret pods that track and fire 3 aimed rice, three iris ports
+# down the spine that open top to bottom and throw one wide slow pink fan (9 seeds, leaning left then right),
+# then a red dart pair from the face; one pattern at a time on a 4.2 s cycle. Hull plates peel off with damage.
+const MG_C := Vector2(57, 80)
+const MG_CYC := 4.2
+const AMBER := Color(1.0, 0.63, 0.24, 0.6)
+
+func mg_pt(e, u: float, v: float) -> Vector2:
+	return Vector2(round(e.x) - MG_C.x + u, round(e.y) - MG_C.y + v)
+
+func mg_phase(e) -> float:
+	return -1.0 if e.tt < 0.4 else fmod(e.tt - 0.4, MG_CYC)
+
+static func mg_port(q: float, i: int) -> float:
+	var a := 1.65 + i * 0.15
+	if q < a: return 0.0
+	if q < a + 0.15: return (q - a) / 0.15
+	if q < 2.75: return 1.0
+	if q < 2.95: return 1.0 - (q - 2.75) / 0.2
+	return 0.0
+
+static func mg_charge(q: float) -> float:
+	if q < 1.1: return 0.0
+	if q < 1.7: return (q - 1.1) / 0.6
+	if q < 2.75: return 1.0
+	if q < 3.1: return 1.0 - (q - 2.75) / 0.35
+	return 0.0
+
+func gunship(x: float, o: Dictionary):
+	x = spread_x(x, 110.0)
+	var f = g.new_foe("bio_mg", x, -110.0, o.get("hp", 46.0), 3000)
+	f.big = true
+	f.heavy = 1.0
+	f.hold = o.get("hold", 9.0)
+	f.boxes = [Vector3(0, -18, 40), Vector3(0, 22, 30), Vector3(0, 54, 15)]
+	var ty: float = o.get("ty", 122.0)
+	var ph: float = g.rng.randf() * TAU
+	var plates: Array = MG.plates
+	f.d = {"thr": 1.0, "pl": 0, "falls": [], "fan": -1, "dart": -1, "tur": []}
+	f.upd = func(e, dt):
+		for q in e.d.falls:
+			var k := pow(0.97, dt * 60.0)
+			q.vx *= k; q.vy = q.vy * k + 110.0 * dt
+			q.x += q.vx * dt; q.y += q.vy * dt; q.life -= dt
+		e.d.falls = e.d.falls.filter(func(q): return q.life > 0.0)
+		# one plate off for each share of the hull's damage, never the last (that goes with the ship)
+		var n := plates.size()
+		var want := mini(n - 1, int(floor(n * (1.0 - maxf(0.0, e.hp) / e.hp0))))
+		while e.d.pl < want:
+			var pd: Array = plates[e.d.pl]
+			var ov := Vector2(pd[1] - MG_C.x, pd[2] - MG_C.y)
+			var r := maxf(1.0, ov.length())
+			e.d.falls.append({"key": pd[0], "x": round(e.x), "y": round(e.y),
+				"vx": (ov.x / r * 45.0 + signf(ov.x) * 20.0) * g.rng.randf_range(0.7, 1.3), "vy": ov.y / r * 30.0 + g.rng.randf_range(-30.0, 15.0), "life": 1.1})
+			e.d.pl += 1
+		if e.t > e.hold:
+			e.d.thr += (0.25 - e.d.thr) * minf(1.0, dt * 4.0)
+			e.y -= minf(340.0, (e.t - e.hold) * 360.0) * dt
+			if e.y < -140.0: e.gone = true
+			return
+		var dy := minf(400.0 * dt, (ty - e.y) * minf(1.0, dt * 3.5))
+		e.y += dy
+		e.d.thr += ((1.6 if dy / dt > 60.0 else 0.55) - e.d.thr) * minf(1.0, dt * 5.0)
+		e.x = x + sin(e.t * 0.55 + ph) * 20.0 * minf(1.0, e.t / 2.0)
+		if e.y < ty - 25.0: return
+		e.tt += dt
+		var q := mg_phase(e)
+		if q < 0.0: return
+		var cyc := int(floor((e.tt - 0.4) / MG_CYC))
+		if mg_port(q, 2) >= 1.0 and e.d.fan != cyc:
+			e.d.fan = cyc
+			var lean := 0.08 if cyc % 2 == 1 else -0.08
+			for j in range(-4, 5):
+				var pp: Array = MG.ports[0 if j <= -2 else (1 if j <= 1 else 2)]
+				var b := mg_pt(e, pp[0], pp[1])
+				g.fire(b.x, b.y + 3.0, PI / 2.0 + lean + j * 0.16, 84.0, false, 0)
+		if q >= 3.25 and e.d.dart != cyc:
+			e.d.dart = cyc
+			var bd := mg_pt(e, 57, 150)
+			for s in [-1.0, 1.0]: g.fire(bd.x + s * 6.0, bd.y, g.aim(bd.x, bd.y) + s * 0.05, 225.0, true, 3)
+	f.drw = func(e):
+		var q := mg_phase(e)
+		var ch := 0.0 if q < 0.0 else mg_charge(q)
+		var pul := 0.5 + 0.5 * sin(e.t * 3.2 + ph)
+		var c := Vector2(e.x, e.y)
+		for en in MG.engines:
+			var gp := mg_pt(e, en[0], en[1])
+			var L: float = 8.0 + e.d.thr * 14.0
+			for k in 5:
+				var fk := k / 4.0
+				g.glow(gp - Vector2(0, 1.0 + fk * L * (0.85 + 0.3 * sin(e.t * 31.0 + k * 1.7 + en[0]))), (6.5 - fk * 3.5) * 0.7, Color(1.0, 0.84, 0.63, 0.5 * (1.0 - fk * 0.6) * minf(1.0, e.d.thr)))
+		if e.d.pl == 0: g._spr("bio_mg", c)
+		else:
+			g._spr("bio_mg_F", c)
+			g._spr("bio_mg_B", c)
+			for i in range(e.d.pl, plates.size()): g._spr(plates[i][0], c)
+		var cp := mg_pt(e, MG.core[0], MG.core[1])
+		g.glow(cp, 14.0 + 5.0 * ch, Color(1.0, 0.6, 0.2, 0.3 + 0.08 * pul + 0.2 * ch))
+		g.glow(cp, 5.0, Color(1.0, 0.92, 0.75, 0.8 + 0.15 * ch))
+		for gv in MG.glow:
+			g.draw_rect(Rect2(mg_pt(e, gv[0], gv[1]) - Vector2(1, 1), Vector2(2, 2)), Color(1.0, 0.63, 0.24, 0.25 + 0.1 * pul + 0.35 * ch))
+		for i in 3:
+			var op := 0.0 if q < 0.0 else mg_port(q, i)
+			if op <= 0.0: continue
+			var pp2: Array = MG.ports[i]
+			var pt := mg_pt(e, pp2[0], pp2[1])
+			var rr: float = round(1.0 + op * 2.4)
+			g.draw_rect(Rect2(round(pt.x) - rr, round(pt.y) - rr, rr * 2.0, rr * 2.0), Color8(22, 6, 10))
+			g.glow(pt, 3.0 + op * 4.0, Color(1.0, 0.69, 0.27, 0.55 * op))
+		g._spr("bio_mg_c%d" % (int(floor(e.t * (6.0 + e.d.thr * 3.0) + ph)) & 3), c)
+		for tu in e.d.tur:
+			if tu.dead or tu.gone: continue
+			var sp: Vector2 = Vector2(tu.x, tu.y - 10.0)
+			g._spr("bio_mg_t%sk%d" % [tu.d.st, tu.d.k], sp)
+			if tu.d.ch > 0.0:
+				var mz: Array = MG.muz[tu.d.st][tu.d.k]
+				g.glow(sp + Vector2(mz[0], mz[1]), 2.0 + tu.d.ch * 4.0, Color(1.0, 0.59, 0.78, 0.25 + 0.4 * tu.d.ch))
+		for fl in e.d.falls:
+			g._spr(fl.key, Vector2(round(fl.x), round(fl.y)))
+	# the two turret pods: parts with their own hit points, drawn by the ship
+	for i in 2:
+		var so: Array = MG.sockets[i]
+		var tu = g.new_foe("bio_mg_t", x, -110.0, o.get("tur_hp", 12.0), 600)
+		tu.parent = f
+		tu.touch = false
+		tu.draw_kind = "none"
+		tu.boxes = [Vector3(0, 0, 11)]
+		tu.d = {"st": "s", "k": 3, "a": PI / 2.0, "ch": 0.0, "cyc": -1}
+		f.d.tur.append(tu)
+		tu.upd = func(e, dt):
+			var p = e.parent
+			if p.dead or p.gone:
+				e.gone = true
+				return
+			var sp := mg_pt(p, so[0], so[1])
+			e.x = sp.x; e.y = sp.y + 10.0
+			var want := clampf(g.aim(sp.x, sp.y + 20.0), PI / 2.0 - 0.52, PI / 2.0 + 0.52)
+			e.d.a += (want - e.d.a) * minf(1.0, dt * 3.0)
+			e.d.k = clampi(3 - int(round((e.d.a - PI / 2.0) / (PI / 18.0))), 0, 6)
+			var q := mg_phase(p)
+			var cyc := int(floor((p.tt - 0.4) / MG_CYC))
+			var a0 := 0.15 + i * 0.35
+			e.d.st = "o" if q >= a0 and q < a0 + 0.95 else "s"
+			e.d.ch = (q - a0 - 0.1) / 0.3 if q >= a0 + 0.1 and q < a0 + 0.4 else 0.0
+			if q >= a0 + 0.4 and e.d.cyc != cyc and p.t < p.hold:
+				e.d.cyc = cyc
+				for r in 3:
+					later(r * 0.17, func():
+						if e.dead or p.dead: return
+						var mz: Array = MG.muz.o[e.d.k]
+						var b := mg_pt(p, so[0], so[1]) + Vector2(mz[0], mz[1])
+						g.fire(b.x, b.y, g.aim(b.x, b.y), 120.0, false, 1))
 	return f

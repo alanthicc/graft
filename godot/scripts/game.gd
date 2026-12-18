@@ -132,6 +132,8 @@ class Foe:
 	var big: bool = false
 	var pop_quiet: bool = false
 	var draw_kind: String = ""
+	var drw: Callable                   # draws the foe itself when set (stage.gd); "none" draw_kind = drawn by its parent
+	var parent = null
 	var svx: float = 0.0
 	var value: int = 100
 	var dead: bool = false
@@ -915,6 +917,11 @@ func _spr_half(k: String, c: Vector2) -> void:
 	var tl := Vector2(round((c.x - w / 2.0) * 2.0) / 2.0, round((c.y - h / 2.0) * 2.0) / 2.0)
 	draw_texture_rect(tex[k], Rect2(tl, Vector2(w, h)), false)
 
+func glow(c: Vector2, r: float, col: Color) -> void:
+	# a soft dot of light: two rings, the outer fainter (enemy glow is amber; it never outshines a bullet)
+	draw_circle(c, r, Color(col, col.a * 0.45))
+	draw_circle(c, r * 0.55, col)
+
 func _draw_laser(h: Laser) -> void:
 	var e := beam_ends(h)
 	var col := Color8(255, 61, 90) if h.red else Color8(255, 90, 210)
@@ -972,6 +979,8 @@ func _draw() -> void:
 			_spr("bio_r5_S", c3)
 			_spr("bio_r5_L", c3 - Vector2(gap, 0))
 			_spr("bio_r5_R", c3 + Vector2(gap, 0))
+		elif f.draw_kind == "none": continue
+		elif f.drw.is_valid(): f.drw.call(f)
 		elif f.banked: _spr(f.key + str(f.bk + 3), c3)
 		else: _spr(f.key, c3)
 	_draw_warnings()
