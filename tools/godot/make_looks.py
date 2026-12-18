@@ -18,6 +18,7 @@ from onramps import FAM, GOLD, oklab
 
 ART = os.path.join(ROOT, 'godot', 'art')
 SKIP = re.compile(r'^(pb_|xp_|bio_deb|bio_far|bio_pl_|bio_sat|bio_tz|bio_planet)')
+FOUNDRY = re.compile(r'^bio_lc_charge')   # a white mask tinted in game, not a sprite
 
 def reserved(rgb):
     r, g, b = rgb.astype(float).T
@@ -70,7 +71,7 @@ def run(src_dir, out_root, keys):
     return n
 
 if __name__ == '__main__':
-    keys = sorted(f[:-4] for f in os.listdir(ART) if f.endswith('.png') and not SKIP.match(f))
+    keys = sorted(f[:-4] for f in os.listdir(ART) if f.endswith('.png') and not SKIP.match(f) and not FOUNDRY.match(f))
     print('sprites', run(ART, os.path.join(ART, 'look'), keys))
     rig = os.path.join(ART, 'rig')
     print('rig', run(rig, os.path.join(rig, 'look'), [f[:-4] for f in os.listdir(rig) if f.endswith('.png')]))

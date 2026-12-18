@@ -436,6 +436,7 @@ func pod(x0: float, vy: float, vx: float, amp: float, burst_y: float = 410.0):
 	f.pop_quiet = true
 	var ph: float = g.rng.randf() * TAU
 	f.d = {"x0": x0}
+	f.drw = func(e): _draw_pod(e, vy, burst_y)
 	f.upd = func(e, dt):
 		e.y += vy * dt
 		e.d.x0 += vx * dt
@@ -448,6 +449,27 @@ func pod(x0: float, vy: float, vx: float, amp: float, burst_y: float = 410.0):
 			g.fire(e.x, e.y, g.aim(e.x, e.y), 215.0, true, 3)
 		if e.x < FIELD_L - 60.0 or e.x > FIELD_R + 60.0: e.gone = true
 	return f
+
+# Pod v04 (Codex's Foundry package, lab ea124796; Pat approved): the two shell halves slide apart as the pod nears
+# its burst line and the six-port disk shows; an amber bead runs from the disk to the release point. Drawing only:
+# the burst height, the ten seeds and the red dart are the pod's own (bio_pv_0..32, 90x78, frame 0 closed).
+func _draw_pod(e, vy: float, burst_y: float) -> void:
+	var left: float = (burst_y - e.y) / maxf(vy, 0.001)       # seconds to the burst
+	var fr := clampi(roundi(smoothstep(0.0, 1.0, (0.72 - left) / 0.56) * 32.0), 0, 32)
+	var c := Vector2(round(e.x), round(e.y))
+	g._spr("bio_pv_%d" % fr, c)
+	var bead := c + Vector2(0, -8.5)
+	var ch := smoothstep(0.0, 1.0, (0.46 - left) / 0.36)
+	var amber := Color(0.95, 0.6, 0.16, 0.35 + 0.58 * ch)
+	g.draw_circle(bead, 1.65 + ch * 0.65, amber)
+	if ch > 0.0:
+		var front := bead.lerp(c, smoothstep(0.0, 1.0, (0.30 - left) / 0.23))
+		amber.a = ch * 0.8
+		g.draw_line(bead, front, amber, 1.5)
+		g.draw_circle(front, 1.4, amber)
+		if left < 0.16:
+			amber.a = 0.95 * smoothstep(0.0, 1.0, (0.16 - left) / 0.09)
+			g.draw_arc(c, 3.5, 0.0, TAU, 16, amber, 1.0)
 
 func pod_form(kind: String, n: int) -> void:
 	var fm := form(0, "POD SWARM", 100)
@@ -783,6 +805,7 @@ func lancer(x: float, o: Dictionary):
 	var ty: float = o.get("ty", 118.0)
 	var ph: float = g.rng.randf() * TAU
 	f.d = {"burst": 0, "charge": -9.0}
+	f.drw = func(e): _draw_lancer(e)
 	f.upd = func(e, dt):
 		e.bk = bank_idx(e, 0.0 if e.t > e.hold else 26.0 * cos(0.5 * e.t + ph), 0.10, 3, dt)
 		if e.t > e.hold:
@@ -813,6 +836,19 @@ func lancer(x: float, o: Dictionary):
 				later(k * 0.12, func():
 					if not e.dead: g.fire(m.x, m.y, g.aim(m.x, m.y), 225.0, true, 3)))
 	return f
+
+# Lancer v01 (Codex's Foundry package, lab 9058843a; Pat approved): the bank frame, then the two beam apertures glow
+# amber from a fixed mask while this lancer's own beams warn and burn (up to 0.82, held through the burn, fading
+# over its last 28%). The beams themselves, their timing and grafting stay in game.gd.
+func _draw_lancer(e) -> void:
+	var c := Vector2(e.x, e.y)
+	g._spr("bio_lc_k%d" % (e.bk + 3), c)
+	var k := 0.0
+	for b in g.lasers:
+		if b.src != e: continue
+		if b.t < b.warn: k = maxf(k, smoothstep(0.0, b.warn, b.t) * 0.82)
+		else: k = maxf(k, 0.82 * (1.0 - smoothstep(0.72, 1.0, clampf((b.t - b.warn) / b.burn, 0.0, 1.0))))
+	if k > 0.0: g._spr("bio_lc_charge", c, 1.0, Color(1.0, 0.58, 0.19, k))
 
 # the modular gunship (11a6-bio-gunship.js): two turret pods that track and fire 3 aimed rice, three iris ports
 # down the spine that open top to bottom and throw one wide slow pink fan (9 seeds, leaning left then right),
