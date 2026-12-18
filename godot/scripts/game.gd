@@ -255,6 +255,7 @@ var og_test := -1.0
 var warn_sign = null                   # the boss WARNING sign (warn.gd)
 var vic_test := -1.0
 var warn_test := -1.0
+var bolt_test := -1.0
 var acc := 0.0
 var slow_t := 0.0                      # seconds of slow motion left (real time)
 var slow_k := 1.0                      # game speed while it lasts
@@ -580,6 +581,7 @@ func _ready() -> void:
 		elif a.begins_with("--at="): shot_at = float(a.substr(5))
 		elif a.begins_with("--victory="): vic_test = float(a.substr(10))   # frame check: end the stage at this time
 		elif a.begins_with("--warn="): warn_test = float(a.substr(7))   # frame check: show the Admiral's WARNING at this time
+		elif a.begins_with("--bolts="): bolt_test = float(a.substr(8))   # frame check: a fan of the Admiral's red bolts
 		elif a.begins_with("--og="): og_test = float(a.substr(5))   # frame check: fill the shell at this time, let it go 4.3 s later
 		elif a == "--nostory": story_on = false
 		elif a.begins_with("--look="): set_look(int(a.substr(7)))
@@ -719,6 +721,11 @@ func _process(delta: float) -> void:
 		else: _read_input()
 		sim(STEP)
 		acc -= STEP
+		if bolt_test >= 0.0 and t >= bolt_test:
+			bolt_test = -1.0
+			for j in range(-3, 4):
+				var bb = fire(W / 2.0 + j * 30.0, 80.0, aim(W / 2.0 + j * 30.0, 80.0), 120.0, true, 11)
+				if bb != null: bb.r = 4.0
 		if warn_test >= 0.0 and t >= warn_test:
 			warn_test = -1.0
 			plate = {"t": 0.0, "dur": 4.2, "a": "THE PALE ADMIRAL", "b": "GUARDIAN", "c": "THE FLAGSHIP GREW INTO THE SPIRE"}
