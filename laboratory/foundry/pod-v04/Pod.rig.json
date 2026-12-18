@@ -1,0 +1,73 @@
+{
+  "registration": {
+    "canvas": [
+      1440,
+      1248
+    ],
+    "originPx": [
+      720,
+      624
+    ],
+    "pixelsPerUnit": 16,
+    "closedGameFrame": [
+      57,
+      78
+    ],
+    "layersBackToFront": [
+      "parts/spine.png",
+      "hull.png",
+      "parts/shell_left.png",
+      "parts/shell_right.png",
+      "parts/stinger.png",
+      "parts/light.png"
+    ],
+    "openOffsetXPx": {
+      "parts/shell_left.png": -222,
+      "parts/shell_right.png": 222
+    },
+    "blastPx": [
+      720,
+      624
+    ],
+    "targetCirclePx": [
+      720,
+      560,
+      352
+    ],
+    "visualCorePx": [
+      720,
+      488
+    ],
+    "openLayersBackToFront": [
+      "parts/spine.png",
+      "parts/shell_left.png",
+      "parts/shell_right.png",
+      "hull.png",
+      "parts/stinger.png",
+      "parts/light.png"
+    ]
+  },
+  "sourceSHA256": {
+    "parts/light.png": "df6bed79ae25995e2d066d2687981c7511aed7010790f9516b3d3a73c7d2cd72",
+    "parts/shell_left.png": "65fcc24dea198b27c6826cf5dc11ec46379b7af0453cfd57e93de3ac624c5603",
+    "parts/shell_right.png": "190851280512e4fb3832179baeba9e2bf98a8f182863569643826710904c2569",
+    "parts/spine.png": "c8bba7072d274b16ec2980f0a9b3f40fb2fa50248cd0574f4432cbbd2a677126",
+    "parts/stinger.png": "e77699ced972e726d140114e423ba94ed6917f74b5087981d23053cc8534ba2e",
+    "approved.png": "80e09d44a35f3985ab14ff6cdc34b39d696d3e812bc6ee0783f9047498b941fd",
+    "hull.png": "baa4368fa3ce9da0e92759a6b9a02d1ceec5b4e2cdb4d69b8b811cd4f4991328",
+    "notes.txt": "bfc90d5fe9b3f9ae21dfcda34bd851e6a70cf7b9897abfc020c039acc14b666e",
+    "open.png": "4beacc2331ebdbd3f829a3efc5f959593d179f209a4d3007002ec74c4a0f2529",
+    "reference.png": "79faf8564c2c8d4a5ac7c5ec383d75055f89de77395673bc8811c57d649b4ac2",
+    "registration.json": "275b0df8a8e86b73c65531338d4d97c237dd8dda7ccf806e9e39c3d2d8577e2b",
+    "source.png": "5b1bdf553c92ff177b59c501c981a8be03905367054012d536d6bccac1314598"
+  },
+  "revision": "932ac5e5d220bce21a0aecfe2caa8f5234e29dc4",
+  "sheet": [
+    11,
+    3
+  ],
+  "travelFrames": 33,
+  "blendStart": 0.625,
+  "openSecondsBeforeBurst": 0.72,
+  "fullSpreadSecondsBeforeBurst": 0.16
+}
