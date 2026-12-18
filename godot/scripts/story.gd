@@ -26,6 +26,7 @@ var n := 0.0
 var t := 0.0
 var hold := 0.0
 var wrap: Array = []
+var blips := 0   # typing blips: every other non-space character, as 12c-story.js
 
 func _init(game) -> void:
 	g = game
@@ -36,7 +37,7 @@ func active() -> bool:
 func play(id: String) -> void:
 	if not SCENES.has(id): return
 	lines = SCENES[id]
-	i = 0; n = 0.0; t = 0.0; hold = 0.0
+	i = 0; n = 0.0; t = 0.0; hold = 0.0; blips = 0
 	wrap = _wrap(lines[0][1])
 
 func _wrap(s: String) -> Array:
@@ -57,7 +58,7 @@ func _next() -> void:
 	if not _full():
 		n = lines[i][1].length()
 		return
-	i += 1; n = 0.0; t = 0.0; hold = 0.0
+	i += 1; n = 0.0; t = 0.0; hold = 0.0; blips = 0
 	if i >= lines.size():
 		lines = []
 		return
@@ -74,7 +75,13 @@ func tick(dt: float) -> void:
 	t += dt
 	var len: int = lines[i][1].length()
 	if t > 0.35 and n < len:
+		var was := int(n)
 		n = minf(len, n + CPS * dt)
+		for k in range(was, int(n)):
+			if lines[i][1][k] != " ":
+				blips += 1
+				if blips % 2 == 0 and g.sfx != null:
+					g.sfx.play("bio_blip_" + lines[i][0], 0.55, 0.0, 1.0, 40)
 	elif n >= len:
 		hold += dt
 		if hold > 1.6 + len * 0.045: _next()

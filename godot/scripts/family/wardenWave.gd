@@ -71,6 +71,7 @@ func _paid(st, f) -> void:
 func _arm_off(st, e, sd: String) -> void:
 	e.d.arms[sd] = false
 	st.g.sfx.play("bio_tear", 1.0, 0.0, 1.0, 400)
+	st.g.sfx.play("sx_big_enemy", 0.9, 0.06, 1.1, 70)   # the arm blows off with a blast too (Pat's notes, Dec 18)
 	e.boxes = e.boxes.filter(func(b): return b != ARM_BOX[sd])
 	e.d.quiet = 1.2
 	e.d.once = {}
