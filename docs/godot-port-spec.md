@@ -78,7 +78,11 @@ off the bio stage, only the bio value is given.
   the shell opens (12.8 s, first Kagura shell), laser school (22.8 s), the gunship (33.4 s), Ossuary
   mid-boss (44.0 s), the family together (46.6 s), run-in (75.8 s), Pale Admiral (92.8 s).
 - Gate markers: H waits for heavies, B is a boss gate after a 3 s hush.
-- Port it as a data file with the same times and markers.
+- Port it as a data file with the same times and markers. Done: `docs/high-orbit/timeline.json` (54 events, each
+  with its time, gate, section and every spawn call with its arguments and delay), written by
+  `node tools/agent/export-timeline.mjs src/game/11a2-bioarmour.js`. The gate rules are spelled out in the file.
+  Popcorn divers come in threes between the timed waves while the screen is thin (not in the timeline; see the
+  popcorn section of `11a2-bioarmour.js`).
 
 ## Rules that are not numbers
 Every rule in AGENTS.md "Rules Pat set" holds. In particular: bullets are the brightest thing, bullets clear
