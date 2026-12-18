@@ -164,12 +164,9 @@
    "spawns": [
     {
      "dt": 0,
-     "fn": "bioShell",
+     "fn": "kagura",
      "args": [
-      180,
-      {
-       "rig": "kagura"
-      }
+      180
      ]
     }
    ],
