@@ -87,7 +87,7 @@ func _blit(k: String, x: float, y: float, a: float = 1.0, flip: bool = false) ->
 	var w: float = g.dims[k].w
 	var h: float = g.dims[k].h
 	var col := Color(1, 1, 1, a)
-	if flip: g.draw_texture_rect(tx, Rect2(round(x) + w, round(y), -w, h), false, col)
+	if flip: g.draw_texture_rect(g.flip_tex(k), Rect2(round(x), round(y), w, h), false, col)
 	else: g.draw_texture_rect(tx, Rect2(round(x), round(y), w, h), false, col)
 
 func draw(pan: float) -> void:
@@ -195,15 +195,7 @@ func _eclipse(ox: float, bt: float) -> void:
 				if pts[1].x < -10 and pts[2].x < -10 and pts[0].x < -10: continue
 				if pts[1].x > g.W + 10 and pts[2].x > g.W + 10 and pts[0].x > g.W + 10: continue
 				g.draw_polygon(pts, cols)
-		# a thin bone-grey rim on the leading edge only
-		for rim in [[264.0, 289.0, 1.15, 5.0, Color8(196, 192, 178), 0.2], [268.0, 293.0, 1.05, 1.6, Color8(214, 210, 196), 0.34]]:
-			var arc := PackedVector2Array()
-			for j in 41:
-				var a: float = lerpf(-rim[2], rim[2], j / 40.0)
-				arc.append(Vector2(cx + cos(a) * rim[0], cy + sin(a) * rim[1]))
-			var rc: Color = rim[4]
-			rc.a = rim[5] * fade
-			g.draw_polyline(arc, rc, rim[3])
+		# (the thin bone-grey rim on the leading edge is gone: it read as a stray line, Pat's notes, Dec 18)
 	# settlement lights on the night side: they flare as the limb passes; some go dark for good
 	var base := 0.07
 	if age >= 0.0: base = (0.14 + 0.34 * sin(minf(1.0, age / ECL_CROSS) * PI)) if age < ECL_CROSS else 0.2
@@ -222,7 +214,7 @@ func wreck_start(x: float, y: float) -> void:
 	eclipse_start()
 
 func _wreck_make() -> Array:
-	# the death state the fight ended in: flesh under the damaged hull, the shoulders it lost cut out,
+	# the death state the fight ended in: flesh under the damaged hull, kept whole,
 	# shrunk smooth to each step size at art size (never scaled in the draw)
 	var out := []
 	if not g.tex.has("bio_os_F") or not g.tex.has("bio_osd_B"): return out
@@ -236,19 +228,8 @@ func _wreck_make() -> Array:
 	var im := Image.create(w, h, false, Image.FORMAT_RGBA8)
 	im.blend_rect(F, Rect2i(0, 0, w, h), Vector2i.ZERO)
 	im.blend_rect(B, Rect2i(0, 0, w, h), Vector2i.ZERO)
-	for s in preload("res://scripts/family/startOssuaryMid.gd").SHEAR:
-		if s.k == "KL": continue          # the keel isn't cut: the exposed chest fills it
-		var poly := PackedVector2Array()
-		var lo := Vector2(1e9, 1e9)
-		var hi := Vector2(-1e9, -1e9)
-		for pp in s.P:
-			var v := Vector2(pp[0], pp[1])
-			poly.append(v)
-			lo = lo.min(v)
-			hi = hi.max(v)
-		for yy in range(maxi(0, int(lo.y)), mini(h, int(hi.y) + 1)):
-			for xx in range(maxi(0, int(lo.x)), mini(w, int(hi.x) + 1)):
-				if Geometry2D.is_point_in_polygon(Vector2(xx + 0.5, yy + 0.5), poly): im.set_pixel(xx, yy, Color(0, 0, 0, 0))
+	# Pat's notes, Dec 18: the holes where the lost parts were cut out looked unfinished, so the wreck keeps its
+	# whole burnt shape (the shear polygons are no longer cut)
 	for k in WRECK_STEPS:
 		var c := im.duplicate() as Image
 		c.resize(maxi(2, roundi(w * k)), maxi(2, roundi(h * k)), Image.INTERPOLATE_LANCZOS)

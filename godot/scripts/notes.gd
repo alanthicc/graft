@@ -2,10 +2,11 @@ extends RefCounted
 # Play notes (Pat, Dec 18): pause anywhere, draw on the frozen frame and type what needs changing; it saves one
 # picture with the note and the exact moment stamped on it, for Pat to send to Claude, Muse and Codex.
 #   F9 (or TAKE A NOTE on the pause menu) freezes the game and takes the picture
-#   left mouse draws, right mouse or Ctrl+Z takes the last line back, Delete clears them all
-#   type the note in the box; Enter saves, Esc (or pad B) drops it
+#   left mouse draws, right mouse takes the last line back, Ctrl+Delete clears them all
+#   type the note in the box (Backspace, Delete and Ctrl+Z edit the text); Enter saves, Esc (or pad B) drops it
 # Saved to the Desktop, folder "HighOrbit notes": note-<date>_<time>.png (frame + drawing + a stamp bar with the note,
-# stage time, section, seed, look, score and build) and a .json beside it with the same facts.
+# stage time, section, seed, look, score and build). Pat sends the pictures; no other file is written.
+# game.gd passes events here from _input, ahead of the text box, so Esc reaches us.
 # After saving, O opens the folder and any other key goes back to the game.
 
 var g
@@ -45,7 +46,11 @@ func open() -> void:
 	if state != "": return
 	state = "grab"
 	info = _facts()
-	await RenderingServer.frame_post_draw
+	# the frame on screen now; if the window isn't drawing (minimised, no focus), take what the viewport holds
+	var tm: SceneTreeTimer = g.get_tree().create_timer(0.5)
+	var done := [false]
+	RenderingServer.frame_post_draw.connect(func(): done[0] = true, CONNECT_ONE_SHOT)
+	while not done[0] and tm.time_left > 0.0: await g.get_tree().process_frame
 	shot = ImageTexture.create_from_image(g.get_viewport().get_texture().get_image())
 	strokes.clear()
 	box.text = ""
@@ -72,10 +77,8 @@ func _facts() -> Dictionary:
 		"section": str(g.stage.section), "seed": g.run_seed, "look": g.LOOKS[g.look], "score": g.score, "ships": g.lives,
 		"continues": g.continues, "build": build, "when": Time.get_datetime_string_from_system(false, true)}
 
-func tick(_dt: float) -> void:
-	if state == "edit" and Input.is_action_just_pressed("back"): close()
-	elif state == "saved":
-		saved_t += _dt
+func tick(dt: float) -> void:
+	if state == "saved": saved_t += dt
 
 func input(ev: InputEvent) -> bool:
 	if state == "": return false
@@ -86,6 +89,9 @@ func input(ev: InputEvent) -> bool:
 			close()
 		return true
 	if state != "edit": return true
+	if ev is InputEventJoypadButton and ev.pressed and ev.button_index == JOY_BUTTON_B:
+		close()
+		return true
 	if ev is InputEventMouseButton:
 		if ev.button_index == MOUSE_BUTTON_LEFT:
 			drawing = ev.pressed
@@ -106,11 +112,7 @@ func input(ev: InputEvent) -> bool:
 		if ev.physical_keycode == KEY_ESCAPE:
 			close()
 			return true
-		if ev.physical_keycode == KEY_Z and ev.ctrl_pressed and not strokes.is_empty():
-			strokes.pop_back()
-			g.queue_redraw()
-			return true
-		if ev.physical_keycode == KEY_DELETE:
+		if ev.physical_keycode == KEY_DELETE and ev.ctrl_pressed:
 			strokes.clear()
 			g.queue_redraw()
 			return true
@@ -132,8 +134,6 @@ func save() -> void:
 	var stem: String = "note-" + str(info.when).replace(" ", "_").replace(":", "-")
 	saved_path = dir.path_join(stem + ".png")
 	img.save_png(saved_path)
-	var f := FileAccess.open(dir.path_join(stem + ".json"), FileAccess.WRITE)
-	if f != null: f.store_string(JSON.stringify(info, "  "))
 	saved_t = 0.0
 	state = "saved"
 	g.queue_redraw()
@@ -150,7 +150,7 @@ func draw() -> void:
 	if state == "edit":
 		g.draw_rect(Rect2(0, 0, W, 22), Color(0, 0, 0, 0.7))
 		g.draw_string(font, Vector2(6, 14), "NOTE  ·  %s  %s" % [info.stage_time, info.section], HORIZONTAL_ALIGNMENT_LEFT, -1, 9, INK)
-		g.draw_string(font, Vector2(0, 14), "DRAW: LEFT MOUSE   UNDO: RIGHT MOUSE   CLEAR: DEL", HORIZONTAL_ALIGNMENT_RIGHT, W - 6, 7, Color(1, 1, 1, 0.7))
+		g.draw_string(font, Vector2(0, 14), "DRAW: LEFT MOUSE   UNDO: RIGHT MOUSE   CLEAR: CTRL+DEL", HORIZONTAL_ALIGNMENT_RIGHT, W - 6, 7, Color(1, 1, 1, 0.7))
 		g.draw_rect(Rect2(0, H - 76, W, 76), Color(0, 0, 0, 0.55))
 		return
 	# the stamp bar baked into the saved picture

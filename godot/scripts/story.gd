@@ -6,15 +6,15 @@ extends RefCounted
 
 const CPS := 42.0
 const SCENES := {
-	"bio_s2": [["maro", "That's the Spire. The fleet we grew climbed it, and it never came back down."],
-		["wren", "The contract is for the flagship. Everything else is a bonus."],
-		["maro", "The heart I put in your ship keeps every shot it touches. Don't let it keep too much."]],
-	"ossuary": [["wren", "The entire hull is bone, whose?"],
-		["maro", "Everyone who ever crewed this fleet. It keeps them."],
-		["wren", "Not after today."]],
-	"admiral": [["maro", "There she is. The flagship grew into the Spire, and the fleet grew around her."],
-		["wren", "Then the contract ends here."],
-		["maro", "Careful, Wren. Your heart is answering hers."]],
+	"bio_s2": [["maro", "That's the Spire. The fleet we grew climbed it, and it never came back down.", 0],
+		["wren", "The contract is for the flagship. Everything else is a bonus.", 1],
+		["maro", "The heart I put in your ship keeps every shot it touches. Don't let it keep too much.", 0]],
+	"ossuary": [["wren", "The entire hull is bone, whose?", 0],
+		["maro", "Everyone who ever crewed this fleet. It keeps them.", 1],
+		["wren", "Not after today.", 1]],
+	"admiral": [["maro", "There she is. The flagship grew into the Spire, and the fleet grew around her.", 1],
+		["wren", "Then the contract ends here.", 1],
+		["maro", "Careful, Wren. Your heart is answering hers.", 1]],
 }
 const NAMES := {"wren": "WREN", "maro": "MARO"}
 const COLS := {"wren": Color8(143, 216, 255), "maro": Color8(214, 184, 255)}
@@ -43,7 +43,7 @@ func _wrap(s: String) -> Array:
 	var out: Array = []
 	var line := ""
 	for w in s.split(" "):
-		if (line + " " + w).strip_edges().length() > 40:
+		if (line + " " + w).strip_edges().length() > 38:
 			out.append(line); line = w
 		else:
 			line = (line + " " + w).strip_edges()
@@ -79,19 +79,44 @@ func tick(dt: float) -> void:
 		hold += dt
 		if hold > 1.6 + len * 0.045: _next()
 
+# the speaker's portrait (the HTML's pixel busts, art/pixel/pf_*: calm or set/afraid, eyes open or shut): Wren on
+# the left, Maro on the right, in a framed square with a wash of the speaker's colour (Pat's notes, Dec 18)
+const FACE := 72.0
+const FACE_BG := {"wren": [Color8(11, 18, 32), Color8(17, 32, 58), Color8(26, 51, 82), Color8(36, 73, 106)],
+	"maro": [Color8(18, 14, 30), Color8(29, 23, 52), Color8(44, 35, 76), Color8(61, 50, 102)]}
+
+func _face(who: String, mood: bool, x: float, y: float) -> void:
+	var B: Array = FACE_BG[who]
+	g.draw_rect(Rect2(x - 2, y - 2, FACE + 4, FACE + 4), Color8(22, 20, 28))
+	for k in 12:
+		var u := k / 11.0
+		g.draw_rect(Rect2(x, y + k * FACE / 12.0, FACE, FACE / 12.0 + 0.5), B[mini(3, int(u * u * 4.0))])
+	var blink := fmod(t + (1.3 if who == "maro" else 0.0), 3.4) < 0.12
+	var key := "pf_%s_%d" % [who, (2 if blink else 0) + (4 if mood else 0)]
+	if g.tex.has(key): g.draw_texture_rect(g.tex[key], Rect2(x, y, FACE, FACE), false)
+	g.draw_rect(Rect2(x - 1, y - 1, FACE + 2, FACE + 2), Color(COLS[who], 0.5), false, 1.0)
+
 func draw() -> void:
 	if not active(): return
 	var font := ThemeDB.fallback_font
 	var who: String = lines[i][0]
-	g.draw_rect(Rect2(0, g.H - 92, g.W, 92), Color(0, 0, 0, 0.78))
-	g.draw_rect(Rect2(0, g.H - 92, g.W, 1), Color(COLS[who], 0.6))
-	g.draw_string(font, Vector2(18, g.H - 68), NAMES[who], HORIZONTAL_ALIGNMENT_LEFT, -1, 11, COLS[who])
+	var mood: bool = lines[i].size() > 2 and lines[i][2] == 1
+	var y0: float = g.H - 96.0
+	g.draw_rect(Rect2(0, y0, g.W, 96), Color(0.008, 0.012, 0.02, 0.9))
+	g.draw_rect(Rect2(0, y0, g.W, 1), Color(COLS[who], 0.6))
+	var left := who == "wren"
+	_face(who, mood, 10.0 if left else g.W - 10.0 - FACE, y0 + 12.0)
+	var tx := 92.0 if left else 16.0
+	g.draw_string(font, Vector2(tx, y0 + 22), NAMES[who], HORIZONTAL_ALIGNMENT_LEFT, -1, 11, COLS[who])
+	g.draw_rect(Rect2(tx, y0 + 26, 34, 1), Color(COLS[who], 0.5))
 	var shown := int(n)
 	for k in wrap.size():
 		var line: String = wrap[k]
 		var take := clampi(shown, 0, line.length())
-		g.draw_string(font, Vector2(18, g.H - 48 + k * 15), line.substr(0, take),
-			HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color8(232, 226, 212))
+		g.draw_string(font, Vector2(tx, y0 + 42 + k * 14), line.substr(0, take),
+			HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color8(232, 226, 212))
 		shown -= line.length() + 1
 	if _full() and int(Time.get_ticks_msec() / 400) % 2 == 0:
-		g.draw_string(font, Vector2(g.W - 30, g.H - 14), "▾", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, COLS[who])
+		var ax: float = g.W - 18.0 if left else g.W - 96.0
+		g.draw_colored_polygon(PackedVector2Array([Vector2(ax, y0 + 82), Vector2(ax + 6, y0 + 82), Vector2(ax + 3, y0 + 86)]), COLS[who])
+	g.draw_string(font, Vector2(0, g.H - 3), "RELEASE: NEXT   ·   START / ESC: SKIP", HORIZONTAL_ALIGNMENT_CENTER, g.W, 6, Color(1, 1, 1, 0.45))

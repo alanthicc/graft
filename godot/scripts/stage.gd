@@ -229,7 +229,7 @@ func _popcorn(dt: float) -> void:
 # a flier on a path(s) -> Vector2, banking with its sideways speed; fire(f) once at fire_at when on view
 func flier(path: Callable, dur: float, wait: float = 0.0, fire_at: float = -1.0, fire: Callable = Callable(), hp: float = 2.0):
 	var p0: Vector2 = path.call(0.0)
-	var f = g.new_foe("bio_ff_k", p0.x, -400.0, hp, 150)
+	var f = g.new_foe(DIVER_KEY, p0.x, -400.0, hp, 150)
 	f.banked = true
 	f.boxes = [Vector3(0, 12, 15), Vector3(-22, -8, 8), Vector3(22, -8, 8)]
 	f.d = {"shot": false}
@@ -250,8 +250,9 @@ func flier(path: Callable, dur: float, wait: float = 0.0, fire_at: float = -1.0,
 
 # the popcorn diver: rush in on an eased curve, brake and fire one aimed seed, peel off sideways.
 # Diver v1 (Codex's Foundry package, lab 87854cac, Modern atlas; Pat locked the mask and swept wings) draws the
-# diver, loop and sweep squadrons as bio_dv_k0..6; every other flier keeps bio_ff_k. Same 82x86 frame, muzzle and
-# hit circles: the swept tips are decoration only.
+# diver, loop and sweep squadrons as bio_dv_k0..6, and (Pat's notes, Dec 18: "old enemy art") every other small
+# flier and fighter too, so bio_ff_k is no longer drawn. Same 82x86 frame, muzzle and hit circles: the swept tips are
+# decoration only.
 const DIVER_KEY := "bio_dv_k"
 
 func diver(x0: float, tx: float, ty: float, dir: float, delay: float):
@@ -401,7 +402,7 @@ func zipper(rows: int, flip: bool) -> void:
 
 # the fast fighter: snakes down in lines, one aimed seed each, every third with a red dart too
 func fighter(x0: float, dir: float, red: bool):
-	var f = g.new_foe("bio_ff_k", x0, -40.0, 3.0, 200)
+	var f = g.new_foe(DIVER_KEY, x0, -40.0, 3.0, 200)
 	f.banked = true
 	f.boxes = [Vector3(0, 12, 15), Vector3(-22, -8, 8), Vector3(22, -8, 8)]
 	f.d = {"shot": false}
@@ -443,33 +444,33 @@ func pod(x0: float, vy: float, vx: float, amp: float, burst_y: float = 410.0):
 		e.x = e.d.x0 + sin(e.t * 1.7 + ph) * amp
 		e.bk = bank_idx(e, vx + cos(e.t * 1.7 + ph) * 1.7 * amp, 0.08, 3, dt)
 		if e.y > burst_y:
-			# left alone it bursts low: a ring of 10 with one seed straight down, and a red dart aimed at you
+			# left alone it bursts low: a ring of 10 with one seed straight down, and a red dart aimed at you.
+			# The open husk hangs a moment and fades as the seeds burst out in an amber flash with shell chips
+			# (Pat's notes, Dec 18: "it simply disappears")
 			e.gone = true
+			g.husk("bio_pv_32", e.x, e.y, 0.0, vy * 0.25, 0.4)
+			g.part(e.x, e.y - 8.5, 0.0, 0.0, 0.2, 9.0, "bloom", Color(1.0, 0.62, 0.2, 0.55))
+			g.part(e.x, e.y - 8.5, 0.0, 0.0, 0.12, 4.0, "bloom", Color(1.0, 0.92, 0.75, 0.8))
+			g.chips(e.x, e.y, 8, 150.0)
+			g.sfx.play("bio_snap", 0.55, 0.08, 1.3, 50)
 			for i in 10: g.fire(e.x, e.y, PI / 2.0 + i * TAU / 10.0, 62.0, false, 0)
 			g.fire(e.x, e.y, g.aim(e.x, e.y), 215.0, true, 3)
 		if e.x < FIELD_L - 60.0 or e.x > FIELD_R + 60.0: e.gone = true
 	return f
 
 # Pod v04 (Codex's Foundry package, lab ea124796; Pat approved): the two shell halves slide apart as the pod nears
-# its burst line and the six-port disk shows; an amber bead runs from the disk to the release point. Drawing only:
-# the burst height, the ten seeds and the red dart are the pod's own (bio_pv_0..32, 90x78, frame 0 closed).
+# its burst line and the six-port disk shows, its core glowing amber brighter as the burst comes (Pat's notes,
+# Dec 18: no bead line or ring, a glow on the core). Drawing only: the burst height, the ten seeds and the red
+# dart are the pod's own (bio_pv_0..32, 90x78, frame 0 closed).
 func _draw_pod(e, vy: float, burst_y: float) -> void:
 	var left: float = (burst_y - e.y) / maxf(vy, 0.001)       # seconds to the burst
 	var fr := clampi(roundi(smoothstep(0.0, 1.0, (0.72 - left) / 0.56) * 32.0), 0, 32)
 	var c := Vector2(round(e.x), round(e.y))
 	g._spr("bio_pv_%d" % fr, c)
-	var bead := c + Vector2(0, -8.5)
-	var ch := smoothstep(0.0, 1.0, (0.46 - left) / 0.36)
-	var amber := Color(0.95, 0.6, 0.16, 0.35 + 0.58 * ch)
-	g.draw_circle(bead, 1.65 + ch * 0.65, amber)
+	var ch := smoothstep(0.0, 1.0, (0.6 - left) / 0.55)
 	if ch > 0.0:
-		var front := bead.lerp(c, smoothstep(0.0, 1.0, (0.30 - left) / 0.23))
-		amber.a = ch * 0.8
-		g.draw_line(bead, front, amber, 1.5)
-		g.draw_circle(front, 1.4, amber)
-		if left < 0.16:
-			amber.a = 0.95 * smoothstep(0.0, 1.0, (0.16 - left) / 0.09)
-			g.draw_arc(c, 3.5, 0.0, TAU, 16, amber, 1.0)
+		var core := c + Vector2(0, -8.5)
+		g.glow(core, 5.0 + 7.0 * ch, Color(1.0, 0.6, 0.2, 0.25 + 0.45 * ch))
 
 func pod_form(kind: String, n: int) -> void:
 	var fm := form(0, "POD SWARM", 100)

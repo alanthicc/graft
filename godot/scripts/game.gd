@@ -367,8 +367,11 @@ func _draw_pause() -> void:
 	menus.draw_rows(menus.PAUSE_ROWS, 310, 1.0)
 	draw_string(font, Vector2(0, 412), "START / ESC TO GO ON   ·   F9 NOTE   ·   Q TO QUIT", HORIZONTAL_ALIGNMENT_CENTER, W, 8, Color(C_HUD, 0.5))
 
+# the note tool reads events first, ahead of its own text box, so Esc and the mouse reach it
+func _input(ev: InputEvent) -> void:
+	if notes != null and notes.active() and notes.input(ev): get_viewport().set_input_as_handled()
+
 func _unhandled_input(ev: InputEvent) -> void:
-	if notes != null and notes.input(ev): return
 	if ev is InputEventKey and menus != null and menus.key(ev): return
 	if ev is InputEventKey and ev.pressed and not ev.echo and (ev.keycode == KEY_F11 or (ev.keycode == KEY_ENTER and ev.alt_pressed)):
 		var fs := DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
@@ -526,6 +529,8 @@ func _process(delta: float) -> void:
 		return
 	if Input.is_action_just_pressed("look"): set_look(look + 1)
 	look_t = maxf(0.0, look_t - delta)
+	# the stage song starts with the opening scene, not after it (Pat's notes, Dec 18)
+	sfx.music("gameover" if over_t >= 0.0 else ("results" if clear_t >= 0.0 else ("boss" if song_boss else "bio")))
 	if story != null and story.active():
 		# a story scene: the game holds still; the scene reads its own presses (release = next line, pause = skip)
 		story.tick(delta)
@@ -556,7 +561,6 @@ func _process(delta: float) -> void:
 		audio_cue("pause")
 		queue_redraw()
 		return
-	sfx.music("gameover" if over_t >= 0.0 else ("results" if clear_t >= 0.0 else ("boss" if song_boss else "bio")))
 	if over_t >= 0.0:
 		_tick_over(delta)
 		queue_redraw()
@@ -1142,6 +1146,13 @@ const SMOKE := Color8(58, 48, 54)
 const BONE_CHIP := [Color8(216, 207, 192), Color8(168, 156, 138), Color8(110, 100, 88), Color8(122, 40, 52)]
 const PART_CAP := 1400
 
+# a sprite left behind for a moment, fading as it drifts (a pod's open husk after it bursts)
+func husk(key: String, x: float, y: float, vx: float, vy: float, life: float) -> void:
+	if parts.size() >= PART_CAP or not tex.has(key): return
+	var q := Part.new()
+	q.x = x; q.y = y; q.vx = vx; q.vy = vy; q.life = life; q.max = life; q.kind = "husk"; q.key = key
+	parts.append(q)
+
 func part(x: float, y: float, vx: float, vy: float, life: float, size: float, kind: String, col: Color) -> void:
 	if parts.size() >= PART_CAP: return
 	var q := Part.new()
@@ -1472,6 +1483,7 @@ func _draw_parts() -> void:
 		var c := Vector2(round(q.x), round(q.y))
 		match q.kind:
 			"xp": _spr(q.key + str(mini(q.n - 1, int(floor((1.0 - u) * q.n)))), c)
+			"husk": _spr(q.key, c, 1.0, Color(1, 1, 1, u * u))
 			"debris":
 				_dot(q.x, q.y, round(q.size), Color(q.col, minf(1.0, u * 3.0)))
 				if q.burn and u > 0.35: _dot(q.x, q.y, maxf(1.0, round(q.size * 0.5)), EMBER[1] if u > 0.7 else EMBER[4])
@@ -1839,7 +1851,21 @@ func spr_flip(k: String, c: Vector2, sc: float = 1.0, mod: Color = Color.WHITE) 
 	var w: float = round(d.w * sc)
 	var h: float = round(d.h * sc)
 	var tl := Vector2(round(c.x - w / 2.0 + d.get("px", 0.0)), round(c.y - h / 2.0 - d.get("py", 0.0)))
-	draw_texture_rect(tex[k], Rect2(tl, Vector2(-w, h)), false, mod)
+	draw_texture_rect(flip_tex(k), Rect2(tl, Vector2(w, h)), false, mod)
+
+# a mirrored copy of a sprite, made once per texture (a negative-width rect draws nothing in the Compatibility
+# renderer, so the Admiral's right-hand parts and the sky's side copies never showed; Pat's notes, Dec 18)
+var _flip_cache := {}
+func flip_tex(k: String) -> Texture2D:
+	var src = tex.get(k)
+	if src == null: return null
+	var c = _flip_cache.get(k)
+	if c != null and c[0] == src: return c[1]
+	var im: Image = src.get_image()
+	im.flip_x()
+	var ft := ImageTexture.create_from_image(im)
+	_flip_cache[k] = [src, ft]
+	return ft
 
 func spr_poly(k: String, c: Vector2, pts: Array, off: Vector2, mod: Color = Color.WHITE) -> void:
 	# part of a sprite cut out along an art-space polygon and drawn moved by off (a hull piece shearing away)
