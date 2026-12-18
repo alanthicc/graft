@@ -1,32 +1,134 @@
 extends RefCounted
-# Kagura: Codex's rigged hull (issue #15), flown once in the first half in place of the first split shell
-# (Pat, Dec 18: a one-off like the Warden; the split shell stays as the regular heavy). Moves, fires and takes hits
-# as the split shell does (stage.gd shell()), so its ports are the shell's. The look is the rig: a banking atlas of
-# 21 pre-rendered poses (-30..+30 deg) with two cloth strips and two belled chains on sockets, a 9-node rope each.
-# Port of the HTML rigStep / rigDraw (src/game/09e-rig.js, Modern look at 1 art px = 1 game unit); the rope runs
-# on a fixed 60 Hz step with the same constants Codex tuned in the lab.
+# Kagura: Codex's rigged hull (issue #15), a one-off first-half heavy in place of the first split shell (Pat, Dec 18:
+# "a unique 1st half enemy with more hit points and bullet patterns"; it no longer opens like the shell). It sinks in,
+# weaves, and fights in three acts by health, each with its own pattern; the two belled chains swing and are guns.
+# The look is the rig: a banking atlas of 21 pre-rendered poses (-30..+30 deg) with two cloth strips and two belled
+# chains on sockets, a 9-node rope each. Port of the HTML rigStep / rigDraw (src/game/09e-rig.js, Modern look at
+# 1 art px = 1 game unit); the rope runs on a fixed 60 Hz step with the same constants Codex tuned in the lab.
 
 const STEP := 1.0 / 60.0
+const HP := 180.0
+const LIFE := 24.0          # then it climbs away (stage.gd gate "K" holds the next wave until then)
+const MUZ := Vector2(-4, 44)        # hull art (62, 94) of 132 x 100
+const CROWN := Vector2(-4, -14)     # (62, 36)
+const DARTS := [Vector2(-36, -38), Vector2(35, -38)]   # (30, 12), (101, 12)
 
 func spawn(st, a: Array) -> void:
 	var g = st.g
 	var o: Dictionary = a[1] if a.size() > 1 else {}
-	if not o.has("hp"): o["hp"] = 70.0
-	o["halves"] = false   # Kagura keeps the single 3-box hull; only the split shell breaks into halves
-	var f = st.shell(float(a[0]) if a.size() > 0 else 180.0, o)
-	f.value = 3000
+	var cx: float = st.spread_x(float(a[0]) if a.size() > 0 else 180.0, 80.0)
+	var f = g.new_foe("bio_r5", cx, -80.0, o.get("hp", HP), 6000)
+	f.big = true
+	f.heavy = 1.0
+	f.hold = LIFE
+	f.tag = "kagura"
+	f.buds = 14
+	f.bud_spd = 170.0
+	f.boxes = [Vector3(0, 0, 36), Vector3(-42, -4, 20), Vector3(42, -4, 20)]
 	f.draw_kind = ""
+	var ty: float = o.get("ty", 120.0)
 	var R: Dictionary = _rig(g)
 	var s := {"x": f.x, "y": f.y, "vx": 0.0, "vy": 0.0, "bank": 0.0, "hp": f.hp, "pose": 10, "chains": [], "acc": 0.0}
-	f.d["rig"] = s
-	var base: Callable = f.upd
+	f.d = {"rig": s, "op": 0.0, "act": 1, "quiet": 0.0, "ph": g.rng.randf() * TAU, "spin": 0.0, "sweep": 0.0, "n": {}}
 	f.upd = func(e, dt):
-		base.call(e, dt)
+		_update(st, R, e, dt, cx, ty)
 		s.acc += dt
 		while s.acc >= STEP:
 			s.acc -= STEP
 			_step(R, s, e)
 	f.drw = func(e): _draw(g, R, s, e)
+
+func _bell(R: Dictionary, e, i: int) -> Vector2:
+	# the tip of chain i (2 left, 3 right): its bell swings, and it fires from there
+	var s: Dictionary = e.d.rig
+	if s.chains.size() <= i: return Vector2(e.x + (-30.0 if i == 2 else 30.0), e.y + 40.0)
+	var p: Array = s.chains[i][s.chains[i].size() - 1]
+	return Vector2(roundf(e.x) + p[0], roundf(e.y) + p[1])
+
+func _once(e, id: String, q: float, at: float, n: int, fn: Callable) -> void:
+	if q >= at and e.d.n.get(id, -1) != n:
+		e.d.n[id] = n
+		fn.call()
+
+func _update(st, R: Dictionary, e, dt: float, cx: float, ty: float) -> void:
+	var g = st.g
+	if e.t >= LIFE:
+		e.d["leaving"] = true
+		e.y -= minf(260.0, (e.t - LIFE) * 300.0) * dt
+		if e.y < -120.0: e.gone = true
+		return
+	e.y += minf(380.0 * dt, (ty - e.y) * minf(1.0, dt * 2.5))
+	e.d.ph += dt * (0.7 if e.d.act == 3 else 0.5)
+	e.x = cx + sin(e.d.ph) * (52.0 if e.d.act == 3 else 36.0) * minf(1.0, e.t / 2.5)
+	if e.y < ty - 24.0: return
+	# acts by health; between acts it rests a moment and its shoulders vent
+	var hf: float = e.hp / e.hp0
+	var act := 1 if hf > 0.66 else (2 if hf > 0.33 else 3)
+	if act != e.d.act:
+		e.d.act = act
+		e.d.quiet = 1.1
+		e.d.n = {}
+		e.tt = 0.0
+		for key in e.d.keys():
+			if str(key).begins_with("em_"): e.d.erase(key)
+		for sx in [-38.0, 38.0]: g.explode(e.x + sx, e.y - 6.0, 0.5)
+	if e.d.quiet > 0.0:
+		e.d.quiet -= dt
+		return
+	e.tt += dt
+	var m := Vector2(e.x, e.y)
+	if act == 1:   # 3.0 s: twin rice spirals turning against each other, the bells' aimed fans, a crown ring
+		var q := fmod(e.tt, 3.0)
+		var n := int(e.tt / 3.0)
+		if q < 1.4:
+			st.every(e, "k1", 0.12, 0.0, func():
+				e.d.spin += 0.23
+				for s in [1.0, -1.0]:
+					for k in 2: g.fire(m.x + MUZ.x, m.y + MUZ.y, PI / 2.0 + s * e.d.spin + k * PI, 88.0, false, 1))
+		else: e.d["em_k1"] = e.tt
+		_once(e, "bell", q, 1.8, n, func():
+			for i in [2, 3]:
+				var b := _bell(R, e, i)
+				var a0: float = g.aim(b.x, b.y)
+				for j in [-1, 0, 1]: g.fire(b.x, b.y, a0 + j * 0.16, 104.0, false, 0))
+		_once(e, "ring", q, 2.4, n, func():
+			for k in 14: g.fire(m.x + CROWN.x, m.y + CROWN.y, PI / 2.0 + (k + (n % 2) * 0.5) * TAU / 14.0, 62.0, false, 0))
+	elif act == 2:   # 3.2 s: a weaving rice curtain swept side to side, red darts, a seed ring from each bell
+		var q := fmod(e.tt, 3.2)
+		var n := int(e.tt / 3.2)
+		if q < 1.7:
+			st.every(e, "k2", 0.07, 0.0, func():
+				e.d.sweep += 0.07
+				var w := sin(e.d.sweep * 3.2) * 0.95
+				for s in [1.0, -1.0]: g.fire(m.x + MUZ.x, m.y + MUZ.y, PI / 2.0 + s * w, 104.0, false, 1))
+		else: e.d["em_k2"] = e.tt
+		_once(e, "dart", q, 2.0, n, func():
+			for dp in DARTS:
+				var p: Vector2 = m + dp
+				for k in 2:
+					st.later(k * 0.1, func():
+						if not e.dead: g.fire(p.x, p.y, g.aim(p.x, p.y), 210.0, true, 3)))
+		_once(e, "bells", q, 2.6, n, func():
+			for i in [2, 3]:
+				var b := _bell(R, e, i)
+				for k in 8: g.fire(b.x, b.y, PI / 2.0 + (k + 0.5 * (i - 2)) * TAU / 8.0, 70.0, false, 0))
+	else:   # 2.6 s: a fast three-arm spiral with seed bursts, then both bells fire five-way fans
+		var q := fmod(e.tt, 2.6)
+		var n := int(e.tt / 2.6)
+		if q < 1.8:
+			st.every(e, "k3", 0.1, 0.0, func():
+				e.d.spin += 0.29
+				for k in 3: g.fire(m.x + MUZ.x, m.y + MUZ.y, k * TAU / 3.0 + e.d.spin, 96.0, false, 1))
+			st.every(e, "k3b", 0.6, 0.3, func():
+				for k in 12: g.fire(m.x + CROWN.x, m.y + CROWN.y, (k + 0.5) * TAU / 12.0 - e.d.spin, 66.0, false, 0))
+		else:
+			e.d["em_k3"] = e.tt
+			e.d["em_k3b"] = e.tt + 0.3
+		_once(e, "fan", q, 2.1, n, func():
+			for i in [2, 3]:
+				var b := _bell(R, e, i)
+				var a0: float = g.aim(b.x, b.y)
+				for j in range(-2, 3): g.fire(b.x, b.y, a0 + j * 0.13, 112.0, false, 1))
 
 func _rig(g) -> Dictionary:
 	if g.has_meta("kagura_rig"): return g.get_meta("kagura_rig")

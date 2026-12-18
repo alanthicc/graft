@@ -7,6 +7,7 @@
   "H": "clock waits while heavyLoad > 1.05, up to 2 s; popcorn keeps coming",
   "B": "boss gate: waits while heavyLoad > 0, up to 4 s, then a true 3 s hush before the boss",
   "W": "waits while the wave Warden is alive and not leaving, up to 4 s",
+  "K": "waits while Kagura is alive and not leaving, up to 26 s (it fights alone; Godot only, Dec 18)",
   "D": "as H with the cap raised to 4 s",
   "d": "waits while heavyLoad > 1.4, up to 4 s"
  },
@@ -174,7 +175,7 @@
   },
   {
    "t": 14.2,
-   "gate": null,
+   "gate": "K",
    "spawns": [
     {
      "dt": 0,

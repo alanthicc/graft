@@ -88,6 +88,17 @@ func _gate_wait(dt: float) -> bool:
 		"D": cap = 4.0
 		"d": thr = 1.4; cap = 4.0
 		"H": pass
+		"K":
+			# Kagura fights alone (Pat, Dec 18: a unique first-half enemy): the next wave waits while it is up and not
+			# leaving, up to its whole life
+			var ku := false
+			for f in g.foes:
+				if f.tag == "kagura" and not f.dead and not f.gone and not f.d.get("leaving", false): ku = true
+			if ku and wait_t < 26.0:
+				wait_t += dt
+				return true
+			wait_t = 0.0
+			return false
 		"W":
 			# the hush waits while the wave Warden is up and not leaving, up to 4 s
 			var up := false
