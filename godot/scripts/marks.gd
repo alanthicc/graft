@@ -2,7 +2,8 @@ extends RefCounted
 # Boss target marks (HTML 11a9b-bio-reticle.js, Pat Dec 13/14): when a boss part becomes shootable a diamond
 # mark swoops in from the nearest screen edge on a curve, spinning down and shrinking, then snaps shut onto
 # the part with a tick. It idle-spins slowly so it never sits static, pinches in and goes white while the
-# part takes hits, and bursts into cyan shards when the part breaks. Drawn with the player's shots, under
+# part takes hits, and bursts into cyan shards when the part breaks. Bold with a dark under-stroke so it
+# holds over busy boss art (Pat's Dec 18 play note: too thin, easily lost). Drawn with the player's shots, under
 # enemy bullets (game.gd calls draw() there). Registering calls live in the family files via g.mark/mark_foe.
 
 const FLY := 0.62
@@ -77,20 +78,23 @@ func draw() -> void:
 		else:
 			m.x = s.x; m.y = s.y
 			var open: float = 8.0 * m.lock - (2.0 if s.hit else 0.0) + 0.8 * sin(g.t * 4.0 + i)
-			_shape(Vector2(s.x, s.y), s.r, 1.0, m.rot, open, 0.9, s.hit or m.lock > 0.5)
+			_shape(Vector2(s.x, s.y), s.r, 1.0, m.rot, open, 1.0, s.hit or m.lock > 0.5)
 			if m.lock > 0.0: g.glow(Vector2(s.x, s.y), s.r + 18.0, Color(0.63, 0.94, 1.0, 0.35 * m.lock))
 
-# four chevrons on a diamond just outside the part (r + 13), each with a tick pointing in
+# four chevrons on a diamond just outside the part (r + 16), each with a tick pointing in; every stroke
+# is drawn dark and wide first, then cyan over it, so the mark reads on pale armour and dark sky alike
 func _shape(c: Vector2, r: float, sc: float, rot: float, open: float, alpha: float, hot: bool) -> void:
 	if alpha <= 0.01: return
-	var d := (r + 13.0 + open) * sc
-	var l := 7.0 * sc
+	var d := (r + 16.0 + open) * sc
+	var l := 11.0 * sc
 	var col := Color(HOT if hot else CYAN, alpha)
+	var under := Color(0.02, 0.05, 0.08, alpha * 0.85)
 	for q in 4:
 		var a := rot + q * PI / 2.0
 		var tip := c + Vector2(sin(a), cos(a)) * d
 		var side := Vector2(cos(a), -sin(a))
 		var back := Vector2(sin(a), cos(a)) * (l * 0.7071)
-		g.draw_line(tip - side * l * 0.7071 - back, tip, col, 1.5)
-		g.draw_line(tip, tip + side * l * 0.7071 - back, col, 1.5)
-		g.draw_line(tip - Vector2(sin(a), cos(a)) * (l + 2.0), tip - Vector2(sin(a), cos(a)) * (l - 1.0), col, 1.5)
+		var segs := [[tip - side * l * 0.7071 - back, tip], [tip, tip + side * l * 0.7071 - back],
+			[tip - Vector2(sin(a), cos(a)) * (l + 3.0), tip - Vector2(sin(a), cos(a)) * (l - 2.0)]]
+		for seg in segs: g.draw_line(seg[0], seg[1], under, 5.0)
+		for seg in segs: g.draw_line(seg[0], seg[1], col, 3.0)
