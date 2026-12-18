@@ -124,3 +124,97 @@ for (let T = 0; T < 3; T++) {
   }
   save('bio_cancel', B);
 }
+
+// Pat's Dec 18 play notes, appended last again so the seeded renders above stay the same: the story typing
+// blip (03-sound-effects.js blip: square, Wren 494 / Maro 740, low-pass 3200), the Focus rack (03b-fold-rack.js
+// rackRender pump/bolt, seeds 61/62 as the HTML bank), and the laser charge/fire voices (laserCharge at a
+// 1 s warn, sfx.gd stretches it to the beam's warn; laserFire at burn 2 s, width 3).
+for (const [who, f] of [['wren', 494], ['maro', 740]]) {
+  B = mk(0.2); sv(B, 'square', f, 0, 0.035, 0.3, { lp: 3200 }); save('bio_blip_' + who, B);
+}
+function mulberry(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+function svf(x, fc, q, mode, sr) {   // 03a-sfx-bank.js: state-variable filter, mode 0 low, 1 band, 2 high
+  const y = new Float32Array(x.length); let lo = 0, bd = 0, f = 0; const damp = 1 / (q || 0.7);
+  for (let i = 0; i < x.length; i++) {
+    if ((i & 15) === 0) f = 2 * Math.sin(Math.PI * Math.min(0.24, fc(i) / sr));
+    lo += f * bd; const hi = x[i] - lo - damp * bd; bd += f * hi;
+    y[i] = mode === 0 ? lo : mode === 1 ? bd : hi;
+  }
+  return y;
+}
+function rackRender(kind, seed, sr) {   // 03b-fold-rack.js, verbatim parts
+  const rnd = mulberry(seed), n = Math.floor(0.5 * sr), o = new Float32Array(n);
+  const noiseArr = (m) => { const a = new Float32Array(m); for (let i = 0; i < m; i++) a[i] = rnd() * 2 - 1; return a; };
+  const add = (t0, s) => { const i0 = Math.floor(t0 * sr); for (let i = 0; i < s.length && i0 + i < n; i++) o[i0 + i] += s[i]; };
+  const envAt = (i, m, att) => { const g = Math.pow(1e-4, i / Math.max(1, m - 1)); const a = att * sr; return a > 0 && i < a ? g * i / a : g; };
+  const click = (t0, vol, dec, hp) => { const m = Math.floor(0.03 * sr), s = svf(noiseArr(m), () => hp, 0.7, 2, sr); for (let i = 0; i < m; i++) s[i] *= vol * Math.exp(-i / (dec * sr)); add(t0, s); };
+  const metal = (t0, freqs, vol, dec) => {
+    const m = Math.floor(dec * 6 * sr), x = new Float32Array(m); for (let i = 0; i < 40; i++) x[i] = rnd() * 2 - 1;
+    const s = new Float32Array(m);
+    freqs.forEach((f, k) => { const r = svf(x, () => f, 30 + 10 * k, 1, sr); for (let i = 0; i < m; i++) s[i] += r[i] * vol / (1 + 0.5 * k); });
+    for (let i = 0; i < m; i++) s[i] *= Math.exp(-i / (dec * sr));
+    add(t0, s);
+  };
+  const nz = (t0, d, vol, mode, f0, f1, q, att) => {
+    const m = Math.floor(d * sr), s = svf(noiseArr(m), (i) => f0 * Math.pow(f1 / f0, i / m), q, mode, sr), k = mode === 1 ? 1 / q : 1;
+    for (let i = 0; i < m; i++) s[i] *= k * envAt(i, m, att);
+    add(t0, s);
+  };
+  const thump = (t0, f0, d, vol, slide) => {
+    const m = Math.floor(d * sr), s = new Float32Array(m); let ph = 0;
+    for (let i = 0; i < m; i++) { ph += 2 * Math.PI * f0 * Math.pow(slide, i / m) / sr; s[i] = Math.sin(ph) * vol * envAt(i, m, 0.001); }
+    add(t0, s);
+  };
+  const chick = (t, p, v, rattle) => {
+    click(t, 0.9 * v, 0.003, 2500); nz(t, 0.045, 0.30 * v, 1, 4200 * p, 2200 * p, 1.6, 0.001);
+    metal(t, [2950 * p, 4310 * p, 6120 * p], 0.12 * v, 0.02);
+    for (let r = 0; r < rattle; r++) click(t + 0.009 + 0.007 * r, 0.35 * v / (r + 1), 0.002, 3000);
+  };
+  const chack = (t, p, v, body, ring) => {
+    click(t, 1.2 * v, 0.005, 1200); nz(t, 0.03, 0.45 * v, 1, 2300 * p, 1200 * p, 1.4, 0.0005);
+    metal(t, [1180 * p, 1870 * p, 2760 * p, 3990 * p], 0.16 * v, ring);
+    thump(t, body, 0.09, 0.55 * v, 0.6); click(t + 0.011, 0.45 * v, 0.003, 1800);
+  };
+  if (kind === 'pump') { chick(0, 0.9, 1, 2); nz(0.03, 0.08, 0.06, 1, 1800, 1300, 2, 0.01); chack(0.12, 1, 1, 120, 0.03); }
+  else { chick(0, 1.15, 0.9, 3); chack(0.12, 1.2, 0.9, 150, 0.022); }
+  let pk = 1e-9; for (let i = 0; i < n; i++) { o[i] = Math.tanh(o[i] * 1.6) / Math.tanh(1.6); pk = Math.max(pk, Math.abs(o[i])); }
+  const fade = Math.floor(0.02 * sr);
+  for (let i = 0; i < n; i++) { o[i] *= 0.89 / pk; if (i > n - fade) o[i] *= (n - i) / fade; }
+  return o;
+}
+for (const [name, kind, seed] of [['bio_fold_in', 'pump', 61], ['bio_fold_out', 'bolt', 62]]) {
+  B = mk(0.5); const o = rackRender(kind, seed, SR);
+  for (let i = 0; i < o.length; i++) { B.dry[i] = o[i]; B.wet[i] = o[i] * 0.05; }
+  save(name, B);
+}
+{ // laserCharge, dur 1: detuned saws climb two octaves through a resonant low-pass opening 260 -> 2800,
+  // a tremolo speeding 9 -> 34 Hz, a sub sine and brown noise under it
+  B = mk(1.3);
+  const dur = 1.0, lp = biquad('lowpass', 7), ph = [0, 0, 0, 0], lfoPh = { p: 0 };
+  const vs = [['sawtooth', 65, 210, 0.16], ['sawtooth', 66.2, 213, 0.14], ['sawtooth', 64.1, 207, 0.12], ['square', 130, 420, 0.05]];
+  for (let i = 0; i < Math.floor((dur + 0.06) * SR); i++) {
+    const t = i / SR, u = Math.min(1, t / dur);
+    let trem = t < dur * 0.25 ? expR(0.0001, 0.5, t / (dur * 0.25)) : expR(0.5, 1, (t - dur * 0.25) / (dur * 0.75));
+    if (t > dur) trem *= Math.max(0, 1 - (t - dur) / 0.06);
+    lfoPh.p += expR(9, 34, u) / SR;
+    const am = 0.65 + 0.35 * wave('triangle', lfoPh.p);
+    let x = 0;
+    vs.forEach((v, k) => { ph[k] += expR(v[1], v[2], u) / SR; x += wave(v[0], ph[k]) * v[3]; });
+    const y = lp(x, expR(260, 2800, u)) * am * trem;
+    B.dry[i] += y; B.wet[i] += y * 0.3;
+  }
+  sv(B, 'sine', 55, 105, dur, 0.22, { attack: dur * 0.7, sweep: dur });
+  sn(B, dur, 0.14, 'lowpass', 120, 900, { brown: true, attack: dur * 0.8 });
+  save('bio_laser_charge', B);
+}
+{ // laserFire, burn 2, width 3 (k 1.06): the low thoom, then the beam buzz held for the burn
+  B = mk(3.0);
+  const k = 1.06, b = 2.0;
+  sv(B, 'sine', 120, 30, 0.7, 0.55 * k, { dirt: true, sweep: 0.4 });
+  sn(B, 0.7, 0.45 * k, 'lowpass', 700, 60, { brown: true, verb: 0.5 });
+  sn(B, 0.12, 0.12 * k, 'lowpass', 2200, 300, { dirt: true });
+  sv(B, 'sawtooth', 52, 47, b + 0.2, 0.06 * k, { lp: 380, lp1: 140, q: 3, attack: 0.03, dirt: true });
+  sv(B, 'sawtooth', 52.7, 47.5, b + 0.2, 0.05 * k, { lp: 380, lp1: 140, q: 3, attack: 0.03 });
+  sn(B, b + 0.15, 0.08 * k, 'bandpass', 240, 160, { brown: true, q: 1.5, attack: 0.03 });
+  save('bio_laser_fire', B);
+}

@@ -2,7 +2,9 @@ extends Node
 # Sound for High Orbit: Pat's recorded effects (audio/sfx/sx_*.mp3, the same files the HTML build inlines), the bio
 # voices rendered by tools/godot/render_bio_sfx.mjs (bone snap, arm tear, hull shear, death groan) and the songs with
 # their loop points from music/loops.json. Mirrors 03-sound-effects.js: the same volumes, gates and pitch spread,
-# and the music dips under big blasts. Silent in headless runs (fixtures, bots) and frame captures.
+# the music dips under big blasts, and every dip smears through a low-pass on the Music bus (Q9, Pat's Dec 18
+# play note). It also watches the game for the Focus rack and laser charge/fire, so game.gd needs no hooks.
+# Silent in headless runs (fixtures, bots) and frame captures.
 
 const SFX_GAIN := 0.9
 const MUSIC_GAIN := 0.42
@@ -10,7 +12,9 @@ const POOL := 24
 const FILES := ["sx_armor_deflect.mp3", "sx_big_enemy.mp3", "sx_enemy_hit.mp3", "sx_graft.mp3", "sx_graze.mp3",
 	"sx_guardian_death.mp3", "sx_gun.mp3", "sx_plate_break.mp3", "sx_release.mp3", "sx_ship_destroyed.mp3",
 	"sx_small_kill.mp3", "bio_snap.wav", "bio_snap_big.wav", "bio_tear.wav", "bio_shear.wav", "bio_groan.wav",
-	"bio_medal0.wav", "bio_medal1.wav", "bio_medal2.wav", "bio_coin.wav", "bio_cancel.wav"]
+	"bio_medal0.wav", "bio_medal1.wav", "bio_medal2.wav", "bio_coin.wav", "bio_cancel.wav",
+	"bio_blip_wren.wav", "bio_blip_maro.wav", "bio_fold_in.wav", "bio_fold_out.wav",
+	"bio_laser_charge.wav", "bio_laser_fire.wav"]
 # song: file, where it starts, loop start and end (seconds), fade-in
 const SONGS := {
 	"title": ["title", 0.0, 23.02, 167.0192, 0.0],
@@ -34,6 +38,10 @@ var duck_rel := 1.0
 var cue_k := 1.0       # music dip (Pat, Dec 18): banners, player death, pause (held until resume)
 var cue_tgt := 1.0
 var cue_rate := 2.0
+var smear_lp: AudioEffectLowPassFilter   # the dip smear, put on the Music bus menus.gd makes
+var smear_hz := 20000.0
+var was_focus := false
+var laser_seen := {}   # laser instance id -> 0 charging, 1 burning
 var log_on := false   # --sfxlog prints what loads and plays (a check without speakers)
 var plays := 0
 
@@ -84,6 +92,50 @@ func duck(lvl: float, rel: float) -> void:
 	duck_k = minf(duck_k, lvl)
 	duck_rel = maxf(0.05, rel)
 
+# Q9 smear: the deeper the dip, the darker the song (03-sound-effects.js smearHz: death 500, banner 800,
+# pause held near 600). Driven off the dip levels themselves, so it tracks banner, death, pause and blasts.
+func _smear_hz(depth: float) -> float:
+	if depth <= 0.15: return 500.0
+	if depth <= 0.45: return 500.0 + (depth - 0.15) / 0.3 * 300.0
+	if depth >= 0.75: return 4000.0
+	return 800.0 * pow(5.0, (depth - 0.45) / 0.3)
+
+func _smear_tick(dt: float) -> void:
+	if smear_lp == null:
+		var i := AudioServer.get_bus_index("Music")
+		if i < 0: return
+		smear_lp = AudioEffectLowPassFilter.new()
+		smear_lp.cutoff_hz = 20000.0
+		smear_lp.resonance = 0.2
+		AudioServer.add_bus_effect(i, smear_lp)
+	var depth := minf(cue_k, duck_k)
+	var tgt := 20000.0 if depth >= 0.98 else _smear_hz(depth)
+	var tau := 0.05 if tgt < smear_hz else 0.5   # falls fast like the HTML ramp, swells back with the dip
+	smear_hz = exp(lerpf(log(smear_hz), log(tgt), 1.0 - exp(-dt / tau)))
+	smear_lp.cutoff_hz = smear_hz
+
+# Pat's Dec 18 notes: Focus racks in and out (foldIn/foldOut, 06d-lancer-armour.js), lasers charge then fire
+# (laserCharge/laserFire). Watched here off the game's own state; no game.gd hooks, Claude's lock untouched.
+func _watch() -> void:
+	var g = get_parent()
+	if g == null or g.get("mode") != "play" or g.get("autoplay"): return
+	var foc: bool = g.get("in_focus")
+	if foc != was_focus:
+		was_focus = foc
+		if g.get("alive"): play("bio_fold_in" if foc else "bio_fold_out", 0.5 if foc else 0.42, 0.02, 1.0, 90)
+	var live := {}
+	for h in g.get("lasers"):
+		var id: int = h.get_instance_id()
+		live[id] = true
+		if not laser_seen.has(id):
+			laser_seen[id] = 0
+			if h.warn > 0.05: play("bio_laser_charge", 0.9, 0.0, clampf(1.0 / h.warn, 0.7, 1.4), 260)
+		if laser_seen[id] == 0 and h.t >= h.warn:
+			laser_seen[id] = 1
+			play("bio_laser_fire", 0.9, 0.0, 1.0, 160)
+	for id in laser_seen.keys():
+		if not live.has(id): laser_seen.erase(id)
+
 func music(want: String) -> void:
 	if muted: return
 	if want != song:
@@ -98,7 +150,10 @@ func music(want: String) -> void:
 		if log_on: print("SFX song %s from %.1f s, stream %s" % [want, float(s[1]), mus.stream != null])
 
 func _process(dt: float) -> void:
-	if muted or song == "": return
+	if muted: return
+	_watch()
+	_smear_tick(dt)
+	if song == "": return
 	var s: Array = SONGS[song]
 	if fade_k < 1.0: fade_k = minf(1.0, fade_k + dt / maxf(0.01, fade_t))
 	duck_k = minf(1.0, duck_k + dt / duck_rel)
