@@ -207,6 +207,7 @@ var boss = null                        # the foe whose bar shows (d.name, d.bar 
 var plate := {}                        # a boss's name plate on its way in: {t, dur, a, b, c}
 var parts: Array[Part] = []
 var stage
+var bg
 var stats := {"grafts": 0, "wipes": 0, "red_grazes": 0, "releases": 0, "plates_thrown": 0, "deaths": 0, "kills": 0,
 	"broken": 0, "shots_peak": 0, "overgrowths": 0}
 
@@ -329,6 +330,7 @@ func _ready() -> void:
 	_bind_input()
 	_load_art()
 	stage = preload("res://scripts/stage.gd").new(self)
+	bg = preload("res://scripts/bg.gd").new(self)
 	var args := OS.get_cmdline_user_args()
 	var seed := 6
 	var secs := 60.0
@@ -429,6 +431,7 @@ func sim(dt: float) -> void:
 	t += dt
 	_tick_pan()
 	stage.tick(dt)
+	bg.tick(dt)
 	_tick_player(dt)
 	_tick_shell(dt)
 	_tick_bolts(dt)
@@ -1277,18 +1280,13 @@ func _dir16(vx: float, vy: float) -> int:
 	return ((int(round(atan2(vy, vx) / (TAU / 16.0))) % 16) + 16) % 16
 
 func _draw() -> void:
-	draw_rect(Rect2(0, 0, W, H), C_BG)
+	bg.draw(pan)
 	# the view slides up to 90 toward the side the ship flies to
 	var sk := Vector2.ZERO
 	if shake > 0.0:
 		var k := minf(1.0, shake) * 3.0
 		sk = Vector2(round(sin(t * 91.0) * k), round(cos(t * 77.0) * k))
 	draw_set_transform(Vector2(-round(pan), 0) + sk)
-	# stars (placeholder background, darker than any bullet)
-	for i in 60:
-		var sx := fmod(i * 97.3, W + 2.0 * PAN) - PAN
-		var sy := fmod(i * 53.7 + t * (12.0 + (i % 3) * 10.0), H)
-		draw_rect(Rect2(round(sx), round(sy), 1, 1), Color8(60, 58, 80))
 	if dim > 0.005: draw_rect(Rect2(-PAN, 0, W + 2 * PAN, H), Color8(6, 4, 10, int(255 * minf(1.0, dim))))
 	for f in foes:
 		if f.cache: _spr(("st_pod1" if f.hp < f.hp0 * 0.5 else "st_pod0"), Vector2(f.x, f.y), f.scale)
