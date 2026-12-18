@@ -46,7 +46,7 @@ progress is the Bio Armour Stage 2 test ("High Orbit"): Zeiram-inflected grown w
 - Bio stage timeline: `TL2B` in `src/game/11a2-bioarmour.js`.
 - Rigs: `python3 tools/art/rig_runtime.py <verified package> <Name>` writes `art/rigs/<name>/` (atlas kept
   byte-exact, small cloth and chain textures, rig.json); the test build embeds it as RIG_SRC; an enemy opts in with
-  `e.rig`. Test keys K (look), J (size), H (hit boxes).
+  `e.rig`. Test keys [ (look), ] (hit boxes and ports).
 - Art: `art/pixel/` game sprites plus `manifest.json`; cutters and exporters in `tools/art/` (Blender bank frames
   in `tools/art/blender/`, see its README). `art/gen/` holds raw generated pictures; don't commit new ones there.
 - Music in `music/`, voice in `voice/`, sound effects in `sfx/` (embedded by the build).

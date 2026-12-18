@@ -1,0 +1,25 @@
+{
+  "version":1,"masters":["source/hull.png"],
+  "rig":"Kagura-Rig.json",
+  "atlas":"Kagura-Banking-Atlas.png",
+  "contract":{
+    "columns":7,"rows":3,"frame_width":220,"frame_height":233,
+    "angles":[-30,-27,-24,-21,-18,-15,-12,-9,-6,-3,0,3,6,9,12,15,18,21,24,27,30],
+    "anchor_order":["cloth_left","cloth_right","chain_left","chain_right"],
+    "pivot":[0.5,0.5]
+  },
+  "runtime":[132,100],
+  "textures":{
+    "left":["source/sash_left.png",136,22],
+    "right":["source/sash_right.png",136,22],
+    "link":["source/link.png",18,10],
+    "bell":["source/bell.png",18,28]
+  },
+  "materials":[
+    {"socket":"cloth_left","texture":"left","side":-1,"length":8.5,"width":11},
+    {"socket":"cloth_right","texture":"right","side":1,"length":8.5,"width":11},
+    {"socket":"chain_left","texture":"link","side":-1,"length":9,"width":5,"pendant":"bell"},
+    {"socket":"chain_right","texture":"link","side":1,"length":9,"width":5,"pendant":"bell"}
+  ],
+  "shell":{"split":34,"ports":{"spiral":[62,94],"ring":[62,36],"dart":[[30,12],[101,12]]}}
+}
