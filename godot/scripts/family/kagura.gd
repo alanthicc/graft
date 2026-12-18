@@ -9,9 +9,10 @@ extends RefCounted
 const STEP := 1.0 / 60.0
 const HP := 180.0
 const LIFE := 24.0          # then it climbs away (stage.gd gate "K" holds the next wave until then)
-const MUZ := Vector2(-4, 44)        # hull art (62, 94) of 132 x 100
-const CROWN := Vector2(-4, -14)     # (62, 36)
-const DARTS := [Vector2(-36, -38), Vector2(35, -38)]   # (30, 12), (101, 12)
+# points on Codex's 1.5x whole-hull render (kagura-large, 198 x 150, pivot 99, 75)
+const MUZ := Vector2(-6, 66)        # hull art (93, 141)
+const CROWN := Vector2(-6, -21)     # (93, 54)
+const DARTS := [Vector2(-54, -57), Vector2(52, -57)]   # (45, 18), (151, 18)
 
 func spawn(st, a: Array) -> void:
 	var g = st.g
@@ -24,7 +25,7 @@ func spawn(st, a: Array) -> void:
 	f.tag = "kagura"
 	f.buds = 14
 	f.bud_spd = 170.0
-	f.boxes = [Vector3(0, 0, 36), Vector3(-42, -4, 20), Vector3(42, -4, 20)]
+	f.boxes = [Vector3(0, 0, 54), Vector3(-63, -6, 30), Vector3(63, -6, 30)]
 	f.draw_kind = ""
 	var ty: float = o.get("ty", 120.0)
 	var R: Dictionary = _rig(g)
@@ -245,30 +246,17 @@ func _draw(g, R: Dictionary, s: Dictionary, e) -> void:
 				if j == pts.size() - 1:
 					var bt: Texture2D = tx[m.pendant]
 					var rx := Vector2.from_angle(an - PI / 2.0)
-					_quad(g, bt, c + b, rx, rx.orthogonal(), Rect2(-4.5, -1, 9, 14), Rect2(Vector2.ZERO, bt.get_size()))
+					_quad(g, bt, c + b, rx, rx.orthogonal(), Rect2(spec.pendantRect[0], spec.pendantRect[1], spec.pendantRect[2], spec.pendantRect[3]), Rect2(Vector2.ZERO, bt.get_size()))
 			else:
 				var nb := Vector2(pts[j + 1][0], pts[j + 1][1]) if j + 1 < pts.size() else b * 2.0 - a
 				var turn := (nb - b).angle() - an
 				var seam := 0.8 + absf(sin(turn / 2.0)) * w * 0.5
 				_quad(g, tex, c + a, ux, uy, Rect2(-0.6, -w / 2.0, ln + 0.6 + seam, w), Rect2((j - 1) * tw / 8.0, 0, tw / 8.0, th))
-	# the hull: the pose's frame in three columns, the shoulders sliding apart on recessed rails as the shell opens
+	# the hull: the pose's frame drawn whole (Codex's kagura-large has no shell split; Kagura no longer opens)
 	var fw: float = spec.runtime[0]
 	var fh: float = spec.runtime[1]
-	var cut: float = spec.shell.split
 	var k: int = s.pose
 	var sx: float = (k % int(R.columns)) * fw
 	var sy: float = floorf(k / float(R.columns)) * fh
-	var o := c - Vector2(fw / 2.0, fh / 2.0)
-	var gap: float = roundf(e.d.op * 18.0)
-	var atlas: Texture2D = tx.atlas
-	for side in [-1.0, 1.0]:
-		var edge: float = cut if side < 0.0 else fw - cut
-		if gap > 0.0:
-			var left: float = o.x + edge + (-gap if side < 0.0 else 0.0)
-			for off in [-16.0, 0.0]:
-				var top: float = o.y + fh / 2.0 + off
-				g.draw_rect(Rect2(left - 2.0, top, gap + 4.0, 8.0), Color8(30, 34, 41))
-				g.draw_rect(Rect2(left - 2.0, top + 2.0, gap + 4.0, 2.0), Color8(136, 111, 101))
-		var start: float = 0.0 if side < 0.0 else fw - cut
-		g.draw_texture_rect_region(atlas, Rect2(o.x + start + side * gap, o.y, cut, fh), Rect2(sx + start, sy, cut, fh))
-	g.draw_texture_rect_region(atlas, Rect2(o.x + cut, o.y, fw - 2.0 * cut, fh), Rect2(sx + cut, sy, fw - 2.0 * cut, fh))
+	var o := Vector2(roundf(c.x), roundf(c.y)) - Vector2(fw / 2.0, fh / 2.0)
+	g.draw_texture_rect_region(tx.atlas, Rect2(o, Vector2(fw, fh)), Rect2(sx, sy, fw, fh))
