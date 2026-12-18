@@ -140,6 +140,7 @@ func _part(kind: String, side: int, hp: float, r: float, value: int, posfn: Call
 		if q.d.avail and kind == "root": _root_fire(q, dt)
 		if act != 2 or die_t >= 0.0: q.gone = true
 	o.on_die = gone
+	g.mark_foe(o, r, 0.3 + (0.4 if side > 0 else 0.0))   # crown parts marked too (HTML radii/delays)
 	return o
 
 # ---------------------------------------------------------------- parts breaking
@@ -378,6 +379,7 @@ func _act3_start() -> void:
 	e.hp0 = e.hp
 	e.boxes = [Vector3(0, 0, 34)]
 	ring_t = 2.0
+	g.mark_foe(e, 34.0, 0.4)
 	last_hp = e.hp
 	last_grafts = g.stats.grafts
 	g.clear_shots()

@@ -116,6 +116,7 @@ func _phase(p: int) -> void:
 		e.hp = round(HP.face * HPK)
 		e.hp0 = e.hp
 		e.boxes = [Vector3(-2, 2, 26)]
+		g.mark_foe(e, 26.0, 0.4)
 
 func _part(k: String, u: float, v: float, hp: float, r: float) -> void:
 	var o = g.new_foe("bio_b4_" + k, 0, 0, hp, 3000 if ph == 1 else 5000)
@@ -139,6 +140,7 @@ func _part(k: String, u: float, v: float, hp: float, r: float) -> void:
 		if die_t >= 0.0: q.gone = true
 	o.on_die = _part_gone
 	by[k] = o
+	g.mark_foe(o, r, 0.2 if ph == 1 else 0.6)   # target mark flies in when the part can be hurt
 
 func _part_gone(o) -> void:
 	var k: String = o.d.k
