@@ -1,0 +1,154 @@
+{
+  "registration": {
+    "canvas": [
+      784,
+      1344
+    ],
+    "pixelsPerUnit": 8,
+    "gameFrame": [
+      98,
+      168
+    ],
+    "pivotPx": [
+      392,
+      672
+    ],
+    "portsPx": {
+      "left": [
+        80,
+        976
+      ],
+      "right": [
+        712,
+        976
+      ],
+      "center": [
+        384,
+        1328
+      ]
+    },
+    "layersBackToFront": [
+      "parts/vane_left.png",
+      "parts/vane_right.png",
+      "parts/mounts.png",
+      "parts/gun_left.png",
+      "parts/gun_right.png",
+      "parts/gun_center.png",
+      "hull.png",
+      "parts/lamp.png"
+    ],
+    "suggestedVanePivotsPx": [
+      [
+        244,
+        312
+      ],
+      [
+        540,
+        312
+      ]
+    ],
+    "lampPx": [
+      393,
+      376
+    ]
+  },
+  "sourceSHA256": {
+    "approved.png": "727438577fed3e3f829ce2c05dc1ac42574e1872926753cd5d6ab556c6688907",
+    "extras/vane_study.png": "af1c914822c4e6173813edd0627f16838d6b05d225120e17aa346ec44480f5ec",
+    "hull.png": "80687ccda78f743d630fab7f9845319a34a16f83f10c5ca5f268e182a02f81c9",
+    "notes.txt": "00b08590c6fe4ad0f75dd65d8f3cb923721b1bbd0ccd6d626f48f4b13d18bb89",
+    "parts/gun_center.png": "726bbda429f6e04be7569cfbd999bf6edfe6f023d75cf4a6227822eba40cae1c",
+    "parts/gun_left.png": "e558b8c6ff9e24e76c5092eaeb3d272a54c27709cc927e094dfba8d993629d85",
+    "parts/gun_right.png": "a41d489aaab54445ef74cfd2b970a6f6d2d200c4ddce92ea09374b11723b5de2",
+    "parts/lamp.png": "0094ce30985a41c61de0ae4a961761feb2b541ac5f88c847f2f9d87c9803e5e8",
+    "parts/mounts.png": "5830fb222d831ca9bd91b0f6831b571041383695d5a9bad79a2436eab3f9248e",
+    "parts/vane_left.png": "9017a1dc4dd55f78590e759ee256385b64c843ca1c69da06fb1371a624cacca9",
+    "parts/vane_right.png": "ff09a6a7c8278f0f7ece0abee2d905efa14c46b714c065349fc9833ad0b096cf",
+    "reference.png": "f7c0d37deb72413ac1d596aa32a13a3437c79e458fc56e08fb5b42aefe85346a",
+    "registration.json": "3b3d167fa838ed5683be0c12e9ca5719a4a5e52bf2075878d87b6a9d4bdbf7d6",
+    "source.png": "0e7a179370d8e47009f12159dc6b7352cd677fd5701ff411a14a50285b7ce333"
+  },
+  "approvedArchiveSHA256": "4037d8c749e9bc4365759500e7120331380a23c3cc1914e33b8120ec416c0673",
+  "revision": "3d6993495a369958b7d55e3a92ef49bd4131d696",
+  "poses": [
+    {
+      "bank": -3,
+      "vaneScaleX": [
+        0.964,
+        0.835
+      ],
+      "upperShiftPx": -15
+    },
+    {
+      "bank": -2,
+      "vaneScaleX": [
+        0.976,
+        0.89
+      ],
+      "upperShiftPx": -10
+    },
+    {
+      "bank": -1,
+      "vaneScaleX": [
+        0.988,
+        0.945
+      ],
+      "upperShiftPx": -5
+    },
+    {
+      "bank": 0,
+      "vaneScaleX": [
+        1,
+        1
+      ],
+      "upperShiftPx": 0
+    },
+    {
+      "bank": 1,
+      "vaneScaleX": [
+        0.945,
+        0.988
+      ],
+      "upperShiftPx": 5
+    },
+    {
+      "bank": 2,
+      "vaneScaleX": [
+        0.89,
+        0.976
+      ],
+      "upperShiftPx": 10
+    },
+    {
+      "bank": 3,
+      "vaneScaleX": [
+        0.835,
+        0.964
+      ],
+      "upperShiftPx": 15
+    }
+  ],
+  "columns": 7,
+  "frame": [
+    98,
+    168
+  ],
+  "bankIndexOffset": 3,
+  "collision": [
+    [
+      0,
+      -12,
+      30
+    ],
+    [
+      0,
+      -56,
+      16
+    ],
+    [
+      0,
+      30,
+      18
+    ]
+  ]
+}

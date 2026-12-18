@@ -23,7 +23,7 @@ Patrick locked Diver v1 with the small mask and swept wings. This supersedes the
 | 2 | Diver / Loop / Sweep, 82 x 86 | Approved masked Diver v1. Center gun at (41,77) from top left. Relative to center, main target (0,12) radius 15, two wings at (+/-22,-8) radius 8. Snake and cross formations can reuse this family. |
 | 2 | Pod, 57 x 78 | One compact hull. Main target (0,-4) radius 22. Blast originates at center. Only split shutters if they animate. |
 | 3 | Split Shell, 130 x 98 reference | Regular heavy distinct from the one-off Kagura. Separate sliding left/right armor and exposed underbody, broken edges and open orb ports. Body radius 34. Build against the frozen HTML half centers (+/-44,-2), radius 22, traveling 18 outward, per Claude's Dec 18 review. See the registration below. |
-| 3 | Spear, 98 x 168 | Faceless tapered interceptor, center emitter (48,166), side ports (10,122) and (89,122). Keep the long axis readable. |
+| 3 | Spear, 98 x 168 | Approved v06 faceless master and registered assembly. Center emitter (48,166), side ports (10,122) and (89,122). Use the seven-bank [Spear package](spear-v06/README.md). |
 | 4 | Lancer, 94 x 209 | Face-core upper assembly, twin prongs, separate beam apertures and charge mask. Keep the beam origin line at y=189 and auxiliary port at (47,66). No baked lasers. |
 | 4 | Gunship, 114 x 160 | Armored central hull, front/back layers, independently aimed turrets, sockets, exposed mounts, moving cloth and hardware. Preserve firing clearance through the traverse. |
 | 5 | Bone Warden, 178 x 232 legacy | Core, both arms, stump underpaint and break edges. Eye offset (-3,30), arms (+/-65,119), stump ports (+/-64,39) relative to center. Confirm with Muse before replacing the placeholder. |
