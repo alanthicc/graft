@@ -8,6 +8,9 @@ Godot 4.8-stable (official). Game units are 360 x 640, drawn at 2 screen pixels 
 - Play: open the folder in Godot 4.8 and run, or `godot --path godot`. Arrows or WASD move, Shift is Focus,
   X or K releases (tap: outer ring, hold 0.4 s: every plate). Pad: stick or d-pad, shoulders or triggers for
   Focus, A or X to release.
+  Menus (title, pause, options, top ten, name entry) are in `scripts/menus.gd`; up/down pick, release takes,
+  Start/Esc or pad B goes back. Settings and the top ten live in `user://` (settings.cfg, top10.json).
+  `--title --menu=options|scores|names --shot=f.png --at=1.5` renders a menu screen.
 - Rule checks: `godot --headless --path godot -- --test` prints PASS or FAIL per rule.
 - Bot run: `godot --headless --path godot -- --bot --seed=6 --secs=120` prints one summary line.
 - One frame: `xvfb-run godot --path godot -- --shot=/tmp/f.png --at=14` (the bot flies until then).

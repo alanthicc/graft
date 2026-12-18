@@ -232,6 +232,8 @@ var mrng := RandomNumberGenerator.new() # medals draw on their own dice so the s
 var stage
 var bg
 var sfx
+var menus                              # scripts/menus.gd: title and pause menus, options, top ten, name entry
+var run_best := 0                      # the best score of this run before a continue set it back to 0
 var song_boss := false   # the end boss's song plays from its entrance through its death, until the tally
 var stats := {"grafts": 0, "wipes": 0, "red_grazes": 0, "releases": 0, "plates_thrown": 0, "deaths": 0, "kills": 0,
 	"broken": 0, "shots_peak": 0, "overgrowths": 0,
@@ -283,8 +285,8 @@ func _tick_clear(dt: float) -> void:
 		if not r[3] and clear_t >= CLEAR_T0 + i * CLEAR_ROW_DT:
 			r[3] = true
 			score += r[2]
-	if mode == "play" and clear_t > _clear_ready() and Input.is_action_just_pressed("release"):
-		get_tree().reload_current_scene()
+	if mode == "play" and clear_t > _clear_ready() and menus.view == "" and Input.is_action_just_pressed("release"):
+		end_run(true)
 
 func _clear_ready() -> float:
 	return CLEAR_T0 + (clear_rows.size() + 2) * CLEAR_ROW_DT + 1.0
@@ -331,32 +333,40 @@ var title_t := 0.0
 func _tick_title(delta: float) -> void:
 	title_t += delta
 	bg.tick(delta)
-	if title_t > 0.6 and (Input.is_action_just_pressed("release") or Input.is_action_just_pressed("pause")):
-		mode = "play"
-		story_cue("bio_s2")
+	if menus.tick(delta) or title_t < 0.6: return
+	var pick: String = menus.menu_tick(menus.TITLE_ROWS)
+	if Input.is_action_just_pressed("pause"): pick = "START"
+	match pick:
+		"START":
+			mode = "play"
+			story_cue("bio_s2")
+		"HIGH SCORES": menus.open_scores("title")
+		"OPTIONS": menus.open_options("title")
+		"QUIT": get_tree().quit()
 
 func _draw_title() -> void:
 	var font := ThemeDB.fallback_font
 	var a := minf(1.0, title_t * 1.5)
 	draw_rect(Rect2(0, 0, W, H), Color(0.02, 0.02, 0.04, 0.35))
+	if menus.view != "": return
 	draw_string(font, Vector2(1, 231), "HIGH ORBIT", HORIZONTAL_ALIGNMENT_CENTER, W, 32, Color(C_WINE, a))
 	draw_string(font, Vector2(0, 230), "HIGH ORBIT", HORIZONTAL_ALIGNMENT_CENTER, W, 32, Color(C_BONE, a))
 	draw_string(font, Vector2(0, 252), "GRAFT  ·  TEST STAGE", HORIZONTAL_ALIGNMENT_CENTER, W, 9, Color(C_HUD, a * 0.7))
-	var pa := (0.75 + 0.25 * sin(title_t * 4.0)) * a
-	draw_string(font, Vector2(0, 360), "PRESS RELEASE TO START", HORIZONTAL_ALIGNMENT_CENTER, W, 11, Color(C_HUD, pa))
+	menus.draw_rows(menus.TITLE_ROWS, 336, a)
 	var rows := ["MOVE   stick, d-pad, arrows or WASD", "FOCUS   shoulders or triggers, Shift", "RELEASE   pad A or X, keys X or K (hold: throw all)",
-		"PAUSE   Start or Esc        FULL SCREEN   F11"]
+		"PAUSE   Start or Esc        FULL SCREEN   F11        LOOK   F2 or right stick"]
 	for i in rows.size():
 		draw_string(font, Vector2(0, 470 + i * 16), rows[i], HORIZONTAL_ALIGNMENT_CENTER, W, 8, Color(C_HUD, a * 0.55))
 
 func _draw_pause() -> void:
 	var font := ThemeDB.fallback_font
 	draw_rect(Rect2(0, 0, W, H), Color(0.02, 0.02, 0.04, 0.6))
-	draw_string(font, Vector2(0, 290), "PAUSED", HORIZONTAL_ALIGNMENT_CENTER, W, 24, C_BONE)
-	draw_string(font, Vector2(0, 320), "START / ESC TO GO ON", HORIZONTAL_ALIGNMENT_CENTER, W, 9, C_HUD)
-	draw_string(font, Vector2(0, 338), "BACK / Q TO QUIT", HORIZONTAL_ALIGNMENT_CENTER, W, 9, Color(C_HUD, 0.7))
+	draw_string(font, Vector2(0, 270), "PAUSED", HORIZONTAL_ALIGNMENT_CENTER, W, 24, C_BONE)
+	menus.draw_rows(menus.PAUSE_ROWS, 310, 1.0)
+	draw_string(font, Vector2(0, 390), "START / ESC TO GO ON   ·   Q TO QUIT", HORIZONTAL_ALIGNMENT_CENTER, W, 8, Color(C_HUD, 0.5))
 
 func _unhandled_input(ev: InputEvent) -> void:
+	if ev is InputEventKey and menus != null and menus.key(ev): return
 	if ev is InputEventKey and ev.pressed and not ev.echo and (ev.keycode == KEY_F11 or (ev.keycode == KEY_ENTER and ev.alt_pressed)):
 		var fs := DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if fs else DisplayServer.WINDOW_MODE_FULLSCREEN)
@@ -367,10 +377,19 @@ func _tick_over(delta: float) -> void:
 		over_t = -1.0
 		continues += 1
 		lives = LIVES
+		run_best = maxi(run_best, score)
 		score = 0
 		respawn_t = 0.0
 	elif over_t > 9.8:
-		get_tree().reload_current_scene()
+		over_t = 9.8
+		end_run(false)
+
+# the end of a run: a score for the top ten goes to name entry, then the top ten; anything else back to the title.
+# With continues, the run's best score counts (a continue starts the score again from 0).
+func end_run(cleared: bool) -> void:
+	var s := maxi(run_best, score)
+	if mode == "play" and menus.qualifies(s): menus.start_names(s, cleared)
+	else: get_tree().reload_current_scene()
 
 func _draw_over() -> void:
 	var font := ThemeDB.fallback_font
@@ -400,6 +419,9 @@ func _ready() -> void:
 	if ResourceLoader.exists("res://scripts/marks.gd"): marks = load("res://scripts/marks.gd").new(self)
 	sfx = preload("res://scripts/sfx.gd").new()
 	add_child(sfx)
+	menus = preload("res://scripts/menus.gd").new(self)
+	menus.setup_audio()
+	story_on = menus.story
 	var args := OS.get_cmdline_user_args()
 	var seed := 6
 	var secs := 60.0
@@ -414,6 +436,10 @@ func _ready() -> void:
 	if shot_path != "": autoplay = true
 	if "--title" in args or not autoplay and not ("--clear" in args) and not ("--test" in args) and not ("--bot" in args): mode = "title"
 	if "--clear" in args: stage.later(0.5, func(): stage_clear(80.0))   # preview the clear screen
+	for a in args:   # --menu=options|scores|names: a frame of a menu screen (with --title --shot)
+		if a == "--menu=options": menus.open_options("title")
+		elif a == "--menu=scores": menus.open_scores("title")
+		elif a == "--menu=names": menus.start_names(123456, true)
 	rng.seed = seed
 	mrng.seed = seed * 7919 + 1789
 	if "--test" in args:
@@ -442,9 +468,9 @@ func _bind_input() -> void:
 	var keys := {
 		"up": [KEY_UP, KEY_W], "down": [KEY_DOWN, KEY_S], "left": [KEY_LEFT, KEY_A], "right": [KEY_RIGHT, KEY_D],
 		"focus": [KEY_SHIFT], "release": [KEY_X, KEY_K], "pause": [KEY_ESCAPE, KEY_P], "quit": [KEY_Q],
-		"look": [KEY_F2],
+		"look": [KEY_F2], "back": [KEY_BACKSPACE],
 	}
-	var pads := {"focus": [JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER], "release": [JOY_BUTTON_A, JOY_BUTTON_X], "pause": [JOY_BUTTON_START], "quit": [JOY_BUTTON_BACK], "look": [JOY_BUTTON_RIGHT_STICK],
+	var pads := {"focus": [JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER], "release": [JOY_BUTTON_A, JOY_BUTTON_X], "pause": [JOY_BUTTON_START], "quit": [JOY_BUTTON_BACK], "look": [JOY_BUTTON_RIGHT_STICK], "back": [JOY_BUTTON_B],
 		"up": [JOY_BUTTON_DPAD_UP], "down": [JOY_BUTTON_DPAD_DOWN], "left": [JOY_BUTTON_DPAD_LEFT], "right": [JOY_BUTTON_DPAD_RIGHT]}
 	for act in keys:
 		if not InputMap.has_action(act): InputMap.add_action(act, 0.3)
@@ -482,6 +508,11 @@ func _process(delta: float) -> void:
 		if shot_path != "" and title_t >= shot_at: _save_shot()
 		return
 	if mode != "play": return
+	if menus.view != "" and not paused:
+		menus.tick(delta)
+		bg.tick(delta)
+		queue_redraw()
+		return
 	if Input.is_action_just_pressed("look"): set_look(look + 1)
 	look_t = maxf(0.0, look_t - delta)
 	if story != null and story.active():
@@ -490,14 +521,23 @@ func _process(delta: float) -> void:
 		queue_redraw()
 		return
 	if paused:
-		if Input.is_action_just_pressed("pause"):
-			paused = false
-			audio_cue("resume")
-		elif Input.is_action_just_pressed("quit"): get_tree().quit()
+		if menus.tick(delta):
+			queue_redraw()
+			return
+		var pick: String = menus.menu_tick(menus.PAUSE_ROWS)
+		if Input.is_action_just_pressed("pause") or Input.is_action_just_pressed("back"): pick = "GO ON"
+		elif Input.is_action_just_pressed("quit"): pick = "QUIT"
+		match pick:
+			"GO ON":
+				paused = false
+				audio_cue("resume")
+			"OPTIONS": menus.open_options("pause")
+			"QUIT": get_tree().quit()
 		queue_redraw()
 		return
 	if Input.is_action_just_pressed("pause") and over_t < 0.0 and clear_t < 0.0 and not autoplay:
 		paused = true
+		menus.row = 0
 		audio_cue("pause")
 		queue_redraw()
 		return
@@ -1854,6 +1894,7 @@ func _draw() -> void:
 	if mode == "title":
 		bg.draw(0.0)
 		_draw_title()
+		menus.draw()
 		return
 	bg.draw(pan)
 	# the view slides up to 90 toward the side the ship flies to
@@ -1940,9 +1981,11 @@ func _draw() -> void:
 		draw_string(font, Vector2(0, 250), plate.a, HORIZONTAL_ALIGNMENT_CENTER, W, 22, Color(C_BONE, al))
 		draw_string(font, Vector2(0, 268), plate.b, HORIZONTAL_ALIGNMENT_CENTER, W, 9, col)
 		draw_string(font, Vector2(0, 282), plate.c, HORIZONTAL_ALIGNMENT_CENTER, W, 8, col)
-	if clear_t >= 0.0: _draw_clear()
-	if over_t >= 0.0: _draw_over()
+	if clear_t >= 0.0 and menus.view == "": _draw_clear()
+	if over_t >= 0.0 and menus.view == "": _draw_over()
 	if story != null and story.active(): story.draw()
 	if paused: _draw_pause()
 	if flash > 0.0:
-		draw_rect(Rect2(0, 0, W, H), Color(1, 1, 1, minf(1.0, flash)))
+		# Flashes SOFT in the options draws the white at half strength; what it clears is the same
+		draw_rect(Rect2(0, 0, W, H), Color(1, 1, 1, minf(1.0, flash) * menus.flash_k()))
+	menus.draw()
