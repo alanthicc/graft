@@ -233,7 +233,9 @@ var stage
 var bg
 var sfx
 var menus                              # scripts/menus.gd: title and pause menus, options, top ten, name entry
-var run_best := 0                      # the best score of this run before a continue set it back to 0
+var run_best := 0
+var notes                              # scripts/notes.gd: F9 freezes the game for a drawn, typed note (Pat, Dec 18)
+var run_seed := 6                      # the best score of this run before a continue set it back to 0
 var song_boss := false   # the end boss's song plays from its entrance through its death, until the tally
 var stats := {"grafts": 0, "wipes": 0, "red_grazes": 0, "releases": 0, "plates_thrown": 0, "deaths": 0, "kills": 0,
 	"broken": 0, "shots_peak": 0, "overgrowths": 0,
@@ -354,7 +356,7 @@ func _draw_title() -> void:
 	draw_string(font, Vector2(0, 252), "GRAFT  ·  TEST STAGE", HORIZONTAL_ALIGNMENT_CENTER, W, 9, Color(C_HUD, a * 0.7))
 	menus.draw_rows(menus.TITLE_ROWS, 336, a)
 	var rows := ["MOVE   stick, d-pad, arrows or WASD", "FOCUS   shoulders or triggers, Shift", "RELEASE   pad A or X, keys X or K (hold: throw all)",
-		"PAUSE   Start or Esc        FULL SCREEN   F11        LOOK   F2 or right stick"]
+		"PAUSE   Start or Esc        FULL SCREEN   F11        LOOK   F2 or right stick", "NOTE FOR THE TEAM   F9: draw and type on a paused frame"]
 	for i in rows.size():
 		draw_string(font, Vector2(0, 470 + i * 16), rows[i], HORIZONTAL_ALIGNMENT_CENTER, W, 8, Color(C_HUD, a * 0.55))
 
@@ -363,9 +365,10 @@ func _draw_pause() -> void:
 	draw_rect(Rect2(0, 0, W, H), Color(0.02, 0.02, 0.04, 0.6))
 	draw_string(font, Vector2(0, 270), "PAUSED", HORIZONTAL_ALIGNMENT_CENTER, W, 24, C_BONE)
 	menus.draw_rows(menus.PAUSE_ROWS, 310, 1.0)
-	draw_string(font, Vector2(0, 390), "START / ESC TO GO ON   ·   Q TO QUIT", HORIZONTAL_ALIGNMENT_CENTER, W, 8, Color(C_HUD, 0.5))
+	draw_string(font, Vector2(0, 412), "START / ESC TO GO ON   ·   F9 NOTE   ·   Q TO QUIT", HORIZONTAL_ALIGNMENT_CENTER, W, 8, Color(C_HUD, 0.5))
 
 func _unhandled_input(ev: InputEvent) -> void:
+	if notes != null and notes.input(ev): return
 	if ev is InputEventKey and menus != null and menus.key(ev): return
 	if ev is InputEventKey and ev.pressed and not ev.echo and (ev.keycode == KEY_F11 or (ev.keycode == KEY_ENTER and ev.alt_pressed)):
 		var fs := DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
@@ -422,6 +425,7 @@ func _ready() -> void:
 	menus = preload("res://scripts/menus.gd").new(self)
 	menus.setup_audio()
 	story_on = menus.story
+	notes = preload("res://scripts/notes.gd").new(self)
 	var args := OS.get_cmdline_user_args()
 	var seed := 6
 	var secs := 60.0
@@ -441,6 +445,7 @@ func _ready() -> void:
 		elif a == "--menu=scores": menus.open_scores("title")
 		elif a == "--menu=names": menus.start_names(123456, true)
 	rng.seed = seed
+	run_seed = seed
 	mrng.seed = seed * 7919 + 1789
 	if "--test" in args:
 		mode = "test"
@@ -468,7 +473,7 @@ func _bind_input() -> void:
 	var keys := {
 		"up": [KEY_UP, KEY_W], "down": [KEY_DOWN, KEY_S], "left": [KEY_LEFT, KEY_A], "right": [KEY_RIGHT, KEY_D],
 		"focus": [KEY_SHIFT], "release": [KEY_X, KEY_K], "pause": [KEY_ESCAPE, KEY_P], "quit": [KEY_Q],
-		"look": [KEY_F2], "back": [KEY_BACKSPACE],
+		"look": [KEY_F2], "back": [KEY_BACKSPACE], "note": [KEY_F9],
 	}
 	var pads := {"focus": [JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER], "release": [JOY_BUTTON_A, JOY_BUTTON_X], "pause": [JOY_BUTTON_START], "quit": [JOY_BUTTON_BACK], "look": [JOY_BUTTON_RIGHT_STICK], "back": [JOY_BUTTON_B],
 		"up": [JOY_BUTTON_DPAD_UP], "down": [JOY_BUTTON_DPAD_DOWN], "left": [JOY_BUTTON_DPAD_LEFT], "right": [JOY_BUTTON_DPAD_RIGHT]}
@@ -508,10 +513,16 @@ func _process(delta: float) -> void:
 		if shot_path != "" and title_t >= shot_at: _save_shot()
 		return
 	if mode != "play": return
+	if notes.active():
+		notes.tick(delta)
+		return
 	if menus.view != "" and not paused:
 		menus.tick(delta)
 		bg.tick(delta)
 		queue_redraw()
+		return
+	if Input.is_action_just_pressed("note") and not paused and not autoplay:
+		notes.open()
 		return
 	if Input.is_action_just_pressed("look"): set_look(look + 1)
 	look_t = maxf(0.0, look_t - delta)
@@ -532,6 +543,10 @@ func _process(delta: float) -> void:
 				paused = false
 				audio_cue("resume")
 			"OPTIONS": menus.open_options("pause")
+			"TAKE A NOTE":
+				paused = false
+				notes.from_pause = true
+				notes.open()
 			"QUIT": get_tree().quit()
 		queue_redraw()
 		return
@@ -1988,3 +2003,4 @@ func _draw() -> void:
 		# Flashes SOFT in the options draws the white at half strength; what it clears is the same
 		draw_rect(Rect2(0, 0, W, H), Color(1, 1, 1, minf(1.0, flash) * menus.flash_k()))
 	menus.draw()
+	notes.draw()

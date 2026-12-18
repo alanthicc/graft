@@ -11,6 +11,9 @@ Godot 4.8-stable (official). Game units are 360 x 640, drawn at 2 screen pixels 
   Menus (title, pause, options, top ten, name entry) are in `scripts/menus.gd`; up/down pick, release takes,
   Start/Esc or pad B goes back. Settings and the top ten live in `user://` (settings.cfg, top10.json).
   `--title --menu=options|scores|names --shot=f.png --at=1.5` renders a menu screen.
+  F9 (or TAKE A NOTE on the pause menu) is Pat's play-note tool (`scripts/notes.gd`): draw and type on the frozen
+  frame; it saves a PNG with the note, stage time, section, seed, look and build to Desktop/HighOrbit notes, plus a
+  .json. Before a Windows export, write the commit to `data/build.txt` (`git rev-parse --short HEAD`; not tracked).
 - Rule checks: `godot --headless --path godot -- --test` prints PASS or FAIL per rule.
 - Bot run: `godot --headless --path godot -- --bot --seed=6 --secs=120` prints one summary line.
 - One frame: `xvfb-run godot --path godot -- --shot=/tmp/f.png --at=14` (the bot flies until then).

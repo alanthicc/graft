@@ -31,7 +31,7 @@ var initials := "AAA"
 var then_reload := false       # leave the scores view by reloading (after a run), not back to a menu
 
 const TITLE_ROWS := ["START", "HIGH SCORES", "OPTIONS", "QUIT"]
-const PAUSE_ROWS := ["GO ON", "OPTIONS", "QUIT"]
+const PAUSE_ROWS := ["GO ON", "TAKE A NOTE", "OPTIONS", "QUIT"]
 const OPT_ROWS := ["MUSIC", "EFFECTS", "FLASHES", "STORY", "BACK"]
 
 func _init(game) -> void:
@@ -146,7 +146,7 @@ func open_options(from: String) -> void:
 func _close() -> void:
 	view = ""
 	vt = 0.0
-	row = 1 if back_to == "pause" else (2 if back_to == "title" else 0)
+	row = PAUSE_ROWS.find("OPTIONS") if back_to == "pause" else (TITLE_ROWS.find("OPTIONS") if back_to == "title" else 0)
 
 # a press that came from a keyboard letter types on the name screen and does not count as a pad or arrow press
 func _act(a: String) -> bool:
