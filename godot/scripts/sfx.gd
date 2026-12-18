@@ -31,6 +31,9 @@ var fade_k := 1.0
 var fade_t := 0.0
 var duck_k := 1.0      # music level under a blast, eases back to 1
 var duck_rel := 1.0
+var cue_k := 1.0       # music dip (Pat, Dec 18): banners, player death, pause (held until resume)
+var cue_tgt := 1.0
+var cue_rate := 2.0
 var log_on := false   # --sfxlog prints what loads and plays (a check without speakers)
 var plays := 0
 
@@ -67,6 +70,15 @@ func play(k: String, vol: float, vary: float = 0.06, rate: float = 1.0, gate_ms:
 	plays += 1
 	if log_on and plays % 50 == 1: print("SFX play #%d %s" % [plays, k])
 
+# the music dip: the song ducks under banners, the player's death and pause (Pat, Dec 18; wider than the
+# HTML LASERS-banner-only dip). Pause holds the duck until resume; banner and death dip and recover.
+func cue(what: String, _arg: String = "") -> void:
+	match what:
+		"banner": cue_k = minf(cue_k, 0.45); cue_tgt = 1.0; cue_rate = 0.55
+		"death": cue_k = minf(cue_k, 0.15); cue_tgt = 1.0; cue_rate = 0.45
+		"pause": cue_tgt = 0.25; cue_rate = 3.0
+		"resume": cue_tgt = 1.0; cue_rate = 1.2
+
 # the song pulled down to lvl, then back up over rel seconds (big blasts, the boss's death)
 func duck(lvl: float, rel: float) -> void:
 	duck_k = minf(duck_k, lvl)
@@ -90,6 +102,7 @@ func _process(dt: float) -> void:
 	var s: Array = SONGS[song]
 	if fade_k < 1.0: fade_k = minf(1.0, fade_k + dt / maxf(0.01, fade_t))
 	duck_k = minf(1.0, duck_k + dt / duck_rel)
-	mus.volume_db = linear_to_db(maxf(0.0001, MUSIC_GAIN * fade_k * duck_k))
+	cue_k = move_toward(cue_k, cue_tgt, cue_rate * dt)
+	mus.volume_db = linear_to_db(maxf(0.0001, MUSIC_GAIN * fade_k * duck_k * cue_k))
 	if mus.playing and mus.get_playback_position() >= float(s[3]): mus.seek(float(s[2]))
 	elif not mus.playing: mus.play(float(s[2]))
