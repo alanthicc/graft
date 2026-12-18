@@ -54,6 +54,7 @@ const C_WINE := Color8(122, 44, 66)
 const C_CYAN := Color8(110, 236, 255)
 const C_GOLD := Color8(255, 214, 102)
 const C_HUD := Color8(220, 226, 236)
+const C_AMBER := Color8(255, 170, 60)
 
 class Shot:
 	var x: float
@@ -90,24 +91,32 @@ class Shard:
 	var dmg: float = 4.0
 
 class Foe:
-	var kind: String
+	# one enemy; its motion and fire live in upd (a Callable(f, dt) built by stage.gd), its state in d
+	var key: String                     # sprite, or the stem of a bank set (key + "0".."6")
+	var banked: bool = false
+	var bk: int = 0                     # bank frame -3..3
+	var scale: float = 1.0
 	var x: float
 	var y: float
-	var tx: float
-	var ty: float
-	var sx: float
-	var sy: float
-	var hp: float
-	var r: float
 	var t: float = 0.0
-	var hold: float = 6.0
-	var enter: float = 1.0
-	var fire_t: float = 0.0
-	var ang: float = 0.0
+	var tt: float = 0.0                 # firing clock (starts when a heavy reaches its hold)
+	var hp: float
+	var hp0: float
+	var hold: float = INF
+	var boxes: Array = []               # Vector3(dx, dy, r): hit circles
+	var upd: Callable
+	var d: Dictionary = {}
+	var heavy: float = 0.0
+	var form = null                     # shared formation dictionary for the wipe bonus
+	var cache: bool = false
+	var touch: bool = true
+	var big: bool = false
+	var pop_quiet: bool = false
+	var draw_kind: String = ""
+	var svx: float = 0.0
+	var value: int = 100
 	var dead: bool = false
 	var gone: bool = false
-	var value: int = 100
-	var side: float = 1.0
 
 # --- state ---
 var rng := RandomNumberGenerator.new()
@@ -141,9 +150,8 @@ var streak := 0
 var streak_t := 0.0
 var heat := 0.0
 var flash := 0.0
-var wave_t := 0.0
-var wave_i := 0
-var stats := {"grafts": 0, "red_grazes": 0, "releases": 0, "plates_thrown": 0, "deaths": 0, "kills": 0,
+var stage
+var stats := {"grafts": 0, "wipes": 0, "red_grazes": 0, "releases": 0, "plates_thrown": 0, "deaths": 0, "kills": 0,
 	"broken": 0, "shots_peak": 0, "overgrowths": 0}
 
 # input (filled from the keyboard and pad, or by the bot)
@@ -166,6 +174,7 @@ func _ready() -> void:
 		rings[i].fill(null)
 	_bind_input()
 	_load_art()
+	stage = preload("res://scripts/stage.gd").new(self)
 	var args := OS.get_cmdline_user_args()
 	var seed := 6
 	var secs := 60.0
@@ -194,6 +203,7 @@ func _ready() -> void:
 		print("HIGH ORBIT BOT seed=%d secs=%.0f score=%d deaths=%d grafts=%d red_grazes=%d releases=%d thrown=%d kills=%d broken=%d peak_bullets=%d sim_step_us=%.1f" % [
 			seed, secs, score, stats.deaths, stats.grafts, stats.red_grazes, stats.releases, stats.plates_thrown,
 			stats.kills, stats.broken, stats.shots_peak, us])
+		print("HIGH ORBIT STAGE t=%.1f events=%d/%d section=%s skipped=%s" % [stage.stage_t, stage.ev_i, stage.events.size(), stage.section, stage.skipped])
 		get_tree().quit()
 
 # ---------------------------------------------------------------- input
@@ -254,7 +264,8 @@ func _process(delta: float) -> void:
 
 func sim(dt: float) -> void:
 	t += dt
-	_tick_waves(dt)
+	_tick_pan()
+	stage.tick(dt)
 	_tick_player(dt)
 	_tick_shell(dt)
 	_tick_bolts(dt)
@@ -473,8 +484,8 @@ func _tick_bolts(dt: float) -> void:
 		b.y -= SHOT_SPEED * dt
 		var hit := false
 		for f in foes:
-			if f.dead or f.gone or f.t < 0.6: continue
-			if absf(b.x - f.x) < f.r and absf(b.y - f.y) < f.r:
+			if f.dead or f.gone or f.y < -20.0: continue
+			if hits(f, b.x, b.y, 2.0):
 				damage(f, 1.0)
 				hit = true
 				break
@@ -489,12 +500,17 @@ func damage(f: Foe, d: float) -> void:
 		var dist := Vector2(f.x, f.y).distance_to(pos)
 		var pb := 2.0 if dist < 48.0 else (1.5 if dist < 80.0 else 1.0)
 		add_score(f.value * pb * chain_mult())
+		if f.form != null:
+			f.form.k += 1
+			if f.form.k >= f.form.n:
+				add_score(f.form.n * f.form.per * chain_mult())   # the whole formation fell: wipe bonus
+				stats.wipes += 1
 		heat = minf(1.0, heat + 0.002)
 		# point blank drops slow pink seeds to graft
 		var drops := 3 if dist < 48.0 else (2 if dist < 80.0 else 0)
 		for i in drops:
 			var a := -PI / 2 + (i - (drops - 1) / 2.0) * 0.5
-			fire(f.x, f.y, a + PI, 60.0, false)
+			fire(f.x, f.y, a + PI, 60.0, false, 0)
 
 func _tick_shots(dt: float) -> void:
 	var hr2 := 0.0
@@ -582,7 +598,7 @@ func _tick_shards(dt: float) -> void:
 		var hit := false
 		for f in foes:
 			if f.dead or f.gone: continue
-			if Vector2(f.x - s.x, f.y - s.y).length() < f.r + 3.0:
+			if hits(f, s.x, s.y, 3.0):
 				damage(f, s.dmg)
 				hit = true
 				break
@@ -591,7 +607,8 @@ func _tick_shards(dt: float) -> void:
 
 # ---------------------------------------------------------------- enemy bullets
 
-func fire(x: float, y: float, a: float, spd: float, red: bool) -> void:
+func fire(x: float, y: float, a: float, spd: float, red: bool, look: int = -1) -> void:
+	# look: 0 seed, 1 rice, 2 orb, 3 thorn (red darts are always thorns); -1 picks by speed
 	if shots.size() >= BULLET_CAP: return
 	var b := Shot.new()
 	var s := spd * (1.0 + 0.28 * heat)
@@ -604,6 +621,8 @@ func fire(x: float, y: float, a: float, spd: float, red: bool) -> void:
 	if red:
 		b.r = 3.2
 		b.look = 3
+	elif look >= 0:
+		b.look = look
 	else:
 		b.look = 1 if spd >= 150.0 else (2 if spd <= 76.0 else 0)
 	shots.append(b)
@@ -611,105 +630,45 @@ func fire(x: float, y: float, a: float, spd: float, red: bool) -> void:
 func aim(x: float, y: float) -> float:
 	return atan2(pos.y - y, pos.x - x)
 
-# ---------------------------------------------------------------- test waves (placeholder until the timeline runs)
-# Each pattern aims by rule: at the ship, or a fixed half step off it, never at random.
+func cam_x() -> float:
+	return pan
 
-const WAVES := [
-	[1.0, "popcorn", -1], [3.0, "popcorn", 1], [5.0, "spinner", 0], [9.0, "spears", 0],
-	[15.0, "pods", 0], [19.0, "popcorn", -1], [20.0, "popcorn", 1], [23.0, "spinner", 0], [24.0, "spears", 0],
-]
-const WAVE_LOOP := 32.0
+func _tick_pan() -> void:
+	# the view slides up to 90 toward the side the ship flies to
+	var want := clampf((pos.x - W / 2.0) / (W / 2.0), -1.0, 1.0) * PAN
+	pan += (want - pan) * minf(1.0, 0.08 * 60.0 * STEP)
 
-func _tick_waves(dt: float) -> void:
-	wave_t += dt
-	while wave_i < WAVES.size() and wave_t >= WAVES[wave_i][0]:
-		_spawn(WAVES[wave_i][1], WAVES[wave_i][2])
-		wave_i += 1
-	if wave_t >= WAVE_LOOP:
-		wave_t -= WAVE_LOOP
-		wave_i = 0
+# ---------------------------------------------------------------- enemies (spawned and moved by stage.gd)
 
-func _foe(kind: String, x: float, y: float, tx: float, ty: float, hp: float, r: float, hold: float, value: int) -> Foe:
+func new_foe(key: String, x: float, y: float, hp: float, value: int) -> Foe:
 	var f := Foe.new()
-	f.kind = kind
+	f.key = key
 	f.x = x
 	f.y = y
-	f.sx = x
-	f.sy = y
-	f.tx = tx
-	f.ty = ty
 	f.hp = hp
-	f.r = r
-	f.hold = hold
+	f.hp0 = hp
 	f.value = value
 	foes.append(f)
 	return f
 
-func _spawn(kind: String, side: int) -> void:
-	match kind:
-		"popcorn":
-			for i in 3:
-				var x0 := 180.0 + side * 230.0
-				var f := _foe("popcorn", x0, 60.0 + i * 24.0, 180.0 + side * (40.0 + i * 40.0), 150.0 + i * 30.0, 2.0, 14.0, 1.4, 100)
-				f.side = side
-				f.fire_t = 0.7 + i * 0.15
-		"spinner":
-			var f2 := _foe("spinner", 180.0, -60.0, 180.0, 230.0, 60.0, 26.0, 8.0, 3000)
-			f2.fire_t = 1.2
-		"spears":
-			for s in [-1.0, 1.0]:
-				var f3 := _foe("spear", 180.0 + s * 90.0, -90.0, 180.0 + s * 90.0, 120.0, 22.0, 18.0, 7.0, 1000)
-				f3.fire_t = 1.4 + (0.7 if s > 0 else 0.0)
-		"pods":
-			for s in [-1.0, 1.0]:
-				var f4 := _foe("pod", 180.0 + s * 120.0, -50.0, 180.0 + s * 120.0, 200.0, 12.0, 16.0, 4.0, 500)
-				f4.fire_t = 1.3
+func hits(f: Foe, x: float, y: float, pad: float) -> bool:
+	for bx in f.boxes:
+		var dx: float = x - (f.x + bx.x)
+		var dy: float = y - (f.y + bx.y)
+		var r: float = bx.z + pad
+		if dx * dx + dy * dy < r * r: return true
+	return false
 
 func _tick_foes(dt: float) -> void:
 	var keep: Array[Foe] = []
-	var pace := 1.0 + 0.2 * heat
 	for f in foes:
 		if f.dead or f.gone: continue
 		f.t += dt
-		var u := minf(1.0, f.t / f.enter)
-		var e := 1.0 - (1.0 - u) * (1.0 - u)
-		if f.t < f.enter:
-			f.x = lerpf(f.sx, f.tx, e)
-			f.y = lerpf(f.sy, f.ty, e)
-		elif f.t > f.enter + f.hold:
-			f.y -= 160.0 * dt if f.kind != "popcorn" else 0.0
-			if f.kind == "popcorn": f.x += f.side * -260.0 * dt
-			if f.y < -120.0 or f.x < -PAN - 60.0 or f.x > W + PAN + 60.0: f.gone = true
-		if f.t >= f.enter and f.t <= f.enter + f.hold:
-			f.fire_t -= dt * pace
-			if f.fire_t <= 0.0: _foe_fire(f)
-		# body contact kills
-		if alive and Vector2(f.x, f.y).distance_to(pos) < f.r * 0.6 + 2.0: kill_player()
+		f.upd.call(f, dt)
+		# body contact with the heart kills; supply pods are flown over
+		if alive and inv <= 0.0 and enter_t <= 0.0 and f.touch and f.y > -20.0 and hits(f, pos.x, pos.y, 2.0): kill_player()
 		if not f.gone: keep.append(f)
 	foes = keep
-
-func _foe_fire(f: Foe) -> void:
-	match f.kind:
-		"popcorn":
-			fire(f.x, f.y + 20.0, aim(f.x, f.y + 20.0), 110.0, false)
-			f.fire_t = 99.0
-		"spinner":
-			for arm in 3:
-				fire(f.x, f.y + 8.0, f.ang + arm * TAU / 3.0, 110.0, false)
-			f.ang += 0.37
-			f.fire_t = 0.12
-		"spear":
-			# a line of red darts 6 apart, aimed
-			var a := aim(f.x, f.y + 30.0)
-			for i in 3:
-				fire(f.x - cos(a) * i * 6.0, f.y + 30.0 - sin(a) * i * 6.0, a, 160.0, true)
-			f.fire_t = 1.4
-		"pod":
-			# a ring of 16 with the ship between two seeds (a half step off the aim)
-			var a2 := aim(f.x, f.y) + PI / 16.0
-			for i in 16:
-				fire(f.x, f.y, a2 + i * TAU / 16.0, 70.0, false)
-			f.fire_t = 1.6
 
 # ---------------------------------------------------------------- bot (headless checks only)
 
@@ -724,7 +683,7 @@ func _danger(p: Vector2) -> float:
 	for f in foes:
 		if f.dead: continue
 		var d := p.distance_to(Vector2(f.x, f.y))
-		if d < f.r + 14.0: s += 500.0
+		if f.touch and hits(f, p.x, p.y, 14.0): s += 500.0
 	return s
 
 func _bot_input() -> void:
@@ -766,7 +725,7 @@ func _reset() -> void:
 	shots.clear(); foes.clear(); bolts.clear(); shards.clear()
 	for i in 3: rings[i].fill(null)
 	pos = START; alive = true; inv = 0.0; enter_t = 0.0; lives = LIVES; score = 0; chain = 0; streak = 0
-	heat = 0.0; shell_k = 1.0; wave_t = -1e9; wave_i = WAVES.size()
+	heat = 0.0; shell_k = 1.0; stage.enabled = false
 	for k in stats: stats[k] = 0
 
 func _run_fixtures() -> void:
@@ -845,12 +804,12 @@ func _load_art() -> void:
 		var p := "res://art/%s.png" % k
 		if ResourceLoader.exists(p): tex[k] = load(p)
 
-func _spr(k: String, c: Vector2) -> void:
+func _spr(k: String, c: Vector2, sc: float = 1.0) -> void:
 	# a sprite drawn at its manifest size, top-left on a whole art pixel (rule: one pixel size, no free rotation)
 	if not tex.has(k): return
 	var d: Dictionary = dims[k]
-	var w: float = d.w
-	var h: float = d.h
+	var w: float = round(d.w * sc)
+	var h: float = round(d.h * sc)
 	var tl := Vector2(round(c.x - w / 2.0 - d.get("px", 0.0)), round(c.y - h / 2.0 - d.get("py", 0.0)))
 	draw_texture_rect(tex[k], Rect2(tl, Vector2(w, h)), false)
 
@@ -863,15 +822,27 @@ func _spr_half(k: String, c: Vector2) -> void:
 	var tl := Vector2(round((c.x - w / 2.0) * 2.0) / 2.0, round((c.y - h / 2.0) * 2.0) / 2.0)
 	draw_texture_rect(tex[k], Rect2(tl, Vector2(w, h)), false)
 
+func _draw_warnings() -> void:
+	# amber chevrons at the view edge where a line is about to enter; heavies get one at the top while they come in
+	var cx: float = round(pan)
+	for w in stage.warns:
+		if int(w.t * 8.0) % 2 == 1: continue
+		var x: float = cx + 6.0 if w.side < 0 else cx + W - 6.0
+		var s: float = -w.side
+		for k in 2:
+			var xo: float = x + s * k * 6.0
+			draw_polyline(PackedVector2Array([Vector2(xo - s * 3.0, w.y - 5.0), Vector2(xo, w.y), Vector2(xo - s * 3.0, w.y + 5.0)]), C_AMBER, 2.0)
+	for f in foes:
+		if f.heavy > 0.0 and f.y < 10.0 and f.t < 2.0 and int(t * 8.0) % 2 == 0:
+			var x2 := clampf(f.x, cx + 8.0, cx + W - 8.0)
+			draw_polyline(PackedVector2Array([Vector2(x2 - 5.0, 6.0), Vector2(x2, 11.0), Vector2(x2 + 5.0, 6.0)]), C_AMBER, 2.0)
+
 func _dir16(vx: float, vy: float) -> int:
 	return ((int(round(atan2(vy, vx) / (TAU / 16.0))) % 16) + 16) % 16
 
 func _draw() -> void:
 	draw_rect(Rect2(0, 0, W, H), C_BG)
 	# the view slides up to 90 toward the side the ship flies to
-	if mode == "play":
-		var want := clampf((pos.x - W / 2.0) / (W / 2.0), -1.0, 1.0) * PAN
-		pan += (want - pan) * 0.08
 	draw_set_transform(Vector2(-round(pan), 0))
 	# stars (placeholder background, darker than any bullet)
 	for i in 60:
@@ -879,11 +850,19 @@ func _draw() -> void:
 		var sy := fmod(i * 53.7 + t * (12.0 + (i % 3) * 10.0), H)
 		draw_rect(Rect2(round(sx), round(sy), 1, 1), Color8(60, 58, 80))
 	for f in foes:
-		match f.kind:
-			"popcorn": _spr("bio_ff_k3", Vector2(f.x, f.y))
-			"spear": _spr("bio_r4_k3", Vector2(f.x, f.y))
-			"spinner": _spr("bio_pod_k3", Vector2(f.x, f.y))
-			"pod": _spr("bio_pod_k3", Vector2(f.x, f.y))
+		if f.cache: _spr(("st_pod1" if f.hp < f.hp0 * 0.5 else "st_pod0"), Vector2(f.x, f.y), f.scale)
+	for f in foes:
+		if f.cache: continue
+		var c3 := Vector2(f.x, f.y)
+		if f.draw_kind == "shell":
+			var gap: float = round(f.d.op * 18.0)
+			_spr("bio_r5_F", c3)
+			_spr("bio_r5_S", c3)
+			_spr("bio_r5_L", c3 - Vector2(gap, 0))
+			_spr("bio_r5_R", c3 + Vector2(gap, 0))
+		elif f.banked: _spr(f.key + str(f.bk + 3), c3)
+		else: _spr(f.key, c3)
+	_draw_warnings()
 	for b in bolts:
 		_spr_half("pb_shot_%d" % (int(t * 14.0 + b.x * 0.3) & 1), Vector2(b.x, b.y))
 	if alive:

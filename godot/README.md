@@ -15,3 +15,11 @@ Godot 4.8-stable (official). Game units are 360 x 640, drawn at 2 screen pixels 
 Step 2 of the port plan (issue #14): ship, Focus, shot, heart hit (always lethal), graze, plates, rings, release,
 chain, streak, INFECTION, bullets and a looping placeholder wave set. Enemies use old sprites as placeholders
 until their Kagura-standard packages exist.
+
+## Stage (Dec 18)
+The stage now runs the authored High Orbit timeline (`data/timeline.json`, exported from TL2B) with its gates and
+the popcorn squads between waves. `scripts/stage.gd` holds the runner and the ported enemies: divers, loop chains,
+seed pods, sweep lines, cross pairs, braids, the suture zipper, fighter snakes, spearheads, the split shell
+(placeholder layers until the Kagura rig) and supply pods. Not ported yet, so skipped on time: the lancer, gunship,
+Warden, vault, Ossuary mid-boss, Admiral and lattice. The bot prints a second line,
+`HIGH ORBIT STAGE t=... events=... section=... skipped={...}`, listing what it skipped.
