@@ -10,6 +10,7 @@ Glow (amber engines, lenses) and the bullets are untouched. NOT idempotent: run 
 usage:
   python3 tools/godot/enemy_recolor.py kagura godot/art/rig/kagura_atlas.png       (7x3 atlas, mask tracked per frame)
   python3 tools/godot/enemy_recolor.py other  godot/art/bio_dv_k0.png ... --mask cx,cy,rx,ry [--ref file --box x0,y0,x1,y1]
+  python3 tools/godot/enemy_recolor.py wine   godot/art/rig/kagura_left.png godot/art/rig/kagura_right.png   (Kagura's sash, Pat Dec 18)
 Then rerun tools/godot/make_looks.py so the Classic and New Arcade looks pick the colours up.
 Mockups: /mnt/project-files/game/previews/recolor/ (project folder).
 """
@@ -82,7 +83,7 @@ def load(p): return np.array(Image.open(p).convert('RGBA')).astype(float) / 255
 def save(a, p): Image.fromarray((np.clip(a, 0, 1) * 255).round().astype('uint8'), 'RGBA').save(p)
 
 def main():
-    ap = argparse.ArgumentParser(); ap.add_argument('mode', choices=['kagura', 'other']); ap.add_argument('files', nargs='+')
+    ap = argparse.ArgumentParser(); ap.add_argument('mode', choices=['kagura', 'other', 'wine']); ap.add_argument('files', nargs='+')
     ap.add_argument('--mask', action='append', default=[]); ap.add_argument('--ref'); ap.add_argument('--box')
     o = ap.parse_args()
     if o.mode == 'kagura':
@@ -93,6 +94,11 @@ def main():
             dx, dy = track(A[cell(i)], tpl, box, 34, 12)
             A[cell(i)] = kagura_frame(A[cell(i)].copy(), [(100 + dx, 83 + dy, 15, 22)])
         save(A, p)
+    elif o.mode == 'wine':
+        for p in o.files:
+            a = load(p); L, C, h = to_lch(a[..., :3]); op = a[..., 3] > 0.02
+            hm = np.abs(((h - 22 + 180) % 360) - 180); w = smooth(C, 0.06, 0.09) * (1 - smooth(hm, 22, 32)) * op
+            a[..., :3] = from_lch(L * (1 - (1 - WINE[0]) * w), C * (1 - (1 - WINE[1]) * w), hue_lerp(h, 24, w)); save(a, p)
     else:
         masks = [tuple(float(v) for v in m.split(',')) for m in o.mask]
         tpl = box = None
