@@ -298,6 +298,43 @@ func _draw_clear() -> void:
 # game over: an arcade continue (9 s to press release; the score starts again from 0)
 var over_t := -1.0
 var continues := 0
+var paused := false
+var title_t := 0.0
+
+# ---------------------------------------------------------------- title, pause, window
+
+# the title waits for a press of release (or Start), over the planet with its song
+func _tick_title(delta: float) -> void:
+	title_t += delta
+	bg.tick(delta)
+	if title_t > 0.6 and (Input.is_action_just_pressed("release") or Input.is_action_just_pressed("pause")):
+		mode = "play"
+
+func _draw_title() -> void:
+	var font := ThemeDB.fallback_font
+	var a := minf(1.0, title_t * 1.5)
+	draw_rect(Rect2(0, 0, W, H), Color(0.02, 0.02, 0.04, 0.35))
+	draw_string(font, Vector2(1, 231), "HIGH ORBIT", HORIZONTAL_ALIGNMENT_CENTER, W, 32, Color(C_WINE, a))
+	draw_string(font, Vector2(0, 230), "HIGH ORBIT", HORIZONTAL_ALIGNMENT_CENTER, W, 32, Color(C_BONE, a))
+	draw_string(font, Vector2(0, 252), "GRAFT  ·  TEST STAGE", HORIZONTAL_ALIGNMENT_CENTER, W, 9, Color(C_HUD, a * 0.7))
+	var pa := (0.75 + 0.25 * sin(title_t * 4.0)) * a
+	draw_string(font, Vector2(0, 360), "PRESS RELEASE TO START", HORIZONTAL_ALIGNMENT_CENTER, W, 11, Color(C_HUD, pa))
+	var rows := ["MOVE   stick, d-pad, arrows or WASD", "FOCUS   shoulders or triggers, Shift", "RELEASE   pad A or X, keys X or K (hold: throw all)",
+		"PAUSE   Start or Esc        FULL SCREEN   F11"]
+	for i in rows.size():
+		draw_string(font, Vector2(0, 470 + i * 16), rows[i], HORIZONTAL_ALIGNMENT_CENTER, W, 8, Color(C_HUD, a * 0.55))
+
+func _draw_pause() -> void:
+	var font := ThemeDB.fallback_font
+	draw_rect(Rect2(0, 0, W, H), Color(0.02, 0.02, 0.04, 0.6))
+	draw_string(font, Vector2(0, 290), "PAUSED", HORIZONTAL_ALIGNMENT_CENTER, W, 24, C_BONE)
+	draw_string(font, Vector2(0, 320), "START / ESC TO GO ON", HORIZONTAL_ALIGNMENT_CENTER, W, 9, C_HUD)
+	draw_string(font, Vector2(0, 338), "BACK / Q TO QUIT", HORIZONTAL_ALIGNMENT_CENTER, W, 9, Color(C_HUD, 0.7))
+
+func _unhandled_input(ev: InputEvent) -> void:
+	if ev is InputEventKey and ev.pressed and not ev.echo and (ev.keycode == KEY_F11 or (ev.keycode == KEY_ENTER and ev.alt_pressed)):
+		var fs := DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if fs else DisplayServer.WINDOW_MODE_FULLSCREEN)
 
 func _tick_over(delta: float) -> void:
 	over_t += delta
@@ -345,6 +382,7 @@ func _ready() -> void:
 		elif a.begins_with("--at="): shot_at = float(a.substr(5))
 		elif a == "--autoplay": autoplay = true
 	if shot_path != "": autoplay = true
+	if "--title" in args or not autoplay and not ("--clear" in args) and not ("--test" in args) and not ("--bot" in args): mode = "title"
 	if "--clear" in args: stage.later(0.5, func(): stage_clear(80.0))   # preview the clear screen
 	rng.seed = seed
 	if "--test" in args:
@@ -372,9 +410,9 @@ func _ready() -> void:
 func _bind_input() -> void:
 	var keys := {
 		"up": [KEY_UP, KEY_W], "down": [KEY_DOWN, KEY_S], "left": [KEY_LEFT, KEY_A], "right": [KEY_RIGHT, KEY_D],
-		"focus": [KEY_SHIFT], "release": [KEY_X, KEY_K],
+		"focus": [KEY_SHIFT], "release": [KEY_X, KEY_K], "pause": [KEY_ESCAPE, KEY_P], "quit": [KEY_Q],
 	}
-	var pads := {"focus": [JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER], "release": [JOY_BUTTON_A, JOY_BUTTON_X],
+	var pads := {"focus": [JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER], "release": [JOY_BUTTON_A, JOY_BUTTON_X], "pause": [JOY_BUTTON_START], "quit": [JOY_BUTTON_BACK],
 		"up": [JOY_BUTTON_DPAD_UP], "down": [JOY_BUTTON_DPAD_DOWN], "left": [JOY_BUTTON_DPAD_LEFT], "right": [JOY_BUTTON_DPAD_RIGHT]}
 	for act in keys:
 		if not InputMap.has_action(act): InputMap.add_action(act, 0.3)
@@ -405,7 +443,22 @@ func _read_input() -> void:
 	in_release = Input.is_action_pressed("release")
 
 func _process(delta: float) -> void:
+	if mode == "title":
+		sfx.music("title")
+		_tick_title(delta)
+		queue_redraw()
+		if shot_path != "" and title_t >= shot_at: _save_shot()
+		return
 	if mode != "play": return
+	if paused:
+		if Input.is_action_just_pressed("pause"): paused = false
+		elif Input.is_action_just_pressed("quit"): get_tree().quit()
+		queue_redraw()
+		return
+	if Input.is_action_just_pressed("pause") and over_t < 0.0 and clear_t < 0.0 and not autoplay:
+		paused = true
+		queue_redraw()
+		return
 	sfx.music("gameover" if over_t >= 0.0 else ("results" if clear_t >= 0.0 else ("boss" if song_boss else "bio")))
 	if over_t >= 0.0:
 		_tick_over(delta)
@@ -422,13 +475,15 @@ func _process(delta: float) -> void:
 		sim(STEP)
 		acc -= STEP
 	queue_redraw()
-	if shot_path != "" and t >= shot_at:
-		var path := shot_path
-		shot_path = ""
-		await RenderingServer.frame_post_draw
-		get_viewport().get_texture().get_image().save_png(path)
-		print("saved ", path)
-		get_tree().quit()
+	if shot_path != "" and t >= shot_at: _save_shot()
+
+func _save_shot() -> void:
+	var path := shot_path
+	shot_path = ""
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png(path)
+	print("saved ", path)
+	get_tree().quit()
 
 # ---------------------------------------------------------------- simulation
 
@@ -1308,6 +1363,10 @@ func _dir16(vx: float, vy: float) -> int:
 	return ((int(round(atan2(vy, vx) / (TAU / 16.0))) % 16) + 16) % 16
 
 func _draw() -> void:
+	if mode == "title":
+		bg.draw(0.0)
+		_draw_title()
+		return
 	bg.draw(pan)
 	# the view slides up to 90 toward the side the ship flies to
 	var sk := Vector2.ZERO
@@ -1388,5 +1447,6 @@ func _draw() -> void:
 		draw_string(font, Vector2(0, 282), plate.c, HORIZONTAL_ALIGNMENT_CENTER, W, 8, col)
 	if clear_t >= 0.0: _draw_clear()
 	if over_t >= 0.0: _draw_over()
+	if paused: _draw_pause()
 	if flash > 0.0:
 		draw_rect(Rect2(0, 0, W, H), Color(1, 1, 1, minf(1.0, flash)))
