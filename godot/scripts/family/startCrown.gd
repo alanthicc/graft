@@ -69,6 +69,7 @@ func spawn(stage, _a: Array) -> void:
 	st = stage
 	g = stage.g
 	st.hold_timeline = true
+	g.song_boss = true   # the end boss song, from here through the death to the tally
 	e = g.new_foe("bio_adm2_hull", SEC_X.port, -420.0, 1.0, 60000)
 	e.big = true
 	e.touch = false
@@ -144,17 +145,20 @@ func _part(kind: String, side: int, hp: float, r: float, value: int, posfn: Call
 func _bay_gone(o) -> void:
 	# the whole shoulder shell tears off and falls past you
 	g.explode(o.x, o.y, 2.2)
+	g.sfx.play("bio_snap_big", 1.0, 0.06, 1.0, 60)
 	g.chips(o.x, o.y, 28, 260.0)
 	g.spark(o.x, o.y, 22, Color8(255, 179, 71), 220.0)
 	falls.append({"key": "bio_adm2_shoulder", "flip": o.d.side < 0, "x": o.x, "y": o.y, "vx": o.d.side * 34.0, "vy": 26.0})
 
 func _batt_gone(o) -> void:
 	g.explode(o.x, o.y, 1.8)
+	g.sfx.play("bio_snap_big", 1.0, 0.06, 1.0, 60)
 	g.chips(o.x, o.y, 18, 220.0)
 	g.spark(o.x, o.y, 20, Color8(255, 179, 71), 210.0)
 
 func _root_gone(o) -> void:
 	g.explode(o.x, o.y, 2.0)
+	g.sfx.play("bio_snap_big", 1.0, 0.06, 1.0, 60)
 	g.chips(o.x, o.y, 20, 240.0)
 	g.spark(o.x, o.y, 26, Color8(255, 179, 71), 240.0)
 	var side: int = o.d.side
@@ -168,6 +172,7 @@ func _root_gone(o) -> void:
 func _face_gone(o) -> void:
 	g.clear_shots()
 	g.explode(o.x, o.y, 2.6)
+	g.sfx.play("bio_shear", 1.0, 0.0, 1.0, 250)
 	g.chips(o.x, o.y, 30, 280.0)
 	g.spark(o.x, o.y, 30, Color8(232, 226, 212), 280.0)
 	_act3_start()
@@ -538,15 +543,20 @@ func _die(_e) -> void:
 	_log("down")
 
 func _dying(dt: float) -> void:
+	if die_t == 0.0:
+		g.sfx.play("bio_groan", 1.0, 0.0, 1.0, 2500)
+		g.sfx.duck(0.4, 2.5)
 	die_t += dt
 	hull_y += (-24.0 - hull_y) * minf(1.0, dt * 0.85)
 	if g.rng.randf() < dt * 16.0: g.explode(e.x + g.rng.randf_range(-70, 70), e.y + g.rng.randf_range(-60, 60), 1.4)
 	if die_t > 0.9 and not marks.has("snap"):
 		marks.snap = true
+		g.sfx.play("bio_snap_big", 1.0, 0.0)
 		g.shake = maxf(g.shake, 0.8)
 	if die_t >= 1.15 and not marks.has("split"):
 		# the hull splits down the chest seam and the halves fall away (straight down and out: no free rotation)
 		marks.split = true
+		g.sfx.play("bio_shear", 1.0, 0.0)
 		g.shake = maxf(g.shake, 0.7)
 		for side in [-1, 1]: dfalls.append({"kind": "half", "side": side, "dx": 0.0, "dy": 0.0, "vx": side * 58.0, "vy": 34.0})
 		for i in 6: g.explode(180.0 + g.rng.randf_range(-6, 6), hull_y - 200.0 + i * 70.0, 1.2)

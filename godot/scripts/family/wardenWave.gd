@@ -54,8 +54,9 @@ func _watch_death(st, f) -> void:
 				for q in n:
 					g.fire(f.x, f.y + 20.0, PI / 2.0 + (q + o) * TAU / n, sp, false, 0)))
 
-func _arm_off(e, sd: String) -> void:
+func _arm_off(st, e, sd: String) -> void:
 	e.d.arms[sd] = false
+	st.g.sfx.play("bio_tear", 1.0, 0.0, 1.0, 400)
 	e.boxes = e.boxes.filter(func(b): return b != ARM_BOX[sd])
 	e.d.quiet = 1.2
 	e.d.once = {}
@@ -140,11 +141,11 @@ func _update(st, e, dt: float, cx: float) -> void:
 	e.tt += dt
 	var hf: float = e.hp / e.hp0
 	if e.d.arms.L and e.d.arms.R and hf < 0.66:
-		_arm_off(e, "L")
+		_arm_off(st, e, "L")
 	if (e.d.arms.L or e.d.arms.R) and hf < 0.33:
 		if e.d.arms.L and e.d.arms.R:
-			_arm_off(e, "L")
-		_arm_off(e, "R" if e.d.arms.R else "L")
+			_arm_off(st, e, "L")
+		_arm_off(st, e, "R" if e.d.arms.R else "L")
 	e.d.act = 1 + (0 if e.d.arms.L else 1) + (0 if e.d.arms.R else 1)
 	e.d.quiet -= dt
 	if e.d.quiet > 0.0 or e.tt < e.d.cyc0:

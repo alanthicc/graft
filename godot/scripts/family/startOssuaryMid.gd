@@ -142,6 +142,7 @@ func _part_gone(o) -> void:
 	var k: String = o.d.k
 	var arm := k[0] == "A"
 	g.explode(o.x, o.y, 1.6 if arm else 1.1)
+	g.sfx.play("bio_snap_big" if arm else "bio_snap", 1.0, 0.06, 1.0, 60)
 	lost.append(k)
 	var fp := at(FALL[k][0], FALL[k][1])
 	var side: float = FALL[k][2]
@@ -431,6 +432,8 @@ func _die(_e) -> void:
 	g.clear_shots()
 	shells.clear()
 	g.shake = maxf(g.shake, 0.6)
+	g.sfx.play("bio_groan", 1.0, 0.0, 1.0, 2500)
+	g.sfx.duck(0.3, 2.0)
 	while pl_n < PLATES.size():
 		_plate_off(pl_n, 1.8)
 		pl_n += 1
@@ -453,6 +456,7 @@ func _dying(dt: float) -> void:
 	# the shoulders and the keel shear off
 	for s in SHEAR:
 		if die_t >= s.at and not shear.has(s.k):
+			g.sfx.play("bio_shear", 1.0, 0.04, 1.0, 250)
 			shear[s.k] = {"t0": die_t, "vx": s.vx, "dx": 0.0, "dy": 0.0}
 			var cu := 0.0
 			var cv := 0.0

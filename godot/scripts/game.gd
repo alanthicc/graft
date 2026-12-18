@@ -208,6 +208,8 @@ var plate := {}                        # a boss's name plate on its way in: {t, 
 var parts: Array[Part] = []
 var stage
 var bg
+var sfx
+var song_boss := false   # the end boss's song plays from its entrance through its death, until the tally
 var stats := {"grafts": 0, "wipes": 0, "red_grazes": 0, "releases": 0, "plates_thrown": 0, "deaths": 0, "kills": 0,
 	"broken": 0, "shots_peak": 0, "overgrowths": 0}
 
@@ -331,6 +333,8 @@ func _ready() -> void:
 	_load_art()
 	stage = preload("res://scripts/stage.gd").new(self)
 	bg = preload("res://scripts/bg.gd").new(self)
+	sfx = preload("res://scripts/sfx.gd").new()
+	add_child(sfx)
 	var args := OS.get_cmdline_user_args()
 	var seed := 6
 	var secs := 60.0
@@ -402,6 +406,7 @@ func _read_input() -> void:
 
 func _process(delta: float) -> void:
 	if mode != "play": return
+	sfx.music("gameover" if over_t >= 0.0 else ("results" if clear_t >= 0.0 else ("boss" if song_boss else "bio")))
 	if over_t >= 0.0:
 		_tick_over(delta)
 		queue_redraw()
@@ -505,6 +510,7 @@ func _tick_player(dt: float) -> void:
 	shot_t = maxf(shot_t - dt, -SHOT_EVERY)
 	if shot_t <= 0.0 and clear_t < 0.0:
 		shot_t += SHOT_EVERY
+		sfx.play("sx_gun", 0.2, 0.06, 1.0, 100)
 		var gap := 1.5 if focus else 3.0
 		for s in [-1.0, 1.0]:
 			var b := Bolt.new()
@@ -528,6 +534,8 @@ func _tick_player(dt: float) -> void:
 func kill_player() -> void:
 	if not alive or inv > 0.0 or enter_t > 0.0: return
 	alive = false
+	sfx.play("sx_ship_destroyed", 1.05, 0.0)
+	sfx.duck(0.15, 1.8)
 	stats.deaths += 1
 	lives -= 1
 	respawn_t = RESPAWN
@@ -573,6 +581,7 @@ func add_plate(bx: float, by: float) -> bool:
 	g.fx = bx
 	g.fy = by
 	rings[p.x][p.y] = g
+	sfx.play("sx_graft", 0.9, 0.03, pow(2.0, minf(streak, 7) / 12.0), 30)   # climbs the graze ladder, +7 semitones at most
 	chain_t = CHAIN_TIME
 	stats.grafts += 1
 	add_score(40.0 * chain_mult() * streak_mult())
@@ -581,6 +590,7 @@ func add_plate(bx: float, by: float) -> bool:
 
 func break_plate(ri: int, si: int) -> void:
 	rings[ri][si] = null
+	sfx.play("sx_plate_break", 0.85, 0.06)
 	stats.broken += 1
 	heat = maxf(0.0, heat - 0.01)
 
@@ -607,6 +617,9 @@ func release(all: bool) -> void:
 			if list.size() > 0: break
 	if list.is_empty(): return
 	var n := list.size()
+	var rk := n / 36.0
+	sfx.play("sx_release", 0.6 + 0.45 * rk, 0.02, 1.05 - 0.1 * rk)
+	if rk > 0.4: sfx.duck(0.6 - rk * 0.3, 0.4)
 	var rel_mult := 1.0 + n / 6.0
 	if all and n == 36 and full_t >= OVERGROW_HOLD: stats.overgrowths += 1
 	# chain: +1 for every full ring thrown (bio)
@@ -663,6 +676,7 @@ func _tick_bolts(dt: float) -> void:
 		for f in foes:
 			if f.dead or f.gone or f.y < -20.0: continue
 			if hits(f, b.x, b.y, 2.0):
+				sfx.play("sx_enemy_hit", 0.55, 0.1, 1.0, 55)
 				damage(f, 1.0)
 				hit = true
 				break
@@ -675,6 +689,14 @@ func damage(f: Foe, d: float) -> void:
 	if f.hp <= 0.0 and not f.dead:
 		f.dead = true
 		if f.on_die.is_valid(): f.on_die.call(f)
+		if not f.on_die.is_valid():
+			# its blast grows with its health: popcorn pops small, an elite like the Warden goes up big
+			# (bosses and their parts stage their own blasts in on_die). explode() plays the big blast's sound
+			var k := clampf(0.55 + sqrt(f.hp0) * 0.12, 0.55, 2.4)
+			explode(f.x, f.y, k)
+			chips(f.x, f.y, int(3 + 5 * k), 110.0 + 60.0 * k)
+			if k < 1.2: sfx.play("sx_small_kill", 0.85, 0.08, 1.0, 40)
+			if k >= 2.0: sfx.duck(0.3, 1.1)
 		stats.kills += 1
 		var dist := Vector2(f.x, f.y).distance_to(pos)
 		var pb := 2.0 if dist < 48.0 else (1.5 if dist < 80.0 else 1.0)
@@ -762,6 +784,7 @@ func _tick_shots(dt: float) -> void:
 			elif b.inside:
 				b.inside = false
 				stats.red_grazes += 1
+				sfx.play("sx_graze", 0.4, 0.03, pow(2.0, minf(streak, 7) / 12.0), 45)
 				add_score(15.0 * chain_mult() * streak_mult())
 				bump_streak()
 		else:
@@ -873,6 +896,11 @@ func chips(x: float, y: float, n: int, spd: float) -> void:
 
 func explode(x: float, y: float, k: float = 1.0) -> void:
 	# a blast: a short bloom, a ball of fire that cools, smoke that lingers and a few sparks
+	if k >= 3.0:
+		sfx.play("sx_guardian_death", 1.05, 0.0, 1.0, 4000)
+		sfx.duck(0.15, 2.8)
+	elif k >= 1.2:
+		sfx.play("sx_big_enemy", 1.0, 0.06, 1.0, 70)
 	part(x, y, 0, 0, 0.16, 14.0 * k, "bloom", Color(1.0, 0.92, 0.75, 0.55))
 	for i in int(8 * k):
 		var a := rng.randf() * TAU

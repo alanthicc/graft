@@ -1,0 +1,91 @@
+// Renders the bio stage's synthesized sounds (bone snap, arm tear, hull shear, death groan) to WAV files for the
+// Godot port. The voices copy bioSfx in src/game/03b-bio-sfx.js (HTML reference build): sv() is an oscillator with a
+// pitch sweep and an optional low-pass, sn() is filtered noise, crackle() is a scatter of short noise grains. The
+// room send ("verb") goes through a small Schroeder reverb; "dirt" is a soft overdrive. Usage:
+//   node tools/godot/render_bio_sfx.mjs godot/audio/sfx
+import { writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+const SR = 44100, out = process.argv[2] || '.';
+let rs = 7; const rnd = () => { rs = (rs * 1103515245 + 12345) & 0x7fffffff; return rs / 0x7fffffff; };
+function biquad(type, q) {
+  let x1 = 0, x2 = 0, y1 = 0, y2 = 0;
+  return (x, f) => {
+    const w = 2 * Math.PI * Math.min(f, SR * 0.45) / SR, c = Math.cos(w), s = Math.sin(w);
+    const Q = type === 'bandpass' ? (q || 1) : Math.max(0.5, Math.pow(10, (q ?? 1) / 20)), a = s / (2 * Q);
+    let b0, b1, b2; const a0 = 1 + a, a1 = -2 * c, a2 = 1 - a;
+    if (type === 'lowpass') { b0 = (1 - c) / 2; b1 = 1 - c; b2 = b0; }
+    else if (type === 'highpass') { b0 = (1 + c) / 2; b1 = -(1 + c); b2 = b0; }
+    else { b0 = a; b1 = 0; b2 = -a; }
+    const y = (b0 * x + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2) / a0;
+    x2 = x1; x1 = x; y2 = y1; y1 = y; return y;
+  };
+}
+const expR = (v0, v1, u) => v0 * Math.pow(v1 / v0, Math.min(1, Math.max(0, u)));
+function env(t, vol, att, dur) { if (t < 0 || t > dur) return 0; return t < att ? expR(0.0001, vol, t / att) : expR(vol, 0.0001, (t - att) / (dur - att)); }
+function mk(len) { return { dry: new Float32Array(Math.ceil(len * SR)), wet: new Float32Array(Math.ceil(len * SR)) }; }
+const drive = (x) => Math.tanh(x * 2.5) / Math.tanh(2.5);
+function wave(type, ph) { const p = ph - Math.floor(ph); return type === 'sine' ? Math.sin(2 * Math.PI * p) : type === 'square' ? (p < 0.5 ? 1 : -1) : type === 'triangle' ? 1 - 4 * Math.abs(p - 0.5) : 2 * p - 1; }
+function sv(B, type, f0, f1, dur, vol, o = {}) {
+  const at = o.delay || 0, lp = o.lp ? biquad('lowpass', o.q) : null; let ph = 0;
+  for (let i = Math.floor(at * SR); i < B.dry.length; i++) {
+    const t = i / SR - at; if (t > dur + 0.05) break;
+    const f = f1 && f1 !== f0 ? expR(f0, Math.max(20, f1), t / (o.sweep || dur)) : f0; ph += f / SR;
+    let v = wave(type, ph); if (lp) v = lp(v, o.lp1 ? expR(o.lp, o.lp1, t / dur) : o.lp);
+    v *= env(t, vol, o.attack || 0.003, dur); if (o.dirt) v = drive(v * 3) / 3;
+    B.dry[i] += v; if (o.verb) B.wet[i] += v * o.verb;
+  }
+}
+function sn(B, dur, vol, type, f0, f1, o = {}) {
+  const at = o.delay || 0, fl = biquad(type, o.q); let br = 0;
+  for (let i = Math.floor(at * SR); i < B.dry.length; i++) {
+    const t = i / SR - at; if (t > dur + 0.05) break;
+    let x = rnd() * 2 - 1; if (o.brown) { br = (br + 0.02 * x) / 1.02; x = br * 3.5; }
+    let v = fl(x, f1 && f1 !== f0 ? expR(f0, f1, t / dur) : f0) * env(t, vol, o.attack || 0.002, dur);
+    if (o.dirt) v = drive(v * 3) / 3;
+    B.dry[i] += v; if (o.verb) B.wet[i] += v * o.verb;
+  }
+}
+function crackle(B, n, spread, vol, delay) { for (let i = 0; i < n; i++) sn(B, 0.012 + rnd() * 0.02, vol * (0.5 + rnd() * 0.5), 'bandpass', 1500 + rnd() * 4000, 0, { q: 2, delay: (delay || 0) + rnd() * spread }); }
+function reverb(x) {   // Schroeder: four combs into two allpasses, about a 1.4 s tail
+  const y = new Float32Array(x.length), combs = [1557, 1617, 1491, 1422].map(d => ({ d, b: new Float32Array(d), i: 0 }));
+  const aps = [225, 556].map(d => ({ d, b: new Float32Array(d), i: 0 }));
+  for (let n = 0; n < x.length; n++) {
+    let s = 0; for (const c of combs) { const o = c.b[c.i]; c.b[c.i] = x[n] + o * 0.84; c.i = (c.i + 1) % c.d; s += o; }
+    s *= 0.25; for (const a of aps) { const o = a.b[a.i]; a.b[a.i] = s + o * 0.5; a.i = (a.i + 1) % a.d; s = o - s * 0.5; }
+    y[n] = s;
+  }
+  return y;
+}
+function save(name, B) {
+  const w = reverb(B.wet), n = B.dry.length, mix = new Float32Array(n); let pk = 0;
+  for (let i = 0; i < n; i++) { mix[i] = B.dry[i] + w[i] * 0.9; pk = Math.max(pk, Math.abs(mix[i])); }
+  let end = n; while (end > 1 && Math.abs(mix[end - 1]) < 0.0005) end--;
+  const g = pk > 0.89 ? 0.89 / pk : 1, buf = Buffer.alloc(44 + end * 2);
+  buf.write('RIFF', 0); buf.writeUInt32LE(36 + end * 2, 4); buf.write('WAVEfmt ', 8); buf.writeUInt32LE(16, 16);
+  buf.writeUInt16LE(1, 20); buf.writeUInt16LE(1, 22); buf.writeUInt32LE(SR, 24); buf.writeUInt32LE(SR * 2, 28);
+  buf.writeUInt16LE(2, 32); buf.writeUInt16LE(16, 34); buf.write('data', 36); buf.writeUInt32LE(end * 2, 40);
+  for (let i = 0; i < end; i++) buf.writeInt16LE(Math.round(Math.max(-1, Math.min(1, mix[i] * g)) * 32767), 44 + i * 2);
+  writeFileSync(join(out, name + '.wav'), buf); console.log(name, (end / SR).toFixed(2) + ' s', 'peak', pk.toFixed(2));
+}
+function snap(B, big) {
+  const k = big ? 1 : 0.6;
+  sn(B, 0.012, 0.32 * k, 'highpass', 3500, 0); sn(B, 0.06, 0.2 * k, 'bandpass', 2800, 1200, { q: 4 });
+  crackle(B, big ? 7 : 4, 0.06, 0.12 * k); sv(B, 'sine', 210, 70, 0.14, 0.3 * k, { dirt: true });
+  sv(B, 'sawtooth', 150, 96, 0.28, 0.05 * k, { lp: 700, q: 9, delay: 0.04, verb: 0.3 });
+}
+let B = mk(1.4); snap(B, false); save('bio_snap', B);
+B = mk(1.4); snap(B, true); save('bio_snap_big', B);
+B = mk(2.2);
+sn(B, 0.42, 0.34, 'bandpass', 1400, 160, { q: 2.2, attack: 0.01, brown: true, dirt: true });
+sn(B, 0.3, 0.12, 'bandpass', 3200, 700, { q: 3, delay: 0.03 }); crackle(B, 9, 0.38, 0.16);
+sv(B, 'sawtooth', 96, 38, 0.7, 0.12, { lp: 420, lp1: 120, q: 6, verb: 0.5 }); sv(B, 'sine', 70, 32, 0.5, 0.35, { dirt: true, delay: 0.05 });
+save('bio_tear', B);
+B = mk(2.6);
+sv(B, 'sawtooth', 124, 62, 0.9, 0.22, { lp: 900, lp1: 300, q: 8, verb: 0.7 }); sv(B, 'sawtooth', 125.4, 62.8, 0.9, 0.16, { lp: 900, lp1: 300, q: 8 });
+sn(B, 0.5, 0.2, 'bandpass', 500, 1800, { q: 5, attack: 0.3 }); snap(B, true); save('bio_shear', B);
+B = mk(4.4);
+sv(B, 'sawtooth', 150, 58, 2.6, 0.26, { lp: 1100, lp1: 260, q: 10, attack: 0.25, verb: 0.8 });
+sv(B, 'sawtooth', 151.8, 57, 2.6, 0.18, { lp: 1100, lp1: 260, q: 10, attack: 0.25 });
+sv(B, 'square', 75, 30, 2.4, 0.12, { lp: 400, q: 4, attack: 0.3, dirt: true });
+sn(B, 2.2, 0.16, 'bandpass', 700, 260, { q: 7, attack: 0.4, verb: 0.6 }); crackle(B, 12, 1.6, 0.14);
+save('bio_groan', B);
