@@ -1,0 +1,787 @@
+{
+  "registration": {
+    "canvas": [
+      912,
+      1280
+    ],
+    "pixelsPerUnit": 8,
+    "gameFrame": [
+      114,
+      160
+    ],
+    "pivotPx": [
+      456,
+      640
+    ],
+    "alignmentMaster": "extras/registered_alignment_master.png",
+    "sourceConceptCrop": {
+      "x": 65,
+      "y": 113,
+      "width": 658,
+      "height": 824,
+      "registeredArtRect": [
+        0,
+        69,
+        912,
+        1142
+      ]
+    },
+    "layersBackToFront": [
+      "parts/rear_hull.png",
+      "parts/socket_underpaint.png",
+      "hull.png",
+      "parts/cloth_left.png",
+      "parts/cloth_right.png",
+      "parts/hardware_left.png",
+      "parts/hardware_right.png",
+      "parts/armor_shoulder_left.png",
+      "parts/armor_shoulder_right.png",
+      "parts/armor_flank_left.png",
+      "parts/armor_flank_right.png",
+      "parts/armor_spine_upper.png",
+      "parts/armor_spine_middle.png",
+      "parts/armor_spine_lower.png",
+      "parts/armor_nose.png",
+      "parts/bearing_left.png",
+      "parts/bearing_right.png",
+      "parts/turret_left.png",
+      "parts/turret_right.png"
+    ],
+    "artTurretPivotsPx": [
+      [
+        216,
+        449
+      ],
+      [
+        695,
+        449
+      ]
+    ],
+    "artTurretMuzzlesPx": [
+      [
+        216,
+        713
+      ],
+      [
+        695,
+        713
+      ]
+    ],
+    "turretSweepDegrees": [
+      -30,
+      30
+    ],
+    "artClothPivotsPx": [
+      [
+        72,
+        594
+      ],
+      [
+        840,
+        594
+      ]
+    ],
+    "artHardwarePivotsPx": [
+      [
+        139,
+        676
+      ],
+      [
+        773,
+        676
+      ]
+    ],
+    "artCorePx": [
+      456,
+      482
+    ],
+    "coreLightMask": "parts/core_light_mask.png",
+    "armorGroupsSuggestedPeelOrder": [
+      "parts/armor_nose.png",
+      "parts/armor_spine_lower.png",
+      "parts/armor_flank_left.png",
+      "parts/armor_flank_right.png",
+      "parts/armor_spine_middle.png",
+      "parts/armor_spine_upper.png",
+      "parts/armor_shoulder_left.png",
+      "parts/armor_shoulder_right.png"
+    ],
+    "legacyGameplay": {
+      "socketPivotsUnits": [
+        [
+          21.9,
+          63.7
+        ],
+        [
+          91.4,
+          63.4
+        ]
+      ],
+      "coreUnits": [
+        57.2,
+        76.3
+      ],
+      "irisPortsUnits": [
+        [
+          56.4,
+          92.6
+        ],
+        [
+          56.5,
+          104.4
+        ],
+        [
+          56.8,
+          116.4
+        ]
+      ],
+      "faceDartOriginUnits": [
+        57,
+        150
+      ],
+      "enginesUnits": [
+        [
+          32.4,
+          13
+        ],
+        [
+          80.8,
+          12
+        ]
+      ],
+      "closedMuzzleOffsetsUnits": [
+        [
+          -14.1,
+          19.6
+        ],
+        [
+          -10.5,
+          21.8
+        ],
+        [
+          -6.5,
+          23.3
+        ],
+        [
+          -2.4,
+          24
+        ],
+        [
+          1.8,
+          24.1
+        ],
+        [
+          6,
+          23.4
+        ],
+        [
+          10,
+          22
+        ]
+      ],
+      "openMuzzleOffsetsUnits": [
+        [
+          -13.8,
+          23.3
+        ],
+        [
+          -9.5,
+          25.3
+        ],
+        [
+          -5,
+          26.6
+        ],
+        [
+          -0.3,
+          27
+        ],
+        [
+          4.4,
+          26.7
+        ],
+        [
+          9,
+          25.5
+        ],
+        [
+          13.3,
+          23.5
+        ]
+      ]
+    }
+  },
+  "sourceSHA256": {
+    "approved.png": "0328fc063f3d0711e5c44133b90d82d975d8ef302b8ee40b667f1b27abdcefac",
+    "extras/damage_underpaint_source.png": "4b1cc2eee4cd8a50c416f5c6b0c0bae1e164c0b37fb6c23c4fde90b9b1c8d57d",
+    "extras/registered_alignment_master.png": "19b0b200bf7a90fddff1909b6925877676dbdfb349df6534f2643bc923902077",
+    "extras/socket_underpaint_source.png": "170561582caaa767828912beb4c4e34d599b709209d7cec77bf656ef92451784",
+    "hull.png": "1656aeea0b93b9ee1e48193447b492437b734e4b24dab5a58921732938cf2865",
+    "notes.txt": "eaf3a506825334c86e323aee254f4cbb2069fbb34ecd93e0efa447997f3455b5",
+    "parts/armor_flank_left.png": "f3368fe1baf43d5f8575eccb198bb545f79a0eb87db21017cea9a6435629010e",
+    "parts/armor_flank_right.png": "a5714a98ca8ec1cc8a7d5c0c64086a2f1aabb33cb11b0fc06219f87ac78259fb",
+    "parts/armor_nose.png": "a6e1a0f7f401d479d442637dfdea3122040a066f3dedf4d6a6df0372ada36328",
+    "parts/armor_shoulder_left.png": "02da74372a8974b0822244db338a1e5a3a3b9e8e71f06b9f57e689803cb33971",
+    "parts/armor_shoulder_right.png": "f37bdbe9de762fb1d8d1d00ee6f36575d959e74ee9504264fcd01dfb0fb80f43",
+    "parts/armor_spine_lower.png": "8dd0bb80fbede015f2660de344d610f373ed2c568f7e123b3f75bfa4c5942f64",
+    "parts/armor_spine_middle.png": "78467b6a107587929c658f39fe5be1774d692e1e26fa0bef037df01765000132",
+    "parts/armor_spine_upper.png": "7646f1dab7d482341cc773e128913a09e7bf13fe7641917093d38ba104cc3234",
+    "parts/bearing_left.png": "d410844c4ed83b9959ddda6266d612b51502d22698ba5143ba9a76bebfa9bc5b",
+    "parts/bearing_right.png": "1ab202eb83be445f69ae7ca59f558913feb382af35227e2ff7d22d72e6957215",
+    "parts/cloth_left.png": "905479cb81e5ac63647115075d84310ea84c92992870de39d064e15a1afb70eb",
+    "parts/cloth_right.png": "96905cc865984350e4dd004686eced99bc3501c48d1e6a2042bf313d9d2e3c53",
+    "parts/core_light_mask.png": "a39bbdcb116588841387f4b3fad3f1981031871bef7efd79caf26d2879133fa5",
+    "parts/hardware_left.png": "9b1389ad59581ede3bf642c147dfd08ed407bbb42f30fe78ff6dac3f1c073b19",
+    "parts/hardware_right.png": "482817d86994a8f87c2f7c2653dde33662b590e264f8261ef2533f5336373204",
+    "parts/rear_hull.png": "2a467f240e8500c7bb8eca480105f7a9119d64a6830e3eeb76307ff36273b16c",
+    "parts/socket_underpaint.png": "b08d03daea5ad03489873e1032c2ff6e59c0f4df97ef5ba94b922b089c37b567",
+    "parts/turret_left.png": "6d7506cb698c19c5ba362aee527aa886991e295972298f3d8e985b3d0993722c",
+    "parts/turret_right.png": "8b843e550c5d8627c69769ab22039f51d43789df1921158553649879bdb54ac9",
+    "reference.png": "e72347eebed0bc9ffe477b9668eec7aa857ba3ca72dd2e3c4b66630558e68c96",
+    "registration.json": "cb89363e1fbf6136c627ece383b441a02fbf10153d198236989fd9c296ecc0ee",
+    "source.png": "b3ed5eb7ad7a7c5179787780598df5b77e378e09917f0420ba2926360d2a09e9"
+  },
+  "approvedArchiveSHA256": "2e2e12d202975110b1dd533db9800c456cacbf9ab711c3466d86264e9d9e1e0e",
+  "revision": "3d6993495a369958b7d55e3a92ef49bd4131d696",
+  "frame": [
+    144,
+    200
+  ],
+  "legacyFrame": [
+    114,
+    160
+  ],
+  "artScale": 1.25,
+  "paddingUnits": [
+    15.0,
+    20.0
+  ],
+  "turretRows": [
+    "left_closed",
+    "left_open",
+    "right_closed",
+    "right_open"
+  ],
+  "armorThresholds": [
+    7,
+    13,
+    19,
+    25,
+    31,
+    37,
+    43,
+    49
+  ],
+  "armorGroups": [
+    "parts/armor_nose.png",
+    "parts/armor_spine_lower.png",
+    "parts/armor_flank_left.png",
+    "parts/armor_flank_right.png",
+    "parts/armor_spine_middle.png",
+    "parts/armor_spine_upper.png",
+    "parts/armor_shoulder_left.png",
+    "parts/armor_shoulder_right.png"
+  ],
+  "atlasColumns": {
+    "armor": 8,
+    "falls": 8,
+    "cloth": 7,
+    "turrets": 7
+  },
+  "minMeshJacobian": 0.48722607395776485,
+  "clothRootsUnits": [
+    [
+      12.925132023091827,
+      97.10500241797612
+    ],
+    [
+      130.85365235076114,
+      96.97530882612519
+    ]
+  ],
+  "gameplay": {
+    "plates": [
+      [
+        "bio_mg_p0",
+        53,
+        145
+      ],
+      [
+        "bio_mg_p1",
+        49,
+        123
+      ],
+      [
+        "bio_mg_p2",
+        37,
+        122
+      ],
+      [
+        "bio_mg_p3",
+        56,
+        132
+      ],
+      [
+        "bio_mg_p4",
+        43,
+        115
+      ],
+      [
+        "bio_mg_p5",
+        62,
+        121
+      ],
+      [
+        "bio_mg_p6",
+        64,
+        110
+      ],
+      [
+        "bio_mg_p7",
+        50,
+        110
+      ],
+      [
+        "bio_mg_p8",
+        68,
+        78
+      ],
+      [
+        "bio_mg_p9",
+        40,
+        105
+      ],
+      [
+        "bio_mg_p10",
+        49,
+        98
+      ],
+      [
+        "bio_mg_p11",
+        82,
+        96
+      ],
+      [
+        "bio_mg_p12",
+        75,
+        121
+      ],
+      [
+        "bio_mg_p13",
+        73,
+        86
+      ],
+      [
+        "bio_mg_p14",
+        63,
+        87
+      ],
+      [
+        "bio_mg_p15",
+        37,
+        89
+      ],
+      [
+        "bio_mg_p16",
+        41,
+        93
+      ],
+      [
+        "bio_mg_p17",
+        51,
+        87
+      ],
+      [
+        "bio_mg_p18",
+        64,
+        68
+      ],
+      [
+        "bio_mg_p19",
+        75,
+        67
+      ],
+      [
+        "bio_mg_p20",
+        65,
+        99
+      ],
+      [
+        "bio_mg_p21",
+        95,
+        71
+      ],
+      [
+        "bio_mg_p22",
+        76,
+        78
+      ],
+      [
+        "bio_mg_p23",
+        30,
+        97
+      ],
+      [
+        "bio_mg_p24",
+        41,
+        85
+      ],
+      [
+        "bio_mg_p25",
+        38,
+        67
+      ],
+      [
+        "bio_mg_p26",
+        19,
+        79
+      ],
+      [
+        "bio_mg_p27",
+        93,
+        79
+      ],
+      [
+        "bio_mg_p28",
+        70,
+        62
+      ],
+      [
+        "bio_mg_p29",
+        47,
+        78
+      ],
+      [
+        "bio_mg_p30",
+        7,
+        64
+      ],
+      [
+        "bio_mg_p31",
+        34,
+        78
+      ],
+      [
+        "bio_mg_p32",
+        18,
+        71
+      ],
+      [
+        "bio_mg_p33",
+        49,
+        68
+      ],
+      [
+        "bio_mg_p34",
+        105,
+        64
+      ],
+      [
+        "bio_mg_p35",
+        38,
+        53
+      ],
+      [
+        "bio_mg_p36",
+        76,
+        53
+      ],
+      [
+        "bio_mg_p37",
+        65,
+        56
+      ],
+      [
+        "bio_mg_p38",
+        44,
+        62
+      ],
+      [
+        "bio_mg_p39",
+        55,
+        57
+      ],
+      [
+        "bio_mg_p40",
+        26,
+        38
+      ],
+      [
+        "bio_mg_p41",
+        77,
+        37
+      ],
+      [
+        "bio_mg_p42",
+        96,
+        52
+      ],
+      [
+        "bio_mg_p43",
+        33,
+        41
+      ],
+      [
+        "bio_mg_p44",
+        54,
+        43
+      ],
+      [
+        "bio_mg_p45",
+        18,
+        52
+      ],
+      [
+        "bio_mg_p46",
+        79,
+        28
+      ],
+      [
+        "bio_mg_p47",
+        77,
+        26
+      ],
+      [
+        "bio_mg_p48",
+        34,
+        27
+      ]
+    ],
+    "glow": [
+      [
+        27.9,
+        66.9
+      ],
+      [
+        31.9,
+        67.8
+      ],
+      [
+        43.8,
+        67.8
+      ],
+      [
+        69.0,
+        68.0
+      ],
+      [
+        78.7,
+        68.7
+      ],
+      [
+        82.3,
+        67.3
+      ],
+      [
+        85.9,
+        66.8
+      ],
+      [
+        37.1,
+        71.4
+      ],
+      [
+        41.9,
+        72.1
+      ],
+      [
+        46.7,
+        71.6
+      ],
+      [
+        50.3,
+        72.7
+      ],
+      [
+        57.2,
+        72.7
+      ],
+      [
+        62.3,
+        72.9
+      ],
+      [
+        67.5,
+        71.3
+      ],
+      [
+        72.4,
+        72.6
+      ],
+      [
+        76.5,
+        71.0
+      ],
+      [
+        53.3,
+        77.1
+      ],
+      [
+        57.0,
+        77.0
+      ],
+      [
+        60.6,
+        76.9
+      ],
+      [
+        42.8,
+        82.2
+      ],
+      [
+        47.2,
+        83.7
+      ],
+      [
+        51.5,
+        80.5
+      ],
+      [
+        57.4,
+        80.6
+      ],
+      [
+        61.8,
+        81.0
+      ],
+      [
+        66.2,
+        83.8
+      ],
+      [
+        45.3,
+        86.8
+      ],
+      [
+        68.0,
+        86.6
+      ],
+      [
+        45.0,
+        91.0
+      ],
+      [
+        56.7,
+        92.1
+      ],
+      [
+        68.0,
+        91.0
+      ],
+      [
+        56.4,
+        103.1
+      ],
+      [
+        57.0,
+        106.2
+      ],
+      [
+        57.1,
+        116.6
+      ]
+    ],
+    "sockets": [
+      [
+        21.9,
+        63.7
+      ],
+      [
+        91.4,
+        63.4
+      ]
+    ],
+    "muz": {
+      "s": [
+        [
+          -14.1,
+          19.6
+        ],
+        [
+          -10.5,
+          21.8
+        ],
+        [
+          -6.5,
+          23.3
+        ],
+        [
+          -2.4,
+          24.0
+        ],
+        [
+          1.8,
+          24.1
+        ],
+        [
+          6.0,
+          23.4
+        ],
+        [
+          10.0,
+          22.0
+        ]
+      ],
+      "o": [
+        [
+          -13.8,
+          23.3
+        ],
+        [
+          -9.5,
+          25.3
+        ],
+        [
+          -5.0,
+          26.6
+        ],
+        [
+          -0.3,
+          27.0
+        ],
+        [
+          4.4,
+          26.7
+        ],
+        [
+          9.0,
+          25.5
+        ],
+        [
+          13.3,
+          23.5
+        ]
+      ]
+    },
+    "core": [
+      57.2,
+      76.3
+    ],
+    "ports": [
+      [
+        56.4,
+        92.6
+      ],
+      [
+        56.5,
+        104.4
+      ],
+      [
+        56.8,
+        116.4
+      ]
+    ],
+    "engines": [
+      [
+        32.4,
+        13.0
+      ],
+      [
+        80.8,
+        12.0
+      ]
+    ],
+    "w": 114,
+    "h": 160
+  }
+}
