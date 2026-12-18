@@ -4,13 +4,27 @@ Read this first so you don't have to re-explore the repo. It is short on purpose
 how things are built or who owns what, and keep it under about 6 KB.
 
 ## What it is
-An original vertical shmup in plain JavaScript on one canvas. Graze pink enemy seeds to graft them onto your ship
-as armour plates, then release them as homing shards. Only the heart at the ship's centre can be hit. The work in
-progress is the Bio Armour Stage 2 test ("High Orbit"): Zeiram-inflected grown war machines, Wren's Hunter ship.
+An original vertical shmup. Graze pink enemy seeds to graft them onto your ship as armour plates, then release them
+as homing shards. Only the heart at the ship's centre can be hit. The work now is HIGH ORBIT (the bio armour test
+stage) in Godot 4.8, on `godot/bio` in `godot/` (Pat, Dec 17). The plain-JavaScript build on `claude/s1-newlook`
+is frozen as the reference for settled rules and numbers.
+
+## Godot (High Orbit), start here
+- `tools/agent/gcheck.sh`: parses every script, runs the rule fixtures, runs the bot on seeds 6 and 9 side by side,
+  prints about five lines (~40 s). `SEEDS="6 9 12"`, `SECS=120`, `GODOT=/path/to/godot` change it.
+- `node tools/agent/gmap.mjs` lists every .gd with lines and first comment. `gmap.mjs outline stage` gives one
+  file's sections, consts and funcs with line numbers; `find drop_core` finds a definition; `tl 40 62` prints the
+  timeline between two times; `art bio_os` lists art keys and sizes. Use these instead of reading whole files.
+- Layout: `scripts/game.gd` core loop (ship, plates, shots, foes, cores, draw), `stage.gd` timeline runner, gates,
+  popcorn and most enemies, `family/<fn>.gd` one file per bigger enemy or boss (see its README), `bg.gd` the
+  background, `sfx.gd` sound. `data/timeline.json` is the stage (exported from TL2B), `art/manifest.json` the sizes.
+- Run modes after `--`: `--test`, `--bot --seed=N --secs=S`, `--shot=f.png --at=S` (needs xvfb; late times take
+  minutes). Windows export: `--export-release "Windows Desktop" ../dist/HighOrbit.exe`.
 
 ## Branches
 - `main`: the live GitHub Pages build. Push there only when Pat says so.
-- `claude/s1-newlook`: the production test branch. Everything on Pat's test link is built from here.
+- `godot/bio`: High Orbit in Godot. All current work lands here.
+- `claude/s1-newlook`: the frozen HTML reference build (Pat's old test link).
 - `lab/reproducible-toolkit`: lab only (Kagura pipeline, Foundry harness, Godot checks). Nothing in it reaches
   production until Pat says so.
 - Never force-push. Pull with `--ff-only` before you commit.
@@ -21,36 +35,22 @@ progress is the Bio Armour Stage 2 test ("High Orbit"): Zeiram-inflected grown w
 - Claude: rig/import/performance review, shared runtime integration, the Hunter on the new pipeline, review of
   every push before it goes on the test link.
 - Muse: bible and gates, palette and readability at game size, enemy rollout order, Pat's decision list.
-- One writer at a time on shared runtime (`src/game/`, `src/shell.html`, `tools/build.mjs`). Claim it with a line
-  in issue #12 ("WRITER: name, what, until when") and release it the same way. Lab folders and docs are free.
+- One writer at a time on shared runtime (`godot/scripts/game.gd`, `stage.gd`, `bg.gd`; in the HTML build
+  `src/game/`, `src/shell.html`, `tools/build.mjs`). Claim it with a line in issue #12 ("WRITER: name, what, until
+  when") and release it the same way. `family/` files, lab folders and docs are free.
 - Pat decides design. Placement, wave makeup, spacing and timing are settled between the agents.
 
-## Build and check
-- `node tools/build.mjs --test` writes `dist/graft-test.html` (the test page). Without `--test` it writes
-  `dist/graft.html` (live build; don't commit it).
-- `tools/agent/check.sh`: builds, runs the bio bots on seeds 6 and 9, checks the last commit for code swallowed by
-  a comment, and prints about four lines. `NOBUILD=1` reuses the page; `SEEDS="6 9 12"` adds seeds.
-- `node tools/agent/map.mjs` lists every `src/game` file with its size and first comment line.
-  `map.mjs files bio` filters, `map.mjs tl TL2B` prints the bio stage timeline, `map.mjs find bioShell` finds a
-  definition. Use these instead of reading whole files.
-- Full bot report: `STAGES=2 SHIPS=0 SEEDS=1 SEED0=6 KIND=bio POL=bot30 node test/measure-bio.js
-  dist/graft-test.html out.json` (a list; `[0]` has end, wall, deaths, boss, miss).
-- `npm test` runs the older headless tests for every stage.
-
-## Layout
-- `src/game/*.js`: concatenated in file-name order by `tools/build.mjs`, so the number prefix is load order.
-  00-05 core, layout, audio, state; 06 player ship and plates; 07 helpers and art; 08 damage and heat; 09 enemies (09e rig runtime);
-  10 bosses; 11 stages (11a* is the bio stage: 11a2 core and TL2B, 11a6 gunship, 11a7-ossuary mid-boss, 11a7b the
-  Pale Admiral end boss); 12 menus, goals, story, attract; 16 backgrounds (16b2-16b5 bio); 17 ship drawing (17c and
-  17d the Hunter); 19 shot drawing; 21 the loop (21b is a test-only tune panel).
-- Bio stage timeline: `TL2B` in `src/game/11a2-bioarmour.js`.
-- Rigs: `python3 tools/art/rig_runtime.py <verified package> <Name>` writes `art/rigs/<name>/` (atlas kept
-  byte-exact, small cloth and chain textures, rig.json); the test build embeds it as RIG_SRC; an enemy opts in with
-  `e.rig`. Test keys [ (look), ] (hit boxes and ports).
-- Art: `art/pixel/` game sprites plus `manifest.json`; cutters and exporters in `tools/art/` (Blender bank frames
-  in `tools/art/blender/`, see its README). `art/gen/` holds raw generated pictures; don't commit new ones there.
-- Music in `music/`, voice in `voice/`, sound effects in `sfx/` (embedded by the build).
-- Notes for agents: `docs/`, `CLAUDE_CHANGES.md` (Claude's change log).
+## HTML reference build
+- `node tools/build.mjs --test` writes `dist/graft-test.html`; `tools/agent/check.sh` builds and runs the bio bots
+  (seeds 6 and 9) in four lines; `node tools/agent/map.mjs` (`files bio`, `tl TL2B`, `find bioShell`) digests
+  `src/game`. `npm test` runs the older headless tests.
+- `src/game/*.js` load in file-name order: 06 ship and plates, 09 enemies (09e rig), 10 bosses, 11a* the bio stage
+  (11a2 core and TL2B, 11a7 Ossuary, 11a7b Admiral), 16b2-16b5 bio backgrounds, 17c/17d the Hunter.
+- Rigs: `python3 tools/art/rig_runtime.py <verified package> <Name>` writes `art/rigs/<name>/` (atlas byte-exact,
+  rig.json); Godot copies them to `godot/art/rig/` and `godot/data/`.
+- Art: `art/pixel/` sprites plus `manifest.json` (Godot copies into `godot/art/`); cutters in `tools/art/`
+  (Blender bank frames in `tools/art/blender/`). Don't commit new raw pictures in `art/gen/`.
+- Notes: `docs/`, `CLAUDE_CHANGES.md` (Claude's change log).
 
 ## Rules Pat set (hold in every mode and every engine)
 - Colours: pink means graftable, red means never grafts. Cyan is the player, gold is pickups, amber is enemy glow.
@@ -67,5 +67,5 @@ progress is the Bio Armour Stage 2 test ("High Orbit"): Zeiram-inflected grown w
 ## Saving tokens
 - Read this file and the digests before opening source files.
 - Review diffs (`git show --stat`, then only the files that matter), not whole files.
-- Summarise bot runs and builds in a few lines (`check.sh`); don't paste raw JSON.
+- Summarise bot runs and builds in a few lines (`gcheck.sh`, `check.sh`); don't paste raw JSON.
 - One post per decision in an issue; reply in the issue that owns the subject (#12 queue, #14 engine, #15 lab).
