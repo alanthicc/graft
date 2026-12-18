@@ -135,7 +135,10 @@ func _rig(g) -> Dictionary:
 	if g.has_meta("kagura_rig"): return g.get_meta("kagura_rig")
 	var R: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/kagura_rig.json"))
 	var tx := {}
-	for k in ["atlas", "left", "right", "link", "bell"]: tx[k] = load("res://art/rig/kagura_%s.png" % k)
+	var d: String = g.LOOK_DIR[g.look]   # the pixel look picked with F2 (game.gd set_look)
+	for k in ["atlas", "left", "right", "link", "bell"]:
+		var q := "res://art/rig/look/%s/kagura_%s.png" % [d, k]
+		tx[k] = load(q) if d != "" and ResourceLoader.exists(q) else load("res://art/rig/kagura_%s.png" % k)
 	R["tex"] = tx
 	g.set_meta("kagura_rig", R)
 	return R

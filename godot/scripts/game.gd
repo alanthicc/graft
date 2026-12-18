@@ -409,6 +409,7 @@ func _ready() -> void:
 		elif a.begins_with("--shot="): shot_path = a.substr(7)
 		elif a.begins_with("--at="): shot_at = float(a.substr(5))
 		elif a == "--nostory": story_on = false
+		elif a.begins_with("--look="): set_look(int(a.substr(7)))
 		elif a == "--autoplay": autoplay = true
 	if shot_path != "": autoplay = true
 	if "--title" in args or not autoplay and not ("--clear" in args) and not ("--test" in args) and not ("--bot" in args): mode = "title"
@@ -441,8 +442,9 @@ func _bind_input() -> void:
 	var keys := {
 		"up": [KEY_UP, KEY_W], "down": [KEY_DOWN, KEY_S], "left": [KEY_LEFT, KEY_A], "right": [KEY_RIGHT, KEY_D],
 		"focus": [KEY_SHIFT], "release": [KEY_X, KEY_K], "pause": [KEY_ESCAPE, KEY_P], "quit": [KEY_Q],
+		"look": [KEY_F2],
 	}
-	var pads := {"focus": [JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER], "release": [JOY_BUTTON_A, JOY_BUTTON_X], "pause": [JOY_BUTTON_START], "quit": [JOY_BUTTON_BACK],
+	var pads := {"focus": [JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER], "release": [JOY_BUTTON_A, JOY_BUTTON_X], "pause": [JOY_BUTTON_START], "quit": [JOY_BUTTON_BACK], "look": [JOY_BUTTON_RIGHT_STICK],
 		"up": [JOY_BUTTON_DPAD_UP], "down": [JOY_BUTTON_DPAD_DOWN], "left": [JOY_BUTTON_DPAD_LEFT], "right": [JOY_BUTTON_DPAD_RIGHT]}
 	for act in keys:
 		if not InputMap.has_action(act): InputMap.add_action(act, 0.3)
@@ -480,6 +482,8 @@ func _process(delta: float) -> void:
 		if shot_path != "" and title_t >= shot_at: _save_shot()
 		return
 	if mode != "play": return
+	if Input.is_action_just_pressed("look"): set_look(look + 1)
+	look_t = maxf(0.0, look_t - delta)
 	if story != null and story.active():
 		# a story scene: the game holds still; the scene reads its own presses (release = next line, pause = skip)
 		story.tick(delta)
@@ -1741,6 +1745,30 @@ func _load_art() -> void:
 		var p := "res://art/%s.png" % k
 		if ResourceLoader.exists(p): tex[k] = load(p)
 
+# pixel looks (Pat, Dec 18: swap during play to pick one): Modern is the art as cut; Classic (2x chunky pixels) and
+# New Arcade (shared colour steps) come from tools/godot/make_looks.py. Every sprite changes but bullets, explosions
+# and the painted background; F2 (or the right stick click) cycles them, and the name shows in the corner briefly.
+const LOOKS := ["MODERN", "CLASSIC", "NEW ARCADE"]
+const LOOK_DIR := ["", "classic", "neo"]
+var look := 0
+var look_t := 0.0
+
+func set_look(i: int) -> void:
+	look = posmod(i, LOOKS.size())
+	look_t = 1.5
+	var d: String = LOOK_DIR[look]
+	for k in dims:
+		var p := "res://art/%s.png" % k
+		var q := "res://art/look/%s/%s.png" % [d, k]
+		if d != "" and ResourceLoader.exists(q): tex[k] = load(q)
+		elif ResourceLoader.exists(p): tex[k] = load(p)
+	if has_meta("kagura_rig"):
+		var R: Dictionary = get_meta("kagura_rig")
+		for k in R.tex:
+			var q := "res://art/rig/look/%s/kagura_%s.png" % [d, k]
+			R.tex[k] = load(q) if d != "" and ResourceLoader.exists(q) else load("res://art/rig/kagura_%s.png" % k)
+	hunter.bakes.clear()
+
 func _spr(k: String, c: Vector2, sc: float = 1.0, mod: Color = Color.WHITE) -> void:
 	# a sprite drawn at its manifest size, top-left on a whole art pixel (rule: one pixel size, no free rotation)
 	if not tex.has(k): return
@@ -1899,6 +1927,7 @@ func _draw() -> void:
 	draw_rect(Rect2(W - 66, 8, 60, 4), Color8(40, 36, 48))
 	draw_rect(Rect2(W - 66, 8, 60.0 * heat, 4), C_WINE)
 	draw_string(font, Vector2(W - 66, 22), "INFECTION", HORIZONTAL_ALIGNMENT_LEFT, -1, 7, C_HUD)
+	if look_t > 0.0: draw_string(font, Vector2(W - 66, 34), LOOKS[look], HORIZONTAL_ALIGNMENT_LEFT, -1, 7, Color(C_HUD, minf(1.0, look_t * 2.0)))
 	if boss != null and not boss.gone and not (boss.dead and not boss.dying):
 		# boss bar: health under the name
 		draw_string(font, Vector2(70, 40), str(boss.d.get("name", "")), HORIZONTAL_ALIGNMENT_LEFT, -1, 8, C_HUD)
