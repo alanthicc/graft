@@ -310,6 +310,26 @@ func menu_tick(rows: Array) -> String:
 func _font() -> Font:
 	return ThemeDB.fallback_font
 
+# HO-08 typography: tracked caps drawn glyph by glyph (draw_string has no tracking).
+# Barlow Condensed + IBM Plex Mono are Pat's pick (Dec 17) but no font files are in godot/ yet;
+# that embedding is a binary handoff, so this shapes the fallback font and does not fake metrics.
+func _caps_w(s: String, size: int, track: float) -> float:
+	var f := _font()
+	var w := 0.0
+	for i in s.length():
+		w += f.get_string_size(s[i], HORIZONTAL_ALIGNMENT_LEFT, -1, size).x + track
+	return w - track if s.length() > 0 else 0.0
+
+func _caps_left(x: float, y: float, s: String, size: int, col: Color, track: float = 2.0) -> void:
+	var f := _font()
+	var cx := x
+	for i in s.length():
+		g.draw_string(f, Vector2(cx, y), s[i], HORIZONTAL_ALIGNMENT_LEFT, -1, size, col)
+		cx += f.get_string_size(s[i], HORIZONTAL_ALIGNMENT_LEFT, -1, size).x + track
+
+func _caps(y: float, s: String, size: int, col: Color, track: float = 2.0) -> void:
+	_caps_left((g.W - _caps_w(s, size, track)) / 2.0, y, s, size, col, track)
+
 # the spinning bronze token: a diamond turning on its vertical axis, the menu cursor
 func _token(cx: float, cy: float, a: float) -> void:
 	var w := 5.0 * absf(cos(vt * 3.2)) + 1.0
@@ -329,7 +349,7 @@ func draw_rows(rows: Array, y0: float, a: float) -> void:
 		if on:
 			_token(g.W / 2.0 - 62, y - 4, a)
 			_hairline(g.W / 2.0, y + 5, 56, a * 0.8)
-		g.draw_string(f, Vector2(0, y), rows[i], HORIZONTAL_ALIGNMENT_CENTER, g.W, 11, Color(g.C_BONE if on else g.C_HUD, a * (1.0 if on else 0.6)))
+		_caps(y, rows[i], 12, Color(g.C_BONE if on else g.C_HUD, a * (1.0 if on else 0.65)), 3.0)
 
 func draw() -> void:
 	if view == "": return
@@ -351,24 +371,24 @@ func draw() -> void:
 					_hairline(W / 2.0, y + 6, 118, a * 0.8)
 				var col := Color(g.C_BONE if on else g.C_HUD, a * (1.0 if on else 0.65))
 				if r == "BACK":
-					g.draw_string(f, Vector2(0, y), r, HORIZONTAL_ALIGNMENT_CENTER, W, 11, col)
+					_caps(y, r, 12, col, 3.0)
 					continue
-				g.draw_string(f, Vector2(76, y), r, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, col)
+				_caps_left(76, y, r, 12, col, 2.0)
 				var v := _value(r)
 				if r == "MUSIC" or r == "EFFECTS":
 					var n: int = music_vol if r == "MUSIC" else sfx_vol
 					for k in 10:
 						g.draw_rect(Rect2(196 + k * 8, y - 9, 6, 8), Color(g.C_BONE if k < n else g.C_HUD, a * (0.9 if k < n else 0.18)))
 				else:
-					g.draw_string(f, Vector2(196, y), ("<  %s  >" % v) if on else v, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, col)
-			g.draw_string(f, Vector2(0, 372), "UP / DOWN TO PICK   ·   LEFT / RIGHT TO CHANGE", HORIZONTAL_ALIGNMENT_CENTER, W, 8, Color(g.C_HUD, a * 0.5))
-			g.draw_string(f, Vector2(0, 388), "START / ESC TO GO BACK", HORIZONTAL_ALIGNMENT_CENTER, W, 8, Color(g.C_HUD, a * 0.5))
+					_caps_left(196, y, ("<  %s  >" % v) if on else v, 12, col, 2.0)
+			g.draw_string(f, Vector2(0, 372), "UP / DOWN TO PICK  ·  LEFT / RIGHT TO CHANGE", HORIZONTAL_ALIGNMENT_CENTER, W, 9, Color(g.C_HUD, a * 0.5))
+			g.draw_string(f, Vector2(0, 388), "START / ESC TO GO BACK", HORIZONTAL_ALIGNMENT_CENTER, W, 9, Color(g.C_HUD, a * 0.5))
 		"scores":
 			_head("TOP TEN", a)
 			var shown := _top_for(view_weapon)
 			g.draw_string(f, Vector2(0, 186), g.weapons.WPN[view_weapon].name, HORIZONTAL_ALIGNMENT_CENTER, W, 10, Color(g.weapons.WPN[view_weapon].ramp[1], a))
 			if shown.is_empty():
-				g.draw_string(f, Vector2(0, 260), "NO RUNS YET", HORIZONTAL_ALIGNMENT_CENTER, W, 11, Color(g.C_HUD, a * 0.6))
+				g.draw_string(f, Vector2(0, 260), "NO RUNS YET", HORIZONTAL_ALIGNMENT_CENTER, W, 12, Color(g.C_HUD, a * 0.6))
 			for i in shown.size():
 				var r: Dictionary = shown[i]
 				var y := 206.0 + i * 21.0
@@ -382,11 +402,11 @@ func draw() -> void:
 				g.draw_string(f, Vector2(0, y), _commas(r.s), HORIZONTAL_ALIGNMENT_RIGHT, W - 104, 12, col)
 				if r.c: g.draw_string(f, Vector2(W - 100, y), "CLEAR", HORIZONTAL_ALIGNMENT_LEFT, -1, 7, Color(C_BRONZE, a * 0.95))
 			var pa := (0.75 + 0.25 * sin(vt * 4.0)) * a
-			g.draw_string(f, Vector2(0, 446), "LEFT / RIGHT: WEAPON   ·   PRESS RELEASE", HORIZONTAL_ALIGNMENT_CENTER, W, 9, Color(g.C_HUD, pa))
+			g.draw_string(f, Vector2(0, 446), "LEFT / RIGHT: WEAPON  ·  PRESS RELEASE", HORIZONTAL_ALIGNMENT_CENTER, W, 10, Color(g.C_HUD, pa))
 		"names":
 			_head("NEW BEST", a)
 			g.draw_string(f, Vector2(0, 200), _commas(names.s), HORIZONTAL_ALIGNMENT_CENTER, W, 16, Color(C_BRONZE, a))
-			g.draw_string(f, Vector2(0, 222), "ENTER YOUR INITIALS", HORIZONTAL_ALIGNMENT_CENTER, W, 9, Color(g.C_HUD, a * 0.7))
+			g.draw_string(f, Vector2(0, 222), "ENTER YOUR INITIALS", HORIZONTAL_ALIGNMENT_CENTER, W, 10, Color(g.C_HUD, a * 0.7))
 			for k in 3:
 				var x := W / 2.0 - 60.0 + k * 60.0
 				var on: bool = k == names.i
@@ -397,13 +417,14 @@ func draw() -> void:
 					g.draw_colored_polygon(PackedVector2Array([Vector2(x, 240), Vector2(x + 6, 247), Vector2(x - 6, 247)]), tc)
 					g.draw_colored_polygon(PackedVector2Array([Vector2(x, 316), Vector2(x + 6, 309), Vector2(x - 6, 309)]), tc)
 				g.draw_string(f, Vector2(x - 22, 292), NAME_CH[names.ch[k]], HORIZONTAL_ALIGNMENT_CENTER, 44, 34, Color(g.C_BONE, a))
-			g.draw_string(f, Vector2(0, 360), "UP / DOWN: LETTER   ·   RELEASE: NEXT, THEN KEEP", HORIZONTAL_ALIGNMENT_CENTER, W, 8, Color(g.C_HUD, a * 0.55))
-			g.draw_string(f, Vector2(0, 376), "KEYBOARD: TYPE THE LETTERS, ENTER TO KEEP", HORIZONTAL_ALIGNMENT_CENTER, W, 8, Color(g.C_HUD, a * 0.55))
+			g.draw_string(f, Vector2(0, 360), "UP / DOWN: LETTER  ·  RELEASE: NEXT, THEN KEEP", HORIZONTAL_ALIGNMENT_CENTER, W, 9, Color(g.C_HUD, a * 0.55))
+			g.draw_string(f, Vector2(0, 376), "KEYBOARD: TYPE THE LETTERS, ENTER TO KEEP", HORIZONTAL_ALIGNMENT_CENTER, W, 9, Color(g.C_HUD, a * 0.55))
 
 func _head(s: String, a: float) -> void:
 	var f := _font()
-	g.draw_string(f, Vector2(1, 151), s, HORIZONTAL_ALIGNMENT_CENTER, g.W, 24, Color(g.C_WINE, a))
-	g.draw_string(f, Vector2(0, 150), s, HORIZONTAL_ALIGNMENT_CENTER, g.W, 24, Color(g.C_BONE, a))
+	var hw := _caps_w(s, 24, 4.0)
+	_caps_left((g.W - hw) / 2.0 + 1.0, 151, s, 24, Color(g.C_WINE, a), 4.0)
+	_caps_left((g.W - hw) / 2.0, 150, s, 24, Color(g.C_BONE, a), 4.0)
 	_hairline(g.W / 2.0, 162, 110, a)
 
 static func _commas(n: int) -> String:
@@ -533,7 +554,7 @@ func _draw_hangar(a: float) -> void:
 	var W: float = g.W
 	var gun: Dictionary = g.weapons.gun()
 	var r: Array = gun.ramp
-	g.draw_string(f, Vector2(24, 36), "HANGAR", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(g.C_BONE, a * 0.9))
+	g.draw_string(f, Vector2(24, 36), "HANGAR", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(g.C_BONE, a * 0.9))
 	var prev: String = g.weapons.WPN[posmod(weapon - 1, 6)].name
 	var next: String = g.weapons.WPN[posmod(weapon + 1, 6)].name
 	g.draw_string(f, Vector2(8, 82), prev, HORIZONTAL_ALIGNMENT_CENTER, 100, 10, Color(g.C_HUD, a * 0.45))
@@ -571,13 +592,13 @@ func _draw_hangar(a: float) -> void:
 			g.draw_circle(at, 3.0, Color(Color8(0xff, 0x8f, 0xb8), a * 0.85))
 			g.draw_circle(at + Vector2(-1, -1), 1.2, Color(Color.WHITE, a))
 	g.weapons.draw_muzzle(g.pos, HANGAR_SC)
-	g.draw_string(f, Vector2(0, 532), gun.a, HORIZONTAL_ALIGNMENT_CENTER, W, 9, Color(Color.WHITE, a))
-	g.draw_string(f, Vector2(0, 547), gun.b, HORIZONTAL_ALIGNMENT_CENTER, W, 8, Color(r[1], a))
+	g.draw_string(f, Vector2(0, 532), gun.a, HORIZONTAL_ALIGNMENT_CENTER, W, 10, Color(Color.WHITE, a))
+	g.draw_string(f, Vector2(0, 547), gun.b, HORIZONTAL_ALIGNMENT_CENTER, W, 9, Color(r[1], a))
 	var hi := 0
 	if not top.is_empty():
 		hi = top[0].s
 	var focus_word := "SLOW" if gun.focus_k < 0.4 else ("FAST" if gun.focus_k > 0.5 else "MEDIUM")
 	g.draw_string(f, Vector2(0, 568), "%d / 6   FOCUS %s   HI %08d" % [weapon + 1, focus_word, hi],
-		HORIZONTAL_ALIGNMENT_CENTER, W, 8, Color(g.C_BONE, a * 0.85))
-	g.draw_string(f, Vector2(0, 590), "LEFT / RIGHT: WEAPON   ·   RELEASE / START: FLY   ·   ESC: BACK",
-		HORIZONTAL_ALIGNMENT_CENTER, W, 7, Color(g.C_HUD, a * 0.7))
+		HORIZONTAL_ALIGNMENT_CENTER, W, 9, Color(g.C_BONE, a * 0.85))
+	g.draw_string(f, Vector2(0, 590), "LEFT / RIGHT: WEAPON  ·  RELEASE / START: FLY  ·  ESC: BACK",
+		HORIZONTAL_ALIGNMENT_CENTER, W, 8, Color(g.C_HUD, a * 0.7))
