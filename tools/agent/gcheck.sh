@@ -61,7 +61,7 @@ wait
 for s in ${SEEDS:-6 9}; do
   L="$LOG/gcheck-bot-$s.log"
   clear=$(grep -o 'CLEAR t=[0-9.]* boss=[0-9.]*' "$L" | head -1)
-  bot=$(grep 'HIGH ORBIT BOT' "$L" | grep -oE '(score|deaths|peak_bullets|sim_step_us)=[0-9.]+' | tr '\n' ' ')
+  bot=$(grep 'HIGH ORBIT BOT' "$L" | grep -oE '(score|deaths|peak_bullets|sim_step_us|peak_parts|cap_drops)=[0-9./]+' | tr '\n' ' ')
   stg=$(grep 'HIGH ORBIT STAGE' "$L" | grep -oE 'events=[0-9/]+|skipped=\{[^}]*\}' | tr '\n' ' ')
   err=$(grep -E 'SCRIPT ERROR|ERROR:' "$L" | grep -cvE "$noise")
   echo "seed $s: ${clear:-NO CLEAR} ${bot}${stg}"

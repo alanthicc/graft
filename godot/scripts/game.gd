@@ -272,6 +272,8 @@ var song_boss := false   # the end boss's song plays from its entrance through i
 var stats := {"grafts": 0, "wipes": 0, "red_grazes": 0, "releases": 0, "plates_thrown": 0, "deaths": 0, "kills": 0,
 	"broken": 0, "shots_peak": 0, "overgrowths": 0,
 	"medals": 0, "medal_score": 0, "medal_best": 0}
+var cap_shots := 0                     # enemy bullets refused at BULLET_CAP (HO-02 telemetry, printed by the bot)
+var cap_parts := 0                     # effect pieces refused at PART_CAP
 
 # input (filled from the keyboard and pad, or by the bot)
 var in_move := Vector2.ZERO
@@ -672,9 +674,9 @@ func _ready() -> void:
 			sim_us += Time.get_ticks_usec() - t0
 			peak_parts = maxi(peak_parts, parts.size())
 		var us := float(sim_us) / n
-		print("HIGH ORBIT BOT seed=%d secs=%.0f score=%d deaths=%d grafts=%d red_grazes=%d releases=%d thrown=%d kills=%d broken=%d peak_bullets=%d medals=%d/%d best=%d sim_step_us=%.1f peak_parts=%d" % [
+		print("HIGH ORBIT BOT seed=%d secs=%.0f score=%d deaths=%d grafts=%d red_grazes=%d releases=%d thrown=%d kills=%d broken=%d peak_bullets=%d medals=%d/%d best=%d sim_step_us=%.1f peak_parts=%d cap_drops=%d/%d" % [
 			seed, secs, score, stats.deaths, stats.grafts, stats.red_grazes, stats.releases, stats.plates_thrown,
-			stats.kills, stats.broken, stats.shots_peak, stats.medals, stats.medal_score, stats.medal_best, us, peak_parts])
+			stats.kills, stats.broken, stats.shots_peak, stats.medals, stats.medal_score, stats.medal_best, us, peak_parts, cap_shots, cap_parts])
 		print("HIGH ORBIT STAGE t=%.1f events=%d/%d section=%s skipped=%s" % [stage.stage_t, stage.ev_i, stage.events.size(), stage.section, stage.skipped])
 		get_tree().quit()
 
@@ -1535,7 +1537,9 @@ func _tick_shards(dt: float) -> void:
 
 func fire(x: float, y: float, a: float, spd: float, red: bool, look: int = -1) -> Shot:
 	# look: 0 seed, 1 rice, 2 orb, 3 thorn, 11 lance (red darts are thorns, or the Admiral's lance); -1 picks by speed
-	if shots.size() >= BULLET_CAP: return null
+	if shots.size() >= BULLET_CAP:
+		cap_shots += 1
+		return null
 	var b := Shot.new()
 	var s := spd * (1.0 + 0.28 * heat)
 	b.x = x
@@ -1640,13 +1644,18 @@ const PART_CAP := 1400
 
 # a sprite left behind for a moment, fading as it drifts (a pod's open husk after it bursts)
 func husk(key: String, x: float, y: float, vx: float, vy: float, life: float) -> void:
-	if parts.size() >= PART_CAP or not tex.has(key): return
+	if parts.size() >= PART_CAP:
+		cap_parts += 1
+		return
+	if not tex.has(key): return
 	var q := Part.new()
 	q.x = x; q.y = y; q.vx = vx; q.vy = vy; q.life = life; q.max = life; q.kind = "husk"; q.key = key
 	parts.append(q)
 
 func part(x: float, y: float, vx: float, vy: float, life: float, size: float, kind: String, col: Color) -> void:
-	if parts.size() >= PART_CAP: return
+	if parts.size() >= PART_CAP:
+		cap_parts += 1
+		return
 	var q := Part.new()
 	q.x = x; q.y = y; q.vx = vx; q.vy = vy; q.life = life; q.max = life; q.size = size; q.kind = kind; q.col = col
 	parts.append(q)
