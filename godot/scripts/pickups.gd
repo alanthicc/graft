@@ -127,15 +127,16 @@ func _draw_cores() -> void:
 		var p := Vector2(c.x, c.y)
 		# white corner brackets breathe round it, like every pickup
 		var pulse := 0.75 + 0.25 * sin(c.t * 7.0)
-		var q := roundf(11.0 + 1.5 * pulse)
+		var q := roundf(20.0 + 2.0 * pulse)   # brackets round the 2x core
 		var col := Color(1, 1, 1, 0.6 + 0.35 * pulse)
 		for sx in [-1.0, 1.0]:
 			for sy in [-1.0, 1.0]:
 				var o := (p + Vector2(sx * q, sy * q)).round()
 				g.draw_rect(Rect2(o.x - (3.0 if sx > 0 else 0.0), o.y, 4, 1), col)
 				g.draw_rect(Rect2(o.x, o.y - (3.0 if sy > 0 else 0.0), 1, 4), col)
-		g._spr(k, p)
-		g._spr(k + "_glow", p, 1.0, Color(1, 1, 1, 0.45 + 0.3 * pulse))
+		# drawn 2x, a whole-pixel scale (Pat's play note, Dec 19: "too small compared to the medals")
+		g._spr(k, p, 2.0)
+		g._spr(k + "_glow", p, 2.0, Color(1, 1, 1, 0.45 + 0.3 * pulse))
 
 # ---------------------------------------------------------------- star medals
 # (HTML 08c-buds.js) Shot-down heavies, wiped formations, pods, the vault and the bosses shed star medals on ribbons

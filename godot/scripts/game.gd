@@ -2374,19 +2374,26 @@ func _draw_laser(h: Laser) -> void:
 		draw_rect(Rect2(round(h.skim_p.x) - 1, round(h.skim_p.y) - 1, 2, 2), Color(1.0, 0.96, 0.86, swell))
 
 func _draw_warnings() -> void:
-	# amber chevrons at the view edge where a line is about to enter; heavies get one at the top while they come in
+	# amber chevrons at the view edge where a line is about to enter; heavies get one at the top while they come in.
+	# Pat's play note, Dec 19: "bigger and bolder, they get lost easily": three big chevrons on a dark ink rim.
 	var cx: float = round(pan)
 	for w in stage.warns:
 		if int(w.t * 8.0) % 2 == 1: continue
-		var x: float = cx + 6.0 if w.side < 0 else cx + W - 6.0
+		var x: float = cx + 4.0 if w.side < 0 else cx + W - 4.0
 		var s: float = -w.side
-		for k in 2:
-			var xo: float = x + s * k * 6.0
-			draw_polyline(PackedVector2Array([Vector2(xo - s * 3.0, w.y - 5.0), Vector2(xo, w.y), Vector2(xo - s * 3.0, w.y + 5.0)]), C_AMBER, 2.0)
+		for k in 3:
+			var xo: float = x + s * (k * 9.0 + 7.0)
+			var pts := PackedVector2Array([Vector2(xo - s * 7.0, w.y - 11.0), Vector2(xo, w.y), Vector2(xo - s * 7.0, w.y + 11.0)])
+			draw_polyline(pts, INK_C, 6.0)
+			draw_polyline(pts, C_AMBER, 3.0)
 	for f in foes:
 		if f.heavy > 0.0 and f.y < 10.0 and f.t < 2.0 and int(t * 8.0) % 2 == 0:
-			var x2 := clampf(f.x, cx + 8.0, cx + W - 8.0)
-			draw_polyline(PackedVector2Array([Vector2(x2 - 5.0, 6.0), Vector2(x2, 11.0), Vector2(x2 + 5.0, 6.0)]), C_AMBER, 2.0)
+			var x2 := clampf(f.x, cx + 14.0, cx + W - 14.0)
+			for k in 2:
+				var yo := 6.0 + k * 9.0
+				var pts := PackedVector2Array([Vector2(x2 - 11.0, yo), Vector2(x2, yo + 7.0), Vector2(x2 + 11.0, yo)])
+				draw_polyline(pts, INK_C, 6.0)
+				draw_polyline(pts, C_AMBER, 3.0)
 
 func _dir16(vx: float, vy: float) -> int:
 	return ((int(round(atan2(vy, vx) / (TAU / 16.0))) % 16) + 16) % 16

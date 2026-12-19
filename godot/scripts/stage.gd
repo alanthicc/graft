@@ -526,7 +526,9 @@ func pod_form(kind: String, n: int) -> void:
 
 # ---------------------------------------------------------------- heavies
 
-# the spearhead: rushes to a hold, a 5-rice wedge aimed at you every 1.35 s, one red dart pair, then peels away
+# the spearhead: rushes to a hold, a 5-rice wedge aimed at you every 1.35 s, one red dart pair, then peels away.
+# 0.8x since Dec 19 (Pat's note on a row of them; tools/godot/spear_scale.py): anchors are in the old 98x168 art, times SP_S
+const SP_S := 0.8
 func spear(x: float, o: Dictionary):
 	x = spread_x(x, 50.0)
 	var f = g.new_foe("bio_r4_k", x, -100.0, o.get("hp", 16.0), 600)
@@ -534,7 +536,7 @@ func spear(x: float, o: Dictionary):
 	f.big = true
 	f.heavy = 1.0 / 3.0
 	f.hold = o.get("hold", 3.4)
-	f.boxes = [Vector3(0, -12, 30), Vector3(0, -56, 16), Vector3(0, 30, 18)]
+	f.boxes = [Vector3(0, -12 * SP_S, 30 * SP_S), Vector3(0, -56 * SP_S, 16 * SP_S), Vector3(0, 30 * SP_S, 18 * SP_S)]
 	var ty: float = o.get("ty", g.rng.randf_range(95.0, 140.0))
 	var ph: float = g.rng.randf() * TAU
 	f.d = {"darted": false}
@@ -551,13 +553,13 @@ func spear(x: float, o: Dictionary):
 		if e.y < ty - 30.0: return
 		e.tt += dt
 		every(e, "fan", 1.35, 0.3, func():
-			var m := at(e, "bio_r4", 48, 166)
+			var m := at(e, "bio_r4", 48 * SP_S, 166 * SP_S)
 			var a: float = g.aim(m.x, m.y)
 			for j in range(-2, 3): g.fire(m.x, m.y, a + j * 0.1, 100.0, false, 1))
 		if not e.d.darted and e.tt >= 2.3:
 			e.d.darted = true
 			for u in [10.0, 89.0]:
-				var m2 := at(e, "bio_r4", u, 122)
+				var m2 := at(e, "bio_r4", u * SP_S, 122 * SP_S)
 				g.fire(m2.x, m2.y, g.aim(m2.x, m2.y), 230.0, true, 3)
 	return f
 
@@ -871,11 +873,14 @@ func _draw_lancer(e) -> void:
 # down the spine that open top to bottom and throw one wide slow pink fan (9 seeds, leaning left then right),
 # then a red dart pair from the face; one pattern at a time on a 4.2 s cycle. Hull plates peel off with damage.
 const MG_C := Vector2(57, 80)
+# Pat's play note, Dec 19: the Gunship 1.5x on screen with more hit points; every anchor below scales from MG_C by MG_S
+# (the art was resampled to match by tools/godot/gunship_scale.py)
+const MG_S := 1.5
 const MG_CYC := 4.2
 const AMBER := Color(1.0, 0.63, 0.24, 0.6)
 
 func mg_pt(e, u: float, v: float) -> Vector2:
-	return Vector2(round(e.x) - MG_C.x + u, round(e.y) - MG_C.y + v)
+	return Vector2(round(e.x) + (u - MG_C.x) * MG_S, round(e.y) + (v - MG_C.y) * MG_S)
 
 func mg_phase(e) -> float:
 	return -1.0 if e.tt < 0.4 else fmod(e.tt - 0.4, MG_CYC)
@@ -895,22 +900,22 @@ static func mg_charge(q: float) -> float:
 	if q < 3.1: return 1.0 - (q - 2.75) / 0.35
 	return 0.0
 
-const MG2_SIZE := Vector2(144, 200)
+const MG2_SIZE := Vector2(216, 300)   # 144x200 cells at MG_S
 const MG2_BANDS := [7, 13, 19, 25, 31, 37, 43, 49]
 
 func _mg2(k: String, o: Vector2, col: int, row: int = 0, mod: Color = Color.WHITE) -> void:
-	# one 144x200 cell of a Gunship v02 sheet, drawn at the cell's top left
+	# one cell of a Gunship v02 sheet (216x300 at MG_S), drawn at the cell's top left
 	if not g.tex.has(k): return
 	g.draw_texture_rect_region(g.lt(k), Rect2(o, MG2_SIZE), Rect2(Vector2(col, row) * MG2_SIZE, MG2_SIZE), mod)
 
 func gunship(x: float, o: Dictionary):
-	x = spread_x(x, 110.0)
-	var f = g.new_foe("bio_mg", x, -110.0, o.get("hp", 46.0), 3000)
+	x = spread_x(x, 110.0 * MG_S)
+	var f = g.new_foe("bio_mg", x, -110.0 * MG_S, o.get("hp", 70.0), 3000)   # 70 hp (was 46): Pat, "a few more hit points"
 	f.big = true
 	f.heavy = 1.0
 	f.hold = o.get("hold", 9.0)
-	f.boxes = [Vector3(0, -18, 40), Vector3(0, 22, 30), Vector3(0, 54, 15)]
-	var ty: float = o.get("ty", 122.0)
+	f.boxes = [Vector3(0, -18 * MG_S, 40 * MG_S), Vector3(0, 22 * MG_S, 30 * MG_S), Vector3(0, 54 * MG_S, 15 * MG_S)]
+	var ty: float = o.get("ty", 160.0)   # lower than 122 so the bigger hull sits where Pat drew it
 	var ph: float = g.rng.randf() * TAU
 	var plates: Array = MG.plates
 	f.d = {"thr": 1.0, "pl": 0, "falls": [], "fan": -1, "dart": -1, "tur": []}
@@ -933,7 +938,7 @@ func gunship(x: float, o: Dictionary):
 		if e.t > e.hold:
 			e.d.thr += (0.25 - e.d.thr) * minf(1.0, dt * 4.0)
 			e.y -= minf(340.0, (e.t - e.hold) * 360.0) * dt
-			if e.y < -140.0: e.gone = true
+			if e.y < -140.0 * MG_S: e.gone = true
 			return
 		var dy := minf(400.0 * dt, (ty - e.y) * minf(1.0, dt * 3.5))
 		e.y += dy
@@ -950,24 +955,24 @@ func gunship(x: float, o: Dictionary):
 			for j in range(-4, 5):
 				var pp: Array = MG.ports[0 if j <= -2 else (1 if j <= 1 else 2)]
 				var b := mg_pt(e, pp[0], pp[1])
-				g.fire(b.x, b.y + 3.0, PI / 2.0 + lean + j * 0.16, 84.0, false, 0)
+				g.fire(b.x, b.y + 3.0 * MG_S, PI / 2.0 + lean + j * 0.16, 84.0, false, 0)
 		if q >= 3.25 and e.d.dart != cyc:
 			e.d.dart = cyc
 			var bd := mg_pt(e, 57, 150)
-			for s in [-1.0, 1.0]: g.fire(bd.x + s * 6.0, bd.y, g.aim(bd.x, bd.y) + s * 0.05, 225.0, true, 3)
-	# Gunship v02 (Codex's Foundry package, enlarged 1.25x in a 144x200 cell; Pat asked for it bigger): layered sheets
-	# drawn round the same centre, every anchor (bearings, core, muzzles, ports, engines) on the legacy points, so
-	# no attack, hit circle or timing changes. Eight armour bands peel as the 49 legacy plates come off.
+			for s in [-1.0, 1.0]: g.fire(bd.x + s * 6.0 * MG_S, bd.y, g.aim(bd.x, bd.y) + s * 0.05, 225.0, true, 3)
+	# Gunship v02 (Codex's Foundry package, enlarged 1.25x in a 144x200 cell, then 1.5x, MG_S): layered sheets
+	# drawn round the same centre, every anchor (bearings, core, muzzles, ports, engines) on the legacy points scaled by
+	# MG_S, hit circles too. Eight armour bands peel as the 49 legacy plates come off.
 	f.drw = func(e):
 		var q := mg_phase(e)
 		var ch := 0.0 if q < 0.0 else mg_charge(q)
 		var org := Vector2(round(e.x), round(e.y)) - MG2_SIZE / 2.0
 		for en in MG.engines:
 			var gp := mg_pt(e, en[0], en[1])
-			var L: float = 8.0 + e.d.thr * 14.0
+			var L: float = (8.0 + e.d.thr * 14.0) * MG_S
 			for k in 5:
 				var fk := k / 4.0
-				g.glow(gp - Vector2(0, 1.0 + fk * L * (0.85 + 0.3 * sin(e.t * 31.0 + k * 1.7 + en[0]))), (6.5 - fk * 3.5) * 0.7, Color(1.0, 0.84, 0.63, 0.5 * (1.0 - fk * 0.6) * minf(1.0, e.d.thr)))
+				g.glow(gp - Vector2(0, 1.0 + fk * L * (0.85 + 0.3 * sin(e.t * 31.0 + k * 1.7 + en[0]))), (6.5 - fk * 3.5) * 0.7 * MG_S, Color(1.0, 0.84, 0.63, 0.5 * (1.0 - fk * 0.6) * minf(1.0, e.d.thr)))
 		_mg2("bio_mg2_rear", org, 0)
 		# the cloth: seven bent poses on fixed roots, picked by thrust and age
 		var amp := minf(1.0, 0.35 + e.d.thr * 0.5)
@@ -987,18 +992,18 @@ func gunship(x: float, o: Dictionary):
 			var pp2: Array = MG.ports[i]
 			var pt := mg_pt(e, pp2[0], pp2[1]).round()
 			var op := 0.0 if q < 0.0 else mg_port(q, i)
-			if op > 0.0: g.glow(pt + Vector2(0, 3), 2.0 + op * 3.5, Color(1.0, 0.61, 0.24, op * 0.6))
+			if op > 0.0: g.glow(pt + Vector2(0, 3) * MG_S, (2.0 + op * 3.5) * MG_S, Color(1.0, 0.61, 0.24, op * 0.6))
 		# a short amber cue on the nose fittings before the red dart pair
 		if q >= 3.02 and q < 3.25:
 			for u in [51, 63]:
-				g.glow(mg_pt(e, u, 150), 2.5, Color(1.0, 0.63, 0.24, smoothstep(3.02, 3.25, q) * 0.72))
+				g.glow(mg_pt(e, u, 150), 2.5 * MG_S, Color(1.0, 0.63, 0.24, smoothstep(3.02, 3.25, q) * 0.72))
 		for i in e.d.tur.size():
 			var tu = e.d.tur[i]
 			if tu.dead or tu.gone: continue
 			_mg2("bio_mg2_turrets", org, tu.d.k, i * 2 + (1 if tu.d.st == "o" else 0))
 			if tu.d.ch > 0.0:
 				var mz: Array = MG.muz[tu.d.st][tu.d.k]
-				g.glow(Vector2(tu.x, tu.y - 10.0) + Vector2(mz[0], mz[1]), 2.0 + tu.d.ch * 3.0, Color(1.0, 0.62, 0.24, 0.25 + 0.4 * tu.d.ch))
+				g.glow(Vector2(tu.x, tu.y - 10.0 * MG_S) + Vector2(mz[0], mz[1]) * MG_S, (2.0 + tu.d.ch * 3.0) * MG_S, Color(1.0, 0.62, 0.24, 0.25 + 0.4 * tu.d.ch))
 		# the coarse falling armour: only the legacy fall at each band's threshold draws its band
 		for fl in e.d.falls:
 			var band: int = MG2_BANDS.find(int(String(fl.key).trim_prefix("bio_mg_p")) + 1)
@@ -1006,11 +1011,11 @@ func gunship(x: float, o: Dictionary):
 	# the two turret pods: parts with their own hit points, drawn by the ship
 	for i in 2:
 		var so: Array = MG.sockets[i]
-		var tu = g.new_foe("bio_mg_t", x, -110.0, o.get("tur_hp", 12.0), 600)
+		var tu = g.new_foe("bio_mg_t", x, -110.0 * MG_S, o.get("tur_hp", 16.0), 600)   # 16 (was 12)
 		tu.parent = f
 		tu.touch = false
 		tu.draw_kind = "none"
-		tu.boxes = [Vector3(0, 0, 11)]
+		tu.boxes = [Vector3(0, 0, 11 * MG_S)]
 		tu.d = {"st": "s", "k": 3, "a": PI / 2.0, "ch": 0.0, "cyc": -1}
 		f.d.tur.append(tu)
 		tu.upd = func(e, dt):
@@ -1019,7 +1024,7 @@ func gunship(x: float, o: Dictionary):
 				e.gone = true
 				return
 			var sp := mg_pt(p, so[0], so[1])
-			e.x = sp.x; e.y = sp.y + 10.0
+			e.x = sp.x; e.y = sp.y + 10.0 * MG_S
 			var want := clampf(g.aim(sp.x, sp.y + 20.0), PI / 2.0 - 0.52, PI / 2.0 + 0.52)
 			e.d.a += (want - e.d.a) * minf(1.0, dt * 3.0)
 			e.d.k = clampi(3 - int(round((e.d.a - PI / 2.0) / (PI / 18.0))), 0, 6)
@@ -1034,6 +1039,6 @@ func gunship(x: float, o: Dictionary):
 					later(r * 0.17, func():
 						if e.dead or p.dead: return
 						var mz: Array = MG.muz.o[e.d.k]
-						var b := mg_pt(p, so[0], so[1]) + Vector2(mz[0], mz[1])
+						var b := mg_pt(p, so[0], so[1]) + Vector2(mz[0], mz[1]) * MG_S
 						g.fire(b.x, b.y, g.aim(b.x, b.y), 120.0, false, 1))
 	return f
