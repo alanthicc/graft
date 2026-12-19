@@ -39,7 +39,11 @@ var then_reload := false       # leave the scores view by reloading (after a run
 
 const TITLE_ROWS := ["START", "HIGH SCORES", "OPTIONS", "QUIT"]
 const PAUSE_ROWS := ["GO ON", "TAKE A NOTE", "OPTIONS", "QUIT"]
-const OPT_ROWS := ["MUSIC", "EFFECTS", "FLASHES", "STORY", "BACK"]
+# Dec 18 8:19 PM (Pat's picks): bullet glow, controller rumble and a CRT filter, each with its switch here
+var glow := true
+var rumble := true
+var crt := false
+const OPT_ROWS := ["MUSIC", "EFFECTS", "FLASHES", "STORY", "GLOW", "RUMBLE", "CRT", "BACK"]
 
 func _init(game) -> void:
 	g = game
@@ -49,6 +53,9 @@ func _init(game) -> void:
 		sfx_vol = clampi(int(c.get_value("audio", "effects", sfx_vol)), 0, 10)
 		soft_flash = bool(c.get_value("view", "soft_flash", soft_flash))
 		story = bool(c.get_value("play", "story", story))
+		glow = bool(c.get_value("view", "glow", glow))
+		crt = bool(c.get_value("view", "crt", crt))
+		rumble = bool(c.get_value("play", "rumble", rumble))
 		initials = str(c.get_value("play", "initials", initials)).to_upper().rpad(3, "A").substr(0, 3)
 		weapon = clampi(int(c.get_value("play", "weapon", weapon)), 0, 5)
 	if FileAccess.file_exists(TOP):
@@ -110,6 +117,9 @@ func save() -> void:
 	c.set_value("audio", "effects", sfx_vol)
 	c.set_value("view", "soft_flash", soft_flash)
 	c.set_value("play", "story", story)
+	c.set_value("view", "glow", glow)
+	c.set_value("view", "crt", crt)
+	c.set_value("play", "rumble", rumble)
 	c.set_value("play", "initials", initials)
 	c.set_value("play", "weapon", weapon)
 	c.save(CFG)
@@ -263,6 +273,13 @@ func _change(d: int) -> void:
 		"STORY":
 			story = not story
 			g.story_on = story
+		"GLOW": glow = not glow
+		"RUMBLE":
+			rumble = not rumble
+			if rumble: g.rumble(0.5, 0.3, 0.2)   # a short buzz so you feel it's on
+		"CRT":
+			crt = not crt
+			g.set_crt(crt)
 	_apply_audio()
 	save()
 
@@ -272,6 +289,9 @@ func _value(r: String) -> String:
 		"EFFECTS": return str(sfx_vol)
 		"FLASHES": return "SOFT" if soft_flash else "FULL"
 		"STORY": return "ON" if story else "OFF"
+		"GLOW": return "ON" if glow else "OFF"
+		"RUMBLE": return "ON" if rumble else "OFF"
+		"CRT": return "ON" if crt else "OFF"
 	return ""
 
 # the title and pause menus: up and down pick a row, release takes it

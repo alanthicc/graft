@@ -618,6 +618,9 @@ func _ready() -> void:
 	menus.setup_audio()
 	story_on = menus.story
 	notes = preload("res://scripts/notes.gd").new(self)
+	glow_node = preload("res://scripts/glow.gd").new(self)
+	add_child(glow_node)
+	set_crt(menus.crt)
 	warn_sign = preload("res://scripts/warn.gd").new(self)
 	var args := OS.get_cmdline_user_args()
 	var seed := 6
@@ -634,6 +637,7 @@ func _ready() -> void:
 		elif a == "--nostory": story_on = false
 		elif a.begins_with("--look="): set_look(int(a.substr(7)))
 		elif a == "--autoplay": autoplay = true
+		elif a == "--crt": set_crt(true)   # test flag: the CRT filter on for a frame render
 		elif a.begins_with("--gun="): weapons.set_idx(int(a.substr(6)))   # --gun=0..5: SPREAD TALON SEEKER SHEAR PEARL LEECH
 	if ("--bot" in args or "--test" in args) and not Array(args).any(func(a): return a.begins_with("--gun=")):
 		weapons.set_idx(0)   # the bot and the fixtures fly the default gun (SPREAD) unless told otherwise
@@ -949,6 +953,7 @@ func _tick_player(dt: float) -> void:
 func kill_player() -> void:
 	if not alive or inv > 0.0 or guard_t > 0.0 or enter_t > 0.0 or not victory.is_empty(): return
 	alive = false
+	rumble(0.9, 1.0, 0.45)
 	sfx.play("sx_ship_destroyed", 1.05, 0.0)   # the music dip on a death is Muse's audio_cue("death") below
 	stats.deaths += 1
 	lives -= 1
@@ -1079,6 +1084,7 @@ func release(all: bool) -> void:
 	# as strong as the HTML (Pat's note Dec 18 6:19 PM: "very toned down"): the screen bends round a shockwave,
 	# a gold blast disc under the ring, a glow left at its full reach, a shake and a hit stop that grow with the plates
 	shock(pos.x, pos.y, 0.5 + n / 30.0, 0.5 + n / 60.0)
+	rumble(0.35 + n * 0.02, 0.1 + n * 0.025, 0.14 + n * 0.008)
 	shake = maxf(shake, 0.05 + n * 0.006)
 	stop_t = maxf(stop_t, 0.03 + n * 0.003)
 	if n >= 6: flash = maxf(flash, minf(0.28, 0.06 + n * 0.006))
@@ -1133,6 +1139,30 @@ var rel_halos: Array = []              # the glow a big release leaves at its fu
 const C_REL := Color8(0xff, 0xd7, 0x9a)
 var shocks: Array = []                 # screen-bending shockwaves {x, y, t, life, s} (HTML 00b-post.js wave())
 var shock_rect: ColorRect
+
+# Controller rumble (Pat picked it, Dec 18 8:19 PM; Options > RUMBLE): a hit on your ship, a release (stronger with
+# more plates thrown), a big enemy and a boss going down. weak = the light motor, strong = the heavy one.
+func rumble(weak: float, strong: float, secs: float) -> void:
+	if menus == null or not menus.rumble: return
+	for d in Input.get_connected_joypads():
+		Input.start_joy_vibration(d, clampf(weak, 0.0, 1.0), clampf(strong, 0.0, 1.0), secs)
+
+# CRT filter (Pat picked it, Dec 18 8:19 PM; Options > CRT, off by default): shaders/crt.gdshader over everything
+var glow_node                          # scripts/glow.gd: the bullet glow
+var crt_layer: CanvasLayer
+func set_crt(on: bool) -> void:
+	if on and crt_layer == null:
+		crt_layer = CanvasLayer.new()
+		crt_layer.layer = 50
+		var r := ColorRect.new()
+		r.size = Vector2(W * 2.0, H * 2.0)
+		r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var m := ShaderMaterial.new()
+		m.shader = load("res://shaders/crt.gdshader")
+		r.material = m
+		crt_layer.add_child(r)
+		add_child(crt_layer)
+	if crt_layer != null: crt_layer.visible = on
 
 func shock(x: float, y: float, sc: float, life: float) -> void:
 	if shocks.size() >= 8: shocks.pop_front()
@@ -1814,6 +1844,8 @@ func explode(x: float, y: float, k: float = 1.0) -> void:
 	elif k >= 1.2:
 		sfx.play("sx_big_enemy", 1.0, 0.06, 1.0, 70)
 	var rs := sqrt(k)
+	if k >= 3.0: rumble(1.0, 1.0, 0.9)          # a boss going down
+	elif k >= 1.2: rumble(0.3, 0.05, 0.12)      # a big enemy
 	blast_sprite(x, y, k)
 	if k >= 1.2:
 		for i in (2 if k < 2.0 else 4):
