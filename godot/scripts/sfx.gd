@@ -15,7 +15,10 @@ const FILES := ["sx_armor_deflect.mp3", "sx_big_enemy.mp3", "sx_enemy_hit.mp3", 
 	"bio_medal0.wav", "bio_medal1.wav", "bio_medal2.wav", "bio_coin.wav", "bio_cancel.wav",
 	"bio_blip_wren.wav", "bio_blip_maro.wav", "bio_fold_in.wav", "bio_fold_out.wav",
 	"bio_laser_charge.wav", "bio_laser_fire.wav", "bio_alarm.wav",
-	"vo_warning.mp3", "vo_overgrowth.mp3", "vo_overgrowth_ready.mp3"]
+	"vo_warning.mp3", "vo_overgrowth.mp3", "vo_overgrowth_ready.mp3", "vo_chain1.mp3", "vo_chain2.mp3",
+	"vo_chain3.mp3", "vo_chain4.mp3", "vo_chain5.mp3", "vo_chain6.mp3", "vo_chain7.mp3", "vo_chain8.mp3",
+	"vo_chain9.mp3", "vo_chain_max.mp3", "vo_chain_lost.mp3", "vo_full_graft.mp3", "vo_last_ship.mp3",
+	"vo_stage_clear.mp3", "vo_extra_ship.mp3"]
 # song: file, where it starts, loop start and end (seconds), fade-in
 const SONGS := {
 	"title": ["title", 0.0, 23.02, 167.0192, 0.0],
@@ -45,6 +48,9 @@ var was_focus := false
 var laser_seen := {}   # laser instance id -> 0 charging, 1 burning
 var log_on := false   # --sfxlog prints what loads and plays (a check without speakers)
 var plays := 0
+var vo_p: AudioStreamPlayer   # the announcer's own player, so lines never stack (HTML say())
+var vo_pri := 0
+var vo_until := 0
 
 func _ready() -> void:
 	muted = DisplayServer.get_name() == "headless"
@@ -62,6 +68,8 @@ func _ready() -> void:
 		pool.append(p)
 	mus = AudioStreamPlayer.new()
 	add_child(mus)
+	vo_p = AudioStreamPlayer.new()
+	add_child(vo_p)
 
 # one effect: vol is linear (as in the HTML bank() calls), vary spreads the speed, gate_ms keeps a stream from stacking
 func play(k: String, vol: float, vary: float = 0.06, rate: float = 1.0, gate_ms: int = 0) -> void:
@@ -84,7 +92,21 @@ func play(k: String, vol: float, vary: float = 0.06, rate: float = 1.0, gate_ms:
 # The boss WARNING and Overgrowth cues also speak here (Claude's hooks, Dec 18): the HTML alarm() siren
 # plus Pat's recorded announcer lines. play() no-ops on a missing file, so these stay silent, not broken,
 # until bio_alarm.wav is rendered and the vo_*.mp3 clips are copied into audio/sfx/.
-func cue(what: String, _arg: String = "") -> void:
+# the announcer (HTML 03b-voice.js say()): a higher pri cuts off a lower line still talking,
+# an equal or lower one is skipped, so lines never step on each other.
+func say(k: String, pri: int) -> void:
+	if muted or not lib.has(k): return
+	var now := Time.get_ticks_msec()
+	if now < vo_until and pri <= vo_pri: return
+	vo_pri = pri
+	vo_p.stream = lib[k]
+	vo_p.volume_db = linear_to_db(0.9 * SFX_GAIN)
+	vo_p.pitch_scale = 1.0
+	vo_p.play()
+	vo_until = now + int(vo_p.stream.get_length() * 1000.0)
+	if log_on: print("SFX voice %s pri %d" % [k, pri])
+
+func cue(what: String, arg: String = "") -> void:
 	match what:
 		"banner": cue_k = minf(cue_k, 0.45); cue_tgt = 1.0; cue_rate = 0.55
 		"death": cue_k = minf(cue_k, 0.15); cue_tgt = 1.0; cue_rate = 0.45
@@ -93,9 +115,21 @@ func cue(what: String, _arg: String = "") -> void:
 		"warning":
 			cue_k = minf(cue_k, 0.45); cue_tgt = 1.0; cue_rate = 0.4
 			play("bio_alarm", 0.9, 0.0, 1.0, 4000)
-			play("vo_warning", 0.9, 0.0)
-		"overgrowth": play("vo_overgrowth", 0.9, 0.0)
-		"overgrowth_ready": play("vo_overgrowth_ready", 0.85, 0.0)
+			say("vo_warning", 4)
+		"overgrowth": say("vo_overgrowth", 5)
+		"overgrowth_ready": say("vo_overgrowth_ready", 4)
+		"chain":
+			var n := int(arg)
+			if n >= 10: say("vo_chain_max", 3)
+			elif n >= 1: say("vo_chain%d" % n, 2)
+		"chain_lost": say("vo_chain_lost", 3)
+		"full_graft": say("vo_full_graft", 4)
+		"last_ship": say("vo_last_ship", 2)
+		"stage_clear": say("vo_stage_clear", 4)
+		"extra_ship": say("vo_extra_ship", 3)
+		# stage_start: no clip fits yet (vo_stage2 says "Stage two. High orbit." and High Orbit
+		# carries no stage number, Pat Dec 17) — silent until a line is recorded for it.
+		# continue / game_over: no recorded lines exist; the songs carry those screens.
 
 # the song pulled down to lvl, then back up over rel seconds (big blasts, the boss's death)
 func duck(lvl: float, rel: float) -> void:
