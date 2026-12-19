@@ -44,6 +44,10 @@ var glow := true
 var rumble := true
 var crt := false
 const OPT_ROWS := ["MUSIC", "EFFECTS", "FLASHES", "STORY", "GLOW", "RUMBLE", "CRT", "BACK"]
+# Blackened Bronze (Pat, Dec 17; HO-08 #17): bronze hairlines and the spinning token cursor,
+# quiet bone rows, no wine highlight bars. Gold stays pickups only, so scores/CLEAR read bronze.
+const C_BRONZE := Color8(176, 124, 74)
+const C_BRONZE_DK := Color8(92, 64, 40)
 
 func _init(game) -> void:
 	g = game
@@ -306,13 +310,25 @@ func menu_tick(rows: Array) -> String:
 func _font() -> Font:
 	return ThemeDB.fallback_font
 
+# the spinning bronze token: a diamond turning on its vertical axis, the menu cursor
+func _token(cx: float, cy: float, a: float) -> void:
+	var w := 5.0 * absf(cos(vt * 3.2)) + 1.0
+	g.draw_colored_polygon(PackedVector2Array([Vector2(cx, cy - 7), Vector2(cx + w, cy), Vector2(cx, cy + 7), Vector2(cx - w, cy)]), Color(C_BRONZE, a))
+	g.draw_circle(Vector2(cx, cy), 1.4, Color(g.C_BONE, a))
+
+func _hairline(cx: float, y: float, half: float, a: float) -> void:
+	g.draw_rect(Rect2(cx - half, y, half * 2.0, 1), Color(C_BRONZE_DK, a))
+	g.draw_rect(Rect2(cx - half, y, 14, 1), Color(C_BRONZE, a))
+	g.draw_rect(Rect2(cx + half - 14, y, 14, 1), Color(C_BRONZE, a))
+
 func draw_rows(rows: Array, y0: float, a: float) -> void:
 	var f := _font()
 	for i in rows.size():
 		var on := i == row
 		var y := y0 + i * 22.0
 		if on:
-			g.draw_rect(Rect2(g.W / 2.0 - 70, y - 13, 140, 18), Color(g.C_WINE, 0.55 * a))
+			_token(g.W / 2.0 - 62, y - 4, a)
+			_hairline(g.W / 2.0, y + 5, 56, a * 0.8)
 		g.draw_string(f, Vector2(0, y), rows[i], HORIZONTAL_ALIGNMENT_CENTER, g.W, 11, Color(g.C_BONE if on else g.C_HUD, a * (1.0 if on else 0.6)))
 
 func draw() -> void:
@@ -330,7 +346,9 @@ func draw() -> void:
 				var r: String = OPT_ROWS[i]
 				var on := i == row
 				var y := 186.0 + i * 24.0 # 8 rows end at 354, clear of the instructions at 372 (HO-08)
-				if on: g.draw_rect(Rect2(60, y - 15, W - 120, 21), Color(g.C_WINE, 0.55 * a))
+				if on:
+					_token(64, y - 4, a)
+					_hairline(W / 2.0, y + 6, 118, a * 0.8)
 				var col := Color(g.C_BONE if on else g.C_HUD, a * (1.0 if on else 0.65))
 				if r == "BACK":
 					g.draw_string(f, Vector2(0, y), r, HORIZONTAL_ALIGNMENT_CENTER, W, 11, col)
@@ -355,23 +373,26 @@ func draw() -> void:
 				var r: Dictionary = shown[i]
 				var y := 206.0 + i * 21.0
 				var on := i == mark and view_weapon == weapon
-				if on: g.draw_rect(Rect2(52, y - 14, W - 104, 19), Color(g.C_WINE, a * (0.45 + 0.2 * sin(vt * 5.0))))
+				if on:
+					_token(56, y - 4, a)
+					_hairline(W / 2.0, y + 5, 124, a * (0.6 + 0.3 * sin(vt * 5.0)))
 				var col := Color(g.C_BONE if on else g.C_HUD, a * (1.0 if on or i < 3 else 0.7))
 				g.draw_string(f, Vector2(64, y), "%2d" % (i + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(col, col.a * 0.6))
 				g.draw_string(f, Vector2(96, y), r.n, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, col)
 				g.draw_string(f, Vector2(0, y), _commas(r.s), HORIZONTAL_ALIGNMENT_RIGHT, W - 104, 12, col)
-				if r.c: g.draw_string(f, Vector2(W - 100, y), "CLEAR", HORIZONTAL_ALIGNMENT_LEFT, -1, 7, Color(g.C_GOLD, a * 0.8))
+				if r.c: g.draw_string(f, Vector2(W - 100, y), "CLEAR", HORIZONTAL_ALIGNMENT_LEFT, -1, 7, Color(C_BRONZE, a * 0.95))
 			var pa := (0.75 + 0.25 * sin(vt * 4.0)) * a
 			g.draw_string(f, Vector2(0, 446), "LEFT / RIGHT: WEAPON   ·   PRESS RELEASE", HORIZONTAL_ALIGNMENT_CENTER, W, 9, Color(g.C_HUD, pa))
 		"names":
 			_head("NEW BEST", a)
-			g.draw_string(f, Vector2(0, 200), _commas(names.s), HORIZONTAL_ALIGNMENT_CENTER, W, 16, Color(g.C_GOLD, a))
+			g.draw_string(f, Vector2(0, 200), _commas(names.s), HORIZONTAL_ALIGNMENT_CENTER, W, 16, Color(C_BRONZE, a))
 			g.draw_string(f, Vector2(0, 222), "ENTER YOUR INITIALS", HORIZONTAL_ALIGNMENT_CENTER, W, 9, Color(g.C_HUD, a * 0.7))
 			for k in 3:
 				var x := W / 2.0 - 60.0 + k * 60.0
 				var on: bool = k == names.i
 				if on:
-					g.draw_rect(Rect2(x - 22, 252, 44, 52), Color(g.C_WINE, a * (0.5 + 0.2 * sin(vt * 6.0))))
+					g.draw_rect(Rect2(x - 22, 252, 44, 1), Color(C_BRONZE, a * (0.7 + 0.3 * sin(vt * 6.0))))
+					g.draw_rect(Rect2(x - 22, 303, 44, 1), Color(C_BRONZE, a * (0.7 + 0.3 * sin(vt * 6.0))))
 					var tc := Color(g.C_HUD, a * 0.6)
 					g.draw_colored_polygon(PackedVector2Array([Vector2(x, 240), Vector2(x + 6, 247), Vector2(x - 6, 247)]), tc)
 					g.draw_colored_polygon(PackedVector2Array([Vector2(x, 316), Vector2(x + 6, 309), Vector2(x - 6, 309)]), tc)
@@ -383,7 +404,7 @@ func _head(s: String, a: float) -> void:
 	var f := _font()
 	g.draw_string(f, Vector2(1, 151), s, HORIZONTAL_ALIGNMENT_CENTER, g.W, 24, Color(g.C_WINE, a))
 	g.draw_string(f, Vector2(0, 150), s, HORIZONTAL_ALIGNMENT_CENTER, g.W, 24, Color(g.C_BONE, a))
-	g.draw_rect(Rect2(g.W / 2.0 - 110, 162, 220, 1), Color(g.C_WINE, a))
+	_hairline(g.W / 2.0, 162, 110, a)
 
 static func _commas(n: int) -> String:
 	var s := str(n)
@@ -524,7 +545,7 @@ func _draw_hangar(a: float) -> void:
 			Color(r[1], a), 2.0)
 	g.draw_string(f, Vector2(1, 89), gun.name, HORIZONTAL_ALIGNMENT_CENTER, W, 34, Color(r[2], a))
 	g.draw_string(f, Vector2(0, 88), gun.name, HORIZONTAL_ALIGNMENT_CENTER, W, 34, Color(Color.WHITE, a))
-	g.draw_rect(Rect2(W / 2.0 - 95, 98, 190, 1), Color(g.C_WINE, a))
+	_hairline(W / 2.0, 98, 95, a)
 	# the two practice targets: a turning hexagon and a cross, in player cyan
 	for e in hg_targets:
 		var col := Color(Color8(0x9f, 0xd8, 0xff), (0.55 + 0.25 * sin(hg_t * 6.0 + e.d.ph)) * a)
