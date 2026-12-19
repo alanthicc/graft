@@ -2177,6 +2177,41 @@ func _reset() -> void:
 	rel_halos.clear(); shocks.clear(); stop_t = 0.0
 	for k in stats: stats[k] = 0
 
+# Two direct volleys of one gun at a plate count (vol 1 then 2, so both parities of the tier arrays fire),
+# counted by kind with damage summed. No sim steps: this pins what a volley is, not where it lands.
+func _gun_volleys(idx: int, plates: int, foc: bool) -> Dictionary:
+	_reset()
+	weapons.set_idx(idx)
+	in_focus = foc
+	focus = foc
+	var left := plates
+	for ri in 3:
+		for si in RING_N[ri]:
+			if left <= 0:
+				break
+			var q := Plate.new()
+			q.ring = ri
+			q.slot = si
+			q.fly = 0.0
+			rings[ri][si] = q
+			left -= 1
+	var out := {"tier": weapons.tier(), "plates": plate_count(), "big_n": 0, "pierce_n": 0, "sp_full": 0}
+	for q in 10:
+		if weapons.sp_full(q):
+			out["sp_full"] = int(out["sp_full"]) + 1
+	weapons.fire()
+	weapons.fire()
+	for b in bolts:
+		out[b.kind + "_n"] = int(out.get(b.kind + "_n", 0)) + 1
+		out[b.kind + "_dmg"] = float(out.get(b.kind + "_dmg", 0.0)) + b.dmg
+		if b.big:
+			out["big_n"] = int(out["big_n"]) + 1
+		if b.pierce:
+			out["pierce_n"] = int(out["pierce_n"]) + 1
+	in_focus = false
+	focus = false
+	return out
+
 func _run_fixtures() -> void:
 	# 1. heart contact kills, with plates or without
 	_reset()
@@ -2359,6 +2394,63 @@ func _run_fixtures() -> void:
 		for b in shots: seed_x = minf(seed_x, b.x)
 	_check("LEECH Focus siphon bends a pink seed in toward the heart", stats.grafts >= 1 or seed_x < pos.x + 30.0)
 	in_focus = false
+	# 10b. every gun at 18 and 30 plates (Claude #14 7858699819: the bot rarely holds that many, so the
+	# tier-2/3 arrays need fixtures of their own). Two volleys each, counts and damage exact.
+	var gv: Dictionary = _gun_volleys(0, 18, false)
+	_check("SPREAD at 18 plates: tier 2, 6 wing bolts over two volleys, no lance",
+		int(gv["tier"]) == 2 and int(gv.get("main_n", 0)) == 4 and int(gv.get("wing_n", 0)) == 6 and int(gv.get("lance_n", 0)) == 0)
+	gv = _gun_volleys(0, 30, false)
+	_check("SPREAD at 30 plates: tier 3 adds the 1.6 lance on the odd volley",
+		int(gv["tier"]) == 3 and int(gv.get("wing_n", 0)) == 6 and int(gv.get("lance_n", 0)) == 1 and absf(float(gv.get("lance_dmg", 0.0)) - 1.6) < 0.001)
+	gv = _gun_volleys(1, 18, false)
+	_check("TALON at 18 plates: 6 talon bolts over two volleys, no lance",
+		int(gv.get("talon_n", 0)) == 6 and int(gv.get("lance_n", 0)) == 0)
+	gv = _gun_volleys(1, 30, false)
+	_check("TALON at 30 plates: 6 talon bolts plus the lance",
+		int(gv.get("talon_n", 0)) == 6 and int(gv.get("lance_n", 0)) == 1)
+	gv = _gun_volleys(1, 18, true)
+	_check("TALON Focus at 18 plates: two piercing spears carrying 1.0 then 2.0",
+		int(gv.get("spear_n", 0)) == 2 and int(gv["pierce_n"]) == 2 and absf(float(gv.get("spear_dmg", 0.0)) - 3.0) < 0.001)
+	gv = _gun_volleys(1, 30, true)
+	_check("TALON Focus at 30 plates: spear damage 2.6 then 2.0",
+		int(gv.get("spear_n", 0)) == 2 and absf(float(gv.get("spear_dmg", 0.0)) - 4.6) < 0.001)
+	gv = _gun_volleys(2, 18, false)
+	_check("SEEKER at 18 plates: 6 lock darts over two volleys",
+		int(gv.get("lock_n", 0)) == 6 and absf(float(gv.get("lock_dmg", 0.0)) - 1.5) < 0.001)
+	gv = _gun_volleys(2, 30, false)
+	_check("SEEKER at 30 plates: the heavy centre dart makes 7",
+		int(gv.get("lock_n", 0)) == 7 and absf(float(gv.get("lock_dmg", 0.0)) - 2.3) < 0.001)
+	gv = _gun_volleys(3, 18, false)
+	_check("SHEAR at 18 plates: 6 blades a volley carrying 1.0 then 2.0",
+		int(gv.get("shear_n", 0)) == 12 and absf(float(gv.get("shear_dmg", 0.0)) - 3.0) < 0.001)
+	gv = _gun_volleys(3, 30, false)
+	_check("SHEAR at 30 plates: 6 blades a volley carrying 2.6 then 2.0",
+		int(gv.get("shear_n", 0)) == 12 and absf(float(gv.get("shear_dmg", 0.0)) - 4.6) < 0.001)
+	gv = _gun_volleys(3, 30, true)
+	_check("SHEAR Focus at 30 plates: a piercing scythe pair a volley",
+		int(gv.get("scythe_n", 0)) == 4 and int(gv["pierce_n"]) == 4 and absf(float(gv.get("scythe_dmg", 0.0)) - 6.9) < 0.001)
+	gv = _gun_volleys(4, 18, false)
+	_check("PEARL at 18 plates: 6 pearl darts, none big, 6 shell plates full",
+		int(gv.get("pearl_n", 0)) == 6 and int(gv["big_n"]) == 0 and int(gv["sp_full"]) == 6 and weapons.SP_PLATE.size() == 36)
+	gv = _gun_volleys(4, 30, false)
+	_check("PEARL at 30 plates: the big dart joins, 8 shell plates full",
+		int(gv.get("pearl_n", 0)) == 7 and int(gv["big_n"]) == 1 and int(gv["sp_full"]) == 8)
+	gv = _gun_volleys(5, 18, false)
+	_check("LEECH at 18 plates between grafts is still only the base shot",
+		int(gv.get("main_n", 0)) == 4 and int(gv.get("leech_n", 0)) == 0 and int(gv.get("leechmaw_n", 0)) == 0)
+	gv = _gun_volleys(5, 30, false)
+	_check("LEECH at 30 plates between grafts is still only the base shot",
+		int(gv.get("main_n", 0)) == 4 and int(gv.get("leech_n", 0)) == 0 and int(gv.get("leechmaw_n", 0)) == 0)
+	_reset(); weapons.set_idx(5); in_focus = false; focus = false
+	weapons.leech_depth = 3
+	weapons.fire()
+	weapons.fire()
+	var leech_dmg := 0.0
+	for b in bolts:
+		if b.kind == "leech" or b.kind == "leechmaw":
+			leech_dmg += b.dmg
+	_check("LEECH depth-3 frenzy volley: 5 helix bolts and the maw, 12 damage in all",
+		kind_n.call("leech") == 5 and kind_n.call("leechmaw") == 1 and absf(leech_dmg - 12.0) < 0.001)
 	weapons.set_idx(0)
 	print("FIXTURES %s (%d failed)" % ["OK" if _fails == 0 else "FAILED", _fails])
 
