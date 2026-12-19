@@ -18,7 +18,7 @@ const FILES := ["sx_armor_deflect.mp3", "sx_big_enemy.mp3", "sx_enemy_hit.mp3", 
 	"vo_warning.mp3", "vo_overgrowth.mp3", "vo_overgrowth_ready.mp3", "vo_chain1.mp3", "vo_chain2.mp3",
 	"vo_chain3.mp3", "vo_chain4.mp3", "vo_chain5.mp3", "vo_chain6.mp3", "vo_chain7.mp3", "vo_chain8.mp3",
 	"vo_chain9.mp3", "vo_chain_max.mp3", "vo_chain_lost.mp3", "vo_full_graft.mp3", "vo_last_ship.mp3",
-	"vo_stage_clear.mp3", "vo_extra_ship.mp3"]
+	"vo_stage_clear.mp3", "vo_extra_ship.mp3", "vo_high_orbit.mp3"]
 # song: file, where it starts, loop start and end (seconds), fade-in
 const SONGS := {
 	"title": ["title", 0.0, 23.02, 167.0192, 0.0],
@@ -127,8 +127,9 @@ func cue(what: String, arg: String = "") -> void:
 		"last_ship": say("vo_last_ship", 2)
 		"stage_clear": say("vo_stage_clear", 4)
 		"extra_ship": say("vo_extra_ship", 3)
-		# stage_start: no clip fits yet (vo_stage2 says "Stage two. High orbit." and High Orbit
-		# carries no stage number, Pat Dec 17) — silent until a line is recorded for it.
+		# Pat approved Dec 18: vo_high_orbit.mp3 is the "High orbit." phrase cut from vo_stage2.mp3
+		# (no stage number). say() no-ops until Claude commits the mp3+import; recipe on #14.
+		"stage_start": say("vo_high_orbit", 4)
 		# continue / game_over: no recorded lines exist; the songs carry those screens.
 
 # the song pulled down to lvl, then back up over rel seconds (big blasts, the boss's death)
