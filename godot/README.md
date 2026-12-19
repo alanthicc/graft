@@ -33,5 +33,6 @@ The first bot line also ends `peak_parts=N cap_drops=shots/parts`: the busiest e
 and effect pieces were refused at BULLET_CAP and PART_CAP (both 0 in normal play, Dec 19).
 Effects (blasts, smoke, sparks, chips, hit splashes, husks, boss death rings) live in `scripts/vfx.gd` (HO-09, Dec 19);
 game.gd keeps one-line forwards with the old names (`g.part`, `g.explode`, `g.splash`, `g.parts` ...), so callers
-are unchanged. Test-only frame grabs: `--frames=from:to:every --framedir=DIR` fast-forwards the bot and saves a frame
+are unchanged. Pickups (gold coins, graft cores, star medals) live in `scripts/pickups.gd` the same way (`g.drop_core`,
+`g.drop_medals`, `g.coins`, `g.cores`, `g.medals`); `medal_lv` and the dice stay on the game. Test-only frame grabs: `--frames=from:to:every --framedir=DIR` fast-forwards the bot and saves a frame
 at each game time (run under xvfb-run).
