@@ -644,6 +644,16 @@ func _ready() -> void:
 		elif a.begins_with("--motionproof="):
 			proof_out = a.substr(14)
 			autoplay = true
+		elif a.begins_with("--frames="):
+			# test only (HO-07 boss review): --frames=from:to:every --framedir=DIR fast-forwards the bot and saves a frame
+			# at each time (DIR/f_TTTT.png, game time in tenths)
+			var r := a.substr(9).split(":")
+			var x := float(r[0])
+			while x <= float(r[1]) + 0.001:
+				frame_at.append(x)
+				x += float(r[2])
+			autoplay = true
+		elif a.begins_with("--framedir="): frame_dir = a.substr(11)
 		elif a.begins_with("--gun="): weapons.set_idx(int(a.substr(6)))   # --gun=0..5: SPREAD TALON SEEKER SHEAR PEARL LEECH
 	if ("--bot" in args or "--test" in args) and not Array(args).any(func(a): return a.begins_with("--gun=")):
 		weapons.set_idx(0)   # the bot and the fixtures fly the default gun (SPREAD) unless told otherwise
@@ -717,6 +727,9 @@ func _bind_input() -> void:
 # left, a reversal right, a stop, Focus in while drifting, Focus out) one sim step per frame, and every second frame
 # is cropped round the ship and saved as prefix_NNN.png. Run once with --motion=new and once without to compare.
 var proof_out := ""
+var frame_at: Array = []
+var frame_dir := "/tmp"
+var frame_busy := false
 var proof_t := 0.0
 var proof_n := 0
 const PROOF_END := 3.2
@@ -817,6 +830,10 @@ func _process(delta: float) -> void:
 		if proof_t == 0.0:
 			enter_t = 0.0
 			pos = Vector2(W / 2.0, 470.0)
+	if not frame_at.is_empty():
+		if frame_busy: return
+		var gap: float = frame_at[0] - t
+		acc = clampf(gap, STEP, 3.0) if gap > STEP else STEP   # fast-forward between frames, one step onto each
 	_tick_shocks(delta)
 	while acc >= STEP:
 		if proof_out != "":
@@ -852,7 +869,16 @@ func _process(delta: float) -> void:
 				release(true)
 				og_test = -1.0
 	queue_redraw()
+	if not frame_at.is_empty() and t >= frame_at[0] - STEP * 0.5: _frame_save()
 	if shot_path != "" and t >= shot_at: _save_shot()
+
+func _frame_save() -> void:
+	frame_busy = true
+	var at: float = frame_at.pop_front()
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png("%s/f_%04d.png" % [frame_dir, int(round(at * 10))])
+	frame_busy = false
+	if frame_at.is_empty(): get_tree().quit()
 
 func _save_shot() -> void:
 	var path := shot_path
