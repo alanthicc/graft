@@ -17,7 +17,7 @@ extends RefCounted
 
 const SEC_X := {"port": 414.0, "stbd": -54.0, "chest": 180.0}
 const ADM2 := 0.82
-const HP := {"bay": 225.0, "batt": 140.0, "root": 150.0, "face": 250.0, "heart": 420.0}   # x0.88 on the hull parts (note 21 beats toward ~80 s no-death; was 255/160/170/280)
+const HP := {"bay": 225.0, "batt": 140.0, "root": 150.0, "face": 250.0, "heart": 340.0}   # x0.88 on the hull parts (note 21 beats toward ~80 s no-death; was 255/160/170/280)
 const CHEST_PLATE := {-1: Vector2(-59, 143), 1: Vector2(70, 139)}
 const FL := -90.0
 const FR := 450.0
@@ -446,19 +446,47 @@ func _act3(dt: float) -> void:
 	e.x += (180.0 - e.x) * minf(1.0, dt * 2.0)
 	e.y += ((186.0 if flinch_t > 0.0 else 200.0) - e.y) * minf(1.0, dt * 2.0)
 	if e.tt < 1.6: return
+	# THE BROKEN HALO (note 27, preview approved by Pat Dec 19 15:30 CST, docs/previews/2026-12-19): each phrase is
+	# 1 a bloom: eight petal streams of rice, odd ones curling clockwise and even ones the other way, so they weave;
+	# 2 a halo: a ring of seeds flies out, brakes to a stop round the heart, hangs, then breaks and falls in two arcs
+	#   that part below it, with one honest gap; 3 one slow aimed red spear that moves you off your line.
+	# Low on health: the same shapes, faster. Colours keep their meaning (pink grafts, red breaks).
 	if ring_t <= 0.0:
-		ring_t = 1.25 if low else 1.5
+		var k := 1.25 if low else 1.0
+		ring_t = 3.4 / k
 		egg_n += 1
-		var gap_a: float = PI / 2.0 + sin(egg_n * 0.55) * 1.1   # the gap turns side to side, always below the heart
-		var n := 26
-		for i in n:
-			var a: float = i * TAU / n
-			if absf(angle_difference(a, gap_a)) < 0.34: continue
-			g.fire(e.x, e.y + 10.0, a, 70.0, false, 2)
-			if low and i % 2 == 0: g.fire(e.x, e.y + 10.0, a, 112.0, false, 1)
-	st.every(e, "spear", 2.4 if low else 3.0, 1.6, func():
-		var a: float = g.aim(e.x, e.y)
-		_spear(e.x, e.y + 16.0, a, 236.0))
+		var rot: float = [0.0, 0.4, -0.3, 0.7][egg_n % 4]
+		var gap_a: float = PI / 2.0 + [0.0, 0.9, -0.8, 1.2][egg_n % 4] * 0.5
+		_halo_bloom(rot, k)
+		st.later(1.3 / k, func(): if _alive_act(3): _halo_ring(gap_a, k))
+		st.later(2.6 / k, func():
+			if _alive_act(3): _spear(e.x, e.y + 16.0, g.aim(e.x, e.y), 236.0 * k))
+
+func _halo_bloom(rot: float, k: float) -> void:
+	for j in 16:
+		st.later(j * 0.07 / k, func():
+			if not _alive_act(3): return
+			for p in 8:
+				var b = g.fire(e.x, e.y + 6.0, rot + p * PI / 4.0, 120.0 * k, false, 1)
+				if b != null:
+					b.av = 0.85 if p % 2 == 1 else -0.85
+					b.av_t = 2.4)
+
+func _halo_ring(gap_a: float, k: float) -> void:
+	var out_t := 1.0
+	for i in 32:
+		var a: float = i * TAU / 32.0
+		var fall: float = PI / 2.0 + (0.3 if cos(a) >= 0.0 else -0.3)
+		# the gap: seeds that would fall through the honest route are never fired
+		if absf(angle_difference(a, gap_a)) < 0.42: continue
+		var b = g.fire(e.x, e.y + 6.0, a, 190.0, false, 0)
+		if b == null: continue
+		b.acc = -Vector2(b.vx, b.vy).length() / out_t
+		b.mins = 0.0
+		b.go_t = out_t + 0.9 / k
+		b.go_a = fall
+		b.go_acc = 140.0 * k
+		b.go_max = 90.0 * k
 
 # ---------------------------------------------------------------- shot kinds (11a2c-bio-shots.js)
 
