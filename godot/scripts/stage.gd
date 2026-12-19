@@ -881,10 +881,31 @@ func _core_pod_draw(e) -> void:
 	g.glow(Vector2(cx, cy), 15.0 * sc, Color(1.0, 0.75, 0.3, 0.16 * br))
 	g.glow(Vector2(cx, cy), 6.0 * sc, Color(1.0, 0.88, 0.55, 0.28 * br))
 
-# the lancer: drops in, sways 52 either side, and every 4.4 s both orbs burn pink graftable beams straight down
-# (every other cycle they pinch in); a column of 4 seeds drops down the lane between them while they warn; a red
-# dart stream follows the burn
+# the lancer: drops in, and every 4.4 s both orbs burn pink graftable beams straight down (every other cycle
+# they pinch in); a column of 4 seeds drops down the lane between them while they warn; a red dart stream
+# follows the burn. Pat note17: no sine sway — it dwells at an authored anchor through warn+burn, leans toward
+# the next column as the beams die, then repositions and settles before the next warn, so the beam columns are
+# a placement puzzle. A side lancer's anchors mirror inward (the pair pinches toward centre together); the
+# dart triplet at q=3.7 is the one token aimed shot mid-transit.
 const LC_ORBS := [Vector2(28, 189), Vector2(65, 189)]   # the orange muzzle dot at each barrel end
+
+func lancer_pos(x: float, ty: float, tt: float) -> Vector2:
+	var seq := [Vector2(0, 0), Vector2(-52, 16), Vector2(44, -14), Vector2(52, 20), Vector2(-44, -12)]
+	if x < 120.0: seq = [Vector2(0, 0), Vector2(44, 16), Vector2(8, -14), Vector2(58, 20), Vector2(18, -12)]
+	elif x > 240.0: seq = [Vector2(0, 0), Vector2(-44, 16), Vector2(-8, -14), Vector2(-58, 20), Vector2(-18, -12)]
+	var at_i := func(i: int) -> Vector2:
+		var a: Vector2 = seq[i % seq.size()]
+		return Vector2(clampf(x + a.x, 45.0, W - 45.0), ty + a.y)
+	if tt < 0.6: return at_i.call(0)
+	var n := int(floor((tt - 0.6) / 4.4))
+	var q := fmod(tt - 0.6, 4.4)
+	if q >= 3.2:
+		var u := (q - 3.2) / 1.1
+		return at_i.call(n).lerp(at_i.call(n + 1), 0.06 + 0.94 * u * u * (3.0 - 2.0 * u))
+	if q > 2.9:
+		var u2 := (q - 2.9) / 0.3
+		return at_i.call(n).lerp(at_i.call(n + 1), 0.06 * u2 * u2 * (3.0 - 2.0 * u2))
+	return at_i.call(n)
 
 func lancer(x: float, o: Dictionary):
 	x = spread_x(x, 125.0)
@@ -895,19 +916,29 @@ func lancer(x: float, o: Dictionary):
 	f.hold = o.get("hold", 13.0)
 	f.boxes = [Vector3(0, -38, 28), Vector3(-19, 18, 11), Vector3(19, 18, 11), Vector3(-19, 55, 11), Vector3(19, 55, 11), Vector3(-19, 80, 11), Vector3(19, 80, 11)]
 	var ty: float = o.get("ty", 118.0)
-	var ph: float = g.rng.randf() * TAU
-	f.d = {"burst": 0, "charge": -9.0}
+	f.d = {"burst": 0, "charge": -9.0, "arrived": false, "y0": 0.0, "blend": 0.0}
 	f.drw = func(e): _draw_lancer(e)
 	f.upd = func(e, dt):
-		e.bk = bank_idx(e, 0.0 if e.t > e.hold else 26.0 * cos(0.5 * e.t + ph), 0.10, 3, dt)
 		if e.t > e.hold:
+			e.bk = bank_idx(e, 0.0, 0.10, 3, dt)
 			e.y -= minf(460.0, (e.t - e.hold) * 520.0) * dt
 			if e.y < -160.0: e.gone = true
 			return
-		e.y += minf(480.0 * dt, (ty - e.y) * minf(1.0, dt * 4.5))
-		e.x = x + 52.0 * sin(0.5 * e.t + ph) - 52.0 * sin(ph)
-		if e.y < ty - 20.0: return
+		if not e.d.arrived:
+			e.y += minf(480.0 * dt, (ty - e.y) * minf(1.0, dt * 4.5))
+			e.x = lancer_pos(x, ty, 0.0).x
+			e.bk = bank_idx(e, 0.0, 0.10, 3, dt)
+			if e.y < ty - 20.0: return
+			e.d.arrived = true
+			e.d.y0 = e.y
 		e.tt += dt
+		e.d.blend = minf(1.0, e.d.blend + dt / 0.8)
+		var pos := lancer_pos(x, ty, e.tt)
+		var bl: float = e.d.blend
+		e.x = pos.x
+		e.y = lerpf(e.d.y0, pos.y, bl * bl * (3.0 - 2.0 * bl))
+		# bank into the transit (Pat's banking rule), level on the dwell
+		e.bk = bank_idx(e, (lancer_pos(x, ty, e.tt + 0.08).x - pos.x) / 0.08, 0.10, 3, dt)
 		every(e, "beam", 4.4, 0.6, func():
 			var pinch: bool = e.d.burst % 2 == 1
 			e.d.burst += 1
@@ -916,8 +947,7 @@ func lancer(x: float, o: Dictionary):
 				later(k * 0.22, func():
 					if e.dead or e.gone: return
 					var by: float = at(e, "bio_lc_k3", 47, 189).y
-					var vx: float = 26.0 * cos(0.5 * e.t + ph)
-					g.fire(e.x, by, atan2(140.0, vx), Vector2(vx, 140.0).length(), false, 0))
+					g.fire(e.x, by, PI / 2.0, 140.0, false, 0))   # straight down the lane: the dwell is still
 			for i in 2:
 				var s := 1.0 if i == 1 else -1.0
 				var orb: Vector2 = LC_ORBS[i]
@@ -958,6 +988,29 @@ func mg_pt(e, u: float, v: float) -> Vector2:
 func mg_phase(e) -> float:
 	return -1.0 if e.tt < 0.4 else fmod(e.tt - 0.4, MG_CYC)
 
+# Pat notes 17+31: no sine sway — the gunship dwells at a flank anchor through its 4.2 s pattern cycle
+# (turrets, spine fan, dart pair), leans after the darts, then crosses to the next anchor and settles before
+# the turrets open again. Slow and weighty: one anchor per cycle, a low press and a high crossing in the
+# sequence. Turrets track during transit (they read the parent position); the main pattern fires from dwell.
+func gunship_pos(x: float, ty: float, tt: float) -> Vector2:
+	var seq := [Vector2(0, 0), Vector2(-58, 18), Vector2(58, -16), Vector2(0, 22), Vector2(-58, -12)]
+	var at_i := func(i: int) -> Vector2:
+		var a: Vector2 = seq[i % seq.size()]
+		return Vector2(clampf(x + a.x, 105.0, W - 105.0), ty + a.y)
+	if tt < 0.4: return at_i.call(0)
+	var n := int(floor((tt - 0.4) / MG_CYC))
+	var q := fmod(tt - 0.4, MG_CYC)
+	if q < 0.5 and n > 0:
+		var u := (q + 0.75) / 1.25
+		return at_i.call(n - 1).lerp(at_i.call(n), 0.06 + 0.94 * u * u * (3.0 - 2.0 * u))
+	if q >= 3.45:
+		var u2 := (q - 3.45) / 1.25
+		return at_i.call(n).lerp(at_i.call(n + 1), 0.06 + 0.94 * u2 * u2 * (3.0 - 2.0 * u2))
+	if q > 3.2:
+		var u3 := (q - 3.2) / 0.25
+		return at_i.call(n).lerp(at_i.call(n + 1), 0.06 * u3 * u3 * (3.0 - 2.0 * u3))
+	return at_i.call(n)
+
 static func mg_port(q: float, i: int) -> float:
 	var a := 1.65 + i * 0.15
 	if q < a: return 0.0
@@ -989,9 +1042,8 @@ func gunship(x: float, o: Dictionary):
 	f.hold = o.get("hold", 9.0)
 	f.boxes = [Vector3(0, -18 * MG_S, 40 * MG_S), Vector3(0, 22 * MG_S, 30 * MG_S), Vector3(0, 54 * MG_S, 15 * MG_S)]
 	var ty: float = o.get("ty", 160.0)   # lower than 122 so the bigger hull sits where Pat drew it
-	var ph: float = g.rng.randf() * TAU
 	var plates: Array = MG.plates
-	f.d = {"thr": 1.0, "pl": 0, "falls": [], "fan": -1, "dart": -1, "tur": []}
+	f.d = {"thr": 1.0, "pl": 0, "falls": [], "fan": -1, "dart": -1, "tur": [], "arrived": false, "y0": 0.0, "blend": 0.0}
 	f.upd = func(e, dt):
 		for q in e.d.falls:
 			var k := pow(0.97, dt * 60.0)
@@ -1013,12 +1065,21 @@ func gunship(x: float, o: Dictionary):
 			e.y -= minf(340.0, (e.t - e.hold) * 360.0) * dt
 			if e.y < -140.0 * MG_S: e.gone = true
 			return
-		var dy := minf(400.0 * dt, (ty - e.y) * minf(1.0, dt * 3.5))
-		e.y += dy
-		e.d.thr += ((1.6 if dy / dt > 60.0 else 0.55) - e.d.thr) * minf(1.0, dt * 5.0)
-		e.x = x + sin(e.t * 0.55 + ph) * 20.0 * minf(1.0, e.t / 2.0)
-		if e.y < ty - 25.0: return
+		if not e.d.arrived:
+			var dy := minf(400.0 * dt, (ty - e.y) * minf(1.0, dt * 3.5))
+			e.y += dy
+			e.d.thr += ((1.6 if dy / dt > 60.0 else 0.55) - e.d.thr) * minf(1.0, dt * 5.0)
+			e.x = gunship_pos(x, ty, 0.0).x
+			if e.y < ty - 25.0: return
+			e.d.arrived = true
+			e.d.y0 = e.y
 		e.tt += dt
+		e.d.blend = minf(1.0, e.d.blend + dt / 0.8)
+		var pos := gunship_pos(x, ty, e.tt)
+		var bl: float = e.d.blend
+		e.x = pos.x
+		e.y = lerpf(e.d.y0, pos.y, bl * bl * (3.0 - 2.0 * bl))
+		e.d.thr += ((1.1 if absf(gunship_pos(x, ty, e.tt + 0.08).x - pos.x) > 0.5 else 0.55) - e.d.thr) * minf(1.0, dt * 5.0)
 		var q := mg_phase(e)
 		if q < 0.0: return
 		var cyc := int(floor((e.tt - 0.4) / MG_CYC))
