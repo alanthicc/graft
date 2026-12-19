@@ -30,22 +30,22 @@ var demo := false               # the hangar show: targets spark, nothing sounds
 const WPN := [
 	{"name": "SPREAD", "a": "A wide fan of bolts.", "b": "Focus pinches it tight. A heavy lance at full graft.",
 		"ramp": [Color8(0xea, 0xfc, 0xff), Color8(0x9b, 0xe9, 0xff), Color8(0x3f, 0xd2, 0xff), Color8(0x2b, 0xd6, 0xe8), Color8(0x0f, 0x6f, 0x94)],
-		"mz": [0, 1], "focus_k": 0.45},
+		"mz": [0, 1], "focus_k": 0.62},
 	{"name": "TALON", "a": "Heavy bolts, packed close.", "b": "Focus fuses them into one piercing spear.",
 		"ramp": [Color8(0xf2, 0xfb, 0xff), Color8(0xdc, 0xec, 0xff), Color8(0x4a, 0x8c, 0xff), Color8(0x2a, 0x5c, 0xd8), Color8(0x1d, 0x3f, 0x9a)],
-		"mz": [2, -1], "focus_k": 0.55},
+		"mz": [2, -1], "focus_k": 0.7},
 	{"name": "SEEKER", "a": "Darts that seek out weak points.", "b": "Focus piles them all onto one target.",
 		"ramp": [Color8(0xf4, 0xf1, 0xff), Color8(0xcf, 0xc6, 0xff), Color8(0x9a, 0x88, 0xff), Color8(0x6f, 0x5f, 0xe0), Color8(0x3d, 0x2f, 0x8f)],
-		"mz": [1, 0], "focus_k": 0.37},
+		"mz": [1, 0], "focus_k": 0.55},
 	{"name": "SHEAR", "a": "Short-range blades. Fly in close.", "b": "Focus: crossing arcs. Close kills pay more.",
 		"ramp": [Color8(0xf4, 0xff, 0xfa), Color8(0x7d, 0xff, 0xc8), Color8(0x5c, 0xf0, 0xb0), Color8(0x2f, 0xb6, 0x7c), Color8(0x13, 0x7a, 0x55)],
-		"mz": [-1, 2], "focus_k": 0.55},
+		"mz": [-1, 2], "focus_k": 0.7},
 	{"name": "PEARL", "a": "Fine pearl darts.", "b": "Focus: each full plate becomes a drone that fires.",
 		"ramp": [Color8(0xff, 0xff, 0xff), Color8(0xf4, 0xf8, 0xff), Color8(0xc9, 0xd6, 0xf2), Color8(0x8f, 0x9d, 0xbd), Color8(0x5d, 0x6b, 0x8c)],
-		"mz": [1, 0], "focus_k": 0.45},
+		"mz": [1, 0], "focus_k": 0.62},
 	{"name": "LEECH", "a": "Base shot. Grafting wakes the frenzy.", "b": "Focus siphon pulls pink seeds in.",
 		"ramp": [Color8(0xff, 0xf0, 0xff), Color8(0xe0, 0xb0, 0xff), Color8(0xa4, 0x3c, 0xff), Color8(0x6d, 0x1f, 0xd1), Color8(0x34, 0x10, 0x5f)],
-		"mz": [2, 2], "focus_k": 0.45},
+		"mz": [2, 2], "focus_k": 0.62},
 ]
 
 func _init(game) -> void:
@@ -699,7 +699,7 @@ func tick_bolts(dt: float) -> void:
 			var f = _shot_target(s.x, s.y, 2.0)
 			if f != null:
 				var dmg: float = s.dmg * (_shear_fall(s) if s.kind == "shear" else 1.0)
-				_land(s, f, dmg, s.kind == "lance" or s.dmg >= 1.5)
+				_land(s, f, dmg, s.kind == "lance" or s.dmg >= 1.5 or (s.kind == "main" and g.fxr.randf() < 0.5))
 				s.dead = true
 		if not s.dead and s.y > -20.0 and s.y < g.H + 20.0 and s.x > -g.PAN - 20.0 and s.x < g.W + g.PAN + 20.0:
 			keep.append(s)
@@ -737,7 +737,9 @@ func draw_bolts() -> void:
 		var c := Vector2(s.x, s.y)
 		match s.kind:
 			"main":
-				_straight(s, r, 30.0 if g.focus else 24.0, 1.0)
+				# bigger and brighter (Pat note16 Dec 19: "player shots feel small and a non visual spectacle")
+				_straight(s, r, 38.0 if g.focus else 32.0, 1.55)
+				g.draw_circle(c + Vector2(0, -6), 1.6, r[0])
 			"wing", "talon", "pearl":
 				_straight(s, r, 28.0, 1.35 if s.kind == "pearl" and s.big else 1.0)
 				if s.kind == "pearl":

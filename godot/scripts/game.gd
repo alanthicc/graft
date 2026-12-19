@@ -15,9 +15,9 @@ const STEP := 1.0 / 120.0              # fixed simulation step; input is read ev
 
 # The Hunter
 const START := Vector2(180, 560)
-const SPEED := 215.0
+const SPEED := 225.0
 const FOCUS_K := 0.45
-const RING_WEIGHT := 0.08              # speed x (1 - 0.08 per ring started)
+const RING_WEIGHT := 0.0               # plates no longer slow the ship (Pat note16 Dec 19: "Hunter feels sluggish")
 const SHOT_EVERY := 0.07
 const SHOT_SPEED := 1000.0
 const RESPAWN := 1.6
@@ -182,6 +182,7 @@ class Foe:
 	var after_die: Callable             # called once it is dead, after the usual blast and score (a family's payoff)
 	var hit_at: Callable                # (foe, x, y, dmg) before each hit lands: what you shoot is what breaks
 	var thru: bool = false              # armour (the vault): main shots scratch it and fly on; only release shards hurt it
+	var hit_t: float = -9.0             # game time of the last hit, for the white hit flash (Pat note16)
 	var tag: String = ""                # a name the timeline gates look for ("warden")
 	var svx: float = 0.0
 	var value: int = 100
@@ -1089,12 +1090,33 @@ func add_plate(bx: float, by: float, frenzy: bool = true) -> bool:
 	g.fy = by
 	rings[p.x][p.y] = g
 	sfx.play("sx_graft", 0.9, 0.03, pow(2.0, minf(streak, 7) / 12.0), 30)   # climbs the graze ladder, +7 semitones at most
+	graft_feel(bx, by)
 	chain_t = CHAIN_TIME
 	stats.grafts += 1
 	if frenzy: weapons.on_graft(bx, by)   # a graft wakes LEECH (a core's gift of plates does not)
 	add_score(40.0 * chain_mult() * streak_mult())
 	bump_streak()
 	return true
+
+# the catch you can feel (Pat note19 Dec 19: "Grafting currently has no feel"): a pink pop where the seed is
+# caught, a flare on the graze ring, a tick of rumble that climbs with the streak; the plate snaps into its
+# slot with a bone-white spark when it lands (see _tick_shell)
+const GRAFT_PINK := [Color8(0xff, 0xf2, 0xfa), Color8(0xff, 0xb8, 0xdc), Color8(0xff, 0x6e, 0xc0), Color8(0xd8, 0x3c, 0x9a), Color8(0x7a, 0x1c, 0x5c)]
+func graft_feel(bx: float, by: float) -> void:
+	graze_flash = 1.0
+	if parts.size() < 900:
+		part(bx, by, 0.0, 0.0, 0.16, 9.0, "bloom", Color(GRAFT_PINK[2], 0.55))
+		part(bx, by, 0.0, 0.0, 0.1, 4.0, "bloom", GRAFT_PINK[0])
+		var rq = _part_r(bx, by, 0.0, 0.0, 0.18, 13.0, "ring", GRAFT_PINK)
+		rq.col = Color(GRAFT_PINK[1], 0.8)
+		spark(bx, by, 5, GRAFT_PINK[1], 120.0)
+	var n := minf(streak, 7)
+	rumble(0.22 + n * 0.04, 0.05 + n * 0.02, 0.06)
+
+func _plate_snap(p: Vector2) -> void:
+	if parts.size() < 900:
+		part(p.x, p.y, 0.0, 0.0, 0.12, 6.0, "bloom", Color(C_BONE, 0.7))
+		spark(p.x, p.y, 3, C_BONE, 70.0)
 
 func break_plate(ri: int, si: int) -> void:
 	rings[ri][si] = null
@@ -1382,7 +1404,9 @@ func _tick_shell(dt: float) -> void:
 	for i in 3: ring_rot[i] = fmod(ring_rot[i] + RING_SPIN[i] * dt, TAU)
 	for ri in 3:
 		for g in rings[ri]:
-			if g != null and g.fly > 0.0: g.fly = maxf(0.0, g.fly - dt)
+			if g != null and g.fly > 0.0:
+				g.fly = maxf(0.0, g.fly - dt)
+				if g.fly <= 0.0 and alive: _plate_snap(slot_pos(g.ring, g.slot))
 	var pc := plate_count()
 	if pc == 36 and full_t == 0.0 and alive: audio_cue("full_graft")
 	full_t = full_t + dt if pc == 36 else 0.0
@@ -1403,6 +1427,7 @@ func _tick_bolts(dt: float) -> void:
 func damage(f: Foe, d: float) -> void:
 	if f.invuln or f.dying: return
 	f.hp -= d
+	f.hit_t = t
 	if f.hp <= 0.0 and not f.dead:
 		f.dead = true
 		if f.on_die.is_valid(): f.on_die.call(f)
@@ -1966,12 +1991,12 @@ func _run_fixtures() -> void:
 	laser(src, 0.0, 0.0, PI / 2, 0.0, 0.0, 1.0, 3.0, false)
 	for i in 10: sim(STEP)
 	_check("a beam's core is lethal", stats.deaths == 1)
-	# 8. Focus slows to 0.45 and rings slow the ship
+	# 8. Focus slows to the gun's focus_k; plates no longer slow the ship (Pat note16 Dec 19)
 	_reset()
 	in_move = Vector2(1, 0); in_focus = true
 	var x0 := pos.x
 	for i in 120: sim(STEP)
-	_check("Focus speed is 215 x 0.45", absf((pos.x - x0) - 215.0 * 0.45) < 0.5)
+	_check("Focus speed is SPEED x focus_k", absf((pos.x - x0) - SPEED * weapons.focus_k()) < 0.5)
 	in_move = Vector2.ZERO; in_focus = false
 	# 9. a full shell held 4 s arms Overgrowth; letting it all go wipes the bullets and pays 10000 x chain
 	_reset()
@@ -2479,8 +2504,11 @@ func _draw() -> void:
 		var c3 := Vector2(f.x, f.y)
 		if f.draw_kind == "none": continue
 		elif f.drw.is_valid(): f.drw.call(f)
-		elif f.banked: _spr(f.key + str(f.bk + 3), c3)
-		else: _spr(f.key, c3)
+		else:
+			# a white hit flash for two frames after each hit, so every shot that lands reads (Pat note16)
+			var hm := Color(1.7, 1.65, 1.6) if t - f.hit_t < 0.035 else Color.WHITE
+			if f.banked: _spr(f.key + str(f.bk + 3), c3, 1.0, hm)
+			else: _spr(f.key, c3, 1.0, hm)
 	_draw_warnings()
 	_draw_parts()
 	hunter.draw_rags()
