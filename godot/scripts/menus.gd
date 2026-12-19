@@ -329,7 +329,7 @@ func draw() -> void:
 			for i in OPT_ROWS.size():
 				var r: String = OPT_ROWS[i]
 				var on := i == row
-				var y := 210.0 + i * 26.0
+				var y := 186.0 + i * 24.0 # 8 rows end at 354, clear of the instructions at 372 (HO-08)
 				if on: g.draw_rect(Rect2(60, y - 15, W - 120, 21), Color(g.C_WINE, 0.55 * a))
 				var col := Color(g.C_BONE if on else g.C_HUD, a * (1.0 if on else 0.65))
 				if r == "BACK":
