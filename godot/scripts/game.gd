@@ -257,6 +257,7 @@ var vic_test := -1.0
 var warn_test := -1.0
 var bolt_test := -1.0
 var acc := 0.0
+var stop_t := 0.0                      # hit stop left (real time): a release holds the game a beat
 var slow_t := 0.0                      # seconds of slow motion left (real time)
 var slow_k := 1.0                      # game speed while it lasts
 
@@ -721,7 +722,10 @@ func _process(delta: float) -> void:
 	if slow_t > 0.0:
 		slow_t = maxf(0.0, slow_t - delta)
 		acc += minf(delta, 0.1) * slow_k
+	elif stop_t > 0.0:
+		stop_t = maxf(0.0, stop_t - delta)   # a release's hit stop: the game holds for a beat
 	else: acc += minf(delta, 0.1)
+	_tick_shocks(delta)
 	while acc >= STEP:
 		if autoplay: _bot_input()
 		else: _read_input()
@@ -1026,8 +1030,13 @@ func release(all: bool) -> void:
 	# and wipes every enemy bullet it passes over, R = 50 + 4N; a short moment you can't be hit; a soft flash at 6+
 	var R := 50.0 + 4.0 * n
 	_halo_sweep(pos.x, pos.y, R * 0.65 + 4.0)
-	rel_waves.append({"a": 0.0, "R": R})
+	rel_waves.append({"a": 0.0, "R": R, "halo": n >= 6})
 	guard_t = maxf(guard_t, 0.35)
+	# as strong as the HTML (Pat's note Dec 18 6:19 PM: "very toned down"): the screen bends round a shockwave,
+	# a gold blast disc under the ring, a glow left at its full reach, a shake and a hit stop that grow with the plates
+	shock(pos.x, pos.y, 0.5 + n / 30.0, 0.5 + n / 60.0)
+	shake = maxf(shake, 0.05 + n * 0.006)
+	stop_t = maxf(stop_t, 0.03 + n * 0.003)
 	if n >= 6: flash = maxf(flash, minf(0.28, 0.06 + n * 0.006))
 	stats.releases += 1
 	stats.plates_thrown += n
@@ -1046,6 +1055,7 @@ var og_waves: Array = []               # {x, y, a, s, al}: gold rings rolling ou
 
 func og_wave(x: float, y: float, sc: float, al: float) -> void:
 	og_waves.append({"x": x, "y": y, "a": 0.0, "s": sc, "al": al})
+	shock(x, y, sc, al)
 
 func overgrowth(x: float, y: float) -> void:
 	og_ready = false
@@ -1075,6 +1085,59 @@ func overgrowth(x: float, y: float) -> void:
 	audio_cue("overgrowth")
 
 var rel_waves: Array = []
+var rel_halos: Array = []              # the glow a big release leaves at its full reach
+const C_REL := Color8(0xff, 0xd7, 0x9a)
+var shocks: Array = []                 # screen-bending shockwaves {x, y, t, life, s} (HTML 00b-post.js wave())
+var shock_rect: ColorRect
+
+func shock(x: float, y: float, sc: float, life: float) -> void:
+	if shocks.size() >= 8: shocks.pop_front()
+	shocks.append({"x": x, "y": y, "t": 0.0, "life": life, "s": sc})
+
+func _tick_shocks(delta: float) -> void:
+	if shock_rect == null:
+		shock_rect = ColorRect.new()
+		shock_rect.size = Vector2(W, H)
+		shock_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var sh := Shader.new()
+		sh.code = """shader_type canvas_item;
+uniform sampler2D screen_tex : hint_screen_texture, filter_nearest;
+uniform vec4 wv[8];
+uniform int nw;
+uniform float aspect;
+void fragment() {
+	vec2 u = SCREEN_UV;
+	for (int i = 0; i < 8; i++) {
+		if (i >= nw) break;
+		vec4 w = wv[i];
+		vec2 d = u - w.xy; d.x *= aspect;
+		float r = length(d);
+		float q = (r - w.z) / 0.045;
+		float f = exp(-q * q) * w.w;
+		if (r > 0.0001) u -= vec2(d.x / aspect, d.y) / r * f * 0.022;
+	}
+	COLOR = texture(screen_tex, u);
+}"""
+		var m := ShaderMaterial.new()
+		m.shader = sh
+		shock_rect.material = m
+		add_child(shock_rect)
+	for w in shocks: w.t += delta
+	shocks = shocks.filter(func(w): return w.t < w.life)
+	shock_rect.visible = not shocks.is_empty()
+	if not shock_rect.visible: return
+	var wv := PackedVector4Array()
+	for i in 8:
+		if i < shocks.size():
+			var w: Dictionary = shocks[i]
+			var k: float = w.t / w.life
+			wv.append(Vector4((w.x - round(pan)) / W, w.y / H, (14.0 + k * 150.0 * w.s) / H, w.s * pow(1.0 - k, 1.6)))
+		else: wv.append(Vector4.ZERO)
+	var mat: ShaderMaterial = shock_rect.material
+	mat.set_shader_parameter("wv", wv)
+	mat.set_shader_parameter("nw", shocks.size())
+	mat.set_shader_parameter("aspect", W / H)
+
 var guard_t := 0.0
 
 func _halo_sweep(x: float, y: float, r: float) -> void:
@@ -1090,7 +1153,11 @@ func _tick_og(dt: float) -> void:
 	for w in rel_waves:
 		w.a += dt
 		if alive: _halo_sweep(pos.x, pos.y, w.R * (0.65 + 0.4 * minf(1.0, w.a / 0.4)) + 4.0)
+	for w in rel_waves:
+		if w.a >= 0.4 and w.halo: rel_halos.append({"a": 0.0, "R": w.R})
 	rel_waves = rel_waves.filter(func(w): return w.a < 0.4)
+	for h in rel_halos: h.a += dt
+	rel_halos = rel_halos.filter(func(h): return h.a < 0.35)
 	for w in og_waves: w.a += dt
 	og_waves = og_waves.filter(func(w): return w.a < 0.9)
 	if not og_fx.is_empty():
@@ -1111,8 +1178,12 @@ func _tick_og(dt: float) -> void:
 func _draw_og_under() -> void:
 	# the release wave: the edge of what it is clearing
 	for w in rel_waves:
-		var k: float = w.a / 0.4
-		draw_arc(pos, w.R * (0.65 + 0.4 * k) + 4.0, 0.0, TAU, 64, Color(Color8(0xff, 0xe2, 0xa8), 0.75 * (1.0 - k)), 2.0 + 3.0 * (1.0 - k))
+		var k: float = 1.0 - w.a / 0.4          # 1 at the release, 0 at its full reach (the HTML's life fraction)
+		var wr: float = w.R * (1.05 - k * 0.4)
+		draw_circle(pos, wr, Color(C_REL, k * 0.2))
+		draw_arc(pos, wr, 0.0, TAU, 72, Color(C_REL, k * 0.7), 2.0 + 4.0 * k)
+	for h in rel_halos:
+		draw_circle(pos, h.R * 1.05, Color(C_REL, 0.12 * (1.0 - h.a / 0.35)))
 	# gold rings (drawn with the boss shockwaves, under the bullets)
 	for w in og_waves:
 		var k: float = w.a / 0.9
@@ -2019,6 +2090,7 @@ func _reset() -> void:
 	pos = START; alive = true; inv = 0.0; enter_t = 0.0; lives = LIVES; score = 0; chain = 0; streak = 0
 	heat = 0.0; shell_k = 1.0; stage.enabled = false
 	og_fx = {}; og_waves.clear(); og_ready = false; full_t = 0.0; victory = {}; rel_waves.clear(); guard_t = 0.0
+	rel_halos.clear(); shocks.clear(); stop_t = 0.0
 	for k in stats: stats[k] = 0
 
 func _run_fixtures() -> void:

@@ -20,9 +20,14 @@ var font: Font
 
 class Band extends Node2D:
 	var w := 360.0
-	var stripe := Callable()
 	func _draw() -> void:
 		draw_rect(Rect2(0, 0, w, MAIN_H), YEL)
+
+# the hazard stripes go on after the letters are cut, so the letters stop flat against them (Pat's note Dec 18)
+class Stripes extends Node2D:
+	var w := 360.0
+	var stripe := Callable()
+	func _draw() -> void:
 		stripe.call(self, 0.0, 0.0, w, STRIP_H, INK, YEL)
 		stripe.call(self, 0.0, MAIN_H - STRIP_H, w, STRIP_H, INK, YEL)
 
@@ -34,17 +39,18 @@ class Letters extends Node2D:
 	var w := 360.0
 	func _draw() -> void:
 		var h := MAIN_H - STRIP_H * 2.0
-		var fs := int(round(h / 0.72))
+		var fs := int(round(h / 0.66))   # caps a little taller than the gap: the stripes trim them flat
 		var tw: float = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 		var k: float = period / maxf(1.0, tw)
 		var x := -scroll - period
 		while x < w:
-			draw_set_transform(Vector2(x, STRIP_H + h), 0.0, Vector2(k, 1.0))
+			draw_set_transform(Vector2(x, STRIP_H + h + 3.0), 0.0, Vector2(k, 1.0))
 			draw_string(font, Vector2(0, 0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color.WHITE)
 			x += period
 		draw_set_transform(Vector2.ZERO)
 
 var letters: Letters
+var strips: Stripes
 var was_on := false
 
 func _init(game) -> void:
@@ -59,7 +65,9 @@ func _init(game) -> void:
 	vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	band = Band.new()
 	band.w = g.W
-	band.stripe = stripes
+	strips = Stripes.new()
+	strips.w = g.W
+	strips.stripe = stripes
 	letters = Letters.new()
 	letters.font = font
 	letters.w = g.W
@@ -70,8 +78,10 @@ func _init(game) -> void:
 	letters.material = mat
 	band.scale = Vector2(SS, SS)
 	letters.scale = Vector2(SS, SS)
+	strips.scale = Vector2(SS, SS)
 	vp.add_child(band)
 	vp.add_child(letters)
+	vp.add_child(strips)
 	g.add_child(vp)
 
 # diagonal hazard stripes in a strip: fg bars on a bg field, 20 apart and 10 wide (screen px in the HTML)
@@ -87,7 +97,8 @@ func stripes(ci: CanvasItem, x: float, y: float, w: float, h: float, fg: Color, 
 		sx += step
 
 func wants(p: Dictionary) -> bool:
-	return not p.is_empty() and (p.a == "OSSUARY" or p.a == "THE PALE ADMIRAL")
+	# the end boss only (Pat's note Dec 18: "Dont need a Warning here for the mid boss, reserve it for the end boss")
+	return not p.is_empty() and p.a == "THE PALE ADMIRAL"
 
 func tick() -> void:
 	# repaint the band only while a warning shows
@@ -102,6 +113,7 @@ func tick() -> void:
 	letters.scroll = fmod(g.plate.t * 95.0, letters.period)
 	band.queue_redraw()
 	letters.queue_redraw()
+	strips.queue_redraw()
 
 func _ease(u: float) -> float:
 	u = clampf(u, 0.0, 1.0)
@@ -127,7 +139,9 @@ func draw() -> void:
 		var fs := 26
 		var tw: float = font.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 		var k: float = wp / maxf(1.0, tw)
-		var ty: float = yy + 28.0
+		# centred in the black between the hazard edge and the band (Pat's note Dec 18): the top bar's edge is on top,
+		# the bottom bar's on the bottom
+		var ty: float = yy + (31.0 if row[3] == yy else 25.0)
 		var x: float = sx - wp + off
 		while x < sx + W:
 			g.draw_set_transform(Vector2(x, ty), 0.0, Vector2(k, 1.0))
