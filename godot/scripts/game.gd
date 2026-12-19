@@ -2093,6 +2093,64 @@ func _run_fixtures() -> void:
 			leech_dmg += b.dmg
 	_check("LEECH depth-3 frenzy volley: 5 helix bolts and the maw, 12 damage in all",
 		kind_n.call("leech") == 5 and kind_n.call("leechmaw") == 1 and absf(leech_dmg - 12.0) < 0.001)
+	# 10c. HO-03 (#17): the rest of the plate ladder, 0/6/36, so every gun is pinned at every tier
+	# boundary (0/6/18/30/36). Same two-volley counts; arithmetic re-derived from weapons.gd.
+	var gun_names := ["SPREAD", "TALON", "SEEKER", "SHEAR", "PEARL", "LEECH"]
+	for gi in 6:
+		gv = _gun_volleys(gi, 0, false)
+		var sig := 0
+		for kind in ["wing", "talon", "lance", "spear", "lock", "shear", "scythe", "pearl", "leech", "leechmaw"]:
+			sig += int(gv.get(kind + "_n", 0))
+		_check("%s at 0 plates is only the twin base shot" % gun_names[gi],
+			int(gv["tier"]) == 0 and int(gv["plates"]) == 0 and int(gv.get("main_n", 0)) == 4 and sig == 0)
+	gv = _gun_volleys(0, 6, false)
+	_check("SPREAD at 6 plates: tier 1, 4 wing bolts over two volleys, no lance",
+		int(gv["tier"]) == 1 and int(gv.get("wing_n", 0)) == 4 and int(gv.get("lance_n", 0)) == 0)
+	gv = _gun_volleys(1, 6, false)
+	_check("TALON at 6 plates: 4 talon bolts carrying 2.0 in all",
+		int(gv.get("talon_n", 0)) == 4 and absf(float(gv.get("talon_dmg", 0.0)) - 2.0) < 0.001)
+	gv = _gun_volleys(1, 6, true)
+	_check("TALON Focus at 6 plates: two piercing spears carrying 1.0 each",
+		int(gv.get("spear_n", 0)) == 2 and int(gv["pierce_n"]) == 2 and absf(float(gv.get("spear_dmg", 0.0)) - 2.0) < 0.001)
+	gv = _gun_volleys(2, 6, false)
+	_check("SEEKER at 6 plates: 4 lock darts carrying 1.0 in all",
+		int(gv.get("lock_n", 0)) == 4 and absf(float(gv.get("lock_dmg", 0.0)) - 1.0) < 0.001)
+	gv = _gun_volleys(2, 6, true)
+	_check("SEEKER Focus at 6 plates: 4 lock darts at the Focus rate, 1.2 in all",
+		int(gv.get("lock_n", 0)) == 4 and absf(float(gv.get("lock_dmg", 0.0)) - 1.2) < 0.001)
+	gv = _gun_volleys(3, 6, false)
+	_check("SHEAR at 6 plates: 5 blades a volley carrying 1.0 a volley",
+		int(gv.get("shear_n", 0)) == 10 and absf(float(gv.get("shear_dmg", 0.0)) - 2.0) < 0.001)
+	gv = _gun_volleys(3, 6, true)
+	_check("SHEAR Focus at 6 plates: a piercing scythe pair a volley, 3.0 in all",
+		int(gv.get("scythe_n", 0)) == 4 and int(gv["pierce_n"]) == 4 and absf(float(gv.get("scythe_dmg", 0.0)) - 3.0) < 0.001)
+	gv = _gun_volleys(4, 6, false)
+	_check("PEARL at 6 plates: 4 pearl darts, none big, 2 shell plates full",
+		int(gv.get("pearl_n", 0)) == 4 and int(gv["big_n"]) == 0 and int(gv["sp_full"]) == 2)
+	gv = _gun_volleys(5, 6, false)
+	_check("LEECH at 6 plates between grafts is still only the base shot",
+		int(gv.get("main_n", 0)) == 4 and int(gv.get("leech_n", 0)) == 0 and int(gv.get("leechmaw_n", 0)) == 0)
+	gv = _gun_volleys(0, 36, false)
+	_check("SPREAD at 36 plates: full shell, tier 3, 6 wing bolts and the lance",
+		int(gv["tier"]) == 3 and int(gv["plates"]) == 36 and int(gv.get("wing_n", 0)) == 6 and int(gv.get("lance_n", 0)) == 1)
+	gv = _gun_volleys(1, 36, false)
+	_check("TALON at 36 plates: 6 talon bolts plus the lance",
+		int(gv.get("talon_n", 0)) == 6 and int(gv.get("lance_n", 0)) == 1)
+	gv = _gun_volleys(2, 36, false)
+	_check("SEEKER at 36 plates: 7 lock darts carrying 2.3 in all",
+		int(gv.get("lock_n", 0)) == 7 and absf(float(gv.get("lock_dmg", 0.0)) - 2.3) < 0.001)
+	gv = _gun_volleys(2, 36, true)
+	_check("SEEKER Focus at 36 plates: 7 lock darts at the Focus rate, 2.76 in all",
+		int(gv.get("lock_n", 0)) == 7 and absf(float(gv.get("lock_dmg", 0.0)) - 2.76) < 0.001)
+	gv = _gun_volleys(3, 36, false)
+	_check("SHEAR at 36 plates: 6 blades a volley carrying 2.6 then 2.0",
+		int(gv.get("shear_n", 0)) == 12 and absf(float(gv.get("shear_dmg", 0.0)) - 4.6) < 0.001)
+	gv = _gun_volleys(4, 36, false)
+	_check("PEARL at 36 plates: 7 pearl darts, the big one among them, all 10 shell plates full",
+		int(gv.get("pearl_n", 0)) == 7 and int(gv["big_n"]) == 1 and int(gv["sp_full"]) == 10)
+	gv = _gun_volleys(5, 36, false)
+	_check("LEECH at 36 plates between grafts is still only the base shot",
+		int(gv.get("main_n", 0)) == 4 and int(gv.get("leech_n", 0)) == 0 and int(gv.get("leechmaw_n", 0)) == 0)
 	weapons.set_idx(0)
 	print("FIXTURES %s (%d failed)" % ["OK" if _fails == 0 else "FAILED", _fails])
 
