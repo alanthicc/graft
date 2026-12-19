@@ -72,11 +72,9 @@ var marks := {}
 const ARRIVE := 4.4
 var arrive_t := ARRIVE
 # Beat 1, the arrival (note 21, Pat-approved Dec 19): after the WARNING the whole flagship passes over you, nose to
-# tail, slow and huge, and sheds one ring of pink seeds as its heart goes by (the graft economy offered up front);
-# then it comes back down from above to fight. Invulnerable and silent while it crosses.
+# tail, slow and huge (its pink ring was removed, Pat Dec 19 17:44); then it comes back down from above to fight. Invulnerable and silent while it crosses.
 const CROSS := 5.0
 var cross_t := CROSS
-var cross_ring := false
 
 func spawn(stage, _a: Array) -> void:
 	st = stage
@@ -224,11 +222,8 @@ func _update(_e, dt: float) -> void:
 		var k2 := 1.0 - pow(1.0 - u, 2.6)
 		e.x = 180.0
 		e.y = lerpf(g.H + 640.0, 30.0, k2)
-		if not cross_ring and chest_pos().y < 470.0:
-			cross_ring = true
-			var c := chest_pos()
-			g.sfx.play("bio_medal2", 0.6, 0.0, 0.8, 120)
-			for k in 18: g.fire(c.x, c.y, k * TAU / 18.0, 72.0, false, 0)
+		# the pink ring it shed as it rose is gone (Pat Dec 19 17:43-17:44 CST: "it feels and looks off" / "Remove it"):
+		# the arrival is spectacle only, and the broadsides offer pink streams within seconds
 		return
 	clock += dt
 	fight_t += dt

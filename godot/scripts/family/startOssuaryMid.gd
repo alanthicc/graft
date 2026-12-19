@@ -43,6 +43,7 @@ var ent := 0.0
 var clock := 0.0
 var anch_from := Vector2(180.0, 150.0)   # note17 anchor transit state (see _anchor_pos)
 var anch_to := Vector2(180.0, 150.0)
+var hold_p := Vector2(180.0, 150.0)   # where the hull holds through a phase flash (the shudder rides on top of it)
 var anch_key := -1
 var anch_next := 1   # next anchor index in the phase sequence (centre loom is phase 1's anchor 0)
 var spin := 0.0
@@ -173,6 +174,7 @@ func _part_gone(o) -> void:
 		if not q.dead and q != o: return
 	# the last part of the phase: a full white flash clears the field, the ship shudders, then the next phase
 	pend = true
+	hold_p = Vector2(e.x, e.y)
 	g.clear_shots()
 	shells.clear()
 	shud = 1.3
@@ -272,7 +274,12 @@ func _update(_e, dt: float) -> void:
 		return
 	g.dim += ((0.2 if ph == 3 else 0.14) - g.dim) * minf(1.0, dt * 0.8)
 	if pend:
-		anch_to = Vector2(e.x, e.y)   # hold position through the phase flash; the next phase dwells from here
+		# hold position through the phase flash; the next phase dwells from here. Pat's note (Dec 19 17:32): it flew
+		# off screen after every phase, because the shudder's upward kick was fed back in as the new hold each step
+		# (about 380 px over the 1.6 s hold); now it shakes about a fixed point
+		e.x = hold_p.x
+		e.y = hold_p.y
+		anch_to = hold_p
 	else:
 		var apos := _anchor_pos()
 		e.x = apos.x

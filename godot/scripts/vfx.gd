@@ -73,19 +73,20 @@ func splash(x: float, y: float, vx: float, vy: float, ramp: Array, big: bool) ->
 	var uy := vy / sp
 	var back := atan2(-uy, -ux)
 	var m := (1.35 if big else 1.0) * 1.35
-	var q := _part_r(x, y, 0.0, 0.0, 0.13, 8.0 * m, "splat", ramp)
+	var pk: float = g.fx_persist
+	var q := _part_r(x, y, 0.0, 0.0, 0.13 * pk, 8.0 * m, "splat", ramp)
 	q.ang = back + PI / 2.0
-	part(x - ux * 3.0, y - uy * 3.0, 0.0, 0.0, 0.14, 6.5 * m, "bloom", Color(ramp[2], 0.4))
-	part(x - ux * 2.0, y - uy * 2.0, 0.0, 0.0, 0.1, 3.5 * m, "bloom", ramp[1])
-	_part_r(x - ux * 2.0, y - uy * 2.0, 0.0, 0.0, 0.1, 9.0 if big else 7.0, "wst", ramp)
-	var rq := _part_r(x, y, 0.0, 0.0, 0.14, 15.0 if big else 11.0, "ring", ramp)
+	part(x - ux * 3.0, y - uy * 3.0, 0.0, 0.0, 0.14 * pk, 6.5 * m, "bloom", Color(ramp[2], 0.4))
+	part(x - ux * 2.0, y - uy * 2.0, 0.0, 0.0, 0.1 * pk, 3.5 * m, "bloom", ramp[1])
+	_part_r(x - ux * 2.0, y - uy * 2.0, 0.0, 0.0, 0.1 * pk, 9.0 if big else 7.0, "wst", ramp)
+	var rq := _part_r(x, y, 0.0, 0.0, 0.14 * pk, 15.0 if big else 11.0, "ring", ramp)
 	rq.col = Color(ramp[1], 0.75)
 	var n := (13 if big else 10) + (1 if fxr.randf() < 0.5 else 0)
 	for i in n:
 		var side := i < 4
 		var a := back + ((1.0 if i & 1 else -1.0) * fxr.randf_range(1.05, 1.5) if side else fxr.randf_range(-0.95, 0.95))
 		var v := (fxr.randf_range(150, 240) if side else fxr.randf_range(200, 380)) * m
-		var d := _part_r(x, y, cos(a) * v, sin(a) * v, fxr.randf_range(0.2, 0.36), 1.0, "spl", ramp)
+		var d := _part_r(x, y, cos(a) * v, sin(a) * v, fxr.randf_range(0.2, 0.36) * pk, 1.0, "spl", ramp)
 		d.big = i % 3 == 0
 
 func _part_r(x: float, y: float, vx: float, vy: float, life: float, size: float, kind: String, ramp: Array) -> Part:

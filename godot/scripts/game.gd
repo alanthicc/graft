@@ -261,6 +261,8 @@ var rec_n := 0
 var _rec_firing := false
 var _rec_flared := false
 var god := false                       # --god: test only, no deaths (tuning against no-death runs)
+var route_f: FileAccess = null          # --routedump=PATH: test only, every hazard each step of a named attack (tools/agent/route_probe.py)
+var route_hits := {}                    # god mode: hits the bot would have taken, per named attack
 var popups: Array = []                 # floating score numbers: [x, y, text, colour, age] (Muse review Dec 19: scoring illegible)
 var medal_lv := 0                      # catches in a row, 0..10: the next medal pays BUD_V[medal_lv]
 var mrng := RandomNumberGenerator.new() # medals draw on their own dice so the stage's own stream stays as it was
@@ -446,6 +448,7 @@ func stage_clear(boss_t: float) -> void:
 	for r in clear_rows: r.append(false)
 	if mode == "bot": print("HIGH ORBIT CLEAR t=%.1f boss=%.1f ships=%d" % [t, boss_t, ships])
 	if mode == "bot": print("HIGH ORBIT ATTACKS %s" % str(atk_log))
+	if mode == "bot" and god: print("HIGH ORBIT WOULD-HIT %s" % str(route_hits))
 
 func _atk_tally() -> String:
 	var c := 0
@@ -645,15 +648,22 @@ func _ready() -> void:
 		elif a.begins_with("--frames="):
 			# test only (HO-07 boss review): --frames=from:to:every --framedir=DIR fast-forwards the bot and saves a frame
 			# at each time (DIR/f_TTTT.png, game time in tenths)
-			var r := a.substr(9).split(":")
-			var x := float(r[0])
-			while x <= float(r[1]) + 0.001:
-				frame_at.append(x)
-				x += float(r[2])
+			if "," in a:   # or a list of times: --frames=62,187,205.5
+				for v in a.substr(9).split(","): frame_at.append(float(v))
+			else:
+				var r := a.substr(9).split(":")
+				var x := float(r[0])
+				while x <= float(r[1]) + 0.001:
+					frame_at.append(x)
+					x += float(r[2])
 			autoplay = true
 		elif a.begins_with("--framedir="): frame_dir = a.substr(11)
 		elif a == "--god": god = true
+		elif a.begins_with("--routedump="): route_f = FileAccess.open(a.substr(12), FileAccess.WRITE)
 		elif a == "--nohitlight": lit_hits = false
+		elif a == "--fxtrim":
+			fx_halo = 0.6
+			fx_persist = 2.0 / 3.0
 		elif a.begins_with("--gun="): weapons.set_idx(int(a.substr(6)))   # --gun=0..5: SPREAD TALON SEEKER SHEAR PEARL LEECH
 		elif a.begins_with("--camp="):
 			var cp := a.substr(7).split(":")
@@ -924,6 +934,7 @@ func sim(dt: float) -> void:
 	_tick_lasers(dt)
 	weapons.siphon(dt)
 	_tick_shots(dt)
+	if route_f != null: _route_dump()
 	_tick_shards(dt)
 	_tick_parts(dt)
 	_tick_og(dt)
@@ -1067,7 +1078,10 @@ func _tick_player(dt: float) -> void:
 		rel_held = false
 
 func kill_player() -> void:
-	if god: return
+	if god:
+		if not atk.is_empty() and alive and inv <= 0.0 and enter_t <= 0.0:
+			route_hits[atk.name] = int(route_hits.get(atk.name, 0)) + 1
+		return
 	if not alive or inv > 0.0 or guard_t > 0.0 or enter_t > 0.0 or not victory.is_empty(): return
 	alive = false
 	rumble(0.9, 1.0, 0.45)
@@ -1733,6 +1747,24 @@ func _tick_shots(dt: float) -> void:
 	for b in pops:
 		if b.on_pop.is_valid(): b.on_pop.call(b)
 	if hit_player: kill_player()
+
+# test only (--routedump): one line per step while a named attack runs, every lethal circle and beam with its kill
+# radius as the collision code above measures it (bullet r*0.55+1.6, beam w+1.5, touching foe box r+2), so a
+# reachability check outside the game can ask whether any path at the ship's real speeds survives it
+func _route_dump() -> void:
+	if atk.is_empty() or not alive: return
+	var o := PackedStringArray(["T %.4f %s|%.1f %.1f|%d" % [t, atk.name, pos.x, pos.y, 1 if focus else 0]])
+	for b in shots:
+		o.append("b %.1f %.1f %.2f" % [b.x, b.y, b.r * 0.55 + 1.6])
+	for h in lasers:
+		if h.t < h.warn or h.t >= h.warn + h.burn or h.src.dead or h.src.gone: continue
+		var e := beam_ends(h)
+		o.append("l %.1f %.1f %.1f %.1f %.2f" % [e[0].x, e[0].y, e[1].x, e[1].y, h.w + 1.5])
+	for f in foes:
+		if f.dead or not f.touch or f.y <= -20.0: continue
+		for bx in f.boxes:
+			o.append("f %.1f %.1f %.1f" % [f.x + bx.x, f.y + bx.y, bx.z + 2.0])
+	route_f.store_line(" ;".join(o))
 
 func _tick_shards(dt: float) -> void:
 	var keep: Array[Shard] = []
@@ -2416,6 +2448,8 @@ func _load_art() -> void:
 # sprites only. No key light from the top left (Pat: "not sold on the lit from top left look").
 const LIT_N := 24
 var lit_hits := true          # note 24 light proof; --nohitlight turns it off for an A/B
+var fx_halo := 1.0            # effects-hierarchy proof (#17 Dec 19, test only): --fxtrim draws your shots' soft glow at 0.6
+var fx_persist := 1.0         # radius and alpha (the core stays as Pat asked, note 16) and hit splashes last 2/3 as long
 var hit_lights: Array = []    # [x, y, t, colour, big]: the last few hits of your shots
 var ltex := {}
 

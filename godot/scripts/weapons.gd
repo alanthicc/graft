@@ -722,9 +722,10 @@ func _straight(s, r: Array, tail: float, wide: float) -> void:
 	var c := Vector2(s.x, s.y)
 	var k := _k() * wide
 	# the sheath, leaning with the flight (HTML wpnSheath)
-	g.glow(c + u * 2.0, 6.0 * k, Color(r[2], 0.32))
-	_line(c + u * 8.0, c - u * tail, 2.3 * k, Color(r[3], 0.22))
-	_line(c + u * 7.0, c - u * tail * 0.55, 1.75 * k, Color(r[2], 0.3))
+	var hk: float = g.fx_halo
+	g.glow(c + u * 2.0, 6.0 * k * hk, Color(r[2], 0.32 * hk))
+	_line(c + u * 8.0, c - u * tail, 2.3 * k * (0.5 + 0.5 * hk), Color(r[3], 0.22 * hk))
+	_line(c + u * 7.0, c - u * tail * 0.55, 1.75 * k, Color(r[2], 0.3 * (0.5 + 0.5 * hk)))
 	_line(c - u * tail * 0.8, c + u * 3.0, 1.4 * k, r[4])
 	_line(c - u * tail * 0.5, c + u * 5.0, 1.15 * k, r[3])
 	_line(c - u * tail * 0.27, c + u * 6.0, 0.8 * k, r[2])
