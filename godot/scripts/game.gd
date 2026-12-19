@@ -267,6 +267,13 @@ var in_release := false
 
 var mode := "play"
 var autoplay := false                  # --autoplay: the bot flies a windowed run
+# web review build (ChatGPT's ask, Pat Dec 19): the page passes ?review=1&auto=1&go=SECTION; the bot fast-forwards to
+# that stage section (or ADMIRAL) with the sound off, then the run carries on, flown by the bot or by the viewer. B
+# toggles the autopilot.
+var review := false
+var review_auto := true
+var jump := ""
+var b_held := false
 var camp := Vector2(-1, -1)            # test only (HO-03): --camp=x:y parks the ship there, no release
 var shot_path := ""                    # --shot=file.png --at=S: save one frame and quit
 var shot_at := 12.0
@@ -645,8 +652,10 @@ func _ready() -> void:
 	if ("--bot" in args or "--test" in args) and not Array(args).any(func(a): return a.begins_with("--gun=")):
 		weapons.set_idx(0)   # the bot and the fixtures fly the default gun (SPREAD) unless told otherwise
 	if shot_path != "": autoplay = true
+	if OS.has_feature("web"): _review_args()
 	if "--title" in args or not autoplay and not ("--clear" in args) and not ("--test" in args) and not ("--bot" in args): mode = "title"
 	if "--clear" in args: stage.later(0.5, func(): stage_clear(80.0))   # preview the clear screen
+	if review: mode = "play"
 	for a in args:   # --menu=options|scores|names: a frame of a menu screen (with --title --shot)
 		if a == "--menu=options": menus.open_options("title")
 		elif a == "--menu=scores": menus.open_scores("title")
@@ -791,12 +800,17 @@ func _process(delta: float) -> void:
 		if frame_busy: return
 		var gap: float = frame_at[0] - t
 		acc = clampf(gap, STEP, 3.0) if gap > STEP else STEP   # fast-forward between frames, one step onto each
+	if review: _review_tick()
 	_tick_shocks(delta)
 	while acc >= STEP:
-		if autoplay: _bot_input()
+		if autoplay or jump != "": _bot_input()
 		else: _read_input()
 		sim(STEP)
 		acc -= STEP
+		if jump != "" and _jump_hit():
+			_jump_done()
+			acc = 0.0
+			break
 		if bolt_test >= 0.0 and t >= bolt_test:
 			bolt_test = -1.0
 			for j in range(-3, 4):
@@ -824,6 +838,49 @@ func _process(delta: float) -> void:
 	queue_redraw()
 	if not frame_at.is_empty() and t >= frame_at[0] - STEP * 0.5: _frame_save()
 	if shot_path != "" and t >= shot_at: _save_shot()
+
+# ---------------------------------------------------------------- web review build
+func _review_args() -> void:
+	var q = JavaScriptBridge.eval("window.location.search", true)
+	if typeof(q) != TYPE_STRING: return
+	var p := {}
+	for kv in String(q).trim_prefix("?").split("&", false):
+		var pair: PackedStringArray = kv.split("=", true, 1)
+		p[pair[0]] = pair[1].uri_decode() if pair.size() > 1 else "1"
+	if p.get("review", "") != "1": return
+	review = true
+	story_on = false
+	review_auto = p.get("auto", "1") != "0"
+	autoplay = review_auto
+	jump = String(p.get("go", "")).to_upper()
+	if p.has("gun"): weapons.set_idx(int(p.gun))
+	if p.has("look"): set_look(int(p.look))
+
+func _jump_hit() -> bool:
+	if stage.over or t > 600.0: return true
+	if jump == "ADMIRAL": return not plate.is_empty() and plate.a == "THE PALE ADMIRAL"
+	if jump == "OSSUARY": return boss != null and str(boss.d.get("name", "")).to_upper().contains("OSSUARY")
+	return stage.section == jump
+
+func _jump_done() -> void:
+	jump = ""
+	autoplay = review_auto
+	AudioServer.set_bus_mute(0, false)
+
+func _review_tick() -> void:
+	if jump != "":
+		acc = 2.0   # fast-forward: two seconds of the bot's flight a frame, the sound off
+		AudioServer.set_bus_mute(0, true)
+	var b := Input.is_physical_key_pressed(KEY_B)
+	if b and not b_held:
+		review_auto = not review_auto
+		if jump == "": autoplay = review_auto
+	b_held = b
+
+func _draw_review() -> void:
+	var font := ThemeDB.fallback_font
+	var txt := "FAST-FORWARD TO %s" % jump if jump != "" else ("AUTOPILOT ON  (B: fly yourself)" if autoplay else "AUTOPILOT OFF  (B: autopilot)")
+	draw_string(font, Vector2(0, H - 8), txt, HORIZONTAL_ALIGNMENT_CENTER, W, 8, Color(C_HUD, 0.8))
 
 func _frame_save() -> void:
 	frame_busy = true
@@ -2510,3 +2567,4 @@ func _draw() -> void:
 		draw_rect(Rect2(0, 0, W, H), Color(1, 1, 1, minf(1.0, flash) * menus.flash_k()))
 	menus.draw()
 	notes.draw()
+	if review: _draw_review()
