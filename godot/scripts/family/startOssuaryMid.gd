@@ -570,6 +570,23 @@ func _hull(off: Vector2) -> void:
 	g._spr("bio_osd_B" if ph == 3 else "bio_os_B", c)
 	for i in range(pl_n, PLATES.size()): g._spr(("bio_osd_" if ph == 3 else "bio_os_") + PLATES[i][0], c)
 
+# Pat note 24 (Dec 19, "Just try the Ossuary only. We'll test effects on that for now"): damage you can see. Its
+# own plate seams turn to ember cracks that spread along the seam network as it takes damage through phases 1
+# and 2 (12 baked steps, tools/godot/seam_damage.py), crossfading step to step and breathing a little; phase 3
+# keeps its own burnt hull and glow cracks. Never shrinks back: the hull only cracks further.
+const SEAM_N := 12
+var seam_f := 0.0
+func _seams(c: Vector2) -> void:
+	if ph < 1 or ph > 2 or die_t >= 0.0 or pl_n > 0: return
+	var bar: float = clampf(e.d.get("bar", 1.0), 0.0, 1.0)
+	seam_f = maxf(seam_f, (1.0 - bar) * 0.5 + (0.5 if ph == 2 else 0.0))
+	var u: float = seam_f * SEAM_N
+	var k := int(floor(u)) - 1
+	var fr: float = u - floor(u)
+	var br: float = 0.88 + 0.12 * sin(clock * 3.3)
+	if k >= 0: g._spr("bio_os_seam_%02d" % mini(k, SEAM_N - 1), c, 1.0, Color(1, 1, 1, br))
+	if k + 1 < SEAM_N and fr > 0.0: g._spr("bio_os_seam_%02d" % (k + 1), c, 1.0, Color(1, 1, 1, br * fr))
+
 func _draw(_e) -> void:
 	var c := Vector2(e.x, e.y)
 	# the shadow: during the entrance it sweeps down the screen ahead of the hull, then fades
@@ -587,6 +604,7 @@ func _draw(_e) -> void:
 			if r > 1.0: g.glow(p - Vector2(0, i * 16.0 * thr), r * 0.6, Color(0.75, 0.67, 1.0, 0.45 * (1.0 - i / 6.0) * (0.5 + thr) * 0.6))
 	# the hull, with any piece sheared off at death cut out of it and drawn falling away on its own
 	_hull(Vector2.ZERO)
+	_seams(c)
 	for s in SHEAR:
 		if not shear.has(s.k): continue
 		var q: Dictionary = shear[s.k]
