@@ -375,36 +375,6 @@
    "section": "THE GUNSHIP"
   },
   {
-   "t": 35.8,
-   "gate": null,
-   "spawns": [
-    {
-     "dt": 0,
-     "fn": "fighterSnake",
-     "args": [
-      "both",
-      5
-     ]
-    }
-   ],
-   "section": "THE GUNSHIP"
-  },
-  {
-   "t": 37.2,
-   "gate": null,
-   "spawns": [
-    {
-     "dt": 0,
-     "fn": "podForm",
-     "args": [
-      "zip",
-      10
-     ]
-    }
-   ],
-   "section": "THE GUNSHIP"
-  },
-  {
    "t": 38.6,
    "gate": null,
    "spawns": [

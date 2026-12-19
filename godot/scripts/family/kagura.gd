@@ -97,12 +97,24 @@ func _update(st, R: Dictionary, e, dt: float, cx: float, ty: float) -> void:
 	elif act == 2:   # 3.2 s: a weaving rice curtain swept side to side, red darts, a seed ring from each bell
 		var q := fmod(e.tt, 3.2)
 		var n := int(e.tt / 3.2)
-		if q < 1.7:
+		if q < 1.7 and n % 2 == 0:
 			st.every(e, "k2", 0.07, 0.0, func():
 				e.d.sweep += 0.07
 				var w := sin(e.d.sweep * 3.2) * 0.95
 				for s in [1.0, -1.0]: g.fire(m.x + MUZ.x, m.y + MUZ.y, PI / 2.0 + s * w, 104.0, false, 1))
-		else: e.d["em_k2"] = e.tt
+		elif q < 1.7:
+			# the middle register (consensus B6, Dec 19), every other cycle in place of the weaving curtain: a gate.
+			# Rows of rice fanned across the lane with one gap that slides from one side to the other, so the
+			# question is "where is the way through", read at a glance and answered by moving, not by density.
+			st.every(e, "k2g", 0.3, 0.0, func():
+				var gap: float = lerpf(-0.75, 0.75, q / 1.7) * (1.0 if n % 4 == 1 else -1.0)
+				for j in range(-6, 7):
+					var a := j * 0.15
+					if absf(a - gap) < 0.2: continue
+					g.fire(m.x + MUZ.x, m.y + MUZ.y, PI / 2.0 + a, 112.0, false, 1))
+		else:
+			e.d["em_k2"] = e.tt
+			e.d["em_k2g"] = e.tt
 		_once(e, "dart", q, 2.0, n, func():
 			for dp in DARTS:
 				var p: Vector2 = m + dp
