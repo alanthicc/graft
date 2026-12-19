@@ -73,7 +73,7 @@ var arrive_t := ARRIVE
 # Beat 1, the arrival (note 21, Pat-approved Dec 19): after the WARNING the whole flagship passes over you, nose to
 # tail, slow and huge, and sheds one ring of pink seeds as its heart goes by (the graft economy offered up front);
 # then it comes back down from above to fight. Invulnerable and silent while it crosses.
-const CROSS := 6.0
+const CROSS := 5.0
 var cross_t := CROSS
 var cross_ring := false
 
@@ -217,17 +217,17 @@ func _update(_e, dt: float) -> void:
 		return
 	if cross_t > 0.0:
 		cross_t -= dt
-		var u: float = 1.0 - cross_t / CROSS
-		e.x = lerpf(236.0, 124.0, u)
-		e.y = lerpf(-600.0, g.H + 600.0, u)
-		if not cross_ring and u >= 0.4:
+		# Pat note25 (Dec 19): the flagship rises from behind the Hunter, overtakes it and slows to rest ahead of it,
+		# then slides to its first flank. Parts can't be hit until it settles (cross_t > 0 keeps them unavailable).
+		var u: float = clampf(1.0 - cross_t / CROSS, 0.0, 1.0)   # clamped: pow of a negative base is NaN on the last frame
+		var k2 := 1.0 - pow(1.0 - u, 2.6)
+		e.x = 180.0
+		e.y = lerpf(g.H + 640.0, 30.0, k2)
+		if not cross_ring and chest_pos().y < 470.0:
 			cross_ring = true
 			var c := chest_pos()
 			g.sfx.play("bio_medal2", 0.6, 0.0, 0.8, 120)
 			for k in 18: g.fire(c.x, c.y, k * TAU / 18.0, 72.0, false, 0)
-		if cross_t <= 0.0:
-			e.x = SEC_X.port
-			e.y = -560.0
 		return
 	clock += dt
 	fight_t += dt

@@ -309,9 +309,8 @@ var clear_score0 := 0
 # boss falls the ship takes over: it lines up under the wreck, dives into the fireball, bursts out of the top, swings
 # wide and comes back low in the middle, holds a beat, then corkscrews up through the roll frames and blasts off the
 # top of the screen. The results come up once it is gone.
-const V_LINE := 0.9
-const V_DIVE := 1.35
-const V_BURST := 2.0
+const V_GLIDE := 1.6     # glide back to the middle while the wreck burns (note28)
+const V_WRECK := 0.7     # the wreck's last blast, behind the ship
 const V_OUT := 0.45
 const V_SWOOP := 1.2
 const V_SETTLE := 0.6
@@ -329,7 +328,7 @@ func start_victory(bx: float, by: float, boss_t: float) -> void:
 	clear_shots()
 	if not alive:
 		alive = true
-		pos = Vector2(bx, H + 30.0)
+		pos = Vector2(W / 2.0, H + 30.0)
 		respawn_t = 0.0
 	inv = 0.0
 	enter_t = 0.0
@@ -337,7 +336,7 @@ func start_victory(bx: float, by: float, boss_t: float) -> void:
 		"roll": 0.0, "vy": 0.0, "ft": boss_t, "done": false}
 
 func victory_hidden() -> bool:
-	return not victory.is_empty() and (victory.done or (victory.t >= V_DIVE and victory.t < V_BURST))
+	return not victory.is_empty() and victory.done
 
 func _vfx(x: float, y: float, vx: float, vy: float, life: float, size: float, kind: String, col: Color = Color.WHITE) -> void:
 	part(x, y, vx, vy, life, size, kind, col)
@@ -347,52 +346,31 @@ func _tick_victory(dt: float) -> void:
 	if v.done: return
 	v.t += dt
 	var r := fxr
-	var ease := func(u: float) -> float: return 0.0 if u < 0.0 else (1.0 if u > 1.0 else 1.0 - pow(1.0 - u, 3.0))
 	var px := pos.x
-	if v.t < V_LINE:
-		var u: float = ease.call(v.t / V_LINE)
-		pos = Vector2(v.x0 + (v.bx - v.x0) * u, v.y0 + (v.by + 170.0 - v.y0) * u)
-		v.roll = 0.0
-	elif v.t < V_DIVE:
-		var u: float = (v.t - V_LINE) / (V_DIVE - V_LINE)
-		pos = Vector2(v.bx, v.by + 170.0 - 170.0 * u * u)
-		if r.randf() < 0.7: _vfx(pos.x + r.randf_range(-3, 3), pos.y + 16, r.randf_range(-20, 20), r.randf_range(80, 160), 0.3, 2.0, "spark", Color8(0x9f, 0xe6, 0xff))
-	elif v.t < V_BURST:
-		pos = Vector2(v.bx, v.by)
-		if r.randf() < 0.5: explode(v.bx + r.randf_range(-14, 14), v.by + r.randf_range(-14, 14), r.randf_range(0.6, 1.1))
+	# Pat note28 (Dec 19): the ship no longer dives into the fireball and vanishes. While the wreck burns it glides
+	# back to the middle, low, banking into the move, and the wreck's last blast goes off behind it; then it holds
+	# and corkscrews away as before.
+	var CX := W / 2.0
+	if not v.burst and v.t >= V_WRECK:
+		v.burst = true
+		explode(v.bx, v.by, 2.4)
+		death_ring(v.bx, v.by)
+		flash = maxf(flash, 0.35)
+		shake = maxf(shake, 0.5)
+		for i in 26:
+			var a := r.randf() * TAU
+			var s := r.randf_range(80, 260)
+			_vfx(v.bx, v.by, cos(a) * s, sin(a) * s, r.randf_range(0.4, 0.8), 2.0, "spark", Color8(0xff, 0xd7, 0x9a) if i % 3 else Color8(0xea, 0xfc, 0xff))
+	if v.t < V_GLIDE:
+		var s: float = v.t / V_GLIDE
+		var e := s * s * (3.0 - 2.0 * s)
+		var n := Vector2(lerpf(v.x0, CX, e), lerpf(v.y0, V_LOW, e))
+		var vx := (n.x - pos.x) / maxf(dt, 0.001)
+		pos = n
+		bank += (clampf(vx / 160.0, -1.0, 1.0) - bank) * minf(1.0, dt * 10.0)
 	else:
-		if not v.burst:
-			v.burst = true
-			explode(v.bx, v.by, 2.4)
-			death_ring(v.bx, v.by)
-			flash = maxf(flash, 0.35)
-			shake = maxf(shake, 0.5)
-			for i in 26:
-				var a := r.randf() * TAU
-				var s := r.randf_range(80, 260)
-				_vfx(v.bx, v.by, cos(a) * s, sin(a) * s, r.randf_range(0.4, 0.8), 2.0, "spark", Color8(0xff, 0xd7, 0x9a) if i % 3 else Color8(0xea, 0xfc, 0xff))
-		var u: float = v.t - V_BURST
-		var CX := W / 2.0
-		var side := -1.0 if v.bx < CX - 20.0 else 1.0
-		var ox: float = v.bx + side * 14.0
-		var oy: float = v.by - 84.0
-		if u < V_OUT:
-			var s: float = ease.call(u / V_OUT)
-			pos = Vector2(v.bx + (ox - v.bx) * s, v.by + (oy - v.by) * s)
-			bank = side * 0.4 * s
-			if r.randf() < 0.6: _vfx(pos.x + r.randf_range(-4, 4), pos.y + 14, r.randf_range(-30, 30), r.randf_range(40, 120), 0.4, 2.0, "spark", Color8(0xff, 0xd7, 0x9a))
-		elif u < V_OUT + V_SWOOP:
-			# a wide arc out to the side and back down to the middle, low, banked hard into the turn
-			var s := (u - V_OUT) / V_SWOOP
-			var e := s * s * (3.0 - 2.0 * s)
-			var q := 1.0 - e
-			var mx := clampf(v.bx + side * 130.0, 40.0, W - 40.0)
-			var my := (oy + V_LOW) / 2.0 - 30.0
-			var n := Vector2(q * q * ox + 2.0 * q * e * mx + e * e * CX, q * q * oy + 2.0 * q * e * my + e * e * V_LOW)
-			var vx := (n.x - pos.x) / maxf(dt, 0.001)
-			pos = n
-			bank += (clampf(vx / 160.0, -1.0, 1.0) - bank) * minf(1.0, dt * 10.0)
-		elif u < V_OUT + V_SWOOP + V_SETTLE:
+		var u: float = v.t - V_GLIDE + V_OUT + V_SWOOP
+		if u < V_OUT + V_SWOOP + V_SETTLE:
 			var s := (u - V_OUT - V_SWOOP) / V_SETTLE
 			pos = Vector2(CX, V_LOW + sin(s * PI) * 4.0)
 			bank *= maxf(0.0, 1.0 - dt * 12.0)
@@ -433,7 +411,7 @@ func _tick_victory(dt: float) -> void:
 				v.vy += 5200.0 * dt
 				pos.y -= v.vy * dt
 				for i in 3: _vfx(pos.x + r.randf_range(-10, 10), pos.y + r.randf_range(-10, 30), 0.0, r.randf_range(500, 900), r.randf_range(0.08, 0.16), 2.0, "spark", Color8(0xcf, 0xef, 0xff) if i else Color.WHITE)
-		if v.t >= V_BURST + V_OUT + V_SWOOP + V_SETTLE + V_CORK or pos.y < -40.0:
+		if v.t >= V_GLIDE + V_SETTLE + V_CORK or pos.y < -40.0:
 			v.done = true
 			stage_clear(v.ft)
 	if dt > 0.0: hunter_vx = (pos.x - px) / dt
