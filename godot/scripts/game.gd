@@ -2192,9 +2192,9 @@ func _lit_lights() -> void:
 	m.set_shader_parameter("lc", lc)
 
 # pixel looks (Pat, Dec 18: swap during play to pick one): Modern is the art as cut; Classic (2x chunky pixels) and
-# New Arcade (shared colour steps) come from tools/godot/make_looks.py. Every sprite changes but bullets, explosions
+# Neo Arcade (shared colour steps) come from tools/godot/make_looks.py. Every sprite changes but bullets, explosions
 # and the painted background; F2 (or the right stick click) cycles them, and the name shows in the corner briefly.
-const LOOKS := ["MODERN", "CLASSIC", "NEW ARCADE"]
+const LOOKS := ["MODERN", "CLASSIC", "NEO ARCADE"]
 const LOOK_DIR := ["", "classic", "neo"]
 var look := 0
 var look_t := 0.0
