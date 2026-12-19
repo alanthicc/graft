@@ -664,15 +664,17 @@ func _ready() -> void:
 		mode = "bot"
 		var n := int(secs / STEP)
 		var sim_us := 0
+		var peak_parts := 0                  # effect particles at their busiest (HO-02: the Admiral's death)
 		for i in n:
 			_bot_input()
 			var t0 := Time.get_ticks_usec()
 			sim(STEP)
 			sim_us += Time.get_ticks_usec() - t0
+			peak_parts = maxi(peak_parts, parts.size())
 		var us := float(sim_us) / n
-		print("HIGH ORBIT BOT seed=%d secs=%.0f score=%d deaths=%d grafts=%d red_grazes=%d releases=%d thrown=%d kills=%d broken=%d peak_bullets=%d medals=%d/%d best=%d sim_step_us=%.1f" % [
+		print("HIGH ORBIT BOT seed=%d secs=%.0f score=%d deaths=%d grafts=%d red_grazes=%d releases=%d thrown=%d kills=%d broken=%d peak_bullets=%d medals=%d/%d best=%d sim_step_us=%.1f peak_parts=%d" % [
 			seed, secs, score, stats.deaths, stats.grafts, stats.red_grazes, stats.releases, stats.plates_thrown,
-			stats.kills, stats.broken, stats.shots_peak, stats.medals, stats.medal_score, stats.medal_best, us])
+			stats.kills, stats.broken, stats.shots_peak, stats.medals, stats.medal_score, stats.medal_best, us, peak_parts])
 		print("HIGH ORBIT STAGE t=%.1f events=%d/%d section=%s skipped=%s" % [stage.stage_t, stage.ev_i, stage.events.size(), stage.section, stage.skipped])
 		get_tree().quit()
 
@@ -1863,9 +1865,10 @@ func chips(x: float, y: float, n: int, spd: float) -> void:
 		var v := fxr.randf_range(0.4, 1.0) * spd
 		part(x, y, cos(a) * v, sin(a) * v + 30.0, fxr.randf_range(0.45, 0.9), 2.0 if fxr.randf() < 0.35 else 1.0, "chip", BONE_CHIP[fxr.randi() % BONE_CHIP.size()])
 
-# The HTML new-look blast: a drawn fireball (three sizes, three variants), smaller blasts popping round a big one,
-# torn hull chunks flung out (some burning and trailing smoke), embers down the fire ramp and a few wine droplets.
-const BLAST := [["l", 18, 0.055], ["x", 20, 0.052], ["h", 22, 0.056]]
+# The blast: Gemini's round rendered fireball (Pat Dec 19, tools/art/fx/gemini_blast_cut.py: three sizes, 16 frames,
+# eight turns and flips), smaller blasts popping round a big one, torn hull chunks flung out (some burning and trailing
+# smoke), embers down the fire ramp and a few wine droplets. Frame times keep each size's run as long as the old splat's.
+const BLAST := [["l", 16, 0.062], ["x", 16, 0.065], ["h", 16, 0.077]]
 const EMBER := [Color8(0xff, 0xfe, 0xf8), Color8(0xff, 0xe2, 0xa8), Color8(0xff, 0xcc, 0x6e), Color8(0xff, 0xaa, 0x38), Color8(0xff, 0x8c, 0x26), Color8(0xfa, 0x6a, 0x1e)]
 const DEBRIS := [Color8(0x34, 0x2a, 0x32), Color8(0x4a, 0x3e, 0x46), Color8(0x22, 0x1a, 0x20), Color8(0x62, 0x6d, 0x7b)]
 const GOO := Color8(0x98, 0x1f, 0x31)
@@ -1873,7 +1876,7 @@ var rings_fx: Array = []               # boss death shockwaves: {x, y, a}
 
 func blast_sprite(x: float, y: float, k: float, wait: float = 0.0) -> void:
 	var b: Array = BLAST[0 if k < 0.8 else (1 if k < 1.5 else 2)]
-	var key := "xp_%s%d_" % [b[0], fxr.randi() % 3]
+	var key := "xp_%s%d_" % [b[0], fxr.randi() % 8]
 	if not tex.has(key + "0") or parts.size() >= PART_CAP: return
 	var q := Part.new()
 	q.x = x; q.y = y; q.vx = fxr.randf_range(-4, 4); q.vy = 12.0; q.kind = "xp"; q.key = key; q.n = b[1]
@@ -1895,16 +1898,16 @@ func explode(x: float, y: float, k: float = 1.0) -> void:
 			var a := fxr.randf() * TAU
 			var d := fxr.randf_range(8, 16) * rs * 2.2
 			blast_sprite(x + cos(a) * d, y + sin(a) * d, 0.7, 0.07 + i * fxr.randf_range(0.05, 0.1))
-	for i in int(round(3 + 4 * k)):
+	for i in int(round(2 + 2.5 * k)):
 		var a := fxr.randf() * TAU
 		var v := fxr.randf_range(70, 230) * rs
 		part(x, y, cos(a) * v, sin(a) * v, fxr.randf_range(0.5, 1.1), fxr.randf_range(1.2, 2.6) * rs, "debris", DEBRIS[fxr.randi() % 4])
 		if not parts.is_empty() and parts[-1].kind == "debris": parts[-1].burn = fxr.randf() < 0.65
-	for i in mini(30, int(round(10 * k))):
+	for i in mini(18, int(round(6 * k))):
 		var a := fxr.randf() * TAU
 		var v := fxr.randf_range(60, 260) * k
 		part(x, y, cos(a) * v, sin(a) * v, fxr.randf_range(0.25, 0.7), fxr.randf_range(1.2, 2.6) * rs, "ember", EMBER[fxr.randi() % 6])
-	for i in int(round(2.5 * k)):
+	for i in int(round(1.5 * k)):
 		var a := fxr.randf() * TAU
 		var v := fxr.randf_range(30, 110) * k
 		part(x, y, cos(a) * v, sin(a) * v, fxr.randf_range(0.5, 0.9), fxr.randf_range(2, 3.5) * rs, "goo", GOO)
@@ -1954,7 +1957,7 @@ func _tick_parts(dt: float) -> void:
 			"debris":
 				q.vx *= pow(0.22, dt)
 				q.vy *= pow(0.22, dt)
-				if q.burn and q.life > q.max * 0.3 and fxr.randf() < 0.3:
+				if q.burn and q.life > q.max * 0.3 and fxr.randf() < 0.18:
 					var m := Part.new()
 					m.x = q.x; m.y = q.y; m.vx = fxr.randf_range(-8, 8); m.vy = fxr.randf_range(8, 20)
 					m.life = fxr.randf_range(0.25, 0.45); m.max = 0.45; m.size = q.size * fxr.randf_range(0.7, 1.2); m.kind = "smoke"; m.col = SMOKE
