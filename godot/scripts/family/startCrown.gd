@@ -45,6 +45,7 @@ var chest_t := 0.0
 var sec_t := 0.0
 var sweeps: Array = []
 var sweep_n := 0
+var scissor_n := 0
 var birth_n := 0
 var egg_n := 0
 var face_a := 0.0
@@ -336,6 +337,16 @@ func _act2(dt: float) -> void:
 			else: _spore(o.x, o.y + 16.0, a + o.d.side * 0.25, 62.0, 1.9, 14, 98.0))
 	if not rd: _reticle(dt, face_pos(), 5.8)
 	else: ret = {}
+	# SCISSOR BLOOM (notes 26/27, preview approved by Pat Dec 19 16:32 CST "Build them",
+	# docs/previews/2026-12-19): the armour-break phrase. Mirrored curving fans unfurl from the
+	# bared chest roots and weave through each other while two pink lasers sweep shut like
+	# scissors; the escape window is centre-bottom, open before they close. Pink = graze the
+	# fan edges for plates while the scissors herd you. Curl alternates per phrase.
+	if sec == "chest" and not rd:
+		st.every(e, "scissor", 8.0, 2.0, func():
+			if sec != "chest" or _roots_dead() or absf(SEC_X[sec] - e.x) > 24.0: return
+			scissor_n += 1
+			_scissor_bloom(1.0 if scissor_n % 2 == 1 else -1.0))
 	if sec == "chest" and not rd:
 		var stripped := 0
 		for o in roots:
@@ -384,6 +395,29 @@ func _crossing_lanes(side: int) -> void:
 	st.later(2.7, func():
 		if _alive_act(2) and sec != "chest" and not batts[idx].dead:
 			_spear(batts[idx].x, batts[idx].y + 30.0, g.aim(batts[idx].x, batts[idx].y), 215.0, 4))
+
+func _scissor_bloom(curl: float) -> void:
+	for j in 22:
+		st.later(j * 0.11, func():
+			if not _alive_act(2) or sec != "chest" or _roots_dead(): return
+			var sway := sin(j * 0.55) * 0.30
+			for s in [-1, 1]:
+				var o = roots[0 if s < 0 else 1]
+				var px: float = o.x if not o.dead else e.x + s * 58.0
+				var py: float = (o.y if not o.dead else chest_pos().y) + 28.0
+				var b = g.fire(px, py, PI / 2.0 + s * (0.55 + sway), 104.0, false, 1)
+				if b != null:
+					b.av = -s * 0.62 * curl
+					b.av_t = 2.4)
+	# the scissors: 0.8 s preview lines, then the pink beams sweep shut over the burn,
+	# closing from +-0.95 to about +-0.35 rad off vertical so centre-bottom stays open
+	st.later(1.2, func():
+		if not _alive_act(2) or sec != "chest" or _roots_dead(): return
+		var f := face_pos()
+		for s in [-1.0, 1.0]:
+			var src := {"x": f.x, "y": f.y, "dead": false, "gone": false}
+			sweeps.append(src)
+			g.laser(src, 0.0, 0.0, PI / 2.0 + s * 0.95, -s * 0.20, 0.8, 3.0, 3.2, false))
 
 func _batt_fire(o, dt: float) -> void:
 	o.tt += dt
