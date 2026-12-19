@@ -20,8 +20,8 @@
      "dt": 0,
      "fn": "showBanner",
      "args": [
-      "STAGE 2",
-      "HIGH ORBIT  \u00b7  BIO ARMOUR TEST",
+      "HIGH ORBIT",
+      "",
       "#9fd8ff",
       2.6
      ]
