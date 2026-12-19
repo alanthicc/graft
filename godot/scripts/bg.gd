@@ -11,7 +11,6 @@ extends RefCounted
 # the planet while settlement lights flare and some go dark for good (16b2).
 
 var g
-var b3                        # the 3D planet and wreckage (bg3d.gd, Pat Dec 18 7:12 PM)
 var scroll := 0.0
 var scroll_v := 420.0
 
@@ -47,7 +46,6 @@ var wreck_tex: Array = []
 
 func _init(game) -> void:
 	g = game
-	b3 = load("res://scripts/bg3d.gd").new(game)
 	var r := RandomNumberGenerator.new()
 	r.seed = 77
 	for i in 34:
@@ -79,7 +77,6 @@ func tick(dt: float) -> void:
 	elif st.stage_t >= 75.8 and st.stage_t < 89.8: vt = 470.0
 	scroll_v += (vt - scroll_v) * minf(1.0, dt * (1.6 if g.boss != null else 0.55))
 	scroll += scroll_v * dt
-	if b3 != null: b3.tick(dt)
 
 func _tex(k: String):
 	return g.tex.get(k)
@@ -121,13 +118,10 @@ func draw(pan: float) -> void:
 	var k := clampf(bt / PL_T, 0.0, 1.0) * (PL_N - 1)
 	var pi := mini(PL_N - 2, int(floor(k)))
 	var pf := k - pi
-	if b3 != null and b3.on: b3.draw_planet(ox - 45)   # the live 3D globe (bg3d.gd); the old steps stay as the fallback
-	else:
-		_blit("bio_pl_%02d" % pi, ox - 45, 0)
-		if pf > 0.01: _blit("bio_pl_%02d" % (pi + 1), ox - 45, 0, pf)
+	_blit("bio_pl_%02d" % pi, ox - 45, 0)
+	if pf > 0.01: _blit("bio_pl_%02d" % (pi + 1), ox - 45, 0, pf)
 	_eclipse(ox, bt)
 	_wreck(ox - pan * 0.25, bt)
-	if b3 != null: b3.draw_wreck(ox - 45)
 	_mid_layers(ox, pan, bt)
 	_streaks(ox)
 	_near(ox, pan, bt)
