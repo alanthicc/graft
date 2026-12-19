@@ -117,8 +117,13 @@ func bank_v() -> float:
 func fold() -> float:
 	return vfold if motion2 else g.hvk
 
-func bank_deg() -> int:
-	return int(jr(clampf(bank_v(), -1.0, 1.0) * 3.0)) * 15
+# the hinged-wing frames (Dec 19, Pat "Fold it in") come every 7.5 degrees; 7.5 is written 7_5 in names and rig keys
+func bank_deg() -> float:
+	return jr(clampf(bank_v(), -1.0, 1.0) * 6.0) * 7.5
+
+static func deg_s(a: float) -> String:
+	var b := absf(a)
+	return str(int(b)) if b == floor(b) else "%d_5" % int(b)
 
 # the victory corkscrew rolls through the HTML's roll frames (hr_*, every 15 degrees); 0 when not rolling
 func roll_k() -> int:
@@ -133,12 +138,13 @@ func key() -> String:
 	var rk := roll_k()
 	if rk != 0: return "hr_%s%d" % ["m" if rk < 0 else "p", absi(rk)]
 	var a := bank_deg()
-	return "hb%d_%s%d" % [int(jr(fold() * 3.0)), "m" if a < 0 else "p", absi(a)]
+	return "hb%d_%s%s" % [int(jr(fold() * 3.0)), "m" if a < 0 else "p", deg_s(a)]
 
 func rg() -> Dictionary:
 	var rk := roll_k()
 	if rk != 0 and rig.roll.has(str(rk)): return rig.roll[str(rk)]
-	return rig.bank[str(bank_deg())]
+	var a := bank_deg()
+	return rig.bank[("-" if a < 0 else "") + deg_s(a)]
 
 func heart_beat() -> float:
 	var rate := 1.0 + clampf(g.heat, 0.0, 1.0) * 1.2

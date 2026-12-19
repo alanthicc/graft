@@ -41,6 +41,20 @@ func _init(game) -> void:
 func reset() -> void:
 	ev_i = 0; stage_t = 0.0; wait_t = 0.0; laters.clear(); pop_t = 0.0; pop_quiet = 0.0; pop_n = 0
 	warns.clear(); skipped.clear(); hold_timeline = false; section = ""
+	_warm()
+
+# HO-02 (#17, Codex Dec 19): the first Kagura froze a frame for ~60 ms building her rig and lit textures mid-stage;
+# build it (and load every family script the timeline calls) at the start of the run instead
+func _warm() -> void:
+	var seen := {}
+	for ev in events:
+		for sp in ev.get("spawns", []):
+			var fn: String = str(sp.get("fn", ""))
+			var path := "res://scripts/family/%s.gd" % fn
+			if seen.has(fn) or not ResourceLoader.exists(path): continue
+			seen[fn] = true
+			var s = load(path).new()
+			if s.has_method("_rig"): s._rig(g)
 
 func later(dt: float, fn: Callable) -> void:
 	laters.append([g.t + dt, fn])

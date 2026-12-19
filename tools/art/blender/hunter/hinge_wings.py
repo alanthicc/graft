@@ -22,7 +22,9 @@ from scipy.ndimage import distance_transform_edt, gaussian_filter, binary_dilati
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..', '..', '..'))
 SRC = os.path.join(ROOT, 'art/gen/bioarmour/hunter_v3/player_hunter_gemini_v3.png')
+SRC_F = os.path.join(ROOT, 'art/gen/bioarmour/hunter_v3/player_hunter_gemini_v3_focus.png')   # Pat's Focus picture
 WA = os.path.join(ROOT, 'tools/art/fx/hunter_v3/wa.npy')
+WB = os.path.join(ROOT, 'tools/art/fx/hunter_v3/wb.npy')   # the folded wings in the Focus picture
 BGc = np.array([255., 0., 117.])
 CX = 431.5
 PIVOT = {'L': (320.0, 560.0), 'R': (2 * CX - 320.0, 560.0)}   # the shoulder hinges (anim.py's fold pivots)
@@ -41,11 +43,22 @@ ANG = [float(a) for a in opt('--angles', ','.join(str(-45 + 7.5 * i) for i in ra
 SAMP = int(opt('--samples', '24'))
 RIGID = '--rigid' in args
 WS = float(opt('--wingscale', '1.0'))   # wings grow about their shoulder hinge
+POSE = int(opt('--pose', '0'))          # Focus fold 0 (open) .. 3 (closed): 1 and 2 are anim.py's in-betweens, 3 is Pat's Focus picture
+KF = POSE / 3.0
 os.makedirs(OUT + '/raw', exist_ok=True)
 os.makedirs(OUT + '/art', exist_ok=True)
 
-A = np.asarray(Image.open(SRC).convert('RGB')).astype(float)
+A = np.asarray(Image.open(SRC_F if POSE == 3 else SRC).convert('RGB')).astype(float)
 H, W = A.shape[:2]
+if 0 < POSE < 3:
+    # anim.py: the nose tines slide together (rows above where they join), left half over the right where they meet
+    sh = int(round(6 * min(1, KF * 1.5))); c0 = int(CX) + 1
+    top = A[:236].copy(); L, Rr = top[:, :c0], top[:, c0:]
+    n_ = np.empty_like(top); n_[:] = BGc
+    n_[:, c0:W - sh] = np.where((Rr[:, sh:] == BGc).all(-1, keepdims=True), n_[:, c0:W - sh], Rr[:, sh:])
+    lm = ~(L == BGc).all(-1)[:, :c0 - sh]
+    n_[:, sh:c0][lm] = L[:, :c0 - sh][lm]
+    A[:236] = n_
 yy, xx = np.mgrid[:H, :W]
 fg = np.sqrt(((A - BGc) ** 2).sum(-1)) > 120
 # the sash tails (tails.py) and Gemini's flames (prep.py) come out: the game draws both itself
@@ -77,7 +90,7 @@ inside = (al > .99) & ~pinkish
 _, (iy, ix) = distance_transform_edt(~inside, return_indices=True)
 s = s[iy, ix]
 
-wa = np.load(WA) & keep
+wa = np.load(WB if POSE == 3 else WA) & keep
 parts = {'body': keep & ~wa, 'L': wa & (xx < CX), 'R': wa & (xx >= CX)}
 
 def height(m, wing):
@@ -137,7 +150,9 @@ for k in ('L', 'R'):
     w.parent = body
     w.location = ((px - W / 2) * sc, -(py - H / 2) * sc, 0.0)
     w.rotation_mode = 'XYZ'
-    w.scale = (WS, WS, WS)
+    # Focus in-betweens (anim.py): the open wing narrows, lengthens a little and droops toward the folded pose
+    w.scale = (WS * (1 - 0.47 * KF), WS * (1 + 0.12 * KF), WS) if 0 < POSE < 3 else (WS, WS, WS)
+    w['fz'] = math.radians((12 if k == 'L' else -12) * KF) if 0 < POSE < 3 else 0.0
     wings[k] = w
 
 for name, e, rot in (('key', KEY, (40, -35, 0)), ('fill', FILL, (-50, 40, 0))):
@@ -181,12 +196,12 @@ for a in ANG:
         inner = (k > 0 and side == 'R') or (k < 0 and side == 'L')
         u = abs(k)
         if RIGID or u == 0.0:
-            wings[side].rotation_euler = (0, 0, 0)
+            wings[side].rotation_euler = (0, 0, wings[side]['fz'])
             continue
         hinge = (FOLD_IN if inner else -SPREAD_OUT) * u * (1 if k > 0 else -1)   # about the body's long axis
         sweep = (SWEEP_IN if inner else -SWEEP_OUT) * u * (-sg)                  # in the wing plane: back (inner), forward (outer)
-        wings[side].rotation_euler = (0, math.radians(hinge), math.radians(sweep))
-    tag = f'p0_{a:+05.1f}'
+        wings[side].rotation_euler = (0, math.radians(hinge), math.radians(sweep) + wings[side]['fz'])
+    tag = f'p{POSE}_{a:+05.1f}'
     scn.render.filepath = f'{OUT}/raw/{tag}.png'
     bpy.ops.render.render(write_still=True)
     fit(shrink(f'{OUT}/raw/{tag}.png')).save(f'{OUT}/art/{tag}.png')
