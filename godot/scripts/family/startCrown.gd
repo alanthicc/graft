@@ -318,6 +318,14 @@ func _act2(dt: float) -> void:
 		var c := chest_pos()
 		var a: float = g.aim(c.x, c.y)
 		for s in [-1.0, 1.0]: _ribbon(s * 16.0, c.y - e.y + 14.0, a + s * 0.34, 142.0, 18, 0.055, s * 2.6, 3.4))
+	# CROSSING LANES (notes 26/27, preview approved by Pat Dec 19 16:32 CST "Build them",
+	# docs/previews/2026-12-19): the broadside phrase. The bay and battery rows alternate diagonal
+	# pink streams that interleave into one travelling corridor; one slow red lance per phrase
+	# forces a lane change. Mirrors with the flank. The decision is which lane, not how dense.
+	if sec != "chest":
+		st.every(e, "lanes", 7.0, 3.0, func():
+			if sec == "chest" or absf(SEC_X[sec] - e.x) > 24.0: return
+			_crossing_lanes(-1 if sec == "port" else 1))
 	# each open bay lobs an egg or a spore in turn
 	st.every(e, "spore", 3.6, 3.0, func():
 		for o in bays:
@@ -356,6 +364,26 @@ func _act2(dt: float) -> void:
 			for sd in [-1.0, 1.0]: _spear(f.x + sd * 13.0, f.y - 6.0, a + sd * 0.09, 258.0)
 			if low: _spear(f.x, f.y - 2.0, a, 258.0))
 	if chest_t > 85.0: _act3_start()
+
+func _crossing_lanes(side: int) -> void:
+	var idx := 0 if side < 0 else 1
+	for burst in 11:
+		st.later(burst * 0.38, func():
+			if not _alive_act(2) or sec == "chest": return
+			var o = bays[idx] if burst % 2 == 0 else batts[idx]
+			if o.dead: o = batts[idx] if burst % 2 == 0 else bays[idx]
+			if o.dead: return
+			var walk := -0.36 + 0.072 * burst
+			var base := PI / 2.0 + side * (0.62 + walk)
+			for j in range(-3, 4):
+				g.fire(o.x, o.y + 30.0, base + j * 0.07, 122.0, false, 1))
+	# the red lance: a spark telegraph at the battery, then one slow aimed spear 0.7 s later
+	st.later(2.0, func():
+		if _alive_act(2) and not batts[idx].dead:
+			g.spark(batts[idx].x, batts[idx].y + 30.0, 10, Color8(255, 42, 60), 120.0))
+	st.later(2.7, func():
+		if _alive_act(2) and sec != "chest" and not batts[idx].dead:
+			_spear(batts[idx].x, batts[idx].y + 30.0, g.aim(batts[idx].x, batts[idx].y), 215.0, 4))
 
 func _batt_fire(o, dt: float) -> void:
 	o.tt += dt
