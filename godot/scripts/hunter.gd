@@ -150,6 +150,15 @@ func ring_lock(ri: int) -> void:
 	locks.append({"ri": ri, "t0": g.t})
 	if locks.size() > 3: locks.pop_front()
 	lock_t = g.t
+	# the ring-complete beat (HTML ringCompleteBeat; Pat's note Dec 19: "no visual indicator anymore"): a flash and a
+	# shockwave off the ring, a burst of sparks round it, a chime and a light rumble. Looks and sound only.
+	var R: float = (g.RING_R[ri] + 6.0) * g.shell_k
+	g.shock(g.pos.x, g.pos.y, 0.9, 0.6)
+	g.rumble(0.5, 0.3, 0.16)
+	if g.sfx != null: g.sfx.play("bio_medal2", 0.55, 0.0, 1.5, 150)
+	for i in 14:
+		var a := TAU * i / 14.0
+		g.spark(g.pos.x + cos(a) * R, g.pos.y + sin(a) * R, 1, LK[1] if i % 2 else LK[0], 140.0)
 
 func rip() -> void:
 	# the hurt reaction: both sash tails tear free and burn up as they fall, cloth scraps flutter down
@@ -383,21 +392,20 @@ func _engines(X: float, Y: float, r: Dictionary) -> void:
 	for e in emitters:
 		var nz: Array = e[0]
 		var sd: float = e[1]
-		var L := maxi(3, int(jr(base - asym * sd * side + flick * (1 if sd < 0 else -1))))
-		var hot := 2 if fwd > 0.25 else (1 if fwd > -0.3 else 0)
+		var L := maxi(4, int(jr((base - asym * sd * side + flick * (1 if sd < 0 else -1)) * 1.3)))
+		var hot := 3 if fwd > 0.25 else (2 if fwd > -0.3 else 1)
 		var xa := X + jr(nz[0])
 		var ya := Y + jr(nz[1])
+		# a hot white core at the nozzle with a soft glow, then the flame (Pat's note Dec 19: "very soft", needs white)
+		g.glow(Vector2(xa, ya + 2), 7.0 + 1.5 * fwd, Color(FL[1], 0.5))
 		for rr in L:
 			var u := float(rr) / L
 			var dx := jr(-side * 3.0 * u * u)
-			var w := 5 if u < 0.55 else (3 if u < 0.85 else 1)
-			var x := xa - 2 + dx + (5 - w) / 2
-			if w == 5:
-				g.draw_rect(Rect2(x, ya + rr, 1, 1), FL[3])
-				g.draw_rect(Rect2(x + 4, ya + rr, 1, 1), FL[3])
-				g.draw_rect(Rect2(x + 1, ya + rr, 3, 1), FL[0] if rr < hot else (FL[1] if rr < hot + 2 and foc < 0.5 else FL[2]))
-			else:
-				g.draw_rect(Rect2(x, ya + rr, w, 1), FL[1] if w == 3 and rr < hot else FL[2 if w == 3 else 3])
+			var w := 7 if u < 0.4 else (5 if u < 0.7 else (3 if u < 0.9 else 1))
+			var x := xa - 3 + dx + (7 - w) / 2
+			g.draw_rect(Rect2(x, ya + rr, w, 1), FL[3] if w > 1 else FL[2])
+			if w >= 3: g.draw_rect(Rect2(x + 1, ya + rr, w - 2, 1), FL[2] if rr > hot + 2 else FL[1])
+			if w >= 5: g.draw_rect(Rect2(x + 2, ya + rr, w - 4, 1), Color.WHITE if rr <= hot else (FL[0] if u < 0.55 else FL[1]))
 
 func _muzzle(X: float, Y: float, k: String) -> void:
 	var age: float = g.t - fire_t
@@ -411,21 +419,29 @@ func _muzzle(X: float, Y: float, k: String) -> void:
 		var tp: Array = T[i]
 		var x := X + jr(tp[0] - 0.5)
 		var y := Y + jr(tp[1])
+		# a bigger, brighter flash (Pat's note Dec 19: "more muzzle flash")
+		if st < 2: g.glow(Vector2(x, y - 2), [9.0, 6.0][st] + 2.0 * big, Color(MZ[1], [0.55, 0.3][st]))
 		if st == 0:
-			var R := 3 + big
+			var R := 4 + big
 			for j in range(-R, R + 1):
 				var hw := R - absi(j)
-				g.draw_rect(Rect2(x - hw, y - 2 + j, 2 * hw + 1, 1), Color(MZ[3], 0.24))
-		var spk: int = maxi(1, [5 + 2 * big + v, 3 + big, 1][st])
+				g.draw_rect(Rect2(x - hw, y - 2 + j, 2 * hw + 1, 1), Color(MZ[3], 0.3))
+		var spk: int = maxi(1, [8 + 2 * big + v, 5 + big, 2][st])
 		for j in spk:
 			var c: Color = MZ[st] if j < [2, 1, 0][st] else MZ[2 + mini(2, st + (1 if j > spk - 2 else 0))]
 			g.draw_rect(Rect2(x, y - 1 - j, 1, 1), c)
 		g.draw_rect(Rect2(x, y, 1, 1), MZ[st + 1])
 		var sides := [-1, 1] if one else [1 if i else -1]
 		for sd in sides:
-			var nn: int = maxi(0, [3 + big - v, 2, 1][st])
+			var nn: int = maxi(0, [4 + big - v, 3, 1][st])
 			for j in range(1, nn + 1): g.draw_rect(Rect2(x + sd * j, y - 1 - floor(j * 1.5), 1, 1), MZ[mini(4, 2 + st + (1 if j > 1 else 0))])
 			if st == 0: g.draw_rect(Rect2(x + sd, y, 1, 1), MZ[2])
+
+# the seam pulse palette (dark, mid, light, hot): the picked gun's colours (Pat's note Dec 19), so SPREAD stays cyan
+func pl() -> Array:
+	if g.weapons == null: return [PL[0], PL[1], PL[2], Color.WHITE]
+	var r: Array = g.weapons.ramp()
+	return [r[4], r[3], r[1], r[0]]
 
 func _pulse(X: float, Y: float, k: String) -> void:
 	if not rig.seam.has(k): return
@@ -434,7 +450,7 @@ func _pulse(X: float, Y: float, k: String) -> void:
 	var rate := 1.0 + ht * 1.2
 	var ph := fmod(g.t * rate, 1.0)
 	var n: int = g.plate_count()
-	var reach := 22.0 + 14.0 * minf(1.0, n / 30.0)
+	var reach := 26.0 + 10.0 * minf(1.0, n / 30.0)
 	var gain := 1.0 + 0.25 * ht + 0.15 * minf(1.0, n / 30.0)
 	var spd := 110.0 + 50.0 * ht
 	var waves := []
@@ -447,10 +463,14 @@ func _pulse(X: float, Y: float, k: String) -> void:
 		rch = 44.0
 		waves.append([lk * 150.0, 1.8])
 	var hb := heart_beat()
+	var P := pl()
+	# the heart beats harder and brighter as infection rises (Pat's note Dec 19), in the gun's own colour
 	if hb > 0.05 and rig.heart.has(k):
 		var H: Array = rig.heart[k]
+		var ha := (0.42 + 0.4 * ht) * hb
 		for i in range(0, H.size(), 2):
-			g.draw_rect(Rect2(X + H[i], Y + H[i+1], 1, 1), Color(PL[1], 0.42 * hb))
+			g.draw_rect(Rect2(X + H[i], Y + H[i+1], 1, 1), Color(P[2] if hb > 0.7 else P[1], minf(1.0, ha)))
+		g.glow(Vector2(X - 1, Y - 1), 4.0 + 3.0 * hb + 3.0 * ht, Color(P[1], (0.18 + 0.22 * ht) * hb))
 	if waves.is_empty(): return
 	for i in range(0, S.size(), 3):
 		var d: float = S[i + 2]
@@ -463,10 +483,10 @@ func _pulse(X: float, Y: float, k: String) -> void:
 		if b < 0.18: continue
 		var x: float = X + S[i]
 		var y: float = Y + S[i + 1]
-		g.draw_rect(Rect2(x, y, 1, 1), PL[2] if b > 0.66 else (PL[1] if b > 0.38 else PL[0]))
+		g.draw_rect(Rect2(x, y, 1, 1), P[3] if b > 1.1 else (P[2] if b > 0.66 else (P[1] if b > 0.38 else P[0])))
 		if b > 0.45:
-			g.draw_rect(Rect2(x - 1, y, 3, 1), Color(PL[1], 0.3 * b))
-			g.draw_rect(Rect2(x, y - 1, 1, 3), Color(PL[1], 0.3 * b))
+			g.draw_rect(Rect2(x - 1, y, 3, 1), Color(P[1], 0.3 * b))
+			g.draw_rect(Rect2(x, y - 1, 1, 3), Color(P[1], 0.3 * b))
 
 func _spear(X: float, Y: float, k: String) -> void:
 	if not rig.spear.has(k) or fold() < 1.0: return
@@ -507,6 +527,10 @@ func _lock_draw(X: float, Y: float) -> void:
 	locks = locks.filter(func(L): return g.t - L.t0 < 0.62 and g.t >= L.t0)
 	for L in locks:
 		var u: float = g.t - L.t0
+		if u < 0.18:   # the flash: a bright bloom over the ship that fades fast
+			var f := 1.0 - u / 0.18
+			g.glow(Vector2(X, Y), ((g.RING_R[L.ri] + 6.0) * g.shell_k + 10.0) * (0.8 + 0.4 * (1.0 - f)), Color(LK[1], 0.55 * f))
+			g.glow(Vector2(X, Y), 14.0, Color(1, 1, 1, 0.8 * f))
 		var n: int = g.RING_N[L.ri]
 		var R0: float = (g.RING_R[L.ri] + 6.0) * g.shell_k
 		var TR := 0.13
@@ -526,10 +550,10 @@ func _lock_draw(X: float, Y: float) -> void:
 			g.draw_rect(Rect2(x, y - 1, 1, 3), Color(c, k))
 		if u >= TR:
 			var v := u - TR
-			var R := R0 + minf(14.0, v * 60.0)
+			var R := R0 + minf(30.0, v * 90.0)
 			var k := 1.0 if v < 0.06 else maxf(0.0, 1.0 - (v - 0.06) / 0.36)
-			_px_arc(X, Y, R, 4 if v < 0.1 else 3, Color(LK[3], k * 0.5))
-			_px_arc(X, Y, R, 2 if v < 0.1 else 1, Color(LK[0] if v < 0.06 else (LK[1] if v < 0.16 else LK[2]), k))
+			_px_arc(X, Y, R, 6 if v < 0.1 else 4, Color(LK[3], k * 0.5))
+			_px_arc(X, Y, R, 3 if v < 0.1 else 2, Color(LK[0] if v < 0.06 else (LK[1] if v < 0.16 else LK[2]), k))
 
 # ---------------------------------------------------------------- Overgrowth ready: aura and motes
 func _aura(X: float, Y: float) -> void:

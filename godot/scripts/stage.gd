@@ -811,7 +811,7 @@ func supply_pod(x: float, o: Dictionary):
 # the lancer: drops in, sways 52 either side, and every 4.4 s both orbs burn pink graftable beams straight down
 # (every other cycle they pinch in); a column of 4 seeds drops down the lane between them while they warn; a red
 # dart stream follows the burn
-const LC_ORBS := [Vector2(28, 189), Vector2(65, 189)]
+const LC_ORBS := [Vector2(28, 189), Vector2(65, 189)]   # the orange muzzle dot at each barrel end
 
 func lancer(x: float, o: Dictionary):
 	x = spread_x(x, 125.0)

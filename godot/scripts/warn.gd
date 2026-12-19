@@ -49,6 +49,31 @@ class Letters extends Node2D:
 			x += period
 		draw_set_transform(Vector2.ZERO)
 
+# one black WARNING bar, painted in its own viewport so its words end where the bar ends (Pat's note Dec 19: the
+# words hung on in the open after the bar had scrolled away)
+class Bar extends Node2D:
+	var w := 360.0
+	var off := 0.0
+	var wp := 1.0
+	var edge_y := 0.0
+	var text_y := 31.0
+	var font: Font
+	var stripe := Callable()
+	func _draw() -> void:
+		draw_rect(Rect2(0, 0, w, SMALL_H), INK)
+		stripe.call(self, 0.0, edge_y, w, 6.0, YEL, INK, 20.0)
+		var word := "WARNING   "
+		var fs := 26
+		var tw: float = font.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		var k: float = wp / maxf(1.0, tw)
+		var x: float = -wp + off
+		while x < w:
+			draw_set_transform(Vector2(x, text_y), 0.0, Vector2(k, 1.0))
+			draw_string(font, Vector2.ZERO, word, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, YEL)
+			x += wp
+		draw_set_transform(Vector2.ZERO)
+
+var bars: Array = []          # [[SubViewport, Bar], ...] top, bottom
 var letters: Letters
 var strips: Stripes
 var was_on := false
@@ -83,6 +108,22 @@ func _init(game) -> void:
 	vp.add_child(letters)
 	vp.add_child(strips)
 	g.add_child(vp)
+	for row in [[0.0, 31.0], [SMALL_H - 6.0, 25.0]]:
+		var bv := SubViewport.new()
+		bv.size = Vector2i(int(g.W) * SS, int(SMALL_H) * SS)
+		bv.transparent_bg = true
+		bv.render_target_update_mode = SubViewport.UPDATE_DISABLED
+		var b := Bar.new()
+		b.w = g.W
+		b.font = font
+		b.stripe = stripes
+		b.edge_y = row[0]
+		b.text_y = row[1]
+		b.wp = "WARNING   ".length() * 6.0 * 2.2
+		b.scale = Vector2(SS, SS)
+		bv.add_child(b)
+		g.add_child(bv)
+		bars.append([bv, b])
 
 # diagonal hazard stripes in a strip: fg bars on a bg field, 20 apart and 10 wide (screen px in the HTML)
 func stripes(ci: CanvasItem, x: float, y: float, w: float, h: float, fg: Color, bg: Color, step: float = 10.0) -> void:
@@ -106,7 +147,13 @@ func tick() -> void:
 	if on and not was_on: g.audio_cue("warning", g.plate.a)   # Muse's alarm, if sfx.gd has one
 	was_on = on
 	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS if on else SubViewport.UPDATE_DISABLED
+	for bb in bars: bb[0].render_target_update_mode = vp.render_target_update_mode
 	if not on: return
+	# the top bar's words run one way fast, the bottom bar's back the other way slower
+	for i in 2:
+		var b: Bar = bars[i][1]
+		b.off = fposmod([-1.0, 1.0][i] * g.plate.t * [150.0, 85.0][i], b.wp)
+		b.queue_redraw()
 	var name: String = g.plate.a + "   "
 	letters.text = name
 	letters.period = name.length() * 66.0
@@ -128,26 +175,9 @@ func draw() -> void:
 	var outE := _ease((t - (p.dur - 0.45)) / 0.45)
 	var cx := (1.0 - inE + outE) * W
 	var sx := -(1.0 - inE + outE) * W
-	# the two black bars: yellow WARNING scrolling, a hazard edge on the outside; top fast one way, bottom slower back
-	for row in [[Y0, -1.0, 150.0, Y0], [Y0 + SMALL_H + MAIN_H, 1.0, 85.0, Y0 + SMALL_H * 2.0 + MAIN_H - 6.0]]:
-		var yy: float = row[0]
-		g.draw_rect(Rect2(sx, yy, W, SMALL_H), INK)
-		stripes(g, sx, row[3], W, 6.0, YEL, INK, 20.0)
-		var word := "WARNING   "
-		var wp: float = word.length() * 6.0 * 2.2
-		var off: float = fposmod(row[1] * t * row[2], wp)
-		var fs := 26
-		var tw: float = font.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-		var k: float = wp / maxf(1.0, tw)
-		# centred in the black between the hazard edge and the band (Pat's note Dec 18): the top bar's edge is on top,
-		# the bottom bar's on the bottom
-		var ty: float = yy + (31.0 if row[3] == yy else 25.0)
-		var x: float = sx - wp + off
-		while x < sx + W:
-			g.draw_set_transform(Vector2(x, ty), 0.0, Vector2(k, 1.0))
-			g.draw_string(font, Vector2.ZERO, word, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, YEL)
-			x += wp
-		g.draw_set_transform(Vector2.ZERO)
+	# the two black bars (each one picture, words and hazard edge, so nothing hangs past the bar's end)
+	g.draw_texture_rect(bars[0][0].get_texture(), Rect2(sx, Y0, W, SMALL_H), false)
+	g.draw_texture_rect(bars[1][0].get_texture(), Rect2(sx, Y0 + SMALL_H + MAIN_H, W, SMALL_H), false)
 	# the centre band, letters knocked out
 	g.draw_texture_rect(vp.get_texture(), Rect2(cx, Y0 + SMALL_H, W, MAIN_H), false)
 	if p.has("c") and inE > 0.7 and outE < 0.3:

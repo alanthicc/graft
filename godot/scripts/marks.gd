@@ -81,20 +81,33 @@ func draw() -> void:
 			_shape(Vector2(s.x, s.y), s.r, 1.0, m.rot, open, 1.0, s.hit or m.lock > 0.5)
 			if m.lock > 0.0: g.glow(Vector2(s.x, s.y), s.r + 18.0, Color(0.63, 0.94, 1.0, 0.35 * m.lock))
 
-# four chevrons on a diamond just outside the part (r + 16), each with a tick pointing in; every stroke
-# is drawn dark and wide first, then cyan over it, so the mark reads on pale armour and dark sky alike
+# four solid chevrons on a diamond just outside the part (r + 16), each pointing in with a fainter echo chevron behind
+# it (Pat's note Dec 19: the old line marks read "very flat and simple", make them like the side warning chevrons):
+# a dark rim, a cyan body, a bright leading edge, and a soft glow at each tip so they hold on pale armour and dark sky
 func _shape(c: Vector2, r: float, sc: float, rot: float, open: float, alpha: float, hot: bool) -> void:
 	if alpha <= 0.01: return
 	var d := (r + 16.0 + open) * sc
-	var l := 11.0 * sc
-	var col := Color(HOT if hot else CYAN, alpha)
-	var under := Color(0.02, 0.05, 0.08, alpha * 0.85)
+	var w := 8.0 * sc          # half-span of each chevron arm
+	var t := 4.0 * sc          # chevron thickness
+	var body := Color(HOT if hot else CYAN, alpha)
+	var edge := Color(HOT, alpha)
+	var deep := Color(Color8(30, 111, 150), alpha)
+	var ink := Color(0.02, 0.05, 0.08, alpha * 0.9)
 	for q in 4:
 		var a := rot + q * PI / 2.0
-		var tip := c + Vector2(sin(a), cos(a)) * d
+		var out := Vector2(sin(a), cos(a))       # away from the part
 		var side := Vector2(cos(a), -sin(a))
-		var back := Vector2(sin(a), cos(a)) * (l * 0.7071)
-		var segs := [[tip - side * l * 0.7071 - back, tip], [tip, tip + side * l * 0.7071 - back],
-			[tip - Vector2(sin(a), cos(a)) * (l + 3.0), tip - Vector2(sin(a), cos(a)) * (l - 2.0)]]
-		for seg in segs: g.draw_line(seg[0], seg[1], under, 5.0)
-		for seg in segs: g.draw_line(seg[0], seg[1], col, 3.0)
+		g.glow(c + out * d, 7.0 * sc, Color(CYAN, 0.28 * alpha))
+		for e in [[0.0, 1.0], [t + 3.0 * sc, 0.45]]:
+			var tip: Vector2 = c + out * (d + e[0])
+			var al: float = e[1]
+			var p1: Vector2 = tip - side * w + out * w
+			var p2: Vector2 = tip + side * w + out * w
+			var poly := PackedVector2Array([p1, tip, p2, p2 + out * t, tip + out * t, p1 + out * t])
+			var rim := PackedVector2Array(poly)
+			rim.append(p1)
+			g.draw_polyline(rim, Color(ink, ink.a * al), 3.0 * sc)
+			g.draw_colored_polygon(poly, Color(body, body.a * al))
+			# shade the back half, light the leading edge
+			g.draw_colored_polygon(PackedVector2Array([p1 + out * t * 0.55, tip + out * t * 0.55, p2 + out * t * 0.55, p2 + out * t, tip + out * t, p1 + out * t]), Color(deep, deep.a * al * 0.8))
+			g.draw_polyline(PackedVector2Array([p1, tip, p2]), Color(edge, edge.a * al), 1.2 * sc)

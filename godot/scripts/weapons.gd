@@ -94,6 +94,7 @@ func _dm(t: int) -> float:
 # ---------------------------------------------------------------- firing
 
 var muzzle_age := 9.0           # seconds since the last volley, for the muzzle flash
+var flashes: Array = []         # this volley's emitters, offset from the ship: (dx, dy, size)
 
 func _bolt(x: float, y: float, vx: float, vy: float, dmg: float, kind: String):
 	var b = g.new_bolt()
@@ -104,6 +105,9 @@ func _bolt(x: float, y: float, vx: float, vy: float, dmg: float, kind: String):
 	b.dmg = dmg
 	b.kind = kind
 	g.bolts.append(b)
+	# a flash wherever a volley's bolt leaves the ship (Pat's note Dec 19); the twin base shot flashes at the prongs
+	if muzzle_age == 0.0 and kind != "main" and not demo:
+		flashes.append(Vector3(x - g.pos.x, y - g.pos.y, minf(1.6, 0.7 + dmg)))
 	return b
 
 # an angled shot: a is radians off straight up, positive to the right (HTML angShot, 760/s)
@@ -113,6 +117,7 @@ func _ang(x: float, y: float, a: float, dmg: float, kind: String) -> void:
 # one volley: the shared twin base shot, then the picked gun's array (HTML updatePlayer + fireArray)
 func fire() -> void:
 	muzzle_age = 0.0
+	flashes.clear()
 	var p: Vector2 = g.pos
 	var gap := 1.5 if g.focus else 3.0
 	for s in [-1.0, 1.0]:
@@ -882,6 +887,7 @@ func draw_muzzle(origin: Vector2, sc: float = 1.0) -> void:
 	if muzzle_age >= 0.066:
 		return
 	var r := ramp()
+	_emitter_flashes(origin, sc, r)
 	var mz: Array = gun().mz
 	var extra := leech_depth if idx == 5 else 0
 	var spike := int(mz[0]) + 3 + extra
@@ -901,6 +907,22 @@ func draw_muzzle(origin: Vector2, sc: float = 1.0) -> void:
 		for j in range(1, nn + 1):
 			g.draw_rect(Rect2(x + sd * j * sc - sc / 2.0, y - (1.0 + floor(j * 1.5)) * sc, sc, sc),
 				cols[mini(4, 2 + st + (1 if j > 1 else 0))])
+
+# a small star in the gun's colours at each emitter of this volley: hot core, cross spikes, a soft glow
+func _emitter_flashes(origin: Vector2, sc: float, r: Array) -> void:
+	var st := 0 if muzzle_age < 0.022 else (1 if muzzle_age < 0.044 else 2)
+	for f in flashes:
+		var c := Vector2(round(origin.x + f.x * sc), round(origin.y + f.y * sc))
+		var k: float = f.z * sc
+		if st < 2: g.glow(c, (7.0 if st == 0 else 4.5) * k, Color(r[2], 0.45 if st == 0 else 0.25))
+		var n := int(round([4.0, 3.0, 1.0][st] * k))
+		for j in range(1, n + 1):
+			var col: Color = r[mini(4, st + (1 if j > 1 else 0))]
+			g.draw_rect(Rect2(c.x - 0.5, c.y - j - 0.5, 1, 1), col)
+			if j <= n - 1:
+				g.draw_rect(Rect2(c.x - j - 0.5, c.y - 0.5, 1, 1), Color(col, 0.85))
+				g.draw_rect(Rect2(c.x + j - 0.5, c.y - 0.5, 1, 1), Color(col, 0.85))
+		g.draw_rect(Rect2(c.x - 1, c.y - 1, 2, 2), Color.WHITE if st == 0 else r[1])
 
 # the siphon's ring while it pulls (HTML 19-draw-shots.js): ultraviolet arcs at the siphon radius
 func draw_siphon() -> void:
