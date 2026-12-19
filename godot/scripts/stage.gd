@@ -182,6 +182,17 @@ func every(f, id: String, period: float, offset: float, fn: Callable) -> void:
 	else:
 		f.d["em_" + id] = t0
 
+# fire on a clock shared by every enemy on screen: spearheads in a row or a pair loose their fans on the same
+# beat, so the volley reads as one designed shape (Pat note20 Dec 19: "careful formations ... beautiful fun patterns")
+func every_sync(f, id: String, period: float, fn: Callable) -> void:
+	var beat := int(floor(g.t / period))
+	var last: int = f.d.get("sy_" + id, -1)
+	if last == -1:
+		f.d["sy_" + id] = beat     # arrived: wait for the next shared beat
+	elif beat != last:
+		f.d["sy_" + id] = beat
+		fn.call()
+
 func bank_idx(f, vx: float, k: float, max_k: int, dt: float) -> int:
 	f.svx += (vx - f.svx) * minf(1.0, dt * 6.0)
 	var v: float = 0.0 if absf(f.svx) < 5.0 else f.svx
@@ -556,7 +567,7 @@ func spear(x: float, o: Dictionary):
 		if e.y < ty - 30.0: return
 		e.tt += dt
 		# one readable shape: an aimed three-seed fan, quicker and sparser than the old five (Pat note20 Dec 19)
-		every(e, "fan", 1.6, 0.3, func():
+		every_sync(e, "fan", 1.6, func():
 			var m := at(e, "bio_r4", 48 * SP_S, 166 * SP_S)
 			var a: float = g.aim(m.x, m.y)
 			for j in [-1.0, 0.0, 1.0]: g.fire(m.x, m.y, a + j * 0.13, 135.0, false, 1))
