@@ -661,9 +661,9 @@ func _ready() -> void:
 		elif a == "--god": god = true
 		elif a.begins_with("--routedump="): route_f = FileAccess.open(a.substr(12), FileAccess.WRITE)
 		elif a == "--nohitlight": lit_hits = false
-		elif a == "--fxtrim":
-			fx_halo = 0.6
-			fx_persist = 2.0 / 3.0
+		elif a == "--fxfull":
+			fx_halo = 1.0
+			fx_persist = 1.0
 		elif a.begins_with("--gun="): weapons.set_idx(int(a.substr(6)))   # --gun=0..5: SPREAD TALON SEEKER SHEAR PEARL LEECH
 		elif a.begins_with("--camp="):
 			var cp := a.substr(7).split(":")
@@ -2456,8 +2456,8 @@ func _load_art() -> void:
 # sprites only. No key light from the top left (Pat: "not sold on the lit from top left look").
 const LIT_N := 24
 var lit_hits := true          # note 24 light proof; --nohitlight turns it off for an A/B
-var fx_halo := 1.0            # effects-hierarchy proof (#17 Dec 19, test only): --fxtrim draws your shots' soft glow at 0.6
-var fx_persist := 1.0         # radius and alpha (the core stays as Pat asked, note 16) and hit splashes last 2/3 as long
+var fx_halo := 0.6            # effects hierarchy (#17, Pat Dec 19 17:53 "put in your recommended glow amount"): your shots'
+var fx_persist := 2.0 / 3.0   # soft glow at 0.6 radius and alpha (core as Pat asked, note 16), hit splashes 2/3 as long; --fxfull = before
 var hit_lights: Array = []    # [x, y, t, colour, big]: the last few hits of your shots
 var ltex := {}
 
