@@ -43,7 +43,8 @@ const PAUSE_ROWS := ["GO ON", "TAKE A NOTE", "OPTIONS", "QUIT"]
 var glow := true
 var rumble := true
 var crt := false
-const OPT_ROWS := ["MUSIC", "EFFECTS", "FLASHES", "STORY", "GLOW", "RUMBLE", "CRT", "BACK"]
+var hit_light := true   # note 24 light proof (Dec 19): your hits light the hull; a switch so Pat can compare in play
+const OPT_ROWS := ["MUSIC", "EFFECTS", "FLASHES", "STORY", "GLOW", "HIT LIGHT", "RUMBLE", "CRT", "BACK"]
 # Blackened Bronze (Pat, Dec 17; HO-08 #17): bronze hairlines and the spinning token cursor,
 # quiet bone rows, no wine highlight bars. Gold stays pickups only, so scores/CLEAR read bronze.
 const C_BRONZE := Color8(176, 124, 74)
@@ -59,6 +60,7 @@ func _init(game) -> void:
 		story = bool(c.get_value("play", "story", story))
 		glow = bool(c.get_value("view", "glow", glow))
 		crt = bool(c.get_value("view", "crt", crt))
+		hit_light = bool(c.get_value("view", "hit_light", hit_light))
 		rumble = bool(c.get_value("play", "rumble", rumble))
 		initials = str(c.get_value("play", "initials", initials)).to_upper().rpad(3, "A").substr(0, 3)
 		weapon = clampi(int(c.get_value("play", "weapon", weapon)), 0, 5)
@@ -123,6 +125,7 @@ func save() -> void:
 	c.set_value("play", "story", story)
 	c.set_value("view", "glow", glow)
 	c.set_value("view", "crt", crt)
+	c.set_value("view", "hit_light", hit_light)
 	c.set_value("play", "rumble", rumble)
 	c.set_value("play", "initials", initials)
 	c.set_value("play", "weapon", weapon)
@@ -278,6 +281,7 @@ func _change(d: int) -> void:
 			story = not story
 			g.story_on = story
 		"GLOW": glow = not glow
+		"HIT LIGHT": hit_light = not hit_light
 		"RUMBLE":
 			rumble = not rumble
 			if rumble: g.rumble(0.5, 0.3, 0.2)   # a short buzz so you feel it's on
@@ -294,6 +298,7 @@ func _value(r: String) -> String:
 		"FLASHES": return "SOFT" if soft_flash else "FULL"
 		"STORY": return "ON" if story else "OFF"
 		"GLOW": return "ON" if glow else "OFF"
+		"HIT LIGHT": return "ON" if hit_light else "OFF"
 		"RUMBLE": return "ON" if rumble else "OFF"
 		"CRT": return "ON" if crt else "OFF"
 	return ""
@@ -378,7 +383,7 @@ func draw() -> void:
 			for i in OPT_ROWS.size():
 				var r: String = OPT_ROWS[i]
 				var on := i == row
-				var y := 186.0 + i * 24.0 # 8 rows end at 354, clear of the instructions at 372 (HO-08)
+				var y := 186.0 + i * 21.0 # 9 rows end at 354, clear of the instructions at 372 (HO-08)
 				if on:
 					_token(64, y - 4, a)
 					_hairline(W / 2.0, y + 6, 118, a * 0.8)

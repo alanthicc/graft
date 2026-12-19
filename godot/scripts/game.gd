@@ -651,6 +651,7 @@ func _ready() -> void:
 			autoplay = true
 		elif a.begins_with("--framedir="): frame_dir = a.substr(11)
 		elif a == "--god": god = true
+		elif a == "--nohitlight": lit_hits = false
 		elif a.begins_with("--gun="): weapons.set_idx(int(a.substr(6)))   # --gun=0..5: SPREAD TALON SEEKER SHEAR PEARL LEECH
 		elif a.begins_with("--camp="):
 			var cp := a.substr(7).split(":")
@@ -1813,7 +1814,10 @@ const SPLASH_CYAN := [Color8(234, 252, 255), Color8(155, 233, 255), Color8(63, 2
 const SMOKE := Color8(58, 48, 54)        # also vfx.gd SMOKE (the ship's own exhaust smoke uses it here)
 func husk(key: String, x: float, y: float, vx: float, vy: float, life: float) -> void: vfx.husk(key, x, y, vx, vy, life)
 func part(x: float, y: float, vx: float, vy: float, life: float, size: float, kind: String, col: Color) -> void: vfx.part(x, y, vx, vy, life, size, kind, col)
-func splash(x: float, y: float, vx: float, vy: float, ramp: Array, big: bool) -> void: vfx.splash(x, y, vx, vy, ramp, big)
+func splash(x: float, y: float, vx: float, vy: float, ramp: Array, big: bool) -> void:
+	vfx.splash(x, y, vx, vy, ramp, big)
+	# note 24 light proof: where your shots land, they light the hull for a moment in the shot's own colour
+	if lit_hits and menus.hit_light and hit_lights.size() < 12: hit_lights.append([x, y, t, ramp[1], big])
 func _part_r(x: float, y: float, vx: float, vy: float, life: float, size: float, kind: String, ramp: Array): return vfx._part_r(x, y, vx, vy, life, size, kind, ramp)
 func spark(x: float, y: float, n: int, col: Color, spd: float) -> void: vfx.spark(x, y, n, col, spd)
 func smoke(x: float, y: float, col: Color = SMOKE) -> void: vfx.smoke(x, y, col)
@@ -2388,6 +2392,8 @@ func _load_art() -> void:
 # CanvasTexture that carries it; shaders/lit_hull.gdshader adds the light of nearby enemy bullets and blasts to those
 # sprites only. No key light from the top left (Pat: "not sold on the lit from top left look").
 const LIT_N := 24
+var lit_hits := true          # note 24 light proof; --nohitlight turns it off for an A/B
+var hit_lights: Array = []    # [x, y, t, colour, big]: the last few hits of your shots
 var ltex := {}
 
 func _lit_wrap(t: Texture2D, nm: Texture2D) -> CanvasTexture:
@@ -2424,6 +2430,13 @@ func _lit_lights() -> void:
 		var reach: float = 110.0 if q.key.begins_with("xp_h") else (80.0 if q.key.begins_with("xp_x") else 55.0)
 		lp.append(Vector4(q.x + ox, q.y, reach, 3.2 * f))
 		lc.append(Vector4(1.0, 0.70, 0.28, 1.0))
+	hit_lights = hit_lights.filter(func(h): return t - h[2] < 0.14)
+	for h in hit_lights:
+		if lp.size() >= 14: break
+		var f2: float = 1.0 - (t - h[2]) / 0.14
+		var hc: Color = h[3]
+		lp.append(Vector4(h[0] + ox, h[1], 60.0 if h[4] else 46.0, 2.8 * f2))
+		lc.append(Vector4(hc.r, hc.g, hc.b, 1.0))
 	var i := shots.size() - 1
 	while i >= 0 and lp.size() < LIT_N:
 		var b: Shot = shots[i]
