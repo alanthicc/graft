@@ -267,6 +267,7 @@ var in_release := false
 
 var mode := "play"
 var autoplay := false                  # --autoplay: the bot flies a windowed run
+var camp := Vector2(-1, -1)            # test only (HO-03): --camp=x:y parks the ship there, no release
 var shot_path := ""                    # --shot=file.png --at=S: save one frame and quit
 var shot_at := 12.0
 var og_test := -1.0
@@ -642,6 +643,9 @@ func _ready() -> void:
 			autoplay = true
 		elif a.begins_with("--framedir="): frame_dir = a.substr(11)
 		elif a.begins_with("--gun="): weapons.set_idx(int(a.substr(6)))   # --gun=0..5: SPREAD TALON SEEKER SHEAR PEARL LEECH
+		elif a.begins_with("--camp="):
+			var cp := a.substr(7).split(":")
+			camp = Vector2(float(cp[0]), float(cp[1]))
 	if ("--bot" in args or "--test" in args) and not Array(args).any(func(a): return a.begins_with("--gun=")):
 		weapons.set_idx(0)   # the bot and the fixtures fly the default gun (SPREAD) unless told otherwise
 	if shot_path != "": autoplay = true
@@ -665,7 +669,10 @@ func _ready() -> void:
 		var sim_us := 0
 		var peak_parts := 0                  # effect particles at their busiest (HO-02: the Admiral's death)
 		for i in n:
-			_bot_input()
+			if camp.x >= 0.0:
+				in_move = Vector2.ZERO; in_focus = false; in_release = false
+				if alive and enter_t <= 0.0: pos = camp
+			else: _bot_input()
 			var t0 := Time.get_ticks_usec()
 			sim(STEP)
 			sim_us += Time.get_ticks_usec() - t0
@@ -675,6 +682,7 @@ func _ready() -> void:
 			seed, secs, score, stats.deaths, stats.grafts, stats.red_grazes, stats.releases, stats.plates_thrown,
 			stats.kills, stats.broken, stats.shots_peak, stats.medals, stats.medal_score, stats.medal_best, us, peak_parts, cap_shots, cap_parts])
 		print("HIGH ORBIT STAGE t=%.1f events=%d/%d section=%s skipped=%s" % [stage.stage_t, stage.ev_i, stage.events.size(), stage.section, stage.skipped])
+		if camp.x >= 0.0: print("HIGH ORBIT CAMP x=%.0f y=%.0f secs=%.0f deaths=%d grafts=%d broken=%d plates=%d" % [camp.x, camp.y, secs, stats.deaths, stats.grafts, stats.broken, plate_count()])
 		get_tree().quit()
 
 # ---------------------------------------------------------------- input
