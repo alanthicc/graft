@@ -655,7 +655,7 @@ func _ready() -> void:
 	if "--test" in args:
 		mode = "test"
 		_run_fixtures()
-		get_tree().quit()
+		get_tree().quit(1 if _fails > 0 else 0)   # a failing fixture fails the run (HO-01, #17)
 	elif "--bot" in args:
 		mode = "bot"
 		var n := int(secs / STEP)
