@@ -341,6 +341,18 @@ func _hairline(cx: float, y: float, half: float, a: float) -> void:
 	g.draw_rect(Rect2(cx - half, y, 14, 1), Color(C_BRONZE, a))
 	g.draw_rect(Rect2(cx + half - 14, y, 14, 1), Color(C_BRONZE, a))
 
+# HO-08 Blackened Bronze frame: quiet side rails and corner ticks, bronze never gold.
+func _frame(a: float, top: float = 108.0, bottom: float = 470.0, inset: float = 28.0) -> void:
+	var x0 := inset
+	var x1: float = g.W - inset
+	for x in [x0, x1]:
+		g.draw_rect(Rect2(x, top, 1, bottom - top), Color(C_BRONZE_DK, a * 0.55))
+	for pair in [[x0, top, 1.0, 1.0], [x1, top, -1.0, 1.0], [x0, bottom, 1.0, -1.0], [x1, bottom, -1.0, -1.0]]:
+		var cx: float = pair[0]
+		var cy: float = pair[1]
+		g.draw_rect(Rect2(minf(cx, cx + pair[2] * 16.0), cy, 16, 1), Color(C_BRONZE, a * 0.9))
+		g.draw_rect(Rect2(cx, minf(cy, cy + pair[3] * 16.0), 1, 16), Color(C_BRONZE, a * 0.9))
+
 func draw_rows(rows: Array, y0: float, a: float) -> void:
 	var f := _font()
 	for i in rows.size():
@@ -361,6 +373,7 @@ func draw() -> void:
 		"hangar":
 			_draw_hangar(a)
 		"options":
+			_frame(a, 108.0, 410.0)
 			_head("OPTIONS", a)
 			for i in OPT_ROWS.size():
 				var r: String = OPT_ROWS[i]
@@ -384,6 +397,7 @@ func draw() -> void:
 			g.draw_string(f, Vector2(0, 372), "UP / DOWN TO PICK  ·  LEFT / RIGHT TO CHANGE", HORIZONTAL_ALIGNMENT_CENTER, W, 9, Color(g.C_HUD, a * 0.5))
 			g.draw_string(f, Vector2(0, 388), "START / ESC TO GO BACK", HORIZONTAL_ALIGNMENT_CENTER, W, 9, Color(g.C_HUD, a * 0.5))
 		"scores":
+			_frame(a, 108.0, 470.0)
 			_head("TOP TEN", a)
 			var shown := _top_for(view_weapon)
 			g.draw_string(f, Vector2(0, 186), g.weapons.WPN[view_weapon].name, HORIZONTAL_ALIGNMENT_CENTER, W, 10, Color(g.weapons.WPN[view_weapon].ramp[1], a))
@@ -404,6 +418,7 @@ func draw() -> void:
 			var pa := (0.75 + 0.25 * sin(vt * 4.0)) * a
 			g.draw_string(f, Vector2(0, 446), "LEFT / RIGHT: WEAPON  ·  PRESS RELEASE", HORIZONTAL_ALIGNMENT_CENTER, W, 10, Color(g.C_HUD, pa))
 		"names":
+			_frame(a, 108.0, 410.0)
 			_head("NEW BEST", a)
 			g.draw_string(f, Vector2(0, 200), _commas(names.s), HORIZONTAL_ALIGNMENT_CENTER, W, 16, Color(C_BRONZE, a))
 			g.draw_string(f, Vector2(0, 222), "ENTER YOUR INITIALS", HORIZONTAL_ALIGNMENT_CENTER, W, 10, Color(g.C_HUD, a * 0.7))
@@ -567,6 +582,10 @@ func _draw_hangar(a: float) -> void:
 	g.draw_string(f, Vector2(1, 89), gun.name, HORIZONTAL_ALIGNMENT_CENTER, W, 34, Color(r[2], a))
 	g.draw_string(f, Vector2(0, 88), gun.name, HORIZONTAL_ALIGNMENT_CENTER, W, 34, Color(Color.WHITE, a))
 	_hairline(W / 2.0, 98, 95, a)
+	# hangar hero treatment: a dark bronze-railed stage behind the ship, gun-colour hairline
+	g.draw_rect(Rect2(36, 118, W - 72, 392), Color(0.03, 0.03, 0.05, a * 0.55))
+	_frame(a, 118.0, 510.0, 36.0)
+	g.draw_rect(Rect2(36, 118, W - 72, 1), Color(r[1], a * 0.5))
 	# the two practice targets: a turning hexagon and a cross, in player cyan
 	for e in hg_targets:
 		var col := Color(Color8(0x9f, 0xd8, 0xff), (0.55 + 0.25 * sin(hg_t * 6.0 + e.d.ph)) * a)
