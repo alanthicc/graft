@@ -2107,7 +2107,7 @@ func _bot_input() -> void:
 			for dy in [-1, 0, 1]:
 				var mv := Vector2(dx, dy)
 				if mv.length() > 1.0: mv = mv.normalized()
-				var sp := SPEED * (FOCUS_K if fo else 1.0) * 0.12
+				var sp := SPEED * (weapons.focus_k() if fo else 1.0) * 0.12
 				var p := pos + mv * sp
 				var sc := _danger(p) + p.distance_to(home) * 0.0004
 				# lean toward pink seeds to graze them
