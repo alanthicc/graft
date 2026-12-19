@@ -947,7 +947,9 @@ func lancer(x: float, o: Dictionary):
 				later(k * 0.22, func():
 					if e.dead or e.gone: return
 					var by: float = at(e, "bio_lc_k3", 47, 189).y
-					g.fire(e.x, by, PI / 2.0, 140.0, false, 0))   # straight down the lane: the dwell is still
+					# down the lane, alternating 9 px either side of centre (Pat's note Dec 19 17:27: hit "well within the
+					# middle", where these used to fall), still inside the 18 px graze ring and clear of both beams
+					g.fire(e.x + (9.0 if k % 2 == 0 else -9.0), by, PI / 2.0, 140.0, false, 0))
 			for i in 2:
 				var s := 1.0 if i == 1 else -1.0
 				var orb: Vector2 = LC_ORBS[i]

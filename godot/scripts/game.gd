@@ -1749,7 +1749,7 @@ func _tick_shots(dt: float) -> void:
 	if hit_player: kill_player()
 
 # test only (--routedump): one line per step while a named attack runs, every lethal circle and beam with its kill
-# radius as the collision code above measures it (bullet r*0.55+1.6, beam w+1.5, touching foe box r+2), so a
+# radius as the collision code above measures it (bullet r*0.55+1.6, beam 0.65w+1.6, touching foe box r+2), so a
 # reachability check outside the game can ask whether any path at the ship's real speeds survives it
 func _route_dump() -> void:
 	if atk.is_empty() or not alive: return
@@ -1759,7 +1759,7 @@ func _route_dump() -> void:
 	for h in lasers:
 		if h.t < h.warn or h.t >= h.warn + h.burn or h.src.dead or h.src.gone: continue
 		var e := beam_ends(h)
-		o.append("l %.1f %.1f %.1f %.1f %.2f" % [e[0].x, e[0].y, e[1].x, e[1].y, h.w + 1.5])
+		o.append("l %.1f %.1f %.1f %.1f %.2f" % [e[0].x, e[0].y, e[1].x, e[1].y, h.w * 0.65 + 1.6])
 	for f in foes:
 		if f.dead or not f.touch or f.y <= -20.0: continue
 		for bx in f.boxes:
@@ -1926,7 +1926,9 @@ func _tick_lasers(dt: float) -> void:
 		if alive and enter_t <= 0.0:
 			var n := seg_near(pos, e[0], e[1])
 			var d := pos.distance_to(n)
-			if d < h.w + 1.5 and inv <= 0.0:
+			# a beam kills at its bright band plus the heart's pad (0.65w + 1.6, like bullets' r*0.55 + 1.6), not at
+			# w + 1.5, which sat outside even its faint glow (Pat's note Dec 19 17:27: hit "well within the middle")
+			if d < h.w * 0.65 + 1.6 and inv <= 0.0:
 				kill_player()
 			elif not h.red and d < h.w + SAP_BAND and n != e[0] and n != e[1]:
 				# riding the pink edge: one plate off the beam every 0.48 s
@@ -2207,6 +2209,12 @@ func _run_fixtures() -> void:
 	laser(src, 0.0, 0.0, PI / 2, 0.0, 0.0, 1.0, 3.0, false)
 	for i in 10: sim(STEP)
 	_check("a beam's core is lethal", stats.deaths == 1)
+	_reset()
+	src = new_foe("bio_lc_k", pos.x + 4.0, pos.y - 200.0, 99.0, 0)
+	src.upd = func(f, dt): pass
+	laser(src, 0.0, 0.0, PI / 2, 0.0, 0.0, 1.0, 3.0, false)
+	for i in 10: sim(STEP)
+	_check("a beam kills at its bright band, not its glow (4 px off a w 3 beam lives)", stats.deaths == 0)
 	# B4: a death mid-boss holds the boss's fire and sends the recovery phrase; a ship that stays in its lane grafts
 	# plates back, and nothing in the phrase hits the heart
 	_reset()
