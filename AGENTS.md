@@ -17,8 +17,11 @@ is frozen as the reference for settled rules and numbers.
   timeline between two times; `art bio_os` lists art keys and sizes. Use these instead of reading whole files.
 - Layout: `scripts/game.gd` core loop (ship, plates, shots, foes, cores, draw), `stage.gd` timeline runner, gates,
   popcorn and most enemies, `family/<fn>.gd` one file per bigger enemy or boss (see its README), `bg.gd` the
-  background, `sfx.gd` sound. `data/timeline.json` is the stage (exported from TL2B), `art/manifest.json` the sizes.
-- Run modes after `--`: `--test`, `--bot --seed=N --secs=S`, `--shot=f.png --at=S` (needs xvfb; late times take
+  background, `sfx.gd` sound, `weapons.gd` the six guns (SPREAD, TALON, SEEKER, SHEAR, PEARL, LEECH; the twin
+  base shot plus a graft-tier array each), `menus.gd` title, hangar weapon select, pause, options, per-weapon
+  top ten. `data/timeline.json` is the stage (exported from TL2B), `art/manifest.json` the sizes.
+- Run modes after `--`: `--test`, `--bot --seed=N --secs=S`, `--gun=0..5` picks a gun (bot/fixtures default
+  SPREAD), `--shot=f.png --at=S` (needs xvfb; late times take
   minutes). Windows export: `--export-release "Windows Desktop" ../dist/HighOrbit.exe`.
 
 ## Branches
