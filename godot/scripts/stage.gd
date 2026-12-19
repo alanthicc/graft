@@ -662,10 +662,11 @@ func shell_pos(x: float, ty: float, tt: float, shift: int) -> Vector2:
 	if q < 0.3:
 		if n == 0: return at_i.call(0)
 		var u := (q + 0.6) / 0.9
-		return at_i.call(n - 1).lerp(at_i.call(n), u * u * (3.0 - 2.0 * u))
+		return at_i.call(n - 1).lerp(at_i.call(n), 0.06 + 0.94 * u * u * (3.0 - 2.0 * u))
 	if q >= 2.0:
+		# start from the leaned point, not back at the anchor (Claude's review: the 6% lean snapped, a 2-3 px pop)
 		var u2 := (q - 2.0) / 0.9
-		return at_i.call(n).lerp(at_i.call(n + 1), u2 * u2 * (3.0 - 2.0 * u2))
+		return at_i.call(n).lerp(at_i.call(n + 1), 0.06 + 0.94 * u2 * u2 * (3.0 - 2.0 * u2))
 	if q > 1.7:
 		var u3 := (q - 1.7) / 0.3
 		return at_i.call(n).lerp(at_i.call(n + 1), 0.06 * u3 * u3 * (3.0 - 2.0 * u3))
