@@ -7,6 +7,7 @@ extends Node2D
 #   (none)                 play with keyboard or pad
 #   --bot [--seed=N] [--secs=S]   headless dodging bot, prints a summary line
 #   --test                 rule fixtures, prints PASS/FAIL per rule
+#   --god                  test only: the ship cannot die (boss length is tuned against no-death runs)
 
 const W := 360.0
 const H := 640.0
@@ -244,6 +245,7 @@ var cores: Array:
 	get: return pickups.cores
 var medals: Array:
 	get: return pickups.medals
+var god := false                       # --god: test only, no deaths (tuning against no-death runs)
 var popups: Array = []                 # floating score numbers: [x, y, text, colour, age] (Muse review Dec 19: scoring illegible)
 var medal_lv := 0                      # catches in a row, 0..10: the next medal pays BUD_V[medal_lv]
 var mrng := RandomNumberGenerator.new() # medals draw on their own dice so the stage's own stream stays as it was
@@ -439,13 +441,13 @@ func stage_clear(boss_t: float) -> void:
 	audio_cue("stage_clear")
 	clear_score0 = score
 	var ships: int = maxi(lives, 0)
-	var boss_bonus: int = int(maxf(0.0, BOSS_PAR - boss_t)) * 1000
+	var boss_bonus: int = 0   # the time bonus is paid at the kill now (consensus B3); the row shows what it paid
 	clear_rows = [
 		["GRAFTS", str(stats.grafts), 0],
 		["RED GRAZES", str(stats.red_grazes), 0],
 		["PLATES THROWN", str(stats.plates_thrown), 0],
 		["SHIPS LEFT", "%d x 10000" % ships, ships * 10000],
-		["BOSS TIME", "%d:%02d" % [int(boss_t) / 60, int(boss_t) % 60], boss_bonus],
+		["BOSS TIME", "%d:%02d   +%d" % [int(boss_t) / 60, int(boss_t) % 60, last_boss_bonus], boss_bonus],
 	]
 	for r in clear_rows: r.append(false)
 	if mode == "bot": print("HIGH ORBIT CLEAR t=%.1f boss=%.1f ships=%d" % [t, boss_t, ships])
@@ -646,6 +648,7 @@ func _ready() -> void:
 				x += float(r[2])
 			autoplay = true
 		elif a.begins_with("--framedir="): frame_dir = a.substr(11)
+		elif a == "--god": god = true
 		elif a.begins_with("--gun="): weapons.set_idx(int(a.substr(6)))   # --gun=0..5: SPREAD TALON SEEKER SHEAR PEARL LEECH
 		elif a.begins_with("--camp="):
 			var cp := a.substr(7).split(":")
@@ -1052,6 +1055,7 @@ func _tick_player(dt: float) -> void:
 		rel_held = false
 
 func kill_player() -> void:
+	if god: return
 	if not alive or inv > 0.0 or guard_t > 0.0 or enter_t > 0.0 or not victory.is_empty(): return
 	alive = false
 	rumble(0.9, 1.0, 0.45)
@@ -1428,7 +1432,40 @@ func _tick_shell(dt: float) -> void:
 	if pc == 36 and full_t == 0.0 and alive: audio_cue("full_graft")
 	full_t = full_t + dt if pc == 36 else 0.0
 
+# Soft time bonus (consensus A2/B3, Dec 19): each boss carries a time bonus that drains to zero by its limit and
+# is paid the moment it is beaten; the ordinary kill reward never changes, and the fight goes on past the limit.
+# Shown as the thin gold line under the boss bar (Pat, Dec 1).
+const BOSS_TIME := {"OSSUARY": [70.0, 50000], "THE PALE ADMIRAL": [120.0, 120000]}
+var _boss_seen = null
+var _boss_t0 := 0.0
+var _boss_paid := false
+var last_boss_bonus := 0
+func boss_bonus_now() -> int:
+	if boss == null: return 0
+	var lim: Array = BOSS_TIME.get(str(boss.d.get("name", "")), [])
+	if lim.is_empty(): return 0
+	return int(round(lim[1] * maxf(0.0, 1.0 - (t - _boss_t0) / lim[0]) / 100.0)) * 100
+func boss_bonus_frac() -> float:
+	if boss == null: return 0.0
+	var lim: Array = BOSS_TIME.get(str(boss.d.get("name", "")), [])
+	if lim.is_empty(): return 0.0
+	return maxf(0.0, 1.0 - (t - _boss_t0) / lim[0])
+
 func _tick_score(dt: float) -> void:
+	if boss != _boss_seen:
+		# bot runs print each boss's fight length (consensus B1/B2 tuning, Dec 19)
+		if _boss_seen != null and (autoplay or mode == "bot" or god):
+			print("HIGH ORBIT BOSS %s %.1f s" % [str(_boss_seen.d.get("name", "?")), t - _boss_t0])
+		_boss_seen = boss
+		_boss_t0 = t
+		_boss_paid = false
+	if boss != null and not _boss_paid and (boss.dead or boss.dying):
+		_boss_paid = true
+		var tb := boss_bonus_now()
+		last_boss_bonus = tb
+		if tb > 0:
+			add_score(tb)
+			popup(boss.x - 40.0, boss.y + 20.0, "TIME BONUS " + str(tb), C_GOLD)
 	for q in popups: q[4] += dt
 	popups = popups.filter(func(q): return q[4] < POP_LIFE)
 	if streak_t > 0.0:
@@ -1877,7 +1914,7 @@ func _check(name: String, ok: bool) -> void:
 
 func _reset() -> void:
 	shots.clear(); foes.clear(); bolts.clear(); shards.clear(); lasers.clear(); parts.clear(); cores.clear()
-	medals.clear(); coins.clear(); pickups.coin_n = 0; medal_lv = 0; mrng.seed = 1789; popups.clear()
+	medals.clear(); coins.clear(); pickups.coin_n = 0; medal_lv = 0; mrng.seed = 1789; popups.clear(); _boss_seen = null; _boss_paid = false; last_boss_bonus = 0
 	hunter.reset()
 	if marks != null: marks.clear()
 	dim = 0.0; shake = 0.0; boss = null; plate = {}
@@ -2604,6 +2641,8 @@ func _draw() -> void:
 		draw_string(font, Vector2(70, 40), str(boss.d.get("name", "")), HORIZONTAL_ALIGNMENT_LEFT, -1, 8, C_HUD)
 		draw_rect(Rect2(70, 44, 220, 3), Color8(40, 36, 48))
 		draw_rect(Rect2(70, 44, round(220.0 * clampf(boss.d.get("bar", 0.0), 0.0, 1.0)), 3), C_WINE)
+		var bf := boss_bonus_frac()
+		if bf > 0.0: draw_rect(Rect2(70, 48, round(220.0 * bf), 1), Color(C_GOLD, 0.85))
 	if warn_sign != null and warn_sign.wants(plate): warn_sign.draw()
 	elif not plate.is_empty():
 		var u: float = plate.t / plate.dur

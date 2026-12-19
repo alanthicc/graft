@@ -32,7 +32,7 @@ const P2 := 4.8
 const P3 := 5.4
 const ENTER := 5.4
 const DEATH_LEN := 2.9
-const HPK := 0.6
+const HPK := 0.5   # consensus B2 Dec 19: toward ~40-45 s no-death (was 0.6, ~49-55 s)
 
 var st
 var g

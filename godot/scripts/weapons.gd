@@ -85,7 +85,7 @@ func reset_run() -> void:
 # the graft tiers (HTML fireTier): the array grows at 6, 18 and 30 plates
 func tier() -> int:
 	var n: int = g.plate_count()
-	return 3 if n >= 30 else (2 if n >= 18 else (1 if n >= 6 else 0))
+	return 3 if n >= 30 else (2 if n >= 18 else (1 if n >= 4 else 0))   # first signature at 4 plates (consensus B7, Dec 19; was 6)
 
 # the signature damage a volley carries at this tier, before a gun splits it up (HTML dm in gull/mantis/spire)
 func _dm(t: int) -> float:
