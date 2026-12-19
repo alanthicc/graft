@@ -231,6 +231,12 @@ func _update(_e, dt: float) -> void:
 		return
 	clock += dt
 	fight_t += dt
+	# note 23: the beat under way, named under the boss bar with its no-hit bonus
+	e.d.atk_full = 30000
+	if act == 3: e.d.atk = "THE HEART TEARS FREE"
+	elif sec == "port": e.d.atk = "PORT BROADSIDE"
+	elif sec == "stbd": e.d.atk = "STARBOARD BROADSIDE"
+	else: e.d.atk = "THE ARMOUR BREAKS"
 	for f in falls:
 		f.vy += dt * 130.0
 		f.x += f.vx * dt

@@ -107,6 +107,9 @@ func cycle(T: float, P: float) -> Array:
 func _phase(p: int) -> void:
 	ph = p
 	if p > 1: anch_next = 0
+	# note 23: the phase's named attack under the boss bar, with its no-hit bonus (web build names)
+	e.d.atk = ["BONE CURTAIN", "MARROW SHELLS", "REQUIEM SPIRAL"][clampi(p, 1, 3) - 1]
+	e.d.atk_full = 20000
 	e.tt = 0.0
 	em = {}
 	pend = false

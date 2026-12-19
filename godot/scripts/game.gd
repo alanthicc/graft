@@ -245,6 +245,14 @@ var cores: Array:
 	get: return pickups.cores
 var medals: Array:
 	get: return pickups.medals
+# named boss attacks with a no-hit bonus (web build 10i-boss-attacks.js, Dec 1; restored by note 23, agreed Dec 19):
+# a boss script names the attack under way in boss.d.atk; its bonus starts at boss.d.atk_full and wears down to 40%
+# over ATK_PAR seconds; a lost ship during it loses the bonus; a clean attack pays when the boss moves on.
+const ATK_PAR := 45.0
+const ATK_FLOOR := 0.4
+var atk := {}        # {boss, name, t, full, hit, out}
+var atk_done := {}   # {name, bonus, t}: NO HIT shown under the bar for a moment
+var atk_log := []    # [name, clean, bonus] for the tally
 var fire_hold := 0.0                    # seconds the enemies hold fire while the recovery phrase plays
 var rec_t := -1.0                       # time into the recovery phrase, -1 when none
 var rec_n := 0
@@ -430,10 +438,21 @@ func stage_clear(boss_t: float) -> void:
 		["RED GRAZES", str(stats.red_grazes), 0],
 		["PLATES THROWN", str(stats.plates_thrown), 0],
 		["SHIPS LEFT", "%d x 10000" % ships, ships * 10000],
+		["NO HIT ATTACKS", _atk_tally(), 0],
 		["BOSS TIME", "%d:%02d   +%d" % [int(boss_t) / 60, int(boss_t) % 60, last_boss_bonus], boss_bonus],
 	]
 	for r in clear_rows: r.append(false)
 	if mode == "bot": print("HIGH ORBIT CLEAR t=%.1f boss=%.1f ships=%d" % [t, boss_t, ships])
+	if mode == "bot": print("HIGH ORBIT ATTACKS %s" % str(atk_log))
+
+func _atk_tally() -> String:
+	var c := 0
+	var pts := 0
+	for l in atk_log:
+		if l[1]:
+			c += 1
+			pts += l[2]
+	return "%d of %d   +%d" % [c, atk_log.size(), pts]
 
 func _tick_clear(dt: float) -> void:
 	clear_t += dt
@@ -1052,6 +1071,9 @@ func kill_player() -> void:
 	sfx.play("sx_ship_destroyed", 1.05, 0.0)   # the music dip on a death is Muse's audio_cue("death") below
 	stats.deaths += 1
 	lives -= 1
+	if not atk.is_empty() and not atk.hit:
+		atk.hit = true
+		atk.out = 0.0
 	respawn_t = RESPAWN
 	hunter.rip()
 	audio_cue("death")
@@ -1485,6 +1507,7 @@ func _tick_score(dt: float) -> void:
 		if tb > 0:
 			add_score(tb)
 			popup(boss.x - 40.0, boss.y + 20.0, "TIME BONUS " + str(tb), C_GOLD)
+	_tick_atk(dt)
 	for q in popups: q[4] += dt
 	popups = popups.filter(func(q): return q[4] < POP_LIFE)
 	if streak_t > 0.0:
@@ -1495,6 +1518,61 @@ func _tick_score(dt: float) -> void:
 		if chain_t <= 0.0:
 			chain -= 1
 			chain_t = CHAIN_TIME if chain > 0 else 0.0
+
+func atk_bonus(a: Dictionary) -> int:
+	return int(round(a.full * (1.0 - (1.0 - ATK_FLOOR) * clampf(a.t / ATK_PAR, 0.0, 1.0)) / 100.0) * 100)
+
+func _tick_atk(dt: float) -> void:
+	var live: bool = boss != null and not boss.dead and not boss.dying
+	var nm: String = str(boss.d.get("atk", "")) if live else ""
+	if not atk.is_empty() and (nm != atk.name or boss != atk.boss): _atk_close()
+	if atk.is_empty() and nm != "":
+		atk = {"boss": boss, "name": nm, "t": 0.0, "full": float(boss.d.get("atk_full", 20000)), "hit": false, "out": 0.0}
+	if not atk_done.is_empty():
+		atk_done.t += dt
+		if atk_done.t > 1.8: atk_done = {}
+	if not atk.is_empty():
+		atk.t += dt
+		if atk.hit: atk.out += dt
+
+func _atk_close() -> void:
+	var a := atk
+	atk = {}
+	var clean: bool = not a.hit and a.t > 2.0
+	var b := atk_bonus(a) if clean else 0
+	if clean:
+		b = add_score(b)
+		atk_done = {"name": a.name, "bonus": b, "t": 0.0}
+		sfx.play("bio_medal2", 0.8, 0.0, 1.0, 120)
+	atk_log.append([a.name, clean, b])
+
+func _atk_txt(font: Font, p: Vector2, txt: String, al: int, w: float, size: int, col: Color) -> void:
+	# a dark drop shadow so the quiet row still reads over a pale hull (web build's atkText)
+	draw_string(font, p + Vector2(1, 1), txt, al, w, size, Color(0.02, 0.03, 0.05, col.a * 0.9))
+	draw_string(font, p, txt, al, w, size, col)
+
+func _draw_atk() -> void:
+	var font := ThemeDB.fallback_font
+	var y := 58.0
+	if not atk_done.is_empty():
+		var d := atk_done
+		var al := clampf(minf(d.t * 8.0, (1.8 - d.t) * 4.0), 0.0, 1.0)
+		var hot: bool = d.t < 0.3 and int(d.t * 20.0) % 2 == 0
+		var col := Color(Color(1.0, 0.96, 0.85) if hot else C_GOLD, al)
+		_atk_txt(font, Vector2(70, y), "NO HIT  " + str(d.name), HORIZONTAL_ALIGNMENT_LEFT, -1, 7, col)
+		_atk_txt(font, Vector2(70, y), "+" + str(d.bonus), HORIZONTAL_ALIGNMENT_RIGHT, 220, 8, col)
+		return
+	if atk.is_empty() or boss == null or boss.dead: return
+	var flick: bool = atk.t < 0.6 and int(atk.t * 20.0) % 2 == 1
+	var nc := Color(C_HUD, 0.55) if atk.hit else (Color(1.0, 0.96, 0.85) if flick else Color(C_GOLD, 0.9))
+	_atk_txt(font, Vector2(70, y), str(atk.name), HORIZONTAL_ALIGNMENT_LEFT, -1, 7, nc)
+	if atk.hit:
+		var w := font.get_string_size(str(atk.name), HORIZONTAL_ALIGNMENT_LEFT, -1, 7).x
+		draw_rect(Rect2(69, y - 3, w + 2, 1), Color(1.0, 0.56, 0.6, 0.8))
+		if not (atk.out < 1.2 and int(atk.out * 8.0) % 2 == 1):
+			_atk_txt(font, Vector2(70, y), "BONUS LOST", HORIZONTAL_ALIGNMENT_RIGHT, 220, 7, Color(1.0, 0.56, 0.6, 0.9))
+	else:
+		_atk_txt(font, Vector2(70, y), str(atk_bonus(atk)), HORIZONTAL_ALIGNMENT_RIGHT, 220, 7, Color(1.0, 0.91, 0.66, 0.85))
 
 func _tick_bolts(dt: float) -> void:
 	weapons.tick_bolts(dt)
@@ -1935,7 +2013,7 @@ func _check(name: String, ok: bool) -> void:
 
 func _reset() -> void:
 	shots.clear(); foes.clear(); bolts.clear(); shards.clear(); lasers.clear(); parts.clear(); cores.clear()
-	medals.clear(); coins.clear(); pickups.coin_n = 0; medal_lv = 0; mrng.seed = 1789; popups.clear(); fire_hold = 0.0; rec_t = -1.0; _boss_seen = null; _boss_paid = false; last_boss_bonus = 0
+	medals.clear(); coins.clear(); pickups.coin_n = 0; medal_lv = 0; mrng.seed = 1789; popups.clear(); fire_hold = 0.0; atk = {}; atk_done = {}; atk_log = []; rec_t = -1.0; _boss_seen = null; _boss_paid = false; last_boss_bonus = 0
 	hunter.reset()
 	if marks != null: marks.clear()
 	dim = 0.0; shake = 0.0; boss = null; plate = {}
@@ -2675,6 +2753,7 @@ func _draw() -> void:
 		draw_rect(Rect2(70, 44, round(220.0 * clampf(boss.d.get("bar", 0.0), 0.0, 1.0)), 3), C_WINE)
 		var bf := boss_bonus_frac()
 		if bf > 0.0: draw_rect(Rect2(70, 48, round(220.0 * bf), 1), Color(C_GOLD, 0.85))
+	_draw_atk()
 	if warn_sign != null and warn_sign.wants(plate): warn_sign.draw()
 	elif not plate.is_empty():
 		var u: float = plate.t / plate.dur
