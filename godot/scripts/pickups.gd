@@ -8,6 +8,7 @@ var coins: Array = []
 var coin_n := 0                        # coins paid in this pour: the tick climbs with it
 var cores: Array = []                  # graft cores dropped by vaults and core pods (pickup gold)
 var medals: Array = []                 # star medals (buds in the HTML): the risky half of the score
+var reset_cue_at := -10.0              # last MEDALS RESET cue (game time): one consolidated cue, never a stack
 
 func _init(game) -> void:
 	g = game
@@ -190,7 +191,12 @@ func _tick_medals(dt: float) -> void:
 			b.x = g.W - 6.0
 			b.vx = -absf(b.vx)
 		if b.y > g.H + 10.0:
-			if g.medal_lv >= 2: g.popup(b.x - 40.0, g.H - 40.0, "MEDALS RESET", Color8(0xff, 0x80, 0x80))
+			# One consolidated cue (Dec 19 director review): a fast refill-and-lose loop used to stack
+			# MEDALS RESET popups near the ship. Show it once, centred, then stay quiet for 4 s;
+			# the reset itself still happens every time a medal is lost.
+			if g.medal_lv >= 2 and g.t - reset_cue_at > 4.0:
+				reset_cue_at = g.t
+				g.popup(g.W * 0.5 - 40.0, g.H - 40.0, "MEDALS RESET", Color8(0xff, 0x80, 0x80))
 			g.medal_lv = 0                    # one lost: the climb starts over
 			continue
 		keep.append(b)
