@@ -56,6 +56,8 @@ const C_WINE := Color8(122, 44, 66)
 const C_CYAN := Color8(110, 236, 255)
 const C_GOLD := Color8(255, 214, 102)
 const C_HUD := Color8(220, 226, 236)
+const C_BRONZE := Color8(176, 124, 72)      # Blackened Bronze (menus.gd): HUD rails, never pickup gold
+const C_BRONZE_DK := Color8(96, 66, 40)
 const C_AMBER := Color8(255, 170, 60)
 
 class Shot:
@@ -1552,6 +1554,27 @@ func _atk_txt(font: Font, p: Vector2, txt: String, al: int, w: float, size: int,
 	draw_string(font, p + Vector2(1, 1), txt, al, w, size, Color(0.02, 0.03, 0.05, col.a * 0.9))
 	draw_string(font, p, txt, al, w, size, col)
 
+func _hud_txt(font: Font, p: Vector2, txt: String, size: int, col: Color) -> void:
+	# HUD text with the same dark drop shadow as the attack row, so bone/white reads over a pale hull
+	draw_string(font, p + Vector2(1, 1), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, size, Color(0.02, 0.03, 0.05, col.a * 0.9))
+	draw_string(font, p, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, size, col)
+
+func _hud_rails() -> void:
+	# Blackened Bronze corner rails behind the two HUD clusters (Dec 19 director review): contrast
+	# inside the approved menu language, not a flat backing box. Hairlines only; the frame stays open.
+	var dk := Color(C_BRONZE_DK, 0.85)
+	var br := Color(C_BRONZE, 0.9)
+	# top-left: score / ships / plates / chain
+	draw_rect(Rect2(2, 2, 150, 1), dk)
+	draw_rect(Rect2(2, 2, 1, 28), dk)
+	draw_rect(Rect2(2, 2, 14, 2), br)
+	draw_rect(Rect2(2, 2, 2, 10), br)
+	# top-right: infection / gun / medal
+	draw_rect(Rect2(W - 70, 2, 68, 1), dk)
+	draw_rect(Rect2(W - 3, 2, 1, 44), dk)
+	draw_rect(Rect2(W - 16, 2, 14, 2), br)
+	draw_rect(Rect2(W - 4, 2, 2, 10), br)
+
 func _draw_atk() -> void:
 	var font := ThemeDB.fallback_font
 	var y := 58.0
@@ -2749,19 +2772,20 @@ func _draw() -> void:
 		draw_rect(Rect2(0, 0, W, H), Color(Color8(0xff, 0xb3, 0x47), maxf(0.0, 0.35 * (1.0 - kk) * (0.8 + 0.2 * sin(og_fx.t * 18.0)))))
 	# HUD
 	var font := ThemeDB.fallback_font
-	draw_string(font, Vector2(6, 14), "%d" % score, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, C_HUD)
-	draw_string(font, Vector2(6, 26), ("SHIPS %d   PLATES %d   CHAIN %d" % [maxi(lives, 0), plate_count(), chain]) + ("   CONT %d" % continues if continues > 0 else ""), HORIZONTAL_ALIGNMENT_LEFT, -1, 8, C_HUD)
+	_hud_rails()
+	_hud_txt(font, Vector2(6, 14), "%d" % score, 10, C_HUD)
+	_hud_txt(font, Vector2(6, 26), ("SHIPS %d   PLATES %d   CHAIN %d" % [maxi(lives, 0), plate_count(), chain]) + ("   CONT %d" % continues if continues > 0 else ""), 8, C_HUD)
 	# the state that pays (Muse review Dec 19): gun level from the plates, and what the next medal is worth
 	draw_rect(Rect2(W - 66, 8, 60, 4), Color8(40, 36, 48))
 	draw_rect(Rect2(W - 66, 8, 60.0 * heat, 4), C_WINE)
 	for k in [1, 2]: draw_rect(Rect2(W - 66 + 20 * k, 7, 1, 6), Color(C_HUD, 0.6))   # thirds, so the climb reads
-	draw_string(font, Vector2(W - 66, 22), "INFECTION  x%.1f" % heat_score(), HORIZONTAL_ALIGNMENT_LEFT, -1, 7, C_HUD)
-	draw_string(font, Vector2(W - 66, 32), "GUN LV %d" % weapons.tier(), HORIZONTAL_ALIGNMENT_LEFT, -1, 7, Color(C_HUD, 0.8))
-	draw_string(font, Vector2(W - 66, 42), "MEDAL %d" % pickups.BUD_V[medal_lv], HORIZONTAL_ALIGNMENT_LEFT, -1, 7, Color(C_GOLD, 0.8))
+	_hud_txt(font, Vector2(W - 66, 22), "INFECTION  x%.1f" % heat_score(), 7, C_HUD)
+	_hud_txt(font, Vector2(W - 66, 32), "GUN LV %d" % weapons.tier(), 7, Color(C_HUD, 0.8))
+	_hud_txt(font, Vector2(W - 66, 42), "MEDAL %d" % pickups.BUD_V[medal_lv], 7, Color(C_GOLD, 0.8))
 	if look_t > 0.0: draw_string(font, Vector2(W - 66, 54), LOOKS[look], HORIZONTAL_ALIGNMENT_LEFT, -1, 7, Color(C_HUD, minf(1.0, look_t * 2.0)))
 	if boss != null and not boss.gone and not (boss.dead and not boss.dying):
 		# boss bar: health under the name
-		draw_string(font, Vector2(70, 40), str(boss.d.get("name", "")), HORIZONTAL_ALIGNMENT_LEFT, -1, 8, C_HUD)
+		_hud_txt(font, Vector2(70, 40), str(boss.d.get("name", "")), 8, C_HUD)
 		draw_rect(Rect2(70, 44, 220, 3), Color8(40, 36, 48))
 		draw_rect(Rect2(70, 44, round(220.0 * clampf(boss.d.get("bar", 0.0), 0.0, 1.0)), 3), C_WINE)
 		var bf := boss_bonus_frac()
