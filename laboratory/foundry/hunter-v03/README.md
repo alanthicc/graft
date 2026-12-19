@@ -16,17 +16,18 @@ Claude owns the production adoption. The installer merges the manifest, replaces
 
 The left/right sash at each pose is a separate texture. The existing rope motion drives six contiguous strips. The Focus sash incorporates concealed underlap from the full neutral cloth while preserving the visible approved Focus cutout. The full neutral cutouts also replace the torn-cloth assets. The nozzles follow the art, and cloth/chain roots are mapped to the new armor. The actual bolt coordinates, heart collision, graze, Focus gameplay and all 36 graft slots remain in the original game code.
 
-The 23 victory roll files are a 2D projected silhouette approximation of the approved front artwork. No registered side or rear view was supplied. The existing victory timing, trajectory and roll key selection remain intact. Review the edge-on and rear-half projection at game size when evaluating the integrated build.
+The complete 23-angle victory roll uses Patrick's subsequently approved side and underside supplement. At ±90° and 180° the actual registered masters are displayed. Intermediate poses use rigid long-axis projection of the nearest suitable front, side or underside painting, with separate sash layers and no crossfade or scanline stretching. The rear-to-front motion, trajectory and roll timing remain the existing gameplay. The side view uses a single visible engine plume, and all 46 registered nozzle samples from the 23 cells have alpha ≥237. The source supplement remains private, SHA-256 `46b2d2175e0bb0372783f8d9bc4a04fa7b25d10ae1729144968130d022c7d407`.
 
 ## Reproduction and validation
 
 ```powershell
 python laboratory/foundry/hunter-v03/build.py .graft-local/concepts/Hunter/v03 OUTPUT_DIR
+python laboratory/foundry/hunter-v03/roll.py .graft-local/concepts/Hunter/v03 .graft-local/concepts/Hunter/v03-roll OUTPUT_DIR
 ```
 
 Requires Pillow and NumPy. The generator checks the private source hashes, original-resolution composites and every frame's anchor range before writing the asset set. Two generation passes yielded identical 227 art files and manifest. The final registration maps visual cloth/chain attachments to the nearest opaque armor, within five art units. The heart pivot and both nozzle anchors were checked at game size; minimum nozzle alpha over all 52 bank/Focus poses was 253/255.
 
-Ran Godot 4.8 on Windows (RTX 3080 Ti, Compatibility, native 720×1280). `proof.gd` captured all four Focus poses at left/centre/right bank, sash reversal, four victory angles and torn-cloth state. The native proof and expanded fixtures passed with no script errors. The sandbox emits startup log/certificate warnings. The proof exercises presentation states directly, alongside ordinary full-stage bots.
+Ran Godot 4.8 on Windows (RTX 3080 Ti, Compatibility, native 720×1280). `proof.gd` captured all four Focus poses at left/centre/right bank, sash reversal, all 23 nonzero victory angles and torn-cloth state. All 16 supplement source hashes and three exact layer reconstructions passed. The native proof and expanded fixtures passed with no script errors after the roll update. The sandbox emits startup log/certificate warnings. The proof exercises presentation states directly, alongside ordinary full-stage bots.
 
 | Check | Result |
 | --- | --- |

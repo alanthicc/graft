@@ -42,9 +42,12 @@ func run() -> void:
 		g.t += 1.0 / 120.0
 		g.hunter.tick(1.0 / 120.0)
 		if i in [34, 42, 69]: await capture("sash-reversal-%d" % i)
-	for angle in [45, 90, 135, 180]:
+	for angle in range(-165, 181, 15):
+		if angle == 0: continue
 		g.victory = {"roll": deg_to_rad(angle), "done": false, "t": 4.0}
 		g.hunter.tick(1.0 / 120.0)
+		assert(g.tex.has(g.hunter.key()))
+		assert(g.hunter.rg().has("nl"))
 		await capture("roll-%d" % angle)
 	g.victory = {}
 	g.hunter.rip()

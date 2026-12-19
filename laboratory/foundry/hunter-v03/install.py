@@ -95,6 +95,13 @@ func _sash_draw(k: String, X: float, Y: float) -> void:
     if before not in text:
         raise ValueError('Expected the original Hunter pulse block')
     text = text.replace(before, after)
+    before = '\tfor e in [[r.nl, -1.0], [r.nr, 1.0]]:'
+    after = '''\tvar emitters := [[r.nl, -1.0], [r.nr, 1.0]]
+\tif roll_k() != 0 and r.nl == r.nr: emitters.resize(1)
+\tfor e in emitters:'''
+    if before not in text:
+        raise ValueError('Expected the original Hunter engine emitter loop')
+    text = text.replace(before, after)
     target.write_text(text, encoding='utf-8')
     print('Installed Hunter v03 assets and isolated drawing-only hook')
 
