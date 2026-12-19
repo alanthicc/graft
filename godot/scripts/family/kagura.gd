@@ -83,15 +83,26 @@ func _update(st, R: Dictionary, e, dt: float, cx: float, ty: float) -> void:
 		return
 	e.tt += dt
 	var m := Vector2(e.x, e.y)
-	if act == 1:   # 3.0 s: twin rice spirals turning against each other, the bells' aimed fans, a crown ring
+	if act == 1:   # 3.0 s: twin rice spirals and the sliding-gap gate on alternate cycles, the bells' fans, a crown ring
 		var q := fmod(e.tt, 3.0)
 		var n := int(e.tt / 3.0)
-		if q < 1.4:
+		if q < 1.4 and n % 2 == 0:
 			st.every(e, "k1", 0.12, 0.0, func():
 				e.d.spin += 0.23
 				for s in [1.0, -1.0]:
 					for k in 2: g.fire(m.x + MUZ.x, m.y + MUZ.y, PI / 2.0 + s * e.d.spin + k * PI, 88.0, false, 1))
-		else: e.d["em_k1"] = e.tt
+		elif q < 1.4:
+			# note 30: the B6 gate starts here, not in act 2 — Pat killed her before act 2's gate ever showed.
+			# Same read as act 2's (rows of rice, one gap sliding across), a touch slower and sparser for act 1.
+			st.every(e, "k1g", 0.34, 0.0, func():
+				var gap: float = lerpf(-0.7, 0.7, q / 1.4) * (1.0 if n % 4 == 1 else -1.0)
+				for j in range(-6, 7):
+					var a := j * 0.15
+					if absf(a - gap) < 0.2: continue
+					g.fire(m.x + MUZ.x, m.y + MUZ.y, PI / 2.0 + a, 106.0, false, 1))
+		else:
+			e.d["em_k1"] = e.tt
+			e.d["em_k1g"] = e.tt
 		_once(e, "bell", q, 1.8, n, func():
 			for i in [2, 3]:
 				var b := _bell(R, e, i)
