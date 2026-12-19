@@ -469,8 +469,11 @@ func pod(x0: float, vy: float, vx: float, amp: float, burst_y: float = 410.0):
 			g.part(e.x, e.y - 8.5, 0.0, 0.0, 0.12, 4.0, "bloom", Color(1.0, 0.92, 0.75, 0.8))
 			g.chips(e.x, e.y, 8, 150.0)
 			g.sfx.play("bio_snap", 0.55, 0.08, 1.3, 50)
-			for i in 10: g.fire(e.x, e.y, PI / 2.0 + i * TAU / 10.0, 62.0, false, 0)
-			g.fire(e.x, e.y, g.aim(e.x, e.y), 215.0, true, 3)
+			# three pink seeds aimed at you instead of a slow ring of 10 that hung over the lower screen
+			# (Pat note20 Dec 19: "Bullets just feel like spam. Maybe this is because of the Pods releasing a spread")
+			var pa: float = g.aim(e.x, e.y)
+			for j in [-1.0, 0.0, 1.0]: g.fire(e.x, e.y, pa + j * 0.16, 120.0, false, 0)
+			g.fire(e.x, e.y, pa, 215.0, true, 3)
 		if e.x < FIELD_L - 60.0 or e.x > FIELD_R + 60.0: e.gone = true
 	return f
 
@@ -552,10 +555,11 @@ func spear(x: float, o: Dictionary):
 		e.x = x + sin(e.t * 1.1 + ph) * 10.0
 		if e.y < ty - 30.0: return
 		e.tt += dt
-		every(e, "fan", 1.35, 0.3, func():
+		# one readable shape: an aimed three-seed fan, quicker and sparser than the old five (Pat note20 Dec 19)
+		every(e, "fan", 1.6, 0.3, func():
 			var m := at(e, "bio_r4", 48 * SP_S, 166 * SP_S)
 			var a: float = g.aim(m.x, m.y)
-			for j in range(-2, 3): g.fire(m.x, m.y, a + j * 0.1, 100.0, false, 1))
+			for j in [-1.0, 0.0, 1.0]: g.fire(m.x, m.y, a + j * 0.13, 135.0, false, 1))
 		if not e.d.darted and e.tt >= 2.3:
 			e.d.darted = true
 			for u in [10.0, 89.0]:
@@ -644,6 +648,8 @@ func shell(x: float, o: Dictionary):
 	var ph: float = g.rng.randf() * TAU
 	f.d = {"spin": 0.0, "op": 0.0, "ring": -1, "brk": {"L": false, "R": false}, "pl": {"L": 0, "R": 0}, "falls": [],
 		"halves": halves}
+	# a pair of shells takes turns: phase holds this one's firing clock back so their sprays alternate (Pat note20)
+	f.tt = -o.get("phase", 0.0)
 	f.upd = func(e, dt):
 		for q in e.d.falls:
 			var k := pow(0.965, dt * 60.0)
@@ -668,16 +674,16 @@ func shell(x: float, o: Dictionary):
 		if not e.d.halves: e.boxes = [Vector3(0, 0, 34), Vector3(-40 - gap, 0, 22), Vector3(40 + gap, 0, 22)]
 		var cyc := fmod(e.tt - 0.6, 2.6)
 		if e.tt > 0.6 and cyc < 1.3:
-			every(e, "sp", 0.15, 0.6, func():
-				e.d.spin += 0.4
+			every(e, "sp", 0.2, 0.6, func():
+				e.d.spin += 0.5
 				var m := at(e, "bio_r5", 62, 94)
-				for s in [1.0, -1.0]: g.fire(m.x, m.y, PI / 2.0 + s * sin(e.d.spin) * 1.1, 92.0, false, 1))
+				for s in [1.0, -1.0]: g.fire(m.x, m.y, PI / 2.0 + s * sin(e.d.spin) * 1.1, 125.0, false, 1))
 		var rq := fmod(e.tt - 0.3, 2.6)
 		var rn := int(floor((e.tt - 0.3) / 2.6))
 		if e.tt > 0.3 and rq >= 2.1 and e.d.ring != rn:
 			e.d.ring = rn
 			var m2 := at(e, "bio_r5", 62, 36)
-			for q in 10: g.fire(m2.x, m2.y, PI / 2.0 + (q + (rn % 2) * 0.5) * TAU / 10.0, 58.0, false, 0)
+			for q in 8: g.fire(m2.x, m2.y, PI / 2.0 + (q + (rn % 2) * 0.5) * TAU / 8.0, 95.0, false, 0)
 		# a side whose half was shot off: its two bared orbs fire aimed rice pairs (the weapons were under the shell)
 		for sd in ["L", "R"]:
 			if e.d.brk[sd]:
