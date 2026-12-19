@@ -635,7 +635,7 @@ func _ready() -> void:
 		elif a.begins_with("--look="): set_look(int(a.substr(7)))
 		elif a == "--autoplay": autoplay = true
 		elif a.begins_with("--gun="): weapons.set_idx(int(a.substr(6)))   # --gun=0..5: SPREAD TALON SEEKER SHEAR PEARL LEECH
-	if ("--bot" in args or "--test" in args) and not args.any(func(a): return a.begins_with("--gun=")):
+	if ("--bot" in args or "--test" in args) and not Array(args).any(func(a): return a.begins_with("--gun=")):
 		weapons.set_idx(0)   # the bot and the fixtures fly the default gun (SPREAD) unless told otherwise
 	if shot_path != "": autoplay = true
 	if "--title" in args or not autoplay and not ("--clear" in args) and not ("--test" in args) and not ("--bot" in args): mode = "title"
@@ -918,7 +918,7 @@ func _tick_player(dt: float) -> void:
 		return
 	var mv := in_move
 	if mv.length() > 1.0: mv = mv.normalized()   # diagonal x 0.7071
-	var sp := SPEED * (weapons.focus_k() if focus else 1.0) * (1.0 - RING_WEIGHT * rings_started())
+	var sp: float = SPEED * (weapons.focus_k() if focus else 1.0) * (1.0 - RING_WEIGHT * rings_started())
 	var vx := mv.x * sp
 	pos += mv * sp * dt
 	pos.x = clampf(pos.x, -PAN + 10.0, W + PAN - 10.0)
@@ -2107,7 +2107,7 @@ func _bot_input() -> void:
 			for dy in [-1, 0, 1]:
 				var mv := Vector2(dx, dy)
 				if mv.length() > 1.0: mv = mv.normalized()
-				var sp := SPEED * (weapons.focus_k() if fo else 1.0) * 0.12
+				var sp: float = SPEED * (weapons.focus_k() if fo else 1.0) * 0.12
 				var p := pos + mv * sp
 				var sc := _danger(p) + p.distance_to(home) * 0.0004
 				# lean toward pink seeds to graze them

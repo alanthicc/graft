@@ -510,7 +510,7 @@ func _draw_hangar(a: float) -> void:
 		var col := Color(Color8(0x9f, 0xd8, 0xff), (0.55 + 0.25 * sin(hg_t * 6.0 + e.d.ph)) * a)
 		var pts := PackedVector2Array()
 		for k in 7:
-			var q := k / 6.0 * TAU + e.d.t * 0.6
+			var q = k / 6.0 * TAU + e.d.t * 0.6
 			pts.append(Vector2(e.x + cos(q) * 7.0, e.y + sin(q) * 7.0))
 		g.draw_polyline(pts, col, 1.0)
 		g.draw_line(Vector2(e.x - 3, e.y), Vector2(e.x + 3, e.y), col, 1.0)

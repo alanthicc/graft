@@ -315,7 +315,7 @@ const SP_STAG := 0.05
 const SP_LIFT := 3.0
 const SP_SPLIT := 0.28
 const SP_R := 4.5
-const SP_PLATE := [0, 1, 0, 1, 0, 1, 2, 3, 2, 3, 2, 3, 8, 9, 8, 9, 8, 9, 4, 5, 4, 5, 4, 5, 4, 5, 6, 7, 6, 7, 6, 7, 6, 7]
+const SP_PLATE := [0, 1, 0, 1, 0, 1, 2, 3, 2, 3, 2, 3, 8, 9, 8, 9, 8, 9, 4, 5, 4, 5, 4, 5, 4, 5, 6, 7, 6, 7, 6, 7, 6, 7, 6, 7]
 const SP_PC := [[3.5, -26.29], [-4.1, -26.7], [10.02, -11.41], [-10.62, -11.24], [12.6, -0.78],
 	[-13.17, -0.84], [22.59, 12.79], [-23.38, 12.74], [5.77, 11.81], [-6.23, 11.74]]
 const SP_SLOT := [[3.33, -56.0], [-3.33, -56.0], [16.66, -51.5], [-16.66, -51.5], [29.34, -47.5],
@@ -420,7 +420,7 @@ func drone_hit(b) -> bool:
 		if sp_u[q] < SP_SPLIT:
 			continue
 		var at := sp_drone_at(q)
-		var r := SP_R * SHIP_S + b.r
+		var r = SP_R * SHIP_S + b.r
 		if Vector2(b.x - at.x, b.y - at.y).length_squared() < r * r:
 			_sp_knock(q, at)
 			return true
@@ -635,7 +635,7 @@ func _land(s, f, dmg: float, big: bool) -> void:
 # piercing shots (the TALON spear, the SHEAR scythes): through everything they can hurt, once each, along
 # their whole length; a shielded foe (invuln) stops them (HTML spearHits, scytheHits)
 func _pierce_hits(s) -> void:
-	var wide := s.kind == "scythe"
+	var wide = s.kind == "scythe"
 	var pts := [Vector2(s.x, s.y)]
 	if wide:
 		pts.append(Vector2(s.x - 7.0, s.y + 3.0))
@@ -742,7 +742,7 @@ func draw_bolts() -> void:
 				_straight(s, r, 30.0, 1.45 if s.kind == "spear" else 1.2)
 				if s.kind == "spear":
 					# the slow two-strand helix round the spear (HTML 06c9-pike.js), gold on the charged one
-					var coil := Color8(0xff, 0xd7, 0x8a) if s.charged else r[1]
+					var coil = Color8(0xff, 0xd7, 0x8a) if s.charged else r[1]
 					for sd in [-1.0, 1.0]:
 						var pts := PackedVector2Array()
 						for j in 13:
@@ -766,9 +766,9 @@ func draw_bolts() -> void:
 					fade = clampf(s.life / s.max_life, 0.0, 1.0)
 				g.glow(c, 8.0, Color(r[2], 0.3 * fade))
 				var wdt := 9.0 if s.kind == "scythe" else 5.5
-				var spin := s.age * 22.0 * (1.0 if s.sd >= 0.0 else -1.0)
+				var spin = s.age * 22.0 * (1.0 if s.sd >= 0.0 else -1.0)
 				for sd in [-1.0, 1.0]:
-					var a := spin + (0.0 if sd > 0.0 else PI)
+					var a = spin + (0.0 if sd > 0.0 else PI)
 					var tip := c + Vector2(cos(a), sin(a)) * wdt
 					_line(c, tip, 2.0, Color(r[2], fade))
 					_line(c, c + (tip - c) * 0.6, 1.2, Color(r[0], fade))
@@ -792,8 +792,8 @@ func _draw_leech(s, r: Array) -> void:
 			for sd in [-1.0, 1.0]:
 				var dist := 0.0
 				while dist < length - 2.0:
-					var th := s.age * 14.0 + s.ph - dist * TAU / 20.0
-					var th2 := s.age * 14.0 + s.ph - (dist + 2.0) * TAU / 20.0
+					var th = s.age * 14.0 + s.ph - dist * TAU / 20.0
+					var th2 = s.age * 14.0 + s.ph - (dist + 2.0) * TAU / 20.0
 					if (sd * cos(th) > 0.0) == front_pass:
 						var taper := 1.0 - dist / length * 0.65
 						var col := Color(r[1], 0.95) if front_pass and s.depth >= 2 else Color(r[2], 0.9 if front_pass else 0.5)
@@ -889,7 +889,7 @@ func draw_muzzle(origin: Vector2, sc: float = 1.0) -> void:
 	var st := 0 if muzzle_age < 0.022 else (1 if muzzle_age < 0.044 else 2)
 	var cols := [Color.WHITE, r[0], r[1], r[2], r[3]]
 	for sd in [-1.0, 1.0]:
-		var x := origin.x + sd * 2.0 * sc
+		var x = origin.x + sd * 2.0 * sc
 		var y := origin.y - 49.0 * sc
 		if st == 0:
 			g.glow(Vector2(x, y), 7.0 * sc, Color(r[2], 0.3))
@@ -908,9 +908,9 @@ func draw_siphon() -> void:
 		return
 	var r := ramp()
 	for k in 6:
-		var a0 := g.t * 2.4 + k * TAU / 6.0
+		var a0 = g.t * 2.4 + k * TAU / 6.0
 		var pts := PackedVector2Array()
 		for j in 5:
-			var a := a0 + j * (8.0 * PI / 180.0) / 4.0
+			var a = a0 + j * (8.0 * PI / 180.0) / 4.0
 			pts.append(g.pos + Vector2(cos(a), sin(a)) * SIPHON_R)
 		g.draw_polyline(pts, Color(r[2], 0.55), 1.2)
