@@ -223,9 +223,41 @@ func _tick_parts(dt: float) -> void:
 	if parts.size() < PART_CAP: keep.append_array(add)
 	parts = keep
 
+# drawn in passes by kind (HO-02, Codex's Windows probe: ~1336 draw calls at the Admiral's death). Each switch between
+# a circle, a sprite and a pixel rect starts a new batch, so parts drawn in spawn order broke the batch almost every
+# part; grouped, each pass batches. Layering: smoke at the bottom, then glows and fire, blasts and husks, rings, and
+# the pixel bits (debris, embers, splashes) on top.
+# a solid pixel disc as a texture, one per whole radius: a texture rect batches with its neighbours where
+# draw_circle's polygon does not (each circle was its own draw call)
+var discs := {}
+func _disc(c: Vector2, r: float, col: Color) -> void:
+	var R := maxi(1, int(round(r)))
+	if not discs.has(R):
+		var img := Image.create(R * 2, R * 2, false, Image.FORMAT_RGBA8)
+		for y in R * 2:
+			for x in R * 2:
+				var dx := x + 0.5 - R
+				var dy := y + 0.5 - R
+				if dx * dx + dy * dy <= R * R: img.set_pixel(x, y, Color.WHITE)
+		discs[R] = ImageTexture.create_from_image(img)
+	g.draw_texture_rect(discs[R], Rect2(c.x - R, c.y - R, R * 2, R * 2), false, col)
+
+const PASS := {"smoke": 0, "bloom": 1, "goo": 1, "fire": 2, "xp": 3, "husk": 4, "ring": 5, "leechmote": 7}
+
 func _draw_parts() -> void:
+	var passes: Array = [[], [], [], [], [], [], [], []]
 	for q in parts:
 		if q.wait > 0.0: continue
+		passes[PASS.get(q.kind, 6)].append(q)
+	# blasts sorted by frame key, so frames that share a texture sit together
+	passes[3].sort_custom(func(a, b): return a.key < b.key)
+	# discs sorted by size, so discs that share a texture sit together (fire and smoke are soft, order inside a pass
+	# does not read)
+	for i in 3: passes[i].sort_custom(func(a, b): return a.size < b.size)
+	for ps in passes:
+		for q in ps: _draw_part(q)
+
+func _draw_part(q: Part) -> void:
 		var u := q.life / q.max
 		var c := Vector2(round(q.x), round(q.y))
 		match q.kind:
@@ -235,12 +267,12 @@ func _draw_parts() -> void:
 				g._dot(q.x, q.y, round(q.size), Color(q.col, minf(1.0, u * 3.0)))
 				if q.burn and u > 0.35: g._dot(q.x, q.y, maxf(1.0, round(q.size * 0.5)), EMBER[1] if u > 0.7 else EMBER[4])
 			"ember": g._dot(q.x, q.y, maxf(1.0, round(q.size)), Color(q.col, minf(1.0, u * 2.0)))
-			"goo": g.draw_circle(c, maxf(1.0, round(q.size * 0.85)), Color(q.col, 0.7 * u))
-			"smoke": g.draw_circle(c, round(q.size), Color(q.col, 0.5 * u))
-			"bloom": g.draw_circle(c, q.size * (1.4 - 0.4 * u), Color(q.col, q.col.a * u))
+			"goo": _disc(c, maxf(1.0, round(q.size * 0.85)), Color(q.col, 0.7 * u))
+			"smoke": _disc(c, round(q.size), Color(q.col, 0.5 * u))
+			"bloom": _disc(c, q.size * (1.4 - 0.4 * u), Color(q.col, q.col.a * u))
 			"fire":
 				var col: Color = FIRE[0] if u > 0.66 else (FIRE[1] if u > 0.33 else FIRE[2])
-				g.draw_circle(c, maxf(1.0, round(q.size * (0.5 + 0.5 * u))), Color(col, 0.85))
+				_disc(c, maxf(1.0, round(q.size * (0.5 + 0.5 * u))), Color(col, 0.85))
 			"spl":   # a splash droplet with a one-step tail, cooling down its shot's ramp
 				var a := 1.0 - u
 				var r: Array = q.ramp
