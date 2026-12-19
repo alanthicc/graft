@@ -628,10 +628,6 @@ func _ready() -> void:
 		elif a.begins_with("--look="): set_look(int(a.substr(7)))
 		elif a == "--autoplay": autoplay = true
 		elif a == "--crt": set_crt(true)   # test flag: the CRT filter on for a frame render
-		elif a == "--motion=new": hunter.motion2 = true   # HO-04: the Hunter's motion v2 (hunter.gd)
-		elif a.begins_with("--motionproof="):
-			proof_out = a.substr(14)
-			autoplay = true
 		elif a.begins_with("--frames="):
 			# test only (HO-07 boss review): --frames=from:to:every --framedir=DIR fast-forwards the bot and saves a frame
 			# at each time (DIR/f_TTTT.png, game time in tenths)
@@ -718,36 +714,9 @@ func _bind_input() -> void:
 		m2.axis_value = 1.0
 		InputMap.action_add_event("focus", m2)
 
-# HO-04 motion proof (test only, --motionproof=/path/prefix): no waves, the ship flies a set route (neutral, a hard
-# left, a reversal right, a stop, Focus in while drifting, Focus out) one sim step per frame, and every second frame
-# is cropped round the ship and saved as prefix_NNN.png. Run once with --motion=new and once without to compare.
-var proof_out := ""
-var frame_at: Array = []
+var frame_at: Array = []                 # test only (--frames, HO-07): game times to save a frame at
 var frame_dir := "/tmp"
 var frame_busy := false
-var proof_t := 0.0
-var proof_n := 0
-const PROOF_END := 3.2
-func _proof_input() -> void:
-	var p := proof_t
-	in_release = false
-	in_focus = p >= 1.9 and p < 2.6
-	if p < 0.4: in_move = Vector2.ZERO
-	elif p < 1.0: in_move = Vector2(-1, 0)
-	elif p < 1.6: in_move = Vector2(1, 0)
-	elif p < 1.9: in_move = Vector2.ZERO
-	elif p < 2.6: in_move = Vector2(-0.45, 0)
-	else: in_move = Vector2.ZERO
-	proof_t += STEP
-
-func _proof_frame() -> void:
-	await RenderingServer.frame_post_draw
-	var im := get_viewport().get_texture().get_image()
-	var cx := int((pos.x - round(pan)) * 2.0)
-	var cy := int(pos.y * 2.0)
-	var r := Rect2i(clampi(cx - 110, 0, im.get_width() - 220), clampi(cy - 150, 0, im.get_height() - 260), 220, 260)
-	im.get_region(r).save_png("%s_%03d.png" % [proof_out, proof_n])
-	proof_n += 1
 
 func _read_input() -> void:
 	in_move = Input.get_vector("left", "right", "up", "down")
@@ -818,24 +787,13 @@ func _process(delta: float) -> void:
 	elif stop_t > 0.0:
 		stop_t = maxf(0.0, stop_t - delta)   # a release's hit stop: the game holds for a beat
 	else: acc += minf(delta, 0.1)
-	if proof_out != "":
-		acc = STEP   # the proof runs exactly one sim step per drawn frame
-		stage.hold_timeline = true
-		guard_t = 9.0   # no blink (inv blinks the ship)
-		if proof_t == 0.0:
-			enter_t = 0.0
-			pos = Vector2(W / 2.0, 470.0)
 	if not frame_at.is_empty():
 		if frame_busy: return
 		var gap: float = frame_at[0] - t
 		acc = clampf(gap, STEP, 3.0) if gap > STEP else STEP   # fast-forward between frames, one step onto each
 	_tick_shocks(delta)
 	while acc >= STEP:
-		if proof_out != "":
-			_proof_input()
-			if proof_t > 0.2 and int(proof_t / STEP) % 2 == 0: _proof_frame()
-			if proof_t >= PROOF_END: get_tree().quit()
-		elif autoplay: _bot_input()
+		if autoplay: _bot_input()
 		else: _read_input()
 		sim(STEP)
 		acc -= STEP
