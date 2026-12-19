@@ -407,6 +407,7 @@ func stage_clear(boss_t: float) -> void:
 	if clear_t >= 0.0: return
 	clear_t = 0.0
 	stage.enabled = false
+	audio_cue("stage_clear")
 	clear_score0 = score
 	var ships: int = maxi(lives, 0)
 	var boss_bonus: int = int(maxf(0.0, BOSS_PAR - boss_t)) * 1000
@@ -483,6 +484,7 @@ func _tick_title(delta: float) -> void:
 		"START":
 			mode = "play"
 			story_cue("bio_s2")
+			audio_cue("stage_start")
 		"HIGH SCORES": menus.open_scores("title")
 		"OPTIONS": menus.open_options("title")
 		"QUIT": get_tree().quit()
@@ -522,13 +524,17 @@ func _tick_over(delta: float) -> void:
 	over_t += delta
 	if over_t > 0.8 and Input.is_action_just_pressed("release"):
 		over_t = -1.0
+		audio_cue("resume")
 		continues += 1
 		lives = LIVES
 		run_best = maxi(run_best, score)
 		score = 0
 		respawn_t = 0.0
-	elif over_t > 9.8:
-		over_t = 9.8
+	elif over_t > 9.8 and over_t < 50.0:
+		over_t = 99.0   # the real game over: the game over song from here
+		audio_cue("resume")
+		audio_cue("game_over")
+		sfx.music("gameover")
 		end_run(false)
 
 # the end of a run: a score for the top ten goes to name entry, then the top ten; anything else back to the title.
@@ -676,7 +682,7 @@ func _process(delta: float) -> void:
 	if Input.is_action_just_pressed("look"): set_look(look + 1)
 	look_t = maxf(0.0, look_t - delta)
 	# the stage song starts with the opening scene, not after it (Pat's notes, Dec 18)
-	sfx.music("gameover" if over_t >= 0.0 else ("results" if clear_t >= 0.0 else ("boss" if song_boss else "bio")))
+	sfx.music("gameover" if over_t >= 50.0 else ("results" if clear_t >= 0.0 else ("boss" if song_boss else "bio")))
 	if story != null and story.active():
 		# a story scene: the game holds still; the scene reads its own presses (release = next line, pause = skip)
 		story.tick(delta)
@@ -817,7 +823,9 @@ func mark_foe(o, r: float, delay: float = 0.0, ready: Callable = Callable()) -> 
 		return {"x": o.x, "y": o.y, "r": r, "live": hurt, "hit": o.d.get("flash", 0.0) > 0.0,
 			"ready": hurt and not o.invuln and (not ready.is_valid() or ready.call()), "broke": o.dead}, delay)
 
-# audio_cue: "banner" (with its text), "death", "pause", "resume" for the music dip; quiet until sfx.gd has cue()
+# audio_cue: "banner" (with its text), "death", "pause", "resume" for the music dip; quiet until sfx.gd has cue().
+# Announcer events: "stage_start", "chain" (arg: the new chain, 10 = max), "chain_lost", "full_graft", "last_ship",
+# "overgrowth_ready", "overgrowth", "warning" (arg: boss name), "stage_clear", "continue", "game_over"
 func audio_cue(what: String, arg: String = "") -> void:
 	if sfx != null and sfx.has_method("cue"): sfx.cue(what, arg)
 
@@ -835,7 +843,12 @@ func _tick_player(dt: float) -> void:
 	if not alive:
 		respawn_t -= dt
 		if respawn_t <= 0.0 and lives < 0 and mode == "play" and not autoplay:
-			if over_t < 0.0: over_t = 0.0
+			if over_t < 0.0:
+				over_t = 0.0
+				# the continue countdown: the stage song plays on, muffled (Pat's note Dec 18); the game over song
+				# only comes with the real game over
+				audio_cue("pause")
+				audio_cue("continue")
 			return
 		if respawn_t <= 0.0:
 			alive = true
@@ -896,6 +909,8 @@ func kill_player() -> void:
 	respawn_t = RESPAWN
 	hunter.rip()
 	audio_cue("death")
+	if chain > 0: audio_cue("chain_lost")          # announcer hooks (Pat's Dec 18 note: most voice lines missing)
+	if lives == 0: audio_cue("last_ship")
 	for i in 3: rings[i].fill(null)
 	chain = 0
 	chain_t = 0.0
@@ -988,6 +1003,7 @@ func release(all: bool) -> void:
 		if counts[ri] == RING_N[ri]: full += 1
 	if full > 0:
 		chain = mini(CHAIN_MAX, chain + full)
+		if not (all and n == 36): audio_cue("chain", str(chain))   # "Chain three." / "Max chain!" (not over Overgrowth)
 	chain_t = CHAIN_TIME
 	var value := 0.0
 	for g in list:
@@ -1139,7 +1155,9 @@ func _tick_shell(dt: float) -> void:
 	for ri in 3:
 		for g in rings[ri]:
 			if g != null and g.fly > 0.0: g.fly = maxf(0.0, g.fly - dt)
-	full_t = full_t + dt if plate_count() == 36 else 0.0
+	var pc := plate_count()
+	if pc == 36 and full_t == 0.0 and alive: audio_cue("full_graft")
+	full_t = full_t + dt if pc == 36 else 0.0
 
 func _tick_score(dt: float) -> void:
 	if streak_t > 0.0:
