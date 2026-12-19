@@ -400,7 +400,7 @@ func draw() -> void:
 			_frame(a, 108.0, 470.0)
 			_head("TOP TEN", a)
 			var shown := _top_for(view_weapon)
-			g.draw_string(f, Vector2(0, 186), g.weapons.WPN[view_weapon].name, HORIZONTAL_ALIGNMENT_CENTER, W, 10, Color(g.weapons.WPN[view_weapon].ramp[1], a))
+			_caps(186, g.weapons.WPN[view_weapon].name, 11, Color(g.weapons.WPN[view_weapon].ramp[1], a), 3.0)
 			if shown.is_empty():
 				g.draw_string(f, Vector2(0, 260), "NO RUNS YET", HORIZONTAL_ALIGNMENT_CENTER, W, 12, Color(g.C_HUD, a * 0.6))
 			for i in shown.size():
@@ -410,17 +410,18 @@ func draw() -> void:
 				if on:
 					_token(56, y - 4, a)
 					_hairline(W / 2.0, y + 5, 124, a * (0.6 + 0.3 * sin(vt * 5.0)))
-				var col := Color(g.C_BONE if on else g.C_HUD, a * (1.0 if on or i < 3 else 0.7))
-				g.draw_string(f, Vector2(64, y), "%2d" % (i + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(col, col.a * 0.6))
+				var col := Color(g.C_BONE if on or i == 0 else g.C_HUD, a * (1.0 if on or i < 3 else 0.7))
+				if i > 0: g.draw_rect(Rect2(64, y - 16, W - 128, 1), Color(C_BRONZE_DK, a * 0.28))
+				g.draw_string(f, Vector2(64, y), "%2d" % (i + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(C_BRONZE if i < 3 else C_BRONZE_DK, a * (1.0 if i < 3 else 0.8)))
 				g.draw_string(f, Vector2(96, y), r.n, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, col)
 				g.draw_string(f, Vector2(0, y), _commas(r.s), HORIZONTAL_ALIGNMENT_RIGHT, W - 104, 12, col)
-				if r.c: g.draw_string(f, Vector2(W - 100, y), "CLEAR", HORIZONTAL_ALIGNMENT_LEFT, -1, 7, Color(C_BRONZE, a * 0.95))
+				if r.c: g.draw_string(f, Vector2(W - 100, y), "CLEAR", HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(C_BRONZE, a * 0.95))
 			var pa := (0.75 + 0.25 * sin(vt * 4.0)) * a
 			g.draw_string(f, Vector2(0, 446), "LEFT / RIGHT: WEAPON  ·  PRESS RELEASE", HORIZONTAL_ALIGNMENT_CENTER, W, 10, Color(g.C_HUD, pa))
 		"names":
 			_frame(a, 108.0, 410.0)
-			_head("NEW BEST", a)
-			g.draw_string(f, Vector2(0, 200), _commas(names.s), HORIZONTAL_ALIGNMENT_CENTER, W, 16, Color(C_BRONZE, a))
+			_head("NEW HIGH SCORE", a)
+			_caps(202, _commas(names.s), 20, Color(C_BRONZE, a), 2.0)
 			g.draw_string(f, Vector2(0, 222), "ENTER YOUR INITIALS", HORIZONTAL_ALIGNMENT_CENTER, W, 10, Color(g.C_HUD, a * 0.7))
 			for k in 3:
 				var x := W / 2.0 - 60.0 + k * 60.0
