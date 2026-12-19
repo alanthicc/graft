@@ -29,3 +29,9 @@ the wave Warden, the vault (drops a graft core), the Ossuary mid-boss, the latti
 screen and a Windows export preset are in, and so are the star medals (game.gd `drop_medals`; the bot line ends
 `medals=caught/score best=level`). Still to port from the HTML stage: the story scenes, boss target marks and the music hush (Muse, Dec 18). The bot prints a second line,
 `HIGH ORBIT STAGE t=... events=... section=... skipped={...}`; `skipped` should stay empty.
+The first bot line also ends `peak_parts=N cap_drops=shots/parts`: the busiest effect count and how many enemy bullets
+and effect pieces were refused at BULLET_CAP and PART_CAP (both 0 in normal play, Dec 19).
+Effects (blasts, smoke, sparks, chips, hit splashes, husks, boss death rings) live in `scripts/vfx.gd` (HO-09, Dec 19);
+game.gd keeps one-line forwards with the old names (`g.part`, `g.explode`, `g.splash`, `g.parts` ...), so callers
+are unchanged. Test-only frame grabs: `--frames=from:to:every --framedir=DIR` fast-forwards the bot and saves a frame
+at each game time (run under xvfb-run).
