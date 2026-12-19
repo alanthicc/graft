@@ -31,6 +31,21 @@ var rags: Array = []
 var ring_full := [false, false, false]
 var born := {}                         # pearl landing time by ring*100+slot
 
+# Motion v2 (HO-04 in #17, Pat "Start it" Dec 19): cosmetic only, the hitbox and controls are untouched. Off until
+# Pat picks it from the proof (--motion=new turns it on):
+#  - the bank rides a light spring, so a hard reversal swings through and settles instead of easing over;
+#  - the outer engine burns longer than the inner one in a bank, and flares on a reversal;
+#  - the sash and charms whip harder on a reversal;
+#  - Focus closes crisply (0.12 s) and the ship settles: the chain and sash jolt, the engines flare.
+var motion2 := false
+var vbank := 0.0                       # the drawn bank, -1..1
+var vbank_v := 0.0
+var vfold := 0.0                       # the drawn Focus fold, 0..1
+var flare := [0.0, 0.0]                # left, right engine flare left (seconds)
+var side_sign := 0
+const BK_K := 260.0                    # spring stiffness and damping (about 8% overshoot)
+const BK_D := 17.7
+
 # ---------------------------------------------------------------- colours
 const BR := [Color8(0x84, 0x62, 0x3a), Color8(0x5c, 0x44, 0x28)]
 const DK := Color8(0x2e, 0x22, 0x16)
@@ -96,8 +111,14 @@ func ok() -> bool:
 static func jr(x: float) -> float:
 	return floor(x + 0.5)            # JS Math.round
 
+func bank_v() -> float:
+	return vbank if motion2 else g.bank
+
+func fold() -> float:
+	return vfold if motion2 else g.hvk
+
 func bank_deg() -> int:
-	return int(jr(clampf(g.bank, -1.0, 1.0) * 3.0)) * 15
+	return int(jr(clampf(bank_v(), -1.0, 1.0) * 3.0)) * 15
 
 # the victory corkscrew rolls through the HTML's roll frames (hr_*, every 15 degrees); 0 when not rolling
 func roll_k() -> int:
@@ -112,7 +133,7 @@ func key() -> String:
 	var rk := roll_k()
 	if rk != 0: return "hr_%s%d" % ["m" if rk < 0 else "p", absi(rk)]
 	var a := bank_deg()
-	return "hb%d_%s%d" % [int(jr(g.hvk * 3.0)), "m" if a < 0 else "p", absi(a)]
+	return "hb%d_%s%d" % [int(jr(fold() * 3.0)), "m" if a < 0 else "p", absi(a)]
 
 func rg() -> Dictionary:
 	var rk := roll_k()
@@ -179,8 +200,9 @@ func tick(dt: float) -> void:
 	x0 = g.pos.x
 	y0 = g.pos.y
 	vx0 = vx
-	bank_imp = (g.bank - bank0) / dt
-	bank0 = g.bank
+	if motion2: _motion2(dt)
+	bank_imp = (bank_v() - bank0) / dt
+	bank0 = bank_v()
 	var e := minf(1.0, dt * 12.0)
 	fwd += (clampf(-vy / 260.0, -1, 1) - fwd) * e
 	side += (clampf(vx / 260.0, -1, 1) - side) * e
@@ -189,8 +211,10 @@ func tick(dt: float) -> void:
 	_chain_step(r.cl, r.cr, ax / 2.0, dt / 2.0)
 	_sash_step("hv_tl", r.tl, rig.tail.l, 0.0, dt)
 	_sash_step("hv_tr", r.tr, rig.tail.r, 1.9, dt)
-	if g.hvk >= 1.0 and k0 < 1.0: foc_t = g.t
-	k0 = g.hvk
+	if fold() >= 1.0 and k0 < 1.0:
+		foc_t = g.t
+		if motion2: _settle()
+	k0 = fold()
 	if og_ready() and g.mode == "play":
 		if rng.randf() < 0.95:
 			var sd := -1.0 if rng.randf() < 0.5 else 1.0
@@ -225,7 +249,7 @@ func _chain_step(A: Array, B: Array, axx: float, dt: float) -> void:
 	var pa := Vector2(A[0], A[1])
 	var pb := Vector2(B[0], B[1])
 	if chain.is_empty() or chain[0].distance_to(pa) > 12.0: _chain_init(A, B)
-	var gv := Vector2(-0.35 * axx, 60.0)
+	var gv := Vector2((-0.55 if motion2 else -0.35) * axx, 60.0)
 	var d2 := dt * dt
 	for i in CH_N:
 		var p: Vector2 = chain[i]
@@ -407,7 +431,8 @@ func _sash_step(k: String, root: Array, off: Array, ph: float, dt: float) -> voi
 			var u := float(i) / SEG
 			var p: Vector2 = st.p[i]
 			var q: Vector2 = st.q[i]
-			var gx := clampf(-ax * 0.18, -320, 320) - vx * 0.45 - clampf(bank_imp, -3, 3) * 60.0 * u + sin(g.t * TAU * 2.6 - 5.5 * u + ph) * 55.0 * u
+			var whip := (90.0 if motion2 else 60.0) * u
+			var gx := clampf(-ax * 0.18, -320, 320) - vx * 0.45 - clampf(bank_imp, -3, 3) * whip + sin(g.t * TAU * 2.6 - 5.5 * u + ph) * 55.0 * u
 			var gy := 300.0
 			st.q[i] = p
 			st.p[i] = p + (p - q) * damp + Vector2(gx, gy) * hh * hh
@@ -438,14 +463,16 @@ func _sash_draw(k: String, X: float, Y: float) -> void:
 
 # ---------------------------------------------------------------- engines, muzzle, pulse, spear, lock
 func _engines(X: float, Y: float, r: Dictionary) -> void:
-	var foc: float = g.hvk
+	var foc: float = fold()
 	var base := 12.0 - 3.5 * foc + (8.5 if fwd > 0.0 else 6.0) * fwd
+	var asym := 5.0 if motion2 else 2.5
 	var flick := (int(floor(g.t * 24.0)) % 3) - 1
 	for e in [[r.nl, -1.0], [r.nr, 1.0]]:
 		var nz: Array = e[0]
 		var sd: float = e[1]
-		var L := maxi(3, int(jr(base - 2.5 * sd * side + flick * (1 if sd < 0 else -1))))
-		var hot := 2 if fwd > 0.25 else (1 if fwd > -0.3 else 0)
+		var fl: float = flare[0 if sd < 0 else 1] if motion2 else 0.0
+		var L := maxi(3, int(jr(base - asym * sd * side + flick * (1 if sd < 0 else -1) + fl * 26.0)))
+		var hot := 2 if fwd > 0.25 or fl > 0.05 else (1 if fwd > -0.3 else 0)
 		var xa := X + jr(nz[0])
 		var ya := Y + jr(nz[1])
 		for rr in L:
@@ -466,7 +493,7 @@ func _muzzle(X: float, Y: float, k: String) -> void:
 	var st := 0 if age < 0.022 else (1 if age < 0.044 else 2)
 	var T: Array = rig.tips[k]
 	var one := T.size() < 2
-	var big := 1 if one and g.hvk > 0.5 else 0
+	var big := 1 if one and fold() > 0.5 else 0
 	var v := vol % 2
 	for i in T.size():
 		var tp: Array = T[i]
@@ -531,7 +558,7 @@ func _pulse(X: float, Y: float, k: String) -> void:
 			g.draw_rect(Rect2(x, y - 1, 1, 3), Color(PL[1], 0.3 * b))
 
 func _spear(X: float, Y: float, k: String) -> void:
-	if not rig.spear.has(k) or g.hvk < 1.0: return
+	if not rig.spear.has(k) or fold() < 1.0: return
 	var S: Array = rig.spear[k]
 	var u: float = g.t - foc_t
 	var top := 0.0
@@ -622,8 +649,8 @@ func _ellipse(x: float, y: float, rx: float, ry: float, col: Color, w: float) ->
 
 # ---------------------------------------------------------------- pearls on the gyroscope bands
 func _pearl_pos(ri: int, si: float, X: float, Y: float) -> Vector3:
-	var bk := clampf(g.bank, -1.0, 1.0)
-	var k: float = (0.92 + 0.08 * g.shell_k) * (1.0 - 0.06 * g.hvk)
+	var bk := clampf(bank_v(), -1.0, 1.0)
+	var k: float = (0.92 + 0.08 * g.shell_k) * (1.0 - 0.06 * fold())
 	var a: float = si / g.RING_N[ri] * TAU + ri * 0.7 + g.t * P_DRIFT[ri]
 	var u: Array = P_U[ri]
 	var v: Array = P_V[ri]
@@ -751,3 +778,28 @@ func draw_rags() -> void:
 			g.draw_rect(Rect2(xa, ya + 1, n, 1), Color(EMB[mini(3, int(floor(u * 4.0)))], al))
 		else:
 			g.draw_rect(Rect2(jr(q.x), jr(q.y), 1, 1), Color(EMB[0] if u < 0.3 else EMB[1], 1.0 - u))
+
+# ---------------------------------------------------------------- motion v2 (HO-04)
+func _motion2(dt: float) -> void:
+	# the drawn bank chases the ship's sideways speed on a spring
+	var tgt := clampf(vx / 150.0, -1.0, 1.0)
+	vbank_v += (BK_K * (tgt - vbank) - BK_D * vbank_v) * dt
+	vbank = clampf(vbank + vbank_v * dt, -1.25, 1.25)
+	# Focus closes fast and opens a little slower
+	vfold = move_toward(vfold, 1.0 if g.focus else 0.0, dt / (0.12 if g.focus else 0.18))
+	# a reversal at speed: the engine on the new outer side flares
+	var sg := 0 if absf(vx) < 90.0 else (1 if vx > 0.0 else -1)
+	if sg != 0 and side_sign != 0 and sg != side_sign:
+		flare[0 if sg > 0 else 1] = 0.18
+	if sg != 0: side_sign = sg
+	flare[0] = maxf(0.0, flare[0] - dt)
+	flare[1] = maxf(0.0, flare[1] - dt)
+
+func _settle() -> void:
+	# Focus has just closed: the chain, charms and sash take a jolt and swing back, the engines flare
+	for i in chain_q.size(): chain_q[i] = chain_q[i] - Vector2(0, 1.2)
+	for c in charms: c[1] = c[1] - Vector2(rng.randf_range(-0.8, 0.8), 1.6)
+	for k in sash:
+		var st: Dictionary = sash[k]
+		for i in st.q.size(): st.q[i] = st.q[i] - Vector2(0, 1.5 * float(i) / max(1, st.q.size() - 1))
+	flare = [0.12, 0.12]
