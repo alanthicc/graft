@@ -129,8 +129,7 @@ func key() -> String:
 func rg() -> Dictionary:
 	var rk := roll_k()
 	if rk != 0 and rig.roll.has(str(rk)): return rig.roll[str(rk)]
-	var a := bank_deg()
-	return rig.bank[("-" if a < 0 else "") + deg_s(a)]
+	return rig.frames[key()]
 
 func heart_beat() -> float:
 	var rate := 1.0 + clampf(g.heat, 0.0, 1.0) * 1.2
@@ -300,114 +299,16 @@ var sash := {}                          # k -> {p: [], q: []}
 
 func _bake(k: String):
 	if bakes.has(k): return bakes[k]
-	bakes[k] = null
 	if not g.tex.has(k): return null
-	var src: Image = g.tex[k].get_image()
-	if src == null: return null
-	src = src.duplicate()
-	if src.is_compressed(): src.decompress()
-	src.convert(Image.FORMAT_RGBA8)
-	var w := src.get_width()
+	var src: Texture2D = g.tex[k]
 	var h := src.get_height()
-	var sp := []
-	for r in h:
-		var a := -1
-		var b := -1
-		for x in w:
-			if src.get_pixel(x, r).a > 0.5:
-				if a < 0: a = x
-				b = x
-		sp.append([a, b])
-	var H := h + EXT
-	var flat := Image.create(w, H, false, Image.FORMAT_RGBA8)
-	var put := func(dx: int, dy: int, sx: int, sy: int):
-		if dx < 0 or dx >= w or dy < 0 or dy >= H: return
-		var c := src.get_pixel(sx, sy)
-		if c.a > 0.0: flat.set_pixel(dx, dy, c)
-	for r in CUT:
-		for x in w: put.call(x, r, x, r)
-	var a0: int = sp[CUT - 1][0]
-	var b0: int = sp[CUT - 1][1]
-	var a1: int = sp[BODY[0]][0]
-	var b1: int = sp[BODY[0]][1]
-	var c0 := (a0 + b0) / 2.0
-	var drift := ((a0 + b0) - (a1 + b1)) / 2.0 / (CUT - 1 - BODY[0])
-	var w0 := b0 - a0 + 1
-	var ea: int = sp[CUT][0]
-	var eb: int = sp[CUT][1]
-	var we := maxi(2, eb - ea + 1)
-	var n: int = BODY[1] - BODY[0]
-	for j in EXT:
-		var u := float(j) / EXT
-		var q := (j >> 1) % (2 * n - 2)
-		var sr: int = BODY[0] + (q if q < n else 2 * n - 2 - q)
-		var sa: int = sp[sr][0]
-		var sb: int = sp[sr][1]
-		if sa < 0: continue
-		var ww := maxi(we, int(jr(w0 + (we - w0) * u)))
-		var sw := sb - sa + 1
-		var cx := c0 + drift * j * (1.0 - 0.5 * u)
-		var xs := int(jr(cx - ww / 2.0 + 0.5))
-		for i in ww:
-			if (i == 0 or i == ww - 1) and ((j * 13 + i * 7 + (0 if k == "hv_tl" else 5)) % 11) < 3.0 * u: continue
-			put.call(xs + i, CUT + j, sa + mini(sw - 1, int(floor(float(i) * sw / ww))), sr)
-	var ce := c0 + drift * EXT * 0.5
-	var sh := int(jr(ce - (ea + eb) / 2.0))
-	for r in range(CUT, h):
-		for x in w: put.call(x + sh, EXT + r, x, r)
-	# greyer at the root, browning only toward the tips (Pat, Dec 14)
-	for y in H:
-		var u := float(y) / maxf(1.0, H - 1)
-		var gm := 0.65 * maxf(0.0, 1.0 - u / 0.65)
-		if gm <= 0.0: break
-		for x in w:
-			var c := flat.get_pixel(x, y)
-			if c.a < 0.03: continue
-			var lum := 0.299 * c.r + 0.587 * c.g + 0.114 * c.b
-			flat.set_pixel(x, y, Color(c.r + (lum - c.r) * gm, c.g + (lum - c.g) * gm, c.b + (lum - c.b) * gm, c.a))
-	var seg := float(H) / SEG
-	var slices := []
-	for i in SEG:
-		var ya := int(floor(i * seg))
-		var yb := mini(H, int(ceil((i + 1) * seg)) + (3 if i < SEG - 1 else 0))
-		var cx := w / 2.0
-		var vars := {}
-		for ang in range(-75, 76, 15):
-			var th := deg_to_rad(ang)
-			var c := cos(th)
-			var s := sin(th)
-			var mnx := 1e9
-			var mny := 1e9
-			var mxx := -1e9
-			var mxy := -1e9
-			for pp in [[0, ya], [w, ya], [0, yb], [w, yb]]:
-				var dx: float = pp[0] - cx
-				var dy: float = pp[1] - ya
-				var rx := dx * c + dy * s
-				var ry := -dx * s + dy * c
-				mnx = minf(mnx, rx); mxx = maxf(mxx, rx); mny = minf(mny, ry); mxy = maxf(mxy, ry)
-			var vw := int(ceil(mxx - mnx)) + 1
-			var vh := int(ceil(mxy - mny)) + 1
-			var out := Image.create(vw, vh, false, Image.FORMAT_RGBA8)
-			for y in vh:
-				for x in vw:
-					var rx := x + mnx
-					var ry := y + mny
-					var sx := int(jr(cx + rx * c - ry * s))
-					var sy := int(jr(ya + rx * s + ry * c))
-					if sx < 0 or sx >= w or sy < ya or sy >= yb: continue
-					var col := flat.get_pixel(sx, sy)
-					if col.a < 0.03: continue
-					out.set_pixel(x, y, col)
-			vars[ang] = [ImageTexture.create_from_image(out), -mnx, -mny]
-		slices.append(vars)
-	bakes[k] = {"w": w, "H": H, "seg": seg, "slices": slices, "flat": ImageTexture.create_from_image(flat), "h": h}
+	bakes[k] = {"w": src.get_width(), "h": h, "seg": float(h) / SEG}
 	return bakes[k]
 
-func _sash_step(k: String, root: Array, off: Array, ph: float, dt: float) -> void:
+func _sash_step(k: String, root: Array, _off: Array, ph: float, dt: float) -> void:
 	var bake = _bake(k)
 	if bake == null: return
-	var pin := Vector2(root[0] + off[0] + bake.w / 2.0, root[1] + off[1])
+	var pin := Vector2(root[0], root[1])
 	var st: Dictionary = sash.get(k, {})
 	if st.is_empty() or st.p[0].distance_to(pin) > 14.0:
 		st = {"p": [], "q": []}
@@ -441,15 +342,35 @@ func _sash_step(k: String, root: Array, off: Array, ph: float, dt: float) -> voi
 		st.p[0] = pin
 
 func _sash_draw(k: String, X: float, Y: float) -> void:
-	var bake = _bake(k)
-	if bake == null or not sash.has(k): return
+	var side_key := "l" if k == "hv_tl" else "r"
+	var texture_key := key() + "_s" + side_key
+	if not g.tex.has(texture_key): return
+	if roll_k() != 0 or not sash.has(k):
+		g._spr(texture_key, Vector2(X, Y))
+		return
+	var tx: Texture2D = g.tex[texture_key]
 	var st: Dictionary = sash[k]
-	for i in range(SEG - 1, -1, -1):
-		var a: Vector2 = st.p[i]
-		var b: Vector2 = st.p[i + 1]
-		var step := clampi(int(jr(rad_to_deg(atan2(b.x - a.x, b.y - a.y)) / 15.0)) * 15, -75, 75)
-		var v: Array = bake.slices[i][step]
-		g.draw_texture(v[0], Vector2(jr(X + a.x - v[1]), jr(Y + a.y - v[2])))
+	var root: Vector2 = st.p[0]
+	var w := float(tx.get_width())
+	var h := float(tx.get_height())
+	var px := 59.5
+	var py := 79.0
+	var top := clampf(py + root.y, 0.0, h - 1.0)
+	var x0 := roundf(X - px)
+	var y0 := Y - py
+	# A contiguous mesh of strips shares boundary vertices, with the root held
+	# at the registered position. Movement deforms only the cloth texture.
+	for i in SEG:
+		var a: Vector2 = st.p[i] - root
+		var b: Vector2 = st.p[i+1] - root
+		var ya := lerpf(top, h, float(i) / SEG)
+		var yb := lerpf(top, h, float(i+1) / SEG)
+		var ax := clampf(a.x, -32.0, 32.0)
+		var bx := clampf(b.x, -32.0, 32.0)
+		var points := PackedVector2Array([Vector2(x0+ax, y0+ya), Vector2(x0+w+ax, y0+ya),
+			Vector2(x0+w+bx, y0+yb), Vector2(x0+bx, y0+yb)])
+		var uv := PackedVector2Array([Vector2(0, ya/h), Vector2(1, ya/h), Vector2(1, yb/h), Vector2(0, yb/h)])
+		g.draw_polygon(points, PackedColorArray([Color.WHITE]), uv, tx)
 
 # ---------------------------------------------------------------- engines, muzzle, pulse, spear, lock
 func _engines(X: float, Y: float, r: Dictionary) -> void:
@@ -457,7 +378,9 @@ func _engines(X: float, Y: float, r: Dictionary) -> void:
 	var base := 12.0 - 3.5 * foc + (8.5 if fwd > 0.0 else 6.0) * fwd
 	var asym := 2.5
 	var flick := (int(floor(g.t * 24.0)) % 3) - 1
-	for e in [[r.nl, -1.0], [r.nr, 1.0]]:
+	var emitters := [[r.nl, -1.0], [r.nr, 1.0]]
+	if roll_k() != 0 and r.nl == r.nr: emitters.resize(1)
+	for e in emitters:
 		var nz: Array = e[0]
 		var sd: float = e[1]
 		var L := maxi(3, int(jr(base - asym * sd * side + flick * (1 if sd < 0 else -1))))
@@ -524,11 +447,10 @@ func _pulse(X: float, Y: float, k: String) -> void:
 		rch = 44.0
 		waves.append([lk * 150.0, 1.8])
 	var hb := heart_beat()
-	if hb > 0.05:
-		var R := 7 + int(jr(3 * hb))
-		for j in range(-R, R + 1):
-			var hw := R - absi(j)
-			g.draw_rect(Rect2(X - hw, Y + j, 2 * hw + 1, 1), Color(PL[1], 0.42 * hb))
+	if hb > 0.05 and rig.heart.has(k):
+		var H: Array = rig.heart[k]
+		for i in range(0, H.size(), 2):
+			g.draw_rect(Rect2(X + H[i], Y + H[i+1], 1, 1), Color(PL[1], 0.42 * hb))
 	if waves.is_empty(): return
 	for i in range(0, S.size(), 3):
 		var d: float = S[i + 2]
