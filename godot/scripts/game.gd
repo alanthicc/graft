@@ -1018,6 +1018,7 @@ func _tick_player(dt: float) -> void:
 			# a death mid-boss: the boss's next volley is replaced by one recovery phrase (consensus A3/B4, Dec 19)
 			if boss != null and not boss.dead and not boss.dying and mode != "title":
 				fire_hold = 2.8
+				lasers.clear()   # a beam left over from before the death must not outlast the respawn's safety (Muse's B4 read)
 				rec_t = 0.0
 				rec_n = 0
 				_rec_flared = false
@@ -1782,6 +1783,7 @@ const SAP_BAND := 13.0
 func laser(src, ox: float, oy: float, a: float, av: float, warn: float, burn: float, w: float, red: bool) -> Laser:
 	var h := Laser.new()
 	h.src = src; h.ox = ox; h.oy = oy; h.a = a; h.av = av; h.warn = warn; h.burn = burn; h.w = w; h.red = red
+	if fire_hold > 0.0 and not _rec_firing: return h   # beams hold fire through the recovery phrase too, like fire()
 	lasers.append(h)
 	return h
 
