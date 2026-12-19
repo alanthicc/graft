@@ -1,7 +1,8 @@
 extends RefCounted
 # Kagura: Codex's rigged hull (issue #15), a one-off first-half heavy in place of the first split shell (Pat, Dec 18:
 # "a unique 1st half enemy with more hit points and bullet patterns"; it no longer opens like the shell). It sinks in,
-# weaves, and fights in three acts by health, each with its own pattern; the two belled chains swing and are guns.
+# dwells at authored anchors and transits between phrases (note 30), and fights in three acts by health, each
+# with its own pattern; the two belled chains swing and are guns.
 # The look is the rig: a banking atlas of 21 pre-rendered poses (-30..+30 deg) with two cloth strips and two belled
 # chains on sockets, a 9-node rope each. Port of the HTML rigStep / rigDraw (src/game/09e-rig.js, Modern look at
 # 1 art px = 1 game unit); the rope runs on a fixed 60 Hz step with the same constants Codex tuned in the lab.
@@ -30,7 +31,8 @@ func spawn(st, a: Array) -> void:
 	var ty: float = o.get("ty", 120.0)
 	var R: Dictionary = _rig(g)
 	var s := {"x": f.x, "y": f.y, "vx": 0.0, "vy": 0.0, "bank": 0.0, "hp": f.hp, "pose": 10, "chains": [], "acc": 0.0}
-	f.d = {"rig": s, "op": 0.0, "act": 1, "quiet": 0.0, "ph": g.rng.randf() * TAU, "spin": 0.0, "sweep": 0.0, "n": {}}
+	f.d = {"rig": s, "op": 0.0, "act": 1, "quiet": 0.0, "spin": 0.0, "sweep": 0.0, "n": {},
+		"anch_from": Vector2(cx, ty), "anch_to": Vector2(cx, ty), "anch_key": -1, "anch_next": 1}
 	f.upd = func(e, dt):
 		_update(st, R, e, dt, cx, ty)
 		s.acc += dt
@@ -58,10 +60,6 @@ func _update(st, R: Dictionary, e, dt: float, cx: float, ty: float) -> void:
 		e.y -= minf(260.0, (e.t - LIFE) * 300.0) * dt
 		if e.y < -140.0: e.gone = true
 		return
-	e.y += minf(380.0 * dt, (ty - e.y) * minf(1.0, dt * 2.5))
-	e.d.ph += dt * (0.7 if e.d.act == 3 else 0.5)
-	e.x = cx + sin(e.d.ph) * (52.0 if e.d.act == 3 else 36.0) * minf(1.0, e.t / 2.5)
-	if e.y < ty - 24.0: return
 	# acts by health; between acts it rests a moment and its shoulders vent
 	var hf: float = e.hp / e.hp0
 	var act := 1 if hf > 0.66 else (2 if hf > 0.33 else 3)
@@ -70,9 +68,16 @@ func _update(st, R: Dictionary, e, dt: float, cx: float, ty: float) -> void:
 		e.d.quiet = 1.1
 		e.d.n = {}
 		e.tt = 0.0
+		e.d.anch_from = Vector2(e.x, e.y)   # hold wherever she is through the vent; no snap to the old anchor
+		e.d.anch_to = Vector2(e.x, e.y)
+		e.d.anch_key = -1
 		for key in e.d.keys():
 			if str(key).begins_with("em_"): e.d.erase(key)
 		for sx in [-38.0, 38.0]: g.explode(e.x + sx, e.y - 6.0, 0.5)
+	var apos := _anchor_pos(e, cx, ty, act)
+	e.x = apos.x
+	e.y += minf(380.0 * dt, (apos.y - e.y) * minf(1.0, dt * 2.5))   # the sink-in, then a soft settle onto the anchor's height
+	if e.y < ty - 24.0: return
 	if e.d.quiet > 0.0:
 		e.d.quiet -= dt
 		return
@@ -142,6 +147,34 @@ func _update(st, R: Dictionary, e, dt: float, cx: float, ty: float) -> void:
 				var b := _bell(R, e, i)
 				var a0: float = g.aim(b.x, b.y)
 				for j in range(-2, 3): g.fire(b.x, b.y, a0 + j * 0.13, 112.0, false, 1))
+
+static func smooth(u: float) -> float:
+	return 0.0 if u <= 0.0 else (1.0 if u >= 1.0 else u * u * (3.0 - 2.0 * u))
+
+# Pat note 30: no sine weave ("stays still and waits to be shot" — the weave read as stillness). She dwells at an
+# authored anchor through each act's main phrase, leans toward the next in the cycle's tail, and transits across
+# the last 0.9 s, settling as the next cycle opens; the rig's bank follows the transit, level on the dwell. The
+# token events (bells, ring, fan) still fire in the tail, from a hull visibly on the move. Stateful from/to, so
+# an act change mid-transit holds position (above) instead of jumping. Anchor steps stay under ~80 px, so the
+# transit peaks near 130 px/s: weighty, not a slide. Act 3 presses lower and wider.
+func _anchor_pos(e, cx: float, ty: float, act: int) -> Vector2:
+	var per: float = [3.0, 3.2, 2.6][act - 1]
+	var seqs := {1: [Vector2(0, 0), Vector2(-44, 8), Vector2(32, 0), Vector2(-32, 12), Vector2(44, 4)],
+		2: [Vector2(-38, 6), Vector2(38, 6), Vector2(0, 16), Vector2(-44, 0), Vector2(20, 10)],
+		3: [Vector2(0, 18), Vector2(-40, 10), Vector2(36, 18), Vector2(0, 24)]}
+	var seq: Array = seqs[act]
+	var n := int(e.tt / per)
+	var q := fmod(e.tt, per)
+	var key := act * 1000 + n
+	if q >= per - 1.15 and e.d.anch_key != key:
+		e.d.anch_key = key
+		e.d.anch_from = Vector2(e.x, e.y)
+		var off: Vector2 = seq[e.d.anch_next % seq.size()]
+		e.d.anch_to = Vector2(cx + off.x, ty + off.y)
+		e.d.anch_next += 1
+	if q < per - 1.15: return e.d.anch_to
+	if q < per - 0.9: return e.d.anch_from.lerp(e.d.anch_to, 0.06 * smooth((q - (per - 1.15)) / 0.25))
+	return e.d.anch_from.lerp(e.d.anch_to, 0.06 + 0.94 * smooth((q - (per - 0.9)) / 0.9))
 
 func _rig(g) -> Dictionary:
 	if g.has_meta("kagura_rig"): return g.get_meta("kagura_rig")
