@@ -29,7 +29,7 @@ PIVOT = {'L': (320.0, 560.0), 'R': (2 * CX - 320.0, 560.0)}   # the shoulder hin
 FOLD_IN = 20.0       # extra fold of the inside wing at a full 45 degree bank (degrees, on the hinge)
 SPREAD_OUT = 22.0    # counter-rotation of the outside wing toward flat
 SWEEP_IN = 9.0       # the inside wing sweeps back (tips down the screen)
-SWEEP_OUT = 4.0      # the outside wing sweeps a little forward
+SWEEP_OUT = 12.0     # the outside wing lifts forward on the turn (Pat Dec 19: raise it more)
 KEY, FILL, WORLD = 5.5, 1.8, 2.0
 TH = 0.7
 
@@ -40,6 +40,7 @@ def opt(name, d):
 ANG = [float(a) for a in opt('--angles', ','.join(str(-45 + 7.5 * i) for i in range(13))).split(',')]
 SAMP = int(opt('--samples', '24'))
 RIGID = '--rigid' in args
+WS = float(opt('--wingscale', '1.0'))   # wings grow about their shoulder hinge
 os.makedirs(OUT + '/raw', exist_ok=True)
 os.makedirs(OUT + '/art', exist_ok=True)
 
@@ -136,6 +137,7 @@ for k in ('L', 'R'):
     w.parent = body
     w.location = ((px - W / 2) * sc, -(py - H / 2) * sc, 0.0)
     w.rotation_mode = 'XYZ'
+    w.scale = (WS, WS, WS)
     wings[k] = w
 
 for name, e, rot in (('key', KEY, (40, -35, 0)), ('fill', FILL, (-50, 40, 0))):
@@ -147,7 +149,7 @@ wd.node_tree.nodes['Background'].inputs['Strength'].default_value = WORLD
 cam = bpy.data.cameras.new('c'); cam.type = 'ORTHO'; cam.ortho_scale = H * sc
 co = bpy.data.objects.new('c', cam); co.location = (0, 0, 20); scn.collection.objects.link(co); scn.camera = co
 scn.render.engine = 'CYCLES'; scn.cycles.samples = SAMP; scn.cycles.device = 'CPU'
-scn.render.film_transparent = True; scn.render.resolution_x = 600; scn.render.resolution_y = 800
+scn.render.film_transparent = True; scn.render.resolution_x = 800; scn.render.resolution_y = 800   # square so the wingtips never clip
 scn.render.image_settings.file_format = 'PNG'; scn.render.image_settings.color_mode = 'RGBA'
 scn.view_settings.view_transform = 'Standard'
 
@@ -168,7 +170,7 @@ def fit(img):
     # onto the game's 119x158 hb canvas: render centre (= body roll axis) at (59.5, 81),
     # which puts the open pose where today's hb0_p0 sits (content x 7-111, y 23-127)
     c = Image.new('RGBA', (119, 158), (0, 0, 0, 0))
-    c.alpha_composite(img, (round(59.5 - img.width / 2), round(81 - img.height / 2)))
+    c.paste(img, (round(59.5 - img.width / 2), round(81 - img.height / 2)), img)
     return c
 
 for a in ANG:
