@@ -41,7 +41,10 @@ var ph := 0
 var phase := "enter"
 var ent := 0.0
 var clock := 0.0
-var sw := 0.0
+var anch_from := Vector2(180.0, 150.0)   # note17 anchor transit state (see _anchor_pos)
+var anch_to := Vector2(180.0, 150.0)
+var anch_key := -1
+var anch_next := 1   # next anchor index in the phase sequence (centre loom is phase 1's anchor 0)
 var spin := 0.0
 var shud := 0.0
 var pend := false
@@ -103,6 +106,7 @@ func cycle(T: float, P: float) -> Array:
 
 func _phase(p: int) -> void:
 	ph = p
+	if p > 1: anch_next = 0
 	e.tt = 0.0
 	em = {}
 	pend = false
@@ -213,6 +217,31 @@ func _bar() -> void:
 		for o in by.values(): s += maxf(0.0, o.hp) if not o.dead else 0.0
 		e.d.bar = s / child_max
 
+# Pat note17: no sine swing — the Ossuary dwells at an authored anchor through each pattern cycle, leans
+# toward the next in the cycle's last moments, and transits across the cycle boundary, settling as the next
+# cycle opens. Phase 1 looms centre then takes side anchors; phase 2 crosses between arm volleys; phase 3
+# presses low (the flesh plates bared) and keeps pressing. Stateful from/to so a phase change (tt reset,
+# white flash) never jumps the hull: the dwell simply continues from wherever it is. The cycle period is the
+# phase's nominal one; a shortened cycle (parts lost) drifts against it slowly, which only moves the transit
+# earlier into the next cycle, never mid-volley at full speed.
+func _anchor_pos() -> Vector2:
+	var per: float = [1.0, P1, P2, P3][ph]
+	var seqs := {1: [Vector2(180, 150), Vector2(142, 158), Vector2(218, 158), Vector2(180, 138)],
+		2: [Vector2(142, 150), Vector2(218, 150), Vector2(180, 166), Vector2(150, 138)],
+		3: [Vector2(180, 172), Vector2(146, 164), Vector2(214, 164), Vector2(180, 180)]}
+	var seq: Array = seqs[ph]
+	var n := int(floor(e.tt / per))
+	var q := fmod(e.tt, per)
+	var key := ph * 1000 + n
+	if q >= per - 1.5 and anch_key != key:
+		anch_key = key
+		anch_from = Vector2(e.x, e.y)
+		anch_to = seq[anch_next % seq.size()]
+		anch_next += 1
+	if q < per - 1.5: return anch_to
+	if q < per - 1.2: return anch_from.lerp(anch_to, 0.06 * smooth((q - (per - 1.5)) / 0.3))
+	return anch_from.lerp(anch_to, 0.06 + 0.94 * smooth((q - (per - 1.2)) / 1.2))
+
 func _update(_e, dt: float) -> void:
 	clock += dt
 	_fx(dt)
@@ -239,11 +268,12 @@ func _update(_e, dt: float) -> void:
 			shud = 0.6
 		return
 	g.dim += ((0.2 if ph == 3 else 0.14) - g.dim) * minf(1.0, dt * 0.8)
-	var swing: float = [0.0, 22.0, 40.0, 58.0][ph]
-	var per: float = [1.0, 10.0, 9.0, 8.0][ph]
-	sw += (swing - sw) * minf(1.0, dt * 0.8)
-	e.x = 180.0 - sw * sin(clock * TAU / per)
-	e.y = 150.0
+	if pend:
+		anch_to = Vector2(e.x, e.y)   # hold position through the phase flash; the next phase dwells from here
+	else:
+		var apos := _anchor_pos()
+		e.x = apos.x
+		e.y = apos.y
 	if shud > 0.0:
 		shud -= dt
 		var k := minf(1.0, shud) * 2.2
