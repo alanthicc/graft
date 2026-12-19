@@ -190,6 +190,7 @@ func _tick_medals(dt: float) -> void:
 			b.x = g.W - 6.0
 			b.vx = -absf(b.vx)
 		if b.y > g.H + 10.0:
+			if g.medal_lv >= 2: g.popup(b.x - 40.0, g.H - 40.0, "MEDALS RESET", Color8(0xff, 0x80, 0x80))
 			g.medal_lv = 0                    # one lost: the climb starts over
 			continue
 		keep.append(b)
@@ -198,7 +199,7 @@ func _tick_medals(dt: float) -> void:
 func _catch_medal(b: Dictionary) -> void:
 	var v: int = BUD_V[g.medal_lv]
 	var s0 = g.score
-	g.add_score(v)
+	g.popup(b.x - 40.0, b.y - 8.0, str(g.add_score(v)), MEDAL_FACE[b.tier])
 	g.stats.medals += 1
 	g.stats.medal_score += g.score - s0
 	g.sfx.play("bio_medal%d" % b.tier, 0.95, 0.02, pow(2.0, minf(10, g.medal_lv) / 36.0), 40)

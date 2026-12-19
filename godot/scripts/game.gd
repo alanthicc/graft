@@ -244,6 +244,7 @@ var cores: Array:
 	get: return pickups.cores
 var medals: Array:
 	get: return pickups.medals
+var popups: Array = []                 # floating score numbers: [x, y, text, colour, age] (Muse review Dec 19: scoring illegible)
 var medal_lv := 0                      # catches in a row, 0..10: the next medal pays BUD_V[medal_lv]
 var mrng := RandomNumberGenerator.new() # medals draw on their own dice so the stage's own stream stays as it was
 var stage
@@ -533,10 +534,9 @@ func _draw_title() -> void:
 	if menus.view != "": return
 	draw_string(font, Vector2(1, 231), "HIGH ORBIT", HORIZONTAL_ALIGNMENT_CENTER, W, 32, Color(C_WINE, a))
 	draw_string(font, Vector2(0, 230), "HIGH ORBIT", HORIZONTAL_ALIGNMENT_CENTER, W, 32, Color(C_BONE, a))
-	draw_string(font, Vector2(0, 252), "GRAFT  ·  TEST STAGE", HORIZONTAL_ALIGNMENT_CENTER, W, 9, Color(C_HUD, a * 0.7))
 	menus.draw_rows(menus.TITLE_ROWS, 336, a)
 	var rows := ["MOVE   stick, d-pad, arrows or WASD", "FOCUS   shoulders or triggers, Shift", "RELEASE   pad A or X, keys X or K (hold: throw all)",
-		"PAUSE   Start or Esc        FULL SCREEN   F11        LOOK   F2 or right stick", "NOTE FOR THE TEAM   F9: draw and type on a paused frame"]
+		"PAUSE   Start or Esc        FULL SCREEN   F11        LOOK   F2 or right stick"]
 	for i in rows.size():
 		draw_string(font, Vector2(0, 470 + i * 16), rows[i], HORIZONTAL_ALIGNMENT_CENTER, W, 8, Color(C_HUD, a * 0.55))
 
@@ -975,8 +975,25 @@ func chain_mult() -> float: return 1.0 + 0.5 * chain
 func streak_mult() -> float: return 1.0 + minf(streak, 30) / 10.0
 func heat_score() -> float: return 1.0 + 0.5 * heat
 
-func add_score(base: float) -> void:
-	score += int(round(base * heat_score()))
+func add_score(base: float) -> int:
+	var v := int(round(base * heat_score()))
+	score += v
+	return v
+
+# a paid number that floats up off what paid it (heavies, wipes, medals), so the score reads as you earn it
+const POP_LIFE := 0.8
+func popup(x: float, y: float, txt: String, col: Color) -> void:
+	if popups.size() > 40: popups.pop_front()
+	popups.append([x, y, txt, col, 0.0])
+
+func _draw_popups() -> void:
+	var font := ThemeDB.fallback_font
+	for q in popups:
+		var u: float = q[4] / POP_LIFE
+		var a := minf(1.0, (1.0 - u) * 3.0)
+		var p := Vector2(round(q[0]), round(q[1] - 18.0 * u))
+		draw_string(font, p + Vector2(1, 1), q[2], HORIZONTAL_ALIGNMENT_CENTER, 80, 8, Color(INK_C, a))
+		draw_string(font, p, q[2], HORIZONTAL_ALIGNMENT_CENTER, 80, 8, Color(q[3], a))
 
 func _tick_player(dt: float) -> void:
 	if not alive:
@@ -1412,6 +1429,8 @@ func _tick_shell(dt: float) -> void:
 	full_t = full_t + dt if pc == 36 else 0.0
 
 func _tick_score(dt: float) -> void:
+	for q in popups: q[4] += dt
+	popups = popups.filter(func(q): return q[4] < POP_LIFE)
 	if streak_t > 0.0:
 		streak_t -= dt
 		if streak_t <= 0.0: end_streak()
@@ -1442,11 +1461,13 @@ func damage(f: Foe, d: float) -> void:
 		stats.kills += 1
 		var dist := Vector2(f.x, f.y).distance_to(pos)
 		var pb: float = weapons.pb(dist)   # SHEAR's close kills pay more and reach further
-		add_score(f.value * pb * chain_mult())
+		var paid := add_score(f.value * pb * chain_mult())
+		if f.big or f == boss or paid >= 500: popup(f.x - 40.0, f.y - 6.0, str(paid), C_BONE)
 		if f.form != null:
 			f.form.k += 1
 			if f.form.k >= f.form.n:
-				add_score(f.form.n * f.form.per * chain_mult())   # the whole formation fell: wipe bonus
+				var wp := add_score(f.form.n * f.form.per * chain_mult())   # the whole formation fell: wipe bonus
+				popup(f.x - 40.0, f.y - 16.0, "WIPE " + str(wp), C_GOLD)
 				stats.wipes += 1
 				drop_medals(f.x, f.y, mini(6, 2 + (int(f.form.n) >> 1)))   # and it pays its medals
 		if f != boss:   # a boss sheds its 22 when it finally comes apart (its family file)
@@ -1856,7 +1877,7 @@ func _check(name: String, ok: bool) -> void:
 
 func _reset() -> void:
 	shots.clear(); foes.clear(); bolts.clear(); shards.clear(); lasers.clear(); parts.clear(); cores.clear()
-	medals.clear(); coins.clear(); pickups.coin_n = 0; medal_lv = 0; mrng.seed = 1789
+	medals.clear(); coins.clear(); pickups.coin_n = 0; medal_lv = 0; mrng.seed = 1789; popups.clear()
 	hunter.reset()
 	if marks != null: marks.clear()
 	dim = 0.0; shake = 0.0; boss = null; plate = {}
@@ -2546,6 +2567,7 @@ func _draw() -> void:
 	for s in shards:
 		draw_rect(Rect2(round(s.x) - 1, round(s.y) - 1, 2, 2), C_GOLD)
 	for h in lasers: _draw_laser(h)
+	_draw_popups()
 	# enemy bullets last: always the brightest thing on screen
 	# each shot's bold dark rim is its own shape grown two art pixels (the HTML ink rim, Pat's note Dec 18), drawn
 	# for every shot before any shot body, so a rim never covers a neighbour
@@ -2569,10 +2591,14 @@ func _draw() -> void:
 	var font := ThemeDB.fallback_font
 	draw_string(font, Vector2(6, 14), "%d" % score, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, C_HUD)
 	draw_string(font, Vector2(6, 26), ("SHIPS %d   PLATES %d   CHAIN %d" % [maxi(lives, 0), plate_count(), chain]) + ("   CONT %d" % continues if continues > 0 else ""), HORIZONTAL_ALIGNMENT_LEFT, -1, 8, C_HUD)
+	# the state that pays (Muse review Dec 19): gun level from the plates, and what the next medal is worth
 	draw_rect(Rect2(W - 66, 8, 60, 4), Color8(40, 36, 48))
 	draw_rect(Rect2(W - 66, 8, 60.0 * heat, 4), C_WINE)
-	draw_string(font, Vector2(W - 66, 22), "INFECTION", HORIZONTAL_ALIGNMENT_LEFT, -1, 7, C_HUD)
-	if look_t > 0.0: draw_string(font, Vector2(W - 66, 34), LOOKS[look], HORIZONTAL_ALIGNMENT_LEFT, -1, 7, Color(C_HUD, minf(1.0, look_t * 2.0)))
+	for k in [1, 2]: draw_rect(Rect2(W - 66 + 20 * k, 7, 1, 6), Color(C_HUD, 0.6))   # thirds, so the climb reads
+	draw_string(font, Vector2(W - 66, 22), "INFECTION  x%.1f" % heat_score(), HORIZONTAL_ALIGNMENT_LEFT, -1, 7, C_HUD)
+	draw_string(font, Vector2(W - 66, 32), "GUN LV %d" % weapons.tier(), HORIZONTAL_ALIGNMENT_LEFT, -1, 7, Color(C_HUD, 0.8))
+	draw_string(font, Vector2(W - 66, 42), "MEDAL %d" % pickups.BUD_V[medal_lv], HORIZONTAL_ALIGNMENT_LEFT, -1, 7, Color(C_GOLD, 0.8))
+	if look_t > 0.0: draw_string(font, Vector2(W - 66, 54), LOOKS[look], HORIZONTAL_ALIGNMENT_LEFT, -1, 7, Color(C_HUD, minf(1.0, look_t * 2.0)))
 	if boss != null and not boss.gone and not (boss.dead and not boss.dying):
 		# boss bar: health under the name
 		draw_string(font, Vector2(70, 40), str(boss.d.get("name", "")), HORIZONTAL_ALIGNMENT_LEFT, -1, 8, C_HUD)
