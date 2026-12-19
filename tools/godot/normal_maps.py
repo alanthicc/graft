@@ -5,6 +5,8 @@
 #   - Kagura's porcelain mask gets a dome on top, so light rolls across her face instead of hitting it flat.
 # Output is a normal map the same size as the atlas (RGB = normal, OpenGL style, +Y up), for Godot's CanvasTexture.
 #   python3 tools/godot/normal_maps.py in.png out_n.png [--cell W H] [--kagura]
+#   python3 tools/godot/normal_maps.py --all     every enemy sprite -> godot/art/n/<key>.png, Kagura -> godot/art/rig/
+# The game lights only sprites that have one (game.gd ltex): enemy hulls, never bullets, the background or the HUD.
 import sys, os
 import numpy as np
 from PIL import Image
@@ -61,8 +63,30 @@ def run(src, dst, cell=None, kagura=False):
             O[y0:y0 + ch, x0:x0 + cw] = cell_normals(A[y0:y0 + ch, x0:x0 + cw], kagura)
     Image.fromarray(O, 'RGBA').save(dst)
 
+# enemy hulls: lit. Glows, cores, hearts, irises and charge masks give their own light, so they stay as painted.
+LIT = r'^(bio_(adm|dv|ff|lc|mg|os|pod|pv|r\d)|st_pod|st_vault)'
+SKIP = r'glow|charge|core|iris|heart|knot'
+
+def run_all():
+    import json, re
+    root = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..', 'godot', 'art'))
+    man = json.load(open(os.path.join(root, 'manifest.json')))
+    os.makedirs(os.path.join(root, 'n'), exist_ok=True)
+    n = 0
+    for k in sorted(man):
+        if not re.match(LIT, k) or re.search(SKIP, k): continue
+        src = os.path.join(root, k + '.png')
+        if not os.path.exists(src): continue
+        run(src, os.path.join(root, 'n', k + '.png')); n += 1
+    rig = os.path.join(root, 'rig')
+    run(os.path.join(rig, 'kagura_atlas.png'), os.path.join(rig, 'kagura_atlas_n.png'), (198, 210), True)
+    for k in ('left', 'right', 'bell', 'link'):
+        run(os.path.join(rig, 'kagura_%s.png' % k), os.path.join(rig, 'kagura_%s_n.png' % k)); n += 1
+    print('normal maps: %d sprites + the Kagura atlas' % n)
+
 if __name__ == '__main__':
     args = sys.argv[1:]
+    if '--all' in args: run_all(); sys.exit(0)
     cell = None
     if '--cell' in args:
         i = args.index('--cell'); cell = (int(args[i + 1]), int(args[i + 2])); del args[i:i + 3]

@@ -138,7 +138,8 @@ func _rig(g) -> Dictionary:
 	var d: String = g.LOOK_DIR[g.look]   # the pixel look picked with F2 (game.gd set_look)
 	for k in ["atlas", "left", "right", "link", "bell"]:
 		var q := "res://art/rig/look/%s/kagura_%s.png" % [d, k]
-		tx[k] = load(q) if d != "" and ResourceLoader.exists(q) else load("res://art/rig/kagura_%s.png" % k)
+		# lit form (game.gd lit_rig): bullets and blasts light her through kagura_<part>_n.png (Pat, Dec 18 lit hulls)
+		tx[k] = g.lit_rig(load(q) if d != "" and ResourceLoader.exists(q) else load("res://art/rig/kagura_%s.png" % k), "res://art/rig/kagura_%s_n.png" % k)
 	R["tex"] = tx
 	g.set_meta("kagura_rig", R)
 	return R

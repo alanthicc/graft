@@ -2213,6 +2213,67 @@ func _load_art() -> void:
 	for k in dims:
 		var p := "res://art/%s.png" % k
 		if ResourceLoader.exists(p): tex[k] = load(p)
+	_lit_build()
+	material = ShaderMaterial.new()
+	material.shader = load("res://shaders/lit_hull.gdshader")
+
+# Lit hulls (Pat, Dec 18 6:39 PM, from the Kagura mockup: "i really like the bullet animation... batch that in").
+# Every enemy sprite with a normal map (art/n/<key>.png, made by tools/godot/normal_maps.py --all) draws through a
+# CanvasTexture that carries it; shaders/lit_hull.gdshader adds the light of nearby enemy bullets and blasts to those
+# sprites only. No key light from the top left (Pat: "not sold on the lit from top left look").
+const LIT_N := 24
+var ltex := {}
+
+func _lit_wrap(t: Texture2D, nm: Texture2D) -> CanvasTexture:
+	var c := CanvasTexture.new()
+	c.diffuse_texture = t
+	c.normal_texture = nm
+	c.specular_color = Color(0, 0, 0)
+	c.specular_shininess = 0.0          # the shader's mark: light this sprite
+	return c
+
+func _lit_build() -> void:
+	ltex.clear()
+	for k in tex:
+		var q := "res://art/n/%s.png" % k
+		if ResourceLoader.exists(q): ltex[k] = _lit_wrap(tex[k], load(q))
+
+func lt(k: String) -> Texture2D:
+	# the sprite to draw for key k: its lit form when it has a normal map
+	var c = ltex.get(k)
+	return c if c != null else tex.get(k)
+
+func lit_rig(t: Texture2D, nm_path: String) -> Texture2D:
+	return _lit_wrap(t, load(nm_path)) if ResourceLoader.exists(nm_path) else t
+
+func _lit_lights() -> void:
+	# the lights of this frame: the youngest enemy bullets (they sit near what fired them) and every live blast
+	var lp := PackedVector4Array()
+	var lc := PackedVector4Array()
+	var ox: float = -round(pan)
+	for q in parts:
+		if lp.size() >= 8: break
+		if q.kind != "xp" or q.wait > 0.0 or q.max <= 0.0: continue
+		var f: float = q.life / q.max
+		var reach: float = 110.0 if q.key.begins_with("xp_h") else (80.0 if q.key.begins_with("xp_x") else 55.0)
+		lp.append(Vector4(q.x + ox, q.y, reach, 3.2 * f))
+		lc.append(Vector4(1.0, 0.70, 0.28, 1.0))
+	var i := shots.size() - 1
+	while i >= 0 and lp.size() < LIT_N:
+		var b: Shot = shots[i]
+		i -= 1
+		if b.age > 0.6: continue
+		lp.append(Vector4(b.x + ox, b.y, 52.0, 2.2 * (1.0 - b.age / 0.6 * 0.5)))
+		lc.append(Vector4(1.0, 0.23, 0.18, 1.0) if b.red else Vector4(1.0, 0.31, 0.63, 1.0))
+	var m := material as ShaderMaterial
+	if m == null: return
+	m.set_shader_parameter("n", lp.size())
+	if lp.is_empty(): return
+	while lp.size() < LIT_N:
+		lp.append(Vector4.ZERO)
+		lc.append(Vector4.ZERO)
+	m.set_shader_parameter("lp", lp)
+	m.set_shader_parameter("lc", lc)
 
 # pixel looks (Pat, Dec 18: swap during play to pick one): Modern is the art as cut; Classic (2x chunky pixels) and
 # New Arcade (shared colour steps) come from tools/godot/make_looks.py. Every sprite changes but bullets, explosions
@@ -2231,11 +2292,12 @@ func set_look(i: int) -> void:
 		var q := "res://art/look/%s/%s.png" % [d, k]
 		if d != "" and ResourceLoader.exists(q): tex[k] = load(q)
 		elif ResourceLoader.exists(p): tex[k] = load(p)
+	_lit_build()
 	if has_meta("kagura_rig"):
 		var R: Dictionary = get_meta("kagura_rig")
 		for k in R.tex:
 			var q := "res://art/rig/look/%s/kagura_%s.png" % [d, k]
-			R.tex[k] = load(q) if d != "" and ResourceLoader.exists(q) else load("res://art/rig/kagura_%s.png" % k)
+			R.tex[k] = lit_rig(load(q) if d != "" and ResourceLoader.exists(q) else load("res://art/rig/kagura_%s.png" % k), "res://art/rig/kagura_%s_n.png" % k)
 	hunter.bakes.clear()
 
 func _spr(k: String, c: Vector2, sc: float = 1.0, mod: Color = Color.WHITE) -> void:
@@ -2245,7 +2307,7 @@ func _spr(k: String, c: Vector2, sc: float = 1.0, mod: Color = Color.WHITE) -> v
 	var w: float = round(d.w * sc)
 	var h: float = round(d.h * sc)
 	var tl := Vector2(round(c.x - w / 2.0 - d.get("px", 0.0)), round(c.y - h / 2.0 - d.get("py", 0.0)))
-	draw_texture_rect(tex[k], Rect2(tl, Vector2(w, h)), false, mod)
+	draw_texture_rect(lt(k), Rect2(tl, Vector2(w, h)), false, mod)
 
 func spr_flip(k: String, c: Vector2, sc: float = 1.0, mod: Color = Color.WHITE) -> void:
 	# the same sprite mirrored left to right (a mirror is not a rotation: the pixel grid holds)
@@ -2266,7 +2328,19 @@ func flip_tex(k: String) -> Texture2D:
 	if c != null and c[0] == src: return c[1]
 	var im: Image = src.get_image()
 	im.flip_x()
-	var ft := ImageTexture.create_from_image(im)
+	var ft: Texture2D = ImageTexture.create_from_image(im)
+	var q := "res://art/n/%s.png" % k
+	if ltex.has(k) and ResourceLoader.exists(q):
+		# the mirrored normal map: flipped, and its left-right slope turned the other way
+		var nm: Image = (load(q) as Texture2D).get_image()
+		nm.flip_x()
+		if nm.is_compressed(): nm.decompress()
+		nm.convert(Image.FORMAT_RGBA8)
+		for y in nm.get_height():
+			for x in nm.get_width():
+				var c0 := nm.get_pixel(x, y)
+				nm.set_pixel(x, y, Color(1.0 - c0.r, c0.g, c0.b, c0.a))
+		ft = _lit_wrap(ft, ImageTexture.create_from_image(nm))
 	_flip_cache[k] = [src, ft]
 	return ft
 
@@ -2280,7 +2354,7 @@ func spr_poly(k: String, c: Vector2, pts: Array, off: Vector2, mod: Color = Colo
 	for p in pts:
 		sp.append(tl + Vector2(p[0], p[1]) + Vector2(round(off.x), round(off.y)))
 		uv.append(Vector2(p[0] / d.w, p[1] / d.h))
-	draw_colored_polygon(sp, mod, uv, tex[k])
+	draw_colored_polygon(sp, mod, uv, lt(k))
 
 func _spr_half(k: String, c: Vector2) -> void:
 	# bullet sheet: pictures are made at screen resolution, so they draw at half their pixel size
@@ -2408,6 +2482,7 @@ func _draw() -> void:
 		menus.draw()
 		return
 	bg.draw(pan)
+	_lit_lights()
 	# the view slides up to 90 toward the side the ship flies to
 	var sk := Vector2.ZERO
 	if shake > 0.0:
