@@ -807,18 +807,22 @@ func _draw_shell_veins(e) -> void:
 			g.glow(o + u + Vector2(0.5, 0.5), 6.0, Color(1.0, 0.65, 0.24, 0.22 * l))
 			g.glow(o + u + Vector2(0.5, 0.5), 2.0, Color(1.0, 0.9, 0.67, 0.45 * l))
 
-# supply pod: falls slowly, never shoots, you fly over it; shoot it open for a burst of 14 medals (a core pod also
-# drops a graft core)
+# supply pod (Pat note18 Dec 19: the Vault is deleted, pods stay and some contain graft cores and some may not):
+# falls slowly, never shoots, you fly over it; shoot it open. What is inside is authored in the timeline, never
+# rolled: "drop" is "core" (a graft core), "medals" (a burst of 14), or "empty" (nothing but the burst of shell).
+# The old "core": true spelling still reads as a core pod. Claude owns the gold-seam tell on core pods; medal and
+# empty pods stay a surprise. The seed pod above is an enemy and keeps its own small burst (note20) — not this.
 func supply_pod(x: float, o: Dictionary):
+	var drop: String = str(o.get("drop", "core" if o.get("core", false) else "medals"))
 	var f = g.new_foe("st_pod0", x, -34.0, 30.0, 800)
 	f.cache = true
 	f.touch = false
-	f.buds = 14
+	f.buds = 14 if drop == "medals" else 0
 	f.bud_spd = 170.0
 	f.scale = 1.3
 	f.boxes = [Vector3(-15, 0, 12), Vector3(0, 0, 12), Vector3(15, 0, 12)]
-	f.d = {"core": o.get("core", false)}
-	if f.d.core: f.after_die = func(e): g.drop_core(e.x, e.y)
+	f.d = {"core": drop == "core", "drop": drop}
+	if drop == "core": f.after_die = func(e): g.drop_core(e.x, e.y)
 	f.upd = func(e, dt):
 		e.y += 40.0 * dt
 		e.x = x + sin(e.t * 0.9) * 3.0
