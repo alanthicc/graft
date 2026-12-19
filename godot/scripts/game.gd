@@ -245,6 +245,11 @@ var cores: Array:
 	get: return pickups.cores
 var medals: Array:
 	get: return pickups.medals
+var fire_hold := 0.0                    # seconds the enemies hold fire while the recovery phrase plays
+var rec_t := -1.0                       # time into the recovery phrase, -1 when none
+var rec_n := 0
+var _rec_firing := false
+var _rec_flared := false
 var god := false                       # --god: test only, no deaths (tuning against no-death runs)
 var popups: Array = []                 # floating score numbers: [x, y, text, colour, age] (Muse review Dec 19: scoring illegible)
 var medal_lv := 0                      # catches in a row, 0..10: the next medal pays BUD_V[medal_lv]
@@ -1010,6 +1015,12 @@ func _tick_player(dt: float) -> void:
 				audio_cue("continue")
 			return
 		if respawn_t <= 0.0:
+			# a death mid-boss: the boss's next volley is replaced by one recovery phrase (consensus A3/B4, Dec 19)
+			if boss != null and not boss.dead and not boss.dying and mode != "title":
+				fire_hold = 2.8
+				rec_t = 0.0
+				rec_n = 0
+				_rec_flared = false
 			alive = true
 			inv = INVULN
 			enter_t = ENTRY
@@ -1451,7 +1462,36 @@ func boss_bonus_frac() -> float:
 	if lim.is_empty(): return 0.0
 	return maxf(0.0, 1.0 - (t - _boss_t0) / lim[0])
 
+# The recovery phrase (consensus A3/B4): after a death mid-boss the boss holds its next volley, its heart flares with
+# the graft chime, and it sends two slow streams of pink seeds aimed to pass either side of the respawned ship, inside
+# the graze ring and clear of the heart. Stay in the lane and graft about a dozen plates back (gun level 1 or 2);
+# no auto-collect, no extra invulnerability, never more than the death cost.
+const REC_N := 6
+func _tick_recovery(dt: float) -> void:
+	fire_hold = maxf(0.0, fire_hold - dt)
+	if rec_t < 0.0: return
+	if boss == null or boss.dead or boss.dying or not alive:
+		rec_t = -1.0
+		return
+	rec_t += dt
+	if rec_t >= 0.0 and rec_n == 0 and not _rec_flared:
+		_rec_flared = true
+		part(boss.x, boss.y, 0.0, 0.0, 0.45, 30.0, "bloom", Color(GRAFT_PINK[2], 0.55))
+		part(boss.x, boss.y, 0.0, 0.0, 0.3, 14.0, "bloom", Color(GRAFT_PINK[0], 0.8))
+		sfx.play("sx_graft", 0.9, 0.0, 0.75, 30)
+	if rec_t >= 0.1 + rec_n * 0.08 and rec_n < REC_N:
+		# aimed either side of the respawn point and fast enough to land inside the respawn's own invulnerability
+		# (2.6 s), so the phrase can only give plates, never take the ship it is meant to help
+		_rec_firing = true
+		for sd in [-1.0, 1.0]:
+			var tx: float = START.x + sd * 12.0
+			fire(boss.x, boss.y, atan2(START.y - boss.y, tx - boss.x), 260.0, false, 0)
+		_rec_firing = false
+		rec_n += 1
+		if rec_n >= REC_N: rec_t = -1.0
+
 func _tick_score(dt: float) -> void:
+	_tick_recovery(dt)
 	if boss != _boss_seen:
 		# bot runs print each boss's fight length (consensus B1/B2 tuning, Dec 19)
 		if _boss_seen != null and (autoplay or mode == "bot" or god):
@@ -1659,6 +1699,7 @@ func fire(x: float, y: float, a: float, spd: float, red: bool, look: int = -1) -
 	if shots.size() >= BULLET_CAP:
 		cap_shots += 1
 		return null
+	if fire_hold > 0.0 and not _rec_firing: return null   # the boss's next volley is the recovery phrase instead (B4)
 	var b := Shot.new()
 	var s := spd * (1.0 + 0.28 * heat)
 	b.x = x
@@ -1914,7 +1955,7 @@ func _check(name: String, ok: bool) -> void:
 
 func _reset() -> void:
 	shots.clear(); foes.clear(); bolts.clear(); shards.clear(); lasers.clear(); parts.clear(); cores.clear()
-	medals.clear(); coins.clear(); pickups.coin_n = 0; medal_lv = 0; mrng.seed = 1789; popups.clear(); _boss_seen = null; _boss_paid = false; last_boss_bonus = 0
+	medals.clear(); coins.clear(); pickups.coin_n = 0; medal_lv = 0; mrng.seed = 1789; popups.clear(); fire_hold = 0.0; rec_t = -1.0; _boss_seen = null; _boss_paid = false; last_boss_bonus = 0
 	hunter.reset()
 	if marks != null: marks.clear()
 	dim = 0.0; shake = 0.0; boss = null; plate = {}
@@ -2049,6 +2090,17 @@ func _run_fixtures() -> void:
 	laser(src, 0.0, 0.0, PI / 2, 0.0, 0.0, 1.0, 3.0, false)
 	for i in 10: sim(STEP)
 	_check("a beam's core is lethal", stats.deaths == 1)
+	# B4: a death mid-boss holds the boss's fire and sends the recovery phrase; a ship that stays in its lane grafts
+	# plates back, and nothing in the phrase hits the heart
+	_reset()
+	var bf = new_foe("bio_b4", 180.0, 140.0, 999.0, 0)
+	bf.upd = func(f, dt): pass
+	bf.d = {"name": "TEST BOSS"}
+	boss = bf
+	kill_player()
+	for i in int(7.0 / STEP): sim(STEP)   # respawn 1.6 s, entry, the phrase, seeds in flight
+	_check("a death mid-boss: the recovery phrase grafts plates back to a ship that holds its lane", plate_count() >= 6 and stats.deaths == 1)
+	boss = null
 	# 8. Focus slows to the gun's focus_k; plates no longer slow the ship (Pat note16 Dec 19)
 	_reset()
 	in_move = Vector2(1, 0); in_focus = true
