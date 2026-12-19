@@ -62,6 +62,7 @@ func setup_audio() -> void:
 	if s != null:
 		if s.get("mus") != null: s.mus.bus = "Music"
 		for p in s.get("pool") if s.get("pool") != null else []: p.bus = "Effects"
+		if s.get("vo_p") != null: s.vo_p.bus = "Effects"   # the announcer follows the effects volume
 	_apply_audio()
 
 func _apply_audio() -> void:
