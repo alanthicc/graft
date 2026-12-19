@@ -645,6 +645,32 @@ func shell_fill(tt: float) -> float:
 	var q := fmod(tt - 0.3, 2.6)
 	return clampf((q - 0.04) / 0.32, 0.0, 1.0) if q < 1.6 else 1.0
 
+# Pat note17 (Dec 19: "large enemies move in uninteresting ways, usually just swaying from side to side"), shell
+# first per Claude's #17 review: authored anchor-to-anchor moves instead of the sine sway. The shell dwells at an
+# anchor while it is open and firing, leans toward the next anchor as it closes (the telegraph), then transits
+# while closed and settled before it opens again — movement never smears a pattern (note20). Anchors are offsets
+# from the spawn point, one low press and one high anchor in the sequence; a paired shell starts one anchor later
+# so the pair does not move in lockstep, and the phase turn-taking below is untouched.
+func shell_pos(x: float, ty: float, tt: float, shift: int) -> Vector2:
+	var seq := [Vector2(0, 0), Vector2(-40, 30), Vector2(34, -18), Vector2(40, 26), Vector2(-34, -14)]
+	var at_i := func(i: int) -> Vector2:
+		var a: Vector2 = seq[(i + shift) % seq.size()]
+		return Vector2(clampf(x + a.x, FIELD_L + 70.0, FIELD_R - 70.0), ty + a.y)
+	if tt < 0.3: return at_i.call(0)
+	var n := int(floor((tt - 0.3) / 2.6))
+	var q := fmod(tt - 0.3, 2.6)
+	if q < 0.3:
+		if n == 0: return at_i.call(0)
+		var u := (q + 0.6) / 0.9
+		return at_i.call(n - 1).lerp(at_i.call(n), u * u * (3.0 - 2.0 * u))
+	if q >= 2.0:
+		var u2 := (q - 2.0) / 0.9
+		return at_i.call(n).lerp(at_i.call(n + 1), u2 * u2 * (3.0 - 2.0 * u2))
+	if q > 1.7:
+		var u3 := (q - 1.7) / 0.3
+		return at_i.call(n).lerp(at_i.call(n + 1), 0.06 * u3 * u3 * (3.0 - 2.0 * u3))
+	return at_i.call(n)
+
 func shell(x: float, o: Dictionary):
 	x = spread_x(x, 70.0)
 	var f = g.new_foe("bio_r5", x, -70.0, o.get("hp", 50.0), 2000)
@@ -656,9 +682,9 @@ func shell(x: float, o: Dictionary):
 	f.drw = func(e): _draw_shell(e)
 	var halves: bool = o.get("halves", true)
 	var ty: float = o.get("ty", 125.0)
-	var ph: float = g.rng.randf() * TAU
+	var shift: int = 1 if o.get("phase", 0.0) > 0.0 else 0
 	f.d = {"spin": 0.0, "op": 0.0, "ring": -1, "brk": {"L": false, "R": false}, "pl": {"L": 0, "R": 0}, "falls": [],
-		"halves": halves}
+		"halves": halves, "arrived": false, "blend": 0.0, "y0": 0.0}
 	# a pair of shells takes turns: phase holds this one's firing clock back so their sprays alternate (Pat note20)
 	f.tt = -o.get("phase", 0.0)
 	f.upd = func(e, dt):
@@ -675,10 +701,18 @@ func shell(x: float, o: Dictionary):
 			e.d.op = maxf(0.0, e.d.op - dt * 2.5)
 			if e.y < -90.0: e.gone = true
 			return
-		e.y += minf(420.0 * dt, (ty - e.y) * minf(1.0, dt * 4.0))
-		e.x = x + sin(e.t * 0.6 + ph) * 26.0 * minf(1.0, e.t / 2.0)
-		if e.y < ty - 30.0: return
+		if not e.d.arrived:
+			e.y += minf(420.0 * dt, (ty - e.y) * minf(1.0, dt * 4.0))
+			e.x = shell_pos(x, ty, 0.0, shift).x
+			if e.y < ty - 30.0: return
+			e.d.arrived = true
+			e.d.y0 = e.y
 		e.tt += dt
+		e.d.blend = minf(1.0, e.d.blend + dt / 0.8)
+		var pos := shell_pos(x, ty, e.tt, shift)
+		var bl: float = e.d.blend
+		e.x = pos.x
+		e.y = lerpf(e.d.y0, pos.y, bl * bl * (3.0 - 2.0 * bl))
 		var w := shell_open(e.tt)
 		e.d.op = w * w * (3.0 - 2.0 * w)
 		var gap: float = round(e.d.op * 18.0)
@@ -691,7 +725,7 @@ func shell(x: float, o: Dictionary):
 				for s in [1.0, -1.0]: g.fire(m.x, m.y, PI / 2.0 + s * sin(e.d.spin) * 1.1, 125.0, false, 1))
 		var rq := fmod(e.tt - 0.3, 2.6)
 		var rn := int(floor((e.tt - 0.3) / 2.6))
-		if e.tt > 0.3 and rq >= 2.1 and e.d.ring != rn:
+		if e.tt > 0.3 and rq >= 1.65 and e.d.ring != rn:   # from the dwell, before the anchor transit (note17)
 			e.d.ring = rn
 			var m2 := at(e, "bio_r5", 62, 36)
 			for q in 8: g.fire(m2.x, m2.y, PI / 2.0 + (q + (rn % 2) * 0.5) * TAU / 8.0, 95.0, false, 0)
