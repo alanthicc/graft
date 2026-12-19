@@ -1,12 +1,16 @@
 extends RefCounted
-# High Orbit menus (Dec 18): the title menu, the pause menu, options, the top ten and name entry.
-# Ported from the HTML build (claude/s1-newlook src/game/12b-options.js, 12d-scores.js), cut to what this stage has:
+# High Orbit menus (Dec 18): the title menu, the hangar, the pause menu, options, the top ten and name entry.
+# Ported from the HTML build (claude/s1-newlook 12b-options.js, 12d-scores.js, 12h-hangar.js), cut to this stage:
+#   hangar    the weapon select between title and run: the hunter ship big, firing at two practice targets on
+#             a loop (bare, armour growing on, open fire, Focus, open again); left/right pick, Start flies,
+#             Back returns to the title; the pick is kept between runs
 #   options   music and effects volume (0-10), flashes FULL or SOFT (the white flash drawn at half strength; the rule
 #             that bullets clear only under a full white flash is game logic and does not change), story ON or OFF
-#   top ten   ten best runs, three initials each, saved in user://top10.json (Windows: %APPDATA%/Godot/app_userdata)
+#   top ten   each weapon keeps its own: ten best runs, three initials each, in user://top10.json
+#             (Windows: %APPDATA%/Godot/app_userdata); left/right on the scores screen turn the page
 #   names     after a run that makes the top ten: up and down turn a letter, left and right move, release goes to the
 #             next letter and keeps the name on the last; on a keyboard, type the letters and press Enter
-# Settings and the last initials are kept in user://settings.cfg.
+# Settings, the last initials and the weapon pick are kept in user://settings.cfg.
 # Volume goes through two audio buses made here ("Music", "Effects"); sfx.gd's players are put on them, so sfx.gd
 # itself is untouched (Muse's file).
 
@@ -20,11 +24,14 @@ var sfx_vol := 10
 var soft_flash := false
 var story := true
 
-var view := ""                 # "", "options", "scores", "names"
+var view := ""                 # "", "hangar", "options", "scores", "names"
 var back_to := ""              # where options and scores return: "title" or "pause"
 var row := 0                   # the selected row of the title, pause or options menu
 var vt := 0.0                  # seconds in the current view
-var top: Array = []            # [{n, s, c}] best first; c = true for a run that cleared the stage
+var top: Array = []            # the picked weapon's [{n, s, c}], best first; c = true for a cleared run
+var tops := {}                 # every weapon's top ten, by gun index as a string
+var weapon := 0                # the picked gun (weapons.gd idx), kept between runs
+var view_weapon := 0           # whose top ten the scores screen is showing
 var mark := -1                 # the row just entered, lit on the scores view
 var names := {}                # {ch: [3 ints], i, s, c}
 var initials := "AAA"
@@ -43,13 +50,38 @@ func _init(game) -> void:
 		soft_flash = bool(c.get_value("view", "soft_flash", soft_flash))
 		story = bool(c.get_value("play", "story", story))
 		initials = str(c.get_value("play", "initials", initials)).to_upper().rpad(3, "A").substr(0, 3)
+		weapon = clampi(int(c.get_value("play", "weapon", weapon)), 0, 5)
 	if FileAccess.file_exists(TOP):
 		var v = JSON.parse_string(FileAccess.get_file_as_string(TOP))
 		if v is Array:
-			for r in v:
-				if r is Dictionary and r.has("s") and r.has("n"): top.append({"n": str(r.n).substr(0, 3), "s": int(r.s), "c": bool(r.get("c", false))})
-		top.sort_custom(func(a, b): return a.s > b.s)
-		top = top.slice(0, 10)
+			tops["0"] = _clean_top(v)   # the old single top ten becomes SPREAD's
+		elif v is Dictionary:
+			for k in v:
+				if v[k] is Array: tops[str(k)] = _clean_top(v[k])
+	top = _top_for(weapon)
+	view_weapon = weapon
+	if g.weapons != null: g.weapons.set_idx(weapon)
+
+func _clean_top(v: Array) -> Array:
+	var out := []
+	for r in v:
+		if r is Dictionary and r.has("s") and r.has("n"):
+			out.append({"n": str(r.n).substr(0, 3), "s": int(r.s), "c": bool(r.get("c", false))})
+	out.sort_custom(func(a, b): return a.s > b.s)
+	return out.slice(0, 10)
+
+func _top_for(i: int) -> Array:
+	if not tops.has(str(i)): tops[str(i)] = []
+	return tops[str(i)]
+
+# pick a gun: the weapons, its top ten and the saved pick all follow
+func set_weapon(i: int, keep: bool = true) -> void:
+	weapon = posmod(i, 6)
+	view_weapon = weapon
+	if g.weapons != null: g.weapons.set_idx(weapon)
+	top = _top_for(weapon)
+	mark = -1
+	if keep: save()
 
 # called once sfx.gd has made its players
 func setup_audio() -> void:
@@ -79,6 +111,7 @@ func save() -> void:
 	c.set_value("view", "soft_flash", soft_flash)
 	c.set_value("play", "story", story)
 	c.set_value("play", "initials", initials)
+	c.set_value("play", "weapon", weapon)
 	c.save(CFG)
 
 func flash_k() -> float:
@@ -107,9 +140,11 @@ func _name_keep() -> void:
 	top.append(r)
 	top.sort_custom(func(a, b): return a.s > b.s)
 	top = top.slice(0, 10)
+	tops[str(weapon)] = top
+	view_weapon = weapon
 	mark = top.find(r)
 	var f := FileAccess.open(TOP, FileAccess.WRITE)
-	if f != null: f.store_string(JSON.stringify(top))
+	if f != null: f.store_string(JSON.stringify(tops))
 	save()
 	names = {}
 	then_reload = true
@@ -136,6 +171,7 @@ func _open(v: String) -> void:
 
 func open_scores(from: String) -> void:
 	back_to = from
+	view_weapon = weapon
 	mark = -1
 	then_reload = false
 	_open("scores")
@@ -163,6 +199,18 @@ func tick(dt: float) -> bool:
 	vt += dt
 	if vt < 0.15: return true
 	match view:
+		"hangar":
+			_hangar_tick(dt)
+			if _act("left"): _hangar_pick(-1)
+			elif _act("right"): _hangar_pick(1)
+			elif _act("back"): _hangar_leave("back")
+			elif _act("pause"):
+				# Esc and P go back; the pad's Start flies (HTML hangarKey)
+				if Input.is_physical_key_pressed(KEY_ESCAPE) or Input.is_physical_key_pressed(KEY_P):
+					_hangar_leave("back")
+				else:
+					_hangar_leave("fly")
+			elif _act("release"): _hangar_leave("fly")
 		"options":
 			if _act("up"): row = posmod(row - 1, OPT_ROWS.size())
 			elif _act("down"): row = posmod(row + 1, OPT_ROWS.size())
@@ -173,7 +221,9 @@ func tick(dt: float) -> bool:
 				else: _change(1)
 			elif _act("pause") or _act("back"): _close()
 		"scores":
-			if vt > 0.5 and (_act("release") or _act("pause") or _act("back")):
+			if _act("left"): view_weapon = posmod(view_weapon - 1, 6)
+			elif _act("right"): view_weapon = posmod(view_weapon + 1, 6)
+			elif vt > 0.5 and (_act("release") or _act("pause") or _act("back")):
 				if then_reload: g.get_tree().reload_current_scene()
 				else: _close()
 		"names":
@@ -252,6 +302,8 @@ func draw() -> void:
 	g.draw_rect(Rect2(0, 0, W, g.H), Color(0.02, 0.02, 0.04, 0.82))
 	var a := minf(1.0, vt * 4.0)
 	match view:
+		"hangar":
+			_draw_hangar(a)
 		"options":
 			_head("OPTIONS", a)
 			for i in OPT_ROWS.size():
@@ -275,12 +327,14 @@ func draw() -> void:
 			g.draw_string(f, Vector2(0, 388), "START / ESC TO GO BACK", HORIZONTAL_ALIGNMENT_CENTER, W, 8, Color(g.C_HUD, a * 0.5))
 		"scores":
 			_head("TOP TEN", a)
-			if top.is_empty():
+			var shown := _top_for(view_weapon)
+			g.draw_string(f, Vector2(0, 186), g.weapons.WPN[view_weapon].name, HORIZONTAL_ALIGNMENT_CENTER, W, 10, Color(g.weapons.WPN[view_weapon].ramp[1], a))
+			if shown.is_empty():
 				g.draw_string(f, Vector2(0, 260), "NO RUNS YET", HORIZONTAL_ALIGNMENT_CENTER, W, 11, Color(g.C_HUD, a * 0.6))
-			for i in top.size():
-				var r: Dictionary = top[i]
+			for i in shown.size():
+				var r: Dictionary = shown[i]
 				var y := 206.0 + i * 21.0
-				var on := i == mark
+				var on := i == mark and view_weapon == weapon
 				if on: g.draw_rect(Rect2(52, y - 14, W - 104, 19), Color(g.C_WINE, a * (0.45 + 0.2 * sin(vt * 5.0))))
 				var col := Color(g.C_BONE if on else g.C_HUD, a * (1.0 if on or i < 3 else 0.7))
 				g.draw_string(f, Vector2(64, y), "%2d" % (i + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(col, col.a * 0.6))
@@ -288,7 +342,7 @@ func draw() -> void:
 				g.draw_string(f, Vector2(0, y), _commas(r.s), HORIZONTAL_ALIGNMENT_RIGHT, W - 104, 12, col)
 				if r.c: g.draw_string(f, Vector2(W - 100, y), "CLEAR", HORIZONTAL_ALIGNMENT_LEFT, -1, 7, Color(g.C_GOLD, a * 0.8))
 			var pa := (0.75 + 0.25 * sin(vt * 4.0)) * a
-			g.draw_string(f, Vector2(0, 446), "PRESS RELEASE", HORIZONTAL_ALIGNMENT_CENTER, W, 9, Color(g.C_HUD, pa))
+			g.draw_string(f, Vector2(0, 446), "LEFT / RIGHT: WEAPON   ·   PRESS RELEASE", HORIZONTAL_ALIGNMENT_CENTER, W, 9, Color(g.C_HUD, pa))
 		"names":
 			_head("NEW BEST", a)
 			g.draw_string(f, Vector2(0, 200), _commas(names.s), HORIZONTAL_ALIGNMENT_CENTER, W, 16, Color(g.C_GOLD, a))
@@ -318,3 +372,171 @@ static func _commas(n: int) -> String:
 		out = "," + s.substr(s.length() - 3) + out
 		s = s.substr(0, s.length() - 3)
 	return s + out
+
+# ---------------------------------------------------------------- the hangar (weapon select)
+# HTML 12h-hangar.js: the show loops in 9.5 s — bare 0-0.8, armour growing on to 3.2, open fire to 5.2,
+# Focus to 7.6, open to the end — firing at two practice targets drifting above, off to each side, so the
+# lock-on darts have somewhere to go. The demo flies the real gun (weapons.gd) at real target foes with
+# endless health; nothing here scores or sounds, and leaving puts every borrowed thing back.
+const HANGAR_LEN := 9.5
+const HANGAR_Y := 350.0
+const HANGAR_SC := 1.4          # the hunter ship shown big
+var hangar_result := ""         # "fly" or "back", read by game.gd's title tick
+var hg_t := 0.0
+var hg_n := 0                   # plates grown on so far in the show
+var hg_fire := 0.0
+var hg_targets: Array = []
+
+func open_hangar() -> void:
+	hangar_result = ""
+	_open("hangar")
+	_hangar_reset()
+
+func _hangar_reset() -> void:
+	g.bolts.clear()
+	g.parts.clear()
+	for e in hg_targets:
+		g.foes.erase(e)
+	hg_targets.clear()
+	for i in 3:
+		g.rings[i].fill(null)
+	g.pos = Vector2(g.W / 2.0, HANGAR_Y)
+	g.focus = false
+	g.hvk = 0.0
+	g.shell_k = 1.0
+	g.bank = 0.0
+	g.weapons.demo = true
+	g.weapons.reset_run()
+	hg_t = 0.0
+	hg_n = 0
+	hg_fire = 0.3
+	for pair in [[-1.0, 0.0], [1.0, 1.7]]:
+		var e = g.new_foe("", g.W / 2.0 + pair[0] * 50.0, HANGAR_Y - 168.0, 1.0e9, 0)
+		e.boxes = [Vector3(0, 0, 7)]
+		e.touch = false
+		e.draw_kind = "none"
+		e.upd = func(f, dt): pass
+		e.d = {"sd": pair[0], "ph": pair[1], "t": 0.0}
+		hg_targets.append(e)
+
+func _hangar_pick(d: int) -> void:
+	set_weapon(weapon + d)
+	g.sfx.play("bio_coin", 0.5, 0.0, 0.9 + weapon * 0.08)
+	_hangar_reset()
+
+func _hangar_leave(result: String) -> void:
+	for e in hg_targets:
+		g.foes.erase(e)
+	hg_targets.clear()
+	g.bolts.clear()
+	g.parts.clear()
+	for i in 3:
+		g.rings[i].fill(null)
+	g.pos = g.START
+	g.focus = false
+	g.hvk = 0.0
+	g.shell_k = 1.0
+	g.bank = 0.0
+	g.weapons.demo = false
+	g.weapons.reset_run()
+	view = ""
+	vt = 0.0
+	hangar_result = result
+
+func _hangar_tick(dt: float) -> void:
+	hg_t += dt
+	if hg_t >= HANGAR_LEN:
+		_hangar_reset()
+		return
+	for i in 3:
+		g.ring_rot[i] = fmod(g.ring_rot[i] + g.RING_SPIN[i] * dt, TAU)
+	# the armour grows on in the order a run grows it: ring by ring, slot by slot
+	var want := clampi(int(floor((hg_t - 0.8) / 2.4 * 36.0)), 0, 36)
+	while hg_n < want:
+		var k := hg_n
+		hg_n += 1
+		var ri := 0
+		while k >= g.RING_N[ri]:
+			k -= g.RING_N[ri]
+			ri += 1
+		g.rings[ri][k] = g.new_plate(ri, k)
+		var at: Vector2 = g.slot_pos(ri, k)
+		g.spark(at.x, at.y, 3, Color8(0xb8, 0xff, 0xcf), 60.0)
+	g.focus = hg_t > 5.2 and hg_t < 7.6
+	g.hvk = move_toward(g.hvk, 1.0 if g.focus else 0.0, dt / 0.2)
+	g.shell_k += ((0.74 if g.focus else 1.0) - g.shell_k) * minf(1.0, 10.0 * dt)
+	# the ship sways gently so its bank shows; it holds still in Focus
+	var x0: float = g.pos.x
+	g.pos = Vector2(g.W / 2.0 + 22.0 * sin(hg_t * 1.4) * (0.3 if g.focus else 1.0), HANGAR_Y)
+	g.bank += (clampf((g.pos.x - x0) / maxf(dt, 0.001) / 60.0, -1.0, 1.0) - g.bank) * minf(1.0, 11.0 * dt)
+	for e in hg_targets:
+		e.d.t += dt
+		e.x = g.W / 2.0 + e.d.sd * (34.0 + 16.0 * sin(e.d.t * 0.9 + e.d.ph))
+		e.y = HANGAR_Y - 160.0 + 10.0 * sin(e.d.t * 1.3 + e.d.ph)
+	# LEECH has no grafts to wake it here, so the show cycles its frenzy depth instead of leaving it bare
+	if weapon == 5:
+		g.weapons.leech_depth = 1 + int(hg_t / 2.2) % 3
+		g.weapons.leech_t = 1.0
+	g.weapons.tick(dt)
+	hg_fire -= dt
+	if hg_t > 0.3 and hg_fire <= 0.0:
+		hg_fire = 0.07
+		g.weapons.fire()
+	g._tick_bolts(dt)
+	g._tick_parts(dt)
+	# shots that climb past the targets leave the show
+	g.bolts.assign(g.bolts.filter(func(b): return b.y > HANGAR_Y - 250.0))
+
+func _draw_hangar(a: float) -> void:
+	var f := _font()
+	var W: float = g.W
+	var gun: Dictionary = g.weapons.gun()
+	var r: Array = gun.ramp
+	g.draw_string(f, Vector2(24, 36), "HANGAR", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(g.C_BONE, a * 0.9))
+	var prev: String = g.weapons.WPN[posmod(weapon - 1, 6)].name
+	var next: String = g.weapons.WPN[posmod(weapon + 1, 6)].name
+	g.draw_string(f, Vector2(8, 82), prev, HORIZONTAL_ALIGNMENT_CENTER, 100, 10, Color(g.C_HUD, a * 0.45))
+	g.draw_string(f, Vector2(W - 108, 82), next, HORIZONTAL_ALIGNMENT_CENTER, 100, 10, Color(g.C_HUD, a * 0.45))
+	for pair in [[22.0, -1.0], [W - 22.0, 1.0]]:
+		var cx: float = pair[0]
+		var sd: float = pair[1]
+		g.draw_polyline(PackedVector2Array([Vector2(cx - sd * 5, 68), Vector2(cx + sd * 5, 76), Vector2(cx - sd * 5, 84)]),
+			Color(r[1], a), 2.0)
+	g.draw_string(f, Vector2(1, 89), gun.name, HORIZONTAL_ALIGNMENT_CENTER, W, 34, Color(r[2], a))
+	g.draw_string(f, Vector2(0, 88), gun.name, HORIZONTAL_ALIGNMENT_CENTER, W, 34, Color(Color.WHITE, a))
+	g.draw_rect(Rect2(W / 2.0 - 95, 98, 190, 1), Color(g.C_WINE, a))
+	# the two practice targets: a turning hexagon and a cross, in player cyan
+	for e in hg_targets:
+		var col := Color(Color8(0x9f, 0xd8, 0xff), (0.55 + 0.25 * sin(hg_t * 6.0 + e.d.ph)) * a)
+		var pts := PackedVector2Array()
+		for k in 7:
+			var q := k / 6.0 * TAU + e.d.t * 0.6
+			pts.append(Vector2(e.x + cos(q) * 7.0, e.y + sin(q) * 7.0))
+		g.draw_polyline(pts, col, 1.0)
+		g.draw_line(Vector2(e.x - 3, e.y), Vector2(e.x + 3, e.y), col, 1.0)
+		g.draw_line(Vector2(e.x, e.y - 3), Vector2(e.x, e.y + 3), col, 1.0)
+	g._draw_parts()
+	g.weapons.draw_bolts()
+	# the hunter ship, big, in its Focus pose as the show folds it in
+	var key := "hb%d_p0" % int(round(g.hvk * 3.0))
+	if not g.tex.has(key):
+		key = "hb0_p0"
+	g._spr(key, g.pos, HANGAR_SC)
+	for ri in 3:
+		for si in g.RING_N[ri]:
+			if g.rings[ri][si] == null:
+				continue
+			var at: Vector2 = g.pos + (g.slot_pos(ri, si) - g.pos) * HANGAR_SC
+			g.draw_circle(at, 3.0, Color(Color8(0xff, 0x8f, 0xb8), a * 0.85))
+			g.draw_circle(at + Vector2(-1, -1), 1.2, Color(Color.WHITE, a))
+	g.weapons.draw_muzzle(g.pos, HANGAR_SC)
+	g.draw_string(f, Vector2(0, 532), gun.a, HORIZONTAL_ALIGNMENT_CENTER, W, 9, Color(Color.WHITE, a))
+	g.draw_string(f, Vector2(0, 547), gun.b, HORIZONTAL_ALIGNMENT_CENTER, W, 8, Color(r[1], a))
+	var hi := 0
+	if not top.is_empty():
+		hi = top[0].s
+	var focus_word := "SLOW" if gun.focus_k < 0.4 else ("FAST" if gun.focus_k > 0.5 else "MEDIUM")
+	g.draw_string(f, Vector2(0, 568), "%d / 6   FOCUS %s   HI %08d" % [weapon + 1, focus_word, hi],
+		HORIZONTAL_ALIGNMENT_CENTER, W, 8, Color(g.C_BONE, a * 0.85))
+	g.draw_string(f, Vector2(0, 590), "LEFT / RIGHT: WEAPON   ·   RELEASE / START: FLY   ·   ESC: BACK",
+		HORIZONTAL_ALIGNMENT_CENTER, W, 7, Color(g.C_HUD, a * 0.7))
