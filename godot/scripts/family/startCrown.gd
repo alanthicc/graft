@@ -17,7 +17,7 @@ extends RefCounted
 
 const SEC_X := {"port": 414.0, "stbd": -54.0, "chest": 180.0}
 const ADM2 := 0.82
-const HP := {"bay": 255.0, "batt": 160.0, "root": 170.0, "face": 280.0, "heart": 420.0}
+const HP := {"bay": 225.0, "batt": 140.0, "root": 150.0, "face": 250.0, "heart": 420.0}   # x0.88 on the hull parts (note 21 beats toward ~80 s no-death; was 255/160/170/280)
 const CHEST_PLATE := {-1: Vector2(-59, 143), 1: Vector2(70, 139)}
 const FL := -90.0
 const FR := 450.0
@@ -70,6 +70,12 @@ var marks := {}
 # and its parts wait off screen until the WARNING (4.2 s) has played out, then come in.
 const ARRIVE := 4.4
 var arrive_t := ARRIVE
+# Beat 1, the arrival (note 21, Pat-approved Dec 19): after the WARNING the whole flagship passes over you, nose to
+# tail, slow and huge, and sheds one ring of pink seeds as its heart goes by (the graft economy offered up front);
+# then it comes back down from above to fight. Invulnerable and silent while it crosses.
+const CROSS := 6.0
+var cross_t := CROSS
+var cross_ring := false
 
 func spawn(stage, _a: Array) -> void:
 	st = stage
@@ -137,7 +143,7 @@ func _part(kind: String, side: int, hp: float, r: float, value: int, posfn: Call
 		var pp: Vector2 = posfn.call(q.d.side)
 		q.x = pp.x
 		q.y = pp.y
-		q.d.avail = act == 2 and die_t < 0.0 and availfn.call(q) and _in_field(q)
+		q.d.avail = act == 2 and die_t < 0.0 and cross_t <= 0.0 and availfn.call(q) and _in_field(q)
 		q.invuln = not q.d.avail
 		if q.hp < q.d.get("last", q.hp0): q.d.flash = 0.06
 		q.d.last = q.hp
@@ -209,6 +215,20 @@ func _update(_e, dt: float) -> void:
 	if arrive_t > 0.0:
 		arrive_t -= dt
 		return
+	if cross_t > 0.0:
+		cross_t -= dt
+		var u: float = 1.0 - cross_t / CROSS
+		e.x = lerpf(236.0, 124.0, u)
+		e.y = lerpf(-600.0, g.H + 600.0, u)
+		if not cross_ring and u >= 0.4:
+			cross_ring = true
+			var c := chest_pos()
+			g.sfx.play("bio_medal2", 0.6, 0.0, 0.8, 120)
+			for k in 18: g.fire(c.x, c.y, k * TAU / 18.0, 72.0, false, 0)
+		if cross_t <= 0.0:
+			e.x = SEC_X.port
+			e.y = -560.0
+		return
 	clock += dt
 	fight_t += dt
 	for f in falls:
@@ -241,7 +261,10 @@ func _act2(dt: float) -> void:
 	if sec == "chest": chest_t += dt
 	var rd := _roots_dead()
 	# with the roots gone the hull backs up the screen so the face phase leaves room to fly (Pat's note Dec 18)
-	var ty := -110.0 if rd else 30.0
+	# beat 3 (note 21): once the chest armour breaks it presses lower than before (was -110) for the damage window
+	var ty := -70.0 if rd else 30.0
+	# beat 2 (note 21): it fights broadside from one flank, then crosses high to the other
+	if sec == "stbd" and sec_t < 2.5: ty -= 90.0
 	e.y += (ty - e.y) * minf(1.0, dt * 0.55)
 	# the view holds on one section at a time; the hull sways slowly while it holds
 	var tx: float = SEC_X[sec] + sin(e.tt * 0.32) * 8.0
@@ -399,10 +422,13 @@ func _act3_start() -> void:
 	_log("heart")
 
 func _act3(dt: float) -> void:
+	# Beat 4, the last stand (note 21, Pat-approved Dec 19): after three beats of motion the heart stops. It holds the
+	# centre of the upper field and fires slow, clean rings with one gap that turns a little each ring; low on health a
+	# faster inner ring joins with the same gap. Survival is where you sit, not a race. One aimed red spear keeps you
+	# honest. (Was: stalking, nested rings, eggs, clusters, echo fans, spores and the reticle.)
 	e.tt += dt
 	hull_y -= dt * 26.0
 	var low: bool = e.hp < e.hp0 * 0.45
-	var circle: bool = e.hp < e.hp0 * 0.4
 	var grafts: int = g.stats.grafts
 	if last_hp - e.hp > 34.0 or grafts - last_grafts >= 6: flinch_t = maxf(flinch_t, 0.45)
 	hit_t = 0.06 if e.hp < last_hp else maxf(0.0, hit_t - dt)
@@ -410,43 +436,23 @@ func _act3(dt: float) -> void:
 	last_grafts = grafts
 	flinch_t = maxf(0.0, flinch_t - dt)
 	ring_t -= dt
-	if circle:
-		# low on health it circles the upper field
-		var cx := 180.0 + sin(e.tt * 0.82) * 124.0
-		var cy := 214.0 + cos(e.tt * 0.82) * 54.0
-		e.x += (cx - e.x) * minf(1.0, dt * 3.0)
-		e.y += (cy - e.y) * minf(1.0, dt * 3.0)
-	else:
-		# it stalks you, lagging behind, staying high
-		var tx := clampf(g.pos.x, 70.0, 290.0)
-		var ty := 158.0 if flinch_t > 0.0 else 196.0 + sin(e.tt * 1.13) * 24.0
-		e.x += clampf(tx - e.x, -58.0 * dt, 58.0 * dt)
-		e.y += (ty - e.y) * minf(1.0, dt * 2.2)
+	# it settles into the centre and stays (a flinch only twitches it upward)
+	e.x += (180.0 - e.x) * minf(1.0, dt * 2.0)
+	e.y += ((186.0 if flinch_t > 0.0 else 200.0) - e.y) * minf(1.0, dt * 2.0)
 	if e.tt < 1.6: return
 	if ring_t <= 0.0:
-		# nested rings in three sizes at three speeds, set apart so the gaps never line up
-		ring_t = 3.0 if low else 3.6
-		var n := 20 if low else 16
-		var off: float = g.rng.randf() * TAU
-		for i in n:
-			g.fire(e.x, e.y + 10.0, off + i * TAU / n, 58.0, false, 2)
-			g.fire(e.x, e.y + 10.0, off + (i + 0.5) * TAU / n, 86.0, false, 0)
-			g.fire(e.x, e.y + 10.0, off + (i + 0.25) * TAU / n, 128.0, false, 1)
-	st.every(e, "cluster", 2.6, 0.9, func():
-		var a: float = g.aim(e.x, e.y)
+		ring_t = 1.25 if low else 1.5
 		egg_n += 1
-		if egg_n % 2 == 1:
-			for s in [-1.0, 1.0]: _egg(e.x + s * 34.0, e.y + 20.0, a + s * 0.38, 70.0)
-		else:
-			for s in [-1.0, 0.0, 1.0]: _cluster(e.x + s * 30.0, e.y + 20.0, a + s * 0.42, 132.0, 8, 1.1, 118.0))
-	_reticle(dt, Vector2(e.x, e.y + 10.0), 5.5)
-	st.every(e, "echo", 4.6, 2.6, func(): _echo_fan(e.x, e.y + 18.0, g.aim(e.x, e.y), 102.0, 5, 0.15))
-	st.every(e, "spore", 5.0, 3.4, func():
-		for s in [-1.0, 1.0]: _spore(e.x + s * 40.0, e.y + 24.0, PI / 2.0 + s * 0.5, 66.0, 2.1, 16, 100.0))
-	st.every(e, "spear", 2.0 if low else 2.6, 1.6, func():
+		var gap_a: float = PI / 2.0 + sin(egg_n * 0.55) * 1.1   # the gap turns side to side, always below the heart
+		var n := 26
+		for i in n:
+			var a: float = i * TAU / n
+			if absf(angle_difference(a, gap_a)) < 0.34: continue
+			g.fire(e.x, e.y + 10.0, a, 70.0, false, 2)
+			if low and i % 2 == 0: g.fire(e.x, e.y + 10.0, a, 112.0, false, 1)
+	st.every(e, "spear", 2.4 if low else 3.0, 1.6, func():
 		var a: float = g.aim(e.x, e.y)
-		var k := 2 if low else 1
-		for j in range(-k, k + 1): _spear(e.x, e.y + 16.0, a + j * 0.22, 236.0))
+		_spear(e.x, e.y + 16.0, a, 236.0))
 
 # ---------------------------------------------------------------- shot kinds (11a2c-bio-shots.js)
 
