@@ -1,0 +1,916 @@
+extends RefCounted
+# The six guns (Dec 18, Claude #14 7858137163; Pat: "the hangar needs doing and porting of the old weapons").
+# Ported from the frozen HTML build (claude/s1-newlook): the WPN table and hangar text in 12h-hangar.js, the
+# firing arrays in 15-update.js (lancerGuns, gullGuns, haloGuns, mantisGuns, leechGuns, fireArray, steerLock,
+# spearHits, scytheHits), the Spire drones in 06c6/06c7-spire*.js, the Pike spear charge in 06c9-pike.js, the
+# colour ramps in 08b-heat.js (SPLASH_RAMP) and the shot drawing in 19-draw-shots.js. Numbers are the HTML's.
+#
+# Every gun is the shared twin base shot plus a signature array that grows with the graft (Pat, Dec 15: every
+# gun starts as the base shot, then evolves as you absorb plates; Focus is an alternate fire mode). The array
+# tiers are the HTML fireTier: 6+ plates tier 1, 18+ tier 2, 30+ tier 3. LEECH is the exception: no plate
+# tiers, grafting itself opens the frenzy. Names are placeholders; Pat changes them.
+#
+# What stays Godot's, deliberately: the twin base shot keeps this build's geometry (two bolts 6 apart, 3 in
+# Focus, 14 above the ship, 1000/s, every 0.07 s) instead of the HTML hunter's prong geometry (18 apart, 50
+# above), so the bot, the fixtures and the feel Pat has flown do not move under the port. The signature guns
+# keep their HTML offsets, speeds, damage and rates. There are no armour foes in High Orbit yet, so the HTML
+# armour multipliers (a quarter for plain shots, half for the spear and scythes) have nothing to bite on; the
+# vault is still scratched through (thru) exactly as before.
+#
+# Colours: each gun's ramp (hot, light, mid, deep, dark) colours its shots, muzzle flash and hit splash.
+# Cyan family for the player, no pink or red player shots, LEECH ultraviolet clear of graft pink, gold stays
+# pickups (the TALON spear's charged ring is the one HTML exception, kept as drawn there).
+
+var g
+var idx := 0                    # the picked gun, 0-5 (kept between runs by menus.gd)
+var vol := 0                    # volleys fired this run; the arrays key off its parity
+var demo := false               # the hangar show: targets spark, nothing sounds, nothing scores
+
+# name, hangar lines, ramp, muzzle shape [spike, splay], Focus speed (HTML SHIP_FOCUS: the ship followed the gun)
+const WPN := [
+	{"name": "SPREAD", "a": "A wide fan of bolts.", "b": "Focus pinches it tight. A heavy lance at full graft.",
+		"ramp": [Color8(0xea, 0xfc, 0xff), Color8(0x9b, 0xe9, 0xff), Color8(0x3f, 0xd2, 0xff), Color8(0x2b, 0xd6, 0xe8), Color8(0x0f, 0x6f, 0x94)],
+		"mz": [0, 1], "focus_k": 0.45},
+	{"name": "TALON", "a": "Heavy bolts, packed close.", "b": "Focus fuses them into one piercing spear.",
+		"ramp": [Color8(0xf2, 0xfb, 0xff), Color8(0xdc, 0xec, 0xff), Color8(0x4a, 0x8c, 0xff), Color8(0x2a, 0x5c, 0xd8), Color8(0x1d, 0x3f, 0x9a)],
+		"mz": [2, -1], "focus_k": 0.55},
+	{"name": "SEEKER", "a": "Darts that seek out weak points.", "b": "Focus piles them all onto one target.",
+		"ramp": [Color8(0xf4, 0xf1, 0xff), Color8(0xcf, 0xc6, 0xff), Color8(0x9a, 0x88, 0xff), Color8(0x6f, 0x5f, 0xe0), Color8(0x3d, 0x2f, 0x8f)],
+		"mz": [1, 0], "focus_k": 0.37},
+	{"name": "SHEAR", "a": "Short-range blades. Fly in close.", "b": "Focus: crossing arcs. Close kills pay more.",
+		"ramp": [Color8(0xf4, 0xff, 0xfa), Color8(0x7d, 0xff, 0xc8), Color8(0x5c, 0xf0, 0xb0), Color8(0x2f, 0xb6, 0x7c), Color8(0x13, 0x7a, 0x55)],
+		"mz": [-1, 2], "focus_k": 0.55},
+	{"name": "PEARL", "a": "Fine pearl darts.", "b": "Focus: each full plate becomes a drone that fires.",
+		"ramp": [Color8(0xff, 0xff, 0xff), Color8(0xf4, 0xf8, 0xff), Color8(0xc9, 0xd6, 0xf2), Color8(0x8f, 0x9d, 0xbd), Color8(0x5d, 0x6b, 0x8c)],
+		"mz": [1, 0], "focus_k": 0.45},
+	{"name": "LEECH", "a": "Base shot. Grafting wakes the frenzy.", "b": "Focus siphon pulls pink seeds in.",
+		"ramp": [Color8(0xff, 0xf0, 0xff), Color8(0xe0, 0xb0, 0xff), Color8(0xa4, 0x3c, 0xff), Color8(0x6d, 0x1f, 0xd1), Color8(0x34, 0x10, 0x5f)],
+		"mz": [2, 2], "focus_k": 0.45},
+]
+
+func _init(game) -> void:
+	g = game
+
+func gun() -> Dictionary:
+	return WPN[idx]
+
+func gun_name() -> String:
+	return WPN[idx].name
+
+func ramp() -> Array:
+	return WPN[idx].ramp
+
+func focus_k() -> float:
+	return WPN[idx].focus_k
+
+func set_idx(i: int) -> void:
+	idx = posmod(i, WPN.size())
+	reset_run()
+
+func reset_run() -> void:
+	vol = 0
+	leech_depth = 0
+	leech_t = 0.0
+	lock_on = null
+	lock_t = 0.0
+	pk_rings.clear()
+	pk_flash = 0.0
+	for q in 10:
+		sp_u[q] = 0.0
+		sp_wait[q] = 0.0
+		sp_back[q] = false
+	sp_was_out = false
+	muzzle_age = 9.0
+
+# the graft tiers (HTML fireTier): the array grows at 6, 18 and 30 plates
+func tier() -> int:
+	var n: int = g.plate_count()
+	return 3 if n >= 30 else (2 if n >= 18 else (1 if n >= 6 else 0))
+
+# the signature damage a volley carries at this tier, before a gun splits it up (HTML dm in gull/mantis/spire)
+func _dm(t: int) -> float:
+	return (1.0 if t >= 1 else 0.0) + (1.0 if t >= 2 and vol % 2 == 0 else 0.0) + (1.6 if t >= 3 and vol % 2 == 1 else 0.0)
+
+# ---------------------------------------------------------------- firing
+
+var muzzle_age := 9.0           # seconds since the last volley, for the muzzle flash
+
+func _bolt(x: float, y: float, vx: float, vy: float, dmg: float, kind: String):
+	var b = g.new_bolt()
+	b.x = x
+	b.y = y
+	b.vx = vx
+	b.vy = vy
+	b.dmg = dmg
+	b.kind = kind
+	g.bolts.append(b)
+	return b
+
+# an angled shot: a is radians off straight up, positive to the right (HTML angShot, 760/s)
+func _ang(x: float, y: float, a: float, dmg: float, kind: String) -> void:
+	_bolt(x, y, sin(a) * 760.0, -cos(a) * 760.0, dmg, kind)
+
+# one volley: the shared twin base shot, then the picked gun's array (HTML updatePlayer + fireArray)
+func fire() -> void:
+	muzzle_age = 0.0
+	var p: Vector2 = g.pos
+	var gap := 1.5 if g.focus else 3.0
+	for s in [-1.0, 1.0]:
+		_bolt(p.x + s * gap, p.y - 14.0, 0.0, -1000.0, 1.0, "main")
+	vol += 1
+	var t := tier()
+	match idx:
+		0: _spread(p, t)
+		1: _talon(p, t)
+		2: _seeker(p, t)
+		3: _shear(p, t)
+		4: _pearl(p, t)
+		5: _leech(p)
+
+# SPREAD (HTML lancerGuns): a wide fan pinching tight on Focus, a heavy lance down the middle at full graft
+func _spread(p: Vector2, t: int) -> void:
+	var fk := 0.3 if g.focus else 1.0
+	if t >= 1:
+		for sd in [-1.0, 1.0]:
+			_ang(p.x + sd * 11.0 * (0.6 if g.focus else 1.0), p.y - 2.0, sd * 0.15 * fk, 0.5, "wing")
+	if t >= 2 and vol % 2 == 0:
+		for sd in [-1.0, 1.0]:
+			_ang(p.x + sd * 7.0, p.y - 6.0, sd * 0.34 * fk, 0.5, "wing")
+	if t >= 3 and vol % 2 == 1:
+		_bolt(p.x, p.y - 22.0, 0.0, -900.0, 1.6, "lance")
+
+# TALON (HTML gullGuns): heavy talon bolts packed close; on Focus they fuse into one piercing spear
+func _talon(p: Vector2, t: int) -> void:
+	var dm := _dm(t)
+	if dm <= 0.0:
+		return
+	if g.focus:
+		var b = _bolt(p.x, p.y - 24.0, 0.0, -1000.0, dm, "spear")
+		b.pierce = true
+		b.charged = _pk_spear(p.x, p.y - 24.0)
+		return
+	if t >= 1:
+		for sd in [-1.0, 1.0]:
+			_bolt(p.x + sd * 4.0, p.y - 10.0, 0.0, -820.0, 0.5, "talon")
+	if t >= 2 and vol % 2 == 0:
+		for sd in [-1.0, 1.0]:
+			_ang(p.x + sd * 9.0, p.y - 4.0, sd * 0.035, 0.5, "talon")
+	if t >= 3 and vol % 2 == 1:
+		_bolt(p.x, p.y - 22.0, 0.0, -900.0, 1.6, "lance")
+
+# the spear's charge (HTML 06c9-pike.js): every sixth spear is charged, looks only
+const PK_CHARGE := 6
+const PK_RING := 0.6
+const PK_RISE := 420.0
+const PK_FLASH := 0.18
+var pk_rings: Array = []        # {x, y, t}
+var pk_flash := 0.0
+
+func _pk_spear(x: float, y: float) -> bool:
+	if vol % PK_CHARGE != 0:
+		return false
+	pk_rings.append({"x": x, "y": y + 6.0, "t": 0.0})
+	pk_flash = PK_FLASH
+	return true
+
+# SEEKER (HTML haloGuns): lock-on darts. Open they spread across targets at half damage a volley; on Focus
+# they pile onto one target at 0.6. A part that can be hurt now beats the body it sits on.
+const LOCK_K := 0.6
+const SPREAD_K := 0.5
+var lock_on = null              # the Focus lock (drawn as a reticle)
+var lock_t := 0.0
+
+func _lock_score(e, x: float, y: float) -> float:
+	if e.dead or e.dying or e.invuln or e.y < -10.0 or e.y > g.H - 30.0:
+		return -1.0
+	if e.x < -g.PAN - 10.0 or e.x > g.W + g.PAN + 10.0:
+		return -1.0
+	var d := Vector2(e.x - x, (e.y - y) * 0.8).length() + 20.0
+	return (2.2 if e.parent != null else 1.0) * (1.4 if e.big else 1.0) / d
+
+func _lock_target(x: float, y: float):
+	var best = null
+	var bs := 0.0
+	for e in g.foes:
+		var s := _lock_score(e, x, y)
+		if s > bs:
+			bs = s
+			best = e
+	return best
+
+func _lock_claims() -> Dictionary:
+	var m := {}
+	for s in g.bolts:
+		if s.kind == "lock" and s.tg != null:
+			m[s.tg] = int(m.get(s.tg, 0)) + 1
+	return m
+
+func _spread_target(x: float, y: float, m: Dictionary):
+	var best = null
+	var bs := 0.0
+	for e in g.foes:
+		var sc := _lock_score(e, x, y)
+		if sc <= 0.0:
+			continue
+		var v := sc / (1.0 + 3.0 * int(m.get(e, 0)))
+		if v > bs:
+			bs = v
+			best = e
+	if best != null:
+		m[best] = int(m.get(best, 0)) + 1
+	return best
+
+func _lock_shot(x: float, y: float, a: float, dmg: float, m) -> void:
+	var b = _bolt(x, y, sin(a) * 600.0, -cos(a) * 600.0, dmg, "lock")
+	b.tg = _spread_target(x, y, m) if m != null else lock_on
+	b.spread = m != null
+	b.life = 1.3
+
+func _seeker(p: Vector2, t: int) -> void:
+	var k := LOCK_K if g.focus else SPREAD_K
+	var m = null if g.focus else _lock_claims()
+	if t >= 1:
+		for sd in [-1.0, 1.0]:
+			_lock_shot(p.x + sd * 12.0, p.y - 4.0, sd * 0.5, 0.5 * k, m)
+	if t >= 2 and vol % 2 == 0:
+		for sd in [-1.0, 1.0]:
+			_lock_shot(p.x + sd * 18.0, p.y + 2.0, sd * 1.0, 0.5 * k, m)
+	if t >= 3 and vol % 2 == 1:
+		_lock_shot(p.x, p.y - 22.0, 0.0, 1.6 * k, m)
+
+func _update_lock(dt: float) -> void:
+	if idx != 2 or not g.focus or not g.alive or tier() < 1:
+		lock_on = null
+		lock_t = 0.0
+		return
+	if lock_on == null or _lock_score(lock_on, g.pos.x, g.pos.y) < 0.0:
+		lock_on = _lock_target(g.pos.x, g.pos.y)
+		lock_t = 0.0
+	lock_t += dt
+
+func _steer_lock(s, dt: float) -> void:
+	s.life -= dt
+	if s.life <= 0.0:
+		s.dead = true
+		return
+	s.trail.push_front(Vector2(s.x, s.y))
+	if s.trail.size() > 5:
+		s.trail.resize(5)
+	if s.tg == null or _lock_score(s.tg, s.x, s.y) < 0.0:
+		s.tg = _spread_target(s.x, s.y, _lock_claims()) if s.spread else _lock_target(s.x, s.y)
+	var spd := minf(820.0, Vector2(s.vx, s.vy).length() + 900.0 * dt)
+	var ang := atan2(s.vy, s.vx)
+	var goal := atan2(s.tg.y - s.y, s.tg.x - s.x) if s.tg != null else -PI / 2.0
+	ang += clampf(wrapf(goal - ang, -PI, PI), -9.0 * dt, 9.0 * dt)
+	s.vx = cos(ang) * spd
+	s.vy = sin(ang) * spd
+
+# SHEAR (HTML mantisGuns): short-range blades. Open, a fan that dies after 210 and hits harder the closer it
+# strikes (x1.6 at the muzzle to x0.4 at the end of its reach). Focus, a pair of crossing arcs that cut
+# through everything they can hurt, 1.5x a volley between them. The range stays short (Pat, Dec 11).
+const SHEAR_RANGE := 210.0
+const SCYTHE_REACH := 86.0
+const SCYTHE_K := 0.75
+
+func _shear(p: Vector2, t: int) -> void:
+	var dm := _dm(t)
+	if dm <= 0.0:
+		return
+	if g.focus:
+		for sd in [-1.0, 1.0]:
+			var b = _bolt(p.x + sd * 13.0, p.y - 14.0, -sd * 150.0, -560.0, dm * SCYTHE_K, "scythe")
+			b.sd = sd
+			b.pierce = true
+			b.life = SCYTHE_REACH / 560.0
+			b.max_life = b.life
+		return
+	var n := 6 if t >= 2 else 5
+	var wob := 0.05 if vol % 2 == 1 else -0.05
+	for k in n:
+		var a := (float(k) / float(n - 1) - 0.5) * 1.15 + wob
+		var b = _bolt(p.x + a * 12.0, p.y - 8.0, sin(a) * 720.0, -cos(a) * 720.0, dm / n, "shear")
+		b.x0 = b.x
+		b.y0 = b.y
+		b.life = SHEAR_RANGE / 720.0
+
+func _shear_fall(s) -> float:
+	return 1.6 - 1.2 * clampf(Vector2(s.x - s.x0, s.y - s.y0).length() / SHEAR_RANGE, 0.0, 1.0)
+
+# SHEAR's close kills pay more (HTML pointBlank): the reach stretches to 100 and the pay is half again.
+# game.gd's damage() asks here; every other gun gets the plain numbers it already had.
+func pb(dist: float) -> float:
+	if idx != 3:
+		return 2.0 if dist < 48.0 else (1.5 if dist < 80.0 else 1.0)
+	if dist >= 100.0:
+		return 1.0
+	return (2.0 if dist < 48.0 else 1.5) * 1.5
+
+# PEARL (HTML spireGuns + 06c7-spire.js): pearl darts open; on Focus every full shell plate lifts off as a
+# gun drone into a V ahead of the nose and fires from there, half of them each volley. More drones, more
+# damage (x0.8 of a volley with none ready, up to x1.4 with all ten). The ten shell plates are the HTML's
+# grouping of the 36 slots (06c6-spire-plates.js); a plate is full when every slot in it is seated.
+const SP_LAUNCH := 0.4
+const SP_BACK := 0.34
+const SP_STAG := 0.05
+const SP_LIFT := 3.0
+const SP_SPLIT := 0.28
+const SP_R := 4.5
+const SP_PLATE := [0, 1, 0, 1, 0, 1, 2, 3, 2, 3, 2, 3, 8, 9, 8, 9, 8, 9, 4, 5, 4, 5, 4, 5, 4, 5, 6, 7, 6, 7, 6, 7, 6, 7]
+const SP_PC := [[3.5, -26.29], [-4.1, -26.7], [10.02, -11.41], [-10.62, -11.24], [12.6, -0.78],
+	[-13.17, -0.84], [22.59, 12.79], [-23.38, 12.74], [5.77, 11.81], [-6.23, 11.74]]
+const SP_SLOT := [[3.33, -56.0], [-3.33, -56.0], [16.66, -51.5], [-16.66, -51.5], [29.34, -47.5],
+	[-29.34, -47.5], [42.0, -44.0], [-42.0, -44.0], [54.66, -40.5], [-54.66, -40.5]]
+const SHIP_S := 1.15
+var sp_u := [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]      # 0 home, 1 flying as a drone
+var sp_wait := [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+var sp_back := [false, false, false, false, false, false, false, false, false, false]
+var sp_was_out := false
+var sp_fx: Array = []           # drones knocked off, tumbling away {x, y, vx, vy, rot, vr, t, life}
+
+func _sp_slots(q: int) -> Array:
+	var out := []
+	for p in 36:
+		if SP_PLATE[p] != q:
+			continue
+		var ri := 0 if p < 6 else (1 if p < 18 else 2)
+		out.append([ri, p - [0, 6, 18][ri]])
+	return out
+
+func sp_full(q: int) -> bool:
+	for sl in _sp_slots(q):
+		var gg = g.rings[sl[0]][sl[1]]
+		if gg == null or gg.fly > 0.0:
+			return false
+	return true
+
+func sp_ready(q: int) -> bool:
+	return idx == 4 and sp_u[q] >= 1.0 and not sp_back[q]
+
+func _sp_ease(u: float) -> float:
+	return u * u * (3.0 - 2.0 * u)
+
+# where drone q sits, as an offset from the ship; drone=false while its plate is only lifting off the hull
+func _sp_pose(q: int) -> Dictionary:
+	var pc: Array = SP_PC[q]
+	var l := maxf(1.0, Vector2(pc[0], pc[1]).length())
+	var ux: float = pc[0] / l
+	var uy: float = pc[1] / l
+	if sp_u[q] < SP_SPLIT:
+		var lift := SP_LIFT * _sp_ease(sp_u[q] / SP_SPLIT)
+		return {"drone": false, "x": ux * lift, "y": uy * lift}
+	var v := _sp_ease((sp_u[q] - SP_SPLIT) / (1.0 - SP_SPLIT))
+	var x0: float = pc[0] + ux * SP_LIFT
+	var y0: float = pc[1] + uy * SP_LIFT
+	var slot: Array = SP_SLOT[q]
+	return {"drone": true, "x": x0 + (slot[0] - x0) * v, "y": y0 + (slot[1] - y0) * v}
+
+func sp_drone_at(q: int) -> Vector2:
+	var s := _sp_pose(q)
+	return Vector2(g.pos.x + s.x * SHIP_S, g.pos.y + s.y * SHIP_S)
+
+func _spire_tick(dt: float) -> void:
+	if idx != 4:
+		if sp_was_out:
+			for q in 10:
+				sp_u[q] = 0.0
+				sp_wait[q] = 0.0
+		sp_was_out = false
+		sp_fx.clear()
+		return
+	var want: bool = g.focus and g.alive
+	var out := false
+	for q in 10:
+		if not sp_full(q):
+			sp_u[q] = 0.0
+			sp_wait[q] = 0.0
+			sp_back[q] = false
+			continue
+		if want:
+			sp_back[q] = false
+			if sp_u[q] == 0.0 and sp_wait[q] < (q >> 1) * SP_STAG:
+				sp_wait[q] += dt
+				continue
+			sp_u[q] = minf(1.0, sp_u[q] + dt / SP_LAUNCH)
+		elif sp_u[q] > 0.0:
+			sp_back[q] = true
+			sp_wait[q] = 0.0
+			sp_u[q] = maxf(0.0, sp_u[q] - dt / SP_BACK)
+		else:
+			sp_wait[q] = 0.0
+		if sp_u[q] > 0.0:
+			out = true
+	sp_was_out = out
+	var keep := []
+	for e in sp_fx:
+		e.t += dt
+		e.x += e.vx * dt
+		e.y += e.vy * dt
+		e.vy += 220.0 * dt
+		e.rot += e.vr * dt
+		if e.t < e.life:
+			keep.append(e)
+	sp_fx = keep
+
+# a red dart that touches a flying drone knocks it off: its outermost plate breaks, the drone tumbles away
+# and that plate stays home until it is whole again (HTML spHit). game.gd asks before a dart breaks a plate.
+func drone_hit(b) -> bool:
+	if idx != 4:
+		return false
+	for q in 10:
+		if sp_u[q] < SP_SPLIT:
+			continue
+		var at := sp_drone_at(q)
+		var r := SP_R * SHIP_S + b.r
+		if Vector2(b.x - at.x, b.y - at.y).length_squared() < r * r:
+			_sp_knock(q, at)
+			return true
+	return false
+
+func _sp_knock(q: int, at: Vector2) -> void:
+	var sl := _sp_slots(q)
+	var pick = null
+	for k in range(sl.size() - 1, -1, -1):
+		if g.rings[sl[k][0]][sl[k][1]] != null:
+			pick = sl[k]
+			break
+	if pick == null:
+		return
+	g.break_plate(pick[0], pick[1])
+	sp_fx.append({"x": at.x, "y": at.y, "vx": (-1.0 if q % 2 == 1 else 1.0) * (60.0 + g.fxr.randf() * 40.0),
+		"vy": -60.0, "rot": 0.0, "vr": (-1.0 if q % 2 == 1 else 1.0) * 9.0, "t": 0.0, "life": 0.6})
+	sp_u[q] = 0.0
+	sp_wait[q] = 0.0
+	g.spark(at.x, at.y, 4, Color8(0xff, 0xd0, 0xd0), 140.0)
+	g.part(at.x, at.y, 0.0, 0.0, 0.14, 9.0, "bloom", Color.WHITE)
+
+func _pearl_shot(x: float, y: float, a: float, dmg: float, big: bool) -> void:
+	var b = _bolt(x, y, sin(a) * 800.0, -cos(a) * 800.0, dmg, "pearl")
+	b.big = big
+
+func _pearl(p: Vector2, t: int) -> void:
+	var dm := _dm(t)
+	if dm <= 0.0:
+		return
+	if g.focus:
+		var ready := []
+		for q in 10:
+			if sp_ready(q):
+				ready.append(q)
+		if not ready.is_empty():
+			var fire_list := []
+			for q in ready:
+				if ((q >> 1) + q + vol) % 2 == 0:
+					fire_list.append(q)
+			if fire_list.is_empty():
+				fire_list = ready
+			var each: float = dm * (0.8 + 0.06 * ready.size()) / fire_list.size()
+			for q in fire_list:
+				var at := sp_drone_at(q)
+				_pearl_shot(at.x, at.y - 8.0, 0.0, each, false)
+			return
+	if t >= 1:
+		for sd in [-1.0, 1.0]:
+			_pearl_shot(p.x + sd * 8.0, p.y - 12.0, 0.0, 0.5, false)
+	if t >= 2 and vol % 2 == 0:
+		for sd in [-1.0, 1.0]:
+			_pearl_shot(p.x + sd * 15.0, p.y - 2.0, sd * 0.06, 0.5, false)
+	if t >= 3 and vol % 2 == 1:
+		_pearl_shot(p.x, p.y - 26.0, 0.0, 1.6, true)
+
+# LEECH (HTML leechGuns + leechFrenzy, Dec 15): no plate tiers and no stored meter. Between grafts only the
+# twin base shot; a graft opens a frenzy window (1.0 s, half again in Focus), each new graft refreshes it and
+# deepens it to depth 3. Signature damage x2.5 / x3.25 / x4 on the 1.5 mid-tier budget, fired every other
+# volley at double damage. On lapse the depth steps down one with a 0.5 s tail. Focus is the siphon: pink
+# seeds within 45 curve in toward the heart (red never), and the frenzy shapes fire tighter at 0.6x.
+var leech_depth := 0
+var leech_t := 0.0
+const SIPHON_R := 45.0
+const SIPHON_PULL := 160.0
+const FRENZY_WINDOW := 1.0
+var sip_spark_cd := 0.0
+
+func on_graft(x: float, y: float) -> void:
+	if idx != 5 or not g.alive or demo:
+		return
+	var was := leech_depth
+	leech_depth = mini(3, leech_depth + 1) if leech_t > 0.0 else 1
+	leech_t = FRENZY_WINDOW * (1.5 if g.focus else 1.0)
+	# soft globes arc from the grafted seed into the muzzles, pink fading to violet
+	var n := 4 if leech_depth >= 3 else 3
+	for i in n:
+		var sd := 1.0 if i % 2 == 1 else -1.0
+		var q = g._part_r(x, y, 0.0, 0.0, 0.35, 11.0 + leech_depth * 2.0, "leechmote", ramp())
+		q.sx = x
+		q.sy = y
+		q.sd = sd
+		q.ph = i * 1.7
+	if leech_depth > was:
+		for sd in [-1.0, 1.0]:
+			g.part(g.pos.x + sd * 9.0, g.pos.y - 46.0, 0.0, 0.0, 0.12, 6.0 + leech_depth * 2.0, "bloom", Color.WHITE)
+			if leech_depth >= 3:
+				var q2 = g._part_r(g.pos.x + sd * 9.0, g.pos.y - 46.0, 0.0, 0.0, 0.12, 10.0, "bloom", ramp())
+				q2.col = ramp()[1]
+				q2.wait = 0.06
+
+func _leech_tick(dt: float) -> void:
+	sip_spark_cd = maxf(0.0, sip_spark_cd - dt)
+	if idx != 5 or not g.alive:
+		leech_depth = 0
+		leech_t = 0.0
+		return
+	if leech_t > 0.0:
+		leech_t -= dt
+		if leech_t <= 0.0:
+			leech_depth -= 1
+			leech_t = 0.5 if leech_depth > 0 else 0.0
+
+func _leech(p: Vector2) -> void:
+	var d := leech_depth
+	if d == 0 or vol % 2 == 1:
+		return
+	var budget := 2.0 * 1.5 * (2.5 if d == 1 else (3.25 if d == 2 else 4.0)) * (0.6 if g.focus else 1.0)
+	var fk := 0.6 if g.focus else 1.0
+	var hot := d >= 3
+	var share := 0.17 if d >= 3 else (0.21 if d >= 2 else 0.25)
+	for sd in [-1.0, 1.0]:
+		var b = _bolt(p.x + sd * 15.0 * fk, p.y - 6.0, sd * 90.0 * fk, -880.0, budget * share, "leech")
+		b.sd = sd
+		b.ph = sd * 1.7
+		b.x0 = b.x
+		b.depth = d
+		b.focus_flag = g.focus
+		b.hot = hot
+	var braid = _bolt(p.x, p.y - 18.0, 0.0, -920.0, budget * share * 2.0, "leech")
+	braid.sd = 0.0
+	braid.ph = 0.0
+	braid.x0 = p.x
+	braid.braid = true
+	braid.depth = d
+	braid.focus_flag = g.focus
+	braid.hot = hot
+	if d >= 2:
+		for sd in [-1.0, 1.0]:
+			var b2 = _bolt(p.x + sd * 20.0 * fk, p.y - 2.0, sd * 190.0 * fk, -840.0, budget * 0.08, "leech")
+			b2.sd = sd
+			b2.ph = sd * 2.6
+			b2.x0 = b2.x
+			b2.depth = d
+			b2.focus_flag = g.focus
+			b2.hot = hot
+	if d >= 3:
+		var maw = _bolt(p.x, p.y - 24.0, 0.0, -980.0, budget * 0.16, "leechmaw")
+		maw.depth = d
+		maw.hot = true
+
+# the siphon bends pink seeds in (HTML updateEnemyBullets): a bend, not a snap, speed capped at the seed's
+# own; inside the graze ring it is left alone, it is being grafted. Core contact stays lethal.
+func siphon(dt: float) -> void:
+	if idx != 5 or not g.focus or not g.alive or demo:
+		return
+	for b in g.shots:
+		if b.red:
+			continue
+		var dv := Vector2(g.pos.x - b.x, g.pos.y - b.y)
+		var d := dv.length()
+		if d >= SIPHON_R or d <= g.GRAZE_R:
+			continue
+		if b.sip_spd <= 0.0:
+			b.sip_spd = maxf(1.0, Vector2(b.vx, b.vy).length())
+		b.vx += dv.x / d * SIPHON_PULL * dt
+		b.vy += dv.y / d * SIPHON_PULL * dt
+		var sp := Vector2(b.vx, b.vy).length()
+		if sp > b.sip_spd:
+			b.vx *= b.sip_spd / sp
+			b.vy *= b.sip_spd / sp
+		if sip_spark_cd <= 0.0:
+			sip_spark_cd = 0.06
+			g.spark(b.x, b.y, 2, ramp()[1], 90.0)
+
+# ---------------------------------------------------------------- tick and hits
+
+func tick(dt: float) -> void:
+	muzzle_age += dt
+	_update_lock(dt)
+	_spire_tick(dt)
+	_leech_tick(dt)
+	pk_flash = maxf(0.0, pk_flash - dt)
+	var keep := []
+	for r in pk_rings:
+		r.t += dt
+		r.y -= PK_RISE * dt
+		if r.t < PK_RING and r.y > -20.0:
+			keep.append(r)
+	pk_rings = keep
+
+# the foe a shot strikes: the first box it touches, except that a live part wins over the body it overlaps,
+# so armour never swallows shots meant for the weak point in front of it (HTML shotTarget). The vault
+# (thru) is scratched and the shot flies on over it, as before.
+func _shot_target(x: float, y: float, pad: float):
+	var first = null
+	for f in g.foes:
+		if f.dead or f.gone or f.y < -20.0:
+			continue
+		if not g.hits(f, x, y, pad):
+			continue
+		if f.thru:
+			if f.hit_at.is_valid():
+				f.hit_at.call(f, x, y, 0.0)
+			continue
+		if first == null:
+			first = f
+			if f.parent != null:
+				return f
+		elif f.parent != null and first.parent == null:
+			return f
+	return first
+
+func _land(s, f, dmg: float, big: bool) -> void:
+	if not demo:
+		g.sfx.play("sx_enemy_hit", 0.55, 0.1, 1.0, 55)
+	if f.hit_at.is_valid():
+		f.hit_at.call(f, s.x, s.y, dmg)
+	g.damage(f, dmg)
+	g.splash(s.x, s.y, s.vx, s.vy, ramp(), big)
+
+# piercing shots (the TALON spear, the SHEAR scythes): through everything they can hurt, once each, along
+# their whole length; a shielded foe (invuln) stops them (HTML spearHits, scytheHits)
+func _pierce_hits(s) -> void:
+	var wide := s.kind == "scythe"
+	var pts := [Vector2(s.x, s.y)]
+	if wide:
+		pts.append(Vector2(s.x - 7.0, s.y + 3.0))
+		pts.append(Vector2(s.x + 7.0, s.y + 3.0))
+	else:
+		pts.append(Vector2(s.x, s.y + 9.0))
+		pts.append(Vector2(s.x, s.y + 18.0))
+	for f in g.foes:
+		if f.dead or f.gone or f.y < -20.0 or s.done.has(f):
+			continue
+		var touched := false
+		for pt in pts:
+			if g.hits(f, pt.x, pt.y, 4.0 if wide else 3.0):
+				touched = true
+				break
+		if not touched:
+			continue
+		if f.thru:
+			if f.hit_at.is_valid():
+				f.hit_at.call(f, s.x, s.y, 0.0)
+			continue
+		if f.invuln:
+			s.dead = true
+			g.spark(s.x, s.y, 3, ramp()[1], 80.0)
+			return
+		s.done.append(f)
+		_land(s, f, s.dmg, true)
+
+func tick_bolts(dt: float) -> void:
+	var keep: Array = []
+	for s in g.bolts:
+		s.age += dt
+		if s.kind == "lock":
+			_steer_lock(s, dt)
+		elif s.kind == "leech":
+			var amp := 6.0 if s.braid else (3.0 if s.focus_flag else 8.0)
+			s.x = s.x0 + s.vx * s.age * (0.55 if s.focus_flag else 0.25) + sin(s.age * 11.0 + s.ph) * amp * minf(1.0, s.age * 5.0)
+			if s.braid and s.depth >= 2:
+				s.spk -= dt
+				if s.spk <= 0.0:
+					s.spk = 0.09
+					g.part(s.x + g.fxr.randf_range(-3.0, 3.0), s.y + 6.0, g.fxr.randf_range(-30.0, 30.0), 90.0,
+						0.14, 2.0, "spark", Color.WHITE if s.depth >= 3 else ramp()[1])
+		elif s.kind == "shear" or s.kind == "scythe":
+			s.life -= dt
+			if s.life <= 0.0:
+				s.dead = true
+		if s.kind != "leech":
+			s.x += s.vx * dt
+		s.y += s.vy * dt
+		if s.dead:
+			continue
+		if s.pierce:
+			_pierce_hits(s)
+		else:
+			var f = _shot_target(s.x, s.y, 2.0)
+			if f != null:
+				var dmg: float = s.dmg * (_shear_fall(s) if s.kind == "shear" else 1.0)
+				_land(s, f, dmg, s.kind == "lance" or s.dmg >= 1.5)
+				s.dead = true
+		if not s.dead and s.y > -20.0 and s.y < g.H + 20.0 and s.x > -g.PAN - 20.0 and s.x < g.W + g.PAN + 20.0:
+			keep.append(s)
+	g.bolts.assign(keep)
+
+# ---------------------------------------------------------------- drawing
+# One recipe for every gun (HTML 19-draw-shots.js): a soft glow in the gun's colour, a tapered sheath along
+# the flight, and a crisp core. Drawn with the player's shots, under the enemy bullets, so enemy fire stays
+# the brightest thing on screen. k is the HTML shotK: 2 on the hunter ship, half again in Focus.
+
+func _k() -> float:
+	return 2.0 * (1.5 if g.focus else 1.0)
+
+func _line(a: Vector2, b: Vector2, w: float, col: Color) -> void:
+	g.draw_line(a, b, col, w)
+
+func _straight(s, r: Array, tail: float, wide: float) -> void:
+	var v := Vector2(s.vx, s.vy)
+	var u := v.normalized() if v.length() > 0.01 else Vector2(0, -1)
+	var c := Vector2(s.x, s.y)
+	var k := _k() * wide
+	# the sheath, leaning with the flight (HTML wpnSheath)
+	g.glow(c + u * 2.0, 6.0 * k, Color(r[2], 0.32))
+	_line(c + u * 8.0, c - u * tail, 2.3 * k, Color(r[3], 0.22))
+	_line(c + u * 7.0, c - u * tail * 0.55, 1.75 * k, Color(r[2], 0.3))
+	_line(c - u * tail * 0.8, c + u * 3.0, 1.4 * k, r[4])
+	_line(c - u * tail * 0.5, c + u * 5.0, 1.15 * k, r[3])
+	_line(c - u * tail * 0.27, c + u * 6.0, 0.8 * k, r[2])
+	_line(c - u * tail * 0.1, c + u * 7.0, 0.5 * k, r[1])
+	_line(c + u * 2.0, c + u * 7.0, 0.35 * k, r[0])
+
+func draw_bolts() -> void:
+	var r := ramp()
+	for s in g.bolts:
+		var c := Vector2(s.x, s.y)
+		match s.kind:
+			"main":
+				_straight(s, r, 30.0 if g.focus else 24.0, 1.0)
+			"wing", "talon", "pearl":
+				_straight(s, r, 28.0, 1.35 if s.kind == "pearl" and s.big else 1.0)
+				if s.kind == "pearl":
+					g.draw_circle(c, 2.6 if s.big else 1.9, r[0])
+					g.draw_circle(c, 1.4 if s.big else 1.0, Color.WHITE)
+			"lance", "spear":
+				_straight(s, r, 30.0, 1.45 if s.kind == "spear" else 1.2)
+				if s.kind == "spear":
+					# the slow two-strand helix round the spear (HTML 06c9-pike.js), gold on the charged one
+					var coil := Color8(0xff, 0xd7, 0x8a) if s.charged else r[1]
+					for sd in [-1.0, 1.0]:
+						var pts := PackedVector2Array()
+						for j in 13:
+							var dist := j * 2.5
+							pts.append(Vector2(s.x + sd * sin(s.age * 6.0 - dist * TAU / 26.0) * 3.4, s.y - 6.0 + dist))
+						g.draw_polyline(pts, Color(coil, 0.85), 1.2)
+			"lock":
+				g.glow(c, 7.0, Color(r[2], 0.35))
+				for j in s.trail.size():
+					var tp: Vector2 = s.trail[j]
+					g.draw_circle(tp, 2.2 - j * 0.35, Color(r[2], 0.5 - j * 0.09))
+				var v := Vector2(s.vx, s.vy).normalized()
+				var n := Vector2(-v.y, v.x)
+				g.draw_colored_polygon(PackedVector2Array([c + v * 7.0, c - v * 4.0 + n * 2.6, c - v * 2.0, c - v * 4.0 - n * 2.6]), r[1])
+				g.draw_circle(c + v * 2.0, 1.3, r[0])
+			"shear", "scythe":
+				var v2 := Vector2(s.vx, s.vy).normalized()
+				var n2 := Vector2(-v2.y, v2.x)
+				var fade := 1.0
+				if s.kind == "scythe" and s.max_life > 0.0:
+					fade = clampf(s.life / s.max_life, 0.0, 1.0)
+				g.glow(c, 8.0, Color(r[2], 0.3 * fade))
+				var wdt := 9.0 if s.kind == "scythe" else 5.5
+				var spin := s.age * 22.0 * (1.0 if s.sd >= 0.0 else -1.0)
+				for sd in [-1.0, 1.0]:
+					var a := spin + (0.0 if sd > 0.0 else PI)
+					var tip := c + Vector2(cos(a), sin(a)) * wdt
+					_line(c, tip, 2.0, Color(r[2], fade))
+					_line(c, c + (tip - c) * 0.6, 1.2, Color(r[0], fade))
+				_line(c - v2 * 8.0, c + v2 * 3.0, 1.4, Color(r[3], 0.6 * fade))
+				g.draw_circle(c, 1.6, Color(r[0], fade))
+			"leech", "leechmaw":
+				_draw_leech(s, r)
+	_draw_pk()
+	_draw_lock_reticle()
+	_draw_drones()
+
+func _draw_leech(s, r: Array) -> void:
+	var c := Vector2(s.x, s.y)
+	var apex: bool = s.kind == "leechmaw" or s.depth >= 3
+	g.glow(c + Vector2(0, -4), 12.0 if apex else 9.0, Color(r[2], 0.4 if apex else 0.3))
+	if s.braid:
+		# the entwining double helix (HTML drawWpnShot): crossings every 10, a full turn every 20
+		var length := 52.0 if s.depth >= 3 else (46.0 if s.depth == 2 else 40.0)
+		var amp := 6.0 if s.depth >= 3 else (4.5 if s.depth == 2 else 3.0)
+		for front_pass in [false, true]:
+			for sd in [-1.0, 1.0]:
+				var dist := 0.0
+				while dist < length - 2.0:
+					var th := s.age * 14.0 + s.ph - dist * TAU / 20.0
+					var th2 := s.age * 14.0 + s.ph - (dist + 2.0) * TAU / 20.0
+					if (sd * cos(th) > 0.0) == front_pass:
+						var taper := 1.0 - dist / length * 0.65
+						var col := Color(r[1], 0.95) if front_pass and s.depth >= 2 else Color(r[2], 0.9 if front_pass else 0.5)
+						col.a *= 0.35 + 0.65 * taper
+						_line(Vector2(s.x + sd * amp * sin(th) * (1.0 - dist / length * 0.55), s.y - 4.0 + dist),
+							Vector2(s.x + sd * amp * sin(th2) * (1.0 - (dist + 2.0) / length * 0.55), s.y - 2.0 + dist),
+							((1.7 if front_pass else 1.4) + (0.3 if s.depth >= 2 else 0.0)) * taper + 0.4, col)
+					dist += 2.0
+		g.draw_circle(c + Vector2(0, -4), 1.8, r[0])
+		return
+	var tail := 34.0 if apex else 24.0
+	# centreline head to tail, following the wave
+	var pts := PackedVector2Array()
+	for j in 6:
+		var u2 := j / 5.0
+		pts.append(Vector2(s.x + sin(s.age * 11.0 + s.ph - u2 * 2.6) * 3.0 * (1.0 - u2 * 0.6), s.y - 4.0 + u2 * tail))
+	g.draw_polyline(pts, Color(r[3], 0.32), 3.4 if apex else 2.4)
+	g.draw_polyline(pts, Color(r[2], 0.35), 2.0 if apex else 1.4)
+	# the fang core
+	var wdt := 3.2 if apex else 2.4
+	g.draw_colored_polygon(PackedVector2Array([c + Vector2(0, -9), c + Vector2(wdt, 2), c + Vector2(0, -1), c + Vector2(-wdt, 2)]), r[1])
+	g.draw_circle(c + Vector2(0, -4), 1.5, r[0])
+
+func _draw_pk() -> void:
+	for ring in pk_rings:
+		var u: float = ring.t / PK_RING
+		var a := (1.0 - u) * (1.0 - u)
+		var rx := 4.0 + u * 9.0
+		var ry := 1.4 + u * 2.4
+		g.glow(Vector2(ring.x, ring.y), rx + 3.0, Color(1.0, 0.78, 0.35, 0.35 * a))
+		for i in 28:
+			var an := i / 28.0 * TAU
+			var front := sin(an) > 0.0
+			var pt := Vector2(ring.x + cos(an) * rx, ring.y + sin(an) * ry)
+			g.draw_rect(Rect2(pt.x - 0.5, pt.y - 0.5, 1, 1),
+				Color(Color8(0xff, 0xf1, 0xc2) if front else Color8(0xe0, 0xa3, 0x3a), a * (1.0 if front else 0.6)))
+	if pk_flash > 0.0 and g.alive and idx == 1:
+		var f := pk_flash / PK_FLASH
+		g.glow(g.pos + Vector2(0, -26), 5.0 + f * 6.0, Color(1.0, 0.85, 0.47, 0.25 + 0.5 * f))
+
+func _draw_lock_reticle() -> void:
+	if lock_on == null or idx != 2:
+		return
+	var r := ramp()
+	var c := Vector2(lock_on.x, lock_on.y)
+	var rad := 13.0 + 2.0 * sin(lock_t * 9.0)
+	for k in 4:
+		var a := lock_t * 2.2 + k * PI / 2.0
+		var p1 := c + Vector2(cos(a), sin(a)) * rad
+		var p2 := c + Vector2(cos(a + 0.5), sin(a + 0.5)) * rad
+		_line(p1, p2, 1.4, Color(r[1], 0.9))
+	g.draw_circle(c, 1.4, Color(r[0], 0.9))
+
+# PEARL drones in flight: a pearl body with a blue jet flame, in the gun's ramp (no drone art in this build
+# yet; the HTML sp_dr_* sprites were never copied over). Knocked-off drones tumble away.
+func _draw_drones() -> void:
+	if idx != 4:
+		return
+	var r := ramp()
+	for q in 10:
+		if sp_u[q] <= 0.0 or not sp_full(q):
+			continue
+		var pose := _sp_pose(q)
+		if not pose.drone:
+			continue
+		var at := sp_drone_at(q)
+		var form := clampf((sp_u[q] - SP_SPLIT) / 0.2, 0.0, 1.0)
+		g.glow(at, 9.0, Color(r[2], 0.3 * form))
+		var fl := (4.5 + sin(g.t * 38.0 + q * 1.7) * 0.8) * form
+		for j in maxi(1, int(fl)):
+			var u := j / maxf(1.0, fl)
+			var col := Color8(0xea, 0xfc, 0xff) if u < 0.22 else (Color8(0x5a, 0xc8, 0xff) if u < 0.5 else (Color8(0x2f, 0x6b, 0xff) if u < 0.78 else Color8(0x1b, 0x2f, 0xa8)))
+			g.draw_rect(Rect2(at.x - 1.0 + u, at.y + 5.0 + j, 2.0 - u * 2.0, 1), col)
+		g.draw_colored_polygon(PackedVector2Array([at + Vector2(0, -7), at + Vector2(4, 3), at + Vector2(0, 1), at + Vector2(-4, 3)]), r[2])
+		g.draw_colored_polygon(PackedVector2Array([at + Vector2(0, -5), at + Vector2(2.4, 2), at + Vector2(0, 0), at + Vector2(-2.4, 2)]), r[1])
+		g.draw_circle(at + Vector2(0, -2), 1.4, r[0])
+	for e in sp_fx:
+		var a := 1.0 - pow(e.t / e.life, 2.0)
+		g.draw_circle(Vector2(e.x, e.y), 3.5, Color(r[3], a))
+		g.draw_circle(Vector2(e.x, e.y), 1.8, Color(r[1], a))
+
+# the muzzle flash at the two prongs, in the gun's own colours and shape (HTML 17d-hunter.js: spike and
+# splay from the WPN mz pair, growing with LEECH frenzy depth). Drawn over the hunter's own mint flash.
+# origin and scale let the hangar show it on the big ship.
+func draw_muzzle(origin: Vector2, sc: float = 1.0) -> void:
+	if muzzle_age >= 0.066:
+		return
+	var r := ramp()
+	var mz: Array = gun().mz
+	var extra := leech_depth if idx == 5 else 0
+	var spike := int(mz[0]) + 3 + extra
+	var splay := int(mz[1]) + 2 + extra
+	var st := 0 if muzzle_age < 0.022 else (1 if muzzle_age < 0.044 else 2)
+	var cols := [Color.WHITE, r[0], r[1], r[2], r[3]]
+	for sd in [-1.0, 1.0]:
+		var x := origin.x + sd * 2.0 * sc
+		var y := origin.y - 49.0 * sc
+		if st == 0:
+			g.glow(Vector2(x, y), 7.0 * sc, Color(r[2], 0.3))
+		var spk := maxi(1, [5 + spike, 3 + int(spike / 2), 1][st])
+		for j in spk:
+			var c: Color = cols[st] if j < [2, 1, 0][st] else cols[mini(4, 2 + st + (1 if j > spk - 2 else 0))]
+			g.draw_rect(Rect2(x - sc / 2.0, y - (1 + j) * sc, sc, sc), c)
+		var nn := maxi(0, [splay + 1, splay, 1][st])
+		for j in range(1, nn + 1):
+			g.draw_rect(Rect2(x + sd * j * sc - sc / 2.0, y - (1.0 + floor(j * 1.5)) * sc, sc, sc),
+				cols[mini(4, 2 + st + (1 if j > 1 else 0))])
+
+# the siphon's ring while it pulls (HTML 19-draw-shots.js): ultraviolet arcs at the siphon radius
+func draw_siphon() -> void:
+	if idx != 5 or not g.focus or not g.alive or demo:
+		return
+	var r := ramp()
+	for k in 6:
+		var a0 := g.t * 2.4 + k * TAU / 6.0
+		var pts := PackedVector2Array()
+		for j in 5:
+			var a := a0 + j * (8.0 * PI / 180.0) / 4.0
+			pts.append(g.pos + Vector2(cos(a), sin(a)) * SIPHON_R)
+		g.draw_polyline(pts, Color(r[2], 0.55), 1.2)

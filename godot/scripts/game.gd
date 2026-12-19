@@ -85,10 +85,36 @@ class Shot:
 	var go_max: float = 0.0
 	var av: float = 0.0                # turn: heading turns av rad/s until age av_t (lattice, petals)
 	var av_t: float = 99.0
+	var sip_spd: float = 0.0               # LEECH siphon: the seed's own speed, its cap while it bends in
 
 class Bolt:
+	# one player shot (scripts/weapons.gd owns the six guns that fire these)
 	var x: float
 	var y: float
+	var vx: float = 0.0
+	var vy: float = -1000.0
+	var dmg: float = 1.0
+	var kind: String = "main"          # main, wing, lance, talon, spear, lock, shear, scythe, pearl, leech, leechmaw
+	var life: float = 0.0              # lock darts and blades die when it runs out
+	var max_life: float = 0.0
+	var age: float = 0.0
+	var dead: bool = false
+	var pierce: bool = false           # the spear and the scythes cut through, once each (done)
+	var done: Array = []
+	var tg = null                      # a lock dart's target foe
+	var spread: bool = false           # an open SEEKER dart (spreads) rather than a Focus one (piles on)
+	var trail: Array = []              # a lock dart's last points, for the drawn trail
+	var sd: float = 0.0
+	var ph: float = 0.0
+	var x0: float = 0.0
+	var y0: float = 0.0
+	var depth: int = 0                 # LEECH frenzy depth when fired
+	var focus_flag: bool = false
+	var braid: bool = false            # the LEECH centre helix
+	var hot: bool = false
+	var big: bool = false              # the PEARL heavy dart
+	var charged: bool = false          # every sixth TALON spear
+	var spk: float = 0.0               # the braid's spark timer
 
 class Plate:
 	var ring: int
@@ -142,6 +168,10 @@ class Part:
 	var key: String = ""               # a drawn blast's frame key ("xp_x1_")
 	var n: int = 0                     # its frame count
 	var burn: bool = false             # a burning chunk trails smoke
+	var sx: float = 0.0                # a leechmote's start, side and phase (weapons.gd)
+	var sy: float = 0.0
+	var sd: float = 0.0
+	var ph: float = 0.0
 
 class Foe:
 	# one enemy; its motion and fire live in upd (a Callable(f, dt) built by stage.gd), its state in d
@@ -233,7 +263,8 @@ var mrng := RandomNumberGenerator.new() # medals draw on their own dice so the s
 var stage
 var bg
 var sfx
-var menus                              # scripts/menus.gd: title and pause menus, options, top ten, name entry
+var menus                              # scripts/menus.gd: title and pause menus, options, top ten, name entry, the hangar
+var weapons                            # scripts/weapons.gd: the six guns (SPREAD, TALON, SEEKER, SHEAR, PEARL, LEECH)
 var run_best := 0
 var notes                              # scripts/notes.gd: F9 freezes the game for a drawn, typed note (Pat, Dec 18)
 var run_seed := 6                      # the best score of this run before a continue set it back to 0
@@ -478,14 +509,23 @@ var title_t := 0.0
 func _tick_title(delta: float) -> void:
 	title_t += delta
 	bg.tick(delta)
+	if menus.view == "hangar":
+		menus.tick(delta)
+		if menus.hangar_result == "fly":
+			menus.hangar_result = ""
+			mode = "play"
+			story_cue("bio_s2")
+			audio_cue("stage_start")
+		elif menus.hangar_result == "back":
+			menus.hangar_result = ""
+			title_t = 0.6
+		return
 	if menus.tick(delta) or title_t < 0.6: return
 	var pick: String = menus.menu_tick(menus.TITLE_ROWS)
 	if Input.is_action_just_pressed("pause"): pick = "START"
 	match pick:
 		"START":
-			mode = "play"
-			story_cue("bio_s2")
-			audio_cue("stage_start")
+			menus.open_hangar()   # the weapon select sits between the title and the run
 		"HIGH SCORES": menus.open_scores("title")
 		"OPTIONS": menus.open_options("title")
 		"QUIT": get_tree().quit()
@@ -571,6 +611,7 @@ func _ready() -> void:
 	hunter = preload("res://scripts/hunter.gd").new(self)
 	if ResourceLoader.exists("res://scripts/story.gd"): story = load("res://scripts/story.gd").new(self)
 	if ResourceLoader.exists("res://scripts/marks.gd"): marks = load("res://scripts/marks.gd").new(self)
+	weapons = preload("res://scripts/weapons.gd").new(self)
 	sfx = preload("res://scripts/sfx.gd").new()
 	add_child(sfx)
 	menus = preload("res://scripts/menus.gd").new(self)
@@ -593,6 +634,9 @@ func _ready() -> void:
 		elif a == "--nostory": story_on = false
 		elif a.begins_with("--look="): set_look(int(a.substr(7)))
 		elif a == "--autoplay": autoplay = true
+		elif a.begins_with("--gun="): weapons.set_idx(int(a.substr(6)))   # --gun=0..5: SPREAD TALON SEEKER SHEAR PEARL LEECH
+	if ("--bot" in args or "--test" in args) and not args.any(func(a): return a.begins_with("--gun=")):
+		weapons.set_idx(0)   # the bot and the fixtures fly the default gun (SPREAD) unless told otherwise
 	if shot_path != "": autoplay = true
 	if "--title" in args or not autoplay and not ("--clear" in args) and not ("--test" in args) and not ("--bot" in args): mode = "title"
 	if "--clear" in args: stage.later(0.5, func(): stage_clear(80.0))   # preview the clear screen
@@ -600,6 +644,7 @@ func _ready() -> void:
 		if a == "--menu=options": menus.open_options("title")
 		elif a == "--menu=scores": menus.open_scores("title")
 		elif a == "--menu=names": menus.start_names(123456, true)
+		elif a == "--menu=hangar": menus.open_hangar()
 	rng.seed = seed
 	run_seed = seed
 	mrng.seed = seed * 7919 + 1789
@@ -777,9 +822,11 @@ func sim(dt: float) -> void:
 	else: _tick_victory(dt)
 	_tick_shell(dt)
 	hunter.tick(dt)
+	weapons.tick(dt)
 	_tick_bolts(dt)
 	_tick_foes(dt)
 	_tick_lasers(dt)
+	weapons.siphon(dt)
 	_tick_shots(dt)
 	_tick_shards(dt)
 	_tick_parts(dt)
@@ -871,25 +918,20 @@ func _tick_player(dt: float) -> void:
 		return
 	var mv := in_move
 	if mv.length() > 1.0: mv = mv.normalized()   # diagonal x 0.7071
-	var sp := SPEED * (FOCUS_K if focus else 1.0) * (1.0 - RING_WEIGHT * rings_started())
+	var sp := SPEED * (weapons.focus_k() if focus else 1.0) * (1.0 - RING_WEIGHT * rings_started())
 	var vx := mv.x * sp
 	pos += mv * sp * dt
 	pos.x = clampf(pos.x, -PAN + 10.0, W + PAN - 10.0)
 	pos.y = clampf(pos.y, 90.0, 626.0)
 	bank += (clampf(vx / 150.0, -1.0, 1.0) - bank) * minf(1.0, 11.0 * dt)
 	graze_flash = maxf(0.0, graze_flash - dt * 3.0)
-	# main shot: two bolts 6 apart (3 in Focus), 14 above the ship
+	# the gun: the shared twin base shot plus the picked weapon's array (scripts/weapons.gd)
 	shot_t = maxf(shot_t - dt, -SHOT_EVERY)
 	if shot_t <= 0.0 and clear_t < 0.0:
 		shot_t += SHOT_EVERY
 		sfx.play("sx_gun", 0.2, 0.06, 1.0, 100)
 		hunter.fired()
-		var gap := 1.5 if focus else 3.0
-		for s in [-1.0, 1.0]:
-			var b := Bolt.new()
-			b.x = pos.x + s * gap
-			b.y = pos.y - 14.0
-			bolts.append(b)
+		weapons.fire()
 	# release: a tap throws the outermost ring that has plates; holding 0.4 s throws them all
 	if in_release and not rel_held:
 		rel_held = true
@@ -921,6 +963,7 @@ func kill_player() -> void:
 	streak = 0
 	streak_t = 0.0
 	rel_held = false
+	weapons.reset_run()
 	# bullets clear only under a full white flash; heat never falls on a death
 	shots.clear()
 	flash = 1.0
@@ -948,7 +991,7 @@ func pick_slot(bx: float) -> Vector2i:
 				if rings[ri][si] == null and si % 2 == sd: return Vector2i(ri, si)
 	return Vector2i(-1, -1)
 
-func add_plate(bx: float, by: float) -> bool:
+func add_plate(bx: float, by: float, frenzy: bool = true) -> bool:
 	var p := pick_slot(bx)
 	if p.x < 0: return false
 	var g := Plate.new()
@@ -960,6 +1003,7 @@ func add_plate(bx: float, by: float) -> bool:
 	sfx.play("sx_graft", 0.9, 0.03, pow(2.0, minf(streak, 7) / 12.0), 30)   # climbs the graze ladder, +7 semitones at most
 	chain_t = CHAIN_TIME
 	stats.grafts += 1
+	if frenzy: weapons.on_graft(bx, by)   # a graft wakes LEECH (a core's gift of plates does not)
 	add_score(40.0 * chain_mult() * streak_mult())
 	bump_streak()
 	return true
@@ -1241,24 +1285,7 @@ func _tick_score(dt: float) -> void:
 			chain_t = CHAIN_TIME if chain > 0 else 0.0
 
 func _tick_bolts(dt: float) -> void:
-	var keep: Array[Bolt] = []
-	for b in bolts:
-		b.y -= SHOT_SPEED * dt
-		var hit := false
-		for f in foes:
-			if f.dead or f.gone or f.y < -20.0: continue
-			if hits(f, b.x, b.y, 2.0):
-				if f.thru:   # scratched; the shot flies on over it, so a vault never screens an enemy
-					if f.hit_at.is_valid(): f.hit_at.call(f, b.x, b.y, 0.0)
-					continue
-				sfx.play("sx_enemy_hit", 0.55, 0.1, 1.0, 55)
-				if f.hit_at.is_valid(): f.hit_at.call(f, b.x, b.y, 1.0)
-				damage(f, 1.0)
-				splash(b.x, b.y, 0.0, -SHOT_SPEED, SPLASH_MINT, false)
-				hit = true
-				break
-		if not hit and b.y > -20.0: keep.append(b)
-	bolts = keep
+	weapons.tick_bolts(dt)
 
 func damage(f: Foe, d: float) -> void:
 	if f.invuln or f.dying: return
@@ -1276,7 +1303,7 @@ func damage(f: Foe, d: float) -> void:
 			if k >= 2.0: sfx.duck(0.3, 1.1)
 		stats.kills += 1
 		var dist := Vector2(f.x, f.y).distance_to(pos)
-		var pb := 2.0 if dist < 48.0 else (1.5 if dist < 80.0 else 1.0)
+		var pb: float = weapons.pb(dist)   # SHEAR's close kills pay more and reach further
 		add_score(f.value * pb * chain_mult())
 		if f.form != null:
 			f.form.k += 1
@@ -1354,6 +1381,7 @@ func _tick_shots(dt: float) -> void:
 			continue
 		var used := false
 		if b.red:
+			if weapons.drone_hit(b): continue   # a flying PEARL drone takes the dart and loses a plate
 			# a red dart breaks the first plate it touches
 			for ri in 3:
 				for si in RING_N[ri]:
@@ -1381,6 +1409,7 @@ func _tick_shots(dt: float) -> void:
 			elif b.dmin < GRAZE_R and d >= b.dmin + 0.5:
 				if add_plate(b.x, b.y): continue
 				add_score(10.0 * chain_mult() * streak_mult())   # shell full
+				weapons.on_graft(b.x, b.y)
 				b.dmin = 1e9
 		keep.append(b)
 	shots = keep
@@ -1632,7 +1661,7 @@ func _tick_cores(dt: float) -> void:
 func _catch_core(c: Dictionary) -> void:
 	var n := 0
 	for i in CORE_GIFT:
-		if not add_plate(c.x, c.y): break
+		if not add_plate(c.x, c.y, false): break
 		n += 1
 	add_score((CORE_PTS + (0.0 if n > 0 else CORE_PTS)) * chain_mult())   # a full shell takes the core as score
 	spark(c.x, c.y, 20, CORE_GOLD, 200.0)
@@ -1858,6 +1887,13 @@ func _tick_parts(dt: float) -> void:
 			"spl":
 				q.vx *= pow(0.02, dt)
 				q.vy *= pow(0.02, dt)
+			"leechmote":
+				# a globe arcing from the grafted seed into a muzzle (weapons.gd on_graft)
+				var u := 1.0 - q.life / q.max
+				var tx := pos.x + q.sd * 9.0
+				var ty := pos.y - 46.0
+				q.x = lerpf(q.sx, tx, u) + sin(u * PI + q.ph) * 6.0 * (1.0 - u)
+				q.y = lerpf(q.sy, ty, u * u)
 		q.x += q.vx * dt
 		q.y += q.vy * dt
 		keep.append(q)
@@ -1909,6 +1945,11 @@ func _draw_parts() -> void:
 					for o in [Vector2(i, i), Vector2(-i, i), Vector2(i, -i), Vector2(-i, -i)]: _dot(q.x + o.x, q.y + o.y, 1.0, r[1 if u > 0.5 else 2])
 				_dot(q.x, q.y, 3.0 if u > 0.5 else 2.0, r[0])
 			"ring": draw_arc(c, q.size * (1.0 - 0.7 * u), 0.0, TAU, 20, Color(q.col, q.col.a * u), 1.0)
+			"leechmote":
+				# pink fading to violet as it lands in the muzzle (never a pink player shot: it is the seed)
+				var a := 1.0 - u
+				glow(c, q.size * 0.5, Color(Color8(0xff, 0x69, 0xb4), 0.4 * u))
+				glow(c, q.size * 0.5, Color(q.ramp[2], 0.5 * a))
 			_: draw_rect(Rect2(c, Vector2(q.size, q.size)), Color(q.col, minf(1.0, u * 2.0)))
 
 func aim(x: float, y: float) -> float:
@@ -1971,6 +2012,17 @@ func _tick_pan() -> void:
 	pan += (want - pan) * minf(1.0, 0.08 * 60.0 * STEP)
 
 # ---------------------------------------------------------------- enemies (spawned and moved by stage.gd)
+
+# factories for weapons.gd and the hangar (menus.gd), which cannot name the inner classes
+func new_bolt() -> Bolt:
+	return Bolt.new()
+
+func new_plate(ri: int, si: int, fly: float = 0.0) -> Plate:
+	var q := Plate.new()
+	q.ring = ri
+	q.slot = si
+	q.fly = fly
+	return q
 
 func new_foe(key: String, x: float, y: float, hp: float, value: int) -> Foe:
 	var f := Foe.new()
@@ -2202,6 +2254,80 @@ func _run_fixtures() -> void:
 	_check("a full shell held 4 s arms Overgrowth", og_ready)
 	release(true)
 	_check("Overgrowth wipes the bullets and pays 10000 x chain", shots.is_empty() and stats.overgrowths == 1 and score >= 30000 and not og_fx.is_empty())
+	# 10. the six guns (weapons.gd): each signature array fires, and its Focus mode does its own thing
+	var gun_foe = func(x: float, y: float):
+		var f := new_foe("bio_lc_k", x, y, 999.0, 0)
+		f.boxes = [Vector3(0, 0, 16)]
+		f.upd = func(ff, dt): pass
+		f.touch = false
+		return f
+	var kind_n = func(kind: String) -> int:
+		var n := 0
+		for b in bolts:
+			if b.kind == kind: n += 1
+		return n
+	var fill = func(n: int) -> void:
+		var left := n
+		for ri in 3:
+			for si in RING_N[ri]:
+				if left <= 0: return
+				var q := Plate.new()
+				q.ring = ri
+				q.slot = si
+				q.fly = 0.0
+				rings[ri][si] = q
+				left -= 1
+	_reset(); weapons.set_idx(0); fill.call(6)
+	for i in 24: sim(STEP)
+	_check("SPREAD grows wing guns at 6 plates", kind_n.call("wing") > 0 and kind_n.call("main") > 0)
+	_reset(); weapons.set_idx(1); fill.call(6); in_focus = true
+	var low = gun_foe.call(pos.x, pos.y - 120.0)
+	var high = gun_foe.call(pos.x, pos.y - 200.0)
+	for i in 120: sim(STEP)
+	_check("TALON Focus spear pierces through to the foe behind", low.hp < 999.0 and high.hp < 999.0)
+	in_focus = false
+	_reset(); weapons.set_idx(2); fill.call(6)
+	var side = gun_foe.call(pos.x + 90.0, pos.y - 220.0)
+	for i in 180: sim(STEP)
+	_check("SEEKER darts steer onto a foe off to the side", side.hp < 999.0)
+	_reset(); weapons.set_idx(3); fill.call(6)
+	var far = gun_foe.call(pos.x + 40.0, pos.y - 280.0)
+	for i in 120: sim(STEP)
+	_check("SHEAR blades die inside their short range", far.hp == 999.0)
+	_reset(); weapons.set_idx(3); fill.call(6)
+	var near = gun_foe.call(pos.x + 40.0, pos.y - 110.0)
+	for i in 120: sim(STEP)
+	_check("SHEAR blades cut a foe flown in close to", near.hp < 999.0)
+	_reset(); weapons.set_idx(4); fill.call(36); in_focus = true
+	var pearl_seen := 0
+	for i in 150:
+		sim(STEP)
+		pearl_seen = maxi(pearl_seen, kind_n.call("pearl"))
+	var drones := 0
+	for q in 10:
+		if weapons.sp_ready(q): drones += 1
+	_check("PEARL Focus lifts every full plate as a firing drone", drones == 10 and pearl_seen > 0)
+	in_focus = false
+	_reset(); weapons.set_idx(5)
+	for i in 24: sim(STEP)
+	_check("LEECH between grafts is only the base shot", kind_n.call("leech") == 0 and kind_n.call("main") > 0)
+	add_plate(pos.x - 30.0, pos.y)
+	add_plate(pos.x - 30.0, pos.y)
+	add_plate(pos.x - 30.0, pos.y)
+	var leech_seen := 0
+	for i in 60:
+		sim(STEP)
+		leech_seen = maxi(leech_seen, kind_n.call("leech") + kind_n.call("leechmaw"))
+	_check("LEECH grafting wakes the frenzy to depth 3", weapons.leech_depth == 3 and leech_seen > 0)
+	_reset(); weapons.set_idx(5); in_focus = true; inv = 99.0
+	fire(pos.x + 42.0, pos.y - 80.0, PI / 2, 90.0, false)
+	var seed_x := pos.x + 42.0
+	for i in 180:
+		sim(STEP)
+		for b in shots: seed_x = minf(seed_x, b.x)
+	_check("LEECH Focus siphon bends a pink seed in toward the heart", stats.grafts >= 1 or seed_x < pos.x + 30.0)
+	in_focus = false
+	weapons.set_idx(0)
 	print("FIXTURES %s (%d failed)" % ["OK" if _fails == 0 else "FAILED", _fails])
 
 # ---------------------------------------------------------------- drawing
@@ -2509,8 +2635,7 @@ func _draw() -> void:
 	_draw_cores()
 	_draw_medals()
 	_draw_coins()
-	for b in bolts:
-		_spr_half("pb_shot_%d" % (int(t * 14.0 + b.x * 0.3) & 1), Vector2(b.x, b.y))
+	weapons.draw_bolts()
 	if marks != null: marks.draw()            # target marks sit with the player's shots, under enemy bullets
 	if alive and not victory_hidden():
 		# tendrils and plates (placeholder look: the graft display is still Pat's open call)
@@ -2534,6 +2659,8 @@ func _draw() -> void:
 			_spr("hv_ship%d" % int(round(hvk * 3.0)), c)
 		if focus:
 			draw_circle(Vector2(round(pos.x), round(pos.y)), 2.0, C_CYAN)
+		weapons.draw_muzzle(pos)
+		weapons.draw_siphon()
 	for s in shards:
 		draw_rect(Rect2(round(s.x) - 1, round(s.y) - 1, 2, 2), C_GOLD)
 	for h in lasers: _draw_laser(h)
