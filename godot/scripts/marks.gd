@@ -3,10 +3,7 @@ extends RefCounted
 # mark swoops in from the nearest screen edge on a curve, spinning down and shrinking, then snaps shut onto
 # the part with a tick. It idle-spins slowly so it never sits static, pinches in and goes white while the
 # part takes hits, and bursts into cyan shards when the part breaks. Bold with a dark under-stroke so it
-# holds over busy boss art (Pat's Dec 18 play note: too thin, easily lost). Dec 18 evening: Pat approved
-# Gemini v2 chevron art (dark blue-gunmetal, chunky tick, no bone); bio_reticle.png is 24 pre-rotated
-# frames of that one piece (15-degree steps, 64px cells, piece 44px), glow is code-side and pulses on
-# lock/hit. Line chevrons stay as fallback until the sheet lands. Drawn with the player's shots, under
+# holds over busy boss art (Pat's Dec 18 play note: too thin, easily lost). Drawn with the player's shots, under
 # enemy bullets (game.gd calls draw() there). Registering calls live in the family files via g.mark/mark_foe.
 
 const FLY := 0.62
@@ -84,25 +81,10 @@ func draw() -> void:
 			_shape(Vector2(s.x, s.y), s.r, 1.0, m.rot, open, 1.0, s.hit or m.lock > 0.5)
 			if m.lock > 0.0: g.glow(Vector2(s.x, s.y), s.r + 18.0, Color(0.63, 0.94, 1.0, 0.35 * m.lock))
 
-# four chevrons on a diamond just outside the part, each with a tick pointing in. Art frames when the
-# sheet is present, bold line chevrons as fallback; either way it reads on pale armour and dark sky
+# four chevrons on a diamond just outside the part (r + 16), each with a tick pointing in; every stroke
+# is drawn dark and wide first, then cyan over it, so the mark reads on pale armour and dark sky alike
 func _shape(c: Vector2, r: float, sc: float, rot: float, open: float, alpha: float, hot: bool) -> void:
 	if alpha <= 0.01: return
-	if g.tex.has("bio_reticle"):
-		var d0 := (r + 18.0 + open) * sc
-		var pulse := 0.75 + 0.25 * sin(g.t * 5.0)
-		for q in 4:
-			var a := rot + q * PI / 2.0
-			var pc := c + Vector2(sin(a), cos(a)) * d0
-			# code-side cyan glow behind the piece, stronger on lock/hit (hot), breathing otherwise
-			g.glow(pc, 27.0 * sc, Color(0.25, 0.75, 1.0, alpha * (0.34 if hot else 0.17 * pulse)))
-			var idx := posmod(int(round((PI - a) / (PI / 12.0))), 24)
-			var cell := Vector2(idx % 6, idx / 6) * 64.0
-			var size := 64.0 * sc
-			var tl := Vector2(round(pc.x - size / 2.0), round(pc.y - size / 2.0))
-			var mod := Color(1.55, 1.55, 1.55, alpha) if hot else Color(1, 1, 1, alpha)
-			g.draw_texture_rect_region(g.tex["bio_reticle"], Rect2(tl, Vector2(size, size)), Rect2(cell, Vector2(64, 64)), mod)
-		return
 	var d := (r + 16.0 + open) * sc
 	var l := 11.0 * sc
 	var col := Color(HOT if hot else CYAN, alpha)
