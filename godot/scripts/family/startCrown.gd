@@ -65,12 +65,17 @@ var crit_next := 0.0
 var dfalls: Array = []
 var fight_t := 0.0
 var marks := {}
+# Pat's note Dec 18 8:01 PM: "There should be a moment of no further waves before the boss arrives. Give the Warning
+# time to scroll across the screen, then the boss comes." The timeline already holds (no waves, no popcorn); the hull
+# and its parts wait off screen until the WARNING (4.2 s) has played out, then come in.
+const ARRIVE := 4.4
+var arrive_t := ARRIVE
 
 func spawn(stage, _a: Array) -> void:
 	st = stage
 	g = stage.g
 	# Muse's scene once the WARNING has played (Pat's note Dec 18: the dialogue cut into the sign); no-op for bots
-	st.later(4.3, func(): g.story_cue("admiral"))
+	st.later(ARRIVE + 0.2, func(): g.story_cue("admiral"))
 	st.hold_timeline = true
 	g.song_boss = true   # the end boss song, from here through the death to the tally
 	e = g.new_foe("bio_adm2_hull", SEC_X.port, -420.0, 1.0, 60000)
@@ -201,6 +206,9 @@ func _log(what: String) -> void:
 # ---------------------------------------------------------------- the clock
 
 func _update(_e, dt: float) -> void:
+	if arrive_t > 0.0:
+		arrive_t -= dt
+		return
 	clock += dt
 	fight_t += dt
 	for f in falls:

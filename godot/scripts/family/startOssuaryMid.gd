@@ -64,7 +64,10 @@ var shear := {}
 func spawn(stage, _a: Array) -> void:
 	st = stage
 	g = stage.g
-	g.story_cue("ossuary")   # Muse's scene, if story.gd is in (no-op for bots and frames)
+	# the old klaxon alarm as it arrives (Pat's note Dec 18 8:04 PM; no WARNING sign here, that is the end boss's),
+	# under the music dip; its dialogue waits until it is on screen (below, when the entry ends)
+	g.audio_cue("banner")
+	if g.sfx != null: g.sfx.play("bio_alarm", 0.9, 0.0, 1.0, 4000)
 	st.hold_timeline = true
 	e = g.new_foe("bio_b4", 180.0, -240.0, 1.0, 20000)
 	e.big = true
@@ -231,6 +234,7 @@ func _update(_e, dt: float) -> void:
 		e.x = 180.0
 		if ent >= ENTER:
 			phase = "fight"
+			g.story_cue("ossuary")   # Muse's scene, now that it has arrived (Pat's note Dec 18 8:04 PM)
 			e.y = 150.0
 			shud = 0.6
 		return

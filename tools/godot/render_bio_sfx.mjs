@@ -218,16 +218,38 @@ for (const [name, kind, seed] of [['bio_fold_in', 'pump', 61], ['bio_fold_out', 
   sn(B, b + 0.15, 0.08 * k, 'bandpass', 240, 160, { brown: true, q: 1.5, attack: 0.03 });
   save('bio_laser_fire', B);
 }
-{ // alarm() (03-sound-effects.js): the boss WARNING siren. The HTML plays the recorded klaxon three
-  // times over a low detuned-saw swell; no klaxon clip is in the Godot bank, so this renders the HTML
-  // fallback's organic two-tone (600/405 Hz alternating, three rounds) over that same low swell.
-  B = mk(3.4);
-  for (let i = 0; i < 3; i++) {
-    sv(B, 'sawtooth', 600, 620, 0.24, 0.15, { delay: i * 0.5, lp: 2600, q: 8, verb: 0.6 });
-    sv(B, 'sawtooth', 405, 415, 0.24, 0.15, { delay: i * 0.5 + 0.25, lp: 1800, q: 8, verb: 0.6 });
+{ // alarm() (03-sound-effects.js): the boss WARNING siren, as the HTML played it with its sound bank loaded: the
+  // recorded-style klaxon (renderKlaxon in 03a-sfx-bank.js: a horn lifting 300->430 Hz, rough with a 31 Hz tremolo,
+  // through two vocal formants and a soft drive) three times 0.95 s apart, over a low detuned-saw swell and a noise
+  // rise. Pat, Dec 18 8:04 PM: "bring back the old warning alarm sound", for the Ossuary and the end boss.
+  const svf = (x, fc, q, mode) => {
+    const y = new Float32Array(x.length); let lo = 0, bd = 0, f = 0; const damp = 1 / (q || 0.7);
+    for (let i = 0; i < x.length; i++) {
+      if ((i & 15) === 0) f = 2 * Math.sin(Math.PI * Math.min(0.24, fc / SR));
+      lo += f * bd; const hi = x[i] - lo - damp * bd; bd += f * hi;
+      y[i] = mode === 0 ? lo : mode === 1 ? bd : hi;
+    }
+    return y;
+  };
+  const kdur = 0.85, kn = Math.floor(kdur * SR), raw = new Float32Array(kn);
+  let p1 = 0, p2 = 0;
+  for (let i = 0; i < kn; i++) {
+    const t = i / SR, f = 300 + 130 * Math.min(1, t / 0.12);
+    p1 = (p1 + f / SR) % 1; p2 = (p2 + f * 1.007 / SR) % 1;
+    const saw = (p1 * 2 - 1) + (p2 * 2 - 1), pulse = (p1 < 0.3 ? 1 : -1);
+    const e = Math.min(1, t / 0.03) * (t > kdur - 0.12 ? (kdur - t) / 0.12 : 1);
+    raw[i] = (saw * 0.6 + pulse * 0.5) * e * (0.75 + 0.25 * Math.sin(2 * Math.PI * 31 * t));
   }
-  sv(B, 'sawtooth', 55, 52, 3, 0.12, { lp: 220, lp1: 600, q: 6, attack: 1.2, verb: 0.6 });
-  sv(B, 'sawtooth', 55.6, 52.4, 3, 0.10, { lp: 220, lp1: 600, q: 6, attack: 1.2 });
+  const fA = svf(raw, 750, 3, 1), fB = svf(raw, 1350, 4, 1), body = svf(raw, 2600, 0.7, 0);
+  const klax = new Float32Array(kn);
+  for (let i = 0; i < kn; i++) klax[i] = Math.tanh((fA[i] * 1.4 + fB[i] * 1.0 + body[i] * 0.35) * 2.2) * 0.85;
+  B = mk(3.4);
+  for (let k = 0; k < 3; k++) {
+    const o = Math.floor(k * 0.95 * SR);
+    for (let i = 0; i < kn && o + i < B.dry.length; i++) { B.dry[o + i] += klax[i] * 0.55; B.wet[o + i] += klax[i] * 0.55 * 0.9; }
+  }
+  sv(B, 'sawtooth', 55, 52, 3, 0.09, { lp: 220, lp1: 600, q: 6, attack: 1.2, verb: 0.6 });
+  sv(B, 'sawtooth', 55.6, 52.4, 3, 0.07, { lp: 220, lp1: 600, q: 6, attack: 1.2 });
   sn(B, 2.8, 0.06, 'bandpass', 200, 1400, { q: 3, attack: 2 });
   save('bio_alarm', B);
 }

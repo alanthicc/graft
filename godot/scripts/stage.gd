@@ -967,14 +967,12 @@ func gunship(x: float, o: Dictionary):
 		_mg2("bio_mg2_armor", org, mini(gone, 7))
 		if g.tex.has("bio_mg2_core"):
 			g.draw_texture_rect(g.tex["bio_mg2_core"], Rect2(org, MG2_SIZE), false, Color(1.0, 0.62, 0.22, 0.30 + 0.10 * sin(e.t * 3.2) + 0.35 * ch))
-		# iris doors on the real ports; the lower edge is where the seeds come from
+		# the seed ports: an amber glow as each opens. The drawn brown door boxes are gone (Pat's note Dec 18 8:03 PM:
+		# "what are these squares... removed here or redone better"); the v02 art carries the ports itself.
 		for i in 3:
 			var pp2: Array = MG.ports[i]
 			var pt := mg_pt(e, pp2[0], pp2[1]).round()
 			var op := 0.0 if q < 0.0 else mg_port(q, i)
-			var rr: float = round(1.0 + op * 2.0)
-			g.draw_rect(Rect2(pt - Vector2(rr + 1.0, rr), Vector2(rr * 2.0 + 2.0, rr * 2.0 + 1.0)), Color8(77, 48, 37))
-			g.draw_rect(Rect2(pt - Vector2(rr, rr - 1.0), Vector2(rr * 2.0, rr * 2.0)), Color8(25, 12, 14))
 			if op > 0.0: g.glow(pt + Vector2(0, 3), 2.0 + op * 3.5, Color(1.0, 0.61, 0.24, op * 0.6))
 		# a short amber cue on the nose fittings before the red dart pair
 		if q >= 3.02 and q < 3.25:
