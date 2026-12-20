@@ -618,6 +618,7 @@ func _ready() -> void:
 	if ResourceLoader.exists("res://scripts/marks.gd"): marks = load("res://scripts/marks.gd").new(self)
 	weapons = preload("res://scripts/weapons.gd").new(self)
 	vfx = preload("res://scripts/vfx.gd").new(self)
+	energy = preload("res://scripts/energy.gd").new(self)
 	pickups = preload("res://scripts/pickups.gd").new(self)
 	sfx = preload("res://scripts/sfx.gd").new()
 	add_child(sfx)
@@ -661,6 +662,7 @@ func _ready() -> void:
 		elif a == "--god": god = true
 		elif a.begins_with("--routedump="): route_f = FileAccess.open(a.substr(12), FileAccess.WRITE)
 		elif a == "--nohitlight": lit_hits = false
+		elif a == "--energy": energy_on = true
 		elif a == "--fxfull":
 			fx_halo = 1.0
 			fx_persist = 1.0
@@ -937,6 +939,7 @@ func sim(dt: float) -> void:
 	if route_f != null: _route_dump()
 	_tick_shards(dt)
 	_tick_parts(dt)
+	energy.tick(dt)
 	_tick_og(dt)
 	_tick_cores(dt)
 	_tick_medals(dt)
@@ -1164,6 +1167,9 @@ func graft_feel(bx: float, by: float) -> void:
 	rumble(0.22 + n * 0.04, 0.05 + n * 0.02, 0.06)
 
 func _plate_snap(p: Vector2) -> void:
+	if energy_on:
+		energy.seat(p)
+		return
 	if parts.size() < 900:
 		part(p.x, p.y, 0.0, 0.0, 0.12, 6.0, "bloom", Color(C_BONE, 0.7))
 		spark(p.x, p.y, 3, C_BONE, 70.0)
@@ -2456,6 +2462,9 @@ func _load_art() -> void:
 # sprites only. No key light from the top left (Pat: "not sold on the lit from top left look").
 const LIT_N := 24
 var lit_hits := true          # note 24 light proof; --nohitlight turns it off for an A/B
+var energy                    # scripts/energy.gd: the energy overhaul prototype (--energy, test only until Pat picks it)
+var energy_on := false
+var draw_sk := Vector2.ZERO   # this frame's shake offset, for pieces that draw with their own transform
 var fx_halo := 0.6            # effects hierarchy (#17, Pat Dec 19 17:53 "put in your recommended glow amount"): your shots'
 var fx_persist := 2.0 / 3.0   # soft glow at 0.6 radius and alpha (core as Pat asked, note 16), hit splashes 2/3 as long; --fxfull = before
 var hit_lights: Array = []    # [x, y, t, colour, big]: the last few hits of your shots
@@ -2739,6 +2748,7 @@ func _draw() -> void:
 	if shake > 0.0:
 		var k := minf(1.0, shake) * 3.0
 		sk = Vector2(round(sin(t * 91.0) * k), round(cos(t * 77.0) * k))
+	draw_sk = sk
 	draw_set_transform(Vector2(-round(pan), 0) + sk)
 	if dim > 0.005: draw_rect(Rect2(-PAN, 0, W + 2 * PAN, H), Color8(6, 4, 10, int(255 * minf(1.0, dim))))
 	for f in foes:
@@ -2772,12 +2782,15 @@ func _draw() -> void:
 				var g = rings[ri][si]
 				if g == null or (g.fly <= 0.0 and hunter.ok()): continue
 				var p := plate_pos(g)
-				if g.fly > 0.0: draw_line(pos, p, C_WINE, 1.0)
+				if g.fly > 0.0:
+					if energy_on: energy.draw_strand(Vector2(g.fx, g.fy), p, 1.0 - g.fly / GRAFT_FLY)
+					else: draw_line(pos, p, C_WINE, 1.0)
 				var q := Vector2(round(p.x), round(p.y))
 				draw_colored_polygon(PackedVector2Array([q + Vector2(0, -3), q + Vector2(3, 0), q + Vector2(0, 3), q + Vector2(-3, 0)]), C_INK)
 				draw_colored_polygon(PackedVector2Array([q + Vector2(0, -2), q + Vector2(2, 0), q + Vector2(0, 2), q + Vector2(-2, 0)]), C_BONE)
 		var blink := inv > 0.0 and int(t * 20.0) % 2 == 0
 		var drawn: bool = hunter.draw(blink)
+		if energy_on: energy.draw_seats()
 		# the graze ring (Pat, Dec 9; back by his ask Dec 18): a faint circle at the graft radius around the heart,
 		# flaring as a bullet enters it, so you can see where a seed gets caught
 		if victory.is_empty(): hunter._px_arc(round(pos.x), round(pos.y), GRAZE_R, 1, Color8(0xb8, 0xff, 0xcf, int(255.0 * (0.3 + graze_flash * 0.55))))

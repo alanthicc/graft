@@ -739,8 +739,10 @@ func draw_bolts() -> void:
 		match s.kind:
 			"main":
 				# bigger and brighter (Pat note16 Dec 19: "player shots feel small and a non visual spectacle")
-				_straight(s, r, 38.0 if g.focus else 32.0, 1.55)
-				g.draw_circle(c + Vector2(0, -6), 1.6, r[0])
+				if g.energy_on: g.energy.draw_main(s, r)
+				else:
+					_straight(s, r, 38.0 if g.focus else 32.0, 1.55)
+					g.draw_circle(c + Vector2(0, -6), 1.6, r[0])
 			"wing", "talon", "pearl":
 				_straight(s, r, 28.0, 1.35 if s.kind == "pearl" and s.big else 1.0)
 				if s.kind == "pearl":
