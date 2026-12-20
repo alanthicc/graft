@@ -236,7 +236,14 @@ func _spread_target(x: float, y: float, m: Dictionary):
 		m[best] = int(m.get(best, 0)) + 1
 	return best
 
+var seek_n := 0
+var seek_hit := 0
+var seek_miss := 0
+var seek_dmg := 0.0
+var seek_flight := 0.0
+var hunter_bites: Array = []   # {x, y, a, t0}: a small inward puncture where a hunter bit (seeker2)
 func _lock_shot(x: float, y: float, a: float, dmg: float, m, role: int = 0) -> void:
+	seek_n += 1
 	var b = _bolt(x, y, sin(a) * 600.0, -cos(a) * 600.0, dmg, "lock")
 	b.tg = _spread_target(x, y, m) if m != null else lock_on
 	b.spread = m != null
@@ -244,6 +251,8 @@ func _lock_shot(x: float, y: float, a: float, dmg: float, m, role: int = 0) -> v
 	b.role = role
 	b.hd = atan2(b.vy, b.vx)
 	b.ph = g.fxr.randf() * TAU
+	# Focus pincer lanes: the alpha leads straight in, the pair and the flank pair come from either side
+	b.lane = 0.0 if role == 2 else (signf(a) if a != 0.0 else 1.0) * (0.6 if role == 0 else 1.0)
 
 func _seeker(p: Vector2, t: int) -> void:
 	var k := LOCK_K if g.focus else SPREAD_K
@@ -257,100 +266,155 @@ func _seeker(p: Vector2, t: int) -> void:
 	if t >= 3 and vol % 2 == 1:
 		_lock_shot(p.x, p.y - 22.0, 0.0, 1.6 * k, m, 2)
 
-# SEEKER as predators (Pat note36: "i dont care for the arrow looking shots. Predatory sentient movement needs to be
-# seen and felt"). No arrowheads: a round-headed teardrop body that swims, its head leading the body toward the prey,
-# its tail lashing behind, quicker and tighter as it closes in; the eye flares each time it picks a new prey. Tiers
-# change the pack, not the brightness: T1 a pair of hunters, T2 the flank pair with forked tails, T3 the alpha, a
-# bigger hunter with a segmented carapace back. Focus: the pack swims in step (one shared beat) onto the one prey.
-# Looks only: the path, lock, lifetime and hits are today's (_steer_lock).
+# SEEKER as a hunting pack (Pat note36; ChatGPT's brief 7893251662). No arrowheads, no tadpoles: a compact armoured
+# hunter, a blunt broad mask swept back into overlapping shell, a thin hot slit for its sense, two curved mandibles
+# folded along its flanks that open when it catches a prey and snap shut as it bites, and a tail of two or three short
+# segments of spent energy. Three readable masses at play size: shell, slit, tail. Deep violet body, pale only at the
+# slit and the shell rims, so pink and red stay brightest. Tiers change the pack: T1 the scout pair; T2 the flank pair
+# with folding side fins; T3 the alpha, bigger, with a three-plate crest. The head leads the body onto the prey.
+func _draw_hunter_bites(r: Array) -> void:
+	var keep: Array = []
+	for q in hunter_bites:
+		var k: float = (g.t - q.t0) / 0.16
+		if k >= 1.0: continue
+		keep.append(q)
+		var c := Vector2(q.x, q.y)
+		var n: int = 4 if q.big else 3
+		var len: float = (5.0 if q.big else 4.0) * (1.0 - k)
+		for i in n:
+			var a: float = q.a + PI + (float(i) - (n - 1) * 0.5) * 0.7
+			var o := Vector2(cos(a), sin(a))
+			# cracks drawn inward, toward the bite
+			g.draw_line(c + o * (len + 2.0), c + o * 1.0, Color(r[1] if i % 2 == 0 else r[0], 0.9 * (1.0 - k)), 1.0)
+		g.draw_circle(c, 1.6 * (1.0 - k) + 0.5, Color(1, 1, 1, 0.9 * (1.0 - k)))
+	hunter_bites = keep
+
 func _draw_hunter(s, r: Array) -> void:
 	var c := Vector2(s.x, s.y)
-	var vel := Vector2(s.vx, s.vy)
-	var spd: float = vel.length()
+	var spd: float = Vector2(s.vx, s.vy).length()
 	var body_a: float = atan2(s.vy, s.vx)
 	var dist: float = 999.0
 	if s.tg != null and not s.tg.dead:
 		var to := Vector2(s.tg.x - s.x, s.tg.y - s.y)
 		dist = to.length()
-		# the head swings toward the prey ahead of the body (up to ~40 degrees)
-		var want: float = atan2(to.y, to.x)
-		s.hd = body_a + clampf(wrapf(want - body_a, -PI, PI), -0.7, 0.7)
+		s.hd = body_a + clampf(wrapf(atan2(to.y, to.x) - body_a, -PI, PI), -0.6, 0.6)
 	else:
 		s.hd = lerp_angle(s.hd, body_a, 0.3)
-	if s.tg != s.ptg:
+	if s.tg != s.ptg and not g.seek_hunt:
 		if s.tg != null: s.eye_t = g.t
 		s.ptg = s.tg
-	var big: float = 1.35 if s.role == 2 else 1.0
-	# a lunge stretches it: faster = longer and thinner
-	var stretch: float = clampf((spd - 600.0) / 220.0, 0.0, 1.0)
-	var L: float = (7.5 + 3.0 * stretch) * big
-	var W: float = (3.8 - 0.7 * stretch) * big
-	var hv := Vector2(cos(s.hd), sin(s.hd))
+	var big: float = 1.3 if s.role == 2 else 1.0
+	var stretch: float = clampf((spd - 600.0) / 300.0, 0.0, 1.0)
 	var bv := Vector2(cos(body_a), sin(body_a))
 	var bn := Vector2(-bv.y, bv.x)
-	# the beat: free-swimming hunters each keep their own; a Focus pack shares one
-	var close_k: float = clampf(1.0 - dist / 160.0, 0.0, 1.0)
-	var freq: float = 14.0 + 16.0 * close_k
-	var ph: float = (g.t * freq if s.fk else s.age * freq + s.ph)
-	var amp: float = (2.2 - 1.2 * close_k) * big
-	# the tail: a short whip (no long ribbon), bent along the path it just swam, lashing side to side
-	var tail_len: float = (13.0 + 4.0 * stretch) * big
-	var path := PackedVector2Array([c])
-	for tp in s.trail: path.append(tp)
-	var spine := PackedVector2Array()
-	var acc: float = 0.0
-	var seg: int = 0
-	var start: Vector2 = c - bv * L * 0.55
-	spine.append(start)
-	for j in range(1, 8):
-		var want: float = tail_len * float(j) / 7.0
-		# walk back along the swum path for the bend; past its end, carry straight on behind the body
-		var q: Vector2 = start - bv * want
-		var walked: float = 0.0
-		for i in range(1, path.size()):
-			var d: float = path[i - 1].distance_to(path[i])
-			if walked + d >= want + L * 0.55:
-				q = path[i - 1].lerp(path[i], clampf((want + L * 0.55 - walked) / maxf(0.001, d), 0.0, 1.0))
-				break
-			walked += d
-		spine.append(q)
-	for fork in ([-1.0, 1.0] if s.role == 1 else [0.0]):
-		var pts := PackedVector2Array()
-		for j in spine.size():
-			var u: float = float(j) / float(spine.size() - 1)
-			pts.append(spine[j] + bn * (sin(ph - u * 4.2) * amp * u + fork * u * 3.2 * big))
-		g.energy.poly(pts, (1.6 if s.role == 2 else 1.3) * (1.0 if fork == 0.0 else 0.8), r, 0.75)
-	# fins: a pair just behind the head that sweep with the beat
-	for sd in [-1.0, 1.0]:
-		var fb: Vector2 = c - bv * L * 0.05 + bn * sd * W * 0.7
-		var fa: float = 0.9 + 0.35 * sin(ph + (0.0 if sd > 0.0 else PI))
-		var tip: Vector2 = fb + (-bv * cos(fa) + bn * sd * sin(fa)) * 4.0 * big
-		g.draw_line(fb, tip, Color(r[2], 0.85), 1.2)
-	# the body: a round head tapering back, drawn as a soft teardrop of stacked bands (no point at the front)
-	g.glow(c, 6.0 * big, Color(r[3], 0.3))
-	var body := PackedVector2Array()
-	for i in 12:
-		var a: float = float(i) / 12.0 * TAU
-		var ca: float = cos(a)
-		# front half round, back half drawn out into the tail
-		var rx: float = (W if ca > 0.0 else L) * ca
-		var ry: float = W * sin(a) * (1.0 if ca > 0.0 else (0.55 + 0.45 * (1.0 + ca)))
-		body.append(c + bv * rx * 0.9 + bn * ry)
-	g.draw_colored_polygon(body, Color(r[3], 0.9))
-	var inner := PackedVector2Array()
-	for q in body: inner.append(c + (q - c) * 0.62 + bv * 0.6)
-	g.draw_colored_polygon(inner, Color(r[1], 0.95))
+	var hv := Vector2(cos(s.hd), sin(s.hd))
+	var hn := Vector2(-hv.y, hv.x)
+	var L: float = (9.5 + 2.5 * stretch) * big     # nose to tail root
+	var W: float = 3.6 * big                       # half-width at the mask
+	var close_k: float = clampf(1.0 - dist / 140.0, 0.0, 1.0)
+	var beat: float = (g.t if s.fk else s.age + s.ph * 0.1) * (12.0 + 10.0 * close_k)
+	# the tail: two or three short capsules of spent energy along the path it swam, articulating with the beat
+	var segs: int = 3 if s.role == 2 else 2
+	var prev: Vector2 = c - bv * L * 0.55
+	var dir: Vector2 = -bv
+	for k in segs:
+		var swing: float = sin(beat - k * 1.1) * (0.35 + 0.15 * k)
+		dir = dir.rotated(swing * 0.5)
+		var ln: float = (5.0 - k * 1.2) * big
+		var q: Vector2 = prev + dir * ln
+		g.energy.poly(PackedVector2Array([prev, q]), (2.4 - k * 0.6) * big, r, 0.8 - 0.2 * k)
+		prev = q + dir * 1.2
+	g.glow(c, 6.5 * big, Color(r[3], 0.28))
+	# the shell: blunt mask in front, swept back along the flanks to a notched tail root
+	var nose: Vector2 = c + hv * L * 0.45
+	var sh := PackedVector2Array([
+		nose + hn * W * 0.55,
+		nose + hv * 1.2 * big,
+		nose - hn * W * 0.55,
+		c - hn * W + hv * 0.5,
+		c - bv * L * 0.35 - bn * W * 0.55,
+		c - bv * L * 0.55,
+		c - bv * L * 0.35 + bn * W * 0.55,
+		c + hn * W + hv * 0.5])
+	g.draw_colored_polygon(sh, Color(r[4].darkened(0.25), 0.95))
+	# overlapping plates: the rear plate rim, then the mask plate rim (pale rims only)
+	# the seam between the mask plate and the back plate: dark, so it reads as overlap, not a face
+	g.draw_polyline(PackedVector2Array([c - hn * W * 0.8 + hv * 0.3, c - bv * 1.6, c + hn * W * 0.8 + hv * 0.3]), Color(r[4].darkened(0.55), 1.0), 1.0)
+	# pale rims along the mask's leading edge and the flanks only
+	g.draw_polyline(PackedVector2Array([sh[3], sh[2], sh[1], sh[0], sh[7]]), Color(r[2], 0.95), 1.0)
+	if s.role == 1:
+		# T2: folding side fins, opening and closing on the beat
+		for sd in [-1.0, 1.0]:
+			var fb: Vector2 = c + bn * sd * W * 0.8 - bv * 1.5
+			var open: float = 0.5 + 0.35 * sin(beat + (0.0 if sd > 0.0 else PI))
+			g.draw_line(fb, fb + (-bv * cos(open) + bn * sd * sin(open)) * 5.0, Color(r[2], 0.9), 1.4)
 	if s.role == 2:
-		# the alpha's carapace: three rounded plates down its back, dark seams between
+		# T3 alpha: a three-plate crest down its back
 		for k in 3:
-			var pc: Vector2 = c - bv * (1.5 + k * 2.6) * big
-			g.draw_arc(pc, (2.4 - k * 0.45) * big, body_a + PI * 0.5, body_a + PI * 1.5, 6, Color(r[4], 0.9), 1.2)
-	# the head: a hot round crown turned toward the prey, and its eye
-	var head: Vector2 = c + hv * W * 0.55
-	g.draw_circle(head, W * 0.62, r[0])
-	var ek: float = clampf(1.0 - (g.t - s.eye_t) / 0.18, 0.0, 1.0)
-	g.draw_circle(head + hv * W * 0.35, 0.9 + 1.2 * ek, Color(1, 1, 1, 0.9))
-	if ek > 0.0: g.glow(head, 5.0 + 6.0 * ek, Color(r[0], 0.5 * ek))
+			var pc: Vector2 = c - bv * (1.0 + k * 2.4) * big
+			g.draw_line(pc - bn * (2.6 - k * 0.6) * big, pc + bn * (2.6 - k * 0.6) * big, Color(r[2], 0.9), 1.2)
+	# mandibles: folded tight in flight, flung open when it catches a prey, snapping shut as it bites
+	var since_eye: float = g.t - s.eye_t
+	var openk: float = clampf(1.0 - since_eye / 0.16, 0.0, 1.0)
+	var bite: float = clampf((dist - 10.0) / 30.0, 0.0, 1.0)   # closes over the last few pixels
+	var mo: float = (0.9 * openk + 0.25 * close_k) * bite
+	for sd in [-1.0, 1.0]:
+		# folded: the mandible lies along the mask's corner and hooks in past the nose; open: it swings out
+		var root: Vector2 = c + hn * sd * W * 0.95 + hv * 0.5
+		var out_dir: Vector2 = (hv * cos(mo) + hn * sd * sin(mo))
+		var mid: Vector2 = root + out_dir * 3.2 * big
+		var tip: Vector2 = mid + (out_dir.rotated(-sd * (1.2 - 0.4 * mo))) * 2.2 * big
+		g.draw_polyline(PackedVector2Array([root, mid, tip]), Color(r[1], 0.95), 1.2)
+	# the slit: a thin hot line across the mask, flaring when it picks a prey
+	var ek: float = clampf(1.0 - since_eye / 0.2, 0.0, 1.0)
+	var sc: Vector2 = nose - hv * 1.6 * big
+	g.draw_line(sc - hn * W * 0.42, sc + hn * W * 0.42, Color(r[0], 0.95), 1.0 + 0.6 * ek)
+	if ek > 0.0: g.glow(sc, 4.0 + 5.0 * ek, Color(r[0], 0.45 * ek))
+
+# the real hunt (--seekhunt, A/B against today's steering): a hunter that catches a new prey far off checks for an
+# instant (brakes, head swings onto it), then lunges; near prey get the bite straight away. Open fire, each peels off
+# on its own arc; Focus, the pack splits into lanes either side of the one prey and collapses on it together, the alpha
+# straight in. Same lifetime, damage, targets and hits; the lanes and the check are bounded.
+const HUNT_CHECK := 0.05
+const HUNT_NEAR := 60.0
+func _steer_hunt(s, dt: float) -> void:
+	var tg = s.tg
+	if tg != s.ptg:
+		# a new prey: the eye flares; a hunter whose prey died just reorients and goes, no second check (Muse)
+		if tg != null: s.eye_t = g.t
+		s.ptg = tg
+	if s.lg < -1.0 and s.age > 0.06 and tg != null:
+		# once, just clear of the ship: a far prey gets the check (brake, look), a near one the bite at once
+		var d0 := Vector2(tg.x - s.x, tg.y - s.y).length()
+		s.chk = g.t + (HUNT_CHECK if d0 > HUNT_NEAR else 0.0)
+		s.lg = s.chk
+	var v := Vector2(s.vx, s.vy)
+	var spd := v.length()
+	var ang := atan2(s.vy, s.vx)
+	var goal := -PI / 2.0
+	var dist := 999.0
+	if tg != null:
+		var aim := Vector2(tg.x, tg.y)
+		dist = aim.distance_to(Vector2(s.x, s.y))
+		if s.fk and s.lane != 0.0:
+			# Focus pincer: aim to one side of the prey (a fixed side on screen, so it can't spiral), closing the gap
+			# over the last 40..140 px so the pack collapses on it together rather than flying past
+			aim.x += s.lane * 30.0 * clampf((dist - 40.0) / 100.0, 0.0, 1.0)
+		goal = atan2(aim.y - s.y, aim.x - s.x)
+	if g.t < s.chk:
+		# the check: brake and turn hard onto the prey
+		spd = maxf(380.0, spd - 5200.0 * dt)
+		ang += clampf(wrapf(goal - ang, -PI, PI), -16.0 * dt, 16.0 * dt)
+	else:
+		# the lunge: a burst, the turn tightening as it closes
+		var since: float = g.t - s.lg if s.lg > -1.0 else 9.0
+		var top: float = 980.0 if since < 0.18 else 860.0
+		spd = minf(top, spd + (2600.0 if since < 0.12 else 900.0) * dt)
+		# no tight turn near the prey: a pass that misses flies on (as today), it never orbits a target it can't touch
+		var turn: float = (7.0 if s.age < 0.12 and not s.fk else 10.0)
+		ang += clampf(wrapf(goal - ang, -PI, PI), -turn * dt, turn * dt)
+	s.vx = cos(ang) * spd
+	s.vy = sin(ang) * spd
 
 func _update_lock(dt: float) -> void:
 	if idx != 2 or not g.focus or not g.alive or tier() < 1:
@@ -366,6 +430,7 @@ func _steer_lock(s, dt: float) -> void:
 	s.life -= dt
 	if s.life <= 0.0:
 		s.dead = true
+		seek_miss += 1
 		return
 	s.trail.push_front(Vector2(s.x, s.y))
 	var keep_n: int = (10 if s.role == 2 else 8) if g.seeker2 else 5   # the hunters' tails are longer (drawn only)
@@ -373,6 +438,9 @@ func _steer_lock(s, dt: float) -> void:
 		s.trail.resize(keep_n)
 	if s.tg == null or _lock_score(s.tg, s.x, s.y) < 0.0:
 		s.tg = _spread_target(s.x, s.y, _lock_claims()) if s.spread else _lock_target(s.x, s.y)
+	if g.seek_hunt:
+		_steer_hunt(s, dt)
+		return
 	var spd := minf(820.0, Vector2(s.vx, s.vy).length() + 900.0 * dt)
 	var ang := atan2(s.vy, s.vx)
 	var goal := atan2(s.tg.y - s.y, s.tg.x - s.x) if s.tg != null else -PI / 2.0
@@ -753,6 +821,14 @@ func _land(s, f, dmg: float, big: bool) -> void:
 	if f.hit_at.is_valid():
 		f.hit_at.call(f, s.x, s.y, dmg)
 	g.damage(f, dmg)
+	if s.kind == "lock":
+		seek_hit += 1
+		seek_dmg += dmg
+		seek_flight += s.age
+		if g.seeker2:
+			# a hunter's bite: a small inward violet-white puncture, not a splash
+			if not demo and hunter_bites.size() < 40: hunter_bites.append({"x": s.x, "y": s.y, "a": atan2(s.vy, s.vx), "t0": g.t, "big": s.role == 2})
+			return
 	g.splash(s.x, s.y, s.vx, s.vy, ramp(), big)
 
 # piercing shots (the TALON spear, the SHEAR scythes): through everything they can hurt, once each, along
@@ -886,6 +962,7 @@ func draw_bolts() -> void:
 	if g.talon_r2:
 		_tier_watch(r)
 		_draw_tier_burst(r)
+	if not hunter_bites.is_empty(): _draw_hunter_bites(WPN[2].ramp)
 	if g.shear2 and idx == 3:
 		var sr: Array = WPN[3].ramp
 		_draw_sword(sr)
