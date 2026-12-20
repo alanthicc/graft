@@ -105,6 +105,7 @@ func _bolt(x: float, y: float, vx: float, vy: float, dmg: float, kind: String):
 	b.dmg = dmg
 	b.kind = kind
 	b.tr = tier()
+	b.tw = idx == 1
 	g.bolts.append(b)
 	# a flash wherever a volley's bolt leaves the ship (Pat's note Dec 19); the twin base shot flashes at the prongs
 	if muzzle_age == 0.0 and kind != "main" and not demo:
@@ -174,7 +175,7 @@ var pk_rings: Array = []        # {x, y, t}
 var pk_flash := 0.0
 
 func _pk_spear(x: float, y: float) -> bool:
-	if vol % (3 if g.gun_fx else PK_CHARGE) != 0:   # the gun look proof charges every third spear (looks only)
+	if vol % (3 if g.talon_fx else PK_CHARGE) != 0:   # the new TALON look charges every third spear (looks only)
 		return false
 	pk_rings.append({"x": x, "y": y + 6.0, "t": 0.0})
 	pk_flash = PK_FLASH
@@ -757,7 +758,7 @@ func draw_bolts() -> void:
 					_straight(s, r, 38.0 if g.focus else 32.0, 1.55)
 					g.draw_circle(c + Vector2(0, -6), 1.6, r[0])
 			"wing", "talon", "pearl":
-				if g.gun_fx and s.kind == "talon":
+				if g.talon_fx and s.kind == "talon":
 					_draw_talon_fx(s, r)
 					continue
 				_straight(s, r, 28.0, 1.35 if s.kind == "pearl" and s.big else 1.0)
@@ -765,7 +766,7 @@ func draw_bolts() -> void:
 					g.draw_circle(c, 2.6 if s.big else 1.9, r[0])
 					g.draw_circle(c, 1.4 if s.big else 1.0, Color.WHITE)
 			"lance", "spear":
-				if g.gun_fx:
+				if g.talon_fx and s.tw:   # TALON's own lance and spear only (SPREAD fires a lance too)
 					if s.kind == "spear": _draw_spear_fx(s, r)
 					else: _draw_lance_fx(s, r)
 					continue
@@ -822,7 +823,7 @@ func draw_bolts() -> void:
 	_draw_lock_reticle()
 	_draw_drones()
 	if g.tier_hud:
-		var txt := "%s  plates %d  tier %d%s%s" % [WPN[idx].name, g.plate_count(), tier(), "  FOCUS" if g.focus else "", "  NEW" if g.gun_fx else "  TODAY"]
+		var txt := "%s  plates %d  tier %d%s%s" % [WPN[idx].name, g.plate_count(), tier(), "  FOCUS" if g.focus else "", "  NEW" if (g.gun_fx or g.talon_fx) else "  TODAY"]
 		g.draw_string(ThemeDB.fallback_font, Vector2(g.pan + 6.0, g.H - 8.0), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(1, 1, 1, 0.9))
 
 func _draw_leech(s, r: Array) -> void:
@@ -868,7 +869,7 @@ func _draw_leech(s, r: Array) -> void:
 	g.draw_circle(c + Vector2(0, -4), 1.5, r[0])
 
 func _draw_pk() -> void:
-	if g.gun_fx:
+	if g.talon_fx:
 		_draw_spear_charge()
 		return
 	for ring in pk_rings:
@@ -1057,7 +1058,7 @@ func _draw_sword_glints(r: Array) -> void:
 # and every third spear carries rings that ride along it in flight (the old ring was left behind at the muzzle).
 func _ring_cols() -> Array:
 	# front and back of a ring: today's yellow, or hot bronze with --bronze (gold stays for pickups)
-	if g.gun_fx:   # Pat picked bronze (Dec 19 20:18 CST); --bronze is kept so old commands still run
+	if g.talon_fx or g.gun_fx:   # Pat picked bronze (Dec 19 20:18 CST); --bronze is kept so old commands still run
 		return [Color8(0xff, 0xc4, 0x86), Color8(0xb8, 0x62, 0x2a)]
 	return [Color8(0xff, 0xf1, 0xc2), Color8(0xe0, 0xa3, 0x3a)]
 

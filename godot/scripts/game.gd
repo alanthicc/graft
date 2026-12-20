@@ -120,6 +120,7 @@ class Bolt:
 	var charged: bool = false          # every sixth TALON spear
 	var spk: float = 0.0               # the braid's spark timer
 	var tr: int = 0                    # the gun tier when fired (looks only), so a shot keeps its shape in flight
+	var tw: bool = false               # fired by TALON (its lance and spear take the new look; SPREAD's lance does not)
 
 class Plate:
 	var ring: int
@@ -677,6 +678,7 @@ func _ready() -> void:
 		elif a == "--nohitlight": lit_hits = false
 		elif a == "--noenergy": energy_on = false
 		elif a == "--gunfx": gun_fx = true
+		elif a == "--notalonfx": talon_fx = false
 		elif a == "--bronze": gun_bronze = true
 		elif a == "--tierhud": tier_hud = true
 		elif a == "--norelease": no_release = true
@@ -2499,7 +2501,8 @@ const LIT_N := 24
 var lit_hits := true          # note 24 light proof; --nohitlight turns it off for an A/B
 var energy                    # scripts/energy.gd: the energy overhaul (Pat Dec 19 18:23 "Make it normal"; --noenergy = before)
 var energy_on := true
-var gun_fx := false           # gun look proofs (#17 notes 33-41): --gunfx, test only until Pat picks each family
+var gun_fx := false           # gun look proofs (#17 notes 33-41): --gunfx, test only until Pat picks each family (SHEAR now)
+var talon_fx := true          # the new TALON look (team-agreed, Pat flies it in the Dec 19 build): --notalonfx for the old one
 var tier_hud := false         # test only (--tierhud): prints plates, tier and Focus on screen for proof clips
 var gun_bronze := false       # with --gunfx: the TALON rings in hot bronze instead of yellow (A/B for Pat; gold is pickups-only)
 var draw_sk := Vector2.ZERO   # this frame's shake offset, for pieces that draw with their own transform
