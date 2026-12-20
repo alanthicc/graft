@@ -37,7 +37,7 @@ const WPN := [
 	{"name": "SEEKER", "a": "Darts that seek out weak points.", "b": "Focus piles them all onto one target.",
 		"ramp": [Color8(0xf4, 0xf1, 0xff), Color8(0xcf, 0xc6, 0xff), Color8(0x9a, 0x88, 0xff), Color8(0x6f, 0x5f, 0xe0), Color8(0x3d, 0x2f, 0x8f)],
 		"mz": [1, 0], "focus_k": 0.55},
-	{"name": "SHEAR", "a": "Short-range blades. Fly in close.", "b": "Focus: crossing arcs. Close kills pay more.",
+	{"name": "SHEAR", "a": "Short-range blades. Fly in close.", "b": "Focus: an energy blade. Close kills pay more.",
 		"ramp": [Color8(0xf4, 0xff, 0xfa), Color8(0x7d, 0xff, 0xc8), Color8(0x5c, 0xf0, 0xb0), Color8(0x2f, 0xb6, 0x7c), Color8(0x13, 0x7a, 0x55)],
 		"mz": [-1, 2], "focus_k": 0.7},
 	{"name": "PEARL", "a": "Fine pearl darts.", "b": "Focus: each full plate becomes a drone that fires.",
