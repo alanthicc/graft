@@ -103,7 +103,12 @@ func draw_strand(from: Vector2, to: Vector2, u: float) -> void:
 		g.draw_rect(Rect2(q - Vector2(1, 1), Vector2(3, 3)), Color(sheath, 0.35 * a))
 		g.draw_rect(Rect2(q, Vector2(1, 1)), Color(pink[0], a))
 
-func seat(p: Vector2) -> void:
+var seat_t := [-9.0, -9.0, -9.0]   # game time of the last seat ring per plate row: one ring per row at a time
+
+func seat(p: Vector2, ri: int) -> void:
+	if ri >= 0 and ri < 3:
+		if g.t - seat_t[ri] < 0.12 and g.t >= seat_t[ri]: return
+		seat_t[ri] = g.t
 	seats.append([p.x, p.y, 0.0])
 
 func tick(dt: float) -> void:
@@ -121,3 +126,29 @@ func draw_seats() -> void:
 		if u < 0.35:
 			g.draw_rect(Rect2(c - Vector2(0, 2), Vector2(1, 5)), pink[0])
 			g.draw_rect(Rect2(c - Vector2(2, 0), Vector2(5, 1)), pink[0])
+
+# ---------------------------------------------------------------- the same recipe on rings and glows
+# an energy ring: a faint deep halo, the coloured sheath, a hot core line that cools from white to the colour as heat
+# falls (1 hot .. 0 cool). Three solid passes, no gradients.
+func ring(c: Vector2, r: float, col: Color, deep: Color, w: float, heat: float, a: float) -> void:
+	if r <= 0.5 or a <= 0.01: return
+	var n := 96 if r > 120.0 else 64
+	g.draw_arc(c, r, 0.0, TAU, n, Color(deep, 0.28 * a), w * 2.6)
+	g.draw_arc(c, r, 0.0, TAU, n, Color(col, 0.85 * a), w * 1.3)
+	var hot := col.lerp(Color(1.0, 0.98, 0.94), clampf(heat, 0.0, 1.0))
+	g.draw_arc(c, r, 0.0, TAU, n, Color(hot, a), maxf(1.0, w * 0.45))
+
+# an energy glow (every g.glow under --energy): the stepped soft light as before, plus a sheath step and a hot
+# core in the glow's own colour lifted toward white. Enemy glows stay under the bullets: the core never goes white
+# and never past 0.75 alpha (Dec 4 rule: enemy bullets brightest)
+func glow_core(c: Vector2, r: float, col: Color) -> void:
+	if r < 3.0: return
+	# only amber/ember enemy light and cyan/blue player light take a core: a wine or violet glow lifted toward white
+	# turns pink, which is reserved for enemy bullets (art rule 6)
+	var h := col.h
+	if not ((h > 0.02 and h < 0.17) or (h > 0.45 and h < 0.68)): return
+	var q := Vector2(round(c.x), round(c.y))
+	var sh := maxf(1.0, round(r * 0.42))
+	g.draw_circle(q, sh, Color(col.lightened(0.2), minf(0.6, col.a * 0.9)))
+	var cr := maxf(1.0, round(r * 0.2))
+	g.draw_circle(q, cr, Color(col.lightened(0.5), minf(0.75, col.a * 1.5)))

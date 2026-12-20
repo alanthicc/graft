@@ -173,8 +173,12 @@ func _draw_rings() -> void:
 	for R in rings_fx:
 		var k: float = R.a / 0.7
 		var r := 20.0 + 300.0 * (1.0 - (1.0 - k) * (1.0 - k))
-		g.draw_arc(Vector2(R.x, R.y), r * 0.86, 0.0, TAU, 64, Color(Color8(0xff, 0x9a, 0xc0), 0.5 * (1.0 - k)), 10.0 * (1.0 - k) + 2.0)
-		g.draw_arc(Vector2(R.x, R.y), r, 0.0, TAU, 64, Color(1, 1, 1, 0.9 * (1.0 - k)), 5.0 * (1.0 - k) + 1.0)
+		if g.energy_on:
+			g.energy.ring(Vector2(R.x, R.y), r * 0.86, Color8(0xff, 0x9a, 0xc0), Color8(0x9a, 0x2a, 0x6a), 2.0 + 6.0 * (1.0 - k), 0.0, 0.7 * (1.0 - k))
+			g.energy.ring(Vector2(R.x, R.y), r, Color8(0xff, 0xe6, 0xf2), Color8(0xff, 0x6e, 0xc0), 1.5 + 3.5 * (1.0 - k), 1.0 - k, 1.0 - k)
+		else:
+			g.draw_arc(Vector2(R.x, R.y), r * 0.86, 0.0, TAU, 64, Color(Color8(0xff, 0x9a, 0xc0), 0.5 * (1.0 - k)), 10.0 * (1.0 - k) + 2.0)
+			g.draw_arc(Vector2(R.x, R.y), r, 0.0, TAU, 64, Color(1, 1, 1, 0.9 * (1.0 - k)), 5.0 * (1.0 - k) + 1.0)
 
 func _tick_parts(dt: float) -> void:
 	for R in rings_fx: R.a += dt

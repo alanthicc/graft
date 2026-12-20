@@ -299,6 +299,7 @@ var camp := Vector2(-1, -1)            # test only (HO-03): --camp=x:y parks the
 var shot_path := ""                    # --shot=file.png --at=S: save one frame and quit
 var shot_at := 12.0
 var og_test := -1.0
+var ogfx_test := -1.0                  # frame check: fire the Overgrowth burst itself at this time (--ogfx=T)
 var warn_sign = null                   # the boss WARNING sign (warn.gd)
 var vic_test := -1.0
 var warn_test := -1.0
@@ -641,6 +642,7 @@ func _ready() -> void:
 		elif a.begins_with("--victory="): vic_test = float(a.substr(10))   # frame check: end the stage at this time
 		elif a.begins_with("--warn="): warn_test = float(a.substr(7))   # frame check: show the Admiral's WARNING at this time
 		elif a.begins_with("--bolts="): bolt_test = float(a.substr(8))   # frame check: a fan of the Admiral's red bolts
+		elif a.begins_with("--ogfx="): ogfx_test = float(a.substr(7))
 		elif a.begins_with("--og="): og_test = float(a.substr(5))   # frame check: fill the shell at this time, let it go 4.3 s later
 		elif a == "--nostory": story_on = false
 		elif a.begins_with("--look="): set_look(int(a.substr(7)))
@@ -844,6 +846,9 @@ func _process(delta: float) -> void:
 			vic_test = -1.0
 			stage.over = true
 			start_victory(W / 2.0, 120.0, t)
+		if ogfx_test >= 0.0 and t >= ogfx_test and alive:
+			ogfx_test = -1.0
+			overgrowth(pos.x, pos.y)
 		if og_test >= 0.0 and t >= og_test and alive:
 			if plate_count() < 36:
 				for ri in 3:
@@ -852,6 +857,7 @@ func _process(delta: float) -> void:
 							var q := Plate.new()
 							q.ring = ri
 							q.slot = si
+							q.fly = 0.0   # seated at once (a test fill has no catch point to fly from)
 							rings[ri][si] = q
 			if full_t >= OVERGROW_HOLD + 0.3:
 				release(true)
@@ -1166,9 +1172,9 @@ func graft_feel(bx: float, by: float) -> void:
 	var n := minf(streak, 7)
 	rumble(0.22 + n * 0.04, 0.05 + n * 0.02, 0.06)
 
-func _plate_snap(p: Vector2) -> void:
+func _plate_snap(p: Vector2, ri: int = -1) -> void:
 	if energy_on:
-		energy.seat(p)
+		energy.seat(p, ri)
 		return
 	if parts.size() < 900:
 		part(p.x, p.y, 0.0, 0.0, 0.12, 6.0, "bloom", Color(C_BONE, 0.7))
@@ -1416,14 +1422,16 @@ func _draw_og_under() -> void:
 		var k: float = 1.0 - w.a / 0.4          # 1 at the release, 0 at its full reach (the HTML's life fraction)
 		var wr: float = w.R * (1.05 - k * 0.4)
 		draw_circle(pos, wr, Color(C_REL, k * 0.2))
-		draw_arc(pos, wr, 0.0, TAU, 72, Color(C_REL, k * 0.7), 2.0 + 4.0 * k)
+		if energy_on: energy.ring(pos, wr, C_REL, Color8(0xc8, 0x7a, 0x2a), 2.0 + 3.0 * k, k, k * 0.9)
+		else: draw_arc(pos, wr, 0.0, TAU, 72, Color(C_REL, k * 0.7), 2.0 + 4.0 * k)
 	for h in rel_halos:
 		draw_circle(pos, h.R * 1.05, Color(C_REL, 0.12 * (1.0 - h.a / 0.35)))
 	# gold rings (drawn with the boss shockwaves, under the bullets)
 	for w in og_waves:
 		var k: float = w.a / 0.9
 		var r: float = 20.0 + 260.0 * w.s * (1.0 - pow(1.0 - k, 2.4))
-		draw_arc(Vector2(w.x, w.y), r, 0.0, TAU, 72, Color(Color8(0xff, 0xd7, 0x6a), w.al * (1.0 - k)), 2.0 + 8.0 * (1.0 - k))
+		if energy_on: energy.ring(Vector2(w.x, w.y), r, Color8(0xff, 0xd7, 0x6a), Color8(0xc0, 0x6a, 0x20), 2.0 + 6.0 * (1.0 - k), 1.0 - k * 1.6, w.al * (1.0 - k))
+		else: draw_arc(Vector2(w.x, w.y), r, 0.0, TAU, 72, Color(Color8(0xff, 0xd7, 0x6a), w.al * (1.0 - k)), 2.0 + 8.0 * (1.0 - k))
 	# Overgrowth ready: a gold ring round the shell that breathes while it holds, flaring as it arms
 	if og_ready and alive:
 		var br := 0.5 + 0.5 * sin(t * 6.0)
@@ -1445,7 +1453,10 @@ func _draw_og_over() -> void:
 		if tj <= 0.0 or tj > 1.0: continue
 		var r := 20.0 + 520.0 * (1.0 - pow(1.0 - tj, 2.4))
 		var a := 1.0 - tj
-		draw_arc(Vector2(f.x, f.y), r, 0.0, TAU, 96, Color(Color8(0xb8, 0xff, 0xcf) if j == 1 else Color8(0xff, 0xd7, 0x6a), a * 0.85), 3.0 + 10.0 * a)
+		if energy_on:
+			var rc := Color8(0xb8, 0xff, 0xcf) if j == 1 else Color8(0xff, 0xd7, 0x6a)
+			energy.ring(Vector2(f.x, f.y), r, rc, Color8(0x3a, 0xa8, 0x7a) if j == 1 else Color8(0xc0, 0x6a, 0x20), 3.0 + 7.0 * a, a * 1.4 - 0.2, a)
+		else: draw_arc(Vector2(f.x, f.y), r, 0.0, TAU, 96, Color(Color8(0xb8, 0xff, 0xcf) if j == 1 else Color8(0xff, 0xd7, 0x6a), a * 0.85), 3.0 + 10.0 * a)
 	var pa := maxf(0.0, 1.0 - maxf(0.0, tt - 0.9) / 1.1)
 	for p in f.petals:
 		var r: float = 14.0 + 560.0 * ease * p.v
@@ -1455,6 +1466,7 @@ func _draw_og_over() -> void:
 		# a petal: a chunky seed on the pixel grid (no free rotation)
 		var sz: float = round(p.s)
 		draw_rect(Rect2(round(x - sz / 2.0), round(y - sz / 2.0), sz, sz), Color(OG_HUE[p.hue], pa))
+		if energy_on and sz >= 3.0: draw_rect(Rect2(round(x) - 1, round(y) - 1, 2, 2), Color(1.0, 0.97, 0.9, pa * maxf(0.0, 1.0 - k * 1.5)))
 
 func _tick_shell(dt: float) -> void:
 	for i in 3: ring_rot[i] = fmod(ring_rot[i] + RING_SPIN[i] * dt, TAU)
@@ -1462,7 +1474,7 @@ func _tick_shell(dt: float) -> void:
 		for g in rings[ri]:
 			if g != null and g.fly > 0.0:
 				g.fly = maxf(0.0, g.fly - dt)
-				if g.fly <= 0.0 and alive: _plate_snap(slot_pos(g.ring, g.slot))
+				if g.fly <= 0.0 and alive: _plate_snap(slot_pos(g.ring, g.slot), ri)
 	var pc := plate_count()
 	if pc == 36 and full_t == 0.0 and alive: audio_cue("full_graft")
 	full_t = full_t + dt if pc == 36 else 0.0
@@ -2690,6 +2702,7 @@ func glow(c: Vector2, r: float, col: Color) -> void:
 	var R := maxi(2, int(round(r * 1.5)))
 	var tl := Vector2(round(c.x) - R, round(c.y) - R)
 	draw_texture_rect(_glow_t(R), Rect2(tl, Vector2(R * 2, R * 2)), false, Color(col.lightened(0.22), col.a))
+	if energy_on: energy.glow_core(c, r, col)
 
 func _draw_laser(h: Laser) -> void:
 	var e := beam_ends(h)
