@@ -74,6 +74,8 @@ func reset_run() -> void:
 	lock_on = null
 	lock_t = 0.0
 	pk_rings.clear()
+	strikes.clear()
+	sword_glints.clear()
 	pk_flash = 0.0
 	for q in 10:
 		sp_u[q] = 0.0
@@ -673,6 +675,7 @@ func _pierce_hits(s) -> void:
 			return
 		s.done.append(f)
 		_land(s, f, s.dmg, true)
+		_spear_strike(s, f)
 
 func tick_bolts(dt: float) -> void:
 	var keep: Array = []
@@ -748,6 +751,7 @@ func _straight(s, r: Array, tail: float, wide: float) -> void:
 
 func draw_bolts() -> void:
 	var r := ramp()
+	if g.talon_fx: _find_spear_ahead()
 	for s in g.bolts:
 		var c := Vector2(s.x, s.y)
 		match s.kind:
@@ -819,6 +823,7 @@ func draw_bolts() -> void:
 			"leech", "leechmaw":
 				_draw_leech(s, r)
 	_draw_pk()
+	if g.talon_fx: _draw_strikes()
 	if g.gun_fx: _draw_sword_glints(r)
 	_draw_lock_reticle()
 	_draw_drones()
@@ -1081,40 +1086,25 @@ func _draw_talon_fx(s, r: Array) -> void:
 	if s.sd == 0.0:
 		_straight(s, r, 28.0, 1.0)
 		return
-	# T2's outer pair: short heavy round-nosed slugs, the front one longer, so the pair reads beside the long inner
-	# bolts at game size without being another arrow (bronze rings are kept for T3 and the Focus spear)
+	# T2's outer pair: two short heavy slugs in the energy recipe (baked stepped bands, rounded front, cooling with
+	# age), the front one longer, so the pair reads beside the long inner bolts at game size without being an arrow
 	var f := _fwd(s)
-	var head := Vector2(s.x, s.y) + f * 5.0
-	g.glow(head - f * 6.0, 7.0, Color(r[2], 0.3))
-	for k in 2:
-		var top: Vector2 = head - f * (k * 15.0)
-		var ln := 11.0 if k == 0 else 6.0
-		var bot: Vector2 = top - f * ln
-		_line(top, bot, 6.4, Color(r[4].darkened(0.4), 0.9))
-		_dome(top, f, 3.3, Color(r[4].darkened(0.4), 0.9))
-		_line(top, bot, 4.6, r[2])
-		_dome(top, f, 2.4, r[2])
-		_line(top, bot + f * 1.5, 1.8, r[1])
-		g.draw_circle(top, 1.3, r[0])
+	var head := Vector2(s.x, s.y) + f * 8.0
+	g.energy.draw_bolt_at(head, f, s.age, r, 9, 18)
+	g.energy.draw_bolt_at(head - f * 17.0, f, s.age + 0.08, r, 7, 11)
 
 func _draw_lance_fx(s, r: Array) -> void:
-	# T3's alternate-volley lance: a heavy blunt slug with a round hot nose and two bronze hoops stacked behind it
-	# that slide back down the shaft in turn, so its cadence reads at game size
+	# T3's alternate-volley lance: a wide heavy energy slug (the baked recipe's rounded hot front) with two bronze
+	# hoops stacked behind its head that slide back down it in turn, so its cadence reads at game size
 	var f := _fwd(s)
-	var head := Vector2(s.x, s.y) + f * 3.0   # nose 7 px ahead, like today's bolt head
+	var head := Vector2(s.x, s.y) + f * 7.0   # where today's bolt head sits
 	var rc := _ring_cols()
-	g.glow(head - f * 4.0, 10.0, Color(r[2], 0.35))
-	_line(head, head - f * 28.0, 4.0, Color(r[4].darkened(0.4), 0.8))
-	_line(head, head - f * 28.0, 2.2, r[2])
-	_line(head, head - f * 20.0, 1.0, r[1])
-	g.draw_circle(head, 4.6, Color(r[4].darkened(0.45), 0.95))
-	g.draw_circle(head, 3.6, r[2])
-	g.draw_circle(head + f * 0.6, 2.4, r[1])
-	g.draw_circle(head + f * 1.0, 1.2, r[0])
+	g.energy.draw_bolt_at(head, f, s.age, r, 13, 40)
+	g.energy.glow_core(head + f * -3.0, 7.0, Color(r[2], 0.5))
 	for k in 2:
 		var u: float = fmod(s.age * 4.0 + k * 0.5, 1.0)
-		var cp := head - f * (6.0 + u * 18.0)
-		_hoop(cp, f, 4.8 - 1.2 * u, 1.7 - 0.4 * u, Color(rc[0], 1.0 - u * 0.8), Color(rc[1], 0.8 - u * 0.6), 1.2)
+		var cp := head - f * (8.0 + u * 20.0)
+		_hoop(cp, f, 6.2 - 1.4 * u, 2.0 - 0.5 * u, Color(rc[0], 1.0 - u * 0.8), Color(rc[1], 0.8 - u * 0.6), 1.2)
 
 func _hoop(c: Vector2, f: Vector2, rx: float, ry: float, front: Color, back: Color, w: float) -> void:
 	# a ring round a shaft flying along f, seen at a slant: the back half first, then the front over the shaft
@@ -1125,45 +1115,130 @@ func _hoop(c: Vector2, f: Vector2, rx: float, ry: float, front: Color, back: Col
 		var an := PI * i / 12.0
 		bk.append(c + n * cos(an) * rx - f * sin(an) * ry)
 		fr.append(c + n * cos(an) * rx + f * sin(an) * ry)
+	# the energy ring recipe: a deep faint halo, the colour, then a hot line lifted toward white on the front half
+	g.draw_polyline(bk, Color(back, back.a * 0.3), w * 2.4)
 	g.draw_polyline(bk, back, w)
+	g.draw_polyline(fr, Color(back, front.a * 0.3), (w + 0.6) * 2.4)
 	g.draw_polyline(fr, front, w + 0.6)
+	g.draw_polyline(fr, Color(front.lerp(Color(1.0, 0.97, 0.9), 0.55), front.a), maxf(1.0, (w + 0.6) * 0.45))
 
-func _draw_spear_fx(s, r: Array) -> void:
-	# Focus: a compressed lance, not a white tube. A dark channel, three strands with dark gaps between them, a
-	# narrow hot spine and a hard wedge head. The charged spear (every third Focus volley, looks only) is shorter and
-	# denser and carries thick hoops that ride down it and tighten.
-	var f := _fwd(s)
+var spear_ahead := {}   # draw-time only: each TALON Focus spear -> the spear just ahead of it in the same column
+
+func _find_spear_ahead() -> void:
+	# which spears lead their stream (no spear one volley ahead of them): only those wear the hot front glow
+	spear_ahead.clear()
+	var sp := []
+	for s in g.bolts:
+		if s.kind == "spear" and s.tw and not s.dead: sp.append(s)
+	for s in sp:
+		var best = null
+		var bd := 999.0
+		for o in sp:
+			if o == s: continue
+			var dy: float = s.y - o.y
+			if dy > 10.0 and dy < 95.0 and absf(o.x - s.x) < 16.0 and dy < bd:
+				bd = dy
+				best = o
+		if best != null: spear_ahead[s] = best
+
+func _eband(a: Vector2, b: Vector2, w: float, r: Array, al: float) -> void:
+	# a straight stretch in the energy recipe's stepped bands (the cool bake's widths and alphas), for the wake
+	g.draw_line(a, b, Color(r[4], 0.42 * al), w)
+	g.draw_line(a, b, Color(r[3], 0.78 * al), w * 0.78)
+	g.draw_line(a, b, Color(r[2], al), w * 0.5)
+	g.draw_line(a, b, Color(r[1], al), w * 0.3)
+	g.draw_line(a, b, Color(r[0], al), maxf(1.0, w * 0.12))
+
+func _spear_strands(s, r: Array, from: Vector2, to: Vector2, nst: int, amp: float, al: float) -> void:
+	# the strands take their phase from where they are in the moving stream, not from each spear, so they run on
+	# unbroken from one spear's wake into the next
+	var d := to - from
+	var ln := d.length()
+	if ln < 1.0: return
+	var f := d / ln
 	var n := Vector2(-f.y, f.x)
-	var head := Vector2(s.x, s.y) + f * 2.0   # tip 9 px ahead; contact runs from the bolt back 18 px
-	var rc := _ring_cols()
-	# the tier when fired shows in the spear: one strand at T1, a double helix at T2, the full braid at T3,
-	# and the wedge grows a little with it (damage is untouched)
-	var nst: int = clampi(s.tr, 1, 3)
-	var L := 34.0 if s.charged else 38.0 + 3.0 * nst
-	var amp := 2.6 if s.charged else 3.4
-	g.glow(head - f * 8.0, 11.0 if s.charged else 8.0, Color(r[2], 0.4 if s.charged else 0.28))
-	_line(head - f * 2.0, head - f * L, 9.0 if s.charged else 8.0, Color(r[4].darkened(0.55), 0.85))
+	var steps := int(ln / 2.0) + 1
 	for k in nst:
 		var pts := PackedVector2Array()
-		for j in int(L / 2.0):
-			var dist := j * 2.0 + 2.0
-			var w: float = sin(s.age * 10.0 - dist * TAU / (14.0 if s.charged else 18.0) + k * TAU / float(nst)) * amp
-			pts.append(head - f * dist + n * w)
-		g.draw_polyline(pts, r[2] if k != 1 else r[1], 1.3)
-	_line(head - f * 2.0, head - f * (L - 8.0), 1.4 if s.charged else 1.0, r[0])
-	# a blunt pressure front instead of a point: a dark rimmed dome, a hot core and a thin curved shock ahead of it
-	var fr := (4.0 if s.charged else 3.2) + 0.4 * (nst - 2)
-	var front := head + f * 3.0
-	_dome(front, f, fr + 1.3, Color(r[4].darkened(0.5), 0.95))
-	_dome(front, f, fr, r[1])
-	g.draw_circle(front + f * 0.5, fr * 0.5, r[0])
-	var sa := atan2(f.y, f.x)
-	g.draw_arc(front - f * 1.0, fr + 3.5, sa - 0.9, sa + 0.9, 9, Color(r[1], 0.55), 1.0)
+		for j in steps + 1:
+			var p := from + f * minf(ln, j * 2.0)
+			var xi: float = p.y - s.vy * g.t
+			var w: float = sin(xi * TAU / 18.0 + g.t * 7.0 + k * TAU / float(nst)) * amp
+			pts.append(p + n * w)
+		g.draw_polyline(pts, Color(r[4], 0.6 * al), 2.4)
+		g.draw_polyline(pts, Color(r[1] if k != 1 else r[0], al), 1.0)
+
+func _draw_spear_fx(s, r: Array) -> void:
+	# Focus: a compressed lance in the energy recipe, not a chain (Pat note42). Each spear is a wide baked energy bolt
+	# (white-hot spine, the gun's colour in stepped bands, a rounded hot front, cooling with age) whose trail runs back
+	# over the path it has just cut, about one volley's travel long, so a held stream overlaps into one lance even
+	# while the ship moves (each trail is that spear's own path; nothing is drawn where no spear has been). 1/2/3
+	# thin strands run over it by the tier it was fired at; only the stream's front wears the hot glow. The charged
+	# spear (every third Focus volley, looks only) is wider and hotter and carries bronze hoops that ride down it.
+	var f := _fwd(s)
+	var head := Vector2(s.x, s.y) + f * 7.0   # the rounded front where today's spear head sits
+	var rc := _ring_cols()
+	var nst: int = clampi(s.tr, 1, 3)
+	# the bake fades over its back half, so 105 px of bolt shows about one volley's travel (70 px) of solid trail
+	var trail: float = minf(105.0, 14.0 + s.age * 1000.0)   # never behind the muzzle it left
+	var L := int(trail)
+	var W := (19 if s.charged else 14) + (nst - 2) * 2
+	var amp := 2.6 if s.charged else 3.4
+	g.energy.draw_bolt_at(head, f, s.age, r, W, L)
+	_spear_strands(s, r, head - f * 3.0, head - f * trail * 0.7, nst, amp, 0.9)
+	if not spear_ahead.has(s):
+		g.energy.glow_core(head - f * 3.0, 10.0 if s.charged else 8.0, Color(r[2], 0.6))
+		g.glow(head - f * 4.0, 12.0, Color(r[2], 0.35))
 	if s.charged:
+		g.glow(head - f * 12.0, 14.0, Color(r[1], 0.25))
 		for k in nst:
-			var d: float = fmod(s.age * 70.0 + k * 11.0, L)
-			var u := d / L
-			_hoop(head - f * (4.0 + d), f, 7.0 - 2.5 * u, 2.4 - 0.8 * u, Color(rc[0], 1.0 - u * 0.7), Color(rc[1], 0.8 - u * 0.5), 1.6)
+			var d: float = fmod(s.age * 70.0 + k * 13.0, 40.0)
+			var u := d / 40.0
+			_hoop(head - f * (5.0 + d), f, 7.5 - 2.5 * u, 2.4 - 0.8 * u, Color(rc[0], 1.0 - u * 0.7), Color(rc[1], 0.8 - u * 0.5), 1.4)
+
+# a spear strike you can see and feel (Pat note43, Dec 19): an entry compression flash with shards thrown out
+# sideways and a short burst on along the spear's line, a bronze shock ring on the charged spear; a low thud (a
+# crack on the charged one) and a short rumble pulse. Visuals follow talon_fx, sound and rumble follow talon_feel.
+# All rate-capped, drawn under the enemy bullets, and none of it touches damage or contact.
+var strikes: Array = []          # {x, y, t0, ch}
+var strike_rumble_t := -9.0
+
+func _spear_strike(s, f) -> void:
+	if s.kind != "spear" or not s.tw or demo: return
+	if g.talon_fx and strikes.size() < 10:
+		strikes.append({"x": s.x, "y": s.y, "t0": g.t, "ch": s.charged})
+		var r := ramp()
+		for sd in [-1.0, 1.0]:
+			for i in 2:
+				g.part(s.x, s.y, sd * g.fxr.randf_range(140.0, 260.0), g.fxr.randf_range(-120.0, 20.0), 0.16, 2.0, "spark", r[1] if i == 0 else r[0])
+		g.part(s.x, s.y - 4.0, g.fxr.randf_range(-20.0, 20.0), -320.0, 0.12, 2.0, "spark", r[0])
+	if g.talon_feel:
+		g.sfx.play("tl_crack" if s.charged else "tl_thud", 0.7 if s.charged else 0.5, 0.05, 1.0, 60)
+		if g.t - strike_rumble_t >= (0.09 if not s.charged else 0.05):
+			strike_rumble_t = g.t
+			if s.charged: g.rumble(0.45, 0.35, 0.07)
+			else: g.rumble(0.25, 0.0, 0.04)
+
+func _draw_strikes() -> void:
+	var rc := _ring_cols()
+	var r := ramp()
+	var keep: Array = []
+	for q in strikes:
+		var age: float = g.t - q.t0
+		var life := 0.16 if q.ch else 0.1
+		if age < 0.0 or age > life: continue
+		keep.append(q)
+		var k: float = 1.0 - age / life
+		var c := Vector2(q.x, q.y)
+		g.glow(c, 9.0 * k + 3.0, Color(r[2], 0.45 * k))
+		g.energy.glow_core(c, 9.0 * k + 3.0, Color(r[2], 0.6 * k))
+		g.energy.ring(c, 3.0 + 9.0 * (1.0 - k), r[2], r[4], 1.2, k, k)
+		g.draw_circle(c, 1.8 * k, Color(r[0], k))
+		for sd in [-1.0, 1.0]:
+			_line(c + Vector2(sd * 3.0, 0), c + Vector2(sd * (6.0 + 10.0 * (1.0 - k)), -2.0), 1.4, Color(r[1], k))
+		if q.ch:
+			_hoop(c, Vector2(0, -1), 5.0 + 10.0 * (1.0 - k), 1.8 + 2.5 * (1.0 - k), Color(rc[0], k), Color(rc[1], 0.8 * k), 1.6)
+	strikes = keep
 
 func _draw_spear_charge() -> void:
 	# the charged beat at the muzzle (gun_fx only): a bronze or yellow hoop snaps in round the nose and four short

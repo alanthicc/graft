@@ -15,6 +15,7 @@ const FILES := ["sx_armor_deflect.mp3", "sx_big_enemy.mp3", "sx_enemy_hit.mp3", 
 	"bio_medal0.wav", "bio_medal1.wav", "bio_medal2.wav", "bio_coin.wav", "bio_cancel.wav",
 	"bio_blip_wren.wav", "bio_blip_maro.wav", "bio_fold_in.wav", "bio_fold_out.wav",
 	"bio_laser_charge.wav", "bio_laser_fire.wav", "bio_alarm.wav",
+	"tl_thud.wav", "tl_crack.wav",   # TALON spear strikes (synthesized here, Dec 20; Pat note43)
 	"vo_warning.mp3", "vo_overgrowth.mp3", "vo_overgrowth_ready.mp3", "vo_chain1.mp3", "vo_chain2.mp3",
 	"vo_chain3.mp3", "vo_chain4.mp3", "vo_chain5.mp3", "vo_chain6.mp3", "vo_chain7.mp3", "vo_chain8.mp3",
 	"vo_chain9.mp3", "vo_chain_max.mp3", "vo_chain_lost.mp3", "vo_full_graft.mp3", "vo_last_ship.mp3",

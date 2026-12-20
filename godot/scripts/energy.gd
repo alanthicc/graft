@@ -96,6 +96,19 @@ func draw_bolt(s, r: Array, w: int, l0: int) -> void:
 	g.draw_texture(tex, Vector2(-w * 0.5, 0.0))
 	g.draw_set_transform(Vector2(-round(g.pan), 0) + g.draw_sk)
 
+# the same baked bolt placed by its head point and heading, for drawn shots that are not one bolt each (the TALON
+# lance's wake and slugs): head is where the rounded front sits, age picks the hot/warm/cool bake
+func draw_bolt_at(head: Vector2, fwd: Vector2, age: float, r: Array, w: int, l: int) -> void:
+	var t := 0
+	for i in 3:
+		if age >= HOT[i]: t = i
+	var tex := _bake(r, w, l, t)
+	var a := atan2(fwd.x, -fwd.y)
+	var h := Vector2(round(head.x), round(head.y))
+	g.draw_set_transform(h + Vector2(-round(g.pan), 0) + g.draw_sk, a, Vector2.ONE)
+	g.draw_texture(tex, Vector2(-w * 0.5, 0.0))
+	g.draw_set_transform(Vector2(-round(g.pan), 0) + g.draw_sk)
+
 # a plate in flight: a strand from the catch point to where the plate is now, pink at the catch, bone at the plate
 func draw_strand(from: Vector2, to: Vector2, u: float) -> void:
 	var pink: Array = g.GRAFT_PINK
