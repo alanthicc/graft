@@ -687,6 +687,7 @@ func _ready() -> void:
 			talon_gem = true
 			talon_beam = true
 		elif a == "--talonr2": talon_r2 = true
+		elif a == "--notalonr2": talon_r2 = false
 		elif a == "--notalonbeam":
 			talon_gem = false
 			talon_beam = false
@@ -2520,7 +2521,7 @@ var energy_on := true
 var gun_fx := false           # gun look proofs (#17 notes 33-41): --gunfx, test only until Pat picks each family (SHEAR now)
 var talon_fx := true          # the new TALON look (team-agreed, Pat flies it in the Dec 19 build): --notalonfx for the old one
 var talon_beam := true        # (default on from Dec 20 build; --notalonbeam for the old spears) TALON Focus as one continuous swaying beam through the spears in flight (Pat Dec 20 9:18 AM): --talonbeam
-var talon_r2 := false        # Pat notes 44-48 (Dec 20): aura fades up the beam + motes, one shot inside, T3 surge and throb, wider open side pair: --talonr2
+var talon_r2 := true         # (on from Dec 20 10:16 AM build; --notalonr2 for the 0fc0ef00 look) Pat notes 44-48 (Dec 20): aura fades up the beam + motes, one shot inside, T3 surge and throb, wider open side pair: --talonr2
 var talon_gem := true         # TALON Focus spear from Pat's Gemini lance sprites (Dec 19 21:03 CST) instead of the bake: --talongem
 var talon_feel := true        # TALON spear strikes: thud, crack and rumble pulse (Pat note43): --notalonfeel turns them off
 var tier_hud := false         # test only (--tierhud): prints plates, tier and Focus on screen for proof clips

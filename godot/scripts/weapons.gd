@@ -1346,7 +1346,7 @@ func _beam_motes(curve: PackedVector2Array, pw: int, r: Array) -> void:
 			g.fxr.randf_range(1.4, 2.8), "ember", r[0] if g.fxr.randf() < 0.45 else r[1])
 
 func _t3_feel() -> void:
-	if demo: return
+	if demo or g.paused or not g.alive: return   # no throb or surge under the pause menu or after a death (Muse review)
 	# Pat Dec 20 10:01 AM: the power is felt the moment Focus brings the beam on; heaviest at T3
 	var up := beam_tier > 0
 	if up and not beam_was and g.t - surge_t > 1.0:
@@ -1373,7 +1373,7 @@ func _draw_surges(r: Array) -> void:
 		var age: float = g.t - q.t0
 		if age > 0.4: continue
 		keep.append(q)
-		var k: float = (1.0 - age / 0.4) * float(q.get("k", 1.0))
+		var k: float = (1.0 - age / 0.4) * float(q.get("k", 1.0)) * g.menus.flash_k()   # FLASHES SOFT dims it (Muse review)
 		var c: Vector2 = g.pos + Vector2(0, -22)
 		# the shock ring off the hull
 		g.energy.ring(c, 10.0 + 70.0 * (1.0 - k), r[2], r[4], 2.0, k, k)
