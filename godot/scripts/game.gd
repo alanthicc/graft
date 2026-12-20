@@ -706,6 +706,7 @@ func _ready() -> void:
 		elif a == "--shearlong": shear_long = true
 		elif a == "--shearshort": shear_long = false
 		elif a == "--botclose": bot_close = true
+		elif a == "--botpark": bot_park = true
 		elif a.begins_with("--maink="):
 			var ms := a.substr(8).split(",")
 			if ms.size() == 3: main_k_test = [1.0, float(ms[0]), float(ms[1]), float(ms[2])]
@@ -2162,6 +2163,7 @@ func _bot_input() -> void:
 		if tgt == null or f.y > tgt.y: tgt = f
 	if tgt != null: home.x = clampf(tgt.x + sin(t * 0.7) * 14.0, 20.0, 340.0)
 	if bot_close and tgt != null: home.y = clampf(tgt.y + 115.0, 200.0, 600.0)   # test: sit in sword reach
+	if bot_park: home = Vector2(180.0, 560.0)   # test: parked at the bottom centre, never aiming (SEEKER camping check)
 	for fo in [false, true]:
 		for dx in [-1, 0, 1]:
 			for dy in [-1, 0, 1]:
@@ -2433,6 +2435,25 @@ func _run_fixtures() -> void:
 	var side = gun_foe.call(pos.x + 90.0, pos.y - 220.0)
 	for i in 180: sim(STEP)
 	_check("SEEKER darts steer onto a foe off to the side", side.hp < 999.0)
+	# SEEKER coverage evidence (Muse/ChatGPT, #17): eight still prey spread over the upper screen, the ship parked under
+	# them; when each first gets bitten, and how the open hunters' claims spread over them 0.3 s in. Reported, not checked.
+	for cv in [[6, false], [18, false], [30, false], [30, true]]:
+		_reset(); weapons.set_idx(2); fill.call(int(cv[0])); in_focus = bool(cv[1]); focus = bool(cv[1])
+		var prey := []
+		for k in 8: prey.append(gun_foe.call(30.0 + 300.0 * k / 7.0, 90.0 + (k % 3) * 110.0))
+		var first := {}
+		var claims := []
+		for i in 360:
+			sim(STEP)
+			for k in 8:
+				if not first.has(k) and prey[k].hp < 999.0: first[k] = (i + 1) * STEP
+			if i == 35:
+				var m: Dictionary = weapons._lock_claims()
+				for k in 8: claims.append(int(m.get(prey[k], 0)))
+		var ts := []
+		for k in 8: ts.append("%.2f" % float(first.get(k, -1.0)))
+		print("HIGH ORBIT SEEKCOV tier=%d focus=%s first_bite=%s covered=%d/8 claims@0.3s=%s" % [weapons.tier(), str(cv[1]), ", ".join(ts), first.size(), str(claims)])
+	in_focus = false; focus = false
 	_reset(); weapons.set_idx(3); fill.call(6)
 	var far = gun_foe.call(pos.x + 40.0, pos.y - 280.0)
 	for i in 120: sim(STEP)
@@ -2622,6 +2643,7 @@ var talon_fx := true          # the new TALON look (team-agreed, Pat flies it in
 var talon_beam := true        # (default on from Dec 20 build; --notalonbeam for the old spears) TALON Focus as one continuous swaying beam through the spears in flight (Pat Dec 20 9:18 AM): --talonbeam
 var shear2 := true           # (on from Dec 20 11:11 AM build, Pat 'sure lets see it'; --noshear2 for today's) SHEAR redesign look (Pat notes 37-38, Dec 20): sickle-blade fan, energy sword on Focus: --shear2
 var sword_len_test: Array = []
+var bot_park := false    # test: --botpark, the bot holds the bottom centre (it still dodges; with --god it never moves)
 var bot_close := false   # test: --botclose, the bot sits about 115 px under its target (in sword reach)
 var main_k_test: Array = []   # test: SHEAR's twin main shot damage in Focus by tier, --maink=a,b,c
 var shear_long := true       # Pat note54 (Dec 20 11:24 AM): the T3 sword grows longer; --shearshort for today's reach at every tier      # SHEAR sword 60/80/100 px by tier (reach past today's scythes): --shearlong; default matches today's reach

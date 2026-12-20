@@ -21,6 +21,7 @@ var bank_imp := 0.0
 var fwd := 0.0
 var side := 0.0
 var fire_t := -9.0
+var mz_pts: Array = []           # where the prongs' flash drew this frame (weapons.gd lights them, note72)
 var vol := 0
 var lock_t := -9.0
 var foc_t := -9.0
@@ -469,6 +470,7 @@ func _muzzle(X: float, Y: float, k: String) -> void:
 		var tp: Array = T[i]
 		var x := X + jr(tp[0] - 0.5)
 		var y := Y + jr(tp[1])
+		mz_pts.append(Vector2(x, y))
 		# a bigger, brighter flash (Pat's note Dec 19: "more muzzle flash")
 		if st < 2: g.glow(Vector2(x, y - 2), [9.0, 6.0][st] + 2.0 * big, Color(M[1], [0.55, 0.3][st]))
 		if st == 0:
@@ -689,6 +691,7 @@ func _pearls(X: float, Y: float, far: bool) -> void:
 
 # ---------------------------------------------------------------- drawing the ship
 func draw(blink: bool) -> bool:
+	mz_pts.clear()
 	if not ok(): return false
 	var X := jr(g.pos.x)
 	var Y := jr(g.pos.y)

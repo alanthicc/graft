@@ -1251,6 +1251,9 @@ func draw_muzzle(origin: Vector2, sc: float = 1.0) -> void:
 		return
 	var r := ramp()
 	_emitter_flashes(origin, sc, r)
+	# one flash at the prongs, not two: in play the rig draws it at its real tips in the gun's colours (note72);
+	# this fixed-place one stays for the hangar's big ship and for poses the rig doesn't flash (rolls)
+	if sc == 1.0 and g.hunter != null and not g.hunter.mz_pts.is_empty(): return
 	var mz: Array = gun().mz
 	var extra := leech_depth if idx == 5 else 0
 	var spike := int(mz[0]) + 3 + extra
@@ -1281,7 +1284,12 @@ func draw_muzzle_light(node: CanvasItem) -> void:
 	var st := 0 if muzzle_age < 0.022 else (1 if muzzle_age < 0.044 else 2)
 	var fade: float = [1.0, 0.6, 0.25][st]
 	var tex: Texture2D = node.soft
-	var pts: Array = [Vector3(-2.0, -49.0, 1.2), Vector3(2.0, -49.0, 1.2)]
+	# the prongs where the rig drew them this frame (bank and fold move them), else the nose
+	var pts: Array = []
+	if g.hunter != null and not g.hunter.mz_pts.is_empty():
+		for q in g.hunter.mz_pts: pts.append(Vector3(q.x - g.pos.x, q.y - 2.0 - g.pos.y, 1.2))
+	else:
+		pts = [Vector3(-2.0, -49.0, 1.2), Vector3(2.0, -49.0, 1.2)]
 	for f in flashes: pts.append(f)
 	for f in pts:
 		var c := Vector2(g.pos.x + f.x, g.pos.y + f.y)
