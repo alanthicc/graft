@@ -124,11 +124,11 @@ func _light_ring_tex(rx: int, ry: int) -> Texture2D:
 	cache[key] = it
 	return it
 
-func draw_light_ring(c: Vector2, rx: float, ry: float, a: float) -> void:
+func draw_light_ring(c: Vector2, rx: float, ry: float, a: float, ang: float = 0.0) -> void:
 	if a <= 0.02: return
 	var tex := _light_ring_tex(maxi(3, int(round(rx))), maxi(1, int(round(ry))))
 	var q := Vector2(round(c.x), round(c.y))
-	g.draw_set_transform(q + Vector2(-round(g.pan), 0) + g.draw_sk, 0.0, Vector2.ONE)
+	g.draw_set_transform(q + Vector2(-round(g.pan), 0) + g.draw_sk, ang, Vector2.ONE)
 	g.draw_texture(tex, -tex.get_size() * 0.5, Color(1, 1, 1, a))
 	g.draw_set_transform(Vector2(-round(g.pan), 0) + g.draw_sk)
 

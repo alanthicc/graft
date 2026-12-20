@@ -755,7 +755,10 @@ func _straight(s, r: Array, tail: float, wide: float) -> void:
 func draw_bolts() -> void:
 	var r := ramp()
 	if g.talon_fx: _find_spear_ahead()
-	if g.talon_beam: _draw_beams(r)
+	# the beam is drawn only while Focus is held: the frame it lets go, the spears still in flight show as themselves
+	# (Muse review: the beam breaks the frame Focus releases)
+	if g.talon_beam and g.focus: _draw_beams(r)
+	else: beam_curves.clear()
 	for s in g.bolts:
 		var c := Vector2(s.x, s.y)
 		match s.kind:
@@ -1153,7 +1156,7 @@ func _draw_spear_fx(s, r: Array) -> void:
 	var trail: float = minf(140.0, 14.0 + s.age * 1000.0)   # never behind the muzzle it left
 	var L := int(minf(trail, 105.0))
 	var W: int = [10, 14, 18][nst - 1] + (4 if s.charged else 0)
-	if g.talon_beam: return   # drawn as one beam per stream (_draw_beams)
+	if g.talon_beam and g.focus: return   # drawn as one beam per stream (_draw_beams) while Focus is held
 	if g.talon_gem:
 		_draw_spear_gem(s, r, head, f, nst, trail)
 		return
@@ -1197,6 +1200,19 @@ func _draw_halos() -> void:
 		var u: float = age / HALO_LIFE
 		var cp := Vector2(q.x, q.y - HALO_V * age)
 		var a: float = pow(1.0 - u, 1.4)   # fades gently from the moment it leaves the muzzle
+		var tang := 0.0
+		if g.talon_beam:
+			# it rides the beam at its own slower speed: sample the beam's centre at its height and lean with it
+			# (ChatGPT review: independent motion, not detachment); with no beam under it, it fades out fast
+			var hit = _beam_at(cp.y, q.x)
+			if hit != null:
+				q.x = hit[0].x
+				cp.x = q.x
+				tang = atan2(hit[1].x, -hit[1].y)
+				q.erase("lost0")
+			else:
+				if not q.has("lost0"): q.lost0 = g.t
+				a *= clampf(1.0 - (g.t - q.lost0) / 0.08, 0.0, 1.0)
 		# a circle of light, not a drawn ring (Pat, Dec 20 9:10 AM: "a bit too literal. I'd prefer them as circles
 		# of light"): a baked hoop of bronze light, hot on its near side, opening a little as it climbs
 		var rx: float = (18.0 if q.tier == 2 else 24.0) * (1.0 + 0.3 * u)
@@ -1204,7 +1220,7 @@ func _draw_halos() -> void:
 		# hotter (Pat's reference, Dec 20 9:13 AM): a white-hot line with a wide warm glow, a bright flare where it
 		# crosses the lance
 		g.glow(cp, rx * 1.1, Color(1.0, 0.55, 0.2, 0.22 * a))
-		g.energy.draw_light_ring(cp, rx, ry, a)
+		g.energy.draw_light_ring(cp, rx, ry, a, tang)
 		g.energy.glow_core(cp + Vector2(0, ry), 7.0, Color(1.0, 0.62, 0.25, 0.75 * a))
 	halos = keep
 
@@ -1279,7 +1295,26 @@ func _catmull(p0: Vector2, p1: Vector2, p2: Vector2, p3: Vector2, t: float) -> V
 	var t3 := t2 * t
 	return 0.5 * ((2.0 * p1) + (-p0 + p2) * t + (2.0 * p0 - 5.0 * p1 + 4.0 * p2 - p3) * t2 + (-p0 + 3.0 * p1 - 3.0 * p2 + p3) * t3)
 
+var beam_curves: Array = []   # this frame's beam centrelines (rear to front), for the halos to ride
+
+func _beam_at(y: float, near_x: float):
+	# the point and heading of the beam nearest near_x at height y, or null when no beam passes there
+	var best = null
+	var bd := 40.0
+	for cv in beam_curves:
+		for i in cv.size() - 1:
+			var a: Vector2 = cv[i]
+			var b: Vector2 = cv[i + 1]
+			if (y - a.y) * (y - b.y) > 0.0 or absf(a.y - b.y) < 0.01: continue
+			var t := (y - a.y) / (b.y - a.y)
+			var p := a.lerp(b, t)
+			if absf(p.x - near_x) < bd:
+				bd = absf(p.x - near_x)
+				best = [p, (b - a).normalized()]
+	return best
+
 func _draw_beams(r: Array) -> void:
+	beam_curves.clear()
 	if gem_tex.is_empty():
 		for i in 3: gem_tex.append(load("res://art/fx_talon_lance%d.png" % (i + 1)))
 		gem_halo = load("res://art/fx_talon_halo.png")
@@ -1312,6 +1347,7 @@ func _draw_beams(r: Array) -> void:
 			var steps := maxi(1, int(p1.distance_to(p2) / 8.0))
 			for k in steps: curve.append(_catmull(p0, p1, p2, p3, float(k) / float(steps)))
 		curve.append(pts[pts.size() - 1])
+		beam_curves.append(curve)
 		var front: Vector2 = curve[curve.size() - 1]
 		var ffwd: Vector2 = (front - curve[maxi(0, curve.size() - 2)]).normalized() if curve.size() > 1 else f0
 		var gk := 1.0 + 0.35 * (nst - 1)
