@@ -1287,7 +1287,7 @@ func _sword_cradle(base: Vector2, w: float, t: int, k: float, r: Array) -> void:
 	var flex: float = sin(PI * clampf(sa / 0.07, 0.0, 1.0)) * 3.0 if sa < 0.07 else 0.0
 	var sh: Vector2 = g.pos + Vector2(0, -2)
 	for layer in (1 if t < 2 else 2):
-		var spread: float = 15.0 - 5.0 * layer
+		var spread: float = 15.0 - 4.0 * layer   # inner pair stays clear of the heart (Muse)
 		for sd in [-1.0, 1.0]:
 			var p0: Vector2 = sh + Vector2(sd * spread, 2.0 + 3.0 * layer)
 			var p1: Vector2 = g.pos + Vector2(sd * (spread + 5.0 + flex), -16.0 - 2.0 * layer)
@@ -1301,6 +1301,10 @@ func _sword_cradle(base: Vector2, w: float, t: int, k: float, r: Array) -> void:
 				pts.append(q)
 			if pts.size() > 1:
 				g.energy.poly(pts, 1.6 - 0.4 * layer, r, (0.85 - 0.25 * layer) * k)
+				# energy runs from the root up into the blade, quicker right after a pulse (ChatGPT)
+				var run: float = fposmod(g.t * (1.3 + 2.2 * exp(-sa * 6.0)) + 0.5 * layer + (0.25 if sd > 0.0 else 0.0), 1.0)
+				var mi: int = int(run * float(pts.size() - 1))
+				g.energy.glow_core(pts[mi], 1.6, Color(r[2], 0.8 * k))
 				if t >= 3: g.glow(pts[pts.size() / 2], 6.0, Color(r[2], 0.25 * k))
 	g.energy.glow_core(base + Vector2(0, 2), 3.0 + t, Color(r[1], 0.6 * k))
 
