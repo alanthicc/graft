@@ -192,13 +192,14 @@ func _tick_medals(dt: float) -> void:
 			b.vx = -absf(b.vx)
 		if b.y > g.H + 10.0:
 			# One consolidated cue (Dec 19 director review): a fast refill-and-lose loop used to stack
-			# MEDALS RESET popups near the ship. Show it once, centred, then stay quiet for 4 s;
+			# MEDALS RESET popups near the ship. Show it once under the MEDAL HUD line (top-right, away from
+		# the ship at centre-bottom), then stay quiet for 4 s;
 			# the reset itself still happens every time a medal is lost.
 			# (Claude review: t restarts on a new run, so a cue time from the last run must not mute this one; and the
-			# centre is the view's, which pans with the ship)
+			# x is the view's, which pans with the ship; y 88 rises to 70, below the attack row)
 			if g.medal_lv >= 2 and (g.t - reset_cue_at > 4.0 or g.t < reset_cue_at):
 				reset_cue_at = g.t
-				g.popup(g.pan + g.W * 0.5 - 40.0, g.H - 40.0, "MEDALS RESET", Color8(0xff, 0x80, 0x80))
+				g.popup(g.pan + g.W - 88.0, 88.0, "MEDALS RESET", Color8(0xff, 0x80, 0x80))
 			g.medal_lv = 0                    # one lost: the climb starts over
 			continue
 		keep.append(b)
