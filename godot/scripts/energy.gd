@@ -312,6 +312,39 @@ func sword_tex_mat(r: Array, w: int, l: int) -> Texture2D:
 	cache[key] = it
 	return it
 
+# the true-art A/B (ChatGPT 7891440342): the concept's own silhouette (art/fx_shear_sword_art.png, cut by
+# tools/godot/shear_sword_art.py), resized to the sword and recoloured into SHEAR's ramp in stepped bands; its rims
+# keep the hot edge, its channels stay dark
+var sword_art: Image
+func sword_tex_art(r: Array, W: int, l: int) -> Texture2D:
+	var key := "swordart_%d_%d_%s" % [W, l, str(r)]
+	var it = cache.get(key)
+	if it != null: return it
+	if sword_art == null:
+		var t: Texture2D = load("res://art/fx_shear_sword_art.png")
+		sword_art = t.get_image()
+		if sword_art.is_compressed(): sword_art.decompress()
+	var im: Image = sword_art.duplicate()
+	im.resize(W, l, Image.INTERPOLATE_BILINEAR)
+	for y in l:
+		for x in W:
+			var c := im.get_pixel(x, y)
+			if c.a < 0.2:
+				im.set_pixel(x, y, Color(0, 0, 0, 0))
+				continue
+			var L := c.r
+			var col: Color
+			if L > 0.82: col = Color(r[0], 1.0)
+			elif L > 0.62: col = Color(r[1], 1.0)
+			elif L > 0.42: col = Color(r[2], 0.95)
+			elif L > 0.22: col = Color(r[3], 0.9)
+			else: col = Color(r[4].darkened(0.3), 0.88)
+			if c.a < 0.55: col.a *= 0.55   # its soft outer flares stay faint (ambient, not edge)
+			im.set_pixel(x, y, col)
+	it = ImageTexture.create_from_image(im)
+	cache[key] = it
+	return it
+
 func draw_plume(top: Vector2, fwd: Vector2, w: int, len: float, r: Array, phase: float, al: float) -> void:
 	if len < 1.0 or al <= 0.02: return
 	var tex := _plume_tex(w, r, int(g.t * 14.0) % 4)

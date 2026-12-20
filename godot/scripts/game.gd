@@ -2352,6 +2352,33 @@ func _run_fixtures() -> void:
 	_check("a full shell held 4 s arms Overgrowth", og_ready)
 	release(true)
 	_check("Overgrowth wipes the bullets and pays 10000 x chain", shots.is_empty() and stats.overgrowths == 1 and score >= 30000 and not og_fx.is_empty())
+	# 9b. buzzing at full graft (HTML 06g-buzz.js, restored Dec 20 after Pat's note55): a full shell drinks the seed and
+	# pays a climbing buzz; with one slot free the same pass grafts instead; the row caps at 600, lapses after 1.5 s,
+	# and its bank is paid into the next release and cleared
+	_reset()
+	for ri in 3:
+		for si in RING_N[ri]:
+			var q := Plate.new()
+			q.ring = ri
+			q.slot = si
+			rings[ri][si] = q
+	inv = 9.0
+	fire(pos.x + 10.0, pos.y - 70.0, PI / 2, 140.0, false)
+	for i in int(1.2 / STEP): sim(STEP)
+	_check("a full shell drinks a grazed seed and pays a buzz", shots.is_empty() and buzz_n == 1 and absf(buzz_bank - 60.0) < 0.01 and plate_count() == 36)
+	rings[2][0] = null
+	fire(pos.x + 10.0, pos.y - 70.0, PI / 2, 140.0, false)
+	for i in int(1.2 / STEP): sim(STEP)
+	_check("with one slot free the same pass grafts, no buzz", plate_count() == 36 and stats.grafts == 1 and absf(buzz_bank - 60.0) < 0.01)
+	buzz_n = 0; buzz_bank = 0.0
+	for i in 12: buzz(pos.x, pos.y - 20.0)
+	_check("the buzz row climbs 60 a time and caps at 600", buzz_n == 12 and absf(buzz_bank - 4500.0) < 0.01)
+	for i in int((BUZZ_GAP + 0.2) / STEP): sim(STEP)
+	_check("the buzz row lapses 1.5 s after the last one", buzz_n == 0 and absf(buzz_bank - 4500.0) < 0.01)
+	var s0 := score
+	release(false)
+	_check("a release pays the buzz bank and clears it", buzz_bank == 0.0 and score - s0 >= 4500)
+	inv = 0.0
 	# 10. the six guns (weapons.gd): each signature array fires, and its Focus mode does its own thing
 	var gun_foe = func(x: float, y: float):
 		var f := new_foe("bio_lc_k", x, y, 999.0, 0)

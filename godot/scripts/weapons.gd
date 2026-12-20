@@ -1140,7 +1140,13 @@ var sword_t0 := -9.0             # when the sword last came up
 var sword_was := false
 var sword_surge_t := -9.0
 var sword_swing_t := -9.0        # the last volley's swing pulse
-var sword_budget := 0.0         # running total of the per-foe damage the sword's volleys carried
+var sword_budget := 0.0
+# the energy inside the sword (Pat note56, Dec 20: "inside energy particles reacting and moving"): motes stream from the
+# hilt to the point along the channels; a swing pulse squeezes them to the fuller and drives them up fast; a cut pulls
+# the ones near it out through the edge as sparks. Looks only.
+var sword_motes: Array = []      # {u (-1..1 across), v (0 hilt .. 1 point), sp, ph}
+var sword_cut_at: Array = []     # {y, t0}
+var sword_mote_t := -9.0         # running total of the per-foe damage the sword's volleys carried
 
 func _draw_sickle2(s, r: Array) -> void:
 	var t: int = clampi(s.tr, 1, 3)
@@ -1148,7 +1154,7 @@ func _draw_sickle2(s, r: Array) -> void:
 	var c := Vector2(s.x, s.y)
 	var fall: float = clampf(1.0 - Vector2(s.x - s.x0, s.y - s.y0).length() / SHEAR_RANGE, 0.0, 1.0)
 	# Pat note53: fade away over the last half of their reach instead of vanishing at the end
-	var a: float = smoothstep(0.0, 0.55, fall)
+	var a: float = 0.15 + 0.85 * smoothstep(0.0, 0.55, fall)   # never invisible while it can still cut (ChatGPT review)
 	var spin: float = s.age * 14.0 + (0.0 if s.vx >= 0.0 else PI)
 	if a <= 0.02: return
 	g.glow(c, tex.get_width() * 0.55, Color(r[2], 0.22 * a))
@@ -1219,7 +1225,7 @@ func _draw_sword(r: Array) -> void:
 				pts.append(base + Vector2(sd * (spread + w * 0.5 * (1.0 - u)), -L * k * u))
 			g.energy.poly(pts, 1.8, r, 0.9)
 	var Lk := _sword_reach(t)
-	var tex: Texture2D = g.energy.sword_tex_mat(r, w, int(L)) if g.shear_art else g.energy.sword_tex(r, w, int(L))
+	var tex: Texture2D = g.energy.sword_tex(r, w, int(L))
 	var sx := _tier_ease_x(w)   # a tier change eases the blade's width instead of snapping
 	var h := Vector2(round(base.x), round(base.y))
 	# the sheath (ChatGPT review: follow the blade's contour, not a rectangle): the blade itself, drawn wider and faint
@@ -1227,19 +1233,35 @@ func _draw_sword(r: Array) -> void:
 	for j in (0 if t < 2 else (1 if t < 3 else 2)):
 		var sw: float = 1.0 + 0.55 * (j + 1) + 0.08 * sin(g.t * 9.0 + j)
 		g.draw_set_transform(h + Vector2(-round(g.pan), 0) + g.draw_sk, 0.0, Vector2(sx * sw, 1.0 + 0.06 * (j + 1)))
-		g.draw_texture_rect(tex, Rect2(-w * 0.5, -Lk, w, Lk), false, Color(0.55, 0.9, 1.0, (0.28 - 0.1 * j) * k))
+		if g.shear_art:
+			# the true-art sheath follows the concept's own silhouette, not our leaf
+			var aw0 := int(round(L * 0.233))
+			g.draw_texture_rect(g.energy.sword_tex_art(r, aw0, int(L)), Rect2(-aw0 * 0.5, -Lk, aw0, Lk), false, Color(0.55, 0.9, 1.0, (0.22 - 0.08 * j) * k))
+		else:
+			g.draw_texture_rect(tex, Rect2(-w * 0.5, -Lk, w, Lk), false, Color(0.55, 0.9, 1.0, (0.28 - 0.1 * j) * k))
 	g.glow(base - Vector2(0, Lk * 0.5), w * 0.9 + 4.0, Color(r[2], 0.28 * k))
 	g.draw_set_transform(h + Vector2(-round(g.pan), 0) + g.draw_sk, 0.0, Vector2(sx, 1.0))
-	g.draw_texture_rect(tex, Rect2(-w * 0.5, -Lk, w, Lk), false, Color(1, 1, 1, k * _tier_flicker()))
+	if g.shear_art:
+		# the concept's own shape, its two halves drawn apart so the scissor bite works on the real blade
+		var aw := int(round(L * 0.233))
+		var at: Texture2D = g.energy.sword_tex_art(r, aw, int(L))
+		var fl: float = sin(PI * clampf((g.t - sword_swing_t) / 0.07, 0.0, 1.0)) * (1.5 + 0.5 * t) if g.t - sword_swing_t < 0.07 else 0.0
+		var hw2 := aw * 0.5
+		g.draw_texture_rect_region(at, Rect2(-hw2 - fl, -Lk, hw2, Lk), Rect2(0, 0, hw2, L), Color(1, 1, 1, k * _tier_flicker()))
+		g.draw_texture_rect_region(at, Rect2(fl, -Lk, hw2, Lk), Rect2(hw2, 0, hw2, L), Color(1, 1, 1, k * _tier_flicker()))
+	else:
+		g.draw_texture_rect(tex, Rect2(-w * 0.5, -Lk, w, Lk), false, Color(1, 1, 1, k * _tier_flicker()))
 	g.draw_set_transform(Vector2(-round(g.pan), 0) + g.draw_sk)
+	_sword_inner(base, Lk, w * sx, t, r)
 	# the swing pulse: each volley a bright band runs from the hilt to the point
 	var sa: float = g.t - sword_swing_t
 	if sa < 0.07:
 		var py := base.y - Lk * (sa / 0.07)
 		g.energy.glow_core(Vector2(base.x, py), w * 0.6 + 2.0, Color(r[0], 0.8))
-		# the scissor bite (ChatGPT review): the two edges flex apart and snap shut on each pulse
+		# the scissor bite (ChatGPT review): the two edges flex apart and snap shut on each pulse (the true-art blade
+		# flexes its own halves instead)
 		var flex: float = sin(PI * sa / 0.07) * (3.0 + t)
-		for sd in [-1.0, 1.0]:
+		for sd in ([] if g.shear_art else [-1.0, 1.0]):
 			var pts := PackedVector2Array()
 			for j in 7:
 				var u := float(j) / 6.0
@@ -1253,6 +1275,40 @@ func _draw_sword(r: Array) -> void:
 		var u: float = g.fxr.randf()
 		var sd := -1.0 if g.fxr.randf() < 0.5 else 1.0
 		g.part(base.x + sd * w * 0.45, base.y - Lk * u, sd * g.fxr.randf_range(40.0, 110.0), -g.fxr.randf_range(60.0, 160.0), 0.25, 1.6, "ember", r[0] if g.fxr.randf() < 0.5 else r[1])
+
+func _sword_inner(base: Vector2, Lk: float, w: float, t: int, r: Array) -> void:
+	var dt: float = clampf(g.t - sword_mote_t, 0.0, 0.05)
+	sword_mote_t = g.t
+	var want: int = [0, 10, 16, 24][clampi(t, 0, 3)]
+	while sword_motes.size() < want:
+		sword_motes.append({"u": g.fxr.randf_range(-0.8, 0.8), "v": g.fxr.randf(), "sp": g.fxr.randf_range(0.6, 1.2), "ph": g.fxr.randf() * TAU})
+	while sword_motes.size() > want: sword_motes.pop_back()
+	var sa: float = g.t - sword_swing_t
+	var squeeze: float = 1.0 - 0.7 * clampf(1.0 - sa / 0.09, 0.0, 1.0)   # 1 at rest, 0.3 right after a pulse
+	var drive: float = 1.0 + 3.0 * clampf(1.0 - sa / 0.09, 0.0, 1.0)
+	var cuts: Array = []
+	for q in sword_cut_at:
+		if g.t - q.t0 < 0.15: cuts.append(q)
+	sword_cut_at = cuts
+	for m in sword_motes:
+		m.v += m.sp * drive * dt * 1.4
+		m.ph += dt * 7.0
+		if m.v > 1.0:
+			m.v -= 1.0
+			m.u = g.fxr.randf_range(-0.8, 0.8)
+		var y: float = base.y - Lk * m.v
+		var half: float = _sword_half(w, m.v)
+		# they weave along the channels and are squeezed toward the fuller by each pulse
+		var u: float = clampf(m.u + 0.18 * sin(m.ph), -0.85, 0.85) * squeeze
+		var x: float = base.x + u * maxf(0.0, half - 2.0)
+		# a cut nearby pulls this mote out through the nearer edge as a spark
+		for q in cuts:
+			if absf(q.y - y) < 8.0 and g.fxr.randf() < 0.25 and not demo:
+				var sd := -1.0 if u < 0.0 else 1.0
+				g.part(base.x + sd * half, y, sd * g.fxr.randf_range(60.0, 140.0), -g.fxr.randf_range(20.0, 90.0), 0.2, 1.6, "spark", r[0])
+				m.v = 0.0
+		var hot: bool = sa < 0.09 or m.v > 0.85
+		g._dot(x, y, 2.0 if hot else 1.0, Color(r[0] if hot else r[1], 0.9))
 
 # --shear2hit: the sword cuts along its drawn blade each volley (samples every 8 px, +-5 px), piercing, each foe once
 # a volley; one hit carries both old scythes' share (2 x 0.75), and the close pay (pb) still applies
@@ -1288,6 +1344,7 @@ func _sword_hits(p: Vector2, t: int, dm: float) -> void:
 			g.spark(at.x, at.y, 3, ramp()[1], 80.0)
 			continue
 		_land(b, f, dm * SCYTHE_K * 2.0, true)
+		sword_cut_at.append({"y": at.y, "t0": g.t})   # the motes inside spill toward the cut
 
 func _draw_sickle(s, r: Array) -> void:
 	var t: int = s.tr
