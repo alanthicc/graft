@@ -369,6 +369,8 @@ func sickle_tex_art(r: Array, t: int) -> Texture2D:
 				im.set_pixel(x, y, Color(0, 0, 0, 0))
 				continue
 			var L := c.r
+			# Carapace T1 is thin after the shrink: lift it so the cutting edge still lands on the hot band (ChatGPT's note)
+			if t == 1: L = minf(1.0, pow(L, 0.7) * 1.08)
 			var col: Color
 			if L > 0.8: col = Color(r[0], 1.0)
 			elif L > 0.6: col = Color(r[1], 1.0)
