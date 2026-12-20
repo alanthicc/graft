@@ -215,9 +215,10 @@ func _lock_target(x: float, y: float):
 	return best
 
 func _lock_claims() -> Dictionary:
+	# open hunters' live claims only: dead or expired bolts and Focus shots reserve nothing (ChatGPT/Muse)
 	var m := {}
 	for s in g.bolts:
-		if s.kind == "lock" and s.tg != null:
+		if s.kind == "lock" and s.spread and not s.dead and s.tg != null and not s.tg.dead:
 			m[s.tg] = int(m.get(s.tg, 0)) + 1
 	return m
 
@@ -228,7 +229,11 @@ func _spread_target(x: float, y: float, m: Dictionary):
 		var sc := _lock_score(e, x, y)
 		if sc <= 0.0:
 			continue
-		var v := sc / (1.0 + 3.0 * int(m.get(e, 0)))
+		# Pat note69, coverage first: open fire seeks every enemy on screen, splitting itself among them. An unclaimed
+		# foe always wins over a claimed one; between claimed foes the one with least committed per its health; only
+		# then nearness and weak-point priority decide
+		var n: int = int(m.get(e, 0))
+		var v := sc + (1000.0 if n == 0 else 1.0 / (1.0 + float(n) / maxf(1.0, e.hp * 0.05)))
 		if v > bs:
 			bs = v
 			best = e
@@ -306,8 +311,7 @@ func _draw_hunter(s, r: Array) -> void:
 		var u1: float = float(j) / float(n - 1)
 		var wj: float = w0 * (1.0 - u1) + 0.4
 		var al: float = 0.55 * (1.0 - u1) * (1.0 - u1)
-		g.draw_line(path[j - 1], path[j], Color(r[3], al), wj + 1.5)
-		g.draw_line(path[j - 1], path[j], Color(r[1], al * 0.9), maxf(0.6, wj * 0.45))
+		g.draw_line(path[j - 1], path[j], Color(r[1], al * 0.6), maxf(0.6, wj * 0.35))
 	# a short afterimage on a hard turn
 	var turn: float = absf(wrapf(s.hd - body_a, -PI, PI))
 	if s.trail.size() >= 3 and turn > 0.3:
@@ -320,29 +324,56 @@ func _draw_hunter(s, r: Array) -> void:
 	var hv := Vector2(cos(s.hd), sin(s.hd))
 	var hn := Vector2(-hv.y, hv.x)
 	var since_eye: float = g.t - s.eye_t
-	# the capsule (Pat note66): a thin violet membrane hugging the shell, drawn out behind into the tail, a hot leading
-	# edge in front; an outline only, so the dark shell still carries; it breathes on the beat
-	var pulse: float = 1.0 + 0.07 * sin(beat)
-	var mem := PackedVector2Array()
-	var ax: float = hgt * 0.62 * sy * pulse
-	var ay: float = wid * 0.62 * pulse
-	for i in 15:
-		var a: float = PI * 0.5 + float(i) / 14.0 * PI   # the front half, round
-		mem.append(c + hv * (cos(a - PI * 0.5) * ax * 0.85) + hn * (sin(a - PI * 0.5) * ay))
-	var memf := PackedVector2Array()
-	for i in 15:
-		var a: float = -PI * 0.5 + float(i) / 14.0 * PI
-		memf.append(c + hv * cos(a) * ax * 0.85 + hn * sin(a) * ay)
-	# back half: the membrane tapers into the tail
-	var tail_tip: Vector2 = path[mini(3, n - 1)] if n > 1 else c - hv * ax * 1.6
-	g.draw_polyline(PackedVector2Array([memf[0], tail_tip, memf[14]]), Color(r[2], 0.55), 1.0)
-	g.draw_polyline(memf, Color(r[2], 0.7), 1.0)
-	var lead := PackedVector2Array()
-	for i in range(4, 11): lead.append(memf[i])
-	g.draw_polyline(lead, Color(r[0], 0.85), 1.2)
 	# the slit pulses on a new prey (the sprite's own slit sits about a third down from the crown)
 	var ek: float = clampf(1.0 - since_eye / 0.2, 0.0, 1.0)
 	if ek > 0.0: g.glow(c + hv * hgt * 0.12, 3.0 + 4.0 * ek, Color(r[0], 0.5 * ek))
+
+# the hunters' light (Pat note68: "composed of energy... an ethereal glow... The bubble around them should be soft
+# without hard edges"), drawn by the add-blend glow node: a soft capsule of light stretched along the heading and drawn
+# out down the path it swam, fading to nothing, then the hunter itself again in light so its shell reads as energy
+# rather than a dark object. Violet only; scaled so the pink and red bullets stay the brightest thing on screen.
+func draw_hunter_light(node) -> void:
+	var r: Array = WPN[2].ramp
+	for s in g.bolts:
+		if s.kind != "lock" or s.dead: continue
+		var role: int = clampi(s.role, 0, 2)
+		var c := Vector2(s.x, s.y)   # the glow node already sits at the pan offset
+		var hgt: float = HUNTER_H[role]
+		var a: float = s.hd + PI * 0.5
+		var tex := _hunter_tex(role)
+		var wid: float = hgt * float(tex.get_width()) / float(tex.get_height())
+		# brighter as it catches a prey and as it lunges, settling in plain travel; it breathes, never flickers out
+		var spd: float = Vector2(s.vx, s.vy).length()
+		var hot: float = clampf(1.0 - (g.t - s.eye_t) / 0.3, 0.0, 1.0) * 0.5 + clampf((spd - 760.0) / 220.0, 0.0, 1.0) * 0.35
+		var br: float = 0.85 + 0.15 * sin(g.t * 9.0 + s.ph) + hot
+		# the tail of light down the swum path, layered and shrinking to nothing, no edge anywhere
+		var n: int = s.trail.size()
+		for j in n:
+			var u: float = float(j + 1) / float(n + 1)
+			var tp: Vector2 = s.trail[j]
+			var rr: float = wid * 0.42 * (1.0 - u) + 0.8
+			node.draw_texture_rect(node.soft, Rect2(tp - Vector2(rr, rr), Vector2(rr * 2.0, rr * 2.0)), false, Color(r[2], 0.32 * (1.0 - u) * br))
+		# the feathered falloff: the hunter's own silhouette, larger and fainter, in light (no round halo)
+		node.draw_set_transform(c, a, Vector2.ONE)
+		for k in 3:
+			var sc: float = [1.45, 1.25, 1.1][k]
+			var al: float = [0.12, 0.18, 0.26][k] * br
+			node.draw_texture_rect(tex, Rect2(-wid * 0.5 * sc, -hgt * 0.5 * sc, wid * sc, hgt * sc), false, Color(r[2], al))
+		# the hunter itself in light: ridges, slit and channels glow from inside
+		node.draw_texture_rect(tex, Rect2(-wid * 0.5, -hgt * 0.5, wid, hgt), false, Color(0.78, 0.66, 1.0, 0.5 * br))
+		node.draw_set_transform(Vector2.ZERO)
+		# a pulse of pale light running from the crown back through the shell into the wake
+		var hv := Vector2(cos(s.hd), sin(s.hd))
+		var pu: float = fposmod(g.t * 2.2 + s.ph * 0.16, 1.0)
+		var pp: Vector2
+		if pu < 0.4:
+			pp = c + hv * hgt * (0.4 - pu * 2.0)
+		elif n > 0:
+			pp = s.trail[mini(n - 1, int((pu - 0.4) / 0.6 * float(n)))]
+		else:
+			pp = c - hv * hgt * 0.5
+		var pr: float = 3.0 * (1.0 - pu * 0.6)
+		node.draw_texture_rect(node.soft, Rect2(pp - Vector2(pr, pr), Vector2(pr * 2.0, pr * 2.0)), false, Color(r[1], 0.55 * (1.0 - pu * 0.7)))
 
 func _draw_hunter_bites(r: Array) -> void:
 	var keep: Array = []
@@ -359,6 +390,8 @@ func _draw_hunter_bites(r: Array) -> void:
 			# cracks drawn inward, toward the bite
 			g.draw_line(c + o * (len + 2.0), c + o * 1.0, Color(r[1] if i % 2 == 0 else r[0], 0.9 * (1.0 - k)), 1.0)
 		g.draw_circle(c, 1.6 * (1.0 - k) + 0.5, Color(1, 1, 1, 0.9 * (1.0 - k)))
+		# the hunter collapses inward into the wound
+		g.draw_arc(c, 6.0 * (1.0 - k) + 1.0, 0.0, TAU, 10, Color(r[2], 0.6 * (1.0 - k)), 1.0)
 	hunter_bites = keep
 
 # ChatGPT's hunter art (294507e, "Violet Carapace"): scout / flank / alpha masters by shot role, facing up, recoloured
@@ -477,7 +510,12 @@ func _steer_lock(s, dt: float) -> void:
 	if s.trail.size() > keep_n:
 		s.trail.resize(keep_n)
 	if s.tg == null or _lock_score(s.tg, s.x, s.y) < 0.0:
-		s.tg = _spread_target(s.x, s.y, _lock_claims()) if s.spread else _lock_target(s.x, s.y)
+		# Focus shares one lock: a Focus hunter whose prey died takes the pack's lock, not its own nearest (ChatGPT/Muse)
+		if s.spread: s.tg = _spread_target(s.x, s.y, _lock_claims())
+		elif lock_on != null and _lock_score(lock_on, s.x, s.y) >= 0.0: s.tg = lock_on
+		else:
+			if g.focus: lock_on = _lock_target(g.pos.x, g.pos.y)
+			s.tg = lock_on if lock_on != null else _lock_target(s.x, s.y)
 	_steer_hunt(s, dt)
 
 # SHEAR (HTML mantisGuns): short-range blades. Open, a fan that dies after 210 and hits harder the closer it

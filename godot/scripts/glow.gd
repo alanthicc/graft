@@ -7,6 +7,8 @@ extends Node2D
 var g
 var halo: ImageTexture
 const HALO_PX := 24
+var soft: ImageTexture
+const SOFT_PX := 32
 
 func _init(game) -> void:
 	g = game
@@ -24,15 +26,25 @@ func _init(game) -> void:
 			elif d < 1.0: a = 0.11
 			im.set_pixel(x, y, Color(1, 1, 1, a))
 	halo = ImageTexture.create_from_image(im)
+	# SEEKER's hunters (Pat note68): a soft light with no hard edge at all
+	var sf := Image.create(SOFT_PX, SOFT_PX, false, Image.FORMAT_RGBA8)
+	var c2 := (SOFT_PX - 1) / 2.0
+	for y in SOFT_PX:
+		for x in SOFT_PX:
+			var d2 := minf(1.0, Vector2(x - c2, y - c2).length() / c2)
+			sf.set_pixel(x, y, Color(1, 1, 1, pow(1.0 - d2, 2.2)))
+	soft = ImageTexture.create_from_image(sf)
 
 func _process(_dt: float) -> void:
 	position = Vector2(-round(g.pan), 0)
 	queue_redraw()
 
 func _draw() -> void:
-	if g.menus == null or not g.menus.glow: return
-	if g.mode != "play" or g.paused or g.menus.view != "": return
+	if g.mode != "play" or g.paused: return
+	if g.menus != null and g.menus.view != "": return
 	if g.story != null and g.story.active(): return
+	if g.weapons != null and g.weapons.idx == 2: g.weapons.draw_hunter_light(self)
+	if g.menus == null or not g.menus.glow: return
 	var pink := Color(1.0, 0.36, 0.72)
 	var red := Color(1.0, 0.27, 0.22)
 	for b in g.shots:
