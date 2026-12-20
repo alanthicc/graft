@@ -703,6 +703,7 @@ func _ready() -> void:
 		elif a == "--botclose": bot_close = true
 		elif a == "--seeker2": seeker2 = true
 		elif a == "--seekhunt": seek_hunt = true
+		elif a == "--seekerdraw": seeker_art = false
 		elif a.begins_with("--maink="):
 			var ms := a.substr(8).split(",")
 			if ms.size() == 3: main_k_test = [1.0, float(ms[0]), float(ms[1]), float(ms[2])]
@@ -2626,6 +2627,7 @@ var talon_beam := true        # (default on from Dec 20 build; --notalonbeam for
 var shear2 := true           # (on from Dec 20 11:11 AM build, Pat 'sure lets see it'; --noshear2 for today's) SHEAR redesign look (Pat notes 37-38, Dec 20): sickle-blade fan, energy sword on Focus: --shear2
 var seek_hunt := false   # SEEKER real hunt steering A/B (ChatGPT 7893251662): --seekhunt; check, turn, lunge, Focus pincer
 var seek_ab_t := -9.0
+var seeker_art := true   # SEEKER hunters drawn with ChatGPT's art (294507e); --seekerdraw for our drawn hunters
 var seeker2 := false   # SEEKER as predators (Pat note36, Dec 20 proof): --seeker2; looks only, paths and hits unchanged
 var sword_len_test: Array = []
 var bot_close := false   # test: --botclose, the bot sits about 115 px under its target (in sword reach)

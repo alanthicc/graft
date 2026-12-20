@@ -272,6 +272,63 @@ func _seeker(p: Vector2, t: int) -> void:
 # segments of spent energy. Three readable masses at play size: shell, slit, tail. Deep violet body, pale only at the
 # slit and the shell rims, so pink and red stay brightest. Tiers change the pack: T1 the scout pair; T2 the flank pair
 # with folding side fins; T3 the alpha, bigger, with a three-plate crest. The head leads the body onto the prey.
+func _draw_hunter_art(s, r: Array) -> void:
+	var c := Vector2(s.x, s.y)
+	var spd: float = Vector2(s.vx, s.vy).length()
+	var body_a: float = atan2(s.vy, s.vx)
+	var dist: float = 999.0
+	if s.tg != null and not s.tg.dead:
+		var to := Vector2(s.tg.x - s.x, s.tg.y - s.y)
+		dist = to.length()
+		s.hd = body_a + clampf(wrapf(atan2(to.y, to.x) - body_a, -PI, PI), -0.6, 0.6)
+	else:
+		s.hd = lerp_angle(s.hd, body_a, 0.3)
+	if s.tg != s.ptg and not g.seek_hunt:
+		if s.tg != null: s.eye_t = g.t
+		s.ptg = s.tg
+	var role: int = clampi(s.role, 0, 2)
+	var tex := _hunter_tex(role)
+	var hgt: float = HUNTER_H[role]
+	var wid: float = hgt * float(tex.get_width()) / float(tex.get_height())
+	var stretch: float = clampf((spd - 600.0) / 300.0, 0.0, 1.0)
+	var sy: float = 1.0 + 0.14 * stretch
+	var sx: float = 1.0 - 0.08 * stretch
+	var bv := Vector2(cos(body_a), sin(body_a))
+	var bn := Vector2(-bv.y, bv.x)
+	var close_k: float = clampf(1.0 - dist / 140.0, 0.0, 1.0)
+	var beat: float = (g.t if s.fk else s.age + s.ph * 0.1) * (12.0 + 10.0 * close_k)
+	# the tail: two (alpha three) short segments of spent energy from the sprite's own tail, articulating on the beat
+	var segs: int = 3 if role == 2 else 2
+	var prev: Vector2 = c - bv * hgt * 0.42 * sy
+	var dir: Vector2 = -bv
+	for k in segs:
+		dir = dir.rotated(sin(beat - k * 1.1) * (0.18 + 0.08 * k))
+		var q: Vector2 = prev + dir * (3.6 - k * 0.8)
+		g.energy.poly(PackedVector2Array([prev, q]), 1.6 - k * 0.4, r, 0.75 - 0.2 * k)
+		prev = q + dir
+	# a short afterimage on a hard turn
+	var turn: float = absf(wrapf(s.hd - body_a, -PI, PI))
+	if s.trail.size() >= 3 and turn > 0.3:
+		var ghost: Vector2 = s.trail[2]
+		g.draw_set_transform(ghost + Vector2(-round(g.pan), 0) + g.draw_sk, s.hd + PI * 0.5, Vector2(sx, sy))
+		g.draw_texture_rect(tex, Rect2(-wid * 0.5, -hgt * 0.5, wid, hgt), false, Color(0.8, 0.75, 1.0, 0.22))
+	g.draw_set_transform(c + Vector2(-round(g.pan), 0) + g.draw_sk, s.hd + PI * 0.5, Vector2(sx, sy))
+	g.draw_texture_rect(tex, Rect2(-wid * 0.5, -hgt * 0.5, wid, hgt), false, Color(1, 1, 1, 1))
+	g.draw_set_transform(Vector2(-round(g.pan), 0) + g.draw_sk)
+	var hv := Vector2(cos(s.hd), sin(s.hd))
+	var hn := Vector2(-hv.y, hv.x)
+	var since_eye: float = g.t - s.eye_t
+	# jaw flare when it catches a prey: two short hooks flick out at the mask's corners and fold back
+	var openk: float = clampf(1.0 - since_eye / 0.16, 0.0, 1.0)
+	if openk > 0.0:
+		for sd in [-1.0, 1.0]:
+			var root: Vector2 = c + hv * hgt * 0.25 + hn * sd * wid * 0.38
+			var tip: Vector2 = root + (hv * cos(0.9 * openk) + hn * sd * sin(0.9 * openk)) * 3.5
+			g.draw_line(root, tip, Color(r[1], 0.9 * openk), 1.2)
+	# the slit pulses on a new prey (the sprite's own slit sits about a third down from the crown)
+	var ek: float = clampf(1.0 - since_eye / 0.2, 0.0, 1.0)
+	if ek > 0.0: g.glow(c + hv * hgt * 0.12, 3.0 + 4.0 * ek, Color(r[0], 0.5 * ek))
+
 func _draw_hunter_bites(r: Array) -> void:
 	var keep: Array = []
 	for q in hunter_bites:
@@ -289,7 +346,33 @@ func _draw_hunter_bites(r: Array) -> void:
 		g.draw_circle(c, 1.6 * (1.0 - k) + 0.5, Color(1, 1, 1, 0.9 * (1.0 - k)))
 	hunter_bites = keep
 
+# ChatGPT's hunter art (294507e, "Violet Carapace"): scout / flank / alpha masters by shot role, facing up, recoloured
+# once at load with a selective lift on the bevels and the slit (the shell stays a dark mass), drawn at 15/18/21 px tall
+# turned to where the head looks; the motion around it is ours (lunge stretch, tail segments, slit pulse, jaw flare,
+# a short afterimage on hard turns)
+var hunter_tex: Array = []
+const HUNTER_H := [15.0, 18.0, 21.0]
+func _hunter_tex(role: int) -> Texture2D:
+	if hunter_tex.is_empty():
+		for i in 3:
+			var tx: Texture2D = load("res://art/fx_seeker_t%d.png" % (i + 1))
+			var im: Image = tx.get_image()
+			if im.is_compressed(): im.decompress()
+			im.convert(Image.FORMAT_RGBA8)
+			for y in im.get_height():
+				for x in im.get_width():
+					var c := im.get_pixel(x, y)
+					if c.a <= 0.0: continue
+					var L: float = maxf(c.r, maxf(c.g, c.b))
+					var lift: float = 1.0 + 0.6 * smoothstep(0.3, 0.75, L)   # bevels and slit only
+					im.set_pixel(x, y, Color(minf(1.0, c.r * lift), minf(1.0, c.g * lift), minf(1.0, c.b * lift), c.a))
+			hunter_tex.append(ImageTexture.create_from_image(im))
+	return hunter_tex[clampi(role, 0, 2)]
+
 func _draw_hunter(s, r: Array) -> void:
+	if g.seeker_art:
+		_draw_hunter_art(s, r)
+		return
 	var c := Vector2(s.x, s.y)
 	var spd: float = Vector2(s.vx, s.vy).length()
 	var body_a: float = atan2(s.vy, s.vx)
@@ -1120,7 +1203,7 @@ func _draw_pk() -> void:
 		g.glow(g.pos + Vector2(0, -26), 5.0 + f * 6.0, Color(1.0, 0.85, 0.47, 0.25 + 0.5 * f))
 
 func _draw_lock_reticle() -> void:
-	if lock_on == null or idx != 2:
+	if lock_on == null or idx != 2 or g.seeker2:   # the hunters' head turn and eye are the lock cue (Muse)
 		return
 	var r := ramp()
 	var c := Vector2(lock_on.x, lock_on.y)
