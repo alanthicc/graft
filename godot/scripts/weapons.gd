@@ -720,7 +720,7 @@ func _straight(s, r: Array, tail: float, wide: float) -> void:
 	if g.energy_on:
 		# the energy overhaul (Pat Dec 19 18:23 "Make it normal"): the same baked bolt as the main shot, sized by the
 		# old sheath's width and tail so each gun keeps its weight
-		var bw := int(round(6.5 * wide)) + (1 if g.focus else 0)
+		var bw := int(round(6.5 * wide)) + (1 if s.fk else 0)
 		g.energy.draw_bolt(s, r, bw, int(round(tail + 8.0)))
 		return
 	var v := Vector2(s.vx, s.vy)

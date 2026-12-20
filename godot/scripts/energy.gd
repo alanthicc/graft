@@ -20,7 +20,7 @@ func _init(game) -> void:
 
 # a capsule along +y (head at the top): w wide, l long; t (0 hot .. 2 cool) sets the core and band widths
 func _bake(r: Array, w: int, l: int, t: int) -> Texture2D:
-	var key := "%s_%d_%d_%d" % [str(r[2]), w, l, t]
+	var key := "%s_%d_%d_%d" % [str(r), w, l, t]   # the whole ramp: two guns sharing a mid step must not share a bolt
 	var it = cache.get(key)
 	if it != null: return it
 	var im := Image.create(w, l, false, Image.FORMAT_RGBA8)
@@ -45,10 +45,13 @@ func _bake(r: Array, w: int, l: int, t: int) -> Texture2D:
 			elif d < 0.8: c = Color(r[3], 0.78)
 			else: c = Color(r[4], 0.42)
 			# the tail steps down in alpha (four bands), never a smooth ramp
-			var fa := 1.0
-			for b in [0.25, 0.5, 0.75, 1.0]:
-				if fade >= b * 0.9: fa = b
-			if fade < 0.2: fa = 0.0
+			# four bands, falling monotonically with the fade (ChatGPT review: a fade of 0.20-0.225 used to fall
+			# through every band and snap back to full)
+			var fa := 0.0
+			if fade >= 0.9: fa = 1.0
+			elif fade >= 0.675: fa = 0.75
+			elif fade >= 0.45: fa = 0.5
+			elif fade >= 0.225: fa = 0.25
 			if t == 2 and d >= core + 0.45: fa *= 0.8
 			c.a *= fa
 			if c.a > 0.02: im.set_pixel(x, y, c)
@@ -57,7 +60,7 @@ func _bake(r: Array, w: int, l: int, t: int) -> Texture2D:
 	return it
 
 func _ring(R: int, col_in: Color, col_out: Color) -> Texture2D:
-	var key := "ring_%d" % R
+	var key := "ring_%d_%s_%s" % [R, col_in.to_html(), col_out.to_html()]   # the seat ring turns pink to bone
 	var it = cache.get(key)
 	if it != null: return it
 	var n := R * 2 + 2
@@ -74,7 +77,8 @@ func _ring(R: int, col_in: Color, col_out: Color) -> Texture2D:
 
 # the main shot: drawn head at the bolt, tail behind along its flight
 func draw_main(s, r: Array) -> void:
-	draw_bolt(s, r, 11 if g.focus else 10, 40 + (6 if g.focus else 0))
+	# sized by the Focus state it was fired in, so bolts already in flight don't jump when Focus toggles (ChatGPT review)
+	draw_bolt(s, r, 11 if s.fk else 10, 40 + (6 if s.fk else 0))
 
 # any straight bolt (every gun's darts and lances share the recipe): w wide, l long at its coolest
 func draw_bolt(s, r: Array, w: int, l0: int) -> void:
@@ -85,7 +89,9 @@ func draw_bolt(s, r: Array, w: int, l0: int) -> void:
 	var tex := _bake(r, w, l, t)
 	var v := Vector2(s.vx, s.vy)
 	var a := atan2(v.x, -v.y) if v.length() > 0.01 else 0.0
-	var head := Vector2(round(s.x), round(s.y) - 7.0)
+	# the head sits 7 px ahead of the bolt along its flight (straight up for most shots; angled wings and talons too)
+	var fwd := v.normalized() if v.length() > 0.01 else Vector2(0, -1)
+	var head := Vector2(round(s.x + fwd.x * 7.0), round(s.y + fwd.y * 7.0))
 	g.draw_set_transform(head + Vector2(-round(g.pan), 0) + g.draw_sk, a, Vector2.ONE)
 	g.draw_texture(tex, Vector2(-w * 0.5, 0.0))
 	g.draw_set_transform(Vector2(-round(g.pan), 0) + g.draw_sk)

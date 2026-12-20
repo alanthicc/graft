@@ -113,6 +113,7 @@ class Bolt:
 	var y0: float = 0.0
 	var depth: int = 0                 # LEECH frenzy depth when fired
 	var focus_flag: bool = false
+	var fk: bool = false               # Focus held when it was fired: its energy bolt keeps that size in flight
 	var braid: bool = false            # the LEECH centre helix
 	var hot: bool = false
 	var big: bool = false              # the PEARL heavy dart
@@ -1973,7 +1974,9 @@ func _tick_pan() -> void:
 
 # factories for weapons.gd and the hangar (menus.gd), which cannot name the inner classes
 func new_bolt() -> Bolt:
-	return Bolt.new()
+	var b := Bolt.new()
+	b.fk = focus
+	return b
 
 func new_plate(ri: int, si: int, fly: float = 0.0) -> Plate:
 	var q := Plate.new()
