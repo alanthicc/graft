@@ -42,8 +42,9 @@ func _process(_dt: float) -> void:
 func _draw() -> void:
 	if g.mode != "play" or g.paused: return
 	if g.menus != null and g.menus.view != "": return
-	if g.story != null and g.story.active(): return
+	# the hunters keep their light through story cards and boss arrivals too (Pat note70: no glow under the Wren card)
 	if g.weapons != null and g.weapons.idx == 2: g.weapons.draw_hunter_light(self)
+	if g.story != null and g.story.active(): return
 	if g.menus == null or not g.menus.glow: return
 	var pink := Color(1.0, 0.36, 0.72)
 	var red := Color(1.0, 0.27, 0.22)

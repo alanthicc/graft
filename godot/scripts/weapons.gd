@@ -351,17 +351,22 @@ func draw_hunter_light(node) -> void:
 		for j in n:
 			var u: float = float(j + 1) / float(n + 1)
 			var tp: Vector2 = s.trail[j]
-			var rr: float = wid * 0.42 * (1.0 - u) + 0.8
-			node.draw_texture_rect(node.soft, Rect2(tp - Vector2(rr, rr), Vector2(rr * 2.0, rr * 2.0)), false, Color(r[2], 0.32 * (1.0 - u) * br))
+			var rr: float = wid * 0.5 * (1.0 - u) + 1.0
+			node.draw_texture_rect(node.soft, Rect2(tp - Vector2(rr, rr), Vector2(rr * 2.0, rr * 2.0)), false, Color(r[2], 0.5 * (1.0 - u) * br))
+			if j < n / 2: node.draw_texture_rect(node.soft, Rect2(tp - Vector2(rr, rr) * 0.45, Vector2(rr, rr) * 0.9), false, Color(r[1], 0.45 * (1.0 - u) * br))
 		# the feathered falloff: the hunter's own silhouette, larger and fainter, in light (no round halo)
 		node.draw_set_transform(c, a, Vector2.ONE)
 		for k in 3:
-			var sc: float = [1.45, 1.25, 1.1][k]
-			var al: float = [0.12, 0.18, 0.26][k] * br
+			var sc: float = [1.7, 1.38, 1.15][k]
+			var al: float = [0.2, 0.28, 0.38][k] * br
 			node.draw_texture_rect(tex, Rect2(-wid * 0.5 * sc, -hgt * 0.5 * sc, wid * sc, hgt * sc), false, Color(r[2], al))
 		# the hunter itself in light: ridges, slit and channels glow from inside
-		node.draw_texture_rect(tex, Rect2(-wid * 0.5, -hgt * 0.5, wid, hgt), false, Color(0.78, 0.66, 1.0, 0.5 * br))
+		node.draw_texture_rect(tex, Rect2(-wid * 0.5, -hgt * 0.5, wid, hgt), false, Color(0.82, 0.7, 1.0, 0.8 * br))
 		node.draw_set_transform(Vector2.ZERO)
+		# a hot core at the slit (Pat note71: more intensity)
+		var hc: Vector2 = c + Vector2(cos(s.hd), sin(s.hd)) * hgt * 0.12
+		var cr: float = 3.5 + 1.5 * hot
+		node.draw_texture_rect(node.soft, Rect2(hc - Vector2(cr, cr), Vector2(cr * 2.0, cr * 2.0)), false, Color(r[0], 0.55 * br))
 		# a pulse of pale light running from the crown back through the shell into the wake
 		var hv := Vector2(cos(s.hd), sin(s.hd))
 		var pu: float = fposmod(g.t * 2.2 + s.ph * 0.16, 1.0)
