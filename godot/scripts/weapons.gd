@@ -717,6 +717,12 @@ func _line(a: Vector2, b: Vector2, w: float, col: Color) -> void:
 	g.draw_line(a, b, col, w)
 
 func _straight(s, r: Array, tail: float, wide: float) -> void:
+	if g.energy_on:
+		# the energy overhaul (Pat Dec 19 18:23 "Make it normal"): the same baked bolt as the main shot, sized by the
+		# old sheath's width and tail so each gun keeps its weight
+		var bw := int(round(6.5 * wide)) + (1 if g.focus else 0)
+		g.energy.draw_bolt(s, r, bw, int(round(tail + 8.0)))
+		return
 	var v := Vector2(s.vx, s.vy)
 	var u := v.normalized() if v.length() > 0.01 else Vector2(0, -1)
 	var c := Vector2(s.x, s.y)

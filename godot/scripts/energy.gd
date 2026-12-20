@@ -74,11 +74,14 @@ func _ring(R: int, col_in: Color, col_out: Color) -> Texture2D:
 
 # the main shot: drawn head at the bolt, tail behind along its flight
 func draw_main(s, r: Array) -> void:
+	draw_bolt(s, r, 11 if g.focus else 10, 40 + (6 if g.focus else 0))
+
+# any straight bolt (every gun's darts and lances share the recipe): w wide, l long at its coolest
+func draw_bolt(s, r: Array, w: int, l0: int) -> void:
 	var t := 0
 	for i in 3:
 		if s.age >= HOT[i]: t = i
-	var w := 11 if g.focus else 10
-	var l := 40 + t * 5 + (6 if g.focus else 0)
+	var l := l0 + t * 5
 	var tex := _bake(r, w, l, t)
 	var v := Vector2(s.vx, s.vy)
 	var a := atan2(v.x, -v.y) if v.length() > 0.01 else 0.0
