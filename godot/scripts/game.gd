@@ -300,6 +300,8 @@ var camp := Vector2(-1, -1)            # test only (HO-03): --camp=x:y parks the
 var shot_path := ""                    # --shot=file.png --at=S: save one frame and quit
 var shot_at := 12.0
 var og_test := -1.0
+var fill_test := 36                     # frame check: --fill=N makes --og fill only N plates (no Overgrowth below 36)
+var hold_focus := false                 # frame check: --holdfocus keeps Focus on
 var ogfx_test := -1.0                  # frame check: fire the Overgrowth burst itself at this time (--ogfx=T)
 var warn_sign = null                   # the boss WARNING sign (warn.gd)
 var vic_test := -1.0
@@ -644,7 +646,9 @@ func _ready() -> void:
 		elif a.begins_with("--warn="): warn_test = float(a.substr(7))   # frame check: show the Admiral's WARNING at this time
 		elif a.begins_with("--bolts="): bolt_test = float(a.substr(8))   # frame check: a fan of the Admiral's red bolts
 		elif a.begins_with("--ogfx="): ogfx_test = float(a.substr(7))
-		elif a.begins_with("--og="): og_test = float(a.substr(5))   # frame check: fill the shell at this time, let it go 4.3 s later
+		elif a.begins_with("--og="): og_test = float(a.substr(5))
+		elif a.begins_with("--fill="): fill_test = int(a.substr(7))
+		elif a == "--holdfocus": hold_focus = true   # frame check: fill the shell at this time, let it go 4.3 s later
 		elif a == "--nostory": story_on = false
 		elif a.begins_with("--look="): set_look(int(a.substr(7)))
 		elif a == "--autoplay": autoplay = true
@@ -652,7 +656,7 @@ func _ready() -> void:
 		elif a.begins_with("--frames="):
 			# test only (HO-07 boss review): --frames=from:to:every --framedir=DIR fast-forwards the bot and saves a frame
 			# at each time (DIR/f_TTTT.png, game time in tenths)
-			if "," in a:   # or a list of times: --frames=62,187,205.5
+			if "," in a or not ":" in a:   # or a list of times: --frames=62,187,205.5 (or one: --frames=62)
 				for v in a.substr(9).split(","): frame_at.append(float(v))
 			else:
 				var r := a.substr(9).split(":")
@@ -851,10 +855,10 @@ func _process(delta: float) -> void:
 			ogfx_test = -1.0
 			overgrowth(pos.x, pos.y)
 		if og_test >= 0.0 and t >= og_test and alive:
-			if plate_count() < 36:
+			if plate_count() < fill_test:
 				for ri in 3:
 					for si in RING_N[ri]:
-						if rings[ri][si] == null:
+						if rings[ri][si] == null and plate_count() < fill_test:
 							var q := Plate.new()
 							q.ring = ri
 							q.slot = si
@@ -1049,7 +1053,7 @@ func _tick_player(dt: float) -> void:
 			pos = Vector2(START.x, 670)
 		return
 	inv = maxf(0.0, inv - dt)
-	focus = in_focus
+	focus = in_focus or hold_focus
 	hvk = move_toward(hvk, 1.0 if focus else 0.0, dt / 0.2)
 	shell_k += ((0.74 if focus else 1.0) - shell_k) * minf(1.0, 10.0 * dt)
 	if enter_t > 0.0:
