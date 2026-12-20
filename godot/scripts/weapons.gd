@@ -282,6 +282,8 @@ func _shear(p: Vector2, t: int) -> void:
 	if dm <= 0.0:
 		return
 	if g.focus:
+		# the pair cross 13/150 s out, 49 px up: a brief sword glint is drawn where both blades pass (gun_fx look only)
+		if g.gun_fx: sword_glints.append({"x": p.x, "y": p.y - 14.0 - 560.0 * 13.0 / 150.0, "t0": g.t + 13.0 / 150.0, "tier": t})
 		for sd in [-1.0, 1.0]:
 			var b = _bolt(p.x + sd * 13.0, p.y - 14.0, -sd * 150.0, -560.0, dm * SCYTHE_K, "scythe")
 			b.sd = sd
@@ -688,6 +690,9 @@ func tick_bolts(dt: float) -> void:
 			s.life -= dt
 			if s.life <= 0.0:
 				s.dead = true
+			if g.gun_fx:   # the blades' afterimage (drawn only; contact stays at the blade, _pierce_hits)
+				s.trail.push_front(Vector2(s.x, s.y))
+				if s.trail.size() > 5: s.trail.pop_back()
 		if s.kind != "leech":
 			s.x += s.vx * dt
 		s.y += s.vy * dt
@@ -780,6 +785,10 @@ func draw_bolts() -> void:
 				g.draw_colored_polygon(PackedVector2Array([c + v * 7.0, c - v * 4.0 + n * 2.6, c - v * 2.0, c - v * 4.0 - n * 2.6]), r[1])
 				g.draw_circle(c + v * 2.0, 1.3, r[0])
 			"shear", "scythe":
+				if g.gun_fx:
+					if s.kind == "scythe": _draw_scythe_blade(s, r)
+					else: _draw_sickle(s, r)
+					continue
 				var v2 := Vector2(s.vx, s.vy).normalized()
 				var n2 := Vector2(-v2.y, v2.x)
 				var fade := 1.0
@@ -800,6 +809,7 @@ func draw_bolts() -> void:
 			"leech", "leechmaw":
 				_draw_leech(s, r)
 	_draw_pk()
+	if g.gun_fx: _draw_sword_glints(r)
 	_draw_lock_reticle()
 	_draw_drones()
 
@@ -959,3 +969,69 @@ func draw_siphon() -> void:
 			var a = a0 + j * (8.0 * PI / 180.0) / 4.0
 			pts.append(g.pos + Vector2(cos(a), sin(a)) * SIPHON_R)
 		g.draw_polyline(pts, Color(r[2], 0.55), 1.2)
+
+
+# ---------------------------------------------------------------- SHEAR look proof (#17, Pat notes 37-38; --gunfx)
+# Visual only: reach, pierce, payout and contact points are unchanged. Open fire, crescent sickles with a dark inner
+# curve, a hot cutting edge and a short afterimage; the tier changes the blade's structure (T1 one crescent, T2 a
+# twin crescent, T3 three blades with a longer cut trail). Focus, the scythe pair as long curved blades that sweep
+# in and cross, with a sword glint where they cross.
+var sword_glints: Array = []        # {x, y, t0 (game time it shows), tier}
+
+func _arc(c: Vector2, rad: float, a0: float, a1: float, w: float, col: Color) -> void:
+	g.draw_arc(c, rad, a0, a1, 10, col, w)
+
+func _blade(c: Vector2, rad: float, a0: float, span: float, w: float, r: Array, al: float) -> void:
+	# one crescent: deep outer halo, dark inner curve, the coloured edge, a hot cutting line on the outside
+	_arc(c, rad, a0, a0 + span, w * 2.4, Color(r[4], 0.25 * al))
+	_arc(c, rad - w * 0.55, a0 + span * 0.1, a0 + span * 0.9, w * 0.9, Color(r[4].darkened(0.55), 0.85 * al))
+	_arc(c, rad, a0, a0 + span, w * 1.1, Color(r[2], al))
+	_arc(c, rad + w * 0.3, a0 + span * 0.15, a0 + span * 0.85, maxf(1.0, w * 0.4), Color(r[0], al))
+
+func _draw_sickle(s, r: Array) -> void:
+	var t := tier()
+	var c := Vector2(s.x, s.y)
+	var n := 3 if t >= 3 else (2 if t >= 2 else 1)
+	# kept to the old blade's 5.5 px reach (contact is the centre plus a 2 px pad), so the look claims no more than it cuts
+	var rad := 5.0 + 0.5 * t
+	var spin: float = s.age * 24.0
+	var span := 2.4 if n == 1 else (2.0 if n == 2 else 1.6)
+	var trail := 1 if t < 3 else 3
+	for k in range(trail, 0, -1):
+		for i in n:
+			var a := spin - k * 0.6 + i * TAU / n
+			_arc(c, rad, a, a + span, 1.2, Color(r[2], 0.3 / k))
+	for i in n:
+		_blade(c, rad, spin + i * TAU / n, span, 1.5, r, 1.0)
+	g.draw_circle(c, 1.2, r[0])
+
+func _draw_scythe_blade(s, r: Array) -> void:
+	var t := tier()
+	var fade := clampf(s.life / s.max_life, 0.0, 1.0) if s.max_life > 0.0 else 1.0
+	var v := Vector2(s.vx, s.vy).normalized()
+	var ang := atan2(v.y, v.x)
+	# contact is a 22 px bar (x +-7, r 4) and its front 4 px ahead: the chord stays 22 px at every tier, so a higher
+	# tier reads as a flatter, heavier blade, not a wider one
+	var rad := 15.0 + 1.5 * t
+	var span := 2.0 * asin(11.0 / rad)
+	# the arc's centre sits behind the blade along its flight, so the convex cutting edge leads
+	for j in range(s.trail.size() - 1, 0, -1):
+		var tp: Vector2 = s.trail[j]
+		_arc(tp - v * (rad - 4.0), rad, ang - span * 0.5, ang + span * 0.5, 2.0, Color(r[2], 0.28 * fade / j))
+	_blade(Vector2(s.x, s.y) - v * (rad - 4.0), rad, ang - span * 0.5, span, 2.6 + 0.3 * t, r, fade)
+
+func _draw_sword_glints(r: Array) -> void:
+	var keep: Array = []
+	for q in sword_glints:
+		var age: float = g.t - q.t0   # game time, so it holds under pause and frame capture
+		if age > 0.12: continue
+		keep.append(q)
+		if age < 0.0: continue
+		var k: float = 1.0 - age / 0.12
+		var c := Vector2(q.x, q.y)
+		var L: float = (22.0 + 4.0 * q.tier) * (0.6 + 0.4 * k)
+		g.draw_line(c + Vector2(0, -L), c + Vector2(0, L * 0.5), Color(r[4], 0.3 * k), 7.0)
+		g.draw_line(c + Vector2(0, -L), c + Vector2(0, L * 0.5), Color(r[2], 0.9 * k), 3.2)
+		g.draw_line(c + Vector2(0, -L * 0.9), c + Vector2(0, L * 0.4), Color(r[0], k), 1.2)
+		g.draw_line(c + Vector2(-6, 0), c + Vector2(6, 0), Color(r[1], 0.8 * k), 1.6)
+	sword_glints = keep

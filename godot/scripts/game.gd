@@ -302,6 +302,7 @@ var shot_at := 12.0
 var og_test := -1.0
 var fill_test := 36                     # frame check: --fill=N makes --og fill only N plates (no Overgrowth below 36)
 var hold_focus := false                 # frame check: --holdfocus keeps Focus on
+var no_release := false                 # frame check: --norelease, the autopilot never throws plates
 var ogfx_test := -1.0                  # frame check: fire the Overgrowth burst itself at this time (--ogfx=T)
 var warn_sign = null                   # the boss WARNING sign (warn.gd)
 var vic_test := -1.0
@@ -670,6 +671,8 @@ func _ready() -> void:
 		elif a.begins_with("--routedump="): route_f = FileAccess.open(a.substr(12), FileAccess.WRITE)
 		elif a == "--nohitlight": lit_hits = false
 		elif a == "--noenergy": energy_on = false
+		elif a == "--gunfx": gun_fx = true
+		elif a == "--norelease": no_release = true
 		elif a == "--fxfull":
 			fx_halo = 1.0
 			fx_persist = 1.0
@@ -2088,6 +2091,7 @@ func _bot_input() -> void:
 	in_focus = best_f
 	var n := plate_count()
 	in_release = (n >= 6 and foes.size() > 0) or (rel_held and rel_held_t < HOLD_ALL + 0.05 and n >= 30)
+	if no_release: in_release = false
 
 # ---------------------------------------------------------------- rule fixtures
 
@@ -2483,6 +2487,7 @@ const LIT_N := 24
 var lit_hits := true          # note 24 light proof; --nohitlight turns it off for an A/B
 var energy                    # scripts/energy.gd: the energy overhaul (Pat Dec 19 18:23 "Make it normal"; --noenergy = before)
 var energy_on := true
+var gun_fx := false           # gun look proofs (#17 notes 33-41): --gunfx, test only until Pat picks each family
 var draw_sk := Vector2.ZERO   # this frame's shake offset, for pieces that draw with their own transform
 var fx_halo := 0.6            # effects hierarchy (#17, Pat Dec 19 17:53 "put in your recommended glow amount"): your shots'
 var fx_persist := 2.0 / 3.0   # soft glow at 0.6 radius and alpha (core as Pat asked, note 16), hit splashes 2/3 as long; --fxfull = before
