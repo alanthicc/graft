@@ -755,6 +755,7 @@ func _straight(s, r: Array, tail: float, wide: float) -> void:
 func draw_bolts() -> void:
 	var r := ramp()
 	if g.talon_fx: _find_spear_ahead()
+	if g.talon_beam: _draw_beams(r)
 	for s in g.bolts:
 		var c := Vector2(s.x, s.y)
 		match s.kind:
@@ -1152,6 +1153,7 @@ func _draw_spear_fx(s, r: Array) -> void:
 	var trail: float = minf(140.0, 14.0 + s.age * 1000.0)   # never behind the muzzle it left
 	var L := int(minf(trail, 105.0))
 	var W: int = [10, 14, 18][nst - 1] + (4 if s.charged else 0)
+	if g.talon_beam: return   # drawn as one beam per stream (_draw_beams)
 	if g.talon_gem:
 		_draw_spear_gem(s, r, head, f, nst, trail)
 		return
@@ -1180,7 +1182,7 @@ var gem_halo: Texture2D
 # bullets"): one leaves the muzzle on each charged beat (every third Focus volley) at T2 and T3 and climbs the lance
 # at HALO_V, far slower than the 1000 px/s spears, fading as it goes. Looks only.
 const HALO_V := 360.0
-const HALO_LIFE := 0.55
+const HALO_LIFE := 0.8   # a gradual fade out over the climb (Pat, Dec 20 9:10 AM)
 var halos: Array = []   # {x, y, t0, tier}
 
 func _draw_halos() -> void:
@@ -1194,16 +1196,16 @@ func _draw_halos() -> void:
 		keep.append(q)
 		var u: float = age / HALO_LIFE
 		var cp := Vector2(q.x, q.y - HALO_V * age)
-		var a: float = 1.0 - u * u
-		var hs: float = (0.8 if q.tier == 2 else 1.0) * (1.0 + 0.25 * u)   # it opens a little as it climbs
-		g.glow(cp, 12.0 + 3.0 * q.tier, Color(rc[0], 0.42 * a))
-		g.energy.glow_core(cp, 9.0, Color(Color8(0xff, 0xa8, 0x50), 0.65 * a))
-		var hw := gem_halo.get_width() * hs
-		var hh := gem_halo.get_height() * hs
-		var hq := Vector2(round(cp.x), round(cp.y))
-		g.draw_set_transform(hq + Vector2(-round(g.pan), 0) + g.draw_sk, 0.0, Vector2.ONE)
-		g.draw_texture_rect(gem_halo, Rect2(-hw * 0.5, -hh * 0.5, hw, hh), false, Color(1, 1, 1, a))
-		g.draw_set_transform(Vector2(-round(g.pan), 0) + g.draw_sk)
+		var a: float = pow(1.0 - u, 1.4)   # fades gently from the moment it leaves the muzzle
+		# a circle of light, not a drawn ring (Pat, Dec 20 9:10 AM: "a bit too literal. I'd prefer them as circles
+		# of light"): a baked hoop of bronze light, hot on its near side, opening a little as it climbs
+		var rx: float = (18.0 if q.tier == 2 else 24.0) * (1.0 + 0.3 * u)
+		var ry: float = rx * 0.22
+		# hotter (Pat's reference, Dec 20 9:13 AM): a white-hot line with a wide warm glow, a bright flare where it
+		# crosses the lance
+		g.glow(cp, rx * 1.1, Color(1.0, 0.55, 0.2, 0.22 * a))
+		g.energy.draw_light_ring(cp, rx, ry, a)
+		g.energy.glow_core(cp + Vector2(0, ry), 7.0, Color(1.0, 0.62, 0.25, 0.75 * a))
 	halos = keep
 
 func _draw_spear_gem(s, r: Array, head: Vector2, f: Vector2, nst: int, trail: float) -> void:
@@ -1265,6 +1267,100 @@ func _draw_spear_gem(s, r: Array, head: Vector2, f: Vector2, nst: int, trail: fl
 		g.draw_texture_rect_region(tex, Rect2(-tw * 0.5, y, tw, rest), Rect2(0, solid, tw, rest))
 	g.draw_set_transform(Vector2(-round(g.pan), 0) + g.draw_sk)
 	if front: g.energy.glow_core(head - f * 2.0, 6.0 * gk, Color(r[2], 0.7))
+
+# One continuous beam per stream (Pat, Dec 20 9:18 AM: "a continuous unbroken beam... a teeny little bit of sway as
+# you move across the screen"). Looks only: the spears in flight stay the contact. The beam is a smooth curve through
+# the live spears' heads, so it sways behind sideways movement by itself (each spear left from where the ship was)
+# and straightens when the ship holds still; it reaches no further than the front spear and no further back than the
+# rearmost spear's own path. It wears the layers by the tier the rearmost spear was fired at: the Gemini shaft as the
+# core, the envelope at T3, the head at the front, the tail flames at the back.
+func _catmull(p0: Vector2, p1: Vector2, p2: Vector2, p3: Vector2, t: float) -> Vector2:
+	var t2 := t * t
+	var t3 := t2 * t
+	return 0.5 * ((2.0 * p1) + (-p0 + p2) * t + (2.0 * p0 - 5.0 * p1 + 4.0 * p2 - p3) * t2 + (-p0 + 3.0 * p1 - 3.0 * p2 + p3) * t3)
+
+func _draw_beams(r: Array) -> void:
+	if gem_tex.is_empty():
+		for i in 3: gem_tex.append(load("res://art/fx_talon_lance%d.png" % (i + 1)))
+		gem_halo = load("res://art/fx_talon_halo.png")
+	for s in g.bolts:
+		if s.kind != "spear" or not s.tw or s.dead or spear_behind.has(s): continue
+		# s is the rearmost spear of a stream: walk to the front
+		var chain := [s]
+		var q = s
+		while spear_ahead.has(q):
+			q = spear_ahead[q]
+			chain.append(q)
+		var nst: int = clampi(s.tr, 1, 3)
+		var tex: Texture2D = gem_tex[nst - 1]
+		var tw := float(tex.get_width())
+		var th := float(tex.get_height())
+		var solid := roundf(th * 0.66)
+		var cut := roundf(tw * 0.55)
+		var f0 := _fwd(s)
+		# the points, rear to front: the rearmost spear's own path behind it, then each spear's head
+		var back := minf(14.0 + s.age * 1000.0, 60.0)
+		var pts := [Vector2(s.x, s.y) + f0 * 7.0 - f0 * back]
+		for c in chain: pts.append(Vector2(c.x, c.y) + _fwd(c) * 7.0)
+		# smooth it: Catmull-Rom through the points, six steps a span
+		var curve := PackedVector2Array()
+		for i in pts.size() - 1:
+			var p0: Vector2 = pts[maxi(0, i - 1)]
+			var p1: Vector2 = pts[i]
+			var p2: Vector2 = pts[i + 1]
+			var p3: Vector2 = pts[mini(pts.size() - 1, i + 2)]
+			var steps := maxi(1, int(p1.distance_to(p2) / 8.0))
+			for k in steps: curve.append(_catmull(p0, p1, p2, p3, float(k) / float(steps)))
+		curve.append(pts[pts.size() - 1])
+		var front: Vector2 = curve[curve.size() - 1]
+		var ffwd: Vector2 = (front - curve[maxi(0, curve.size() - 2)]).normalized() if curve.size() > 1 else f0
+		var gk := 1.0 + 0.35 * (nst - 1)
+		# the envelope (T3), run by run along the curve; its churn drifts slower than the shots
+		if nst >= 3:
+			var pw := int(tw * 2.0)
+			for i in curve.size() - 1:
+				var a: Vector2 = curve[i]
+				var b: Vector2 = curve[i + 1]
+				var d := b - a
+				if d.length() < 0.5: continue
+				g.energy.draw_plume(b, d.normalized(), pw, d.length() + 1.0, r, b.y + 450.0 * g.t, 0.95)
+			g.glow(front, pw * 0.5, Color(r[3], 0.35))
+		# a soft light along the beam
+		for i in range(0, curve.size(), 3):
+			g.glow(curve[i], 6.0 * gk + tw * 0.35, Color(r[2], 0.22))
+		# the core: the Gemini shaft's even slice laid along each run of the curve
+		for i in curve.size() - 1:
+			var a: Vector2 = curve[i]
+			var b: Vector2 = curve[i + 1]
+			var d := b - a
+			var ln := d.length()
+			if ln < 0.5: continue
+			var ang := atan2(d.x, -d.y)
+			var bq := Vector2(round(b.x), round(b.y))
+			g.draw_set_transform(bq + Vector2(-round(g.pan), 0) + g.draw_sk, ang, Vector2.ONE)
+			g.draw_texture_rect_region(tex, Rect2(-tw * 0.5, -0.5, tw, ln + 1.0), Rect2(0, solid - 2.0, tw, 2.0))
+			g.draw_set_transform(Vector2(-round(g.pan), 0) + g.draw_sk)
+		# the head at the front, the tail flames at the back
+		var fang := atan2(ffwd.x, -ffwd.y)
+		var fq := Vector2(round(front.x), round(front.y))
+		g.draw_set_transform(fq + Vector2(-round(g.pan), 0) + g.draw_sk, fang, Vector2.ONE)
+		g.draw_texture_rect_region(tex, Rect2(-tw * 0.5, -4.0, tw, solid), Rect2(0, 0, tw, solid))
+		g.draw_set_transform(Vector2(-round(g.pan), 0) + g.draw_sk)
+		g.energy.glow_core(front - ffwd * 2.0, 6.0 * gk, Color(r[2], 0.7))
+		var rear: Vector2 = curve[0]
+		var rq := Vector2(round(rear.x), round(rear.y))
+		g.draw_set_transform(rq + Vector2(-round(g.pan), 0) + g.draw_sk, atan2(f0.x, -f0.y), Vector2.ONE)
+		var rest := minf(th - solid, back)
+		if rest > 0.0: g.draw_texture_rect_region(tex, Rect2(-tw * 0.5, 0.0, tw, rest), Rect2(0, solid, tw, rest))
+		g.draw_set_transform(Vector2(-round(g.pan), 0) + g.draw_sk)
+		# the birth at the hull (T3) while the newest spear leaves the muzzle
+		if nst >= 3 and s.age < 0.07:
+			var m: Vector2 = Vector2(s.x, s.y) - f0 * (s.age * 1000.0 - 6.0)
+			var k: float = 1.0 - s.age / 0.07
+			var pw2 := int(tw * 2.0)
+			g.glow(m + f0 * 6.0, pw2 * 0.55 + 4.0, Color(r[2], 0.4 * k + 0.12))
+			g.energy.glow_core(m, pw2 * 0.45, Color(r[2], 0.8))
+			g.energy.draw_plume(m + f0 * 24.0, f0, int(pw2 * 1.35), 20.0, r, m.y, 0.9)
 
 # a spear strike you can see and feel (Pat note43, Dec 19): an entry compression flash with shards thrown out
 # sideways and a short burst on along the spear's line, a bronze shock ring on the charged spear; a low thud (a

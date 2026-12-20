@@ -98,6 +98,40 @@ func _hoop_tex(rx: int, ry: int, hot: Color, col: Color) -> Texture2D:
 	cache[key] = it
 	return it
 
+# a ring of hot light (Pat's reference, Dec 20 9:13 AM): a white-hot core line all the way round, a hot amber band,
+# then two faint amber glow steps outward, even all round (no cool far side)
+func _light_ring_tex(rx: int, ry: int) -> Texture2D:
+	var key := "lring_%d_%d" % [rx, ry]
+	var it = cache.get(key)
+	if it != null: return it
+	var w := rx * 2 + 10
+	var h := ry * 2 + 10
+	var im := Image.create(w, h, false, Image.FORMAT_RGBA8)
+	var core := Color(1.0, 0.97, 0.9)
+	var hot := Color(1.0, 0.66, 0.3)
+	var amber := Color(1.0, 0.55, 0.2)
+	for y in h:
+		for x in w:
+			var dx := (x + 0.5 - w * 0.5)
+			var dy := (y + 0.5 - h * 0.5)
+			var e := sqrt(pow(dx / float(rx), 2.0) + pow(dy / float(ry), 2.0))
+			var d := absf(e - 1.0) * float(ry + rx) * 0.5
+			if d < 0.55: im.set_pixel(x, y, core)
+			elif d < 1.4: im.set_pixel(x, y, Color(hot, 0.95))
+			elif d < 2.6: im.set_pixel(x, y, Color(amber, 0.42))
+			elif d < 4.0: im.set_pixel(x, y, Color(amber, 0.16))
+	it = ImageTexture.create_from_image(im)
+	cache[key] = it
+	return it
+
+func draw_light_ring(c: Vector2, rx: float, ry: float, a: float) -> void:
+	if a <= 0.02: return
+	var tex := _light_ring_tex(maxi(3, int(round(rx))), maxi(1, int(round(ry))))
+	var q := Vector2(round(c.x), round(c.y))
+	g.draw_set_transform(q + Vector2(-round(g.pan), 0) + g.draw_sk, 0.0, Vector2.ONE)
+	g.draw_texture(tex, -tex.get_size() * 0.5, Color(1, 1, 1, a))
+	g.draw_set_transform(Vector2(-round(g.pan), 0) + g.draw_sk)
+
 func draw_hoop(c: Vector2, fwd: Vector2, rx: float, ry: float, hot: Color, col: Color, a: float) -> void:
 	if a <= 0.02: return
 	var tex := _hoop_tex(maxi(2, int(round(rx))), maxi(1, int(round(ry))), hot, col)
