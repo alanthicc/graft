@@ -1122,6 +1122,15 @@ func _draw_sword(r: Array) -> void:
 	if sa < 0.07:
 		var py := base.y - Lk * (sa / 0.07)
 		g.energy.glow_core(Vector2(base.x, py), w * 0.6 + 2.0, Color(r[0], 0.8))
+		# the scissor bite (ChatGPT review): the two edges flex apart and snap shut on each pulse
+		var flex: float = sin(PI * sa / 0.07) * (3.0 + t)
+		for sd in [-1.0, 1.0]:
+			var pts := PackedVector2Array()
+			for j in 7:
+				var u := float(j) / 6.0
+				var hw: float = w * 0.5 * (pow(sin(clampf((1.0 - u) / 0.68, 0.0, 1.0) * PI * 0.5), 0.8) if u > 0.32 else 1.0 - 0.35 * (0.32 - u) / 0.32)
+				pts.append(base + Vector2(sd * (hw + flex * sin(u * PI)), -Lk * u))
+			g.energy.poly(pts, 1.4, r, 0.75)
 	# the point: the brightest read on the blade (ChatGPT: one coherent glint, not a grid of crosses)
 	g.energy.glow_core(base - Vector2(0, Lk - 2.0), 3.0 + t, Color(r[0], 0.9 * k))
 	# T2 and up: sparks peel off the edges

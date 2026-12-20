@@ -206,7 +206,7 @@ func sickle_tex(r: Array, t: int) -> Texture2D:
 	var im := Image.create(S, S, false, Image.FORMAT_RGBA8)
 	var c := Vector2(S * 0.5, S * 0.5)
 	var R := S * 0.44
-	var cut: Array = [[0.92, 0.46, 0.0], [0.88, 0.40, 0.22], [0.9, 0.42, 0.12]][clampi(t, 1, 3) - 1]
+	var cut: Array = [[0.92, 0.46, 0.0], [0.88, 0.40, 0.22], [0.84, 0.36, 0.30]][clampi(t, 1, 3) - 1]
 	var Ri: float = R * cut[0]
 	var ci := c + Vector2(R * cut[1], R * cut[2])
 	for y in S:
@@ -218,11 +218,12 @@ func sickle_tex(r: Array, t: int) -> Texture2D:
 			if dout >= 0.0 and din >= 0.0:
 				if dout < 1.0: col = Color(r[0], 1.0)
 				elif dout < 2.0: col = Color(r[1], 1.0)
-				elif din < 1.1: col = Color(r[4], 0.92)
+				elif din < 1.1: col = Color(r[1], 1.0) if t >= 3 else Color(r[4], 0.92)   # T3: the inner curve cuts too
+				elif t >= 3 and din < 2.2: col = Color(r[4], 0.92)
 				elif dout < 3.2: col = Color(r[2], 1.0)
 				else: col = Color(r[3], 0.95)
-			elif t >= 3:
-				# the back blade: a smaller crescent whose convex edge faces the other way, inside the main cut
+			elif false:
+				# the back blade (tried and dropped: two crescents back to back read as a ring, not one vicious shape): a smaller crescent whose convex edge faces the other way, inside the main cut
 				var c2 := c + Vector2(R * 0.55, 0)
 				var R2 := R * 0.62
 				var ci2 := c2 - Vector2(R2 * 0.42, 0)
