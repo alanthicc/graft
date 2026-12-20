@@ -119,6 +119,7 @@ class Bolt:
 	var big: bool = false              # the PEARL heavy dart
 	var charged: bool = false          # every sixth TALON spear
 	var spk: float = 0.0               # the braid's spark timer
+	var tr: int = 0                    # the gun tier when fired (looks only), so a shot keeps its shape in flight
 
 class Plate:
 	var ring: int
@@ -302,6 +303,8 @@ var shot_at := 12.0
 var og_test := -1.0
 var fill_test := 36                     # frame check: --fill=N makes --og fill only N plates (no Overgrowth below 36)
 var hold_focus := false                 # frame check: --holdfocus keeps Focus on
+var no_focus := false                   # frame check: --nofocus keeps Focus off (the bot still steers)
+var pin_fill := false                   # frame check: --pin holds the --og fill at exactly --fill plates (trims extras)
 var no_release := false                 # frame check: --norelease, the autopilot never throws plates
 var ogfx_test := -1.0                  # frame check: fire the Overgrowth burst itself at this time (--ogfx=T)
 var warn_sign = null                   # the boss WARNING sign (warn.gd)
@@ -649,6 +652,8 @@ func _ready() -> void:
 		elif a.begins_with("--ogfx="): ogfx_test = float(a.substr(7))
 		elif a.begins_with("--og="): og_test = float(a.substr(5))
 		elif a.begins_with("--fill="): fill_test = int(a.substr(7))
+		elif a == "--nofocus": no_focus = true
+		elif a == "--pin": pin_fill = true
 		elif a == "--holdfocus": hold_focus = true   # frame check: fill the shell at this time, let it go 4.3 s later
 		elif a == "--nostory": story_on = false
 		elif a.begins_with("--look="): set_look(int(a.substr(7)))
@@ -673,6 +678,7 @@ func _ready() -> void:
 		elif a == "--noenergy": energy_on = false
 		elif a == "--gunfx": gun_fx = true
 		elif a == "--bronze": gun_bronze = true
+		elif a == "--tierhud": tier_hud = true
 		elif a == "--norelease": no_release = true
 		elif a == "--fxfull":
 			fx_halo = 1.0
@@ -868,6 +874,11 @@ func _process(delta: float) -> void:
 							q.slot = si
 							q.fly = 0.0   # seated at once (a test fill has no catch point to fly from)
 							rings[ri][si] = q
+			if pin_fill:
+				for ri in [2, 1, 0]:
+					for si in RING_N[ri]:
+						if rings[ri][si] != null and plate_count() > fill_test:
+							rings[ri][si] = null
 			if full_t >= OVERGROW_HOLD + 0.3:
 				release(true)
 				og_test = -1.0
@@ -1057,7 +1068,7 @@ func _tick_player(dt: float) -> void:
 			pos = Vector2(START.x, 670)
 		return
 	inv = maxf(0.0, inv - dt)
-	focus = in_focus or hold_focus
+	focus = (in_focus and not no_focus) or hold_focus
 	hvk = move_toward(hvk, 1.0 if focus else 0.0, dt / 0.2)
 	shell_k += ((0.74 if focus else 1.0) - shell_k) * minf(1.0, 10.0 * dt)
 	if enter_t > 0.0:
@@ -2489,6 +2500,7 @@ var lit_hits := true          # note 24 light proof; --nohitlight turns it off f
 var energy                    # scripts/energy.gd: the energy overhaul (Pat Dec 19 18:23 "Make it normal"; --noenergy = before)
 var energy_on := true
 var gun_fx := false           # gun look proofs (#17 notes 33-41): --gunfx, test only until Pat picks each family
+var tier_hud := false         # test only (--tierhud): prints plates, tier and Focus on screen for proof clips
 var gun_bronze := false       # with --gunfx: the TALON rings in hot bronze instead of yellow (A/B for Pat; gold is pickups-only)
 var draw_sk := Vector2.ZERO   # this frame's shake offset, for pieces that draw with their own transform
 var fx_halo := 0.6            # effects hierarchy (#17, Pat Dec 19 17:53 "put in your recommended glow amount"): your shots'

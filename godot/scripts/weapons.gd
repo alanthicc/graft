@@ -104,6 +104,7 @@ func _bolt(x: float, y: float, vx: float, vy: float, dmg: float, kind: String):
 	b.vy = vy
 	b.dmg = dmg
 	b.kind = kind
+	b.tr = tier()
 	g.bolts.append(b)
 	# a flash wherever a volley's bolt leaves the ship (Pat's note Dec 19); the twin base shot flashes at the prongs
 	if muzzle_age == 0.0 and kind != "main" and not demo:
@@ -820,6 +821,9 @@ func draw_bolts() -> void:
 	if g.gun_fx: _draw_sword_glints(r)
 	_draw_lock_reticle()
 	_draw_drones()
+	if g.tier_hud:
+		var txt := "%s  plates %d  tier %d%s%s" % [WPN[idx].name, g.plate_count(), tier(), "  FOCUS" if g.focus else "", "  NEW" if g.gun_fx else "  TODAY"]
+		g.draw_string(ThemeDB.fallback_font, Vector2(g.pan + 6.0, g.H - 8.0), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(1, 1, 1, 0.9))
 
 func _draw_leech(s, r: Array) -> void:
 	var c := Vector2(s.x, s.y)
@@ -864,6 +868,9 @@ func _draw_leech(s, r: Array) -> void:
 	g.draw_circle(c + Vector2(0, -4), 1.5, r[0])
 
 func _draw_pk() -> void:
+	if g.gun_fx:
+		_draw_spear_charge()
+		return
 	for ring in pk_rings:
 		var u: float = ring.t / PK_RING
 		var a := (1.0 - u) * (1.0 - u)
@@ -997,7 +1004,7 @@ func _blade(c: Vector2, rad: float, a0: float, span: float, w: float, r: Array, 
 	_arc(c, rad + w * 0.3, a0 + span * 0.15, a0 + span * 0.85, maxf(1.0, w * 0.4), Color(r[0], al))
 
 func _draw_sickle(s, r: Array) -> void:
-	var t := tier()
+	var t: int = s.tr
 	var c := Vector2(s.x, s.y)
 	var n := 3 if t >= 3 else (2 if t >= 2 else 1)
 	# kept to the old blade's 5.5 px reach (contact is the centre plus a 2 px pad), so the look claims no more than it cuts
@@ -1014,7 +1021,7 @@ func _draw_sickle(s, r: Array) -> void:
 	g.draw_circle(c, 1.2, r[0])
 
 func _draw_scythe_blade(s, r: Array) -> void:
-	var t := tier()
+	var t: int = s.tr
 	var fade := clampf(s.life / s.max_life, 0.0, 1.0) if s.max_life > 0.0 else 1.0
 	var v := Vector2(s.vx, s.vy).normalized()
 	var ang := atan2(v.y, v.x)
@@ -1062,52 +1069,101 @@ func _draw_talon_fx(s, r: Array) -> void:
 	if s.sd == 0.0:
 		_straight(s, r, 28.0, 1.0)
 		return
-	_straight(s, r, 32.0, 1.5)
+	# T2's outer pair: a short heavy packet, not another long pillar, so it reads beside the inner pair at game size.
+	# Two fat slugs with a dark rim, the front one longer, a chevron nose leaning out to the side it flies on.
 	var f := _fwd(s)
 	var n: Vector2 = Vector2(-f.y, f.x) * s.sd
-	var head := Vector2(s.x, s.y) + f * 7.0
-	# two claws swept back off the outer side of the head
+	var head := Vector2(s.x, s.y) + f * 4.0   # nose 8 px ahead, where today's bolt head sits
+	g.glow(head - f * 6.0, 7.0, Color(r[2], 0.3))
 	for k in 2:
-		var root := head - f * (3.0 + k * 6.0)
-		var tip: Vector2 = root - f * 6.0 + n * (4.5 - k * 1.0)
-		_line(root, tip, 2.2, Color(r[2], 0.95))
-		_line(root, root + (tip - root) * 0.6, 1.0, Color(r[0], 0.95))
+		var top: Vector2 = head - f * (k * 11.0)
+		var ln := 8.0 if k == 0 else 5.0
+		var bot: Vector2 = top - f * ln
+		_line(top, bot, 5.0, Color(r[4].darkened(0.4), 0.9))
+		_line(top, bot, 3.4, r[2])
+		_line(top - f * 1.0, bot + f * 1.0, 1.2, r[1])
+	g.draw_colored_polygon(PackedVector2Array([head + f * 4.0 + n * 1.0, head + n * 3.2, head - n * 2.4]), r[1])
+	g.draw_colored_polygon(PackedVector2Array([head + f * 2.6 + n * 0.8, head + n * 1.4, head - n * 0.8]), r[0])
 
 func _draw_lance_fx(s, r: Array) -> void:
-	_straight(s, r, 38.0, 1.6)
+	# T3's alternate-volley lance: a dominant angular head with an abrupt broad-to-taper shoulder over a thin shaft
 	var f := _fwd(s)
 	var n := Vector2(-f.y, f.x)
-	var head := Vector2(s.x, s.y) + f * 9.0
-	g.draw_colored_polygon(PackedVector2Array([head + f * 4.0, head + n * 2.4, head - f * 5.0, head - n * 2.4]), r[1])
-	g.draw_colored_polygon(PackedVector2Array([head + f * 2.5, head + n * 1.1, head - f * 3.0, head - n * 1.1]), r[0])
-	# the collar runs down the shaft, once every 0.2 s
+	var head := Vector2(s.x, s.y) + f * 1.0   # tip 7 px ahead, like today's bolt head
+	g.glow(head - f * 4.0, 10.0, Color(r[2], 0.35))
+	_line(head - f * 6.0, head - f * 30.0, 3.4, Color(r[4].darkened(0.4), 0.8))
+	_line(head - f * 6.0, head - f * 30.0, 1.8, r[2])
+	_line(head - f * 6.0, head - f * 22.0, 0.9, r[1])
+	var tip := head + f * 6.0
+	var sh := head - f * 6.0
+	var dark := Color(r[4].darkened(0.45), 0.95)
+	g.draw_colored_polygon(PackedVector2Array([tip + f * 1.5, sh + n * 6.0, sh + f * 2.0, sh - n * 6.0]), dark)
+	g.draw_colored_polygon(PackedVector2Array([tip, sh + n * 4.8 + f * 0.5, sh + f * 2.5, sh - n * 4.8 + f * 0.5]), r[2])
+	g.draw_colored_polygon(PackedVector2Array([tip - f * 1.0, head + n * 1.6, head - f * 2.0, head - n * 1.6]), r[1])
+	g.draw_colored_polygon(PackedVector2Array([tip - f * 2.0, head + f * 0.5 + n * 0.7, head - n * 0.7]), r[0])
+	# the collar slides down the shaft once every 0.2 s
 	var u: float = fmod(s.age * 5.0, 1.0)
-	var cp := head - f * (6.0 + u * 22.0)
-	var al := 1.0 - u
-	g.draw_arc(cp, 3.6, 0.0, TAU, 12, Color(r[1], 0.9 * al), 1.2)
+	var cp := sh - f * (2.0 + u * 20.0)
+	_hoop(cp, f, 4.2, 1.5, Color(r[1], 1.0 - u), Color(r[3], 0.6 * (1.0 - u)), 1.0)
+
+func _hoop(c: Vector2, f: Vector2, rx: float, ry: float, front: Color, back: Color, w: float) -> void:
+	# a ring round a shaft flying along f, seen at a slant: the back half first, then the front over the shaft
+	var n := Vector2(-f.y, f.x)
+	var bk := PackedVector2Array()
+	var fr := PackedVector2Array()
+	for i in 13:
+		var an := PI * i / 12.0
+		bk.append(c + n * cos(an) * rx - f * sin(an) * ry)
+		fr.append(c + n * cos(an) * rx + f * sin(an) * ry)
+	g.draw_polyline(bk, back, w)
+	g.draw_polyline(fr, front, w + 0.6)
 
 func _draw_spear_fx(s, r: Array) -> void:
-	_straight(s, r, 34.0, 1.7)
+	# Focus: a compressed lance, not a white tube. A dark channel, three strands with dark gaps between them, a
+	# narrow hot spine and a hard wedge head. The charged spear (every third Focus volley, looks only) is shorter and
+	# denser and carries thick hoops that ride down it and tighten.
 	var f := _fwd(s)
 	var n := Vector2(-f.y, f.x)
-	var head := Vector2(s.x, s.y) + f * 6.0
+	var head := Vector2(s.x, s.y) + f * 2.0   # tip 9 px ahead; contact runs from the bolt back 18 px
 	var rc := _ring_cols()
-	var cols := [r[0], r[1], rc[0] if s.charged else r[2]]
-	for k in 3:
+	# the tier when fired shows in the spear: one strand at T1, a double helix at T2, the full braid at T3,
+	# and the wedge grows a little with it (damage is untouched)
+	var nst: int = clampi(s.tr, 1, 3)
+	var L := 34.0 if s.charged else 38.0 + 3.0 * nst
+	var amp := 2.6 if s.charged else 3.4
+	g.glow(head - f * 8.0, 11.0 if s.charged else 8.0, Color(r[2], 0.4 if s.charged else 0.28))
+	_line(head - f * 2.0, head - f * L, 9.0 if s.charged else 8.0, Color(r[4].darkened(0.55), 0.85))
+	for k in nst:
 		var pts := PackedVector2Array()
-		for j in 19:
-			var dist := j * 2.5
-			var w: float = sin(s.age * 9.0 - dist * TAU / 18.0 + k * TAU / 3.0) * 3.8
+		for j in int(L / 2.0):
+			var dist := j * 2.0 + 2.0
+			var w: float = sin(s.age * 10.0 - dist * TAU / (14.0 if s.charged else 18.0) + k * TAU / float(nst)) * amp
 			pts.append(head - f * dist + n * w)
-		g.draw_polyline(pts, Color(cols[k], 0.9), 1.2)
+		g.draw_polyline(pts, r[2] if k != 1 else r[1], 1.3)
+	_line(head - f * 2.0, head - f * (L - 8.0), 1.4 if s.charged else 1.0, r[0])
+	var tip := head + f * 7.0
+	var sh := head - f * 4.0
+	var wv := (4.6 if s.charged else 3.6) + 0.4 * (nst - 2)
+	g.draw_colored_polygon(PackedVector2Array([tip + f * 1.5, sh + n * (wv + 1.2), sh + f * 1.5, sh - n * (wv + 1.2)]), Color(r[4].darkened(0.5), 0.95))
+	g.draw_colored_polygon(PackedVector2Array([tip, sh + n * wv, sh + f * 2.0, sh - n * wv]), r[1])
+	g.draw_colored_polygon(PackedVector2Array([tip - f * 1.5, head + n * 1.2, head - f * 1.5, head - n * 1.2]), r[0])
 	if s.charged:
-		for k in 2:
-			var d: float = fmod(s.age * 90.0 + k * 23.0, 46.0)
-			var cp := head - f * d
-			var a := 1.0 - d / 46.0
-			g.glow(cp, 7.0, Color(rc[0], 0.25 * a))
-			for i in 24:
-				var an := i / 24.0 * TAU
-				var front := sin(an) > 0.0
-				var pt := cp + n * cos(an) * 5.5 + f * sin(an) * 1.8
-				g.draw_rect(Rect2(pt.x - 0.5, pt.y - 0.5, 1, 1), Color(rc[0] if front else rc[1], a * (1.0 if front else 0.6)))
+		for k in nst:
+			var d: float = fmod(s.age * 70.0 + k * 11.0, L)
+			var u := d / L
+			_hoop(head - f * (4.0 + d), f, 7.0 - 2.5 * u, 2.4 - 0.8 * u, Color(rc[0], 1.0 - u * 0.7), Color(rc[1], 0.8 - u * 0.5), 1.6)
+
+func _draw_spear_charge() -> void:
+	# the charged beat at the muzzle (gun_fx only): a bronze or yellow hoop snaps in round the nose and four short
+	# lines draw inward, then it is gone (0.18 s); replaces the old ring that was left behind at the muzzle
+	if pk_flash <= 0.0 or not g.alive or idx != 1: return
+	var k := pk_flash / PK_FLASH
+	var c: Vector2 = g.pos + Vector2(0, -26)
+	var rc := _ring_cols()
+	var rr := ramp()
+	g.glow(c, 6.0 + 6.0 * k, Color(rr[2], 0.35 * k))
+	_hoop(c, Vector2(0, -1), 3.0 + 9.0 * k, 1.2 + 2.6 * k, Color(rc[0], k), Color(rc[1], 0.8 * k), 1.8)
+	for i in 4:
+		var a := PI * 0.25 + i * PI * 0.5
+		var dv := Vector2(cos(a), sin(a))
+		_line(c + dv * (6.0 + 10.0 * k), c + dv * (3.0 + 6.0 * k), 1.4, Color(rr[1], k))
