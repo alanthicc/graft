@@ -76,6 +76,7 @@ func reset_run() -> void:
 	pk_rings.clear()
 	strikes.clear()
 	sword_glints.clear()
+	halos.clear()
 	pk_flash = 0.0
 	for q in 10:
 		sp_u[q] = 0.0
@@ -180,6 +181,8 @@ func _pk_spear(x: float, y: float) -> bool:
 	if vol % (3 if g.talon_fx else PK_CHARGE) != 0:   # the new TALON look charges every third spear (looks only)
 		return false
 	pk_rings.append({"x": x, "y": y + 6.0, "t": 0.0})
+	if g.talon_gem and tier() >= 2 and not demo:
+		halos.append({"x": x, "y": y - 8.0, "t0": g.t, "tier": tier()})
 	pk_flash = PK_FLASH
 	return true
 
@@ -824,6 +827,7 @@ func draw_bolts() -> void:
 				_draw_leech(s, r)
 	_draw_pk()
 	if g.talon_fx: _draw_strikes()
+	if g.talon_gem: _draw_halos()
 	if g.gun_fx: _draw_sword_glints(r)
 	_draw_lock_reticle()
 	_draw_drones()
@@ -1111,10 +1115,12 @@ func _hoop(c: Vector2, f: Vector2, rx: float, ry: float, front: Color, back: Col
 	g.energy.draw_hoop(c, f, rx, maxf(1.0, ry), Color(front.lerp(Color(1.0, 0.97, 0.9), 0.5), 1.0), Color(front, 1.0), front.a)
 
 var spear_ahead := {}   # draw-time only: each TALON Focus spear -> the spear just ahead of it in the same column
+var spear_behind := {}  # draw-time only: spears with another one following in the same column
 
 func _find_spear_ahead() -> void:
 	# which spears lead their stream (no spear one volley ahead of them): only those wear the hot front glow
 	spear_ahead.clear()
+	spear_behind.clear()
 	var sp := []
 	for s in g.bolts:
 		if s.kind == "spear" and s.tw and not s.dead: sp.append(s)
@@ -1127,7 +1133,9 @@ func _find_spear_ahead() -> void:
 			if dy > 10.0 and dy < 95.0 and absf(o.x - s.x) < 16.0 and dy < bd:
 				bd = dy
 				best = o
-		if best != null: spear_ahead[s] = best
+		if best != null:
+			spear_ahead[s] = best
+			spear_behind[best] = true
 
 func _draw_spear_fx(s, r: Array) -> void:
 	# Focus: one compressed energy lance, all baked energy, nothing drawn on top (Pat, Dec 19 21:00 CST: "drop the
@@ -1168,6 +1176,35 @@ func _draw_spear_fx(s, r: Array) -> void:
 # the charged one at T1, with its own warm glow. Looks only; the trail is cropped so it never sits behind the muzzle.
 var gem_tex := []
 var gem_halo: Texture2D
+# the halo is its own layer, moving at its own speed (Pat, Dec 20 9:07 AM: "the halos can run slower than the
+# bullets"): one leaves the muzzle on each charged beat (every third Focus volley) at T2 and T3 and climbs the lance
+# at HALO_V, far slower than the 1000 px/s spears, fading as it goes. Looks only.
+const HALO_V := 360.0
+const HALO_LIFE := 0.55
+var halos: Array = []   # {x, y, t0, tier}
+
+func _draw_halos() -> void:
+	if halos.is_empty(): return
+	if gem_halo == null: gem_halo = load("res://art/fx_talon_halo.png")
+	var rc := _ring_cols()
+	var keep: Array = []
+	for q in halos:
+		var age: float = g.t - q.t0
+		if age < 0.0 or age > HALO_LIFE: continue
+		keep.append(q)
+		var u: float = age / HALO_LIFE
+		var cp := Vector2(q.x, q.y - HALO_V * age)
+		var a: float = 1.0 - u * u
+		var hs: float = (0.8 if q.tier == 2 else 1.0) * (1.0 + 0.25 * u)   # it opens a little as it climbs
+		g.glow(cp, 12.0 + 3.0 * q.tier, Color(rc[0], 0.42 * a))
+		g.energy.glow_core(cp, 9.0, Color(Color8(0xff, 0xa8, 0x50), 0.65 * a))
+		var hw := gem_halo.get_width() * hs
+		var hh := gem_halo.get_height() * hs
+		var hq := Vector2(round(cp.x), round(cp.y))
+		g.draw_set_transform(hq + Vector2(-round(g.pan), 0) + g.draw_sk, 0.0, Vector2.ONE)
+		g.draw_texture_rect(gem_halo, Rect2(-hw * 0.5, -hh * 0.5, hw, hh), false, Color(1, 1, 1, a))
+		g.draw_set_transform(Vector2(-round(g.pan), 0) + g.draw_sk)
+	halos = keep
 
 func _draw_spear_gem(s, r: Array, head: Vector2, f: Vector2, nst: int, trail: float) -> void:
 	if gem_tex.is_empty():
@@ -1186,17 +1223,22 @@ func _draw_spear_gem(s, r: Array, head: Vector2, f: Vector2, nst: int, trail: fl
 	# earned (team "dream big", Pat Dec 20 8:54 AM "Yes, go bigger on it"); its churn moves with the stream
 	var pw: int = int([tw * 1.3, tw * 1.9, tw * 2.0][nst - 1] * (1.2 if s.charged else 1.0))
 	# each spear carries one volley's travel of envelope (70 px), so the runs abut down the stream without stacking
+	# the weapon is built in layers that stack with the tier (Pat, Dec 20 9:06 AM: "build the weapons like the ships...
+	# the layers would stack and appear as an entire weapon once they are all displayed"): T1 the core lance alone;
+	# T2 the bronze halo joins it; T3 the envelope wraps it and the muzzle bursts
 	var plen := minf(trail - 2.0, 70.0)
 	var ptop := head + f * 2.0
-	g.energy.draw_plume(ptop, f, pw, plen, r, ptop.y - s.vy * g.t, [0.55, 0.8, 0.95][nst - 1])
-	if front:
-		# the front of the envelope: a wide soft cap so it ends in a rounded pressure front, not a cut
-		g.glow(head, pw * 0.5, Color(r[3], 0.35))
-	# the birth at the hull: while the spear is leaving the muzzle the envelope flares wide and bright there
-	if s.age < 0.07:
+	if nst >= 3:
+		# its churn drifts up at 450 px/s, under half the spears' speed, so the layers move apart (Pat, Dec 20 9:07 AM)
+		g.energy.draw_plume(ptop, f, pw, plen, r, ptop.y + 450.0 * g.t, 0.95)
+		if front:
+			# the front of the envelope: a wide soft cap so it ends in a rounded pressure front, not a cut
+			g.glow(head, pw * 0.5, Color(r[3], 0.35))
+	# the birth at the hull (T3): while the spear is leaving the muzzle the envelope flares wide and bright there
+	if nst >= 3 and s.age < 0.07:
 		var m: Vector2 = Vector2(s.x, s.y) - f * (s.age * 1000.0 - 6.0)
 		var k: float = 1.0 - s.age / 0.07
-		g.glow(m, pw * 0.75 + 6.0, Color(r[2], 0.45 * k + 0.15))
+		g.glow(m + f * 6.0, pw * 0.55 + 4.0, Color(r[2], 0.4 * k + 0.12))   # kept off the heart
 		g.energy.glow_core(m, pw * 0.45, Color(r[2], 0.8))
 		g.energy.draw_plume(m + f * 24.0, f, int(pw * 1.35), 20.0, r, m.y, 0.9)   # never back over the hull
 		if s.charged: g.energy.ring(m, 6.0 + 18.0 * (1.0 - k), r[1], r[4], 1.6, k, k)
@@ -1217,26 +1259,12 @@ func _draw_spear_gem(s, r: Array, head: Vector2, f: Vector2, nst: int, trail: fl
 	if extra > 0.0:
 		g.draw_texture_rect_region(tex, Rect2(-tw * 0.5, y, tw, extra), Rect2(0, solid - 2.0, tw, 2.0))
 		y += extra
-	var rest := minf(th - solid, trail + 4.0 - solid - extra)
+	# the flames at the tail show only at the back of a stream; inside it, the next shaft runs on with no seam
+	var rest := minf(th - solid, trail + 4.0 - solid - extra) if not spear_behind.has(s) else 0.0
 	if rest > 0.0:
 		g.draw_texture_rect_region(tex, Rect2(-tw * 0.5, y, tw, rest), Rect2(0, solid, tw, rest))
 	g.draw_set_transform(Vector2(-round(g.pan), 0) + g.draw_sk)
 	if front: g.energy.glow_core(head - f * 2.0, 6.0 * gk, Color(r[2], 0.7))
-	# one halo at a time: it rides on each charged spear (every third Focus volley) for its first 0.16 s, sliding back
-	# down the beam and fading, so the next one arrives as this one goes; at T2 and T3, like the Gemini sheet
-	if s.charged and nst >= 2 and s.age < 0.16:
-		var u: float = s.age / 0.16
-		var cp := head - f * (12.0 + u * 30.0)
-		var a := 1.0 - u * u
-		g.glow(cp, 12.0 + 3.0 * nst, Color(rc[0], 0.42 * a))   # the halo's warm glow
-		g.energy.glow_core(cp, 9.0, Color(Color8(0xff, 0xa8, 0x50), 0.65 * a))
-		var hs: float = 0.8 if nst == 2 else 1.0
-		var hw := gem_halo.get_width() * hs
-		var hh := gem_halo.get_height() * hs
-		var hq := Vector2(round(cp.x), round(cp.y))
-		g.draw_set_transform(hq + Vector2(-round(g.pan), 0) + g.draw_sk, ang, Vector2.ONE)
-		g.draw_texture_rect(gem_halo, Rect2(-hw * 0.5, -hh * 0.5, hw, hh), false, Color(1, 1, 1, a))
-		g.draw_set_transform(Vector2(-round(g.pan), 0) + g.draw_sk)
 
 # a spear strike you can see and feel (Pat note43, Dec 19): an entry compression flash with shards thrown out
 # sideways and a short burst on along the spear's line, a bronze shock ring on the charged spear; a low thud (a
@@ -1290,6 +1318,7 @@ func _draw_spear_charge() -> void:
 	# the charged beat at the muzzle (gun_fx only): a bronze or yellow hoop snaps in round the nose and four short
 	# lines draw inward, then it is gone (0.18 s); replaces the old ring that was left behind at the muzzle
 	if pk_flash <= 0.0 or not g.alive or idx != 1: return
+	if g.talon_gem and tier() < 2: return   # layers by tier: the bronze joins at T2
 	var k := pk_flash / PK_FLASH
 	var c: Vector2 = g.pos + Vector2(0, -26)
 	var rc := _ring_cols()

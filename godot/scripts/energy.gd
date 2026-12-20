@@ -138,21 +138,21 @@ func _plume_tex(w: int, r: Array, fr: int) -> Texture2D:
 			var d := absf(x + 0.5 - w * 0.5) / (w * 0.5)
 			# octaves that wrap every PH rows (the noise grid is PH tall), stretched along the flight
 			var yy := float(y + fr * 16)
-			# big slow swirls plus one finer octave: churn, not static
-			var n := _pnoise(x * 0.16, yy * 0.125, 0) * 0.7 + _pnoise(x * 0.4, yy * 0.25, 7) * 0.3
-			var edge := 0.82 + 0.18 * _pnoise(1.0, yy * 0.125, 31)
+			# calm (Pat Dec 20 9:04 AM: Gemini's busy swirls were "too much"): one big slow octave, few bright streaks,
+			# and a soft rim that falls off in steps toward the edge, so it reads as a glow round the lance, not a pattern
+			var n := _pnoise(x * 0.09, yy * 0.0625, 0) * 0.8 + _pnoise(x * 0.22, yy * 0.125, 7) * 0.2
+			var edge := 0.9 + 0.1 * _pnoise(1.0, yy * 0.0625, 31)
 			if d > edge: continue
-			var c: Color
 			var u := d / edge
-			if u > 0.8:
-				c = Color(r[3], 0.22) if n > 0.5 else Color(r[4], 0.14)
-			elif u > 0.6:
-				c = Color(r[3], 0.4) if n > 0.55 else Color(dark, 0.34)
+			var c: Color
+			if u > 0.85: c = Color(r[4], 0.12)
+			elif u > 0.68: c = Color(r[3], 0.22)
+			elif u > 0.45:
+				c = Color(r[3], 0.36) if n > 0.6 else Color(dark, 0.34)
 			else:
-				if n > 0.78: c = Color(r[1], 0.65)
-				elif n > 0.62: c = Color(r[2], 0.55)
-				elif n > 0.46: c = Color(r[3], 0.5)
-				else: c = Color(dark, 0.5)
+				if n > 0.72: c = Color(r[2], 0.55)
+				elif n > 0.5: c = Color(r[3], 0.46)
+				else: c = Color(dark, 0.46)
 			im.set_pixel(x, y, c)
 	it = ImageTexture.create_from_image(im)
 	cache[key] = it
