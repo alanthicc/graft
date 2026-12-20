@@ -1182,6 +1182,24 @@ func _draw_spear_gem(s, r: Array, head: Vector2, f: Vector2, nst: int, trail: fl
 	# its shaft, cropped below the rounded head, so a held stream is one unbroken column with one glowing front
 	var cut := 0.0 if front else roundf(tw * 0.55)
 	var gk := 1.0 + 0.35 * (nst - 1) + (0.4 if s.charged else 0.0)
+	# the envelope: a wide churning plume over the spear's own path, behind the lance, much bigger at T3 so it feels
+	# earned (team "dream big", Pat Dec 20 8:54 AM "Yes, go bigger on it"); its churn moves with the stream
+	var pw: int = int([tw * 1.3, tw * 1.9, tw * 2.0][nst - 1] * (1.2 if s.charged else 1.0))
+	# each spear carries one volley's travel of envelope (70 px), so the runs abut down the stream without stacking
+	var plen := minf(trail - 2.0, 70.0)
+	var ptop := head + f * 2.0
+	g.energy.draw_plume(ptop, f, pw, plen, r, ptop.y - s.vy * g.t, [0.55, 0.8, 0.95][nst - 1])
+	if front:
+		# the front of the envelope: a wide soft cap so it ends in a rounded pressure front, not a cut
+		g.glow(head, pw * 0.5, Color(r[3], 0.35))
+	# the birth at the hull: while the spear is leaving the muzzle the envelope flares wide and bright there
+	if s.age < 0.07:
+		var m: Vector2 = Vector2(s.x, s.y) - f * (s.age * 1000.0 - 6.0)
+		var k: float = 1.0 - s.age / 0.07
+		g.glow(m, pw * 0.75 + 6.0, Color(r[2], 0.45 * k + 0.15))
+		g.energy.glow_core(m, pw * 0.45, Color(r[2], 0.8))
+		g.energy.draw_plume(m + f * 24.0, f, int(pw * 1.35), 20.0, r, m.y, 0.9)   # never back over the hull
+		if s.charged: g.energy.ring(m, 6.0 + 18.0 * (1.0 - k), r[1], r[4], 1.6, k, k)
 	g.glow(head - f * (lh * 0.4), 10.0 * gk + tw * 0.4, Color(r[2], 0.3))
 	if front: g.glow(head - f * 3.0, 8.0 * gk, Color(r[1], 0.45))
 	var ang := atan2(f.x, -f.y)
@@ -1233,7 +1251,7 @@ func _spear_strike(s, f) -> void:
 		strikes.append({"x": s.x, "y": s.y, "t0": g.t, "ch": s.charged})
 		var r := ramp()
 		for sd in [-1.0, 1.0]:
-			for i in 2:
+			for i in (4 if g.talon_gem else 2):
 				g.part(s.x, s.y, sd * g.fxr.randf_range(140.0, 260.0), g.fxr.randf_range(-120.0, 20.0), 0.16, 2.0, "spark", r[1] if i == 0 else r[0])
 		g.part(s.x, s.y - 4.0, g.fxr.randf_range(-20.0, 20.0), -320.0, 0.12, 2.0, "spark", r[0])
 	if g.talon_feel:
@@ -1254,9 +1272,13 @@ func _draw_strikes() -> void:
 		keep.append(q)
 		var k: float = 1.0 - age / life
 		var c := Vector2(q.x, q.y)
-		g.glow(c, 9.0 * k + 3.0, Color(r[2], 0.45 * k))
-		g.energy.glow_core(c, 9.0 * k + 3.0, Color(r[2], 0.6 * k))
-		g.energy.ring(c, 3.0 + 9.0 * (1.0 - k), r[2], r[4], 1.2, k, k)
+		var big := 2.0 if g.talon_gem else 1.0   # the rip-through scales with the big lance
+		g.glow(c, (9.0 * k + 3.0) * big, Color(r[2], 0.45 * k))
+		g.energy.glow_core(c, (9.0 * k + 3.0) * big, Color(r[2], 0.6 * k))
+		g.energy.ring(c, (3.0 + 9.0 * (1.0 - k)) * big, r[2], r[4], 1.2 * big, k, k)
+		if g.talon_gem:
+			# the rip-through: a burst of the envelope punching on out past the hit along the spear's line
+			g.energy.draw_plume(c - Vector2(0, 12.0 + 30.0 * (1.0 - k)), Vector2(0, -1), int(18 + 10 * k), 24.0 * k + 6.0, r, c.y, k)
 		g.draw_circle(c, 1.8 * k, Color(r[0], k))
 		for sd in [-1.0, 1.0]:
 			_line(c + Vector2(sd * 3.0, 0), c + Vector2(sd * (6.0 + 10.0 * (1.0 - k)), -2.0), 1.4, Color(r[1], k))

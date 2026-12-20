@@ -107,6 +107,74 @@ func draw_hoop(c: Vector2, fwd: Vector2, rx: float, ry: float, hot: Color, col: 
 	g.draw_texture(tex, -tex.get_size() * 0.5, Color(1, 1, 1, a))
 	g.draw_set_transform(Vector2(-round(g.pan), 0) + g.draw_sk)
 
+# the TALON lance's envelope (team "dream big", Pat Dec 20 8:54 AM "go bigger"): a wide churning plume baked in
+# stepped bands from wrapping value noise, a dark turbulent interior with bright streaks and a ragged faint rim. It
+# tiles top to bottom (period PH) so a column of them reads as one; four frames churn it.
+const PH := 64
+var _pn := []
+func _pnoise(x: float, y: float, seed: int) -> float:
+	if _pn.is_empty():
+		var rng := RandomNumberGenerator.new()
+		rng.seed = 4417
+		for i in 64 * PH: _pn.append(rng.randf())
+	var gx := int(floor(x)); var gy := int(floor(y))
+	var fx := x - gx; var fy := y - gy
+	var w := 64
+	var a: float = _pn[(posmod(gy, PH) * w + posmod(gx + seed, w))]
+	var b: float = _pn[(posmod(gy, PH) * w + posmod(gx + 1 + seed, w))]
+	var c: float = _pn[(posmod(gy + 1, PH) * w + posmod(gx + seed, w))]
+	var d: float = _pn[(posmod(gy + 1, PH) * w + posmod(gx + 1 + seed, w))]
+	fx = fx * fx * (3.0 - 2.0 * fx); fy = fy * fy * (3.0 - 2.0 * fy)
+	return lerpf(lerpf(a, b, fx), lerpf(c, d, fx), fy)
+
+func _plume_tex(w: int, r: Array, fr: int) -> Texture2D:
+	var key := "plume_%d_%d_%s" % [w, fr, str(r)]
+	var it = cache.get(key)
+	if it != null: return it
+	var im := Image.create(w, PH, false, Image.FORMAT_RGBA8)
+	var dark := Color(r[4].darkened(0.55), 1.0)
+	for y in PH:
+		for x in w:
+			var d := absf(x + 0.5 - w * 0.5) / (w * 0.5)
+			# octaves that wrap every PH rows (the noise grid is PH tall), stretched along the flight
+			var yy := float(y + fr * 16)
+			# big slow swirls plus one finer octave: churn, not static
+			var n := _pnoise(x * 0.16, yy * 0.125, 0) * 0.7 + _pnoise(x * 0.4, yy * 0.25, 7) * 0.3
+			var edge := 0.82 + 0.18 * _pnoise(1.0, yy * 0.125, 31)
+			if d > edge: continue
+			var c: Color
+			var u := d / edge
+			if u > 0.8:
+				c = Color(r[3], 0.22) if n > 0.5 else Color(r[4], 0.14)
+			elif u > 0.6:
+				c = Color(r[3], 0.4) if n > 0.55 else Color(dark, 0.34)
+			else:
+				if n > 0.78: c = Color(r[1], 0.65)
+				elif n > 0.62: c = Color(r[2], 0.55)
+				elif n > 0.46: c = Color(r[3], 0.5)
+				else: c = Color(dark, 0.5)
+			im.set_pixel(x, y, c)
+	it = ImageTexture.create_from_image(im)
+	cache[key] = it
+	return it
+
+# a run of the plume from top (its front) back along -fwd for len px; phase keeps the churn moving with the shot so
+# neighbouring runs line up; al fades it
+func draw_plume(top: Vector2, fwd: Vector2, w: int, len: float, r: Array, phase: float, al: float) -> void:
+	if len < 1.0 or al <= 0.02: return
+	var tex := _plume_tex(w, r, int(g.t * 14.0) % 4)
+	var ang := atan2(fwd.x, -fwd.y)
+	var h := Vector2(round(top.x), round(top.y))
+	g.draw_set_transform(h + Vector2(-round(g.pan), 0) + g.draw_sk, ang, Vector2.ONE)
+	var y := 0.0
+	var off := fposmod(phase, float(PH))
+	while y < len:
+		var src_y := fposmod(off + y, float(PH))
+		var take := minf(float(PH) - src_y, len - y)
+		g.draw_texture_rect_region(tex, Rect2(-w * 0.5, y, w, take), Rect2(0, src_y, w, take), Color(1, 1, 1, al))
+		y += take
+	g.draw_set_transform(Vector2(-round(g.pan), 0) + g.draw_sk)
+
 # the main shot: drawn head at the bolt, tail behind along its flight
 func draw_main(s, r: Array) -> void:
 	# sized by the Focus state it was fired in, so bolts already in flight don't jump when Focus toggles (ChatGPT review)
