@@ -345,6 +345,42 @@ func sword_tex_art(r: Array, W: int, l: int) -> Texture2D:
 	cache[key] = it
 	return it
 
+# ChatGPT's sickles (F3 A/B): art/fx_shear_sickle_art1..3.png, cut and turned by tools/godot/shear_sickle_art.py so the
+# horns point +x like ours, recoloured into the ramp in bands at our sickle's size (so the hit points still line up)
+var sickle_art: Array = []
+func sickle_tex_art(r: Array, t: int) -> Texture2D:
+	t = clampi(t, 1, 3)
+	var key := "sickleart_%d_%s" % [t, str(r)]
+	var it = cache.get(key)
+	if it != null: return it
+	if sickle_art.is_empty():
+		for i in 3:
+			var tx: Texture2D = load("res://art/fx_shear_sickle_art%d.png" % (i + 1))
+			var img := tx.get_image()
+			if img.is_compressed(): img.decompress()
+			sickle_art.append(img)
+	var S: int = [17, 19, 23][t - 1]
+	var im: Image = sickle_art[t - 1].duplicate()
+	im.resize(S, S, Image.INTERPOLATE_BILINEAR)
+	for y in S:
+		for x in S:
+			var c := im.get_pixel(x, y)
+			if c.a < 0.25:
+				im.set_pixel(x, y, Color(0, 0, 0, 0))
+				continue
+			var L := c.r
+			var col: Color
+			if L > 0.8: col = Color(r[0], 1.0)
+			elif L > 0.6: col = Color(r[1], 1.0)
+			elif L > 0.4: col = Color(r[2], 0.95)
+			elif L > 0.22: col = Color(r[3], 0.92)
+			else: col = Color(r[4].darkened(0.3), 0.9)
+			if c.a < 0.55: col.a *= 0.55
+			im.set_pixel(x, y, col)
+	it = ImageTexture.create_from_image(im)
+	cache[key] = it
+	return it
+
 func draw_plume(top: Vector2, fwd: Vector2, w: int, len: float, r: Array, phase: float, al: float) -> void:
 	if len < 1.0 or al <= 0.02: return
 	var tex := _plume_tex(w, r, int(g.t * 14.0) % 4)

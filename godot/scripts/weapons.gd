@@ -1150,7 +1150,7 @@ var sword_mote_t := -9.0         # running total of the per-foe damage the sword
 
 func _draw_sickle2(s, r: Array) -> void:
 	var t: int = clampi(s.tr, 1, 3)
-	var tex: Texture2D = g.energy.sickle_tex(r, t)
+	var tex: Texture2D = g.energy.sickle_tex_art(r, t) if g.shear_art else g.energy.sickle_tex(r, t)
 	var c := Vector2(s.x, s.y)
 	var fall: float = clampf(1.0 - Vector2(s.x - s.x0, s.y - s.y0).length() / SHEAR_RANGE, 0.0, 1.0)
 	# Pat note53: fade away over the last half of their reach instead of vanishing at the end

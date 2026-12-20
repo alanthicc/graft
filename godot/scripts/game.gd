@@ -2985,7 +2985,7 @@ func _draw() -> void:
 	for k in [1, 2]: draw_rect(Rect2(W - 66 + 20 * k, 7, 1, 6), Color(C_HUD, 0.6))   # thirds, so the climb reads
 	_hud_txt(font, Vector2(W - 66, 22), "INFECTION  x%.1f" % heat_score(), 7, C_HUD)
 	if t - shear_art_t < 1.6:   # F3 A/B label, only for a moment after the press
-		_hud_txt(font, Vector2(8, H - 46), "SHEAR SWORD: %s" % ("CHATGPT" if shear_art else "OURS"), 7, C_HUD)
+		_hud_txt(font, Vector2(8, H - 46), "SHEAR ART: %s" % ("CHATGPT" if shear_art else "OURS"), 7, C_HUD)
 	_hud_txt(font, Vector2(W - 66, 32), "GUN LV %d" % weapons.tier(), 7, Color(C_HUD, 0.8))
 	_hud_txt(font, Vector2(W - 66, 42), "MEDAL %d" % pickups.BUD_V[medal_lv], 7, Color(C_GOLD, 0.8))
 	if look_t > 0.0: draw_string(font, Vector2(W - 66, 54), LOOKS[look], HORIZONTAL_ALIGNMENT_LEFT, -1, 7, Color(C_HUD, minf(1.0, look_t * 2.0)))
