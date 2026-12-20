@@ -1685,7 +1685,8 @@ func _draw_beams(r: Array) -> void:
 			var pw2 := int(tw * 2.0)
 			g.glow(m + f0 * 6.0, pw2 * 0.55 + 4.0, Color(r[2], 0.4 * k + 0.12))
 			g.energy.glow_core(m, pw2 * 0.45, Color(r[2], 0.8))
-			g.energy.draw_plume(m + f0 * 24.0, f0, int(pw2 * 1.35), 20.0, r, m.y, 0.9)
+			# (Pat Dec 20 10:46 AM: this short wide plume read as a square box at the nose; the round glow above stays)
+			if not g.talon_r2: g.energy.draw_plume(m + f0 * 24.0, f0, int(pw2 * 1.35), 20.0, r, m.y, 0.9)
 	if g.talon_r2: _t3_feel()
 
 # a spear strike you can see and feel (Pat note43, Dec 19): an entry compression flash with shards thrown out

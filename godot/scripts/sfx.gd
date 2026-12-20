@@ -151,10 +151,20 @@ func _smear_tick(dt: float) -> void:
 	if smear_lp == null:
 		var i := AudioServer.get_bus_index("Music")
 		if i < 0: return
-		smear_lp = AudioEffectLowPassFilter.new()
+		# the bus outlives a scene reload (MAIN MENU, back to title): reuse the filter an earlier run left there, opened
+		# up again, instead of stacking a second one under it (Pat Dec 20: music muffled after MAIN MENU, because the
+		# old filter stayed at its pause setting)
+		for e in AudioServer.get_bus_effect_count(i):
+			var fx = AudioServer.get_bus_effect(i, e)
+			if fx is AudioEffectLowPassFilter:
+				smear_lp = fx
+				break
+		if smear_lp == null:
+			smear_lp = AudioEffectLowPassFilter.new()
+			smear_lp.resonance = 0.2
+			AudioServer.add_bus_effect(i, smear_lp)
 		smear_lp.cutoff_hz = 20000.0
-		smear_lp.resonance = 0.2
-		AudioServer.add_bus_effect(i, smear_lp)
+		smear_hz = 20000.0
 	var depth := minf(cue_k, duck_k)
 	var tgt := 20000.0 if depth >= 0.98 else _smear_hz(depth)
 	var tau := 0.05 if tgt < smear_hz else 0.5   # falls fast like the HTML ramp, swells back with the dip
