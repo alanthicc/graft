@@ -120,6 +120,10 @@ class Bolt:
 	var charged: bool = false          # every sixth TALON spear
 	var spk: float = 0.0               # the braid's spark timer
 	var tr: int = 0                    # the gun tier when fired (looks only), so a shot keeps its shape in flight
+	var hd: float = 0.0                # SEEKER hunter: where its head looks (it leads the body toward the prey)
+	var eye_t: float = -9.0            # SEEKER hunter: when it last caught a new prey (the eye flares)
+	var ptg = null                     # SEEKER hunter: the prey it had last frame
+	var role: int = 0                  # SEEKER hunter: 0 the pair, 1 the flank pair (T2), 2 the alpha (T3)
 	var tw: bool = false               # fired by TALON (its lance and spear take the new look; SPREAD's lance does not)
 
 class Plate:
@@ -694,6 +698,7 @@ func _ready() -> void:
 		elif a == "--shearlong": shear_long = true
 		elif a == "--shearshort": shear_long = false
 		elif a == "--botclose": bot_close = true
+		elif a == "--seeker2": seeker2 = true
 		elif a.begins_with("--maink="):
 			var ms := a.substr(8).split(",")
 			if ms.size() == 3: main_k_test = [1.0, float(ms[0]), float(ms[1]), float(ms[2])]
@@ -2606,6 +2611,7 @@ var gun_fx := false           # gun look proofs (#17 notes 33-41): --gunfx, test
 var talon_fx := true          # the new TALON look (team-agreed, Pat flies it in the Dec 19 build): --notalonfx for the old one
 var talon_beam := true        # (default on from Dec 20 build; --notalonbeam for the old spears) TALON Focus as one continuous swaying beam through the spears in flight (Pat Dec 20 9:18 AM): --talonbeam
 var shear2 := true           # (on from Dec 20 11:11 AM build, Pat 'sure lets see it'; --noshear2 for today's) SHEAR redesign look (Pat notes 37-38, Dec 20): sickle-blade fan, energy sword on Focus: --shear2
+var seeker2 := false   # SEEKER as predators (Pat note36, Dec 20 proof): --seeker2; looks only, paths and hits unchanged
 var sword_len_test: Array = []
 var bot_close := false   # test: --botclose, the bot sits about 115 px under its target (in sword reach)
 var main_k_test: Array = []   # test: SHEAR's twin main shot damage in Focus by tier, --maink=a,b,c
