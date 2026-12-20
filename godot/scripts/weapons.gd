@@ -790,6 +790,7 @@ func draw_bolts() -> void:
 	if g.shear2 and idx == 3:
 		var sr: Array = WPN[3].ramp
 		_draw_sword(sr)
+		_draw_sword_seams(sr)
 		_draw_shear_fans(sr)
 	for s in g.bolts:
 		var c := Vector2(s.x, s.y)
@@ -1189,8 +1190,11 @@ const SWORD_BASE := 26.0
 func _sword_len(t: int) -> float:
 	# Pat note54: T1 reaches where today's scythes did, T3 about where his drawing put the max (~130 px from the nose)
 	if not g.sword_len_test.is_empty(): return g.sword_len_test[clampi(t, 0, 3)]
-	if g.shear_long: return [0.0, 74.0, 96.0, 120.0][clampi(t, 0, 3)]
+	if g.shear_long: return [0.0, 84.0, 110.0, 140.0][clampi(t, 0, 3)]   # note60 (Dec 20, team + Pat): was 74/96/120
 	return 0.0 if t <= 0 else 74.0
+# closing in pays (note60 consensus, Pat "do it"): the blade hits harder than the old scythe pair, most at T3
+func _sword_k(t: int) -> float:
+	return [0.0, 1.15, 1.25, 1.4][clampi(t, 0, 3)]
 func _sword_w(t: int) -> float:
 	return [0.0, 13.0, 17.0, 21.0][clampi(t, 0, 3)]
 # the leaf's half-width at u (0 hilt .. 1 point), as sword_tex draws it
@@ -1259,6 +1263,7 @@ func _draw_sword(r: Array) -> void:
 		g.draw_texture_rect(tex, Rect2(-w * 0.5, -Lk, w, Lk), false, Color(1, 1, 1, k * _tier_flicker()))
 	g.draw_set_transform(Vector2(-round(g.pan), 0) + g.draw_sk)
 	_sword_inner(base, Lk, w * sx, t, r)
+	_draw_sword_heat(base, w * sx, r)
 	# the swing pulse: each volley a bright band runs from the hilt to the point
 	var sa: float = g.t - sword_swing_t
 	if sa < 0.07:
@@ -1363,7 +1368,8 @@ func _sword_inner(base: Vector2, Lk: float, w: float, t: int, r: Array) -> void:
 # a volley; one hit carries both old scythes' share (2 x 0.75), and the close pay (pb) still applies
 func _sword_hits(p: Vector2, t: int, dm: float) -> void:
 	sword_swing_t = g.t
-	sword_budget += dm * SCYTHE_K * 2.0   # what one foe in reach takes this volley (fixtures read it)
+	var hit_dm: float = dm * SCYTHE_K * 2.0 * _sword_k(t)
+	sword_budget += hit_dm   # what one foe in reach takes this volley (fixtures read it)
 	if not sword_was: sword_t0 = g.t   # the first volley of a Focus press: the blade starts growing now
 	var L := _sword_reach(t)
 	var w := _sword_w(t)
@@ -1376,13 +1382,15 @@ func _sword_hits(p: Vector2, t: int, dm: float) -> void:
 	for f in g.foes:
 		if f.dead or f.gone or f.y < -20.0: continue
 		var at := Vector2.INF
+		var top := INF
 		for j in n + 1:
 			# samples every 6 px up the drawn blade, the last one on its point; each as wide as the leaf is there
 			var d: float = minf(L, j * 6.0)
 			var pt := base - Vector2(0, d)
 			if g.hits(f, pt.x, pt.y, maxf(1.0, _sword_half(w, d / maxf(1.0, _sword_len(t))))):
-				at = pt
-				break
+				if at == Vector2.INF: at = pt
+				top = pt.y   # keep going: the part of the blade inside this foe runs from at up to top
+			elif at != Vector2.INF: break
 		if at == Vector2.INF:
 			# the root below the hilt, down to the shoulders (drawn there, so it cuts there)
 			var hgt: float = SWORD_BASE - ROOT_DROP
@@ -1401,8 +1409,69 @@ func _sword_hits(p: Vector2, t: int, dm: float) -> void:
 		if f.invuln:
 			g.spark(at.x, at.y, 3, ramp()[1], 80.0)
 			continue
-		_land(b, f, dm * SCYTHE_K * 2.0, true)
+		_land_sword(b, f, hit_dm, at.y, top if top < INF else at.y, r_sw())
 		sword_cut_at.append({"y": at.y, "t0": g.t})   # the motes inside spill toward the cut
+
+func r_sw() -> Array: return WPN[3].ramp
+
+# hot knife through butter (note60 consensus): a sword cut lands without a burst or a pause; the blade's edge goes
+# white-hot over the part inside the foe, a seared seam is left on the foe where the blade passed (it rides the foe and
+# cools to dark jade over 0.3 s), and a few molten drops fall off the edge. Mint and white only, never pink or red.
+var sword_contacts: Array = []   # {y0, y1, t0}: the blade's span inside a foe this volley
+var sword_seams: Array = []      # {f, dx, y0, y1, t0} in the foe's own frame
+func _land_sword(b, f, dmg: float, y0: float, y1: float, r: Array) -> void:
+	if not demo:
+		g.sfx.play("sx_enemy_hit", 0.4, 0.1, 1.0, 55)
+	if f.hit_at.is_valid():
+		f.hit_at.call(f, b.x, b.y, dmg)
+	g.damage(f, dmg)
+	if demo: return
+	sword_contacts.append({"y0": y0, "y1": y1, "t0": g.t})
+	if sword_seams.size() < 48:
+		sword_seams.append({"f": f, "dx": b.x - f.x, "y0": y0 - f.y, "y1": y1 - f.y, "t0": g.t})
+	# molten drops off the edge at the contact, capped: two a cut
+	var cut_n: int = 0
+	for q in sword_seams:
+		if g.t - q.t0 < 0.02: cut_n += 1
+	if cut_n <= 3:
+		for i in 2:
+			var sd := -1.0 if g.fxr.randf() < 0.5 else 1.0
+			var y: float = g.fxr.randf_range(y1, y0)
+			g.part(b.x + sd * (_sword_half(_sword_w(tier()), 0.5) + 1.0), y, sd * g.fxr.randf_range(10.0, 40.0), g.fxr.randf_range(30.0, 90.0), 0.3, 1.4, "ember", r[0] if i == 0 else r[1])
+
+func _draw_sword_heat(base: Vector2, w: float, r: Array) -> void:
+	# the part of the edge inside a foe, white-hot while the cut lasts
+	var keep: Array = []
+	for c in sword_contacts:
+		var a: float = 1.0 - (g.t - c.t0) / 0.12
+		if a <= 0.0: continue
+		keep.append(c)
+		var Lc: float = maxf(1.0, _sword_len(tier()))
+		for sd in [-1.0, 1.0]:
+			var pts := PackedVector2Array()
+			var ya: float = minf(c.y0, c.y1) - 3.0
+			var yb: float = maxf(c.y0, c.y1) + 3.0
+			for j in 6:
+				var y: float = lerpf(yb, ya, float(j) / 5.0)
+				var u: float = clampf((base.y - y) / Lc, 0.0, 1.0)
+				pts.append(Vector2(base.x + sd * _sword_half(w, u), y))
+			g.energy.poly(pts, 1.4, [Color(1, 1, 1), r[0], r[1], r[2], r[3]], 0.9 * a)
+	sword_contacts = keep
+
+func _draw_sword_seams(r: Array) -> void:
+	var keep: Array = []
+	for q in sword_seams:
+		var age: float = g.t - q.t0
+		if age > 0.3 or q.f.dead or q.f.gone: continue
+		keep.append(q)
+		var k: float = age / 0.3
+		var col: Color = Color(1, 1, 1).lerp(r[0], clampf(k * 2.0, 0.0, 1.0)).lerp(r[3], clampf(k * 2.0 - 1.0, 0.0, 1.0))
+		var x: float = q.f.x + q.dx
+		var a := Vector2(x, q.f.y + q.y0)
+		var bb := Vector2(x, q.f.y + q.y1)
+		g.draw_line(a, bb, Color(col, 0.9 * (1.0 - k)), 2.0 - k)
+		if k < 0.4: g.glow((a + bb) * 0.5, 4.0, Color(r[0], 0.3 * (1.0 - k / 0.4)))
+	sword_seams = keep
 
 func _draw_sickle(s, r: Array) -> void:
 	var t: int = s.tr

@@ -693,6 +693,7 @@ func _ready() -> void:
 			shear2_hit = false
 		elif a == "--shearlong": shear_long = true
 		elif a == "--shearshort": shear_long = false
+		elif a == "--botclose": bot_close = true
 		elif a.begins_with("--maink="):
 			var ms := a.substr(8).split(",")
 			if ms.size() == 3: main_k_test = [1.0, float(ms[0]), float(ms[1]), float(ms[2])]
@@ -2150,6 +2151,7 @@ func _bot_input() -> void:
 		if f.dead or f.dying or f.invuln or f.y < 0.0 or f.y > 480.0: continue
 		if tgt == null or f.y > tgt.y: tgt = f
 	if tgt != null: home.x = clampf(tgt.x + sin(t * 0.7) * 14.0, 20.0, 340.0)
+	if bot_close and tgt != null: home.y = clampf(tgt.y + 115.0, 200.0, 600.0)   # test: sit in sword reach
 	for fo in [false, true]:
 		for dx in [-1, 0, 1]:
 			for dy in [-1, 0, 1]:
@@ -2492,8 +2494,8 @@ func _run_fixtures() -> void:
 		int(gv.get("shear_n", 0)) == 12 and absf(float(gv.get("shear_dmg", 0.0)) - 4.6) < 0.001)
 	gv = _gun_volleys(3, 30, true)
 	if shear2_hit:   # the sword (Dec 20): no bolts; a foe in reach takes the old pair's whole share each volley
-		_check("SHEAR Focus at 30 plates: the sword carries the scythe pair's 6.9 over two volleys",
-			int(gv.get("scythe_n", 0)) == 0 and absf(float(gv["sword_dmg"]) - 6.9) < 0.001)
+		_check("SHEAR Focus at 30 plates: the sword carries the scythe pair's 6.9 x1.4 (9.66) over two volleys",
+			int(gv.get("scythe_n", 0)) == 0 and absf(float(gv["sword_dmg"]) - 6.9 * 1.4) < 0.001)
 	else:
 		_check("SHEAR Focus at 30 plates: a piercing scythe pair a volley",
 			int(gv.get("scythe_n", 0)) == 4 and int(gv["pierce_n"]) == 4 and absf(float(gv.get("scythe_dmg", 0.0)) - 6.9) < 0.001)
@@ -2549,8 +2551,8 @@ func _run_fixtures() -> void:
 		int(gv.get("shear_n", 0)) == 10 and absf(float(gv.get("shear_dmg", 0.0)) - 2.0) < 0.001)
 	gv = _gun_volleys(3, 6, true)
 	if shear2_hit:
-		_check("SHEAR Focus at 6 plates: the sword carries 3.0 over two volleys",
-			int(gv.get("scythe_n", 0)) == 0 and absf(float(gv["sword_dmg"]) - 3.0) < 0.001)
+		_check("SHEAR Focus at 6 plates: the sword carries 3.0 x1.15 (3.45) over two volleys",
+			int(gv.get("scythe_n", 0)) == 0 and absf(float(gv["sword_dmg"]) - 3.0 * 1.15) < 0.001)
 	else:
 		_check("SHEAR Focus at 6 plates: a piercing scythe pair a volley, 3.0 in all",
 			int(gv.get("scythe_n", 0)) == 4 and int(gv["pierce_n"]) == 4 and absf(float(gv.get("scythe_dmg", 0.0)) - 3.0) < 0.001)
@@ -2612,6 +2614,7 @@ var shear2 := true           # (on from Dec 20 11:11 AM build, Pat 'sure lets se
 var shear_art := false       # SHEAR sword drawn from ChatGPT's concept (F3 toggles; --shearart): looks only
 var shear_art_t := -9.0
 var sword_len_test: Array = []
+var bot_close := false   # test: --botclose, the bot sits about 115 px under its target (in sword reach)
 var main_k_test: Array = []   # test: SHEAR's twin main shot damage in Focus by tier, --maink=a,b,c
 var shear_long := true       # Pat note54 (Dec 20 11:24 AM): the T3 sword grows longer; --shearshort for today's reach at every tier      # SHEAR sword 60/80/100 px by tier (reach past today's scythes): --shearlong; default matches today's reach
 var shear2_hit := true      # its contact that matches the drawings (a play change, needs Pat's yes): --shear2hit
