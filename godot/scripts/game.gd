@@ -130,6 +130,8 @@ class Bolt:
 	var circ: float = 0.0              # SEEKER hunt: this hunter circles its prey before the bite (-1/1 the way round, 0 not)
 	var orb_t0: float = -9.0           # SEEKER hunt: when its circle began
 	var orb_phi: float = 0.0           # SEEKER hunt: where on the circle it began
+	var nre: int = 0                   # SEEKER: times its prey died or went out of reach under it (miss evidence)
+	var mind: float = 9999.0           # SEEKER: its closest approach to the prey it had (miss evidence)
 	var tw: bool = false               # fired by TALON (its lance and spear take the new look; SPREAD's lance does not)
 
 class Plate:
@@ -767,6 +769,7 @@ func _ready() -> void:
 		print("HIGH ORBIT STAGE t=%.1f events=%d/%d section=%s skipped=%s" % [stage.stage_t, stage.ev_i, stage.events.size(), stage.section, stage.skipped])
 		if weapons.seek_n > 0:
 			print("HIGH ORBIT SEEK fired=%d hit=%d miss=%d hit_dmg=%.1f mean_flight=%.3f" % [weapons.seek_n, weapons.seek_hit, weapons.seek_miss, weapons.seek_dmg, weapons.seek_flight / maxf(1.0, weapons.seek_hit)])
+			print("HIGH ORBIT SEEKMISS %s" % str(weapons.miss_why))
 		if camp.x >= 0.0: print("HIGH ORBIT CAMP x=%.0f y=%.0f secs=%.0f deaths=%d grafts=%d broken=%d plates=%d" % [camp.x, camp.y, secs, stats.deaths, stats.grafts, stats.broken, plate_count()])
 		get_tree().quit()
 

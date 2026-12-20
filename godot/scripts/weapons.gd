@@ -72,6 +72,7 @@ func reset_run() -> void:
 	leech_depth = 0
 	leech_t = 0.0
 	lock_on = null
+	pack_lock = null
 	lock_t = 0.0
 	pk_rings.clear()
 	strikes.clear()
@@ -197,7 +198,7 @@ var lock_on = null              # the Focus lock (drawn as a reticle)
 var lock_t := 0.0
 
 func _lock_score(e, x: float, y: float) -> float:
-	if e.dead or e.dying or e.invuln or e.y < -10.0 or e.y > g.H - 30.0:
+	if e.dead or e.gone or e.dying or e.invuln or e.y < -10.0 or e.y > g.H - 30.0:   # gone: a part whose ship went (the Focus misses, #17)
 		return -1.0
 	if e.x < -g.PAN - 10.0 or e.x > g.W + g.PAN + 10.0:
 		return -1.0
@@ -218,7 +219,7 @@ func _lock_claims() -> Dictionary:
 	# open hunters' live claims only: dead or expired bolts and Focus shots reserve nothing (ChatGPT/Muse)
 	var m := {}
 	for s in g.bolts:
-		if s.kind == "lock" and s.spread and not s.dead and s.tg != null and not s.tg.dead:
+		if s.kind == "lock" and s.spread and not s.dead and s.tg != null and not s.tg.dead and not s.tg.gone:
 			m[s.tg] = int(m.get(s.tg, 0)) + 1
 	return m
 
@@ -244,6 +245,11 @@ func _spread_target(x: float, y: float, m: Dictionary):
 var seek_n := 0
 var seek_hit := 0
 var seek_miss := 0
+# why hunters expire unfed (Muse/ChatGPT on #17): split by open/Focus. none = no prey anywhere at the end; died = its
+# prey died under it at least once and it never caught another; pass = it came within reach and flew by; short = it
+# never got close to a live prey before its time ran out
+var miss_why := {}
+var pack_lock = null            # the Focus pack's shared prey, kept for hunters still in flight after Focus ends
 var seek_dmg := 0.0
 var seek_flight := 0.0
 var hunter_bites: Array = []   # {x, y, a, t0}: a small inward puncture where a hunter bit
@@ -254,10 +260,14 @@ func _lock_shot(x: float, y: float, a: float, dmg: float, m, role: int = 0) -> v
 	b.spread = m != null
 	b.life = 1.3
 	b.role = role
+	if role == 2:
+		# the alphas leave a beat behind the pack (Muse, #17): they start slower and catch up on the lunge
+		b.vx *= 0.7
+		b.vy *= 0.7
 	b.hd = atan2(b.vy, b.vx)
 	b.ph = g.fxr.randf() * TAU
 	# Focus pincer lanes: the two alphas lead in close either side of centre, the pair and the flank pair come wider
-	b.lane = (signf(a) if a != 0.0 else 1.0) * (0.25 if role == 2 else (0.6 if role == 0 else 1.0))
+	b.lane = (signf(a) if a != 0.0 else 1.0) * (0.4 if role == 2 else (0.6 if role == 0 else 1.0))   # alphas 16 px apart (Muse)
 	# one in three of the scouts and flankers circles its prey before the bite (Pat note67), from alternating sides;
 	# picked by count, not chance, so the bot runs repeat; the alpha always goes straight in
 	if role != 2 and seek_n % 3 == 0: b.circ = 1.0 if (seek_n / 3) % 2 == 0 else -1.0
@@ -510,24 +520,40 @@ func _update_lock(dt: float) -> void:
 		lock_on = _lock_target(g.pos.x, g.pos.y)
 		lock_t = 0.0
 	lock_t += dt
+	pack_lock = lock_on
 
 func _steer_lock(s, dt: float) -> void:
 	s.life -= dt
 	if s.life <= 0.0:
 		s.dead = true
 		seek_miss += 1
+		var why := "none"
+		if s.tg != null and _lock_score(s.tg, s.x, s.y) >= 0.0:
+			why = "pass" if s.mind < _foe_rad(s.tg) + 12.0 else ("died" if s.nre > 0 else "short")
+		elif s.nre > 0: why = "died"
+		if why == "pass" and s.tg.thru: why = "thru"
+		var key: String = ("open_" if s.spread else "focus_") + why
+		miss_why[key] = int(miss_why.get(key, 0)) + 1
 		return
 	s.trail.push_front(Vector2(s.x, s.y))
 	var keep_n: int = 16 if s.role == 2 else 13   # the hunters' fading tails (drawn only)
 	if s.trail.size() > keep_n:
 		s.trail.resize(keep_n)
 	if s.tg == null or _lock_score(s.tg, s.x, s.y) < 0.0:
+		if s.tg != null: s.nre += 1
+		s.mind = 9999.0
 		# Focus shares one lock: a Focus hunter whose prey died takes the pack's lock, not its own nearest (ChatGPT/Muse)
 		if s.spread: s.tg = _spread_target(s.x, s.y, _lock_claims())
 		elif lock_on != null and _lock_score(lock_on, s.x, s.y) >= 0.0: s.tg = lock_on
-		else:
-			if g.focus: lock_on = _lock_target(g.pos.x, g.pos.y)
+		elif g.focus:
+			lock_on = _lock_target(g.pos.x, g.pos.y)
+			pack_lock = lock_on
 			s.tg = lock_on if lock_on != null else _lock_target(s.x, s.y)
+		else:
+			# Focus released with the pack still in flight: the survivors keep one shared prey, never solo picks (ChatGPT)
+			if pack_lock == null or _lock_score(pack_lock, s.x, s.y) < 0.0: pack_lock = _lock_target(s.x, s.y)
+			s.tg = pack_lock
+	if s.tg != null: s.mind = minf(s.mind, Vector2(s.tg.x - s.x, s.tg.y - s.y).length())
 	_steer_hunt(s, dt)
 
 # SHEAR (HTML mantisGuns): short-range blades. Open, a fan that dies after 210 and hits harder the closer it
@@ -976,6 +1002,13 @@ func tick_bolts(dt: float) -> void:
 			_pierce_hits(s)
 		else:
 			var f = _shot_target(s.x, s.y, 2.0)
+			if f == null and s.kind == "lock":
+				# a hunter lunges ~15 px a frame, more than a small weak point is wide: test back along this frame's path
+				# too, so it can't step over the part it is aiming at (the Focus misses were all such fly-bys, #17)
+				var back := Vector2(s.vx, s.vy) * dt
+				for q in [0.33, 0.67]:
+					f = _shot_target(s.x - back.x * q, s.y - back.y * q, 2.0)
+					if f != null: break
 			if f == null and s.kind == "shear" and g.shear2_hit:
 				# the crescent as drawn this frame (ChatGPT/Muse review): its cutting edge and both horn tips, turned with
 				# its spin, here and half a frame back along its path; still one strike per blade
