@@ -155,3 +155,14 @@ func glow_core(c: Vector2, r: float, col: Color) -> void:
 	g.draw_circle(q, sh, Color(col.lightened(0.2), minf(0.6, col.a * 0.9)))
 	var cr := maxf(1.0, round(r * 0.2))
 	g.draw_circle(q, cr, Color(col.lightened(0.5), minf(0.75, col.a * 1.5)))
+
+# an energy stroke for drawn shapes (SEEKER trails, SHEAR blades, LEECH tails): deep faint halo, the colour, a hot core
+func line(a: Vector2, b: Vector2, w: float, r: Array, al: float) -> void:
+	g.draw_line(a, b, Color(r[4], 0.3 * al), w * 2.2)
+	g.draw_line(a, b, Color(r[2], al), w * 1.2)
+	g.draw_line(a, b, Color(r[0], al), maxf(1.0, w * 0.4))
+
+func poly(pts: PackedVector2Array, w: float, r: Array, al: float) -> void:
+	g.draw_polyline(pts, Color(r[4], 0.3 * al), w * 2.2)
+	g.draw_polyline(pts, Color(r[2], al), w * 1.2)
+	g.draw_polyline(pts, Color(r[0], al), maxf(1.0, w * 0.4))

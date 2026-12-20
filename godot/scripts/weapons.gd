@@ -767,9 +767,14 @@ func draw_bolts() -> void:
 						g.draw_polyline(pts, Color(coil, 0.85), 1.2)
 			"lock":
 				g.glow(c, 7.0, Color(r[2], 0.35))
-				for j in s.trail.size():
-					var tp: Vector2 = s.trail[j]
-					g.draw_circle(tp, 2.2 - j * 0.35, Color(r[2], 0.5 - j * 0.09))
+				if g.energy_on and s.trail.size() > 0:
+					var tr := PackedVector2Array([c])
+					for tp in s.trail: tr.append(tp)
+					g.energy.poly(tr, 1.6, r, 0.85)
+				else:
+					for j in s.trail.size():
+						var tp: Vector2 = s.trail[j]
+						g.draw_circle(tp, 2.2 - j * 0.35, Color(r[2], 0.5 - j * 0.09))
 				var v := Vector2(s.vx, s.vy).normalized()
 				var n := Vector2(-v.y, v.x)
 				g.draw_colored_polygon(PackedVector2Array([c + v * 7.0, c - v * 4.0 + n * 2.6, c - v * 2.0, c - v * 4.0 - n * 2.6]), r[1])
@@ -786,8 +791,10 @@ func draw_bolts() -> void:
 				for sd in [-1.0, 1.0]:
 					var a = spin + (0.0 if sd > 0.0 else PI)
 					var tip := c + Vector2(cos(a), sin(a)) * wdt
-					_line(c, tip, 2.0, Color(r[2], fade))
-					_line(c, c + (tip - c) * 0.6, 1.2, Color(r[0], fade))
+					if g.energy_on: g.energy.line(c, tip, 1.8, r, fade)
+					else:
+						_line(c, tip, 2.0, Color(r[2], fade))
+						_line(c, c + (tip - c) * 0.6, 1.2, Color(r[0], fade))
 				_line(c - v2 * 8.0, c + v2 * 3.0, 1.4, Color(r[3], 0.6 * fade))
 				g.draw_circle(c, 1.6, Color(r[0], fade))
 			"leech", "leechmaw":
@@ -817,6 +824,9 @@ func _draw_leech(s, r: Array) -> void:
 						_line(Vector2(s.x + sd * amp * sin(th) * (1.0 - dist / length * 0.55), s.y - 4.0 + dist),
 							Vector2(s.x + sd * amp * sin(th2) * (1.0 - (dist + 2.0) / length * 0.55), s.y - 2.0 + dist),
 							((1.7 if front_pass else 1.4) + (0.3 if s.depth >= 2 else 0.0)) * taper + 0.4, col)
+						if front_pass and g.energy_on and taper > 0.55:
+							_line(Vector2(s.x + sd * amp * sin(th) * (1.0 - dist / length * 0.55), s.y - 4.0 + dist),
+								Vector2(s.x + sd * amp * sin(th2) * (1.0 - (dist + 2.0) / length * 0.55), s.y - 2.0 + dist), 0.8, Color(r[0], col.a))
 					dist += 2.0
 		g.draw_circle(c + Vector2(0, -4), 1.8, r[0])
 		return
@@ -826,8 +836,10 @@ func _draw_leech(s, r: Array) -> void:
 	for j in 6:
 		var u2 := j / 5.0
 		pts.append(Vector2(s.x + sin(s.age * 11.0 + s.ph - u2 * 2.6) * 3.0 * (1.0 - u2 * 0.6), s.y - 4.0 + u2 * tail))
-	g.draw_polyline(pts, Color(r[3], 0.32), 3.4 if apex else 2.4)
-	g.draw_polyline(pts, Color(r[2], 0.35), 2.0 if apex else 1.4)
+	if g.energy_on: g.energy.poly(pts, 2.0 if apex else 1.5, r, 0.8)
+	else:
+		g.draw_polyline(pts, Color(r[3], 0.32), 3.4 if apex else 2.4)
+		g.draw_polyline(pts, Color(r[2], 0.35), 2.0 if apex else 1.4)
 	# the fang core
 	var wdt := 3.2 if apex else 2.4
 	g.draw_colored_polygon(PackedVector2Array([c + Vector2(0, -9), c + Vector2(wdt, 2), c + Vector2(0, -1), c + Vector2(-wdt, 2)]), r[1])
