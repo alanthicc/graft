@@ -1057,7 +1057,7 @@ func _draw_sword_glints(r: Array) -> void:
 # and every third spear carries rings that ride along it in flight (the old ring was left behind at the muzzle).
 func _ring_cols() -> Array:
 	# front and back of a ring: today's yellow, or hot bronze with --bronze (gold stays for pickups)
-	if g.gun_fx and g.gun_bronze:
+	if g.gun_fx:   # Pat picked bronze (Dec 19 20:18 CST); --bronze is kept so old commands still run
 		return [Color8(0xff, 0xc4, 0x86), Color8(0xb8, 0x62, 0x2a)]
 	return [Color8(0xff, 0xf1, 0xc2), Color8(0xe0, 0xa3, 0x3a)]
 
@@ -1065,46 +1065,55 @@ func _fwd(s) -> Vector2:
 	var v := Vector2(s.vx, s.vy)
 	return v.normalized() if v.length() > 0.01 else Vector2(0, -1)
 
+func _dome(c: Vector2, f: Vector2, rad: float, col: Color) -> void:
+	# a blunt rounded front: a half disc facing along f with a short flat back (Pat: no more arrow shapes)
+	var n := Vector2(-f.y, f.x)
+	var pts := PackedVector2Array()
+	for i in 11:
+		var an := -PI * 0.5 + PI * i / 10.0
+		pts.append(c + f * cos(an) * rad + n * sin(an) * rad)
+	pts.append(c - f * rad * 0.6 - n * rad)
+	pts.append(c - f * rad * 0.6 + n * rad)
+	g.draw_colored_polygon(pts, col)
+
 func _draw_talon_fx(s, r: Array) -> void:
 	if s.sd == 0.0:
 		_straight(s, r, 28.0, 1.0)
 		return
-	# T2's outer pair: a short heavy packet, not another long pillar, so it reads beside the inner pair at game size.
-	# Two fat slugs with a dark rim, the front one longer, a chevron nose leaning out to the side it flies on.
+	# T2's outer pair: short heavy round-nosed slugs, the front one longer, so the pair reads beside the long inner
+	# bolts at game size without being another arrow (bronze rings are kept for T3 and the Focus spear)
 	var f := _fwd(s)
-	var n: Vector2 = Vector2(-f.y, f.x) * s.sd
-	var head := Vector2(s.x, s.y) + f * 4.0   # nose 8 px ahead, where today's bolt head sits
+	var head := Vector2(s.x, s.y) + f * 5.0
 	g.glow(head - f * 6.0, 7.0, Color(r[2], 0.3))
 	for k in 2:
-		var top: Vector2 = head - f * (k * 11.0)
-		var ln := 8.0 if k == 0 else 5.0
+		var top: Vector2 = head - f * (k * 15.0)
+		var ln := 11.0 if k == 0 else 6.0
 		var bot: Vector2 = top - f * ln
-		_line(top, bot, 5.0, Color(r[4].darkened(0.4), 0.9))
-		_line(top, bot, 3.4, r[2])
-		_line(top - f * 1.0, bot + f * 1.0, 1.2, r[1])
-	g.draw_colored_polygon(PackedVector2Array([head + f * 4.0 + n * 1.0, head + n * 3.2, head - n * 2.4]), r[1])
-	g.draw_colored_polygon(PackedVector2Array([head + f * 2.6 + n * 0.8, head + n * 1.4, head - n * 0.8]), r[0])
+		_line(top, bot, 6.4, Color(r[4].darkened(0.4), 0.9))
+		_dome(top, f, 3.3, Color(r[4].darkened(0.4), 0.9))
+		_line(top, bot, 4.6, r[2])
+		_dome(top, f, 2.4, r[2])
+		_line(top, bot + f * 1.5, 1.8, r[1])
+		g.draw_circle(top, 1.3, r[0])
 
 func _draw_lance_fx(s, r: Array) -> void:
-	# T3's alternate-volley lance: a dominant angular head with an abrupt broad-to-taper shoulder over a thin shaft
+	# T3's alternate-volley lance: a heavy blunt slug with a round hot nose and two bronze hoops stacked behind it
+	# that slide back down the shaft in turn, so its cadence reads at game size
 	var f := _fwd(s)
-	var n := Vector2(-f.y, f.x)
-	var head := Vector2(s.x, s.y) + f * 1.0   # tip 7 px ahead, like today's bolt head
+	var head := Vector2(s.x, s.y) + f * 3.0   # nose 7 px ahead, like today's bolt head
+	var rc := _ring_cols()
 	g.glow(head - f * 4.0, 10.0, Color(r[2], 0.35))
-	_line(head - f * 6.0, head - f * 30.0, 3.4, Color(r[4].darkened(0.4), 0.8))
-	_line(head - f * 6.0, head - f * 30.0, 1.8, r[2])
-	_line(head - f * 6.0, head - f * 22.0, 0.9, r[1])
-	var tip := head + f * 6.0
-	var sh := head - f * 6.0
-	var dark := Color(r[4].darkened(0.45), 0.95)
-	g.draw_colored_polygon(PackedVector2Array([tip + f * 1.5, sh + n * 6.0, sh + f * 2.0, sh - n * 6.0]), dark)
-	g.draw_colored_polygon(PackedVector2Array([tip, sh + n * 4.8 + f * 0.5, sh + f * 2.5, sh - n * 4.8 + f * 0.5]), r[2])
-	g.draw_colored_polygon(PackedVector2Array([tip - f * 1.0, head + n * 1.6, head - f * 2.0, head - n * 1.6]), r[1])
-	g.draw_colored_polygon(PackedVector2Array([tip - f * 2.0, head + f * 0.5 + n * 0.7, head - n * 0.7]), r[0])
-	# the collar slides down the shaft once every 0.2 s
-	var u: float = fmod(s.age * 5.0, 1.0)
-	var cp := sh - f * (2.0 + u * 20.0)
-	_hoop(cp, f, 4.2, 1.5, Color(r[1], 1.0 - u), Color(r[3], 0.6 * (1.0 - u)), 1.0)
+	_line(head, head - f * 28.0, 4.0, Color(r[4].darkened(0.4), 0.8))
+	_line(head, head - f * 28.0, 2.2, r[2])
+	_line(head, head - f * 20.0, 1.0, r[1])
+	g.draw_circle(head, 4.6, Color(r[4].darkened(0.45), 0.95))
+	g.draw_circle(head, 3.6, r[2])
+	g.draw_circle(head + f * 0.6, 2.4, r[1])
+	g.draw_circle(head + f * 1.0, 1.2, r[0])
+	for k in 2:
+		var u: float = fmod(s.age * 4.0 + k * 0.5, 1.0)
+		var cp := head - f * (6.0 + u * 18.0)
+		_hoop(cp, f, 4.8 - 1.2 * u, 1.7 - 0.4 * u, Color(rc[0], 1.0 - u * 0.8), Color(rc[1], 0.8 - u * 0.6), 1.2)
 
 func _hoop(c: Vector2, f: Vector2, rx: float, ry: float, front: Color, back: Color, w: float) -> void:
 	# a ring round a shaft flying along f, seen at a slant: the back half first, then the front over the shaft
@@ -1141,12 +1150,14 @@ func _draw_spear_fx(s, r: Array) -> void:
 			pts.append(head - f * dist + n * w)
 		g.draw_polyline(pts, r[2] if k != 1 else r[1], 1.3)
 	_line(head - f * 2.0, head - f * (L - 8.0), 1.4 if s.charged else 1.0, r[0])
-	var tip := head + f * 7.0
-	var sh := head - f * 4.0
-	var wv := (4.6 if s.charged else 3.6) + 0.4 * (nst - 2)
-	g.draw_colored_polygon(PackedVector2Array([tip + f * 1.5, sh + n * (wv + 1.2), sh + f * 1.5, sh - n * (wv + 1.2)]), Color(r[4].darkened(0.5), 0.95))
-	g.draw_colored_polygon(PackedVector2Array([tip, sh + n * wv, sh + f * 2.0, sh - n * wv]), r[1])
-	g.draw_colored_polygon(PackedVector2Array([tip - f * 1.5, head + n * 1.2, head - f * 1.5, head - n * 1.2]), r[0])
+	# a blunt pressure front instead of a point: a dark rimmed dome, a hot core and a thin curved shock ahead of it
+	var fr := (4.0 if s.charged else 3.2) + 0.4 * (nst - 2)
+	var front := head + f * 3.0
+	_dome(front, f, fr + 1.3, Color(r[4].darkened(0.5), 0.95))
+	_dome(front, f, fr, r[1])
+	g.draw_circle(front + f * 0.5, fr * 0.5, r[0])
+	var sa := atan2(f.y, f.x)
+	g.draw_arc(front - f * 1.0, fr + 3.5, sa - 0.9, sa + 0.9, 9, Color(r[1], 0.55), 1.0)
 	if s.charged:
 		for k in nst:
 			var d: float = fmod(s.age * 70.0 + k * 11.0, L)
