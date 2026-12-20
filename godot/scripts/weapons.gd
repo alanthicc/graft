@@ -1263,7 +1263,7 @@ func _draw_sword(r: Array) -> void:
 		g.draw_texture_rect(tex, Rect2(-w * 0.5, -Lk, w, Lk), false, Color(1, 1, 1, k * _tier_flicker()))
 	g.draw_set_transform(Vector2(-round(g.pan), 0) + g.draw_sk)
 	_sword_inner(base, Lk, w * sx, t, r)
-	_draw_sword_heat(base, w * sx, r)
+	_sword_tip_trace(base - Vector2(0, Lk - 2.0))
 	# the swing pulse: each volley a bright band runs from the hilt to the point
 	var sa: float = g.t - sword_swing_t
 	if sa < 0.07:
@@ -1314,19 +1314,30 @@ func _sword_root(base: Vector2, bh: float, t: int, k: float, r: Array) -> void:
 		var sd2 := -1.0 if g.fxr.randf() < 0.5 else 1.0
 		var q0: Vector2 = (lt if sd2 < 0.0 else rt)[g.fxr.randi_range(0, 2)]
 		g.part(q0.x + sd2 * 2.0, q0.y, sd2 * g.fxr.randf_range(10.0, 30.0), -g.fxr.randf_range(30.0, 70.0), 0.35, 1.2, "ember", r[1] if g.fxr.randf() < 0.6 else r[0])
+	# Pat notes 61-62: the shoulders read as cut-off sprites with two thin lines; the root now fades in from nothing at
+	# the shoulders (per-vertex alpha), and its hot edges only start once it has faded in
+	var fa := PackedFloat32Array()
+	for j in 9: fa.append(smoothstep(0.0, 0.6, float(j) / 8.0))
 	for band in 3:
 		var sc: float = [1.0, 0.68, 0.34][band]
-		var col: Color = Color(r[2 - band], [0.55, 0.6, 0.7][band] * k)
+		var al: float = [0.55, 0.6, 0.7][band] * k
 		var poly := PackedVector2Array()
-		for q in lt: poly.append(Vector2(base.x + (q.x - base.x) * sc, q.y))
-		for i in range(rt.size() - 1, -1, -1): poly.append(Vector2(base.x + (rt[i].x - base.x) * sc, rt[i].y))
-		g.draw_colored_polygon(poly, col)
-	g.energy.poly(lt, 1.4, r, 0.85 * k)
-	g.energy.poly(rt, 1.4, r, 0.85 * k)
+		var cols := PackedColorArray()
+		for i in lt.size():
+			poly.append(Vector2(base.x + (lt[i].x - base.x) * sc, lt[i].y))
+			cols.append(Color(r[2 - band], al * fa[i]))
+		for i in range(rt.size() - 1, -1, -1):
+			poly.append(Vector2(base.x + (rt[i].x - base.x) * sc, rt[i].y))
+			cols.append(Color(r[2 - band], al * fa[i]))
+		g.draw_polygon(poly, cols)
+	for e in [lt, rt]:
+		var up := PackedVector2Array()
+		for i in range(4, e.size()): up.append(e[i])
+		g.energy.poly(up, 1.4, r, 0.85 * k)
 	# energy pours from the shoulders up into the blade, quicker right after a pulse
 	for sd in [-1.0, 1.0]:
 		var run: float = fposmod(g.t * (1.6 + 2.4 * exp(-sa * 6.0)) + (0.5 if sd > 0.0 else 0.0), 1.0)
-		var q: Vector2 = (lt if sd < 0.0 else rt)[int(run * 8.0)]
+		var q: Vector2 = (lt if sd < 0.0 else rt)[3 + int(run * 5.0)]
 		g.energy.glow_core(Vector2(base.x + (q.x - base.x) * 0.75, q.y), 1.6, Color(r[0], 0.8 * k))
 	if t >= 3: g.glow(Vector2(base.x, y0 - hgt * 0.4), _root_sh(t), Color(r[2], 0.22 * k))
 
@@ -1417,8 +1428,25 @@ func r_sw() -> Array: return WPN[3].ramp
 # hot knife through butter (note60 consensus): a sword cut lands without a burst or a pause; the blade's edge goes
 # white-hot over the part inside the foe, a seared seam is left on the foe where the blade passed (it rides the foe and
 # cools to dark jade over 0.3 s), and a few molten drops fall off the edge. Mint and white only, never pink or red.
-var sword_contacts: Array = []   # {y0, y1, t0}: the blade's span inside a foe this volley
-var sword_seams: Array = []      # {f, dx, y0, y1, t0} in the foe's own frame
+var sword_drop_n := 0
+var sword_drop_t := -9.0
+# the cutting line (Pat notes 63-64): the blade's TIP traces a line across each foe it is inside, stored in the foe's own
+# frame so it rides the foe; white-hot where it is being cut, cooling to a soft warm glow behind (not green)
+var sword_trace: Array = []      # {f, p: Vector2 (foe frame), t0}
+func _sword_tip_trace(tip: Vector2) -> void:
+	if demo or g.paused: return
+	for f in g.foes:
+		if f.dead or f.gone or f.thru or f.y < -20.0: continue
+		if not g.hits(f, tip.x, tip.y, 1.0): continue
+		var pt := Vector2(tip.x - f.x, tip.y - f.y)
+		var last = null
+		for i in range(sword_trace.size() - 1, -1, -1):
+			if sword_trace[i].f == f:
+				last = sword_trace[i]
+				break
+		if last != null and last.p.distance_to(pt) < 1.0 and g.t - last.t0 < 0.05: continue
+		if sword_trace.size() >= 160: sword_trace.pop_front()
+		sword_trace.append({"f": f, "p": pt, "t0": g.t})
 func _land_sword(b, f, dmg: float, y0: float, y1: float, r: Array) -> void:
 	if not demo:
 		g.sfx.play("sx_enemy_hit", 0.4, 0.1, 1.0, 55)
@@ -1426,52 +1454,42 @@ func _land_sword(b, f, dmg: float, y0: float, y1: float, r: Array) -> void:
 		f.hit_at.call(f, b.x, b.y, dmg)
 	g.damage(f, dmg)
 	if demo: return
-	sword_contacts.append({"y0": y0, "y1": y1, "t0": g.t})
-	if sword_seams.size() < 48:
-		sword_seams.append({"f": f, "dx": b.x - f.x, "y0": y0 - f.y, "y1": y1 - f.y, "t0": g.t})
-	# molten drops off the edge at the contact, capped: two a cut
-	var cut_n: int = 0
-	for q in sword_seams:
-		if g.t - q.t0 < 0.02: cut_n += 1
-	if cut_n <= 3:
+	# molten drops off the edge at the contact, capped: two a cut, three cuts a volley
+	sword_drop_n = 0 if g.t - sword_drop_t > 0.02 else sword_drop_n + 1
+	sword_drop_t = g.t
+	if sword_drop_n < 3:
 		for i in 2:
 			var sd := -1.0 if g.fxr.randf() < 0.5 else 1.0
 			var y: float = g.fxr.randf_range(y1, y0)
 			g.part(b.x + sd * (_sword_half(_sword_w(tier()), 0.5) + 1.0), y, sd * g.fxr.randf_range(10.0, 40.0), g.fxr.randf_range(30.0, 90.0), 0.3, 1.4, "ember", r[0] if i == 0 else r[1])
 
-func _draw_sword_heat(base: Vector2, w: float, r: Array) -> void:
-	# the part of the edge inside a foe, white-hot while the cut lasts
+func _draw_sword_seams(_r: Array) -> void:
+	const LIFE := 0.55
 	var keep: Array = []
-	for c in sword_contacts:
-		var a: float = 1.0 - (g.t - c.t0) / 0.12
-		if a <= 0.0: continue
-		keep.append(c)
-		var Lc: float = maxf(1.0, _sword_len(tier()))
-		for sd in [-1.0, 1.0]:
-			var pts := PackedVector2Array()
-			var ya: float = minf(c.y0, c.y1) - 3.0
-			var yb: float = maxf(c.y0, c.y1) + 3.0
-			for j in 6:
-				var y: float = lerpf(yb, ya, float(j) / 5.0)
-				var u: float = clampf((base.y - y) / Lc, 0.0, 1.0)
-				pts.append(Vector2(base.x + sd * _sword_half(w, u), y))
-			g.energy.poly(pts, 1.4, [Color(1, 1, 1), r[0], r[1], r[2], r[3]], 0.9 * a)
-	sword_contacts = keep
-
-func _draw_sword_seams(r: Array) -> void:
-	var keep: Array = []
-	for q in sword_seams:
-		var age: float = g.t - q.t0
-		if age > 0.3 or q.f.dead or q.f.gone: continue
-		keep.append(q)
-		var k: float = age / 0.3
-		var col: Color = Color(1, 1, 1).lerp(r[0], clampf(k * 2.0, 0.0, 1.0)).lerp(r[3], clampf(k * 2.0 - 1.0, 0.0, 1.0))
-		var x: float = q.f.x + q.dx
-		var a := Vector2(x, q.f.y + q.y0)
-		var bb := Vector2(x, q.f.y + q.y1)
-		g.draw_line(a, bb, Color(col, 0.9 * (1.0 - k)), 2.0 - k)
-		if k < 0.4: g.glow((a + bb) * 0.5, 4.0, Color(r[0], 0.3 * (1.0 - k / 0.4)))
-	sword_seams = keep
+	for q in sword_trace:
+		if g.t - q.t0 < LIFE and not q.f.dead and not q.f.gone: keep.append(q)
+	sword_trace = keep
+	var hot := Color(1.0, 1.0, 0.96)
+	var warm := Color(1.0, 0.82, 0.52)
+	for i in range(1, sword_trace.size()):
+		var a0 = sword_trace[i - 1]
+		var a1 = sword_trace[i]
+		if a0.f != a1.f or a1.t0 - a0.t0 > 0.06: continue
+		var age: float = (g.t - a1.t0) / LIFE
+		var p0: Vector2 = Vector2(a0.f.x, a0.f.y) + a0.p
+		var p1: Vector2 = Vector2(a1.f.x, a1.f.y) + a1.p
+		var col: Color = hot.lerp(warm, clampf(age * 2.2, 0.0, 1.0))
+		var fade: float = 1.0 - smoothstep(0.35, 1.0, age)
+		# a soft halo, then the line itself thinning as it cools
+		g.draw_line(p0, p1, Color(warm, 0.22 * fade), 4.0 - 1.5 * age)
+		g.draw_line(p0, p1, Color(col, 0.95 * fade), 2.0 - age)
+	# the newest point of each fresh trace glows where the tip is cutting right now
+	var seen := {}
+	for i in range(sword_trace.size() - 1, -1, -1):
+		var q = sword_trace[i]
+		if seen.has(q.f) or g.t - q.t0 > 0.05: continue
+		seen[q.f] = true
+		g.glow(Vector2(q.f.x, q.f.y) + q.p, 5.0, Color(hot, 0.5))
 
 func _draw_sickle(s, r: Array) -> void:
 	var t: int = s.tr
