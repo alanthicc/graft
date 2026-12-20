@@ -688,6 +688,7 @@ func _ready() -> void:
 			talon_beam = true
 		elif a == "--talonr2": talon_r2 = true
 		elif a == "--shear2": shear2 = true
+		elif a == "--shearlong": shear_long = true
 		elif a == "--shear2hit":
 			shear2 = true
 			shear2_hit = true
@@ -2526,6 +2527,7 @@ var gun_fx := false           # gun look proofs (#17 notes 33-41): --gunfx, test
 var talon_fx := true          # the new TALON look (team-agreed, Pat flies it in the Dec 19 build): --notalonfx for the old one
 var talon_beam := true        # (default on from Dec 20 build; --notalonbeam for the old spears) TALON Focus as one continuous swaying beam through the spears in flight (Pat Dec 20 9:18 AM): --talonbeam
 var shear2 := false          # SHEAR redesign look (Pat notes 37-38, Dec 20): sickle-blade fan, energy sword on Focus: --shear2
+var shear_long := false      # SHEAR sword 60/80/100 px by tier (reach past today's scythes): --shearlong; default matches today's reach
 var shear2_hit := false      # its contact that matches the drawings (a play change, needs Pat's yes): --shear2hit
 var talon_r2 := true         # (on from Dec 20 10:16 AM build; --notalonr2 for the 0fc0ef00 look) Pat notes 44-48 (Dec 20): aura fades up the beam + motes, one shot inside, T3 surge and throb, wider open side pair: --talonr2
 var talon_gem := true         # TALON Focus spear from Pat's Gemini lance sprites (Dec 19 21:03 CST) instead of the bake: --talongem

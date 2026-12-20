@@ -305,7 +305,7 @@ func _shear(p: Vector2, t: int) -> void:
 		return
 	var n := 6 if t >= 2 else 5
 	var wob := 0.05 if vol % 2 == 1 else -0.05
-	if g.shear2 and t >= 3 and not demo: shear_fans.append({"t0": g.t, "x": p.x, "y": p.y - 8.0, "wob": wob})
+	if g.shear2 and t >= 3 and not demo: shear_fans.append({"t0": g.t, "x": p.x, "y": p.y - 30.0, "wob": wob})   # off the hull (Muse/ChatGPT review)
 	for k in n:
 		var a := (float(k) / float(n - 1) - 0.5) * 1.15 + wob
 		var b = _bolt(p.x + a * 12.0, p.y - 8.0, sin(a) * 720.0, -cos(a) * 720.0, dm / n, "shear")
@@ -717,11 +717,17 @@ func tick_bolts(dt: float) -> void:
 		else:
 			var f = _shot_target(s.x, s.y, 2.0)
 			if f == null and s.kind == "shear" and g.shear2_hit:
-				# the crescent's width across its flight: two more points 6 px either side, still one strike per blade
-				var v := Vector2(s.vx, s.vy).normalized()
-				var nn := Vector2(-v.y, v.x)
-				f = _shot_target(s.x + nn.x * 6.0, s.y + nn.y * 6.0, 2.5)
-				if f == null: f = _shot_target(s.x - nn.x * 6.0, s.y - nn.y * 6.0, 2.5)
+				# the crescent as drawn this frame (ChatGPT/Muse review): its cutting edge and both horn tips, turned with
+				# its spin, here and half a frame back along its path; still one strike per blade
+				var R: float = [17.0, 17.0, 19.0, 23.0][clampi(s.tr, 0, 3)] * 0.44
+				var spin: float = s.age * 14.0 + (0.0 if s.vx >= 0.0 else PI)
+				var back := Vector2(s.vx, s.vy) * dt * 0.5
+				for q in [Vector2(-R * 0.9, 0), Vector2(cos(1.1), sin(1.1)) * R * 0.8, Vector2(cos(-1.1), sin(-1.1)) * R * 0.8]:
+					var o: Vector2 = q.rotated(spin)
+					for bk in [Vector2.ZERO, back]:
+						f = _shot_target(s.x + o.x - bk.x, s.y + o.y - bk.y, 1.5)
+						if f != null: break
+					if f != null: break
 			if f != null:
 				var dmg: float = s.dmg * (_shear_fall(s) if s.kind == "shear" else 1.0)
 				_land(s, f, dmg, s.kind == "lance" or s.dmg >= 1.5 or (s.kind == "main" and g.fxr.randf() < 0.5))
@@ -774,6 +780,9 @@ func draw_bolts() -> void:
 		t3_was = false
 		beam_was = false
 	if g.talon_r2: _draw_surges(r)
+	if g.talon_r2:
+		_tier_watch(r)
+		_draw_tier_burst(r)
 	if g.shear2 and idx == 3:
 		var sr: Array = WPN[3].ramp
 		_draw_sword(sr)
@@ -784,7 +793,7 @@ func draw_bolts() -> void:
 			"main":
 				# --talonr2 (Pat note46): under the TALON beam the twin base shot is not drawn, so the beam reads as one shot
 				if g.talon_r2 and g.talon_beam and g.focus and s.tw and s.fk and tier() >= 1: continue
-				if g.shear2 and idx == 3 and g.focus and s.fk and tier() >= 1 and absf(s.y - (g.pos.y - 26.0)) < _sword_len(tier()) + 8.0: continue   # under the sword
+				if g.shear2 and idx == 3 and g.focus and s.fk and tier() >= 1 and absf(s.y - (g.pos.y - SWORD_BASE)) < _sword_len(tier()) + 8.0: continue   # under the sword
 				# bigger and brighter (Pat note16 Dec 19: "player shots feel small and a non visual spectacle")
 				if g.energy_on: g.energy.draw_main(s, r)
 				else:
@@ -1042,6 +1051,88 @@ func _blade(c: Vector2, rad: float, a0: float, span: float, w: float, r: Array, 
 	_arc(c, rad, a0, a0 + span, w * 1.1, Color(r[2], al))
 	_arc(c, rad + w * 0.3, a0 + span * 0.15, a0 + span * 0.85, maxf(1.0, w * 0.4), Color(r[0], al))
 
+# ---------------------------------------------------------------- tier changes (Pat note51, Dec 20)
+# When plates seat or break mid-fire the gun used to snap to its new tier. Now: going up, a ring bursts at the muzzle,
+# a rising chime plays, the TALON beam / SHEAR sword widen over 0.25 s and a ripple runs up the beam; going down,
+# two quick flickers, sparks shed and they thin over 0.25 s, with a dull crack. Each gun keeps its own colours. Looks
+# and sound only: new shots carry the new tier at once, shots in flight keep theirs. Cues are gated (0.4 s) so a tier
+# that flickers between two values doesn't spam them.
+const TIER_EASE := 0.25
+var tier_seen := -1
+var tier_from := 0
+var tier_t0 := -9.0
+var tier_cue_t := -9.0
+
+func _tier_watch(r: Array) -> void:
+	var t := tier()
+	if tier_seen < 0 or demo or not g.alive:
+		tier_seen = t
+		return
+	if t == tier_seen: return
+	tier_from = tier_seen
+	tier_seen = t
+	var up := t > tier_from
+	var fresh: bool = g.t - tier_cue_t >= 0.4
+	tier_t0 = g.t
+	var m: Vector2 = g.pos + Vector2(0, -24)
+	if fresh:
+		tier_cue_t = g.t
+		if g.talon_feel:
+			g.sfx.play("tier_up" if up else "tier_down", 0.55 if up else 0.5, 0.03)
+			if up: g.rumble(0.25, 0.1, 0.08)
+			else: g.rumble(0.3, 0.2, 0.06)
+	if up:
+		for k in 10:
+			var a: float = -PI * 0.5 + g.fxr.randf_range(-1.2, 1.2)
+			var v: float = g.fxr.randf_range(90.0, 200.0)
+			g.part(m.x, m.y, cos(a) * v, sin(a) * v, 0.3, 1.8, "ember", r[0] if k % 2 == 0 else r[1])
+	else:
+		for k in 12:
+			var a: float = g.fxr.randf_range(-PI, 0.0)
+			var v: float = g.fxr.randf_range(60.0, 160.0)
+			g.part(m.x + g.fxr.randf_range(-6.0, 6.0), m.y + g.fxr.randf_range(-20.0, 4.0), cos(a) * v, sin(a) * v + 40.0, 0.35, 1.5, "spark", r[2] if k % 2 == 0 else r[3])
+
+# the width multiplier for a beam or blade drawn at width w (now at the new tier's width): from the old tier's
+# width back to 1 over TIER_EASE
+func _tier_ease_x(w: float) -> float:
+	var age: float = g.t - tier_t0
+	if age >= TIER_EASE or tier_from == tier_seen: return 1.0
+	var from_w: float
+	if idx == 3: from_w = _sword_w(tier_from)
+	else: from_w = [15.0, 15.0, 30.0, 40.0][clampi(tier_from, 0, 3)]   # the TALON lance sprites' widths by tier
+	if from_w <= 0.0 or w <= 0.0: return 1.0
+	var u: float = smoothstep(0.0, 1.0, age / TIER_EASE)
+	return lerpf(from_w / w, 1.0, u)
+
+# two quick dips after a step down (the old width shrinking reads as the power failing, not as reach)
+func _tier_flicker() -> float:
+	var age: float = g.t - tier_t0
+	if tier_seen >= tier_from or age > 0.2: return 1.0
+	return 0.45 if (age < 0.05 or (age > 0.1 and age < 0.15)) else 1.0
+
+func _draw_tier_burst(r: Array) -> void:
+	var age: float = g.t - tier_t0
+	if age > 0.3 or tier_seen <= tier_from or not g.alive: return
+	var k: float = 1.0 - age / 0.3
+	var c: Vector2 = g.pos + Vector2(0, -24)
+	g.energy.ring(c, 6.0 + 40.0 * (1.0 - k), r[2], r[4], 2.0, k, k * g.menus.flash_k())
+	g.energy.glow_core(c, 6.0 + 6.0 * k, Color(r[0], 0.7 * k))
+
+# TALON: a ripple of light runs up the beam after a step up
+func _beam_tier_ripple(curve: PackedVector2Array, tw: float, r: Array) -> void:
+	var age: float = g.t - tier_t0
+	if age > 0.35 or tier_seen <= tier_from or curve.size() < 2: return
+	var lens := PackedFloat32Array([0.0])
+	for i in curve.size() - 1: lens.append(lens[i] + curve[i].distance_to(curve[i + 1]))
+	var d: float = age * 1800.0
+	var i := lens.bsearch(d)
+	if i <= 0 or i >= curve.size(): return
+	var f: float = (d - lens[i - 1]) / maxf(0.01, lens[i] - lens[i - 1])
+	var c: Vector2 = curve[i - 1].lerp(curve[i], f)
+	var k: float = 1.0 - age / 0.35
+	g.glow(c, tw * 0.9 + 6.0, Color(r[2], 0.4 * k))
+	g.energy.glow_core(c, tw * 0.5 + 3.0, Color(r[0], 0.8 * k))
+
 # ---------------------------------------------------------------- SHEAR redesign (--shear2, Pat notes 37-38, Dec 20)
 var shear_fans: Array = []       # {t0, x, y, wob}: T3's cutting fan at the muzzle each volley
 var sword_t0 := -9.0             # when the sword last came up
@@ -1065,11 +1156,11 @@ func _draw_shear_fans(r: Array) -> void:
 	var keep: Array = []
 	for q in shear_fans:
 		var age: float = g.t - q.t0
-		if age > 0.1: continue
+		if age > 0.06: continue
 		keep.append(q)
-		var k: float = 1.0 - age / 0.1
-		var c := Vector2(q.x, q.y) - Vector2(round(g.pan), 0) * 0.0
-		var rad := 10.0 + 120.0 * age
+		var k: float = (1.0 - age / 0.06) * 0.6
+		var c := Vector2(q.x, q.y)
+		var rad := 12.0 + 300.0 * age
 		var pts := PackedVector2Array()
 		for j in 13:
 			var a: float = -PI * 0.5 + (float(j) / 12.0 - 0.5) * 1.15 + q.wob
@@ -1077,8 +1168,23 @@ func _draw_shear_fans(r: Array) -> void:
 		g.energy.poly(pts, 1.6, r, 0.8 * k)
 	shear_fans = keep
 
+# the sword's geometry, shared by the drawing and the hits (ChatGPT review): the base sits 26 px up from the ship;
+# by default the point reaches where today's scythes reached (they flew 86 px from 14 px up, so 100 px up), every
+# tier the same length, the tier read in width and sheath; --shearlong tries 60/80/100 px (past today's reach)
+const SWORD_BASE := 26.0
 func _sword_len(t: int) -> float:
-	return [0.0, 60.0, 80.0, 100.0][clampi(t, 0, 3)]
+	if g.shear_long: return [0.0, 60.0, 80.0, 100.0][clampi(t, 0, 3)]
+	return 0.0 if t <= 0 else 74.0
+func _sword_w(t: int) -> float:
+	return [0.0, 13.0, 17.0, 21.0][clampi(t, 0, 3)]
+# the leaf's half-width at u (0 hilt .. 1 point), as sword_tex draws it
+func _sword_half(w: float, u: float) -> float:
+	var v := 1.0 - u
+	return w * 0.5 * (pow(sin(clampf(v / 0.68, 0.0, 1.0) * PI * 0.5), 0.8) if v < 0.68 else 1.0 - 0.35 * (v - 0.68) / 0.32)
+# how far out the blade is drawn right now (it grows over 0.14 s as it comes up); hits use the same extent
+func _sword_reach(t: int) -> float:
+	var k: float = clampf((g.t - sword_t0) / 0.14, 0.0, 1.0)
+	return _sword_len(t) * (0.35 + 0.65 * k)
 
 func _draw_sword(r: Array) -> void:
 	var t := tier()
@@ -1094,8 +1200,8 @@ func _draw_sword(r: Array) -> void:
 	sword_was = up
 	if not up: return
 	var L := _sword_len(t)
-	var w: int = [0, 13, 17, 21][clampi(t, 0, 3)]
-	var base: Vector2 = g.pos + Vector2(0, -26)
+	var w: int = int(_sword_w(t))
+	var base: Vector2 = g.pos + Vector2(0, -SWORD_BASE)
 	var age: float = g.t - sword_t0
 	# coming up: the two edges sweep in from the sides and close into the blade over 0.14 s
 	var k: float = clampf(age / 0.14, 0.0, 1.0)
@@ -1107,15 +1213,19 @@ func _draw_sword(r: Array) -> void:
 				var spread: float = (1.0 - k) * 26.0 * sin(u * PI)
 				pts.append(base + Vector2(sd * (spread + w * 0.5 * (1.0 - u)), -L * k * u))
 			g.energy.poly(pts, 1.8, r, 0.9)
-	var Lk := L * (0.35 + 0.65 * k)
+	var Lk := _sword_reach(t)
 	var tex: Texture2D = g.energy.sword_tex(r, w, int(L))
-	if t >= 3:
-		# T3: an aura round the blade, strongest at the hilt
-		g.energy.draw_plume(base - Vector2(0, Lk), Vector2(0, -1), w * 2 + 6, Lk, r, base.y + 300.0 * g.t, 0.55 * k)
-	g.glow(base - Vector2(0, Lk * 0.5), w * 0.9 + 4.0, Color(r[2], 0.28 * k))
+	var sx := _tier_ease_x(w)   # a tier change eases the blade's width instead of snapping
 	var h := Vector2(round(base.x), round(base.y))
-	g.draw_set_transform(h + Vector2(-round(g.pan), 0) + g.draw_sk)
-	g.draw_texture_rect(tex, Rect2(-w * 0.5, -Lk, w, Lk), false, Color(1, 1, 1, k))
+	# the sheath (ChatGPT review: follow the blade's contour, not a rectangle): the blade itself, drawn wider and faint
+	# behind; T2 one layer, T3 two and pulsing
+	for j in (0 if t < 2 else (1 if t < 3 else 2)):
+		var sw: float = 1.0 + 0.55 * (j + 1) + 0.08 * sin(g.t * 9.0 + j)
+		g.draw_set_transform(h + Vector2(-round(g.pan), 0) + g.draw_sk, 0.0, Vector2(sx * sw, 1.0 + 0.06 * (j + 1)))
+		g.draw_texture_rect(tex, Rect2(-w * 0.5, -Lk, w, Lk), false, Color(0.55, 0.9, 1.0, (0.28 - 0.1 * j) * k))
+	g.glow(base - Vector2(0, Lk * 0.5), w * 0.9 + 4.0, Color(r[2], 0.28 * k))
+	g.draw_set_transform(h + Vector2(-round(g.pan), 0) + g.draw_sk, 0.0, Vector2(sx, 1.0))
+	g.draw_texture_rect(tex, Rect2(-w * 0.5, -Lk, w, Lk), false, Color(1, 1, 1, k * _tier_flicker()))
 	g.draw_set_transform(Vector2(-round(g.pan), 0) + g.draw_sk)
 	# the swing pulse: each volley a bright band runs from the hilt to the point
 	var sa: float = g.t - sword_swing_t
@@ -1128,7 +1238,7 @@ func _draw_sword(r: Array) -> void:
 			var pts := PackedVector2Array()
 			for j in 7:
 				var u := float(j) / 6.0
-				var hw: float = w * 0.5 * (pow(sin(clampf((1.0 - u) / 0.68, 0.0, 1.0) * PI * 0.5), 0.8) if u > 0.32 else 1.0 - 0.35 * (0.32 - u) / 0.32)
+				var hw: float = _sword_half(w, u) * sx
 				pts.append(base + Vector2(sd * (hw + flex * sin(u * PI)), -Lk * u))
 			g.energy.poly(pts, 1.4, r, 0.75)
 	# the point: the brightest read on the blade (ChatGPT: one coherent glint, not a grid of crosses)
@@ -1143,19 +1253,23 @@ func _draw_sword(r: Array) -> void:
 # a volley; one hit carries both old scythes' share (2 x 0.75), and the close pay (pb) still applies
 func _sword_hits(p: Vector2, t: int, dm: float) -> void:
 	sword_swing_t = g.t
-	var L := _sword_len(t)
-	var base := p + Vector2(0, -26)
+	if not sword_was: sword_t0 = g.t   # the first volley of a Focus press: the blade starts growing now
+	var L := _sword_reach(t)
+	var w := _sword_w(t)
+	var base := p + Vector2(0, -SWORD_BASE)
 	var b = g.new_bolt()
 	b.kind = "scythe"
 	b.tr = t
 	b.vy = -560.0
-	var n := int(L / 8.0) + 1
+	var n := int(L / 6.0) + 1
 	for f in g.foes:
 		if f.dead or f.gone or f.y < -20.0: continue
 		var at := Vector2.INF
-		for j in n:
-			var pt := base - Vector2(0, minf(L, j * 8.0))
-			if g.hits(f, pt.x, pt.y, [0.0, 6.0, 8.0, 10.0][clampi(t, 0, 3)]):   # half the drawn blade's width
+		for j in n + 1:
+			# samples every 6 px up the drawn blade, the last one on its point; each as wide as the leaf is there
+			var d: float = minf(L, j * 6.0)
+			var pt := base - Vector2(0, d)
+			if g.hits(f, pt.x, pt.y, maxf(1.0, _sword_half(w, d / maxf(1.0, _sword_len(t))))):
 				at = pt
 				break
 		if at == Vector2.INF: continue
@@ -1259,12 +1373,18 @@ func _draw_lance_fx(s, r: Array) -> void:
 	var f := _fwd(s)
 	var head := Vector2(s.x, s.y) + f * 7.0   # where today's bolt head sits
 	var rc := _ring_cols()
-	g.energy.draw_bolt_at(head, f, s.age, r, 13, 40)
-	g.energy.glow_core(head + f * -3.0, 7.0, Color(r[2], 0.5))
+	# Pat note49 (Dec 20): T3 didn't stand out from T2, so the lance is longer and hotter, with a white-hot inner bake and
+	# two thick bronze hoops (looks only, its hits unchanged)
+	var big: bool = g.talon_r2
+	g.glow(head - f * 14.0, 12.0 if big else 7.0, Color(r[2], 0.3))
+	g.energy.draw_bolt_at(head, f, s.age, r, 17 if big else 13, 60 if big else 40)
+	if big: g.energy.draw_bolt_at(head + f * 1.0, f, s.age, [r[0], r[0], r[1], r[1], r[2]], 7, 36)
+	g.energy.glow_core(head + f * -3.0, 9.0 if big else 7.0, Color(r[2], 0.5))
 	for k in 2:
 		var u: float = fmod(s.age * 4.0 + k * 0.5, 1.0)
-		var cp := head - f * (8.0 + u * 20.0)
-		_hoop(cp, f, 6.2 - 1.4 * u, 2.0 - 0.5 * u, Color(rc[0], 1.0 - u * 0.8), Color(rc[1], 0.8 - u * 0.6), 1.2)
+		var cp := head - f * (8.0 + u * (34.0 if big else 20.0))
+		var hr := 9.0 if big else 6.2
+		_hoop(cp, f, hr - 1.6 * u, (3.0 if big else 2.0) - 0.6 * u, Color(rc[0], 1.0 - u * 0.8), Color(rc[1], 0.8 - u * 0.6), 1.2)
 
 func _hoop(c: Vector2, f: Vector2, rx: float, ry: float, front: Color, back: Color, w: float) -> void:
 	# the bronze hoops are baked energy rings (energy.draw_hoop), no drawn strokes (Pat, Dec 19 21:00 CST)
@@ -1661,10 +1781,11 @@ func _draw_beams(r: Array) -> void:
 			if ln < 0.5: continue
 			var ang := atan2(d.x, -d.y)
 			var bq := Vector2(round(b.x), round(b.y))
-			g.draw_set_transform(bq + Vector2(-round(g.pan), 0) + g.draw_sk, ang, Vector2.ONE)
-			g.draw_texture_rect_region(tex, Rect2(-tw * 0.5, -0.5, tw, ln + 1.0), Rect2(0, solid - 2.0, tw, 2.0))
+			g.draw_set_transform(bq + Vector2(-round(g.pan), 0) + g.draw_sk, ang, Vector2(_tier_ease_x(tw), 1.0))
+			g.draw_texture_rect_region(tex, Rect2(-tw * 0.5, -0.5, tw, ln + 1.0), Rect2(0, solid - 2.0, tw, 2.0), Color(1, 1, 1, _tier_flicker()))
 			g.draw_set_transform(Vector2(-round(g.pan), 0) + g.draw_sk)
 		if g.talon_r2: _core_tell(curve, tw, nst, r, core_end)
+		if g.talon_r2: _beam_tier_ripple(curve, tw, r)
 		# the head at the front, the tail flames at the back
 		var fang := atan2(ffwd.x, -ffwd.y)
 		var fq := Vector2(round(front.x), round(front.y))

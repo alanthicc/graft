@@ -261,10 +261,12 @@ func sword_tex(r: Array, w: int, l: int) -> Texture2D:
 			if dx > half or half < 0.3: continue
 			var e := half - dx                       # distance in from the edge
 			var col: Color
-			if e < 1.0: col = Color(r[0], 1.0)
-			elif e < 2.0: col = Color(r[1], 1.0)
+			# hot white edges on both sides, a pale fuller, and two deep channels either side of it (ChatGPT review)
+			if e < 1.5: col = Color(r[0], 1.0)
+			elif e < 2.5: col = Color(r[1], 1.0)
 			elif dx < 0.75: col = Color(r[1], 0.9)    # the fuller
-			elif e < 3.0: col = Color(r[2], 0.95)
+			elif dx < 2.0: col = Color(r[4].darkened(0.35), 0.95)   # the channels
+			elif e < 3.5: col = Color(r[2], 0.95)
 			else: col = Color(r[4], 0.85)
 			im.set_pixel(x, y, col)
 	it = ImageTexture.create_from_image(im)
