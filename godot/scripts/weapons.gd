@@ -1431,6 +1431,8 @@ func _draw_beams(r: Array) -> void:
 		if nst >= 3:
 			var pw := int(tw * 2.0)
 			var run := 0.0
+			var env_len := 0.0
+			for i in curve.size() - 1: env_len += curve[i].distance_to(curve[i + 1])
 			for i in curve.size() - 1:
 				var a: Vector2 = curve[i]
 				var b: Vector2 = curve[i + 1]
@@ -1439,6 +1441,7 @@ func _draw_beams(r: Array) -> void:
 				if d.length() < 0.5: continue
 				# --talonr2 (Pat note44): strongest at the Hunter, thinning to a quarter as it climbs
 				var ek := 0.95 if not g.talon_r2 else 1.0 - 0.72 * smoothstep(110.0, 620.0, run)
+				ek *= smoothstep(0.0, 50.0, env_len - run + d.length())   # fades out over the last 50 px instead of a square top
 				g.energy.draw_plume(b, d.normalized(), pw, d.length() + 1.0, r, b.y + 450.0 * g.t, ek)
 			g.glow(front, pw * 0.5, Color(r[3], 0.35 if not g.talon_r2 else 0.15))
 			if g.talon_r2:
@@ -1450,12 +1453,25 @@ func _draw_beams(r: Array) -> void:
 		# a soft light along the beam
 		for i in range(0, curve.size(), 3):
 			g.glow(curve[i], 6.0 * gk + tw * 0.35, Color(r[2], 0.22))
-		# the core: the Gemini shaft's even slice laid along each run of the curve
+		# the core: the Gemini shaft's even slice laid along each run of the curve. It stops short of the front so the
+		# head sprite's rounded cap is the only thing there (Pat Dec 20 10:10 AM: the full-width shaft poked out either
+		# side of the cap as square "shoulders")
+		var core_end := 0.0
+		for i in curve.size() - 1: core_end += curve[i].distance_to(curve[i + 1])
+		core_end -= maxf(0.0, solid - 8.0)
+		var walked := 0.0
 		for i in curve.size() - 1:
 			var a: Vector2 = curve[i]
 			var b: Vector2 = curve[i + 1]
 			var d := b - a
 			var ln := d.length()
+			if ln < 0.5: continue
+			if walked >= core_end: break
+			if walked + ln > core_end:
+				b = a + d * ((core_end - walked) / ln)
+				d = b - a
+				ln = d.length()
+			walked += ln
 			if ln < 0.5: continue
 			var ang := atan2(d.x, -d.y)
 			var bq := Vector2(round(b.x), round(b.y))
