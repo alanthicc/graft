@@ -707,7 +707,6 @@ func _ready() -> void:
 		elif a == "--shearshort": shear_long = false
 		elif a == "--botclose": bot_close = true
 		elif a == "--botpark": bot_park = true
-		elif a == "--needle": weapons.seek_needle = true   # SEEKER needles look from the start (F3 in play)
 		elif a.begins_with("--maink="):
 			var ms := a.substr(8).split(",")
 			if ms.size() == 3: main_k_test = [1.0, float(ms[0]), float(ms[1]), float(ms[2])]
@@ -781,7 +780,7 @@ func _bind_input() -> void:
 	var keys := {
 		"up": [KEY_UP, KEY_W], "down": [KEY_DOWN, KEY_S], "left": [KEY_LEFT, KEY_A], "right": [KEY_RIGHT, KEY_D],
 		"focus": [KEY_SHIFT], "release": [KEY_X, KEY_K], "pause": [KEY_ESCAPE, KEY_P], "quit": [KEY_Q],
-		"look": [KEY_F2], "seeklook": [KEY_F3], "back": [KEY_BACKSPACE], "note": [KEY_F9],
+		"look": [KEY_F2], "back": [KEY_BACKSPACE], "note": [KEY_F9],
 	}
 	var pads := {"focus": [JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER], "release": [JOY_BUTTON_A, JOY_BUTTON_X], "pause": [JOY_BUTTON_START], "quit": [JOY_BUTTON_BACK], "look": [JOY_BUTTON_RIGHT_STICK], "back": [JOY_BUTTON_B],
 		"up": [JOY_BUTTON_DPAD_UP], "down": [JOY_BUTTON_DPAD_DOWN], "left": [JOY_BUTTON_DPAD_LEFT], "right": [JOY_BUTTON_DPAD_RIGHT]}
@@ -837,12 +836,7 @@ func _process(delta: float) -> void:
 		notes.open()
 		return
 	if Input.is_action_just_pressed("look"): set_look(look + 1)
-	if Input.is_action_just_pressed("seeklook") and weapons.idx == 2:
-		# SEEKER A/B while Pat picks (#17): ChatGPT's grown needles, or the Violet Carapace hunters
-		weapons.seek_needle = not weapons.seek_needle
-		seek_look_t = 1.5
 	look_t = maxf(0.0, look_t - delta)
-	seek_look_t = maxf(0.0, seek_look_t - delta)
 	# the stage song starts with the opening scene, not after it (Pat's notes, Dec 18)
 	sfx.music("gameover" if over_t >= 50.0 else ("results" if clear_t >= 0.0 else ("boss" if song_boss else "bio")))
 	if story != null and story.active():
@@ -2730,7 +2724,6 @@ const LOOKS := ["MODERN", "CLASSIC", "NEO ARCADE"]
 const LOOK_DIR := ["", "classic", "neo"]
 var look := 0
 var look_t := 0.0
-var seek_look_t := 0.0
 
 func set_look(i: int) -> void:
 	look = posmod(i, LOOKS.size())
@@ -3035,7 +3028,6 @@ func _draw() -> void:
 	_hud_txt(font, Vector2(W - 66, 32), "GUN LV %d" % weapons.tier(), 7, Color(C_HUD, 0.8))
 	_hud_txt(font, Vector2(W - 66, 42), "MEDAL %d" % pickups.BUD_V[medal_lv], 7, Color(C_GOLD, 0.8))
 	if look_t > 0.0: draw_string(font, Vector2(W - 66, 54), LOOKS[look], HORIZONTAL_ALIGNMENT_LEFT, -1, 7, Color(C_HUD, minf(1.0, look_t * 2.0)))
-	if seek_look_t > 0.0: draw_string(font, Vector2(W - 66, 64), "NEEDLES" if weapons.seek_needle else "HUNTERS", HORIZONTAL_ALIGNMENT_LEFT, -1, 7, Color(C_HUD, minf(1.0, seek_look_t * 2.0)))
 	if boss != null and not boss.gone and not (boss.dead and not boss.dying):
 		# boss bar: health under the name
 		_hud_txt(font, Vector2(70, 40), str(boss.d.get("name", "")), 8, C_HUD)

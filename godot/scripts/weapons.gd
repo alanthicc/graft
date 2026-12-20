@@ -436,11 +436,11 @@ func _draw_hunter_bites(r: Array) -> void:
 # ChatGPT's hunter art (294507e, "Violet Carapace"): scout / flank / alpha masters by shot role, facing up, recoloured
 # once at load with a selective lift on the bevels and the slit (the shell stays a dark mass), drawn at 15/18/21 px tall
 # turned to where the head looks; T2/T3 horns tucked into plates per Pat note66 (4ecf144)
-var hunter_tex: Array = []
 const HUNTER_H := [15.0, 18.0, 21.0]
 # ChatGPT's grown needles (a3762d28; Pat 15:51 "im leaning toward this change... this doesnt read as an arrow"): pale bone
-# twisted round a nerve of light, scout / flank / alpha; drawn at the same heights with the same hunt. F3 switches.
-var seek_needle := false
+# twisted round a nerve of light, scout / flank / alpha; drawn at the same heights with the same hunt. Pat picked them
+# over the Violet Carapace hunters (Dec 20 4:28 PM, "im good with this, add whatever polish... and lets move on").
+var seek_needle := true
 var needle_tex: Array = []
 func _hunter_tex(role: int) -> Texture2D:
 	if seek_needle:
@@ -461,21 +461,7 @@ func _hunter_tex(role: int) -> Texture2D:
 						im.set_pixel(x, y, c)
 				needle_tex.append(ImageTexture.create_from_image(im))
 		return needle_tex[clampi(role, 0, 2)]
-	if hunter_tex.is_empty():
-		for i in 3:
-			var tx: Texture2D = load("res://art/fx_seeker_t%d.png" % (i + 1))
-			var im: Image = tx.get_image()
-			if im.is_compressed(): im.decompress()
-			im.convert(Image.FORMAT_RGBA8)
-			for y in im.get_height():
-				for x in im.get_width():
-					var c := im.get_pixel(x, y)
-					if c.a <= 0.0: continue
-					var L: float = maxf(c.r, maxf(c.g, c.b))
-					var lift: float = 1.0 + 0.6 * smoothstep(0.3, 0.75, L)   # bevels and slit only
-					im.set_pixel(x, y, Color(minf(1.0, c.r * lift), minf(1.0, c.g * lift), minf(1.0, c.b * lift), c.a))
-			hunter_tex.append(ImageTexture.create_from_image(im))
-	return hunter_tex[clampi(role, 0, 2)]
+	return null
 
 # the hunt (Pat chose it Dec 20, 2:23 PM: "we are going to build off of this iteration"): a far prey gets one check just
 # clear of the ship (brake, head swings onto it), then a lunge; a near prey the bite at once. Open fire, each peels off

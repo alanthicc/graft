@@ -9,6 +9,7 @@ extends Node
 const SFX_GAIN := 0.9
 const MUSIC_GAIN := 0.42
 const POOL := 24
+const LONG := ["bio_alarm", "bio_groan"]   # long one-off cues (3.4 s, 2.6 s): their own player each
 const FILES := ["sx_armor_deflect.mp3", "sx_big_enemy.mp3", "sx_enemy_hit.mp3", "sx_graft.mp3", "sx_graze.mp3",
 	"sx_guardian_death.mp3", "sx_gun.mp3", "sx_plate_break.mp3", "sx_release.mp3", "sx_ship_destroyed.mp3",
 	"sx_small_kill.mp3", "bio_snap.wav", "bio_snap_big.wav", "bio_tear.wav", "bio_shear.wav", "bio_groan.wav",
@@ -34,6 +35,7 @@ var muted := false
 var lib := {}
 var pool: Array[AudioStreamPlayer] = []
 var nxt := 0
+var long_p := {}
 var gates := {}
 var mus: AudioStreamPlayer
 var song := ""
@@ -80,8 +82,18 @@ func play(k: String, vol: float, vary: float = 0.06, rate: float = 1.0, gate_ms:
 		var now := Time.get_ticks_msec()
 		if now - int(gates.get(k, -100000)) < gate_ms: return
 		gates[k] = now
-	var p := pool[nxt]
-	nxt = (nxt + 1) % POOL
+	var p: AudioStreamPlayer
+	if LONG.has(k):
+		# a long cue keeps its own player, so a busy fight's hits never take its voice mid-sound (Pat note74: the
+		# alarm klaxon was cut off when the 24 shared players came round to it)
+		if not long_p.has(k):
+			var lp := AudioStreamPlayer.new()
+			add_child(lp)
+			long_p[k] = lp
+		p = long_p[k]
+	else:
+		p = pool[nxt]
+		nxt = (nxt + 1) % POOL
 	p.stream = lib[k]
 	p.volume_db = linear_to_db(maxf(0.0001, vol * SFX_GAIN))
 	p.pitch_scale = maxf(0.1, rate * (1.0 + randf_range(-vary, vary)))
