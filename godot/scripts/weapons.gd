@@ -290,6 +290,9 @@ func _shear(p: Vector2, t: int) -> void:
 	var dm := _dm(t)
 	if dm <= 0.0:
 		return
+	if g.focus and g.shear2_hit:
+		_sword_hits(p, t, dm)
+		return
 	if g.focus:
 		# the pair cross 13/150 s out, 49 px up: a brief sword glint is drawn where both blades pass (gun_fx look only)
 		if g.gun_fx: sword_glints.append({"x": p.x, "y": p.y - 14.0 - 560.0 * 13.0 / 150.0, "t0": g.t + 13.0 / 150.0, "tier": t})
@@ -302,6 +305,7 @@ func _shear(p: Vector2, t: int) -> void:
 		return
 	var n := 6 if t >= 2 else 5
 	var wob := 0.05 if vol % 2 == 1 else -0.05
+	if g.shear2 and t >= 3 and not demo: shear_fans.append({"t0": g.t, "x": p.x, "y": p.y - 8.0, "wob": wob})
 	for k in n:
 		var a := (float(k) / float(n - 1) - 0.5) * 1.15 + wob
 		var b = _bolt(p.x + a * 12.0, p.y - 8.0, sin(a) * 720.0, -cos(a) * 720.0, dm / n, "shear")
@@ -712,6 +716,12 @@ func tick_bolts(dt: float) -> void:
 			_pierce_hits(s)
 		else:
 			var f = _shot_target(s.x, s.y, 2.0)
+			if f == null and s.kind == "shear" and g.shear2_hit:
+				# the crescent's width across its flight: two more points 6 px either side, still one strike per blade
+				var v := Vector2(s.vx, s.vy).normalized()
+				var nn := Vector2(-v.y, v.x)
+				f = _shot_target(s.x + nn.x * 6.0, s.y + nn.y * 6.0, 2.5)
+				if f == null: f = _shot_target(s.x - nn.x * 6.0, s.y - nn.y * 6.0, 2.5)
 			if f != null:
 				var dmg: float = s.dmg * (_shear_fall(s) if s.kind == "shear" else 1.0)
 				_land(s, f, dmg, s.kind == "lance" or s.dmg >= 1.5 or (s.kind == "main" and g.fxr.randf() < 0.5))
@@ -764,12 +774,17 @@ func draw_bolts() -> void:
 		t3_was = false
 		beam_was = false
 	if g.talon_r2: _draw_surges(r)
+	if g.shear2 and idx == 3:
+		var sr: Array = WPN[3].ramp
+		_draw_sword(sr)
+		_draw_shear_fans(sr)
 	for s in g.bolts:
 		var c := Vector2(s.x, s.y)
 		match s.kind:
 			"main":
 				# --talonr2 (Pat note46): under the TALON beam the twin base shot is not drawn, so the beam reads as one shot
 				if g.talon_r2 and g.talon_beam and g.focus and s.tw and s.fk and tier() >= 1: continue
+				if g.shear2 and idx == 3 and g.focus and s.fk and tier() >= 1 and absf(s.y - (g.pos.y - 26.0)) < _sword_len(tier()) + 8.0: continue   # under the sword
 				# bigger and brighter (Pat note16 Dec 19: "player shots feel small and a non visual spectacle")
 				if g.energy_on: g.energy.draw_main(s, r)
 				else:
@@ -813,6 +828,9 @@ func draw_bolts() -> void:
 				g.draw_colored_polygon(PackedVector2Array([c + v * 7.0, c - v * 4.0 + n * 2.6, c - v * 2.0, c - v * 4.0 - n * 2.6]), r[1])
 				g.draw_circle(c + v * 2.0, 1.3, r[0])
 			"shear", "scythe":
+				if g.shear2:
+					if s.kind == "shear": _draw_sickle2(s, r)
+					continue   # the scythes are drawn as the sword (_draw_sword) while shear2 is on
 				if g.gun_fx:
 					if s.kind == "scythe": _draw_scythe_blade(s, r)
 					else: _draw_sickle(s, r)
@@ -1023,6 +1041,124 @@ func _blade(c: Vector2, rad: float, a0: float, span: float, w: float, r: Array, 
 	_arc(c, rad - w * 0.55, a0 + span * 0.1, a0 + span * 0.9, w * 0.9, Color(r[4].darkened(0.55), 0.85 * al))
 	_arc(c, rad, a0, a0 + span, w * 1.1, Color(r[2], al))
 	_arc(c, rad + w * 0.3, a0 + span * 0.15, a0 + span * 0.85, maxf(1.0, w * 0.4), Color(r[0], al))
+
+# ---------------------------------------------------------------- SHEAR redesign (--shear2, Pat notes 37-38, Dec 20)
+var shear_fans: Array = []       # {t0, x, y, wob}: T3's cutting fan at the muzzle each volley
+var sword_t0 := -9.0             # when the sword last came up
+var sword_was := false
+var sword_surge_t := -9.0
+var sword_swing_t := -9.0        # the last volley's swing pulse
+
+func _draw_sickle2(s, r: Array) -> void:
+	var t: int = clampi(s.tr, 1, 3)
+	var tex: Texture2D = g.energy.sickle_tex(r, t)
+	var c := Vector2(s.x, s.y)
+	var fall: float = clampf(1.0 - Vector2(s.x - s.x0, s.y - s.y0).length() / SHEAR_RANGE, 0.0, 1.0)
+	var a := 0.55 + 0.45 * fall
+	var spin: float = s.age * 14.0 + (0.0 if s.vx >= 0.0 else PI)
+	g.glow(c, tex.get_width() * 0.55, Color(r[2], 0.22 * a))
+	# the motion echo: one back step at T1, two from T2, the cut trail
+	g.energy.draw_tex_rot(tex, c - Vector2(s.vx, s.vy) * 0.012, spin - 0.4, a * (0.18 + 0.06 * t))
+	g.energy.draw_tex_rot(tex, c, spin, a)
+
+func _draw_shear_fans(r: Array) -> void:
+	var keep: Array = []
+	for q in shear_fans:
+		var age: float = g.t - q.t0
+		if age > 0.1: continue
+		keep.append(q)
+		var k: float = 1.0 - age / 0.1
+		var c := Vector2(q.x, q.y) - Vector2(round(g.pan), 0) * 0.0
+		var rad := 10.0 + 120.0 * age
+		var pts := PackedVector2Array()
+		for j in 13:
+			var a: float = -PI * 0.5 + (float(j) / 12.0 - 0.5) * 1.15 + q.wob
+			pts.append(c + Vector2(cos(a), sin(a)) * rad)
+		g.energy.poly(pts, 1.6, r, 0.8 * k)
+	shear_fans = keep
+
+func _sword_len(t: int) -> float:
+	return [0.0, 60.0, 80.0, 100.0][clampi(t, 0, 3)]
+
+func _draw_sword(r: Array) -> void:
+	var t := tier()
+	var up: bool = g.focus and g.alive and _dm(t) > 0.0 and not g.paused
+	if up and not sword_was:
+		sword_t0 = g.t
+		if g.t - sword_surge_t > 1.0 and not demo:
+			sword_surge_t = g.t
+			var sk: float = [0.0, 0.45, 0.7, 1.0][clampi(t, 0, 3)]
+			if g.talon_feel:
+				g.sfx.play("sh_shing", 0.4 + 0.45 * sk, 0.03)
+				g.rumble(0.5 * sk, 0.4 * sk, 0.1 + 0.1 * sk)
+	sword_was = up
+	if not up: return
+	var L := _sword_len(t)
+	var w: int = [0, 13, 17, 21][clampi(t, 0, 3)]
+	var base: Vector2 = g.pos + Vector2(0, -26)
+	var age: float = g.t - sword_t0
+	# coming up: the two edges sweep in from the sides and close into the blade over 0.14 s
+	var k: float = clampf(age / 0.14, 0.0, 1.0)
+	if k < 1.0:
+		for sd in [-1.0, 1.0]:
+			var pts := PackedVector2Array()
+			for j in 9:
+				var u := float(j) / 8.0
+				var spread: float = (1.0 - k) * 26.0 * sin(u * PI)
+				pts.append(base + Vector2(sd * (spread + w * 0.5 * (1.0 - u)), -L * k * u))
+			g.energy.poly(pts, 1.8, r, 0.9)
+	var Lk := L * (0.35 + 0.65 * k)
+	var tex: Texture2D = g.energy.sword_tex(r, w, int(L))
+	if t >= 3:
+		# T3: an aura round the blade, strongest at the hilt
+		g.energy.draw_plume(base - Vector2(0, Lk), Vector2(0, -1), w * 2 + 6, Lk, r, base.y + 300.0 * g.t, 0.55 * k)
+	g.glow(base - Vector2(0, Lk * 0.5), w * 0.9 + 4.0, Color(r[2], 0.28 * k))
+	var h := Vector2(round(base.x), round(base.y))
+	g.draw_set_transform(h + Vector2(-round(g.pan), 0) + g.draw_sk)
+	g.draw_texture_rect(tex, Rect2(-w * 0.5, -Lk, w, Lk), false, Color(1, 1, 1, k))
+	g.draw_set_transform(Vector2(-round(g.pan), 0) + g.draw_sk)
+	# the swing pulse: each volley a bright band runs from the hilt to the point
+	var sa: float = g.t - sword_swing_t
+	if sa < 0.07:
+		var py := base.y - Lk * (sa / 0.07)
+		g.energy.glow_core(Vector2(base.x, py), w * 0.6 + 2.0, Color(r[0], 0.8))
+	# the point: the brightest read on the blade (ChatGPT: one coherent glint, not a grid of crosses)
+	g.energy.glow_core(base - Vector2(0, Lk - 2.0), 3.0 + t, Color(r[0], 0.9 * k))
+	# T2 and up: sparks peel off the edges
+	if t >= 2 and not demo and g.fxr.randf() < 0.5 * t:
+		var u: float = g.fxr.randf()
+		var sd := -1.0 if g.fxr.randf() < 0.5 else 1.0
+		g.part(base.x + sd * w * 0.45, base.y - Lk * u, sd * g.fxr.randf_range(40.0, 110.0), -g.fxr.randf_range(60.0, 160.0), 0.25, 1.6, "ember", r[0] if g.fxr.randf() < 0.5 else r[1])
+
+# --shear2hit: the sword cuts along its drawn blade each volley (samples every 8 px, +-5 px), piercing, each foe once
+# a volley; one hit carries both old scythes' share (2 x 0.75), and the close pay (pb) still applies
+func _sword_hits(p: Vector2, t: int, dm: float) -> void:
+	sword_swing_t = g.t
+	var L := _sword_len(t)
+	var base := p + Vector2(0, -26)
+	var b = g.new_bolt()
+	b.kind = "scythe"
+	b.tr = t
+	b.vy = -560.0
+	var n := int(L / 8.0) + 1
+	for f in g.foes:
+		if f.dead or f.gone or f.y < -20.0: continue
+		var at := Vector2.INF
+		for j in n:
+			var pt := base - Vector2(0, minf(L, j * 8.0))
+			if g.hits(f, pt.x, pt.y, [0.0, 6.0, 8.0, 10.0][clampi(t, 0, 3)]):   # half the drawn blade's width
+				at = pt
+				break
+		if at == Vector2.INF: continue
+		b.x = at.x
+		b.y = at.y
+		if f.thru:
+			if f.hit_at.is_valid(): f.hit_at.call(f, at.x, at.y, 0.0)
+			continue
+		if f.invuln:
+			g.spark(at.x, at.y, 3, ramp()[1], 80.0)
+			continue
+		_land(b, f, dm * SCYTHE_K * 2.0, true)
 
 func _draw_sickle(s, r: Array) -> void:
 	var t: int = s.tr

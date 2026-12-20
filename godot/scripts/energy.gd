@@ -194,6 +194,82 @@ func _plume_tex(w: int, r: Array, fr: int) -> Texture2D:
 
 # a run of the plume from top (its front) back along -fwd for len px; phase keeps the churn moving with the shot so
 # neighbouring runs line up; al fades it
+# SHEAR's sickle (Pat note37, Dec 20): a crescent cut from a disc by a second disc, so the tips taper for free. The
+# convex edge is the hot cutting edge (white, then pale), the inner curve dark. T1 a thin even crescent, T2 heavier
+# and hooked (the cut is pushed off centre so one horn curls long), T3 a double-edged reaping blade (a smaller crescent
+# set back to back on the inner side). Stepped bands only.
+func sickle_tex(r: Array, t: int) -> Texture2D:
+	var key := "sickle_%d_%s" % [t, str(r)]
+	var it = cache.get(key)
+	if it != null: return it
+	var S: int = [17, 19, 23][clampi(t, 1, 3) - 1]
+	var im := Image.create(S, S, false, Image.FORMAT_RGBA8)
+	var c := Vector2(S * 0.5, S * 0.5)
+	var R := S * 0.44
+	var cut: Array = [[0.92, 0.46, 0.0], [0.88, 0.40, 0.22], [0.9, 0.42, 0.12]][clampi(t, 1, 3) - 1]
+	var Ri: float = R * cut[0]
+	var ci := c + Vector2(R * cut[1], R * cut[2])
+	for y in S:
+		for x in S:
+			var p := Vector2(x + 0.5, y + 0.5)
+			var col := Color(0, 0, 0, 0)
+			var dout := R - p.distance_to(c)
+			var din := p.distance_to(ci) - Ri
+			if dout >= 0.0 and din >= 0.0:
+				if dout < 1.0: col = Color(r[0], 1.0)
+				elif dout < 2.0: col = Color(r[1], 1.0)
+				elif din < 1.1: col = Color(r[4], 0.92)
+				elif dout < 3.2: col = Color(r[2], 1.0)
+				else: col = Color(r[3], 0.95)
+			elif t >= 3:
+				# the back blade: a smaller crescent whose convex edge faces the other way, inside the main cut
+				var c2 := c + Vector2(R * 0.55, 0)
+				var R2 := R * 0.62
+				var ci2 := c2 - Vector2(R2 * 0.42, 0)
+				var d2o := R2 - p.distance_to(c2)
+				var d2i := p.distance_to(ci2) - R2 * 0.84
+				if d2o >= 0.0 and d2i >= 0.0 and din < 0.0:
+					if d2o < 1.0: col = Color(r[0], 1.0)
+					elif d2i < 1.0: col = Color(r[4], 0.9)
+					else: col = Color(r[2], 1.0)
+			if col.a > 0.0: im.set_pixel(x, y, col)
+	it = ImageTexture.create_from_image(im)
+	cache[key] = it
+	return it
+
+func draw_tex_rot(tex: Texture2D, c: Vector2, ang: float, a: float) -> void:
+	var h := Vector2(round(c.x), round(c.y))
+	g.draw_set_transform(h + Vector2(-round(g.pan), 0) + g.draw_sk, ang, Vector2.ONE)
+	g.draw_texture(tex, -Vector2(tex.get_width(), tex.get_height()) * 0.5, Color(1, 1, 1, a))
+	g.draw_set_transform(Vector2(-round(g.pan), 0) + g.draw_sk)
+
+# SHEAR's sword of energy (Pat note38): a long leaf blade, both cutting edges hot and bold, the body dark between
+# them with a thin pale fuller up the middle; the tip is a narrowing point, not an arrowhead (no barbs, no shoulders).
+func sword_tex(r: Array, w: int, l: int) -> Texture2D:
+	var key := "sword_%d_%d_%s" % [w, l, str(r)]
+	var it = cache.get(key)
+	if it != null: return it
+	var im := Image.create(w, l, false, Image.FORMAT_RGBA8)
+	var hw := w * 0.5
+	for y in l:
+		var v := float(y) / float(l - 1)            # 0 tip .. 1 base
+		# leaf profile: widest a third of the way up from the base, narrowing to the point and a little to the guard
+		var half := hw * (pow(sin(clampf(v / 0.68, 0.0, 1.0) * PI * 0.5), 0.8) if v < 0.68 else 1.0 - 0.35 * (v - 0.68) / 0.32)
+		for x in w:
+			var dx := absf(x + 0.5 - hw)
+			if dx > half or half < 0.3: continue
+			var e := half - dx                       # distance in from the edge
+			var col: Color
+			if e < 1.0: col = Color(r[0], 1.0)
+			elif e < 2.0: col = Color(r[1], 1.0)
+			elif dx < 0.75: col = Color(r[1], 0.9)    # the fuller
+			elif e < 3.0: col = Color(r[2], 0.95)
+			else: col = Color(r[4], 0.85)
+			im.set_pixel(x, y, col)
+	it = ImageTexture.create_from_image(im)
+	cache[key] = it
+	return it
+
 func draw_plume(top: Vector2, fwd: Vector2, w: int, len: float, r: Array, phase: float, al: float) -> void:
 	if len < 1.0 or al <= 0.02: return
 	var tex := _plume_tex(w, r, int(g.t * 14.0) % 4)
