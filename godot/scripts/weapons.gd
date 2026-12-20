@@ -1230,7 +1230,7 @@ func _draw_sword(r: Array) -> void:
 	var tex: Texture2D = g.energy.sword_tex(r, w, int(L))
 	var sx := _tier_ease_x(w)   # a tier change eases the blade's width instead of snapping
 	var h := Vector2(round(base.x), round(base.y))
-	_sword_cradle(base, w, t, k, r)
+	_sword_root(base, (L * 0.233 * 0.22 if g.shear_art else _sword_half(w, 0.0)) * sx, t, k, r)
 	# the sheath (ChatGPT review: follow the blade's contour, not a rectangle): the blade itself, drawn wider and faint
 	# behind; T2 one layer, T3 two and pulsing
 	for j in (0 if t < 2 else (1 if t < 3 else 2)):
@@ -1279,34 +1279,43 @@ func _draw_sword(r: Array) -> void:
 		var sd := -1.0 if g.fxr.randf() < 0.5 else 1.0
 		g.part(base.x + sd * w * 0.45, base.y - Lk * u, sd * g.fxr.randf_range(40.0, 110.0), -g.fxr.randf_range(60.0, 160.0), 0.25, 1.6, "ember", r[0] if g.fxr.randf() < 0.5 else r[1])
 
-# the blade grows out of the Hunter (Pat note59, Dec 20): two arms of energy rise from its shoulders, wrap the nose and
-# close into the hilt, flexing out with each swing pulse; T2 adds an inner pair, T3 a glow along them. Ambient only:
-# no hits outside the blade's own samples.
-func _sword_cradle(base: Vector2, w: float, t: int, k: float, r: Array) -> void:
+# the blade's emission starts at the Hunter's shoulders (Pat note59, Dec 20, "the blade emission starts at the craft
+# shoulders"): below the hilt the blade flares out to the shoulder line, drawn under the hull so it pours out from
+# beside the nose; same energy bands and hot edges as the blade, flexing on each pulse. Hits cover it too (it only
+# sits over the Hunter itself, so it adds no real reach).
+const ROOT_DROP := 3.0   # the shoulder line, above the heart
+func _root_sh(t: int) -> float:
+	return [0.0, 13.0, 15.0, 17.0][clampi(t, 0, 3)]
+func _root_half(t: int, bh: float, f: float) -> float:   # f 0 at the shoulders .. 1 at the hilt
+	return bh + (_root_sh(t) - bh) * pow(1.0 - clampf(f, 0.0, 1.0), 1.7)
+func _sword_root(base: Vector2, bh: float, t: int, k: float, r: Array) -> void:
 	var sa: float = g.t - sword_swing_t
-	var flex: float = sin(PI * clampf(sa / 0.07, 0.0, 1.0)) * 3.0 if sa < 0.07 else 0.0
-	var sh: Vector2 = g.pos + Vector2(0, -2)
-	for layer in (1 if t < 2 else 2):
-		var spread: float = 15.0 - 4.0 * layer   # inner pair stays clear of the heart (Muse)
-		for sd in [-1.0, 1.0]:
-			var p0: Vector2 = sh + Vector2(sd * spread, 2.0 + 3.0 * layer)
-			var p1: Vector2 = g.pos + Vector2(sd * (spread + 5.0 + flex), -16.0 - 2.0 * layer)
-			var p2: Vector2 = base + Vector2(sd * w * (0.42 - 0.1 * layer), 3.0)
-			var pts := PackedVector2Array()
-			for j in 11:
-				var u := float(j) / 10.0
-				var grow: float = clampf(k * 1.4 - u * 0.4, 0.0, 1.0)   # they climb into place as the blade comes up
-				if grow <= 0.0: break
-				var q: Vector2 = p0.lerp(p1, u).lerp(p1.lerp(p2, u), u)
-				pts.append(q)
-			if pts.size() > 1:
-				g.energy.poly(pts, 1.6 - 0.4 * layer, r, (0.85 - 0.25 * layer) * k)
-				# energy runs from the root up into the blade, quicker right after a pulse (ChatGPT)
-				var run: float = fposmod(g.t * (1.3 + 2.2 * exp(-sa * 6.0)) + 0.5 * layer + (0.25 if sd > 0.0 else 0.0), 1.0)
-				var mi: int = int(run * float(pts.size() - 1))
-				g.energy.glow_core(pts[mi], 1.6, Color(r[2], 0.8 * k))
-				if t >= 3: g.glow(pts[pts.size() / 2], 6.0, Color(r[2], 0.25 * k))
-	g.energy.glow_core(base + Vector2(0, 2), 3.0 + t, Color(r[1], 0.6 * k))
+	var flex: float = sin(PI * clampf(sa / 0.07, 0.0, 1.0)) * (1.5 + 0.5 * t) if sa < 0.07 else 0.0
+	var y0: float = g.pos.y - ROOT_DROP
+	var hgt: float = y0 - base.y
+	var lt := PackedVector2Array()
+	var rt := PackedVector2Array()
+	for j in 9:
+		var f := float(j) / 8.0
+		var hw: float = _root_half(t, bh, f) * (0.55 + 0.45 * k) + flex * sin(f * PI)
+		var y: float = y0 - hgt * f
+		lt.append(Vector2(base.x - hw, y))
+		rt.append(Vector2(base.x + hw, y))
+	for band in 3:
+		var sc: float = [1.0, 0.68, 0.34][band]
+		var col: Color = Color(r[2 - band], [0.55, 0.6, 0.7][band] * k)
+		var poly := PackedVector2Array()
+		for q in lt: poly.append(Vector2(base.x + (q.x - base.x) * sc, q.y))
+		for i in range(rt.size() - 1, -1, -1): poly.append(Vector2(base.x + (rt[i].x - base.x) * sc, rt[i].y))
+		g.draw_colored_polygon(poly, col)
+	g.energy.poly(lt, 1.4, r, 0.85 * k)
+	g.energy.poly(rt, 1.4, r, 0.85 * k)
+	# energy pours from the shoulders up into the blade, quicker right after a pulse
+	for sd in [-1.0, 1.0]:
+		var run: float = fposmod(g.t * (1.6 + 2.4 * exp(-sa * 6.0)) + (0.5 if sd > 0.0 else 0.0), 1.0)
+		var q: Vector2 = (lt if sd < 0.0 else rt)[int(run * 8.0)]
+		g.energy.glow_core(Vector2(base.x + (q.x - base.x) * 0.75, q.y), 1.6, Color(r[0], 0.8 * k))
+	if t >= 3: g.glow(Vector2(base.x, y0 - hgt * 0.4), _root_sh(t), Color(r[2], 0.22 * k))
 
 func _sword_inner(base: Vector2, Lk: float, w: float, t: int, r: Array) -> void:
 	var dt: float = clampf(g.t - sword_mote_t, 0.0, 0.05)
@@ -1366,6 +1375,15 @@ func _sword_hits(p: Vector2, t: int, dm: float) -> void:
 			if g.hits(f, pt.x, pt.y, maxf(1.0, _sword_half(w, d / maxf(1.0, _sword_len(t))))):
 				at = pt
 				break
+		if at == Vector2.INF:
+			# the root below the hilt, down to the shoulders (drawn there, so it cuts there)
+			var hgt: float = SWORD_BASE - ROOT_DROP
+			for j in 4:
+				var fr: float = 1.0 - float(j + 1) / 4.0
+				var pt := base + Vector2(0, hgt * (1.0 - fr))
+				if g.hits(f, pt.x, pt.y, maxf(1.0, _root_half(t, _sword_half(w, 0.0), fr))):
+					at = pt
+					break
 		if at == Vector2.INF: continue
 		b.x = at.x
 		b.y = at.y
