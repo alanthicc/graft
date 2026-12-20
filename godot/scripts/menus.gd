@@ -38,7 +38,7 @@ var initials := "AAA"
 var then_reload := false       # leave the scores view by reloading (after a run), not back to a menu
 
 const TITLE_ROWS := ["START", "HIGH SCORES", "OPTIONS", "QUIT"]
-const PAUSE_ROWS := ["GO ON", "TAKE A NOTE", "OPTIONS", "QUIT"]
+const PAUSE_ROWS := ["GO ON", "TAKE A NOTE", "OPTIONS", "MAIN MENU", "QUIT"]   # MAIN MENU: Pat Dec 20 9:57 AM
 # Dec 18 8:19 PM (Pat's picks): bullet glow, controller rumble and a CRT filter, each with its switch here
 var glow := true
 var rumble := true

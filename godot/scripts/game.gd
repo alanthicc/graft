@@ -304,6 +304,7 @@ var shot_at := 12.0
 var og_test := -1.0
 var fill_test := 36                     # frame check: --fill=N makes --og fill only N plates (no Overgrowth below 36)
 var hold_focus := false                 # frame check: --holdfocus keeps Focus on
+var focus_at := -1.0                    # frame check: --focusat=T holds Focus from T (off before)
 var no_focus := false                   # frame check: --nofocus keeps Focus off (the bot still steers)
 var pin_fill := false                   # frame check: --pin holds the --og fill at exactly --fill plates (trims extras)
 var no_release := false                 # frame check: --norelease, the autopilot never throws plates
@@ -563,7 +564,7 @@ func _draw_pause() -> void:
 	draw_rect(Rect2(0, 0, W, H), Color(0.02, 0.02, 0.04, 0.6))
 	draw_string(font, Vector2(0, 270), "PAUSED", HORIZONTAL_ALIGNMENT_CENTER, W, 24, C_BONE)
 	menus.draw_rows(menus.PAUSE_ROWS, 310, 1.0)
-	draw_string(font, Vector2(0, 412), "START / ESC TO GO ON   ·   F9 NOTE   ·   Q TO QUIT", HORIZONTAL_ALIGNMENT_CENTER, W, 8, Color(C_HUD, 0.5))
+	draw_string(font, Vector2(0, 430), "START / ESC TO GO ON   ·   F9 NOTE   ·   Q TO QUIT", HORIZONTAL_ALIGNMENT_CENTER, W, 8, Color(C_HUD, 0.5))
 
 # the note tool reads events first, ahead of its own text box, so Esc and the mouse reach it
 func _input(ev: InputEvent) -> void:
@@ -654,6 +655,7 @@ func _ready() -> void:
 		elif a.begins_with("--og="): og_test = float(a.substr(5))
 		elif a.begins_with("--fill="): fill_test = int(a.substr(7))
 		elif a == "--nofocus": no_focus = true
+		elif a.begins_with("--focusat="): focus_at = float(a.split("=")[1])
 		elif a == "--pin": pin_fill = true
 		elif a == "--holdfocus": hold_focus = true   # frame check: fill the shell at this time, let it go 4.3 s later
 		elif a == "--nostory": story_on = false
@@ -684,6 +686,7 @@ func _ready() -> void:
 		elif a == "--talonbeam":
 			talon_gem = true
 			talon_beam = true
+		elif a == "--talonr2": talon_r2 = true
 		elif a == "--notalonbeam":
 			talon_gem = false
 			talon_beam = false
@@ -824,6 +827,10 @@ func _process(delta: float) -> void:
 				paused = false
 				notes.from_pause = true
 				notes.open()
+			"MAIN MENU":
+				# leaves the run without a score: a reload starts on the title screen
+				audio_cue("resume")
+				get_tree().reload_current_scene()
 			"QUIT": get_tree().quit()
 		queue_redraw()
 		return
@@ -1079,6 +1086,7 @@ func _tick_player(dt: float) -> void:
 		return
 	inv = maxf(0.0, inv - dt)
 	focus = (in_focus and not no_focus) or hold_focus
+	if focus_at >= 0.0: focus = t >= focus_at
 	hvk = move_toward(hvk, 1.0 if focus else 0.0, dt / 0.2)
 	shell_k += ((0.74 if focus else 1.0) - shell_k) * minf(1.0, 10.0 * dt)
 	if enter_t > 0.0:
@@ -2512,6 +2520,7 @@ var energy_on := true
 var gun_fx := false           # gun look proofs (#17 notes 33-41): --gunfx, test only until Pat picks each family (SHEAR now)
 var talon_fx := true          # the new TALON look (team-agreed, Pat flies it in the Dec 19 build): --notalonfx for the old one
 var talon_beam := true        # (default on from Dec 20 build; --notalonbeam for the old spears) TALON Focus as one continuous swaying beam through the spears in flight (Pat Dec 20 9:18 AM): --talonbeam
+var talon_r2 := false        # Pat notes 44-48 (Dec 20): aura fades up the beam + motes, one shot inside, T3 surge and throb, wider open side pair: --talonr2
 var talon_gem := true         # TALON Focus spear from Pat's Gemini lance sprites (Dec 19 21:03 CST) instead of the bake: --talongem
 var talon_feel := true        # TALON spear strikes: thud, crack and rumble pulse (Pat note43): --notalonfeel turns them off
 var tier_hud := false         # test only (--tierhud): prints plates, tier and Focus on screen for proof clips

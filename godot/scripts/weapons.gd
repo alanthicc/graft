@@ -159,12 +159,13 @@ func _talon(p: Vector2, t: int) -> void:
 		b.pierce = true
 		b.charged = _pk_spear(p.x, p.y - 24.0)
 		return
+	# --talonr2 (Pat note48): open TALON spreads a little wider so Focus reads as packing it in; still well inside SPREAD
 	if t >= 1:
 		for sd in [-1.0, 1.0]:
-			_bolt(p.x + sd * 4.0, p.y - 10.0, 0.0, -820.0, 0.5, "talon")
+			_bolt(p.x + sd * (6.0 if g.talon_r2 else 4.0), p.y - 10.0, 0.0, -820.0, 0.5, "talon")
 	if t >= 2 and vol % 2 == 0:
 		for sd in [-1.0, 1.0]:
-			_ang(p.x + sd * 9.0, p.y - 4.0, sd * 0.035, 0.5, "talon")
+			_ang(p.x + sd * 9.0, p.y - 4.0, sd * (0.08 if g.talon_r2 else 0.035), 0.5, "talon")
 			g.bolts[-1].sd = sd   # marks the outer pair for the --gunfx look (drawn heavier, with claws); no effect on play
 	if t >= 3 and vol % 2 == 1:
 		_bolt(p.x, p.y - 22.0, 0.0, -900.0, 1.6, "lance")
@@ -758,11 +759,17 @@ func draw_bolts() -> void:
 	# the beam is drawn only while Focus is held: the frame it lets go, the spears still in flight show as themselves
 	# (Muse review: the beam breaks the frame Focus releases)
 	if g.talon_beam and g.focus: _draw_beams(r)
-	else: beam_curves.clear()
+	else:
+		beam_curves.clear()
+		t3_was = false
+		beam_was = false
+	if g.talon_r2: _draw_surges(r)
 	for s in g.bolts:
 		var c := Vector2(s.x, s.y)
 		match s.kind:
 			"main":
+				# --talonr2 (Pat note46): under the TALON beam the twin base shot is not drawn, so the beam reads as one shot
+				if g.talon_r2 and g.talon_beam and g.focus and s.tw and s.fk and tier() >= 1: continue
 				# bigger and brighter (Pat note16 Dec 19: "player shots feel small and a non visual spectacle")
 				if g.energy_on: g.energy.draw_main(s, r)
 				else:
@@ -1313,8 +1320,76 @@ func _beam_at(y: float, near_x: float):
 				best = [p, (b - a).normalized()]
 	return best
 
+# --talonr2 (Pat notes 44, 45, 47, Dec 20): the T3 aura sheds motes up the column; when it comes up there is a surge
+# (a heavy thud, a strong rumble, light blooming up from the ship and a shock ring), and while it is up a low throb.
+# Looks, sound and rumble only; the stand-in sounds wait for ElevenLabs (credits Dec 29).
+var t3_now := false
+var t3_was := false
+var surge_t := -9.0
+var throb_t := -9.0
+var mote_t := -9.0
+var surges: Array = []     # {t0, k}
+var beam_tier := 0         # the top tier among the beams drawn this frame (0: no beam)
+var beam_was := false
+
+func _beam_motes(curve: PackedVector2Array, pw: int, r: Array) -> void:
+	if demo or curve.size() < 2: return
+	var n := int((g.t - mote_t) * 170.0) if mote_t > 0.0 else 2
+	n = clampi(n, 0, 8)
+	if n > 0: mote_t = g.t
+	for k in n:
+		var u: float = pow(g.fxr.randf(), 1.8)   # most peel off low, near the ship
+		var i := clampi(int(u * (curve.size() - 1)), 0, curve.size() - 1)
+		var sd := -1.0 if g.fxr.randf() < 0.5 else 1.0
+		var c: Vector2 = curve[i] + Vector2(sd * pw * g.fxr.randf_range(0.2, 0.45), 0)
+		g.part(c.x, c.y, sd * g.fxr.randf_range(15.0, 70.0), -g.fxr.randf_range(140.0, 300.0), g.fxr.randf_range(0.35, 0.75),
+			g.fxr.randf_range(1.4, 2.8), "ember", r[0] if g.fxr.randf() < 0.45 else r[1])
+
+func _t3_feel() -> void:
+	if demo: return
+	# Pat Dec 20 10:01 AM: the power is felt the moment Focus brings the beam on; heaviest at T3
+	var up := beam_tier > 0
+	if up and not beam_was and g.t - surge_t > 1.0:
+		surge_t = g.t
+		var sk: float = [0.0, 0.45, 0.7, 1.0][beam_tier]
+		surges.append({"t0": g.t, "k": sk})
+		if g.talon_feel:
+			g.sfx.play("tl_surge", 0.45 + 0.45 * sk, 0.03, 1.25 - 0.25 * sk)
+			g.rumble(0.6 * sk, 0.5 * sk, 0.12 + 0.13 * sk)
+		for k in int(14 * sk):
+			var a: float = g.fxr.randf_range(-PI, 0.0)
+			var v: float = g.fxr.randf_range(120.0, 260.0)
+			g.part(g.pos.x, g.pos.y - 20.0, cos(a) * v, sin(a) * v, g.fxr.randf_range(0.3, 0.55), 2.0, "ember", ramp()[1])
+	if t3_now and g.talon_feel and g.t - throb_t >= 0.42:
+		throb_t = g.t
+		g.sfx.play("tl_hum", 0.32, 0.02)
+		g.rumble(0.12, 0.0, 0.08)
+	t3_was = t3_now
+	beam_was = up
+
+func _draw_surges(r: Array) -> void:
+	var keep: Array = []
+	for q in surges:
+		var age: float = g.t - q.t0
+		if age > 0.4: continue
+		keep.append(q)
+		var k: float = (1.0 - age / 0.4) * float(q.get("k", 1.0))
+		var c: Vector2 = g.pos + Vector2(0, -22)
+		# the shock ring off the hull
+		g.energy.ring(c, 10.0 + 70.0 * (1.0 - k), r[2], r[4], 2.0, k, k)
+		# light blooming up the column ahead of the aura
+		var top := 40.0 + 620.0 * (1.0 - k * k)
+		var y := 0.0
+		while y < top:
+			g.glow(c - Vector2(0, y), 26.0 * k + 8.0, Color(r[2], 0.32 * k * (1.0 - y / (top + 1.0))))
+			y += 24.0
+		g.energy.glow_core(c, 18.0 * k + 4.0, Color(r[1], 0.8 * k))
+	surges = keep
+
 func _draw_beams(r: Array) -> void:
 	beam_curves.clear()
+	t3_now = false
+	beam_tier = 0
 	if gem_tex.is_empty():
 		for i in 3: gem_tex.append(load("res://art/fx_talon_lance%d.png" % (i + 1)))
 		gem_halo = load("res://art/fx_talon_halo.png")
@@ -1327,6 +1402,7 @@ func _draw_beams(r: Array) -> void:
 			q = spear_ahead[q]
 			chain.append(q)
 		var nst: int = clampi(s.tr, 1, 3)
+		beam_tier = maxi(beam_tier, nst)
 		var tex: Texture2D = gem_tex[nst - 1]
 		var tw := float(tex.get_width())
 		var th := float(tex.get_height())
@@ -1354,13 +1430,23 @@ func _draw_beams(r: Array) -> void:
 		# the envelope (T3), run by run along the curve; its churn drifts slower than the shots
 		if nst >= 3:
 			var pw := int(tw * 2.0)
+			var run := 0.0
 			for i in curve.size() - 1:
 				var a: Vector2 = curve[i]
 				var b: Vector2 = curve[i + 1]
 				var d := b - a
+				run += d.length()
 				if d.length() < 0.5: continue
-				g.energy.draw_plume(b, d.normalized(), pw, d.length() + 1.0, r, b.y + 450.0 * g.t, 0.95)
-			g.glow(front, pw * 0.5, Color(r[3], 0.35))
+				# --talonr2 (Pat note44): strongest at the Hunter, thinning to a quarter as it climbs
+				var ek := 0.95 if not g.talon_r2 else 1.0 - 0.72 * smoothstep(110.0, 620.0, run)
+				g.energy.draw_plume(b, d.normalized(), pw, d.length() + 1.0, r, b.y + 450.0 * g.t, ek)
+			g.glow(front, pw * 0.5, Color(r[3], 0.35 if not g.talon_r2 else 0.15))
+			if g.talon_r2:
+				# the root of the aura burns hotter round the Hunter
+				var base: Vector2 = curve[0]
+				for j in 4: g.glow(base + ffwd * (12.0 + j * 26.0), pw * 0.55 - j * 3.0, Color(r[2], 0.28 - j * 0.05))
+				t3_now = true
+				_beam_motes(curve, pw, r)
 		# a soft light along the beam
 		for i in range(0, curve.size(), 3):
 			g.glow(curve[i], 6.0 * gk + tw * 0.35, Color(r[2], 0.22))
@@ -1397,6 +1483,7 @@ func _draw_beams(r: Array) -> void:
 			g.glow(m + f0 * 6.0, pw2 * 0.55 + 4.0, Color(r[2], 0.4 * k + 0.12))
 			g.energy.glow_core(m, pw2 * 0.45, Color(r[2], 0.8))
 			g.energy.draw_plume(m + f0 * 24.0, f0, int(pw2 * 1.35), 20.0, r, m.y, 0.9)
+	if g.talon_r2: _t3_feel()
 
 # a spear strike you can see and feel (Pat note43, Dec 19): an entry compression flash with shards thrown out
 # sideways and a short burst on along the spear's line, a bronze shock ring on the charged spear; a low thud (a
@@ -1414,7 +1501,13 @@ func _spear_strike(s, f) -> void:
 			for i in (4 if g.talon_gem else 2):
 				g.part(s.x, s.y, sd * g.fxr.randf_range(140.0, 260.0), g.fxr.randf_range(-120.0, 20.0), 0.16, 2.0, "spark", r[1] if i == 0 else r[0])
 		g.part(s.x, s.y - 4.0, g.fxr.randf_range(-20.0, 20.0), -320.0, 0.12, 2.0, "spark", r[0])
-	if g.talon_feel:
+	if g.talon_feel and g.talon_r2 and s.tr >= 3 and not s.charged:
+		# T3 hits land deeper and heavier (Pat note47)
+		g.sfx.play("tl_thud", 0.65, 0.05, 0.78, 60)
+		if g.t - strike_rumble_t >= 0.08:
+			strike_rumble_t = g.t
+			g.rumble(0.35, 0.15, 0.05)
+	elif g.talon_feel:
 		g.sfx.play("tl_crack" if s.charged else "tl_thud", 0.7 if s.charged else 0.5, 0.05, 1.0, 60)
 		if g.t - strike_rumble_t >= (0.09 if not s.charged else 0.05):
 			strike_rumble_t = g.t
