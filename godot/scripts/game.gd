@@ -1502,8 +1502,7 @@ func _tick_og(dt: float) -> void:
 	# hold all 36 for OVERGROW_HOLD and Overgrowth is ready: a gold ring rolls off the shell and a chime, once
 	var now := alive and victory.is_empty() and plate_count() == 36 and full_t >= OVERGROW_HOLD
 	if now and not og_ready:
-		og_ready_t = 1.0
-		og_wave(pos.x, pos.y, 0.8, 0.5)
+		og_ready_t = 1.0   # the gold ring that rolled off here is now the hull's threshold beat (Pat note73, hunter.gd)
 		flash = maxf(flash, 0.12)
 		sfx.play("bio_medal2", 0.7, 0.0, 1.25)
 		stage.later(0.12, func(): sfx.play("bio_medal2", 0.6, 0.0, 1.6))
@@ -1527,12 +1526,7 @@ func _draw_og_under() -> void:
 		var r: float = 20.0 + 260.0 * w.s * (1.0 - pow(1.0 - k, 2.4))
 		if energy_on: energy.ring(Vector2(w.x, w.y), r, Color8(0xff, 0xd7, 0x6a), Color8(0xc0, 0x6a, 0x20), 2.0 + 6.0 * (1.0 - k), 1.0 - k * 1.6, w.al * (1.0 - k))
 		else: draw_arc(Vector2(w.x, w.y), r, 0.0, TAU, 72, Color(Color8(0xff, 0xd7, 0x6a), w.al * (1.0 - k)), 2.0 + 8.0 * (1.0 - k))
-	# Overgrowth ready: a gold ring round the shell that breathes while it holds, flaring as it arms
-	if og_ready and alive:
-		var br := 0.5 + 0.5 * sin(t * 6.0)
-		var f := minf(1.0, og_ready_t)
-		hunter._px_arc(round(pos.x), round(pos.y), 42.0 + 3.0 * br, 2, Color(Color8(0xff, 0xcf, 0x5a), 0.45 + 0.3 * br + 0.25 * f))
-		if f > 0.0: glow(pos, 30.0 * f + 10.0, Color(Color8(0xff, 0xd7, 0x6a), 0.5 * f))
+	# Overgrowth ready: no flat ring any more (Pat note73); the ready state is light in the gun's colours (hunter.gd)
 
 func _draw_og_over() -> void:
 	# the core flare, the bright rings and the petal storm over the field (the gold wash goes on in screen space)

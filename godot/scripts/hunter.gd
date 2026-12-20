@@ -28,6 +28,9 @@ var foc_t := -9.0
 var k0 := 0.0
 var locks: Array = []                  # {ri, t0}
 var motes: Array = []
+var wisps: Array = []           # Overgrowth Ready wisps peeling off the armour (note73)
+var was_ready := false
+var og_t0 := -9.0
 var rags: Array = []
 var ring_full := [false, false, false]
 var born := {}                         # pearl landing time by ring*100+slot
@@ -85,7 +88,7 @@ func _radial(stops: Array) -> Texture2D:
 	return tx
 
 func reset() -> void:
-	locks.clear(); motes.clear(); rags.clear(); sash.clear(); born.clear()
+	locks.clear(); motes.clear(); wisps.clear(); rags.clear(); sash.clear(); born.clear()
 	chain = []
 	ring_full = [false, false, false]
 	fire_t = -9.0
@@ -214,16 +217,41 @@ func tick(dt: float) -> void:
 	if fold() >= 1.0 and k0 < 1.0:
 		foc_t = g.t
 	k0 = fold()
-	if og_ready() and g.mode == "play":
-		if rng.randf() < 0.95:
-			var sd := -1.0 if rng.randf() < 0.5 else 1.0
-			var u := rng.randf()
-			motes.append({"x": sd * (8 + u * 40), "y": 2 + u * 24, "vx": sd * (4 + rng.randf() * 8), "vy": -(14 + rng.randf() * 16), "a": 0.0, "i": motes.size()})
+	var rdy: bool = og_ready() and g.mode == "play"
+	if rdy and not was_ready: og_t0 = g.t   # the threshold: one big beat (Pat note73, #17 agreed look)
+	was_ready = rdy
+	if rdy:
+		if rng.randf() < 0.8:
+			# motes drawn in to the heart from a loose ring round the hull: charge building
+			var a0 := rng.randf() * TAU
+			var r0 := 34.0 + rng.randf() * 26.0
+			motes.append({"x": cos(a0) * r0, "y": sin(a0) * r0 * 0.85 + 4.0, "vx": 0.0, "vy": 0.0, "a": 0.0, "i": motes.size(), "sw": -1.0 if rng.randf() < 0.5 else 1.0})
+		# wisps of energy flowing off the shoulders, wing roots and prongs, peeling away up and out
+		var burst := 6 if g.t - og_t0 < 0.05 else 1
+		for q in burst:
+			if rng.randf() < (0.7 if burst == 1 else 1.0):
+				var src: Array = [[-15.0, -6.0], [15.0, -6.0], [-26.0, 8.0], [26.0, 8.0], [-3.0, -46.0], [3.0, -46.0]][rng.randi() % 6]
+				var sd2: float = signf(src[0])
+				wisps.append({"x": src[0], "y": src[1], "vx": sd2 * (10.0 + rng.randf() * 22.0), "vy": -(40.0 + rng.randf() * 50.0), "a": 0.0, "ph": rng.randf() * TAU})
 	for m in motes:
 		m.a += dt
-		m.x += m.vx * dt
-		m.y += m.vy * dt
-	motes = motes.filter(func(m): return m.a <= 1.3)
+		if m.has("sw"):
+			# spiral in: pulled to the heart, swung round it a little
+			var pv := Vector2(m.x, m.y - 2.0)
+			var inn: Vector2 = -pv * 2.6 + Vector2(-pv.y, pv.x) * 1.1 * m.sw
+			m.x += inn.x * dt
+			m.y += inn.y * dt
+		else:
+			m.x += m.vx * dt
+			m.y += m.vy * dt
+	for w in wisps:
+		w.a += dt
+		w.x += (w.vx + sin(w.a * 9.0 + w.ph) * 14.0) * dt
+		w.y += w.vy * dt
+		w.vy *= 1.0 - 1.2 * dt
+	wisps = wisps.filter(func(w): return w.a <= 0.55)
+	if wisps.size() > 80: wisps = wisps.slice(wisps.size() - 80)
+	motes = motes.filter(func(m): return m.a <= (0.9 if m.has("sw") else 1.3) and Vector2(m.x, m.y - 2.0).length() > 4.0)
 	if motes.size() > 110: motes = motes.slice(motes.size() - 110)
 
 # ---------------------------------------------------------------- trinket chain
@@ -609,23 +637,74 @@ func _lock_draw(X: float, Y: float) -> void:
 
 # ---------------------------------------------------------------- Overgrowth ready: aura and motes
 func _aura(X: float, Y: float) -> void:
-	var br := 0.5 + 0.5 * sin(g.t * 3.0)
-	var f := minf(1.0, g.full_t - g.OVERGROW_HOLD)
-	var hb := heart_beat()
-	g.draw_circle(Vector2(X, Y + 4), 84 + 14 * br + 18 * hb, Color(MINT_G, 0.033 + 0.027 * br + 0.033 * hb))
-	g.draw_circle(Vector2(X, Y + 4), 40 + 6 * br + 14 * f + 22 + 10 * hb, Color(CYAN, 0.13 + 0.07 * br + 0.25 * f + 0.08 + 0.1 * hb) * Color(1, 1, 1, 0.6))
-	g.draw_circle(Vector2(X, Y + 2), 20 + 3 * br + 14 + 6 * hb, Color(Color8(160, 240, 255), (0.12 + 0.06 * br + 0.08 + 0.08 * hb) * 0.7))
-	var ph := fmod(g.t, 2.0) / 2.0
-	var rr := 24.0 + ph * 64.0
-	_ellipse(X, Y + 4, rr, rr * 0.82, Color(CYAN, (1.0 - ph) * (1.0 - ph) * 0.65), 2.0)
-	var ph2 := fmod(g.t + 1.0, 2.0) / 2.0
-	var rr2 := 24.0 + ph2 * 64.0
-	_ellipse(X, Y + 4, rr2, rr2 * 0.82, Color(Color8(0x86, 0xef, 0xac), (1.0 - ph2) * (1.0 - ph2) * 0.3), 2.0)
+	# Pat note73: no flat discs or rings any more; the ready state is light, drawn by draw_og_light on the glow node.
+	# Here only the motes' hard 1 px cores, in the gun's colours, so they stay crisp pixels inside their glow.
+	var r: Array = g.weapons.ramp() if g.weapons != null else [FL[0], CYAN, CYAN, CYAN, CYAN]
 	for m in motes:
-		var al := maxf(0.0, 1.0 - m.a / 1.3) * 0.9
-		var c: Color = FL[0] if m.a < 0.25 else (CYAN if m.i % 3 else Color8(0x86, 0xef, 0xac))
-		var ms := 3 if m.i % 4 == 0 else 2
-		g.draw_rect(Rect2(jr(X + m.x) - 1, jr(Y + m.y) - 1, ms, ms), Color(c, al))
+		if not m.has("sw"): continue
+		var al := clampf(1.0 - m.a / 0.9, 0.0, 1.0)
+		g.draw_rect(Rect2(jr(X + m.x), jr(Y + m.y), 1, 1), Color(r[0] if m.a > 0.5 else r[1], al))
+
+# Overgrowth Ready (Pat note73: "in your weapon color... ditch these flat circles and get some proper power and energy
+# going"; the look agreed on #17): on the add-blend glow node, in the picked gun's ramp. A corona shaped by the ship's
+# own silhouette breathes with the heart; each heartbeat pushes a swell of that silhouette out and away (hull-shaped,
+# never a clean circle, never a ring of points); wisps peel off the armour; motes spiral in to the heart. The threshold
+# itself is one big beat. FLASHES SOFT tones it down; enemy bullets stay brighter.
+var masks := {}
+func _mask(k: String) -> Texture2D:
+	# the hull as a plain white silhouette, so its light takes only the gun's colour (not the hull's own wine and bone)
+	if not masks.has(k):
+		var im: Image = g.lt(k).get_image()
+		if im.is_compressed(): im.decompress()
+		im.convert(Image.FORMAT_RGBA8)
+		for y in im.get_height():
+			for x in im.get_width():
+				var a := im.get_pixel(x, y).a
+				im.set_pixel(x, y, Color(1, 1, 1, a))
+		masks[k] = ImageTexture.create_from_image(im)
+	return masks[k]
+
+func draw_og_light(node) -> void:
+	if not og_ready() or g.mode != "play" or not ok(): return
+	var k := key()
+	if not g.tex.has(k): return
+	var r: Array = g.weapons.ramp()
+	var fk: float = g.menus.flash_k() if g.menus != null else 1.0
+	var X := jr(g.pos.x)
+	var Y := jr(g.pos.y)
+	var d: Dictionary = g.dims[k]
+	var tx: Texture2D = _mask(k)
+	var c := Vector2(X - d.get("px", 0.0), Y - d.get("py", 0.0))
+	var hb := heart_beat()
+	var br := 0.5 + 0.5 * sin(g.t * 3.0)
+	var sil = func(sc: float, col: Color) -> void:
+		var w: float = d.w * sc
+		var h: float = d.h * sc
+		node.draw_texture_rect(tx, Rect2(c - Vector2(w, h) * 0.5, Vector2(w, h)), false, col)
+	# the corona: the hull's own outline in light, feathered by layering, breathing with the heart
+	for q in 3:
+		var sc: float = [1.42, 1.24, 1.1][q] + 0.05 * hb
+		sil.call(sc, Color(r[[3, 2, 2][q]], ([0.07, 0.09, 0.08][q] + 0.04 * br + 0.08 * hb) * fk))
+	# the heartbeat swell: the silhouette pushed out and fading (0.3 s after each beat); the threshold beat is bigger
+	var rate := 1.0 + clampf(g.heat, 0.0, 1.0) * 1.2
+	var ph := fmod(g.t * rate, 1.0) / rate
+	for sw in [[ph, 1.0], [g.t - og_t0, 2.2]]:
+		var u: float = sw[0] / (0.3 if sw[1] == 1.0 else 0.5)
+		if u < 0.0 or u >= 1.0: continue
+		var big: float = sw[1]
+		sil.call(1.15 + (0.5 + 0.35 * big) * u, Color(r[1], 0.22 * minf(big, 1.6) * (1.0 - u) * (1.0 - u) * fk))
+		sil.call(1.05 + (0.3 + 0.2 * big) * u, Color(r[0], 0.12 * minf(big, 1.6) * (1.0 - u) * (1.0 - u) * fk))
+	# wisps and motes as soft light
+	for w in wisps:
+		var u: float = w.a / 0.55
+		var rr: float = 5.0 * (1.0 - u) + 1.0
+		var p := Vector2(X + w.x, Y + w.y)
+		node.draw_texture_rect(node.soft, Rect2(p - Vector2(rr, rr), Vector2(rr, rr) * 2.0), false, Color(r[1] if u < 0.4 else r[2], 0.55 * (1.0 - u) * fk))
+	for m in motes:
+		if not m.has("sw"): continue
+		var p := Vector2(X + m.x, Y + m.y)
+		var al := clampf(1.0 - m.a / 0.9, 0.0, 1.0)
+		node.draw_texture_rect(node.soft, Rect2(p - Vector2(3, 3), Vector2(6, 6)), false, Color(r[1], 0.5 * al * fk))
 
 func _ellipse(x: float, y: float, rx: float, ry: float, col: Color, w: float) -> void:
 	var pts := PackedVector2Array()
