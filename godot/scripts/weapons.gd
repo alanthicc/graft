@@ -1139,6 +1139,7 @@ var sword_t0 := -9.0             # when the sword last came up
 var sword_was := false
 var sword_surge_t := -9.0
 var sword_swing_t := -9.0        # the last volley's swing pulse
+var sword_budget := 0.0         # running total of the per-foe damage the sword's volleys carried
 
 func _draw_sickle2(s, r: Array) -> void:
 	var t: int = clampi(s.tr, 1, 3)
@@ -1253,6 +1254,7 @@ func _draw_sword(r: Array) -> void:
 # a volley; one hit carries both old scythes' share (2 x 0.75), and the close pay (pb) still applies
 func _sword_hits(p: Vector2, t: int, dm: float) -> void:
 	sword_swing_t = g.t
+	sword_budget += dm * SCYTHE_K * 2.0   # what one foe in reach takes this volley (fixtures read it)
 	if not sword_was: sword_t0 = g.t   # the first volley of a Focus press: the blade starts growing now
 	var L := _sword_reach(t)
 	var w := _sword_w(t)

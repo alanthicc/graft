@@ -688,6 +688,9 @@ func _ready() -> void:
 			talon_beam = true
 		elif a == "--talonr2": talon_r2 = true
 		elif a == "--shear2": shear2 = true
+		elif a == "--noshear2":
+			shear2 = false
+			shear2_hit = false
 		elif a == "--shearlong": shear_long = true
 		elif a == "--shear2hit":
 			shear2 = true
@@ -2169,6 +2172,7 @@ func _gun_volleys(idx: int, plates: int, foc: bool) -> Dictionary:
 			rings[ri][si] = q
 			left -= 1
 	var out := {"tier": weapons.tier(), "plates": plate_count(), "big_n": 0, "pierce_n": 0, "sp_full": 0}
+	weapons.sword_budget = 0.0
 	for q in 10:
 		if weapons.sp_full(q):
 			out["sp_full"] = int(out["sp_full"]) + 1
@@ -2181,6 +2185,7 @@ func _gun_volleys(idx: int, plates: int, foc: bool) -> Dictionary:
 			out["big_n"] = int(out["big_n"]) + 1
 		if b.pierce:
 			out["pierce_n"] = int(out["pierce_n"]) + 1
+	out["sword_dmg"] = weapons.sword_budget
 	in_focus = false
 	focus = false
 	return out
@@ -2417,8 +2422,12 @@ func _run_fixtures() -> void:
 	_check("SHEAR at 30 plates: 6 blades a volley carrying 2.6 then 2.0",
 		int(gv.get("shear_n", 0)) == 12 and absf(float(gv.get("shear_dmg", 0.0)) - 4.6) < 0.001)
 	gv = _gun_volleys(3, 30, true)
-	_check("SHEAR Focus at 30 plates: a piercing scythe pair a volley",
-		int(gv.get("scythe_n", 0)) == 4 and int(gv["pierce_n"]) == 4 and absf(float(gv.get("scythe_dmg", 0.0)) - 6.9) < 0.001)
+	if shear2_hit:   # the sword (Dec 20): no bolts; a foe in reach takes the old pair's whole share each volley
+		_check("SHEAR Focus at 30 plates: the sword carries the scythe pair's 6.9 over two volleys",
+			int(gv.get("scythe_n", 0)) == 0 and absf(float(gv["sword_dmg"]) - 6.9) < 0.001)
+	else:
+		_check("SHEAR Focus at 30 plates: a piercing scythe pair a volley",
+			int(gv.get("scythe_n", 0)) == 4 and int(gv["pierce_n"]) == 4 and absf(float(gv.get("scythe_dmg", 0.0)) - 6.9) < 0.001)
 	gv = _gun_volleys(4, 18, false)
 	_check("PEARL at 18 plates: 6 pearl darts, none big, 6 shell plates full",
 		int(gv.get("pearl_n", 0)) == 6 and int(gv["big_n"]) == 0 and int(gv["sp_full"]) == 6 and weapons.SP_PLATE.size() == 36)
@@ -2470,8 +2479,12 @@ func _run_fixtures() -> void:
 	_check("SHEAR at 6 plates: 5 blades a volley carrying 1.0 a volley",
 		int(gv.get("shear_n", 0)) == 10 and absf(float(gv.get("shear_dmg", 0.0)) - 2.0) < 0.001)
 	gv = _gun_volleys(3, 6, true)
-	_check("SHEAR Focus at 6 plates: a piercing scythe pair a volley, 3.0 in all",
-		int(gv.get("scythe_n", 0)) == 4 and int(gv["pierce_n"]) == 4 and absf(float(gv.get("scythe_dmg", 0.0)) - 3.0) < 0.001)
+	if shear2_hit:
+		_check("SHEAR Focus at 6 plates: the sword carries 3.0 over two volleys",
+			int(gv.get("scythe_n", 0)) == 0 and absf(float(gv["sword_dmg"]) - 3.0) < 0.001)
+	else:
+		_check("SHEAR Focus at 6 plates: a piercing scythe pair a volley, 3.0 in all",
+			int(gv.get("scythe_n", 0)) == 4 and int(gv["pierce_n"]) == 4 and absf(float(gv.get("scythe_dmg", 0.0)) - 3.0) < 0.001)
 	gv = _gun_volleys(4, 6, false)
 	_check("PEARL at 6 plates: 4 pearl darts, none big, 2 shell plates full",
 		int(gv.get("pearl_n", 0)) == 4 and int(gv["big_n"]) == 0 and int(gv["sp_full"]) == 2)
@@ -2526,9 +2539,9 @@ var energy_on := true
 var gun_fx := false           # gun look proofs (#17 notes 33-41): --gunfx, test only until Pat picks each family (SHEAR now)
 var talon_fx := true          # the new TALON look (team-agreed, Pat flies it in the Dec 19 build): --notalonfx for the old one
 var talon_beam := true        # (default on from Dec 20 build; --notalonbeam for the old spears) TALON Focus as one continuous swaying beam through the spears in flight (Pat Dec 20 9:18 AM): --talonbeam
-var shear2 := false          # SHEAR redesign look (Pat notes 37-38, Dec 20): sickle-blade fan, energy sword on Focus: --shear2
+var shear2 := true           # (on from Dec 20 11:11 AM build, Pat 'sure lets see it'; --noshear2 for today's) SHEAR redesign look (Pat notes 37-38, Dec 20): sickle-blade fan, energy sword on Focus: --shear2
 var shear_long := false      # SHEAR sword 60/80/100 px by tier (reach past today's scythes): --shearlong; default matches today's reach
-var shear2_hit := false      # its contact that matches the drawings (a play change, needs Pat's yes): --shear2hit
+var shear2_hit := true      # its contact that matches the drawings (a play change, needs Pat's yes): --shear2hit
 var talon_r2 := true         # (on from Dec 20 10:16 AM build; --notalonr2 for the 0fc0ef00 look) Pat notes 44-48 (Dec 20): aura fades up the beam + motes, one shot inside, T3 surge and throb, wider open side pair: --talonr2
 var talon_gem := true         # TALON Focus spear from Pat's Gemini lance sprites (Dec 19 21:03 CST) instead of the bake: --talongem
 var talon_feel := true        # TALON spear strikes: thud, crack and rumble pulse (Pat note43): --notalonfeel turns them off
