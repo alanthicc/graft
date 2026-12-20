@@ -309,6 +309,8 @@ func _shear(p: Vector2, t: int) -> void:
 	for k in n:
 		var a := (float(k) / float(n - 1) - 0.5) * 1.15 + wob
 		var b = _bolt(p.x + a * 12.0, p.y - 8.0, sin(a) * 720.0, -cos(a) * 720.0, dm / n, "shear")
+		# each blade starts its spin at its own angle (Pat note58): fixed from the volley and its place, so runs repeat
+		b.ph = fposmod(vol * 2.399 + k * 1.913, TAU)
 		b.x0 = b.x
 		b.y0 = b.y
 		b.life = SHEAR_RANGE / 720.0
@@ -720,7 +722,7 @@ func tick_bolts(dt: float) -> void:
 				# the crescent as drawn this frame (ChatGPT/Muse review): its cutting edge and both horn tips, turned with
 				# its spin, here and half a frame back along its path; still one strike per blade
 				var R: float = [17.0, 17.0, 19.0, 23.0][clampi(s.tr, 0, 3)] * 0.44
-				var spin: float = s.age * 14.0 + (0.0 if s.vx >= 0.0 else PI)
+				var spin: float = s.age * 14.0 * (1.0 if s.vx >= 0.0 else -1.0) + s.ph   # own start angle and turn by side (Pat note58)
 				var back := Vector2(s.vx, s.vy) * dt * 0.5
 				for q in [Vector2(-R * 0.9, 0), Vector2(cos(1.1), sin(1.1)) * R * 0.8, Vector2(cos(-1.1), sin(-1.1)) * R * 0.8]:
 					var o: Vector2 = q.rotated(spin)
@@ -1155,7 +1157,7 @@ func _draw_sickle2(s, r: Array) -> void:
 	var fall: float = clampf(1.0 - Vector2(s.x - s.x0, s.y - s.y0).length() / SHEAR_RANGE, 0.0, 1.0)
 	# Pat note53: fade away over the last half of their reach instead of vanishing at the end
 	var a: float = 0.15 + 0.85 * smoothstep(0.0, 0.55, fall)   # never invisible while it can still cut (ChatGPT review)
-	var spin: float = s.age * 14.0 + (0.0 if s.vx >= 0.0 else PI)
+	var spin: float = s.age * 14.0 * (1.0 if s.vx >= 0.0 else -1.0) + s.ph   # own start angle and turn by side (Pat note58)
 	if a <= 0.02: return
 	g.glow(c, tex.get_width() * 0.55, Color(r[2], 0.22 * a))
 	# the motion echo: one back step at T1, two from T2, the cut trail
@@ -1228,6 +1230,7 @@ func _draw_sword(r: Array) -> void:
 	var tex: Texture2D = g.energy.sword_tex(r, w, int(L))
 	var sx := _tier_ease_x(w)   # a tier change eases the blade's width instead of snapping
 	var h := Vector2(round(base.x), round(base.y))
+	_sword_cradle(base, w, t, k, r)
 	# the sheath (ChatGPT review: follow the blade's contour, not a rectangle): the blade itself, drawn wider and faint
 	# behind; T2 one layer, T3 two and pulsing
 	for j in (0 if t < 2 else (1 if t < 3 else 2)):
@@ -1275,6 +1278,31 @@ func _draw_sword(r: Array) -> void:
 		var u: float = g.fxr.randf()
 		var sd := -1.0 if g.fxr.randf() < 0.5 else 1.0
 		g.part(base.x + sd * w * 0.45, base.y - Lk * u, sd * g.fxr.randf_range(40.0, 110.0), -g.fxr.randf_range(60.0, 160.0), 0.25, 1.6, "ember", r[0] if g.fxr.randf() < 0.5 else r[1])
+
+# the blade grows out of the Hunter (Pat note59, Dec 20): two arms of energy rise from its shoulders, wrap the nose and
+# close into the hilt, flexing out with each swing pulse; T2 adds an inner pair, T3 a glow along them. Ambient only:
+# no hits outside the blade's own samples.
+func _sword_cradle(base: Vector2, w: float, t: int, k: float, r: Array) -> void:
+	var sa: float = g.t - sword_swing_t
+	var flex: float = sin(PI * clampf(sa / 0.07, 0.0, 1.0)) * 3.0 if sa < 0.07 else 0.0
+	var sh: Vector2 = g.pos + Vector2(0, -2)
+	for layer in (1 if t < 2 else 2):
+		var spread: float = 15.0 - 5.0 * layer
+		for sd in [-1.0, 1.0]:
+			var p0: Vector2 = sh + Vector2(sd * spread, 2.0 + 3.0 * layer)
+			var p1: Vector2 = g.pos + Vector2(sd * (spread + 5.0 + flex), -16.0 - 2.0 * layer)
+			var p2: Vector2 = base + Vector2(sd * w * (0.42 - 0.1 * layer), 3.0)
+			var pts := PackedVector2Array()
+			for j in 11:
+				var u := float(j) / 10.0
+				var grow: float = clampf(k * 1.4 - u * 0.4, 0.0, 1.0)   # they climb into place as the blade comes up
+				if grow <= 0.0: break
+				var q: Vector2 = p0.lerp(p1, u).lerp(p1.lerp(p2, u), u)
+				pts.append(q)
+			if pts.size() > 1:
+				g.energy.poly(pts, 1.6 - 0.4 * layer, r, (0.85 - 0.25 * layer) * k)
+				if t >= 3: g.glow(pts[pts.size() / 2], 6.0, Color(r[2], 0.25 * k))
+	g.energy.glow_core(base + Vector2(0, 2), 3.0 + t, Color(r[1], 0.6 * k))
 
 func _sword_inner(base: Vector2, Lk: float, w: float, t: int, r: Array) -> void:
 	var dt: float = clampf(g.t - sword_mote_t, 0.0, 0.05)
