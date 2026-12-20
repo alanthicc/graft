@@ -127,6 +127,9 @@ class Bolt:
 	var lane: float = 0.0              # SEEKER hunt: its approach lane (-1 left .. 1 right) in a Focus pincer
 	var chk: float = -9.0              # SEEKER hunt: it checks (brakes, looks) until this time, then lunges
 	var lg: float = -9.0               # SEEKER hunt: when its lunge began
+	var circ: float = 0.0              # SEEKER hunt: this hunter circles its prey before the bite (-1/1 the way round, 0 not)
+	var orb_t0: float = -9.0           # SEEKER hunt: when its circle began
+	var orb_phi: float = 0.0           # SEEKER hunt: where on the circle it began
 	var tw: bool = false               # fired by TALON (its lance and spear take the new look; SPREAD's lance does not)
 
 class Plate:
@@ -701,9 +704,6 @@ func _ready() -> void:
 		elif a == "--shearlong": shear_long = true
 		elif a == "--shearshort": shear_long = false
 		elif a == "--botclose": bot_close = true
-		elif a == "--seeker2": seeker2 = true
-		elif a == "--seekhunt": seek_hunt = true
-		elif a == "--seekerdraw": seeker_art = false
 		elif a.begins_with("--maink="):
 			var ms := a.substr(8).split(",")
 			if ms.size() == 3: main_k_test = [1.0, float(ms[0]), float(ms[1]), float(ms[2])]
@@ -776,7 +776,7 @@ func _bind_input() -> void:
 	var keys := {
 		"up": [KEY_UP, KEY_W], "down": [KEY_DOWN, KEY_S], "left": [KEY_LEFT, KEY_A], "right": [KEY_RIGHT, KEY_D],
 		"focus": [KEY_SHIFT], "release": [KEY_X, KEY_K], "pause": [KEY_ESCAPE, KEY_P], "quit": [KEY_Q],
-		"look": [KEY_F2], "seek_ab": [KEY_F3], "back": [KEY_BACKSPACE], "note": [KEY_F9],
+		"look": [KEY_F2], "back": [KEY_BACKSPACE], "note": [KEY_F9],
 	}
 	var pads := {"focus": [JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER], "release": [JOY_BUTTON_A, JOY_BUTTON_X], "pause": [JOY_BUTTON_START], "quit": [JOY_BUTTON_BACK], "look": [JOY_BUTTON_RIGHT_STICK], "back": [JOY_BUTTON_B],
 		"up": [JOY_BUTTON_DPAD_UP], "down": [JOY_BUTTON_DPAD_DOWN], "left": [JOY_BUTTON_DPAD_LEFT], "right": [JOY_BUTTON_DPAD_RIGHT]}
@@ -832,13 +832,6 @@ func _process(delta: float) -> void:
 		notes.open()
 		return
 	if Input.is_action_just_pressed("look"): set_look(look + 1)
-	if Input.is_action_just_pressed("seek_ab"):
-		# the SEEKER A/B (Dec 20): today's darts, the hunters (looks only), the hunters with the real hunt
-		var m: int = (2 if seek_hunt else (1 if seeker2 else 0)) + 1
-		if m > 2: m = 0
-		seeker2 = m >= 1
-		seek_hunt = m == 2
-		seek_ab_t = t
 	look_t = maxf(0.0, look_t - delta)
 	# the stage song starts with the opening scene, not after it (Pat's notes, Dec 18)
 	sfx.music("gameover" if over_t >= 50.0 else ("results" if clear_t >= 0.0 else ("boss" if song_boss else "bio")))
@@ -2625,10 +2618,6 @@ var gun_fx := false           # gun look proofs (#17 notes 33-41): --gunfx, test
 var talon_fx := true          # the new TALON look (team-agreed, Pat flies it in the Dec 19 build): --notalonfx for the old one
 var talon_beam := true        # (default on from Dec 20 build; --notalonbeam for the old spears) TALON Focus as one continuous swaying beam through the spears in flight (Pat Dec 20 9:18 AM): --talonbeam
 var shear2 := true           # (on from Dec 20 11:11 AM build, Pat 'sure lets see it'; --noshear2 for today's) SHEAR redesign look (Pat notes 37-38, Dec 20): sickle-blade fan, energy sword on Focus: --shear2
-var seek_hunt := false   # SEEKER real hunt steering A/B (ChatGPT 7893251662): --seekhunt; check, turn, lunge, Focus pincer
-var seek_ab_t := -9.0
-var seeker_art := true   # SEEKER hunters drawn with ChatGPT's art (294507e); --seekerdraw for our drawn hunters
-var seeker2 := false   # SEEKER as predators (Pat note36, Dec 20 proof): --seeker2; looks only, paths and hits unchanged
 var sword_len_test: Array = []
 var bot_close := false   # test: --botclose, the bot sits about 115 px under its target (in sword reach)
 var main_k_test: Array = []   # test: SHEAR's twin main shot damage in Focus by tier, --maink=a,b,c
@@ -3014,8 +3003,6 @@ func _draw() -> void:
 	_hud_txt(font, Vector2(W - 66, 32), "GUN LV %d" % weapons.tier(), 7, Color(C_HUD, 0.8))
 	_hud_txt(font, Vector2(W - 66, 42), "MEDAL %d" % pickups.BUD_V[medal_lv], 7, Color(C_GOLD, 0.8))
 	if look_t > 0.0: draw_string(font, Vector2(W - 66, 54), LOOKS[look], HORIZONTAL_ALIGNMENT_LEFT, -1, 7, Color(C_HUD, minf(1.0, look_t * 2.0)))
-	if t - seek_ab_t < 1.6:   # F3 SEEKER A/B label, only for a moment after the press
-		_hud_txt(font, Vector2(8, H - 46), "SEEKER: %s" % ("HUNT" if seek_hunt else ("HUNTERS, OLD PATHS" if seeker2 else "TODAY")), 7, C_HUD)
 	if boss != null and not boss.gone and not (boss.dead and not boss.dying):
 		# boss bar: health under the name
 		_hud_txt(font, Vector2(70, 40), str(boss.d.get("name", "")), 8, C_HUD)
