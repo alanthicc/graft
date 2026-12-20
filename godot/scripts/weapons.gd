@@ -125,8 +125,10 @@ func fire() -> void:
 	flashes.clear()
 	var p: Vector2 = g.pos
 	var gap := 1.5 if g.focus else 3.0
+	var mk: float = 1.0
+	if idx == 3 and g.focus and not g.main_k_test.is_empty(): mk = g.main_k_test[clampi(tier(), 0, 3)]   # test only
 	for s in [-1.0, 1.0]:
-		_bolt(p.x + s * gap, p.y - 14.0, 0.0, -1000.0, 1.0, "main")
+		_bolt(p.x + s * gap, p.y - 14.0, 0.0, -1000.0, mk, "main")
 	vol += 1
 	var t := tier()
 	match idx:
@@ -1186,6 +1188,7 @@ func _draw_shear_fans(r: Array) -> void:
 const SWORD_BASE := 26.0
 func _sword_len(t: int) -> float:
 	# Pat note54: T1 reaches where today's scythes did, T3 about where his drawing put the max (~130 px from the nose)
+	if not g.sword_len_test.is_empty(): return g.sword_len_test[clampi(t, 0, 3)]
 	if g.shear_long: return [0.0, 74.0, 96.0, 120.0][clampi(t, 0, 3)]
 	return 0.0 if t <= 0 else 74.0
 func _sword_w(t: int) -> float:
@@ -1285,7 +1288,7 @@ func _draw_sword(r: Array) -> void:
 # sits over the Hunter itself, so it adds no real reach).
 const ROOT_DROP := 3.0   # the shoulder line, above the heart
 func _root_sh(t: int) -> float:
-	return [0.0, 13.0, 15.0, 17.0][clampi(t, 0, 3)]
+	return [0.0, 18.0, 20.0, 23.0][clampi(t, 0, 3)]   # stands off the hull a little (Pat note60: float, don't hug)
 func _root_half(t: int, bh: float, f: float) -> float:   # f 0 at the shoulders .. 1 at the hilt
 	return bh + (_root_sh(t) - bh) * pow(1.0 - clampf(f, 0.0, 1.0), 1.7)
 func _sword_root(base: Vector2, bh: float, t: int, k: float, r: Array) -> void:
@@ -1297,10 +1300,15 @@ func _sword_root(base: Vector2, bh: float, t: int, k: float, r: Array) -> void:
 	var rt := PackedVector2Array()
 	for j in 9:
 		var f := float(j) / 8.0
-		var hw: float = _root_half(t, bh, f) * (0.55 + 0.45 * k) + flex * sin(f * PI)
+		var hw: float = _root_half(t, bh, f) * (0.55 + 0.45 * k) + flex * sin(f * PI) + (1.0 - f) * (1.5 + 1.2 * sin(g.t * 5.0))
 		var y: float = y0 - hgt * f
 		lt.append(Vector2(base.x - hw, y))
 		rt.append(Vector2(base.x + hw, y))
+	# the lowest part breathes and lifts off the shoulders, and wisps drift up and out from there (Pat note60)
+	if not demo and not g.paused and g.fxr.randf() < 0.35 + 0.2 * t:
+		var sd2 := -1.0 if g.fxr.randf() < 0.5 else 1.0
+		var q0: Vector2 = (lt if sd2 < 0.0 else rt)[g.fxr.randi_range(0, 2)]
+		g.part(q0.x + sd2 * 2.0, q0.y, sd2 * g.fxr.randf_range(10.0, 30.0), -g.fxr.randf_range(30.0, 70.0), 0.35, 1.2, "ember", r[1] if g.fxr.randf() < 0.6 else r[0])
 	for band in 3:
 		var sc: float = [1.0, 0.68, 0.34][band]
 		var col: Color = Color(r[2 - band], [0.55, 0.6, 0.7][band] * k)

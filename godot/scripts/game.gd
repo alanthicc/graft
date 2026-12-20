@@ -693,6 +693,12 @@ func _ready() -> void:
 			shear2_hit = false
 		elif a == "--shearlong": shear_long = true
 		elif a == "--shearshort": shear_long = false
+		elif a.begins_with("--maink="):
+			var ms := a.substr(8).split(",")
+			if ms.size() == 3: main_k_test = [1.0, float(ms[0]), float(ms[1]), float(ms[2])]
+		elif a.begins_with("--swordlen="):   # test: sword reach by tier, e.g. --swordlen=84,108,136
+			var ps := a.substr(11).split(",")
+			if ps.size() == 3: sword_len_test = [0.0, float(ps[0]), float(ps[1]), float(ps[2])]
 		elif a == "--shearart": shear_art = true
 		elif a == "--shear2hit":
 			shear2 = true
@@ -2605,6 +2611,8 @@ var talon_beam := true        # (default on from Dec 20 build; --notalonbeam for
 var shear2 := true           # (on from Dec 20 11:11 AM build, Pat 'sure lets see it'; --noshear2 for today's) SHEAR redesign look (Pat notes 37-38, Dec 20): sickle-blade fan, energy sword on Focus: --shear2
 var shear_art := false       # SHEAR sword drawn from ChatGPT's concept (F3 toggles; --shearart): looks only
 var shear_art_t := -9.0
+var sword_len_test: Array = []
+var main_k_test: Array = []   # test: SHEAR's twin main shot damage in Focus by tier, --maink=a,b,c
 var shear_long := true       # Pat note54 (Dec 20 11:24 AM): the T3 sword grows longer; --shearshort for today's reach at every tier      # SHEAR sword 60/80/100 px by tier (reach past today's scythes): --shearlong; default matches today's reach
 var shear2_hit := true      # its contact that matches the drawings (a play change, needs Pat's yes): --shear2hit
 var talon_r2 := true         # (on from Dec 20 10:16 AM build; --notalonr2 for the 0fc0ef00 look) Pat notes 44-48 (Dec 20): aura fades up the beam + motes, one shot inside, T3 surge and throb, wider open side pair: --talonr2
