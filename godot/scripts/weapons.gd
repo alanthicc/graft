@@ -7,7 +7,7 @@ extends RefCounted
 #
 # Every gun is the shared twin base shot plus a signature array that grows with the graft (Pat, Dec 15: every
 # gun starts as the base shot, then evolves as you absorb plates; Focus is an alternate fire mode). The array
-# tiers are the HTML fireTier: 6+ plates tier 1, 18+ tier 2, 30+ tier 3. LEECH is the exception: no plate
+# tiers are the HTML fireTier: 4+ plates tier 1 (the gun shot at 4, Dec 19 consensus), 18+ tier 2, 30+ tier 3. LEECH is the exception: no plate
 # tiers, grafting itself opens the frenzy. Names are placeholders; Pat changes them.
 #
 # What stays Godot's, deliberately: the twin base shot keeps this build's geometry (two bolts 6 apart, 3 in
@@ -82,7 +82,7 @@ func reset_run() -> void:
 	sp_was_out = false
 	muzzle_age = 9.0
 
-# the graft tiers (HTML fireTier): the array grows at 6, 18 and 30 plates
+# the graft tiers (HTML fireTier): the array grows at 4, 18 and 30 plates (4 since the Dec 19 consensus)
 func tier() -> int:
 	var n: int = g.plate_count()
 	return 3 if n >= 30 else (2 if n >= 18 else (1 if n >= 4 else 0))   # first signature at 4 plates (consensus B7, Dec 19; was 6)
@@ -160,6 +160,7 @@ func _talon(p: Vector2, t: int) -> void:
 	if t >= 2 and vol % 2 == 0:
 		for sd in [-1.0, 1.0]:
 			_ang(p.x + sd * 9.0, p.y - 4.0, sd * 0.035, 0.5, "talon")
+			g.bolts[-1].sd = sd   # marks the outer pair for the --gunfx look (drawn heavier, with claws); no effect on play
 	if t >= 3 and vol % 2 == 1:
 		_bolt(p.x, p.y - 22.0, 0.0, -900.0, 1.6, "lance")
 
@@ -172,7 +173,7 @@ var pk_rings: Array = []        # {x, y, t}
 var pk_flash := 0.0
 
 func _pk_spear(x: float, y: float) -> bool:
-	if vol % PK_CHARGE != 0:
+	if vol % (3 if g.gun_fx else PK_CHARGE) != 0:   # the gun look proof charges every third spear (looks only)
 		return false
 	pk_rings.append({"x": x, "y": y + 6.0, "t": 0.0})
 	pk_flash = PK_FLASH
@@ -755,11 +756,18 @@ func draw_bolts() -> void:
 					_straight(s, r, 38.0 if g.focus else 32.0, 1.55)
 					g.draw_circle(c + Vector2(0, -6), 1.6, r[0])
 			"wing", "talon", "pearl":
+				if g.gun_fx and s.kind == "talon":
+					_draw_talon_fx(s, r)
+					continue
 				_straight(s, r, 28.0, 1.35 if s.kind == "pearl" and s.big else 1.0)
 				if s.kind == "pearl":
 					g.draw_circle(c, 2.6 if s.big else 1.9, r[0])
 					g.draw_circle(c, 1.4 if s.big else 1.0, Color.WHITE)
 			"lance", "spear":
+				if g.gun_fx:
+					if s.kind == "spear": _draw_spear_fx(s, r)
+					else: _draw_lance_fx(s, r)
+					continue
 				_straight(s, r, 30.0, 1.45 if s.kind == "spear" else 1.2)
 				if s.kind == "spear":
 					# the slow two-strand helix round the spear (HTML 06c9-pike.js), gold on the charged one
@@ -862,12 +870,12 @@ func _draw_pk() -> void:
 		var rx := 4.0 + u * 9.0
 		var ry := 1.4 + u * 2.4
 		g.glow(Vector2(ring.x, ring.y), rx + 3.0, Color(1.0, 0.78, 0.35, 0.35 * a))
+		var rc := _ring_cols()
 		for i in 28:
 			var an := i / 28.0 * TAU
 			var front := sin(an) > 0.0
 			var pt := Vector2(ring.x + cos(an) * rx, ring.y + sin(an) * ry)
-			g.draw_rect(Rect2(pt.x - 0.5, pt.y - 0.5, 1, 1),
-				Color(Color8(0xff, 0xf1, 0xc2) if front else Color8(0xe0, 0xa3, 0x3a), a * (1.0 if front else 0.6)))
+			g.draw_rect(Rect2(pt.x - 0.5, pt.y - 0.5, 1, 1), Color(rc[0] if front else rc[1], a * (1.0 if front else 0.6)))
 	if pk_flash > 0.0 and g.alive and idx == 1:
 		var f := pk_flash / PK_FLASH
 		g.glow(g.pos + Vector2(0, -26), 5.0 + f * 6.0, Color(1.0, 0.85, 0.47, 0.25 + 0.5 * f))
@@ -1035,3 +1043,71 @@ func _draw_sword_glints(r: Array) -> void:
 		g.draw_line(c + Vector2(0, -L * 0.9), c + Vector2(0, L * 0.4), Color(r[0], k), 1.2)
 		g.draw_line(c + Vector2(-6, 0), c + Vector2(6, 0), Color(r[1], 0.8 * k), 1.6)
 	sword_glints = keep
+
+# TALON look proof (--gunfx; visual only, the bolts, angles, damage and contact are untouched). Each tier changes
+# the structure: T1 the inner pair as today; T2 the outer pair heavier with swept-back claws; T3 the centre lance
+# with a diamond head and a collar that runs down its shaft. Focus, the spear as a braided three-strand lance,
+# and every third spear carries rings that ride along it in flight (the old ring was left behind at the muzzle).
+func _ring_cols() -> Array:
+	# front and back of a ring: today's yellow, or hot bronze with --bronze (gold stays for pickups)
+	if g.gun_fx and g.gun_bronze:
+		return [Color8(0xff, 0xc4, 0x86), Color8(0xb8, 0x62, 0x2a)]
+	return [Color8(0xff, 0xf1, 0xc2), Color8(0xe0, 0xa3, 0x3a)]
+
+func _fwd(s) -> Vector2:
+	var v := Vector2(s.vx, s.vy)
+	return v.normalized() if v.length() > 0.01 else Vector2(0, -1)
+
+func _draw_talon_fx(s, r: Array) -> void:
+	if s.sd == 0.0:
+		_straight(s, r, 28.0, 1.0)
+		return
+	_straight(s, r, 32.0, 1.5)
+	var f := _fwd(s)
+	var n: Vector2 = Vector2(-f.y, f.x) * s.sd
+	var head := Vector2(s.x, s.y) + f * 7.0
+	# two claws swept back off the outer side of the head
+	for k in 2:
+		var root := head - f * (3.0 + k * 6.0)
+		var tip: Vector2 = root - f * 6.0 + n * (4.5 - k * 1.0)
+		_line(root, tip, 2.2, Color(r[2], 0.95))
+		_line(root, root + (tip - root) * 0.6, 1.0, Color(r[0], 0.95))
+
+func _draw_lance_fx(s, r: Array) -> void:
+	_straight(s, r, 38.0, 1.6)
+	var f := _fwd(s)
+	var n := Vector2(-f.y, f.x)
+	var head := Vector2(s.x, s.y) + f * 9.0
+	g.draw_colored_polygon(PackedVector2Array([head + f * 4.0, head + n * 2.4, head - f * 5.0, head - n * 2.4]), r[1])
+	g.draw_colored_polygon(PackedVector2Array([head + f * 2.5, head + n * 1.1, head - f * 3.0, head - n * 1.1]), r[0])
+	# the collar runs down the shaft, once every 0.2 s
+	var u: float = fmod(s.age * 5.0, 1.0)
+	var cp := head - f * (6.0 + u * 22.0)
+	var al := 1.0 - u
+	g.draw_arc(cp, 3.6, 0.0, TAU, 12, Color(r[1], 0.9 * al), 1.2)
+
+func _draw_spear_fx(s, r: Array) -> void:
+	_straight(s, r, 34.0, 1.7)
+	var f := _fwd(s)
+	var n := Vector2(-f.y, f.x)
+	var head := Vector2(s.x, s.y) + f * 6.0
+	var rc := _ring_cols()
+	var cols := [r[0], r[1], rc[0] if s.charged else r[2]]
+	for k in 3:
+		var pts := PackedVector2Array()
+		for j in 19:
+			var dist := j * 2.5
+			var w: float = sin(s.age * 9.0 - dist * TAU / 18.0 + k * TAU / 3.0) * 3.8
+			pts.append(head - f * dist + n * w)
+		g.draw_polyline(pts, Color(cols[k], 0.9), 1.2)
+	if s.charged:
+		for k in 2:
+			var d: float = fmod(s.age * 90.0 + k * 23.0, 46.0)
+			var cp := head - f * d
+			var a := 1.0 - d / 46.0
+			g.glow(cp, 7.0, Color(rc[0], 0.25 * a))
+			for i in 24:
+				var an := i / 24.0 * TAU
+				var front := sin(an) > 0.0
+				var pt := cp + n * cos(an) * 5.5 + f * sin(an) * 1.8
+				g.draw_rect(Rect2(pt.x - 0.5, pt.y - 0.5, 1, 1), Color(rc[0] if front else rc[1], a * (1.0 if front else 0.6)))
