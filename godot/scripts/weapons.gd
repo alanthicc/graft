@@ -1107,20 +1107,8 @@ func _draw_lance_fx(s, r: Array) -> void:
 		_hoop(cp, f, 6.2 - 1.4 * u, 2.0 - 0.5 * u, Color(rc[0], 1.0 - u * 0.8), Color(rc[1], 0.8 - u * 0.6), 1.2)
 
 func _hoop(c: Vector2, f: Vector2, rx: float, ry: float, front: Color, back: Color, w: float) -> void:
-	# a ring round a shaft flying along f, seen at a slant: the back half first, then the front over the shaft
-	var n := Vector2(-f.y, f.x)
-	var bk := PackedVector2Array()
-	var fr := PackedVector2Array()
-	for i in 13:
-		var an := PI * i / 12.0
-		bk.append(c + n * cos(an) * rx - f * sin(an) * ry)
-		fr.append(c + n * cos(an) * rx + f * sin(an) * ry)
-	# the energy ring recipe: a deep faint halo, the colour, then a hot line lifted toward white on the front half
-	g.draw_polyline(bk, Color(back, back.a * 0.3), w * 2.4)
-	g.draw_polyline(bk, back, w)
-	g.draw_polyline(fr, Color(back, front.a * 0.3), (w + 0.6) * 2.4)
-	g.draw_polyline(fr, front, w + 0.6)
-	g.draw_polyline(fr, Color(front.lerp(Color(1.0, 0.97, 0.9), 0.55), front.a), maxf(1.0, (w + 0.6) * 0.45))
+	# the bronze hoops are baked energy rings (energy.draw_hoop), no drawn strokes (Pat, Dec 19 21:00 CST)
+	g.energy.draw_hoop(c, f, rx, maxf(1.0, ry), Color(front.lerp(Color(1.0, 0.97, 0.9), 0.5), 1.0), Color(front, 1.0), front.a)
 
 var spear_ahead := {}   # draw-time only: each TALON Focus spear -> the spear just ahead of it in the same column
 
@@ -1141,51 +1129,30 @@ func _find_spear_ahead() -> void:
 				best = o
 		if best != null: spear_ahead[s] = best
 
-func _eband(a: Vector2, b: Vector2, w: float, r: Array, al: float) -> void:
-	# a straight stretch in the energy recipe's stepped bands (the cool bake's widths and alphas), for the wake
-	g.draw_line(a, b, Color(r[4], 0.42 * al), w)
-	g.draw_line(a, b, Color(r[3], 0.78 * al), w * 0.78)
-	g.draw_line(a, b, Color(r[2], al), w * 0.5)
-	g.draw_line(a, b, Color(r[1], al), w * 0.3)
-	g.draw_line(a, b, Color(r[0], al), maxf(1.0, w * 0.12))
-
-func _spear_strands(s, r: Array, from: Vector2, to: Vector2, nst: int, amp: float, al: float) -> void:
-	# the strands take their phase from where they are in the moving stream, not from each spear, so they run on
-	# unbroken from one spear's wake into the next
-	var d := to - from
-	var ln := d.length()
-	if ln < 1.0: return
-	var f := d / ln
-	var n := Vector2(-f.y, f.x)
-	var steps := int(ln / 2.0) + 1
-	for k in nst:
-		var pts := PackedVector2Array()
-		for j in steps + 1:
-			var p := from + f * minf(ln, j * 2.0)
-			var xi: float = p.y - s.vy * g.t
-			var w: float = sin(xi * TAU / 18.0 + g.t * 7.0 + k * TAU / float(nst)) * amp
-			pts.append(p + n * w)
-		g.draw_polyline(pts, Color(r[4], 0.6 * al), 2.4)
-		g.draw_polyline(pts, Color(r[1] if k != 1 else r[0], al), 1.0)
-
 func _draw_spear_fx(s, r: Array) -> void:
-	# Focus: a compressed lance in the energy recipe, not a chain (Pat note42). Each spear is a wide baked energy bolt
-	# (white-hot spine, the gun's colour in stepped bands, a rounded hot front, cooling with age) whose trail runs back
-	# over the path it has just cut, about one volley's travel long, so a held stream overlaps into one lance even
-	# while the ship moves (each trail is that spear's own path; nothing is drawn where no spear has been). 1/2/3
-	# thin strands run over it by the tier it was fired at; only the stream's front wears the hot glow. The charged
-	# spear (every third Focus volley, looks only) is wider and hotter and carries bronze hoops that ride down it.
+	# Focus: one compressed energy lance, all baked energy, nothing drawn on top (Pat, Dec 19 21:00 CST: "drop the
+	# hand drawn parts"). Each spear is a baked energy bolt (white-hot spine, the gun's colour in stepped bands, a
+	# rounded hot front, cooling with age) whose trail runs back over the path it has just cut, about one volley long,
+	# so a held stream overlaps into one lance even while the ship moves. The tier it was fired at shows in the energy:
+	# wider and hotter at T2, wider again with a second hot core at T3. Only the stream's front wears the hot glow; the
+	# charged spear (every third Focus volley, looks only) is wider still with baked bronze hoops riding down it.
 	var f := _fwd(s)
 	var head := Vector2(s.x, s.y) + f * 7.0   # the rounded front where today's spear head sits
 	var rc := _ring_cols()
 	var nst: int = clampi(s.tr, 1, 3)
 	# the bake fades over its back half, so 105 px of bolt shows about one volley's travel (70 px) of solid trail
-	var trail: float = minf(105.0, 14.0 + s.age * 1000.0)   # never behind the muzzle it left
-	var L := int(trail)
-	var W := (19 if s.charged else 14) + (nst - 2) * 2
-	var amp := 2.6 if s.charged else 3.4
+	var trail: float = minf(140.0, 14.0 + s.age * 1000.0)   # never behind the muzzle it left
+	var L := int(minf(trail, 105.0))
+	var W: int = [10, 14, 18][nst - 1] + (4 if s.charged else 0)
+	if g.talon_gem:
+		_draw_spear_gem(s, r, head, f, nst, trail)
+		return
 	g.energy.draw_bolt_at(head, f, s.age, r, W, L)
-	_spear_strands(s, r, head - f * 3.0, head - f * trail * 0.7, nst, amp, 0.9)
+	if nst >= 2:
+		# a hotter, narrower bake inside: the lance burns whiter as the tier climbs
+		g.energy.draw_bolt_at(head, f, 0.0, r, maxi(5, W / 2), int(trail * (0.55 if nst == 2 else 0.8)))
+	if nst >= 3:
+		g.energy.glow_core(head - f * 10.0, 9.0, Color(r[2], 0.55))
 	if not spear_ahead.has(s):
 		g.energy.glow_core(head - f * 3.0, 10.0 if s.charged else 8.0, Color(r[2], 0.6))
 		g.glow(head - f * 4.0, 12.0, Color(r[2], 0.35))
@@ -1194,7 +1161,64 @@ func _draw_spear_fx(s, r: Array) -> void:
 		for k in nst:
 			var d: float = fmod(s.age * 70.0 + k * 13.0, 40.0)
 			var u := d / 40.0
-			_hoop(head - f * (5.0 + d), f, 7.5 - 2.5 * u, 2.4 - 0.8 * u, Color(rc[0], 1.0 - u * 0.7), Color(rc[1], 0.8 - u * 0.5), 1.4)
+			_hoop(head - f * (5.0 + d), f, float(W) * 0.5 + 1.5 - 2.0 * u, 2.4 - 0.8 * u, Color(rc[0], 1.0 - u * 0.7), Color(rc[1], 0.8 - u * 0.5), 1.4)
+
+# the Focus spear from Pat's Gemini lance sheet (tools/godot/talon_lance_cut.py): one sprite per tier with a strong
+# glow round the shot, and the bronze halo (also from the sheet) riding down it, on every spear at T2 and T3 and on
+# the charged one at T1, with its own warm glow. Looks only; the trail is cropped so it never sits behind the muzzle.
+var gem_tex := []
+var gem_halo: Texture2D
+
+func _draw_spear_gem(s, r: Array, head: Vector2, f: Vector2, nst: int, trail: float) -> void:
+	if gem_tex.is_empty():
+		for i in 3: gem_tex.append(load("res://art/fx_talon_lance%d.png" % (i + 1)))
+		gem_halo = load("res://art/fx_talon_halo.png")
+	var tex: Texture2D = gem_tex[nst - 1]
+	var tw := tex.get_width()
+	var lh := minf(float(tex.get_height()), trail + 4.0)
+	var rc := _ring_cols()
+	var front := not spear_ahead.has(s)
+	# one head per stream (Pat, Dec 19 21:10 CST: "Heads and halos"): a spear with another just ahead of it draws only
+	# its shaft, cropped below the rounded head, so a held stream is one unbroken column with one glowing front
+	var cut := 0.0 if front else roundf(tw * 0.55)
+	var gk := 1.0 + 0.35 * (nst - 1) + (0.4 if s.charged else 0.0)
+	g.glow(head - f * (lh * 0.4), 10.0 * gk + tw * 0.4, Color(r[2], 0.3))
+	if front: g.glow(head - f * 3.0, 8.0 * gk, Color(r[1], 0.45))
+	var ang := atan2(f.x, -f.y)
+	var h := Vector2(round(head.x), round(head.y))
+	g.draw_set_transform(h + Vector2(-round(g.pan), 0) + g.draw_sk, ang, Vector2.ONE)
+	# the shaft is stretched back over the spear's own path (a 2 px slice of the even shaft repeated), so the solid
+	# part runs a full volley's travel and the next spear's shaft meets it with no gap; the flames stay at the end
+	var th := float(tex.get_height())
+	var solid := roundf(th * 0.66)
+	var extra := clampf(trail + 4.0 - th, 0.0, 34.0)
+	var y := -4.0
+	if solid > cut:
+		g.draw_texture_rect_region(tex, Rect2(-tw * 0.5, y + cut, tw, solid - cut), Rect2(0, cut, tw, solid - cut))
+	y += solid
+	if extra > 0.0:
+		g.draw_texture_rect_region(tex, Rect2(-tw * 0.5, y, tw, extra), Rect2(0, solid - 2.0, tw, 2.0))
+		y += extra
+	var rest := minf(th - solid, trail + 4.0 - solid - extra)
+	if rest > 0.0:
+		g.draw_texture_rect_region(tex, Rect2(-tw * 0.5, y, tw, rest), Rect2(0, solid, tw, rest))
+	g.draw_set_transform(Vector2(-round(g.pan), 0) + g.draw_sk)
+	if front: g.energy.glow_core(head - f * 2.0, 6.0 * gk, Color(r[2], 0.7))
+	# one halo at a time: it rides on each charged spear (every third Focus volley) for its first 0.16 s, sliding back
+	# down the beam and fading, so the next one arrives as this one goes; at T2 and T3, like the Gemini sheet
+	if s.charged and nst >= 2 and s.age < 0.16:
+		var u: float = s.age / 0.16
+		var cp := head - f * (12.0 + u * 30.0)
+		var a := 1.0 - u * u
+		g.glow(cp, 12.0 + 3.0 * nst, Color(rc[0], 0.42 * a))   # the halo's warm glow
+		g.energy.glow_core(cp, 9.0, Color(Color8(0xff, 0xa8, 0x50), 0.65 * a))
+		var hs: float = 0.8 if nst == 2 else 1.0
+		var hw := gem_halo.get_width() * hs
+		var hh := gem_halo.get_height() * hs
+		var hq := Vector2(round(cp.x), round(cp.y))
+		g.draw_set_transform(hq + Vector2(-round(g.pan), 0) + g.draw_sk, ang, Vector2.ONE)
+		g.draw_texture_rect(gem_halo, Rect2(-hw * 0.5, -hh * 0.5, hw, hh), false, Color(1, 1, 1, a))
+		g.draw_set_transform(Vector2(-round(g.pan), 0) + g.draw_sk)
 
 # a spear strike you can see and feel (Pat note43, Dec 19): an entry compression flash with shards thrown out
 # sideways and a short burst on along the spear's line, a bronze shock ring on the charged spear; a low thud (a

@@ -75,6 +75,38 @@ func _ring(R: int, col_in: Color, col_out: Color) -> Texture2D:
 	cache[key] = it
 	return it
 
+# a slanted ring round a shot (the TALON hoops), baked like the seat ring: a hot inner line, the colour, a faint
+# outer step, on an ellipse rx by ry art px, so it stays on the pixel grid and is never a drawn stroke
+func _hoop_tex(rx: int, ry: int, hot: Color, col: Color) -> Texture2D:
+	var key := "hoop_%d_%d_%s_%s" % [rx, ry, hot.to_html(), col.to_html()]
+	var it = cache.get(key)
+	if it != null: return it
+	var w := rx * 2 + 6
+	var h := ry * 2 + 6
+	var im := Image.create(w, h, false, Image.FORMAT_RGBA8)
+	for y in h:
+		for x in w:
+			var dx := (x + 0.5 - w * 0.5)
+			var dy := (y + 0.5 - h * 0.5)
+			var e := sqrt(pow(dx / float(rx), 2.0) + pow(dy / float(ry), 2.0))
+			var d := absf(e - 1.0) * float(ry + rx) * 0.5
+			var front := dy > 0.0          # the near half (lower on screen) is hot, the far half cooler
+			if d < 0.6: im.set_pixel(x, y, hot if front else Color(col, 0.9))
+			elif d < 1.4: im.set_pixel(x, y, Color(col, 0.85 if front else 0.5))
+			elif d < 2.3: im.set_pixel(x, y, Color(col, 0.3 if front else 0.15))
+	it = ImageTexture.create_from_image(im)
+	cache[key] = it
+	return it
+
+func draw_hoop(c: Vector2, fwd: Vector2, rx: float, ry: float, hot: Color, col: Color, a: float) -> void:
+	if a <= 0.02: return
+	var tex := _hoop_tex(maxi(2, int(round(rx))), maxi(1, int(round(ry))), hot, col)
+	var ang := atan2(fwd.x, -fwd.y)
+	var q := Vector2(round(c.x), round(c.y))
+	g.draw_set_transform(q + Vector2(-round(g.pan), 0) + g.draw_sk, ang, Vector2.ONE)
+	g.draw_texture(tex, -tex.get_size() * 0.5, Color(1, 1, 1, a))
+	g.draw_set_transform(Vector2(-round(g.pan), 0) + g.draw_sk)
+
 # the main shot: drawn head at the bolt, tail behind along its flight
 func draw_main(s, r: Array) -> void:
 	# sized by the Focus state it was fired in, so bolts already in flight don't jump when Focus toggles (ChatGPT review)
