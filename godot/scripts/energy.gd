@@ -273,6 +273,45 @@ func sword_tex(r: Array, w: int, l: int) -> Texture2D:
 	cache[key] = it
 	return it
 
+# ChatGPT's SHEAR sword concept (Dec 20 A/B, F3 in game): its light, cut to a material strip by
+# tools/godot/shear_sword_cut.py (art/fx_shear_sword_mat.png, u across the blade, v tip to base), sampled into the
+# game's own leaf silhouette so the hit shape stays exactly the drawn shape; the edges keep the same hot bands
+var sword_mat: Image
+func sword_tex_mat(r: Array, w: int, l: int) -> Texture2D:
+	var key := "swordmat_%d_%d_%s" % [w, l, str(r)]
+	var it = cache.get(key)
+	if it != null: return it
+	if sword_mat == null:
+		var t: Texture2D = load("res://art/fx_shear_sword_mat.png")
+		sword_mat = t.get_image()
+		if sword_mat.is_compressed(): sword_mat.decompress()
+	var mw := sword_mat.get_width()
+	var mh := sword_mat.get_height()
+	var im := Image.create(w, l, false, Image.FORMAT_RGBA8)
+	var hw := w * 0.5
+	for y in l:
+		var v := float(y) / float(l - 1)
+		var half := hw * (pow(sin(clampf(v / 0.68, 0.0, 1.0) * PI * 0.5), 0.8) if v < 0.68 else 1.0 - 0.35 * (v - 0.68) / 0.32)
+		for x in w:
+			var dx := absf(x + 0.5 - hw)
+			if dx > half or half < 0.3: continue
+			var e := half - dx
+			var col: Color
+			if e < 1.5: col = Color(r[0], 1.0)
+			elif e < 2.5: col = Color(r[1], 1.0)
+			else:
+				var u := clampf((x + 0.5 - hw) / half * 0.5 + 0.5, 0.0, 0.999)
+				var L: float = sword_mat.get_pixel(int(u * mw), clampi(int(v * mh), 0, mh - 1)).r
+				if L > 0.8: col = Color(r[0], 0.95)
+				elif L > 0.6: col = Color(r[1], 0.92)
+				elif L > 0.4: col = Color(r[2], 0.9)
+				elif L > 0.2: col = Color(r[3], 0.85)
+				else: col = Color(r[4].darkened(0.3), 0.8)
+			im.set_pixel(x, y, col)
+	it = ImageTexture.create_from_image(im)
+	cache[key] = it
+	return it
+
 func draw_plume(top: Vector2, fwd: Vector2, w: int, len: float, r: Array, phase: float, al: float) -> void:
 	if len < 1.0 or al <= 0.02: return
 	var tex := _plume_tex(w, r, int(g.t * 14.0) % 4)

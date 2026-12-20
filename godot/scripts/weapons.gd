@@ -1215,7 +1215,7 @@ func _draw_sword(r: Array) -> void:
 				pts.append(base + Vector2(sd * (spread + w * 0.5 * (1.0 - u)), -L * k * u))
 			g.energy.poly(pts, 1.8, r, 0.9)
 	var Lk := _sword_reach(t)
-	var tex: Texture2D = g.energy.sword_tex(r, w, int(L))
+	var tex: Texture2D = g.energy.sword_tex_mat(r, w, int(L)) if g.shear_art else g.energy.sword_tex(r, w, int(L))
 	var sx := _tier_ease_x(w)   # a tier change eases the blade's width instead of snapping
 	var h := Vector2(round(base.x), round(base.y))
 	# the sheath (ChatGPT review: follow the blade's contour, not a rectangle): the blade itself, drawn wider and faint

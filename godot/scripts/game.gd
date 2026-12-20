@@ -692,6 +692,7 @@ func _ready() -> void:
 			shear2 = false
 			shear2_hit = false
 		elif a == "--shearlong": shear_long = true
+		elif a == "--shearart": shear_art = true
 		elif a == "--shear2hit":
 			shear2 = true
 			shear2_hit = true
@@ -756,7 +757,7 @@ func _bind_input() -> void:
 	var keys := {
 		"up": [KEY_UP, KEY_W], "down": [KEY_DOWN, KEY_S], "left": [KEY_LEFT, KEY_A], "right": [KEY_RIGHT, KEY_D],
 		"focus": [KEY_SHIFT], "release": [KEY_X, KEY_K], "pause": [KEY_ESCAPE, KEY_P], "quit": [KEY_Q],
-		"look": [KEY_F2], "back": [KEY_BACKSPACE], "note": [KEY_F9],
+		"look": [KEY_F2], "back": [KEY_BACKSPACE], "note": [KEY_F9], "shear_art": [KEY_F3],
 	}
 	var pads := {"focus": [JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER], "release": [JOY_BUTTON_A, JOY_BUTTON_X], "pause": [JOY_BUTTON_START], "quit": [JOY_BUTTON_BACK], "look": [JOY_BUTTON_RIGHT_STICK], "back": [JOY_BUTTON_B],
 		"up": [JOY_BUTTON_DPAD_UP], "down": [JOY_BUTTON_DPAD_DOWN], "left": [JOY_BUTTON_DPAD_LEFT], "right": [JOY_BUTTON_DPAD_RIGHT]}
@@ -812,6 +813,10 @@ func _process(delta: float) -> void:
 		notes.open()
 		return
 	if Input.is_action_just_pressed("look"): set_look(look + 1)
+	if Input.is_action_just_pressed("shear_art"):
+		# the SHEAR sword art A/B (Dec 20): ours or ChatGPT's concept, same hits either way
+		shear_art = not shear_art
+		shear_art_t = t
 	look_t = maxf(0.0, look_t - delta)
 	# the stage song starts with the opening scene, not after it (Pat's notes, Dec 18)
 	sfx.music("gameover" if over_t >= 50.0 else ("results" if clear_t >= 0.0 else ("boss" if song_boss else "bio")))
@@ -2540,6 +2545,8 @@ var gun_fx := false           # gun look proofs (#17 notes 33-41): --gunfx, test
 var talon_fx := true          # the new TALON look (team-agreed, Pat flies it in the Dec 19 build): --notalonfx for the old one
 var talon_beam := true        # (default on from Dec 20 build; --notalonbeam for the old spears) TALON Focus as one continuous swaying beam through the spears in flight (Pat Dec 20 9:18 AM): --talonbeam
 var shear2 := true           # (on from Dec 20 11:11 AM build, Pat 'sure lets see it'; --noshear2 for today's) SHEAR redesign look (Pat notes 37-38, Dec 20): sickle-blade fan, energy sword on Focus: --shear2
+var shear_art := false       # SHEAR sword drawn from ChatGPT's concept (F3 toggles; --shearart): looks only
+var shear_art_t := -9.0
 var shear_long := false      # SHEAR sword 60/80/100 px by tier (reach past today's scythes): --shearlong; default matches today's reach
 var shear2_hit := true      # its contact that matches the drawings (a play change, needs Pat's yes): --shear2hit
 var talon_r2 := true         # (on from Dec 20 10:16 AM build; --notalonr2 for the 0fc0ef00 look) Pat notes 44-48 (Dec 20): aura fades up the beam + motes, one shot inside, T3 surge and throb, wider open side pair: --talonr2
@@ -2919,6 +2926,8 @@ func _draw() -> void:
 	draw_rect(Rect2(W - 66, 8, 60.0 * heat, 4), C_WINE)
 	for k in [1, 2]: draw_rect(Rect2(W - 66 + 20 * k, 7, 1, 6), Color(C_HUD, 0.6))   # thirds, so the climb reads
 	_hud_txt(font, Vector2(W - 66, 22), "INFECTION  x%.1f" % heat_score(), 7, C_HUD)
+	if t - shear_art_t < 1.6:   # F3 A/B label, only for a moment after the press
+		_hud_txt(font, Vector2(8, H - 46), "SHEAR SWORD: %s" % ("CHATGPT" if shear_art else "OURS"), 7, C_HUD)
 	_hud_txt(font, Vector2(W - 66, 32), "GUN LV %d" % weapons.tier(), 7, Color(C_HUD, 0.8))
 	_hud_txt(font, Vector2(W - 66, 42), "MEDAL %d" % pickups.BUD_V[medal_lv], 7, Color(C_GOLD, 0.8))
 	if look_t > 0.0: draw_string(font, Vector2(W - 66, 54), LOOKS[look], HORIZONTAL_ALIGNMENT_LEFT, -1, 7, Color(C_HUD, minf(1.0, look_t * 2.0)))
