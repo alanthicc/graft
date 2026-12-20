@@ -1155,7 +1155,7 @@ var sword_mote_t := -9.0         # running total of the per-foe damage the sword
 
 func _draw_sickle2(s, r: Array) -> void:
 	var t: int = clampi(s.tr, 1, 3)
-	var tex: Texture2D = g.energy.sickle_tex_art(r, t) if g.shear_art else g.energy.sickle_tex(r, t)
+	var tex: Texture2D = g.energy.sickle_tex_art(r, t)   # ChatGPT's Carapace sickles (Pat Dec 20: "we're using the carapace version")
 	var c := Vector2(s.x, s.y)
 	var fall: float = clampf(1.0 - Vector2(s.x - s.x0, s.y - s.y0).length() / SHEAR_RANGE, 0.0, 1.0)
 	# Pat note53: fade away over the last half of their reach instead of vanishing at the end
@@ -1234,33 +1234,26 @@ func _draw_sword(r: Array) -> void:
 				pts.append(base + Vector2(sd * (spread + w * 0.5 * (1.0 - u)), -L * k * u))
 			g.energy.poly(pts, 1.8, r, 0.9)
 	var Lk := _sword_reach(t)
-	var tex: Texture2D = g.energy.sword_tex(r, w, int(L))
 	var sx := _tier_ease_x(w)   # a tier change eases the blade's width instead of snapping
 	var h := Vector2(round(base.x), round(base.y))
-	_sword_root(base, (L * 0.233 * 0.22 if g.shear_art else _sword_half(w, 0.0)) * sx, t, k, r)
+	_sword_root(base, (L * 0.233 * 0.22) * sx, t, k, r)
 	# the sheath (ChatGPT review: follow the blade's contour, not a rectangle): the blade itself, drawn wider and faint
 	# behind; T2 one layer, T3 two and pulsing
 	for j in (0 if t < 2 else (1 if t < 3 else 2)):
 		var sw: float = 1.0 + 0.55 * (j + 1) + 0.08 * sin(g.t * 9.0 + j)
 		g.draw_set_transform(h + Vector2(-round(g.pan), 0) + g.draw_sk, 0.0, Vector2(sx * sw, 1.0 + 0.06 * (j + 1)))
-		if g.shear_art:
-			# the true-art sheath follows the concept's own silhouette, not our leaf
-			var aw0 := int(round(L * 0.233))
-			g.draw_texture_rect(g.energy.sword_tex_art(r, aw0, int(L)), Rect2(-aw0 * 0.5, -Lk, aw0, Lk), false, Color(0.55, 0.9, 1.0, (0.22 - 0.08 * j) * k))
-		else:
-			g.draw_texture_rect(tex, Rect2(-w * 0.5, -Lk, w, Lk), false, Color(0.55, 0.9, 1.0, (0.28 - 0.1 * j) * k))
+		# the sheath follows the Carapace blade's own silhouette
+		var aw0 := int(round(L * 0.233))
+		g.draw_texture_rect(g.energy.sword_tex_art(r, aw0, int(L)), Rect2(-aw0 * 0.5, -Lk, aw0, Lk), false, Color(0.55, 0.9, 1.0, (0.22 - 0.08 * j) * k))
 	g.glow(base - Vector2(0, Lk * 0.5), w * 0.9 + 4.0, Color(r[2], 0.28 * k))
 	g.draw_set_transform(h + Vector2(-round(g.pan), 0) + g.draw_sk, 0.0, Vector2(sx, 1.0))
-	if g.shear_art:
-		# the concept's own shape, its two halves drawn apart so the scissor bite works on the real blade
-		var aw := int(round(L * 0.233))
-		var at: Texture2D = g.energy.sword_tex_art(r, aw, int(L))
-		var fl: float = sin(PI * clampf((g.t - sword_swing_t) / 0.07, 0.0, 1.0)) * (1.5 + 0.5 * t) if g.t - sword_swing_t < 0.07 else 0.0
-		var hw2 := aw * 0.5
-		g.draw_texture_rect_region(at, Rect2(-hw2 - fl, -Lk, hw2, Lk), Rect2(0, 0, hw2, L), Color(1, 1, 1, k * _tier_flicker()))
-		g.draw_texture_rect_region(at, Rect2(fl, -Lk, hw2, Lk), Rect2(hw2, 0, hw2, L), Color(1, 1, 1, k * _tier_flicker()))
-	else:
-		g.draw_texture_rect(tex, Rect2(-w * 0.5, -Lk, w, Lk), false, Color(1, 1, 1, k * _tier_flicker()))
+	# the Carapace blade, its two halves drawn apart so the scissor bite works on the real blade
+	var aw := int(round(L * 0.233))
+	var at: Texture2D = g.energy.sword_tex_art(r, aw, int(L))
+	var fl: float = sin(PI * clampf((g.t - sword_swing_t) / 0.07, 0.0, 1.0)) * (1.5 + 0.5 * t) if g.t - sword_swing_t < 0.07 else 0.0
+	var hw2 := aw * 0.5
+	g.draw_texture_rect_region(at, Rect2(-hw2 - fl, -Lk, hw2, Lk), Rect2(0, 0, hw2, L), Color(1, 1, 1, k * _tier_flicker()))
+	g.draw_texture_rect_region(at, Rect2(fl, -Lk, hw2, Lk), Rect2(hw2, 0, hw2, L), Color(1, 1, 1, k * _tier_flicker()))
 	g.draw_set_transform(Vector2(-round(g.pan), 0) + g.draw_sk)
 	_sword_inner(base, Lk, w * sx, t, r)
 	_sword_tip_trace(base - Vector2(0, Lk - 2.0))
@@ -1269,16 +1262,6 @@ func _draw_sword(r: Array) -> void:
 	if sa < 0.07:
 		var py := base.y - Lk * (sa / 0.07)
 		g.energy.glow_core(Vector2(base.x, py), w * 0.6 + 2.0, Color(r[0], 0.8))
-		# the scissor bite (ChatGPT review): the two edges flex apart and snap shut on each pulse (the true-art blade
-		# flexes its own halves instead)
-		var flex: float = sin(PI * sa / 0.07) * (3.0 + t)
-		for sd in ([] if g.shear_art else [-1.0, 1.0]):
-			var pts := PackedVector2Array()
-			for j in 7:
-				var u := float(j) / 6.0
-				var hw: float = _sword_half(w, u) * sx
-				pts.append(base + Vector2(sd * (hw + flex * sin(u * PI)), -Lk * u))
-			g.energy.poly(pts, 1.4, r, 0.75)
 	# the point: the brightest read on the blade (ChatGPT: one coherent glint, not a grid of crosses)
 	g.energy.glow_core(base - Vector2(0, Lk - 2.0), 3.0 + t, Color(r[0], 0.9 * k))
 	# T2 and up: sparks peel off the edges

@@ -192,129 +192,16 @@ func _plume_tex(w: int, r: Array, fr: int) -> Texture2D:
 	cache[key] = it
 	return it
 
-# a run of the plume from top (its front) back along -fwd for len px; phase keeps the churn moving with the shot so
-# neighbouring runs line up; al fades it
-# SHEAR's sickle (Pat note37, Dec 20): a crescent cut from a disc by a second disc, so the tips taper for free. The
-# convex edge is the hot cutting edge (white, then pale), the inner curve dark. T1 a thin even crescent, T2 heavier
-# and hooked (the cut is pushed off centre so one horn curls long), T3 a double-edged reaping blade (a smaller crescent
-# set back to back on the inner side). Stepped bands only.
-func sickle_tex(r: Array, t: int) -> Texture2D:
-	var key := "sickle_%d_%s" % [t, str(r)]
-	var it = cache.get(key)
-	if it != null: return it
-	var S: int = [17, 19, 23][clampi(t, 1, 3) - 1]
-	var im := Image.create(S, S, false, Image.FORMAT_RGBA8)
-	var c := Vector2(S * 0.5, S * 0.5)
-	var R := S * 0.44
-	var cut: Array = [[0.92, 0.46, 0.0], [0.88, 0.40, 0.22], [0.84, 0.36, 0.30]][clampi(t, 1, 3) - 1]
-	var Ri: float = R * cut[0]
-	var ci := c + Vector2(R * cut[1], R * cut[2])
-	for y in S:
-		for x in S:
-			var p := Vector2(x + 0.5, y + 0.5)
-			var col := Color(0, 0, 0, 0)
-			var dout := R - p.distance_to(c)
-			var din := p.distance_to(ci) - Ri
-			if dout >= 0.0 and din >= 0.0:
-				if dout < 1.0: col = Color(r[0], 1.0)
-				elif dout < 2.0: col = Color(r[1], 1.0)
-				elif din < 1.1: col = Color(r[1], 1.0) if t >= 3 else Color(r[4], 0.92)   # T3: the inner curve cuts too
-				elif t >= 3 and din < 2.2: col = Color(r[4], 0.92)
-				elif dout < 3.2: col = Color(r[2], 1.0)
-				else: col = Color(r[3], 0.95)
-			elif false:
-				# the back blade (tried and dropped: two crescents back to back read as a ring, not one vicious shape): a smaller crescent whose convex edge faces the other way, inside the main cut
-				var c2 := c + Vector2(R * 0.55, 0)
-				var R2 := R * 0.62
-				var ci2 := c2 - Vector2(R2 * 0.42, 0)
-				var d2o := R2 - p.distance_to(c2)
-				var d2i := p.distance_to(ci2) - R2 * 0.84
-				if d2o >= 0.0 and d2i >= 0.0 and din < 0.0:
-					if d2o < 1.0: col = Color(r[0], 1.0)
-					elif d2i < 1.0: col = Color(r[4], 0.9)
-					else: col = Color(r[2], 1.0)
-			if col.a > 0.0: im.set_pixel(x, y, col)
-	it = ImageTexture.create_from_image(im)
-	cache[key] = it
-	return it
-
+# a texture drawn centred on c, turned by ang
 func draw_tex_rot(tex: Texture2D, c: Vector2, ang: float, a: float) -> void:
 	var h := Vector2(round(c.x), round(c.y))
 	g.draw_set_transform(h + Vector2(-round(g.pan), 0) + g.draw_sk, ang, Vector2.ONE)
 	g.draw_texture(tex, -Vector2(tex.get_width(), tex.get_height()) * 0.5, Color(1, 1, 1, a))
 	g.draw_set_transform(Vector2(-round(g.pan), 0) + g.draw_sk)
 
-# SHEAR's sword of energy (Pat note38): a long leaf blade, both cutting edges hot and bold, the body dark between
-# them with a thin pale fuller up the middle; the tip is a narrowing point, not an arrowhead (no barbs, no shoulders).
-func sword_tex(r: Array, w: int, l: int) -> Texture2D:
-	var key := "sword_%d_%d_%s" % [w, l, str(r)]
-	var it = cache.get(key)
-	if it != null: return it
-	var im := Image.create(w, l, false, Image.FORMAT_RGBA8)
-	var hw := w * 0.5
-	for y in l:
-		var v := float(y) / float(l - 1)            # 0 tip .. 1 base
-		# leaf profile: widest a third of the way up from the base, narrowing to the point and a little to the guard
-		var half := hw * (pow(sin(clampf(v / 0.68, 0.0, 1.0) * PI * 0.5), 0.8) if v < 0.68 else 1.0 - 0.35 * (v - 0.68) / 0.32)
-		for x in w:
-			var dx := absf(x + 0.5 - hw)
-			if dx > half or half < 0.3: continue
-			var e := half - dx                       # distance in from the edge
-			var col: Color
-			# hot white edges on both sides, a pale fuller, and two deep channels either side of it (ChatGPT review)
-			if e < 1.5: col = Color(r[0], 1.0)
-			elif e < 2.5: col = Color(r[1], 1.0)
-			elif dx < 0.75: col = Color(r[1], 0.9)    # the fuller
-			elif dx < 2.0: col = Color(r[4].darkened(0.35), 0.95)   # the channels
-			elif e < 3.5: col = Color(r[2], 0.95)
-			else: col = Color(r[4], 0.85)
-			im.set_pixel(x, y, col)
-	it = ImageTexture.create_from_image(im)
-	cache[key] = it
-	return it
-
-# ChatGPT's SHEAR sword concept (Dec 20 A/B, F3 in game): its light, cut to a material strip by
-# tools/godot/shear_sword_cut.py (art/fx_shear_sword_mat.png, u across the blade, v tip to base), sampled into the
-# game's own leaf silhouette so the hit shape stays exactly the drawn shape; the edges keep the same hot bands
-var sword_mat: Image
-func sword_tex_mat(r: Array, w: int, l: int) -> Texture2D:
-	var key := "swordmat_%d_%d_%s" % [w, l, str(r)]
-	var it = cache.get(key)
-	if it != null: return it
-	if sword_mat == null:
-		var t: Texture2D = load("res://art/fx_shear_sword_mat.png")
-		sword_mat = t.get_image()
-		if sword_mat.is_compressed(): sword_mat.decompress()
-	var mw := sword_mat.get_width()
-	var mh := sword_mat.get_height()
-	var im := Image.create(w, l, false, Image.FORMAT_RGBA8)
-	var hw := w * 0.5
-	for y in l:
-		var v := float(y) / float(l - 1)
-		var half := hw * (pow(sin(clampf(v / 0.68, 0.0, 1.0) * PI * 0.5), 0.8) if v < 0.68 else 1.0 - 0.35 * (v - 0.68) / 0.32)
-		for x in w:
-			var dx := absf(x + 0.5 - hw)
-			if dx > half or half < 0.3: continue
-			var e := half - dx
-			var col: Color
-			if e < 1.5: col = Color(r[0], 1.0)
-			elif e < 2.5: col = Color(r[1], 1.0)
-			else:
-				var u := clampf((x + 0.5 - hw) / half * 0.5 + 0.5, 0.0, 0.999)
-				var L: float = sword_mat.get_pixel(int(u * mw), clampi(int(v * mh), 0, mh - 1)).r
-				if L > 0.8: col = Color(r[0], 0.95)
-				elif L > 0.6: col = Color(r[1], 0.92)
-				elif L > 0.4: col = Color(r[2], 0.9)
-				elif L > 0.2: col = Color(r[3], 0.85)
-				else: col = Color(r[4].darkened(0.3), 0.8)
-			im.set_pixel(x, y, col)
-	it = ImageTexture.create_from_image(im)
-	cache[key] = it
-	return it
-
-# the true-art A/B (ChatGPT 7891440342): the concept's own silhouette (art/fx_shear_sword_art.png, cut by
-# tools/godot/shear_sword_art.py), resized to the sword and recoloured into SHEAR's ramp in stepped bands; its rims
-# keep the hot edge, its channels stay dark
+# SHEAR's blade (Pat Dec 20: "we're using the carapace version"): ChatGPT's Carapace master (art/fx_shear_sword_art.png,
+# greyscaled from 330f4188's carapace.png), resized to the sword and recoloured into SHEAR's ramp in stepped bands; its
+# rims keep the hot edge, its channels stay dark
 var sword_art: Image
 func sword_tex_art(r: Array, W: int, l: int) -> Texture2D:
 	var key := "swordart_%d_%d_%s" % [W, l, str(r)]
@@ -345,8 +232,7 @@ func sword_tex_art(r: Array, W: int, l: int) -> Texture2D:
 	cache[key] = it
 	return it
 
-# ChatGPT's sickles (F3 A/B): art/fx_shear_sickle_art1..3.png, cut and turned by tools/godot/shear_sickle_art.py so the
-# horns point +x like ours, recoloured into the ramp in bands at our sickle's size (so the hit points still line up)
+# SHEAR's sickles: ChatGPT's Carapace masters (art/fx_shear_sickle_art1..3.png from 21b79fda), horns +x, recoloured into the ramp in bands at our sickle's size (so the hit points still line up)
 var sickle_art: Array = []
 func sickle_tex_art(r: Array, t: int) -> Texture2D:
 	t = clampi(t, 1, 3)
