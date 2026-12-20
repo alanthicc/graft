@@ -112,7 +112,7 @@ func _bolt(x: float, y: float, vx: float, vy: float, dmg: float, kind: String):
 	g.bolts.append(b)
 	# a flash wherever a volley's bolt leaves the ship (Pat's note Dec 19); the twin base shot flashes at the prongs
 	if muzzle_age == 0.0 and kind != "main" and not demo:
-		flashes.append(Vector3(x - g.pos.x, y - g.pos.y, minf(1.6, 0.7 + dmg)))
+		flashes.append(Vector3(x - g.pos.x, y - g.pos.y, clampf(0.7 + dmg, 1.0, 1.6)))   # never smaller than full size (note72)
 	return b
 
 # an angled shot: a is radians off straight up, positive to the right (HTML angShot, 760/s)
@@ -1237,6 +1237,25 @@ func draw_muzzle(origin: Vector2, sc: float = 1.0) -> void:
 		for j in range(1, nn + 1):
 			g.draw_rect(Rect2(x + sd * j * sc - sc / 2.0, y - (1.0 + floor(j * 1.5)) * sc, sc, sc),
 				cols[mini(4, 2 + st + (1 if j > 1 else 0))])
+
+# the muzzle light on the add-blend glow node (Pat note72: "I dont see muzzle flash from the bullet emission points"):
+# a soft burst in the gun's colours at the prongs and at every emitter this volley, white-hot for its first frames,
+# so each flash reads over the shots and the hunters' own light. Drawn with the hunter light, under story cards too.
+func draw_muzzle_light(node: CanvasItem) -> void:
+	if muzzle_age >= 0.066 or demo or not g.alive:
+		return
+	var r := ramp()
+	var st := 0 if muzzle_age < 0.022 else (1 if muzzle_age < 0.044 else 2)
+	var fade: float = [1.0, 0.6, 0.25][st]
+	var tex: Texture2D = node.soft
+	var pts: Array = [Vector3(-2.0, -49.0, 1.2), Vector3(2.0, -49.0, 1.2)]
+	for f in flashes: pts.append(f)
+	for f in pts:
+		var c := Vector2(g.pos.x + f.x, g.pos.y + f.y)
+		var rad: float = (11.0 if st == 0 else 8.0) * f.z
+		node.draw_texture_rect(tex, Rect2(c.x - rad, c.y - rad, rad * 2.0, rad * 2.0), false, Color(r[2], 0.55 * fade))
+		var rc: float = rad * 0.45
+		node.draw_texture_rect(tex, Rect2(c.x - rc, c.y - rc, rc * 2.0, rc * 2.0), false, Color(r[0] if st == 0 else r[1], 0.9 * fade))
 
 # a small star in the gun's colours at each emitter of this volley: hot core, cross spikes, a soft glow
 func _emitter_flashes(origin: Vector2, sc: float, r: Array) -> void:

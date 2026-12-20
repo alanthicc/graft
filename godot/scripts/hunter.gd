@@ -454,6 +454,11 @@ func _engines(X: float, Y: float, r: Dictionary) -> void:
 
 func _muzzle(X: float, Y: float, k: String) -> void:
 	var age: float = g.t - fire_t
+	# in the picked gun's own colours, white-hot first (Pat note72: it was SHEAR's mint on every gun)
+	var M: Array = MZ
+	if g.weapons != null:
+		var r: Array = g.weapons.ramp()
+		M = [Color.WHITE, r[0], r[1], r[2], r[3]]
 	if age < 0.0 or age >= 0.066 or not rig.tips.has(k): return
 	var st := 0 if age < 0.022 else (1 if age < 0.044 else 2)
 	var T: Array = rig.tips[k]
@@ -465,22 +470,22 @@ func _muzzle(X: float, Y: float, k: String) -> void:
 		var x := X + jr(tp[0] - 0.5)
 		var y := Y + jr(tp[1])
 		# a bigger, brighter flash (Pat's note Dec 19: "more muzzle flash")
-		if st < 2: g.glow(Vector2(x, y - 2), [9.0, 6.0][st] + 2.0 * big, Color(MZ[1], [0.55, 0.3][st]))
+		if st < 2: g.glow(Vector2(x, y - 2), [9.0, 6.0][st] + 2.0 * big, Color(M[1], [0.55, 0.3][st]))
 		if st == 0:
 			var R := 4 + big
 			for j in range(-R, R + 1):
 				var hw := R - absi(j)
-				g.draw_rect(Rect2(x - hw, y - 2 + j, 2 * hw + 1, 1), Color(MZ[3], 0.3))
+				g.draw_rect(Rect2(x - hw, y - 2 + j, 2 * hw + 1, 1), Color(M[3], 0.3))
 		var spk: int = maxi(1, [8 + 2 * big + v, 5 + big, 2][st])
 		for j in spk:
-			var c: Color = MZ[st] if j < [2, 1, 0][st] else MZ[2 + mini(2, st + (1 if j > spk - 2 else 0))]
+			var c: Color = M[st] if j < [2, 1, 0][st] else M[2 + mini(2, st + (1 if j > spk - 2 else 0))]
 			g.draw_rect(Rect2(x, y - 1 - j, 1, 1), c)
-		g.draw_rect(Rect2(x, y, 1, 1), MZ[st + 1])
+		g.draw_rect(Rect2(x, y, 1, 1), M[st + 1])
 		var sides := [-1, 1] if one else [1 if i else -1]
 		for sd in sides:
 			var nn: int = maxi(0, [4 + big - v, 3, 1][st])
-			for j in range(1, nn + 1): g.draw_rect(Rect2(x + sd * j, y - 1 - floor(j * 1.5), 1, 1), MZ[mini(4, 2 + st + (1 if j > 1 else 0))])
-			if st == 0: g.draw_rect(Rect2(x + sd, y, 1, 1), MZ[2])
+			for j in range(1, nn + 1): g.draw_rect(Rect2(x + sd * j, y - 1 - floor(j * 1.5), 1, 1), M[mini(4, 2 + st + (1 if j > 1 else 0))])
+			if st == 0: g.draw_rect(Rect2(x + sd, y, 1, 1), M[2])
 
 # the seam pulse palette (dark, mid, light, hot): the picked gun's colours (Pat's note Dec 19), so SPREAD stays cyan
 func pl() -> Array:
