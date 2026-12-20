@@ -692,6 +692,7 @@ func _ready() -> void:
 			shear2 = false
 			shear2_hit = false
 		elif a == "--shearlong": shear_long = true
+		elif a == "--shearshort": shear_long = false
 		elif a == "--shearart": shear_art = true
 		elif a == "--shear2hit":
 			shear2 = true
@@ -1213,6 +1214,27 @@ func add_plate(bx: float, by: float, frenzy: bool = true) -> bool:
 # caught, a flare on the graze ring, a tick of rumble that climbs with the streak; the plate snaps into its
 # slot with a bone-white spark when it lands (see _tick_shell)
 const GRAFT_PINK := [Color8(0xff, 0xf2, 0xfa), Color8(0xff, 0xb8, 0xdc), Color8(0xff, 0x6e, 0xc0), Color8(0xd8, 0x3c, 0x9a), Color8(0x7a, 0x1c, 0x5c)]
+# buzzing at full graft (ported from HTML 06g-buzz.js): 60 points, 60 more each buzz in a row up to 600, the row
+# lapses 1.5 s after the last one; every buzz also banks its points into the next release
+const BUZZ_GAP := 1.5
+const BUZZ_STEP := 60.0
+const BUZZ_CAP := 600.0
+var buzz_n := 0
+var buzz_t := 0.0
+var buzz_bank := 0.0
+func buzz(bx: float, by: float) -> void:
+	buzz_n += 1
+	buzz_t = BUZZ_GAP
+	var v: float = minf(BUZZ_CAP, BUZZ_STEP * buzz_n)
+	bump_streak()
+	add_score(v * chain_mult() * streak_mult())
+	buzz_bank += v
+	sfx.play("sx_graze", 0.45, 0.02, pow(2.0, minf(buzz_n, 10) / 12.0), 40)
+	if parts.size() < 900:
+		spark(bx, by, 3, Color8(0xff, 0xd2, 0x7a), 70.0)
+		part(bx, by, (pos.x - bx) * 6.0, (pos.y - by) * 6.0, 0.16, 3.2, "bloom", Color8(0xff, 0xe3, 0xa0))
+	graze_flash = 1.0
+
 func graft_feel(bx: float, by: float) -> void:
 	graze_flash = 1.0
 	if parts.size() < 900:
@@ -1293,6 +1315,9 @@ func release(all: bool) -> void:
 	# close call: each enemy bullet inside the graze ring at the moment of release pays 100
 	for b in shots:
 		if Vector2(b.x, b.y).distance_squared_to(pos) < GRAZE_R * GRAZE_R: value += 100.0
+	value += buzz_bank   # buzzes banked at full graft (HTML v40)
+	buzz_bank = 0.0
+	buzz_n = 0
 	add_score(value * chain_mult())
 	# the release wave (HTML 06-graft-shell.js, Pat's Dec 18 note: "a get off me move"): a halo bursts off the ship
 	# and wipes every enemy bullet it passes over, R = 50 + 4N; a short moment you can't be hit; a soft flash at 6+
@@ -1600,6 +1625,9 @@ func _tick_score(dt: float) -> void:
 	if streak_t > 0.0:
 		streak_t -= dt
 		if streak_t <= 0.0: end_streak()
+	if buzz_t > 0.0:
+		buzz_t -= dt
+		if buzz_t <= 0.0: buzz_n = 0
 	if chain > 0 and chain_t > 0.0:
 		chain_t -= dt
 		if chain_t <= 0.0:
@@ -1809,9 +1837,11 @@ func _tick_shots(dt: float) -> void:
 			if d < b.dmin: b.dmin = d
 			elif b.dmin < GRAZE_R and d >= b.dmin + 0.5:
 				if add_plate(b.x, b.y): continue
-				add_score(10.0 * chain_mult() * streak_mult())   # shell full
+				# a full shell still drinks the seed (HTML 06g-buzz.js, Pat Dec 2 / Dec 20 note55): it's gone, a gold
+				# glint streaks into the heart, and it pays a buzz that climbs 60 a time up to 600 while you keep at it
 				weapons.on_graft(b.x, b.y)
-				b.dmin = 1e9
+				buzz(b.x, b.y)
+				continue
 		keep.append(b)
 	shots = keep
 	for b in pops:
@@ -2156,6 +2186,7 @@ func _reset() -> void:
 	heat = 0.0; shell_k = 1.0; stage.enabled = false
 	og_fx = {}; og_waves.clear(); og_ready = false; full_t = 0.0; victory = {}; rel_waves.clear(); guard_t = 0.0
 	rel_halos.clear(); shocks.clear(); stop_t = 0.0
+	buzz_n = 0; buzz_t = 0.0; buzz_bank = 0.0
 	for k in stats: stats[k] = 0
 
 # Two direct volleys of one gun at a plate count (vol 1 then 2, so both parities of the tier arrays fire),
@@ -2547,7 +2578,7 @@ var talon_beam := true        # (default on from Dec 20 build; --notalonbeam for
 var shear2 := true           # (on from Dec 20 11:11 AM build, Pat 'sure lets see it'; --noshear2 for today's) SHEAR redesign look (Pat notes 37-38, Dec 20): sickle-blade fan, energy sword on Focus: --shear2
 var shear_art := false       # SHEAR sword drawn from ChatGPT's concept (F3 toggles; --shearart): looks only
 var shear_art_t := -9.0
-var shear_long := false      # SHEAR sword 60/80/100 px by tier (reach past today's scythes): --shearlong; default matches today's reach
+var shear_long := true       # Pat note54 (Dec 20 11:24 AM): the T3 sword grows longer; --shearshort for today's reach at every tier      # SHEAR sword 60/80/100 px by tier (reach past today's scythes): --shearlong; default matches today's reach
 var shear2_hit := true      # its contact that matches the drawings (a play change, needs Pat's yes): --shear2hit
 var talon_r2 := true         # (on from Dec 20 10:16 AM build; --notalonr2 for the 0fc0ef00 look) Pat notes 44-48 (Dec 20): aura fades up the beam + motes, one shot inside, T3 surge and throb, wider open side pair: --talonr2
 var talon_gem := true         # TALON Focus spear from Pat's Gemini lance sprites (Dec 19 21:03 CST) instead of the bake: --talongem

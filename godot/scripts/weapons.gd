@@ -1078,7 +1078,8 @@ func _tier_watch(r: Array) -> void:
 	if fresh:
 		tier_cue_t = g.t
 		if g.talon_feel:
-			g.sfx.play("tier_up" if up else "tier_down", 0.55 if up else 0.5, 0.03)
+			# Pat note52 (Dec 20): the tier-up chime was unclear, removed for now; the drop keeps its crack
+			if not up: g.sfx.play("tier_down", 0.5, 0.03)
 			if up: g.rumble(0.25, 0.1, 0.08)
 			else: g.rumble(0.3, 0.2, 0.06)
 	if up:
@@ -1146,8 +1147,10 @@ func _draw_sickle2(s, r: Array) -> void:
 	var tex: Texture2D = g.energy.sickle_tex(r, t)
 	var c := Vector2(s.x, s.y)
 	var fall: float = clampf(1.0 - Vector2(s.x - s.x0, s.y - s.y0).length() / SHEAR_RANGE, 0.0, 1.0)
-	var a := 0.55 + 0.45 * fall
+	# Pat note53: fade away over the last half of their reach instead of vanishing at the end
+	var a: float = smoothstep(0.0, 0.55, fall)
 	var spin: float = s.age * 14.0 + (0.0 if s.vx >= 0.0 else PI)
+	if a <= 0.02: return
 	g.glow(c, tex.get_width() * 0.55, Color(r[2], 0.22 * a))
 	# the motion echo: one back step at T1, two from T2, the cut trail
 	g.energy.draw_tex_rot(tex, c - Vector2(s.vx, s.vy) * 0.012, spin - 0.4, a * (0.18 + 0.06 * t))
@@ -1174,7 +1177,8 @@ func _draw_shear_fans(r: Array) -> void:
 # tier the same length, the tier read in width and sheath; --shearlong tries 60/80/100 px (past today's reach)
 const SWORD_BASE := 26.0
 func _sword_len(t: int) -> float:
-	if g.shear_long: return [0.0, 60.0, 80.0, 100.0][clampi(t, 0, 3)]
+	# Pat note54: T1 reaches where today's scythes did, T3 about where his drawing put the max (~130 px from the nose)
+	if g.shear_long: return [0.0, 74.0, 96.0, 120.0][clampi(t, 0, 3)]
 	return 0.0 if t <= 0 else 74.0
 func _sword_w(t: int) -> float:
 	return [0.0, 13.0, 17.0, 21.0][clampi(t, 0, 3)]
