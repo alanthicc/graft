@@ -2488,11 +2488,11 @@ func _run_fixtures() -> void:
 	_check("TALON Focus at 30 plates: spear damage 2.6 then 2.0",
 		int(gv.get("spear_n", 0)) == 2 and absf(float(gv.get("spear_dmg", 0.0)) - 4.6) < 0.001)
 	gv = _gun_volleys(2, 18, false)
-	_check("SEEKER at 18 plates: 6 lock darts over two volleys",
-		int(gv.get("lock_n", 0)) == 6 and absf(float(gv.get("lock_dmg", 0.0)) - 1.5) < 0.001)
+	_check("SEEKER at 18 plates: 8 hunters over two volleys (4 a volley), 1.5 in all",
+		int(gv.get("lock_n", 0)) == 8 and absf(float(gv.get("lock_dmg", 0.0)) - 1.5) < 0.001)
 	gv = _gun_volleys(2, 30, false)
-	_check("SEEKER at 30 plates: the heavy centre dart makes 7",
-		int(gv.get("lock_n", 0)) == 7 and absf(float(gv.get("lock_dmg", 0.0)) - 2.3) < 0.001)
+	_check("SEEKER at 30 plates: 12 hunters over two volleys (6 a volley, two alphas), 2.3 in all",
+		int(gv.get("lock_n", 0)) == 12 and absf(float(gv.get("lock_dmg", 0.0)) - 2.3) < 0.001)
 	gv = _gun_volleys(3, 18, false)
 	_check("SHEAR at 18 plates: 6 blades a volley carrying 1.0 then 2.0",
 		int(gv.get("shear_n", 0)) == 12 and absf(float(gv.get("shear_dmg", 0.0)) - 3.0) < 0.001)
@@ -2576,11 +2576,11 @@ func _run_fixtures() -> void:
 	_check("TALON at 36 plates: 6 talon bolts plus the lance",
 		int(gv.get("talon_n", 0)) == 6 and int(gv.get("lance_n", 0)) == 1)
 	gv = _gun_volleys(2, 36, false)
-	_check("SEEKER at 36 plates: 7 lock darts carrying 2.3 in all",
-		int(gv.get("lock_n", 0)) == 7 and absf(float(gv.get("lock_dmg", 0.0)) - 2.3) < 0.001)
+	_check("SEEKER at 36 plates: 12 hunters carrying 2.3 in all",
+		int(gv.get("lock_n", 0)) == 12 and absf(float(gv.get("lock_dmg", 0.0)) - 2.3) < 0.001)
 	gv = _gun_volleys(2, 36, true)
-	_check("SEEKER Focus at 36 plates: 7 lock darts at the Focus rate, 2.76 in all",
-		int(gv.get("lock_n", 0)) == 7 and absf(float(gv.get("lock_dmg", 0.0)) - 2.76) < 0.001)
+	_check("SEEKER Focus at 36 plates: 12 hunters at the Focus rate, 2.76 in all",
+		int(gv.get("lock_n", 0)) == 12 and absf(float(gv.get("lock_dmg", 0.0)) - 2.76) < 0.001)
 	gv = _gun_volleys(3, 36, false)
 	_check("SHEAR at 36 plates: 6 blades a volley carrying 2.6 then 2.0",
 		int(gv.get("shear_n", 0)) == 12 and absf(float(gv.get("shear_dmg", 0.0)) - 4.6) < 0.001)

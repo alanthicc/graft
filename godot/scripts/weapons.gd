@@ -256,26 +256,33 @@ func _lock_shot(x: float, y: float, a: float, dmg: float, m, role: int = 0) -> v
 	b.role = role
 	b.hd = atan2(b.vy, b.vx)
 	b.ph = g.fxr.randf() * TAU
-	# Focus pincer lanes: the alpha leads straight in, the pair and the flank pair come from either side
-	b.lane = 0.0 if role == 2 else (signf(a) if a != 0.0 else 1.0) * (0.6 if role == 0 else 1.0)
+	# Focus pincer lanes: the two alphas lead in close either side of centre, the pair and the flank pair come wider
+	b.lane = (signf(a) if a != 0.0 else 1.0) * (0.25 if role == 2 else (0.6 if role == 0 else 1.0))
 	# one in three of the scouts and flankers circles its prey before the bite (Pat note67), from alternating sides;
 	# picked by count, not chance, so the bot runs repeat; the alpha always goes straight in
 	if role != 2 and seek_n % 3 == 0: b.circ = 1.0 if (seek_n / 3) % 2 == 0 else -1.0
 
 func _seeker(p: Vector2, t: int) -> void:
+	# tiers are the size of the pack, not the strength of its glow (Pat note70; team consensus on #17, Pat "Build it"):
+	# T1 a scout pair, T2 adds the flank pair, T3 adds two alphas, every volley. Each tier keeps today's damage per
+	# volley averaged over two volleys (1.0 / 1.5 / 2.3 before the mode rate), split across more hunters; an alpha
+	# carries 1.6x a scout's share because it goes straight in (ChatGPT's split, 4 x 0.3194 + 2 x 0.5111 = 2.3)
 	var k := LOCK_K if g.focus else SPREAD_K
 	var m = null if g.focus else _lock_claims()
+	var d: float = 0.5 if t <= 1 else (0.375 if t == 2 else 2.3 / 7.2)
 	if t >= 1:
 		for sd in [-1.0, 1.0]:
-			_lock_shot(p.x + sd * 12.0, p.y - 4.0, sd * 0.5, 0.5 * k, m)
-	if t >= 2 and vol % 2 == 0:
+			_lock_shot(p.x + sd * 12.0, p.y - 4.0, sd * 0.5, d * k, m)
+	if t >= 2:
 		for sd in [-1.0, 1.0]:
-			_lock_shot(p.x + sd * 18.0, p.y + 2.0, sd * 1.0, 0.5 * k, m, 1)
-	if t >= 3 and vol % 2 == 1:
-		_lock_shot(p.x, p.y - 22.0, 0.0, 1.6 * k, m, 2)
+			_lock_shot(p.x + sd * 18.0, p.y + 2.0, sd * 1.0, d * k, m, 1)
+	if t >= 3:
+		# the two alphas leave close either side of the nose on their own lanes, never stacked
+		for sd in [-1.0, 1.0]:
+			_lock_shot(p.x + sd * 5.0, p.y - 22.0, sd * 0.15, d * 1.6 * k, m, 2)
 
 # SEEKER, the hunting pack (Pat note36 "Predatory sentient movement needs to be seen and felt"; chosen Dec 20). Each shot
-# is one of ChatGPT's Violet Carapace hunters (scout pair, T2 flank pair, T3 alpha, by shot role), its head leading the
+# is one of ChatGPT's Violet Carapace hunters (scout pair, T2 flank pair, T3 alpha pair, by shot role), its head leading the
 # body onto the prey, inside a thin violet membrane with a hot leading edge that draws out into a tail fading to
 # nothing (Pat note66); its slit pulses when it picks a prey, it stretches as it lunges, and its bite is a small inward
 # crack. Pink and red stay brightest.
