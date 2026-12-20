@@ -1332,6 +1332,38 @@ var surges: Array = []     # {t0, k}
 var beam_tier := 0         # the top tier among the beams drawn this frame (0: no beam)
 var beam_was := false
 
+# inside the core (Muse + ChatGPT review, Pat "go ahead" Dec 20 10:21 AM): strands wound round the core's line show
+# the tier (T1 one, T2 two, T3 three braided), and bright compression knots run up it faster than the spears fly,
+# so the beam reads as power being driven forward rather than a still bar. Looks only.
+func _core_tell(curve: PackedVector2Array, tw: float, nst: int, r: Array, core_end: float) -> void:
+	if curve.size() < 2: return
+	var amp := tw * (0.10 + 0.05 * nst)
+	var lens := PackedFloat32Array([0.0])
+	for i in curve.size() - 1: lens.append(lens[i] + curve[i].distance_to(curve[i + 1]))
+	var top := minf(lens[lens.size() - 1], core_end)
+	for k in nst:
+		var pts := PackedVector2Array()
+		var ph0 := TAU * k / nst
+		for i in curve.size():
+			if lens[i] > top: break
+			var j := mini(i + 1, curve.size() - 1)
+			var tg := (curve[j] - curve[maxi(0, j - 1)]).normalized()
+			var nrm := Vector2(-tg.y, tg.x)
+			var ph: float = lens[i] * 0.045 - g.t * 14.0 + ph0
+			pts.append(curve[i] + nrm * sin(ph) * amp)
+		if pts.size() > 1: g.energy.poly(pts, 1.4, r, 0.45)   # the energy recipe, not a drawn line
+	# compression knots: every 46 px, running up at 1400 px/s
+	var d := fposmod(g.t * 1400.0, 46.0)
+	while d < top:
+		var i := lens.bsearch(d)
+		if i > 0 and i < curve.size():
+			var f: float = (d - lens[i - 1]) / maxf(0.01, lens[i] - lens[i - 1])
+			var c: Vector2 = curve[i - 1].lerp(curve[i], f)
+			var kk: float = 1.0 - 0.6 * d / maxf(1.0, top)
+			g.glow(c, tw * 0.55 + 3.0, Color(r[2], 0.22 * kk))   # the beam swells a little where the knot passes
+			g.energy.glow_core(c, tw * 0.3 + 2.0, Color(r[0], 0.6 * kk))
+		d += 46.0
+
 func _beam_motes(curve: PackedVector2Array, pw: int, r: Array) -> void:
 	if demo or curve.size() < 2: return
 	var n := int((g.t - mote_t) * 170.0) if mote_t > 0.0 else 2
@@ -1362,7 +1394,7 @@ func _t3_feel() -> void:
 			g.part(g.pos.x, g.pos.y - 20.0, cos(a) * v, sin(a) * v, g.fxr.randf_range(0.3, 0.55), 2.0, "ember", ramp()[1])
 	if t3_now and g.talon_feel and g.t - throb_t >= 0.42:
 		throb_t = g.t
-		g.sfx.play("tl_hum", 0.32, 0.02)
+		g.sfx.play("tl_hum", 0.32 * g.sfx.cue_k, 0.02)   # ducks with the music under WARNING, banners and death (Muse review)
 		g.rumble(0.12, 0.0, 0.08)
 	t3_was = t3_now
 	beam_was = up
@@ -1433,16 +1465,25 @@ func _draw_beams(r: Array) -> void:
 			var run := 0.0
 			var env_len := 0.0
 			for i in curve.size() - 1: env_len += curve[i].distance_to(curve[i + 1])
-			for i in curve.size() - 1:
-				var a: Vector2 = curve[i]
-				var b: Vector2 = curve[i + 1]
+			# runs of about 32 px: a seam every 8 px (each run overlapping the last by a pixel) read as a grid (Muse review)
+			var ia := 0
+			var ib := 1
+			while ib < curve.size():
+				var a: Vector2 = curve[ia]
+				var b: Vector2 = curve[ib]
+				if a.distance_to(b) < 32.0 and ib < curve.size() - 1:
+					ib += 1
+					continue
 				var d := b - a
 				run += d.length()
+				ia = ib
+				ib += 1
 				if d.length() < 0.5: continue
 				# --talonr2 (Pat note44): strongest at the Hunter, thinning to a quarter as it climbs
-				var ek := 0.95 if not g.talon_r2 else 1.0 - 0.72 * smoothstep(110.0, 620.0, run)
+				var ek := 0.95 if not g.talon_r2 else 1.0 - 0.72 * smoothstep(110.0, 620.0, run - d.length() * 0.5)
+				if g.talon_r2: ek *= 0.8   # softer overall, so it reads as light round the lance and not a column of tiles
 				ek *= smoothstep(0.0, 50.0, env_len - run + d.length())   # fades out over the last 50 px instead of a square top
-				g.energy.draw_plume(b, d.normalized(), pw, d.length() + 1.0, r, b.y + 450.0 * g.t, ek)
+				g.energy.draw_plume(b, d.normalized(), pw, d.length() + 0.5, r, b.y + 450.0 * g.t, ek)
 			g.glow(front, pw * 0.5, Color(r[3], 0.35 if not g.talon_r2 else 0.15))
 			if g.talon_r2:
 				# the root of the aura burns hotter round the Hunter
@@ -1478,6 +1519,7 @@ func _draw_beams(r: Array) -> void:
 			g.draw_set_transform(bq + Vector2(-round(g.pan), 0) + g.draw_sk, ang, Vector2.ONE)
 			g.draw_texture_rect_region(tex, Rect2(-tw * 0.5, -0.5, tw, ln + 1.0), Rect2(0, solid - 2.0, tw, 2.0))
 			g.draw_set_transform(Vector2(-round(g.pan), 0) + g.draw_sk)
+		if g.talon_r2: _core_tell(curve, tw, nst, r, core_end)
 		# the head at the front, the tail flames at the back
 		var fang := atan2(ffwd.x, -ffwd.y)
 		var fq := Vector2(round(front.x), round(front.y))
