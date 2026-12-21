@@ -19,7 +19,7 @@ INK = (46, 28, 22)
 
 BG = np.array([236, 236, 235])
 REACH = 60      # anti-alias edge pixels up to this far from the grey count as part bg, part figure
-FACE_BOX = (400, 280, 740, 600)   # eyes and teeth are white too: never keyed as pockets
+FACE_BOX = (400, 280, 705, 600)   # eyes and teeth are white too: never keyed as pockets
 
 def _flood(seed, ok):
     h, w = ok.shape
@@ -87,6 +87,53 @@ def shut(im, boxes):
         d.line([(x1 - 2, pts[-1][1]), (x1 + 6, ym - 4)], fill=INK, width=5)   # outer lash flick
     return out
 
+def _hairy(c):
+    c = c.astype(int)
+    return c[0] > c[2] + 14 and c.max() - c.min() >= 22 and c.max() < 175
+
+def smooth_hair(rgb, op, safe):
+    """Pat Dec 21 (circled the hair rim): the strand tips shrink into a ragged, speckled fringe.
+    Close the little see-through gaps between strands, trim one-pixel spurs, and even out
+    single pixels that jump far lighter or darker than the hair around them."""
+    h, w = op.shape
+    L = lambda c: 0.3 * c[..., 0] + 0.59 * c[..., 1] + 0.11 * c[..., 2]
+    for _ in range(3):                                   # gaps: see-through pixels mostly ringed by hair
+        pad = np.pad(op, 1)
+        nb = sum(np.roll(np.roll(pad, dy, 0), dx, 1)[1:-1, 1:-1] for dy in (-1, 0, 1) for dx in (-1, 0, 1)
+                 if (dy, dx) != (0, 0))
+        cand = ~op & ~safe & (nb >= 5)
+        add = []
+        for y, x in zip(*np.nonzero(cand)):
+            cs = [rgb[yy, xx] for yy in (y - 1, y, y + 1) for xx in (x - 1, x, x + 1)
+                  if 0 <= yy < h and 0 <= xx < w and op[yy, xx]]
+            hs = [c for c in cs if _hairy(c)]
+            if len(hs) * 2 >= len(cs):
+                rgb[y, x] = np.median(hs, 0); add.append((y, x))
+        if not add: break
+        for y, x in add: op[y, x] = True
+    pad = np.pad(op, 1)                                  # spurs: hair pixels hanging on by one neighbour
+    nb = sum(np.roll(np.roll(pad, dy, 0), dx, 1)[1:-1, 1:-1] for dy in (-1, 0, 1) for dx in (-1, 0, 1)
+             if (dy, dx) != (0, 0))
+    spur = op & ~safe & (nb <= 2)
+    spur &= np.array([[_hairy(rgb[y, x]) for x in range(w)] for y in range(h)])
+    op = op & ~spur
+    near = np.zeros_like(op)                             # speckle: lone light or dark dots near the rim
+    tp = np.pad(~op, 3, constant_values=True)
+    for dy in range(-3, 4):
+        for dx in range(-3, 4):
+            near |= np.roll(np.roll(tp, dy, 0), dx, 1)[3:-3, 3:-3]
+    lum = L(rgb.astype(float))
+    new = rgb.copy()
+    for y, x in zip(*np.nonzero(op & near & ~safe)):
+        cs = [rgb[yy, xx] for yy in (y - 1, y, y + 1) for xx in (x - 1, x, x + 1)
+              if (yy, xx) != (y, x) and 0 <= yy < h and 0 <= xx < w and op[yy, xx]]
+        hs = [c for c in cs if _hairy(c)]
+        if len(hs) < 4 or len(hs) * 3 < len(cs) * 2: continue
+        m = np.median(hs, 0)
+        if abs(lum[y, x] - L(m.astype(float))) > 34:
+            new[y, x] = m
+    return new, op
+
 def tidy(rgb, alpha):
     """At game size: drop lone specks, fill pin holes, and run a 1 px ink line round the outside."""
     op = alpha > 0
@@ -124,13 +171,14 @@ def tidy(rgb, alpha):
         for dx in range(-2, 3):
             near |= np.roll(np.roll(tp, dy, 0), dx, 1)[2:-2, 2:-2]
     mx, mn = rgb.max(2), rgb.min(2)
-    above = ys < (CROP[3] - CROP[1]) * 0 + 85 * OUT / 144
-    grey = op & near & ~safe & above & ((mx - mn) < 22) & (mx >= 60) & (mx < 150)
+    above = ys < 108 * OUT / 144                       # the collar starts lower than this
+    grey = op & ~safe & above & ((mx - mn) < 18) & (mx < 150) & (near | (mx < 75))
     for y, x in zip(*np.nonzero(grey)):
         nb = [rgb[yy, xx] for yy in (y - 1, y, y + 1) for xx in (x - 1, x, x + 1)
               if 0 <= yy < h and 0 <= xx < w and op[yy, xx] and not grey[yy, xx]
               and int(rgb[yy, xx].max()) - int(rgb[yy, xx].min()) >= 22 and rgb[yy, xx].max() < 150]
         rgb[y, x] = np.median(nb, 0) if nb else INK
+    rgb, op = smooth_hair(rgb, op, safe)
     pad = np.pad(op, 1)
     n4 = sum(np.roll(pad, s_, ax)[1:-1, 1:-1] for s_ in (-1, 1) for ax in (0, 1))
     edge = ~op & (n4 > 0)
