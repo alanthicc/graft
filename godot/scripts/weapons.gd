@@ -2433,6 +2433,16 @@ func _sp_tex(kind: String) -> ImageTexture:
 		if im.is_compressed(): im.decompress()
 		im.convert(Image.FORMAT_RGBA8)
 		im.resize(int(round(im.get_width() * SP_TEXEL)), int(round(im.get_height() * SP_TEXEL)), Image.INTERPOLATE_LANCZOS)
+		if spread_art == 0:
+			# Pat note77: "color them a little deeper like the Liquid shots, just a tad darker from the energy edges":
+			# the body's mid tones go deeper toward the liquid's teal, the brightest edges and core stay as they are
+			for y in im.get_height():
+				for x in im.get_width():
+					var c := im.get_pixel(x, y)
+					if c.a <= 0.0: continue
+					var lum := 0.3 * c.r + 0.55 * c.g + 0.15 * c.b
+					var dk := 0.6 + 0.4 * pow(lum, 2.4)
+					im.set_pixel(x, y, Color(c.r * dk * 0.82, c.g * dk * 0.95, c.b * dk, c.a))
 		sp_tex[k] = ImageTexture.create_from_image(im)
 	return sp_tex[k]
 
@@ -2451,7 +2461,9 @@ func _sp_frame(s) -> Dictionary:
 	var tx := _sp_tex(s.kind)
 	var sz := Vector2(tx.get_width(), tx.get_height()) * 0.5
 	var lane := clampf(absf(ang) / 0.34, 0.0, 1.0)
-	return {"c": Vector2(s.x, s.y), "a": ang, "sz": sz, "tx": tx, "lane": lane,
+	# Pat note77: the right side mirrors the left, so the tails turn outward on both sides
+	var fl := Vector2(-1.0, 1.0) if s.kind == "wing" and s.vx > 0.01 else Vector2.ONE
+	return {"c": Vector2(s.x, s.y), "a": ang, "sz": sz, "tx": tx, "lane": lane, "fl": fl,
 		"u": Vector2(sin(ang), -cos(ang)), "n": Vector2(cos(ang), sin(ang))}
 
 func _draw_spread(s, r: Array) -> void:
@@ -2488,7 +2500,7 @@ func _draw_spread(s, r: Array) -> void:
 			prev = pt
 	# the slug, nose along its flight
 	var pn: Vector2 = Vector2(-round(g.pan), 0) + g.draw_sk
-	g.draw_set_transform(c + pn, f.a, Vector2.ONE)
+	g.draw_set_transform(c + pn, f.a, f.fl)
 	g.draw_texture_rect(f.tx, Rect2(-sz.x * 0.5, -sz.y * 0.4, sz.x, sz.y), false)
 	g.draw_set_transform(pn)
 
@@ -2505,13 +2517,13 @@ func draw_spread_light(node: CanvasItem) -> void:
 		var big: bool = s.kind == "lance"
 		var ph := _sp_ph(s)
 		var flick: float = 0.5 + 0.5 * sin(s.age * 53.0 + ph * 3.0) * sin(s.age * 21.0 + ph)
-		node.draw_set_transform(f.c, f.a, Vector2.ONE)
+		node.draw_set_transform(f.c, f.a, f.fl)
 		# the aura round the body, breathing, a touch hotter on Focus
 		var aw: float = sz.x * 1.9
 		var ah: float = sz.y * 1.35
 		node.draw_texture_rect(soft, Rect2(-aw * 0.5, -sz.y * 0.4 - ah * 0.12, aw, ah), false, Color(r[2], (0.3 + 0.14 * flick + (0.08 if s.fk else 0.0)) * fk))
 		# the emissive copy: its folds and ethereal edges flare and fall back
-		node.draw_texture_rect(f.tx, Rect2(-sz.x * 0.5, -sz.y * 0.4, sz.x, sz.y), false, Color(r[1], (0.22 + 0.3 * flick) * fk))
+		node.draw_texture_rect(f.tx, Rect2(-sz.x * 0.5, -sz.y * 0.4, sz.x, sz.y), false, Color(r[1], (0.16 + 0.26 * flick) * fk))
 		# beads of white current surging tail to nose along the folds
 		for q in (3 if big else 2):
 			var t: float = fmod(s.age * 5.5 + q / 2.5 + ph, 1.0)
