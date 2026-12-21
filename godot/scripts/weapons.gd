@@ -2674,8 +2674,15 @@ func draw_pearl_light(node: CanvasItem) -> void:
 	var cy := Color8(0x8f, 0xe4, 0xff)
 	for s in g.bolts:
 		if s.kind != "pearl": continue
-		var rr: float = 6.0 if s.big else 4.5
-		node.draw_texture_rect(soft, Rect2(s.x - rr, s.y - rr, rr * 2.0, rr * 2.0), false, Color(pw, 0.4 * fk))
+		# Pat note80: "a little soft glow around the bead... to jazz them up": a soft halo with a faint cyan rim of
+		# light, and a hot pearl core, breathing a little in flight
+		var br: float = 0.85 + 0.15 * sin(s.age * 31.0 + s.x * 0.2)
+		var rr: float = (13.0 if s.big else 10.0) * br
+		node.draw_texture_rect(soft, Rect2(s.x - rr, s.y - rr, rr * 2.0, rr * 2.0), false, Color(cy, 0.3 * fk))
+		rr *= 0.62
+		node.draw_texture_rect(soft, Rect2(s.x - rr, s.y - rr, rr * 2.0, rr * 2.0), false, Color(pw, 0.55 * fk))
+		rr *= 0.45
+		node.draw_texture_rect(soft, Rect2(s.x - rr, s.y - rr, rr * 2.0, rr * 2.0), false, Color(pw, 0.85 * fk))
 	for q in 10:
 		if sp_u[q] <= 0.0 or not sp_full(q): continue
 		var c := _clasp(q)
