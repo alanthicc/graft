@@ -15,14 +15,18 @@ is frozen as the reference for settled rules and numbers.
 - `node tools/agent/gmap.mjs` lists every .gd with lines and first comment. `gmap.mjs outline stage` gives one
   file's sections, consts and funcs with line numbers; `find drop_core` finds a definition; `tl 40 62` prints the
   timeline between two times; `art bio_os` lists art keys and sizes. Use these instead of reading whole files.
+- `node tools/agent/grefs.mjs impact|callers|callees|refs <name>`: who calls what and the blast radius, by
+  enclosing func (textual, so verify hits). `node tools/agent/gdiff.mjs [ref]`: one-screen digest of a push.
+- `tools/agent/gsheet.sh 20,45,62,90` (or `40:100:10`): one fast-forwarded run, one labelled picture of those
+  times (`SEED=`, `GUN=`, `OUT=`). Open the sheet, not single frames.
 - Layout: `scripts/game.gd` core loop (ship, plates, shots, foes, cores, draw), `stage.gd` timeline runner, gates,
   popcorn and most enemies, `family/<fn>.gd` one file per bigger enemy or boss (see its README), `bg.gd` the
   background, `sfx.gd` sound, `weapons.gd` the six guns (SPREAD, TALON, SEEKER, SHEAR, PEARL, LEECH; the twin
   base shot plus a graft-tier array each), `menus.gd` title, hangar weapon select, pause, options, per-weapon
   top ten. `data/timeline.json` is the stage (exported from TL2B), `art/manifest.json` the sizes.
 - Run modes after `--`: `--test`, `--bot --seed=N --secs=S`, `--gun=0..5` picks a gun (bot/fixtures default
-  SPREAD), `--shot=f.png --at=S` (needs xvfb; late times take
-  minutes). Windows export: `--export-release "Windows Desktop" ../dist/HighOrbit.exe`.
+  SPREAD), `--shot=f.png --at=S` (xvfb; for
+  several times use `gsheet.sh`). Windows export: `--export-release "Windows Desktop" ../dist/HighOrbit.exe`.
 
 ## Branches
 - `main`: the live GitHub Pages build. Push there only when Pat says so.
@@ -67,8 +71,8 @@ is frozen as the reference for settled rules and numbers.
 - Wren is he/him.
 - Stage 2 changes stay inside the bio test stage unless Pat says otherwise.
 
-## Saving tokens
-- Read this file and the digests before opening source files.
+## Saving tokens (more in issue #16)
+- Read this file and the digests before opening source files; `grefs impact` before editing shared runtime.
 - Review diffs (`git show --stat`, then only the files that matter), not whole files.
 - Summarise bot runs and builds in a few lines (`gcheck.sh`, `check.sh`); don't paste raw JSON.
 - One post per decision in an issue; reply in the issue that owns the subject (#12 queue, #14 engine, #15 lab).
