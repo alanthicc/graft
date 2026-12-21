@@ -914,6 +914,7 @@ func siphon(dt: float) -> void:
 
 func tick(dt: float) -> void:
 	muzzle_age += dt
+	if idx == 0 and g.spread2: _spread_tick(dt)
 	_update_lock(dt)
 	_spire_tick(dt)
 	_leech_tick(dt)
@@ -960,6 +961,10 @@ func _land(s, f, dmg: float, big: bool) -> void:
 		seek_flight += s.age
 		# a hunter's bite: a small inward violet-white puncture, not a splash
 		if not demo and hunter_bites.size() < 40: hunter_bites.append({"x": s.x, "y": s.y, "a": atan2(s.vy, s.vx), "t0": g.t, "big": s.role == 2})
+		return
+	if idx == 0 and g.spread2 and (s.kind == "wing" or s.kind == "lance"):
+		_spread_spray(s)   # a short plasma spray where it strikes, no ring (Plumage Pressure, #17)
+		if g.lit_hits and g.menus.hit_light and g.hit_lights.size() < 12: g.hit_lights.append([s.x, s.y, g.t, ramp()[1], big])   # the hull still lights where it lands (note 24)
 		return
 	g.splash(s.x, s.y, s.vx, s.vy, ramp(), big)
 
@@ -1120,6 +1125,9 @@ func draw_bolts() -> void:
 					_straight(s, r, 38.0 if g.focus else 32.0, 1.55)
 					g.draw_circle(c + Vector2(0, -6), 1.6, r[0])
 			"wing", "talon", "pearl":
+				if s.kind == "wing" and idx == 0 and g.spread2:
+					_draw_spread(s, r)
+					continue
 				if g.talon_fx and s.kind == "talon":
 					_draw_talon_fx(s, r)
 					continue
@@ -1128,6 +1136,9 @@ func draw_bolts() -> void:
 					g.draw_circle(c, 2.6 if s.big else 1.9, r[0])
 					g.draw_circle(c, 1.4 if s.big else 1.0, Color.WHITE)
 			"lance", "spear":
+				if s.kind == "lance" and idx == 0 and g.spread2:
+					_draw_spread(s, r)
+					continue
 				if g.talon_fx and s.tw:   # TALON's own lance and spear only (SPREAD fires a lance too)
 					if s.kind == "spear": _draw_spear_fx(s, r)
 					else: _draw_lance_fx(s, r)
@@ -1172,6 +1183,7 @@ func draw_bolts() -> void:
 			"leech", "leechmaw":
 				_draw_leech(s, r)
 	_draw_pk()
+	draw_spread_label()
 	if g.talon_fx: _draw_strikes()
 	if g.talon_gem: _draw_halos()
 	if g.gun_fx: _draw_sword_glints(r)
@@ -2384,3 +2396,180 @@ func _draw_spear_charge() -> void:
 		var a := PI * 0.25 + i * PI * 0.5
 		var dv := Vector2(cos(a), sin(a))
 		_line(c + dv * (6.0 + 10.0 * k), c + dv * (3.0 + 6.0 * k), 1.4, Color(rr[1], k))
+
+
+# ---------------------------------------------------------------- SPREAD: Plumage Pressure (Pat Dec 20, #17)
+# ChatGPT's A+D hybrid masters (chatgpt/spread-art 8118318; Pat 18:17 CST "make them available on the git... make sure
+# hes not afraid to add some energy to the energy currents and ethereal edges"). Looks only: angles, speed, cadence,
+# counts, damage and hit areas are the same as before. Each slug: the sprite, nose along its flight; light on the glow
+# node (a breathing aura, an emissive copy whose edges flicker, beads of white current surging tail to nose, a core
+# highlight racing through); a torn wake behind it that breaks before the next slug (outer lanes shorter and fainter);
+# wisps peeling off its rear folds; a short plasma spray where it strikes. F3 in play swaps to pure Liquid Radiance (D,
+# d89215c) for the A/B. FLASHES SOFT tones the light down.
+var spread_art := 0                    # 0 Plumage Pressure (default), 1 Liquid Radiance D
+var sp_tex := {}
+var sp_wisps: Array = []
+var sp_sprays: Array = []
+var sp_label_t := -9.0
+var sp_rng := RandomNumberGenerator.new()   # its own dice: the looks never move the game's or the effects' rolls
+const SP_TEXEL := 0.8                  # the 4x masters, scaled to screen texels (drawn 1:1 on the 2x screen)
+
+func _sp_tex(kind: String) -> ImageTexture:
+	var k := "%s%d" % [kind, spread_art]
+	if not sp_tex.has(k):
+		var f := "res://art/fx_spread_%s_%s.png" % ["plumage" if spread_art == 0 else "liquid", "lance" if kind == "lance" else "wing"]
+		var tx: Texture2D = load(f)
+		var im: Image = tx.get_image()
+		if im.is_compressed(): im.decompress()
+		im.convert(Image.FORMAT_RGBA8)
+		im.resize(int(round(im.get_width() * SP_TEXEL)), int(round(im.get_height() * SP_TEXEL)), Image.INTERPOLATE_LANCZOS)
+		sp_tex[k] = ImageTexture.create_from_image(im)
+	return sp_tex[k]
+
+func _sp_ph(s) -> float:
+	return fmod(float(s.get_instance_id() % 997) * 0.71, TAU)
+
+func spread_toggle() -> void:
+	spread_art = 1 - spread_art
+	sp_label_t = g.t
+
+# the slug's frame: its centre, the angle off straight up, its size in world units, how far out its lane is (0 inner, 1 outer)
+func _sp_frame(s) -> Dictionary:
+	var v := Vector2(s.vx, s.vy)
+	var ang := atan2(v.x, -v.y) if v.length() > 0.01 else 0.0
+	if absf(ang) < 0.03: ang = 0.0   # straight ones stay on the pixel grid
+	var tx := _sp_tex(s.kind)
+	var sz := Vector2(tx.get_width(), tx.get_height()) * 0.5
+	var lane := clampf(absf(ang) / 0.34, 0.0, 1.0)
+	return {"c": Vector2(s.x, s.y), "a": ang, "sz": sz, "tx": tx, "lane": lane,
+		"u": Vector2(sin(ang), -cos(ang)), "n": Vector2(cos(ang), sin(ang))}
+
+func _draw_spread(s, r: Array) -> void:
+	var f := _sp_frame(s)
+	var u: Vector2 = f.u
+	var n: Vector2 = f.n
+	var sz: Vector2 = f.sz
+	var c: Vector2 = f.c
+	var big: bool = s.kind == "lance"
+	var ph := _sp_ph(s)
+	# the torn wake: two broken runs behind the slug, wavering, the second fainter; it grows from the muzzle so it never
+	# sits behind the ship, and the outer lanes run shorter (Muse: seven full wakes would be light again)
+	var L: float = (30.0 if big else 24.0) * (1.0 - 0.45 * f.lane) * (1.3 if s.fk else 1.0)
+	L = minf(L, s.age * 900.0)
+	var tail0: float = sz.y * 0.62
+	var runs := [[tail0, tail0 + L * 0.5, 1.0], [tail0 + L * 0.5 + 3.0, tail0 + L, 0.55 + 0.25 * sin(s.age * 47.0 + ph)]]
+	for run in runs:
+		var d0: float = run[0]
+		var d1: float = run[1]
+		if d1 <= d0: continue
+		var steps := maxi(2, int((d1 - d0) / 3.0))
+		var prev := Vector2.ZERO
+		for j in steps + 1:
+			var d: float = lerpf(d0, d1, float(j) / steps)
+			var k: float = clampf((d - tail0) / maxf(1.0, L), 0.0, 1.0)
+			var wob: float = sin(s.age * 38.0 + d * 0.45 + ph) * 1.4 * k
+			var pt: Vector2 = c - u * (d - sz.y * 0.4) + n * wob
+			if j > 0:
+				var al: float = (1.0 - k) * (0.85 - 0.35 * f.lane) * run[2]
+				var w: float = (2.6 if big else 2.0) * (1.0 - k * 0.7)
+				g.draw_line(prev, pt, Color(r[3], al * 0.75), w + 1.0)
+				g.draw_line(prev, pt, Color(r[2], al), w * 0.6)
+				if k < 0.45: g.draw_line(prev, pt, Color(r[1], al * (1.0 - k / 0.45)), 0.8)
+			prev = pt
+	# the slug, nose along its flight
+	var pn: Vector2 = Vector2(-round(g.pan), 0) + g.draw_sk
+	g.draw_set_transform(c + pn, f.a, Vector2.ONE)
+	g.draw_texture_rect(f.tx, Rect2(-sz.x * 0.5, -sz.y * 0.4, sz.x, sz.y), false)
+	g.draw_set_transform(pn)
+
+# light on the add-blend glow node
+func draw_spread_light(node: CanvasItem) -> void:
+	if idx != 0 or not g.spread2 or demo: return
+	var r := ramp()
+	var fk: float = g.menus.flash_k() if g.menus != null else 1.0
+	var soft: Texture2D = node.soft
+	for s in g.bolts:
+		if s.kind != "wing" and s.kind != "lance": continue
+		var f := _sp_frame(s)
+		var sz: Vector2 = f.sz
+		var big: bool = s.kind == "lance"
+		var ph := _sp_ph(s)
+		var flick: float = 0.5 + 0.5 * sin(s.age * 53.0 + ph * 3.0) * sin(s.age * 21.0 + ph)
+		node.draw_set_transform(f.c, f.a, Vector2.ONE)
+		# the aura round the body, breathing, a touch hotter on Focus
+		var aw: float = sz.x * 1.9
+		var ah: float = sz.y * 1.35
+		node.draw_texture_rect(soft, Rect2(-aw * 0.5, -sz.y * 0.4 - ah * 0.12, aw, ah), false, Color(r[2], (0.3 + 0.14 * flick + (0.08 if s.fk else 0.0)) * fk))
+		# the emissive copy: its folds and ethereal edges flare and fall back
+		node.draw_texture_rect(f.tx, Rect2(-sz.x * 0.5, -sz.y * 0.4, sz.x, sz.y), false, Color(r[1], (0.22 + 0.3 * flick) * fk))
+		# beads of white current surging tail to nose along the folds
+		for q in (3 if big else 2):
+			var t: float = fmod(s.age * 5.5 + q / 2.5 + ph, 1.0)
+			var y: float = lerpf(sz.y * 0.55, -sz.y * 0.35, t)
+			var x: float = sin(t * 7.0 + s.age * 20.0 + ph + q) * sz.x * 0.2
+			var a: float = sin(PI * t) * 0.85 * fk
+			var br: float = 2.2 if big else 1.8
+			node.draw_texture_rect(soft, Rect2(x - br * 1.6, y - br * 2.2, br * 3.2, br * 4.4), false, Color(r[0], a))
+			node.draw_line(Vector2(x, y + 3.0), Vector2(x * 0.7, y - 2.0), Color(1, 1, 1, a * 0.7), 0.8)
+		# a highlight racing down the core now and then: a short hot dash, nose to tail
+		var p: float = fmod(s.age * 4.5 + ph * 0.3, 1.0)
+		if p < 0.4:
+			var hy: float = lerpf(-sz.y * 0.35, sz.y * 0.45, p / 0.4)
+			node.draw_line(Vector2(0, hy - 3.0), Vector2(0, hy + 3.0), Color(r[0], sin(PI * p / 0.4) * 0.8 * fk), 1.0)
+		node.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	# wisps peeling off the rear folds
+	for w in sp_wisps:
+		var k: float = w.a / w.life
+		var rr: float = 2.6 * (1.0 - k) + 0.8
+		node.draw_texture_rect(soft, Rect2(w.x - rr, w.y - rr, rr * 2.0, rr * 2.0), false, Color(r[1] if k < 0.4 else r[2], 0.5 * (1.0 - k) * fk))
+	# the plasma spray where a slug strikes: short streaks thrown back and aside from the hit, and a quick burst
+	for e in sp_sprays:
+		var k: float = (g.t - e.t0) / 0.2
+		if k < 0.0 or k >= 1.0: continue
+		var c := Vector2(e.x, e.y)
+		var rb: float = (5.0 + 7.0 * k) * (1.3 if e.big else 1.0)
+		node.draw_texture_rect(soft, Rect2(c.x - rb, c.y - rb, rb * 2.0, rb * 2.0), false, Color(r[1], 0.7 * (1.0 - k) * fk))
+		node.draw_texture_rect(soft, Rect2(c.x - rb * 0.4, c.y - rb * 0.4, rb * 0.8, rb * 0.8), false, Color(r[0], (1.0 - k) * fk))
+		for i in (7 if e.big else 5):
+			var a: float = e.a + PI + (i - (3.0 if e.big else 2.0)) * 0.42 + sin(e.seed + i * 1.7) * 0.2
+			var len: float = (6.0 + 5.0 * absf(sin(e.seed * 3.0 + i))) * (0.4 + 0.6 * k) * (1.4 if e.big else 1.0)
+			var d := Vector2(cos(a), sin(a))
+			var p0 := c + d * len * 0.35 * k
+			node.draw_line(p0, c + d * len, Color(r[0] if i % 2 == 0 else r[1], 0.9 * (1.0 - k) * fk), 1.0)
+
+func _spread_spray(s) -> void:
+	if demo or sp_sprays.size() >= 40: return
+	sp_sprays.append({"x": s.x, "y": s.y, "a": atan2(-s.vy, -s.vx) + PI, "t0": g.t, "big": s.kind == "lance", "seed": sp_rng.randf() * TAU})
+	var r := ramp()
+	for i in 2:
+		g.part(s.x, s.y, sp_rng.randf_range(-50.0, 50.0), sp_rng.randf_range(20.0, 80.0), 0.22, 1.0, "ember", r[0] if i == 0 else r[1])
+
+func _spread_tick(dt: float) -> void:
+	if g.weapons_art_d:
+		spread_art = 1
+		g.weapons_art_d = false
+	for w in sp_wisps:
+		w.a += dt
+		w.x += w.vx * dt
+		w.y += w.vy * dt
+		w.vx *= 1.0 - 3.0 * dt
+	sp_wisps = sp_wisps.filter(func(w): return w.a < w.life)
+	sp_sprays = sp_sprays.filter(func(e): return g.t - e.t0 < 0.2)
+	if demo: return
+	for s in g.bolts:
+		if s.kind != "wing" and s.kind != "lance": continue
+		if sp_rng.randf() > (0.5 if s.kind == "lance" else 0.3) * 60.0 * dt: continue
+		var u := Vector2(s.vx, s.vy).normalized()
+		var n := Vector2(-u.y, u.x)
+		var hy: float = 18.0 if s.kind == "lance" else 15.0     # about the slug's half length, world units
+		var hx: float = 4.5 if s.kind == "lance" else 3.5
+		var sd := -1.0 if sp_rng.randf() < 0.5 else 1.0
+		var at: Vector2 = Vector2(s.x, s.y) - u * hy + n * sd * hx
+		var vel: Vector2 = -u * sp_rng.randf_range(30.0, 70.0) + n * sd * sp_rng.randf_range(15.0, 40.0)
+		sp_wisps.append({"x": at.x, "y": at.y, "vx": vel.x, "vy": vel.y, "a": 0.0, "life": sp_rng.randf_range(0.18, 0.32)})
+	if sp_wisps.size() > 140: sp_wisps = sp_wisps.slice(sp_wisps.size() - 140)
+
+func draw_spread_label() -> void:
+	if idx != 0 or not g.spread2 or g.t - sp_label_t > 1.6: return
+	var txt := "SPREAD: %s  (F3)" % ("PLUMAGE PRESSURE" if spread_art == 0 else "LIQUID RADIANCE")
+	g.draw_string(ThemeDB.fallback_font, Vector2(g.pan + 6.0, g.H - 20.0), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(1, 1, 1, 0.9))

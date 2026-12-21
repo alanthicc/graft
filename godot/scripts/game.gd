@@ -584,6 +584,10 @@ func _input(ev: InputEvent) -> void:
 
 func _unhandled_input(ev: InputEvent) -> void:
 	if ev is InputEventKey and menus != null and menus.key(ev): return
+	# F3 in play on SPREAD: Plumage Pressure / Liquid Radiance A/B (looks only)
+	if ev is InputEventKey and ev.pressed and not ev.echo and ev.keycode == KEY_F3 and mode == "play" and spread2 and weapons != null and weapons.idx == 0:
+		weapons.spread_toggle()
+		return
 	if ev is InputEventKey and ev.pressed and not ev.echo and (ev.keycode == KEY_F11 or (ev.keycode == KEY_ENTER and ev.alt_pressed)):
 		var fs := DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if fs else DisplayServer.WINDOW_MODE_FULLSCREEN)
@@ -700,6 +704,8 @@ func _ready() -> void:
 			talon_beam = true
 		elif a == "--talonr2": talon_r2 = true
 		elif a == "--shear2": shear2 = true
+		elif a == "--nospread2": spread2 = false
+		elif a == "--spreadliquid": weapons_art_d = true
 		elif a == "--noshear2":
 			shear2 = false
 			shear2_hit = false
@@ -2635,6 +2641,8 @@ var energy_on := true
 var gun_fx := false           # gun look proofs (#17 notes 33-41): --gunfx, test only until Pat picks each family (SHEAR now)
 var talon_fx := true          # the new TALON look (team-agreed, Pat flies it in the Dec 19 build): --notalonfx for the old one
 var talon_beam := true        # (default on from Dec 20 build; --notalonbeam for the old spears) TALON Focus as one continuous swaying beam through the spears in flight (Pat Dec 20 9:18 AM): --talonbeam
+var weapons_art_d := false
+var spread2 := true          # SPREAD Plumage Pressure (ChatGPT's A+D hybrid, Pat Dec 20 18:17 CST); F3 in play swaps to pure D; --nospread2 for the old bolts, --spreadliquid starts on D
 var shear2 := true           # (on from Dec 20 11:11 AM build, Pat 'sure lets see it'; --noshear2 for today's) SHEAR redesign look (Pat notes 37-38, Dec 20): sickle-blade fan, energy sword on Focus: --shear2
 var sword_len_test: Array = []
 var bot_park := false    # test: --botpark, the bot holds the bottom centre (it still dodges; with --god it never moves)
