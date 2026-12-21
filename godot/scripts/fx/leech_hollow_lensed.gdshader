@@ -88,16 +88,13 @@ void fragment() {
 	vec2 tangent = vec2(-ellipse_normal.y, ellipse_normal.x) / max(length(ellipse_normal), 0.000001);
 	if (length(tangent) < 0.5) { tangent = vec2(1.0, 0.0); }
 
-	// Independent screen-space sky. The lens adds a local, very slow sweep, not a texture glued to Hunter.
+	// Pat note86 (Dec 21): no stretching of the stars inside; the field moves instead. Plain round stars in three
+	// layers drifting down at different speeds (flying through open space), still a window onto its own sky.
 	vec2 sky = screen_origin + UV * logical_size;
-	float sweep = (0.020 + 0.010 * sin(clock * 0.34)) * lens * soft;
-	sky += vec2(-p.y, p.x) * sweep;
-	float stars = star_layer(sky, 10.0, 0.78, 1.7, tangent, lens)
-		+ 0.45 * star_layer(sky * 1.35 + vec2(41.0, 76.0), 8.0, 0.83, 9.4, tangent, lens);
-	// A very sparse population of magnified background stars is revealed near the tear.
-	// Larger cells allow distinct tiny arcs without crossing the star-cell boundary.
-	stars += 0.78 * smoothstep(0.20, 0.80, lens) * star_layer(sky + vec2(17.0, 39.0), 16.0, 0.66, 6.3, tangent, lens);
-
+	vec2 no_t = vec2(1.0, 0.0);
+	float stars = star_layer(sky + vec2(0.0, -clock * 16.0), 10.0, 0.78, 1.7, no_t, 0.0)
+		+ 0.45 * star_layer(sky * 1.35 + vec2(41.0, 76.0 - clock * 30.0), 8.0, 0.83, 9.4, no_t, 0.0)
+		+ 0.60 * star_layer(sky * 0.8 + vec2(17.0, 39.0 - clock * 7.0), 13.0, 0.84, 6.3, no_t, 0.0);
 	// Slow glints confined to existing folds; same pigment and silver-violet ramp.
 	float side = smoothstep(0.36, 0.64, raw.x);
 	float flow = 0.5 + 0.5 * sin(u.y * 10.0 + clock * (0.63 + depth * 0.05) + side * 2.8);
@@ -105,14 +102,14 @@ void fragment() {
 	float response = intake * flash_k * (0.10 + 0.15 * flow);
 	float gain = mix(1.0, fold_gain + 0.14 * flow * soft + response, light);
 	vec3 silver = mix(art.rgb * gain, vec3(edge_value) * gain, light * 0.14);
+	// Pat note86: light stretched along the edges of the folds: long hot streaks running round the rim
+	float ang = atan(p.x, -p.y);
+	float streak = pow(0.5 + 0.5 * sin(ang * 5.0 - clock * 1.9 + side * 1.3 + u.y * 9.0), 14.0)
+		+ 0.7 * pow(0.5 + 0.5 * sin(ang * 3.0 + clock * 1.35 + 2.0 - u.y * 6.0), 16.0);
+	float edge_light = smoothstep(0.10, 0.45, edge_value);
+	silver += vec3(0.93, 0.91, 1.0) * streak * edge_light * (0.55 + 0.35 * depth / 3.0) * soft;
 	vec3 rgb = clamp(silver + stars * dark_interior * vec3(0.78, 0.83, 0.94), 0.0, 1.0);
-
-	// One restrained optical echo extending only a few pixels outside the material rim.
-	// Composite beneath the normal-alpha mantle; never a continuous glowing shield.
+	// Pat note86: the soft optical echo outside the rim is gone (it read as stray lines round the Hollow)
 	float alpha = smoothstep(0.025, 0.98, art.a) * f;
-	float echo = smoothstep(0.12, 0.90, inside) * (1.0 - smoothstep(0.02, 0.55, art.a));
-	float echo_alpha = echo * f * (0.055 + 0.016 * flow) * soft;
-	float out_alpha = alpha + echo_alpha * (1.0 - alpha);
-	vec3 out_rgb = (rgb * alpha + vec3(0.46, 0.37, 0.61) * echo_alpha * (1.0 - alpha)) / max(out_alpha, 0.00001);
-	COLOR = vec4(out_rgb, out_alpha);
+	COLOR = vec4(rgb, alpha);
 }

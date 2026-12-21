@@ -6,13 +6,15 @@ extends RefCounted
 ## by), joined down to the next newer shot of its lane and, for the newest, to a root on the mantle's upper rim
 ## (Focus) or at the Hunter's flank (open fire). No RNG, no nodes, no state the sim reads.
 ## A thread snaps free and recoils on a hit, on Focus release and on death. Rollback: --noleechribbons.
+## Pat notes 87-88 (Dec 21): wide flat ribbons like the Hollow's folds, black inside with stars, silver edges that
+## twist edge-on and carry stretched light, reaching the full height of the screen (not a short-range weapon).
 
 const MANTLE_ART := preload("res://art/fx_leech_hollow_mantle.png")
 const SPEED := 880.0            # LEECH heads climb at 840-980 px/s; used only to space the samples
 const GAP := 0.2                # two shots of one lane fired more than this apart are not joined
 const RECOIL := 0.15            # how long a freed thread takes to snap back and fade
-const FADE_NEAR := 70.0         # full strength this far above the root...
-const FADE_FAR := 390.0         # ...gone by here (open fire: shorter, see _far)
+const JOIN := 30.0              # the newest piece leaves its path this far above the root and curves into the fold
+const DT_STAR := 0.0085         # one star place along a path every ~7.5 px (stable: keyed to the shot's own flight)
 # the mantle's silver-violet ramp (sampled from fx_leech_hollow_mantle.png's lit folds, with the shader's fold gain)
 const C_CORE := Color(0.025, 0.012, 0.045)
 const C_DEEP := Color(0.24, 0.16, 0.33)
@@ -115,23 +117,59 @@ func _rim_from_art(s, lane: int, p: Vector2, hl) -> Vector2:
 	var v := _top(u) + 0.02
 	return p + Vector2((u - 0.5) * span.x, (v - 0.46) * span.y)
 
-# one shot's piece of its lane's thread, head first: back along its own path to the next newer shot of the lane
-# (pulled onto that shot's head so the thread is unbroken), or to the root, or, with neither, a short free tail
-func piece(s, tail_to, tau_end: float, root_y: float) -> Dictionary:
+# one shot's piece of its lane's ribbon, head first. mode "mate": back along its own path to the next newer shot of
+# the lane (pulled onto that shot's head so the ribbon is unbroken); "root": the newest, down its path to JOIN above
+# the root, then a curve into the fold; "free": a short loose tail. Stars ride the path part, keyed to the shot.
+func piece(s, mode: String, tail_to: Vector2, tau_end: float, root: Vector2) -> Dictionary:
 	var t0: float = s.age
 	var t1 := clampf(tau_end, 0.0, t0)
-	if tail_to == null:
-		t1 = maxf(0.0, t0 - 0.11)
-	var n := clampi(int(ceil((t0 - t1) * SPEED / 9.0)), 1, 18)
+	if mode == "free": t1 = maxf(0.0, t0 - 0.11)
 	var pts := PackedVector2Array()
+	var y0: float = s.y - s.vy * s.age
+	if mode == "root":
+		t1 = clampf((root.y - JOIN - y0) / s.vy, 0.0, t0)
+	var n := clampi(int(ceil((t0 - t1) * SPEED / 9.0)), 1, 24)
+	if t0 - t1 < 0.004: n = 0
 	for k in n + 1:
-		pts.append(path_at(s, lerpf(t0, t1, float(k) / n)))
-	if tail_to != null:
-		var off: Vector2 = tail_to - pts[n]
+		pts.append(path_at(s, lerpf(t0, t1, float(k) / maxf(1.0, n))))
+	var off := Vector2.ZERO
+	if mode == "mate" and n > 0:
+		off = tail_to - pts[n]
 		for k in n + 1:
 			var q := float(k) / n
 			pts[k] += off * q * q
-	return {"pts": pts, "free": tail_to == null, "root_y": root_y, "lane": lane_of(s), "depth": int(s.depth), "sd": float(s.sd)}
+	# the stars inside: fixed places along the path it flew, so they don't swim as the ribbon grows
+	var stars: Array = []
+	if n > 0:
+		var seed := fposmod(y0 * 0.731 + lane_of(s) * 13.17 + float(s.sd) * 3.3, 1000.0)
+		var i0 := int(ceil(t1 / DT_STAR))
+		var i1 := int(floor(t0 / DT_STAR))
+		for i in range(i0, i1 + 1):
+			var h := _hash(seed, i)
+			if h < 0.42: continue
+			var ts := i * DT_STAR
+			var c := path_at(s, ts)
+			if mode == "mate":
+				var q := (t0 - ts) / maxf(0.0001, t0 - t1)
+				c += off * q * q
+			stars.append(Vector4(c.x, c.y, (_hash(seed + 7.1, i) - 0.5) * 1.5, h))
+	if mode == "root":
+		# the curve out of the fold: leaves the rim heading up, meets the path going its way
+		var a: Vector2 = pts[pts.size() - 1] if pts.size() > 0 else Vector2(s.x, s.y)
+		var dir := Vector2(0, 1)
+		if pts.size() >= 2: dir = (pts[pts.size() - 1] - pts[pts.size() - 2]).normalized()
+		var c1 := a + dir * 12.0
+		var c2 := root + Vector2(0, -14.0)
+		var m := 8
+		for k in range(1 if pts.size() > 0 else 0, m + 1):
+			var q := float(k) / m
+			var r := 1.0 - q
+			pts.append(a * r * r * r + c1 * 3.0 * r * r * q + c2 * 3.0 * r * q * q + root * q * q * q)
+	return {"pts": pts, "stars": stars, "mode": mode, "root_y": root.y, "lane": lane_of(s), "depth": int(s.depth),
+		"sd": float(s.sd), "fk": bool(s.fk), "lead": false}
+
+static func _hash(seed: float, i: int) -> float:
+	return fposmod(sin(seed * 12.9898 + i * 78.233) * 43758.5453, 1.0)
 
 # ---------------------------------------------------------------- events
 
@@ -142,28 +180,36 @@ func note_hit(s, wp, clock: float) -> void:
 func _free(s, wp, clock: float) -> void:
 	s.rf = true
 	var root := root_for(s, wp)
-	var pc := piece(s, null, 0.0, root.y)
+	var pc := piece(s, "free", Vector2.ZERO, 0.0, root)
 	pc["t"] = clock
+	pc["lead"] = true
 	if recoils.size() >= 48: recoils.pop_front()
 	recoils.append(pc)
 
 # ---------------------------------------------------------------- drawing
 
-func _far(s) -> float:
-	return FADE_FAR if s.fk else 240.0
+# half width of a lane's ribbon (logical px): the apex widest, the braid two narrower bands round each other
+static func half_w(lane: int, depth: int) -> float:
+	match lane:
+		0: return 8.5
+		1: return 3.6 + 0.5 * depth
+		2, 3: return 5.0 + 0.9 * depth
+	return 4.0 + 0.6 * depth
 
-static func strands(lane: int, depth: int) -> int:
-	if lane == 0: return 3                        # the apex: heaviest
-	if lane == 1: return 2                        # the centre braid: two twisting
-	if lane >= 4: return 1 if depth < 3 else 2
-	return clampi(depth, 1, 3)
+static func bands(lane: int) -> int:
+	return 2 if lane == 1 else 1
 
-static func body_w(lane: int) -> float:
-	return [2.6, 1.7, 1.9, 1.9, 1.5, 1.5][lane]
+# how strongly a ribbon shows this far above its root: it reaches the top of the screen, only easing a little
+static func _reach(d: float) -> float:
+	return 1.0 - 0.3 * smoothstep(160.0, 640.0, d)
+
+# the ribbon turning: full width face-on, a bright edge where it turns edge-on (continuous across pieces: world y)
+static func twist(y: float, clock: float, lane: int, band: int) -> float:
+	return 0.42 + 0.58 * absf(cos(y * 0.04 + clock * 2.4 + lane * 1.1 + band * 1.6))
 
 func draw_all(node: CanvasItem, wp, clock: float, origin: Vector2, flash_k: float) -> void:
 	var gg = wp.g
-	# Focus let go, or the ship died: every thread still tied to the old root snaps free
+	# Focus let go, or the ship died: every ribbon still tied to the old root snaps free
 	var foc: bool = gg.focus
 	var alive: bool = gg.alive
 	if foc != was_focus or (was_alive and not alive):
@@ -173,118 +219,156 @@ func draw_all(node: CanvasItem, wp, clock: float, origin: Vector2, flash_k: floa
 	was_focus = foc
 	was_alive = alive
 	node.draw_set_transform(origin)
-	var mate := {}     # lane -> the newer shot already drawn
+	# newest first: each shot's piece reaches down to the shot below it; a head no older piece reaches is the lane's tip
+	var pieces: Array = []
+	var mate := {}
+	var mate_pc := {}
 	var i: int = gg.bolts.size() - 1
 	while i >= 0:
 		var s = gg.bolts[i]
 		i -= 1
-		if (s.kind != "leech" and s.kind != "leechmaw") or s.dead: continue
+		if (s.kind != "leech" and s.kind != "leechmaw") or s.dead or s.rf: continue
 		var lane := lane_of(s)
 		var root := root_for(s, wp)
-		if s.rf:
-			_head(node, s, lane, 1.0, flash_k)
-			continue
-		var tail_to = null
-		var tau_end := 0.0
 		var m = mate.get(lane)
+		var pc: Dictionary
 		if m != null and m.fk == s.fk and s.age - m.age < GAP and s.age > m.age:
-			tail_to = Vector2(m.x, m.y)
-			tau_end = m.age
-		elif m == null and s.age < GAP:
-			# the newest of its lane: down to where the path crosses the root's height, then onto the root
-			var y0: float = s.y - s.vy * s.age
-			var tr := clampf((root.y - 3.0 - y0) / s.vy, 0.0, s.age)
-			if s.y < root.y - 4.0:
-				tail_to = root
-				tau_end = tr
+			pc = piece(s, "mate", Vector2(m.x, m.y), m.age, root)
+			mate_pc[lane]["lead"] = false
+		elif m == null and s.age < GAP and s.y < root.y - 4.0:
+			pc = piece(s, "root", Vector2.ZERO, 0.0, root)
+		else:
+			pc = piece(s, "free", Vector2.ZERO, 0.0, root)
+		pc["lead"] = true
 		mate[lane] = s
-		var pc := piece(s, tail_to, tau_end, root.y)
-		_strand_set(node, pc, clock, 1.0, flash_k, _far(s), 0.0)
-		_head(node, s, lane, _fade(root.y - s.y, _far(s)), flash_k)
+		mate_pc[lane] = pc
+		pieces.append(pc)
+	var tri := PackedVector2Array()
+	var tcol := PackedColorArray()
+	var star := PackedVector2Array()
+	var scol := PackedColorArray()
+	var edges: Array = []
+	for pc in pieces:
+		_ribbon(pc, clock, 1.0, flash_k, 0.0, tri, tcol, star, scol, edges)
 	var keep: Array = []
 	for pc in recoils:
 		var u := clampf((clock - float(pc.t)) / RECOIL, 0.0, 1.0)
 		if u >= 1.0: continue
 		keep.append(pc)
-		_strand_set(node, pc, clock, pow(1.0 - u, 1.5), flash_k, FADE_FAR, u)
+		_ribbon(pc, clock, pow(1.0 - u, 1.5), flash_k, u, tri, tcol, star, scol, edges)
 	recoils = keep
+	var item := node.get_canvas_item()
+	if tri.size() >= 3:
+		var idx := PackedInt32Array()
+		idx.resize(tri.size())
+		for k in tri.size(): idx[k] = k
+		RenderingServer.canvas_item_add_triangle_array(item, idx, tri, tcol)
+	for e in edges:
+		node.draw_polyline_colors(e[0], e[1], e[2], true)
+	if star.size() >= 3:
+		var sidx := PackedInt32Array()
+		sidx.resize(star.size())
+		for k in star.size(): sidx[k] = k
+		RenderingServer.canvas_item_add_triangle_array(item, sidx, star, scol)
+	for pc in pieces:
+		if pc.lead and pc.pts.size() >= 2: _head(node, pc, flash_k)
 
-static func _fade(d: float, far: float) -> float:
-	return 1.0 - smoothstep(FADE_NEAR, far, d)
-
-# a piece drawn as 1-3 twisting strands: a near-black body with the fold's silver light on one edge and its violet
-# on the other, a slow travelling glint, thinner the further it reaches; recoil (u > 0) eats it from the head end
-# and curls the freed end back toward its side
-func _strand_set(node: CanvasItem, pc: Dictionary, clock: float, alpha: float, flash_k: float, far: float, u: float) -> void:
+# one piece as a flat ribbon: a black band (the Hollow's own dark) between a silver edge and a violet edge, light
+# stretched along the edges and gathering where the band turns edge-on, stars in the open band. Recoil (u > 0) eats it
+# from the head end and curls the freed end toward its side.
+func _ribbon(pc: Dictionary, clock: float, alpha: float, flash_k: float, u: float, tri: PackedVector2Array,
+		tcol: PackedColorArray, star: PackedVector2Array, scol: PackedColorArray, edges: Array) -> void:
 	var src: PackedVector2Array = pc.pts
 	var n := src.size()
 	if n < 2 or alpha <= 0.01: return
 	var first := 0
 	if u > 0.0: first = mini(n - 2, int(floor(u * (n - 1) * 0.75)))
 	var lane: int = pc.lane
-	var ns := strands(lane, pc.depth)
-	var free: bool = pc.free
+	var mode: String = pc.mode
 	var root_y: float = pc.root_y
-	# cumulative length from the head, for the envelopes and the travelling light
+	var lead: bool = pc.lead
+	var wscale := 1.0 if pc.fk else 0.72
+	var ascale := 1.0 if pc.fk else 0.8
+	var hw0 := half_w(lane, pc.depth) * wscale
+	var nb := bands(lane)
+	var curl_sd: float = pc.sd if pc.sd != 0.0 else (1.0 if lane % 2 == 1 else -1.0)
 	var hs := PackedFloat32Array()
 	hs.resize(n)
 	hs[0] = 0.0
 	for k in range(1, n):
 		hs[k] = hs[k - 1] + src[k].distance_to(src[k - 1])
 	var L: float = hs[n - 1]
-	if L < 2.0: return
-	var dmid := root_y - src[n / 2].y
-	var wk := lerpf(1.0, 0.42, clampf(dmid / 320.0, 0.0, 1.0))
-	var w: float = body_w(lane) * wk / (1.0 if ns == 1 else 0.82)
-	var spread := 1.2 + 0.45 * float(pc.depth) + (0.6 if lane == 0 else 0.0)
-	var curl_sd: float = pc.sd if pc.sd != 0.0 else (1.0 if lane % 2 == 1 else -1.0)
-	for j in ns:
-		var body := PackedVector2Array()
-		var lit := PackedVector2Array()
-		var dim := PackedVector2Array()
-		var cb := PackedColorArray()
-		var cl := PackedColorArray()
-		var cd := PackedColorArray()
+	if L < 1.5: return
+	for b in nb:
+		var lp := PackedVector2Array()
+		var rp := PackedVector2Array()
+		var lc := PackedColorArray()
+		var rc := PackedColorArray()
+		var prev_l := Vector2.ZERO
+		var prev_r := Vector2.ZERO
+		var prev_a := 0.0
 		for k in range(first, n):
 			var p: Vector2 = src[k]
-			var tng: Vector2 = (src[mini(k + 1, n - 1)] - src[maxi(k - 1, 0)])
+			var tng: Vector2 = src[mini(k + 1, n - 1)] - src[maxi(k - 1, 0)]
 			var nrm := Vector2(-tng.y, tng.x).normalized() if tng.length() > 0.01 else Vector2.RIGHT
 			var h: float = hs[k]
-			# alive between its two fixed ends: the head stays on the hit point, the tail on the next head / the root
-			var env := minf(1.0, h / 22.0) * (1.0 if free else minf(1.0, (L - h) / 22.0))
-			var wav := sin(h * 0.075 - clock * 6.5 + lane * 1.3) * 1.5 * env
-			var tw := 0.0
-			if ns > 1: tw = sin(h * 0.12 - clock * 5.0 + j * TAU / ns + lane * 0.9) * spread * env
-			var c := p + nrm * (wav + tw)
+			var c := p
+			if nb > 1:
+				# the braid: two bands winding round each other
+				c += nrm * sin(p.y * 0.07 + clock * 3.0 + b * PI) * hw0 * 0.75
 			if u > 0.0:
 				var q := 1.0 - float(k - first) / maxf(1.0, n - 1 - first)
 				c += Vector2(curl_sd * 7.0 * u * q * q, 5.0 * u * q)
-			var d := root_y - c.y
-			var a := alpha * _fade(d, far)
-			if free: a *= clampf((L - h) / maxf(8.0, L * 0.6), 0.0, 1.0)
-			a *= clampf(h / 5.0 + 0.45, 0.0, 1.0)   # it narrows into the head rather than ending blunt
-			var glint := 0.5 + 0.5 * sin(h * 0.09 - clock * 9.0 + lane * 2.1 + j * 1.7)
-			var hot := (0.15 + 0.55 * glint * glint) * flash_k
-			body.append(c)
-			lit.append(c + nrm * w * 0.42)
-			dim.append(c - nrm * w * 0.42)
-			cb.append(Color(C_CORE, a * 0.9))
-			cl.append(Color(C_SILVER.lerp(C_HOT, hot), a * (0.62 + 0.3 * glint * flash_k)))
-			cd.append(Color(C_MID.lerp(C_DEEP, 0.4), a * 0.55))
-		if body.size() < 2: continue
-		node.draw_polyline_colors(body, cb, w, true)
-		node.draw_polyline_colors(dim, cd, 0.55, true)
-		node.draw_polyline_colors(lit, cl, 0.7, true)
+			var tw := twist(c.y, clock, lane, b)
+			# narrow into the lane's leading head, the root, and a free tail; full width everywhere else
+			var taper := 1.0
+			if lead: taper *= clampf(h / 14.0, 0.25, 1.0)
+			if mode == "root": taper *= clampf((L - h) / 18.0, 0.4, 1.0)
+			if mode == "free": taper *= clampf((L - h) / maxf(8.0, L * 0.7), 0.0, 1.0)
+			var hw := hw0 * tw * taper
+			var a := alpha * ascale * _reach(root_y - c.y)
+			if mode == "free": a *= clampf((L - h) / maxf(8.0, L * 0.5), 0.0, 1.0)
+			var lpt := c + nrm * hw
+			var rpt := c - nrm * hw
+			if k > first:
+				var ca := Color(C_CORE, prev_a * 0.9)
+				var cb := Color(C_CORE, a * 0.9)
+				tri.append_array(PackedVector2Array([prev_l, lpt, rpt, prev_l, rpt, prev_r]))
+				tcol.append_array(PackedColorArray([ca, cb, cb, ca, cb, ca]))
+			prev_l = lpt
+			prev_r = rpt
+			prev_a = a
+			# light stretched along the edges (streaks running up the ribbon), brightest where it turns edge-on
+			var streak := pow(0.5 + 0.5 * sin(c.y * 0.055 + clock * 8.0 + lane * 2.3 + b * 2.0), 10.0)
+			var on_edge := 1.0 - (tw - 0.42) / 0.58
+			var hot := clampf((0.18 + 0.45 * on_edge + 0.9 * streak) * flash_k, 0.0, 1.0)
+			lp.append(lpt)
+			rp.append(rpt)
+			lc.append(Color(C_SILVER.lerp(C_HOT, hot), a * (0.75 + 0.25 * hot)))
+			rc.append(Color(C_MID.lerp(C_SILVER, 0.5 * hot), a * (0.55 + 0.3 * hot)))
+		if lp.size() >= 2:
+			edges.append([lp, lc, 0.9])
+			edges.append([rp, rc, 0.7])
+	# the stars in the open band (only where it is face-on enough to have an inside)
+	if u >= 0.5: return
+	for st0 in pc.stars:
+		var st: Vector4 = st0
+		var c := Vector2(st.x, st.y)
+		var tw := twist(c.y, clock, lane, 0)
+		var hw := hw0 * tw
+		if hw < 2.0: continue
+		var nrm := Vector2(1, 0)
+		var pos := c + nrm * st.z * hw * 0.7
+		var a := alpha * ascale * _reach(root_y - c.y) * (0.35 + 0.6 * st.w) * (1.0 - u * 2.0)
+		var r := 0.45 + 0.35 * st.w
+		var col := Color(0.82, 0.86, 0.97, a)
+		star.append_array(PackedVector2Array([pos + Vector2(-r, 0), pos + Vector2(0, -r), pos + Vector2(r, 0), pos + Vector2(-r, 0), pos + Vector2(r, 0), pos + Vector2(0, r)]))
+		scol.append_array(PackedColorArray([col, col, col, col, col, col]))
 
-# the head: where the shot is and what it hits. A small tapered barb, its tip the only hot point on the thread
-func _head(node: CanvasItem, s, lane: int, a: float, flash_k: float) -> void:
-	if a <= 0.02: return
-	var h := Vector2(s.x, s.y)
-	var back := path_at(s, maxf(0.0, s.age - 0.008)) - h
-	if back.length() < 0.5: back = Vector2(0, 6)
-	back = back.normalized()
-	var big := 1.5 if lane == 0 else 1.0
-	var b := h + back * 6.0 * big
-	node.draw_line(b, h, C_CORE * Color(1, 1, 1, 0.9 * a), 2.0 * big, true)
-	node.draw_line(b, h, Color(C_SILVER, 0.8 * a), 0.7, true)
-	node.draw_circle(h, 0.9 * big, Color(C_HOT, (0.55 + 0.35 * flash_k) * a))
+# the leading head of a lane, where the ribbon narrows to a point: a small hot tip at the hit point
+func _head(node: CanvasItem, pc: Dictionary, flash_k: float) -> void:
+	var h: Vector2 = pc.pts[0]
+	var a := _reach(pc.root_y - h.y) * (1.0 if pc.fk else 0.8)
+	var big := 1.4 if pc.lane == 0 else 1.0
+	node.draw_circle(h, 1.1 * big, Color(C_CORE, 0.9 * a))
+	node.draw_circle(h, 0.7 * big, Color(C_HOT, (0.55 + 0.35 * flash_k) * a))
