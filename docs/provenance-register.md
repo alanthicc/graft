@@ -77,3 +77,29 @@ confirmation.
 Next fill: per-family master path + Pat approval commit for shipped art,
 per-track music generation record, voice tool/terms, ElevenLabs SFX record
 when it lands. Unknown stays unknown until evidence exists.
+
+## Evidence links (Muse, 2026-12-21, base `87e3b77b`)
+
+Integration/approval evidence found in repo history and the design table.
+An integration commit proves when an asset entered production and who
+processed it; it does **not** verify the underlying generation tool's terms
+or grant commercial rights. Rows without a licence file stay `unverified`.
+
+| Family / asset | Evidence | What it proves | Still missing |
+|---|---|---|---|
+| Gunship v02 native cells `godot/art/bio_mg2_*` | `736881f23` (2026-12-21, native 216x300 from registered master, lab `87b31b0f`); #17 `7921279798` archive SHA + checks, `7921354246` director accept-to-test | Registered master exists, native derivation, Pat ruled fidelity repair not redesign | Master generation tool/terms record |
+| Pod v04 / Spear v06 / Lancer v01 `bio_pod_*`, `bio_pv_*` | `027dd175f` (2026-12-18, Codex Foundry packages, Pat enemy colours); Pat-confirmed per #17 rollout record | Foundry package provenance, Pat colour direction | Master tool/terms per family |
+| Diver banks `bio_dv_*` | `78be7739a` + recolor `d21553de9` (2026-12-18) | Kagura bank frames + spire recolor in production | Master tool/terms |
+| Ossuary `bio_os_*` | `faf1aa9d8` (2026-12-18 mid-boss integration) | Production integration date | Master path/tool; HO-07 contract `8fd7a1b` is encounter spec, not art provenance |
+| Pale Admiral `bio_adm2_*` | `9c18802ce` (2026-12-18 end-boss integration) | Production integration date | Master path/tool/terms |
+| Planet background `bio_pl_*` | `dab7d2a56` (2026-12-18) | Production integration date | Master path/tool/terms |
+| Reticle `godot/art/bio_reticle.png` | `e8f59f282` (2026-12-18, Pat Gemini chevron sheet, 24 frames) | Creator/tool named in commit: Pat + Gemini | Gemini terms record for commercial use |
+| Music `bio2.mp3`, `boss.mp3` | `932ac5e5d` (2026-12-18 sound/music integration) | Wired into Godot at that commit | Per-track generation tool/prompt/terms |
+| Music `title.mp3` | `2b33740fd` (2026-12-18) | Wired with title screen | Generation record |
+| Announcer `vo_*.mp3` | `65f7ba2b6` (2026-12-19, all recorded voice clips + hooks) | Clip set complete at that commit | Voice identity, generation/recording tool, terms |
+| Fonts Barlow Condensed + IBM Plex Mono | `c9d03005e` (2026-12-17, Pat picked) + OFL texts in `docs/licenses/` | Licence files in repo, Pat selection | Keep OFL texts in any distribution; embed subset record when Godot embedding lands |
+| HOLLOW gun name (display) | Pat ruling relayed #17 `7921606419`; rename branch `muse/hollow-rename-v2` `70120ea` | Name is Pat-approved, internal id unchanged | Fold-in commit when Claude merges |
+
+Release gate unchanged: nothing above upgrades an `unverified` row. The
+missing column is the HO-11 work list; Pat/source-owner confirmation or a
+licence file is the only way a row closes.
