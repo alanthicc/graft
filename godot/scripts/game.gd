@@ -115,6 +115,7 @@ class Bolt:
 	var focus_flag: bool = false
 	var fk: bool = false               # Focus held when it was fired: its energy bolt keeps that size in flight
 	var braid: bool = false            # the LEECH centre helix
+	var rf: bool = false               # LEECH thread snapped free (hit, Focus let go, death): looks only
 	var hot: bool = false
 	var big: bool = false              # the PEARL heavy dart
 	var charged: bool = false          # every sixth TALON spear

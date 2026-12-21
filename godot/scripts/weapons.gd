@@ -31,6 +31,14 @@ var filament_on := not OS.get_cmdline_user_args().has("--noleechfilaments")
 func _filaments_enabled() -> bool:
 	return idx == 5 and filament_on and g.leech2 and g.hollow_on
 
+# Pat note83 (Dec 21): connected threads out of the Hollow in place of the per-shot filament flipbook (visual only;
+# --noleechribbons brings the flipbook back)
+var ribbon_fx = preload("res://scripts/fx/leech_ribbons.gd").new()
+var ribbon_on := not OS.get_cmdline_user_args().has("--noleechribbons")
+
+func _ribbons_enabled() -> bool:
+	return ribbon_on and _filaments_enabled()
+
 # name, hangar lines, ramp, muzzle shape [spike, splay], Focus speed (HTML SHIP_FOCUS: the ship followed the gun)
 const WPN := [
 	{"name": "SPREAD", "a": "A wide fan of bolts.", "b": "Focus pinches it tight. A heavy lance at full graft.",
@@ -87,6 +95,7 @@ func reset_run() -> void:
 	leech_depth = 0
 	leech_t = 0.0
 	filament_fx.hits.clear()
+	ribbon_fx.reset()
 	lock_on = null
 	pack_lock = null
 	lock_t = 0.0
@@ -1051,7 +1060,9 @@ func _land(s, f, dmg: float, big: bool) -> void:
 		_spread_spray(s)   # a short plasma spray where it strikes, no ring (Plumage Pressure, #17)
 		if g.lit_hits and g.menus.hit_light and g.hit_lights.size() < 12: g.hit_lights.append([s.x, s.y, _now(), ramp()[1], big])   # the hull still lights where it lands (note 24)
 		return
-	if _filaments_enabled() and not demo and s.kind in ["leech", "leechmaw"]:   # Pat note82: the twin base shot stays standard
+	if _ribbons_enabled() and s.kind in ["leech", "leechmaw"]:
+		ribbon_fx.note_hit(s, self, _now())   # the thread snaps free and recoils (looks only)
+	elif _filaments_enabled() and not demo and s.kind in ["leech", "leechmaw"]:   # Pat note82: the twin base shot stays standard
 		filament_fx.note_hit(s, _now())
 	g.splash(s.x, s.y, s.vx, s.vy, ramp(), big)
 
@@ -1272,7 +1283,10 @@ func draw_bolts() -> void:
 				g.draw_circle(c, 1.6, Color(r[0], fade))
 			"leech", "leechmaw":
 				_draw_leech(s, r)
-	if _filaments_enabled():
+	if _ribbons_enabled():
+		ribbon_fx.draw_all(g, self, _now(), _pn(), g.menus.flash_k() if g.menus != null else 1.0)
+		g.draw_set_transform(_pn())
+	elif _filaments_enabled():
 		filament_fx.draw_hits(g, _now(), _pn(), g.menus.flash_k() if g.menus != null else 1.0)
 	_draw_pk()
 	if g.talon_fx: _draw_strikes()
@@ -1290,6 +1304,7 @@ func _draw_filament(s) -> void:
 	filament_fx.draw_shot(g, s, _pn(), mantle_open, fk)
 
 func _draw_leech(s, r: Array) -> void:
+	if _ribbons_enabled(): return   # drawn together, lane by lane, after the shots (ribbon_fx.draw_all)
 	if _filaments_enabled():
 		_draw_filament(s)
 		return
