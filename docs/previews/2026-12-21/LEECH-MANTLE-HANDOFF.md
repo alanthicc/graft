@@ -1,0 +1,18 @@
+# LEECH / The Hollow — thin celestial mantle pass
+Pat approved the light/dark screenshot paintover, with **thinner folds to reveal more starfield**. This supersedes the first blobby shape only. Retain the current independent stars, timing, layering, intake behavior and all gameplay rules. The new look should read like folded space, not a shield or ordinary cloth.
+
+## Files and scope
+
+- `godot/art/fx_leech_hollow_mantle.png`: 320x640 RGBA, authored sinuous aperture, fully dark/opaque center with narrow silver/violet rim and transparent exterior. No baked stars, ship or bullets. Black should composite normally, not additively.
+- `godot/scripts/fx/leech_hollow_mantle.gdshader`: one sampled texture with smooth asymmetric UV deformation, independently phased side variation, procedural stationary starfield inside opaque dark pixels only, moving edge glints and restrained graft pulse. Wide, quiet center; the starfield is the show. No screen read. The generated texture is an authored silhouette + edge in one image, not individually rigged folds; the shader animates warping and glints over it.
+- `godot/scripts/fx/leech_hollow_mantle_fx.gd`: same API and 240x300 logical viewport as Claude's integrated version (heart at 0.5, 0.56); only shader and art resource differ. Adds no Game/runtime modifications; keep the old shader/wrapper for A/B.
+- `godot/tools/hollow_mantle_smoke.gd`: headless resource, bounds, open/close, reset test. Passed Godot 4.8 after asset import. Dummy renderer: shader runtime compilation, visuals including stars/glints and Windows timings NOT verified here.
+- `leech-hollow-mantle-alpha-proof.png`: half-resolution texture on dark and pale flat colors (NOT shader output; no stars baked). Paintover is a visual target not a captured frame.
+
+## Integrate
+Claude owns gameplay integration. Swap the preload from `leech_hollow_fx.gd` to `leech_hollow_mantle_fx.gd` behind a separate comparison flag if practical, e.g. `--nohollowmantle` retains first Hollow; existing `--nohollow` remains Devouring Wake. Same calls and draw order as before. Do not add a second viewport or draw the old effect simultaneously. No changes to gameplay collision, siphon, wave, bullets, damage, Frenzy, ship art, enemy ordering or camera. Keep `draw_texture_rect` exactly in existing underlay slot.
+
+Shader tunables: `mantle_size = vec2(136,190)` at full Focus D0, +6 width/+7 height per depth, shape itself ~90% of texture width. New narrower visible edges; mask is taller than first blob, tapered tip and asymmetric lower edge. At D3 ensure tip does not visually connect to outgoing shots, and cloak tail does not clip viewport (center heart at 0.46 of art height). If desired reduce height in-game to 170-180 or shift anchor down slightly; don't enlarge width to fix readability. `fold_gain = 1.28` base, slight animated highlights modulated by intake and FLASHES SOFT. Adjust gain/opacity rather than thickening, preserve starfield. Left and right flow independent and banking deforms tail. The thin authored contours should remain visible in darkness but not overpower hostile seeds. Star position samples screen coordinates as before, independent of deformation.
+
+## Evidence gate
+GPU render at D0/D3 Focus, pale and dark terrain, banked motion, release, edge of playfield, frenzy decay, dense shots, SOFT. Watch thin striations for pixel aliasing at 2 px/unit, use modest brightening if necessary. Check alpha blend and no black viewport box. Compare exact bot baseline with original as a visual-only change. Pat's approval after native motion footage. The new projectile concept (hungry threads) is a separate open exploration, not part of this integration.
