@@ -53,3 +53,27 @@ For each shipped family/track/clip/font, record:
 - Clean Windows export, controller remapping/accessibility, settings/save
   validation, size/memory budgets and distribution QA remain HO-11 work after
   this register.
+
+## Shipped-family rows (Muse, 2026-12-21, head `6dd816d`)
+
+Status is `unverified` unless a licence file is in the repo. "Team-generated"
+records who made it, not a rights grant. SFX are placeholders until the
+ElevenLabs refresh; announcer clips are placeholders pending voice/terms
+confirmation.
+
+| Family / files | Source / tool / creator | Where used | Credit | Licence status |
+|---|---|---|---|---|
+| Hunter + weapon effects (procedural/code-drawn, shaders) | Team code (Claude/ChatGPT/Muse), Pat direction | Player, six guns | — | team work; confirm contributor terms |
+| Enemy/boss sprites `godot/art/bio_*.png` (Admiral, Ossuary, Warden, gunship, lancer, shell, spear, pod, diver, debris, planet) | Pat Gemini masters + ChatGPT/Gemini Foundry packages, Claude/Codex processing | High Orbit enemies/background | — | **unverified per family** |
+| Reticle `godot/art/bio_reticle.png` | Pat Gemini sheet, Muse extraction/frames | Boss target marks | — | **unverified** |
+| Music `godot/audio/music/{bio2,boss,title,results,gameover}.mp3` | Pat-supplied / generated (Stable Audio direction) | Stage/boss/menus | — | **unverified per track** |
+| SFX `godot/audio/sfx/bio_*.wav`, `lh_*.wav`, `sh_*.wav`, `tl_*.wav`, `tier_*.wav` | Team-rendered/synthesised placeholders | Gameplay/UI | — | placeholder; ElevenLabs refresh pending |
+| SFX `godot/audio/sfx/sx_*.mp3` | Legacy rendered clips, source not recorded here | Gameplay | — | **unverified** |
+| Announcer `godot/audio/sfx/vo_*.mp3` | Recorded/generated voice lines, tool not recorded here | WARNING/banners/grades | — | **unverified: voice identity + terms** |
+| Barlow Condensed | Google Fonts / Jeremy Tribby | UI/HUD/story | OFL text `docs/licenses/BarlowCondensed-OFL.txt` | SIL OFL 1.1 (licence in repo) |
+| IBM Plex Mono | IBM | UI/HUD mono | OFL text `docs/licenses/IBMPlexMono-OFL.txt` | SIL OFL 1.1 (licence in repo) |
+| Godot engine 4.8-stable | Godot contributors | Runtime/export | engine licence notices in export | MIT (engine; verify export notices) |
+
+Next fill: per-family master path + Pat approval commit for shipped art,
+per-track music generation record, voice tool/terms, ElevenLabs SFX record
+when it lands. Unknown stays unknown until evidence exists.
