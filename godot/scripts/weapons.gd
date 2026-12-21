@@ -56,6 +56,16 @@ const WPN := [
 func _init(game) -> void:
 	g = game
 
+# the world-to-canvas offset for pieces that draw with their own transform: the view's pan and shake in play, none in
+# the hangar (the hangar draws with no pan; using the play pan there threw SHEAR's Focus blade off the ship, Pat Dec 21)
+# the clock the looks run on: the game clock in play; in the hangar the game clock stands still (no sim runs on the
+# title), so the show's own clock drives them (Pat Dec 21: SHEAR's Focus blade never rose in the hangar)
+func _now() -> float:
+	return g.menus.hg_t if demo and g.menus != null else g.t
+
+func _pn() -> Vector2:
+	return Vector2.ZERO if demo else Vector2(-round(g.pan), 0) + g.draw_sk
+
 func gun() -> Dictionary:
 	return WPN[idx]
 
@@ -200,7 +210,7 @@ func _pk_spear(x: float, y: float) -> bool:
 		return false
 	pk_rings.append({"x": x, "y": y + 6.0, "t": 0.0})
 	if g.talon_gem and tier() >= 2 and not demo:
-		halos.append({"x": x, "y": y - 8.0, "t0": g.t, "tier": tier()})
+		halos.append({"x": x, "y": y - 8.0, "t0": _now(), "tier": tier()})
 	pk_flash = PK_FLASH
 	return true
 
@@ -331,7 +341,7 @@ func _draw_hunter(s, r: Array) -> void:
 	var bv := Vector2(cos(body_a), sin(body_a))
 	var bn := Vector2(-bv.y, bv.x)
 	var close_k: float = clampf(1.0 - dist / 140.0, 0.0, 1.0)
-	var beat: float = (g.t if s.fk else s.age + s.ph * 0.1) * (12.0 + 10.0 * close_k)
+	var beat: float = (_now() if s.fk else s.age + s.ph * 0.1) * (12.0 + 10.0 * close_k)
 	# the capsule's tail (Pat note66): one continuous curve along the path it swam, fading in width and light to nothing
 	var path := PackedVector2Array([c - bv * hgt * 0.35 * sy])
 	for tp in s.trail: path.append(tp)
@@ -347,14 +357,14 @@ func _draw_hunter(s, r: Array) -> void:
 	var turn: float = absf(wrapf(s.hd - body_a, -PI, PI))
 	if s.trail.size() >= 3 and turn > 0.3:
 		var ghost: Vector2 = s.trail[2]
-		g.draw_set_transform(ghost + Vector2(-round(g.pan), 0) + g.draw_sk, s.hd + PI * 0.5, Vector2(sx, sy))
+		g.draw_set_transform(ghost + _pn(), s.hd + PI * 0.5, Vector2(sx, sy))
 		g.draw_texture_rect(tex, Rect2(-wid * 0.5, -hgt * 0.5, wid, hgt), false, Color(0.8, 0.75, 1.0, 0.22))
-	g.draw_set_transform(c + Vector2(-round(g.pan), 0) + g.draw_sk, s.hd + PI * 0.5, Vector2(sx, sy))
+	g.draw_set_transform(c + _pn(), s.hd + PI * 0.5, Vector2(sx, sy))
 	g.draw_texture_rect(tex, Rect2(-wid * 0.5, -hgt * 0.5, wid, hgt), false, Color(1, 1, 1, 1))
-	g.draw_set_transform(Vector2(-round(g.pan), 0) + g.draw_sk)
+	g.draw_set_transform(_pn())
 	var hv := Vector2(cos(s.hd), sin(s.hd))
 	var hn := Vector2(-hv.y, hv.x)
-	var since_eye: float = g.t - s.eye_t
+	var since_eye: float = _now() - s.eye_t
 	# the slit pulses on a new prey (the sprite's own slit sits about a third down from the crown)
 	var ek: float = clampf(1.0 - since_eye / 0.2, 0.0, 1.0)
 	if ek > 0.0: g.glow(c + hv * hgt * 0.12, 3.0 + 4.0 * ek, Color(r[0], 0.5 * ek))
@@ -375,8 +385,8 @@ func draw_hunter_light(node) -> void:
 		var wid: float = hgt * float(tex.get_width()) / float(tex.get_height())
 		# brighter as it catches a prey and as it lunges, settling in plain travel; it breathes, never flickers out
 		var spd: float = Vector2(s.vx, s.vy).length()
-		var hot: float = clampf(1.0 - (g.t - s.eye_t) / 0.3, 0.0, 1.0) * 0.5 + clampf((spd - 760.0) / 220.0, 0.0, 1.0) * 0.35
-		var br: float = 0.85 + 0.15 * sin(g.t * 9.0 + s.ph) + hot
+		var hot: float = clampf(1.0 - (_now() - s.eye_t) / 0.3, 0.0, 1.0) * 0.5 + clampf((spd - 760.0) / 220.0, 0.0, 1.0) * 0.35
+		var br: float = 0.85 + 0.15 * sin(_now() * 9.0 + s.ph) + hot
 		# the tail of light down the swum path, layered and shrinking to nothing, no edge anywhere
 		var n: int = s.trail.size()
 		for j in n:
@@ -404,7 +414,7 @@ func draw_hunter_light(node) -> void:
 		node.draw_texture_rect(node.soft, Rect2(hc - Vector2(cr, cr), Vector2(cr * 2.0, cr * 2.0)), false, Color(r[0], 0.55 * br))
 		# a pulse of pale light running from the crown back through the shell into the wake
 		var hv := Vector2(cos(s.hd), sin(s.hd))
-		var pu: float = fposmod(g.t * 2.2 + s.ph * 0.16, 1.0)
+		var pu: float = fposmod(_now() * 2.2 + s.ph * 0.16, 1.0)
 		var pp: Vector2
 		if pu < 0.4:
 			pp = c + hv * hgt * (0.4 - pu * 2.0)
@@ -418,7 +428,7 @@ func draw_hunter_light(node) -> void:
 func _draw_hunter_bites(r: Array) -> void:
 	var keep: Array = []
 	for q in hunter_bites:
-		var k: float = (g.t - q.t0) / 0.16
+		var k: float = (_now() - q.t0) / 0.16
 		if k >= 1.0: continue
 		keep.append(q)
 		var c := Vector2(q.x, q.y)
@@ -497,11 +507,11 @@ func _steer_hunt(s, dt: float) -> void:
 	if s.circ != 0.0 and tg != null and not tg.dead:
 		var rad: float = _foe_rad(tg)
 		var to := Vector2(s.x - tg.x, s.y - tg.y)
-		if s.orb_t0 < -1.0 and rad <= 30.0 and to.length() < rad + 34.0 and g.t >= s.chk:
-			s.orb_t0 = g.t
+		if s.orb_t0 < -1.0 and rad <= 30.0 and to.length() < rad + 34.0 and _now() >= s.chk:
+			s.orb_t0 = _now()
 			s.orb_phi = atan2(to.y, to.x)
 		if s.orb_t0 > -1.0:
-			var u: float = (g.t - s.orb_t0) / ORB_T
+			var u: float = (_now() - s.orb_t0) / ORB_T
 			if u < 1.0:
 				var R: float = lerpf(rad + 20.0, rad * 0.3, u * u)   # the circle closes into the prey: the bite lands on it
 				var ph: float = s.orb_phi + s.circ * ORB_SWEEP * u
@@ -514,12 +524,12 @@ func _steer_hunt(s, dt: float) -> void:
 			s.circ = 0.0   # done: the bite comes straight in
 	if tg != s.ptg:
 		# a new prey: the eye flares; a hunter whose prey died just reorients and goes, no second check (Muse)
-		if tg != null: s.eye_t = g.t
+		if tg != null: s.eye_t = _now()
 		s.ptg = tg
 	if s.lg < -1.0 and s.age > 0.06 and tg != null:
 		# once, just clear of the ship: a far prey gets the check (brake, look), a near one the bite at once
 		var d0 := Vector2(tg.x - s.x, tg.y - s.y).length()
-		s.chk = g.t + (HUNT_CHECK if d0 > HUNT_NEAR else 0.0)
+		s.chk = _now() + (HUNT_CHECK if d0 > HUNT_NEAR else 0.0)
 		s.lg = s.chk
 	var v := Vector2(s.vx, s.vy)
 	var spd := v.length()
@@ -534,13 +544,13 @@ func _steer_hunt(s, dt: float) -> void:
 			# over the last 40..140 px so the pack collapses on it together rather than flying past
 			aim.x += s.lane * 40.0 * clampf((dist - 40.0) / 110.0, 0.0, 1.0)
 		goal = atan2(aim.y - s.y, aim.x - s.x)
-	if g.t < s.chk:
+	if _now() < s.chk:
 		# the check: brake and turn hard onto the prey
 		spd = maxf(380.0, spd - 5200.0 * dt)
 		ang += clampf(wrapf(goal - ang, -PI, PI), -16.0 * dt, 16.0 * dt)
 	else:
 		# the lunge: a burst, the turn tightening as it closes
-		var since: float = g.t - s.lg if s.lg > -1.0 else 9.0
+		var since: float = _now() - s.lg if s.lg > -1.0 else 9.0
 		var top: float = 980.0 if since < 0.18 else 860.0
 		spd = minf(top, spd + (2600.0 if since < 0.12 else 900.0) * dt)
 		# no tight turn near the prey: a pass that misses flies on (as today), it never orbits a target it can't touch
@@ -611,7 +621,7 @@ func _shear(p: Vector2, t: int) -> void:
 		return
 	if g.focus:
 		# the pair cross 13/150 s out, 49 px up: a brief sword glint is drawn where both blades pass (gun_fx look only)
-		if g.gun_fx: sword_glints.append({"x": p.x, "y": p.y - 14.0 - 560.0 * 13.0 / 150.0, "t0": g.t + 13.0 / 150.0, "tier": t})
+		if g.gun_fx: sword_glints.append({"x": p.x, "y": p.y - 14.0 - 560.0 * 13.0 / 150.0, "t0": _now() + 13.0 / 150.0, "tier": t})
 		for sd in [-1.0, 1.0]:
 			var b = _bolt(p.x + sd * 13.0, p.y - 14.0, -sd * 150.0, -560.0, dm * SCYTHE_K, "scythe")
 			b.sd = sd
@@ -621,7 +631,7 @@ func _shear(p: Vector2, t: int) -> void:
 		return
 	var n := 6 if t >= 2 else 5
 	var wob := 0.05 if vol % 2 == 1 else -0.05
-	if g.shear2 and t >= 3 and not demo: shear_fans.append({"t0": g.t, "x": p.x, "y": p.y - 30.0, "wob": wob})   # off the hull (Muse/ChatGPT review)
+	if g.shear2 and t >= 3 and not demo: shear_fans.append({"t0": _now(), "x": p.x, "y": p.y - 30.0, "wob": wob})   # off the hull (Muse/ChatGPT review)
 	for k in n:
 		var a := (float(k) / float(n - 1) - 0.5) * 1.15 + wob
 		var b = _bolt(p.x + a * 12.0, p.y - 8.0, sin(a) * 720.0, -cos(a) * 720.0, dm / n, "shear")
@@ -860,7 +870,7 @@ func _pearl(p: Vector2, t: int) -> void:
 			var each: float = dm * (0.8 + 0.06 * ready.size()) / fire_list.size()
 			for q in fire_list:
 				var at := sp_drone_at(q)
-				sp_fire_t[q] = g.t
+				sp_fire_t[q] = _now()
 				_pearl_shot(at.x, at.y - 8.0, 0.0, each, false)
 			return
 	if t >= 1:
@@ -1035,14 +1045,14 @@ func _land(s, f, dmg: float, big: bool) -> void:
 		seek_dmg += dmg
 		seek_flight += s.age
 		# a hunter's bite: a small inward violet-white puncture, not a splash
-		if not demo and hunter_bites.size() < 40: hunter_bites.append({"x": s.x, "y": s.y, "a": atan2(s.vy, s.vx), "t0": g.t, "big": s.role == 2})
+		if not demo and hunter_bites.size() < 40: hunter_bites.append({"x": s.x, "y": s.y, "a": atan2(s.vy, s.vx), "t0": _now(), "big": s.role == 2})
 		return
 	if idx == 0 and g.spread2 and (s.kind == "wing" or s.kind == "lance"):
 		_spread_spray(s)   # a short plasma spray where it strikes, no ring (Plumage Pressure, #17)
-		if g.lit_hits and g.menus.hit_light and g.hit_lights.size() < 12: g.hit_lights.append([s.x, s.y, g.t, ramp()[1], big])   # the hull still lights where it lands (note 24)
+		if g.lit_hits and g.menus.hit_light and g.hit_lights.size() < 12: g.hit_lights.append([s.x, s.y, _now(), ramp()[1], big])   # the hull still lights where it lands (note 24)
 		return
 	if _filaments_enabled() and not demo and s.kind in ["main", "leech", "leechmaw"]:
-		filament_fx.note_hit(s, g.t)
+		filament_fx.note_hit(s, _now())
 	g.splash(s.x, s.y, s.vx, s.vy, ramp(), big)
 
 # piercing shots (the TALON spear, the SHEAR scythes): through everything they can hurt, once each, along
@@ -1266,7 +1276,7 @@ func draw_bolts() -> void:
 			"leech", "leechmaw":
 				_draw_leech(s, r)
 	if _filaments_enabled():
-		filament_fx.draw_hits(g, g.t, Vector2.ZERO if demo else Vector2(-round(g.pan), 0) + g.draw_sk, g.menus.flash_k() if g.menus != null else 1.0)
+		filament_fx.draw_hits(g, _now(), _pn(), g.menus.flash_k() if g.menus != null else 1.0)
 	_draw_pk()
 	if g.talon_fx: _draw_strikes()
 	if g.talon_gem: _draw_halos()
@@ -1280,7 +1290,7 @@ func _draw_filament(s) -> void:
 	var fk: float = g.menus.flash_k() if g.menus != null else 1.0
 	# Same world transform as the current Hollow shot renderer. True head point is s.x/s.y.
 	var mantle_open: bool = g.focus and g.hollow != null and g.hollow.openness > 0.1 and not demo
-	filament_fx.draw_shot(g, s, Vector2.ZERO if demo else Vector2(-round(g.pan), 0) + g.draw_sk, mantle_open, fk)
+	filament_fx.draw_shot(g, s, _pn(), mantle_open, fk)
 
 func _draw_leech(s, r: Array) -> void:
 	if _filaments_enabled():
@@ -1366,7 +1376,7 @@ func _draw_drones() -> void:
 		var at := sp_drone_at(q)
 		var form := clampf((sp_u[q] - SP_SPLIT) / 0.2, 0.0, 1.0)
 		g.glow(at, 9.0, Color(r[2], 0.3 * form))
-		var fl := (4.5 + sin(g.t * 38.0 + q * 1.7) * 0.8) * form
+		var fl := (4.5 + sin(_now() * 38.0 + q * 1.7) * 0.8) * form
 		for j in maxi(1, int(fl)):
 			var u := j / maxf(1.0, fl)
 			var col := Color8(0xea, 0xfc, 0xff) if u < 0.22 else (Color8(0x5a, 0xc8, 0xff) if u < 0.5 else (Color8(0x2f, 0x6b, 0xff) if u < 0.78 else Color8(0x1b, 0x2f, 0xa8)))
@@ -1459,7 +1469,7 @@ func draw_siphon() -> void:
 	if g.leech2 and g.hollow_on: return   # The Hollow carries the intake now (its own field and inward wakes)
 	var r := ramp()
 	for k in 6:
-		var a0 = g.t * 2.4 + k * TAU / 6.0
+		var a0 = _now() * 2.4 + k * TAU / 6.0
 		var pts := PackedVector2Array()
 		for j in 5:
 			var a = a0 + j * (8.0 * PI / 180.0) / 4.0
@@ -1505,11 +1515,11 @@ func _tier_watch(r: Array) -> void:
 	tier_from = tier_seen
 	tier_seen = t
 	var up := t > tier_from
-	var fresh: bool = g.t - tier_cue_t >= 0.4
-	tier_t0 = g.t
+	var fresh: bool = _now() - tier_cue_t >= 0.4
+	tier_t0 = _now()
 	var m: Vector2 = g.pos + Vector2(0, -24)
 	if fresh:
-		tier_cue_t = g.t
+		tier_cue_t = _now()
 		if g.talon_feel:
 			# Pat note52 (Dec 20): the tier-up chime was unclear, removed for now; the drop keeps its crack
 			if not up: g.sfx.play("tier_down", 0.5, 0.03)
@@ -1529,7 +1539,7 @@ func _tier_watch(r: Array) -> void:
 # the width multiplier for a beam or blade drawn at width w (now at the new tier's width): from the old tier's
 # width back to 1 over TIER_EASE
 func _tier_ease_x(w: float) -> float:
-	var age: float = g.t - tier_t0
+	var age: float = _now() - tier_t0
 	if age >= TIER_EASE or tier_from == tier_seen: return 1.0
 	var from_w: float
 	if idx == 3: from_w = _sword_w(tier_from)
@@ -1540,12 +1550,12 @@ func _tier_ease_x(w: float) -> float:
 
 # two quick dips after a step down (the old width shrinking reads as the power failing, not as reach)
 func _tier_flicker() -> float:
-	var age: float = g.t - tier_t0
+	var age: float = _now() - tier_t0
 	if tier_seen >= tier_from or age > 0.2: return 1.0
 	return 0.45 if (age < 0.05 or (age > 0.1 and age < 0.15)) else 1.0
 
 func _draw_tier_burst(r: Array) -> void:
-	var age: float = g.t - tier_t0
+	var age: float = _now() - tier_t0
 	if age > 0.3 or tier_seen <= tier_from or not g.alive: return
 	var k: float = 1.0 - age / 0.3
 	var c: Vector2 = g.pos + Vector2(0, -24)
@@ -1554,7 +1564,7 @@ func _draw_tier_burst(r: Array) -> void:
 
 # TALON: a ripple of light runs up the beam after a step up
 func _beam_tier_ripple(curve: PackedVector2Array, tw: float, r: Array) -> void:
-	var age: float = g.t - tier_t0
+	var age: float = _now() - tier_t0
 	if age > 0.35 or tier_seen <= tier_from or curve.size() < 2: return
 	var lens := PackedFloat32Array([0.0])
 	for i in curve.size() - 1: lens.append(lens[i] + curve[i].distance_to(curve[i + 1]))
@@ -1598,7 +1608,7 @@ func _draw_sickle2(s, r: Array) -> void:
 func _draw_shear_fans(r: Array) -> void:
 	var keep: Array = []
 	for q in shear_fans:
-		var age: float = g.t - q.t0
+		var age: float = _now() - q.t0
 		if age > 0.06: continue
 		keep.append(q)
 		var k: float = (1.0 - age / 0.06) * 0.6
@@ -1631,16 +1641,16 @@ func _sword_half(w: float, u: float) -> float:
 	return w * 0.5 * (pow(sin(clampf(v / 0.68, 0.0, 1.0) * PI * 0.5), 0.8) if v < 0.68 else 1.0 - 0.35 * (v - 0.68) / 0.32)
 # how far out the blade is drawn right now (it grows over 0.14 s as it comes up); hits use the same extent
 func _sword_reach(t: int) -> float:
-	var k: float = clampf((g.t - sword_t0) / 0.14, 0.0, 1.0)
+	var k: float = clampf((_now() - sword_t0) / 0.14, 0.0, 1.0)
 	return _sword_len(t) * (0.35 + 0.65 * k)
 
 func _draw_sword(r: Array) -> void:
 	var t := tier()
 	var up: bool = g.focus and g.alive and _dm(t) > 0.0 and not g.paused
 	if up and not sword_was:
-		sword_t0 = g.t
-		if g.t - sword_surge_t > 1.0 and not demo:
-			sword_surge_t = g.t
+		sword_t0 = _now()
+		if _now() - sword_surge_t > 1.0 and not demo:
+			sword_surge_t = _now()
 			var sk: float = [0.0, 0.45, 0.7, 1.0][clampi(t, 0, 3)]
 			if g.talon_feel:
 				g.sfx.play("sh_shing", 0.4 + 0.45 * sk, 0.03)
@@ -1650,7 +1660,7 @@ func _draw_sword(r: Array) -> void:
 	var L := _sword_len(t)
 	var w: int = int(_sword_w(t))
 	var base: Vector2 = g.pos + Vector2(0, -SWORD_BASE)
-	var age: float = g.t - sword_t0
+	var age: float = _now() - sword_t0
 	# coming up: the two edges sweep in from the sides and close into the blade over 0.14 s
 	var k: float = clampf(age / 0.14, 0.0, 1.0)
 	if k < 1.0:
@@ -1668,25 +1678,25 @@ func _draw_sword(r: Array) -> void:
 	# the sheath (ChatGPT review: follow the blade's contour, not a rectangle): the blade itself, drawn wider and faint
 	# behind; T2 one layer, T3 two and pulsing
 	for j in (0 if t < 2 else (1 if t < 3 else 2)):
-		var sw: float = 1.0 + 0.55 * (j + 1) + 0.08 * sin(g.t * 9.0 + j)
-		g.draw_set_transform(h + Vector2(-round(g.pan), 0) + g.draw_sk, 0.0, Vector2(sx * sw, 1.0 + 0.06 * (j + 1)))
+		var sw: float = 1.0 + 0.55 * (j + 1) + 0.08 * sin(_now() * 9.0 + j)
+		g.draw_set_transform(h + _pn(), 0.0, Vector2(sx * sw, 1.0 + 0.06 * (j + 1)))
 		# the sheath follows the Carapace blade's own silhouette
 		var aw0 := int(round(L * 0.233))
 		g.draw_texture_rect(g.energy.sword_tex_art(r, aw0, int(L)), Rect2(-aw0 * 0.5, -Lk, aw0, Lk), false, Color(0.55, 0.9, 1.0, (0.22 - 0.08 * j) * k))
 	g.glow(base - Vector2(0, Lk * 0.5), w * 0.9 + 4.0, Color(r[2], 0.28 * k))
-	g.draw_set_transform(h + Vector2(-round(g.pan), 0) + g.draw_sk, 0.0, Vector2(sx, 1.0))
+	g.draw_set_transform(h + _pn(), 0.0, Vector2(sx, 1.0))
 	# the Carapace blade, its two halves drawn apart so the scissor bite works on the real blade
 	var aw := int(round(L * 0.233))
 	var at: Texture2D = g.energy.sword_tex_art(r, aw, int(L))
-	var fl: float = sin(PI * clampf((g.t - sword_swing_t) / 0.07, 0.0, 1.0)) * (1.5 + 0.5 * t) if g.t - sword_swing_t < 0.07 else 0.0
+	var fl: float = sin(PI * clampf((_now() - sword_swing_t) / 0.07, 0.0, 1.0)) * (1.5 + 0.5 * t) if _now() - sword_swing_t < 0.07 else 0.0
 	var hw2 := aw * 0.5
 	g.draw_texture_rect_region(at, Rect2(-hw2 - fl, -Lk, hw2, Lk), Rect2(0, 0, hw2, L), Color(1, 1, 1, k * _tier_flicker()))
 	g.draw_texture_rect_region(at, Rect2(fl, -Lk, hw2, Lk), Rect2(hw2, 0, hw2, L), Color(1, 1, 1, k * _tier_flicker()))
-	g.draw_set_transform(Vector2(-round(g.pan), 0) + g.draw_sk)
+	g.draw_set_transform(_pn())
 	_sword_inner(base, Lk, w * sx, t, r)
 	_sword_tip_trace(base - Vector2(0, Lk - 2.0))
 	# the swing pulse: each volley a bright band runs from the hilt to the point
-	var sa: float = g.t - sword_swing_t
+	var sa: float = _now() - sword_swing_t
 	if sa < 0.07:
 		var py := base.y - Lk * (sa / 0.07)
 		g.energy.glow_core(Vector2(base.x, py), w * 0.6 + 2.0, Color(r[0], 0.8))
@@ -1708,7 +1718,7 @@ func _root_sh(t: int) -> float:
 func _root_half(t: int, bh: float, f: float) -> float:   # f 0 at the shoulders .. 1 at the hilt
 	return bh + (_root_sh(t) - bh) * pow(1.0 - clampf(f, 0.0, 1.0), 1.7)
 func _sword_root(base: Vector2, bh: float, t: int, k: float, r: Array) -> void:
-	var sa: float = g.t - sword_swing_t
+	var sa: float = _now() - sword_swing_t
 	var flex: float = sin(PI * clampf(sa / 0.07, 0.0, 1.0)) * (1.5 + 0.5 * t) if sa < 0.07 else 0.0
 	var y0: float = g.pos.y - ROOT_DROP
 	var hgt: float = y0 - base.y
@@ -1716,7 +1726,7 @@ func _sword_root(base: Vector2, bh: float, t: int, k: float, r: Array) -> void:
 	var rt := PackedVector2Array()
 	for j in 9:
 		var f := float(j) / 8.0
-		var hw: float = _root_half(t, bh, f) * (0.55 + 0.45 * k) + flex * sin(f * PI) + (1.0 - f) * (1.5 + 1.2 * sin(g.t * 5.0))
+		var hw: float = _root_half(t, bh, f) * (0.55 + 0.45 * k) + flex * sin(f * PI) + (1.0 - f) * (1.5 + 1.2 * sin(_now() * 5.0))
 		var y: float = y0 - hgt * f
 		lt.append(Vector2(base.x - hw, y))
 		rt.append(Vector2(base.x + hw, y))
@@ -1747,24 +1757,24 @@ func _sword_root(base: Vector2, bh: float, t: int, k: float, r: Array) -> void:
 		g.energy.poly(up, 1.4, r, 0.85 * k)
 	# energy pours from the shoulders up into the blade, quicker right after a pulse
 	for sd in [-1.0, 1.0]:
-		var run: float = fposmod(g.t * (1.6 + 2.4 * exp(-sa * 6.0)) + (0.5 if sd > 0.0 else 0.0), 1.0)
+		var run: float = fposmod(_now() * (1.6 + 2.4 * exp(-sa * 6.0)) + (0.5 if sd > 0.0 else 0.0), 1.0)
 		var q: Vector2 = (lt if sd < 0.0 else rt)[3 + int(run * 5.0)]
 		g.energy.glow_core(Vector2(base.x + (q.x - base.x) * 0.75, q.y), 1.6, Color(r[0], 0.8 * k))
 	if t >= 3: g.glow(Vector2(base.x, y0 - hgt * 0.4), _root_sh(t), Color(r[2], 0.22 * k))
 
 func _sword_inner(base: Vector2, Lk: float, w: float, t: int, r: Array) -> void:
-	var dt: float = clampf(g.t - sword_mote_t, 0.0, 0.05)
-	sword_mote_t = g.t
+	var dt: float = clampf(_now() - sword_mote_t, 0.0, 0.05)
+	sword_mote_t = _now()
 	var want: int = [0, 10, 16, 24][clampi(t, 0, 3)]
 	while sword_motes.size() < want:
 		sword_motes.append({"u": g.fxr.randf_range(-0.8, 0.8), "v": g.fxr.randf(), "sp": g.fxr.randf_range(0.6, 1.2), "ph": g.fxr.randf() * TAU})
 	while sword_motes.size() > want: sword_motes.pop_back()
-	var sa: float = g.t - sword_swing_t
+	var sa: float = _now() - sword_swing_t
 	var squeeze: float = 1.0 - 0.7 * clampf(1.0 - sa / 0.09, 0.0, 1.0)   # 1 at rest, 0.3 right after a pulse
 	var drive: float = 1.0 + 3.0 * clampf(1.0 - sa / 0.09, 0.0, 1.0)
 	var cuts: Array = []
 	for q in sword_cut_at:
-		if g.t - q.t0 < 0.15: cuts.append(q)
+		if _now() - q.t0 < 0.15: cuts.append(q)
 	sword_cut_at = cuts
 	for m in sword_motes:
 		m.v += m.sp * drive * dt * 1.4
@@ -1789,10 +1799,10 @@ func _sword_inner(base: Vector2, Lk: float, w: float, t: int, r: Array) -> void:
 # --shear2hit: the sword cuts along its drawn blade each volley (samples every 8 px, +-5 px), piercing, each foe once
 # a volley; one hit carries both old scythes' share (2 x 0.75), and the close pay (pb) still applies
 func _sword_hits(p: Vector2, t: int, dm: float) -> void:
-	sword_swing_t = g.t
+	sword_swing_t = _now()
 	var hit_dm: float = dm * SCYTHE_K * 2.0 * _sword_k(t)
 	sword_budget += hit_dm   # what one foe in reach takes this volley (fixtures read it)
-	if not sword_was: sword_t0 = g.t   # the first volley of a Focus press: the blade starts growing now
+	if not sword_was: sword_t0 = _now()   # the first volley of a Focus press: the blade starts growing now
 	var L := _sword_reach(t)
 	var w := _sword_w(t)
 	var base := p + Vector2(0, -SWORD_BASE)
@@ -1832,7 +1842,7 @@ func _sword_hits(p: Vector2, t: int, dm: float) -> void:
 			g.spark(at.x, at.y, 3, ramp()[1], 80.0)
 			continue
 		_land_sword(b, f, hit_dm, at.y, top if top < INF else at.y, r_sw())
-		sword_cut_at.append({"y": at.y, "t0": g.t})   # the motes inside spill toward the cut
+		sword_cut_at.append({"y": at.y, "t0": _now()})   # the motes inside spill toward the cut
 
 func r_sw() -> Array: return WPN[3].ramp
 
@@ -1855,9 +1865,9 @@ func _sword_tip_trace(tip: Vector2) -> void:
 			if sword_trace[i].f == f:
 				last = sword_trace[i]
 				break
-		if last != null and last.p.distance_to(pt) < 1.0 and g.t - last.t0 < 0.05: continue
+		if last != null and last.p.distance_to(pt) < 1.0 and _now() - last.t0 < 0.05: continue
 		if sword_trace.size() >= 160: sword_trace.pop_front()
-		sword_trace.append({"f": f, "p": pt, "t0": g.t})
+		sword_trace.append({"f": f, "p": pt, "t0": _now()})
 func _land_sword(b, f, dmg: float, y0: float, y1: float, r: Array) -> void:
 	if not demo:
 		g.sfx.play("sx_enemy_hit", 0.4, 0.1, 1.0, 55)
@@ -1866,8 +1876,8 @@ func _land_sword(b, f, dmg: float, y0: float, y1: float, r: Array) -> void:
 	g.damage(f, dmg)
 	if demo: return
 	# molten drops off the edge at the contact, capped: two a cut, three cuts a volley
-	sword_drop_n = 0 if g.t - sword_drop_t > 0.02 else sword_drop_n + 1
-	sword_drop_t = g.t
+	sword_drop_n = 0 if _now() - sword_drop_t > 0.02 else sword_drop_n + 1
+	sword_drop_t = _now()
 	if sword_drop_n < 3:
 		for i in 2:
 			var sd := -1.0 if g.fxr.randf() < 0.5 else 1.0
@@ -1878,7 +1888,7 @@ func _draw_sword_seams(_r: Array) -> void:
 	const LIFE := 0.55
 	var keep: Array = []
 	for q in sword_trace:
-		if g.t - q.t0 < LIFE and not q.f.dead and not q.f.gone: keep.append(q)
+		if _now() - q.t0 < LIFE and not q.f.dead and not q.f.gone: keep.append(q)
 	sword_trace = keep
 	var hot := Color(1.0, 1.0, 0.96)
 	var warm := Color(1.0, 0.82, 0.52)
@@ -1886,7 +1896,7 @@ func _draw_sword_seams(_r: Array) -> void:
 		var a0 = sword_trace[i - 1]
 		var a1 = sword_trace[i]
 		if a0.f != a1.f or a1.t0 - a0.t0 > 0.06: continue
-		var age: float = (g.t - a1.t0) / LIFE
+		var age: float = (_now() - a1.t0) / LIFE
 		var p0: Vector2 = Vector2(a0.f.x, a0.f.y) + a0.p
 		var p1: Vector2 = Vector2(a1.f.x, a1.f.y) + a1.p
 		var col: Color = hot.lerp(warm, clampf(age * 2.2, 0.0, 1.0))
@@ -1898,7 +1908,7 @@ func _draw_sword_seams(_r: Array) -> void:
 	var seen := {}
 	for i in range(sword_trace.size() - 1, -1, -1):
 		var q = sword_trace[i]
-		if seen.has(q.f) or g.t - q.t0 > 0.05: continue
+		if seen.has(q.f) or _now() - q.t0 > 0.05: continue
 		seen[q.f] = true
 		g.glow(Vector2(q.f.x, q.f.y) + q.p, 5.0, Color(hot, 0.5))
 
@@ -1937,7 +1947,7 @@ func _draw_scythe_blade(s, r: Array) -> void:
 func _draw_sword_glints(r: Array) -> void:
 	var keep: Array = []
 	for q in sword_glints:
-		var age: float = g.t - q.t0   # game time, so it holds under pause and frame capture
+		var age: float = _now() - q.t0   # game time, so it holds under pause and frame capture
 		if age > 0.12: continue
 		keep.append(q)
 		if age < 0.0: continue
@@ -2085,7 +2095,7 @@ func _draw_halos() -> void:
 	var rc := _ring_cols()
 	var keep: Array = []
 	for q in halos:
-		var age: float = g.t - q.t0
+		var age: float = _now() - q.t0
 		if age < 0.0 or age > HALO_LIFE: continue
 		keep.append(q)
 		var u: float = age / HALO_LIFE
@@ -2102,8 +2112,8 @@ func _draw_halos() -> void:
 				tang = atan2(hit[1].x, -hit[1].y)
 				q.erase("lost0")
 			else:
-				if not q.has("lost0"): q.lost0 = g.t
-				a *= clampf(1.0 - (g.t - q.lost0) / 0.08, 0.0, 1.0)
+				if not q.has("lost0"): q.lost0 = _now()
+				a *= clampf(1.0 - (_now() - q.lost0) / 0.08, 0.0, 1.0)
 		# a circle of light, not a drawn ring (Pat, Dec 20 9:10 AM: "a bit too literal. I'd prefer them as circles
 		# of light"): a baked hoop of bronze light, hot on its near side, opening a little as it climbs
 		var rx: float = (18.0 if q.tier == 2 else 24.0) * (1.0 + 0.3 * u)
@@ -2139,7 +2149,7 @@ func _draw_spear_gem(s, r: Array, head: Vector2, f: Vector2, nst: int, trail: fl
 	var ptop := head + f * 2.0
 	if nst >= 3:
 		# its churn drifts up at 450 px/s, under half the spears' speed, so the layers move apart (Pat, Dec 20 9:07 AM)
-		g.energy.draw_plume(ptop, f, pw, plen, r, ptop.y + 450.0 * g.t, 0.95)
+		g.energy.draw_plume(ptop, f, pw, plen, r, ptop.y + 450.0 * _now(), 0.95)
 		if front:
 			# the front of the envelope: a wide soft cap so it ends in a rounded pressure front, not a cut
 			g.glow(head, pw * 0.5, Color(r[3], 0.35))
@@ -2155,7 +2165,7 @@ func _draw_spear_gem(s, r: Array, head: Vector2, f: Vector2, nst: int, trail: fl
 	if front: g.glow(head - f * 3.0, 8.0 * gk, Color(r[1], 0.45))
 	var ang := atan2(f.x, -f.y)
 	var h := Vector2(round(head.x), round(head.y))
-	g.draw_set_transform(h + Vector2(-round(g.pan), 0) + g.draw_sk, ang, Vector2.ONE)
+	g.draw_set_transform(h + _pn(), ang, Vector2.ONE)
 	# the shaft is stretched back over the spear's own path (a 2 px slice of the even shaft repeated), so the solid
 	# part runs a full volley's travel and the next spear's shaft meets it with no gap; the flames stay at the end
 	var th := float(tex.get_height())
@@ -2172,7 +2182,7 @@ func _draw_spear_gem(s, r: Array, head: Vector2, f: Vector2, nst: int, trail: fl
 	var rest := minf(th - solid, trail + 4.0 - solid - extra) if not spear_behind.has(s) else 0.0
 	if rest > 0.0:
 		g.draw_texture_rect_region(tex, Rect2(-tw * 0.5, y, tw, rest), Rect2(0, solid, tw, rest))
-	g.draw_set_transform(Vector2(-round(g.pan), 0) + g.draw_sk)
+	g.draw_set_transform(_pn())
 	if front: g.energy.glow_core(head - f * 2.0, 6.0 * gk, Color(r[2], 0.7))
 
 # One continuous beam per stream (Pat, Dec 20 9:18 AM: "a continuous unbroken beam... a teeny little bit of sway as
@@ -2233,11 +2243,11 @@ func _core_tell(curve: PackedVector2Array, tw: float, nst: int, r: Array, core_e
 			var j := mini(i + 1, curve.size() - 1)
 			var tg := (curve[j] - curve[maxi(0, j - 1)]).normalized()
 			var nrm := Vector2(-tg.y, tg.x)
-			var ph: float = lens[i] * 0.045 - g.t * 14.0 + ph0
+			var ph: float = lens[i] * 0.045 - _now() * 14.0 + ph0
 			pts.append(curve[i] + nrm * sin(ph) * amp)
 		if pts.size() > 1: g.energy.poly(pts, 1.4, r, 0.45)   # the energy recipe, not a drawn line
 	# compression knots: every 46 px, running up at 1400 px/s
-	var d := fposmod(g.t * 1400.0, 46.0)
+	var d := fposmod(_now() * 1400.0, 46.0)
 	while d < top:
 		var i := lens.bsearch(d)
 		if i > 0 and i < curve.size():
@@ -2250,9 +2260,9 @@ func _core_tell(curve: PackedVector2Array, tw: float, nst: int, r: Array, core_e
 
 func _beam_motes(curve: PackedVector2Array, pw: int, r: Array) -> void:
 	if demo or curve.size() < 2: return
-	var n := int((g.t - mote_t) * 170.0) if mote_t > 0.0 else 2
+	var n := int((_now() - mote_t) * 170.0) if mote_t > 0.0 else 2
 	n = clampi(n, 0, 8)
-	if n > 0: mote_t = g.t
+	if n > 0: mote_t = _now()
 	for k in n:
 		var u: float = pow(g.fxr.randf(), 1.8)   # most peel off low, near the ship
 		var i := clampi(int(u * (curve.size() - 1)), 0, curve.size() - 1)
@@ -2265,10 +2275,10 @@ func _t3_feel() -> void:
 	if demo or g.paused or not g.alive: return   # no throb or surge under the pause menu or after a death (Muse review)
 	# Pat Dec 20 10:01 AM: the power is felt the moment Focus brings the beam on; heaviest at T3
 	var up := beam_tier > 0
-	if up and not beam_was and g.t - surge_t > 1.0:
-		surge_t = g.t
+	if up and not beam_was and _now() - surge_t > 1.0:
+		surge_t = _now()
 		var sk: float = [0.0, 0.45, 0.7, 1.0][beam_tier]
-		surges.append({"t0": g.t, "k": sk})
+		surges.append({"t0": _now(), "k": sk})
 		if g.talon_feel:
 			g.sfx.play("tl_surge", 0.45 + 0.45 * sk, 0.03, 1.25 - 0.25 * sk)
 			g.rumble(0.6 * sk, 0.5 * sk, 0.12 + 0.13 * sk)
@@ -2276,8 +2286,8 @@ func _t3_feel() -> void:
 			var a: float = g.fxr.randf_range(-PI, 0.0)
 			var v: float = g.fxr.randf_range(120.0, 260.0)
 			g.part(g.pos.x, g.pos.y - 20.0, cos(a) * v, sin(a) * v, g.fxr.randf_range(0.3, 0.55), 2.0, "ember", ramp()[1])
-	if t3_now and g.talon_feel and g.t - throb_t >= 0.42:
-		throb_t = g.t
+	if t3_now and g.talon_feel and _now() - throb_t >= 0.42:
+		throb_t = _now()
 		g.sfx.play("tl_hum", 0.32 * g.sfx.cue_k, 0.02)   # ducks with the music under WARNING, banners and death (Muse review)
 		g.rumble(0.12, 0.0, 0.08)
 	t3_was = t3_now
@@ -2286,7 +2296,7 @@ func _t3_feel() -> void:
 func _draw_surges(r: Array) -> void:
 	var keep: Array = []
 	for q in surges:
-		var age: float = g.t - q.t0
+		var age: float = _now() - q.t0
 		if age > 0.4: continue
 		keep.append(q)
 		var k: float = (1.0 - age / 0.4) * float(q.get("k", 1.0)) * g.menus.flash_k()   # FLASHES SOFT dims it (Muse review)
@@ -2367,7 +2377,7 @@ func _draw_beams(r: Array) -> void:
 				var ek := 0.95 if not g.talon_r2 else 1.0 - 0.72 * smoothstep(110.0, 620.0, run - d.length() * 0.5)
 				if g.talon_r2: ek *= 0.8   # softer overall, so it reads as light round the lance and not a column of tiles
 				ek *= smoothstep(0.0, 50.0, env_len - run + d.length())   # fades out over the last 50 px instead of a square top
-				g.energy.draw_plume(b, d.normalized(), pw, d.length() + 0.5, r, b.y + 450.0 * g.t, ek)
+				g.energy.draw_plume(b, d.normalized(), pw, d.length() + 0.5, r, b.y + 450.0 * _now(), ek)
 			g.glow(front, pw * 0.5, Color(r[3], 0.35 if not g.talon_r2 else 0.15))
 			if g.talon_r2:
 				# the root of the aura burns hotter round the Hunter
@@ -2400,24 +2410,24 @@ func _draw_beams(r: Array) -> void:
 			if ln < 0.5: continue
 			var ang := atan2(d.x, -d.y)
 			var bq := Vector2(round(b.x), round(b.y))
-			g.draw_set_transform(bq + Vector2(-round(g.pan), 0) + g.draw_sk, ang, Vector2(_tier_ease_x(tw), 1.0))
+			g.draw_set_transform(bq + _pn(), ang, Vector2(_tier_ease_x(tw), 1.0))
 			g.draw_texture_rect_region(tex, Rect2(-tw * 0.5, -0.5, tw, ln + 1.0), Rect2(0, solid - 2.0, tw, 2.0), Color(1, 1, 1, _tier_flicker()))
-			g.draw_set_transform(Vector2(-round(g.pan), 0) + g.draw_sk)
+			g.draw_set_transform(_pn())
 		if g.talon_r2: _core_tell(curve, tw, nst, r, core_end)
 		if g.talon_r2: _beam_tier_ripple(curve, tw, r)
 		# the head at the front, the tail flames at the back
 		var fang := atan2(ffwd.x, -ffwd.y)
 		var fq := Vector2(round(front.x), round(front.y))
-		g.draw_set_transform(fq + Vector2(-round(g.pan), 0) + g.draw_sk, fang, Vector2.ONE)
+		g.draw_set_transform(fq + _pn(), fang, Vector2.ONE)
 		g.draw_texture_rect_region(tex, Rect2(-tw * 0.5, -4.0, tw, solid), Rect2(0, 0, tw, solid))
-		g.draw_set_transform(Vector2(-round(g.pan), 0) + g.draw_sk)
+		g.draw_set_transform(_pn())
 		g.energy.glow_core(front - ffwd * 2.0, 6.0 * gk, Color(r[2], 0.7))
 		var rear: Vector2 = curve[0]
 		var rq := Vector2(round(rear.x), round(rear.y))
-		g.draw_set_transform(rq + Vector2(-round(g.pan), 0) + g.draw_sk, atan2(f0.x, -f0.y), Vector2.ONE)
+		g.draw_set_transform(rq + _pn(), atan2(f0.x, -f0.y), Vector2.ONE)
 		var rest := minf(th - solid, back)
 		if rest > 0.0: g.draw_texture_rect_region(tex, Rect2(-tw * 0.5, 0.0, tw, rest), Rect2(0, solid, tw, rest))
-		g.draw_set_transform(Vector2(-round(g.pan), 0) + g.draw_sk)
+		g.draw_set_transform(_pn())
 		# the birth at the hull (T3) while the newest spear leaves the muzzle
 		if nst >= 3 and s.age < 0.07:
 			var m: Vector2 = Vector2(s.x, s.y) - f0 * (s.age * 1000.0 - 6.0)
@@ -2439,7 +2449,7 @@ var strike_rumble_t := -9.0
 func _spear_strike(s, f) -> void:
 	if s.kind != "spear" or not s.tw or demo: return
 	if g.talon_fx and strikes.size() < 10:
-		strikes.append({"x": s.x, "y": s.y, "t0": g.t, "ch": s.charged})
+		strikes.append({"x": s.x, "y": s.y, "t0": _now(), "ch": s.charged})
 		var r := ramp()
 		for sd in [-1.0, 1.0]:
 			for i in (4 if g.talon_gem else 2):
@@ -2448,13 +2458,13 @@ func _spear_strike(s, f) -> void:
 	if g.talon_feel and g.talon_r2 and s.tr >= 3 and not s.charged:
 		# T3 hits land deeper and heavier (Pat note47)
 		g.sfx.play("tl_thud", 0.65, 0.05, 0.78, 60)
-		if g.t - strike_rumble_t >= 0.08:
-			strike_rumble_t = g.t
+		if _now() - strike_rumble_t >= 0.08:
+			strike_rumble_t = _now()
 			g.rumble(0.35, 0.15, 0.05)
 	elif g.talon_feel:
 		g.sfx.play("tl_crack" if s.charged else "tl_thud", 0.7 if s.charged else 0.5, 0.05, 1.0, 60)
-		if g.t - strike_rumble_t >= (0.09 if not s.charged else 0.05):
-			strike_rumble_t = g.t
+		if _now() - strike_rumble_t >= (0.09 if not s.charged else 0.05):
+			strike_rumble_t = _now()
 			if s.charged: g.rumble(0.45, 0.35, 0.07)
 			else: g.rumble(0.25, 0.0, 0.04)
 
@@ -2463,7 +2473,7 @@ func _draw_strikes() -> void:
 	var r := ramp()
 	var keep: Array = []
 	for q in strikes:
-		var age: float = g.t - q.t0
+		var age: float = _now() - q.t0
 		var life := 0.16 if q.ch else 0.1
 		if age < 0.0 or age > life: continue
 		keep.append(q)
@@ -2586,7 +2596,7 @@ func _draw_spread(s, r: Array) -> void:
 				if k < 0.45: g.draw_line(prev, pt, Color(r[1], al * (1.0 - k / 0.45)), 0.8)
 			prev = pt
 	# the slug, nose along its flight
-	var pn: Vector2 = Vector2(-round(g.pan), 0) + g.draw_sk
+	var pn: Vector2 = _pn()
 	g.draw_set_transform(c + pn, f.a, f.fl)
 	g.draw_texture_rect(f.tx, Rect2(-sz.x * 0.5, -sz.y * 0.4, sz.x, sz.y), false)
 	g.draw_set_transform(pn)
@@ -2633,7 +2643,7 @@ func draw_spread_light(node: CanvasItem) -> void:
 		node.draw_texture_rect(soft, Rect2(w.x - rr, w.y - rr, rr * 2.0, rr * 2.0), false, Color(r[1] if k < 0.4 else r[2], 0.5 * (1.0 - k) * fk))
 	# the plasma spray where a slug strikes: short streaks thrown back and aside from the hit, and a quick burst
 	for e in sp_sprays:
-		var k: float = (g.t - e.t0) / 0.2
+		var k: float = (_now() - e.t0) / 0.2
 		if k < 0.0 or k >= 1.0: continue
 		var c := Vector2(e.x, e.y)
 		var rb: float = (5.0 + 7.0 * k) * (1.3 if e.big else 1.0)
@@ -2648,7 +2658,7 @@ func draw_spread_light(node: CanvasItem) -> void:
 
 func _spread_spray(s) -> void:
 	if demo or sp_sprays.size() >= 40: return
-	sp_sprays.append({"x": s.x, "y": s.y, "a": atan2(-s.vy, -s.vx) + PI, "t0": g.t, "big": s.kind == "lance", "seed": sp_rng.randf() * TAU})
+	sp_sprays.append({"x": s.x, "y": s.y, "a": atan2(-s.vy, -s.vx) + PI, "t0": _now(), "big": s.kind == "lance", "seed": sp_rng.randf() * TAU})
 	var r := ramp()
 	for i in 2:
 		g.part(s.x, s.y, sp_rng.randf_range(-50.0, 50.0), sp_rng.randf_range(20.0, 80.0), 0.22, 1.0, "ember", r[0] if i == 0 else r[1])
@@ -2660,7 +2670,7 @@ func _spread_tick(dt: float) -> void:
 		w.y += w.vy * dt
 		w.vx *= 1.0 - 3.0 * dt
 	sp_wisps = sp_wisps.filter(func(w): return w.a < w.life)
-	sp_sprays = sp_sprays.filter(func(e): return g.t - e.t0 < 0.2)
+	sp_sprays = sp_sprays.filter(func(e): return _now() - e.t0 < 0.2)
 	if demo: return
 	for s in g.bolts:
 		if s.kind != "wing" and s.kind != "lance": continue
@@ -2711,7 +2721,7 @@ func _clasp(q: int) -> Dictionary:
 	return {"at": sp_drone_at(q), "tex": "nacre_closed" if v < 0.45 else ("nacre_half" if v < 0.8 else "nacre_open"), "al": 1.0, "sc": sc}
 
 func _draw_clasps() -> void:
-	var pn: Vector2 = Vector2(-round(g.pan), 0) + g.draw_sk
+	var pn: Vector2 = _pn()
 	for q in 10:
 		if sp_u[q] <= 0.0 or not sp_full(q):
 			continue
@@ -2735,7 +2745,7 @@ func _draw_pearl_seed(s) -> void:
 	var tx := _pl("seed_full" if s.big else "seed")
 	var sz := Vector2(tx.get_width(), tx.get_height()) * 0.5
 	var cy: float = (29.0 / 64.0) if s.big else 0.5          # the luminous body's centre in the texture
-	var pn: Vector2 = Vector2(-round(g.pan), 0) + g.draw_sk
+	var pn: Vector2 = _pn()
 	var u := Vector2(sin(ang), -cos(ang))
 	var c := Vector2(s.x, s.y)
 	# a short energy tail, pearl-white to cyan, never a stream
@@ -2776,14 +2786,14 @@ func draw_pearl_light(node: CanvasItem) -> void:
 		var open: float = 1.0 if c.tex == "nacre_open" else (0.5 if c.tex == "nacre_half" else 0.0)
 		if open <= 0.0: continue
 		var ph := q * 0.9
-		var br: float = 0.5 + 0.5 * sin(g.t * 7.0 + ph)
+		var br: float = 0.5 + 0.5 * sin(_now() * 7.0 + ph)
 		var rr: float = (5.0 + 2.0 * br) * c.sc
 		node.draw_texture_rect(soft, Rect2(at.x - rr, at.y - rr, rr * 2.0, rr * 2.0), false, Color(pw, (0.3 + 0.3 * br) * open * fk))
 		# currents: two short cyan-white arcs racing round the core, flickering
 		for j in 2:
-			var a0: float = g.t * (9.0 if j == 0 else -11.0) + ph + j * PI
+			var a0: float = _now() * (9.0 if j == 0 else -11.0) + ph + j * PI
 			node.draw_arc(at, 4.2 * c.sc, a0, a0 + 1.1, 6, Color(cy, (0.35 + 0.4 * br) * open * fk), 1.0)
-		var ft: float = g.t - float(sp_fire_t[q])
+		var ft: float = _now() - float(sp_fire_t[q])
 		if ft >= 0.0 and ft < 0.08:
 			var tx := _pl("flash")
 			var fs: float = 16.0 * c.sc * (0.8 + 0.6 * ft / 0.08)
@@ -2829,7 +2839,7 @@ func _devour_frame(s) -> Dictionary:
 
 func _draw_devour(s, r: Array) -> void:
 	var f := _devour_frame(s)
-	var pn: Vector2 = Vector2(-round(g.pan), 0) + g.draw_sk
+	var pn: Vector2 = _pn()
 	if s.braid:
 		# both strands stay procedural (their crossings and occlusion), the void head sits on top
 		var length := 52.0 if s.depth >= 3 else (46.0 if s.depth == 2 else 40.0)
@@ -2902,7 +2912,7 @@ func draw_leech_light(node: CanvasItem) -> void:
 		var a := atan2(dv.x, -dv.y)
 		var mid := Vector2(b.x, b.y) + dv * 0.5
 		var len: float = d * 0.9
-		var ph: float = fmod(g.t * 3.0 + b.x * 0.05, 1.0)
+		var ph: float = fmod(_now() * 3.0 + b.x * 0.05, 1.0)
 		node.draw_set_transform(mid, a, Vector2(0.6, len / 22.0))
 		node.draw_texture_rect(cur, Rect2(-9.0, -11.0, 18.0, 22.0), false, Color(r[1], (0.45 + 0.3 * sin(ph * TAU)) * fk))
 		node.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
