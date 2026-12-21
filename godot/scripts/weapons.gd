@@ -798,6 +798,7 @@ func _pearl(p: Vector2, t: int) -> void:
 			var each: float = dm * (0.8 + 0.06 * ready.size()) / fire_list.size()
 			for q in fire_list:
 				var at := sp_drone_at(q)
+				sp_fire_t[q] = g.t
 				_pearl_shot(at.x, at.y - 8.0, 0.0, each, false)
 			return
 	if t >= 1:
@@ -1139,6 +1140,9 @@ func draw_bolts() -> void:
 				if g.talon_fx and s.kind == "talon":
 					_draw_talon_fx(s, r)
 					continue
+				if s.kind == "pearl" and g.pearl2:
+					_draw_pearl_seed(s)
+					continue
 				_straight(s, r, 28.0, 1.35 if s.kind == "pearl" and s.big else 1.0)
 				if s.kind == "pearl":
 					g.draw_circle(c, 2.6 if s.big else 1.9, r[0])
@@ -1191,7 +1195,6 @@ func draw_bolts() -> void:
 			"leech", "leechmaw":
 				_draw_leech(s, r)
 	_draw_pk()
-	draw_spread_label()
 	if g.talon_fx: _draw_strikes()
 	if g.talon_gem: _draw_halos()
 	if g.gun_fx: _draw_sword_glints(r)
@@ -1264,6 +1267,9 @@ func _draw_pk() -> void:
 
 func _draw_drones() -> void:
 	if idx != 4:
+		return
+	if g.pearl2:
+		_draw_clasps()
 		return
 	var r := ramp()
 	for q in 10:
@@ -2415,19 +2421,18 @@ func _draw_spear_charge() -> void:
 # node (a breathing aura, an emissive copy whose edges flicker, beads of white current surging tail to nose, a core
 # highlight racing through); a torn wake behind it that breaks before the next slug (outer lanes shorter and fainter);
 # wisps peeling off its rear folds; a short plasma spray where it strikes. F3 in play swaps to pure Liquid Radiance (D,
-# d89215c) for the A/B. FLASHES SOFT tones the light down.
-var spread_art := 0                    # 0 Plumage Pressure (default), 1 Liquid Radiance D
+# d89215c) was the A/B on F3 until Pat picked the hybrid (removed). FLASHES SOFT tones the light down.
+var spread_art := 0                    # 0 Plumage Pressure (Pat's pick, 19:30 CST Dec 20; pure D removed, in history at 012a851)
 var sp_tex := {}
 var sp_wisps: Array = []
 var sp_sprays: Array = []
-var sp_label_t := -9.0
 var sp_rng := RandomNumberGenerator.new()   # its own dice: the looks never move the game's or the effects' rolls
 const SP_TEXEL := 0.8                  # the 4x masters, scaled to screen texels (drawn 1:1 on the 2x screen)
 
 func _sp_tex(kind: String) -> ImageTexture:
 	var k := "%s%d" % [kind, spread_art]
 	if not sp_tex.has(k):
-		var f := "res://art/fx_spread_%s_%s.png" % ["plumage" if spread_art == 0 else "liquid", "lance" if kind == "lance" else "wing"]
+		var f := "res://art/fx_spread_plumage_%s.png" % ("lance" if kind == "lance" else "wing")
 		var tx: Texture2D = load(f)
 		var im: Image = tx.get_image()
 		if im.is_compressed(): im.decompress()
@@ -2448,10 +2453,6 @@ func _sp_tex(kind: String) -> ImageTexture:
 
 func _sp_ph(s) -> float:
 	return fmod(float(s.get_instance_id() % 997) * 0.71, TAU)
-
-func spread_toggle() -> void:
-	spread_art = 1 - spread_art
-	sp_label_t = g.t
 
 # the slug's frame: its centre, the angle off straight up, its size in world units, how far out its lane is (0 inner, 1 outer)
 func _sp_frame(s) -> Dictionary:
@@ -2567,9 +2568,6 @@ func _spread_spray(s) -> void:
 		g.part(s.x, s.y, sp_rng.randf_range(-50.0, 50.0), sp_rng.randf_range(20.0, 80.0), 0.22, 1.0, "ember", r[0] if i == 0 else r[1])
 
 func _spread_tick(dt: float) -> void:
-	if g.weapons_art_d:
-		spread_art = 1
-		g.weapons_art_d = false
 	for w in sp_wisps:
 		w.a += dt
 		w.x += w.vx * dt
@@ -2591,7 +2589,109 @@ func _spread_tick(dt: float) -> void:
 		sp_wisps.append({"x": at.x, "y": at.y, "vx": vel.x, "vy": vel.y, "a": 0.0, "life": sp_rng.randf_range(0.18, 0.32)})
 	if sp_wisps.size() > 140: sp_wisps = sp_wisps.slice(sp_wisps.size() - 140)
 
-func draw_spread_label() -> void:
-	if idx != 0 or not g.spread2 or g.t - sp_label_t > 1.6: return
-	var txt := "SPREAD: %s  (F3)" % ("PLUMAGE PRESSURE" if spread_art == 0 else "LIQUID RADIANCE")
-	g.draw_string(ThemeDB.fallback_font, Vector2(g.pan + 6.0, g.H - 20.0), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(1, 1, 1, 0.9))
+
+# ---------------------------------------------------------------- PEARL: Nacre Clasp (Pat's pick, Dec 20 19:42 CST; #17)
+# ChatGPT's masters (chatgpt/pearl-art 2e9d400): silver nacre clasps, dark cradle, a luminous pearl core. Looks only:
+# the ten groups, SP_SLOT V, SP_R, launch/return/stagger timings, tier cadence and damage are unchanged. A plate group
+# that lifts off shows as a closed clasp easing off the hull, opens on its way into the V (closed, half, open), and
+# folds shut again on its way home; the shell plates stay as they are (Muse: the plate count is play information).
+# The centre pair draws at 0.72 (their slots sit 7.7 apart). Seeds are pearl-white with a dark bronze rim so they hold
+# on pale hull and never read as medals; the full seed only where big. Light on the glow node; FLASHES SOFT aware.
+var pl_tex := {}
+var sp_fire_t := [-9.0, -9.0, -9.0, -9.0, -9.0, -9.0, -9.0, -9.0, -9.0, -9.0]
+const PL_RIM := Color(0.16, 0.11, 0.09, 0.9)
+
+func _pl(name: String) -> ImageTexture:
+	if not pl_tex.has(name):
+		var tx: Texture2D = load("res://art/fx_pearl_%s.png" % name)
+		var im: Image = tx.get_image()
+		if im.is_compressed(): im.decompress()
+		im.convert(Image.FORMAT_RGBA8)
+		im.resize(int(round(im.get_width() * 0.5)), int(round(im.get_height() * 0.5)), Image.INTERPOLATE_LANCZOS)
+		pl_tex[name] = ImageTexture.create_from_image(im)
+	return pl_tex[name]
+
+# where group q's clasp is and which face it shows: {at, tex, al, sc}
+func _clasp(q: int) -> Dictionary:
+	var u: float = sp_u[q]
+	var sc := 0.72 if q < 2 else 1.0
+	if u < SP_SPLIT:
+		var pc: Array = SP_PC[q]
+		var l := maxf(1.0, Vector2(pc[0], pc[1]).length())
+		var e := _sp_ease(u / SP_SPLIT)
+		var off := Vector2(pc[0], pc[1]) + Vector2(pc[0], pc[1]) / l * SP_LIFT * e
+		return {"at": g.pos + off * SHIP_S, "tex": "nacre_closed", "al": e, "sc": sc}
+	var v := (u - SP_SPLIT) / (1.0 - SP_SPLIT)
+	return {"at": sp_drone_at(q), "tex": "nacre_closed" if v < 0.45 else ("nacre_half" if v < 0.8 else "nacre_open"), "al": 1.0, "sc": sc}
+
+func _draw_clasps() -> void:
+	var pn: Vector2 = Vector2(-round(g.pan), 0) + g.draw_sk
+	for q in 10:
+		if sp_u[q] <= 0.0 or not sp_full(q):
+			continue
+		var c := _clasp(q)
+		var tx := _pl(c.tex)
+		var sz: Vector2 = Vector2(tx.get_width(), tx.get_height()) * 0.5 * float(c.sc)
+		var at: Vector2 = c.at
+		g.draw_texture_rect(tx, Rect2(at.x - sz.x * 0.5, at.y - sz.y * 0.5, sz.x, sz.y), false, Color(1, 1, 1, c.al))
+	# a clasp knocked off by a red dart tumbles away open, fading
+	for e in sp_fx:
+		var tx := _pl("nacre_open")
+		var sz := Vector2(tx.get_width(), tx.get_height()) * 0.5
+		g.draw_set_transform(Vector2(e.x, e.y) + pn, e.rot, Vector2.ONE)
+		g.draw_texture_rect(tx, Rect2(-sz.x * 0.5, -sz.y * 0.5, sz.x, sz.y), false, Color(1, 1, 1, 1.0 - pow(e.t / e.life, 2.0)))
+		g.draw_set_transform(pn)
+
+func _draw_pearl_seed(s) -> void:
+	var v := Vector2(s.vx, s.vy)
+	var ang := atan2(v.x, -v.y) if v.length() > 0.01 else 0.0
+	if absf(ang) < 0.03: ang = 0.0
+	var tx := _pl("seed_full" if s.big else "seed")
+	var sz := Vector2(tx.get_width(), tx.get_height()) * 0.5
+	var cy: float = (29.0 / 64.0) if s.big else 0.5          # the luminous body's centre in the texture
+	var pn: Vector2 = Vector2(-round(g.pan), 0) + g.draw_sk
+	var u := Vector2(sin(ang), -cos(ang))
+	var c := Vector2(s.x, s.y)
+	# a short energy tail, pearl-white to cyan, never a stream
+	var tl: float = minf((7.0 if s.big else 5.0), s.age * 800.0)
+	var r: Array = WPN[4].ramp
+	g.draw_line(c - u * sz.y * 0.4, c - u * (sz.y * 0.4 + tl), Color(Color8(0x8f, 0xe4, 0xff), 0.45), 2.0 if s.big else 1.4)
+	g.draw_line(c - u * sz.y * 0.4, c - u * (sz.y * 0.4 + tl * 0.6), Color(r[0], 0.7), 0.8)
+	g.draw_set_transform(c + pn, ang, Vector2.ONE)
+	# the dark bronze rim first, then the seed (Muse: holds on pale hull, never a medal)
+	var k := 1.22
+	g.draw_texture_rect(tx, Rect2(-sz.x * 0.5 * k, -sz.y * cy * k, sz.x * k, sz.y * k), false, PL_RIM)
+	g.draw_texture_rect(tx, Rect2(-sz.x * 0.5, -sz.y * cy, sz.x, sz.y), false)
+	g.draw_set_transform(pn)
+
+# light on the add-blend glow node: each seed's pearl core, the ready clasps' cores breathing, currents round them,
+# and a short flash where a clasp fires
+func draw_pearl_light(node: CanvasItem) -> void:
+	if idx != 4 or not g.pearl2 or demo: return
+	var fk: float = g.menus.flash_k() if g.menus != null else 1.0
+	var soft: Texture2D = node.soft
+	var pw := Color(1.0, 0.98, 0.95)
+	var cy := Color8(0x8f, 0xe4, 0xff)
+	for s in g.bolts:
+		if s.kind != "pearl": continue
+		var rr: float = 6.0 if s.big else 4.5
+		node.draw_texture_rect(soft, Rect2(s.x - rr, s.y - rr, rr * 2.0, rr * 2.0), false, Color(pw, 0.4 * fk))
+	for q in 10:
+		if sp_u[q] <= 0.0 or not sp_full(q): continue
+		var c := _clasp(q)
+		var at: Vector2 = c.at
+		var open: float = 1.0 if c.tex == "nacre_open" else (0.5 if c.tex == "nacre_half" else 0.0)
+		if open <= 0.0: continue
+		var ph := q * 0.9
+		var br: float = 0.5 + 0.5 * sin(g.t * 7.0 + ph)
+		var rr: float = (5.0 + 2.0 * br) * c.sc
+		node.draw_texture_rect(soft, Rect2(at.x - rr, at.y - rr, rr * 2.0, rr * 2.0), false, Color(pw, (0.3 + 0.3 * br) * open * fk))
+		# currents: two short cyan-white arcs racing round the core, flickering
+		for j in 2:
+			var a0: float = g.t * (9.0 if j == 0 else -11.0) + ph + j * PI
+			node.draw_arc(at, 4.2 * c.sc, a0, a0 + 1.1, 6, Color(cy, (0.35 + 0.4 * br) * open * fk), 1.0)
+		var ft: float = g.t - float(sp_fire_t[q])
+		if ft >= 0.0 and ft < 0.08:
+			var tx := _pl("flash")
+			var fs: float = 16.0 * c.sc * (0.8 + 0.6 * ft / 0.08)
+			node.draw_texture_rect(tx, Rect2(at.x - fs * 0.5, at.y - 8.0 - fs * 0.5, fs, fs), false, Color(1, 1, 1, (1.0 - ft / 0.08) * 0.85 * fk))

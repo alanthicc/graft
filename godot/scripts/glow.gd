@@ -45,6 +45,7 @@ func _draw() -> void:
 	# the hunters keep their light through story cards and boss arrivals too (Pat note70: no glow under the Wren card)
 	if g.weapons != null and g.weapons.idx == 2: g.weapons.draw_hunter_light(self)
 	if g.weapons != null: g.weapons.draw_spread_light(self)
+	if g.weapons != null: g.weapons.draw_pearl_light(self)
 	if g.weapons != null: g.weapons.draw_muzzle_light(self)
 	if g.hunter != null: g.hunter.draw_og_light(self)
 	g.draw_release_light(self)

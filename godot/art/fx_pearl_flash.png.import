@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://b1x15mf6ixm2x"
-path="res://.godot/imported/fx_spread_liquid_wing.png-eb3c9cf95f63a5d2a534aabea561f180.ctex"
+uid="uid://kbhmwj10begw"
+path="res://.godot/imported/fx_pearl_flash.png-96537b41a1502315c2478d7ab2c5c350.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://art/fx_spread_liquid_wing.png"
-dest_files=["res://.godot/imported/fx_spread_liquid_wing.png-eb3c9cf95f63a5d2a534aabea561f180.ctex"]
+source_file="res://art/fx_pearl_flash.png"
+dest_files=["res://.godot/imported/fx_pearl_flash.png-96537b41a1502315c2478d7ab2c5c350.ctex"]
 
 [params]
 

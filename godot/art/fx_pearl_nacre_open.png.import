@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://wau0tsoy58js"
-path="res://.godot/imported/fx_spread_liquid_lance.png-b836c0420c1edea677824315dab6e119.ctex"
+uid="uid://ctlypxjolvmvf"
+path="res://.godot/imported/fx_pearl_nacre_open.png-b01bc4f0bbd1412fe9e156d77cac769a.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://art/fx_spread_liquid_lance.png"
-dest_files=["res://.godot/imported/fx_spread_liquid_lance.png-b836c0420c1edea677824315dab6e119.ctex"]
+source_file="res://art/fx_pearl_nacre_open.png"
+dest_files=["res://.godot/imported/fx_pearl_nacre_open.png-b01bc4f0bbd1412fe9e156d77cac769a.ctex"]
 
 [params]
 
