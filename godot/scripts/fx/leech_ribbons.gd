@@ -290,7 +290,7 @@ func _ribbon(pc: Dictionary, clock: float, alpha: float, flash_k: float, u: floa
 	var root_y: float = pc.root_y
 	var lead: bool = pc.lead
 	var wscale := 1.0 if pc.fk else 0.72
-	var ascale := 1.0 if pc.fk else 0.8
+	var ascale := (1.0 if pc.fk else 0.8) * lerpf(0.6, 1.0, flash_k)   # FLASHES SOFT calms the whole band (Muse)
 	var hw0 := half_w(lane, pc.depth) * wscale
 	var nb := bands(lane)
 	var curl_sd: float = pc.sd if pc.sd != 0.0 else (1.0 if lane % 2 == 1 else -1.0)
