@@ -704,6 +704,7 @@ func _ready() -> void:
 		elif a == "--nospread2": spread2 = false
 		elif a == "--nospreadsh": spread_sh = false
 		elif a == "--nopearl2": pearl2 = false
+		elif a == "--nopearlrank": pearl_rank = false
 		elif a == "--noshear2":
 			shear2 = false
 			shear2_hit = false
@@ -2638,6 +2639,7 @@ var energy_on := true
 var gun_fx := false           # gun look proofs (#17 notes 33-41): --gunfx, test only until Pat picks each family (SHEAR now)
 var talon_fx := true          # the new TALON look (team-agreed, Pat flies it in the Dec 19 build): --notalonfx for the old one
 var talon_beam := true        # (default on from Dec 20 build; --notalonbeam for the old spears) TALON Focus as one continuous swaying beam through the spears in flight (Pat Dec 20 9:18 AM): --talonbeam
+var pearl_rank := true       # Pat note78: PEARL groups take the V's slots by rank, outermost-useful first; --nopearlrank for fixed slots
 var pearl2 := true           # PEARL Nacre Clasp (ChatGPT's masters 2e9d400, Pat's pick Dec 20): --nopearl2 for the old drones and darts
 var spread_sh := true        # Pat note75: SPREAD's side shots leave from the shoulder edges; --nospreadsh for the old spots
 var spread2 := true          # SPREAD Plumage Pressure (ChatGPT's A+D hybrid, Pat Dec 20 18:17 CST); --nospread2 for the old bolts

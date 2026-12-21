@@ -693,8 +693,61 @@ func _sp_pose(q: int) -> Dictionary:
 	var v := _sp_ease((sp_u[q] - SP_SPLIT) / (1.0 - SP_SPLIT))
 	var x0: float = pc[0] + ux * SP_LIFT
 	var y0: float = pc[1] + uy * SP_LIFT
-	var slot: Array = SP_SLOT[q]
-	return {"drone": true, "x": x0 + (slot[0] - x0) * v, "y": y0 + (slot[1] - y0) * v}
+	var sl := _sp_slot_off(q)
+	return {"drone": true, "x": x0 + (sl.x - x0) * v, "y": y0 + (sl.y - y0) * v}
+
+# Pat note78 (Dec 20, #17 agreed by Muse and ChatGPT): PEARL's Focus widens. The groups that are out take the V's slots
+# by rank on their own side, outermost-useful first (pairs ±29, ±54, ±42, ±16, ±3), so two groups flank the centre
+# shot rather than bunching at the nose; with all ten out the V is exactly as before. Sticky: a group keeps its slot
+# until it goes home or is knocked off; when a slot frees, the groups behind it move up, easing over 0.25 s from where
+# they are (never a jump). Each group stays on its own side. Launch, return, stagger, firing, damage, SP_R and the
+# knock-off are unchanged. --nopearlrank: every group to its own fixed slot as before.
+const SP_ORDER := [2, 4, 3, 1, 0]      # slot pairs, outermost-useful first
+var sp_slot := [-1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+var sp_from := [Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO]
+var sp_rt := [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+const SP_RETARGET := 0.25
+
+func _sp_slot_off(q: int) -> Vector2:
+	var k: int = q if not g.pearl_rank or sp_slot[q] < 0 else sp_slot[q]
+	var to := Vector2(SP_SLOT[k][0], SP_SLOT[k][1])
+	if g.pearl_rank and sp_rt[q] < 1.0:
+		return sp_from[q].lerp(to, _sp_ease(sp_rt[q]))
+	return to
+
+# the visual scale at the slot a group is at or heading for: the centre pair's slots sit 7.7 apart (ChatGPT: key it
+# on the destination slot, not the group)
+func sp_slot_scale(q: int) -> float:
+	var k: int = q if not g.pearl_rank or sp_slot[q] < 0 else sp_slot[q]
+	var to := 0.72 if k < 2 else 1.0
+	if g.pearl_rank and sp_rt[q] < 1.0:
+		var fr := 0.72 if absf(sp_from[q].x) < 8.0 else 1.0
+		return lerpf(fr, to, _sp_ease(sp_rt[q]))
+	return to
+
+func _sp_assign(dt: float) -> void:
+	for q in 10:
+		if sp_rt[q] < 1.0: sp_rt[q] = minf(1.0, sp_rt[q] + dt / SP_RETARGET)
+		if sp_u[q] <= 0.0 and sp_slot[q] >= 0:
+			sp_slot[q] = -1   # home or knocked off: its slot frees
+			sp_rt[q] = 1.0
+	for side in 2:   # 0: right (even groups, even slots), 1: left
+		var out: Array = []
+		for q in range(side, 10, 2):
+			if sp_u[q] > 0.0: out.append(q)
+		# rank: groups already holding a slot keep their order; new ones join at the end in group order
+		var held: Array = out.filter(func(q): return sp_slot[q] >= 0)
+		held.sort_custom(func(a, b): return SP_ORDER.find(sp_slot[a] >> 1) < SP_ORDER.find(sp_slot[b] >> 1))
+		var fresh: Array = out.filter(func(q): return sp_slot[q] < 0)
+		var ranked: Array = held + fresh
+		for i in ranked.size():
+			var q: int = ranked[i]
+			var want: int = SP_ORDER[i] * 2 + side
+			if sp_slot[q] == want: continue
+			if sp_slot[q] >= 0 and sp_u[q] >= SP_SPLIT:
+				sp_from[q] = _sp_slot_off(q)   # move up from where it is now
+				sp_rt[q] = 0.0
+			sp_slot[q] = want
 
 func sp_drone_at(q: int) -> Vector2:
 	var s := _sp_pose(q)
@@ -706,6 +759,8 @@ func _spire_tick(dt: float) -> void:
 			for q in 10:
 				sp_u[q] = 0.0
 				sp_wait[q] = 0.0
+				sp_slot[q] = -1
+				sp_rt[q] = 1.0
 		sp_was_out = false
 		sp_fx.clear()
 		return
@@ -732,6 +787,7 @@ func _spire_tick(dt: float) -> void:
 		if sp_u[q] > 0.0:
 			out = true
 	sp_was_out = out
+	_sp_assign(dt)
 	var keep := []
 	for e in sp_fx:
 		e.t += dt
@@ -2614,7 +2670,7 @@ func _pl(name: String) -> ImageTexture:
 # where group q's clasp is and which face it shows: {at, tex, al, sc}
 func _clasp(q: int) -> Dictionary:
 	var u: float = sp_u[q]
-	var sc := 0.72 if q < 2 else 1.0
+	var sc := sp_slot_scale(q)
 	if u < SP_SPLIT:
 		var pc: Array = SP_PC[q]
 		var l := maxf(1.0, Vector2(pc[0], pc[1]).length())
