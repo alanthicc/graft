@@ -775,7 +775,7 @@ func _ready() -> void:
 		var sim_us := 0
 		var peak_parts := 0                  # effect particles at their busiest (HO-02: the Admiral's death)
 		for i in n:
-			if camp.x >= 0.0:
+			if camp.y >= 0.0:
 				in_move = Vector2.ZERO; in_focus = false; in_release = false
 				if alive and enter_t <= 0.0: pos = camp
 			else: _bot_input()
@@ -791,7 +791,7 @@ func _ready() -> void:
 		if weapons.seek_n > 0:
 			print("HIGH ORBIT SEEK fired=%d hit=%d miss=%d hit_dmg=%.1f mean_flight=%.3f" % [weapons.seek_n, weapons.seek_hit, weapons.seek_miss, weapons.seek_dmg, weapons.seek_flight / maxf(1.0, weapons.seek_hit)])
 			print("HIGH ORBIT SEEKMISS %s" % str(weapons.miss_why))
-		if camp.x >= 0.0: print("HIGH ORBIT CAMP x=%.0f y=%.0f secs=%.0f deaths=%d grafts=%d broken=%d plates=%d" % [camp.x, camp.y, secs, stats.deaths, stats.grafts, stats.broken, plate_count()])
+		if camp.y >= 0.0: print("HIGH ORBIT CAMP x=%.0f y=%.0f secs=%.0f deaths=%d grafts=%d broken=%d plates=%d" % [camp.x, camp.y, secs, stats.deaths, stats.grafts, stats.broken, plate_count()])
 		get_tree().quit()
 
 # ---------------------------------------------------------------- input
@@ -915,6 +915,9 @@ func _process(delta: float) -> void:
 	while acc >= STEP:
 		if autoplay or jump != "": _bot_input()
 		else: _read_input()
+		if camp.y >= 0.0 and autoplay:   # frame check: --camp also parks the ship in a rendered run (pan extremes)
+			in_move = Vector2.ZERO; in_focus = false; in_release = false
+			if alive and enter_t <= 0.0: pos = camp
 		sim(STEP)
 		acc -= STEP
 		if jump != "" and _jump_hit():
