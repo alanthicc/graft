@@ -44,11 +44,11 @@ for i in range(N):
     P = ndimage.gaussian_filter(P, 1.2)
     gy, gx = np.gradient(P)
     S = -(gy * 0.9 + gx * 0.35) * 9.0            # light from above and a little left: a swell's top catches it
-    light = np.clip(S, 0, 1) * 0.55 + np.clip(P, 0, 1) * 0.10
-    dark = np.clip(-S, 0, 1) * 0.58 + np.clip(-P, 0, 1) * 0.16
+    light = np.clip(S, 0, 1) * 0.92 + np.clip(P, 0, 1) * 0.20   # Pat Dec 21 "make it stronger"
+    dark = np.clip(-S, 0, 1) * 0.92 + np.clip(-P, 0, 1) * 0.30
     out = np.zeros((H, W, 4))
-    lit = np.clip(F[..., :3] * 1.22 + np.array([18.0, 4.0, 6.0]), 0, 190)   # its own flesh, lifted (never a glow)
-    deep = np.array([22.0, 4.0, 10.0])
+    lit = np.clip(F[..., :3] * 1.38 + np.array([24.0, 6.0, 8.0]), 0, 205)   # its own flesh, lifted (never a glow)
+    deep = np.array([14.0, 2.0, 6.0])
     use_l = light >= dark
     out[..., :3] = np.where(use_l[..., None], lit, deep)
     out[..., 3] = np.where(use_l, light, dark) * mask * 255.0
