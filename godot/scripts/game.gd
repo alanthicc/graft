@@ -248,6 +248,9 @@ var chain_t := 0.0
 var streak := 0
 var streak_t := 0.0
 var heat := 0.0
+var heat_band := 0                     # infection thirds crossed (0..3, 3 = full): threshold beats, looks only (#17)
+var heat_beat_t := 0.0                 # seconds left on the bar's beat swell/flash
+var heat_beat_up := true               # true climbing a third, false dropping back under one
 var flash := 0.0
 var shake := 0.0                       # only on a mid or end boss death and on player hits
 var dim := 0.0                         # a boss darkens the background behind it
@@ -1055,6 +1058,16 @@ func sim(dt: float) -> void:
 		if plate.t > plate.dur: plate = {}
 	if warn_sign != null: warn_sign.tick()
 	heat = minf(1.0, heat + 0.002 * dt)
+	heat_beat_t = maxf(0.0, heat_beat_t - dt)
+	var band := mini(3, int(heat * 3.0))
+	if band != heat_band:
+		# a multi-band drop is a run reset, not a cleanse: sync silently, no beat
+		if band > heat_band or heat_band - band == 1:
+			heat_beat_up = band > heat_band
+			heat_beat_t = 0.4
+			# low heartbeat thump climbing, softer and lower dropping back; wine, never a reserved colour
+			sfx.play("tl_thud", 0.55 if heat_beat_up else 0.32, 0.02, 0.62 if heat_beat_up else 0.5, 400)
+		heat_band = band
 	flash = maxf(0.0, flash - dt * 2.5)
 	stats.shots_peak = maxi(stats.shots_peak, shots.size())
 
@@ -3052,9 +3065,14 @@ func _draw() -> void:
 	_hud_txt(font, Vector2(6, 14), "%d" % score, 10, C_HUD)
 	_hud_txt(font, Vector2(6, 26), ("SHIPS %d   PLATES %d   CHAIN %d" % [maxi(lives, 0), plate_count(), chain]) + ("   CONT %d" % continues if continues > 0 else ""), 8, C_HUD)
 	# the state that pays (Muse review Dec 19): gun level from the plates, and what the next medal is worth
-	draw_rect(Rect2(W - 66, 8, 60, 4), Color8(40, 36, 48))
-	draw_rect(Rect2(W - 66, 8, 60.0 * heat, 4), C_WINE)
-	for k in [1, 2]: draw_rect(Rect2(W - 66 + 20 * k, 7, 1, 6), Color(C_HUD, 0.6))   # thirds, so the climb reads
+	# threshold beat (#17, Pat looks-only): crossing a third swells and brightens the wine bar for 0.4 s;
+	# dropping back under one is cooler and softer. No words, no white/gold, stays below pink brightness.
+	var beat := sin(PI * (1.0 - heat_beat_t / 0.4)) if heat_beat_t > 0.0 else 0.0
+	var swell := (3.0 if heat_beat_up else 1.5) * beat
+	var bar_col := C_WINE.lerp(Color8(196, 74, 100) if heat_beat_up else Color8(96, 84, 104), beat)
+	draw_rect(Rect2(W - 66, 8 - swell * 0.5, 60, 4 + swell), Color8(40, 36, 48))
+	draw_rect(Rect2(W - 66, 8 - swell * 0.5, 60.0 * heat, 4 + swell), bar_col)
+	for k in [1, 2]: draw_rect(Rect2(W - 66 + 20 * k, 7 - swell * 0.5, 1, 6 + swell), Color(C_HUD, 0.6 + 0.4 * beat))   # thirds, so the climb reads
 	_hud_txt(font, Vector2(W - 66, 22), "INFECTION  x%.1f" % heat_score(), 7, C_HUD)
 	_hud_txt(font, Vector2(W - 66, 32), "GUN LV %d" % weapons.tier(), 7, Color(C_HUD, 0.8))
 	_hud_txt(font, Vector2(W - 66, 42), "MEDAL %d" % pickups.BUD_V[medal_lv], 7, Color(C_GOLD, 0.8))
