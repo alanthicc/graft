@@ -261,6 +261,12 @@ var vfx                                # scripts/vfx.gd: blasts, smoke, sparks, 
 var parts: Array:
 	get: return vfx.parts
 var perf_at_start := false
+# Pat's infection readability (Dec 21, looks only): a broken plate sends a small wine wisp into the INFECTION bar,
+# so the one thing that lowers infection is seen doing it (Muse: only on a real break). --nowisp for the old look.
+var wisps := []
+var beats_on := not OS.get_cmdline_user_args().has("--nobeats")   # Muse's threshold beats (#17); off = old bar
+var wisp_on := not OS.get_cmdline_user_args().has("--nowisp")
+const WISP_T := 0.6
 var perf                               # scripts/perf.gd: the F10 frame-time readout (HO-02), watches only
 var pickups                            # scripts/pickups.gd: coins, graft cores, star medals (HO-09)
 var coins: Array:
@@ -1062,12 +1068,14 @@ func sim(dt: float) -> void:
 	var band := mini(3, int(heat * 3.0))
 	if band != heat_band:
 		# a multi-band drop is a run reset, not a cleanse: sync silently, no beat
-		if band > heat_band or heat_band - band == 1:
+		if beats_on and (band > heat_band or heat_band - band == 1):
 			heat_beat_up = band > heat_band
 			heat_beat_t = 0.4
 			# low heartbeat thump climbing, softer and lower dropping back; wine, never a reserved colour
 			sfx.play("tl_thud", 0.55 if heat_beat_up else 0.32, 0.02, 0.62 if heat_beat_up else 0.5, 400)
 		heat_band = band
+	for w in wisps: w.t += dt
+	wisps = wisps.filter(func(w): return w.t < WISP_T)
 	flash = maxf(0.0, flash - dt * 2.5)
 	stats.shots_peak = maxi(stats.shots_peak, shots.size())
 
@@ -1311,11 +1319,28 @@ func _plate_snap(p: Vector2, ri: int = -1) -> void:
 		part(p.x, p.y, 0.0, 0.0, 0.12, 6.0, "bloom", Color(C_BONE, 0.7))
 		spark(p.x, p.y, 3, C_BONE, 70.0)
 
+func _draw_wisps() -> void:
+	# each wisp curves from its plate up into the bar's end; a short trail of whole art pixels in deep wine
+	var to := Vector2(W - 66 + 60.0 * heat, 10)
+	for w in wisps:
+		var p0: Vector2 = w.p
+		var c1 := Vector2(lerpf(p0.x, to.x, 0.25) + w.s, minf(p0.y, to.y) + (p0.y - to.y) * 0.25)
+		for j in 4:
+			var u: float = clampf(w.t / WISP_T - j * 0.06, 0.0, 1.0)
+			var e := 1.0 - pow(1.0 - u, 2.2)
+			var q := p0.lerp(c1, e).lerp(c1.lerp(to, e), e)
+			var sz := 3.0 if j == 0 else 2.0
+			var a := (1.0 - j * 0.22) * minf(1.0, w.t * 12.0) * (1.0 - smoothstep(0.85, 1.0, u))
+			draw_rect(Rect2(q.round() - Vector2(sz, sz) / 2.0, Vector2(sz, sz)), Color(C_WINE.lightened(0.12 if j == 0 else 0.0), a))
+		if w.t > WISP_T * 0.85:   # it lands: the bar end glints once in wine
+			draw_rect(Rect2(to.x - 2, 7, 3, 6), Color(C_WINE.lightened(0.25), 1.0 - (w.t - WISP_T * 0.85) / (WISP_T * 0.15)))
+
 func break_plate(ri: int, si: int) -> void:
 	rings[ri][si] = null
 	sfx.play("sx_plate_break", 0.85, 0.06)
 	stats.broken += 1
 	heat = maxf(0.0, heat - 0.01)
+	if wisp_on: wisps.append({"p": slot_pos(ri, si), "t": 0.0, "s": (30.0 if si % 2 == 0 else -30.0)})
 
 func bump_streak() -> void:
 	streak += 1
@@ -3074,6 +3099,7 @@ func _draw() -> void:
 	draw_rect(Rect2(W - 66, 8 - swell * 0.5, 60.0 * heat, 4 + swell), bar_col)
 	for k in [1, 2]: draw_rect(Rect2(W - 66 + 20 * k, 7 - swell * 0.5, 1, 6 + swell), Color(C_HUD, 0.6 + 0.4 * beat))   # thirds, so the climb reads
 	_hud_txt(font, Vector2(W - 66, 22), "INFECTION  x%.1f" % heat_score(), 7, C_HUD)
+	_draw_wisps()
 	_hud_txt(font, Vector2(W - 66, 32), "GUN LV %d" % weapons.tier(), 7, Color(C_HUD, 0.8))
 	_hud_txt(font, Vector2(W - 66, 42), "MEDAL %d" % pickups.BUD_V[medal_lv], 7, Color(C_GOLD, 0.8))
 	if look_t > 0.0: draw_string(font, Vector2(W - 66, 54), LOOKS[look], HORIZONTAL_ALIGNMENT_LEFT, -1, 7, Color(C_HUD, minf(1.0, look_t * 2.0)))
