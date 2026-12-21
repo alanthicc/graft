@@ -881,6 +881,7 @@ var sip_spark_cd := 0.0
 func on_graft(x: float, y: float) -> void:
 	if idx != 5 or not g.alive or demo:
 		return
+	g.hollow_pulse = 1.0   # The Hollow's edge ripples on a real graft (looks only)
 	var was := leech_depth
 	leech_depth = mini(3, leech_depth + 1) if leech_t > 0.0 else 1
 	leech_t = FRENZY_WINDOW * (1.5 if g.focus else 1.0)
@@ -1433,6 +1434,7 @@ func _emitter_flashes(origin: Vector2, sc: float, r: Array) -> void:
 func draw_siphon() -> void:
 	if idx != 5 or not g.focus or not g.alive or demo:
 		return
+	if g.leech2 and g.hollow_on: return   # The Hollow carries the intake now (its own field and inward wakes)
 	var r := ramp()
 	for k in 6:
 		var a0 = g.t * 2.4 + k * TAU / 6.0
@@ -2775,10 +2777,12 @@ func draw_pearl_light(node: CanvasItem) -> void:
 # wave, counts, cadence, damage, hit areas, frenzy timing and the siphon (pink only, 45 px, capped) are unchanged.
 var lv_tex := {}
 const LV_ANCHOR := {"d1": Vector2(29, 35), "d2": Vector2(38, 43), "d3": Vector2(44, 50), "braid_head": Vector2(21, 17), "maw": Vector2(57, 60), "current": Vector2(36, 44)}
+# The Hollow's shots (Pat's pick, ChatGPT c70566f): Null Seed, bent Eclipse, wider Void, the apex Tidal Scar
+const LH_ANCHOR := {"d1": Vector2(24, 38), "d2": Vector2(33, 57), "d3": Vector2(40, 66), "braid_head": Vector2(18, 29), "maw": Vector2(32, 75)}
 
 func _lv(name: String) -> ImageTexture:
 	if not lv_tex.has(name):
-		var tx: Texture2D = load("res://art/fx_leech_devour_%s.png" % name)
+		var tx: Texture2D = load(("res://art/fx_leech_hollow_%s.png" if name.begins_with("h_") else "res://art/fx_leech_devour_%s.png") % name.trim_prefix("h_"))
 		var im: Image = tx.get_image()
 		if im.is_compressed(): im.decompress()
 		im.convert(Image.FORMAT_RGBA8)
@@ -2793,9 +2797,10 @@ func _devour_frame(s) -> Dictionary:
 	var ang := atan2(v.x, -v.y) if v.length() > 0.01 else 0.0
 	if not s.braid and s.kind != "leechmaw": ang += sin(s.age * 11.0 + s.ph) * 0.14   # the hungry lean of the wave
 	var k := 0.85 if s.focus_flag and not s.braid else 1.0          # Focus packs them close: draw a touch smaller
-	var tx := _lv(n)
+	var hl: bool = g.hollow_on
+	var tx := _lv(("h_" + n) if hl else n)
 	var sz := Vector2(tx.get_width(), tx.get_height()) * 0.5 * k        # 4x master -> world units
-	var an: Vector2 = LV_ANCHOR[n] * 0.25 * k                          # anchor in world units from the top-left
+	var an: Vector2 = (LH_ANCHOR[n] if hl else LV_ANCHOR[n]) * 0.25 * k   # anchor in world units from the top-left
 	var fl := Vector2(-1.0, 1.0) if s.sd < 0.0 else Vector2.ONE
 	return {"n": n, "tx": tx, "ang": ang, "fl": fl, "rect": Rect2(-an.x, -an.y, sz.x, sz.y),
 		"head": Vector2(s.x, s.y - 4.0)}
@@ -2816,11 +2821,12 @@ func _draw_devour(s, r: Array) -> void:
 					if (sd * cos(th) > 0.0) == front_pass:
 						var taper := 1.0 - dist / length * 0.65
 						var col := Color(r[1], 0.95) if front_pass else Color(r[2], 0.5)
+						if g.hollow_on: col = Color(0.88, 0.88, 1.0, 0.9) if front_pass else Color(0.36, 0.28, 0.58, 0.45)   # pale silver folds, dark between
 						col.a *= 0.35 + 0.65 * taper
 						var p0 := Vector2(s.x + sd * amp * sin(th) * (1.0 - dist / length * 0.55), s.y - 4.0 + dist)
 						var p1 := Vector2(s.x + sd * amp * sin(th2) * (1.0 - (dist + 2.0) / length * 0.55), s.y - 2.0 + dist)
 						_line(p0, p1, ((1.7 if front_pass else 1.4) + (0.3 if s.depth >= 2 else 0.0)) * taper + 0.4, col)
-						if front_pass and taper > 0.55: _line(p0, p1, 0.8, Color(r[0], col.a))
+						if front_pass and taper > 0.55 and not g.hollow_on: _line(p0, p1, 0.8, Color(r[0], col.a))
 					dist += 2.0
 	g.draw_set_transform(f.head + pn, f.ang, f.fl)
 	g.draw_texture_rect(f.tx, f.rect, false)
@@ -2837,6 +2843,15 @@ func draw_leech_light(node: CanvasItem) -> void:
 		var flick: float = 0.5 + 0.5 * sin(s.age * 47.0 + s.ph * 3.0) * sin(s.age * 19.0 + s.ph)
 		var big: float = 1.6 if s.kind == "leechmaw" else (0.8 if s.braid else 0.9 + 0.2 * s.depth)
 		# a violet halo round the hungry head (no fog: small and soft)
+		if g.hollow_on:
+			# no full additive copy (it would wash out the aperture): a faint lilac rim of light and a small silver glint
+			# that travels round the rim
+			var rh: float = 7.0 * big
+			node.draw_texture_rect(soft, Rect2(f.head.x - rh, f.head.y - rh, rh * 2.0, rh * 2.0), false, Color(0.55, 0.45, 0.85, (0.12 + 0.06 * flick) * fk))
+			var ga: float = s.age * 6.0 + s.ph
+			var gp: Vector2 = f.head + Vector2(cos(ga) * 2.5 * big, sin(ga) * 3.0 * big - 1.0)
+			node.draw_texture_rect(soft, Rect2(gp.x - 2.0, gp.y - 2.0, 4.0, 4.0), false, Color(0.92, 0.93, 1.0, (0.35 + 0.4 * flick) * fk))
+			continue
 		var rr: float = 9.0 * big
 		node.draw_texture_rect(soft, Rect2(f.head.x - rr, f.head.y - rr * 0.9, rr * 2.0, rr * 2.0), false, Color(r[2], (0.18 + 0.1 * flick) * fk))
 		# the currents flare: an additive copy of the face, flickering, so the ultraviolet-white edges crackle
@@ -2854,6 +2869,13 @@ func draw_leech_light(node: CanvasItem) -> void:
 		if d >= SIPHON_R or d <= g.GRAZE_R: continue
 		n += 1
 		if n > 14: break
+		if g.hollow_on:
+			# a short inward wake behind each pulled seed, silver into lilac, toward the Hollow
+			var u := dv / d
+			var tail := Vector2(b.x, b.y) - u * 7.0
+			node.draw_line(tail, Vector2(b.x, b.y) + u * 2.0, Color(0.55, 0.45, 0.85, 0.45 * fk), 2.0)
+			node.draw_line(tail + u * 3.0, Vector2(b.x, b.y) + u * 2.0, Color(0.9, 0.9, 1.0, 0.6 * fk), 1.0)
+			continue
 		var a := atan2(dv.x, -dv.y)
 		var mid := Vector2(b.x, b.y) + dv * 0.5
 		var len: float = d * 0.9

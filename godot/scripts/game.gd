@@ -640,6 +640,8 @@ func _ready() -> void:
 	if ResourceLoader.exists("res://scripts/story.gd"): story = load("res://scripts/story.gd").new(self)
 	if ResourceLoader.exists("res://scripts/marks.gd"): marks = load("res://scripts/marks.gd").new(self)
 	weapons = preload("res://scripts/weapons.gd").new(self)
+	hollow = preload("res://scripts/fx/leech_hollow_fx.gd").new()
+	add_child(hollow)
 	vfx = preload("res://scripts/vfx.gd").new(self)
 	energy = preload("res://scripts/energy.gd").new(self)
 	pickups = preload("res://scripts/pickups.gd").new(self)
@@ -706,6 +708,7 @@ func _ready() -> void:
 		elif a == "--nopearl2": pearl2 = false
 		elif a == "--nopearlrank": pearl_rank = false
 		elif a == "--noleech2": leech2 = false
+		elif a == "--nohollow": hollow_on = false
 		elif a.begins_with("--leechdepth="): leech_pin = int(a.substr(13))
 		elif a == "--noshear2":
 			shear2 = false
@@ -824,6 +827,7 @@ func _read_input() -> void:
 	in_release = Input.is_action_pressed("release")
 
 func _process(delta: float) -> void:
+	_hollow_step(delta)
 	if mode == "title":
 		sfx.music("title")
 		_tick_title(delta)
@@ -2641,6 +2645,9 @@ var energy_on := true
 var gun_fx := false           # gun look proofs (#17 notes 33-41): --gunfx, test only until Pat picks each family (SHEAR now)
 var talon_fx := true          # the new TALON look (team-agreed, Pat flies it in the Dec 19 build): --notalonfx for the old one
 var talon_beam := true        # (default on from Dec 20 build; --notalonbeam for the old spears) TALON Focus as one continuous swaying beam through the spears in flight (Pat Dec 20 9:18 AM): --talonbeam
+var hollow_on := true        # LEECH The Hollow (Pat's pick Dec 20 21:00 CST, ChatGPT c70566f): a pocket of black space with stars behind the Hunter in Focus, and the Hollow shots; --nohollow for Devouring Wake
+var hollow = null
+var hollow_pulse := 0.0
 var leech_pin := -1          # frame check only: --leechdepth=N holds LEECH's frenzy at depth N
 var leech2 := true           # LEECH Devouring Wake (Pat's pick C, ChatGPT masters b37edd6): --noleech2 for the old fangs and helix
 var pearl_rank := true       # Pat note78: PEARL groups take the V's slots by rank, outermost-useful first; --nopearlrank for fixed slots
@@ -2947,6 +2954,8 @@ func _draw() -> void:
 	draw_sk = sk
 	draw_set_transform(Vector2(-round(pan), 0) + sk)
 	if dim > 0.005: draw_rect(Rect2(-PAN, 0, W + 2 * PAN, H), Color8(6, 4, 10, int(255 * minf(1.0, dim))))
+	# LEECH The Hollow: the pocket of space opens under everything that moves (enemies, shots, bullets stay on top)
+	if hollow != null and hollow.openness > 0.001: draw_texture_rect(hollow.get_texture(), hollow.bounds(pos), false)
 	for f in foes:
 		if not f.cache: continue
 		if f.drw.is_valid(): f.drw.call(f)   # caches sit under the enemies (the vault draws itself)
@@ -3134,3 +3143,15 @@ func draw_release_light(node: CanvasItem) -> void:
 		var q := Vector2(f.x + cos(p.a) * r2, f.y + sin(p.a) * r2 + 40.0 * k2 * k2)
 		var rb: float = p.s * 1.6
 		node.draw_texture_rect(node.soft, Rect2(q.x - rb, q.y - rb, rb * 2.0, rb * 2.0), false, Color(OG_HUE[p.hue], 0.45 * pa * fk))
+
+
+# LEECH The Hollow (Pat Dec 20 21:00 CST; ChatGPT's shader and wrapper, scripts/fx/): opens while Focus is held on
+# LEECH, closes when it lets go; its edge ripples on a real graft. Looks only: the siphon, its radius and every rule
+# are as before; it is no shield and the heart is still lethal.
+func _hollow_step(delta: float) -> void:
+	if hollow == null: return
+	var on: bool = hollow_on and leech2 and weapons != null and weapons.idx == 5 and focus and alive and mode == "play" and not paused and not weapons.demo and not victory_hidden()
+	var fk: float = menus.flash_k() if menus != null else 1.0
+	var lean: float = hunter.bank_v() if hunter != null and hunter.ok() else 0.0
+	hollow.step_visual(0.0 if paused else delta, t, on, weapons.leech_depth if weapons != null else 0, pos + Vector2(-round(pan), 0) + draw_sk, hollow_pulse, fk, lean)
+	hollow_pulse = 0.0
