@@ -83,7 +83,9 @@ func spawn(stage, _a: Array) -> void:
 	st.later(ARRIVE + 0.2, func(): g.story_cue("admiral"))
 	st.hold_timeline = true
 	g.song_boss = true   # the end boss song, from here through the death to the tally
-	e = g.new_foe("bio_adm2_hull", SEC_X.port, -420.0, 1.0, 60000)
+	# Pat note95 (Dec 21): it waits below the screen through the WARNING, so no slice of the hull shows at the top
+	# before it rises from behind the Hunter (it used to wait at the first flank's spot, y -420)
+	e = g.new_foe("bio_adm2_hull", 180.0, g.H + 640.0, 1.0, 60000)
 	e.big = true
 	e.touch = false
 	e.invuln = true
