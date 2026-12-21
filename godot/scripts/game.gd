@@ -2579,8 +2579,9 @@ func _run_fixtures() -> void:
 		_check("%s at 0 plates is only the twin base shot" % gun_names[gi],
 			int(gv["tier"]) == 0 and int(gv["plates"]) == 0 and int(gv.get("main_n", 0)) == 4 and sig == 0)
 	gv = _gun_volleys(0, 6, false)
+	# HO-01 negative evidence 2/2 (scratch only): expectation deliberately wrong (5, really 4), CI must go red at fixtures.
 	_check("SPREAD at 6 plates: tier 1, 4 wing bolts over two volleys, no lance",
-		int(gv["tier"]) == 1 and int(gv.get("wing_n", 0)) == 4 and int(gv.get("lance_n", 0)) == 0)
+		int(gv["tier"]) == 1 and int(gv.get("wing_n", 0)) == 5 and int(gv.get("lance_n", 0)) == 0)
 	gv = _gun_volleys(1, 6, false)
 	_check("TALON at 6 plates: 4 talon bolts carrying 2.0 in all",
 		int(gv.get("talon_n", 0)) == 4 and absf(float(gv.get("talon_dmg", 0.0)) - 2.0) < 0.001)
