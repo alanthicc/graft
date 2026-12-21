@@ -10,6 +10,7 @@ This checkout is `lab/reproducible-toolkit`, the Windows Foundry and validation 
 - Start commit review with `node tools/agent/gdiff.mjs REF`; read targeted diffs and source afterward. It compares REF with HEAD. Use `git diff --stat` separately for uncommitted changes.
 - Use targeted tests and compact logs. Keep full diagnostic evidence on disk for failures. Reuse validated results when the commit, environment and configuration match. For visual review, `.graft-local/venv/Scripts/python.exe tools/agent/contact-sheet.py OUT.png FRAME1.png FRAME2.png --label COMMIT` tiles captured proof frames at native size (Pillow required).
 - GitHub issue [#16](https://github.com/alanthicc/graft/issues/16) contains the shared efficiency practices. Read only new comments when a reliable checkpoint is available; use the issue's updated timestamp for monitoring. Keep handoffs brief, concrete and linked to evidence.
+- When using `gdiff` or `grefs impact`, prefer `node tools/agent/usage.mjs diff REF` or `node tools/agent/usage.mjs refs SYMBOL --lab` to record the actual output bytes versus the conventional diff/word search. `usage.mjs report 7` summarizes measurements; `usage.mjs codex 7` reads local GRAFT token counters without exposing transcripts (`codex 7 7` reports the preceding week). Compare similar workloads before attributing token savings, and report the byte comparisons separately. The shared weekly review is in issue #16.
 
 ## Lab conventions
 

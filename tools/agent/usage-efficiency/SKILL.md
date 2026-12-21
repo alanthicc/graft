@@ -15,4 +15,4 @@ Use deterministic tools to compress repeated or large inputs before they reach t
 - For visual review, prefer a native-size contact sheet labeled with a build ID and inspect original frames when details matter.
 - Use the smallest sufficient tool output. Measure the actual result size or repeated calls before claiming savings. Escalate reasoning and verification when task complexity warrants it.
 
-For GRAFT specifically, the shared GitHub discussion is issue #16, and the branch-local AGENTS.md lists the available map, references, diff and validation commands.
+For GRAFT specifically, the shared GitHub discussion is issue #16, and the branch-local AGENTS.md lists the available map, references, diff and validation commands. When present, use `node tools/agent/usage.mjs diff REF` or `refs SYMBOL --lab` for measured output comparisons and `report 7` for weekly totals. `codex 7` reads recorded local GRAFT token counters. Compare matched workloads before attributing a consumption change to the digest tools.
