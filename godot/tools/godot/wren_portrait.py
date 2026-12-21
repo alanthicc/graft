@@ -17,26 +17,47 @@ EYES = {"calm": [(507, 365, 570, 402), (627, 370, 680, 402)],
         "angry": [(507, 367, 568, 398), (633, 372, 677, 402)]}
 INK = (46, 28, 22)
 
-def key_bg(a):
-    """Flood fill the flat light grey from the crop border; returns alpha."""
-    h, w, _ = a.shape
-    bg = np.array([236, 236, 235])
-    near = np.abs(a.astype(int) - bg).max(2) < 18
-    seen = np.zeros((h, w), bool)
-    q = deque()
-    for x in range(w):
-        for y in (0, h - 1):
-            if near[y, x] and not seen[y, x]: seen[y, x] = True; q.append((y, x))
-    for y in range(h):
-        for x in (0, w - 1):
-            if near[y, x] and not seen[y, x]: seen[y, x] = True; q.append((y, x))
+BG = np.array([236, 236, 235])
+REACH = 60      # anti-alias edge pixels up to this far from the grey count as part bg, part figure
+FACE_BOX = (400, 280, 740, 600)   # eyes and teeth are white too: never keyed as pockets
+
+def _flood(seed, ok):
+    h, w = ok.shape
+    seen = seed & ok
+    q = deque(zip(*np.nonzero(seen)))
     while q:
         y, x = q.popleft()
         for dy, dx in ((1, 0), (-1, 0), (0, 1), (0, -1)):
             ny, nx = y + dy, x + dx
-            if 0 <= ny < h and 0 <= nx < w and near[ny, nx] and not seen[ny, nx]:
+            if 0 <= ny < h and 0 <= nx < w and ok[ny, nx] and not seen[ny, nx]:
                 seen[ny, nx] = True; q.append((ny, nx))
-    return np.where(seen, 0, 255).astype(np.uint8)
+    return seen
+
+def key_bg(a, ox, oy):
+    """Soft matte against the flat grey: returns (decontaminated rgb, alpha 0..1).
+    Reach the grey from the crop border, plus enclosed grey pockets between hair strands
+    (outside the face and below the collar), then pull the grey out of every edge pixel so
+    no light fringe is left when the picture is shrunk."""
+    h, w, _ = a.shape
+    d = np.abs(a.astype(np.float32) - BG).max(2)
+    flat = d < 14
+    border = np.zeros((h, w), bool); border[0, :] = border[-1, :] = border[:, 0] = border[:, -1] = True
+    seed = border & flat
+    # enclosed pockets of the flat grey (gaps in the hair, between headband tails)
+    from scipy import ndimage
+    lab, n = ndimage.label(flat)
+    sizes = ndimage.sum(np.ones_like(lab), lab, range(n + 1))
+    ys, xs = np.mgrid[0:h, 0:w]
+    fx0, fy0, fx1, fy1 = FACE_BOX
+    inface = (xs + ox >= fx0) & (xs + ox < fx1) & (ys + oy >= fy0) & (ys + oy < fy1)
+    low = ys + oy > 600
+    pocket = flat & ~inface & ~low & (sizes[lab] >= 12)
+    region = _flood(seed | pocket, d < REACH)
+    alpha = np.where(region, np.clip((d - 10) / (REACH - 10), 0, 1), 1.0)
+    rgb = a.astype(np.float32)
+    al = np.maximum(alpha, 0.05)[..., None]
+    rgb = np.where(region[..., None], (rgb - (1 - al) * BG) / al, rgb)
+    return np.clip(rgb, 0, 255), alpha
 
 def shut(im, boxes):
     """Paint the eyes shut: skin over the eye, a curved lid line across it."""
@@ -62,20 +83,36 @@ def shut(im, boxes):
         d.line([(x1 - 2, pts[-1][1]), (x1 + 6, ym - 4)], fill=INK, width=5)   # outer lash flick
     return out
 
+def tidy(rgb, alpha):
+    """At game size: drop lone specks, fill pin holes, and run a 1 px ink line round the outside."""
+    op = alpha > 0
+    h, w = op.shape
+    for _ in range(2):
+        pad = np.pad(op, 1)
+        nb = sum(np.roll(np.roll(pad, dy, 0), dx, 1)[1:-1, 1:-1] for dy in (-1, 0, 1) for dx in (-1, 0, 1)
+                 if (dy, dx) != (0, 0))
+        op = (op & (nb >= 2)) | (~op & (nb >= 7))
+    pad = np.pad(op, 1)
+    n4 = sum(np.roll(pad, s_, ax)[1:-1, 1:-1] for s_ in (-1, 1) for ax in (0, 1))
+    edge = ~op & (n4 > 0)
+    edge[-1, :] = False                     # bottom is the crop, not an edge
+    rgb = rgb.copy(); rgb[edge] = INK
+    out = op | edge
+    return rgb, np.where(out, 255, 0).astype(np.uint8)
+
 def cut(im):
     c = im.crop(CROP)
-    a = np.asarray(c)
-    al = key_bg(a)
-    rgba = np.dstack([a, al]).astype(np.float32)
-    rgba[..., :3] *= rgba[..., 3:4] / 255.0                    # premultiply for a clean shrink
-    small = Image.fromarray(rgba.astype(np.uint8), "RGBA").resize((OUT, OUT), Image.LANCZOS)
+    rgb, al = key_bg(np.asarray(c), CROP[0], CROP[1])
+    pm = np.dstack([rgb * al[..., None], al * 255.0])              # premultiply for a clean shrink
+    small = Image.fromarray(pm.astype(np.uint8), "RGBA").resize((OUT, OUT), Image.LANCZOS)
     s = np.asarray(small).astype(np.float32)
     alpha = s[..., 3]
-    rgb = np.where(alpha[..., None] > 0, s[..., :3] * 255.0 / np.maximum(alpha[..., None], 1), 0)
-    rgb = np.clip(rgb, 0, 255).astype(np.uint8)
-    q = Image.fromarray(rgb).quantize(64, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE).convert("RGB")
-    hard = np.where(alpha > 110, 255, 0).astype(np.uint8)    # crisp pixel edge, ink line keeps the outline
-    return Image.fromarray(np.dstack([np.asarray(q), hard]), "RGBA")
+    col = np.where(alpha[..., None] > 0, s[..., :3] * 255.0 / np.maximum(alpha[..., None], 1), 0)
+    col = np.clip(col, 0, 255).astype(np.uint8)
+    q = np.asarray(Image.fromarray(col).quantize(64, method=Image.Quantize.MEDIANCUT,
+                                                 dither=Image.Dither.NONE).convert("RGB"))
+    rgb, hard = tidy(q, np.where(alpha > 128, 255, 0))
+    return Image.fromarray(np.dstack([rgb, hard]), "RGBA")
 
 def main():
     frames = {}
