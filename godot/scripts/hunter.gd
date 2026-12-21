@@ -130,6 +130,18 @@ func key() -> String:
 	var a := bank_deg()
 	return "hb%d_%s%s" % [int(jr(fold() * 3.0)), "m" if a < 0 else "p", deg_s(a)]
 
+# where a shoulder's edge is this frame, from the ship's position (Pat note75: SPREAD's side shots leave from the
+# shoulder edges, not the body over the heart). Tied to the rig like the prong tips: it follows the prongs' bank
+# shift and narrows as the ship banks away (the frames turn in 3D), so it stays on the silhouette.
+func shoulder(sd: float) -> Vector2:
+	var cx := 0.0
+	if ok() and rig.tips.has(key()):
+		var T: Array = rig.tips[key()]
+		for tp in T: cx += float(tp[0]) + 0.5
+		cx /= maxf(1.0, T.size())
+	var b := deg_to_rad(bank_deg())
+	return Vector2(cx + sd * 17.0 * cos(b) - sin(b) * 4.0, -7.0)
+
 func rg() -> Dictionary:
 	var rk := roll_k()
 	if rk != 0 and rig.roll.has(str(rk)): return rig.roll[str(rk)]

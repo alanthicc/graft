@@ -143,12 +143,20 @@ func fire() -> void:
 # SPREAD (HTML lancerGuns): a wide fan pinching tight on Focus, a heavy lance down the middle at full graft
 func _spread(p: Vector2, t: int) -> void:
 	var fk := 0.3 if g.focus else 1.0
+	# Pat note75 (Dec 20): the side shots leave from the shoulder edges (rig-tied, hunter.shoulder), so their flash
+	# stops covering the heart and the body's pulse. Angles, speed and damage unchanged; --nospreadsh for the old spots.
+	var sh := [Vector2(-17.0, -7.0), Vector2(17.0, -7.0)]
+	if g.spread_sh and g.hunter != null and g.hunter.ok(): sh = [g.hunter.shoulder(-1.0), g.hunter.shoulder(1.0)]
 	if t >= 1:
-		for sd in [-1.0, 1.0]:
-			_ang(p.x + sd * 11.0 * (0.6 if g.focus else 1.0), p.y - 2.0, sd * 0.15 * fk, 0.5, "wing")
+		for i in 2:
+			var sd: float = [-1.0, 1.0][i]
+			if g.spread_sh: _ang(p.x + sh[i].x * (0.75 if g.focus else 1.0), p.y + sh[i].y, sd * 0.15 * fk, 0.5, "wing")
+			else: _ang(p.x + sd * 11.0 * (0.6 if g.focus else 1.0), p.y - 2.0, sd * 0.15 * fk, 0.5, "wing")
 	if t >= 2 and vol % 2 == 0:
-		for sd in [-1.0, 1.0]:
-			_ang(p.x + sd * 7.0, p.y - 6.0, sd * 0.34 * fk, 0.5, "wing")
+		for i in 2:
+			var sd: float = [-1.0, 1.0][i]
+			if g.spread_sh: _ang(p.x + sh[i].x, p.y + sh[i].y, sd * 0.34 * fk, 0.5, "wing")
+			else: _ang(p.x + sd * 7.0, p.y - 6.0, sd * 0.34 * fk, 0.5, "wing")
 	if t >= 3 and vol % 2 == 1:
 		_bolt(p.x, p.y - 22.0, 0.0, -900.0, 1.6, "lance")
 
@@ -1329,6 +1337,7 @@ func draw_muzzle_light(node: CanvasItem) -> void:
 		pts = [Vector3(-2.0, -49.0, 1.2), Vector3(2.0, -49.0, 1.2)]
 	for f in flashes: pts.append(f)
 	for f in pts:
+		if Vector2(f.x, f.y).length() < 12.0: continue   # the heart stays clear of muzzle light (Pat note75)
 		var c := Vector2(g.pos.x + f.x, g.pos.y + f.y)
 		var rad: float = (11.0 if st == 0 else 8.0) * f.z
 		node.draw_texture_rect(tex, Rect2(c.x - rad, c.y - rad, rad * 2.0, rad * 2.0), false, Color(r[2], 0.55 * fade))
@@ -1339,6 +1348,7 @@ func draw_muzzle_light(node: CanvasItem) -> void:
 func _emitter_flashes(origin: Vector2, sc: float, r: Array) -> void:
 	var st := 0 if muzzle_age < 0.022 else (1 if muzzle_age < 0.044 else 2)
 	for f in flashes:
+		if sc == 1.0 and Vector2(f.x, f.y).length() < 12.0: continue   # heart clear zone (note75)
 		var c := Vector2(round(origin.x + f.x * sc), round(origin.y + f.y * sc))
 		var k: float = f.z * sc
 		if st < 2: g.glow(c, (7.0 if st == 0 else 4.5) * k, Color(r[2], 0.45 if st == 0 else 0.25))

@@ -705,6 +705,7 @@ func _ready() -> void:
 		elif a == "--talonr2": talon_r2 = true
 		elif a == "--shear2": shear2 = true
 		elif a == "--nospread2": spread2 = false
+		elif a == "--nospreadsh": spread_sh = false
 		elif a == "--spreadliquid": weapons_art_d = true
 		elif a == "--noshear2":
 			shear2 = false
@@ -1518,20 +1519,21 @@ func _tick_og(dt: float) -> void:
 
 func _draw_og_under() -> void:
 	# the release wave: the edge of what it is clearing
+	# Pat note76 (Dec 20): no flat discs or bands; with the energy look on, the release wave, its halo and the
+	# Overgrowth rings are hot light fronts on the glow node (draw_release_light). The old flat look stays for --noenergy.
+	if energy_on: return
 	for w in rel_waves:
 		var k: float = 1.0 - w.a / 0.4          # 1 at the release, 0 at its full reach (the HTML's life fraction)
 		var wr: float = w.R * (1.05 - k * 0.4)
 		draw_circle(pos, wr, Color(C_REL, k * 0.2))
-		if energy_on: energy.ring(pos, wr, C_REL, Color8(0xc8, 0x7a, 0x2a), 2.0 + 3.0 * k, k, k * 0.9)
-		else: draw_arc(pos, wr, 0.0, TAU, 72, Color(C_REL, k * 0.7), 2.0 + 4.0 * k)
+		draw_arc(pos, wr, 0.0, TAU, 72, Color(C_REL, k * 0.7), 2.0 + 4.0 * k)
 	for h in rel_halos:
 		draw_circle(pos, h.R * 1.05, Color(C_REL, 0.12 * (1.0 - h.a / 0.35)))
 	# gold rings (drawn with the boss shockwaves, under the bullets)
 	for w in og_waves:
 		var k: float = w.a / 0.9
 		var r: float = 20.0 + 260.0 * w.s * (1.0 - pow(1.0 - k, 2.4))
-		if energy_on: energy.ring(Vector2(w.x, w.y), r, Color8(0xff, 0xd7, 0x6a), Color8(0xc0, 0x6a, 0x20), 2.0 + 6.0 * (1.0 - k), 1.0 - k * 1.6, w.al * (1.0 - k))
-		else: draw_arc(Vector2(w.x, w.y), r, 0.0, TAU, 72, Color(Color8(0xff, 0xd7, 0x6a), w.al * (1.0 - k)), 2.0 + 8.0 * (1.0 - k))
+		draw_arc(Vector2(w.x, w.y), r, 0.0, TAU, 72, Color(Color8(0xff, 0xd7, 0x6a), w.al * (1.0 - k)), 2.0 + 8.0 * (1.0 - k))
 	# Overgrowth ready: no flat ring any more (Pat note73); the ready state is light in the gun's colours (hunter.gd)
 
 func _draw_og_over() -> void:
@@ -1542,15 +1544,13 @@ func _draw_og_over() -> void:
 	var k := tt / OG_LIFE
 	var ease := 1.0 - pow(1.0 - minf(1.0, tt / 0.9), 3.0)
 	var cf := maxf(0.0, 1.0 - tt / 0.5)
-	if cf > 0.0: glow(Vector2(f.x, f.y), 30.0 + 90.0 * (1.0 - cf), Color(Color8(0xff, 0xfb, 0xe8), cf))
+	if cf > 0.0 and not energy_on: glow(Vector2(f.x, f.y), 30.0 + 90.0 * (1.0 - cf), Color(Color8(0xff, 0xfb, 0xe8), cf))   # energy look: soft core flare on the glow node (note76)
 	for j in 2:
 		var tj := tt - j * 0.14
 		if tj <= 0.0 or tj > 1.0: continue
 		var r := 20.0 + 520.0 * (1.0 - pow(1.0 - tj, 2.4))
 		var a := 1.0 - tj
-		if energy_on:
-			var rc := Color8(0xb8, 0xff, 0xcf) if j == 1 else Color8(0xff, 0xd7, 0x6a)
-			energy.ring(Vector2(f.x, f.y), r, rc, Color8(0x3a, 0xa8, 0x7a) if j == 1 else Color8(0xc0, 0x6a, 0x20), 3.0 + 7.0 * a, a * 1.4 - 0.2, a)
+		if energy_on: continue   # drawn as hot fronts on the glow node (Pat note76)
 		else: draw_arc(Vector2(f.x, f.y), r, 0.0, TAU, 96, Color(Color8(0xb8, 0xff, 0xcf) if j == 1 else Color8(0xff, 0xd7, 0x6a), a * 0.85), 3.0 + 10.0 * a)
 	var pa := maxf(0.0, 1.0 - maxf(0.0, tt - 0.9) / 1.1)
 	for p in f.petals:
@@ -2642,6 +2642,7 @@ var gun_fx := false           # gun look proofs (#17 notes 33-41): --gunfx, test
 var talon_fx := true          # the new TALON look (team-agreed, Pat flies it in the Dec 19 build): --notalonfx for the old one
 var talon_beam := true        # (default on from Dec 20 build; --notalonbeam for the old spears) TALON Focus as one continuous swaying beam through the spears in flight (Pat Dec 20 9:18 AM): --talonbeam
 var weapons_art_d := false
+var spread_sh := true        # Pat note75: SPREAD's side shots leave from the shoulder edges; --nospreadsh for the old spots
 var spread2 := true          # SPREAD Plumage Pressure (ChatGPT's A+D hybrid, Pat Dec 20 18:17 CST); F3 in play swaps to pure D; --nospread2 for the old bolts, --spreadliquid starts on D
 var shear2 := true           # (on from Dec 20 11:11 AM build, Pat 'sure lets see it'; --noshear2 for today's) SHEAR redesign look (Pat notes 37-38, Dec 20): sickle-blade fan, energy sword on Focus: --shear2
 var sword_len_test: Array = []
@@ -3056,3 +3057,77 @@ func _draw() -> void:
 	menus.draw()
 	notes.draw()
 	if review: _draw_review()
+
+
+# ---------------------------------------------------------------- Overgrowth release as hot light (Pat note76, Dec 20)
+# "the actual overgrowth attack still drawn with flat circles? can we make these more hot and glowy?" On the add-blend
+# glow node: each front is a white-hot leading line exactly at the radius it clears (Muse: no fake reach), heat falling
+# back inside it in uneven amber bands, and a few hot flecks tearing off just behind the line. Cream-white to amber,
+# not pickup gold; Overgrowth's second ring keeps its graft mint. FLASHES SOFT tones it all down.
+const RL_HOT := Color(1.0, 0.97, 0.88)
+const RL_MID := Color(1.0, 0.70, 0.30)
+const RL_DEEP := Color(0.78, 0.33, 0.10)
+const RL_MINT := [Color(0.92, 1.0, 0.95), Color(0.72, 1.0, 0.81), Color(0.23, 0.66, 0.48)]
+
+func _hot_front(node: CanvasItem, c: Vector2, r: float, a: float, cols: Array, w: float, seed: float) -> void:
+	if a <= 0.01 or r <= 2.0: return
+	var seg := clampi(int(r * 0.45), 24, 140)
+	for i in 4:
+		var rr: float = r - w * (0.7 + i * 1.15)
+		if rr <= 1.0: break
+		var pts := PackedVector2Array()
+		for j in seg + 1:
+			var th := j * TAU / seg
+			var wob: float = (0.5 + 0.5 * sin(th * 7.0 + seed + t * 6.0) * sin(th * 3.0 - seed * 2.0 + t * 4.3)) * w * 1.1
+			pts.append(c + Vector2(cos(th), sin(th)) * (rr - wob))
+		node.draw_polyline(pts, Color(cols[1] if i < 2 else cols[2], a * [0.32, 0.18, 0.1, 0.05][i]), w * (0.6 + i * 0.35))
+	node.draw_arc(c, r - w * 0.3, 0.0, TAU, seg, Color(cols[1], a * 0.8), maxf(1.0, w * 0.45))
+	node.draw_arc(c, r, 0.0, TAU, seg, Color(cols[0], a), maxf(1.0, w * 0.25))
+	var soft: Texture2D = node.soft
+	for i in 18:
+		var th: float = seed * 1.7 + i * TAU / 18.0 + sin(t * 3.0 + i) * 0.15
+		var d: float = r - w * (0.6 + 1.6 * absf(sin(seed + i * 2.3 + t * 9.0)))
+		var q := c + Vector2(cos(th), sin(th)) * d
+		var rb: float = w * (0.9 + 0.7 * absf(sin(i * 1.3 + t * 7.0)))
+		node.draw_texture_rect(soft, Rect2(q.x - rb, q.y - rb, rb * 2.0, rb * 2.0), false, Color(cols[0], a * 0.7))
+
+func draw_release_light(node: CanvasItem) -> void:
+	if not energy_on or mode != "play": return
+	var fk: float = menus.flash_k() if menus != null else 1.0
+	var hot := [RL_HOT, RL_MID, RL_DEEP]
+	for w in rel_waves:
+		var k: float = 1.0 - w.a / 0.4
+		_hot_front(node, pos, w.R * (1.05 - k * 0.4) + 4.0, (0.35 + 0.65 * k) * fk, hot, 2.5 + 3.5 * k, w.R)
+	for h in rel_halos:
+		var u: float = 1.0 - h.a / 0.35
+		var rr: float = h.R * 1.15
+		node.draw_texture_rect(node.soft, Rect2(pos.x - rr, pos.y - rr, rr * 2.0, rr * 2.0), false, Color(RL_MID, 0.1 * u * fk))
+	for w in og_waves:
+		var k: float = w.a / 0.9
+		var r: float = 20.0 + 260.0 * w.s * (1.0 - pow(1.0 - k, 2.4))
+		_hot_front(node, Vector2(w.x, w.y), r, w.al * (1.0 - k) * fk, hot, 2.0 + 5.0 * (1.0 - k), w.s * 3.1)
+	var f := og_fx
+	if f.is_empty(): return
+	var tt: float = f.t
+	var cf := maxf(0.0, 1.0 - tt / 0.5)
+	if cf > 0.0:
+		# the core flare: soft white-hot light with no hard edge, swelling as it fades
+		var rc: float = 30.0 + 90.0 * (1.0 - cf)
+		node.draw_texture_rect(node.soft, Rect2(f.x - rc * 1.6, f.y - rc * 1.6, rc * 3.2, rc * 3.2), false, Color(RL_MID, 0.35 * cf * fk))
+		node.draw_texture_rect(node.soft, Rect2(f.x - rc * 0.7, f.y - rc * 0.7, rc * 1.4, rc * 1.4), false, Color(RL_HOT, 0.8 * cf * fk))
+	for j in 2:
+		var tj := tt - j * 0.14
+		if tj <= 0.0 or tj > 1.0: continue
+		var r := 20.0 + 520.0 * (1.0 - pow(1.0 - tj, 2.4))
+		var a := 1.0 - tj
+		_hot_front(node, Vector2(f.x, f.y), r, a * fk, RL_MINT if j == 1 else hot, 3.0 + 6.0 * a, 1.3 + j)
+	# the petals carry a little light of their own
+	var ease := 1.0 - pow(1.0 - minf(1.0, tt / 0.9), 3.0)
+	var k2 := tt / OG_LIFE
+	var pa := maxf(0.0, 1.0 - maxf(0.0, tt - 0.9) / 1.1)
+	for p in f.petals:
+		if p.s < 3.0: continue
+		var r2: float = 14.0 + 560.0 * ease * p.v
+		var q := Vector2(f.x + cos(p.a) * r2, f.y + sin(p.a) * r2 + 40.0 * k2 * k2)
+		var rb: float = p.s * 1.6
+		node.draw_texture_rect(node.soft, Rect2(q.x - rb, q.y - rb, rb * 2.0, rb * 2.0), false, Color(OG_HUE[p.hue], 0.45 * pa * fk))
