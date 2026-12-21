@@ -36,6 +36,7 @@ const TETH_Z := [[0.800, -57.341, 248.371, 79.00, 136.50], [0.850, -60.925, 263.
 # wreck and the eclipse stay on elapsed time. The planet reaches its last frame as the Admiral rises (stage 92.8).
 # Title and attract keep the old clock. --oldgeo for the previous timing.
 const GEO_CREEP := 0.08
+const GEO_LEAD := 4.0           # the creep never runs more than this ahead of the stage clock (ChatGPT/Muse review)
 # stage time -> planet frame, picked from the 20-step contact sheet: a slow turn through the approach, the defence
 # line, a visible swell through the run-in, the last frame held for the Admiral
 const PL_KEYS := [[0.0, 0.0], [32.0, 6.0], [75.8, 13.0], [92.8, 18.4], [140.0, 19.0]]
@@ -93,11 +94,15 @@ func tick(dt: float) -> void:
 	# the geography clock: never behind the stage, creeping on while the stage waits; a restart starts it over
 	if st.stage_t < geo_st - 0.5: geo_t = st.stage_t
 	geo_st = st.stage_t
-	geo_t = maxf(geo_t + GEO_CREEP * dt, st.stage_t)
+	geo_t = clampf(geo_t + GEO_CREEP * dt, st.stage_t, st.stage_t + GEO_LEAD)
 
-# the clock the planet and the tether follow (see GEO_CREEP)
+# the clock the planet and the tether's growth follow (see GEO_CREEP)
 func geo() -> float:
 	return geo_t if geo_on and g.mode != "title" and g.mode != "attract" else g.t
+
+# the clock the tether's arrival and exit follow: the stage's own, so its entrance and exit stay on their beats
+func beat() -> float:
+	return g.stage.stage_t if geo_on and g.mode != "title" and g.mode != "attract" else g.t
 
 static func _pl_frame(t: float) -> float:
 	for i in range(PL_KEYS.size() - 1):
@@ -151,7 +156,7 @@ func draw(pan: float) -> void:
 	if pf > 0.01: _blit("bio_pl_%02d" % (pi + 1), ox - 45, 0, pf)
 	_eclipse(ox, bt)
 	_wreck(ox - pan * 0.25, bt)
-	_mid_layers(ox, pan, bt, geo())
+	_mid_layers(ox, pan, bt, geo(), beat())
 	_streaks(ox)
 	_near(ox, pan, bt)
 
@@ -298,12 +303,12 @@ func _wreck(nx: float, bt: float) -> void:
 			var fl := 0.55 + 0.45 * sin(g.t * (5.0 + j) + j * 1.7)
 			g.glow(Vector2(roundf(cx + (em[0] - 121) * k), roundf(cy + (em[1] - 165.5) * k)), 3.0 + 2.0 * k, Color(1.0, 0.59, 0.27, 0.22 * heat * fl))
 
-func _mid_layers(ox: float, pan: float, bt: float, gt: float) -> void:
+func _mid_layers(ox: float, pan: float, bt: float, gt: float, sb: float) -> void:
 	var H: float = g.H
-	if _tex("bio_tz00") != null and gt > TETH_IN and gt < TETH_OUT + 5.0:
+	if _tex("bio_tz00") != null and sb > TETH_IN and sb < TETH_OUT + 5.0:
 		var slide := 0.0
-		if gt < TETH_IN + 5.0: slide = 1.0 - pl_ease((gt - TETH_IN) / 5.0)
-		elif gt > TETH_OUT: slide = pl_ease((gt - TETH_OUT) / 5.0)
+		if sb < TETH_IN + 5.0: slide = 1.0 - pl_ease((sb - TETH_IN) / 5.0)
+		elif sb > TETH_OUT: slide = pl_ease((sb - TETH_OUT) / 5.0)
 		var n := TETH_Z.size()
 		var kk := clampf((gt - TETH_IN) / (TETH_NEAR - TETH_IN), 0.0, 1.0) * (n - 1)
 		var zi := mini(n - 2, int(floor(kk)))
