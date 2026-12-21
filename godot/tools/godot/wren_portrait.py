@@ -51,7 +51,11 @@ def key_bg(a, ox, oy):
     fx0, fy0, fx1, fy1 = FACE_BOX
     inface = (xs + ox >= fx0) & (xs + ox < fx1) & (ys + oy >= fy0) & (ys + oy < fy1)
     low = ys + oy > 600
-    pocket = flat & ~inface & ~low & (sizes[lab] >= 12)
+    # gaps between hair strands are often only a few pixels and shade a little darker than the flat grey
+    pocket_px = d < 24
+    lab, n = ndimage.label(pocket_px)
+    sizes = ndimage.sum(np.ones_like(lab), lab, range(n + 1))
+    pocket = pocket_px & ~inface & ~low & (sizes[lab] >= 3)
     region = _flood(seed | pocket, d < REACH)
     alpha = np.where(region, np.clip((d - 10) / (REACH - 10), 0, 1), 1.0)
     rgb = a.astype(np.float32)
@@ -87,16 +91,51 @@ def tidy(rgb, alpha):
     """At game size: drop lone specks, fill pin holes, and run a 1 px ink line round the outside."""
     op = alpha > 0
     h, w = op.shape
+    rgb = rgb.copy()
+    # white flecks left between hair strands (eye whites, teeth and the plates sit in the face box or low)
+    ys, xs = np.mgrid[0:h, 0:w]
+    k = CROP[2] - CROP[0]
+    fx0, fy0, fx1, fy1 = [(v - o) * OUT / k for v, o in zip(FACE_BOX, (CROP[0], CROP[1]) * 2)]
+    safe = ((xs >= fx0) & (xs < fx1) & (ys >= fy0) & (ys < fy1)) | (ys >= (600 - CROP[1]) * OUT / k)
+    for _ in range(3):
+        fl = op & ~safe & (rgb.min(2) >= 236)
+        if not fl.any(): break
+        pad = np.pad(op, 1)
+        n4 = sum(np.roll(pad, s_, ax)[1:-1, 1:-1] for s_ in (-1, 1) for ax in (0, 1))
+        op = op & ~(fl & (n4 < 4))
+        for y, x in zip(*np.nonzero(fl & op)):           # enclosed: take the surrounding hair colour
+            nb = [rgb[yy, xx] for yy, xx in ((y-1, x), (y+1, x), (y, x-1), (y, x+1))
+                  if 0 <= yy < h and 0 <= xx < w and op[yy, xx] and rgb[yy, xx].min() < 236]
+            if nb: rgb[y, x] = np.median(nb, 0)
     for _ in range(2):
         pad = np.pad(op, 1)
         nb = sum(np.roll(np.roll(pad, dy, 0), dx, 1)[1:-1, 1:-1] for dy in (-1, 0, 1) for dx in (-1, 0, 1)
                  if (dy, dx) != (0, 0))
-        op = (op & (nb >= 2)) | (~op & (nb >= 7))
+        hole = ~op & (nb >= 7)
+        for y, x in zip(*np.nonzero(hole)):              # pin holes take the colour around them
+            nbc = [rgb[yy, xx] for yy in (y - 1, y, y + 1) for xx in (x - 1, x, x + 1)
+                   if 0 <= yy < h and 0 <= xx < w and op[yy, xx] and rgb[yy, xx].min() < 236]
+            if nbc: rgb[y, x] = np.median(nbc, 0)
+        op = (op & (nb >= 2)) | hole
+    # grey speckle along the hair's rim (the source ink line half mixed with the grey): warm it to the hair
+    near = np.zeros_like(op)
+    tp = np.pad(~op, 2, constant_values=True)
+    for dy in range(-2, 3):
+        for dx in range(-2, 3):
+            near |= np.roll(np.roll(tp, dy, 0), dx, 1)[2:-2, 2:-2]
+    mx, mn = rgb.max(2), rgb.min(2)
+    above = ys < (CROP[3] - CROP[1]) * 0 + 85 * OUT / 144
+    grey = op & near & ~safe & above & ((mx - mn) < 22) & (mx >= 60) & (mx < 150)
+    for y, x in zip(*np.nonzero(grey)):
+        nb = [rgb[yy, xx] for yy in (y - 1, y, y + 1) for xx in (x - 1, x, x + 1)
+              if 0 <= yy < h and 0 <= xx < w and op[yy, xx] and not grey[yy, xx]
+              and int(rgb[yy, xx].max()) - int(rgb[yy, xx].min()) >= 22 and rgb[yy, xx].max() < 150]
+        rgb[y, x] = np.median(nb, 0) if nb else INK
     pad = np.pad(op, 1)
     n4 = sum(np.roll(pad, s_, ax)[1:-1, 1:-1] for s_ in (-1, 1) for ax in (0, 1))
     edge = ~op & (n4 > 0)
     edge[-1, :] = False                     # bottom is the crop, not an edge
-    rgb = rgb.copy(); rgb[edge] = INK
+    rgb[edge] = INK
     out = op | edge
     return rgb, np.where(out, 255, 0).astype(np.uint8)
 
