@@ -42,6 +42,7 @@ func _tick_coins(dt: float) -> void:
 			if d < 12.0:
 				g.add_score(c.v)
 				coin_n += 1
+				g.stats.gold += 1
 				g.sfx.play("bio_coin", 0.45, 0.0, pow(2.0, minf(coin_n >> 3, 10) / 12.0), 35)
 				continue
 			var acc := 1500.0 + 2600.0 * minf(1.0, (c.t - c.hov) * 2.0)

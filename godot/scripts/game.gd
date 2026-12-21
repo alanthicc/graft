@@ -305,7 +305,8 @@ var run_seed := 6                      # the best score of this run before a con
 var song_boss := false   # the end boss's song plays from its entrance through its death, until the tally
 var stats := {"grafts": 0, "wipes": 0, "red_grazes": 0, "releases": 0, "plates_thrown": 0, "deaths": 0, "kills": 0,
 	"broken": 0, "shots_peak": 0, "overgrowths": 0,
-	"medals": 0, "medal_score": 0, "medal_best": 0}
+	"medals": 0, "medal_score": 0, "medal_best": 0,
+	"chain_best": 0, "gold": 0, "forms": 0, "rel_best": 0}   # for the stage grade and tally (Pat Dec 21, from the HTML)
 var cap_shots := 0                     # enemy bullets refused at BULLET_CAP (HO-02 telemetry, printed by the bot)
 var cap_parts := 0                     # effect pieces refused at PART_CAP
 
@@ -474,14 +475,21 @@ func stage_clear(boss_t: float) -> void:
 	var boss_bonus: int = 0   # the time bonus is paid at the kill now (consensus B3); the row shows what it paid
 	clear_rows = [
 		["GRAFTS", str(stats.grafts), 0],
+		["BEST CHAIN", str(stats.chain_best), 0],
 		["RED GRAZES", str(stats.red_grazes), 0],
 		["PLATES THROWN", str(stats.plates_thrown), 0],
+		["BIGGEST RELEASE", str(stats.rel_best), 0],
+		["GOLD", str(stats.gold), 0],
+		["SQUADRONS WIPED", "%d / %d" % [stats.wipes, stats.forms], 0],
 		["SHIPS LEFT", "%d x 10000" % ships, ships * 10000],
 		["NO HIT ATTACKS", _atk_tally(), 0],
 		["BOSS TIME", "%d:%02d   +%d" % [int(boss_t) / 60, int(boss_t) % 60, last_boss_bonus], boss_bonus],
 	]
 	for r in clear_rows: r.append(false)
-	if mode == "bot": print("HIGH ORBIT CLEAR t=%.1f boss=%.1f ships=%d" % [t, boss_t, ships])
+	_grade_stage()
+	var tp: Array = menus.top if menus != null else []
+	clear_best = tp.is_empty() or score > int(tp[0].s)
+	if mode == "bot": print("HIGH ORBIT CLEAR t=%.1f boss=%.1f ships=%d grade=%s pts=%s" % [t, boss_t, ships, clear_grade, str(clear_pts)])
 	if mode == "bot": print("HIGH ORBIT ATTACKS %s" % str(atk_log))
 	if mode == "bot" and god: print("HIGH ORBIT WOULD-HIT %s" % str(route_hits))
 
@@ -502,11 +510,31 @@ func _tick_clear(dt: float) -> void:
 		if not r[3] and clear_t >= CLEAR_T0 + i * CLEAR_ROW_DT:
 			r[3] = true
 			score += r[2]
+	if not clear_stamped and clear_grade != "" and clear_t >= _stamp_t():
+		clear_stamped = true   # the grade lands like a stamp, with its call
+		if sfx != null: sfx.play("bio_snap_big", 0.8, 0.0, 0.8, 0)
+		audio_cue("grade", clear_grade)
 	if mode == "play" and clear_t > _clear_ready() and menus.view == "" and Input.is_action_just_pressed("release"):
 		end_run(true)
 
 func _clear_ready() -> float:
-	return CLEAR_T0 + (clear_rows.size() + 2) * CLEAR_ROW_DT + 1.0
+	return _stamp_t() + 1.2
+
+# the grade (HTML gradeStage): grafts taken, the best chain and ships lost, out of 100; S 90, A 75, B 60, C 40
+var clear_grade := ""
+var clear_pts := [0, 0, 0]
+var clear_best := false
+var clear_stamped := false
+const GRADE_COL := {"S": Color8(0xff, 0xd7, 0x6a), "A": Color8(0xb8, 0xff, 0xcf), "B": Color8(0x9f, 0xe6, 0xff), "C": Color8(0xcd, 0xd3, 0xda), "D": Color8(196, 74, 100)}
+
+func _grade_stage() -> void:
+	clear_pts = [mini(35, roundi(stats.grafts / 8.0)), mini(30, stats.chain_best * 3), maxi(0, 35 - stats.deaths * 12)]
+	var tot: int = clear_pts[0] + clear_pts[1] + clear_pts[2]
+	clear_grade = "S" if tot >= 90 else ("A" if tot >= 75 else ("B" if tot >= 60 else ("C" if tot >= 40 else "D")))
+	clear_stamped = false
+
+func _stamp_t() -> float:
+	return CLEAR_T0 + (clear_rows.size() + 2) * CLEAR_ROW_DT + 0.3
 
 func _draw_clear() -> void:
 	if clear_t < 1.0: return
@@ -534,6 +562,20 @@ func _draw_clear() -> void:
 			# bonuses paid on this screen are the only gold figures
 			draw_string(font, Vector2(42, y), "+%d" % r[2], HORIZONTAL_ALIGNMENT_RIGHT, 276, 9, Color(C_GOLD, u))
 		y += 22.0 if i == rows.size() - 3 else 17.0
+	if clear_best and clear_t >= CLEAR_T0 + (rows.size() - 1) * CLEAR_ROW_DT:
+		draw_string(font, Vector2(42, y - 17.0), "BEST", HORIZONTAL_ALIGNMENT_RIGHT, 276, 9, Color(C_GOLD, 0.9))
+	if clear_grade != "" and clear_t >= _stamp_t():
+		# big, then settles, with a ring flaring out behind it (HTML drawClear stamp)
+		var gu := clampf((clear_t - _stamp_t()) / 0.22, 0.0, 1.0)
+		var rk := clampf((clear_t - _stamp_t()) / 0.6, 0.0, 1.0)
+		var gc: Color = GRADE_COL[clear_grade]
+		var gy := y + 34.0
+		draw_string(font, Vector2(W / 2.0 - 90, gy - 4), "GRADE", HORIZONTAL_ALIGNMENT_RIGHT, 60, 9, Color(C_HUD, 0.8))
+		draw_arc(Vector2(W / 2.0 + 4, gy - 12), 14.0 + 26.0 * rk, 0.0, TAU, 48, Color(gc, (1.0 - rk) * 0.7), 2.0)
+		var fs := int(roundf(32.0 * (1.0 + (1.0 - gu) * 1.6)))
+		draw_string(font, Vector2(W / 2.0 - 40, gy + fs * 0.22), clear_grade, HORIZONTAL_ALIGNMENT_CENTER, 88, fs, Color(gc, gu))
+		draw_string(font, Vector2(W / 2.0 + 50, gy - 4), "%d / 100" % (clear_pts[0] + clear_pts[1] + clear_pts[2]), HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(C_HUD, gu * 0.7))
+		y += 46.0
 	if clear_t > _clear_ready():
 		var pa := 0.75 + 0.25 * sin(t * 4.0)
 		draw_string(font, Vector2(0, y + 40), "PRESS RELEASE TO PLAY AGAIN", HORIZONTAL_ALIGNMENT_CENTER, W, 9, Color(C_HUD, pa))
@@ -1379,6 +1421,7 @@ func release(all: bool) -> void:
 		if counts[ri] == RING_N[ri]: full += 1
 	if full > 0:
 		chain = mini(CHAIN_MAX, chain + full)
+		stats.chain_best = maxi(stats.chain_best, chain)
 		if not (all and n == 36): audio_cue("chain", str(chain))   # "Chain three." / "Max chain!" (not over Overgrowth)
 	chain_t = CHAIN_TIME
 	var value := 0.0
@@ -1416,6 +1459,7 @@ func release(all: bool) -> void:
 	if n >= 6: flash = maxf(flash, minf(0.28, 0.06 + n * 0.006))
 	stats.releases += 1
 	stats.plates_thrown += n
+	stats.rel_best = maxi(stats.rel_best, n)
 	if og: overgrowth(pos.x, pos.y)
 
 # ---------------------------------------------------------------- Overgrowth (HTML 19b-overgrowth-fx.js, 06-graft-shell.js)

@@ -21,7 +21,8 @@ const FILES := ["sx_armor_deflect.mp3", "sx_big_enemy.mp3", "sx_enemy_hit.mp3", 
 	"vo_warning.mp3", "vo_overgrowth.mp3", "vo_overgrowth_ready.mp3", "vo_chain1.mp3", "vo_chain2.mp3",
 	"vo_chain3.mp3", "vo_chain4.mp3", "vo_chain5.mp3", "vo_chain6.mp3", "vo_chain7.mp3", "vo_chain8.mp3",
 	"vo_chain9.mp3", "vo_chain_max.mp3", "vo_chain_lost.mp3", "vo_full_graft.mp3", "vo_last_ship.mp3",
-	"vo_stage_clear.mp3", "vo_extra_ship.mp3", "vo_high_orbit.mp3"]
+	"vo_stage_clear.mp3", "vo_extra_ship.mp3", "vo_high_orbit.mp3",
+	"vo_grade_s.mp3", "vo_grade_a.mp3", "vo_grade_b.mp3", "vo_grade_c.mp3", "vo_grade_d.mp3"]
 # song: file, where it starts, loop start and end (seconds), fade-in
 const SONGS := {
 	"title": ["title", 0.0, 23.02, 167.0192, 0.0],
@@ -143,6 +144,7 @@ func cue(what: String, arg: String = "") -> void:
 		"full_graft": say("vo_full_graft", 4)
 		"last_ship": say("vo_last_ship", 2)
 		"stage_clear": say("vo_stage_clear", 4)
+		"grade": say("vo_grade_" + arg.to_lower(), 4)   # "Grade S." on the clear stamp (HTML say('Grade S.'))
 		"extra_ship": say("vo_extra_ship", 3)
 		# Pat approved Dec 18: vo_high_orbit.mp3 is the "High orbit." phrase cut from vo_stage2.mp3
 		# (no stage number). say() no-ops until Claude commits the mp3+import; recipe on #14.

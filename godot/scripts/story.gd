@@ -88,6 +88,7 @@ func tick(dt: float) -> void:
 
 # the speaker's portrait (the HTML's pixel busts, art/pixel/pf_*: calm or set/afraid, eyes open or shut): Wren on
 # the left, Maro on the right, in a framed square with a wash of the speaker's colour (Pat's notes, Dec 18)
+var moods_on := not OS.get_cmdline_user_args().has("--nomoods")
 const FACE := 72.0
 const FACE_BG := {"wren": [Color8(11, 18, 32), Color8(17, 32, 58), Color8(26, 51, 82), Color8(36, 73, 106)],
 	"maro": [Color8(18, 14, 30), Color8(29, 23, 52), Color8(44, 35, 76), Color8(61, 50, 102)]}
@@ -100,7 +101,23 @@ func _face(who: String, mood: bool, x: float, y: float) -> void:
 		g.draw_rect(Rect2(x, y + k * FACE / 12.0, FACE, FACE / 12.0 + 0.5), B[mini(3, int(u * u * 4.0))])
 	var blink := fmod(t + (1.3 if who == "maro" else 0.0), 3.4) < 0.12
 	var key := "pf_%s_%d" % [who, (2 if blink else 0) + (4 if mood else 0)]
-	if g.tex.has(key): g.draw_texture_rect(g.tex[key], Rect2(x, y, FACE, FACE), false)
+	# Pat Dec 21 (HTML v36b story moods, "Bring back ... the Story Moods"): a mood line carries its feeling with effects,
+	# starting once the bar has faded in. Wren's fury hits with a white flash and a hard jolt, then a slow red pulse;
+	# Maro's fear sets the portrait trembling under a cold blue. Portrait only; --nomoods for the plain face.
+	var mt := maxf(0.0, t - 0.22)
+	var fury := mood and moods_on and who == "wren"
+	var fear := mood and moods_on and who == "maro"
+	var jolt := 0.0
+	if t >= 0.22:
+		if fury: jolt = clampf(1.0 - mt / 0.45, 0.0, 1.0)
+		elif fear: jolt = 0.35 + 0.25 * clampf(1.0 - mt / 0.6, 0.0, 1.0)
+	var off := Vector2(roundf(sin(t * 53.0) * 3.0 * jolt), roundf(cos(t * 47.0) * 2.0 * jolt))
+	if g.tex.has(key): g.draw_texture_rect(g.tex[key], Rect2(Vector2(x, y) + off, Vector2(FACE, FACE)), false)
+	if fury and t >= 0.22:
+		g.draw_rect(Rect2(x, y, FACE, FACE), Color(1, 1, 1, clampf(1.0 - mt / 0.14, 0.0, 1.0) * 0.85))
+		g.draw_rect(Rect2(x, y, FACE, FACE), Color(0.75, 0.08, 0.14, clampf(mt / 0.3, 0.0, 1.0) * (0.10 + 0.08 * sin(mt * 3.2))))
+	elif fear:
+		g.draw_rect(Rect2(x, y, FACE, FACE), Color(0.35, 0.55, 0.95, clampf(mt / 0.3, 0.0, 1.0) * 0.16))
 	g.draw_rect(Rect2(x - 1, y - 1, FACE + 2, FACE + 2), Color(COLS[who], 0.5), false, 1.0)
 
 func draw() -> void:

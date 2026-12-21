@@ -168,6 +168,7 @@ func heat_extra(n: int) -> int:
 	return int(round(n * 0.5 * g.heat))
 
 func form(n: int, kind: String, per: int = 120) -> Dictionary:
+	g.stats.forms += 1   # squadrons met, for the tally's SQUADRONS WIPED
 	return {"n": n, "k": 0, "kind": kind, "per": per}
 
 func at(f, key: String, u: float, v: float) -> Vector2:
