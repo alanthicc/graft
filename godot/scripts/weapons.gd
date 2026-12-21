@@ -1051,7 +1051,7 @@ func _land(s, f, dmg: float, big: bool) -> void:
 		_spread_spray(s)   # a short plasma spray where it strikes, no ring (Plumage Pressure, #17)
 		if g.lit_hits and g.menus.hit_light and g.hit_lights.size() < 12: g.hit_lights.append([s.x, s.y, _now(), ramp()[1], big])   # the hull still lights where it lands (note 24)
 		return
-	if _filaments_enabled() and not demo and s.kind in ["main", "leech", "leechmaw"]:
+	if _filaments_enabled() and not demo and s.kind in ["leech", "leechmaw"]:   # Pat note82: the twin base shot stays standard
 		filament_fx.note_hit(s, _now())
 	g.splash(s.x, s.y, s.vx, s.vy, ramp(), big)
 
@@ -1203,9 +1203,6 @@ func draw_bolts() -> void:
 		var c := Vector2(s.x, s.y)
 		match s.kind:
 			"main":
-				if _filaments_enabled():
-					_draw_filament(s)
-					continue
 				# --talonr2 (Pat note46): under the TALON beam the twin base shot is not drawn, so the beam reads as one shot
 				if g.talon_r2 and g.talon_beam and g.focus and s.tw and s.fk and tier() >= 1: continue
 				if g.shear2 and idx == 3 and g.focus and s.fk and tier() >= 1 and absf(s.y - (g.pos.y - SWORD_BASE)) < _sword_len(tier()) + 8.0: continue   # under the sword

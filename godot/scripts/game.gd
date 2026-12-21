@@ -2648,6 +2648,7 @@ var talon_beam := true        # (default on from Dec 20 build; --notalonbeam for
 var hollow_on := true        # LEECH The Hollow (Pat's pick Dec 20 21:00 CST, ChatGPT c70566f): a pocket of black space with stars behind the Hunter in Focus, and the Hollow shots; --nohollow for Devouring Wake
 var hollow = null
 var hollow_pulse := 0.0
+var hollow_was := false
 var leech_pin := -1          # frame check only: --leechdepth=N holds LEECH's frenzy at depth N
 var leech2 := true           # LEECH Devouring Wake (Pat's pick C, ChatGPT masters b37edd6): --noleech2 for the old fangs and helix
 var pearl_rank := true       # Pat note78: PEARL groups take the V's slots by rank, outermost-useful first; --nopearlrank for fixed slots
@@ -3153,5 +3154,9 @@ func _hollow_step(delta: float) -> void:
 	var on: bool = hollow_on and leech2 and weapons != null and weapons.idx == 5 and focus and alive and mode == "play" and not paused and not weapons.demo and not victory_hidden()
 	var fk: float = menus.flash_k() if menus != null else 1.0
 	var lean: float = hunter.bank_v() if hunter != null and hunter.ok() else 0.0
+	# its sound (Pat Dec 21): a vacuum inhale as it opens, a soft seal as it shuts (placeholders, tools/godot/hollow_sfx.py)
+	if on and not hollow_was and hollow.openness < 0.2: sfx.play("lh_open", 0.55, 0.03, 1.0, 250)
+	elif not on and hollow_was and hollow.openness > 0.4 and alive: sfx.play("lh_close", 0.4, 0.03, 1.0, 250)
+	hollow_was = on
 	hollow.step_visual(0.0 if paused else delta, t, on, weapons.leech_depth if weapons != null else 0, pos + Vector2(-round(pan), 0) + draw_sk, hollow_pulse, fk, lean)
 	hollow_pulse = 0.0

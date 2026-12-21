@@ -39,7 +39,8 @@ func draw_shot(node: CanvasItem, s, transform_origin: Vector2, focus_now: bool, 
 		phase = fposmod(s.x * 0.21, TAU)
 	# Short-lived flank-to-tail connection on only the two inner side threads,
 	# only while the aura is open. It snaps free, never becomes a continuous beam.
-	if focus_now and s.focus_flag and row >= 1 and row <= 3 and absf(s.ph) < 2.0 and s.age < 0.055:
+	# Pat note85 (Dec 21): "grey curves near the shoulders... should be gone": the flank tether is off.
+	if false and focus_now and s.focus_flag and row >= 1 and row <= 3 and absf(s.ph) < 2.0 and s.age < 0.055:
 		var root := Vector2(s.x0 + s.sd * 27.0, s.y - s.vy * s.age + 5.0)
 		var end := head + Vector2(0, minf(21.0, s.age * 440.0))
 		var u := smoothstep(0.0, 0.055, s.age)
