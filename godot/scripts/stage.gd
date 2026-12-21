@@ -1140,6 +1140,9 @@ func gunship(x: float, o: Dictionary):
 			if tu.d.ch > 0.0:
 				var mz: Array = MG.muz[tu.d.st][tu.d.k]
 				g.glow(Vector2(tu.x, tu.y - 10.0 * MG_S) + Vector2(mz[0], mz[1]) * MG_S, (2.0 + tu.d.ch * 3.0) * MG_S, Color(1.0, 0.62, 0.24, 0.25 + 0.4 * tu.d.ch))
+		# Pat note92 ("under the rim"): the housing's ring band and its inner shadow go back over the turrets, so each
+		# gun sits down in its housing and the barrel passes under the rim (tools/godot/gunship_rim.py; --norim for the old)
+		if not OS.get_cmdline_user_args().has("--norim"): _mg2("bio_mg2_rim", org, mini(gone, 7))
 		# the coarse falling armour: only the legacy fall at each band's threshold draws its band
 		for fl in e.d.falls:
 			var band: int = MG2_BANDS.find(int(String(fl.key).trim_prefix("bio_mg_p")) + 1)
