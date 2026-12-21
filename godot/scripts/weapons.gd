@@ -35,6 +35,9 @@ func _filaments_enabled() -> bool:
 # --noleechribbons brings the flipbook back)
 var ribbon_fx = preload("res://scripts/fx/leech_ribbons.gd").new()
 var ribbon_on := not OS.get_cmdline_user_args().has("--noleechribbons")
+# Pat note90 (Dec 21): open-fire threads spread wider so they don't bunch up (0.25 of their sideways speed before);
+# --leechnarrow keeps the old spread
+var leech_open_k := 0.25 if OS.get_cmdline_user_args().has("--leechnarrow") else 0.5
 
 func _ribbons_enabled() -> bool:
 	return ribbon_on and _filaments_enabled()
@@ -954,6 +957,7 @@ func _leech(p: Vector2) -> void:
 		b.x0 = b.x
 		b.depth = d
 		b.focus_flag = g.focus
+		b.lk = 0.55 if g.focus else leech_open_k
 		b.hot = hot
 	var braid = _bolt(p.x, p.y - 18.0, 0.0, -920.0, budget * share * 2.0, "leech")
 	braid.sd = 0.0
@@ -971,6 +975,7 @@ func _leech(p: Vector2) -> void:
 			b2.x0 = b2.x
 			b2.depth = d
 			b2.focus_flag = g.focus
+			b2.lk = 0.55 if g.focus else leech_open_k
 			b2.hot = hot
 	if d >= 3:
 		var maw = _bolt(p.x, p.y - 24.0, 0.0, -980.0, budget * 0.16, "leechmaw")
@@ -1107,7 +1112,7 @@ func tick_bolts(dt: float) -> void:
 			_steer_lock(s, dt)
 		elif s.kind == "leech":
 			var amp := 6.0 if s.braid else (3.0 if s.focus_flag else 8.0)
-			s.x = s.x0 + s.vx * s.age * (0.55 if s.focus_flag else 0.25) + sin(s.age * 11.0 + s.ph) * amp * minf(1.0, s.age * 5.0)
+			s.x = s.x0 + s.vx * s.age * s.lk + sin(s.age * 11.0 + s.ph) * amp * minf(1.0, s.age * 5.0)
 			if s.braid and s.depth >= 2:
 				s.spk -= dt
 				if s.spk <= 0.0:
@@ -2732,6 +2737,24 @@ func _clasp(q: int) -> Dictionary:
 	var v := (u - SP_SPLIT) / (1.0 - SP_SPLIT)
 	return {"at": sp_drone_at(q), "tex": "nacre_closed" if v < 0.45 else ("nacre_half" if v < 0.8 else "nacre_open"), "al": 1.0, "sc": sc}
 
+# Pat note89 (Dec 21): a small engine under each clasp, the Hunter's own flame (hunter.gd _engines) at drone size:
+# a hot white core at the nozzle with a soft glow, then the cyan flame stepping narrower, flickering on its own beat
+func _clasp_engine(nz: Vector2, sc: float, al: float, q: int) -> void:
+	if al <= 0.05: return
+	var FL: Array = g.hunter.FL if g.hunter != null else [Color.WHITE, Color.WHITE, Color.WHITE, Color.WHITE]
+	var flick := (int(floor(_now() * 24.0 + q * 1.3)) % 3) - 1
+	var L := maxi(3, int(round((6.0 + flick) * sc)))
+	var x0 := roundf(nz.x)
+	var y0 := roundf(nz.y)
+	g.glow(Vector2(x0, y0 + 1.5), 4.5 * sc, Color(FL[1], 0.45 * al))
+	for rr in L:
+		var u := float(rr) / L
+		var w := 5 if u < 0.35 else (3 if u < 0.75 else 1)
+		var x := x0 - 2.0 + (5 - w) / 2
+		g.draw_rect(Rect2(x, y0 + rr, w, 1), Color(FL[3] if w > 1 else FL[2], al))
+		if w >= 3: g.draw_rect(Rect2(x + 1, y0 + rr, w - 2, 1), Color(FL[2] if rr > 2 else FL[1], al))
+		if w >= 5: g.draw_rect(Rect2(x + 2, y0 + rr, 1, 1), Color(Color.WHITE if rr <= 1 else FL[0], al))
+
 func _draw_clasps() -> void:
 	var pn: Vector2 = _pn()
 	for q in 10:
@@ -2741,6 +2764,7 @@ func _draw_clasps() -> void:
 		var tx := _pl(c.tex)
 		var sz: Vector2 = Vector2(tx.get_width(), tx.get_height()) * 0.5 * float(c.sc)
 		var at: Vector2 = c.at
+		_clasp_engine(at + Vector2(0, sz.y * 0.36), float(c.sc), float(c.al), q)
 		g.draw_texture_rect(tx, Rect2(at.x - sz.x * 0.5, at.y - sz.y * 0.5, sz.x, sz.y), false, Color(1, 1, 1, c.al))
 	# a clasp knocked off by a red dart tumbles away open, fading
 	for e in sp_fx:

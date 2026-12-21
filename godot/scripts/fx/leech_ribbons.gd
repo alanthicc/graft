@@ -13,6 +13,7 @@ const MANTLE_ART := preload("res://art/fx_leech_hollow_mantle.png")
 const SPEED := 880.0            # LEECH heads climb at 840-980 px/s; used only to space the samples
 const GAP := 0.2                # two shots of one lane fired more than this apart are not joined
 const RECOIL := 0.15            # how long a freed thread takes to snap back and fade
+const RIM_ROOTS := false       # roots on the mantle's folds (ribbon_root); off until the look is worked out again
 const JOIN := 30.0              # the newest piece leaves its path this far above the root and curves into the fold
 const DT_STAR := 0.0085         # one star place along a path every ~7.5 px (stable: keyed to the shot's own flight)
 # the mantle's silver-violet ramp (sampled from fx_leech_hollow_mantle.png's lit folds, with the shader's fold gain)
@@ -64,7 +65,7 @@ static func path_at(s, tau: float) -> Vector2:
 	var y: float = s.y - s.vy * (s.age - tau)
 	if s.kind != "leech": return Vector2(s.x, y)
 	var amp := 6.0 if s.braid else (3.0 if s.focus_flag else 8.0)
-	var x: float = s.x0 + s.vx * tau * (0.55 if s.focus_flag else 0.25) + sin(tau * 11.0 + s.ph) * amp * minf(1.0, tau * 5.0)
+	var x: float = s.x0 + s.vx * tau * s.lk + sin(tau * 11.0 + s.ph) * amp * minf(1.0, tau * 5.0)
 	return Vector2(x, y)
 
 func _top(u: float) -> float:
@@ -92,7 +93,8 @@ func root_for(s, wp) -> Vector2:
 		2, 3: flank = p + Vector2(s.sd * 15.0 * fk, -6)
 		_: flank = p + Vector2(s.sd * 20.0 * fk, -2)
 	var hl = gg.hollow
-	if not s.fk or hl == null or wp.demo: return flank
+	# Pat note91 (Dec 21): "just make them emit from the ship for now instead of from the field": rim roots off
+	if not RIM_ROOTS or not s.fk or hl == null or wp.demo: return flank
 	var open := smoothstep(0.08, 0.6, hl.openness)
 	if open <= 0.0: return flank
 	# ChatGPT's exact rim point (note84 handoff): the shader's own warp, depth, opening, drift and breathing,
