@@ -3,7 +3,10 @@ extends SubViewport
 ## Put this beside the shader, then instantiate once as a child of Game.
 const LOGICAL_SIZE := Vector2(240.0, 300.0)   # Claude: opened up from 112x132 (see the shader)
 const HEART_UV := Vector2(0.5, 0.56)
-const HOLLOW_SHADER := preload("leech_hollow.gdshader")
+const HOLLOW_SHADER := preload("leech_hollow_mantle.gdshader")
+const OLD_SHADER := preload("leech_hollow.gdshader")
+var use_mantle := not OS.get_cmdline_user_args().has("--nohollowmantle")
+const MANTLE_ART := preload("res://art/fx_leech_hollow_mantle.png")
 var _mat: ShaderMaterial
 var openness: float = 0.0
 var frenzy: float = 0.0
@@ -20,9 +23,10 @@ func _ready() -> void:
 	rect.size = Vector2(size)
 	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_mat = ShaderMaterial.new()
-	_mat.shader = HOLLOW_SHADER
+	_mat.shader = HOLLOW_SHADER if use_mantle else OLD_SHADER
 	_mat.set_shader_parameter("logical_size", LOGICAL_SIZE)
 	_mat.set_shader_parameter("heart_uv", HEART_UV)
+	if use_mantle: _mat.set_shader_parameter("mantle_art", MANTLE_ART)
 	rect.material = _mat
 	add_child(rect)
 
@@ -58,3 +62,4 @@ func reset_visual() -> void:
 	intake = 0.0
 	_drift = 0.0
 	render_target_update_mode = SubViewport.UPDATE_DISABLED
+

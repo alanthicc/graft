@@ -25,6 +25,11 @@ var g
 var idx := 0                    # the picked gun, 0-5 (kept between runs by menus.gd)
 var vol := 0                    # volleys fired this run; the arrays key off its parity
 var demo := false               # the hangar show: targets spark, nothing sounds, nothing scores
+var filament_fx = preload("res://scripts/fx/leech_filaments.gd").new()
+var filament_on := not OS.get_cmdline_user_args().has("--noleechfilaments")
+
+func _filaments_enabled() -> bool:
+	return idx == 5 and filament_on and g.leech2 and g.hollow_on
 
 # name, hangar lines, ramp, muzzle shape [spike, splay], Focus speed (HTML SHIP_FOCUS: the ship followed the gun)
 const WPN := [
@@ -71,6 +76,7 @@ func reset_run() -> void:
 	vol = 0
 	leech_depth = 0
 	leech_t = 0.0
+	filament_fx.hits.clear()
 	lock_on = null
 	pack_lock = null
 	lock_t = 0.0
@@ -1035,6 +1041,8 @@ func _land(s, f, dmg: float, big: bool) -> void:
 		_spread_spray(s)   # a short plasma spray where it strikes, no ring (Plumage Pressure, #17)
 		if g.lit_hits and g.menus.hit_light and g.hit_lights.size() < 12: g.hit_lights.append([s.x, s.y, g.t, ramp()[1], big])   # the hull still lights where it lands (note 24)
 		return
+	if _filaments_enabled() and not demo and s.kind in ["main", "leech", "leechmaw"]:
+		filament_fx.note_hit(s, g.t)
 	g.splash(s.x, s.y, s.vx, s.vy, ramp(), big)
 
 # piercing shots (the TALON spear, the SHEAR scythes): through everything they can hurt, once each, along
@@ -1185,6 +1193,9 @@ func draw_bolts() -> void:
 		var c := Vector2(s.x, s.y)
 		match s.kind:
 			"main":
+				if _filaments_enabled():
+					_draw_filament(s)
+					continue
 				# --talonr2 (Pat note46): under the TALON beam the twin base shot is not drawn, so the beam reads as one shot
 				if g.talon_r2 and g.talon_beam and g.focus and s.tw and s.fk and tier() >= 1: continue
 				if g.shear2 and idx == 3 and g.focus and s.fk and tier() >= 1 and absf(s.y - (g.pos.y - SWORD_BASE)) < _sword_len(tier()) + 8.0: continue   # under the sword
@@ -1254,6 +1265,8 @@ func draw_bolts() -> void:
 				g.draw_circle(c, 1.6, Color(r[0], fade))
 			"leech", "leechmaw":
 				_draw_leech(s, r)
+	if _filaments_enabled():
+		filament_fx.draw_hits(g, g.t, Vector2.ZERO if demo else Vector2(-round(g.pan), 0) + g.draw_sk, g.menus.flash_k() if g.menus != null else 1.0)
 	_draw_pk()
 	if g.talon_fx: _draw_strikes()
 	if g.talon_gem: _draw_halos()
@@ -1263,7 +1276,16 @@ func draw_bolts() -> void:
 		var txt := "%s  plates %d  tier %d%s%s" % [WPN[idx].name, g.plate_count(), tier(), "  FOCUS" if g.focus else "", "  NEW" if (g.gun_fx or g.talon_fx) else "  TODAY"]
 		g.draw_string(ThemeDB.fallback_font, Vector2(g.pan + 6.0, g.H - 8.0), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(1, 1, 1, 0.9))
 
+func _draw_filament(s) -> void:
+	var fk: float = g.menus.flash_k() if g.menus != null else 1.0
+	# Same world transform as the current Hollow shot renderer. True head point is s.x/s.y.
+	var mantle_open: bool = g.focus and g.hollow != null and g.hollow.openness > 0.1 and not demo
+	filament_fx.draw_shot(g, s, Vector2.ZERO if demo else Vector2(-round(g.pan), 0) + g.draw_sk, mantle_open, fk)
+
 func _draw_leech(s, r: Array) -> void:
+	if _filaments_enabled():
+		_draw_filament(s)
+		return
 	if g.leech2:
 		_draw_devour(s, r)
 		return
@@ -2839,6 +2861,7 @@ func draw_leech_light(node: CanvasItem) -> void:
 	var soft: Texture2D = node.soft
 	for s in g.bolts:
 		if s.kind != "leech" and s.kind != "leechmaw": continue
+		if _filaments_enabled(): continue  # edge luminosity baked into the filament; no old floating drop halo
 		var f := _devour_frame(s)
 		var flick: float = 0.5 + 0.5 * sin(s.age * 47.0 + s.ph * 3.0) * sin(s.age * 19.0 + s.ph)
 		var big: float = 1.6 if s.kind == "leechmaw" else (0.8 if s.braid else 0.9 + 0.2 * s.depth)
