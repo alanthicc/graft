@@ -59,7 +59,7 @@ const WPN := [
 	{"name": "PEARL", "a": "Fine pearl darts.", "b": "Focus: each full plate becomes a drone that fires.",
 		"ramp": [Color8(0xff, 0xff, 0xff), Color8(0xf4, 0xf8, 0xff), Color8(0xc9, 0xd6, 0xf2), Color8(0x8f, 0x9d, 0xbd), Color8(0x5d, 0x6b, 0x8c)],
 		"mz": [1, 0], "focus_k": 0.62},
-	{"name": "HOLLOW", "a": "Open the Hollow. Graze to feed the filaments.", "b": "Focus draws pink seeds in.",
+	{"name": "HOLLOW", "a": "Base shot. Grafting wakes the frenzy.", "b": "Focus siphon pulls pink seeds in.",
 		"ramp": [Color8(0xff, 0xf0, 0xff), Color8(0xe0, 0xb0, 0xff), Color8(0xa4, 0x3c, 0xff), Color8(0x6d, 0x1f, 0xd1), Color8(0x34, 0x10, 0x5f)],
 		"mz": [2, 2], "focus_k": 0.62},
 ]
