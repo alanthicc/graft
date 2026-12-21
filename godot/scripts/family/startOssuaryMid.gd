@@ -574,8 +574,23 @@ func _hull(off: Vector2) -> void:
 		g._spr("bio_os_dmg" if ph == 3 else "bio_b4", c)
 		return
 	g._spr("bio_os_F", c)
+	_tissue(c)
 	g._spr("bio_osd_B" if ph == 3 else "bio_os_B", c)
 	for i in range(pl_n, PLATES.size()): g._spr(("bio_osd_" if ph == 3 else "bio_os_") + PLATES[i][0], c)
+
+# Living Battlefield (#17): the bared wine muscle is alive. Slow pressure (bands climbing its columns, three
+# swells breathing out of step) as shading over the flesh layer only, under the hull and the plates still on it;
+# no glow, no geometry, nothing the fight reads (tools/godot/ossuary_tissue.py; --noosstissue for the old look)
+const TISSUE_N := 16
+const TISSUE_LOOP := 3.2
+var tissue_on := not OS.get_cmdline_user_args().has("--noosstissue")
+func _tissue(c: Vector2) -> void:
+	if not tissue_on or not g.tex.has("bio_os_tissue_00"): return
+	var u: float = fposmod(clock / TISSUE_LOOP, 1.0) * TISSUE_N
+	var k := int(floor(u))
+	var fr: float = u - k
+	g._spr("bio_os_tissue_%02d" % k, c, 1.0, Color(1, 1, 1, 1.0 - fr))
+	g._spr("bio_os_tissue_%02d" % ((k + 1) % TISSUE_N), c, 1.0, Color(1, 1, 1, fr))
 
 # Pat note 24 (Dec 19, "Just try the Ossuary only. We'll test effects on that for now"): damage you can see. Its
 # own plate seams turn to ember cracks that spread along the seam network as it takes damage through phases 1

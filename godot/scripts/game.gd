@@ -257,6 +257,8 @@ var plate := {}                        # a boss's name plate on its way in: {t, 
 var vfx                                # scripts/vfx.gd: blasts, smoke, sparks, splashes (HO-09)
 var parts: Array:
 	get: return vfx.parts
+var perf_at_start := false
+var perf                               # scripts/perf.gd: the F10 frame-time readout (HO-02), watches only
 var pickups                            # scripts/pickups.gd: coins, graft cores, star medals (HO-09)
 var coins: Array:
 	get: return pickups.coins
@@ -587,6 +589,9 @@ func _input(ev: InputEvent) -> void:
 func _unhandled_input(ev: InputEvent) -> void:
 	if ev is InputEventKey and menus != null and menus.key(ev): return
 
+	if ev is InputEventKey and ev.pressed and not ev.echo and ev.keycode == KEY_F10 and perf != null:
+		perf.toggle()   # HO-02 frame-time readout (scripts/perf.gd): looks only
+		return
 	if ev is InputEventKey and ev.pressed and not ev.echo and (ev.keycode == KEY_F11 or (ev.keycode == KEY_ENTER and ev.alt_pressed)):
 		var fs := DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if fs else DisplayServer.WINDOW_MODE_FULLSCREEN)
@@ -642,6 +647,7 @@ func _ready() -> void:
 	if ResourceLoader.exists("res://scripts/story.gd"): story = load("res://scripts/story.gd").new(self)
 	if ResourceLoader.exists("res://scripts/marks.gd"): marks = load("res://scripts/marks.gd").new(self)
 	weapons = preload("res://scripts/weapons.gd").new(self)
+	perf = preload("res://scripts/perf.gd").new(self)
 	hollow = preload("res://scripts/fx/leech_hollow_fx.gd").new()
 	add_child(hollow)
 	vfx = preload("res://scripts/vfx.gd").new(self)
@@ -693,6 +699,7 @@ func _ready() -> void:
 			autoplay = true
 		elif a.begins_with("--framedir="): frame_dir = a.substr(11)
 		elif a == "--god": god = true
+		elif a == "--perf": perf_at_start = true   # frame check: the F10 readout on from the start
 		elif a.begins_with("--routedump="): route_f = FileAccess.open(a.substr(12), FileAccess.WRITE)
 		elif a == "--nohitlight": lit_hits = false
 		elif a == "--noenergy": energy_on = false
@@ -742,6 +749,7 @@ func _ready() -> void:
 		elif a.begins_with("--camp="):
 			var cp := a.substr(7).split(":")
 			camp = Vector2(float(cp[0]), float(cp[1]))
+	if perf_at_start and perf != null: perf.toggle()
 	if ("--bot" in args or "--test" in args) and not Array(args).any(func(a): return a.begins_with("--gun=")):
 		weapons.set_idx(0)   # the bot and the fixtures fly the default gun (SPREAD) unless told otherwise
 	if shot_path != "": autoplay = true
@@ -829,6 +837,7 @@ func _read_input() -> void:
 	in_release = Input.is_action_pressed("release")
 
 func _process(delta: float) -> void:
+	if perf != null: perf.sample(delta)
 	_hollow_step(delta)
 	if mode == "title":
 		sfx.music("title")
@@ -997,6 +1006,7 @@ func _frame_save() -> void:
 	var at: float = frame_at.pop_front()
 	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png("%s/f_%04d.png" % [frame_dir, int(round(at * 10))])
+	print("frame t=%.1f stage_t=%.1f geo=%.1f" % [t, stage.stage_t if stage != null else -1.0, bg.geo_t if bg != null else -1.0])
 	frame_busy = false
 	if frame_at.is_empty(): get_tree().quit()
 
@@ -1005,7 +1015,7 @@ func _save_shot() -> void:
 	shot_path = ""
 	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png(path)
-	print("saved ", path)
+	print("saved ", path, " t=%.1f stage_t=%.1f geo=%.1f" % [t, stage.stage_t if stage != null else -1.0, bg.geo_t if bg != null else -1.0])
 	get_tree().quit()
 
 # ---------------------------------------------------------------- simulation
@@ -3071,6 +3081,7 @@ func _draw() -> void:
 		draw_rect(Rect2(0, 0, W, H), Color(1, 1, 1, minf(1.0, flash) * menus.flash_k()))
 	menus.draw()
 	notes.draw()
+	if perf != null: perf.draw()
 	if review: _draw_review()
 
 

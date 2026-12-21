@@ -30,6 +30,19 @@ const TETH_Z := [[0.800, -57.341, 248.371, 79.00, 136.50], [0.850, -60.925, 263.
 	[1.000, -71.676, 310.464, 99.00, 171.00], [1.050, -75.260, 325.987, 104.00, 179.50],
 	[1.100, -78.844, 341.511, 109.00, 188.00]]
 
+# Living Battlefield (#17): the journey follows the fight, not the clock. The planet's approach and the tether's
+# slide and growth run on a geography clock that is the stage's own clock (stage.stage_t, which waits at gates and
+# bosses) with a slow creep while it waits, so nothing ever stands still; scroll, stars, satellites, dust, the
+# wreck and the eclipse stay on elapsed time. The planet reaches its last frame as the Admiral rises (stage 92.8).
+# Title and attract keep the old clock. --oldgeo for the previous timing.
+const GEO_CREEP := 0.08
+# stage time -> planet frame, picked from the 20-step contact sheet: a slow turn through the approach, the defence
+# line, a visible swell through the run-in, the last frame held for the Admiral
+const PL_KEYS := [[0.0, 0.0], [32.0, 6.0], [75.8, 13.0], [92.8, 18.4], [140.0, 19.0]]
+var geo_on := not OS.get_cmdline_user_args().has("--oldgeo")
+var geo_t := 0.0
+var geo_st := 0.0
+
 var dust: Array = []
 # eclipse and settlement lights
 const ECL_CROSS := 9.0
@@ -77,6 +90,21 @@ func tick(dt: float) -> void:
 	elif st.stage_t >= 75.8 and st.stage_t < 89.8: vt = 470.0
 	scroll_v += (vt - scroll_v) * minf(1.0, dt * (1.6 if g.boss != null else 0.55))
 	scroll += scroll_v * dt
+	# the geography clock: never behind the stage, creeping on while the stage waits; a restart starts it over
+	if st.stage_t < geo_st - 0.5: geo_t = st.stage_t
+	geo_st = st.stage_t
+	geo_t = maxf(geo_t + GEO_CREEP * dt, st.stage_t)
+
+# the clock the planet and the tether follow (see GEO_CREEP)
+func geo() -> float:
+	return geo_t if geo_on and g.mode != "title" and g.mode != "attract" else g.t
+
+static func _pl_frame(t: float) -> float:
+	for i in range(PL_KEYS.size() - 1):
+		var a: Array = PL_KEYS[i]
+		var b: Array = PL_KEYS[i + 1]
+		if t <= b[0]: return lerpf(a[1], b[1], smoothstep(0.0, 1.0, (t - a[0]) / (b[0] - a[0])) * 0.5 + 0.5 * (t - a[0]) / (b[0] - a[0]))
+	return PL_KEYS[PL_KEYS.size() - 1][1]
 
 func _tex(k: String):
 	return g.tex.get(k)
@@ -116,13 +144,14 @@ func draw(pan: float) -> void:
 		g.draw_rect(Rect2(round(sx), round(sy) - 1, 1, 3), c)
 	# the infected planet: neighbouring steps crossfade
 	var k := clampf(bt / PL_T, 0.0, 1.0) * (PL_N - 1)
+	if geo_on and g.mode != "title" and g.mode != "attract": k = clampf(_pl_frame(maxf(0.0, geo_t)), 0.0, PL_N - 1.0)
 	var pi := mini(PL_N - 2, int(floor(k)))
 	var pf := k - pi
 	_blit("bio_pl_%02d" % pi, ox - 45, 0)
 	if pf > 0.01: _blit("bio_pl_%02d" % (pi + 1), ox - 45, 0, pf)
 	_eclipse(ox, bt)
 	_wreck(ox - pan * 0.25, bt)
-	_mid_layers(ox, pan, bt)
+	_mid_layers(ox, pan, bt, geo())
 	_streaks(ox)
 	_near(ox, pan, bt)
 
@@ -269,14 +298,14 @@ func _wreck(nx: float, bt: float) -> void:
 			var fl := 0.55 + 0.45 * sin(g.t * (5.0 + j) + j * 1.7)
 			g.glow(Vector2(roundf(cx + (em[0] - 121) * k), roundf(cy + (em[1] - 165.5) * k)), 3.0 + 2.0 * k, Color(1.0, 0.59, 0.27, 0.22 * heat * fl))
 
-func _mid_layers(ox: float, pan: float, bt: float) -> void:
+func _mid_layers(ox: float, pan: float, bt: float, gt: float) -> void:
 	var H: float = g.H
-	if _tex("bio_tz00") != null and bt > TETH_IN and bt < TETH_OUT + 5.0:
+	if _tex("bio_tz00") != null and gt > TETH_IN and gt < TETH_OUT + 5.0:
 		var slide := 0.0
-		if bt < TETH_IN + 5.0: slide = 1.0 - pl_ease((bt - TETH_IN) / 5.0)
-		elif bt > TETH_OUT: slide = pl_ease((bt - TETH_OUT) / 5.0)
+		if gt < TETH_IN + 5.0: slide = 1.0 - pl_ease((gt - TETH_IN) / 5.0)
+		elif gt > TETH_OUT: slide = pl_ease((gt - TETH_OUT) / 5.0)
 		var n := TETH_Z.size()
-		var kk := clampf((bt - TETH_IN) / (TETH_NEAR - TETH_IN), 0.0, 1.0) * (n - 1)
+		var kk := clampf((gt - TETH_IN) / (TETH_NEAR - TETH_IN), 0.0, 1.0) * (n - 1)
 		var zi := mini(n - 2, int(floor(kk)))
 		var zf := kk - zi
 		zf = 0.0 if zf < 0.7 else (zf - 0.7) / 0.3
