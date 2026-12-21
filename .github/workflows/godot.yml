@@ -5,7 +5,7 @@
 name: Godot checks
 on:
   push:
-    branches: ['godot/bio']
+    branches: ['godot/bio', 'muse/ho01-ci-negative']
     paths: ['godot/**', 'tools/agent/gcheck.sh', '.github/workflows/godot.yml']
   workflow_dispatch:
 permissions:
