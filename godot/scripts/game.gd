@@ -754,6 +754,7 @@ func _ready() -> void:
 		elif a.begins_with("--routedump="): route_f = FileAccess.open(a.substr(12), FileAccess.WRITE)
 		elif a == "--nohitlight": lit_hits = false
 		elif a == "--nolitcap": lit_cap = false
+		elif a == "--nohudkey": hud_key = false
 		elif a == "--noenergy": energy_on = false
 		elif a == "--gunfx": gun_fx = true
 		elif a == "--notalonfx": talon_fx = false
@@ -1783,14 +1784,40 @@ func _atk_close() -> void:
 		sfx.play("bio_medal2", 0.8, 0.0, 1.0, 120)
 	atk_log.append([a.name, clean, b])
 
+# a thin dark keyline all round the HUD letters: the one-sided shadow alone lost them on the pale Admiral (#17)
+const HUD_KEY_W := 3
+var hud_key := true             # --nohudkey = before
+
+# a soft dark smudge behind each HUD label, stepped like the glows: over the hulls, under every enemy bullet
+func _hud_backs() -> void:
+	var f := ThemeDB.fallback_font
+	draw_set_transform(Vector2.ZERO)
+	_hud_back(6, 14, f.get_string_size(str(score), HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x, 9)
+	_hud_back(6, 26, 110.0, 7)
+	for y in [22, 32, 42]: _hud_back(W - 66, y, 58.0 if y == 22 else 42.0, 6)
+	if boss != null and not boss.gone and not (boss.dead and not boss.dying):
+		_hud_back(70, 40, f.get_string_size(str(boss.d.get("name", "")), HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x, 7)
+	var nm: String = str(atk_done.name) if not atk_done.is_empty() else (str(atk.name) if not atk.is_empty() and boss != null and not boss.dead else "")
+	if nm != "":
+		if not atk_done.is_empty(): nm = "NO HIT  " + nm
+		_hud_back(70, 58, f.get_string_size(nm, HORIZONTAL_ALIGNMENT_LEFT, -1, 7).x, 6)
+		var w := 44.0 if atk_done.is_empty() and atk.hit else 24.0
+		_hud_back(290 - w, 58, w, 6)
+	draw_set_transform(Vector2(-round(pan), 0) + draw_sk)
+
+func _hud_back(x: float, base: float, w: float, h: float) -> void:
+	for g in [4, 3, 2, 1]: draw_rect(Rect2(x - g, base - h - g + 1, w + g * 2, h + g * 2 - 1), Color(0.02, 0.02, 0.04, 0.24))
+
 func _atk_txt(font: Font, p: Vector2, txt: String, al: int, w: float, size: int, col: Color) -> void:
 	# a dark drop shadow so the quiet row still reads over a pale hull (web build's atkText)
 	draw_string(font, p + Vector2(1, 1), txt, al, w, size, Color(0.02, 0.03, 0.05, col.a * 0.9))
+	if hud_key: draw_string_outline(font, p, txt, al, w, size, HUD_KEY_W, Color(0.02, 0.03, 0.05, minf(1.0, col.a * 1.4)))
 	draw_string(font, p, txt, al, w, size, col)
 
 func _hud_txt(font: Font, p: Vector2, txt: String, size: int, col: Color) -> void:
 	# HUD text with the same dark drop shadow as the attack row, so bone/white reads over a pale hull
 	draw_string(font, p + Vector2(1, 1), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, size, Color(0.02, 0.03, 0.05, col.a * 0.9))
+	if hud_key: draw_string_outline(font, p, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, size, HUD_KEY_W, Color(0.02, 0.03, 0.05, minf(1.0, col.a * 1.4)))
 	draw_string(font, p, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, size, col)
 
 func _hud_rails() -> void:
@@ -1822,11 +1849,11 @@ func _draw_atk() -> void:
 		return
 	if atk.is_empty() or boss == null or boss.dead: return
 	var flick: bool = atk.t < 0.6 and int(atk.t * 20.0) % 2 == 1
-	var nc := Color(C_HUD, 0.55) if atk.hit else (Color(1.0, 0.96, 0.85) if flick else Color(C_GOLD, 0.9))
+	var nc := Color(C_HUD, 0.75 if hud_key else 0.55) if atk.hit else (Color(1.0, 0.96, 0.85) if flick else Color(C_GOLD, 0.9))
 	_atk_txt(font, Vector2(70, y), str(atk.name), HORIZONTAL_ALIGNMENT_LEFT, -1, 7, nc)
 	if atk.hit:
 		var w := font.get_string_size(str(atk.name), HORIZONTAL_ALIGNMENT_LEFT, -1, 7).x
-		draw_rect(Rect2(69, y - 3, w + 2, 1), Color(1.0, 0.56, 0.6, 0.8))
+		if not hud_key: draw_rect(Rect2(69, y - 3, w + 2, 1), Color(1.0, 0.56, 0.6, 0.8))   # the strike ran through the letters; BONUS LOST says it
 		if not (atk.out < 1.2 and int(atk.out * 8.0) % 2 == 1):
 			_atk_txt(font, Vector2(70, y), "BONUS LOST", HORIZONTAL_ALIGNMENT_RIGHT, 220, 7, Color(1.0, 0.56, 0.6, 0.9))
 	else:
@@ -3075,6 +3102,7 @@ func _draw() -> void:
 			if f.banked: _spr(f.key + str(f.bk + 3), c3, 1.0, hm)
 			else: _spr(f.key, c3, 1.0, hm)
 	_draw_warnings()
+	if hud_key: _hud_backs()   # over the hulls, under the ship, lasers and every enemy bullet, so it never dims a threat
 	_draw_parts()
 	hunter.draw_rags()
 	_draw_rings()
@@ -3156,6 +3184,7 @@ func _draw() -> void:
 	if boss != null and not boss.gone and not (boss.dead and not boss.dying):
 		# boss bar: health under the name
 		_hud_txt(font, Vector2(70, 40), str(boss.d.get("name", "")), 8, C_HUD)
+		if hud_key: draw_rect(Rect2(69, 43, 222, 7 if boss_bonus_frac() > 0.0 else 5), Color(0.02, 0.03, 0.05, 0.9))
 		draw_rect(Rect2(70, 44, 220, 3), Color8(40, 36, 48))
 		draw_rect(Rect2(70, 44, round(220.0 * clampf(boss.d.get("bar", 0.0), 0.0, 1.0)), 3), C_WINE)
 		var bf := boss_bonus_frac()
