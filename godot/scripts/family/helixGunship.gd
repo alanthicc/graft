@@ -4,8 +4,8 @@ extends RefCounted
 #   PINK IS INK    one unbroken stroke, thick on the outside of a bend and thin where it crosses. You ride it.
 #   RED IS THE BLADE   straight, cuts across the ink, always with one door. You go through the door, or stay out.
 # 1 the helix: two strands wind down with red rungs, swarms run the same curve between them
-# 2 the lotus: five petals open out of its throat, red spokes stand between them, wings cross in mirror pairs
-# 3 the helix again, tighter and faster, until one of you is done
+# 2 the helix again, tighter and faster, until one of you is done
+# (a lotus of petals stood between the two; Pat turned the flower down, Dec 22 10:59 AM: 80dbf032)
 # --oldgun = the Gunship as it was
 const OLD := "--oldgun"
 const CX := 180.0
@@ -65,26 +65,24 @@ func _end(st, s: Dictionary) -> void:
 func _write(st, s: Dictionary, e, dt: float) -> void:
 	var T: float = e.tt
 	if T < 0.6: return
-	# it turns the page when it is hurt enough, or has said its piece: helix, flowers, helix again
+	# it turns the page when it is hurt enough, or has said its piece: helix, then the fast helix
 	var hf: float = e.hp / e.hp0
-	if s.page == 0 and T - s.at > 7.0 and (hf < 0.68 or T - s.at > 10.0): _turn(s, T, 1)
-	elif s.page == 1 and T - s.at > 6.6 and (hf < 0.34 or T - s.at > 9.4): _turn(s, T, 2)
+	if s.page == 0 and T - s.at > 7.0 and (hf < 0.60 or T - s.at > 12.0): _turn(s, T, 1)
 	var P: float = T - s.at
 	if s.page == 0: _helix(st, s, e, dt, 3.5, 146.0)
-	elif s.page == 1: _lotus(st, s, e, P)
-	elif P > 1.4: _helix(st, s, e, dt, 2.7, 182.0)
+	elif P > 1.2: _helix(st, s, e, dt, 2.7, 182.0)
 	# the swarms: placed on the drawing, and they hold their fire. The Gunship is the one writing
 	var g = st.g
 	if P >= s.next:
 		s.wave += 1
 		s.next += 3.3
 		var way := -1.0 if s.wave % 2 == 0 else 1.0
-		if s.page != 1:
+		if s.wave % 3 != 0:
 			# down the middle of the helix on the strands' own curve, half a breath behind
 			for i in 8:
 				st.flier(func(u): return Vector2(CX + 40.0 * way * sin(u * 2.6), -40.0 + 215.0 * u), 3.4, i * 0.17, -1.0, Callable(), 3.0)
 		else:
-			# two wings cross in mirror, over and under the flower
+			# two wings cross in mirror, under the drawing
 			for i in 6:
 				for d in [-1.0, 1.0]:
 					st.flier(func(u): return Vector2(CX + d * (230.0 - 190.0 * u), 330.0 - 150.0 * sin(u * 1.35)), 2.5, i * 0.16, -1.0, Callable(), 3.0)
@@ -144,58 +142,3 @@ func _helix(st, s: Dictionary, e, dt: float, period: float, spd: float) -> void:
 					b.hcx = CX
 					b.seq = int(x / 13.0)
 			x += 13.0
-
-# five petals, each one stroke out and back. The flower opens to its full size, stands a moment, then falls whole: you
-# fly down between the petals, and the red spokes say which gaps are shut
-const OPEN := 0.85
-func _lotus(st, s: Dictionary, e, P: float) -> void:
-	var g = st.g
-	var n := int(floor((P - 0.9) / 1.9))
-	if n < s.bloom: return
-	s.bloom = n + 1
-	var way := -1.0 if n % 2 == 0 else 1.0
-	var from := Vector2(e.x, e.y + 36.0)
-	var to := from + Vector2(way * 62.0, 46.0)
-	# one living figure: it springs open past its size and settles, turns, breathes, then falls turning faster
-	var F := {"x": from.x, "y": from.y, "rot": 0.0, "k": 0.02, "at": -1, "a": 0.0, "vy": 0.0}
-	F.step = func(q: Dictionary, dt: float) -> void:
-		q.a += dt
-		var u: float = clampf(q.a / OPEN, 0.0, 1.0)
-		var o: float = 1.0 - pow(1.0 - u, 3.0)
-		if u < 1.0:
-			q.x = lerpf(from.x, to.x, o)
-			q.y = lerpf(from.y, to.y, o)
-		q.k = maxf(0.02, o * (1.0 + 0.16 * sin(u * PI)) + (0.07 * sin((q.a - OPEN) * 5.2) if u >= 1.0 else 0.0))
-		q.rot += way * dt * lerpf(2.6, 0.55, o) * (1.0 + 0.9 * clampf((q.a - OPEN - 0.3) * 0.7, 0.0, 1.0))
-		if q.a > OPEN + 0.3: q.vy = minf(150.0, q.vy + 190.0 * dt)
-		q.y += q.vy * dt
-		q.x += way * -14.0 * dt * clampf(q.a - OPEN, 0.0, 1.0)
-	var turn := PI / 2.0 + (n % 2) * PI / 5.0
-	for p in 5:
-		var a0 := turn + p * TAU / 5.0
-		var last = null
-		for i in 25:
-			var u := i / 24.0
-			var q := _petal(a0, u)
-			var b = ink(g, from.x, from.y, 0.0, 1.0, sin(u * PI), 0.0)
-			_place(b, F, q, (_petal(a0, u + 0.02) - q).angle())
-			if b == null: continue
-			b.seq = i + p * 5
-			b.link = last
-			last = b
-		if p % 2 == n % 2: continue            # these gaps are open
-		var ar := a0 + PI / 5.0
-		for j in 3:
-			var b = g.fire(from.x, from.y, 0.0, 1.0, true, 30)
-			_place(b, F, Vector2.from_angle(ar) * (34.0 + j * 23.0), ar)
-			if b != null: b.seq = j * 4
-
-func _petal(a0: float, u: float) -> Vector2:
-	return Vector2.from_angle(a0 + 0.50 * sin(u * TAU)) * (20.0 + 84.0 * sin(clampf(u, 0.0, 1.0) * PI))
-
-func _place(b, F: Dictionary, q: Vector2, face: float) -> void:
-	if b == null: return
-	b.fig = F
-	b.fr = q.length()
-	b.fa = q.angle()
-	b.ff = face
