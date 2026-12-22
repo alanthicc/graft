@@ -19,22 +19,29 @@ const GOALS := [
 	{"id": "b2_clean", "name": "UNTOUCHED", "desc": "Clear the stage without losing a ship"},
 ]
 
+var save_path := SAVE   # fixtures point this at a scratch file; Pat's stars are never touched
 var done := {}                 # id -> true, stars earned for good
 var best := {}                 # id -> best progress (squadrons wiped, fastest Ossuary, quickest disarm)
 var fresh: Array = []          # ids met this run, for the pause page to light
 var _pods: Array = []          # supply pods (cache foes) seen this run; held so a kill still reads after the
                                # pod leaves g.foes (dead and gone foes drop out on the next foe tick)
 
-func _init() -> void:
-	if FileAccess.file_exists(SAVE):
-		var v = JSON.parse_string(FileAccess.get_file_as_string(SAVE))
+func _init(path: String = SAVE) -> void:
+	save_path = path
+	if FileAccess.file_exists(save_path):
+		var v = JSON.parse_string(FileAccess.get_file_as_string(save_path))
 		if v is Dictionary:
 			for id in v.get("done", []): done[str(id)] = true
 			if v.get("best", {}) is Dictionary: best = v.best
 
 func _save() -> void:
-	var f := FileAccess.open(SAVE, FileAccess.WRITE)
+	var f := FileAccess.open(save_path, FileAccess.WRITE)
 	if f: f.store_string(JSON.stringify({"done": done.keys(), "best": best}))
+
+# a new run (hangar fly / continue) forgets this run's sightings; stars and bests stay
+func reset_run() -> void:
+	fresh.clear()
+	_pods.clear()
 
 func has(id: String) -> bool: return done.has(id)
 func stars() -> int: return GOALS.filter(func(g): return done.has(g.id)).size()
