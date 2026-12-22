@@ -618,7 +618,6 @@ const SHELL_PLATES := {"L": [["bio_r5_Lp0", 42, 86], ["bio_r5_Lp1", 43, 76], ["b
 # only the 15 plates' own centres moved (they set which way a plate flies). tools/godot/split_shell_import.py; --oldshell = before
 const SHELL_N_PLATES := {"L": [["bio_r5n_Lp0", 45, 78], ["bio_r5n_Lp1", 33, 78], ["bio_r5n_Lp2", 41, 65], ["bio_r5n_Lp3", 56, 64], ["bio_r5n_Lp4", 17, 67], ["bio_r5n_Lp5", 47, 54], ["bio_r5n_Lp6", 13, 55], ["bio_r5n_Lp7", 34, 51], ["bio_r5n_Lp8", 52, 42], ["bio_r5n_Lp9", 10, 41], ["bio_r5n_Lp10", 36, 38], ["bio_r5n_Lp11", 31, 35], ["bio_r5n_Lp12", 14, 29], ["bio_r5n_Lp13", 32, 26], ["bio_r5n_Lp14", 47, 16]], "R": [["bio_r5n_Rp0", 84, 78], ["bio_r5n_Rp1", 95, 79], ["bio_r5n_Rp2", 110, 70], ["bio_r5n_Rp3", 88, 65], ["bio_r5n_Rp4", 73, 64], ["bio_r5n_Rp5", 82, 54], ["bio_r5n_Rp6", 100, 55], ["bio_r5n_Rp7", 111, 56], ["bio_r5n_Rp8", 122, 47], ["bio_r5n_Rp9", 79, 40], ["bio_r5n_Rp10", 101, 39], ["bio_r5n_Rp11", 81, 28], ["bio_r5n_Rp12", 117, 30], ["bio_r5n_Rp13", 98, 25], ["bio_r5n_Rp14", 83, 16]]}
 var shell_plates_on := OS.get_cmdline_user_args().has("--shellplates")   # OFF (Pat Dec 21 9:03 PM: "until we can implement it looking right"): a half stays whole till it is shot off
-var ring_top := OS.get_cmdline_user_args().has("--ringtop")   # proof for Pat: the orb ring leaves the painted bronze ring, 19 px higher
 var new_shell := not OS.get_cmdline_user_args().has("--oldshell")
 const SHELL_CRACK_L := [[58, 61], [60, 64], [62, 68], [61, 72], [63, 77], [62, 82], [64, 87], [64, 92]]
 const SHELL_CRACK_R := [[72, 61], [70, 64], [68, 68], [69, 73], [67, 78], [68, 83], [66, 88], [66, 92]]
@@ -735,7 +734,7 @@ func shell(x: float, o: Dictionary):
 		var rn := int(floor((e.tt - 0.3) / 2.6))
 		if e.tt > 0.3 and rq >= 1.65 and e.d.ring != rn:   # from the dwell, before the anchor transit (note17)
 			e.d.ring = rn
-			var m2 := at(e, "bio_r5", 65, 17) if ring_top else at(e, "bio_r5", 62, 36)
+			var m2 := at(e, "bio_r5", 65, 94)   # out of the barrel, the finish of its spray (Pat, Dec 21 9:41 PM; was her chin, 62,36)
 			for q in 8: g.fire(m2.x, m2.y, PI / 2.0 + (q + (rn % 2) * 0.5) * TAU / 8.0, 95.0, false, 0)
 		# a side whose half was shot off: its two bared orbs fire aimed rice pairs (the weapons were under the shell)
 		for sd in ["L", "R"]:
