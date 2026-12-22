@@ -103,3 +103,64 @@ or grant commercial rights. Rows without a licence file stay `unverified`.
 Release gate unchanged: nothing above upgrades an `unverified` row. The
 missing column is the HO-11 work list; Pat/source-owner confirmation or a
 licence file is the only way a row closes.
+
+## M4 follow-through (Muse, 2026-12-21, base `e8fd0a89`)
+
+Append-only: nothing above rewritten, no `unverified` upgraded.
+Integration/approval evidence proves lineage, not tool terms.
+
+### New shipped lineage: Ossuary v01 + Split Shell v4
+
+| Family / asset | Source / approval / runtime lineage | Still missing |
+|---|---|---|
+| Ossuary restart v01 `godot/art/bio_os_*` + look/rig trees | Codex art; intake `06efdd05` (intact hull, part overlays, light layers); Pat "Fit it" Dec 21 7:10 PM, integrated `cf43902a`, `--oldoss` rollback; molten gun sockets `686b3117` (Pat approved 7:45 PM); hair/cloth/charm sway `8fd5936e` (Pat approved 8:05 PM); temple stripe + chin core `aa935020` (Pat notes 8:15/8:21 PM); death keeps hull whole `c487cf43`; Muse rebaseline/regression `48206bd6` | Master generation tool + terms record (Codex); whether `--oldoss` rollback art ships long-term |
+| Split Shell v4 (regular heavy) | Codex art, lab `2cec7a44`, handoff #17 `7934996071`; Pat "fold it in" Dec 21 8:56 PM, integrated `d5d0328e` (plates re-cut along painted seams, expanded 166x98 canvas, pivot 83,49, `--oldshell` rollback); plate-by-plate damage off `e8fd0a89` (Pat 9:03 PM, half stays whole then goes); Muse acceptance checklist `36b2f8f2` + executable acceptance on `muse/split-shell-acceptance-v2` | Master generation tool + terms record (Codex); frame-offset confirmation already asked of Claude in M1 |
+| Wren portrait (stage-clear/menus) | Iteration commits `f5246687`..`58faf415` (Dec 21, Pat-circled cleanups, cel headband/tails, 2px outline); source art under `godot/tools/godot/src/wren_bust` | Original master creator/tool record |
+| HUD readability + bounty fixtures | Pat approved Dec 21, folded `c1353cc8`; team code, no new external asset | Contributor terms only (existing row) |
+
+### Per-track music inventory (`godot/audio/music/`, 15,265,589 bytes incl. sidecars)
+
+| Track | Bytes | Wired where | Generation record | Status |
+|---|---:|---|---|---|
+| `bio2.mp3` | 5,374,184 | High Orbit stage | Stable Audio direction, prompt/take not recorded here | **unverified** |
+| `boss.mp3` | 4,173,741 | Boss fights | Faster/straighter prompt lineage, take not recorded here | **unverified** |
+| `title.mp3` | 4,021,856 | Title screen (`2b33740f`); excluded from Web preset | Not recorded here | **unverified** |
+| `results.mp3` | 967,570 | Results tally | Not recorded here | **unverified** |
+| `gameover.mp3` | 727,452 | Game over / continue | Not recorded here | **unverified** |
+
+Missing per track: generation tool + account/terms, prompt/date/take id,
+loop points record, credit line if any. Owner: Pat (source records),
+Muse (register upkeep). No track is rights-verified by being wired.
+
+### Voice + SFX inventory (`godot/audio/sfx/`, 97 clips, 3,198,515 bytes incl. sidecars)
+
+| Family | Clips | Role | Status |
+|---|---:|---|---|
+| `vo_*.mp3` | 60 | Announcer WARNING/banners/grades (`65f7ba2b6`) | **unverified: voice identity, recording/generation tool, terms** |
+| `bio_*.wav` | 17 | Team-rendered gameplay SFX placeholders | placeholder; ElevenLabs refresh pending |
+| `sx_*.mp3` | 11 | Legacy rendered clips | **unverified: source not recorded** |
+| `tl_*.wav` | 4 | TALON cues | placeholder, team-rendered |
+| `lh_*.wav` | 2 | HOLLOW cues | placeholder, team-rendered |
+| `tier_*.wav` | 2 | Tier-up cues | placeholder, team-rendered |
+| `sh_*.wav` | 1 | SHEAR cue | placeholder, team-rendered |
+
+When the ElevenLabs refresh lands, record tool/account/terms per family
+before replacing placeholders; placeholder status is not a rights grant
+for the replacements. Freesound rule unchanged: CC0 only, exact source
+page per file, none recorded as shipped here.
+
+### M4 blocker list (owner + next action)
+
+| # | Gap | Owner | Next action |
+|---|---|---|---|
+| P1 | Ossuary v01 + Split Shell v4 master tool/terms | Codex | Add master path, tool, date to register or lab manifest |
+| P2 | Per-track music generation records (5 tracks) | Pat | Confirm tool/account/terms per track; Muse records |
+| P3 | Voice identity + tool/terms (60 clips) | Pat | Confirm whose voice / which tool; Muse records |
+| P4 | `sx_*.mp3` legacy source (11 clips) | Claude | Identify render source or mark for replacement in ElevenLabs pass |
+| P5 | Wren portrait master record | Pat / Claude | Name creator/tool for `wren_bust` source |
+| P6 | Enemy family master terms (existing rows) | Pat / ChatGPT / Codex | Family-by-family, locked rollout order |
+| P7 | Export size + dedup + look-tree shipping call | Claude / Codex / Pat | See `docs/high-orbit/export-inventory-2026-12-21.md` B1–B5 |
+
+Release gate unchanged: `unverified` stays `unverified` until evidence
+exists. Admiral hold untouched by M4; Pale Admiral rows above are
+lineage records only, no new Admiral work.
