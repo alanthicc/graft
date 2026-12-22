@@ -320,13 +320,13 @@ func _draw(g, R: Dictionary, s: Dictionary, e) -> void:
 	var sy: float = floorf(k / float(R.columns)) * fh
 	var o := Vector2(roundf(c.x), roundf(c.y)) - Vector2(fw / 2.0, fh / 2.0)
 	g.draw_texture_rect_region(tx.atlas, Rect2(o, Vector2(fw, fh)), Rect2(sx, sy, fw, fh), g.foe_mod * g.white_k)
-	if g.tell_on and not e.dead and e.t < LIFE: _tells(g, R, e, c)
+	if g.tell_on and not e.dead and e.t < LIFE: _tells(g, e, c)
 
-# the amber before each gun fires (game.gd tell), from the same clock as _update: [where, when in the cycle, how long it fires]
-const GUNS := [[3.0, [["muz", 0.0, 1.4], ["bell", 1.8, 0.0], ["crown", 2.4, 0.0]]],
-	[3.2, [["muz", 0.0, 1.7], ["dart", 2.0, 0.1], ["bell", 2.6, 0.0]]],
-	[2.6, [["muz", 0.0, 1.8], ["crown", 0.3, 0.0], ["crown", 0.9, 0.0], ["crown", 1.5, 0.0], ["bell", 2.1, 0.0]]]]
-func _tells(g, R: Dictionary, e, c: Vector2) -> void:
+# the amber before each gun fires (game.gd tell), not the bells (Pat, Dec 22 5:07 PM), from the same clock as _update: [where, when in the cycle, how long it fires]
+const GUNS := [[3.0, [["muz", 0.0, 1.4], ["crown", 2.4, 0.0]]],
+	[3.2, [["muz", 0.0, 1.7], ["dart", 2.0, 0.1]]],
+	[2.6, [["muz", 0.0, 1.8], ["crown", 0.3, 0.0], ["crown", 0.9, 0.0], ["crown", 1.5, 0.0]]]]
+func _tells(g, e, c: Vector2) -> void:
 	var per: float = GUNS[e.d.act - 1][0]
 	var lit := {}
 	for q in GUNS[e.d.act - 1][1]:
@@ -338,4 +338,3 @@ func _tells(g, R: Dictionary, e, c: Vector2) -> void:
 	g.tell(c + Vector2(-2, 95), lit.get("muz", 0.0), 15.0)
 	g.tell(c + Vector2(-6, 35), lit.get("crown", 0.0), 12.0)
 	for p in DARTS: g.tell(c + p, lit.get("dart", 0.0), 9.0)
-	for i in [2, 3]: g.tell(_bell(R, e, i), lit.get("bell", 0.0), 9.0)

@@ -914,38 +914,27 @@ func _draw(_e) -> void:
 	if g.tell_on: _tells()
 	_draw_falls()
 
-# the amber before each gun fires (game.gd tell), from the fight's own cycle. The faces stay clean (Pat, Dec 21: no discs on them): the
-# middle face's shots light the chin core, the side faces' the hollow under their chins
+# the amber before it fires (game.gd tell), from the fight's own cycle: only the two arm cannons and the chin core, for the middle face
+# and the mouth. The four gun clusters and the side faces stay dark (Pat, Dec 22 5:07 PM)
 var gun_q: Array = []                  # [where the cycle is, how long it is]
 func _tells() -> void:
 	if ph < 1 or pend or die_t >= 0.0 or phase != "fight" or e.tt <= 0.0: return
-	var ln := lost.size()
 	var first: bool = e.tt < 1.0
 	var K := func(when: float, hold: float) -> float:
 		if first: return smooth(1.0 - (1.0 - e.tt) / g.TELL_T) if when == 0.0 else 0.0
 		return g.tell_k(gun_q[0], when, hold, gun_q[1]) if not gun_q.is_empty() else 0.0
 	var gun := func(k: String, alt: String) -> String: return k if live(k) else (alt if live(alt) else "")
 	var core := 0.0
-	var sides := 0.0
 	if ph == 1:
-		var lit := {}
-		for q in [["TL", "BL", 0.0], ["TR", "BR", 1.3]]:
-			var gk: String = gun.call(q[0], q[1])
-			if gk != "": lit[gk] = maxf(lit.get(gk, 0.0), K.call(q[2], (5 + ln) * 0.14))
-		for k in ["BL", "BR"]: if live(k): lit[k] = maxf(lit.get(k, 0.0), K.call(2.6, 0.2))
-		for k in lit: g.tell(at(CL[k][2], CL[k][3]), lit[k], 13.0)
 		core = maxf(K.call(3.1, 0.55), K.call(3.9, 0.0))
-		sides = K.call(4.6, 0.0)
 	elif ph == 2:
 		for q in [["AL", "AR", 0.0], ["AR", "AL", 1.3]]:
 			var gk: String = gun.call(q[0], q[1])
 			if gk != "": g.tell(at(ARM[gk][2], ARM[gk][3]), K.call(q[2], 0.0), 17.0)
 		core = maxf(K.call(2.4, 0.2), maxf(K.call(2.8, 1.2), K.call(4.1, 0.5)))
 	else:
-		sides = K.call(0.0, 2.2)
 		core = maxf(K.call(2.5, 1.2), maxf(K.call(3.95, 0.3), K.call(4.5, 0.6)))
 	g.tell(at(MOUTH[0], MOUTH[1]), core, 15.0)
-	for i in [0, 2]: g.tell(at(FACES[i][0], FACES[i][1] + 25.0), sides, 10.0)
 
 func _draw_falls() -> void:
 	for q in plate_falls:
