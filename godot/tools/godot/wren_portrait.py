@@ -136,7 +136,7 @@ def smooth_hair(rgb, op, safe):
     return new, op
 
 # eyes and teeth (full-size picture coords): the only white or grey that belongs above the collar
-KEEP_BOXES = [(500, 360, 580, 410), (620, 362, 690, 410), (545, 455, 665, 520)]
+KEEP_BOXES = [(500, 360, 580, 410), (620, 362, 690, 410), (545, 455, 665, 520), (640, 475, 675, 570)]  # eyes, teeth, braid beads
 
 def despeckle(rgb, op):
     """Pat Dec 21 (circled single dots at the hair rim, beside the eye, round the braid): any
@@ -149,29 +149,47 @@ def despeckle(rgb, op):
         keep[max(0, int((y0 - CROP[1]) * k) - 1):int((y1 - CROP[1]) * k) + 2,
              max(0, int((x0 - CROP[0]) * k) - 1):int((x1 - CROP[0]) * k) + 2] = True
     keep[int(108 * OUT / 144):, :] = True
-    tp = np.pad(~op, 2, constant_values=True)
-    rim = np.zeros_like(op)
-    for dy in range(-2, 3):
-        for dx in range(-2, 3):
-            rim |= np.roll(np.roll(tp, dy, 0), dx, 1)[2:-2, 2:-2]
-    L = lambda c: 0.3 * c[0] + 0.59 * c[1] + 0.11 * c[2]
-    cream = lambda c: c.min() >= 140 and int(c.max()) - int(c.min()) >= 8
-    out = rgb.copy()
+    def hairish(q):                                   # hair, or the warm dark ink between strands
+        q = q.astype(int)
+        return _hairy(q) or (q.max() < 75 and q[0] >= q[2] + 10)
+    def off(q):                                       # greyish: not hair, skin, cream or ink
+        q = q.astype(int)
+        return not hairish(q) and q.max() < 200 and (q.max() - q.min()) < 0.32 * max(q.max(), 1)
+    from scipy import ndimage
+    offm = np.zeros((h, w), bool)
     for y, x in zip(*np.nonzero(op & ~keep)):
-        c = rgb[y, x].astype(int)
+        offm[y, x] = off(rgb[y, x])
+    # small grey clumps sit in the hair (strand tips half mixed with the grey); the collar and the
+    # headband are big clumps and stay as they are
+    lab, n = ndimage.label(offm, structure=np.ones((3, 3)))
+    sizes = ndimage.sum(np.ones_like(lab), lab, range(n + 1))
+    creamy = op & (rgb.min(2) >= 140)
+    touch = ndimage.binary_dilation(creamy, structure=np.ones((3, 3)))
+    by_cream = set(np.unique(lab[touch & offm]).tolist())  # headband shading sits against the cream
+    small = offm & (sizes[lab] <= 14) & ~np.isin(lab, list(by_cream))
+    out = rgb.copy()
+    for y, x in zip(*np.nonzero(small)):
         nbs = [(yy, xx) for yy in (y - 1, y, y + 1) for xx in (x - 1, x, x + 1)
                if (yy, xx) != (y, x) and 0 <= yy < h and 0 <= xx < w]
-        cs = [rgb[yy, xx].astype(int) for yy, xx in nbs if op[yy, xx]]
-        hs = [q for q in cs if _hairy(q)]
+        hs = [rgb[yy, xx] for yy, xx in nbs if op[yy, xx] and hairish(rgb[yy, xx])]
         open_side = any(not op[yy, xx] for yy, xx in nbs)
-        if c.max() - c.min() < 18 and c.max() < 150 and not (c.max() < 60):
-            if sum(cream(q) for q in cs) >= 3: continue        # headband shading
-            out[y, x] = INK if (open_side or len(hs) < 2) else np.median(hs, 0)
-        elif open_side and (_hairy(c) or c.max() < 60):
-            out[y, x] = HAIR_RIM                              # one clean dark rim inside the ink line
-        elif rim[y, x] and _hairy(c) and len(hs) >= 6:
+        out[y, x] = HAIR_RIM if (open_side or len(hs) < 2) else np.median(hs, 0)
+    L = lambda q: 0.3 * int(q[0]) + 0.59 * int(q[1]) + 0.11 * int(q[2])
+    src = out.copy()
+    for y, x in zip(*np.nonzero(op & ~keep & ~offm)):    # lone light dots inside the dark hair
+        if not _hairy(src[y, x]): continue
+        hs = [src[yy, xx] for yy in (y - 1, y, y + 1) for xx in (x - 1, x, x + 1)
+              if (yy, xx) != (y, x) and 0 <= yy < h and 0 <= xx < w and op[yy, xx] and hairish(src[yy, xx])]
+        if len(hs) >= 5:
             m = np.median(hs, 0)
-            if abs(L(c) - L(m)) > 22: out[y, x] = m           # lone light or dark dots near the rim
+            if L(src[y, x]) - L(m) > 30: out[y, x] = m
+    for y, x in zip(*np.nonzero(op & ~keep & ~offm)):    # one clean dark rim inside the ink line
+        c = rgb[y, x]
+        if not _hairy(c): continue
+        nbs = [(yy, xx) for yy in (y - 1, y, y + 1) for xx in (x - 1, x, x + 1)
+               if (yy, xx) != (y, x) and 0 <= yy < h and 0 <= xx < w]
+        if any(not op[yy, xx] for yy, xx in nbs):
+            out[y, x] = HAIR_RIM
     return out
 
 def tidy(rgb, alpha):
@@ -204,20 +222,6 @@ def tidy(rgb, alpha):
                    if 0 <= yy < h and 0 <= xx < w and op[yy, xx] and rgb[yy, xx].min() < 236]
             if nbc: rgb[y, x] = np.median(nbc, 0)
         op = (op & (nb >= 2)) | hole
-    # grey speckle along the hair's rim (the source ink line half mixed with the grey): warm it to the hair
-    near = np.zeros_like(op)
-    tp = np.pad(~op, 2, constant_values=True)
-    for dy in range(-2, 3):
-        for dx in range(-2, 3):
-            near |= np.roll(np.roll(tp, dy, 0), dx, 1)[2:-2, 2:-2]
-    mx, mn = rgb.max(2), rgb.min(2)
-    above = ys < 108 * OUT / 144                       # the collar starts lower than this
-    grey = op & ~safe & above & ((mx - mn) < 18) & (mx < 150) & (near | (mx < 75))
-    for y, x in zip(*np.nonzero(grey)):
-        nb = [rgb[yy, xx] for yy in (y - 1, y, y + 1) for xx in (x - 1, x, x + 1)
-              if 0 <= yy < h and 0 <= xx < w and op[yy, xx] and not grey[yy, xx]
-              and int(rgb[yy, xx].max()) - int(rgb[yy, xx].min()) >= 22 and rgb[yy, xx].max() < 150]
-        rgb[y, x] = np.median(nb, 0) if nb else INK
     rgb, op = smooth_hair(rgb, op, safe)
     rgb = despeckle(rgb, op)
     pad = np.pad(op, 1)
