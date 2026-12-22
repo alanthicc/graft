@@ -82,3 +82,11 @@ is frozen as the reference for settled rules and numbers.
 - Review diffs (`git show --stat`, then only the files that matter), not whole files.
 - Summarise bot runs and builds in a few lines (`gcheck.sh`, `check.sh`); don't paste raw JSON.
 - One post per decision in an issue; reply in the issue that owns the subject (#12 queue, #14 engine, #15 lab).
+
+## Music rule (Pat, Dec 22 8:06 AM)
+
+This is not a rhythm game. The music follows the fight; the player never has to follow the music.
+- No score, damage, chain or bonus may depend on the beat or on where the song is.
+- Never make the player wait for the music to throw plates or set off Overgrowth. Any moment is a good moment.
+- Music may change and morph with the situation (quiet, build, drop), and waves or effects may land on the beat as dressing.
+- Bullets slowing and hanging in the air: Pat likes it. Tie it to what is happening in the fight.
