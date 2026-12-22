@@ -224,6 +224,7 @@ func _part_gone(o) -> void:
 		if not q.dead and q != o: return
 	# the last part of the phase: a full white flash clears the field, the ship shudders, then the next phase
 	pend = true
+	g.hold("phase")
 	hold_p = Vector2(e.x, e.y)
 	g.clear_shots()
 	shells.clear()
@@ -605,6 +606,7 @@ func _dying(dt: float) -> void:
 			g.explode(c.x, c.y, 2.4)
 		g.explode(e.x, e.y + 10.0, 3.0)
 		g.shake = maxf(g.shake, 1.2)
+		g.hold("boss")
 		g.dim = 0.0
 		g.boss = null
 		g.drop_medals(e.x, e.y, 22, 170.0)   # the bounty: 22 medals burst from the wreck

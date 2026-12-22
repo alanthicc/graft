@@ -727,6 +727,19 @@ func _draw_over() -> void:
 	var pa := 0.75 + 0.25 * sin(t * 4.0)
 	draw_string(font, Vector2(0, 330), "PRESS RELEASE", HORIZONTAL_ALIGNMENT_CENTER, W, 9, Color(C_HUD, pa))
 
+# the beat a heavy hit holds the game for, on its white frame. The HTML version's own numbers (IMPACT, 08-impacts): lost in the port, back
+# Dec 22. No shake with it: that stays with the mid and end boss deaths and hits on you (Pat, Dec 13 and 14). Two heavies falling
+# together hold once. Not the Warden or the Admiral: both are being replaced. --nohold = without
+const HOLD := {"big": 0.07, "part": 0.09, "phase": 0.16, "boss": 0.32}
+var hold_on := not OS.get_cmdline_user_args().has("--nohold")
+var hold_at := -100000
+func hold(kind: String) -> void:
+	if not hold_on or show != null: return
+	var now := Time.get_ticks_msec()
+	if (kind == "big" or kind == "part") and now - hold_at < 350: return
+	hold_at = now
+	stop_t = maxf(stop_t, HOLD[kind])
+
 func slowmo(dur: float, k: float) -> void:
 	slow_t = dur
 	slow_k = k
@@ -2019,6 +2032,7 @@ func damage(f: Foe, d: float) -> void:
 			if k < 1.2 and (blasts.skips(f) or not blasts.sounds()): sfx.play("sx_small_kill", 0.85, 0.08, 1.0, 40)
 			if k >= 2.0: sfx.duck(0.3, 1.1)
 		stats.kills += 1
+		if f.big and not f.cache and f != boss and not blasts.skips(f): hold("part" if f.parent != null else "big")
 		if show != null: show.killed(f)
 		var dist := Vector2(f.x, f.y).distance_to(pos)
 		var pb: float = weapons.pb(dist)   # SHEAR's close kills pay more and reach further
