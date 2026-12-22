@@ -254,6 +254,7 @@ func _fx(dt: float) -> void:
 			g.smoke(q.x, q.y)
 			if g.rng.randf() < 0.5: g.part(q.x + g.rng.randf_range(-3, 3), q.y, g.rng.randf_range(-20, 20), g.rng.randf_range(-40, -10), 0.35, 4.0, "fire", Color8(255, 204, 110))
 	falls = falls.filter(func(q): return q.life > 0.0 and q.y < 720.0)
+	_sway_tick(dt)
 	_tick_drips(dt)
 	if die_t >= 0.0: return
 	for k in lost:
@@ -652,12 +653,15 @@ func _yaw_frame(k: String) -> int:
 func _hull(off: Vector2) -> void:
 	var c := Vector2(e.x, e.y) + off
 	var layered: bool = pl_n > 0 or die_t >= 0.0
+	var bare := _swaying()          # the hull without its hair, cloth and charms: _sway_draw puts them back, moving
 	if not layered:
-		g._spr(KP + "bio_os_dmg" if ph == 3 else KP + "bio_b4", c)
+		if bare: g._spr("bio_sw_dmg" if ph == 3 else "bio_sw_b4", c)
+		else: g._spr(KP + "bio_os_dmg" if ph == 3 else KP + "bio_b4", c)
 		return
 	g._spr(KP + "bio_os_F", c)
 	_tissue(c)
-	g._spr(KP + "bio_osd_B" if ph == 3 else KP + "bio_os_B", c)
+	if bare: g._spr("bio_sw_osd_B" if ph == 3 else "bio_sw_os_B", c)
+	else: g._spr(KP + "bio_osd_B" if ph == 3 else KP + "bio_os_B", c)
 	for i in range(pl_n, PLATES.size()): g._spr((KP + "bio_osd_" if ph == 3 else KP + "bio_os_") + PLATES[i][0], c)
 
 # Living Battlefield (#17): the bared wine muscle is alive. Slow pressure (bands climbing its columns, three
@@ -690,6 +694,63 @@ func _seams(c: Vector2) -> void:
 	var br: float = 0.88 + 0.12 * sin(clock * 3.3)
 	if k >= 0: g._spr(KP + "bio_os_seam_%02d" % mini(k, SEAM_N - 1), c, 1.0, Color(1, 1, 1, br))
 	if k + 1 < SEAM_N and fr > 0.0: g._spr(KP + "bio_os_seam_%02d" % (k + 1), c, 1.0, Color(1, 1, 1, br * fr))
+
+# Sway (director item 2, #17): Codex's loose hair, cloth and charms hang from fixed roots and answer the hull's own
+# motion. Each is a two-link pendulum with its own weight: the middle lags the hull, the tip lags the middle, both
+# swing past and settle. Drawn as rows of the painted piece slid sideways by whole art pixels, so nothing is rotated or
+# resampled and the root row never leaves its mount. Looks only: no dice, no hit areas. The death uses the baked hull
+# (it is cut into falling pieces) and swaps in under the white flash. --noosssway = before.
+# key: [root row, last row, left, right, reach px, stiffness, damping, drift px, drift rate, drift phase]
+const SWAY := {
+	"cloth_left": [144, 197, 70, 82, 7.0, 30.0, 3.4, 1.7, 1.15, 0.0],
+	"cloth_right": [144, 196, 169, 181, 7.0, 27.0, 3.2, 1.7, 1.02, 2.1],
+	"trinket_left": [98, 161, 71, 81, 6.0, 52.0, 2.0, 0.9, 1.7, 1.0],
+	"trinket_right": [98, 199, 166, 181, 7.0, 40.0, 1.8, 1.0, 1.45, 3.6],
+	"hair_left": [98, 184, 103, 126, 4.0, 22.0, 4.2, 1.2, 0.85, 0.6],
+	"hair_right": [98, 184, 126, 149, 4.0, 20.0, 4.0, 1.2, 0.78, 2.9],
+}
+var sway_on := not OS.get_cmdline_user_args().has("--noosssway")
+var sway := {}                   # key -> [middle, its speed, tip, its speed], px at full length
+var sway_vx := 0.0               # the hull's sideways speed, smoothed so the damage shudder does not rattle them
+var sway_x := 1.0e9
+
+func _swaying() -> bool:
+	return sway_on and not old_oss and die_t < 0.0
+
+func _sway_tick(dt: float) -> void:
+	if not _swaying() or dt <= 0.0: return
+	if sway_x > 1.0e8: sway_x = e.x
+	var v: float = clampf((e.x - sway_x) / dt, -160.0, 160.0)
+	sway_x = e.x
+	sway_vx += (v - sway_vx) * minf(1.0, dt * 9.0)
+	for k in SWAY:
+		var p: Array = SWAY[k]
+		if not sway.has(k): sway[k] = [0.0, 0.0, 0.0, 0.0]
+		var q: Array = sway[k]
+		var rest: float = clampf(-sway_vx * 0.11, -1.0, 1.0) * p[4] + sin(clock * p[8] + p[9]) * p[7]
+		q[1] += ((rest - q[0]) * p[5] - q[1] * p[6]) * dt
+		q[0] += q[1] * dt
+		q[3] += ((q[0] - q[2]) * p[5] * 1.5 - q[3] * p[6] * 1.1) * dt
+		q[2] += q[3] * dt
+
+func _sway_draw(c: Vector2) -> void:
+	var tl := Vector2(round(c.x - 121.0), round(c.y - 165.5))
+	for k in SWAY:
+		var p: Array = SWAY[k]
+		var q: Array = sway.get(k, [0.0, 0.0, 0.0, 0.0])
+		var t2: Texture2D = g.lt("bio_sw_" + k)
+		if t2 == null: continue
+		var w: float = p[3] - p[2] + 1
+		var ln: float = p[1] - p[0]
+		var a: int = p[0]
+		var off := 0.0
+		for y in range(int(p[0]), int(p[1]) + 2):
+			var u: float = (y - p[0]) / ln
+			var o: float = round(clampf(u * u * (q[0] * 1.35 * (1.0 - u) + q[2] * u) + u * (1.0 - u) * q[0] * 0.6, -p[4] - 3.0, p[4] + 3.0))
+			if y <= int(p[1]) and o == off: continue
+			if y > a: g.draw_texture_rect_region(t2, Rect2(tl + Vector2(p[2] + off, a), Vector2(w, y - a)), Rect2(p[2], a, w, y - a))
+			a = y
+			off = o
 
 # Embers (Pat's note Dec 21 7:29 PM, approved 7:45 PM): a socket whose gun is gone is a churning molten pool that
 # drips. Looks only: own dice, under the
@@ -765,6 +826,7 @@ func _draw(_e) -> void:
 	# the hull, with any piece sheared off at death cut out of it and drawn falling away on its own
 	_hull(Vector2.ZERO)
 	_seams(c)
+	if _swaying(): _sway_draw(c)
 	for s in SHEAR:
 		if not shear.has(s.k): continue
 		var q: Dictionary = shear[s.k]
