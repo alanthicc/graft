@@ -209,6 +209,10 @@ func warn(side: float, y: float, dur: float = 0.9) -> void:
 func ff_muzzle(f) -> Vector2:
 	return at(f, "bio_ff_k3", 41, 77)
 
+# the glow at its beak before a shot at its own time t (game.gd _draw_tells)
+func ff_tell(f, t: float) -> void:
+	f.d["tells"] = [[t, 0.0, 33.0, 10.0]]
+
 func seed_down(spd: float) -> Callable:
 	return func(f): var m := ff_muzzle(f); g.fire(m.x, m.y, PI / 2.0, spd, false, 0)
 
@@ -261,6 +265,7 @@ func flier(path: Callable, dur: float, wait: float = 0.0, fire_at: float = -1.0,
 	f.banked = true
 	f.boxes = [Vector3(0, 12, 15), Vector3(-22, -8, 8), Vector3(22, -8, 8)]
 	f.d = {"shot": false}
+	if fire.is_valid() and fire_at >= 0.0: ff_tell(f, wait + fire_at)
 	f.upd = func(e, dt):
 		var s: float = e.t - wait
 		if s < 0.0:
@@ -288,6 +293,7 @@ func diver(x0: float, tx: float, ty: float, dir: float, delay: float):
 	f.banked = true
 	f.boxes = [Vector3(0, 12, 15), Vector3(-22, -8, 8), Vector3(22, -8, 8)]
 	f.d = {"shot": false, "vx": 0.0, "vy": 0.0}
+	ff_tell(f, delay + 0.7)
 	f.upd = func(e, dt):
 		if e.t < delay:
 			e.y = -60.0
@@ -394,6 +400,7 @@ func braid(n: int) -> void:
 			var wait: float = i * 0.22 + (0.11 if sg > 0 else 0.0)
 			var f = _join(flier(path, D, wait), fm)
 			f.d["cross"] = 0
+			ff_tell(f, wait + D * 0.62 * 2.0 / 3.0)      # its second crossing
 			f.d["last"] = 0.0
 			var up: Callable = f.upd
 			f.upd = func(e, dt):
@@ -434,6 +441,7 @@ func fighter(x0: float, dir: float, red: bool):
 	f.banked = true
 	f.boxes = [Vector3(0, 12, 15), Vector3(-22, -8, 8), Vector3(22, -8, 8)]
 	f.d = {"shot": false}
+	ff_tell(f, 0.8)
 	f.upd = func(e, dt):
 		e.y = -40.0 + 240.0 * e.t
 		e.x = x0 + dir * 110.0 * sin(2.1 * e.t)
@@ -501,7 +509,8 @@ func _draw_pod(e, vy: float, burst_y: float) -> void:
 	var ch := smoothstep(0.0, 1.0, (0.6 - left) / 0.55)
 	if ch > 0.0:
 		var core := c + Vector2(0, -8.5)
-		g.glow(core, 5.0 + 7.0 * ch, Color(1.0, 0.6, 0.2, 0.25 + 0.45 * ch))
+		if g.tell_on: g.tell(core, ch, 12.0)
+		else: g.glow(core, 5.0 + 7.0 * ch, Color(1.0, 0.6, 0.2, 0.25 + 0.45 * ch))
 
 func pod_form(kind: String, n: int) -> void:
 	var fm := form(0, "POD SWARM", 100)
@@ -567,6 +576,11 @@ func spear(x: float, o: Dictionary):
 		e.x = x + sin(e.t * 1.1 + ph) * 10.0
 		if e.y < ty - 30.0: return
 		e.tt += dt
+		# the glow before each shot: the tail barrel on the shared beat, the two shoulders for the dart pair
+		var next: float = e.t + (floor(g.t / 1.6) + 1.0) * 1.6 - g.t
+		e.d["tells"] = [[next, -1.0, 81.0 * SP_S, 13.0]] if next < e.hold else []
+		if not e.d.darted:
+			for u in [-39.0, 40.0]: e.d.tells.append([e.t + 2.3 - e.tt, u * SP_S, 37.0 * SP_S, 8.0])
 		# one readable shape: an aimed three-seed fan, quicker and sparser than the old five (Pat note20 Dec 19)
 		every_sync(e, "fan", 1.6, func():
 			var m := at(e, "bio_r4", 48 * SP_S, 166 * SP_S)
@@ -868,7 +882,7 @@ func _shell_light(e, c: Vector2, key: String) -> void:
 			var k := clampf((front - y) / 10.0, 0.0, 1.0)
 			if k <= 0.0: break
 			var h := 98.0 - y if front >= 104.0 or b else 2.0
-			g.draw_texture_rect_region(tx, Rect2(o + Vector2(x0, y), Vector2(83, h)), Rect2(x0, y, 83, h), Color(1, 1, 1, a * k if h < 3.0 else a))
+			g.draw_texture_rect_region(tx, Rect2(o + Vector2(x0, y), Vector2(83, h)), Rect2(x0, y, 83, h), Color(1.08, 1.5, 1.35, a * k if h < 3.0 else a) if g.tell_on else Color(1, 1, 1, a * k if h < 3.0 else a))
 			y += h
 
 func _draw_shell_veins(e) -> void:
@@ -1030,7 +1044,7 @@ func _draw_lancer(e) -> void:
 		if b.src != e: continue
 		if b.t < b.warn: k = maxf(k, smoothstep(0.0, b.warn, b.t) * 0.82)
 		else: k = maxf(k, 0.82 * (1.0 - smoothstep(0.72, 1.0, clampf((b.t - b.warn) / b.burn, 0.0, 1.0))))
-	if k > 0.0: g._spr("bio_lc_charge", c, 1.0, Color(1.0, 0.58, 0.19, k))
+	if k > 0.0: g._spr("bio_lc_charge", c, 1.0, Color(g.C_AMBER, k) if g.tell_on else Color(1.0, 0.58, 0.19, k))
 
 # the modular gunship (11a6-bio-gunship.js): two turret pods that track and fire 3 aimed rice, three iris ports
 # down the spine that open top to bottom and throw one wide slow pink fan (9 seeds, leaning left then right),
@@ -1180,18 +1194,20 @@ func gunship(x: float, o: Dictionary):
 			gone += 1
 		_mg2("bio_mg2_armor", org, mini(gone, 7))
 		if g.tex.has("bio_mg2_core"):
-			g.draw_texture_rect(g.tex["bio_mg2_core"], Rect2(org, MG2_SIZE), false, Color(1.0, 0.62, 0.22, 0.30 + 0.10 * sin(e.t * 3.2) + 0.35 * ch))
+			g.draw_texture_rect(g.tex["bio_mg2_core"], Rect2(org, MG2_SIZE), false, Color(g.C_AMBER if g.tell_on else Color(1.0, 0.62, 0.22), 0.30 + 0.10 * sin(e.t * 3.2) + 0.35 * ch))
 		# the seed ports: an amber glow as each opens. The drawn brown door boxes are gone (Pat's note Dec 18 8:03 PM:
 		# "what are these squares... removed here or redone better"); the v02 art carries the ports itself.
 		for i in 3:
 			var pp2: Array = MG.ports[i]
 			var pt := mg_pt(e, pp2[0], pp2[1]).round()
 			var op := 0.0 if q < 0.0 else mg_port(q, i)
-			if op > 0.0: g.glow(pt + Vector2(0, 3) * MG_S, (2.0 + op * 3.5) * MG_S, Color(1.0, 0.61, 0.24, op * 0.6))
+			if op > 0.0 and g.tell_on: g.tell(pt + Vector2(0, 3) * MG_S, op, 5.5 * MG_S)
+			elif op > 0.0: g.glow(pt + Vector2(0, 3) * MG_S, (2.0 + op * 3.5) * MG_S, Color(1.0, 0.61, 0.24, op * 0.6))
 		# a short amber cue on the nose fittings before the red dart pair
 		if q >= 3.02 and q < 3.25:
 			for u in [51, 63]:
-				g.glow(mg_pt(e, u, 150), 2.5 * MG_S, Color(1.0, 0.63, 0.24, smoothstep(3.02, 3.25, q) * 0.72))
+				if g.tell_on: g.tell(mg_pt(e, u, 150), smoothstep(3.02, 3.25, q), 4.0 * MG_S)
+				else: g.glow(mg_pt(e, u, 150), 2.5 * MG_S, Color(1.0, 0.63, 0.24, smoothstep(3.02, 3.25, q) * 0.72))
 		for i in e.d.tur.size():
 			var tu = e.d.tur[i]
 			if tu.dead or (tu.gone and not e.dead): continue      # its wreck keeps the guns it still had
@@ -1199,7 +1215,8 @@ func gunship(x: float, o: Dictionary):
 			_mg2("bio_mg2_turrets", org, tu.d.k, i * 2 + (1 if tu.d.st == "o" else 0))
 			if tu.d.ch > 0.0:
 				var mz: Array = MG.muz[tu.d.st][tu.d.k]
-				g.glow(Vector2(tu.x, tu.y - 10.0 * MG_S) + Vector2(mz[0], mz[1]) * MG_S, (2.0 + tu.d.ch * 3.0) * MG_S, Color(1.0, 0.62, 0.24, 0.25 + 0.4 * tu.d.ch))
+				if g.tell_on: g.tell(Vector2(tu.x, tu.y - 10.0 * MG_S) + Vector2(mz[0], mz[1]) * MG_S, tu.d.ch, 5.5 * MG_S)
+				else: g.glow(Vector2(tu.x, tu.y - 10.0 * MG_S) + Vector2(mz[0], mz[1]) * MG_S, (2.0 + tu.d.ch * 3.0) * MG_S, Color(1.0, 0.62, 0.24, 0.25 + 0.4 * tu.d.ch))
 		# Pat note92 ("under the rim"): the housing's ring band and its inner shadow go back over the turrets, so each
 		# gun sits down in its housing and the barrel passes under the rim (tools/godot/gunship_rim.py; --norim for the old)
 		g.foe_mod = g.hit_mod(e)

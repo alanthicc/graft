@@ -3346,6 +3346,29 @@ func _soft_t(R: int, core: bool) -> ImageTexture:
 
 func glow(c: Vector2, r: float, col: Color) -> void: glow_on(self, c, r, col)
 
+# the glow an enemy shows as it is about to fire: one amber for all of them, the enemies' own C_AMBER (Pat, Dec 22 4:50 PM: "tuned to an
+# amber color across the board"). glow() pulls its light toward ember orange, so nothing that warns of a shot goes through it.
+# k 0..1 = how close the shot is. --oldtell = before
+const AMBER_HOT := Color8(255, 236, 186)
+var tell_on := not OS.get_cmdline_user_args().has("--oldtell")
+func tell(c: Vector2, k: float, r: float) -> void:
+	if k <= 0.0: return
+	var R := maxi(2, int(round(r * 1.5 * (0.55 + 0.45 * k))))
+	var tl := Vector2(round(c.x) - R, round(c.y) - R)
+	var sz := Vector2(R * 2 + 1, R * 2 + 1)
+	draw_texture_rect(_soft_t(R, false), Rect2(tl, sz), false, Color(C_AMBER, minf(1.0, 0.35 + 0.65 * k)))
+	var b := maxi(2, int(R * 0.7))      # its body: solid amber, so it reads on bright bone and at speed
+	for i in 2: draw_texture_rect(_soft_t(b, false), Rect2(Vector2(round(c.x) - b, round(c.y) - b), Vector2.ONE * (b * 2 + 1)), false, Color(C_AMBER, k))
+	draw_texture_rect(_soft_t(R, true), Rect2(tl, sz), false, Color(AMBER_HOT, k))
+
+# a small enemy's glow, from the times its shots leave: d.tells = [[its own time, from its centre x, y, size], ...]
+const TELL_T := 0.34
+func _draw_tells(f) -> void:
+	for q in f.d.get("tells", []):
+		var left: float = q[0] - f.t
+		if left > TELL_T or left < -0.06: continue
+		tell(Vector2(f.x + q[1], f.y + q[2]), smoothstep(0.0, 1.0, 1.0 - left / TELL_T) if left > 0.0 else 1.0 + left / 0.06, q[3])
+
 func glow_on(cv, c: Vector2, r: float, col: Color) -> void:
 	# a soft dot of light that fades out in steps (Pat's note Dec 18: glows, not flat discs); enemy glow is amber and
 	# never outshines a bullet
@@ -3367,7 +3390,8 @@ func _draw_laser(h: Laser) -> void:
 		var k := h.t / h.warn
 		var on := int(t * (16.0 + 30.0 * k)) % 2
 		draw_line(e[0], e[1], Color(col, 0.2 + 0.5 * k * on), 1.0)
-		draw_circle(e[0], 2.0 + 3.0 * k, Color(col, 0.5 * k))
+		if tell_on: tell(e[0], k, 7.0)
+		else: draw_circle(e[0], 2.0 + 3.0 * k, Color(col, 0.5 * k))
 		return
 	var u := (h.t - h.warn) / h.burn
 	var swell := u / 0.15 if u < 0.15 else ((1.0 - u) / 0.2 if u > 0.8 else 1.0)
@@ -3442,6 +3466,7 @@ func _draw() -> void:
 		elif f.banked: _spr(f.key + str(f.bk + 3), c3)
 		else: _spr(f.key, c3)
 		foe_mod = Color.WHITE
+		if tell_on and f.d.has("tells"): _draw_tells(f)
 	_draw_warnings()
 	if hud_key: _hud_backs()   # over the hulls, under the ship, lasers and every enemy bullet, so it never dims a threat
 	_draw_parts()
