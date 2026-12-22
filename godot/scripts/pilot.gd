@@ -15,8 +15,9 @@ var goal_w := 0.012                    # pull of the goal, per pixel
 var mv := Vector2.ZERO
 var foc := false
 var rel_t := 0.0                       # the release key is down this much longer
+var was_alive := true
 var rel_wait := 0.0                    # no second throw before this time
-var log_n := {"steps": 0, "plates": 0.0, "p6": 0, "p18": 0, "panic": 0, "throws": []}
+var log_n := {"steps": 0, "plates": 0.0, "p6": 0, "p18": 0, "panic": 0, "throws": [], "deaths": []}
 const DIRS := [Vector2(0, 0), Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1), Vector2(0.7071, 0.7071), Vector2(-0.7071, 0.7071), Vector2(0.7071, -0.7071), Vector2(-0.7071, -0.7071)]
 const T1 := 0.2
 const T2 := 0.45
@@ -32,6 +33,16 @@ func drive(dt: float) -> void:
 	log_n.plates += n
 	if n >= 6: log_n.p6 += 1
 	if n >= 18: log_n.p18 += 1
+	if was_alive and not g.alive:
+		var near := 1e9
+		var what := "?"
+		for b in g.shots:
+			var d: float = Vector2(b.x, b.y).distance_to(g.pos)
+			if d < near:
+				near = d
+				what = "%s look%d v%d" % ["red" if b.red else "pink", b.look, int(Vector2(b.vx, b.vy).length())]
+		log_n.deaths.append("%.1f %s @%d,%d focus=%s" % [g.t, what if near < 9.0 else "hull/beam", g.pos.x, g.pos.y, g.focus])
+	was_alive = g.alive
 	if g.t >= next_t:
 		next_t = g.t + 1.0 / 15.0
 		_look()
@@ -43,9 +54,10 @@ func drive(dt: float) -> void:
 
 func _look() -> void:
 	var a := PackedFloat32Array()
+	var sk: float = g.show.shot_k if g.show != null else 1.0   # it sees them slow down
 	for b in g.shots:
 		if b.x < -40.0 or b.x > g.W + 40.0: continue
-		a.append_array([b.x, b.y, b.vx, b.vy, b.r * 0.55 + 1.6, 1.0 if b.red else 0.0])
+		a.append_array([b.x, b.y, b.vx * sk, b.vy * sk, b.r * 0.55 + 1.6, 1.0 if b.red else 0.0])
 	seen.append([g.t, a])
 	var react := lerpf(0.28, 0.14, skill)
 	while seen.size() > 1 and g.t - seen[1][0] >= react: seen.pop_front()
@@ -202,6 +214,12 @@ func _pick_goal(n: int, _crowd_n: int, S: PackedFloat32Array, lag: float) -> voi
 			md = d
 			goal = q
 			goal_w = 0.018
+	var hint: Vector2 = g.show.lead(p) if g.show != null else Vector2.INF
+	if hint != Vector2.INF:
+		goal = hint + Vector2(rng.randfn(0.0, 1.5), rng.randfn(0.0, 4.0))
+		goal_w = 0.06
+		goal_t = g.t + 0.08
+		return
 	goal += Vector2(rng.randfn(0.0, 5.0), rng.randfn(0.0, 5.0))
 
 func _throw(n: int, crowd: int, danger: float) -> void:
@@ -212,6 +230,12 @@ func _throw(n: int, crowd: int, danger: float) -> void:
 		log_n.panic += 1
 		log_n.throws.append("p%d" % n)
 		return
+	if g.show != null:                                          # the showpiece is built round two throws
+		if g.show.throw_now():
+			rel_t = g.HOLD_ALL + 0.1
+			rel_wait = g.t + 2.0
+			log_n.throws.append("S%d/%d" % [n, crowd])
+		return
 	var boss_up: bool = g.boss != null and not g.boss.dead and not g.boss.dying and not g.boss.invuln
 	if (n >= 18 and crowd >= 4) or (n >= 30 and crowd >= 2) or (boss_up and n >= 24) or (n >= 8 and crowd >= 7):
 		rel_t = g.HOLD_ALL + 0.08
@@ -220,4 +244,4 @@ func _throw(n: int, crowd: int, danger: float) -> void:
 
 func report() -> String:
 	var s: float = maxf(1.0, log_n.steps)
-	return "HIGH ORBIT PILOT skill=%.2f plates mean=%.1f time>=6 %d%% >=18 %d%% panics=%d best_chain=%d throws(plates/crowd)=%s" % [skill, log_n.plates / s, 100.0 * log_n.p6 / s, 100.0 * log_n.p18 / s, log_n.panic, g.stats.chain_best, " ".join(log_n.throws)]
+	return "HIGH ORBIT PILOT skill=%.2f plates mean=%.1f time>=6 %d%% >=18 %d%% panics=%d best_chain=%d throws(plates/crowd)=%s deaths=%s" % [skill, log_n.plates / s, 100.0 * log_n.p6 / s, 100.0 * log_n.p18 / s, log_n.panic, g.stats.chain_best, " ".join(log_n.throws), str(log_n.deaths)]
