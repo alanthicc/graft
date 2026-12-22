@@ -128,6 +128,7 @@ func spawn(stage, _a: Array) -> void:
 	e.upd = _update
 	e.drw = _draw
 	e.on_die = _die
+	if g.shot_f != null: e.d["dbg"] = func(): return "%d,%s,%d,%d,%d,%d" % [ph, "".join(lost.map(func(k): return "-" + k)), _yaw_frame("TL"), _yaw_frame("TR"), _yaw_frame("BL"), _yaw_frame("BR")]   # test only
 	g.boss = e
 	g.plate = {"t": 0.0, "dur": 3.6, "a": "OSSUARY", "b": "SENTINEL", "c": "A WARSHIP GROWN FROM BONE"}
 	_phase(1)
@@ -421,10 +422,11 @@ func _p2(T: float, F: Array, ln: int) -> void:
 	once("vL", cq, cn, 0.0, func(): _volley("AL", 0, ln))
 	once("vR", cq, cn, 1.3, func(): _volley("AR", 1, ln))
 	once("dart", cq, cn, 2.4, func():
-		var m := at(MOUTH[0], MOUTH[1])
 		for i in 3:
 			st.later(i * 0.08, func():
-				if not e.dead and not pend: g.fire(m.x, m.y, g.aim(m.x, m.y), 165.0, true, 3)))
+				if e.dead or pend: return
+				var m := at(MOUTH[0], MOUTH[1])   # where the mouth is now: the hull moves during the burst
+				g.fire(m.x, m.y, g.aim(m.x, m.y), 165.0, true, 3)))
 	if cq >= 2.8 and cq < 4.0:
 		var dir := -1.0 if cn % 2 == 1 else 1.0
 		var na := 6 if ln > 4 else 5
@@ -488,10 +490,11 @@ func _p3(T: float, F: Array, dt: float) -> void:
 					if b != null: b.hx = {"ox": c.x, "oy": c.y, "a": ck_a + da, "d": 0.0, "sp": 100.0, "ph": p0})
 	else: e.d["em_ck"] = e.tt
 	once("dart", cq, cn, 3.95, func():
-		var m := at(MOUTH[0], MOUTH[1])
 		for i in 5:
 			st.later(i * 0.07, func():
-				if not e.dead and die_t < 0.0: g.fire(m.x, m.y, g.aim(m.x, m.y), 165.0, true, 3)))
+				if e.dead or die_t >= 0.0: return
+				var m := at(MOUTH[0], MOUTH[1])
+				g.fire(m.x, m.y, g.aim(m.x, m.y), 165.0, true, 3)))
 	once("lane", cq, cn, 4.5, func(): _lane(func(): return at(MOUTH[0], MOUTH[1]), 7, 120.0))
 	if g.rng.randf() < dt * (2.0 + 8.0 * (1.0 - f)):
 		var c: Vector2 = F[g.rng.randi() % 3]
@@ -634,6 +637,15 @@ func _aim_to(k: String, a: float, hold: float) -> void:
 
 func _turn(dt: float) -> void:
 	if old_oss: return
+	# an upper gun swings to its curtain's first angle 0.35 s before the sweep, so the shots leave along it and the
+	# swing is the warning (it used to start turning only as it fired: 41 deg behind on the first band)
+	if ph == 1 and not pend:
+		var per: float = P1 - 0.45 * lost.size()
+		var first: bool = e.tt < 1.0
+		for q in [["TL", "BL", 1.0, (first and e.tt > 0.65) or (not first and p1_cq > per - 0.35)], ["TR", "BR", -1.0, not first and p1_cq > 0.95 and p1_cq < 1.3]]:
+			if not q[3]: continue
+			var gk: String = q[0] if live(q[0]) else q[1]
+			if live(gk): _aim_to(gk, PI / 2.0 + float(q[2]) * 0.72, 0.4)
 	for k in yaw:
 		if not live(k): continue
 		# the lower pair tracks the ship for 0.6 s before its darts (P1 cycle 2.0-2.6 s) and through the burst
@@ -873,8 +885,13 @@ func _draw(_e) -> void:
 		g.glow(s, 7.0 * A, Color8(120, 20, 36, 140))
 		g.glow(s, (3.5 + 1.0 * sin(clock * 9.0 + s.x)) * A, Color(1.0, 0.63, 0.27, 0.9))
 	var mo := at(MOUTH[0], MOUTH[1])
-	g.glow(mo, (16.0 if ph == 3 else 10.0) + 2.0 * sin(clock * 12.0), Color(1.0, 0.6, 0.2, 0.55 if ph == 3 else 0.4))
-	if ph == 3 and die_t < 0.0:
+	if old_oss: g.glow(mo, (16.0 if ph == 3 else 10.0) + 2.0 * sin(clock * 12.0), Color(1.0, 0.6, 0.2, 0.55 if ph == 3 else 0.4))
+	else:
+		# a pinpoint of light in the chin core, breathing with a quick shimmer; hotter in phase 3 (Pat's note Dec 21 8:15 PM)
+		var li: float = (0.85 if ph == 3 else 0.62) + 0.15 * sin(clock * 3.0) + 0.05 * sin(clock * 23.0)
+		g._spr("bio_os_pin_halo", mo, 1.0, Color(1, 1, 1, clampf(li, 0.0, 1.0)))
+		g._spr("bio_os_pin", mo)
+	if ph == 3 and die_t < 0.0 and old_oss:   # the orange discs on the hurt faces are out (Pat's note Dec 21 8:21 PM)
 		var hf: float = 1.0 - maxf(0.0, e.hp) / e.hp0
 		for fc in FACES:
 			g.glow(at(fc[0], fc[1] + 2), (6.0 + 7.0 * hf) * 0.9, Color(1.0, 0.55, 0.2, 0.25 + 0.5 * hf))

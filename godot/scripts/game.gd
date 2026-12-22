@@ -289,6 +289,8 @@ var rec_n := 0
 var _rec_firing := false
 var _rec_flared := false
 var god := false                       # --god: test only, no deaths (tuning against no-death runs)
+var shot_f: FileAccess = null           # --shottrace=PATH: test only, where every boss shot starts (hull px) and its angle; also marks them green
+var shot_marks: Array = []              # [offset from the boss, angle, time]
 var route_f: FileAccess = null          # --routedump=PATH: test only, every hazard each step of a named attack (tools/agent/route_probe.py)
 var route_hits := {}                    # god mode: hits the bot would have taken, per named attack
 var popups: Array = []                 # floating score numbers: [x, y, text, colour, age] (Muse review Dec 19: scoring illegible)
@@ -752,6 +754,7 @@ func _ready() -> void:
 		elif a.begins_with("--framedir="): frame_dir = a.substr(11)
 		elif a == "--god": god = true
 		elif a == "--perf": perf_at_start = true   # frame check: the F10 readout on from the start
+		elif a.begins_with("--shottrace="): shot_f = FileAccess.open(a.substr(12), FileAccess.WRITE)
 		elif a.begins_with("--routedump="): route_f = FileAccess.open(a.substr(12), FileAccess.WRITE)
 		elif a == "--nohitlight": lit_hits = false
 		elif a == "--nolitcap": lit_cap = false
@@ -2070,6 +2073,11 @@ func fire(x: float, y: float, a: float, spd: float, red: bool, look: int = -1) -
 	b.vx = cos(a) * s
 	b.vy = sin(a) * s
 	b.red = red
+	if shot_f != null and boss != null:
+		var bo := Vector2(x - boss.x, y - boss.y)
+		var dbg: Callable = boss.d.get("dbg", Callable())
+		shot_f.store_line("%.3f,%s,%.1f,%.1f,%.1f,%.0f,%d,%.1f,%.1f,%s" % [t, str(boss.d.get("name", "")), bo.x, bo.y, rad_to_deg(wrapf(a - PI / 2.0, -PI, PI)), spd, int(red), pos.x - x, pos.y - y, dbg.call() if dbg.is_valid() else ""])
+		shot_marks.append([bo, a, t])
 	b.p0 = rng.randf() * 8.0
 	if red:
 		b.r = 3.2
@@ -3160,6 +3168,12 @@ func _draw() -> void:
 		_spr_half(keys[i], Vector2(b.x, b.y))
 		i += 1
 	_draw_og_over()
+	if shot_f != null and boss != null:
+		shot_marks = shot_marks.filter(func(m): return t - m[2] < 0.35)
+		for m in shot_marks:
+			var o: Vector2 = Vector2(boss.x, boss.y) + m[0]
+			draw_line(o, o + Vector2.from_angle(m[1]) * 26.0, Color(0.3, 1.0, 0.3, 0.9), 1.0)
+			draw_circle(o, 2.5, Color(0.3, 1.0, 0.3))
 	draw_set_transform(Vector2.ZERO)
 	if not og_fx.is_empty():
 		var kk: float = og_fx.t / OG_LIFE
