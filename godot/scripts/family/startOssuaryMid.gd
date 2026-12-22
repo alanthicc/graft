@@ -254,10 +254,13 @@ func _fx(dt: float) -> void:
 			g.smoke(q.x, q.y)
 			if g.rng.randf() < 0.5: g.part(q.x + g.rng.randf_range(-3, 3), q.y, g.rng.randf_range(-20, 20), g.rng.randf_range(-40, -10), 0.35, 4.0, "fire", Color8(255, 204, 110))
 	falls = falls.filter(func(q): return q.life > 0.0 and q.y < 720.0)
+	_tick_drips(dt)
 	if die_t >= 0.0: return
 	for k in lost:
 		var s := at(SOCK[k][0], SOCK[k][1])
-		if g.rng.randf() < dt * 5.0: g.smoke(s.x, s.y)
+		if g.rng.randf() < dt * 5.0:
+			if not embers_on or old_oss: g.smoke(s.x, s.y)
+			else: g.smoke(s.x + (-15.0 if s.x < e.x else 15.0), s.y - 13.0)   # off the outer rim, never over the molten core
 		if g.rng.randf() < dt * 3.0: g.spark(s.x, s.y, 2, Color8(255, 179, 71), 70.0)
 	for o in by.values():
 		if o.dead: continue
@@ -688,6 +691,62 @@ func _seams(c: Vector2) -> void:
 	if k >= 0: g._spr(KP + "bio_os_seam_%02d" % mini(k, SEAM_N - 1), c, 1.0, Color(1, 1, 1, br))
 	if k + 1 < SEAM_N and fr > 0.0: g._spr(KP + "bio_os_seam_%02d" % (k + 1), c, 1.0, Color(1, 1, 1, br * fr))
 
+# Embers (Pat's note Dec 21 7:29 PM, approved 7:45 PM): a socket whose gun is gone is a churning molten pool that
+# drips. Looks only: own dice, under the
+# ship and every bullet, dim and short-lived so a drip never reads as a shot. --oldembers = before.
+const EMBER_N := 8
+const DRIP := [Color8(255, 214, 158), Color8(255, 164, 84), Color8(250, 112, 36), Color8(216, 68, 18), Color8(130, 30, 12)]
+var embers_on := not OS.get_cmdline_user_args().has("--oldembers")
+var drips: Array = []            # [x, y, vx, vy, age, life, size, cling]: a bead swells on the rim, lets go and falls
+var drip_t := {}
+var erng := RandomNumberGenerator.new()
+
+func _flip(key: String, c: Vector2, rate: float, a: float) -> void:
+	var u: float = fposmod(clock * rate, float(EMBER_N))
+	var k := int(u)
+	g._spr(key + "%02d" % k, c, 1.0, Color(1, 1, 1, a))
+	g._spr(key + "%02d" % ((k + 1) % EMBER_N), c, 1.0, Color(1, 1, 1, a * (u - k)))
+
+func _ember_socks() -> void:
+	for k in lost:
+		var s := at(SOCK[k][0], SOCK[k][1])
+		var fl: float = 0.8 + 0.12 * sin(clock * 7.0 + s.x) + 0.08 * sin(clock * 17.0 + s.y)
+		g.glow(s, 25.0, Color(1.0, 0.28, 0.07, 0.30 * fl))
+		g.glow(s, 16.0, Color(1.0, 0.40, 0.10, 0.42 * fl))
+		_flip("bio_os_molten_", s, 7.0, 1.0)
+		g.glow(s + Vector2(0, 1), 5.0, Color(1.0, 0.74, 0.44, 0.60 * fl))
+	for q in drips:
+		var u: float = q[4] / q[5]
+		var col: Color = DRIP[mini(DRIP.size() - 1, int(u * DRIP.size()))]
+		var p := Vector2(round(q[0]), round(q[1]))
+		if q[7] > 0.0:
+			g.draw_rect(Rect2(p, Vector2(2, 2)), col)
+			continue
+		var ln: float = clampf(round(q[3] * 0.06), 2.0, 8.0)
+		g.draw_rect(Rect2(p - Vector2(0, ln + 1), Vector2(1, ln + 1)), Color(DRIP[mini(DRIP.size() - 1, int(u * DRIP.size()) + 1)], 0.75 * (1.0 - u)))
+		if q[6] > 1.0: g.glow(p + Vector2(1, 1), 3.5, Color(1.0, 0.4, 0.1, 0.35 * (1.0 - u)))
+		g.draw_rect(Rect2(p, Vector2(q[6], q[6])), Color(col, minf(1.0, (1.0 - u) * 2.5)))
+
+func _tick_drips(dt: float) -> void:
+	if not embers_on or old_oss: return
+	for k in lost:
+		drip_t[k] = float(drip_t.get(k, 0.0)) - dt
+		if drip_t[k] > 0.0: continue
+		drip_t[k] = erng.randf_range(0.05, 0.16)
+		var s := at(SOCK[k][0], SOCK[k][1])
+		var ox := erng.randf_range(-7.0, 7.0)
+		drips.append([s.x + ox, s.y + sqrt(maxf(0.0, 110.0 - ox * ox)), erng.randf_range(-7.0, 7.0), 8.0, 0.0,
+			erng.randf_range(0.7, 1.25), 2.0 if erng.randf() < 0.65 else 1.0, erng.randf_range(0.05, 0.22)])
+	for q in drips:
+		if q[7] > 0.0:
+			q[7] -= dt
+			continue
+		q[4] += dt
+		q[3] += 210.0 * dt
+		q[0] += q[2] * dt
+		q[1] += q[3] * dt
+	drips = drips.filter(func(q): return q[4] < q[5])
+
 func _draw(_e) -> void:
 	var c := Vector2(e.x, e.y)
 	# the shadow: during the entrance it sweeps down the screen ahead of the hull, then fades
@@ -736,7 +795,7 @@ func _draw(_e) -> void:
 			g._spr(KP + "bio_b4_" + k, c, 1.0, mod)
 	var gl := (1.3 + 0.5 * sin(clock * 4.0)) * 0.6
 	g._spr(KP + "bio_b4_glow", c, 1.0, Color(1, 1, 1, minf(1.0, gl)))
-	if ph == 3 and die_t < 0.0:
+	if ph == 3 and die_t < 0.0 and (old_oss or not embers_on):   # the flat peach seam glow is out (Pat: "replace it or remove it entirely")
 		var hurt: float = 1.0 - maxf(0.0, e.hp) / e.hp0
 		g._spr(KP + "bio_os_dmg_glow", c, 1.0, Color(1, 1, 1, minf(1.0, 0.6 + 0.25 * sin(clock * 3.1) + 0.4 * hurt)))
 	# a weakened part glows hot from inside; a lost part's socket is an open amber wound
@@ -744,7 +803,8 @@ func _draw(_e) -> void:
 		if o.dead: continue
 		var f: float = o.hp / o.hp0
 		if f < 0.6: g.glow(Vector2(o.x, o.y), (10.0 + 16.0 * (0.6 - f)) * 0.6, Color(1.0, 0.55, 0.2, 0.3 + 0.9 * (0.6 - f)))
-	for k in lost:
+	if embers_on and not old_oss: _ember_socks()
+	else: for k in lost:
 		var s := at(SOCK[k][0], SOCK[k][1])
 		var A := 1.4 if k[0] == "A" else 1.0
 		g.glow(s, 12.0 * A, Color(1.0, 0.47, 0.16, 0.22))
