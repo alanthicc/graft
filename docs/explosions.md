@@ -27,6 +27,7 @@ Each death rolls its own pattern (body, ring, slash, cluster, double hit, curl),
 g.blasts.fall(e, 2.9)     # when it is beaten: blasts close in from its tips to its core, bigger and faster, then a breath
 g.blasts.finale(e)        # when that time is up: white-hot hull, then fire along its whole body, and smoke that hangs
 g.hold("boss")            # with the finale: the long freeze
+g.death_ring(e.x, e.y)    # the shockwave: it bends the scenery, nothing is drawn
 ```
 It needs its line in `enemies.json` too: the finale takes its size from the body. The fire is out in about 0.8 s, so whatever comes next can be read. Shake is allowed here. The Ossuary is the worked example: `_die` and `_dying` in `godot/scripts/family/startOssuaryMid.gd`.
 The Warden and the Admiral are left out (`skips()`): both are being replaced. Their replacements should use this.

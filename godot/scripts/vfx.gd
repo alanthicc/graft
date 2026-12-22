@@ -164,8 +164,10 @@ func explode(x: float, y: float, k: float = 1.0) -> void:
 		part(x, y, cos(a) * v, sin(a) * v, fxr.randf_range(0.5, 0.9), fxr.randf_range(2, 3.5) * rs, "goo", GOO)
 
 func death_ring(x: float, y: float) -> void:
-	# the shockwave of a boss's bloom: a hot white ring and a pink one behind it, racing out across the screen
-	rings_fx.append({"x": x, "y": y, "a": 0.0})
+	# the shockwave of a boss's bloom: the air itself bends the scenery as it races out (areas.gd, shaders/area_grade.gdshader).
+	# The two drawn circles before it were flat (Pat, Dec 22). Only the Admiral keeps them until it is replaced, and --noarea
+	rings_fx.append({"x": x, "y": y, "a": 0.0, "flat": not g.areas.on or (g.blasts != null and g.blasts.skips(null))})
+const WAVE := 0.8
 
 func crit_sparks(x: float, y: float, dt: float) -> void:
 	# a boss gone critical: sparks drawn into its core
@@ -176,7 +178,8 @@ func crit_sparks(x: float, y: float, dt: float) -> void:
 
 func _draw_rings() -> void:
 	for R in rings_fx:
-		var k: float = R.a / 0.7
+		if not R.flat: continue
+		var k: float = minf(1.0, R.a / 0.7)
 		var r := 20.0 + 300.0 * (1.0 - (1.0 - k) * (1.0 - k))
 		if g.energy_on:
 			g.energy.ring(Vector2(R.x, R.y), r * 0.86, Color8(0xff, 0x9a, 0xc0), Color8(0x9a, 0x2a, 0x6a), 2.0 + 6.0 * (1.0 - k), 0.0, 0.7 * (1.0 - k))
@@ -187,7 +190,7 @@ func _draw_rings() -> void:
 
 func _tick_parts(dt: float) -> void:
 	for R in rings_fx: R.a += dt
-	rings_fx = rings_fx.filter(func(R): return R.a < 0.7)
+	rings_fx = rings_fx.filter(func(R): return R.a < (0.7 if R.flat else WAVE))
 	var keep: Array[Part] = []
 	var add: Array[Part] = []
 	for q in parts:

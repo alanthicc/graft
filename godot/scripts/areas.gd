@@ -80,4 +80,13 @@ func tick(dt: float) -> void:
 	m.set_shader_parameter("haze_y", lerpf(A.hy, B.hy, k))
 	m.set_shader_parameter("haze_w", lerpf(A.hw, B.hw, k))
 	m.set_shader_parameter("gain", lerpf(A.gain, B.gain, k))
+	# the shockwaves of a boss's death bend it (vfx.gd death_ring; Pat, Dec 22 4:14 PM)
+	var wv := PackedVector4Array()
+	for R in g.vfx.rings_fx:
+		if R.flat or wv.size() >= 4: continue
+		var u: float = R.a / g.vfx.WAVE
+		wv.append(Vector4(R.x - round(g.pan), R.y, 20.0 + 400.0 * (1.0 - (1.0 - u) * (1.0 - u)), pow(1.0 - u, 0.8)))
+	m.set_shader_parameter("nw", wv.size())
+	while wv.size() < 4: wv.append(Vector4.ZERO)
+	m.set_shader_parameter("wave", wv)
 	m.set_shader_parameter("amt", 0.0 if g.mode == "title" else 1.0)
