@@ -16,6 +16,8 @@ var live: Array = []                   # blasts: [x, y, vx, vy, start, size, fir
 var dead: Array = []                   # the enemies burning white: [foe, clock]
 var sparks: Array = []                 # [x, y, angle, speed, clock, life]
 var clock := 0.0
+var carry := Vector2.ZERO              # the speed of the enemy this explosion belongs to (rolled into every blast of it)
+var carry_on := not OS.get_cmdline_user_args().has("--still")
 const FIRE_DT := 0.034
 const SMOKE_DT := 0.05
 const SMOKE_LAG := 0.13
@@ -54,10 +56,10 @@ func _blast(x: float, y: float, wait: float, size: float, vx: float = 0.0, vy: f
 	var s: int = sizes[0]
 	for q in sizes: if absf(q - size) < absf(s - size): s = q
 	var r: RandomNumberGenerator = g.fxr
-	live.append([x, y, vx, vy, clock + wait, s, "f%d_%d_" % [s, r.randi() % int(vars[s][0])], "s%d_%d_" % [s, r.randi() % int(vars[s][1])], r.randi() % 4, r.randf() < 0.5, first])
+	live.append([x, y, vx, vy, clock + wait, s, "f%d_%d_" % [s, r.randi() % int(vars[s][0])], "s%d_%d_" % [s, r.randi() % int(vars[s][1])], r.randi() % 4, r.randf() < 0.5, first, carry.x, carry.y, clock])
 
 func _shower(x: float, y: float, z: float, n: int) -> void:
-	for i in n: sparks.append([x, y, g.fxr.randf() * TAU, z * g.fxr.randf_range(4.0, 14.0), clock + 0.03, g.fxr.randf_range(0.14, 0.34)])
+	for i in n: sparks.append([x, y, g.fxr.randf() * TAU, z * g.fxr.randf_range(4.0, 14.0), clock + 0.03, g.fxr.randf_range(0.14, 0.34), carry])
 
 # an enemy dies: it goes white-hot whole, then its explosion
 func kill(f) -> void:
@@ -75,8 +77,10 @@ func kill(f) -> void:
 		z = sqrt(maxf(z, 60.0)) * 1.6
 		for i in f.boxes.size(): body.append([f.boxes[i].x, f.boxes[i].y, float(i) / maxf(1.0, f.boxes.size()), f.boxes[i].z * 0.8])
 	if f.draw_kind != "none" and dead.size() < 24: dead.append([f, clock])
+	carry = f.vel.limit_length(300.0) * 0.65 if carry_on else Vector2.ZERO
 	if sounds(): g.sfx.boom("big" if z > 58.0 else "small")
 	roll(f.x + core.x, f.y + core.y, clampf(z, 26.0, 118.0), body, Vector2(f.x, f.y), z)
+	carry = Vector2.ZERO
 
 # a part breaks or a wreck burns: no body, only a blast of this strength (the old explode() sizes)
 func pop(x: float, y: float, k: float) -> void:
@@ -164,7 +168,7 @@ func tick(dt: float) -> void:
 				b[10] = true
 				g.sfx.boom("pop", b[0], b[5])
 	live = live.filter(func(b): return clock - b[4] < SMOKE_LAG + 12 * SMOKE_DT)
-	dead = dead.filter(func(d): return clock - d[1] < 0.09)
+	dead = dead.filter(func(d): return clock - d[1] < 0.075)
 	sparks = sparks.filter(func(s): return clock - s[4] < s[5])
 
 func _put(key: String, x: float, y: float, turn: int, mir: bool, mod: Color) -> void:
@@ -177,6 +181,10 @@ func _put(key: String, x: float, y: float, turn: int, mir: bool, mod: Color) -> 
 func _back() -> void:
 	g.draw_set_transform(Vector2(-round(g.pan), 0) + g.draw_sk)
 
+# how far the whole explosion has travelled with the enemy's own speed: fast at first, then the air takes it
+func _ride(t: float) -> float:
+	return (1.0 - exp(-maxf(t, 0.0) * 3.2)) / 3.2
+
 func _slide(t: float) -> float:
 	return (1.0 - exp(-t * 8.0)) / 8.0
 
@@ -188,7 +196,8 @@ func draw_smoke() -> void:
 		var i := int(t / SMOKE_DT)
 		if t < 0.0 or i > 11: continue
 		var e := _slide(t + SMOKE_LAG) + 0.02 * t
-		_put(b[7] + str(i), b[0] + b[2] * e, b[1] + b[3] * e + 16.0 * t, b[8], b[9], Color.WHITE)
+		var w := _ride(clock - b[13])
+		_put(b[7] + str(i), b[0] + b[2] * e + b[11] * w, b[1] + b[3] * e + b[12] * w + 16.0 * t, b[8], b[9], Color.WHITE)
 	_back()
 
 func _light(x: float, y: float, r: float, a: float) -> void:
@@ -205,11 +214,11 @@ func draw_fire() -> void:
 	for d in dead:
 		var f = d[0]
 		var t: float = clock - d[1]
-		var a := clampf(1.0 - (t - 0.034) / 0.056, 0.0, 1.0)
+		var a := clampf(1.0 - (t - 0.034) / 0.04, 0.0, 1.0)
 		_light(f.x, f.y, 110.0 if f.big else 58.0, 0.75 * a * dim)
 		_back()
 		# white-hot: its own drawing, whatever its pose, pushed past white; then only a hot ghost of it
-		g.white_k = Color(40, 37, 31) if t < 0.034 else Color(3.2, 2.0, 1.1, a)
+		g.white_k = Color(40, 37, 31) if t < 0.034 else Color(9.0, 3.4, 0.9, a * 0.8)
 		if f.drw.is_valid(): f.drw.call(f)
 		elif f.banked: g._spr(f.key + str(f.bk + 3), Vector2(f.x, f.y))
 		elif f.draw_kind != "none": g._spr(f.key, Vector2(f.x, f.y))
@@ -219,8 +228,9 @@ func draw_fire() -> void:
 		var i := int(t / FIRE_DT)
 		if t < 0.0 or i > 9: continue
 		var e := _slide(t)
-		var x: float = b[0] + b[2] * e
-		var y: float = b[1] + b[3] * e
+		var w := _ride(clock - b[13])
+		var x: float = b[0] + b[2] * e + b[11] * w
+		var y: float = b[1] + b[3] * e + b[12] * w
 		if i < 5: _light(x, y, b[5] * 1.0, LIGHT[i] * dim)
 		_put(b[6] + str(i), x, y, b[8], b[9], Color.WHITE)
 		if i < 2: _light(x, y, b[5] * 0.5, [0.8, 0.35][i] * dim)
@@ -234,5 +244,5 @@ func draw_fire() -> void:
 		var col: Color = HEAT[mini(5, int(t / float(s[5]) * 6.0))]
 		var k := b2
 		while k <= a:
-			g.draw_rect(Rect2(round(s[0] + v.x * k), round(s[1] + v.y * k), 1, 1), col)
+			g.draw_rect(Rect2(round(s[0] + v.x * k + s[6].x * _ride(t)), round(s[1] + v.y * k + s[6].y * _ride(t)), 1, 1), col)
 			k += 1.0

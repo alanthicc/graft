@@ -222,6 +222,7 @@ class Foe:
 	var after_die: Callable             # called once it is dead, after the usual blast and score (a family's payoff)
 	var hit_at: Callable                # (foe, x, y, dmg) before each hit lands: what you shoot is what breaks
 	var thru: bool = false              # armour (the vault): main shots scratch it and fly on; only release shards hurt it
+	var vel := Vector2.ZERO              # how it is really moving, smoothed (its explosion carries on that way)
 	var hit_t: float = -9.0             # game time of the last hit, for the white hit flash (Pat note16)
 	var tag: String = ""                # a name the timeline gates look for ("warden")
 	var svx: float = 0.0
@@ -2441,7 +2442,10 @@ func _tick_foes(dt: float) -> void:
 	for f in foes:
 		if f.dead or f.gone: continue
 		f.t += dt
+		var was := Vector2(f.x, f.y)
 		f.upd.call(f, dt)
+		var went := Vector2(f.x, f.y) - was
+		if dt > 0.0 and went.length() < 600.0 * dt: f.vel = f.vel.lerp(went / dt, 0.35)      # a jump into place is not speed
 		# body contact with the heart kills; supply pods are flown over
 		if alive and inv <= 0.0 and enter_t <= 0.0 and f.touch and f.y > -20.0 and hits(f, pos.x, pos.y, 2.0): kill_player()
 		if not f.gone: keep.append(f)
