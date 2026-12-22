@@ -13,15 +13,21 @@ values with the package and I move the constants.
 ## Layers we ship today (one Modern master each; I make the rest)
 | key | size | what |
 | --- | --- | --- |
+| bio_b4 | 242x331 | intact hull for phases 1-2, part sockets visible |
+| bio_b4_TL/BL/TR/BR/AL/AR | 242x331 | each part as a registered full-canvas overlay (drawn while it lives) |
+| bio_b4_glow | 242x331 | lights: a mask of lit pixels is enough, I build the glow |
 | bio_os_F | 242x331 | flesh under the bared region |
 | bio_os_B / bio_osd_B | 242x331 | hull with both plates off, clean / painted-damaged (phase 3) |
 | bio_os_p0, p1 / bio_osd_p0, p1 | 242x331 | the two flesh-covering plates, clean / damaged, full canvas |
-| bio_os_TL/TR/BL/BR_r0..7 | 44 or 46 square | gun clusters, 8 turn frames at art size (never free rotation) |
-| bio_os_AL/AR_r0..7 | 101 square | cannon arms, 8 turn frames |
+| bio_os_TL/TR/BL/BR_r0..7 | 44 or 46 square | gun clusters tumbling after they are shot off: 8 frames, 45 deg clockwise, r0 = attached pose (r0 only is fine, I make r1-r7) |
+| bio_os_AL/AR_r0..7 | 101 square | cannon arms, same |
+
+Parts never turn while attached; shot angles come from fixed emitters in code (see #17 7932023316 for muzzles, hit radii, shear polygons).
 
 ## Made here from the masters (no new work for the art lane)
 Pat's recolor (enemy_recolor.py other), Classic/Neo looks (make_looks.py), normal maps, seam-crack steps
-(seam_damage.py, 12), living tissue loop (ossuary_tissue.py, 16), damage glow (bio_os_dmg, dmg_glow).
+(seam_damage.py, 12), living tissue loop (ossuary_tissue.py, 16), damage glow (bio_os_dmg_glow), the phase-3 composite
+bio_os_dmg (from bio_osd_B + damaged plates).
 
 ## Hand-off
 Hard alpha except glows, native size (no upscale), one ink outline, light from the bullets only. A folder of
