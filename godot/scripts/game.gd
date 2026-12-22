@@ -2033,7 +2033,7 @@ func damage(f: Foe, d: float) -> void:
 			if k < 1.2 and (blasts.skips(f) or not blasts.sounds()): sfx.play("sx_small_kill", 0.85, 0.08, 1.0, 40)
 			if k >= 2.0: sfx.duck(0.3, 1.1)
 		stats.kills += 1
-		if f.big and not f.cache and f != boss and not blasts.skips(f): hold("part" if f.parent != null else "big")
+		if f.big and not f.cache and f != boss and not blasts.skips(f) and not blasts.builds(f): hold("part" if f.parent != null else "big")
 		if show != null: show.killed(f)
 		var dist := Vector2(f.x, f.y).distance_to(pos)
 		var pb: float = weapons.pb(dist)   # SHEAR's close kills pay more and reach further

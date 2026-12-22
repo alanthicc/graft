@@ -14,6 +14,7 @@ var vars := {}
 var bodies := {}
 var live: Array = []                   # blasts: [x, y, vx, vy, start, size, fire key, smoke key, turn, mirror]
 var dead: Array = []                   # the enemies burning white: [foe, clock]
+var wrecks: Array = []                 # the biggest, coming apart before they go: [foe, start, z, core, body, next pop, pops done, velocity]
 var sparks: Array = []                 # [x, y, angle, speed, clock, life]
 var clock := 0.0
 var carry := Vector2.ZERO              # the speed of the enemy this explosion belongs to (rolled into every blast of it)
@@ -39,7 +40,7 @@ func _init(game) -> void:
 	on = true
 
 func clear() -> void:
-	live.clear(); dead.clear(); sparks.clear()
+	wrecks.clear(); live.clear(); dead.clear(); sparks.clear()
 
 # the new sounds are on: the kill plays through sfx.boom, and every blast you see gets its pop
 func sounds() -> bool:
@@ -61,8 +62,58 @@ func _blast(x: float, y: float, wait: float, size: float, vx: float = 0.0, vy: f
 func _shower(x: float, y: float, z: float, n: int) -> void:
 	for i in n: sparks.append([x, y, g.fxr.randf() * TAU, z * g.fxr.randf_range(4.0, 14.0), clock + 0.03, g.fxr.randf_range(0.14, 0.34), carry])
 
+# the build-up (Pat, Dec 22 3:37 PM). One rule for all of them, new ones too: a hull this big does not just go. It has already died: it is
+# paid, it cannot be hit, touch or shoot. What is left stalls and pops along its body, faster and faster, and then the white hit, the
+# freeze and the real explosion. The Ossuary has its own staged death. --quick = without
+const HUGE := 140.0
+const BUILD := 0.56
+const POPS := [0.0, 0.20, 0.36, 0.47]
+var build_on := not OS.get_cmdline_user_args().has("--quick")
+
+func _size(f) -> float:
+	var b = bodies.get("kagura" if f.tag == "kagura" else String(f.key))
+	if b != null: return b.z
+	var z := 0.0
+	for q in f.boxes: z += q.z * q.z
+	return sqrt(maxf(z, 60.0)) * 1.6
+
+func builds(f) -> bool:
+	return on and build_on and not skips(f) and f != g.boss and f.parent == null and f.draw_kind != "none" and _size(f) >= HUGE
+
+func _tick_wrecks(dt: float) -> void:
+	var keep: Array = []
+	for w in wrecks:
+		var f = w[0]
+		var t: float = clock - w[1]
+		w[7] *= exp(-dt * 2.6)
+		w[7].y += 26.0 * dt            # its engines are out: it sags
+		f.x += w[7].x * dt
+		f.y += w[7].y * dt
+		if w[6] < POPS.size() and t >= POPS[w[6]]:
+			var q: Array = w[4][g.fxr.randi() % w[4].size()]
+			carry = w[7] * 0.65
+			pop(f.x + q[0], f.y + q[1], 0.62 + 0.055 * w[6])
+			carry = Vector2.ZERO
+			w[6] += 1
+			w[5] = clock
+		if t >= BUILD:
+			f.vel = w[7]
+			_go(f)
+			g.hold("big")
+		else: keep.append(w)
+	wrecks = keep
+
 # an enemy dies: it goes white-hot whole, then its explosion
 func kill(f) -> void:
+	if builds(f) and wrecks.size() < 4:
+		var bb = bodies.get("kagura" if f.tag == "kagura" else String(f.key))
+		var pts: Array = bb.body if bb != null else []
+		if pts.is_empty(): for q in f.boxes: pts.append([q.x, q.y, 0.0, q.z])
+		wrecks.append([f, clock, 0.0, Vector2.ZERO, pts, -9.0, 0, f.vel.limit_length(120.0)])
+		return
+	_go(f)
+
+func _go(f) -> void:
 	var r: RandomNumberGenerator = g.fxr
 	var b = bodies.get("kagura" if f.tag == "kagura" else String(f.key))
 	var z := 0.0
@@ -162,6 +213,7 @@ func roll(cx: float, cy: float, z: float, body: Array, at: Vector2, whole: float
 
 func tick(dt: float) -> void:
 	clock += dt
+	_tick_wrecks(dt)
 	if sounds():
 		for b in live:
 			if not b[10] and clock >= b[4]:
@@ -188,7 +240,7 @@ func _ride(t: float) -> float:
 func _slide(t: float) -> float:
 	return (1.0 - exp(-t * 8.0)) / 8.0
 
-# under every enemy
+# under every live enemy: the smoke, and the big wrecks still coming apart
 func draw_smoke() -> void:
 	if not on: return
 	for b in live:
@@ -199,6 +251,18 @@ func draw_smoke() -> void:
 		var w := _ride(clock - b[13])
 		_put(b[7] + str(i), b[0] + b[2] * e + b[11] * w, b[1] + b[3] * e + b[12] * w + 16.0 * t, b[8], b[9], Color.WHITE)
 	_back()
+	for w in wrecks:
+		var f = w[0]
+		# it shudders a pixel, and blinks hot with each pop
+		var jx := 1.0 if int((clock - w[1]) * 40.0) % 2 == 0 else -1.0
+		f.x += jx
+		_back()
+		if clock - w[5] < 0.035: g.white_k = Color(1.7, 1.6, 1.5)
+		if f.drw.is_valid(): f.drw.call(f)
+		elif f.banked: g._spr(f.key + str(f.bk + 3), Vector2(f.x, f.y))
+		else: g._spr(f.key, Vector2(f.x, f.y))
+		g.white_k = Color.WHITE
+		f.x -= jx
 
 func _light(x: float, y: float, r: float, a: float) -> void:
 	var k: int = 24 if r < 34.0 else (48 if r < 62.0 else (80 if r < 102.0 else 128))
@@ -218,7 +282,7 @@ func draw_fire() -> void:
 		_light(f.x, f.y, 110.0 if f.big else 58.0, 0.75 * a * dim)
 		_back()
 		# white-hot: its own drawing, whatever its pose, pushed past white; then only a hot ghost of it
-		g.white_k = Color(40, 37, 31) if t < 0.034 else Color(9.0, 3.4, 0.9, a * 0.8)
+		g.white_k = Color(40, 37, 31) if t < 0.034 else Color(9.0, 2.3, 0.5, a * 0.7)
 		if f.drw.is_valid(): f.drw.call(f)
 		elif f.banked: g._spr(f.key + str(f.bk + 3), Vector2(f.x, f.y))
 		elif f.draw_kind != "none": g._spr(f.key, Vector2(f.x, f.y))

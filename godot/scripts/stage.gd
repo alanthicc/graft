@@ -1194,7 +1194,7 @@ func gunship(x: float, o: Dictionary):
 				g.glow(mg_pt(e, u, 150), 2.5 * MG_S, Color(1.0, 0.63, 0.24, smoothstep(3.02, 3.25, q) * 0.72))
 		for i in e.d.tur.size():
 			var tu = e.d.tur[i]
-			if tu.dead or tu.gone: continue
+			if tu.dead or (tu.gone and not e.dead): continue      # its wreck keeps the guns it still had
 			g.foe_mod = g.hit_mod(tu)      # each gun flashes on its own
 			_mg2("bio_mg2_turrets", org, tu.d.k, i * 2 + (1 if tu.d.st == "o" else 0))
 			if tu.d.ch > 0.0:
