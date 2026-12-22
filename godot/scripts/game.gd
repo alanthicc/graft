@@ -597,6 +597,7 @@ func _tick_title(delta: float) -> void:
 		if menus.hangar_result == "fly":
 			menus.hangar_result = ""
 			mode = "play"
+			menus.bounties.reset_run()   # a new run; a continue is the same run, so it keeps what it has seen
 			story_cue("bio_s2")
 			audio_cue("stage_start")
 		elif menus.hangar_result == "back":
@@ -2746,6 +2747,7 @@ func _run_fixtures() -> void:
 	_check("LEECH at 36 plates between grafts is still only the base shot",
 		int(gv.get("main_n", 0)) == 4 and int(gv.get("leech_n", 0)) == 0 and int(gv.get("leechmaw_n", 0)) == 0)
 	weapons.set_idx(0)
+	preload("res://scripts/bounty_fixtures.gd").run(self, Callable(self, "_check"))
 	print("FIXTURES %s (%d failed)" % ["OK" if _fails == 0 else "FAILED", _fails])
 
 # ---------------------------------------------------------------- drawing
