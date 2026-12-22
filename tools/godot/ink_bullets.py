@@ -27,7 +27,7 @@ for kind, (L, Wd, C, dirs) in KIND.items():
         lit = -(nx * .55 + ny * .83)
         cov = ins.reshape(n, S, n, S).mean((1, 3)); g = lambda z: np.where(cov > 0, (z * ins).reshape(n, S, n, S).mean((1, 3)) / np.maximum(cov, 1e-6), 0)
         body = cov >= .42; lm, um, qm = g(lit), g(u), g(np.abs(q))
-        for f in range(2):
+        for f in range(3):                             # 2: the pulse passing through
             sh = np.full((n, n), 2); sh[lm > .28] = 3; sh[lm < -.38] = 1
             if kind == 'petal':
                 sh[(qm < .30) & (um > -.55) & (um < .62)] = 3; sh[(qm < .24) & (um > -.10 + .14 * f) & (um < .50 + .1 * f)] = 4
@@ -35,6 +35,7 @@ for kind, (L, Wd, C, dirs) in KIND.items():
             elif kind == 'drop': sh[(qm < .42) & (um > .05 + .12 * f) & (um < .72)] = 4
             elif kind == 'bead': sh[(qm < .5) & (lm > -.2)] = 4 if f else 3
             else: sh[(np.abs(um) < .82)] = np.where(lm > 0, 3, 2)[(np.abs(um) < .82)]; sh[(qm < .5) & (np.abs(um) < .42 + .16 * f)] = 4
+            if f == 2: sh = np.minimum(sh + 1, 4); sh[(qm < .62) & (np.abs(um) < .72)] = 4
             im = np.zeros((n, n, 4), np.uint8)
             p = np.pad(body, 1); rim = (p[:-2, 1:-1] | p[2:, 1:-1] | p[1:-1, :-2] | p[1:-1, 2:]) & ~body
             im[rim] = (*C[0], 255)
