@@ -840,7 +840,7 @@ func _draw(_e) -> void:
 	_seams(c)
 	if _swaying(): _sway_draw(c)
 	for s in SHEAR:
-		if not shear.has(s.k): continue
+		if not old_oss or not shear.has(s.k): continue   # the hull stays whole as it dies: blasts, chips and smoke carry it (Pat Dec 21 8:50 PM)
 		var q: Dictionary = shear[s.k]
 		var hk := KP + "bio_osd_B" if g.tex.has(KP + "bio_osd_B") else KP + "bio_b4"
 		g.spr_poly(hk, c, s.P, Vector2.ZERO, Color8(58, 13, 22))      # the raw wine wound left behind
