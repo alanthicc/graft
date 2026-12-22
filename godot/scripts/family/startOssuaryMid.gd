@@ -212,7 +212,7 @@ func _part_gone(o) -> void:
 	lost.append(k)
 	var fp := at(FALL[k][0], FALL[k][1])
 	var side: float = FALL[k][2]
-	falls.append({"key": KP + "bio_os_%s_r" % k, "x": fp.x, "y": fp.y,
+	falls.append({"key": KP + ("bio_os_%s_r" if old_oss else "bio_os_%s_s") % k, "x": fp.x, "y": fp.y,
 		"vx": side * g.rng.randf_range(30, 45) if arm else side * g.rng.randf_range(55, 80),
 		"vy": g.rng.randf_range(-20, 0) if arm else g.rng.randf_range(-70, -45),
 		"fr": 0.0, "vr": side * (5.0 if arm else 9.0), "life": 2.6, "max": 2.6, "sm": 0.0})
@@ -940,5 +940,5 @@ func _draw_falls() -> void:
 	for q in plate_falls:
 		g._spr(q.key, Vector2(round(q.x), round(q.y)), 1.0, Color(1, 1, 1, minf(1.0, q.life / 1.1 * 2.5)))
 	for q in falls:
-		var n: int = posmod(int(round(q.fr)), 8)
+		var n: int = posmod(int(round(q.fr)), 8) if old_oss else posmod(int(round(q.fr * 4.0)), 32)      # 32 steps round (tools/godot/ossuary_spin.py)
 		g._spr(q.key + str(n), Vector2(round(q.x), round(q.y)), 1.0, Color(1, 1, 1, minf(1.0, q.life / q.max * 3.0)))

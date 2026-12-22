@@ -209,10 +209,6 @@ func warn(side: float, y: float, dur: float = 0.9) -> void:
 func ff_muzzle(f) -> Vector2:
 	return at(f, "bio_ff_k3", 41, 77)
 
-# the glow at its beak before a shot at its own time t (game.gd _draw_tells)
-func ff_tell(f, t: float) -> void:
-	f.d["tells"] = [[t, 0.0, 33.0, 10.0]]
-
 func seed_down(spd: float) -> Callable:
 	return func(f): var m := ff_muzzle(f); g.fire(m.x, m.y, PI / 2.0, spd, false, 0)
 
@@ -265,7 +261,6 @@ func flier(path: Callable, dur: float, wait: float = 0.0, fire_at: float = -1.0,
 	f.banked = true
 	f.boxes = [Vector3(0, 12, 15), Vector3(-22, -8, 8), Vector3(22, -8, 8)]
 	f.d = {"shot": false}
-	if fire.is_valid() and fire_at >= 0.0: ff_tell(f, wait + fire_at)
 	f.upd = func(e, dt):
 		var s: float = e.t - wait
 		if s < 0.0:
@@ -293,7 +288,6 @@ func diver(x0: float, tx: float, ty: float, dir: float, delay: float):
 	f.banked = true
 	f.boxes = [Vector3(0, 12, 15), Vector3(-22, -8, 8), Vector3(22, -8, 8)]
 	f.d = {"shot": false, "vx": 0.0, "vy": 0.0}
-	ff_tell(f, delay + 0.7)
 	f.upd = func(e, dt):
 		if e.t < delay:
 			e.y = -60.0
@@ -400,7 +394,6 @@ func braid(n: int) -> void:
 			var wait: float = i * 0.22 + (0.11 if sg > 0 else 0.0)
 			var f = _join(flier(path, D, wait), fm)
 			f.d["cross"] = 0
-			ff_tell(f, wait + D * 0.62 * 2.0 / 3.0)      # its second crossing
 			f.d["last"] = 0.0
 			var up: Callable = f.upd
 			f.upd = func(e, dt):
@@ -441,7 +434,6 @@ func fighter(x0: float, dir: float, red: bool):
 	f.banked = true
 	f.boxes = [Vector3(0, 12, 15), Vector3(-22, -8, 8), Vector3(22, -8, 8)]
 	f.d = {"shot": false}
-	ff_tell(f, 0.8)
 	f.upd = func(e, dt):
 		e.y = -40.0 + 240.0 * e.t
 		e.x = x0 + dir * 110.0 * sin(2.1 * e.t)
