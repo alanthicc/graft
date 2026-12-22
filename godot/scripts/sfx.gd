@@ -27,6 +27,7 @@ const FILES := ["sx_armor_deflect.mp3", "sx_big_enemy.mp3", "sx_enemy_hit.mp3", 
 const SONGS := {
 	"title": ["title", 0.0, 23.02, 167.0192, 0.0],
 	"bio": ["bio2", 0.0, 5.338, 207.878, 0.0],
+	"show": ["bio2", 158.186, 158.186, 223.0, 0.0],   # the showpiece starts here in the song (showpiece.gd SONG_AT)
 	"boss": ["boss", 97.333, 109.333, 173.3364, 0.05],
 	"results": ["results", 0.0, 1.5, 31.4819, 0.0],
 	"gameover": ["gameover", 0.0, 2.93, 25.4049, 0.0],

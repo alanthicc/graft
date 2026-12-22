@@ -616,6 +616,9 @@ func _tick_title(delta: float) -> void:
 	match pick:
 		"START":
 			menus.open_hangar()   # the weapon select sits between the title and the run
+		"SHOWPIECE":
+			mode = "play"
+			start_show()
 		"HIGH SCORES": menus.open_scores("title")
 		"OPTIONS": menus.open_options("title")
 		"QUIT": get_tree().quit()
@@ -843,6 +846,7 @@ func _ready() -> void:
 	rng.seed = seed
 	run_seed = seed
 	mrng.seed = seed * 7919 + 1789
+	if "--show" in args: start_show()
 	if "--test" in args:
 		mode = "test"
 		_run_fixtures()
@@ -939,7 +943,7 @@ func _process(delta: float) -> void:
 	if Input.is_action_just_pressed("look"): set_look(look + 1)
 	look_t = maxf(0.0, look_t - delta)
 	# the stage song starts with the opening scene, not after it (Pat's notes, Dec 18)
-	sfx.music("gameover" if over_t >= 50.0 else ("results" if clear_t >= 0.0 else ("boss" if song_boss else "bio")))
+	sfx.music("gameover" if over_t >= 50.0 else ("results" if clear_t >= 0.0 else ("boss" if song_boss else ("show" if show != null else "bio"))))
 	if story != null and story.active():
 		# a story scene: the game holds still; the scene reads its own presses (release = next line, pause = skip)
 		story.tick(delta)
@@ -1105,6 +1109,7 @@ func _save_shot() -> void:
 func sim(dt: float) -> void:
 	t += dt
 	_tick_pan()
+	if show != null: show.tick(dt)
 	stage.tick(dt)
 	bg.tick(dt)
 	if victory.is_empty(): _tick_player(dt)
@@ -1117,7 +1122,7 @@ func sim(dt: float) -> void:
 	if menus != null and menus.bounties != null: menus.bounties.poll(self)   # Muse's bounties (Pat Dec 21)
 	_tick_lasers(dt)
 	weapons.siphon(dt)
-	_tick_shots(dt)
+	_tick_shots(dt * (show.shot_k if show != null else 1.0))
 	if route_f != null: _route_dump()
 	_tick_shards(dt)
 	_tick_parts(dt)
@@ -1945,6 +1950,7 @@ func damage(f: Foe, d: float) -> void:
 			if k < 1.2: sfx.play("sx_small_kill", 0.85, 0.08, 1.0, 40)
 			if k >= 2.0: sfx.duck(0.3, 1.1)
 		stats.kills += 1
+		if show != null: show.killed(f)
 		var dist := Vector2(f.x, f.y).distance_to(pos)
 		var pb: float = weapons.pb(dist)   # SHEAR's close kills pay more and reach further
 		var paid := add_score(f.value * pb * chain_mult() * _hv_mult(f))
@@ -2364,6 +2370,11 @@ func _danger(p: Vector2) -> float:
 		var d := p.distance_to(Vector2(f.x, f.y))
 		if f.touch and hits(f, p.x, p.y, 14.0): s += 500.0
 	return s
+
+var show = null                        # the showpiece (scripts/showpiece.gd): SHOWPIECE on the title, or --show
+func start_show() -> void:
+	show = preload("res://scripts/showpiece.gd").new(self)
+	show.start()
 
 var pilot = null                       # --pilot[=skill]: flies like a person (scripts/pilot.gd); null = the check bot
 func _bot_input() -> void:
@@ -3188,6 +3199,7 @@ func _draw() -> void:
 		menus.draw()
 		return
 	bg.draw(pan)
+	if show != null: show.draw_bg()
 	_lit_lights()
 	# the view slides up to 90 toward the side the ship flies to
 	var sk := Vector2.ZERO
@@ -3216,6 +3228,7 @@ func _draw() -> void:
 	_draw_warnings()
 	if hud_key: _hud_backs()   # over the hulls, under the ship, lasers and every enemy bullet, so it never dims a threat
 	_draw_parts()
+	if show != null: show.draw_fx()
 	hunter.draw_rags()
 	_draw_rings()
 	_draw_og_under()
