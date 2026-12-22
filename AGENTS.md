@@ -91,3 +91,9 @@ This is not a rhythm game. The music follows the fight; the player never has to 
 - Never fake a quiet moment by turning the song down or muffling it: Pat heard it as a glitch. Slide to a passage of the song that really is quiet (`sfx.gd` `hush()`/`drop()`).
 - Music may change and morph with the situation (quiet, build, drop), and waves or effects may land on the beat as dressing.
 - Bullets slowing and hanging in the air belong to swarm formations (Pat, Dec 22 8:39 AM): the hang comes when a swarm locks into shape. Crafted encounters only, where it makes sense or adds drama; never a general mechanic. See `scripts/family/heldBreath.gd`.
+
+## Start from the moment, not the technique (Pat, Dec 22 9:09 AM)
+
+- Things move like what they are made of. Bone and armour are rigid: they crack, hinge, shift as whole plates. Only cloth, sinew, flesh, flame and smoke bend. (The breathing Warden was turned down for this.)
+- An effect needs a reason in the scene. "It looks cool" is not one. (The rippling spine was turned down for this; Pat reads that ripple as heat, so keep it for heat, engine wash and shockwaves.)
+- Do not go looking for places to use an engine feature. Pick a moment in the stage, decide what the player should feel, then use only what serves it.
