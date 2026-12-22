@@ -54,7 +54,7 @@ func drive(dt: float) -> void:
 
 func _look() -> void:
 	var a := PackedFloat32Array()
-	var sk: float = g.show.shot_k if g.show != null else 1.0   # it sees them slow down
+	var sk: float = g.shot_speed()   # it sees them slow down
 	for b in g.shots:
 		if b.x < -40.0 or b.x > g.W + 40.0: continue
 		a.append_array([b.x, b.y, b.vx * sk, b.vy * sk, b.r * 0.55 + 1.6, 1.0 if b.red else 0.0])
