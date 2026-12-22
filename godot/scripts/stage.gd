@@ -1136,6 +1136,7 @@ func gunship(x: float, o: Dictionary):
 		e.x = pos.x
 		e.y = lerpf(e.d.y0, pos.y, bl * bl * (3.0 - 2.0 * bl))
 		e.d.thr += ((1.1 if absf(gunship_pos(x, ty, e.tt + 0.08).x - pos.x) > 0.5 else 0.55) - e.d.thr) * minf(1.0, dt * 5.0)
+		if o.get("mute", false): return        # someone else writes its patterns (family/helixGunship.gd)
 		var q := mg_phase(e)
 		if q < 0.0: return
 		var cyc := int(floor((e.tt - 0.4) / MG_CYC))
@@ -1226,7 +1227,7 @@ func gunship(x: float, o: Dictionary):
 			var a0 := 0.15 + i * 0.35
 			e.d.st = "o" if q >= a0 and q < a0 + 0.95 else "s"
 			e.d.ch = (q - a0 - 0.1) / 0.3 if q >= a0 + 0.1 and q < a0 + 0.4 else 0.0
-			if q >= a0 + 0.4 and e.d.cyc != cyc and p.t < p.hold:
+			if q >= a0 + 0.4 and e.d.cyc != cyc and p.t < p.hold and not o.get("mute", false):
 				e.d.cyc = cyc
 				for r in 3:
 					later(r * 0.17, func():

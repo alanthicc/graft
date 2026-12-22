@@ -58,6 +58,7 @@ const WRECK_EMBERS := [[140, 160], [121, 174], [100, 160], [96, 210], [146, 210]
 var wreck := {}
 var wreck_tex: Array = []
 
+var rush := 0.0                         # 1 = flat out: the scenery tears past and the dust draws out into lines
 var cv                                  # what it draws on: the game, or the scenery's own layer (areas.gd)
 
 func _init(game) -> void:
@@ -92,7 +93,8 @@ func tick(dt: float) -> void:
 	elif g.boss != null: vt = 260.0
 	elif st.pop_quiet > 0.0: vt = 300.0
 	elif st.stage_t >= 75.8 and st.stage_t < 89.8: vt = 470.0
-	scroll_v += (vt - scroll_v) * minf(1.0, dt * (1.6 if g.boss != null else 0.55))
+	vt *= 1.0 + 3.2 * rush
+	scroll_v += (vt - scroll_v) * minf(1.0, dt * (1.6 if g.boss != null or rush > 0.0 else 0.55))
 	scroll += scroll_v * dt
 	# the geography clock: never behind the stage, creeping on while the stage waits; a restart starts it over
 	if st.stage_t < geo_st - 0.5: geo_t = st.stage_t
@@ -356,9 +358,10 @@ func _streaks(ox: float) -> void:
 	if sl < 0.03: return
 	for d in dust:
 		var y: float = fposmod(d.y + scroll * d.k, g.H + 80.0) - 40.0
-		var ln: float = (6.0 + 34.0 * sl if d.near else 2.0 + 8.0 * sl) * d.k
+		var ln: float = (6.0 + 34.0 * sl if d.near else 2.0 + 8.0 * sl) * d.k * (1.0 + 0.012 * maxf(0.0, scroll_v - 420.0) / 4.2)
 		var c := Color8(214, 196, 184) if d.near else Color8(170, 150, 190)
 		c.a = (0.07 + 0.08 * sl) if d.near else (0.06 + 0.06 * sl)
+		c.a += 0.07 * clampf((scroll_v - 420.0) / 900.0, 0.0, 1.0)
 		cv.draw_rect(Rect2(round(ox + d.x), round(y - ln), 1, round(ln)), c)
 
 func _near(ox: float, pan: float, bt: float) -> void:
