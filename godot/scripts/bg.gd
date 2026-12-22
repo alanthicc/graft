@@ -58,8 +58,11 @@ const WRECK_EMBERS := [[140, 160], [121, 174], [100, 160], [96, 210], [146, 210]
 var wreck := {}
 var wreck_tex: Array = []
 
+var cv                                  # what it draws on: the game, or the scenery's own layer (areas.gd)
+
 func _init(game) -> void:
 	g = game
+	cv = game
 	var r := RandomNumberGenerator.new()
 	r.seed = 77
 	for i in 34:
@@ -120,14 +123,14 @@ func _blit(k: String, x: float, y: float, a: float = 1.0, flip: bool = false) ->
 	var w: float = g.dims[k].w
 	var h: float = g.dims[k].h
 	var col := Color(1, 1, 1, a)
-	if flip: g.draw_texture_rect(g.flip_tex(k), Rect2(round(x), round(y), w, h), false, col)
-	else: g.draw_texture_rect(tx, Rect2(round(x), round(y), w, h), false, col)
+	if flip: cv.draw_texture_rect(g.flip_tex(k), Rect2(round(x), round(y), w, h), false, col)
+	else: cv.draw_texture_rect(tx, Rect2(round(x), round(y), w, h), false, col)
 
 func draw(pan: float) -> void:
 	var bt: float = g.t
 	var W: float = g.W
 	var H: float = g.H
-	g.draw_rect(Rect2(0, 0, W, H), Color8(4, 5, 12))
+	cv.draw_rect(Rect2(0, 0, W, H), Color8(4, 5, 12))
 	var ox: float = -roundf(pan * 0.5)
 	# deep space, with mirrored copies either side for the pan
 	if _tex("bio_far") != null:
@@ -145,8 +148,8 @@ func draw(pan: float) -> void:
 		var sx := ox + hash01(i * 9.1) * W
 		var sy := fmod(hash01(i * 2.7) * H + scroll * 0.05, H)
 		var c := Color(0.87, 0.91, 1.0, a)
-		g.draw_rect(Rect2(round(sx) - 1, round(sy), 3, 1), c)
-		g.draw_rect(Rect2(round(sx), round(sy) - 1, 1, 3), c)
+		cv.draw_rect(Rect2(round(sx) - 1, round(sy), 3, 1), c)
+		cv.draw_rect(Rect2(round(sx), round(sy) - 1, 1, 3), c)
 	# the infected planet: neighbouring steps crossfade
 	var k := clampf(bt / PL_T, 0.0, 1.0) * (PL_N - 1)
 	if geo_on and g.mode != "title" and g.mode != "attract": k = clampf(_pl_frame(maxf(0.0, geo_t)), 0.0, PL_N - 1.0)
@@ -228,7 +231,7 @@ func _eclipse(ox: float, bt: float) -> void:
 					cols.append(Color8(3, 4, 10, int(255.0 * _ecl_alpha(v.length()) * fade)))
 				if pts[1].x < -10 and pts[2].x < -10 and pts[0].x < -10: continue
 				if pts[1].x > g.W + 10 and pts[2].x > g.W + 10 and pts[0].x > g.W + 10: continue
-				g.draw_polygon(pts, cols)
+				cv.draw_polygon(pts, cols)
 		# (the thin bone-grey rim on the leading edge is gone: it read as a stray line, Pat's notes, Dec 18)
 	# settlement lights on the night side: they flare as the limb passes; some go dark for good
 	var base := 0.07
@@ -238,8 +241,8 @@ func _eclipse(ox: float, bt: float) -> void:
 		if age >= p.die: a *= maxf(0.0, 1.0 - (age - p.die) / 1.4)
 		if a < 0.01 or p.y < 150.0: continue
 		var c := Vector2(ox + p.x, p.y)
-		g.draw_circle(c, p.s * 2.6, Color8(232, 228, 214, int(255.0 * a * 0.16)))
-		g.draw_rect(Rect2(c.x - p.s / 2.0, c.y - p.s / 2.0, p.s, p.s), Color8(238, 234, 222, int(255.0 * a)))
+		cv.draw_circle(c, p.s * 2.6, Color8(232, 228, 214, int(255.0 * a * 0.16)))
+		cv.draw_rect(Rect2(c.x - p.s / 2.0, c.y - p.s / 2.0, p.s, p.s), Color8(238, 234, 222, int(255.0 * a)))
 
 # ---------------------------------------------------------------- the Ossuary wreck
 
@@ -294,7 +297,7 @@ func _wreck(nx: float, bt: float) -> void:
 		var al := (1.0 - f * 0.5) if pass_i == 0 else f
 		if j >= wreck_tex.size() or al * fade <= 0.01: continue
 		var tx: Texture2D = wreck_tex[j]
-		g.draw_texture(tx, Vector2(roundf(cx - tx.get_width() / 2.0), roundf(cy - tx.get_height() / 2.0)), Color(0.21, 0.19, 0.24, al * fade))
+		cv.draw_texture(tx, Vector2(roundf(cx - tx.get_width() / 2.0), roundf(cy - tx.get_height() / 2.0)), Color(0.21, 0.19, 0.24, al * fade))
 	# its seams cool: a few dim embers die out over the first seconds
 	var heat := maxf(0.0, 1.0 - a / 9.0) * fade
 	var k: float = WRECK_STEPS[i]
@@ -302,7 +305,7 @@ func _wreck(nx: float, bt: float) -> void:
 		for j in WRECK_EMBERS.size():
 			var em: Array = WRECK_EMBERS[j]
 			var fl := 0.55 + 0.45 * sin(g.t * (5.0 + j) + j * 1.7)
-			g.glow(Vector2(roundf(cx + (em[0] - 121) * k), roundf(cy + (em[1] - 165.5) * k)), 3.0 + 2.0 * k, Color(1.0, 0.59, 0.27, 0.22 * heat * fl))
+			g.glow_on(cv, Vector2(roundf(cx + (em[0] - 121) * k), roundf(cy + (em[1] - 165.5) * k)), 3.0 + 2.0 * k, Color(1.0, 0.59, 0.27, 0.22 * heat * fl))
 
 func _mid_layers(ox: float, pan: float, bt: float, gt: float, sb: float) -> void:
 	var H: float = g.H
@@ -356,7 +359,7 @@ func _streaks(ox: float) -> void:
 		var ln: float = (6.0 + 34.0 * sl if d.near else 2.0 + 8.0 * sl) * d.k
 		var c := Color8(214, 196, 184) if d.near else Color8(170, 150, 190)
 		c.a = (0.07 + 0.08 * sl) if d.near else (0.06 + 0.06 * sl)
-		g.draw_rect(Rect2(round(ox + d.x), round(y - ln), 1, round(ln)), c)
+		cv.draw_rect(Rect2(round(ox + d.x), round(y - ln), 1, round(ln)), c)
 
 func _near(ox: float, pan: float, bt: float) -> void:
 	# close debris rushing past: one or two at a time, behind every ship and bullet

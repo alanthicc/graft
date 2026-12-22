@@ -718,6 +718,7 @@ func _ready() -> void:
 	_load_art()
 	stage = preload("res://scripts/stage.gd").new(self)
 	bg = preload("res://scripts/bg.gd").new(self)
+	areas = preload("res://scripts/areas.gd").new(self)
 	hunter = preload("res://scripts/hunter.gd").new(self)
 	if ResourceLoader.exists("res://scripts/story.gd"): story = load("res://scripts/story.gd").new(self)
 	if ResourceLoader.exists("res://scripts/marks.gd"): marks = load("res://scripts/marks.gd").new(self)
@@ -1965,6 +1966,7 @@ func damage(f: Foe, d: float) -> void:
 				drop_medals(f.x, f.y, mini(6, 2 + (int(f.form.n) >> 1)))   # and it pays its medals
 		if f != boss:   # a boss sheds its 22 when it finally comes apart (its family file)
 			var nb: int = f.buds
+			if show != null and not f.big: nb = 0      # the showpiece keeps its screen clean
 			if nb < 0:
 				# formation popcorn drops none of its own (the wipe pays); a boss part 6, a heavy 4, a loner 1
 				nb = 0 if f.form != null and not f.big else (6 if f.big and f.parent != null else (4 if f.big else 1))
@@ -2371,6 +2373,7 @@ func _danger(p: Vector2) -> float:
 		if f.touch and hits(f, p.x, p.y, 14.0): s += 500.0
 	return s
 
+var areas = null                       # colour and light by area (scripts/areas.gd)
 var show = null                        # the showpiece (scripts/showpiece.gd): SHOWPIECE on the title, or --show
 func start_show() -> void:
 	show = preload("res://scripts/showpiece.gd").new(self)
@@ -3134,7 +3137,9 @@ func _soft_t(R: int, core: bool) -> ImageTexture:
 	_soft_cache[k] = ImageTexture.create_from_image(im)
 	return _soft_cache[k]
 
-func glow(c: Vector2, r: float, col: Color) -> void:
+func glow(c: Vector2, r: float, col: Color) -> void: glow_on(self, c, r, col)
+
+func glow_on(cv, c: Vector2, r: float, col: Color) -> void:
 	# a soft dot of light that fades out in steps (Pat's note Dec 18: glows, not flat discs); enemy glow is amber and
 	# never outshines a bullet
 	var R := maxi(2, int(round(r * 1.5)))
@@ -3142,11 +3147,11 @@ func glow(c: Vector2, r: float, col: Color) -> void:
 	if soft_glow and col.h > 0.02 and col.h < 0.17 and col.s > 0.2:
 		# amber and ember light (enemies): one smooth fall-off to a hot point. The stepped discs with a flat core on top
 		# read as orange circles (Pat's notes, Dec 21: sockets, chin core, faces). --oldglow = before
-		draw_texture_rect(_soft_t(R, false), Rect2(tl, Vector2(R * 2 + 1, R * 2 + 1)), false, Color(col.lerp(Color(1.0, 0.36, 0.10), 0.35), minf(1.0, col.a * 1.8)))
-		draw_texture_rect(_soft_t(R, true), Rect2(tl, Vector2(R * 2 + 1, R * 2 + 1)), false, Color(col.lightened(0.7), minf(1.0, col.a * 2.4)))
+		cv.draw_texture_rect(_soft_t(R, false), Rect2(tl, Vector2(R * 2 + 1, R * 2 + 1)), false, Color(col.lerp(Color(1.0, 0.36, 0.10), 0.35), minf(1.0, col.a * 1.8)))
+		cv.draw_texture_rect(_soft_t(R, true), Rect2(tl, Vector2(R * 2 + 1, R * 2 + 1)), false, Color(col.lightened(0.7), minf(1.0, col.a * 2.4)))
 		return
-	draw_texture_rect(_glow_t(R), Rect2(tl, Vector2(R * 2, R * 2)), false, Color(col.lightened(0.22), col.a))
-	if energy_on: energy.glow_core(c, r, col)
+	cv.draw_texture_rect(_glow_t(R), Rect2(tl, Vector2(R * 2, R * 2)), false, Color(col.lightened(0.22), col.a))
+	if energy_on and cv == self: energy.glow_core(c, r, col)
 
 func _draw_laser(h: Laser) -> void:
 	var e := beam_ends(h)
@@ -3194,12 +3199,15 @@ func _dir16(vx: float, vy: float) -> int:
 
 func _draw() -> void:
 	if mode == "title":
-		bg.draw(0.0)
+		areas.tick(get_process_delta_time())
+		if not areas.on: bg.draw(0.0)
 		_draw_title()
 		menus.draw()
 		return
-	bg.draw(pan)
-	if show != null: show.draw_bg()
+	if not areas.on:
+		bg.draw(pan)
+		if show != null: show.draw_bg()
+	areas.tick(get_process_delta_time())
 	_lit_lights()
 	# the view slides up to 90 toward the side the ship flies to
 	var sk := Vector2.ZERO

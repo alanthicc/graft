@@ -91,7 +91,7 @@ func tick(dt: float) -> void:
 		half_n += 1
 		_tick16(half_n)
 	if T >= DROP and once(DROP, "drop"): _drop()
-	if T >= LAST and once(LAST, "last"): _last()
+	if T >= LAST - 0.35 and once(LAST - 0.35, "last"): _last()
 	if T > END and not ended:
 		ended = true
 		if film:
@@ -228,7 +228,7 @@ func lead(p: Vector2) -> Vector2:
 
 # the throw the script is built round: for the pilot only, a player throws when they like
 func throw_now() -> bool:
-	return (T > DROP - 0.46 and T < DROP + 0.2) or (T > LAST - 0.46 and T < LAST + 0.2)
+	return (T > DROP - 0.95 and T < DROP) or (T > LAST - 0.95 and T < LAST)      # the plates take half a second to arrive
 
 # ---------------------------------------------------------------- weight
 
@@ -348,13 +348,14 @@ func draw_fx() -> void:
 # ---------------------------------------------------------------- inside the spine
 
 func draw_bg() -> void:
+	var cv = g.bg.cv
 	if walls <= 0.0: return
 	var tx = g.tex.get("bio_show_spine")
 	if tx == null: return
 	var fl: Texture2D = g.flip_tex("bio_show_spine")
 	var open := 1.0 - walls
 	var ease := open * open
-	g.draw_rect(Rect2(0, 0, W, H), Color(0.035, 0.012, 0.016, 0.86 * walls))
+	cv.draw_rect(Rect2(0, 0, W, H), Color(0.035, 0.012, 0.016, 0.86 * walls))
 	var P := 621.0
 	# far columns, slow and dark, then the two walls you fly between
 	for L in [[0.38, 60.0, 0.20], [1.0, -20.0, 0.56]]:
@@ -367,8 +368,8 @@ func draw_bg() -> void:
 			if yy > H or yy + P < 0.0: continue
 			var xr: float = round(W - 128.0 + L[1] - 20.0 * L[0] + 280.0 * ease - 140.0 + g.pan * -0.35 * L[0])
 			var xl: float = round(-(W - 128.0 + L[1] - 20.0 * L[0] + 280.0 * ease - 140.0) + W - 400.0 + g.pan * -0.35 * L[0])
-			g.draw_texture_rect(tx, Rect2(xr, yy, 400, P), false, c)
-			g.draw_texture_rect(fl, Rect2(xl, yy, 400, P), false, c)
+			cv.draw_texture_rect(tx, Rect2(xr, yy, 400, P), false, c)
+			cv.draw_texture_rect(fl, Rect2(xl, yy, 400, P), false, c)
 			if L[0] < 1.0: continue
 			# the eyes between the bones open on the beat
 			var ea := 0.18 + 0.82 * kick
@@ -377,10 +378,10 @@ func draw_bg() -> void:
 				if ey < -8.0 or ey > H + 8.0: continue
 				for ex in [xr + e[0], xl + 400.0 - e[0]]:
 					if ex < -6.0 or ex > W + 6.0: continue
-					g.glow(Vector2(ex, ey), 3.0 + 2.5 * kick, Color(1.0, 0.52, 0.16, 0.42 * ea * walls))
+					g.glow_on(cv, Vector2(ex, ey), 3.0 + 2.5 * kick, Color(1.0, 0.52, 0.16, 0.42 * ea * walls))
 	# speed: long thin dust down the middle
 	var sl := clampf(speed / 1500.0, 0.0, 1.0)
 	for i in 26:
 		var hx: float = g.bg.hash01(i * 7.7) * W
 		var hy := fposmod(g.bg.hash01(i * 3.1) * 900.0 + scroll * (1.1 + g.bg.hash01(i * 5.3) * 0.7), 900.0) - 130.0
-		g.draw_rect(Rect2(round(hx), round(hy), 1, round(10.0 + 90.0 * sl)), Color(0.85, 0.72, 0.62, 0.05 + 0.10 * sl))
+		cv.draw_rect(Rect2(round(hx), round(hy), 1, round(10.0 + 90.0 * sl)), Color(0.85, 0.72, 0.62, 0.05 + 0.10 * sl))
