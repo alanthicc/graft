@@ -24,7 +24,8 @@ var sfx_vol := 10
 var soft_flash := false
 var story := true
 
-var view := ""                 # "", "hangar", "options", "scores", "names"
+var view := ""                 # "", "hangar", "options", "scores", "names", "bounties"
+var bounties                   # scripts/bounties.gd: the five contract bounties and their stars
 var back_to := ""              # where options and scores return: "title" or "pause"
 var row := 0                   # the selected row of the title, pause or options menu
 var vt := 0.0                  # seconds in the current view
@@ -38,7 +39,7 @@ var initials := "AAA"
 var then_reload := false       # leave the scores view by reloading (after a run), not back to a menu
 
 const TITLE_ROWS := ["START", "HIGH SCORES", "OPTIONS", "QUIT"]
-const PAUSE_ROWS := ["GO ON", "TAKE A NOTE", "OPTIONS", "MAIN MENU", "QUIT"]   # MAIN MENU: Pat Dec 20 9:57 AM
+const PAUSE_ROWS := ["GO ON", "TAKE A NOTE", "BOUNTIES", "OPTIONS", "MAIN MENU", "QUIT"]   # BOUNTIES: Pat Dec 21, back from the HTML   # MAIN MENU: Pat Dec 20 9:57 AM
 # Dec 18 8:19 PM (Pat's picks): bullet glow, controller rumble and a CRT filter, each with its switch here
 var glow := true
 var rumble := true
@@ -71,6 +72,7 @@ func _init(game) -> void:
 		elif v is Dictionary:
 			for k in v:
 				if v[k] is Array: tops[str(k)] = _clean_top(v[k])
+	bounties = preload("res://scripts/bounties.gd").new()
 	top = _top_for(weapon)
 	view_weapon = weapon
 	if g.weapons != null: g.weapons.set_idx(weapon)
@@ -198,9 +200,10 @@ func open_options(from: String) -> void:
 	_open("options")
 
 func _close() -> void:
+	var was := view
 	view = ""
 	vt = 0.0
-	row = PAUSE_ROWS.find("OPTIONS") if back_to == "pause" else (TITLE_ROWS.find("OPTIONS") if back_to == "title" else 0)
+	row = PAUSE_ROWS.find("BOUNTIES" if was == "bounties" else "OPTIONS") if back_to == "pause" else (TITLE_ROWS.find("OPTIONS") if back_to == "title" else 0)
 
 # a press that came from a keyboard letter types on the name screen and does not count as a pad or arrow press
 func _act(a: String) -> bool:
@@ -243,6 +246,8 @@ func tick(dt: float) -> bool:
 			elif vt > 0.5 and (_act("release") or _act("pause") or _act("back")):
 				if then_reload: g.get_tree().reload_current_scene()
 				else: _close()
+		"bounties":
+			if vt > 0.5 and (_act("release") or _act("pause") or _act("back")): _close()
 		"names":
 			if _act("up"): _spin(1)
 			elif _act("down"): _spin(-1)
@@ -307,7 +312,13 @@ func _value(r: String) -> String:
 func menu_tick(rows: Array) -> String:
 	if _act("up"): row = posmod(row - 1, rows.size())
 	elif _act("down"): row = posmod(row + 1, rows.size())
-	elif _act("release"): return rows[row]
+	elif _act("release"):
+		# BOUNTIES opens here, inside menus, so game.gd's pause match needs no new arm
+		if rows[row] == "BOUNTIES":
+			back_to = "pause"
+			_open("bounties")
+			return ""
+		return rows[row]
 	return ""
 
 # ---------------------------------------------------------------- drawing
@@ -423,6 +434,22 @@ func draw() -> void:
 				if r.c: g.draw_string(f, Vector2(W - 100, y), "CLEAR", HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(C_BRONZE, a * 0.95))
 			var pa := (0.75 + 0.25 * sin(vt * 4.0)) * a
 			g.draw_string(f, Vector2(0, 446), "LEFT / RIGHT: WEAPON  ·  PRESS RELEASE", HORIZONTAL_ALIGNMENT_CENTER, W, 10, Color(g.C_HUD, pa))
+		"bounties":
+			_frame(a, 108.0, 470.0)
+			_head("BOUNTIES", a)
+			_caps(186, "%d OF 5 STARS" % bounties.stars(), 11, Color(C_BRONZE, a), 3.0)
+			for i in bounties.GOALS.size():
+				var gl: Dictionary = bounties.GOALS[i]
+				var y := 224.0 + i * 44.0
+				var on: bool = bounties.has(gl.id)
+				if i > 0: g.draw_rect(Rect2(64, y - 30, W - 128, 1), Color(C_BRONZE_DK, a * 0.28))
+				_star(80, y - 4, 8, on, a)
+				_caps_left(100, y, gl.name, 12, Color(g.C_BONE if on else g.C_HUD, a * (1.0 if on else 0.75)), 2.0)
+				var pr: String = bounties.progress(g, gl.id)
+				if pr != "": _caps_left(196, y, pr, 10, Color(C_BRONZE, a * 0.9), 1.0)
+				g.draw_string(f, Vector2(100, y + 16), gl.desc, HORIZONTAL_ALIGNMENT_LEFT, W - 164, 9, Color(g.C_HUD, a * 0.6))
+			var pa2 := (0.75 + 0.25 * sin(vt * 4.0)) * a
+			g.draw_string(f, Vector2(0, 446), "PRESS RELEASE TO GO BACK", HORIZONTAL_ALIGNMENT_CENTER, W, 10, Color(g.C_HUD, pa2))
 		"names":
 			_frame(a, 108.0, 410.0)
 			_head("NEW HIGH SCORE", a)
@@ -440,6 +467,15 @@ func draw() -> void:
 				g.draw_string(f, Vector2(x - 22, 292), NAME_CH[names.ch[k]], HORIZONTAL_ALIGNMENT_CENTER, 44, 34, Color(g.C_BONE, a))
 			g.draw_string(f, Vector2(0, 360), "UP / DOWN: LETTER  ·  RELEASE: NEXT, THEN KEEP", HORIZONTAL_ALIGNMENT_CENTER, W, 9, Color(g.C_HUD, a * 0.55))
 			g.draw_string(f, Vector2(0, 376), "KEYBOARD: TYPE THE LETTERS, ENTER TO KEEP", HORIZONTAL_ALIGNMENT_CENTER, W, 9, Color(g.C_HUD, a * 0.55))
+
+# a five-point star: bronze when the bounty is met (gold stays pickups only), dim when it is not
+func _star(cx: float, cy: float, r: float, on: bool, a: float) -> void:
+	var pts := PackedVector2Array()
+	for i in 10:
+		var ang := -PI / 2.0 + i * PI / 5.0
+		var rr := r * 0.45 if i % 2 else r
+		pts.append(Vector2(cx + cos(ang) * rr, cy + sin(ang) * rr))
+	g.draw_colored_polygon(pts, Color(C_BRONZE if on else C_BRONZE_DK, a * (1.0 if on else 0.45)))
 
 func _head(s: String, a: float) -> void:
 	var f := _font()
