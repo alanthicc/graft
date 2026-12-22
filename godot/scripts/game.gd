@@ -778,6 +778,7 @@ func _ready() -> void:
 		elif a == "--nolitcap": lit_cap = false
 		elif a == "--nohudkey": hud_key = false
 		elif a == "--noenergy": energy_on = false
+		elif a.begins_with("--pilot"): pilot = preload("res://scripts/pilot.gd").new(self, float(a.substr(8)) if a.begins_with("--pilot=") else 0.75)
 		elif a == "--harvest": harvest_on = true   # test only; players use OPTIONS
 		elif a == "--gunfx": gun_fx = true
 		elif a == "--notalonfx": talon_fx = false
@@ -865,6 +866,7 @@ func _ready() -> void:
 			seed, secs, score, stats.deaths, stats.grafts, stats.red_grazes, stats.releases, stats.plates_thrown,
 			stats.kills, stats.broken, stats.shots_peak, stats.medals, stats.medal_score, stats.medal_best, us, peak_parts, cap_shots, cap_parts])
 		print("HIGH ORBIT STAGE t=%.1f events=%d/%d section=%s skipped=%s" % [stage.stage_t, stage.ev_i, stage.events.size(), stage.section, stage.skipped])
+		if pilot != null: print(pilot.report())
 		if weapons.seek_n > 0:
 			print("HIGH ORBIT SEEK fired=%d hit=%d miss=%d hit_dmg=%.1f mean_flight=%.3f" % [weapons.seek_n, weapons.seek_hit, weapons.seek_miss, weapons.seek_dmg, weapons.seek_flight / maxf(1.0, weapons.seek_hit)])
 			print("HIGH ORBIT SEEKMISS %s" % str(weapons.miss_why))
@@ -2363,7 +2365,11 @@ func _danger(p: Vector2) -> float:
 		if f.touch and hits(f, p.x, p.y, 14.0): s += 500.0
 	return s
 
+var pilot = null                       # --pilot[=skill]: flies like a person (scripts/pilot.gd); null = the check bot
 func _bot_input() -> void:
+	if pilot != null:
+		pilot.drive(STEP)
+		return
 	var best := Vector2.ZERO
 	var best_f := false
 	var bs := 1e18
