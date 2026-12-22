@@ -16,8 +16,8 @@ Broken parts (a turret, a shell half: anything with a `parent`) need nothing.
 | Size | Death |
 |---|---|
 | small (up to 58) | white-hot flash, 3 to 10 blasts a little bigger than itself, over in a third of a second |
-| big (58 to 140) | the same with more blasts, the big sound, and a short freeze (`f.big`) |
-| huge (140 and up) | already dead and harmless, it sags and pops for half a second, faster and faster, then the freeze and the explosion |
+| big (58 to 130) | the same with more blasts, the big sound, and a short freeze (`f.big`) |
+| huge (130 and up) | already dead and harmless, it sags and pops for half a second, faster and faster, then the freeze and the explosion |
 | boss | staged, below |
 
 Each death rolls its own pattern (body, ring, slash, cluster, double hit, curl), so no two match. It keeps the enemy's speed.

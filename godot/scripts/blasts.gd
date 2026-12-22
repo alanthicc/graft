@@ -68,7 +68,7 @@ func _shower(x: float, y: float, z: float, n: int) -> void:
 # the build-up (Pat, Dec 22 3:37 PM). One rule for all of them, new ones too: a hull this big does not just go. It has already died: it is
 # paid, it cannot be hit, touch or shoot. What is left stalls and pops along its body, faster and faster, and then the white hit, the
 # freeze and the real explosion. The Ossuary has its own staged death. --quick = without
-const HUGE := 140.0
+const HUGE := 130.0
 const BUILD := 0.56
 const POPS := [0.0, 0.20, 0.36, 0.47]
 var build_on := not OS.get_cmdline_user_args().has("--quick")
