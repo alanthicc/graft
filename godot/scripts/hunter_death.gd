@@ -1,7 +1,8 @@
 extends RefCounted
 # The Hunter's death (Pat, Dec 22 4:30 PM: "B with sashes from C", in the colour of the gun you carry). It freezes as a black shape on the
 # white flash with its heart alight; light runs through its seams and it burns from the tips inward, everything streaming to the heart;
-# a beat of nothing; then the heart bursts and throws the sashes open, burning. Looks only: its own dice, no timing changed. --oldrip = before
+# a beat of nothing; then the heart bursts
+# in the shape of the ship, wings and all (the thrown cloth strips are out: Pat, Dec 22 4:40 PM). Looks only: its own dice, no timing changed. --oldrip = before
 var g
 var on := not OS.get_cmdline_user_args().has("--oldrip")
 var t := -1.0                          # seconds since the hit, -1 = nothing to draw
@@ -18,13 +19,13 @@ var hull: Node2D
 var light: Node2D
 var soft: Texture2D
 var blasts: Array = []
-var strips: Array = []
 var sparks: Array = []
+var waved := false
 const FORM := 0.03                     # the black shape
-const BURST := 0.36
-const END := 1.5
-const FIRE_DT := 0.036
-const SMOKE_DT := 0.08
+const BURST := 0.27
+const END := 1.1
+const FIRE_DT := 0.031
+const SMOKE_DT := 0.06
 const HEART := Vector2(59.5, 79.0)     # where the ship's own spot is on its frames
 
 func _init(game) -> void:
@@ -46,6 +47,7 @@ func _nodes() -> void:
 	hull.draw.connect(_draw_hull)
 	g.add_child(hull)
 	light = Node2D.new()
+	light.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	light.draw.connect(_draw_light)
 	g.add_child(light)
 	var gr := Gradient.new()
@@ -53,8 +55,8 @@ func _nodes() -> void:
 	gr.colors = PackedColorArray([Color(1, 1, 1, 1), Color(1, 1, 1, 0.62), Color(1, 1, 1, 0.16), Color(1, 1, 1, 0)])
 	var q := GradientTexture2D.new()
 	q.gradient = gr
-	q.width = 64
-	q.height = 64
+	q.width = 256
+	q.height = 256
 	q.fill = GradientTexture2D.FILL_RADIAL
 	q.fill_from = Vector2(0.5, 0.5)
 	q.fill_to = Vector2(1.0, 0.5)
@@ -62,7 +64,8 @@ func _nodes() -> void:
 
 func clear() -> void:
 	t = -1.0
-	blasts.clear(); strips.clear(); sparks.clear()
+	blasts.clear(); sparks.clear()
+	waved = false
 	if hull != null:
 		hull.visible = false
 		light.visible = false
@@ -80,16 +83,15 @@ func start(pos: Vector2, k: String, sash: Dictionary) -> void:
 	sheet = sheets[nm]
 	var m: ShaderMaterial = hull.material
 	for e in [["hot", c[0]], ["mid", c[2]], ["deep", c[4]]]: m.set_shader_parameter(e[0], Vector3(e[1].r, e[1].g, e[1].b))
-	var lean := r.randf() * TAU
-	_blast(Vector2.ZERO, 0.0, 96, 0.0)
-	for i in 4:
-		var a := lean + (i + r.randf_range(-0.25, 0.25)) * TAU / 4.0
-		_blast(Vector2.from_angle(a) * r.randf_range(20, 30), 0.03 + 0.02 * i, 54 if i % 2 == 0 else 40, 60.0)
-	_blast(Vector2.from_angle(lean) * 7.0, 0.10, 72, 0.0)
-	for i in 9:
-		strips.append({"a": lean + i / 9.0 * TAU + r.randf_range(-0.25, 0.25), "v": r.randf_range(80, 130), "n": r.randf_range(48, 70),
-			"curl": r.randf_range(-1.5, 1.5), "b": r.randf_range(-0.07, 0.1), "k": "hv_tl" if i % 2 == 0 else "hv_tr", "ph": r.randf() * TAU})
-	for i in 80: sparks.append([r.randf() * TAU, r.randf_range(50, 165), r.randf_range(0.2, 0.5)])
+	_blast(Vector2(0, 2), 0.0, 72, 0.0)
+	for sd in [-1.0, 1.0]:
+		_blast(Vector2(sd * r.randf_range(26, 30), r.randf_range(-6, 0)), 0.016, 54, 60.0)
+		_blast(Vector2(sd * r.randf_range(50, 55), r.randf_range(4, 10)), 0.036, 40, 110.0)
+		_blast(Vector2(sd * r.randf_range(68, 74), r.randf_range(20, 27)), 0.058, 40, 150.0)
+	_blast(Vector2(r.randf_range(-3, 3), -30), 0.03, 40, 90.0)
+	_blast(Vector2(r.randf_range(-4, 4), 32), 0.04, 40, 60.0)
+	_blast(Vector2(r.randf_range(-12, 12), r.randf_range(-4, 8)), 0.085, 54, 0.0)
+	for i in 80: sparks.append([r.randf() * TAU, r.randf_range(50, 190), r.randf_range(0.2, 0.5)])
 
 func _blast(p: Vector2, wait: float, s: int, push: float) -> void:
 	blasts.append([p, wait, s, r.randi() % int(nvar[str(s)]), r.randi() % 4, r.randf() < 0.5, push, r.randi() % 3])
@@ -97,6 +99,9 @@ func _blast(p: Vector2, wait: float, s: int, push: float) -> void:
 func tick(dt: float) -> void:
 	if t < 0.0: return
 	t += dt
+	if t >= BURST and not waved:
+		waved = true
+		g.vfx.wave(at.x, at.y, 0.45)      # a small one of the bosses' shockwave: the scenery bends
 	if t > END: clear()
 
 # called every frame by the game: the top layer follows the clock, and never sits over a menu
@@ -106,7 +111,7 @@ func refresh() -> void:
 	hull.visible = up
 	light.visible = up
 	if not up: return
-	var k := clampf((t - FORM) / (BURST - 0.05 - FORM), 0.0, 1.0)
+	var k := clampf((t - FORM) / (BURST - 0.035 - FORM), 0.0, 1.0)
 	var m: ShaderMaterial = hull.material
 	m.set_shader_parameter("dark", 1.0 if t < FORM else maxf(0.0, 1.0 - (t - FORM) / 0.05))
 	m.set_shader_parameter("k", 0.0 if t < FORM else k * k * 0.35 + k * 0.65)
@@ -140,8 +145,8 @@ func _draw_hull() -> void:
 	if g.tex.has(key): hull.draw_texture(g.tex[key], at - HEART.floor())
 
 func _draw_light() -> void:
-	var k := clampf((t - FORM) / (BURST - 0.05 - FORM), 0.0, 1.0)
-	var beat := 1.0 if t < BURST - 0.045 else 0.45        # it goes quiet just before the burst
+	var k := clampf((t - FORM) / (BURST - 0.035 - FORM), 0.0, 1.0)
+	var beat := 1.0 if t < BURST - 0.035 else 0.4        # it goes quiet just before the burst
 	var R := (24.0 + 20.0 * k) * beat
 	light.draw_texture_rect(soft, Rect2(at - Vector2(R, R), Vector2(R, R) * 2.0), false, Color(c[2], 0.9))
 	light.draw_texture_rect(soft, Rect2(at - Vector2(R, R) * 0.5, Vector2(R, R)), false, Color(c[0], 1.0))
@@ -180,6 +185,10 @@ func draw_under() -> void:
 		if x == null: continue
 		g.draw_set_transform(Vector2(-round(g.pan) + round(p.x), round(p.y)) + g.draw_sk, b[4] * PI / 2.0, Vector2(-1.0 if b[5] else 1.0, 1.0))
 		g.draw_texture_rect_region(sheet, Rect2(x[4], x[5], x[2], x[3]), Rect2(x[0], x[1], x[2], x[3]))
+	if u < 0.05:
+		_back()
+		var R := 46.0 * (1.0 - u / 0.05 * 0.4)
+		g.draw_texture_rect(soft, Rect2(at - Vector2(R, R), Vector2(R, R) * 2.0), false, Color(1, 1, 1, 1.0 - u / 0.05 * 0.6))
 	_back()
 	for s in sparks:
 		if u > s[2]: continue
@@ -190,43 +199,6 @@ func draw_under() -> void:
 		while b2 <= a:
 			g.draw_rect(Rect2((at + v * b2).round(), Vector2.ONE), col)
 			b2 += 1.0
-	for s in strips: _strip(s, u)
-
-func _strip(s: Dictionary, u: float) -> void:
-	# a length of its own cloth: thrown out, curling, slowing, eaten by fire from the loose end
-	var burn := clampf((u - 0.12) * 1.5 + s.b, 0.0, 1.0)
-	if burn >= 0.86: return
-	var tx: Texture2D = g.tex.get(s.k)
-	if tx == null: return
-	var N := 9
-	var p: Vector2 = at + Vector2.from_angle(s.a) * s.v * (1.0 - exp(-u * 5.5)) + Vector2(0, 46.0 * u * u)
-	var a: float = s.a
-	var pts: Array = [p]
-	for j in N:
-		var q := float(j) / N
-		a = s.a + s.curl * q + 0.55 * sin(q * 9.0 + u * 10.0 + s.ph)
-		p -= Vector2.from_angle(a) * s.n / N * minf(1.0, 0.35 + u * 5.0)
-		pts.append(p)
-	var w := tx.get_width() * 0.42
-	var keep := 1.0 - burn
-	for j in N:
-		var ua := float(j) / N
-		var ub := minf(float(j + 1) / N, keep)
-		if ua >= keep: break
-		var A: Vector2 = pts[j]
-		var B: Vector2 = A.lerp(pts[j + 1], (ub - ua) * N)
-		var na: Vector2 = (pts[mini(j + 1, N)] - pts[maxi(j - 1, 0)]).orthogonal().normalized() * w
-		var nb: Vector2 = (pts[mini(j + 2, N)] - pts[j]).orthogonal().normalized() * w
-		g.draw_polygon(PackedVector2Array([A - na, A + na, B + nb, B - nb]), PackedColorArray([Color.WHITE]),
-			PackedVector2Array([Vector2(0, ua), Vector2(1, ua), Vector2(1, ub), Vector2(0, ub)]), tx)
-		if ub >= keep and burn > 0.0:
-			# the burning hem, ragged, with embers coming off it
-			for i in 11:
-				var e := (i / 10.0 - 0.5) * 0.8 * minf(1.0, keep * 1.8)
-				var y := fmod(i * 3.7 + floor(u * 24.0) * 1.3, 3.0)
-				var h := (B + nb * e + (B - A).normalized() * (y - 1.0)).round()
-				g.draw_rect(Rect2(h, Vector2(2, 2)), c[0] if y < 1.0 else (c[1] if y < 2.0 else c[2]))
-			g.draw_texture_rect(soft, Rect2(B - Vector2(12, 12), Vector2(24, 24)), false, Color(c[2], 0.5 * minf(1.0, keep * 1.8)))
 
 func _back() -> void:
 	g.draw_set_transform(Vector2(-round(g.pan), 0) + g.draw_sk)

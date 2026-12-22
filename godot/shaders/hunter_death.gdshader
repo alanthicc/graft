@@ -23,6 +23,8 @@ void fragment() {
 	float f = d / 88.0 + 0.36 * (0.6 * nz(a / 8.0) + 0.4 * nz(a / 3.0) - 0.5);
 	float g = 1.2 - 1.22 * k;
 	if (f > g) discard;
-	if (f > g - 0.09 && k > 0.02) o = mix(mid, hot, (f - g + 0.09) / 0.09);
-	COLOR = vec4(mix(o, vec3(0.035, 0.05, 0.08), dark), 1.0);
+	// the burning edge: a charred band, the gun's colour, then white at the lip
+	float e = (f - g + 0.17) / 0.17;
+	if (e > 0.0 && k > 0.02) o = e < 0.4 ? o * (1.0 - 1.5 * e) : (e < 0.7 ? mix(deep, mid, (e - 0.4) / 0.3) : mix(mid, hot, (e - 0.7) / 0.2));
+	COLOR = vec4(mix(min(o, vec3(1.0)), vec3(0.035, 0.05, 0.08), dark), 1.0);
 }

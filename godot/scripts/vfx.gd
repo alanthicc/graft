@@ -167,6 +167,9 @@ func death_ring(x: float, y: float) -> void:
 	# the shockwave of a boss's bloom: the air itself bends the scenery as it races out (areas.gd, shaders/area_grade.gdshader).
 	# The two drawn circles before it were flat (Pat, Dec 22). Only the Admiral keeps them until it is replaced, and --noarea
 	rings_fx.append({"x": x, "y": y, "a": 0.0, "flat": not g.areas.on or (g.blasts != null and g.blasts.skips(null))})
+# only the bending air, smaller (s) for the player's ship
+func wave(x: float, y: float, s: float) -> void:
+	if g.areas.on: rings_fx.append({"x": x, "y": y, "a": 0.0, "flat": false, "s": s})
 const WAVE := 0.8
 
 func crit_sparks(x: float, y: float, dt: float) -> void:
