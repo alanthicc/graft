@@ -2470,6 +2470,13 @@ const HANG_SLOW := 0.06
 func shot_speed() -> float:
 	return show.shot_k if show != null else hang_k
 
+# the white hit flash (Pat note16) is on every enemy, on the part that was hit (Pat, Dec 22 1:14 PM). Ships with parts
+# (Split Shell, Gunship, Ossuary) set foe_mod part by part. Not the Warden or the Admiral: both are being replaced
+var foe_mod := Color.WHITE
+func hit_mod(f, soft: bool = false) -> Color:
+	if f == null or t - f.hit_t >= 0.035: return Color.WHITE
+	return Color(1.28, 1.26, 1.24) if soft else Color(1.7, 1.65, 1.6)
+
 var hang_cb: Callable                 # the encounter that owns this hang hears how it ended (thrown or let go)
 
 func hang(secs: float, done: Callable = Callable()) -> void:
@@ -3124,7 +3131,7 @@ func _spr(k: String, c: Vector2, sc: float = 1.0, mod: Color = Color.WHITE) -> v
 	var w: float = round(d.w * sc)
 	var h: float = round(d.h * sc)
 	var tl := Vector2(round(c.x - w / 2.0 - d.get("px", 0.0)), round(c.y - h / 2.0 - d.get("py", 0.0)))
-	draw_texture_rect(lt(k), Rect2(tl, Vector2(w, h)), false, mod)
+	draw_texture_rect(lt(k), Rect2(tl, Vector2(w, h)), false, mod * foe_mod)
 
 func spr_flip(k: String, c: Vector2, sc: float = 1.0, mod: Color = Color.WHITE) -> void:
 	# the same sprite mirrored left to right (a mirror is not a rotation: the pixel grid holds)
@@ -3386,12 +3393,12 @@ func _draw() -> void:
 		if f.cache: continue
 		var c3 := Vector2(f.x, f.y)
 		if f.draw_kind == "none": continue
-		elif f.drw.is_valid(): f.drw.call(f)
-		else:
-			# a white hit flash for two frames after each hit, so every shot that lands reads (Pat note16)
-			var hm := Color(1.7, 1.65, 1.6) if t - f.hit_t < 0.035 else Color.WHITE
-			if f.banked: _spr(f.key + str(f.bk + 3), c3, 1.0, hm)
-			else: _spr(f.key, c3, 1.0, hm)
+		# a white hit flash for two frames after each hit, so every shot that lands reads (Pat note16)
+		foe_mod = Color.WHITE if f == boss or f.key.begins_with("bio_r1") else hit_mod(f)
+		if f.drw.is_valid(): f.drw.call(f)
+		elif f.banked: _spr(f.key + str(f.bk + 3), c3)
+		else: _spr(f.key, c3)
+		foe_mod = Color.WHITE
 	_draw_warnings()
 	if hud_key: _hud_backs()   # over the hulls, under the ship, lasers and every enemy bullet, so it never dims a threat
 	_draw_parts()

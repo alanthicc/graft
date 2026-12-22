@@ -829,7 +829,9 @@ func _draw(_e) -> void:
 			var r := (20.0 - i * 2.6) * (0.7 + 0.3 * thr) + 3.0 * sin(clock * 11.0 + en[0] + i)
 			if r > 1.0: g.glow(p - Vector2(0, i * 16.0 * thr), r * 0.6, Color(0.75, 0.67, 1.0, 0.45 * (1.0 - i / 6.0) * (0.5 + thr) * 0.6))
 	# the hull, with any piece sheared off at death cut out of it and drawn falling away on its own
+	g.foe_mod = g.hit_mod(e, true)      # phase 3, when the hull itself is the target: softer, it fills the screen
 	_hull(Vector2.ZERO)
+	g.foe_mod = Color.WHITE
 	_seams(c)
 	if _swaying(): _sway_draw(c)
 	for s in SHEAR:
@@ -849,8 +851,7 @@ func _draw(_e) -> void:
 	for k in ["TL", "BL", "TR", "BR", "AL", "AR"]:
 		if lost.has(k): continue
 		var o = by.get(k)
-		var hit: bool = o != null and not o.dead and o.d.flash > 0.0 and (int(g.t * 60.0) & 3) < 2
-		var mod := Color(1.6, 1.5, 1.4) if hit else Color.WHITE
+		var mod: Color = Color.WHITE if o == null or o.dead else g.hit_mod(o)
 		if not old_oss and yaw.has(k) and g.tex.has("bio_os_%s_y3" % k):
 			g._spr("bio_os_%s_y%d" % [k, _yaw_frame(k)], at(SOCK[k][0], SOCK[k][1]), 1.0, mod)
 		elif not old_oss and kick.has(k) and kick[k] > 0.0:

@@ -319,4 +319,4 @@ func _draw(g, R: Dictionary, s: Dictionary, e) -> void:
 	var sx: float = (k % int(R.columns)) * fw
 	var sy: float = floorf(k / float(R.columns)) * fh
 	var o := Vector2(roundf(c.x), roundf(c.y)) - Vector2(fw / 2.0, fh / 2.0)
-	g.draw_texture_rect_region(tx.atlas, Rect2(o, Vector2(fw, fh)), Rect2(sx, sy, fw, fh))
+	g.draw_texture_rect_region(tx.atlas, Rect2(o, Vector2(fw, fh)), Rect2(sx, sy, fw, fh), g.foe_mod)

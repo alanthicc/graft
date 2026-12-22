@@ -753,6 +753,7 @@ func shell(x: float, o: Dictionary):
 		for sd in ["L", "R"]:
 			var h = g.new_foe("bio_r5_" + sd, x, -70.0, o.get("half_hp", 20.0), 500)
 			h.parent = f
+			f.d["half_" + sd] = h
 			h.touch = false
 			h.draw_kind = "none"
 			h.buds = 6
@@ -830,6 +831,7 @@ func _draw_shell_v4(e, c: Vector2, gap: float) -> void:
 	_shell_light(e, c, "bio_r5n_body")
 	for sd in ["L", "R"]:
 		var cc := c + Vector2(-gap if sd == "L" else gap, 0)
+		g.foe_mod = g.hit_mod(e.d.get("half_" + sd))      # each half flashes on its own
 		if e.d.brk[sd]:
 			var gn: Array = e.d.get("gone_" + sd, [-9.0, 0.0])
 			var ga: float = 1.0 - clampf((g.t - gn[0] - 0.05) / 0.16, 0.0, 1.0)      # it burns away under the blast
@@ -840,7 +842,9 @@ func _draw_shell_v4(e, c: Vector2, gap: float) -> void:
 		else:
 			g._spr("bio_r5n_u" + sd, cc)
 			g._spr("bio_r5n_%s_%02d" % [sd, mini(n, 14)], cc)
+	g.foe_mod = g.hit_mod(e)
 	g._spr("bio_r5n_spine", c)
+	g.foe_mod = Color.WHITE
 	_shell_light(e, c, "bio_r5n_spine")
 
 # the painted orbs and tendons light from the top down to the barrel as it opens (Pat Dec 12: "a glow that fills the line
@@ -1088,7 +1092,7 @@ const MG2_BANDS := [7, 13, 19, 25, 31, 37, 43, 49]
 func _mg2(k: String, o: Vector2, col: int, row: int = 0, mod: Color = Color.WHITE) -> void:
 	# one cell of a Gunship v02 sheet (216x300 at MG_S), drawn at the cell's top left
 	if not g.tex.has(k): return
-	g.draw_texture_rect_region(g.lt(k), Rect2(o, MG2_SIZE), Rect2(Vector2(col, row) * MG2_SIZE, MG2_SIZE), mod)
+	g.draw_texture_rect_region(g.lt(k), Rect2(o, MG2_SIZE), Rect2(Vector2(col, row) * MG2_SIZE, MG2_SIZE), mod * g.foe_mod)
 
 func gunship(x: float, o: Dictionary):
 	x = spread_x(x, 110.0 * MG_S)
@@ -1191,13 +1195,16 @@ func gunship(x: float, o: Dictionary):
 		for i in e.d.tur.size():
 			var tu = e.d.tur[i]
 			if tu.dead or tu.gone: continue
+			g.foe_mod = g.hit_mod(tu)      # each gun flashes on its own
 			_mg2("bio_mg2_turrets", org, tu.d.k, i * 2 + (1 if tu.d.st == "o" else 0))
 			if tu.d.ch > 0.0:
 				var mz: Array = MG.muz[tu.d.st][tu.d.k]
 				g.glow(Vector2(tu.x, tu.y - 10.0 * MG_S) + Vector2(mz[0], mz[1]) * MG_S, (2.0 + tu.d.ch * 3.0) * MG_S, Color(1.0, 0.62, 0.24, 0.25 + 0.4 * tu.d.ch))
 		# Pat note92 ("under the rim"): the housing's ring band and its inner shadow go back over the turrets, so each
 		# gun sits down in its housing and the barrel passes under the rim (tools/godot/gunship_rim.py; --norim for the old)
+		g.foe_mod = g.hit_mod(e)
 		if not OS.get_cmdline_user_args().has("--norim"): _mg2("bio_mg2_rim", org, mini(gone, 7))
+		g.foe_mod = Color.WHITE
 		# the coarse falling armour: only the legacy fall at each band's threshold draws its band
 		for fl in e.d.falls:
 			var band: int = MG2_BANDS.find(int(String(fl.key).trim_prefix("bio_mg_p")) + 1)
