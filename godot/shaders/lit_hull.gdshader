@@ -16,19 +16,7 @@ uniform float lift = 12.0;    // how high above the hull a light sits (lower = m
 uniform float shot_cap = 0.30;   // most that enemy bullets together may add to the paint (99 = no cap, as before)
 uniform float ceil_v = 0.86;     // lit paint never passes this, unless it was painted brighter (99 = no ceiling)
 
-// the area's sun: x, y toward it, strength (0 = none). It rims the side that faces it and lets the far side fall off
-uniform vec3 key = vec3(0.0);
-uniform vec3 key_c = vec3(1.0);
-uniform vec3 amb = vec3(1.0);
-
 void fragment() {
-	if (key.z > 0.0 && SPECULAR_SHININESS.a < 0.5) {
-		float kd = dot(NORMAL.xy, normalize(key.xy + vec2(0.0001)));
-		float sh = smoothstep(0.15, 0.80, -kd);
-		float rm = floor(smoothstep(0.30, 0.85, kd) * 5.0 + 0.5) / 5.0;
-		float body = max(max(COLOR.r, COLOR.g), COLOR.b);
-		COLOR.rgb = COLOR.rgb * amb * (1.0 - 0.42 * sh) + key_c * rm * key.z * (0.10 + 0.55 * body);
-	}
 	if (n > 0 && SPECULAR_SHININESS.a < 0.5) {
 		vec2 p = SCREEN_UV * view;
 		vec3 sum = vec3(0.0);

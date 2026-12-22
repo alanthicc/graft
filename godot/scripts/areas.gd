@@ -1,7 +1,7 @@
 extends RefCounted
 # Colour and light by area (Pat, Dec 21): cold blue orbit, deep wine once the Ossuary falls, an ashen sunrise for the end.
-# The scenery is drawn in its own viewport and coloured by shaders/area_grade.gdshader; the same sun lights the enemy
-# hulls through their normal maps (key light in lit_hull.gdshader). --noarea = before.
+# The scenery is drawn in its own viewport and coloured by shaders/area_grade.gdshader. It never touches the ships: a sun on
+# the enemies was tried and taken off (Pat, Dec 22 12:30 PM: the pale faces looked dirty). --noarea = before.
 var g
 var on := not OS.get_cmdline_user_args().has("--noarea")
 var vp: SubViewport
@@ -11,11 +11,11 @@ var a := 0.0                           # where we are now: 0 orbit, 1 inside, 2 
 var force := -1.0                      # --area=N: test, hold one area
 const AREAS := [
 	{"ramp": [[4, 7, 18], [14, 34, 62], [34, 70, 104], [84, 134, 166]], "haze": [38, 84, 124, 0.20], "hy": 0.37, "hw": 0.10,
-		"sun": [150, 205, 255, 0.55], "at": [0.84, 0.31, 0.26], "gain": 1.5, "key": [0.62, -0.62], "kc": [0.74, 0.90, 1.05], "ks": 0.62, "amb": [0.93, 0.97, 1.02]},
+		"sun": [150, 205, 255, 0.55], "at": [0.84, 0.31, 0.26], "gain": 1.5},
 	{"ramp": [[12, 3, 7], [50, 11, 20], [88, 26, 30], [132, 56, 46]], "haze": [70, 14, 20, 0.16], "hy": 0.98, "hw": 0.30,
-		"sun": [255, 92, 36, 0.40], "at": [0.50, 1.06, 0.55], "gain": 1.45, "key": [0.10, 0.95], "kc": [1.10, 0.62, 0.36], "ks": 0.58, "amb": [1.0, 0.93, 0.90]},
+		"sun": [255, 92, 36, 0.40], "at": [0.50, 1.06, 0.55], "gain": 1.45},
 	{"ramp": [[20, 19, 38], [62, 50, 80], [128, 88, 100], [206, 154, 128]], "haze": [226, 150, 112, 0.34], "hy": 0.34, "hw": 0.11,
-		"sun": [255, 196, 128, 0.85], "at": [0.70, 0.31, 0.30], "gain": 1.5, "key": [0.55, -0.60], "kc": [1.10, 0.88, 0.62], "ks": 0.72, "amb": [0.92, 0.89, 0.95]}]
+		"sun": [255, 196, 128, 0.85], "at": [0.70, 0.31, 0.30], "gain": 1.5}]
 
 func _init(game) -> void:
 	g = game
@@ -81,8 +81,3 @@ func tick(dt: float) -> void:
 	m.set_shader_parameter("haze_w", lerpf(A.hw, B.hw, k))
 	m.set_shader_parameter("gain", lerpf(A.gain, B.gain, k))
 	m.set_shader_parameter("amt", 0.0 if g.mode == "title" else 1.0)
-	var h := g.material as ShaderMaterial
-	if h == null: return
-	h.set_shader_parameter("key", Vector3(lerpf(A.key[0], B.key[0], k), lerpf(A.key[1], B.key[1], k), 0.0 if g.mode == "title" else lerpf(A.ks, B.ks, k)))
-	h.set_shader_parameter("key_c", Vector3(A.kc[0], A.kc[1], A.kc[2]).lerp(Vector3(B.kc[0], B.kc[1], B.kc[2]), k))
-	h.set_shader_parameter("amb", Vector3(A.amb[0], A.amb[1], A.amb[2]).lerp(Vector3(B.amb[0], B.amb[1], B.amb[2]), k))
