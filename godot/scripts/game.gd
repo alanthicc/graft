@@ -911,6 +911,7 @@ func _ready() -> void:
 			seed, secs, score, stats.deaths, stats.grafts, stats.red_grazes, stats.releases, stats.plates_thrown,
 			stats.kills, stats.broken, stats.shots_peak, stats.medals, stats.medal_score, stats.medal_best, us, peak_parts, cap_shots, cap_parts])
 		print("HIGH ORBIT STAGE t=%.1f events=%d/%d section=%s skipped=%s" % [stage.stage_t, stage.ev_i, stage.events.size(), stage.section, stage.skipped])
+		if not blasts.missing.is_empty(): print("HIGH ORBIT BLASTS missing=%s" % ",".join(blasts.missing.keys()))      # docs/explosions.md
 		if pilot != null: print(pilot.report())
 		if weapons.seek_n > 0:
 			print("HIGH ORBIT SEEK fired=%d hit=%d miss=%d hit_dmg=%.1f mean_flight=%.3f" % [weapons.seek_n, weapons.seek_hit, weapons.seek_miss, weapons.seek_dmg, weapons.seek_flight / maxf(1.0, weapons.seek_hit)])
@@ -953,6 +954,7 @@ func _bind_input() -> void:
 
 var frame_at: Array = []                 # test only (--frames, HO-07): game times to save a frame at
 var frame_dir := "/tmp"
+var frame_ms := OS.get_cmdline_user_args().has("--framems")      # name them by the millisecond, for clips
 var frame_busy := false
 
 func _read_input() -> void:
@@ -1132,7 +1134,7 @@ func _frame_save() -> void:
 	frame_busy = true
 	var at: float = frame_at.pop_front()
 	await RenderingServer.frame_post_draw
-	get_viewport().get_texture().get_image().save_png("%s/f_%04d.png" % [frame_dir, int(round(at * 10))])
+	get_viewport().get_texture().get_image().save_png(("%s/f_%06d.png" % [frame_dir, int(round(at * 1000))]) if frame_ms else ("%s/f_%04d.png" % [frame_dir, int(round(at * 10))]))
 	print("frame t=%.1f stage_t=%.1f geo=%.1f" % [t, stage.stage_t if stage != null else -1.0, bg.geo_t if bg != null else -1.0])
 	frame_busy = false
 	if frame_at.is_empty(): get_tree().quit()

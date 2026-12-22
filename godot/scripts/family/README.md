@@ -16,4 +16,5 @@ func spawn(st, a: Array) -> void:
 
 Helpers on `st`: `later(secs, fn)`, `every(f, id, period, offset, fn)`, `at(f, key, u, v)`, `spread_x`,
 `warn(side, y, dur)`, `mg_pt` and the gunship in `stage.gd` as a worked example of a big multi-part enemy.
+Its explosion: one line in `tools/art/fx/blasts/enemies.json`, no code (`docs/explosions.md`; bosses make two calls). `gcheck.sh` fails without it.
 Run `--test` and the bot on seeds 6 and 9 before pushing.

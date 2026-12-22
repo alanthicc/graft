@@ -18,6 +18,9 @@ var wrecks: Array = []                 # the biggest, coming apart before they g
 var sparks: Array = []                 # [x, y, angle, speed, clock, life]
 var clock := 0.0
 var carry := Vector2.ZERO              # the speed of the enemy this explosion belongs to (rolled into every blast of it)
+var linger := 1.0                      # how slowly the smoke of the blasts rolled now goes away (a boss's hangs)
+var falls: Array = []                  # bosses coming apart: [foe, start, seconds, body from the tips in, next pop, pops done, pops]
+var missing := {}                      # enemies that died without body points: the full check fails on them (tools/agent/gcheck.sh)
 var carry_on := not OS.get_cmdline_user_args().has("--still")
 const FIRE_DT := 0.034
 const SMOKE_DT := 0.05
@@ -40,7 +43,7 @@ func _init(game) -> void:
 	on = true
 
 func clear() -> void:
-	wrecks.clear(); live.clear(); dead.clear(); sparks.clear()
+	wrecks.clear(); falls.clear(); live.clear(); dead.clear(); sparks.clear()
 
 # the new sounds are on: the kill plays through sfx.boom, and every blast you see gets its pop
 func sounds() -> bool:
@@ -57,7 +60,7 @@ func _blast(x: float, y: float, wait: float, size: float, vx: float = 0.0, vy: f
 	var s: int = sizes[0]
 	for q in sizes: if absf(q - size) < absf(s - size): s = q
 	var r: RandomNumberGenerator = g.fxr
-	live.append([x, y, vx, vy, clock + wait, s, "f%d_%d_" % [s, r.randi() % int(vars[s][0])], "s%d_%d_" % [s, r.randi() % int(vars[s][1])], r.randi() % 4, r.randf() < 0.5, first, carry.x, carry.y, clock])
+	live.append([x, y, vx, vy, clock + wait, s, "f%d_%d_" % [s, r.randi() % int(vars[s][0])], "s%d_%d_" % [s, r.randi() % int(vars[s][1])], r.randi() % 4, r.randf() < 0.5, first, carry.x, carry.y, clock, linger])
 
 func _shower(x: float, y: float, z: float, n: int) -> void:
 	for i in n: sparks.append([x, y, g.fxr.randf() * TAU, z * g.fxr.randf_range(4.0, 14.0), clock + 0.03, g.fxr.randf_range(0.14, 0.34), carry])
@@ -70,8 +73,80 @@ const BUILD := 0.56
 const POPS := [0.0, 0.20, 0.36, 0.47]
 var build_on := not OS.get_cmdline_user_args().has("--quick")
 
+func _entry(f):
+	return bodies.get("kagura" if f.tag == "kagura" else String(f.key))
+
+# its body as points [x, y, distance from the core 0..1, thickness], from its picture, or from its hit circles when it has no entry
+func _body(f) -> Array:
+	var b = _entry(f)
+	if b != null: return b.body
+	var out: Array = []
+	for i in f.boxes.size(): out.append([f.boxes[i].x, f.boxes[i].y, float(i) / maxf(1.0, f.boxes.size()), f.boxes[i].z * 0.8])
+	return out if not out.is_empty() else [[0.0, 0.0, 0.0, 40.0]]
+
+# ---------------------------------------------------------------- a boss: two calls, any boss (docs/explosions.md)
+
+# fall(boss, seconds): it is beaten and starts coming apart. Blasts close in from its tips to its core, each bigger and sooner than the
+# last, then a breath of nothing. Then the boss's own script calls finale(boss).
+const BREATH := 0.2
+func fall(f, secs: float) -> void:
+	if log_on: print("KILL %s %.3f" % [f.key, g.t])
+	var pts: Array = _body(f).duplicate()
+	pts.sort_custom(func(a, b): return a[2] > b[2])
+	falls.append([f, clock, secs, pts, 0.12, 0, maxi(4, int(secs * 4.6))])
+
+func _tick_falls() -> void:
+	for w in falls:
+		var t: float = clock - w[1]
+		var end: float = w[2] - BREATH
+		if w[5] >= w[6] or t < w[4]: continue
+		var u: float = float(w[5]) / maxf(1.0, w[6] - 1.0)
+		var n: int = w[3].size()
+		var i := clampi(int((u + g.fxr.randf_range(-0.12, 0.12)) * (n - 1)), 0, n - 1)
+		var q: Array = w[3][i]
+		pop(w[0].x + q[0], w[0].y + q[1], lerpf(0.75, 4.2, u * u))
+		w[0].hit_t = g.t               # and the hull blinks with it
+		g.rumble(0.3, 0.05, 0.12)
+		w[5] += 1
+		# the gaps shrink evenly from three times the last one
+		var v: float = float(w[5]) / w[6]
+		w[4] = 0.12 + (end - 0.12) * (1.5 * v - 0.5 * v * v)
+	falls = falls.filter(func(w): return clock - w[1] < w[2] and w[5] < w[6])
+
+# finale(boss): the whole hull white-hot and the boss's long freeze, then fire from the core out along all of it, a few late blasts, and
+# smoke that hangs. Sized by its own body, so a bigger boss is a bigger explosion. Over in 0.7 s: what comes next must stay readable.
+func finale(f) -> void:
+	var r: RandomNumberGenerator = g.fxr
+	falls = falls.filter(func(w): return w[0] != f)
+	var pts := _body(f)
+	var b = _entry(f)
+	var z := _size(f)
+	var c := Vector2(f.x, f.y) + (Vector2(b.core[0], b.core[1]) if b != null else Vector2.ZERO)
+	dead.append([f, clock])
+	linger = 2.3
+	_blast(c.x, c.y, 0.034, 126.0, 0.0, 0.0, true)
+	for i in 5:
+		var a := (i + r.randf_range(0.0, 0.7)) / 5.0 * TAU
+		_blast(c.x + cos(a) * z * 0.28, c.y + sin(a) * z * 0.28, r.randf_range(0.05, 0.13), z * r.randf_range(0.42, 0.6), cos(a) * z * 1.2, sin(a) * z * 1.2)
+	var took: Array = []
+	for q in pts:
+		var rr := maxf(q[3], z * 0.09)
+		var ok := true
+		for w in took: if Vector2(q[0] - w[0], q[1] - w[1]).length() < 0.62 * (rr + w[2]): ok = false
+		if not ok: continue
+		took.append([q[0], q[1], rr])
+		var p := Vector2(f.x + q[0], f.y + q[1])
+		var d := (p - c).normalized()
+		_blast(p.x, p.y, 0.05 + 0.13 * q[2] + r.randf_range(0.0, 0.03), clampf(rr * r.randf_range(3.0, 4.6), 54.0, 126.0), d.x * z * r.randf_range(0.8, 2.2), d.y * z * r.randf_range(0.8, 2.2))
+	for i in 9:
+		var q: Array = pts[r.randi() % pts.size()]
+		_blast(f.x + q[0] + r.randf_range(-0.1, 0.1) * z, f.y + q[1] + r.randf_range(-0.1, 0.1) * z, r.randf_range(0.20, 0.42), r.randf_range(54.0, 100.0), 0.0, 0.0)
+	linger = 1.0
+	_shower(c.x, c.y, minf(z, 200.0), 90)
+	if sounds(): g.sfx.boom("big")
+
 func _size(f) -> float:
-	var b = bodies.get("kagura" if f.tag == "kagura" else String(f.key))
+	var b = _entry(f)
 	if b != null: return b.z
 	var z := 0.0
 	for q in f.boxes: z += q.z * q.z
@@ -104,18 +179,25 @@ func _tick_wrecks(dt: float) -> void:
 	wrecks = keep
 
 # an enemy dies: it goes white-hot whole, then its explosion
+var log_on := OS.get_cmdline_user_args().has("--killlog")      # tools/agent/death_film.sh finds an enemy's death with this
 func kill(f) -> void:
+	if log_on: print("KILL %s %.3f" % ["kagura" if f.tag == "kagura" else String(f.key), g.t])
+	_note(f)
 	if builds(f) and wrecks.size() < 4:
-		var bb = bodies.get("kagura" if f.tag == "kagura" else String(f.key))
+		var bb = _entry(f)
 		var pts: Array = bb.body if bb != null else []
 		if pts.is_empty(): for q in f.boxes: pts.append([q.x, q.y, 0.0, q.z])
 		wrecks.append([f, clock, 0.0, Vector2.ZERO, pts, -9.0, 0, f.vel.limit_length(120.0)])
 		return
 	_go(f)
 
+# an enemy of its own (not a part of a ship, not a thing with no picture) needs body points; its parts pop on their hit circles
+func _note(f) -> void:
+	if _entry(f) == null and f.parent == null and f.value > 0 and not f.cache and f.draw_kind != "none": missing[String(f.key)] = true
+
 func _go(f) -> void:
 	var r: RandomNumberGenerator = g.fxr
-	var b = bodies.get("kagura" if f.tag == "kagura" else String(f.key))
+	var b = _entry(f)
 	var z := 0.0
 	var core := Vector2.ZERO
 	var body: Array = []
@@ -214,12 +296,13 @@ func roll(cx: float, cy: float, z: float, body: Array, at: Vector2, whole: float
 func tick(dt: float) -> void:
 	clock += dt
 	_tick_wrecks(dt)
+	_tick_falls()
 	if sounds():
 		for b in live:
 			if not b[10] and clock >= b[4]:
 				b[10] = true
 				g.sfx.boom("pop", b[0], b[5])
-	live = live.filter(func(b): return clock - b[4] < SMOKE_LAG + 12 * SMOKE_DT)
+	live = live.filter(func(b): return clock - b[4] < SMOKE_LAG + 12 * SMOKE_DT * b[14])
 	dead = dead.filter(func(d): return clock - d[1] < 0.075)
 	sparks = sparks.filter(func(s): return clock - s[4] < s[5])
 
@@ -245,11 +328,11 @@ func draw_smoke() -> void:
 	if not on: return
 	for b in live:
 		var t: float = clock - b[4] - SMOKE_LAG
-		var i := int(t / SMOKE_DT)
+		var i := int(t / (SMOKE_DT * b[14]))
 		if t < 0.0 or i > 11: continue
 		var e := _slide(t + SMOKE_LAG) + 0.02 * t
 		var w := _ride(clock - b[13])
-		_put(b[7] + str(i), b[0] + b[2] * e + b[11] * w, b[1] + b[3] * e + b[12] * w + 16.0 * t, b[8], b[9], Color.WHITE)
+		_put(b[7] + str(i), b[0] + b[2] * e + b[11] * w, b[1] + b[3] * e + b[12] * w + 16.0 * t / b[14], b[8], b[9], Color.WHITE)
 	_back()
 	for w in wrecks:
 		var f = w[0]

@@ -57,6 +57,7 @@ is frozen as the reference for settled rules and numbers.
   rig.json); Godot copies them to `godot/art/rig/` and `godot/data/`.
 - Art: `art/pixel/` sprites plus `manifest.json` (Godot copies into `godot/art/`); cutters in `tools/art/`
   (Blender bank frames in `tools/art/blender/`). Don't commit new raw pictures in `art/gen/`.
+- Every new enemy or boss: its explosion comes from the shared system, `docs/explosions.md`. No private death effects.
 - Notes: `docs/`, `CLAUDE_CHANGES.md` (Claude's change log).
 
 ## Rules Pat set (hold in every mode and every engine)

@@ -69,6 +69,8 @@ for s in ${SEEDS:-6 9}; do
   [ "$err" != 0 ] && fail "bot-$s" "$err errors in $L: $(grep -E 'SCRIPT ERROR|ERROR:' "$L" | grep -vE "$noise" | head -1 | cut -c1-160)"
   sk=$(echo "$stg" | grep -oE 'skipped=\{[^}]*\}' | sed 's/skipped={ *//; s/ *}//')
   [ -n "$sk" ] && fail "bot-$s" "timeline events skipped (no handler): $sk"
+  mb=$(grep -o 'HIGH ORBIT BLASTS missing=.*' "$L" | sed 's/.*missing=//')
+  [ -n "$mb" ] && fail "bot-$s" "no explosion body for: $mb (one line in tools/art/fx/blasts/enemies.json, see docs/explosions.md)"
   if [ "$SECS" -ge 330 ]; then
     [ -z "$clear" ] && fail "bot-$s" "no CLEAR in a whole-stage run"
     ev=$(echo "$stg" | grep -oE 'events=[0-9]+/[0-9]+' | sed 's/events=//')

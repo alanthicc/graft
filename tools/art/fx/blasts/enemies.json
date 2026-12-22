@@ -1,0 +1,11 @@
+{
+  "_": "Every enemy's picture for its death: layers drawn over each other, each a file in godot/art (no .png), or [file, column, row, cell width, cell height] from a sheet. The key is the one given to new_foe. Then: python3 tools/art/fx/blasts/bake.py points",
+  "bio_dv_k": ["bio_dv_k3"],
+  "bio_r4_k": ["bio_r4_k3"],
+  "bio_lc_k": ["bio_lc_k3"],
+  "bio_pod_k": ["bio_pv_0"],
+  "kagura": [["rig/kagura_atlas", 3, 1, 220, 233]],
+  "bio_r5": ["bio_r5n_body", "bio_r5n_L", "bio_r5n_R", "bio_r5n_spine"],
+  "bio_mg": [["bio_mg2_rear", 0, 0, 216, 300], ["bio_mg2_armor", 0, 0, 216, 300]],
+  "bio_b4": ["bio_b4"]
+}

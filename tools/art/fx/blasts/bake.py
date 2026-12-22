@@ -87,11 +87,16 @@ def bake():
     json.dump(dict(sheets=len(sheets),sizes={str(k):list(v) for k,v in SIZES.items()},box=boxes),open(os.path.join(ROOT,'godot','data','blasts.json'),'w'),separators=(',',':')); print(len(boxes),'frames,',len(sheets),'sheets')
 def points():
     from rig import rig
-    A=os.path.join(ROOT,'godot','art'); I=lambda k:Image.open(os.path.join(A,k+'.png')).convert('RGBA'); M={}
-    def cell(k,col,w,h,row=0): return I(k).crop((col*w,row*h,(col+1)*w,(row+1)*h))
-    P={'bio_dv_k':I('bio_dv_k3'),'bio_r4_k':I('bio_r4_k3'),'bio_lc_k':I('bio_lc_k3'),'bio_pod_k':I('bio_pv_0'),'kagura':cell('rig/kagura_atlas',3,220,233,1)}
-    s=I('bio_r5n_body'); [s.alpha_composite(I(k)) for k in ('bio_r5n_L','bio_r5n_R','bio_r5n_spine')]; P['bio_r5']=s
-    s=cell('bio_mg2_rear',0,216,300); s.alpha_composite(cell('bio_mg2_armor',0,216,300)); P['bio_mg']=s
+    A=os.path.join(ROOT,'godot','art'); M={}; P={}
+    for k,layers in json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)),'enemies.json'))).items():
+        if k=='_': continue
+        im=None
+        for l in layers:
+            q=Image.open(os.path.join(A,(l if isinstance(l,str) else l[0])+'.png')).convert('RGBA')
+            if not isinstance(l,str): _,c,r,w,h=l; q=q.crop((c*w,r*h,(c+1)*w,(r+1)*h))
+            if im is None: im=q
+            else: im.alpha_composite(q)
+        P[k]=im
     for k,im in P.items():
         g=rig(im); w,h=im.size; cy,cx=map(float,g['core']); M[k]=dict(z=round(g['size'],1),core=[round(cx-w/2,1),round(cy-h/2,1)],body=[[round(x-w/2,1),round(y-h/2,1),round(d,3),round(r,1)] for x,y,d,r in g['fires']]); print(k,M[k]['z'],len(M[k]['body']))
     json.dump(M,open(os.path.join(ROOT,'godot','data','blast_bodies.json'),'w'),separators=(',',':'))

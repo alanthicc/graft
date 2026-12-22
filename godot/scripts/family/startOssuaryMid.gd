@@ -550,6 +550,7 @@ func _die(_e) -> void:
 	while pl_n < PLATES.size():
 		_plate_off(pl_n, 1.8)
 		pl_n += 1
+	if g.blasts.on: g.blasts.fall(e, DEATH_LEN)      # the blasts close in on its core (scripts/blasts.gd, any boss)
 
 func _dying(dt: float) -> void:
 	die_t += dt
@@ -561,7 +562,7 @@ func _dying(dt: float) -> void:
 		g.part(p.x, p.y, g.rng.randf_range(-10, 10), g.rng.randf_range(-50, -20), 0.5, 5.0, "fire", Color8(255, 154, 60))
 	# the blasts walk across the hull
 	var i := int(floor((die_t - 0.25) / 0.15))
-	if i >= 0 and i < WALK.size() and walk_i != i:
+	if not g.blasts.on and i >= 0 and i < WALK.size() and walk_i != i:
 		walk_i = i
 		var w := at(WALK[i][0], WALK[i][1])
 		g.explode(w.x, w.y, 1.8 if i % 3 == 2 else 1.3)
@@ -577,7 +578,7 @@ func _dying(dt: float) -> void:
 				cu += q[0]; cv += q[1]
 			var c := at(cu / s.P.size(), cv / s.P.size())
 			g.explode(c.x, c.y, 2.0)
-			g.chips(c.x, c.y, 20, 260.0)
+			if not g.blasts.on: g.chips(c.x, c.y, 20, 260.0)
 			g.spark(c.x, c.y, 16, Color8(255, 204, 110), 240.0)
 	for k in shear:
 		var q: Dictionary = shear[k]
@@ -599,12 +600,20 @@ func _dying(dt: float) -> void:
 		g.spark(e.x, e.y, 30, Color8(0xff, 0x9a, 0xc0), 240.0)
 		e.dying = false
 		e.dead = true
+		var bare: bool = g.shots.is_empty()
 		g.clear_shots()
+		if bare and g.blasts.on: g.flash = 0.35      # nothing to wipe: the hull burns white, not the whole screen
 		g.bg.wreck_start(e.x, e.y)       # its burnt hull sinks toward the planet; the eclipse follows
-		for p in [[60, 110], [182, 110], [121, 230]]:
-			var c := at(p[0], p[1])
-			g.explode(c.x, c.y, 2.4)
-		g.explode(e.x, e.y + 10.0, 3.0)
+		if g.blasts.on:
+			g.sfx.play("sx_guardian_death", 1.05, 0.0, 1.0, 4000)
+			g.sfx.duck(0.15, 2.8)
+			g.rumble(1.0, 1.0, 0.9)
+			g.blasts.finale(e)
+		else:
+			for p in [[60, 110], [182, 110], [121, 230]]:
+				var c := at(p[0], p[1])
+				g.explode(c.x, c.y, 2.4)
+			g.explode(e.x, e.y + 10.0, 3.0)
 		g.shake = maxf(g.shake, 1.2)
 		g.hold("boss")
 		g.dim = 0.0
