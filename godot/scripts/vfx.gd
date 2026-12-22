@@ -129,6 +129,7 @@ func blast_sprite(x: float, y: float, k: float, wait: float = 0.0) -> void:
 	q.life = b[1] * b[2]; q.max = q.life; q.wait = wait
 	parts.append(q)
 
+var dying = null                       # the enemy whose blast this is, while damage() asks for it
 func explode(x: float, y: float, k: float = 1.0) -> void:
 	if k >= 3.0:
 		g.sfx.play("sx_guardian_death", 1.05, 0.0, 1.0, 4000)
@@ -138,6 +139,10 @@ func explode(x: float, y: float, k: float = 1.0) -> void:
 	var rs := sqrt(k)
 	if k >= 3.0: g.rumble(1.0, 1.0, 0.9)          # a boss going down
 	elif k >= 1.2: g.rumble(0.3, 0.05, 0.12)      # a big enemy
+	if g.blasts != null and g.blasts.on and g.show == null and not g.blasts.skips(dying):
+		if dying != null: g.blasts.kill(dying)
+		else: g.blasts.pop(x, y, k)
+		return
 	blast_sprite(x, y, k)
 	if k >= 1.2:
 		for i in (2 if k < 2.0 else 4):

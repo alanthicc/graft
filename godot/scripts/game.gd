@@ -394,7 +394,9 @@ func start_victory(bx: float, by: float, boss_t: float) -> void:
 		if not f.dead and not f.gone and f.touch and f.value > 0 and not f.invuln:
 			f.dead = true
 			f.gone = true
+			vfx.dying = f
 			explode(f.x, f.y, 1.4 if f.big else 0.8)
+			vfx.dying = null
 	clear_shots()
 	if not alive:
 		alive = true
@@ -738,6 +740,7 @@ func _ready() -> void:
 	stage = preload("res://scripts/stage.gd").new(self)
 	bg = preload("res://scripts/bg.gd").new(self)
 	areas = preload("res://scripts/areas.gd").new(self)
+	blasts = preload("res://scripts/blasts.gd").new(self)
 	hunter = preload("res://scripts/hunter.gd").new(self)
 	if ResourceLoader.exists("res://scripts/story.gd"): story = load("res://scripts/story.gd").new(self)
 	if ResourceLoader.exists("res://scripts/marks.gd"): marks = load("res://scripts/marks.gd").new(self)
@@ -2005,8 +2008,10 @@ func damage(f: Foe, d: float) -> void:
 			# its blast grows with its health: popcorn pops small, an elite like the Warden goes up big
 			# (bosses and their parts stage their own blasts in on_die). explode() plays the big blast's sound
 			var k := clampf(0.55 + sqrt(f.hp0) * 0.12, 0.55, 2.4)
+			vfx.dying = f
 			explode(f.x, f.y, k)
-			chips(f.x, f.y, int(3 + 5 * k), 110.0 + 60.0 * k)
+			vfx.dying = null
+			if not blasts.on or blasts.skips(f): chips(f.x, f.y, int(3 + 5 * k), 110.0 + 60.0 * k)
 			if k < 1.2: sfx.play("sx_small_kill", 0.85, 0.08, 1.0, 40)
 			if k >= 2.0: sfx.duck(0.3, 1.1)
 		stats.kills += 1
@@ -2307,7 +2312,9 @@ func blast_sprite(x: float, y: float, k: float, wait: float = 0.0) -> void: vfx.
 func explode(x: float, y: float, k: float = 1.0) -> void: vfx.explode(x, y, k)
 func death_ring(x: float, y: float) -> void: vfx.death_ring(x, y)
 func crit_sparks(x: float, y: float, dt: float) -> void: vfx.crit_sparks(x, y, dt)
-func _tick_parts(dt: float) -> void: vfx._tick_parts(dt)
+func _tick_parts(dt: float) -> void:
+	vfx._tick_parts(dt)
+	if blasts != null: blasts.tick(dt)
 func _draw_parts() -> void: vfx._draw_parts()
 func _draw_rings() -> void: vfx._draw_rings()
 
@@ -2473,7 +2480,11 @@ func shot_speed() -> float:
 # the white hit flash (Pat note16) is on every enemy, on the part that was hit (Pat, Dec 22 1:14 PM). Ships with parts
 # (Split Shell, Gunship, Ossuary) set foe_mod part by part. Not the Warden or the Admiral: both are being replaced
 var foe_mod := Color.WHITE
+var white_k := Color.WHITE            # an enemy dying white-hot is drawn through this (blasts.gd)
+var blasts = null                     # the random explosions
+var slice := FileAccess.file_exists("res://data/slice.txt")      # a short test build: the run ends with the Ossuary
 func hit_mod(f, soft: bool = false) -> Color:
+	if white_k != Color.WHITE: return Color.WHITE
 	if f == null or t - f.hit_t >= 0.035: return Color.WHITE
 	return Color(1.28, 1.26, 1.24) if soft else Color(1.7, 1.65, 1.6)
 
@@ -2557,6 +2568,7 @@ func _check(name: String, ok: bool) -> void:
 
 func _reset() -> void:
 	shots.clear(); foes.clear(); bolts.clear(); shards.clear(); lasers.clear(); parts.clear(); cores.clear()
+	if blasts != null: blasts.clear()
 	medals.clear(); coins.clear(); pickups.coin_n = 0; medal_lv = 0; mrng.seed = 1789; popups.clear(); fire_hold = 0.0; atk = {}; atk_done = {}; atk_log = []; rec_t = -1.0; _boss_seen = null; _boss_paid = false; last_boss_bonus = 0
 	hunter.reset()
 	if marks != null: marks.clear()
@@ -3131,7 +3143,7 @@ func _spr(k: String, c: Vector2, sc: float = 1.0, mod: Color = Color.WHITE) -> v
 	var w: float = round(d.w * sc)
 	var h: float = round(d.h * sc)
 	var tl := Vector2(round(c.x - w / 2.0 - d.get("px", 0.0)), round(c.y - h / 2.0 - d.get("py", 0.0)))
-	draw_texture_rect(lt(k), Rect2(tl, Vector2(w, h)), false, mod * foe_mod)
+	draw_texture_rect(lt(k), Rect2(tl, Vector2(w, h)), false, mod * foe_mod * white_k)
 
 func spr_flip(k: String, c: Vector2, sc: float = 1.0, mod: Color = Color.WHITE) -> void:
 	# the same sprite mirrored left to right (a mirror is not a rotation: the pixel grid holds)
@@ -3389,6 +3401,7 @@ func _draw() -> void:
 		if not f.cache: continue
 		if f.drw.is_valid(): f.drw.call(f)   # caches sit under the enemies (the vault draws itself)
 		else: _spr(("st_pod1" if f.hp < f.hp0 * 0.5 else "st_pod0"), Vector2(f.x, f.y), f.scale)
+	blasts.draw_smoke()        # behind every enemy
 	for f in foes:
 		if f.cache: continue
 		var c3 := Vector2(f.x, f.y)
@@ -3402,6 +3415,7 @@ func _draw() -> void:
 	_draw_warnings()
 	if hud_key: _hud_backs()   # over the hulls, under the ship, lasers and every enemy bullet, so it never dims a threat
 	_draw_parts()
+	blasts.draw_fire()
 	if show != null: show.draw_fx()
 	hunter.draw_rags()
 	_draw_rings()

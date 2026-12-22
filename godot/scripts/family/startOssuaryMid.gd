@@ -608,6 +608,10 @@ func _dying(dt: float) -> void:
 		g.dim = 0.0
 		g.boss = null
 		g.drop_medals(e.x, e.y, 22, 170.0)   # the bounty: 22 medals burst from the wreck
+		if g.slice:                       # the short test build ends here, with the real victory
+			st.over = true
+			g.start_victory(e.x, e.y, fight_t)
+			return
 		st.hold_timeline = false
 		# the wreck spills two slow rings of pink seeds, the popcorn holds off, then pods drop in a V
 		var x: float = e.x

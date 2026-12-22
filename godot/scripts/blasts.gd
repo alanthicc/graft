@@ -1,0 +1,226 @@
+extends RefCounted
+# The random explosions (Pat, Dec 22 2:43 PM: "Smoke version for sure"). Every kill rolls its own: a pattern, how many blasts, where, when,
+# how big and which way they are thrown. Lessons kept from Garegga, DaiOuJou, Futari, ZeroRanger and Ikaruga: a white hit first, many
+# small blasts instead of one big one, over fast, torn apart instead of faded, smoke behind everything that matters.
+# Parts: tools/art/fx/blasts/bake.py. Looks only: no fight dice, nothing hits. --oldblast = the single painted ball.
+# Any enemy works, new ones too: with an entry in data/blast_bodies.json the fire can run along its body, without one its hit circles do.
+# Not the Warden or the Admiral: both are being replaced.
+var g
+var on := false
+var tex: Texture2D
+var box := {}
+var sizes: Array = []
+var vars := {}
+var bodies := {}
+var live: Array = []                   # blasts: [x, y, vx, vy, start, size, fire key, smoke key, turn, mirror]
+var dead: Array = []                   # the enemies burning white: [foe, clock]
+var sparks: Array = []                 # [x, y, angle, speed, clock, life]
+var clock := 0.0
+const FIRE_DT := 0.034
+const SMOKE_DT := 0.05
+const SMOKE_LAG := 0.13
+const CAP := 220                       # blasts alive at once; past it the small ones are left out
+const HEAT := [Color8(255, 252, 240), Color8(255, 232, 150), Color8(255, 186, 70), Color8(255, 128, 34), Color8(214, 62, 22), Color8(120, 26, 18)]
+const LIGHT := [0.85, 0.62, 0.36, 0.2, 0.1]
+
+func _init(game) -> void:
+	g = game
+	if OS.get_cmdline_user_args().has("--oldblast") or not ResourceLoader.exists("res://art/blast/sheet0.png"): return
+	tex = load("res://art/blast/sheet0.png")
+	var d: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/blasts.json"))
+	box = d.box
+	for k in d.sizes:
+		sizes.append(int(k))
+		vars[int(k)] = [int(d.sizes[k][0]), int(d.sizes[k][1])]
+	sizes.sort()
+	bodies = JSON.parse_string(FileAccess.get_file_as_string("res://data/blast_bodies.json"))
+	on = true
+
+func clear() -> void:
+	live.clear(); dead.clear(); sparks.clear()
+
+func skips(f) -> bool:
+	if f != null and String(f.key).begins_with("bio_r1"): return true
+	return g.boss != null and str(g.boss.d.get("name", "")).to_upper().contains("ADMIRAL")
+
+# ---------------------------------------------------------------- rolling one
+
+func _blast(x: float, y: float, wait: float, size: float, vx: float = 0.0, vy: float = 0.0) -> void:
+	if live.size() >= CAP or (live.size() > CAP * 0.6 and size < 24.0): return
+	var s: int = sizes[0]
+	for q in sizes: if absf(q - size) < absf(s - size): s = q
+	var r: RandomNumberGenerator = g.fxr
+	live.append([x, y, vx, vy, clock + wait, s, "f%d_%d_" % [s, r.randi() % int(vars[s][0])], "s%d_%d_" % [s, r.randi() % int(vars[s][1])], r.randi() % 4, r.randf() < 0.5])
+
+func _shower(x: float, y: float, z: float, n: int) -> void:
+	for i in n: sparks.append([x, y, g.fxr.randf() * TAU, z * g.fxr.randf_range(4.0, 14.0), clock + 0.03, g.fxr.randf_range(0.14, 0.34)])
+
+# an enemy dies: it goes white-hot whole, then its explosion
+func kill(f) -> void:
+	var r: RandomNumberGenerator = g.fxr
+	var b = bodies.get("kagura" if f.tag == "kagura" else String(f.key))
+	var z := 0.0
+	var core := Vector2.ZERO
+	var body: Array = []
+	if b != null:
+		z = b.z
+		core = Vector2(b.core[0], b.core[1])
+		body = b.body
+	else:
+		for q in f.boxes: z += q.z * q.z
+		z = sqrt(maxf(z, 60.0)) * 1.6
+		for i in f.boxes.size(): body.append([f.boxes[i].x, f.boxes[i].y, float(i) / maxf(1.0, f.boxes.size()), f.boxes[i].z * 0.8])
+	if f.draw_kind != "none" and dead.size() < 24: dead.append([f, clock])
+	roll(f.x + core.x, f.y + core.y, clampf(z, 26.0, 118.0), body, Vector2(f.x, f.y), z)
+
+# a part breaks or a wreck burns: no body, only a blast of this strength (the old explode() sizes)
+func pop(x: float, y: float, k: float) -> void:
+	var z := 46.0 * sqrt(k)
+	if k < 0.8:
+		var r: RandomNumberGenerator = g.fxr
+		_blast(x, y, 0.0, z * r.randf_range(1.0, 1.3))
+		for i in r.randi_range(1, 3):
+			var a := r.randf() * TAU
+			_blast(x + cos(a) * z * 0.4, y + sin(a) * z * 0.4, r.randf_range(0.03, 0.1), z * r.randf_range(0.45, 0.75), cos(a) * z * 2.0, sin(a) * z * 2.0)
+		_shower(x, y, z, 5)
+		return
+	roll(x, y, minf(z, 118.0), [], Vector2.ZERO, z)
+
+func roll(cx: float, cy: float, z: float, body: Array, at: Vector2, whole: float) -> void:
+	var r: RandomNumberGenerator = g.fxr
+	var U := func(a: float, b: float) -> float: return r.randf_range(a, b)
+	var big := z > 58.0
+	var kind := r.randi() % 6
+	if body.size() < 3 and (kind == 0 or kind == 3): kind = [1, 2, 4, 5][r.randi() % 4]
+	var up := 1.0 if big else 1.22       # a small enemy's blast is bigger than the enemy
+	z *= up
+	if big: cy += z * U.call(0.0, 0.18)
+	_blast(cx, cy, 0.034, z * U.call(0.80, 1.12))
+	var lean: float = r.randf() * TAU
+	var e := Vector2.from_angle(lean)
+	match kind:
+		0:   # along the body, from the core outward
+			var T: float = U.call(0.10, 0.20) if big else 0.07
+			var took: Array = []
+			for q in body.slice(1):
+				var rr := maxf(q[3] * U.call(1.2, 1.8), whole * 0.17)
+				var ok := true
+				for w in took: if Vector2(q[0], q[1]).distance_to(Vector2(w[0], w[1])) < 0.62 * (rr + w[2]): ok = false
+				if not ok: continue
+				took.append([q[0], q[1], rr])
+				var p := at + Vector2(q[0], q[1])
+				var a: float = (p - Vector2(cx, cy)).angle() + (1.0 if r.randf() < 0.5 else -1.0) * U.call(0.4, 1.4)
+				_blast(p.x, p.y, 0.045 + q[2] * T + U.call(0.0, 0.02), rr * U.call(2.1, 3.0), cos(a) * z * U.call(0.6, 2.0), sin(a) * z * U.call(0.6, 2.0))
+		1:   # a ring thrown out of one centre
+			var n := r.randi_range(6, 9) if big else r.randi_range(4, 6)
+			var sq: float = U.call(0.65, 1.0)
+			for i in n:
+				var a: float = (i + U.call(0.0, 0.5)) / n * TAU + lean
+				var v := Vector2(cos(a), sin(a) * sq)
+				var R: float = z * U.call(0.28, 0.42)
+				_blast(cx + v.x * R, cy + v.y * R, 0.055 + U.call(0.0, 0.03), z * U.call(0.42, 0.72), v.x * z * U.call(4.0, 7.0), v.y * z * U.call(4.0, 7.0))
+		2:   # a slash through it
+			var n := r.randi_range(4, 6) if big else 3
+			for i in n:
+				for s in [-1.0, 1.0]:
+					var q := (i + 1.0) / n
+					_blast(cx + e.x * s * q * z * U.call(0.7, 0.95), cy + e.y * s * q * z * U.call(0.7, 0.95), 0.045 + q * U.call(0.07, 0.12), z * U.call(0.42, 0.62) * (1.25 - 0.7 * q), e.x * s * z * 3.0, e.y * s * z * 3.0)
+		3:   # all over it, in no order
+			for i in (r.randi_range(8, 12) if big else r.randi_range(4, 5)):
+				var q: Array = body[r.randi() % body.size()]
+				_blast(at.x + q[0] + U.call(-0.1, 0.1) * z, at.y + q[1] + U.call(-0.1, 0.1) * z, U.call(0.04, 0.20 if big else 0.10), z * U.call(0.30, 0.78), U.call(-2.0, 2.0) * z, U.call(-2.0, 2.0) * z)
+		4:   # a second, bigger hit
+			_blast(cx + e.x * z * 0.3, cy + e.y * z * 0.3, U.call(0.11, 0.17), z * U.call(0.95, 1.25), e.x * z * 2.0, e.y * z * 2.0)
+			for i in (r.randi_range(4, 6) if big else 3):
+				var a: float = lean + U.call(-1.5, 1.5)
+				var R: float = z * U.call(0.3, 0.75)
+				_blast(cx + cos(a) * R, cy + sin(a) * R, U.call(0.06, 0.22 if big else 0.12), z * U.call(0.3, 0.55), cos(a) * z * 4.0, sin(a) * z * 4.0)
+		5:   # a curl, one arm or two
+			var n := r.randi_range(8, 11) if big else 5
+			var s := 1.0 if r.randf() < 0.5 else -1.0
+			var arms := 1 if r.randf() < 0.5 else 2
+			var turn: float = U.call(3.3, 4.0)
+			for i in n:
+				var q := (i + 1.0) / n
+				var a: float = lean + s * q * turn + (i % arms) * PI
+				var R := z * (0.18 + 0.70 * q)
+				_blast(cx + cos(a) * R, cy + sin(a) * R, 0.045 + q * 0.13, z * U.call(0.55, 0.70) * (1.15 - 0.55 * q), -sin(a) * s * z * 2.0, cos(a) * s * z * 2.0)
+	_shower(cx, cy, z, r.randi_range(22, 40) if big else r.randi_range(8, 14))
+
+# ---------------------------------------------------------------- clock and drawing
+
+func tick(dt: float) -> void:
+	clock += dt
+	live = live.filter(func(b): return clock - b[4] < SMOKE_LAG + 12 * SMOKE_DT)
+	dead = dead.filter(func(d): return clock - d[1] < 0.09)
+	sparks = sparks.filter(func(s): return clock - s[4] < s[5])
+
+func _put(key: String, x: float, y: float, turn: int, mir: bool, mod: Color) -> void:
+	var q = box.get(key)
+	if q == null: return
+	# quarter turns and mirrors only, about a whole pixel: the pixel grid holds
+	g.draw_set_transform(Vector2(-round(g.pan) + round(x), round(y)) + g.draw_sk, turn * PI / 2.0, Vector2(-1.0 if mir else 1.0, 1.0))
+	g.draw_texture_rect_region(tex, Rect2(q[5], q[6], q[3], q[4]), Rect2(q[1], q[2], q[3], q[4]), mod)
+
+func _back() -> void:
+	g.draw_set_transform(Vector2(-round(g.pan), 0) + g.draw_sk)
+
+func _slide(t: float) -> float:
+	return (1.0 - exp(-t * 8.0)) / 8.0
+
+# under every enemy
+func draw_smoke() -> void:
+	if not on: return
+	for b in live:
+		var t: float = clock - b[4] - SMOKE_LAG
+		var i := int(t / SMOKE_DT)
+		if t < 0.0 or i > 11: continue
+		var e := _slide(t + SMOKE_LAG) + 0.02 * t
+		_put(b[7] + str(i), b[0] + b[2] * e, b[1] + b[3] * e + 16.0 * t, b[8], b[9], Color.WHITE)
+	_back()
+
+func _light(x: float, y: float, r: float, a: float) -> void:
+	var k: int = 24 if r < 34.0 else (48 if r < 62.0 else (80 if r < 102.0 else 128))
+	_put("g%d" % k, x, y, 0, false, Color(1, 1, 1, a))
+
+# over the enemies, under the ship and every bullet
+func draw_fire() -> void:
+	if not on: return
+	# many deaths at once share the light, so a big wipe never whites the field out
+	var n := 0
+	for b in live: if clock - b[4] >= 0.0 and clock - b[4] < FIRE_DT * 5.0: n += 1
+	var dim := clampf(9.0 / maxf(9.0, n), 0.25, 1.0)
+	for d in dead:
+		var f = d[0]
+		var t: float = clock - d[1]
+		var a := clampf(1.0 - (t - 0.034) / 0.056, 0.0, 1.0)
+		_light(f.x, f.y, 110.0 if f.big else 58.0, 0.75 * a * dim)
+		_back()
+		# white-hot: its own drawing, whatever its pose, pushed past white; then only a hot ghost of it
+		g.white_k = Color(40, 37, 31) if t < 0.034 else Color(3.2, 2.0, 1.1, a)
+		if f.drw.is_valid(): f.drw.call(f)
+		elif f.banked: g._spr(f.key + str(f.bk + 3), Vector2(f.x, f.y))
+		elif f.draw_kind != "none": g._spr(f.key, Vector2(f.x, f.y))
+		g.white_k = Color.WHITE
+	for b in live:
+		var t: float = clock - b[4]
+		var i := int(t / FIRE_DT)
+		if t < 0.0 or i > 9: continue
+		var e := _slide(t)
+		var x: float = b[0] + b[2] * e
+		var y: float = b[1] + b[3] * e
+		if i < 5: _light(x, y, b[5] * 1.0, LIGHT[i] * dim)
+		_put(b[6] + str(i), x, y, b[8], b[9], Color.WHITE)
+		if i < 2: _light(x, y, b[5] * 0.5, [0.8, 0.35][i] * dim)
+	_back()
+	for s in sparks:
+		var t: float = clock - s[4]
+		if t < 0.0: continue
+		var v := Vector2.from_angle(s[2])
+		var a := (1.0 - exp(-t * 7.0)) / 7.0 * float(s[3])
+		var b2 := (1.0 - exp(-maxf(0.0, t - 0.035) * 7.0)) / 7.0 * float(s[3])
+		var col: Color = HEAT[mini(5, int(t / float(s[5]) * 6.0))]
+		var k := b2
+		while k <= a:
+			g.draw_rect(Rect2(round(s[0] + v.x * k), round(s[1] + v.y * k), 1, 1), col)
+			k += 1.0

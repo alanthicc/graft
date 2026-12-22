@@ -1092,7 +1092,7 @@ const MG2_BANDS := [7, 13, 19, 25, 31, 37, 43, 49]
 func _mg2(k: String, o: Vector2, col: int, row: int = 0, mod: Color = Color.WHITE) -> void:
 	# one cell of a Gunship v02 sheet (216x300 at MG_S), drawn at the cell's top left
 	if not g.tex.has(k): return
-	g.draw_texture_rect_region(g.lt(k), Rect2(o, MG2_SIZE), Rect2(Vector2(col, row) * MG2_SIZE, MG2_SIZE), mod * g.foe_mod)
+	g.draw_texture_rect_region(g.lt(k), Rect2(o, MG2_SIZE), Rect2(Vector2(col, row) * MG2_SIZE, MG2_SIZE), mod * g.foe_mod * g.white_k)
 
 func gunship(x: float, o: Dictionary):
 	x = spread_x(x, 110.0 * MG_S)
