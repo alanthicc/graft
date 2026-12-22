@@ -32,6 +32,7 @@ func spawn(st, _a: Array) -> void:
 		if not e.d.arrived or e.t > e.hold: return
 		e.x = CX + 7.0 * sin(e.tt * 1.1)               # it stands and writes; the page is what moves
 		e.y = TY + 4.0 * sin(e.tt * 1.9)
+		if st.lean_on: e.bk = clampi(roundi(cos(e.tt * 1.1) * 2.3), -2, 2)      # and it rocks with that drift, slow and heavy (Pat, Dec 22 5:41 PM)
 		_write(st, s, e, dt)
 	# it dies like every other enemy: the shared blast, sized by its health (Pat, Dec 22 12:54 PM: no unique effects on only
 	# some enemies). Only the stage has to hear that the fight is over

@@ -1,4 +1,4 @@
-"""The Ossuary's shot-off guns spin in 32 steps instead of 8 (Pat's play note, Dec 22 5:24 PM: "add more spinning frames"). The 8 painted ones
+"""The Ossuary's two shot-off cannons spin in 32 steps instead of 8 (Pat's play note, Dec 22 5:24 PM: "add more spinning frames"; 5:41 PM: "not the little guns"). The 8 painted ones
 stay where they are in the turn; the 24 between are the same art turned on an enlarged, edge-smoothed copy, one solid pixel each, so
 nothing blurs. usage: python3 tools/godot/ossuary_spin.py    then make_looks.py for the other two looks"""
 import os,json,subprocess,sys,numpy as np
@@ -11,7 +11,7 @@ def epx(a):      # Scale2x: doubles without inventing colours
         c=e(x,y)&~e(x,m)&~e(y,n); o[i::2,j::2][c]=x[c]
     return o
 man=os.path.join(A,'manifest.json'); raw=open(man).read(); M=json.loads(raw); D=M.get('sprites',M); names=[]
-for k in ('TL','BL','TR','BR','AL','AR'):
+for k in ('AL','AR'):
     F=[np.asarray(Image.open(os.path.join(A,f'bio_os_{k}_r{i}.png')).convert('RGBA')) for i in range(8)]
     for i in range(N):
         n=f'bio_os_{k}_s{i}'

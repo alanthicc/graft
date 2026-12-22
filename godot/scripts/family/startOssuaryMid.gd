@@ -210,9 +210,10 @@ func _part_gone(o) -> void:
 	if not arm and not g.blasts.sounds(): g.sfx.play("sx_big_enemy", 0.9, 0.06, 1.1, 70)   # explode() is quiet under 1.2 (Pat's notes, Dec 18)
 	g.sfx.play("bio_snap_big" if arm else "bio_snap", 1.0, 0.06, 1.0, 60)
 	lost.append(k)
+	lost_t[k] = clock
 	var fp := at(FALL[k][0], FALL[k][1])
 	var side: float = FALL[k][2]
-	falls.append({"key": KP + ("bio_os_%s_r" if old_oss else "bio_os_%s_s") % k, "x": fp.x, "y": fp.y,
+	falls.append({"key": KP + ("bio_os_%s_s" if arm and not old_oss else "bio_os_%s_r") % k, "n": 32 if arm and not old_oss else 8, "x": fp.x, "y": fp.y,
 		"vx": side * g.rng.randf_range(30, 45) if arm else side * g.rng.randf_range(55, 80),
 		"vy": g.rng.randf_range(-20, 0) if arm else g.rng.randf_range(-70, -45),
 		"fr": 0.0, "vr": side * (5.0 if arm else 9.0), "life": 2.6, "max": 2.6, "sm": 0.0})
@@ -263,7 +264,7 @@ func _fx(dt: float) -> void:
 		if g.rng.randf() < dt * 5.0:
 			if not embers_on or old_oss: g.smoke(s.x, s.y)
 			else: g.smoke(s.x + (-15.0 if s.x < e.x else 15.0), s.y - 13.0)   # off the outer rim, never over the molten core
-		if g.rng.randf() < dt * 3.0: g.spark(s.x, s.y, 2, Color8(255, 179, 71), 70.0)
+		if g.rng.randf() < dt * 3.0 and _cold(k) < 0.6: g.spark(s.x, s.y, 2, Color8(255, 179, 71), 70.0)
 	for o in by.values():
 		if o.dead: continue
 		var f: float = o.hp / o.hp0
@@ -789,6 +790,12 @@ const DRIP := [Color8(255, 214, 158), Color8(255, 164, 84), Color8(250, 112, 36)
 var embers_on := not OS.get_cmdline_user_args().has("--oldembers")
 var drips: Array = []            # [x, y, vx, vy, age, life, size, cling]: a bead swells on the rim, lets go and falls
 var drip_t := {}
+var lost_t := {}                 # when each gun went: its molten core crusts over and cools (Pat, Dec 22 5:41 PM)
+const COOL_WAIT := 1.5
+const COOL_LEN := 9.0
+func _cold(k: String) -> float:      # 0 molten .. 1 a cinder
+	return clampf((clock - float(lost_t.get(k, clock)) - COOL_WAIT) / COOL_LEN, 0.0, 1.0)
+
 var erng := RandomNumberGenerator.new()
 
 func _flip(key: String, c: Vector2, rate: float, a: float) -> void:
@@ -801,10 +808,17 @@ func _ember_socks() -> void:
 	for k in lost:
 		var s := at(SOCK[k][0], SOCK[k][1])
 		var fl: float = 0.8 + 0.12 * sin(clock * 7.0 + s.x) + 0.08 * sin(clock * 17.0 + s.y)
-		g.glow(s, 25.0, Color(1.0, 0.28, 0.07, 0.30 * fl))
-		g.glow(s, 16.0, Color(1.0, 0.40, 0.10, 0.42 * fl))
-		_flip("bio_os_molten_", s, 7.0, 1.0)
-		g.glow(s + Vector2(0, 1), 5.0, Color(1.0, 0.74, 0.44, 0.60 * fl))
+		var cold := _cold(k)
+		var hot := pow(1.0 - cold, 1.4)
+		if hot > 0.02:
+			g.glow(s, 25.0, Color(1.0, 0.28, 0.07, 0.30 * fl * hot))
+			g.glow(s, 16.0, Color(1.0, 0.40, 0.10, 0.42 * fl * hot))
+		var u := cold * 5.0
+		var lv := int(u)
+		var rate := lerpf(7.0, 1.2, minf(1.0, cold * 1.6))
+		_flip("bio_os_molten_" if lv == 0 else "bio_os_cool%d_" % lv, s, rate, 1.0)
+		if u > lv: _flip("bio_os_cool%d_" % (lv + 1), s, rate, u - lv)
+		if hot > 0.02: g.glow(s + Vector2(0, 1), 5.0, Color(1.0, 0.74, 0.44, 0.60 * fl * hot * hot))
 	for q in drips:
 		var u: float = q[4] / q[5]
 		var col: Color = DRIP[mini(DRIP.size() - 1, int(u * DRIP.size()))]
@@ -822,7 +836,9 @@ func _tick_drips(dt: float) -> void:
 	for k in lost:
 		drip_t[k] = float(drip_t.get(k, 0.0)) - dt
 		if drip_t[k] > 0.0: continue
-		drip_t[k] = erng.randf_range(0.05, 0.16)
+		var cold := _cold(k)
+		drip_t[k] = erng.randf_range(0.05, 0.16) * (1.0 + 9.0 * cold)      # fewer as it crusts, then none
+		if cold > 0.45: continue
 		var s := at(SOCK[k][0], SOCK[k][1])
 		var ox := erng.randf_range(-7.0, 7.0)
 		drips.append([s.x + ox, s.y + sqrt(maxf(0.0, 110.0 - ox * ox)), erng.randf_range(-7.0, 7.0), 8.0, 0.0,
@@ -940,5 +956,5 @@ func _draw_falls() -> void:
 	for q in plate_falls:
 		g._spr(q.key, Vector2(round(q.x), round(q.y)), 1.0, Color(1, 1, 1, minf(1.0, q.life / 1.1 * 2.5)))
 	for q in falls:
-		var n: int = posmod(int(round(q.fr)), 8) if old_oss else posmod(int(round(q.fr * 4.0)), 32)      # 32 steps round (tools/godot/ossuary_spin.py)
+		var n: int = posmod(int(round(q.fr * q.n / 8.0)), q.n)      # the cannons turn in 32 steps (tools/godot/ossuary_spin.py), the little guns in 8
 		g._spr(q.key + str(n), Vector2(round(q.x), round(q.y)), 1.0, Color(1, 1, 1, minf(1.0, q.life / q.max * 3.0)))

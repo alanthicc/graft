@@ -43,7 +43,7 @@ def hang(layer, x, y, z, cx, top, deg, sway=0.0, lift=0.0, pad=0):
             t=int(np.clip(round((X-off)/k+x),0,W-1))
             if 0<=X<o.shape[1] and layer[r,t,3]>100: o[r,X]=layer[r,t]
     return o
-def roll(layer, z, cx, top, deg, lift=0.0, shade=.8, pad=0, hung=128):
+def roll(layer, z, cx, top, deg, lift=0.0, shade=.8, pad=0, hung=128, soft=False):
     """hung: small loose bits below this row (chains, tags, hooks) move whole with the spot they hang from, never squeezed or crumbled"""
     bits=[]; m0=(layer[...,3]>100).astype('u1')
     if hung is not None and deg:
@@ -54,7 +54,7 @@ def roll(layer, z, cx, top, deg, lift=0.0, shade=.8, pad=0, hung=128):
             w=lab==q; c=(cv2.dilate(w.astype('u1'),np.ones((3,3),'u1'))>0)&(m0>0)&~w; ty,tx=np.nonzero(c)
             if not len(tx): ty,tx=[Y0],[np.nonzero(w[Y0])[0].mean()]
             bits.append((w,int(round(np.median([place(u,v,z,cx,top,deg,lift)[0]-u for u,v in zip(tx,ty)]))))); layer[w]=0
-    H,W=layer.shape[:2]; m=layer[...,3]>100; up=lambda a,i: cv2.resize(a,(W*S,H*S),interpolation=i)
+    H,W=layer.shape[:2]; m=layer[...,3]>(6 if soft else 100); up=lambda a,i: cv2.resize(a,(W*S,H*S),interpolation=i)
     Z=up((z+lift).astype('f4'),cv2.INTER_LINEAR); C=up(layer[...,:3].astype('f4'),cv2.INTER_NEAREST); M=up(m.astype('u1'),cv2.INTER_NEAREST)>0; A=up(layer[...,3].astype('f4'),cv2.INTER_NEAREST)
     gy,gx=np.gradient(cv2.GaussianBlur(Z,(0,0),S*1.2)); n=np.dstack([-gx,-gy,np.full_like(Z,1/S)]); n/=np.linalg.norm(n,axis=2,keepdims=True)
     Lt=np.array([-.42,-.55,.72]); Lt/=np.linalg.norm(Lt); l0=np.clip((n*Lt).sum(2),0,1); YY,XX=np.nonzero(M); a=np.radians(deg); ca,sa=np.cos(a),np.sin(a)

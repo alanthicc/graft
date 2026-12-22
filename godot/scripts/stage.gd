@@ -252,6 +252,19 @@ func _popcorn(dt: float) -> void:
 		"sweep": sweep_line(s, 5, 150.0 + (pop_n % 3) * 30.0)
 		_: cross_pair(3)
 
+# the big layered hulls lean into a turn (Pat, Dec 22 5:41 PM; tools/godot/hull_bank_bake.py). Looks only: shots, hit circles and paths stay
+var LEAN: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/hull_bank.json"))
+var lean_on := not OS.get_cmdline_user_args().has("--nolean")
+func _leans(f, k: float, max_k: int) -> void:
+	var up: Callable = f.upd
+	f.upd = func(e, dt):
+		up.call(e, dt)
+		var v: float = e.vel.x      # how it really moved last step: some fights place the ship themselves (helixGunship.gd)
+		e.bk = bank_idx(e, v if absf(v) < 500.0 and lean_on else 0.0, k, max_k, dt)
+
+func _pose(bk: int) -> String:
+	return "" if bk == 0 else ("b%s%d_" % ["l" if bk < 0 else "r", absi(bk)])
+
 # ---------------------------------------------------------------- the small fliers
 
 # a flier on a path(s) -> Vector2, banking with its sideways speed; fire(f) once at fire_at when on view
@@ -779,6 +792,7 @@ func shell(x: float, o: Dictionary):
 					_shell_plate_off(p, sd, p.d.pl[sd], 1.0)
 					p.d.pl[sd] += 1
 			h.after_die = func(q): _shell_half_gone(q.parent, sd)
+	_leans(f, 0.032, 3)
 	return f
 
 func _shell_half_gone(e, sd: String) -> void:
@@ -833,25 +847,26 @@ func _draw_shell(e) -> void:
 		g._spr(q.key, Vector2(round(q.x), round(q.y)), 1.0, Color(1, 1, 1, minf(1.0, q.life / 1.1 * 2.5)))
 
 func _draw_shell_v4(e, c: Vector2, gap: float) -> void:
-	g._spr("bio_r5n_body", c)
-	_shell_light(e, c, "bio_r5n_body")
+	var P := "bio_r5n_" + _pose(e.bk)
+	g._spr(P + "body", c)
+	_shell_light(e, c, P + "body")
 	for sd in ["L", "R"]:
 		var cc := c + Vector2(-gap if sd == "L" else gap, 0)
 		g.foe_mod = g.hit_mod(e.d.get("half_" + sd))      # each half flashes on its own
 		if e.d.brk[sd]:
 			var gn: Array = e.d.get("gone_" + sd, [-9.0, 0.0])
 			var ga: float = 1.0 - clampf((g.t - gn[0] - 0.05) / 0.16, 0.0, 1.0)      # it burns away under the blast
-			if ga > 0.0 and not shell_plates_on: g._spr("bio_r5n_" + sd, cc, 1.0, Color(1, 1, 1, ga))
+			if ga > 0.0 and not shell_plates_on: g._spr(P + sd, cc, 1.0, Color(1, 1, 1, ga))
 			continue
 		var n: int = e.d.pl[sd] if shell_plates_on else 0
-		if n == 0: g._spr("bio_r5n_" + sd, cc)
+		if n == 0: g._spr(P + sd, cc)
 		else:
 			g._spr("bio_r5n_u" + sd, cc)
 			g._spr("bio_r5n_%s_%02d" % [sd, mini(n, 14)], cc)
 	g.foe_mod = g.hit_mod(e)
-	g._spr("bio_r5n_spine", c)
+	g._spr(P + "spine", c)
 	g.foe_mod = Color.WHITE
-	_shell_light(e, c, "bio_r5n_spine")
+	_shell_light(e, c, P + "spine")
 
 # the painted orbs and tendons light from the top down to the barrel as it opens (Pat Dec 12: "a glow that fills the line
 # to the cannon"); a side whose half is gone keeps burning. The front is feathered over a few rows, not a cut line
@@ -867,14 +882,16 @@ func _shell_light(e, c: Vector2, key: String) -> void:
 		var b: bool = e.d.brk[sd]
 		var a: float = (1.0 if b else on) * pulse
 		if a <= 0.0: continue
-		var x0 := 0.0 if sd == "L" else 83.0
+		var mid: float = 83.0 + (0.0 if e.bk == 0 else round(float(LEAN.shell[_pose(e.bk).substr(1, 2)])))      # the spine slides as it leans
+		var x0: float = 0.0 if sd == "L" else mid
+		var wd: float = mid if sd == "L" else 166.0 - mid
 		var front: float = 98.0 if b else lerpf(20.0, 104.0, shell_fill(e.tt))
 		var y := 0.0
 		while y < 98.0:
 			var k := clampf((front - y) / 10.0, 0.0, 1.0)
 			if k <= 0.0: break
 			var h := 98.0 - y if front >= 104.0 or b else 2.0
-			g.draw_texture_rect_region(tx, Rect2(o + Vector2(x0, y), Vector2(83, h)), Rect2(x0, y, 83, h), Color(1.08, 1.5, 1.35, a * k if h < 3.0 else a) if g.tell_on else Color(1, 1, 1, a * k if h < 3.0 else a))
+			g.draw_texture_rect_region(tx, Rect2(o + Vector2(x0, y), Vector2(wd, h)), Rect2(x0, y, wd, h), Color(1.08, 1.5, 1.35, a * k if h < 3.0 else a) if g.tell_on else Color(1, 1, 1, a * k if h < 3.0 else a))
 			y += h
 
 func _draw_shell_veins(e) -> void:
@@ -1168,51 +1185,57 @@ func gunship(x: float, o: Dictionary):
 		var q := mg_phase(e)
 		var ch := 0.0 if q < 0.0 else mg_charge(q)
 		var org := Vector2(round(e.x), round(e.y)) - MG2_SIZE / 2.0
+		var P := "bio_mg2_" + _pose(e.bk)
+		var ld: Dictionary = {} if e.bk == 0 else LEAN.gun[_pose(e.bk).substr(1, 2)]      # how far each mount slides as it leans
+		var sl := func(k: String, i: int) -> Vector2: return Vector2.ZERO if ld.is_empty() else Vector2(round(float(ld[k][i])), 0)
 		for en in MG.engines:
-			var gp := mg_pt(e, en[0], en[1])
+			var gp: Vector2 = mg_pt(e, en[0], en[1]) + sl.call("engines", MG.engines.find(en))
 			var L: float = (8.0 + e.d.thr * 14.0) * MG_S
 			for k in 5:
 				var fk := k / 4.0
 				g.glow(gp - Vector2(0, 1.0 + fk * L * (0.85 + 0.3 * sin(e.t * 31.0 + k * 1.7 + en[0]))), (6.5 - fk * 3.5) * 0.7 * MG_S, Color(1.0, 0.84, 0.63, 0.5 * (1.0 - fk * 0.6) * minf(1.0, e.d.thr)))
-		_mg2("bio_mg2_rear", org, 0)
 		# the cloth: seven bent poses on fixed roots, picked by thrust and age
 		var amp := minf(1.0, 0.35 + e.d.thr * 0.5)
 		var cph: float = e.t * (3.6 + e.d.thr * 1.5)
-		_mg2("bio_mg2_cloth_left", org, clampi(roundi(3.0 + 3.0 * amp * sin(cph)), 0, 6))
-		_mg2("bio_mg2_cloth_right", org, clampi(roundi(3.0 + 3.0 * amp * sin(cph + 0.9)), 0, 6))
+		# the banners hang from behind the shoulder plates (Pat, Dec 22 5:31 PM), so they go under the frame; a row per lean
+		for q2 in [["left", 0.0, 0.0], ["right", 166.0, 0.9]]:
+			var bn: String = "bio_mg2_banner_" + q2[0]
+			if g.tex.has(bn): g.draw_texture_rect_region(g.lt(bn), Rect2(org + Vector2(q2[1], 118), Vector2(50, 82)),
+				Rect2(clampi(roundi(3.0 + 3.0 * amp * sin(cph + q2[2])), 0, 6) * 50, (e.bk + 2) * 82, 50, 82), g.foe_mod * g.white_k)
+		_mg2(P + "rear", org, 0)
 		var gone := 0
 		for th in MG2_BANDS:
 			if e.d.pl < th: break
 			gone += 1
-		_mg2("bio_mg2_armor", org, mini(gone, 7))
-		if g.tex.has("bio_mg2_core"):
-			g.draw_texture_rect(g.tex["bio_mg2_core"], Rect2(org, MG2_SIZE), false, Color(g.C_AMBER if g.tell_on else Color(1.0, 0.62, 0.22), 0.30 + 0.10 * sin(e.t * 3.2) + 0.35 * ch))
+		_mg2(P + "armor", org, mini(gone, 7))
+		if g.tex.has(P + "core"):
+			g.draw_texture_rect(g.tex[P + "core"], Rect2(org, MG2_SIZE), false, Color(g.C_AMBER if g.tell_on else Color(1.0, 0.62, 0.22), 0.30 + 0.10 * sin(e.t * 3.2) + 0.35 * ch))
 		# the seed ports: an amber glow as each opens. The drawn brown door boxes are gone (Pat's note Dec 18 8:03 PM:
 		# "what are these squares... removed here or redone better"); the v02 art carries the ports itself.
 		for i in 3:
 			var pp2: Array = MG.ports[i]
-			var pt := mg_pt(e, pp2[0], pp2[1]).round()
+			var pt: Vector2 = mg_pt(e, pp2[0], pp2[1]).round() + sl.call("ports", i)
 			var op := 0.0 if q < 0.0 else mg_port(q, i)
 			if op > 0.0 and g.tell_on: g.tell(pt + Vector2(0, 3) * MG_S, op, 5.5 * MG_S)
 			elif op > 0.0: g.glow(pt + Vector2(0, 3) * MG_S, (2.0 + op * 3.5) * MG_S, Color(1.0, 0.61, 0.24, op * 0.6))
 		# a short amber cue on the nose fittings before the red dart pair
 		if q >= 3.02 and q < 3.25:
 			for u in [51, 63]:
-				if g.tell_on: g.tell(mg_pt(e, u, 150), smoothstep(3.02, 3.25, q), 4.0 * MG_S)
+				if g.tell_on: g.tell(mg_pt(e, u, 150) + sl.call("nose", int(u > 57)), smoothstep(3.02, 3.25, q), 4.0 * MG_S)
 				else: g.glow(mg_pt(e, u, 150), 2.5 * MG_S, Color(1.0, 0.63, 0.24, smoothstep(3.02, 3.25, q) * 0.72))
 		for i in e.d.tur.size():
 			var tu = e.d.tur[i]
 			if tu.dead or (tu.gone and not e.dead): continue      # its wreck keeps the guns it still had
 			g.foe_mod = g.hit_mod(tu)      # each gun flashes on its own
-			_mg2("bio_mg2_turrets", org, tu.d.k, i * 2 + (1 if tu.d.st == "o" else 0))
+			_mg2("bio_mg2_turrets", org + sl.call("tur", i), tu.d.k, i * 2 + (1 if tu.d.st == "o" else 0))
 			if tu.d.ch > 0.0:
 				var mz: Array = MG.muz[tu.d.st][tu.d.k]
-				if g.tell_on: g.tell(Vector2(tu.x, tu.y - 10.0 * MG_S) + Vector2(mz[0], mz[1]) * MG_S, tu.d.ch, 5.5 * MG_S)
+				if g.tell_on: g.tell(Vector2(tu.x, tu.y - 10.0 * MG_S) + Vector2(mz[0], mz[1]) * MG_S + sl.call("tur", i), tu.d.ch, 5.5 * MG_S)
 				else: g.glow(Vector2(tu.x, tu.y - 10.0 * MG_S) + Vector2(mz[0], mz[1]) * MG_S, (2.0 + tu.d.ch * 3.0) * MG_S, Color(1.0, 0.62, 0.24, 0.25 + 0.4 * tu.d.ch))
 		# Pat note92 ("under the rim"): the housing's ring band and its inner shadow go back over the turrets, so each
 		# gun sits down in its housing and the barrel passes under the rim (tools/godot/gunship_rim.py; --norim for the old)
 		g.foe_mod = g.hit_mod(e)
-		if not OS.get_cmdline_user_args().has("--norim"): _mg2("bio_mg2_rim", org, mini(gone, 7))
+		if not OS.get_cmdline_user_args().has("--norim"): _mg2(P + "rim", org, mini(gone, 7))
 		g.foe_mod = Color.WHITE
 		# the coarse falling armour: only the legacy fall at each band's threshold draws its band
 		for fl in e.d.falls:
@@ -1251,4 +1274,5 @@ func gunship(x: float, o: Dictionary):
 						var mz: Array = MG.muz.o[e.d.k]
 						var b := mg_pt(p, so[0], so[1]) + Vector2(mz[0], mz[1]) * MG_S
 						g.fire(b.x, b.y, g.aim(b.x, b.y), 120.0, false, 1))
+	_leans(f, 0.022, 2)
 	return f
