@@ -1,0 +1,1226 @@
+{
+  "registration": {
+    "version": "Ossuary restart v01",
+    "canvas": [
+      242,
+      331
+    ],
+    "masterCanvas": [
+      618,
+      848
+    ],
+    "hullOrigin": "top left",
+    "hullCenter": [
+      121,
+      165.5
+    ],
+    "sourceScale": [
+      0.39158576051779936,
+      0.3903301886792453
+    ],
+    "phases": {
+      "phase1": [
+        "bio_b4",
+        "bio_b4_AL",
+        "bio_b4_AR",
+        "bio_b4_TL",
+        "bio_b4_TR",
+        "bio_b4_BL",
+        "bio_b4_BR"
+      ],
+      "phase2": [
+        "bio_b4",
+        "bio_b4_AL",
+        "bio_b4_AR"
+      ],
+      "phase3": [
+        "bio_os_B",
+        "bio_os_p1",
+        "bio_os_p0"
+      ],
+      "phase3_damaged": [
+        "bio_osd_B",
+        "bio_osd_p1",
+        "bio_osd_p0"
+      ],
+      "p1_partial": [
+        "bio_b4",
+        "bio_b4_AL",
+        "bio_b4_AR",
+        "bio_b4_TR",
+        "bio_b4_BL",
+        "bio_b4_BR"
+      ],
+      "p2_partial": [
+        "bio_b4",
+        "bio_b4_AR"
+      ],
+      "p3_lower_off": [
+        "bio_osd_B",
+        "bio_osd_p1"
+      ],
+      "p3_bare": [
+        "bio_osd_B"
+      ]
+    },
+    "weapons": {
+      "TL": {
+        "overlay": "native/bio_b4_TL.png",
+        "pivotHullPx": [
+          43.858,
+          98.363
+        ],
+        "muzzleHullPx": [
+          44.249,
+          91.337
+        ],
+        "neutralAngleFromDownDeg": 0.0,
+        "socketHullPx": [
+          43.858,
+          98.363
+        ],
+        "hitCenterHullPx": [
+          43.858,
+          98.363
+        ],
+        "hitRadius": 17,
+        "barrelArtType": "front-facing rotary insert",
+        "tumblePivotHullPx": [
+          44,
+          98
+        ],
+        "tumbleCanvas": [
+          44,
+          44
+        ],
+        "tumbleR0": "native/bio_os_TL_r0.png",
+        "pivotSprite": "parts/weapon_TL_pivot.png",
+        "pivotSpriteCanvas": [
+          59,
+          59
+        ],
+        "pivotSpritePivotPx": [
+          28.858,
+          29.363
+        ],
+        "attachedYawStatus": "candidate; runtime range pending Claude"
+      },
+      "TR": {
+        "overlay": "native/bio_b4_TR.png",
+        "pivotHullPx": [
+          205.974,
+          98.363
+        ],
+        "muzzleHullPx": [
+          206.366,
+          91.337
+        ],
+        "neutralAngleFromDownDeg": 0.0,
+        "socketHullPx": [
+          205.974,
+          98.363
+        ],
+        "hitCenterHullPx": [
+          205.974,
+          98.363
+        ],
+        "hitRadius": 17,
+        "barrelArtType": "front-facing rotary insert",
+        "tumblePivotHullPx": [
+          206,
+          98
+        ],
+        "tumbleCanvas": [
+          44,
+          44
+        ],
+        "tumbleR0": "native/bio_os_TR_r0.png",
+        "pivotSprite": "parts/weapon_TR_pivot.png",
+        "pivotSpriteCanvas": [
+          59,
+          59
+        ],
+        "pivotSpritePivotPx": [
+          28.974,
+          29.363
+        ],
+        "attachedYawStatus": "candidate; runtime range pending Claude"
+      },
+      "BL": {
+        "overlay": "native/bio_b4_BL.png",
+        "pivotHullPx": [
+          43.858,
+          165.89
+        ],
+        "muzzleHullPx": [
+          44.249,
+          161.987
+        ],
+        "neutralAngleFromDownDeg": 0.0,
+        "socketHullPx": [
+          43.858,
+          165.89
+        ],
+        "hitCenterHullPx": [
+          43.858,
+          165.89
+        ],
+        "hitRadius": 17,
+        "barrelArtType": "front-facing rotary insert",
+        "tumblePivotHullPx": [
+          44,
+          166
+        ],
+        "tumbleCanvas": [
+          44,
+          44
+        ],
+        "tumbleR0": "native/bio_os_BL_r0.png",
+        "pivotSprite": "parts/weapon_BL_pivot.png",
+        "pivotSpriteCanvas": [
+          59,
+          59
+        ],
+        "pivotSpritePivotPx": [
+          28.858,
+          28.89
+        ],
+        "attachedYawStatus": "candidate; runtime range pending Claude"
+      },
+      "BR": {
+        "overlay": "native/bio_b4_BR.png",
+        "pivotHullPx": [
+          205.974,
+          165.89
+        ],
+        "muzzleHullPx": [
+          206.366,
+          161.987
+        ],
+        "neutralAngleFromDownDeg": 0.0,
+        "socketHullPx": [
+          205.974,
+          165.89
+        ],
+        "hitCenterHullPx": [
+          205.974,
+          165.89
+        ],
+        "hitRadius": 17,
+        "barrelArtType": "front-facing rotary insert",
+        "tumblePivotHullPx": [
+          206,
+          166
+        ],
+        "tumbleCanvas": [
+          44,
+          44
+        ],
+        "tumbleR0": "native/bio_os_BR_r0.png",
+        "pivotSprite": "parts/weapon_BR_pivot.png",
+        "pivotSpriteCanvas": [
+          59,
+          59
+        ],
+        "pivotSpritePivotPx": [
+          28.974,
+          28.89
+        ],
+        "attachedYawStatus": "candidate; runtime range pending Claude"
+      },
+      "AL": {
+        "overlay": "native/bio_b4_AL.png",
+        "pivotHullPx": [
+          56.78,
+          215.853
+        ],
+        "muzzleHullPx": [
+          19.579,
+          307.971
+        ],
+        "neutralAngleFromDownDeg": -21.991,
+        "socketHullPx": [
+          56.78,
+          215.853
+        ],
+        "hitCenterHullPx": [
+          37.201,
+          261.521
+        ],
+        "hitRadius": 24,
+        "barrelArtType": "in-plane articulated cannon",
+        "tumblePivotHullPx": [
+          47,
+          255
+        ],
+        "tumbleCanvas": [
+          130,
+          130
+        ],
+        "tumbleR0": "native/bio_os_AL_r0.png",
+        "pivotSprite": "parts/weapon_AL_pivot.png",
+        "pivotSpriteCanvas": [
+          227,
+          227
+        ],
+        "pivotSpritePivotPx": [
+          112.78,
+          112.853
+        ],
+        "attachedYawStatus": "candidate; runtime range pending Claude"
+      },
+      "AR": {
+        "overlay": "native/bio_b4_AR.png",
+        "pivotHullPx": [
+          191.877,
+          215.853
+        ],
+        "muzzleHullPx": [
+          230.644,
+          307.971
+        ],
+        "neutralAngleFromDownDeg": 22.823,
+        "socketHullPx": [
+          191.877,
+          215.853
+        ],
+        "hitCenterHullPx": [
+          212.239,
+          261.521
+        ],
+        "hitRadius": 24,
+        "barrelArtType": "in-plane articulated cannon",
+        "tumblePivotHullPx": [
+          202,
+          255
+        ],
+        "tumbleCanvas": [
+          130,
+          130
+        ],
+        "tumbleR0": "native/bio_os_AR_r0.png",
+        "pivotSprite": "parts/weapon_AR_pivot.png",
+        "pivotSpriteCanvas": [
+          229,
+          229
+        ],
+        "pivotSpritePivotPx": [
+          113.877,
+          113.853
+        ],
+        "attachedYawStatus": "candidate; runtime range pending Claude"
+      }
+    },
+    "faceAnchorsHullPx": {
+      "left": [
+        95.547,
+        129.59
+      ],
+      "center": [
+        126.091,
+        128.419
+      ],
+      "right": [
+        157.417,
+        129.59
+      ],
+      "mouth": [
+        126.091,
+        155.351
+      ]
+    },
+    "plateAnchorsHullPx": {
+      "p0": [
+        126.091,
+        224.05
+      ],
+      "p1": [
+        126.091,
+        183.455
+      ]
+    },
+    "enginePlumeHullPx": [
+      [
+        83.799,
+        48.791
+      ],
+      [
+        173.472,
+        48.401
+      ]
+    ],
+    "deathShearCandidatesHullPx": {
+      "SL": [
+        [
+          22,
+          74
+        ],
+        [
+          32,
+          49
+        ],
+        [
+          62,
+          31
+        ],
+        [
+          92,
+          53
+        ],
+        [
+          85,
+          90
+        ],
+        [
+          53,
+          100
+        ],
+        [
+          29,
+          97
+        ]
+      ],
+      "SR": [
+        [
+          155,
+          47
+        ],
+        [
+          180,
+          47
+        ],
+        [
+          190,
+          55
+        ],
+        [
+          190,
+          68
+        ],
+        [
+          223,
+          75
+        ],
+        [
+          224,
+          91
+        ],
+        [
+          197,
+          101
+        ],
+        [
+          156,
+          90
+        ]
+      ],
+      "KL": [
+        [
+          101,
+          239
+        ],
+        [
+          149,
+          239
+        ],
+        [
+          140,
+          265
+        ],
+        [
+          126,
+          289
+        ],
+        [
+          114,
+          270
+        ]
+      ]
+    },
+    "p3CoreHitRadius": 26,
+    "ornaments": {
+      "hair_left": {
+        "source": "masters/hair_left.png",
+        "native": "parts/hair_left.png",
+        "rootHullPx": [
+          126.091,
+          97.192
+        ]
+      },
+      "hair_right": {
+        "source": "masters/hair_right.png",
+        "native": "parts/hair_right.png",
+        "rootHullPx": [
+          126.091,
+          97.192
+        ]
+      },
+      "cloth_left": {
+        "source": "masters/cloth_left.png",
+        "native": "parts/cloth_left.png",
+        "rootHullPx": [
+          75.968,
+          145.593
+        ]
+      },
+      "cloth_right": {
+        "source": "masters/cloth_right.png",
+        "native": "parts/cloth_right.png",
+        "rootHullPx": [
+          175.039,
+          145.593
+        ]
+      },
+      "trinket_left": {
+        "source": "masters/trinket_left.png",
+        "native": "parts/trinket_left.png",
+        "rootHullPx": [
+          74.401,
+          103.438
+        ]
+      },
+      "trinket_right": {
+        "source": "masters/trinket_right.png",
+        "native": "parts/trinket_right.png",
+        "rootHullPx": [
+          173.864,
+          103.438
+        ]
+      }
+    },
+    "accessoryLayerOrder": [
+      "cloth_left",
+      "cloth_right",
+      "hair_left",
+      "hair_right",
+      "trinket_left",
+      "trinket_right"
+    ],
+    "legacyContract": "https://github.com/alanthicc/graft/issues/17#issuecomment-7932023316",
+    "rotationDiscussion": "https://github.com/alanthicc/graft/issues/17#issuecomment-7932082890",
+    "note": "New art coordinates differ substantially from legacy; retarget render/emitters and validate combat before integration. Native source overlays use fixed real pivots; candidate yaw previews are art-only."
+  },
+  "archiveSHA256": "ee31584d0194da931ab91bc51b98b28d132b04501b736bded7174f9edeced7b0",
+  "tumble": {
+    "TL": {
+      "size": [
+        44,
+        44
+      ],
+      "center": [
+        22.0,
+        22.0
+      ],
+      "clockwiseDegrees": [
+        0,
+        45,
+        90,
+        135,
+        180,
+        225,
+        270,
+        315
+      ]
+    },
+    "TR": {
+      "size": [
+        44,
+        44
+      ],
+      "center": [
+        22.0,
+        22.0
+      ],
+      "clockwiseDegrees": [
+        0,
+        45,
+        90,
+        135,
+        180,
+        225,
+        270,
+        315
+      ]
+    },
+    "BL": {
+      "size": [
+        44,
+        44
+      ],
+      "center": [
+        22.0,
+        22.0
+      ],
+      "clockwiseDegrees": [
+        0,
+        45,
+        90,
+        135,
+        180,
+        225,
+        270,
+        315
+      ]
+    },
+    "BR": {
+      "size": [
+        44,
+        44
+      ],
+      "center": [
+        22.0,
+        22.0
+      ],
+      "clockwiseDegrees": [
+        0,
+        45,
+        90,
+        135,
+        180,
+        225,
+        270,
+        315
+      ]
+    },
+    "AL": {
+      "size": [
+        130,
+        130
+      ],
+      "center": [
+        65.0,
+        65.0
+      ],
+      "clockwiseDegrees": [
+        0,
+        45,
+        90,
+        135,
+        180,
+        225,
+        270,
+        315
+      ]
+    },
+    "AR": {
+      "size": [
+        130,
+        130
+      ],
+      "center": [
+        65.0,
+        65.0
+      ],
+      "clockwiseDegrees": [
+        0,
+        45,
+        90,
+        135,
+        180,
+        225,
+        270,
+        315
+      ]
+    }
+  },
+  "yaw": {
+    "TL": [
+      {
+        "degrees": -45,
+        "file": "poses/aim_TL_-45.png",
+        "pivotPx": [
+          28.858,
+          29.363
+        ],
+        "muzzleHullPx": [
+          39.166,
+          93.118
+        ]
+      },
+      {
+        "degrees": -30,
+        "file": "poses/aim_TL_-30.png",
+        "pivotPx": [
+          28.858,
+          29.363
+        ],
+        "muzzleHullPx": [
+          40.684,
+          92.083
+        ]
+      },
+      {
+        "degrees": -15,
+        "file": "poses/aim_TL_-15.png",
+        "pivotPx": [
+          28.858,
+          29.363
+        ],
+        "muzzleHullPx": [
+          42.417,
+          91.475
+        ]
+      },
+      {
+        "degrees": 0,
+        "file": "poses/aim_TL_+00.png",
+        "pivotPx": [
+          28.858,
+          29.363
+        ],
+        "muzzleHullPx": [
+          44.249,
+          91.337
+        ]
+      },
+      {
+        "degrees": 15,
+        "file": "poses/aim_TL_+15.png",
+        "pivotPx": [
+          28.858,
+          29.363
+        ],
+        "muzzleHullPx": [
+          46.054,
+          91.678
+        ]
+      },
+      {
+        "degrees": 30,
+        "file": "poses/aim_TL_+30.png",
+        "pivotPx": [
+          28.858,
+          29.363
+        ],
+        "muzzleHullPx": [
+          47.71,
+          92.474
+        ]
+      },
+      {
+        "degrees": 45,
+        "file": "poses/aim_TL_+45.png",
+        "pivotPx": [
+          28.858,
+          29.363
+        ],
+        "muzzleHullPx": [
+          49.103,
+          93.671
+        ]
+      }
+    ],
+    "TR": [
+      {
+        "degrees": -45,
+        "file": "poses/aim_TR_-45.png",
+        "pivotPx": [
+          28.974,
+          29.363
+        ],
+        "muzzleHullPx": [
+          201.283,
+          93.118
+        ]
+      },
+      {
+        "degrees": -30,
+        "file": "poses/aim_TR_-30.png",
+        "pivotPx": [
+          28.974,
+          29.363
+        ],
+        "muzzleHullPx": [
+          202.8,
+          92.082
+        ]
+      },
+      {
+        "degrees": -15,
+        "file": "poses/aim_TR_-15.png",
+        "pivotPx": [
+          28.974,
+          29.363
+        ],
+        "muzzleHullPx": [
+          204.534,
+          91.475
+        ]
+      },
+      {
+        "degrees": 0,
+        "file": "poses/aim_TR_+00.png",
+        "pivotPx": [
+          28.974,
+          29.363
+        ],
+        "muzzleHullPx": [
+          206.366,
+          91.337
+        ]
+      },
+      {
+        "degrees": 15,
+        "file": "poses/aim_TR_+15.png",
+        "pivotPx": [
+          28.974,
+          29.363
+        ],
+        "muzzleHullPx": [
+          208.171,
+          91.678
+        ]
+      },
+      {
+        "degrees": 30,
+        "file": "poses/aim_TR_+30.png",
+        "pivotPx": [
+          28.974,
+          29.363
+        ],
+        "muzzleHullPx": [
+          209.826,
+          92.474
+        ]
+      },
+      {
+        "degrees": 45,
+        "file": "poses/aim_TR_+45.png",
+        "pivotPx": [
+          28.974,
+          29.363
+        ],
+        "muzzleHullPx": [
+          211.219,
+          93.672
+        ]
+      }
+    ],
+    "BL": [
+      {
+        "degrees": -45,
+        "file": "poses/aim_BL_-45.png",
+        "pivotPx": [
+          28.858,
+          28.89
+        ],
+        "muzzleHullPx": [
+          41.375,
+          162.854
+        ]
+      },
+      {
+        "degrees": -30,
+        "file": "poses/aim_BL_-30.png",
+        "pivotPx": [
+          28.858,
+          28.89
+        ],
+        "muzzleHullPx": [
+          42.245,
+          162.314
+        ]
+      },
+      {
+        "degrees": -15,
+        "file": "poses/aim_BL_-15.png",
+        "pivotPx": [
+          28.858,
+          28.89
+        ],
+        "muzzleHullPx": [
+          43.226,
+          162.019
+        ]
+      },
+      {
+        "degrees": 0,
+        "file": "poses/aim_BL_+00.png",
+        "pivotPx": [
+          28.858,
+          28.89
+        ],
+        "muzzleHullPx": [
+          44.249,
+          161.987
+        ]
+      },
+      {
+        "degrees": 15,
+        "file": "poses/aim_BL_+15.png",
+        "pivotPx": [
+          28.858,
+          28.89
+        ],
+        "muzzleHullPx": [
+          45.246,
+          162.221
+        ]
+      },
+      {
+        "degrees": 30,
+        "file": "poses/aim_BL_+30.png",
+        "pivotPx": [
+          28.858,
+          28.89
+        ],
+        "muzzleHullPx": [
+          46.148,
+          162.705
+        ]
+      },
+      {
+        "degrees": 45,
+        "file": "poses/aim_BL_+45.png",
+        "pivotPx": [
+          28.858,
+          28.89
+        ],
+        "muzzleHullPx": [
+          46.894,
+          163.407
+        ]
+      }
+    ],
+    "BR": [
+      {
+        "degrees": -45,
+        "file": "poses/aim_BR_-45.png",
+        "pivotPx": [
+          28.974,
+          28.89
+        ],
+        "muzzleHullPx": [
+          203.491,
+          162.853
+        ]
+      },
+      {
+        "degrees": -30,
+        "file": "poses/aim_BR_-30.png",
+        "pivotPx": [
+          28.974,
+          28.89
+        ],
+        "muzzleHullPx": [
+          204.362,
+          162.314
+        ]
+      },
+      {
+        "degrees": -15,
+        "file": "poses/aim_BR_-15.png",
+        "pivotPx": [
+          28.974,
+          28.89
+        ],
+        "muzzleHullPx": [
+          205.342,
+          162.019
+        ]
+      },
+      {
+        "degrees": 0,
+        "file": "poses/aim_BR_+00.png",
+        "pivotPx": [
+          28.974,
+          28.89
+        ],
+        "muzzleHullPx": [
+          206.366,
+          161.987
+        ]
+      },
+      {
+        "degrees": 15,
+        "file": "poses/aim_BR_+15.png",
+        "pivotPx": [
+          28.974,
+          28.89
+        ],
+        "muzzleHullPx": [
+          207.363,
+          162.221
+        ]
+      },
+      {
+        "degrees": 30,
+        "file": "poses/aim_BR_+30.png",
+        "pivotPx": [
+          28.974,
+          28.89
+        ],
+        "muzzleHullPx": [
+          208.265,
+          162.706
+        ]
+      },
+      {
+        "degrees": 45,
+        "file": "poses/aim_BR_+45.png",
+        "pivotPx": [
+          28.974,
+          28.89
+        ],
+        "muzzleHullPx": [
+          209.011,
+          163.407
+        ]
+      }
+    ]
+  },
+  "accessory": {
+    "hair_left": [
+      {
+        "degrees": -6,
+        "rootHullPx": [
+          126.091,
+          97.192
+        ],
+        "file": "poses/hair_left_-06.png"
+      },
+      {
+        "degrees": -3,
+        "rootHullPx": [
+          126.091,
+          97.192
+        ],
+        "file": "poses/hair_left_-03.png"
+      },
+      {
+        "degrees": 0,
+        "rootHullPx": [
+          126.091,
+          97.192
+        ],
+        "file": "poses/hair_left_+00.png"
+      },
+      {
+        "degrees": 3,
+        "rootHullPx": [
+          126.091,
+          97.192
+        ],
+        "file": "poses/hair_left_+03.png"
+      },
+      {
+        "degrees": 6,
+        "rootHullPx": [
+          126.091,
+          97.192
+        ],
+        "file": "poses/hair_left_+06.png"
+      }
+    ],
+    "hair_right": [
+      {
+        "degrees": -6,
+        "rootHullPx": [
+          126.091,
+          97.192
+        ],
+        "file": "poses/hair_right_-06.png"
+      },
+      {
+        "degrees": -3,
+        "rootHullPx": [
+          126.091,
+          97.192
+        ],
+        "file": "poses/hair_right_-03.png"
+      },
+      {
+        "degrees": 0,
+        "rootHullPx": [
+          126.091,
+          97.192
+        ],
+        "file": "poses/hair_right_+00.png"
+      },
+      {
+        "degrees": 3,
+        "rootHullPx": [
+          126.091,
+          97.192
+        ],
+        "file": "poses/hair_right_+03.png"
+      },
+      {
+        "degrees": 6,
+        "rootHullPx": [
+          126.091,
+          97.192
+        ],
+        "file": "poses/hair_right_+06.png"
+      }
+    ],
+    "cloth_left": [
+      {
+        "degrees": -6,
+        "rootHullPx": [
+          75.968,
+          145.593
+        ],
+        "file": "poses/cloth_left_-06.png"
+      },
+      {
+        "degrees": -3,
+        "rootHullPx": [
+          75.968,
+          145.593
+        ],
+        "file": "poses/cloth_left_-03.png"
+      },
+      {
+        "degrees": 0,
+        "rootHullPx": [
+          75.968,
+          145.593
+        ],
+        "file": "poses/cloth_left_+00.png"
+      },
+      {
+        "degrees": 3,
+        "rootHullPx": [
+          75.968,
+          145.593
+        ],
+        "file": "poses/cloth_left_+03.png"
+      },
+      {
+        "degrees": 6,
+        "rootHullPx": [
+          75.968,
+          145.593
+        ],
+        "file": "poses/cloth_left_+06.png"
+      }
+    ],
+    "cloth_right": [
+      {
+        "degrees": -6,
+        "rootHullPx": [
+          175.039,
+          145.593
+        ],
+        "file": "poses/cloth_right_-06.png"
+      },
+      {
+        "degrees": -3,
+        "rootHullPx": [
+          175.039,
+          145.593
+        ],
+        "file": "poses/cloth_right_-03.png"
+      },
+      {
+        "degrees": 0,
+        "rootHullPx": [
+          175.039,
+          145.593
+        ],
+        "file": "poses/cloth_right_+00.png"
+      },
+      {
+        "degrees": 3,
+        "rootHullPx": [
+          175.039,
+          145.593
+        ],
+        "file": "poses/cloth_right_+03.png"
+      },
+      {
+        "degrees": 6,
+        "rootHullPx": [
+          175.039,
+          145.593
+        ],
+        "file": "poses/cloth_right_+06.png"
+      }
+    ],
+    "trinket_left": [
+      {
+        "degrees": -6,
+        "rootHullPx": [
+          74.401,
+          103.438
+        ],
+        "file": "poses/trinket_left_-06.png"
+      },
+      {
+        "degrees": -3,
+        "rootHullPx": [
+          74.401,
+          103.438
+        ],
+        "file": "poses/trinket_left_-03.png"
+      },
+      {
+        "degrees": 0,
+        "rootHullPx": [
+          74.401,
+          103.438
+        ],
+        "file": "poses/trinket_left_+00.png"
+      },
+      {
+        "degrees": 3,
+        "rootHullPx": [
+          74.401,
+          103.438
+        ],
+        "file": "poses/trinket_left_+03.png"
+      },
+      {
+        "degrees": 6,
+        "rootHullPx": [
+          74.401,
+          103.438
+        ],
+        "file": "poses/trinket_left_+06.png"
+      }
+    ],
+    "trinket_right": [
+      {
+        "degrees": -6,
+        "rootHullPx": [
+          173.864,
+          103.438
+        ],
+        "file": "poses/trinket_right_-06.png"
+      },
+      {
+        "degrees": -3,
+        "rootHullPx": [
+          173.864,
+          103.438
+        ],
+        "file": "poses/trinket_right_-03.png"
+      },
+      {
+        "degrees": 0,
+        "rootHullPx": [
+          173.864,
+          103.438
+        ],
+        "file": "poses/trinket_right_+00.png"
+      },
+      {
+        "degrees": 3,
+        "rootHullPx": [
+          173.864,
+          103.438
+        ],
+        "file": "poses/trinket_right_+03.png"
+      },
+      {
+        "degrees": 6,
+        "rootHullPx": [
+          173.864,
+          103.438
+        ],
+        "file": "poses/trinket_right_+06.png"
+      }
+    ]
+  }
+}
