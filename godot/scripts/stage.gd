@@ -614,6 +614,10 @@ const SHELL_PLATES := {"L": [["bio_r5_Lp0", 42, 86], ["bio_r5_Lp1", 43, 76], ["b
 	["bio_r5_Rp4", 84, 62], ["bio_r5_Rp5", 102, 45], ["bio_r5_Rp6", 95, 54], ["bio_r5_Rp7", 80, 45], ["bio_r5_Rp8", 119, 37],
 	["bio_r5_Rp9", 103, 31], ["bio_r5_Rp10", 91, 25], ["bio_r5_Rp11", 110, 15], ["bio_r5_Rp12", 78, 17], ["bio_r5_Rp13", 97, 22],
 	["bio_r5_Rp14", 101, 7]]}
+# Split Shell v4 (Codex lab 2cec7a44, Pat Dec 21): new art on the old fight. Every point, radius, beat and HP is the same;
+# only the 15 plates' own centres moved (they set which way a plate flies). tools/godot/split_shell_import.py; --oldshell = before
+const SHELL_N_PLATES := {"L": [["bio_r5n_Lp0", 45, 78], ["bio_r5n_Lp1", 33, 78], ["bio_r5n_Lp2", 41, 65], ["bio_r5n_Lp3", 56, 64], ["bio_r5n_Lp4", 17, 67], ["bio_r5n_Lp5", 47, 54], ["bio_r5n_Lp6", 13, 55], ["bio_r5n_Lp7", 34, 51], ["bio_r5n_Lp8", 52, 42], ["bio_r5n_Lp9", 10, 41], ["bio_r5n_Lp10", 36, 38], ["bio_r5n_Lp11", 31, 35], ["bio_r5n_Lp12", 14, 29], ["bio_r5n_Lp13", 32, 26], ["bio_r5n_Lp14", 47, 16]], "R": [["bio_r5n_Rp0", 84, 78], ["bio_r5n_Rp1", 95, 79], ["bio_r5n_Rp2", 110, 70], ["bio_r5n_Rp3", 88, 65], ["bio_r5n_Rp4", 73, 64], ["bio_r5n_Rp5", 82, 54], ["bio_r5n_Rp6", 100, 55], ["bio_r5n_Rp7", 111, 56], ["bio_r5n_Rp8", 122, 47], ["bio_r5n_Rp9", 79, 40], ["bio_r5n_Rp10", 101, 39], ["bio_r5n_Rp11", 81, 28], ["bio_r5n_Rp12", 117, 30], ["bio_r5n_Rp13", 98, 25], ["bio_r5n_Rp14", 83, 16]]}
+var new_shell := not OS.get_cmdline_user_args().has("--oldshell")
 const SHELL_CRACK_L := [[58, 61], [60, 64], [62, 68], [61, 72], [63, 77], [62, 82], [64, 87], [64, 92]]
 const SHELL_CRACK_R := [[72, 61], [70, 64], [68, 68], [69, 73], [67, 78], [68, 83], [66, 88], [66, 92]]
 var shell_veins := []   # four channels as whole art pixels in bio_r5 (130 x 98), built once
@@ -784,7 +788,7 @@ func _shell_half_gone(e, sd: String) -> void:
 
 # one plate comes off where it was drawn and flies out from the spine and down, no spin (one pixel size)
 func _shell_plate_off(e, sd: String, i: int, kick: float) -> void:
-	var pl: Array = SHELL_PLATES[sd][i]
+	var pl: Array = (SHELL_N_PLATES if new_shell else SHELL_PLATES)[sd][i]
 	var s := -1.0 if sd == "L" else 1.0
 	var d: float = round(e.d.op * 18.0)
 	var ov := Vector2(pl[1] - 65.0, pl[2] - 49.0)
@@ -798,7 +802,8 @@ func _draw_shell(e) -> void:
 	var gap: float = round(e.d.op * 18.0)
 	var brk: Dictionary = e.d.brk
 	var pl: Dictionary = e.d.pl
-	if gap < 1.0 and not brk.L and not brk.R and pl.L == 0 and pl.R == 0:
+	if new_shell: _draw_shell_v4(e, c, gap)
+	elif gap < 1.0 and not brk.L and not brk.R and pl.L == 0 and pl.R == 0:
 		g._spr("bio_r5", c)
 	else:
 		g._spr("bio_r5_F", c)
@@ -813,6 +818,47 @@ func _draw_shell(e) -> void:
 				for i in range(pl[sd], P.size()): g._spr(P[i][0], cc)
 	for q in e.d.falls:
 		g._spr(q.key, Vector2(round(q.x), round(q.y)), 1.0, Color(1, 1, 1, minf(1.0, q.life / 1.1 * 2.5)))
+
+func _draw_shell_v4(e, c: Vector2, gap: float) -> void:
+	g._spr("bio_r5n_body", c)
+	_shell_light(e, c, "bio_r5n_body_lit")
+	for sd in ["L", "R"]:
+		if e.d.brk[sd]: continue
+		var cc := c + Vector2(-gap if sd == "L" else gap, 0)
+		var n: int = e.d.pl[sd]
+		if n == 0: g._spr("bio_r5n_" + sd, cc)
+		else:
+			g._spr("bio_r5n_u" + sd, cc)
+			g._spr("bio_r5n_%s_%02d" % [sd, mini(n, 14)], cc)
+	g._spr("bio_r5n_spine", c)
+	_shell_light(e, c, "bio_r5n_spine_lit")
+
+# the painted orbs and tendons light from the top down to the barrel as it opens (Pat Dec 12: "a glow that fills the line
+# to the cannon"); a side whose half is gone keeps burning. The front is feathered over a few rows, not a cut line
+func _shell_light(e, c: Vector2, key: String) -> void:
+	var on := clampf((e.d.op - 0.2) * 1.25, 0.0, 1.0)
+	var bare: bool = e.d.brk.L or e.d.brk.R
+	if on <= 0.0 and not bare: return
+	var o := Vector2(round(c.x) - 83.0, round(c.y) - 49.0)
+	var tx: Texture2D = g.tex.get(key)
+	if tx == null: return
+	var pulse := 0.86 + 0.14 * sin(e.tt * 7.0)
+	for sd in ["L", "R"]:
+		var b: bool = e.d.brk[sd]
+		var a: float = (maxf(on, 0.7) if b else on) * pulse
+		if a <= 0.0: continue
+		var x0 := 0.0 if sd == "L" else 83.0
+		var front: float = 98.0 if b else lerpf(20.0, 104.0, shell_fill(e.tt))
+		var y := 0.0
+		while y < 98.0:
+			var k := clampf((front - y) / 10.0, 0.0, 1.0)
+			if k <= 0.0: break
+			var h := 98.0 - y if front >= 104.0 or b else 2.0
+			g.draw_texture_rect_region(tx, Rect2(o + Vector2(x0, y), Vector2(83, h)), Rect2(x0, y, 83, h), Color(1, 1, 1, a * k if h < 3.0 else a))
+			y += h
+		if key == "bio_r5n_body_lit":
+			for u in SHELL_ORBS[sd]:
+				if u.y + 20.0 < front: g.glow(o + u + Vector2(18.5, 0.5), 9.0, Color(1.0, 0.62, 0.22, 0.34 * a))
 
 func _draw_shell_veins(e) -> void:
 	var brk: Dictionary = e.d.brk
