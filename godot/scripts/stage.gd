@@ -857,7 +857,7 @@ func supply_pod(x: float, o: Dictionary):
 	f.bud_spd = 170.0
 	f.scale = 1.3
 	f.boxes = [Vector3(-15, 0, 12), Vector3(0, 0, 12), Vector3(15, 0, 12)]
-	f.d = {"core": drop == "core", "drop": drop}
+	f.d = {"core": drop == "core", "drop": drop, "bounty": str(o.get("bounty", ""))}   # the 68 s edge pod carries SUPPLY RUN
 	if drop == "core":
 		f.after_die = func(e): g.drop_core(e.x, e.y)
 		f.drw = func(e): _core_pod_draw(e)

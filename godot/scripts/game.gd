@@ -753,6 +753,7 @@ func _ready() -> void:
 		elif a == "--perf": perf_at_start = true   # frame check: the F10 readout on from the start
 		elif a.begins_with("--routedump="): route_f = FileAccess.open(a.substr(12), FileAccess.WRITE)
 		elif a == "--nohitlight": lit_hits = false
+		elif a == "--nolitcap": lit_cap = false
 		elif a == "--noenergy": energy_on = false
 		elif a == "--gunfx": gun_fx = true
 		elif a == "--notalonfx": talon_fx = false
@@ -813,6 +814,7 @@ func _ready() -> void:
 		elif a == "--menu=scores": menus.open_scores("title")
 		elif a == "--menu=names": menus.start_names(123456, true)
 		elif a == "--menu=hangar": menus.open_hangar()
+		elif a == "--menu=bounties": menus.open_bounties("title")
 	rng.seed = seed
 	run_seed = seed
 	mrng.seed = seed * 7919 + 1789
@@ -2768,6 +2770,7 @@ var gun_bronze := false       # with --gunfx: the TALON rings in hot bronze inst
 var draw_sk := Vector2.ZERO   # this frame's shake offset, for pieces that draw with their own transform
 var fx_halo := 0.6            # effects hierarchy (#17, Pat Dec 19 17:53 "put in your recommended glow amount"): your shots'
 var fx_persist := 2.0 / 3.0   # soft glow at 0.6 radius and alpha (core as Pat asked, note 16), hit splashes 2/3 as long; --fxfull = before
+var lit_cap := true           # enemy bullet light on hulls is capped, so pale hulls never blow out to bullet pink; --nolitcap = before
 var hit_lights: Array = []    # [x, y, t, colour, big]: the last few hits of your shots
 var ltex := {}
 
@@ -2818,10 +2821,12 @@ func _lit_lights() -> void:
 		i -= 1
 		if b.age > 0.6: continue
 		lp.append(Vector4(b.x + ox, b.y, 52.0, 2.2 * (1.0 - b.age / 0.6 * 0.5)))
-		lc.append(Vector4(1.0, 0.23, 0.18, 1.0) if b.red else Vector4(1.0, 0.31, 0.63, 1.0))
+		lc.append(Vector4(1.0, 0.23, 0.18, 0.0) if b.red else Vector4(1.0, 0.31, 0.63, 0.0))   # w 0: capped in the shader
 	var m := material as ShaderMaterial
 	if m == null: return
 	m.set_shader_parameter("n", lp.size())
+	m.set_shader_parameter("shot_cap", 0.30 if lit_cap else 99.0)
+	m.set_shader_parameter("ceil_v", 0.86 if lit_cap else 99.0)
 	if lp.is_empty(): return
 	while lp.size() < LIT_N:
 		lp.append(Vector4.ZERO)

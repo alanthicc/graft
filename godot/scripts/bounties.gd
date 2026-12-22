@@ -77,9 +77,9 @@ func poll(g) -> void:
 		best["b2_sweep"] = wipes
 		_save()
 	if wipes >= 38: meet(g, "b2_sweep")
-	# SUPPLY RUN: a cache pod seen alive, then dead rather than drifted past (gone)
+	# SUPPLY RUN: only the tagged edge pod (HTML supplyPod bounty), not the other two; seen alive, then dead rather than drifted past (gone)
 	for f in g.foes:
-		if f.cache and not f.dead and not f.gone and not _pods.has(f): _pods.append(f)
+		if f.cache and f.d.get("bounty", "") == "b2_pod" and not f.dead and not f.gone and not _pods.has(f): _pods.append(f)
 	for f in _pods:
 		if f.dead and not f.gone:          # shot open (kill sets dead); drifting off sets gone only
 			meet(g, "b2_pod")

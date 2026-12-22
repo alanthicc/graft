@@ -199,6 +199,10 @@ func open_options(from: String) -> void:
 	back_to = from
 	_open("options")
 
+func open_bounties(from: String) -> void:
+	back_to = from
+	_open("bounties")
+
 func _close() -> void:
 	var was := view
 	view = ""
@@ -315,8 +319,7 @@ func menu_tick(rows: Array) -> String:
 	elif _act("release"):
 		# BOUNTIES opens here, inside menus, so game.gd's pause match needs no new arm
 		if rows[row] == "BOUNTIES":
-			back_to = "pause"
-			_open("bounties")
+			open_bounties("pause")
 			return ""
 		return rows[row]
 	return ""
@@ -442,12 +445,12 @@ func draw() -> void:
 				var gl: Dictionary = bounties.GOALS[i]
 				var y: float = 224.0 + i * 44.0
 				var on: bool = bounties.has(gl.id)
-				if i > 0: g.draw_rect(Rect2(64, y - 30, W - 128, 1), Color(C_BRONZE_DK, a * 0.28))
-				_star(80, y - 4, 8, on, a)
-				_caps_left(100, y, gl.name, 12, Color(g.C_BONE if on else g.C_HUD, a * (1.0 if on else 0.75)), 2.0)
+				if i > 0: g.draw_rect(Rect2(64, y - 19, W - 128, 1), Color(C_BRONZE_DK, a * 0.28))
+				_star(74, y - 4, 7, on, a)
+				_caps_left(88, y, gl.name, 12, Color(g.C_BONE if on else g.C_HUD, a * (1.0 if on else 0.75)), 2.0)
 				var pr: String = bounties.progress(g, gl.id)
-				if pr != "": _caps_left(196, y, pr, 10, Color(C_BRONZE, a * 0.9), 1.0)
-				g.draw_string(f, Vector2(100, y + 16), gl.desc, HORIZONTAL_ALIGNMENT_LEFT, W - 164, 9, Color(g.C_HUD, a * 0.6))
+				if pr != "": g.draw_string(f, Vector2(W - 164, y), pr, HORIZONTAL_ALIGNMENT_RIGHT, 100, 9, Color(C_BRONZE, a * 0.9))
+				g.draw_string(f, Vector2(88, y + 15), gl.desc, HORIZONTAL_ALIGNMENT_LEFT, W - 140, 8, Color(g.C_HUD, a * 0.6))
 			var pa2 := (0.75 + 0.25 * sin(vt * 4.0)) * a
 			g.draw_string(f, Vector2(0, 446), "PRESS RELEASE TO GO BACK", HORIZONTAL_ALIGNMENT_CENTER, W, 10, Color(g.C_HUD, pa2))
 		"names":
