@@ -1997,7 +1997,7 @@ func _tick_bolts(dt: float) -> void:
 func damage(f: Foe, d: float) -> void:
 	if f.invuln or f.dying: return
 	f.hp -= d
-	f.hit_t = t
+	if t - f.hit_t >= HIT_GAP: f.hit_t = t      # steady fire blinks it; it never stays lit
 	if f.hp <= 0.0 and not f.dead:
 		f.dead = true
 		if f.on_die.is_valid(): f.on_die.call(f)
@@ -2472,6 +2472,7 @@ func shot_speed() -> float:
 
 # the white hit flash (Pat note16) is on every enemy, on the part that was hit (Pat, Dec 22 1:14 PM). Ships with parts
 # (Split Shell, Gunship, Ossuary) set foe_mod part by part. Not the Warden or the Admiral: both are being replaced
+const HIT_GAP := 0.15                  # from one flash to the next: two frames lit, then a rest at its own colours (Pat, Dec 22 2:57 PM)
 var foe_mod := Color.WHITE
 func hit_mod(f, soft: bool = false) -> Color:
 	if f == null or t - f.hit_t >= 0.035: return Color.WHITE
