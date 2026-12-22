@@ -2980,6 +2980,7 @@ func _run_fixtures() -> void:
 		int(gv.get("main_n", 0)) == 4 and int(gv.get("leech_n", 0)) == 0 and int(gv.get("leechmaw_n", 0)) == 0)
 	weapons.set_idx(0)
 	preload("res://scripts/bounty_fixtures.gd").run(self, Callable(self, "_check"))
+	preload("res://scripts/shell_fixtures.gd").run(self, Callable(self, "_check"))
 	print("FIXTURES %s (%d failed)" % ["OK" if _fails == 0 else "FAILED", _fails])
 
 # ---------------------------------------------------------------- drawing
