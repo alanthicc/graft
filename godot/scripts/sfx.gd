@@ -96,8 +96,15 @@ func play(k: String, vol: float, vary: float = 0.06, rate: float = 1.0, gate_ms:
 			long_p[k] = lp
 		p = long_p[k]
 	else:
-		p = pool[nxt]
-		nxt = (nxt + 1) % POOL
+		# the next free player; only when all are busy does the oldest get cut (gunfire used to cut a big blast while
+		# others sat idle, C2)
+		var at := nxt
+		for i in POOL:
+			if not pool[(nxt + i) % POOL].playing:
+				at = (nxt + i) % POOL
+				break
+		p = pool[at]
+		nxt = (at + 1) % POOL
 	p.stream = lib[k]
 	p.volume_db = linear_to_db(maxf(0.0001, vol * SFX_GAIN))
 	p.pitch_scale = maxf(0.1, rate * (1.0 + randf_range(-vary, vary)))
