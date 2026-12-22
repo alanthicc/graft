@@ -16,6 +16,7 @@ OUT = 144
 EYES = {"calm": [(507, 365, 570, 402), (627, 370, 680, 402)],
         "angry": [(507, 367, 568, 398), (633, 372, 677, 402)]}
 INK = (46, 28, 22)
+OUTLINE = (12, 14, 18)   # Pat Dec 21: a strong black line round the portrait (art rule ink #0c0e12)
 HAIR_RIM = (63, 34, 25)
 
 BG = np.array([236, 236, 235])
@@ -192,6 +193,31 @@ def despeckle(rgb, op):
             out[y, x] = HAIR_RIM
     return out
 
+# the headband and its tails: the shrink and the colour count leave them blotchy (peach and grey flecks).
+# Pat Dec 21 "touch up ... the bandana ends": cel-shade the cloth on five warm off-white steps by brightness.
+CLOTH = [(246, 240, 224), (228, 219, 198), (205, 195, 174), (176, 165, 146), (140, 128, 114)]
+def cloth(rgb, op):
+    h, w = op.shape
+    ys, xs = np.mgrid[0:h, 0:w]
+    zone = ((ys >= 36) & (ys <= 53) & (xs >= 55) & (xs <= 112)) | ((ys >= 48) & (ys <= 102) & (xs <= 58))
+    c = rgb.astype(int)
+    mx, mn = c.max(2), c.min(2)
+    creamish = op & zone & (mn >= 95) & ((mx - mn) < 0.32 * np.maximum(mx, 1)) & (c[..., 0] >= c[..., 2] - 4)
+    L = 0.3 * c[..., 0] + 0.59 * c[..., 1] + 0.11 * c[..., 2]
+    out = rgb.copy()
+    for y, x in zip(*np.nonzero(creamish)):
+        l = L[y, x]
+        k = 0 if l >= 228 else 1 if l >= 208 else 2 if l >= 184 else 3 if l >= 155 else 4
+        out[y, x] = CLOTH[k]
+    # the cloth's own edge: brown hair-rim pixels along the tails read as rust spots; give them the ink line
+    for y, x in zip(*np.nonzero(op & zone & ~creamish)):
+        n4 = [(y - 1, x), (y + 1, x), (y, x - 1), (y, x + 1)]
+        if not any(0 <= yy < h and 0 <= xx < w and not op[yy, xx] for yy, xx in n4): continue
+        cr = sum(1 for yy in (y - 1, y, y + 1) for xx in (x - 1, x, x + 1)
+                 if 0 <= yy < h and 0 <= xx < w and creamish[yy, xx])
+        if cr >= 2: out[y, x] = (34, 30, 30)
+    return out
+
 def tidy(rgb, alpha):
     """At game size: drop lone specks, fill pin holes, and run a 1 px ink line round the outside."""
     op = alpha > 0
@@ -224,12 +250,19 @@ def tidy(rgb, alpha):
         op = (op & (nb >= 2)) | hole
     rgb, op = smooth_hair(rgb, op, safe)
     rgb = despeckle(rgb, op)
+    rgb = cloth(rgb, op)
     pad = np.pad(op, 1)
     n4 = sum(np.roll(pad, s_, ax)[1:-1, 1:-1] for s_ in (-1, 1) for ax in (0, 1))
     edge = ~op & (n4 > 0)
     edge[-1, :] = False                     # bottom is the crop, not an edge
-    rgb[edge] = INK
     out = op | edge
+    pad = np.pad(out, 1)                    # a second ring: the strong black outline Pat asked for (2 px)
+    n4 = sum(np.roll(pad, s_, ax)[1:-1, 1:-1] for s_ in (-1, 1) for ax in (0, 1))
+    edge2 = ~out & (n4 > 0)
+    edge2[-1, :] = False
+    rgb[edge] = OUTLINE
+    rgb[edge2] = OUTLINE
+    out = out | edge2
     return rgb, np.where(out, 255, 0).astype(np.uint8)
 
 def cut(im):
@@ -241,8 +274,8 @@ def cut(im):
     alpha = s[..., 3]
     col = np.where(alpha[..., None] > 0, s[..., :3] * 255.0 / np.maximum(alpha[..., None], 1), 0)
     col = np.clip(col, 0, 255).astype(np.uint8)
-    q = np.asarray(Image.fromarray(col).quantize(64, method=Image.Quantize.MEDIANCUT,
-                                                 dither=Image.Dither.NONE).convert("RGB"))
+    q = np.asarray(Image.fromarray(col).quantize(96, method=Image.Quantize.MEDIANCUT, kmeans=2,
+                                                 dither=Image.Dither.NONE).convert("RGB"))   # 96: 64 merged cloth into skin
     rgb, hard = tidy(q, np.where(alpha > 128, 255, 0))
     return Image.fromarray(np.dstack([rgb, hard]), "RGBA")
 
