@@ -1,5 +1,5 @@
 """The random explosions (Pat, Dec 22 1:40 to 2:43 PM). Bakes a box of parts, never whole explosions: single blasts and the smoke each
-leaves, in eight sizes and a few shapes each, all made from the one painted Gemini fireball (several balls of different size, turn and
+leaves, in eight sizes and a few shapes each, all made from Pat's Gemini fireballs (several balls of different size, turn and
 age boiling through each other, over-exposed at birth, ripped open at the end). godot/scripts/blasts.gd rolls a new explosion from
 them for every kill. Also each enemy's body points (rig.py: read from its own picture), so a blast can run along the body; an enemy
 that is not in the list works too, from its hit circles.
@@ -7,14 +7,16 @@ usage: python3 tools/art/fx/blasts/bake.py [fire] [points]"""
 import sys, os, json, numpy as np, cv2
 ROOT=os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','..','..','..')
 from PIL import Image
-S=np.asarray(Image.open(os.path.join(ROOT,'art','gen','fx','round_blast_gemini_v2.png')).convert('RGB')).astype('f4'); M=np.array([255,0,255],'f4')
-a=np.clip(1-(S[...,2]-S[...,1])/255,0,1); a[a<.06]=0; fg=np.clip((S-(1-a[...,None])*M)/np.maximum(a[...,None],1e-3),0,255)
-C=[np.dstack([fg,a*255]).astype('f4')[(i//4)*256:(i//4)*256+256,(i%4)*256:(i%4)*256+256] for i in range(16)]
-def cen(c): y,x=np.mgrid[:256,:256]; w=c[...,3]; return (x*w).sum()/w.sum(),(y*w).sum()/w.sum()
-CC=[cen(c) for c in C]; WID=[2*np.sqrt((c[...,3]>128).sum()/np.pi) for c in C]
+SHEETS=('round_blast_gemini_v2','arm_blast_gemini_v1','long_blast_gemini_v1')      # Pat's Gemini fires: the round one (Dec 19), the lopsided one with arms and the long one (Dec 22)
+def cells(name):
+    S=np.asarray(Image.open(os.path.join(ROOT,'art','gen','fx',name+'.png')).convert('RGB')).astype('f4'); M=np.array([255,0,255],'f4'); a=np.clip(1-(S[...,2]-S[...,1])/255,0,1); a[a<.06]=0; fg=np.clip((S-(1-a[...,None])*M)/np.maximum(a[...,None],1e-3),0,255)
+    C=[np.dstack([fg,a*255]).astype('f4')[(i//4)*256:(i//4)*256+256,(i%4)*256:(i%4)*256+256] for i in range(16)]; y,x=np.mgrid[:256,:256]
+    return C,[((x*c[...,3]).sum()/c[...,3].sum(),(y*c[...,3]).sum()/c[...,3].sum()) for c in C],[2*np.sqrt((c[...,3]>128).sum()/np.pi) for c in C]
+SRC=[cells(n) for n in SHEETS]
 def noise(rg,n,s): return cv2.resize(rg.random((s+3,s+3)).astype('f4'),(n+8,n+8),interpolation=cv2.INTER_CUBIC)[4:n+4,4:n+4]
 _b={}
-def ball(src,k,X,Y,ang,fl):
+def ball(src,k,X,Y,ang,fl,sh=0):
+    C,CC,_=SRC[sh]
     t=np.radians(ang); xs=(X*np.cos(t)-Y*np.sin(t))*(-1 if fl else 1); ys=X*np.sin(t)+Y*np.cos(t)
     return cv2.remap(C[src],(xs*k+CC[src][0]).astype('f4'),(ys*k+CC[src][1]).astype('f4'),cv2.INTER_LINEAR,borderValue=0)
 def burst(v,size):
@@ -22,21 +24,21 @@ def burst(v,size):
     Hot at once, swelling fast, then ripped open from inside. No smoke, nothing drawn: only the painted fire and its light."""
     size=int(size)
     if (v,size) in _b: return _b[v,size]
-    rg=np.random.default_rng(1000+v); z=3; n=int(size*1.8)|1; N=n*z; out=[]; m=int(rg.integers(3,6)); lean=rg.random()*6.283
+    rg=np.random.default_rng(1000+v); z=3; n=int(size*2.2)|1; N=n*z; out=[]; m=int(rg.integers(3,6)); lean=rg.random()*6.283
     dx,dy=noise(rg,N,4)-.5,noise(rg,N,4)-.5; tear=.55*noise(rg,N,8)+.45*noise(rg,N,20); tear=(tear-tear.min())/(tear.max()-tear.min())
-    P=[(0,0,rg.uniform(.62,.80),rg.random()*360,rg.random()<.5,0)]
-    for q in range(m): a=lean+rg.normal(0,1.5); R=rg.uniform(.20,.40); P.append((np.cos(a)*R,np.sin(a)*R,rg.uniform(.34,.60),rg.random()*360,rg.random()<.5,int(rg.integers(0,2))))
+    P=[(0,0,rg.uniform(.62,.80),rg.random()*360,rg.random()<.5,0,v%len(SRC))]
+    for q in range(m): a=lean+rg.normal(0,1.5); R=rg.uniform(.20,.40); P.append((np.cos(a)*R,np.sin(a)*R,rg.uniform(.34,.60),rg.random()*360,rg.random()<.5,int(rg.integers(0,2)),int(rg.integers(len(SRC)))))
     P=[P[0]]+sorted(P[1:],key=lambda p:-p[2])
     for i in range(10):
-        w=[.66,.88,.99,1.03,1.06,1.09,1.12,1.15,1.18,1.2][i]*size*z; Y,X=np.mgrid[:N,:N].astype('f4'); X-=N/2; Y-=N/2; X+=dx*size*z*.16; Y+=dy*size*z*.16
+        w=[.66,.88,.99,1.03,1.06,1.09,1.12,1.15,1.18,1.2][i]*size*z; Y,X=np.mgrid[:N,:N].astype('f4'); X-=N/2; Y-=N/2; X+=dx*size*z*.05; Y+=dy*size*z*.05
         rgb=np.zeros((N,N,3),'f4'); al=np.zeros((N,N),'f4')
-        for px,py,s,an,fl,late in P:
+        for px,py,s,an,fl,late,sh in P:
             sc=max(0,i-late); src=[1,2,3,4,4,5,5,6,6,6][sc]; e=[.55,.85,1,1.05,1.1,1.14,1.18,1.2,1.22,1.24][i]
             if i<late: continue
-            q=ball(src,WID[src]/(w*s),X-px*e*size*z,Y-py*e*size*z,an+i*2,fl); b=np.clip((q[...,3]/255-.25)/.5,0,1); hotk=q[...,:3].max(-1)/255; b=b*np.where(al>.5,np.clip((hotk-.25)*2.2,0,1),1); rgb=rgb*(1-b[...,None])+q[...,:3]*b[...,None]; al=np.maximum(al,b)
-        sat=(rgb.max(-1)-rgb.min(-1))/np.maximum(rgb.max(-1),1); lum=rgb.max(-1)/255; g=[1.75,1.42,1.22,1.12,1.06,1.0,.96,.9,.8,.68][i]; x=(rgb/255)**1.28*g; ov=np.maximum(x-1,0).sum(-1,keepdims=True); rgb=255*np.clip(x+ov*.35,0,1)
+            q=ball(src,SRC[sh][2][src]/(w*s),X-px*e*size*z,Y-py*e*size*z,an+i*2,fl,sh); b=np.clip((q[...,3]/255-.25)/.5,0,1); hotk=q[...,:3].max(-1)/255; b=b*np.where(al>.5,np.clip((hotk-.25)*2.2,0,1),1); rgb=rgb*(1-b[...,None])+q[...,:3]*b[...,None]; al=np.maximum(al,b)
+        sat=(rgb.max(-1)-rgb.min(-1))/np.maximum(rgb.max(-1),1); lum=rgb.max(-1)/255; soft=cv2.GaussianBlur((lum*np.clip(sat*1.3,0,1)).astype('f4'),(0,0),max(1.5,size*z*.03)); g=[1.75,1.42,1.22,1.12,1.06,1.0,.96,.9,.8,.68][i]; x=(rgb/255)**1.28*g; ov=np.maximum(x-1,0).sum(-1,keepdims=True); rgb=255*np.clip(x+ov*.35,0,1)
         keep=al>.5
-        if i>=4: e=[.10,.27,.45,.62,.76,.88][i-4]; keep&=(tear*.70+lum*np.clip(sat*1.3,0,1)*.60)>e; rgb=np.where((sat<.42)[...,None],np.array([112,34,20.]),rgb)
+        if i>=4: e=[.10,.27,.45,.62,.76,.88][i-4]; keep&=(tear*.70+soft*.60)>e; rgb=np.where(((sat<.42)&(lum<.55))[...,None],np.array([112,34,20.]),rgb)      # grey is smoke; pale and bright is the hottest fire
         p=np.dstack([rgb*keep[...,None],keep*255.]).astype('f4'); p=cv2.resize(p,(n,n),interpolation=cv2.INTER_AREA); a2=p[...,3]/255; col=p[...,:3]/np.maximum(a2[...,None],1e-3)
         col=np.clip(col+.28*(col-cv2.GaussianBlur(col,(0,0),1.0)),0,255); o=np.dstack([col,(a2>.5)*255.]).astype('f4'); out.append(o); dk=(o[...,3]>0)&(o[...,:3].max(-1)<70); o[dk,:3]=np.array([92,26,18.])      # no black specks
     _b[v,size]=out; return out
@@ -47,17 +49,17 @@ def puff(v,size):
     size=int(size)
     if (v,size) in _s: return _s[v,size]
     rg=np.random.default_rng(7000+v); z=3; n=int(size*2.1)|1; N=n*z; out=[]; lean=rg.random()*6.283; dx,dy=noise(rg,N,4)-.5,noise(rg,N,4)-.5; tear=.8*noise(rg,N,5)+.2*noise(rg,N,12); tear=(tear-tear.min())/(tear.max()-tear.min())
-    P=[(0,0,rg.uniform(.55,.75),rg.random()*360,rg.random()<.5)]
-    for q in range(int(rg.integers(3,5))): a=lean+rg.normal(0,1.4); R=rg.uniform(.22,.44); P.append((np.cos(a)*R,np.sin(a)*R,rg.uniform(.32,.55),rg.random()*360,rg.random()<.5))
+    P=[(0,0,rg.uniform(.55,.75),rg.random()*360,rg.random()<.5,v%len(SRC))]
+    for q in range(int(rg.integers(3,5))): a=lean+rg.normal(0,1.4); R=rg.uniform(.22,.44); P.append((np.cos(a)*R,np.sin(a)*R,rg.uniform(.32,.55),rg.random()*360,rg.random()<.5,int(rg.integers(len(SRC)))))
     for i in range(12):
         u=i/11; src=[7,8,8,9,9,10,10,10,11,11,12,12][i]; w=(1.02+.42*u)*size*z; e=1.0+.55*u; Y,X=np.mgrid[:N,:N].astype('f4'); X-=N/2; Y-=N/2; X+=dx*size*z*(.10+.10*u); Y+=dy*size*z*(.10+.10*u); L=np.zeros((N,N),'f4'); al=L.copy(); H=L.copy()
-        for px,py,s,an,fl in P:
-            q=ball(src,WID[9]/(w*s),X-px*e*size*z,Y-py*e*size*z,an+i*3,fl); b=np.clip((q[...,3]/255-.2)/.5,0,1); l=q[...,:3].mean(-1)/255; h=np.clip((q[...,0]-q[...,2]-40)/140,0,1); L=L*(1-b)+l*b; H=H*(1-b)+h*b; al=np.maximum(al,b)
+        for px,py,s,an,fl,sh in P:
+            q=ball(src,SRC[sh][2][9]/(w*s),X-px*e*size*z,Y-py*e*size*z,an+i*3,fl,sh); b=np.clip((q[...,3]/255-.2)/.5,0,1); l=q[...,:3].mean(-1)/255; h=np.clip((q[...,0]-q[...,2]-40)/140,0,1); L=L*(1-b)+l*b; H=H*(1-b)+h*b; al=np.maximum(al,b)
         x=np.clip(L*3.0,0,.999)*4; k=x.astype(int); k=np.clip(k,0,3); f=(x-k)[...,None]; rgb=SMK[k]*(1-f)+SMK[k+1]*f; hot=(H*np.interp(i,[0,2,5],[1,.7,0]))[...,None]; rgb=rgb*(1-hot)+np.array([205,66,24.])*hot
         keep=(al>.5)&(tear>(.12+.62*u**1.2)); p=np.dstack([rgb*keep[...,None],keep*255.]).astype('f4'); p=cv2.resize(p,(n,n),interpolation=cv2.INTER_AREA); a2=p[...,3]/255; out.append(np.dstack([p[...,:3]/np.maximum(a2[...,None],1e-3),(a2>.5)*255.*np.interp(u,[0,.35,1],[.95,.85,.0])]))
     _s[v,size]=out; return out
 
-SIZES={16:(6,4),22:(6,4),30:(6,4),40:(6,4),54:(5,3),72:(4,3),96:(4,3),126:(3,2)}      # size: (fires, smokes); the game turns and mirrors each, so x8
+SIZES={16:(6,4),22:(8,4),30:(8,4),40:(8,4),54:(8,4),72:(6,4),96:(6,3),126:(4,2)}      # size: (fires, smokes); the game turns and mirrors each, so x8
 OUT=os.path.join(ROOT,'godot','art','blast'); AW=2048
 def bake():
     items=[]
