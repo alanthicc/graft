@@ -134,7 +134,7 @@ func explode(x: float, y: float, k: float = 1.0) -> void:
 	if k >= 3.0:
 		g.sfx.play("sx_guardian_death", 1.05, 0.0, 1.0, 4000)
 		g.sfx.duck(0.15, 2.8)
-	elif k >= 1.2:
+	elif k >= 1.2 and not (g.blasts != null and g.blasts.sounds()):
 		g.sfx.play("sx_big_enemy", 1.0, 0.06, 1.0, 70)
 	var rs := sqrt(k)
 	if k >= 3.0: g.rumble(1.0, 1.0, 0.9)          # a boss going down

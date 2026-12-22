@@ -207,7 +207,7 @@ func _part_gone(o) -> void:
 	var k: String = o.d.k
 	var arm := k[0] == "A"
 	g.explode(o.x, o.y, 1.6 if arm else 1.1)
-	if not arm: g.sfx.play("sx_big_enemy", 0.9, 0.06, 1.1, 70)   # explode() is quiet under 1.2 (Pat's notes, Dec 18)
+	if not arm and not g.blasts.sounds(): g.sfx.play("sx_big_enemy", 0.9, 0.06, 1.1, 70)   # explode() is quiet under 1.2 (Pat's notes, Dec 18)
 	g.sfx.play("bio_snap_big" if arm else "bio_snap", 1.0, 0.06, 1.0, 60)
 	lost.append(k)
 	var fp := at(FALL[k][0], FALL[k][1])

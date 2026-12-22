@@ -671,6 +671,10 @@ func _input(ev: InputEvent) -> void:
 func _unhandled_input(ev: InputEvent) -> void:
 	if ev is InputEventKey and menus != null and menus.key(ev): return
 
+	if slice and ev is InputEventKey and ev.pressed and not ev.echo and ev.keycode == KEY_F6 and sfx != null:      # test copy: old and new kill sounds
+		sfx.boom_on = not sfx.boom_on
+		popup(140.0, 300.0, "NEW SOUNDS" if sfx.boom_on else "OLD SOUNDS", C_BONE)
+		return
 	if ev is InputEventKey and ev.pressed and not ev.echo and ev.keycode == KEY_F10 and perf != null:
 		perf.toggle()   # HO-02 frame-time readout (scripts/perf.gd): looks only
 		return
@@ -2012,7 +2016,7 @@ func damage(f: Foe, d: float) -> void:
 			explode(f.x, f.y, k)
 			vfx.dying = null
 			if not blasts.on or blasts.skips(f): chips(f.x, f.y, int(3 + 5 * k), 110.0 + 60.0 * k)
-			if k < 1.2: sfx.play("sx_small_kill", 0.85, 0.08, 1.0, 40)
+			if k < 1.2 and (blasts.skips(f) or not blasts.sounds()): sfx.play("sx_small_kill", 0.85, 0.08, 1.0, 40)
 			if k >= 2.0: sfx.duck(0.3, 1.1)
 		stats.kills += 1
 		if show != null: show.killed(f)

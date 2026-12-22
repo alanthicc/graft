@@ -39,18 +39,22 @@ func _init(game) -> void:
 func clear() -> void:
 	live.clear(); dead.clear(); sparks.clear()
 
+# the new sounds are on: the kill plays through sfx.boom, and every blast you see gets its pop
+func sounds() -> bool:
+	return on and g.sfx != null and g.sfx.booming() and not skips(null)
+
 func skips(f) -> bool:
 	if f != null and String(f.key).begins_with("bio_r1"): return true
 	return g.boss != null and str(g.boss.d.get("name", "")).to_upper().contains("ADMIRAL")
 
 # ---------------------------------------------------------------- rolling one
 
-func _blast(x: float, y: float, wait: float, size: float, vx: float = 0.0, vy: float = 0.0) -> void:
+func _blast(x: float, y: float, wait: float, size: float, vx: float = 0.0, vy: float = 0.0, first: bool = false) -> void:      # first: the main hit, which has its own sound
 	if live.size() >= CAP or (live.size() > CAP * 0.6 and size < 24.0): return
 	var s: int = sizes[0]
 	for q in sizes: if absf(q - size) < absf(s - size): s = q
 	var r: RandomNumberGenerator = g.fxr
-	live.append([x, y, vx, vy, clock + wait, s, "f%d_%d_" % [s, r.randi() % int(vars[s][0])], "s%d_%d_" % [s, r.randi() % int(vars[s][1])], r.randi() % 4, r.randf() < 0.5])
+	live.append([x, y, vx, vy, clock + wait, s, "f%d_%d_" % [s, r.randi() % int(vars[s][0])], "s%d_%d_" % [s, r.randi() % int(vars[s][1])], r.randi() % 4, r.randf() < 0.5, first])
 
 func _shower(x: float, y: float, z: float, n: int) -> void:
 	for i in n: sparks.append([x, y, g.fxr.randf() * TAU, z * g.fxr.randf_range(4.0, 14.0), clock + 0.03, g.fxr.randf_range(0.14, 0.34)])
@@ -71,6 +75,7 @@ func kill(f) -> void:
 		z = sqrt(maxf(z, 60.0)) * 1.6
 		for i in f.boxes.size(): body.append([f.boxes[i].x, f.boxes[i].y, float(i) / maxf(1.0, f.boxes.size()), f.boxes[i].z * 0.8])
 	if f.draw_kind != "none" and dead.size() < 24: dead.append([f, clock])
+	if sounds(): g.sfx.boom("big" if z > 58.0 else "small")
 	roll(f.x + core.x, f.y + core.y, clampf(z, 26.0, 118.0), body, Vector2(f.x, f.y), z)
 
 # a part breaks or a wreck burns: no body, only a blast of this strength (the old explode() sizes)
@@ -78,12 +83,14 @@ func pop(x: float, y: float, k: float) -> void:
 	var z := 46.0 * sqrt(k)
 	if k < 0.8:
 		var r: RandomNumberGenerator = g.fxr
-		_blast(x, y, 0.0, z * r.randf_range(1.0, 1.3))
+		_blast(x, y, 0.0, z * r.randf_range(1.0, 1.3), 0.0, 0.0, true)
+		if sounds(): g.sfx.boom("small")
 		for i in r.randi_range(1, 3):
 			var a := r.randf() * TAU
 			_blast(x + cos(a) * z * 0.4, y + sin(a) * z * 0.4, r.randf_range(0.03, 0.1), z * r.randf_range(0.45, 0.75), cos(a) * z * 2.0, sin(a) * z * 2.0)
 		_shower(x, y, z, 5)
 		return
+	if sounds(): g.sfx.boom("big" if k >= 1.0 else "small")
 	roll(x, y, minf(z, 118.0), [], Vector2.ZERO, z)
 
 func roll(cx: float, cy: float, z: float, body: Array, at: Vector2, whole: float) -> void:
@@ -95,7 +102,7 @@ func roll(cx: float, cy: float, z: float, body: Array, at: Vector2, whole: float
 	var up := 1.0 if big else 1.22       # a small enemy's blast is bigger than the enemy
 	z *= up
 	if big: cy += z * U.call(0.0, 0.18)
-	_blast(cx, cy, 0.034, z * U.call(0.80, 1.12))
+	_blast(cx, cy, 0.034, z * U.call(0.80, 1.12), 0.0, 0.0, true)
 	var lean: float = r.randf() * TAU
 	var e := Vector2.from_angle(lean)
 	match kind:
@@ -151,6 +158,11 @@ func roll(cx: float, cy: float, z: float, body: Array, at: Vector2, whole: float
 
 func tick(dt: float) -> void:
 	clock += dt
+	if sounds():
+		for b in live:
+			if not b[10] and clock >= b[4]:
+				b[10] = true
+				g.sfx.boom("pop", b[0], b[5])
 	live = live.filter(func(b): return clock - b[4] < SMOKE_LAG + 12 * SMOKE_DT)
 	dead = dead.filter(func(d): return clock - d[1] < 0.09)
 	sparks = sparks.filter(func(s): return clock - s[4] < s[5])

@@ -67,6 +67,7 @@ func _ready() -> void:
 	for k in FILES:
 		var path: String = "res://audio/sfx/%s" % k
 		if ResourceLoader.exists(path): lib[k.get_basename()] = load(path)
+	_boom_load()
 	if log_on: print("SFX loaded %d of %d" % [lib.size(), FILES.size()])
 	for i in POOL:
 		var p := AudioStreamPlayer.new()
@@ -112,6 +113,71 @@ func play(k: String, vol: float, vary: float = 0.06, rate: float = 1.0, gate_ms:
 	p.play()
 	plays += 1
 	if log_on and plays % 50 == 1: print("SFX play #%d %s" % [plays, k])
+
+# ---- the random explosions' sounds (Pat, Dec 22 3:14 PM: the polished B, and "stop them from piling up"). One slot for each kind: a new
+# small kill takes over from the last small kill, a big one from the last big one, a pop from the oldest of three pops. The one it takes
+# over from fades out in two frames, so nothing clicks and nothing stacks. tools/godot/blast_sounds.py
+const BOOM_VOL := {"small": 1.0, "big": 1.0, "pop": 1.0}
+const BOOM_GATE := {"small": 40, "big": 70, "pop": 18}
+var boom_on := not OS.get_cmdline_user_args().has("--oldboom")
+var boom_lib := {}
+var boom_slot := {}                    # slot name -> [playing now, the one fading out]
+var boom_last := {}                    # kind -> the version heard last, never twice running
+var boom_n := {}                       # kind -> how many sounded (checks)
+var big_at := -100000
+var pop_i := 0
+
+func _boom_load() -> void:
+	for i in 8: boom_lib["small%d" % i] = null
+	for i in 6: boom_lib["big%d" % i] = null
+	for s in 3: for i in 4: for p in 3: boom_lib["pop%d_%d_%d" % [s, i, p]] = null
+	for k in boom_lib.keys():
+		var q := "res://audio/sfx/blast/%s.ogg" % k
+		if ResourceLoader.exists(q): boom_lib[k] = load(q)
+		else: boom_on = false
+
+func booming() -> bool:
+	return boom_on and not muted and not boom_lib.is_empty()
+
+func boom(kind: String, x: float = 180.0, size: float = 40.0) -> void:
+	if not booming(): return
+	var now := Time.get_ticks_msec()
+	if now - int(gates.get("boom_" + kind, -100000)) < int(BOOM_GATE[kind]): return
+	gates["boom_" + kind] = now
+	var n := 8 if kind == "small" else (6 if kind == "big" else 4)
+	var v := randi() % n
+	if v == int(boom_last.get(kind, -1)): v = (v + 1) % n
+	boom_last[kind] = v
+	boom_n[kind] = int(boom_n.get(kind, 0)) + 1
+	var key := "%s%d" % [kind, v]
+	var slot := kind
+	if kind == "pop":
+		pop_i = (pop_i + 1) % 3
+		slot = "pop%d" % pop_i
+		key = "pop%d_%d_%d" % [0 if size < 36.0 else (1 if size < 62.0 else 2), v, 0 if x < 120.0 else (1 if x < 240.0 else 2)]
+	if not boom_slot.has(slot):
+		var two := []
+		for i in 2:
+			var p := AudioStreamPlayer.new()
+			if AudioServer.get_bus_index("Effects") >= 0: p.bus = "Effects"
+			add_child(p)
+			two.append(p)
+		boom_slot[slot] = two
+	var pr: Array = boom_slot[slot]
+	pr.reverse()
+	var vol: float = BOOM_VOL[kind]
+	if kind == "big": big_at = now
+	else: vol *= lerpf(0.45, 1.0, clampf((now - big_at) / 450.0, 0.0, 1.0))      # the small ones make room for a big one
+	pr[0].stream = boom_lib[key]
+	pr[0].volume_db = linear_to_db(vol * SFX_GAIN)
+	pr[0].pitch_scale = randf_range(0.95, 1.06)
+	pr[0].play()
+
+func _boom_tick(dt: float) -> void:
+	for pr in boom_slot.values():
+		if pr[1].playing:
+			pr[1].volume_db -= dt * 1500.0
+			if pr[1].volume_db < -46.0: pr[1].stop()
 
 # the music dip: the song ducks under banners, the player's death and pause (Pat, Dec 18; wider than the
 # HTML LASERS-banner-only dip). Pause holds the duck until resume; banner and death dip and recover.
@@ -301,6 +367,7 @@ func _slide_tick(dt: float) -> void:
 		if old_k <= 0.0: mus_old.stop()
 
 func _process(dt: float) -> void:
+	_boom_tick(dt)
 	if muted: return
 	_watch()
 	_slide_tick(dt)
