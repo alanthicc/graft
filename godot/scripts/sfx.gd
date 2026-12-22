@@ -138,6 +138,8 @@ func cue(what: String, arg: String = "") -> void:
 		"death": cue_k = minf(cue_k, 0.15); cue_tgt = 1.0; cue_rate = 0.45
 		"pause": cue_tgt = 0.25; cue_rate = 3.0
 		"resume": cue_tgt = 1.0; cue_rate = 1.2
+		"hang": cue_tgt = 0.35; cue_rate = 2.5      # the song holds its breath with the bullets
+		"drop": cue_k = 1.0; cue_tgt = 1.0; cue_rate = 1.2; smear_hz = 9000.0   # and comes back on your throw
 		"warning":
 			cue_k = minf(cue_k, 0.45); cue_tgt = 1.0; cue_rate = 0.4
 			play("bio_alarm", 0.9, 0.0, 1.0, 4000)

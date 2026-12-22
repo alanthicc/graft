@@ -1123,7 +1123,8 @@ func sim(dt: float) -> void:
 	if menus != null and menus.bounties != null: menus.bounties.poll(self)   # Muse's bounties (Pat Dec 21)
 	_tick_lasers(dt)
 	weapons.siphon(dt)
-	_tick_shots(dt * (show.shot_k if show != null else 1.0))
+	_tick_hang(dt)
+	_tick_shots(dt * shot_speed())
 	if route_f != null: _route_dump()
 	_tick_shards(dt)
 	_tick_parts(dt)
@@ -1470,6 +1471,7 @@ func end_streak() -> void:
 
 func release(all: bool) -> void:
 	if not alive or enter_t > 0.0: return
+	if hang_t > 0.0 and plate_count() > 0: hang_end(true)     # your throw is the drop
 	var list: Array[Plate] = []
 	if all:
 		for ri in 3:
@@ -1966,7 +1968,7 @@ func damage(f: Foe, d: float) -> void:
 				drop_medals(f.x, f.y, mini(6, 2 + (int(f.form.n) >> 1)))   # and it pays its medals
 		if f != boss:   # a boss sheds its 22 when it finally comes apart (its family file)
 			var nb: int = f.buds
-			if show != null and not f.big: nb = 0      # the showpiece keeps its screen clean
+			if (show != null and not f.big) or f.d.get("nodrop", false): nb = 0      # the showpiece keeps its screen clean
 			if nb < 0:
 				# formation popcorn drops none of its own (the wipe pays); a boss part 6, a heavy 4, a loner 1
 				nb = 0 if f.form != null and not f.big else (6 if f.big and f.parent != null else (4 if f.big else 1))
@@ -2372,6 +2374,34 @@ func _danger(p: Vector2) -> float:
 		var d := p.distance_to(Vector2(f.x, f.y))
 		if f.touch and hits(f, p.x, p.y, 14.0): s += 500.0
 	return s
+
+# the hang (Pat, Dec 22 8:06 AM: "I like how the bullets paused ... and hung in the air", 8:09: at rarer moments): enemy
+# fire slows almost to a stop while the song pulls back. Placed by hand on a big moment of the fight, never on the song's
+# clock. Any throw ends it at once and brings the song back with it; left alone it lets go by itself. Pays nothing.
+var hang_t := 0.0
+var hang_k := 1.0
+var hang_on := not OS.get_cmdline_user_args().has("--nohang")
+const HANG_SLOW := 0.06
+
+func shot_speed() -> float:
+	return show.shot_k if show != null else hang_k
+
+func hang(secs: float) -> void:
+	if not hang_on or show != null or not alive or shots.size() < 16: return
+	hang_t = secs
+	audio_cue("hang")
+	if mode == "bot": print("HIGH ORBIT HANG t=%.1f shots=%d plates=%d" % [t, shots.size(), plate_count()])
+
+func hang_end(thrown: bool) -> void:
+	hang_t = 0.0
+	if thrown: hang_k = 1.0
+	audio_cue("drop" if thrown else "resume")
+
+func _tick_hang(dt: float) -> void:
+	if hang_t > 0.0:
+		hang_t -= dt
+		if hang_t <= 0.0 or not alive: hang_end(false)
+	hang_k = move_toward(hang_k, HANG_SLOW if hang_t > 0.0 else 1.0, dt * 3.5)
 
 var areas = null                       # colour and light by area (scripts/areas.gd)
 var show = null                        # the showpiece (scripts/showpiece.gd): SHOWPIECE on the title, or --show
