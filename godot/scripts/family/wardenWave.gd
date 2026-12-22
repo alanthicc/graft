@@ -70,6 +70,8 @@ func _paid(st, f) -> void:
 
 func _arm_off(st, e, sd: String) -> void:
 	e.d.arms[sd] = false
+	if not e.d.arms.L and not e.d.arms.R and st.g.menus != null and st.g.menus.bounties != null:
+		st.g.menus.bounties.note_warden_arms(st.g, e.t)   # DISARMED: both arms off, seconds since it came on (HTML e.t)
 	st.g.sfx.play("bio_tear", 1.0, 0.0, 1.0, 400)
 	st.g.sfx.play("sx_big_enemy", 0.9, 0.06, 1.1, 70)   # the arm blows off with a blast too (Pat's notes, Dec 18)
 	e.boxes = e.boxes.filter(func(b): return b != ARM_BOX[sd])

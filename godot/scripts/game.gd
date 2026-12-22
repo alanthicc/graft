@@ -1086,6 +1086,7 @@ func sim(dt: float) -> void:
 	weapons.tick(dt)
 	_tick_bolts(dt)
 	_tick_foes(dt)
+	if menus != null and menus.bounties != null: menus.bounties.poll(self)   # Muse's bounties (Pat Dec 21)
 	_tick_lasers(dt)
 	weapons.siphon(dt)
 	_tick_shots(dt)

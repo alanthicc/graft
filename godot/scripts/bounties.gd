@@ -22,8 +22,8 @@ const GOALS := [
 var done := {}                 # id -> true, stars earned for good
 var best := {}                 # id -> best progress (squadrons wiped, fastest Ossuary, quickest disarm)
 var fresh: Array = []          # ids met this run, for the pause page to light
-var _pod_seen := false         # a supply pod (cache foe) is on the field this run
-var _pod_cracked := false
+var _pods: Array = []          # supply pods (cache foes) seen this run; held so a kill still reads after the
+                               # pod leaves g.foes (dead and gone foes drop out on the next foe tick)
 
 func _init() -> void:
 	if FileAccess.file_exists(SAVE):
@@ -49,7 +49,7 @@ func meet(g, id: String) -> bool:
 	done[id] = true
 	fresh.append(id)
 	_save()
-	g.sfx.play("bio_medal", 0.9, 0.0)   # the HTML one-up; medal chime is its Godot voice
+	g.sfx.play("bio_medal2", 0.9, 0.0)   # the HTML one-up; the gold medal chime is its Godot voice
 	return true
 
 func _best_low(id: String, v: float) -> void:
@@ -79,9 +79,11 @@ func poll(g) -> void:
 	if wipes >= 38: meet(g, "b2_sweep")
 	# SUPPLY RUN: a cache pod seen alive, then dead rather than drifted past (gone)
 	for f in g.foes:
-		if f.cache and not f.dead and not f.gone: _pod_seen = true
-		elif f.cache and f.dead and _pod_seen: _pod_cracked = true
-	if _pod_cracked: meet(g, "b2_pod")
+		if f.cache and not f.dead and not f.gone and not _pods.has(f): _pods.append(f)
+	for f in _pods:
+		if f.dead and not f.gone:          # shot open (kill sets dead); drifting off sets gone only
+			meet(g, "b2_pod")
+			break
 	# UNTOUCHED: the stage is clear and no ship was lost
 	if g.clear_t >= 0.0 and int(g.stats.get("deaths", 0)) == 0: meet(g, "b2_clean")
 

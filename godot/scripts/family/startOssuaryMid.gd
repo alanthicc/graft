@@ -41,6 +41,7 @@ var ph := 0
 var phase := "enter"
 var ent := 0.0
 var clock := 0.0
+var fight_t := 0.0                  # seconds of fight after the entrance (HTML ossT), for OSSUARY RUN
 var anch_from := Vector2(180.0, 150.0)   # note17 anchor transit state (see _anchor_pos)
 var anch_to := Vector2(180.0, 150.0)
 var hold_p := Vector2(180.0, 150.0)   # where the hull holds through a phase flash (the shudder rides on top of it)
@@ -272,6 +273,7 @@ func _update(_e, dt: float) -> void:
 			e.y = 150.0
 			shud = 0.6
 		return
+	if die_t < 0.0: fight_t += dt
 	g.dim += ((0.2 if ph == 3 else 0.14) - g.dim) * minf(1.0, dt * 0.8)
 	if pend:
 		# hold position through the phase flash; the next phase dwells from here. Pat's note (Dec 19 17:32): it flew
@@ -478,6 +480,7 @@ func _die(_e) -> void:
 	e.dying = true
 	e.d.bar = 0.0
 	die_t = 0.0
+	if g.menus != null and g.menus.bounties != null: g.menus.bounties.note_ossuary_down(g, fight_t)
 	g.clear_shots()
 	shells.clear()
 	g.shake = maxf(g.shake, 0.6)

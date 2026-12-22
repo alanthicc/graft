@@ -440,7 +440,7 @@ func draw() -> void:
 			_caps(186, "%d OF 5 STARS" % bounties.stars(), 11, Color(C_BRONZE, a), 3.0)
 			for i in bounties.GOALS.size():
 				var gl: Dictionary = bounties.GOALS[i]
-				var y := 224.0 + i * 44.0
+				var y: float = 224.0 + i * 44.0
 				var on: bool = bounties.has(gl.id)
 				if i > 0: g.draw_rect(Rect2(64, y - 30, W - 128, 1), Color(C_BRONZE_DK, a * 0.28))
 				_star(80, y - 4, 8, on, a)
