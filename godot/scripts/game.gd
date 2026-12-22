@@ -1218,7 +1218,18 @@ func heat_score() -> float: return 1.0 + 0.5 * heat
 func add_score(base: float) -> int:
 	var v := int(round(base * heat_score()))
 	score += v
+	while extra_i < EXTRA_AT.size() and score >= EXTRA_AT[extra_i] and show == null:
+		extra_i += 1
+		lives += 1
+		ship_t = 2.4
+		audio_cue("extra_ship")
 	return v
+
+# extra ships at 1, 3 and 6 million and no more after (Pat, Dec 4; lost in the Godot port, back Dec 22 11:09 AM). The
+# announcer says it and SHIPS lights up on the HUD; no card over the fight
+const EXTRA_AT := [1000000, 3000000, 6000000]
+var extra_i := 0
+var ship_t := 0.0
 
 # a paid number that floats up off what paid it (heavies, wipes, medals), so the score reads as you earn it
 const POP_LIFE := 0.8
@@ -2549,7 +2560,7 @@ func _reset() -> void:
 	if marks != null: marks.clear()
 	dim = 0.0; shake = 0.0; boss = null; plate = {}
 	for i in 3: rings[i].fill(null)
-	pos = START; alive = true; inv = 0.0; enter_t = 0.0; lives = LIVES; score = 0; chain = 0; streak = 0
+	pos = START; alive = true; inv = 0.0; enter_t = 0.0; lives = LIVES; score = 0; extra_i = 0; chain = 0; streak = 0
 	heat = 0.0; shell_k = 1.0; stage.enabled = false
 	og_fx = {}; og_waves.clear(); og_ready = false; full_t = 0.0; victory = {}; rel_waves.clear(); guard_t = 0.0
 	rel_halos.clear(); shocks.clear(); stop_t = 0.0
@@ -2688,6 +2699,12 @@ func _run_fixtures() -> void:
 	laser(src, 0.0, 0.0, PI / 2, 0.0, 0.0, 1.0, 3.0, false)
 	for i in 10: sim(STEP)
 	_check("a beam kills at its bright band, not its glow (4 px off a w 3 beam lives)", stats.deaths == 0)
+	_reset()
+	add_score(999999.0); var few := lives
+	add_score(10.0); var one := lives
+	add_score(6000000.0); var all := lives
+	add_score(9000000.0)
+	_check("extra ships at 1, 3 and 6 million and no more", few == LIVES and one == LIVES + 1 and all == LIVES + 3 and lives == all)
 	# B4: a death mid-boss holds the boss's fire and sends the recovery phrase; a ship that stays in its lane grafts
 	# plates back, and nothing in the phrase hits the heart
 	_reset()
@@ -3455,6 +3472,9 @@ func _draw() -> void:
 	_hud_rails()
 	_hud_txt(font, Vector2(6, 14), "%d" % score, 10, C_HUD)
 	_hud_txt(font, Vector2(6, 26), ("SHIPS %d   PLATES %d   CHAIN %d" % [maxi(lives, 0), plate_count(), chain]) + ("   CONT %d" % continues if continues > 0 else ""), 8, C_HUD)
+	if ship_t > 0.0:                       # the new ship: SHIPS n glows and settles
+		ship_t -= get_process_delta_time()
+		_hud_txt(font, Vector2(6, 26), "SHIPS %d" % maxi(lives, 0), 8, C_HUD.lerp(Color8(0xb8, 0xff, 0xcf), clampf(ship_t, 0.0, 1.0) * (0.65 + 0.35 * sin(ship_t * 14.0))))
 	# the state that pays (Muse review Dec 19): gun level from the plates, and what the next medal is worth
 	# threshold beat (#17, Pat looks-only): crossing a third swells and brightens the wine bar for 0.4 s;
 	# dropping back under one is cooler and softer. No words, no white/gold, stays below pink brightness.
