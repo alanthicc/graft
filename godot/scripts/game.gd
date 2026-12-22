@@ -650,6 +650,19 @@ func _unhandled_input(ev: InputEvent) -> void:
 		var fs := DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if fs else DisplayServer.WINDOW_MODE_FULLSCREEN)
 
+# alt-tab, a click outside the window or a controller that drops out pauses a live run instead of killing the ship
+# (continuity queue C3). It resumes only by the player's own press
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_WM_WINDOW_FOCUS_OUT: _auto_pause()
+
+func _auto_pause() -> void:
+	if mode != "play" or autoplay or paused or over_t >= 0.0 or clear_t >= 0.0 or not victory.is_empty(): return
+	if menus == null or menus.view != "" or (notes != null and notes.active()) or (story != null and story.active()): return
+	paused = true
+	menus.row = 0
+	audio_cue("pause")
+	queue_redraw()
+
 func _tick_over(delta: float) -> void:
 	over_t += delta
 	if over_t > 0.8 and Input.is_action_just_pressed("release"):
@@ -694,6 +707,7 @@ func _ready() -> void:
 		rings[i].resize(RING_N[i])
 		rings[i].fill(null)
 	_bind_input()
+	Input.joy_connection_changed.connect(func(_dev, on): if not on: _auto_pause())
 	_load_art()
 	stage = preload("res://scripts/stage.gd").new(self)
 	bg = preload("res://scripts/bg.gd").new(self)
@@ -2078,6 +2092,11 @@ func fire(x: float, y: float, a: float, spd: float, red: bool, look: int = -1) -
 		var dbg: Callable = boss.d.get("dbg", Callable())
 		shot_f.store_line("%.3f,%s,%.1f,%.1f,%.1f,%.0f,%d,%.1f,%.1f,%s" % [t, str(boss.d.get("name", "")), bo.x, bo.y, rad_to_deg(wrapf(a - PI / 2.0, -PI, PI)), spd, int(red), pos.x - x, pos.y - y, dbg.call() if dbg.is_valid() else ""])
 		shot_marks.append([bo, a, t])
+	elif shot_f != null:   # no boss up: a Split Shell's own shots, in its 130 x 98 art px
+		for f in foes:
+			if f.key == "bio_r5" and f.d.has("brk") and absf(x - f.x) < 90.0 and absf(y - f.y) < 60.0:
+				shot_f.store_line("%.3f,SHELL%d,%.1f,%.1f,%.1f,%.0f,%d,%.2f,%.0f,%s%s" % [t, f.get_instance_id() % 100000, x - f.x + 65.0, y - f.y + 49.0, rad_to_deg(wrapf(a - PI / 2.0, -PI, PI)), spd, int(red), f.tt, round(f.d.get("op", 0.0) * 18.0), "l" if f.d.brk.L else "L", "r" if f.d.brk.R else "R"])
+				break
 	b.p0 = rng.randf() * 8.0
 	if red:
 		b.r = 3.2
