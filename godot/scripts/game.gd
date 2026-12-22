@@ -3361,6 +3361,15 @@ func tell(c: Vector2, k: float, r: float) -> void:
 	for i in 2: draw_texture_rect(_soft_t(b, false), Rect2(Vector2(round(c.x) - b, round(c.y) - b), Vector2.ONE * (b * 2 + 1)), false, Color(C_AMBER, k))
 	draw_texture_rect(_soft_t(R, true), Rect2(tl, sz), false, Color(AMBER_HOT, k))
 
+# how lit a gun is on a repeating cycle: q now, it fires at `at` and keeps firing for `hold`, the cycle is `per` long
+static func tell_k(q: float, at: float, hold: float, per: float) -> float:
+	if at >= per: return 0.0
+	var since := fposmod(q - at, per)
+	if since < hold: return 0.8
+	var out := 1.0 - (since - hold) / 0.08 if since < hold + 0.08 else 0.0
+	var left := per - since
+	return maxf(out * 0.8, smoothstep(0.0, 1.0, 1.0 - left / TELL_T) if left < TELL_T else 0.0)
+
 # a small enemy's glow, from the times its shots leave: d.tells = [[its own time, from its centre x, y, size], ...]
 const TELL_T := 0.34
 func _draw_tells(f) -> void:

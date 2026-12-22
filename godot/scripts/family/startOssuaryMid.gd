@@ -378,6 +378,7 @@ func _p1(T: float, F: Array, ln: int) -> void:
 	var cn: int = r[0]
 	var cq: float = r[1]
 	p1_cq = cq
+	gun_q = [cq, P1 - 0.45 * ln]
 	once("cTL", cq, cn, 0.0, func(): _curtain("TL", 1.0, ln))
 	once("cTR", cq, cn, 1.3, func(): _curtain("TR", -1.0, ln))
 	once("dart", cq, cn, 2.6, func():
@@ -419,6 +420,7 @@ func _p2(T: float, F: Array, ln: int) -> void:
 	var r := cycle(T, P2 - 0.9 if ln > 4 else P2)
 	var cn: int = r[0]
 	var cq: float = r[1]
+	gun_q = [cq, P2 - 0.9 if ln > 4 else P2]
 	once("vL", cq, cn, 0.0, func(): _volley("AL", 0, ln))
 	once("vR", cq, cn, 1.3, func(): _volley("AR", 1, ln))
 	once("dart", cq, cn, 2.4, func():
@@ -461,6 +463,7 @@ func _p3(T: float, F: Array, dt: float) -> void:
 	var r := cycle(T, P3 * (0.85 if last else 1.0))
 	var cn: int = r[0]
 	var cq: float = r[1]
+	gun_q = [cq, P3 * (0.85 if last else 1.0)]
 	# mirrored spirals from the side faces, turning the other way each cycle
 	if cq < 2.2:
 		var dir := -1.0 if cn % 2 == 1 else 1.0
@@ -908,7 +911,41 @@ func _draw(_e) -> void:
 	if die_t >= 2.2:
 		var rate := 6.0 + 30.0 * (die_t - 2.2)
 		if int(die_t * rate) % 2 == 0: g._spr(KP + "bio_b4", c, 1.0, Color(2.0, 2.0, 2.0, 0.5))
+	if g.tell_on: _tells()
 	_draw_falls()
+
+# the amber before each gun fires (game.gd tell), from the fight's own cycle. The faces stay clean (Pat, Dec 21: no discs on them): the
+# middle face's shots light the chin core, the side faces' the hollow under their chins
+var gun_q: Array = []                  # [where the cycle is, how long it is]
+func _tells() -> void:
+	if ph < 1 or pend or die_t >= 0.0 or phase != "fight" or e.tt <= 0.0: return
+	var ln := lost.size()
+	var first: bool = e.tt < 1.0
+	var K := func(when: float, hold: float) -> float:
+		if first: return smooth(1.0 - (1.0 - e.tt) / g.TELL_T) if when == 0.0 else 0.0
+		return g.tell_k(gun_q[0], when, hold, gun_q[1]) if not gun_q.is_empty() else 0.0
+	var gun := func(k: String, alt: String) -> String: return k if live(k) else (alt if live(alt) else "")
+	var core := 0.0
+	var sides := 0.0
+	if ph == 1:
+		var lit := {}
+		for q in [["TL", "BL", 0.0], ["TR", "BR", 1.3]]:
+			var gk: String = gun.call(q[0], q[1])
+			if gk != "": lit[gk] = maxf(lit.get(gk, 0.0), K.call(q[2], (5 + ln) * 0.14))
+		for k in ["BL", "BR"]: if live(k): lit[k] = maxf(lit.get(k, 0.0), K.call(2.6, 0.2))
+		for k in lit: g.tell(at(CL[k][2], CL[k][3]), lit[k], 13.0)
+		core = maxf(K.call(3.1, 0.55), K.call(3.9, 0.0))
+		sides = K.call(4.6, 0.0)
+	elif ph == 2:
+		for q in [["AL", "AR", 0.0], ["AR", "AL", 1.3]]:
+			var gk: String = gun.call(q[0], q[1])
+			if gk != "": g.tell(at(ARM[gk][2], ARM[gk][3]), K.call(q[2], 0.0), 17.0)
+		core = maxf(K.call(2.4, 0.2), maxf(K.call(2.8, 1.2), K.call(4.1, 0.5)))
+	else:
+		sides = K.call(0.0, 2.2)
+		core = maxf(K.call(2.5, 1.2), maxf(K.call(3.95, 0.3), K.call(4.5, 0.6)))
+	g.tell(at(MOUTH[0], MOUTH[1]), core, 15.0)
+	for i in [0, 2]: g.tell(at(FACES[i][0], FACES[i][1] + 25.0), sides, 10.0)
 
 func _draw_falls() -> void:
 	for q in plate_falls:
