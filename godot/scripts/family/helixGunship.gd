@@ -4,7 +4,8 @@ extends RefCounted
 #   PINK IS INK    one unbroken stroke, thick on the outside of a bend and thin where it crosses. You ride it.
 #   RED IS THE BLADE   straight, cuts across the ink, always with one door. You go through the door, or stay out.
 # 1 the helix: two strands wind down with red rungs, swarms run the same curve between them
-# 2 the helix again, tighter and faster, until one of you is done
+# 2 the lash: its two guns throw long whips in turn, that writhe as they fall and cross over you
+# 3 the helix again, tighter and faster, until one of you is done
 # (a lotus of petals stood between the two; Pat turned the flower down, Dec 22 10:59 AM: 80dbf032)
 # --oldgun = the Gunship as it was
 const OLD := "--oldgun"
@@ -68,8 +69,10 @@ func _write(st, s: Dictionary, e, dt: float) -> void:
 	# it turns the page when it is hurt enough, or has said its piece: helix, then the fast helix
 	var hf: float = e.hp / e.hp0
 	if s.page == 0 and T - s.at > 7.0 and (hf < 0.60 or T - s.at > 12.0): _turn(s, T, 1)
+	elif s.page == 1 and T - s.at > 6.0 and (hf < 0.30 or T - s.at > 9.0): _turn(s, T, 2)
 	var P: float = T - s.at
 	if s.page == 0: _helix(st, s, e, dt, 3.5, 146.0)
+	elif s.page == 1: _lash(st, s, e, P)
 	elif P > 1.2: _helix(st, s, e, dt, 2.7, 182.0)
 	# the swarms: placed on the drawing, and they hold their fire. The Gunship is the one writing
 	var g = st.g
@@ -142,3 +145,39 @@ func _helix(st, s: Dictionary, e, dt: float, period: float, spd: float) -> void:
 					b.hcx = CX
 					b.seq = int(x / 13.0)
 			x += 13.0
+
+# a whip: thirty-eight touches run out of one gun, heavy at the head and thinning to nothing, a red barb leading. The wave
+# in it keeps travelling, so it writhes; the two guns throw to opposite sides and the whips cross
+func _lash(st, s: Dictionary, e, P: float) -> void:
+	var g = st.g
+	var n := int(floor((P - 0.7) / 1.15))
+	if n < s.bloom: return
+	s.bloom = n + 1
+	var side := -1.0 if n % 2 == 0 else 1.0
+	var spd := 168.0
+	var w := -side * 3.1
+	var k := side * 5.4
+	var aim: float = clampf((g.pos.x - e.x) * 0.10, -14.0, 14.0)
+	var last := [null]
+	for i in 41:
+		st.later(i * 0.036, func():
+			if e.dead or e.gone: return
+			var x: float = e.x + side * 63.0
+			var y: float = e.y + 34.0
+			var barb: bool = i < 3
+			var b = g.fire(x, y, PI / 2.0, spd, barb, 30 if barb else 20)
+			if b == null: return
+			var u := (i - 3) / 37.0
+			b.hw = w
+			b.hk = k
+			b.ha = side * 0.4 + (k + w) * i * 0.036
+			b.hr = 44.0
+			b.hcx = x
+			b.hvx = -side * 40.0 + aim
+			b.hgr = 0.9
+			b.seq = i
+			if barb: return
+			b.wt = clampf(1.05 * pow(1.0 - u, 0.7), 0.05, 1.0)
+			b.r = lerpf(2.8, 4.4, b.wt)
+			b.link = last[0]
+			last[0] = b)

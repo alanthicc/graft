@@ -99,6 +99,8 @@ class Shot:
 	var ha := 0.0
 	var hr := 0.0
 	var hcx := 0.0
+	var hvx := 0.0                     # the axis drifts sideways, and the wave grows out of the hand over hgr seconds
+	var hgr := 0.0
 	var wt := -1.0                     # brush weight 0..1; the pulse swells it (looks only)
 	var seq := 0                       # place along the stroke
 	var link = null                    # the touch before it: a wet line joins them until one is gone
@@ -2069,11 +2071,12 @@ func _tick_shots(dt: float) -> void:
 			b.face = b.ff + F.rot
 		elif b.hw != 0.0:
 			var ph: float = b.ha + b.hw * b.age
-			b.x = b.hcx + b.hr * sin(ph)
-			b.vx = b.hr * b.hw * cos(ph)
+			var gr: float = 1.0 if b.hgr <= 0.0 else smoothstep(0.0, b.hgr, b.age)
+			b.x = b.hcx + b.hvx * b.age + b.hr * gr * sin(ph)
+			b.vx = b.hvx + b.hr * gr * b.hw * cos(ph)
 			if b.hk != 0.0:
-				b.face = atan2(b.vy, -b.hr * b.hk * cos(ph))
-				b.wt = pow(absf(sin(ph)), 1.4)      # it swells round the bend and thins to cross
+				b.face = atan2(b.vy, b.hvx - b.hr * gr * b.hk * cos(ph))
+				if b.hgr <= 0.0: b.wt = pow(absf(sin(ph)), 1.4)      # it swells round the bend and thins to cross
 				b.r = lerpf(2.8, 4.4, b.wt)
 			b.y += b.vy * dt
 		else:
