@@ -2402,13 +2402,12 @@ func hang(secs: float, done: Callable = Callable()) -> void:
 		return
 	hang_t = secs
 	hang_cb = done
-	audio_cue("hang")
 	if mode == "bot": print("HIGH ORBIT HANG t=%.1f shots=%d plates=%d" % [t, shots.size(), plate_count()])
 
 func hang_end(thrown: bool) -> void:
 	hang_t = 0.0
 	if thrown: hang_k = 1.0
-	audio_cue("drop" if thrown else "resume")
+	if thrown and sfx != null: sfx.drop()
 	var cb := hang_cb
 	hang_cb = Callable()
 	if cb.is_valid(): cb.call(thrown)

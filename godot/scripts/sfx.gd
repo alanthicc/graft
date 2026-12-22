@@ -138,8 +138,6 @@ func cue(what: String, arg: String = "") -> void:
 		"death": cue_k = minf(cue_k, 0.15); cue_tgt = 1.0; cue_rate = 0.45
 		"pause": cue_tgt = 0.25; cue_rate = 3.0
 		"resume": cue_tgt = 1.0; cue_rate = 1.2
-		"hang": cue_tgt = 0.35; cue_rate = 2.5      # the song holds its breath with the bullets
-		"drop": cue_k = 1.0; cue_tgt = 1.0; cue_rate = 1.2; smear_hz = 9000.0   # and comes back on your throw
 		"warning":
 			cue_k = minf(cue_k, 0.45); cue_tgt = 1.0; cue_rate = 0.4
 			play("bio_alarm", 0.9, 0.0, 1.0, 4000)
@@ -162,7 +160,9 @@ func cue(what: String, arg: String = "") -> void:
 		# continue / game_over: no recorded lines exist; the songs carry those screens.
 
 # the song pulled down to lvl, then back up over rel seconds (big blasts, the boss's death)
+var slam_until := 0                    # the slam plays at full: the throw that set it off may not duck it
 func duck(lvl: float, rel: float) -> void:
+	if Time.get_ticks_msec() < slam_until: return
 	duck_k = minf(duck_k, lvl)
 	duck_rel = maxf(0.05, rel)
 
@@ -225,6 +225,11 @@ func music(want: String) -> void:
 	if want != song:
 		song = want
 		mus.stop()
+		if mus_old != null: mus_old.stop()
+		old_k = 0.0
+		in_k = 1.0
+		hush_wait = -1.0
+		hushed = false
 		if want == "" or not SONGS.has(want): return
 		var s: Array = SONGS[want]
 		mus.stream = load("res://audio/music/%s.mp3" % s[0])
@@ -233,15 +238,78 @@ func music(want: String) -> void:
 		mus.play(float(s[1]))
 		if log_on: print("SFX song %s from %.1f s, stream %s" % [want, float(s[1]), mus.stream != null])
 
+# The song morphs with a swarm (Pat, Dec 22: a volume dip "feels like a glitch"). The stage song has a real passage where
+# the band thins out (2:51) and slams back in (2:57.4). hush() slides into it on a beat; drop() goes straight to the slam.
+# Left alone the passage reaches the slam by itself. Volume and filter are not touched.
+const HUSH_AT := 171.386
+const SLAM_AT := 177.386
+const BEATS := [20.17, 20.57, 20.93, 21.27, 21.66, 22.06, 22.42, 22.78, 23.16, 23.57, 23.97, 24.39, 24.8, 25.19, 25.61, 26.02, 26.42, 26.83, 27.25, 27.65, 28.06, 28.48, 28.89, 29.29, 29.69, 30.1, 30.51, 30.93, 31.32, 31.74, 32.15, 32.55, 32.96, 33.38, 33.79, 34.19, 34.6, 34.99, 35.42, 35.83, 36.22, 36.64, 37.05, 37.45, 37.86, 38.28, 38.68, 39.09, 39.5, 39.9, 40.3, 40.73, 41.13, 41.54, 41.96, 42.36, 42.76, 43.18, 43.57, 43.99, 44.4, 44.81, 45.21, 45.62, 46.03, 46.44, 46.86, 47.26, 47.67, 48.08, 48.48, 48.91, 49.31, 49.71, 50.12, 50.54, 50.93, 51.34, 51.75, 52.15, 52.56, 52.98, 53.38, 53.78, 54.2, 54.6, 55.01, 55.41, 55.82, 56.23, 56.63, 57.04, 57.45, 57.86, 58.27, 58.68, 59.08, 59.49, 59.9, 60.3, 60.71, 61.11, 61.52, 61.93, 62.33, 62.75, 63.16, 63.58, 63.97, 64.38, 64.78, 65.2, 65.6, 66.0, 66.42, 66.83, 67.22, 67.63, 68.05, 68.45, 68.86, 69.27, 69.67, 70.08, 70.48, 70.89, 71.3, 71.7, 72.11, 72.52, 72.91, 73.33, 73.73, 74.14, 74.55, 74.95, 75.36, 75.77, 76.17, 76.59, 76.99, 77.39, 77.81, 78.22, 78.62, 79.03, 79.44, 79.84, 80.25, 80.65, 81.06, 81.47, 81.87, 82.28, 82.69, 83.09, 83.5, 83.89, 84.31, 84.72, 85.12, 85.53, 85.94, 86.33, 86.74, 87.14, 87.55, 87.96, 88.36, 88.77, 89.18, 89.58, 89.98, 90.38, 90.79, 91.18, 91.6, 92.01, 92.42, 92.82, 93.22, 93.63, 94.04, 94.44, 94.84, 95.26, 95.65, 96.06, 96.46, 96.86, 97.27, 97.66, 98.08, 98.5, 98.91, 99.3, 99.71, 100.11, 100.51, 100.93, 101.32, 101.73, 102.13, 102.54, 102.93, 103.34, 103.75, 104.15, 104.56, 104.98, 105.37, 105.79, 106.18, 106.61, 107.0, 107.39, 107.8, 108.2, 108.61, 109.02, 109.42, 109.82, 110.23, 110.63, 111.04, 111.44, 111.85, 112.26, 112.65, 113.06, 113.46, 113.87, 114.28, 114.68, 115.09, 115.48, 115.89, 116.3, 116.7, 117.12, 117.5, 117.92, 118.32, 118.74, 119.13, 119.54, 119.93, 120.34, 120.74, 121.16, 121.56, 121.96, 122.36, 122.76, 123.17, 123.58, 123.97, 124.38, 124.78, 125.2, 125.6, 126.0, 126.41, 126.8, 127.21, 127.62, 128.02, 128.43, 128.82, 129.23, 129.61, 130.03, 130.44, 130.84, 131.25, 131.66, 132.05, 132.47, 132.86, 133.27, 133.67, 134.07, 134.48, 134.87, 135.28, 135.69, 136.08, 136.5, 136.89, 137.29, 137.69, 138.1, 138.51, 138.9, 139.31, 139.71, 140.11, 140.52, 140.92, 141.33, 141.72, 142.13, 142.54, 142.94, 143.34, 143.75, 144.15, 144.56, 144.95, 145.36, 145.76, 146.16, 146.56, 146.97, 147.37, 147.77, 148.17, 148.57, 148.98, 149.39, 149.78, 150.19, 150.59, 151.0, 151.39, 151.8, 152.2, 152.61, 153.01, 153.4, 153.81, 154.22, 154.61, 155.02, 155.41, 155.82, 156.22, 156.63, 157.02, 157.42, 157.81, 158.22, 158.62, 159.03, 159.42, 159.81, 160.22, 160.61, 161.01, 161.41, 161.82, 162.21, 162.61, 163.0, 163.41, 163.81, 164.2, 164.59, 165.0, 165.41, 165.8, 166.2, 166.59, 166.99, 167.39, 167.79, 168.18, 168.58, 168.99, 169.39, 169.8]
+var mus_old: AudioStreamPlayer         # the passage being left, fading out
+var old_k := 0.0
+var old_rate := 1.0
+var in_k := 1.0                        # the passage coming in
+var in_rate := 1.0
+var hush_wait := -1.0                  # song time of the beat the slide waits for
+var hushed := false
+
+func hush() -> void:
+	if muted or song != "bio" or hushed or not mus.playing: return
+	var now := mus.get_playback_position()
+	hush_wait = now
+	for q in BEATS:
+		if q >= now + 0.02:
+			if q - now < 0.6: hush_wait = q
+			break
+
+func drop() -> void:
+	hush_wait = -1.0
+	if hushed and mus.playing and mus.get_playback_position() < SLAM_AT - 0.05:
+		_slide(SLAM_AT, 0.012, 0.05)
+		duck_k = 1.0
+		smear_hz = 20000.0
+		slam_until = Time.get_ticks_msec() + 1800
+	hushed = false
+
+func _slide(to: float, fade_in: float, fade_out: float) -> void:
+	if mus_old == null:
+		mus_old = AudioStreamPlayer.new()
+		add_child(mus_old)
+	mus_old.stop()
+	mus_old.bus = mus.bus
+	mus_old.stream = mus.stream
+	var t := mus
+	mus = mus_old
+	mus_old = t
+	old_k = 1.0
+	old_rate = 1.0 / fade_out
+	in_k = 0.0
+	in_rate = 1.0 / fade_in
+	mus.volume_db = -60.0
+	mus.play(to)
+	if log_on: print("SFX slide to %.2f" % to)
+
+func _slide_tick(dt: float) -> void:
+	if hush_wait >= 0.0 and mus.playing and mus.get_playback_position() + AudioServer.get_time_since_last_mix() >= hush_wait:
+		hush_wait = -1.0
+		hushed = true
+		_slide(HUSH_AT, 0.25, 0.5)
+	if hushed and mus.get_playback_position() >= SLAM_AT: hushed = false
+	in_k = minf(1.0, in_k + dt * in_rate)
+	if old_k > 0.0:
+		old_k = maxf(0.0, old_k - dt * old_rate)
+		mus_old.volume_db = linear_to_db(maxf(0.0001, MUSIC_GAIN * duck_k * cue_k * sin(old_k * PI / 2.0)))
+		if old_k <= 0.0: mus_old.stop()
+
 func _process(dt: float) -> void:
 	if muted: return
 	_watch()
+	_slide_tick(dt)
 	_smear_tick(dt)
 	if song == "": return
 	var s: Array = SONGS[song]
 	if fade_k < 1.0: fade_k = minf(1.0, fade_k + dt / maxf(0.01, fade_t))
 	duck_k = minf(1.0, duck_k + dt / duck_rel)
 	cue_k = move_toward(cue_k, cue_tgt, cue_rate * dt)
-	mus.volume_db = linear_to_db(maxf(0.0001, MUSIC_GAIN * fade_k * duck_k * cue_k))
+	mus.volume_db = linear_to_db(maxf(0.0001, MUSIC_GAIN * fade_k * duck_k * cue_k * sin(in_k * PI / 2.0)))
 	if mus.playing and mus.get_playback_position() >= float(s[3]): mus.seek(float(s[2]))
 	elif not mus.playing: mus.play(float(s[2]))

@@ -88,5 +88,6 @@ is frozen as the reference for settled rules and numbers.
 This is not a rhythm game. The music follows the fight; the player never has to follow the music.
 - No score, damage, chain or bonus may depend on the beat or on where the song is.
 - Never make the player wait for the music to throw plates or set off Overgrowth. Any moment is a good moment.
+- Never fake a quiet moment by turning the song down or muffling it: Pat heard it as a glitch. Slide to a passage of the song that really is quiet (`sfx.gd` `hush()`/`drop()`).
 - Music may change and morph with the situation (quiet, build, drop), and waves or effects may land on the beat as dressing.
 - Bullets slowing and hanging in the air belong to swarm formations (Pat, Dec 22 8:39 AM): the hang comes when a swarm locks into shape. Crafted encounters only, where it makes sense or adds drama; never a general mechanic. See `scripts/family/heldBreath.gd`.

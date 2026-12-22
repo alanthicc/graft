@@ -21,6 +21,8 @@ func spawn(st, a: Array) -> void:
 		t = RIVER + 0.4
 	for r in [[0.0, 6, 46.0, 1.0], [0.8, 12, 92.0, -1.0], [1.6, 18, 138.0, 1.0]]:
 		st.later(t + r[0], func(): _ring(st, s, r[1], r[2], r[3]))
+	# the band thins out as the swarm forms and would come back by itself just as an unthrown hang lets go
+	st.later(t, func(): if g.sfx != null: g.sfx.hush())
 	# the flower opens out of the swarm's middle while the rings close round it
 	for k in 11:
 		st.later(t + 0.3 + k * 0.2, func():
