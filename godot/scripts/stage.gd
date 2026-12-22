@@ -618,6 +618,7 @@ const SHELL_PLATES := {"L": [["bio_r5_Lp0", 42, 86], ["bio_r5_Lp1", 43, 76], ["b
 # only the 15 plates' own centres moved (they set which way a plate flies). tools/godot/split_shell_import.py; --oldshell = before
 const SHELL_N_PLATES := {"L": [["bio_r5n_Lp0", 45, 78], ["bio_r5n_Lp1", 33, 78], ["bio_r5n_Lp2", 41, 65], ["bio_r5n_Lp3", 56, 64], ["bio_r5n_Lp4", 17, 67], ["bio_r5n_Lp5", 47, 54], ["bio_r5n_Lp6", 13, 55], ["bio_r5n_Lp7", 34, 51], ["bio_r5n_Lp8", 52, 42], ["bio_r5n_Lp9", 10, 41], ["bio_r5n_Lp10", 36, 38], ["bio_r5n_Lp11", 31, 35], ["bio_r5n_Lp12", 14, 29], ["bio_r5n_Lp13", 32, 26], ["bio_r5n_Lp14", 47, 16]], "R": [["bio_r5n_Rp0", 84, 78], ["bio_r5n_Rp1", 95, 79], ["bio_r5n_Rp2", 110, 70], ["bio_r5n_Rp3", 88, 65], ["bio_r5n_Rp4", 73, 64], ["bio_r5n_Rp5", 82, 54], ["bio_r5n_Rp6", 100, 55], ["bio_r5n_Rp7", 111, 56], ["bio_r5n_Rp8", 122, 47], ["bio_r5n_Rp9", 79, 40], ["bio_r5n_Rp10", 101, 39], ["bio_r5n_Rp11", 81, 28], ["bio_r5n_Rp12", 117, 30], ["bio_r5n_Rp13", 98, 25], ["bio_r5n_Rp14", 83, 16]]}
 var shell_plates_on := OS.get_cmdline_user_args().has("--shellplates")   # OFF (Pat Dec 21 9:03 PM: "until we can implement it looking right"): a half stays whole till it is shot off
+var ring_top := OS.get_cmdline_user_args().has("--ringtop")   # proof for Pat: the orb ring leaves the painted bronze ring, 19 px higher
 var new_shell := not OS.get_cmdline_user_args().has("--oldshell")
 const SHELL_CRACK_L := [[58, 61], [60, 64], [62, 68], [61, 72], [63, 77], [62, 82], [64, 87], [64, 92]]
 const SHELL_CRACK_R := [[72, 61], [70, 64], [68, 68], [69, 73], [67, 78], [68, 83], [66, 88], [66, 92]]
@@ -734,7 +735,7 @@ func shell(x: float, o: Dictionary):
 		var rn := int(floor((e.tt - 0.3) / 2.6))
 		if e.tt > 0.3 and rq >= 1.65 and e.d.ring != rn:   # from the dwell, before the anchor transit (note17)
 			e.d.ring = rn
-			var m2 := at(e, "bio_r5", 62, 36)
+			var m2 := at(e, "bio_r5", 65, 17) if ring_top else at(e, "bio_r5", 62, 36)
 			for q in 8: g.fire(m2.x, m2.y, PI / 2.0 + (q + (rn % 2) * 0.5) * TAU / 8.0, 95.0, false, 0)
 		# a side whose half was shot off: its two bared orbs fire aimed rice pairs (the weapons were under the shell)
 		for sd in ["L", "R"]:
@@ -827,7 +828,7 @@ func _draw_shell(e) -> void:
 
 func _draw_shell_v4(e, c: Vector2, gap: float) -> void:
 	g._spr("bio_r5n_body", c)
-	_shell_light(e, c, "bio_r5n_body_lit")
+	_shell_light(e, c, "bio_r5n_body")
 	for sd in ["L", "R"]:
 		var cc := c + Vector2(-gap if sd == "L" else gap, 0)
 		if e.d.brk[sd]:
@@ -841,7 +842,7 @@ func _draw_shell_v4(e, c: Vector2, gap: float) -> void:
 			g._spr("bio_r5n_u" + sd, cc)
 			g._spr("bio_r5n_%s_%02d" % [sd, mini(n, 14)], cc)
 	g._spr("bio_r5n_spine", c)
-	_shell_light(e, c, "bio_r5n_spine_lit")
+	_shell_light(e, c, "bio_r5n_spine")
 
 # the painted orbs and tendons light from the top down to the barrel as it opens (Pat Dec 12: "a glow that fills the line
 # to the cannon"); a side whose half is gone keeps burning. The front is feathered over a few rows, not a cut line
@@ -850,12 +851,12 @@ func _shell_light(e, c: Vector2, key: String) -> void:
 	var bare: bool = e.d.brk.L or e.d.brk.R
 	if on <= 0.0 and not bare: return
 	var o := Vector2(round(c.x) - 83.0, round(c.y) - 49.0)
-	var tx: Texture2D = g.tex.get(key)
+	var tx: Texture2D = g.tex.get("%s_hot%d_lit" % [key, int(e.tt * 11.0) % 8])   # molten, not flat orange (Pat, Dec 21 9:24 PM); tools/godot/split_shell_heat.py
 	if tx == null: return
-	var pulse := 0.86 + 0.14 * sin(e.tt * 7.0)
+	var pulse := 0.93 + 0.07 * sin(e.tt * 7.0)
 	for sd in ["L", "R"]:
 		var b: bool = e.d.brk[sd]
-		var a: float = (maxf(on, 0.7) if b else on) * pulse
+		var a: float = (1.0 if b else on) * pulse
 		if a <= 0.0: continue
 		var x0 := 0.0 if sd == "L" else 83.0
 		var front: float = 98.0 if b else lerpf(20.0, 104.0, shell_fill(e.tt))
@@ -866,9 +867,6 @@ func _shell_light(e, c: Vector2, key: String) -> void:
 			var h := 98.0 - y if front >= 104.0 or b else 2.0
 			g.draw_texture_rect_region(tx, Rect2(o + Vector2(x0, y), Vector2(83, h)), Rect2(x0, y, 83, h), Color(1, 1, 1, a * k if h < 3.0 else a))
 			y += h
-		if key == "bio_r5n_body_lit":
-			for u in SHELL_ORBS[sd]:
-				if u.y + 20.0 < front: g.glow(o + u + Vector2(18.5, 0.5), 9.0, Color(1.0, 0.62, 0.22, 0.34 * a))
 
 func _draw_shell_veins(e) -> void:
 	var brk: Dictionary = e.d.brk
