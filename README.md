@@ -6,6 +6,11 @@ ship can be hit.
 
 ## Run it
 
+Current production is **High Orbit** in Godot 4.8 on the `godot/bio` branch: open `godot/` in Godot and run,
+or `godot --path godot`. See `godot/README.md` for controls and checks. Desktop-first; web export is for
+testing/demo only.
+
+The HTML build below is the frozen reference (`claude/s1-newlook`), kept for settled rules and numbers.
 Open `dist/graft.html` in a browser. Keyboard, touch and gamepads (PlayStation, Xbox or any standard pad) all work.
 Add `?gl=0` to the address to turn the GPU effects off.
 
@@ -34,6 +39,6 @@ npm test        # builds, then runs every headless test
 1. Effects and feel: GPU post pass (done), then GPU sprite batching so thousands of bullets stay smooth.
 2. Content: more stages and bosses, difficulty levels, score attack, replays.
 3. Options: button remapping, display and volume settings, saved locally.
-4. Desktop build: wrap in a desktop shell with Steam features (achievements, cloud saves, leaderboards).
-   This step adds the project's first installed packages.
+4. Desktop build: Godot Windows export exists; add Steam features (achievements, cloud saves, leaderboards)
+   when the vertical slice passes its gate (issue #17).
 5. Store: Steam account, the Steam Direct fee and the store page are the owner's to set up.

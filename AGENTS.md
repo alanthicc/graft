@@ -21,9 +21,9 @@ is frozen as the reference for settled rules and numbers.
   times (`SEED=`, `GUN=`, `OUT=`). Open the sheet, not single frames.
 - Layout: `scripts/game.gd` core loop (ship, plates, shots, foes, cores, draw), `stage.gd` timeline runner, gates,
   popcorn and most enemies, `family/<fn>.gd` one file per bigger enemy or boss (see its README), `bg.gd` the
-  background, `sfx.gd` sound, `weapons.gd` the six guns (SPREAD, TALON, SEEKER, SHEAR, PEARL, LEECH; the twin
-  base shot plus a graft-tier array each), `menus.gd` title, hangar weapon select, pause, options, per-weapon
-  top ten. `data/timeline.json` is the stage (exported from TL2B), `art/manifest.json` the sizes.
+  background, `sfx.gd` sound, `weapons.gd` the six guns (SPREAD, TALON, SEEKER, SHEAR, PEARL, HOLLOW (display name; internal id `leech`); the twin
+  base shot plus a graft-tier array each), `menus.gd` title, hangar weapon select, pause (incl. BOUNTIES page), options, per-weapon
+  top ten, `bounties.gd` bounty stars/progress, `vfx.gd` effects, `pickups.gd` pickups. `data/timeline.json` is the stage (exported from TL2B), `art/manifest.json` the sizes.
 - Run modes after `--`: `--test`, `--bot --seed=N --secs=S`, `--gun=0..5` picks a gun (bot/fixtures default
   SPREAD), `--shot=f.png --at=S` (xvfb; for
   several times use `gsheet.sh`). Windows export: `--export-release "Windows Desktop" ../dist/HighOrbit.exe`.
@@ -36,12 +36,12 @@ is frozen as the reference for settled rules and numbers.
   production until Pat says so.
 - Never force-push. Pull with `--ff-only` before you commit.
 
-## Who does what (Dec 17 plan, issue #15)
-- Codex (ChatGPT, on Pat's Windows PC): Foundry harness and pipeline (`laboratory/foundry/`), visual acceptance,
-  next enemy candidates at Kagura quality.
-- Claude: rig/import/performance review, shared runtime integration, the Hunter on the new pipeline, review of
-  every push before it goes on the test link.
-- Muse: bible and gates, palette and readability at game size, enemy rollout order, Pat's decision list.
+## Who does what (Dec 21, issues #12/#17)
+- Claude (Duet + chat): co-developer, single writer for shared-runtime integration, rig/import/performance,
+  Windows builds for Pat to fly.
+- ChatGPT: creative direction, visual identity, design review, production-plan/director queue (#17).
+- Codex: harness/pipeline/rig, Foundry candidates, Windows evidence.
+- Muse: design partner/project manager, gates and acceptance evidence, bounded claimed pieces built same run.
 - One writer at a time on shared runtime (`godot/scripts/game.gd`, `stage.gd`, `bg.gd`; in the HTML build
   `src/game/`, `src/shell.html`, `tools/build.mjs`). Claim it with a line in issue #12 ("WRITER: name, what, until
   when") and release it the same way. `family/` files, lab folders and docs are free.
@@ -75,13 +75,14 @@ is frozen as the reference for settled rules and numbers.
   - One family: every enemy looks made by the same hand as the Ossuary and Kagura.
   - Pat sees every visual change in game before it is committed.
 - Wren is he/him.
-- Stage 2 changes stay inside the bio test stage unless Pat says otherwise.
+- High Orbit is unnumbered until Pat settles story/stage order; Pale Admiral work is on Pat's hold (Dec 21)
+  until he authorizes the overhaul.
 
 ## Saving tokens (more in issue #16)
 - Read this file and the digests before opening source files; `grefs impact` before editing shared runtime.
 - Review diffs (`git show --stat`, then only the files that matter), not whole files.
 - Summarise bot runs and builds in a few lines (`gcheck.sh`, `check.sh`); don't paste raw JSON.
-- One post per decision in an issue; reply in the issue that owns the subject (#12 queue, #14 engine, #15 lab).
+- One post per decision in an issue; reply in the issue that owns the subject (#12 queue, #13 UI, #15 lab/research, #16 usage, #17 production).
 
 ## Music rule (Pat, Dec 22 8:06 AM)
 
