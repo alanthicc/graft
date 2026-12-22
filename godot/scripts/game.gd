@@ -88,6 +88,23 @@ class Shot:
 	var go_max: float = 0.0
 	var av: float = 0.0                # turn: heading turns av rad/s until age av_t (lattice, petals)
 	var av_t: float = 99.0
+	# written strokes: live figures (Pat, Dec 22 10:09 AM: "the bullets feel static ... they dont have any life").
+	# fig: the shape it belongs to, {x, y, rot, k}, moved as one by whoever wrote it; fr, fa its place in it
+	# hw: it winds round a falling axis: x = hcx + hr * sin(ha + hw * age)
+	var fig = null
+	var fr := 0.0
+	var fa := 0.0
+	var ff := 0.0
+	var hw := 0.0
+	var ha := 0.0
+	var hr := 0.0
+	var hcx := 0.0
+	var wt := -1.0                     # brush weight 0..1; the pulse swells it (looks only)
+	var seq := 0                       # place along the stroke
+	var link = null                    # the touch before it: a wet line joins them until one is gone
+	var seen := 0                      # last step it was alive
+	var hk := 0.0
+	var face := NAN                    # written strokes: the way the ink runs, when that is not the way it flies
 	var sip_spd: float = 0.0               # LEECH siphon: the seed's own speed, its cap while it bends in
 
 class Bolt:
@@ -1386,6 +1403,7 @@ func add_plate(bx: float, by: float, frenzy: bool = true) -> bool:
 	rings[p.x][p.y] = g
 	sfx.play("sx_graft", 0.9, 0.03, pow(2.0, minf(streak, 7) / 12.0), 30)   # climbs the graze ladder, +7 semitones at most
 	graft_feel(bx, by)
+	if ride_on and threads.size() < 24: threads.append([Vector2(bx, by), p.x, p.y, 0.0])
 	chain_t = CHAIN_TIME
 	stats.grafts += 1
 	if frenzy: weapons.on_graft(bx, by)   # a graft wakes LEECH (a core's gift of plates does not)
@@ -1459,6 +1477,32 @@ func break_plate(ri: int, si: int) -> void:
 	stats.broken += 1
 	heat = maxf(0.0, heat - 0.01)
 	if wisp_on: wisps.append({"p": slot_pos(ri, si), "t": 0.0, "s": (30.0 if si % 2 == 0 else -30.0)})
+
+# riding a stroke (Pat, Dec 22: "Grafting is the point of the game but im not happy with how it feels"): once the ink is
+# running into you the reach opens from 18 to 25 px, so you can stay on a bend instead of picking at dots, and each graft
+# is drawn: the bullet runs down a thread into its slot. --oldgraft = before
+var ride_on := not OS.get_cmdline_user_args().has("--oldgraft")
+var threads: Array = []                # [from, slot ring, slot, age]
+const THREAD_T := 0.16
+
+func ride() -> float:
+	return clampf((streak - 2) / 8.0, 0.0, 1.0) if ride_on and streak_t > 0.0 else 0.0
+
+func graze_r() -> float:
+	return GRAZE_R + 7.0 * ride()
+
+func _draw_threads(dt: float) -> void:
+	for q in threads: q[3] += dt
+	threads = threads.filter(func(q): return q[3] < THREAD_T)
+	for q in threads:
+		var u: float = q[3] / THREAD_T
+		var to: Vector2 = slot_pos(q[1], q[2]) if q[1] >= 0 else pos
+		var mid: Vector2 = q[0].lerp(to, 0.5) + (to - q[0]).orthogonal() * 0.35
+		for j in 7:
+			var k := clampf(u * 1.35 - j * 0.055, 0.0, 1.0)
+			var p: Vector2 = q[0].lerp(mid, k).lerp(mid.lerp(to, k), k)
+			var z := 3.0 if j == 0 else (2.0 if j < 3 else 1.0)
+			draw_rect(Rect2((p - Vector2(z, z) / 2.0).round(), Vector2(z, z)), Color(GRAFT_PINK[0] if j < 2 else GRAFT_PINK[1], 1.0 - j * 0.12))
 
 func bump_streak() -> void:
 	streak += 1
@@ -1982,7 +2026,9 @@ func damage(f: Foe, d: float) -> void:
 			fire(f.x, f.y, a + PI, 60.0, false, 0)
 		if f.dead and f.after_die.is_valid(): f.after_die.call(f)
 
+var sim_n := 0
 func _tick_shots(dt: float) -> void:
+	sim_n += 1
 	var hr2 := 0.0
 	var keep: Array[Shot] = []
 	var hit_player := false
@@ -1997,6 +2043,28 @@ func _tick_shots(dt: float) -> void:
 			var o: float = sin(h.d / 15.0 + h.ph) * amp
 			b.x = h.ox + cos(h.a) * h.d - sin(h.a) * o
 			b.y = h.oy + sin(h.a) * h.d + cos(h.a) * o
+		elif b.fig != null:
+			var F: Dictionary = b.fig
+			if F.at != sim_n:                  # the first of its bullets moves the whole figure
+				F.at = sim_n
+				F.step.call(F, dt)
+			var nx: float = F.x + cos(b.fa + F.rot) * b.fr * F.k
+			var ny: float = F.y + sin(b.fa + F.rot) * b.fr * F.k
+			if dt > 0.00001:
+				b.vx = (nx - b.x) / dt
+				b.vy = (ny - b.y) / dt
+			b.x = nx
+			b.y = ny
+			b.face = b.ff + F.rot
+		elif b.hw != 0.0:
+			var ph: float = b.ha + b.hw * b.age
+			b.x = b.hcx + b.hr * sin(ph)
+			b.vx = b.hr * b.hw * cos(ph)
+			if b.hk != 0.0:
+				b.face = atan2(b.vy, -b.hr * b.hk * cos(ph))
+				b.wt = pow(absf(sin(ph)), 1.4)      # it swells round the bend and thins to cross
+				b.r = lerpf(2.8, 4.4, b.wt)
+			b.y += b.vy * dt
 		else:
 			if b.acc != 0.0 or b.wv != 0.0 or b.go_t > 0.0 or b.av != 0.0:
 				var sp := Vector2(b.vx, b.vy).length()
@@ -2050,7 +2118,7 @@ func _tick_shots(dt: float) -> void:
 						break
 				if used: break
 			if used: continue
-			if d < GRAZE_R:
+			if d < graze_r():
 				if not b.inside: graze_flash = 1.0
 				b.inside = true
 			elif b.inside:
@@ -2071,6 +2139,7 @@ func _tick_shots(dt: float) -> void:
 				buzz(b.x, b.y)
 				continue
 		keep.append(b)
+	for b in keep: b.seen = sim_n
 	shots = keep
 	for b in pops:
 		if b.on_pop.is_valid(): b.on_pop.call(b)
@@ -2164,9 +2233,10 @@ func fire(x: float, y: float, a: float, spd: float, red: bool, look: int = -1) -
 				shot_f.store_line("%.3f,SHELL%d,%.1f,%.1f,%.1f,%.0f,%d,%.2f,%.0f,%s%s" % [t, f.get_instance_id() % 100000, x - f.x + 65.0, y - f.y + 49.0, rad_to_deg(wrapf(a - PI / 2.0, -PI, PI)), spd, int(red), f.tt, round(f.d.get("op", 0.0) * 18.0), "l" if f.d.brk.L else "L", "r" if f.d.brk.R else "R"])
 				break
 	b.p0 = rng.randf() * 8.0
+	b.seen = sim_n + 1
 	if red:
 		b.r = 3.2
-		b.look = 11 if look == 11 else 3   # 11: the Admiral's long red spear
+		b.look = look if look in [11, 30] else 3   # 11: the Admiral's long red spear
 	elif look >= 0:
 		b.look = look
 	else:
@@ -3099,8 +3169,39 @@ func _spr_half(k: String, c: Vector2) -> void:
 	var tl := Vector2(round((c.x - w / 2.0) * 2.0) / 2.0, round((c.y - h / 2.0) * 2.0) / 2.0)
 	draw_texture_rect(tex[k], Rect2(tl, Vector2(w, h)), false)
 
+# a pulse runs down every stroke from the hand that wrote it: the ink swells and lights as it goes by
+func _ink_pulse(b: Shot) -> float:
+	return maxf(0.0, sin(b.seq * 0.30 + t * 8.5) - 0.35) / 0.65
+
+func _ink_key(b: Shot, ph: int) -> String:
+	var fa: float = b.face if not is_nan(b.face) else atan2(b.vy, b.vx)
+	var d := posmod(int(round(fa / (TAU / 16.0))), 16)
+	var pu := _ink_pulse(b)
+	if b.look == 30: return "pb_blade%d_%d" % [d, 2 if pu > 0.7 else (ph & 1)]
+	var w: float = (b.wt if b.wt >= 0.0 else (0.9 if b.look == 20 else 0.5)) + 0.34 * pu
+	var f := 2 if pu > 0.55 else (ph & 1)
+	return ("pb_petal%d_%d" % [d, f]) if w > 0.70 else (("pb_drop%d_%d" % [d, f]) if w > 0.30 else "pb_bead_%d" % f)
+
+# the wet line between two touches of the brush, under every bullet
+func _draw_ink_lines() -> void:
+	for b in shots:
+		var a = b.link
+		if a == null: continue
+		if a.seen < sim_n - 1:
+			b.link = null
+			continue
+		var p := Vector2(b.x, b.y)
+		var q := Vector2(a.x, a.y)
+		if p.distance_squared_to(q) > 484.0: continue
+		var w: float = 1.0 + 3.0 * minf(b.wt, a.wt)
+		draw_line(p, q, Color(0.56, 0.12, 0.36, 0.62), w + 1.5)
+		draw_line(p, q, Color(0.96, 0.52, 0.74, 0.35 + 0.5 * _ink_pulse(b)), maxf(1.0, w * 0.5))
+
 func _shot_key(b: Shot, ph: int) -> String:
 	match b.look:
+		20, 21, 30:
+			return _ink_key(b, ph)
+		22: return _ink_key(b, ph) if b.wt >= 0.0 else "pb_bead_%d" % (ph & 1)
 		3: return "pb_thorn%d_%d" % [_dir16(b.vx, b.vy), ph & 1]
 		11: return "pb_lance%d_%d" % [_dir16(b.vx, b.vy), ph & 1]
 		1: return "pb_rice%d_%d" % [_dir16(b.vx, b.vy) & 7, ph & 1]
@@ -3309,7 +3410,7 @@ func _draw() -> void:
 		if energy_on: energy.draw_seats()
 		# the graze ring (Pat, Dec 9; back by his ask Dec 18): a faint circle at the graft radius around the heart,
 		# flaring as a bullet enters it, so you can see where a seed gets caught
-		if victory.is_empty(): hunter._px_arc(round(pos.x), round(pos.y), GRAZE_R, 1, Color8(0xb8, 0xff, 0xcf, int(255.0 * (0.3 + graze_flash * 0.55))))
+		if victory.is_empty(): hunter._px_arc(round(pos.x), round(pos.y), graze_r(), 1 if ride() < 0.6 else 2, Color8(0xb8, 0xff, 0xcf).lerp(Color(GRAFT_PINK[1]), ride()) * Color(1, 1, 1, 0.3 + graze_flash * 0.55))
 		if not drawn and not blink:
 			var c := pos - SHIP_PIVOT
 			_spr("hv_fl%d" % (int(t * 20.0) % 2), c)
@@ -3322,9 +3423,11 @@ func _draw() -> void:
 		draw_rect(Rect2(round(s.x) - 1, round(s.y) - 1, 2, 2), C_GOLD)
 	for h in lasers: _draw_laser(h)
 	_draw_popups()
+	_draw_threads(get_process_delta_time())
 	# enemy bullets last: always the brightest thing on screen
 	# each shot's bold dark rim is its own shape grown two art pixels (the HTML ink rim, Pat's note Dec 18), drawn
 	# for every shot before any shot body, so a rim never covers a neighbour
+	_draw_ink_lines()
 	var keys: Array = []
 	keys.resize(shots.size())
 	var i := 0

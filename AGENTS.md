@@ -97,3 +97,11 @@ This is not a rhythm game. The music follows the fight; the player never has to 
 - Things move like what they are made of. Bone and armour are rigid: they crack, hinge, shift as whole plates. Only cloth, sinew, flesh, flame and smoke bend. (The breathing Warden was turned down for this.)
 - An effect needs a reason in the scene. "It looks cool" is not one. (The rippling spine was turned down for this; Pat reads that ripple as heat, so keep it for heat, engine wash and shockwaves.)
 - Do not go looking for places to use an engine feature. Pick a moment in the stage, decide what the player should feel, then use only what serves it.
+
+## Bullet writing (Pat, Dec 22 10:59 AM: "thats the intent and design that im looking for more of. when appropriate")
+
+- Every shot belongs to a drawing. Scattered single shots read as "random garbage fired from a shotgun" (Pat).
+- Pink is ink: an unbroken stroke, thick on a bend, thin where it crosses. It is there to be ridden. Red is the blade: straight, cuts across the ink, always leaves a door.
+- Strokes are alive: ink runs through the shape, swells, pulses; a shape never just slides down the screen like a sticker.
+- The writing suits the writer. What a ship is made of and how it fights decide its hand. Pat turned down a flower on the Gunship.
+- Not everywhere: use it where it makes the moment, and leave quiet round it. See `scripts/family/helixGunship.gd` (ink, _helix) and the figure fields on `Shot` in game.gd.
