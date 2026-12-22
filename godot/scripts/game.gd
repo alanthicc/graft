@@ -151,6 +151,7 @@ class Shard:
 	var t: float = 0.0
 	var life: float = 2.6
 	var dmg: float = 4.0
+	var hv = null                       # the throw it belongs to (Harvest)
 
 class Laser:
 	# a beam from a point on its source: it warns (thin flicker), then burns for burn seconds. Pink beams graft
@@ -493,6 +494,7 @@ func stage_clear(boss_t: float) -> void:
 	clear_best = score >= run_best and (tp.is_empty() or score > int(tp[0].s))   # after a continue the run's best may be the earlier score
 	if mode == "bot": print("HIGH ORBIT CLEAR t=%.1f boss=%.1f ships=%d grade=%s pts=%s" % [t, boss_t, ships, clear_grade, str(clear_pts)])
 	if mode == "bot": print("HIGH ORBIT ATTACKS %s" % str(atk_log))
+	if mode == "bot" and harvest_on: print("HIGH ORBIT HARVEST kills per throw %s" % str(hv_log))
 	if mode == "bot" and god: print("HIGH ORBIT WOULD-HIT %s" % str(route_hits))
 
 func _atk_tally() -> String:
@@ -599,6 +601,8 @@ func _tick_title(delta: float) -> void:
 		if menus.hangar_result == "fly":
 			menus.hangar_result = ""
 			mode = "play"
+			harvest_on = menus.harvest
+			menus.use_table()
 			menus.bounties.reset_run()   # a new run; a continue is the same run, so it keeps what it has seen
 			story_cue("bio_s2")
 			audio_cue("stage_start")
@@ -774,6 +778,7 @@ func _ready() -> void:
 		elif a == "--nolitcap": lit_cap = false
 		elif a == "--nohudkey": hud_key = false
 		elif a == "--noenergy": energy_on = false
+		elif a == "--harvest": harvest_on = true   # test only; players use OPTIONS
 		elif a == "--gunfx": gun_fx = true
 		elif a == "--notalonfx": talon_fx = false
 		elif a == "--notalonfeel": talon_feel = false
@@ -1191,6 +1196,46 @@ func add_score(base: float) -> int:
 
 # a paid number that floats up off what paid it (heavies, wipes, medals), so the score reads as you earn it
 const POP_LIFE := 0.8
+
+# Harvest (Pat, Dec 21 9:50 PM: "behind a switch, or in the options"; OFF by default): enemies killed by one throw's
+# plates pay x1, x2, x4, x8, then x16, and a full ring raises the chain only once its throw has killed 3. With a boss up
+# a full ring counts at once, as without Harvest, and the boss and its parts pay plain. Off = the game exactly as it was.
+const HARVEST_CAP := 16
+const HARVEST_CHAIN := 3
+var harvest_on := false                # fixed at the start of a run
+var _hv = null                         # the throw whose plate is landing now
+var hv_log: Array = []                 # kills@time per throw, for the bot's report
+
+func _hv_new(full: int) -> Dictionary:
+	return {"n": 0, "paid": 0, "x": pos.x, "y": pos.y, "full": full, "left": 0}
+
+func _hv_kill(f: Foe, paid: int) -> void:
+	_hv.n += 1
+	_hv.paid += paid
+	_hv.x = f.x
+	_hv.y = f.y
+	if _hv.n >= 2: sfx.play("sx_graft", 0.8, 0.0, pow(2.0, minf(_hv.n, 9) * 2.0 / 12.0), 30)   # each kill a step higher
+	if _hv.n >= HARVEST_CHAIN and _hv.full > 0:
+		_chain_up(_hv.full, true)
+		_hv.full = 0
+		chain_t = CHAIN_TIME
+
+func _hv_mult(f: Foe) -> float:
+	if _hv == null or f == boss or (boss != null and f.parent != null): return 1.0
+	return float(mini(HARVEST_CAP, 1 << mini(_hv.n, 8)))
+
+# a throw's last plate is spent: one gold number says what it brought in
+func _hv_done(h: Dictionary) -> void:
+	hv_log.append("%d@%.1f" % [h.n, t])
+	if h.n >= 2:
+		popup(clampf(h.x - 40.0, 0.0, W - 80.0), clampf(h.y - 26.0, 60.0, H - 60.0), "HARVEST %d  +%d" % [h.n, h.paid], C_GOLD)
+		popups[-1][4] = -0.5   # holds a moment longer than a kill's number
+
+func _chain_up(full: int, call_it: bool) -> void:
+	chain = mini(CHAIN_MAX, chain + full)
+	stats.chain_best = maxi(stats.chain_best, chain)
+	if call_it: audio_cue("chain", str(chain))   # "Chain three." / "Max chain!" (not over Overgrowth)
+
 func popup(x: float, y: float, txt: String, col: Color) -> void:
 	if popups.size() > 40: popups.pop_front()
 	popups.append([x, y, txt, col, 0.0])
@@ -1198,7 +1243,7 @@ func popup(x: float, y: float, txt: String, col: Color) -> void:
 func _draw_popups() -> void:
 	var font := ThemeDB.fallback_font
 	for q in popups:
-		var u: float = q[4] / POP_LIFE
+		var u: float = maxf(0.0, q[4]) / POP_LIFE
 		var a := minf(1.0, (1.0 - u) * 3.0)
 		var p := Vector2(round(q[0]), round(q[1] - 18.0 * u))
 		draw_string(font, p + Vector2(1, 1), q[2], HORIZONTAL_ALIGNMENT_CENTER, 80, 8, Color(INK_C, a))
@@ -1442,9 +1487,8 @@ func release(all: bool) -> void:
 	for ri in 3:
 		if counts[ri] == RING_N[ri]: full += 1
 	if full > 0:
-		chain = mini(CHAIN_MAX, chain + full)
-		stats.chain_best = maxi(stats.chain_best, chain)
-		if not (all and n == 36): audio_cue("chain", str(chain))   # "Chain three." / "Max chain!" (not over Overgrowth)
+		if not harvest_on or boss != null: _chain_up(full, not (all and n == 36))
+	var hv = _hv_new(0 if boss != null else full) if harvest_on else null
 	chain_t = CHAIN_TIME
 	var value := 0.0
 	for g in list:
@@ -1457,6 +1501,9 @@ func release(all: bool) -> void:
 		s.vx = cos(a) * 200.0
 		s.vy = sin(a) * 200.0 - 80.0
 		s.dmg = 4.0 * rel_mult
+		if hv != null:
+			s.hv = hv
+			hv.left += 1
 		shards.append(s)
 		rings[g.ring][g.slot] = null
 	# close call: each enemy bullet inside the graze ring at the moment of release pays 100
@@ -1898,8 +1945,9 @@ func damage(f: Foe, d: float) -> void:
 		stats.kills += 1
 		var dist := Vector2(f.x, f.y).distance_to(pos)
 		var pb: float = weapons.pb(dist)   # SHEAR's close kills pay more and reach further
-		var paid := add_score(f.value * pb * chain_mult())
-		if f.big or f == boss or paid >= 500: popup(f.x - 40.0, f.y - 6.0, str(paid), C_BONE)
+		var paid := add_score(f.value * pb * chain_mult() * _hv_mult(f))
+		if _hv != null: _hv_kill(f, paid)
+		elif f.big or f == boss or paid >= 500: popup(f.x - 40.0, f.y - 6.0, str(paid), C_BONE)
 		if f.form != null:
 			f.form.k += 1
 			if f.form.k >= f.form.n:
@@ -2064,12 +2112,17 @@ func _tick_shards(dt: float) -> void:
 		for f in foes:
 			if f.dead or f.gone: continue
 			if hits(f, s.x, s.y, 3.0):
+				_hv = s.hv
 				if f.hit_at.is_valid(): f.hit_at.call(f, s.x, s.y, s.dmg)
 				damage(f, s.dmg)
+				_hv = null
 				splash(s.x, s.y, s.vx, s.vy, SPLASH_CYAN, true)
 				hit = true
 				break
 		if not hit and s.life > 0.0 and s.y > -40.0 and s.y < H + 40.0: keep.append(s)
+		elif s.hv != null:
+			s.hv.left -= 1
+			if s.hv.left == 0: _hv_done(s.hv)
 	shards = keep
 
 # ---------------------------------------------------------------- enemy bullets

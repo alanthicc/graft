@@ -45,7 +45,8 @@ var glow := true
 var rumble := true
 var crt := false
 var hit_light := true   # note 24 light proof (Dec 19): your hits light the hull; a switch so Pat can compare in play
-const OPT_ROWS := ["MUSIC", "EFFECTS", "FLASHES", "STORY", "GLOW", "HIT LIGHT", "RUMBLE", "CRT", "BACK"]
+var harvest := false           # scoring trial (Pat Dec 21 9:50 PM), see game.gd Harvest; a run keeps what it started with
+const OPT_ROWS := ["MUSIC", "EFFECTS", "FLASHES", "STORY", "HARVEST", "GLOW", "HIT LIGHT", "RUMBLE", "CRT", "BACK"]
 # Blackened Bronze (Pat, Dec 17; HO-08 #17): bronze hairlines and the spinning token cursor,
 # quiet bone rows, no wine highlight bars. Gold stays pickups only, so scores/CLEAR read bronze.
 const C_BRONZE := Color8(176, 124, 74)
@@ -65,6 +66,7 @@ func _init(game) -> void:
 		rumble = bool(c.get_value("play", "rumble", rumble))
 		initials = str(c.get_value("play", "initials", initials)).to_upper().rpad(3, "A").substr(0, 3)
 		weapon = clampi(int(c.get_value("play", "weapon", weapon)), 0, 5)
+		harvest = bool(c.get_value("play", "harvest", harvest))
 	if FileAccess.file_exists(TOP):
 		var v = JSON.parse_string(FileAccess.get_file_as_string(TOP))
 		if v is Array:
@@ -86,8 +88,15 @@ func _clean_top(v: Array) -> Array:
 	return out.slice(0, 10)
 
 func _top_for(i: int) -> Array:
-	if not tops.has(str(i)): tops[str(i)] = []
-	return tops[str(i)]
+	if not tops.has(_key(i)): tops[_key(i)] = []
+	return tops[_key(i)]
+
+# Harvest runs pay more, so they keep their own top tens
+func _key(i: int) -> String:
+	return str(i) + ("h" if (g.harvest_on if g.mode == "play" else harvest) else "")
+
+func use_table() -> void:
+	top = _top_for(weapon)
 
 # pick a gun: the weapons, its top ten and the saved pick all follow
 func set_weapon(i: int, keep: bool = true) -> void:
@@ -131,6 +140,7 @@ func save() -> void:
 	c.set_value("play", "rumble", rumble)
 	c.set_value("play", "initials", initials)
 	c.set_value("play", "weapon", weapon)
+	c.set_value("play", "harvest", harvest)
 	c.save(CFG)
 
 func flash_k() -> float:
@@ -159,7 +169,7 @@ func _name_keep() -> void:
 	top.append(r)
 	top.sort_custom(func(a, b): return a.s > b.s)
 	top = top.slice(0, 10)
-	tops[str(weapon)] = top
+	tops[_key(weapon)] = top
 	view_weapon = weapon
 	mark = top.find(r)
 	var f := FileAccess.open(TOP, FileAccess.WRITE)
@@ -289,6 +299,9 @@ func _change(d: int) -> void:
 		"STORY":
 			story = not story
 			g.story_on = story
+		"HARVEST":
+			harvest = not harvest
+			use_table()
 		"GLOW": glow = not glow
 		"HIT LIGHT": hit_light = not hit_light
 		"RUMBLE":
@@ -306,6 +319,7 @@ func _value(r: String) -> String:
 		"EFFECTS": return str(sfx_vol)
 		"FLASHES": return "SOFT" if soft_flash else "FULL"
 		"STORY": return "ON" if story else "OFF"
+		"HARVEST": return ("ON" if harvest else "OFF") + ("  NEXT RUN" if g.mode == "play" and harvest != g.harvest_on else "")
 		"GLOW": return "ON" if glow else "OFF"
 		"HIT LIGHT": return "ON" if hit_light else "OFF"
 		"RUMBLE": return "ON" if rumble else "OFF"
@@ -397,7 +411,7 @@ func draw() -> void:
 			for i in OPT_ROWS.size():
 				var r: String = OPT_ROWS[i]
 				var on := i == row
-				var y := 186.0 + i * 21.0 # 9 rows end at 354, clear of the instructions at 372 (HO-08)
+				var y := 186.0 + i * 19.0 # 10 rows end at 357, clear of the instructions at 372 (HO-08)
 				if on:
 					_token(64, y - 4, a)
 					_hairline(W / 2.0, y + 6, 118, a * 0.8)
@@ -419,7 +433,7 @@ func draw() -> void:
 			_frame(a, 108.0, 470.0)
 			_head("TOP TEN", a)
 			var shown := _top_for(view_weapon)
-			_caps(186, g.weapons.WPN[view_weapon].name, 11, Color(g.weapons.WPN[view_weapon].ramp[1], a), 3.0)
+			_caps(186, g.weapons.WPN[view_weapon].name + ("  HARVEST" if _key(0) == "0h" else ""), 11, Color(g.weapons.WPN[view_weapon].ramp[1], a), 3.0)
 			if shown.is_empty():
 				g.draw_string(f, Vector2(0, 260), "NO RUNS YET", HORIZONTAL_ALIGNMENT_CENTER, W, 12, Color(g.C_HUD, a * 0.6))
 			for i in shown.size():
