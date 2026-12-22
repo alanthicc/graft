@@ -68,6 +68,12 @@ is frozen as the reference for settled rules and numbers.
 - Screen shake only on a mid or end boss death and on player hits; slow motion only on the final boss death.
 - Bullets clear only under a full white flash. No text toasts or cards during fights.
 - Bio armour = sophisticated grown war machines, not monsters. No ribs anywhere.
+- The look standard (Pat's notes, Dec 21). Check work against it before showing him:
+  - No flat shapes: light has a hot centre and fades out, never a plain disc (`g.glow`, not `draw_circle`).
+  - Nothing pasted on: damage and effects look like part of the painted art, no cut-out holes.
+  - If it adds nothing, take it out. Clean beats busy.
+  - One family: every enemy looks made by the same hand as the Ossuary and Kagura.
+  - Pat sees every visual change in game before it is committed.
 - Wren is he/him.
 - Stage 2 changes stay inside the bio test stage unless Pat says otherwise.
 

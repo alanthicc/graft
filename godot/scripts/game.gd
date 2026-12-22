@@ -2864,6 +2864,7 @@ func _lit_lights() -> void:
 	m.set_shader_parameter("n", lp.size())
 	m.set_shader_parameter("shot_cap", 0.30 if lit_cap else 99.0)
 	m.set_shader_parameter("ceil_v", 0.86 if lit_cap else 99.0)
+	m.set_shader_parameter("steps", 14.0 if soft_glow else 4.0)   # capped light left only one step: a hard-edged pink patch
 	if lp.is_empty(): return
 	while lp.size() < LIT_N:
 		lp.append(Vector4.ZERO)
@@ -3027,11 +3028,34 @@ func _glow_t(R: int) -> Texture2D:
 	_glow_cache[R] = it
 	return it
 
+var soft_glow := not OS.get_cmdline_user_args().has("--oldglow")
+var _soft_cache := {}
+func _soft_t(R: int, core: bool) -> ImageTexture:
+	var k := R * 2 + int(core)
+	if _soft_cache.has(k): return _soft_cache[k]
+	var n := R * 2 + 1
+	var im := Image.create(n, n, false, Image.FORMAT_RGBA8)
+	var cr := maxf(0.9, R * 0.11)
+	for y in n:
+		for x in n:
+			var d := Vector2(x - R, y - R).length()
+			var u := minf(1.0, d / (R + 0.5))
+			var a := exp(-(d / cr) * (d / cr)) if core else exp(-3.1 * u) * (1.0 - u) * (1.0 - u * u)
+			im.set_pixel(x, y, Color(1, 1, 1, a))
+	_soft_cache[k] = ImageTexture.create_from_image(im)
+	return _soft_cache[k]
+
 func glow(c: Vector2, r: float, col: Color) -> void:
 	# a soft dot of light that fades out in steps (Pat's note Dec 18: glows, not flat discs); enemy glow is amber and
 	# never outshines a bullet
 	var R := maxi(2, int(round(r * 1.5)))
 	var tl := Vector2(round(c.x) - R, round(c.y) - R)
+	if soft_glow and col.h > 0.02 and col.h < 0.17 and col.s > 0.2:
+		# amber and ember light (enemies): one smooth fall-off to a hot point. The stepped discs with a flat core on top
+		# read as orange circles (Pat's notes, Dec 21: sockets, chin core, faces). --oldglow = before
+		draw_texture_rect(_soft_t(R, false), Rect2(tl, Vector2(R * 2 + 1, R * 2 + 1)), false, Color(col.lerp(Color(1.0, 0.36, 0.10), 0.35), minf(1.0, col.a * 1.8)))
+		draw_texture_rect(_soft_t(R, true), Rect2(tl, Vector2(R * 2 + 1, R * 2 + 1)), false, Color(col.lightened(0.7), minf(1.0, col.a * 2.4)))
+		return
 	draw_texture_rect(_glow_t(R), Rect2(tl, Vector2(R * 2, R * 2)), false, Color(col.lightened(0.22), col.a))
 	if energy_on: energy.glow_core(c, r, col)
 
