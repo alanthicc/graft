@@ -16,6 +16,7 @@ OUT = 144
 EYES = {"calm": [(507, 365, 570, 402), (627, 370, 680, 402)],
         "angry": [(507, 367, 568, 398), (633, 372, 677, 402)]}
 INK = (46, 28, 22)
+HAIR_RIM = (63, 34, 25)
 
 BG = np.array([236, 236, 235])
 REACH = 60      # anti-alias edge pixels up to this far from the grey count as part bg, part figure
@@ -134,6 +135,45 @@ def smooth_hair(rgb, op, safe):
             new[y, x] = m
     return new, op
 
+# eyes and teeth (full-size picture coords): the only white or grey that belongs above the collar
+KEEP_BOXES = [(500, 360, 580, 410), (620, 362, 690, 410), (545, 455, 665, 520)]
+
+def despeckle(rgb, op):
+    """Pat Dec 21 (circled single dots at the hair rim, beside the eye, round the braid): any
+    grey dot outside the eyes, teeth and headband turns to hair or ink, and rim pixels that
+    are lighter than the hair behind them take the darker hair colour."""
+    h, w = op.shape
+    k = OUT / (CROP[2] - CROP[0])
+    keep = np.zeros((h, w), bool)
+    for x0, y0, x1, y1 in KEEP_BOXES:
+        keep[max(0, int((y0 - CROP[1]) * k) - 1):int((y1 - CROP[1]) * k) + 2,
+             max(0, int((x0 - CROP[0]) * k) - 1):int((x1 - CROP[0]) * k) + 2] = True
+    keep[int(108 * OUT / 144):, :] = True
+    tp = np.pad(~op, 2, constant_values=True)
+    rim = np.zeros_like(op)
+    for dy in range(-2, 3):
+        for dx in range(-2, 3):
+            rim |= np.roll(np.roll(tp, dy, 0), dx, 1)[2:-2, 2:-2]
+    L = lambda c: 0.3 * c[0] + 0.59 * c[1] + 0.11 * c[2]
+    cream = lambda c: c.min() >= 140 and int(c.max()) - int(c.min()) >= 8
+    out = rgb.copy()
+    for y, x in zip(*np.nonzero(op & ~keep)):
+        c = rgb[y, x].astype(int)
+        nbs = [(yy, xx) for yy in (y - 1, y, y + 1) for xx in (x - 1, x, x + 1)
+               if (yy, xx) != (y, x) and 0 <= yy < h and 0 <= xx < w]
+        cs = [rgb[yy, xx].astype(int) for yy, xx in nbs if op[yy, xx]]
+        hs = [q for q in cs if _hairy(q)]
+        open_side = any(not op[yy, xx] for yy, xx in nbs)
+        if c.max() - c.min() < 18 and c.max() < 150 and not (c.max() < 60):
+            if sum(cream(q) for q in cs) >= 3: continue        # headband shading
+            out[y, x] = INK if (open_side or len(hs) < 2) else np.median(hs, 0)
+        elif open_side and (_hairy(c) or c.max() < 60):
+            out[y, x] = HAIR_RIM                              # one clean dark rim inside the ink line
+        elif rim[y, x] and _hairy(c) and len(hs) >= 6:
+            m = np.median(hs, 0)
+            if abs(L(c) - L(m)) > 22: out[y, x] = m           # lone light or dark dots near the rim
+    return out
+
 def tidy(rgb, alpha):
     """At game size: drop lone specks, fill pin holes, and run a 1 px ink line round the outside."""
     op = alpha > 0
@@ -179,6 +219,7 @@ def tidy(rgb, alpha):
               and int(rgb[yy, xx].max()) - int(rgb[yy, xx].min()) >= 22 and rgb[yy, xx].max() < 150]
         rgb[y, x] = np.median(nb, 0) if nb else INK
     rgb, op = smooth_hair(rgb, op, safe)
+    rgb = despeckle(rgb, op)
     pad = np.pad(op, 1)
     n4 = sum(np.roll(pad, s_, ax)[1:-1, 1:-1] for s_ in (-1, 1) for ax in (0, 1))
     edge = ~op & (n4 > 0)
