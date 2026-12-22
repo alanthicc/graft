@@ -1,0 +1,78 @@
+{
+  "frame": [
+    166,
+    98
+  ],
+  "pivot": [
+    83,
+    49
+  ],
+  "legacyFrame": [
+    130,
+    98
+  ],
+  "halfSlide": [
+    0,
+    18
+  ],
+  "halfCenters": [
+    [
+      21,
+      47,
+      22
+    ],
+    [
+      109,
+      47,
+      22
+    ]
+  ],
+  "body": [
+    65,
+    49,
+    34
+  ],
+  "dartPorts": [
+    [
+      30,
+      12
+    ],
+    [
+      101,
+      12
+    ]
+  ],
+  "fixedOrbs": [
+    [
+      46,
+      28
+    ],
+    [
+      47,
+      46
+    ],
+    [
+      84,
+      28
+    ],
+    [
+      83,
+      46
+    ]
+  ],
+  "ring": [
+    62,
+    36
+  ],
+  "nose": [
+    62,
+    94
+  ],
+  "plateCountPerHalf": 15,
+  "plateOrder": "bottom-first, three subslices per curved band",
+  "sourceHashes": {
+    "SplitShell-v4.png": "d0c3973d9dbb09ffc6bc53b93803ec6cde3b6c785175493c0452aff368b45c17",
+    "SplitShell-v4-modular-design.png": "c65e7f8cbbee9b437581302f4b1e899523a7b704ca5da6bca1873d32c7b31912"
+  },
+  "status": "visual review only; not production"
+}
