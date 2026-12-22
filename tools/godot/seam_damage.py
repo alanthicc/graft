@@ -5,6 +5,9 @@ that spread along the seam network from three hit points as it loses health. Wri
 art/bio_os_seam_00..NN.png (same 242x331 canvas as bio_b4, transparent elsewhere) and their manifest
 entries; the game draws the step for the damage done in phases 1-2 over the hull. Phase 3 keeps its own
 burnt hull and glow cracks. Run from the repo root: python3 tools/godot/seam_damage.py
+Ossuary restart v01 (Dec 21): the hull is bone plates over dark machinery, so a seam must lie against bone
+(not a whole dark gun housing), the faces and their hair are left out, and the three hit points sit on the
+upper crests and the keel. The pre-v01 steps are kept as oo_bio_os_seam_* for --oldoss.
 """
 import heapq, json
 import numpy as np
@@ -20,13 +23,16 @@ L = rgb @ [0.299, 0.587, 0.114]
 H, W = L.shape
 blur = np.asarray(Image.fromarray(L.astype(np.uint8)).filter(ImageFilter.GaussianBlur(3))).astype(float)
 seam = (al > 200) & (L < blur - 30) & (L < 95)
-seam[:90] = False                          # not the hair
+bone = (al > 200) & (L > 140) & (rgb.max(-1) - rgb.min(-1) < 60)
+near_bone = ndimage.binary_dilation(bone, iterations=3)
+seam &= near_bone                          # cracks run between bone plates, not through the gun housings
+seam[95:180, 82:170] = False               # not the faces or their hair
 lab, n = ndimage.label(seam, structure=np.ones((3, 3)))
 sz = ndimage.sum(seam, lab, range(1, n + 1))
 seam = np.isin(lab, 1 + np.nonzero(sz >= 40)[0])
 inner_all = ndimage.binary_erosion(seam, structure=np.ones((3, 3)))
 # geodesic spread from three hit points: along seams cheaply, across bone dearly
-seeds = [(150, 121), (215, 70), (230, 175)]
+seeds = [(50, 60), (50, 190), (250, 126)]   # (row, col): both upper crests and the keel
 dist = np.full(L.shape, np.inf)
 pq = []
 ys, xs = np.nonzero(seam)
