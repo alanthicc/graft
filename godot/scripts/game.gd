@@ -732,7 +732,7 @@ func _draw_over() -> void:
 # the beat a heavy hit holds the game for, on its white frame. The HTML version's own numbers (IMPACT, 08-impacts): lost in the port, back
 # Dec 22. No shake with it: that stays with the mid and end boss deaths and hits on you (Pat, Dec 13 and 14). Two heavies falling
 # together hold once. Not the Warden or the Admiral: both are being replaced. --nohold = without
-const HOLD := {"big": 0.07, "part": 0.09, "phase": 0.16, "boss": 0.32, "hunter": 0.12}
+const HOLD := {"big": 0.07, "part": 0.09, "phase": 0.16, "boss": 0.32, "hunter": 0.07}
 var hold_on := not OS.get_cmdline_user_args().has("--nohold")
 var hold_at := -100000
 func hold(kind: String) -> void:

@@ -1,8 +1,8 @@
 extends RefCounted
 # The Hunter's death (Pat, Dec 22 4:30 PM: "B with sashes from C", in the colour of the gun you carry). It freezes as a black shape on the
 # white flash with its heart alight; light runs through its seams and it burns from the tips inward, everything streaming to the heart;
-# a beat of nothing; then the heart bursts
-# in the shape of the ship, wings and all (the thrown cloth strips are out: Pat, Dec 22 4:40 PM). Looks only: its own dice, no timing changed. --oldrip = before
+# a beat of nothing; then the heart bursts:
+# one simple round blast (no cloth strips, no winged shape, no air ripple: Pat, Dec 22 4:40 and 4:46 PM). Looks only: its own dice, no timing changed. --oldrip = before
 var g
 var on := not OS.get_cmdline_user_args().has("--oldrip")
 var t := -1.0                          # seconds since the hit, -1 = nothing to draw
@@ -20,10 +20,9 @@ var light: Node2D
 var soft: Texture2D
 var blasts: Array = []
 var sparks: Array = []
-var waved := false
-const FORM := 0.03                     # the black shape
-const BURST := 0.27
-const END := 1.1
+const FORM := 0.017                    # the black shape
+const BURST := 0.19
+const END := 1.0
 const FIRE_DT := 0.031
 const SMOKE_DT := 0.06
 const HEART := Vector2(59.5, 79.0)     # where the ship's own spot is on its frames
@@ -65,7 +64,6 @@ func _nodes() -> void:
 func clear() -> void:
 	t = -1.0
 	blasts.clear(); sparks.clear()
-	waved = false
 	if hull != null:
 		hull.visible = false
 		light.visible = false
@@ -83,15 +81,11 @@ func start(pos: Vector2, k: String, sash: Dictionary) -> void:
 	sheet = sheets[nm]
 	var m: ShaderMaterial = hull.material
 	for e in [["hot", c[0]], ["mid", c[2]], ["deep", c[4]]]: m.set_shader_parameter(e[0], Vector3(e[1].r, e[1].g, e[1].b))
-	_blast(Vector2(0, 2), 0.0, 72, 0.0)
-	for sd in [-1.0, 1.0]:
-		_blast(Vector2(sd * r.randf_range(26, 30), r.randf_range(-6, 0)), 0.016, 54, 60.0)
-		_blast(Vector2(sd * r.randf_range(50, 55), r.randf_range(4, 10)), 0.036, 40, 110.0)
-		_blast(Vector2(sd * r.randf_range(68, 74), r.randf_range(20, 27)), 0.058, 40, 150.0)
-	_blast(Vector2(r.randf_range(-3, 3), -30), 0.03, 40, 90.0)
-	_blast(Vector2(r.randf_range(-4, 4), 32), 0.04, 40, 60.0)
-	_blast(Vector2(r.randf_range(-12, 12), r.randf_range(-4, 8)), 0.085, 54, 0.0)
-	for i in 80: sparks.append([r.randf() * TAU, r.randf_range(50, 190), r.randf_range(0.2, 0.5)])
+	var lean := r.randf() * TAU
+	_blast(Vector2.ZERO, 0.0, 96, 0.0)
+	for i in 4: _blast(Vector2.from_angle(lean + (i + r.randf_range(-0.2, 0.2)) * TAU / 4.0) * r.randf_range(20, 27), 0.02 + 0.012 * i, 54, 50.0)
+	_blast(Vector2.from_angle(lean) * 6.0, 0.075, 72, 0.0)
+	for i in 50: sparks.append([r.randf() * TAU, r.randf_range(50, 190), r.randf_range(0.2, 0.5)])
 
 func _blast(p: Vector2, wait: float, s: int, push: float) -> void:
 	blasts.append([p, wait, s, r.randi() % int(nvar[str(s)]), r.randi() % 4, r.randf() < 0.5, push, r.randi() % 3])
@@ -99,9 +93,6 @@ func _blast(p: Vector2, wait: float, s: int, push: float) -> void:
 func tick(dt: float) -> void:
 	if t < 0.0: return
 	t += dt
-	if t >= BURST and not waved:
-		waved = true
-		g.vfx.wave(at.x, at.y, 0.45)      # a small one of the bosses' shockwave: the scenery bends
 	if t > END: clear()
 
 # called every frame by the game: the top layer follows the clock, and never sits over a menu
@@ -111,9 +102,9 @@ func refresh() -> void:
 	hull.visible = up
 	light.visible = up
 	if not up: return
-	var k := clampf((t - FORM) / (BURST - 0.035 - FORM), 0.0, 1.0)
+	var k := clampf((t - FORM) / (BURST - 0.025 - FORM), 0.0, 1.0)
 	var m: ShaderMaterial = hull.material
-	m.set_shader_parameter("dark", 1.0 if t < FORM else maxf(0.0, 1.0 - (t - FORM) / 0.05))
+	m.set_shader_parameter("dark", 1.0 if t < FORM else maxf(0.0, 1.0 - (t - FORM) / 0.03))
 	m.set_shader_parameter("k", 0.0 if t < FORM else k * k * 0.35 + k * 0.65)
 	hull.position = Vector2(-round(g.pan), 0)
 	light.position = hull.position
@@ -145,8 +136,8 @@ func _draw_hull() -> void:
 	if g.tex.has(key): hull.draw_texture(g.tex[key], at - HEART.floor())
 
 func _draw_light() -> void:
-	var k := clampf((t - FORM) / (BURST - 0.035 - FORM), 0.0, 1.0)
-	var beat := 1.0 if t < BURST - 0.035 else 0.4        # it goes quiet just before the burst
+	var k := clampf((t - FORM) / (BURST - 0.025 - FORM), 0.0, 1.0)
+	var beat := 1.0 if t < BURST - 0.025 else 0.4        # it goes quiet just before the burst
 	var R := (24.0 + 20.0 * k) * beat
 	light.draw_texture_rect(soft, Rect2(at - Vector2(R, R), Vector2(R, R) * 2.0), false, Color(c[2], 0.9))
 	light.draw_texture_rect(soft, Rect2(at - Vector2(R, R) * 0.5, Vector2(R, R)), false, Color(c[0], 1.0))

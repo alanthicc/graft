@@ -85,7 +85,7 @@ func tick(dt: float) -> void:
 	for R in g.vfx.rings_fx:
 		if R.flat or wv.size() >= 4: continue
 		var u: float = R.a / g.vfx.WAVE
-		wv.append(Vector4(R.x - round(g.pan), R.y, 20.0 + 400.0 * float(R.get("s", 1.0)) * (1.0 - (1.0 - u) * (1.0 - u)), pow(1.0 - u, 0.8) * minf(1.0, float(R.get("s", 1.0)) * 1.6)))
+		wv.append(Vector4(R.x - round(g.pan), R.y, 20.0 + 400.0 * (1.0 - (1.0 - u) * (1.0 - u)), pow(1.0 - u, 0.8)))
 	m.set_shader_parameter("nw", wv.size())
 	while wv.size() < 4: wv.append(Vector4.ZERO)
 	m.set_shader_parameter("wave", wv)
