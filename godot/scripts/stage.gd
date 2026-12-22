@@ -617,6 +617,7 @@ const SHELL_PLATES := {"L": [["bio_r5_Lp0", 42, 86], ["bio_r5_Lp1", 43, 76], ["b
 # Split Shell v4 (Codex lab 2cec7a44, Pat Dec 21): new art on the old fight. Every point, radius, beat and HP is the same;
 # only the 15 plates' own centres moved (they set which way a plate flies). tools/godot/split_shell_import.py; --oldshell = before
 const SHELL_N_PLATES := {"L": [["bio_r5n_Lp0", 45, 78], ["bio_r5n_Lp1", 33, 78], ["bio_r5n_Lp2", 41, 65], ["bio_r5n_Lp3", 56, 64], ["bio_r5n_Lp4", 17, 67], ["bio_r5n_Lp5", 47, 54], ["bio_r5n_Lp6", 13, 55], ["bio_r5n_Lp7", 34, 51], ["bio_r5n_Lp8", 52, 42], ["bio_r5n_Lp9", 10, 41], ["bio_r5n_Lp10", 36, 38], ["bio_r5n_Lp11", 31, 35], ["bio_r5n_Lp12", 14, 29], ["bio_r5n_Lp13", 32, 26], ["bio_r5n_Lp14", 47, 16]], "R": [["bio_r5n_Rp0", 84, 78], ["bio_r5n_Rp1", 95, 79], ["bio_r5n_Rp2", 110, 70], ["bio_r5n_Rp3", 88, 65], ["bio_r5n_Rp4", 73, 64], ["bio_r5n_Rp5", 82, 54], ["bio_r5n_Rp6", 100, 55], ["bio_r5n_Rp7", 111, 56], ["bio_r5n_Rp8", 122, 47], ["bio_r5n_Rp9", 79, 40], ["bio_r5n_Rp10", 101, 39], ["bio_r5n_Rp11", 81, 28], ["bio_r5n_Rp12", 117, 30], ["bio_r5n_Rp13", 98, 25], ["bio_r5n_Rp14", 83, 16]]}
+var shell_plates_on := OS.get_cmdline_user_args().has("--shellplates")   # OFF (Pat Dec 21 9:03 PM: "until we can implement it looking right"): a half stays whole till it is shot off
 var new_shell := not OS.get_cmdline_user_args().has("--oldshell")
 const SHELL_CRACK_L := [[58, 61], [60, 64], [62, 68], [61, 72], [63, 77], [62, 82], [64, 87], [64, 92]]
 const SHELL_CRACK_R := [[72, 61], [70, 64], [68, 68], [69, 73], [67, 78], [68, 83], [66, 88], [66, 92]]
@@ -775,6 +776,7 @@ func shell(x: float, o: Dictionary):
 
 func _shell_half_gone(e, sd: String) -> void:
 	e.d.brk[sd] = true
+	e.d["gone_" + sd] = [g.t, round(e.d.op * 18.0)]
 	e.d["em_orb" + sd] = e.tt + 0.6
 	var s := -1.0 if sd == "L" else 1.0
 	var d: float = round(e.d.op * 18.0)
@@ -782,6 +784,9 @@ func _shell_half_gone(e, sd: String) -> void:
 	var y: float = round(e.y)
 	for v in [-18.0, 6.0, 26.0]:
 		later(g.rng.randf() * 0.12, func(): g.explode(x + s * 26.0, y + v, 0.6))
+	if new_shell and not shell_plates_on:
+		g.explode(x + s * 44.0, y - 2.0, 1.5)   # one blast that covers the whole half as it goes
+		g.chips(x + s * 44.0, y - 2.0, 14, 200.0)
 	while e.d.pl[sd] < SHELL_PLATES[sd].size():
 		_shell_plate_off(e, sd, e.d.pl[sd], 1.8)
 		e.d.pl[sd] += 1
@@ -793,9 +798,10 @@ func _shell_plate_off(e, sd: String, i: int, kick: float) -> void:
 	var d: float = round(e.d.op * 18.0)
 	var ov := Vector2(pl[1] - 65.0, pl[2] - 49.0)
 	var r := maxf(1.0, ov.length())
-	e.d.falls.append({"key": pl[0], "x": round(e.x) + s * d, "y": round(e.y), "life": 1.1,
+	var fall := {"key": pl[0], "x": round(e.x) + s * d, "y": round(e.y), "life": 1.1,
 		"vx": (ov.x / r * 45.0 + s * 25.0) * kick * g.rng.randf_range(0.7, 1.3),
-		"vy": (ov.y / r * 30.0 + g.rng.randf_range(-30.0, 15.0)) * kick})
+		"vy": (ov.y / r * 30.0 + g.rng.randf_range(-30.0, 15.0)) * kick}   # rolled either way, so the fight's dice stay the same
+	if shell_plates_on or not new_shell: e.d.falls.append(fall)
 
 func _draw_shell(e) -> void:
 	var c := Vector2(e.x, e.y)
@@ -823,9 +829,13 @@ func _draw_shell_v4(e, c: Vector2, gap: float) -> void:
 	g._spr("bio_r5n_body", c)
 	_shell_light(e, c, "bio_r5n_body_lit")
 	for sd in ["L", "R"]:
-		if e.d.brk[sd]: continue
 		var cc := c + Vector2(-gap if sd == "L" else gap, 0)
-		var n: int = e.d.pl[sd]
+		if e.d.brk[sd]:
+			var gn: Array = e.d.get("gone_" + sd, [-9.0, 0.0])
+			var ga: float = 1.0 - clampf((g.t - gn[0] - 0.05) / 0.16, 0.0, 1.0)      # it burns away under the blast
+			if ga > 0.0 and not shell_plates_on: g._spr("bio_r5n_" + sd, cc, 1.0, Color(1, 1, 1, ga))
+			continue
+		var n: int = e.d.pl[sd] if shell_plates_on else 0
 		if n == 0: g._spr("bio_r5n_" + sd, cc)
 		else:
 			g._spr("bio_r5n_u" + sd, cc)
