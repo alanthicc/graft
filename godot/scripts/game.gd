@@ -245,6 +245,7 @@ var focus := false
 var hvk := 0.0                         # Focus pose 0..1
 var bank := 0.0
 var shell_k := 1.0
+var hunter_death                       # how it goes, in the gun's colours (hunter_death.gd)
 var hunter                             # the Hunter's details (hunter.gd)
 # Muse's pieces (Dec 18, #14): each loads only when its file exists, so the game runs without them.
 var story = null                       # scripts/story.gd: play(id), active(), tick(delta), draw(); the game holds still while active
@@ -731,7 +732,7 @@ func _draw_over() -> void:
 # the beat a heavy hit holds the game for, on its white frame. The HTML version's own numbers (IMPACT, 08-impacts): lost in the port, back
 # Dec 22. No shake with it: that stays with the mid and end boss deaths and hits on you (Pat, Dec 13 and 14). Two heavies falling
 # together hold once. Not the Warden or the Admiral: both are being replaced. --nohold = without
-const HOLD := {"big": 0.07, "part": 0.09, "phase": 0.16, "boss": 0.32}
+const HOLD := {"big": 0.07, "part": 0.09, "phase": 0.16, "boss": 0.32, "hunter": 0.12}
 var hold_on := not OS.get_cmdline_user_args().has("--nohold")
 var hold_at := -100000
 func hold(kind: String) -> void:
@@ -760,6 +761,7 @@ func _ready() -> void:
 	areas = preload("res://scripts/areas.gd").new(self)
 	blasts = preload("res://scripts/blasts.gd").new(self)
 	hunter = preload("res://scripts/hunter.gd").new(self)
+	hunter_death = preload("res://scripts/hunter_death.gd").new(self)
 	if ResourceLoader.exists("res://scripts/story.gd"): story = load("res://scripts/story.gd").new(self)
 	if ResourceLoader.exists("res://scripts/marks.gd"): marks = load("res://scripts/marks.gd").new(self)
 	weapons = preload("res://scripts/weapons.gd").new(self)
@@ -1159,6 +1161,7 @@ func sim(dt: float) -> void:
 	else: _tick_victory(dt)
 	_tick_shell(dt)
 	hunter.tick(dt)
+	hunter_death.tick(dt)
 	weapons.tick(dt)
 	_tick_bolts(dt)
 	_tick_foes(dt)
@@ -2596,6 +2599,7 @@ func _reset() -> void:
 	if blasts != null: blasts.clear()
 	medals.clear(); coins.clear(); pickups.coin_n = 0; medal_lv = 0; mrng.seed = 1789; popups.clear(); fire_hold = 0.0; atk = {}; atk_done = {}; atk_log = []; rec_t = -1.0; _boss_seen = null; _boss_paid = false; last_boss_bonus = 0
 	hunter.reset()
+	hunter_death.clear()
 	if marks != null: marks.clear()
 	dim = 0.0; shake = 0.0; boss = null; plate = {}
 	for i in 3: rings[i].fill(null)
@@ -3413,6 +3417,7 @@ func _draw() -> void:
 	areas.tick(get_process_delta_time())
 	_lit_lights()
 	# the view slides up to 90 toward the side the ship flies to
+	hunter_death.refresh()
 	var sk := Vector2.ZERO
 	if shake > 0.0:
 		var k := minf(1.0, shake) * 3.0
@@ -3441,6 +3446,7 @@ func _draw() -> void:
 	if hud_key: _hud_backs()   # over the hulls, under the ship, lasers and every enemy bullet, so it never dims a threat
 	_draw_parts()
 	blasts.draw_fire()
+	hunter_death.draw_under()
 	if show != null: show.draw_fx()
 	hunter.draw_rags()
 	_draw_rings()

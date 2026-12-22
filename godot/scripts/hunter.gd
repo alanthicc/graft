@@ -179,6 +179,12 @@ func ring_lock(ri: int) -> void:
 func rip() -> void:
 	# the hurt reaction: both sash tails tear free and burn up as they fall, cloth scraps flutter down
 	if not g.tex.has("hv_tl") or rig.is_empty(): return
+	if g.hunter_death.on and ok():
+		g.hunter_death.start(g.pos, key(), sash)
+		sash.clear()
+		chain = []
+		g.hold("hunter")
+		return
 	var r0: Dictionary = rig.bank["0"]
 	for e in [["hv_tl", r0.tl, rig.tail.l, -1.0], ["hv_tr", r0.tr, rig.tail.r, 1.0]]:
 		rags.append({"k": e[0], "x": g.pos.x + e[1][0] + e[2][0], "y": g.pos.y + e[1][1] + e[2][1], "vx": e[3] * rng.randf_range(30, 55),

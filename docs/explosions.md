@@ -43,4 +43,6 @@ The Warden and the Admiral are left out (`skips()`): both are being replaced. Th
 ## The fire itself
 `python3 tools/art/fx/blasts/bake.py fire` cuts Pat's three Gemini paintings (`SHEETS`, in `art/gen/fx/`) into the parts sheet. A new painting: 4 by 4 cells on magenta, made with the first sheet attached as the style reference, added to `SHEETS`.
 
+The player's ship has its own death, `godot/scripts/hunter_death.gd`, in the colours of the gun it carries. After a new fire bake, a new gun or a changed gun colour: `python3 tools/art/fx/blasts/hunter.py` (it reads the colours from `weapons.gd`). `--oldrip` = before.
+
 Off switches for comparing: `--oldblast` `--still` (no speed) `--quick` (no build-up) `--nohold` (no freeze) `--oldboom` (old sounds).
