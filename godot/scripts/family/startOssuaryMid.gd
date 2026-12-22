@@ -1,7 +1,7 @@
 extends RefCounted
 # The OSSUARY as High Orbit's mid-boss (ported from 11a7-ossuary.js, startOssuaryMid: parts and faces at 60% health,
 # it holds the stage clock while it fights, and its death clears the field under a full white flash).
-# A bone warship 242 x 331. Entrance: the background dims, its shadow sweeps down ahead of it, the hull slides in on
+# A bone warship 242 x 331. Entrance: the background dims, the hull slides in on
 # long engine plumes and lands with a shudder. Three phases, each one signature pattern on a fixed cycle:
 #  1 BONE CURTAIN: the four gun clusters (the parts to break) sweep bands of pink rice across the field, the lower
 #    ones answer with red darts, then a pink lane from the faces, a slow orb ring or an echo fan, and two eggs.
@@ -94,7 +94,6 @@ var em := {}
 var cyc = null
 var ck_a := 0.0
 var child_max := 0.0
-var shadow_a := 0.42
 var die_t := -1.0
 var crit_next := 0.0
 var walk_i := -1
@@ -822,12 +821,6 @@ func _tick_drips(dt: float) -> void:
 
 func _draw(_e) -> void:
 	var c := Vector2(e.x, e.y)
-	# the shadow: during the entrance it sweeps down the screen ahead of the hull, then fades
-	if phase == "enter" or shadow_a > 0.01:
-		if phase != "enter": shadow_a = maxf(0.0, shadow_a - 0.01)
-		var eu := smooth(ent / (ENTER - 0.6)) if phase == "enter" else 1.0
-		var sy: float = -260.0 + (150.0 + 56.0 + 260.0) * eu if phase == "enter" else e.y + 56.0
-		g._spr(KP + "bio_b4", Vector2(e.x + 14.0, sy), 1.0, Color(0.02, 0.012, 0.03, shadow_a))
 	# the engines behind its shoulders: long plumes coming in, a steady wash while it fights
 	var thr := 1.0 - 0.6 * smooth((ent - 3.2) / 2.2) if phase == "enter" else (0.2 if die_t >= 0.0 else 0.35)
 	for en in ENG:

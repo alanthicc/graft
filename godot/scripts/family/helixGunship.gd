@@ -20,10 +20,8 @@ func spawn(st, _a: Array) -> void:
 		return
 	st.hold_timeline = true
 	st.pop_quiet = maxf(st.pop_quiet, 40.0)
-	g.weight_on()
 	g.bg.rush = 1.0
 	var f = st.gunship(CX, {"hold": 40.0, "hp": 450.0, "ty": TY, "mute": true, "tur_hp": 34.0})
-	f.d["weight"] = true
 	var s := {"n": 0, "ph": 0.0, "side": 1.0, "bloom": 0, "nt": 0.0, "wave": 0, "over": false, "gap": 0.0, "page": 0, "at": 0.0, "next": 2.0}
 	var base: Callable = f.upd
 	f.upd = func(e, dt):
@@ -35,19 +33,9 @@ func spawn(st, _a: Array) -> void:
 		e.x = CX + 7.0 * sin(e.tt * 1.1)               # it stands and writes; the page is what moves
 		e.y = TY + 4.0 * sin(e.tt * 1.9)
 		_write(st, s, e, dt)
-	var od: Callable = f.on_die
-	f.on_die = func(e):
-		if od.is_valid(): od.call(e)
-		else:
-			g.explode(e.x, e.y, 2.4)
-			g.chips(e.x, e.y, 16, 250.0)
-		g.flash = maxf(g.flash, 0.45)
-		g.clear_shots()                                 # the ink turns to gold as the hand that wrote it dies
-		g.stop_t = maxf(g.stop_t, 0.16)
-		g.shake = 1.0
-		g.shock(e.x, e.y, 2.6, 1.2)
-		for k in 6: st.later(k * 0.09, func(): g.juice.burst(e.x + sin(k * 2.4) * 60.0, e.y + cos(k * 1.7) * 60.0, 2.6))
-		_end(st, s)
+	# it dies like every other enemy: the shared blast, sized by its health (Pat, Dec 22 12:54 PM: no unique effects on only
+	# some enemies). Only the stage has to hear that the fight is over
+	f.after_die = func(_e): _end(st, s)
 
 func _turn(s: Dictionary, T: float, to: int) -> void:
 	s.page = to

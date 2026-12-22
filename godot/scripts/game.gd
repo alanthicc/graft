@@ -2011,7 +2011,6 @@ func damage(f: Foe, d: float) -> void:
 			if k >= 2.0: sfx.duck(0.3, 1.1)
 		stats.kills += 1
 		if show != null: show.killed(f)
-		elif juice != null and f.d.get("weight", false): juice.killed(f)
 		var dist := Vector2(f.x, f.y).distance_to(pos)
 		var pb: float = weapons.pb(dist)   # SHEAR's close kills pay more and reach further
 		var paid := add_score(f.value * pb * chain_mult() * _hv_mult(f))
@@ -2472,13 +2471,6 @@ func shot_speed() -> float:
 	return show.shot_k if show != null else hang_k
 
 var hang_cb: Callable                 # the encounter that owns this hang hears how it ended (thrown or let go)
-
-# kills with weight (the showpiece's own freeze, shards and embers) for the ships an encounter marks with d.weight
-var juice = null
-func weight_on() -> void:
-	if juice == null:
-		juice = preload("res://scripts/showpiece.gd").new(self)
-		juice._fx_make()
 
 func hang(secs: float, done: Callable = Callable()) -> void:
 	if not hang_on or show != null or not alive:
@@ -3404,7 +3396,6 @@ func _draw() -> void:
 	if hud_key: _hud_backs()   # over the hulls, under the ship, lasers and every enemy bullet, so it never dims a threat
 	_draw_parts()
 	if show != null: show.draw_fx()
-	elif juice != null: juice.draw_fx()
 	hunter.draw_rags()
 	_draw_rings()
 	_draw_og_under()
