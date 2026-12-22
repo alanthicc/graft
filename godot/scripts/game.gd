@@ -488,7 +488,7 @@ func stage_clear(boss_t: float) -> void:
 	for r in clear_rows: r.append(false)
 	_grade_stage()
 	var tp: Array = menus.top if menus != null else []
-	clear_best = tp.is_empty() or score > int(tp[0].s)
+	clear_best = score >= run_best and (tp.is_empty() or score > int(tp[0].s))   # after a continue the run's best may be the earlier score
 	if mode == "bot": print("HIGH ORBIT CLEAR t=%.1f boss=%.1f ships=%d grade=%s pts=%s" % [t, boss_t, ships, clear_grade, str(clear_pts)])
 	if mode == "bot": print("HIGH ORBIT ATTACKS %s" % str(atk_log))
 	if mode == "bot" and god: print("HIGH ORBIT WOULD-HIT %s" % str(route_hits))
@@ -578,7 +578,7 @@ func _draw_clear() -> void:
 		y += 46.0
 	if clear_t > _clear_ready():
 		var pa := 0.75 + 0.25 * sin(t * 4.0)
-		draw_string(font, Vector2(0, y + 40), "PRESS RELEASE TO PLAY AGAIN", HORIZONTAL_ALIGNMENT_CENTER, W, 9, Color(C_HUD, pa))
+		draw_string(font, Vector2(0, y + 40), "PRESS RELEASE", HORIZONTAL_ALIGNMENT_CENTER, W, 9, Color(C_HUD, pa))
 
 # game over: an arcade continue (9 s to press release; the score starts again from 0)
 var over_t := -1.0
@@ -632,7 +632,7 @@ func _draw_pause() -> void:
 	draw_rect(Rect2(0, 0, W, H), Color(0.02, 0.02, 0.04, 0.6))
 	draw_string(font, Vector2(0, 270), "PAUSED", HORIZONTAL_ALIGNMENT_CENTER, W, 24, C_BONE)
 	menus.draw_rows(menus.PAUSE_ROWS, 310, 1.0)
-	draw_string(font, Vector2(0, 430), "START / ESC TO GO ON   ·   F9 NOTE   ·   Q TO QUIT", HORIZONTAL_ALIGNMENT_CENTER, W, 8, Color(C_HUD, 0.5))
+	draw_string(font, Vector2(0, 444), "START / ESC TO GO ON   ·   F9 NOTE   ·   Q TO QUIT", HORIZONTAL_ALIGNMENT_CENTER, W, 8, Color(C_HUD, 0.5))
 
 # the note tool reads events first, ahead of its own text box, so Esc and the mouse reach it
 func _input(ev: InputEvent) -> void:

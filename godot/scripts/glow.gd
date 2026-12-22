@@ -40,7 +40,7 @@ func _process(_dt: float) -> void:
 	queue_redraw()
 
 func _draw() -> void:
-	if g.mode != "play" or g.paused: return
+	if g.mode != "play" or g.paused or g.over_t >= 0.0: return   # never over the pause or CONTINUE text
 	if g.menus != null and g.menus.view != "": return
 	# the hunters keep their light through story cards and boss arrivals too (Pat note70: no glow under the Wren card)
 	if g.weapons != null and g.weapons.idx == 2: g.weapons.draw_hunter_light(self)
