@@ -1292,6 +1292,9 @@ var FV := {"graft": 0.02,              # sickness per graft (a laser's edge too)
 	"pow": 2.0,                          # 1 = a straight line, 2 = most of it near the top
 	"speed": 0.28,                       # how much faster bullets get at full sickness
 	"pause": 0.0,                        # seconds nothing fires after a big sick throw
+	"shave_look": 0.0,                   # see _draw_shaves
+	"big": 0.5,                          # how much farther a throw clears, and harder it hits, at full sickness
+	"echo": 0.0,                         # MOCKUP: the Gunship answers sickness in its own drawing (family/helixGunship.gd)
 	"reach": 7.0}                        # px the ring opens while riding
 var fv_band := [[0.0, 0], [0.0, 0], [0.0, 0]]      # seconds alive and deaths in each third of the bar, for the bot's report
 const SHAVE_R := 9.0
@@ -1302,9 +1305,13 @@ var fv_step := 0
 var fv_t := 0.0
 var fv_pulse := 0.0
 
+# 0, 1 or 2: which third of the bar. An enemy asks at the start of a stroke, never in the middle of one
+func fever_band() -> int: return mini(2, int(heat * 3.0)) if fever_on and FV.echo > 0.0 else 0
+
 func fever_mult() -> float: return 1.0 + (FV.top - 1.0) * pow(heat, FV.pow)
 
 func _fever_tick(dt: float) -> void:
+	if FV.has("hold"): heat = FV.hold      # pictures only
 	if alive: fv_band[mini(2, int(heat * 3.0))][0] += dt
 	fv_t -= dt
 	if fv_q > 0 and fv_t <= 0.0:
@@ -1323,12 +1330,40 @@ func _fever_tick(dt: float) -> void:
 
 func _fever_graft(bx: float, by: float, close: bool) -> void:
 	heat = minf(1.0, heat + FV.graft + (FV.shave if close else 0.0))
-	if wisp_on and wisps.size() < 12: wisps.append({"p": Vector2(bx, by), "t": 0.0, "s": 30.0 if bx < pos.x else -30.0})
 	if not close: return
 	stats["shaves"] = int(stats.get("shaves", 0)) + 1
-	sfx.play("sx_graft", 0.7, 0.0, pow(2.0, (minf(streak, 7) + 12.0) / 12.0))
-	spark(bx, by, 7, Color.WHITE, 190.0)
-	part(bx, by, 0.0, 0.0, 0.12, 8.0, "bloom", Color.WHITE)
+	# it has to feel like another thing altogether (Pat, Dec 22 8:10 PM: "Couldnt tell the difference between a close shave or a
+	# regular one"): a blade's ring in place of one more graft note, and a hard short knock in the hands
+	sfx.play("sx_armor_deflect", 0.85, 0.0, 1.45 + 0.04 * minf(streak, 10), 30)
+	rumble(0.8, 0.45, 0.09)
+	if KILLLOG: print("SHAVE %.3f" % t)
+	if FV.shave_look > 0.0: shv.append([atan2(by - pos.y, bx - pos.x), 0.0])
+	else:
+		spark(bx, by, 7, Color.WHITE, 190.0)
+		part(bx, by, 0.0, 0.0, 0.12, 8.0, "bloom", Color.WHITE)
+
+var KILLLOG := OS.get_cmdline_user_args().has("--killlog")
+var shv: Array = []                    # close shaves being drawn: [angle, age]
+const SHV_T := 0.24
+# MOCKUP, waits for Pat's yes: 1 = a pale crescent cut into the ring where the bullet passed, 2 = the whole ring flares
+func _draw_shaves(dt: float) -> void:
+	for q in shv: q[1] += dt
+	shv = shv.filter(func(q): return q[1] < SHV_T)
+	for q in shv:
+		var u: float = q[1] / SHV_T
+		var al := 1.0 - u * u
+		var c := Color.WHITE.lerp(Color8(0x8c, 0xff, 0xc0), minf(1.0, u * 2.2))      # the graft ring's own green: white is lost on the wings, pink is theirs
+		if FV.shave_look < 1.5:
+			var r := 20.0 + 20.0 * sqrt(u)
+			for i in 121:
+				var k := (i - 60) / 60.0
+				var th := (1.0 - k * k) * 8.0 * (1.0 - 0.7 * u)
+				var a: float = q[0] + k * 1.15
+				for z in int(ceil(th)):
+					var p := pos + Vector2(cos(a), sin(a)) * (r - z)
+					draw_rect(Rect2(p.round(), Vector2.ONE), Color(c, al * (1.0 if z < 2 else 0.75 - 0.08 * z)))
+		else:
+			for z in 5: hunter._px_arc(round(pos.x), round(pos.y), GRAZE_R + 4.0 + 18.0 * sqrt(u) - z, 1, Color(c, al * (1.0 - 0.18 * z)))
 
 func _fever_wiped(n: int, hv: Dictionary) -> void:
 	if n == 0: return
@@ -1679,7 +1714,7 @@ func release(all: bool) -> void:
 		s.y = gp.y
 		s.vx = cos(a) * 200.0
 		s.vy = sin(a) * 200.0 - 80.0
-		s.dmg = 4.0 * rel_mult
+		s.dmg = 4.0 * rel_mult * (1.0 + (FV.big * hv.h if fever_on else 0.0))
 		if hv != null:
 			s.hv = hv
 			hv.left += 1
@@ -1703,6 +1738,7 @@ func release(all: bool) -> void:
 	# the release wave (HTML 06-graft-shell.js, Pat's Dec 18 note: "a get off me move"): a halo bursts off the ship
 	# and wipes every enemy bullet it passes over, R = 50 + 4N; a short moment you can't be hit; a soft flash at 6+
 	var R := 50.0 + 4.0 * n
+	if fever_on: R *= 1.0 + FV.big * hv.h      # clearing the room is the thrill, so the sick throw clears more of it (Pat, Dec 22 8:10 PM)
 	_halo_sweep(pos.x, pos.y, R * 0.65 + 4.0, hv)
 	rel_waves.append({"a": 0.0, "R": R, "halo": n >= 6, "hv": hv})
 	guard_t = maxf(guard_t, 0.35)
@@ -3677,6 +3713,7 @@ func _draw() -> void:
 	for h in lasers: _draw_laser(h)
 	_draw_popups()
 	_draw_threads(get_process_delta_time())
+	if not shv.is_empty(): _draw_shaves(get_process_delta_time())
 	# enemy bullets last: always the brightest thing on screen
 	# each shot's bold dark rim is its own shape grown two art pixels (the HTML ink rim, Pat's note Dec 18), drawn
 	# for every shot before any shot body, so a rim never covers a neighbour

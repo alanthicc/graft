@@ -91,6 +91,7 @@ func ink(g, x: float, y: float, a: float, spd: float, w: float, dir: float):
 # The helix turns as it falls, so its bends sink slowly while the ink runs through them: hold a bend and the stroke
 # pours into you. TURN is how much of the shape's fall the spin takes back (0 = a sticker sliding down)
 const TURN := 0.62
+const ECHO := 30.0                     # px between a strand and its echo at the widest
 func _helix(st, s: Dictionary, e, dt: float, period: float, spd: float) -> void:
 	var g = st.g
 	var om := TAU / period
@@ -101,6 +102,12 @@ func _helix(st, s: Dictionary, e, dt: float, period: float, spd: float) -> void:
 	var p0: float = s.ph
 	s.ph += dt * om * (1.0 - TURN)                     # the hand moves less, the page's own turn does the rest
 	var a0: float = s.ph
+	# FEVER's answer (ChatGPT's echo; a mockup, waits for Pat): from the second third each strand has a thinner one beside it, inside
+	# the bend, so there is a pocket to ride with ink on both sides; in the last third the red rungs come twice as often. It is asked
+	# only where the strands cross, so the echo unspools from the line it belongs to and nothing already on screen changes
+	if int(floor(a0 / PI)) != int(s.get("half", -1)):
+		s.half = int(floor(a0 / PI))
+		s.band = g.fever_band()
 	while s.nt <= 0.0:
 		s.nt += 9.0 / v
 		s.i = s.get("i", 0) + 1
@@ -117,10 +124,22 @@ func _helix(st, s: Dictionary, e, dt: float, period: float, spd: float) -> void:
 			b.seq = s.i
 			b.link = s.get("last%d" % k)
 			s["last%d" % k] = b
+			if int(s.band) > 0:
+				var q = ink(g, CX + (AMP - ECHO) * sin(a), y0, PI / 2.0, spd, 0.6 * pow(absf(sin(a)), 1.4), atan2(v, -slope))
+				if q != null:
+					q.hw = w
+					q.hk = om
+					q.ha = a
+					q.hr = AMP - ECHO
+					q.hcx = CX
+					q.seq = s.i
+					q.link = s.get("echo%d" % k)
+				s["echo%d" % k] = q
+			else: s["echo%d" % k] = null
 	# the rungs turn with it: a bar swings shut as it comes edge-on and opens again the other way round
 	s.rt = s.get("rt", 0.9) - dt
 	if s.rt <= 0.0:
-		s.rt += period * 0.5
+		s.rt += period * (0.25 if int(s.band) > 1 else 0.5)
 		s.gap = -s.gap if s.gap != 0.0 else -0.36
 		var x := -AMP + 20.0
 		while x <= AMP - 20.0:
