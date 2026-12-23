@@ -1,0 +1,95 @@
+
+== /tmp/pt/mA
+who       score  deaths cheap  throws big  gap_between_big  waited  tempted  sick>33%  clutch  dull  grafts/min
+beginner  2.30M    9.0   1.5   26.0 16.0           14 s       0.3 s     28 s      16%      38     9%       74
+careful   3.07M    7.0   1.0   19.5 17.0           17 s       1.0 s     38 s      20%      26     9%       77
+pat       3.55M    7.0   1.5   12.0  9.5           27 s       0.7 s     30 s      34%      24     8%       68
+expert    6.56M    1.0   0.0   12.0  9.5           26 s       2.1 s     48 s      47%      23     9%       67
+section                 secs  grafts/min kills/min deaths/run sick  big throws/run
+HOOK                      11        98       185       0.0    16%      0.2
+THE_SHELL_OPENS           14        60       246       0.2    14%      1.2
+LASER_SCHOOL              11        80       213       0.0    18%      0.4
+THE_GUNSHIP               43       114       135       0.8    21%      2.8
+MIDBOSS                   60       108         9       0.8    35%      2.0
+THE_FAMILY_TOGETHER       40       100       134       0.5    19%      3.0
+RUN-IN                    32       108       152       0.5    19%      2.0
+ADMIRAL                   69       120        20       3.2    27%      1.4
+pre-Admiral thirds (clean/middle/top): clean 1230s deaths/min 0.8 plate-drops/min 20  middle 305s deaths/min 0.6 plate-drops/min 90  top 148s deaths/min 0.8 plate-drops/min 328  (drops are a proxy, throws excluded by second)
+dull stretches start at: {'MIDBOSS': [70, 72, 74, 78, 79, 89, 96, 98, 100, 108, 115, 118, 121, 123, 126, 134, 134, 147, 151, 153], 'THE_FAMILY_TOGETHER': [151, 152, 160, 167, 177, 178], 'RUN-IN': [187, 187, 189, 195, 199, 213, 214, 217], 'ADMIRAL': [232, 245, 260, 268, 276, 279, 284, 290, 291, 299, 318]}
+dull stretches by section: {'MIDBOSS': 20, 'ADMIRAL': 11, 'RUN-IN': 8, 'THE_FAMILY_TOGETHER': 6}
+
+== /tmp/pt/mB
+who       score  deaths cheap  throws big  gap_between_big  waited  tempted  sick>33%  clutch  dull  grafts/min
+beginner  2.31M   13.5   3.0   21.5 15.5           13 s       0.2 s     22 s      87%      42     8%       70
+careful   2.62M    7.0   2.0   16.5 14.0           18 s       0.8 s     26 s      84%      26     8%       60
+pat       2.50M    9.0   2.0   11.5  9.0           28 s       1.2 s     42 s      87%      40     9%       76
+expert    2.54M    5.5   2.0    9.0  7.0           30 s       3.4 s     47 s      81%      23    10%       60
+section                 secs  grafts/min kills/min deaths/run sick  big throws/run
+HOOK                      11        90       185       0.1     4%      0.5
+THE_SHELL_OPENS           14        68       219       0.5    15%      0.9
+LASER_SCHOOL              10        74       215       0.0    25%      0.4
+THE_GUNSHIP               47       113       134       2.1    45%      2.9
+MIDBOSS                   45        77        14       0.1    64%      0.9
+THE_FAMILY_TOGETHER       34       124       175       0.5    79%      2.9
+RUN-IN                    32        99       165       0.2    96%      2.2
+ADMIRAL                   87       105        16       5.1    83%      0.8
+pre-Admiral thirds (clean/middle/top): clean 334s deaths/min 1.3 plate-drops/min 55  middle 580s deaths/min 1.4 plate-drops/min 46  top 635s deaths/min 0.8 plate-drops/min 76  (drops are a proxy, throws excluded by second)
+dull stretches start at: {'MIDBOSS': [72, 74, 78, 84, 85, 95, 98, 99, 103, 103, 104, 109, 111, 117, 120, 121, 129, 140, 142], 'RUN-IN': [165, 171, 174, 178, 181, 190, 200, 202], 'ADMIRAL': [227, 230, 250, 257, 260, 271, 271, 286, 296, 297, 315], 'THE_FAMILY_TOGETHER': [136, 146, 167]}
+dull stretches by section: {'MIDBOSS': 19, 'ADMIRAL': 11, 'RUN-IN': 8, 'THE_FAMILY_TOGETHER': 3}
+
+== /tmp/pt/mC
+who       score  deaths cheap  throws big  gap_between_big  waited  tempted  sick>33%  clutch  dull  grafts/min
+beginner  2.41M   12.0   2.0   27.5 16.5           13 s       0.2 s     20 s      13%      32     9%       74
+careful   2.73M    5.5   1.5   18.5 13.0           18 s       1.0 s     32 s      20%      30     9%       62
+pat       5.00M    5.5   0.5   15.5 14.0           19 s       1.6 s     42 s      30%      24     9%       72
+expert    3.92M    6.5   0.0   10.0  8.0           31 s       1.3 s     40 s      49%      22     7%       69
+section                 secs  grafts/min kills/min deaths/run sick  big throws/run
+HOOK                      11        95       184       0.0    16%      0.2
+THE_SHELL_OPENS           14        59       243       0.1    13%      1.4
+LASER_SCHOOL              11        88       216       0.0    15%      0.8
+THE_GUNSHIP               44       103       128       1.5    17%      2.6
+MIDBOSS                   58       110        11       1.2    36%      1.4
+THE_FAMILY_TOGETHER       42       113       125       0.6    17%      2.8
+RUN-IN                    32       104       170       0.0    20%      2.4
+ADMIRAL                   64       113        15       3.9    25%      1.4
+pre-Admiral thirds (clean/middle/top): clean 1247s deaths/min 1.0 plate-drops/min 25  middle 297s deaths/min 0.8 plate-drops/min 92  top 145s deaths/min 1.7 plate-drops/min 334  (drops are a proxy, throws excluded by second)
+dull stretches start at: {'MIDBOSS': [67, 72, 76, 78, 87, 89, 93, 106, 122, 129, 130, 130, 130, 131, 144, 145, 147], 'THE_FAMILY_TOGETHER': [149, 151, 155, 157, 160, 164, 168, 168, 178], 'RUN-IN': [188, 194, 196, 199, 199, 205, 206, 211, 214], 'ADMIRAL': [238, 244, 260, 261, 261, 287, 303, 316], 'THE_GUNSHIP': [80]}
+dull stretches by section: {'MIDBOSS': 17, 'THE_FAMILY_TOGETHER': 9, 'RUN-IN': 9, 'ADMIRAL': 8, 'THE_GUNSHIP': 1}
+
+== /tmp/pt/mD
+who       score  deaths cheap  throws big  gap_between_big  waited  tempted  sick>33%  clutch  dull  grafts/min
+beginner  2.30M    9.0   1.5   26.0 16.0           14 s       0.3 s     28 s      16%      38     9%       74
+careful   3.07M    7.0   1.0   19.5 17.0           17 s       1.0 s     38 s      20%      26     9%       77
+pat       3.55M    7.0   1.5   12.0  9.5           27 s       0.7 s     30 s      34%      24     8%       68
+expert    6.17M    1.5   0.0   12.0  9.5           27 s       2.0 s     50 s      47%      24     9%       67
+section                 secs  grafts/min kills/min deaths/run sick  big throws/run
+HOOK                      11        98       185       0.0    16%      0.2
+THE_SHELL_OPENS           14        60       246       0.2    14%      1.2
+LASER_SCHOOL              11        80       213       0.0    18%      0.4
+THE_GUNSHIP               43       114       135       0.8    21%      2.8
+MIDBOSS                   60       108         9       0.8    35%      2.0
+THE_FAMILY_TOGETHER       40       100       134       0.5    19%      3.0
+RUN-IN                    32       108       152       0.5    19%      2.0
+ADMIRAL                   71       119        19       3.4    26%      1.4
+pre-Admiral thirds (clean/middle/top): clean 1230s deaths/min 0.8 plate-drops/min 20  middle 305s deaths/min 0.6 plate-drops/min 90  top 148s deaths/min 0.8 plate-drops/min 328  (drops are a proxy, throws excluded by second)
+dull stretches start at: {'MIDBOSS': [70, 72, 74, 78, 79, 89, 96, 98, 100, 108, 115, 118, 121, 123, 126, 134, 134, 147, 151, 153], 'THE_FAMILY_TOGETHER': [151, 152, 160, 167, 177, 178], 'RUN-IN': [187, 187, 189, 195, 199, 213, 214, 217], 'ADMIRAL': [232, 245, 260, 268, 279, 284, 287, 290, 291, 299, 318]}
+dull stretches by section: {'MIDBOSS': 20, 'ADMIRAL': 11, 'RUN-IN': 8, 'THE_FAMILY_TOGETHER': 6}
+
+== /tmp/pt/mE
+who       score  deaths cheap  throws big  gap_between_big  waited  tempted  sick>33%  clutch  dull  grafts/min
+beginner  2.58M   11.0   2.5   25.0 12.0           17 s       0.2 s     18 s      12%      28    10%       70
+careful   3.78M    5.5   1.0   18.5 16.0           16 s       0.6 s     31 s      18%      26     9%       65
+pat       4.14M    5.0   2.0   12.0 10.5           23 s       0.9 s     30 s      28%      29    10%       67
+expert    4.14M    6.0   1.5   10.0  8.5           33 s       3.1 s     50 s      42%      28     8%       76
+section                 secs  grafts/min kills/min deaths/run sick  big throws/run
+HOOK                      11        98       185       0.0    16%      0.2
+THE_SHELL_OPENS           14        60       246       0.2    14%      1.2
+LASER_SCHOOL              11        80       213       0.0    18%      0.4
+THE_GUNSHIP               43       114       135       0.8    21%      2.8
+MIDBOSS                   59       105         9       0.9    35%      1.6
+THE_FAMILY_TOGETHER       35       117       155       0.6    17%      2.0
+RUN-IN                    32        99       154       0.5    17%      2.0
+ADMIRAL                   68       119        15       3.9    22%      1.5
+pre-Admiral thirds (clean/middle/top): clean 1220s deaths/min 0.7 plate-drops/min 19  middle 257s deaths/min 1.2 plate-drops/min 92  top 153s deaths/min 1.6 plate-drops/min 328  (drops are a proxy, throws excluded by second)
+dull stretches start at: {'MIDBOSS': [70, 72, 74, 78, 79, 87, 89, 98, 100, 107, 107, 108, 111, 117, 118, 119, 120, 128, 128, 129, 134, 135, 137, 137, 142, 144, 149], 'RUN-IN': [178, 183, 193, 193, 194, 198, 204, 206], 'ADMIRAL': [222, 241, 241, 252, 260, 270, 283, 309, 319], 'THE_FAMILY_TOGETHER': [145, 156, 158, 171]}
+dull stretches by section: {'MIDBOSS': 27, 'ADMIRAL': 9, 'RUN-IN': 8, 'THE_FAMILY_TOGETHER': 4}
