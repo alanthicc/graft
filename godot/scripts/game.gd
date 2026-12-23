@@ -1299,7 +1299,7 @@ var FV := {"graft": 0.025,             # sickness per graft (a laser's edge too)
 	"echo_at": 0.2,                      # where the Gunship's echo starts: ordinary play met it under a third sick
 	"echo": 1.0,                         # the Gunship answers sickness in its own drawing (family/helixGunship.gd)
 	"sour": 1.0,                         # the fleet's answer: past "echo_at" the edges of a fan come red, past two thirds more of it (stage.gd sour)
-	"rot": 4.8,                          # seconds at full sickness before it eats your plates (Overgrowth is armed after 4 at a full shell); 0 = never
+	"rot": 2.0,                          # seconds after Overgrowth is armed before the full shell starts to go; 0 = never
 	"rot_every": 0.35,                   # a plate each
 	"skip": 0.35,                        # the most one throw may take from an Ossuary phase or part, so it is fought and not skipped
 	"tempo": 1.2,                        # how much quicker the Ossuary goes round its attacks
@@ -1320,12 +1320,18 @@ func fever_band() -> int: return 0 if not fever_on or heat < FV.echo_at else (1 
 func fever_mult() -> float: return 1.0 + (FV.top - 1.0) * pow(heat, FV.pow)
 
 var rot_t := 0.0
-# overripe: at full sickness there is nothing more to gain, so waiting has to cost. The pulse races first, then the outer plates go
+# overripe: once Overgrowth is armed there is nothing left to gain, so sitting on it has to cost. First a warning you can hear and
+# feel, then the outer plates go one by one. Its clock starts at the prize, never before, and a part shell is never touched (ChatGPT:
+# two clocks out of step could rob you just short of it)
 func _fever_rot(dt: float) -> void:
-	if FV.rot <= 0.0 or heat < 0.995 or not alive or plate_count() == 0:
+	if FV.rot <= 0.0 or not alive or (not og_ready and rot_t < FV.rot) or plate_count() < 18:
 		rot_t = 0.0
 		return
+	var was := rot_t
 	rot_t += dt
+	if was < FV.rot - 1.0 and rot_t >= FV.rot - 1.0:
+		sfx.play("bio_snap", 0.7, 0.0, 0.8)
+		rumble(0.7, 0.3, 0.12)
 	if rot_t < FV.rot + FV.rot_every: return
 	rot_t -= FV.rot_every
 	for ri in [2, 1, 0]:
@@ -2811,7 +2817,7 @@ func _reset() -> void:
 	dim = 0.0; shake = 0.0; boss = null; plate = {}
 	for i in 3: rings[i].fill(null)
 	pos = START; alive = true; inv = 0.0; enter_t = 0.0; lives = LIVES; score = 0; extra_i = 0; chain = 0; streak = 0
-	heat = 0.0; shell_k = 1.0; stage.enabled = false
+	heat = 0.0; rot_t = 0.0; stage.sour_n = 0; shell_k = 1.0; stage.enabled = false
 	og_fx = {}; og_waves.clear(); og_ready = false; full_t = 0.0; victory = {}; rel_waves.clear(); guard_t = 0.0
 	rel_halos.clear(); shocks.clear(); stop_t = 0.0
 	buzz_n = 0; buzz_t = 0.0; buzz_bank = 0.0
@@ -2985,6 +2991,20 @@ func _run_fixtures() -> void:
 	_check("Fever: a throw cures by the plates thrown, time alone changes nothing", absf(h0 - 0.5) < 0.001 and absf(heat - (0.5 - 10.0 * FV.cure)) < 0.001)
 	_reset(); heat = 0.7; inv = 0.0; guard_t = 0.0; kill_player()
 	_check("Fever: a death is a clean ship", heat == 0.0)
+	_reset(); for i in 35: add_plate(pos.x - 30.0, pos.y)
+	heat = 1.0; for i in 1000: sim(STEP)
+	var part_ok := plate_count() == 35
+	add_plate(pos.x - 30.0, pos.y)
+	var at := 0.0
+	while not og_ready and at < 6.0: sim(STEP); at += STEP
+	var armed := plate_count() == 36 and og_ready
+	var hold_s := 0.0
+	while plate_count() == 36 and hold_s < 6.0: sim(STEP); hold_s += STEP
+	_check("Fever: overripe starts only after Overgrowth is armed, 2 s later, and never on a part shell", part_ok and armed and hold_s > 1.9 and hold_s < 2.8)
+	heat = 1.0; stage.sour_n = 0; var reds := []
+	for v in 4: reds.append([0, 1, 2].filter(func(j): return stage.sour(j, 3)).size())
+	heat = 0.1; var clean := [0, 1, 2].filter(func(j): return stage.sour(j, 3)).size()
+	_check("Fever: a clean ship meets no soured fans, a very sick one never more than half of them doubled", clean == 0 and reds.count(2) == 2 and reds.count(1) == 2)
 	_reset(); fever_on = fvw[0]; harvest_on = fvw[1]
 	# a continue starts the score again but never pays the same ship twice, and what isn't a real run stays out of the tables
 	_reset()

@@ -164,8 +164,8 @@ func run(fn: String, a: Array) -> void:
 func spread_x(x: float, m: float = 30.0) -> float:
 	return clampf(W / 2.0 + (x - W / 2.0) * (W + 2.0 * PAN) / W, FIELD_L + m, FIELD_R - m)
 
-# Fever: does this shot of a fan come red? j of n, from one edge to the other. Clean: none. Sick: one edge, turn about. Very sick: both
-# edges, the middle stays pink to ride. Red cannot be grafted and breaks plates, so it comes for the shell you are hoarding. It is
+# Fever: does this shot of a fan come red? j of n, from one edge to the other. Clean: none. Sick: one edge, turn about. Very sick: every
+# other fan has both, the middle stays pink to ride. Red cannot be grafted and breaks plates, so it comes for the shell you are hoarding. It is
 # asked as the fan is fired; nothing already flying changes. Same shots, same shape, same count
 var sour_n := 0
 func sour(j: int, n: int) -> bool:
@@ -173,8 +173,8 @@ func sour(j: int, n: int) -> bool:
 	var b: int = g.fever_band()
 	if b == 0: return false
 	if j == 0: sour_n += 1
-	if b == 1: return (j == 0) if sour_n % 2 == 0 else (j == n - 1)
-	return j == 0 or j == n - 1
+	if b == 2 and sour_n % 2 == 0: return j == 0 or j == n - 1      # both edges only every other fan, or there is too little left to graft (ChatGPT)
+	return (j == 0) if (sour_n >> (b - 1)) % 2 == 0 else (j == n - 1)
 
 func heat_extra(n: int) -> int:
 	return int(round(n * 0.5 * g.heat))
