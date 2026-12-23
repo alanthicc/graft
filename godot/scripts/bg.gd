@@ -58,6 +58,19 @@ const WRECK_EMBERS := [[140, 160], [121, 174], [100, 160], [96, 210], [146, 210]
 var wreck := {}
 var wreck_tex: Array = []
 
+# After the Ossuary falls the ship picks up speed (Pat, Dec 22 6:35 PM: "keep the speed up but drop the debris for now"): the spine
+# and the dust run faster for 20 s while the planet stays put. Looks only: no dice, no clocks the fight reads. --notravel = before.
+# The wreckage field that went with it is on branch try/travel.
+const TR_WAIT := 1.2
+const TR_LEN := 20.0
+var travel := not OS.get_cmdline_user_args().has("--notravel")
+var tr_t := -1.0                        # seconds since the wreck began to sink, -1 = not travelling
+var tr_teth := 0.0                      # extra slide of the spine
+
+func _tr_k() -> float:   # 0 to 1 and back: gathers speed, holds, eases off
+	if tr_t < TR_WAIT: return 0.0
+	return smoothstep(0.0, 3.0, tr_t - TR_WAIT) * (1.0 - smoothstep(TR_LEN - 5.0, TR_LEN, tr_t - TR_WAIT))
+
 var rush := 0.0                         # 1 = flat out: the scenery tears past and the dust draws out into lines
 var cv                                  # what it draws on: the game, or the scenery's own layer (areas.gd)
 
@@ -94,6 +107,12 @@ func tick(dt: float) -> void:
 	elif st.pop_quiet > 0.0: vt = 300.0
 	elif st.stage_t >= 75.8 and st.stage_t < 89.8: vt = 470.0
 	vt *= 1.0 + 3.2 * rush
+	if tr_t >= 0.0:
+		tr_t += dt
+		var tk := _tr_k()
+		tr_teth += dt * 210.0 * tk
+		vt *= 1.0 + 0.5 * tk
+		if tr_t > TR_WAIT + TR_LEN: tr_t = -1.0
 	scroll_v += (vt - scroll_v) * minf(1.0, dt * (1.6 if g.boss != null or rush > 0.0 else 0.55))
 	scroll += scroll_v * dt
 	# the geography clock: never behind the stage, creeping on while the stage waits; a restart starts it over
@@ -250,6 +269,7 @@ func _eclipse(ox: float, bt: float) -> void:
 
 func wreck_start(x: float, y: float) -> void:
 	wreck = {"t0": g.t, "x": x, "y": y}
+	if travel: tr_t = 0.0
 	eclipse_start()
 
 func _wreck_make() -> Array:
@@ -321,7 +341,7 @@ func _mid_layers(ox: float, pan: float, bt: float, gt: float, sb: float) -> void
 		var zf := kk - zi
 		zf = 0.0 if zf < 0.7 else (zf - 0.7) / 0.3
 		var len1 := Vector2(TETH_Z[4][1], TETH_Z[4][2]).length()
-		var fr := fposmod(scroll * 0.22 / len1, 1.0)
+		var fr := fposmod((scroll * 0.22 + tr_teth) / len1, 1.0)
 		for pass_i in 2:
 			var j := zi + pass_i
 			var al := 1.0 if pass_i == 0 else zf
