@@ -201,7 +201,7 @@ func _chest_start() -> void:
 	face_a = 0.0
 	for side in [-1, 1]:
 		roots.append(_part("root", side, HP.root, 30.0, 8000, root_pos, _root_avail, _root_gone))
-	face = _part("face", 0, HP.face, 26.0, 12000, face_pos, _face_avail, _face_gone)
+	face = _part("face", 0, HP.face * (1.5 if g.fever_on and g.FV.adm > 0.0 else 1.0), 26.0, 12000, face_pos, _face_avail, _face_gone)
 	_log("chest")
 
 func _end_sweeps() -> void:
@@ -386,6 +386,8 @@ var ph_key := ""
 var ph_t := 0.0
 var ph_i := 0          # next beat of the phrase
 var ph_n := 0          # phrases spoken in this section
+var finale := false
+var fin_t := 0.0
 
 func _phrases(dt: float, rd: bool) -> void:
 	for s in sweeps:      # a beam leaves his face, wherever the face has gone
@@ -416,17 +418,34 @@ func _phrases(dt: float, rd: bool) -> void:
 			[4.4, _ribbon_pair],
 			[5.2, func(): ret = {"st": "track", "t": 1.0, "a": PI / 2.0}]]      # tracks, freezes, then the lance
 	else:
-		long = 8.0
-		beats = [
-			[0.3, _tears],
-			[3.2, func(): _squadron(6 if sick < 0.5 else 8)],
-			[4.4, func():      # here the beam is the blade, alone, once the tears have fallen
-				sweep_n += 1
-				var dir := 1.0 if sweep_n % 2 == 1 else -1.0
-				var f := face_pos()
-				var src := {"x": f.x, "y": f.y, "dead": false, "gone": false}
-				sweeps.append(src)
-				g.laser(src, 0.0, 0.0, PI / 2.0 - dir * 0.62, dir * 0.21, 1.25, 2.3, 3.2, false)]]      # wall to the middle and no further: the other half is the door, and it changes sides
+		# the open mask. Very sick, it weeps a second pair into the gap of the first: throw, and he calms down
+		long = 7.0
+		if not finale and face.hp < face.hp0 * 0.45:
+			finale = true; fin_t = 0.0; ph_t = 0.0; ph_i = 0
+			_end_sweeps()
+		if finale:
+			fin_t += dt
+			if fin_t < 4.0: face.hp = maxf(face.hp, face.hp0 * 0.12)      # the cracked mask holds until his last phrase has been said once
+		if not finale:
+			beats = [
+				[0.3, func(): _tears(2)],
+				[1.3, func(): if g.heat >= 0.66: _tears(2, PI * 0.5)],
+				[3.0, func(): _squadron(6 if g.heat < 0.5 else 8)],
+				[3.9, func():      # here the beam is the blade, once the tears have fallen
+					sweep_n += 1
+					var dir := 1.0 if sweep_n % 2 == 1 else -1.0
+					var f := face_pos()
+					var src := {"x": f.x, "y": f.y, "dead": false, "gone": false}
+					sweeps.append(src)
+					g.laser(src, 0.0, 0.0, PI / 2.0 - dir * 0.62, dir * 0.21, 1.25, 2.3, 3.2, false)]]      # wall to the middle and no further: the other half is the door, and it changes sides
+		else:
+			# the last stand of the mask: everything he drew comes back at once, so you fill; the escort, so you throw; then red
+			long = 6.8
+			beats = [
+				[0.2, _garlands],
+				[0.6, func(): _tears(3)],
+				[2.6, func(): _squadron(8)],
+				[4.2, func(): ret = {"st": "track", "t": 1.0, "a": PI / 2.0}]]
 	ph_t += dt
 	if ph_i < beats.size() and ph_t >= beats[ph_i][0]:
 		beats[ph_i][1].call()
@@ -435,14 +454,26 @@ func _phrases(dt: float, rd: bool) -> void:
 		ph_t = 0.0; ph_i = 0; ph_n += 1
 
 # the open mask weeps: the old face spiral's sway, written as strokes and not as loose drops. Three streams once he is nearly done
-func _tears() -> void:
-	var arms := 3 if face.hp < face.hp0 * 0.4 else 2
+func _tears(arms: int, off: float = 0.0) -> void:
 	for j in 26:
 		st.later(j * 0.095, func():
 			if not _alive_act(2) or face == null or face.dead: return
 			var f := face_pos()
-			face_a += 0.166
-			for i in arms: g.fire(f.x, f.y + 20.0, PI / 2.0 + sin(face_a + i * TAU / arms) * 0.72, 92.0, false, 1))
+			if off == 0.0: face_a += 0.166
+			for i in arms: g.fire(f.x, f.y + 20.0, PI / 2.0 + sin(face_a + off + i * TAU / arms) * 0.72, 92.0, false, 1))
+
+# the chest bloom's two garlands, without the beams, hung round the mask
+func _garlands() -> void:
+	for j in 22:
+		st.later(j * 0.11, func():
+			if not _alive_act(2) or face == null or face.dead: return
+			var f := face_pos()
+			var sway := sin(j * 0.55) * 0.30
+			for sd in [-1, 1]:
+				var b = g.fire(f.x + sd * 66.0, f.y - 30.0, PI / 2.0 + sd * (0.55 + sway), 104.0, false, 1)
+				if b != null:
+					b.av = -sd * 0.62
+					b.av_t = 2.4)
 
 func _ribbon_pair() -> void:
 	var c := chest_pos()
