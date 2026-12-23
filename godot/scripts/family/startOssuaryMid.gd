@@ -433,6 +433,9 @@ func _thread_tick() -> void:
 	thr_pl = pl
 	if pend: thr_due = -1.0             # the next phase opens with its own
 	if thr_due < 0.0 or g.t < thr_due: return
+	if ph == 1 and g.FV.cage > 0.0:      # not across the rib cage: pink over its red bar hid the blade
+		thr_due = -1.0
+		return
 	if ph == 3 and not gun_q.is_empty() and float(gun_q[0]) > 0.7 and float(gun_q[0]) < 3.8: return
 	thr_due = -1.0
 	_thread(22, 0.0)

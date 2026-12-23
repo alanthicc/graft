@@ -442,10 +442,9 @@ func _phrases(dt: float, rd: bool) -> void:
 			# the last stand of the mask: everything he drew comes back at once, so you fill; the escort, so you throw; then red
 			long = 6.8
 			beats = [
-				[0.2, _garlands],
-				[0.6, func(): _tears(3)],
-				[2.6, func(): _squadron(8)],
-				[4.2, func(): ret = {"st": "track", "t": 1.0, "a": PI / 2.0}]]
+				[0.2, _veil],
+				[2.5, func(): _squadron(8)],
+				[3.4, func(): ret = {"st": "track", "t": 1.0, "a": PI / 2.0}]]
 	ph_t += dt
 	if ph_i < beats.size() and ph_t >= beats[ph_i][0]:
 		beats[ph_i][1].call()
@@ -462,18 +461,33 @@ func _tears(arms: int, off: float = 0.0) -> void:
 			if off == 0.0: face_a += 0.166
 			for i in arms: g.fire(f.x, f.y + 20.0, PI / 2.0 + sin(face_a + off + i * TAU / arms) * 0.72, 92.0, false, 1))
 
-# the chest bloom's two garlands, without the beams, hung round the mask
-func _garlands() -> void:
-	for j in 22:
-		st.later(j * 0.11, func():
+# the veil: two ribbons fall from each side of the brow and open slowly round you. They are one stroke each and stay one all the way
+# down (the garlands and loose tears that stood here broke up into dots halfway; both blind judges marked it, Dec 23)
+var hand = null
+func _veil() -> void:
+	if hand == null: hand = load("res://scripts/family/helixGunship.gd").new()
+	var k: float = 1.0 + float(g.FV.speed) * g.heat      # one speed for the whole veil
+	var last := {}
+	for j in 44:
+		st.later(j * 0.062, func():
 			if not _alive_act(2) or face == null or face.dead: return
 			var f := face_pos()
-			var sway := sin(j * 0.55) * 0.30
-			for sd in [-1, 1]:
-				var b = g.fire(f.x + sd * 66.0, f.y - 30.0, PI / 2.0 + sd * (0.55 + sway), 104.0, false, 1)
-				if b != null:
-					b.av = -sd * 0.62
-					b.av_t = 2.4)
+			var u := float(j) / 43.0
+			for sd in [-1.0, 1.0]:
+				for inner in [0, 1]:
+					var b = hand.ink(g, f.x + sd * 12.0, f.y - 20.0, PI / 2.0, 138.0 * k / (1.0 + float(g.FV.speed) * g.heat), clampf(1.1 * sin(PI * (0.12 + 0.86 * u)), 0.1, 1.0) * (1.0 if inner == 0 else 0.55), PI / 2.0)
+					if b == null: continue
+					b.hw = -1.5
+					b.hk = 3.6
+					b.ha = j * 0.062 * 2.1
+					b.hr = sd * (30.0 if inner == 0 else 14.0)
+					b.hcx = f.x + sd * 12.0
+					b.hvx = sd * (40.0 if inner == 0 else 17.0) * k
+					b.hgr = 0.7
+					b.seq = j
+					var id := "%d%d" % [int(sd), inner]
+					b.link = last.get(id)
+					last[id] = b)
 
 func _ribbon_pair() -> void:
 	var c := chest_pos()

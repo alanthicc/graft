@@ -87,7 +87,7 @@ func tick() -> void:
 			if not live.has(id): born.erase(id)
 	if t >= next1:
 		next1 = t + 1.0
-		print("D %.0f %s n=%d sick=%d%% foes=%d near=%d gap=%s pink=%d graft+%d kill+%d%s x=%d y=%d" % [t, sec(), last.n, int(g.heat * 100.0), last.get("crowd", 0), last.danger, "%.0f" % gap if gap < 60.0 else "-", last.get("pink", 0), g.stats.grafts - last.graft, g.stats.kills - last.kill, "" if g.alive else " DEAD", int(g.pos.x), int(g.pos.y)])
+		print("D %.0f %s n=%d sick=%d%% foes=%d near=%d gap=%s pink=%d graft+%d kill+%d%s x=%d y=%d score=%d" % [t, sec(), last.n, int(g.heat * 100.0), last.get("crowd", 0), last.danger, "%.0f" % gap if gap < 60.0 else "-", last.get("pink", 0), g.stats.grafts - last.graft, g.stats.kills - last.kill, "" if g.alive else " DEAD", int(g.pos.x), int(g.pos.y), int(g.score)])
 		gap = 99.0
 		last.graft = g.stats.grafts
 		last.kill = g.stats.kills
