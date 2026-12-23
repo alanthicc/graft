@@ -11,6 +11,7 @@ var seen: Array = []                   # snapshots of the enemy fire: [time, Pac
 var next_t := 0.0
 var goal := Vector2(180, 520)
 var goal_t := 0.0
+var wall := false
 var goal_w := 0.012                    # pull of the goal, per pixel
 var mv := Vector2.ZERO
 var foc := false
@@ -43,6 +44,7 @@ func _init(game, sk: float = 0.75) -> void:
 		elif a.begins_with("--drawn="): drawn_as = a.substr(8)
 		elif a.begins_with("--hold="): hold_at = int(a.substr(7))
 	if WHO.has(who): skill = WHO[who][0]
+	wall = args.has("--wall")
 	if args.has("--diary"): diary = preload("res://scripts/playtest.gd").new(g, who)
 
 func drive(dt: float) -> void:
@@ -284,7 +286,11 @@ func _throw(n: int, crowd: int, danger: float) -> void:
 		return
 	var boss_up: bool = g.boss != null and not g.boss.dead and not g.boss.dying and not g.boss.invuln
 	if hold_at > 0:
-		if n >= hold_at:
+		var near_pink := 0
+		if wall:      # waits for a wall of pink to close in before it throws
+			for b in g.shots:
+				if not b.red and Vector2(b.x, b.y).distance_to(g.pos) < 70.0: near_pink += 1
+		if n >= hold_at and (not wall or near_pink * 2 >= n):
 			rel_t = g.HOLD_ALL + 0.08
 			rel_wait = g.t + 1.0
 			log_n.throws.append("%d/%d" % [n, crowd])

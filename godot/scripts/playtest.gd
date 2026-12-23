@@ -98,4 +98,4 @@ func _crowd() -> int:
 	return c
 
 func report() -> String:
-	return "S who=%s secs=%.0f score=%d deaths=%d grafts=%d shaves=%d throws=%d good_throw_ready=%.0fs tempted=%.0fs clutch=%d rotted=%d home=%d carries=%d drawn_catches=%d drawn_deaths=%d" % [who, g.t, g.score, g.stats.deaths, g.stats.grafts, int(g.stats.get("shaves", 0)), g.stats.releases, ready_s, tempt, clutch, int(g.stats.get("rotted", 0)), int(g.stats.get("came_home", 0)), int(g.stats.get("carries", 0)), int(g.stats.get("draw_n", 0)), int(g.stats.get("drawn_deaths", 0))]
+	return "S who=%s secs=%.0f score=%d deaths=%d grafts=%d shaves=%d throws=%d good_throw_ready=%.0fs tempted=%.0fs clutch=%d rotted=%d home=%d caught_back=%d drawn_catches=%d drawn_deaths=%d" % [who, g.t, g.score, g.stats.deaths, g.stats.grafts, int(g.stats.get("shaves", 0)), g.stats.releases, ready_s, tempt, clutch, int(g.stats.get("rotted", 0)), int(g.stats.get("came_home", 0)), int(g.stats.get("caught_back", 0)), int(g.stats.get("draw_n", 0)), int(g.stats.get("drawn_deaths", 0))]

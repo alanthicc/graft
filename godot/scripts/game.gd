@@ -1310,15 +1310,17 @@ var FV := {"graft": 0.025,             # sickness per graft (a laser's edge too)
 	"rot": 0.0,                          # OFF (Dec 22: taking it out changed nothing in Muse's matrix; she and ChatGPT both cut it). 2.0 = seconds after Overgrowth is armed before the full shell starts to go; 0 = never
 	"rot_every": 0.35,                   # a plate each
 	"skip": 0.35,                        # the most one throw may take from an Ossuary phase or part, so it is fought and not skipped
-	"home": 0.34,                        # share of a throw's plates that may come back when they kill; 0 = none
-	"home_at": 0.5,                      # only from a throw at least this sick
-	"draw": 1.2,                         # seconds a drawn throw can be held past 0.4; 0 = goes off by itself
+	"back": 0.5,                         # A GOOD THROW PAYS YOU BACK: the most of a throw's plates that return, at full sickness (half as sick, half as many). 0 = none
+	"home": 1.0,                         # 1 = a plate that kills returns
+	"near": 70.0,                        # px: pink wiped this close to you turns into a plate; 0 = never
+	"back_chain": 0.0,                   # n > 0: the chain climbs one for every n plates that return, in place of the 20/50/85% steps
+	"draw": 0.0,                         # seconds a drawn throw can be held past 0.4; 0 = goes off by itself
 	"cue": 1.0,                          # two notes when the next throw is worth another step of the chain
 	"thread": 1.0,                       # the Ossuary's stroke to ride after each phase and big throw
 	"lean": 1.0,                         # the Gunship's page tips after a ship parked outside it
 	"tempo": 1.2,                        # how much quicker the Ossuary goes round its attacks
 	"ride": 1.0,                         # the long ride in place of the braid (stage.gd long_ride)
-	"carry": 5.0,                        # s: the longest a throw made while riding keeps the ride and its gun alive (0 = off)
+	"carry": 0.0,                        # s: the longest a throw made while riding keeps the ride and its gun alive. Off: 12 games on fresh seeds showed no gain over plates coming home (5.0 = on)
 	"reach": 7.0}                        # px the ring opens while riding
 var fv_band := [[0.0, 0], [0.0, 0], [0.0, 0]]      # seconds alive and deaths in each third of the bar, for the bot's report
 const SHAVE_R := 9.0
@@ -1848,6 +1850,7 @@ func release(all: bool) -> void:
 	if list.is_empty(): return
 	var n := list.size()
 	carry_start(n)
+	back_n = 0
 	rot_t = 0.0
 	cue_n = 0
 	var rk := n / 36.0
@@ -1866,7 +1869,7 @@ func release(all: bool) -> void:
 	if fever_on:      # the chain is climbed by nerve, not by rings: a throw at 20% sick adds one, at 50% two, at 85% three
 		full = 0
 		for th in [0.2, 0.5, 0.85]: if heat >= th - 0.001: full += 1
-		full = mini(full, n / 6)      # nerve and plates both: tapping one plate off a sick shell climbed it for free
+		full = mini(full, n / 6) if FV.back_chain <= 0.0 else 0      # nerve and plates both: tapping one plate off a sick shell climbed it for free
 	if full > 0:
 		if not harvest_on or fever_on or boss != null: _chain_up(full, not (all and n == 36))
 	var hv = _hv_new(0 if boss != null or fever_on else full) if harvest_on else null
@@ -2065,7 +2068,7 @@ func _halo_sweep(x: float, y: float, r: float, hv = null) -> void:
 	for b in shots:
 		if (b.x - x) * (b.x - x) + (b.y - y) * (b.y - y) < r * r:
 			spark(b.x, b.y, 2, Color8(0xff, 0x80, 0x80) if b.red else Color8(0xff, 0xc4, 0xdc), 60.0)
-			if fever_on and hv != null: _fever_coin(b, hv)
+			if fever_on and hv != null and not _catch_back(b, hv): _fever_coin(b, hv)
 		else: keep.append(b)
 	stats["wiped"] = int(stats.get("wiped", 0)) + shots.size() - keep.size()
 	if fever_on and hv != null: _fever_wiped(shots.size() - keep.size(), hv)
@@ -2549,9 +2552,33 @@ func _route_dump() -> void:
 # PLATES COME HOME (Dec 22: two of the overnight panel, working apart, asked for the same thing). A plate that kills turns round and
 # snaps back on, with its sickness and its note, so a throw into a crowd leaves you armed and riding on, and a throw into nothing leaves
 # you bare. Only from a sick throw, at most a share of it; a big thing broken sends more. The empty 11 s after a throw were the hangover
+# how many more of a throw's plates may still return: a share of what was thrown, the sicker the more
+func _back_room(hv) -> int:
+	return int(ceil(hv.plates * FV.back * hv.h)) - int(hv.get("home", 0))
+
+# pink wiped close to you does not turn to gold, it turns to armour: kicked off by the wave, then pulled in like any plate
+func _catch_back(b: Shot, hv) -> bool:
+	if FV.near <= 0.0 or b.red or not alive or _back_room(hv) <= 0: return false
+	var dx := b.x - pos.x
+	var dy := b.y - pos.y
+	var d := sqrt(dx * dx + dy * dy)
+	if d > FV.near: return false
+	hv["home"] = int(hv.get("home", 0)) + 1
+	var s := Shard.new()
+	s.x = b.x
+	s.y = b.y
+	s.home = true
+	s.t = -0.03 * (int(hv.home) % 8)
+	s.life = 6.0
+	s.vx = dx / maxf(1.0, d) * 150.0
+	s.vy = dy / maxf(1.0, d) * 150.0
+	homing.append(s)
+	stats["caught_back"] = int(stats.get("caught_back", 0)) + 1
+	return true
+
 func _send_home(s: Shard, f: Foe) -> void:
-	if FV.home <= 0.0 or s.hv == null or s.hv.h < FV.home_at: return
-	var room: int = int(ceil(s.hv.plates * FV.home)) - int(s.hv.get("home", 0))
+	if FV.home <= 0.0 or s.hv == null: return
+	var room: int = _back_room(s.hv)
 	var n: int = mini(room, 1 if not f.big else 3)
 	if n <= 0: return
 	s.hv["home"] = int(s.hv.get("home", 0)) + n
@@ -2572,6 +2599,7 @@ func _send_home(s: Shard, f: Foe) -> void:
 	s.hv = null
 
 var homing: Array[Shard] = []
+var back_n := 0                        # plates returned since the last throw
 func _plate_home(s: Shard, dt: float) -> bool:
 	if not alive or not victory.is_empty(): return false
 	var dx := pos.x - s.x
@@ -2587,6 +2615,10 @@ func _plate_home(s: Shard, dt: float) -> bool:
 	if add_plate(s.x, s.y, false):
 		heat = minf(1.0, heat + FV.graft)
 		stats["came_home"] = int(stats.get("came_home", 0)) + 1
+		back_n += 1
+		if FV.back_chain > 0.0 and back_n % int(FV.back_chain) == 0:
+			_chain_up(1, true)
+			chain_t = CHAIN_TIME
 	return false
 
 func _tick_shards(dt: float) -> void:
@@ -3199,6 +3231,7 @@ func _run_fixtures() -> void:
 	heat = 1.0; stage.sour_n = 0; var reds := []
 	for v in 4: reds.append([0, 1, 2].filter(func(j): return stage.sour(j, 3)).size())
 	heat = 0.1; var clean := [0, 1, 2].filter(func(j): return stage.sour(j, 3)).size()
+	FV.near = 0.0
 	# the systems are one: sickness climbs the chain, a wiped bullet comes home as gold, a lost plate takes its sickness along
 	_reset(); for i in 24: add_plate(pos.x - 30.0, pos.y)
 	heat = 0.6; chain = 0
@@ -3223,7 +3256,7 @@ func _run_fixtures() -> void:
 	heat = 0.5; chain = 0; release(false)
 	_check("Fever: a two-plate tap off a sick shell does not climb the chain", chain == 0)
 	# the carry
-	var car := []
+	var car := []; FV.carry = 5.0
 	for ridden in [0, 10]:
 		_reset(); for i in 36: add_plate(pos.x - 30.0, pos.y)
 		streak = ridden; streak_t = STREAK_TIME if ridden > 0 else 0.0
@@ -3232,10 +3265,11 @@ func _run_fixtures() -> void:
 	car.append(weapons.tier())
 	for i in int(5.0 / STEP): ride_feed(false); sim(STEP)
 	car.append(weapons.tier())
+	FV.carry = 0.0
 	_check("Fever: a throw made riding keeps its gun while gold feeds it, 5 s at most (%s)" % [car], car == [0, 3, 3, 0])
 	# plates come home, and the draw
 	var home_n := []
-	for sick in [0.3, 0.8]:
+	for sick in [0.0, 0.8]:
 		_reset(); for i in 24: add_plate(pos.x - 30.0, pos.y)
 		heat = sick
 		for i in 9:
@@ -3245,8 +3279,18 @@ func _run_fixtures() -> void:
 		release(true); var h1 := heat
 		for i in 500: sim(STEP)
 		home_n.append([plate_count(), fv_live.size()])
-	_check("Fever: plates that kill come home from a sick throw, never from a clean one (%s)" % [home_n], home_n[0][0] == 0 and home_n[1][0] >= 4 and home_n[1][0] <= 9 and home_n[1][1] == 0)
-	var draws := []
+	FV.near = 70.0
+	var cb_n := []
+	for far in [false, true]:
+		_reset(); for i in 24: add_plate(pos.x - 30.0, pos.y)
+		heat = 0.5
+		for i in 20: fire(pos.x - 40.0 + i * 4.0, pos.y - (110.0 if far else 45.0), -PI / 2.0, 1.0, false, 0)
+		release(true)
+		for i in 300: sim(STEP)
+		cb_n.append(plate_count())
+	_check("Fever: pink wiped close by comes back as plates, a quarter of them at half sick, far pink never (%s)" % [cb_n], cb_n == [6, 0])
+	_check("Fever: plates that kill come home from a sick throw, never from a clean one (%s)" % [home_n], home_n[0][0] == 0 and home_n[1][0] >= 4 and home_n[1][0] <= 10 and home_n[1][1] == 0)
+	var draws := []; FV.draw = 1.2
 	for hold_for in [0.5, 1.2, 3.0]:
 		_reset(); for i in 18: add_plate(pos.x - 30.0, pos.y)
 		heat = 0.5; var r0: int = stats.releases; in_release = true; var gone := 0.0
@@ -3255,7 +3299,7 @@ func _run_fixtures() -> void:
 			sim(STEP)
 			if stats.releases > r0 and gone == 0.0: gone = i * STEP
 		draws.append(snappedf(gone, 0.1))
-	in_release = false
+	in_release = false; FV.draw = 0.0
 	_check("Fever: a drawn throw flies when you let go, by itself at 1.6 s (%s)" % [draws], str(draws) == "[0.5, 1.2, 1.6]")
 	_reset(); for i in 6: add_plate(pos.x - 30.0, pos.y)
 	heat = 0.15; for i in 40: sim(STEP)
