@@ -433,7 +433,7 @@ func draw() -> void:
 			_frame(a, 108.0, 470.0)
 			_head("TOP TEN", a)
 			var shown := _top_for(view_weapon)
-			_caps(186, g.weapons.WPN[view_weapon].name + ("  HARVEST" if _key(0) == "0h" else ""), 11, Color(g.weapons.WPN[view_weapon].ramp[1], a), 3.0)
+			_caps(186, g.weapons.WPN[view_weapon].name + ("  FEVER" if _key(0) == "0f" else ""), 11, Color(g.weapons.WPN[view_weapon].ramp[1], a), 3.0)
 			if shown.is_empty():
 				g.draw_string(f, Vector2(0, 260), "NO RUNS YET", HORIZONTAL_ALIGNMENT_CENTER, W, 12, Color(g.C_HUD, a * 0.6))
 			for i in shown.size():

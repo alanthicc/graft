@@ -207,7 +207,7 @@ func _tick_medals(dt: float) -> void:
 	medals = keep
 
 func _catch_medal(b: Dictionary) -> void:
-	var v: int = BUD_V[g.medal_lv]
+	var v := int(BUD_V[g.medal_lv] * float(b.get("k", 1.0)))
 	var s0 = g.score
 	g.popup(b.x - 40.0, b.y - 8.0, str(g.add_score(v)), MEDAL_FACE[b.tier])
 	g.stats.medals += 1

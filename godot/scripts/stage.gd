@@ -410,7 +410,9 @@ const RIDE_IN := 2.3                   # s after the lead when the pack enters
 func long_ride(n: int) -> void:
 	hold_timeline = true               # it needs its own room; the Warden behind it waits
 	pop_quiet = maxf(pop_quiet, 7.5)
-	later(6.6, func(): hold_timeline = false)
+	later(6.6, func():
+		hold_timeline = false
+		pop_quiet = maxf(pop_quiet, 2.0))
 	n += heat_extra(n)
 	var fm := form(2 * n, "SQUADRON")
 	var hand = load("res://scripts/family/helixGunship.gd").new()
@@ -421,7 +423,7 @@ func long_ride(n: int) -> void:
 		var path := func(q: float) -> Vector2:
 			var v := minf(1.0, q / 3.1)
 			var up := maxf(0.0, q - 3.1)
-			return Vector2(W / 2.0 + sg * 84.0 * sin(v * TAU * 1.5) + sg * 190.0 * up, -30.0 + 150.0 * v - 260.0 * up * up)
+			return Vector2(W / 2.0 + sg * 84.0 * sin(v * TAU * 0.75) + sg * 190.0 * up, -30.0 + 150.0 * v - 260.0 * up * up)
 		var f = _join(flier(path, 4.2, 0.0, -1.0, Callable(), 60.0), fm)
 		var base: Callable = f.upd
 		f.d["ink"] = 0.35
@@ -430,8 +432,8 @@ func long_ride(n: int) -> void:
 			e.d.ink -= dt
 			if e.d.ink > 0.0 or e.t > 3.0 or not in_view(e.x, e.y): return
 			e.d.ink += 0.062
-			var c: float = absf(cos(minf(1.0, e.t / 3.1) * TAU * 1.5))
-			var b = hand.ink(g, e.x, e.y + 14.0, PI / 2.0, 118.0, 0.25 + 0.75 * (1.0 - c), PI / 2.0 + sg * 0.6 * cos(minf(1.0, e.t / 3.1) * TAU * 1.5))
+			var c: float = absf(cos(minf(1.0, e.t / 3.1) * TAU * 0.75))
+			var b = hand.ink(g, e.x, e.y + 14.0, PI / 2.0, 118.0, 0.25 + 0.75 * (1.0 - c), PI / 2.0 + sg * 0.6 * cos(minf(1.0, e.t / 3.1) * TAU * 0.75))
 			if b == null: return
 			seq[0] += 1
 			b.seq = seq[0]

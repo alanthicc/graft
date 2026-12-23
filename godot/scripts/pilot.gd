@@ -154,6 +154,8 @@ func _decide(n: int) -> void:
 					if c > best: break
 				if c >= best: continue
 				c += _solid(p + p1, T1) + _solid(e, T1 + T2)
+				# a sweeping beam is met between two looks as well as at them (Dec 22: most of the Admiral's kills were this)
+				if not g.lasers.is_empty(): c += _beam(p + v1 * 0.08, 0.08) + _beam(p + v1 * 0.14, 0.14) + _beam(p + p1 + v2 * T2 * 0.33, T1 + T2 * 0.33) + _beam(p + p1 + v2 * T2 * 0.66, T1 + T2 * 0.66)
 				if c < best:
 					best = c
 					bd = d1
@@ -162,6 +164,17 @@ func _decide(n: int) -> void:
 	mv = bd
 	foc = bf
 	_throw(n, crowd, best)
+
+func _beam(q: Vector2, ahead: float) -> float:
+	var c := 0.0
+	for h in g.lasers:
+		if h.src.dead or h.src.gone or h.t + ahead < h.warn - 0.1 or h.t + ahead > h.warn + h.burn: continue
+		var a0: float = h.a
+		h.a = a0 + h.av * (maxf(0.0, h.t + ahead - h.warn) - maxf(0.0, h.t - h.warn))
+		var e: PackedVector2Array = g.beam_ends(h)
+		h.a = a0
+		if q.distance_to(g.seg_near(q, e[0], e[1])) < h.w * 0.65 + 5.1: c += 700.0
+	return c
 
 # beams and hulls at a point, this long from now
 func _solid(q: Vector2, ahead: float) -> float:

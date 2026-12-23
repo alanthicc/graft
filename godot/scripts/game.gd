@@ -1313,6 +1313,7 @@ var fv_q := 0                          # notes still to play in the payout's run
 var fv_step := 0
 var fv_t := 0.0
 var fv_pulse := 0.0
+var shaving := false
 
 # 0, 1 or 2: which third of the bar. An enemy asks at the start of a stroke, never in the middle of one
 func fever_band() -> int: return 0 if not fever_on or heat < FV.echo_at else (1 if heat < 0.66 else 2)
@@ -1320,11 +1321,12 @@ func fever_band() -> int: return 0 if not fever_on or heat < FV.echo_at else (1 
 func fever_mult() -> float: return 1.0 + (FV.top - 1.0) * pow(heat, FV.pow)
 
 var rot_t := 0.0
+var og_sick := 1.0
 # overripe: once Overgrowth is armed there is nothing left to gain, so sitting on it has to cost. First a warning you can hear and
 # feel, then the outer plates go one by one. Its clock starts at the prize, never before, and a part shell is never touched (ChatGPT:
 # two clocks out of step could rob you just short of it)
 func _fever_rot(dt: float) -> void:
-	if FV.rot <= 0.0 or not alive or (not og_ready and rot_t < FV.rot) or plate_count() < 18:
+	if FV.rot <= 0.0 or not alive or not victory.is_empty() or (not og_ready and rot_t < FV.rot) or plate_count() < 18:
 		rot_t = 0.0
 		return
 	var was := rot_t
@@ -1420,12 +1422,23 @@ func _draw_shaves() -> void:
 		else:
 			for z in 5: hunter._px_arc(round(pos.x), round(pos.y), GRAZE_R + 4.0 + 18.0 * sqrt(u) - z, 1, Color(c, al * (1.0 - 0.18 * z)))
 
+# what a throw wipes turns to gold and flies to you: the scarier the wall, the richer the pour (Danmaku Unlimited's lesson; the game's
+# own coins, which a throw never used). At most 60 in the air a throw; past that they are worth more, not more of them
+func _fever_coin(b, hv: Dictionary) -> void:
+	var v: float = FV.wipe * hv.sick
+	if int(hv.get("coins", 0)) >= 60 and not coins.is_empty():
+		coins[-1].v += v
+		return
+	hv["coins"] = int(hv.get("coins", 0)) + 1
+	var a := atan2(b.y - pos.y, b.x - pos.x)
+	coins.append({"x": b.x, "y": b.y, "vx": cos(a) * 70.0, "vy": sin(a) * 70.0 - 20.0, "t": 0.0,
+		"hov": 0.28 + minf(0.45, hv.coins * 0.008) + fxr.randf_range(0.0, 0.08), "v": v, "ph": fxr.randf() * 6.0})
+
 func _fever_wiped(n: int, hv: Dictionary) -> void:
 	if n == 0: return
 	hv.wiped += n
 	hv.wipe += n
-	hv.paid += add_score(FV.wipe * n * hv.sick)
-	fv_q = mini(FEVER_RUN.size(), fv_q + n)
+	hv.paid += int(round(FV.wipe * n * hv.sick))      # the coins carry it home (_fever_coins)
 
 const HARVEST_CAP := 16
 const HARVEST_CHAIN := 3
@@ -1450,7 +1463,8 @@ func _hv_kill(f: Foe, paid: int) -> void:
 
 func _hv_mult(f: Foe) -> float:
 	if _hv == null: return 1.0
-	if f == boss or (boss != null and f.parent != null): return _hv.sick
+	if f == boss: return minf(2.0, _hv.sick)      # saving a sick shell for the last hit was worth more than the whole fight
+	if boss != null and f.parent != null: return _hv.sick
 	if fever_on: return minf(FV.crowd, 1.0 + 0.25 * _hv.n) * _hv.sick      # a crowd helps; it must not beat the sickness
 	return float(mini(HARVEST_CAP, 1 << mini(_hv.n, 8))) * _hv.sick
 
@@ -1462,6 +1476,8 @@ func _hv_done(h: Dictionary) -> void:
 		if h.n >= 2 or h.wiped >= 6:
 			popup(clampf(pos.x - 40.0, 0.0, W - 80.0), clampf(pos.y - 40.0, 60.0, H - 60.0), ("x%.1f  +%d" % [h.sick, h.paid]) if h.sick >= 1.5 else "+%d" % h.paid, C_GOLD)
 			popups[-1][4] = -0.7
+			var got: int = h.wiped + h.n * 3
+			if got >= 20: sfx.play("bio_medal2", 0.6 if got < 45 else 0.85, 0.0, 1.0 if got < 45 else 0.75)      # it lands, at two sizes
 		return
 	if h.n >= 2:
 		popup(clampf(h.x - 40.0, 0.0, W - 80.0), clampf(h.y - 26.0, 60.0, H - 60.0), "HARVEST %d  +%d" % [h.n, h.paid], C_GOLD)
@@ -1580,6 +1596,7 @@ func kill_player() -> void:
 	if fever_on:
 		fv_band[mini(2, int(heat * 3.0))][1] += 1
 		heat = 0.0
+		buzz_bank = 0.0
 	shots.clear()
 	flash = 1.0
 	shake = maxf(shake, 0.35)
@@ -1616,7 +1633,7 @@ func add_plate(bx: float, by: float, frenzy: bool = true) -> bool:
 	g.fy = by
 	rings[p.x][p.y] = g
 	var step := minf(streak, 7) if not fever_on else (float(streak) if streak < 7 else minf(19.0, 7.0 + (streak - 7) * 0.5))   # Fever climbs on
-	sfx.play("sx_graft", 0.9, 0.03, pow(2.0, step / 12.0), 30)   # climbs the graze ladder, +7 semitones at most
+	if not shaving: sfx.play("sx_graft", 0.9, 0.03, pow(2.0, step / 12.0), 30)   # climbs the graze ladder, +7 semitones at most
 	graft_feel(bx, by)
 	if ride_on and not fever_on and threads.size() < 24: threads.append([Vector2(bx, by), p.x, p.y, 0.0])
 	chain_t = CHAIN_TIME
@@ -1690,7 +1707,9 @@ func break_plate(ri: int, si: int) -> void:
 	rings[ri][si] = null
 	sfx.play("sx_plate_break", 0.85, 0.06)
 	stats.broken += 1
-	if fever_on: return                    # there only a throw cures
+	if fever_on:      # sickness is what you carry: a plate lost takes its share with it, or a broken shell would stay sick for nothing
+		heat = maxf(0.0, heat - FV.cure)
+		return
 	heat = maxf(0.0, heat - 0.01)
 	if wisp_on: wisps.append({"p": slot_pos(ri, si), "t": 0.0, "s": (30.0 if si % 2 == 0 else -30.0)})
 
@@ -1744,6 +1763,7 @@ func release(all: bool) -> void:
 			if list.size() > 0: break
 	if list.is_empty(): return
 	var n := list.size()
+	rot_t = 0.0
 	var rk := n / 36.0
 	sfx.play("sx_release", 0.6 + 0.45 * rk, 0.02, 1.05 - 0.1 * rk)
 	if rk > 0.4: sfx.duck(0.6 - rk * 0.3, 0.4)
@@ -1756,6 +1776,9 @@ func release(all: bool) -> void:
 	var full := 0
 	for ri in 3:
 		if counts[ri] == RING_N[ri]: full += 1
+	if fever_on:      # the chain is climbed by nerve, not by rings: a throw at 20% sick adds one, at 50% two, at 85% three
+		full = 0
+		for th in [0.2, 0.5, 0.85]: if heat >= th - 0.001: full += 1
 	if full > 0:
 		if not harvest_on or fever_on or boss != null: _chain_up(full, not (all and n == 36))
 	var hv = _hv_new(0 if boss != null or fever_on else full) if harvest_on else null
@@ -1796,20 +1819,24 @@ func release(all: bool) -> void:
 	var R := 50.0 + 4.0 * n
 	if fever_on: R *= 1.0 + FV.big * hv.h      # clearing the room is the thrill, so the sick throw clears more of it (Pat, Dec 22 8:10 PM)
 	_halo_sweep(pos.x, pos.y, R * 0.65 + 4.0, hv)
+	if hv != null: hv.left += 1            # the wave counts as one more plate, so its last bullets are in the payout
 	rel_waves.append({"a": 0.0, "R": R, "halo": n >= 6, "hv": hv})
-	guard_t = maxf(guard_t, 0.35)
+	guard_t = maxf(guard_t, 0.35 if not fever_on else 0.1 + 0.25 * minf(1.0, n / 12.0))      # one plate is not a whole shield
 	# as strong as the HTML (Pat's note Dec 18 6:19 PM: "very toned down"): the screen bends round a shockwave,
 	# a gold blast disc under the ring, a glow left at its full reach, a shake and a hit stop that grow with the plates
 	shock(pos.x, pos.y, 0.5 + n / 30.0, 0.5 + n / 60.0)
 	rumble(0.35 + n * 0.02, 0.1 + n * 0.025, 0.14 + n * 0.008)
 	shake = maxf(shake, 0.05 + n * 0.006)
-	stop_t = maxf(stop_t, (0.03 + n * 0.003) * (1.0 + (0.5 * hv.h if fever_on else 0.0)))      # a sick throw lands heavier: the same freeze, up to half as long again
+	stop_t = maxf(stop_t, (0.03 + n * 0.003) if not fever_on else minf(0.12, (0.03 + n * 0.0015) * (1.0 + 0.5 * hv.h)))      # a sick throw lands heavier: the same freeze, up to half as long again
 	if n >= 6: flash = maxf(flash, minf(0.28, 0.06 + n * 0.006))
 	stats.releases += 1
 	stats.plates_thrown += n
 	stats.rel_best = maxi(stats.rel_best, n)
 	if og:
-		if fever_on: _fever_wiped(shots.size(), hv)
+		if fever_on:
+			for b in shots: _fever_coin(b, hv)
+			_fever_wiped(shots.size(), hv)
+		og_sick = hv.sick if fever_on else 1.0
 		overgrowth(pos.x, pos.y)
 
 # ---------------------------------------------------------------- Overgrowth (HTML 19b-overgrowth-fx.js, 06-graft-shell.js)
@@ -1848,7 +1875,7 @@ func overgrowth(x: float, y: float) -> void:
 	# every enemy bullet bursts into gold under the flash
 	for b in shots: spark(b.x, b.y, 2, Color8(0xff, 0xe4, 0x8a), 60.0)
 	shots.clear()
-	add_score(10000.0 * maxf(1.0, chain))
+	add_score(10000.0 * maxf(1.0, chain) * (1.0 if not fever_on else maxf(1.0, og_sick * 0.5)))      # Fever: the jackpot, x3 at full sickness
 	sfx.play("sx_release", 1.0, 0.0, 0.82)
 	sfx.play("bio_cancel", 0.9, 0.0, 0.9)
 	sfx.duck(0.3, 1.2)
@@ -1862,7 +1889,15 @@ var shock_rect: ColorRect
 
 # Controller rumble (Pat picked it, Dec 18 8:19 PM; Options > RUMBLE): a hit on your ship, a release (stronger with
 # more plates thrown), a big enemy and a boss going down. weak = the light motor, strong = the heavy one.
+var rum_k := 0.0                       # Fever: what is shaking now, and until when; a weaker shake never cuts off a stronger one
+var rum_end := 0.0
 func rumble(weak: float, strong: float, secs: float) -> void:
+	if fever_on:
+		var k := weak * 0.5 + strong
+		var now := Time.get_ticks_msec() / 1000.0
+		if now < rum_end and k < rum_k: return
+		rum_k = k
+		rum_end = now + secs
 	if menus == null or not menus.rumble: return
 	for d in Input.get_connected_joypads():
 		Input.start_joy_vibration(d, clampf(weak, 0.0, 1.0), clampf(strong, 0.0, 1.0), secs)
@@ -1939,6 +1974,7 @@ func _halo_sweep(x: float, y: float, r: float, hv = null) -> void:
 	for b in shots:
 		if (b.x - x) * (b.x - x) + (b.y - y) * (b.y - y) < r * r:
 			spark(b.x, b.y, 2, Color8(0xff, 0x80, 0x80) if b.red else Color8(0xff, 0xc4, 0xdc), 60.0)
+			if fever_on and hv != null: _fever_coin(b, hv)
 		else: keep.append(b)
 	stats["wiped"] = int(stats.get("wiped", 0)) + shots.size() - keep.size()
 	if fever_on and hv != null: _fever_wiped(shots.size() - keep.size(), hv)
@@ -1950,6 +1986,9 @@ func _tick_og(dt: float) -> void:
 		w.a += dt
 		if alive: _halo_sweep(pos.x, pos.y, w.R * (0.65 + 0.4 * minf(1.0, w.a / 0.4)) + 4.0, w.get("hv"))
 	for w in rel_waves:
+		if w.a >= 0.4 and w.get("hv") != null:
+			w.hv.left -= 1
+			if w.hv.left == 0: _hv_done(w.hv)
 		if w.a >= 0.4 and w.halo: rel_halos.append({"a": 0.0, "R": w.R})
 	rel_waves = rel_waves.filter(func(w): return w.a < 0.4)
 	for h in rel_halos: h.a += dt
@@ -2252,7 +2291,10 @@ func damage(f: Foe, d: float) -> void:
 			if nb < 0:
 				# formation popcorn drops none of its own (the wipe pays); a boss part 6, a heavy 4, a loner 1
 				nb = 0 if f.form != null and not f.big else (6 if f.big and f.parent != null else (4 if f.big else 1))
+			var m0: int = medals.size()
 			drop_medals(f.x, f.y, nb, f.bud_spd if f.bud_spd > 0.0 else 110.0)
+			if fever_on and _hv != null:      # medals shaken loose by a sick throw keep its worth: throw, then dive for the gold
+				for i in range(m0, medals.size()): medals[i]["k"] = minf(3.0, _hv.sick)
 		if not fever_on: heat = minf(1.0, heat + 0.002)
 		# point blank drops slow pink seeds to graft
 		var drops := 3 if dist < 48.0 else (2 if dist < 80.0 else 0)
@@ -2370,12 +2412,15 @@ func _tick_shots(dt: float) -> void:
 			if d < gr and b.dmin >= gr: graze_flash = 1.0
 			if d < b.dmin: b.dmin = d
 			elif b.dmin < gr and d >= b.dmin + 0.5:
+				var close: bool = fever_on and b.dmin < SHAVE_R
+				shaving = close                    # a close shave is its own ring and knock, not a graft with something on top
 				if add_plate(b.x, b.y):
 					if fever_on:
-						var close: bool = b.dmin < SHAVE_R
-						_fever_graft(b.x, b.y, close)
 						if close and FV.shave_n > 1: add_plate(b.x, b.y, false)
+						_fever_graft(b.x, b.y, close)
+					shaving = false
 					continue
+				shaving = false
 				if fever_on: _fever_graft(b.x, b.y, b.dmin < SHAVE_R)
 				# a full shell still drinks the seed (HTML 06g-buzz.js, Pat Dec 2 / Dec 20 note55): it's gone, a gold
 				# glint streaks into the heart, and it pays a buzz that climbs 60 a time up to 600 while you keep at it
@@ -2387,7 +2432,9 @@ func _tick_shots(dt: float) -> void:
 	shots = keep
 	for b in pops:
 		if b.on_pop.is_valid(): b.on_pop.call(b)
-	if hit_player: kill_player()
+	if hit_player:
+		death_by = "shot"
+		kill_player()
 
 # test only (--routedump): one line per step while a named attack runs, every lethal circle and beam with its kill
 # radius as the collision code above measures it (bullet r*0.55+1.6, beam 0.65w+1.6, touching foe box r+2), so a
@@ -3007,6 +3054,20 @@ func _run_fixtures() -> void:
 	heat = 1.0; stage.sour_n = 0; var reds := []
 	for v in 4: reds.append([0, 1, 2].filter(func(j): return stage.sour(j, 3)).size())
 	heat = 0.1; var clean := [0, 1, 2].filter(func(j): return stage.sour(j, 3)).size()
+	# the systems are one: sickness climbs the chain, a wiped bullet comes home as gold, a lost plate takes its sickness along
+	_reset(); for i in 24: add_plate(pos.x - 30.0, pos.y)
+	heat = 0.6; chain = 0
+	for i in 12: fire(pos.x + 30.0 + i * 2.0, pos.y - 40.0, -PI / 2.0, 1.0, false, 0)
+	release(true); var up := chain; var gold := coins.size(); var sc := score
+	for i in 240: sim(STEP)
+	_check("Fever: a 60%% throw climbs the chain by 2 and its wiped bullets come home as coins (%d, chain %d)" % [gold, up], up == 2 and gold >= 8 and coins.is_empty() and score > sc)
+	_reset(); for i in 6: add_plate(pos.x - 30.0, pos.y)
+	heat = 0.15; for i in 40: sim(STEP)
+	break_plate(0, 0)
+	_check("Fever: a lost plate takes its sickness along", absf(heat - (0.15 - FV.cure)) < 0.001)
+	_reset(); add_plate(pos.x - 30.0, pos.y); guard_t = 0.0; release(false)
+	_check("Fever: one plate is not a whole shield", guard_t < 0.13)
+	_reset()
 	_check("Fever: a clean ship meets no soured fans, a very sick one never more than half of them doubled", clean == 0 and reds.count(2) == 2 and reds.count(1) == 2)
 	_reset(); fever_on = fvw[0]; harvest_on = fvw[1]
 	# a continue starts the score again but never pays the same ship twice, and what isn't a real run stays out of the tables
