@@ -1327,7 +1327,7 @@ var FV := {"graft": 0.025,             # sickness per graft (a laser's edge too)
 	"medals": 0.0,                       # 1 = star medals fall, as in the normal game; 0 (Pat, Dec 23) = whatever would have dropped them pays at once, nothing to pick up, no climb to lose
 	"medal_pay": 770.0,                 # what one banked medal pays (times the sick throw's worth, as the medal did)
 	"adm": 1.0,                          # 1 = the Admiral speaks in phrases, one drawing at a time; 0 = the old fight
-	"adm_hp": 1.35,                      # his hull and heart, times this: he fell in half the time once you could read him
+	"adm_hp": 1.15,                      # his hull and heart, times this. 1.35 was tried (v22): 4 s longer and no more dangerous, so the danger is in "fury"
 	"fair": 0.45,                        # s: a bullet that would reach you sooner than this leaves the muzzle slowly first, and cannot hit until it goes. 0 = off
 	"lean_in": 24.0,                     # px inside its bend the Gunship's braid puts a ship that parks outside; 0 = stops beside it
 	"lean_max": 95.0,
@@ -1339,6 +1339,8 @@ var FV := {"graft": 0.025,             # sickness per graft (a laser's edge too)
 	"warden": 1.0,                       # the Bone Warden drops in and speaks at once, a swarm under him; 0 = his slow entrance
 	"fury": 1.25,                        # how much faster the Admiral speaks than he did, whole
 	"fury2": 1.55,                       # and once a part of the section is broken
+	"vice": 1.0,                         # one late row of spearheads closes two walls of ink on you (stage.gd vice); 0 = the hand
+	"surge": 0.0,                        # Muse's Vent Surge: a big sick hold-all throw carries the ship about 83 px the way you steer
 	"carry": 0.0,                        # s: the longest a throw made while riding keeps the ride and its gun alive. Off: 12 games on fresh seeds showed no gain over plates coming home (5.0 = on)
 	"reach": 7.0}                        # px the ring opens while riding
 var fv_band := [[0.0, 0], [0.0, 0], [0.0, 0]]      # seconds alive and deaths in each third of the bar, for the bot's report
@@ -1628,6 +1630,9 @@ func _tick_player(dt: float) -> void:
 	var sp: float = SPEED * (weapons.focus_k() if focus else 1.0) * (1.0 - RING_WEIGHT * rings_started())
 	var vx := mv.x * sp
 	pos += mv * sp * dt
+	if surge_t > 0.0:
+		pos += surge_v * 520.0 * (surge_t / 0.32) * dt
+		surge_t = maxf(0.0, surge_t - dt)
 	pos.x = clampf(pos.x, -PAN + 10.0, W + PAN - 10.0)
 	pos.y = clampf(pos.y, 90.0, 626.0)
 	bank += (clampf(vx / 150.0, -1.0, 1.0) - bank) * minf(1.0, 11.0 * dt)
@@ -1932,6 +1937,9 @@ func release(all: bool) -> void:
 		hv.plates = n
 		hv.base = value * chain_mult()
 		hv.paid += add_score(value * hv.sick * chain_mult())
+		if FV.surge > 0.0 and all and n >= 24 and hv.h >= 0.6:
+			surge_t = 0.32
+			surge_v = in_move.normalized() if in_move.length() > 0.3 else Vector2.UP
 		if n >= 18 and hv.h >= 0.5: fire_hold = maxf(fire_hold, FV.pause)
 		heat = maxf(0.0, heat - FV.cure * n)
 		fv_step = 0
@@ -2093,6 +2101,8 @@ void fragment() {
 	mat.set_shader_parameter("aspect", W / H)
 
 var guard_t := 0.0
+var surge_t := 0.0
+var surge_v := Vector2.ZERO
 
 func _halo_sweep(x: float, y: float, r: float, hv = null) -> void:
 	var caught := 0
@@ -2570,6 +2580,9 @@ func _tick_shots(dt: float) -> void:
 			# a pink seed grafts at its closest pass inside the ring: the first step it moves 0.5 farther out
 			# the ring you see is the ring that catches: it opens while you ride a stroke (until Dec 22 6:45 PM only the drawing did)
 			var gr := graze_r()
+			if surge_t > 0.0:      # no food on the way out
+				keep.append(b)
+				continue
 			if d < gr and b.dmin >= gr: graze_flash = 1.0
 			if d < b.dmin: b.dmin = d
 			elif b.dmin < gr and d >= b.dmin + 0.5:
@@ -3115,7 +3128,7 @@ func _check(name: String, ok: bool) -> void:
 	if not ok: _fails += 1
 
 func _reset() -> void:
-	mercy_t = 0.0; carry_tier = 0; carry_end = 0.0; kill_pop = null; kill_at = -9.0
+	surge_t = 0.0; mercy_t = 0.0; carry_tier = 0; carry_end = 0.0; kill_pop = null; kill_at = -9.0
 	shots.clear(); foes.clear(); bolts.clear(); shards.clear(); lasers.clear(); parts.clear(); cores.clear()
 	if blasts != null: blasts.clear()
 	medals.clear(); coins.clear(); pickups.coin_n = 0; medal_lv = 0; mrng.seed = 1789; popups.clear(); fire_hold = 0.0; atk = {}; atk_done = {}; atk_log = []; rec_t = -1.0; _boss_seen = null; _boss_paid = false; last_boss_bonus = 0

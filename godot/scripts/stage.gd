@@ -145,7 +145,9 @@ func run(fn: String, a: Array) -> void:
 		"sutureZipper": zipper(int(a[0]), a.size() > 1 and bool(a[1]))
 		"fighterSnake": fighter_snake(a[0], int(a[1]))
 		"spearPair": spear_pair(a[0], a[1] if a.size() > 1 else {})
-		"spearRow": spear_row(int(a[0]))
+		"spearRow":
+			if g.fever_on and g.FV.vice > 0.0 and stage_t > 82.0: vice()
+			else: spear_row(int(a[0]))
 		"bioShell": shell(a[0], a[1] if a.size() > 1 else {})
 		"supplyPod": supply_pod(a[0], a[1] if a.size() > 1 else {})
 		"bioGunship": gunship(a[0], a[1] if a.size() > 1 else {})
@@ -704,6 +706,76 @@ func spear_row(n: int) -> void:
 		later(absf(i - h) * 0.22, func():
 			var f = _join(spear(x, {"ty": ty, "hand": hand} if not hand.is_empty() else {"ty": ty}), fm)
 			if not hand.is_empty(): hand.ships.append(f))
+
+# THE VICE, Fever only (ChatGPT's setpiece for "the throw as the way out", Dec 23). Once, late in the stage. Two spearheads each draw one
+# rigid stroke down a side of the field; the strokes close on you, the middle ship sends one red blade down between them. Three ways out:
+# the door (three bullets left out of both strokes at one height, above you or below), over the top end, or stay in and throw as they shut.
+# A ship killed before it writes takes its stroke with it. Nothing else fires until it is over.
+const VICE_T := 3.4
+func vice() -> void:
+	hold_timeline = true
+	if hand_pen == null: hand_pen = load("res://scripts/family/helixGunship.gd").new()
+	var fm := form(3, "WING", 300)
+	var hd := {"at": g.t + 1.3}
+	var close: float = lerpf(VICE_T, 2.9, g.heat)
+	var up := func(e) -> bool: return not e.dead and not e.gone and in_view(e.x, e.y)
+	var S := {"cx": 180.0, "flip": pop_n % 2 == 1}
+	for q in [[84.0, 105.0, 24.0, 1.0], [276.0, 105.0, 24.0, -1.0], [180.0, 80.0, 50.0, 0.0]]:
+		var sd: float = q[3]
+		var f = _join(spear(q[0], {"ty": q[1], "hp": q[2], "hold": 4.4, "hand": hd if sd != 0.0 else {"at": g.t + 1.3 + close - 1.1}}), fm)
+		if sd != 0.0:
+			later(1.3, func():
+				if up.call(f): _jaw(f, sd, close, S))
+			continue
+		later(1.3 + close - 1.1, func():
+			if not up.call(f) or g.mercy_t > 0.0: return
+			var m := at(f, "bio_r4", 48 * SP_S, 166 * SP_S)
+			var a: float = g.aim(m.x, m.y)
+			var spd: float = m.distance_to(g.pos) / 1.05 / (1.0 + float(g.FV.speed) * g.heat)
+			for j in 6:
+				var b = g.fire(m.x - cos(a) * 13.0 * j, m.y - sin(a) * 13.0 * j, a, spd, true, 30)
+				if b != null: b.face = a)
+	later(3.0, func(): _ride_over(g.t + 5.0))
+
+func _jaw(e, sd: float, close: float, S: Dictionary) -> void:
+	var m := at(e, "bio_r4", 48 * SP_S, 166 * SP_S)
+	var P: Vector2 = g.pos if g.alive else Vector2(180.0, 480.0)
+	S.cx = clampf(P.x, 70.0, 290.0)
+	var yc := clampf(P.y - 30.0, 330.0, 470.0)
+	var x0: float = g.pan + (4.0 if sd > 0.0 else 356.0)
+	var F := {"x": m.x, "y": m.y, "rot": 0.0, "k": 0.05, "at": -1, "t": 0.0, "step": Callable()}
+	F.step = func(o, dt):
+		o.t += dt
+		if o.t < 0.9:
+			var u := smoothstep(0.0, 0.9, o.t)
+			o.x = lerpf(m.x, x0, u)
+			o.y = lerpf(m.y, yc, u)
+			o.k = lerpf(0.05, 1.0, u)
+			if g.alive: S.cx = clampf(g.pos.x, 70.0, 290.0)
+		elif o.t < close:
+			o.k = 1.0
+			o.x = lerpf(x0, S.cx - sd * 34.0, pow((o.t - 0.9) / (close - 0.9), 1.35))
+		else: o.x += sd * 90.0 * dt
+	# both strokes leave the same door, so one height is safe from both
+	var door := clampf(P.y + (-85.0 if S.flip else 62.0), yc - 105.0, yc + 105.0) - yc
+	var last = null
+	for j in 18:
+		var y := -150.0 + j * 17.5
+		if absf(y - door) < 35.0:
+			last = null
+			continue
+		var b = hand_pen.ink(g, m.x, m.y, PI / 2.0, 100.0, 0.95 - 0.6 * absf(y) / 150.0, PI / 2.0)
+		if b == null: continue
+		# bent like a bracket, the ends leading, so the pair shuts like jaws
+		var o := Vector2(sd * 22.0 * (y / 150.0) * (y / 150.0), y)
+		b.fig = F
+		b.fr = o.length()
+		b.fa = o.angle()
+		b.ff = Vector2(sd * 44.0 * y / 22500.0, 1.0).angle()
+		b.life = 12.0
+		b.seq = j
+		b.link = last
+		last = b
 
 func spear_pair(x: float, o: Dictionary) -> void:
 	var fm := form(2, "WING", 300)
