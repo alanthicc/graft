@@ -171,7 +171,6 @@ class Shard:
 	var life: float = 2.6
 	var dmg: float = 4.0
 	var hv = null                       # the throw it belongs to (Harvest)
-	var pink := false                   # Fever: it was a bullet a moment ago
 	var home := false                   # Fever: it killed, and is on its way back to you
 
 class Laser:
@@ -1661,6 +1660,7 @@ func kill_player() -> void:
 	# bullets clear only under a full white flash; heat never falls on a death (in Fever the sickness dies with the ship)
 	if fever_on:
 		fv_band[mini(2, int(heat * 3.0))][1] += 1
+		for sh in shards: if sh.hv != null: sh.hv["home"] = 1 << 20      # plates still out there belong to the ship that died
 		heat = 0.0
 		buzz_bank = 0.0
 	shots.clear()
@@ -2065,14 +2065,17 @@ void fragment() {
 var guard_t := 0.0
 
 func _halo_sweep(x: float, y: float, r: float, hv = null) -> void:
+	var caught := 0
 	var keep: Array[Shot] = []
 	for b in shots:
 		if (b.x - x) * (b.x - x) + (b.y - y) * (b.y - y) < r * r:
 			spark(b.x, b.y, 2, Color8(0xff, 0x80, 0x80) if b.red else Color8(0xff, 0xc4, 0xdc), 60.0)
-			if fever_on and hv != null and not _catch_back(b, hv): _fever_coin(b, hv)
+			if fever_on and hv != null:      # a bullet is a plate or it is gold, never both
+				if _catch_back(b, hv): caught += 1
+				else: _fever_coin(b, hv)
 		else: keep.append(b)
 	stats["wiped"] = int(stats.get("wiped", 0)) + shots.size() - keep.size()
-	if fever_on and hv != null: _fever_wiped(shots.size() - keep.size(), hv)
+	if fever_on and hv != null: _fever_wiped(shots.size() - keep.size() - caught, hv)
 	shots = keep
 
 func _tick_og(dt: float) -> void:
@@ -2555,7 +2558,7 @@ func _route_dump() -> void:
 # you bare. Only from a sick throw, at most a share of it; a big thing broken sends more. The empty 11 s after a throw were the hangover
 # how many more of a throw's plates may still return: a share of what was thrown, the sicker the more
 func _back_room(hv) -> int:
-	return int(ceil(hv.plates * FV.back * hv.h)) - int(hv.get("home", 0))
+	return int(hv.plates * FV.back * hv.h + 0.0001) - int(hv.get("home", 0))      # rounded down: one tapped plate must never pay for itself
 
 # pink wiped close to you does not turn to gold, it turns to armour: kicked off by the wave, then pulled in like any plate
 func _catch_back(b: Shot, hv) -> bool:
@@ -2569,11 +2572,11 @@ func _catch_back(b: Shot, hv) -> bool:
 	s.x = b.x
 	s.y = b.y
 	s.home = true
-	s.pink = true
-	s.t = -0.03 * (int(hv.home) % 8)
+	s.t = -0.045 * (int(hv.home) - 1)      # one after another, so they land as a run of notes and not as one lump
 	s.life = 6.0
-	s.vx = dx / maxf(1.0, d) * 150.0
-	s.vy = dy / maxf(1.0, d) * 150.0
+	var side := 1.0 if b.x >= pos.x else -1.0      # out and round, so the eye sees it leave and come back
+	s.vx = dx / maxf(1.0, d) * 200.0 + side * 110.0
+	s.vy = dy / maxf(1.0, d) * 200.0 - 60.0
 	homing.append(s)
 	stats["caught_back"] = int(stats.get("caught_back", 0)) + 1
 	return true
@@ -2583,6 +2586,7 @@ func _send_home(s: Shard, f: Foe) -> void:
 	var room: int = _back_room(s.hv)
 	var n: int = mini(room, 1 if not f.big else 3)
 	if n <= 0: return
+	var a0 := atan2(s.vy, s.vx)
 	s.hv["home"] = int(s.hv.get("home", 0)) + n
 	for i in n:
 		var b := s if i == 0 else Shard.new()
@@ -2591,9 +2595,9 @@ func _send_home(s: Shard, f: Foe) -> void:
 		b.home = true
 		b.t = -0.05 * i
 		b.life = 6.0
-		var a: float = atan2(s.vy, s.vx) + (i - (n - 1) / 2.0) * 0.9
-		b.vx = cos(a) * 170.0
-		b.vy = sin(a) * 170.0
+		var a: float = a0 + (i - (n - 1) / 2.0) * 0.9
+		b.vx = cos(a) * 190.0
+		b.vy = sin(a) * 190.0
 		if i > 0: homing.append(b)
 	if s.hv != null:
 		s.hv.left -= 1
@@ -2621,6 +2625,7 @@ func _plate_home(s: Shard, dt: float) -> bool:
 		if FV.back_chain > 0.0 and back_n % int(FV.back_chain) == 0:
 			_chain_up(1, true)
 			chain_t = CHAIN_TIME
+	else: buzz(s.x, s.y)      # no slot left: worth what any graft on a full shell is
 	return false
 
 func _tick_shards(dt: float) -> void:
@@ -3291,6 +3296,16 @@ func _run_fixtures() -> void:
 		for i in 300: sim(STEP)
 		cb_n.append(plate_count())
 	_check("Fever: pink wiped close by comes back as plates, a quarter of them at half sick, far pink never (%s)" % [cb_n], cb_n == [6, 0])
+	# a tapped plate never pays for itself, and a dead ship's plates stay lost
+	_reset(); add_plate(pos.x - 30.0, pos.y); heat = 1.0
+	for i in 8: fire(pos.x - 16.0 + i * 4.0, pos.y - 45.0, -PI / 2.0, 1.0, false, 0)
+	release(true); for i in 200: sim(STEP)
+	var tap := plate_count()
+	_reset(); for i in 24: add_plate(pos.x - 30.0, pos.y)
+	heat = 1.0; release(true); var dead_hv = shards[0].hv
+	for i in 40: sim(STEP)
+	guard_t = 0.0; inv = 0.0; kill_player()
+	_check("Fever: one tapped plate pays nothing back, and a death takes the plates still flying (%d, %d)" % [tap, _back_room(dead_hv)], tap == 0 and not alive and _back_room(dead_hv) <= 0)
 	_check("Fever: plates that kill come home from a sick throw, never from a clean one (%s)" % [home_n], home_n[0][0] == 0 and home_n[1][0] >= 4 and home_n[1][0] <= 10 and home_n[1][1] == 0)
 	var draws := []; FV.draw = 1.2
 	for hold_for in [0.5, 1.2, 3.0]:
@@ -4102,10 +4117,10 @@ func _draw() -> void:
 			# the plates themselves: they were two-pixel dots, and nobody could see their own armour go. Gold going out, bone coming home
 			var q := Vector2(round(s.x), round(s.y))
 			var v := Vector2(s.vx, s.vy)
-			var c: Color = C_GOLD if not s.home else (C_BONE if not s.pink else Color8(0xff, 0x7a, 0xc8).lerp(C_BONE, clampf((s.t - 0.1) / 0.3, 0.0, 1.0)))
-			var g1 := 1.0 if s.home else 0.0
+			var c: Color = C_GOLD if not s.home else C_BONE
+			var g1 := 3.0 if s.home else 0.0      # coming home they are half as big again: the blind panel took them for debris
 			var back := -v.normalized()
-			for j in 5: draw_rect(Rect2((q + back * (3.0 + j * 2.5)).round() - Vector2(1, 1), Vector2(2, 2)), Color(c, 0.6 - j * 0.11))
+			for j in (9 if s.home else 5): draw_rect(Rect2((q + back * (3.0 + g1 + j * 2.5)).round() - Vector2(1, 1), Vector2(2, 2)), Color(c, (0.75 - j * 0.08) if s.home else (0.6 - j * 0.11)))
 			draw_colored_polygon(PackedVector2Array([q + Vector2(0, -5 - g1), q + Vector2(4 + g1, 0), q + Vector2(0, 5 + g1), q + Vector2(-4 - g1, 0)]), C_INK)
 			draw_colored_polygon(PackedVector2Array([q + Vector2(0, -4 - g1), q + Vector2(3 + g1, 0), q + Vector2(0, 4 + g1), q + Vector2(-3 - g1, 0)]), c)
 			draw_rect(Rect2(q - Vector2(1, 1), Vector2(1, 2)), Color.WHITE)
