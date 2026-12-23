@@ -2,8 +2,10 @@ extends RefCounted
 # The playtest diary (Pat, Dec 22 8:49 PM: "Create bots or agents that will play the game like a human and offer their feedback").
 # --diary with --pilot and --who=beginner|careful|pat|expert. It writes what a person would have lived through, not what they felt:
 #   D  once a second: time, section, plates, sickness, enemies up, bullets near, tightest gap, pink in reach, grafts, kills
-#   T  a throw: plates, sickness, bullets wiped, kills in the next 1.2 s, how long a good throw had been ready, was it a rescue
-#   X  a death: what hit, how long it had been on screen, plates and sickness lost
+#   T  a throw: plates, sickness, bullets wiped, kills in its window (1.2 s, cut short by the next throw so windows never
+#      double-count; ordinary shot kills inside the window still count — release-owned accounting needs game.gd, Claude's lane),
+#      how long a good throw had been continuously ready, was it a rescue
+#   X  a death: the game's own death_by, how long the nearest shot had been on screen, plates and sickness lost
 #   S  the run in numbers
 # tools/agent/playtest.py runs the players and reads it. A bot cannot say if a game is fun; people read this and argue about it.
 var g
@@ -16,6 +18,7 @@ var gap := 99.0                        # tightest pass this second, past the kil
 var ready_t := -1.0                    # since when a good throw has been there for the taking
 var tempt := 0.0                       # seconds with a good throw ready AND more pink in reach: the pull
 var ready_s := 0.0
+var ready_gone := -1.0                 # when the good throw stopped being there; ready_t dies 0.6 s later
 var clutch := 0                        # passes closer than 4 px that were lived through
 var clutch_t := -9.0
 var open: Array = []                   # throws whose kills are still being counted
@@ -37,12 +40,13 @@ func tick() -> void:
 		clutch += 1
 	if g.stats.releases > last.rel:
 		var n: int = g.stats.plates_thrown - last.thr
-		open.append({"t": t, "n": n, "h": last.heat, "k": g.stats.kills, "w": int(last.wiped), "wait": t - ready_t if ready_t >= 0.0 else 0.0, "r": last.danger >= 9})
+		open.append({"t": t, "n": n, "h": last.heat, "k": g.stats.kills, "w": int(last.wiped), "rel": g.stats.releases, "wait": t - ready_t if ready_t >= 0.0 else 0.0, "r": last.danger >= 9})
 		ready_t = -1.0
 	for o in open:
-		if t - o.t >= 1.2 and not o.has("done"):
+		var win: float = minf(1.2, t - o.t) if g.stats.releases > o.rel else 1.2
+		if (t - o.t >= 1.2 or g.stats.releases > o.rel) and not o.has("done"):
 			o.done = true
-			print("T %.1f %s plates=%d sick=%d%% wiped=%d kills=%d waited=%.1f %s" % [o.t, sec(), o.n, int(o.h * 100.0), int(g.stats.get("wiped", 0)) - o.w, g.stats.kills - o.k, o.wait, "rescue" if o.r else "choice"])
+			print("T %.1f %s plates=%d sick=%d%% wiped=%d kills=%d waited=%.1f window=%.2f %s" % [o.t, sec(), o.n, int(o.h * 100.0), int(g.stats.get("wiped", 0)) - o.w, g.stats.kills - o.k, o.wait, win, "rescue" if o.r else "choice"])
 	open = open.filter(func(o): return not o.has("done"))
 	if g.stats.deaths > last.deaths:
 		var near := 1e9
@@ -51,7 +55,7 @@ func tick() -> void:
 			var d: float = Vector2(b.x, b.y).distance_to(g.pos)
 			if d < near: near = d; hit = b
 		var shown := t - float(born.get(hit.get_instance_id(), t)) if hit != null and near < 12.0 else -1.0
-		print("X %.1f %s by=%s shown=%.1fs plates=%d sick=%d%%" % [t, sec(), g.death_by if shown < 0.0 else ("red" if hit.red else "pink"), shown, last.n, int(last.heat * 100.0)])
+		print("X %.1f %s by=%s shown=%.1fs plates=%d sick=%d%%" % [t, sec(), g.death_by, shown, last.n, int(last.heat * 100.0)])
 		ready_t = -1.0
 	last.rel = g.stats.releases; last.thr = g.stats.plates_thrown; last.deaths = g.stats.deaths; last.heat = g.heat; last.n = g.plate_count(); last.wiped = int(g.stats.get("wiped", 0))
 	if t >= next5:
@@ -69,9 +73,17 @@ func tick() -> void:
 		var good: bool = g.alive and last.n >= 8 and (last.crowd >= 5 or near70 >= 9)
 		if good:
 			ready_s += 0.2
+			ready_gone = -1.0
 			if ready_t < 0.0: ready_t = t
 			if pink >= 8 and last.n < 36: tempt += 0.2
-		elif not (g.alive and last.n >= 8): ready_t = -1.0
+		elif ready_t >= 0.0:
+			if ready_gone < 0.0: ready_gone = t
+			if t - ready_gone > 0.6 or not g.alive or last.n < 8: ready_t = -1.0; ready_gone = -1.0
+	if t >= next1 and born.size() > 400:
+		var live := {}
+		for b in g.shots: live[b.get_instance_id()] = true
+		for id in born.keys():
+			if not live.has(id): born.erase(id)
 	if t >= next1:
 		next1 = t + 1.0
 		print("D %.0f %s n=%d sick=%d%% foes=%d near=%d gap=%s pink=%d graft+%d kill+%d%s" % [t, sec(), last.n, int(g.heat * 100.0), last.get("crowd", 0), last.danger, "%.0f" % gap if gap < 60.0 else "-", last.get("pink", 0), g.stats.grafts - last.graft, g.stats.kills - last.kill, "" if g.alive else " DEAD"])
