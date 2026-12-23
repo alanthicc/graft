@@ -21,9 +21,9 @@ GUNS = 6
 SETTINGS_KEYS = {  # menus.gd save(): section -> keys
     "audio": {"music", "effects"},
     "view": {"soft_flash", "glow", "crt", "hit_light"},
-    "play": {"story", "rumble", "initials", "weapon"},
+    "play": {"story", "rumble", "initials", "weapon", "harvest"},
 }
-EXPORT_REQUIRED = ["GRAFT.exe"]          # plus a .pck beside it (either name form)
+EXPORT_REQUIRED = ["HighOrbit.exe"]      # preset: ../dist/HighOrbit.exe, embed_pck=true (no separate .pck)
 EXPORT_FORBIDDEN = ["laboratory", "tools", ".git"]  # raw/lab must not ship
 
 
@@ -32,7 +32,7 @@ def clamp(v, lo, hi): return max(lo, min(hi, v))
 
 def load_settings(text):
     """Mirror menus.gd _init clamping. Missing/corrupt -> defaults, no crash."""
-    out = {"music": 7, "effects": 7, "weapon": 0, "initials": "AAA"}
+    out = {"music": 10, "effects": 10, "weapon": 0, "initials": "AAA", "harvest": False}
     cfg = configparser.ConfigParser()
     try:
         cfg.read_string(text)
@@ -49,6 +49,9 @@ def load_settings(text):
     if v is not None:
         try: out["weapon"] = clamp(int(float(v)), 0, GUNS - 1)
         except ValueError: pass
+    v = get("play", "harvest")
+    if v is not None:
+        out["harvest"] = v.strip().lower() in ("true", "1", "yes")
     v = get("play", "initials")
     if v is not None:
         out["initials"] = v.strip('"').upper().ljust(3, "A")[:3]
@@ -82,8 +85,7 @@ def check_export(path):
     for req in EXPORT_REQUIRED:
         if req not in names:
             fails.append(f"export missing {req}")
-    if not any(n.endswith(".pck") for n in names):
-        fails.append("export missing .pck")
+    # embed_pck=true: a separate .pck is not required (RS-09 false-fail fix)
     for bad in EXPORT_FORBIDDEN:
         if bad in names:
             fails.append(f"export must not ship {bad}/")
@@ -98,6 +100,11 @@ def self_test():
     # clean profile: no files -> defaults
     s, ok = load_settings("")
     eq("clean settings weapon", s["weapon"], 0)
+    eq("clean music default", s["music"], 10)
+    eq("clean effects default", s["effects"], 10)
+    eq("clean harvest default", s["harvest"], False)
+    s, _ = load_settings("[play]\nharvest=true\n")
+    eq("harvest on", s["harvest"], True)
     eq("clean tops", load_tops(""), {})
     # upgrade save: legacy bare-array top10 -> gun 0 only, others isolated
     tops = load_tops(json.dumps([{"n": "PAT", "s": 100, "c": True}]))
@@ -119,15 +126,15 @@ def self_test():
     eq("effects clamp", s["effects"], 0)
     eq("weapon clamp", s["weapon"], 5)
     eq("initials trim", s["initials"], "PAT")
-    # export contents: good folder passes, lab leak + missing pck fail
+    # export contents: embedded-pck exe alone passes; lab leak + missing exe fail
     with tempfile.TemporaryDirectory() as d:
-        Path(d, "GRAFT.exe").touch(); Path(d, "GRAFT.pck").touch()
-        eq("export ok", check_export(d), [])
+        Path(d, "HighOrbit.exe").touch()
+        eq("export ok embedded pck", check_export(d), [])
         Path(d, "laboratory").mkdir()
         if not check_export(d): fails.append("export lab leak not caught")
     with tempfile.TemporaryDirectory() as d:
-        Path(d, "GRAFT.exe").touch()
-        if not check_export(d): fails.append("export missing pck not caught")
+        Path(d, "GRAFT.exe").touch(); Path(d, "GRAFT.pck").touch()
+        if not check_export(d): fails.append("export wrong exe name not caught")
     # settings key inventory stays in sync with menus.gd save()
     eq("settings sections", sorted(SETTINGS_KEYS), ["audio", "play", "view"])
     return fails
