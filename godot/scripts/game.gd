@@ -2445,6 +2445,9 @@ func _tick_shards(dt: float) -> void:
 					var took: Dictionary = s.hv.get_or_add("took", {})
 					dm = clampf(FV.skip * f.hp0 - float(took.get(f, 0.0)), 0.0, dm)
 					took[f] = float(took.get(f, 0.0)) + dm
+					if dm <= 0.0:      # the rest ring off its armour, seen and heard; they still clear the room
+						sfx.play("sx_armor_deflect", 0.5, 0.05, 0.9, 60)
+						spark(s.x, s.y, 5, C_BONE, 150.0)
 				damage(f, dm)
 				_hv = null
 				splash(s.x, s.y, s.vx, s.vy, SPLASH_CYAN, true)
