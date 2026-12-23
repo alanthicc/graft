@@ -4,6 +4,7 @@ extends RefCounted
 # the enemies was tried and taken off (Pat, Dec 22 12:30 PM: the pale faces looked dirty). --noarea = before.
 var g
 var on := not OS.get_cmdline_user_args().has("--noarea")
+var tint := OS.get_cmdline_user_args().has("--areacolor")      # the colours are OFF: the paint as it is (Pat, Dec 22 6:01 PM: "i have ideas about that for later")
 var vp: SubViewport
 var rect: TextureRect
 var node: Node2D
@@ -89,4 +90,4 @@ func tick(dt: float) -> void:
 	m.set_shader_parameter("nw", wv.size())
 	while wv.size() < 4: wv.append(Vector4.ZERO)
 	m.set_shader_parameter("wave", wv)
-	m.set_shader_parameter("amt", 0.0 if g.mode == "title" else 1.0)
+	m.set_shader_parameter("amt", 1.0 if tint and g.mode != "title" else 0.0)
