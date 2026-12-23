@@ -171,6 +171,7 @@ class Shard:
 	var life: float = 2.6
 	var dmg: float = 4.0
 	var hv = null                       # the throw it belongs to (Harvest)
+	var pink := false                   # Fever: it was a bullet a moment ago
 	var home := false                   # Fever: it killed, and is on its way back to you
 
 class Laser:
@@ -2568,6 +2569,7 @@ func _catch_back(b: Shot, hv) -> bool:
 	s.x = b.x
 	s.y = b.y
 	s.home = true
+	s.pink = true
 	s.t = -0.03 * (int(hv.home) % 8)
 	s.life = 6.0
 	s.vx = dx / maxf(1.0, d) * 150.0
@@ -4100,11 +4102,12 @@ func _draw() -> void:
 			# the plates themselves: they were two-pixel dots, and nobody could see their own armour go. Gold going out, bone coming home
 			var q := Vector2(round(s.x), round(s.y))
 			var v := Vector2(s.vx, s.vy)
-			var c: Color = C_BONE if s.home else C_GOLD
+			var c: Color = C_GOLD if not s.home else (C_BONE if not s.pink else Color8(0xff, 0x7a, 0xc8).lerp(C_BONE, clampf((s.t - 0.1) / 0.3, 0.0, 1.0)))
+			var g1 := 1.0 if s.home else 0.0
 			var back := -v.normalized()
 			for j in 5: draw_rect(Rect2((q + back * (3.0 + j * 2.5)).round() - Vector2(1, 1), Vector2(2, 2)), Color(c, 0.6 - j * 0.11))
-			draw_colored_polygon(PackedVector2Array([q + Vector2(0, -5), q + Vector2(4, 0), q + Vector2(0, 5), q + Vector2(-4, 0)]), C_INK)
-			draw_colored_polygon(PackedVector2Array([q + Vector2(0, -4), q + Vector2(3, 0), q + Vector2(0, 4), q + Vector2(-3, 0)]), c)
+			draw_colored_polygon(PackedVector2Array([q + Vector2(0, -5 - g1), q + Vector2(4 + g1, 0), q + Vector2(0, 5 + g1), q + Vector2(-4 - g1, 0)]), C_INK)
+			draw_colored_polygon(PackedVector2Array([q + Vector2(0, -4 - g1), q + Vector2(3 + g1, 0), q + Vector2(0, 4 + g1), q + Vector2(-3 - g1, 0)]), c)
 			draw_rect(Rect2(q - Vector2(1, 1), Vector2(1, 2)), Color.WHITE)
 			continue
 		draw_rect(Rect2(round(s.x) - 1, round(s.y) - 1, 2, 2), C_GOLD)
