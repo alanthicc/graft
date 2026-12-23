@@ -135,6 +135,7 @@ func _gate_wait(dt: float) -> bool:
 	return false
 
 func run(fn: String, a: Array) -> void:
+	if fn == "helixGunship" and g.fever_on and g.FV.storm > 0.0: fn = "gunshipStorm"
 	match fn:
 		"diverV": diver_v(a[0], int(a[1]), a[2])
 		"loopChain": loop_chain(a[0], int(a[1]), a[2])

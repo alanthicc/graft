@@ -1339,6 +1339,7 @@ var FV := {"graft": 0.025,             # sickness per graft (a laser's edge too)
 	"warden": 1.0,                       # the Bone Warden drops in and speaks at once, a swarm under him; 0 = his slow entrance
 	"fury": 1.25,                        # how much faster the Admiral speaks than he did, whole
 	"fury2": 1.55,                       # and once a part of the section is broken
+	"storm": 1.0,                        # the Gunship's fight as a bullet hell (family/gunshipStorm.gd); 0 = the helix duel
 	"vice": 1.0,                         # one late row of spearheads closes two walls of ink on you (stage.gd vice); 0 = the hand
 	"surge": 0.0,                        # Muse's Vent Surge: a big sick hold-all throw carries the ship about 83 px the way you steer
 	"carry": 0.0,                        # s: the longest a throw made while riding keeps the ride and its gun alive. Off: 12 games on fresh seeds showed no gain over plates coming home (5.0 = on)
@@ -1963,6 +1964,7 @@ func release(all: bool) -> void:
 	stats.releases += 1
 	stats.plates_thrown += n
 	stats.rel_best = maxi(stats.rel_best, n)
+	stats["rel_last"] = n
 	if og:
 		if fever_on:
 			for b in shots: _fever_coin(b, hv)
@@ -3993,8 +3995,39 @@ func _draw_ink_lines() -> void:
 		draw_line(p, q, Color(0.56, 0.12, 0.36, 0.62), w + 1.5)
 		draw_line(p, q, Color(0.96, 0.52, 0.74, 0.35 + 0.5 * _ink_pulse(b)), maxf(1.0, w * 0.5))
 
+# the storm's big slow bullets (family/gunshipStorm.gd): the spore's eye grown to 26 and 44 px, painted once in the bullets' own five
+# pinks at the same pixel size. The iris turns and the white of it breathes
+const BIG_C := [Color8(74, 12, 44), Color8(122, 28, 78), Color8(172, 62, 122), Color8(234, 138, 184), Color8(255, 196, 222), Color8(255, 242, 249)]
+func _big_key(lk: int, f: int) -> String:
+	var k := "pb_big%d_%d" % [lk, f]
+	if tex.has(k): return k
+	var R := 13.0 if lk == 40 else 22.0
+	var n := int(R) * 2 + 1
+	var im := Image.create(n * 2, n * 2, false, Image.FORMAT_RGBA8)
+	var spokes := 5.0 if lk == 40 else 7.0
+	var core := R * (0.36 + 0.05 * absf(f - 1.5))
+	for y in n:
+		for x in n:
+			var o := Vector2(x - R, y - R)
+			var d := o.length()
+			if d > R + 0.2: continue
+			var lit := (o.x + o.y) / R < -0.35          # light from the upper left, as on every seed
+			var c := 3
+			if d > R - 1.4: c = 0
+			elif d > R * 0.72:
+				var q := fposmod(o.angle() / TAU * spokes + f * 0.25, 1.0)
+				c = 3 if q < 0.22 else (2 if lit else 1)
+			elif d > R * 0.72 - 1.2: c = 4 if lit else 2
+			elif d < core: c = 5
+			elif d < core + R * 0.13: c = 4
+			im.fill_rect(Rect2i(x * 2, y * 2, 2, 2), BIG_C[c])
+	tex[k] = ImageTexture.create_from_image(im)
+	dims[k] = {"w": float(n), "h": float(n)}
+	return k
+
 func _shot_key(b: Shot, ph: int) -> String:
 	match b.look:
+		40, 41: return _big_key(b.look, ph & 3)
 		20, 21, 30:
 			return _ink_key(b, ph)
 		22: return _ink_key(b, ph) if b.wt >= 0.0 else "pb_bead_%d" % (ph & 1)
