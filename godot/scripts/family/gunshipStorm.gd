@@ -29,6 +29,8 @@ var tm := {}
 var pens := {}
 var over := false
 var wave := 0
+var veins := false
+var by := 66.0                          # how far under its middle the bar leaves
 
 func spawn(stage, _a: Array) -> void:
 	st = stage
@@ -45,9 +47,15 @@ func spawn(stage, _a: Array) -> void:
 			_end()
 			return
 		if not e.d.arrived or e.t > e.hold: return
-		e.x = CX + 9.0 * sin(e.tt * 0.8)
-		e.y = TY + 4.0 * sin(e.tt * 1.7)
-		if st.lean_on: e.bk = clampi(roundi(cos(e.tt * 0.8) * 2.3), -2, 2)
+		if g.FV.flow > 0.0:                  # it flies with you: long slow reaches across the sky, not a parking place
+			var u: float = minf(1.0, e.tt / 4.0)
+			e.x = CX + 46.0 * u * sin(e.tt * 0.46)
+			e.y = TY + 10.0 * u * sin(e.tt * 0.92)
+			if st.lean_on: e.bk = clampi(roundi(cos(e.tt * 0.46) * 3.2), -3, 3)
+		else:
+			e.x = CX + 9.0 * sin(e.tt * 0.8)
+			e.y = TY + 4.0 * sin(e.tt * 1.7)
+			if st.lean_on: e.bk = clampi(roundi(cos(e.tt * 0.8) * 2.3), -2, 2)
 		if e.tt > 0.5: _play(dt)
 	e.after_die = func(_e):
 		g.clear_shots()                     # you outlasted it: every bullet on the screen turns to gold
@@ -58,11 +66,16 @@ func _end() -> void:
 	if over: return
 	over = true
 	g.bg.rush = 0.0
+	if g.FV.flow > 0.0:                      # the next wave is already coming in while it burns
+		st.pop_quiet = 0.0
+		st.hold_timeline = false
+		return
 	st.pop_quiet = 2.0
 	st.later(1.2, func(): st.hold_timeline = false)
 
 func _go(n: int) -> void:
 	mv = n
+	veins = n > 0
 	mt = 0.0
 	tm.clear()
 	pens.clear()
@@ -81,22 +94,9 @@ func _play(dt: float) -> void:
 	elif mt >= LEN[4]:
 		e.hold = e.t
 		return
-	if g.stats.releases > rel:
-		rel = g.stats.releases
-		if g.stats.rel_last >= 12:
-			breath = BREATH
-			lv = mini(lv + 1, 5)
-	breath = maxf(0.0, breath - dt)
-	# every bead points along its stroke, wherever the wave has carried it
-	if g.sim_n % 4 == 0:
-		for b in g.shots:
-			if b.link != null and b.link.seen >= g.sim_n - 1 and (b.look == 20 or b.look == 21):
-				var to := Vector2(b.link.x - b.x, b.link.y - b.y)
-				if to.length_squared() < 700.0: b.face = to.angle()
+	var hush := beat(dt)
 	_swarm()
-	if breath > 0.0 or not g.alive:
-		for k in pens: pens[k] = null           # the stroke is broken off, not joined across the gap
-		return
+	if hush: return
 	var calm: bool = g.mercy_t > 0.0            # just back from a death: the ribbons go on, the rest waits
 	var gl := gun(-1.0)
 	var gr := gun(1.0)
@@ -131,6 +131,26 @@ func _play(dt: float) -> void:
 			ribbons("l", dt, gl, 4, 0.34, 104.0, 0.20, 0.12, 3.9, 9, 9)
 			ribbons("r", dt, gr, 4, 0.34, 104.0, -0.20, 0.12, 3.9, 9, 9)
 
+# shared with the other storms (ossuaryStorm.gd): counts the throws, keeps the beads pointing along their strokes. True = hold fire
+func beat(dt: float) -> bool:
+	if g.stats.releases > rel:
+		rel = g.stats.releases
+		if g.stats.rel_last >= 12:
+			breath = BREATH
+			if g.FV.strain <= 0.0: lv = mini(lv + 1, 5)
+	breath = maxf(0.0, breath - dt)
+	if g.FV.strain > 0.0: lv = int(g.strain)      # how thick a storm is written is the infection's doing
+	# every bead points along its stroke, wherever the wave has carried it
+	if g.sim_n % 4 == 0:
+		for b in g.shots:
+			if b.link != null and b.link.seen >= g.sim_n - 1 and (b.look == 20 or b.look == 21):
+				var to := Vector2(b.link.x - b.x, b.link.y - b.y)
+				if to.length_squared() < 700.0: b.face = to.angle()
+	if breath > 0.0 or not g.alive:
+		for k in pens: pens[k] = null           # the stroke is broken off, not joined across the gap
+		return true
+	return false
+
 func gun(sd: float) -> Vector2: return Vector2(e.x + sd * 63.0, e.y + (34.0 if sd != 0.0 else 58.0))
 
 func due(k: String, every: float) -> bool:
@@ -151,6 +171,10 @@ func ribbons(k: String, _dt: float, p: Vector2, n: int, step: float, spd: float,
 			pens[pk] = null
 			continue
 		var a := PI / 2.0 + (i - (n - 1) / 2.0) * step + sw
+		if red_at(c + i * 11, i):
+			vein(p, a, spd, c)
+			pens[pk] = null
+			continue
 		var w := 0.45 + 0.45 * absf(cos(mt * TAU / per))
 		var b = g.fire(p.x, p.y, a, spd, false, 20 if w > 0.70 else 21)
 		if b == null: continue
@@ -162,11 +186,46 @@ func ribbons(k: String, _dt: float, p: Vector2, n: int, step: float, spd: float,
 		b.link = pens.get(pk)
 		pens[pk] = b
 
+# the ink runs red for six beads in every twenty-seven: ride the pink, step off for the blade. Not in the opening, not after a death
+func red_at(c: int, _i: int) -> bool:
+	return g.FV.vein > 0.0 and veins and g.mercy_t <= 0.0 and posmod(c, 27) < 6
+
+func vein(p: Vector2, a: float, spd: float, c: int) -> void:
+	var b = g.fire(p.x, p.y, a, spd, true, 30)
+	if b == null: return
+	b.face = a
+	b.life = 14.0
+	b.seq = c
+
 func big(b, look: int) -> void:
 	if b == null: return
 	b.look = look
 	b.r = 11.0 if look == 40 else 19.0
 	b.life = 16.0
+
+# n strokes that turn all the way round, w rad/s: a slow pinwheel of ink
+func spiral(k: String, p: Vector2, n: int, spd: float, w: float, every: float) -> void:
+	if not due(k, every): return
+	var c: int = int(tm.get(k + "#", 0))
+	tm[k + "#"] = c + 1
+	var a0: float = float(tm.get(k + "a", 0.6)) + w * every
+	tm[k + "a"] = a0
+	for i in n:
+		var pk := k + str(i)
+		if red_at(c + i * 11, i):
+			vein(p, a0 + i * TAU / n, spd, c)
+			pens[pk] = null
+			continue
+		var u := 0.62 + 0.33 * sin(c * 0.21 + i)
+		var b = g.fire(p.x, p.y, a0 + i * TAU / n, spd, false, 20 if u > 0.70 else 21)
+		if b == null: continue
+		b.wt = u
+		b.r = 4.2 if u > 0.70 else 3.6
+		b.life = 14.0
+		b.seq = c
+		b.face = a0 + i * TAU / n
+		b.link = pens.get(pk)
+		pens[pk] = b
 
 func ring(k: String, every: float, p: Vector2, n: int, spd: float, look: int) -> void:
 	if not due(k, every): return
@@ -190,7 +249,7 @@ func bar(k: String, every: float, spd: float) -> void:
 	var x := -92.0
 	while x <= 452.0:
 		if absf(x - d) > 40.0:
-			var b = g.fire(x, e.y + 66.0, PI / 2.0, spd, true, 30)
+			var b = g.fire(x, e.y + by, PI / 2.0, spd, true, 30)
 			if b != null:
 				b.face = 0.0
 				b.seq = int(x / 13.0)
@@ -218,7 +277,7 @@ func walls(half: float) -> void:
 
 # the same two swarms as before, holding their fire: something to shoot, and something for a throw to hit
 func _swarm() -> void:
-	if not due("swarm", 4.2) or mv == 3: return
+	if (mv == 3 and g.FV.flow <= 0.0) or not due("swarm", 4.2 if g.FV.flow <= 0.0 else 3.4): return
 	wave += 1
 	var way := -1.0 if wave % 2 == 0 else 1.0
 	if wave % 2 == 1:

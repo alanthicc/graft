@@ -61,6 +61,23 @@ func later(dt: float, fn: Callable) -> void:
 
 # ---------------------------------------------------------------- the clock
 
+# FLOW: one take. The hushes are gone, a big ship no longer makes the clock wait, and when there is nothing to shoot and nothing to dodge
+# the clock runs ahead to the next wave. Only the last boss still gets its silence
+func flow() -> bool: return g.fever_on and g.FV.flow > 0.0
+
+var idle := 0.0
+func _hurry(dt: float) -> float:
+	if not flow() or hold_timeline or stage_t > 89.0: return 0.0
+	for f in g.foes:
+		if not f.dead and not f.gone and not f.cache and f.y > -30.0 and not f.invuln: 
+			idle = 0.0
+			return 0.0
+	var ink := 0
+	for b in g.shots:
+		if b.y < 560.0: ink += 1
+	idle = idle + dt if ink < 12 else 0.0
+	return dt * 5.0 if idle > 0.15 else 0.0
+
 func tick(dt: float) -> void:
 	if not enabled: return
 	var due := []
@@ -75,7 +92,7 @@ func tick(dt: float) -> void:
 	warns = warns.filter(func(w): return w.t < w.dur)
 	_popcorn(dt)
 	if hold_timeline: return
-	if not _gate_wait(dt): stage_t += dt
+	if not _gate_wait(dt): stage_t += dt + _hurry(dt)
 	while ev_i < events.size() and events[ev_i].t <= stage_t:
 		var ev = events[ev_i]
 		ev_i += 1
@@ -97,6 +114,9 @@ func _gate_wait(dt: float) -> bool:
 		wait_t = 0.0
 		return false
 	var gate = events[ev_i].get("gate")
+	if flow() and gate == "B" and events[ev_i].t < 80.0:      # the Ossuary comes in over whatever is still flying
+		wait_t = 0.0
+		return false
 	var thr := 1.05
 	var cap := 2.0
 	match gate:
@@ -110,7 +130,7 @@ func _gate_wait(dt: float) -> bool:
 			var ku := false
 			for f in g.foes:
 				if f.tag == "kagura" and not f.dead and not f.gone and not f.d.get("leaving", false): ku = true
-			if ku and wait_t < 26.0:
+			if ku and wait_t < (26.0 if not flow() else 8.0):
 				wait_t += dt
 				return true
 			wait_t = 0.0
@@ -135,6 +155,7 @@ func _gate_wait(dt: float) -> bool:
 	return false
 
 func run(fn: String, a: Array) -> void:
+	if fn == "heldBreath" and flow() and a.is_empty() and stage_t < 80.0: return      # the swarm that hangs has moved: it opens the way to the last boss
 	if fn == "helixGunship" and g.fever_on and g.FV.storm > 0.0: fn = "gunshipStorm"
 	match fn:
 		"diverV": diver_v(a[0], int(a[1]), a[2])
@@ -153,7 +174,9 @@ func run(fn: String, a: Array) -> void:
 		"supplyPod": supply_pod(a[0], a[1] if a.size() > 1 else {})
 		"bioGunship": gunship(a[0], a[1] if a.size() > 1 else {})
 		"bioLancer": lancer(a[0], a[1] if a.size() > 1 else {})
-		"bioQuiet": pop_quiet = maxf(pop_quiet, a[0])
+		"bioQuiet":
+			if flow() and stage_t > 89.0: load("res://scripts/family/heldBreath.gd").new().spawn(self, [])      # the river, the swarm that hangs, then him
+			if not flow() or stage_t > 89.0: pop_quiet = maxf(pop_quiet, a[0])
 		"showBanner": g.audio_cue("banner", str(a[0]) if a.size() > 0 else "")   # no text card (Pat): only the music dip
 		_:
 			# enemies another agent ports live in their own file (scripts/family/<fn>.gd with spawn(stage, args)),

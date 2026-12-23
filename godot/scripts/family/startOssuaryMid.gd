@@ -68,6 +68,12 @@ var WALK: Array
 var PLATES: Array
 var ENG: Array
 var CORE: Array
+# FV.flow (Pat, Dec 23: "ditching the mid bosses halting the stage ... it should show up as part of the flow"): no alarm, card, bar,
+# dimming, phase flash or silence after. It comes in fast over the last wave, squads keep crossing, the next wave enters as it burns
+var flow := false
+var enter_len := ENTER
+var hpk := HPK
+var storm = null
 var st
 var g
 var e
@@ -116,8 +122,14 @@ func spawn(stage, _a: Array) -> void:
 	g = stage.g
 	# the old klaxon alarm as it arrives (Pat's note Dec 18 8:04 PM; no WARNING sign here, that is the end boss's),
 	# under the music dip; its dialogue waits until it is on screen (below, when the entry ends)
-	g.audio_cue("banner")
-	if g.sfx != null: g.sfx.play("bio_alarm", 0.9, 0.0, 1.0, 4000)
+	flow = g.fever_on and g.FV.flow > 0.0
+	if not flow:
+		g.audio_cue("banner")
+		if g.sfx != null: g.sfx.play("bio_alarm", 0.9, 0.0, 1.0, 4000)
+	else:
+		g.bg.rush = 0.8                     # it runs alongside; nothing slows down for it
+		enter_len = 2.6
+		hpk = 0.52                          # no pauses between its phases any more, so each storm gets its time
 	st.hold_timeline = true
 	e = g.new_foe(KP + "bio_b4", 180.0, -240.0, 1.0, 20000)
 	e.big = true
@@ -129,7 +141,11 @@ func spawn(stage, _a: Array) -> void:
 	e.on_die = _die
 	if g.shot_f != null: e.d["dbg"] = func(): return "%d,%s,%d,%d,%d,%d" % [ph, "".join(lost.map(func(k): return "-" + k)), _yaw_frame("TL"), _yaw_frame("TR"), _yaw_frame("BL"), _yaw_frame("BR")]   # test only
 	g.boss = e
-	g.plate = {"t": 0.0, "dur": 3.6, "a": "OSSUARY", "b": "SENTINEL", "c": "A WARSHIP GROWN FROM BONE"}
+	if flow:
+		storm = load("res://scripts/family/ossuaryStorm.gd").new()
+		storm.setup(self)
+		e.d["bare"] = true                  # no name card, no bar: it is an enemy in the stream, not an appointment
+	else: g.plate = {"t": 0.0, "dur": 3.6, "a": "OSSUARY", "b": "SENTINEL", "c": "A WARSHIP GROWN FROM BONE"}
 	_phase(1)
 
 func at(u: float, v: float) -> Vector2:
@@ -154,6 +170,7 @@ func cycle(T: float, P: float) -> Array:
 
 func _phase(p: int) -> void:
 	ph = p
+	if storm != null: storm.start(p)
 	if p > 1: anch_next = 0
 	# note 23: the phase's named attack under the boss bar, with its no-hit bonus (web build names)
 	e.d.atk = ["BONE CURTAIN", "MARROW SHELLS", "REQUIEM SPIRAL"][clampi(p, 1, 3) - 1]
@@ -163,15 +180,15 @@ func _phase(p: int) -> void:
 	pend = false
 	cyc = null
 	if p == 1:
-		for k in CL: _part(k, CL[k][0], CL[k][1], round(HP.cl * HPK), 17.0)
-		child_max = 4.0 * round(HP.cl * HPK)
+		for k in CL: _part(k, CL[k][0], CL[k][1], round(HP.cl * hpk), 17.0)
+		child_max = 4.0 * round(HP.cl * hpk)
 	elif p == 2:
-		for k in ARM: _part(k, ARM[k][0], ARM[k][1], round(HP.arm * HPK), 24.0)
-		child_max = 2.0 * round(HP.arm * HPK)
+		for k in ARM: _part(k, ARM[k][0], ARM[k][1], round(HP.arm * hpk), 24.0)
+		child_max = 2.0 * round(HP.arm * hpk)
 	else:
 		child_max = 0.0
 		e.invuln = false
-		e.hp = round(HP.face * HPK)
+		e.hp = round(HP.face * hpk)
 		e.hp0 = e.hp
 		e.boxes = [Vector3(CORE[0], CORE[1], 26)]
 		g.mark(func():
@@ -225,6 +242,14 @@ func _part_gone(o) -> void:
 		if not q.dead and q != o: return
 	# the last part of the phase: a full white flash clears the field, the ship shudders, then the next phase
 	pend = true
+	if flow:                                # no flash and no wait: what is in the air stays in the air
+		hold_p = Vector2(e.x, e.y)
+		shud = 0.5
+		st.later(0.5, func():
+			if e.dead or die_t >= 0.0: return
+			by = {}
+			_phase(ph + 1))
+		return
 	g.hold("phase")
 	hold_p = Vector2(e.x, e.y)
 	g.clear_shots()
@@ -320,18 +345,18 @@ func _update(_e, dt: float) -> void:
 			pl_n += 1
 	if phase == "enter":
 		ent += dt
-		var u := smooth((ent - 1.0) / (ENTER - 1.2))
-		g.dim = minf(0.42, ent * 0.5)
+		var u := smooth((ent - (0.1 if flow else 1.0)) / (enter_len - (0.2 if flow else 1.2)))
+		if not flow: g.dim = minf(0.42, ent * 0.5)
 		e.y = -240.0 + (150.0 + 240.0) * u
 		e.x = 180.0
-		if ent >= ENTER:
+		if ent >= enter_len:
 			phase = "fight"
-			g.story_cue("ossuary")   # Muse's scene, now that it has arrived (Pat's note Dec 18 8:04 PM)
+			if not flow: g.story_cue("ossuary")   # Muse's scene, now that it has arrived (Pat's note Dec 18 8:04 PM)
 			e.y = 150.0
 			shud = 0.6
 		return
 	if die_t < 0.0: fight_t += dt
-	g.dim += ((0.2 if ph == 3 else 0.14) - g.dim) * minf(1.0, dt * 0.8)
+	g.dim += ((0.0 if flow else (0.2 if ph == 3 else 0.14)) - g.dim) * minf(1.0, dt * 0.8)
 	if pend:
 		# hold position through the phase flash; the next phase dwells from here. Pat's note (Dec 19 17:32): it flew
 		# off screen after every phase, because the shudder's upward kick was fed back in as the new hold each step
@@ -359,12 +384,15 @@ func _update(_e, dt: float) -> void:
 				g.explode(b.x, b.y, 0.5)
 				for q in s.n: g.fire(b.x, b.y, (q + s.off) * TAU / s.n + PI / 2.0, 80.0, false, 1)
 	shells = shells.filter(func(s): return not s.get("done", false))
-	if g.fever_on and g.FV.thread > 0.0: _thread_tick()
+	if g.fever_on and g.FV.thread > 0.0 and not flow: _thread_tick()
 	if pend: return
 	e.tt += dt * (1.0 if not g.fever_on else float(g.FV.tempo))      # Fever: the same attacks with less waiting between them
-	if e.tt < 1.0: return
+	if e.tt < (1.0 if not flow else 0.3): return
 	var F := []
 	for fc in FACES: F.append(at(fc[0], fc[1]))
+	if flow:
+		storm.tick(dt, F)
+		return
 	var ln := lost.size()
 	var T: float = e.tt - 1.0
 	if ph == 1: _p1(T, F, ln)
@@ -682,6 +710,11 @@ func _die(_e) -> void:
 	e.dying = true
 	e.d.bar = 0.0
 	die_t = 0.0
+	if flow:                                # the stage goes on while it comes apart
+		g.bg.rush = 0.0
+		g.boss = null
+		st.hold_timeline = false
+		st.pop_quiet = 0.0
 	if g.menus != null and g.menus.bounties != null: g.menus.bounties.note_ossuary_down(g, fight_t)
 	g.clear_shots()
 	shells.clear()
@@ -741,8 +774,8 @@ func _dying(dt: float) -> void:
 		g.spark(e.x, e.y, 30, Color8(0xff, 0x9a, 0xc0), 240.0)
 		e.dying = false
 		e.dead = true
-		var bare: bool = g.shots.is_empty()
-		g.clear_shots()
+		var bare: bool = g.shots.is_empty() or flow      # flow: the sky was cleared when it broke; the new wave keeps its shots
+		if not flow: g.clear_shots()
 		if bare and g.blasts.on: g.flash = 0.35      # nothing to wipe: the hull burns white, not the whole screen
 		g.bg.wreck_start(e.x, e.y)       # its burnt hull sinks toward the planet; the eclipse follows
 		if g.blasts.on:
@@ -756,23 +789,24 @@ func _dying(dt: float) -> void:
 				g.explode(c.x, c.y, 2.4)
 			g.explode(e.x, e.y + 10.0, 3.0)
 		g.shake = maxf(g.shake, 1.2)
-		g.hold("boss")
+		if not flow: g.hold("boss")
 		g.dim = 0.0
-		g.boss = null
+		if not flow: g.boss = null
 		g.drop_medals(e.x, e.y, 22, 170.0)   # the bounty: 22 medals burst from the wreck
 		if g.slice:                       # the short test build ends here, with the real victory
 			st.over = true
 			g.start_victory(e.x, e.y, fight_t)
 			return
-		st.hold_timeline = false
+		if not flow: st.hold_timeline = false
 		# the wreck spills two slow rings of pink seeds, the popcorn holds off, then pods drop in a V
 		var x: float = e.x
 		var y: float = e.y + 20.0
-		for r in [[0.6, 20, 62.0, 0.0], [1.4, 24, 74.0, 0.5]]:
+		for r in ([[0.6, 20, 62.0, 0.0], [1.4, 24, 74.0, 0.5]] if not flow else []):
 			st.later(r[0], func():
 				for q in r[1]: g.fire(x, y, PI / 2.0 + (q + r[3]) * TAU / r[1], r[2], false, 0))
-		st.pop_quiet = maxf(st.pop_quiet, 3.2)
-		st.later(2.2, func(): st.pod_form("v", 7))
+		if not flow:
+			st.pop_quiet = maxf(st.pop_quiet, 3.2)
+			st.later(2.2, func(): st.pod_form("v", 7))
 		# the falling pieces still tumble for a moment: hand them to a stand-in that only draws them
 		if not falls.is_empty() or not plate_falls.is_empty():
 			var ghost = g.new_foe(KP + "bio_b4", e.x, e.y, 1.0, 0)

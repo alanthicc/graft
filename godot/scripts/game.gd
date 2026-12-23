@@ -1312,10 +1312,10 @@ var FV := {"graft": 0.025,             # sickness per graft (a laser's edge too)
 	"rot": 0.0,                          # OFF (Dec 22: taking it out changed nothing in Muse's matrix; she and ChatGPT both cut it). 2.0 = seconds after Overgrowth is armed before the full shell starts to go; 0 = never
 	"rot_every": 0.35,                   # a plate each
 	"skip": 0.35,                        # the most one throw may take from an Ossuary phase or part, so it is fought and not skipped
-	"back": 0.5,                         # A GOOD THROW PAYS YOU BACK: the most of a throw's plates that return, at full sickness (half as sick, half as many). 0 = none
+	"back": 0.35,                         # A GOOD THROW PAYS YOU BACK: the most of a throw's plates that return, at full sickness (half as sick, half as many). 0 = none
 	"home_sick": 1.0,                    # how much of a graft's sickness a returning plate brings: 0 = it comes home clean
 	"home": 1.0,                         # 1 = a plate that kills returns
-	"near": 70.0,                        # px: pink wiped this close to you turns into a plate; 0 = never
+	"near": 0.0,                        # px: pink wiped this close to you turns into a plate; 0 = never
 	"back_chain": 0.0,                   # n > 0: the chain climbs one for every n plates that return, in place of the 20/50/85% steps
 	"draw": 0.0,                         # seconds a drawn throw can be held past 0.4; 0 = goes off by itself
 	"cue": 1.0,                          # two notes when the next throw is worth another step of the chain
@@ -1339,6 +1339,16 @@ var FV := {"graft": 0.025,             # sickness per graft (a laser's edge too)
 	"warden": 1.0,                       # the Bone Warden drops in and speaks at once, a swarm under him; 0 = his slow entrance
 	"fury": 1.25,                        # how much faster the Admiral speaks than he did, whole
 	"fury2": 1.55,                       # and once a part of the section is broken
+	# PINK AND RED (Pat, Dec 23, after flying the storm: "It was easy to just graft the entire pattern and just use the Ring or
+	# Overgrowth attack when i was about to be struck by a Red. All of that may need rethinking")
+	"sated": 1.0,                        # a full shell eats no more pink: it pays for the graze and the bullet flies on. Spend it, or live long enough for Overgrowth
+	"ring_red": 0.0,                     # 1 = any throw wipes red too; 0 = only Overgrowth does, a ring clears pink and red cuts through it
+	"cut": 3.0,                          # plates one red bullet takes
+	"vein": 1.0,                         # the storms' strokes run red in stretches (gunshipStorm.gd)
+	"reach0": 26.0,                      # px: the graft ring of an empty shell (18 outside Fever) ...
+	"reach1": 14.0,                      # ... and of a full one: quick to refill after a throw, and the last plates are earned up close (Pat's adaptive ring, Dec 23)
+	"strain": 1.0,                       # 1 = the infection takes hold: see strain below
+	"flow": 1.0,                         # one take: nothing before the last boss stops the stage (Pat, Dec 23); 0 = it halts for the Gunship and the Ossuary
 	"storm": 1.0,                        # the Gunship's fight as a bullet hell (family/gunshipStorm.gd); 0 = the helix duel
 	"vice": 1.0,                         # one late row of spearheads closes two walls of ink on you (stage.gd vice); 0 = the hand
 	"surge": 0.0,                        # Muse's Vent Surge: a big sick hold-all throw carries the ship about 83 px the way you steer
@@ -1355,6 +1365,16 @@ var fv_pulse := 0.0
 var shaving := false
 
 # 0, 1 or 2: which third of the bar. An enemy asks at the start of a stroke, never in the middle of one
+# THE INFECTION TAKES HOLD (Pat, Dec 23: "growing as something progresses and the stakes start escalating"). Each Overgrowth leaves a
+# step of it behind for the rest of the run, a big ring a quarter step. A step keeps the bar from emptying (STRAIN_K of it), so every
+# throw pays more, and every storm is written a step thicker. A death takes a step and a half away
+const STRAIN_MAX := 6.0
+const STRAIN_K := 0.07
+var strain := 0.0
+func strain_add(q: float) -> void:
+	if fever_on and FV.strain > 0.0: strain = clampf(strain + q, 0.0, STRAIN_MAX)
+func heat_floor() -> float: return floorf(strain) * STRAIN_K if fever_on else 0.0
+
 func fever_band() -> int: return 0 if not fever_on or heat < FV.echo_at else (1 if heat < 0.66 else 2)
 
 func fever_mult() -> float: return 1.0 + (FV.top - 1.0) * pow(heat, FV.pow)
@@ -1697,7 +1717,8 @@ func kill_player() -> void:
 	if fever_on:
 		fv_band[mini(2, int(heat * 3.0))][1] += 1
 		for sh in shards: if sh.hv != null: sh.hv["home"] = 1 << 20      # plates still out there belong to the ship that died
-		heat = 0.0
+		strain_add(-1.5)
+		heat = heat_floor()
 		buzz_bank = 0.0
 	shots.clear()
 	flash = 1.0
@@ -1805,12 +1826,27 @@ func _draw_wisps() -> void:
 		if w.t > WISP_T * 0.85:   # it lands: the bar end glints once in wine
 			draw_rect(Rect2(to.x - 2, 7, 3, 6), Color(C_WINE.lightened(0.25), 1.0 - (w.t - WISP_T * 0.85) / (WISP_T * 0.15)))
 
+# the blade goes on through: the plates nearest the first go with it
+func _cut(b: Shot, n: int) -> void:
+	for k in n:
+		var bd := 1e9
+		var bi := Vector2i(-1, -1)
+		for ri in 3:
+			for si in RING_N[ri]:
+				if rings[ri][si] == null: continue
+				var d := slot_pos(ri, si).distance_squared_to(Vector2(b.x, b.y))
+				if d < bd:
+					bd = d
+					bi = Vector2i(ri, si)
+		if bi.x < 0: return
+		break_plate(bi.x, bi.y)
+
 func break_plate(ri: int, si: int) -> void:
 	rings[ri][si] = null
 	sfx.play("sx_plate_break", 0.85, 0.06)
 	stats.broken += 1
 	if fever_on:      # sickness is what you carry: a plate lost takes its share with it, or a broken shell would stay sick for nothing
-		heat = maxf(0.0, heat - FV.cure)
+		heat = maxf(minf(heat, heat_floor()), heat - FV.cure)
 		return
 	heat = maxf(0.0, heat - 0.01)
 	if wisp_on: wisps.append({"p": slot_pos(ri, si), "t": 0.0, "s": (30.0 if si % 2 == 0 else -30.0)})
@@ -1826,7 +1862,7 @@ func ride() -> float:
 	return clampf((streak - 2) / 8.0, 0.0, 1.0) if ride_on and streak_t > 0.0 else 0.0
 
 func graze_r() -> float:
-	return GRAZE_R + (7.0 if not fever_on else float(FV.reach)) * (ride() if not drawn else 1.0)
+	return (GRAZE_R if not fever_on else lerpf(FV.reach0, FV.reach1, plate_count() / 36.0)) + (7.0 if not fever_on else float(FV.reach)) * (ride() if not drawn else 1.0)
 
 func _draw_threads(dt: float) -> void:
 	for q in threads: q[3] += dt
@@ -1942,7 +1978,9 @@ func release(all: bool) -> void:
 			surge_t = 0.32
 			surge_v = in_move.normalized() if in_move.length() > 0.3 else Vector2.UP
 		if n >= 18 and hv.h >= 0.5: fire_hold = maxf(fire_hold, FV.pause)
-		heat = maxf(0.0, heat - FV.cure * n)
+		if og: strain_add(1.0)
+		elif n >= 18: strain_add(0.25)
+		heat = maxf(heat_floor(), heat - FV.cure * n)
 		fv_step = 0
 	else: add_score(value * chain_mult())
 	# the release wave (HTML 06-graft-shell.js, Pat's Dec 18 note: "a get off me move"): a halo bursts off the ship
@@ -1953,7 +1991,7 @@ func release(all: bool) -> void:
 	if fever_on: fv_live.append(hv)
 	if hv != null: hv.left += 1            # the wave counts as one more plate, so its last bullets are in the payout
 	rel_waves.append({"a": 0.0, "R": R, "halo": n >= 6, "hv": hv})
-	guard_t = maxf(guard_t, 0.35 if not fever_on else 0.1 + 0.25 * minf(1.0, n / 12.0))      # one plate is not a whole shield
+	guard_t = maxf(guard_t, 0.35 if not fever_on else (0.1 + 0.25 * minf(1.0, n / 12.0) if og or FV.ring_red > 0.0 else 0.12))      # one plate is not a whole shield
 	# as strong as the HTML (Pat's note Dec 18 6:19 PM: "very toned down"): the screen bends round a shockwave,
 	# a gold blast disc under the ring, a glow left at its full reach, a shake and a hit stop that grow with the plates
 	shock(pos.x, pos.y, 0.5 + n / 30.0, 0.5 + n / 60.0)
@@ -2110,7 +2148,7 @@ func _halo_sweep(x: float, y: float, r: float, hv = null) -> void:
 	var caught := 0
 	var keep: Array[Shot] = []
 	for b in shots:
-		if (b.x - x) * (b.x - x) + (b.y - y) * (b.y - y) < r * r:
+		if (b.x - x) * (b.x - x) + (b.y - y) * (b.y - y) < r * r and not (b.red and fever_on and hv != null and FV.ring_red <= 0.0):
 			spark(b.x, b.y, 2, Color8(0xff, 0x80, 0x80) if b.red else Color8(0xff, 0xc4, 0xdc), 60.0)
 			if fever_on and hv != null:      # a bullet is a plate or it is gold, never both
 				if _catch_back(b, hv): caught += 1
@@ -2364,6 +2402,7 @@ func _hud_rails() -> void:
 	draw_rect(Rect2(W - 4, 2, 2, 10), br)
 
 func _draw_atk() -> void:
+	if boss != null and boss.d.get("bare", false): return
 	var font := ThemeDB.fallback_font
 	var y := 58.0
 	if not atk_done.is_empty():
@@ -2565,6 +2604,7 @@ func _tick_shots(dt: float) -> void:
 					if g == null or g.fly > 0.0: continue
 					if slot_pos(ri, si).distance_to(Vector2(b.x, b.y)) < PLATE_HIT_R + b.r * 0.5:
 						break_plate(ri, si)
+						if fever_on: _cut(b, int(FV.cut) - 1)
 						used = true
 						break
 				if used: break
@@ -2585,6 +2625,9 @@ func _tick_shots(dt: float) -> void:
 			if surge_t > 0.0:      # no food on the way out
 				keep.append(b)
 				continue
+			if b.inside:                  # a sated shell has had its graze from this one
+				keep.append(b)
+				continue
 			if d < gr and b.dmin >= gr: graze_flash = 1.0
 			if d < b.dmin: b.dmin = d
 			elif b.dmin < gr and d >= b.dmin + 0.5:
@@ -2603,6 +2646,9 @@ func _tick_shots(dt: float) -> void:
 				# glint streaks into the heart, and it pays a buzz that climbs 60 a time up to 600 while you keep at it
 				weapons.on_graft(b.x, b.y)
 				buzz(b.x, b.y)
+				if fever_on and FV.sated > 0.0:
+					b.inside = true
+					keep.append(b)
 				continue
 		keep.append(b)
 	for b in keep: b.seen = sim_n
@@ -3140,7 +3186,7 @@ func _reset() -> void:
 	dim = 0.0; shake = 0.0; boss = null; plate = {}
 	for i in 3: rings[i].fill(null)
 	pos = START; alive = true; inv = 0.0; enter_t = 0.0; lives = LIVES; score = 0; extra_i = 0; chain = 0; streak = 0
-	heat = 0.0; rot_t = 0.0; fv_live.clear(); cue_n = 0; homing.clear(); drawn = false; stage.sour_n = 0; stage.hand_till = -1.0; shell_k = 1.0; stage.enabled = false
+	heat = 0.0; strain = 0.0; rot_t = 0.0; fv_live.clear(); cue_n = 0; homing.clear(); drawn = false; stage.sour_n = 0; stage.hand_till = -1.0; shell_k = 1.0; stage.enabled = false
 	og_fx = {}; og_waves.clear(); og_ready = false; full_t = 0.0; victory = {}; rel_waves.clear(); guard_t = 0.0
 	rel_halos.clear(); shocks.clear(); stop_t = 0.0
 	buzz_n = 0; buzz_t = 0.0; buzz_bank = 0.0
@@ -3298,7 +3344,7 @@ func _run_fixtures() -> void:
 	var fvw := [fever_on, harvest_on]
 	fever_on = true; harvest_on = true
 	var heats := []
-	for off in [15.0, 7.0]:
+	for off in [12.0, 7.0]:
 		_reset(); fire(pos.x + off, pos.y - 60.0, PI / 2.0, 200.0, false, 0)
 		for i in 80: sim(STEP)
 		heats.append([snappedf(heat, 0.001), plate_count()])
@@ -3386,7 +3432,24 @@ func _run_fixtures() -> void:
 		release(true)
 		for i in 300: sim(STEP)
 		cb_n.append(plate_count())
-	_check("Fever: pink wiped close by comes back as plates, a quarter of them at half sick, far pink never (%s)" % [cb_n], cb_n == [6, 0])
+	_check("Fever: pink wiped close by comes back as plates, a share of them at half sick, far pink never (%s)" % [cb_n], cb_n == [int(round(24 * FV.back * 0.5)), 0])
+	# pink and red (Dec 23): a full shell eats no more, a ring leaves red flying, Overgrowth does not, a blade takes three plates
+	var pr := []
+	_reset(); for i in 36: add_plate(pos.x - 30.0, pos.y)
+	fire(pos.x + 12.0, pos.y - 60.0, PI / 2.0, 200.0, false, 0)
+	for i in 80: sim(STEP)
+	pr.append(shots.size())
+	for og in [false, true]:
+		_reset(); for i in 36: add_plate(pos.x - 30.0, pos.y)
+		full_t = OVERGROW_HOLD + 1.0 if og else 0.0
+		fire(pos.x, pos.y - 90.0, -PI / 2.0, 1.0, true); fire(pos.x + 9.0, pos.y - 90.0, -PI / 2.0, 1.0, false, 0)
+		release(true); for i in 60: sim(STEP)
+		pr.append(shots.size())
+	_reset(); for i in 36: add_plate(pos.x - 30.0, pos.y)
+	fire(pos.x + 14.0, pos.y - 90.0, PI / 2.0, 160.0, true)
+	for i in 160: sim(STEP)
+	pr.append(36 - plate_count())
+	_check("Fever: a full shell is sated, a ring spares red, Overgrowth takes all, a blade takes three (%s)" % [pr], pr == [1, 1, 0, 3])
 	# no medals: the same points at once, nothing on the screen, and the switch brings them back
 	var md := []
 	for on in [0.0, 1.0]:
@@ -4363,7 +4426,7 @@ func _draw() -> void:
 	_hud_txt(font, Vector2(W - 66, 32), "GUN LV %d" % weapons.tier(), 7, Color(C_HUD, 0.8))
 	if not fever_on or FV.medals != 0.0: _hud_txt(font, Vector2(W - 66, 42), "MEDAL %d" % pickups.BUD_V[medal_lv], 7, Color(C_GOLD, 0.8))
 	if look_t > 0.0: draw_string(font, Vector2(W - 66, 54), LOOKS[look], HORIZONTAL_ALIGNMENT_LEFT, -1, 7, Color(C_HUD, minf(1.0, look_t * 2.0)))
-	if boss != null and not boss.gone and not (boss.dead and not boss.dying):
+	if boss != null and not boss.gone and not boss.d.get("bare", false) and not (boss.dead and not boss.dying):
 		# boss bar: health under the name
 		_hud_txt(font, Vector2(70, 40), str(boss.d.get("name", "")), 8, C_HUD)
 		if hud_key: draw_rect(Rect2(69, 43, 222, 7 if boss_bonus_frac() > 0.0 else 5), Color(0.02, 0.03, 0.05, 0.9))
