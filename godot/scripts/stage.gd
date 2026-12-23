@@ -653,6 +653,9 @@ func spear(x: float, o: Dictionary):
 		if not e.d.darted:
 			for u in [-39.0, 40.0]: e.d.tells.append([e.t + 2.3 - e.tt, u * SP_S, 37.0 * SP_S, 8.0])
 		# one readable shape: an aimed three-seed fan, quicker and sparser than the old five (Pat note20 Dec 19)
+		if o.has("hand"):      # Fever: the row writes one shape together (_hand)
+			e.d.tells = [[e.t + o.hand.at - g.t, -1.0, 81.0 * SP_S, 13.0]] if o.hand.at > g.t and o.hand.at - g.t < e.hold - e.t else []
+			return
 		every_sync(e, "fan", 1.6, func():
 			var m := at(e, "bio_r4", 48 * SP_S, 166 * SP_S)
 			var a: float = g.aim(m.x, m.y)
@@ -669,15 +672,77 @@ func spear(x: float, o: Dictionary):
 func spear_row(n: int) -> void:
 	if n <= 0: n = 4
 	var fm := form(n, "WING", 300)
+	var hand := _hand()
 	var h := (n - 1) / 2.0
 	for i in n:
 		var x := 50.0 + i * (260.0 / maxf(1.0, n - 1))
 		var ty := 85.0 + absf(i - h) * 28.0
-		later(absf(i - h) * 0.22, func(): _join(spear(x, {"ty": ty}), fm))
+		later(absf(i - h) * 0.22, func():
+			var f = _join(spear(x, {"ty": ty, "hand": hand} if not hand.is_empty() else {"ty": ty}), fm)
+			if not hand.is_empty(): hand.ships.append(f))
 
 func spear_pair(x: float, o: Dictionary) -> void:
 	var fm := form(2, "WING", 300)
-	for s in [-1.0, 1.0]: _join(spear(180.0 + s * x, o), fm)
+	var hand := _hand()
+	if not hand.is_empty():
+		o = o.duplicate()
+		o["hand"] = hand
+	for s in [-1.0, 1.0]:
+		var f = _join(spear(180.0 + s * x, o), fm)
+		if not hand.is_empty(): hand.ships.append(f)
+
+# THE CLOSING HAND, Fever only (Dec 23, in place of the loose three-shot fans and dart pairs). Rigid needles draw straight lines. Each
+# spearhead writes one stroke at the place where you are, timed so every finger arrives together, 14 px to its own side: hold still and
+# they close round you, all of it to graft, the thickest a throw will ever find it. Then the nearest one puts a red blade through the
+# middle, 0.45 s after the ink: step aside. Kill that one first and no blade comes. Very sick, a second blade crosses from the far side.
+const HAND_T := 2.8
+var hand_pen = null
+func _hand() -> Dictionary:
+	if not g.fever_on or g.FV.hand <= 0.0: return {}
+	var hd := {"ships": [], "at": g.t + 1.0}
+	later(1.0, func(): _hand_write(hd))
+	return hd
+
+func _hand_write(hd: Dictionary) -> void:
+	if hand_pen == null: hand_pen = load("res://scripts/family/helixGunship.gd").new()
+	var P: Vector2 = g.pos if g.alive else Vector2(180.0, 480.0)
+	P.y = maxf(P.y, 330.0)
+	var up := func(e) -> bool: return not e.dead and not e.gone and e.t < e.hold + 0.4 and in_view(e.x, e.y)
+	var k: float = 1.0 + float(g.FV.speed) * g.heat
+	var close: float = lerpf(HAND_T, 1.9, clampf((g.heat - 0.4) / 0.6, 0.0, 1.0))      # the sicker you are the faster it shuts
+	var n := 7 if g.heat < 0.2 else (9 if g.heat < 0.66 else 12)
+	for e in hd.ships:
+		if not up.call(e): continue
+		var m := at(e, "bio_r4", 48 * SP_S, 166 * SP_S)
+		var to := Vector2(P.x + (14.0 if e.x >= P.x else -14.0), P.y)
+		var D := m.distance_to(to)
+		var spd := D / close
+		var a := (to - m).angle()
+		var last := [null]
+		for j in n:
+			later(j * 10.0 / spd, func():
+				if e.dead or e.gone: return
+				var q := at(e, "bio_r4", 48 * SP_S, 166 * SP_S)
+				# the finger stays on its line however the ship sways
+				var b = hand_pen.ink(g, m.x, m.y, a, spd / k, clampf(1.05 - 0.8 * float(j) / n, 0.2, 1.0), a)
+				if b == null: return
+				b.seq = j
+				b.link = last[0]
+				last[0] = b)
+	if g.mercy_t > 0.0: return      # a ship that has just come back is offered ink and no blade
+	later(close - 1.2, func():
+		var L: Array = hd.ships.filter(func(e): return up.call(e))
+		if L.is_empty(): return
+		L.sort_custom(func(p, q): return absf(p.x - P.x) < absf(q.x - P.x))
+		var cut: Array = [L[0]]
+		if g.heat >= 0.66 and L.size() > 1: cut.append(L[-1])
+		for e in cut:
+			var m := at(e, "bio_r4", 48 * SP_S, 166 * SP_S)
+			var a := (P - m).angle()
+			var spd := m.distance_to(P) / 1.65
+			for j in 5:
+				var b = g.fire(m.x - cos(a) * 13.0 * j, m.y - sin(a) * 13.0 * j, a, spd / k, true, 30)
+				if b != null: b.face = a)
 
 # the split shell (placeholder for the Kagura rig): halves slide open over the flesh before each spiral burst
 func shell_open(tt: float) -> float:

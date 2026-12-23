@@ -150,8 +150,9 @@ func _part(kind: String, side: int, hp: float, r: float, value: int, posfn: Call
 		if q.hp < q.d.get("last", q.hp0): q.d.flash = 0.06
 		q.d.last = q.hp
 		q.d.flash = maxf(0.0, q.d.flash - dt)
-		if q.d.avail and kind == "batt": _batt_fire(q, dt)
-		if q.d.avail and kind == "root": _root_fire(q, dt)
+		var own: bool = not (g.fever_on and g.FV.adm > 0.0)      # in Fever only his phrases fire: these aimed fans and darts killed in the chest, in chains
+		if own and q.d.avail and kind == "batt": _batt_fire(q, dt)
+		if own and q.d.avail and kind == "root": _root_fire(q, dt)
 		if act != 2 or die_t >= 0.0: q.gone = true
 	o.on_die = gone
 	g.mark_foe(o, r, 0.3 + (0.4 if side > 0 else 0.0))   # crown parts marked too (HTML radii/delays)
@@ -275,10 +276,11 @@ func _act2(dt: float) -> void:
 	var tx: float = SEC_X[sec] + sin(e.tt * 0.32) * 8.0
 	e.x += (tx - e.x) * minf(1.0, dt * 0.7)
 	var was := sec
-	if sec == "port" and bays[0].dead and batts[0].dead:
+	var tired: bool = g.fever_on and g.FV.adm > 0.0 and sec_t > 45.0      # he will not be farmed for ever: he turns the other side to you
+	if sec == "port" and ((bays[0].dead and batts[0].dead) or tired):
 		sec = "stbd"
 		_log("starboard")
-	elif sec == "stbd" and bays[1].dead and batts[1].dead: _chest_start()
+	elif sec == "stbd" and ((bays[1].dead and batts[1].dead) or tired): _chest_start()
 	sec_t = sec_t + dt if sec == was else 0.0
 	if sec != was: _end_sweeps()
 	if shield and rd:
@@ -412,11 +414,14 @@ func _phrases(dt: float, rd: bool) -> void:
 		long = 7.6
 		beats = [
 			[0.3, func():
+				if g.mercy_t > 0.0:      # just back from a death: his two ribbons, not the bloom that did it (it killed in chains)
+					_ribbon_pair()
+					return
 				scissor_n += 1
 				_scissor_bloom(1.0 if scissor_n % 2 == 1 else -1.0)],
 			[3.4, func(): _squadron(6 if sick < 0.5 else 8)],
 			[4.4, _ribbon_pair],
-			[5.2, func(): ret = {"st": "track", "t": 1.0, "a": PI / 2.0}]]      # tracks, freezes, then the lance
+			[5.2, func(): if g.mercy_t <= 0.0: ret = {"st": "track", "t": 1.0, "a": PI / 2.0}]]      # (a restart at the ink after a death was tried, Dec 23: it doubled deaths here) tracks, freezes, then the lance
 	else:
 		# the open mask. Very sick, it weeps a second pair into the gap of the first: throw, and he calms down
 		long = 7.0
@@ -449,6 +454,7 @@ func _phrases(dt: float, rd: bool) -> void:
 	if ph_i < beats.size() and ph_t >= beats[ph_i][0]:
 		beats[ph_i][1].call()
 		ph_i += 1
+	if key == "chest" and g.mercy_t > g.FV.mercy - 0.05 and g.mercy_t > 0.0: ph_t = 0.0; ph_i = 0; ret = {}      # and he opens with them
 	if ph_t >= long:
 		ph_t = 0.0; ph_i = 0; ph_n += 1
 
@@ -489,10 +495,38 @@ func _veil() -> void:
 					b.link = last.get(id)
 					last[id] = b)
 
+# two strokes fall one either side of where you are and draw away: hold still and neither touches you, follow one and it pours in. (The
+# old weaving ribbons curled in and crossed on the ship: 17 of 20 deaths in the chest were theirs, Dec 23.) It is the Ossuary's thread, twice
 func _ribbon_pair() -> void:
+	if hand == null: hand = load("res://scripts/family/helixGunship.gd").new()
 	var c := chest_pos()
-	var a: float = g.aim(c.x, c.y)
-	for s in [-1.0, 1.0]: _ribbon(s * 16.0, c.y - e.y + 14.0, a + s * 0.34, 142.0, 18, 0.055, s * 2.6, 3.4)
+	var m := Vector2(c.x, c.y + 14.0)
+	var k: float = 1.0 + float(g.FV.speed) * g.heat
+	var v: float = 138.0 * k
+	var tx: float = g.pos.x
+	var tau: float = maxf(0.9, (g.pos.y - m.y) / v)
+	var amp := 52.0
+	var hw := -2.1
+	var hk := 3.3
+	var n := 22
+	var last := {}
+	for j in n:
+		st.later(j * 0.066, func():
+			if not _alive_act(2): return
+			for sd in [-1.0, 1.0]:
+				var x0: float = m.x + sd * 10.0
+				var b = hand.ink(g, x0, m.y, PI / 2.0, v / (1.0 + float(g.FV.speed) * g.heat), clampf(1.05 * pow(1.0 - float(j) / (n - 1), 0.6), 0.1, 1.0), PI / 2.0)
+				if b == null: continue
+				b.hw = hw
+				b.hk = hk
+				b.ha = asin(14.0 / amp) - hw * tau + (hk + hw) * j * 0.066
+				b.hr = sd * amp
+				b.hcx = x0
+				b.hvx = clampf((tx - x0) / tau, -110.0, 110.0)
+				b.hgr = 0.8
+				b.seq = j
+				b.link = last.get(sd)
+				last[sd] = b)
 
 func _brood(side: int, n: int) -> void:
 	var o = bays[0 if side < 0 else 1]

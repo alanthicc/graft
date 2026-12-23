@@ -241,6 +241,7 @@ var pos := START
 var alive := true
 var inv := 0.0
 var respawn_t := 0.0
+var mercy_t := 0.0                     # Fever: seconds since a comeback in which patterns offer ink and hold their red (FV.mercy)
 var enter_t := 0.0
 var lives := LIVES
 var focus := false
@@ -1332,6 +1333,8 @@ var FV := {"graft": 0.025,             # sickness per graft (a laser's edge too)
 	"lean_max": 95.0,
 	"lean_rate": 70.0,
 	"cage": 1.0,                         # the Ossuary opens with the rib cage; 0 = the bone curtain
+	"hand": 1.0,                         # spearhead rows write the closing hand; 0 = their loose fans
+	"mercy": 6.0,                        # s after a comeback: ink to ride, no red from the patterns that can choose. 0 = off
 	"carry": 0.0,                        # s: the longest a throw made while riding keeps the ride and its gun alive. Off: 12 games on fresh seeds showed no gain over plates coming home (5.0 = on)
 	"reach": 7.0}                        # px the ring opens while riding
 var fv_band := [[0.0, 0], [0.0, 0], [0.0, 0]]      # seconds alive and deaths in each third of the bar, for the bot's report
@@ -1603,8 +1606,10 @@ func _tick_player(dt: float) -> void:
 			inv = INVULN
 			enter_t = ENTRY
 			pos = Vector2(START.x, 670)
+			if fever_on: mercy_t = FV.mercy
 		return
 	inv = maxf(0.0, inv - dt)
+	mercy_t = maxf(0.0, mercy_t - dt)
 	focus = (in_focus and not no_focus) or hold_focus
 	if focus_at >= 0.0: focus = t >= focus_at
 	hvk = move_toward(hvk, 1.0 if focus else 0.0, dt / 0.2)
@@ -3105,7 +3110,7 @@ func _check(name: String, ok: bool) -> void:
 	if not ok: _fails += 1
 
 func _reset() -> void:
-	carry_tier = 0; carry_end = 0.0; kill_pop = null; kill_at = -9.0
+	mercy_t = 0.0; carry_tier = 0; carry_end = 0.0; kill_pop = null; kill_at = -9.0
 	shots.clear(); foes.clear(); bolts.clear(); shards.clear(); lasers.clear(); parts.clear(); cores.clear()
 	if blasts != null: blasts.clear()
 	medals.clear(); coins.clear(); pickups.coin_n = 0; medal_lv = 0; mrng.seed = 1789; popups.clear(); fire_hold = 0.0; atk = {}; atk_done = {}; atk_log = []; rec_t = -1.0; _boss_seen = null; _boss_paid = false; last_boss_bonus = 0

@@ -111,7 +111,7 @@ func _helix(st, s: Dictionary, e, dt: float, period: float, spd: float) -> void:
 		var past: float = signf(dx) * maxf(0.0, absf(dx) - (AMP + 13.0))
 		# and since Dec 23 it does not stop beside you, it comes for you: a ship parked outside finds the strand crossing its lane,
 		# lean_in px inside the bend (0 = as it was). Nearly half the duel was spent out there with nothing to graft
-		if g.FV.lean_in > 0.0 and absf(dx) > AMP + 4.0: past = signf(dx) * (absf(dx) - (AMP - g.FV.lean_in))
+		if g.FV.lean_in > 0.0 and g.mercy_t <= 0.0 and absf(dx) > AMP + 4.0: past = signf(dx) * (absf(dx) - (AMP - g.FV.lean_in))
 		var fall: float = maxf(0.8, (g.pos.y - y0) / v)
 		s.ax = move_toward(float(s.get("ax", 0.0)), clampf(past / fall, -g.FV.lean_max, g.FV.lean_max), g.FV.lean_rate * dt)
 		ax = s.ax
@@ -120,7 +120,7 @@ func _helix(st, s: Dictionary, e, dt: float, period: float, spd: float) -> void:
 	# only where the strands cross, so the echo unspools from the line it belongs to and nothing already on screen changes
 	if int(floor(a0 / PI)) != int(s.get("half", -1)):
 		s.half = int(floor(a0 / PI))
-		s.band = g.fever_band() if g.fever_on and g.FV.echo > 0.0 else 0
+		s.band = g.fever_band() if g.fever_on and g.FV.echo > 0.0 and g.mercy_t <= 0.0 else 0
 		if g.mode == "bot" and g.fever_on: print("GUNSHIP sick %.2f plates %d band %d" % [g.heat, g.plate_count(), s.band])
 	while s.nt <= 0.0:
 		s.nt += 9.0 / v
@@ -156,6 +156,7 @@ func _helix(st, s: Dictionary, e, dt: float, period: float, spd: float) -> void:
 	s.rt = s.get("rt", 0.9) - dt
 	if s.rt <= 0.0:
 		s.rt += period * (0.25 if int(s.band) > 1 else 0.5)
+		if g.mercy_t > 0.0: return      # just back from a death: ink to ride, no blade
 		s.gap = -s.gap if s.gap != 0.0 else -0.36
 		var x := -AMP + 20.0
 		while x <= AMP - 20.0:

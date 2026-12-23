@@ -526,6 +526,7 @@ func _rib(sd: float, axis: float, v: float) -> void:
 		last = b
 
 func _rib_bar(axis: float, v: float, door: float) -> void:
+	if g.mercy_t > 0.0: return
 	var y: float = at(MOUTH[0], MOUTH[1]).y - 20.0
 	for i in 12:
 		var x := -71.5 + 13.0 * i
