@@ -1318,6 +1318,7 @@ var FV := {"graft": 0.025,             # sickness per graft (a laser's edge too)
 	"lean": 1.0,                         # the Gunship's page tips after a ship parked outside it
 	"tempo": 1.2,                        # how much quicker the Ossuary goes round its attacks
 	"ride": 1.0,                         # the long ride in place of the braid (stage.gd long_ride)
+	"carry": 5.0,                        # s: the longest a throw made while riding keeps the ride and its gun alive (0 = off)
 	"reach": 7.0}                        # px the ring opens while riding
 var fv_band := [[0.0, 0], [0.0, 0], [0.0, 0]]      # seconds alive and deaths in each third of the bar, for the bot's report
 const SHAVE_R := 9.0
@@ -1651,6 +1652,7 @@ func kill_player() -> void:
 	chain_t = 0.0
 	streak = 0
 	streak_t = 0.0
+	carry_tier = 0
 	rel_held = false
 	weapons.reset_run()
 	# bullets clear only under a full white flash; heat never falls on a death (in Fever the sickness dies with the ship)
@@ -1800,6 +1802,26 @@ func _draw_threads(dt: float) -> void:
 			var z := 3.0 if j == 0 else (2.0 if j < 3 else 1.0)
 			draw_rect(Rect2((p - Vector2(z, z) / 2.0).round(), Vector2(z, z)), Color(GRAFT_PINK[0] if j < 2 else GRAFT_PINK[1], 1.0 - j * 0.12))
 
+# THE CARRY (Fever): a throw made while riding does not end the ride. Gold, medals, grafts and home plates keep it alive, and while
+# it lives the gun stays at the level it was thrown from. FV.carry seconds at most; death ends it
+var carry_tier := 0
+var carry_end := 0.0
+func carrying() -> bool: return fever_on and carry_tier > 0 and streak_t > 0.0 and t < carry_end
+
+func carry_start(n: int) -> void:
+	if not fever_on or FV.carry <= 0.0 or n < 6 or ride() <= 0.0: return
+	var k: int = weapons.plate_tier()              # plates really worn, never a carried level
+	if carrying() and k < carry_tier: return       # a small second throw cannot renew a big one
+	carry_tier = k
+	carry_end = t + FV.carry
+	streak_t = STREAK_TIME
+	stats["carries"] = int(stats.get("carries", 0)) + 1
+
+func ride_feed(medal: bool) -> void:
+	if not carrying(): return
+	if medal: bump_streak()
+	else: streak_t = maxf(streak_t, STREAK_TIME)   # gold holds the ride, it never raises it
+
 func bump_streak() -> void:
 	streak += 1
 	streak_t = STREAK_TIME
@@ -1808,6 +1830,7 @@ func end_streak() -> void:
 	if streak >= 8: add_score(100.0 * streak * chain_mult())
 	streak = 0
 	streak_t = 0.0
+	carry_tier = 0
 
 func release(all: bool) -> void:
 	if not alive or enter_t > 0.0: return
@@ -1824,6 +1847,7 @@ func release(all: bool) -> void:
 			if list.size() > 0: break
 	if list.is_empty(): return
 	var n := list.size()
+	carry_start(n)
 	rot_t = 0.0
 	cue_n = 0
 	var rk := n / 36.0
@@ -1891,7 +1915,7 @@ func release(all: bool) -> void:
 	# a gold blast disc under the ring, a glow left at its full reach, a shake and a hit stop that grow with the plates
 	shock(pos.x, pos.y, 0.5 + n / 30.0, 0.5 + n / 60.0)
 	rumble(0.35 + n * 0.02, 0.1 + n * 0.025, 0.14 + n * 0.008)
-	shake = maxf(shake, 0.05 + n * 0.006)
+	if not fever_on: shake = maxf(shake, 0.05 + n * 0.006)      # house rule: the screen shakes for boss deaths and hits on you, nothing else
 	stop_t = maxf(stop_t, (0.03 + n * 0.003) if not fever_on else minf(0.12, (0.03 + n * 0.0015) * (1.0 + 0.5 * hv.h)))      # a sick throw lands heavier: the same freeze, up to half as long again
 	if n >= 6: flash = maxf(flash, minf(0.28, 0.06 + n * 0.006))
 	stats.releases += 1
@@ -1928,11 +1952,11 @@ func overgrowth(x: float, y: float) -> int:
 			"s": fxr.randf_range(2.4, 4.6), "hue": i % 4})
 	og_fx = {"x": x, "y": y, "t": 0.0, "petals": petals}
 	flash = maxf(flash, 0.45)
-	shake = maxf(shake, 0.75)
+	if not fever_on: shake = maxf(shake, 0.75)
 	og_wave(x, y, 2.2, 0.9)
 	stage.later(0.14, func():
 		og_wave(x, y, 1.6, 0.8)
-		shake = maxf(shake, 0.5))
+		if not fever_on: shake = maxf(shake, 0.5))
 	stage.later(0.32, func(): og_wave(x, y, 1.2, 0.7))
 	for i in 70:
 		var a := fxr.randf() * TAU
@@ -2345,6 +2369,7 @@ func damage(f: Foe, d: float) -> void:
 			for c in [16, 8, 4]: _hv["k%d" % c] += plain * (1.0 if part_of else float(mini(c, 1 << mini(_hv.n, 8))))
 			_hv_kill(f, paid)
 		elif f.big or f == boss or paid >= 500: popup(f.x - 40.0, f.y - 6.0, str(paid), C_BONE)
+		var m0: int = medals.size()      # before the wipe drops its own, so a sick throw is paid on those too
 		if f.form != null:
 			f.form.k += 1
 			if f.form.k >= f.form.n:
@@ -2358,7 +2383,6 @@ func damage(f: Foe, d: float) -> void:
 			if nb < 0:
 				# formation popcorn drops none of its own (the wipe pays); a boss part 6, a heavy 4, a loner 1
 				nb = 0 if f.form != null and not f.big else (6 if f.big and f.parent != null else (4 if f.big else 1))
-			var m0: int = medals.size()
 			drop_medals(f.x, f.y, nb, f.bud_spd if f.bud_spd > 0.0 else 110.0)
 			if fever_on and _hv != null:      # medals shaken loose by a sick throw keep its worth: throw, then dive for the gold
 				for i in range(m0, medals.size()): medals[i]["k"] = minf(3.0, _hv.sick)
@@ -2976,6 +3000,7 @@ func _check(name: String, ok: bool) -> void:
 	if not ok: _fails += 1
 
 func _reset() -> void:
+	carry_tier = 0; carry_end = 0.0
 	shots.clear(); foes.clear(); bolts.clear(); shards.clear(); lasers.clear(); parts.clear(); cores.clear()
 	if blasts != null: blasts.clear()
 	medals.clear(); coins.clear(); pickups.coin_n = 0; medal_lv = 0; mrng.seed = 1789; popups.clear(); fire_hold = 0.0; atk = {}; atk_done = {}; atk_log = []; rec_t = -1.0; _boss_seen = null; _boss_paid = false; last_boss_bonus = 0
@@ -3197,6 +3222,17 @@ func _run_fixtures() -> void:
 	_reset(); for i in 20: add_plate(pos.x - 30.0, pos.y)
 	heat = 0.5; chain = 0; release(false)
 	_check("Fever: a two-plate tap off a sick shell does not climb the chain", chain == 0)
+	# the carry
+	var car := []
+	for ridden in [0, 10]:
+		_reset(); for i in 36: add_plate(pos.x - 30.0, pos.y)
+		streak = ridden; streak_t = STREAK_TIME if ridden > 0 else 0.0
+		release(true); sim(STEP); car.append(weapons.tier())
+	for i in 40: ride_feed(false); sim(STEP)
+	car.append(weapons.tier())
+	for i in int(5.0 / STEP): ride_feed(false); sim(STEP)
+	car.append(weapons.tier())
+	_check("Fever: a throw made riding keeps its gun while gold feeds it, 5 s at most (%s)" % [car], car == [0, 3, 3, 0])
 	# plates come home, and the draw
 	var home_n := []
 	for sick in [0.3, 0.8]:

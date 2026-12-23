@@ -42,6 +42,7 @@ func _tick_coins(dt: float) -> void:
 			if d < 12.0:
 				g.add_score(c.v)
 				coin_n += 1
+				g.ride_feed(false)
 				g.stats.gold += 1
 				g.sfx.play("bio_coin", 0.45, 0.0, pow(2.0, minf(coin_n >> 3, 10) / 12.0), 35)
 				continue
@@ -211,6 +212,7 @@ func _catch_medal(b: Dictionary) -> void:
 	var s0 = g.score
 	g.popup(b.x - 40.0, b.y - 8.0, str(g.add_score(v)), MEDAL_FACE[b.tier])
 	g.stats.medals += 1
+	g.ride_feed(true)
 	g.stats.medal_score += g.score - s0
 	g.sfx.play("bio_medal%d" % b.tier, 0.95, 0.02, pow(2.0, minf(10, g.medal_lv) / 36.0), 40)
 	for i in 5:
