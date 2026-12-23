@@ -694,7 +694,7 @@ func spear_pair(x: float, o: Dictionary) -> void:
 # THE CLOSING HAND, Fever only (Dec 23, in place of the loose three-shot fans and dart pairs). Rigid needles draw straight lines. Each
 # spearhead writes one stroke at the place where you are, timed so every finger arrives together, 14 px to its own side: hold still and
 # they close round you, all of it to graft, the thickest a throw will ever find it. Then the nearest one puts a red blade through the
-# middle, 0.45 s after the ink: step aside. Kill that one first and no blade comes. Very sick, a second blade crosses from the far side.
+# middle once the ink has passed: step aside. Kill that one first and no blade comes. Very sick, a second blade crosses from the far side.
 const HAND_T := 2.8
 var hand_pen = null
 func _hand() -> Dictionary:
@@ -730,7 +730,8 @@ func _hand_write(hd: Dictionary) -> void:
 				b.link = last[0]
 				last[0] = b)
 	if g.mercy_t > 0.0: return      # a ship that has just come back is offered ink and no blade
-	later(close - 1.2, func():
+	# the blade sets out so that it arrives 0.4 s after the last of the ink has gone by: laid over the ink it could not be seen
+	later(close - 1.65 + n * 10.0 * close / 350.0 + 0.4, func():
 		var L: Array = hd.ships.filter(func(e): return up.call(e))
 		if L.is_empty(): return
 		L.sort_custom(func(p, q): return absf(p.x - P.x) < absf(q.x - P.x))
