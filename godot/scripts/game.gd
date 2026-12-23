@@ -1321,6 +1321,8 @@ var FV := {"graft": 0.025,             # sickness per graft (a laser's edge too)
 	"tempo": 1.2,                        # how much quicker the Ossuary goes round its attacks
 	"ride": 1.0,                         # the long ride in place of the braid (stage.gd long_ride)
 	"gold": 3.0,                         # one wiped bullet in this many shows a coin (all are paid)
+	"medals": 0.0,                       # 1 = star medals fall, as in the normal game; 0 (Pat, Dec 23) = whatever would have dropped them pays at once, nothing to pick up, no climb to lose
+	"medal_pay": 770.0,                 # what one banked medal pays (times the sick throw's worth, as the medal did)
 	"carry": 0.0,                        # s: the longest a throw made while riding keeps the ride and its gun alive. Off: 12 games on fresh seeds showed no gain over plates coming home (5.0 = on)
 	"reach": 7.0}                        # px the ring opens while riding
 var fv_band := [[0.0, 0], [0.0, 0], [0.0, 0]]      # seconds alive and deaths in each third of the bar, for the bot's report
@@ -1367,7 +1369,7 @@ func _fever_rot(dt: float) -> void:
 var fv_live: Array = []
 func _fever_tally() -> void:
 	for h in fv_live:
-		if h.wiped < 6 and h.n < 2 and h.plates < 6: continue
+		if h.wiped < 6 and h.n < 2 and h.plates < 6 and h.paid < 5000: continue
 		h["shown"] = lerpf(float(h.get("shown", 0.0)), float(h.paid), 0.16) if h.left > 0 else float(h.paid)
 		var txt := ("x%.1f  +%d" % [h.sick, int(h.shown)]) if h.sick >= 1.5 else "+%d" % int(h.shown)
 		if not h.has("pop"):
@@ -2373,27 +2375,28 @@ func damage(f: Foe, d: float) -> void:
 		var dist := Vector2(f.x, f.y).distance_to(pos)
 		var pb: float = weapons.pb(dist)   # SHEAR's close kills pay more and reach further
 		var paid := add_score(f.value * pb * chain_mult() * _hv_mult(f))
+		var banked: bool = fever_on and FV.medals == 0.0
+		var bk: float = minf(3.0, _hv.sick) if fever_on and _hv != null else 1.0
 		if _hv != null:
 			var plain: float = paid / _hv_mult(f)
 			var part_of: bool = f == boss or (boss != null and f.parent != null)
 			for c in [16, 8, 4]: _hv["k%d" % c] += plain * (1.0 if part_of else float(mini(c, 1 << mini(_hv.n, 8))))
 			_hv_kill(f, paid)
-		elif f.big or f == boss or paid >= 500: popup(f.x - 40.0, f.y - 6.0, str(paid), C_BONE)
+		elif f.big or f == boss or paid >= 500: popup(f.x - 40.0, f.y - 6.0, str(paid + (int(FV.medal_pay) * _buds_of(f) if banked and f != boss else 0)), C_GOLD if banked else C_BONE)
 		var m0: int = medals.size()      # before the wipe drops its own, so a sick throw is paid on those too
 		if f.form != null:
 			f.form.k += 1
 			if f.form.k >= f.form.n:
 				var wp := add_score(f.form.n * f.form.per * chain_mult())   # the whole formation fell: wipe bonus
-				popup(f.x - 40.0, f.y - 16.0, "WIPE " + str(wp), C_GOLD)
 				stats.wipes += 1
-				drop_medals(f.x, f.y, mini(6, 2 + (int(f.form.n) >> 1)))   # and it pays its medals
+				var wn := mini(6, 2 + (int(f.form.n) >> 1))
+				if banked: wp += pickups.bank_medals(wn, bk)
+				else: drop_medals(f.x, f.y, wn)   # and it pays its medals
+				popup(f.x - 40.0, f.y - 16.0, "WIPE " + str(wp), C_GOLD)
 		if f != boss:   # a boss sheds its 22 when it finally comes apart (its family file)
-			var nb: int = f.buds
-			if (show != null and not f.big) or f.d.get("nodrop", false): nb = 0      # the showpiece keeps its screen clean
-			if nb < 0:
-				# formation popcorn drops none of its own (the wipe pays); a boss part 6, a heavy 4, a loner 1
-				nb = 0 if f.form != null and not f.big else (6 if f.big and f.parent != null else (4 if f.big else 1))
-			drop_medals(f.x, f.y, nb, f.bud_spd if f.bud_spd > 0.0 else 110.0)
+			var nb := _buds_of(f)
+			if banked: pickups.bank_medals(nb, bk)
+			else: drop_medals(f.x, f.y, nb, f.bud_spd if f.bud_spd > 0.0 else 110.0)
 			if fever_on and _hv != null:      # medals shaken loose by a sick throw keep its worth: throw, then dive for the gold
 				for i in range(m0, medals.size()): medals[i]["k"] = minf(3.0, _hv.sick)
 		if not fever_on: heat = minf(1.0, heat + 0.002)
@@ -2403,6 +2406,13 @@ func damage(f: Foe, d: float) -> void:
 			var a := -PI / 2 + (i - (drops - 1) / 2.0) * 0.5
 			fire(f.x, f.y, a + PI, 60.0, false, 0)
 		if f.dead and f.after_die.is_valid(): f.after_die.call(f)
+
+# how many medals a kill is worth (a boss sheds its own when it comes apart)
+func _buds_of(f: Foe) -> int:
+	if (show != null and not f.big) or f.d.get("nodrop", false): return 0      # the showpiece keeps its screen clean
+	if f.buds >= 0: return f.buds
+	# formation popcorn drops none of its own (the wipe pays); a boss part 6, a heavy 4, a loner 1
+	return 0 if f.form != null and not f.big else (6 if f.big and f.parent != null else (4 if f.big else 1))
 
 var sim_n := 0
 func _tick_shots(dt: float) -> void:
@@ -3297,6 +3307,15 @@ func _run_fixtures() -> void:
 		for i in 300: sim(STEP)
 		cb_n.append(plate_count())
 	_check("Fever: pink wiped close by comes back as plates, a quarter of them at half sick, far pink never (%s)" % [cb_n], cb_n == [6, 0])
+	# no medals: the same points at once, nothing on the screen, and the switch brings them back
+	var md := []
+	for on in [0.0, 1.0]:
+		_reset(); FV.medals = on
+		var s0: float = score
+		drop_medals(180.0, 200.0, 4)
+		md.append([medals.size(), int(score - s0)])
+	FV.medals = 0.0; _reset()
+	_check("Fever: a kill pays its medals at once and drops none (%s)" % [md], md == [[0, int(4 * FV.medal_pay)], [4, 0]])
 	# a tapped plate never pays for itself, and a dead ship's plates stay lost
 	_reset(); add_plate(pos.x - 30.0, pos.y); heat = 1.0
 	for i in 8: fire(pos.x - 16.0 + i * 4.0, pos.y - 45.0, -PI / 2.0, 1.0, false, 0)
@@ -4186,7 +4205,7 @@ func _draw() -> void:
 	_hud_txt(font, Vector2(W - 66, 22), "INFECTION  x%.1f" % (fever_mult() if fever_on else heat_score()), 7, C_HUD)
 	_draw_wisps()
 	_hud_txt(font, Vector2(W - 66, 32), "GUN LV %d" % weapons.tier(), 7, Color(C_HUD, 0.8))
-	_hud_txt(font, Vector2(W - 66, 42), "MEDAL %d" % pickups.BUD_V[medal_lv], 7, Color(C_GOLD, 0.8))
+	if not fever_on or FV.medals != 0.0: _hud_txt(font, Vector2(W - 66, 42), "MEDAL %d" % pickups.BUD_V[medal_lv], 7, Color(C_GOLD, 0.8))
 	if look_t > 0.0: draw_string(font, Vector2(W - 66, 54), LOOKS[look], HORIZONTAL_ALIGNMENT_LEFT, -1, 7, Color(C_HUD, minf(1.0, look_t * 2.0)))
 	if boss != null and not boss.gone and not (boss.dead and not boss.dying):
 		# boss bar: health under the name

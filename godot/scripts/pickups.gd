@@ -153,7 +153,23 @@ const MEDAL_SPIN := 16
 
 func medal_tier(lv: int) -> int: return 2 if lv >= 8 else (1 if lv >= 4 else 0)
 
+# Fever without medals (Pat, Dec 23): the kill pays what its medals would have, at once. A boss's 22 come through drop_medals
+func bank_medals(n: int, k: float = 1.0) -> int:
+	if n <= 0: return 0
+	var v: int = g.add_score(g.FV.medal_pay * n * k)
+	g.stats.medals += n
+	g.stats.medal_score += v
+	g.stats["medal_units"] = float(g.stats.get("medal_units", 0.0)) + n * k
+	if g._hv != null: g._hv.paid += v      # a throw's number over the ship counts it, and its kills already climb in sound
+	elif n >= 2: g.sfx.play("bio_medal%d" % (2 if n >= 14 else (1 if n >= 4 else 0)), 0.7, 0.0, pow(2.0, minf(10.0, g.chain) / 12.0), 60)      # the medal's chime, rising with the Chain
+	return v
+
 func drop_medals(x: float, y: float, n: int, spd: float = 110.0) -> void:
+	if g.fever_on and g.FV.medals == 0.0:
+		var v := bank_medals(n)
+		if v > 0: g.popup(x - 40.0, y - 26.0, str(v), Color8(255, 204, 34))
+		return
+	g.stats["medals_out"] = int(g.stats.get("medals_out", 0)) + n
 	for i in n:
 		var a = g.mrng.randf_range(-PI * 0.95, -PI * 0.05)
 		var s = g.mrng.randf_range(40.0, spd) if n > 1 else g.mrng.randf_range(10.0, 40.0)
@@ -164,6 +180,7 @@ func drop_medals(x: float, y: float, n: int, spd: float = 110.0) -> void:
 func _tick_medals(dt: float) -> void:
 	if medals.is_empty(): return
 	var home: bool = g.clear_t >= 0.0          # the stage is won: every medal left flies home
+	g.stats["medals_live"] = maxi(int(g.stats.get("medals_live", 0)), medals.size())
 	var keep := []
 	for b in medals:
 		b.t += dt
@@ -202,6 +219,7 @@ func _tick_medals(dt: float) -> void:
 			if g.medal_lv >= 2 and (g.t - reset_cue_at > 4.0 or g.t < reset_cue_at):
 				reset_cue_at = g.t
 				g.popup(g.pan + g.W - 88.0, 88.0, "MEDALS RESET", Color8(0xff, 0x80, 0x80))
+			g.stats["medals_lost"] = int(g.stats.get("medals_lost", 0)) + 1
 			g.medal_lv = 0                    # one lost: the climb starts over
 			continue
 		keep.append(b)

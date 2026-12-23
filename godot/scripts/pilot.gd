@@ -262,6 +262,7 @@ func _pick_goal(n: int, _crowd_n: int, S: PackedFloat32Array, lag: float) -> voi
 			md = d
 			goal = q
 			goal_w = 0.018
+	for m in g.medals: if goal == Vector2(m.x, m.y): g.stats["medal_goal"] = float(g.stats.get("medal_goal", 0.0)) + 0.28      # seconds spent steering for a medal
 	var hint: Vector2 = g.show.lead(p) if g.show != null else Vector2.INF
 	if hint != Vector2.INF:
 		goal = hint + Vector2(rng.randfn(0.0, 1.5), rng.randfn(0.0, 4.0))
