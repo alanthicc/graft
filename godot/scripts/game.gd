@@ -2390,6 +2390,7 @@ func damage(f: Foe, d: float) -> void:
 				var wp := add_score(f.form.n * f.form.per * chain_mult())   # the whole formation fell: wipe bonus
 				stats.wipes += 1
 				var wn := mini(6, 2 + (int(f.form.n) >> 1))
+				if fever_on and _hv != null: _hv.paid += wp      # the throw's number counts the wipe it made
 				if banked: wp += pickups.bank_medals(wn, bk)
 				else: drop_medals(f.x, f.y, wn)   # and it pays its medals
 				popup(f.x - 40.0, f.y - 16.0, "WIPE " + str(wp), C_GOLD)
@@ -3316,6 +3317,31 @@ func _run_fixtures() -> void:
 		md.append([medals.size(), int(score - s0)])
 	FV.medals = 0.0; _reset()
 	_check("Fever: a kill pays its medals at once and drops none (%s)" % [md], md == [[0, int(4 * FV.medal_pay)], [4, 0]])
+	# and each event credits once: a formation wiped by a sick throw, a boss part, a boss coming apart (its 22 never took the sick bonus)
+	var ev := []
+	for kind in ["wipe", "part", "boss"]:
+		_reset(); heat = 1.0; _hv = _hv_new(0) if kind != "boss" else null
+		var k3: float = minf(3.0, _hv.sick) if _hv != null else 1.0
+		var s2: int = int(score)
+		var m2: int = stats.medal_score
+		var units := 22
+		if kind == "boss": drop_medals(180.0, 200.0, 22, 170.0)
+		elif kind == "wipe":
+			var fm := {"k": 0, "n": 4, "per": 100}
+			for i in 4:
+				var pf := new_foe("bio_seed", 120.0 + i * 30.0, 150.0, 1.0, 100)
+				pf.form = fm; damage(pf, 5.0)
+			units = 4
+		else:
+			var hull := new_foe("bio_seed", 180.0, 120.0, 50.0, 100)
+			var part := new_foe("bio_seed", 180.0, 150.0, 1.0, 100)
+			part.big = true; part.parent = hull; damage(part, 5.0)
+			units = 6
+		var whole: bool = _hv == null or int(_hv.paid) == int(score) - s2      # the throw's number is all of the score, once
+		ev.append([kind, int(stats.medal_score) - m2 == int(FV.medal_pay * units * k3), whole, medals.is_empty()])
+		_hv = null
+	_reset()
+	_check("Fever: a sick wipe, a boss part and a boss each bank once, and the throw's number is the whole of it (%s)" % [ev], ev.all(func(e): return e[1] and e[2] and e[3]))
 	# a tapped plate never pays for itself, and a dead ship's plates stay lost
 	_reset(); add_plate(pos.x - 30.0, pos.y); heat = 1.0
 	for i in 8: fire(pos.x - 16.0 + i * 4.0, pos.y - 45.0, -PI / 2.0, 1.0, false, 0)
