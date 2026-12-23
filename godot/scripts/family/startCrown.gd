@@ -129,6 +129,7 @@ func _in_field(o) -> bool:
 	return o.x > FL + 16.0 and o.x < FR - 16.0 and o.y > 36.0 and o.y < 580.0
 
 func _part(kind: String, side: int, hp: float, r: float, value: int, posfn: Callable, availfn: Callable, gone: Callable):
+	if g.fever_on and g.FV.adm > 0.0: hp *= g.FV.adm_hp
 	var o = g.new_foe("adm_" + kind, 0.0, 0.0, hp, value)
 	o.parent = e
 	o.touch = false
@@ -288,6 +289,10 @@ func _act2(dt: float) -> void:
 	if not shield and sec == "chest": door_open = minf(1.0, door_open + dt * 0.8)
 	if e.tt < 2.2: return
 	_flank(dt)
+	if g.fever_on and g.FV.adm > 0.0:
+		_phrases(dt, rd)
+		if chest_t > 85.0: _act3_start()
+		return
 	var hot: bool = (sec == "port" and batts[0].dead) or (sec == "stbd" and batts[1].dead)
 	# births: the open bay pours seed pods in threes
 	st.every(e, "birth", 1.8 if hot else (2.0 if sec == "stbd" else 2.2), 0.6, func():
@@ -372,6 +377,99 @@ func _act2(dt: float) -> void:
 			for sd in [-1.0, 1.0]: _spear(f.x + sd * 13.0, f.y - 6.0, a + sd * 0.09, 258.0)
 			if low: _spear(f.x, f.y - 2.0, a, 258.0))
 	if chest_t > 85.0: _act3_start()
+
+# FEVER: HE SPEAKS IN PHRASES (Dec 23; the panel's first note: "looks the grandest and plays the smallest"). The normal fight runs
+# up to nine attacks on nine clocks. Here one drawing is written at a time, in one order you can learn:
+#   ink to ride  ->  something to throw at  ->  one red blade
+# Only attacks he already has, nothing added but a squadron he already calls from the walls. His art is untouched. FV.adm 0 = the old fight.
+var ph_key := ""
+var ph_t := 0.0
+var ph_i := 0          # next beat of the phrase
+var ph_n := 0          # phrases spoken in this section
+
+func _phrases(dt: float, rd: bool) -> void:
+	for s in sweeps:      # a beam leaves his face, wherever the face has gone
+		var f := face_pos()
+		s.x = f.x; s.y = f.y
+	var key := sec + ("_open" if rd else "")
+	if key != ph_key:
+		ph_key = key; ph_t = 0.0; ph_i = 0; ph_n = 0; ret = {}; curt = {}
+	if ph_i == 0 and absf(SEC_X[sec] - e.x) > 24.0: return      # he settles first
+	if rd and not (face != null and face.d.avail): return
+	_reticle(dt, face_pos(), 9999.0)
+	var side := -1 if sec == "port" else 1
+	var sick: float = g.heat
+	var beats: Array
+	var long := 7.0
+	if sec != "chest":
+		beats = [
+			[0.5, func(): _crossing_lanes(side)],                     # the corridor, and its red lance 2.7 s in
+			[3.6, func(): _brood(side, 6 if sick < 0.5 else 8)],      # the bay empties in one go: the pack
+			[5.2, _ribbon_pair]]
+	elif not rd:
+		long = 7.6
+		beats = [
+			[0.3, func():
+				scissor_n += 1
+				_scissor_bloom(1.0 if scissor_n % 2 == 1 else -1.0)],
+			[3.4, func(): _squadron(6 if sick < 0.5 else 8)],
+			[4.4, _ribbon_pair],
+			[5.2, func(): ret = {"st": "track", "t": 1.0, "a": PI / 2.0}]]      # tracks, freezes, then the lance
+	else:
+		long = 8.0
+		beats = [
+			[0.3, _tears],
+			[3.2, func(): _squadron(6 if sick < 0.5 else 8)],
+			[4.4, func():      # here the beam is the blade, alone, once the tears have fallen
+				sweep_n += 1
+				var dir := 1.0 if sweep_n % 2 == 1 else -1.0
+				var f := face_pos()
+				var src := {"x": f.x, "y": f.y, "dead": false, "gone": false}
+				sweeps.append(src)
+				g.laser(src, 0.0, 0.0, PI / 2.0 - dir * 0.62, dir * 0.21, 1.25, 2.3, 3.2, false)]]      # wall to the middle and no further: the other half is the door, and it changes sides
+	ph_t += dt
+	if ph_i < beats.size() and ph_t >= beats[ph_i][0]:
+		beats[ph_i][1].call()
+		ph_i += 1
+	if ph_t >= long:
+		ph_t = 0.0; ph_i = 0; ph_n += 1
+
+# the open mask weeps: the old face spiral's sway, written as strokes and not as loose drops. Three streams once he is nearly done
+func _tears() -> void:
+	var arms := 3 if face.hp < face.hp0 * 0.4 else 2
+	for j in 26:
+		st.later(j * 0.095, func():
+			if not _alive_act(2) or face == null or face.dead: return
+			var f := face_pos()
+			face_a += 0.166
+			for i in arms: g.fire(f.x, f.y + 20.0, PI / 2.0 + sin(face_a + i * TAU / arms) * 0.72, 92.0, false, 1))
+
+func _ribbon_pair() -> void:
+	var c := chest_pos()
+	var a: float = g.aim(c.x, c.y)
+	for s in [-1.0, 1.0]: _ribbon(s * 16.0, c.y - e.y + 14.0, a + s * 0.34, 142.0, 18, 0.055, s * 2.6, 3.4)
+
+func _brood(side: int, n: int) -> void:
+	var o = bays[0 if side < 0 else 1]
+	if o.dead or not o.d.avail:
+		_squadron(n)
+		return
+	if ph_n >= 6: return      # an empty bay: sparing it to farm its pods ends after six phrases
+	for i in n:
+		st.later(int(i / 3.0) * 0.3, func():
+			if o.dead or act != 2 or die_t >= 0.0: return
+			var q = st.pod(o.x + (i % 3 - 1) * 34.0, 104.0, 0.0, 5.0, 480.0)
+			q.y = o.y + 18.0)
+
+# his escort crosses in one tight line above you, wall to wall. It does not fire: it is what your shell is for
+func _squadron(n: int) -> void:
+	var side := 1.0 if ph_n % 2 == 0 else -1.0
+	var mid: float = clampf(g.pos.x, 60.0, 300.0)
+	var path := func(q: float) -> Vector2:
+		var u := clampf(q / 3.4, 0.0, 1.0)
+		return Vector2(mid - side * 300.0 * (1.0 - 2.0 * u), 70.0 + 210.0 * sin(u * PI))
+	if ph_n >= 6: return
+	for i in n: st.flier(path, 3.4, i * 0.17)
 
 func _crossing_lanes(side: int) -> void:
 	var idx := 0 if side < 0 else 1
@@ -475,7 +573,7 @@ func _act3_start() -> void:
 	e.x = 180.0
 	e.y = 210.0
 	e.invuln = false
-	e.hp = HP.heart
+	e.hp = HP.heart * (g.FV.adm_hp if g.fever_on and g.FV.adm > 0.0 else 1.0)
 	e.hp0 = e.hp
 	e.boxes = [Vector3(0, 0, 34)]
 	ring_t = 2.0

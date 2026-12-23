@@ -88,6 +88,7 @@ class Shot:
 	var go_max: float = 0.0
 	var av: float = 0.0                # turn: heading turns av rad/s until age av_t (lattice, petals)
 	var av_t: float = 99.0
+	var wait := 0.0                    # Fever: seconds it still creeps out of the muzzle (FV.fair)
 	# written strokes: live figures (Pat, Dec 22 10:09 AM: "the bullets feel static ... they dont have any life").
 	# fig: the shape it belongs to, {x, y, rot, k}, moved as one by whoever wrote it; fr, fa its place in it
 	# hw: it winds round a falling axis: x = hcx + hr * sin(ha + hw * age)
@@ -1324,6 +1325,9 @@ var FV := {"graft": 0.025,             # sickness per graft (a laser's edge too)
 	"gold": 3.0,                         # one wiped bullet in this many shows a coin (all are paid)
 	"medals": 0.0,                       # 1 = star medals fall, as in the normal game; 0 (Pat, Dec 23) = whatever would have dropped them pays at once, nothing to pick up, no climb to lose
 	"medal_pay": 770.0,                 # what one banked medal pays (times the sick throw's worth, as the medal did)
+	"adm": 1.0,                          # 1 = the Admiral speaks in phrases, one drawing at a time; 0 = the old fight
+	"adm_hp": 1.15,                      # his hull and heart, times this: he fell in half the time once you could read him
+	"fair": 0.45,                        # s: a bullet that would reach you sooner than this leaves the muzzle slowly first, and cannot hit until it goes. 0 = off
 	"carry": 0.0,                        # s: the longest a throw made while riding keeps the ride and its gun alive. Off: 12 games on fresh seeds showed no gain over plates coming home (5.0 = on)
 	"reach": 7.0}                        # px the ring opens while riding
 var fv_band := [[0.0, 0], [0.0, 0], [0.0, 0]]      # seconds alive and deaths in each third of the bar, for the bot's report
@@ -2433,6 +2437,12 @@ func _tick_shots(dt: float) -> void:
 	var hit_player := false
 	var pops: Array[Shot] = []
 	for b in shots:
+		if b.wait > 0.0 and b.hw == 0.0 and b.hx == null and b.fig == null:
+			b.wait -= dt
+			b.x += b.vx * dt * 0.15
+			b.y += b.vy * dt * 0.15
+			keep.append(b)
+			continue
 		b.age += dt
 		if b.hx != null:
 			# the corkscrew: runs out along its heading while it twists round that line, the twist growing
@@ -2688,7 +2698,7 @@ func _tick_shards(dt: float) -> void:
 				_hv = s.hv
 				if f.hit_at.is_valid(): f.hit_at.call(f, s.x, s.y, s.dmg)
 				var dm: float = s.dmg
-				if fever_on and boss != null and boss.d.get("name", "") == "OSSUARY" and (f == boss or f.parent != null) and FV.skip > 0.0 and s.hv != null:
+				if fever_on and boss != null and (boss.d.get("name", "") == "OSSUARY" or (FV.adm > 0.0 and boss.d.get("name", "") == "THE PALE ADMIRAL")) and (f == boss or f.parent != null) and FV.skip > 0.0 and s.hv != null:
 					var took: Dictionary = s.hv.get_or_add("took", {})
 					dm = clampf(FV.skip * f.hp0 - float(took.get(f, 0.0)), 0.0, dm)
 					took[f] = float(took.get(f, 0.0)) + dm
@@ -2745,8 +2755,20 @@ func fire(x: float, y: float, a: float, spd: float, red: bool, look: int = -1) -
 		b.look = look
 	else:
 		b.look = 1 if spd >= 150.0 else (2 if spd <= 76.0 else 0)
+	if fever_on and FV.fair > 0.0 and alive and s > 1.0:
+		# one volley shares one wait, so a fan or a spear fired at point blank keeps its shape
+		var q := Vector2(x, y)
+		if pb_n != sim_n or q.distance_squared_to(pb_p) > 1600.0:
+			pb_n = sim_n
+			pb_p = q
+			pb_w = clampf(FV.fair - maxf(0.0, q.distance_to(pos) - 6.0) / s, 0.0, FV.fair)
+		b.wait = pb_w
 	shots.append(b)
 	return b
+
+var pb_n := -1
+var pb_p := Vector2.ZERO
+var pb_w := 0.0
 
 func clear_shots() -> void:
 	# bullets clear only under a full white flash; each wiped bullet turns into a gold coin that hangs a moment,
@@ -3330,6 +3352,15 @@ func _run_fixtures() -> void:
 	FV.medals = 0.0; _reset()
 	_check("Fever: a kill pays its medals at once and drops none (%s)" % [md], md == [[0, int(4 * FV.medal_pay)], [4, 0]])
 	# and each event credits once: a formation wiped by a sick throw, a boss part, a boss coming apart (its 22 never took the sick bonus)
+	var close_n := []
+	for far in [30.0, 200.0]:
+		_reset(); fire(pos.x, pos.y - far, PI / 2.0, 260.0, true)
+		var hit_at := -1.0
+		for i in 120:
+			sim(STEP)
+			if not alive and hit_at < 0.0: hit_at = i * STEP
+		close_n.append(snappedf(hit_at, 0.05))
+	_check("Fever: a dart fired in your face takes 0.4 s or more to hurt, one from afar is as it was (%s)" % [close_n], close_n[0] >= 0.4 and close_n[0] < 0.7 and close_n[1] > 0.6 and close_n[1] < 0.85)
 	var hang := []
 	_reset(); for i in 24: add_plate(pos.x - 30.0, pos.y)
 	heat = 1.0
