@@ -1311,6 +1311,7 @@ var FV := {"graft": 0.025,             # sickness per graft (a laser's edge too)
 	"rot_every": 0.35,                   # a plate each
 	"skip": 0.35,                        # the most one throw may take from an Ossuary phase or part, so it is fought and not skipped
 	"back": 0.5,                         # A GOOD THROW PAYS YOU BACK: the most of a throw's plates that return, at full sickness (half as sick, half as many). 0 = none
+	"home_sick": 1.0,                    # how much of a graft's sickness a returning plate brings: 0 = it comes home clean
 	"home": 1.0,                         # 1 = a plate that kills returns
 	"near": 70.0,                        # px: pink wiped this close to you turns into a plate; 0 = never
 	"back_chain": 0.0,                   # n > 0: the chain climbs one for every n plates that return, in place of the 20/50/85% steps
@@ -1372,12 +1373,19 @@ func _fever_tally() -> void:
 		if h.wiped < 6 and h.n < 2 and h.plates < 6 and h.paid < 5000: continue
 		h["shown"] = lerpf(float(h.get("shown", 0.0)), float(h.paid), 0.16) if h.left > 0 else float(h.paid)
 		var txt := ("x%.1f  +%d" % [h.sick, int(h.shown)]) if h.sick >= 1.5 else "+%d" % int(h.shown)
+		# it stands while it counts, then goes: it used to hang on for two seconds over the lane you were dodging in
+		var grew: bool = int(h.paid) - int(h.get("seen", 0)) > maxi(500, int(h.paid) / 50)
+		if grew: h["seen"] = int(h.paid); h["quiet"] = 0.0
+		else: h["quiet"] = float(h.get("quiet", 0.0)) + STEP
+		if h.has("pop") and h.quiet > 0.9:
+			if grew: h.erase("pop")
+			else: continue
 		if not h.has("pop"):
 			popup(clampf(pos.x - 40.0, 0.0, W - 80.0), clampf(pos.y - 46.0, 60.0, H - 60.0), txt, C_GOLD)
 			popups[-1].append(8)
 			h["pop"] = popups[-1]
 		h.pop[2] = txt
-		h.pop[4] = -0.45
+		if h.quiet < 0.3: h.pop[4] = -0.3
 		h.pop[5] = 16 if h.paid >= 100000 else (12 if h.paid >= 20000 else 8)
 	fv_live = fv_live.filter(func(h): return h.left > 0)
 
@@ -2631,7 +2639,7 @@ func _plate_home(s: Shard, dt: float) -> bool:
 	s.y += s.vy * dt
 	if d > 20.0: return s.life > 0.0
 	if add_plate(s.x, s.y, false):
-		heat = minf(1.0, heat + FV.graft)
+		heat = minf(1.0, heat + FV.graft * FV.home_sick)
 		stats["came_home"] = int(stats.get("came_home", 0)) + 1
 		back_n += 1
 		if FV.back_chain > 0.0 and back_n % int(FV.back_chain) == 0:
