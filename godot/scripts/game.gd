@@ -1346,7 +1346,25 @@ func _fever_rot(dt: float) -> void:
 				stats["rotted"] = int(stats.get("rotted", 0)) + 1
 				return
 
+# the payout counts up over the ship from the moment you let go, while the plates are still landing. It used to appear when the last one
+# was spent, a second and a half after the thrill
+var fv_live: Array = []
+func _fever_tally() -> void:
+	for h in fv_live:
+		if h.wiped < 6 and h.n < 2: continue
+		h["shown"] = lerpf(float(h.get("shown", 0.0)), float(h.paid), 0.16) if h.left > 0 else float(h.paid)
+		var txt := ("x%.1f  +%d" % [h.sick, int(h.shown)]) if h.sick >= 1.5 else "+%d" % int(h.shown)
+		if not h.has("pop"):
+			popup(clampf(pos.x - 40.0, 0.0, W - 80.0), clampf(pos.y - 46.0, 60.0, H - 60.0), txt, C_GOLD)
+			popups[-1].append(8)
+			h["pop"] = popups[-1]
+		h.pop[2] = txt
+		h.pop[4] = -0.45
+		h.pop[5] = 16 if h.paid >= 100000 else (12 if h.paid >= 20000 else 8)
+	fv_live = fv_live.filter(func(h): return h.left > 0)
+
 func _fever_tick(dt: float) -> void:
+	_fever_tally()
 	_fever_rot(dt)
 	if FV.has("hold"): heat = FV.hold      # pictures only
 	if alive: fv_band[mini(2, int(heat * 3.0))][0] += dt
@@ -1476,8 +1494,6 @@ func _hv_done(h: Dictionary) -> void:
 	if fever_on:
 		if mode == "bot": print("FV %.2f %.3f %d %.0f %.1f %.0f %.0f %.0f %d %d" % [t, h.h, h.plates, h.base, h.wipe, h.k16, h.k8, h.k4, h.n, h.paid])
 		if h.n >= 2 or h.wiped >= 6:
-			popup(clampf(pos.x - 40.0, 0.0, W - 80.0), clampf(pos.y - 40.0, 60.0, H - 60.0), ("x%.1f  +%d" % [h.sick, h.paid]) if h.sick >= 1.5 else "+%d" % h.paid, C_GOLD)
-			popups[-1][4] = -0.7
 			var got: int = h.wiped + h.n * 3
 			if got >= 20: sfx.play("bio_medal2", 0.6 if got < 45 else 0.85, 0.0, 1.0 if got < 45 else 0.75)      # it lands, at two sizes
 		return
@@ -1500,6 +1516,14 @@ func _draw_popups() -> void:
 		var u: float = maxf(0.0, q[4]) / POP_LIFE
 		var a := minf(1.0, (1.0 - u) * 3.0)
 		var p := Vector2(round(q[0]), round(q[1] - 18.0 * u))
+		if q.size() > 5:      # Fever: what a throw brought in, big, over the ship (the blind panel: "the payoff is a tiny number")
+			var fs: int = q[5]
+			var w := 220
+			var o := Vector2(clampf(p.x + 40.0 - w / 2.0, pan + 4.0 - w / 2.0 + 40.0, pan + W - w / 2.0 - 44.0), p.y).round()
+			for d in [Vector2(-1, 0), Vector2(1, 0), Vector2(0, -1), Vector2(0, 1), Vector2(1, 2)]:
+				draw_string(font, o + d, q[2], HORIZONTAL_ALIGNMENT_CENTER, w, fs, Color(INK_C, a))
+			draw_string(font, o, q[2], HORIZONTAL_ALIGNMENT_CENTER, w, fs, Color(q[3], a))
+			continue
 		draw_string(font, p + Vector2(1, 1), q[2], HORIZONTAL_ALIGNMENT_CENTER, 80, 8, Color(INK_C, a))
 		draw_string(font, p, q[2], HORIZONTAL_ALIGNMENT_CENTER, 80, 8, Color(q[3], a))
 
@@ -1822,6 +1846,7 @@ func release(all: bool) -> void:
 	var R := 50.0 + 4.0 * n
 	if fever_on: R *= 1.0 + FV.big * hv.h      # clearing the room is the thrill, so the sick throw clears more of it (Pat, Dec 22 8:10 PM)
 	_halo_sweep(pos.x, pos.y, R * 0.65 + 4.0, hv)
+	if fever_on: fv_live.append(hv)
 	if hv != null: hv.left += 1            # the wave counts as one more plate, so its last bullets are in the payout
 	rel_waves.append({"a": 0.0, "R": R, "halo": n >= 6, "hv": hv})
 	guard_t = maxf(guard_t, 0.35 if not fever_on else 0.1 + 0.25 * minf(1.0, n / 12.0))      # one plate is not a whole shield
@@ -2870,7 +2895,7 @@ func _reset() -> void:
 	dim = 0.0; shake = 0.0; boss = null; plate = {}
 	for i in 3: rings[i].fill(null)
 	pos = START; alive = true; inv = 0.0; enter_t = 0.0; lives = LIVES; score = 0; extra_i = 0; chain = 0; streak = 0
-	heat = 0.0; rot_t = 0.0; stage.sour_n = 0; shell_k = 1.0; stage.enabled = false
+	heat = 0.0; rot_t = 0.0; fv_live.clear(); stage.sour_n = 0; shell_k = 1.0; stage.enabled = false
 	og_fx = {}; og_waves.clear(); og_ready = false; full_t = 0.0; victory = {}; rel_waves.clear(); guard_t = 0.0
 	rel_halos.clear(); shocks.clear(); stop_t = 0.0
 	buzz_n = 0; buzz_t = 0.0; buzz_bank = 0.0
@@ -3849,7 +3874,7 @@ func _draw() -> void:
 		if energy_on: energy.draw_seats()
 		# the graze ring (Pat, Dec 9; back by his ask Dec 18): a faint circle at the graft radius around the heart,
 		# flaring as a bullet enters it, so you can see where a seed gets caught
-		if victory.is_empty(): hunter._px_arc(round(pos.x), round(pos.y), graze_r(), 1 if ride() < 0.6 else 2, Color8(0xb8, 0xff, 0xcf).lerp(Color(GRAFT_PINK[1]), ride()) * Color(1, 1, 1, 0.3 + graze_flash * 0.55))
+		if victory.is_empty(): hunter._px_arc(round(pos.x), round(pos.y), graze_r(), 1 if ride() < 0.6 else 2, (C_GOLD if fever_on and plate_count() == 36 else Color8(0xb8, 0xff, 0xcf).lerp(Color(GRAFT_PINK[1]), ride())) * Color(1, 1, 1, 0.3 + graze_flash * 0.55 + (0.35 + 0.25 * sin(t * (7.0 if not og_ready else 14.0)) if fever_on and plate_count() == 36 else 0.0)))      # Fever: a full shell turns the ring gold and it beats: spend it
 		if not drawn and not blink:
 			var c := pos - SHIP_PIVOT
 			_spr("hv_fl%d" % (int(t * 20.0) % 2), c)
