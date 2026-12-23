@@ -17,6 +17,8 @@ var foc := false
 var rel_t := 0.0                       # the release key is down this much longer
 var was_alive := true
 var rel_wait := 0.0                    # no second throw before this time
+# how it spends plates, to test scoring rules: --style=tiny (any 6, at once), greedy (holds for a near-full shell), else as a person
+var style := ""
 var log_n := {"steps": 0, "plates": 0.0, "p6": 0, "p18": 0, "panic": 0, "throws": [], "deaths": []}
 const DIRS := [Vector2(0, 0), Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1), Vector2(0.7071, 0.7071), Vector2(-0.7071, 0.7071), Vector2(0.7071, -0.7071), Vector2(-0.7071, -0.7071)]
 const T1 := 0.2
@@ -25,6 +27,7 @@ const T2 := 0.45
 func _init(game, sk: float = 0.75) -> void:
 	g = game
 	skill = clampf(sk, 0.0, 1.0)
+	for a in OS.get_cmdline_user_args(): if a.begins_with("--style="): style = a.substr(8)
 
 func drive(dt: float) -> void:
 	if log_n.steps == 0: rng.seed = g.run_seed * 31 + 7
@@ -237,7 +240,13 @@ func _throw(n: int, crowd: int, danger: float) -> void:
 			log_n.throws.append("S%d/%d" % [n, crowd])
 		return
 	var boss_up: bool = g.boss != null and not g.boss.dead and not g.boss.dying and not g.boss.invuln
-	if (n >= 18 and crowd >= 4) or (n >= 30 and crowd >= 2) or (boss_up and n >= 24) or (n >= 8 and crowd >= 7):
+	if style == "tiny" and n >= 6:
+		rel_t = 0.05
+		rel_wait = g.t + 0.4
+		log_n.throws.append("%d/%d" % [n, crowd])
+		return
+	if style == "greedy" and not ((n >= 30 and crowd >= 3) or (n == 36 and (boss_up or g.heat > 0.95))): return
+	if (n >= 18 and crowd >= 4) or (n >= 30 and crowd >= 2) or (boss_up and n >= 24) or (n >= 8 and crowd >= 7) or style == "greedy":
 		rel_t = g.HOLD_ALL + 0.08
 		rel_wait = g.t + 1.2
 		log_n.throws.append("%d/%d" % [n, crowd])

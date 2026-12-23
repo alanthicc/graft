@@ -1274,8 +1274,8 @@ const POP_LIFE := 0.8
 # Grafting makes you strong and sick, throwing cures you and pays for how sick you got:
 #   - infection climbs only when you graft (not with time or kills); a close shave gives two plates and more of it
 #   - it brings what infection always brought, bigger formations and faster fire
-#   - a throw pays x1 clean to x4 at full, then cures by the plates thrown; every bullet its wave wipes pays too
-#   - enemies killed by one throw's plates pay x1, x2, x4, x8, then x16 (this was Harvest)
+#   - a throw pays x1 clean to x10 at full, then cures by the plates thrown; every bullet its wave wipes pays too
+#   - enemies killed by one throw's plates pay x1, x2, x4, then x8 (this was Harvest)
 #   - the graft note climbs the whole ride, a pulse quickens with the sickness, and the payout plays one rising run
 #   - a big sick throw buys a breath: nothing fires for 0.8 s. A death is a clean, empty ship
 # Off = the game exactly as it was. The showpiece keeps only the doubling (harvest_on).
@@ -1291,7 +1291,9 @@ var fv_step := 0
 var fv_t := 0.0
 var fv_pulse := 0.0
 
-func fever_mult() -> float: return 1.0 + 3.0 * heat
+# a curve, not a line: x1 clean, x1.6 at a quarter, x3.3 at half, x6.1 at three quarters, x10 full. On a line (x1 to x4) greed paid no
+# more than ordinary play in nine pilot runs (--style=tiny|greedy), Dec 22
+func fever_mult() -> float: return 1.0 + 9.0 * heat * heat
 
 func _fever_tick(dt: float) -> void:
 	fv_t -= dt
@@ -1321,17 +1323,19 @@ func _fever_graft(bx: float, by: float, close: bool) -> void:
 func _fever_wiped(n: int, hv: Dictionary) -> void:
 	if n == 0: return
 	hv.wiped += n
+	hv.wipe += n * chain_mult()
 	hv.paid += add_score(FEVER_WIPE * n * hv.sick * chain_mult())
 	fv_q = mini(FEVER_RUN.size(), fv_q + n)
 
 const HARVEST_CAP := 16
+const FEVER_CAP := 8                   # the doubling stops sooner there, or crowd size beats sickness
 const HARVEST_CHAIN := 3
 var harvest_on := false                # fixed at the start of a run
 var _hv = null                         # the throw whose plate is landing now
 var hv_log: Array = []                 # kills@time per throw, for the bot's report
 
 func _hv_new(full: int) -> Dictionary:
-	return {"n": 0, "paid": 0, "x": pos.x, "y": pos.y, "full": full, "left": 0, "sick": fever_mult() if fever_on else 1.0, "wiped": 0, "plates": 0}
+	return {"n": 0, "paid": 0, "x": pos.x, "y": pos.y, "full": full, "left": 0, "sick": fever_mult() if fever_on else 1.0, "wiped": 0, "plates": 0, "h": heat, "base": 0.0, "wipe": 0.0, "k16": 0.0, "k8": 0.0, "k4": 0.0}
 
 func _hv_kill(f: Foe, paid: int) -> void:
 	_hv.n += 1
@@ -1348,12 +1352,13 @@ func _hv_kill(f: Foe, paid: int) -> void:
 func _hv_mult(f: Foe) -> float:
 	if _hv == null: return 1.0
 	if f == boss or (boss != null and f.parent != null): return _hv.sick
-	return float(mini(HARVEST_CAP, 1 << mini(_hv.n, 8))) * _hv.sick
+	return float(mini(FEVER_CAP if fever_on else HARVEST_CAP, 1 << mini(_hv.n, 8))) * _hv.sick
 
 # a throw's last plate is spent: one gold number says what it brought in
 func _hv_done(h: Dictionary) -> void:
 	hv_log.append(("%d@%.1f" % [h.n, t]) if not fever_on else "%dp x%.1f %dk %db +%d@%.1f" % [h.plates, h.sick, h.n, h.wiped, h.paid, t])
 	if fever_on:
+		if mode == "bot": print("FV %.2f %.3f %d %.0f %.1f %.0f %.0f %.0f %d %d" % [t, h.h, h.plates, h.base, h.wipe, h.k16, h.k8, h.k4, h.n, h.paid])
 		if h.n >= 2 or h.wiped >= 6:
 			popup(clampf(pos.x - 40.0, 0.0, W - 80.0), clampf(pos.y - 40.0, 60.0, H - 60.0), "+%d" % h.paid, C_GOLD)
 			popups[-1][4] = -0.7
@@ -1676,8 +1681,9 @@ func release(all: bool) -> void:
 	buzz_n = 0
 	if fever_on:
 		hv.plates = n
+		hv.base = value * chain_mult()
 		hv.paid += add_score(value * hv.sick * chain_mult())
-		if n >= 18 and hv.sick >= 2.5: fire_hold = maxf(fire_hold, 0.8)
+		if n >= 18 and hv.h >= 0.5: fire_hold = maxf(fire_hold, 0.8)
 		heat = maxf(0.0, heat - FEVER_CURE * n)
 		fv_step = 0
 	else: add_score(value * chain_mult())
@@ -2121,7 +2127,11 @@ func damage(f: Foe, d: float) -> void:
 		var dist := Vector2(f.x, f.y).distance_to(pos)
 		var pb: float = weapons.pb(dist)   # SHEAR's close kills pay more and reach further
 		var paid := add_score(f.value * pb * chain_mult() * _hv_mult(f))
-		if _hv != null: _hv_kill(f, paid)
+		if _hv != null:
+			var plain: float = paid / _hv_mult(f)
+			var part_of: bool = f == boss or (boss != null and f.parent != null)
+			for c in [16, 8, 4]: _hv["k%d" % c] += plain * (1.0 if part_of else float(mini(c, 1 << mini(_hv.n, 8))))
+			_hv_kill(f, paid)
 		elif f.big or f == boss or paid >= 500: popup(f.x - 40.0, f.y - 6.0, str(paid), C_BONE)
 		if f.form != null:
 			f.form.k += 1
