@@ -1370,7 +1370,7 @@ func _fever_rot(dt: float) -> void:
 var fv_live: Array = []
 func _fever_tally() -> void:
 	for h in fv_live:
-		if h.wiped < 6 and h.n < 2 and h.plates < 6 and h.paid < 5000: continue
+		if h.wiped < 6 and h.n < 2 and h.plates < 6 and h.paid < 500: continue
 		h["shown"] = lerpf(float(h.get("shown", 0.0)), float(h.paid), 0.16) if h.left > 0 else float(h.paid)
 		var txt := ("x%.1f  +%d" % [h.sick, int(h.shown)]) if h.sick >= 1.5 else "+%d" % int(h.shown)
 		# it stands while it counts, then goes: it used to hang on for two seconds over the lane you were dodging in
@@ -1381,7 +1381,7 @@ func _fever_tally() -> void:
 			if grew: h.erase("pop")
 			else: continue
 		if not h.has("pop"):
-			popup(clampf(pos.x - 40.0, 0.0, W - 80.0), clampf(pos.y - 46.0, 60.0, H - 60.0), txt, C_GOLD)
+			popup(clampf(pos.x - 40.0, 0.0, W - 80.0), clampf(pos.y - 84.0, 60.0, H - 60.0), txt, C_GOLD)
 			popups[-1].append(8)
 			h["pop"] = popups[-1]
 		h.pop[2] = txt
@@ -2292,7 +2292,7 @@ func _hud_backs() -> void:
 	draw_set_transform(Vector2.ZERO)
 	_hud_back(6, 14, f.get_string_size(str(score), HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x, 9)
 	_hud_back(6, 26, 110.0, 7)
-	for y in [22, 32, 42]: _hud_back(W - 66, y, 58.0 if y == 22 else 42.0, 6)
+	for y in ([22, 32] if fever_on and FV.medals == 0.0 else [22, 32, 42]): _hud_back(W - 66, y, 58.0 if y == 22 else 42.0, 6)
 	if boss != null and not boss.gone and not (boss.dead and not boss.dying):
 		_hud_back(70, 40, f.get_string_size(str(boss.d.get("name", "")), HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x, 7)
 	var nm: String = str(atk_done.name) if not atk_done.is_empty() else (str(atk.name) if not atk.is_empty() and boss != null and not boss.dead else "")
@@ -2390,7 +2390,9 @@ func damage(f: Foe, d: float) -> void:
 			var part_of: bool = f == boss or (boss != null and f.parent != null)
 			for c in [16, 8, 4]: _hv["k%d" % c] += plain * (1.0 if part_of else float(mini(c, 1 << mini(_hv.n, 8))))
 			_hv_kill(f, paid)
-		elif f.big or f == boss or paid >= 500: popup(f.x - 40.0, f.y - 6.0, str(paid + (int(FV.medal_pay) * _buds_of(f) if banked and f != boss else 0)), C_GOLD if banked else C_BONE)
+		else:
+			var full: int = paid + (int(FV.medal_pay) * _buds_of(f) if banked and f != boss else 0)
+			if f.big or f == boss or paid >= 500: popup(f.x - 40.0, f.y - 6.0, str(full), C_GOLD if full > paid else C_BONE)
 		var m0: int = medals.size()      # before the wipe drops its own, so a sick throw is paid on those too
 		if f.form != null:
 			f.form.k += 1
@@ -2628,6 +2630,7 @@ var homing: Array[Shard] = []
 var back_n := 0                        # plates returned since the last throw
 func _plate_home(s: Shard, dt: float) -> bool:
 	if not alive or not victory.is_empty(): return false
+	if s.t < 0.0: return true      # still hanging, even right on top of you
 	var dx := pos.x - s.x
 	var dy := pos.y - s.y
 	var d := maxf(1.0, sqrt(dx * dx + dy * dy))
@@ -2692,11 +2695,12 @@ func _tick_shards(dt: float) -> void:
 					if dm <= 0.0:      # the rest ring off its armour, seen and heard; they still clear the room
 						sfx.play("sx_armor_deflect", 0.5, 0.05, 0.9, 60)
 						spark(s.x, s.y, 5, C_BONE, 150.0)
+				var stood: bool = not f.dying      # a boss does not die, it starts to come apart: that plate comes home too
 				damage(f, dm)
 				_hv = null
 				splash(s.x, s.y, s.vx, s.vy, SPLASH_CYAN, true)
 				hit = true
-				if fever_on and f.dead: _send_home(s, f)
+				if fever_on and (f.dead or (stood and f.dying)): _send_home(s, f)
 				break
 		if s.home: keep.append(s)
 		elif not hit and s.life > 0.0 and s.y > -40.0 and s.y < H + 40.0: keep.append(s)
@@ -3326,6 +3330,16 @@ func _run_fixtures() -> void:
 	FV.medals = 0.0; _reset()
 	_check("Fever: a kill pays its medals at once and drops none (%s)" % [md], md == [[0, int(4 * FV.medal_pay)], [4, 0]])
 	# and each event credits once: a formation wiped by a sick throw, a boss part, a boss coming apart (its 22 never took the sick bonus)
+	var hang := []
+	_reset(); for i in 24: add_plate(pos.x - 30.0, pos.y)
+	heat = 1.0
+	for i in 8: fire(pos.x - 14.0 + i * 4.0, pos.y - 12.0, -PI / 2.0, 1.0, false, 0)
+	release(true)
+	for i in 8: sim(STEP)
+	hang.append(plate_count())
+	for i in 200: sim(STEP)
+	hang.append(plate_count())
+	_check("Fever: a caught bullet hangs a moment even right on top of you (%s)" % [hang], hang == [0, 8])
 	var ev := []
 	for kind in ["wipe", "part", "boss"]:
 		_reset(); heat = 1.0; _hv = _hv_new(0) if kind != "boss" else null

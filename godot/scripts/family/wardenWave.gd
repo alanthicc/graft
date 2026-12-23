@@ -58,7 +58,8 @@ func _paid(st, f) -> void:
 	var g = st.g
 	var left: float = maxf(0.0, LIFE - f.t)
 	if left > 0.5:
-		g.add_score(round(left) * 1000.0)
+		var v: int = g.add_score(round(left) * 1000.0)
+		if g.fever_on and g._hv != null: g._hv.paid += v      # Fever: the throw's number counts it
 	for ring in [[0.6, 20, 62.0, 0.0], [1.4, 24, 74.0, 0.5]]:
 		var d: float = ring[0]
 		var n: int = ring[1]
