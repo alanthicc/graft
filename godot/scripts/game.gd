@@ -716,9 +716,13 @@ func _tick_over(delta: float) -> void:
 
 # the end of a run: a score for the top ten goes to name entry, then the top ten; anything else back to the title.
 # With continues, the run's best score counts (a continue starts the score again from 0).
+# does this run's score belong in a top ten? Not a bot's, not the showpiece's, not a short test copy's half stage
+func counts() -> bool:
+	return mode == "play" and not autoplay and show == null and not slice
+
 func end_run(cleared: bool) -> void:
 	var s := maxi(run_best, score)
-	if mode == "play" and menus.qualifies(s): menus.start_names(s, cleared)
+	if counts() and menus.qualifies(s): menus.start_names(s, cleared)
 	else: get_tree().reload_current_scene()
 
 func _draw_over() -> void:
@@ -2748,6 +2752,20 @@ func _run_fixtures() -> void:
 	add_score(6000000.0); var all := lives
 	add_score(9000000.0)
 	_check("extra ships at 1, 3 and 6 million and no more", few == LIVES and one == LIVES + 1 and all == LIVES + 3 and lives == all)
+	# a continue starts the score again but never pays the same ship twice, and what isn't a real run stays out of the tables
+	_reset()
+	add_score(1000000.0); over_t = 1.0; score = 0; lives = LIVES; over_t = -1.0
+	add_score(1000000.0); var again := lives
+	add_score(2000000.0)
+	_check("a continue doesn't pay the 1 million ship again, 3 million still pays", again == LIVES and lives == LIVES + 1)
+	_reset()
+	var was := [mode, autoplay, show, slice]
+	mode = "play"; autoplay = false; show = null; slice = false; var real: bool = counts() and menus.bounties.live(self)
+	slice = true; var short_no: bool = not counts(); slice = false
+	show = preload("res://scripts/showpiece.gd").new(self); var show_no: bool = not counts() and not menus.bounties.live(self); show = null
+	autoplay = true; var bot_no: bool = not counts() and not menus.bounties.live(self)
+	mode = was[0]; autoplay = was[1]; show = was[2]; slice = was[3]
+	_check("only a real run reaches the top tens and bounties, not the showpiece, a bot or a short test copy", real and short_no and show_no and bot_no)
 	# B4: a death mid-boss holds the boss's fire and sends the recovery phrase; a ship that stays in its lane grafts
 	# plates back, and nothing in the phrase hits the heart
 	_reset()

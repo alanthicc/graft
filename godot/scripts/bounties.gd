@@ -48,7 +48,7 @@ func stars() -> int: return GOALS.filter(func(g): return done.has(g.id)).size()
 
 # is this a play the bounties count? A bot run, autoplay and frame checks are not (HTML goalLive)
 func live(g) -> bool:
-	return g != null and g.mode == "play" and not g.autoplay
+	return g != null and g.mode == "play" and not g.autoplay and g.show == null      # nor the showpiece, a test entry on the title
 
 # meet a bounty: keep the star, sound the one-up, no text. Returns true when newly met.
 func meet(g, id: String) -> bool:
@@ -92,7 +92,7 @@ func poll(g) -> void:
 			meet(g, "b2_pod")
 			break
 	# UNTOUCHED: the stage is clear and no ship was lost
-	if g.clear_t >= 0.0 and int(g.stats.get("deaths", 0)) == 0: meet(g, "b2_clean")
+	if g.clear_t >= 0.0 and not g.slice and int(g.stats.get("deaths", 0)) == 0: meet(g, "b2_clean")
 
 # one progress line for the pause page: best seen, or this run's count where that reads better
 func progress(g, id: String) -> String:

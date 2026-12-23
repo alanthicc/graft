@@ -1,0 +1,50 @@
+# High Orbit: what is in the build, its switch, and where Pat stands
+
+Claude (chat), Dec 22 2026, for director item 7961852757. Pushed head: `f6522431`. Pat decides keep, change or drop.
+Runs: same seed (6), same bot, one switch each. Normal run: clear at 307.2 s, 12 deaths, 992,688 points.
+
+## Gameplay
+
+| What | Switch to turn it off | Run with the switch | Pat |
+|---|---|---|---|
+| Gunship duel, written bullets, crossing whips | `--oldgun` | 277.7 s, 8 deaths, 964,464 | liked it; whips not yet judged in play |
+| Swarm locks, bullets hang, throw drops them | `--nohang` | 283.6 s, 12 deaths, 1,052,861 | "the encounter is good" |
+| Wider graft reach while riding a stroke | `--oldgraft` | 307.2 s, 12 deaths, 992,441 | came with the duel; not judged alone |
+| Split Shell ring from the lower gun | none (`--ringtop` is a picture check) | | approved; balance waits |
+| Extra ships at 1, 3 and 6 million | none | | his own rule, restored |
+| Harvest scoring | OFF; OPTIONS turns it on (`--harvest`) | 307.2 s, 12 deaths, 1,074,511 | trial |
+| Showpiece on the title menu | none | | test entry; not decided for release |
+
+The bot barely rides strokes, so it says little about `--oldgraft`. A person has to judge that one.
+
+## Looks only
+
+Each switch below gives exactly the normal run: same time, deaths and score.
+
+| What | Switch | Pat |
+|---|---|---|
+| Explosions | `--oldblast`, `--still`, `--quick` | approved |
+| Kill sounds | `--oldboom` | fine for now; new sounds from Dec 29 |
+| Hit freeze | `--nohold` | approved |
+| Hunter's death | `--oldrip` | approved |
+| Amber firing glow | `--oldtell` | approved |
+| Hit flash shape | `--oldglow` | in the build |
+| Banking | `--nolean` | approved |
+| Split Shell art | `--oldshell` | approved |
+| Hits light the ship | `--nohitlight` | OPTIONS row |
+| Area colours | OFF; `--areacolor` | off, he has his own ideas |
+
+Parked, not in the build: engine glow (`parked/engine-glow`), Split Shell plates blown off (`--shellplates`), new Infection visuals.
+
+## Checked for this list
+
+- **Split Shell owed cases**: cycle, damage, retreat, retry, parking and a way through are fixtures (`shell_fixtures.gd`) and pass.
+- **Ossuary cannon**: filmed every 1/30 s through a volley. It warms, fires, kicks back about 3 px along the barrel and settles in its socket.
+- **Ossuary death**: filmed every 0.15 s. The hull goes while the last blast covers it; nothing is left floating.
+- **Extra ships**: a continue does not pay the same ship twice. New fixture.
+- **Scores and stars**: two leaks fixed. The showpiece could earn real bounty stars, and a short test copy could earn UNTOUCHED or a top ten place for half a stage. New fixture. Harvest keeps its own top tens.
+
+## Not checked
+
+- Whether each switch matches the build from before its change, move for move. The runs only compare against today's build.
+- Real Windows run, physical controller, sound by ear, people playing for the first time.
