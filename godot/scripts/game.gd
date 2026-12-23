@@ -1335,6 +1335,7 @@ var FV := {"graft": 0.025,             # sickness per graft (a laser's edge too)
 	"cage": 1.0,                         # the Ossuary opens with the rib cage; 0 = the bone curtain
 	"hand": 1.0,                         # spearhead rows write the closing hand; 0 = their loose fans
 	"mercy": 6.0,                        # s after a comeback: ink to ride, no red from the patterns that can choose. 0 = off
+	"quiet": 0.0,                        # 1 = nothing small fires seeds while a hand closes. Cleaner to look at, but 32 paired games: 1.2 more deaths a run before the Admiral (p 0.006). The loose pink is food
 	"carry": 0.0,                        # s: the longest a throw made while riding keeps the ride and its gun alive. Off: 12 games on fresh seeds showed no gain over plates coming home (5.0 = on)
 	"reach": 7.0}                        # px the ring opens while riding
 var fv_band := [[0.0, 0], [0.0, 0], [0.0, 0]]      # seconds alive and deaths in each third of the bar, for the bot's report
@@ -2754,6 +2755,7 @@ func fire(x: float, y: float, a: float, spd: float, red: bool, look: int = -1) -
 		cap_shots += 1
 		return null
 	if fire_hold > 0.0 and not _rec_firing: return null   # the boss's next volley is the recovery phrase instead (B4)
+	if fever_on and not red and look == 0 and boss == null and FV.quiet > 0.0 and t < stage.hand_till: return null
 	var b := Shot.new()
 	var s := spd * (1.0 + (0.28 if not fever_on else float(FV.speed)) * heat)
 	b.x = x
@@ -3120,7 +3122,7 @@ func _reset() -> void:
 	dim = 0.0; shake = 0.0; boss = null; plate = {}
 	for i in 3: rings[i].fill(null)
 	pos = START; alive = true; inv = 0.0; enter_t = 0.0; lives = LIVES; score = 0; extra_i = 0; chain = 0; streak = 0
-	heat = 0.0; rot_t = 0.0; fv_live.clear(); cue_n = 0; homing.clear(); drawn = false; stage.sour_n = 0; shell_k = 1.0; stage.enabled = false
+	heat = 0.0; rot_t = 0.0; fv_live.clear(); cue_n = 0; homing.clear(); drawn = false; stage.sour_n = 0; stage.hand_till = -1.0; shell_k = 1.0; stage.enabled = false
 	og_fx = {}; og_waves.clear(); og_ready = false; full_t = 0.0; victory = {}; rel_waves.clear(); guard_t = 0.0
 	rel_halos.clear(); shocks.clear(); stop_t = 0.0
 	buzz_n = 0; buzz_t = 0.0; buzz_bank = 0.0

@@ -571,7 +571,7 @@ func _crossing_lanes(side: int) -> void:
 			_spear(batts[idx].x, batts[idx].y + 30.0, g.aim(batts[idx].x, batts[idx].y), 215.0, 4))
 
 func _scissor_bloom(curl: float) -> void:
-	for j in 22:
+	for j in (22 if not (g.fever_on and g.FV.adm > 0.0) else 13):      # in Fever the garlands end before the beams burn (both blind judges, Dec 23)
 		st.later(j * 0.11, func():
 			if not _alive_act(2) or sec != "chest" or _roots_dead(): return
 			var sway := sin(j * 0.55) * 0.30

@@ -697,6 +697,7 @@ func spear_pair(x: float, o: Dictionary) -> void:
 # middle once the ink has passed: step aside. Kill that one first and no blade comes. Very sick, a second blade crosses from the far side.
 const HAND_T := 2.8
 var hand_pen = null
+var hand_till := -1.0      # while a hand closes, nothing small scatters seeds round it (game.gd fire): quiet round the moment
 func _hand() -> Dictionary:
 	if not g.fever_on or g.FV.hand <= 0.0: return {}
 	var hd := {"ships": [], "at": g.t + 1.0}
@@ -711,6 +712,7 @@ func _hand_write(hd: Dictionary) -> void:
 	var k: float = 1.0 + float(g.FV.speed) * g.heat
 	var close: float = lerpf(HAND_T, 1.9, clampf((g.heat - 0.4) / 0.6, 0.0, 1.0))      # the sicker you are the faster it shuts
 	var n := 7 if g.heat < 0.2 else (9 if g.heat < 0.66 else 12)
+	if not hd.ships.filter(func(e): return up.call(e)).is_empty(): hand_till = g.t + close
 	for e in hd.ships:
 		if not up.call(e): continue
 		var m := at(e, "bio_r4", 48 * SP_S, 166 * SP_S)
