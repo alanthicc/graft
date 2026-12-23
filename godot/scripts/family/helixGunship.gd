@@ -40,6 +40,7 @@ func spawn(st, _a: Array) -> void:
 
 func _turn(s: Dictionary, T: float, to: int) -> void:
 	s.page = to
+	s.ax = 0.0
 	s.at = T
 	s.ph = 0.0
 	s.bloom = 0

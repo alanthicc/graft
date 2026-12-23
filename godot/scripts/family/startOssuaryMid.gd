@@ -397,12 +397,13 @@ func _thread(n: int, wait: float) -> void:
 	thr_end = g.t + wait + n * THR_DT
 	var id: int = thr_id
 	var side: float = thr_side
-	var q := {"tx": 180.0, "tau": 2.0, "last": null}
+	var q := {"tx": 180.0, "tau": 2.0, "last": null, "k": 1.0}
 	for i in n:
 		st.later(wait + i * THR_DT, func():
 			if e.dead or die_t >= 0.0 or id != thr_id: return
 			var m := at(MOUTH[0], MOUTH[1])
-			var v: float = THR_SPD * (1.0 + float(g.FV.speed) * float(g.heat))
+			if i == 0: q.k = 1.0 + float(g.FV.speed) * float(g.heat)      # one stroke, one speed: a throw halfway through must not bend it onto you
+			var v: float = THR_SPD * float(q.k)
 			if i == 0:                      # aimed once, where you are as it starts
 				q.tx = g.pos.x
 				q.tau = maxf(0.9, (g.pos.y - m.y) / v)
@@ -410,7 +411,7 @@ func _thread(n: int, wait: float) -> void:
 			var ha: float = asin(14.0 / THR_AMP) - THR_HW * tau + (THR_HK + THR_HW) * i * THR_DT
 			var ax: float = clampf((float(q.tx) - m.x) / tau, -90.0, 90.0)
 			var u: float = float(i) / float(n - 1)
-			var b = thr_hand.ink(g, m.x, m.y, PI / 2.0, THR_SPD, clampf(1.05 * pow(1.0 - u, 0.6), 0.1, 1.0), PI / 2.0)
+			var b = thr_hand.ink(g, m.x, m.y, PI / 2.0, THR_SPD * float(q.k) / (1.0 + float(g.FV.speed) * float(g.heat)), clampf(1.05 * pow(1.0 - u, 0.6), 0.1, 1.0), PI / 2.0)
 			if b == null: return
 			b.hw = THR_HW
 			b.hk = THR_HK
@@ -432,7 +433,7 @@ func _thread_tick() -> void:
 	thr_pl = pl
 	if pend: thr_due = -1.0             # the next phase opens with its own
 	if thr_due < 0.0 or g.t < thr_due: return
-	if ph == 3 and not gun_q.is_empty() and float(gun_q[0]) > 2.2 and float(gun_q[0]) < 3.8: return
+	if ph == 3 and not gun_q.is_empty() and float(gun_q[0]) > 0.7 and float(gun_q[0]) < 3.8: return
 	thr_due = -1.0
 	_thread(22, 0.0)
 

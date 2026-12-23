@@ -25,6 +25,7 @@ var style := ""
 const WHO := {"beginner": [0.35, 0.25, 6, 4, 150.0], "careful": [0.70, 0.35, 12, 5, 200.0], "pat": [0.75, 0.60, 14, 6, 280.0], "expert": [0.95, 0.85, 26, 5, 420.0]}
 var who := ""
 var diary = null
+var hold_at := 0                       # --hold=N: throws at N plates, no matter what (is the bet real? compare the Ns)
 var log_n := {"steps": 0, "plates": 0.0, "p6": 0, "p18": 0, "panic": 0, "throws": [], "deaths": []}
 const DIRS := [Vector2(0, 0), Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1), Vector2(0.7071, 0.7071), Vector2(-0.7071, 0.7071), Vector2(0.7071, -0.7071), Vector2(-0.7071, -0.7071)]
 const T1 := 0.2
@@ -37,6 +38,7 @@ func _init(game, sk: float = 0.75) -> void:
 	for a in args:
 		if a.begins_with("--style="): style = a.substr(8)
 		elif a.begins_with("--who="): who = a.substr(6)
+		elif a.begins_with("--hold="): hold_at = int(a.substr(7))
 	if WHO.has(who): skill = WHO[who][0]
 	if args.has("--diary"): diary = preload("res://scripts/playtest.gd").new(g, who)
 
@@ -265,6 +267,12 @@ func _throw(n: int, crowd: int, danger: float) -> void:
 			log_n.throws.append("S%d/%d" % [n, crowd])
 		return
 	var boss_up: bool = g.boss != null and not g.boss.dead and not g.boss.dying and not g.boss.invuln
+	if hold_at > 0:
+		if n >= hold_at:
+			rel_t = g.HOLD_ALL + 0.08
+			rel_wait = g.t + 1.0
+			log_n.throws.append("%d/%d" % [n, crowd])
+		return
 	if WHO.has(who):
 		var w: Array = WHO[who]
 		# a person holds on while the pink keeps coming, and lets go when the ride dries up or the shell is full

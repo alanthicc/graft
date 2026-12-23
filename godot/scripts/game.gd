@@ -705,6 +705,9 @@ func _tick_over(delta: float) -> void:
 		audio_cue("resume")
 		continues += 1
 		lives = LIVES
+		if fever_on:      # gold still in the air belongs to the run that earned it
+			for c in coins: score += int(c.v)
+			coins.clear()
 		run_best = maxi(run_best, score)
 		score = 0
 		respawn_t = 0.0
@@ -1299,9 +1302,10 @@ var FV := {"graft": 0.025,             # sickness per graft (a laser's edge too)
 	"echo_at": 0.2,                      # where the Gunship's echo starts: ordinary play met it under a third sick
 	"echo": 1.0,                         # the Gunship answers sickness in its own drawing (family/helixGunship.gd)
 	"sour": 1.0,                         # the fleet's answer: past "echo_at" the edges of a fan come red, past two thirds more of it (stage.gd sour)
-	"rot": 2.0,                          # seconds after Overgrowth is armed before the full shell starts to go; 0 = never
+	"rot": 0.0,                          # OFF (Dec 22: taking it out changed nothing in Muse's matrix; she and ChatGPT both cut it). 2.0 = seconds after Overgrowth is armed before the full shell starts to go; 0 = never
 	"rot_every": 0.35,                   # a plate each
 	"skip": 0.35,                        # the most one throw may take from an Ossuary phase or part, so it is fought and not skipped
+	"cue": 1.0,                          # two notes when the next throw is worth another step of the chain
 	"thread": 1.0,                       # the Ossuary's stroke to ride after each phase and big throw
 	"lean": 1.0,                         # the Gunship's page tips after a ship parked outside it
 	"tempo": 1.2,                        # how much quicker the Ossuary goes round its attacks
@@ -1351,7 +1355,7 @@ func _fever_rot(dt: float) -> void:
 var fv_live: Array = []
 func _fever_tally() -> void:
 	for h in fv_live:
-		if h.wiped < 6 and h.n < 2: continue
+		if h.wiped < 6 and h.n < 2 and h.plates < 6: continue
 		h["shown"] = lerpf(float(h.get("shown", 0.0)), float(h.paid), 0.16) if h.left > 0 else float(h.paid)
 		var txt := ("x%.1f  +%d" % [h.sick, int(h.shown)]) if h.sick >= 1.5 else "+%d" % int(h.shown)
 		if not h.has("pop"):
@@ -1363,8 +1367,25 @@ func _fever_tally() -> void:
 		h.pop[5] = 16 if h.paid >= 100000 else (12 if h.paid >= 20000 else 8)
 	fv_live = fv_live.filter(func(h): return h.left > 0)
 
+# "your next throw just got better": two quick notes when the shell in hand crosses a step of the chain (ChatGPT's cue). Once a step, and
+# never again until you throw, so hovering on the line says nothing. A placeholder sound until Dec 29
+var cue_n := 0
+func _fever_cue() -> void:
+	var n := plate_count()
+	var k := 0
+	for th in [0.2, 0.5, 0.85]: if heat >= th - 0.001: k += 1
+	k = mini(k, n / 6)
+	if n == 0 or not alive: cue_n = 0
+	if k <= cue_n: return
+	cue_n = k
+	var base: float = [1.0, 1.26, 1.5][k - 1]
+	sfx.play("bio_medal0", 0.55, 0.0, base)
+	stage.later(0.09, func(): sfx.play("bio_medal0", 0.7, 0.0, base * 1.5))
+	rumble(0.5, 0.2, 0.05)
+
 func _fever_tick(dt: float) -> void:
 	_fever_tally()
+	if FV.cue > 0.0: _fever_cue()
 	_fever_rot(dt)
 	if FV.has("hold"): heat = FV.hold      # pictures only
 	if alive: fv_band[mini(2, int(heat * 3.0))][0] += dt
@@ -1445,20 +1466,17 @@ func _draw_shaves() -> void:
 # what a throw wipes turns to gold and flies to you: the scarier the wall, the richer the pour (Danmaku Unlimited's lesson; the game's
 # own coins, which a throw never used). At most 60 in the air a throw; past that they are worth more, not more of them
 func _fever_coin(b, hv: Dictionary) -> void:
-	var v: float = FV.wipe * hv.sick
-	if int(hv.get("coins", 0)) >= 60 and not coins.is_empty():
-		coins[-1].v += v
-		return
+	if int(hv.get("coins", 0)) >= 60 or coins.size() >= COIN_CAP: return
 	hv["coins"] = int(hv.get("coins", 0)) + 1
 	var a := atan2(b.y - pos.y, b.x - pos.x)
 	coins.append({"x": b.x, "y": b.y, "vx": cos(a) * 70.0, "vy": sin(a) * 70.0 - 20.0, "t": 0.0,
-		"hov": 0.28 + minf(0.45, hv.coins * 0.008) + fxr.randf_range(0.0, 0.08), "v": v, "ph": fxr.randf() * 6.0})
+		"hov": 0.28 + minf(0.45, hv.coins * 0.008) + fxr.randf_range(0.0, 0.08), "v": 0, "ph": fxr.randf() * 6.0})
 
 func _fever_wiped(n: int, hv: Dictionary) -> void:
 	if n == 0: return
 	hv.wiped += n
 	hv.wipe += n
-	hv.paid += int(round(FV.wipe * n * hv.sick))      # the coins carry it home (_fever_coins)
+	hv.paid += add_score(FV.wipe * n * hv.sick)      # paid now, so what the tally says is what you have; the coins are the show (Muse)
 
 const HARVEST_CAP := 16
 const HARVEST_CHAIN := 3
@@ -1493,7 +1511,7 @@ func _hv_done(h: Dictionary) -> void:
 	hv_log.append(("%d@%.1f" % [h.n, t]) if not fever_on else "%dp x%.1f %dk %db +%d@%.1f" % [h.plates, h.sick, h.n, h.wiped, h.paid, t])
 	if fever_on:
 		if mode == "bot": print("FV %.2f %.3f %d %.0f %.1f %.0f %.0f %.0f %d %d" % [t, h.h, h.plates, h.base, h.wipe, h.k16, h.k8, h.k4, h.n, h.paid])
-		if h.n >= 2 or h.wiped >= 6:
+		if h.n >= 2 or h.wiped >= 6 or h.plates >= 6:
 			var got: int = h.wiped + h.n * 3
 			if got >= 20: sfx.play("bio_medal2", 0.6 if got < 45 else 0.85, 0.0, 1.0 if got < 45 else 0.75)      # it lands, at two sizes
 		return
@@ -1507,7 +1525,10 @@ func _chain_up(full: int, call_it: bool) -> void:
 	if call_it: audio_cue("chain", str(chain))   # "Chain three." / "Max chain!" (not over Overgrowth)
 
 func popup(x: float, y: float, txt: String, col: Color) -> void:
-	if popups.size() > 40: popups.pop_front()
+	if popups.size() > 40:
+		var old := 0
+		while old < popups.size() - 1 and popups[old].size() > 5: old += 1      # never the payout that is still counting
+		popups.remove_at(old)
 	popups.append([x, y, txt, col, 0.0])
 
 func _draw_popups() -> void:
@@ -1790,6 +1811,7 @@ func release(all: bool) -> void:
 	if list.is_empty(): return
 	var n := list.size()
 	rot_t = 0.0
+	cue_n = 0
 	var rk := n / 36.0
 	sfx.play("sx_release", 0.6 + 0.45 * rk, 0.02, 1.05 - 0.1 * rk)
 	if fever_on and n >= 6: sfx.play("bio_snap_big", 0.35 + 0.45 * rk, 0.0, 0.85 - 0.2 * rk)      # the hit itself, on the instant; the swell is its tail
@@ -1806,6 +1828,7 @@ func release(all: bool) -> void:
 	if fever_on:      # the chain is climbed by nerve, not by rings: a throw at 20% sick adds one, at 50% two, at 85% three
 		full = 0
 		for th in [0.2, 0.5, 0.85]: if heat >= th - 0.001: full += 1
+		full = mini(full, n / 6)      # nerve and plates both: tapping one plate off a sick shell climbed it for free
 	if full > 0:
 		if not harvest_on or fever_on or boss != null: _chain_up(full, not (all and n == 36))
 	var hv = _hv_new(0 if boss != null or fever_on else full) if harvest_on else null
@@ -1865,7 +1888,8 @@ func release(all: bool) -> void:
 			for b in shots: _fever_coin(b, hv)
 			_fever_wiped(shots.size(), hv)
 		og_sick = hv.sick if fever_on else 1.0
-		overgrowth(pos.x, pos.y)
+		var jackpot: int = overgrowth(pos.x, pos.y)
+		if fever_on: hv.paid += jackpot
 
 # ---------------------------------------------------------------- Overgrowth (HTML 19b-overgrowth-fx.js, 06-graft-shell.js)
 # Filling all 36 slots, holding them 4 s and letting the whole shell go is the game's biggest moment: the screen bleaches
@@ -1882,7 +1906,7 @@ func og_wave(x: float, y: float, sc: float, al: float) -> void:
 	og_waves.append({"x": x, "y": y, "a": 0.0, "s": sc, "al": al})
 	shock(x, y, sc, al)
 
-func overgrowth(x: float, y: float) -> void:
+func overgrowth(x: float, y: float) -> int:
 	og_ready = false
 	var petals: Array = []
 	for i in 64:
@@ -1903,11 +1927,12 @@ func overgrowth(x: float, y: float) -> void:
 	# every enemy bullet bursts into gold under the flash
 	for b in shots: spark(b.x, b.y, 2, Color8(0xff, 0xe4, 0x8a), 60.0)
 	shots.clear()
-	add_score(10000.0 * maxf(1.0, chain) * (1.0 if not fever_on else maxf(1.0, og_sick * 0.5)))      # Fever: the jackpot, x3 at full sickness
+	var paid: int = add_score(10000.0 * maxf(1.0, chain) * (1.0 if not fever_on else maxf(1.0, og_sick * 0.5)))      # Fever: the jackpot, x3 at full sickness
 	sfx.play("sx_release", 1.0, 0.0, 0.82)
 	sfx.play("bio_cancel", 0.9, 0.0, 0.9)
 	sfx.duck(0.3, 1.2)
 	audio_cue("overgrowth")
+	return paid
 
 var rel_waves: Array = []
 var rel_halos: Array = []              # the glow a big release leaves at its full reach
@@ -2895,7 +2920,7 @@ func _reset() -> void:
 	dim = 0.0; shake = 0.0; boss = null; plate = {}
 	for i in 3: rings[i].fill(null)
 	pos = START; alive = true; inv = 0.0; enter_t = 0.0; lives = LIVES; score = 0; extra_i = 0; chain = 0; streak = 0
-	heat = 0.0; rot_t = 0.0; fv_live.clear(); stage.sour_n = 0; shell_k = 1.0; stage.enabled = false
+	heat = 0.0; rot_t = 0.0; fv_live.clear(); cue_n = 0; stage.sour_n = 0; shell_k = 1.0; stage.enabled = false
 	og_fx = {}; og_waves.clear(); og_ready = false; full_t = 0.0; victory = {}; rel_waves.clear(); guard_t = 0.0
 	rel_halos.clear(); shocks.clear(); stop_t = 0.0
 	buzz_n = 0; buzz_t = 0.0; buzz_bank = 0.0
@@ -3069,6 +3094,7 @@ func _run_fixtures() -> void:
 	_check("Fever: a throw cures by the plates thrown, time alone changes nothing", absf(h0 - 0.5) < 0.001 and absf(heat - (0.5 - 10.0 * FV.cure)) < 0.001)
 	_reset(); heat = 0.7; inv = 0.0; guard_t = 0.0; kill_player()
 	_check("Fever: a death is a clean ship", heat == 0.0)
+	FV.rot = 2.0
 	_reset(); for i in 35: add_plate(pos.x - 30.0, pos.y)
 	heat = 1.0; for i in 1000: sim(STEP)
 	var part_ok := plate_count() == 35
@@ -3079,6 +3105,7 @@ func _run_fixtures() -> void:
 	var hold_s := 0.0
 	while plate_count() == 36 and hold_s < 6.0: sim(STEP); hold_s += STEP
 	_check("Fever: overripe starts only after Overgrowth is armed, 2 s later, and never on a part shell", part_ok and armed and hold_s > 1.9 and hold_s < 2.8)
+	FV.rot = 0.0
 	heat = 1.0; stage.sour_n = 0; var reds := []
 	for v in 4: reds.append([0, 1, 2].filter(func(j): return stage.sour(j, 3)).size())
 	heat = 0.1; var clean := [0, 1, 2].filter(func(j): return stage.sour(j, 3)).size()
@@ -3089,6 +3116,22 @@ func _run_fixtures() -> void:
 	release(true); var up := chain; var gold := coins.size(); var sc := score
 	for i in 240: sim(STEP)
 	_check("Fever: a 60%% throw climbs the chain by 2 and its wiped bullets come home as coins (%d, chain %d)" % [gold, up], up == 2 and gold >= 8 and coins.is_empty() and score > sc)
+	# what the tally says is what the score got, for two throws in the air at once and a full shell into empty space
+	_reset(); for i in 24: add_plate(pos.x - 30.0, pos.y)
+	heat = 0.6; streak = 0; streak_t = 0.0; var s1 := score
+	for i in 30: fire(pos.x + 26.0 + i, pos.y - 30.0, -PI / 2.0, 1.0, false, 0)
+	release(false); var ha: Dictionary = fv_live[-1]
+	for i in 6: sim(STEP)
+	for i in 30: fire(pos.x - 26.0 - i, pos.y - 30.0, -PI / 2.0, 1.0, false, 0)
+	release(true); var hb: Dictionary = fv_live[-1]
+	for i in 400: sim(STEP)
+	_check("Fever: two throws at once pay exactly what their tallies say (%d + %d = %d)" % [ha.paid, hb.paid, score - s1], ha.paid + hb.paid == score - s1 and fv_live.is_empty())
+	_reset(); for i in 18: add_plate(pos.x - 30.0, pos.y)
+	release(true); sim(STEP)
+	_check("Fever: a big throw always shows its payout, even into nothing", popups.any(func(q): return q.size() > 5))
+	_reset(); for i in 20: add_plate(pos.x - 30.0, pos.y)
+	heat = 0.5; chain = 0; release(false)
+	_check("Fever: a two-plate tap off a sick shell does not climb the chain", chain == 0)
 	_reset(); for i in 6: add_plate(pos.x - 30.0, pos.y)
 	heat = 0.15; for i in 40: sim(STEP)
 	break_plate(0, 0)
