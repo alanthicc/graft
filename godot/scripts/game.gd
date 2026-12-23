@@ -517,7 +517,7 @@ func stage_clear(boss_t: float) -> void:
 	clear_best = score >= run_best and (tp.is_empty() or score > int(tp[0].s))   # after a continue the run's best may be the earlier score
 	if mode == "bot": print("HIGH ORBIT CLEAR t=%.1f boss=%.1f ships=%d grade=%s pts=%s" % [t, boss_t, ships, clear_grade, str(clear_pts)])
 	if mode == "bot": print("HIGH ORBIT ATTACKS %s" % str(atk_log))
-	if mode == "bot" and harvest_on: print("HIGH ORBIT FEVER shaves %d, throws (plates, sick, kills, bullets, paid) %s" % [int(stats.get("shaves", 0)), str(hv_log)])
+	if mode == "bot" and harvest_on: print("HIGH ORBIT FEVER bands (alive s, deaths) %s shaves %d, throws (plates, sick, kills, bullets, paid) %s" % [str(fv_band), int(stats.get("shaves", 0)), str(hv_log)])
 	if mode == "bot" and god: print("HIGH ORBIT WOULD-HIT %s" % str(route_hits))
 
 func _atk_tally() -> String:
@@ -830,6 +830,8 @@ func _ready() -> void:
 		elif a == "--nohudkey": hud_key = false
 		elif a == "--noenergy": energy_on = false
 		elif a.begins_with("--pilot"): pilot = preload("res://scripts/pilot.gd").new(self, float(a.substr(8)) if a.begins_with("--pilot=") else 0.75)
+		elif a.begins_with("--fv="):
+			for kv in a.substr(5).split(","): FV[kv.get_slice(":", 0)] = float(kv.get_slice(":", 1))
 		elif a == "--fever":   # test only; players use OPTIONS
 			fever_on = true
 			harvest_on = true
@@ -1274,15 +1276,24 @@ const POP_LIFE := 0.8
 # Grafting makes you strong and sick, throwing cures you and pays for how sick you got:
 #   - infection climbs only when you graft (not with time or kills); a close shave gives two plates and more of it
 #   - it brings what infection always brought, bigger formations and faster fire
-#   - a throw pays x1 clean to x10 at full, then cures by the plates thrown; every bullet its wave wipes pays too
-#   - enemies killed by one throw's plates pay x1, x2, x4, then x8 (this was Harvest)
+#   - a throw pays x1 clean to x6 at full, most of it near the top, then cures by the plates thrown; every bullet its wave wipes pays too
+#   - enemies killed by one throw's plates pay x1, 1.25, 1.5, 1.75, then x2 (Harvest's doubling made crowds beat sickness)
 #   - the graft note climbs the whole ride, a pulse quickens with the sickness, and the payout plays one rising run
-#   - a big sick throw buys a breath: nothing fires for 0.8 s. A death is a clean, empty ship
+#   - a death is a clean, empty ship
 # Off = the game exactly as it was. The showpiece keeps only the doubling (harvest_on).
-const FEVER_GRAFT := 0.016
-const FEVER_SHAVE := 0.024             # on top, for the close shave
-const FEVER_CURE := 0.025              # per plate thrown
-const FEVER_WIPE := 50.0               # points per bullet wiped, before the sickness and the chain
+# the numbers in one place, so a test run can change one: --fv=cure:0.025,top:4 (tests only)
+var FV := {"graft": 0.02,              # sickness per graft (a laser's edge too)
+	"shave": 0.02,                       # on top, for a close shave
+	"shave_n": 2,                        # plates a close shave gives
+	"cure": 0.02,                        # per plate thrown: a full shell cures just what filling it cost
+	"wipe": 20.0,                        # points per bullet wiped, times the sickness only
+	"crowd": 2.0,                        # kills by one throw pay x1, 1.25, 1.5, 1.75, then this
+	"top": 6.0,                          # what a throw pays at full sickness
+	"pow": 2.0,                          # 1 = a straight line, 2 = most of it near the top
+	"speed": 0.28,                       # how much faster bullets get at full sickness
+	"pause": 0.0,                        # seconds nothing fires after a big sick throw
+	"reach": 7.0}                        # px the ring opens while riding
+var fv_band := [[0.0, 0], [0.0, 0], [0.0, 0]]      # seconds alive and deaths in each third of the bar, for the bot's report
 const SHAVE_R := 9.0
 const FEVER_RUN := [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24]
 var fever_on := false                  # fixed at the start of a run
@@ -1291,11 +1302,10 @@ var fv_step := 0
 var fv_t := 0.0
 var fv_pulse := 0.0
 
-# a curve, not a line: x1 clean, x1.6 at a quarter, x3.3 at half, x6.1 at three quarters, x10 full. On a line (x1 to x4) greed paid no
-# more than ordinary play in nine pilot runs (--style=tiny|greedy), Dec 22
-func fever_mult() -> float: return 1.0 + 9.0 * heat * heat
+func fever_mult() -> float: return 1.0 + (FV.top - 1.0) * pow(heat, FV.pow)
 
 func _fever_tick(dt: float) -> void:
+	if alive: fv_band[mini(2, int(heat * 3.0))][0] += dt
 	fv_t -= dt
 	if fv_q > 0 and fv_t <= 0.0:
 		sfx.play("sx_graft", 0.75, 0.0, pow(2.0, FEVER_RUN[mini(fv_step, FEVER_RUN.size() - 1)] / 12.0))
@@ -1312,7 +1322,7 @@ func _fever_tick(dt: float) -> void:
 			sfx.play("tl_thud", lerpf(0.18, 0.42, heat), 0.0, 0.62)
 
 func _fever_graft(bx: float, by: float, close: bool) -> void:
-	heat = minf(1.0, heat + FEVER_GRAFT + (FEVER_SHAVE if close else 0.0))
+	heat = minf(1.0, heat + FV.graft + (FV.shave if close else 0.0))
 	if wisp_on and wisps.size() < 12: wisps.append({"p": Vector2(bx, by), "t": 0.0, "s": 30.0 if bx < pos.x else -30.0})
 	if not close: return
 	stats["shaves"] = int(stats.get("shaves", 0)) + 1
@@ -1323,12 +1333,11 @@ func _fever_graft(bx: float, by: float, close: bool) -> void:
 func _fever_wiped(n: int, hv: Dictionary) -> void:
 	if n == 0: return
 	hv.wiped += n
-	hv.wipe += n * chain_mult()
-	hv.paid += add_score(FEVER_WIPE * n * hv.sick * chain_mult())
+	hv.wipe += n
+	hv.paid += add_score(FV.wipe * n * hv.sick)
 	fv_q = mini(FEVER_RUN.size(), fv_q + n)
 
 const HARVEST_CAP := 16
-const FEVER_CAP := 8                   # the doubling stops sooner there, or crowd size beats sickness
 const HARVEST_CHAIN := 3
 var harvest_on := false                # fixed at the start of a run
 var _hv = null                         # the throw whose plate is landing now
@@ -1352,7 +1361,8 @@ func _hv_kill(f: Foe, paid: int) -> void:
 func _hv_mult(f: Foe) -> float:
 	if _hv == null: return 1.0
 	if f == boss or (boss != null and f.parent != null): return _hv.sick
-	return float(mini(FEVER_CAP if fever_on else HARVEST_CAP, 1 << mini(_hv.n, 8))) * _hv.sick
+	if fever_on: return minf(FV.crowd, 1.0 + 0.25 * _hv.n) * _hv.sick      # a crowd helps; it must not beat the sickness
+	return float(mini(HARVEST_CAP, 1 << mini(_hv.n, 8))) * _hv.sick
 
 # a throw's last plate is spent: one gold number says what it brought in
 func _hv_done(h: Dictionary) -> void:
@@ -1476,7 +1486,9 @@ func kill_player() -> void:
 	rel_held = false
 	weapons.reset_run()
 	# bullets clear only under a full white flash; heat never falls on a death (in Fever the sickness dies with the ship)
-	if fever_on: heat = 0.0
+	if fever_on:
+		fv_band[mini(2, int(heat * 3.0))][1] += 1
+		heat = 0.0
 	shots.clear()
 	flash = 1.0
 	shake = maxf(shake, 0.35)
@@ -1602,7 +1614,7 @@ func ride() -> float:
 	return clampf((streak - 2) / 8.0, 0.0, 1.0) if ride_on and streak_t > 0.0 else 0.0
 
 func graze_r() -> float:
-	return GRAZE_R + 7.0 * ride()
+	return GRAZE_R + (7.0 if not fever_on else float(FV.reach)) * ride()
 
 func _draw_threads(dt: float) -> void:
 	for q in threads: q[3] += dt
@@ -1675,6 +1687,7 @@ func release(all: bool) -> void:
 		rings[g.ring][g.slot] = null
 	# close call: each enemy bullet inside the graze ring at the moment of release pays 100
 	for b in shots:
+		if fever_on: break                   # there the wipe pays for them
 		if Vector2(b.x, b.y).distance_squared_to(pos) < GRAZE_R * GRAZE_R: value += 100.0
 	value += buzz_bank   # buzzes banked at full graft (HTML v40)
 	buzz_bank = 0.0
@@ -1683,8 +1696,8 @@ func release(all: bool) -> void:
 		hv.plates = n
 		hv.base = value * chain_mult()
 		hv.paid += add_score(value * hv.sick * chain_mult())
-		if n >= 18 and hv.h >= 0.5: fire_hold = maxf(fire_hold, 0.8)
-		heat = maxf(0.0, heat - FEVER_CURE * n)
+		if n >= 18 and hv.h >= 0.5: fire_hold = maxf(fire_hold, FV.pause)
+		heat = maxf(0.0, heat - FV.cure * n)
 		fv_step = 0
 	else: add_score(value * chain_mult())
 	# the release wave (HTML 06-graft-shell.js, Pat's Dec 18 note: "a get off me move"): a halo bursts off the ship
@@ -2268,7 +2281,7 @@ func _tick_shots(dt: float) -> void:
 					if fever_on:
 						var close: bool = b.dmin < SHAVE_R
 						_fever_graft(b.x, b.y, close)
-						if close: add_plate(b.x, b.y, false)
+						if close and FV.shave_n > 1: add_plate(b.x, b.y, false)
 					continue
 				if fever_on: _fever_graft(b.x, b.y, b.dmin < SHAVE_R)
 				# a full shell still drinks the seed (HTML 06g-buzz.js, Pat Dec 2 / Dec 20 note55): it's gone, a gold
@@ -2354,7 +2367,7 @@ func fire(x: float, y: float, a: float, spd: float, red: bool, look: int = -1) -
 		return null
 	if fire_hold > 0.0 and not _rec_firing: return null   # the boss's next volley is the recovery phrase instead (B4)
 	var b := Shot.new()
-	var s := spd * (1.0 + 0.28 * heat)
+	var s := spd * (1.0 + (0.28 if not fever_on else float(FV.speed)) * heat)
 	b.x = x
 	b.y = y
 	b.vx = cos(a) * s
@@ -2490,6 +2503,7 @@ func _tick_lasers(dt: float) -> void:
 				h.sap_t -= dt
 				if h.sap_t <= 0.0:
 					h.sap_t = LASER_EVERY
+					if fever_on: _fever_graft(n.x, n.y, false)
 					if not add_plate(n.x, n.y):
 						add_score(10.0 * chain_mult() * streak_mult())
 						bump_streak()
@@ -2854,6 +2868,27 @@ func _run_fixtures() -> void:
 		for i in 80: sim(STEP)
 		got.append(int(stats.grafts) - was_n)
 	_check("riding a stroke really catches wider, 25 px, not just the drawn ring", got == [0, 1])
+	# FEVER, the trial: a graft makes you sick, a laser's edge too, a close shave more, a throw cures by its plates, death clears it
+	var fvw := [fever_on, harvest_on]
+	fever_on = true; harvest_on = true
+	var heats := []
+	for off in [15.0, 7.0]:
+		_reset(); fire(pos.x + off, pos.y - 60.0, PI / 2.0, 200.0, false, 0)
+		for i in 80: sim(STEP)
+		heats.append([snappedf(heat, 0.001), plate_count()])
+	_check("Fever: an edge graft is one plate, a close shave two and more sickness", heats == [[FV.graft, 1], [snappedf(FV.graft + FV.shave, 0.001), 2]])
+	_reset(); src = new_foe("bio_lc_k", pos.x + 9.0, pos.y - 200.0, 99.0, 0)
+	src.upd = func(f, dt): pass
+	laser(src, 0.0, 0.0, PI / 2, 0.0, 0.0, 1.0, 3.0, false)
+	for i in 20: sim(STEP)
+	_check("Fever: grafting a laser's edge makes you sick too", plate_count() >= 1 and heat > 0.0)
+	_reset(); for i in 10: add_plate(pos.x - 30.0, pos.y)
+	heat = 0.5; for i in 60: sim(STEP)
+	var h0 := heat; release(true)
+	_check("Fever: a throw cures by the plates thrown, time alone changes nothing", absf(h0 - 0.5) < 0.001 and absf(heat - (0.5 - 10.0 * FV.cure)) < 0.001)
+	_reset(); heat = 0.7; inv = 0.0; guard_t = 0.0; kill_player()
+	_check("Fever: a death is a clean ship", heat == 0.0)
+	_reset(); fever_on = fvw[0]; harvest_on = fvw[1]
 	# a continue starts the score again but never pays the same ship twice, and what isn't a real run stays out of the tables
 	_reset()
 	add_score(1000000.0); over_t = 1.0; score = 0; lives = LIVES; over_t = -1.0
