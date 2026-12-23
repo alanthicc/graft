@@ -102,12 +102,13 @@ func _helix(st, s: Dictionary, e, dt: float, period: float, spd: float) -> void:
 	var p0: float = s.ph
 	s.ph += dt * om * (1.0 - TURN)                     # the hand moves less, the page's own turn does the rest
 	var a0: float = s.ph
-	# FEVER's answer (ChatGPT's echo; a mockup, waits for Pat): from the second third each strand has a thinner one beside it, inside
+	# FEVER's answer (ChatGPT's echo, for Pat's next flight): from a fifth sick each strand has a thinner one beside it, inside
 	# the bend, so there is a pocket to ride with ink on both sides; in the last third the red rungs come twice as often. It is asked
 	# only where the strands cross, so the echo unspools from the line it belongs to and nothing already on screen changes
 	if int(floor(a0 / PI)) != int(s.get("half", -1)):
 		s.half = int(floor(a0 / PI))
 		s.band = g.fever_band()
+		if g.mode == "bot" and g.fever_on: print("GUNSHIP sick %.2f plates %d band %d" % [g.heat, g.plate_count(), s.band])
 	while s.nt <= 0.0:
 		s.nt += 9.0 / v
 		s.i = s.get("i", 0) + 1

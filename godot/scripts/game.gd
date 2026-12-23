@@ -1282,19 +1282,22 @@ const POP_LIFE := 0.8
 #   - a death is a clean, empty ship
 # Off = the game exactly as it was. The showpiece keeps only the doubling (harvest_on).
 # the numbers in one place, so a test run can change one: --fv=cure:0.025,top:4 (tests only)
-var FV := {"graft": 0.02,              # sickness per graft (a laser's edge too)
-	"shave": 0.02,                       # on top, for a close shave
+var FV := {"graft": 0.025,             # sickness per graft (a laser's edge too)
+	"shave": 0.025,                      # on top, for a close shave
 	"shave_n": 2,                        # plates a close shave gives
-	"cure": 0.02,                        # per plate thrown: a full shell cures just what filling it cost
+	"cure": 0.025,                       # per plate thrown: a full shell cures just what filling it cost
 	"wipe": 20.0,                        # points per bullet wiped, times the sickness only
 	"crowd": 2.0,                        # kills by one throw pay x1, 1.25, 1.5, 1.75, then this
 	"top": 6.0,                          # what a throw pays at full sickness
 	"pow": 2.0,                          # 1 = a straight line, 2 = most of it near the top
 	"speed": 0.28,                       # how much faster bullets get at full sickness
 	"pause": 0.0,                        # seconds nothing fires after a big sick throw
-	"shave_look": 0.0,                   # see _draw_shaves
-	"big": 0.5,                          # how much farther a throw clears, and harder it hits, at full sickness
-	"echo": 0.0,                         # MOCKUP: the Gunship answers sickness in its own drawing (family/helixGunship.gd)
+	"shave_look": 1.0,                   # see _draw_shaves
+	"big": 0.25,                         # how much farther a throw clears at full sickness (ChatGPT: +50% is 2.25 times the area)
+	"hit": 0.0,                          # how much harder its plates hit then; tested apart from the reach
+	"show": 0.0,                         # MOCKUP: a glimpse of the throw's reach as it grows, see _draw_reach
+	"echo_at": 0.2,                      # where the Gunship's echo starts: ordinary play met it under a third sick
+	"echo": 1.0,                         # the Gunship answers sickness in its own drawing (family/helixGunship.gd)
 	"reach": 7.0}                        # px the ring opens while riding
 var fv_band := [[0.0, 0], [0.0, 0], [0.0, 0]]      # seconds alive and deaths in each third of the bar, for the bot's report
 const SHAVE_R := 9.0
@@ -1306,7 +1309,7 @@ var fv_t := 0.0
 var fv_pulse := 0.0
 
 # 0, 1 or 2: which third of the bar. An enemy asks at the start of a stroke, never in the middle of one
-func fever_band() -> int: return mini(2, int(heat * 3.0)) if fever_on and FV.echo > 0.0 else 0
+func fever_band() -> int: return 0 if not fever_on or FV.echo <= 0.0 or heat < FV.echo_at else (1 if heat < 0.66 else 2)
 
 func fever_mult() -> float: return 1.0 + (FV.top - 1.0) * pow(heat, FV.pow)
 
@@ -1327,6 +1330,7 @@ func _fever_tick(dt: float) -> void:
 		if fv_pulse >= 1.0:
 			fv_pulse = 0.0
 			sfx.play("tl_thud", lerpf(0.18, 0.42, heat), 0.0, 0.62)
+			rumble(0.0, lerpf(0.12, 0.45, (heat - 0.33) / 0.67), 0.08)      # the pull in your hands: a heartbeat that gets harder
 
 func _fever_graft(bx: float, by: float, close: bool) -> void:
 	heat = minf(1.0, heat + FV.graft + (FV.shave if close else 0.0))
@@ -1337,31 +1341,52 @@ func _fever_graft(bx: float, by: float, close: bool) -> void:
 	sfx.play("sx_armor_deflect", 0.85, 0.0, 1.45 + 0.04 * minf(streak, 10), 30)
 	rumble(0.8, 0.45, 0.09)
 	if KILLLOG: print("SHAVE %.3f" % t)
-	if FV.shave_look > 0.0: shv.append([atan2(by - pos.y, bx - pos.x), 0.0])
+	if FV.shave_look > 0.0: shv.append([atan2(by - pos.y, bx - pos.x), t])
 	else:
 		spark(bx, by, 7, Color.WHITE, 190.0)
 		part(bx, by, 0.0, 0.0, 0.12, 8.0, "bloom", Color.WHITE)
 
+# MOCKUP, waits for Pat's yes: what makes you hold one more stroke is seeing what the throw has become. Each time it grows a step (a
+# ring of plates filled, a third of the bar crossed) its real reach shows for a moment as a thin broken circle, then it is gone
+var rch_t := 0.0
+var rch_step := 0
+func throw_reach() -> float: return (50.0 + 4.0 * plate_count()) * (1.0 + FV.big * heat) * 1.05
+func _draw_reach(dt: float) -> void:
+	var n := plate_count()
+	var step := (0 if n < 6 else (1 if n < 18 else (2 if n < 36 else 3))) + int(heat * 3.0)
+	if step > rch_step and n >= 6: rch_t = 0.7
+	rch_step = step
+	rch_t = maxf(0.0, rch_t - dt)
+	if rch_t <= 0.0 or not alive: return
+	var u := 1.0 - rch_t / 0.7
+	var r := throw_reach() * (0.82 + 0.18 * minf(1.0, u * 4.0))
+	var al := 0.55 * minf(1.0, (1.0 - u) * 2.5)
+	var m := int(r * TAU / 14.0)
+	for i in m:
+		for j in 6:
+			var a := TAU * (i + j / 14.0) / m
+			draw_rect(Rect2((pos + Vector2(cos(a), sin(a)) * r).round(), Vector2.ONE), Color(C_REL, al))
+
 var KILLLOG := OS.get_cmdline_user_args().has("--killlog")
-var shv: Array = []                    # close shaves being drawn: [angle, age]
+var shv: Array = []                    # close shaves being drawn: [angle, when]
 const SHV_T := 0.24
-# MOCKUP, waits for Pat's yes: 1 = a pale crescent cut into the ring where the bullet passed, 2 = the whole ring flares
-func _draw_shaves(dt: float) -> void:
-	for q in shv: q[1] += dt
-	shv = shv.filter(func(q): return q[1] < SHV_T)
+# 1 = a pale crescent where the bullet passed (team's pick, for Pat's next flight), 2 = the whole ring flares, 0 = sparks only
+func _draw_shaves() -> void:
+	shv = shv.filter(func(q): return t - q[1] < SHV_T and t >= q[1])
 	for q in shv:
-		var u: float = q[1] / SHV_T
+		var u: float = (t - q[1]) / SHV_T
 		var al := 1.0 - u * u
-		var c := Color.WHITE.lerp(Color8(0x8c, 0xff, 0xc0), minf(1.0, u * 2.2))      # the graft ring's own green: white is lost on the wings, pink is theirs
+		var c := Color.WHITE.lerp(Color8(0x9f, 0xe6, 0xff), minf(1.0, u * 2.2)) * Color(1, 1, 1, 0.7 if menus != null and menus.soft_flash else 1.0)
 		if FV.shave_look < 1.5:
-			var r := 20.0 + 20.0 * sqrt(u)
-			for i in 121:
-				var k := (i - 60) / 60.0
-				var th := (1.0 - k * k) * 8.0 * (1.0 - 0.7 * u)
-				var a: float = q[0] + k * 1.15
+			# short, only where the bullet crossed, in the ship's own pale cyan (Muse and ChatGPT: the first one smiled under the whole ship)
+			var r := 19.0 + 9.0 * sqrt(u)
+			for i in 49:
+				var k := (i - 24) / 24.0
+				var th := (1.0 - k * k) * 6.0 * (1.0 - 0.7 * u)
+				var a: float = q[0] + k * 0.62
 				for z in int(ceil(th)):
 					var p := pos + Vector2(cos(a), sin(a)) * (r - z)
-					draw_rect(Rect2(p.round(), Vector2.ONE), Color(c, al * (1.0 if z < 2 else 0.75 - 0.08 * z)))
+					draw_rect(Rect2(p.round(), Vector2.ONE), Color(c, al * (1.0 if z < 3 else 0.7)))
 		else:
 			for z in 5: hunter._px_arc(round(pos.x), round(pos.y), GRAZE_R + 4.0 + 18.0 * sqrt(u) - z, 1, Color(c, al * (1.0 - 0.18 * z)))
 
@@ -1562,7 +1587,7 @@ func add_plate(bx: float, by: float, frenzy: bool = true) -> bool:
 	var step := minf(streak, 7) if not fever_on else (float(streak) if streak < 7 else minf(19.0, 7.0 + (streak - 7) * 0.5))   # Fever climbs on
 	sfx.play("sx_graft", 0.9, 0.03, pow(2.0, step / 12.0), 30)   # climbs the graze ladder, +7 semitones at most
 	graft_feel(bx, by)
-	if ride_on and threads.size() < 24: threads.append([Vector2(bx, by), p.x, p.y, 0.0])
+	if ride_on and not fever_on and threads.size() < 24: threads.append([Vector2(bx, by), p.x, p.y, 0.0])
 	chain_t = CHAIN_TIME
 	stats.grafts += 1
 	if frenzy: weapons.on_graft(bx, by)   # a graft wakes LEECH (a core's gift of plates does not)
@@ -1714,7 +1739,7 @@ func release(all: bool) -> void:
 		s.y = gp.y
 		s.vx = cos(a) * 200.0
 		s.vy = sin(a) * 200.0 - 80.0
-		s.dmg = 4.0 * rel_mult * (1.0 + (FV.big * hv.h if fever_on else 0.0))
+		s.dmg = 4.0 * rel_mult * (1.0 + (FV.hit * hv.h if fever_on else 0.0))
 		if hv != null:
 			s.hv = hv
 			hv.left += 1
@@ -1747,7 +1772,7 @@ func release(all: bool) -> void:
 	shock(pos.x, pos.y, 0.5 + n / 30.0, 0.5 + n / 60.0)
 	rumble(0.35 + n * 0.02, 0.1 + n * 0.025, 0.14 + n * 0.008)
 	shake = maxf(shake, 0.05 + n * 0.006)
-	stop_t = maxf(stop_t, 0.03 + n * 0.003)
+	stop_t = maxf(stop_t, (0.03 + n * 0.003) * (1.0 + (0.5 * hv.h if fever_on else 0.0)))      # a sick throw lands heavier: the same freeze, up to half as long again
 	if n >= 6: flash = maxf(flash, minf(0.28, 0.06 + n * 0.006))
 	stats.releases += 1
 	stats.plates_thrown += n
@@ -3689,7 +3714,9 @@ func _draw() -> void:
 				if g == null or (g.fly <= 0.0 and hunter.ok()): continue
 				var p := plate_pos(g)
 				if g.fly > 0.0:
-					if energy_on: energy.draw_strand(Vector2(g.fx, g.fy), p, 1.0 - g.fly / GRAFT_FLY)
+					# no line back to where it was caught in Fever: it hung off the ship like a string (Pat, Dec 22 8:10 PM)
+					if fever_on: pass
+					elif energy_on: energy.draw_strand(Vector2(g.fx, g.fy), p, 1.0 - g.fly / GRAFT_FLY)
 					else: draw_line(pos, p, C_WINE, 1.0)
 				var q := Vector2(round(p.x), round(p.y))
 				draw_colored_polygon(PackedVector2Array([q + Vector2(0, -3), q + Vector2(3, 0), q + Vector2(0, 3), q + Vector2(-3, 0)]), C_INK)
@@ -3713,7 +3740,8 @@ func _draw() -> void:
 	for h in lasers: _draw_laser(h)
 	_draw_popups()
 	_draw_threads(get_process_delta_time())
-	if not shv.is_empty(): _draw_shaves(get_process_delta_time())
+	if fever_on and FV.show > 0.0: _draw_reach(get_process_delta_time())
+	if not shv.is_empty(): _draw_shaves()
 	# enemy bullets last: always the brightest thing on screen
 	# each shot's bold dark rim is its own shape grown two art pixels (the HTML ink rim, Pat's note Dec 18), drawn
 	# for every shot before any shot body, so a rim never covers a neighbour
