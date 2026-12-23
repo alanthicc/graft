@@ -47,4 +47,6 @@ Parked, not in the build: engine glow (`parked/engine-glow`), Split Shell plates
 ## Not checked
 
 - Whether each switch matches the build from before its change, move for move. The runs only compare against today's build.
-- Real Windows run, physical controller, sound by ear, people playing for the first time.
+- People playing for the first time.
+
+Windows, controller and sound: Pat plays the test copies on Windows, front to back, with a controller, and reports problems as they come up (Dec 22, 6:23 PM). No need to list these as untested.
