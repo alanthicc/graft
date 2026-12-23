@@ -79,6 +79,9 @@ func _ready() -> void:
 	add_child(vo_p)
 
 # one effect: vol is linear (as in the HTML bank() calls), vary spreads the speed, gate_ms keeps a stream from stacking
+# silence at the front of two of the files (measured, Dec 22): a graft was heard 55 ms after it happened and a throw swelled in late.
+# Fever skips it, so the sound lands with the catch
+const LEAD := {"sx_graft": 0.052, "sx_release": 0.045}
 func play(k: String, vol: float, vary: float = 0.06, rate: float = 1.0, gate_ms: int = 0) -> void:
 	if muted or not lib.has(k): return
 	if gate_ms > 0:
@@ -110,7 +113,7 @@ func play(k: String, vol: float, vary: float = 0.06, rate: float = 1.0, gate_ms:
 	p.stream = lib[k]
 	p.volume_db = linear_to_db(maxf(0.0001, vol * SFX_GAIN))
 	p.pitch_scale = maxf(0.1, rate * (1.0 + randf_range(-vary, vary)))
-	p.play()
+	p.play(LEAD.get(k, 0.0) if get_parent().get("fever_on") == true else 0.0)
 	plays += 1
 	if log_on and plays % 50 == 1: print("SFX play #%d %s" % [plays, k])
 

@@ -230,6 +230,7 @@ func _part_gone(o) -> void:
 	g.clear_shots()
 	shells.clear()
 	shud = 1.3
+	if g.fever_on and g.FV.thread > 0.0: _thread(30, 0.45)
 	st.later(1.6 if not g.fever_on else 1.0, func():
 		if e.dead or die_t >= 0.0: return
 		by = {}
@@ -358,6 +359,7 @@ func _update(_e, dt: float) -> void:
 				g.explode(b.x, b.y, 0.5)
 				for q in s.n: g.fire(b.x, b.y, (q + s.off) * TAU / s.n + PI / 2.0, 80.0, false, 1)
 	shells = shells.filter(func(s): return not s.get("done", false))
+	if g.fever_on and g.FV.thread > 0.0: _thread_tick()
 	if pend: return
 	e.tt += dt * (1.0 if not g.fever_on else float(g.FV.tempo))      # Fever: the same attacks with less waiting between them
 	if e.tt < 1.0: return
@@ -373,6 +375,66 @@ func once(id: String, cq: float, cn: int, s: float, fn: Callable) -> void:
 	if cq >= s and em.get(id, -1) != cn:
 		em[id] = cn
 		fn.call()
+
+# THE THREAD, Fever only: one unbroken stroke unrolls from the mouth. Its head falls 14 px beside where you are, then draws away in
+# one slow bend: hold still and it never touches you, follow it and it all pours in. It opens phases 2 and 3 and answers a big throw
+const THR_SPD := 138.0
+const THR_AMP := 52.0
+const THR_HK := 3.3                    # the hand's wave, rad/s
+const THR_HW := -2.1                   # the page turning against it: at your height the bend moves at most 62 px/s
+const THR_DT := 0.066
+var thr_hand = null
+var thr_id := 0
+var thr_side := -1.0
+var thr_end := -9.0
+var thr_due := -1.0
+var thr_rel := -1
+var thr_pl := 0
+func _thread(n: int, wait: float) -> void:
+	if thr_hand == null: thr_hand = load("res://scripts/family/helixGunship.gd").new()
+	thr_id += 1
+	thr_side = -thr_side
+	thr_end = g.t + wait + n * THR_DT
+	var id: int = thr_id
+	var side: float = thr_side
+	var q := {"tx": 180.0, "tau": 2.0, "last": null}
+	for i in n:
+		st.later(wait + i * THR_DT, func():
+			if e.dead or die_t >= 0.0 or id != thr_id: return
+			var m := at(MOUTH[0], MOUTH[1])
+			var v: float = THR_SPD * (1.0 + float(g.FV.speed) * float(g.heat))
+			if i == 0:                      # aimed once, where you are as it starts
+				q.tx = g.pos.x
+				q.tau = maxf(0.9, (g.pos.y - m.y) / v)
+			var tau: float = q.tau
+			var ha: float = asin(14.0 / THR_AMP) - THR_HW * tau + (THR_HK + THR_HW) * i * THR_DT
+			var ax: float = clampf((float(q.tx) - m.x) / tau, -90.0, 90.0)
+			var u: float = float(i) / float(n - 1)
+			var b = thr_hand.ink(g, m.x, m.y, PI / 2.0, THR_SPD, clampf(1.05 * pow(1.0 - u, 0.6), 0.1, 1.0), PI / 2.0)
+			if b == null: return
+			b.hw = THR_HW
+			b.hk = THR_HK
+			b.ha = ha
+			b.hr = side * THR_AMP
+			b.hcx = m.x
+			b.hvx = ax
+			b.hgr = 0.8
+			b.seq = i
+			b.link = q.last
+			q.last = b)
+
+# a throw of 12 plates or more is answered 0.7 s later, never twice within 3 s, never across the corkscrew or a phase flash
+func _thread_tick() -> void:
+	var rel: int = int(g.stats.releases)
+	var pl: int = int(g.stats.plates_thrown)
+	if thr_rel >= 0 and rel > thr_rel and pl - thr_pl >= 12 and g.t > thr_end + 3.0: thr_due = g.t + 0.7
+	thr_rel = rel
+	thr_pl = pl
+	if pend: thr_due = -1.0             # the next phase opens with its own
+	if thr_due < 0.0 or g.t < thr_due: return
+	if ph == 3 and not gun_q.is_empty() and float(gun_q[0]) > 2.2 and float(gun_q[0]) < 3.8: return
+	thr_due = -1.0
+	_thread(22, 0.0)
 
 func _p1(T: float, F: Array, ln: int) -> void:
 	var r := cycle(T, P1 - 0.45 * ln)
@@ -511,6 +573,7 @@ func _p3(T: float, F: Array, dt: float) -> void:
 func _lane(src: Callable, n: int, spd: float) -> void:
 	# two lines of pink rice aimed to pass about 12 px either side of where you are when it starts:
 	# holding still between them grazes (and grafts) every shot
+	if g.fever_on and g.t < thr_end: return      # one line at a time
 	var p0: Vector2 = src.call()
 	var d := maxf(60.0, p0.distance_to(g.pos))
 	var off := atan2(12.0, d)

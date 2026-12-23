@@ -102,6 +102,15 @@ func _helix(st, s: Dictionary, e, dt: float, period: float, spd: float) -> void:
 	var p0: float = s.ph
 	s.ph += dt * om * (1.0 - TURN)                     # the hand moves less, the page's own turn does the rest
 	var a0: float = s.ph
+	# Fever: the page leans. Fly out past the widest bend and the axis tips after you until that bend falls 13 px from the ship.
+	# Inside it nothing changes. It tips slowly, so the stroke never tears
+	var ax := 0.0
+	if g.fever_on and g.FV.lean > 0.0:
+		var dx: float = g.pos.x - CX
+		var past: float = signf(dx) * maxf(0.0, absf(dx) - (AMP + 13.0))
+		var fall: float = maxf(0.8, (g.pos.y - y0) / v)
+		s.ax = move_toward(float(s.get("ax", 0.0)), clampf(past / fall, -70.0, 70.0), 36.0 * dt)
+		ax = s.ax
 	# FEVER's answer (ChatGPT's echo, for Pat's next flight): from a fifth sick each strand has a thinner one beside it, inside
 	# the bend, so there is a pocket to ride with ink on both sides; in the last third the red rungs come twice as often. It is asked
 	# only where the strands cross, so the echo unspools from the line it belongs to and nothing already on screen changes
@@ -122,6 +131,7 @@ func _helix(st, s: Dictionary, e, dt: float, period: float, spd: float) -> void:
 			b.ha = a
 			b.hr = AMP
 			b.hcx = CX
+			b.hvx = ax
 			b.seq = s.i
 			b.link = s.get("last%d" % k)
 			s["last%d" % k] = b
@@ -133,6 +143,7 @@ func _helix(st, s: Dictionary, e, dt: float, period: float, spd: float) -> void:
 					q.ha = a
 					q.hr = AMP - ECHO
 					q.hcx = CX
+					q.hvx = ax
 					q.seq = s.i
 					q.link = s.get("echo%d" % k)
 				s["echo%d" % k] = q
@@ -152,6 +163,7 @@ func _helix(st, s: Dictionary, e, dt: float, period: float, spd: float) -> void:
 					b.ha = a0
 					b.hr = x
 					b.hcx = CX
+					b.hvx = ax
 					b.seq = int(x / 13.0)
 			x += 13.0
 

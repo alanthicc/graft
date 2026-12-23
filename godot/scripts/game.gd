@@ -1302,6 +1302,8 @@ var FV := {"graft": 0.025,             # sickness per graft (a laser's edge too)
 	"rot": 2.0,                          # seconds after Overgrowth is armed before the full shell starts to go; 0 = never
 	"rot_every": 0.35,                   # a plate each
 	"skip": 0.35,                        # the most one throw may take from an Ossuary phase or part, so it is fought and not skipped
+	"thread": 1.0,                       # the Ossuary's stroke to ride after each phase and big throw
+	"lean": 1.0,                         # the Gunship's page tips after a ship parked outside it
 	"tempo": 1.2,                        # how much quicker the Ossuary goes round its attacks
 	"ride": 1.0,                         # the long ride in place of the braid (stage.gd long_ride)
 	"reach": 7.0}                        # px the ring opens while riding
@@ -1766,6 +1768,7 @@ func release(all: bool) -> void:
 	rot_t = 0.0
 	var rk := n / 36.0
 	sfx.play("sx_release", 0.6 + 0.45 * rk, 0.02, 1.05 - 0.1 * rk)
+	if fever_on and n >= 6: sfx.play("bio_snap_big", 0.35 + 0.45 * rk, 0.0, 0.85 - 0.2 * rk)      # the hit itself, on the instant; the swell is its tail
 	if rk > 0.4: sfx.duck(0.6 - rk * 0.3, 0.4)
 	var rel_mult := 1.0 + n / 6.0
 	var og := all and n == 36 and full_t >= OVERGROW_HOLD
