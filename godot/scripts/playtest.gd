@@ -1,0 +1,89 @@
+extends RefCounted
+# The playtest diary (Pat, Dec 22 8:49 PM: "Create bots or agents that will play the game like a human and offer their feedback").
+# --diary with --pilot and --who=beginner|careful|pat|expert. It writes what a person would have lived through, not what they felt:
+#   D  once a second: time, section, plates, sickness, enemies up, bullets near, tightest gap, pink in reach, grafts, kills
+#   T  a throw: plates, sickness, bullets wiped, kills in the next 1.2 s, how long a good throw had been ready, was it a rescue
+#   X  a death: what hit, how long it had been on screen, plates and sickness lost
+#   S  the run in numbers
+# tools/agent/playtest.py runs the players and reads it. A bot cannot say if a game is fun; people read this and argue about it.
+var g
+var who := ""
+var last := {"rel": 0, "thr": 0, "kill": 0, "graft": 0, "wiped": 0, "deaths": 0, "heat": 0.0, "n": 0, "danger": 0}
+var born := {}
+var next5 := 0.0
+var next1 := 0.0
+var gap := 99.0                        # tightest pass this second, past the kill radius
+var ready_t := -1.0                    # since when a good throw has been there for the taking
+var tempt := 0.0                       # seconds with a good throw ready AND more pink in reach: the pull
+var ready_s := 0.0
+var clutch := 0                        # passes closer than 4 px that were lived through
+var clutch_t := -9.0
+var open: Array = []                   # throws whose kills are still being counted
+
+func _init(game, w: String) -> void:
+	g = game
+	who = w
+
+func sec() -> String: return str(g.stage.section).replace(" ", "_")
+
+func tick() -> void:
+	var t: float = g.t
+	for b in g.shots:
+		var id: int = b.get_instance_id()
+		if not born.has(id): born[id] = t
+		if g.alive: gap = minf(gap, Vector2(b.x, b.y).distance_to(g.pos) - (b.r * 0.55 + 1.6))
+	if gap < 4.0 and g.alive and t - clutch_t > 0.5:
+		clutch_t = t
+		clutch += 1
+	if g.stats.releases > last.rel:
+		var n: int = g.stats.plates_thrown - last.thr
+		open.append({"t": t, "n": n, "h": last.heat, "k": g.stats.kills, "w": int(last.wiped), "wait": t - ready_t if ready_t >= 0.0 else 0.0, "r": last.danger >= 9})
+		ready_t = -1.0
+	for o in open:
+		if t - o.t >= 1.2 and not o.has("done"):
+			o.done = true
+			print("T %.1f %s plates=%d sick=%d%% wiped=%d kills=%d waited=%.1f %s" % [o.t, sec(), o.n, int(o.h * 100.0), int(g.stats.get("wiped", 0)) - o.w, g.stats.kills - o.k, o.wait, "rescue" if o.r else "choice"])
+	open = open.filter(func(o): return not o.has("done"))
+	if g.stats.deaths > last.deaths:
+		var near := 1e9
+		var hit = null
+		for b in g.shots_at_death:
+			var d: float = Vector2(b.x, b.y).distance_to(g.pos)
+			if d < near: near = d; hit = b
+		var shown := t - float(born.get(hit.get_instance_id(), t)) if hit != null and near < 12.0 else -1.0
+		print("X %.1f %s by=%s shown=%.1fs plates=%d sick=%d%%" % [t, sec(), g.death_by if shown < 0.0 else ("red" if hit.red else "pink"), shown, last.n, int(last.heat * 100.0)])
+		ready_t = -1.0
+	last.rel = g.stats.releases; last.thr = g.stats.plates_thrown; last.deaths = g.stats.deaths; last.heat = g.heat; last.n = g.plate_count(); last.wiped = int(g.stats.get("wiped", 0))
+	if t >= next5:
+		next5 = t + 0.2
+		var near70 := 0
+		var pink := 0
+		for b in g.shots:
+			var dx: float = b.x - g.pos.x
+			var dy: float = b.y - g.pos.y
+			if dx * dx + dy * dy < 4900.0: near70 += 1
+			if not b.red and absf(dx) < 110.0 and dy > -190.0 and dy < 40.0: pink += 1
+		last.danger = near70
+		last.pink = pink
+		last.crowd = _crowd()
+		var good: bool = g.alive and last.n >= 8 and (last.crowd >= 5 or near70 >= 9)
+		if good:
+			ready_s += 0.2
+			if ready_t < 0.0: ready_t = t
+			if pink >= 8 and last.n < 36: tempt += 0.2
+		elif not (g.alive and last.n >= 8): ready_t = -1.0
+	if t >= next1:
+		next1 = t + 1.0
+		print("D %.0f %s n=%d sick=%d%% foes=%d near=%d gap=%s pink=%d graft+%d kill+%d%s" % [t, sec(), last.n, int(g.heat * 100.0), last.get("crowd", 0), last.danger, "%.0f" % gap if gap < 60.0 else "-", last.get("pink", 0), g.stats.grafts - last.graft, g.stats.kills - last.kill, "" if g.alive else " DEAD"])
+		gap = 99.0
+		last.graft = g.stats.grafts
+		last.kill = g.stats.kills
+
+func _crowd() -> int:
+	var c := 0
+	for f in g.foes:
+		if not (f.dead or f.gone or f.invuln or f.dying) and f.y > 10.0 and f.y < 500.0 and f.x > 0.0 and f.x < g.W: c += 1
+	return c
+
+func report() -> String:
+	return "S who=%s secs=%.0f score=%d deaths=%d grafts=%d shaves=%d throws=%d good_throw_ready=%.0fs tempted=%.0fs clutch=%d rotted=%d" % [who, g.t, g.score, g.stats.deaths, g.stats.grafts, int(g.stats.get("shaves", 0)), g.stats.releases, ready_s, tempt, clutch, int(g.stats.get("rotted", 0))]

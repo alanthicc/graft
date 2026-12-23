@@ -100,7 +100,7 @@ func _gate_wait(dt: float) -> bool:
 	var thr := 1.05
 	var cap := 2.0
 	match gate:
-		"B": thr = 0.0; cap = 4.0
+		"B": thr = 0.0; cap = 4.0 if not g.fever_on else 2.0      # less dead air before a boss
 		"D": cap = 4.0
 		"d": thr = 1.4; cap = 4.0
 		"H": pass
@@ -141,7 +141,7 @@ func run(fn: String, a: Array) -> void:
 		"podForm": pod_form(a[0], int(a[1]) if a.size() > 1 else 0)
 		"sweepLine": sweep_line(a[0], int(a[1]), a[2])
 		"crossPair": cross_pair(int(a[0]))
-		"bioBraid": braid(int(a[0]))
+		"bioBraid": (long_ride if g.fever_on and g.FV.ride > 0.0 else braid).call(int(a[0]))
 		"sutureZipper": zipper(int(a[0]), a.size() > 1 and bool(a[1]))
 		"fighterSnake": fighter_snake(a[0], int(a[1]))
 		"spearPair": spear_pair(a[0], a[1] if a.size() > 1 else {})
@@ -163,6 +163,18 @@ func run(fn: String, a: Array) -> void:
 
 func spread_x(x: float, m: float = 30.0) -> float:
 	return clampf(W / 2.0 + (x - W / 2.0) * (W + 2.0 * PAN) / W, FIELD_L + m, FIELD_R - m)
+
+# Fever: does this shot of a fan come red? j of n, from one edge to the other. Clean: none. Sick: one edge, turn about. Very sick: both
+# edges, the middle stays pink to ride. Red cannot be grafted and breaks plates, so it comes for the shell you are hoarding. It is
+# asked as the fan is fired; nothing already flying changes. Same shots, same shape, same count
+var sour_n := 0
+func sour(j: int, n: int) -> bool:
+	if not g.fever_on or g.FV.sour <= 0.0: return false
+	var b: int = g.fever_band()
+	if b == 0: return false
+	if j == 0: sour_n += 1
+	if b == 1: return (j == 0) if sour_n % 2 == 0 else (j == n - 1)
+	return j == 0 or j == n - 1
 
 func heat_extra(n: int) -> int:
 	return int(round(n * 0.5 * g.heat))
@@ -390,6 +402,56 @@ func cross_pair(n: int) -> void:
 				return Vector2(bez(xa, xm, xb, u), bez(-40.0, 300.0, 400.0, u))
 			_join(flier(path, 2.2, i * 0.18 + (0.09 if s > 0 else 0.0), 0.95, seed_aim(110.0)), fm)
 
+# THE LONG RIDE, Fever only (ChatGPT's pick of encounter, Muse's timing; the trial keeps the plain braid with Fever off or --fv=ride:0).
+# One question: throw now, or ride to the end? Two Divers a side lead and write as they fly: their two strokes fall as one braid you
+# can stay on. While its last bends are still coming, the rest of the squadron drops in as a tight pack right above you and brakes.
+# Throw early and you clear some bullets; ride the last bend and the pack is there for a full, sick throw. The sides stay open
+const RIDE_IN := 2.3                   # s after the lead when the pack enters
+func long_ride(n: int) -> void:
+	hold_timeline = true               # it needs its own room; the Warden behind it waits
+	pop_quiet = maxf(pop_quiet, 7.5)
+	later(6.6, func(): hold_timeline = false)
+	n += heat_extra(n)
+	var fm := form(2 * n, "SQUADRON")
+	var hand = load("res://scripts/family/helixGunship.gd").new()
+	for sg in [-1.0, 1.0]:
+		var link := [null]
+		var seq := [0]
+		# the writer crosses the screen twice on the way down, then climbs out
+		var path := func(q: float) -> Vector2:
+			var v := minf(1.0, q / 3.1)
+			var up := maxf(0.0, q - 3.1)
+			return Vector2(W / 2.0 + sg * 84.0 * sin(v * TAU * 1.5) + sg * 190.0 * up, -30.0 + 150.0 * v - 260.0 * up * up)
+		var f = _join(flier(path, 4.2, 0.0, -1.0, Callable(), 60.0), fm)
+		var base: Callable = f.upd
+		f.d["ink"] = 0.35
+		f.upd = func(e, dt):
+			base.call(e, dt)
+			e.d.ink -= dt
+			if e.d.ink > 0.0 or e.t > 3.0 or not in_view(e.x, e.y): return
+			e.d.ink += 0.062
+			var c: float = absf(cos(minf(1.0, e.t / 3.1) * TAU * 1.5))
+			var b = hand.ink(g, e.x, e.y + 14.0, PI / 2.0, 118.0, 0.25 + 0.75 * (1.0 - c), PI / 2.0 + sg * 0.6 * cos(minf(1.0, e.t / 3.1) * TAU * 1.5))
+			if b == null: return
+			seq[0] += 1
+			b.seq = seq[0]
+			b.link = link[0]
+			link[0] = b
+	# the pack: a wedge that drops fast, brakes over the last bend, hangs, fires one aimed seed each and peels away
+	var m := 2 * n - 2
+	for i in m:
+		var row := int(sqrt(float(i)))
+		var col := float(i - row * row) - row
+		var to := Vector2(W / 2.0 + col * 34.0, 262.0 - row * 38.0)
+		var out := (1.0 if col >= 0.0 else -1.0)
+		var p2 := func(q: float) -> Vector2:
+			var v := 1.0 - pow(1.0 - minf(1.0, q / 0.9), 3.0)
+			var up := maxf(0.0, q - 3.3)
+			return Vector2(to.x + out * 240.0 * up * up, -50.0 + (to.y + 50.0) * v + 3.0 * sin(q * 5.0 + i) - 120.0 * up)
+		_join(flier(p2, 4.6, RIDE_IN + row * 0.10, 2.7 + 0.06 * i, func(e):
+			var mz := ff_muzzle(e)
+			g.fire(mz.x, mz.y, g.aim(mz.x, mz.y), 120.0, false, 0), 9.0), fm)
+
 func braid(n: int) -> void:
 	n += heat_extra(n)
 	var fm := form(2 * n, "SQUADRON")
@@ -497,7 +559,9 @@ func pod(x0: float, vy: float, vx: float, amp: float, burst_y: float = 410.0):
 			# three pink seeds aimed at you instead of a slow ring of 10 that hung over the lower screen
 			# (Pat note20 Dec 19: "Bullets just feel like spam. Maybe this is because of the Pods releasing a spread")
 			var pa: float = g.aim(e.x, e.y)
-			for j in [-1.0, 0.0, 1.0]: g.fire(e.x, e.y, pa + j * 0.16, 120.0, false, 0)
+			for j in 3:
+				var rd := sour(j, 3)
+				g.fire(e.x, e.y, pa + (j - 1.0) * 0.16, 120.0, rd, 3 if rd else 0)
 			g.fire(e.x, e.y, pa, 215.0, true, 3)
 		if e.x < FIELD_L - 60.0 or e.x > FIELD_R + 60.0: e.gone = true
 	return f
@@ -590,7 +654,9 @@ func spear(x: float, o: Dictionary):
 		every_sync(e, "fan", 1.6, func():
 			var m := at(e, "bio_r4", 48 * SP_S, 166 * SP_S)
 			var a: float = g.aim(m.x, m.y)
-			for j in [-1.0, 0.0, 1.0]: g.fire(m.x, m.y, a + j * 0.13, 135.0, false, 1))
+			for j in 3:
+				var rd := sour(j, 3)
+				g.fire(m.x, m.y, a + (j - 1.0) * 0.13, 135.0, rd, 3 if rd else 1))
 		if not e.d.darted and e.tt >= 2.3:
 			e.d.darted = true
 			for u in [10.0, 89.0]:

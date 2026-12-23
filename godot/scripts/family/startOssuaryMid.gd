@@ -230,7 +230,7 @@ func _part_gone(o) -> void:
 	g.clear_shots()
 	shells.clear()
 	shud = 1.3
-	st.later(1.6, func():
+	st.later(1.6 if not g.fever_on else 1.0, func():
 		if e.dead or die_t >= 0.0: return
 		by = {}
 		_phase(ph + 1))
@@ -359,7 +359,7 @@ func _update(_e, dt: float) -> void:
 				for q in s.n: g.fire(b.x, b.y, (q + s.off) * TAU / s.n + PI / 2.0, 80.0, false, 1)
 	shells = shells.filter(func(s): return not s.get("done", false))
 	if pend: return
-	e.tt += dt
+	e.tt += dt * (1.0 if not g.fever_on else float(g.FV.tempo))      # Fever: the same attacks with less waiting between them
 	if e.tt < 1.0: return
 	var F := []
 	for fc in FACES: F.append(at(fc[0], fc[1]))
@@ -415,7 +415,9 @@ func _curtain(k: String, s: float, ln: int) -> void:
 			var m := at(CL[gk][2], CL[gk][3])
 			var c := PI / 2.0 + s * (0.62 - band * 1.0 / (nb - 1)) + s * 0.1
 			_aim_to(gk, c, 0.3)
-			for j in range(-3, 4): g.fire(m.x, m.y, c + j * 0.13, 88.0, false, 1))
+			for j in 7:
+				var rd: bool = band % 2 == 0 and st.sour(j, 7)      # Fever
+				g.fire(m.x, m.y, c + (j - 3) * 0.13, 88.0, rd, 3 if rd else 1))
 
 func _p2(T: float, F: Array, ln: int) -> void:
 	var r := cycle(T, P2 - 0.9 if ln > 4 else P2)

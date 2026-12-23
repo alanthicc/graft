@@ -1298,6 +1298,12 @@ var FV := {"graft": 0.025,             # sickness per graft (a laser's edge too)
 	"show": 0.0,                         # MOCKUP: a glimpse of the throw's reach as it grows, see _draw_reach
 	"echo_at": 0.2,                      # where the Gunship's echo starts: ordinary play met it under a third sick
 	"echo": 1.0,                         # the Gunship answers sickness in its own drawing (family/helixGunship.gd)
+	"sour": 1.0,                         # the fleet's answer: past "echo_at" the edges of a fan come red, past two thirds more of it (stage.gd sour)
+	"rot": 4.8,                          # seconds at full sickness before it eats your plates (Overgrowth is armed after 4 at a full shell); 0 = never
+	"rot_every": 0.35,                   # a plate each
+	"skip": 0.35,                        # the most one throw may take from an Ossuary phase or part, so it is fought and not skipped
+	"tempo": 1.2,                        # how much quicker the Ossuary goes round its attacks
+	"ride": 1.0,                         # the long ride in place of the braid (stage.gd long_ride)
 	"reach": 7.0}                        # px the ring opens while riding
 var fv_band := [[0.0, 0], [0.0, 0], [0.0, 0]]      # seconds alive and deaths in each third of the bar, for the bot's report
 const SHAVE_R := 9.0
@@ -1309,11 +1315,29 @@ var fv_t := 0.0
 var fv_pulse := 0.0
 
 # 0, 1 or 2: which third of the bar. An enemy asks at the start of a stroke, never in the middle of one
-func fever_band() -> int: return 0 if not fever_on or FV.echo <= 0.0 or heat < FV.echo_at else (1 if heat < 0.66 else 2)
+func fever_band() -> int: return 0 if not fever_on or heat < FV.echo_at else (1 if heat < 0.66 else 2)
 
 func fever_mult() -> float: return 1.0 + (FV.top - 1.0) * pow(heat, FV.pow)
 
+var rot_t := 0.0
+# overripe: at full sickness there is nothing more to gain, so waiting has to cost. The pulse races first, then the outer plates go
+func _fever_rot(dt: float) -> void:
+	if FV.rot <= 0.0 or heat < 0.995 or not alive or plate_count() == 0:
+		rot_t = 0.0
+		return
+	rot_t += dt
+	if rot_t < FV.rot + FV.rot_every: return
+	rot_t -= FV.rot_every
+	for ri in [2, 1, 0]:
+		for si in range(RING_N[ri] - 1, -1, -1):
+			if rings[ri][si] != null and rings[ri][si].fly <= 0.0:
+				break_plate(ri, si)
+				rumble(0.5, 0.2, 0.06)
+				stats["rotted"] = int(stats.get("rotted", 0)) + 1
+				return
+
 func _fever_tick(dt: float) -> void:
+	_fever_rot(dt)
 	if FV.has("hold"): heat = FV.hold      # pictures only
 	if alive: fv_band[mini(2, int(heat * 3.0))][0] += dt
 	fv_t -= dt
@@ -1326,7 +1350,7 @@ func _fever_tick(dt: float) -> void:
 	# the pulse under it: from the first third up, quicker the sicker
 	if heat < 0.33 or not alive: fv_pulse = 0.0
 	else:
-		fv_pulse += dt / lerpf(1.15, 0.5, (heat - 0.33) / 0.67)
+		fv_pulse += dt / (lerpf(1.15, 0.5, (heat - 0.33) / 0.67) * (0.55 if rot_t > FV.rot - 2.0 and FV.rot > 0.0 else 1.0))
 		if fv_pulse >= 1.0:
 			fv_pulse = 0.0
 			sfx.play("tl_thud", lerpf(0.18, 0.42, heat), 0.0, 0.62)
@@ -1430,7 +1454,7 @@ func _hv_done(h: Dictionary) -> void:
 	if fever_on:
 		if mode == "bot": print("FV %.2f %.3f %d %.0f %.1f %.0f %.0f %.0f %d %d" % [t, h.h, h.plates, h.base, h.wipe, h.k16, h.k8, h.k4, h.n, h.paid])
 		if h.n >= 2 or h.wiped >= 6:
-			popup(clampf(pos.x - 40.0, 0.0, W - 80.0), clampf(pos.y - 40.0, 60.0, H - 60.0), "+%d" % h.paid, C_GOLD)
+			popup(clampf(pos.x - 40.0, 0.0, W - 80.0), clampf(pos.y - 40.0, 60.0, H - 60.0), ("x%.1f  +%d" % [h.sick, h.paid]) if h.sick >= 1.5 else "+%d" % h.paid, C_GOLD)
 			popups[-1][4] = -0.7
 		return
 	if h.n >= 2:
@@ -1525,6 +1549,7 @@ func kill_player() -> void:
 			route_hits[atk.name] = int(route_hits.get(atk.name, 0)) + 1
 		return
 	if not alive or inv > 0.0 or guard_t > 0.0 or enter_t > 0.0 or not victory.is_empty(): return
+	if pilot != null: shots_at_death = shots.duplicate()
 	alive = false
 	rumble(0.9, 1.0, 0.45)
 	sfx.play("sx_ship_destroyed", 1.05, 0.0)   # the music dip on a death is Muse's audio_cue("death") below
@@ -1909,6 +1934,7 @@ func _halo_sweep(x: float, y: float, r: float, hv = null) -> void:
 		if (b.x - x) * (b.x - x) + (b.y - y) * (b.y - y) < r * r:
 			spark(b.x, b.y, 2, Color8(0xff, 0x80, 0x80) if b.red else Color8(0xff, 0xc4, 0xdc), 60.0)
 		else: keep.append(b)
+	stats["wiped"] = int(stats.get("wiped", 0)) + shots.size() - keep.size()
 	if fever_on and hv != null: _fever_wiped(shots.size() - keep.size(), hv)
 	shots = keep
 
@@ -2408,7 +2434,12 @@ func _tick_shards(dt: float) -> void:
 			if hits(f, s.x, s.y, 3.0):
 				_hv = s.hv
 				if f.hit_at.is_valid(): f.hit_at.call(f, s.x, s.y, s.dmg)
-				damage(f, s.dmg)
+				var dm: float = s.dmg
+				if fever_on and boss != null and boss.d.get("name", "") == "OSSUARY" and (f == boss or f.parent != null) and FV.skip > 0.0 and s.hv != null:
+					var took: Dictionary = s.hv.get_or_add("took", {})
+					dm = clampf(FV.skip * f.hp0 - float(took.get(f, 0.0)), 0.0, dm)
+					took[f] = float(took.get(f, 0.0)) + dm
+				damage(f, dm)
 				_hv = null
 				splash(s.x, s.y, s.vx, s.vy, SPLASH_CYAN, true)
 				hit = true
@@ -2556,6 +2587,7 @@ func _tick_lasers(dt: float) -> void:
 			# a beam kills at its bright band plus the heart's pad (0.65w + 1.6, like bullets' r*0.55 + 1.6), not at
 			# w + 1.5, which sat outside even its faint glow (Pat's note Dec 19 17:27: hit "well within the middle")
 			if d < h.w * 0.65 + 1.6 and inv <= 0.0:
+				death_by = "beam"
 				kill_player()
 			elif not h.red and d < h.w + SAP_BAND and n != e[0] and n != e[1]:
 				# riding the pink edge: one plate off the beam every 0.48 s
@@ -2623,7 +2655,9 @@ func _tick_foes(dt: float) -> void:
 		var went := Vector2(f.x, f.y) - was
 		if dt > 0.0 and went.length() < 600.0 * dt: f.vel = f.vel.lerp(went / dt, 0.35)      # a jump into place is not speed
 		# body contact with the heart kills; supply pods are flown over
-		if alive and inv <= 0.0 and enter_t <= 0.0 and f.touch and f.y > -20.0 and hits(f, pos.x, pos.y, 2.0): kill_player()
+		if alive and inv <= 0.0 and enter_t <= 0.0 and f.touch and f.y > -20.0 and hits(f, pos.x, pos.y, 2.0):
+			death_by = "hull_" + f.key
+			kill_player()
 		if not f.gone: keep.append(f)
 	foes = keep
 
@@ -2717,6 +2751,8 @@ func start_show() -> void:
 	show = preload("res://scripts/showpiece.gd").new(self)
 	show.start()
 
+var death_by := ""
+var shots_at_death: Array = []         # for the playtest diary
 var pilot = null                       # --pilot[=skill]: flies like a person (scripts/pilot.gd); null = the check bot
 func _bot_input() -> void:
 	if pilot != null:

@@ -107,7 +107,7 @@ func _helix(st, s: Dictionary, e, dt: float, period: float, spd: float) -> void:
 	# only where the strands cross, so the echo unspools from the line it belongs to and nothing already on screen changes
 	if int(floor(a0 / PI)) != int(s.get("half", -1)):
 		s.half = int(floor(a0 / PI))
-		s.band = g.fever_band()
+		s.band = g.fever_band() if g.fever_on and g.FV.echo > 0.0 else 0
 		if g.mode == "bot" and g.fever_on: print("GUNSHIP sick %.2f plates %d band %d" % [g.heat, g.plate_count(), s.band])
 	while s.nt <= 0.0:
 		s.nt += 9.0 / v

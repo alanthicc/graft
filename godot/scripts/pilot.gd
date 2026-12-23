@@ -19,6 +19,12 @@ var was_alive := true
 var rel_wait := 0.0                    # no second throw before this time
 # how it spends plates, to test scoring rules: --style=tiny (any 6, at once), greedy (holds for a near-full shell), else as a person
 var style := ""
+# --who: a kind of player. [skill, how much a graft tempts it, plates it wants before a throw, enemies it wants in front of it,
+# how much danger makes it throw to live (lower = sooner)]. pat plays by Pat's own words (Dec 22 6:53 PM): when he cannot dodge it,
+# when there is a crowd, and for the growing sound
+const WHO := {"beginner": [0.35, 0.25, 6, 4, 150.0], "careful": [0.70, 0.35, 12, 5, 200.0], "pat": [0.75, 0.60, 14, 6, 280.0], "expert": [0.95, 0.85, 26, 5, 420.0]}
+var who := ""
+var diary = null
 var log_n := {"steps": 0, "plates": 0.0, "p6": 0, "p18": 0, "panic": 0, "throws": [], "deaths": []}
 const DIRS := [Vector2(0, 0), Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1), Vector2(0.7071, 0.7071), Vector2(-0.7071, 0.7071), Vector2(0.7071, -0.7071), Vector2(-0.7071, -0.7071)]
 const T1 := 0.2
@@ -27,9 +33,15 @@ const T2 := 0.45
 func _init(game, sk: float = 0.75) -> void:
 	g = game
 	skill = clampf(sk, 0.0, 1.0)
-	for a in OS.get_cmdline_user_args(): if a.begins_with("--style="): style = a.substr(8)
+	var args := OS.get_cmdline_user_args()
+	for a in args:
+		if a.begins_with("--style="): style = a.substr(8)
+		elif a.begins_with("--who="): who = a.substr(6)
+	if WHO.has(who): skill = WHO[who][0]
+	if args.has("--diary"): diary = preload("res://scripts/playtest.gd").new(g, who)
 
 func drive(dt: float) -> void:
+	if diary != null: diary.tick()
 	if log_n.steps == 0: rng.seed = g.run_seed * 31 + 7
 	var n: int = g.plate_count()
 	log_n.steps += 1
@@ -85,7 +97,7 @@ func _decide(n: int) -> void:
 		_pick_goal(n, crowd, S, lag)
 	# try each key for a moment, then a few ways to carry on
 	var full := n >= 36
-	var pay := 0.55 if not full else 0.3        # what one graft is worth
+	var pay: float = (0.55 if not full else 0.3) if not WHO.has(who) else float(WHO[who][1]) * (1.0 if not full else 0.55)        # what one graft is worth
 	var slack := lerpf(2.6, 2.0, skill)
 	var best := 1e18
 	var bd := Vector2.ZERO
@@ -227,7 +239,7 @@ func _pick_goal(n: int, _crowd_n: int, S: PackedFloat32Array, lag: float) -> voi
 
 func _throw(n: int, crowd: int, danger: float) -> void:
 	if rel_t > 0.0 or g.t < rel_wait or n == 0: return
-	if danger > 280.0 and rng.randf() < 0.45 + 0.5 * skill:
+	if danger > (280.0 if not WHO.has(who) else float(WHO[who][4])) and rng.randf() < 0.45 + 0.5 * skill:
 		rel_t = 0.05                                            # boxed in: a tap to live
 		rel_wait = g.t + 0.7
 		log_n.panic += 1
@@ -240,6 +252,15 @@ func _throw(n: int, crowd: int, danger: float) -> void:
 			log_n.throws.append("S%d/%d" % [n, crowd])
 		return
 	var boss_up: bool = g.boss != null and not g.boss.dead and not g.boss.dying and not g.boss.invuln
+	if WHO.has(who):
+		var w: Array = WHO[who]
+		# a person holds on while the pink keeps coming, and lets go when the ride dries up or the shell is full
+		var riding: bool = g.streak >= 4 and n < 36 and w[1] >= 0.5
+		if (n >= w[2] and crowd >= w[3] and not riding) or (n == 36 and (boss_up or crowd >= 2)) or (boss_up and n >= int(w[2]) + 6 and not riding):
+			rel_t = g.HOLD_ALL + 0.08
+			rel_wait = g.t + 1.0
+			log_n.throws.append("%d/%d" % [n, crowd])
+		return
 	if style == "tiny" and n >= 6:
 		rel_t = 0.05
 		rel_wait = g.t + 0.4
@@ -253,4 +274,5 @@ func _throw(n: int, crowd: int, danger: float) -> void:
 
 func report() -> String:
 	var s: float = maxf(1.0, log_n.steps)
+	if diary != null: print(diary.report())
 	return "HIGH ORBIT PILOT skill=%.2f plates mean=%.1f time>=6 %d%% >=18 %d%% panics=%d best_chain=%d throws(plates/crowd)=%s deaths=%s" % [skill, log_n.plates / s, 100.0 * log_n.p6 / s, 100.0 * log_n.p18 / s, log_n.panic, g.stats.chain_best, " ".join(log_n.throws), str(log_n.deaths)]

@@ -107,7 +107,9 @@ func _update(st, R: Dictionary, e, dt: float, cx: float, ty: float) -> void:
 			for i in [2, 3]:
 				var b := _bell(R, e, i)
 				var a0: float = g.aim(b.x, b.y)
-				for j in [-1, 0, 1]: g.fire(b.x, b.y, a0 + j * 0.16, 104.0, false, 0))
+				for j in 3:
+					var rd: bool = st.sour(j, 3)      # Fever
+					g.fire(b.x, b.y, a0 + (j - 1) * 0.16, 104.0, rd, 3 if rd else 0))
 		_once(e, "ring", q, 2.4, n, func():
 			for k in 14: g.fire(m.x + CROWN.x, m.y + CROWN.y, PI / 2.0 + (k + (n % 2) * 0.5) * TAU / 14.0, 62.0, false, 0))
 	elif act == 2:   # 3.2 s: a weaving rice curtain swept side to side, red darts, a seed ring from each bell
@@ -157,7 +159,9 @@ func _update(st, R: Dictionary, e, dt: float, cx: float, ty: float) -> void:
 			for i in [2, 3]:
 				var b := _bell(R, e, i)
 				var a0: float = g.aim(b.x, b.y)
-				for j in range(-2, 3): g.fire(b.x, b.y, a0 + j * 0.13, 112.0, false, 1))
+				for j in 5:
+					var rd: bool = st.sour(j, 5)      # Fever
+					g.fire(b.x, b.y, a0 + (j - 2) * 0.13, 112.0, rd, 3 if rd else 1))
 
 static func smooth(u: float) -> float:
 	return 0.0 if u <= 0.0 else (1.0 if u >= 1.0 else u * u * (3.0 - 2.0 * u))
