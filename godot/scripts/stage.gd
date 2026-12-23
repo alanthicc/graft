@@ -407,10 +407,34 @@ func cross_pair(n: int) -> void:
 # can stay on. While its last bends are still coming, the rest of the squadron drops in as a tight pack right above you and brakes.
 # Throw early and you clear some bullets; ride the last bend and the pack is there for a full, sick throw. The sides stay open
 const RIDE_IN := 2.3                   # s after the lead when the pack enters
+# Pat, Dec 23, playing: "Few seconds of nothing happening before the Warden". The ride used to hold the stage 6.6 s even when both writers
+# were already dead. Now the stage goes on once the writers are gone and little of their ink is left, and the Warden follows straight away
+func _ride_over(till: float) -> void:
+	if over or not hold_timeline: return
+	var busy := false
+	for f in g.foes:
+		if not f.dead and not f.gone and not f.cache: busy = true
+	var ink := 0
+	for b in g.shots:
+		if not b.red: ink += 1
+	if (busy or ink > 14) and g.t < till:
+		later(0.1, func(): _ride_over(till))
+		return
+	hold_timeline = false
+	pop_quiet = maxf(pop_quiet, 1.0)
+	for i in range(ev_i, events.size()):
+		var tw := false
+		for sp in events[i].spawns:
+			if sp.fn == "wardenWave": tw = true
+		if tw:
+			stage_t = maxf(stage_t, float(events[i].t) - 0.2)
+			break
+
 func long_ride(n: int) -> void:
 	hold_timeline = true               # it needs its own room; the Warden behind it waits
 	pop_quiet = maxf(pop_quiet, 7.5)
-	later(6.6, func():
+	if g.FV.warden > 0.0: later(2.0, func(): _ride_over(g.t + 4.6))
+	else: later(6.6, func():
 		hold_timeline = false
 		pop_quiet = maxf(pop_quiet, 2.0))
 	n += heat_extra(n)

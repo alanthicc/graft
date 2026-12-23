@@ -434,7 +434,7 @@ func _phrases(dt: float, rd: bool) -> void:
 		if not finale:
 			beats = [
 				[0.3, func(): _tears(2)],
-				[1.3, func(): if g.heat >= 0.66: _tears(2, PI * 0.5)],
+				[1.3, func(): if g.heat >= 0.33: _tears(2, PI * 0.5)],
 				[3.0, func(): _squadron(6 if g.heat < 0.5 else 8)],
 				[3.9, func():      # here the beam is the blade, once the tears have fallen
 					sweep_n += 1
@@ -450,7 +450,14 @@ func _phrases(dt: float, rd: bool) -> void:
 				[0.2, _veil],
 				[2.5, func(): _squadron(8)],
 				[3.4, func(): ret = {"st": "track", "t": 1.0, "a": PI / 2.0}]]
-	ph_t += dt
+	# he tires of you: quicker than he was from the first word, and quicker again once a part of the section is broken (Pat, Dec 23,
+	# playing v21: "Admiral was easy")
+	var hurt := false
+	if sec == "port": hurt = bays[0].dead or batts[0].dead
+	elif sec == "stbd": hurt = bays[1].dead or batts[1].dead
+	elif not rd: hurt = roots[0].dead or roots[1].dead
+	else: hurt = finale
+	ph_t += dt * (1.0 if g.mercy_t > 0.0 else (g.FV.fury2 if hurt else g.FV.fury))
 	if ph_i < beats.size() and ph_t >= beats[ph_i][0]:
 		beats[ph_i][1].call()
 		ph_i += 1
@@ -689,6 +696,7 @@ func _act3(dt: float) -> void:
 	# Low on health: the same shapes, faster. Colours keep their meaning (pink grafts, red breaks).
 	if ring_t <= 0.0:
 		var k := 1.25 if low else 1.0
+		if g.fever_on and g.FV.adm > 0.0: k *= g.FV.fury if g.mercy_t <= 0.0 else 1.0
 		ring_t = 3.4 / k
 		egg_n += 1
 		var rot: float = [0.0, 0.4, -0.3, 0.7][egg_n % 4]

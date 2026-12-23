@@ -1327,7 +1327,7 @@ var FV := {"graft": 0.025,             # sickness per graft (a laser's edge too)
 	"medals": 0.0,                       # 1 = star medals fall, as in the normal game; 0 (Pat, Dec 23) = whatever would have dropped them pays at once, nothing to pick up, no climb to lose
 	"medal_pay": 770.0,                 # what one banked medal pays (times the sick throw's worth, as the medal did)
 	"adm": 1.0,                          # 1 = the Admiral speaks in phrases, one drawing at a time; 0 = the old fight
-	"adm_hp": 1.15,                      # his hull and heart, times this: he fell in half the time once you could read him
+	"adm_hp": 1.35,                      # his hull and heart, times this: he fell in half the time once you could read him
 	"fair": 0.45,                        # s: a bullet that would reach you sooner than this leaves the muzzle slowly first, and cannot hit until it goes. 0 = off
 	"lean_in": 24.0,                     # px inside its bend the Gunship's braid puts a ship that parks outside; 0 = stops beside it
 	"lean_max": 95.0,
@@ -1336,6 +1336,9 @@ var FV := {"graft": 0.025,             # sickness per graft (a laser's edge too)
 	"hand": 1.0,                         # spearhead rows write the closing hand; 0 = their loose fans
 	"mercy": 6.0,                        # s after a comeback: ink to ride, no red from the patterns that can choose. 0 = off
 	"quiet": 0.0,                        # 1 = nothing small fires seeds while a hand closes. Cleaner to look at, but 32 paired games: 1.2 more deaths a run before the Admiral (p 0.006). The loose pink is food
+	"warden": 1.0,                       # the Bone Warden drops in and speaks at once, a swarm under him; 0 = his slow entrance
+	"fury": 1.25,                        # how much faster the Admiral speaks than he did, whole
+	"fury2": 1.55,                       # and once a part of the section is broken
 	"carry": 0.0,                        # s: the longest a throw made while riding keeps the ride and its gun alive. Off: 12 games on fresh seeds showed no gain over plates coming home (5.0 = on)
 	"reach": 7.0}                        # px the ring opens while riding
 var fv_band := [[0.0, 0], [0.0, 0], [0.0, 0]]      # seconds alive and deaths in each third of the bar, for the bot's report
