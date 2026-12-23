@@ -1328,6 +1328,10 @@ var FV := {"graft": 0.025,             # sickness per graft (a laser's edge too)
 	"adm": 1.0,                          # 1 = the Admiral speaks in phrases, one drawing at a time; 0 = the old fight
 	"adm_hp": 1.15,                      # his hull and heart, times this: he fell in half the time once you could read him
 	"fair": 0.45,                        # s: a bullet that would reach you sooner than this leaves the muzzle slowly first, and cannot hit until it goes. 0 = off
+	"lean_in": 24.0,                     # px inside its bend the Gunship's braid puts a ship that parks outside; 0 = stops beside it
+	"lean_max": 95.0,
+	"lean_rate": 70.0,
+	"cage": 1.0,                         # the Ossuary opens with the rib cage; 0 = the bone curtain
 	"carry": 0.0,                        # s: the longest a throw made while riding keeps the ride and its gun alive. Off: 12 games on fresh seeds showed no gain over plates coming home (5.0 = on)
 	"reach": 7.0}                        # px the ring opens while riding
 var fv_band := [[0.0, 0], [0.0, 0], [0.0, 0]]      # seconds alive and deaths in each third of the bar, for the bot's report
@@ -2396,7 +2400,18 @@ func damage(f: Foe, d: float) -> void:
 			_hv_kill(f, paid)
 		else:
 			var full: int = paid + (int(FV.medal_pay) * _buds_of(f) if banked and f != boss else 0)
-			if f.big or f == boss or paid >= 500: popup(f.x - 40.0, f.y - 6.0, str(full), C_GOLD if full > paid else C_BONE)
+			if f.big or f == boss or paid >= 500:
+				# Fever: a pack shot down together is one number that grows, not a pile of them
+				if fever_on and kill_pop != null and popups.has(kill_pop) and t - kill_at < 0.35 and Vector2(f.x, f.y).distance_to(kill_p) < 70.0:
+					kill_sum += full
+					kill_pop[2] = str(kill_sum)
+					kill_pop[4] = 0.0
+				else:
+					popup(f.x - 40.0, f.y - 6.0, str(full), C_GOLD if full > paid else C_BONE)
+					kill_pop = popups[-1]
+					kill_sum = full
+				kill_at = t
+				kill_p = Vector2(f.x, f.y)
 		var m0: int = medals.size()      # before the wipe drops its own, so a sick throw is paid on those too
 		if f.form != null:
 			f.form.k += 1
@@ -2421,6 +2436,11 @@ func damage(f: Foe, d: float) -> void:
 			var a := -PI / 2 + (i - (drops - 1) / 2.0) * 0.5
 			fire(f.x, f.y, a + PI, 60.0, false, 0)
 		if f.dead and f.after_die.is_valid(): f.after_die.call(f)
+
+var kill_pop = null
+var kill_sum := 0
+var kill_at := -9.0
+var kill_p := Vector2.ZERO
 
 # how many medals a kill is worth (a boss sheds its own when it comes apart)
 func _buds_of(f: Foe) -> int:
@@ -3085,7 +3105,7 @@ func _check(name: String, ok: bool) -> void:
 	if not ok: _fails += 1
 
 func _reset() -> void:
-	carry_tier = 0; carry_end = 0.0
+	carry_tier = 0; carry_end = 0.0; kill_pop = null; kill_at = -9.0
 	shots.clear(); foes.clear(); bolts.clear(); shards.clear(); lasers.clear(); parts.clear(); cores.clear()
 	if blasts != null: blasts.clear()
 	medals.clear(); coins.clear(); pickups.coin_n = 0; medal_lv = 0; mrng.seed = 1789; popups.clear(); fire_hold = 0.0; atk = {}; atk_done = {}; atk_log = []; rec_t = -1.0; _boss_seen = null; _boss_paid = false; last_boss_bonus = 0
@@ -3913,14 +3933,14 @@ func spr_poly(k: String, c: Vector2, pts: Array, off: Vector2, mod: Color = Colo
 		uv.append(Vector2(p[0] / d.w, p[1] / d.h))
 	draw_colored_polygon(sp, mod, uv, lt(k))
 
-func _spr_half(k: String, c: Vector2) -> void:
+func _spr_half(k: String, c: Vector2, mod := Color.WHITE) -> void:
 	# bullet sheet: pictures are made at screen resolution, so they draw at half their pixel size
 	if not tex.has(k): return
 	var d: Dictionary = dims[k]
 	var w: float = d.w
 	var h: float = d.h
 	var tl := Vector2(round((c.x - w / 2.0) * 2.0) / 2.0, round((c.y - h / 2.0) * 2.0) / 2.0)
-	draw_texture_rect(tex[k], Rect2(tl, Vector2(w, h)), false)
+	draw_texture_rect(tex[k], Rect2(tl, Vector2(w, h)), false, mod)
 
 # a pulse runs down every stroke from the hand that wrote it: the ink swells and lights as it goes by
 func _ink_pulse(b: Shot) -> float:
@@ -4247,11 +4267,12 @@ func _draw() -> void:
 	var i := 0
 	for b in shots:
 		keys[i] = _shot_key(b, int(t * 10.0 + b.p0))
-		_ink_half(keys[i], Vector2(b.x, b.y))
+		if b.wait <= 0.0: _ink_half(keys[i], Vector2(b.x, b.y))
 		i += 1
 	i = 0
 	for b in shots:
-		_spr_half(keys[i], Vector2(b.x, b.y))
+		if b.wait > 0.0: _spr_half(keys[i], Vector2(b.x, b.y), Color(1, 1, 1, 0.38))      # not live yet: a ghost with no rim. It snaps solid as it goes (FV.fair)
+		else: _spr_half(keys[i], Vector2(b.x, b.y))
 		i += 1
 	_draw_og_over()
 	if shot_f != null and boss != null:

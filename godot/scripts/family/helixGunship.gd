@@ -109,8 +109,11 @@ func _helix(st, s: Dictionary, e, dt: float, period: float, spd: float) -> void:
 	if g.fever_on and g.FV.lean > 0.0:
 		var dx: float = g.pos.x - CX
 		var past: float = signf(dx) * maxf(0.0, absf(dx) - (AMP + 13.0))
+		# and since Dec 23 it does not stop beside you, it comes for you: a ship parked outside finds the strand crossing its lane,
+		# lean_in px inside the bend (0 = as it was). Nearly half the duel was spent out there with nothing to graft
+		if g.FV.lean_in > 0.0 and absf(dx) > AMP + 4.0: past = signf(dx) * (absf(dx) - (AMP - g.FV.lean_in))
 		var fall: float = maxf(0.8, (g.pos.y - y0) / v)
-		s.ax = move_toward(float(s.get("ax", 0.0)), clampf(past / fall, -70.0, 70.0), 36.0 * dt)
+		s.ax = move_toward(float(s.get("ax", 0.0)), clampf(past / fall, -g.FV.lean_max, g.FV.lean_max), g.FV.lean_rate * dt)
 		ax = s.ax
 	# FEVER's answer (ChatGPT's echo, for Pat's next flight): from a fifth sick each strand has a thinner one beside it, inside
 	# the bend, so there is a pocket to ride with ink on both sides; in the last third the red rungs come twice as often. It is asked

@@ -443,6 +443,10 @@ func _p1(T: float, F: Array, ln: int) -> void:
 	var cq: float = r[1]
 	p1_cq = cq
 	gun_q = [cq, P1 - 0.45 * ln]
+	if g.fever_on and g.FV.cage > 0.0:      # Fever: one drawing instead of six loose ones, then his two lines to ride
+		once("cage", cq, cn, 0.0, _rib_cage)
+		once("lane", cq, cn, 3.5, func(): _lane(func(): return at(FACES[1][0], FACES[1][1]), 7, 115.0))
+		return
 	once("cTL", cq, cn, 0.0, func(): _curtain("TL", 1.0, ln))
 	once("cTR", cq, cn, 1.3, func(): _curtain("TR", -1.0, ln))
 	once("dart", cq, cn, 2.6, func():
@@ -464,6 +468,69 @@ func _p1(T: float, F: Array, ln: int) -> void:
 		for s in [-1.0, 1.0]:
 			var c: Vector2 = F[0 if s < 0.0 else 2]
 			_egg(c.x, c.y + 14.0, g.aim(c.x, c.y) + s * 0.3, 62.0))
+
+# THE RIB CAGE, Fever only (Dec 23, in place of the bone curtain, darts, ring and eggs). A bone ship closes its own ribs round you.
+# Pairs of pink ribs unfold from its upper guns and shut on a line through where you are: hold that line and they pass 15 px either
+# side, or trace one outward. Behind them a red bar with one door, 40 px off the line. The pink is thickest round you just before
+# the bar arrives, so staying is the dare: a throw there turns it into armour. Shoot both guns off a side and its half is missing.
+const RIB := [Vector2(15, 0), Vector2(15, 10), Vector2(18, 20), Vector2(27, 27), Vector2(36, 32), Vector2(46, 35), Vector2(56, 35), Vector2(65, 32), Vector2(72, 26)]
+const RIB_V := 92.0
+const RIB_GAP := 56.0
+var cage_n := 0
+func _rib_cage() -> void:
+	if thr_hand == null: thr_hand = load("res://scripts/family/helixGunship.gd").new()
+	cage_n += 1
+	var v: float = RIB_V * (1.0 + float(g.FV.speed) * g.heat)      # one speed for the whole cage: a throw must not bend it
+	var axis: float = clampf(g.pos.x, 70.0, 290.0)      # (26-334 was tried, Dec 23: no more grafts, twice the deaths)
+	var n := 3 if g.heat < 0.2 else 4
+	var door := 1.0 if cage_n % 2 == 0 else -1.0
+	var wait := 0.0
+	if g.heat >= 0.66:      # very sick: a bar leads as well, its door on the other side
+		_rib_bar(axis, v, -door)
+		wait = 62.0 / v
+	for p in n:
+		st.later(wait + p * RIB_GAP / v, func():
+			if e.dead or pend or die_t >= 0.0: return
+			for sd in [-1.0, 1.0]: _rib(sd, axis, v))
+	st.later(wait + ((n - 1) * RIB_GAP + 74.0) / v, func():
+		if not (e.dead or pend or die_t >= 0.0): _rib_bar(axis, v, door))
+
+func _rib(sd: float, axis: float, v: float) -> void:
+	var k := ("TL" if live("TL") else "BL") if sd < 0.0 else ("TR" if live("TR") else "BR")
+	if not live(k): return
+	var m := at(CL[k][2], CL[k][3])
+	_aim_to(k, PI / 2.0 - sd * 0.3, 0.3)
+	var top := at(MOUTH[0], MOUTH[1]).y - 20.0
+	var F := {"x": m.x, "y": m.y, "rot": 0.0, "k": 0.05, "at": -1, "t": 0.0, "step": Callable()}
+	F.step = func(q, dt):
+		q.t += dt
+		var u := smooth(q.t / 0.5)
+		q.k = maxf(0.05, u)
+		q.x = lerpf(m.x, axis + sd * 34.0 * (1.0 - smooth(q.t / 1.8)), u)
+		q.y = lerpf(m.y, top, u) + v * q.t
+	var last = null
+	for i in RIB.size():
+		var o := Vector2(RIB[i].x * sd, RIB[i].y)
+		var nx: Vector2 = RIB[mini(i + 1, RIB.size() - 1)] - RIB[maxi(i - 1, 0)]
+		var b = thr_hand.ink(g, m.x, m.y, PI / 2.0, RIB_V, 0.35 + 0.6 * sin(PI * float(i + 1) / 10.0), atan2(nx.y, nx.x * sd))
+		if b == null: continue
+		b.fig = F
+		b.fr = o.length()
+		b.fa = o.angle()
+		b.ff = b.face
+		b.seq = i
+		b.link = last
+		last = b
+
+func _rib_bar(axis: float, v: float, door: float) -> void:
+	var y: float = at(MOUTH[0], MOUTH[1]).y - 20.0
+	for i in 12:
+		var x := -71.5 + 13.0 * i
+		if absf(x - door * 40.0) < 27.0: continue
+		var b = g.fire(axis + x, y, PI / 2.0, v / (1.0 + float(g.FV.speed) * g.heat), true, 30)
+		if b != null:
+			b.face = 0.0
+			b.seq = i
 
 func _curtain(k: String, s: float, ln: int) -> void:
 	# each upper gun sweeps bands of rice from its own side across the field; a lower gun takes over a dead upper
