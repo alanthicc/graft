@@ -517,7 +517,7 @@ func stage_clear(boss_t: float) -> void:
 	clear_best = score >= run_best and (tp.is_empty() or score > int(tp[0].s))   # after a continue the run's best may be the earlier score
 	if mode == "bot": print("HIGH ORBIT CLEAR t=%.1f boss=%.1f ships=%d grade=%s pts=%s" % [t, boss_t, ships, clear_grade, str(clear_pts)])
 	if mode == "bot": print("HIGH ORBIT ATTACKS %s" % str(atk_log))
-	if mode == "bot" and harvest_on: print("HIGH ORBIT HARVEST kills per throw %s" % str(hv_log))
+	if mode == "bot" and harvest_on: print("HIGH ORBIT FEVER shaves %d, throws (plates, sick, kills, bullets, paid) %s" % [int(stats.get("shaves", 0)), str(hv_log)])
 	if mode == "bot" and god: print("HIGH ORBIT WOULD-HIT %s" % str(route_hits))
 
 func _atk_tally() -> String:
@@ -624,7 +624,8 @@ func _tick_title(delta: float) -> void:
 		if menus.hangar_result == "fly":
 			menus.hangar_result = ""
 			mode = "play"
-			harvest_on = menus.harvest
+			fever_on = menus.fever
+			harvest_on = fever_on
 			menus.use_table()
 			menus.bounties.reset_run()   # a new run; a continue is the same run, so it keeps what it has seen
 			story_cue("bio_s2")
@@ -829,7 +830,9 @@ func _ready() -> void:
 		elif a == "--nohudkey": hud_key = false
 		elif a == "--noenergy": energy_on = false
 		elif a.begins_with("--pilot"): pilot = preload("res://scripts/pilot.gd").new(self, float(a.substr(8)) if a.begins_with("--pilot=") else 0.75)
-		elif a == "--harvest": harvest_on = true   # test only; players use OPTIONS
+		elif a == "--fever":   # test only; players use OPTIONS
+			fever_on = true
+			harvest_on = true
 		elif a == "--gunfx": gun_fx = true
 		elif a == "--notalonfx": talon_fx = false
 		elif a == "--notalonfeel": talon_feel = false
@@ -1190,7 +1193,8 @@ func sim(dt: float) -> void:
 		plate.t += dt
 		if plate.t > plate.dur: plate = {}
 	if warn_sign != null: warn_sign.tick()
-	heat = minf(1.0, heat + 0.002 * dt)
+	if not fever_on: heat = minf(1.0, heat + 0.002 * dt)
+	else: _fever_tick(dt)
 	heat_beat_t = maxf(0.0, heat_beat_t - dt)
 	var band := mini(3, int(heat * 3.0))
 	if band != heat_band:
@@ -1245,7 +1249,7 @@ func plate_count() -> int:
 
 func chain_mult() -> float: return 1.0 + 0.5 * chain
 func streak_mult() -> float: return 1.0 + minf(streak, 30) / 10.0
-func heat_score() -> float: return 1.0 + 0.5 * heat
+func heat_score() -> float: return 1.0 if fever_on else 1.0 + 0.5 * heat
 
 func add_score(base: float) -> int:
 	var v := int(round(base * heat_score()))
@@ -1266,9 +1270,60 @@ var ship_t := 0.0
 # a paid number that floats up off what paid it (heavies, wipes, medals), so the score reads as you earn it
 const POP_LIFE := 0.8
 
-# Harvest (Pat, Dec 21 9:50 PM: "behind a switch, or in the options"; OFF by default): enemies killed by one throw's
-# plates pay x1, x2, x4, x8, then x16, and a full ring raises the chain only once its throw has killed 3. With a boss up
-# a full ring counts at once, as without Harvest, and the boss and its parts pay plain. Off = the game exactly as it was.
+# FEVER, a trial (Pat, Dec 22 6:55 PM: "build the trial, fold Harvest in with it"; OPTIONS > FEVER, OFF by default; --fever).
+# Grafting makes you strong and sick, throwing cures you and pays for how sick you got:
+#   - infection climbs only when you graft (not with time or kills); a close shave gives two plates and more of it
+#   - it brings what infection always brought, bigger formations and faster fire
+#   - a throw pays x1 clean to x4 at full, then cures by the plates thrown; every bullet its wave wipes pays too
+#   - enemies killed by one throw's plates pay x1, x2, x4, x8, then x16 (this was Harvest)
+#   - the graft note climbs the whole ride, a pulse quickens with the sickness, and the payout plays one rising run
+#   - a big sick throw buys a breath: nothing fires for 0.8 s. A death is a clean, empty ship
+# Off = the game exactly as it was. The showpiece keeps only the doubling (harvest_on).
+const FEVER_GRAFT := 0.016
+const FEVER_SHAVE := 0.024             # on top, for the close shave
+const FEVER_CURE := 0.025              # per plate thrown
+const FEVER_WIPE := 50.0               # points per bullet wiped, before the sickness and the chain
+const SHAVE_R := 9.0
+const FEVER_RUN := [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24]
+var fever_on := false                  # fixed at the start of a run
+var fv_q := 0                          # notes still to play in the payout's run
+var fv_step := 0
+var fv_t := 0.0
+var fv_pulse := 0.0
+
+func fever_mult() -> float: return 1.0 + 3.0 * heat
+
+func _fever_tick(dt: float) -> void:
+	fv_t -= dt
+	if fv_q > 0 and fv_t <= 0.0:
+		sfx.play("sx_graft", 0.75, 0.0, pow(2.0, FEVER_RUN[mini(fv_step, FEVER_RUN.size() - 1)] / 12.0))
+		fv_step += 1
+		fv_q -= 1
+		fv_t = 0.055
+	elif fv_q == 0 and fv_t < -0.6: fv_step = 0
+	# the pulse under it: from the first third up, quicker the sicker
+	if heat < 0.33 or not alive: fv_pulse = 0.0
+	else:
+		fv_pulse += dt / lerpf(1.15, 0.5, (heat - 0.33) / 0.67)
+		if fv_pulse >= 1.0:
+			fv_pulse = 0.0
+			sfx.play("tl_thud", lerpf(0.18, 0.42, heat), 0.0, 0.62)
+
+func _fever_graft(bx: float, by: float, close: bool) -> void:
+	heat = minf(1.0, heat + FEVER_GRAFT + (FEVER_SHAVE if close else 0.0))
+	if wisp_on and wisps.size() < 12: wisps.append({"p": Vector2(bx, by), "t": 0.0, "s": 30.0 if bx < pos.x else -30.0})
+	if not close: return
+	stats["shaves"] = int(stats.get("shaves", 0)) + 1
+	sfx.play("sx_graft", 0.7, 0.0, pow(2.0, (minf(streak, 7) + 12.0) / 12.0))
+	spark(bx, by, 7, Color.WHITE, 190.0)
+	part(bx, by, 0.0, 0.0, 0.12, 8.0, "bloom", Color.WHITE)
+
+func _fever_wiped(n: int, hv: Dictionary) -> void:
+	if n == 0: return
+	hv.wiped += n
+	hv.paid += add_score(FEVER_WIPE * n * hv.sick * chain_mult())
+	fv_q = mini(FEVER_RUN.size(), fv_q + n)
+
 const HARVEST_CAP := 16
 const HARVEST_CHAIN := 3
 var harvest_on := false                # fixed at the start of a run
@@ -1276,26 +1331,33 @@ var _hv = null                         # the throw whose plate is landing now
 var hv_log: Array = []                 # kills@time per throw, for the bot's report
 
 func _hv_new(full: int) -> Dictionary:
-	return {"n": 0, "paid": 0, "x": pos.x, "y": pos.y, "full": full, "left": 0}
+	return {"n": 0, "paid": 0, "x": pos.x, "y": pos.y, "full": full, "left": 0, "sick": fever_mult() if fever_on else 1.0, "wiped": 0, "plates": 0}
 
 func _hv_kill(f: Foe, paid: int) -> void:
 	_hv.n += 1
 	_hv.paid += paid
 	_hv.x = f.x
 	_hv.y = f.y
-	if _hv.n >= 2: sfx.play("sx_graft", 0.8, 0.0, pow(2.0, minf(_hv.n, 9) * 2.0 / 12.0), 30)   # each kill a step higher
+	if fever_on: fv_q = mini(FEVER_RUN.size(), fv_q + 1)
+	elif _hv.n >= 2: sfx.play("sx_graft", 0.8, 0.0, pow(2.0, minf(_hv.n, 9) * 2.0 / 12.0), 30)   # each kill a step higher
 	if _hv.n >= HARVEST_CHAIN and _hv.full > 0:
 		_chain_up(_hv.full, true)
 		_hv.full = 0
 		chain_t = CHAIN_TIME
 
 func _hv_mult(f: Foe) -> float:
-	if _hv == null or f == boss or (boss != null and f.parent != null): return 1.0
-	return float(mini(HARVEST_CAP, 1 << mini(_hv.n, 8)))
+	if _hv == null: return 1.0
+	if f == boss or (boss != null and f.parent != null): return _hv.sick
+	return float(mini(HARVEST_CAP, 1 << mini(_hv.n, 8))) * _hv.sick
 
 # a throw's last plate is spent: one gold number says what it brought in
 func _hv_done(h: Dictionary) -> void:
-	hv_log.append("%d@%.1f" % [h.n, t])
+	hv_log.append(("%d@%.1f" % [h.n, t]) if not fever_on else "%dp x%.1f %dk %db +%d@%.1f" % [h.plates, h.sick, h.n, h.wiped, h.paid, t])
+	if fever_on:
+		if h.n >= 2 or h.wiped >= 6:
+			popup(clampf(pos.x - 40.0, 0.0, W - 80.0), clampf(pos.y - 40.0, 60.0, H - 60.0), "+%d" % h.paid, C_GOLD)
+			popups[-1][4] = -0.7
+		return
 	if h.n >= 2:
 		popup(clampf(h.x - 40.0, 0.0, W - 80.0), clampf(h.y - 26.0, 60.0, H - 60.0), "HARVEST %d  +%d" % [h.n, h.paid], C_GOLD)
 		popups[-1][4] = -0.5   # holds a moment longer than a kill's number
@@ -1408,7 +1470,8 @@ func kill_player() -> void:
 	streak_t = 0.0
 	rel_held = false
 	weapons.reset_run()
-	# bullets clear only under a full white flash; heat never falls on a death
+	# bullets clear only under a full white flash; heat never falls on a death (in Fever the sickness dies with the ship)
+	if fever_on: heat = 0.0
 	shots.clear()
 	flash = 1.0
 	shake = maxf(shake, 0.35)
@@ -1444,7 +1507,8 @@ func add_plate(bx: float, by: float, frenzy: bool = true) -> bool:
 	g.fx = bx
 	g.fy = by
 	rings[p.x][p.y] = g
-	sfx.play("sx_graft", 0.9, 0.03, pow(2.0, minf(streak, 7) / 12.0), 30)   # climbs the graze ladder, +7 semitones at most
+	var step := minf(streak, 7) if not fever_on else (float(streak) if streak < 7 else minf(19.0, 7.0 + (streak - 7) * 0.5))   # Fever climbs on
+	sfx.play("sx_graft", 0.9, 0.03, pow(2.0, step / 12.0), 30)   # climbs the graze ladder, +7 semitones at most
 	graft_feel(bx, by)
 	if ride_on and threads.size() < 24: threads.append([Vector2(bx, by), p.x, p.y, 0.0])
 	chain_t = CHAIN_TIME
@@ -1518,6 +1582,7 @@ func break_plate(ri: int, si: int) -> void:
 	rings[ri][si] = null
 	sfx.play("sx_plate_break", 0.85, 0.06)
 	stats.broken += 1
+	if fever_on: return                    # there only a throw cures
 	heat = maxf(0.0, heat - 0.01)
 	if wisp_on: wisps.append({"p": slot_pos(ri, si), "t": 0.0, "s": (30.0 if si % 2 == 0 else -30.0)})
 
@@ -1584,8 +1649,8 @@ func release(all: bool) -> void:
 	for ri in 3:
 		if counts[ri] == RING_N[ri]: full += 1
 	if full > 0:
-		if not harvest_on or boss != null: _chain_up(full, not (all and n == 36))
-	var hv = _hv_new(0 if boss != null else full) if harvest_on else null
+		if not harvest_on or fever_on or boss != null: _chain_up(full, not (all and n == 36))
+	var hv = _hv_new(0 if boss != null or fever_on else full) if harvest_on else null
 	chain_t = CHAIN_TIME
 	var value := 0.0
 	for g in list:
@@ -1609,12 +1674,18 @@ func release(all: bool) -> void:
 	value += buzz_bank   # buzzes banked at full graft (HTML v40)
 	buzz_bank = 0.0
 	buzz_n = 0
-	add_score(value * chain_mult())
+	if fever_on:
+		hv.plates = n
+		hv.paid += add_score(value * hv.sick * chain_mult())
+		if n >= 18 and hv.sick >= 2.5: fire_hold = maxf(fire_hold, 0.8)
+		heat = maxf(0.0, heat - FEVER_CURE * n)
+		fv_step = 0
+	else: add_score(value * chain_mult())
 	# the release wave (HTML 06-graft-shell.js, Pat's Dec 18 note: "a get off me move"): a halo bursts off the ship
 	# and wipes every enemy bullet it passes over, R = 50 + 4N; a short moment you can't be hit; a soft flash at 6+
 	var R := 50.0 + 4.0 * n
-	_halo_sweep(pos.x, pos.y, R * 0.65 + 4.0)
-	rel_waves.append({"a": 0.0, "R": R, "halo": n >= 6})
+	_halo_sweep(pos.x, pos.y, R * 0.65 + 4.0, hv)
+	rel_waves.append({"a": 0.0, "R": R, "halo": n >= 6, "hv": hv})
 	guard_t = maxf(guard_t, 0.35)
 	# as strong as the HTML (Pat's note Dec 18 6:19 PM: "very toned down"): the screen bends round a shockwave,
 	# a gold blast disc under the ring, a glow left at its full reach, a shake and a hit stop that grow with the plates
@@ -1626,7 +1697,9 @@ func release(all: bool) -> void:
 	stats.releases += 1
 	stats.plates_thrown += n
 	stats.rel_best = maxi(stats.rel_best, n)
-	if og: overgrowth(pos.x, pos.y)
+	if og:
+		if fever_on: _fever_wiped(shots.size(), hv)
+		overgrowth(pos.x, pos.y)
 
 # ---------------------------------------------------------------- Overgrowth (HTML 19b-overgrowth-fx.js, 06-graft-shell.js)
 # Filling all 36 slots, holding them 4 s and letting the whole shell go is the game's biggest moment: the screen bleaches
@@ -1750,19 +1823,20 @@ void fragment() {
 
 var guard_t := 0.0
 
-func _halo_sweep(x: float, y: float, r: float) -> void:
+func _halo_sweep(x: float, y: float, r: float, hv = null) -> void:
 	var keep: Array[Shot] = []
 	for b in shots:
 		if (b.x - x) * (b.x - x) + (b.y - y) * (b.y - y) < r * r:
 			spark(b.x, b.y, 2, Color8(0xff, 0x80, 0x80) if b.red else Color8(0xff, 0xc4, 0xdc), 60.0)
 		else: keep.append(b)
+	if fever_on and hv != null: _fever_wiped(shots.size() - keep.size(), hv)
 	shots = keep
 
 func _tick_og(dt: float) -> void:
 	guard_t = maxf(0.0, guard_t - dt)
 	for w in rel_waves:
 		w.a += dt
-		if alive: _halo_sweep(pos.x, pos.y, w.R * (0.65 + 0.4 * minf(1.0, w.a / 0.4)) + 4.0)
+		if alive: _halo_sweep(pos.x, pos.y, w.R * (0.65 + 0.4 * minf(1.0, w.a / 0.4)) + 4.0, w.get("hv"))
 	for w in rel_waves:
 		if w.a >= 0.4 and w.halo: rel_halos.append({"a": 0.0, "R": w.R})
 	rel_waves = rel_waves.filter(func(w): return w.a < 0.4)
@@ -2063,7 +2137,7 @@ func damage(f: Foe, d: float) -> void:
 				# formation popcorn drops none of its own (the wipe pays); a boss part 6, a heavy 4, a loner 1
 				nb = 0 if f.form != null and not f.big else (6 if f.big and f.parent != null else (4 if f.big else 1))
 			drop_medals(f.x, f.y, nb, f.bud_spd if f.bud_spd > 0.0 else 110.0)
-		heat = minf(1.0, heat + 0.002)
+		if not fever_on: heat = minf(1.0, heat + 0.002)
 		# point blank drops slow pink seeds to graft
 		var drops := 3 if dist < 48.0 else (2 if dist < 80.0 else 0)
 		for i in drops:
@@ -2180,7 +2254,13 @@ func _tick_shots(dt: float) -> void:
 			if d < gr and b.dmin >= gr: graze_flash = 1.0
 			if d < b.dmin: b.dmin = d
 			elif b.dmin < gr and d >= b.dmin + 0.5:
-				if add_plate(b.x, b.y): continue
+				if add_plate(b.x, b.y):
+					if fever_on:
+						var close: bool = b.dmin < SHAVE_R
+						_fever_graft(b.x, b.y, close)
+						if close: add_plate(b.x, b.y, false)
+					continue
+				if fever_on: _fever_graft(b.x, b.y, b.dmin < SHAVE_R)
 				# a full shell still drinks the seed (HTML 06g-buzz.js, Pat Dec 2 / Dec 20 note55): it's gone, a gold
 				# glint streaks into the heart, and it pays a buzz that climbs 60 a time up to 600 while you keep at it
 				weapons.on_graft(b.x, b.y)
@@ -3595,7 +3675,7 @@ func _draw() -> void:
 	draw_rect(Rect2(W - 66, 8 - swell * 0.5, 60, 4 + swell), Color8(40, 36, 48))
 	draw_rect(Rect2(W - 66, 8 - swell * 0.5, 60.0 * heat, 4 + swell), bar_col)
 	for k in [1, 2]: draw_rect(Rect2(W - 66 + 20 * k, 7 - swell * 0.5, 1, 6 + swell), Color(C_HUD, 0.6 + 0.4 * beat))   # thirds, so the climb reads
-	_hud_txt(font, Vector2(W - 66, 22), "INFECTION  x%.1f" % heat_score(), 7, C_HUD)
+	_hud_txt(font, Vector2(W - 66, 22), "INFECTION  x%.1f" % (fever_mult() if fever_on else heat_score()), 7, C_HUD)
 	_draw_wisps()
 	_hud_txt(font, Vector2(W - 66, 32), "GUN LV %d" % weapons.tier(), 7, Color(C_HUD, 0.8))
 	_hud_txt(font, Vector2(W - 66, 42), "MEDAL %d" % pickups.BUD_V[medal_lv], 7, Color(C_GOLD, 0.8))
