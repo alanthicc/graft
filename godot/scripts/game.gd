@@ -2175,9 +2175,11 @@ func _tick_shots(dt: float) -> void:
 				bump_streak()
 		else:
 			# a pink seed grafts at its closest pass inside the ring: the first step it moves 0.5 farther out
-			if d < GRAZE_R and b.dmin >= GRAZE_R: graze_flash = 1.0
+			# the ring you see is the ring that catches: it opens while you ride a stroke (until Dec 22 6:45 PM only the drawing did)
+			var gr := graze_r()
+			if d < gr and b.dmin >= gr: graze_flash = 1.0
 			if d < b.dmin: b.dmin = d
-			elif b.dmin < GRAZE_R and d >= b.dmin + 0.5:
+			elif b.dmin < gr and d >= b.dmin + 0.5:
 				if add_plate(b.x, b.y): continue
 				# a full shell still drinks the seed (HTML 06g-buzz.js, Pat Dec 2 / Dec 20 note55): it's gone, a gold
 				# glint streaks into the heart, and it pays a buzz that climbs 60 a time up to 600 while you keep at it
@@ -2752,6 +2754,16 @@ func _run_fixtures() -> void:
 	add_score(6000000.0); var all := lives
 	add_score(9000000.0)
 	_check("extra ships at 1, 3 and 6 million and no more", few == LIVES and one == LIVES + 1 and all == LIVES + 3 and lives == all)
+	# riding a stroke: a seed that passes 22 px away is caught once the ink is running, and missed when it isn't
+	var got := []
+	for run_on in [0, 12]:
+		_reset(); stage.enabled = false
+		streak = run_on; streak_t = 9.0 if run_on > 0 else 0.0
+		var was_n: int = stats.grafts
+		fire(pos.x + 22.0, pos.y - 60.0, PI / 2.0, 200.0, false, 0)
+		for i in 80: sim(STEP)
+		got.append(int(stats.grafts) - was_n)
+	_check("riding a stroke really catches wider, 25 px, not just the drawn ring", got == [0, 1])
 	# a continue starts the score again but never pays the same ship twice, and what isn't a real run stays out of the tables
 	_reset()
 	add_score(1000000.0); over_t = 1.0; score = 0; lives = LIVES; over_t = -1.0

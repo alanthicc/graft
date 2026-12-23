@@ -15,7 +15,10 @@ Runs: same seed (6), same bot, one switch each. Normal run: clear at 307.2 s, 12
 | Harvest scoring | OFF; OPTIONS turns it on (`--harvest`) | 307.2 s, 12 deaths, 1,074,511 | trial |
 | Showpiece on the title menu | none | | test entry; not decided for release |
 
-The bot barely rides strokes, so it says little about `--oldgraft`. A person has to judge that one.
+**Correction, Dec 22 6:45 PM.** `--oldgraft` changed almost nothing above because the wider reach never worked for pink bullets: the
+drawn ring opened to 25 px, the catch stayed at 18. It works from this batch on, with a fixture. It makes the run much easier for the
+bots, so the numbers in this file are from before the fix: seed 6 now clears at 291.7 s with 6 deaths (was 12), seed 9 at 292.2 s with
+4 (was 12), the human-like pilot 5 deaths (was 16). Balance waits for Pat's pass.
 
 ## Looks only
 
