@@ -171,6 +171,7 @@ class Shard:
 	var life: float = 2.6
 	var dmg: float = 4.0
 	var hv = null                       # the throw it belongs to (Harvest)
+	var home := false                   # Fever: it killed, and is on its way back to you
 
 class Laser:
 	# a beam from a point on its source: it warns (thin flicker), then burns for burn seconds. Pink beams graft
@@ -262,6 +263,10 @@ var rings := [[], [], []]
 var ring_rot := [0.0, 0.0, 0.0]
 var rel_held := false
 var rel_held_t := 0.0
+# THE DRAW (Dec 22, the panel's play psychologist): hold and the throw is pulled back like a bow; let go and it flies. It used to go off by
+# itself at 0.4 s, so nobody ever chose the moment. While it is drawn the heartbeat stops, the ring opens wide and every catch is a close
+# shave. Let go at once and it is the old throw; it looses itself after FV.draw more seconds
+var drawn := false
 var rel_done := false
 var full_t := 0.0
 var score := 0
@@ -1305,6 +1310,9 @@ var FV := {"graft": 0.025,             # sickness per graft (a laser's edge too)
 	"rot": 0.0,                          # OFF (Dec 22: taking it out changed nothing in Muse's matrix; she and ChatGPT both cut it). 2.0 = seconds after Overgrowth is armed before the full shell starts to go; 0 = never
 	"rot_every": 0.35,                   # a plate each
 	"skip": 0.35,                        # the most one throw may take from an Ossuary phase or part, so it is fought and not skipped
+	"home": 0.34,                        # share of a throw's plates that may come back when they kill; 0 = none
+	"home_at": 0.5,                      # only from a throw at least this sick
+	"draw": 1.2,                         # seconds a drawn throw can be held past 0.4; 0 = goes off by itself
 	"cue": 1.0,                          # two notes when the next throw is worth another step of the chain
 	"thread": 1.0,                       # the Ossuary's stroke to ride after each phase and big throw
 	"lean": 1.0,                         # the Gunship's page tips after a ship parked outside it
@@ -1397,7 +1405,7 @@ func _fever_tick(dt: float) -> void:
 		fv_t = 0.055
 	elif fv_q == 0 and fv_t < -0.6: fv_step = 0
 	# the pulse under it: from the first third up, quicker the sicker
-	if heat < 0.33 or not alive: fv_pulse = 0.0
+	if heat < 0.33 or not alive or drawn: fv_pulse = 0.0
 	else:
 		fv_pulse += dt / (lerpf(1.15, 0.5, (heat - 0.33) / 0.67) * (0.55 if rot_t > FV.rot - 2.0 and FV.rot > 0.0 else 1.0))
 		if fv_pulse >= 1.0:
@@ -1605,11 +1613,15 @@ func _tick_player(dt: float) -> void:
 		rel_done = false
 	elif in_release and rel_held:
 		rel_held_t += dt
-		if not rel_done and rel_held_t >= HOLD_ALL:
+		var may: bool = fever_on and FV.draw > 0.0 and plate_count() >= 6 and heat >= 0.2 and hang_t <= 0.0
+		drawn = may and not rel_done and rel_held_t >= HOLD_ALL and alive
+		if not rel_done and rel_held_t >= (HOLD_ALL + FV.draw if may else HOLD_ALL):
 			rel_done = true
+			drawn = false
 			release(true)
 	elif not in_release and rel_held:
-		if not rel_done: release(false)
+		if not rel_done: release(drawn or (fever_on and rel_held_t >= HOLD_ALL))
+		drawn = false
 		rel_held = false
 
 func kill_player() -> void:
@@ -1619,6 +1631,8 @@ func kill_player() -> void:
 		return
 	if not alive or inv > 0.0 or guard_t > 0.0 or enter_t > 0.0 or not victory.is_empty(): return
 	if pilot != null: shots_at_death = shots.duplicate()
+	if drawn: stats["drawn_deaths"] = int(stats.get("drawn_deaths", 0)) + 1
+	drawn = false
 	alive = false
 	rumble(0.9, 1.0, 0.45)
 	sfx.play("sx_ship_destroyed", 1.05, 0.0)   # the music dip on a death is Muse's audio_cue("death") below
@@ -1771,7 +1785,7 @@ func ride() -> float:
 	return clampf((streak - 2) / 8.0, 0.0, 1.0) if ride_on and streak_t > 0.0 else 0.0
 
 func graze_r() -> float:
-	return GRAZE_R + (7.0 if not fever_on else float(FV.reach)) * ride()
+	return GRAZE_R + (7.0 if not fever_on else float(FV.reach)) * (ride() if not drawn else 1.0)
 
 func _draw_threads(dt: float) -> void:
 	for q in threads: q[3] += dt
@@ -2465,7 +2479,8 @@ func _tick_shots(dt: float) -> void:
 			if d < gr and b.dmin >= gr: graze_flash = 1.0
 			if d < b.dmin: b.dmin = d
 			elif b.dmin < gr and d >= b.dmin + 0.5:
-				var close: bool = fever_on and b.dmin < SHAVE_R
+				var close: bool = fever_on and (b.dmin < SHAVE_R or drawn)
+				if close and drawn: stats["draw_n"] = int(stats.get("draw_n", 0)) + 1
 				shaving = close                    # a close shave is its own ring and knock, not a graft with something on top
 				if add_plate(b.x, b.y):
 					if fever_on:
@@ -2507,11 +2522,57 @@ func _route_dump() -> void:
 			o.append("f %.1f %.1f %.1f" % [f.x + bx.x, f.y + bx.y, bx.z + 2.0])
 	route_f.store_line(" ;".join(o))
 
+# PLATES COME HOME (Dec 22: two of the overnight panel, working apart, asked for the same thing). A plate that kills turns round and
+# snaps back on, with its sickness and its note, so a throw into a crowd leaves you armed and riding on, and a throw into nothing leaves
+# you bare. Only from a sick throw, at most a share of it; a big thing broken sends more. The empty 11 s after a throw were the hangover
+func _send_home(s: Shard, f: Foe) -> void:
+	if FV.home <= 0.0 or s.hv == null or s.hv.h < FV.home_at: return
+	var room: int = int(ceil(s.hv.plates * FV.home)) - int(s.hv.get("home", 0))
+	var n: int = mini(room, 1 if not f.big else 3)
+	if n <= 0: return
+	s.hv["home"] = int(s.hv.get("home", 0)) + n
+	for i in n:
+		var b := s if i == 0 else Shard.new()
+		b.x = s.x
+		b.y = s.y
+		b.home = true
+		b.t = -0.05 * i
+		b.life = 6.0
+		var a: float = atan2(s.vy, s.vx) + (i - (n - 1) / 2.0) * 0.9
+		b.vx = cos(a) * 170.0
+		b.vy = sin(a) * 170.0
+		if i > 0: homing.append(b)
+	if s.hv != null:
+		s.hv.left -= 1
+		if s.hv.left == 0: _hv_done(s.hv)
+	s.hv = null
+
+var homing: Array[Shard] = []
+func _plate_home(s: Shard, dt: float) -> bool:
+	if not alive or not victory.is_empty(): return false
+	var dx := pos.x - s.x
+	var dy := pos.y - s.y
+	var d := maxf(1.0, sqrt(dx * dx + dy * dy))
+	if s.t > 0.12:
+		var acc := 1100.0 + 2600.0 * minf(1.0, s.t * 1.4)
+		s.vx = (s.vx + dx / d * acc * dt) * (1.0 - dt * 4.0)
+		s.vy = (s.vy + dy / d * acc * dt) * (1.0 - dt * 4.0)
+	s.x += s.vx * dt
+	s.y += s.vy * dt
+	if d > 20.0: return s.life > 0.0
+	if add_plate(s.x, s.y, false):
+		heat = minf(1.0, heat + FV.graft)
+		stats["came_home"] = int(stats.get("came_home", 0)) + 1
+	return false
+
 func _tick_shards(dt: float) -> void:
 	var keep: Array[Shard] = []
 	for s in shards:
 		s.t += dt
 		s.life -= dt
+		if s.home:
+			if _plate_home(s, dt): keep.append(s)
+			continue
 		if s.t < 0.12:
 			var k := pow(0.9, dt * 60.0)
 			s.vx *= k
@@ -2552,11 +2613,15 @@ func _tick_shards(dt: float) -> void:
 				_hv = null
 				splash(s.x, s.y, s.vx, s.vy, SPLASH_CYAN, true)
 				hit = true
+				if fever_on and f.dead: _send_home(s, f)
 				break
-		if not hit and s.life > 0.0 and s.y > -40.0 and s.y < H + 40.0: keep.append(s)
+		if s.home: keep.append(s)
+		elif not hit and s.life > 0.0 and s.y > -40.0 and s.y < H + 40.0: keep.append(s)
 		elif s.hv != null:
 			s.hv.left -= 1
 			if s.hv.left == 0: _hv_done(s.hv)
+	keep.append_array(homing)
+	homing.clear()
 	shards = keep
 
 # ---------------------------------------------------------------- enemy bullets
@@ -2920,7 +2985,7 @@ func _reset() -> void:
 	dim = 0.0; shake = 0.0; boss = null; plate = {}
 	for i in 3: rings[i].fill(null)
 	pos = START; alive = true; inv = 0.0; enter_t = 0.0; lives = LIVES; score = 0; extra_i = 0; chain = 0; streak = 0
-	heat = 0.0; rot_t = 0.0; fv_live.clear(); cue_n = 0; stage.sour_n = 0; shell_k = 1.0; stage.enabled = false
+	heat = 0.0; rot_t = 0.0; fv_live.clear(); cue_n = 0; homing.clear(); drawn = false; stage.sour_n = 0; shell_k = 1.0; stage.enabled = false
 	og_fx = {}; og_waves.clear(); og_ready = false; full_t = 0.0; victory = {}; rel_waves.clear(); guard_t = 0.0
 	rel_halos.clear(); shocks.clear(); stop_t = 0.0
 	buzz_n = 0; buzz_t = 0.0; buzz_bank = 0.0
@@ -3132,6 +3197,30 @@ func _run_fixtures() -> void:
 	_reset(); for i in 20: add_plate(pos.x - 30.0, pos.y)
 	heat = 0.5; chain = 0; release(false)
 	_check("Fever: a two-plate tap off a sick shell does not climb the chain", chain == 0)
+	# plates come home, and the draw
+	var home_n := []
+	for sick in [0.3, 0.8]:
+		_reset(); for i in 24: add_plate(pos.x - 30.0, pos.y)
+		heat = sick
+		for i in 9:
+			var hf = new_foe("bio_dv_k", 60.0 + i * 30.0, 180.0, 2.0, 100)
+			hf.upd = func(_e, _dt): pass
+			hf.boxes = [Vector3(0, 0, 16)]
+		release(true); var h1 := heat
+		for i in 500: sim(STEP)
+		home_n.append([plate_count(), fv_live.size()])
+	_check("Fever: plates that kill come home from a sick throw, never from a clean one (%s)" % [home_n], home_n[0][0] == 0 and home_n[1][0] >= 4 and home_n[1][0] <= 9 and home_n[1][1] == 0)
+	var draws := []
+	for hold_for in [0.5, 1.2, 3.0]:
+		_reset(); for i in 18: add_plate(pos.x - 30.0, pos.y)
+		heat = 0.5; var r0: int = stats.releases; in_release = true; var gone := 0.0
+		for i in int(3.2 / STEP):
+			if i * STEP >= hold_for: in_release = false
+			sim(STEP)
+			if stats.releases > r0 and gone == 0.0: gone = i * STEP
+		draws.append(snappedf(gone, 0.1))
+	in_release = false
+	_check("Fever: a drawn throw flies when you let go, by itself at 1.6 s (%s)" % [draws], str(draws) == "[0.5, 1.2, 1.6]")
 	_reset(); for i in 6: add_plate(pos.x - 30.0, pos.y)
 	heat = 0.15; for i in 40: sim(STEP)
 	break_plate(0, 0)
@@ -3927,6 +4016,17 @@ func _draw() -> void:
 		weapons.draw_muzzle(pos)
 		weapons.draw_siphon()
 	for s in shards:
+		if fever_on:
+			# the plates themselves: they were two-pixel dots, and nobody could see their own armour go. Gold going out, bone coming home
+			var q := Vector2(round(s.x), round(s.y))
+			var v := Vector2(s.vx, s.vy)
+			var c: Color = C_BONE if s.home else C_GOLD
+			var back := -v.normalized()
+			for j in 5: draw_rect(Rect2((q + back * (3.0 + j * 2.5)).round() - Vector2(1, 1), Vector2(2, 2)), Color(c, 0.6 - j * 0.11))
+			draw_colored_polygon(PackedVector2Array([q + Vector2(0, -5), q + Vector2(4, 0), q + Vector2(0, 5), q + Vector2(-4, 0)]), C_INK)
+			draw_colored_polygon(PackedVector2Array([q + Vector2(0, -4), q + Vector2(3, 0), q + Vector2(0, 4), q + Vector2(-3, 0)]), c)
+			draw_rect(Rect2(q - Vector2(1, 1), Vector2(1, 2)), Color.WHITE)
+			continue
 		draw_rect(Rect2(round(s.x) - 1, round(s.y) - 1, 2, 2), C_GOLD)
 	for h in lasers: _draw_laser(h)
 	_draw_popups()
