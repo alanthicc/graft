@@ -1320,6 +1320,7 @@ var FV := {"graft": 0.025,             # sickness per graft (a laser's edge too)
 	"lean": 1.0,                         # the Gunship's page tips after a ship parked outside it
 	"tempo": 1.2,                        # how much quicker the Ossuary goes round its attacks
 	"ride": 1.0,                         # the long ride in place of the braid (stage.gd long_ride)
+	"gold": 3.0,                         # one wiped bullet in this many shows a coin (all are paid)
 	"carry": 0.0,                        # s: the longest a throw made while riding keeps the ride and its gun alive. Off: 12 games on fresh seeds showed no gain over plates coming home (5.0 = on)
 	"reach": 7.0}                        # px the ring opens while riding
 var fv_band := [[0.0, 0], [0.0, 0], [0.0, 0]]      # seconds alive and deaths in each third of the bar, for the bot's report
@@ -1477,6 +1478,8 @@ func _draw_shaves() -> void:
 # what a throw wipes turns to gold and flies to you: the scarier the wall, the richer the pour (Danmaku Unlimited's lesson; the game's
 # own coins, which a throw never used). At most 60 in the air a throw; past that they are worth more, not more of them
 func _fever_coin(b, hv: Dictionary) -> void:
+	hv["coin_seen"] = int(hv.get("coin_seen", 0)) + 1
+	if (hv.coin_seen - 1) % int(FV.gold) != 0: return      # one bullet in three shows its gold: sixty coins hid the plates coming home
 	if int(hv.get("coins", 0)) >= 60 or coins.size() >= COIN_CAP: return
 	hv["coins"] = int(hv.get("coins", 0)) + 1
 	var a := atan2(b.y - pos.y, b.x - pos.x)
@@ -2560,7 +2563,7 @@ func _route_dump() -> void:
 func _back_room(hv) -> int:
 	return int(hv.plates * FV.back * hv.h + 0.0001) - int(hv.get("home", 0))      # rounded down: one tapped plate must never pay for itself
 
-# pink wiped close to you does not turn to gold, it turns to armour: kicked off by the wave, then pulled in like any plate
+# pink wiped close to you does not turn to gold, it turns to armour: it hangs where it was, bone now, and then comes in like any plate
 func _catch_back(b: Shot, hv) -> bool:
 	if FV.near <= 0.0 or b.red or not alive or _back_room(hv) <= 0: return false
 	var dx := b.x - pos.x
@@ -2572,11 +2575,9 @@ func _catch_back(b: Shot, hv) -> bool:
 	s.x = b.x
 	s.y = b.y
 	s.home = true
-	s.t = -0.045 * (int(hv.home) - 1)      # one after another, so they land as a run of notes and not as one lump
-	s.life = 6.0
-	var side := 1.0 if b.x >= pos.x else -1.0      # out and round, so the eye sees it leave and come back
-	s.vx = dx / maxf(1.0, d) * 200.0 + side * 110.0
-	s.vy = dy / maxf(1.0, d) * 200.0 - 60.0
+	s.t = -0.22 - 0.045 * (int(hv.home) - 1)      # it stops dead where it was, already bone, while the wave goes by; then they come in one after another, a run of notes
+	s.vx = 0.0
+	s.vy = 0.0
 	homing.append(s)
 	stats["caught_back"] = int(stats.get("caught_back", 0)) + 1
 	return true
@@ -3245,7 +3246,7 @@ func _run_fixtures() -> void:
 	for i in 12: fire(pos.x + 30.0 + i * 2.0, pos.y - 40.0, -PI / 2.0, 1.0, false, 0)
 	release(true); var up := chain; var gold := coins.size(); var sc := score
 	for i in 240: sim(STEP)
-	_check("Fever: a 60%% throw climbs the chain by 2 and its wiped bullets come home as coins (%d, chain %d)" % [gold, up], up == 2 and gold >= 8 and coins.is_empty() and score > sc)
+	_check("Fever: a 60%% throw climbs the chain by 2 and its wiped bullets come home as coins (%d, chain %d)" % [gold, up], up == 2 and gold == 4 and coins.is_empty() and score > sc)
 	# what the tally says is what the score got, for two throws in the air at once and a full shell into empty space
 	_reset(); for i in 24: add_plate(pos.x - 30.0, pos.y)
 	heat = 0.6; streak = 0; streak_t = 0.0; var s1 := score
@@ -4030,6 +4031,24 @@ func _draw_warnings() -> void:
 func _dir16(vx: float, vy: float) -> int:
 	return ((int(round(atan2(vy, vx) / (TAU / 16.0))) % 16) + 16) % 16
 
+# a thrown plate. In Fever they are plates and not two-pixel dots: slim darts going out, big ones with a long tail coming home
+func _draw_shard(s: Shard) -> void:
+	if not fever_on:
+		draw_rect(Rect2(round(s.x) - 1, round(s.y) - 1, 2, 2), C_GOLD)
+		return
+	var q := Vector2(round(s.x), round(s.y))
+	var back := -Vector2(s.vx, s.vy).normalized()
+	if not s.home:      # bone is armour, gold is score: a thrown plate is a slim bone dart along its flight
+		var side := Vector2(-back.y, back.x)
+		draw_colored_polygon(PackedVector2Array([q - back * 7.0, q + side * 3.5, q + back * 8.0, q - side * 3.5]), C_INK)
+		draw_colored_polygon(PackedVector2Array([q - back * 5.5, q + side * 2.0, q + back * 6.5, q - side * 2.0]), C_BONE)
+		return
+	if s.vx != 0.0 or s.vy != 0.0:
+		for j in 12: draw_rect(Rect2((q + back * (6.0 + j * 2.5)).round() - Vector2(1, 1), Vector2(2, 2)), Color(C_BONE, 0.85 - j * 0.065))
+	draw_colored_polygon(PackedVector2Array([q + Vector2(0, -9), q + Vector2(7, 0), q + Vector2(0, 9), q + Vector2(-7, 0)]), C_INK)
+	draw_colored_polygon(PackedVector2Array([q + Vector2(0, -7), q + Vector2(5, 0), q + Vector2(0, 7), q + Vector2(-5, 0)]), C_BONE)
+	draw_colored_polygon(PackedVector2Array([q + Vector2(0, -7), q + Vector2(5, 0), q + Vector2(0, 0)]), Color.WHITE)
+
 func _draw() -> void:
 	if mode == "title":
 		areas.tick(get_process_delta_time())
@@ -4113,21 +4132,11 @@ func _draw() -> void:
 		weapons.draw_muzzle(pos)
 		weapons.draw_siphon()
 	for s in shards:
-		if fever_on:
-			# the plates themselves: they were two-pixel dots, and nobody could see their own armour go. Gold going out, bone coming home
-			var q := Vector2(round(s.x), round(s.y))
-			var v := Vector2(s.vx, s.vy)
-			var c: Color = C_GOLD if not s.home else C_BONE
-			var g1 := 3.0 if s.home else 0.0      # coming home they are half as big again: the blind panel took them for debris
-			var back := -v.normalized()
-			for j in (9 if s.home else 5): draw_rect(Rect2((q + back * (3.0 + g1 + j * 2.5)).round() - Vector2(1, 1), Vector2(2, 2)), Color(c, (0.75 - j * 0.08) if s.home else (0.6 - j * 0.11)))
-			draw_colored_polygon(PackedVector2Array([q + Vector2(0, -5 - g1), q + Vector2(4 + g1, 0), q + Vector2(0, 5 + g1), q + Vector2(-4 - g1, 0)]), C_INK)
-			draw_colored_polygon(PackedVector2Array([q + Vector2(0, -4 - g1), q + Vector2(3 + g1, 0), q + Vector2(0, 4 + g1), q + Vector2(-3 - g1, 0)]), c)
-			draw_rect(Rect2(q - Vector2(1, 1), Vector2(1, 2)), Color.WHITE)
-			continue
-		draw_rect(Rect2(round(s.x) - 1, round(s.y) - 1, 2, 2), C_GOLD)
+		if not s.home: _draw_shard(s)
 	for h in lasers: _draw_laser(h)
 	_draw_popups()
+	if fever_on:
+		for s in shards: if s.home: _draw_shard(s)      # over the gold, the medals and the numbers; only enemy bullets are above them
 	_draw_threads(get_process_delta_time())
 	if fever_on and FV.show > 0.0: _draw_reach(get_process_delta_time())
 	if not shv.is_empty(): _draw_shaves()
