@@ -1348,6 +1348,7 @@ var FV := {"graft": 0.025,             # sickness per graft (a laser's edge too)
 	"reach0": 26.0,                      # px: the graft ring of an empty shell (18 outside Fever) ...
 	"reach1": 14.0,                      # ... and of a full one: quick to refill after a throw, and the last plates are earned up close (Pat's adaptive ring, Dec 23)
 	"strain": 1.0,                       # 1 = the infection takes hold: see strain below
+	"big_look": 0.0,                     # the big slow bullets' look, see _big_px
 	"flow": 1.0,                         # one take: nothing before the last boss stops the stage (Pat, Dec 23); 0 = it halts for the Gunship and the Ossuary
 	"storm": 1.0,                        # the Gunship's fight as a bullet hell (family/gunshipStorm.gd); 0 = the helix duel
 	"vice": 1.0,                         # one late row of spearheads closes two walls of ink on you (stage.gd vice); 0 = the hand
@@ -4148,9 +4149,48 @@ func _draw_shots() -> void:
 		if b.wait > 0.0: draw_texture_rect_region(sheet, rc, it[0], Color(1, 1, 1, 0.38))      # not live yet: a ghost with no rim. It snaps solid as it goes (FV.fair)
 		else: draw_texture_rect_region(sheet, rc, it[0])
 
-# the storm's big slow bullets (family/gunshipStorm.gd): the spore's eye grown to 26 and 44 px, painted once in the bullets' own five
-# pinks at the same pixel size. The iris turns and the white of it breathes
+# the storm's big slow bullets (family/gunshipStorm.gd), 26 and 44 px, painted once in the bullets' own pinks at the same pixel size.
+# FV.big_look: 0 the spoked eye of v24-26 (Pat: "kinda ugly, look like a peppermint"), 1 pearl, 2 halo, 3 cell, 4 ember
 const BIG_C := [Color8(74, 12, 44), Color8(122, 28, 78), Color8(172, 62, 122), Color8(234, 138, 184), Color8(255, 196, 222), Color8(255, 242, 249)]
+const BIG_G := [Color8(58, 8, 36), Color8(92, 16, 58), Color8(130, 30, 84), Color8(170, 48, 112), Color8(208, 76, 142), Color8(238, 116, 172), Color8(252, 160, 202), Color8(255, 204, 228), Color8(255, 242, 249)]
+func _big_px(v: int, u: float, o: Vector2, f: int, R: float) -> Color:
+	# u 0 centre .. 1 edge
+	var bre: float = [0.0, 0.5, 1.0, 0.5][f]
+	match v:
+		1:                                  # pearl: a lit ball, the round seed grown up
+			if u > 1.0 - 1.3 / R: return BIG_G[0]
+			var z := sqrt(maxf(0.0, 1.0 - u * u))
+			var l := (-o.x * 0.5 - o.y * 0.6) / R + z * 0.62
+			if (o / R - Vector2(-0.34, -0.38)).length() < 0.15 + 0.02 * bre: return BIG_G[8]
+			return BIG_G[clampi(int(1.6 + 6.0 * l), 1, 7)]
+		2:                                  # halo: a ring of light with dark inside it, a spark in the middle
+			var q := absf(u - 0.74) * R
+			if u > 1.0 - 1.1 / R: return BIG_G[1]
+			if q < 0.09 * R + 0.4: return BIG_G[8]
+			if q < 0.15 * R + 0.6: return BIG_G[6]
+			if q < 0.22 * R + 0.8: return BIG_G[4]
+			if u < 0.13 + 0.05 * bre: return BIG_G[8]
+			if u < 0.22 + 0.05 * bre: return BIG_G[5]
+			var c: Color = BIG_G[1]
+			c.a = 0.62
+			return c
+		3:                                  # cell: a thin skin, see-through flesh, a white nucleus that floats off centre
+			if u > 1.0 - 1.2 / R: return BIG_G[2]
+			if u > 1.0 - 2.6 / R: return BIG_G[7]
+			var nu := (o / R - Vector2(-0.16 + 0.06 * [0, 1, 0, -1][f], -0.12 + 0.06 * [-1, 0, 1, 0][f])).length()
+			if nu < 0.27: return BIG_G[8]
+			if nu < 0.36: return BIG_G[6]
+			if nu < 0.44: return BIG_G[4]
+			var c: Color = BIG_G[4 if u > 0.80 else (3 if u > 0.62 else 2)]
+			c.a = 0.84
+			return c
+	# ember: a hot core that cools to a ragged, living edge
+	var a := o.angle()
+	var rag := 0.05 * sin(a * 5.0 + f * 1.5) + 0.035 * sin(a * 8.0 - f * 1.5 + 1.0)
+	var w := u + rag + 0.06
+	if w > 1.0: return Color(0, 0, 0, 0)
+	return BIG_G[clampi(int(8.99 - 8.4 * pow(clampf((w - 0.22 - 0.03 * bre) / 0.78, 0.0, 1.0), 0.8)), 0, 8)]
+
 func _big_key(lk: int, f: int) -> String:
 	var k := "pb_big%d_%d" % [lk, f]
 	if tex.has(k): return k
@@ -4159,11 +4199,15 @@ func _big_key(lk: int, f: int) -> String:
 	var im := Image.create(n * 2, n * 2, false, Image.FORMAT_RGBA8)
 	var spokes := 5.0 if lk == 40 else 7.0
 	var core := R * (0.36 + 0.05 * absf(f - 1.5))
+	var v := int(FV.big_look)
 	for y in n:
 		for x in n:
 			var o := Vector2(x - R, y - R)
 			var d := o.length()
 			if d > R + 0.2: continue
+			if v > 0:
+				im.fill_rect(Rect2i(x * 2, y * 2, 2, 2), _big_px(v, d / R, o, f, R))
+				continue
 			var lit := (o.x + o.y) / R < -0.35          # light from the upper left, as on every seed
 			var c := 3
 			if d > R - 1.4: c = 0

@@ -61,7 +61,6 @@ func tick(dt: float, F: Array) -> void:
 			pen.rice("rc", 1.6, F[0] if int(pen.mt / 1.6) % 2 == 0 else F[2], 9, 0.17, 130.0)
 			if not calm: _cross(F[1])
 			if not calm: pen.darts("dt", 4.1, F[1])
-			if not calm: pen.bar("bar", 4.4, 90.0)
 
 # one link of the backbone with its two ribs: one rigid drawing. It hangs on a line that sways, so the whole spine snakes as it falls
 func _link(m: Vector2, calm: bool) -> void:

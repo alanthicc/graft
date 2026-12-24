@@ -5,7 +5,7 @@ extends RefCounted
 # Fever only, FV.storm (0 = helixGunship.gd as it was). The ship, its art and its swarms are the same.
 # The rules it is written by:
 #   many and slow. 55 to 100 px/s, never aimed fast. It looks impossible and it is not.
-#   three sizes at three speeds: ribbons of ink you slalom between, big eyes that drift, giants you go round. Red bars with one door.
+#   three sizes at three speeds: ribbons of ink you slalom between, big eyes that drift, giants you go round. No red bars across them.
 #   grafting carves a way through it, it does not empty it.
 #   a big throw buys BREATH seconds in which nothing is fired, then it comes back a step thicker (s.lv).
 # Five movements: 0 open, 1 the weave, 2 the lattice, 3 the squeeze (the song thins out), 4 everything (the song slams back in).
@@ -113,7 +113,6 @@ func _play(dt: float) -> void:
 			ribbons("a", dt, m, 10 + lv, 0.225 - 0.007 * lv, 92.0, 0.20, 0.12, 4.4, 0, 0)
 			if not calm: fan("eye", 2.3, m, 6, 0.43, 60.0, 40)
 			rice("rc", 1.25, m, 9, 0.19, 138.0)
-			if not calm: bar("bar", 4.6, 86.0)
 		2:
 			# the lattice: both guns write across each other in long dashes; a beam from each swings slowly through it. Ride its edge
 			ribbons("l", dt, gl, 7 + lv / 2, 0.28, 80.0, 0.26, 0.12, 6.2, 12, 5)
@@ -136,7 +135,6 @@ func _play(dt: float) -> void:
 			ring("eye", 1.6 - 0.07 * lv, m, 20 + lv, 62.0, 40)
 			rice("rc", 1.7, gl if int(mt / 1.7) % 2 == 0 else gr, 9, 0.15, 132.0)
 			if not calm: fan("giant", 3.2, m, 5, 0.46, 50.0, 41)
-			if not calm: bar("bar", 5.2, 90.0)
 			if not calm: darts("dt", 3.7, m)
 			if not calm: beams("bm", 7.4, 1.2, 2.2, 1.0, 0.24, false)
 
@@ -209,7 +207,7 @@ func vein(p: Vector2, a: float, spd: float, c: int) -> void:
 # THE PALETTE (Pat, Dec 23: "I want to use all shapes, and dont be afraid to mix in lasers too"). Each shape has one job:
 #   petals and drops, linked = ink: slow, you ride it          eyes and giants = stones: slowest, you go round them
 #   round seeds = a turning rosette, small and many             rice = rain: the quickest pink, always straight, always in a sheet
-#   red bars and veins = blades with a door                     red darts = the one thing aimed at you: three, after a flash
+#   red veins in the ink = blades, step off                     red darts = the one thing aimed at you: three, after a flash
 #   a pink beam = ride its edge for plates                      a red beam = a wall
 func seeds(k: String, p: Vector2, n: int, spd: float, w: float, every: float) -> void:
 	if not due(k, every): return
@@ -303,7 +301,8 @@ func fan(k: String, every: float, p: Vector2, n: int, step: float, spd: float, l
 	tm[k + "#"] = c + 1
 	for i in n: big(g.fire(p.x, p.y, PI / 2.0 + (i - (n - 1) / 2.0 + (0.5 if c % 2 == 1 else 0.0) - 0.25) * step, spd, false, 2), look)
 
-# the blade: one straight red bar from wall to wall with one wide door, never far from the last
+# NOT USED IN THE STORMS. Pat, Dec 23 (v26): they "break up the beauty of the firing patterns"; only for an encounter built round them,
+# with dozens. The blade: one straight red bar from wall to wall with one wide door, never far from the last
 func bar(k: String, every: float, spd: float) -> void:
 	if not due(k, every): return
 	var d: float = tm.get(k + "x", CX)
