@@ -82,7 +82,7 @@ func _init(game) -> void:
 	g = game
 	h = g.hud
 	for n in ["ink_scream", "ink_mask", "new_maro_soft", "new_wren_full", "new_wren_win", "new_wren_hurt", "new_maro_glare", "new_maro_afraid", "new_maro_radio", "new_pair", "mark_graft", "cov_hero", "hero_glow",
-		"new_maro_full", "ink_spire", "ink_heart", "ink_lens"]: art[n] = load("res://art/ui/front/%s.webp" % n)
+		"new_maro_full", "new_maro_hangar", "ink_spire", "ink_heart", "ink_lens"]: art[n] = load("res://art/ui/front/%s.webp" % n)
 	for c in LATE: now[c] = left[c].duplicate() if left.has(c) else OFF_L.duplicate()
 	now.g = FULL.duplicate()
 
@@ -229,7 +229,7 @@ func _covers() -> void:
 		var hy: float = -84.0 - 420.0 * a + cos(g.title_t * 0.34) * 5.0
 		_pic("cov_hero", hx, hy, 1060)
 		_pic("hero_glow", hx - 98.0, hy - 98.0, 1256, Color(1, 1, 1, [0.92, 0.72, 0.85, 1.0, 0.78][int(g.title_t * 10.0) % 5]))
-	if cast.maro > 0.0: _pic("new_maro_full", 1335.0 + 900.0 * (1.0 - _out(cast.maro)), 130, 545)
+	if cast.maro > 0.0: _pic("new_maro_hangar", 1330.0 + 900.0 * (1.0 - _out(cast.maro)), 104, 520)
 	if cast.tune > 0.0: _pic("new_maro_glare", 405.0 - 1100.0 * (1.0 - _out(cast.tune)), 515, 490)
 	if cast.ace > 0.0: _pic("new_pair", 20.0 - 1000.0 * (1.0 - _out(cast.ace)), 452, 760)
 	if cast.wren > 0.0:
