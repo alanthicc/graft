@@ -35,5 +35,16 @@ holding on, because waiting *is* how the pile grows, and one mistake loses it.
 - **Farming the Admiral** paid a strong bot up to 5.5M a minute (2.3M today): his open heart was the one phase with no clock. Closed in the
   trial: after a minute the heart burns itself out over 30 s. A normal fight never sees it. Farming the Ossuary pays about 1M a minute in the
   trial (2.6M today), against 4 to 5M for playing on.
-- The growing pay stops at 2,000 a bullet (the 200th). If it stops at the 100th and kills count high, careful play wins again.
+- The growing pay stops at 3,000 a bullet (the 300th). If it stops at the 100th, playing safe pays as well as carrying does.
+- One big throw can be a third of a run's score.
 - Bots do not chase score. Only people can say whether the dare is felt.
+
+## Measured: 18 paired whole games per style (9 seeds x 2 skills)
+
+| | Today | One rule |
+|---|---|---|
+| Carrying to Overgrowth beats throwing early and often | 11 of 18, x1.24 | **15 of 18, x1.86** |
+| Holding on for a full screen beats playing safe | 9 of 18, x1.01 | **17 of 18, x1.62** |
+| Holding on beats firing the moment it is ready | 4 of 18, x0.87 | 10 of 18, x1.05 |
+
+So holding on stops being a mistake and becomes a fair bet: about one held shell in three is lost to a red.

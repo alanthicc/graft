@@ -605,6 +605,7 @@ func _tick_title(delta: float) -> void:
 			menus.hangar_result = ""
 			mode = "play"
 			fever_on = true               # the showpiece turns it off for itself
+			FV.one = 1.0 if menus.one_rule else 0.0      # the score trial (OPTIONS > SCORE)
 			harvest_on = true
 			menus.use_table()
 			menus.bounties.reset_run()   # a new run; a continue is the same run, so it keeps what it has seen
@@ -1191,12 +1192,12 @@ func chain_mult() -> float: return 1.0 + 0.5 * chain if not one() else 1.0
 func streak_mult() -> float: return 1.0 + minf(streak, 30) / 10.0
 
 # TRIAL, off unless --fv=one:1 (Pat, Dec 23 10:41 PM: simplify the score, and how to explain it). One rule: the more you clear in one
-# go, the more each one pays. The first bullet a throw wipes pays 10, the next 20, up to 2,000 each; an enemy counts as five and pays its own
+# go, the more each one pays. The first bullet a throw wipes pays 10, the next 20, up to 3,000 each; an enemy counts as one too and pays its own
 # worth too; Fever multiplies all of it. Overgrowth has no jackpot: it clears the whole screen, so it is the big one. Nothing else in a
 # throw pays (no plates, bank, streak, crowd, formation), and Chain is simply how many things the throw has set off
 const ONE_STEP := 10.0
-const ONE_CAP := 200
-const ONE_KILL := 5
+const ONE_CAP := 300
+const ONE_KILL := 1
 func one() -> bool: return fever_on and FV.one > 0.0
 
 func _big_clear(n: int, hv: Dictionary) -> int:
@@ -3152,12 +3153,12 @@ func _run_fixtures() -> void:
 	_reset(); for i in 20: add_plate(pos.x - 30.0, pos.y)
 	heat = 0.5; chain = 0; release(false)
 	_check("Fever: a two-plate tap off a sick shell does not climb the chain", chain == 0)
-	# TRIAL, one rule: 3 cleared pay 10+20+30; 100 at once pay as much as 60 and 40 in a row by one throw; past 200 each pays 2,000
+	# TRIAL, one rule: 3 cleared pay 10+20+30; 100 at once pay as much as 60 and 40 in a row by one throw; past 300 each pays 3,000
 	FV.one = 1.0; _reset(); heat = 0.0
 	var hq := _hv_new(0); var q0 := score
 	var a3 := _big_clear(3, hq); var a60 := _big_clear(57, hq) + _big_clear(40, hq)
-	var a300 := _big_clear(200, hq)
-	_check("One rule: 3 pay 60, 100 pay 50,500, 300 pay 401,000 (%d %d %d)" % [a3, a3 + a60, score - q0], a3 == 60 and a3 + a60 == 50500 and score - q0 == 401000 and chain == 300)
+	_big_clear(300, hq)
+	_check("One rule: 3 pay 60, 100 pay 50,500, 400 pay 751,500 (%d %d %d)" % [a3, a3 + a60, score - q0], a3 == 60 and a3 + a60 == 50500 and score - q0 == 751500 and chain == 400)
 	FV.one = 0.0; chain = 0
 	# plates come home
 	var home_n := []
