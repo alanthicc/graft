@@ -93,6 +93,7 @@ func _top_for(i: int) -> Array:
 
 # Fever runs pay more, so they keep their own top tens
 func _key(i: int) -> String:
+	if g.tour: return "tour_%d" % i
 	if g.course_id != "": return "c_%s_%d" % [g.course_id, i]      # a new stage keeps its own top tens
 	return str(i) + ("o" if g.fever_on or g.mode != "play" else "")
 

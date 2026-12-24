@@ -26,8 +26,25 @@ func begin(stage) -> void:
 	g = stage.g
 	list = beats()
 	ready()
+	if g.craft_n > 0: _solo(g.craft_n)
 
 func ready() -> void: pass
+
+# THE CRAFTED ENCOUNTERS (Pat, Dec 24: "unique patterns and not repeats", "of escalating difficulty 1 - 5 so we can craft the stages around
+# them"). Five for each stage, easiest first: {"level": 1, "name": "THE COMB", "secs": 24.0, "go": Callable}. go() starts it and owns
+# everything in it; secs is how long it lasts. beats() calls the same go. --course=ID --craft=N flies one by itself
+func crafted() -> Array: return []
+
+var solo_end := -1.0
+func _solo(n: int) -> void:
+	var all := crafted()
+	if n > all.size(): return
+	var c: Dictionary = all[n - 1]
+	solo_end = 3.0 + float(c.secs)
+	list = [[0.0, "LEAD-IN", func(): g.drop_core(180.0, 330.0)],
+		[0.6, "", func(): for k in 12: g.fire(70.0 + k * 20.0, -10.0, PI / 2.0, 95.0, false, 0)],      # something to graft first
+		[3.0, str(c.name), c.go]]
+
 func beats() -> Array: return []
 func step(_dt: float) -> void: pass
 func on_throw(_n: int, _og: bool, _hv) -> void: pass
@@ -47,6 +64,22 @@ func busy() -> bool:
 func tick(dt: float) -> void:
 	if done: return
 	step(dt)
+	if solo_end > 0.0:                     # by the game's own seconds: the clock never runs ahead of a crafted encounter
+		ct += dt if not hold else 0.0
+		solo_end -= dt
+		if solo_end <= 0.0:
+			hold = true
+			if g.mode == "bot":
+				print("CRAFT %s deaths=%d grafts=%d thrown=%d broken=%d" % [name, g.stats.deaths, g.stats.grafts, g.stats.plates_thrown, g.stats.broken])
+			for f in g.foes: f.gone = true
+			g.boss = null
+			finish(180.0, 160.0, 1.0)
+			return
+		while bi < list.size() and list[bi][0] <= ct:
+			bi += 1
+			if list[bi - 1][1] != "": st.section = list[bi - 1][1]
+			list[bi - 1][2].call()
+		return
 	if g.boss != null: g.song_boss = true
 	if hold: return
 	idle = 0.0 if busy() else idle + dt

@@ -336,7 +336,7 @@ func _title(n: String, u: float) -> void:
 	var say := TITLE_SAY.duplicate()
 	say.START = "Last flown: " + _nice(g.weapons.WPN[g.menus.weapon].name)
 	say["HIGH SCORES"] = "Best run " + h.commas(best[0].s) if not best.is_empty() else "No runs yet"
-	say["STAGE"] = "High Orbit" if g.course_id == "" else _names_of(g.stage.COURSES[g.course_id]) + ", rough"
+	say["STAGE"] = "All five in one run" if g.tour else "High Orbit" if g.course_id == "" else _names_of(g.stage.COURSES[g.course_id]) + ", rough"
 	_rows(g.menus.TITLE_ROWS, say, 540.0, 78.0, 40.0, INK, RED, u)
 	if g.look_t > 0.0: _tx(h.lab, g.LOOKS[g.look], 120, 1020, 20, Color(PAPER, minf(1.0, g.look_t * 2.0)))
 
@@ -630,7 +630,7 @@ func _results() -> void:
 	_pic("ink_mask", 400, -40, 880, Color(1, 1, 1, a))
 	_pic("new_wren_win", 615 - (1.0 - _out((t - 0.35) / 0.4)) * 500.0, 250, 560, Color(1, 1, 1, a))
 	h._grain(Rect2(0, 0, 9000, 1080.0 * h.k), Color(1, 1, 1, 0.05))
-	_lean("SPIRE FALLEN" if g.stage.course == null else str(g.stage.course.name), 132 + (1.0 - a) * -80.0, 212, 156, Color(PAPER, a), 0, 8.0)
+	_lean("ALL FIVE" if g.tour else "SPIRE FALLEN" if g.stage.course == null else str(g.stage.course.name), 132 + (1.0 - a) * -80.0, 212, 156, Color(PAPER, a), 0, 8.0)
 	var ct: float = g.clear_t
 	var y := 146.0
 	for i in g.clear_rows.size():

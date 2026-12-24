@@ -468,7 +468,7 @@ func _tick_victory(dt: float) -> void:
 				for i in 3: _vfx(pos.x + r.randf_range(-10, 10), pos.y + r.randf_range(-10, 30), 0.0, r.randf_range(500, 900), r.randf_range(0.08, 0.16), 2.0, "spark", Color8(0xcf, 0xef, 0xff) if i else Color.WHITE)
 		if v.t >= V_GLIDE + V_SETTLE + V_CORK or pos.y < -40.0:
 			v.done = true
-			stage_clear(v.ft)
+			if not _next_leg(): stage_clear(v.ft)
 	if dt > 0.0: hunter_vx = (pos.x - px) / dt
 var hunter_vx := 0.0
 
@@ -621,8 +621,10 @@ func _tick_title(delta: float) -> void:
 	if Input.is_action_just_pressed("pause"): pick = "START"
 	match pick:
 		"STAGE":                           # which stage START flies: High Orbit, or the bones of a new one
-			var ids: Array = [""] + stage.COURSES.keys()
-			course_id = ids[(ids.find(course_id) + 1) % ids.size()]
+			var ids: Array = ["tour", ""] + stage.COURSES.keys()
+			var next: String = ids[(ids.find("tour" if tour else course_id) + 1) % ids.size()]
+			tour = next == "tour"
+			course_id = "" if tour else next
 			menus.use_table()
 		"START":
 			menus.open_hangar()   # the weapon select sits between the title and the run
@@ -746,6 +748,7 @@ func _ready() -> void:
 	_bind_input()
 	Input.joy_connection_changed.connect(func(_dev, on): if not on: _auto_pause())
 	_load_art()
+	if tour: course_id = TOUR[0]           # back on the title after a run of all five
 	stage = preload("res://scripts/stage.gd").new(self)
 	bg = preload("res://scripts/bg.gd").new(self)
 	areas = preload("res://scripts/areas.gd").new(self)
@@ -819,6 +822,8 @@ func _ready() -> void:
 			harvest_on = true
 		elif a == "--botclose": bot_close = true
 		elif a == "--botpark": bot_park = true
+		elif a == "--tour": tour = true
+		elif a.begins_with("--craft="): craft_n = int(a.substr(8))
 		elif a.begins_with("--course="): course_id = a.substr(9)      # --course=lantern|swallow|heart: a new stage's bones
 		elif a.begins_with("--gun="): weapons.set_idx(int(a.substr(6)))   # --gun=0..5: SPREAD TALON SEEKER SHEAR PEARL LEECH
 		elif a.begins_with("--camp="):
@@ -3739,6 +3744,26 @@ var look := 0
 var look_kept := false
 var look_t := 0.0
 static var course_id := ""             # which new stage to fly; "" is High Orbit
+# ALL FIVE: every stage in one run, one after the other (Pat, Dec 24: make use of tonight). Ships, plates, Fever and score go with you; the
+# ship corkscrews out of one sky and climbs into the next. One tally, after the last
+static var tour := false
+static var craft_n := 0                # 1 to 5: fly one crafted encounter of the stage by itself
+const TOUR := ["", "lantern", "swallow", "ebb", "heart"]
+var leg := 0
+var leg_t := 9.0                       # since this leg began: the picture comes up out of black
+func _next_leg() -> bool:
+	if not tour or leg >= TOUR.size() - 1: return false
+	leg += 1
+	leg_t = 0.0
+	if mode == "bot": print("TOUR leg %d ends t=%.1f score=%d deaths=%d ships=%d" % [leg, t, score, stats.deaths, lives])
+	course_id = TOUR[leg]
+	shots.clear(); foes.clear(); lasers.clear(); parts.clear(); popups.clear()
+	stage = preload("res://scripts/stage.gd").new(self)
+	boss = null; song_boss = false; plate = {}; victory = {}; bg.ecl_on = false; bg.wreck = {}; bg.tr_t = -1.0
+	_boss_seen = null; _boss_paid = false
+	enter_t = ENTRY
+	pos = Vector2(W / 2.0, H + 30.0)
+	return true
 # the filter's name, top right for a moment after you switch (Pat, Dec 24 12:43 PM: it was small and at the bottom)
 func _look_name(a: float) -> void:
 	if look_t <= 0.0: return
@@ -4281,6 +4306,9 @@ func _draw() -> void:
 		draw_string(font, Vector2(0, 250), plate.a, HORIZONTAL_ALIGNMENT_CENTER, W, 22, Color(C_BONE, al))
 		draw_string(font, Vector2(0, 268), plate.b, HORIZONTAL_ALIGNMENT_CENTER, W, 9, col)
 		draw_string(font, Vector2(0, 282), plate.c, HORIZONTAL_ALIGNMENT_CENTER, W, 8, col)
+	if leg_t < 1.2:
+		leg_t += get_process_delta_time()
+		draw_rect(Rect2(0, 0, W, H), Color(0, 0, 0, clampf(1.0 - (leg_t - 0.25) / 0.9, 0.0, 1.0)))
 	var up: String = front.which() if front != null else ""
 	if up != "": pass
 	elif clear_t >= 0.0 and menus.view == "": _draw_clear()
