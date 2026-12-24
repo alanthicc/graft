@@ -72,6 +72,7 @@ class Shot:
 	var ext: int = 0
 	var dmin: float = 1e9              # closest distance to the heart so far (graze)
 	var inside: bool = false
+	var paid := false                  # Fever: a red pays its graze once (Muse, Dec 23: weaving in and out of one paid every time)
 	var p0: float = 0.0
 	var age: float = 0.0
 	var acc: float = 0.0               # speeds up or brakes, held between mins and maxs
@@ -2655,6 +2656,10 @@ func _tick_shots(dt: float) -> void:
 				b.inside = true
 			elif b.inside:
 				b.inside = false
+				if fever_on and b.paid:
+					keep.append(b)
+					continue
+				b.paid = true
 				stats.red_grazes += 1
 				sfx.play("sx_graze", 0.4, 0.03, pow(2.0, minf(streak, 7) / 12.0), 45)
 				add_score(15.0 * chain_mult() * streak_mult())
