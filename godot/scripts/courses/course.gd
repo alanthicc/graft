@@ -47,6 +47,7 @@ func busy() -> bool:
 func tick(dt: float) -> void:
 	if done: return
 	step(dt)
+	if g.boss != null: g.song_boss = true
 	if hold: return
 	idle = 0.0 if busy() else idle + dt
 	ct += dt * (6.0 if idle > 0.15 else 1.0)
@@ -65,7 +66,7 @@ func finish(x: float, y: float, fight: float = 60.0) -> void:
 	done = true
 	g.clear_shots()
 	g.explode(x, y, 3.0)
-	g.boss = null
+	st.later(0.02, func(): g.boss = null)      # a step later, or the kill is paid as an ordinary one
 	g.drop_medals(x, y, 22, 170.0)
 	st.over = true
 	if g.mode == "bot": print("COURSE %s CLEAR t=%.1f deaths=%d" % [name, g.t, g.stats.deaths])

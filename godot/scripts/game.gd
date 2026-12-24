@@ -609,8 +609,9 @@ func _tick_title(delta: float) -> void:
 			harvest_on = true
 			menus.use_table()
 			menus.bounties.reset_run()   # a new run; a continue is the same run, so it keeps what it has seen
-			story_cue("bio_s2")
-			audio_cue("stage_start")
+			if course_id == "":
+				story_cue("bio_s2")
+				audio_cue("stage_start")
 		elif menus.hangar_result == "back":
 			menus.hangar_result = ""
 			title_t = 0.6
@@ -2627,7 +2628,7 @@ func _tick_shards(dt: float) -> void:
 				_hv = s.hv
 				if f.hit_at.is_valid(): f.hit_at.call(f, s.x, s.y, s.dmg)
 				var dm: float = s.dmg
-				if fever_on and boss != null and boss.d.get("name", "") in ["OSSUARY", "THE PALE ADMIRAL"] and (f == boss or f.parent != null) and s.hv != null:
+				if fever_on and boss != null and (boss.d.get("name", "") in ["OSSUARY", "THE PALE ADMIRAL"] or stage.course != null) and (f == boss or f.parent != null) and s.hv != null:
 					var took: Dictionary = s.hv.get_or_add("took", {})
 					dm = clampf(FV.skip * f.hp0 - float(took.get(f, 0.0)), 0.0, dm)
 					took[f] = float(took.get(f, 0.0)) + dm
@@ -2657,6 +2658,7 @@ func fire(x: float, y: float, a: float, spd: float, red: bool, look: int = -1) -
 	if shots.size() >= BULLET_CAP:
 		cap_shots += 1
 		return null
+	if tide_k < 0.2: return null           # nothing is fired into a turned tide
 	if fire_hold > 0.0 and not _rec_firing: return null   # the boss's next volley is the recovery phrase instead (B4)
 	var b := Shot.new()
 	var s := spd * (1.0 + (0.28 if not fever_on else float(FV.speed)) * heat)
@@ -2916,8 +2918,9 @@ var hang_t := 0.0
 var hang_k := 1.0
 const HANG_SLOW := 0.06
 
+var tide_k := 1.0                      # a new stage's clock for the bullets: below 0 they slide back the way they came (courses/ebb.gd)
 func shot_speed() -> float:
-	return show.shot_k if show != null else hang_k
+	return show.shot_k if show != null else hang_k * tide_k
 
 # the white hit flash (Pat note16) is on every enemy, on the part that was hit (Pat, Dec 22 1:14 PM). Ships with parts
 # (Split Shell, Gunship, Ossuary) set foe_mod part by part. Not the Warden or the Admiral: both are being replaced
