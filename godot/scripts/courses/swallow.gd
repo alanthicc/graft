@@ -46,6 +46,7 @@ var tide_rate := 0.85
 var stp := 0
 var was_alive := true
 var lift := 0.0
+var breath := -1.0                     # the breath: s since it was asked for; it waits for a screen worth holding
 var rp := 0.0                          # s between ambient red strings; 0 = none
 var rt := 0.0
 var lanes_used: Array = []
@@ -64,8 +65,8 @@ var sink_x := 180.0
 var swaps := 0
 var step_n := 0
 var boss_t := 0.0
-const HP := 2600.0
-const FLOOR := [1.0, 0.68, 0.42, 0.0]
+const HP := 3500.0
+const FLOOR := [1.0, 0.70, 0.45, 0.0]
 const HIGH := 96.0
 const LOW := 716.0
 const MAW := Vector2(0, 10)
@@ -114,7 +115,7 @@ func beats() -> Array:
 			overtake(12.0, false); overtake(348.0, false, 0.3)],
 		[40.0, "", func():
 			for i in 4: dropper(-1.0 if i % 2 == 0 else 1.0, i * 0.45)
-			rp = 3.0
+			rp = 1.8
 			rt = 2.0],
 		[45.0, "", func(): st.supply_pod(210.0, {"core": true}); overtake(84.0, false); overtake(276.0, false, 0.5)],
 		[50.0, "", func():
@@ -123,26 +124,23 @@ func beats() -> Array:
 		[56.0, "", func(): overtake(84.0, false); overtake(276.0, false, 0.3); overtake(18.0, false, 0.8); overtake(342.0, false, 1.1)],
 		# it stops, hangs, and sinks back past you
 		[61.0, "THE BREATH", func():
-			rp = 0.0
-			tide_to = 0.0],
-		[63.2, "", func(): tide_to = -1.0],
-		[65.4, "", func(): tide_to = 0.0],
-		[66.6, "THE CLIMBER", func():
-			tide_to = 1.0
+			hold = true
+			breath = 0.0],
+		[61.1, "THE CLIMBER", func():
 			climber(76.0)
-			rp = 2.8
+			rp = 1.9
 			rt = 2.6],
-		[70.0, "", func(): overtake(300.0, false); overtake(334.0, false, 0.4)],
-		[75.0, "", func(): st.supply_pod(270.0, {"core": true}); dropper(1.0, 0.0); overtake(336.0, false, 0.8)],
-		[80.0, "", func(): climber(284.0)],
-		[84.0, "", func(): overtake(24.0, false); overtake(60.0, false, 0.4); dropper(-1.0, 1.0)],
-		[89.0, "", func(): overtake(24.0, false); overtake(150.0, false, 0.5); overtake(336.0, false, 1.0)],
-		[94.0, "", func():
+		[64.5, "", func(): overtake(300.0, false); overtake(334.0, false, 0.4)],
+		[69.5, "", func(): st.supply_pod(270.0, {"core": true}); dropper(1.0, 0.0); overtake(336.0, false, 0.8)],
+		[74.5, "", func(): climber(284.0)],
+		[78.5, "", func(): overtake(24.0, false); overtake(60.0, false, 0.4); dropper(-1.0, 1.0)],
+		[83.5, "", func(): overtake(24.0, false); overtake(150.0, false, 0.5); overtake(336.0, false, 1.0)],
+		[88.5, "", func():
 			close()
 			rp = 0.0
-			rise(40.0, 74.0); rise(320.0, 74.0, {"ph": 2.0})
+			for i in 4: rise([92.0, 268.0, 30.0, 330.0][i], 74.0, {"late": i * 0.3, "ph": i * 1.4})
 			overtake(110.0, false, 0.3); overtake(250.0, false, 0.6)],
-		[96.5, "SWALLOWED", _boss],
+		[91.0, "SWALLOWED", _boss],
 	]
 
 # ---------------------------------------------------------------- strands
@@ -175,11 +173,13 @@ func where(S: Strand, y: float) -> float:
 		q = q * q * (3.0 - 2.0 * q)
 		x = lerpf(x, e.x + MAW.x, q)
 	for m in mids:
-		var u: float = (y - m.y - 6.0) / 165.0
+		var big: bool = m == e
+		var u: float = (y - m.y - 6.0) / (280.0 if big else 225.0)
 		if absf(u) >= 1.0: continue
-		var room: float = 102.0 * (1.0 - u * u) * (1.0 - u * u) * 1.25
+		var room: float = (138.0 if big else 98.0) * minf(1.0, (1.0 - u * u) * (1.0 - u * u) * 1.3)
 		var sd := 1.0 if S.x0 >= m.x else -1.0
-		x = m.x + sd * maxf((x - m.x) * sd, minf(room, 100.0))
+		var off: float = (x - m.x) * sd
+		if off < 250.0: x = m.x + sd * (room + maxf(0.0, off) * (1.0 - room / 250.0))      # pressed together, in order, none laid on another
 	return x
 
 func lump(S: Strand, d0: float) -> float: return d0 / LUMP * TAU + S.tt * 1.5
@@ -187,7 +187,9 @@ func lump(S: Strand, d0: float) -> float: return d0 / LUMP * TAU + S.tt * 1.5
 func sow(S: Strand, d0: float, at_x: float = NAN, first: bool = false) -> void:
 	S.n += 1
 	var y := S.bot - (S.D - d0)
+	g._rec_firing = true                       # the tide does not wait for a boss's recovery phrase
 	var b = g.fire(where(S, y) if is_nan(at_x) else at_x, y, -PI / 2.0, S.v, false, 0)
+	g._rec_firing = false
 	if b == null: return
 	b.life = 60.0
 	b.tag = "strand"
@@ -208,6 +210,9 @@ func _strands(dt: float) -> void:
 	var look := stp % 4 == 0
 	var h := dt * 4.0
 	var hot: float = 1.0 + 0.15 * g.heat
+	if not g.alive: hot = 2.6                  # nobody is there to hurt: the tide is back up before you are
+	var me: float = g.pos.x if g.alive else 180.0
+	var low: bool = g.pos.y > 330.0 or not g.alive or g.enter_t > 0.0
 	var keep: Array = []
 	for S in strands:
 		S.t += dt
@@ -215,8 +220,8 @@ func _strands(dt: float) -> void:
 		if S.t < TELL and not S.laid:
 			# it is shy: the glow slides aside until it is not under you, and only then does the strand come
 			var bx := where(S, S.bot)
-			if g.alive and g.pos.y > 330.0 and absf(bx - g.pos.x) < SHY:
-				S.x0 += (1.0 if bx >= g.pos.x else -1.0) * 150.0 * dt
+			if low and absf(bx - me) < SHY:
+				S.x0 += (1.0 if bx >= me else -1.0) * 150.0 * dt
 				S.t = minf(S.t, TELL - 0.25)
 			if S.feed: keep.append(S)
 			continue
@@ -268,7 +273,7 @@ func _steer(S: Strand, h: float, vel: float) -> void:
 			continue
 		var x := where(S, y)
 		if S.laid: x = lerpf(b.p0, x, minf(1.0, b.age / 2.2)) if b.age < 2.2 else x
-		b.vx = clampf((x - b.x) / h, -150.0, 150.0)
+		b.vx = clampf((x - b.x) / h, -62.0, 62.0)      # it is shouldered aside, never whipped
 		b.vy = clampf((y - b.y) / h, -150.0, 150.0)
 		# the lump that travels up it: orbs in the middle, small beads where it is thin
 		b.look = 2 if m > 0.70 else (0 if m > 0.16 else 22)
@@ -285,6 +290,26 @@ func _steer(S: Strand, h: float, vel: float) -> void:
 				d2.append(S.ds[j])
 		S.seeds = s2
 		S.ds = d2
+
+# the whole tide slows to a stop, hangs, sinks back past you, hangs, and comes on again. It waits up to 7 s for ink to have risen past you
+func _breathe(dt: float) -> void:
+	if breath < 1.0:
+		breath += dt / 7.0
+		var up := 0
+		for S in strands: for b in S.seeds: if b.y < 330.0: up += 1
+		if up >= 70: breath = 1.0
+		if breath < 1.0: return
+		breath = 1.0
+		rp = 0.0
+		tide_to = 0.0
+		if g.mode == "bot": print("SWALLOW breath t=%.1f ink=%d" % [g.t, up])
+	breath += dt
+	if breath > 2.8 and breath < 4.7: tide_to = -1.0
+	elif breath >= 4.7 and breath < 5.4: tide_to = 0.0
+	elif breath >= 5.4:
+		tide_to = 1.0
+		breath = -1.0
+		hold = false
 
 # ---------------------------------------------------------------- red: slanted strings that fall between the strands
 
@@ -335,9 +360,17 @@ func _draw_up(f) -> void:
 	g.draw_texture_rect(up_tex(k), Rect2(Vector2(round(f.x - d.w / 2.0), round(f.y - d.h / 2.0)), Vector2(d.w, d.h)), false, g.foe_mod * g.white_k)
 
 # a fighter comes up from below, warned at the edge, passes you and slows above, where you can shoot it. With a wake it leaves a strand
+# what comes up from below never kills by touch: it goes by beneath you and its bow wave shoulders you out of the way
+func shove(q, half: float, reach: float, dt: float) -> void:
+	if not g.alive or g.enter_t > 0.0 or not g.victory.is_empty(): return
+	var dx: float = g.pos.x - q.x
+	var dy: float = q.y - g.pos.y
+	if absf(dx) >= half or dy < -reach * 0.5 or dy > reach: return
+	g.pos.x += (1.0 if dx >= 0.0 else -1.0) * 230.0 * (1.0 - absf(dx) / half * 0.7) * dt
+
 func overtake(x: float, wake: bool, late: float = 0.0) -> void:
 	st.later(late, func():
-		if absf(x - g.pos.x) < 40.0: x += 62.0 if x < 180.0 else -62.0
+		if absf(x - g.pos.x) < 52.0: x += 84.0 if x < 180.0 else -84.0
 		comers.append({"x": x, "t": 0.0, "dur": 1.05, "w": 15.0})
 		st.later(1.05, func(): _fighter(x, wake)))
 
@@ -351,10 +384,12 @@ func _fighter(x: float, wake: bool) -> void:
 		S = rise(x, 40.0, {"laid": true, "amp": 17.0, "gap": 25.0, "feed": false, "ph": x * 0.1, "k": 0.03})
 		S.t = 9.0
 	f.d = {"ly": 690.0}
+	f.touch = false
 	var sd := 1.0 if x < 180.0 else -1.0
 	f.upd = func(q, dt):
 		var sp := 190.0 if q.y > 300.0 else lerpf(62.0, 190.0, clampf((q.y - 90.0) / 210.0, 0.0, 1.0))
 		q.y -= sp * dt
+		shove(q, 30.0, 60.0, dt)
 		var vx: float = sd * 34.0 * sin(q.t * 1.7)
 		if not wake: q.x += vx * dt
 		q.bk = st.bank_idx(q, vx, 0.03, 2, dt)
@@ -396,13 +431,15 @@ func climber(x: float) -> void:
 		var f = g.new_foe("bio_r1_k3", x, 780.0, 260.0, 6000)
 		f.big = true
 		f.boxes = [Vector3(-2, 18, 34), Vector3(0, -40, 38), Vector3(-62, 60, 14), Vector3(62, 60, 14)]
-		f.d = {"at": 6.6, "n": 0}
+		f.d = {"at": 6.8, "n": 0}
+		f.touch = false
 		mids.append(f)
 		f.upd = func(q, dt):
-			var u: float = clampf(q.t / 4.6, 0.0, 1.0)
-			if q.t < 12.5: q.y = lerpf(780.0, 138.0, 1.0 - pow(1.0 - u, 2.0)) + 5.0 * sin(q.t * 1.3)
+			if q.t < 12.5: q.y -= minf(165.0, maxf(0.0, (q.y - 138.0) * 1.7)) * dt
 			else: q.y -= minf(170.0, (q.t - 12.5) * 160.0) * dt
 			q.x = x + 7.0 * sin(q.t * 0.8)
+			if q.y > 200.0: shove(q, 88.0, 130.0, dt)
+			elif not q.touch and g.pos.distance_to(Vector2(q.x, q.y)) > 130.0: q.touch = true
 			if q.y < -190.0: q.gone = true
 			q.d.tells = [[q.d.at, -65.0, 112.0, 14.0], [q.d.at, 65.0, 112.0, 14.0]] if q.t < 12.0 else []
 			if q.t >= q.d.at and q.t < 12.0:
@@ -428,10 +465,11 @@ func _boss() -> void:
 	e.upd = _boss_tick
 	e.drw = _draw_boss
 	e.hit_at = func(q, _x, _y, dmg):      # a phase is fought, not skipped
-		var fl: float = HP * FLOOR[clampi(ph, 0, 3)]
-		if ph < 3 and q.hp - dmg < fl: q.hp = fl + dmg + 0.01
+		var fl: float = HP * (FLOOR[clampi(ph, 0, 3)] if ph < 3 else 0.10)
+		if (ph < 3 or pt < 20.0) and q.hp - dmg < fl: q.hp = fl + dmg + 0.01
 	e.on_die = _fall
 	g.boss = e
+	mids.append(e)                       # the strands part round the shadow as it climbs
 	_go(0)
 
 func _go(p: int) -> void:
@@ -466,7 +504,10 @@ func _boss_tick(q, dt: float) -> void:
 			q.y = lerpf(860.0, HIGH, smooth(pt / 5.0))
 			under = 1.0 - smooth((pt - 4.6) / 0.9)
 			if once(4.6, 0):
-				close()
+				mids.erase(e)
+				for S in strands:        # and then they lean in: it drinks
+					S.maw = true
+					S.top = HIGH + MAW.y
 				g.shock(q.x, q.y + 40.0, 1.6, 1.0)
 				g.sfx.play("sx_big_enemy", 0.9, 0.0, 0.7, 100)
 				_show(true)
@@ -475,12 +516,12 @@ func _boss_tick(q, dt: float) -> void:
 			q.x = 180.0 + 20.0 * sin(pt * 0.5)
 			q.y = HIGH + 5.0 * sin(pt * 0.9)
 			if once(0.0, 0):
-				for i in 4: rise([52.0, 308.0, 134.0, 226.0][i], 76.0, {"late": i * 0.3, "ph": i * 1.3, "maw": true, "top": HIGH + MAW.y, "amp": 24.0})
+				rise(180.0, 76.0, {"maw": true, "top": HIGH + MAW.y, "amp": 24.0})
 				st.supply_pod(300.0, {"core": true})
 			if once(6.0, 1): overtake(20.0, false); overtake(340.0, false, 0.4)
 			if once(12.5, 2): overtake(20.0, false); overtake(340.0, false, 0.4); overtake(180.0, false, 0.9)
 			if pt > 4.0: _arcs(2.5)
-			rp = 2.4 if pt > 5.0 else 0.0
+			rp = 1.7 if pt > 5.0 else 0.0
 			if pt > 21.0 or (at_floor and pt > 13.0): _go(2)
 		2: _beneath(q, at_floor)
 		3: _both(q)
@@ -510,7 +551,7 @@ func _beneath(q, at_floor: bool) -> void:
 		q.x = 180.0 + 34.0 * sin((pt - 4.7) * 0.55)
 		for S in strands:
 			if S.bot < BOT and S.feed: S.home = q.x + (78.0 if S.home > q.x else -78.0)
-	if once(6.5, 3): rp = 2.2
+	if once(6.5, 3): rp = 1.6
 	if once(9.0, 4): dropper(1.0, 0.0); st.supply_pod(180.0, {"core": true})
 	if once(13.0, 5): dropper(-1.0, 0.0); dropper(1.0, 0.4)
 	if pt < 90.0 and (pt > 19.0 or (at_floor and pt > 11.0)):
@@ -549,7 +590,7 @@ func _both(q) -> void:
 		if n % 2 == 0: overtake(20.0, false, 1.0); overtake(340.0, false, 1.4)
 		if n % 3 == 1: st.supply_pod(60.0 if g.pos.x > 180.0 else 300.0, {"core": true})
 	if n > 0 and c > 0.8: tide_to = 1.0 if n % 2 == 0 else -1.0
-	rp = 2.0 if tide > 0.9 and pt > 3.0 else 0.0
+	rp = 1.4 if tide > 0.9 and pt > 3.0 else 0.0
 	if tide > 0.9 and pt > 3.5: _arcs(3.4)
 
 # what it swallowed comes back: a slow arc of ink with one door
@@ -604,19 +645,17 @@ func step(dt: float) -> void:
 		for S in strands:
 			S.seeds.clear()
 			S.ds.clear()
-			S.nd = S.D
-			S.td = S.D
 			S.fed = false
+			S.t = minf(S.t, 0.0)
 			S.D = 0.0
 			S.nd = 0.0
 			S.td = 0.0
-	if not g.alive or g.enter_t > 0.0:
-		for S in strands: if not S.laid: S.t = minf(S.t, -0.2)
 	was_alive = g.alive
 	_strands(dt)
 	for q in comers: q.t += dt
 	comers = comers.filter(func(q): return q.t < q.dur)
 	mids = mids.filter(func(m): return not m.dead and not m.gone)
+	if breath >= 0.0: _breathe(dt)
 	if rp > 0.0 and tide > 0.5:
 		rt -= dt
 		if rt <= 0.0:
@@ -638,8 +677,10 @@ func step(dt: float) -> void:
 func _draw_boss(q) -> void:
 	var c := Vector2(q.x, q.y)
 	var k := 1.0 - under
-	g._spr("bio_b4", c, 1.0, Color(lerpf(0.20, 1.0, k), lerpf(0.07, 1.0, k), lerpf(0.15, 1.0, k), lerpf(0.86, 1.0, k)))
-	g._spr("bio_b4_glow", c, 1.0, Color(1, 1, 1, 0.25 + 0.5 * gape))
+	if under > 0.02:      # a rim of light round the shadow, so its shape reads against the dark
+		for o in [Vector2(-3, 0), Vector2(3, 0), Vector2(0, -3), Vector2(0, 3)]: g._spr("bio_b4", c + o, 1.0, Color(6.0, 1.7, 3.6, 0.30 * under))
+	g._spr("bio_b4", c, 1.0, Color(lerpf(0.42, 1.0, k), lerpf(0.14, 1.0, k), lerpf(0.30, 1.0, k), 1.0))
+	g._spr("bio_b4_glow", c, 1.0, Color(1, 1, 1, 0.25 + 0.5 * maxf(gape, under)))
 	if gape > 0.02:
 		g.glow(c + MAW, 20.0 + 26.0 * gape, Color(PINK, 0.35 * gape + 0.1))
 		g.glow(c + MAW, 8.0 + 8.0 * gape, Color(1.0, 0.88, 0.95, 0.5 * gape))
