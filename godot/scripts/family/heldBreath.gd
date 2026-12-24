@@ -43,7 +43,7 @@ func _river_x(t: float) -> float:
 func _river(st, s: Dictionary) -> void:
 	var g = st.g
 	for side in [-1.0, 1.0]:
-		var f = g.new_foe(st.DIVER_KEY, 180.0 + side * 22.0, -60.0, 260.0, 1500)
+		var f = g.new_foe(st.DIVER_KEY, 180.0 + side * 22.0, -60.0, 1100.0, 1500)
 		f.banked = true
 		f.boxes = [Vector3(0, 6, 15)]
 		f.d = {"shot": true, "nodrop": true, "n": 0}

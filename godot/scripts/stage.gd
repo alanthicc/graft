@@ -76,12 +76,14 @@ func _hurry(dt: float) -> float:
 		idle = 0.0
 		return 0.0
 	var big := 0.0
-	for f in g.foes:
-		if not f.dead and not f.gone and f.big and not f.cache and f.y > -40.0 and f.t < f.hold: big += maxf(f.heavy, 0.34)
 	var ink := 0
+	for f in g.foes:
+		if f.dead or f.gone or f.cache: continue
+		if f.big and f.y > -40.0 and f.t < f.hold: big += maxf(f.heavy, 0.34)
+		elif not f.big and f.t < 2.6: ink += 4 if stage_t < 46.0 else 2      # a squad on its way in is something coming
 	for b in g.shots:
 		if b.y > -20.0 and b.y < 520.0: ink += 1
-	idle = idle + dt if ink < THIN else 0.0
+	idle = idle + dt if ink < (14 if stage_t < 33.0 else THIN) else 0.0      # the opening is meant to breathe
 	if idle < 0.35: return 0.0
 	pop_quiet = 0.0
 	pop_t = minf(pop_t, 0.25)
