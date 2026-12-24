@@ -1,0 +1,478 @@
+extends RefCounted
+# The in-game display (Pat, Dec 23: the red, white and black look of the menu prototype, brought in game).
+# Two layouts, one language: Anton numbers, Krona One labels, flat red #c8161d, paper and black.
+#   wide   the window has room beside the playfield (scripts/cabinet.gd): the run's numbers move off the fight on to two
+#          side panels drawn at the window's own resolution, and Wren rides on the right one. Only the boss stays in play.
+#   tall   everything sits in the playfield, edged in black.
+# What sits in the playfield is drawn over the hulls and UNDER the ship, the lasers and every bullet, so it never hides
+# a threat, and it fades when the ship flies up beside it. --oldhud brings the old display back.
+
+const RED := Color(0.784, 0.086, 0.114)
+const PAPER := Color(0.918, 0.886, 0.839)
+const INK := Color(0.039, 0.027, 0.035)
+const GOLD := Color(1.0, 0.839, 0.4)
+const PINK := Color(0.941, 0.314, 0.561)
+const PINK_L := Color(1.0, 0.612, 0.776)
+const RING_AT := [78.0, 132.0, 188.0]
+const NEXT := [4, 18, 30]
+const SHIP := [[12, 0], [15, 0], [17, 13], [27, 22], [19, 21], [17, 31], [10, 31], [8, 21], [0, 22], [10, 13]]
+
+var g
+var big: Font = load("res://art/ui/anton.ttf")
+var lab: Font = load("res://art/ui/krona.ttf")
+var jp: Font = load("res://art/ui/dela.ttf")
+var wren: Texture2D = load("res://art/ui/wren.webp")
+var grit: Texture2D = load("res://art/ui/wren_grit.webp")
+var grain: Texture2D = load("res://art/ui/grain.png")
+var wide := false                       # set by cabinet.gd: the side panels are up
+var show := 0.0                         # the panels' slide, 0 away to 1 in
+var shown := 0.0                        # the score as it rolls up
+var grit_t := 0.0
+var hit_t := 0.0
+var chain_k := 0.0                      # the chain number's punch when it climbs
+var mult_k := 0.0
+var top_a := 1.0                        # tall: how solid the top and bottom rows are
+var low_a := 1.0
+var atk_t := 9.0
+var tt := 0.0
+var heat_l := 0.0                       # the fever as it was a moment ago: a big throw leaves it hanging, then it falls away
+var bar_l := 1.0                        # the boss's health, the same way
+var boss_in := 0.0                      # the boss's name and bar arriving
+var score_k := 0.0
+var pay                                 # the throw being paid out (game.gd fv_live), for the slip over the score
+var slip := 0.0
+var slip_t := 9.0
+var _score := 0.0
+var drop_n := 0                         # a lost chain falls off its band
+var drop_t := 9.0
+var ship_t := 9.0                       # a lost ship breaks off the row
+var ship_in := 9.0                      # a new one flies in
+var grit_a := 0.0
+var seat := {}                          # plates on the diagram: slot -> seconds since it locked in
+var off := []                           # plates thrown: [ring, slot, seconds]
+var _chain := 0
+var _lives := 0
+var _tier := 0
+var _atk := ""
+
+# where drawing goes: a canvas item, an origin and a scale (type is set at its real pixel size, so it stays sharp)
+var ci: CanvasItem
+var o := Vector2.ZERO
+var k := 1.0
+
+func _init(game) -> void:
+	g = game
+
+func playing() -> bool:
+	return g.mode == "play" or g.mode == "bot"
+
+func step(dt: float) -> void:
+	var up: bool = playing() and (g.menus == null or g.menus.view == "" or g.paused)
+	show = move_toward(show, 1.0 if up else 0.0, dt / 0.55)
+	if absf(g.score - shown) < 6.0 or g.score < shown: shown = g.score
+	else: shown += (g.score - shown) * minf(1.0, dt * 11.0)
+	if g.paused: return
+	tt += dt
+	grit_t = maxf(0.0, grit_t - dt)
+	heat_l = maxf(g.heat, heat_l - dt * (0.12 if heat_l - g.heat < 0.02 else 0.75))
+	_step_plates(dt)
+	_step_score(dt)
+	var fighting: bool = g.boss != null and not g.boss.gone and not g.boss.d.get("bare", false)
+	boss_in = move_toward(boss_in, 1.0, dt / 0.6) if fighting else 0.0
+	var bar: float = g.boss.d.get("bar", 0.0) if fighting else 1.0
+	bar_l = maxf(bar, bar_l - dt * 0.10) if fighting and bar_l - bar < 0.6 else bar
+	drop_t += dt
+	ship_t += dt
+	ship_in += dt
+	grit_a = move_toward(grit_a, 1.0 if grit_t > 0.0 or not g.alive else 0.0, dt / 0.09)
+	hit_t = maxf(0.0, hit_t - dt)
+	chain_k = maxf(0.0, chain_k - dt / 0.28)
+	mult_k = maxf(0.0, mult_k - dt / 0.28)
+	atk_t += dt
+	if g.chain > _chain: chain_k = 1.0
+	if g.chain < _chain and g.chain == 0 and playing() and (not g.one() or not g.alive):      # under the one rule every throw starts it again
+		drop_n = _chain
+		drop_t = 0.0
+	_chain = g.chain
+	if g.lives < _lives:
+		hit_t = 0.5
+		grit_t = 2.4
+		ship_t = 0.0
+	elif g.lives > _lives and playing(): ship_in = 0.0
+	_lives = g.lives
+	var ti: int = g.weapons.tier()
+	if ti > _tier: mult_k = 1.0
+	_tier = ti
+	if g.plate_count() >= 30 or g.heat > 0.66: grit_t = maxf(grit_t, 1.0)
+	var nm: String = str(g.atk.name) if not g.atk.is_empty() else ""
+	if nm != _atk:
+		_atk = nm
+		atk_t = 0.0
+	top_a = move_toward(top_a, 0.3 if g.pos.y < 118.0 else 1.0, dt * 4.0)
+	low_a = move_toward(low_a, 0.25 if g.pos.y > g.H - 62.0 else 1.0, dt * 4.0)
+
+# what locked in and what left since the last frame
+func _step_plates(dt: float) -> void:
+	for q in off: q[2] += dt
+	off = off.filter(func(q): return q[2] < 0.5)
+	for ri in 3:
+		for si in g.RING_N[ri]:
+			var pl = g.rings[ri][si]
+			var on: bool = pl != null and pl.fly <= 0.0
+			var key: int = ri * 100 + si
+			if on: seat[key] = seat.get(key, -dt) + dt
+			elif seat.has(key):
+				seat.erase(key)
+				if off.size() < 40: off.append([ri, si, 0.0])
+
+func _step_score(dt: float) -> void:
+	var up: float = g.score - _score
+	_score = g.score
+	score_k = maxf(0.0, score_k - dt / 0.3)
+	if up >= maxf(8000.0, g.score * 0.01) and score_k < 0.3: score_k = 1.0
+	slip_t += dt
+	for h in g.fv_live:
+		if h.paid < 20000: continue
+		if not is_same(h, pay):
+			pay = h
+			slip_t = 0.0
+		if is_same(h, pay):
+			slip = h.get("shown", 0.0)
+			slip_t = minf(slip_t, 0.6)      # it stands while it counts
+	if pay != null and pay.left <= 0: slip = pay.paid
+
+static func commas(n: int) -> String:
+	var s := str(absi(n))
+	var out := ""
+	while s.length() > 3:
+		out = "," + s.right(3) + out
+		s = s.left(-3)
+	return ("-" if n < 0 else "") + s + out
+
+# ---------------------------------------------------------------- drawing helpers, all in the layout's own units
+func _at(x: float, y: float) -> Vector2: return o + Vector2(x, y) * k
+
+func _box(x: float, y: float, w: float, h: float, c: Color) -> void:
+	ci.draw_rect(Rect2(_at(x, y), Vector2(w, h) * k), c)
+
+func _poly(p: Array, c: Color) -> void:
+	var v := PackedVector2Array()
+	for q in p: v.append(_at(q[0], q[1]))
+	ci.draw_colored_polygon(v, c)
+
+func _w(f: Font, s: String, size: float) -> float:
+	return f.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, maxi(1, roundi(size * k))).x / k
+
+# al: 0 from x on, 1 centred on x, 2 ending at x. edge: a black outline that many units wide
+func _txt(f: Font, s: String, x: float, y: float, size: float, c: Color, al := 0, edge := 0.0) -> void:
+	var sz := maxi(1, roundi(size * k))
+	var p := _at(x, y)
+	if al > 0: p.x -= f.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, sz).x * (0.5 if al == 1 else 1.0)
+	p = p.round()
+	if edge > 0.0: ci.draw_string_outline(f, p, s, HORIZONTAL_ALIGNMENT_LEFT, -1, sz, maxi(1, roundi(edge * 2.0 * k)), Color(INK, c.a))
+	ci.draw_string(f, p, s, HORIZONTAL_ALIGNMENT_LEFT, -1, sz, c)
+
+# numbers that change every frame: every digit in the same width, so the row never shivers
+func _num(s: String, x: float, y: float, size: float, c: Color, al := 0, edge := 0.0) -> float:
+	var d := _w(big, "0", size)
+	var w := 0.0
+	for ch in s: w += d if ch.is_valid_int() else _w(big, ch, size)
+	var q := x - (w if al == 2 else (w / 2.0 if al == 1 else 0.0))
+	for pas in (2 if edge > 0.0 else 1):
+		var at := q
+		var sz := maxi(1, roundi(size * k))
+		for ch in s:
+			var cw := d if ch.is_valid_int() else _w(big, ch, size)
+			var p := _at(at + (cw - _w(big, ch, size)) / 2.0, y).round()
+			if edge > 0.0 and pas == 0: ci.draw_string_outline(big, p, ch, HORIZONTAL_ALIGNMENT_LEFT, -1, sz, maxi(1, roundi(edge * 2.0 * k)), Color(INK, c.a))
+			else: ci.draw_string(big, p, ch, HORIZONTAL_ALIGNMENT_LEFT, -1, sz, c)
+			at += cw
+	return w
+
+func _ships(x: float, y: float, s: float, n: int, c: Color, edge: Color, live := true) -> void:
+	if live and ship_t < 0.7 and n < 6:
+		# the lost one: cut in two along the covers' slant, the halves sliding apart
+		var u := ship_t / 0.7
+		var ax := x + n * 35 * s
+		for half in 2:
+			var v := PackedVector2Array()
+			for q in SHIP:
+				var up: bool = q[1] < 18.0 - (q[0] - 13.5) * 0.35
+				if up == (half == 0): v.append(_at(ax + q[0] * s + (1.0 if half == 0 else -1.0) * 13.0 * u, y + (q[1] + (u * u * 26.0 if half == 1 else -u * 5.0)) * s))
+			var cut := [Vector2(27, 13.3), Vector2(0, 22.7)] if half == 0 else [Vector2(0, 22.7), Vector2(27, 13.3)]
+			if half == 1: cut.reverse()
+			for q in cut: v.append(_at(ax + q.x * s + (1.0 if half == 0 else -1.0) * 13.0 * u, y + (q.y + (u * u * 26.0 if half == 1 else -u * 5.0)) * s))
+			var hull := Geometry2D.convex_hull(v)
+			if hull.size() > 3: ci.draw_colored_polygon(hull, Color(RED, 1.0 - u * u))
+	for i in mini(n, 6):
+		if live and i == n - 1 and ship_in < 0.35: y += pow(1.0 - ship_in / 0.35, 2.0) * 90.0
+		for pas in (2 if edge.a > 0.0 else 1):
+			var v := PackedVector2Array()
+			for q in SHIP: v.append(_at(x + (q[0] + i * 35) * s, y + q[1] * s))
+			if edge.a > 0.0 and pas == 0:
+				v.append(v[0])
+				ci.draw_polyline(v, edge, 7.0 * k, true)
+			else: ci.draw_colored_polygon(v, c)
+	if n > 6: _num("×%d" % n, x + 6 * 35 * s + 6.0, y + 30.0 * s, 34.0 * s, c)
+
+# slanted cells, in thirds: the fever's climb. The last lit one is the hot edge
+func _cells(x: float, y: float, w: float, h: float, n: int, frac: float, on: Color, dark: Color, tip: Color, was := 0.0, ghost := Color.WHITE) -> void:
+	var gap := 4.0
+	var third := 12.0
+	var cw := (w - third * 2.0 - gap * (n - 1)) / n
+	var lit := roundi(clampf(frac, 0.0, 1.0) * n)
+	var old := roundi(clampf(was, 0.0, 1.0) * n)
+	var at := x
+	for i in n:
+		if i > 0 and i % (n / 3) == 0: at += third
+		var sl := h * 0.2
+		_poly([[at + sl, y], [at + cw + sl, y], [at + cw - sl * 0.2, y + h], [at - sl * 0.2, y + h]], (tip if i == lit - 1 else on) if i < lit else (ghost if i < old else dark))
+		at += cw + gap
+
+func _mult() -> String:
+	return "×%.1f" % (g.fever_mult() if g.fever_on else g.heat_score())
+
+func _swell() -> float:
+	return (1.0 if g.heat_beat_up else 0.5) * sin(PI * (1.0 - g.heat_beat_t / 0.4)) if g.heat_beat_t > 0.0 else 0.0
+
+# a number that floats up in the fight, set at the screen's own pixels (at: game units; called inside the game's draw)
+func pop(at: Vector2, s: String, size: float, c: Color) -> void:
+	var out := PackedStringArray()
+	for w in s.split(" ", false):
+		if w.begins_with("+") and w.substr(1).is_valid_int(): w = "+" + commas(int(w.substr(1)))
+		elif w.is_valid_int(): w = commas(int(w))
+		elif w.begins_with("x") and w.substr(1).is_valid_float(): w = "×" + w.substr(1)
+		out.append(w)
+	var txt := "  ".join(out)
+	ci = g
+	k = 1.0
+	var keep: Vector2 = Vector2(-round(g.pan), 0) + g.draw_sk
+	o = Vector2.ZERO
+	g.draw_set_transform(keep, 0.0, Vector2(0.5, 0.5))
+	var px := size * 2.0 + 4.0
+	var half := _w(big, txt, px) / 2.0
+	var x := clampf(at.x * 2.0, (g.pan * 2.0) + half + 12.0, (g.pan + g.W) * 2.0 - half - 12.0)
+	_txt(big, txt, x, at.y * 2.0, px, c, 1, 2.5)
+	g.draw_set_transform(keep)
+
+# ---------------------------------------------------------------- in the playfield (720 x 1280)
+func draw_field() -> void:
+	ci = g
+	o = Vector2.ZERO
+	k = 1.0
+	g.draw_set_transform(Vector2.ZERO, 0.0, Vector2(0.5, 0.5))
+	if not wide: _tall()
+	_boss(16.0 if wide else 172.0)
+	_chain_arc()
+	g.draw_set_transform(Vector2(-round(g.pan), 0) + g.draw_sk)
+
+func _tall() -> void:
+	var a := top_a
+	var P := Color(PAPER, a)
+	_num(commas(int(round(shown))), 26, 96, 78, P, 0, 5.0)
+	var sc := P
+	if g.ship_t > 0.0: sc = P.lerp(Color(0.72, 1.0, 0.81, a), 0.5 + 0.5 * sin(g.ship_t * 14.0))
+	_ships(28, 116, 1.05, maxi(g.lives, 0), sc, Color(INK, a))
+	var mw := _num(_mult(), 694, 66, 54, P, 2, 4.0)
+	_txt(lab, "Fever", 694.0 - mw - 14.0, 64, 20, P, 2, 3.0)
+	var sw := _swell() * 6.0
+	_box(416, 80 - sw / 2.0, 282, 28 + sw, Color(INK, a))
+	_cells(420, 84 - sw / 2.0, 270, 20 + sw, 24, g.heat, Color(RED, a), Color(0.23, 0.10, 0.12, a), P, heat_l, Color(0.62, 0.42, 0.40, a))
+	if not g.fever_on: _txt(big, "Medal " + commas(g.pickups.BUD_V[g.medal_lv]), 694, 146, 32, Color(GOLD, a), 2, 3.5)
+	if g.continues > 0: _txt(lab, "Continues %d" % g.continues, 694, 146, 18, P, 2, 3.0)
+	# the plates along the bottom edge, broken where the gun grows a level
+	var b := low_a
+	var n: int = g.plate_count()
+	_txt(lab, "Plates %d" % n, 30, 1226, 18, Color(PAPER, b), 0, 3.0)
+	_txt(lab, _gun_line(", "), 690, 1226, 18, Color(PAPER, b), 2, 3.0)
+	var x := 30.0
+	for i in 36:
+		if i in NEXT: x += 10.0
+		_box(x - 2, 1236, 17.2, 18, Color(INK, b))
+		_box(x, 1238, 13.2, 14, Color(PINK_L if i < n else Color(0.24, 0.22, 0.26), b))
+		x += 17.5
+
+func _gun_line(sep: String) -> String:
+	var ti: int = g.weapons.tier()
+	return "Gun %d%s%s" % [ti, sep, "next at %d" % NEXT[ti] if ti < 3 else "full"]
+
+func _boss(y: float) -> void:
+	var b = g.boss
+	if b == null or b.gone or b.d.get("bare", false) or (b.dead and not b.dying): return
+	var a := top_a
+	var e := 1.0 - pow(1.0 - boss_in, 3.0)
+	_txt(big, str(b.d.get("name", "")), 26 - (1.0 - e) * 420.0, y + 52, 54, Color(PAPER, a), 0, 4.0)
+	_box(22, y + 64, 676.0 * e, 24, Color(INK, a))
+	_box(26, y + 68, 668.0 * clampf(bar_l, 0.0, 1.0) * e, 16, Color(PAPER, 0.8 * a))      # what the last hits took off, still falling
+	_box(26, y + 68, 668.0 * clampf(b.d.get("bar", 0.0), 0.0, 1.0) * e, 16, Color(RED, a))
+	var bf: float = g.boss_bonus_frac()
+	if bf > 0.0:
+		_box(22, y + 88, 676, 8, Color(INK, a))
+		_box(26, y + 88, 668.0 * bf, 4, Color(GOLD, a))
+	_attack(y + 130.0, a)
+
+# the attack's name and what a clean run through it pays; the name lands as a paper slip, then stays quiet
+func _attack(y: float, a: float) -> void:
+	if not g.atk_done.is_empty():
+		var d: Dictionary = g.atk_done
+		var al := clampf(minf(d.t * 8.0, (1.8 - d.t) * 4.0), 0.0, 1.0) * a
+		var s := "NO HIT  " + str(d.name)
+		_box(26, y - 33, _w(big, s, 32) + 28, 42, Color(GOLD, al))
+		_txt(big, s, 40, y, 32, Color(INK, al))
+		_num("+" + commas(int(d.bonus)), 694, y, 36, Color(GOLD, al), 2, 3.5)
+		return
+	if g.atk.is_empty() or g.boss.dead: return
+	var nm := str(g.atk.name)
+	var off := -360.0 * pow(1.0 - minf(1.0, atk_t / 0.22), 3.0)
+	if atk_t < 1.3:
+		_box(26 + off, y - 33, _w(big, nm, 32) + 28, 42, Color(PAPER, a))
+		_txt(big, nm, 40 + off, y, 32, Color(INK, a))
+	else: _txt(big, nm, 26, y, 32, Color(PAPER, 0.62 * a) if g.atk.hit else Color(GOLD, a), 0, 3.5)
+	if g.atk.hit:
+		if g.atk.out < 1.2 and int(g.atk.out * 8.0) % 2 == 1: return
+		_txt(big, "BONUS LOST", 694, y, 32, Color(0.95, 0.36, 0.36, a), 2, 3.5)
+	else: _num(commas(g.atk_bonus(g.atk)), 694, y, 32, Color(GOLD, a), 2, 3.5)
+
+# the chain, under the ship where you are looking: the arc is the time left to add to it
+func _chain_arc() -> void:
+	if g.chain <= 0 or not g.alive or g.clear_t >= 0.0 or g.boss != null and g.boss.d.get("bare", false): return
+	var c: Vector2 = (g.pos + Vector2(-round(g.pan), 0) + g.draw_sk) * 2.0 + Vector2(0, 24)
+	if c.y > 1050.0 and not wide or c.y > 1110.0: return
+	var u := clampf(g.chain_t / g.CHAIN_TIME, 0.0, 1.0)
+	var low: bool = g.chain_t < 2.0 and int(g.t * 8.0) % 2 == 0
+	g.draw_arc(c, 118, 0.25 * PI, 0.75 * PI, 32, Color(INK, 0.6), 9.0)
+	g.draw_arc(c, 118, 0.75 * PI - 0.5 * PI * u, 0.75 * PI, 32, Color.WHITE if low else Color(PAPER, 0.85), 4.0)
+	_txt(big, ("%d" if g.one() else "×%d") % g.chain, c.x, c.y + 160, 36.0 + 14.0 * chain_k, PAPER, 1, 3.5)
+
+# ---------------------------------------------------------------- the side panels (cabinet.gd draws these over the window)
+# field: the playfield on the window. Layout units are 1080 to the window's height, measured out from the field's edges
+func draw_sides(node: CanvasItem, win: Vector2, field: Rect2) -> void:
+	if show <= 0.0: return
+	ci = node
+	k = win.y / 1080.0
+	var e := 1.0 - pow(1.0 - show, 3.0)
+	var w := field.position.x / k
+	_left(field.position.x, w, e)
+	_right(field.end.x, w, e)
+	if g.paused: node.draw_rect(Rect2(Vector2.ZERO, Vector2(field.position.x, win.y)), Color(INK, 0.5)); node.draw_rect(Rect2(field.end.x, 0, field.position.x + 1, win.y), Color(INK, 0.5))
+
+func _grain(r: Rect2, c: Color) -> void:
+	ci.draw_texture_rect(grain, r, true, c)
+
+func _left(edge: float, w: float, e: float) -> void:
+	var slide := (1.0 - e) * w
+	o = Vector2(edge, 0)
+	_box(-w, 0, w, 1080, INK)
+	# the red band leans, like the sheets behind the menus; it comes in first
+	var b := (1.0 - clampf(e * 1.4, 0.0, 1.0)) * w
+	_poly([[-w - b, 452], [-b, 420], [-b, 742], [-w - b, 774]], RED)
+	o = Vector2(edge - slide * k, 0)
+	var x := -48.0
+	_txt(lab, "Score", x, 112, 25, PAPER, 2)
+	var s := commas(int(round(shown)))
+	var wide_s := s.count(",") * _w(big, ",", 100.0) + (s.length() - s.count(",")) * _w(big, "0", 100.0)      # as _num sets it
+	_num(s, x, 256, minf(150.0, (w - 100.0) / wide_s * 100.0) * (1.0 + 0.05 * score_k), PAPER, 2)
+	if g.front != null: _slip(x)
+	var best := int(g.menus.top[0].s) if g.menus != null and not g.menus.top.is_empty() else 0
+	var beat: bool = best > 0 and g.score > best
+	var gun := str(g.weapons.gun().name)
+	if best <= 0: _txt(lab, "First run with " + gun, x, 312, 25, PAPER, 2)      # nothing to beat yet, so no second number
+	else:
+		_txt(lab, ("New best with " if beat else "Best with ") + gun, x, 312, 25, PAPER, 2)
+		_num(commas(maxi(best, g.score)), x, 382, 62, PAPER if beat else Color(PAPER, 0.62), 2)
+	_txt(lab, "Chain", x, 492, 25, PAPER, 2)
+	if drop_t < 0.45:
+		var du := drop_t / 0.45
+		_num(str(drop_n), x, 690.0 + du * du * 60.0, 172.0, Color(INK, 1.0 - du), 2)
+	_num(str(g.chain), x, 690, 172.0 * (1.0 + 0.16 * chain_k), PAPER if g.chain > 0 else Color(PAPER, 0.45), 2)
+	var u := clampf(g.chain_t / g.CHAIN_TIME, 0.0, 1.0) if g.chain > 0 else 0.0
+	_box(x - 300, 712, 300, 7, INK)
+	var low: bool = g.chain > 0 and g.chain_t < 2.0 and int(g.t * 8.0) % 2 == 0
+	_box(x - 300.0 * u, 709 if low else 712, 300.0 * u, 13 if low else 7, Color.WHITE if low else PAPER)
+	if not g.fever_on:
+		_txt(lab, "Next medal", x, 846, 25, PAPER, 2)
+		_num(commas(g.pickups.BUD_V[g.medal_lv]), x, 940, 86, GOLD, 2)
+	else:
+		for i in 3: _txt(jp, "高軌道"[i], x, 878 + i * 82, 84, RED, 2)      # "high orbit", the way the covers carry their titles
+	if g.continues > 0: _txt(lab, "Continues %d" % g.continues, -w + 48.0, 1036, 22, Color(PAPER, 0.7))
+	_grain(Rect2(0, 0, edge, 1080.0 * k), Color(1, 1, 1, 0.05))
+
+func _right(edge: float, w: float, e: float) -> void:
+	o = Vector2(edge, 0)
+	_box(0, 0, w + 2.0, 1080, INK)
+	o = Vector2(edge + (1.0 - e) * w * k, 0)
+	# paper, held a fifth under full so the bullets stay the brightest thing on screen
+	_box(0, 0, w + 2.0, 1080, PAPER.darkened(0.2))
+	_grain(Rect2(o.x, 0, (w + 2.0) * k, 1080.0 * k), Color(0, 0, 0, 0.05))
+	var x := 56.0
+	var r := minf(x + 500.0, w - 48.0)
+	_txt(lab, "Fever", x, 184, 25, INK)
+	_num(_mult(), r, 184, 110.0 * (1.0 + 0.12 * _swell()), RED if g.heat > 0.66 else INK, 2)
+	var sw := _swell() * 10.0
+	_cells(x, 212 - sw / 2.0, r - x, 44 + sw, 30, g.heat, RED, Color(INK, 0.19), INK, heat_l, Color(INK, 0.5))
+	_txt(lab, "Plates", x, 372, 25, INK)
+	var c := Vector2(x + 165.0, 555.0)
+	var q := 330.0 / 420.0
+	for ri in 3:
+		var n: int = g.RING_N[ri]
+		for si in n:
+			var pl = g.rings[ri][si]
+			var dir := Vector2.from_angle(-PI / 2.0 + TAU * si / n)
+			var sd := dir.orthogonal()
+			var m: Vector2 = c + dir * RING_AT[ri] * q
+			var pts := []
+			for z in [[-9, 12], [9, 12], [13, -12], [-13, -12]]:
+				var v: Vector2 = m + (sd * z[0] + dir * z[1]) * q
+				pts.append([v.x, v.y])
+			_poly(pts, Color(INK, 0.15))
+			if pl != null and pl.fly <= 0.0:
+				# it locks in from outside: large and dark, then down to size
+				var lk := clampf(seat.get(ri * 100 + si, 1.0) / 0.16, 0.0, 1.0)
+				_plate(m, dir, sd, q * (1.0 + 0.55 * pow(1.0 - lk, 2.0)), INK.lerp(PINK, minf(1.0, 0.35 + lk)))
+	for t0 in off:
+		var od := Vector2.from_angle(-PI / 2.0 + TAU * t0[1] / g.RING_N[t0[0]])
+		var ou: float = t0[2] / 0.5
+		_plate(c + od * (RING_AT[t0[0]] * q + 64.0 * (1.0 - pow(1.0 - ou, 2.0))), od, od.orthogonal(), q * (1.0 - 0.5 * ou), Color(PINK, 1.0 - ou))
+	_ships(c.x - 17, c.y - 19, 1.25, 1, INK, Color(0, 0, 0, 0), false)
+	var tx := x + 352.0
+	var np: int = g.plate_count()
+	var nw := _num(str(np), tx, 516, 78.0 * (1.0 + 0.14 * mult_k), INK)
+	_txt(big, "/ 36", tx + nw + 10.0, 516, 38, Color(0.294, 0.271, 0.247))
+	var gl := _gun_line("|").split("|")
+	_txt(lab, gl[0], tx, 556, 24, INK)
+	_txt(lab, gl[1], tx, 588, 19, INK)
+	_txt(lab, "Ships", x, 900, 25, INK)
+	var sc := INK
+	if g.ship_t > 0.0 and int(g.ship_t * 7.0) % 2 == 0: sc = RED
+	_ships(x, 922, 1.12, maxi(g.lives, 0), sc, Color(0, 0, 0, 0))
+	# Wren feels it: he sets his jaw when the shell is nearly full, the fever is high or the ship is lost
+	var tex := wren
+	var pw := minf(372.0, w - 200.0)
+	var ph := pw * tex.get_height() / tex.get_width()
+	var jolt := Vector2(sin(hit_t * 90.0), cos(hit_t * 70.0)) * 16.0 * hit_t
+	# he breathes, quicker when it is bad; the two drawings cross in a couple of frames
+	var br := sin(tt * lerpf(1.7, 4.2, grit_a)) * 3.0
+	var at := _at(w - pw + 12.0 + jolt.x, 1080.0 - ph + 18.0 + br + jolt.y)
+	var lit := Color.WHITE
+	if g.front != null and g.front.who == "maro": lit = Color(0.42, 0.42, 0.42)
+	ci.draw_texture_rect(tex, Rect2(at, Vector2(pw, ph) * k), false, lit)
+	if grit_a > 0.0: ci.draw_texture_rect(grit, Rect2(at, Vector2(pw, pw * grit.get_height() / grit.get_width()) * k), false, Color(lit, grit_a))
+	if hit_t > 0.0: _box(0, 0, w + 2.0, 1080, Color(RED, 0.45 * hit_t))
+
+func _plate(m: Vector2, dir: Vector2, sd: Vector2, q: float, c: Color) -> void:
+	var pts := []
+	for z in [[-9, 12], [9, 12], [13, -12], [-13, -12]]:
+		var v: Vector2 = m + (sd * z[0] + dir * z[1]) * q
+		pts.append([v.x, v.y])
+	_poly(pts, c)
+
+# what a big throw paid, on a gold slip over the score. Gold is only ever pay
+func _slip(x: float) -> void:
+	if slip_t > 1.9 or slip <= 0.0: return
+	var u := 1.0 - pow(1.0 - clampf(slip_t / 0.2, 0.0, 1.0), 3.0)
+	var a := clampf((1.9 - slip_t) / 0.25, 0.0, 1.0)
+	var s := "+" + commas(int(slip))
+	var w := _w(big, s, 50) + 40.0
+	var y := (u - 1.0) * 90.0
+	_poly([[x - w + 6, 18 + y], [x + 6, 18 + y], [x, 78 + y], [x - w, 78 + y]], Color(GOLD, a))
+	_txt(big, s, x - 18, 67 + y, 50, Color(INK, a), 2)
