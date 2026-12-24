@@ -155,10 +155,8 @@ func fire() -> void:
 	flashes.clear()
 	var p: Vector2 = g.pos
 	var gap := 1.5 if g.focus else 3.0
-	var mk: float = 1.0
-	if idx == 3 and g.focus and not g.main_k_test.is_empty(): mk = g.main_k_test[clampi(tier(), 0, 3)]   # test only
 	for s in [-1.0, 1.0]:
-		_bolt(p.x + s * gap, p.y - 14.0, 0.0, -1000.0, mk, "main")
+		_bolt(p.x + s * gap, p.y - 14.0, 0.0, -1000.0, 1.0, "main")
 	vol += 1
 	var t := tier()
 	match idx:
@@ -617,27 +615,18 @@ func _steer_lock(s, dt: float) -> void:
 # strikes (x1.6 at the muzzle to x0.4 at the end of its reach). Focus, a pair of crossing arcs that cut
 # through everything they can hurt, 1.5x a volley between them. The range stays short (Pat, Dec 11).
 const SHEAR_RANGE := 210.0
-const SCYTHE_REACH := 86.0
 const SCYTHE_K := 0.75
 
 func _shear(p: Vector2, t: int) -> void:
 	var dm := _dm(t)
 	if dm <= 0.0:
 		return
-	if g.focus and g.shear2_hit:
-		_sword_hits(p, t, dm)
-		return
 	if g.focus:
-		for sd in [-1.0, 1.0]:
-			var b = _bolt(p.x + sd * 13.0, p.y - 14.0, -sd * 150.0, -560.0, dm * SCYTHE_K, "scythe")
-			b.sd = sd
-			b.pierce = true
-			b.life = SCYTHE_REACH / 560.0
-			b.max_life = b.life
+		_sword_hits(p, t, dm)
 		return
 	var n := 6 if t >= 2 else 5
 	var wob := 0.05 if vol % 2 == 1 else -0.05
-	if g.shear2 and t >= 3 and not demo: shear_fans.append({"t0": _now(), "x": p.x, "y": p.y - 30.0, "wob": wob})   # off the hull (Muse/ChatGPT review)
+	if t >= 3 and not demo: shear_fans.append({"t0": _now(), "x": p.x, "y": p.y - 30.0, "wob": wob})   # off the hull (Muse/ChatGPT review)
 	for k in n:
 		var a := (float(k) / float(n - 1) - 0.5) * 1.15 + wob
 		var b = _bolt(p.x + a * 12.0, p.y - 8.0, sin(a) * 720.0, -cos(a) * 720.0, dm / n, "shear")
@@ -1058,23 +1047,18 @@ func _land(s, f, dmg: float, big: bool) -> void:
 		filament_fx.note_hit(s, _now())
 	g.splash(s.x, s.y, s.vx, s.vy, ramp(), big)
 
-# piercing shots (the TALON spear, the SHEAR scythes): through everything they can hurt, once each, along
-# their whole length; a shielded foe (invuln) stops them (HTML spearHits, scytheHits)
+# piercing shots (the TALON spear): through everything they can hurt, once each, along
+# their whole length; a shielded foe (invuln) stops them (HTML spearHits)
 func _pierce_hits(s) -> void:
-	var wide = s.kind == "scythe"
 	var pts := [Vector2(s.x, s.y)]
-	if wide:
-		pts.append(Vector2(s.x - 7.0, s.y + 3.0))
-		pts.append(Vector2(s.x + 7.0, s.y + 3.0))
-	else:
-		pts.append(Vector2(s.x, s.y + 9.0))
-		pts.append(Vector2(s.x, s.y + 18.0))
+	pts.append(Vector2(s.x, s.y + 9.0))
+	pts.append(Vector2(s.x, s.y + 18.0))
 	for f in g.foes:
 		if f.dead or f.gone or f.y < -20.0 or s.done.has(f):
 			continue
 		var touched := false
 		for pt in pts:
-			if g.hits(f, pt.x, pt.y, 4.0 if wide else 3.0):
+			if g.hits(f, pt.x, pt.y, 3.0):
 				touched = true
 				break
 		if not touched:
@@ -1106,7 +1090,7 @@ func tick_bolts(dt: float) -> void:
 					s.spk = 0.09
 					g.part(s.x + g.fxr.randf_range(-3.0, 3.0), s.y + 6.0, g.fxr.randf_range(-30.0, 30.0), 90.0,
 						0.14, 2.0, "spark", Color.WHITE if s.depth >= 3 else ramp()[1])
-		elif s.kind == "shear" or s.kind == "scythe":
+		elif s.kind == "shear":
 			s.life -= dt
 			if s.life <= 0.0:
 				s.dead = true
@@ -1126,7 +1110,7 @@ func tick_bolts(dt: float) -> void:
 				for q in [0.33, 0.67]:
 					f = _shot_target(s.x - back.x * q, s.y - back.y * q, 2.0)
 					if f != null: break
-			if f == null and s.kind == "shear" and g.shear2_hit:
+			if f == null and s.kind == "shear":
 				# the crescent as drawn this frame (ChatGPT/Muse review): its cutting edge and both horn tips, turned with
 				# its spin, here and half a frame back along its path; still one strike per blade
 				var R: float = [17.0, 17.0, 19.0, 23.0][clampi(s.tr, 0, 3)] * 0.44
@@ -1192,7 +1176,7 @@ func draw_bolts() -> void:
 	_tier_watch(r)
 	_draw_tier_burst(r)
 	if not hunter_bites.is_empty(): _draw_hunter_bites(WPN[2].ramp)
-	if g.shear2 and idx == 3:
+	if idx == 3:
 		var sr: Array = WPN[3].ramp
 		_draw_sword(sr)
 		_draw_sword_seams(sr)
@@ -1203,7 +1187,7 @@ func draw_bolts() -> void:
 			"main":
 				# Pat note46: under the TALON beam the twin base shot is not drawn, so the beam reads as one shot
 				if g.focus and s.tw and s.fk and tier() >= 1: continue
-				if g.shear2 and idx == 3 and g.focus and s.fk and tier() >= 1 and absf(s.y - (g.pos.y - SWORD_BASE)) < _sword_len(tier()) + 8.0: continue   # under the sword
+				if idx == 3 and g.focus and s.fk and tier() >= 1 and absf(s.y - (g.pos.y - SWORD_BASE)) < _sword_len(tier()) + 8.0: continue   # under the sword
 				# bigger and brighter (Pat note16 Dec 19: "player shots feel small and a non visual spectacle")
 				if g.energy_on: g.energy.draw_main(s, r)
 				else:
@@ -1232,27 +1216,8 @@ func draw_bolts() -> void:
 					else: _draw_lance_fx(s, r)
 			"lock":
 				_draw_hunter(s, r)
-			"shear", "scythe":
-				if g.shear2:
-					if s.kind == "shear": _draw_sickle2(s, r)
-					continue   # the scythes are drawn as the sword (_draw_sword) while shear2 is on
-				var v2 := Vector2(s.vx, s.vy).normalized()
-				var n2 := Vector2(-v2.y, v2.x)
-				var fade := 1.0
-				if s.kind == "scythe" and s.max_life > 0.0:
-					fade = clampf(s.life / s.max_life, 0.0, 1.0)
-				g.glow(c, 8.0, Color(r[2], 0.3 * fade))
-				var wdt := 9.0 if s.kind == "scythe" else 5.5
-				var spin = s.age * 22.0 * (1.0 if s.sd >= 0.0 else -1.0)
-				for sd in [-1.0, 1.0]:
-					var a = spin + (0.0 if sd > 0.0 else PI)
-					var tip := c + Vector2(cos(a), sin(a)) * wdt
-					if g.energy_on: g.energy.line(c, tip, 1.8, r, fade)
-					else:
-						_line(c, tip, 2.0, Color(r[2], fade))
-						_line(c, c + (tip - c) * 0.6, 1.2, Color(r[0], fade))
-				_line(c - v2 * 8.0, c + v2 * 3.0, 1.4, Color(r[3], 0.6 * fade))
-				g.draw_circle(c, 1.6, Color(r[0], fade))
+			"shear":
+				_draw_sickle2(s, r)
 			"leech", "leechmaw":
 				_draw_leech(s, r)
 	if _ribbons_enabled():
@@ -1519,7 +1484,7 @@ func _beam_tier_ripple(curve: PackedVector2Array, tw: float, r: Array) -> void:
 	g.glow(c, tw * 0.9 + 6.0, Color(r[2], 0.4 * k))
 	g.energy.glow_core(c, tw * 0.5 + 3.0, Color(r[0], 0.8 * k))
 
-# ---------------------------------------------------------------- SHEAR redesign (--shear2, Pat notes 37-38, Dec 20)
+# ---------------------------------------------------------------- SHEAR redesign (Pat notes 37-38, Dec 20)
 var shear_fans: Array = []       # {t0, x, y, wob}: T3's cutting fan at the muzzle each volley
 var sword_t0 := -9.0             # when the sword last came up
 var sword_was := false
@@ -1569,9 +1534,7 @@ func _draw_shear_fans(r: Array) -> void:
 const SWORD_BASE := 26.0
 func _sword_len(t: int) -> float:
 	# Pat note54: T1 reaches where today's scythes did, T3 about where his drawing put the max (~130 px from the nose)
-	if not g.sword_len_test.is_empty(): return g.sword_len_test[clampi(t, 0, 3)]
-	if g.shear_long: return [0.0, 84.0, 110.0, 140.0][clampi(t, 0, 3)]   # note60 (Dec 20, team + Pat): was 74/96/120
-	return 0.0 if t <= 0 else 74.0
+	return [0.0, 84.0, 110.0, 140.0][clampi(t, 0, 3)]   # note60 (Dec 20, team + Pat): was 74/96/120
 # closing in pays (note60 consensus, Pat "do it"): the blade hits harder than the old scythe pair, most at T3
 func _sword_k(t: int) -> float:
 	return [0.0, 1.15, 1.25, 1.4][clampi(t, 0, 3)]

@@ -120,7 +120,6 @@ class Bolt:
 	var dmg: float = 1.0
 	var kind: String = "main"          # main, wing, lance, talon, spear, lock, shear, scythe, pearl, leech, leechmaw
 	var life: float = 0.0              # lock darts and blades die when it runs out
-	var max_life: float = 0.0
 	var age: float = 0.0
 	var dead: bool = false
 	var pierce: bool = false           # the spear and the scythes cut through, once each (done)
@@ -850,7 +849,6 @@ func _ready() -> void:
 		elif a == "--fever":   # the default now; kept so older test commands still run
 			fever_on = true
 			harvest_on = true
-		elif a == "--shear2": shear2 = true
 		elif a == "--nospread2": spread2 = false
 		elif a == "--nospreadsh": spread_sh = false
 		elif a == "--nopearl2": pearl2 = false
@@ -858,22 +856,8 @@ func _ready() -> void:
 		elif a == "--noleech2": leech2 = false
 		elif a == "--nohollow": hollow_on = false
 		elif a.begins_with("--leechdepth="): leech_pin = int(a.substr(13))
-		elif a == "--noshear2":
-			shear2 = false
-			shear2_hit = false
-		elif a == "--shearlong": shear_long = true
-		elif a == "--shearshort": shear_long = false
 		elif a == "--botclose": bot_close = true
 		elif a == "--botpark": bot_park = true
-		elif a.begins_with("--maink="):
-			var ms := a.substr(8).split(",")
-			if ms.size() == 3: main_k_test = [1.0, float(ms[0]), float(ms[1]), float(ms[2])]
-		elif a.begins_with("--swordlen="):   # test: sword reach by tier, e.g. --swordlen=84,108,136
-			var ps := a.substr(11).split(",")
-			if ps.size() == 3: sword_len_test = [0.0, float(ps[0]), float(ps[1]), float(ps[2])]
-		elif a == "--shear2hit":
-			shear2 = true
-			shear2_hit = true
 		elif a == "--norelease": no_release = true
 		elif a == "--fxfull":
 			fx_halo = 1.0
@@ -3765,12 +3749,9 @@ func _run_fixtures() -> void:
 	_check("SHEAR at 30 plates: 6 blades a volley carrying 2.6 then 2.0",
 		int(gv.get("shear_n", 0)) == 12 and absf(float(gv.get("shear_dmg", 0.0)) - 4.6) < 0.001)
 	gv = _gun_volleys(3, 30, true)
-	if shear2_hit:   # the sword (Dec 20): no bolts; a foe in reach takes the old pair's whole share each volley
-		_check("SHEAR Focus at 30 plates: the sword carries the scythe pair's 6.9 x1.4 (9.66) over two volleys",
-			int(gv.get("scythe_n", 0)) == 0 and absf(float(gv["sword_dmg"]) - 6.9 * 1.4) < 0.001)
-	else:
-		_check("SHEAR Focus at 30 plates: a piercing scythe pair a volley",
-			int(gv.get("scythe_n", 0)) == 4 and int(gv["pierce_n"]) == 4 and absf(float(gv.get("scythe_dmg", 0.0)) - 6.9) < 0.001)
+	# the sword (Dec 20): no bolts; a foe in reach takes the old pair's whole share each volley
+	_check("SHEAR Focus at 30 plates: the sword carries the scythe pair's 6.9 x1.4 (9.66) over two volleys",
+		int(gv.get("scythe_n", 0)) == 0 and absf(float(gv["sword_dmg"]) - 6.9 * 1.4) < 0.001)
 	gv = _gun_volleys(4, 18, false)
 	_check("PEARL at 18 plates: 6 pearl darts, none big, 6 shell plates full",
 		int(gv.get("pearl_n", 0)) == 6 and int(gv["big_n"]) == 0 and int(gv["sp_full"]) == 6 and weapons.SP_PLATE.size() == 36)
@@ -3822,12 +3803,8 @@ func _run_fixtures() -> void:
 	_check("SHEAR at 6 plates: 5 blades a volley carrying 1.0 a volley",
 		int(gv.get("shear_n", 0)) == 10 and absf(float(gv.get("shear_dmg", 0.0)) - 2.0) < 0.001)
 	gv = _gun_volleys(3, 6, true)
-	if shear2_hit:
-		_check("SHEAR Focus at 6 plates: the sword carries 3.0 x1.15 (3.45) over two volleys",
-			int(gv.get("scythe_n", 0)) == 0 and absf(float(gv["sword_dmg"]) - 3.0 * 1.15) < 0.001)
-	else:
-		_check("SHEAR Focus at 6 plates: a piercing scythe pair a volley, 3.0 in all",
-			int(gv.get("scythe_n", 0)) == 4 and int(gv["pierce_n"]) == 4 and absf(float(gv.get("scythe_dmg", 0.0)) - 3.0) < 0.001)
+	_check("SHEAR Focus at 6 plates: the sword carries 3.0 x1.15 (3.45) over two volleys",
+		int(gv.get("scythe_n", 0)) == 0 and absf(float(gv["sword_dmg"]) - 3.0 * 1.15) < 0.001)
 	gv = _gun_volleys(4, 6, false)
 	_check("PEARL at 6 plates: 4 pearl darts, none big, 2 shell plates full",
 		int(gv.get("pearl_n", 0)) == 4 and int(gv["big_n"]) == 0 and int(gv["sp_full"]) == 2)
@@ -3891,13 +3868,8 @@ var pearl_rank := true       # Pat note78: PEARL groups take the V's slots by ra
 var pearl2 := true           # PEARL Nacre Clasp (ChatGPT's masters 2e9d400, Pat's pick Dec 20): --nopearl2 for the old drones and darts
 var spread_sh := true        # Pat note75: SPREAD's side shots leave from the shoulder edges; --nospreadsh for the old spots
 var spread2 := true          # SPREAD Plumage Pressure (ChatGPT's A+D hybrid, Pat Dec 20 18:17 CST); --nospread2 for the old bolts
-var shear2 := true           # (on from Dec 20 11:11 AM build, Pat 'sure lets see it'; --noshear2 for today's) SHEAR redesign look (Pat notes 37-38, Dec 20): sickle-blade fan, energy sword on Focus: --shear2
-var sword_len_test: Array = []
 var bot_park := false    # test: --botpark, the bot holds the bottom centre (it still dodges; with --god it never moves)
 var bot_close := false   # test: --botclose, the bot sits about 115 px under its target (in sword reach)
-var main_k_test: Array = []   # test: SHEAR's twin main shot damage in Focus by tier, --maink=a,b,c
-var shear_long := true       # Pat note54 (Dec 20 11:24 AM): the T3 sword grows longer; --shearshort for today's reach at every tier      # SHEAR sword 60/80/100 px by tier (reach past today's scythes): --shearlong; default matches today's reach
-var shear2_hit := true      # its contact that matches the drawings (a play change, needs Pat's yes): --shear2hit
 var draw_sk := Vector2.ZERO   # this frame's shake offset, for pieces that draw with their own transform
 var fx_halo := 0.6            # effects hierarchy (#17, Pat Dec 19 17:53 "put in your recommended glow amount"): your shots'
 var fx_persist := 2.0 / 3.0   # soft glow at 0.6 radius and alpha (core as Pat asked, note 16), hit splashes 2/3 as long; --fxfull = before
