@@ -24,7 +24,7 @@ var sfx_vol := 10
 var soft_flash := false
 var story := true
 
-var view := ""                 # "", "hangar", "options", "scores", "names", "bounties"
+var view := ""                 # "", "boot", "hangar", "options", "scores", "names", "bounties"
 var bounties                   # scripts/bounties.gd: the five contract bounties and their stars
 var back_to := ""              # where options and scores return: "title" or "pause"
 var row := 0                   # the selected row of the title, pause or options menu
@@ -47,7 +47,7 @@ var look := 0                 # which of game.gd LOOKS it was left on
 var crt := false
 var one_rule := false         # the score trial (Dec 24): from the next run on
 var hit_light := true   # note 24 light proof (Dec 19): your hits light the hull; a switch so Pat can compare in play
-const OPT_ROWS := ["MUSIC", "EFFECTS", "FLASHES", "STORY", "GLOW", "HIT LIGHT", "RUMBLE", "CRT", "SCORE", "BACK"]
+const OPT_ROWS := ["MUSIC", "EFFECTS", "FLASHES", "GLOW", "HIT LIGHT", "CRT", "STORY", "RUMBLE", "SCORE", "BACK"]   # sound, picture, play
 # Blackened Bronze (Pat, Dec 17; HO-08 #17): bronze hairlines and the spinning token cursor,
 # quiet bone rows, no wine highlight bars. Gold stays pickups only, so scores/CLEAR read bronze.
 const C_BRONZE := Color8(176, 124, 74)
@@ -220,10 +220,25 @@ func _close() -> void:
 	var was := view
 	view = ""
 	vt = 0.0
-	row = PAUSE_ROWS.find("BOUNTIES" if was == "bounties" else "OPTIONS") if back_to == "pause" else (TITLE_ROWS.find("OPTIONS") if back_to == "title" else 0)
+	row = PAUSE_ROWS.find("BOUNTIES" if was == "bounties" else "OPTIONS") if back_to == "pause" else (TITLE_ROWS.find("HIGH SCORES" if was == "scores" else "OPTIONS") if back_to == "title" else 0)
+
+# PRESS START, once each time the game is opened, before the title menu (scripts/front.gd draws it; wide windows only)
+static var booted := false
+var boot_go := false
+func open_boot() -> void:
+	booted = true
+	_open("boot")
+
+# Enter picks a row on every menu, as release does
+var enter_at := -9
+func _entered() -> bool:
+	if Engine.get_process_frames() - enter_at > 1: return false
+	enter_at = -9
+	return true
 
 # a press that came from a keyboard letter types on the name screen and does not count as a pad or arrow press
 func _act(a: String) -> bool:
+	if a == "release" and view != "names" and _entered(): return true
 	if not Input.is_action_just_pressed(a): return false
 	if view == "names":
 		for k in {"up": [KEY_W], "down": [KEY_S], "left": [KEY_A], "right": [KEY_D], "release": [KEY_X, KEY_K]}.get(a, []):
@@ -236,6 +251,13 @@ func tick(dt: float) -> bool:
 	vt += dt
 	if vt < 0.15: return true
 	match view:
+		"boot":
+			if boot_go or _act("release") or _act("pause"):
+				boot_go = false
+				view = ""
+				vt = 0.0
+				row = 0
+				g.sfx.play("bio_coin", 0.5, 0.0)
 		"hangar":
 			_hangar_tick(dt)
 			if _act("left"): _hangar_pick(-1)
@@ -249,8 +271,8 @@ func tick(dt: float) -> bool:
 					_hangar_leave("fly")
 			elif _act("release"): _hangar_leave("fly")
 		"options":
-			if _act("up"): row = posmod(row - 1, OPT_ROWS.size())
-			elif _act("down"): row = posmod(row + 1, OPT_ROWS.size())
+			if _act("up"): _step(-1, OPT_ROWS.size())
+			elif _act("down"): _step(1, OPT_ROWS.size())
 			elif _act("left"): _change(-1)
 			elif _act("right"): _change(1)
 			elif _act("release"):
@@ -277,8 +299,15 @@ func tick(dt: float) -> bool:
 
 # keys on the name screen: letters and digits type, Enter keeps the name, Backspace steps back
 func key(ev: InputEventKey) -> bool:
-	if view != "names" or not ev.pressed or ev.echo: return false
+	if not ev.pressed or ev.echo: return false
 	var kc := ev.physical_keycode
+	if view != "names":
+		if (kc == KEY_ENTER or kc == KEY_KP_ENTER) and not ev.alt_pressed and (view != "" or g.mode == "title" or g.paused):
+			if view == "boot": boot_go = true
+			else: enter_at = Engine.get_process_frames()
+			return true
+		if view == "boot" and kc == KEY_SPACE: boot_go = true
+		return false
 	if kc == KEY_ENTER or kc == KEY_KP_ENTER: _name_keep()
 	elif kc == KEY_BACKSPACE: _move(-1)
 	elif kc >= KEY_A and kc <= KEY_Z: _type(char(kc))
@@ -288,6 +317,10 @@ func key(ev: InputEventKey) -> bool:
 	elif kc == KEY_SPACE: _type(" ")
 	else: return false
 	return true
+
+func _step(d: int, n: int) -> void:
+	row = posmod(row + d, n)
+	g.sfx.play("bio_coin", 0.3, 0.0, 1.2)
 
 func _change(d: int) -> void:
 	match OPT_ROWS[row]:
@@ -329,8 +362,8 @@ func _value(r: String) -> String:
 
 # the title and pause menus: up and down pick a row, release takes it
 func menu_tick(rows: Array) -> String:
-	if _act("up"): row = posmod(row - 1, rows.size())
-	elif _act("down"): row = posmod(row + 1, rows.size())
+	if _act("up"): _step(-1, rows.size())
+	elif _act("down"): _step(1, rows.size())
 	elif _act("release"):
 		# BOUNTIES opens here, inside menus, so game.gd's pause match needs no new arm
 		if rows[row] == "BOUNTIES":
@@ -514,7 +547,7 @@ static func _commas(n: int) -> String:
 # lock-on darts have somewhere to go. The demo flies the real gun (weapons.gd) at real target foes with
 # endless health; nothing here scores or sounds, and leaving puts every borrowed thing back.
 const HANGAR_LEN := 9.5
-const HANGAR_Y := 350.0
+const HANGAR_Y := 400.0          # low, so the shots have room to show (Pat, Dec 23)
 const HANGAR_SC := 1.4          # the hunter ship shown big
 var hangar_result := ""         # "fly" or "back", read by game.gd's title tick
 var hg_t := 0.0
@@ -546,7 +579,7 @@ func _hangar_reset() -> void:
 	hg_n = 0
 	hg_fire = 0.3
 	for pair in [[-1.0, 0.0], [1.0, 1.7]]:
-		var e = g.new_foe("", g.W / 2.0 + pair[0] * 50.0, HANGAR_Y - 168.0, 1.0e9, 0)
+		var e = g.new_foe("", g.W / 2.0 + pair[0] * 50.0, HANGAR_Y - 258.0, 1.0e9, 0)
 		e.boxes = [Vector3(0, 0, 7)]
 		e.touch = false
 		e.draw_kind = "none"
@@ -560,6 +593,7 @@ func _hangar_pick(d: int) -> void:
 	_hangar_reset()
 
 func _hangar_leave(result: String) -> void:
+	if g.front != null: g.front.keep_show()
 	for e in hg_targets:
 		g.foes.erase(e)
 	hg_targets.clear()
@@ -574,11 +608,21 @@ func _hangar_leave(result: String) -> void:
 	g.bank = 0.0
 	g.weapons.demo = false
 	g.weapons.reset_run()
+	_ship_leave()
 	view = ""
 	vt = 0.0
 	hangar_result = result
 
+# the ship's own clock runs on hg_clock while the show is up: the game's clock stands still on the title
+var hg_clock := 0.0
 func _hangar_tick(dt: float) -> void:
+	var t0: float = g.t
+	hg_clock += dt
+	g.t = hg_clock
+	_show_tick(dt)
+	g.t = t0
+
+func _show_tick(dt: float) -> void:
 	hg_t += dt
 	if hg_t >= HANGAR_LEN:
 		_hangar_reset()
@@ -595,19 +639,18 @@ func _hangar_tick(dt: float) -> void:
 			k -= g.RING_N[ri]
 			ri += 1
 		g.rings[ri][k] = g.new_plate(ri, k)
-		var at: Vector2 = g.slot_pos(ri, k)
-		g.spark(at.x, at.y, 3, Color8(0xb8, 0xff, 0xcf), 60.0)
 	g.focus = hg_t > 5.2 and hg_t < 7.6
 	g.hvk = move_toward(g.hvk, 1.0 if g.focus else 0.0, dt / 0.2)
 	g.shell_k += ((0.74 if g.focus else 1.0) - g.shell_k) * minf(1.0, 10.0 * dt)
 	# the ship sways gently so its bank shows; it holds still in Focus
 	var x0: float = g.pos.x
-	g.pos = Vector2(g.W / 2.0 + 22.0 * sin(hg_t * 1.4) * (0.3 if g.focus else 1.0), HANGAR_Y)
+	g.pos = Vector2(g.W / 2.0 + 22.0 * sin(hg_t * TAU * 2.0 / HANGAR_LEN) * (1.0 - 0.7 * smoothstep(5.0, 5.9, hg_t) + 0.7 * smoothstep(7.6, 8.5, hg_t)), HANGAR_Y)
 	g.bank += (clampf((g.pos.x - x0) / maxf(dt, 0.001) / 60.0, -1.0, 1.0) - g.bank) * minf(1.0, 11.0 * dt)
+	_ship_tick(dt)
 	for e in hg_targets:
 		e.d.t += dt
 		e.x = g.W / 2.0 + e.d.sd * (34.0 + 16.0 * sin(e.d.t * 0.9 + e.d.ph))
-		e.y = HANGAR_Y - 160.0 + 10.0 * sin(e.d.t * 1.3 + e.d.ph)
+		e.y = HANGAR_Y - 250.0 + 10.0 * sin(e.d.t * 1.3 + e.d.ph)
 	# LEECH has no grafts to wake it here, so the show cycles its frenzy depth instead of leaving it bare
 	if weapon == 5:
 		g.weapons.leech_depth = 1 + int(hg_t / 2.2) % 3
@@ -620,7 +663,60 @@ func _hangar_tick(dt: float) -> void:
 	g._tick_bolts(dt)
 	g._tick_parts(dt)
 	# shots that climb past the targets leave the show
-	g.bolts.assign(g.bolts.filter(func(b): return b.y > HANGAR_Y - 250.0))
+	g.bolts.assign(g.bolts.filter(func(b): return b.y > HANGAR_Y - (420.0 if g.hud != null and g.hud.wide else 280.0)))
+
+# the whole ship as it flies: bank frames, both sash tails, the trinket chain, engine fire and the seam pulse in the
+# picked gun's colour (Pat, Dec 23), without the graft pearls. hunter.gd's own pieces, stepped and drawn from here
+const SHOW_HEAT := 0.575                # how hard the heart beats in the show: a mid-run infection
+func _ship_tick(dt: float) -> void:
+	var u = g.hunter
+	if u == null or not u.ok() or dt <= 0.0: return
+	u.vx = clampf((g.pos.x - u.x0) / dt, -600, 600)
+	u.ax = clampf((u.vx - u.vx0) / dt, -3000, 3000)
+	u.x0 = g.pos.x
+	u.y0 = g.pos.y
+	u.vx0 = u.vx
+	u.bank_imp = (u.bank_v() - u.bank0) / dt
+	u.bank0 = u.bank_v()
+	u.fwd += (0.0 - u.fwd) * minf(1.0, dt * 12.0)
+	u.side += (clampf(u.vx / 260.0, -1, 1) - u.side) * minf(1.0, dt * 12.0)
+	var r: Dictionary = u.rg()
+	for i in 2: u._chain_step(r.cl, r.cr, u.ax / 2.0, dt / 2.0)
+	u._sash_step("hv_tl", r.tl, u.rig.tail.l, 0.0, dt)
+	u._sash_step("hv_tr", r.tr, u.rig.tail.r, 1.9, dt)
+
+func _ship_draw(at: Vector2, sc: float) -> void:
+	var u = g.hunter
+	if u == null or not u.ok() or not g.tex.has(u.key()): return
+	var t0: float = g.t
+	var ht0: float = g.heat
+	g.t = hg_clock
+	g.heat = SHOW_HEAT
+	g.draw_set_transform(at, 0.0, Vector2(sc, sc))
+	u._sash_draw("hv_tl", 0.0, 0.0)
+	u._sash_draw("hv_tr", 0.0, 0.0)
+	u._engines(0.0, 0.0, u.rg())
+	g._spr(u.key(), Vector2.ZERO)
+	u._pulse(0.0, 0.0, u.key())
+	u._chain_draw(0.0, 0.0)
+	g.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	g.t = t0
+	g.heat = ht0
+
+func _ship_leave() -> void:
+	var u = g.hunter
+	if u == null: return
+	u.reset()
+	u.x0 = g.pos.x
+	u.vx0 = 0.0
+	u.bank0 = 0.0
+	u.fwd = 0.0
+	u.side = 0.0
+
+# the show alone, on black: front.gd sets it into the hangar's dark stripe
+func draw_show() -> void:
+	g.draw_rect(Rect2(0, 0, g.W, g.H), Color(0.039, 0.027, 0.035))
+	_draw_demo(1.0)
 
 func _draw_hangar(a: float) -> void:
 	var f := _font()
@@ -644,6 +740,19 @@ func _draw_hangar(a: float) -> void:
 	g.draw_rect(Rect2(36, 118, W - 72, 392), Color(0.03, 0.03, 0.05, a * 0.55))
 	_frame(a, 118.0, 510.0, 36.0)
 	g.draw_rect(Rect2(36, 118, W - 72, 1), Color(r[1], a * 0.5))
+	_draw_demo(a)
+	g.draw_string(f, Vector2(0, 532), gun.a, HORIZONTAL_ALIGNMENT_CENTER, W, 10, Color(Color.WHITE, a))
+	g.draw_string(f, Vector2(0, 547), gun.b, HORIZONTAL_ALIGNMENT_CENTER, W, 9, Color(r[1], a))
+	var hi := 0
+	if not top.is_empty():
+		hi = top[0].s
+	var focus_word := "SLOW" if gun.focus_k < 0.4 else ("FAST" if gun.focus_k > 0.5 else "MEDIUM")
+	g.draw_string(f, Vector2(0, 568), "%d / 6   FOCUS %s   HI %08d" % [weapon + 1, focus_word, hi],
+		HORIZONTAL_ALIGNMENT_CENTER, W, 9, Color(g.C_BONE, a * 0.85))
+	g.draw_string(f, Vector2(0, 590), "LEFT / RIGHT: WEAPON  ·  RELEASE / START: FLY  ·  ESC: BACK",
+		HORIZONTAL_ALIGNMENT_CENTER, W, 8, Color(g.C_HUD, a * 0.7))
+
+func _draw_demo(a: float) -> void:
 	# the two practice targets: a turning hexagon and a cross, in player cyan
 	for e in hg_targets:
 		var col := Color(Color8(0x9f, 0xd8, 0xff), (0.55 + 0.25 * sin(hg_t * 6.0 + e.d.ph)) * a)
@@ -656,26 +765,5 @@ func _draw_hangar(a: float) -> void:
 		g.draw_line(Vector2(e.x, e.y - 3), Vector2(e.x, e.y + 3), col, 1.0)
 	g._draw_parts()
 	g.weapons.draw_bolts()
-	# the hunter ship, big, in its Focus pose as the show folds it in
-	var key := "hb%d_p0" % int(round(g.hvk * 3.0))
-	if not g.tex.has(key):
-		key = "hb0_p0"
-	g._spr(key, g.pos, HANGAR_SC)
-	for ri in 3:
-		for si in g.RING_N[ri]:
-			if g.rings[ri][si] == null:
-				continue
-			var at: Vector2 = g.pos + (g.slot_pos(ri, si) - g.pos) * HANGAR_SC
-			g.draw_circle(at, 3.0, Color(Color8(0xff, 0x8f, 0xb8), a * 0.85))
-			g.draw_circle(at + Vector2(-1, -1), 1.2, Color(Color.WHITE, a))
+	_ship_draw(g.pos, HANGAR_SC)
 	g.weapons.draw_muzzle(g.pos, HANGAR_SC)
-	g.draw_string(f, Vector2(0, 532), gun.a, HORIZONTAL_ALIGNMENT_CENTER, W, 10, Color(Color.WHITE, a))
-	g.draw_string(f, Vector2(0, 547), gun.b, HORIZONTAL_ALIGNMENT_CENTER, W, 9, Color(r[1], a))
-	var hi := 0
-	if not top.is_empty():
-		hi = top[0].s
-	var focus_word := "SLOW" if gun.focus_k < 0.4 else ("FAST" if gun.focus_k > 0.5 else "MEDIUM")
-	g.draw_string(f, Vector2(0, 568), "%d / 6   FOCUS %s   HI %08d" % [weapon + 1, focus_word, hi],
-		HORIZONTAL_ALIGNMENT_CENTER, W, 9, Color(g.C_BONE, a * 0.85))
-	g.draw_string(f, Vector2(0, 590), "LEFT / RIGHT: WEAPON  ·  RELEASE / START: FLY  ·  ESC: BACK",
-		HORIZONTAL_ALIGNMENT_CENTER, W, 8, Color(g.C_HUD, a * 0.7))

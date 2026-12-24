@@ -1,7 +1,8 @@
 extends RefCounted
-# Pause, continue, stage clear and the story talk in the red, paper and black look (Pat, Dec 23 and 24), drawn over the
-# whole window by cabinet.gd in place of the old ones inside the playfield. They only read the game's state: every key and
-# every rule stays where it was. In a tall window, and with --oldmenus, the old ones draw as before.
+# Every screen round the fight in the red, paper and black look (Pat, Dec 23 and 24): press start, title, hangar, options,
+# top ten, bounties and name entry, pause, continue, stage clear and the story talk. cabinet.gd draws them over the whole
+# window in place of the old ones inside the playfield. They only read the game's state: every key and every rule stays in
+# menus.gd and game.gd. In a tall window, and with --oldmenus, the old ones draw as before.
 # Layout units are the prototype's 1920 x 1080; the sheets run past the edges, so wider windows are filled too.
 
 const RED := Color(0.784, 0.086, 0.114)
@@ -10,6 +11,36 @@ const INK := Color(0.039, 0.027, 0.035)
 const GOLD := Color(1.0, 0.839, 0.4)
 const SAY := {"GO ON": "Back to the fight", "TAKE A NOTE": "Write down what you saw", "BOUNTIES": "Your five goals", "OPTIONS": "Sound, rumble, flashes",
 	"MAIN MENU": "Ends this run", "QUIT": "Closes the game"}
+const TITLE_SAY := {"SHOWPIECE": "Watch the stage played for show", "OPTIONS": "Sound, picture and play", "QUIT": "Back to the desktop"}
+const OPT_SAY := {
+	"MUSIC": ["Sound", "How loud the songs play. Changes as you move it."],
+	"EFFECTS": ["", "Shots, blasts and the announcer. You hear the new level as you set it."],
+	"FLASHES": ["Picture", "Soft draws the white flash at half strength. It still clears the same bullets."],
+	"GLOW": ["", "Light around bullets and engines."],
+	"HIT LIGHT": ["", "Your hits light up the hull they land on."],
+	"CRT": ["", "Scanlines and a soft tube curve."],
+	"STORY": ["Play", "Wren and Maro talk before the stage and each boss."],
+	"RUMBLE": ["", "The controller shakes when you are hit and when a boss falls."],
+	"SCORE": ["", "New rule: the more you clear in one throw, the more each bullet pays. Keeps its own top ten. Starts next run."],
+	"BACK": ["", ""]}
+const CONTROLS := [["Move", "Arrows, WASD, left stick"], ["Focus", "Shift, shoulders"], ["Release", "X or K, pad A. Hold to throw all"], ["Pause", "Esc, Start"], ["Full screen", "F11"], ["Look", "F2, right stick press"]]
+
+# The three sheets, and the black ground they lie on: every menu is an arrangement of the same ones, and going from one
+# to another slides them. Corners clockwise from the top left. g ground, r red, p paper, k black
+const L := -1200.0
+const R := 3120.0
+const OFF_L := [-4400, 0, -1250, 0, -1600, 1080, -4400, 1080]
+const OFF_R := [3450, 0, 5600, 0, 5400, 1080, 3150, 1080]
+const FULL := [L, 0, R, 0, R, 1080, L, 1080]
+const LATE := {"g": 0.0, "r": 0.0, "p": 0.04, "k": 0.09}
+const SET := {
+	"boot": {"ink": ["ink_spire", -140, -60, 2160]},
+	"title": {"r": [L, 0, 1230, 0, 880, 1080, L, 1080], "ink": ["ink_spire", -140, -60, 2160]},
+	"hangar": {"p": [L, 0, 1130, 0, 960, 1080, L, 1080], "r": [1560, 0, R, 0, R, 1080, 1420, 1080], "jp": ["格納庫", 1800, 60, 92, INK]},
+	"options": {"r": [L, 0, 860, 0, 580, 1080, L, 1080], "ink": ["ink_heart", 268, 385, 500]},
+	"scores": {"r": [L, 0, 880, 0, 640, 1080, L, 1080], "ink": ["ink_lens", -70, 440, 760], "jp": ["十傑", 1812, 850, 96, RED]},
+	"bounties": {"p": FULL, "r": [480, 0, 900, 0, 680, 1080, 260, 1080], "jp": ["賞金", 1800, 850, 96, RED]},
+	"names": {"r": FULL, "k": [1000, 0, R, 0, R, 1080, 800, 1080], "ink": ["ink_mask", 250, -20, 860], "jp": ["新記録", 1812, 750, 92, RED]}}
 const PTS := [["Grafts", 35], ["Chain", 30], ["Survival", 35]]
 
 var g
@@ -23,14 +54,41 @@ var row_k := 0.0                        # the pause token's own place, sliding a
 var maro_in := 0.0
 var who := ""
 var who_t := 0.0
+static var left := {}                   # the arrangement the last scene ended on: a run's end reloads the game, the sheets carry on
+var now := {}
+var from := {}
+var goal := {}
+var was := ""                           # the screen before this one
+var cast := {"hero": 0.0, "maro": 0.0, "wren": 0.0}
+var wren_x := 0.0                       # Wren's place slides between the screens he stands on
+var inks := []                          # the drawing going out: [name, x, y, w]
+var gun := -1
+var gun_t := 9.0
+var gun_d := 1.0
+var gun_k := 0.0
+var nm := {}
+var nm_ch := [0, 0, 0]
+var nm_t := [9.0, 9.0, 9.0]
+var nm_d := [1.0, 1.0, 1.0]
+var opt_t := 9.0
+var row0 := 0
+var page_t := 9.0
+var page := -1
+var still: ImageTexture                 # the hangar's show as it was left, so the ship can fly out of the frame
+var al := 1.0                           # how solid the words are drawn
 
 func _init(game) -> void:
 	g = game
 	h = g.hud
-	for n in ["ink_scream", "ink_mask", "cov_wren4", "cov_maro", "cov_wren_full"]: art[n] = load("res://art/ui/front/%s.webp" % n)
+	for n in ["ink_scream", "ink_mask", "cov_wren4", "cov_maro", "cov_wren_full", "mark_graft", "cov_hero", "hero_glow",
+		"cov_maro_full", "ink_spire", "ink_heart", "ink_lens"]: art[n] = load("res://art/ui/front/%s.webp" % n)
+	for c in LATE: now[c] = left[c].duplicate() if left.has(c) else OFF_L.duplicate()
+	now.g = FULL.duplicate()
 
 func which() -> String:
-	if not h.wide or g.menus == null or g.menus.view != "": return ""
+	if not h.wide or g.menus == null: return ""
+	if g.menus.view != "": return g.menus.view
+	if g.mode == "title": return "title"
 	if g.paused: return "pause"
 	if g.over_t >= 0.0: return "continue"
 	if g.clear_t >= 1.0: return "results"
@@ -38,11 +96,9 @@ func which() -> String:
 	return ""
 
 func step(dt: float) -> void:
+	if g.mode == "title" and h.wide and not g.menus.booted and g.menus.view == "" and not g.autoplay: g.menus.open_boot()
 	var w := which()
-	if w != at:
-		at = w
-		t = 0.0
-		row_k = g.menus.row if g.menus != null else 0.0
+	if w != at: _turn(w)
 	t += dt
 	var sp: String = g.story.lines[g.story.i][0] if w == "talk" else ""
 	if sp != who:
@@ -50,7 +106,80 @@ func step(dt: float) -> void:
 		who_t = 0.0
 	who_t += dt
 	maro_in = move_toward(maro_in, 1.0 if w == "talk" else 0.0, dt / 0.35)
-	if w == "pause": row_k = lerpf(row_k, float(g.menus.row), 1.0 - exp(-dt * 20.0))
+	if w == "pause" or w == "title": row_k = lerpf(row_k, float(g.menus.row), 1.0 - exp(-dt * 20.0))
+	_sheets()
+	for c in cast:
+		var on: bool = at in {"hero": ["boot", "title"], "maro": ["hangar"], "wren": ["names", "bounties"]}[c]
+		cast[c] = move_toward(cast[c], 1.0 if on else 0.0, dt / (0.6 if on else 0.4))
+	wren_x = lerpf(wren_x, 380.0 if at == "bounties" else (620.0 if at == "names" else wren_x), 1.0 - exp(-dt * 9.0))
+	if at == "": return
+	gun_t += dt
+	if g.menus.weapon != gun:
+		gun_d = -1.0 if posmod(gun - g.menus.weapon, 6) == 1 else 1.0
+		gun_t = 0.0 if gun >= 0 and at == "hangar" else 9.0
+		gun = g.menus.weapon
+	gun_k = lerpf(gun_k, float(gun), 1.0 - exp(-dt * 16.0))
+	page_t += dt
+	if g.menus.view_weapon != page:
+		page = g.menus.view_weapon
+		page_t = 0.0
+	opt_t += dt
+	if at == "options" and g.menus.row != row0:
+		row0 = g.menus.row
+		opt_t = 0.0
+	if at == "names" and not g.menus.names.is_empty():
+		nm = g.menus.names.duplicate(true)
+		for i in 3:
+			nm_t[i] += dt
+			if nm.ch[i] != nm_ch[i]:
+				nm_d[i] = -1.0 if posmod(nm_ch[i] - nm.ch[i], g.menus.NAME_CH.length()) == 1 else 1.0
+				nm_t[i] = 0.0
+				nm_ch[i] = nm.ch[i]
+
+# to another screen: what is on show becomes where the sheets slide from
+func _turn(w: String) -> void:
+	was = at
+	at = w
+	t = 0.0
+	if g.menus != null:
+		row_k = g.menus.row
+		row0 = g.menus.row
+	if was == "results" or was == "continue":      # those two draw their own red sheet; carry on from it
+		now = {"g": FULL.duplicate(), "r": FULL.duplicate(), "p": OFF_L.duplicate(),
+			"k": [1130, 0, R, 0, R, 1080, 930, 1080] if was == "results" else OFF_R.duplicate()}
+		if was == "results":
+			cast.wren = 1.0
+			wren_x = 570.0
+	elif cast.wren <= 0.0: wren_x = 380.0 if w == "bounties" else 620.0
+	# a sheet comes in from the side it will lie on, and leaves by the side it lies nearest
+	goal = {}
+	for c in LATE:
+		var to: Array = SET.get(w, {}).get(c, FULL if c == "g" and SET.has(w) else [])
+		if to.is_empty(): to = OFF_L if c == "g" or _mid(now[c]) < 960.0 else OFF_R
+		elif _mid(now[c]) < L or _mid(now[c]) > R: now[c] = (OFF_L if _mid(to) < 960.0 or c == "g" else OFF_R).duplicate()
+		goal[c] = to
+	from = now.duplicate(true)
+	var old = SET.get(was, {}).get("ink", [])
+	if was == "results": old = ["ink_mask", 400, -40, 880]
+	inks = old
+	if w == "names" and not g.menus.names.is_empty(): nm_ch = g.menus.names.ch.duplicate()
+
+static func _mid(q: Array) -> float: return (maxf(q[0], L) + minf(q[2], R)) / 2.0 if q[2] > L and q[0] < R else (q[0] + q[2]) / 2.0
+
+# the hangar closes (menus.gd): its last picture stays, so the ship can fly out of the frame
+func keep_show() -> void:
+	still = null
+	if at != "hangar": return
+	var im: Image = g.get_viewport().get_texture().get_image()
+	if im != null and not im.is_empty(): still = ImageTexture.create_from_image(im)
+
+func _sheets() -> void:
+	if from.is_empty(): return
+	for c in LATE:
+		var to: Array = goal[c]
+		var u := _io((t - (LATE[c] if c != "g" or SET.has(at) else 0.16)) / 0.52)
+		for i in 8: now[c][i] = lerpf(from[c][i], to[i], u)
+	left = now
 
 static func _io(u: float) -> float:
 	u = clampf(u, 0.0, 1.0)
@@ -59,7 +188,8 @@ static func _io(u: float) -> float:
 static func _out(u: float) -> float: return 1.0 - pow(1.0 - clampf(u, 0.0, 1.0), 3.0)
 
 func draw(node: CanvasItem, win: Vector2, field: Rect2) -> void:
-	if at == "" and maro_in <= 0.0: return
+	var covers: bool = SET.has(at) or SET.has(was) and t < 0.72
+	if at == "" and maro_in <= 0.0 and not covers: return
 	h.ci = node
 	h.k = win.y / 1080.0
 	h.o = Vector2((win.x - 1920.0 * h.k) / 2.0, 0)
@@ -68,6 +198,327 @@ func draw(node: CanvasItem, win: Vector2, field: Rect2) -> void:
 		"continue": _continue()
 		"results": _results()
 	if at == "talk" or at == "" and maro_in > 0.0: _talk(field)
+	if covers: _covers()
+
+# ---------------------------------------------------------------- the menus on their sheets
+func _covers() -> void:
+	_lay("g", INK)
+	if at == "hangar" or was == "hangar" and t < 0.5: _show()
+	for c in [["p", PAPER], ["r", RED], ["k", INK]]: _lay(c[0], c[1])
+	var ink: Array = SET.get(at, {}).get("ink", [])
+	if not inks.is_empty() and (ink.is_empty() or ink[0] != inks[0]) and t < 0.3: _ink(inks, _io(t / 0.26), 1.0)
+	if not ink.is_empty():
+		var same: bool = not inks.is_empty() and inks[0] == ink[0]
+		var u := _io(t / 0.52)
+		if same: _ink([ink[0], lerpf(inks[1], ink[1], u), lerpf(inks[2], ink[2], u), lerpf(inks[3], ink[3], u)], 0.0, 1.0)
+		else: _ink([ink[0], ink[1] + 160.0 * (1.0 - _out((t - 0.11) / 0.5)), ink[2], ink[3]], 0.0, _io((t - 0.11) / 0.5))
+	# the ship on the cover, its engines burning; the drawing is cut at its right side, so it always meets the window's edge
+	if cast.hero > 0.0:
+		var a := 1.0 - _out(cast.hero)
+		var hx: float = 930.0 + maxf(0.0, h.o.x / h.k) + 1100.0 * a + sin(g.title_t * 0.42) * 5.0
+		var hy: float = -84.0 - 420.0 * a + cos(g.title_t * 0.34) * 5.0
+		_pic("cov_hero", hx, hy, 1060)
+		_pic("hero_glow", hx - 98.0, hy - 98.0, 1256, Color(1, 1, 1, [0.92, 0.72, 0.85, 1.0, 0.78][int(g.title_t * 10.0) % 5]))
+	if cast.maro > 0.0: _pic("cov_maro_full", 1490.0 + 900.0 * (1.0 - _out(cast.maro)), 120, 400)
+	if cast.wren > 0.0:
+		var wy := 250.0 if at != "bounties" else 300.0
+		_pic("cov_wren_full", wren_x + (-1.0 if at in ["", "pause"] or was == "pause" else 1.0) * 1500.0 * (1.0 - _out(cast.wren)), wy, 400)
+	h._grain(Rect2(0, 0, 9000, 1080.0 * h.k), Color(1, 1, 1, 0.045))
+	# the words: the last screen's go at once, this one's come in as the sheets land
+	if t < 0.12 and SET.has(was) and SET.has(at) and was != "names":
+		al = 1.0 - t / 0.12
+		_words(was, 9.0)
+	al = 1.0
+	if SET.has(at): _words(at, t)
+
+func _words(n: String, u: float) -> void:
+	match n:
+		"boot", "title": _title(n, u)
+		"hangar": _hangar(u)
+		"options": _options(u)
+		"scores": _scores(u)
+		"bounties": _bounties(u)
+		"names": _names(u)
+	var j: Array = SET[n].get("jp", [])
+	if not j.is_empty() and al == 1.0: _down(j[0], j[1], j[2], j[3], j[4], (u - 0.3) / 0.4)
+
+func _lay(c: String, col: Color) -> void:
+	var q: Array = now[c]
+	if maxf(q[2], q[4]) < L or minf(q[0], q[6]) > R: return
+	h._poly([[q[0], q[1]], [q[2], q[3]], [q[4], q[5]], [q[6], q[7]]], col)
+
+# an ink drawing, uncovered along the slant from its right edge, and wiped away toward the left
+func _ink(i: Array, gone: float, here: float) -> void:
+	var tx: Texture2D = art[i[0]]
+	var sz := Vector2(i[3], i[3] * tx.get_height() / tx.get_width())
+	if gone <= 0.0 and here >= 1.0:
+		_pic(i[0], i[1], i[2], i[3])
+		return
+	var lean := sz.y * 0.3
+	var box := PackedVector2Array([Vector2.ZERO, Vector2(sz.x, 0), sz, Vector2(0, sz.y)])
+	var a := lerpf(-lean, sz.x + lean, 1.0 - here if gone <= 0.0 else 0.0)
+	var b := lerpf(-lean, sz.x + lean, 1.0 - gone if gone > 0.0 else 1.0)
+	var cut := PackedVector2Array([Vector2(a if here < 1.0 else -9999.0, 0), Vector2(b if gone > 0.0 else 9999.0, 0), Vector2((b if gone > 0.0 else 9999.0) - lean, sz.y), Vector2((a if here < 1.0 else -9999.0) - lean, sz.y)])
+	for q in Geometry2D.intersect_polygons(box, cut):
+		if q.size() < 3 or _area(q) < 4.0: continue
+		var uv := PackedVector2Array()
+		var at_ := PackedVector2Array()
+		for v in q:
+			uv.append(v / sz)
+			at_.append(h._at(i[1] + v.x, i[2] + v.y))
+		h.ci.draw_colored_polygon(at_, Color.WHITE, uv, tx)
+
+static func _area(q: PackedVector2Array) -> float:
+	var a := 0.0
+	for i in q.size(): a += q[i].cross(q[(i + 1) % q.size()])
+	return absf(a) / 2.0
+
+func _show() -> void:
+	# the game's own picture, moved so the ship stands in the middle of the dark stripe
+	var up := (1.0 - _out(t / 0.55)) * 620.0 if at == "hangar" else 0.0
+	var tx: Texture2D = g.get_viewport().get_texture()
+	if which() != "hangar":
+		if still == null: return
+		tx = still
+		if at != "title" and at != "hangar": up = -1900.0 * pow(t / 0.42, 2.2)
+	if gun_t < 0.3: up += 380.0 * pow(1.0 - gun_t / 0.3, 3.0)
+	h.ci.draw_texture_rect(tx, Rect2(h._at(876, -20 + up), Vector2(720, 1280) * h.k), false)
+
+# words with the screen's own strength
+func _tx(f: Font, s: String, x: float, y: float, size: float, c: Color, side := 0, edge := 0.0) -> void: h._txt(f, s, x, y, size, Color(c, c.a * al), side, edge)
+func _ln(s: String, x: float, y: float, size: float, c: Color, side := 0, edge := 0.0) -> float: return _lean(s, x, y, size, Color(c, c.a * al), side, edge)
+static func _ramp(u: float, from_: float, len := 0.2) -> float: return clampf((u - from_) / len, 0.0, 1.0)
+
+func _diamond(x: float, y: float, d: float, c: Color) -> void:
+	if d > 0.5: h._poly([[x, y - d * 1.25], [x + d, y], [x, y + d * 1.25], [x - d, y]], c)
+
+func _tri(x: float, y: float, s: float, dx: float, dy: float, c: Color) -> void:
+	h._poly([[x + dx * s, y + dy * s], [x - dx * s * 0.7 - dy * s, y - dy * s * 0.7 - dx * s], [x - dx * s * 0.7 + dy * s, y - dy * s * 0.7 + dx * s]], c)
+
+# what the buttons do, along the foot: the keyboard's names, or the pad's when one is plugged in
+func _foot(x: float, keys: Array, c: Color, a: float) -> void:
+	var pad := not Input.get_connected_joypads().is_empty()
+	for q in keys:
+		var s: String = q[1] if pad else q[0]
+		var arrows: Array = {"lr": [[-1, 0], [1, 0]], "ud": [[0, -1], [0, 1]]}.get(s, [])
+		var w: float = 46.0 if not arrows.is_empty() else h._w(body, s, 20) + 20.0
+		h.ci.draw_rect(Rect2(h._at(x, 998), Vector2(w, 30) * h.k), Color(c, a * al), false, maxf(1.0, 2.0 * h.k))
+		if arrows.is_empty(): _tx(body, s, x + w / 2.0, 1020, 20, Color(c, a), 1)
+		for i in arrows.size(): _tri(x + 14.0 + 18.0 * i, 1013, 6, arrows[i][0], arrows[i][1], Color(c, a * al))
+		_tx(h.lab, q[2], x + w + 12.0, 1020, 18, Color(c, a * 0.8))
+		x += w + 40.0 + h._w(h.lab, q[2], 18)
+
+func _nice(s: String) -> String: return s.left(1) + s.substr(1).to_lower()
+
+func _title(n: String, u: float) -> void:
+	var fresh := was == "" or not was in ["boot", "title"]
+	var a := _out(_ramp(u, 0.05, 0.4)) if fresh and n == at else 1.0
+	_pic("mark_graft", 90.0 - 1100.0 * (1.0 - a), 44, 842, Color(1, 1, 1, al if n == "title" and not at in ["boot", "title"] else 1.0))
+	if n == "boot":
+		if al == 1.0: _ln("PRESS START", 120, 936, 64, Color(PAPER, _ramp(u, 0.5, 0.3) * (0.72 + 0.28 * cos(u * 3.1))))
+		return
+	var best: Array = g.menus.top
+	var say := TITLE_SAY.duplicate()
+	say.START = "Last flown: " + _nice(g.weapons.WPN[g.menus.weapon].name)
+	say["HIGH SCORES"] = "Best run " + h.commas(best[0].s) if not best.is_empty() else "No runs yet"
+	_rows(g.menus.TITLE_ROWS, say, 556.0, 88.0, 44.0, INK, RED, u)
+	if g.look_t > 0.0: _tx(h.lab, g.LOOKS[g.look], 120, 1020, 20, Color(PAPER, minf(1.0, g.look_t * 2.0)))
+
+# rows on a rail, the token riding to the picked one; its name is cut through, like the title's own letters
+func _rows(rows: Array, say: Dictionary, y0: float, gap: float, open: float, token: Color, cut: Color, u: float) -> void:
+	var y1 := y0 - 104.0
+	var len := (rows.size() - 1) * gap + open + 220.0
+	var a := _ramp(u, 0.16)
+	var pts := PackedVector2Array()
+	for i in 33:
+		var v := i / 32.0
+		pts.append(h._at(_rail(v), y1 + len * v))
+	h.ci.draw_polyline(pts, Color(token, a * al), 3.5 * h.k, true)
+	for i in rows.size():
+		var near := clampf(1.0 - absf(row_k - i), 0.0, 1.0)
+		var y := y0 + i * gap + open * clampf(i - row_k, 0.0, 1.0)
+		var ra := _ramp(u, 0.2 + i * 0.035, 0.18)
+		var x := _rail((y - 24.0 - y1) / len) + 44.0 + 34.0 * near - (1.0 - _out(ra)) * 60.0
+		var w := _ln(rows[i], x, y, 62.0 + 16.0 * near, Color(PAPER.lerp(Color.WHITE, near * 0.5), ra * lerpf(0.66 if cut == INK else 0.9, 1.0, near)))
+		if near > 0.0:
+			var cy := y - 36.0
+			h.ci.draw_line(h._at(x - 10, cy + 9), h._at(x - 10 + (w + 34) * near, cy - 9), Color(cut, al), 5.0 * h.k, true)
+			_tx(h.lab, say.get(rows[i], ""), x, y + 32, 19, Color(PAPER, near * ra))
+	var ty := y0 + row_k * gap - 24.0
+	_diamond(_rail((ty - y1) / len), ty, 17.0 * _out(_ramp(u, 0.2, 0.3)) * al, token)
+
+func _hangar(u: float) -> void:
+	var a := _ramp(u, 0.18)
+	_ln("HANGAR", 120, 158, 80, Color(INK, a))
+	var W: Dictionary = g.weapons.WPN[g.menus.weapon]
+	var best: Array = g.menus.top
+	var d := 1.0 - _out(gun_t / 0.36)
+	var bs: String = h.commas(best[0].s) if not best.is_empty() else "No runs"
+	_tx(h.big, bs, 1010.0 - h._w(body, "best with this gun" if not best.is_empty() else "yet with this gun", 26) - 14.0 + gun_d * d * 200.0, 150, 46, Color(INK, a), 2)
+	_tx(body, "best with this gun" if not best.is_empty() else "yet with this gun", 1010, 150, 26, Color(INK, a * 0.72), 2)
+	# the gun's name, letter by letter from the side it was picked from
+	var x := 116.0
+	for i in W.name.length():
+		var li: int = i if gun_d > 0.0 else W.name.length() - 1 - i
+		var lk := 1.0 - _out((minf(gun_t, u - 0.12) - 0.02 - li * 0.022) / 0.3)
+		_ln(W.name[i], x + gun_d * lk * 700.0, 470, 292, Color(INK, a * (1.0 - lk * lk)))
+		x += h._w(h.big, W.name[i], 292)
+	_tx(body, W.a, 120 + gun_d * d * 260.0, 582, 36, Color(INK, a * (1.0 - d)))
+	_tx(body, W.b, 120 + gun_d * d * 340.0, 632, 36, Color(RED, a * (1.0 - d)))
+	var st: float = g.menus.hg_t
+	var mode := 2 if st > 5.2 and st < 7.6 else (1 if st > 0.9 else 0)
+	x = 120.0
+	for i in 3:
+		var c := Color(RED if i == mode else Color(INK, 0.42), a if i == mode else a * 0.42)
+		h._box(x, 728, 26, 7, Color(c, c.a * al))
+		_tx(h.big, ["BARE", "GRAFTED", "FOCUS"][i], x + 38, 746, 40, c)
+		x += 82.0 + h._w(h.big, ["BARE", "GRAFTED", "FOCUS"][i], 40)
+	h._box(120, 871, 760.0 * _out(_ramp(u, 0.25, 0.4)), 2.5, Color(INK, al))
+	for i in 6:
+		var gx := 183.0 + i * 127.0
+		var ga := _ramp(u, 0.28 + i * 0.03)
+		var on := clampf(1.0 - absf(gun_k - i), 0.0, 1.0)
+		_diamond(gx, 872, 9.0 * _out(ga) * al, INK)
+		_tx(h.big, g.weapons.WPN[i].name, gx, 926, 28, Color(INK, ga * lerpf(0.6, 1.0, on)), 1)
+	_diamond(183.0 + gun_k * 127.0, 872, 21.0 * a * al, RED)
+	_foot(120, [["lr", "lr", "Change gun"], ["X", "A", "Fly"], ["Esc", "B", "Back"]], INK, _ramp(u, 0.4))
+
+func _options(u: float) -> void:
+	var a := _ramp(u, 0.18)
+	_ln("OPTIONS", 120 - (1.0 - _out(a)) * 80.0, 216, 172, Color(PAPER, a))
+	var pick: String = g.menus.OPT_ROWS[g.menus.row]
+	_wrap(OPT_SAY[pick][1], 120 + (1.0 - _out(opt_t / 0.26)) * -40.0, 322, 34, 560, Color(PAPER, a * _ramp(opt_t, 0.0, 0.15)))
+	var y := 62.0
+	for i in g.menus.OPT_ROWS.size():
+		var r: String = g.menus.OPT_ROWS[i]
+		var ra := _ramp(u, 0.2 + i * 0.03)
+		var sx := (1.0 - _out(ra)) * 90.0
+		if OPT_SAY[r][0] != "":
+			y += 34.0
+			_tx(h.lab, OPT_SAY[r][0], 900 + sx, y, 21, Color(RED, ra))
+			y += 2.0
+		y += 66.0
+		var on: bool = i == g.menus.row
+		var k := _out(opt_t / 0.22) if on else 0.0
+		h._box(900, y, 880, 1.5, Color(PAPER, 0.16 * ra * al))
+		if on:
+			h._box(900, y - 3, 880.0 * k, 5, Color(RED, ra * al))
+			_diamond(862, y - 31, 13.0 * k * al, RED)
+		_tx(h.big, r, 900 + 22.0 * k + sx, y - 14, 42, Color(PAPER, ra * (1.0 if on else 0.82)))
+		var ar := Color(RED, al * ra)
+		if r == "MUSIC" or r == "EFFECTS":
+			var n: int = g.menus.music_vol if r == "MUSIC" else g.menus.sfx_vol
+			for j in 10:
+				var cx := 1472.0 + j * 26.0 + sx
+				h._poly([[cx + 5, y - 48], [cx + 24, y - 48], [cx + 19, y - 18], [cx, y - 18]], Color(PAPER, ra * al * (1.0 if j < n else 0.2)))
+			if on:
+				_tri(1446, y - 33, 10, -1, 0, ar)
+				_tri(1762, y - 33, 10, 1, 0, ar)
+		elif r != "BACK":
+			var v: String = g.menus._value(r)
+			_tx(h.big, v, 1730 + sx, y - 14, 42, Color(PAPER, ra * (1.0 if on else 0.82)), 2)
+			if on:
+				_tri(1712.0 - h._w(h.big, v, 42), y - 33, 10, -1, 0, ar)
+				_tri(1762, y - 33, 10, 1, 0, ar)
+	# the controls, small, under the rows
+	var ca := _ramp(u, 0.45, 0.3)
+	for i in CONTROLS.size():
+		var cx := 900.0 + (i % 3) * 300.0
+		var cy := 910.0 + (i / 3) * 66.0
+		_tx(h.lab, CONTROLS[i][0], cx, cy, 16, Color(RED, ca))
+		_tx(body, CONTROLS[i][1], cx, cy + 25, 19, Color(PAPER, ca * 0.8))
+	_foot(120, [["lr", "lr", "Change"], ["Esc", "B", "Back"]], PAPER, _ramp(u, 0.4))
+
+func _scores(u: float) -> void:
+	var a := _ramp(u, 0.18)
+	_ln("TOP TEN", 120 - (1.0 - _out(a)) * 80.0, 216, 172, Color(PAPER, a))
+	var i0: int = g.menus.view_weapon
+	var nw: float = h._w(h.big, g.weapons.WPN[i0].name, 96)
+	_tri(136, 332, 17, -1, 0, Color(PAPER, a * al))
+	_tx(h.big, g.weapons.WPN[i0].name, 350, 372, 88, Color(PAPER, a * _ramp(page_t, 0.0, 0.15)), 1)
+	_tri(564, 332, 17, 1, 0, Color(PAPER, a * al))
+	var list: Array = g.menus._top_for(i0)
+	var me: int = g.menus.mark if i0 == g.menus.weapon else -1
+	var note := "New score rule" if g.menus._key(i0).ends_with("o") else ""
+	if me >= 0 and me < list.size():
+		note = "Nobody has gone higher" if me == 0 else "%s short of %s" % [h.commas(list[me - 1].s - list[me].s), "first" if me == 1 else "number %d" % me]
+	if note != "": _tx(body, note, 124, 430, 34, Color(PAPER, a), 0, 4.0)
+	if list.is_empty(): _ln("NO RUNS YET", 930, 200, 74, Color(PAPER, a * 0.6))
+	var y := 96.0
+	for i in list.size():
+		var r: Dictionary = list[i]
+		var hh := 112.0 if i == 0 else 82.0
+		var ra := minf(_ramp(u, 0.2 + i * 0.03), _ramp(page_t, i * 0.02, 0.16))
+		var sx := (1.0 - _out(ra)) * 120.0
+		if i == me: h._poly([[884, y + 2], [1846, y + 2], [1826, y + hh - 4], [864, y + hh - 4]], Color(RED, ra * al))
+		else: h._box(930, y + hh - 2, 870, 1.5, Color(PAPER, 0.16 * ra * al))
+		var base := y + hh * 0.5 + (28.0 if i == 0 else 17.0)
+		_tx(h.big, str(i + 1), 930 + sx, base, 34, Color(PAPER, ra * (1.0 if i == me else 0.62)))
+		_tx(h.big, r.n, 1000 + sx, base, 74 if i == 0 else 46, Color(PAPER, ra))
+		if r.c: _tx(body, "Clear", (1170 if i == 0 else 1130) + sx, base, 24, Color(PAPER, ra * (1.0 if i == me else 0.62)))
+		_tx(h.big, h.commas(r.s), 1800 + sx, base, 78 if i == 0 else 46, Color(PAPER, ra), 2)
+		y += hh
+	_foot(930, [["lr", "lr", "Gun"], ["X", "A", "Go on"] if g.menus.then_reload else ["Esc", "B", "Back"]], PAPER, _ramp(u, 0.5))
+
+func _bounties(u: float) -> void:
+	var a := _ramp(u, 0.18)
+	_ln("BOUNTIES", 120 - (1.0 - _out(a)) * 80.0, 216, 172, Color(INK, a))
+	var n: int = g.menus.bounties.stars()
+	_wrap("%s of five met on this contract." % ["None", "One", "Two", "Three", "Four", "All"][n] if n < 5 else "All five met on this contract.", 124, 340, 36, 250, Color(INK, a * 0.75))
+	var y := 110.0
+	for i in g.menus.bounties.GOALS.size():
+		var q: Dictionary = g.menus.bounties.GOALS[i]
+		var ra := _ramp(u, 0.2 + i * 0.05)
+		var sx := (1.0 - _out(ra)) * 120.0
+		var on: bool = g.menus.bounties.has(q.id)
+		_star(926 + sx, y + 62, 24.0 * _out(ra), on, Color(RED, ra * al))
+		_tx(h.big, q.name, 976 + sx, y + 60, 46, Color(INK, ra))
+		_tx(body, q.desc, 976 + sx, y + 94, 26, Color(INK, ra * 0.75))
+		var pr: String = g.menus.bounties.progress(g, q.id)
+		_tx(h.big, "Met" if on else (_nice(pr).replace("/", "of").replace(" wiped", "") if pr != "" and not pr.begins_with("inside") else "Not yet"), 1780 + sx, y + 58, 34, Color(RED, ra), 2)
+		h._box(900, y + 128, 880, 1.5, Color(INK, 0.22 * ra * al))
+		y += 130.0
+	_foot(120, [["Esc", "B", "Back"]], INK, _ramp(u, 0.4))
+
+func _star(x: float, y: float, s: float, on: bool, c: Color) -> void:
+	if s < 2.0: return
+	var pts := PackedVector2Array()
+	for i in 9:
+		var q := Vector2.from_angle(-PI / 2.0 + i * PI / 4.0) * (s if i % 2 == 0 else s * 0.38)
+		pts.append(h._at(x + q.x, y + q.y))
+	if on: h.ci.draw_colored_polygon(pts.slice(0, 8), c)
+	h.ci.draw_polyline(pts, c, 3.0 * h.k, true)
+
+func _names(u: float) -> void:
+	if nm.is_empty(): return
+	var a := _ramp(u, 0.18)
+	var sx := (1.0 - _out(a)) * -80.0
+	_ln("NEW HIGH", 132 + sx, 216, 172, Color(PAPER, a), 0, 8.0)
+	_ln("SCORE", 116 + sx, 388, 172, Color(PAPER, a), 0, 8.0)
+	h._num(h.commas(nm.s), 1010, 246, 150, Color(PAPER, a * al))
+	for i in 3:
+		var x := 1010.0 + i * 240.0
+		var on: bool = i == int(nm.i)
+		var ra := _ramp(u, 0.26 + i * 0.05)
+		var c := Color(PAPER, ra * al * (1.0 if on else 0.42))
+		var slide: float = (1.0 - _out(nm_t[i] / 0.18)) * 70.0 * nm_d[i]
+		_tx(h.big, g.menus.NAME_CH[nm.ch[i]], x + 105.0, 660.0 + slide, 276, Color(c, c.a * _ramp(nm_t[i], 0.0, 0.1)), 1)
+		h._box(x, 700, 211, 12, Color(RED if on else PAPER, c.a if on else c.a * 0.6))
+		var bob := 5.0 * sin(t * 6.0) if on else 0.0
+		_tri(x + 105, 342 - bob, 18, 0, -1, c)
+		_tri(x + 105, 772 + bob, 18, 0, 1, c)
+	_foot(1010, [["ud", "ud", "Letter"], ["lr", "lr", "Move"], ["Enter", "A", "Keep" if int(nm.i) == 2 or Input.get_connected_joypads().is_empty() else "Next"]], PAPER, _ramp(u, 0.4))
+	if Input.get_connected_joypads().is_empty(): _tx(body, "Or just type your three letters", 1010, 958, 28, Color(PAPER, _ramp(u, 0.4) * 0.75))
+
+func _wrap(s: String, x: float, y: float, size: float, w: float, c: Color) -> void:
+	var line := ""
+	for q in s.split(" "):
+		if line != "" and h._w(body, line + " " + q, size) > w:
+			_tx(body, line, x, y, size, c)
+			y += size * 1.35
+			line = q
+		else: line = q if line == "" else line + " " + q
+	_tx(body, line, x, y, size, c)
 
 # ---------------------------------------------------------------- helpers
 # the covers' leaning capitals: baseline at x, y
@@ -113,28 +564,7 @@ func _pause(field: Rect2) -> void:
 	var a := clampf((t - 0.16) / 0.2, 0.0, 1.0)
 	var s := (1.0 - _out((t - 0.16) / 0.3)) * -70.0
 	_lean("PAUSED", 132 + s, 212, 160, Color(PAPER, a))
-	# the rail, and its token riding to the picked row
-	var pts := PackedVector2Array()
-	for i in 33:
-		var u := i / 32.0
-		pts.append(h._at(_rail(u), 268 + 640 * u))
-	h.ci.draw_polyline(pts, Color(RED, a), 3.5 * h.k, true)
-	var rows: Array = g.menus.PAUSE_ROWS
-	for i in rows.size():
-		var near := clampf(1.0 - absf(row_k - i), 0.0, 1.0)
-		var y := 372.0 + i * 96.0 + 26.0 * clampf(i - row_k, 0.0, 1.0)
-		var ra := clampf((t - 0.2 - i * 0.035) / 0.18, 0.0, 1.0)
-		var x := _rail((y - 288.0) / 640.0) + 44.0 + 34.0 * near - (1.0 - _out(ra)) * 60.0
-		var w := _lean(rows[i], x, y, 62.0 + 16.0 * near, Color(PAPER.lerp(Color.WHITE, near * 0.5), ra * lerpf(0.66, 1.0, near)))
-		if near > 0.0:
-			# the picked name is cut through, like the title's own letters
-			var cy := y - 36.0
-			h.ci.draw_line(h._at(x - 10, cy + 9), h._at(x - 10 + (w + 34) * near, cy - 9), INK, 5.0 * h.k, true)
-			h._txt(h.lab, SAY.get(rows[i], ""), x, y + 32, 19, Color(PAPER, near * ra))
-	var ty := 372.0 + row_k * 96.0 - 24.0
-	var tc: Vector2 = h._at(_rail((ty + 24.0 - 288.0) / 640.0), ty)
-	var d: float = 17.0 * h.k * _out((t - 0.2) / 0.3)
-	if d > 0.5: h.ci.draw_colored_polygon(PackedVector2Array([tc + Vector2(0, -d * 1.25), tc + Vector2(d, 0), tc + Vector2(0, d * 1.25), tc + Vector2(-d, 0)]), RED)
+	_rows(g.menus.PAUSE_ROWS, SAY, 372.0, 96.0, 26.0, RED, INK, t)
 	var b := clampf((t - 0.3) / 0.25, 0.0, 1.0)
 	var facts := [[h.commas(g.score), "score"], [str(g.weapons.gun().name), "gun"], ["%d of 5" % g.menus.bounties.stars(), "bounties"]]
 	for i in facts.size():
