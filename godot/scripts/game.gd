@@ -2152,10 +2152,10 @@ func _tick_score(dt: float) -> void:
 	if buzz_t > 0.0:
 		buzz_t -= dt
 		if buzz_t <= 0.0: buzz_n = 0
-	if chain > 0 and chain_t > 0.0:
+	if chain > 0 and chain_t > 0.0 and not one():      # under the one rule nothing runs out: the count stands until the next throw (Pat, Dec 24 12:06 PM)
 		chain_t -= dt
 		if chain_t <= 0.0:
-			chain = chain - 1 if not one() else 0
+			chain -= 1
 			chain_t = CHAIN_TIME if chain > 0 else 0.0
 
 func atk_bonus(a: Dictionary) -> int:

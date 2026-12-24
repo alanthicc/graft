@@ -90,7 +90,7 @@ func step(dt: float) -> void:
 	mult_k = maxf(0.0, mult_k - dt / 0.28)
 	atk_t += dt
 	if g.chain > _chain: chain_k = 1.0
-	if g.chain < _chain and g.chain == 0 and playing() and (not g.one() or not g.alive):      # under the one rule every throw starts it again
+	if g.chain < _chain and g.chain == 0 and playing() and not g.one():      # under the one rule every throw starts it again, and nothing is lost
 		drop_n = _chain
 		drop_t = 0.0
 	_chain = g.chain
@@ -333,8 +333,11 @@ func _attack(y: float, a: float) -> void:
 		_txt(big, "BONUS LOST", 694, y, 32, Color(0.95, 0.36, 0.36, a), 2, 3.5)
 	else: _num(commas(g.atk_bonus(g.atk)), 694, y, 32, Color(GOLD, a), 2, 3.5)
 
-# the chain, under the ship where you are looking: the arc is the time left to add to it
+# the chain, under the ship where you are looking: the arc is the time left to add to it. Under the one rule there is no time to keep
+# (Pat, Dec 24 12:06 PM: "its making me feel like i need to keep releasing to not lose the chain"): the throw's own count is over the ship,
+# and the panel keeps it until the next throw
 func _chain_arc() -> void:
+	if g.one(): return
 	if g.chain <= 0 or not g.alive or g.clear_t >= 0.0 or g.boss != null and g.boss.d.get("bare", false): return
 	var c: Vector2 = (g.pos + Vector2(-round(g.pan), 0) + g.draw_sk) * 2.0 + Vector2(0, 24)
 	if c.y > 1050.0 and not wide or c.y > 1110.0: return
@@ -342,7 +345,7 @@ func _chain_arc() -> void:
 	var low: bool = g.chain_t < 2.0 and int(g.t * 8.0) % 2 == 0
 	g.draw_arc(c, 118, 0.25 * PI, 0.75 * PI, 32, Color(INK, 0.6), 9.0)
 	g.draw_arc(c, 118, 0.75 * PI - 0.5 * PI * u, 0.75 * PI, 32, Color.WHITE if low else Color(PAPER, 0.85), 4.0)
-	_txt(big, ("%d" if g.one() else "×%d") % g.chain, c.x, c.y + 160, 36.0 + 14.0 * chain_k, PAPER, 1, 3.5)
+	_txt(big, "×%d" % g.chain, c.x, c.y + 160, 36.0 + 14.0 * chain_k, PAPER, 1, 3.5)
 
 # ---------------------------------------------------------------- the side panels (cabinet.gd draws these over the window)
 # field: the playfield on the window. Layout units are 1080 to the window's height, measured out from the field's edges
@@ -385,10 +388,11 @@ func _left(edge: float, w: float, e: float) -> void:
 		var du := drop_t / 0.45
 		_num(str(drop_n), x, 690.0 + du * du * 60.0, 172.0, Color(INK, 1.0 - du), 2)
 	_num(str(g.chain), x, 690, 172.0 * (1.0 + 0.16 * chain_k), PAPER if g.chain > 0 else Color(PAPER, 0.45), 2)
-	var u := clampf(g.chain_t / g.CHAIN_TIME, 0.0, 1.0) if g.chain > 0 else 0.0
-	_box(x - 300, 712, 300, 7, INK)
-	var low: bool = g.chain > 0 and g.chain_t < 2.0 and int(g.t * 8.0) % 2 == 0
-	_box(x - 300.0 * u, 709 if low else 712, 300.0 * u, 13 if low else 7, Color.WHITE if low else PAPER)
+	if not g.one():
+		var u := clampf(g.chain_t / g.CHAIN_TIME, 0.0, 1.0) if g.chain > 0 else 0.0
+		_box(x - 300, 712, 300, 7, INK)
+		var low: bool = g.chain > 0 and g.chain_t < 2.0 and int(g.t * 8.0) % 2 == 0
+		_box(x - 300.0 * u, 709 if low else 712, 300.0 * u, 13 if low else 7, Color.WHITE if low else PAPER)
 	if not g.fever_on:
 		_txt(lab, "Next medal", x, 846, 25, PAPER, 2)
 		_num(commas(g.pickups.BUD_V[g.medal_lv]), x, 940, 86, GOLD, 2)
