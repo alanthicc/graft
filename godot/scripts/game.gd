@@ -654,10 +654,6 @@ func _draw_pause() -> void:
 	menus.draw_rows(menus.PAUSE_ROWS, 310, 1.0)
 	draw_string(font, Vector2(0, 444), "START / ESC TO GO ON   ·   F9 NOTE   ·   Q TO QUIT", HORIZONTAL_ALIGNMENT_CENTER, W, 8, Color(C_HUD, 0.5))
 
-# the note tool reads events first, ahead of its own text box, so Esc and the mouse reach it
-func _input(ev: InputEvent) -> void:
-	if notes != null and notes.active() and notes.input(ev): get_viewport().set_input_as_handled()
-
 func _unhandled_input(ev: InputEvent) -> void:
 	if ev is InputEventKey and menus != null and menus.key(ev): return
 
@@ -886,7 +882,7 @@ func _bind_input() -> void:
 	var keys := {
 		"up": [KEY_UP, KEY_W], "down": [KEY_DOWN, KEY_S], "left": [KEY_LEFT, KEY_A], "right": [KEY_RIGHT, KEY_D],
 		"focus": [KEY_SHIFT], "release": [KEY_X, KEY_K], "pause": [KEY_ESCAPE, KEY_P], "quit": [KEY_Q],
-		"look": [KEY_F2], "back": [KEY_BACKSPACE], "note": [KEY_F9],
+		"look": [KEY_F2], "back": [KEY_BACKSPACE],
 	}
 	var pads := {"focus": [JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER], "release": [JOY_BUTTON_A, JOY_BUTTON_X], "pause": [JOY_BUTTON_START], "quit": [JOY_BUTTON_BACK], "look": [JOY_BUTTON_RIGHT_STICK], "back": [JOY_BUTTON_B],
 		"up": [JOY_BUTTON_DPAD_UP], "down": [JOY_BUTTON_DPAD_DOWN], "left": [JOY_BUTTON_DPAD_LEFT], "right": [JOY_BUTTON_DPAD_RIGHT]}
@@ -948,16 +944,11 @@ func _process(delta: float) -> void:
 		if shot_path != "" and title_t >= shot_at: _save_shot()
 		return
 	if mode != "play": return
-	if notes.active():
-		notes.tick(delta)
-		return
+	if notes.active(): return
 	if menus.view != "" and not paused:
 		menus.tick(delta)
 		bg.tick(delta)
 		queue_redraw()
-		return
-	if Input.is_action_just_pressed("note") and not paused and not autoplay:
-		notes.open()
 		return
 	_look_tick(delta)
 	# the stage song starts with the opening scene, not after it (Pat's notes, Dec 18)
@@ -3725,8 +3716,8 @@ func _lit_lights() -> void:
 # Neo Arcade (shared colour steps) come from tools/godot/make_looks.py. Every sprite changes but bullets, explosions
 # and the painted background; F2 (or the right stick click) cycles them, and the name shows in the corner briefly.
 # OVA and OVA TAPE (Pat, Dec 23) are the Modern art under a filter, shaders/ova.gdshader
-const LOOKS := ["MODERN", "CLASSIC", "NEO ARCADE", "OVA", "OVA TAPE", "WORN TAPE"]      # WORN TAPE is OVA TAPE on the old television (CRT)
-const LOOK_DIR := ["", "classic", "neo", "", "", ""]
+const LOOKS := ["MODERN", "CLASSIC", "NEO ARCADE", "OVA", "OVA TAPE", "WORN TAPE", "COLD TAPE", "COLD WORN TAPE"]      # WORN TAPE is OVA TAPE on the old television (CRT)
+const LOOK_DIR := ["", "classic", "neo", "", "", "", "", ""]
 var ova_layer: CanvasLayer
 var ova_mat: ShaderMaterial
 func set_ova(on: bool, tape: float) -> void:
@@ -3761,7 +3752,8 @@ func set_look(i: int) -> void:
 	look = posmod(i, LOOKS.size())
 	look_t = 2.5
 	set_ova(look >= 3, 1.0 if look >= 4 else 0.0)
-	set_crt(menus.crt or look == 5 or OS.get_cmdline_user_args().has("--crt"))
+	if ova_mat != null: ova_mat.set_shader_parameter("cold", 1.0 if look >= 6 else 0.0)
+	set_crt(menus.crt or look in [5, 7] or OS.get_cmdline_user_args().has("--crt"))
 	var d: String = LOOK_DIR[look]
 	for k in dims:
 		var p := "res://art/%s.png" % k
@@ -4299,7 +4291,6 @@ func _draw() -> void:
 		# Flashes SOFT in the options draws the white at half strength; what it clears is the same
 		draw_rect(Rect2(0, 0, W, H), Color(1, 1, 1, minf(1.0, flash) * menus.flash_k()))
 	if up == "": menus.draw()
-	notes.draw()
 	if perf != null: perf.draw()
 	if review: _draw_review()
 

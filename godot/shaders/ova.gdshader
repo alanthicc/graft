@@ -9,6 +9,7 @@ uniform sampler2D screen : hint_screen_texture, filter_nearest;
 uniform sampler2D soft : hint_screen_texture, filter_linear;
 uniform float tape = 0.0;
 uniform float tick = 0.0;
+uniform float cold = 0.0;                // Pat, Dec 24: the tape "without whatever is making things yellowish": no street light, no warm bleed
 
 const vec3 LUM = vec3(0.299, 0.587, 0.114);
 
@@ -53,10 +54,10 @@ void fragment() {
 	g = mix(vec3(dot(g, LUM)), g, mix(0.80, 1.12, smoothstep(0.25, 0.55, sat)));
 	g += (1.0 - clamp(v * 2.2, 0.0, 1.0)) * vec3(0.0, 0.016, 0.026);
 	float hi = clamp((v - 0.45) * 1.8, 0.0, 1.0) * (1.0 - smoothstep(0.86, 1.0, L));
-	g *= 1.0 + hi * vec3(0.13, 0.0, -0.17);
+	g *= 1.0 + hi * mix(vec3(0.13, 0.0, -0.17), vec3(-0.02, 0.0, 0.05), cold);
 	if (tape > 0.0) {
 		vec2 d = (SCREEN_UV - vec2(0.15, 1.02)) / vec2(0.75, 0.42);
-		g += tape * exp(-dot(d, d)) * vec3(0.20, 0.085, 0.05) * (1.0 - clamp(L * 3.0, 0.0, 0.7));
+		g += tape * exp(-dot(d, d)) * mix(vec3(0.20, 0.085, 0.05), vec3(0.05, 0.07, 0.13), cold) * (1.0 - clamp(L * 3.0, 0.0, 0.7));
 	}
 	g = mix(g, c, smoothstep(0.93, 0.995, L));      // white is white: hearts of light, and every full flash
 	vec3 o = mix(g, c, k);
@@ -67,7 +68,7 @@ void fragment() {
 			float r = (i % 2 == 0) ? 7.0 : 15.0;
 			b += max(texture(soft, SCREEN_UV + vec2(cos(a), sin(a)) * px * r).rgb - 0.62, 0.0);
 		}
-		o += tape * b / 12.0 * vec3(0.85, 0.42, 0.36);
+		o += tape * b / 12.0 * mix(vec3(0.85, 0.42, 0.36), vec3(0.50, 0.50, 0.58), cold);
 		vec2 cell = floor(FRAGCOORD.xy * 0.5);
 		o += tape * (hash(cell + vec2(tick * 37.0, tick * 91.0)) - 0.5) * 0.075;
 	}

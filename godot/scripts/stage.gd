@@ -68,17 +68,24 @@ func later(dt: float, fn: Callable) -> void:
 func flow() -> bool: return g.fever_on
 
 var idle := 0.0
+# Pat, Dec 24 4:16 PM: "Long stretch still where nothing spawned or no bullets spawned". It goes by what is coming at you, not by whether
+# the screen is empty: one ship that has already fired used to keep the clock waiting. Thin for a moment: the next wave comes now
+const THIN := 34
 func _hurry(dt: float) -> float:
-	if hold_timeline or stage_t > 92.7: return 0.0
+	if hold_timeline or stage_t > 89.7 or g.mercy_t > 0.0:
+		idle = 0.0
+		return 0.0
+	var big := 0.0
 	for f in g.foes:
-		if not f.dead and not f.gone and not f.cache and f.y > -30.0 and not f.invuln: 
-			idle = 0.0
-			return 0.0
+		if not f.dead and not f.gone and f.big and not f.cache and f.y > -40.0 and f.t < f.hold: big += maxf(f.heavy, 0.34)
 	var ink := 0
 	for b in g.shots:
-		if b.y < 560.0: ink += 1
-	idle = idle + dt if ink < 12 else 0.0
-	return dt * 5.0 if idle > 0.15 else 0.0
+		if b.y > -20.0 and b.y < 520.0: ink += 1
+	idle = idle + dt if ink < THIN else 0.0
+	if idle < 0.35: return 0.0
+	pop_quiet = 0.0
+	pop_t = minf(pop_t, 0.25)
+	return dt * (5.0 if big < 0.3 else 1.5)
 
 var picked := false
 func _pick() -> void:                  # on the run's first step: High Orbit, or a new stage
@@ -106,7 +113,8 @@ func tick(dt: float) -> void:
 		return
 	_popcorn(dt)
 	if hold_timeline: return
-	if not _gate_wait(dt): stage_t += dt + _hurry(dt)
+	var rush := _hurry(dt)
+	if rush > 0.0 or not _gate_wait(dt): stage_t += dt + rush
 	while ev_i < events.size() and events[ev_i].t <= stage_t:
 		var ev = events[ev_i]
 		ev_i += 1
