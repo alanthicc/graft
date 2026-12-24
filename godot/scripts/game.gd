@@ -1350,6 +1350,8 @@ var FV := {"graft": 0.025,             # sickness per graft (a laser's edge too)
 	"strain": 1.0,                       # 1 = the infection takes hold: see strain below
 	"big_look": 2.0,                     # the big slow bullets' look, see _big_px
 	"adm_storm": 1.0,                    # the Admiral's fight as a bullet hell in his own hand (family/admiralStorm.gd); 0 = his phrases
+	"swarm": 1.0,                        # squads write one drawing together, and the gates (stage.gd chorus, gates); 0 = one aimed seed a ship
+	"size": 1.0,                         # Pat's idea, Dec 23: a big bullet grafts 2 plates, a giant 3. 6 paired games: as many deaths and as many Overgrowths as without
 	"flow": 1.0,                         # one take: nothing before the last boss stops the stage (Pat, Dec 23); 0 = it halts for the Gunship and the Ossuary
 	"storm": 1.0,                        # the Gunship's fight as a bullet hell (family/gunshipStorm.gd); 0 = the helix duel
 	"vice": 1.0,                         # one late row of spearheads closes two walls of ink on you (stage.gd vice); 0 = the hand
@@ -2658,6 +2660,8 @@ func _tick_shots(dt: float) -> void:
 				if add_plate(b.x, b.y):
 					if fever_on:
 						if close and FV.shave_n > 1: add_plate(b.x, b.y, false)
+						if FV.size > 0.0 and b.look in [40, 41]:
+							for z in b.look - 39: add_plate(b.x, b.y, false)
 						_fever_graft(b.x, b.y, close)
 					shaving = false
 					continue

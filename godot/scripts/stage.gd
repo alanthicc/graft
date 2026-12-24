@@ -97,6 +97,9 @@ func tick(dt: float) -> void:
 		var ev = events[ev_i]
 		ev_i += 1
 		if ev.get("section") != null: section = ev.section
+		if flow() and g.FV.swarm > 0.0 and absf(ev.t - 77.2) < 0.05:      # the pods and the pair here give way to the gates
+			gates()
+			continue
 		for s in ev.spawns:
 			var fn: String = s.fn
 			var args: Array = s.args
@@ -280,7 +283,7 @@ func _popcorn(dt: float) -> void:
 	if small > 9:
 		pop_t = 0.4
 		return
-	pop_t = 1.6
+	pop_t = 1.6 if not chorus() else 1.35
 	var q = POP_SEQ[pop_n % POP_SEQ.size()]
 	pop_n += 1
 	var s: int = q[1]
@@ -327,6 +330,23 @@ func flier(path: Callable, dur: float, wait: float = 0.0, fire_at: float = -1.0,
 		if s > dur: e.gone = true
 	return f
 
+# SQUADS DRAW TOGETHER (Dec 23, FV.swarm). A squad used to fire one aimed seed a ship and leave: about 5 pink on screen for the first half
+# minute, and then the storm out of nowhere. Now each formation writes one small drawing in round seeds, and it is the shape the squad
+# flies in: a V falls as a chevron, a sweep drags a curtain, a loop throws a spiral, two that cross leave a net. Light at first, thicker
+# by the Gunship, thickest before the last boss. Beside a big ship they hold their fire: that is its page
+func chorus() -> bool: return flow() and g.FV.swarm > 0.0 and g.boss == null and not hold_timeline
+func tier() -> int: return 0 if stage_t < 12.0 else (1 if stage_t < 46.0 else 2)
+
+func _write_as(f, from: float, till: float, gap: float, put: Callable) -> void:
+	var up: Callable = f.upd
+	f.d["wr"] = from
+	f.upd = func(e, dt):
+		up.call(e, dt)
+		var s: float = e.t - float(e.d.get("wait0", 0.0))
+		if s < e.d.wr or s > till: return
+		e.d.wr += gap
+		if in_view(e.x, e.y, -30.0) and g.pos.y - e.y > 60.0: put.call(e, s)
+
 # the popcorn diver: rush in on an eased curve, brake and fire one aimed seed, peel off sideways.
 # Diver v1 (Codex's Foundry package, lab 87854cac, Modern atlas; Pat locked the mask and swept wings) draws the
 # diver, loop and sweep squadrons as bio_dv_k0..6, and (Pat's notes, Dec 18: "old enemy art") every other small
@@ -359,7 +379,10 @@ func diver(x0: float, tx: float, ty: float, dir: float, delay: float):
 			if not e.d.shot and u > 0.7:
 				e.d.shot = true
 				var m := ff_muzzle(e)
-				g.fire(m.x, m.y, g.aim(m.x, m.y), 110.0, false, 0)
+				if chorus():      # one angle for the whole V, a file from each ship: it falls as one chevron
+					var ca: float = PI / 2.0 + clampf(g.aim(tx, 160.0) - PI / 2.0, -0.35, 0.35) if e.d.get("va") == null else e.d.va
+					for r in 3 + tier(): g.fire(m.x - cos(ca) * 13.0 * r, m.y - sin(ca) * 13.0 * r, ca, 108.0, false, 0)
+				else: g.fire(m.x, m.y, g.aim(m.x, m.y), 110.0, false, 0)
 		else:
 			var a := minf(1.0, (u - 0.95) * 2.0)
 			e.d.vx += dir * 900.0 * dt * a
@@ -376,7 +399,8 @@ func diver_v(cx: float, n: int, side: float) -> void:
 	for i in n:
 		var k := i - h
 		var off := k * 42.0
-		_join(diver(cx + off * 1.5 + side * 70.0, cx + off, 205.0 - absf(k) * 24.0, (side if side != 0 else 1.0) if k == 0 else signf(k), absf(k) * 0.07), fm)
+		var dv = _join(diver(cx + off * 1.5 + side * 70.0, cx + off, 205.0 - absf(k) * 24.0, (side if side != 0 else 1.0) if k == 0 else signf(k), absf(k) * 0.07), fm)
+		if chorus(): dv.d["va"] = PI / 2.0 + clampf(g.aim(cx, 205.0) - PI / 2.0, -0.4, 0.4)
 
 func sweep_line(side: float, n: int, y0: float) -> void:
 	n += heat_extra(n)
@@ -389,9 +413,13 @@ func sweep_line(side: float, n: int, y0: float) -> void:
 		var path := func(s: float) -> Vector2:
 			var u := minf(1.0, s / D)
 			return Vector2(xa + (xc - xa) * (u * (1.15 - 0.15 * u)), y0 + 120.0 * sin(PI * u) - 30.0 * u)
-		var f = flier(path, D, 0.9 + i * 0.17, maxf(0.05, 1.45 - 0.17 * i), seed_down(90.0))
+		var sing := chorus()
+		var f = flier(path, D, 0.9 + i * 0.17, -1.0 if sing else maxf(0.05, 1.45 - 0.17 * i), seed_down(90.0))
 		f.key = DIVER_KEY
 		_join(f, fm)
+		if sing:                        # the curtain: it hangs off their path and falls straight
+			f.d["wait0"] = 0.9 + i * 0.17
+			_write_as(f, 0.35, 2.6, 0.42 - 0.07 * tier(), func(e, _s): g.fire(e.x, e.y + 12.0, PI / 2.0, 92.0, false, 0))
 
 func loop_chain(x: float, n: int, dir: float) -> void:
 	n += heat_extra(n)
@@ -411,9 +439,13 @@ func loop_chain(x: float, n: int, dir: float) -> void:
 		var w := s - T1 - T2
 		return Vector2(x + dir * w * 60.0, cy - w * 420.0)
 	for i in n:
-		var f = flier(path, T1 + T2 + 1.2, i * 0.2, T1 + T2 * 0.25, seed_aim(112.0))
+		var sing := chorus()
+		var f = flier(path, T1 + T2 + 1.2, i * 0.2, -1.0 if sing else T1 + T2 * 0.25, seed_aim(112.0))
 		f.key = DIVER_KEY
 		_join(f, fm)
+		if sing:                        # the spiral: thrown off the outside of the loop as they go round it
+			f.d["wait0"] = i * 0.2
+			_write_as(f, T1 + 0.1, T1 + T2, 0.27 - 0.04 * tier(), func(e, _s): g.fire(e.x, e.y, atan2(e.y - cy, e.x - (x - dir * r)), 86.0, false, 0))
 
 func cross_pair(n: int) -> void:
 	n += heat_extra(n)
@@ -426,7 +458,12 @@ func cross_pair(n: int) -> void:
 			var path := func(q: float) -> Vector2:
 				var u := q / 2.2
 				return Vector2(bez(xa, xm, xb, u), bez(-40.0, 300.0, 400.0, u))
-			_join(flier(path, 2.2, i * 0.18 + (0.09 if s > 0 else 0.0), 0.95, seed_aim(110.0)), fm)
+			var sing := chorus()
+			var f = _join(flier(path, 2.2, i * 0.18 + (0.09 if s > 0 else 0.0), -1.0 if sing else 0.95, seed_aim(110.0)), fm)
+			if sing:                    # the net: two seeds down and out, both ways, so the two files knit
+				f.d["wait0"] = i * 0.18 + (0.09 if s > 0 else 0.0)
+				_write_as(f, 0.35, 1.5, 0.36 - 0.05 * tier(), func(e, _s):
+					for k in [-1.0, 1.0]: g.fire(e.x, e.y + 10.0, PI / 2.0 + k * 0.38, 90.0, false, 0))
 
 # THE LONG RIDE, Fever only (ChatGPT's pick of encounter, Muse's timing; the trial keeps the plain braid with Fever off or --fv=ride:0).
 # One question: throw now, or ride to the end? Two Divers a side lead and write as they fly: their two strokes fall as one braid you
@@ -718,6 +755,54 @@ func spear(x: float, o: Dictionary):
 				var m2 := at(e, "bio_r4", u * SP_S, 122 * SP_S)
 				g.fire(m2.x, m2.y, g.aim(m2.x, m2.y), 230.0, true, 3)
 	return f
+
+# THE GATES (Pat, Dec 23: red bars never again across a pattern, but "if you want to craft an encounter with dozens of them thats fine").
+# This is that encounter, and there is nothing else in it. Five spearheads in line write one red bar together, twenty-eight times, each
+# with a door a little further along than the last: a red canyon that winds down the screen, with a thread of seeds to follow through it.
+# A throw does not clear red, so you fly it. Kill a ship and its fifth of every bar is gone: open the wall, or thread the door
+const GATE_N := 28
+const GATE_DT := 0.37
+func gates() -> void:
+	hold_timeline = true
+	var fm := form(5, "WING", 400)
+	var ships: Array = []
+	for i in 5:
+		var w := i * 90.0
+		var t0: float = g.t + 1.3
+		var f = _join(spear(180.0 + (w - 180.0) / 1.504, {"ty": 96.0 - absf(i - 2) * 12.0, "hp": 85.0, "hold": 2.0 + GATE_N * GATE_DT, "hand": {"at": t0}}), fm)
+		ships.append(f)
+	for k in GATE_N:
+		later(1.4 + k * GATE_DT, func():
+			if g.mercy_t > 0.0: return
+			var d := 180.0 + 96.0 * sin(k * 0.40) + 34.0 * sin(k * 0.17 + 1.0)
+			var half := lerpf(56.0, 42.0, float(k) / GATE_N)
+			var v: float = 118.0 / (1.0 + float(g.FV.speed) * g.heat)
+			for i in 5:
+				var f = ships[i]
+				if f.dead or f.gone: continue
+				var lo := i * 90.0 - 45.0 if i > 0 else -92.0
+				var hi := i * 90.0 + 45.0 if i < 4 else 452.0
+				var x := ceilf(lo / 15.0) * 15.0
+				while x < hi:
+					if absf(x - d) > half:
+						var b = g.fire(x, 150.0, PI / 2.0, v, true, 30)
+						if b != null:
+							b.face = 0.0
+							b.seq = int(x / 15.0) + k * 3
+							b.life = 14.0
+							b.wait = 0.0
+					x += 15.0
+			g.fire(d, 150.0, PI / 2.0, v, false, 0))
+	_gates_over(ships, g.t + 1.4 + GATE_N * GATE_DT + 0.8)
+
+# shoot all five and it is over there and then: the stage never waits on a clock for you
+func _gates_over(ships: Array, till: float) -> void:
+	if over: return
+	var up := ships.filter(func(f): return not f.dead and not f.gone)
+	if up.is_empty() or g.t >= till:
+		hold_timeline = false
+		return
+	later(0.2, func(): _gates_over(ships, till))
 
 func spear_row(n: int) -> void:
 	if n <= 0: n = 4

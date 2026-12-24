@@ -107,3 +107,16 @@ This is not a rhythm game. The music follows the fight; the player never has to 
 - Strokes are alive: ink runs through the shape, swells, pulses; a shape never just slides down the screen like a sticker.
 - The writing suits the writer. What a ship is made of and how it fights decide its hand. Pat turned down a flower on the Gunship.
 - Not everywhere: use it where it makes the moment, and leave quiet round it. See `scripts/family/helixGunship.gd` (ink, _helix) and the figure fields on `Shot` in game.gd.
+
+## Where the game is going (Pat, Dec 23; built on `trial/fever`)
+
+A true bullet hell. "The screen is filled with patterns and shapes of bullets of different sizes and you are weaving and dodging and shooting
+and the music is building, and you're caught in that one moment you dont think you escape and you clear the screen ... and you're right back again."
+The look: a dark 90s OVA (Akira, Cyber City Oedo); enemies in the vein of Zeiram.
+- One take: nothing before the last boss stops the stage. A big ship is an enemy in the stream: no alarm, name card, bar or silence.
+- Many and slow: it looks impossible and it is not. Never answer "too easy" with fast aimed shots.
+- Each enemy has a small handwriting of its own; never the whole palette. Gunship: ink and halos. Ossuary: bone ribs, round seeds. Admiral: rice,
+  red lances, searchlights. Squads: round seeds, in the shape they fly. Kept for later stages: the cell bullet (`FV.big_look` 3).
+- No red bars across a pattern. Dozens of them as an encounter of their own is fine (`stage.gd` `gates()`).
+- Pink and red must make you choose: a full shell eats no more pink, a ring throw spares red, only Overgrowth clears everything.
+- Work big: one bold version of a moment Pat names, that he would notice in ten seconds. Not a string of tuning passes.
