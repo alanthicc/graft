@@ -12,8 +12,9 @@ const HANG_MAX := 3.0
 const STILL := 0.7
 const INHALE := 1.9                    # the rest of the hang is the moment at the top
 const MOUTH := Vector2(180.0, -90.0)   # it is breathed out from up here, so the gaps open on the way down
-const RUSH := 330.0
+const RUSH := 310.0
 const DRIFT := 120.0
+const SLIP := 13.0
 
 func spawn(st, a: Array) -> void:
 	var g = st.g
@@ -113,8 +114,8 @@ func _lock(st, s: Dictionary) -> void:
 				g.shock(g.pos.x, g.pos.y, 2.4, 1.1)
 				g.shake = maxf(g.shake, 0.8)
 			else: _exhale(st, s)
-			st.later(1.6 if thrown else 0.75, func(): s.go = true)
-			_leave(st, s, 1.8 if thrown else 1.6), _inhale.bind(st, s)))
+			st.later(1.6 if thrown else 1.3, func(): s.go = true)
+			_leave(st, s, 1.8), _inhale.bind(st, s)))
 
 func _inhale(at: float, _dt: float, st, s: Dictionary) -> void:
 	var u := clampf((at - STILL) / INHALE, 0.0, 1.0)
@@ -129,8 +130,13 @@ func _inhale(at: float, _dt: float, st, s: Dictionary) -> void:
 	s.br = e
 	for q in s.air:                         # lower ones have further to come: the whole cloud is drawn up and in
 		var b = q[0]
-		b.y -= (26.0 + 0.24 * maxf(0.0, q[1])) * d
+		b.y -= (30.0 + 0.32 * maxf(0.0, q[1])) * d
 		b.x -= (b.x - 180.0) * 0.20 * d
+		# the air flows round you: what rises from below slides by just outside the heart, near enough to graft, and never through it
+		var o: Vector2 = Vector2(b.x, b.y) - st.g.pos
+		if o.length_squared() < SLIP * SLIP:
+			var side := 1.0 if o.x >= 0.0 else -1.0
+			b.x = st.g.pos.x + side * sqrt(maxf(0.0, SLIP * SLIP - o.y * o.y))
 
 func _exhale(st, s: Dictionary) -> void:
 	var g = st.g
@@ -144,12 +150,15 @@ func _exhale(st, s: Dictionary) -> void:
 		b.vy = sin(a) * 20.0
 		b.av = 0.0
 		b.acc = 0.0
-		st.later(0.34 * (1.0 - k), func():
+		# the ones already on top of you go last and gather speed slower: a rush you can see coming, never one from inside your ring
+		var near: bool = Vector2(b.x, b.y).distance_to(g.pos) < 140.0
+		var w: float = 0.34 * (1.0 - k) + (0.30 if near else 0.0)
+		st.later(w, func():
 			b.life = maxf(b.life, 6.0)
 			b.mins = 20.0
 			b.maxs = RUSH * (0.80 + 0.30 * k)      # the front of the breath is the fastest, so it stretches as it comes
-			b.acc = 1100.0)
-		st.later(0.34 * (1.0 - k) + 0.62, func():
+			b.acc = 420.0 if near else 900.0)
+		st.later(w + 0.70, func():
 			b.mins = DRIFT
 			b.acc = -300.0)
 	for i in 24:

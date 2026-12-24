@@ -67,7 +67,7 @@ func flow() -> bool: return g.fever_on
 
 var idle := 0.0
 func _hurry(dt: float) -> float:
-	if hold_timeline or stage_t > 89.0: return 0.0
+	if hold_timeline or stage_t > 92.7: return 0.0
 	for f in g.foes:
 		if not f.dead and not f.gone and not f.cache and f.y > -30.0 and not f.invuln: 
 			idle = 0.0
@@ -471,19 +471,19 @@ func cross_pair(n: int) -> void:
 const RIDE_IN := 2.3                   # s after the lead when the pack enters
 # Pat, Dec 23, playing: "Few seconds of nothing happening before the Warden". The ride used to hold the stage 6.6 s even when both writers
 # were already dead. Now the stage goes on once the writers are gone and little of their ink is left, and the Warden follows straight away
-func _ride_over(till: float) -> void:
+func _ride_over(till: float, few: int = 14, quiet: float = 1.0) -> void:
 	if over or not hold_timeline: return
 	var busy := false
 	for f in g.foes:
 		if not f.dead and not f.gone and not f.cache: busy = true
 	var ink := 0
 	for b in g.shots:
-		if not b.red: ink += 1
-	if (busy or ink > 14) and g.t < till:
-		later(0.1, func(): _ride_over(till))
+		if not b.red and in_view(b.x, b.y): ink += 1
+	if (busy or ink > few) and g.t < till:
+		later(0.1, func(): _ride_over(till, few, quiet))
 		return
 	hold_timeline = false
-	pop_quiet = maxf(pop_quiet, 1.0)
+	pop_quiet = maxf(pop_quiet, quiet)
 	for i in range(ev_i, events.size()):
 		var tw := false
 		for sp in events[i].spawns:
@@ -728,21 +728,23 @@ func spear(x: float, o: Dictionary):
 # A throw does not clear red, so you fly it. Kill a ship and its fifth of every bar is gone: open the wall, or thread the door
 const GATE_N := 28
 const GATE_DT := 0.37
+# Pat, Dec 24, playing: "Long stretch of time where these guys or the red bar pattern was not coming on screen". The first bars now fall
+# fast and settle, and with two ships or fewer left the stage goes on under them
 func gates() -> void:
 	hold_timeline = true
 	var fm := form(5, "WING", 400)
 	var ships: Array = []
 	for i in 5:
 		var w := i * 90.0
-		var t0: float = g.t + 1.3
+		var t0: float = g.t + 0.8
 		var f = _join(spear(180.0 + (w - 180.0) / 1.504, {"ty": 96.0 - absf(i - 2) * 12.0, "hp": 85.0, "hold": 2.0 + GATE_N * GATE_DT, "hand": {"at": t0}}), fm)
 		ships.append(f)
 	for k in GATE_N:
-		later(1.4 + k * GATE_DT, func():
+		later(0.9 + k * GATE_DT, func():
 			if g.mercy_t > 0.0: return
 			var d := 180.0 + 96.0 * sin(k * 0.40) + 34.0 * sin(k * 0.17 + 1.0)
 			var half := lerpf(56.0, 42.0, float(k) / GATE_N)
-			var v: float = 118.0 / (1.0 + float(g.FV.speed) * g.heat)
+			var v: float = lerpf(230.0, 118.0, minf(1.0, k / 5.0)) / (1.0 + float(g.FV.speed) * g.heat)
 			for i in 5:
 				var f = ships[i]
 				if f.dead or f.gone: continue
@@ -759,13 +761,13 @@ func gates() -> void:
 							b.wait = 0.0
 					x += 15.0
 			g.fire(d, 150.0, PI / 2.0, v, false, 0))
-	_gates_over(ships, g.t + 1.4 + GATE_N * GATE_DT + 0.8)
+	_gates_over(ships, g.t + 0.9 + GATE_N * GATE_DT + 0.4)
 
 # shoot all five and it is over there and then: the stage never waits on a clock for you
 func _gates_over(ships: Array, till: float) -> void:
 	if over: return
 	var up := ships.filter(func(f): return not f.dead and not f.gone)
-	if up.is_empty() or g.t >= till:
+	if up.size() <= 2 or g.t >= till:
 		hold_timeline = false
 		return
 	later(0.2, func(): _gates_over(ships, till))
@@ -810,7 +812,7 @@ func vice() -> void:
 			for j in 6:
 				var b = g.fire(m.x - cos(a) * 13.0 * j, m.y - sin(a) * 13.0 * j, a, spd, true, 30)
 				if b != null: b.face = a)
-	later(3.0, func(): _ride_over(g.t + 5.0))
+	later(2.2, func(): _ride_over(g.t + 5.8, 60, 0.0))      # its three dead, the next wave comes in over what is left of the strokes (Pat, Dec 24)
 
 func _jaw(e, sd: float, close: float, S: Dictionary) -> void:
 	var m := at(e, "bio_r4", 48 * SP_S, 166 * SP_S)
