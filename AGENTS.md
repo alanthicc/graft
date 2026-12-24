@@ -116,7 +116,7 @@ This is not a rhythm game. The music follows the fight; the player never has to 
 5. Never touch red.
 
 Four names, one meaning each: **Grafting**, **Fever** (the bar; it was called Infection), **Overgrowth**, **Chain**. "Infection" and "Harvest" are
-retired; the rules are at `# FEVER` in `game.gd` (`heat` in the code). `--classic` runs the old rules; the old game is tag `before-fever`.
+retired; the rules are at `# FEVER` in `game.gd` (`heat` in the code). `--classic` runs the old rules; the old game is commit `b2fa4744`.
 
 ## Where the game is going (Pat, Dec 23)
 

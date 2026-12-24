@@ -843,7 +843,7 @@ func _ready() -> void:
 		elif a.begins_with("--pilot"): pilot = preload("res://scripts/pilot.gd").new(self, float(a.substr(8)) if a.begins_with("--pilot=") else 0.75)
 		elif a.begins_with("--fv="):
 			for kv in a.substr(5).split(","): FV[kv.get_slice(":", 0)] = float(kv.get_slice(":", 1))
-		elif a == "--classic":   # tests only: the game as it was before Dec 23 (tag before-fever), bot seed 6 = 1344205, 6 deaths
+		elif a == "--classic":   # tests only: the game as it was before Dec 23 (commit b2fa4744), bot seed 6 = 1344205, 6 deaths
 			fever_on = false
 			harvest_on = false
 		elif a == "--fever":   # the default now; kept so older test commands still run
