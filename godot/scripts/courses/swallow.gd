@@ -46,6 +46,7 @@ var tide_rate := 0.85
 var stp := 0
 var was_alive := true
 var lift := 0.0
+var blow := 0.0                        # the same threads show the boss's breath pushing you off its brow
 var breath := -1.0                     # the breath: s since it was asked for; it waits for a screen worth holding
 var rp := 0.0                          # s between ambient red strings; 0 = none
 var rt := 0.0
@@ -87,7 +88,7 @@ func beats() -> Array:
 		[0.0, "THE THREAD", func():
 			st.supply_pod(196.0, {"core": true})
 			rise(104.0, 46.0, {"amp": 20.0})],
-		[3.6, "", func():
+		[2.4, "", func():
 			for i in 3:
 				overtake([36.0, 20.0, 54.0][i], true, i * 0.42)
 				overtake([324.0, 340.0, 306.0][i], true, 0.21 + i * 0.42)],
@@ -359,6 +360,10 @@ func _draw_up(f) -> void:
 	for i in 3: g.glow(Vector2(f.x, f.y + 20.0 + i * 7.0), 9.0 - i * 2.0, Color(1.0, 0.75, 0.45, 0.4))
 	g.draw_texture_rect(up_tex(k), Rect2(Vector2(round(f.x - d.w / 2.0), round(f.y - d.h / 2.0)), Vector2(d.w, d.h)), false, g.foe_mod * g.white_k)
 
+# a ship shot down beside you drops loose seeds (game.gd damage). Here they would be single shots out of nowhere, under your nose: none
+func no_drops(q) -> void:
+	while not g.shots.is_empty() and g.shots[-1].age == 0.0 and g.shots[-1].x == q.x and g.shots[-1].y == q.y: g.shots.pop_back()
+
 # a fighter comes up from below, warned at the edge, passes you and slows above, where you can shoot it. With a wake it leaves a strand
 # what comes up from below never kills by touch: it goes by beneath you and its bow wave shoulders you out of the way
 func shove(q, half: float, reach: float, dt: float) -> void:
@@ -385,6 +390,7 @@ func _fighter(x: float, wake: bool) -> void:
 		S.t = 9.0
 	f.d = {"ly": 690.0}
 	f.touch = false
+	f.after_die = no_drops
 	var sd := 1.0 if x < 180.0 else -1.0
 	f.upd = func(q, dt):
 		var sp := 190.0 if q.y > 300.0 else lerpf(62.0, 190.0, clampf((q.y - 90.0) / 210.0, 0.0, 1.0))
@@ -406,6 +412,7 @@ func dropper(side: float, late: float) -> void:
 		var f = g.new_foe(st.DIVER_KEY, 180.0 - side * 250.0, 60.0, 14.0, 400)
 		f.banked = true
 		f.boxes = [Vector3(0, 12, 15), Vector3(-22, -8, 8), Vector3(22, -8, 8)]
+		f.after_die = no_drops
 		f.d = {"tx": lane(), "at": 1.7, "n": 0, "ty": 62.0 + 18.0 * (g.rng.randi() % 3), "x": 180.0 - side * 250.0}
 		f.upd = func(q, dt):
 			if q.t > 11.0:
@@ -535,28 +542,30 @@ func _beneath(q, at_floor: bool) -> void:
 		sink_x = 52.0 if g.pos.x > 180.0 else 308.0
 		comers.append({"x": sink_x, "t": 0.0, "dur": 1.5, "w": 92.0, "down": true})
 		_show(false)
-	if pt < 1.5:
+	if pt < 1.3:
 		under = smooth(pt / 0.8) * 0.75
 		q.x = lerpf(q.x, sink_x, 0.03)
-	elif pt < 3.7: q.y = lerpf(HIGH, LOW, smooth((pt - 1.5) / 2.2))
-	elif pt < 4.7: q.x = lerpf(sink_x, 180.0, smooth((pt - 3.7) / 1.0))
+	elif pt < 3.2: q.y = lerpf(HIGH, LOW, smooth((pt - 1.3) / 1.9))
+	elif pt < 4.0: q.x = lerpf(sink_x, 180.0, smooth((pt - 3.2) / 0.8))
 	if once(2.6, 1): dropper(1.0, 0.0); dropper(-1.0, 0.4)
-	if once(4.5, 2):
+	if once(3.6, 2):
 		_show(true)
 		e.boxes = [Vector3(0, -120, 40), Vector3(-72, -92, 36), Vector3(72, -92, 36)]
 		for sd in [-1.0, 1.0]:
-			for i in 3: rise(180.0 + sd * 78.0, 74.0, {"bot": 612.0, "amp": 25.0, "ph": i * TAU / 3.0 + sd, "k": 0.027, "gap": 17.0, "w": 0.5, "late": 0.2})
-	if pt > 4.7 and pt < 90.0:
+			for i in 3: rise(180.0 + sd * 78.0, 74.0, {"bot": 612.0, "amp": 25.0, "ph": i * TAU / 3.0 + sd, "k": 0.027, "gap": 17.0, "w": 0.5})
+	if pt > 4.0 and pt < 90.0:
 		under = move_toward(under, 0.0, 0.01)
-		q.x = 180.0 + 34.0 * sin((pt - 4.7) * 0.55)
+		q.x = 180.0 + 34.0 * sin((pt - 4.0) * 0.55)
 		for S in strands:
 			if S.bot < BOT and S.feed: S.home = q.x + (78.0 if S.home > q.x else -78.0)
-	if once(6.5, 3): rp = 1.6
+	if once(5.0, 3): rp = 1.6
 	if once(9.0, 4): dropper(1.0, 0.0); st.supply_pod(180.0, {"core": true})
 	if once(13.0, 5): dropper(-1.0, 0.0); dropper(1.0, 0.4)
 	if pt < 90.0 and (pt > 19.0 or (at_floor and pt > 11.0)):
 		pt = 100.0
 		close()
+		for i in 5: rise([180.0, 110.0, 250.0, 38.0, 322.0][i], 72.0, {"late": i * 0.25, "ph": i * 1.1})      # the last tide is already coming up round it
+		mids.append(e)
 		rp = 0.0
 		_show(false)
 	# and it always comes back
@@ -568,6 +577,7 @@ func _beneath(q, at_floor: bool) -> void:
 			under = 1.0 - smooth((pt - 103.0) / 0.7)
 			q.boxes = [Vector3(0, -30, 60), Vector3(-72, -60, 34), Vector3(72, -60, 34), Vector3(0, 60, 34)]
 			_show(true)
+			mids.erase(e)
 			g.shock(q.x, q.y + 40.0, 1.3, 0.9)
 			_go(3)
 
@@ -578,7 +588,10 @@ func _both(q) -> void:
 	q.y = lerpf(q.y, HIGH + 5.0 * sin(pt * 0.9), 0.03)
 	if once(0.0, 0):
 		tide_rate = 3.6
-		for i in 5: rise([180.0, 110.0, 250.0, 38.0, 322.0][i], 72.0, {"late": i * 0.25, "ph": i * 1.1, "maw": true, "both": true, "top": HIGH + MAW.y})
+		for S in strands:
+			S.maw = true
+			S.both = true
+			S.top = HIGH + MAW.y
 		swaps = 0
 	var c := fmod(pt - 1.0, 9.0)
 	var n := int((pt - 1.0) / 9.0)
@@ -670,7 +683,10 @@ func step(dt: float) -> void:
 	if g.alive and g.enter_t <= 0.0 and g.victory.is_empty():
 		if lift > 0.0 and g.pos.y > 270.0: g.pos.y -= LIFT * lift * dt
 		# it breathes out: you cannot sit on its brow
-		if ph == 2 and pt > 4.0 and pt < 90.0 and g.pos.y > 545.0: g.pos.y -= 90.0 * dt * clampf((g.pos.y - 545.0) / 30.0, 0.0, 1.0)
+		if ph == 2 and pt > 4.0 and pt < 90.0 and g.pos.y > 505.0:
+			blow = clampf((g.pos.y - 505.0) / 35.0, 0.0, 1.0)
+			g.pos.y -= 185.0 * blow * dt
+		else: blow = move_toward(blow, 0.0, dt * 3.0)
 
 # ---------------------------------------------------------------- drawing
 
@@ -690,11 +706,12 @@ func draw_back() -> void:
 		var c := Vector2(e.x, e.y)
 		for q in [Vector2(-50, -70), Vector2(50, -70), Vector2(0, 40)]: g.glow(c + q, 120.0, Color(PINK, 0.10 + 0.03 * sin(g.t * 3.0)))
 		_draw_boss(e)
-	if lift > 0.02:      # the pull, seen: threads of light running up round you
+	var up := maxf(lift, blow)
+	if up > 0.02:      # the pull, seen: threads of light running up round you
 		for i in 12:
 			var x: float = g.pos.x + (i - 5.5) * 9.0
 			var y: float = g.pos.y + 90.0 - fposmod(g.t * 150.0 + i * 47.0, 190.0)
-			var a: float = lift * 0.55 * (1.0 - absf(y - g.pos.y) / 105.0)
+			var a: float = up * 0.55 * (1.0 - absf(y - g.pos.y) / 105.0)
 			if a > 0.0: g.draw_rect(Rect2(round(x), round(y), 1.0, 13.0), Color(1.0, 0.74, 0.86, a))
 
 func draw_front() -> void:
