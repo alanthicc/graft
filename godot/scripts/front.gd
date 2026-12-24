@@ -80,8 +80,8 @@ var al := 1.0                           # how solid the words are drawn
 func _init(game) -> void:
 	g = game
 	h = g.hud
-	for n in ["ink_scream", "ink_mask", "cov_wren4", "cov_maro", "cov_wren_full", "mark_graft", "cov_hero", "hero_glow",
-		"cov_maro_full", "ink_spire", "ink_heart", "ink_lens"]: art[n] = load("res://art/ui/front/%s.webp" % n)
+	for n in ["ink_scream", "ink_mask", "new_wren", "new_maro", "new_wren_full", "mark_graft", "cov_hero", "hero_glow",
+		"new_maro_full", "ink_spire", "ink_heart", "ink_lens"]: art[n] = load("res://art/ui/front/%s.webp" % n)
 	for c in LATE: now[c] = left[c].duplicate() if left.has(c) else OFF_L.duplicate()
 	now.g = FULL.duplicate()
 
@@ -111,7 +111,7 @@ func step(dt: float) -> void:
 	for c in cast:
 		var on: bool = at in {"hero": ["boot", "title"], "maro": ["hangar"], "wren": ["names", "bounties"]}[c]
 		cast[c] = move_toward(cast[c], 1.0 if on else 0.0, dt / (0.6 if on else 0.4))
-	wren_x = lerpf(wren_x, 380.0 if at == "bounties" else (620.0 if at == "names" else wren_x), 1.0 - exp(-dt * 9.0))
+	wren_x = lerpf(wren_x, 380.0 if at == "bounties" else (430.0 if at == "names" else wren_x), 1.0 - exp(-dt * 9.0))
 	if at == "": return
 	gun_t += dt
 	if g.menus.weapon != gun:
@@ -150,7 +150,7 @@ func _turn(w: String) -> void:
 		if was == "results":
 			cast.wren = 1.0
 			wren_x = 570.0
-	elif cast.wren <= 0.0: wren_x = 380.0 if w == "bounties" else 620.0
+	elif cast.wren <= 0.0: wren_x = 380.0 if w == "bounties" else 430.0
 	# a sheet comes in from the side it will lie on, and leaves by the side it lies nearest
 	goal = {}
 	for c in LATE:
@@ -219,10 +219,10 @@ func _covers() -> void:
 		var hy: float = -84.0 - 420.0 * a + cos(g.title_t * 0.34) * 5.0
 		_pic("cov_hero", hx, hy, 1060)
 		_pic("hero_glow", hx - 98.0, hy - 98.0, 1256, Color(1, 1, 1, [0.92, 0.72, 0.85, 1.0, 0.78][int(g.title_t * 10.0) % 5]))
-	if cast.maro > 0.0: _pic("cov_maro_full", 1490.0 + 900.0 * (1.0 - _out(cast.maro)), 120, 400)
+	if cast.maro > 0.0: _pic("new_maro_full", 1335.0 + 900.0 * (1.0 - _out(cast.maro)), 130, 545)
 	if cast.wren > 0.0:
 		var wy := 250.0 if at != "bounties" else 300.0
-		_pic("cov_wren_full", wren_x + (-1.0 if at in ["", "pause"] or was == "pause" else 1.0) * 1500.0 * (1.0 - _out(cast.wren)), wy, 400)
+		_pic("new_wren_full", wren_x - 122.0 + (-1.0 if at in ["", "pause"] or was == "pause" else 1.0) * 1500.0 * (1.0 - _out(cast.wren)), wy, 670)
 	h._grain(Rect2(0, 0, 9000, 1080.0 * h.k), Color(1, 1, 1, 0.045))
 	# the words: the last screen's go at once, this one's come in as the sheets land
 	if t < 0.12 and SET.has(was) and SET.has(at) and was != "names":
@@ -589,7 +589,7 @@ func _continue() -> void:
 	var fs := 236.0 * (1.0 + 0.22 * pow(beat, 6.0))
 	_lean(str(n), 890, 716 + fs * 0.43, fs, Color(PAPER, a), 1)
 	var wx := (1.0 - _out((t - 0.3) / 0.35)) * 700.0
-	_pic("cov_wren4", 1130 + wx, 66, 840)
+	_pic("new_wren", 1130 + wx, 66, 840)
 	h._grain(Rect2(0, 0, 9000, 1080.0 * h.k), Color(1, 1, 1, 0.05))
 	_lean("CONTINUE?", 132 + (1.0 - a) * -80.0, 212, 172, Color(PAPER, a), 0, 8.0)
 	h._txt(body, "Your score starts again", 132, 338, 34, Color(PAPER, a))
@@ -610,7 +610,7 @@ func _results() -> void:
 	var a := clampf((t - 0.3) / 0.2, 0.0, 1.0)
 	_sheet([[1130, 0], [2900, 0], [2900, 1080], [930, 1080]], INK, (1.0 - _io((t - 0.2) / 0.45)) * 1100.0)
 	_pic("ink_mask", 400, -40, 880, Color(1, 1, 1, a))
-	_pic("cov_wren_full", 570 - (1.0 - _out((t - 0.35) / 0.4)) * 500.0, 250, 440, Color(1, 1, 1, a))
+	_pic("new_wren_full", 530 - (1.0 - _out((t - 0.35) / 0.4)) * 500.0, 270, 665, Color(1, 1, 1, a))
 	h._grain(Rect2(0, 0, 9000, 1080.0 * h.k), Color(1, 1, 1, 0.05))
 	_lean("SPIRE FALLEN", 132 + (1.0 - a) * -80.0, 212, 156, Color(PAPER, a), 0, 8.0)
 	var ct: float = g.clear_t
@@ -672,7 +672,7 @@ func _talk(field: Rect2) -> void:
 		mood = ln.size() > 2 and ln[2] == 1
 	var lit := 1.0 if who == "maro" else 0.42
 	var shake := sin(who_t * 53.0) * 2.2 if mood and who == "maro" else 0.0
-	_pic("cov_maro", l - 640.0 + shake, 1080.0 - 478.0 * e, 350, Color(lit, lit, lit, 1.0))
+	_pic("new_maro", l - 640.0 + shake, 1080.0 - 478.0 * e, 350, Color(lit, lit, lit, 1.0))
 	if at != "talk" or not g.story.active(): return
 	var y := 846.0 + (1.0 - _out(t / 0.3)) * 240.0
 	h._poly([[l, y + 26], [r, y - 6], [r, 1090], [l, 1090]], INK)
