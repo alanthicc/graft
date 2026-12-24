@@ -8,6 +8,8 @@ extends RefCounted
 #   three sizes at three speeds: ribbons of ink you slalom between, big eyes that drift, giants you go round. No red bars across them.
 #   grafting carves a way through it, it does not empty it.
 #   a big throw buys BREATH seconds in which nothing is fired, then it comes back a step thicker (s.lv).
+# ITS HAND (Pat, Dec 23: "you dont have to put EVERY bullet type into one enemies bullet patterns ... it would get boring"): ink and halos,
+# and one pair of red beams for the squeeze. Seeds are the Ossuary's, rice and lances the Admiral's; the cell (FV.big_look 3) is kept for a later stage.
 # Five movements: 0 open, 1 the weave, 2 the lattice, 3 the squeeze (the song thins out), 4 everything (the song slams back in).
 const CX := 180.0
 const TY := 118.0
@@ -104,39 +106,32 @@ func _play(dt: float) -> void:
 	var m := gun(0.0)
 	match mv:
 		0:
-			# rings of eyes, wide apart, and a rosette of round seeds turning through them
+			# rings of halos, wide apart, and the first few strokes
 			ring("eye", 1.2, m, 18 + lv, 68.0, 40)
-			seeds("sd", m, 5, 82.0, 0.62, 0.10)
-			if not calm: darts("dt", 2.6, gl if int(mt / 2.6) % 2 == 0 else gr)
+			ribbons("a", dt, m, 7, 0.32, 88.0, 0.12, 0.13, 4.8, 12, 6)
 		1:
-			# the weave: channels that swing from side to side. Rice falls quick down the channels, the eyes drift slow
-			ribbons("a", dt, m, 10 + lv, 0.225 - 0.007 * lv, 92.0, 0.20, 0.12, 4.4, 0, 0)
-			if not calm: fan("eye", 2.3, m, 6, 0.43, 60.0, 40)
-			rice("rc", 1.25, m, 9, 0.19, 138.0)
+			# the weave: channels that swing from side to side. Ride one down, the halos come through the middle of it
+			ribbons("a", dt, m, 11 + lv, 0.225 - 0.007 * lv, 92.0, 0.20, 0.12, 4.4, 0, 0)
+			if not calm: fan("eye", 1.5, m, 6, 0.43, 60.0, 40)
 		2:
-			# the lattice: both guns write across each other in long dashes; a beam from each swings slowly through it. Ride its edge
-			ribbons("l", dt, gl, 7 + lv / 2, 0.28, 80.0, 0.26, 0.12, 6.2, 12, 5)
-			ribbons("r", dt, gr, 7 + lv / 2, 0.28, 80.0, -0.26, 0.12, 6.2, 12, 5)
-			if not calm: beams("bm", 5.2, 1.1, 2.6, 0.95, 0.26, false)
-			if not calm: fan("giant", 2.6, m, 4, 0.55, 52.0, 41)
-			if not calm: darts("dt", 3.1, m)
+			# the lattice: both guns write across each other in long dashes, a door wherever two dashes miss
+			ribbons("l", dt, gl, 9 + lv / 2, 0.23, 80.0, 0.26, 0.12, 6.2, 12, 5)
+			ribbons("r", dt, gr, 9 + lv / 2, 0.23, 80.0, -0.26, 0.12, 6.2, 12, 5)
+			if not calm: fan("giant", 2.2, m, 4, 0.55, 52.0, 41)
 		3:
-			# the squeeze: two walls of red light close in, curtains of ink behind them, rice and eyes down the middle
+			# the squeeze: two walls of red light close in, curtains of ink behind them, halos down the middle
 			var u := clampf(mt / 5.5, 0.0, 1.0)
 			var half: float = lerpf(150.0, 56.0, u * u * (3.0 - 2.0 * u))
 			walls(half + 26.0)
 			if not calm: shut(half)
-			rice("rc", 1.0, m, 5, 0.13, 128.0)
-			if not calm: fan("eye", 1.3 - 0.4 * u, m, 3, 0.24, 74.0, 40)
+			if not calm: fan("eye", 1.0 - 0.45 * u, m, 3, 0.24, 74.0, 40)
 		4:
 			# everything
-			ribbons("a", dt, m, 9 + lv, 0.245 - 0.007 * lv, 84.0, 0.17, 0.13, 5.0, 15, 4)
-			seeds("sd", m, 4, 96.0, -0.55, 0.11)
-			ring("eye", 1.6 - 0.07 * lv, m, 20 + lv, 62.0, 40)
-			rice("rc", 1.7, gl if int(mt / 1.7) % 2 == 0 else gr, 9, 0.15, 132.0)
+			ribbons("a", dt, m, 11 + lv, 0.215 - 0.007 * lv, 84.0, 0.17, 0.13, 5.0, 15, 4)
+			ring("eye", 1.35 - 0.07 * lv, m, 22 + lv, 62.0, 40)
 			if not calm: fan("giant", 3.2, m, 5, 0.46, 50.0, 41)
-			if not calm: darts("dt", 3.7, m)
-			if not calm: beams("bm", 7.4, 1.2, 2.2, 1.0, 0.24, false)
+			ribbons("l", dt, gl, 4, 0.34, 104.0, 0.20, 0.12, 3.9, 9, 9)
+			ribbons("r", dt, gr, 4, 0.34, 104.0, -0.20, 0.12, 3.9, 9, 9)
 
 # shared with the other storms (ossuaryStorm.gd): counts the throws, keeps the beads pointing along their strokes. True = hold fire
 func beat(dt: float) -> bool:

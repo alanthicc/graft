@@ -1348,7 +1348,8 @@ var FV := {"graft": 0.025,             # sickness per graft (a laser's edge too)
 	"reach0": 26.0,                      # px: the graft ring of an empty shell (18 outside Fever) ...
 	"reach1": 14.0,                      # ... and of a full one: quick to refill after a throw, and the last plates are earned up close (Pat's adaptive ring, Dec 23)
 	"strain": 1.0,                       # 1 = the infection takes hold: see strain below
-	"big_look": 0.0,                     # the big slow bullets' look, see _big_px
+	"big_look": 2.0,                     # the big slow bullets' look, see _big_px
+	"adm_storm": 1.0,                    # the Admiral's fight as a bullet hell in his own hand (family/admiralStorm.gd); 0 = his phrases
 	"flow": 1.0,                         # one take: nothing before the last boss stops the stage (Pat, Dec 23); 0 = it halts for the Gunship and the Ossuary
 	"storm": 1.0,                        # the Gunship's fight as a bullet hell (family/gunshipStorm.gd); 0 = the helix duel
 	"vice": 1.0,                         # one late row of spearheads closes two walls of ink on you (stage.gd vice); 0 = the hand

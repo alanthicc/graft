@@ -1,10 +1,12 @@
 extends RefCounted
+# ITS HAND: bone (rigid ribs and a pinwheel of ink) and marrow (round seeds, by the hundred). Two red beams, once, at the end. Halos, rice and
+# darts belong to others (Pat, Dec 23: not every bullet in every enemy).
 # THE OSSUARY'S THREE STORMS (Dec 23, FV.flow). The same bone ship and the same three things to break, written the way the Gunship's
 # storm is (gunshipStorm.gd is the pen), each in its own hand:
 #   1 THE SPINE (its four guns): a backbone comes down the screen link by link, a pair of ribs on every one, a door in each rib. Every
 #     fourth pair is red. A side with both guns shot off loses every other rib.
-#   2 MARROW (its two arms): giants are thrown out, slow, stop, and burst into rings of ink with the eyes riding inside.
-#   3 REQUIEM (its faces): a pinwheel of ink from the middle face, waves from the two beside it, eyes and blades through the lot.
+#   2 MARROW (its two arms): giants are thrown out, slow, stop, and burst into rings of ink and of seeds.
+#   3 REQUIEM (its faces): a pinwheel of ink from the middle face, waves from the two beside it, seeds turning the other way.
 var os
 var g
 var st
@@ -41,26 +43,19 @@ func tick(dt: float, F: Array) -> void:
 	match ph:
 		1:
 			if pen.due("spine", 0.66 - 0.02 * lv): _link(m, calm)
-			# marrow light leaks out between the ribs: eyes drifting down the flanks, slower than the bones
-			if not calm: pen.fan("eye", 2.2 - 0.07 * lv, m, 7, 0.36, 56.0, 40)
-			# loose marrow: round seeds shed in a slow turn out of the mouth, and its lower guns throw darts
-			pen.seeds("sd", m, 6, 70.0, 0.5, 0.15)
-			if not calm and (os.live("BL") or os.live("BR")): pen.darts("dt", 2.9, _gun_at())
+			# loose marrow: round seeds shed in a slow turn out of the mouth
+			pen.seeds("sd", m, 7, 70.0, 0.5, 0.12)
 		2:
 			if pen.due("arm", (1.15 if os.live("AL") and os.live("AR") else 0.95) - 0.04 * lv): _marrow(calm)
-			pen.ribbons("a", dt, m, 7 + lv / 2, 0.30, 80.0, 0.16, 0.13, 5.4, 13, 5)
-			if not calm: _arm_beams()
+			pen.ribbons("a", dt, m, 9 + lv / 2, 0.235, 80.0, 0.16, 0.13, 5.4, 13, 5)
 		3:
 			var f: float = os.e.hp / os.e.hp0
 			var w := 0.46 if int(pen.mt / 6.5) % 2 == 0 else -0.46
 			pen.spiral("s", F[1], 8 + lv / 2, 80.0, w, 0.115)
 			pen.ribbons("l", dt, F[0], 3, 0.33, 92.0, 0.18, 0.12, 4.3, 10, 7)
 			pen.ribbons("r", dt, F[2], 3, 0.33, 92.0, -0.18, 0.12, 4.3, 10, 7)
-			pen.ring("eye", 1.9 if f > 0.4 else 1.4, F[1], 18 + lv, 60.0, 40)
-			if not calm: pen.fan("giant", 4.0, F[1], 3, 0.55, 50.0, 41)
-			pen.rice("rc", 1.6, F[0] if int(pen.mt / 1.6) % 2 == 0 else F[2], 9, 0.17, 130.0)
+			pen.seeds("sd", F[1], 9 + lv / 2, 66.0, -w * 0.8, 0.13 if f > 0.4 else 0.11)
 			if not calm: _cross(F[1])
-			if not calm: pen.darts("dt", 4.1, F[1])
 
 # one link of the backbone with its two ribs: one rigid drawing. It hangs on a line that sways, so the whole spine snakes as it falls
 func _link(m: Vector2, calm: bool) -> void:
@@ -108,19 +103,6 @@ func _link(m: Vector2, calm: bool) -> void:
 			b.link = last
 			last = b
 
-func _gun_at() -> Vector2:
-	var k := "BL" if (os.live("BL") and int(pen.mt / 2.9) % 2 == 0) or not os.live("BR") else "BR"
-	return os.at(os.CL[k][2], os.CL[k][3])
-
-# the arms cross two pink beams under the burst marrow, open them, and shut off: ride an edge for plates
-func _arm_beams() -> void:
-	if not pen.due("ab", 5.6): return
-	for k in ["AL", "AR"]:
-		if not os.live(k): continue
-		var o: Vector2 = os.at(os.ARM[k][2], os.ARM[k][3]) - Vector2(os.e.x, os.e.y)
-		var sd := -1.0 if k == "AL" else 1.0
-		g.laser(os.e, o.x, o.y, PI / 2.0 + sd * 0.75, -sd * 0.30, 1.1, 2.7, 4.0, false)
-
 # two red beams out of the middle face, a quarter turn apart, that turn together: stay in your quarter and walk with it
 func _cross(c: Vector2) -> void:
 	if not pen.due("cr", 8.2): return
@@ -151,26 +133,20 @@ func _marrow(calm: bool) -> void:
 	b.fig = F
 	b.pop = T + 0.25
 	var lv: int = pen.lv
-	var kind := n % 3
+	var kind := n % 2
 	b.on_pop = func(q):
 		g.spark(q.x, q.y, 14, Color8(255, 156, 200), 160.0)
-		if kind == 1:                        # rice: a star of six sheets
-			for i in 6:
-				for j in 5:
-					var a1: float = n * 0.4 + i * TAU / 6.0 + (j - 2) * 0.09
-					g.fire(q.x, q.y, a1, 112.0 - 9.0 * absf(j - 2), false, 1)
+		if kind == 1:                        # three rings of round seeds, each slower and a third of a step round
+			for r in 3:
+				for i in 18 + lv: g.fire(q.x, q.y, (i + r / 3.0) * TAU / (18 + lv), 88.0 - 20.0 * r, false, 0)
 			return
-		if kind == 2:                        # round seeds: two rings, the second slower and half a step round
-			for r in 2:
-				for i in 18 + lv: g.fire(q.x, q.y, (i + 0.5 * r) * TAU / (18 + lv), 84.0 - 26.0 * r, false, 0)
-			return
+		# a ring of ink with two doors, facing each other, and seeds riding inside it
 		var c := 26 + 2 * lv
 		var a0: float = n * 0.7
-		var first = null
 		var last = null
 		for i in c:
 			var a := a0 + i * TAU / c
-			if i % (c / 2) < 3: # two doors, facing each other
+			if i % (c / 2) < 3:
 				last = null
 				continue
 			var s = g.fire(q.x, q.y, a, 74.0, false, 20)
@@ -183,7 +159,7 @@ func _marrow(calm: bool) -> void:
 			s.link = last
 			last = s
 		if not calm:
-			for i in 7: pen.big(g.fire(q.x, q.y, a0 + (i + 0.5) * TAU / 7.0, 46.0, false, 2), 40)
+			for i in 14: g.fire(q.x, q.y, a0 + (i + 0.5) * TAU / 14.0, 46.0, false, 0)
 
 # the fleet never stops for it: a squad crosses every few seconds, under the storm
 func _escort() -> void:

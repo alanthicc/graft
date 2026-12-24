@@ -57,6 +57,7 @@ var wall_side := 0
 var flank_cd := 0.0
 var hull_y := 0.0
 var ring_t := 2.0
+var storm = null               # family/admiralStorm.gd
 var flinch_t := 0.0
 var hit_t := 0.0
 var last_hp := 0.0
@@ -95,6 +96,9 @@ func spawn(stage, _a: Array) -> void:
 	e.drw = _draw
 	e.on_die = _die
 	g.boss = e
+	if g.fever_on and g.FV.adm > 0.0 and g.FV.adm_storm > 0.0:
+		storm = load("res://scripts/family/admiralStorm.gd").new()
+		storm.setup(self)
 	g.plate = {"t": 0.0, "dur": 4.2, "a": "THE PALE ADMIRAL", "b": "GUARDIAN", "c": "THE FLAGSHIP GREW INTO THE SPIRE"}
 	for side in [-1, 1]:
 		bays.append(_part("bay", side, HP.bay, 38.0, 8000, bay_pos, _shoulder_avail, _bay_gone))
@@ -291,6 +295,14 @@ func _act2(dt: float) -> void:
 	if not shield and sec == "chest": door_open = minf(1.0, door_open + dt * 0.8)
 	if e.tt < 2.2: return
 	_flank(dt)
+	if storm != null:
+		for s in sweeps:      # a beam leaves his face, wherever the face has gone
+			var f := face_pos()
+			s.x = f.x; s.y = f.y
+		var open: bool = rd and face != null and face.d.avail
+		if absf(SEC_X[sec] - e.x) < 40.0 and (not rd or open): storm.tick(dt, sec + ("_open" if rd else ""))
+		if chest_t > 110.0: _act3_start()
+		return
 	if g.fever_on and g.FV.adm > 0.0:
 		_phrases(dt, rd)
 		if chest_t > 85.0: _act3_start()
@@ -659,7 +671,7 @@ func _act3_start() -> void:
 	e.x = 180.0
 	e.y = 210.0
 	e.invuln = false
-	e.hp = HP.heart * (g.FV.adm_hp if g.fever_on and g.FV.adm > 0.0 else 1.0)
+	e.hp = HP.heart * (g.FV.adm_hp if g.fever_on and g.FV.adm > 0.0 else 1.0) * (1.8 if storm != null else 1.0)      # the last storm gets its time: he was gone in 12 s
 	e.hp0 = e.hp
 	e.boxes = [Vector3(0, 0, 34)]
 	ring_t = 2.0
@@ -694,6 +706,9 @@ func _act3(dt: float) -> void:
 	# 2 a halo: a ring of seeds flies out, brakes to a stop round the heart, hangs, then breaks and falls in two arcs
 	#   that part below it, with one honest gap; 3 one slow aimed red spear that moves you off your line.
 	# Low on health: the same shapes, faster. Colours keep their meaning (pink grafts, red breaks).
+	if storm != null:
+		storm.tick(dt, "heart")
+		return
 	if ring_t <= 0.0:
 		var k := 1.25 if low else 1.0
 		if g.fever_on and g.FV.adm > 0.0: k *= g.FV.fury if g.mercy_t <= 0.0 else 1.0
