@@ -850,14 +850,6 @@ func _ready() -> void:
 		elif a == "--fever":   # the default now; kept so older test commands still run
 			fever_on = true
 			harvest_on = true
-		elif a == "--gunfx": gun_fx = true
-		elif a == "--notalonfx": talon_fx = false
-		elif a == "--notalonfeel": talon_feel = false
-		elif a == "--talongem": talon_gem = true
-		elif a == "--talonbeam":
-			talon_gem = true
-			talon_beam = true
-		elif a == "--talonr2": talon_r2 = true
 		elif a == "--shear2": shear2 = true
 		elif a == "--nospread2": spread2 = false
 		elif a == "--nospreadsh": spread_sh = false
@@ -882,12 +874,6 @@ func _ready() -> void:
 		elif a == "--shear2hit":
 			shear2 = true
 			shear2_hit = true
-		elif a == "--notalonr2": talon_r2 = false
-		elif a == "--notalonbeam":
-			talon_gem = false
-			talon_beam = false
-		elif a == "--bronze": gun_bronze = true
-		elif a == "--tierhud": tier_hud = true
 		elif a == "--norelease": no_release = true
 		elif a == "--fxfull":
 			fx_halo = 1.0
@@ -3895,9 +3881,6 @@ const LIT_N := 24
 var lit_hits := true          # note 24 light proof; --nohitlight turns it off for an A/B
 var energy                    # scripts/energy.gd: the energy overhaul (Pat Dec 19 18:23 "Make it normal"; --noenergy = before)
 var energy_on := true
-var gun_fx := false           # gun look proofs (#17 notes 33-41): --gunfx, test only until Pat picks each family (SHEAR now)
-var talon_fx := true          # the new TALON look (team-agreed, Pat flies it in the Dec 19 build): --notalonfx for the old one
-var talon_beam := true        # (default on from Dec 20 build; --notalonbeam for the old spears) TALON Focus as one continuous swaying beam through the spears in flight (Pat Dec 20 9:18 AM): --talonbeam
 var hollow_on := true        # LEECH The Hollow (Pat's pick Dec 20 21:00 CST, ChatGPT c70566f): a pocket of black space with stars behind the Hunter in Focus, and the Hollow shots; --nohollow for Devouring Wake
 var hollow = null
 var hollow_pulse := 0.0
@@ -3915,11 +3898,6 @@ var bot_close := false   # test: --botclose, the bot sits about 115 px under its
 var main_k_test: Array = []   # test: SHEAR's twin main shot damage in Focus by tier, --maink=a,b,c
 var shear_long := true       # Pat note54 (Dec 20 11:24 AM): the T3 sword grows longer; --shearshort for today's reach at every tier      # SHEAR sword 60/80/100 px by tier (reach past today's scythes): --shearlong; default matches today's reach
 var shear2_hit := true      # its contact that matches the drawings (a play change, needs Pat's yes): --shear2hit
-var talon_r2 := true         # (on from Dec 20 10:16 AM build; --notalonr2 for the 0fc0ef00 look) Pat notes 44-48 (Dec 20): aura fades up the beam + motes, one shot inside, T3 surge and throb, wider open side pair: --talonr2
-var talon_gem := true         # TALON Focus spear from Pat's Gemini lance sprites (Dec 19 21:03 CST) instead of the bake: --talongem
-var talon_feel := true        # TALON spear strikes: thud, crack and rumble pulse (Pat note43): --notalonfeel turns them off
-var tier_hud := false         # test only (--tierhud): prints plates, tier and Focus on screen for proof clips
-var gun_bronze := false       # with --gunfx: the TALON rings in hot bronze instead of yellow (A/B for Pat; gold is pickups-only)
 var draw_sk := Vector2.ZERO   # this frame's shake offset, for pieces that draw with their own transform
 var fx_halo := 0.6            # effects hierarchy (#17, Pat Dec 19 17:53 "put in your recommended glow amount"): your shots'
 var fx_persist := 2.0 / 3.0   # soft glow at 0.6 radius and alpha (core as Pat asked, note 16), hit splashes 2/3 as long; --fxfull = before
