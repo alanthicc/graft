@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dh05lxrffttt7"
-path="res://.godot/imported/new_maro.webp-4b2be9dcea9a37bef7fdd26f558513a5.ctex"
+uid="uid://dlidagscor56p"
+path="res://.godot/imported/new_maro_soft.webp-b36c62504e579c121866776482b5a12c.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://art/ui/front/new_maro.webp"
-dest_files=["res://.godot/imported/new_maro.webp-4b2be9dcea9a37bef7fdd26f558513a5.ctex"]
+source_file="res://art/ui/front/new_maro_soft.webp"
+dest_files=["res://.godot/imported/new_maro_soft.webp-b36c62504e579c121866776482b5a12c.ctex"]
 
 [params]
 

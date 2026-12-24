@@ -37,7 +37,7 @@ const SET := {
 	"boot": {"ink": ["ink_spire", -140, -60, 2160]},
 	"title": {"r": [L, 0, 1230, 0, 880, 1080, L, 1080], "ink": ["ink_spire", -140, -60, 2160]},
 	"hangar": {"p": [L, 0, 1130, 0, 960, 1080, L, 1080], "r": [1560, 0, R, 0, R, 1080, 1420, 1080], "jp": ["格納庫", 1800, 60, 92, INK]},
-	"options": {"r": [L, 0, 860, 0, 580, 1080, L, 1080], "ink": ["ink_heart", 268, 385, 500]},
+	"options": {"r": [L, 0, 860, 0, 580, 1080, L, 1080], "ink": ["ink_heart", 96, 418, 410]},
 	"scores": {"r": [L, 0, 880, 0, 640, 1080, L, 1080], "ink": ["ink_lens", -70, 440, 760], "jp": ["十傑", 1812, 850, 96, RED]},
 	"bounties": {"p": FULL, "r": [480, 0, 900, 0, 680, 1080, 260, 1080], "jp": ["賞金", 1800, 850, 96, RED]},
 	"names": {"r": FULL, "k": [1000, 0, R, 0, R, 1080, 800, 1080], "ink": ["ink_mask", 250, -20, 860], "jp": ["新記録", 1812, 750, 92, RED]}}
@@ -59,7 +59,7 @@ var now := {}
 var from := {}
 var goal := {}
 var was := ""                           # the screen before this one
-var cast := {"hero": 0.0, "maro": 0.0, "wren": 0.0}
+var cast := {"hero": 0.0, "maro": 0.0, "wren": 0.0, "tune": 0.0, "ace": 0.0}   # tune: Maro on options. ace: Wren on the top ten
 var wren_x := 0.0                       # Wren's place slides between the screens he stands on
 var inks := []                          # the drawing going out: [name, x, y, w]
 var gun := -1
@@ -80,7 +80,7 @@ var al := 1.0                           # how solid the words are drawn
 func _init(game) -> void:
 	g = game
 	h = g.hud
-	for n in ["ink_scream", "ink_mask", "new_wren", "new_maro", "new_wren_full", "mark_graft", "cov_hero", "hero_glow",
+	for n in ["ink_scream", "ink_mask", "new_maro_soft", "new_wren_full", "mark_graft", "cov_hero", "hero_glow",
 		"new_maro_full", "ink_spire", "ink_heart", "ink_lens"]: art[n] = load("res://art/ui/front/%s.webp" % n)
 	for c in LATE: now[c] = left[c].duplicate() if left.has(c) else OFF_L.duplicate()
 	now.g = FULL.duplicate()
@@ -109,8 +109,9 @@ func step(dt: float) -> void:
 	if w == "pause" or w == "title": row_k = lerpf(row_k, float(g.menus.row), 1.0 - exp(-dt * 20.0))
 	_sheets()
 	for c in cast:
-		var on: bool = at in {"hero": ["boot", "title"], "maro": ["hangar"], "wren": ["names", "bounties"]}[c]
-		cast[c] = move_toward(cast[c], 1.0 if on else 0.0, dt / (0.6 if on else 0.4))
+		var on: bool = at in {"hero": ["boot", "title"], "maro": ["hangar"], "wren": ["names", "bounties"],
+			"tune": ["options"], "ace": ["scores"]}[c]
+		cast[c] = move_toward(cast[c], 1.0 if on else 0.0, dt / (0.6 if on else (0.2 if c in ["tune", "ace"] else 0.4)))   # those two stand where the title's rows come back
 	wren_x = lerpf(wren_x, 380.0 if at == "bounties" else (430.0 if at == "names" else wren_x), 1.0 - exp(-dt * 9.0))
 	if at == "": return
 	gun_t += dt
@@ -220,6 +221,8 @@ func _covers() -> void:
 		_pic("cov_hero", hx, hy, 1060)
 		_pic("hero_glow", hx - 98.0, hy - 98.0, 1256, Color(1, 1, 1, [0.92, 0.72, 0.85, 1.0, 0.78][int(g.title_t * 10.0) % 5]))
 	if cast.maro > 0.0: _pic("new_maro_full", 1335.0 + 900.0 * (1.0 - _out(cast.maro)), 130, 545)
+	if cast.tune > 0.0: _pic("new_maro_full", 238.0 - 1100.0 * (1.0 - _out(cast.tune)), 505, 700)
+	if cast.ace > 0.0: _pic("new_wren_full", 40.0 - 1000.0 * (1.0 - _out(cast.ace)), 455, 699)
 	if cast.wren > 0.0:
 		var wy := 250.0 if at != "bounties" else 300.0
 		_pic("new_wren_full", wren_x - 122.0 + (-1.0 if at in ["", "pause"] or was == "pause" else 1.0) * 1500.0 * (1.0 - _out(cast.wren)), wy, 670)
@@ -569,9 +572,11 @@ func _pause(field: Rect2) -> void:
 	var facts := [[h.commas(g.score), "score"], [str(g.weapons.gun().name), "gun"], ["%d of 5" % g.menus.bounties.stars(), "bounties"]]
 	for i in facts.size():
 		var fx := 1482.0 - i * 14.0 + (1.0 - b) * 50.0
-		h._txt(h.big, facts[i][0], fx, 392 + i * 138, 68, Color(PAPER, b))
-		h._txt(h.lab, facts[i][1], fx, 428 + i * 138, 21, Color(PAPER, b))
-	_down("一時停止", 1770, 640, 92, INK, (t - 0.25) / 0.35)
+		h._txt(h.big, facts[i][0], fx, 118 + i * 116, 62, Color(PAPER, b))
+		h._txt(h.lab, facts[i][1], fx, 150 + i * 116, 21, Color(PAPER, b))
+	_down("一時停止", 1800, 60, 78, INK, (t - 0.25) / 0.35)
+	# a breather: Maro, off duty, leans in with her hair down
+	_pic("new_maro_soft", 1330.0 + (1.0 - _out((t - 0.12) / 0.4)) * 700.0, 440, 640)
 
 func _rail(u: float) -> float: return 116.0 + 44.0 * pow(absf(u - 0.5) * 2.0, 2.0)
 
@@ -589,7 +594,7 @@ func _continue() -> void:
 	var fs := 236.0 * (1.0 + 0.22 * pow(beat, 6.0))
 	_lean(str(n), 890, 716 + fs * 0.43, fs, Color(PAPER, a), 1)
 	var wx := (1.0 - _out((t - 0.3) / 0.35)) * 700.0
-	_pic("new_wren", 1130 + wx, 66, 840)
+	_pic("new_wren_full", 1122 + wx, 97, 1088)
 	h._grain(Rect2(0, 0, 9000, 1080.0 * h.k), Color(1, 1, 1, 0.05))
 	_lean("CONTINUE?", 132 + (1.0 - a) * -80.0, 212, 172, Color(PAPER, a), 0, 8.0)
 	h._txt(body, "Your score starts again", 132, 338, 34, Color(PAPER, a))
@@ -672,7 +677,7 @@ func _talk(field: Rect2) -> void:
 		mood = ln.size() > 2 and ln[2] == 1
 	var lit := 1.0 if who == "maro" else 0.42
 	var shake := sin(who_t * 53.0) * 2.2 if mood and who == "maro" else 0.0
-	_pic("new_maro", l - 640.0 + shake, 1080.0 - 478.0 * e, 350, Color(lit, lit, lit, 1.0))
+	_pic("new_maro_full", l - 834.0 + shake, 1090.0 - 478.0 * e, 612, Color(lit, lit, lit, 1.0))
 	if at != "talk" or not g.story.active(): return
 	var y := 846.0 + (1.0 - _out(t / 0.3)) * 240.0
 	h._poly([[l, y + 26], [r, y - 6], [r, 1090], [l, 1090]], INK)
