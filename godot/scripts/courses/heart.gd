@@ -16,7 +16,7 @@ const DOOR := 3
 const RIM := Color(1.0, 0.43, 0.75)
 const BODY := Color(0.13, 0.015, 0.07)
 const SEED_V := 80.0
-const BOSS_Y := 164.0                 # under the health bar
+const BOSS_Y := 176.0                 # under the health bar
 const BOSS_SC := 1.25
 const FLOOR := [0.70, 0.40, 0.0]
 const MIN := [10.0, 11.0, 0.0]
@@ -187,7 +187,7 @@ func _answer(q: Dictionary) -> void:
 	if n >= 12:
 		waves.append({"c": c, "a": 0.0, "R": 60.0 + 5.0 * n})
 		g.shock(c.x, c.y, 0.5 + rk, 0.6 + 0.4 * rk)
-	_spokes(c, 8 if n < 10 else (12 if n < 20 else 16), 2 + n / 6, 0.0)
+	_spokes(c, 8 if n < 10 else (12 if n < 16 else 16), 2 + n / 6, 0.0)
 	# a big one comes in two breaths: where the first was pink the second is red
 	if n >= 24: ans.append({"x": q.x, "y": q.y, "n": n, "og": q.og, "t0": g.t, "e": q.e, "w": 1.6})
 
@@ -202,7 +202,7 @@ func _spokes(c: Vector2, m: int, rows: int, turn: float) -> void:
 			for i in m:
 				var a: float = a0 + i * TAU / m
 				var p := c + Vector2.from_angle(a) * 12.0
-				if p.distance_to(g.pos) < 44.0: continue      # never out from under you
+				if p.distance_to(g.pos) < 34.0: continue      # never out from under you
 				if i % 2 == 0:
 					var b = pink(p.x, p.y, a, 90.0, 0.85 if j == 0 else maxf(0.35, 0.7 - 0.08 * j), a)
 					if b == null: continue
@@ -250,7 +250,7 @@ func metronome(n: int, gap: float, sd: float, two: bool = false) -> void:
 			var path := func(t: float) -> Vector2:
 				var u := clampf(t / 3.6, 0.0, 1.0)
 				return Vector2(180.0 + s * (134.0 - 50.0 * u - j * 50.0), -50.0 + (262.0 - j * 48.0) * sin(PI * u))
-			var f = st.flier(path, 3.6, i * gap + j * 0.16, 1.2 + j * 0.2, func(e): vee(e.x, e.y + 14.0, PI / 2.0 - s * 0.12, 2 if two else 1 + mini(1, more())), 6.0)
+			var f = st.flier(path, 3.6, i * gap + j * 0.16, 1.2 + j * 0.2, func(e): vee(e.x, e.y + 14.0, PI / 2.0 - s * 0.12, 2 if two else 1 + mini(1, more())), 9.0)
 			st._join(f, fm)
 
 # a file that swims from one side to the other and lets go together: the wave it flies in is the shape that falls
@@ -264,7 +264,7 @@ func serpent(n: int, dir: float) -> void:
 			var u := t / 5.0
 			return Vector2(180.0 + dir * (-250.0 + 500.0 * u), 145.0 + 46.0 * sin(u * TAU * 1.4))
 		var f = st.flier(path, 5.0, 0.7 + i * gap, 3.1 - i * gap, func(e):
-			for r in rows: g.fire(e.x, e.y + 14.0 - r * 13.0, PI / 2.0, SEED_V, false, 0), 5.0)
+			for r in rows: g.fire(e.x, e.y + 14.0 - r * 13.0, PI / 2.0, SEED_V, false, 0), 8.0)
 		st._join(f, fm)
 
 func spears(hold_s: float) -> void:
@@ -284,7 +284,7 @@ func spears(hold_s: float) -> void:
 
 func fan(m: Vector2, a: float, n: int, gap: float, v: float, edge: bool = false) -> void:
 	for i in n:
-		var r: bool = edge and (i == 0 or i == n - 1)
+		var r: bool = edge and i % 4 == 0
 		g.fire(m.x, m.y, a + (i - (n - 1) / 2.0) * gap, v, r, 3 if r else 0)
 
 # ---------------------------------------------------------------- the beats
@@ -387,17 +387,17 @@ func _boss_upd(f, dt: float) -> void:
 		0:
 			vee(m.x, m.y, g.aim(m.x, m.y), 4)
 			vee(m.x, m.y - 26.0, g.aim(m.x, m.y), 2)
-			f.d.nx = pt + 1.3
+			f.d.nx = pt + 1.1
 		1:
 			# both at once: the two fans cross and leave a net of doors
-			var lean := 0.07 if f.d.k % 2 == 0 else -0.07
-			fan(m, PI / 2.0 + lean, 7, 0.21, 85.0)
-			fan(m + Vector2(ox, 0), PI / 2.0 - lean, 7, 0.21, 85.0)
+			var lean := 0.09 if f.d.k % 2 == 0 else -0.09
+			fan(m, PI / 2.0 + lean, 9, 0.18, 85.0)
+			fan(m + Vector2(ox, 0), PI / 2.0 - lean, 9, 0.18, 85.0)
 			f.d.nx = pt + 1.15
 		2:
-			fan(m, g.aim(m.x, m.y) + (0.09 if f.d.k % 2 == 0 else -0.09), 9, 0.18, 85.0, true)
+			fan(m, g.aim(m.x, m.y) + (0.09 if f.d.k % 2 == 0 else -0.09), 9, 0.17, 85.0, true)
 			fan(m, g.aim(m.x, m.y) + (0.09 if f.d.k % 2 == 0 else -0.09), 4, 0.18, 68.0)
-			f.d.nx = pt + 1.0
+			f.d.nx = pt + 0.9
 	f.d.k += 1
 
 func off(f) -> float: return (360.0 - 2.0 * f.x) * split
@@ -451,7 +451,7 @@ func _ship(p: Vector2, k: String, a: float, hot: float, solid: bool) -> void:
 	for o in [Vector2(-2, 0), Vector2(2, 0), Vector2(0, -2), Vector2(0, 2)]:
 		g.draw_texture_rect(mask, Rect2(tl + o, sz), false, Color(rim, (0.34 + 0.4 * hot) * a))
 	g.draw_texture_rect(mask, Rect2(tl, sz), false, Color(BODY, (1.0 if solid else 0.9) * a))
-	g.draw_texture_rect(skin, Rect2(tl, sz), false, Color(0.95 + hot, 0.24 + hot, 0.42 + hot, (0.95 if solid else 0.6) * a))
+	g.draw_texture_rect(skin, Rect2(tl, sz), false, Color(0.78 + hot, 0.17 + hot, 0.31 + hot, (0.95 if solid else 0.6) * a))
 
 func draw_front() -> void:
 	for q in ans:
