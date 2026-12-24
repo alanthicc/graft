@@ -856,6 +856,7 @@ func _ready() -> void:
 			sim_us += Time.get_ticks_usec() - t0
 			peak_parts = maxi(peak_parts, parts.size())
 		var us := float(sim_us) / n
+		if one(): print("ONE RULE best_clear=%d best_clear_pay=%d share=%.0f%% ships_won=%d" % [int(stats.get("clear_best", 0)), int(stats.get("clear_pay", 0)), 100.0 * int(stats.get("clear_pay", 0)) / maxf(1.0, score), extra_i])
 		print("HIGH ORBIT BOT seed=%d secs=%.0f score=%d deaths=%d grafts=%d red_grazes=%d releases=%d thrown=%d kills=%d broken=%d peak_bullets=%d medals=%d/%d best=%d sim_step_us=%.1f peak_parts=%d cap_drops=%d/%d" % [
 			seed, secs, score, stats.deaths, stats.grafts, stats.red_grazes, stats.releases, stats.plates_thrown,
 			stats.kills, stats.broken, stats.shots_peak, stats.medals, stats.medal_score, stats.medal_best, us, peak_parts, cap_shots, cap_parts])
@@ -1198,6 +1199,7 @@ func streak_mult() -> float: return 1.0 + minf(streak, 30) / 10.0
 const ONE_STEP := 10.0
 const ONE_CAP := 300
 const ONE_KILL := 1
+var one_hv = null                      # the newest throw
 func one() -> bool: return fever_on and FV.one > 0.0
 
 func _big_clear(n: int, hv: Dictionary) -> int:
@@ -1206,10 +1208,14 @@ func _big_clear(n: int, hv: Dictionary) -> int:
 	var lo := mini(a, ONE_CAP)
 	var hi := mini(a + n, ONE_CAP)
 	var units: float = (hi * (hi + 1) - lo * (lo + 1)) * 0.5 + float(n - (hi - lo)) * ONE_CAP
-	chain = a + n
-	chain_t = CHAIN_TIME
-	stats["clear_best"] = maxi(int(stats.get("clear_best", 0)), chain)
-	return add_score(ONE_STEP * units * hv.sick)
+	if is_same(hv, one_hv):                  # the HUD's Chain belongs to the newest throw; a late plate from an older one keeps its own count
+		chain = a + n
+		chain_t = CHAIN_TIME
+	stats["clear_best"] = maxi(int(stats.get("clear_best", 0)), a + n)
+	var got := add_score(ONE_STEP * units * hv.sick)
+	hv["one_paid"] = int(hv.get("one_paid", 0)) + got
+	stats["clear_pay"] = maxi(int(stats.get("clear_pay", 0)), int(hv.one_paid))
+	return got
 func heat_score() -> float: return 1.0 if fever_on else 1.0 + 0.5 * heat
 
 func add_score(base: float) -> int:
@@ -1785,6 +1791,9 @@ func release(all: bool) -> void:
 	if full > 0:
 		if not harvest_on or fever_on or boss != null: _chain_up(full, not (all and n == 36))
 	var hv = _hv_new(0 if boss != null or fever_on else full) if harvest_on else null
+	if one():
+		one_hv = hv
+		chain = 0
 	chain_t = CHAIN_TIME
 	var value := 0.0
 	for g in list:
@@ -3155,10 +3164,27 @@ func _run_fixtures() -> void:
 	_check("Fever: a two-plate tap off a sick shell does not climb the chain", chain == 0)
 	# TRIAL, one rule: 3 cleared pay 10+20+30; 100 at once pay as much as 60 and 40 in a row by one throw; past 300 each pays 3,000
 	FV.one = 1.0; _reset(); heat = 0.0
-	var hq := _hv_new(0); var q0 := score
+	var hq := _hv_new(0); var q0 := score; one_hv = hq
 	var a3 := _big_clear(3, hq); var a60 := _big_clear(57, hq) + _big_clear(40, hq)
 	_big_clear(300, hq)
 	_check("One rule: 3 pay 60, 100 pay 50,500, 400 pay 751,500 (%d %d %d)" % [a3, a3 + a60, score - q0], a3 == 60 and a3 + a60 == 50500 and score - q0 == 751500 and chain == 400)
+	# ChatGPT's two safeguards (Dec 24): every bullet is credited once, near wave and Overgrowth together; and the HUD's count stays the
+	# newest throw's when an older throw's plate lands late
+	_reset(); for i in 36: add_plate(pos.x - 30.0, pos.y)
+	og_ready = true; full_t = OVERGROW_HOLD + 1.0
+	for i in 100:
+		var ob := Shot.new()
+		ob.x = pos.x + (20.0 if i < 40 else 150.0); ob.y = pos.y - (10.0 if i < 40 else 380.0); ob.red = i % 10 == 0
+		shots.append(ob)
+	var o0 := score
+	release(true)
+	var oh = one_hv
+	_check("One rule: 100 bullets under an Overgrowth count 100 and pay once (%d, %d of %d)" % [int(oh.get("cl", 0)), score - o0, roundi(50500 * oh.sick)], int(oh.get("cl", 0)) == 100 and shots.is_empty() and absi(score - o0 - roundi(50500 * oh.sick)) <= 4)
+	var h2 := _hv_new(0)
+	one_hv = h2; chain = 0
+	_big_clear(7, h2); _big_clear(5, oh)
+	_check("One rule: a late plate adds to its own throw, not to the newest one's Chain (%d, %d, %d)" % [chain, int(h2.cl), int(oh.cl)], chain == 7 and int(h2.cl) == 7 and int(oh.cl) == 105)
+	shards.clear(); rel_waves.clear(); one_hv = null
 	FV.one = 0.0; chain = 0
 	# plates come home
 	var home_n := []
