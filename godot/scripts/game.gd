@@ -360,14 +360,9 @@ var og_test := -1.0
 var fill_test := 36                     # frame check: --fill=N makes --og fill only N plates (no Overgrowth below 36)
 var hold_focus := false                 # frame check: --holdfocus keeps Focus on
 var focus_at := -1.0                    # frame check: --focusat=T holds Focus from T (off before)
-var no_focus := false                   # frame check: --nofocus keeps Focus off (the bot still steers)
 var pin_fill := false                   # frame check: --pin holds the --og fill at exactly --fill plates (trims extras)
-var no_release := false                 # frame check: --norelease, the autopilot never throws plates
-var ogfx_test := -1.0                  # frame check: fire the Overgrowth burst itself at this time (--ogfx=T)
 var warn_sign = null                   # the boss WARNING sign (warn.gd)
 var vic_test := -1.0
-var warn_test := -1.0
-var bolt_test := -1.0
 var acc := 0.0
 var stop_t := 0.0                      # hit stop left (real time): a release holds the game a beat
 var slow_t := 0.0                      # seconds of slow motion left (real time)
@@ -803,12 +798,8 @@ func _ready() -> void:
 		elif a.begins_with("--shot="): shot_path = a.substr(7)
 		elif a.begins_with("--at="): shot_at = float(a.substr(5))
 		elif a.begins_with("--victory="): vic_test = float(a.substr(10))   # frame check: end the stage at this time
-		elif a.begins_with("--warn="): warn_test = float(a.substr(7))   # frame check: show the Admiral's WARNING at this time
-		elif a.begins_with("--bolts="): bolt_test = float(a.substr(8))   # frame check: a fan of the Admiral's red bolts
-		elif a.begins_with("--ogfx="): ogfx_test = float(a.substr(7))
 		elif a.begins_with("--og="): og_test = float(a.substr(5))
 		elif a.begins_with("--fill="): fill_test = int(a.substr(7))
-		elif a == "--nofocus": no_focus = true
 		elif a.begins_with("--focusat="): focus_at = float(a.split("=")[1])
 		elif a == "--pin": pin_fill = true
 		elif a == "--holdfocus": hold_focus = true   # frame check: fill the shell at this time, let it go 4.3 s later
@@ -844,7 +835,6 @@ func _ready() -> void:
 			harvest_on = true
 		elif a == "--botclose": bot_close = true
 		elif a == "--botpark": bot_park = true
-		elif a == "--norelease": no_release = true
 		elif a.begins_with("--gun="): weapons.set_idx(int(a.substr(6)))   # --gun=0..5: SPREAD TALON SEEKER SHEAR PEARL LEECH
 		elif a.begins_with("--camp="):
 			var cp := a.substr(7).split(":")
@@ -1043,21 +1033,10 @@ func _process(delta: float) -> void:
 			_jump_done()
 			acc = 0.0
 			break
-		if bolt_test >= 0.0 and t >= bolt_test:
-			bolt_test = -1.0
-			for j in range(-3, 4):
-				var bb = fire(W / 2.0 + j * 30.0, 80.0, aim(W / 2.0 + j * 30.0, 80.0), 120.0, true, 11)
-				if bb != null: bb.r = 4.0
-		if warn_test >= 0.0 and t >= warn_test:
-			warn_test = -1.0
-			plate = {"t": 0.0, "dur": 4.2, "a": "THE PALE ADMIRAL", "b": "GUARDIAN", "c": "THE FLAGSHIP GREW INTO THE SPIRE"}
 		if vic_test >= 0.0 and t >= vic_test:
 			vic_test = -1.0
 			stage.over = true
 			start_victory(W / 2.0, 120.0, t)
-		if ogfx_test >= 0.0 and t >= ogfx_test and alive:
-			ogfx_test = -1.0
-			overgrowth(pos.x, pos.y)
 		if og_test >= 0.0 and t >= og_test and alive:
 			if plate_count() < fill_test:
 				for ri in 3:
@@ -1613,7 +1592,7 @@ func _tick_player(dt: float) -> void:
 		return
 	inv = maxf(0.0, inv - dt)
 	mercy_t = maxf(0.0, mercy_t - dt)
-	focus = (in_focus and not no_focus) or hold_focus
+	focus = in_focus or hold_focus
 	if focus_at >= 0.0: focus = t >= focus_at
 	hvk = move_toward(hvk, 1.0 if focus else 0.0, dt / 0.2)
 	shell_k += ((0.74 if focus else 1.0) - shell_k) * minf(1.0, 10.0 * dt)
@@ -3130,7 +3109,6 @@ func _bot_input() -> void:
 	in_focus = best_f
 	var n := plate_count()
 	in_release = (n >= 6 and foes.size() > 0) or (rel_held and rel_held_t < HOLD_ALL + 0.05 and n >= 30)
-	if no_release: in_release = false
 
 # ---------------------------------------------------------------- rule fixtures
 

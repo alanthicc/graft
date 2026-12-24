@@ -84,7 +84,7 @@ func drive(dt: float) -> void:
 		elif g.rel_held_t < g.HOLD_ALL + float(drawn_as): rel_t = maxf(rel_t, 0.05)
 	g.in_move = mv
 	g.in_focus = foc
-	g.in_release = rel_t > 0.0 and not g.no_release
+	g.in_release = rel_t > 0.0
 
 func _look() -> void:
 	var a := PackedFloat32Array()
