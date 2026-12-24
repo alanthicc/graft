@@ -662,6 +662,7 @@ func _draw_title() -> void:
 	draw_string(font, Vector2(1, 231), "HIGH ORBIT", HORIZONTAL_ALIGNMENT_CENTER, W, 32, Color(C_WINE, a))
 	draw_string(font, Vector2(0, 230), "HIGH ORBIT", HORIZONTAL_ALIGNMENT_CENTER, W, 32, Color(C_BONE, a))
 	menus.draw_rows(menus.TITLE_ROWS, 336, a)
+	if look_t > 0.0: draw_string(font, Vector2(0, 306), LOOKS[look], HORIZONTAL_ALIGNMENT_CENTER, W, 9, Color(C_HUD, a * minf(1.0, look_t * 2.0)))
 	var rows := ["MOVE   stick, d-pad, arrows or WASD", "FOCUS   shoulders or triggers, Shift", "RELEASE   pad A or X, keys X or K (hold: throw all)",
 		"PAUSE   Start or Esc        FULL SCREEN   F11        LOOK   F2 or right stick"]
 	for i in rows.size():
@@ -983,12 +984,24 @@ func _read_input() -> void:
 	in_focus = Input.is_action_pressed("focus")
 	in_release = Input.is_action_pressed("release")
 
+func _look_tick(delta: float) -> void:
+	if not look_kept:      # the look you left it on (Pat liked one he had to dig for, Dec 23)
+		look_kept = true
+		if not autoplay and menus.look != look and mode != "bot": set_look(menus.look)
+	if Input.is_action_just_pressed("look"):
+		set_look(look + 1)
+		if not autoplay:
+			menus.look = look
+			menus.save()
+	look_t = maxf(0.0, look_t - delta)
+
 func _process(delta: float) -> void:
 	if ova_layer != null and ova_layer.visible: ova_mat.set_shader_parameter("tick", floorf(fposmod(t, 60.0) * 12.0))      # grain on twos
 	if perf != null: perf.sample(delta)
 	_hollow_step(delta)
 	if mode == "title":
 		sfx.music("title")
+		_look_tick(delta)
 		_tick_title(delta)
 		queue_redraw()
 		if shot_path != "" and title_t >= shot_at: _save_shot()
@@ -1005,8 +1018,7 @@ func _process(delta: float) -> void:
 	if Input.is_action_just_pressed("note") and not paused and not autoplay:
 		notes.open()
 		return
-	if Input.is_action_just_pressed("look"): set_look(look + 1)
-	look_t = maxf(0.0, look_t - delta)
+	_look_tick(delta)
 	# the stage song starts with the opening scene, not after it (Pat's notes, Dec 18)
 	sfx.music("gameover" if over_t >= 50.0 else ("results" if clear_t >= 0.0 else ("boss" if song_boss else ("show" if show != null else "bio"))))
 	if story != null and story.active():
@@ -3970,8 +3982,8 @@ func _lit_lights() -> void:
 # Neo Arcade (shared colour steps) come from tools/godot/make_looks.py. Every sprite changes but bullets, explosions
 # and the painted background; F2 (or the right stick click) cycles them, and the name shows in the corner briefly.
 # OVA and OVA TAPE (Pat, Dec 23) are the Modern art under a filter, shaders/ova.gdshader
-const LOOKS := ["MODERN", "CLASSIC", "NEO ARCADE", "OVA", "OVA TAPE"]
-const LOOK_DIR := ["", "classic", "neo", "", ""]
+const LOOKS := ["MODERN", "CLASSIC", "NEO ARCADE", "OVA", "OVA TAPE", "WORN TAPE"]      # WORN TAPE is OVA TAPE on the old television (CRT)
+const LOOK_DIR := ["", "classic", "neo", "", "", ""]
 var ova_layer: CanvasLayer
 var ova_mat: ShaderMaterial
 func set_ova(on: bool, tape: float) -> void:
@@ -3990,12 +4002,14 @@ func set_ova(on: bool, tape: float) -> void:
 		ova_layer.visible = on
 		ova_mat.set_shader_parameter("tape", tape)
 var look := 0
+var look_kept := false
 var look_t := 0.0
 
 func set_look(i: int) -> void:
 	look = posmod(i, LOOKS.size())
 	look_t = 1.5
-	set_ova(look >= 3, 1.0 if look == 4 else 0.0)
+	set_ova(look >= 3, 1.0 if look >= 4 else 0.0)
+	set_crt(menus.crt or look == 5 or OS.get_cmdline_user_args().has("--crt"))
 	var d: String = LOOK_DIR[look]
 	for k in dims:
 		var p := "res://art/%s.png" % k
