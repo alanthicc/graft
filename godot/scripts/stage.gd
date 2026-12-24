@@ -634,8 +634,7 @@ func _draw_pod(e, vy: float, burst_y: float) -> void:
 	var ch := smoothstep(0.0, 1.0, (0.6 - left) / 0.55)
 	if ch > 0.0:
 		var core := c + Vector2(0, -8.5)
-		if g.tell_on: g.tell(core, ch, 12.0)
-		else: g.glow(core, 5.0 + 7.0 * ch, Color(1.0, 0.6, 0.2, 0.25 + 0.45 * ch))
+		g.tell(core, ch, 12.0)
 
 func pod_form(kind: String, n: int) -> void:
 	var fm := form(0, "POD SWARM", 100)
@@ -1146,7 +1145,7 @@ func _shell_light(e, c: Vector2, key: String) -> void:
 			var k := clampf((front - y) / 10.0, 0.0, 1.0)
 			if k <= 0.0: break
 			var h := 98.0 - y if front >= 104.0 or b else 2.0
-			g.draw_texture_rect_region(tx, Rect2(o + Vector2(x0, y), Vector2(wd, h)), Rect2(x0, y, wd, h), Color(1.08, 1.5, 1.35, a * k if h < 3.0 else a) if g.tell_on else Color(1, 1, 1, a * k if h < 3.0 else a))
+			g.draw_texture_rect_region(tx, Rect2(o + Vector2(x0, y), Vector2(wd, h)), Rect2(x0, y, wd, h), Color(1.08, 1.5, 1.35, a * k if h < 3.0 else a))
 			y += h
 
 # supply pod (Pat note18 Dec 19: the Vault is deleted, pods stay and some contain graft cores and some may not):
@@ -1279,7 +1278,7 @@ func _draw_lancer(e) -> void:
 		if b.src != e: continue
 		if b.t < b.warn: k = maxf(k, smoothstep(0.0, b.warn, b.t) * 0.82)
 		else: k = maxf(k, 0.82 * (1.0 - smoothstep(0.72, 1.0, clampf((b.t - b.warn) / b.burn, 0.0, 1.0))))
-	if k > 0.0: g._spr("bio_lc_charge", c, 1.0, Color(g.C_AMBER, k) if g.tell_on else Color(1.0, 0.58, 0.19, k))
+	if k > 0.0: g._spr("bio_lc_charge", c, 1.0, Color(g.C_AMBER, k))
 
 # the modular gunship (11a6-bio-gunship.js): two turret pods that track and fire 3 aimed rice, three iris ports
 # down the spine that open top to bottom and throw one wide slow pink fan (9 seeds, leaning left then right),
@@ -1435,20 +1434,18 @@ func gunship(x: float, o: Dictionary):
 			gone += 1
 		_mg2(P + "armor", org, mini(gone, 7))
 		if g.tex.has(P + "core"):
-			g.draw_texture_rect(g.tex[P + "core"], Rect2(org, MG2_SIZE), false, Color(g.C_AMBER if g.tell_on else Color(1.0, 0.62, 0.22), 0.30 + 0.10 * sin(e.t * 3.2) + 0.35 * ch))
+			g.draw_texture_rect(g.tex[P + "core"], Rect2(org, MG2_SIZE), false, Color(g.C_AMBER, 0.30 + 0.10 * sin(e.t * 3.2) + 0.35 * ch))
 		# the seed ports: an amber glow as each opens. The drawn brown door boxes are gone (Pat's note Dec 18 8:03 PM:
 		# "what are these squares... removed here or redone better"); the v02 art carries the ports itself.
 		for i in 3:
 			var pp2: Array = MG.ports[i]
 			var pt: Vector2 = mg_pt(e, pp2[0], pp2[1]).round() + sl.call("ports", i)
 			var op := 0.0 if q < 0.0 else mg_port(q, i)
-			if op > 0.0 and g.tell_on: g.tell(pt + Vector2(0, 3) * MG_S, op, 5.5 * MG_S)
-			elif op > 0.0: g.glow(pt + Vector2(0, 3) * MG_S, (2.0 + op * 3.5) * MG_S, Color(1.0, 0.61, 0.24, op * 0.6))
+			if op > 0.0: g.tell(pt + Vector2(0, 3) * MG_S, op, 5.5 * MG_S)
 		# a short amber cue on the nose fittings before the red dart pair
 		if q >= 3.02 and q < 3.25:
 			for u in [51, 63]:
-				if g.tell_on: g.tell(mg_pt(e, u, 150) + sl.call("nose", int(u > 57)), smoothstep(3.02, 3.25, q), 4.0 * MG_S)
-				else: g.glow(mg_pt(e, u, 150), 2.5 * MG_S, Color(1.0, 0.63, 0.24, smoothstep(3.02, 3.25, q) * 0.72))
+				g.tell(mg_pt(e, u, 150) + sl.call("nose", int(u > 57)), smoothstep(3.02, 3.25, q), 4.0 * MG_S)
 		for i in e.d.tur.size():
 			var tu = e.d.tur[i]
 			if tu.dead or (tu.gone and not e.dead): continue      # its wreck keeps the guns it still had
@@ -1456,8 +1453,7 @@ func gunship(x: float, o: Dictionary):
 			_mg2("bio_mg2_turrets", org + sl.call("tur", i), tu.d.k, i * 2 + (1 if tu.d.st == "o" else 0))
 			if tu.d.ch > 0.0:
 				var mz: Array = MG.muz[tu.d.st][tu.d.k]
-				if g.tell_on: g.tell(Vector2(tu.x, tu.y - 10.0 * MG_S) + Vector2(mz[0], mz[1]) * MG_S + sl.call("tur", i), tu.d.ch, 5.5 * MG_S)
-				else: g.glow(Vector2(tu.x, tu.y - 10.0 * MG_S) + Vector2(mz[0], mz[1]) * MG_S, (2.0 + tu.d.ch * 3.0) * MG_S, Color(1.0, 0.62, 0.24, 0.25 + 0.4 * tu.d.ch))
+				g.tell(Vector2(tu.x, tu.y - 10.0 * MG_S) + Vector2(mz[0], mz[1]) * MG_S + sl.call("tur", i), tu.d.ch, 5.5 * MG_S)
 		# Pat note92 ("under the rim"): the housing's ring band and its inner shadow go back over the turrets, so each
 		# gun sits down in its housing and the barrel passes under the rim (tools/godot/gunship_rim.py)
 		g.foe_mod = g.hit_mod(e)

@@ -324,7 +324,7 @@ func _draw(g, R: Dictionary, s: Dictionary, e) -> void:
 	var sy: float = floorf(k / float(R.columns)) * fh
 	var o := Vector2(roundf(c.x), roundf(c.y)) - Vector2(fw / 2.0, fh / 2.0)
 	g.draw_texture_rect_region(tx.atlas, Rect2(o, Vector2(fw, fh)), Rect2(sx, sy, fw, fh), g.foe_mod * g.white_k)
-	if g.tell_on and not e.dead and e.t < LIFE: _tells(g, e, c)
+	if not e.dead and e.t < LIFE: _tells(g, e, c)
 
 # the amber before each gun fires (game.gd tell), not the bells (Pat, Dec 22 5:07 PM), from the same clock as _update: [where, when in the cycle, how long it fires]
 const GUNS := [[3.0, [["muz", 0.0, 1.4], ["crown", 2.4, 0.0]]],
