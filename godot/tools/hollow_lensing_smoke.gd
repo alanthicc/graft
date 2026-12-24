@@ -21,12 +21,11 @@ func run() -> void:
 						var q := fx.ribbon_root(heart,side)
 						assert(q.is_finite())
 						assert(fx.bounds(heart).has_point(q))
-						if fx.use_mantle:
-							var target := FX.ROOT_TIP if side == 0.0 else (FX.ROOT_LEFT if side < 0.0 else FX.ROOT_RIGHT)
-							var uv := (q-heart)/fx._span_for_root()+FX.ART_ORIGIN
-							var err := (fx._warp_for_root(uv)-target).length()
-							worst = maxf(worst,err)
-							assert(err < 0.0005)
+						var target := FX.ROOT_TIP if side == 0.0 else (FX.ROOT_LEFT if side < 0.0 else FX.ROOT_RIGHT)
+						var uv := (q-heart)/fx._span_for_root()+FX.ART_ORIGIN
+						var err := (fx._warp_for_root(uv)-target).length()
+						worst = maxf(worst,err)
+						assert(err < 0.0005)
 						count += 1
 				assert(fx.openness > 0.999)
 				assert(fx.render_target_update_mode == SubViewport.UPDATE_ALWAYS)
@@ -38,5 +37,5 @@ func run() -> void:
 				assert(is_zero_approx(fx.openness))
 				assert(fx.render_target_update_mode == SubViewport.UPDATE_DISABLED)
 	assert(fx.bounds(heart).size==FX.LOGICAL_SIZE)
-	print("HOLLOW LENSING SMOKE OK: ",count," roots, max UV residual ",worst,"; pause, pan, open/close, reset; mantle=",fx.use_mantle," lensing=",fx.use_lensing)
+	print("HOLLOW LENSING SMOKE OK: ",count," roots, max UV residual ",worst,"; pause, pan, open/close, reset")
 	quit()

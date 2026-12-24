@@ -3,11 +3,7 @@ extends SubViewport
 ## Put this beside the shader, then instantiate once as a child of Game.
 const LOGICAL_SIZE := Vector2(240.0, 300.0)   # Claude: opened up from 112x132 (see the shader)
 const HEART_UV := Vector2(0.5, 0.56)
-const HOLLOW_SHADER := preload("leech_hollow_mantle.gdshader")
 const LENSED_SHADER := preload("leech_hollow_lensed.gdshader")
-const OLD_SHADER := preload("leech_hollow.gdshader")
-var use_mantle := not OS.get_cmdline_user_args().has("--nohollowmantle")
-var use_lensing := not OS.get_cmdline_user_args().has("--nohollowlensing")
 const MANTLE_ART := preload("res://art/fx_leech_hollow_mantle.png")
 var _mat: ShaderMaterial
 var openness: float = 0.0
@@ -32,12 +28,11 @@ func _ready() -> void:
 	rect.size = Vector2(size)
 	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_mat = ShaderMaterial.new()
-	_mat.shader = (LENSED_SHADER if use_lensing else HOLLOW_SHADER) if use_mantle else OLD_SHADER
+	_mat.shader = LENSED_SHADER
 	_mat.set_shader_parameter("logical_size", LOGICAL_SIZE)
 	_mat.set_shader_parameter("heart_uv", HEART_UV)
-	if use_mantle:
-		_mat.set_shader_parameter("mantle_art", MANTLE_ART)
-		_mat.set_shader_parameter("mantle_size", MANTLE_SIZE)
+	_mat.set_shader_parameter("mantle_art", MANTLE_ART)
+	_mat.set_shader_parameter("mantle_size", MANTLE_SIZE)
 	rect.material = _mat
 	add_child(rect)
 
@@ -86,13 +81,6 @@ func reset_visual() -> void:
 ## only while Focus and mantle open; do not pin live ribbons during release/death.
 func ribbon_root(heart: Vector2, side: float) -> Vector2:
 	var f := smoothstep(0.0, 1.0, openness)
-	if not use_mantle:
-		# Old procedural pocket rollback: closed analytic radial contour.
-		var grow_old := lerpf(0.42, 1.0, f)
-		var angle := -PI * 0.5 if is_zero_approx(side) else (-0.32 if side > 0.0 else -PI + 0.32)
-		var lobes := 1.0 + 0.105 * sin(angle * 3.0 + _visual_clock * 0.7) + 0.075 * sin(angle * 5.0 - _visual_clock * 0.9 + frenzy * 0.35) + 0.037 * sin(angle * 9.0 + _visual_clock * 1.2)
-		var q := Vector2(cos(angle), sin(angle)) * Vector2(46.0 + frenzy * 5.0, 64.0 + frenzy * 6.0) * grow_old * lobes
-		return heart + q + Vector2(_drift * (6.0 + 0.16 * maxf(q.y, 0.0)), -14.0 * grow_old)
 	var target := ROOT_TIP if is_zero_approx(side) else (ROOT_LEFT if side < 0.0 else ROOT_RIGHT)
 	var raw := target
 	# Smooth bounded displacement: fixed-point inversion until subpixel residual.
@@ -103,29 +91,19 @@ func ribbon_root(heart: Vector2, side: float) -> Vector2:
 func _span_for_root() -> Vector2:
 	var f := smoothstep(0.0, 1.0, openness)
 	var span := (MANTLE_SIZE + Vector2(6.0, 7.0) * frenzy) * lerpf(0.38, 1.0, f)
-	if use_lensing:
-		var breath := sin(_visual_clock * 1.6534698) * lerpf(0.40, 1.0, _visual_flash) * f
-		span *= Vector2.ONE + Vector2(0.022, 0.017) * breath
+	var breath := sin(_visual_clock * 1.6534698) * lerpf(0.40, 1.0, _visual_flash) * f
+	span *= Vector2.ONE + Vector2(0.022, 0.017) * breath
 	return span
 
 func _warp_for_root(raw: Vector2) -> Vector2:
 	var u := raw
 	var y := raw.y
 	var side := smoothstep(0.36, 0.64, raw.x)
-	if use_lensing:
-		var soft := lerpf(0.40, 1.0, _visual_flash)
-		var a := sin(y * 7.0 - _visual_clock * (0.32 + 0.04 * frenzy))
-		var b := sin(y * 9.0 + _visual_clock * (0.27 + 0.04 * frenzy) + 1.6)
-		u.x += (lerpf(a, b, side) * (0.020 + frenzy * 0.003) + 0.007 * sin(y * 14.0 - _visual_clock * 0.26 + side * 2.1)) * soft
-		u.x -= _drift * (0.014 + 0.075 * maxf(y - 0.46, 0.0))
-		u.y += 0.010 * soft * sin(u.x * 4.0 + y * 6.0 + _visual_clock * 0.30)
-		u.y -= 0.018 * soft * (1.0 - smoothstep(0.0, 0.35, y)) * sin(_visual_clock * 0.38)
-	else:
-		# Exact previous thin-mantle A/B warp.
-		var a := sin(y * 13.0 - _visual_clock * (1.0 + 0.13 * frenzy))
-		var b := sin(y * 18.0 + _visual_clock * (0.8 + 0.12 * frenzy) + 1.6)
-		u.x += lerpf(a, b, side) * (0.014 + frenzy * 0.003) + 0.009 * sin(y * 29.0 - _visual_clock * 0.82 + side * 2.1)
-		u.x -= _drift * (0.019 + 0.12 * maxf(y - 0.46, 0.0))
-		u.y += 0.011 * sin(u.x * 8.0 + y * 11.0 + _visual_clock * 0.9)
-		u.y -= 0.025 * (1.0 - smoothstep(0.0, 0.35, y)) * sin(_visual_clock * 1.3)
+	var soft := lerpf(0.40, 1.0, _visual_flash)
+	var a := sin(y * 7.0 - _visual_clock * (0.32 + 0.04 * frenzy))
+	var b := sin(y * 9.0 + _visual_clock * (0.27 + 0.04 * frenzy) + 1.6)
+	u.x += (lerpf(a, b, side) * (0.020 + frenzy * 0.003) + 0.007 * sin(y * 14.0 - _visual_clock * 0.26 + side * 2.1)) * soft
+	u.x -= _drift * (0.014 + 0.075 * maxf(y - 0.46, 0.0))
+	u.y += 0.010 * soft * sin(u.x * 4.0 + y * 6.0 + _visual_clock * 0.30)
+	u.y -= 0.018 * soft * (1.0 - smoothstep(0.0, 0.35, y)) * sin(_visual_clock * 0.38)
 	return u

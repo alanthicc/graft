@@ -5,7 +5,7 @@ extends RefCounted
 ## thread behind it is drawn from the path the head has already travelled (the same formula tick_bolts moves it
 ## by), joined down to the next newer shot of its lane and, for the newest, to a root on the mantle's upper rim
 ## (Focus) or at the Hunter's flank (open fire). No RNG, no nodes, no state the sim reads.
-## A thread snaps free and recoils on a hit, on Focus release and on death. Rollback: --noleechribbons.
+## A thread snaps free and recoils on a hit, on Focus release and on death.
 ## Pat notes 87-88 (Dec 21): wide flat ribbons like the Hollow's folds, black inside with stars, silver edges that
 ## twist edge-on and carry stretched light, reaching the full height of the screen (not a short-range weapon).
 
@@ -18,7 +18,6 @@ const JOIN := 30.0              # the newest piece leaves its path this far abov
 const DT_STAR := 0.0085         # one star place along a path every ~7.5 px (stable: keyed to the shot's own flight)
 # the mantle's silver-violet ramp (sampled from fx_leech_hollow_mantle.png's lit folds, with the shader's fold gain)
 const C_CORE := Color(0.025, 0.012, 0.045)
-const C_DEEP := Color(0.24, 0.16, 0.33)
 const C_MID := Color(0.46, 0.36, 0.60)
 const C_SILVER := Color(0.76, 0.68, 0.90)
 const C_HOT := Color(0.93, 0.91, 1.0)

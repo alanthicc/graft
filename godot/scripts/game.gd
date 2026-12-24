@@ -849,9 +849,6 @@ func _ready() -> void:
 		elif a == "--fever":   # the default now; kept so older test commands still run
 			fever_on = true
 			harvest_on = true
-		elif a == "--noleech2": leech2 = false
-		elif a == "--nohollow": hollow_on = false
-		elif a.begins_with("--leechdepth="): leech_pin = int(a.substr(13))
 		elif a == "--botclose": bot_close = true
 		elif a == "--botpark": bot_park = true
 		elif a == "--norelease": no_release = true
@@ -3854,12 +3851,9 @@ const LIT_N := 24
 var lit_hits := true          # note 24 light proof; --nohitlight turns it off for an A/B
 var energy                    # scripts/energy.gd: the energy overhaul (Pat Dec 19 18:23 "Make it normal"; --noenergy = before)
 var energy_on := true
-var hollow_on := true        # LEECH The Hollow (Pat's pick Dec 20 21:00 CST, ChatGPT c70566f): a pocket of black space with stars behind the Hunter in Focus, and the Hollow shots; --nohollow for Devouring Wake
-var hollow = null
+var hollow = null             # LEECH The Hollow (Pat's pick Dec 20 21:00 CST, ChatGPT c70566f): a pocket of black space with stars behind the Hunter in Focus, and the Hollow shots
 var hollow_pulse := 0.0
 var hollow_was := false
-var leech_pin := -1          # frame check only: --leechdepth=N holds LEECH's frenzy at depth N
-var leech2 := true           # LEECH Devouring Wake (Pat's pick C, ChatGPT masters b37edd6): --noleech2 for the old fangs and helix
 var bot_park := false    # test: --botpark, the bot holds the bottom centre (it still dodges; with --god it never moves)
 var bot_close := false   # test: --botclose, the bot sits about 115 px under its target (in sword reach)
 var draw_sk := Vector2.ZERO   # this frame's shake offset, for pieces that draw with their own transform
@@ -4488,7 +4482,6 @@ func _draw() -> void:
 		if focus:
 			draw_circle(Vector2(round(pos.x), round(pos.y)), 2.0, C_CYAN)
 		weapons.draw_muzzle(pos)
-		weapons.draw_siphon()
 	for s in shards:
 		if not s.home: _draw_shard(s)
 	for h in lasers: _draw_laser(h)
@@ -4645,7 +4638,7 @@ func draw_release_light(node: CanvasItem) -> void:
 # are as before; it is no shield and the heart is still lethal.
 func _hollow_step(delta: float) -> void:
 	if hollow == null: return
-	var on: bool = hollow_on and leech2 and weapons != null and weapons.idx == 5 and focus and alive and mode == "play" and not paused and not weapons.demo and not victory_hidden()
+	var on: bool = weapons != null and weapons.idx == 5 and focus and alive and mode == "play" and not paused and not weapons.demo and not victory_hidden()
 	var fk: float = menus.flash_k() if menus != null else 1.0
 	var lean: float = hunter.bank_v() if hunter != null and hunter.ok() else 0.0
 	# its sound (Pat Dec 21): a vacuum inhale as it opens, a soft seal as it shuts (placeholders, tools/godot/hollow_sfx.py)

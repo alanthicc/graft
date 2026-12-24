@@ -25,23 +25,10 @@ var g
 var idx := 0                    # the picked gun, 0-5 (kept between runs by menus.gd)
 var vol := 0                    # volleys fired this run; the arrays key off its parity
 var demo := false               # the hangar show: targets spark, nothing sounds, nothing scores
-var filament_fx = preload("res://scripts/fx/leech_filaments.gd").new()
-var filament_on := not OS.get_cmdline_user_args().has("--noleechfilaments")
-
-func _filaments_enabled() -> bool:
-	return idx == 5 and filament_on and g.leech2 and g.hollow_on
-
-# Pat note83 (Dec 21): connected threads out of the Hollow in place of the per-shot filament flipbook (visual only;
-# --noleechribbons brings the flipbook back)
+# Pat note83 (Dec 21): connected threads out of the Hollow (visual only)
 var ribbon_fx = preload("res://scripts/fx/leech_ribbons.gd").new()
-var ribbon_on := not OS.get_cmdline_user_args().has("--noleechribbons")
-# Pat note90 (Dec 21): open-fire threads spread wider so they don't bunch up (0.25 of their sideways speed before);
-# --leechnarrow keeps the old spread
-var leech_open_k := 0.25 if OS.get_cmdline_user_args().has("--leechnarrow") else 0.5
-
-func _ribbons_enabled() -> bool:
-	return ribbon_on and _filaments_enabled()
-
+# Pat note90 (Dec 21): open-fire threads spread wider so they don't bunch up (0.25 of their sideways speed before)
+const LEECH_OPEN_K := 0.5
 # name, hangar lines, ramp, muzzle shape [spike, splay], Focus speed (HTML SHIP_FOCUS: the ship followed the gun)
 const WPN := [
 	{"name": "SPREAD", "a": "A wide fan of bolts.", "b": "Focus pinches it tight. A heavy lance at full graft.",
@@ -97,7 +84,6 @@ func reset_run() -> void:
 	vol = 0
 	leech_depth = 0
 	leech_t = 0.0
-	filament_fx.hits.clear()
 	ribbon_fx.reset()
 	lock_on = null
 	pack_lock = null
@@ -938,7 +924,7 @@ func _leech(p: Vector2) -> void:
 		b.x0 = b.x
 		b.depth = d
 		b.focus_flag = g.focus
-		b.lk = 0.55 if g.focus else leech_open_k
+		b.lk = 0.55 if g.focus else LEECH_OPEN_K
 		b.hot = hot
 	var braid = _bolt(p.x, p.y - 18.0, 0.0, -920.0, budget * share * 2.0, "leech")
 	braid.sd = 0.0
@@ -956,7 +942,7 @@ func _leech(p: Vector2) -> void:
 			b2.x0 = b2.x
 			b2.depth = d
 			b2.focus_flag = g.focus
-			b2.lk = 0.55 if g.focus else leech_open_k
+			b2.lk = 0.55 if g.focus else LEECH_OPEN_K
 			b2.hot = hot
 	if d >= 3:
 		var maw = _bolt(p.x, p.y - 24.0, 0.0, -980.0, budget * 0.16, "leechmaw")
@@ -995,9 +981,6 @@ func tick(dt: float) -> void:
 	_update_lock(dt)
 	_spire_tick(dt)
 	_leech_tick(dt)
-	if g.leech_pin >= 0 and idx == 5:
-		leech_depth = g.leech_pin
-		leech_t = 1.0
 	pk_flash = maxf(0.0, pk_flash - dt)
 
 # the foe a shot strikes: the first box it touches, except that a live part wins over the body it overlaps,
@@ -1039,10 +1022,8 @@ func _land(s, f, dmg: float, big: bool) -> void:
 		_spread_spray(s)   # a short plasma spray where it strikes, no ring (Plumage Pressure, #17)
 		if g.lit_hits and g.menus.hit_light and g.hit_lights.size() < 12: g.hit_lights.append([s.x, s.y, _now(), ramp()[1], big])   # the hull still lights where it lands (note 24)
 		return
-	if _ribbons_enabled() and s.kind in ["leech", "leechmaw"]:
+	if s.kind in ["leech", "leechmaw"]:
 		ribbon_fx.note_hit(s, self, _now())   # the thread snaps free and recoils (looks only)
-	elif _filaments_enabled() and not demo and s.kind in ["leech", "leechmaw"]:   # Pat note82: the twin base shot stays standard
-		filament_fx.note_hit(s, _now())
 	g.splash(s.x, s.y, s.vx, s.vy, ramp(), big)
 
 # piercing shots (the TALON spear): through everything they can hurt, once each, along
@@ -1204,72 +1185,13 @@ func draw_bolts() -> void:
 				_draw_hunter(s, r)
 			"shear":
 				_draw_sickle2(s, r)
-			"leech", "leechmaw":
-				_draw_leech(s, r)
-	if _ribbons_enabled():
+	if idx == 5:
 		ribbon_fx.draw_all(g, self, _now(), _pn(), g.menus.flash_k() if g.menus != null else 1.0)
 		g.draw_set_transform(_pn())
-	elif _filaments_enabled():
-		filament_fx.draw_hits(g, _now(), _pn(), g.menus.flash_k() if g.menus != null else 1.0)
 	_draw_spear_charge()
 	_draw_strikes()
 	_draw_halos()
 	_draw_drones()
-
-func _draw_filament(s) -> void:
-	var fk: float = g.menus.flash_k() if g.menus != null else 1.0
-	# Same world transform as the current Hollow shot renderer. True head point is s.x/s.y.
-	var mantle_open: bool = g.focus and g.hollow != null and g.hollow.openness > 0.1 and not demo
-	filament_fx.draw_shot(g, s, _pn(), mantle_open, fk)
-
-func _draw_leech(s, r: Array) -> void:
-	if _ribbons_enabled(): return   # drawn together, lane by lane, after the shots (ribbon_fx.draw_all)
-	if _filaments_enabled():
-		_draw_filament(s)
-		return
-	if g.leech2:
-		_draw_devour(s, r)
-		return
-	var c := Vector2(s.x, s.y)
-	var apex: bool = s.kind == "leechmaw" or s.depth >= 3
-	g.glow(c + Vector2(0, -4), 12.0 if apex else 9.0, Color(r[2], 0.4 if apex else 0.3))
-	if s.braid:
-		# the entwining double helix (HTML drawWpnShot): crossings every 10, a full turn every 20
-		var length := 52.0 if s.depth >= 3 else (46.0 if s.depth == 2 else 40.0)
-		var amp := 6.0 if s.depth >= 3 else (4.5 if s.depth == 2 else 3.0)
-		for front_pass in [false, true]:
-			for sd in [-1.0, 1.0]:
-				var dist := 0.0
-				while dist < length - 2.0:
-					var th = s.age * 14.0 + s.ph - dist * TAU / 20.0
-					var th2 = s.age * 14.0 + s.ph - (dist + 2.0) * TAU / 20.0
-					if (sd * cos(th) > 0.0) == front_pass:
-						var taper := 1.0 - dist / length * 0.65
-						var col := Color(r[1], 0.95) if front_pass and s.depth >= 2 else Color(r[2], 0.9 if front_pass else 0.5)
-						col.a *= 0.35 + 0.65 * taper
-						_line(Vector2(s.x + sd * amp * sin(th) * (1.0 - dist / length * 0.55), s.y - 4.0 + dist),
-							Vector2(s.x + sd * amp * sin(th2) * (1.0 - (dist + 2.0) / length * 0.55), s.y - 2.0 + dist),
-							((1.7 if front_pass else 1.4) + (0.3 if s.depth >= 2 else 0.0)) * taper + 0.4, col)
-						if front_pass and g.energy_on and taper > 0.55:
-							_line(Vector2(s.x + sd * amp * sin(th) * (1.0 - dist / length * 0.55), s.y - 4.0 + dist),
-								Vector2(s.x + sd * amp * sin(th2) * (1.0 - (dist + 2.0) / length * 0.55), s.y - 2.0 + dist), 0.8, Color(r[0], col.a))
-					dist += 2.0
-		g.draw_circle(c + Vector2(0, -4), 1.8, r[0])
-		return
-	var tail := 34.0 if apex else 24.0
-	# centreline head to tail, following the wave
-	var pts := PackedVector2Array()
-	for j in 6:
-		var u2 := j / 5.0
-		pts.append(Vector2(s.x + sin(s.age * 11.0 + s.ph - u2 * 2.6) * 3.0 * (1.0 - u2 * 0.6), s.y - 4.0 + u2 * tail))
-	if g.energy_on: g.energy.poly(pts, 2.0 if apex else 1.5, r, 0.8)
-	else:
-		g.draw_polyline(pts, Color(r[3], 0.32), 3.4 if apex else 2.4)
-		g.draw_polyline(pts, Color(r[2], 0.35), 2.0 if apex else 1.4)
-	# the fang core
-	var wdt := 3.2 if apex else 2.4
-	g.draw_colored_polygon(PackedVector2Array([c + Vector2(0, -9), c + Vector2(wdt, 2), c + Vector2(0, -1), c + Vector2(-wdt, 2)]), r[1])
-	g.draw_circle(c + Vector2(0, -4), 1.5, r[0])
 
 func _draw_drones() -> void:
 	if idx != 4:
@@ -1348,21 +1270,6 @@ func _emitter_flashes(origin: Vector2, sc: float, r: Array) -> void:
 				g.draw_rect(Rect2(c.x - j - 0.5, c.y - 0.5, 1, 1), Color(col, 0.85))
 				g.draw_rect(Rect2(c.x + j - 0.5, c.y - 0.5, 1, 1), Color(col, 0.85))
 		g.draw_rect(Rect2(c.x - 1, c.y - 1, 2, 2), Color.WHITE if st == 0 else r[1])
-
-# the siphon's ring while it pulls (HTML 19-draw-shots.js): ultraviolet arcs at the siphon radius
-func draw_siphon() -> void:
-	if idx != 5 or not g.focus or not g.alive or demo:
-		return
-	if g.leech2 and g.hollow_on: return   # The Hollow carries the intake now (its own field and inward wakes)
-	var r := ramp()
-	for k in 6:
-		var a0 = _now() * 2.4 + k * TAU / 6.0
-		var pts := PackedVector2Array()
-		for j in 5:
-			var a = a0 + j * (8.0 * PI / 180.0) / 4.0
-			pts.append(g.pos + Vector2(cos(a), sin(a)) * SIPHON_R)
-		g.draw_polyline(pts, Color(r[2], 0.55), 1.2)
-
 
 # ---------------------------------------------------------------- tier changes (Pat note51, Dec 20)
 # When plates seat or break mid-fire the gun used to snap to its new tier. Now: going up, a ring bursts at the muzzle,
@@ -2595,100 +2502,14 @@ func draw_pearl_light(node: CanvasItem) -> void:
 			node.draw_texture_rect(tx, Rect2(at.x - fs * 0.5, at.y - 8.0 - fs * 0.5, fs, fs), false, Color(1, 1, 1, (1.0 - ft / 0.08) * 0.85 * fk))
 
 
-# ---------------------------------------------------------------- LEECH: Devouring Wake (Pat's pick C, Dec 20; #17)
-# ChatGPT's masters (chatgpt/leech-art b37edd6): a dark asymmetric void at the head, ultraviolet-white currents drawn
-# forward into it, a torn plasma wake behind. Side shots pick their face by the depth they were fired at (D1 narrow,
-# D2 wider twin filaments, D3 branching and violent); the apex leechmaw has its own maw; the centre braid keeps both
-# procedural strands with a small void head. Body in normal alpha (the dark core is pigment, so it holds on pale
-# hull); light, flicker and the siphon currents on the glow node. Left-side shots mirror the right. Looks only: paths,
+# ---------------------------------------------------------------- LEECH: The Hollow's light (Pat's pick, Dec 20; #17)
+# the siphon currents on the glow node (the threads themselves are fx/leech_ribbons.gd). Looks only: paths,
 # wave, counts, cadence, damage, hit areas, frenzy timing and the siphon (pink only, 45 px, capped) are unchanged.
-var lv_tex := {}
-const LV_ANCHOR := {"d1": Vector2(29, 35), "d2": Vector2(38, 43), "d3": Vector2(44, 50), "braid_head": Vector2(21, 17), "maw": Vector2(57, 60), "current": Vector2(36, 44)}
-# The Hollow's shots (Pat's pick, ChatGPT c70566f): Null Seed, bent Eclipse, wider Void, the apex Tidal Scar
-const LH_ANCHOR := {"d1": Vector2(24, 38), "d2": Vector2(33, 57), "d3": Vector2(40, 66), "braid_head": Vector2(18, 29), "maw": Vector2(32, 75)}
-
-func _lv(name: String) -> ImageTexture:
-	if not lv_tex.has(name):
-		var tx: Texture2D = load(("res://art/fx_leech_hollow_%s.png" if name.begins_with("h_") else "res://art/fx_leech_devour_%s.png") % name.trim_prefix("h_"))
-		var im: Image = tx.get_image()
-		if im.is_compressed(): im.decompress()
-		im.convert(Image.FORMAT_RGBA8)
-		im.resize(int(round(im.get_width() * 0.5)), int(round(im.get_height() * 0.5)), Image.INTERPOLATE_LANCZOS)
-		lv_tex[name] = ImageTexture.create_from_image(im)
-	return lv_tex[name]
-
-# the face, its heading and the world rect around its head point: {n, ang, fl, rect}
-func _devour_frame(s) -> Dictionary:
-	var n: String = "maw" if s.kind == "leechmaw" else ("braid_head" if s.braid else "d%d" % clampi(s.depth, 1, 3))
-	var v := Vector2(s.vx, s.vy)
-	var ang := atan2(v.x, -v.y) if v.length() > 0.01 else 0.0
-	if not s.braid and s.kind != "leechmaw": ang += sin(s.age * 11.0 + s.ph) * 0.14   # the hungry lean of the wave
-	var k := 0.85 if s.focus_flag and not s.braid else 1.0          # Focus packs them close: draw a touch smaller
-	var hl: bool = g.hollow_on
-	var tx := _lv(("h_" + n) if hl else n)
-	var sz := Vector2(tx.get_width(), tx.get_height()) * 0.5 * k        # 4x master -> world units
-	var an: Vector2 = (LH_ANCHOR[n] if hl else LV_ANCHOR[n]) * 0.25 * k   # anchor in world units from the top-left
-	var fl := Vector2(-1.0, 1.0) if s.sd < 0.0 else Vector2.ONE
-	return {"n": n, "tx": tx, "ang": ang, "fl": fl, "rect": Rect2(-an.x, -an.y, sz.x, sz.y),
-		"head": Vector2(s.x, s.y - 4.0)}
-
-func _draw_devour(s, r: Array) -> void:
-	var f := _devour_frame(s)
-	var pn: Vector2 = _pn()
-	if s.braid:
-		# both strands stay procedural (their crossings and occlusion), the void head sits on top
-		var length := 52.0 if s.depth >= 3 else (46.0 if s.depth == 2 else 40.0)
-		var amp := 6.0 if s.depth >= 3 else (4.5 if s.depth == 2 else 3.0)
-		for front_pass in [false, true]:
-			for sd in [-1.0, 1.0]:
-				var dist := 4.0
-				while dist < length - 2.0:
-					var th = s.age * 14.0 + s.ph - dist * TAU / 20.0
-					var th2 = s.age * 14.0 + s.ph - (dist + 2.0) * TAU / 20.0
-					if (sd * cos(th) > 0.0) == front_pass:
-						var taper := 1.0 - dist / length * 0.65
-						var col := Color(r[1], 0.95) if front_pass else Color(r[2], 0.5)
-						if g.hollow_on: col = Color(0.88, 0.88, 1.0, 0.9) if front_pass else Color(0.36, 0.28, 0.58, 0.45)   # pale silver folds, dark between
-						col.a *= 0.35 + 0.65 * taper
-						var p0 := Vector2(s.x + sd * amp * sin(th) * (1.0 - dist / length * 0.55), s.y - 4.0 + dist)
-						var p1 := Vector2(s.x + sd * amp * sin(th2) * (1.0 - (dist + 2.0) / length * 0.55), s.y - 2.0 + dist)
-						_line(p0, p1, ((1.7 if front_pass else 1.4) + (0.3 if s.depth >= 2 else 0.0)) * taper + 0.4, col)
-						if front_pass and taper > 0.55 and not g.hollow_on: _line(p0, p1, 0.8, Color(r[0], col.a))
-					dist += 2.0
-	g.draw_set_transform(f.head + pn, f.ang, f.fl)
-	g.draw_texture_rect(f.tx, f.rect, false)
-	g.draw_set_transform(pn)
-
 func draw_leech_light(node: CanvasItem) -> void:
-	if idx != 5 or not g.leech2 or demo: return
-	var r := ramp()
+	if idx != 5 or demo: return
 	var fk: float = g.menus.flash_k() if g.menus != null else 1.0
-	var soft: Texture2D = node.soft
-	for s in g.bolts:
-		if s.kind != "leech" and s.kind != "leechmaw": continue
-		if _filaments_enabled(): continue  # edge luminosity baked into the filament; no old floating drop halo
-		var f := _devour_frame(s)
-		var flick: float = 0.5 + 0.5 * sin(s.age * 47.0 + s.ph * 3.0) * sin(s.age * 19.0 + s.ph)
-		var big: float = 1.6 if s.kind == "leechmaw" else (0.8 if s.braid else 0.9 + 0.2 * s.depth)
-		# a violet halo round the hungry head (no fog: small and soft)
-		if g.hollow_on:
-			# no full additive copy (it would wash out the aperture): a faint lilac rim of light and a small silver glint
-			# that travels round the rim
-			var rh: float = 7.0 * big
-			node.draw_texture_rect(soft, Rect2(f.head.x - rh, f.head.y - rh, rh * 2.0, rh * 2.0), false, Color(0.55, 0.45, 0.85, (0.12 + 0.06 * flick) * fk))
-			var ga: float = s.age * 6.0 + s.ph
-			var gp: Vector2 = f.head + Vector2(cos(ga) * 2.5 * big, sin(ga) * 3.0 * big - 1.0)
-			node.draw_texture_rect(soft, Rect2(gp.x - 2.0, gp.y - 2.0, 4.0, 4.0), false, Color(0.92, 0.93, 1.0, (0.35 + 0.4 * flick) * fk))
-			continue
-		var rr: float = 9.0 * big
-		node.draw_texture_rect(soft, Rect2(f.head.x - rr, f.head.y - rr * 0.9, rr * 2.0, rr * 2.0), false, Color(r[2], (0.18 + 0.1 * flick) * fk))
-		# the currents flare: an additive copy of the face, flickering, so the ultraviolet-white edges crackle
-		node.draw_set_transform(f.head, f.ang, f.fl)
-		node.draw_texture_rect(f.tx, f.rect, false, Color(r[1], (0.2 + 0.35 * flick) * fk))
-		node.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-	# the siphon: thin currents flowing from each pink seed it is pulling, in toward the Hunter's heart
+	# the siphon: short wakes behind each pink seed it is pulling, in toward the Hunter's heart
 	if not g.focus or not g.alive: return
-	var cur := _lv("current")
 	var n := 0
 	for b in g.shots:
 		if b.red: continue
@@ -2697,20 +2518,8 @@ func draw_leech_light(node: CanvasItem) -> void:
 		if d >= SIPHON_R or d <= g.GRAZE_R: continue
 		n += 1
 		if n > 14: break
-		if g.hollow_on:
-			# a short inward wake behind each pulled seed, silver into lilac, toward the Hollow
-			var u := dv / d
-			var tail := Vector2(b.x, b.y) - u * 7.0
-			node.draw_line(tail, Vector2(b.x, b.y) + u * 2.0, Color(0.55, 0.45, 0.85, 0.45 * fk), 2.0)
-			node.draw_line(tail + u * 3.0, Vector2(b.x, b.y) + u * 2.0, Color(0.9, 0.9, 1.0, 0.6 * fk), 1.0)
-			continue
-		var a := atan2(dv.x, -dv.y)
-		var mid := Vector2(b.x, b.y) + dv * 0.5
-		var len: float = d * 0.9
-		var ph: float = fmod(_now() * 3.0 + b.x * 0.05, 1.0)
-		node.draw_set_transform(mid, a, Vector2(0.6, len / 22.0))
-		node.draw_texture_rect(cur, Rect2(-9.0, -11.0, 18.0, 22.0), false, Color(r[1], (0.45 + 0.3 * sin(ph * TAU)) * fk))
-		node.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-		# a mote running the current toward the heart
-		var q := Vector2(b.x, b.y) + dv * ph
-		node.draw_texture_rect(soft, Rect2(q.x - 2.5, q.y - 2.5, 5.0, 5.0), false, Color(r[0], 0.8 * sin(ph * PI) * fk))
+		# a short inward wake behind each pulled seed, silver into lilac, toward the Hollow
+		var u := dv / d
+		var tail := Vector2(b.x, b.y) - u * 7.0
+		node.draw_line(tail, Vector2(b.x, b.y) + u * 2.0, Color(0.55, 0.45, 0.85, 0.45 * fk), 2.0)
+		node.draw_line(tail + u * 3.0, Vector2(b.x, b.y) + u * 2.0, Color(0.9, 0.9, 1.0, 0.6 * fk), 1.0)
