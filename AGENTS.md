@@ -111,7 +111,7 @@ This is not a rhythm game. The music follows the fight; the player never has to 
 ## The game, in five lines (Pat, Dec 23)
 1. Graft pink bullets to build your armor. Your Fever climbs.
 2. The hotter you run, the harder they fight and the more you score.
-3. Throw your armor to clear the screen and cool down.
+3. Throw your armor to clear the screen and cool down. The more you clear in one go, the more each one pays. (That count is your Chain.)
 4. Stay full long enough and unleash Overgrowth.
 5. Never touch red.
 

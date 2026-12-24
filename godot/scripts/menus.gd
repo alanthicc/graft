@@ -45,9 +45,8 @@ var glow := true
 var rumble := true
 var look := 0                 # which of game.gd LOOKS it was left on
 var crt := false
-var one_rule := false         # the score trial (Dec 24): from the next run on
 var hit_light := true   # note 24 light proof (Dec 19): your hits light the hull; a switch so Pat can compare in play
-const OPT_ROWS := ["MUSIC", "EFFECTS", "FLASHES", "GLOW", "HIT LIGHT", "CRT", "STORY", "RUMBLE", "SCORE", "BACK"]   # sound, picture, play
+const OPT_ROWS := ["MUSIC", "EFFECTS", "FLASHES", "GLOW", "HIT LIGHT", "CRT", "STORY", "RUMBLE", "BACK"]   # sound, picture, play
 # Blackened Bronze (Pat, Dec 17; HO-08 #17): bronze hairlines and the spinning token cursor,
 # quiet bone rows, no wine highlight bars. Gold stays pickups only, so scores/CLEAR read bronze.
 const C_BRONZE := Color8(176, 124, 74)
@@ -65,7 +64,6 @@ func _init(game) -> void:
 		crt = bool(c.get_value("view", "crt", crt))
 		hit_light = bool(c.get_value("view", "hit_light", hit_light))
 		rumble = bool(c.get_value("play", "rumble", rumble))
-		one_rule = bool(c.get_value("play", "one_rule", one_rule))
 		look = clampi(int(c.get_value("play", "look", look)), 0, 5)
 		initials = str(c.get_value("play", "initials", initials)).to_upper().rpad(3, "A").substr(0, 3)
 		weapon = clampi(int(c.get_value("play", "weapon", weapon)), 0, 5)
@@ -95,7 +93,7 @@ func _top_for(i: int) -> Array:
 
 # Fever runs pay more, so they keep their own top tens
 func _key(i: int) -> String:
-	return str(i) + (("o" if (g.FV.one > 0.0 if g.mode == "play" else one_rule) else "f") if g.fever_on or g.mode != "play" else "")
+	return str(i) + ("o" if g.fever_on or g.mode != "play" else "")
 
 func use_table() -> void:
 	top = _top_for(weapon)
@@ -140,7 +138,6 @@ func save() -> void:
 	c.set_value("view", "crt", crt)
 	c.set_value("view", "hit_light", hit_light)
 	c.set_value("play", "rumble", rumble)
-	c.set_value("play", "one_rule", one_rule)
 	c.set_value("play", "look", look)
 	c.set_value("play", "initials", initials)
 	c.set_value("play", "weapon", weapon)
@@ -337,7 +334,6 @@ func _change(d: int) -> void:
 			g.story_on = story
 		"GLOW": glow = not glow
 		"HIT LIGHT": hit_light = not hit_light
-		"SCORE": one_rule = not one_rule
 		"RUMBLE":
 			rumble = not rumble
 			if rumble: g.rumble(0.5, 0.3, 0.2)   # a short buzz so you feel it's on
@@ -357,7 +353,6 @@ func _value(r: String) -> String:
 		"HIT LIGHT": return "ON" if hit_light else "OFF"
 		"RUMBLE": return "ON" if rumble else "OFF"
 		"CRT": return "ON" if crt else "OFF"
-		"SCORE": return "NEW RULE" if one_rule else "TODAY"
 	return ""
 
 # the title and pause menus: up and down pick a row, release takes it
