@@ -10,11 +10,11 @@ extends "res://scripts/courses/course.gd"
 const JUMP := 75.0
 const GAP := 58.0
 const DRIFT := 34.0
-const T_JUMP := 0.12
-const BURN := 0.62
+const T_JUMP := 0.13
+const BURN := 1.0
 const NEAR := 40.0                     # a burning lantern kills small ships this close
 const LANTERN_CAP := 48
-const WEEP := 2.5
+const WEEP := 1.5
 
 var strings: Array = []                # {t, pos: Callable(i, t) -> Vector2, n: [{b, st, p}]}: st 0 not on yet, 1 hanging, 2 gone
 var owner := {}                        # Shot -> its node
@@ -28,6 +28,8 @@ var fill_n := 0
 var fill_on := true
 var hang_t := 12.0                       # and the strings (see _filler)
 var hang_n := 0
+var still_t := 0.0                       # no squads before this game time
+var calm_t := 0.0                        # and no strings before this one
 var longest := 0
 
 func ready() -> void:
@@ -44,7 +46,7 @@ func beats() -> Array:
 		[25.0, "THE BRIDGE", func(): _train([Vector2(-110, 190), Vector2(20, 150), Vector2(180, 190), Vector2(330, 145), Vector2(470, 180)], 9, 3.0, 5)],
 		[31.0, "", func(): _beader(88.0, 12); _beader(272.0, 12)],
 		[38.0, "THE WEAVE", _weave],
-		[46.0, "", func(): _beader(180.0, 16)],
+		[46.0, "", func(): _beader(70.0, 14); _beader(180.0, 18); _beader(290.0, 14)],
 		[54.0, "BREATH", _breath],
 		[58.0, "THE HANGER", _mid],
 		[86.0, "BOSS", _boss],
@@ -143,7 +145,7 @@ func _tick_strings(dt: float) -> void:
 			q.w -= dt * (1.0 + 0.8 * g.heat)
 			if q.w <= 0.0:
 				q.w += WEEP
-				if b.y > 10.0 and b.y < 400.0 and b.wait <= 0.0:
+				if b.y > 10.0 and b.y < 420.0 and b.wait <= 0.0 and _clear_of(b.x, b.y):
 					var w = g.fire(b.x, b.y + b.r, PI / 2.0, 60.0, false, 0)
 					if w != null: w.life = 14.0
 	strings = strings.filter(func(S): return S.n.any(func(q): return q.st != 2))
@@ -171,13 +173,12 @@ func on_wiped(b, hv) -> void:                # already cleared, counted and paid
 	if not owner.has(b): return
 	_drop(owner[b])
 	if hv == null: return
-	var wait := 0.0
-	if hv.get("og", false): wait = Vector2(b.x, b.y).distance_to(g.pos) / 520.0      # Overgrowth takes them all; the fire still runs outward
-	_light(b.x, b.y, 0, hv, wait)
+	# the wave reaches far in one step, so the near ones go up first and the fire is seen to run out from you. Overgrowth takes them all
+	_light(b.x, b.y, 0, hv, maxf(0.0, Vector2(b.x, b.y).distance_to(g.pos) - 40.0) / 560.0, b.look)
 
-func _light(x: float, y: float, gen: int, hv, wait: float) -> void:
+func _light(x: float, y: float, gen: int, hv, wait: float, look: int = 40) -> void:
 	hv.left += 1                             # the throw's count stays open while anything of it burns
-	flames.append({"x": x, "y": y, "gen": gen, "hv": hv, "t": -wait, "st": 0})
+	flames.append({"x": x, "y": y, "gen": gen, "hv": hv, "t": -wait, "st": 0, "look": look})
 
 func _take(q: Dictionary, gen: int, hv, wait: float) -> void:
 	var b = q.b
@@ -185,7 +186,7 @@ func _take(q: Dictionary, gen: int, hv, wait: float) -> void:
 	_drop(q)
 	g._fever_coin(b, hv)
 	g._fever_wiped(1, hv)
-	_light(b.x, b.y, gen, hv, wait)
+	_light(b.x, b.y, gen, hv, wait, b.look)
 
 func _tick_fire(dt: float) -> void:
 	# a plate in flight lights what it passes through
@@ -222,7 +223,7 @@ func _tick_fire(dt: float) -> void:
 			if f.hv.left == 0: g._hv_done(f.hv)
 	flames = flames.filter(func(f): return f.t < BURN)
 	for a in arcs: a[2] += dt
-	arcs = arcs.filter(func(a): return a[2] < 0.5)
+	arcs = arcs.filter(func(a): return a[2] < 0.8)
 
 func _burst(f: Dictionary) -> void:
 	var hv: Dictionary = f.hv
@@ -240,7 +241,7 @@ func _burst(f: Dictionary) -> void:
 		if e.dead or e.gone or e.dying or e.invuln or e.y < -20.0: continue
 		var d := Vector2(e.x - f.x, e.y - f.y).length()
 		if e == g.boss:
-			if d < 105.0: _scorch(e, f)
+			if d < 128.0: _scorch(e, f)
 		elif e.big:
 			if d < 90.0: g.damage(e, 60.0)
 		elif d < NEAR + 6.0: g.damage(e, 99.0)
@@ -252,6 +253,7 @@ func _embers(f: Dictionary) -> void:
 		if int(hv.get("seeds", 0)) <= 0 or f.y > 520.0: return
 		if j > 0 and int(hv.lit) > 8: return      # a long fire spreads its seeds along the whole of it
 		hv["seeds"] = int(hv.seeds) - 1
+		if not _clear_of(f.x, f.y): continue
 		var b = g.fire(f.x + (j - 1) * 9.0 * (1.0 if j != 0 else 0.0), f.y - absf(j - 1) * 5.0, PI / 2.0 + (j - 1) * 0.10, 60.0, false, 0)
 		if b != null: b.life = 14.0
 
@@ -297,18 +299,19 @@ func draw_front() -> void:
 			g.draw_line(p, q, Color(1.0, 0.86, 0.80, k), 1.0)
 	for a in arcs:
 		var u: float = clampf(a[2] / (T_JUMP * 0.5), 0.0, 1.0)
-		var al: float = clampf(1.0 - (a[2] - 0.12) / 0.38, 0.0, 1.0)
+		var al: float = clampf(1.0 - (a[2] - 0.2) / 0.6, 0.0, 1.0)
 		var to: Vector2 = a[0].lerp(a[1], u)
 		g.draw_line(a[0], to, Color(1.0, 0.42, 0.20, 0.55 * al), 5.0)
 		g.draw_line(a[0], to, Color(1.0, 0.93, 0.80, al), 1.0 + al)
 	for f in flames:
 		if f.t < 0.0:
-			g.glow(Vector2(f.x, f.y), 13.0, Color(1.0, 0.45, 0.65, 0.5))
+			g._spr(g._big_key(f.look, 0), Vector2(f.x, f.y))      # caught, not alight yet
 			continue
 		var u: float = f.t / BURN
 		var c := Vector2(f.x, f.y - 5.0 * u)
-		g.glow(c, 34.0 * (1.0 - 0.6 * u), Color(1.0, 0.50, 0.18, 0.75 * (1.0 - u)))
-		g.glow(c, 13.0 * (1.0 - u), Color(1.0, 0.92, 0.72, 0.95 * (1.0 - u)))
+		var fl := 1.0 + 0.12 * sin(g.t * 23.0 + f.x)
+		g.glow(c, (38.0 if f.look == 41 else 28.0) * (1.0 - 0.55 * u) * fl, Color(1.0, 0.50, 0.18, 0.8 * (1.0 - u)))
+		g.glow(c, (17.0 if f.look == 41 else 12.0) * (1.0 - 0.8 * u), Color(1.0, 0.92, 0.72, 0.95 * (1.0 - u * u)))
 	if boss_e != null and not boss_e.gone and float(boss_e.d.get("burn", 0.0)) > 0.0:
 		var bk: float = minf(1.0, boss_e.d.burn)
 		for j in 5:
@@ -317,22 +320,27 @@ func draw_front() -> void:
 
 # ---------------------------------------------------------------- the small ships and the red
 
+# nothing is let fall right on top of the ship: what drops has room to be seen first
+func _clear_of(x: float, y: float) -> bool: return absf(x - g.pos.x) > 34.0 or g.pos.y - y > 85.0 or y - g.pos.y > 30.0
+
 func _seeds(e) -> void:                     # a short file of seeds, falling slowly
+	if not _clear_of(e.x, e.y): return
 	var n := 3 + int(g.heat * 2.5)
 	for r in n: g.fire(e.x, e.y - 11.0 * r, PI / 2.0, 60.0, false, 0)
 
 # small squads never stop crossing: between the strings, over them, through them
 func _filler(dt: float) -> void:
-	if not fill_on: return
+	if boss_e == null and not fill_on and g.t > still_t: fill_on = true
 	# the sky is never without a string: burn it all and the next one is already on its way in
 	hang_t -= dt
-	if boss_e == null and hang_t <= 0.0 and owner.size() < 9:
-		hang_t = 3.4
+	if boss_e == null and not done and g.t > calm_t and hang_t <= 0.0 and owner.size() < 17:
+		hang_t = 3.2
 		hang_n += 1
 		var h := -1.0 if hang_n % 2 == 0 else 1.0
 		var y: float = [70.0, 120.0, 95.0][hang_n % 3]
 		var dip: float = [90.0, -45.0, 60.0][hang_n % 3]
 		_train([Vector2(180 + h * 295, y - 30), Vector2(180 + h * 160, y + dip * 0.5), Vector2(180, y + dip), Vector2(180 - h * 160, y + dip * 0.4), Vector2(180 - h * 295, y)], 9, 2.8, 4)
+	if not fill_on: return
 	fill_t -= dt
 	if fill_t > 0.0: return
 	var small := 0
@@ -343,14 +351,15 @@ func _filler(dt: float) -> void:
 		return
 	fill_t = 2.0 if boss_e == null else 4.0
 	fill_n += 1
+	if boss_e == null and ct > 16.0 and (fill_n % 3 == 1 or (ct > 38.0 and fill_n % 3 == 2)): _beader(180.0 + [-100.0, 90.0, 0.0][fill_n % 3], 11 + int(g.heat * 8.0))
 	var sd := 1.0 if fill_n % 2 == 0 else -1.0
 	match fill_n % 3:
 		0:                                      # across, on a slow wave
 			for i in 5:
-				st.flier(func(s): return Vector2(180.0 - sd * (310.0 - 185.0 * s), 150.0 + 45.0 * sin(s * 2.2)), 3.4, i * 0.2, 1.0 + 0.22 * i, _seeds, 3.0)
+				st.flier(func(s): return Vector2(180.0 - sd * (310.0 - 185.0 * s), 150.0 + 45.0 * sin(s * 2.2)), 3.4, i * 0.2, 0.9 + 0.32 * i, _seeds, 3.0)
 		1:                                      # down one side, round, and away across the middle
 			for i in 5:
-				st.flier(func(s): return Vector2(180.0 + sd * (175.0 - 60.0 * s * s), -30.0 + 270.0 * sin(minf(PI, s * 1.05))), 3.0, i * 0.2, 0.7 + 0.12 * i, _seeds, 3.0)
+				st.flier(func(s): return Vector2(180.0 + sd * (175.0 - 60.0 * s * s), -30.0 + 270.0 * sin(minf(PI, s * 1.05))), 3.0, i * 0.2, 0.5 + 0.3 * i, _seeds, 3.0)
 		2:                                      # a V that dips and climbs
 			for i in 5:
 				var k := i - 2.0
@@ -359,10 +368,11 @@ func _filler(dt: float) -> void:
 # a spearhead at the top writes one file of red beads straight down. Shoot it and the file stops
 func _beader(x: float, n: int) -> void:
 	var e = st.spear(180.0 + (x - 180.0) / 1.504, {"hold": 1.6 + n * 0.16, "hp": 22.0, "ty": 62.0, "hand": {"at": g.t + 1.35}})
+	var sw := (0.22 if g.pos.x > x else -0.22)      # the file winds as it comes
 	for k in n:
 		st.later(1.35 + k * 0.16, func():
 			if e.dead or e.gone or g.mercy_t > 0.0 or not g.alive: return
-			g.fire(e.x, e.y + 66.0, PI / 2.0, 90.0, true, 3))
+			g.fire(e.x, e.y + 66.0, PI / 2.0 + sw * sin(k * 0.42), 90.0, true, 3))
 
 # ---------------------------------------------------------------- the beats
 
@@ -405,7 +415,7 @@ func _weave() -> void:
 				var lag: float = DRIFT * maxf(0.0, S.t - 2.5) * 0.8
 				return c.sample_baked(minf(full, 190.0 * s)) + Vector2(20.0 * sin(s * 5.0), lag), full / 190.0, wait, 1.2 + 0.1 * i, _seeds if i % 3 == 0 else Callable(), 5.0)
 	fill_on = false
-	st.later(15.0, func(): fill_on = true)
+	still_t = g.t + 9.0
 
 # four seconds of nothing but seeds coming down like the last sparks, and a core
 func _breath() -> void:
@@ -416,7 +426,8 @@ func _breath() -> void:
 			st.later(r * 0.4 + k * 0.05, func():
 				var b = g.fire(-20.0 + k * 100.0 + 36.0 * sin(r * 0.9 + k * 1.7), -10.0, PI / 2.0, 60.0, false, 0)
 				if b != null: b.life = 14.0)
-	st.later(3.0, func(): fill_on = true)
+	still_t = g.t + 3.0
+	calm_t = g.t + 3.0
 
 # the ship that hangs them: a garland from each side in turn, and one file of red between
 func _mid() -> void:
@@ -443,17 +454,18 @@ func _mid() -> void:
 			var y: float = 120.0 + 25.0 * (f.d.n % 3)
 			_train([Vector2(180 + sd * 300, y - 50), Vector2(180 + sd * 170, y + 10), Vector2(180 + sd * 40, y + 95), Vector2(180 - sd * 120, y + 60), Vector2(180 - sd * 290, y - 30)], 10, 3.0, 3)
 		if f.t >= f.d.red:
-			f.d.red += 5.0
-			for k in 10 + int(g.heat * 6.0):
+			f.d.red += 4.0
+			for k in 12 + int(g.heat * 6.0):
 				st.later(k * 0.16, func():
-					if not f.dead and not f.gone and g.mercy_t <= 0.0: g.fire(f.x, f.y + 92.0, PI / 2.0, 90.0, true, 3))
+					if f.dead or f.gone or g.mercy_t > 0.0 or not g.alive: return
+					for sd in [-1.0, 1.0]: g.fire(f.x + sd * 19.0, f.y + 88.0, PI / 2.0 - sd * (0.30 * sin(k * 0.30)), 90.0, true, 3))
 
 # ---------------------------------------------------------------- the boss: Kagura, hung with lights
 
 const BOSS_HP := 6200.0
 const BOSS_SCORCH := 110.0
 const B_FLOOR := [0.70, 0.36, 0.0]
-const B_MIN := [9.0, 12.0, 10.0]
+const B_MIN := [9.0, 12.0, 14.0]
 const B_LEN := [17.0, 22.0, 60.0]
 var boss_e = null
 var bph := 0
@@ -488,6 +500,8 @@ func _boss() -> void:
 		f.d["fall"] = 0.0
 		f.d.bar = 0.0
 		fill_on = false
+		still_t = 1e9
+		calm_t = 1e9
 
 func _boss_step(e, dt: float) -> void:
 	e.d.burn = maxf(0.0, e.d.burn - dt)
@@ -504,7 +518,7 @@ func _boss_step(e, dt: float) -> void:
 		var fl: float = e.hp0 * B_FLOOR[bph]
 		if e.hp < fl: e.hp = fl
 		if bt >= B_LEN[bph] or (bt >= B_MIN[bph] and e.hp <= fl + 0.5): _boss_next()
-	elif bt < B_MIN[2]: e.hp = maxf(e.hp, e.hp0 * 0.05)
+	elif bt < B_MIN[2]: e.hp = maxf(e.hp, e.hp0 * 0.10)
 	elif bt > B_LEN[2]: e.hp -= e.hp0 * 0.03 * dt      # she burns down by herself in the end; nobody sits here all night
 	if e.hp <= 0.0 and not e.dying: g.damage(e, 1.0)
 	e.d.bar = maxf(0.0, e.hp) / e.hp0
@@ -540,26 +554,27 @@ func _bead(e, dx: float, a: float) -> void:
 func _arms(e) -> void:
 	for sd in [-1.0, 1.0]:
 		var k := "arm" + str(sd)
-		if _hanging(bs.get(k)) <= 2 and _due(k + "t", 3.6, 0.2):
+		if _hanging(bs.get(k)) <= 2 and _due(k + "t", 2.4, 0.2):
 			if bs.get(k) != null: _loose(bs[k])
 			var born := bT
 			bs[k] = _string(8, func(i: int, t: float) -> Vector2:
 				var out: float = minf(76.0 + i * 54.0, 40.0 + 170.0 * t)
 				var a: float = PI / 2.0 - sd * 0.30 + 0.36 * sin((born + t) * 0.62 - i * 0.16 + (0.0 if sd < 0.0 else 0.9)) * minf(1.0, t / 2.0)
 				return Vector2(e.x + sd * 46.0 + cos(a) * out, e.y + sin(a) * out), 0.5)
-	if _due("sd", 0.5, 1.2):
+	if _due("sd", 0.4, 1.0):
 		var c: int = int(bs.get("sd#", 0))
 		bs["sd#"] = c + 1
 		if c % 8 < 6:
 			for sd in [-1.0, 1.0]:
 				var b = g.fire(e.x + sd * 52.0, e.y - 20.0, PI / 2.0 - sd * (0.15 + 0.2 * (c % 8)), 62.0, false, 0)
 				if b != null: b.life = 14.0
-	if _due("rd", 5.0, 3.0):
-		for k in 11: st.later(k * 0.16, func(): if not e.dying: _bead(e, 0.0, PI / 2.0))
+	if _due("rd", 2.8, 2.4):
+		var a: float = clampf(g.aim(e.x, e.y + 78.0), PI / 2.0 - 0.7, PI / 2.0 + 0.7)      # it leans to where you were, and winds
+		for k in 14: st.later(k * 0.16, func(): if not e.dying: _bead(e, 0.0, a + 0.16 * sin(k * 0.5)))
 
 # 2: one string wound twice round her, its loose end toward you, and six ships circling inside it
 func _spiral(e) -> void:
-	if _hanging(bs.get("sp")) <= 5 and _due("spt", 5.5, 0.3):
+	if _hanging(bs.get("sp")) <= 5 and _due("spt", 4.0, 0.3):
 		if bs.get("sp") != null: _loose(bs.sp)
 		var place := []
 		var th := 0.0
@@ -582,27 +597,32 @@ func _spiral(e) -> void:
 				var a: float = -PI / 2.0 + dir * s * 0.95      # in from the top in single file, then round and round
 				var r: float = lerpf(300.0, 128.0, minf(1.0, s / 1.5))
 				return Vector2(cx + cos(a) * r, e.y + 22.0 + sin(a) * r), 11.0, 0.4 + i * 1.1, 2.4, _seeds, 8.0)
-	if _due("rd", 4.6, 3.2):
+	if _due("rd", 2.9, 2.6):
 		for sd in [-1.0, 1.0]:
-			for k in 9: st.later(k * 0.16, func(): if not e.dying: _bead(e, sd * 40.0, PI / 2.0 - sd * 0.16))
+			for k in 12: st.later(k * 0.16, func(): if not e.dying: _bead(e, sd * 40.0, PI / 2.0 + sd * (0.30 - 0.05 * k)))
 	if _due("sd", 1.5, 1.0):
 		for k in 5: g.fire(e.x + (k - 2) * 58.0, e.y + 66.0 - 9.0 * absf(k - 2), PI / 2.0, 60.0, false, 0)
 
 # 3: the tide: string over string from one side of the sky to the other, breathing, touching here and there and letting go again.
 # Two arcs of red cross in front of it
 func _tide(e) -> void:
-	if _due("row", 2.75, 0.2) and owner.size() < 38:
+	# the first four slide down together and the whole sky is hung in three seconds; after that one more every time the tide has moved a row
+	var n := 0
+	if not bs.has("row#"): n = 4
+	elif _due("row", 2.75, 4.0) and owner.size() < 40: n = 1
+	for j in n:
 		var c: int = int(bs.get("row#", 0))
 		bs["row#"] = c + 1
+		var drop: float = (3 - j) * 94.0 if n == 4 else 0.0
 		var born := bT
 		bs["r%d" % c] = _string(9, func(i: int, t: float) -> Vector2:
 			var x := -52.0 + i * GAP
-			return Vector2(x + 8.0 * sin(t * 0.9 + i * 0.3), -46.0 + DRIFT * t + (24.0 if c % 2 == 0 else -24.0) * sin(i * 0.8 + (born + t) * 0.55) * minf(1.0, t * 0.5) + 4.0 * sin(t * 1.4)))
-	if _due("rd", 6.0, 3.0):
+			return Vector2(x + 8.0 * sin(t * 0.9 + i * 0.3), -46.0 + drop * smoothstep(0.0, 3.0, t) + DRIFT * t + (24.0 if c % 2 == 0 else -24.0) * sin(i * 0.8 + (born + t) * 0.55) * minf(1.0, t * 0.5) + 4.0 * sin(t * 1.4)))
+	if _due("rd", 3.4, 2.4):
 		for sd in [-1.0, 1.0]:
-			for k in 16:
-				st.later(k * 0.13, func(): if not e.dying: _bead(e, sd * 30.0, PI / 2.0 + sd * (0.62 - k * 0.075)))
-	if _due("sd", 2.0, 1.4):
+			for k in 22:
+				st.later(k * 0.13, func(): if not e.dying: _bead(e, sd * 30.0, PI / 2.0 + sd * (0.75 - k * 0.07)))
+	if _due("sd", 1.4, 1.0):
 		for k in 4: g.fire(e.x + (k - 1.5) * 70.0, e.y + 60.0, PI / 2.0, 60.0, false, 0)
 
 # she goes up with everything that still hangs
