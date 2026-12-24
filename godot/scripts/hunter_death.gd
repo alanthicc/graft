@@ -2,9 +2,9 @@ extends RefCounted
 # The Hunter's death (Pat, Dec 22 4:30 PM: "B with sashes from C", in the colour of the gun you carry). It freezes as a black shape on the
 # white flash with its heart alight; light runs through its seams and it burns from the tips inward, everything streaming to the heart;
 # a beat of nothing; then the heart bursts:
-# one simple round blast (no cloth strips, no winged shape, no air ripple: Pat, Dec 22 4:40 and 4:46 PM). Looks only: its own dice, no timing changed. --oldrip = before
+# one simple round blast (no cloth strips, no winged shape, no air ripple: Pat, Dec 22 4:40 and 4:46 PM). Looks only: its own dice, no timing changed.
 var g
-var on := not OS.get_cmdline_user_args().has("--oldrip")
+var on := true
 var t := -1.0                          # seconds since the hit, -1 = nothing to draw
 var at := Vector2.ZERO
 var key := ""

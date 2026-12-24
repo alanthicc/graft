@@ -122,7 +122,7 @@ func play(k: String, vol: float, vary: float = 0.06, rate: float = 1.0, gate_ms:
 # over from fades out in two frames, so nothing clicks and nothing stacks. tools/godot/blast_sounds.py
 const BOOM_VOL := {"small": 1.0, "big": 1.0, "pop": 1.0}
 const BOOM_GATE := {"small": 40, "big": 70, "pop": 18}
-var boom_on := not OS.get_cmdline_user_args().has("--oldboom")
+var boom_on := true                    # off when a sound is missing
 var boom_lib := {}
 var boom_slot := {}                    # slot name -> [playing now, the one fading out]
 var boom_last := {}                    # kind -> the version heard last, never twice running

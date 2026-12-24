@@ -34,13 +34,12 @@ const TETH_Z := [[0.800, -57.341, 248.371, 79.00, 136.50], [0.850, -60.925, 263.
 # slide and growth run on a geography clock that is the stage's own clock (stage.stage_t, which waits at gates and
 # bosses) with a slow creep while it waits, so nothing ever stands still; scroll, stars, satellites, dust, the
 # wreck and the eclipse stay on elapsed time. The planet reaches its last frame as the Admiral rises (stage 92.8).
-# Title and attract keep the old clock. --oldgeo for the previous timing.
+# The title keeps the old clock.
 const GEO_CREEP := 0.08
 const GEO_LEAD := 4.0           # the creep never runs more than this ahead of the stage clock (ChatGPT/Muse review)
 # stage time -> planet frame, picked from the 20-step contact sheet: a slow turn through the approach, the defence
 # line, a visible swell through the run-in, the last frame held for the Admiral
 const PL_KEYS := [[0.0, 0.0], [32.0, 6.0], [75.8, 13.0], [92.8, 18.4], [140.0, 19.0]]
-var geo_on := not OS.get_cmdline_user_args().has("--oldgeo")
 var geo_t := 0.0
 var geo_st := 0.0
 
@@ -59,11 +58,10 @@ var wreck := {}
 var wreck_tex: Array = []
 
 # After the Ossuary falls the ship picks up speed (Pat, Dec 22 6:35 PM: "keep the speed up but drop the debris for now"): the spine
-# and the dust run faster for 20 s while the planet stays put. Looks only: no dice, no clocks the fight reads. --notravel = before.
+# and the dust run faster for 20 s while the planet stays put. Looks only: no dice, no clocks the fight reads.
 # The wreckage field that went with it is on branch try/travel.
 const TR_WAIT := 1.2
 const TR_LEN := 20.0
-var travel := not OS.get_cmdline_user_args().has("--notravel")
 var tr_t := -1.0                        # seconds since the wreck began to sink, -1 = not travelling
 var tr_teth := 0.0                      # extra slide of the spine
 
@@ -122,11 +120,11 @@ func tick(dt: float) -> void:
 
 # the clock the planet and the tether's growth follow (see GEO_CREEP)
 func geo() -> float:
-	return geo_t if geo_on and g.mode != "title" and g.mode != "attract" else g.t
+	return geo_t if g.mode != "title" else g.t
 
 # the clock the tether's arrival and exit follow: the stage's own, so its entrance and exit stay on their beats
 func beat() -> float:
-	return g.stage.stage_t if geo_on and g.mode != "title" and g.mode != "attract" else g.t
+	return g.stage.stage_t if g.mode != "title" else g.t
 
 static func _pl_frame(t: float) -> float:
 	for i in range(PL_KEYS.size() - 1):
@@ -173,7 +171,7 @@ func draw(pan: float) -> void:
 		cv.draw_rect(Rect2(round(sx), round(sy) - 1, 1, 3), c)
 	# the infected planet: neighbouring steps crossfade
 	var k := clampf(bt / PL_T, 0.0, 1.0) * (PL_N - 1)
-	if geo_on and g.mode != "title" and g.mode != "attract": k = clampf(_pl_frame(maxf(0.0, geo_t)), 0.0, PL_N - 1.0)
+	if g.mode != "title": k = clampf(_pl_frame(maxf(0.0, geo_t)), 0.0, PL_N - 1.0)
 	var pi := mini(PL_N - 2, int(floor(k)))
 	var pf := k - pi
 	_blit("bio_pl_%02d" % pi, ox - 45, 0)
@@ -269,7 +267,7 @@ func _eclipse(ox: float, bt: float) -> void:
 
 func wreck_start(x: float, y: float) -> void:
 	wreck = {"t0": g.t, "x": x, "y": y}
-	if travel: tr_t = 0.0
+	tr_t = 0.0
 	eclipse_start()
 
 func _wreck_make() -> Array:

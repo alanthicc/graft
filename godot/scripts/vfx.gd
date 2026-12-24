@@ -165,7 +165,7 @@ func explode(x: float, y: float, k: float = 1.0) -> void:
 
 func death_ring(x: float, y: float) -> void:
 	# the shockwave of a boss's bloom: the air itself bends the scenery as it races out (areas.gd, shaders/area_grade.gdshader).
-	# The two drawn circles before it were flat (Pat, Dec 22). Only the Admiral keeps them until it is replaced, and --noarea
+	# The two drawn circles before it were flat (Pat, Dec 22). Only the Admiral keeps them until it is replaced (and headless runs)
 	rings_fx.append({"x": x, "y": y, "a": 0.0, "flat": not g.areas.on or (g.blasts != null and g.blasts.skips(null))})
 const WAVE := 0.8
 

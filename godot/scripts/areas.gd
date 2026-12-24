@@ -1,9 +1,9 @@
 extends RefCounted
 # Colour and light by area (Pat, Dec 21): cold blue orbit, deep wine once the Ossuary falls, an ashen sunrise for the end.
 # The scenery is drawn in its own viewport and coloured by shaders/area_grade.gdshader. It never touches the ships: a sun on
-# the enemies was tried and taken off (Pat, Dec 22 12:30 PM: the pale faces looked dirty). --noarea = before.
+# the enemies was tried and taken off (Pat, Dec 22 12:30 PM: the pale faces looked dirty).
 var g
-var on := not OS.get_cmdline_user_args().has("--noarea")
+var on := true                         # off when headless
 var tint := OS.get_cmdline_user_args().has("--areacolor")      # the colours are OFF: the paint as it is (Pat, Dec 22 6:01 PM: "i have ideas about that for later")
 var vp: SubViewport
 var rect: TextureRect

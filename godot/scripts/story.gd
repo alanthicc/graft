@@ -88,7 +88,6 @@ func tick(dt: float) -> void:
 
 # the speaker's portrait (the HTML's pixel busts, art/pixel/pf_*: calm or set/afraid, eyes open or shut): Wren on
 # the left, Maro on the right, in a framed square with a wash of the speaker's colour (Pat's notes, Dec 18)
-var moods_on := not OS.get_cmdline_user_args().has("--nomoods")
 const FACE := 72.0
 const FACE_BG := {"wren": [Color8(11, 18, 32), Color8(17, 32, 58), Color8(26, 51, 82), Color8(36, 73, 106)],
 	"maro": [Color8(18, 14, 30), Color8(29, 23, 52), Color8(44, 35, 76), Color8(61, 50, 102)]}
@@ -103,10 +102,10 @@ func _face(who: String, mood: bool, x: float, y: float) -> void:
 	var key := "pf_%s_%d" % [who, (2 if blink else 0) + (4 if mood else 0)]
 	# Pat Dec 21 (HTML v36b story moods, "Bring back ... the Story Moods"): a mood line carries its feeling with effects,
 	# starting once the bar has faded in. Wren's fury hits with a white flash and a hard jolt, then a slow red pulse;
-	# Maro's fear sets the portrait trembling under a cold blue. Portrait only; --nomoods for the plain face.
+	# Maro's fear sets the portrait trembling under a cold blue. Portrait only.
 	var mt := maxf(0.0, t - 0.22)
-	var fury := mood and moods_on and who == "wren"
-	var fear := mood and moods_on and who == "maro"
+	var fury := mood and who == "wren"
+	var fear := mood and who == "maro"
 	var jolt := 0.0
 	if t >= 0.22:
 		if fury: jolt = clampf(1.0 - mt / 0.45, 0.0, 1.0)

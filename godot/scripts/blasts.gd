@@ -2,7 +2,7 @@ extends RefCounted
 # The random explosions (Pat, Dec 22 2:43 PM: "Smoke version for sure"). Every kill rolls its own: a pattern, how many blasts, where, when,
 # how big and which way they are thrown. Lessons kept from Garegga, DaiOuJou, Futari, ZeroRanger and Ikaruga: a white hit first, many
 # small blasts instead of one big one, over fast, torn apart instead of faded, smoke behind everything that matters.
-# Parts: tools/art/fx/blasts/bake.py. Looks only: no fight dice, nothing hits. --oldblast = the single painted ball.
+# Parts: tools/art/fx/blasts/bake.py. Looks only: no fight dice, nothing hits.
 # Any enemy works, new ones too: with an entry in data/blast_bodies.json the fire can run along its body, without one its hit circles do.
 # Not the Warden or the Admiral: both are being replaced.
 var g
@@ -21,7 +21,6 @@ var carry := Vector2.ZERO              # the speed of the enemy this explosion b
 var linger := 1.0                      # how slowly the smoke of the blasts rolled now goes away (a boss's hangs)
 var falls: Array = []                  # bosses coming apart: [foe, start, seconds, body from the tips in, next pop, pops done, pops]
 var missing := {}                      # enemies that died without body points: the full check fails on them (tools/agent/gcheck.sh)
-var carry_on := not OS.get_cmdline_user_args().has("--still")
 const FIRE_DT := 0.034
 const SMOKE_DT := 0.05
 const SMOKE_LAG := 0.13
@@ -31,7 +30,7 @@ const LIGHT := [0.85, 0.62, 0.36, 0.2, 0.1]
 
 func _init(game) -> void:
 	g = game
-	if OS.get_cmdline_user_args().has("--oldblast") or not ResourceLoader.exists("res://art/blast/sheet0.png"): return
+	if not ResourceLoader.exists("res://art/blast/sheet0.png"): return
 	tex = load("res://art/blast/sheet0.png")
 	var d: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/blasts.json"))
 	box = d.box
@@ -67,11 +66,10 @@ func _shower(x: float, y: float, z: float, n: int) -> void:
 
 # the build-up (Pat, Dec 22 3:37 PM). One rule for all of them, new ones too: a hull this big does not just go. It has already died: it is
 # paid, it cannot be hit, touch or shoot. What is left stalls and pops along its body, faster and faster, and then the white hit, the
-# freeze and the real explosion. The Ossuary has its own staged death. --quick = without
+# freeze and the real explosion. The Ossuary has its own staged death.
 const HUGE := 130.0
 const BUILD := 0.56
 const POPS := [0.0, 0.20, 0.36, 0.47]
-var build_on := not OS.get_cmdline_user_args().has("--quick")
 
 func _entry(f):
 	return bodies.get("kagura" if f.tag == "kagura" else String(f.key))
@@ -153,7 +151,7 @@ func _size(f) -> float:
 	return sqrt(maxf(z, 60.0)) * 1.6
 
 func builds(f) -> bool:
-	return on and build_on and not skips(f) and f != g.boss and f.parent == null and f.draw_kind != "none" and _size(f) >= HUGE
+	return on and not skips(f) and f != g.boss and f.parent == null and f.draw_kind != "none" and _size(f) >= HUGE
 
 func _tick_wrecks(dt: float) -> void:
 	var keep: Array = []
@@ -196,7 +194,6 @@ func _note(f) -> void:
 	if _entry(f) == null and f.parent == null and f.value > 0 and not f.cache and f.draw_kind != "none": missing[String(f.key)] = true
 
 func _go(f) -> void:
-	var r: RandomNumberGenerator = g.fxr
 	var b = _entry(f)
 	var z := 0.0
 	var core := Vector2.ZERO
@@ -210,7 +207,7 @@ func _go(f) -> void:
 		z = sqrt(maxf(z, 60.0)) * 1.6
 		for i in f.boxes.size(): body.append([f.boxes[i].x, f.boxes[i].y, float(i) / maxf(1.0, f.boxes.size()), f.boxes[i].z * 0.8])
 	if f.draw_kind != "none" and dead.size() < 24: dead.append([f, clock])
-	carry = f.vel.limit_length(300.0) * 0.65 if carry_on else Vector2.ZERO
+	carry = f.vel.limit_length(300.0) * 0.65
 	if sounds(): g.sfx.boom("big" if z > 58.0 else "small")
 	roll(f.x + core.x, f.y + core.y, clampf(z, 26.0, 118.0), body, Vector2(f.x, f.y), z)
 	carry = Vector2.ZERO
