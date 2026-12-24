@@ -55,6 +55,7 @@ var die_t := -1.0
 var crit_next := 0.0
 var dfalls: Array = []
 var fight_t := 0.0
+var heart_t := 0.0
 var marks := {}
 # Pat's note Dec 18 8:01 PM: "There should be a moment of no further waves before the boss arrives. Give the Warning
 # time to scroll across the screen, then the boss comes." The timeline already holds (no waves, no popcorn); the hull
@@ -354,6 +355,8 @@ func _act3_start() -> void:
 	_log("heart")
 
 func _act3(dt: float) -> void:
+	heart_t += dt
+	if g.fever_on and heart_t > 60.0: g.damage(e, e.hp0 * dt / 30.0)      # the last storm cannot be farmed for ever: he burns himself out
 	# Beat 4, the last stand (note 21, Pat-approved Dec 19): after three beats of motion the heart stops. It holds the
 	# centre of the upper field and blooms (admiralStorm.gd). Survival is where you sit, not a race.
 	e.tt += dt
