@@ -984,6 +984,7 @@ func _read_input() -> void:
 	in_release = Input.is_action_pressed("release")
 
 func _process(delta: float) -> void:
+	if ova_layer != null and ova_layer.visible: ova_mat.set_shader_parameter("tick", floorf(fposmod(t, 60.0) * 12.0))      # grain on twos
 	if perf != null: perf.sample(delta)
 	_hollow_step(delta)
 	if mode == "title":
@@ -3968,14 +3969,33 @@ func _lit_lights() -> void:
 # pixel looks (Pat, Dec 18: swap during play to pick one): Modern is the art as cut; Classic (2x chunky pixels) and
 # Neo Arcade (shared colour steps) come from tools/godot/make_looks.py. Every sprite changes but bullets, explosions
 # and the painted background; F2 (or the right stick click) cycles them, and the name shows in the corner briefly.
-const LOOKS := ["MODERN", "CLASSIC", "NEO ARCADE"]
-const LOOK_DIR := ["", "classic", "neo"]
+# OVA and OVA TAPE (Pat, Dec 23) are the Modern art under a filter, shaders/ova.gdshader
+const LOOKS := ["MODERN", "CLASSIC", "NEO ARCADE", "OVA", "OVA TAPE"]
+const LOOK_DIR := ["", "classic", "neo", "", ""]
+var ova_layer: CanvasLayer
+var ova_mat: ShaderMaterial
+func set_ova(on: bool, tape: float) -> void:
+	if on and ova_layer == null:
+		ova_layer = CanvasLayer.new()
+		ova_layer.layer = 40                  # under the CRT, so the two can be worn together
+		var r := ColorRect.new()
+		r.size = Vector2(W * 2.0, H * 2.0)
+		r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		ova_mat = ShaderMaterial.new()
+		ova_mat.shader = load("res://shaders/ova.gdshader")
+		r.material = ova_mat
+		ova_layer.add_child(r)
+		add_child(ova_layer)
+	if ova_layer != null:
+		ova_layer.visible = on
+		ova_mat.set_shader_parameter("tape", tape)
 var look := 0
 var look_t := 0.0
 
 func set_look(i: int) -> void:
 	look = posmod(i, LOOKS.size())
 	look_t = 1.5
+	set_ova(look >= 3, 1.0 if look == 4 else 0.0)
 	var d: String = LOOK_DIR[look]
 	for k in dims:
 		var p := "res://art/%s.png" % k
