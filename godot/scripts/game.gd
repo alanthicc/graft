@@ -1314,6 +1314,10 @@ func _fever_tally() -> void:
 			popups[-1].append(8)
 			h["pop"] = popups[-1]
 		h.pop[2] = txt
+		if one():      # the trial: how many this throw has cleared, in big figures over the score it made
+			h["shown_n"] = lerpf(float(h.get("shown_n", 0.0)), float(h.get("cl", 0)), 0.16) if h.left > 0 else float(h.get("cl", 0))
+			if h.pop.size() == 6: h.pop.append(0)
+			h.pop[6] = roundi(h.shown_n)
 		if h.quiet < 0.3: h.pop[4] = -0.3
 		h.pop[5] = 16 if h.paid >= 100000 else (12 if h.paid >= 20000 else 8)
 	fv_live = fv_live.filter(func(h): return h.left > 0)
@@ -1468,10 +1472,16 @@ func _draw_popups() -> void:
 		if q.size() > 5:      # Fever: what a throw brought in, big, over the ship (the blind panel: "the payoff is a tiny number")
 			var fs: int = q[5]
 			var w := 220
-			var o := Vector2(clampf(p.x + 40.0 - w / 2.0, pan + 4.0 - w / 2.0 + 40.0, pan + W - w / 2.0 - 44.0), p.y).round()
+			var o := Vector2(clampf(p.x + 40.0 - w / 2.0, pan + 4.0 - w / 2.0 + (40.0 if q.size() < 7 else 72.0), pan + W - w / 2.0 - (44.0 if q.size() < 7 else 76.0)), p.y).round()
 			for d in [Vector2(-1, 0), Vector2(1, 0), Vector2(0, -1), Vector2(0, 1), Vector2(1, 2)]:
 				draw_string(font, o + d, q[2], HORIZONTAL_ALIGNMENT_CENTER, w, fs, Color(INK_C, a))
 			draw_string(font, o, q[2], HORIZONTAL_ALIGNMENT_CENTER, w, fs, Color(q[3], a))
+			if q.size() > 6 and int(q[6]) >= 10:
+				var ns := 16 + mini(24, int(q[6]) / 14)
+				var no := o + Vector2(0, -fs - 1)
+				for d in [Vector2(-1, 0), Vector2(1, 0), Vector2(0, -1), Vector2(0, 1), Vector2(1, 2)]:
+					draw_string(font, no + d, str(q[6]), HORIZONTAL_ALIGNMENT_CENTER, w, ns, Color(INK_C, a))
+				draw_string(font, no, str(q[6]), HORIZONTAL_ALIGNMENT_CENTER, w, ns, Color(C_BONE, a))
 			continue
 		draw_string(font, p + Vector2(1, 1), q[2], HORIZONTAL_ALIGNMENT_CENTER, 80, 8, Color(INK_C, a))
 		draw_string(font, p, q[2], HORIZONTAL_ALIGNMENT_CENTER, 80, 8, Color(q[3], a))
