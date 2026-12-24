@@ -4150,8 +4150,11 @@ func _draw() -> void:
 	if mode == "title":
 		areas.tick(get_process_delta_time())
 		if not areas.on: bg.draw(0.0)
-		_draw_title()
-		menus.draw()
+		var scr: String = front.which() if front != null else ""
+		if scr == "hangar": menus.draw_show()      # front.gd shows it in the hangar's dark stripe
+		elif scr == "":
+			_draw_title()
+			menus.draw()
 		return
 	if not areas.on:
 		bg.draw(pan)
@@ -4271,7 +4274,7 @@ func _draw() -> void:
 	if flash > 0.0:
 		# Flashes SOFT in the options draws the white at half strength; what it clears is the same
 		draw_rect(Rect2(0, 0, W, H), Color(1, 1, 1, minf(1.0, flash) * menus.flash_k()))
-	menus.draw()
+	if up == "": menus.draw()
 	notes.draw()
 	if perf != null: perf.draw()
 	if review: _draw_review()
