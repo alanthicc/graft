@@ -383,7 +383,6 @@ func _frame(a: float, top: float = 108.0, bottom: float = 470.0, inset: float = 
 		g.draw_rect(Rect2(cx, minf(cy, cy + pair[3] * 16.0), 1, 16), Color(C_BRONZE, a * 0.9))
 
 func draw_rows(rows: Array, y0: float, a: float) -> void:
-	var f := _font()
 	for i in rows.size():
 		var on := i == row
 		var y := y0 + i * 22.0
@@ -491,7 +490,6 @@ func _star(cx: float, cy: float, r: float, on: bool, a: float) -> void:
 	g.draw_colored_polygon(pts, Color(C_BRONZE if on else C_BRONZE_DK, a * (1.0 if on else 0.45)))
 
 func _head(s: String, a: float) -> void:
-	var f := _font()
 	var hw := _caps_w(s, 24, 4.0)
 	_caps_left((g.W - hw) / 2.0 + 1.0, 151, s, 24, Color(g.C_WINE, a), 4.0)
 	_caps_left((g.W - hw) / 2.0, 150, s, 24, Color(g.C_BONE, a), 4.0)

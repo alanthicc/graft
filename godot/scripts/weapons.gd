@@ -67,9 +67,6 @@ func _pn() -> Vector2:
 func gun() -> Dictionary:
 	return WPN[idx]
 
-func gun_name() -> String:
-	return WPN[idx].name
-
 func ramp() -> Array:
 	return WPN[idx].ramp
 
@@ -314,10 +311,8 @@ func _draw_hunter(s, r: Array) -> void:
 	var c := Vector2(s.x, s.y)
 	var spd: float = Vector2(s.vx, s.vy).length()
 	var body_a: float = atan2(s.vy, s.vx)
-	var dist: float = 999.0
 	if s.tg != null and not s.tg.dead:
 		var to := Vector2(s.tg.x - s.x, s.tg.y - s.y)
-		dist = to.length()
 		s.hd = body_a + clampf(wrapf(atan2(to.y, to.x) - body_a, -PI, PI), -0.6, 0.6)
 	else:
 		s.hd = lerp_angle(s.hd, body_a, 0.3)
@@ -329,16 +324,12 @@ func _draw_hunter(s, r: Array) -> void:
 	var sy: float = 1.0 + 0.14 * stretch
 	var sx: float = 1.0 - 0.08 * stretch
 	var bv := Vector2(cos(body_a), sin(body_a))
-	var bn := Vector2(-bv.y, bv.x)
-	var close_k: float = clampf(1.0 - dist / 140.0, 0.0, 1.0)
-	var beat: float = (_now() if s.fk else s.age + s.ph * 0.1) * (12.0 + 10.0 * close_k)
 	# the capsule's tail (Pat note66): one continuous curve along the path it swam, fading in width and light to nothing
 	var path := PackedVector2Array([c - bv * hgt * 0.35 * sy])
 	for tp in s.trail: path.append(tp)
 	var n: int = path.size()
 	var w0: float = wid * (0.55 if role == 2 else 0.5)
 	for j in range(1, n):
-		var u0: float = float(j - 1) / float(n - 1)
 		var u1: float = float(j) / float(n - 1)
 		var wj: float = w0 * (1.0 - u1) + 0.4
 		var al: float = 0.55 * (1.0 - u1) * (1.0 - u1)
@@ -353,7 +344,6 @@ func _draw_hunter(s, r: Array) -> void:
 	g.draw_texture_rect(tex, Rect2(-wid * 0.5, -hgt * 0.5, wid, hgt), false, Color(1, 1, 1, 1))
 	g.draw_set_transform(_pn())
 	var hv := Vector2(cos(s.hd), sin(s.hd))
-	var hn := Vector2(-hv.y, hv.x)
 	var since_eye: float = _now() - s.eye_t
 	# the slit pulses on a new prey (the sprite's own slit sits about a third down from the crown)
 	var ek: float = clampf(1.0 - since_eye / 0.2, 0.0, 1.0)
@@ -915,7 +905,6 @@ func _leech(p: Vector2) -> void:
 		return
 	var budget := 2.0 * 1.5 * (2.5 if d == 1 else (3.25 if d == 2 else 4.0)) * (0.6 if g.focus else 1.0)
 	var fk := 0.6 if g.focus else 1.0
-	var hot := d >= 3
 	var share := 0.17 if d >= 3 else (0.21 if d >= 2 else 0.25)
 	for sd in [-1.0, 1.0]:
 		var b = _bolt(p.x + sd * 15.0 * fk, p.y - 6.0, sd * 90.0 * fk, -880.0, budget * share, "leech")
@@ -925,7 +914,6 @@ func _leech(p: Vector2) -> void:
 		b.depth = d
 		b.focus_flag = g.focus
 		b.lk = 0.55 if g.focus else LEECH_OPEN_K
-		b.hot = hot
 	var braid = _bolt(p.x, p.y - 18.0, 0.0, -920.0, budget * share * 2.0, "leech")
 	braid.sd = 0.0
 	braid.ph = 0.0
@@ -933,7 +921,6 @@ func _leech(p: Vector2) -> void:
 	braid.braid = true
 	braid.depth = d
 	braid.focus_flag = g.focus
-	braid.hot = hot
 	if d >= 2:
 		for sd in [-1.0, 1.0]:
 			var b2 = _bolt(p.x + sd * 20.0 * fk, p.y - 2.0, sd * 190.0 * fk, -840.0, budget * 0.08, "leech")
@@ -943,11 +930,9 @@ func _leech(p: Vector2) -> void:
 			b2.depth = d
 			b2.focus_flag = g.focus
 			b2.lk = 0.55 if g.focus else LEECH_OPEN_K
-			b2.hot = hot
 	if d >= 3:
 		var maw = _bolt(p.x, p.y - 24.0, 0.0, -980.0, budget * 0.16, "leechmaw")
 		maw.depth = d
-		maw.hot = true
 
 # the siphon bends pink seeds in (HTML updateEnemyBullets): a bend, not a snap, speed capped at the seed's
 # own; inside the graze ring it is left alone, it is being grafted. Core contact stays lethal.
@@ -1672,17 +1657,6 @@ func _ring_cols() -> Array:
 func _fwd(s) -> Vector2:
 	var v := Vector2(s.vx, s.vy)
 	return v.normalized() if v.length() > 0.01 else Vector2(0, -1)
-
-func _dome(c: Vector2, f: Vector2, rad: float, col: Color) -> void:
-	# a blunt rounded front: a half disc facing along f with a short flat back (Pat: no more arrow shapes)
-	var n := Vector2(-f.y, f.x)
-	var pts := PackedVector2Array()
-	for i in 11:
-		var an := -PI * 0.5 + PI * i / 10.0
-		pts.append(c + f * cos(an) * rad + n * sin(an) * rad)
-	pts.append(c - f * rad * 0.6 - n * rad)
-	pts.append(c - f * rad * 0.6 + n * rad)
-	g.draw_colored_polygon(pts, col)
 
 func _draw_talon_fx(s, r: Array) -> void:
 	if s.sd == 0.0:

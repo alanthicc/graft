@@ -137,7 +137,6 @@ class Bolt:
 	var braid: bool = false            # the LEECH centre helix
 	var rf: bool = false               # LEECH thread snapped free (hit, Focus let go, death): looks only
 	var lk: float = 0.25               # LEECH: how much of its sideways speed a thread takes (its spread)
-	var hot: bool = false
 	var big: bool = false              # the PEARL heavy dart
 	var charged: bool = false          # every sixth TALON spear
 	var spk: float = 0.0               # the braid's spark timer

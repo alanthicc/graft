@@ -10,7 +10,6 @@ extends RefCounted
 var g                                  # the game
 var rig: Dictionary = {}
 var rng := RandomNumberGenerator.new()
-var dt_last := 0.0
 var x0 := 0.0
 var y0 := 0.0
 var vx0 := 0.0
@@ -53,7 +52,6 @@ const LK := [Color8(0xff, 0xff, 0xff), Color8(0xc8, 0xf6, 0xff), Color8(0x5f, 0x
 const EMB := [Color8(0xff, 0xf0, 0xc8), Color8(0xff, 0xb3, 0x47), Color8(0xe0, 0x58, 0x2a), Color8(0x7a, 0x2a, 0x1e)]
 const CLOTH := [Color8(0x0c, 0x0e, 0x12), Color8(0x25, 0x23, 0x2a), Color8(0x3f, 0x2b, 0x39), Color8(0x3c, 0x33, 0x3b)]
 const CYAN := Color8(0x5f, 0xdc, 0xff)
-const MINT_G := Color8(0x4a, 0xde, 0x80)
 
 # ---------------------------------------------------------------- pearls (the graft display, HTML v12)
 const P_U := [[0.5, -0.866, 0.0], [1.0, 0.0, 0.0], [0.5, 0.866, 0.0]]
@@ -346,9 +344,6 @@ func _chain_draw(X: float, Y: float) -> void:
 		for px in CHARM[CH[j][1]]: g.draw_rect(Rect2(X + p1.x + px[0], Y + p1.y + px[1], 1, 1), Color(px[2]))
 
 # ---------------------------------------------------------------- sash tails
-const EXT := 40                        # the 2x sash Pat picked
-const CUT := 33
-const BODY := [24, 33]
 const SEG := 6
 var bakes := {}                         # k -> {w, H, seg, slices: [{angle: [tex, ax, ay]}]}
 var sash := {}                          # k -> {p: [], q: []}
@@ -723,13 +718,6 @@ func draw_og_light(node) -> void:
 		var p := Vector2(X + m.x, Y + m.y)
 		var al := clampf(1.0 - m.a / 0.9, 0.0, 1.0)
 		node.draw_texture_rect(node.soft, Rect2(p - Vector2(3, 3), Vector2(6, 6)), false, Color(r[1], 0.5 * al * fk))
-
-func _ellipse(x: float, y: float, rx: float, ry: float, col: Color, w: float) -> void:
-	var pts := PackedVector2Array()
-	for i in 49:
-		var a := TAU * i / 48.0
-		pts.append(Vector2(x + cos(a) * rx, y + sin(a) * ry))
-	g.draw_polyline(pts, col, w)
 
 # ---------------------------------------------------------------- pearls on the gyroscope bands
 func _pearl_pos(ri: int, si: float, X: float, Y: float) -> Vector3:
