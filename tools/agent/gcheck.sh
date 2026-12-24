@@ -18,7 +18,7 @@ done
 [ -z "$G" ] && { echo "FAIL no Godot found: set GODOT=/path/to/godot (4.8)"; exit 1; }
 LOG="${GCHECK_LOGS:-/tmp}"
 mkdir -p "$LOG"
-SECS="${SECS:-330}"
+SECS="${SECS:-480}"      # a whole stage takes the bot about 400 s since Dec 23
 fails=()
 fail() { echo "FAIL $*"; fails+=("$1"); }
 # Godot's own noise that says nothing about the game: no sound card, no Vulkan, a missing editor settings file
@@ -71,7 +71,7 @@ for s in ${SEEDS:-6 9}; do
   [ -n "$sk" ] && fail "bot-$s" "timeline events skipped (no handler): $sk"
   mb=$(grep -o 'HIGH ORBIT BLASTS missing=.*' "$L" | sed 's/.*missing=//')
   [ -n "$mb" ] && fail "bot-$s" "no explosion body for: $mb (one line in tools/art/fx/blasts/enemies.json, see docs/explosions.md)"
-  if [ "$SECS" -ge 330 ]; then
+  if [ "$SECS" -ge 480 ]; then
     [ -z "$clear" ] && fail "bot-$s" "no CLEAR in a whole-stage run"
     ev=$(echo "$stg" | grep -oE 'events=[0-9]+/[0-9]+' | sed 's/events=//')
     [ -n "$ev" ] && [ "${ev%/*}" != "${ev#*/}" ] && fail "bot-$s" "only $ev timeline events ran"

@@ -30,7 +30,7 @@ is frozen as the reference for settled rules and numbers.
 
 ## Branches
 - `main`: the live GitHub Pages build. Push there only when Pat says so.
-- `godot/bio`: High Orbit in Godot. All current work lands here.
+- `godot/bio`: High Orbit in Godot, with Fever since Dec 23. All current work lands here. `trial/fever` is closed.
 - `claude/s1-newlook`: the frozen HTML reference build (Pat's old test link).
 - `lab/reproducible-toolkit`: lab only (Kagura pipeline, Foundry harness, Godot checks). Nothing in it reaches
   production until Pat says so.
@@ -76,8 +76,8 @@ is frozen as the reference for settled rules and numbers.
   - One family: every enemy looks made by the same hand as the Ossuary and Kagura.
   - Pat sees every visual change in game before it is committed.
 - Wren is he/him.
-- High Orbit is unnumbered until Pat settles story/stage order; Pale Admiral work is on Pat's hold (Dec 21)
-  until he authorizes the overhaul.
+- High Orbit is unnumbered until Pat settles story/stage order (he plans five stages). The Admiral's fight was rebuilt on Dec 23 with his
+  yes ("Feels like a boss"); his art stays as it is.
 
 ## Saving tokens (more in issue #16)
 - Read this file and the digests before opening source files; `grefs impact` before editing shared runtime.
@@ -108,7 +108,17 @@ This is not a rhythm game. The music follows the fight; the player never has to 
 - The writing suits the writer. What a ship is made of and how it fights decide its hand. Pat turned down a flower on the Gunship.
 - Not everywhere: use it where it makes the moment, and leave quiet round it. See `scripts/family/helixGunship.gd` (ink, _helix) and the figure fields on `Shot` in game.gd.
 
-## Where the game is going (Pat, Dec 23; built on `trial/fever`)
+## The game, in five lines (Pat, Dec 23)
+1. Graft pink bullets to build your armor. Your Fever climbs.
+2. The hotter you run, the harder they fight and the more you score.
+3. Throw your armor to clear the screen and cool down.
+4. Stay full long enough and unleash Overgrowth.
+5. Never touch red.
+
+Four names, one meaning each: **Grafting**, **Fever** (the bar; it was called Infection), **Overgrowth**, **Chain**. "Infection" and "Harvest" are
+retired; the rules are at `# FEVER` in `game.gd` (`heat` in the code). `--classic` runs the old rules; the old game is tag `before-fever`.
+
+## Where the game is going (Pat, Dec 23)
 
 A true bullet hell. "The screen is filled with patterns and shapes of bullets of different sizes and you are weaving and dodging and shooting
 and the music is building, and you're caught in that one moment you dont think you escape and you clear the screen ... and you're right back again."

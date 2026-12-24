@@ -631,8 +631,8 @@ func _tick_title(delta: float) -> void:
 		if menus.hangar_result == "fly":
 			menus.hangar_result = ""
 			mode = "play"
-			fever_on = menus.fever
-			harvest_on = fever_on
+			fever_on = true               # the showpiece turns it off for itself
+			harvest_on = true
 			menus.use_table()
 			menus.bounties.reset_run()   # a new run; a continue is the same run, so it keeps what it has seen
 			story_cue("bio_s2")
@@ -843,7 +843,10 @@ func _ready() -> void:
 		elif a.begins_with("--pilot"): pilot = preload("res://scripts/pilot.gd").new(self, float(a.substr(8)) if a.begins_with("--pilot=") else 0.75)
 		elif a.begins_with("--fv="):
 			for kv in a.substr(5).split(","): FV[kv.get_slice(":", 0)] = float(kv.get_slice(":", 1))
-		elif a == "--fever":   # test only; players use OPTIONS
+		elif a == "--classic":   # tests only: the game as it was before Dec 23 (tag before-fever), bot seed 6 = 1344205, 6 deaths
+			fever_on = false
+			harvest_on = false
+		elif a == "--fever":   # the default now; kept so older test commands still run
 			fever_on = true
 			harvest_on = true
 		elif a == "--gunfx": gun_fx = true
@@ -912,6 +915,8 @@ func _ready() -> void:
 	if "--show" in args: start_show()
 	if "--test" in args:
 		mode = "test"
+		fever_on = false      # the base rules are checked first; FEVER's own checks switch it on
+		harvest_on = false
 		_run_fixtures()
 		get_tree().quit(1 if _fails > 0 else 0)   # a failing fixture fails the run (HO-01, #17)
 	elif "--bot" in args:
@@ -1295,15 +1300,15 @@ var ship_t := 0.0
 # a paid number that floats up off what paid it (heavies, wipes, medals), so the score reads as you earn it
 const POP_LIFE := 0.8
 
-# FEVER, a trial (Pat, Dec 22 6:55 PM: "build the trial, fold Harvest in with it"; OPTIONS > FEVER, OFF by default; --fever).
-# Grafting makes you strong and sick, throwing cures you and pays for how sick you got:
-#   - infection climbs only when you graft (not with time or kills); a close shave gives two plates and more of it
-#   - it brings what infection always brought, bigger formations and faster fire
-#   - a throw pays x1 clean to x6 at full, most of it near the top, then cures by the plates thrown; every bullet its wave wipes pays too
-#   - enemies killed by one throw's plates pay x1, 1.25, 1.5, 1.75, then x2 (Harvest's doubling made crowds beat sickness)
-#   - the graft note climbs the whole ride, a pulse quickens with the sickness, and the payout plays one rising run
-#   - a death is a clean, empty ship
-# Off = the game exactly as it was. The showpiece keeps only the doubling (harvest_on).
+# FEVER (Pat, Dec 23 8:42 PM: "change Infection to Fever going forward ... Your fever grows during the heat of battle"). It is the bar, the
+# risk and the reward, and it is the game: the trial of that name, Harvest and Infection are all this one thing now. In the code it is `heat`.
+#   up      every graft 2.5%, a close shave twice that. Not with time, not with kills
+#   down    every plate thrown cures 2.5%. Each Overgrowth leaves a step behind for the run (strain), a death takes a step and a half back
+#   pays    a throw is worth x1 clean to x6 at full, most of it near the top; it reaches up to 25% farther; its killers can come home as plates
+#   costs   bullets up to 28% faster, more red at the edges of some drawings, the storms a step thicker for every step of strain
+#   a crowd killed by one throw pays x1, 1.25, 1.5, 1.75, then x2 (this was Harvest); every bullet its wave wipes pays too
+#   a full shell eats no more pink; a ring throw spares red; only Overgrowth clears everything
+# --classic is the game before it.
 # the numbers in one place, so a test run can change one: --fv=cure:0.025,top:4 (tests only)
 var FV := {"graft": 0.025,             # sickness per graft (a laser's edge too)
 	"shave": 0.025,                      # on top, for a close shave
@@ -1360,7 +1365,7 @@ var FV := {"graft": 0.025,             # sickness per graft (a laser's edge too)
 	"vein": 1.0,                         # the storms' strokes run red in stretches (gunshipStorm.gd)
 	"reach0": 26.0,                      # px: the graft ring of an empty shell (18 outside Fever) ...
 	"reach1": 14.0,                      # ... and of a full one: quick to refill after a throw, and the last plates are earned up close (Pat's adaptive ring, Dec 23)
-	"strain": 1.0,                       # 1 = the infection takes hold: see strain below
+	"strain": 1.0,                       # 1 = the fever takes hold: see strain below
 	"big_look": 2.0,                     # the big slow bullets' look, see _big_px
 	"adm_storm": 1.0,                    # the Admiral's fight as a bullet hell in his own hand (family/admiralStorm.gd); 0 = his phrases
 	"swarm": 1.0,                        # squads write one drawing together, and the gates (stage.gd chorus, gates); 0 = one aimed seed a ship
@@ -1374,7 +1379,7 @@ var FV := {"graft": 0.025,             # sickness per graft (a laser's edge too)
 var fv_band := [[0.0, 0], [0.0, 0], [0.0, 0]]      # seconds alive and deaths in each third of the bar, for the bot's report
 const SHAVE_R := 9.0
 const FEVER_RUN := [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24]
-var fever_on := false                  # fixed at the start of a run
+var fever_on := true                  # the game. False only for the old rules (--classic), the base fixtures and the showpiece
 var fv_q := 0                          # notes still to play in the payout's run
 var fv_step := 0
 var fv_t := 0.0
@@ -1382,7 +1387,7 @@ var fv_pulse := 0.0
 var shaving := false
 
 # 0, 1 or 2: which third of the bar. An enemy asks at the start of a stroke, never in the middle of one
-# THE INFECTION TAKES HOLD (Pat, Dec 23: "growing as something progresses and the stakes start escalating"). Each Overgrowth leaves a
+# THE FEVER TAKES HOLD (Pat, Dec 23: "growing as something progresses and the stakes start escalating"). Each Overgrowth leaves a
 # step of it behind for the rest of the run, a big ring a quarter step. A step keeps the bar from emptying (STRAIN_K of it), so every
 # throw pays more, and every storm is written a step thicker. A death takes a step and a half away
 const STRAIN_MAX := 6.0
@@ -1559,7 +1564,7 @@ func _fever_wiped(n: int, hv: Dictionary) -> void:
 
 const HARVEST_CAP := 16
 const HARVEST_CHAIN := 3
-var harvest_on := false                # fixed at the start of a run
+var harvest_on := true                 # kills by one throw pay more each; fixed at the start of a run
 var _hv = null                         # the throw whose plate is landing now
 var hv_log: Array = []                 # kills@time per throw, for the bot's report
 
@@ -4579,7 +4584,7 @@ func _draw() -> void:
 	draw_rect(Rect2(W - 66, 8 - swell * 0.5, 60, 4 + swell), Color8(40, 36, 48))
 	draw_rect(Rect2(W - 66, 8 - swell * 0.5, 60.0 * heat, 4 + swell), bar_col)
 	for k in [1, 2]: draw_rect(Rect2(W - 66 + 20 * k, 7 - swell * 0.5, 1, 6 + swell), Color(C_HUD, 0.6 + 0.4 * beat))   # thirds, so the climb reads
-	_hud_txt(font, Vector2(W - 66, 22), "INFECTION  x%.1f" % (fever_mult() if fever_on else heat_score()), 7, C_HUD)
+	_hud_txt(font, Vector2(W - 66, 22), "FEVER  x%.1f" % (fever_mult() if fever_on else heat_score()), 7, C_HUD)
 	_draw_wisps()
 	_hud_txt(font, Vector2(W - 66, 32), "GUN LV %d" % weapons.tier(), 7, Color(C_HUD, 0.8))
 	if not fever_on or FV.medals != 0.0: _hud_txt(font, Vector2(W - 66, 42), "MEDAL %d" % pickups.BUD_V[medal_lv], 7, Color(C_GOLD, 0.8))

@@ -44,6 +44,7 @@ func start() -> void:
 	st.hold_timeline = true
 	st.pop_quiet = 1e9
 	g.lives = 9
+	g.fever_on = false      # its script was timed to the old rules
 	g.harvest_on = true
 	g.stage.stage_t = 4.0
 	_fx_make()

@@ -46,8 +46,7 @@ var rumble := true
 var look := 0                 # which of game.gd LOOKS it was left on
 var crt := false
 var hit_light := true   # note 24 light proof (Dec 19): your hits light the hull; a switch so Pat can compare in play
-var fever := false             # trial (Pat Dec 22 6:55 PM), took Harvest in; see game.gd FEVER; a run keeps what it started with
-const OPT_ROWS := ["MUSIC", "EFFECTS", "FLASHES", "STORY", "FEVER", "GLOW", "HIT LIGHT", "RUMBLE", "CRT", "BACK"]
+const OPT_ROWS := ["MUSIC", "EFFECTS", "FLASHES", "STORY", "GLOW", "HIT LIGHT", "RUMBLE", "CRT", "BACK"]
 # Blackened Bronze (Pat, Dec 17; HO-08 #17): bronze hairlines and the spinning token cursor,
 # quiet bone rows, no wine highlight bars. Gold stays pickups only, so scores/CLEAR read bronze.
 const C_BRONZE := Color8(176, 124, 74)
@@ -68,7 +67,6 @@ func _init(game) -> void:
 		look = clampi(int(c.get_value("play", "look", look)), 0, 5)
 		initials = str(c.get_value("play", "initials", initials)).to_upper().rpad(3, "A").substr(0, 3)
 		weapon = clampi(int(c.get_value("play", "weapon", weapon)), 0, 5)
-		fever = bool(c.get_value("play", "fever", fever))
 	if FileAccess.file_exists(TOP):
 		var v = JSON.parse_string(FileAccess.get_file_as_string(TOP))
 		if v is Array:
@@ -95,7 +93,7 @@ func _top_for(i: int) -> Array:
 
 # Fever runs pay more, so they keep their own top tens
 func _key(i: int) -> String:
-	return str(i) + ("f" if (g.fever_on if g.mode == "play" else fever) else "")
+	return str(i) + ("f" if g.fever_on or g.mode != "play" else "")
 
 func use_table() -> void:
 	top = _top_for(weapon)
@@ -143,7 +141,6 @@ func save() -> void:
 	c.set_value("play", "look", look)
 	c.set_value("play", "initials", initials)
 	c.set_value("play", "weapon", weapon)
-	c.set_value("play", "fever", fever)
 	c.save(CFG)
 
 func flash_k() -> float:
@@ -302,9 +299,6 @@ func _change(d: int) -> void:
 		"STORY":
 			story = not story
 			g.story_on = story
-		"FEVER":
-			fever = not fever
-			use_table()
 		"GLOW": glow = not glow
 		"HIT LIGHT": hit_light = not hit_light
 		"RUMBLE":
@@ -322,7 +316,6 @@ func _value(r: String) -> String:
 		"EFFECTS": return str(sfx_vol)
 		"FLASHES": return "SOFT" if soft_flash else "FULL"
 		"STORY": return "ON" if story else "OFF"
-		"FEVER": return ("ON" if fever else "OFF") + ("  NEXT RUN" if g.mode == "play" and fever != g.fever_on else "")
 		"GLOW": return "ON" if glow else "OFF"
 		"HIT LIGHT": return "ON" if hit_light else "OFF"
 		"RUMBLE": return "ON" if rumble else "OFF"
