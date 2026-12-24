@@ -83,12 +83,12 @@ func beats() -> Array:
 # your own ink is always there, so it does not count as something to do
 func busy() -> bool:
 	if calm > 0.0: return true
-	for f in g.foes:
-		if not f.dead and not f.gone and not f.cache and not f.invuln: return true
+	for f in g.foes:      # a big one that is still fighting, or a small one still on its way in
+		if not f.dead and not f.gone and not f.cache and not f.invuln and (f.big or f.t < 3.0): return true
 	var n := 0
 	for b in g.shots:
-		if b.tag != "echo" and b.y < 560.0 and b.y > 0.0: n += 1
-	return n >= 12
+		if b.tag != "echo" and b.y < 520.0 and b.y > 0.0: n += 1
+	return n >= 34
 
 # ---------------------------------------------------------------- the echo
 
@@ -214,6 +214,7 @@ func _spokes(c: Vector2, m: int, rows: int, turn: float) -> void:
 					var r = g.fire(p.x, p.y, a, 90.0, true, 30)
 					if r == null: continue
 					r.tag = "answer"
+					r.wait = 0.45      # you see the red before it can hurt
 					r.face = a)
 
 # it clears the screen back: a wave of its own goes out over the seeds and the ink, and only its spokes are left standing
@@ -250,14 +251,14 @@ func metronome(n: int, gap: float, sd: float, two: bool = false) -> void:
 			var path := func(t: float) -> Vector2:
 				var u := clampf(t / 3.6, 0.0, 1.0)
 				return Vector2(180.0 + s * (134.0 - 50.0 * u - j * 50.0), -50.0 + (262.0 - j * 48.0) * sin(PI * u))
-			var f = st.flier(path, 3.6, i * gap + j * 0.16, 1.2 + j * 0.2, func(e): vee(e.x, e.y + 14.0, PI / 2.0 - s * 0.12, 2 if two else 1 + mini(1, more())), 9.0)
+			var f = st.flier(path, 3.6, i * gap + j * 0.16, 1.2 + j * 0.2, func(e): vee(e.x, e.y + 14.0, PI / 2.0 - s * 0.12, 3), 9.0)
 			st._join(f, fm)
 
 # a file that swims from one side to the other and lets go together: the wave it flies in is the shape that falls
 func serpent(n: int, dir: float) -> void:
 	var fm: Dictionary = st.form(n, "SQUADRON")
 	var gap := 0.21
-	var rows := 3 + more()
+	var rows := 5 + more()
 	st.warn(-dir, 150.0, 0.8)
 	for i in n:
 		var path := func(t: float) -> Vector2:
@@ -280,7 +281,7 @@ func spears(hold_s: float) -> void:
 			hand.at = g.t + 2.0
 			if not st.in_view(e.x, e.y): return
 			var m: Vector2 = st.at(e, "bio_r4", 48 * st.SP_S, 166 * st.SP_S)
-			fan(m, g.aim(m.x, m.y), 7 + more(), 0.17, SEED_V)
+			fan(m, g.aim(m.x, m.y), 9 + more(), 0.15, SEED_V)
 
 func fan(m: Vector2, a: float, n: int, gap: float, v: float, edge: bool = false) -> void:
 	for i in n:
@@ -324,7 +325,8 @@ func _two() -> void:
 		var s: float = -1.0 if e.d.k % 2 == 0 else 1.0
 		if e.d.k % 4 == 0: vee(e.x, e.y + 62.0, PI / 2.0, 4)
 		else: fan(Vector2(e.x + s * 63.0, e.y + 34.0), PI / 2.0 + s * 0.16, 8 + more(), 0.16, SEED_V)
-	st.later(5.0, func(): metronome(7, 2.2, 1.0))
+	st.later(4.0, func(): metronome(9, 1.8, 1.0))
+	for k in 3: st.later(7.5 + k * 6.0, func(): serpent(8, 1.0 if k % 2 == 0 else -1.0))
 
 # ---------------------------------------------------------------- the boss: your own ghost, made solid
 
