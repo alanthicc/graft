@@ -1,15 +1,12 @@
 extends RefCounted
 # THE PALE ADMIRAL, High Orbit's end boss (ported from 11a7b-crown.js, startCrown; the climb, the bite and the steal
 # stay cut as they were in the HTML). The flagship grew into the Spire: a hull 722 x 1049, far bigger than the screen.
-#  Act 2, the hull: it lowers over you and the view holds on one section at a time. Port: the left lens bay (pods in
-#    threes, eggs and spores) and its thorn battery (rice fans, red darts). Starboard: the same on the right, hotter.
-#    Chest: two fin-root knots under the chest plates, then the iris doors slide open and the mask face is the
-#    target. All through: pink sweep lasers from the face (graftable edge), crossing rice ribbons from the chest,
-#    red spear pairs, a red reticle that tracks, freezes and fires three long red spears, and in the chest a breathing curtain.
-#    A broken bay tears its whole shoulder shell off; a broken root blows its chest plate.
+#  Act 2, the hull: it lowers over you and the view holds on one section at a time. Port: the left lens bay and its thorn battery.
+#    Starboard: the same on the right. Chest: two fin-root knots under the chest plates, then the iris doors slide open and the mask
+#    face is the target. A broken bay tears its whole shoulder shell off; a broken root blows its chest plate.
 #    Camp a wall in a shoulder section and a squadron curves out of that wall.
-#  Act 3, the heart: the blind flagship drifts up and away and the heart itself comes for you. Nested rings in three
-#    sizes, eggs and seed clusters that open into flowers, echo fans, spores, red spear fans, the reticle.
+#  Act 3, the heart: the blind flagship drifts up and away and the heart itself comes for you.
+#  What he fires is written in admiralStorm.gd.
 #  Death: the hull drops back, splits down the chest seam and the halves fall away (no free rotation: they fall
 #    straight), the mask falls last, then a full white flash, a big blast, a shake and slow motion (final boss only).
 # Not ported: the flyover entry (it drew the hull at 0.42 scale, off the pixel grid), the squash on the heart (same),
@@ -45,18 +42,10 @@ var chest_t := 0.0
 var sec_t := 0.0
 var sweeps: Array = []
 var sweep_n := 0
-var scissor_n := 0
-var birth_n := 0
-var egg_n := 0
-var face_a := 0.0
-var face_on := false
-var curt := {}
-var ret := {}
 var wall_t := 0.0
 var wall_side := 0
 var flank_cd := 0.0
 var hull_y := 0.0
-var ring_t := 2.0
 var storm = null               # family/admiralStorm.gd
 var flinch_t := 0.0
 var hit_t := 0.0
@@ -96,9 +85,8 @@ func spawn(stage, _a: Array) -> void:
 	e.drw = _draw
 	e.on_die = _die
 	g.boss = e
-	if g.fever_on and g.FV.adm > 0.0 and g.FV.adm_storm > 0.0:
-		storm = load("res://scripts/family/admiralStorm.gd").new()
-		storm.setup(self)
+	storm = load("res://scripts/family/admiralStorm.gd").new()
+	storm.setup(self)
 	g.plate = {"t": 0.0, "dur": 4.2, "a": "THE PALE ADMIRAL", "b": "GUARDIAN", "c": "THE FLAGSHIP GREW INTO THE SPIRE"}
 	for side in [-1, 1]:
 		bays.append(_part("bay", side, HP.bay, 38.0, 8000, bay_pos, _shoulder_avail, _bay_gone))
@@ -133,7 +121,7 @@ func _in_field(o) -> bool:
 	return o.x > FL + 16.0 and o.x < FR - 16.0 and o.y > 36.0 and o.y < 580.0
 
 func _part(kind: String, side: int, hp: float, r: float, value: int, posfn: Callable, availfn: Callable, gone: Callable):
-	if g.fever_on and g.FV.adm > 0.0: hp *= g.FV.adm_hp
+	hp *= g.FV.adm_hp
 	var o = g.new_foe("adm_" + kind, 0.0, 0.0, hp, value)
 	o.parent = e
 	o.touch = false
@@ -154,9 +142,6 @@ func _part(kind: String, side: int, hp: float, r: float, value: int, posfn: Call
 		if q.hp < q.d.get("last", q.hp0): q.d.flash = 0.06
 		q.d.last = q.hp
 		q.d.flash = maxf(0.0, q.d.flash - dt)
-		var own: bool = not (g.fever_on and g.FV.adm > 0.0)      # in Fever only his phrases fire: these aimed fans and darts killed in the chest, in chains
-		if own and q.d.avail and kind == "batt": _batt_fire(q, dt)
-		if own and q.d.avail and kind == "root": _root_fire(q, dt)
 		if act != 2 or die_t >= 0.0: q.gone = true
 	o.on_die = gone
 	g.mark_foe(o, r, 0.3 + (0.4 if side > 0 else 0.0))   # crown parts marked too (HTML radii/delays)
@@ -203,10 +188,9 @@ func _chest_start() -> void:
 	sec = "chest"
 	shield = true
 	chest_t = 0.0
-	face_a = 0.0
 	for side in [-1, 1]:
 		roots.append(_part("root", side, HP.root, 30.0, 8000, root_pos, _root_avail, _root_gone))
-	face = _part("face", 0, HP.face * (1.5 if g.fever_on and g.FV.adm > 0.0 else 1.0), 26.0, 12000, face_pos, _face_avail, _face_gone)
+	face = _part("face", 0, HP.face * 1.5, 26.0, 12000, face_pos, _face_avail, _face_gone)
 	_log("chest")
 
 func _end_sweeps() -> void:
@@ -280,7 +264,7 @@ func _act2(dt: float) -> void:
 	var tx: float = SEC_X[sec] + sin(e.tt * 0.32) * 8.0
 	e.x += (tx - e.x) * minf(1.0, dt * 0.7)
 	var was := sec
-	var tired: bool = g.fever_on and g.FV.adm > 0.0 and sec_t > 45.0      # he will not be farmed for ever: he turns the other side to you
+	var tired: bool = sec_t > 45.0      # he will not be farmed for ever: he turns the other side to you
 	if sec == "port" and ((bays[0].dead and batts[0].dead) or tired):
 		sec = "stbd"
 		_log("starboard")
@@ -295,264 +279,18 @@ func _act2(dt: float) -> void:
 	if not shield and sec == "chest": door_open = minf(1.0, door_open + dt * 0.8)
 	if e.tt < 2.2: return
 	_flank(dt)
-	if storm != null:
-		for s in sweeps:      # a beam leaves his face, wherever the face has gone
-			var f := face_pos()
-			s.x = f.x; s.y = f.y
-		var open: bool = rd and face != null and face.d.avail
-		if absf(SEC_X[sec] - e.x) < 40.0 and (not rd or open): storm.tick(dt, sec + ("_open" if rd else ""))
-		if chest_t > 110.0: _act3_start()
-		return
-	if g.fever_on and g.FV.adm > 0.0:
-		_phrases(dt, rd)
-		if chest_t > 85.0: _act3_start()
-		return
-	var hot: bool = (sec == "port" and batts[0].dead) or (sec == "stbd" and batts[1].dead)
-	# births: the open bay pours seed pods in threes
-	st.every(e, "birth", 1.8 if hot else (2.0 if sec == "stbd" else 2.2), 0.6, func():
-		var live: Array = bays.filter(func(o): return not o.dead and o.d.avail)
-		if live.is_empty(): return
-		birth_n += 1
-		var o = live[birth_n % live.size()]
-		for i in 3:
-			st.later(i * 0.34, func():
-				if o.dead or act != 2 or die_t >= 0.0: return
-				var p = st.pod(o.x + (i - 1) * 16.0, 118.0, 0.0, 5.0, 470.0)
-				p.y = o.y + 18.0))
-	# pink sweeps from the mask face, only once the pan has settled on the section
-	var fa: bool = face != null and not face.dead and face.d.avail
-	st.every(e, "sweep", 5.0 if fa else (7.5 if sec == "port" else 7.0), 3.4, func():
-		if absf(SEC_X[sec] - e.x) > 20.0: return
-		var f := face_pos()
-		sweep_n += 1
-		var dir := 1.0 if sweep_n % 2 == 1 else -1.0
-		var src := {"x": f.x, "y": f.y, "dead": false, "gone": false}
-		sweeps.append(src)
-		g.laser(src, 0.0, 0.0, PI / 2.0 - dir * 0.62, dir * 0.42, 1.25, 2.6, 3.2, false))
-	# two weaving rice ribbons from the chest that cross (they stop with the roots)
-	st.every(e, "ribbon", 2.6, 1.8, func():
-		if _roots_dead(): return
-		var c := chest_pos()
-		var a: float = g.aim(c.x, c.y)
-		for s in [-1.0, 1.0]: _ribbon(s * 16.0, c.y - e.y + 14.0, a + s * 0.34, 142.0, 18, 0.055, s * 2.6, 3.4))
-	# CROSSING LANES (notes 26/27, preview approved by Pat Dec 19 16:32 CST "Build them",
-	# docs/previews/2026-12-19): the broadside phrase. The bay and battery rows alternate diagonal
-	# pink streams that interleave into one travelling corridor; one slow red lance per phrase
-	# forces a lane change. Mirrors with the flank. The decision is which lane, not how dense.
-	if sec != "chest":
-		st.every(e, "lanes", 7.0, 3.0, func():
-			if sec == "chest" or absf(SEC_X[sec] - e.x) > 24.0: return
-			_crossing_lanes(-1 if sec == "port" else 1))
-	# each open bay lobs an egg or a spore in turn
-	st.every(e, "spore", 3.6, 3.0, func():
-		for o in bays:
-			if o.dead or not o.d.avail: continue
-			egg_n += 1
-			var a: float = g.aim(o.x, o.y)
-			if egg_n % 2 == 1: _egg(o.x, o.y + 16.0, a + o.d.side * 0.2, 66.0)
-			else: _spore(o.x, o.y + 16.0, a + o.d.side * 0.25, 62.0, 1.9, 14, 98.0))
-	if not rd: _reticle(dt, face_pos(), 5.8)
-	else: ret = {}
-	# SCISSOR BLOOM (notes 26/27, preview approved by Pat Dec 19 16:32 CST "Build them",
-	# docs/previews/2026-12-19): the armour-break phrase. Mirrored curving fans unfurl from the
-	# bared chest roots and weave through each other while two pink lasers sweep shut like
-	# scissors; the escape window is centre-bottom, open before they close. Pink = graze the
-	# fan edges for plates while the scissors herd you. Curl alternates per phrase.
-	if sec == "chest" and not rd:
-		st.every(e, "scissor", 8.0, 2.0, func():
-			if sec != "chest" or _roots_dead() or absf(SEC_X[sec] - e.x) > 24.0: return
-			scissor_n += 1
-			_scissor_bloom(1.0 if scissor_n % 2 == 1 else -1.0))
-	if sec == "chest" and not rd:
-		var stripped := 0
-		for o in roots:
-			if o.dead: stripped += 1
-		_curtain(dt, 150.0, stripped)
-	elif rd: curt = {}
-	if not rd:
-		st.every(e, "spear", 3.0, 2.4, func():
-			var f := face_pos()
-			var a: float = g.aim(f.x, f.y)
-			for s in [-1.0, 1.0]: _spear(f.x + s * 10.0, f.y + 8.0, a + s * 0.16, 278.0))
-	if fa:
-		if not face_on:
-			face_on = true
-			e.d["em_faceSpiral"] = e.tt + 0.3
-			e.d["em_eyeSpears"] = e.tt + 1.2
-		var low: bool = face.hp < face.hp0 * 0.4
-		st.every(e, "faceSpiral", 0.24, 0.3, func():
-			var f := face_pos()
-			face_a += 0.42
-			var arms := 3 if low else 2
-			for i in arms: g.fire(f.x, f.y + 20.0, PI / 2.0 + sin(face_a + i * TAU / arms) * 0.72, 80.0, false, 0))
-		st.every(e, "eyeSpears", 2.6, 1.2, func():
-			var f := face_pos()
-			var a: float = g.aim(f.x, f.y)
-			for sd in [-1.0, 1.0]: _spear(f.x + sd * 13.0, f.y - 6.0, a + sd * 0.09, 258.0)
-			if low: _spear(f.x, f.y - 2.0, a, 258.0))
-	if chest_t > 85.0: _act3_start()
-
-# FEVER: HE SPEAKS IN PHRASES (Dec 23; the panel's first note: "looks the grandest and plays the smallest"). The normal fight runs
-# up to nine attacks on nine clocks. Here one drawing is written at a time, in one order you can learn:
-#   ink to ride  ->  something to throw at  ->  one red blade
-# Only attacks he already has, nothing added but a squadron he already calls from the walls. His art is untouched. FV.adm 0 = the old fight.
-var ph_key := ""
-var ph_t := 0.0
-var ph_i := 0          # next beat of the phrase
-var ph_n := 0          # phrases spoken in this section
-var finale := false
-var fin_t := 0.0
-
-func _phrases(dt: float, rd: bool) -> void:
 	for s in sweeps:      # a beam leaves his face, wherever the face has gone
 		var f := face_pos()
 		s.x = f.x; s.y = f.y
-	var key := sec + ("_open" if rd else "")
-	if key != ph_key:
-		ph_key = key; ph_t = 0.0; ph_i = 0; ph_n = 0; ret = {}; curt = {}
-	if ph_i == 0 and absf(SEC_X[sec] - e.x) > 24.0: return      # he settles first
-	if rd and not (face != null and face.d.avail): return
-	_reticle(dt, face_pos(), 9999.0)
-	var side := -1 if sec == "port" else 1
-	var sick: float = g.heat
-	var beats: Array
-	var long := 7.0
-	if sec != "chest":
-		beats = [
-			[0.5, func(): _crossing_lanes(side)],                     # the corridor, and its red lance 2.7 s in
-			[3.6, func(): _brood(side, 6 if sick < 0.5 else 8)],      # the bay empties in one go: the pack
-			[5.2, _ribbon_pair]]
-	elif not rd:
-		long = 7.6
-		beats = [
-			[0.3, func():
-				if g.mercy_t > 0.0:      # just back from a death: his two ribbons, not the bloom that did it (it killed in chains)
-					_ribbon_pair()
-					return
-				scissor_n += 1
-				_scissor_bloom(1.0 if scissor_n % 2 == 1 else -1.0)],
-			[3.4, func(): _squadron(6 if sick < 0.5 else 8)],
-			[4.4, _ribbon_pair],
-			[5.2, func(): if g.mercy_t <= 0.0: ret = {"st": "track", "t": 1.0, "a": PI / 2.0}]]      # (a restart at the ink after a death was tried, Dec 23: it doubled deaths here) tracks, freezes, then the lance
-	else:
-		# the open mask. Very sick, it weeps a second pair into the gap of the first: throw, and he calms down
-		long = 7.0
-		if not finale and face.hp < face.hp0 * 0.45:
-			finale = true; fin_t = 0.0; ph_t = 0.0; ph_i = 0
-			_end_sweeps()
-		if finale:
-			fin_t += dt
-			if fin_t < 4.0: face.hp = maxf(face.hp, face.hp0 * 0.12)      # the cracked mask holds until his last phrase has been said once
-		if not finale:
-			beats = [
-				[0.3, func(): _tears(2)],
-				[1.3, func(): if g.heat >= 0.33: _tears(2, PI * 0.5)],
-				[3.0, func(): _squadron(6 if g.heat < 0.5 else 8)],
-				[3.9, func():      # here the beam is the blade, once the tears have fallen
-					sweep_n += 1
-					var dir := 1.0 if sweep_n % 2 == 1 else -1.0
-					var f := face_pos()
-					var src := {"x": f.x, "y": f.y, "dead": false, "gone": false}
-					sweeps.append(src)
-					g.laser(src, 0.0, 0.0, PI / 2.0 - dir * 0.62, dir * 0.21, 1.25, 2.3, 3.2, false)]]      # wall to the middle and no further: the other half is the door, and it changes sides
-		else:
-			# the last stand of the mask: everything he drew comes back at once, so you fill; the escort, so you throw; then red
-			long = 6.8
-			beats = [
-				[0.2, _veil],
-				[2.5, func(): _squadron(8)],
-				[3.4, func(): ret = {"st": "track", "t": 1.0, "a": PI / 2.0}]]
-	# he tires of you: quicker than he was from the first word, and quicker again once a part of the section is broken (Pat, Dec 23,
-	# playing v21: "Admiral was easy")
-	var hurt := false
-	if sec == "port": hurt = bays[0].dead or batts[0].dead
-	elif sec == "stbd": hurt = bays[1].dead or batts[1].dead
-	elif not rd: hurt = roots[0].dead or roots[1].dead
-	else: hurt = finale
-	ph_t += dt * (1.0 if g.mercy_t > 0.0 else (g.FV.fury2 if hurt else g.FV.fury))
-	if ph_i < beats.size() and ph_t >= beats[ph_i][0]:
-		beats[ph_i][1].call()
-		ph_i += 1
-	if key == "chest" and g.mercy_t > g.FV.mercy - 0.05 and g.mercy_t > 0.0: ph_t = 0.0; ph_i = 0; ret = {}      # and he opens with them
-	if ph_t >= long:
-		ph_t = 0.0; ph_i = 0; ph_n += 1
-
-# the open mask weeps: the old face spiral's sway, written as strokes and not as loose drops. Three streams once he is nearly done
-func _tears(arms: int, off: float = 0.0) -> void:
-	for j in 26:
-		st.later(j * 0.095, func():
-			if not _alive_act(2) or face == null or face.dead: return
-			var f := face_pos()
-			if off == 0.0: face_a += 0.166
-			for i in arms: g.fire(f.x, f.y + 20.0, PI / 2.0 + sin(face_a + off + i * TAU / arms) * 0.72, 92.0, false, 1))
-
-# the veil: two ribbons fall from each side of the brow and open slowly round you. They are one stroke each and stay one all the way
-# down (the garlands and loose tears that stood here broke up into dots halfway; both blind judges marked it, Dec 23)
-var hand = null
-func _veil() -> void:
-	if hand == null: hand = load("res://scripts/family/helixGunship.gd").new()
-	var k: float = 1.0 + float(g.FV.speed) * g.heat      # one speed for the whole veil
-	var last := {}
-	for j in 44:
-		st.later(j * 0.062, func():
-			if not _alive_act(2) or face == null or face.dead: return
-			var f := face_pos()
-			var u := float(j) / 43.0
-			for sd in [-1.0, 1.0]:
-				for inner in [0, 1]:
-					var b = hand.ink(g, f.x + sd * 12.0, f.y - 20.0, PI / 2.0, 138.0 * k / (1.0 + float(g.FV.speed) * g.heat), clampf(1.1 * sin(PI * (0.12 + 0.86 * u)), 0.1, 1.0) * (1.0 if inner == 0 else 0.55), PI / 2.0)
-					if b == null: continue
-					b.hw = -1.5
-					b.hk = 3.6
-					b.ha = j * 0.062 * 2.1
-					b.hr = sd * (30.0 if inner == 0 else 14.0)
-					b.hcx = f.x + sd * 12.0
-					b.hvx = sd * (40.0 if inner == 0 else 17.0) * k
-					b.hgr = 0.7
-					b.seq = j
-					var id := "%d%d" % [int(sd), inner]
-					b.link = last.get(id)
-					last[id] = b)
-
-# two strokes fall one either side of where you are and draw away: hold still and neither touches you, follow one and it pours in. (The
-# old weaving ribbons curled in and crossed on the ship: 17 of 20 deaths in the chest were theirs, Dec 23.) It is the Ossuary's thread, twice
-func _ribbon_pair() -> void:
-	if hand == null: hand = load("res://scripts/family/helixGunship.gd").new()
-	var c := chest_pos()
-	var m := Vector2(c.x, c.y + 14.0)
-	var k: float = 1.0 + float(g.FV.speed) * g.heat
-	var v: float = 138.0 * k
-	var tx: float = g.pos.x
-	var tau: float = maxf(0.9, (g.pos.y - m.y) / v)
-	var amp := 52.0
-	var hw := -2.1
-	var hk := 3.3
-	var n := 22
-	var last := {}
-	for j in n:
-		st.later(j * 0.066, func():
-			if not _alive_act(2): return
-			for sd in [-1.0, 1.0]:
-				var x0: float = m.x + sd * 10.0
-				var b = hand.ink(g, x0, m.y, PI / 2.0, v / (1.0 + float(g.FV.speed) * g.heat), clampf(1.05 * pow(1.0 - float(j) / (n - 1), 0.6), 0.1, 1.0), PI / 2.0)
-				if b == null: continue
-				b.hw = hw
-				b.hk = hk
-				b.ha = asin(14.0 / amp) - hw * tau + (hk + hw) * j * 0.066
-				b.hr = sd * amp
-				b.hcx = x0
-				b.hvx = clampf((tx - x0) / tau, -110.0, 110.0)
-				b.hgr = 0.8
-				b.seq = j
-				b.link = last.get(sd)
-				last[sd] = b)
+	var open: bool = rd and face != null and face.d.avail
+	if absf(SEC_X[sec] - e.x) < 40.0 and (not rd or open): storm.tick(dt, sec + ("_open" if rd else ""))
+	if chest_t > 110.0: _act3_start()
 
 func _brood(side: int, n: int) -> void:
 	var o = bays[0 if side < 0 else 1]
 	if o.dead or not o.d.avail:
 		_squadron(n)
 		return
-	if ph_n >= 6: return      # an empty bay: sparing it to farm its pods ends after six phrases
 	for i in n:
 		st.later(int(i / 3.0) * 0.3, func():
 			if o.dead or act != 2 or die_t >= 0.0: return
@@ -561,73 +299,11 @@ func _brood(side: int, n: int) -> void:
 
 # his escort crosses in one tight line above you, wall to wall. It does not fire: it is what your shell is for
 func _squadron(n: int) -> void:
-	var side := 1.0 if ph_n % 2 == 0 else -1.0
 	var mid: float = clampf(g.pos.x, 60.0, 300.0)
 	var path := func(q: float) -> Vector2:
 		var u := clampf(q / 3.4, 0.0, 1.0)
-		return Vector2(mid - side * 300.0 * (1.0 - 2.0 * u), 70.0 + 210.0 * sin(u * PI))
-	if ph_n >= 6: return
+		return Vector2(mid - 300.0 * (1.0 - 2.0 * u), 70.0 + 210.0 * sin(u * PI))
 	for i in n: st.flier(path, 3.4, i * 0.17)
-
-func _crossing_lanes(side: int) -> void:
-	var idx := 0 if side < 0 else 1
-	for burst in 11:
-		st.later(burst * 0.38, func():
-			if not _alive_act(2) or sec == "chest": return
-			var o = bays[idx] if burst % 2 == 0 else batts[idx]
-			if o.dead: o = batts[idx] if burst % 2 == 0 else bays[idx]
-			if o.dead: return
-			var walk := -0.36 + 0.072 * burst
-			var base := PI / 2.0 + side * (0.62 + walk)
-			for j in range(-3, 4):
-				g.fire(o.x, o.y + 30.0, base + j * 0.07, 122.0, false, 1))
-	# the red lance: a spark telegraph at the battery, then one slow aimed spear 0.7 s later
-	st.later(2.0, func():
-		if _alive_act(2) and not batts[idx].dead:
-			g.spark(batts[idx].x, batts[idx].y + 30.0, 10, Color8(255, 42, 60), 120.0))
-	st.later(2.7, func():
-		if _alive_act(2) and sec != "chest" and not batts[idx].dead:
-			_spear(batts[idx].x, batts[idx].y + 30.0, g.aim(batts[idx].x, batts[idx].y), 215.0, 4))
-
-func _scissor_bloom(curl: float) -> void:
-	for j in (22 if not (g.fever_on and g.FV.adm > 0.0) else 13):      # in Fever the garlands end before the beams burn (both blind judges, Dec 23)
-		st.later(j * 0.11, func():
-			if not _alive_act(2) or sec != "chest" or _roots_dead(): return
-			var sway := sin(j * 0.55) * 0.30
-			for s in [-1, 1]:
-				var o = roots[0 if s < 0 else 1]
-				var px: float = o.x if not o.dead else e.x + s * 58.0
-				var py: float = (o.y if not o.dead else chest_pos().y) + 28.0
-				var b = g.fire(px, py, PI / 2.0 + s * (0.55 + sway), 104.0, false, 1)
-				if b != null:
-					b.av = -s * 0.62 * curl
-					b.av_t = 2.4)
-	# the scissors: 0.8 s preview lines, then the pink beams sweep shut over the burn,
-	# closing from +-0.95 to about +-0.35 rad off vertical so centre-bottom stays open
-	st.later(1.2, func():
-		if not _alive_act(2) or sec != "chest" or _roots_dead(): return
-		var f := face_pos()
-		for s in [-1.0, 1.0]:
-			var src := {"x": f.x, "y": f.y, "dead": false, "gone": false}
-			sweeps.append(src)
-			g.laser(src, 0.0, 0.0, PI / 2.0 + s * 0.95, -s * 0.20, 0.8, 3.0, 3.2, false))
-
-func _batt_fire(o, dt: float) -> void:
-	o.tt += dt
-	var solo: bool = bays[0 if o.d.side < 0 else 1].dead
-	st.every(o, "fan", 1.7 if solo else 2.1, 0.8, func():
-		var a: float = g.aim(o.x, o.y)
-		for j in range(-2, 3): g.fire(o.x, o.y + 36.0, a + j * 0.14, 132.0, false, 1))
-	st.every(o, "dart", 2.8 if solo else 3.4, 1.7, func():
-		# her red spear (Pat's note Dec 18: bigger and more aggressive than a thorn; still red, never grafts)
-		var b = g.fire(o.x, o.y + 36.0, g.aim(o.x, o.y), 252.0, true, 11)
-		if b != null: b.r = 4.0)
-
-func _root_fire(o, dt: float) -> void:
-	o.tt += dt
-	st.every(o, "fan", 2.6, 0.5 if o.d.side < 0 else 1.8, func():
-		var a: float = g.aim(o.x, o.y)
-		for j in range(-1, 2): g.fire(o.x, o.y + 28.0, a + j * 0.14, 118.0, false, 1))
 
 # camping a wall in a shoulder section: five fliers curve out of that wall above you
 func _flank(dt: float) -> void:
@@ -662,19 +338,14 @@ func _flank(dt: float) -> void:
 func _act3_start() -> void:
 	act = 3
 	_end_sweeps()
-	ret = {}
-	curt = {}
-	for k in e.d.keys():
-		if str(k).begins_with("em_"): e.d.erase(k)
 	e.tt = 0.0
 	hull_y = e.y
 	e.x = 180.0
 	e.y = 210.0
 	e.invuln = false
-	e.hp = HP.heart * (g.FV.adm_hp if g.fever_on and g.FV.adm > 0.0 else 1.0) * (1.8 if storm != null else 1.0)      # the last storm gets its time: he was gone in 12 s
+	e.hp = HP.heart * g.FV.adm_hp * 1.8      # the last storm gets its time: he was gone in 12 s
 	e.hp0 = e.hp
 	e.boxes = [Vector3(0, 0, 34)]
-	ring_t = 2.0
 	g.mark_foe(e, 34.0, 0.4)
 	last_hp = e.hp
 	last_grafts = g.stats.grafts
@@ -684,172 +355,20 @@ func _act3_start() -> void:
 
 func _act3(dt: float) -> void:
 	# Beat 4, the last stand (note 21, Pat-approved Dec 19): after three beats of motion the heart stops. It holds the
-	# centre of the upper field and fires slow, clean rings with one gap that turns a little each ring; low on health a
-	# faster inner ring joins with the same gap. Survival is where you sit, not a race. One aimed red spear keeps you
-	# honest. (Was: stalking, nested rings, eggs, clusters, echo fans, spores and the reticle.)
+	# centre of the upper field and blooms (admiralStorm.gd). Survival is where you sit, not a race.
 	e.tt += dt
 	hull_y -= dt * 26.0
-	var low: bool = e.hp < e.hp0 * 0.45
 	var grafts: int = g.stats.grafts
 	if last_hp - e.hp > 34.0 or grafts - last_grafts >= 6: flinch_t = maxf(flinch_t, 0.45)
 	hit_t = 0.06 if e.hp < last_hp else maxf(0.0, hit_t - dt)
 	last_hp = e.hp
 	last_grafts = grafts
 	flinch_t = maxf(0.0, flinch_t - dt)
-	ring_t -= dt
 	# it settles into the centre and stays (a flinch only twitches it upward)
 	e.x += (180.0 - e.x) * minf(1.0, dt * 2.0)
 	e.y += ((186.0 if flinch_t > 0.0 else 200.0) - e.y) * minf(1.0, dt * 2.0)
 	if e.tt < 1.6: return
-	# THE BROKEN HALO (note 27, preview approved by Pat Dec 19 15:30 CST, docs/previews/2026-12-19): each phrase is
-	# 1 a bloom: eight petal streams of rice, odd ones curling clockwise and even ones the other way, so they weave;
-	# 2 a halo: a ring of seeds flies out, brakes to a stop round the heart, hangs, then breaks and falls in two arcs
-	#   that part below it, with one honest gap; 3 one slow aimed red spear that moves you off your line.
-	# Low on health: the same shapes, faster. Colours keep their meaning (pink grafts, red breaks).
-	if storm != null:
-		storm.tick(dt, "heart")
-		return
-	if ring_t <= 0.0:
-		var k := 1.25 if low else 1.0
-		if g.fever_on and g.FV.adm > 0.0: k *= g.FV.fury if g.mercy_t <= 0.0 else 1.0
-		ring_t = 3.4 / k
-		egg_n += 1
-		var rot: float = [0.0, 0.4, -0.3, 0.7][egg_n % 4]
-		var gap_a: float = PI / 2.0 + [0.0, 0.9, -0.8, 1.2][egg_n % 4] * 0.5
-		_halo_bloom(rot, k)
-		st.later(1.3 / k, func(): if _alive_act(3): _halo_ring(gap_a, k))
-		st.later(2.6 / k, func():
-			if _alive_act(3): _spear(e.x, e.y + 16.0, g.aim(e.x, e.y), 236.0 * k))
-
-func _halo_bloom(rot: float, k: float) -> void:
-	for j in 16:
-		st.later(j * 0.07 / k, func():
-			if not _alive_act(3): return
-			for p in 8:
-				var b = g.fire(e.x, e.y + 6.0, rot + p * PI / 4.0, 120.0 * k, false, 1)
-				if b != null:
-					b.av = 0.85 if p % 2 == 1 else -0.85
-					b.av_t = 2.4)
-
-func _halo_ring(gap_a: float, k: float) -> void:
-	var out_t := 1.0
-	for i in 32:
-		var a: float = i * TAU / 32.0
-		var fall: float = PI / 2.0 + (0.3 if cos(a) >= 0.0 else -0.3)
-		# the gap: seeds that would fall through the honest route are never fired
-		if absf(angle_difference(a, gap_a)) < 0.42: continue
-		var b = g.fire(e.x, e.y + 6.0, a, 190.0, false, 0)
-		if b == null: continue
-		b.acc = -Vector2(b.vx, b.vy).length() / out_t
-		b.mins = 0.0
-		b.go_t = out_t + 0.9 / k
-		b.go_a = fall
-		b.go_acc = 140.0 * k
-		b.go_max = 90.0 * k
-
-# ---------------------------------------------------------------- shot kinds (11a2c-bio-shots.js)
-
-func _alive_act(a: int) -> bool:
-	return not e.dead and die_t < 0.0 and act == a
-
-func _spear(x: float, y: float, a: float, spd: float, n: int = 5, gap: float = 6.0) -> void:
-	# red thorns in a line: a spear that never grafts
-	for i in n: g.fire(x - cos(a) * gap * i, y - sin(a) * gap * i, a, spd, true, 3)
-
-func _ribbon(ox: float, oy: float, a: float, spd: float, n: int, every: float, amp: float, f: float) -> void:
-	# a stream of rice off the hull that weaves as it flies
-	for i in n:
-		st.later(i * every, func():
-			if not _alive_act(2): return
-			var b = g.fire(e.x + ox, e.y + oy, a, spd, false, 1)
-			if b != null:
-				b.wv = amp
-				b.wf = f)
-
-func _spore(x: float, y: float, a: float, spd: float, pop_t: float, n: int, rs: float) -> void:
-	# a big spore that bursts into a ring of rice and a half ring of slower seeds
-	var b = g.fire(x, y, a, spd, false, 10)
-	if b == null: return
-	b.r = 7.0
-	b.pop = pop_t
-	b.on_pop = func(q):
-		var off: float = g.rng.randf() * TAU
-		for i in n: g.fire(q.x, q.y, off + i * TAU / n, rs, false, 1)
-		var h := int(n / 2.0)
-		for i in h: g.fire(q.x, q.y, off + (i + 0.5) * TAU / h, rs * 0.62, false, 0)
-		g.spark(q.x, q.y, 8, Color8(255, 156, 200), 120.0)
-
-func _egg(x: float, y: float, a: float, spd: float) -> void:
-	# a pink orb that pops after 1.4 s into a 5-rice fan along its heading
-	var b = g.fire(x, y, a, spd, false, 2)
-	if b == null: return
-	b.r = 6.0
-	b.pop = 1.4
-	b.on_pop = func(q):
-		for k in [-1.0, -0.5, 0.0, 0.5, 1.0]: g.fire(q.x, q.y, a + k * 0.5, 112.0, false, 1)
-		g.spark(q.x, q.y, 6, Color8(255, 156, 200), 90.0)
-
-func _cluster(x: float, y: float, a: float, spd: float, n: int, open_t: float, out_s: float) -> void:
-	# seeds packed round an orb fly together, then open outward into a flower
-	for i in n:
-		var q := i * TAU / n
-		var b = g.fire(x + cos(q) * 6.0, y + sin(q) * 6.0, a, spd, false, 0)
-		if b != null:
-			b.go_t = open_t
-			b.go_a = q + 0.18
-			b.go_acc = 140.0
-			b.go_max = out_s
-	g.fire(x, y, a, spd, false, 2)
-
-func _echo_fan(x: float, y: float, a: float, spd: float, n: int, spread: float) -> void:
-	# a fan of seeds, then the same lanes again 0.8 s behind it
-	for i in n:
-		var aa := a + (i - (n - 1) / 2.0) * spread
-		g.fire(x, y, aa, spd, false, 0)
-		st.later(0.8, func():
-			if _alive_act(3): g.fire(x, y, aa, spd, false, 0))
-
-func _reticle(dt: float, o: Vector2, period: float) -> void:
-	# a red line that tracks you for a second, freezes, then a red lance goes down it
-	if ret.is_empty(): ret = {"st": "wait", "t": period, "a": PI / 2.0}
-	ret.t -= dt
-	ret.ox = o.x
-	ret.oy = o.y
-	if ret.st == "wait":
-		if ret.t <= 0.0:
-			ret.st = "track"
-			ret.t = 1.0
-			ret.a = PI / 2.0
-	elif ret.st == "track":
-		var d := wrapf(g.aim(o.x, o.y) - ret.a, -PI, PI)
-		ret.a += clampf(d, -1.6 * dt, 1.6 * dt)
-		if ret.t <= 0.0:
-			ret.st = "freeze"
-			ret.t = 0.35
-	elif ret.t <= 0.0:
-		# the lance: three red spears down the frozen line, one behind the other
-		var la: float = ret.a
-		for k in 3:
-			st.later(k * 0.08, func():
-				if die_t >= 0.0 or e.dead: return
-				var b = g.fire(o.x, o.y, la, 460.0, true, 11)
-				if b != null: b.r = 4.0)
-		g.spark(o.x, o.y, 8, Color8(255, 42, 60), 140.0)
-		ret.st = "wait"
-		ret.t = period
-
-func _curtain(dt: float, y: float, stripped: int) -> void:
-	# rows of seeds with a gap in the middle that breathes wide and narrow
-	if curt.is_empty(): curt = {"beat": 0.0, "row": 0.0}
-	var rate := minf(1.6, 1.0 + 0.3 * stripped)
-	curt.beat += dt * rate * 1.5
-	curt.row -= dt
-	var gap: float = 34.0 + 78.0 * (0.5 + 0.5 * sin(curt.beat))
-	if curt.row <= 0.0:
-		curt.row = 0.55
-		for x in range(18, 343, 26):
-			if absf(x - 180.0) < gap / 2.0: continue
-			g.fire(float(x), y, PI / 2.0, 74.0, false, 0)
+	storm.tick(dt, "heart")
 
 # ---------------------------------------------------------------- the death
 
@@ -859,7 +378,6 @@ func _die(_e) -> void:
 	e.d.bar = 0.0
 	die_t = 0.0
 	_end_sweeps()
-	ret = {}
 	g.clear_shots()
 	_log("down")
 
@@ -954,7 +472,6 @@ func _draw(_e) -> void:
 		var p := Vector2(round(f.x), round(f.y))
 		if f.flip: g.spr_flip(f.key, p)
 		else: g._spr(f.key, p)
-	_draw_reticle()
 
 func _draw_hull_fight() -> void:
 	var c := Vector2(e.x, e.y)
@@ -1044,15 +561,3 @@ func _draw_dfalls(hc: Vector2) -> void:
 				pts.append([mc.x + cos(q) * 72.0, mc.y + sin(q) * 92.0])
 			g.spr_poly("bio_adm2_hull", hc, pts, off)
 			g._spr("bio_adm2_mask_cracked", hc + Vector2(0, 331.0) + off)
-
-func _draw_reticle() -> void:
-	if ret.is_empty() or ret.st == "wait": return
-	var o := Vector2(ret.ox, ret.oy)
-	var to := o + Vector2(cos(ret.a), sin(ret.a)) * 520.0
-	var red := Color8(255, 42, 60)
-	if ret.st == "track":
-		g.draw_dashed_line(o, to, Color(red, 0.55), 1.0, 7.0)
-	else:
-		g.draw_line(o, to, Color(red, 0.95 if int(g.t * 24.0) % 2 == 1 else 0.45), 2.0)
-		g.draw_line(o, to, Color8(255, 208, 212), 1.0)
-	g.glow(o, 9.0 if ret.st == "freeze" else 6.0, Color(red, 0.75))

@@ -97,7 +97,7 @@ func reset_run() -> void:
 
 # the graft tiers (HTML fireTier): the array grows at 4, 18 and 30 plates (4 since the Dec 19 consensus)
 func tier() -> int:
-	return maxi(plate_tier(), g.carry_tier) if not demo and g.carrying() else plate_tier()
+	return plate_tier()
 
 func plate_tier() -> int:
 	var n: int = g.plate_count()
@@ -893,7 +893,7 @@ func _leech_tick(dt: float) -> void:
 		leech_depth = 0
 		leech_t = 0.0
 		return
-	if leech_t > 0.0 and (demo or not g.carrying()):      # HOLLOW has no plate levels: its frenzy clock waits instead
+	if leech_t > 0.0:
 		leech_t -= dt
 		if leech_t <= 0.0:
 			leech_depth -= 1

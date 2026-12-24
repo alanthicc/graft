@@ -2,7 +2,7 @@ extends RefCounted
 # THE STORM: the Gunship's minute as a true bullet hell (Pat, Dec 23 3:49 PM: "The screen is filled with patterns and shapes of bullets
 # of different sizes and you are weaving and dodging and shooting and the music is building, and you're caught in that one moment you
 # dont think you escape and you clear the screen ... and it buys you a little breathing room and you're right back again").
-# Fever only, FV.storm (0 = helixGunship.gd as it was). The ship, its art and its swarms are the same.
+# The ship, its art and its swarms are the same as in its first duel (commit b2fa4744).
 # The rules it is written by:
 #   many and slow. 55 to 100 px/s, never aimed fast. It looks impossible and it is not.
 #   three sizes at three speeds: ribbons of ink you slalom between, big eyes that drift, giants you go round. No red bars across them.
@@ -24,7 +24,7 @@ var e
 var mv := -1
 var mt := 0.0
 var T := 0.0
-var lv := 0                             # one step for each big throw
+var lv := 0                             # how thick it writes: a step for each step of strain (game.gd)
 var rel := 0
 var breath := 0.0
 var tm := {}
@@ -32,7 +32,6 @@ var pens := {}
 var over := false
 var wave := 0
 var veins := false
-var by := 66.0                          # how far under its middle the bar leaves
 
 func spawn(stage, _a: Array) -> void:
 	st = stage
@@ -49,15 +48,11 @@ func spawn(stage, _a: Array) -> void:
 			_end()
 			return
 		if not e.d.arrived or e.t > e.hold: return
-		if g.FV.flow > 0.0:                  # it flies with you: long slow reaches across the sky, not a parking place
-			var u: float = minf(1.0, e.tt / 4.0)
-			e.x = CX + 46.0 * u * sin(e.tt * 0.46)
-			e.y = TY + 10.0 * u * sin(e.tt * 0.92)
-			if st.lean_on: e.bk = clampi(roundi(cos(e.tt * 0.46) * 2.3), -2, 2)      # the art has two leans each way; a third drew nothing at all (Pat, Dec 23)
-		else:
-			e.x = CX + 9.0 * sin(e.tt * 0.8)
-			e.y = TY + 4.0 * sin(e.tt * 1.7)
-			if st.lean_on: e.bk = clampi(roundi(cos(e.tt * 0.8) * 2.3), -2, 2)
+		# it flies with you: long slow reaches across the sky, not a parking place
+		var u: float = minf(1.0, e.tt / 4.0)
+		e.x = CX + 46.0 * u * sin(e.tt * 0.46)
+		e.y = TY + 10.0 * u * sin(e.tt * 0.92)
+		e.bk = clampi(roundi(cos(e.tt * 0.46) * 2.3), -2, 2)      # the art has two leans each way; a third drew nothing at all (Pat, Dec 23)
 		if e.tt > 0.5: _play(dt)
 	e.after_die = func(_e):
 		g.clear_shots()                     # you outlasted it: every bullet on the screen turns to gold
@@ -68,12 +63,8 @@ func _end() -> void:
 	if over: return
 	over = true
 	g.bg.rush = 0.0
-	if g.FV.flow > 0.0:                      # the next wave is already coming in while it burns
-		st.pop_quiet = 0.0
-		st.hold_timeline = false
-		return
-	st.pop_quiet = 2.0
-	st.later(1.2, func(): st.hold_timeline = false)
+	st.pop_quiet = 0.0                      # the next wave is already coming in while it burns
+	st.hold_timeline = false
 
 func _go(n: int) -> void:
 	mv = n
@@ -139,11 +130,9 @@ func _play(dt: float) -> void:
 func beat(dt: float) -> bool:
 	if g.stats.releases > rel:
 		rel = g.stats.releases
-		if g.stats.rel_last >= 12:
-			breath = BREATH
-			if g.FV.strain <= 0.0: lv = mini(lv + 1, 5)
+		if g.stats.rel_last >= 12: breath = BREATH
 	breath = maxf(0.0, breath - dt)
-	if g.FV.strain > 0.0: lv = int(g.strain)      # how thick a storm is written is the infection's doing
+	lv = int(g.strain)      # how thick a storm is written is the infection's doing
 	# every bead points along its stroke, wherever the wave has carried it
 	if g.sim_n % 4 == 0:
 		for b in g.shots:
@@ -192,7 +181,7 @@ func ribbons(k: String, _dt: float, p: Vector2, n: int, step: float, spd: float,
 
 # the ink runs red for six beads in every twenty-seven: ride the pink, step off for the blade. Not in the opening, not after a death
 func red_at(c: int, _i: int) -> bool:
-	return g.FV.vein > 0.0 and veins and g.mercy_t <= 0.0 and posmod(c, 27) < 6
+	return veins and g.mercy_t <= 0.0 and posmod(c, 27) < 6
 
 func vein(p: Vector2, a: float, spd: float, c: int) -> void:
 	var b = g.fire(p.x, p.y, a, spd, true, 30)
@@ -216,36 +205,6 @@ func seeds(k: String, p: Vector2, n: int, spd: float, w: float, every: float) ->
 	for i in n:
 		var b = g.fire(p.x, p.y, a0 + i * TAU / n, spd, false, 0)
 		if b != null: b.life = 14.0
-
-func rice(k: String, every: float, p: Vector2, n: int, step: float, spd: float) -> void:
-	if not due(k, every): return
-	var c: int = int(tm.get(k + "#", 0))
-	tm[k + "#"] = c + 1
-	var lean := 0.16 * sin(c * 1.9)
-	for r in 2:                              # a sheet is two rows deep, the second in the gaps of the first
-		for i in n - r:
-			var a := PI / 2.0 + (i - (n - 1 - r) / 2.0) * step + lean
-			var b = g.fire(p.x - cos(a) * 15.0 * r, p.y - sin(a) * 15.0 * r, a, spd, false, 1)
-			if b != null: b.life = 12.0
-
-func darts(k: String, every: float, p: Vector2) -> void:
-	if not due(k, every): return
-	g.spark(p.x, p.y, 10, Color8(255, 120, 90), 120.0)
-	var o := p - Vector2(e.x, e.y)
-	st.later(0.42, func():
-		if e.dead or e.gone or not g.alive: return
-		var q := Vector2(e.x, e.y) + o
-		var a: float = g.aim(q.x, q.y)
-		for r in 3:
-			for s in ([0.0] if r != 1 else [-0.10, 0.10]):
-				g.fire(q.x - cos(a) * 14.0 * r, q.y - sin(a) * 14.0 * r, a + s, 178.0, true, 3))
-
-# a beam from each gun, starting wide and swinging in to the middle
-func beams(k: String, every: float, warn: float, burn: float, wide: float, av: float, red: bool) -> void:
-	if not due(k, every): return
-	for sd in [-1.0, 1.0]:
-		var o := gun(sd)
-		g.laser(e, o.x - e.x, o.y - e.y, PI / 2.0 - sd * wide, sd * av, warn, burn, 4.0, red)
 
 # the pickets: a file of red down the inside of each curtain, five beads and then a gap the ship fits through with room (about 95 px).
 # The two sides take turns, so the way out on the left is open while the right is shut
@@ -303,28 +262,6 @@ func fan(k: String, every: float, p: Vector2, n: int, step: float, spd: float, l
 	tm[k + "#"] = c + 1
 	for i in n: big(g.fire(p.x, p.y, PI / 2.0 + (i - (n - 1) / 2.0 + (0.5 if c % 2 == 1 else 0.0) - 0.25) * step, spd, false, 2), look)
 
-# NOT USED IN THE STORMS. Pat, Dec 23 (v26): they "break up the beauty of the firing patterns"; only for an encounter built round them,
-# with dozens. The blade: one straight red bar from wall to wall with one wide door, never far from the last
-func bar(k: String, every: float, spd: float) -> void:
-	if not due(k, every): return
-	var d: float = tm.get(k + "x", CX)
-	d = clampf(d + g.rng.randf_range(-90.0, 90.0), 70.0, 290.0)
-	tm[k + "x"] = d
-	var row: Array = []
-	var x := -92.0
-	while x <= 452.0:
-		if absf(x - d) > 40.0:
-			var b = g.fire(x, e.y + by, PI / 2.0, spd, true, 30)
-			if b != null:
-				b.face = 0.0
-				b.seq = int(x / 13.0)
-				b.life = 14.0
-				row.append(b)
-		x += 13.0
-	var w := 0.0                            # a blade is straight: it leaves all at once
-	for b in row: w = maxf(w, b.wait)
-	for b in row: b.wait = w
-
 # curtains: four strokes a side, hung from the edge of the field inward, swaying together
 func walls(half: float) -> void:
 	if not due("w", 0.10): return
@@ -342,7 +279,7 @@ func walls(half: float) -> void:
 
 # the same two swarms as before, holding their fire: something to shoot, and something for a throw to hit
 func _swarm() -> void:
-	if (mv == 3 and g.FV.flow <= 0.0) or not due("swarm", 4.2 if g.FV.flow <= 0.0 else 3.4): return
+	if not due("swarm", 3.4): return
 	wave += 1
 	var way := -1.0 if wave % 2 == 0 else 1.0
 	if wave % 2 == 1:

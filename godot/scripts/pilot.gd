@@ -26,8 +26,6 @@ var style := ""
 const WHO := {"beginner": [0.35, 0.25, 6, 4, 150.0], "careful": [0.70, 0.35, 12, 5, 200.0], "pat": [0.75, 0.60, 14, 6, 280.0], "expert": [0.95, 0.85, 26, 5, 420.0]}
 var who := ""
 var diary = null
-var drawn_as := ""
-var last_best := 0.0
 var hold_at := 0                       # --hold=N: throws at N plates, no matter what (is the bet real? compare the Ns)
 var log_n := {"steps": 0, "plates": 0.0, "p6": 0, "p18": 0, "panic": 0, "throws": [], "deaths": []}
 const DIRS := [Vector2(0, 0), Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1), Vector2(0.7071, 0.7071), Vector2(-0.7071, 0.7071), Vector2(0.7071, -0.7071), Vector2(-0.7071, -0.7071)]
@@ -41,7 +39,6 @@ func _init(game, sk: float = 0.75) -> void:
 	for a in args:
 		if a.begins_with("--style="): style = a.substr(8)
 		elif a.begins_with("--who="): who = a.substr(6)
-		elif a.begins_with("--drawn="): drawn_as = a.substr(8)
 		elif a.begins_with("--hold="): hold_at = int(a.substr(7))
 	if WHO.has(who): skill = WHO[who][0]
 	wall = args.has("--wall")
@@ -70,18 +67,6 @@ func drive(dt: float) -> void:
 		_look()
 		if g.alive: _decide(n)
 	if rel_t > 0.0: rel_t -= dt
-	# the draw (--drawn=read, or a number of seconds): hold on while the next bullets are coming and the way is clear, or for a fixed time
-	if g.drawn and drawn_as != "" and g.alive:
-		if drawn_as == "read":
-			var near := 0
-			for b in g.shots:
-				if b.red: continue
-				var to: Vector2 = Vector2(b.x, b.y) - g.pos
-				var vb: Vector2 = Vector2(b.vx, b.vy)
-				if to.length() < 95.0 and to.dot(vb) < 0.0: near += 1
-			if near >= 2 and last_best < 60.0: rel_t = maxf(rel_t, 0.05)
-			elif rel_t > 0.0 and g.rel_held_t > g.HOLD_ALL + 0.05: rel_t = 0.0
-		elif g.rel_held_t < g.HOLD_ALL + float(drawn_as): rel_t = maxf(rel_t, 0.05)
 	g.in_move = mv
 	g.in_focus = foc
 	g.in_release = rel_t > 0.0
@@ -182,7 +167,6 @@ func _decide(n: int) -> void:
 	if rng.randf() < lerpf(0.10, 0.02, skill): return    # a beat late now and then
 	mv = bd
 	foc = bf
-	last_best = best
 	_throw(n, crowd, best)
 
 func _beam(q: Vector2, ahead: float) -> float:

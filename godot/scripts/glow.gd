@@ -56,7 +56,7 @@ func _draw() -> void:
 	var red := Color(1.0, 0.27, 0.22)
 	for b in g.shots:
 		var s: float = round(b.r * 2.4 + 8.0)
-		if b.look >= 40 and b.look <= 41 and g.FV.big_look > 0.0:      # the big ones: a soft light round them, or it burns their middle white
+		if b.look >= 40 and b.look <= 41:      # the big ones: a soft light round them, or it burns their middle white
 			s = round(b.r * 4.2 + 8.0)
 			draw_texture_rect(soft, Rect2(round(b.x - s / 2.0), round(b.y - s / 2.0), s, s), false, Color(pink, 0.42))
 			continue

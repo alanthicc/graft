@@ -55,7 +55,7 @@ func tick() -> void:
 			var d: float = Vector2(b.x, b.y).distance_to(g.pos)
 			if d < near: near = d; hit = b
 		var shown := t - float(born.get(hit.get_instance_id(), t)) if hit != null and near < 12.0 else -1.0
-		var kill := "" if hit == null or near >= 12.0 else " look=%d red=%d pat=%s at=%d,%d" % [hit.look, int(hit.red), "ribbon" if hit.wv != 0.0 else ("bloom" if hit.av_t < 90.0 else ("stroke" if hit.hw != 0.0 else ("figure" if hit.fig != null else "straight %d" % int(Vector2(hit.vx, hit.vy).length())))), int(g.pos.x), int(g.pos.y)]
+		var kill := "" if hit == null or near >= 12.0 else " look=%d red=%d pat=%s at=%d,%d" % [hit.look, int(hit.red), "bloom" if hit.av_t < 90.0 else ("figure" if hit.fig != null else "straight %d" % int(Vector2(hit.vx, hit.vy).length())), int(g.pos.x), int(g.pos.y)]
 		print("X %.1f %s by=%s shown=%.1fs plates=%d sick=%d%%%s" % [t, sec(), g.death_by, shown, last.n, int(last.heat * 100.0), kill])
 		ready_t = -1.0
 	last.rel = g.stats.releases; last.thr = g.stats.plates_thrown; last.deaths = g.stats.deaths; last.heat = g.heat; last.n = g.plate_count(); last.wiped = int(g.stats.get("wiped", 0))

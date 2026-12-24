@@ -1,6 +1,6 @@
 """Split Shell v4 (Codex, lab 2cec7a44 laboratory/foundry/split-shell-v4; Pat: concept approved, "fold it in" Dec 21 8:56 PM).
 Writes godot/art/bio_r5n_*: body, spine, underpaint u<S>, whole halves <S>, broken halves <S>_01..14, the 15 falling
-plates <S>p0..14, and the painted amber as light layers (body_lit, spine_lit). The old bio_r5 art stays for --oldshell.
+plates <S>p0..14, and the painted amber as light layers (body_lit, spine_lit).
 Plates are re-cut here: Codex's 15 per side were straight sectors, which showed as ruler cuts once some were gone. These
 follow the painted seams (watershed on the dark lines), go bottom first, and a broken edge gets an ink line and a pale
 fracture. Recolored once like every other enemy, the mask lifted. Prints the plate centres for stage.gd SHELL_N_PLATES.

@@ -3,14 +3,6 @@ extends RefCounted
 # The real stage.shell fights through sim(). Run from game.gd _run_fixtures. With --shelldump=PATH the pairs' bullets are
 # also written out, for tools/agent/shell_corridor.py.
 
-static func _shots_new(g, seen: Dictionary) -> Array:
-	var out := []
-	for b in g.shots:
-		if not seen.has(b.get_instance_id()):
-			seen[b.get_instance_id()] = b
-			out.append(b)
-	return out
-
 static func _part(g, sd: String):
 	for f in g.foes: if f.d.get("side", "") == sd and not f.dead and not f.gone: return f
 	return null
@@ -39,7 +31,6 @@ static func run(g, check: Callable) -> void:
 	_clean(g)
 	var e = g.stage.shell(180.0, {"ty": 125.0})
 	_tough(g)
-	var seen := {}
 	var rings := {}
 	var sprays := []
 	var frac := false

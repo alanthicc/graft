@@ -63,11 +63,11 @@ func later(dt: float, fn: Callable) -> void:
 
 # FLOW: one take. The hushes are gone, a big ship no longer makes the clock wait, and when there is nothing to shoot and nothing to dodge
 # the clock runs ahead to the next wave. Only the last boss still gets its silence
-func flow() -> bool: return g.fever_on and g.FV.flow > 0.0
+func flow() -> bool: return g.fever_on
 
 var idle := 0.0
 func _hurry(dt: float) -> float:
-	if not flow() or hold_timeline or stage_t > 89.0: return 0.0
+	if hold_timeline or stage_t > 89.0: return 0.0
 	for f in g.foes:
 		if not f.dead and not f.gone and not f.cache and f.y > -30.0 and not f.invuln: 
 			idle = 0.0
@@ -97,7 +97,7 @@ func tick(dt: float) -> void:
 		var ev = events[ev_i]
 		ev_i += 1
 		if ev.get("section") != null: section = ev.section
-		if flow() and g.FV.swarm > 0.0 and absf(ev.t - 77.2) < 0.05:      # the pods and the pair here give way to the gates
+		if absf(ev.t - 77.2) < 0.05:      # the pods and the pair here give way to the gates
 			gates()
 			continue
 		for s in ev.spawns:
@@ -117,13 +117,13 @@ func _gate_wait(dt: float) -> bool:
 		wait_t = 0.0
 		return false
 	var gate = events[ev_i].get("gate")
-	if flow() and gate == "B" and events[ev_i].t < 80.0:      # the Ossuary comes in over whatever is still flying
+	if gate == "B" and events[ev_i].t < 80.0:      # the Ossuary comes in over whatever is still flying
 		wait_t = 0.0
 		return false
 	var thr := 1.05
 	var cap := 2.0
 	match gate:
-		"B": thr = 0.0; cap = 4.0 if not g.fever_on else 2.0      # less dead air before a boss
+		"B": thr = 0.0; cap = 2.0      # less dead air before a boss
 		"D": cap = 4.0
 		"d": thr = 1.4; cap = 4.0
 		"H": pass
@@ -133,7 +133,7 @@ func _gate_wait(dt: float) -> bool:
 			var ku := false
 			for f in g.foes:
 				if f.tag == "kagura" and not f.dead and not f.gone and not f.d.get("leaving", false): ku = true
-			if ku and wait_t < (26.0 if not flow() else 8.0):
+			if ku and wait_t < 8.0:
 				wait_t += dt
 				return true
 			wait_t = 0.0
@@ -158,28 +158,28 @@ func _gate_wait(dt: float) -> bool:
 	return false
 
 func run(fn: String, a: Array) -> void:
-	if fn == "heldBreath" and flow() and a.is_empty() and stage_t < 80.0: return      # the swarm that hangs has moved: it opens the way to the last boss
-	if fn == "helixGunship" and g.fever_on and g.FV.storm > 0.0: fn = "gunshipStorm"
+	if fn == "heldBreath" and a.is_empty() and stage_t < 80.0: return      # the swarm that hangs has moved: it opens the way to the last boss
+	if fn == "helixGunship": fn = "gunshipStorm"      # the timeline still calls the Gunship's fight by its first name
 	match fn:
 		"diverV": diver_v(a[0], int(a[1]), a[2])
 		"loopChain": loop_chain(a[0], int(a[1]), a[2])
 		"podForm": pod_form(a[0], int(a[1]) if a.size() > 1 else 0)
 		"sweepLine": sweep_line(a[0], int(a[1]), a[2])
 		"crossPair": cross_pair(int(a[0]))
-		"bioBraid": (long_ride if g.fever_on and g.FV.ride > 0.0 else braid).call(int(a[0]))
+		"bioBraid": long_ride(int(a[0]))
 		"sutureZipper": zipper(int(a[0]), a.size() > 1 and bool(a[1]))
 		"fighterSnake": fighter_snake(a[0], int(a[1]))
 		"spearPair": spear_pair(a[0], a[1] if a.size() > 1 else {})
 		"spearRow":
-			if g.fever_on and g.FV.vice > 0.0 and stage_t > 82.0: vice()
+			if stage_t > 82.0: vice()
 			else: spear_row(int(a[0]))
 		"bioShell": shell(a[0], a[1] if a.size() > 1 else {})
 		"supplyPod": supply_pod(a[0], a[1] if a.size() > 1 else {})
-		"bioGunship": gunship(a[0], a[1] if a.size() > 1 else {})
 		"bioLancer": lancer(a[0], a[1] if a.size() > 1 else {})
 		"bioQuiet":
-			if flow() and stage_t > 89.0: load("res://scripts/family/heldBreath.gd").new().spawn(self, [])      # the river, the swarm that hangs, then him
-			if not flow() or stage_t > 89.0: pop_quiet = maxf(pop_quiet, a[0])
+			if stage_t > 89.0:
+				load("res://scripts/family/heldBreath.gd").new().spawn(self, [])      # the river, the swarm that hangs, then him
+				pop_quiet = maxf(pop_quiet, a[0])
 		"showBanner": g.audio_cue("banner", str(a[0]) if a.size() > 0 else "")   # no text card (Pat): only the music dip
 		_:
 			# enemies another agent ports live in their own file (scripts/family/<fn>.gd with spawn(stage, args)),
@@ -198,7 +198,7 @@ func spread_x(x: float, m: float = 30.0) -> float:
 # asked as the fan is fired; nothing already flying changes. Same shots, same shape, same count
 var sour_n := 0
 func sour(j: int, n: int) -> bool:
-	if not g.fever_on or g.FV.sour <= 0.0: return false
+	if not g.fever_on: return false
 	var b: int = g.fever_band()
 	if b == 0: return false
 	if j == 0: sour_n += 1
@@ -295,13 +295,12 @@ func _popcorn(dt: float) -> void:
 
 # the big layered hulls lean into a turn (Pat, Dec 22 5:41 PM; tools/godot/hull_bank_bake.py). Looks only: shots, hit circles and paths stay
 var LEAN: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/hull_bank.json"))
-var lean_on := not OS.get_cmdline_user_args().has("--nolean")
 func _leans(f, k: float, max_k: int) -> void:
 	var up: Callable = f.upd
 	f.upd = func(e, dt):
 		up.call(e, dt)
-		var v: float = e.vel.x      # how it really moved last step: some fights place the ship themselves (helixGunship.gd)
-		e.bk = bank_idx(e, v if absf(v) < 500.0 and lean_on else 0.0, k, max_k, dt)
+		var v: float = e.vel.x      # how it really moved last step: some fights place the ship themselves (gunshipStorm.gd)
+		e.bk = bank_idx(e, v if absf(v) < 500.0 else 0.0, k, max_k, dt)
 
 func _pose(bk: int) -> String:
 	return "" if bk == 0 else ("b%s%d_" % ["l" if bk < 0 else "r", absi(bk)])
@@ -330,11 +329,11 @@ func flier(path: Callable, dur: float, wait: float = 0.0, fire_at: float = -1.0,
 		if s > dur: e.gone = true
 	return f
 
-# SQUADS DRAW TOGETHER (Dec 23, FV.swarm). A squad used to fire one aimed seed a ship and leave: about 5 pink on screen for the first half
+# SQUADS DRAW TOGETHER (Dec 23). A squad used to fire one aimed seed a ship and leave: about 5 pink on screen for the first half
 # minute, and then the storm out of nowhere. Now each formation writes one small drawing in round seeds, and it is the shape the squad
 # flies in: a V falls as a chevron, a sweep drags a curtain, a loop throws a spiral, two that cross leave a net. Light at first, thicker
 # by the Gunship, thickest before the last boss. Beside a big ship they hold their fire: that is its page
-func chorus() -> bool: return flow() and g.FV.swarm > 0.0 and g.boss == null and not hold_timeline
+func chorus() -> bool: return flow() and g.boss == null and not hold_timeline
 func tier() -> int: return 0 if stage_t < 12.0 else (1 if stage_t < 46.0 else 2)
 
 func _write_as(f, from: float, till: float, gap: float, put: Callable) -> void:
@@ -465,7 +464,7 @@ func cross_pair(n: int) -> void:
 				_write_as(f, 0.35, 1.5, 0.36 - 0.05 * tier(), func(e, _s):
 					for k in [-1.0, 1.0]: g.fire(e.x, e.y + 10.0, PI / 2.0 + k * 0.38, 90.0, false, 0))
 
-# THE LONG RIDE, Fever only (ChatGPT's pick of encounter, Muse's timing; the trial keeps the plain braid with Fever off or --fv=ride:0).
+# THE LONG RIDE, Fever only (ChatGPT's pick of encounter, Muse's timing).
 # One question: throw now, or ride to the end? Two Divers a side lead and write as they fly: their two strokes fall as one braid you
 # can stay on. While its last bends are still coming, the rest of the squadron drops in as a tight pack right above you and brakes.
 # Throw early and you clear some bullets; ride the last bend and the pack is there for a full, sick throw. The sides stay open
@@ -496,10 +495,7 @@ func _ride_over(till: float) -> void:
 func long_ride(n: int) -> void:
 	hold_timeline = true               # it needs its own room; the Warden behind it waits
 	pop_quiet = maxf(pop_quiet, 7.5)
-	if g.FV.warden > 0.0: later(2.0, func(): _ride_over(g.t + 4.6))
-	else: later(6.6, func():
-		hold_timeline = false
-		pop_quiet = maxf(pop_quiet, 2.0))
+	later(2.0, func(): _ride_over(g.t + 4.6))
 	n += heat_extra(n)
 	var fm := form(2 * n, "SQUADRON")
 	var hand = load("res://scripts/family/helixGunship.gd").new()
@@ -540,35 +536,6 @@ func long_ride(n: int) -> void:
 		_join(flier(p2, 4.6, RIDE_IN + row * 0.10, 2.7 + 0.06 * i, func(e):
 			var mz := ff_muzzle(e)
 			g.fire(mz.x, mz.y, g.aim(mz.x, mz.y), 120.0, false, 0), 9.0), fm)
-
-func braid(n: int) -> void:
-	n += heat_extra(n)
-	var fm := form(2 * n, "SQUADRON")
-	var D := 2.9
-	var A := 92.0
-	for sg in [-1.0, 1.0]:
-		for i in n:
-			var path := func(q: float) -> Vector2:
-				var u := q / D
-				if u < 0.62:
-					var v := u / 0.62
-					return Vector2(W / 2.0 + sg * A * sin(v * TAU * 1.5), -40.0 + 280.0 * v)
-				var v2 := (u - 0.62) / 0.38
-				return Vector2(W / 2.0 + sg * (A * sin(TAU * 1.5) + 260.0 * v2 * v2), 240.0 - 300.0 * v2)
-			var wait: float = i * 0.22 + (0.11 if sg > 0 else 0.0)
-			var f = _join(flier(path, D, wait), fm)
-			f.d["cross"] = 0
-			f.d["last"] = 0.0
-			var up: Callable = f.upd
-			f.upd = func(e, dt):
-				up.call(e, dt)
-				var sd := signf(e.x - W / 2.0)
-				if e.t > wait and sd != 0.0 and e.d.last != 0.0 and sd != e.d.last and e.y > 0.0 and e.y < 240.0 and in_view(e.x, e.y):
-					e.d.cross += 1
-					if e.d.cross == 2:
-						var m := ff_muzzle(e)
-						g.fire(m.x, m.y, PI / 2.0, 96.0, false, 0)
-				if sd != 0.0: e.d.last = sd
 
 func zipper(rows: int, flip: bool) -> void:
 	if rows <= 0: rows = 6
@@ -902,9 +869,8 @@ func spear_pair(x: float, o: Dictionary) -> void:
 # middle once the ink has passed: step aside. Kill that one first and no blade comes. Very sick, a second blade crosses from the far side.
 const HAND_T := 2.8
 var hand_pen = null
-var hand_till := -1.0      # while a hand closes, nothing small scatters seeds round it (game.gd fire): quiet round the moment
 func _hand() -> Dictionary:
-	if not g.fever_on or g.FV.hand <= 0.0: return {}
+	if not g.fever_on: return {}
 	var hd := {"ships": [], "at": g.t + 1.0}
 	later(1.0, func(): _hand_write(hd))
 	return hd
@@ -917,7 +883,6 @@ func _hand_write(hd: Dictionary) -> void:
 	var k: float = 1.0 + float(g.FV.speed) * g.heat
 	var close: float = lerpf(HAND_T, 1.9, clampf((g.heat - 0.4) / 0.6, 0.0, 1.0))      # the sicker you are the faster it shuts
 	var n := 7 if g.heat < 0.2 else (9 if g.heat < 0.66 else 12)
-	if not hd.ships.filter(func(e): return up.call(e)).is_empty(): hand_till = g.t + close
 	for e in hd.ships:
 		if not up.call(e): continue
 		var m := at(e, "bio_r4", 48 * SP_S, 166 * SP_S)
@@ -929,7 +894,6 @@ func _hand_write(hd: Dictionary) -> void:
 		for j in n:
 			later(j * 10.0 / spd, func():
 				if e.dead or e.gone: return
-				var q := at(e, "bio_r4", 48 * SP_S, 166 * SP_S)
 				# the finger stays on its line however the ship sways
 				var b = hand_pen.ink(g, m.x, m.y, a, spd / k, clampf(1.05 - 0.8 * float(j) / n, 0.2, 1.0), a)
 				if b == null: return
@@ -967,45 +931,10 @@ func shell_open(tt: float) -> float:
 # (+/-44, -2) riding the slide. Under the halves, four energy channels fill with amber light from the orbs to the
 # muzzle as it opens (Pat: "a glow that fills the line to the cannon"). Kagura builds on this with halves off.
 const SHELL_ORBS := {"L": [Vector2(46, 28), Vector2(47, 46)], "R": [Vector2(84, 28), Vector2(83, 46)]}
-const SHELL_PLATES := {"L": [["bio_r5_Lp0", 42, 86], ["bio_r5_Lp1", 43, 76], ["bio_r5_Lp2", 21, 77], ["bio_r5_Lp3", 46, 62],
-	["bio_r5_Lp4", 23, 68], ["bio_r5_Lp5", 33, 55], ["bio_r5_Lp6", 11, 59], ["bio_r5_Lp7", 50, 45], ["bio_r5_Lp8", 10, 38],
-	["bio_r5_Lp9", 25, 45], ["bio_r5_Lp10", 46, 31], ["bio_r5_Lp11", 28, 24], ["bio_r5_Lp12", 19, 15], ["bio_r5_Lp13", 48, 13],
-	["bio_r5_Lp14", 29, 7]], "R": [["bio_r5_Rp0", 89, 86], ["bio_r5_Rp1", 86, 76], ["bio_r5_Rp2", 107, 68], ["bio_r5_Rp3", 117, 57],
-	["bio_r5_Rp4", 84, 62], ["bio_r5_Rp5", 102, 45], ["bio_r5_Rp6", 95, 54], ["bio_r5_Rp7", 80, 45], ["bio_r5_Rp8", 119, 37],
-	["bio_r5_Rp9", 103, 31], ["bio_r5_Rp10", 91, 25], ["bio_r5_Rp11", 110, 15], ["bio_r5_Rp12", 78, 17], ["bio_r5_Rp13", 97, 22],
-	["bio_r5_Rp14", 101, 7]]}
 # Split Shell v4 (Codex lab 2cec7a44, Pat Dec 21): new art on the old fight. Every point, radius, beat and HP is the same;
-# only the 15 plates' own centres moved (they set which way a plate flies). tools/godot/split_shell_import.py; --oldshell = before
+# only the 15 plates' own centres moved (they set which way a plate flies). tools/godot/split_shell_import.py
 const SHELL_N_PLATES := {"L": [["bio_r5n_Lp0", 45, 78], ["bio_r5n_Lp1", 33, 78], ["bio_r5n_Lp2", 41, 65], ["bio_r5n_Lp3", 56, 64], ["bio_r5n_Lp4", 17, 67], ["bio_r5n_Lp5", 47, 54], ["bio_r5n_Lp6", 13, 55], ["bio_r5n_Lp7", 34, 51], ["bio_r5n_Lp8", 52, 42], ["bio_r5n_Lp9", 10, 41], ["bio_r5n_Lp10", 36, 38], ["bio_r5n_Lp11", 31, 35], ["bio_r5n_Lp12", 14, 29], ["bio_r5n_Lp13", 32, 26], ["bio_r5n_Lp14", 47, 16]], "R": [["bio_r5n_Rp0", 84, 78], ["bio_r5n_Rp1", 95, 79], ["bio_r5n_Rp2", 110, 70], ["bio_r5n_Rp3", 88, 65], ["bio_r5n_Rp4", 73, 64], ["bio_r5n_Rp5", 82, 54], ["bio_r5n_Rp6", 100, 55], ["bio_r5n_Rp7", 111, 56], ["bio_r5n_Rp8", 122, 47], ["bio_r5n_Rp9", 79, 40], ["bio_r5n_Rp10", 101, 39], ["bio_r5n_Rp11", 81, 28], ["bio_r5n_Rp12", 117, 30], ["bio_r5n_Rp13", 98, 25], ["bio_r5n_Rp14", 83, 16]]}
 var shell_plates_on := OS.get_cmdline_user_args().has("--shellplates")   # OFF (Pat Dec 21 9:03 PM: "until we can implement it looking right"): a half stays whole till it is shot off
-var new_shell := not OS.get_cmdline_user_args().has("--oldshell")
-const SHELL_CRACK_L := [[58, 61], [60, 64], [62, 68], [61, 72], [63, 77], [62, 82], [64, 87], [64, 92]]
-const SHELL_CRACK_R := [[72, 61], [70, 64], [68, 68], [69, 73], [67, 78], [68, 83], [66, 88], [66, 92]]
-var shell_veins := []   # four channels as whole art pixels in bio_r5 (130 x 98), built once
-
-func _shell_veins() -> Array:
-	if not shell_veins.is_empty(): return shell_veins
-	var pts := [
-		[[46, 28], [49, 31], [51, 35], [49, 40], [50, 45], [53, 50], [54, 55], [56, 59]] + SHELL_CRACK_L,
-		[[47, 46], [50, 48], [51, 52], [54, 55], [56, 59]] + SHELL_CRACK_L.slice(0, 5),
-		[[84, 28], [81, 31], [79, 35], [81, 40], [80, 45], [77, 50], [76, 55], [74, 59]] + SHELL_CRACK_R,
-		[[83, 46], [80, 48], [79, 52], [76, 55], [74, 59]] + SHELL_CRACK_R.slice(0, 5)]
-	for ps in pts:
-		var P: Array = [ps[0]] + ps + [ps[ps.size() - 1]]
-		var out: Array[Vector2] = []
-		for i in range(1, P.size() - 2):
-			for st in 10:
-				var tt := st / 10.0
-				var a := Vector2(P[i - 1][0], P[i - 1][1])
-				var b := Vector2(P[i][0], P[i][1])
-				var c := Vector2(P[i + 1][0], P[i + 1][1])
-				var d := Vector2(P[i + 2][0], P[i + 2][1])
-				var q := 0.5 * (2.0 * b + (c - a) * tt + (2.0 * a - 5.0 * b + 4.0 * c - d) * tt * tt + (3.0 * b - a - 3.0 * c + d) * tt * tt * tt)
-				q = q.round()
-				if out.is_empty() or out[out.size() - 1] != q: out.append(q)
-		shell_veins.append(out)
-	return shell_veins
-
 func shell_fill(tt: float) -> float:
 	if tt < 0.3: return 0.0
 	var q := fmod(tt - 0.3, 2.6)
@@ -1127,7 +1056,7 @@ func shell(x: float, o: Dictionary):
 				q.x = p.x + (-1.0 if sd == "L" else 1.0) * (44.0 + round(p.d.op * 18.0))
 				q.y = p.y - 2.0
 				# one plate off for each share of damage, never the last one (that goes when the half is shot off)
-				var n: int = SHELL_PLATES[sd].size()
+				var n: int = SHELL_N_PLATES[sd].size()
 				var want := mini(n - 1, int(floor(n * (1.0 - maxf(0.0, q.hp) / q.hp0))))
 				while p.d.pl[sd] < want:
 					_shell_plate_off(p, sd, p.d.pl[sd], 1.0)
@@ -1146,16 +1075,16 @@ func _shell_half_gone(e, sd: String) -> void:
 	var y: float = round(e.y)
 	for v in [-18.0, 6.0, 26.0]:
 		later(g.rng.randf() * 0.12, func(): g.explode(x + s * 26.0, y + v, 0.6))
-	if new_shell and not shell_plates_on:
+	if not shell_plates_on:
 		g.explode(x + s * 44.0, y - 2.0, 1.5)   # one blast that covers the whole half as it goes
 		g.chips(x + s * 44.0, y - 2.0, 14, 200.0)
-	while e.d.pl[sd] < SHELL_PLATES[sd].size():
+	while e.d.pl[sd] < SHELL_N_PLATES[sd].size():
 		_shell_plate_off(e, sd, e.d.pl[sd], 1.8)
 		e.d.pl[sd] += 1
 
 # one plate comes off where it was drawn and flies out from the spine and down, no spin (one pixel size)
 func _shell_plate_off(e, sd: String, i: int, kick: float) -> void:
-	var pl: Array = (SHELL_N_PLATES if new_shell else SHELL_PLATES)[sd][i]
+	var pl: Array = SHELL_N_PLATES[sd][i]
 	var s := -1.0 if sd == "L" else 1.0
 	var d: float = round(e.d.op * 18.0)
 	var ov := Vector2(pl[1] - 65.0, pl[2] - 49.0)
@@ -1163,27 +1092,12 @@ func _shell_plate_off(e, sd: String, i: int, kick: float) -> void:
 	var fall := {"key": pl[0], "x": round(e.x) + s * d, "y": round(e.y), "life": 1.1,
 		"vx": (ov.x / r * 45.0 + s * 25.0) * kick * g.rng.randf_range(0.7, 1.3),
 		"vy": (ov.y / r * 30.0 + g.rng.randf_range(-30.0, 15.0)) * kick}   # rolled either way, so the fight's dice stay the same
-	if shell_plates_on or not new_shell: e.d.falls.append(fall)
+	if shell_plates_on: e.d.falls.append(fall)
 
 func _draw_shell(e) -> void:
 	var c := Vector2(e.x, e.y)
 	var gap: float = round(e.d.op * 18.0)
-	var brk: Dictionary = e.d.brk
-	var pl: Dictionary = e.d.pl
-	if new_shell: _draw_shell_v4(e, c, gap)
-	elif gap < 1.0 and not brk.L and not brk.R and pl.L == 0 and pl.R == 0:
-		g._spr("bio_r5", c)
-	else:
-		g._spr("bio_r5_F", c)
-		g._spr("bio_r5_S", c)
-		_draw_shell_veins(e)
-		for sd in ["L", "R"]:
-			if brk[sd]: continue
-			var cc := c + Vector2(-gap if sd == "L" else gap, 0)
-			if pl[sd] == 0: g._spr("bio_r5_" + sd, cc)
-			else:
-				var P: Array = SHELL_PLATES[sd]
-				for i in range(pl[sd], P.size()): g._spr(P[i][0], cc)
+	_draw_shell_v4(e, c, gap)
 	for q in e.d.falls:
 		g._spr(q.key, Vector2(round(q.x), round(q.y)), 1.0, Color(1, 1, 1, minf(1.0, q.life / 1.1 * 2.5)))
 
@@ -1234,35 +1148,6 @@ func _shell_light(e, c: Vector2, key: String) -> void:
 			var h := 98.0 - y if front >= 104.0 or b else 2.0
 			g.draw_texture_rect_region(tx, Rect2(o + Vector2(x0, y), Vector2(wd, h)), Rect2(x0, y, wd, h), Color(1.08, 1.5, 1.35, a * k if h < 3.0 else a) if g.tell_on else Color(1, 1, 1, a * k if h < 3.0 else a))
 			y += h
-
-func _draw_shell_veins(e) -> void:
-	var brk: Dictionary = e.d.brk
-	var on := clampf((e.d.op - 0.2) * 1.25, 0.0, 1.0)
-	if on <= 0.0 and not brk.L and not brk.R: return
-	var o := Vector2(round(e.x) - 65.0, round(e.y) - 49.0)
-	var fl := shell_fill(e.tt)
-	var V := _shell_veins()
-	var groove := Color8(26, 4, 6)
-	for v in V.size():
-		var bare: bool = brk["L" if v < 2 else "R"]
-		var lit := maxf(on, 0.7) if bare else on
-		if lit <= 0.0: continue
-		var pth: Array = V[v]
-		for p in pth: g.draw_rect(Rect2(o.x + p.x - 1.0, o.y + p.y, 3, 1), Color(groove, 0.75 * minf(1.0, lit)))
-		var n: int = mini(pth.size() - 1, int(floor((1.0 if bare else fl) * pth.size())))
-		for i2 in n + 1: g.draw_rect(Rect2(o + pth[i2], Vector2(1, 1)), Color(1.0, 0.85, 0.54, 0.55 * lit))
-		var i3 := v & 1
-		while i3 <= n:
-			var sh := 0.8 + 0.2 * sin(i3 * 0.45 - e.tt * 7.0 + v)
-			g.glow(o + pth[i3] + Vector2(0.5, 0.5), 2.6, Color(1.0, 0.65, 0.24, 0.22 * lit * sh))
-			i3 += 3
-		if n < pth.size() - 1: g.glow(o + pth[n] + Vector2(0.5, 0.5), 4.5, Color(1.0, 0.8, 0.47, 0.35 * lit))
-	for sd in ["L", "R"]:
-		var l := maxf(on, 0.7) if brk[sd] else on
-		if l <= 0.0: continue
-		for u in SHELL_ORBS[sd]:
-			g.glow(o + u + Vector2(0.5, 0.5), 6.0, Color(1.0, 0.65, 0.24, 0.22 * l))
-			g.glow(o + u + Vector2(0.5, 0.5), 2.0, Color(1.0, 0.9, 0.67, 0.45 * l))
 
 # supply pod (Pat note18 Dec 19: the Vault is deleted, pods stay and some contain graft cores and some may not):
 # falls slowly, never shoots, you fly over it; shoot it open. What is inside is authored in the timeline, never
@@ -1504,7 +1389,7 @@ func gunship(x: float, o: Dictionary):
 		e.x = pos.x
 		e.y = lerpf(e.d.y0, pos.y, bl * bl * (3.0 - 2.0 * bl))
 		e.d.thr += ((1.1 if absf(gunship_pos(x, ty, e.tt + 0.08).x - pos.x) > 0.5 else 0.55) - e.d.thr) * minf(1.0, dt * 5.0)
-		if o.get("mute", false): return        # someone else writes its patterns (family/helixGunship.gd)
+		if o.get("mute", false): return        # someone else writes its patterns (family/gunshipStorm.gd)
 		var q := mg_phase(e)
 		if q < 0.0: return
 		var cyc := int(floor((e.tt - 0.4) / MG_CYC))
@@ -1574,9 +1459,9 @@ func gunship(x: float, o: Dictionary):
 				if g.tell_on: g.tell(Vector2(tu.x, tu.y - 10.0 * MG_S) + Vector2(mz[0], mz[1]) * MG_S + sl.call("tur", i), tu.d.ch, 5.5 * MG_S)
 				else: g.glow(Vector2(tu.x, tu.y - 10.0 * MG_S) + Vector2(mz[0], mz[1]) * MG_S, (2.0 + tu.d.ch * 3.0) * MG_S, Color(1.0, 0.62, 0.24, 0.25 + 0.4 * tu.d.ch))
 		# Pat note92 ("under the rim"): the housing's ring band and its inner shadow go back over the turrets, so each
-		# gun sits down in its housing and the barrel passes under the rim (tools/godot/gunship_rim.py; --norim for the old)
+		# gun sits down in its housing and the barrel passes under the rim (tools/godot/gunship_rim.py)
 		g.foe_mod = g.hit_mod(e)
-		if not OS.get_cmdline_user_args().has("--norim"): _mg2(P + "rim", org, mini(gone, 7))
+		_mg2(P + "rim", org, mini(gone, 7))
 		g.foe_mod = Color.WHITE
 		# the coarse falling armour: only the legacy fall at each band's threshold draws its band
 		for fl in e.d.falls:

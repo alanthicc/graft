@@ -37,8 +37,7 @@
    9
   ],
   "variants": [
-   "new",
-   "oldoss"
+   "new"
   ],
   "window_secs": 100
  },
@@ -198,8 +197,8 @@
    "id": "phase-plate-death"
   },
   {
-   "expect": "player death/continue rebuilds parts/phase/entrance invuln; bounty clock resets at hangar fly only, not continue; --oldoss uses OLD points + oo_ art, no yaw/kick, bot baseline matches pre-v01",
-   "id": "retry-oldoss-reset"
+   "expect": "player death/continue rebuilds parts/phase/entrance invuln; bounty clock resets at hangar fly only, not continue",
+   "id": "retry-reset"
   }
  ],
  "version": 1,

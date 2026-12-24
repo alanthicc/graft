@@ -106,7 +106,7 @@ This is not a rhythm game. The music follows the fight; the player never has to 
 - Pink is ink: an unbroken stroke, thick on a bend, thin where it crosses. It is there to be ridden. Red is the blade: straight, cuts across the ink, always leaves a door.
 - Strokes are alive: ink runs through the shape, swells, pulses; a shape never just slides down the screen like a sticker.
 - The writing suits the writer. What a ship is made of and how it fights decide its hand. Pat turned down a flower on the Gunship.
-- Not everywhere: use it where it makes the moment, and leave quiet round it. See `scripts/family/helixGunship.gd` (ink, _helix) and the figure fields on `Shot` in game.gd.
+- Not everywhere: use it where it makes the moment, and leave quiet round it. See `scripts/family/helixGunship.gd` (ink), `gunshipStorm.gd` (its strokes) and the figure fields on `Shot` in game.gd.
 
 ## The game, in five lines (Pat, Dec 23)
 1. Graft pink bullets to build your armor. Your Fever climbs.
@@ -116,7 +116,7 @@ This is not a rhythm game. The music follows the fight; the player never has to 
 5. Never touch red.
 
 Four names, one meaning each: **Grafting**, **Fever** (the bar; it was called Infection), **Overgrowth**, **Chain**. "Infection" and "Harvest" are
-retired; the rules are at `# FEVER` in `game.gd` (`heat` in the code). `--classic` runs the old rules; the old game is commit `b2fa4744`.
+retired; the rules are at `# FEVER` in `game.gd` (`heat` in the code). The game before Fever is commit `b2fa4744`.
 
 ## Where the game is going (Pat, Dec 23)
 

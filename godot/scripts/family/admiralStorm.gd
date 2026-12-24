@@ -1,5 +1,5 @@
 extends RefCounted
-# THE ADMIRAL'S STORM (Dec 23, FV.adm_storm; 0 = his phrases, startCrown.gd _phrases). Same ship, same parts, same order, same art.
+# THE ADMIRAL'S STORM (Dec 23), in place of his old fight (commit b2fa4744). Same ship, same parts, same order, same art.
 # HIS HAND: a navy's. Rice in ranks, red lances, searchlights. Everything is straight and drilled. Then the armour comes off and what is
 # under it is not drilled at all: the mask's hair is ink, and the heart throws halos. Nothing else in the game writes with rice and lances.
 #   port        THE RAIN: every port along the hull fires at once, a sheet of rice with one dry lane that wanders. Volleys, then lances

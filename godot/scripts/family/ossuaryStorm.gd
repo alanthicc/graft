@@ -1,7 +1,7 @@
 extends RefCounted
 # ITS HAND: bone (rigid ribs and a pinwheel of ink) and marrow (round seeds, by the hundred). Two red beams, once, at the end. Halos, rice and
 # darts belong to others (Pat, Dec 23: not every bullet in every enemy).
-# THE OSSUARY'S THREE STORMS (Dec 23, FV.flow). The same bone ship and the same three things to break, written the way the Gunship's
+# THE OSSUARY'S THREE STORMS (Dec 23). The same bone ship and the same three things to break, written the way the Gunship's
 # storm is (gunshipStorm.gd is the pen), each in its own hand:
 #   1 THE SPINE (its four guns): a backbone comes down the screen link by link, a pair of ribs on every one, a door in each rib. Every
 #     fourth pair is red. A side with both guns shot off loses every other rib.
@@ -23,7 +23,6 @@ func setup(o) -> void:
 	pen.g = g
 	pen.e = o.e
 	pen.rel = g.stats.releases
-	pen.by = 40.0
 
 func start(p: int) -> void:
 	ph = p
