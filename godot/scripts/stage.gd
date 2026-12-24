@@ -22,6 +22,8 @@ var pop_t := 0.0
 var pop_quiet := 0.0
 var pop_n := 0
 var section := ""
+var course = null                      # a new stage's bones running in place of the main one (scripts/courses/course.gd)
+const COURSES := {"lantern": "LANTERN TIDE", "swallow": "SWALLOW", "heart": "SECOND HEART"}
 var skipped := {}
 var warns: Array = []                   # side warnings: {side, y, t, dur}
 var enabled := true
@@ -78,8 +80,17 @@ func _hurry(dt: float) -> float:
 	idle = idle + dt if ink < 12 else 0.0
 	return dt * 5.0 if idle > 0.15 else 0.0
 
+var picked := false
+func _pick() -> void:                  # on the run's first step: High Orbit, or a new stage
+	picked = true
+	if not COURSES.has(g.course_id) or g.show != null: return
+	course = load("res://scripts/courses/%s.gd" % g.course_id).new()
+	course.name = COURSES[g.course_id]
+	course.begin(self)
+
 func tick(dt: float) -> void:
 	if not enabled: return
+	if not picked: _pick()
 	var due := []
 	var keep := []
 	for l in laters:
@@ -90,6 +101,9 @@ func tick(dt: float) -> void:
 	if over: return
 	for w in warns: w.t += dt
 	warns = warns.filter(func(w): return w.t < w.dur)
+	if course != null:
+		course.tick(dt)
+		return
 	_popcorn(dt)
 	if hold_timeline: return
 	if not _gate_wait(dt): stage_t += dt + _hurry(dt)

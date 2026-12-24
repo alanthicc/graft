@@ -94,6 +94,7 @@ class Shot:
 	var seq := 0                       # place along the stroke
 	var link = null                    # the touch before it: a wet line joins them until one is gone
 	var seen := 0                      # last step it was alive
+	var tag := ""                      # what a new stage calls it (scripts/courses)
 	var face := NAN                    # written strokes: the way the ink runs, when that is not the way it flies
 	var sip_spd: float = 0.0               # LEECH siphon: the seed's own speed, its cap while it bends in
 
@@ -817,6 +818,7 @@ func _ready() -> void:
 			harvest_on = true
 		elif a == "--botclose": bot_close = true
 		elif a == "--botpark": bot_park = true
+		elif a.begins_with("--course="): course_id = a.substr(9)      # --course=lantern|swallow|heart: a new stage's bones
 		elif a.begins_with("--gun="): weapons.set_idx(int(a.substr(6)))   # --gun=0..5: SPREAD TALON SEEKER SHEAR PEARL LEECH
 		elif a.begins_with("--camp="):
 			var cp := a.substr(7).split(":")
@@ -1849,6 +1851,7 @@ func release(all: bool) -> void:
 	# and wipes every enemy bullet it passes over, R = 50 + 4N; a short moment you can't be hit; a soft flash at 6+
 	var R := 50.0 + 4.0 * n
 	if fever_on: R *= 1.0 + FV.big * hv.h      # clearing the room is the thrill, so the sick throw clears more of it (Pat, Dec 22 8:10 PM)
+	if stage != null and stage.course != null: stage.course.on_throw(n, og, hv)
 	_halo_sweep(pos.x, pos.y, R * 0.65 + 4.0, hv)
 	if fever_on: fv_live.append(hv)
 	if hv != null: hv.left += 1            # the wave counts as one more plate, so its last bullets are in the payout
@@ -1868,7 +1871,9 @@ func release(all: bool) -> void:
 	if og:
 		if fever_on:
 			lasers.clear()      # it clears everything
-			for b in shots: _fever_coin(b, hv)
+			for b in shots:
+				_fever_coin(b, hv)
+				if stage != null and stage.course != null: stage.course.on_wiped(b, hv)
 			_fever_wiped(shots.size(), hv)
 		var jackpot: int = overgrowth(pos.x, pos.y)
 		if fever_on: hv.paid += jackpot
@@ -2009,6 +2014,7 @@ func _halo_sweep(x: float, y: float, r: float, hv = null) -> void:
 		if (b.x - x) * (b.x - x) + (b.y - y) * (b.y - y) < r * r and not (b.red and fever_on and hv != null):
 			spark(b.x, b.y, 2, Color8(0xff, 0x80, 0x80) if b.red else Color8(0xff, 0xc4, 0xdc), 60.0)
 			if fever_on and hv != null: _fever_coin(b, hv)
+			if stage != null and stage.course != null: stage.course.on_wiped(b, hv)
 		else: keep.append(b)
 	stats["wiped"] = int(stats.get("wiped", 0)) + shots.size() - keep.size()
 	if fever_on and hv != null: _fever_wiped(shots.size() - keep.size(), hv)
@@ -2489,6 +2495,7 @@ func _tick_shots(dt: float) -> void:
 				var close: bool = fever_on and b.dmin < SHAVE_R
 				shaving = close                    # a close shave is its own ring and knock, not a graft with something on top
 				if add_plate(b.x, b.y):
+					if stage != null and stage.course != null: stage.course.on_graft(b)
 					if fever_on:
 						if close and FV.shave_n > 1: add_plate(b.x, b.y, false)
 						if b.look in [40, 41]:      # Pat's idea, Dec 23: a big bullet grafts 2 plates, a giant 3
@@ -3733,6 +3740,7 @@ func set_ova(on: bool, tape: float) -> void:
 var look := 0
 var look_kept := false
 var look_t := 0.0
+static var course_id := ""             # which new stage to fly; "" is High Orbit
 # the filter's name, top right for a moment after you switch (Pat, Dec 24 12:43 PM: it was small and at the bottom)
 func _look_name(a: float) -> void:
 	if look_t <= 0.0: return
@@ -4183,6 +4191,7 @@ func _draw() -> void:
 		if not f.cache: continue
 		if f.drw.is_valid(): f.drw.call(f)   # caches sit under the enemies (the vault draws itself)
 		else: _spr(("st_pod1" if f.hp < f.hp0 * 0.5 else "st_pod0"), Vector2(f.x, f.y), f.scale)
+	if stage != null and stage.course != null: stage.course.draw_back()
 	blasts.draw_smoke()        # behind every enemy
 	for f in foes:
 		if f.cache: continue
@@ -4195,6 +4204,7 @@ func _draw() -> void:
 		else: _spr(f.key, c3)
 		foe_mod = Color.WHITE
 		if f.d.has("tells"): _draw_tells(f)
+	if stage != null and stage.course != null: stage.course.draw_front()
 	_draw_warnings()
 	if hud != null and not old_hud: hud.draw_field()
 	else: _hud_backs()   # over the hulls, under the ship, lasers and every enemy bullet, so it never dims a threat
