@@ -1577,7 +1577,7 @@ func kill_player() -> void:
 	respawn_t = RESPAWN
 	hunter.rip()
 	audio_cue("death")
-	if chain > 0: audio_cue("chain_lost")          # announcer hooks (Pat's Dec 18 note: most voice lines missing)
+	if chain > 0 and not one(): audio_cue("chain_lost")          # announcer hooks (Pat's Dec 18 note: most voice lines missing)
 	if lives == 0: audio_cue("last_ship")
 	for i in 3: rings[i].fill(null)
 	chain = 0
