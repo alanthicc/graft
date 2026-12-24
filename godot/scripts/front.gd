@@ -58,7 +58,8 @@ var now := {}
 var from := {}
 var goal := {}
 var was := ""                           # the screen before this one
-var cast := {"hero": 0.0, "maro": 0.0, "wren": 0.0, "tune": 0.0, "ace": 0.0}   # tune: Maro on options. ace: Wren on the top ten
+var cast := {"hero": 0.0, "maro": 0.0, "wren": 0.0, "tune": 0.0, "ace": 0.0}   # tune: Maro on options. ace: the two of them on the top ten
+var won := false
 var wren_x := 0.0                       # Wren's place slides between the screens he stands on
 var inks := []                          # the drawing going out: [name, x, y, w]
 var gun := -1
@@ -79,7 +80,7 @@ var al := 1.0                           # how solid the words are drawn
 func _init(game) -> void:
 	g = game
 	h = g.hud
-	for n in ["ink_scream", "ink_mask", "new_maro_soft", "new_wren_full", "mark_graft", "cov_hero", "hero_glow",
+	for n in ["ink_scream", "ink_mask", "new_maro_soft", "new_wren_full", "new_wren_win", "new_wren_hurt", "new_maro_glare", "new_maro_afraid", "new_pair", "mark_graft", "cov_hero", "hero_glow",
 		"new_maro_full", "ink_spire", "ink_heart", "ink_lens"]: art[n] = load("res://art/ui/front/%s.webp" % n)
 	for c in LATE: now[c] = left[c].duplicate() if left.has(c) else OFF_L.duplicate()
 	now.g = FULL.duplicate()
@@ -141,6 +142,8 @@ func _turn(w: String) -> void:
 	was = at
 	at = w
 	t = 0.0
+	if w == "names": won = true
+	elif w == "bounties": won = false
 	if g.menus != null:
 		row_k = g.menus.row
 		row0 = g.menus.row
@@ -220,11 +223,13 @@ func _covers() -> void:
 		_pic("cov_hero", hx, hy, 1060)
 		_pic("hero_glow", hx - 98.0, hy - 98.0, 1256, Color(1, 1, 1, [0.92, 0.72, 0.85, 1.0, 0.78][int(g.title_t * 10.0) % 5]))
 	if cast.maro > 0.0: _pic("new_maro_full", 1335.0 + 900.0 * (1.0 - _out(cast.maro)), 130, 545)
-	if cast.tune > 0.0: _pic("new_maro_full", 238.0 - 1100.0 * (1.0 - _out(cast.tune)), 505, 700)
-	if cast.ace > 0.0: _pic("new_wren_full", 40.0 - 1000.0 * (1.0 - _out(cast.ace)), 455, 699)
+	if cast.tune > 0.0: _pic("new_maro_glare", 405.0 - 1100.0 * (1.0 - _out(cast.tune)), 515, 490)
+	if cast.ace > 0.0: _pic("new_pair", 20.0 - 1000.0 * (1.0 - _out(cast.ace)), 452, 760)
 	if cast.wren > 0.0:
 		var wy := 250.0 if at != "bounties" else 300.0
-		_pic("new_wren_full", wren_x - 122.0 + (-1.0 if at in ["", "pause"] or was == "pause" else 1.0) * 1500.0 * (1.0 - _out(cast.wren)), wy, 670)
+		var wx := (-1.0 if at in ["", "pause"] or was == "pause" else 1.0) * 1500.0 * (1.0 - _out(cast.wren))
+		if won: _pic("new_wren_win", wren_x - 14.0 + wx, wy, 560)       # after a win he keeps the pose from the results
+		else: _pic("new_wren_full", wren_x - 122.0 + wx, wy, 670)
 	h._grain(Rect2(0, 0, 9000, 1080.0 * h.k), Color(1, 1, 1, 0.045))
 	# the words: the last screen's go at once, this one's come in as the sheets land
 	if t < 0.12 and SET.has(was) and SET.has(at) and was != "names":
@@ -593,7 +598,7 @@ func _continue() -> void:
 	var fs := 236.0 * (1.0 + 0.22 * pow(beat, 6.0))
 	_lean(str(n), 890, 716 + fs * 0.43, fs, Color(PAPER, a), 1)
 	var wx := (1.0 - _out((t - 0.3) / 0.35)) * 700.0
-	_pic("new_wren_full", 1122 + wx, 97, 1088)
+	_pic("new_wren_hurt", 1010 + wx, 150, 900)
 	h._grain(Rect2(0, 0, 9000, 1080.0 * h.k), Color(1, 1, 1, 0.05))
 	_lean("CONTINUE?", 132 + (1.0 - a) * -80.0, 212, 172, Color(PAPER, a), 0, 8.0)
 	h._txt(body, "Your score starts again", 132, 338, 34, Color(PAPER, a))
@@ -614,7 +619,7 @@ func _results() -> void:
 	var a := clampf((t - 0.3) / 0.2, 0.0, 1.0)
 	_sheet([[1130, 0], [2900, 0], [2900, 1080], [930, 1080]], INK, (1.0 - _io((t - 0.2) / 0.45)) * 1100.0)
 	_pic("ink_mask", 400, -40, 880, Color(1, 1, 1, a))
-	_pic("new_wren_full", 530 - (1.0 - _out((t - 0.35) / 0.4)) * 500.0, 270, 665, Color(1, 1, 1, a))
+	_pic("new_wren_win", 615 - (1.0 - _out((t - 0.35) / 0.4)) * 500.0, 250, 560, Color(1, 1, 1, a))
 	h._grain(Rect2(0, 0, 9000, 1080.0 * h.k), Color(1, 1, 1, 0.05))
 	_lean("SPIRE FALLEN", 132 + (1.0 - a) * -80.0, 212, 156, Color(PAPER, a), 0, 8.0)
 	var ct: float = g.clear_t
@@ -676,7 +681,9 @@ func _talk(field: Rect2) -> void:
 		mood = ln.size() > 2 and ln[2] == 1
 	var lit := 1.0 if who == "maro" else 0.42
 	var shake := sin(who_t * 53.0) * 2.2 if mood and who == "maro" else 0.0
-	_pic("new_maro_full", l - 834.0 + shake, 1090.0 - 478.0 * e, 612, Color(lit, lit, lit, 1.0))
+	# frightened for him, she comes in close; that drawing is cut at its left side, so it stands at the window's edge
+	if mood and who == "maro": _pic("new_maro_afraid", -h.o.x / h.k - 4.0 + shake, 1080.0 - 520.0 * e, 384)
+	else: _pic("new_maro_full", l - 834.0 + shake, 1090.0 - 478.0 * e, 612, Color(lit, lit, lit, 1.0))
 	if at != "talk" or not g.story.active(): return
 	var y := 846.0 + (1.0 - _out(t / 0.3)) * 240.0
 	h._poly([[l, y + 26], [r, y - 6], [r, 1090], [l, 1090]], INK)
