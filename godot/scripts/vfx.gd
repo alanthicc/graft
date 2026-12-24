@@ -73,7 +73,7 @@ func splash(x: float, y: float, vx: float, vy: float, ramp: Array, big: bool) ->
 	var uy := vy / sp
 	var back := atan2(-uy, -ux)
 	var m := (1.35 if big else 1.0) * 1.35
-	var pk: float = g.fx_persist
+	var pk := 2.0 / 3.0        # hit splashes last 2/3 as long (#17, Pat Dec 19 17:53 "put in your recommended glow amount")
 	var q := _part_r(x, y, 0.0, 0.0, 0.13 * pk, 8.0 * m, "splat", ramp)
 	q.ang = back + PI / 2.0
 	part(x - ux * 3.0, y - uy * 3.0, 0.0, 0.0, 0.14 * pk, 6.5 * m, "bloom", Color(ramp[2], 0.4))
@@ -181,12 +181,8 @@ func _draw_rings() -> void:
 		if not R.flat: continue
 		var k: float = minf(1.0, R.a / 0.7)
 		var r := 20.0 + 300.0 * (1.0 - (1.0 - k) * (1.0 - k))
-		if g.energy_on:
-			g.energy.ring(Vector2(R.x, R.y), r * 0.86, Color8(0xff, 0x9a, 0xc0), Color8(0x9a, 0x2a, 0x6a), 2.0 + 6.0 * (1.0 - k), 0.0, 0.7 * (1.0 - k))
-			g.energy.ring(Vector2(R.x, R.y), r, Color8(0xff, 0xe6, 0xf2), Color8(0xff, 0x6e, 0xc0), 1.5 + 3.5 * (1.0 - k), 1.0 - k, 1.0 - k)
-		else:
-			g.draw_arc(Vector2(R.x, R.y), r * 0.86, 0.0, TAU, 64, Color(Color8(0xff, 0x9a, 0xc0), 0.5 * (1.0 - k)), 10.0 * (1.0 - k) + 2.0)
-			g.draw_arc(Vector2(R.x, R.y), r, 0.0, TAU, 64, Color(1, 1, 1, 0.9 * (1.0 - k)), 5.0 * (1.0 - k) + 1.0)
+		g.energy.ring(Vector2(R.x, R.y), r * 0.86, Color8(0xff, 0x9a, 0xc0), Color8(0x9a, 0x2a, 0x6a), 2.0 + 6.0 * (1.0 - k), 0.0, 0.7 * (1.0 - k))
+		g.energy.ring(Vector2(R.x, R.y), r, Color8(0xff, 0xe6, 0xf2), Color8(0xff, 0x6e, 0xc0), 1.5 + 3.5 * (1.0 - k), 1.0 - k, 1.0 - k)
 
 func _tick_parts(dt: float) -> void:
 	for R in rings_fx: R.a += dt

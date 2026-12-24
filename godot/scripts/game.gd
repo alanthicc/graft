@@ -291,10 +291,8 @@ var parts: Array:
 	get: return vfx.parts
 var perf_at_start := false
 # Pat's infection readability (Dec 21, looks only): a broken plate sends a small wine wisp into the INFECTION bar,
-# so the one thing that lowers infection is seen doing it (Muse: only on a real break). --nowisp for the old look.
+# so the one thing that lowers infection is seen doing it (Muse: only on a real break).
 var wisps := []
-var beats_on := not OS.get_cmdline_user_args().has("--nobeats")   # Muse's threshold beats (#17); off = old bar
-var wisp_on := not OS.get_cmdline_user_args().has("--nowisp")
 const WISP_T := 0.6
 var perf                               # scripts/perf.gd: the F10 frame-time readout (HO-02), watches only
 var pickups                            # scripts/pickups.gd: coins, graft cores, star medals (HO-09)
@@ -747,12 +745,11 @@ func _draw_over() -> void:
 
 # the beat a heavy hit holds the game for, on its white frame. The HTML version's own numbers (IMPACT, 08-impacts): lost in the port, back
 # Dec 22. No shake with it: that stays with the mid and end boss deaths and hits on you (Pat, Dec 13 and 14). Two heavies falling
-# together hold once. Not the Warden or the Admiral: both are being replaced. --nohold = without
+# together hold once. Not the Warden or the Admiral: both are being replaced.
 const HOLD := {"big": 0.07, "part": 0.09, "phase": 0.16, "boss": 0.32, "hunter": 0.07}
-var hold_on := not OS.get_cmdline_user_args().has("--nohold")
 var hold_at := -100000
 func hold(kind: String) -> void:
-	if not hold_on or show != null: return
+	if show != null: return
 	var now := Time.get_ticks_msec()
 	if (kind == "big" or kind == "part") and now - hold_at < 350: return
 	hold_at = now
@@ -836,10 +833,6 @@ func _ready() -> void:
 		elif a == "--perf": perf_at_start = true   # frame check: the F10 readout on from the start
 		elif a.begins_with("--shottrace="): shot_f = FileAccess.open(a.substr(12), FileAccess.WRITE)
 		elif a.begins_with("--routedump="): route_f = FileAccess.open(a.substr(12), FileAccess.WRITE)
-		elif a == "--nohitlight": lit_hits = false
-		elif a == "--nolitcap": lit_cap = false
-		elif a == "--nohudkey": hud_key = false
-		elif a == "--noenergy": energy_on = false
 		elif a.begins_with("--pilot"): pilot = preload("res://scripts/pilot.gd").new(self, float(a.substr(8)) if a.begins_with("--pilot=") else 0.75)
 		elif a.begins_with("--fv="):
 			for kv in a.substr(5).split(","): FV[kv.get_slice(":", 0)] = float(kv.get_slice(":", 1))
@@ -852,9 +845,6 @@ func _ready() -> void:
 		elif a == "--botclose": bot_close = true
 		elif a == "--botpark": bot_park = true
 		elif a == "--norelease": no_release = true
-		elif a == "--fxfull":
-			fx_halo = 1.0
-			fx_persist = 1.0
 		elif a.begins_with("--gun="): weapons.set_idx(int(a.substr(6)))   # --gun=0..5: SPREAD TALON SEEKER SHEAR PEARL LEECH
 		elif a.begins_with("--camp="):
 			var cp := a.substr(7).split(":")
@@ -1193,7 +1183,7 @@ func sim(dt: float) -> void:
 	var band := mini(3, int(heat * 3.0))
 	if band != heat_band:
 		# a multi-band drop is a run reset, not a cleanse: sync silently, no beat
-		if beats_on and (band > heat_band or heat_band - band == 1):
+		if band > heat_band or heat_band - band == 1:
 			heat_beat_up = band > heat_band
 			heat_beat_t = 0.4
 			# low heartbeat thump climbing, softer and lower dropping back; wine, never a reserved colour
@@ -1745,7 +1735,7 @@ func add_plate(bx: float, by: float, frenzy: bool = true) -> bool:
 	var step := minf(streak, 7) if not fever_on else (float(streak) if streak < 7 else minf(19.0, 7.0 + (streak - 7) * 0.5))   # Fever climbs on
 	if not shaving: sfx.play("sx_graft", 0.9, 0.03, pow(2.0, step / 12.0), 30)   # climbs the graze ladder, +7 semitones at most
 	graft_feel(bx, by)
-	if ride_on and not fever_on and threads.size() < 24: threads.append([Vector2(bx, by), p.x, p.y, 0.0])
+	if not fever_on and threads.size() < 24: threads.append([Vector2(bx, by), p.x, p.y, 0.0])
 	chain_t = CHAIN_TIME
 	stats.grafts += 1
 	if frenzy: weapons.on_graft(bx, by)   # a graft wakes LEECH (a core's gift of plates does not)
@@ -1790,12 +1780,7 @@ func graft_feel(bx: float, by: float) -> void:
 	rumble(0.22 + n * 0.04, 0.05 + n * 0.02, 0.06)
 
 func _plate_snap(p: Vector2, ri: int = -1) -> void:
-	if energy_on:
-		energy.seat(p, ri)
-		return
-	if parts.size() < 900:
-		part(p.x, p.y, 0.0, 0.0, 0.12, 6.0, "bloom", Color(C_BONE, 0.7))
-		spark(p.x, p.y, 3, C_BONE, 70.0)
+	energy.seat(p, ri)
 
 func _draw_wisps() -> void:
 	# each wisp curves from its plate up into the bar's end; a short trail of whole art pixels in deep wine
@@ -1836,17 +1821,16 @@ func break_plate(ri: int, si: int) -> void:
 		heat = maxf(minf(heat, heat_floor()), heat - FV.cure)
 		return
 	heat = maxf(0.0, heat - 0.01)
-	if wisp_on: wisps.append({"p": slot_pos(ri, si), "t": 0.0, "s": (30.0 if si % 2 == 0 else -30.0)})
+	wisps.append({"p": slot_pos(ri, si), "t": 0.0, "s": (30.0 if si % 2 == 0 else -30.0)})
 
 # riding a stroke (Pat, Dec 22: "Grafting is the point of the game but im not happy with how it feels"): once the ink is
 # running into you the reach opens from 18 to 25 px, so you can stay on a bend instead of picking at dots, and each graft
-# is drawn: the bullet runs down a thread into its slot. --oldgraft = before
-var ride_on := not OS.get_cmdline_user_args().has("--oldgraft")
+# is drawn: the bullet runs down a thread into its slot.
 var threads: Array = []                # [from, slot ring, slot, age]
 const THREAD_T := 0.16
 
 func ride() -> float:
-	return clampf((streak - 2) / 8.0, 0.0, 1.0) if ride_on and streak_t > 0.0 else 0.0
+	return clampf((streak - 2) / 8.0, 0.0, 1.0) if streak_t > 0.0 else 0.0
 
 func graze_r() -> float:
 	return (GRAZE_R if not fever_on else lerpf(FV.reach0, FV.reach1, plate_count() / 36.0)) + (7.0 if not fever_on else float(FV.reach)) * (ride() if not drawn else 1.0)
@@ -2175,41 +2159,13 @@ func _tick_og(dt: float) -> void:
 	og_ready = now
 	og_ready_t = maxf(0.0, og_ready_t - dt)
 
-func _draw_og_under() -> void:
-	# the release wave: the edge of what it is clearing
-	# Pat note76 (Dec 20): no flat discs or bands; with the energy look on, the release wave, its halo and the
-	# Overgrowth rings are hot light fronts on the glow node (draw_release_light). The old flat look stays for --noenergy.
-	if energy_on: return
-	for w in rel_waves:
-		var k: float = 1.0 - w.a / 0.4          # 1 at the release, 0 at its full reach (the HTML's life fraction)
-		var wr: float = w.R * (1.05 - k * 0.4)
-		draw_circle(pos, wr, Color(C_REL, k * 0.2))
-		draw_arc(pos, wr, 0.0, TAU, 72, Color(C_REL, k * 0.7), 2.0 + 4.0 * k)
-	for h in rel_halos:
-		draw_circle(pos, h.R * 1.05, Color(C_REL, 0.12 * (1.0 - h.a / 0.35)))
-	# gold rings (drawn with the boss shockwaves, under the bullets)
-	for w in og_waves:
-		var k: float = w.a / 0.9
-		var r: float = 20.0 + 260.0 * w.s * (1.0 - pow(1.0 - k, 2.4))
-		draw_arc(Vector2(w.x, w.y), r, 0.0, TAU, 72, Color(Color8(0xff, 0xd7, 0x6a), w.al * (1.0 - k)), 2.0 + 8.0 * (1.0 - k))
-	# Overgrowth ready: no flat ring any more (Pat note73); the ready state is light in the gun's colours (hunter.gd)
-
 func _draw_og_over() -> void:
-	# the core flare, the bright rings and the petal storm over the field (the gold wash goes on in screen space)
+	# the petal storm over the field (the flare and the rings are light, draw_release_light; the gold wash goes on in screen space)
 	var f := og_fx
 	if f.is_empty(): return
 	var tt: float = f.t
 	var k := tt / OG_LIFE
 	var ease := 1.0 - pow(1.0 - minf(1.0, tt / 0.9), 3.0)
-	var cf := maxf(0.0, 1.0 - tt / 0.5)
-	if cf > 0.0 and not energy_on: glow(Vector2(f.x, f.y), 30.0 + 90.0 * (1.0 - cf), Color(Color8(0xff, 0xfb, 0xe8), cf))   # energy look: soft core flare on the glow node (note76)
-	for j in 2:
-		var tj := tt - j * 0.14
-		if tj <= 0.0 or tj > 1.0: continue
-		var r := 20.0 + 520.0 * (1.0 - pow(1.0 - tj, 2.4))
-		var a := 1.0 - tj
-		if energy_on: continue   # drawn as hot fronts on the glow node (Pat note76)
-		else: draw_arc(Vector2(f.x, f.y), r, 0.0, TAU, 96, Color(Color8(0xb8, 0xff, 0xcf) if j == 1 else Color8(0xff, 0xd7, 0x6a), a * 0.85), 3.0 + 10.0 * a)
 	var pa := maxf(0.0, 1.0 - maxf(0.0, tt - 0.9) / 1.1)
 	for p in f.petals:
 		var r: float = 14.0 + 560.0 * ease * p.v
@@ -2219,7 +2175,7 @@ func _draw_og_over() -> void:
 		# a petal: a chunky seed on the pixel grid (no free rotation)
 		var sz: float = round(p.s)
 		draw_rect(Rect2(round(x - sz / 2.0), round(y - sz / 2.0), sz, sz), Color(OG_HUE[p.hue], pa))
-		if energy_on and sz >= 3.0: draw_rect(Rect2(round(x) - 1, round(y) - 1, 2, 2), Color(1.0, 0.97, 0.9, pa * maxf(0.0, 1.0 - k * 1.5)))
+		if sz >= 3.0: draw_rect(Rect2(round(x) - 1, round(y) - 1, 2, 2), Color(1.0, 0.97, 0.9, pa * maxf(0.0, 1.0 - k * 1.5)))
 
 func _tick_shell(dt: float) -> void:
 	for i in 3: ring_rot[i] = fmod(ring_rot[i] + RING_SPIN[i] * dt, TAU)
@@ -2339,7 +2295,6 @@ func _atk_close() -> void:
 
 # a thin dark keyline all round the HUD letters: the one-sided shadow alone lost them on the pale Admiral (#17)
 const HUD_KEY_W := 3
-var hud_key := true             # --nohudkey = before
 
 # a soft dark smudge behind each HUD label, stepped like the glows: over the hulls, under every enemy bullet
 func _hud_backs() -> void:
@@ -2364,13 +2319,13 @@ func _hud_back(x: float, base: float, w: float, h: float) -> void:
 func _atk_txt(font: Font, p: Vector2, txt: String, al: int, w: float, size: int, col: Color) -> void:
 	# a dark drop shadow so the quiet row still reads over a pale hull (web build's atkText)
 	draw_string(font, p + Vector2(1, 1), txt, al, w, size, Color(0.02, 0.03, 0.05, col.a * 0.9))
-	if hud_key: draw_string_outline(font, p, txt, al, w, size, HUD_KEY_W, Color(0.02, 0.03, 0.05, minf(1.0, col.a * 1.4)))
+	draw_string_outline(font, p, txt, al, w, size, HUD_KEY_W, Color(0.02, 0.03, 0.05, minf(1.0, col.a * 1.4)))
 	draw_string(font, p, txt, al, w, size, col)
 
 func _hud_txt(font: Font, p: Vector2, txt: String, size: int, col: Color) -> void:
 	# HUD text with the same dark drop shadow as the attack row, so bone/white reads over a pale hull
 	draw_string(font, p + Vector2(1, 1), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, size, Color(0.02, 0.03, 0.05, col.a * 0.9))
-	if hud_key: draw_string_outline(font, p, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, size, HUD_KEY_W, Color(0.02, 0.03, 0.05, minf(1.0, col.a * 1.4)))
+	draw_string_outline(font, p, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, size, HUD_KEY_W, Color(0.02, 0.03, 0.05, minf(1.0, col.a * 1.4)))
 	draw_string(font, p, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, size, col)
 
 func _hud_rails() -> void:
@@ -2403,11 +2358,10 @@ func _draw_atk() -> void:
 		return
 	if atk.is_empty() or boss == null or boss.dead: return
 	var flick: bool = atk.t < 0.6 and int(atk.t * 20.0) % 2 == 1
-	var nc := Color(C_HUD, 0.75 if hud_key else 0.55) if atk.hit else (Color(1.0, 0.96, 0.85) if flick else Color(C_GOLD, 0.9))
+	var nc := Color(C_HUD, 0.75) if atk.hit else (Color(1.0, 0.96, 0.85) if flick else Color(C_GOLD, 0.9))
 	_atk_txt(font, Vector2(70, y), str(atk.name), HORIZONTAL_ALIGNMENT_LEFT, -1, 7, nc)
 	if atk.hit:
 		var w := font.get_string_size(str(atk.name), HORIZONTAL_ALIGNMENT_LEFT, -1, 7).x
-		if not hud_key: draw_rect(Rect2(69, y - 3, w + 2, 1), Color(1.0, 0.56, 0.6, 0.8))   # the strike ran through the letters; BONUS LOST says it
 		if not (atk.out < 1.2 and int(atk.out * 8.0) % 2 == 1):
 			_atk_txt(font, Vector2(70, y), "BONUS LOST", HORIZONTAL_ALIGNMENT_RIGHT, 220, 7, Color(1.0, 0.56, 0.6, 0.9))
 	else:
@@ -2913,7 +2867,7 @@ func part(x: float, y: float, vx: float, vy: float, life: float, size: float, ki
 func splash(x: float, y: float, vx: float, vy: float, ramp: Array, big: bool) -> void:
 	vfx.splash(x, y, vx, vy, ramp, big)
 	# note 24 light proof: where your shots land, they light the hull for a moment in the shot's own colour
-	if lit_hits and menus.hit_light and hit_lights.size() < 12: hit_lights.append([x, y, t, ramp[1], big])
+	if menus.hit_light and hit_lights.size() < 12: hit_lights.append([x, y, t, ramp[1], big])
 func _part_r(x: float, y: float, vx: float, vy: float, life: float, size: float, kind: String, ramp: Array): return vfx._part_r(x, y, vx, vy, life, size, kind, ramp)
 func spark(x: float, y: float, n: int, col: Color, spd: float) -> void: vfx.spark(x, y, n, col, spd)
 func smoke(x: float, y: float, col: Color = SMOKE) -> void: vfx.smoke(x, y, col)
@@ -3088,7 +3042,7 @@ func _danger(p: Vector2) -> float:
 # clock. Any throw ends it at once and brings the song back with it; left alone it lets go by itself. Pays nothing.
 var hang_t := 0.0
 var hang_k := 1.0
-var hang_on := not OS.get_cmdline_user_args().has("--nohang")
+var hang_on := true                    # read by family/heldBreath.gd
 const HANG_SLOW := 0.06
 
 func shot_speed() -> float:
@@ -3109,7 +3063,7 @@ func hit_mod(f, soft: bool = false) -> Color:
 var hang_cb: Callable                 # the encounter that owns this hang hears how it ended (thrown or let go)
 
 func hang(secs: float, done: Callable = Callable()) -> void:
-	if not hang_on or show != null or not alive:
+	if show != null or not alive:
 		if done.is_valid(): done.call(false)
 		return
 	hang_t = secs
@@ -3848,18 +3802,13 @@ func _load_art() -> void:
 # CanvasTexture that carries it; shaders/lit_hull.gdshader adds the light of nearby enemy bullets and blasts to those
 # sprites only. No key light from the top left (Pat: "not sold on the lit from top left look").
 const LIT_N := 24
-var lit_hits := true          # note 24 light proof; --nohitlight turns it off for an A/B
-var energy                    # scripts/energy.gd: the energy overhaul (Pat Dec 19 18:23 "Make it normal"; --noenergy = before)
-var energy_on := true
+var energy                    # scripts/energy.gd: the energy overhaul (Pat Dec 19 18:23 "Make it normal")
 var hollow = null             # LEECH The Hollow (Pat's pick Dec 20 21:00 CST, ChatGPT c70566f): a pocket of black space with stars behind the Hunter in Focus, and the Hollow shots
 var hollow_pulse := 0.0
 var hollow_was := false
 var bot_park := false    # test: --botpark, the bot holds the bottom centre (it still dodges; with --god it never moves)
 var bot_close := false   # test: --botclose, the bot sits about 115 px under its target (in sword reach)
 var draw_sk := Vector2.ZERO   # this frame's shake offset, for pieces that draw with their own transform
-var fx_halo := 0.6            # effects hierarchy (#17, Pat Dec 19 17:53 "put in your recommended glow amount"): your shots'
-var fx_persist := 2.0 / 3.0   # soft glow at 0.6 radius and alpha (core as Pat asked, note 16), hit splashes 2/3 as long; --fxfull = before
-var lit_cap := true           # enemy bullet light on hulls is capped, so pale hulls never blow out to bullet pink; --nolitcap = before
 var hit_lights: Array = []    # [x, y, t, colour, big]: the last few hits of your shots
 var ltex := {}
 
@@ -3914,9 +3863,10 @@ func _lit_lights() -> void:
 	var m := material as ShaderMaterial
 	if m == null: return
 	m.set_shader_parameter("n", lp.size())
-	m.set_shader_parameter("shot_cap", 0.30 if lit_cap else 99.0)
-	m.set_shader_parameter("ceil_v", 0.86 if lit_cap else 99.0)
-	m.set_shader_parameter("steps", 14.0 if soft_glow else 4.0)   # capped light left only one step: a hard-edged pink patch
+	# enemy bullet light on hulls is capped, so pale hulls never blow out to bullet pink
+	m.set_shader_parameter("shot_cap", 0.30)
+	m.set_shader_parameter("ceil_v", 0.86)
+	m.set_shader_parameter("steps", 14.0)   # capped light left only one step: a hard-edged pink patch
 	if lp.is_empty(): return
 	while lp.size() < LIT_N:
 		lp.append(Vector4.ZERO)
@@ -4273,7 +4223,6 @@ func _glow_t(R: int) -> Texture2D:
 	_glow_cache[R] = it
 	return it
 
-var soft_glow := not OS.get_cmdline_user_args().has("--oldglow")
 var _soft_cache := {}
 func _soft_t(R: int, core: bool) -> ImageTexture:
 	var k := R * 2 + int(core)
@@ -4294,9 +4243,9 @@ func glow(c: Vector2, r: float, col: Color) -> void: glow_on(self, c, r, col)
 
 # the glow an enemy shows as it is about to fire: one amber for all of them, the enemies' own C_AMBER (Pat, Dec 22 4:50 PM: "tuned to an
 # amber color across the board"). glow() pulls its light toward ember orange, so nothing that warns of a shot goes through it.
-# k 0..1 = how close the shot is. --oldtell = before
+# k 0..1 = how close the shot is.
 const AMBER_HOT := Color8(255, 236, 186)
-var tell_on := not OS.get_cmdline_user_args().has("--oldtell")
+var tell_on := true                    # read by stage.gd, family/kagura.gd and family/startOssuaryMid.gd
 func tell(c: Vector2, k: float, r: float) -> void:
 	if k <= 0.0: return
 	var R := maxi(2, int(round(r * 1.5 * (0.55 + 0.45 * k))))
@@ -4329,14 +4278,14 @@ func glow_on(cv, c: Vector2, r: float, col: Color) -> void:
 	# never outshines a bullet
 	var R := maxi(2, int(round(r * 1.5)))
 	var tl := Vector2(round(c.x) - R, round(c.y) - R)
-	if soft_glow and col.h > 0.02 and col.h < 0.17 and col.s > 0.2:
+	if col.h > 0.02 and col.h < 0.17 and col.s > 0.2:
 		# amber and ember light (enemies): one smooth fall-off to a hot point. The stepped discs with a flat core on top
-		# read as orange circles (Pat's notes, Dec 21: sockets, chin core, faces). --oldglow = before
+		# read as orange circles (Pat's notes, Dec 21: sockets, chin core, faces).
 		cv.draw_texture_rect(_soft_t(R, false), Rect2(tl, Vector2(R * 2 + 1, R * 2 + 1)), false, Color(col.lerp(Color(1.0, 0.36, 0.10), 0.35), minf(1.0, col.a * 1.8)))
 		cv.draw_texture_rect(_soft_t(R, true), Rect2(tl, Vector2(R * 2 + 1, R * 2 + 1)), false, Color(col.lightened(0.7), minf(1.0, col.a * 2.4)))
 		return
 	cv.draw_texture_rect(_glow_t(R), Rect2(tl, Vector2(R * 2, R * 2)), false, Color(col.lightened(0.22), col.a))
-	if energy_on and cv == self: energy.glow_core(c, r, col)
+	if cv == self: energy.glow_core(c, r, col)
 
 func _draw_laser(h: Laser) -> void:
 	var e := beam_ends(h)
@@ -4345,8 +4294,7 @@ func _draw_laser(h: Laser) -> void:
 		var k := h.t / h.warn
 		var on := int(t * (16.0 + 30.0 * k)) % 2
 		draw_line(e[0], e[1], Color(col, 0.2 + 0.5 * k * on), 1.0)
-		if tell_on: tell(e[0], k, 7.0)
-		else: draw_circle(e[0], 2.0 + 3.0 * k, Color(col, 0.5 * k))
+		tell(e[0], k, 7.0)
 		return
 	var u := (h.t - h.warn) / h.burn
 	var swell := u / 0.15 if u < 0.15 else ((1.0 - u) / 0.2 if u > 0.8 else 1.0)
@@ -4439,16 +4387,15 @@ func _draw() -> void:
 		elif f.banked: _spr(f.key + str(f.bk + 3), c3)
 		else: _spr(f.key, c3)
 		foe_mod = Color.WHITE
-		if tell_on and f.d.has("tells"): _draw_tells(f)
+		if f.d.has("tells"): _draw_tells(f)
 	_draw_warnings()
-	if hud_key: _hud_backs()   # over the hulls, under the ship, lasers and every enemy bullet, so it never dims a threat
+	_hud_backs()   # over the hulls, under the ship, lasers and every enemy bullet, so it never dims a threat
 	_draw_parts()
 	blasts.draw_fire()
 	hunter_death.draw_under()
 	if show != null: show.draw_fx()
 	hunter.draw_rags()
 	_draw_rings()
-	_draw_og_under()
 	_draw_cores()
 	_draw_medals()
 	_draw_coins()
@@ -4463,15 +4410,13 @@ func _draw() -> void:
 				var p := plate_pos(g)
 				if g.fly > 0.0:
 					# no line back to where it was caught in Fever: it hung off the ship like a string (Pat, Dec 22 8:10 PM)
-					if fever_on: pass
-					elif energy_on: energy.draw_strand(Vector2(g.fx, g.fy), p, 1.0 - g.fly / GRAFT_FLY)
-					else: draw_line(pos, p, C_WINE, 1.0)
+					if not fever_on: energy.draw_strand(Vector2(g.fx, g.fy), p, 1.0 - g.fly / GRAFT_FLY)
 				var q := Vector2(round(p.x), round(p.y))
 				draw_colored_polygon(PackedVector2Array([q + Vector2(0, -3), q + Vector2(3, 0), q + Vector2(0, 3), q + Vector2(-3, 0)]), C_INK)
 				draw_colored_polygon(PackedVector2Array([q + Vector2(0, -2), q + Vector2(2, 0), q + Vector2(0, 2), q + Vector2(-2, 0)]), C_BONE)
 		var blink := inv > 0.0 and int(t * 20.0) % 2 == 0
 		var drawn: bool = hunter.draw(blink)
-		if energy_on: energy.draw_seats()
+		energy.draw_seats()
 		# the graze ring (Pat, Dec 9; back by his ask Dec 18): a faint circle at the graft radius around the heart,
 		# flaring as a bullet enters it, so you can see where a seed gets caught
 		if victory.is_empty(): hunter._px_arc(round(pos.x), round(pos.y), graze_r(), 1 if ride() < 0.6 else 2, (C_GOLD if fever_on and plate_count() == 36 else Color8(0xb8, 0xff, 0xcf).lerp(Color(GRAFT_PINK[1]), ride())) * Color(1, 1, 1, 0.3 + graze_flash * 0.55 + (0.35 + 0.25 * sin(t * (7.0 if not og_ready else 14.0)) if fever_on and plate_count() == 36 else 0.0)))      # Fever: a full shell turns the ring gold and it beats: spend it
@@ -4532,7 +4477,7 @@ func _draw() -> void:
 	if boss != null and not boss.gone and not boss.d.get("bare", false) and not (boss.dead and not boss.dying):
 		# boss bar: health under the name
 		_hud_txt(font, Vector2(70, 40), str(boss.d.get("name", "")), 8, C_HUD)
-		if hud_key: draw_rect(Rect2(69, 43, 222, 7 if boss_bonus_frac() > 0.0 else 5), Color(0.02, 0.03, 0.05, 0.9))
+		draw_rect(Rect2(69, 43, 222, 7 if boss_bonus_frac() > 0.0 else 5), Color(0.02, 0.03, 0.05, 0.9))
 		draw_rect(Rect2(70, 44, 220, 3), Color8(40, 36, 48))
 		draw_rect(Rect2(70, 44, round(220.0 * clampf(boss.d.get("bar", 0.0), 0.0, 1.0)), 3), C_WINE)
 		var bf := boss_bonus_frac()
@@ -4592,7 +4537,7 @@ func _hot_front(node: CanvasItem, c: Vector2, r: float, a: float, cols: Array, w
 		node.draw_texture_rect(soft, Rect2(q.x - rb, q.y - rb, rb * 2.0, rb * 2.0), false, Color(cols[0], a * 0.7))
 
 func draw_release_light(node: CanvasItem) -> void:
-	if not energy_on or mode != "play": return
+	if mode != "play": return
 	var fk: float = menus.flash_k() if menus != null else 1.0
 	var hot := [RL_HOT, RL_MID, RL_DEEP]
 	for w in rel_waves:

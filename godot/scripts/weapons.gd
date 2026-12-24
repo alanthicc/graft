@@ -1020,7 +1020,7 @@ func _land(s, f, dmg: float, big: bool) -> void:
 		return
 	if idx == 0 and (s.kind == "wing" or s.kind == "lance"):
 		_spread_spray(s)   # a short plasma spray where it strikes, no ring (Plumage Pressure, #17)
-		if g.lit_hits and g.menus.hit_light and g.hit_lights.size() < 12: g.hit_lights.append([s.x, s.y, _now(), ramp()[1], big])   # the hull still lights where it lands (note 24)
+		if g.menus.hit_light and g.hit_lights.size() < 12: g.hit_lights.append([s.x, s.y, _now(), ramp()[1], big])   # the hull still lights where it lands (note 24)
 		return
 	if s.kind in ["leech", "leechmaw"]:
 		ribbon_fx.note_hit(s, self, _now())   # the thread snaps free and recoils (looks only)
@@ -1112,35 +1112,16 @@ func tick_bolts(dt: float) -> void:
 # ---------------------------------------------------------------- drawing
 # One recipe for every gun (HTML 19-draw-shots.js): a soft glow in the gun's colour, a tapered sheath along
 # the flight, and a crisp core. Drawn with the player's shots, under the enemy bullets, so enemy fire stays
-# the brightest thing on screen. k is the HTML shotK: 2 on the hunter ship, half again in Focus.
-
-func _k() -> float:
-	return 2.0 * (1.5 if g.focus else 1.0)
+# the brightest thing on screen.
 
 func _line(a: Vector2, b: Vector2, w: float, col: Color) -> void:
 	g.draw_line(a, b, col, w)
 
 func _straight(s, r: Array, tail: float, wide: float) -> void:
-	if g.energy_on:
-		# the energy overhaul (Pat Dec 19 18:23 "Make it normal"): the same baked bolt as the main shot, sized by the
-		# old sheath's width and tail so each gun keeps its weight
-		var bw := int(round(6.5 * wide)) + (1 if s.fk else 0)
-		g.energy.draw_bolt(s, r, bw, int(round(tail + 8.0)))
-		return
-	var v := Vector2(s.vx, s.vy)
-	var u := v.normalized() if v.length() > 0.01 else Vector2(0, -1)
-	var c := Vector2(s.x, s.y)
-	var k := _k() * wide
-	# the sheath, leaning with the flight (HTML wpnSheath)
-	var hk: float = g.fx_halo
-	g.glow(c + u * 2.0, 6.0 * k * hk, Color(r[2], 0.32 * hk))
-	_line(c + u * 8.0, c - u * tail, 2.3 * k * (0.5 + 0.5 * hk), Color(r[3], 0.22 * hk))
-	_line(c + u * 7.0, c - u * tail * 0.55, 1.75 * k, Color(r[2], 0.3 * (0.5 + 0.5 * hk)))
-	_line(c - u * tail * 0.8, c + u * 3.0, 1.4 * k, r[4])
-	_line(c - u * tail * 0.5, c + u * 5.0, 1.15 * k, r[3])
-	_line(c - u * tail * 0.27, c + u * 6.0, 0.8 * k, r[2])
-	_line(c - u * tail * 0.1, c + u * 7.0, 0.5 * k, r[1])
-	_line(c + u * 2.0, c + u * 7.0, 0.35 * k, r[0])
+	# the energy overhaul (Pat Dec 19 18:23 "Make it normal"): the same baked bolt as the main shot, sized by the
+	# old sheath's width and tail so each gun keeps its weight
+	var bw := int(round(6.5 * wide)) + (1 if s.fk else 0)
+	g.energy.draw_bolt(s, r, bw, int(round(tail + 8.0)))
 
 func draw_bolts() -> void:
 	var r := ramp()
@@ -1161,17 +1142,13 @@ func draw_bolts() -> void:
 		_draw_sword_seams(sr)
 		_draw_shear_fans(sr)
 	for s in g.bolts:
-		var c := Vector2(s.x, s.y)
 		match s.kind:
 			"main":
 				# Pat note46: under the TALON beam the twin base shot is not drawn, so the beam reads as one shot
 				if g.focus and s.tw and s.fk and tier() >= 1: continue
 				if idx == 3 and g.focus and s.fk and tier() >= 1 and absf(s.y - (g.pos.y - SWORD_BASE)) < _sword_len(tier()) + 8.0: continue   # under the sword
 				# bigger and brighter (Pat note16 Dec 19: "player shots feel small and a non visual spectacle")
-				if g.energy_on: g.energy.draw_main(s, r)
-				else:
-					_straight(s, r, 38.0 if g.focus else 32.0, 1.55)
-					g.draw_circle(c + Vector2(0, -6), 1.6, r[0])
+				g.energy.draw_main(s, r)
 			"wing": _draw_spread(s, r)
 			"talon": _draw_talon_fx(s, r)
 			"pearl": _draw_pearl_seed(s)
