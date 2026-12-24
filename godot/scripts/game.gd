@@ -1718,6 +1718,7 @@ func kill_player() -> void:
 		fv_band[mini(2, int(heat * 3.0))][1] += 1
 		for sh in shards: if sh.hv != null: sh.hv["home"] = 1 << 20      # plates still out there belong to the ship that died
 		strain_add(-1.5)
+		lasers.clear()      # no beam waits for the next ship
 		heat = heat_floor()
 		buzz_bank = 0.0
 	shots.clear()
@@ -2005,6 +2006,7 @@ func release(all: bool) -> void:
 	stats["rel_last"] = n
 	if og:
 		if fever_on:
+			lasers.clear()      # it clears everything
 			for b in shots: _fever_coin(b, hv)
 			_fever_wiped(shots.size(), hv)
 		og_sick = hv.sick if fever_on else 1.0
@@ -2516,7 +2518,24 @@ func _tick_shots(dt: float) -> void:
 	var keep: Array[Shot] = []
 	var hit_player := false
 	var pops: Array[Shot] = []
+	# most of a storm is plain bullets flying straight, far from the ship: they only move (Pat, Dec 23: "getting some slowdown").
+	# FAR is past the reach of every ring, plate and hull; PEARL's drones meet red darts anywhere, so with them red goes the long way
+	var px: float = pos.x
+	var py: float = pos.y
+	var pearl: bool = weapons.idx == 4
 	for b in shots:
+		if b.hw == 0.0 and b.fig == null and b.wait <= 0.0 and b.acc == 0.0 and b.life > dt and b.hx == null and b.wv == 0.0 and b.go_t <= 0.0 and b.av == 0.0 and b.pop <= 0.0 and not (b.red and pearl):
+			var nx: float = b.x + b.vx * dt
+			var ny: float = b.y + b.vy * dt
+			var ddx: float = nx - px
+			var ddy: float = ny - py
+			if ddx * ddx + ddy * ddy > 8100.0 and not b.inside and (b.dmin > 1e8 or fever_on):
+				b.age += dt
+				b.x = nx
+				b.y = ny
+				b.life -= dt
+				if nx > -PAN - 30.0 and nx < W + PAN + 30.0 and ny > -60.0 and ny < H + 40.0: keep.append(b)
+				continue
 		if b.wait > 0.0 and b.hw == 0.0 and b.hx == null and b.fig == null:
 			b.wait -= dt
 			b.x += b.vx * dt * 0.15
@@ -2598,7 +2617,7 @@ func _tick_shots(dt: float) -> void:
 		if b.red:
 			if weapons.drone_hit(b): continue   # a flying PEARL drone takes the dart and loses a plate
 			# a red dart breaks the first plate it touches
-			for ri in 3:
+			for ri in (3 if d < 90.0 else 0):
 				for si in RING_N[ri]:
 					var g = rings[ri][si]
 					if g == null or g.fly > 0.0: continue
@@ -2630,7 +2649,7 @@ func _tick_shots(dt: float) -> void:
 				continue
 			if d < gr and b.dmin >= gr: graze_flash = 1.0
 			if d < b.dmin: b.dmin = d
-			elif b.dmin < gr and d >= b.dmin + 0.5:
+			elif b.dmin < gr and d >= b.dmin + 0.5 and (not fever_on or d < gr + 20.0):      # Fever: the ring opens after a throw, and must not reach back for what already went by
 				var close: bool = fever_on and (b.dmin < SHAVE_R or drawn)
 				if close and drawn: stats["draw_n"] = int(stats.get("draw_n", 0)) + 1
 				shaving = close                    # a close shave is its own ring and knock, not a graft with something on top
@@ -4045,6 +4064,9 @@ func _ink_key(b: Shot, ph: int) -> String:
 
 # the wet line between two touches of the brush, under every bullet
 func _draw_ink_lines() -> void:
+	# gathered by width, so a whole screen of strokes is a dozen drawings and not a thousand
+	var dark := {}
+	var lit := {}
 	for b in shots:
 		var a = b.link
 		if a == null: continue
@@ -4054,9 +4076,77 @@ func _draw_ink_lines() -> void:
 		var p := Vector2(b.x, b.y)
 		var q := Vector2(a.x, a.y)
 		if p.distance_squared_to(q) > 484.0: continue
-		var w: float = 1.0 + 3.0 * minf(b.wt, a.wt)
-		draw_line(p, q, Color(0.56, 0.12, 0.36, 0.62), w + 1.5)
-		draw_line(p, q, Color(0.96, 0.52, 0.74, 0.35 + 0.5 * _ink_pulse(b)), maxf(1.0, w * 0.5))
+		var w: float = snappedf(1.0 + 3.0 * minf(b.wt, a.wt), 0.5)
+		if not dark.has(w):
+			dark[w] = PackedVector2Array()
+			lit[w] = [PackedVector2Array(), PackedColorArray()]
+		dark[w].append(p)
+		dark[w].append(q)
+		lit[w][0].append(p)
+		lit[w][0].append(q)
+		lit[w][1].append(Color(0.96, 0.52, 0.74, 0.35 + 0.5 * _ink_pulse(b)))
+	for w in dark: draw_multiline(dark[w], Color(0.56, 0.12, 0.36, 0.62), w + 1.5)
+	for w in lit: draw_multiline_colors(lit[w][0], lit[w][1], maxf(1.0, w * 0.5))
+
+# every bullet picture and its dark rim on one sheet: a screen of bullets is then one drawing for the graphics card, not one each
+var sheet: ImageTexture = null
+var sheet_at := {}                     # key -> [body rect, body half size, rim rect, rim half size]
+func _sheet_build() -> void:
+	var L: Array = []
+	for lk in [40, 41]: for f in 4: _big_key(lk, f)
+	for k in tex:
+		if not str(k).begins_with("pb_") or str(k).begins_with("pb_shot"): continue
+		var im: Image = tex[k].get_image()
+		if im.is_compressed(): im.decompress()
+		im.convert(Image.FORMAT_RGBA8)
+		_rim_make(k)
+		L.append([k, im, _ink_cache[k].get_image()])
+	const SW := 1024
+	var x := 2
+	var y := 2
+	var row := 0
+	var at := []
+	for q in L:
+		for j in [1, 2]:
+			var w: int = q[j].get_width()
+			var h: int = q[j].get_height()
+			if x + w + 2 > SW:
+				x = 2
+				y += row + 2
+				row = 0
+			at.append([q[0], j, q[j], Rect2i(x, y, w, h)])
+			x += w + 2
+			row = maxi(row, h)
+	var out := Image.create(SW, y + row + 2, false, Image.FORMAT_RGBA8)
+	for q in at:
+		out.blit_rect(q[2], Rect2i(Vector2i.ZERO, q[3].size), q[3].position)
+		if not sheet_at.has(q[0]): sheet_at[q[0]] = [null, Vector2.ZERO, null, Vector2.ZERO]
+		var size: Vector2 = Vector2(dims[q[0]].w, dims[q[0]].h) if q[1] == 1 else Vector2(q[3].size) / 2.0
+		sheet_at[q[0]][q[1] * 2 - 2] = Rect2(q[3])
+		sheet_at[q[0]][q[1] * 2 - 1] = size
+	sheet = ImageTexture.create_from_image(out)
+
+func _draw_shots() -> void:
+	if shots.is_empty(): return
+	if sheet == null: _sheet_build()
+	var ents: Array = []
+	ents.resize(shots.size())
+	var i := 0
+	for b in shots:
+		var it: Array = sheet_at[_shot_key(b, int(t * 10.0 + b.p0))]
+		ents[i] = it
+		i += 1
+		if b.wait > 0.0: continue
+		var sz: Vector2 = it[3]
+		draw_texture_rect_region(sheet, Rect2(round(b.x * 2.0 - sz.x) * 0.5, round(b.y * 2.0 - sz.y) * 0.5, sz.x, sz.y), it[2])
+	i = 0
+	for b in shots:
+		var it: Array = ents[i]
+		i += 1
+		var sz: Vector2 = it[1]
+		var rc := Rect2(round(b.x * 2.0 - sz.x) * 0.5, round(b.y * 2.0 - sz.y) * 0.5, sz.x, sz.y)
+		if b.wait > 0.0: draw_texture_rect_region(sheet, rc, it[0], Color(1, 1, 1, 0.38))      # not live yet: a ghost with no rim. It snaps solid as it goes (FV.fair)
+		else: draw_texture_rect_region(sheet, rc, it[0])
 
 # the storm's big slow bullets (family/gunshipStorm.gd): the spore's eye grown to 26 and 44 px, painted once in the bullets' own five
 # pinks at the same pixel size. The iris turns and the white of it breathes
@@ -4105,7 +4195,7 @@ const INK_R := 2
 const INK_C := Color8(6, 2, 10, 216)
 var _ink_cache := {}
 
-func _ink_half(k: String, c: Vector2) -> void:
+func _rim_make(k: String) -> void:
 	# a bullet's rim: its silhouette grown INK_R art pixels (a rounded step), in near-black, cached per sprite
 	var it = _ink_cache.get(k)
 	if it == null:
@@ -4131,10 +4221,6 @@ func _ink_half(k: String, c: Vector2) -> void:
 				if m[y * ow + x] == 1: o.fill_rect(Rect2i(x * 2, y * 2, 2, 2), INK_C)
 		it = ImageTexture.create_from_image(o)
 		_ink_cache[k] = it
-	var w2: float = it.get_width() / 2.0
-	var h2: float = it.get_height() / 2.0
-	var tl := Vector2(round((c.x - w2 / 2.0) * 2.0) / 2.0, round((c.y - h2 / 2.0) * 2.0) / 2.0)
-	draw_texture_rect(it, Rect2(tl, Vector2(w2, h2)), false)
 
 var _glow_cache := {}
 
@@ -4381,18 +4467,7 @@ func _draw() -> void:
 	# each shot's bold dark rim is its own shape grown two art pixels (the HTML ink rim, Pat's note Dec 18), drawn
 	# for every shot before any shot body, so a rim never covers a neighbour
 	_draw_ink_lines()
-	var keys: Array = []
-	keys.resize(shots.size())
-	var i := 0
-	for b in shots:
-		keys[i] = _shot_key(b, int(t * 10.0 + b.p0))
-		if b.wait <= 0.0: _ink_half(keys[i], Vector2(b.x, b.y))
-		i += 1
-	i = 0
-	for b in shots:
-		if b.wait > 0.0: _spr_half(keys[i], Vector2(b.x, b.y), Color(1, 1, 1, 0.38))      # not live yet: a ghost with no rim. It snaps solid as it goes (FV.fair)
-		else: _spr_half(keys[i], Vector2(b.x, b.y))
-		i += 1
+	_draw_shots()
 	_draw_og_over()
 	if shot_f != null and boss != null:
 		shot_marks = shot_marks.filter(func(m): return t - m[2] < 0.35)

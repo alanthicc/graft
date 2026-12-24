@@ -51,7 +51,7 @@ func spawn(stage, _a: Array) -> void:
 			var u: float = minf(1.0, e.tt / 4.0)
 			e.x = CX + 46.0 * u * sin(e.tt * 0.46)
 			e.y = TY + 10.0 * u * sin(e.tt * 0.92)
-			if st.lean_on: e.bk = clampi(roundi(cos(e.tt * 0.46) * 3.2), -3, 3)
+			if st.lean_on: e.bk = clampi(roundi(cos(e.tt * 0.46) * 2.3), -2, 2)      # the art has two leans each way; a third drew nothing at all (Pat, Dec 23)
 		else:
 			e.x = CX + 9.0 * sin(e.tt * 0.8)
 			e.y = TY + 4.0 * sin(e.tt * 1.7)
@@ -76,6 +76,7 @@ func _end() -> void:
 func _go(n: int) -> void:
 	mv = n
 	veins = n > 0
+	shutters = []
 	mt = 0.0
 	tm.clear()
 	pens.clear()
@@ -103,33 +104,41 @@ func _play(dt: float) -> void:
 	var m := gun(0.0)
 	match mv:
 		0:
-			# rings of eyes, wide apart, each turned half a step from the last, and the first few strokes
+			# rings of eyes, wide apart, and a rosette of round seeds turning through them
 			ring("eye", 1.2, m, 18 + lv, 68.0, 40)
-			ribbons("a", dt, m, 7, 0.32, 88.0, 0.12, 0.13, 4.8, 12, 6)
+			seeds("sd", m, 5, 82.0, 0.62, 0.10)
+			if not calm: darts("dt", 2.6, gl if int(mt / 2.6) % 2 == 0 else gr)
 		1:
-			# the weave: channels that swing from side to side. Ride one down, the eyes come through the middle of it
-			ribbons("a", dt, m, 11 + lv, 0.215 - 0.007 * lv, 92.0, 0.20, 0.12, 4.4, 0, 0)
-			if not calm: fan("eye", 1.5, m, 6, 0.43, 60.0, 40)
+			# the weave: channels that swing from side to side. Rice falls quick down the channels, the eyes drift slow
+			ribbons("a", dt, m, 10 + lv, 0.225 - 0.007 * lv, 92.0, 0.20, 0.12, 4.4, 0, 0)
+			if not calm: fan("eye", 2.3, m, 6, 0.43, 60.0, 40)
+			rice("rc", 1.25, m, 9, 0.19, 138.0)
 			if not calm: bar("bar", 4.6, 86.0)
 		2:
-			# the lattice: both guns write across each other in long dashes, a door wherever two dashes miss
-			ribbons("l", dt, gl, 9 + lv / 2, 0.23, 80.0, 0.26, 0.12, 6.2, 12, 5)
-			ribbons("r", dt, gr, 9 + lv / 2, 0.23, 80.0, -0.26, 0.12, 6.2, 12, 5)
-			if not calm: fan("giant", 2.2, m, 4, 0.55, 52.0, 41)
-			if not calm: ring("eye", 3.1, m, 16 + lv, 66.0, 40)
+			# the lattice: both guns write across each other in long dashes; a beam from each swings slowly through it. Ride its edge
+			ribbons("l", dt, gl, 7 + lv / 2, 0.28, 80.0, 0.26, 0.12, 6.2, 12, 5)
+			ribbons("r", dt, gr, 7 + lv / 2, 0.28, 80.0, -0.26, 0.12, 6.2, 12, 5)
+			if not calm: beams("bm", 5.2, 1.1, 2.6, 0.95, 0.26, false)
+			if not calm: fan("giant", 2.6, m, 4, 0.55, 52.0, 41)
+			if not calm: darts("dt", 3.1, m)
 		3:
-			# the squeeze: curtains of ink lean in from both sides, the eyes come down between them faster and faster
+			# the squeeze: two walls of red light close in, curtains of ink behind them, rice and eyes down the middle
 			var u := clampf(mt / 5.5, 0.0, 1.0)
-			walls(lerpf(150.0, 50.0, u * u * (3.0 - 2.0 * u)))
-			if not calm: fan("eye", 1.0 - 0.45 * u, m, 4, 0.22, 74.0, 40)
+			var half: float = lerpf(150.0, 56.0, u * u * (3.0 - 2.0 * u))
+			walls(half + 26.0)
+			if not calm: shut(half)
+			rice("rc", 1.0, m, 5, 0.13, 128.0)
+			if not calm: fan("eye", 1.3 - 0.4 * u, m, 3, 0.24, 74.0, 40)
 		4:
 			# everything
-			ribbons("a", dt, m, 11 + lv, 0.215 - 0.007 * lv, 84.0, 0.17, 0.13, 5.0, 15, 4)
-			ring("eye", 1.35 - 0.07 * lv, m, 22 + lv, 62.0, 40)
-			if not calm: fan("giant", 2.9, m, 5, 0.46, 50.0, 41)
+			ribbons("a", dt, m, 9 + lv, 0.245 - 0.007 * lv, 84.0, 0.17, 0.13, 5.0, 15, 4)
+			seeds("sd", m, 4, 96.0, -0.55, 0.11)
+			ring("eye", 1.6 - 0.07 * lv, m, 20 + lv, 62.0, 40)
+			rice("rc", 1.7, gl if int(mt / 1.7) % 2 == 0 else gr, 9, 0.15, 132.0)
+			if not calm: fan("giant", 3.2, m, 5, 0.46, 50.0, 41)
 			if not calm: bar("bar", 5.2, 90.0)
-			ribbons("l", dt, gl, 4, 0.34, 104.0, 0.20, 0.12, 3.9, 9, 9)
-			ribbons("r", dt, gr, 4, 0.34, 104.0, -0.20, 0.12, 3.9, 9, 9)
+			if not calm: darts("dt", 3.7, m)
+			if not calm: beams("bm", 7.4, 1.2, 2.2, 1.0, 0.24, false)
 
 # shared with the other storms (ossuaryStorm.gd): counts the throws, keeps the beads pointing along their strokes. True = hold fire
 func beat(dt: float) -> bool:
@@ -196,6 +205,61 @@ func vein(p: Vector2, a: float, spd: float, c: int) -> void:
 	b.face = a
 	b.life = 14.0
 	b.seq = c
+
+# THE PALETTE (Pat, Dec 23: "I want to use all shapes, and dont be afraid to mix in lasers too"). Each shape has one job:
+#   petals and drops, linked = ink: slow, you ride it          eyes and giants = stones: slowest, you go round them
+#   round seeds = a turning rosette, small and many             rice = rain: the quickest pink, always straight, always in a sheet
+#   red bars and veins = blades with a door                     red darts = the one thing aimed at you: three, after a flash
+#   a pink beam = ride its edge for plates                      a red beam = a wall
+func seeds(k: String, p: Vector2, n: int, spd: float, w: float, every: float) -> void:
+	if not due(k, every): return
+	var c: int = int(tm.get(k + "#", 0))
+	tm[k + "#"] = c + 1
+	var a0: float = float(tm.get(k + "a", 0.0)) + w * every
+	tm[k + "a"] = a0
+	if posmod(c, 13) > 8: return             # it turns in bursts, so there are ways through
+	for i in n:
+		var b = g.fire(p.x, p.y, a0 + i * TAU / n, spd, false, 0)
+		if b != null: b.life = 14.0
+
+func rice(k: String, every: float, p: Vector2, n: int, step: float, spd: float) -> void:
+	if not due(k, every): return
+	var c: int = int(tm.get(k + "#", 0))
+	tm[k + "#"] = c + 1
+	var lean := 0.16 * sin(c * 1.9)
+	for r in 2:                              # a sheet is two rows deep, the second in the gaps of the first
+		for i in n - r:
+			var a := PI / 2.0 + (i - (n - 1 - r) / 2.0) * step + lean
+			var b = g.fire(p.x - cos(a) * 15.0 * r, p.y - sin(a) * 15.0 * r, a, spd, false, 1)
+			if b != null: b.life = 12.0
+
+func darts(k: String, every: float, p: Vector2) -> void:
+	if not due(k, every): return
+	g.spark(p.x, p.y, 10, Color8(255, 120, 90), 120.0)
+	var o := p - Vector2(e.x, e.y)
+	st.later(0.42, func():
+		if e.dead or e.gone or not g.alive: return
+		var q := Vector2(e.x, e.y) + o
+		var a: float = g.aim(q.x, q.y)
+		for r in 3:
+			for s in ([0.0] if r != 1 else [-0.10, 0.10]):
+				g.fire(q.x - cos(a) * 14.0 * r, q.y - sin(a) * 14.0 * r, a + s, 178.0, true, 3))
+
+# a beam from each gun, starting wide and swinging in to the middle
+func beams(k: String, every: float, warn: float, burn: float, wide: float, av: float, red: bool) -> void:
+	if not due(k, every): return
+	for sd in [-1.0, 1.0]:
+		var o := gun(sd)
+		g.laser(e, o.x - e.x, o.y - e.y, PI / 2.0 - sd * wide, sd * av, warn, burn, 4.0, red)
+
+# two red beams straight down that close with the curtains
+var shutters: Array = []
+func shut(half: float) -> void:
+	if shutters.is_empty() or mt < 0.1:
+		if not due("shut", 99.0): return
+		shutters = []
+		for sd in [-1.0, 1.0]: shutters.append(g.laser(e, sd * half, 40.0, PI / 2.0, 0.0, 1.3, 5.6, 4.0, true))
+	for i in shutters.size(): shutters[i].ox = CX + (-1.0 if i == 0 else 1.0) * half - e.x
 
 func big(b, look: int) -> void:
 	if b == null: return
