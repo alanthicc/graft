@@ -48,3 +48,10 @@ holding on, because waiting *is* how the pile grows, and one mistake loses it.
 | Holding on beats firing the moment it is ready | 4 of 18, x0.87 | 10 of 18, x1.05 |
 
 So holding on stops being a mistake and becomes a fair bet: about one held shell in three is lost to a red.
+
+## Pat's flight, Dec 24 2026
+
+- **Watch the graft ring in every test, and tell Pat if any tester mentions it.** 26 px with no plates down to 14 at 36, up to 7 wider while
+  grafting in a row. Pat: "Seems right for now, keep an eye on it."
+- **Think, do not build: the gold when a boss breaks.** It pays 50 a bullet, outside Chain and Fever. Pat: "feels good when it happens, but it
+  shouldnt be added to the game just because for no reason". What should breaking a boss give that a throw cannot?
