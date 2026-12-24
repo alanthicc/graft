@@ -171,19 +171,17 @@ func fire() -> void:
 func _spread(p: Vector2, t: int) -> void:
 	var fk := 0.3 if g.focus else 1.0
 	# Pat note75 (Dec 20): the side shots leave from the shoulder edges (rig-tied, hunter.shoulder), so their flash
-	# stops covering the heart and the body's pulse. Angles, speed and damage unchanged; --nospreadsh for the old spots.
+	# stops covering the heart and the body's pulse. Angles, speed and damage unchanged.
 	var sh := [Vector2(-17.0, -7.0), Vector2(17.0, -7.0)]
-	if g.spread_sh and g.hunter != null and g.hunter.ok(): sh = [g.hunter.shoulder(-1.0), g.hunter.shoulder(1.0)]
+	if g.hunter != null and g.hunter.ok(): sh = [g.hunter.shoulder(-1.0), g.hunter.shoulder(1.0)]
 	if t >= 1:
 		for i in 2:
 			var sd: float = [-1.0, 1.0][i]
-			if g.spread_sh: _ang(p.x + sh[i].x * (0.75 if g.focus else 1.0), p.y + sh[i].y, sd * 0.15 * fk, 0.5, "wing")
-			else: _ang(p.x + sd * 11.0 * (0.6 if g.focus else 1.0), p.y - 2.0, sd * 0.15 * fk, 0.5, "wing")
+			_ang(p.x + sh[i].x * (0.75 if g.focus else 1.0), p.y + sh[i].y, sd * 0.15 * fk, 0.5, "wing")
 	if t >= 2 and vol % 2 == 0:
 		for i in 2:
 			var sd: float = [-1.0, 1.0][i]
-			if g.spread_sh: _ang(p.x + sh[i].x, p.y + sh[i].y, sd * 0.34 * fk, 0.5, "wing")
-			else: _ang(p.x + sd * 7.0, p.y - 6.0, sd * 0.34 * fk, 0.5, "wing")
+			_ang(p.x + sh[i].x, p.y + sh[i].y, sd * 0.34 * fk, 0.5, "wing")
 	if t >= 3 and vol % 2 == 1:
 		_bolt(p.x, p.y - 22.0, 0.0, -900.0, 1.6, "lance")
 
@@ -612,8 +610,8 @@ func _steer_lock(s, dt: float) -> void:
 	_steer_hunt(s, dt)
 
 # SHEAR (HTML mantisGuns): short-range blades. Open, a fan that dies after 210 and hits harder the closer it
-# strikes (x1.6 at the muzzle to x0.4 at the end of its reach). Focus, a pair of crossing arcs that cut
-# through everything they can hurt, 1.5x a volley between them. The range stays short (Pat, Dec 11).
+# strikes (x1.6 at the muzzle to x0.4 at the end of its reach). Focus, an energy sword that cuts
+# through everything they can hurt. The range stays short (Pat, Dec 11).
 const SHEAR_RANGE := 210.0
 const SCYTHE_K := 0.75
 
@@ -712,7 +710,7 @@ func _sp_pose(q: int) -> Dictionary:
 # shot rather than bunching at the nose; with all ten out the V is exactly as before. Sticky: a group keeps its slot
 # until it goes home or is knocked off; when a slot frees, the groups behind it move up, easing over 0.25 s from where
 # they are (never a jump). Each group stays on its own side. Launch, return, stagger, firing, damage, SP_R and the
-# knock-off are unchanged. --nopearlrank: every group to its own fixed slot as before.
+# knock-off are unchanged.
 const SP_ORDER := [2, 4, 3, 1, 0]      # slot pairs, outermost-useful first
 var sp_slot := [-1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
 var sp_from := [Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO]
@@ -720,18 +718,18 @@ var sp_rt := [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
 const SP_RETARGET := 0.25
 
 func _sp_slot_off(q: int) -> Vector2:
-	var k: int = q if not g.pearl_rank or sp_slot[q] < 0 else sp_slot[q]
+	var k: int = q if sp_slot[q] < 0 else sp_slot[q]
 	var to := Vector2(SP_SLOT[k][0], SP_SLOT[k][1])
-	if g.pearl_rank and sp_rt[q] < 1.0:
+	if sp_rt[q] < 1.0:
 		return sp_from[q].lerp(to, _sp_ease(sp_rt[q]))
 	return to
 
 # the visual scale at the slot a group is at or heading for: the centre pair's slots sit 7.7 apart (ChatGPT: key it
 # on the destination slot, not the group)
 func sp_slot_scale(q: int) -> float:
-	var k: int = q if not g.pearl_rank or sp_slot[q] < 0 else sp_slot[q]
+	var k: int = q if sp_slot[q] < 0 else sp_slot[q]
 	var to := 0.72 if k < 2 else 1.0
-	if g.pearl_rank and sp_rt[q] < 1.0:
+	if sp_rt[q] < 1.0:
 		var fr := 0.72 if absf(sp_from[q].x) < 8.0 else 1.0
 		return lerpf(fr, to, _sp_ease(sp_rt[q]))
 	return to
@@ -993,7 +991,7 @@ func siphon(dt: float) -> void:
 
 func tick(dt: float) -> void:
 	muzzle_age += dt
-	if idx == 0 and g.spread2: _spread_tick(dt)
+	if idx == 0: _spread_tick(dt)
 	_update_lock(dt)
 	_spire_tick(dt)
 	_leech_tick(dt)
@@ -1037,7 +1035,7 @@ func _land(s, f, dmg: float, big: bool) -> void:
 		# a hunter's bite: a small inward violet-white puncture, not a splash
 		if not demo and hunter_bites.size() < 40: hunter_bites.append({"x": s.x, "y": s.y, "a": atan2(s.vy, s.vx), "t0": _now(), "big": s.role == 2})
 		return
-	if idx == 0 and g.spread2 and (s.kind == "wing" or s.kind == "lance"):
+	if idx == 0 and (s.kind == "wing" or s.kind == "lance"):
 		_spread_spray(s)   # a short plasma spray where it strikes, no ring (Plumage Pressure, #17)
 		if g.lit_hits and g.menus.hit_light and g.hit_lights.size() < 12: g.hit_lights.append([s.x, s.y, _now(), ramp()[1], big])   # the hull still lights where it lands (note 24)
 		return
@@ -1193,25 +1191,13 @@ func draw_bolts() -> void:
 				else:
 					_straight(s, r, 38.0 if g.focus else 32.0, 1.55)
 					g.draw_circle(c + Vector2(0, -6), 1.6, r[0])
-			"wing", "talon", "pearl":
-				if s.kind == "wing" and idx == 0 and g.spread2:
-					_draw_spread(s, r)
-					continue
-				if s.kind == "talon":
-					_draw_talon_fx(s, r)
-					continue
-				if s.kind == "pearl" and g.pearl2:
-					_draw_pearl_seed(s)
-					continue
-				_straight(s, r, 28.0, 1.35 if s.kind == "pearl" and s.big else 1.0)
-				if s.kind == "pearl":
-					g.draw_circle(c, 2.6 if s.big else 1.9, r[0])
-					g.draw_circle(c, 1.4 if s.big else 1.0, Color.WHITE)
+			"wing": _draw_spread(s, r)
+			"talon": _draw_talon_fx(s, r)
+			"pearl": _draw_pearl_seed(s)
 			"lance", "spear":
-				if s.kind == "lance" and idx == 0 and g.spread2:
+				if s.kind == "lance" and idx == 0:
 					_draw_spread(s, r)
-					continue
-				if s.tw:   # TALON's own lance and spear only (SPREAD fires a lance too)
+				elif s.tw:   # TALON's own lance and spear only (SPREAD fires a lance too)
 					if s.kind == "spear": _draw_spear_fx(s, r)
 					else: _draw_lance_fx(s, r)
 			"lock":
@@ -1288,31 +1274,7 @@ func _draw_leech(s, r: Array) -> void:
 func _draw_drones() -> void:
 	if idx != 4:
 		return
-	if g.pearl2:
-		_draw_clasps()
-		return
-	var r := ramp()
-	for q in 10:
-		if sp_u[q] <= 0.0 or not sp_full(q):
-			continue
-		var pose := _sp_pose(q)
-		if not pose.drone:
-			continue
-		var at := sp_drone_at(q)
-		var form := clampf((sp_u[q] - SP_SPLIT) / 0.2, 0.0, 1.0)
-		g.glow(at, 9.0, Color(r[2], 0.3 * form))
-		var fl := (4.5 + sin(_now() * 38.0 + q * 1.7) * 0.8) * form
-		for j in maxi(1, int(fl)):
-			var u := j / maxf(1.0, fl)
-			var col := Color8(0xea, 0xfc, 0xff) if u < 0.22 else (Color8(0x5a, 0xc8, 0xff) if u < 0.5 else (Color8(0x2f, 0x6b, 0xff) if u < 0.78 else Color8(0x1b, 0x2f, 0xa8)))
-			g.draw_rect(Rect2(at.x - 1.0 + u, at.y + 5.0 + j, 2.0 - u * 2.0, 1), col)
-		g.draw_colored_polygon(PackedVector2Array([at + Vector2(0, -7), at + Vector2(4, 3), at + Vector2(0, 1), at + Vector2(-4, 3)]), r[2])
-		g.draw_colored_polygon(PackedVector2Array([at + Vector2(0, -5), at + Vector2(2.4, 2), at + Vector2(0, 0), at + Vector2(-2.4, 2)]), r[1])
-		g.draw_circle(at + Vector2(0, -2), 1.4, r[0])
-	for e in sp_fx:
-		var a := 1.0 - pow(e.t / e.life, 2.0)
-		g.draw_circle(Vector2(e.x, e.y), 3.5, Color(r[3], a))
-		g.draw_circle(Vector2(e.x, e.y), 1.8, Color(r[1], a))
+	_draw_clasps()
 
 # the muzzle flash at the two prongs, in the gun's own colours and shape (HTML 17d-hunter.js: spike and
 # splay from the WPN mz pair, growing with LEECH frenzy depth). Drawn over the hunter's own mint flash.
@@ -1529,8 +1491,7 @@ func _draw_shear_fans(r: Array) -> void:
 	shear_fans = keep
 
 # the sword's geometry, shared by the drawing and the hits (ChatGPT review): the base sits 26 px up from the ship;
-# by default the point reaches where today's scythes reached (they flew 86 px from 14 px up, so 100 px up), every
-# tier the same length, the tier read in width and sheath; --shearlong tries 60/80/100 px (past today's reach)
+# the reach by tier is in _sword_len, the tier also reads in width and sheath
 const SWORD_BASE := 26.0
 func _sword_len(t: int) -> float:
 	# Pat note54: T1 reaches where today's scythes did, T3 about where his drawing put the max (~130 px from the nose)
@@ -1700,7 +1661,7 @@ func _sword_inner(base: Vector2, Lk: float, w: float, t: int, r: Array) -> void:
 		var hot: bool = sa < 0.09 or m.v > 0.85
 		g._dot(x, y, 2.0 if hot else 1.0, Color(r[0] if hot else r[1], 0.9))
 
-# --shear2hit: the sword cuts along its drawn blade each volley (samples every 8 px, +-5 px), piercing, each foe once
+# the sword cuts along its drawn blade each volley (samples every 8 px, +-5 px), piercing, each foe once
 # a volley; one hit carries both old scythes' share (2 x 0.75), and the close pay (pb) still applies
 func _sword_hits(p: Vector2, t: int, dm: float) -> void:
 	sword_swing_t = _now()
@@ -2335,7 +2296,6 @@ func _draw_spear_charge() -> void:
 # highlight racing through); a torn wake behind it that breaks before the next slug (outer lanes shorter and fainter);
 # wisps peeling off its rear folds; a short plasma spray where it strikes. F3 in play swaps to pure Liquid Radiance (D,
 # d89215c) was the A/B on F3 until Pat picked the hybrid (removed). FLASHES SOFT tones the light down.
-var spread_art := 0                    # 0 Plumage Pressure (Pat's pick, 19:30 CST Dec 20; pure D removed, in history at 012a851)
 var sp_tex := {}
 var sp_wisps: Array = []
 var sp_sprays: Array = []
@@ -2343,7 +2303,7 @@ var sp_rng := RandomNumberGenerator.new()   # its own dice: the looks never move
 const SP_TEXEL := 0.8                  # the 4x masters, scaled to screen texels (drawn 1:1 on the 2x screen)
 
 func _sp_tex(kind: String) -> ImageTexture:
-	var k := "%s%d" % [kind, spread_art]
+	var k := kind
 	if not sp_tex.has(k):
 		var f := "res://art/fx_spread_plumage_%s.png" % ("lance" if kind == "lance" else "wing")
 		var tx: Texture2D = load(f)
@@ -2351,16 +2311,15 @@ func _sp_tex(kind: String) -> ImageTexture:
 		if im.is_compressed(): im.decompress()
 		im.convert(Image.FORMAT_RGBA8)
 		im.resize(int(round(im.get_width() * SP_TEXEL)), int(round(im.get_height() * SP_TEXEL)), Image.INTERPOLATE_LANCZOS)
-		if spread_art == 0:
-			# Pat note77: "color them a little deeper like the Liquid shots, just a tad darker from the energy edges":
-			# the body's mid tones go deeper toward the liquid's teal, the brightest edges and core stay as they are
-			for y in im.get_height():
-				for x in im.get_width():
-					var c := im.get_pixel(x, y)
-					if c.a <= 0.0: continue
-					var lum := 0.3 * c.r + 0.55 * c.g + 0.15 * c.b
-					var dk := 0.6 + 0.4 * pow(lum, 2.4)
-					im.set_pixel(x, y, Color(c.r * dk * 0.82, c.g * dk * 0.95, c.b * dk, c.a))
+		# Pat note77: "color them a little deeper like the Liquid shots, just a tad darker from the energy edges":
+		# the body's mid tones go deeper toward the liquid's teal, the brightest edges and core stay as they are
+		for y in im.get_height():
+			for x in im.get_width():
+				var c := im.get_pixel(x, y)
+				if c.a <= 0.0: continue
+				var lum := 0.3 * c.r + 0.55 * c.g + 0.15 * c.b
+				var dk := 0.6 + 0.4 * pow(lum, 2.4)
+				im.set_pixel(x, y, Color(c.r * dk * 0.82, c.g * dk * 0.95, c.b * dk, c.a))
 		sp_tex[k] = ImageTexture.create_from_image(im)
 	return sp_tex[k]
 
@@ -2420,7 +2379,7 @@ func _draw_spread(s, r: Array) -> void:
 
 # light on the add-blend glow node
 func draw_spread_light(node: CanvasItem) -> void:
-	if idx != 0 or not g.spread2 or demo: return
+	if idx != 0 or demo: return
 	var r := ramp()
 	var fk: float = g.menus.flash_k() if g.menus != null else 1.0
 	var soft: Texture2D = node.soft
@@ -2599,7 +2558,7 @@ func _draw_pearl_seed(s) -> void:
 # light on the add-blend glow node: each seed's pearl core, the ready clasps' cores breathing, currents round them,
 # and a short flash where a clasp fires
 func draw_pearl_light(node: CanvasItem) -> void:
-	if idx != 4 or not g.pearl2 or demo: return
+	if idx != 4 or demo: return
 	var fk: float = g.menus.flash_k() if g.menus != null else 1.0
 	var soft: Texture2D = node.soft
 	var pw := Color(1.0, 0.98, 0.95)

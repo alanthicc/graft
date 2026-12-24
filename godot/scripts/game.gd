@@ -849,10 +849,6 @@ func _ready() -> void:
 		elif a == "--fever":   # the default now; kept so older test commands still run
 			fever_on = true
 			harvest_on = true
-		elif a == "--nospread2": spread2 = false
-		elif a == "--nospreadsh": spread_sh = false
-		elif a == "--nopearl2": pearl2 = false
-		elif a == "--nopearlrank": pearl_rank = false
 		elif a == "--noleech2": leech2 = false
 		elif a == "--nohollow": hollow_on = false
 		elif a.begins_with("--leechdepth="): leech_pin = int(a.substr(13))
@@ -3864,10 +3860,6 @@ var hollow_pulse := 0.0
 var hollow_was := false
 var leech_pin := -1          # frame check only: --leechdepth=N holds LEECH's frenzy at depth N
 var leech2 := true           # LEECH Devouring Wake (Pat's pick C, ChatGPT masters b37edd6): --noleech2 for the old fangs and helix
-var pearl_rank := true       # Pat note78: PEARL groups take the V's slots by rank, outermost-useful first; --nopearlrank for fixed slots
-var pearl2 := true           # PEARL Nacre Clasp (ChatGPT's masters 2e9d400, Pat's pick Dec 20): --nopearl2 for the old drones and darts
-var spread_sh := true        # Pat note75: SPREAD's side shots leave from the shoulder edges; --nospreadsh for the old spots
-var spread2 := true          # SPREAD Plumage Pressure (ChatGPT's A+D hybrid, Pat Dec 20 18:17 CST); --nospread2 for the old bolts
 var bot_park := false    # test: --botpark, the bot holds the bottom centre (it still dodges; with --god it never moves)
 var bot_close := false   # test: --botclose, the bot sits about 115 px under its target (in sword reach)
 var draw_sk := Vector2.ZERO   # this frame's shake offset, for pieces that draw with their own transform
