@@ -1377,14 +1377,15 @@ func _fever_tick(dt: float) -> void:
 			sfx.play("tl_thud", lerpf(0.18, 0.42, heat), 0.0, 0.62)
 			rumble(0.0, lerpf(0.12, 0.45, (heat - 0.33) / 0.67), 0.08)      # the pull in your hands: a heartbeat that gets harder
 
-func _fever_graft(bx: float, by: float, close: bool) -> void:
+func _fever_graft(bx: float, by: float, close: bool, took: bool = true) -> void:
 	heat = minf(1.0, heat + FV.graft + (FV.shave if close else 0.0))
 	if not close: return
 	stats["shaves"] = int(stats.get("shaves", 0)) + 1
 	# it has to feel like another thing altogether (Pat, Dec 22 8:10 PM: "Couldnt tell the difference between a close shave or a
 	# regular one"): a blade's ring in place of one more graft note, and a hard short knock in the hands
-	sfx.play("sx_armor_deflect", 0.85, 0.0, 1.45 + 0.04 * minf(streak, 10), 30)
-	rumble(0.8, 0.45, 0.09)
+	if took:      # only for a plate you really take (Pat, Dec 24 12:03 PM)
+		sfx.play("sx_armor_deflect", 0.85, 0.0, 1.45 + 0.04 * minf(streak, 10), 30)
+		rumble(0.8, 0.45, 0.09)
 	if KILLLOG: print("SHAVE %.3f" % t)
 	shv.append([atan2(by - pos.y, bx - pos.x), t])
 
@@ -1678,6 +1679,11 @@ func buzz(bx: float, by: float) -> void:
 	if not one():
 		add_score(v * chain_mult() * streak_mult())
 		buzz_bank += v
+	if fever_on:
+		# a full shell takes nothing, so nothing here may sound or look like taking: one soft flat brush, no climb, no gold into the ship
+		# (Pat, Dec 24 12:03 PM: "the sound should stop registering as absorbing if im no longer absorbing")
+		sfx.play("sx_graze", 0.22, 0.0, 0.7, 70)
+		return
 	sfx.play("sx_graze", 0.45, 0.02, pow(2.0, minf(buzz_n, 10) / 12.0), 40)
 	if parts.size() < 900:
 		spark(bx, by, 3, Color8(0xff, 0xd2, 0x7a), 70.0)
@@ -2499,7 +2505,7 @@ func _tick_shots(dt: float) -> void:
 					shaving = false
 					continue
 				shaving = false
-				if fever_on: _fever_graft(b.x, b.y, b.dmin < SHAVE_R)
+				if fever_on: _fever_graft(b.x, b.y, b.dmin < SHAVE_R, false)
 				# a full shell still drinks the seed (HTML 06g-buzz.js, Pat Dec 2 / Dec 20 note55): it's gone, a gold
 				# glint streaks into the heart, and it pays a buzz that climbs 60 a time up to 600 while you keep at it
 				weapons.on_graft(b.x, b.y)
