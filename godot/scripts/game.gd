@@ -78,11 +78,8 @@ class Shot:
 	var acc: float = 0.0               # speeds up or brakes, held between mins and maxs
 	var mins: float = 0.0
 	var maxs: float = 420.0
-	var hx = null                      # corkscrew: {ox, oy, a, d, sp, ph} (07e-patterns.js v54)
 	var pop: float = -1.0              # bursts at this age through on_pop
 	var on_pop: Callable
-	var wv: float = 0.0                # weave: heading swings by cos(age * wf) * wv per second (ribbons)
-	var wf: float = 0.0
 	var go_t: float = 0.0              # bloom: at this age set off again on go_a, speeding up to go_max (clusters)
 	var go_a: float = 0.0
 	var go_acc: float = 0.0
@@ -92,22 +89,14 @@ class Shot:
 	var wait := 0.0                    # Fever: seconds it still creeps out of the muzzle (FV.fair)
 	# written strokes: live figures (Pat, Dec 22 10:09 AM: "the bullets feel static ... they dont have any life").
 	# fig: the shape it belongs to, {x, y, rot, k}, moved as one by whoever wrote it; fr, fa its place in it
-	# hw: it winds round a falling axis: x = hcx + hr * sin(ha + hw * age)
 	var fig = null
 	var fr := 0.0
 	var fa := 0.0
 	var ff := 0.0
-	var hw := 0.0
-	var ha := 0.0
-	var hr := 0.0
-	var hcx := 0.0
-	var hvx := 0.0                     # the axis drifts sideways, and the wave grows out of the hand over hgr seconds
-	var hgr := 0.0
 	var wt := -1.0                     # brush weight 0..1; the pulse swells it (looks only)
 	var seq := 0                       # place along the stroke
 	var link = null                    # the touch before it: a wet line joins them until one is gone
 	var seen := 0                      # last step it was alive
-	var hk := 0.0
 	var face := NAN                    # written strokes: the way the ink runs, when that is not the way it flies
 	var sip_spd: float = 0.0               # LEECH siphon: the seed's own speed, its cap while it bends in
 
@@ -266,10 +255,6 @@ var rings := [[], [], []]
 var ring_rot := [0.0, 0.0, 0.0]
 var rel_held := false
 var rel_held_t := 0.0
-# THE DRAW (Dec 22, the panel's play psychologist): hold and the throw is pulled back like a bow; let go and it flies. It used to go off by
-# itself at 0.4 s, so nobody ever chose the moment. While it is drawn the heartbeat stops, the ring opens wide and every catch is a close
-# shave. Let go at once and it is the old throw; it looses itself after FV.draw more seconds
-var drawn := false
 var rel_done := false
 var full_t := 0.0
 var score := 0
@@ -844,9 +829,6 @@ func _ready() -> void:
 		elif a.begins_with("--pilot"): pilot = preload("res://scripts/pilot.gd").new(self, float(a.substr(8)) if a.begins_with("--pilot=") else 0.75)
 		elif a.begins_with("--fv="):
 			for kv in a.substr(5).split(","): FV[kv.get_slice(":", 0)] = float(kv.get_slice(":", 1))
-		elif a == "--classic":   # tests only: the game as it was before Dec 23 (commit b2fa4744), bot seed 6 = 1344205, 6 deaths
-			fever_on = false
-			harvest_on = false
 		elif a == "--fever":   # the default now; kept so older test commands still run
 			fever_on = true
 			harvest_on = true
@@ -1309,7 +1291,6 @@ const POP_LIFE := 0.8
 #   costs   bullets up to 28% faster, more red at the edges of some drawings, the storms a step thicker for every step of strain
 #   a crowd killed by one throw pays x1, 1.25, 1.5, 1.75, then x2 (this was Harvest); every bullet its wave wipes pays too
 #   a full shell eats no more pink; a ring throw spares red; only Overgrowth clears everything
-# --classic is the game before it.
 # the numbers in one place, so a test run can change one: --fv=cure:0.025,top:4 (tests only)
 var FV := {"graft": 0.025,             # sickness per graft (a laser's edge too)
 	"shave": 0.025,                      # on top, for a close shave
@@ -1320,67 +1301,28 @@ var FV := {"graft": 0.025,             # sickness per graft (a laser's edge too)
 	"top": 6.0,                          # what a throw pays at full sickness
 	"pow": 2.0,                          # 1 = a straight line, 2 = most of it near the top
 	"speed": 0.28,                       # how much faster bullets get at full sickness
-	"pause": 0.0,                        # seconds nothing fires after a big sick throw
-	"shave_look": 1.0,                   # see _draw_shaves
 	"big": 0.25,                         # how much farther a throw clears at full sickness (ChatGPT: +50% is 2.25 times the area)
-	"hit": 0.0,                          # how much harder its plates hit then; tested apart from the reach
-	"show": 0.0,                         # MOCKUP: a glimpse of the throw's reach as it grows, see _draw_reach
-	"echo_at": 0.2,                      # where the Gunship's echo starts: ordinary play met it under a third sick
-	"echo": 1.0,                         # the Gunship answers sickness in its own drawing (family/helixGunship.gd)
-	"sour": 1.0,                         # the fleet's answer: past "echo_at" the edges of a fan come red, past two thirds more of it (stage.gd sour)
-	"rot": 0.0,                          # OFF (Dec 22: taking it out changed nothing in Muse's matrix; she and ChatGPT both cut it). 2.0 = seconds after Overgrowth is armed before the full shell starts to go; 0 = never
-	"rot_every": 0.35,                   # a plate each
+	"echo_at": 0.2,                      # how sick before the fleet answers: past it the edges of a fan come red, past two thirds more of it (stage.gd sour)
 	"skip": 0.35,                        # the most one throw may take from an Ossuary phase or part, so it is fought and not skipped
 	"back": 0.35,                         # A GOOD THROW PAYS YOU BACK: the most of a throw's plates that return, at full sickness (half as sick, half as many). 0 = none
-	"home_sick": 1.0,                    # how much of a graft's sickness a returning plate brings: 0 = it comes home clean
-	"home": 1.0,                         # 1 = a plate that kills returns
-	"near": 0.0,                        # px: pink wiped this close to you turns into a plate; 0 = never
-	"back_chain": 0.0,                   # n > 0: the chain climbs one for every n plates that return, in place of the 20/50/85% steps
-	"draw": 0.0,                         # seconds a drawn throw can be held past 0.4; 0 = goes off by itself
-	"cue": 1.0,                          # two notes when the next throw is worth another step of the chain
-	"thread": 1.0,                       # the Ossuary's stroke to ride after each phase and big throw
-	"lean": 1.0,                         # the Gunship's page tips after a ship parked outside it
 	"tempo": 1.2,                        # how much quicker the Ossuary goes round its attacks
-	"ride": 1.0,                         # the long ride in place of the braid (stage.gd long_ride)
 	"gold": 3.0,                         # one wiped bullet in this many shows a coin (all are paid)
-	"medals": 0.0,                       # 1 = star medals fall, as in the normal game; 0 (Pat, Dec 23) = whatever would have dropped them pays at once, nothing to pick up, no climb to lose
 	"medal_pay": 770.0,                 # what one banked medal pays (times the sick throw's worth, as the medal did)
-	"adm": 1.0,                          # 1 = the Admiral speaks in phrases, one drawing at a time; 0 = the old fight
-	"adm_hp": 1.15,                      # his hull and heart, times this. 1.35 was tried (v22): 4 s longer and no more dangerous, so the danger is in "fury"
-	"fair": 0.45,                        # s: a bullet that would reach you sooner than this leaves the muzzle slowly first, and cannot hit until it goes. 0 = off
-	"lean_in": 24.0,                     # px inside its bend the Gunship's braid puts a ship that parks outside; 0 = stops beside it
-	"lean_max": 95.0,
-	"lean_rate": 70.0,
-	"cage": 1.0,                         # the Ossuary opens with the rib cage; 0 = the bone curtain
-	"hand": 1.0,                         # spearhead rows write the closing hand; 0 = their loose fans
+	"adm_hp": 1.15,                      # his hull and heart, times this. 1.35 was tried (v22): 4 s longer and no more dangerous
+	"fair": 0.45,                        # s: a bullet that would reach you sooner than this leaves the muzzle slowly first, and cannot hit until it goes
 	"mercy": 6.0,                        # s after a comeback: ink to ride, no red from the patterns that can choose. 0 = off
-	"quiet": 0.0,                        # 1 = nothing small fires seeds while a hand closes. Cleaner to look at, but 32 paired games: 1.2 more deaths a run before the Admiral (p 0.006). The loose pink is food
-	"warden": 1.0,                       # the Bone Warden drops in and speaks at once, a swarm under him; 0 = his slow entrance
-	"fury": 1.25,                        # how much faster the Admiral speaks than he did, whole
-	"fury2": 1.55,                       # and once a part of the section is broken
 	# PINK AND RED (Pat, Dec 23, after flying the storm: "It was easy to just graft the entire pattern and just use the Ring or
-	# Overgrowth attack when i was about to be struck by a Red. All of that may need rethinking")
-	"sated": 1.0,                        # a full shell eats no more pink: it pays for the graze and the bullet flies on. Spend it, or live long enough for Overgrowth
-	"ring_red": 0.0,                     # 1 = any throw wipes red too; 0 = only Overgrowth does, a ring clears pink and red cuts through it
+	# Overgrowth attack when i was about to be struck by a Red. All of that may need rethinking"): a full shell eats no more pink, it pays
+	# for the graze and the bullet flies on; a ring clears pink and red cuts through it, only Overgrowth takes both
 	"cut": 3.0,                          # plates one red bullet takes
-	"vein": 1.0,                         # the storms' strokes run red in stretches (gunshipStorm.gd)
 	"reach0": 26.0,                      # px: the graft ring of an empty shell (18 outside Fever) ...
 	"reach1": 14.0,                      # ... and of a full one: quick to refill after a throw, and the last plates are earned up close (Pat's adaptive ring, Dec 23)
-	"strain": 1.0,                       # 1 = the fever takes hold: see strain below
 	"big_look": 2.0,                     # the big slow bullets' look, see _big_px
-	"adm_storm": 1.0,                    # the Admiral's fight as a bullet hell in his own hand (family/admiralStorm.gd); 0 = his phrases
-	"swarm": 1.0,                        # squads write one drawing together, and the gates (stage.gd chorus, gates); 0 = one aimed seed a ship
-	"size": 1.0,                         # Pat's idea, Dec 23: a big bullet grafts 2 plates, a giant 3. 6 paired games: as many deaths and as many Overgrowths as without
-	"flow": 1.0,                         # one take: nothing before the last boss stops the stage (Pat, Dec 23); 0 = it halts for the Gunship and the Ossuary
-	"storm": 1.0,                        # the Gunship's fight as a bullet hell (family/gunshipStorm.gd); 0 = the helix duel
-	"vice": 1.0,                         # one late row of spearheads closes two walls of ink on you (stage.gd vice); 0 = the hand
-	"surge": 0.0,                        # Muse's Vent Surge: a big sick hold-all throw carries the ship about 83 px the way you steer
-	"carry": 0.0,                        # s: the longest a throw made while riding keeps the ride and its gun alive. Off: 12 games on fresh seeds showed no gain over plates coming home (5.0 = on)
 	"reach": 7.0}                        # px the ring opens while riding
 var fv_band := [[0.0, 0], [0.0, 0], [0.0, 0]]      # seconds alive and deaths in each third of the bar, for the bot's report
 const SHAVE_R := 9.0
 const FEVER_RUN := [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24]
-var fever_on := true                  # the game. False only for the old rules (--classic), the base fixtures and the showpiece
+var fever_on := true                  # the game. False only for the base fixtures and the showpiece
 var fv_q := 0                          # notes still to play in the payout's run
 var fv_step := 0
 var fv_t := 0.0
@@ -1395,36 +1337,14 @@ const STRAIN_MAX := 6.0
 const STRAIN_K := 0.07
 var strain := 0.0
 func strain_add(q: float) -> void:
-	if fever_on and FV.strain > 0.0: strain = clampf(strain + q, 0.0, STRAIN_MAX)
+	if fever_on: strain = clampf(strain + q, 0.0, STRAIN_MAX)
 func heat_floor() -> float: return floorf(strain) * STRAIN_K if fever_on else 0.0
 
 func fever_band() -> int: return 0 if not fever_on or heat < FV.echo_at else (1 if heat < 0.66 else 2)
 
 func fever_mult() -> float: return 1.0 + (FV.top - 1.0) * pow(heat, FV.pow)
 
-var rot_t := 0.0
 var og_sick := 1.0
-# overripe: once Overgrowth is armed there is nothing left to gain, so sitting on it has to cost. First a warning you can hear and
-# feel, then the outer plates go one by one. Its clock starts at the prize, never before, and a part shell is never touched (ChatGPT:
-# two clocks out of step could rob you just short of it)
-func _fever_rot(dt: float) -> void:
-	if FV.rot <= 0.0 or not alive or not victory.is_empty() or (not og_ready and rot_t < FV.rot) or plate_count() < 18:
-		rot_t = 0.0
-		return
-	var was := rot_t
-	rot_t += dt
-	if was < FV.rot - 1.0 and rot_t >= FV.rot - 1.0:
-		sfx.play("bio_snap", 0.7, 0.0, 0.8)
-		rumble(0.7, 0.3, 0.12)
-	if rot_t < FV.rot + FV.rot_every: return
-	rot_t -= FV.rot_every
-	for ri in [2, 1, 0]:
-		for si in range(RING_N[ri] - 1, -1, -1):
-			if rings[ri][si] != null and rings[ri][si].fly <= 0.0:
-				break_plate(ri, si)
-				rumble(0.5, 0.2, 0.06)
-				stats["rotted"] = int(stats.get("rotted", 0)) + 1
-				return
 
 # the payout counts up over the ship from the moment you let go, while the plates are still landing. It used to appear when the last one
 # was spent, a second and a half after the thrill
@@ -1468,8 +1388,7 @@ func _fever_cue() -> void:
 
 func _fever_tick(dt: float) -> void:
 	_fever_tally()
-	if FV.cue > 0.0: _fever_cue()
-	_fever_rot(dt)
+	_fever_cue()
 	if FV.has("hold"): heat = FV.hold      # pictures only
 	if alive: fv_band[mini(2, int(heat * 3.0))][0] += dt
 	fv_t -= dt
@@ -1480,9 +1399,9 @@ func _fever_tick(dt: float) -> void:
 		fv_t = 0.055
 	elif fv_q == 0 and fv_t < -0.6: fv_step = 0
 	# the pulse under it: from the first third up, quicker the sicker
-	if heat < 0.33 or not alive or drawn: fv_pulse = 0.0
+	if heat < 0.33 or not alive: fv_pulse = 0.0
 	else:
-		fv_pulse += dt / (lerpf(1.15, 0.5, (heat - 0.33) / 0.67) * (0.55 if rot_t > FV.rot - 2.0 and FV.rot > 0.0 else 1.0))
+		fv_pulse += dt / lerpf(1.15, 0.5, (heat - 0.33) / 0.67)
 		if fv_pulse >= 1.0:
 			fv_pulse = 0.0
 			sfx.play("tl_thud", lerpf(0.18, 0.42, heat), 0.0, 0.62)
@@ -1497,54 +1416,27 @@ func _fever_graft(bx: float, by: float, close: bool) -> void:
 	sfx.play("sx_armor_deflect", 0.85, 0.0, 1.45 + 0.04 * minf(streak, 10), 30)
 	rumble(0.8, 0.45, 0.09)
 	if KILLLOG: print("SHAVE %.3f" % t)
-	if FV.shave_look > 0.0: shv.append([atan2(by - pos.y, bx - pos.x), t])
-	else:
-		spark(bx, by, 7, Color.WHITE, 190.0)
-		part(bx, by, 0.0, 0.0, 0.12, 8.0, "bloom", Color.WHITE)
-
-# MOCKUP, waits for Pat's yes: what makes you hold one more stroke is seeing what the throw has become. Each time it grows a step (a
-# ring of plates filled, a third of the bar crossed) its real reach shows for a moment as a thin broken circle, then it is gone
-var rch_t := 0.0
-var rch_step := 0
-func throw_reach() -> float: return (50.0 + 4.0 * plate_count()) * (1.0 + FV.big * heat) * 1.05
-func _draw_reach(dt: float) -> void:
-	var n := plate_count()
-	var step := (0 if n < 6 else (1 if n < 18 else (2 if n < 36 else 3))) + int(heat * 3.0)
-	if step > rch_step and n >= 6: rch_t = 0.7
-	rch_step = step
-	rch_t = maxf(0.0, rch_t - dt)
-	if rch_t <= 0.0 or not alive: return
-	var u := 1.0 - rch_t / 0.7
-	var r := throw_reach() * (0.82 + 0.18 * minf(1.0, u * 4.0))
-	var al := 0.55 * minf(1.0, (1.0 - u) * 2.5)
-	var m := int(r * TAU / 14.0)
-	for i in m:
-		for j in 6:
-			var a := TAU * (i + j / 14.0) / m
-			draw_rect(Rect2((pos + Vector2(cos(a), sin(a)) * r).round(), Vector2.ONE), Color(C_REL, al))
+	shv.append([atan2(by - pos.y, bx - pos.x), t])
 
 var KILLLOG := OS.get_cmdline_user_args().has("--killlog")
 var shv: Array = []                    # close shaves being drawn: [angle, when]
 const SHV_T := 0.24
-# 1 = a pale crescent where the bullet passed (team's pick, for Pat's next flight), 2 = the whole ring flares, 0 = sparks only
+# a pale crescent where the bullet passed (team's pick)
 func _draw_shaves() -> void:
 	shv = shv.filter(func(q): return t - q[1] < SHV_T and t >= q[1])
 	for q in shv:
 		var u: float = (t - q[1]) / SHV_T
 		var al := 1.0 - u * u
 		var c := Color.WHITE.lerp(Color8(0x9f, 0xe6, 0xff), minf(1.0, u * 2.2)) * Color(1, 1, 1, 0.7 if menus != null and menus.soft_flash else 1.0)
-		if FV.shave_look < 1.5:
-			# short, only where the bullet crossed, in the ship's own pale cyan (Muse and ChatGPT: the first one smiled under the whole ship)
-			var r := 19.0 + 9.0 * sqrt(u)
-			for i in 49:
-				var k := (i - 24) / 24.0
-				var th := (1.0 - k * k) * 6.0 * (1.0 - 0.7 * u)
-				var a: float = q[0] + k * 0.62
-				for z in int(ceil(th)):
-					var p := pos + Vector2(cos(a), sin(a)) * (r - z)
-					draw_rect(Rect2(p.round(), Vector2.ONE), Color(c, al * (1.0 if z < 3 else 0.7)))
-		else:
-			for z in 5: hunter._px_arc(round(pos.x), round(pos.y), GRAZE_R + 4.0 + 18.0 * sqrt(u) - z, 1, Color(c, al * (1.0 - 0.18 * z)))
+		# short, only where the bullet crossed, in the ship's own pale cyan (Muse and ChatGPT: the first one smiled under the whole ship)
+		var r := 19.0 + 9.0 * sqrt(u)
+		for i in 49:
+			var k := (i - 24) / 24.0
+			var th := (1.0 - k * k) * 6.0 * (1.0 - 0.7 * u)
+			var a: float = q[0] + k * 0.62
+			for z in int(ceil(th)):
+				var p := pos + Vector2(cos(a), sin(a)) * (r - z)
+				draw_rect(Rect2(p.round(), Vector2.ONE), Color(c, al * (1.0 if z < 3 else 0.7)))
 
 # what a throw wipes turns to gold and flies to you: the scarier the wall, the richer the pour (Danmaku Unlimited's lesson; the game's
 # own coins, which a throw never used). At most 60 in the air a throw; past that they are worth more, not more of them
@@ -1674,9 +1566,6 @@ func _tick_player(dt: float) -> void:
 	var sp: float = SPEED * (weapons.focus_k() if focus else 1.0) * (1.0 - RING_WEIGHT * rings_started())
 	var vx := mv.x * sp
 	pos += mv * sp * dt
-	if surge_t > 0.0:
-		pos += surge_v * 520.0 * (surge_t / 0.32) * dt
-		surge_t = maxf(0.0, surge_t - dt)
 	pos.x = clampf(pos.x, -PAN + 10.0, W + PAN - 10.0)
 	pos.y = clampf(pos.y, 90.0, 626.0)
 	bank += (clampf(vx / 150.0, -1.0, 1.0) - bank) * minf(1.0, 11.0 * dt)
@@ -1695,15 +1584,11 @@ func _tick_player(dt: float) -> void:
 		rel_done = false
 	elif in_release and rel_held:
 		rel_held_t += dt
-		var may: bool = fever_on and FV.draw > 0.0 and plate_count() >= 6 and heat >= 0.2 and hang_t <= 0.0
-		drawn = may and not rel_done and rel_held_t >= HOLD_ALL and alive
-		if not rel_done and rel_held_t >= (HOLD_ALL + FV.draw if may else HOLD_ALL):
+		if not rel_done and rel_held_t >= HOLD_ALL:
 			rel_done = true
-			drawn = false
 			release(true)
 	elif not in_release and rel_held:
-		if not rel_done: release(drawn or (fever_on and rel_held_t >= HOLD_ALL))
-		drawn = false
+		if not rel_done: release(false)
 		rel_held = false
 
 func kill_player() -> void:
@@ -1713,8 +1598,6 @@ func kill_player() -> void:
 		return
 	if not alive or inv > 0.0 or guard_t > 0.0 or enter_t > 0.0 or not victory.is_empty(): return
 	if pilot != null: shots_at_death = shots.duplicate()
-	if drawn: stats["drawn_deaths"] = int(stats.get("drawn_deaths", 0)) + 1
-	drawn = false
 	alive = false
 	rumble(0.9, 1.0, 0.45)
 	sfx.play("sx_ship_destroyed", 1.05, 0.0)   # the music dip on a death is Muse's audio_cue("death") below
@@ -1733,7 +1616,6 @@ func kill_player() -> void:
 	chain_t = 0.0
 	streak = 0
 	streak_t = 0.0
-	carry_tier = 0
 	rel_held = false
 	weapons.reset_run()
 	# bullets clear only under a full white flash; heat never falls on a death (in Fever the sickness dies with the ship)
@@ -1886,7 +1768,7 @@ func ride() -> float:
 	return clampf((streak - 2) / 8.0, 0.0, 1.0) if ride_on and streak_t > 0.0 else 0.0
 
 func graze_r() -> float:
-	return (GRAZE_R if not fever_on else lerpf(FV.reach0, FV.reach1, plate_count() / 36.0)) + (7.0 if not fever_on else float(FV.reach)) * (ride() if not drawn else 1.0)
+	return (GRAZE_R if not fever_on else lerpf(FV.reach0, FV.reach1, plate_count() / 36.0)) + (7.0 if not fever_on else float(FV.reach)) * ride()
 
 func _draw_threads(dt: float) -> void:
 	for q in threads: q[3] += dt
@@ -1901,26 +1783,6 @@ func _draw_threads(dt: float) -> void:
 			var z := 3.0 if j == 0 else (2.0 if j < 3 else 1.0)
 			draw_rect(Rect2((p - Vector2(z, z) / 2.0).round(), Vector2(z, z)), Color(GRAFT_PINK[0] if j < 2 else GRAFT_PINK[1], 1.0 - j * 0.12))
 
-# THE CARRY (Fever): a throw made while riding does not end the ride. Gold, medals, grafts and home plates keep it alive, and while
-# it lives the gun stays at the level it was thrown from. FV.carry seconds at most; death ends it
-var carry_tier := 0
-var carry_end := 0.0
-func carrying() -> bool: return fever_on and carry_tier > 0 and streak_t > 0.0 and t < carry_end
-
-func carry_start(n: int) -> void:
-	if not fever_on or FV.carry <= 0.0 or n < 6 or ride() <= 0.0: return
-	var k: int = weapons.plate_tier()              # plates really worn, never a carried level
-	if carrying() and k < carry_tier: return       # a small second throw cannot renew a big one
-	carry_tier = k
-	carry_end = t + FV.carry
-	streak_t = STREAK_TIME
-	stats["carries"] = int(stats.get("carries", 0)) + 1
-
-func ride_feed(medal: bool) -> void:
-	if not carrying(): return
-	if medal: bump_streak()
-	else: streak_t = maxf(streak_t, STREAK_TIME)   # gold holds the ride, it never raises it
-
 func bump_streak() -> void:
 	streak += 1
 	streak_t = STREAK_TIME
@@ -1929,7 +1791,6 @@ func end_streak() -> void:
 	if streak >= 8: add_score(100.0 * streak * chain_mult())
 	streak = 0
 	streak_t = 0.0
-	carry_tier = 0
 
 func release(all: bool) -> void:
 	if not alive or enter_t > 0.0: return
@@ -1946,9 +1807,6 @@ func release(all: bool) -> void:
 			if list.size() > 0: break
 	if list.is_empty(): return
 	var n := list.size()
-	carry_start(n)
-	back_n = 0
-	rot_t = 0.0
 	cue_n = 0
 	var rk := n / 36.0
 	sfx.play("sx_release", 0.6 + 0.45 * rk, 0.02, 1.05 - 0.1 * rk)
@@ -1966,7 +1824,7 @@ func release(all: bool) -> void:
 	if fever_on:      # the chain is climbed by nerve, not by rings: a throw at 20% sick adds one, at 50% two, at 85% three
 		full = 0
 		for th in [0.2, 0.5, 0.85]: if heat >= th - 0.001: full += 1
-		full = mini(full, n / 6) if FV.back_chain <= 0.0 else 0      # nerve and plates both: tapping one plate off a sick shell climbed it for free
+		full = mini(full, n / 6)      # nerve and plates both: tapping one plate off a sick shell climbed it for free
 	if full > 0:
 		if not harvest_on or fever_on or boss != null: _chain_up(full, not (all and n == 36))
 	var hv = _hv_new(0 if boss != null or fever_on else full) if harvest_on else null
@@ -1981,7 +1839,7 @@ func release(all: bool) -> void:
 		s.y = gp.y
 		s.vx = cos(a) * 200.0
 		s.vy = sin(a) * 200.0 - 80.0
-		s.dmg = 4.0 * rel_mult * (1.0 + (FV.hit * hv.h if fever_on else 0.0))
+		s.dmg = 4.0 * rel_mult
 		if hv != null:
 			s.hv = hv
 			hv.left += 1
@@ -1998,10 +1856,6 @@ func release(all: bool) -> void:
 		hv.plates = n
 		hv.base = value * chain_mult()
 		hv.paid += add_score(value * hv.sick * chain_mult())
-		if FV.surge > 0.0 and all and n >= 24 and hv.h >= 0.6:
-			surge_t = 0.32
-			surge_v = in_move.normalized() if in_move.length() > 0.3 else Vector2.UP
-		if n >= 18 and hv.h >= 0.5: fire_hold = maxf(fire_hold, FV.pause)
 		if og: strain_add(1.0)
 		elif n >= 18: strain_add(0.25)
 		heat = maxf(heat_floor(), heat - FV.cure * n)
@@ -2015,7 +1869,7 @@ func release(all: bool) -> void:
 	if fever_on: fv_live.append(hv)
 	if hv != null: hv.left += 1            # the wave counts as one more plate, so its last bullets are in the payout
 	rel_waves.append({"a": 0.0, "R": R, "halo": n >= 6, "hv": hv})
-	guard_t = maxf(guard_t, 0.35 if not fever_on else (0.1 + 0.25 * minf(1.0, n / 12.0) if og or FV.ring_red > 0.0 else 0.12))      # one plate is not a whole shield
+	guard_t = maxf(guard_t, 0.35 if not fever_on else (0.1 + 0.25 * minf(1.0, n / 12.0) if og else 0.12))      # one plate is not a whole shield
 	# as strong as the HTML (Pat's note Dec 18 6:19 PM: "very toned down"): the screen bends round a shockwave,
 	# a gold blast disc under the ring, a glow left at its full reach, a shake and a hit stop that grow with the plates
 	shock(pos.x, pos.y, 0.5 + n / 30.0, 0.5 + n / 60.0)
@@ -2166,21 +2020,16 @@ void fragment() {
 	mat.set_shader_parameter("aspect", W / H)
 
 var guard_t := 0.0
-var surge_t := 0.0
-var surge_v := Vector2.ZERO
 
 func _halo_sweep(x: float, y: float, r: float, hv = null) -> void:
-	var caught := 0
 	var keep: Array[Shot] = []
 	for b in shots:
-		if (b.x - x) * (b.x - x) + (b.y - y) * (b.y - y) < r * r and not (b.red and fever_on and hv != null and FV.ring_red <= 0.0):
+		if (b.x - x) * (b.x - x) + (b.y - y) * (b.y - y) < r * r and not (b.red and fever_on and hv != null):
 			spark(b.x, b.y, 2, Color8(0xff, 0x80, 0x80) if b.red else Color8(0xff, 0xc4, 0xdc), 60.0)
-			if fever_on and hv != null:      # a bullet is a plate or it is gold, never both
-				if _catch_back(b, hv): caught += 1
-				else: _fever_coin(b, hv)
+			if fever_on and hv != null: _fever_coin(b, hv)
 		else: keep.append(b)
 	stats["wiped"] = int(stats.get("wiped", 0)) + shots.size() - keep.size()
-	if fever_on and hv != null: _fever_wiped(shots.size() - keep.size() - caught, hv)
+	if fever_on and hv != null: _fever_wiped(shots.size() - keep.size(), hv)
 	shots = keep
 
 func _tick_og(dt: float) -> void:
@@ -2384,7 +2233,7 @@ func _hud_backs() -> void:
 	draw_set_transform(Vector2.ZERO)
 	_hud_back(6, 14, f.get_string_size(str(score), HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x, 9)
 	_hud_back(6, 26, 110.0, 7)
-	for y in ([22, 32] if fever_on and FV.medals == 0.0 else [22, 32, 42]): _hud_back(W - 66, y, 58.0 if y == 22 else 42.0, 6)
+	for y in ([22, 32] if fever_on else [22, 32, 42]): _hud_back(W - 66, y, 58.0 if y == 22 else 42.0, 6)
 	if boss != null and not boss.gone and not (boss.dead and not boss.dying):
 		_hud_back(70, 40, f.get_string_size(str(boss.d.get("name", "")), HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x, 7)
 	var nm: String = str(atk_done.name) if not atk_done.is_empty() else (str(atk.name) if not atk.is_empty() and boss != null and not boss.dead else "")
@@ -2476,7 +2325,6 @@ func damage(f: Foe, d: float) -> void:
 		var dist := Vector2(f.x, f.y).distance_to(pos)
 		var pb: float = weapons.pb(dist)   # SHEAR's close kills pay more and reach further
 		var paid := add_score(f.value * pb * chain_mult() * _hv_mult(f))
-		var banked: bool = fever_on and FV.medals == 0.0
 		var bk: float = minf(3.0, _hv.sick) if fever_on and _hv != null else 1.0
 		if _hv != null:
 			var plain: float = paid / _hv_mult(f)
@@ -2484,7 +2332,7 @@ func damage(f: Foe, d: float) -> void:
 			for c in [16, 8, 4]: _hv["k%d" % c] += plain * (1.0 if part_of else float(mini(c, 1 << mini(_hv.n, 8))))
 			_hv_kill(f, paid)
 		else:
-			var full: int = paid + (int(FV.medal_pay) * _buds_of(f) if banked and f != boss else 0)
+			var full: int = paid + (int(FV.medal_pay) * _buds_of(f) if fever_on and f != boss else 0)
 			if f.big or f == boss or paid >= 500:
 				# Fever: a pack shot down together is one number that grows, not a pile of them
 				if fever_on and kill_pop != null and popups.has(kill_pop) and t - kill_at < 0.35 and Vector2(f.x, f.y).distance_to(kill_p) < 70.0:
@@ -2497,7 +2345,6 @@ func damage(f: Foe, d: float) -> void:
 					kill_sum = full
 				kill_at = t
 				kill_p = Vector2(f.x, f.y)
-		var m0: int = medals.size()      # before the wipe drops its own, so a sick throw is paid on those too
 		if f.form != null:
 			f.form.k += 1
 			if f.form.k >= f.form.n:
@@ -2505,15 +2352,13 @@ func damage(f: Foe, d: float) -> void:
 				stats.wipes += 1
 				var wn := mini(6, 2 + (int(f.form.n) >> 1))
 				if fever_on and _hv != null: _hv.paid += wp      # the throw's number counts the wipe it made
-				if banked: wp += pickups.bank_medals(wn, bk)
+				if fever_on: wp += pickups.bank_medals(wn, bk)
 				else: drop_medals(f.x, f.y, wn)   # and it pays its medals
 				popup(f.x - 40.0, f.y - 16.0, "WIPE " + str(wp), C_GOLD)
 		if f != boss:   # a boss sheds its 22 when it finally comes apart (its family file)
 			var nb := _buds_of(f)
-			if banked: pickups.bank_medals(nb, bk)
+			if fever_on: pickups.bank_medals(nb, bk)
 			else: drop_medals(f.x, f.y, nb, f.bud_spd if f.bud_spd > 0.0 else 110.0)
-			if fever_on and _hv != null:      # medals shaken loose by a sick throw keep its worth: throw, then dive for the gold
-				for i in range(m0, medals.size()): medals[i]["k"] = minf(3.0, _hv.sick)
 		if not fever_on: heat = minf(1.0, heat + 0.002)
 		# point blank drops slow pink seeds to graft
 		var drops := 3 if dist < 48.0 else (2 if dist < 80.0 else 0)
@@ -2547,7 +2392,7 @@ func _tick_shots(dt: float) -> void:
 	var py: float = pos.y
 	var pearl: bool = weapons.idx == 4
 	for b in shots:
-		if b.hw == 0.0 and b.fig == null and b.wait <= 0.0 and b.acc == 0.0 and b.life > dt and b.hx == null and b.wv == 0.0 and b.go_t <= 0.0 and b.av == 0.0 and b.pop <= 0.0 and not (b.red and pearl):
+		if b.fig == null and b.wait <= 0.0 and b.acc == 0.0 and b.life > dt and b.go_t <= 0.0 and b.av == 0.0 and b.pop <= 0.0 and not (b.red and pearl):
 			var nx: float = b.x + b.vx * dt
 			var ny: float = b.y + b.vy * dt
 			var ddx: float = nx - px
@@ -2559,22 +2404,14 @@ func _tick_shots(dt: float) -> void:
 				b.life -= dt
 				if nx > -PAN - 30.0 and nx < W + PAN + 30.0 and ny > -60.0 and ny < H + 40.0: keep.append(b)
 				continue
-		if b.wait > 0.0 and b.hw == 0.0 and b.hx == null and b.fig == null:
+		if b.wait > 0.0 and b.fig == null:
 			b.wait -= dt
 			b.x += b.vx * dt * 0.15
 			b.y += b.vy * dt * 0.15
 			keep.append(b)
 			continue
 		b.age += dt
-		if b.hx != null:
-			# the corkscrew: runs out along its heading while it twists round that line, the twist growing
-			var h: Dictionary = b.hx
-			h.d += h.sp * dt
-			var amp: float = minf(13.0, h.d * 0.3)
-			var o: float = sin(h.d / 15.0 + h.ph) * amp
-			b.x = h.ox + cos(h.a) * h.d - sin(h.a) * o
-			b.y = h.oy + sin(h.a) * h.d + cos(h.a) * o
-		elif b.fig != null:
+		if b.fig != null:
 			var F: Dictionary = b.fig
 			if F.at != sim_n:                  # the first of its bullets moves the whole figure
 				F.at = sim_n
@@ -2587,21 +2424,10 @@ func _tick_shots(dt: float) -> void:
 			b.x = nx
 			b.y = ny
 			b.face = b.ff + F.rot
-		elif b.hw != 0.0:
-			var ph: float = b.ha + b.hw * b.age
-			var gr: float = 1.0 if b.hgr <= 0.0 else smoothstep(0.0, b.hgr, b.age)
-			b.x = b.hcx + b.hvx * b.age + b.hr * gr * sin(ph)
-			b.vx = b.hvx + b.hr * gr * b.hw * cos(ph)
-			if b.hk != 0.0:
-				b.face = atan2(b.vy, b.hvx - b.hr * gr * b.hk * cos(ph))
-				if b.hgr <= 0.0: b.wt = pow(absf(sin(ph)), 1.4)      # it swells round the bend and thins to cross
-				b.r = lerpf(2.8, 4.4, b.wt)
-			b.y += b.vy * dt
 		else:
-			if b.acc != 0.0 or b.wv != 0.0 or b.go_t > 0.0 or b.av != 0.0:
+			if b.acc != 0.0 or b.go_t > 0.0 or b.av != 0.0:
 				var sp := Vector2(b.vx, b.vy).length()
 				var a := atan2(b.vy, b.vx) if sp > 0.01 else PI / 2.0
-				if b.wv != 0.0: a += cos(b.age * b.wf) * b.wv * dt
 				if b.av != 0.0 and b.age < b.av_t: a += b.av * dt
 				if b.go_t > 0.0 and b.age >= b.go_t:
 					b.go_t = 0.0
@@ -2621,7 +2447,7 @@ func _tick_shots(dt: float) -> void:
 		var inside_field := b.x > -PAN - 30.0 and b.x < W + PAN + 30.0 and b.y > -60.0 and b.y < H + 40.0
 		if not inside_field: continue
 		if b.life <= 0.0:
-			if b.ext < 20 and (b.vx != 0.0 or b.vy != 0.0 or b.hx != null):
+			if b.ext < 20 and (b.vx != 0.0 or b.vy != 0.0):
 				b.ext += 1
 				b.life += 2.0
 			else: continue
@@ -2668,22 +2494,18 @@ func _tick_shots(dt: float) -> void:
 			# a pink seed grafts at its closest pass inside the ring: the first step it moves 0.5 farther out
 			# the ring you see is the ring that catches: it opens while you ride a stroke (until Dec 22 6:45 PM only the drawing did)
 			var gr := graze_r()
-			if surge_t > 0.0:      # no food on the way out
-				keep.append(b)
-				continue
 			if b.inside:                  # a sated shell has had its graze from this one
 				keep.append(b)
 				continue
 			if d < gr and b.dmin >= gr: graze_flash = 1.0
 			if d < b.dmin: b.dmin = d
 			elif b.dmin < gr and d >= b.dmin + 0.5 and (not fever_on or d < gr + 20.0):      # Fever: the ring opens after a throw, and must not reach back for what already went by
-				var close: bool = fever_on and (b.dmin < SHAVE_R or drawn)
-				if close and drawn: stats["draw_n"] = int(stats.get("draw_n", 0)) + 1
+				var close: bool = fever_on and b.dmin < SHAVE_R
 				shaving = close                    # a close shave is its own ring and knock, not a graft with something on top
 				if add_plate(b.x, b.y):
 					if fever_on:
 						if close and FV.shave_n > 1: add_plate(b.x, b.y, false)
-						if FV.size > 0.0 and b.look in [40, 41]:
+						if b.look in [40, 41]:      # Pat's idea, Dec 23: a big bullet grafts 2 plates, a giant 3
 							for z in b.look - 39: add_plate(b.x, b.y, false)
 						_fever_graft(b.x, b.y, close)
 					shaving = false
@@ -2694,7 +2516,7 @@ func _tick_shots(dt: float) -> void:
 				# glint streaks into the heart, and it pays a buzz that climbs 60 a time up to 600 while you keep at it
 				weapons.on_graft(b.x, b.y)
 				buzz(b.x, b.y)
-				if fever_on and FV.sated > 0.0:
+				if fever_on:
 					b.inside = true
 					keep.append(b)
 				continue
@@ -2732,27 +2554,8 @@ func _route_dump() -> void:
 func _back_room(hv) -> int:
 	return int(hv.plates * FV.back * hv.h + 0.0001) - int(hv.get("home", 0))      # rounded down: one tapped plate must never pay for itself
 
-# pink wiped close to you does not turn to gold, it turns to armour: it hangs where it was, bone now, and then comes in like any plate
-func _catch_back(b: Shot, hv) -> bool:
-	if FV.near <= 0.0 or b.red or not alive or _back_room(hv) <= 0: return false
-	var dx := b.x - pos.x
-	var dy := b.y - pos.y
-	var d := sqrt(dx * dx + dy * dy)
-	if d > FV.near: return false
-	hv["home"] = int(hv.get("home", 0)) + 1
-	var s := Shard.new()
-	s.x = b.x
-	s.y = b.y
-	s.home = true
-	s.t = -0.22 - 0.045 * (int(hv.home) - 1)      # it stops dead where it was, already bone, while the wave goes by; then they come in one after another, a run of notes
-	s.vx = 0.0
-	s.vy = 0.0
-	homing.append(s)
-	stats["caught_back"] = int(stats.get("caught_back", 0)) + 1
-	return true
-
 func _send_home(s: Shard, f: Foe) -> void:
-	if FV.home <= 0.0 or s.hv == null: return
+	if s.hv == null: return
 	var room: int = _back_room(s.hv)
 	var n: int = mini(room, 1 if not f.big else 3)
 	if n <= 0: return
@@ -2775,10 +2578,9 @@ func _send_home(s: Shard, f: Foe) -> void:
 	s.hv = null
 
 var homing: Array[Shard] = []
-var back_n := 0                        # plates returned since the last throw
 func _plate_home(s: Shard, dt: float) -> bool:
 	if not alive or not victory.is_empty(): return false
-	if s.t < 0.0: return true      # still hanging, even right on top of you
+	if s.t < 0.0: return true      # the second and third of a bunch set off a beat behind the first
 	var dx := pos.x - s.x
 	var dy := pos.y - s.y
 	var d := maxf(1.0, sqrt(dx * dx + dy * dy))
@@ -2790,12 +2592,8 @@ func _plate_home(s: Shard, dt: float) -> bool:
 	s.y += s.vy * dt
 	if d > 20.0: return s.life > 0.0
 	if add_plate(s.x, s.y, false):
-		heat = minf(1.0, heat + FV.graft * FV.home_sick)
+		heat = minf(1.0, heat + FV.graft)
 		stats["came_home"] = int(stats.get("came_home", 0)) + 1
-		back_n += 1
-		if FV.back_chain > 0.0 and back_n % int(FV.back_chain) == 0:
-			_chain_up(1, true)
-			chain_t = CHAIN_TIME
 	else: buzz(s.x, s.y)      # no slot left: worth what any graft on a full shell is
 	return false
 
@@ -2836,7 +2634,7 @@ func _tick_shards(dt: float) -> void:
 				_hv = s.hv
 				if f.hit_at.is_valid(): f.hit_at.call(f, s.x, s.y, s.dmg)
 				var dm: float = s.dmg
-				if fever_on and boss != null and (boss.d.get("name", "") == "OSSUARY" or (FV.adm > 0.0 and boss.d.get("name", "") == "THE PALE ADMIRAL")) and (f == boss or f.parent != null) and FV.skip > 0.0 and s.hv != null:
+				if fever_on and boss != null and boss.d.get("name", "") in ["OSSUARY", "THE PALE ADMIRAL"] and (f == boss or f.parent != null) and s.hv != null:
 					var took: Dictionary = s.hv.get_or_add("took", {})
 					dm = clampf(FV.skip * f.hp0 - float(took.get(f, 0.0)), 0.0, dm)
 					took[f] = float(took.get(f, 0.0)) + dm
@@ -2867,7 +2665,6 @@ func fire(x: float, y: float, a: float, spd: float, red: bool, look: int = -1) -
 		cap_shots += 1
 		return null
 	if fire_hold > 0.0 and not _rec_firing: return null   # the boss's next volley is the recovery phrase instead (B4)
-	if fever_on and not red and look == 0 and boss == null and FV.quiet > 0.0 and t < stage.hand_till: return null
 	var b := Shot.new()
 	var s := spd * (1.0 + (0.28 if not fever_on else float(FV.speed)) * heat)
 	b.x = x
@@ -2894,7 +2691,7 @@ func fire(x: float, y: float, a: float, spd: float, red: bool, look: int = -1) -
 		b.look = look
 	else:
 		b.look = 1 if spd >= 150.0 else (2 if spd <= 76.0 else 0)
-	if fever_on and FV.fair > 0.0 and alive and s > 1.0:
+	if fever_on and alive and s > 1.0:
 		# one volley shares one wait, so a fan or a spear fired at point blank keeps its shape
 		var q := Vector2(x, y)
 		if pb_n != sim_n or q.distance_squared_to(pb_p) > 1600.0:
@@ -3125,7 +2922,6 @@ func _danger(p: Vector2) -> float:
 # clock. Any throw ends it at once and brings the song back with it; left alone it lets go by itself. Pays nothing.
 var hang_t := 0.0
 var hang_k := 1.0
-var hang_on := not OS.get_cmdline_user_args().has("--nohang")
 const HANG_SLOW := 0.06
 
 func shot_speed() -> float:
@@ -3146,7 +2942,7 @@ func hit_mod(f, soft: bool = false) -> Color:
 var hang_cb: Callable                 # the encounter that owns this hang hears how it ended (thrown or let go)
 
 func hang(secs: float, done: Callable = Callable()) -> void:
-	if not hang_on or show != null or not alive:
+	if show != null or not alive:
 		if done.is_valid(): done.call(false)
 		return
 	hang_t = secs
@@ -3224,7 +3020,7 @@ func _check(name: String, ok: bool) -> void:
 	if not ok: _fails += 1
 
 func _reset() -> void:
-	surge_t = 0.0; mercy_t = 0.0; carry_tier = 0; carry_end = 0.0; kill_pop = null; kill_at = -9.0
+	mercy_t = 0.0; kill_pop = null; kill_at = -9.0
 	shots.clear(); foes.clear(); bolts.clear(); shards.clear(); lasers.clear(); parts.clear(); cores.clear()
 	if blasts != null: blasts.clear()
 	medals.clear(); coins.clear(); pickups.coin_n = 0; medal_lv = 0; mrng.seed = 1789; popups.clear(); fire_hold = 0.0; atk = {}; atk_done = {}; atk_log = []; rec_t = -1.0; _boss_seen = null; _boss_paid = false; last_boss_bonus = 0
@@ -3234,7 +3030,7 @@ func _reset() -> void:
 	dim = 0.0; shake = 0.0; boss = null; plate = {}
 	for i in 3: rings[i].fill(null)
 	pos = START; alive = true; inv = 0.0; enter_t = 0.0; lives = LIVES; score = 0; extra_i = 0; chain = 0; streak = 0
-	heat = 0.0; strain = 0.0; rot_t = 0.0; fv_live.clear(); cue_n = 0; homing.clear(); drawn = false; stage.sour_n = 0; stage.hand_till = -1.0; shell_k = 1.0; stage.enabled = false
+	heat = 0.0; strain = 0.0; fv_live.clear(); cue_n = 0; homing.clear(); stage.sour_n = 0; shell_k = 1.0; stage.enabled = false
 	og_fx = {}; og_waves.clear(); og_ready = false; full_t = 0.0; victory = {}; rel_waves.clear(); guard_t = 0.0
 	rel_halos.clear(); shocks.clear(); stop_t = 0.0
 	buzz_n = 0; buzz_t = 0.0; buzz_bank = 0.0
@@ -3408,22 +3204,9 @@ func _run_fixtures() -> void:
 	_check("Fever: a throw cures by the plates thrown, time alone changes nothing", absf(h0 - 0.5) < 0.001 and absf(heat - (0.5 - 10.0 * FV.cure)) < 0.001)
 	_reset(); heat = 0.7; inv = 0.0; guard_t = 0.0; kill_player()
 	_check("Fever: a death is a clean ship", heat == 0.0)
-	FV.rot = 2.0
-	_reset(); for i in 35: add_plate(pos.x - 30.0, pos.y)
-	heat = 1.0; for i in 1000: sim(STEP)
-	var part_ok := plate_count() == 35
-	add_plate(pos.x - 30.0, pos.y)
-	var at := 0.0
-	while not og_ready and at < 6.0: sim(STEP); at += STEP
-	var armed := plate_count() == 36 and og_ready
-	var hold_s := 0.0
-	while plate_count() == 36 and hold_s < 6.0: sim(STEP); hold_s += STEP
-	_check("Fever: overripe starts only after Overgrowth is armed, 2 s later, and never on a part shell", part_ok and armed and hold_s > 1.9 and hold_s < 2.8)
-	FV.rot = 0.0
 	heat = 1.0; stage.sour_n = 0; var reds := []
 	for v in 4: reds.append([0, 1, 2].filter(func(j): return stage.sour(j, 3)).size())
 	heat = 0.1; var clean := [0, 1, 2].filter(func(j): return stage.sour(j, 3)).size()
-	FV.near = 0.0
 	# the systems are one: sickness climbs the chain, a wiped bullet comes home as gold, a lost plate takes its sickness along
 	_reset(); for i in 24: add_plate(pos.x - 30.0, pos.y)
 	heat = 0.6; chain = 0
@@ -3447,19 +3230,7 @@ func _run_fixtures() -> void:
 	_reset(); for i in 20: add_plate(pos.x - 30.0, pos.y)
 	heat = 0.5; chain = 0; release(false)
 	_check("Fever: a two-plate tap off a sick shell does not climb the chain", chain == 0)
-	# the carry
-	var car := []; FV.carry = 5.0
-	for ridden in [0, 10]:
-		_reset(); for i in 36: add_plate(pos.x - 30.0, pos.y)
-		streak = ridden; streak_t = STREAK_TIME if ridden > 0 else 0.0
-		release(true); sim(STEP); car.append(weapons.tier())
-	for i in 40: ride_feed(false); sim(STEP)
-	car.append(weapons.tier())
-	for i in int(5.0 / STEP): ride_feed(false); sim(STEP)
-	car.append(weapons.tier())
-	FV.carry = 0.0
-	_check("Fever: a throw made riding keeps its gun while gold feeds it, 5 s at most (%s)" % [car], car == [0, 3, 3, 0])
-	# plates come home, and the draw
+	# plates come home
 	var home_n := []
 	for sick in [0.0, 0.8]:
 		_reset(); for i in 24: add_plate(pos.x - 30.0, pos.y)
@@ -3471,16 +3242,6 @@ func _run_fixtures() -> void:
 		release(true); var h1 := heat
 		for i in 500: sim(STEP)
 		home_n.append([plate_count(), fv_live.size()])
-	FV.near = 70.0
-	var cb_n := []
-	for far in [false, true]:
-		_reset(); for i in 24: add_plate(pos.x - 30.0, pos.y)
-		heat = 0.5
-		for i in 20: fire(pos.x - 40.0 + i * 4.0, pos.y - (110.0 if far else 45.0), -PI / 2.0, 1.0, false, 0)
-		release(true)
-		for i in 300: sim(STEP)
-		cb_n.append(plate_count())
-	_check("Fever: pink wiped close by comes back as plates, a share of them at half sick, far pink never (%s)" % [cb_n], cb_n == [int(round(24 * FV.back * 0.5)), 0])
 	# pink and red (Dec 23): a full shell eats no more, a ring leaves red flying, Overgrowth does not, a blade takes three plates
 	var pr := []
 	_reset(); for i in 36: add_plate(pos.x - 30.0, pos.y)
@@ -3498,15 +3259,10 @@ func _run_fixtures() -> void:
 	for i in 160: sim(STEP)
 	pr.append(36 - plate_count())
 	_check("Fever: a full shell is sated, a ring spares red, Overgrowth takes all, a blade takes three (%s)" % [pr], pr == [1, 1, 0, 3])
-	# no medals: the same points at once, nothing on the screen, and the switch brings them back
-	var md := []
-	for on in [0.0, 1.0]:
-		_reset(); FV.medals = on
-		var s0: float = score
-		drop_medals(180.0, 200.0, 4)
-		md.append([medals.size(), int(score - s0)])
-	FV.medals = 0.0; _reset()
-	_check("Fever: a kill pays its medals at once and drops none (%s)" % [md], md == [[0, int(4 * FV.medal_pay)], [4, 0]])
+	# no medals: the same points at once, nothing on the screen
+	_reset(); var paid0: float = score
+	drop_medals(180.0, 200.0, 4)
+	_check("Fever: a kill pays its medals at once and drops none", medals.is_empty() and int(score - paid0) == int(4 * FV.medal_pay))
 	# and each event credits once: a formation wiped by a sick throw, a boss part, a boss coming apart (its 22 never took the sick bonus)
 	var close_n := []
 	for far in [30.0, 200.0]:
@@ -3517,16 +3273,6 @@ func _run_fixtures() -> void:
 			if not alive and hit_at < 0.0: hit_at = i * STEP
 		close_n.append(snappedf(hit_at, 0.05))
 	_check("Fever: a dart fired in your face takes 0.4 s or more to hurt, one from afar is as it was (%s)" % [close_n], close_n[0] >= 0.4 and close_n[0] < 0.7 and close_n[1] > 0.6 and close_n[1] < 0.85)
-	var hang := []
-	_reset(); for i in 24: add_plate(pos.x - 30.0, pos.y)
-	heat = 1.0
-	for i in 8: fire(pos.x - 14.0 + i * 4.0, pos.y - 12.0, -PI / 2.0, 1.0, false, 0)
-	release(true)
-	for i in 8: sim(STEP)
-	hang.append(plate_count())
-	for i in 200: sim(STEP)
-	hang.append(plate_count())
-	_check("Fever: a caught bullet hangs a moment even right on top of you (%s)" % [hang], hang == [0, 8])
 	var ev := []
 	for kind in ["wipe", "part", "boss"]:
 		_reset(); heat = 1.0; _hv = _hv_new(0) if kind != "boss" else null
@@ -3562,17 +3308,6 @@ func _run_fixtures() -> void:
 	guard_t = 0.0; inv = 0.0; kill_player()
 	_check("Fever: one tapped plate pays nothing back, and a death takes the plates still flying (%d, %d)" % [tap, _back_room(dead_hv)], tap == 0 and not alive and _back_room(dead_hv) <= 0)
 	_check("Fever: plates that kill come home from a sick throw, never from a clean one (%s)" % [home_n], home_n[0][0] == 0 and home_n[1][0] >= 4 and home_n[1][0] <= 10 and home_n[1][1] == 0)
-	var draws := []; FV.draw = 1.2
-	for hold_for in [0.5, 1.2, 3.0]:
-		_reset(); for i in 18: add_plate(pos.x - 30.0, pos.y)
-		heat = 0.5; var r0: int = stats.releases; in_release = true; var gone := 0.0
-		for i in int(3.2 / STEP):
-			if i * STEP >= hold_for: in_release = false
-			sim(STEP)
-			if stats.releases > r0 and gone == 0.0: gone = i * STEP
-		draws.append(snappedf(gone, 0.1))
-	in_release = false; FV.draw = 0.0
-	_check("Fever: a drawn throw flies when you let go, by itself at 1.6 s (%s)" % [draws], str(draws) == "[0.5, 1.2, 1.6]")
 	_reset(); for i in 6: add_plate(pos.x - 30.0, pos.y)
 	heat = 0.15; for i in 40: sim(STEP)
 	break_plate(0, 0)
@@ -4199,46 +3934,32 @@ func _draw_shots() -> void:
 		else: draw_texture_rect_region(sheet, rc, it[0])
 
 # the storm's big slow bullets (family/gunshipStorm.gd), 26 and 44 px, painted once in the bullets' own pinks at the same pixel size.
-# FV.big_look: 0 the spoked eye of v24-26 (Pat: "kinda ugly, look like a peppermint"), 1 pearl, 2 halo, 3 cell, 4 ember
-const BIG_C := [Color8(74, 12, 44), Color8(122, 28, 78), Color8(172, 62, 122), Color8(234, 138, 184), Color8(255, 196, 222), Color8(255, 242, 249)]
+# FV.big_look: 2 halo, the game's own; 3 cell, kept for a later stage
 const BIG_G := [Color8(58, 8, 36), Color8(92, 16, 58), Color8(130, 30, 84), Color8(170, 48, 112), Color8(208, 76, 142), Color8(238, 116, 172), Color8(252, 160, 202), Color8(255, 204, 228), Color8(255, 242, 249)]
 func _big_px(v: int, u: float, o: Vector2, f: int, R: float) -> Color:
 	# u 0 centre .. 1 edge
+	if v == 3:                              # cell: a thin skin, see-through flesh, a white nucleus that floats off centre
+		if u > 1.0 - 1.2 / R: return BIG_G[2]
+		if u > 1.0 - 2.6 / R: return BIG_G[7]
+		var nu := (o / R - Vector2(-0.16 + 0.06 * [0, 1, 0, -1][f], -0.12 + 0.06 * [-1, 0, 1, 0][f])).length()
+		if nu < 0.27: return BIG_G[8]
+		if nu < 0.36: return BIG_G[6]
+		if nu < 0.44: return BIG_G[4]
+		var c: Color = BIG_G[4 if u > 0.80 else (3 if u > 0.62 else 2)]
+		c.a = 0.84
+		return c
 	var bre: float = [0.0, 0.5, 1.0, 0.5][f]
-	match v:
-		1:                                  # pearl: a lit ball, the round seed grown up
-			if u > 1.0 - 1.3 / R: return BIG_G[0]
-			var z := sqrt(maxf(0.0, 1.0 - u * u))
-			var l := (-o.x * 0.5 - o.y * 0.6) / R + z * 0.62
-			if (o / R - Vector2(-0.34, -0.38)).length() < 0.15 + 0.02 * bre: return BIG_G[8]
-			return BIG_G[clampi(int(1.6 + 6.0 * l), 1, 7)]
-		2:                                  # halo: a ring of light with dark inside it, a spark in the middle
-			var q := absf(u - 0.74) * R
-			if u > 1.0 - 1.1 / R: return BIG_G[1]
-			if q < 0.09 * R + 0.4: return BIG_G[8]
-			if q < 0.15 * R + 0.6: return BIG_G[6]
-			if q < 0.22 * R + 0.8: return BIG_G[4]
-			if u < 0.13 + 0.05 * bre: return BIG_G[8]
-			if u < 0.22 + 0.05 * bre: return BIG_G[5]
-			var c: Color = BIG_G[1]
-			c.a = 0.62
-			return c
-		3:                                  # cell: a thin skin, see-through flesh, a white nucleus that floats off centre
-			if u > 1.0 - 1.2 / R: return BIG_G[2]
-			if u > 1.0 - 2.6 / R: return BIG_G[7]
-			var nu := (o / R - Vector2(-0.16 + 0.06 * [0, 1, 0, -1][f], -0.12 + 0.06 * [-1, 0, 1, 0][f])).length()
-			if nu < 0.27: return BIG_G[8]
-			if nu < 0.36: return BIG_G[6]
-			if nu < 0.44: return BIG_G[4]
-			var c: Color = BIG_G[4 if u > 0.80 else (3 if u > 0.62 else 2)]
-			c.a = 0.84
-			return c
-	# ember: a hot core that cools to a ragged, living edge
-	var a := o.angle()
-	var rag := 0.05 * sin(a * 5.0 + f * 1.5) + 0.035 * sin(a * 8.0 - f * 1.5 + 1.0)
-	var w := u + rag + 0.06
-	if w > 1.0: return Color(0, 0, 0, 0)
-	return BIG_G[clampi(int(8.99 - 8.4 * pow(clampf((w - 0.22 - 0.03 * bre) / 0.78, 0.0, 1.0), 0.8)), 0, 8)]
+	# halo: a ring of light with dark inside it, a spark in the middle
+	var q := absf(u - 0.74) * R
+	if u > 1.0 - 1.1 / R: return BIG_G[1]
+	if q < 0.09 * R + 0.4: return BIG_G[8]
+	if q < 0.15 * R + 0.6: return BIG_G[6]
+	if q < 0.22 * R + 0.8: return BIG_G[4]
+	if u < 0.13 + 0.05 * bre: return BIG_G[8]
+	if u < 0.22 + 0.05 * bre: return BIG_G[5]
+	var c: Color = BIG_G[1]
+	c.a = 0.62
+	return c
 
 func _big_key(lk: int, f: int) -> String:
 	var k := "pb_big%d_%d" % [lk, f]
@@ -4246,27 +3967,13 @@ func _big_key(lk: int, f: int) -> String:
 	var R := 13.0 if lk == 40 else 22.0
 	var n := int(R) * 2 + 1
 	var im := Image.create(n * 2, n * 2, false, Image.FORMAT_RGBA8)
-	var spokes := 5.0 if lk == 40 else 7.0
-	var core := R * (0.36 + 0.05 * absf(f - 1.5))
 	var v := int(FV.big_look)
 	for y in n:
 		for x in n:
 			var o := Vector2(x - R, y - R)
 			var d := o.length()
 			if d > R + 0.2: continue
-			if v > 0:
-				im.fill_rect(Rect2i(x * 2, y * 2, 2, 2), _big_px(v, d / R, o, f, R))
-				continue
-			var lit := (o.x + o.y) / R < -0.35          # light from the upper left, as on every seed
-			var c := 3
-			if d > R - 1.4: c = 0
-			elif d > R * 0.72:
-				var q := fposmod(o.angle() / TAU * spokes + f * 0.25, 1.0)
-				c = 3 if q < 0.22 else (2 if lit else 1)
-			elif d > R * 0.72 - 1.2: c = 4 if lit else 2
-			elif d < core: c = 5
-			elif d < core + R * 0.13: c = 4
-			im.fill_rect(Rect2i(x * 2, y * 2, 2, 2), BIG_C[c])
+			im.fill_rect(Rect2i(x * 2, y * 2, 2, 2), _big_px(v, d / R, o, f, R))
 	tex[k] = ImageTexture.create_from_image(im)
 	dims[k] = {"w": float(n), "h": float(n)}
 	return k
@@ -4554,7 +4261,6 @@ func _draw() -> void:
 	if fever_on:
 		for s in shards: if s.home: _draw_shard(s)      # over the gold, the medals and the numbers; only enemy bullets are above them
 	_draw_threads(get_process_delta_time())
-	if fever_on and FV.show > 0.0: _draw_reach(get_process_delta_time())
 	if not shv.is_empty(): _draw_shaves()
 	# enemy bullets last: always the brightest thing on screen
 	# each shot's bold dark rim is its own shape grown two art pixels (the HTML ink rim, Pat's note Dec 18), drawn
@@ -4592,7 +4298,7 @@ func _draw() -> void:
 	_hud_txt(font, Vector2(W - 66, 22), "FEVER  x%.1f" % (fever_mult() if fever_on else heat_score()), 7, C_HUD)
 	_draw_wisps()
 	_hud_txt(font, Vector2(W - 66, 32), "GUN LV %d" % weapons.tier(), 7, Color(C_HUD, 0.8))
-	if not fever_on or FV.medals != 0.0: _hud_txt(font, Vector2(W - 66, 42), "MEDAL %d" % pickups.BUD_V[medal_lv], 7, Color(C_GOLD, 0.8))
+	if not fever_on: _hud_txt(font, Vector2(W - 66, 42), "MEDAL %d" % pickups.BUD_V[medal_lv], 7, Color(C_GOLD, 0.8))
 	if look_t > 0.0: draw_string(font, Vector2(W - 66, 54), LOOKS[look], HORIZONTAL_ALIGNMENT_LEFT, -1, 7, Color(C_HUD, minf(1.0, look_t * 2.0)))
 	if boss != null and not boss.gone and not boss.d.get("bare", false) and not (boss.dead and not boss.dying):
 		# boss bar: health under the name

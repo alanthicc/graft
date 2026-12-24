@@ -34,9 +34,8 @@ func spawn(st, a: Array) -> void:
 	f.drw = func(e): self_ref._draw(g, e)
 	f.hit_at = func(e, hx, hy, dmg): self_ref._hit_at(e, hx, hy, dmg)
 	f.after_die = func(e): self_ref._paid(st, e)
-	if g.fever_on and g.FV.warden > 0.0:
-		st.sweep_line(-1.0, 7, 200.0)
-		st.later(1.5, func(): st.sweep_line(1.0, 7, 235.0))
+	st.sweep_line(-1.0, 7, 200.0)
+	st.later(1.5, func(): st.sweep_line(1.0, 7, 235.0))
 	for sd in ["L", "R"]:
 		var b: Vector3 = ARM_BOX[sd]
 		g.mark(func(): return {"x": f.x + b.x, "y": f.y + b.y, "r": minf(b.z, 26.0),
@@ -137,10 +136,9 @@ func _update(st, e, dt: float, cx: float) -> void:
 		if e.y < -180.0:
 			e.gone = true
 		return
-	# Pat, Dec 23, playing: "Few seconds of nothing happening before the Warden". He drifted in for 2.4 s, then waited 1.4 more. In Fever
+	# Pat, Dec 23, playing: "Few seconds of nothing happening before the Warden". He drifted in for 2.4 s, then waited 1.4 more. Now
 	# he drops in, speaks at once, and a swarm crosses under him
-	var quick: bool = g.fever_on and g.FV.warden > 0.0
-	e.y += (130.0 - e.y) * minf(1.0, dt * (3.4 if quick else 1.1))
+	e.y += (130.0 - e.y) * minf(1.0, dt * 3.4)
 	e.d.sw += (sway - e.d.sw) * minf(1.0, dt)
 	e.d.ph += dt * sf
 	e.x = cx + sin(e.d.ph) * e.d.sw * minf(1.0, e.t / 3.0)
@@ -160,7 +158,7 @@ func _update(st, e, dt: float, cx: float) -> void:
 				var eye := Vector2(e.x, e.y) + EYE
 				for q in n:
 					g.fire(eye.x, eye.y, PI / 2.0 + (q + o) * TAU / n, sp, false, 0))
-		e.d.cyc0 = e.tt + (0.4 if quick else 1.4)
+		e.d.cyc0 = e.tt + 0.4
 	e.d.flare = maxf(0.0, e.d.flare - dt)
 	e.tt += dt
 	var hf: float = e.hp / e.hp0

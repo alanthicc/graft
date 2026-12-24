@@ -276,10 +276,9 @@ func _wreck_make() -> Array:
 	# the death state the fight ended in: flesh under the damaged hull, kept whole,
 	# shrunk smooth to each step size at art size (never scaled in the draw)
 	var out := []
-	var kp := "oo_" if OS.get_cmdline_user_args().has("--oldoss") else ""   # --oldoss: the old Ossuary art (oo_<key>)
-	if not g.tex.has(kp + "bio_os_F") or not g.tex.has(kp + "bio_osd_B"): return out
-	var F: Image = g.tex[kp + "bio_os_F"].get_image()
-	var B: Image = g.tex[kp + "bio_osd_B"].get_image()
+	if not g.tex.has("bio_os_F") or not g.tex.has("bio_osd_B"): return out
+	var F: Image = g.tex["bio_os_F"].get_image()
+	var B: Image = g.tex["bio_osd_B"].get_image()
 	if F == null or B == null: return out
 	F.convert(Image.FORMAT_RGBA8)
 	B.convert(Image.FORMAT_RGBA8)

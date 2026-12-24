@@ -7,7 +7,7 @@ entries; the game draws the step for the damage done in phases 1-2 over the hull
 burnt hull and glow cracks. Run from the repo root: python3 tools/godot/seam_damage.py
 Ossuary restart v01 (Dec 21): the hull is bone plates over dark machinery, so a seam must lie against bone
 (not a whole dark gun housing), the faces and their hair are left out, and the three hit points sit on the
-upper crests and the keel. The pre-v01 steps are kept as oo_bio_os_seam_* for --oldoss.
+upper crests and the keel.
 """
 import heapq, json
 import numpy as np

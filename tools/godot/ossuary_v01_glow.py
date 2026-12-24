@@ -1,6 +1,6 @@
 """Phase-3 breathing glow for the Ossuary restart v01 (bio_os_dmg_glow): the hot cores of the fully spread seam
-cracks (bio_os_seam_11, from seam_damage.py), kept where the damaged hull (bio_osd_B) is solid. The game pulses it
-over phase 3 as before. The pre-v01 glow is oo_bio_os_dmg_glow. Run after seam_damage.py, from the repo root."""
+cracks (bio_os_seam_11, from seam_damage.py), kept where the damaged hull (bio_osd_B) is solid. The game no longer
+draws it (Pat, Dec 21: "replace it or remove it entirely"). Run after seam_damage.py, from the repo root."""
 import numpy as np
 from PIL import Image, ImageFilter
 ART = 'godot/art'

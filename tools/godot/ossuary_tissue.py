@@ -4,7 +4,7 @@ The wine muscle that its two flesh plates bare (bio_os_F where the hull layer bi
 pressure movement: peristaltic bands climbing the muscle columns plus three swells breathing out of step, shown as
 shading only (the swell's lit upper side a little lighter, its underside and the troughs darker wine). Normal alpha,
 no glow, nothing outside the tissue. Writes art/bio_os_tissue_00..15.png (the 242x331 hull canvas, transparent
-elsewhere) and their manifest entries; the game crossfades them in a loop over the bared flesh (--noosstissue off).
+elsewhere) and their manifest entries; the game crossfades them in a loop over the bared flesh.
 Run from the repo root: python3 tools/godot/ossuary_tissue.py
 """
 import json

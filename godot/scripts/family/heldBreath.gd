@@ -2,14 +2,13 @@ extends RefCounted
 # The held breath (Pat, Dec 22): one crafted encounter, whole: FILL on a river of pink, a SWARM forms, the world hangs, you
 # THROW. The hang belongs to the swarm (Pat, 8:39 AM): it comes when the formation locks, never from the song's clock,
 # and the swarm's own volley is what hangs. Any throw is the drop, at any moment. Wait too long and the six in the middle come for you.
-# spawn args: [{"river": true}] ; without the river it is only the swarm and its hang. --nohang = skipped.
+# spawn args: [{"river": true}] ; without the river it is only the swarm and its hang.
 const C := Vector2(180.0, 172.0)
 const RIVER := 8.4
 const HANG_MAX := 3.0
 
 func spawn(st, a: Array) -> void:
 	var g = st.g
-	if not g.hang_on: return
 	var o: Dictionary = a[0] if a.size() > 0 and a[0] is Dictionary else {}
 	st.hold_timeline = true
 	st.pop_quiet = maxf(st.pop_quiet, 24.0)

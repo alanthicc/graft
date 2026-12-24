@@ -363,7 +363,6 @@ func draw_bg() -> void:
 		var y := fposmod(scroll * L[0], P)
 		var v: float = L[2] + (0.07 * kick if L[0] == 1.0 else 0.0)
 		var c := Color(v * 1.06, v * 0.94, v * 0.92, 1.0)
-		var shift: float = L[1] + 260.0 * ease - g.pan * 0.35 * L[0]
 		for k in [-1, 0, 1]:
 			var yy: float = round(y + k * P)
 			if yy > H or yy + P < 0.0: continue

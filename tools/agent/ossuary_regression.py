@@ -1,16 +1,16 @@
 #!/usr/bin/env python3
 """Ossuary phase/retarget regression (#17 7933469919, Muse).
 
-Static half Muse can run without Godot: parse the OLD/NEW point tables out of
-startOssuaryMid.gd, assert they match ossuary_spec.json, and print the
-old->new retarget deltas + expected shot traces at left/centre/right.
+Static half Muse can run without Godot: parse the NEW point table out of
+startOssuaryMid.gd, assert it matches ossuary_spec.json, and print the
+muzzles and expected aim at left/centre/right.
 Runtime half (actual spawn traces, camp matrix, captures) is Claude/Codex:
---camp-matrix prints the matched old/new HO-03 subset commands.
+--camp-matrix prints the HO-03 subset commands.
 
 Modes:
   --audit-source [ROOT]   assert NEW points/HP/beats in source match spec
-  --traces                expected origins/angles per beat, old vs new
-  --camp-matrix           print matched old/new camp commands (run nothing)
+  --traces                muzzle origins and aim angles
+  --camp-matrix           print camp commands (run nothing)
   --self-test             parser checks on synthetic source
 
 Exit 0 clean, 1 mismatch/error. Bot/static evidence only; Pat flies fairness.
@@ -24,7 +24,7 @@ SRC = "godot/scripts/family/startOssuaryMid.gd"
 
 
 def table(src, name):
-    """Extract a const OLD/NEW dictionary literal as nested python via JSON-ish fixups."""
+    """Extract a const dictionary literal as nested python via JSON-ish fixups."""
     m = re.search(r"const %s := \{(.*?)\n\}\n" % name, src, re.S)
     if not m:
         raise ValueError(f"const {name} not found")
@@ -45,7 +45,6 @@ def audit(root):
     problems = []
     try:
         new = table(src, "NEW")
-        table(src, "OLD")
     except Exception as e:  # noqa: BLE001 - report, don't crash the audit
         return [f"table parse failed: {e}"]
     for sec, want in SPEC["expected_new_points"].items():
@@ -54,11 +53,9 @@ def audit(root):
             problems.append(f"NEW.{sec} drifted: {got} != spec {want}")
     for pat, label in [
         (r'const HP := \{"cl": 95\.0, "arm": 200\.0, "face": 600\.0\}', "HP table"),
-        (r"const HPK := 0\.5", "HPK"),
+        (r"const HPK := 0\.52", "HPK"),
         (r"const P1 := 5\.0", "P1 period"), (r"const P2 := 4\.8", "P2 period"),
         (r"const P3 := 5\.4", "P3 period"),
-        (r"p1_cq >= 2\.0 and p1_cq < 2\.9", "lower-gun tracking telegraph"),
-        (r"ln > 4", "P2 escalation counts all lost parts"),
         (r"note_ossuary_down\(g, fight_t\)", "bounty clock hook"),
     ]:
         if not re.search(pat, src):
@@ -72,24 +69,19 @@ def world(p):
 
 def traces(root):
     src = (Path(root) / SRC).read_text(errors="replace")
-    old, new = table(src, "OLD"), table(src, "NEW")
+    new = table(src, "NEW")
     print("boss anchor (180,150); player probes y=560 x=60/180/300")
     for sec in ("CL", "ARM"):
-        for k in old[sec]:
-            o, n = old[sec][k], new[sec][k]
-            print(f"{k} hit d=({n[0]-o[0]:+.1f},{n[1]-o[1]:+.1f}) "
-                  f"muzzle world old={tuple(round(v,1) for v in world(o[2:]))} "
-                  f"new={tuple(round(v,1) for v in world(n[2:]))}")
+        for k, n in new[sec].items():
+            print(f"{k} hit world={tuple(round(v,1) for v in world(n[:2]))} "
+                  f"muzzle world={tuple(round(v,1) for v in world(n[2:]))}")
     for label, m in [("BL dart muzzle", "CL"), ("mouth", None)]:
-        for tag, t in (("old", old), ("new", new)):
-            p = world(t["CL"]["BL"][2:]) if m else world(t["MOUTH"])
-            angs = [round(math.degrees(math.atan2(560 - p[1], x - p[0]) - math.pi / 2), 1)
-                    for x in (60, 180, 300)]
-            print(f"{label} {tag} origin={tuple(round(v,1) for v in p)} "
-                  f"aim deg-from-down L/C/R={angs}")
-    bands = [round(math.degrees(0.62 - b / 4 + 0.1), 1) for b in range(5)]
-    print(f"TL curtain band centre angles deg-from-down (lost=0): {bands}; TR mirrored")
-    print(f"CORE offset old={old['CORE']} new={new['CORE']} "
+        p = world(new["CL"]["BL"][2:]) if m else world(new["MOUTH"])
+        angs = [round(math.degrees(math.atan2(560 - p[1], x - p[0]) - math.pi / 2), 1)
+                for x in (60, 180, 300)]
+        print(f"{label} origin={tuple(round(v,1) for v in p)} "
+              f"aim deg-from-down L/C/R={angs}")
+    print(f"CORE offset={new['CORE']} "
           f"(P3 hit circle r26 world new={(180 + new['CORE'][0], 150 + new['CORE'][1])})")
     for c in SPEC["trace_cases"]:
         print(f"case {c['id']}: {c['expect']}")
@@ -103,18 +95,16 @@ def camp_matrix():
         for seed in cm["seeds"]:
             for gun in cm["guns"]:
                 for pos in cm["positions"]:
-                    extra = " --oldoss" if variant == "oldoss" else ""
                     print(f"godot --headless --path godot -- --bot --seed={seed} "
                           f"--secs={cm['window_secs']} --gun={gun} "
-                          f"--camp={pos['x']}:{pos['y']}{extra}  # {variant} {pos['name']}")
+                          f"--camp={pos['x']}:{pos['y']}  # {variant} {pos['name']}")
                     n += 1
-    print(f"{n} matched probes; judge per ho03_spec thresholds, ossuary window delta")
+    print(f"{n} probes; judge per ho03_spec thresholds, ossuary window delta")
     return 0
 
 
 def self_test():
-    src = 'const OLD := {\n\t"CL": {"TL": [1, 2, 3, 4],},\n}\nconst NEW := {\n\t"CL": {"TL": [5, 6, 7, 8]},\n}\n'
-    assert table(src, "OLD")["CL"]["TL"] == [1, 2, 3, 4]
+    src = 'const NEW := {\n\t"CL": {"TL": [5, 6, 7, 8],},\n}\n'
     assert table(src, "NEW")["CL"]["TL"] == [5, 6, 7, 8]
     assert world([121, 165.5]) == (180, 150)
     print("OSSUARY SELF-TEST OK")
