@@ -90,7 +90,7 @@ func step(dt: float) -> void:
 	mult_k = maxf(0.0, mult_k - dt / 0.28)
 	atk_t += dt
 	if g.chain > _chain: chain_k = 1.0
-	if g.chain < _chain and g.chain == 0 and playing():
+	if g.chain < _chain and g.chain == 0 and playing() and (not g.one() or not g.alive):      # under the one rule every throw starts it again
 		drop_n = _chain
 		drop_t = 0.0
 	_chain = g.chain
@@ -342,7 +342,7 @@ func _chain_arc() -> void:
 	var low: bool = g.chain_t < 2.0 and int(g.t * 8.0) % 2 == 0
 	g.draw_arc(c, 118, 0.25 * PI, 0.75 * PI, 32, Color(INK, 0.6), 9.0)
 	g.draw_arc(c, 118, 0.75 * PI - 0.5 * PI * u, 0.75 * PI, 32, Color.WHITE if low else Color(PAPER, 0.85), 4.0)
-	_txt(big, "×%d" % g.chain, c.x, c.y + 160, 36.0 + 14.0 * chain_k, PAPER, 1, 3.5)
+	_txt(big, ("%d" if g.one() else "×%d") % g.chain, c.x, c.y + 160, 36.0 + 14.0 * chain_k, PAPER, 1, 3.5)
 
 # ---------------------------------------------------------------- the side panels (cabinet.gd draws these over the window)
 # field: the playfield on the window. Layout units are 1080 to the window's height, measured out from the field's edges
