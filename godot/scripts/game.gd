@@ -636,7 +636,7 @@ func _draw_title() -> void:
 	draw_string(font, Vector2(1, 231), "HIGH ORBIT", HORIZONTAL_ALIGNMENT_CENTER, W, 32, Color(C_WINE, a))
 	draw_string(font, Vector2(0, 230), "HIGH ORBIT", HORIZONTAL_ALIGNMENT_CENTER, W, 32, Color(C_BONE, a))
 	menus.draw_rows(menus.TITLE_ROWS, 336, a)
-	if look_t > 0.0: draw_string(font, Vector2(0, 306), LOOKS[look], HORIZONTAL_ALIGNMENT_CENTER, W, 9, Color(C_HUD, a * minf(1.0, look_t * 2.0)))
+	_look_name(a)
 	var rows := ["MOVE   stick, d-pad, arrows or WASD", "FOCUS   shoulders or triggers, Shift", "RELEASE   pad A or X, keys X or K (hold: throw all)",
 		"PAUSE   Start or Esc        FULL SCREEN   F11        LOOK   F2 or right stick"]
 	for i in rows.size():
@@ -2260,7 +2260,7 @@ func _draw_old_hud() -> void:
 	_draw_wisps()
 	_hud_txt(font, Vector2(W - 66, 32), "GUN LV %d" % weapons.tier(), 7, Color(C_HUD, 0.8))
 	if not fever_on: _hud_txt(font, Vector2(W - 66, 42), "MEDAL %d" % pickups.BUD_V[medal_lv], 7, Color(C_GOLD, 0.8))
-	if look_t > 0.0: draw_string(font, Vector2(W - 66, 54), LOOKS[look], HORIZONTAL_ALIGNMENT_LEFT, -1, 7, Color(C_HUD, minf(1.0, look_t * 2.0)))
+	_look_name(1.0)
 	if boss != null and not boss.gone and not boss.d.get("bare", false) and not (boss.dead and not boss.dying):
 		# boss bar: health under the name
 		_hud_txt(font, Vector2(70, 40), str(boss.d.get("name", "")), 8, C_HUD)
@@ -2934,12 +2934,17 @@ func hit_mod(f, soft: bool = false) -> Color:
 
 var hang_cb: Callable                 # the encounter that owns this hang hears how it ended (thrown or let go)
 
-func hang(secs: float, done: Callable = Callable()) -> void:
+var hang_step: Callable               # what the air does while it hangs: called every step with the seconds since it began
+var hang_len := 0.0
+
+func hang(secs: float, done: Callable = Callable(), step: Callable = Callable()) -> void:
 	if show != null or not alive:
 		if done.is_valid(): done.call(false)
 		return
 	hang_t = secs
+	hang_len = secs
 	hang_cb = done
+	hang_step = step
 	if mode == "bot": print("HIGH ORBIT HANG t=%.1f shots=%d plates=%d" % [t, shots.size(), plate_count()])
 
 func hang_end(thrown: bool) -> void:
@@ -2948,11 +2953,13 @@ func hang_end(thrown: bool) -> void:
 	if thrown and sfx != null: sfx.drop()
 	var cb := hang_cb
 	hang_cb = Callable()
+	hang_step = Callable()
 	if cb.is_valid(): cb.call(thrown)
 
 func _tick_hang(dt: float) -> void:
 	if hang_t > 0.0:
 		hang_t -= dt
+		if hang_step.is_valid(): hang_step.call(hang_len - hang_t, dt)
 		if hang_t <= 0.0 or not alive: hang_end(false)
 	hang_k = move_toward(hang_k, HANG_SLOW if hang_t > 0.0 else 1.0, dt * 3.5)
 
@@ -3734,10 +3741,18 @@ func set_ova(on: bool, tape: float) -> void:
 var look := 0
 var look_kept := false
 var look_t := 0.0
+# the filter's name, top right for a moment after you switch (Pat, Dec 24 12:43 PM: it was small and at the bottom)
+func _look_name(a: float) -> void:
+	if look_t <= 0.0: return
+	var k := a * minf(1.0, look_t * 2.0)
+	var y := 30.0 if old_hud == false and hud != null and hud.wide or mode != "play" or menus.view != "" else 84.0      # under the score line when that is in the picture
+	for d in [Vector2(-1, 0), Vector2(1, 0), Vector2(0, -1), Vector2(0, 1), Vector2(1, 2)]:
+		draw_string(ThemeDB.fallback_font, Vector2(0, y) + d, LOOKS[look], HORIZONTAL_ALIGNMENT_RIGHT, W - 12, 16, Color(INK_C, k))
+	draw_string(ThemeDB.fallback_font, Vector2(0, y), LOOKS[look], HORIZONTAL_ALIGNMENT_RIGHT, W - 12, 16, Color(C_BONE, k))
 
 func set_look(i: int) -> void:
 	look = posmod(i, LOOKS.size())
-	look_t = 1.5
+	look_t = 2.5
 	set_ova(look >= 3, 1.0 if look >= 4 else 0.0)
 	set_crt(menus.crt or look == 5 or OS.get_cmdline_user_args().has("--crt"))
 	var d: String = LOOK_DIR[look]
@@ -4251,7 +4266,7 @@ func _draw() -> void:
 		draw_rect(Rect2(0, 0, W, H), Color(Color8(0xff, 0xb3, 0x47), maxf(0.0, 0.35 * (1.0 - kk) * (0.8 + 0.2 * sin(og_fx.t * 18.0)))))
 	if old_hud: _draw_old_hud()
 	else: _draw_wisps()
-	if not old_hud and look_t > 0.0: draw_string(ThemeDB.fallback_font, Vector2(0, H - 40), LOOKS[look], HORIZONTAL_ALIGNMENT_CENTER, W, 9, Color(C_HUD, minf(1.0, look_t * 2.0)))
+	if not old_hud: _look_name(1.0)
 	if ship_t > 0.0: ship_t -= get_process_delta_time()
 	var font := ThemeDB.fallback_font
 	if warn_sign != null and warn_sign.wants(plate): warn_sign.draw()

@@ -6,13 +6,21 @@ extends RefCounted
 const C := Vector2(180.0, 172.0)
 const RIVER := 8.4
 const HANG_MAX := 3.0
+# One breath (Pat, Dec 24: "What if they hang, then lift up slowly like someone inhaling, then rush forward like someone exhaling"):
+# STILL, then every bullet lifts and draws in while the rings swell like a chest, a moment at the top, then it all rushes out, the lowest
+# first, and slows as it spreads. The lift is the warning, and it makes the room you need. A throw at any point is still the drop
+const STILL := 0.7
+const INHALE := 1.9                    # the rest of the hang is the moment at the top
+const MOUTH := Vector2(180.0, -90.0)   # it is breathed out from up here, so the gaps open on the way down
+const RUSH := 330.0
+const DRIFT := 120.0
 
 func spawn(st, a: Array) -> void:
 	var g = st.g
 	var o: Dictionary = a[0] if a.size() > 0 and a[0] is Dictionary else {}
 	st.hold_timeline = true
 	st.pop_quiet = maxf(st.pop_quiet, 24.0)
-	var s := {"t0": g.t, "go": false, "locked": false, "thrown": false, "ships": []}
+	var s := {"t0": g.t, "go": false, "locked": false, "thrown": false, "ships": [], "br": 0.0}
 	var t := 0.0
 	if o.get("river", true):
 		_river(st, s)
@@ -68,10 +76,10 @@ func _ring(st, s: Dictionary, n: int, r: float, way: float) -> void:
 		f.upd = func(e, dt):
 			var k := 1.0 - pow(1.0 - minf(1.0, e.t / 0.75), 3.0)
 			# they close up tight as they lock: the tell that the breath is coming
-			var rr: float = r * (1.0 - 0.10 * (1.0 if s.locked else 0.0)) + (1.0 - k) * 330.0
+			var rr: float = r * (1.0 - 0.10 * (1.0 if s.locked else 0.0) + 0.20 * s.br) + (1.0 - k) * 330.0
 			e.d.r = lerpf(e.d.get("r", rr), rr, minf(1.0, dt * 14.0))
 			var a: float = a0 + (g.t - s.t0) * 0.34 * way
-			var q: Vector2 = C + Vector2(cos(a), sin(a)) * e.d.r
+			var q: Vector2 = C + Vector2(cos(a), sin(a)) * e.d.r - Vector2(0, 14.0 * s.br)
 			e.bk = clampi(int(round(-cos(a) * 2.0)), -3, 3)
 			if s.go:
 				# the shape breaks: the six in the middle come down at you if you never threw, the rest scatter outward
@@ -104,8 +112,49 @@ func _lock(st, s: Dictionary) -> void:
 				g.flash = maxf(g.flash, 0.35)
 				g.shock(g.pos.x, g.pos.y, 2.4, 1.1)
 				g.shake = maxf(g.shake, 0.8)
-			st.later(1.6 if thrown else 0.3, func(): s.go = true)
-			_leave(st, s, 1.8 if thrown else 1.2)))
+			else: _exhale(st, s)
+			st.later(1.6 if thrown else 0.75, func(): s.go = true)
+			_leave(st, s, 1.8 if thrown else 1.6), _inhale.bind(st, s)))
+
+func _inhale(at: float, _dt: float, st, s: Dictionary) -> void:
+	var u := clampf((at - STILL) / INHALE, 0.0, 1.0)
+	if u <= 0.0: return
+	if not s.has("air"):
+		s.air = []
+		for b in st.g.shots: s.air.append([b, b.y])
+		s.was = 0.0
+	var e := 0.5 - 0.5 * cos(PI * u)
+	var d: float = e - s.was
+	s.was = e
+	s.br = e
+	for q in s.air:                         # lower ones have further to come: the whole cloud is drawn up and in
+		var b = q[0]
+		b.y -= (26.0 + 0.24 * maxf(0.0, q[1])) * d
+		b.x -= (b.x - 180.0) * 0.20 * d
+
+func _exhale(st, s: Dictionary) -> void:
+	var g = st.g
+	g.shock(C.x, C.y, 1.5, 0.9)              # the air moves with it
+	var low := 1.0
+	for b in g.shots: low = maxf(low, b.y)
+	for b in g.shots:
+		var k := clampf(b.y / low, 0.0, 1.0)
+		var a := (Vector2(b.x, b.y) - MOUTH).angle()
+		b.vx = cos(a) * 20.0
+		b.vy = sin(a) * 20.0
+		b.av = 0.0
+		b.acc = 0.0
+		st.later(0.34 * (1.0 - k), func():
+			b.life = maxf(b.life, 6.0)
+			b.mins = 20.0
+			b.maxs = RUSH * (0.80 + 0.30 * k)      # the front of the breath is the fastest, so it stretches as it comes
+			b.acc = 1100.0)
+		st.later(0.34 * (1.0 - k) + 0.62, func():
+			b.mins = DRIFT
+			b.acc = -300.0)
+	for i in 24:
+		var u := (i + 1) / 24.0
+		st.later(u * 0.7, func(): s.br = 1.0 - 1.35 * sin(u * PI * 0.5) + 0.35 * u)
 
 # the clock runs again as soon as the swarm is gone, so the next thing arrives out of the smoke
 func _leave(st, s: Dictionary, wait: float) -> void:
