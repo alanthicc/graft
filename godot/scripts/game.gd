@@ -17,10 +17,8 @@ const STEP := 1.0 / 120.0              # fixed simulation step; input is read ev
 # The Hunter
 const START := Vector2(180, 560)
 const SPEED := 225.0
-const FOCUS_K := 0.45
 const RING_WEIGHT := 0.0               # plates no longer slow the ship (Pat note16 Dec 19: "Hunter feels sluggish")
 const SHOT_EVERY := 0.07
-const SHOT_SPEED := 1000.0
 const RESPAWN := 1.6
 const INVULN := 2.6
 const ENTRY := 0.7
@@ -49,7 +47,6 @@ const BULLET_CAP := 900
 const BULLET_LIFE := 12.0
 
 # Colours. Reserved: pink = graftable, red = never grafts, cyan = player, gold = pickups, amber = enemy glow.
-const C_BG := Color8(7, 6, 11)
 const C_BONE := Color8(216, 203, 176)
 const C_INK := Color8(12, 14, 18)
 const C_WINE := Color8(122, 44, 66)
@@ -355,7 +352,6 @@ var slow_k := 1.0                      # game speed while it lasts
 # the stage clear: a tally that rolls up over the darkened stage (HTML drawClear, bio results)
 const CLEAR_ROW_DT := 0.38
 const CLEAR_T0 := 1.6
-const BOSS_PAR := 75.0
 var clear_t := -1.0
 var clear_rows: Array = []            # [label, value text, bonus, paid]
 var clear_score0 := 0
@@ -1885,7 +1881,6 @@ func overgrowth(x: float, y: float) -> int:
 
 var rel_waves: Array = []
 var rel_halos: Array = []              # the glow a big release leaves at its full reach
-const C_REL := Color8(0xff, 0xd7, 0x9a)
 var shocks: Array = []                 # screen-bending shockwaves {x, y, t, life, s} (HTML 00b-post.js wave())
 var shock_rect: ColorRect
 
@@ -2302,7 +2297,6 @@ func _buds_of(f: Foe) -> int:
 var sim_n := 0
 func _tick_shots(dt: float) -> void:
 	sim_n += 1
-	var hr2 := 0.0
 	var keep: Array[Shot] = []
 	var hit_player := false
 	var pops: Array[Shot] = []
@@ -2656,7 +2650,6 @@ func _draw_medals() -> void: pickups._draw_medals()
 
 
 var fxr := RandomNumberGenerator.new()   # effects only, so a splash never moves the gameplay dice
-const SPLASH_MINT := [Color8(244, 255, 250), Color8(125, 255, 200), Color8(92, 240, 176), Color8(47, 182, 124), Color8(19, 122, 85)]
 const SPLASH_CYAN := [Color8(234, 252, 255), Color8(155, 233, 255), Color8(63, 210, 255), Color8(43, 214, 232), Color8(15, 111, 148)]
 
 # ---------------------------------------------------------------- effects (scripts/vfx.gd, HO-09)
@@ -3720,14 +3713,6 @@ func spr_poly(k: String, c: Vector2, pts: Array, off: Vector2, mod: Color = Colo
 		uv.append(Vector2(p[0] / d.w, p[1] / d.h))
 	draw_colored_polygon(sp, mod, uv, lt(k))
 
-func _spr_half(k: String, c: Vector2, mod := Color.WHITE) -> void:
-	# bullet sheet: pictures are made at screen resolution, so they draw at half their pixel size
-	if not tex.has(k): return
-	var d: Dictionary = dims[k]
-	var w: float = d.w
-	var h: float = d.h
-	var tl := Vector2(round((c.x - w / 2.0) * 2.0) / 2.0, round((c.y - h / 2.0) * 2.0) / 2.0)
-	draw_texture_rect(tex[k], Rect2(tl, Vector2(w, h)), false, mod)
 
 # a pulse runs down every stroke from the hand that wrote it: the ink swells and lights as it goes by
 func _ink_pulse(b: Shot) -> float:
@@ -3961,7 +3946,6 @@ func glow(c: Vector2, r: float, col: Color) -> void: glow_on(self, c, r, col)
 # amber color across the board"). glow() pulls its light toward ember orange, so nothing that warns of a shot goes through it.
 # k 0..1 = how close the shot is.
 const AMBER_HOT := Color8(255, 236, 186)
-var tell_on := true                    # read by stage.gd, family/kagura.gd and family/startOssuaryMid.gd
 func tell(c: Vector2, k: float, r: float) -> void:
 	if k <= 0.0: return
 	var R := maxi(2, int(round(r * 1.5 * (0.55 + 0.45 * k))))

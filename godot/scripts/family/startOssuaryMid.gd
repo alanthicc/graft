@@ -636,7 +636,7 @@ func _draw(_e) -> void:
 	if die_t >= 2.2:
 		var rate := 6.0 + 30.0 * (die_t - 2.2)
 		if int(die_t * rate) % 2 == 0: g._spr("bio_b4", c, 1.0, Color(2.0, 2.0, 2.0, 0.5))
-	if g.tell_on: _tells()
+	_tells()
 	_draw_falls()
 
 # the amber before it fires (game.gd tell): the arm cannon that opens phase 2. The four gun clusters and the side faces stay dark
