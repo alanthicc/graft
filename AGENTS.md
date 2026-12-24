@@ -119,4 +119,6 @@ The look: a dark 90s OVA (Akira, Cyber City Oedo); enemies in the vein of Zeiram
   red lances, searchlights. Squads: round seeds, in the shape they fly. Kept for later stages: the cell bullet (`FV.big_look` 3).
 - No red bars across a pattern. Dozens of them as an encounter of their own is fine (`stage.gd` `gates()`).
 - Pink and red must make you choose: a full shell eats no more pink, a ring throw spares red, only Overgrowth clears everything.
+- Red is the price of the pink, never a wall in front of it (Pat, Dec 23). Every pattern must leave the choice to ride the ink or not, and
+  both must cost or pay something. A solid red beam between the player and the ink is out.
 - Work big: one bold version of a moment Pat names, that he would notice in ten seconds. Not a string of tuning passes.

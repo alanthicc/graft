@@ -8,8 +8,8 @@ extends RefCounted
 #   three sizes at three speeds: ribbons of ink you slalom between, big eyes that drift, giants you go round. No red bars across them.
 #   grafting carves a way through it, it does not empty it.
 #   a big throw buys BREATH seconds in which nothing is fired, then it comes back a step thicker (s.lv).
-# ITS HAND (Pat, Dec 23: "you dont have to put EVERY bullet type into one enemies bullet patterns ... it would get boring"): ink and halos,
-# and one pair of red beams for the squeeze. Seeds are the Ossuary's, rice and lances the Admiral's; the cell (FV.big_look 3) is kept for a later stage.
+# ITS HAND (Pat, Dec 23: "you dont have to put EVERY bullet type into one enemies bullet patterns ... it would get boring"): ink and halos, and red
+# beads you slip between. Seeds are the Ossuary's, rice and lances the Admiral's; the cell (FV.big_look 3) is kept for a later stage.
 # Five movements: 0 open, 1 the weave, 2 the lattice, 3 the squeeze (the song thins out), 4 everything (the song slams back in).
 const CX := 180.0
 const TY := 118.0
@@ -78,7 +78,6 @@ func _end() -> void:
 func _go(n: int) -> void:
 	mv = n
 	veins = n > 0
-	shutters = []
 	mt = 0.0
 	tm.clear()
 	pens.clear()
@@ -119,12 +118,15 @@ func _play(dt: float) -> void:
 			ribbons("r", dt, gr, 9 + lv / 2, 0.23, 80.0, -0.26, 0.12, 6.2, 12, 5)
 			if not calm: fan("giant", 2.2, m, 4, 0.55, 52.0, 41)
 		3:
-			# the squeeze: two walls of red light close in, curtains of ink behind them, halos down the middle
+			# the squeeze: curtains of ink lean in from both sides, and between you and them falls a picket of red, broken by gaps
+			# that swap sides. Halos make the middle no place to stay: slip a gap and ride the ink, or hold and thread the halos
+			# (two solid red beams stood here. Pat, Dec 23: "a solid barrier keeping you from the pink bullets where you could opt to
+			# ride them or not ... of no consequence or benefit". Red is the price of the pink, never a wall in front of it)
 			var u := clampf(mt / 5.5, 0.0, 1.0)
-			var half: float = lerpf(150.0, 56.0, u * u * (3.0 - 2.0 * u))
-			walls(half + 26.0)
-			if not calm: shut(half)
-			if not calm: fan("eye", 1.0 - 0.45 * u, m, 3, 0.24, 74.0, 40)
+			var half: float = lerpf(150.0, 66.0, u * u * (3.0 - 2.0 * u))
+			walls(half + 34.0)
+			if not calm: pickets(half)
+			if not calm: fan("eye", 0.95 - 0.35 * u, m, 3, 0.22, 74.0, 40)
 		4:
 			# everything
 			ribbons("a", dt, m, 11 + lv, 0.215 - 0.007 * lv, 84.0, 0.17, 0.13, 5.0, 15, 4)
@@ -245,14 +247,19 @@ func beams(k: String, every: float, warn: float, burn: float, wide: float, av: f
 		var o := gun(sd)
 		g.laser(e, o.x - e.x, o.y - e.y, PI / 2.0 - sd * wide, sd * av, warn, burn, 4.0, red)
 
-# two red beams straight down that close with the curtains
-var shutters: Array = []
-func shut(half: float) -> void:
-	if shutters.is_empty() or mt < 0.1:
-		if not due("shut", 99.0): return
-		shutters = []
-		for sd in [-1.0, 1.0]: shutters.append(g.laser(e, sd * half, 40.0, PI / 2.0, 0.0, 1.3, 5.6, 4.0, true))
-	for i in shutters.size(): shutters[i].ox = CX + (-1.0 if i == 0 else 1.0) * half - e.x
+# the pickets: a file of red down the inside of each curtain, five beads and then a gap the ship fits through with room (about 95 px).
+# The two sides take turns, so the way out on the left is open while the right is shut
+func pickets(half: float) -> void:
+	if not due("pk", 0.10): return
+	var c: int = int(tm.get("pk#", 0))
+	tm["pk#"] = c + 1
+	for sd in [-1.0, 1.0]:
+		if posmod(c + (7 if sd > 0.0 else 0), 14) >= 5: continue
+		var b = g.fire(CX + sd * half + 12.0 * sin(mt * 2.6), e.y + 40.0, PI / 2.0, 108.0, true, 30)
+		if b == null: continue
+		b.face = PI / 2.0
+		b.life = 14.0
+		b.seq = c
 
 func big(b, look: int) -> void:
 	if b == null: return
