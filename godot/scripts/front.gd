@@ -322,6 +322,7 @@ func _foot(x: float, keys: Array, c: Color, a: float) -> void:
 		_tx(h.lab, q[2], x + w + 12.0, 1020, 18, Color(c, a * 0.8))
 		x += w + 40.0 + h._w(h.lab, q[2], 18)
 
+func _names_of(s: String) -> String: return " ".join(Array(s.split(" ")).map(func(w): return _nice(w)))
 func _nice(s: String) -> String: return s.left(1) + s.substr(1).to_lower()
 
 func _title(n: String, u: float) -> void:
@@ -335,7 +336,8 @@ func _title(n: String, u: float) -> void:
 	var say := TITLE_SAY.duplicate()
 	say.START = "Last flown: " + _nice(g.weapons.WPN[g.menus.weapon].name)
 	say["HIGH SCORES"] = "Best run " + h.commas(best[0].s) if not best.is_empty() else "No runs yet"
-	_rows(g.menus.TITLE_ROWS, say, 556.0, 88.0, 44.0, INK, RED, u)
+	say["STAGE"] = "High Orbit" if g.course_id == "" else _names_of(g.stage.COURSES[g.course_id]) + ", rough"
+	_rows(g.menus.TITLE_ROWS, say, 540.0, 78.0, 40.0, INK, RED, u)
 	if g.look_t > 0.0: _tx(h.lab, g.LOOKS[g.look], 120, 1020, 20, Color(PAPER, minf(1.0, g.look_t * 2.0)))
 
 # rows on a rail, the token riding to the picked one; its name is cut through, like the title's own letters

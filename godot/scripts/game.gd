@@ -620,6 +620,10 @@ func _tick_title(delta: float) -> void:
 	var pick: String = menus.menu_tick(menus.TITLE_ROWS)
 	if Input.is_action_just_pressed("pause"): pick = "START"
 	match pick:
+		"STAGE":                           # which stage START flies: High Orbit, or the bones of a new one
+			var ids: Array = [""] + stage.COURSES.keys()
+			course_id = ids[(ids.find(course_id) + 1) % ids.size()]
+			menus.use_table()
 		"START":
 			menus.open_hangar()   # the weapon select sits between the title and the run
 		"SHOWPIECE":
