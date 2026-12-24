@@ -52,6 +52,7 @@ var at := ""
 var t := 0.0                            # since this screen came up
 var row_k := 0.0                        # the pause token's own place, sliding after the picked row
 var maro_in := 0.0
+var shout := 0.0                        # Maro on the radio while the end boss's WARNING shows
 var who := ""
 var who_t := 0.0
 static var left := {}                   # the arrangement the last scene ended on: a run's end reloads the game, the sheets carry on
@@ -81,7 +82,7 @@ var al := 1.0                           # how solid the words are drawn
 func _init(game) -> void:
 	g = game
 	h = g.hud
-	for n in ["ink_scream", "ink_mask", "new_maro_soft", "new_wren_full", "new_wren_win", "new_wren_hurt", "new_maro_glare", "new_maro_afraid", "new_pair", "mark_graft", "cov_hero", "hero_glow",
+	for n in ["ink_scream", "ink_mask", "new_maro_soft", "new_wren_full", "new_wren_win", "new_wren_hurt", "new_maro_glare", "new_maro_afraid", "new_maro_radio", "new_pair", "mark_graft", "cov_hero", "hero_glow",
 		"new_maro_full", "ink_spire", "ink_heart", "ink_lens"]: art[n] = load("res://art/ui/front/%s.webp" % n)
 	for c in LATE: now[c] = left[c].duplicate() if left.has(c) else OFF_L.duplicate()
 	now.g = FULL.duplicate()
@@ -106,6 +107,8 @@ func step(dt: float) -> void:
 		who = sp
 		who_t = 0.0
 	who_t += dt
+	var alarm: bool = w == "" and g.mode == "play" and g.warn_sign != null and g.warn_sign.wants(g.plate)
+	shout = move_toward(shout, 1.0 if alarm else 0.0, dt / 0.3)
 	maro_in = move_toward(maro_in, 1.0 if w == "talk" else 0.0, dt / 0.35)
 	if w == "pause" or w == "title": row_k = lerpf(row_k, float(g.menus.row), 1.0 - exp(-dt * 20.0))
 	_sheets()
@@ -193,7 +196,7 @@ static func _out(u: float) -> float: return 1.0 - pow(1.0 - clampf(u, 0.0, 1.0),
 
 func draw(node: CanvasItem, win: Vector2, field: Rect2) -> void:
 	var covers: bool = SET.has(at) or SET.has(was) and t < 0.72
-	if at == "" and maro_in <= 0.0 and not covers: return
+	if at == "" and maro_in <= 0.0 and shout <= 0.0 and not covers: return
 	h.ci = node
 	h.k = win.y / 1080.0
 	h.o = Vector2((win.x - 1920.0 * h.k) / 2.0, 0)
@@ -202,6 +205,10 @@ func draw(node: CanvasItem, win: Vector2, field: Rect2) -> void:
 		"continue": _continue()
 		"results": _results()
 	if at == "talk" or at == "" and maro_in > 0.0: _talk(field)
+	if at == "" and shout > 0.0:
+		# she shouts over the alarm: up from below, with the shake of the sirens
+		var l: float = (field.position.x - h.o.x) / h.k
+		_pic("new_maro_radio", l - 640.0 + sin(t * 47.0) * 1.6 * shout, 1084.0 - 520.0 * _out(shout), 460)
 	if covers: _covers()
 
 # ---------------------------------------------------------------- the menus on their sheets
