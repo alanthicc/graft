@@ -114,6 +114,7 @@ func close() -> void:
 # which screen it was taken on
 func _where() -> String:
 	if g.menus != null and g.menus.view != "": return str(g.menus.view).to_upper()
+	if g.front != null and g.front.which() != "": return str(g.front.which()).to_upper()
 	if g.mode == "title": return "TITLE"
 	if g.paused: return "PAUSED"
 	if g.clear_t >= 0.0: return "RESULTS"
