@@ -366,7 +366,7 @@ func _filler(dt: float) -> void:
 				st.flier(func(s): return Vector2(180.0 + sd * 70.0 + k * 44.0 * (1.0 + 0.25 * s), -30.0 - absf(k) * 22.0 + 290.0 * sin(minf(PI, s * 1.15))), 2.8, 0.0, 0.8 + 0.14 * absf(k), _seeds, 3.0)
 
 # a file leans toward where you were when it began, once, and is slow: it makes you move, it does not chase
-func _lean(x: float, y: float) -> float: return clampf(g.aim(x, y), PI / 2.0 - 0.5, PI / 2.0 + 0.5)
+func _lean(x: float, y: float) -> float: return clampf(g.aim(x, y), PI / 2.0 - 0.7, PI / 2.0 + 0.7)
 
 # a spearhead at the top writes one winding file of red beads. Shoot it and the file stops
 func _beader(x: float, n: int) -> void:
@@ -603,8 +603,9 @@ func _spiral(e) -> void:
 				var r: float = lerpf(300.0, 128.0, minf(1.0, s / 1.5))
 				return Vector2(cx + cos(a) * r, e.y + 22.0 + sin(a) * r), 11.0, 0.4 + i * 1.1, 2.4, _seeds, 8.0)
 	if _due("rd", 2.9, 2.6):
+		var way := _lean(e.x, e.y + 78.0)
 		for sd in [-1.0, 1.0]:
-			for k in 12: st.later(k * 0.16, func(): if not e.dying: _bead(e, sd * 40.0, PI / 2.0 + sd * (0.30 - 0.05 * k)))
+			for k in 12: st.later(k * 0.16, func(): if not e.dying: _bead(e, sd * 40.0, way + sd * (0.30 - 0.05 * k)))
 	if _due("sd", 1.5, 1.0):
 		for k in 5: g.fire(e.x + (k - 2) * 58.0, e.y + 66.0 - 9.0 * absf(k - 2), PI / 2.0, 60.0, false, 0)
 
@@ -623,10 +624,11 @@ func _tide(e) -> void:
 		bs["r%d" % c] = _string(9, func(i: int, t: float) -> Vector2:
 			var x := -52.0 + i * GAP
 			return Vector2(x + 8.0 * sin(t * 0.9 + i * 0.3), -46.0 + drop * smoothstep(0.0, 3.0, t) + DRIFT * t + (24.0 if c % 2 == 0 else -24.0) * sin(i * 0.8 + (born + t) * 0.55) * minf(1.0, t * 0.5) + 4.0 * sin(t * 1.4)))
-	if _due("rd", 3.4, 2.4):
+	if _due("rd", 3.0, 2.4):
+		var way := _lean(e.x, e.y + 78.0)      # they cross in front of you, wherever you are
 		for sd in [-1.0, 1.0]:
 			for k in 22:
-				st.later(k * 0.13, func(): if not e.dying: _bead(e, sd * 30.0, PI / 2.0 + sd * (0.75 - k * 0.07)))
+				st.later(k * 0.13, func(): if not e.dying: _bead(e, sd * 30.0, way + sd * (0.75 - k * 0.07)))
 	if _due("sd", 1.4, 1.0):
 		for k in 4: g.fire(e.x + (k - 1.5) * 70.0, e.y + 60.0, PI / 2.0, 60.0, false, 0)
 
