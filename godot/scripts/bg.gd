@@ -145,6 +145,11 @@ func _blit(k: String, x: float, y: float, a: float = 1.0, flip: bool = false) ->
 	if flip: cv.draw_texture_rect(g.flip_tex(k), Rect2(round(x), round(y), w, h), false, col)
 	else: cv.draw_texture_rect(tx, Rect2(round(x), round(y), w, h), false, col)
 
+# where the new stages hang the planet, and whether the spine passes (placeholders)
+const SCENE := {"lantern": {"dy": 250.0, "mx": false, "my": false, "spine": false}, "swallow": {"dy": 0.0, "mx": false, "my": true, "spine": true},
+	"heart": {"dy": 0.0, "mx": true, "my": false, "spine": true}, "ebb": {"dy": 170.0, "mx": true, "my": false, "spine": false}}
+var spine := true
+
 func draw(pan: float) -> void:
 	var bt: float = g.t
 	var W: float = g.W
@@ -174,8 +179,14 @@ func draw(pan: float) -> void:
 	if g.mode != "title": k = clampf(_pl_frame(maxf(0.0, geo_t)), 0.0, PL_N - 1.0)
 	var pi := mini(PL_N - 2, int(floor(k)))
 	var pf := k - pi
+	var sc: Dictionary = SCENE.get(g.course_id, {}) if g.stage.course != null and g.mode != "title" else {}
+	spine = sc.get("spine", true)
+	if not sc.is_empty():
+		var at := Vector2(W if sc.mx else 0.0, (H if sc.my else 0.0) + sc.dy)
+		cv.draw_set_transform(at, 0.0, Vector2(-1.0 if sc.mx else 1.0, -1.0 if sc.my else 1.0))
 	_blit("bio_pl_%02d" % pi, ox - 45, 0)
 	if pf > 0.01: _blit("bio_pl_%02d" % (pi + 1), ox - 45, 0, pf)
+	if not sc.is_empty(): cv.draw_set_transform(Vector2.ZERO)
 	_eclipse(ox, bt)
 	_wreck(ox - pan * 0.25, bt)
 	_mid_layers(ox, pan, bt, geo(), beat())
@@ -328,7 +339,7 @@ func _wreck(nx: float, bt: float) -> void:
 
 func _mid_layers(ox: float, pan: float, bt: float, gt: float, sb: float) -> void:
 	var H: float = g.H
-	if _tex("bio_tz00") != null and sb > TETH_IN and sb < TETH_OUT + 5.0:
+	if spine and _tex("bio_tz00") != null and sb > TETH_IN and sb < TETH_OUT + 5.0:
 		var slide := 0.0
 		if sb < TETH_IN + 5.0: slide = 1.0 - pl_ease((sb - TETH_IN) / 5.0)
 		elif sb > TETH_OUT: slide = pl_ease((sb - TETH_OUT) / 5.0)

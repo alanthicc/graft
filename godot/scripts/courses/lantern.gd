@@ -14,7 +14,7 @@ const T_JUMP := 0.13
 const BURN := 1.0
 const NEAR := 40.0                     # a burning lantern kills small ships this close
 const LANTERN_CAP := 60
-const WEEP := 1.5
+const WEEP := 1.15
 
 var strings: Array = []                # {t, pos: Callable(i, t) -> Vector2, n: [{b, st, p}]}: st 0 not on yet, 1 hanging, 2 gone
 var owner := {}                        # Shot -> its node
@@ -376,7 +376,7 @@ func _beader(x: float, n: int) -> void:
 		st.later(1.35 + k * 0.16, func():
 			if e.dead or e.gone or g.mercy_t > 0.0 or not g.alive: return
 			if k == 0 or not e.d.has("lean"): e.d["lean"] = _lean(e.x, e.y + 66.0)
-			g.fire(e.x, e.y + 66.0, e.d.lean + sw * sin(k * 0.42), 90.0, true, 3))
+			g.fire(e.x, e.y + 66.0, e.d.lean + sw * sin(k * 0.42), 112.0, true, 3))
 
 # ---------------------------------------------------------------- the beats
 
@@ -463,7 +463,7 @@ func _mid() -> void:
 			for k in 12 + int(g.heat * 6.0):
 				st.later(k * 0.16, func():
 					if f.dead or f.gone or g.mercy_t > 0.0 or not g.alive: return
-					for sd in [-1.0, 1.0]: g.fire(f.x + sd * 19.0, f.y + 88.0, way - sd * (0.30 * sin(k * 0.30)), 90.0, true, 3))
+					for sd in [-1.0, 1.0]: g.fire(f.x + sd * 19.0, f.y + 88.0, way - sd * (0.30 * sin(k * 0.30)), 112.0, true, 3))
 
 # ---------------------------------------------------------------- the boss: Kagura, hung with lights
 
@@ -553,7 +553,7 @@ func _hanging(S) -> int:
 # a ribbon of red beads from her: angle by the caller
 func _bead(e, dx: float, a: float) -> void:
 	if g.mercy_t > 0.0 or not g.alive: return
-	g.fire(e.x + dx, e.y + 78.0, a, 90.0, true, 3)
+	g.fire(e.x + dx, e.y + 78.0, a, 112.0, true, 3)
 
 # 1: two long arms of light swing from her shoulders, and between them, seeds
 func _arms(e) -> void:
@@ -573,7 +573,7 @@ func _arms(e) -> void:
 			for sd in [-1.0, 1.0]:
 				var b = g.fire(e.x + sd * 52.0, e.y - 20.0, PI / 2.0 - sd * (0.15 + 0.2 * (c % 8)), 62.0, false, 0)
 				if b != null: b.life = 14.0
-	if _due("rd", 2.8, 2.4):
+	if _due("rd", 2.2, 2.4):
 		var a: float = clampf(g.aim(e.x, e.y + 78.0), PI / 2.0 - 0.7, PI / 2.0 + 0.7)      # it leans to where you were, and winds
 		for k in 14: st.later(k * 0.16, func(): if not e.dying: _bead(e, 0.0, a + 0.16 * sin(k * 0.5)))
 
@@ -602,7 +602,7 @@ func _spiral(e) -> void:
 				var a: float = -PI / 2.0 + dir * s * 0.95      # in from the top in single file, then round and round
 				var r: float = lerpf(300.0, 128.0, minf(1.0, s / 1.5))
 				return Vector2(cx + cos(a) * r, e.y + 22.0 + sin(a) * r), 11.0, 0.4 + i * 1.1, 2.4, _seeds, 8.0)
-	if _due("rd", 2.9, 2.6):
+	if _due("rd", 2.4, 2.6):
 		var way := _lean(e.x, e.y + 78.0)
 		for sd in [-1.0, 1.0]:
 			for k in 12: st.later(k * 0.16, func(): if not e.dying: _bead(e, sd * 40.0, way + sd * (0.30 - 0.05 * k)))
@@ -624,7 +624,7 @@ func _tide(e) -> void:
 		bs["r%d" % c] = _string(9, func(i: int, t: float) -> Vector2:
 			var x := -52.0 + i * GAP
 			return Vector2(x + 8.0 * sin(t * 0.9 + i * 0.3), -46.0 + drop * smoothstep(0.0, 3.0, t) + DRIFT * t + (24.0 if c % 2 == 0 else -24.0) * sin(i * 0.8 + (born + t) * 0.55) * minf(1.0, t * 0.5) + 4.0 * sin(t * 1.4)))
-	if _due("rd", 3.0, 2.4):
+	if _due("rd", 2.6, 2.4):
 		var way := _lean(e.x, e.y + 78.0)      # they cross in front of you, wherever you are
 		for sd in [-1.0, 1.0]:
 			for k in 22:

@@ -90,6 +90,7 @@ func _hurry(dt: float) -> float:
 var picked := false
 func _pick() -> void:                  # on the run's first step: High Orbit, or a new stage
 	picked = true
+	g.FV.big_look = 2.0      # Lantern Tide has its own
 	if not COURSES.has(g.course_id) or g.show != null: return
 	course = load("res://scripts/courses/%s.gd" % g.course_id).new()
 	course.name = COURSES[g.course_id]

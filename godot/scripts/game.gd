@@ -549,9 +549,9 @@ func _draw_clear() -> void:
 	var font := ThemeDB.fallback_font
 	draw_rect(Rect2(0, 0, W, H), Color(0.03, 0.04, 0.06, clampf(clear_t - 1.0, 0.0, 1.0) * 0.62))
 	var a0 := clampf((clear_t - 1.0) / 0.4, 0.0, 1.0)
-	draw_string(font, Vector2(1, 135), "SPIRE FALLEN", HORIZONTAL_ALIGNMENT_CENTER, W, 24, Color(C_WINE, a0))
-	draw_string(font, Vector2(0, 134), "SPIRE FALLEN", HORIZONTAL_ALIGNMENT_CENTER, W, 24, Color(C_BONE, a0))
-	draw_string(font, Vector2(0, 154), "HIGH ORBIT  ·  CLEAR", HORIZONTAL_ALIGNMENT_CENTER, W, 9, Color(C_HUD, a0 * 0.7))
+	draw_string(font, Vector2(1, 135), ("SPIRE FALLEN" if stage.course == null else str(stage.course.name)), HORIZONTAL_ALIGNMENT_CENTER, W, 24, Color(C_WINE, a0))
+	draw_string(font, Vector2(0, 134), ("SPIRE FALLEN" if stage.course == null else str(stage.course.name)), HORIZONTAL_ALIGNMENT_CENTER, W, 24, Color(C_BONE, a0))
+	draw_string(font, Vector2(0, 154), ("HIGH ORBIT  ·  CLEAR" if stage.course == null else "CLEAR"), HORIZONTAL_ALIGNMENT_CENTER, W, 9, Color(C_HUD, a0 * 0.7))
 	draw_rect(Rect2(W / 2.0 - 110, 164, 220, 1), Color(C_WINE, a0))
 	var y := 196.0
 	var rows: Array = clear_rows.duplicate()

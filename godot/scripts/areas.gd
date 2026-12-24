@@ -18,6 +18,17 @@ const AREAS := [
 	{"ramp": [[20, 19, 38], [62, 50, 80], [128, 88, 100], [206, 154, 128]], "haze": [226, 150, 112, 0.34], "hy": 0.34, "hw": 0.11,
 		"sun": [255, 196, 128, 0.85], "at": [0.70, 0.31, 0.30], "gain": 1.5}]
 
+# the new stages' own skies (placeholders, Dec 24: the same paintings under another colour, moved about by bg.gd SCENE)
+const COURSE := {
+	"lantern": {"ramp": [[7, 6, 16], [26, 22, 44], [58, 44, 62], [120, 84, 72]], "haze": [150, 84, 40, 0.26], "hy": 0.86, "hw": 0.20,
+		"sun": [255, 150, 70, 0.30], "at": [0.25, 0.95, 0.42], "gain": 1.3},
+	"swallow": {"ramp": [[2, 10, 13], [8, 34, 36], [20, 66, 62], [70, 122, 106]], "haze": [20, 92, 84, 0.24], "hy": 0.98, "hw": 0.36,
+		"sun": [130, 230, 200, 0.22], "at": [0.60, 0.02, 0.40], "gain": 1.35},
+	"heart": {"ramp": [[5, 5, 6], [28, 28, 31], [66, 65, 69], [132, 130, 132]], "haze": [80, 80, 86, 0.12], "hy": 0.40, "hw": 0.16,
+		"sun": [220, 220, 230, 0.24], "at": [0.16, 0.30, 0.24], "gain": 1.25},
+	"ebb": {"ramp": [[4, 7, 18], [14, 34, 62], [34, 70, 104], [84, 134, 166]], "haze": [38, 84, 124, 0.22], "hy": 0.62, "hw": 0.12,
+		"sun": [150, 205, 255, 0.40], "at": [0.20, 0.56, 0.26], "gain": 1.35}}
+
 func _init(game) -> void:
 	g = game
 	for q in OS.get_cmdline_user_args(): if q.begins_with("--area="): force = float(q.substr(7))
@@ -67,6 +78,10 @@ func tick(dt: float) -> void:
 	var k := smoothstep(0.0, 1.0, a - i)
 	var A: Dictionary = AREAS[i]
 	var B: Dictionary = AREAS[i + 1]
+	var own: bool = g.stage.course != null and COURSE.has(g.course_id) and g.mode != "title"
+	if own:
+		A = COURSE[g.course_id]
+		B = A
 	var col := func(p: Array, q: Array, al: float = -1.0) -> Color:
 		var u := Color(p[0] / 255.0, p[1] / 255.0, p[2] / 255.0, p[3] if p.size() > 3 else 1.0)
 		var v := Color(q[0] / 255.0, q[1] / 255.0, q[2] / 255.0, q[3] if q.size() > 3 else 1.0)
@@ -90,4 +105,4 @@ func tick(dt: float) -> void:
 	m.set_shader_parameter("nw", wv.size())
 	while wv.size() < 4: wv.append(Vector4.ZERO)
 	m.set_shader_parameter("wave", wv)
-	m.set_shader_parameter("amt", 1.0 if tint and g.mode != "title" else 0.0)
+	m.set_shader_parameter("amt", 1.0 if own or (tint and g.mode != "title") else 0.0)
