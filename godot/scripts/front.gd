@@ -21,7 +21,6 @@ const OPT_SAY := {
 	"CRT": ["", "Scanlines and a soft tube curve."],
 	"STORY": ["Play", "Wren and Maro talk before the stage and each boss."],
 	"RUMBLE": ["", "The controller shakes when you are hit and when a boss falls."],
-	"SCORE": ["", "New rule: the more you clear in one throw, the more each bullet pays. Keeps its own top ten. Starts next run."],
 	"BACK": ["", ""]}
 const CONTROLS := [["Move", "Arrows, WASD, left stick"], ["Focus", "Shift, shoulders"], ["Release", "X or K, pad A. Hold to throw all"], ["Pause", "Esc, Start"], ["Full screen", "F11"], ["Look", "F2, right stick press"]]
 

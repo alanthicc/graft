@@ -1,4 +1,7 @@
-# How GRAFT fits together (Dec 24 2026, for the score trial)
+# How GRAFT fits together (Dec 24 2026)
+
+**Decided.** Pat, Dec 24, 2:50 PM, after flying it: "take out the score option, we're going with what we have now". The one rule is the
+game's score. The switch, `--fv=one` and the old scoring are gone. "Trial" below means this rule; "today" means the scoring before it.
 
 Pat, Dec 23 10:41 PM: simplify the score, find how to explain it, and make all the systems work as one whole.
 

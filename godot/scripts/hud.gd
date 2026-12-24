@@ -90,7 +90,7 @@ func step(dt: float) -> void:
 	mult_k = maxf(0.0, mult_k - dt / 0.28)
 	atk_t += dt
 	if g.chain > _chain: chain_k = 1.0
-	if g.chain < _chain and g.chain == 0 and playing() and not g.one():      # under the one rule every throw starts it again, and nothing is lost
+	if g.chain < _chain and g.chain == 0 and playing() and not g.fever_on:      # under the one rule every throw starts it again, and nothing is lost
 		drop_n = _chain
 		drop_t = 0.0
 	_chain = g.chain
@@ -337,7 +337,7 @@ func _attack(y: float, a: float) -> void:
 # (Pat, Dec 24 12:06 PM: "its making me feel like i need to keep releasing to not lose the chain"): the throw's own count is over the ship,
 # and the panel keeps it until the next throw
 func _chain_arc() -> void:
-	if g.one(): return
+	if g.fever_on: return
 	if g.chain <= 0 or not g.alive or g.clear_t >= 0.0 or g.boss != null and g.boss.d.get("bare", false): return
 	var c: Vector2 = (g.pos + Vector2(-round(g.pan), 0) + g.draw_sk) * 2.0 + Vector2(0, 24)
 	if c.y > 1050.0 and not wide or c.y > 1110.0: return
@@ -388,7 +388,7 @@ func _left(edge: float, w: float, e: float) -> void:
 		var du := drop_t / 0.45
 		_num(str(drop_n), x, 690.0 + du * du * 60.0, 172.0, Color(INK, 1.0 - du), 2)
 	_num(str(g.chain), x, 690, 172.0 * (1.0 + 0.16 * chain_k), PAPER if g.chain > 0 else Color(PAPER, 0.45), 2)
-	if not g.one():
+	if not g.fever_on:
 		var u := clampf(g.chain_t / g.CHAIN_TIME, 0.0, 1.0) if g.chain > 0 else 0.0
 		_box(x - 300, 712, 300, 7, INK)
 		var low: bool = g.chain > 0 and g.chain_t < 2.0 and int(g.t * 8.0) % 2 == 0
