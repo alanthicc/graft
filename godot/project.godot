@@ -4,7 +4,7 @@ config_version=5
 [application]
 
 config/name="High Orbit"
-run/main_scene="res://main.tscn"
+run/main_scene="res://cabinet.tscn"
 config/features=PackedStringArray("4.8")
 run/max_fps=0
 
@@ -12,10 +12,9 @@ run/max_fps=0
 
 window/size/viewport_width=720
 window/size/viewport_height=1280
-window/size/window_width_override=540
-window/size/window_height_override=960
-window/stretch/mode="viewport"
-window/stretch/aspect="keep"
+window/size/window_width_override=1600
+window/size/window_height_override=900
+window/stretch/mode="disabled"
 window/vsync/vsync_mode=1
 
 [physics]

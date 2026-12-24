@@ -753,6 +753,8 @@ func _ready() -> void:
 	if ResourceLoader.exists("res://scripts/story.gd"): story = load("res://scripts/story.gd").new(self)
 	if ResourceLoader.exists("res://scripts/marks.gd"): marks = load("res://scripts/marks.gd").new(self)
 	weapons = preload("res://scripts/weapons.gd").new(self)
+	hud = preload("res://scripts/hud.gd").new(self)
+	front = preload("res://scripts/front.gd").new(self)
 	perf = preload("res://scripts/perf.gd").new(self)
 	hollow = preload("res://scripts/fx/leech_hollow_fx.gd").new()
 	add_child(hollow)
@@ -804,6 +806,9 @@ func _ready() -> void:
 		elif a == "--perf": perf_at_start = true   # frame check: the F10 readout on from the start
 		elif a.begins_with("--shottrace="): shot_f = FileAccess.open(a.substr(12), FileAccess.WRITE)
 		elif a.begins_with("--routedump="): route_f = FileAccess.open(a.substr(12), FileAccess.WRITE)
+		elif a == "--oldhud": old_hud = true
+		elif a == "--widehud": hud.wide = true
+		elif a == "--oldmenus": front = null
 		elif a.begins_with("--pilot"): pilot = preload("res://scripts/pilot.gd").new(self, float(a.substr(8)) if a.begins_with("--pilot=") else 0.75)
 		elif a.begins_with("--fv="):
 			for kv in a.substr(5).split(","): FV[kv.get_slice(":", 0)] = float(kv.get_slice(":", 1))
@@ -924,6 +929,8 @@ func _look_tick(delta: float) -> void:
 func _process(delta: float) -> void:
 	if ova_layer != null and ova_layer.visible: ova_mat.set_shader_parameter("tick", floorf(fposmod(t, 60.0) * 12.0))      # grain on twos
 	if perf != null: perf.sample(delta)
+	if hud != null: hud.step(delta)
+	if front != null: front.step(delta)
 	_hollow_step(delta)
 	if mode == "title":
 		sfx.music("title")
@@ -1083,16 +1090,20 @@ func _frame_save() -> void:
 	frame_busy = true
 	var at: float = frame_at.pop_front()
 	await RenderingServer.frame_post_draw
-	get_viewport().get_texture().get_image().save_png(("%s/f_%06d.png" % [frame_dir, int(round(at * 1000))]) if frame_ms else ("%s/f_%04d.png" % [frame_dir, int(round(at * 10))]))
+	_shot_view().get_texture().get_image().save_png(("%s/f_%06d.png" % [frame_dir, int(round(at * 1000))]) if frame_ms else ("%s/f_%04d.png" % [frame_dir, int(round(at * 10))]))
 	print("frame t=%.1f stage_t=%.1f geo=%.1f" % [t, stage.stage_t if stage != null else -1.0, bg.geo_t if bg != null else -1.0])
 	frame_busy = false
 	if frame_at.is_empty(): get_tree().quit()
+
+# --window: test frames show the whole window, side panels and all, not only the playfield
+func _shot_view() -> Viewport:
+	return get_tree().root if "--window" in OS.get_cmdline_user_args() else get_viewport()
 
 func _save_shot() -> void:
 	var path := shot_path
 	shot_path = ""
 	await RenderingServer.frame_post_draw
-	get_viewport().get_texture().get_image().save_png(path)
+	_shot_view().get_texture().get_image().save_png(path)
 	print("saved ", path, " t=%.1f stage_t=%.1f geo=%.1f" % [t, stage.stage_t if stage != null else -1.0, bg.geo_t if bg != null else -1.0])
 	get_tree().quit()
 
@@ -1445,9 +1456,15 @@ func _draw_popups() -> void:
 			var fs: int = q[5]
 			var w := 220
 			var o := Vector2(clampf(p.x + 40.0 - w / 2.0, pan + 4.0 - w / 2.0 + 40.0, pan + W - w / 2.0 - 44.0), p.y).round()
+			if not old_hud:
+				hud.pop(o + Vector2(w / 2.0, 0.0), q[2], fs, Color(q[3], a))
+				continue
 			for d in [Vector2(-1, 0), Vector2(1, 0), Vector2(0, -1), Vector2(0, 1), Vector2(1, 2)]:
 				draw_string(font, o + d, q[2], HORIZONTAL_ALIGNMENT_CENTER, w, fs, Color(INK_C, a))
 			draw_string(font, o, q[2], HORIZONTAL_ALIGNMENT_CENTER, w, fs, Color(q[3], a))
+			continue
+		if not old_hud:
+			hud.pop(p + Vector2(40, 0), q[2], 9, Color(q[3], a))
 			continue
 		draw_string(font, p + Vector2(1, 1), q[2], HORIZONTAL_ALIGNMENT_CENTER, 80, 8, Color(INK_C, a))
 		draw_string(font, p, q[2], HORIZONTAL_ALIGNMENT_CENTER, 80, 8, Color(q[3], a))
@@ -1641,6 +1658,7 @@ func _plate_snap(p: Vector2, ri: int = -1) -> void:
 func _draw_wisps() -> void:
 	# each wisp curves from its plate up into the bar's end; a short trail of whole art pixels in deep wine
 	var to := Vector2(W - 66 + 60.0 * heat, 10)
+	if not old_hud: to = Vector2(W + 6.0, 112.0) if hud.wide else Vector2(210.0 + 137.0 * heat, 47.0)   # off to the panel, or the meter's end
 	for w in wisps:
 		var p0: Vector2 = w.p
 		var c1 := Vector2(lerpf(p0.x, to.x, 0.25) + w.s, minf(p0.y, to.y) + (p0.y - to.y) * 0.25)
@@ -1651,7 +1669,7 @@ func _draw_wisps() -> void:
 			var sz := 3.0 if j == 0 else 2.0
 			var a := (1.0 - j * 0.22) * minf(1.0, w.t * 12.0) * (1.0 - smoothstep(0.85, 1.0, u))
 			draw_rect(Rect2(q.round() - Vector2(sz, sz) / 2.0, Vector2(sz, sz)), Color(C_WINE.lightened(0.12 if j == 0 else 0.0), a))
-		if w.t > WISP_T * 0.85:   # it lands: the bar end glints once in wine
+		if old_hud and w.t > WISP_T * 0.85:   # it lands: the bar end glints once in wine
 			draw_rect(Rect2(to.x - 2, 7, 3, 6), Color(C_WINE.lightened(0.25), 1.0 - (w.t - WISP_T * 0.85) / (WISP_T * 0.15)))
 
 # the blade goes on through: the plates nearest the first go with it
@@ -2117,6 +2135,9 @@ func _atk_close() -> void:
 
 # a thin dark keyline all round the HUD letters: the one-sided shadow alone lost them on the pale Admiral (#17)
 const HUD_KEY_W := 3
+var hud                         # scripts/hud.gd: the display (Pat, Dec 23)
+var front = null                # scripts/front.gd: pause, continue, stage clear and story talk over the whole window; --oldmenus = before
+var old_hud := false            # --oldhud = the display before it
 
 # a soft dark smudge behind each HUD label, stepped like the glows: over the hulls, under every enemy bullet
 func _hud_backs() -> void:
@@ -2165,6 +2186,38 @@ func _hud_rails() -> void:
 	draw_rect(Rect2(W - 3, 2, 1, 44), dk)
 	draw_rect(Rect2(W - 16, 2, 14, 2), br)
 	draw_rect(Rect2(W - 4, 2, 2, 10), br)
+
+# the display before Dec 23 (--oldhud)
+func _draw_old_hud() -> void:
+	var font := ThemeDB.fallback_font
+	_hud_rails()
+	_hud_txt(font, Vector2(6, 14), "%d" % score, 10, C_HUD)
+	_hud_txt(font, Vector2(6, 26), ("SHIPS %d   PLATES %d   CHAIN %d" % [maxi(lives, 0), plate_count(), chain]) + ("   CONT %d" % continues if continues > 0 else ""), 8, C_HUD)
+	if ship_t > 0.0:                       # the new ship: SHIPS n glows and settles
+		_hud_txt(font, Vector2(6, 26), "SHIPS %d" % maxi(lives, 0), 8, C_HUD.lerp(Color8(0xb8, 0xff, 0xcf), clampf(ship_t, 0.0, 1.0) * (0.65 + 0.35 * sin(ship_t * 14.0))))
+	# the state that pays (Muse review Dec 19): gun level from the plates, and what the next medal is worth
+	# threshold beat (#17, Pat looks-only): crossing a third swells and brightens the wine bar for 0.4 s;
+	# dropping back under one is cooler and softer. No words, no white/gold, stays below pink brightness.
+	var beat := sin(PI * (1.0 - heat_beat_t / 0.4)) if heat_beat_t > 0.0 else 0.0
+	var swell := (3.0 if heat_beat_up else 1.5) * beat
+	var bar_col := C_WINE.lerp(Color8(196, 74, 100) if heat_beat_up else Color8(96, 84, 104), beat)
+	draw_rect(Rect2(W - 66, 8 - swell * 0.5, 60, 4 + swell), Color8(40, 36, 48))
+	draw_rect(Rect2(W - 66, 8 - swell * 0.5, 60.0 * heat, 4 + swell), bar_col)
+	for k in [1, 2]: draw_rect(Rect2(W - 66 + 20 * k, 7 - swell * 0.5, 1, 6 + swell), Color(C_HUD, 0.6 + 0.4 * beat))   # thirds, so the climb reads
+	_hud_txt(font, Vector2(W - 66, 22), "FEVER  x%.1f" % (fever_mult() if fever_on else heat_score()), 7, C_HUD)
+	_draw_wisps()
+	_hud_txt(font, Vector2(W - 66, 32), "GUN LV %d" % weapons.tier(), 7, Color(C_HUD, 0.8))
+	if not fever_on: _hud_txt(font, Vector2(W - 66, 42), "MEDAL %d" % pickups.BUD_V[medal_lv], 7, Color(C_GOLD, 0.8))
+	if look_t > 0.0: draw_string(font, Vector2(W - 66, 54), LOOKS[look], HORIZONTAL_ALIGNMENT_LEFT, -1, 7, Color(C_HUD, minf(1.0, look_t * 2.0)))
+	if boss != null and not boss.gone and not boss.d.get("bare", false) and not (boss.dead and not boss.dying):
+		# boss bar: health under the name
+		_hud_txt(font, Vector2(70, 40), str(boss.d.get("name", "")), 8, C_HUD)
+		draw_rect(Rect2(69, 43, 222, 7 if boss_bonus_frac() > 0.0 else 5), Color(0.02, 0.03, 0.05, 0.9))
+		draw_rect(Rect2(70, 44, 220, 3), Color8(40, 36, 48))
+		draw_rect(Rect2(70, 44, round(220.0 * clampf(boss.d.get("bar", 0.0), 0.0, 1.0)), 3), C_WINE)
+		var bf := boss_bonus_frac()
+		if bf > 0.0: draw_rect(Rect2(70, 48, round(220.0 * bf), 1), Color(C_GOLD, 0.85))
+	_draw_atk()
 
 func _draw_atk() -> void:
 	if boss != null and boss.d.get("bare", false): return
@@ -4057,7 +4110,8 @@ func _draw() -> void:
 		foe_mod = Color.WHITE
 		if f.d.has("tells"): _draw_tells(f)
 	_draw_warnings()
-	_hud_backs()   # over the hulls, under the ship, lasers and every enemy bullet, so it never dims a threat
+	if hud != null and not old_hud: hud.draw_field()
+	else: _hud_backs()   # over the hulls, under the ship, lasers and every enemy bullet, so it never dims a threat
 	_draw_parts()
 	blasts.draw_fire()
 	hunter_death.draw_under()
@@ -4119,37 +4173,11 @@ func _draw() -> void:
 	if not og_fx.is_empty():
 		var kk: float = og_fx.t / OG_LIFE
 		draw_rect(Rect2(0, 0, W, H), Color(Color8(0xff, 0xb3, 0x47), maxf(0.0, 0.35 * (1.0 - kk) * (0.8 + 0.2 * sin(og_fx.t * 18.0)))))
-	# HUD
+	if old_hud: _draw_old_hud()
+	else: _draw_wisps()
+	if not old_hud and look_t > 0.0: draw_string(ThemeDB.fallback_font, Vector2(0, H - 40), LOOKS[look], HORIZONTAL_ALIGNMENT_CENTER, W, 9, Color(C_HUD, minf(1.0, look_t * 2.0)))
+	if ship_t > 0.0: ship_t -= get_process_delta_time()
 	var font := ThemeDB.fallback_font
-	_hud_rails()
-	_hud_txt(font, Vector2(6, 14), "%d" % score, 10, C_HUD)
-	_hud_txt(font, Vector2(6, 26), ("SHIPS %d   PLATES %d   CHAIN %d" % [maxi(lives, 0), plate_count(), chain]) + ("   CONT %d" % continues if continues > 0 else ""), 8, C_HUD)
-	if ship_t > 0.0:                       # the new ship: SHIPS n glows and settles
-		ship_t -= get_process_delta_time()
-		_hud_txt(font, Vector2(6, 26), "SHIPS %d" % maxi(lives, 0), 8, C_HUD.lerp(Color8(0xb8, 0xff, 0xcf), clampf(ship_t, 0.0, 1.0) * (0.65 + 0.35 * sin(ship_t * 14.0))))
-	# the state that pays (Muse review Dec 19): gun level from the plates, and what the next medal is worth
-	# threshold beat (#17, Pat looks-only): crossing a third swells and brightens the wine bar for 0.4 s;
-	# dropping back under one is cooler and softer. No words, no white/gold, stays below pink brightness.
-	var beat := sin(PI * (1.0 - heat_beat_t / 0.4)) if heat_beat_t > 0.0 else 0.0
-	var swell := (3.0 if heat_beat_up else 1.5) * beat
-	var bar_col := C_WINE.lerp(Color8(196, 74, 100) if heat_beat_up else Color8(96, 84, 104), beat)
-	draw_rect(Rect2(W - 66, 8 - swell * 0.5, 60, 4 + swell), Color8(40, 36, 48))
-	draw_rect(Rect2(W - 66, 8 - swell * 0.5, 60.0 * heat, 4 + swell), bar_col)
-	for k in [1, 2]: draw_rect(Rect2(W - 66 + 20 * k, 7 - swell * 0.5, 1, 6 + swell), Color(C_HUD, 0.6 + 0.4 * beat))   # thirds, so the climb reads
-	_hud_txt(font, Vector2(W - 66, 22), "FEVER  x%.1f" % (fever_mult() if fever_on else heat_score()), 7, C_HUD)
-	_draw_wisps()
-	_hud_txt(font, Vector2(W - 66, 32), "GUN LV %d" % weapons.tier(), 7, Color(C_HUD, 0.8))
-	if not fever_on: _hud_txt(font, Vector2(W - 66, 42), "MEDAL %d" % pickups.BUD_V[medal_lv], 7, Color(C_GOLD, 0.8))
-	if look_t > 0.0: draw_string(font, Vector2(W - 66, 54), LOOKS[look], HORIZONTAL_ALIGNMENT_LEFT, -1, 7, Color(C_HUD, minf(1.0, look_t * 2.0)))
-	if boss != null and not boss.gone and not boss.d.get("bare", false) and not (boss.dead and not boss.dying):
-		# boss bar: health under the name
-		_hud_txt(font, Vector2(70, 40), str(boss.d.get("name", "")), 8, C_HUD)
-		draw_rect(Rect2(69, 43, 222, 7 if boss_bonus_frac() > 0.0 else 5), Color(0.02, 0.03, 0.05, 0.9))
-		draw_rect(Rect2(70, 44, 220, 3), Color8(40, 36, 48))
-		draw_rect(Rect2(70, 44, round(220.0 * clampf(boss.d.get("bar", 0.0), 0.0, 1.0)), 3), C_WINE)
-		var bf := boss_bonus_frac()
-		if bf > 0.0: draw_rect(Rect2(70, 48, round(220.0 * bf), 1), Color(C_GOLD, 0.85))
-	_draw_atk()
 	if warn_sign != null and warn_sign.wants(plate): warn_sign.draw()
 	elif not plate.is_empty():
 		var u: float = plate.t / plate.dur
@@ -4158,10 +4186,12 @@ func _draw() -> void:
 		draw_string(font, Vector2(0, 250), plate.a, HORIZONTAL_ALIGNMENT_CENTER, W, 22, Color(C_BONE, al))
 		draw_string(font, Vector2(0, 268), plate.b, HORIZONTAL_ALIGNMENT_CENTER, W, 9, col)
 		draw_string(font, Vector2(0, 282), plate.c, HORIZONTAL_ALIGNMENT_CENTER, W, 8, col)
-	if clear_t >= 0.0 and menus.view == "": _draw_clear()
-	if over_t >= 0.0 and menus.view == "": _draw_over()
-	if story != null and story.active(): story.draw()
-	if paused: _draw_pause()
+	var up: String = front.which() if front != null else ""
+	if up != "": pass
+	elif clear_t >= 0.0 and menus.view == "": _draw_clear()
+	if up == "" and over_t >= 0.0 and menus.view == "": _draw_over()
+	if up == "" and story != null and story.active(): story.draw()
+	if up == "" and paused: _draw_pause()
 	if flash > 0.0:
 		# Flashes SOFT in the options draws the white at half strength; what it clears is the same
 		draw_rect(Rect2(0, 0, W, H), Color(1, 1, 1, minf(1.0, flash) * menus.flash_k()))
