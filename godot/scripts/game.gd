@@ -617,12 +617,17 @@ func _tick_title(delta: float) -> void:
 			title_t = 0.6
 		return
 	if menus.tick(delta) or title_t < 0.6: return
+	# on STAGE, left and right pick one crafted encounter of it: 0 is the whole stage
+	if menus.TITLE_ROWS[clampi(menus.row, 0, menus.TITLE_ROWS.size() - 1)] == "STAGE" and stage.COURSES.has(course_id) and not tour:
+		var way: int = int(menus._act("right")) - int(menus._act("left"))
+		if way != 0: craft_n = posmod(craft_n + way, _crafts().size() + 1)
 	var pick: String = menus.menu_tick(menus.TITLE_ROWS)
 	if Input.is_action_just_pressed("pause"): pick = "START"
 	match pick:
 		"STAGE":                           # which stage START flies: High Orbit, or the bones of a new one
 			var ids: Array = ["tour", ""] + stage.COURSES.keys()
 			var next: String = ids[(ids.find("tour" if tour else course_id) + 1) % ids.size()]
+			craft_n = 0
 			tour = next == "tour"
 			course_id = "" if tour else next
 			menus.use_table()
@@ -707,7 +712,7 @@ func _tick_over(delta: float) -> void:
 # With continues, the run's best score counts (a continue starts the score again from 0).
 # does this run's score belong in a top ten? Not a bot's, not the showpiece's, not a short test copy's half stage
 func counts() -> bool:
-	return mode == "play" and not autoplay and show == null and not slice
+	return mode == "play" and not autoplay and show == null and not slice and craft_n == 0
 
 func end_run(cleared: bool) -> void:
 	var s := maxi(run_best, score)
@@ -3751,6 +3756,17 @@ static var craft_n := 0                # 1 to 5: fly one crafted encounter of th
 const TOUR := ["", "lantern", "swallow", "ebb", "heart"]
 var leg := 0
 var leg_t := 9.0                       # since this leg began: the picture comes up out of black
+func _crafts() -> Array:
+	return load("res://scripts/courses/%s.gd" % course_id).new().crafted() if stage.COURSES.has(course_id) else []
+# one encounter flown by itself comes straight round again with three fresh ships, until you leave from the pause menu
+func _again() -> void:
+	shots.clear(); foes.clear(); lasers.clear()
+	for i in 3: rings[i].fill(null)
+	heat = 0.0; lives = LIVES; score = 0; leg_t = 0.0
+	stage = preload("res://scripts/stage.gd").new(self)
+	boss = null; song_boss = false
+	enter_t = ENTRY
+	pos = Vector2(W / 2.0, H + 30.0)
 func _next_leg() -> bool:
 	if not tour or leg >= TOUR.size() - 1: return false
 	leg += 1

@@ -73,7 +73,9 @@ func tick(dt: float) -> void:
 				print("CRAFT %s deaths=%d grafts=%d thrown=%d broken=%d" % [name, g.stats.deaths, g.stats.grafts, g.stats.plates_thrown, g.stats.broken])
 			for f in g.foes: f.gone = true
 			g.boss = null
-			finish(180.0, 160.0, 1.0)
+			done = true
+			if g.mode == "bot": st.over = true
+			else: g._again()
 			return
 		while bi < list.size() and list[bi][0] <= ct:
 			bi += 1
