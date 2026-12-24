@@ -356,7 +356,7 @@ func _act3_start() -> void:
 
 func _act3(dt: float) -> void:
 	heart_t += dt
-	if g.one() and heart_t > 60.0: g.damage(e, e.hp0 * dt / 30.0)      # the score trial: the last storm cannot be farmed for ever, he burns himself out
+	if g.fever_on and heart_t > 60.0: g.damage(e, e.hp0 * dt / 30.0)      # the last storm cannot be farmed for ever: he burns himself out
 	# Beat 4, the last stand (note 21, Pat-approved Dec 19): after three beats of motion the heart stops. It holds the
 	# centre of the upper field and blooms (admiralStorm.gd). Survival is where you sit, not a race.
 	e.tt += dt
