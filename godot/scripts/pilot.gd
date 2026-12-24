@@ -26,6 +26,7 @@ var style := ""
 const WHO := {"beginner": [0.35, 0.25, 6, 4, 150.0], "careful": [0.70, 0.35, 12, 5, 200.0], "pat": [0.75, 0.60, 14, 6, 280.0], "expert": [0.95, 0.85, 26, 5, 420.0]}
 var who := ""
 var diary = null
+var reader := false                    # --reader: with Overgrowth ready, waits for a full screen (250 bullets) before letting go
 var hold_at := 0                       # --hold=N: throws at N plates, no matter what (is the bet real? compare the Ns)
 var log_n := {"steps": 0, "plates": 0.0, "p6": 0, "p18": 0, "panic": 0, "throws": [], "deaths": []}
 const DIRS := [Vector2(0, 0), Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1), Vector2(0.7071, 0.7071), Vector2(-0.7071, 0.7071), Vector2(0.7071, -0.7071), Vector2(-0.7071, -0.7071)]
@@ -39,6 +40,7 @@ func _init(game, sk: float = 0.75) -> void:
 	for a in args:
 		if a.begins_with("--style="): style = a.substr(8)
 		elif a.begins_with("--who="): who = a.substr(6)
+		elif a == "--reader": reader = true
 		elif a.begins_with("--hold="): hold_at = int(a.substr(7))
 	if WHO.has(who): skill = WHO[who][0]
 	wall = args.has("--wall")
@@ -279,6 +281,12 @@ func _throw(n: int, crowd: int, danger: float) -> void:
 			rel_t = g.HOLD_ALL + 0.08
 			rel_wait = g.t + 1.0
 			log_n.throws.append("%d/%d" % [n, crowd])
+		return
+	if reader and n == 36:
+		if g.full_t < g.OVERGROW_HOLD + 0.3 or not (g.shots.size() >= 250 or (g.full_t > 14.0 and g.shots.size() > 100)): return
+		rel_t = g.HOLD_ALL + 0.08
+		rel_wait = g.t + 1.0
+		log_n.throws.append("%d/%d" % [n, crowd])
 		return
 	if WHO.has(who):
 		var w: Array = WHO[who]

@@ -485,7 +485,7 @@ func stage_clear(boss_t: float) -> void:
 	var boss_bonus: int = 0   # the time bonus is paid at the kill now (consensus B3); the row shows what it paid
 	clear_rows = [
 		["GRAFTS", str(stats.grafts), 0],
-		["BEST CHAIN", str(stats.chain_best), 0],
+		["BEST CHAIN", str(stats.chain_best if not one() else int(stats.get("clear_best", 0))), 0],
 		["RED GRAZES", str(stats.red_grazes), 0],
 		["PLATES THROWN", str(stats.plates_thrown), 0],
 		["BIGGEST RELEASE", str(stats.rel_best), 0],
@@ -539,7 +539,7 @@ var clear_stamped := false
 const GRADE_COL := {"S": Color8(0xff, 0xd7, 0x6a), "A": Color8(0xb8, 0xff, 0xcf), "B": Color8(0x9f, 0xe6, 0xff), "C": Color8(0xcd, 0xd3, 0xda), "D": Color8(196, 74, 100)}
 
 func _grade_stage() -> void:
-	clear_pts = [mini(35, roundi(stats.grafts / 8.0)), mini(30, stats.chain_best * 3), maxi(0, 35 - stats.deaths * 12)]
+	clear_pts = [mini(35, roundi(stats.grafts / 8.0)), mini(30, stats.chain_best * 3 if not one() else int(stats.get("clear_best", 0)) / 10), maxi(0, 35 - stats.deaths * 12)]
 	var tot: int = clear_pts[0] + clear_pts[1] + clear_pts[2]
 	clear_grade = "S" if tot >= 90 else ("A" if tot >= 75 else ("B" if tot >= 60 else ("C" if tot >= 40 else "D")))
 	clear_stamped = false
@@ -1191,8 +1191,28 @@ func audio_cue(what: String, arg: String = "") -> void:
 func plate_count() -> int:
 	return ring_count(0) + ring_count(1) + ring_count(2)
 
-func chain_mult() -> float: return 1.0 + 0.5 * chain
+func chain_mult() -> float: return 1.0 + 0.5 * chain if not one() else 1.0
 func streak_mult() -> float: return 1.0 + minf(streak, 30) / 10.0
+
+# TRIAL, off unless --fv=one:1 (Pat, Dec 23 10:41 PM: simplify the score, and how to explain it). One rule: the more you clear in one
+# go, the more each one pays. The first bullet a throw wipes pays 10, the next 20, up to 2,000 each; an enemy counts as five and pays its own
+# worth too; Fever multiplies all of it. Overgrowth has no jackpot: it clears the whole screen, so it is the big one. Nothing else in a
+# throw pays (no plates, bank, streak, crowd, formation), and Chain is simply how many things the throw has set off
+const ONE_STEP := 10.0
+const ONE_CAP := 200
+const ONE_KILL := 5
+func one() -> bool: return fever_on and FV.one > 0.0
+
+func _big_clear(n: int, hv: Dictionary) -> int:
+	var a: int = int(hv.get("cl", 0))
+	hv["cl"] = a + n
+	var lo := mini(a, ONE_CAP)
+	var hi := mini(a + n, ONE_CAP)
+	var units: float = (hi * (hi + 1) - lo * (lo + 1)) * 0.5 + float(n - (hi - lo)) * ONE_CAP
+	chain = a + n
+	chain_t = CHAIN_TIME
+	stats["clear_best"] = maxi(int(stats.get("clear_best", 0)), chain)
+	return add_score(ONE_STEP * units * hv.sick)
 func heat_score() -> float: return 1.0 if fever_on else 1.0 + 0.5 * heat
 
 func add_score(base: float) -> int:
@@ -1228,6 +1248,7 @@ var FV := {"graft": 0.025,             # sickness per graft (a laser's edge too)
 	"shave_n": 2,                        # plates a close shave gives
 	"cure": 0.025,                       # per plate thrown: a full shell cures just what filling it cost
 	"wipe": 20.0,                        # points per bullet wiped, times the sickness only
+	"one": 0.0,                          # TRIAL (Dec 24): one rule for the score, see _big_clear
 	"crowd": 2.0,                        # kills by one throw pay x1, 1.25, 1.5, 1.75, then this
 	"top": 6.0,                          # what a throw pays at full sickness
 	"pow": 2.0,                          # 1 = a straight line, 2 = most of it near the top
@@ -1384,7 +1405,7 @@ func _fever_wiped(n: int, hv: Dictionary) -> void:
 	if n == 0: return
 	hv.wiped += n
 	hv.wipe += n
-	hv.paid += add_score(FV.wipe * n * hv.sick)      # paid now, so what the tally says is what you have; the coins are the show (Muse)
+	hv.paid += _big_clear(n, hv) if one() else add_score(FV.wipe * n * hv.sick)      # paid now, so what the tally says is what you have; the coins are the show (Muse)
 
 const HARVEST_CAP := 16
 const HARVEST_CHAIN := 3
@@ -1396,6 +1417,7 @@ func _hv_new(full: int) -> Dictionary:
 	return {"n": 0, "paid": 0, "x": pos.x, "y": pos.y, "full": full, "left": 0, "sick": fever_mult() if fever_on else 1.0, "wiped": 0, "plates": 0, "h": heat, "base": 0.0, "wipe": 0.0, "k16": 0.0, "k8": 0.0, "k4": 0.0}
 
 func _hv_kill(f: Foe, paid: int) -> void:
+	if one(): paid += _big_clear(ONE_KILL, _hv)
 	_hv.n += 1
 	_hv.paid += paid
 	_hv.x = f.x
@@ -1408,6 +1430,7 @@ func _hv_kill(f: Foe, paid: int) -> void:
 		chain_t = CHAIN_TIME
 
 func _hv_mult(f: Foe) -> float:
+	if one(): return fever_mult() if _hv == null else _hv.sick
 	if _hv == null: return 1.0
 	if f == boss: return minf(2.0, _hv.sick)      # saving a sick shell for the last hit was worth more than the whole fight
 	if boss != null and f.parent != null: return _hv.sick
@@ -1428,6 +1451,7 @@ func _hv_done(h: Dictionary) -> void:
 		popups[-1][4] = -0.5   # holds a moment longer than a kill's number
 
 func _chain_up(full: int, call_it: bool) -> void:
+	if one(): return
 	chain = mini(CHAIN_MAX, chain + full)
 	stats.chain_best = maxi(stats.chain_best, chain)
 	if call_it: audio_cue("chain", str(chain))   # "Chain three." / "Max chain!" (not over Overgrowth)
@@ -1599,7 +1623,7 @@ func add_plate(bx: float, by: float, frenzy: bool = true) -> bool:
 	chain_t = CHAIN_TIME
 	stats.grafts += 1
 	if frenzy: weapons.on_graft(bx, by)   # a graft wakes LEECH (a core's gift of plates does not)
-	add_score(40.0 * chain_mult() * streak_mult())
+	if not one(): add_score(40.0 * chain_mult() * streak_mult())
 	bump_streak()
 	return true
 
@@ -1620,8 +1644,9 @@ func buzz(bx: float, by: float) -> void:
 	buzz_t = BUZZ_GAP
 	var v: float = minf(BUZZ_CAP, BUZZ_STEP * buzz_n)
 	bump_streak()
-	add_score(v * chain_mult() * streak_mult())
-	buzz_bank += v
+	if not one():
+		add_score(v * chain_mult() * streak_mult())
+		buzz_bank += v
 	sfx.play("sx_graze", 0.45, 0.02, pow(2.0, minf(buzz_n, 10) / 12.0), 40)
 	if parts.size() < 900:
 		spark(bx, by, 3, Color8(0xff, 0xd2, 0x7a), 70.0)
@@ -1713,7 +1738,7 @@ func bump_streak() -> void:
 	streak_t = STREAK_TIME
 
 func end_streak() -> void:
-	if streak >= 8: add_score(100.0 * streak * chain_mult())
+	if streak >= 8 and not one(): add_score(100.0 * streak * chain_mult())
 	streak = 0
 	streak_t = 0.0
 
@@ -1780,7 +1805,7 @@ func release(all: bool) -> void:
 	if fever_on:
 		hv.plates = n
 		hv.base = value * chain_mult()
-		hv.paid += add_score(value * hv.sick * chain_mult())
+		if not one(): hv.paid += add_score(value * hv.sick * chain_mult())
 		if og: strain_add(1.0)
 		elif n >= 18: strain_add(0.25)
 		heat = maxf(heat_floor(), heat - FV.cure * n)
@@ -1851,7 +1876,7 @@ func overgrowth(x: float, y: float) -> int:
 	# every enemy bullet bursts into gold under the flash
 	for b in shots: spark(b.x, b.y, 2, Color8(0xff, 0xe4, 0x8a), 60.0)
 	shots.clear()
-	var paid: int = add_score(10000.0 * maxf(1.0, chain) * (1.0 if not fever_on else maxf(1.0, og_sick * 0.5)))      # Fever: the jackpot, x3 at full sickness
+	var paid: int = 0 if one() else add_score(10000.0 * maxf(1.0, chain) * (1.0 if not fever_on else maxf(1.0, og_sick * 0.5)))      # Fever: the jackpot, x3 at full sickness
 	sfx.play("sx_release", 1.0, 0.0, 0.82)
 	sfx.play("bio_cancel", 0.9, 0.0, 0.9)
 	sfx.duck(0.3, 1.2)
@@ -2090,7 +2115,7 @@ func _tick_score(dt: float) -> void:
 	if chain > 0 and chain_t > 0.0:
 		chain_t -= dt
 		if chain_t <= 0.0:
-			chain -= 1
+			chain = chain - 1 if not one() else 0
 			chain_t = CHAIN_TIME if chain > 0 else 0.0
 
 func atk_bonus(a: Dictionary) -> int:
@@ -2243,13 +2268,13 @@ func damage(f: Foe, d: float) -> void:
 		if f.form != null:
 			f.form.k += 1
 			if f.form.k >= f.form.n:
-				var wp := add_score(f.form.n * f.form.per * chain_mult())   # the whole formation fell: wipe bonus
+				var wp := add_score(f.form.n * f.form.per * chain_mult()) if not one() else 0   # the whole formation fell: wipe bonus
 				stats.wipes += 1
 				var wn := mini(6, 2 + (int(f.form.n) >> 1))
 				if fever_on and _hv != null: _hv.paid += wp      # the throw's number counts the wipe it made
 				if fever_on: wp += pickups.bank_medals(wn, bk)
 				else: drop_medals(f.x, f.y, wn)   # and it pays its medals
-				popup(f.x - 40.0, f.y - 16.0, "WIPE " + str(wp), C_GOLD)
+				if not one(): popup(f.x - 40.0, f.y - 16.0, "WIPE " + str(wp), C_GOLD)
 		if f != boss:   # a boss sheds its 22 when it finally comes apart (its family file)
 			var nb := _buds_of(f)
 			if fever_on: pickups.bank_medals(nb, bk)
@@ -2383,7 +2408,7 @@ func _tick_shots(dt: float) -> void:
 				b.paid = true
 				stats.red_grazes += 1
 				sfx.play("sx_graze", 0.4, 0.03, pow(2.0, minf(streak, 7) / 12.0), 45)
-				add_score(15.0 * chain_mult() * streak_mult())
+				if not one(): add_score(15.0 * chain_mult() * streak_mult())
 				bump_streak()
 		else:
 			# a pink seed grafts at its closest pass inside the ring: the first step it moves 0.5 farther out
@@ -2712,7 +2737,7 @@ func _tick_lasers(dt: float) -> void:
 					h.sap_t = LASER_EVERY
 					if fever_on: _fever_graft(n.x, n.y, false)
 					if not add_plate(n.x, n.y):
-						add_score(10.0 * chain_mult() * streak_mult())
+						if not one(): add_score(10.0 * chain_mult() * streak_mult())
 						bump_streak()
 		keep.append(h)
 	lasers = keep
@@ -3124,6 +3149,13 @@ func _run_fixtures() -> void:
 	_reset(); for i in 20: add_plate(pos.x - 30.0, pos.y)
 	heat = 0.5; chain = 0; release(false)
 	_check("Fever: a two-plate tap off a sick shell does not climb the chain", chain == 0)
+	# TRIAL, one rule: 3 cleared pay 10+20+30; 100 at once pay as much as 60 and 40 in a row by one throw; past 200 each pays 2,000
+	FV.one = 1.0; _reset(); heat = 0.0
+	var hq := _hv_new(0); var q0 := score
+	var a3 := _big_clear(3, hq); var a60 := _big_clear(57, hq) + _big_clear(40, hq)
+	var a300 := _big_clear(200, hq)
+	_check("One rule: 3 pay 60, 100 pay 50,500, 300 pay 401,000 (%d %d %d)" % [a3, a3 + a60, score - q0], a3 == 60 and a3 + a60 == 50500 and score - q0 == 401000 and chain == 300)
+	FV.one = 0.0; chain = 0
 	# plates come home
 	var home_n := []
 	for sick in [0.0, 0.8]:
