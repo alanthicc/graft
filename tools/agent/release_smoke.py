@@ -21,7 +21,7 @@ GUNS = 6
 SETTINGS_KEYS = {  # menus.gd save(): section -> keys
     "audio": {"music", "effects"},
     "view": {"soft_flash", "glow", "crt", "hit_light"},
-    "play": {"story", "rumble", "initials", "weapon", "harvest"},
+    "play": {"story", "rumble", "initials", "weapon", "look"},
 }
 EXPORT_REQUIRED = ["HighOrbit.exe"]      # preset: ../dist/HighOrbit.exe, embed_pck=true (no separate .pck)
 EXPORT_FORBIDDEN = ["laboratory", "tools", ".git"]  # raw/lab must not ship
@@ -32,7 +32,7 @@ def clamp(v, lo, hi): return max(lo, min(hi, v))
 
 def load_settings(text):
     """Mirror menus.gd _init clamping. Missing/corrupt -> defaults, no crash."""
-    out = {"music": 10, "effects": 10, "weapon": 0, "initials": "AAA", "harvest": False}
+    out = {"music": 10, "effects": 10, "weapon": 0, "initials": "AAA", "look": 0}
     cfg = configparser.ConfigParser()
     try:
         cfg.read_string(text)
@@ -49,9 +49,10 @@ def load_settings(text):
     if v is not None:
         try: out["weapon"] = clamp(int(float(v)), 0, GUNS - 1)
         except ValueError: pass
-    v = get("play", "harvest")
+    v = get("play", "look")  # menus.gd clampi 0..5; legacy harvest ignored
     if v is not None:
-        out["harvest"] = v.strip().lower() in ("true", "1", "yes")
+        try: out["look"] = clamp(int(float(v)), 0, 5)
+        except ValueError: pass
     v = get("play", "initials")
     if v is not None:
         out["initials"] = v.strip('"').upper().ljust(3, "A")[:3]
@@ -102,9 +103,13 @@ def self_test():
     eq("clean settings weapon", s["weapon"], 0)
     eq("clean music default", s["music"], 10)
     eq("clean effects default", s["effects"], 10)
-    eq("clean harvest default", s["harvest"], False)
-    s, _ = load_settings("[play]\nharvest=true\n")
-    eq("harvest on", s["harvest"], True)
+    eq("clean look default", s["look"], 0)
+    s, _ = load_settings("[play]\nlook=3\n")
+    eq("look on", s["look"], 3)
+    s, _ = load_settings("[play]\nlook=99\n")
+    eq("look clamp high", s["look"], 5)
+    s, _ = load_settings("[play]\nlook=-2\nharvest=true\n")
+    eq("look clamp low, legacy harvest ignored", s["look"], 0)
     eq("clean tops", load_tops(""), {})
     # upgrade save: legacy bare-array top10 -> gun 0 only, others isolated
     tops = load_tops(json.dumps([{"n": "PAT", "s": 100, "c": True}]))
