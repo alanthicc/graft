@@ -13,7 +13,7 @@ const DRIFT := 34.0
 const T_JUMP := 0.13
 const BURN := 1.0
 const NEAR := 40.0                     # a burning lantern kills small ships this close
-const LANTERN_CAP := 48
+const LANTERN_CAP := 60
 const WEEP := 1.5
 
 var strings: Array = []                # {t, pos: Callable(i, t) -> Vector2, n: [{b, st, p}]}: st 0 not on yet, 1 hanging, 2 gone
@@ -44,7 +44,7 @@ func beats() -> Array:
 		[15.0, "FOUR LINES", _lines],
 		[20.0, "", func(): _beader(180.0, 14)],
 		[25.0, "THE BRIDGE", func(): _train([Vector2(-110, 190), Vector2(20, 150), Vector2(180, 190), Vector2(330, 145), Vector2(470, 180)], 9, 3.0, 5)],
-		[31.0, "", func(): _beader(88.0, 12); _beader(272.0, 12)],
+		[31.0, "", func(): calm_t = g.t + 12.0; _beader(88.0, 12); _beader(272.0, 12)],      # no new strings: the S has the sky to itself
 		[38.0, "THE WEAVE", _weave],
 		[46.0, "", func(): _beader(70.0, 14); _beader(180.0, 18); _beader(290.0, 14)],
 		[54.0, "BREATH", _breath],
@@ -321,7 +321,7 @@ func draw_front() -> void:
 # ---------------------------------------------------------------- the small ships and the red
 
 # nothing is let fall right on top of the ship: what drops has room to be seen first
-func _clear_of(x: float, y: float) -> bool: return absf(x - g.pos.x) > 34.0 or g.pos.y - y > 85.0 or y - g.pos.y > 30.0
+func _clear_of(x: float, y: float) -> bool: return Vector2(x, y).distance_squared_to(g.pos) > 8100.0
 
 func _seeds(e) -> void:                     # a short file of seeds, falling slowly
 	if not _clear_of(e.x, e.y): return
@@ -365,19 +365,23 @@ func _filler(dt: float) -> void:
 				var k := i - 2.0
 				st.flier(func(s): return Vector2(180.0 + sd * 70.0 + k * 44.0 * (1.0 + 0.25 * s), -30.0 - absf(k) * 22.0 + 290.0 * sin(minf(PI, s * 1.15))), 2.8, 0.0, 0.8 + 0.14 * absf(k), _seeds, 3.0)
 
-# a spearhead at the top writes one file of red beads straight down. Shoot it and the file stops
+# a file leans toward where you were when it began, once, and is slow: it makes you move, it does not chase
+func _lean(x: float, y: float) -> float: return clampf(g.aim(x, y), PI / 2.0 - 0.5, PI / 2.0 + 0.5)
+
+# a spearhead at the top writes one winding file of red beads. Shoot it and the file stops
 func _beader(x: float, n: int) -> void:
 	var e = st.spear(180.0 + (x - 180.0) / 1.504, {"hold": 1.6 + n * 0.16, "hp": 22.0, "ty": 62.0, "hand": {"at": g.t + 1.35}})
 	var sw := (0.22 if g.pos.x > x else -0.22)      # the file winds as it comes
 	for k in n:
 		st.later(1.35 + k * 0.16, func():
 			if e.dead or e.gone or g.mercy_t > 0.0 or not g.alive: return
-			g.fire(e.x, e.y + 66.0, PI / 2.0 + sw * sin(k * 0.42), 90.0, true, 3))
+			if k == 0 or not e.d.has("lean"): e.d["lean"] = _lean(e.x, e.y + 66.0)
+			g.fire(e.x, e.y + 66.0, e.d.lean + sw * sin(k * 0.42), 90.0, true, 3))
 
 # ---------------------------------------------------------------- the beats
 
 func _first() -> void:
-	fill_t = 3.4
+	fill_t = 1.8
 	g.drop_core(180.0, 330.0)                # something to throw
 	_train([Vector2(-110, 90), Vector2(20, 170), Vector2(180, 225), Vector2(340, 175), Vector2(470, 100)], 7, 2.6, 5)
 	st.supply_pod(300.0, {"drop": "core"})
@@ -455,10 +459,11 @@ func _mid() -> void:
 			_train([Vector2(180 + sd * 300, y - 50), Vector2(180 + sd * 170, y + 10), Vector2(180 + sd * 40, y + 95), Vector2(180 - sd * 120, y + 60), Vector2(180 - sd * 290, y - 30)], 10, 3.0, 3)
 		if f.t >= f.d.red:
 			f.d.red += 4.0
+			var way := _lean(f.x, f.y + 88.0)
 			for k in 12 + int(g.heat * 6.0):
 				st.later(k * 0.16, func():
 					if f.dead or f.gone or g.mercy_t > 0.0 or not g.alive: return
-					for sd in [-1.0, 1.0]: g.fire(f.x + sd * 19.0, f.y + 88.0, PI / 2.0 - sd * (0.30 * sin(k * 0.30)), 90.0, true, 3))
+					for sd in [-1.0, 1.0]: g.fire(f.x + sd * 19.0, f.y + 88.0, way - sd * (0.30 * sin(k * 0.30)), 90.0, true, 3))
 
 # ---------------------------------------------------------------- the boss: Kagura, hung with lights
 
@@ -558,7 +563,7 @@ func _arms(e) -> void:
 			if bs.get(k) != null: _loose(bs[k])
 			var born := bT
 			bs[k] = _string(8, func(i: int, t: float) -> Vector2:
-				var out: float = minf(76.0 + i * 54.0, 40.0 + 170.0 * t)
+				var out: float = minf(76.0 + i * 54.0, 40.0 + 110.0 * t)
 				var a: float = PI / 2.0 - sd * 0.30 + 0.36 * sin((born + t) * 0.62 - i * 0.16 + (0.0 if sd < 0.0 else 0.9)) * minf(1.0, t / 2.0)
 				return Vector2(e.x + sd * 46.0 + cos(a) * out, e.y + sin(a) * out), 0.5)
 	if _due("sd", 0.4, 1.0):
@@ -609,7 +614,7 @@ func _tide(e) -> void:
 	# the first four slide down together and the whole sky is hung in three seconds; after that one more every time the tide has moved a row
 	var n := 0
 	if not bs.has("row#"): n = 4
-	elif _due("row", 2.75, 4.0) and owner.size() < 40: n = 1
+	elif live.filter(func(q): return q.p.y < 430.0).size() < 38 and _due("row", 2.75, 3.4): n = 1      # there is always one at her feet for the fire to climb
 	for j in n:
 		var c: int = int(bs.get("row#", 0))
 		bs["row#"] = c + 1
