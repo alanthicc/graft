@@ -9,15 +9,16 @@ const HZ := 60                         # samples of your flight a second
 const GAP := 14.0                      # px of travel from one touch of ink to the next
 const DRY := 4.0                       # s until the ink is gone
 const SLIDE := 35.0
+const WET := 0.5                       # s a touch of ink is only a ghost of itself, before it can feed or hurt
 const CLEAR := 34.0                    # it never writes this near to where you are now
 const STROKE := 9                      # touches in a stroke, then a DOOR of as many left out
 const DOOR := 3
 const RIM := Color(1.0, 0.43, 0.75)
 const BODY := Color(0.13, 0.015, 0.07)
 const SEED_V := 80.0
-const BOSS_Y := 112.0
+const BOSS_Y := 164.0                 # under the health bar
 const BOSS_SC := 1.25
-const FLOOR := [0.68, 0.34, 0.0]
+const FLOOR := [0.70, 0.40, 0.0]
 const MIN := [10.0, 11.0, 0.0]
 
 class Ghost:
@@ -49,6 +50,7 @@ var boss = null
 var ph := -1
 var pt := 0.0
 var split := 0.0
+var both := false                      # the mirror answers too
 
 func ready() -> void:
 	e2.mir = true
@@ -63,15 +65,19 @@ func beats() -> Array:
 		[33.5, "", func(): serpent(8, -1.0)],
 		[36.0, "", func(): st.supply_pod(300.0, {"drop": "core"})],
 		[39.0, "SPEARS", func(): spears(8.0)],
-		[42.0, "", func(): metronome(4, 1.7, -1.0)],
+		[42.0, "", func(): metronome(5, 1.6, -1.0, true)],
 		[49.0, "THICK", func(): metronome(8, 1.5, 1.0, true)],
-		[52.0, "", func(): serpent(8, 1.0)],
-		[58.0, "", func(): serpent(8, -1.0)],
+		[50.5, "", func(): serpent(9, 1.0)],
+		[54.0, "", func(): spears(7.0)],
+		[56.5, "", func(): serpent(9, -1.0)],
 		[63.0, "SILENCE", _silence],
 		[66.6, "TWO LINES", _two],
-		[92.0, "BOTH HANDS", func(): metronome(6, 1.5, -1.0, true)],
-		[96.0, "", func(): serpent(8, 1.0)],
-		[102.0, "BOSS", _boss],
+		[92.0, "BOTH HANDS", func():
+			both = true
+			metronome(7, 1.4, -1.0, true)],
+		[94.0, "", func(): serpent(9, 1.0)],
+		[98.0, "", func(): serpent(9, -1.0)],
+		[104.0, "BOSS", _boss],
 	]
 
 # your own ink is always there, so it does not count as something to do
@@ -97,7 +103,7 @@ func step(dt: float) -> void:
 	_fly(e1, dt)
 	_fly(e2, dt)
 	for q in ans.duplicate():
-		if g.t - q.t0 < late: continue
+		if g.t - q.t0 < q.get("w", late): continue
 		ans.erase(q)
 		_answer(q)
 	_sweep(dt)
@@ -135,12 +141,13 @@ func _fly(e: Ghost, dt: float) -> void:
 	var b = pink(e.p.x, e.p.y, PI / 2.0, SLIDE / quick(), w, way)
 	if b == null: return
 	b.tag = "echo"
-	b.life = DRY
+	b.wait = WET
+	b.life = DRY + 1.6 * g.heat            # the hotter you run, the longer your path stays
 	b.ext = 20
 	b.seq = e.n
 	b.link = e.last
 	e.last = b
-	inks.append([b, w])
+	inks.append([b, w, b.life])
 
 func quick() -> float: return 1.0 + float(g.FV.speed) * g.heat
 
@@ -156,7 +163,7 @@ func pink(x: float, y: float, a: float, v: float, w: float, dir: float):
 func _dry() -> void:
 	inks = inks.filter(func(q): return q[0].seen >= g.sim_n)
 	for q in inks:
-		var u: float = clampf((q[0].age - 2.4) / (DRY - 2.4), 0.0, 1.0)
+		var u: float = clampf(1.0 - q[0].life / 1.6, 0.0, 1.0)
 		q[0].wt = q[1] * (1.0 - 0.85 * u)
 
 # ---------------------------------------------------------------- the answer
@@ -165,20 +172,24 @@ func on_throw(n: int, og: bool, _hv) -> void:
 	if n < 3: return
 	for e in [e1, e2]:
 		if not e.on: continue
-		if e == e2 and ph != 1 and not og: continue      # the mirror only throws back in the fight, or to an Overgrowth
+		if e == e2 and not both and not og: continue      # at first the mirror only throws back to an Overgrowth
 		ans.append({"x": 360.0 - g.pos.x if e.mir else g.pos.x, "y": g.pos.y, "n": n, "og": og, "t0": g.t, "e": e})
 
 func _answer(q: Dictionary) -> void:
 	var c := Vector2(q.x, q.y)
 	var n: int = q.n
+	if q.has("w"):
+		_spokes(c, 16, 7 if q.og else 4, 1.0)
+		return
 	q.e.flare = 1.0
 	var rk := n / 36.0
 	g.sfx.play("sx_release", 0.55 + 0.35 * rk, 0.0, 0.62)
 	if n >= 12:
 		waves.append({"c": c, "a": 0.0, "R": 60.0 + 5.0 * n})
 		g.shock(c.x, c.y, 0.5 + rk, 0.6 + 0.4 * rk)
-	_spokes(c, 8 if n < 10 else (12 if n < 22 else 16), 2 + n / 9, 0.0)
-	if q.og: st.later(1.1, func(): _spokes(c, 16, 4, 0.5))
+	_spokes(c, 8 if n < 10 else (12 if n < 20 else 16), 2 + n / 6, 0.0)
+	# a big one comes in two breaths: where the first was pink the second is red
+	if n >= 24: ans.append({"x": q.x, "y": q.y, "n": n, "og": q.og, "t0": g.t, "e": q.e, "w": 1.6})
 
 # pink and red by turns. A pink spoke is laid to pass just beside you: hold there and it feeds you, with a red on either side
 func _spokes(c: Vector2, m: int, rows: int, turn: float) -> void:
@@ -191,7 +202,7 @@ func _spokes(c: Vector2, m: int, rows: int, turn: float) -> void:
 			for i in m:
 				var a: float = a0 + i * TAU / m
 				var p := c + Vector2.from_angle(a) * 12.0
-				if p.distance_to(g.pos) < 16.0: continue
+				if p.distance_to(g.pos) < 44.0: continue      # never out from under you
 				if i % 2 == 0:
 					var b = pink(p.x, p.y, a, 90.0, 0.85 if j == 0 else maxf(0.35, 0.7 - 0.08 * j), a)
 					if b == null: continue
@@ -239,14 +250,14 @@ func metronome(n: int, gap: float, sd: float, two: bool = false) -> void:
 			var path := func(t: float) -> Vector2:
 				var u := clampf(t / 3.6, 0.0, 1.0)
 				return Vector2(180.0 + s * (134.0 - 50.0 * u - j * 50.0), -50.0 + (262.0 - j * 48.0) * sin(PI * u))
-			var f = st.flier(path, 3.6, i * gap + j * 0.16, 1.2 + j * 0.2, func(e): vee(e.x, e.y + 14.0, PI / 2.0 - s * 0.12, 1 + mini(1, more())), 6.0)
+			var f = st.flier(path, 3.6, i * gap + j * 0.16, 1.2 + j * 0.2, func(e): vee(e.x, e.y + 14.0, PI / 2.0 - s * 0.12, 2 if two else 1 + mini(1, more())), 6.0)
 			st._join(f, fm)
 
 # a file that swims from one side to the other and lets go together: the wave it flies in is the shape that falls
 func serpent(n: int, dir: float) -> void:
 	var fm: Dictionary = st.form(n, "SQUADRON")
 	var gap := 0.21
-	var rows := 2 + more()
+	var rows := 3 + more()
 	st.warn(-dir, 150.0, 0.8)
 	for i in n:
 		var path := func(t: float) -> Vector2:
@@ -269,7 +280,7 @@ func spears(hold_s: float) -> void:
 			hand.at = g.t + 2.0
 			if not st.in_view(e.x, e.y): return
 			var m: Vector2 = st.at(e, "bio_r4", 48 * st.SP_S, 166 * st.SP_S)
-			fan(m, g.aim(m.x, m.y), 5 + more(), 0.17, SEED_V)
+			fan(m, g.aim(m.x, m.y), 7 + more(), 0.17, SEED_V)
 
 func fan(m: Vector2, a: float, n: int, gap: float, v: float, edge: bool = false) -> void:
 	for i in n:
@@ -298,7 +309,7 @@ func _silence() -> void:
 func _two() -> void:
 	e1.on = true
 	e2.on = true
-	var f = st.gunship(180.0, {"hold": 24.0, "hp": 620.0, "ty": 150.0, "mute": true})
+	var f = st.gunship(180.0, {"hold": 24.0, "hp": 850.0, "ty": 150.0, "mute": true})
 	var base: Callable = f.upd
 	f.d["nx"] = 1.2
 	f.d["k"] = 0
@@ -308,12 +319,12 @@ func _two() -> void:
 		e.x = 180.0 + 66.0 * minf(1.0, e.tt / 3.0) * sin(e.tt * 0.62)
 		e.bk = clampi(roundi(cos(e.tt * 0.62) * 2.3), -2, 2)
 		if e.tt < e.d.nx: return
-		e.d.nx = e.tt + 1.25
+		e.d.nx = e.tt + 1.0
 		e.d.k += 1
 		var s: float = -1.0 if e.d.k % 2 == 0 else 1.0
 		if e.d.k % 4 == 0: vee(e.x, e.y + 62.0, PI / 2.0, 4)
-		else: fan(Vector2(e.x + s * 63.0, e.y + 34.0), PI / 2.0 + s * 0.16, 6 + more(), 0.17, SEED_V)
-	st.later(9.0, func(): metronome(4, 2.2, 1.0))
+		else: fan(Vector2(e.x + s * 63.0, e.y + 34.0), PI / 2.0 + s * 0.16, 8 + more(), 0.16, SEED_V)
+	st.later(5.0, func(): metronome(7, 2.2, 1.0))
 
 # ---------------------------------------------------------------- the boss: your own ghost, made solid
 
@@ -321,7 +332,8 @@ func _boss() -> void:
 	hold = true
 	e1.on = true
 	e2.on = false
-	var f = g.new_foe("hb0_p0", e1.p.x, e1.p.y, 1500.0, 5000)
+	both = false
+	var f = g.new_foe("hb0_p0", e1.p.x, e1.p.y, 2400.0, 5000)
 	boss = f
 	f.big = true
 	f.touch = false
@@ -367,20 +379,25 @@ func _boss_upd(f, dt: float) -> void:
 		if pt >= MIN[ph] and f.hp <= f.hp0 * FLOOR[ph] + 2.0: _phase(f, ph + 1)
 	if ph == 2: late = move_toward(late, LATE_END, dt * 0.22)
 	if not g.alive: f.d.nx = maxf(f.d.nx, pt + 1.0)
-	f.d.tells = [[f.t + f.d.nx - pt, ox if ph == 1 and f.d.k % 2 == 1 else 0.0, 44.0, 12.0]]
+	f.d.tells = [[f.t + f.d.nx - pt, 0.0, 44.0, 12.0]]
+	if ph == 1: f.d.tells.append([f.t + f.d.nx - pt, ox, 44.0, 12.0])
 	if pt < f.d.nx: return
 	var m := Vector2(f.x, f.y + 44.0)
 	match ph:
 		0:
-			vee(m.x, m.y, g.aim(m.x, m.y), 3)
-			f.d.nx = pt + 1.7
-		1:
-			if f.d.k % 2 == 1: m.x += ox
-			fan(m, PI / 2.0, 7, 0.21, 85.0)
-			f.d.nx = pt + 1.05
-		2:
-			fan(m, g.aim(m.x, m.y), 7, 0.19, 85.0, true)
+			vee(m.x, m.y, g.aim(m.x, m.y), 4)
+			vee(m.x, m.y - 26.0, g.aim(m.x, m.y), 2)
 			f.d.nx = pt + 1.3
+		1:
+			# both at once: the two fans cross and leave a net of doors
+			var lean := 0.07 if f.d.k % 2 == 0 else -0.07
+			fan(m, PI / 2.0 + lean, 7, 0.21, 85.0)
+			fan(m + Vector2(ox, 0), PI / 2.0 - lean, 7, 0.21, 85.0)
+			f.d.nx = pt + 1.15
+		2:
+			fan(m, g.aim(m.x, m.y) + (0.09 if f.d.k % 2 == 0 else -0.09), 9, 0.18, 85.0, true)
+			fan(m, g.aim(m.x, m.y) + (0.09 if f.d.k % 2 == 0 else -0.09), 4, 0.18, 68.0)
+			f.d.nx = pt + 1.0
 	f.d.k += 1
 
 func off(f) -> float: return (360.0 - 2.0 * f.x) * split
@@ -391,6 +408,7 @@ func _phase(f, n: int) -> void:
 	f.d.nx = 1.2
 	f.d.k = 0
 	e2.on = n == 1
+	both = n == 1
 	if n > 0:
 		g.shock(f.x, f.y, 1.2, 0.8)
 		g.sfx.play("sx_release", 0.7, 0.0, 0.5)
@@ -437,7 +455,7 @@ func _ship(p: Vector2, k: String, a: float, hot: float, solid: bool) -> void:
 
 func draw_front() -> void:
 	for q in ans:
-		var u := clampf((g.t - q.t0) / late, 0.0, 1.0)
+		var u := clampf((g.t - q.t0) / q.get("w", late), 0.0, 1.0)
 		var c := Vector2(q.x, q.y)
 		var big: float = 0.4 + 0.6 * q.n / 36.0
 		g.glow(c, (8.0 + 40.0 * u * u) * big, Color(1.0, 0.2, 0.42, 0.18 + 0.5 * u))
@@ -457,7 +475,7 @@ func draw_front() -> void:
 
 func _draw_boss(f) -> void:
 	var still: float = clampf((g.t - f.d.die) / 1.0, 0.0, 1.0) if f.dying else 0.0
-	var hot: float = maxf(0.35 if g.t - f.hit_t < 0.035 else 0.0, still * still)
+	var hot: float = maxf(0.16 if g.t - f.hit_t < 0.035 else 0.0, still * still)
 	var k: String = e1.key if not f.dying else "hb0_p0"
 	var c := Vector2(f.x, f.y)
 	if split > 0.0: _ship(c + Vector2(off(f), 0), _key(0.0), split, hot, true)
