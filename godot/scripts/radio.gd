@@ -107,26 +107,37 @@ func tick_scene(dt: float) -> void:
 		else: _click(sc[sc_i])
 
 # ---------------------------------------------------------------- drawing: ci is the game, or the window round it
-func _sub(ci: CanvasItem, l: Array, t: float, mid: Vector2, px: float, k: float) -> void:
+func _sub(ci: CanvasItem, l: Array, t: float, mid: Vector2, px: float, k: float, room: float = 1e9) -> void:
 	if l.is_empty() or l[0] == "": return
 	var al := minf(1.0, minf(t / 0.10, (secs(l) - t) / 0.18 + 0.02)) * k
 	if al <= 0.0: return
 	var sz := int(px)
-	var s: String = l[1]
-	var w := font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, sz).x
-	var p := (mid - Vector2(w / 2.0, 0.0)).round()
-	ci.draw_string_outline(font, p, s, HORIZONTAL_ALIGNMENT_LEFT, -1, sz, int(px * 0.34), Color(0.02, 0.01, 0.03, al))
-	ci.draw_string(font, p, s, HORIZONTAL_ALIGNMENT_LEFT, -1, sz, Color(COLS[l[0]], al))
+	var rows: PackedStringArray = [l[1]]
+	if font.get_string_size(l[1], HORIZONTAL_ALIGNMENT_LEFT, -1, sz).x > room: rows = _two(l[1])
+	for i in rows.size():
+		var w := font.get_string_size(rows[i], HORIZONTAL_ALIGNMENT_LEFT, -1, sz).x
+		var p := (mid - Vector2(w / 2.0, (rows.size() - 1 - i) * px * 1.2)).round()
+		ci.draw_string_outline(font, p, rows[i], HORIZONTAL_ALIGNMENT_LEFT, -1, sz, int(px * 0.34), Color(0.02, 0.01, 0.03, al))
+		ci.draw_string(font, p, rows[i], HORIZONTAL_ALIGNMENT_LEFT, -1, sz, Color(COLS[l[0]], al))
+
+# a line too wide for the field goes on two rows, like a film subtitle: after a full stop if it has one inside, else near the middle
+func _two(s: String) -> PackedStringArray:
+	var at := s.find(". ") + 1
+	if at <= 0:
+		at = s.find(" ")
+		for i in s.length():
+			if s[i] == " " and absi(i * 2 - s.length()) < absi(at * 2 - s.length()): at = i
+	return [s.left(at), s.substr(at + 1)] if at > 0 else [s]
 
 # over the flight, under every enemy bullet. Low on the screen, or high while the ship is down there
 var high := 0.0
 func draw_flight() -> void:
 	if cur.is_empty() or on(): return
 	g.draw_set_transform(Vector2.ZERO, 0.0, Vector2(0.5, 0.5))
-	_sub(g, cur, cur_t, Vector2(g.W, 2.0 * lerpf(590.0, 442.0, high)), 42.0, 1.0)
+	_sub(g, cur, cur_t, Vector2(g.W, 2.0 * lerpf(590.0, 442.0, high)), 42.0, 1.0, g.W * 2.0 - 60.0)
 	g.draw_set_transform(Vector2.ZERO)
 
-# black, a low red light that comes and goes with the heart, and once her glasses. r: the whole picture; one: a 1080th of its height
+# black, a low red light that comes and goes with the heart. r: the whole picture; one: a 1080th of its height
 func draw_scene(ci: CanvasItem, r: Rect2) -> void:
 	if not on(): return
 	var one := r.size.y / 1080.0

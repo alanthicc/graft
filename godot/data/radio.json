@@ -1,10 +1,10 @@
 {
-  "about": "High Orbit's words (story thread's script, draft 2, not approved yet). [who, line] or [who, line, seconds]; an empty who is silence. scripts/radio.gd plays them.",
+  "about": "High Orbit's words (story thread's script, draft 3, not approved yet). [who, line] or [who, line, seconds]; an empty who is silence. scripts/radio.gd plays them.",
   "gunship": [["wren", "Look at that. Somebody polished it."], ["maro", "Don't look at it."]],
   "ossuary": [["wren", "That hull's bone."], ["maro", "Yes."], ["wren", "Whose?"], ["maro", "...Watch the guns on your left."]],
   "ossuary_down": [["wren", "The engine's beating faster."], ["maro", "Since when?"], ["wren", "You tell me."]],
   "breath": [["wren", "They stopped.", 0.95], ["maro", "Wren. Throw it. Now.", 1.8]],
-  "admiral": [["wren", "It's bowing.", 1.3], ["maro", "It does that.", 1.3], ["", "", 0.7], ["wren", "Okay.", 1.2]],
+  "admiral": [["maro", "Guns first. The heart's behind the mask.", 2.0], ["", "", 0.5], ["wren", "Okay.", 1.0]],
   "kill": [["", "", 0.8], ["pay", "CONTRACT PAID", 1.8], ["", "", 0.5], ["wren", "It's done.", 1.6], ["", "", 2.6], ["wren", "No. It isn't.", 1.8], ["", "", 0.7], ["maro", "Come home, Wren.", 2.0]],
   "scene_open": [["", "", 2.0], ["maro", "It's just a reaction. It'll fade."], ["wren", "Okay."], ["", "", 1.4], ["maro", "Bring down the flagship and you're paid."], ["wren", "And then I'm done?"], ["maro", "Then you're done."], ["", "", 0.8], ["wren", "What's it like up close?"], ["maro", "Nobody's been that close."], ["", "", 0.7]],
   "scene_hangar": [["", "", 1.6], ["maro", "You're paid. You don't have to come back."], ["wren", "I know."], ["", "", 1.6], ["wren", "Same time tomorrow?"], ["", "", 3.4]]

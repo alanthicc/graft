@@ -18,7 +18,7 @@ const HP := {"bay": 225.0, "batt": 140.0, "root": 150.0, "face": 250.0, "heart":
 const CHEST_PLATE := {-1: Vector2(-59, 143), 1: Vector2(70, 139)}
 const FL := -90.0
 const FR := 450.0
-const DEATH_LEN := 5.5
+const DEATH_LEN := 3.8
 const AMBER := Color(1.0, 0.63, 0.27)
 const WINE := Color8(120, 20, 36)
 const HULL_W := 722.0
@@ -65,16 +65,6 @@ var arrive_t := ARRIVE
 # Beat 1, the arrival (note 21, Pat-approved Dec 19): after the WARNING the whole flagship passes over you, nose to
 # tail, slow and huge (its pink ring was removed, Pat Dec 19 17:44); then it comes back down from above to fight. Invulnerable and silent while it crosses.
 const CROSS := 5.0
-# THE BOW (Pat's story, Dec 25: the enemy is cultured; the script's beat). Once at rest over you he lowers his mask, slowly, and lifts it. Then
-# he opens fire. He does it again as he dies. The mask is bone: it hinges down as one plate, and nothing else moves
-const BOW := 4.6
-const BOW_BY := 26.0
-const BOW_DIE := 1.7                   # the time his last bow adds before the hull breaks
-var bow_t := -1.0
-func bow_k() -> float:
-	if die_t >= 0.0: return smoothstep(0.35, 1.7, die_t)
-	if bow_t < 0.0 or bow_t >= BOW: return 0.0
-	return smoothstep(0.2, 1.7, bow_t) * (1.0 - smoothstep(3.2, 4.5, bow_t))
 var cross_t := CROSS
 
 func spawn(stage, _a: Array) -> void:
@@ -223,13 +213,10 @@ func _update(_e, dt: float) -> void:
 		var k2 := 1.0 - pow(1.0 - u, 2.6)
 		e.x = 180.0
 		e.y = lerpf(g.H + 640.0, 30.0, k2)
-		if cross_t < 1.1 and bow_t < 0.0:
-			bow_t = 0.0
+		if cross_t < 3.4 and not marks.has("radio"):
+			marks.radio = true
 			g.radio.say("admiral")
-		if cross_t <= 0.0 and bow_t < BOW:
-			cross_t = 0.001                # he will not fight until he has straightened up
-		if bow_t >= BOW - 0.5: g.hush_song = false      # he crosses in silence; his song comes in with the fight
-		if bow_t >= 0.0: bow_t += dt
+		if cross_t < 0.6: g.hush_song = false      # he crosses in silence; his song comes in with the fight
 		# the pink ring it shed as it rose is gone (Pat Dec 19 17:43-17:44 CST: "it feels and looks off" / "Remove it"):
 		# the arrival is spectacle only, and the broadsides offer pink streams within seconds
 		return
@@ -406,18 +393,18 @@ func _dying(dt: float) -> void:
 	die_t += dt
 	hull_y += (-24.0 - hull_y) * minf(1.0, dt * 0.85)
 	if g.rng.randf() < dt * 16.0: g.explode(e.x + g.rng.randf_range(-70, 70), e.y + g.rng.randf_range(-60, 60), 1.4)
-	if die_t > 0.9 + BOW_DIE and not marks.has("snap"):
+	if die_t > 0.9 and not marks.has("snap"):
 		marks.snap = true
 		g.sfx.play("bio_snap_big", 1.0, 0.0)
 		g.shake = maxf(g.shake, 0.8)
-	if die_t >= 1.15 + BOW_DIE and not marks.has("split"):
+	if die_t >= 1.15 and not marks.has("split"):
 		# the hull splits down the chest seam and the halves fall away (straight down and out: no free rotation)
 		marks.split = true
 		g.sfx.play("bio_shear", 1.0, 0.0)
 		g.shake = maxf(g.shake, 0.7)
 		for side in [-1, 1]: dfalls.append({"kind": "half", "side": side, "dx": 0.0, "dy": 0.0, "vx": side * 58.0, "vy": 34.0})
 		for i in 6: g.explode(180.0 + g.rng.randf_range(-6, 6), hull_y - 200.0 + i * 70.0, 1.2)
-	if die_t >= 2.05 + BOW_DIE and not marks.has("mask"):
+	if die_t >= 2.05 and not marks.has("mask"):
 		marks.mask = true
 		dfalls.append({"kind": "mask", "side": 0, "dx": 0.0, "dy": 0.0, "vx": 0.0, "vy": 26.0})
 	for f in dfalls:
@@ -533,28 +520,14 @@ func _draw_hull_fight() -> void:
 			var p := root_pos(o.d.side)
 			g._spr("bio_adm2_knot", p, 2.0, _lit(o))
 			g._spr("bio_adm2_knot_glow", p, 2.0, Color(1, 1, 1, clampf(0.7 + 0.4 * sin(clock * 6.0 + o.d.side), 0.0, 1.0)))
-	_bow_mask(c, _lit(face))
 	# the mask's eyes follow you; cracks spread across it as the face takes damage
-	var f := face_pos() + Vector2(0.0, roundf(BOW_BY * bow_k()))
+	var f := face_pos()
 	var look := clampf((g.pos.x - f.x) * 0.02, -3.0, 3.0)
 	for s in [-1.0, 1.0]: g.glow(Vector2(f.x + s * 13.0 + look, f.y - 6.0), 6.0, Color(AMBER, 0.8))
 	if face != null and not face.dead and face.hp < face.hp0:
 		var dmg: float = 1.0 - face.hp / face.hp0
 		var m := _lit(face)
 		g._spr("bio_adm2_mask_cracked", Vector2(e.x, e.y + 331.0), 1.0, Color(m.r, m.g, m.b, clampf(dmg * 1.6, 0.0, 1.0)))
-
-# the mask cut out of the hull and set lower, with the dark it leaves above it
-func _bow_mask(c: Vector2, col: Color) -> void:
-	var k := bow_k()
-	if k <= 0.0: return
-	var dy := roundf(BOW_BY * k)
-	var mc := Vector2(HULL_W / 2.0, HULL_H / 2.0 + 325.0)
-	var pts := []
-	for i in 16:
-		var q := i * TAU / 16.0
-		pts.append([mc.x + cos(q) * 72.0, mc.y + sin(q) * 92.0])
-	g.spr_poly("bio_adm2_hull", c, pts, Vector2.ZERO, Color(1.0, 1.0, 1.0).lerp(Color(0.30, 0.20, 0.22), k))
-	g.spr_poly("bio_adm2_hull", c, pts, Vector2(0.0, dy), col * Color(1.0 - 0.18 * k, 1.0 - 0.18 * k, 1.0 - 0.18 * k, 1.0))
 
 func _draw_heart_fight() -> void:
 	# the blind flagship drifts up and away behind the heart, then comes back down to die
@@ -563,7 +536,6 @@ func _draw_heart_fight() -> void:
 			var al := clampf(1.0 - maxf(0.0, -hull_y - 60.0) / 240.0, 0.25, 1.0) if die_t < 0.0 else 1.0
 			g._spr("bio_adm2_hull", Vector2(180.0, hull_y), 1.0, Color(1, 1, 1, al))
 			_plates(Vector2(180.0, hull_y))
-			_bow_mask(Vector2(180.0, hull_y), Color.WHITE)
 	else: _draw_dfalls(Vector2(180.0, hull_y))
 	if e.dead: return
 	var c := Vector2(e.x, e.y)
@@ -574,8 +546,8 @@ func _draw_heart_fight() -> void:
 	var beat: float = 5.0 + 7.0 * (1.0 - maxf(0.0, e.hp) / e.hp0)
 	var pulse: float = 0.6 + 0.4 * sin(clock * beat)
 	g.glow(c + Vector2(0, 6), 30.0 * pulse + 12.0, Color(AMBER, 0.3))
-	if die_t >= 2.6 + BOW_DIE:
-		var rate := 6.0 + 30.0 * (die_t - 2.6 - BOW_DIE)
+	if die_t >= 2.6:
+		var rate := 6.0 + 30.0 * (die_t - 2.6)
 		if int(die_t * rate) % 2 == 0: g._spr("bio_adm2_heart_free", c, 1.0, Color(2.0, 2.0, 2.0, 0.5))
 
 func _draw_dfalls(hc: Vector2) -> void:
