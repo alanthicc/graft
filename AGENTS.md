@@ -23,7 +23,8 @@ is frozen as the reference for settled rules and numbers.
   popcorn and most enemies, `family/<fn>.gd` one file per bigger enemy or boss (see its README), `bg.gd` the
   background, `sfx.gd` sound, `weapons.gd` the six guns (SPREAD, TALON, SEEKER, SHEAR, PEARL, HOLLOW (display name; internal id `leech`); the twin
   base shot plus a graft-tier array each), `menus.gd` title, hangar weapon select, pause (incl. BOUNTIES page), options, per-weapon
-  top ten, `bounties.gd` bounty stars/progress, `vfx.gd` effects, `pickups.gd` pickups. `data/timeline.json` is the stage (exported from TL2B), `art/manifest.json` the sizes.
+  top ten, `bounties.gd` bounty stars/progress, `vfx.gd` effects, `pickups.gd` pickups, `radio.gd` the radio lines, heartbeat
+  and black scenes (words in `data/radio.json`; film one with `--scene=open|hangar`). `--pulse` + `tools/agent/pulse.py` print a run's rhythm. `data/timeline.json` is the stage (exported from TL2B), `art/manifest.json` the sizes.
 - Run modes after `--`: `--test`, `--bot --seed=N --secs=S`, `--gun=0..5` picks a gun (bot/fixtures default
   SPREAD), `--shot=f.png --at=S` (xvfb; for
   several times use `gsheet.sh`). Windows export: `--export-release "Windows Desktop" ../dist/HighOrbit.exe`.
