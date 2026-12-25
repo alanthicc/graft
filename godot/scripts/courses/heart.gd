@@ -17,7 +17,7 @@ const BODY := Color(0.13, 0.015, 0.07)
 const BOSS_Y := 176.0                 # under the health bar
 const BOSS_SC := 1.25
 const FLOOR := [0.70, 0.40, 0.0]
-const MIN := [16.0, 18.0, 0.0]
+const MIN := [16.0, 17.0, 0.0]
 
 class Ghost:
 	var mir := false                   # flies your flight left for right
@@ -513,7 +513,7 @@ func _boss() -> void:
 	hold = true
 	e1.on = false      # the one that followed you has become the one in front of you
 	e2.on = false
-	var f = g.new_foe("hb0_p0", e1.p.x, e1.p.y, 5800.0, 5000)
+	var f = g.new_foe("hb0_p0", e1.p.x, e1.p.y, 5000.0, 5000)
 	boss = f
 	f.big = true
 	f.touch = false
