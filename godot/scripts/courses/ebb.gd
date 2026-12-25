@@ -21,16 +21,17 @@ func beats() -> Array:
 	var c := crafted()
 	return [
 		[0.0, "LOW WATER", _open],
-		[14.0, c[0].name, c[0].go],
-		[32.0, "", _swarm1],
-		[40.0, c[1].name, c[1].go],
-		[60.0, "", _swarm2],
-		[69.0, "SPLIT SHELL", _mid],
-		[70.0, c[2].name, c[2].go],
-		[92.0, "", _swarm3],
-		[101.0, c[3].name, c[3].go],
-		[128.0, c[4].name, c[4].go],
-		[154.0, "THE GUNSHIP", _boss],
+		[13.0, c[0].name, c[0].go],
+		[30.0, "", _swarm1],
+		[37.5, c[1].name, c[1].go],
+		[56.5, "", _swarm2],
+		[65.0, "SPLIT SHELL", _mid],
+		[65.1, "", _dash],
+		[65.3, c[2].name, c[2].go],
+		[86.0, "", _swarm3],
+		[94.5, c[3].name, c[3].go],
+		[120.5, c[4].name, c[4].go],
+		[146.0, "THE GUNSHIP", _boss],
 	]
 
 func crafted() -> Array: return [
@@ -80,6 +81,10 @@ func step(dt: float) -> void:
 	elif not going and k > 0.0: _turn(true)
 	if solo_end > 0.0 and solo_end <= dt * 1.5: k = 1.0
 	g.tide_k = k
+	if OS.has_environment("EBBN") and g.sim_n % 30 == 0:
+		var nv := 0
+		for b in g.shots: nv += 1 if absf(b.x - g.cam_x() - 180.0) < 180.0 and b.y > 0.0 and b.y < 640.0 else 0
+		print("N %.1f %d %d" % [g.t, nv, g.shots.size()])
 	if g.bg != null and tt >= 0.0: g.bg.scroll += (k - 1.0) * g.bg.scroll_v * dt
 	if k > 0.2: mt += dt * k
 	if k < 0.0:
@@ -167,7 +172,7 @@ func _new(key: String, p: Vector2, hp: float, value: int):
 	return f
 
 # a squadron on a path: path(u, i) in seconds; hand(e, n) every `every` s from `first` on, while it can be seen
-func _squad(n: int, gap: float, dur: float, path: Callable, first: float, every: float, hand: Callable, hp: float = 4.0) -> void:
+func _squad(n: int, gap: float, dur: float, path: Callable, first: float, every: float, hand: Callable, hp: float = 11.0) -> void:
 	var fm: Dictionary = st.form(n, "SQUADRON")
 	for i in n:
 		var i0 := i
@@ -235,51 +240,57 @@ func _up(a: Dictionary) -> Array:
 
 func _open() -> void:
 	# a falling leaf, out of the top
-	_squad(7, 0.22, 5.2, func(u, i): return Vector2(180.0 + 120.0 * sin(u * 1.7 + i * 0.1) + (i - 3) * 14.0, -40.0 + 150.0 * u - 26.0 * u * u), 1.0, 0.9, func(e, _n):
-		_drop(e.x, e.y + 10.0))
+	_squad(7, 0.22, 5.2, func(u, i): return Vector2(180.0 + 120.0 * sin(u * 1.7 + i * 0.1) + (i - 3) * 14.0, -40.0 + 150.0 * u - 26.0 * u * u), 1.0, 0.6, func(e, _n):
+		for j in 2: _drop(e.x + (j * 2 - 1) * 7.0, e.y + 10.0))
 	st.supply_pod(90.0, {"drop": "core"})
 	st.later(3.2, func():
 		# a long bow from the left edge, over the middle and out at the top right
 		st.warn(-1.0, 210.0)
-		_squad(9, 0.2, 4.2, func(u, _i): return Vector2(-130.0 + 150.0 * u, 230.0 - 60.0 * sin(u * 1.1) - 9.0 * u * u), 0.9, 0.6, func(e, n):
+		_squad(9, 0.2, 4.2, func(u, _i): return Vector2(-130.0 + 150.0 * u, 230.0 - 60.0 * sin(u * 1.1) - 9.0 * u * u), 0.9, 0.45, func(e, n):
 			for j in 2: _drop(e.x + (j * 2 - 1) * 9.0, e.y + 8.0, PI / 2.0, 30.0 + 14.0 * j)))
 	st.later(4.0, func(): st.supply_pod(270.0, {"drop": "core"}))
 	st.later(7.2, func():
 		# down the right side in a slalom, back up the left
-		_squad(10, 0.2, 5.6, func(u, _i): return Vector2(180.0 + 210.0 * cos(u * 0.62) + 26.0 * sin(u * 4.0), -40.0 + 250.0 * sin(u * 0.58)), 0.7, 0.55, func(e, n):
+		_squad(10, 0.2, 5.6, func(u, _i): return Vector2(180.0 + 210.0 * cos(u * 0.62) + 26.0 * sin(u * 4.0), -40.0 + 250.0 * sin(u * 0.58)), 0.7, 0.42, func(e, n):
 			for j in 3: _b(e.x, e.y + 10.0, PI / 2.0 + (j - 1) * 0.34, 78.0)))
 	st.later(10.6, func(): _tide(0.6))
 
 func _swarm1() -> void:
 	# steps: they dash, stop, fire, dash
-	_squad(9, 0.17, 6.2, func(u, i):
+	_squad(12, 0.13, 6.2, func(u, i):
 		var s := floorf(u / 0.95)
 		var q := smoothstep(0.0, 1.0, minf(1.0, fmod(u, 0.95) / 0.45))
 		return Vector2(-110.0 + 100.0 * (s + q) + (i % 3) * 22.0, 60.0 + 46.0 * (i % 3) + 34.0 * sin((s + q) * 1.6)), 0.55, 0.95, func(e, n):
-			for j in 4: _lay(e.x, e.y + 8.0, Vector2(e.x + (j - 1.5) * 26.0, e.y + 70.0), 1.1, PI / 2.0 + (j - 1.5) * 0.12, 96.0))
-	st.later(3.4, func():
+			for j in 7: _lay(e.x, e.y + 8.0, Vector2(e.x + (j - 3) * 17.0, e.y + 90.0 - 7.0 * absf(j - 3)), 1.1, PI / 2.0 + (j - 3) * 0.09, 92.0))
+	st.later(2.8, func():
 		# a pendulum hung from the top
-		_squad(8, 0.24, 5.0, func(u, i): 
+		_squad(12, 0.17, 5.0, func(u, i): 
 			var h := 1.15 * sin(u * 1.5 + 1.6)
-			return Vector2(180.0 + 250.0 * sin(h), -150.0 + 330.0 * cos(h) - maxf(0.0, u - 3.6) * 160.0), 0.5, 0.5, func(e, n):
+			return Vector2(180.0 + 250.0 * sin(h), -150.0 + 330.0 * cos(h) - maxf(0.0, u - 3.6) * 160.0), 0.4, 0.34, func(e, n):
 				for j in 3: _b(e.x, e.y + 10.0, PI / 2.0 + (j - 1) * 0.5, 66.0 + 14.0 * (n % 2))))
 
 func _swarm2() -> void:
 	# an hourglass: two files cross in the middle and swing back out
 	for sd in [-1.0, 1.0]:
-		_squad(6, 0.2, 5.0, func(u, _i): return Vector2(180.0 + sd * 240.0 * cos(u * 1.0), -50.0 + 290.0 * sin(u * 0.72)), 0.7, 0.55, func(e, n):
+		_squad(8, 0.16, 5.0, func(u, _i): return Vector2(180.0 + sd * 240.0 * cos(u * 1.0), -50.0 + 290.0 * sin(u * 0.72)), 0.7, 0.36, func(e, n):
 			for j in 3: _drop(e.x, e.y + 8.0, PI / 2.0 + (j - 1) * 0.3 - sd * 0.2, 44.0, 112.0))
 	st.supply_pod(180.0, {"drop": "core"})
 	st.later(4.0, func():
 		# a lying eight
-		_squad(9, 0.26, 6.4, func(u, _i): return Vector2(180.0 + 190.0 * sin(u * 1.35 - 0.2), 150.0 + 74.0 * sin(u * 2.7 - 0.4) - 260.0 * maxf(0.0, 1.0 - u) - 200.0 * maxf(0.0, u - 5.2)), 1.0, 0.62, func(e, n):
+		_squad(12, 0.2, 6.4, func(u, _i): return Vector2(180.0 + 190.0 * sin(u * 1.35 - 0.2), 150.0 + 74.0 * sin(u * 2.7 - 0.4) - 260.0 * maxf(0.0, 1.0 - u) - 200.0 * maxf(0.0, u - 5.2)), 1.0, 0.36, func(e, n):
 			for j in 2: _b(e.x, e.y + 10.0, PI / 2.0 + (j * 2 - 1) * (0.2 + 0.2 * (n % 3)), 74.0)))
+
+# while the big ship burns: two files race past each other, zig and zag
+func _dash() -> void:
+	for sd in [-1.0, 1.0]:
+		_squad(7, 0.15, 3.6, func(u, _i): return Vector2(180.0 + sd * (300.0 - 190.0 * u), 120.0 + sd * 44.0 + 48.0 * absf(fmod(u * 1.7, 2.0) - 1.0)), 0.4, 0.3, func(e, n):
+			for j in 2: _b(e.x, e.y + 8.0, PI / 2.0 + sd * (0.15 + 0.5 * j), 84.0 - 20.0 * j))
 
 func _swarm3() -> void:
 	# a wheel that opens and flies apart
 	_squad(12, 0.0, 5.2, func(u, i): 
 		var r: float = 60.0 + 34.0 * u + maxf(0.0, u - 3.4) * 190.0
-		return Vector2(180.0, lerpf(-150.0, 170.0, smoothstep(0.0, 1.0, u / 1.3))) + Vector2.from_angle(i * TAU / 12.0 + u * 1.3) * r, 1.3, 0.7, func(e, n):
+		return Vector2(180.0, lerpf(-150.0, 170.0, smoothstep(0.0, 1.0, u / 1.3)) - 210.0 * maxf(0.0, u - 3.4)) + Vector2.from_angle(i * TAU / 12.0 + u * 1.3) * r, 1.2, 0.42, func(e, n):
 			for j in 2: _b(e.x, e.y, PI / 2.0 + 0.7 * sin(e.x * 0.05 + j), 70.0 + 22.0 * j))
 	st.supply_pod(60.0, {"drop": "core"})
 	st.later(4.0, func():
@@ -289,7 +300,7 @@ func _swarm3() -> void:
 			var w := maxf(0.0, u - c * 0.4)
 			var out := maxf(0.0, w - 2.6)
 			return Vector2(180.0 + (c - 1.5) * 118.0 + (-1.0 if c < 2 else 1.0) * 160.0 * out * out, lerpf(-150.0, 90.0, smoothstep(0.0, 1.0, w / 0.8)) + (i % 3) * 40.0 - 60.0 * out), 1.3, 0.7, func(e, n):
-				for j in 2: _lay(e.x, e.y + 8.0, Vector2(e.x + (j * 2 - 1) * 20.0, e.y + 120.0), 1.3, PI / 2.0 + (j * 2 - 1) * 0.35, 90.0)))
+				for j in 4: _lay(e.x, e.y + 8.0, Vector2(e.x + (j - 1.5) * 18.0, e.y + 120.0), 1.3, PI / 2.0 + (j - 1.5) * 0.24, 86.0)))
 
 # ------------------------------------------------------------------------------------------------ the crafted five
 
@@ -297,33 +308,33 @@ func _swarm3() -> void:
 func _stop_go() -> void:
 	var a := _act(18.0, func(a: Dictionary, u: float):
 		var up := _up(a)
-		var n := _due(a, "line", u, 1.7, 1.45 if u < 5.0 else 1.1)
+		var n := _due(a, "line", u, 1.7, 1.3 if u < 5.0 else 0.95)
 		if n >= 0:
 			for p in up:
 				if u < 5.0 and p[0] % 2 == 1: continue
 				var e = p[1]
-				for j in 5:
-					_lay(e.x, e.y + 14.0, Vector2(e.x + (j - 2) * 17.0 + (55.0 if n % 2 == 1 else 0.0), 270.0 + 70.0 * (n % 2)), 2.2, PI / 2.0, 104.0)
-		if u > 10.0 and _due(a, "eye", u, 10.0, 1.1) >= 0:
+				for j in (10 if u < 7.0 else 15):
+					_lay(e.x, e.y + 14.0, Vector2(e.x + (j % 5 - 2) * 17.0 + (55.0 if n % 2 == 1 else 0.0), 255.0 + 70.0 * (n % 2) + 19.0 * (j / 5)), 2.2, PI / 2.0, 100.0)
+		if u > 9.0 and _due(a, "eye", u, 9.0, 1.0) >= 0:
 			for p in up:
 				if p[0] % 2 == int(a.tm.eye) % 2: _b(p[1].x, p[1].y + 14.0, PI / 2.0, 62.0, 40))
-	_crew(a, "bio_dv_k", 5, 26.0, func(i, u): return Vector2(180.0 + (i - 2) * 110.0, 84.0 + 8.0 * sin(u * 1.6 + i)), 1.6)
+	_crew(a, "bio_dv_k", 5, 34.0, func(i, u): return Vector2(180.0 + (i - 2) * 110.0, 84.0 + 8.0 * sin(u * 1.6 + i)), 1.6)
 
 # 2. two files criss-cross and leave a trail of drops that hang, then fall faster and faster in long slanting sheets
 func _rain() -> void:
 	var a := _act(20.0, func(a: Dictionary, u: float):
 		var up := _up(a)
-		if _due(a, "drop", u, 1.6, 0.42 if u < 13.0 else 0.36) >= 0:
+		if _due(a, "drop", u, 1.3, 0.13) >= 0:
 			for p in up:
-				if u < 5.5 and p[0] >= 6: continue
+				if u < 3.6 and p[0] >= 4: continue
 				_drop(p[1].x, p[1].y + 14.0, PI / 2.0, 40.0, 130.0)
 		if u > 11.0:
 			var n := _due(a, "fan", u, 11.0, 1.7)
 			if n >= 0:
 				for j in 5: _b(180.0 + 90.0 * sin(n * 2.0), 60.0, PI / 2.0 + (j - 2) * 0.36, 66.0, 40))
-	_crew(a, "bio_dv_k", 12, 18.0, func(i, u):
-		var f: int = i / 6
-		return Vector2(180.0 + 250.0 * sin(u * 0.8 + (i % 6) * 0.3 + f * PI), 64.0 + f * 46.0 + 12.0 * sin(u * 1.7 + i)), 1.4)
+	_crew(a, "bio_dv_k", 8, 34.0, func(i, u):
+		var f: int = i / 4
+		return Vector2(180.0 + 255.0 * sin(u * 0.65 + (i % 4) * 0.5 + f * PI), 64.0 + f * 46.0 + 12.0 * sin(u * 1.7 + i)), 1.4)
 
 # 3. two long slanting lines are thrown from the sides and stand, an X across the sky; both set off at right angles and close on each other
 func _scissors() -> void:
@@ -352,18 +363,18 @@ func _scissors() -> void:
 func _jam() -> void:
 	var a := _act(24.0, func(a: Dictionary, u: float):
 		var up := _up(a)
-		var n := _due(a, "line", u, 1.6, 0.46 if u < 6.0 else 0.40)
+		var n := _due(a, "line", u, 1.6, 0.50 if u < 6.0 else 0.44)
 		if n >= 0:
 			var door := 180.0 + 125.0 * sin(n * 0.20)
 			for p in up:
-				for j in 3:
-					var x: float = 180.0 + (p[0] - 3) * 80.0 + (j - 1) * 26.7 + (13.3 if n % 2 == 1 else 0.0)
+				for j in 4:
+					var x: float = 180.0 + (p[0] - 3) * 80.0 + (j - 1.5) * 20.0 + (10.0 if n % 2 == 1 else 0.0)
 					if absf(x - door) < (36.0 if u < 6.0 else 30.0): continue
-					var b = _b(x, p[1].y + 14.0, PI / 2.0, 138.0)
+					var b = _b(x, p[1].y + 14.0, PI / 2.0, 160.0)
 					if b == null: continue
-					b.acc = -56.0
+					b.acc = -49.0 * pow(b.vy / 160.0, 2.0)
 					b.mins = 34.0
-					b.go_t = 3.6
+					b.go_t = 5.0
 					b.go_a = PI / 2.0
 					b.go_acc = 45.0
 					b.go_max = 118.0
@@ -372,21 +383,21 @@ func _jam() -> void:
 			if m >= 0:
 				for j in 3: _b(180.0 + (j - 1) * 150.0, -14.0, PI / 2.0 + (0.16 if m % 2 == 0 else -0.16), 74.0, 41)
 		if u > 13.0 and _due(a, "tide", u, 13.0, 99.0) >= 0: _tide(0.9))
-	_crew(a, "bio_dv_k", 7, 30.0, func(i, u): return Vector2(180.0 + (i - 3) * 80.0, 60.0 + absf(i - 3) * 9.0 + 5.0 * sin(u * 2.0 + i)), 1.3)
+	_crew(a, "bio_dv_k", 7, 44.0, func(i, u): return Vector2(180.0 + (i - 3) * 80.0, 60.0 + absf(i - 3) * 9.0 + 5.0 * sin(u * 2.0 + i)), 0.9)
 
 # 5. the whole screen is laid with hanging bullets, then all of them set off at once: rows apart, columns apart, then all inward on where you
 # stood, one side left open. The next field is already being laid
 func _mines() -> void:
 	var a := _act(26.0, func(a: Dictionary, u: float):
 		var up := _up(a)
-		var n := _due(a, "field", u, 1.6, 4.0 if u < 5.0 else 3.4)
+		var n := _due(a, "field", u, 1.6, 3.8 if u < 5.0 else 3.2)
 		if n >= 0:
 			a.mode = n % 3
 			a.fi = 0
 			a.set_at = u + 2.9
 			a.c = Vector2(clampf(g.pos.x, 0.0, 360.0), clampf(g.pos.y, 260.0, 560.0))
 			a.open = n * 2.2 + 0.6
-		if a.has("fi") and not up.is_empty(): _field(a, u, up, 11, 9, 4)
+		if a.has("fi") and not up.is_empty(): _field(a, u, up, 13, 11, 5)
 		if u > 12.0 and _due(a, "rain", u, 12.0, 0.5) >= 0:
 			for p in up:
 				for j in 2: _drop(p[1].x + (j * 2 - 1) * 26.0 + 20.0 * sin(u * 2.0), p[1].y + 40.0, PI / 2.0, 38.0, 112.0))
@@ -414,7 +425,7 @@ func _field(a: Dictionary, u: float, up: Array, cols: int, rows: int, per: int) 
 		var from: Vector2 = Vector2(up[0][1].x, up[0][1].y)
 		for q in up:
 			if absf(q[1].x - p.x) < absf(from.x - p.x): from = Vector2(q[1].x, q[1].y)
-		_lay(from.x, from.y + 40.0, p, float(a.set_at) - u + 1.0, way, spd, 0, 46.0, (col * 3 + row * 5) % 13 == 0 and g.mercy_t <= 0.0)
+		_lay(from.x, from.y + 40.0, p, float(a.set_at) - u + 1.0, way, spd, 0, 46.0, (col * 3 + row * 5) % 17 == 0 and g.mercy_t <= 0.0)
 
 # ------------------------------------------------------------------------------------------------ the big ones
 
@@ -505,7 +516,7 @@ func _boss() -> void:
 		var fl: float = 0.66 if T.t < 18.0 else (0.33 if T.t < 40.0 else (0.04 if T.t < 60.0 else 0.0))
 		e.hp = maxf(e.hp, e.hp0 * fl)
 		var share: float = e.hp / e.hp0
-		var mv := maxi(int(T.mv), 0 if share > 0.67 and T.t < 22.0 else (1 if share > 0.34 and T.t < 46.0 else 2))
+		var mv := maxi(int(T.mv), 0 if T.t < 18.0 or (share > 0.67 and T.t < 21.0) else (1 if T.t < 40.0 or (share > 0.34 and T.t < 44.0) else 2))
 		if T.t > 66.0: g.damage(e, e.hp0 * dt / 12.0)      # he cannot be farmed
 		if mv != T.mv:
 			T.mv = mv
