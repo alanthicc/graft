@@ -9,7 +9,7 @@ const RED := Color(0.784, 0.086, 0.114)
 const PAPER := Color(0.918, 0.886, 0.839)
 const INK := Color(0.039, 0.027, 0.035)
 const GOLD := Color(1.0, 0.839, 0.4)
-const SAY := {"GO ON": "Back to the fight", "TAKE A NOTE": "Write down what you saw", "BOUNTIES": "Your five goals", "OPTIONS": "Sound, rumble, flashes",
+const SAY := {"GO ON": "Back to the fight", "RETRY": "Same gun, from the start", "TAKE A NOTE": "Write down what you saw", "BOUNTIES": "Your five goals", "OPTIONS": "Sound, rumble, flashes",
 	"MAIN MENU": "Ends this run", "QUIT": "Closes the game"}
 const TITLE_SAY := {"SHOWPIECE": "Watch the stage played for show", "OPTIONS": "Sound, picture and play", "QUIT": "Back to the desktop"}
 const OPT_SAY := {
@@ -109,7 +109,7 @@ func step(dt: float) -> void:
 	var alarm: bool = w == "" and g.mode == "play" and g.warn_sign != null and g.warn_sign.wants(g.plate)
 	shout = move_toward(shout, 1.0 if alarm else 0.0, dt / 0.3)
 	maro_in = move_toward(maro_in, 1.0 if w == "talk" else 0.0, dt / 0.35)
-	if w == "pause" or w == "title": row_k = lerpf(row_k, float(g.menus.row), 1.0 - exp(-dt * 20.0))
+	if w == "pause" or w == "title" or w == "continue": row_k = lerpf(row_k, float(g.menus.row), 1.0 - exp(-dt * 20.0))
 	_sheets()
 	for c in cast:
 		var on: bool = at in {"hero": ["boot", "title"], "maro": ["hangar"], "wren": ["names", "bounties"],
@@ -584,7 +584,7 @@ func _pause(field: Rect2) -> void:
 	var a := clampf((t - 0.16) / 0.2, 0.0, 1.0)
 	var s := (1.0 - _out((t - 0.16) / 0.3)) * -70.0
 	_lean("PAUSED", 132 + s, 212, 160, Color(PAPER, a))
-	_rows(g.menus.PAUSE_ROWS, SAY, 372.0, 96.0, 26.0, RED, INK, t)
+	_rows(g.menus.PAUSE_ROWS, SAY, 362.0, 88.0, 26.0, RED, INK, t)
 	var b := clampf((t - 0.3) / 0.25, 0.0, 1.0)
 	var facts := [[h.commas(g.score), "score"], [str(g.weapons.gun().name), "gun"], ["%d of 5" % g.menus.bounties.stars(), "bounties"]]
 	for i in facts.size():
@@ -617,10 +617,15 @@ func _continue() -> void:
 	h._txt(body, "Your score starts again", 132, 338, 34, Color(PAPER, a))
 	h._txt(body, "from zero.", 132, 382, 34, Color(PAPER, a))
 	h._txt(body, "Your best this run is kept.", 132, 426, 34, Color(PAPER, a))
-	if g.over_t > 0.8:
-		_lean("FLY AGAIN", 190, 632, 84, PAPER, 0, 7.0)
-		_press("Press release", 192, 676, PAPER)
-	_lean("OR LET IT END", 190, 774, 46, Color(PAPER, 0.85 * a), 0, 5.0)
+	# two rows: the picked one stands large, the diamond rides to it
+	var y := 626.0
+	for i in 2:
+		var on := clampf(1.0 - absf(row_k - i), 0.0, 1.0)
+		var size := lerpf(48.0, 84.0, on)
+		_lean(str(g.menus.OVER_ROWS[i]), 190, y, size, Color(PAPER, a * lerpf(0.8, 1.0, on)), 0, lerpf(5.0, 7.0, on))
+		if on > 0.5 and g.over_t > 0.8: _press("Press release", 192, y + 42, Color(PAPER, on * 2.0 - 1.0))
+		if i == 0: y += lerpf(108.0, 142.0, on)
+	_diamond(150, 626.0 - 30.0 + row_k * 108.0, 17.0 * a, INK)
 	h._box(190, 800, 330, 8, Color(INK, a))
 	h._box(190, 800, 330.0 * clampf(left / 9.8, 0.0, 1.0), 8, Color(PAPER, a))
 

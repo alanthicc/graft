@@ -661,22 +661,32 @@ var title_t := 0.0
 
 # ---------------------------------------------------------------- title, pause, window
 
+# RETRY on the pause menu: the scene reloads and flies at once, same stage, same gun, without the hangar or the opening scene
+static var again := false
+
+func _fly(opening: bool) -> void:
+	mode = "play"
+	fever_on = true               # the showpiece turns it off for itself
+	harvest_on = true
+	menus.use_table()
+	menus.bounties.reset_run()   # a new run; a continue is the same run, so it keeps what it has seen
+	if course_id == "":
+		if craft_n == 0 and opening: radio.scene("open", func(): audio_cue("stage_start"))
+		else: audio_cue("stage_start")
+
 # the title waits for a press of release (or Start), over the planet with its song
 func _tick_title(delta: float) -> void:
+	if again:
+		again = false
+		_fly(false)
+		return
 	title_t += delta
 	bg.tick(delta)
 	if menus.view == "hangar":
 		menus.tick(delta)
 		if menus.hangar_result == "fly":
 			menus.hangar_result = ""
-			mode = "play"
-			fever_on = true               # the showpiece turns it off for itself
-			harvest_on = true
-			menus.use_table()
-			menus.bounties.reset_run()   # a new run; a continue is the same run, so it keeps what it has seen
-			if course_id == "":
-				if craft_n == 0: radio.scene("open", func(): audio_cue("stage_start"))
-				else: audio_cue("stage_start")
+			_fly(true)
 		elif menus.hangar_result == "back":
 			menus.hangar_result = ""
 			title_t = 0.6
@@ -755,7 +765,9 @@ func _auto_pause() -> void:
 
 func _tick_over(delta: float) -> void:
 	over_t += delta
-	if over_t > 0.8 and Input.is_action_just_pressed("release"):
+	# up and down pick; nothing counts in the first moment, so the last presses of the fight choose nothing
+	var pick: String = menus.menu_tick(menus.OVER_ROWS) if over_t > 0.8 and over_t < 9.8 else ""
+	if pick == "FLY AGAIN":
 		over_t = -1.0
 		audio_cue("resume")
 		continues += 1
@@ -766,7 +778,7 @@ func _tick_over(delta: float) -> void:
 		run_best = maxi(run_best, score)
 		score = 0
 		respawn_t = 0.0
-	elif over_t > 9.8 and over_t < 50.0:
+	elif pick == "LET IT END" or over_t > 9.8 and over_t < 50.0:
 		over_t = 99.0   # the real game over: the game over song from here
 		audio_cue("resume")
 		audio_cue("game_over")
@@ -789,8 +801,7 @@ func _draw_over() -> void:
 	draw_rect(Rect2(0, 0, W, H), Color(0.03, 0.04, 0.06, minf(0.6, over_t)))
 	draw_string(font, Vector2(0, 280), "GAME OVER", HORIZONTAL_ALIGNMENT_CENTER, W, 24, C_BONE)
 	draw_string(font, Vector2(0, 306), "CONTINUE?  %d" % maxi(0, 9 - int(over_t)), HORIZONTAL_ALIGNMENT_CENTER, W, 12, C_HUD)
-	var pa := 0.75 + 0.25 * sin(t * 4.0)
-	draw_string(font, Vector2(0, 330), "PRESS RELEASE", HORIZONTAL_ALIGNMENT_CENTER, W, 9, Color(C_HUD, pa))
+	if over_t > 0.8 and over_t < 50.0: menus.draw_rows(menus.OVER_ROWS, 336, 1.0)
 
 # the beat a heavy hit holds the game for, on its white frame. The HTML version's own numbers (IMPACT, 08-impacts): lost in the port, back
 # Dec 22. No shake with it: that stays with the mid and end boss deaths and hits on you (Pat, Dec 13 and 14). Two heavies falling
@@ -1065,6 +1076,11 @@ func _process(delta: float) -> void:
 				paused = false
 				notes.from_pause = true
 				notes.open()
+			"RETRY":
+				# the run is dropped without a score, as MAIN MENU does
+				audio_cue("resume")
+				again = show == null
+				get_tree().reload_current_scene()
 			"MAIN MENU":
 				# leaves the run without a score: a reload starts on the title screen
 				audio_cue("resume")
@@ -1611,6 +1627,7 @@ func _tick_player(dt: float) -> void:
 		if respawn_t <= 0.0 and lives < 0 and mode == "play" and not autoplay:
 			if over_t < 0.0:
 				over_t = 0.0
+				menus.row = 0
 				# the continue countdown: the stage song plays on, muffled (Pat's note Dec 18); the game over song
 				# only comes with the real game over
 				audio_cue("pause")
