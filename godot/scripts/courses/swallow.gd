@@ -333,7 +333,7 @@ func _undercurrent() -> void:
 			var t: float = u * dur
 			var o: float = i - 3
 			return Vector2(180.0 + o * 47.0 + 44.0 * sin(t * 0.8) * smo((t - 2.0) / 2.0), lerpf(700.0 + absf(o) * 22.0, y0 + absf(o) * 7.0, smo(t / 2.6)) - 260.0 * smo((t - dur + 1.2) / 1.2)),
-			{"late": late, "every": 1.0, "from": 1.7, "ripple": false, "till": dur - 1.0, "hp": 18.0, "fire": func(q, k): fan(q.x, q.y + 13.0, lerpf(PI / 2.0, g.aim(q.x, q.y), 0.75 if k % 2 == 0 else 0.0), hand, 0.3, 82.0, 0)})
+			{"late": late, "every": 1.0, "from": 1.7, "ripple": false, "till": dur - 1.0, "hp": 18.0, "fire": func(q, k): fan(q.x, q.y + 13.0, lerpf(PI / 2.0, g.aim(q.x, q.y), 0.75 if k % 2 == 0 else 0.0), hand, 0.27, 92.0, 0)})
 	line.call(0.0, 9.4, 92.0, 3)
 	line.call(7.6, 8.6, 118.0, 4)
 	line.call(14.4, 8.8, 92.0, 5)
@@ -352,7 +352,7 @@ func _snakes() -> void:
 			else: shot(right() + 6.0, yy, PI, 84.0, 1))
 	var chain := func(late: float, sd: float):
 		squad(10, 0.23, 9.6, func(u, _i): return Vector2(180.0 - sd * 150.0 * cos(u * TAU * 1.6) * minf(1.0, u * 6.0) - sd * 240.0 * maxf(0.0, 1.0 - u * 6.0), 205.0 - 130.0 * u + 24.0 * sin(u * TAU * 3.2) - 260.0 * smo((u - 0.88) / 0.12)),
-			{"late": late, "every": 0.7, "from": 0.6, "hp": 12.0, "fire": func(q, k): fan(q.x, q.y + 12.0, g.aim(q.x, q.y) + 0.12 * sin(k * 2.1), 3, 0.36, 82.0, 0)})
+			{"late": late, "every": 0.7, "from": 0.6, "hp": 12.0, "fire": func(q, k): fan(q.x, q.y + 12.0, g.aim(q.x, q.y) + 0.12 * sin(k * 2.1), 4, 0.3, 94.0, 0)})
 	chain.call(0.0, 1.0)
 	chain.call(8.4, -1.0)
 	chain.call(16.4, 1.0)
@@ -446,12 +446,12 @@ func _warden_in() -> void:
 						b.av_t = 2.05
 						b.acc = -26.0
 						b.mins = 60.0
-				if q.d.n % 3 == 0: fan(q.x, q.y + 60.0, PI / 2.0, 7, 0.2, 58.0, 0)      # and under it is no shelter
+				if q.d.n % 2 == 0: fan(q.x, q.y + 60.0, PI / 2.0 + 0.09 * (q.d.n % 4 - 1), 10, 0.17, 68.0, 0)      # and under it is no shelter
 	f.after_die = func(q):
 		for i in 30: shot(q.x, q.y + 10.0, i * TAU / 30.0, 54.0 + 14.0 * (i % 2), 2)
 	# small ones keep it company from the other wall
 	for r in 7:
-		squad(5, 0.3, 4.8, func(u, _i): return Vector2(400.0 - 150.0 * sin(u * PI), 560.0 - 640.0 * u),
+		squad(5, 0.3, 4.8, func(u, _i): return Vector2(400.0 - (100.0 + 55.0 * (r % 3)) * sin(u * PI * (1.0 + 0.5 * (r % 2))), (560.0 - 640.0 * u) if r % 2 == 0 else (-40.0 + 420.0 * sin(u * PI))),
 			{"late": 0.6 + r * 4.4, "every": 0.7, "from": 0.6, "fire": func(q, _k): fan(q.x, q.y, PI * 0.72, 3, 0.35, 66.0, 0)})
 	mid = f
 
@@ -507,7 +507,7 @@ func _boss_tick(q, dt: float) -> void:
 		0:      # the shadow: it climbs past beneath you and touches nothing, then it is above you
 			q.y = lerpf(860.0, HIGH, smo(pt / 4.4))
 			under_k = 1.0 - smo((pt - 4.0) / 0.8)
-			if once(0.2, 0): em(19.4, 0.56, _inhale)      # the first of it is already on its way up behind the shadow
+			if once(0.2, 0): em(19.4, 0.5, _inhale)      # the first of it is already on its way up behind the shadow
 			if once(4.0, 1):
 				g.shock(q.x, q.y + 40.0, 1.6, 1.0)
 				g.sfx.play("sx_big_enemy", 0.9, 0.0, 0.7, 100)
@@ -533,7 +533,7 @@ func _inhale(k: int) -> void:
 	floor_t = maxf(floor_t, 0.4)
 	g._rec_firing = true
 	for p in P:
-		var b = shot(p.x, p.y, atan2(m.y - p.y, m.x - p.x), 66.0, 2 if k % 2 == 0 else 0)
+		var b = shot(p.x, p.y, atan2(m.y - p.y, m.x - p.x), 76.0, 2 if k % 2 == 0 else 0)
 		if b != null: b.tag = "in"
 	g._rec_firing = false
 
@@ -562,7 +562,7 @@ func _beneath(q) -> void:
 			var a := -PI / 2.0 + 0.62 * sin(k * 0.14 * 1.15 + s * 2.1)
 			for j in 6:
 				g._rec_firing = true
-				shot(e.x + s * 76.0, 616.0, a + (j - 2.5) * 0.22, 58.0, 2 if j % 2 == 0 else 0)
+				shot(e.x + s * 76.0, 616.0, a + (j - 2.5) * 0.22, 70.0, 2 if j % 2 == 0 else 0)
 				g._rec_firing = false)
 		em(10.0, 0.4, func(k):                 # and from the walls
 			shot(left() - 6.0, 210.0 + 90.0 * (k % 4), 0.18, 58.0, 1)
@@ -596,9 +596,9 @@ func _undertow(q) -> void:
 		em(999.0, 0.06, func(k):
 			var c := fmod(k * 0.06, 4.2)
 			if c > 3.3: return
-			var a := lerpf(1.25, 0.05, c / 3.3)
+			var a := lerpf(1.25, -0.12, c / 3.3)
 			for s in [-1.0, 1.0]:
-				shot(e.x + s * 72.0, e.y + 8.0, PI / 2.0 - s * a, [62.0, 74.0, 87.0][k % 3], [0, 2, 0][k % 3]), 0.4)
+				shot(e.x + s * 72.0, e.y + 8.0, PI / 2.0 - s * a, [72.0, 86.0, 100.0][k % 3], [0, 2, 0][k % 3]), 0.4)
 		em(999.0, 1.3, func(k): _row(1.0 if k % 2 == 0 else -1.0, [110.0, 260.0, 180.0, 60.0, 300.0][k % 5], 42.0, 34.0, 58.0))
 	if once(6.0, 1): em(999.0, 2.1, func(k): string(e.x + [-120.0, 120.0, 0.0][k % 3], e.y + 60.0, 1.0 if k % 2 == 0 else -1.0))
 	if fmod(pt, 9.0) < 0.01 and pt > 1.0: st.supply_pod(60.0 if g.pos.x > 180.0 else 300.0, {"core": true})
@@ -621,7 +621,7 @@ func _arcs(every: float) -> void:
 			last = null
 			continue
 		var a := PI / 2.0 + (i - (c - 1) / 2.0) * 0.112
-		var b = g.fire(m.x + cos(a) * 24.0, m.y + sin(a) * 24.0, a, 60.0, false, 20)
+		var b = g.fire(m.x + cos(a) * 24.0, m.y + sin(a) * 24.0, a, 76.0, false, 20)
 		if b == null: continue
 		b.wt = 0.9 - 0.5 * absf(i - (c - 1) / 2.0) / 11.0
 		b.r = 4.0
