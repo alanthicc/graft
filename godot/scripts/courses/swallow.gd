@@ -60,17 +60,17 @@ func crafted() -> Array:
 func beats() -> Array:
 	return [
 		[0.0, "OPENING", _opening],
-		[13.0, "1 WAKES", _wakes],
-		[31.0, "SWARM: LOOPS", _loops],
-		[41.0, "2 CROSSFIRE", _crossfire],
-		[61.0, "SWARM: ARCS", _arcs_swarm],
-		[71.0, "MID BOSS", _warden],
-		[72.5, "3 PINCERS", _pincers],
-		[94.5, "SWARM: CROSSING LINES", _lines],
-		[105.0, "4 UNDERCURRENT", _undercurrent],
-		[129.0, "BREATH", func(): st.supply_pod(180.0, {"core": true})],
-		[132.0, "5 SNAKE PIT", _snakes],
-		[158.5, "BOSS", _boss],
+		[12.0, "1 WAKES", _wakes],
+		[30.0, "SWARM: LOOPS", _loops],
+		[39.5, "2 CROSSFIRE", _crossfire],
+		[59.0, "SWARM: ARCS", _arcs_swarm],
+		[68.5, "MID BOSS", _warden],
+		[70.0, "3 PINCERS", _pincers],
+		[91.5, "SWARM: CROSSING LINES", _lines],
+		[101.5, "4 UNDERCURRENT", _undercurrent],
+		[125.5, "BREATH", func(): st.supply_pod(180.0, {"core": true})],
+		[128.0, "5 SNAKE PIT", _snakes],
+		[154.0, "BOSS", _boss],
 	]
 
 # ---------------------------------------------------------------- the tools
@@ -129,7 +129,7 @@ func squad(n: int, gap: float, dur: float, path: Callable, o: Dictionary = {}) -
 
 func _ship(path: Callable, dur: float, i: int, o: Dictionary, fm: Dictionary) -> void:
 	var p0: Vector2 = path.call(0.0, i)
-	var f = g.new_foe(st.DIVER_KEY, p0.x, p0.y, float(o.get("hp", 3.0)), 220)
+	var f = g.new_foe(st.DIVER_KEY, p0.x, p0.y, float(o.get("hp", 5.0)), 220)
 	f.banked = true
 	f.form = fm
 	f.touch = false
@@ -168,24 +168,24 @@ func smo(u: float) -> float:
 # two files from behind that peel off outward; a sine stream from the left; a wedge up the middle
 func _opening() -> void:
 	st.supply_pod(180.0, {"core": true})
-	var back := func(q, _k): fan(q.x, q.y + 14.0, PI / 2.0, 2, 0.5, 70.0, 2)
+	var back := func(q, _k): fan(q.x, q.y + 14.0, PI / 2.0, 3, 0.45, 66.0, 2)
 	for sd in [-1.0, 1.0]:
 		squad(4, 0.5, 5.2, func(u, _i):
 			var w: float = u * u
-			return Vector2(180.0 + sd * (66.0 + 230.0 * smo((u - 0.55) / 0.45)), lerpf(690.0, 110.0, smo(u / 0.8)) - 30.0 * w), {"every": 0.9, "from": 1.6, "fire": back})
+			return Vector2(180.0 + sd * (66.0 + 230.0 * smo((u - 0.55) / 0.45)), lerpf(690.0, 110.0, smo(u / 0.8)) - 30.0 * w), {"every": 0.62, "from": 1.3, "fire": back})
 	squad(7, 0.32, 5.6, func(u, _i): return Vector2(lerpf(-40.0, 400.0, u), 130.0 + 58.0 * sin(u * TAU * 1.5)),
-		{"late": 4.2, "every": 0.8, "from": 0.7, "fire": func(q, k): fan(q.x, q.y + 12.0, PI / 2.0, 1 + k % 2, 0.4, 74.0, 0)})
+		{"late": 3.4, "every": 0.55, "from": 0.6, "fire": func(q, k): fan(q.x, q.y + 12.0, PI / 2.0, 1 + k % 2, 0.4, 74.0, 0)})
 	squad(7, 0.0, 6.0, func(u, i):
 		var o: float = i - 3
 		return Vector2(180.0 + o * 44.0, 700.0 + absf(o) * 34.0 - 560.0 * smo(u / 0.6) - 320.0 * smo((u - 0.72) / 0.28)),
-		{"late": 7.4, "every": 1.0, "from": 2.0, "fire": func(q, _k): fan(q.x, q.y + 12.0, PI / 2.0, 3, 0.42, 66.0, 2)})
+		{"late": 6.4, "every": 0.7, "from": 1.6, "fire": func(q, _k): fan(q.x, q.y + 12.0, PI / 2.0, 3, 0.42, 66.0, 2)})
 
 # from both walls at once, each flies one full loop and leaves over the top
 func _loops() -> void:
 	st.supply_pod(180.0, {"core": true})
-	for r in 3:
+	for r in 4:
 		for sd in [-1.0, 1.0]:
-			squad(6, 0.27, 5.0, func(u, _i):
+			squad(6, 0.25, 5.0, func(u, _i):
 				var yy: float = 235.0 - r * 34.0
 				if u < 0.3: return Vector2(180.0 + sd * lerpf(240.0, 78.0, u / 0.3), yy)
 				if u < 0.72:
@@ -193,17 +193,17 @@ func _loops() -> void:
 					return Vector2(180.0 + sd * (78.0 - 62.0 * sin(a)), yy - 62.0 + 62.0 * cos(a))
 				var w: float = (u - 0.72) / 0.28
 				return Vector2(180.0 + sd * (78.0 - 90.0 * w), yy - 300.0 * w * w),
-				{"late": r * 2.7 + (0.5 if sd > 0.0 else 0.0), "every": 0.62, "from": 0.6, "fire": func(q, k): fan(q.x, q.y + 10.0, PI / 2.0 + 0.3 * sin(k * 1.9 + q.d.i), 2, 0.3, 72.0, 0)})
+				{"late": r * 2.0 + (0.5 if sd > 0.0 else 0.0), "every": 0.5, "from": 0.35, "fire": func(q, k): fan(q.x, q.y + 10.0, PI / 2.0 + 0.3 * sin(k * 1.9 + q.d.i), 3, 0.3, 72.0, 0)})
 
 # long arcs out of the bottom corners to the opposite top corner; they let go to both sides of their track
 func _arcs_swarm() -> void:
 	st.supply_pod(110.0, {"core": true})
-	for r in 3:
+	for r in 4:
 		var sd := -1.0 if r % 2 == 0 else 1.0
 		squad(8, 0.24, 5.0, func(u, _i):
 			var a: float = u * PI * 0.5
 			return Vector2(180.0 + sd * (190.0 - 420.0 * sin(a) * (0.55 + 0.45 * u)), 60.0 + 640.0 * cos(a) - 120.0 * maxf(0.0, u - 0.85) / 0.15),
-			{"late": r * 2.1, "every": 0.42, "from": 0.7, "fire": func(q, _k):
+			{"late": r * 1.7, "hp": 8.0, "ripple": false, "every": 0.26, "from": 0.35, "fire": func(q, _k):
 				var a := atan2(q.vel.y, q.vel.x)
 				for s in [-1.0, 1.0]: shot(q.x, q.y, a + s * 1.9, 52.0, 2)})
 
@@ -213,22 +213,22 @@ func _lines() -> void:
 	for r in 5:
 		var sd := -1.0 if r % 2 == 0 else 1.0
 		squad(7, 0.3, 4.4, func(u, _i): return Vector2(180.0 + sd * lerpf(235.0, -235.0, u), 78.0 + (r * 2 % 5) * 40.0 + 14.0 * sin(u * 26.0)),
-			{"late": r * 1.45, "every": 0.55, "from": 0.5, "fire": func(q, k): fan(q.x, q.y + 12.0, PI / 2.0 + sd * 0.25, 2 + k % 2, 0.26, 78.0, 0)})
+			{"late": r * 1.3, "every": 0.42, "from": 0.3, "fire": func(q, k): fan(q.x, q.y + 12.0, PI / 2.0 + sd * 0.25, 2 + k % 2, 0.26, 78.0, 0)})
 	squad(6, 0.0, 5.4, func(u, i): return Vector2(55.0 + i * 50.0, 690.0 - 480.0 * smo(u / 0.5) - 330.0 * smo((u - 0.6) / 0.4)),
-		{"late": 2.6, "every": 0.8, "from": 1.7, "fire": func(q, _k): fan(q.x, q.y + 12.0, PI / 2.0, 3, 0.5, 62.0, 2)})
+		{"late": 1.6, "every": 0.6, "from": 1.3, "fire": func(q, _k): fan(q.x, q.y + 12.0, PI / 2.0, 3, 0.5, 62.0, 2)})
 
 # ---------------------------------------------------------------- 1 WAKES: each ship that passes you leaves a widening V
 
 func _wakes() -> void:
 	var wake := func(X: Array, late: float, gap: float):
 		squad(X.size(), gap, 5.6, func(u, i): return Vector2(X[i] + 9.0 * sin(u * 9.0 + i), 690.0 - 800.0 * (0.62 * u + 0.38 * u * u)),
-			{"late": late, "every": 0.2, "from": 0.25, "ripple": false, "hp": 5.0, "till": 5.0, "fire": func(q, k):
+			{"late": late, "every": 0.15, "from": 0.25, "ripple": false, "hp": 9.0, "till": 5.0, "fire": func(q, k):
 				for s in [-1.0, 1.0]: shot(q.x + s * 8.0, q.y + 16.0, PI / 2.0 + s * 1.12, 44.0, 2 if k % 3 == 0 else 0)})
-	wake.call([64.0, 296.0], 0.0, 0.5)
-	wake.call([180.0, 28.0, 332.0], 2.7, 0.35)
-	wake.call([110.0, 250.0, 180.0], 5.4, 0.3)
-	wake.call([20.0, 100.0, 180.0, 260.0, 340.0], 8.0, 0.28)
-	wake.call([310.0, 220.0, 130.0, 50.0], 10.8, 0.34)
+	wake.call([64.0, 296.0], 0.0, 0.3)
+	wake.call([180.0, 28.0, 332.0], 2.2, 0.35)
+	wake.call([110.0, 250.0, 180.0], 4.8, 0.3)
+	wake.call([20.0, 100.0, 180.0, 260.0, 340.0], 7.4, 0.28)
+	wake.call([310.0, 220.0, 130.0, 50.0], 10.4, 0.34)
 	st.later(5.0, func(): st.supply_pod(70.0, {"core": true}))
 
 # ---------------------------------------------------------------- 2 CROSSFIRE: waving rows fired flat from both walls
@@ -240,10 +240,10 @@ func _crossfire() -> void:
 			var y: float = y0 + i * dy + 25.0 * sin(t * 1.25 + (0.0 if sd < 0.0 else PI * 0.5))
 			y += (720.0 - y0) * (1.0 - smo(t / 1.7)) - 760.0 * smo((t - dur + 1.5) / 1.5)
 			return Vector2((left() + 13.0) if sd < 0.0 else (right() - 13.0), y),
-			{"late": late, "every": every, "from": 1.8, "till": dur - 1.4, "ripple": false, "hp": 16.0, "fire": func(q, _k):
+			{"late": late, "every": every, "from": 1.8, "till": dur - 1.4, "ripple": false, "hp": 26.0, "fire": func(q, _k):
 				shot(q.x - sd * 12.0, q.y, 0.0 if sd < 0.0 else PI, 64.0, 1 if sd < 0.0 else 0)})
-	column.call(-1.0, 5, 128.0, 100.0, 0.0, 17.0, 0.27)
-	column.call(1.0, 5, 178.0, 100.0, 2.6, 15.4, 0.27)
+	column.call(-1.0, 6, 118.0, 86.0, -0.3, 17.6, 0.2)
+	column.call(1.0, 6, 161.0, 86.0, 2.0, 16.4, 0.2)
 	# over it, from the top: a slow three way now and then, so standing in one row is not enough
 	squad(3, 0.5, 10.5, func(u, i): return Vector2(90.0 + i * 90.0 + 26.0 * sin(u * 12.0 + i), 720.0 - 640.0 * smo(u * 4.6) - 200.0 * smo((u - 0.88) / 0.12)),
 		{"late": 7.0, "every": 1.25, "from": 2.4, "hp": 10.0, "fire": func(q, _k): fan(q.x, q.y + 12.0, PI / 2.0, 4, 0.3, 70.0, 2)})
@@ -267,7 +267,7 @@ func _pincers() -> void:
 			var y: float = lerpf(700.0, 110.0 + i * 62.0, smo(t / 2.2)) + 12.0 * sin(t * 1.6 + i) - 560.0 * smo((t - dur + 1.4) / 1.4)
 			var inn: float = 16.0 + (34.0 - i * 8.0) * (0.5 - 0.5 * cos(t * 0.9))
 			return Vector2(left() + inn if sd < 0.0 else right() - inn, y),
-			{"late": late, "every": 1.35, "from": 2.0, "till": dur - 1.3, "hp": 13.0, "fire": func(q, k):
+			{"late": late, "every": 1.0, "from": 1.7, "till": dur - 1.3, "hp": 13.0, "fire": func(q, k):
 				var a0: float = 0.35 if sd < 0.0 else PI - 0.35
 				for j in 3:
 					var b = shot(q.x, q.y, a0 + (j - 1) * 0.42 - sd * 0.12 * (k % 3 - 1), 62.0, 0)
@@ -304,11 +304,11 @@ func _undercurrent() -> void:
 			var t: float = u * dur
 			var o: float = i - 3
 			return Vector2(180.0 + o * 47.0 + 44.0 * sin(t * 0.8) * smo((t - 2.0) / 2.0), lerpf(700.0 + absf(o) * 22.0, y0 + absf(o) * 7.0, smo(t / 2.6)) - 260.0 * smo((t - dur + 1.2) / 1.2)),
-			{"late": late, "every": 1.7, "from": 2.6, "till": dur - 1.0, "hp": 13.0, "fire": func(q, k): fan(q.x, q.y + 13.0, PI / 2.0 + 0.16 * (k % 3 - 1), hand, 0.34, 70.0, 0)})
+			{"late": late, "every": 1.25, "from": 1.5, "till": dur - 1.0, "hp": 18.0, "fire": func(q, k): fan(q.x, q.y + 13.0, PI / 2.0 + 0.16 * (k % 3 - 1), hand, 0.34, 70.0, 0)})
 	line.call(0.0, 11.5, 92.0, 3)
 	line.call(10.6, 12.4, 104.0, 4)
 	var doors := [90.0, 250.0, 160.0, 310.0, 60.0, 200.0, 280.0, 120.0]
-	em(20.5, 1.2, func(k): _row(1.0 if k % 2 == 0 else -1.0, doors[k % 8], 40.0, 31.0 if k < 8 else 28.0, 62.0), 0.6)
+	em(21.5, 0.98, func(k): _row(1.0 if k % 2 == 0 else -1.0, doors[k % 8], 38.0, 29.0 if k < 9 else 25.0, 62.0))
 	em(9.0, 1.6, func(k): string(left() + [70.0, 290.0, 180.0, 110.0, 250.0][k % 5], -20.0, 1.0 if k % 2 == 0 else -1.0), 12.5)
 	st.later(6.0, func(): st.supply_pod(110.0, {"core": true}))
 
@@ -317,14 +317,14 @@ func _undercurrent() -> void:
 func _snakes() -> void:
 	var chain := func(late: float, sd: float):
 		squad(10, 0.23, 9.6, func(u, _i): return Vector2(180.0 - sd * 150.0 * cos(u * TAU * 1.6) * minf(1.0, u * 6.0) - sd * 240.0 * maxf(0.0, 1.0 - u * 6.0), 205.0 - 130.0 * u + 24.0 * sin(u * TAU * 3.2) - 260.0 * smo((u - 0.88) / 0.12)),
-			{"late": late, "every": 0.95, "from": 0.9, "hp": 7.0, "fire": func(q, k): fan(q.x, q.y + 12.0, PI / 2.0 + 0.3 * sin(k * 2.1), 2, 0.5, 60.0, 0)})
+			{"late": late, "every": 0.75, "from": 0.6, "hp": 9.0, "fire": func(q, k): fan(q.x, q.y + 12.0, PI / 2.0 + 0.3 * sin(k * 2.1), 3, 0.5, 60.0, 0)})
 	chain.call(0.0, 1.0)
 	chain.call(8.4, -1.0)
 	chain.call(16.4, 1.0)
 	# seven snakes from below; their curves start alike and drift apart, so the lanes narrow and shut and open again
-	for i in 7:
-		var x0 := 180.0 + (i - 3) * 76.0
-		under(func(t): return x0 + 27.0 * sin(t * 1.75 + i * minf(2.4, 0.09 * t)), 23.0 - absf(i - 3) * 0.3, 0.235, 66.0, 2 if i % 2 == 0 else 0, absf(i - 3) * 0.35)
+	for i in 9:
+		var x0 := 180.0 + (i - 4) * 61.0
+		under(func(t): return x0 + 27.0 * sin(t * 1.75 + i * minf(2.4, 0.09 * t)), 23.0 - absf(i - 4) * 0.2, 0.215, 66.0, 2 if i % 2 == 0 else 0, absf(i - 4) * 0.2)
 	# from the walls
 	em(13.5, 0.27, func(k):
 		var t: float = k * 0.27
@@ -386,9 +386,9 @@ func _warden_in() -> void:
 			q.y = lerpf(780.0, ty, smo(q.t / 2.6))
 			q.d.tells = [[q.d.at, 40.0, 0.0, 15.0]]
 			if q.t >= q.d.at:
-				q.d.at += 0.46
+				q.d.at += 0.38
 				q.d.n += 1
-				var c: int = 10 if q.d.n % 2 == 0 else 9
+				var c: int = 11 if q.d.n % 2 == 0 else 10
 				for i in c: shot(q.x + 34.0, q.y, 0.32 + (i - (c - 1) / 2.0) * 0.225, 60.0, 2 if q.d.n % 4 < 2 else 0)
 			if q.t > 14.5 or (q.t > 12.0 and q.hp <= q.hp0 * 0.5 + 1.0):
 				q.d.two = q.t
@@ -400,7 +400,7 @@ func _warden_in() -> void:
 			q.y = lerpf(q.y, 150.0, 1.0 - exp(-dt * 1.8))
 			q.d.tells = [[q.d.at, -44.0, -34.0, 13.0], [q.d.at, 44.0, -34.0, 13.0]]
 			if q.t >= q.d.at:
-				q.d.at += 0.42
+				q.d.at += 0.34
 				q.d.n += 1
 				for s in [-1.0, 1.0]:
 					for i in 6:
@@ -414,9 +414,9 @@ func _warden_in() -> void:
 	f.after_die = func(q):
 		for i in 30: shot(q.x, q.y + 10.0, i * TAU / 30.0, 54.0 + 14.0 * (i % 2), 2)
 	# small ones keep it company from the other wall
-	for r in 5:
+	for r in 7:
 		squad(5, 0.3, 4.8, func(u, _i): return Vector2(400.0 - 150.0 * sin(u * PI), 560.0 - 640.0 * u),
-			{"late": 3.0 + r * 5.6, "every": 0.9, "from": 0.8, "fire": func(q, _k): fan(q.x, q.y, PI * 0.72, 2, 0.35, 66.0, 0)})
+			{"late": 0.6 + r * 4.4, "every": 0.7, "from": 0.6, "fire": func(q, _k): fan(q.x, q.y, PI * 0.72, 3, 0.35, 66.0, 0)})
 	mid = f
 
 var mid = null
@@ -467,7 +467,7 @@ func _boss_tick(q, dt: float) -> void:
 		0:      # the shadow: it climbs past beneath you and touches nothing, then it is above you
 			q.y = lerpf(860.0, HIGH, smo(pt / 4.4))
 			under_k = 1.0 - smo((pt - 4.0) / 0.8)
-			if once(1.6, 0): em(18.0, 0.66, _inhale)      # the first of it is already on its way up behind the shadow
+			if once(0.2, 0): em(19.4, 0.56, _inhale)      # the first of it is already on its way up behind the shadow
 			if once(4.0, 1):
 				g.shock(q.x, q.y + 40.0, 1.6, 1.0)
 				g.sfx.play("sx_big_enemy", 0.9, 0.0, 0.7, 100)
@@ -509,6 +509,7 @@ func _beneath(q) -> void:
 	elif pt < 2.7: q.y = lerpf(HIGH, LOW, smo((pt - 1.0) / 1.7))
 	elif pt < 3.4: q.x = lerpf(sink_x, 180.0, smo((pt - 2.7) / 0.7))
 	if once(0.3, 1):
+		em(3.6, 0.7, func(k): _row(1.0 if k % 2 == 0 else -1.0, 70.0 + 75.0 * (k % 4), 40.0, 36.0, 62.0))
 		for r in 4:
 			var sd := -1.0 if r % 2 == 0 else 1.0
 			squad(6, 0.3, 6.4, func(u, _i): return Vector2(180.0 + sd * lerpf(240.0, -240.0, u), 96.0 + 44.0 * cos(u * TAU)),
@@ -519,13 +520,13 @@ func _beneath(q) -> void:
 		em(14.4, 0.17, func(k):                # three spouts in turn, each fan swinging
 			var s: float = k % 3 - 1
 			var a := -PI / 2.0 + 0.62 * sin(k * 0.17 * 1.15 + s * 2.1)
-			for j in 5:
+			for j in 6:
 				g._rec_firing = true
-				shot(e.x + s * 76.0, 616.0, a + (j - 2) * 0.25, 58.0, 2 if j % 2 == 0 else 0)
+				shot(e.x + s * 76.0, 616.0, a + (j - 2.5) * 0.22, 58.0, 2 if j % 2 == 0 else 0)
 				g._rec_firing = false)
-		em(8.0, 0.5, func(k):                  # and from the walls
+		em(10.0, 0.4, func(k):                 # and from the walls
 			shot(left() - 6.0, 210.0 + 90.0 * (k % 4), 0.18, 58.0, 1)
-			shot(right() + 6.0, 255.0 + 90.0 * (k % 4), PI - 0.18, 58.0, 1), 6.4)
+			shot(right() + 6.0, 255.0 + 90.0 * (k % 4), PI - 0.18, 58.0, 1), 4.4)
 	if pt > 3.4 and pt < 90.0:
 		under_k = move_toward(under_k, 0.0, 0.01)
 		q.x = 180.0 + 34.0 * sin((pt - 3.4) * 0.55)
@@ -552,13 +553,13 @@ func _undertow(q) -> void:
 	q.x = 180.0 + 16.0 * sin(pt * 0.5) * minf(1.0, pt / 3.0)
 	q.y = lerpf(q.y, HIGH + 5.0 * sin(pt * 0.9), 0.03)
 	if once(0.0, 0):
-		em(999.0, 0.085, func(k):
-			var c := fmod(k * 0.085, 4.2)
+		em(999.0, 0.06, func(k):
+			var c := fmod(k * 0.06, 4.2)
 			if c > 3.3: return
 			var a := lerpf(1.25, 0.05, c / 3.3)
 			for s in [-1.0, 1.0]:
-				shot(e.x + s * 72.0, e.y + 8.0, PI / 2.0 - s * a, 66.0 if k % 2 == 0 else 80.0, 0 if k % 2 == 0 else 2), 0.4)
-		em(999.0, 1.7, func(k): _row(1.0 if k % 2 == 0 else -1.0, [110.0, 260.0, 180.0, 60.0, 300.0][k % 5], 42.0, 40.0, 58.0), 1.0)
+				shot(e.x + s * 72.0, e.y + 8.0, PI / 2.0 - s * a, [62.0, 74.0, 87.0][k % 3], [0, 2, 0][k % 3]), 0.4)
+		em(999.0, 1.3, func(k): _row(1.0 if k % 2 == 0 else -1.0, [110.0, 260.0, 180.0, 60.0, 300.0][k % 5], 42.0, 34.0, 58.0))
 	if once(6.0, 1): em(999.0, 2.1, func(k): string(e.x + [-120.0, 120.0, 0.0][k % 3], e.y + 60.0, 1.0 if k % 2 == 0 else -1.0))
 	if fmod(pt, 9.0) < 0.01 and pt > 1.0: st.supply_pod(60.0 if g.pos.x > 180.0 else 300.0, {"core": true})
 	if pt > 4.0: _arcs(4.2 if pt < 12.0 else 3.2)
@@ -611,6 +612,10 @@ func _fall(q) -> void:
 
 func step(dt: float) -> void:
 	stp += 1
+	if g.mode == "bot" and stp % 60 == 0:      # tests: bullets on the screen, twice a second
+		var ink := 0
+		for b in g.shots: if b.y > 0.0 and b.y < 640.0 and b.x > left() and b.x < right(): ink += 1
+		print("INK %.1f %d" % [g.t, ink])
 	for q in ems.duplicate():
 		q.t += dt
 		while q.t >= q.next and q.t < q.dur:
