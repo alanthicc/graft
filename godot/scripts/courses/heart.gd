@@ -215,6 +215,16 @@ func ring(p: Vector2, n: int, v: float, a0: float, look: int = 0, open: float = 
 		out.append(b)
 	return out
 
+# a circle that closes on where you are, with one opening. It stands still first; after the middle it runs on outward
+func noose(open: float) -> void:
+	if not g.alive: return
+	var c: Vector2 = g.pos
+	for i in 46:
+		var a: float = i * TAU / 46.0
+		if absf(angle_difference(a, open)) < 0.36: continue
+		var b = g.fire(c.x + cos(a) * 150.0, c.y + sin(a) * 150.0, a + PI, 54.0, false, 2)
+		if b != null: b.wait = 0.7
+
 # speed that swells n times round the circle: it opens as a flower
 func flower(p: Vector2, n: int, petals: int, v: float, a0: float, curl: float = 0.0, deep: float = 0.42) -> void:
 	for i in n:
@@ -442,17 +452,18 @@ func _wheel() -> void:
 	var phi := func() -> float: return 1.15 * sin((ct - t0) * TAU / 11.0)
 	post(func(stay): return ship("bio_r4_k", Vector2(180, -110), func(_t): return c, stay, 1800.0, func(e):
 		var q: float = ct - t0
+		if q > 8.0: st.every(e, "noose", 4.2, 0.0, func(): noose(-PI / 2.0 + (1.1 if int(q / 4.2) % 2 == 0 else -1.1)))
 		if q > 2.0:
 			st.every(e, "a", 1.5 if q < 11.0 else 1.05, e.tt + 0.4, func():
 				var open: float = PI / 2.0 + 0.8 * sin(q * 0.9)
-				ring(c, 80, 68.0, open, 0, open, 0.15, 4 if q > 9.0 else 0)
-				if q > 11.0: ring(c, 26, 50.0, open + PI / 26.0, 40)), SPEAR, 3000), 4.0, till)
+				ring(c, 72, 68.0, open, 0, open, 0.15, 4 if q > 9.0 else 0)
+				if q > 15.0: ring(c, 26, 50.0, open + PI / 26.0, 40)), SPEAR, 3000), 4.0, till)
 	for i in 6:
 		cue(i * 0.12, func():
 			post(func(stay):
 				var at := func(_t: float) -> Vector2: return c + Vector2.from_angle(phi.call() + i * TAU / 6.0) * 98.0
 				return ship(st.DIVER_KEY, Vector2(180.0 + 260.0 * cos(i * TAU / 6.0), -70.0), at, stay, 330.0, func(e):
-					st.every(e, "m", 0.125, 0.2, func():
+					st.every(e, "m", 0.15, 0.2, func():
 						var a: float = phi.call() + i * TAU / 6.0
 						for j in ([0.0] if ct - t0 < 2.0 else ([-0.26, 0.26] if ct - t0 < 11.0 else [-0.35, 0.0, 0.35])):
 							g.fire(e.x, e.y, a + j, 74.0, false, 0)), SMALL, 500)
@@ -462,7 +473,7 @@ func _wheel() -> void:
 
 func _mid() -> void:
 	st.supply_pod(300.0, {"drop": "core"})
-	var f = st.gunship(180.0, {"hold": 29.0, "hp": 2600.0, "ty": 150.0, "mute": true})
+	var f = st.gunship(180.0, {"hold": 29.0, "hp": 2500.0, "ty": 150.0, "mute": true})
 	var base: Callable = f.upd
 	f.upd = func(e, dt):
 		base.call(e, dt)
@@ -503,7 +514,7 @@ func _boss() -> void:
 	hold = true
 	e1.on = false      # the one that followed you has become the one in front of you
 	e2.on = false
-	var f = g.new_foe("hb0_p0", e1.p.x, e1.p.y, 6500.0, 5000)
+	var f = g.new_foe("hb0_p0", e1.p.x, e1.p.y, 5800.0, 5000)
 	boss = f
 	f.big = true
 	f.touch = false
@@ -600,6 +611,7 @@ func _corona(f, dt: float) -> void:
 		for b in ring(p, 72, 76.0, PI / 2.0 + f.d.k * 0.06, 0, 0.0, 0.0, 6 if f.d.k % 2 == 0 else 0):
 			b.av = (0.24 if b.vx > 0.0 else -0.24) * s
 			b.av_t = 3.0)
+	st.every(f, "noose", 5.0, 7.0, func(): noose(-PI / 2.0 + (1.1 if int(pt / 5.0) % 2 == 0 else -1.1)))
 	st.every(f, "arm", 0.5, 3.0, func(): ring(p, 3, 56.0, pt * 0.62, 40))
 
 func off(f) -> Vector2: return Vector2(360.0 - 2.0 * f.x, 2.0 * (BOSS_Y - 14.0 - f.y)) * split
