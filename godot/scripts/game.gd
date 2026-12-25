@@ -1011,9 +1011,8 @@ func _look_tick(delta: float) -> void:
 		if not autoplay and menus.look != look and mode != "bot": set_look(menus.look)
 	if Input.is_action_just_pressed("look"):
 		set_look(look + 1)
-		if not autoplay:
-			menus.look = look
-			menus.save()
+		menus.look = look      # kept whenever you press it, also while the SHOWPIECE plays
+		menus.save()
 	look_t = maxf(0.0, look_t - delta)
 
 func _process(delta: float) -> void:
@@ -3819,6 +3818,7 @@ func _lit_lights() -> void:
 # and the painted background; F2 (or the right stick click) cycles them, and the name shows in the corner briefly.
 # OVA and OVA TAPE (Pat, Dec 23) are the Modern art under a filter, shaders/ova.gdshader
 const LOOKS := ["MODERN", "CLASSIC", "NEO ARCADE", "OVA", "OVA TAPE", "WORN TAPE", "COLD TAPE", "COLD WORN TAPE"]      # WORN TAPE is OVA TAPE on the old television (CRT)
+const LOOK_CRT := [5, 7]              # the ones on the old television
 const LOOK_DIR := ["", "classic", "neo", "", "", "", "", ""]
 var ova_layer: CanvasLayer
 var ova_mat: ShaderMaterial
@@ -3888,7 +3888,7 @@ func set_look(i: int) -> void:
 	look_t = 2.5
 	set_ova(look >= 3, 1.0 if look >= 4 else 0.0)
 	if ova_mat != null: ova_mat.set_shader_parameter("cold", 1.0 if look >= 6 else 0.0)
-	set_crt(menus.crt or look in [5, 7] or OS.get_cmdline_user_args().has("--crt"))
+	set_crt(menus.crt or look in LOOK_CRT or OS.get_cmdline_user_args().has("--crt"))
 	var d: String = LOOK_DIR[look]
 	for k in dims:
 		var p := "res://art/%s.png" % k

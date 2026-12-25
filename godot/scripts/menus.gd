@@ -64,7 +64,9 @@ func _init(game) -> void:
 		crt = bool(c.get_value("view", "crt", crt))
 		hit_light = bool(c.get_value("view", "hit_light", hit_light))
 		rumble = bool(c.get_value("play", "rumble", rumble))
-		look = clampi(int(c.get_value("play", "look", look)), 0, 5)
+		look = clampi(int(c.get_value("play", "look", look)), 0, g.LOOKS.size() - 1)
+		var named: int = g.LOOKS.find(str(c.get_value("play", "look_name", "")))      # by name first, so a new filter in the list never moves your pick
+		if named >= 0: look = named
 		initials = str(c.get_value("play", "initials", initials)).to_upper().rpad(3, "A").substr(0, 3)
 		weapon = clampi(int(c.get_value("play", "weapon", weapon)), 0, 5)
 	if FileAccess.file_exists(TOP):
@@ -141,6 +143,7 @@ func save() -> void:
 	c.set_value("view", "hit_light", hit_light)
 	c.set_value("play", "rumble", rumble)
 	c.set_value("play", "look", look)
+	c.set_value("play", "look_name", g.LOOKS[look])
 	c.set_value("play", "initials", initials)
 	c.set_value("play", "weapon", weapon)
 	c.save(CFG)
@@ -341,7 +344,7 @@ func _change(d: int) -> void:
 			if rumble: g.rumble(0.5, 0.3, 0.2)   # a short buzz so you feel it's on
 		"CRT":
 			crt = not crt
-			g.set_crt(crt or g.look == 5)
+			g.set_crt(crt or g.look in g.LOOK_CRT)
 	_apply_audio()
 	save()
 
