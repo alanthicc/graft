@@ -3,7 +3,7 @@ extends "res://scripts/courses/course.gd"
 # Order: three light swarms, Columns (1), swarms, Weave (2), swarms, the Lancer, Split shot (3), swarms, Stacked walls (4), a breath,
 # Sprinklers (5), Kagura (crossing hoses, shelves, tide).
 # The rule in the background: a throw or a plate lights a big bullet, and the fire jumps to other big ones within JUMP px, one jump for
-# every six plates thrown. What burns pays into the throw and hurts what flies near it.
+# every nine plates thrown (Overgrowth: all of them). What burns pays into the throw and hurts what flies near it.
 # Formations: _post() keeps a ship at its place for as long as the encounter lasts; shot down, its part of the pattern is missing until
 # another flies in. Everything in an encounter counts from one clock, so late ships fall in step.
 const JUMP := 62.0
@@ -312,10 +312,10 @@ func _walls() -> void:
 	for i in 6:
 		_post("spear", 520.0, t0, 22.5, func(u: float) -> Vector2: return Vector2(-45.0 + 90.0 * i, 42.0 + 10.0 * sin(u * 1.2 + i * 1.1)),
 			func(e, u):
-				var k := _nth(e, "w", u, 1.35, 1.0)
-				if k < 0: return
+				var k := _nth(e, "w", u, 1.25, 1.0)
+				if k < 0 or u > 19.5: return
 				var hole: float = HOLES[k % HOLES.size()]
-				var half: float = 46.0 if k < 3 else (34.0 if k < 8 else 30.0)
+				var half: float = 46.0 if k < 3 else (32.0 if k < 8 else 26.0)
 				var a: float = DOWN + (0.0 if k < 7 else (0.24 if k % 2 == 0 else -0.24))
 				for j in 12:                      # two courses of bricks, the second in the joints of the first
 					if k < 3 and j % 2 == 1: continue
@@ -343,12 +343,12 @@ func _sprinklers() -> void:
 						var m: int = (k + j * 5) % 15
 						if m >= 12: continue
 						var aa: float = a + (j - (n - 1) * 0.5) * (0.46 if n == 3 else 0.37)
-						if m == 0: _b(e.x, e.y + 42.0, aa, 84.0)
+						if m == 0: _b(e.x, e.y + 42.0, aa, 72.0)
 						elif m == 1 or m == 11: continue
-						elif m < 7 and j == 1 and (k + 5) / 15 % 3 == 0: _r(e.x, e.y + 42.0, aa, 84.0)
-						else: _s(e.x, e.y + 42.0, aa, 84.0)
+						elif m < 7 and j == 1 and (k + 5) / 15 % 3 == 0: _r(e.x, e.y + 42.0, aa, 72.0)
+						else: _s(e.x, e.y + 42.0, aa, 72.0)
 				if i == 1 and u > 10.0:
-					var q := _nth(e, "row", u, 2.3, 10.0)
+					var q := _nth(e, "row", u, 2.0, 10.0)
 					if q >= 0:
 						for j in 12: _unfurl(_b(e.x, e.y + 30.0, DOWN, 58.0), L + 22.0 + 45.0 * j + (22.0 if q % 2 == 0 else 0.0) - e.x, DOWN, 58.0, 0.9),
 			0.0 if i == 1 else 2.6)
@@ -357,7 +357,7 @@ func _sprinklers() -> void:
 
 func _mid() -> void:
 	hold = true
-	var e = g.new_foe("bio_lc_k", 180.0, -120.0, 2000.0, 4000)
+	var e = g.new_foe("bio_lc_k", 180.0, -120.0, 1600.0, 4000)
 	e.banked = true
 	e.big = true
 	e.heavy = 1.0
@@ -369,6 +369,7 @@ func _mid() -> void:
 			f.y -= minf(300.0, (f.t - 30.0) * 300.0) * dt
 			if f.y < -160.0:
 				f.gone = true
+				if g.mode == "bot": print("LANCER left with %.0f" % f.hp)
 				hold = false
 			return
 		f.y += minf(260.0 * dt, (88.0 - f.y) * minf(1.0, dt * 3.0))
@@ -379,12 +380,12 @@ func _mid() -> void:
 		var u: float = f.t - 1.6
 		# fans of giants, small ones in the spaces, every other fan half a step over (0 to 9 s, and again from 20)
 		if u < 8.6 or u >= 20.0:
-			var k := _nth(f, "fan", u, 1.15)
+			var k := _nth(f, "fan", u, 1.25)
 			if k >= 0:
 				var off: float = 0.0 if k % 2 == 0 else 0.5
 				for j in 7:                       # swept out from one side to the other, so no two giants lie on each other
 					var a: float = DOWN + (j - 3.0 + off) * 0.36
-					st.later((j if k % 2 == 0 else 6 - j) * 0.09, func():
+					st.later((j if k % 2 == 0 else 6 - j) * 0.12, func():
 						if f.dead: return
 						_g(f.x, f.y + 84.0, a, 84.0)
 						for m in 4: _s(f.x, f.y + 84.0, a + 0.18, 86.0 - 8.0 * m))
@@ -394,11 +395,11 @@ func _mid() -> void:
 				for j in 7: st.later(j * 0.13, func(): if not f.dead: _r(f.x, f.y + 88.0, way, 100.0))
 		# two walls with one lane winding down between them (9 to 20 s)
 		if u >= 9.6 and u < 20.0:
-			var k := _nth(f, "lane", u, 0.23, 9.6)
+			var k := _nth(f, "lane", u, 0.17, 9.6)
 			if k >= 0:
 				var v: float = u - 9.6
 				var c: float = 180.0 + side * maxf(0.0, 1.0 - v) + 105.0 * sin(v * 0.95) * minf(1.0, v)
-				var half: float = lerpf(78.0, 46.0, minf(1.0, v / 4.0))
+				var half: float = lerpf(78.0, 40.0, minf(1.0, v / 4.0))
 				for sd in [-1.0, 1.0]:
 					for m in 5:
 						var x: float = c + sd * (half + m * 34.0)
@@ -482,7 +483,7 @@ func _hoses(e, u: float) -> void:
 		var a: float = 0.28 - 0.62 * sin(u * 0.85 + 0.6)
 		for sd in [-1.0, 1.0]:
 			for j in 3:
-				if j != 1 and u < 5.0: continue
+				if j != 1 and u < 4.0: continue
 				_s(e.x + sd * 60.0, e.y + 24.0, DOWN - sd * (a + (j - 1) * 0.17), 96.0)
 	var q := _nth(e, "b", u, 1.5, 1.0)
 	if q >= 0:
@@ -497,8 +498,8 @@ const STEP_X := [40.0, 320.0, 180.0, 350.0, 10.0, 200.0, 90.0, 290.0]
 func _shelves(e, u: float) -> void:
 	var k := _nth(e, "a", u, 0.82, 0.3)
 	if k >= 0:
-		_shelf(e, STEP_X[k % 8], 7)
-		if k >= 5: _shelf(e, STEP_X[(k + 3) % 8] + (270.0 if STEP_X[k % 8] < 180.0 else -270.0), 5)
+		_shelf(e, STEP_X[k % 8], 9)
+		if k >= 3: _shelf(e, STEP_X[(k + 3) % 8] + (270.0 if STEP_X[k % 8] < 180.0 else -270.0), 7)
 	var q := _nth(e, "b", u, 0.26, 5.0)
 	if q >= 0 and q % 10 < 6:
 		for sd in [-1.0, 1.0]: _s(e.x + sd * 52.0, e.y + 30.0, DOWN + sd * (0.05 + 0.13 * (q % 10)), 84.0)
@@ -518,8 +519,8 @@ func _shelf(e, x: float, n: int) -> void:
 		_b(p.x, p.y, DOWN, 64.0)
 		for j in range(1, n + 1):
 			for sd in [-1.0, 1.0]:
-				if j == n: _unfurl(_r(p.x, p.y, DOWN, 64.0), sd * j * 17.0, DOWN, 64.0, 0.6)
-				else: _unfurl(_s(p.x, p.y, DOWN, 64.0), sd * j * 17.0, DOWN, 64.0, 0.6)
+				if j == n: _unfurl(_r(p.x, p.y, DOWN, 64.0), sd * j * 14.0, DOWN, 64.0, 0.6)
+				else: _unfurl(_s(p.x, p.y, DOWN, 64.0), sd * j * 14.0, DOWN, 64.0, 0.6)
 
 # 3: lanes of big slow bullets that sway and close up, and her own spray sweeping across them
 func _tide(e, u: float) -> void:
@@ -533,10 +534,10 @@ func _tide(e, u: float) -> void:
 			if k % 2 == 0: _b(x, -14.0, DOWN, 70.0)
 			else:
 				for sd in [-1.0, 1.0]: _s(x + sd * (4.0 + 15.0 * tight), -14.0, DOWN, 70.0)
-	var q := _nth(e, "b", u, 0.17, 2.0)
+	var q := _nth(e, "b", u, 0.15, 2.0)
 	if q >= 0:
 		var a: float = DOWN + 0.95 * sin(u * 1.05)
-		for j in (2 if u < 8.0 else 3): _s(e.x, e.y + 70.0, a + (j - 1) * 0.5, 88.0)
+		for j in (3 if u < 9.0 else 5): _s(e.x, e.y + 70.0, a + (j - (1 if u < 9.0 else 2)) * 0.42, 84.0)
 	var r := _nth(e, "c", u, 3.2, 5.0)
 	if r >= 0:
 		var way: float = clampf(g.aim(e.x, e.y + 78.0), DOWN - 0.8, DOWN + 0.8)
@@ -566,7 +567,7 @@ func _boss_fall(e, dt: float) -> void:
 
 func on_throw(n: int, og: bool, hv) -> void:
 	if hv == null: return
-	hv["jumps"] = 99 if og or n >= 30 else int(n / 6)
+	hv["jumps"] = 99 if og else int(n / 9)
 	hv["lit"] = 0
 	hv["og"] = og
 
