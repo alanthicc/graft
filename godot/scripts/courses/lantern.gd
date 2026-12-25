@@ -349,8 +349,8 @@ func _sprinklers() -> void:
 						elif m == 1 or m == 11: continue
 						elif m < 7 and j == 1 and (k + 5) / 15 % 3 == 0: _r(e.x, e.y + 42.0, aa, 72.0)
 						else: _s(e.x, e.y + 42.0, aa, 72.0)
-				if i == 1 and u > 10.0:
-					var q := _nth(e, "row", u, 2.0, 10.0)
+				if i == 1 and u > 9.0:
+					var q := _nth(e, "row", u, 1.7, 9.0)
 					if q >= 0:
 						for j in 12: _unfurl(_b(e.x, e.y + 30.0, DOWN, 58.0), L + 22.0 + 45.0 * j + (22.0 if q % 2 == 0 else 0.0) - e.x, DOWN, 58.0, 0.9),
 			0.0 if i == 1 else 2.6)
@@ -499,12 +499,12 @@ func _hoses(e, u: float) -> void:
 # 2: she throws giants out to left, right and middle; each opens into a level shelf that falls. A flight of steps to weave down through
 const STEP_X := [40.0, 320.0, 180.0, 350.0, 10.0, 200.0, 90.0, 290.0]
 func _shelves(e, u: float) -> void:
-	var k := _nth(e, "a", u, 0.82, 0.3)
+	var k := _nth(e, "a", u, 0.76, 0.3)
 	if k >= 0:
 		_shelf(e, STEP_X[k % 8], 9)
 		if k >= 3: _shelf(e, STEP_X[(k + 3) % 8] + (270.0 if STEP_X[k % 8] < 180.0 else -270.0), 7)
-	var q := _nth(e, "b", u, 0.26, 5.0)
-	if q >= 0 and q % 10 < 6:
+	var q := _nth(e, "b", u, 0.22, 3.0)
+	if q >= 0 and q % 10 < 8:
 		for sd in [-1.0, 1.0]: _s(e.x + sd * 52.0, e.y + 30.0, DOWN + sd * (0.05 + 0.13 * (q % 10)), 84.0)
 
 func _shelf(e, x: float, n: int) -> void:
@@ -528,11 +528,11 @@ func _shelf(e, x: float, n: int) -> void:
 # 3: lanes of big slow bullets that sway and close up, and her own spray sweeping across them
 func _tide(e, u: float) -> void:
 	var tight: float = clampf(u / 14.0, 0.0, 1.0)
-	var k := _nth(e, "a", u, 0.40, 0.2)
+	var k := _nth(e, "a", u, 0.34, 0.2)
 	if k >= 0:
-		var gap: float = 92.0
-		for j in 7:
-			var x: float = 180.0 + (j - 3.0) * gap + (18.0 + 30.0 * tight) * sin(u * 1.1)
+		var gap: float = 78.0
+		for j in 9:
+			var x: float = 180.0 + (j - 4.0) * gap + (18.0 + 30.0 * tight) * sin(u * 1.1)
 			if x < L or x > R: continue
 			if k % 2 == 0: _b(x, -14.0, DOWN, 70.0)
 			else:
@@ -602,11 +602,6 @@ func step(dt: float) -> void:
 	way_n += 1
 	if way_n % 4 == 0 and (not g.shards.is_empty() or not flames.is_empty()): _find()
 	_tick_fire(dt)
-	if way_n % 60 == 0 and OS.get_environment("LT") != "":      # TMP
-		var n := 0
-		for b in g.shots:
-			if b.y > 0.0 and b.y < 640.0 and absf(b.x - g.cam_x()) < 180.0: n += 1
-		print("N %.0f %s %d %d" % [g.t, st.section, n, g.shots.size()])
 
 func _tick_fire(dt: float) -> void:
 	# a plate in flight lights what it passes through
