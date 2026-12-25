@@ -391,15 +391,15 @@ func _mines() -> void:
 		var up := _up(a)
 		var n := _due(a, "field", u, 1.6, 3.6 if u < 5.0 else 3.0)
 		if n >= 0:
-			a.mode = n % 3
+			a.mode = [0, 1, 2][n % 3] if n < 3 else [0, 2, 1, 2][n % 4]
 			a.fi = 0
 			a.set_at = u + 2.6
 			a.c = Vector2(clampf(g.pos.x, 0.0, 360.0), clampf(g.pos.y, 260.0, 560.0))
 			a.open = n * 2.2 + 0.6
-		if a.has("fi") and not up.is_empty(): _field(a, u, up, 13, 11, 5)
-		if u > 12.0 and _due(a, "rain", u, 12.0, 0.5) >= 0:
+		if a.has("fi") and not up.is_empty(): _field(a, u, up, 12, 10, 5)
+		if u > 10.0 and _due(a, "rain", u, 10.0, 0.27) >= 0:
 			for p in up:
-				for j in 2: _drop(p[1].x + (j * 2 - 1) * 26.0 + 20.0 * sin(u * 2.0), p[1].y + 40.0, PI / 2.0, 38.0, 112.0))
+				_drop(p[1].x + 34.0 * sin(u * 2.2), p[1].y + 40.0, PI / 2.0, 38.0, 112.0))
 	_crew(a, "bio_r4_k", 4, 300.0, func(i, u): return Vector2([-30.0, 105.0, 255.0, 390.0][i] + 14.0 * sin(u * 0.8 + i), [120.0, 78.0, 78.0, 120.0][i]), 0.0)
 
 # lays `per` more of the field each step, and says where each will go
@@ -424,7 +424,7 @@ func _field(a: Dictionary, u: float, up: Array, cols: int, rows: int, per: int) 
 		var from: Vector2 = Vector2(up[0][1].x, up[0][1].y)
 		for q in up:
 			if absf(q[1].x - p.x) < absf(from.x - p.x): from = Vector2(q[1].x, q[1].y)
-		_lay(from.x, from.y + 40.0, p, float(a.set_at) - u + 1.0, way, spd, 0, 46.0, (col * 3 + row * 5) % 17 == 0 and g.mercy_t <= 0.0)
+		_lay(from.x, from.y + 40.0, p, float(a.set_at) - u + 1.0, way, spd, 0, 46.0, posmod(col - row, 7) == 3 and g.mercy_t <= 0.0)
 
 # ------------------------------------------------------------------------------------------------ the big ones
 
