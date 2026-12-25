@@ -138,7 +138,7 @@ func _post(body: String, hp: float, t0: float, till: float, place: Callable, han
 			if q.t > 1.25 and g.alive: hand.call(q, u))
 
 # a squadron: n small ships gap s apart along path(s, i), each firing hand(e, i, shot number) every period
-func _squad(n: int, gap: float, dur: float, path: Callable, first: float, period: float, shots: int, hand: Callable, hp: float = 15.0) -> void:
+func _squad(n: int, gap: float, dur: float, path: Callable, first: float, period: float, shots: int, hand: Callable, hp: float = 24.0) -> void:
 	for i in n:
 		var e = st.flier(func(s: float) -> Vector2: return path.call(s, i), dur, i * gap, -1.0, Callable(), hp)
 		var fly: Callable = e.upd
@@ -155,10 +155,12 @@ func _clear_of(x: float, y: float) -> bool: return Vector2(x, y).distance_square
 
 func _drip(e, i: int, k: int) -> void:      # a seed straight down; now and then a big one
 	if (i + k) % 5 == 2: _b(e.x, e.y + 12.0, DOWN, 58.0)
-	else: _s(e.x, e.y + 12.0, DOWN, 72.0)
+	else:
+		for j in (1 if ct < 12.0 else 3): _s(e.x, e.y + 12.0 - j * 12.0, DOWN, 72.0)
 
 func _pair(e, _i: int, _k: int) -> void:
-	for sd in [-1.0, 1.0]: _s(e.x + sd * 9.0, e.y + 12.0, DOWN + sd * 0.16, 74.0)
+	for sd in [-1.0, 1.0]:
+		for j in (1 if ct < 12.0 else 2): _s(e.x + sd * 9.0, e.y + 12.0 - j * 12.0, DOWN + sd * 0.16, 74.0)
 
 func _trio(e, i: int, k: int) -> void:
 	if (i + k) % 4 == 0:
@@ -288,10 +290,10 @@ func _split() -> void:
 				var k := _nth(e, "g", u, 1.5, 1.25 + 0.30 * ((i * 2) % 5))
 				if k >= 0:
 					_giant(e.x, e.y + 24.0, 1.7 if k % 2 == 0 else 2.6, 13 if full < 1.0 else 15)
-				if full >= 1.0:
+				if full >= 1.0 or u < 5.0:
 					var q := _nth(e, "f", u, 0.22)
 					if q >= 0 and (q + i * 4) % 9 < 5: _s(e.x + (54.0 if (q + i * 4) / 9 % 2 == 0 else -54.0), e.y, DOWN, 84.0),
-			absf(i - 2.0) * 0.3)
+			absf(i - 2.0) * 0.12)
 
 func _giant(x: float, y: float, age: float, n: int) -> void:
 	var b = _g(x, y, DOWN, 82.0)
@@ -357,7 +359,7 @@ func _sprinklers() -> void:
 
 func _mid() -> void:
 	hold = true
-	var e = g.new_foe("bio_lc_k", 180.0, -120.0, 1600.0, 4000)
+	var e = g.new_foe("bio_lc_k", 180.0, -120.0, 900.0, 4000)
 	e.banked = true
 	e.big = true
 	e.heavy = 1.0
@@ -378,6 +380,7 @@ func _mid() -> void:
 		f.bk = st.bank_idx(f, 36.0 * cos(f.t * 0.6), 0.10, 3, dt)
 		if f.t < 1.6 or not g.alive: return
 		var u: float = f.t - 1.6
+		if u < 13.0: f.hp = maxf(f.hp, 380.0)      # she is not shot down before she has shown both
 		# fans of giants, small ones in the spaces, every other fan half a step over (0 to 9 s, and again from 20)
 		if u < 8.6 or u >= 20.0:
 			var k := _nth(f, "fan", u, 1.25)
