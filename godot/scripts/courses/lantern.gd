@@ -285,9 +285,9 @@ func _split() -> void:
 			return Vector2(180.0 + (i - 2) * 108.0 + 26.0 * sin(u * 0.8 + i), 62.0 + 22.0 * absf(i - 2.0) + 8.0 * sin(u * 1.4 + i)),
 			func(e, u):
 				var full: float = smoothstep(9.0, 10.0, u)
-				var k := _nth(e, "g", u, 1.8, 1.25 + 0.36 * ((i * 2) % 5))
+				var k := _nth(e, "g", u, 1.5, 1.25 + 0.30 * ((i * 2) % 5))
 				if k >= 0:
-					_giant(e.x, e.y + 24.0, 1.7 if k % 2 == 0 else 2.6, 11 if full < 1.0 else 13)
+					_giant(e.x, e.y + 24.0, 1.7 if k % 2 == 0 else 2.6, 13 if full < 1.0 else 15)
 				if full >= 1.0:
 					var q := _nth(e, "f", u, 0.22)
 					if q >= 0 and (q + i * 4) % 9 < 5: _s(e.x + (54.0 if (q + i * 4) / 9 % 2 == 0 else -54.0), e.y, DOWN, 84.0),
@@ -302,7 +302,7 @@ func _giant(x: float, y: float, age: float, n: int) -> void:
 		for j in n:
 			var u: float = j / float(n - 1) * 2.0 - 1.0
 			if j == n / 2: _r(q.x, q.y, DOWN, 66.0)
-			else: _s(q.x + 8.0 * u, q.y, DOWN + u * 1.35, 66.0)
+			else: _s(q.x + 8.0 * u, q.y, DOWN + u * 1.05, 66.0)
 
 # 4: six carriers side by side, each opens its part of a wall right across the sky. Every wall has its openings somewhere else; then the
 # walls slide and red posts stand at the openings. A carrier shot down leaves its part open
@@ -321,7 +321,7 @@ func _walls() -> void:
 					if k < 3 and j % 2 == 1: continue
 					var x: float = L + 90.0 * i + 3.75 + 7.5 * j
 					var near: float = minf(absf(x - hole), minf(absf(x - hole - 270.0), absf(x - hole + 270.0)))
-					if near < half: continue
+					if near < half or (j % 6 == 1 or j % 6 == 3) and k >= 3: continue      # room round the big ones
 					var y: float = e.y + (50.0 if j % 2 == 0 else 40.0)
 					if k >= 7 and near < half + 7.5: _unfurl(_r(e.x, y, DOWN, 54.0), x - e.x, a, 54.0)
 					elif j % 6 == 2: _unfurl(_b(e.x, y, DOWN, 54.0), x - e.x, a, 54.0)
@@ -335,18 +335,20 @@ func _sprinklers() -> void:
 		var c: float = i - 1.0
 		_post("shell", 950.0, t0, 22.5, func(u: float) -> Vector2: return Vector2(180.0 + c * 172.0 + 14.0 * sin(u * 0.7 + i), 92.0 - 16.0 * absf(c)),
 			func(e, u):
-				var k := _nth(e, "s", u, 0.16)
-				if k >= 0:
-					var a: float = DOWN - c * 0.25 + 0.85 * sin(u * (0.95 + 0.12 * i) + i * 2.1)
-					for j in 5:
-						var aa: float = a + (j - 2) * 0.32
-						if (k + j * 3) % 8 == 0: _b(e.x, e.y + 42.0, aa, 82.0)
-						else: _s(e.x, e.y + 42.0, aa, 82.0)
-					if u > 6.0 and k % 2 == 0:         # and a second pair swinging the other way, slower
-						for sd in [-1.0, 1.0]: _s(e.x, e.y + 42.0, DOWN - 0.8 * sin(u * 0.8 + i * 2.1) + sd * 0.13, 66.0)
-					if k % 9 < 4: _r(e.x, e.y + 42.0, a, 82.0)
+				var k := _nth(e, "s", u, 0.105)
+				if k >= 0:                             # three ribbons to a ship, beads close enough to read as one stroke, cut into lengths
+					var a: float = DOWN - c * 0.20 + 0.80 * sin(u * (0.90 + 0.10 * i) + i * 2.1)
+					var n: int = 3 if u < 5.0 else (5 if u < 12.0 else 6)
+					for j in n:
+						var m: int = (k + j * 5) % 15
+						if m >= 12: continue
+						var aa: float = a + (j - (n - 1) * 0.5) * (0.46 if n == 3 else 0.37)
+						if m == 0: _b(e.x, e.y + 42.0, aa, 84.0)
+						elif m == 1 or m == 11: continue
+						elif m < 7 and j == 1 and (k + 5) / 15 % 3 == 0: _r(e.x, e.y + 42.0, aa, 84.0)
+						else: _s(e.x, e.y + 42.0, aa, 84.0)
 				if i == 1 and u > 10.0:
-					var q := _nth(e, "row", u, 2.0, 10.0)
+					var q := _nth(e, "row", u, 2.3, 10.0)
 					if q >= 0:
 						for j in 12: _unfurl(_b(e.x, e.y + 30.0, DOWN, 58.0), L + 22.0 + 45.0 * j + (22.0 if q % 2 == 0 else 0.0) - e.x, DOWN, 58.0, 0.9),
 			0.0 if i == 1 else 2.6)
