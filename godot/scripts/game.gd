@@ -2961,6 +2961,7 @@ func new_foe(key: String, x: float, y: float, hp: float, value: int) -> Foe:
 	f.hp0 = hp
 	f.value = value
 	foes.append(f)
+	if pulse: print("FOE t=%.1f key=%s hp=%.0f in=%s" % [t, key, hp, String(stage.section).replace(" ", "_") if stage != null else "-"])
 	return f
 
 func hits(f: Foe, x: float, y: float, pad: float) -> bool:

@@ -48,6 +48,91 @@ func ready() -> void:
 	pen.st = st
 	pen.g = g
 
+# ------------------------------------------------------------------------------------------------ the ordinary waves. Everything here has two speeds:
+# they rush in, stop dead, and rush on
+
+func waves() -> Array:
+	return [
+		[30.0, 10.0, "WAVE 1", _wv1],
+		[56.5, 10.0, "WAVE 2", _wv2],
+		[86.0, 11.0, "WAVE 3", _wv3],
+		[120.5, 12.0, "WAVE 4", _wv4],
+	]
+
+func passes() -> Array: return [[16.5, 27.0, 3.0, _dart_by], [41.0, 53.0, 3.0, _dart_by], [69.0, 83.0, 3.2, _dart_by], [97.0, 115.0, 3.6, _dart_by], [124.5, 143.0, 5.0, _dart_by]]
+
+func _halt(s: float, a: float, b: float) -> float: return minf(s, a) + maxf(0.0, s - a - b)      # the seconds they have flown: they stand still from a for b s
+
+func _two(e, _k) -> void: for j in 2: _drop(e.x + (j * 2 - 1) * 8.0, e.y + 12.0)
+func _brake(e, _k) -> void:                  # a file that runs, stops and goes on
+	for j in 3: _lay(e.x, e.y + 10.0, Vector2(e.x, e.y + 100.0 - 15.0 * j), 1.3, PI / 2.0, 105.0)
+
+# a rank that drops in, stops dead in line, fires together and shoots off downward past you
+func _rank(n: int, y: float, bend: float) -> void:
+	file(n, 0.0, 3.6, func(s, i):
+		var o: float = i - (n - 1) / 2.0
+		var q: float = _halt(s, 0.5, 1.3)
+		return Vector2(180.0 + o * 330.0 / n + signf(o) * 420.0 * maxf(0.0, q - 0.9) , -60.0 + (y + 60.0 - absf(o) * bend) * minf(1.0, q * 2.0) - 380.0 * maxf(0.0, q - 0.5) * maxf(0.0, q - 0.5)), {"at": [0.9], "hand": _brake})
+
+# from one side to the middle in a blink, a stop, and on to the other side
+func _dash_line(sd: float, n: int, y: float) -> void:
+	file(n, 0.1, 3.4, func(s, i):
+		var q: float = _halt(s, 0.55, 0.9)
+		return Vector2(180.0 + sd * (290.0 - 420.0 * q) + sd * (i - n / 2) * 6.0, y + 16.0 * (i % 3)), {"warn": sd, "at": [0.8], "hand": _two})
+
+func _guard(x: float, y: float, stay: float, hp: float, late: float) -> void:
+	st.later(late, func():
+		if done: return
+		guest("spear", Vector2(x, -110.0), Vector2(x, y), stay, hp, 1.5, func(e, k):
+			for j in 5: _lay(e.x, e.y + 60.0, Vector2(e.x + (j - 2) * 24.0, e.y + 150.0 - 10.0 * absf(j - 2)), 1.5, g.aim(e.x, e.y + 150.0), 100.0, 1)))
+
+func _bulk(x: float, y: float, stay: float, late: float) -> void:
+	st.later(late, func():
+		if done: return
+		guest("shell", Vector2(x, -110.0), Vector2(x, y), stay, 65.0, 1.7, func(e, k):
+			for j in 14:
+				var a: float = (j + 0.5 * (k % 2)) * TAU / 14.0
+				_lay(e.x, e.y + 20.0, Vector2(e.x, e.y + 20.0) + Vector2.from_angle(a) * 84.0, 1.5, a, 88.0)))
+
+func _wv1() -> void:
+	_rank(7, 150.0, 10.0)
+	st.later(2.0, func(): _dash_line(-1.0, 7, 110.0))
+	_guard(90.0, 120.0, 4.0, 24.0, 2.6)
+	_guard(270.0, 120.0, 4.0, 24.0, 3.0)
+	st.later(4.4, func(): _dash_line(1.0, 7, 170.0))
+	st.later(6.4, func(): _rank(9, 180.0, 14.0))
+
+func _wv2() -> void:
+	_bulk(180.0, 130.0, 6.0, 0.0)
+	for sd in [-1.0, 1.0]: st.later(1.4 + sd * 0.3, func(): _dash_line(sd, 6, 150.0 + sd * 40.0))
+	st.later(4.0, func(): _rank(7, 200.0, -10.0))
+	_guard(60.0, 110.0, 3.6, 24.0, 4.8)
+	_guard(300.0, 110.0, 3.6, 24.0, 4.8)
+	st.later(6.8, func(): _dash_line(1.0, 8, 120.0))
+
+func _wv3() -> void:
+	for i in 3: _guard(70.0 + 110.0 * i, 110.0 + 26.0 * (i % 2), 5.0, 26.0, i * 0.2)
+	st.later(1.4, func(): _rank(9, 210.0, 16.0))
+	st.later(3.4, func(): _dash_line(-1.0, 8, 160.0))
+	_bulk(110.0, 125.0, 5.0, 4.6)
+	st.later(5.4, func(): _dash_line(1.0, 8, 210.0))
+	st.later(7.6, func(): _rank(9, 160.0, -12.0))
+
+func _wv4() -> void:
+	_bulk(85.0, 125.0, 7.0, 0.0)
+	_bulk(275.0, 150.0, 7.0, 1.0)
+	st.later(1.2, func(): _rank(7, 210.0, 0.0))
+	for i in 3: st.later(3.2 + i * 1.3, func(): _dash_line(-1.0 if i % 2 == 0 else 1.0, 7, 110.0 + 50.0 * i))
+	_guard(180.0, 100.0, 4.0, 28.0, 4.0)
+	st.later(8.4, func(): _rank(9, 180.0, 14.0))
+
+# through a pattern: in, a stop, out. No shots
+func _dart_by(k: int) -> void:
+	var sd := -1.0 if k % 2 == 0 else 1.0
+	file(6, 0.12, 3.0, func(s, i):
+		var q: float = _halt(s, 0.5, 0.7)
+		return Vector2(180.0 + sd * (290.0 - 400.0 * q), 150.0 + 45.0 * (k % 3) + 60.0 * q * (1.0 if k % 3 == 0 else -0.6)), {"warn": sd})
+
 # ------------------------------------------------------------------------------------------------ time
 
 func _k(u: float) -> float:

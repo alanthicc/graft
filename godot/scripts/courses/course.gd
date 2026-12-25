@@ -24,7 +24,7 @@ var name := "NEW STAGE"
 func begin(stage) -> void:
 	st = stage
 	g = stage.g
-	list = beats()
+	list = _seeded(beats(), waves(), passes())
 	ready()
 	if g.craft_n > 0: _solo(g.craft_n)
 
@@ -46,6 +46,96 @@ func _solo(n: int) -> void:
 		[3.0, str(c.name), c.go]]
 
 func beats() -> Array: return []
+
+# ORDINARY ENEMIES (Pat, Dec 25: "normal enemy waves", "we need to seed the levels properly"). The crafted patterns were nearly all there was:
+# one new ship a second against High Orbit's three, and all of them the same small one. So a stage also has:
+#   waves()   -> [[at, secs, "NAME", Callable], ...]   a mixed wave put in at that second of beats(); what comes later moves back by secs
+#   passes()  -> [[from, till, every, Callable(k)], ...]   small ships that cross while a pattern runs, in the seconds of beats()
+# Encounters flown one at a time (--craft) stay as they were written. The tools for both: file() and guest()
+func waves() -> Array: return []
+func passes() -> Array: return []
+
+func _seeded(base: Array, W: Array, P: Array) -> Array:
+	var moved := func(t: float, own: bool) -> float:      # a beat at the very second of a wave comes after it; a pass that ends there does not move
+		var add := 0.0
+		for w in W: if t > w[0] + 0.01 or own and t >= w[0] - 0.01: add += float(w[1])
+		return t + add
+	var out := []
+	for b in base: out.append([moved.call(b[0], true), b[1], b[2]])
+	for w in W: out.append([moved.call(w[0], false), w[2], w[3]])
+	for q in P:
+		var k := 0
+		var t: float = q[0]
+		while t <= q[1]:
+			var n := k
+			var fn: Callable = q[3]
+			out.append([moved.call(t, true), "", func(): fn.call(n)])
+			k += 1
+			t += q[2]
+	out.sort_custom(func(a, b): return a[0] < b[0])
+	return out
+
+# n light ships gap s apart along path(s, i), s in seconds. o: hp (3), at: [seconds at which each may fire], hand: Callable(e, k), warn: side
+func file(n: int, gap: float, dur: float, path: Callable, o: Dictionary = {}) -> void:
+	var fm: Dictionary = st.form(n, "SQUADRON")
+	var at: Array = o.get("at", [])
+	var hand: Callable = o.get("hand", Callable())
+	if o.has("warn"): st.warn(o.warn, clampf(path.call(0.7, 0).y, 60.0, 560.0), 0.8)
+	for i in n:
+		var wait: float = i * gap + (0.5 if o.has("warn") else 0.0)
+		var f = st._join(st.flier(func(s: float) -> Vector2: return path.call(s, i), dur, wait, -1.0, Callable(), float(o.get("hp", 3.0))), fm)
+		if at.is_empty() or not hand.is_valid(): continue
+		var fly: Callable = f.upd
+		f.d["k"] = 0
+		f.upd = func(e, dt):
+			fly.call(e, dt)
+			if e.gone or e.d.k >= at.size() or e.t - wait < float(at[e.d.k]): return
+			e.d.k += 1
+			if st.in_view(e.x, e.y, -10.0) and Vector2(e.x, e.y).distance_squared_to(g.pos) > 9000.0: hand.call(e, e.d.k - 1)
+
+# a bigger ship that calls: "spear", "shell" or "pod". It flies in from a to b, sways there for stay s, fires hand(e, k) every `every` s and
+# leaves along out. Light enough to be shot down in passing
+func guest(body: String, a: Vector2, b: Vector2, stay: float, hp: float, every: float, hand: Callable, out: Vector2 = Vector2.UP):
+	var e = g.new_foe({"spear": "bio_r4_k", "pod": "bio_pod_k", "shell": "bio_r5"}[body], a.x, a.y, hp, {"spear": 600, "pod": 300, "shell": 2000}[body])
+	e.big = body != "pod"
+	e.heavy = {"spear": 0.34, "pod": 0.0, "shell": 0.8}[body]
+	e.hold = 1.0 + stay
+	e.banked = body != "shell"
+	e.d = {"k": 0}
+	match body:
+		"spear": e.boxes = [Vector3(0, -10, 24), Vector3(0, -45, 13), Vector3(0, 24, 14)]
+		"pod":
+			e.boxes = [Vector3(0, -4, 22)]
+			e.drw = func(q): st._draw_pod(q, 1.0, 9999.0)
+		"shell":
+			e.boxes = [Vector3(0, 0, 38), Vector3(-44, 0, 22), Vector3(44, 0, 22)]
+			e.d = {"k": 0, "op": 0.0, "brk": {"L": false, "R": false}, "pl": {"L": 0, "R": 0}, "falls": []}
+			e.drw = func(q): st._draw_shell(q)
+	e.upd = func(q, dt):
+		var was: float = q.x
+		if q.t < 1.0:
+			var u: float = 1.0 - q.t
+			var p := a.lerp(b, 1.0 - u * u * u)
+			q.x = p.x
+			q.y = p.y
+		elif q.t < 1.0 + stay:
+			q.tt += dt
+			q.x = b.x + 12.0 * sin(q.tt * 1.1)
+			q.y = b.y + 6.0 * sin(q.tt * 1.7)
+			if body == "shell": q.d.op = clampf(q.tt * 2.0, 0.0, 1.0)
+			var next: float = 0.35 + q.d.k * every
+			q.d["tells"] = [[q.t + next - q.tt, 0.0, 30.0 if body != "pod" else 0.0, 12.0]]
+			if q.tt >= next:
+				q.d.k += 1
+				if g.alive and Vector2(q.x, q.y).distance_squared_to(g.pos) > 9000.0: hand.call(q, q.d.k - 1)
+		else:
+			q.d["tells"] = []
+			var v: float = minf(420.0, (q.t - 1.0 - stay) * 460.0)
+			q.x += out.x * v * dt
+			q.y += out.y * v * dt
+			if q.y < -130.0 or q.y > 760.0 or q.x < -190.0 or q.x > 550.0: q.gone = true
+		if body != "shell": q.bk = st.bank_idx(q, (q.x - was) / maxf(dt, 0.001) if q.t > dt else 0.0, 0.05, 3, dt)
+	return e
 func step(_dt: float) -> void: pass
 func on_throw(_n: int, _og: bool, _hv) -> void: pass
 func on_wiped(_b, _hv) -> void: pass

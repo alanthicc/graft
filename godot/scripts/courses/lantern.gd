@@ -47,6 +47,80 @@ func beats() -> Array:
 		[156.0, "BOSS", _boss],
 	]
 
+# ---------------------------------------------------------------- the ordinary waves. The first stage, so the plain cast, met one kind at a time:
+# divers and pods, then spearheads, then the shell, then all of it. Its own touch: lantern carriers, pods that let a big one go when shot
+
+func waves() -> Array:
+	return [
+		[28.6, 9.0, "WAVE 1", _wv1],
+		[71.0, 10.0, "WAVE 2", _wv2],
+		[91.6, 11.0, "WAVE 3", _wv3],
+		[128.6, 12.0, "WAVE 4", _wv4],
+	]
+
+func passes() -> Array:
+	return [[14.5, 25.0, 3.0, _through], [43.0, 55.0, 3.0, _through], [75.0, 88.0, 3.2, _through], [108.0, 124.0, 4.0, _slip], [136.0, 151.0, 5.0, _slip]]
+
+func _wv1() -> void:
+	st.diver_v(180.0, 5, 1.0)
+	st.later(1.3, func(): for i in 4: _carrier(60.0 + i * 80.0, 150.0 + 26.0 * (i % 2), i * 0.18))
+	st.later(2.8, func(): st.sweep_line(-1.0, 6, 130.0))
+	st.later(4.2, func(): st.diver_v(110.0, 5, -1.0))
+	st.later(5.2, func(): st.diver_v(255.0, 5, 1.0))
+	st.later(6.4, func(): st.pod_form("v", 7))
+
+func _wv2() -> void:
+	st.spear_row(3)
+	st.later(1.2, func(): st.loop_chain(85.0, 5, 1.0))
+	st.later(1.9, func(): st.loop_chain(275.0, 5, -1.0))
+	st.later(3.6, func(): for i in 5: _carrier(20.0 + i * 80.0, 130.0 + 34.0 * absf(i - 2.0), absf(i - 2.0) * 0.15))
+	st.later(5.0, func(): st.cross_pair(4))
+	st.later(6.8, func(): st.fighter_snake("both", 5))
+	st.later(7.6, func(): st.diver_v(180.0, 7, -1.0))
+
+func _wv3() -> void:
+	st.shell(180.0, {"hp": 60.0, "hold": 8.0})
+	for sd in [-1.0, 1.0]: st.later(0.8 + 0.4 * sd, func(): st.sweep_line(sd, 6, 170.0 + 20.0 * sd))
+	st.later(3.2, func(): st.pod_form("cols", 4))
+	st.later(4.6, func(): st.spear_pair(110.0, {}))
+	st.later(6.0, func(): st.loop_chain(180.0, 7, 1.0))
+	st.later(7.6, func(): st.zipper(5, false))
+	st.later(9.0, func(): st.diver_v(180.0, 7, 1.0))
+
+func _wv4() -> void:
+	st.shell(85.0, {"ty": 120.0, "hp": 55.0, "hold": 8.5})
+	st.later(1.4, func(): st.shell(275.0, {"ty": 145.0, "phase": 1.3, "hp": 55.0, "hold": 8.5}))
+	st.later(1.0, func(): st.diver_v(180.0, 7, 1.0))
+	st.later(3.0, func(): st.cross_pair(5))
+	st.later(4.6, func(): for i in 5: _carrier(20.0 + i * 80.0, 200.0 - 30.0 * absf(i - 2.0), i * 0.14))
+	st.later(6.0, func(): st.spear_row(4))
+	st.later(7.4, func(): st.fighter_snake("both", 6))
+	st.later(9.4, func(): st.pod_form("zip", 9))
+
+# a pod with a lantern in it: shot, or left alone for a while, it lets the big one go inside a small ring
+func _carrier(x: float, y: float, wait: float) -> void:
+	st.later(wait, func():
+		if done: return
+		var e = guest("pod", Vector2(x, -60.0), Vector2(x, y), 3.4, 9.0, 99.0, func(_q, _k): pass)
+		e.pop_quiet = true
+		e.after_die = func(q):
+			_b(q.x, q.y, DOWN, 56.0)
+			for j in 8: _s(q.x, q.y, DOWN + (j + 0.5) * TAU / 8.0, 62.0))
+
+# small ships that cross in front of a pattern: from the left, from the right, or over the top and back out. One seed each
+func _through(k: int) -> void:
+	var o := {"hp": 3.0, "at": [1.0 + 0.2 * (k % 3)], "hand": func(e, _n): _s(e.x, e.y + 12.0, DOWN, 80.0)}
+	_cross(k, 6, o)
+
+func _slip(k: int) -> void: _cross(k, 7, {"hp": 3.0})      # the same with their guns shut: the pattern is enough
+
+func _cross(k: int, n: int, o: Dictionary) -> void:
+	var sd := -1.0 if k % 2 == 0 else 1.0
+	match k % 3:
+		0: file(n, 0.17, 3.0, func(s, _i): return Vector2(180.0 + sd * (300.0 - 205.0 * s), 175.0 + 62.0 * sin(s * 1.5)), o)
+		1: file(n, 0.17, 3.2, func(s, _i): return Vector2(180.0 + sd * 155.0 * cos(s * 1.15), -40.0 + 270.0 * sin(s * 1.02)), o)
+		2: for t in [-1.0, 1.0]: file(n / 2 + 1, 0.2, 2.8, func(s, _i): return Vector2(180.0 + t * (290.0 - 210.0 * s), 150.0 + t * 26.0 + 40.0 * s), o)
+
 # ---------------------------------------------------------------- bullets
 
 func _hot() -> float: return 1.0 + float(g.FV.speed) * g.heat      # what fire() does to a speed

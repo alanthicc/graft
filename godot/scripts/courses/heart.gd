@@ -77,6 +77,72 @@ func beats() -> Array:
 		[202.0, "BOSS", _boss],
 	]
 
+# THE ORDINARY WAVES. Everything here goes round something: escorts round a bigger ship, files round nothing, little rings
+func waves() -> Array:
+	return [
+		[34.0, 9.0, "WAVE 1", _wv1],
+		[68.0, 10.0, "WAVE 2", _wv2],
+		[133.0, 10.0, "WAVE 3", _wv3],
+		[171.5, 11.0, "WAVE 4", _wv4],
+	]
+
+func passes() -> Array: return [[17.0, 31.0, 3.0, _by], [50.0, 64.0, 4.0, _by], [113.0, 129.0, 3.6, _by], [150.0, 167.0, 4.2, _by], [180.0, 197.0, 5.2, _by]]
+
+func _small(e, _k) -> void: ring(Vector2(e.x, e.y), 7, 70.0, e.t)
+
+# a bigger ship with a wheel of light ones round it. The wheel comes in with it and flies apart when its time is up
+func _court(body: String, x: float, y: float, n: int, r: float, way: float, stay: float, hp: float) -> void:
+	guest(body, Vector2(x, -120.0), Vector2(x, y), stay, hp, 1.5, func(e, k):
+		var open: float = g.aim(e.x, e.y)
+		ring(Vector2(e.x, e.y + 14.0), 22, 72.0, open + PI / 22.0 * (k % 2), 0, open + (0.7 if k % 2 == 0 else -0.7), 0.35))
+	file(n, 0.0, stay + 2.4, func(s, i):
+		var u: float = maxf(0.0, 1.0 - s)
+		var out: float = maxf(0.0, s - stay - 0.6)
+		return Vector2(x, lerpf(y, -120.0, u * u * u)) + Vector2.from_angle(i * TAU / n + way * s * 1.5) * (r + 300.0 * out * out), {"at": [1.6, 3.4], "hand": _small})
+
+# a file that comes in, goes once round and leaves the way it was going
+func _round(sd: float, n: int, y: float, r: float) -> void:
+	file(n, 0.18, 4.6, func(s, _i):
+		var a: float = clampf((s - 1.1) / 1.7, 0.0, 1.0) * TAU
+		var run: float = minf(s, 1.1) + maxf(0.0, s - 2.8)
+		return Vector2(180.0 + sd * (270.0 - 245.0 * run) - sd * r * sin(a), y + r * (1.0 - cos(a))), {"warn": sd, "at": [1.5, 2.4], "hand": _small})
+
+func _wv1() -> void:
+	calm = 0.6
+	_court("spear", 180.0, 130.0, 6, 64.0, 1.0, 4.5, 28.0)
+	cue(2.0, func(): _round(-1.0, 7, 110.0, 50.0))
+	cue(3.8, func(): _round(1.0, 7, 150.0, 56.0))
+	cue(5.6, func():
+		_court("pod", 85.0, 140.0, 5, 50.0, 1.0, 3.0, 14.0)
+		_court("pod", 275.0, 140.0, 5, 50.0, -1.0, 3.0, 14.0))
+
+func _wv2() -> void:
+	_court("shell", 180.0, 140.0, 8, 92.0, -1.0, 6.0, 65.0)
+	cue(2.0, func(): _round(1.0, 7, 100.0, 60.0))
+	cue(3.4, func(): _round(-1.0, 7, 180.0, 46.0))
+	cue(5.6, func(): for sd in [-1.0, 1.0]: _court("spear", 180.0 + sd * 105.0, 120.0, 5, 58.0, sd, 3.4, 26.0))
+	cue(7.2, func(): _round(1.0, 8, 170.0, 54.0))
+
+func _wv3() -> void:
+	for sd in [-1.0, 1.0]: _court("spear", 180.0 + sd * 95.0, 125.0, 6, 62.0, sd, 5.0, 28.0)
+	cue(1.6, func(): _round(-1.0, 8, 200.0, 60.0))
+	cue(3.4, func(): _round(1.0, 8, 120.0, 60.0))
+	cue(5.0, func(): _court("shell", 180.0, 150.0, 9, 96.0, 1.0, 4.4, 65.0))
+	cue(7.4, func(): for sd in [-1.0, 1.0]: _round(sd, 6, 170.0, 50.0))
+
+func _wv4() -> void:
+	_court("shell", 100.0, 135.0, 7, 84.0, 1.0, 7.0, 65.0)
+	cue(0.8, func(): _court("shell", 265.0, 165.0, 7, 84.0, -1.0, 7.0, 65.0))
+	cue(2.6, func(): for sd in [-1.0, 1.0]: _round(sd, 7, 120.0, 56.0))
+	cue(5.2, func(): _court("spear", 180.0, 110.0, 8, 70.0, 1.0, 4.0, 30.0))
+	cue(7.2, func(): _round(-1.0, 8, 190.0, 60.0))
+
+# through a pattern: a file on a wide curve, guns shut
+func _by(k: int) -> void:
+	var sd := -1.0 if k % 2 == 0 else 1.0
+	var r: float = 130.0 + 34.0 * (k % 3)
+	file(6, 0.17, 3.2, func(s, _i): return Vector2(180.0 + sd * (60.0 + r * 1.35 * cos(s * 1.1)), -30.0 + (r + 60.0) * sin(minf(PI, s * 1.05))), {})
+
 # the ink of your own path does not count as something to do
 func busy() -> bool:
 	if calm > 0.0: return true

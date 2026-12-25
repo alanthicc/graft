@@ -75,6 +75,87 @@ func beats() -> Array:
 		[154.0, "BOSS", _boss],
 	]
 
+# ---------------------------------------------------------------- the ordinary waves: from below and from the walls, like all of it here. Light ships
+# that overtake you, bigger ones that slide out of a wall, fire a few times and slide back in
+
+func waves() -> Array:
+	return [
+		[30.0, 10.0, "WAVE 1", _wv1],
+		[58.0, 11.0, "WAVE 2", _wv2],
+		[91.5, 11.0, "WAVE 3", _wv3],
+		[125.5, 12.0, "WAVE 4", _wv4],
+	]
+
+func passes() -> Array: return [[42.0, 54.0, 3.0, _pass_by], [74.0, 87.0, 3.2, _pass_by], [105.0, 121.0, 4.0, _pass_by], [132.0, 148.0, 5.2, _pass_by]]
+
+func _down(e, _k) -> void: fan(e.x, e.y + 12.0, PI / 2.0, 2, 0.34, 74.0)
+
+# a V that comes up from under you, hangs over your head and drops away to the sides
+func _rise(x: float, n: int, late: float = 0.0) -> void:
+	squad(n, 0.0, 4.4, func(u, i):
+		var o: float = i - (n - 1) / 2.0
+		return Vector2(x + o * 36.0 + signf(o) * 260.0 * smo((u - 0.62) / 0.38), 700.0 + absf(o) * 30.0 - 560.0 * smo(u / 0.5) + 60.0 * smo((u - 0.6) / 0.4)),
+		{"late": late, "hp": 3.0, "every": 1.1, "from": 1.9, "fire": _down})
+
+# a file that runs up one wall and turns in over the top
+func _climb(sd: float, n: int, late: float = 0.0) -> void:
+	squad(n, 0.17, 3.8, func(u, _i): return Vector2(180.0 + sd * (165.0 - 330.0 * smo((u - 0.42) / 0.58)), 700.0 - 590.0 * smo(u / 0.62) - 170.0 * smo((u - 0.7) / 0.3)),
+		{"late": late, "hp": 3.0, "every": 0.8, "from": 1.2, "fire": _down})
+
+# out of a wall, a few volleys, and back into it
+func _side(body: String, sd: float, y: float, deep: float, stay: float, hp: float, late: float, hand: Callable) -> void:
+	st.later(late, func(): st.warn(sd, y, 0.8))
+	st.later(late + 0.7, func():
+		if done: return
+		var f = guest(body, Vector2(180.0 + sd * 300.0, y - 30.0), Vector2(180.0 + sd * deep, y), stay, hp, 1.35, hand, Vector2(sd, -0.15))
+		f.touch = false)
+
+func _spit(e, k: int) -> void: fan(e.x, e.y + 34.0, g.aim(e.x, e.y + 34.0), 3 + k % 2, 0.2, 92.0, 1)
+func _burst(e, k: int) -> void:
+	for i in 14: shot(e.x, e.y + 20.0, (i + 0.5 * (k % 2)) * TAU / 14.0, 66.0, 2 if i % 2 == 0 else 0)
+
+func _wv1() -> void:
+	_rise(120.0, 5)
+	_side("spear", -1.0, 120.0, 105.0, 4.4, 24.0, 0.8, _spit)
+	_climb(1.0, 7, 1.6)
+	_side("spear", 1.0, 150.0, 105.0, 4.4, 24.0, 3.0, _spit)
+	_rise(250.0, 5, 3.6)
+	_climb(-1.0, 7, 5.2)
+	_rise(180.0, 7, 6.8)
+
+func _wv2() -> void:
+	_side("shell", -1.0, 150.0, 70.0, 6.0, 60.0, 0.0, _burst)
+	_climb(1.0, 6, 0.6)
+	_rise(230.0, 5, 2.0)
+	for sd in [-1.0, 1.0]: _climb(sd, 6, 4.0)
+	_side("spear", 1.0, 110.0, 120.0, 4.0, 24.0, 4.4, _spit)
+	_rise(180.0, 7, 6.6)
+
+func _wv3() -> void:
+	for sd in [-1.0, 1.0]: _side("spear", sd, 130.0, 120.0, 5.0, 28.0, 0.0, _spit)
+	_rise(180.0, 7, 0.8)
+	_climb(-1.0, 7, 2.6)
+	_side("shell", 1.0, 170.0, 60.0, 5.5, 60.0, 3.6, _burst)
+	_climb(1.0, 7, 4.4)
+	_rise(90.0, 5, 6.0)
+	_rise(270.0, 5, 6.8)
+
+func _wv4() -> void:
+	_side("shell", -1.0, 130.0, 95.0, 7.0, 60.0, 0.0, _burst)
+	_side("shell", 1.0, 175.0, 95.0, 7.0, 60.0, 1.0, _burst)
+	_rise(180.0, 7, 1.0)
+	for sd in [-1.0, 1.0]: _climb(sd, 7, 3.0)
+	_side("spear", -1.0, 230.0, 140.0, 3.6, 28.0, 4.6, _spit)
+	_side("spear", 1.0, 230.0, 140.0, 3.6, 28.0, 5.2, _spit)
+	_rise(120.0, 5, 6.0)
+	_rise(240.0, 5, 7.0)
+
+# through a pattern: a file that slips by with its guns shut
+func _pass_by(k: int) -> void:
+	var sd := -1.0 if k % 2 == 0 else 1.0
+	if k % 3 == 2: squad(6, 0.18, 3.2, func(u, _i): return Vector2(180.0 + sd * lerpf(250.0, -250.0, u), 230.0 - 60.0 * sin(u * PI)), {"hp": 3.0})
+	else: squad(6, 0.18, 3.6, func(u, _i): return Vector2(180.0 + sd * (120.0 * cos(u * PI * 0.9)), 700.0 - 780.0 * u), {"hp": 3.0})
+
 # ---------------------------------------------------------------- the tools
 
 func em(dur: float, every: float, fn: Callable, late: float = 0.0) -> void:
