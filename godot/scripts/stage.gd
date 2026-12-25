@@ -72,6 +72,7 @@ var idle := 0.0
 # the screen is empty: one ship that has already fired used to keep the clock waiting. Thin for a moment: the next wave comes now
 const THIN := 34
 func _hurry(dt: float) -> float:
+	if not hold_timeline and stage_t > 89.85 and stage_t < 92.75: return dt * 9.0      # the swarm is done: straight to his warning
 	if hold_timeline or stage_t > 89.7 or g.mercy_t > 0.0:
 		idle = 0.0
 		return 0.0
