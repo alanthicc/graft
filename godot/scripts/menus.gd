@@ -39,7 +39,8 @@ var initials := "AAA"
 var then_reload := false       # leave the scores view by reloading (after a run), not back to a menu
 
 const TITLE_ROWS := ["START", "STAGE", "SHOWPIECE", "HIGH SCORES", "OPTIONS", "QUIT"]
-const PAUSE_ROWS := ["GO ON", "TAKE A NOTE", "BOUNTIES", "OPTIONS", "MAIN MENU", "QUIT"]   # BOUNTIES: Pat Dec 21, back from the HTML   # MAIN MENU: Pat Dec 20 9:57 AM
+const OVER_ROWS := ["FLY AGAIN", "LET IT END"]   # the CONTINUE screen
+const PAUSE_ROWS := ["GO ON", "RETRY", "TAKE A NOTE", "BOUNTIES", "OPTIONS", "MAIN MENU", "QUIT"]   # BOUNTIES: Pat Dec 21, back from the HTML   # MAIN MENU: Pat Dec 20 9:57 AM   # RETRY: Pat Dec 25
 # Dec 18 8:19 PM (Pat's picks): bullet glow, controller rumble and a CRT filter, each with its switch here
 var glow := true
 var rumble := true
@@ -304,7 +305,7 @@ func key(ev: InputEventKey) -> bool:
 	if not ev.pressed or ev.echo: return false
 	var kc := ev.physical_keycode
 	if view != "names":
-		if (kc == KEY_ENTER or kc == KEY_KP_ENTER) and not ev.alt_pressed and (view != "" or g.mode == "title" or g.paused):
+		if (kc == KEY_ENTER or kc == KEY_KP_ENTER) and not ev.alt_pressed and (view != "" or g.mode == "title" or g.paused or g.over_t >= 0.0):
 			if view == "boot": boot_go = true
 			else: enter_at = Engine.get_process_frames()
 			return true
