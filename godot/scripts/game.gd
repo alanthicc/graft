@@ -3763,6 +3763,7 @@ func _again() -> void:
 	shots.clear(); foes.clear(); lasers.clear()
 	for i in 3: rings[i].fill(null)
 	heat = 0.0; lives = LIVES; score = 0; leg_t = 0.0
+	tide_k = 1.0                         # Ebb may have left the tide standing still
 	stage = preload("res://scripts/stage.gd").new(self)
 	boss = null; song_boss = false
 	enter_t = ENTRY
@@ -3773,6 +3774,7 @@ func _next_leg() -> bool:
 	leg_t = 0.0
 	if mode == "bot": print("TOUR leg %d ends t=%.1f score=%d deaths=%d ships=%d" % [leg, t, score, stats.deaths, lives])
 	course_id = TOUR[leg]
+	tide_k = 1.0                         # Ebb may have left the tide standing still
 	shots.clear(); foes.clear(); lasers.clear(); parts.clear(); popups.clear()
 	stage = preload("res://scripts/stage.gd").new(self)
 	boss = null; song_boss = false; plate = {}; victory = {}; bg.ecl_on = false; bg.wreck = {}; bg.tr_t = -1.0
