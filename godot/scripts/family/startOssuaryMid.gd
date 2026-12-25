@@ -99,6 +99,7 @@ func spawn(stage, _a: Array) -> void:
 	storm = load("res://scripts/family/ossuaryStorm.gd").new()
 	storm.setup(self)
 	e.d["bare"] = true                  # no name card, no bar: it is an enemy in the stream, not an appointment
+	st.later(1.1, func(): g.radio.say("ossuary", 6.0))
 	_phase(1)
 
 func at(u: float, v: float) -> Vector2:
@@ -385,6 +386,7 @@ func _dying(dt: float) -> void:
 			g.explode(e.x, e.y + 10.0, 3.0)
 		g.shake = maxf(g.shake, 1.2)
 		g.dim = 0.0
+		st.later(1.0, func(): g.radio.say("ossuary_down", 6.0))
 		g.drop_medals(e.x, e.y, 22, 170.0)   # the bounty: 22 medals burst from the wreck
 		if g.slice:                       # the short test build ends here, with the real victory
 			st.over = true

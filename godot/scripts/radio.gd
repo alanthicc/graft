@@ -1,0 +1,156 @@
+extends RefCounted
+# The voices (Pat, Dec 25: "a few short lines over the radio, with no speeches"). Two ways to speak, both set like the subtitles of an old
+# film: say(id) runs over the flight and never stops it; scene(id) is a black screen with a heartbeat, before and after the flight.
+# The words live in data/radio.json. Each exchange is heard once a run. STORY OFF in the options silences all of it.
+const COLS := {"wren": Color8(240, 234, 222), "maro": Color8(214, 190, 255), "pay": Color8(255, 212, 120)}
+const BEAT := 1.15                     # s from one heartbeat to the next
+
+var g
+var book: Dictionary = {}
+var font: Font = load("res://art/ui/chakra_petch.ttf")
+var glare: Texture2D = load("res://art/ui/front/new_maro_glare.webp")
+var said := {}
+var lines: Array = []                  # what is still to be said, over the flight
+var cur: Array = []
+var cur_t := 0.0
+var by := -1.0                         # no new line starts after this game time: the fight has begun
+# a scene
+var sc: Array = []
+var sc_id := ""
+var sc_i := 0
+var sc_t := 0.0                        # since this line began
+var sc_all := 0.0
+var sc_done: Callable
+var heart := false                     # the heartbeat goes on in flight too (the quiet ending)
+var beat_t := 0.0
+var see := 0.0
+
+func _init(game) -> void:
+	g = game
+	var d = JSON.parse_string(FileAccess.get_file_as_string("res://data/radio.json"))
+	if d is Dictionary: book = d
+
+static func secs(l: Array) -> float: return float(l[2]) if l.size() > 2 else maxf(1.15, 0.75 + 0.05 * str(l[1]).length())
+
+func say(id: String, within: float = 99.0) -> void:
+	if not g.story_on or g.mode == "test" or g.course_id != "" or g.craft_n > 0 and id != "breath" or said.has(id) or not book.has(id): return
+	said[id] = true
+	lines = book[id].duplicate()
+	cur = []
+	by = g.t + within
+
+func cut() -> void:                    # thrown, dead, or the guns opened: whoever was talking stops
+	lines = []
+	cur = []
+
+func tick(dt: float) -> void:
+	if heart: _beat(dt)
+	if not cur.is_empty():
+		cur_t += dt
+		if cur_t < secs(cur): return
+		cur = []
+	if lines.is_empty(): return
+	if g.t > by:
+		lines = []
+		return
+	cur = lines.pop_front()
+	cur_t = 0.0
+	high = 1.0 if g.pos.y > 505.0 else 0.0      # it takes its place as a line begins and stays there, so no line slides about
+	_click(cur)
+
+func _click(l: Array) -> void:
+	if g.sfx == null or l[0] == "": return
+	if l[0] == "pay": g.sfx.play("bio_medal2", 0.55, 0.0, 0.8)
+	else: g.sfx.play("bio_blip_" + str(l[0]), 0.4, 0.0, 0.8, 40)
+
+func _beat(dt: float) -> void:
+	var was := beat_t
+	beat_t += dt
+	for at in [0.0, 0.27]:
+		if fposmod(beat_t - at, BEAT) < fposmod(was - at, BEAT) and g.sfx != null: g.sfx.play("tl_thud", 0.85 if at == 0.0 else 0.5, 0.0, 0.42)
+func beat_k() -> float:
+	var u := fposmod(beat_t, BEAT)
+	return exp(-u * 7.0) + (0.6 * exp(-(u - 0.27) * 7.0) if u >= 0.27 else 0.0)
+
+# ---------------------------------------------------------------- a scene on black
+func scene(id: String, done: Callable) -> void:
+	if not g.story_on or not book.has("scene_" + id):
+		if done.is_valid(): done.call()
+		return
+	sc = book["scene_" + id]
+	sc_id = id
+	sc_i = 0
+	sc_t = 0.0
+	sc_all = 0.0
+	beat_t = 0.0
+	sc_done = done
+	g.hush_song = true
+
+func on() -> bool: return not sc.is_empty()
+
+func _end() -> void:
+	sc = []
+	g.hush_song = false
+	var f := sc_done
+	sc_done = Callable()
+	if f.is_valid(): f.call()
+
+func tick_scene(dt: float) -> void:
+	if Input.is_action_just_pressed("pause"):
+		_end()
+		return
+	sc_all += dt
+	sc_t += dt
+	_beat(dt)
+	if Input.is_action_just_pressed("release") and sc_all > 0.3 or sc_t >= secs(sc[sc_i]) + 0.25:
+		sc_i += 1
+		sc_t = 0.0
+		if sc_i >= sc.size(): _end()
+		else: _click(sc[sc_i])
+
+# ---------------------------------------------------------------- drawing: ci is the game, or the window round it
+func _sub(ci: CanvasItem, l: Array, t: float, mid: Vector2, px: float, k: float) -> void:
+	if l.is_empty() or l[0] == "": return
+	var al := minf(1.0, minf(t / 0.10, (secs(l) - t) / 0.18 + 0.02)) * k
+	if al <= 0.0: return
+	var sz := int(px)
+	var s: String = l[1]
+	var w := font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, sz).x
+	var p := (mid - Vector2(w / 2.0, 0.0)).round()
+	ci.draw_string_outline(font, p, s, HORIZONTAL_ALIGNMENT_LEFT, -1, sz, int(px * 0.34), Color(0.02, 0.01, 0.03, al))
+	ci.draw_string(font, p, s, HORIZONTAL_ALIGNMENT_LEFT, -1, sz, Color(COLS[l[0]], al))
+
+# over the flight, under every enemy bullet. Low on the screen, or high while the ship is down there
+var high := 0.0
+func draw_flight() -> void:
+	if cur.is_empty() or on(): return
+	g.draw_set_transform(Vector2.ZERO, 0.0, Vector2(0.5, 0.5))
+	_sub(g, cur, cur_t, Vector2(g.W, 2.0 * lerpf(590.0, 442.0, high)), 42.0, 1.0)
+	g.draw_set_transform(Vector2.ZERO)
+
+# black, a low red light that comes and goes with the heart, and once her glasses. r: the whole picture; one: a 1080th of its height
+func draw_scene(ci: CanvasItem, r: Rect2) -> void:
+	if not on(): return
+	var one := r.size.y / 1080.0
+	ci.draw_rect(r, Color.BLACK)
+	var c := r.position + r.size / 2.0
+	var k := 0.35 + 0.65 * beat_k()
+	var line: Array = sc[sc_i]
+	# her: in the beat after "Okay", while she lies to him, and when she cannot answer
+	see = move_toward(see, 1.0 if (sc_i in [3, 6, 7] if sc_id == "open" else sc_i == sc.size() - 1 and sc_t < 2.7) else 0.0, 0.045)
+	if see > 0.0:
+		var h := 260.0 * one
+		var w := minf(r.size.x, 940.0 * one)
+		var tw := 470.0
+		var th := tw * h / w
+		var src := Rect2(285.0, 376.0 - th / 2.0 + sc_all * 0.8, tw, th)
+		ci.draw_texture_rect_region(glare, Rect2(c.x - w / 2.0, c.y - h * 0.75, w, h), src, Color(1.0, 0.34, 0.29, 1.0) * Color(1, 1, 1, see * (0.55 + 0.30 * beat_k())))
+	else:
+		var gr := 420.0 * one
+		ci.draw_texture_rect(g._soft_t(96, false), Rect2(c - Vector2(gr, gr + 60.0 * one), Vector2(gr, gr) * 2.0), false, Color(0.62, 0.05, 0.07, 0.42 * k))
+	_sub(ci, line, sc_t, Vector2(c.x, r.position.y + r.size.y * 0.80), 46.0 * one, 1.0)
+	if sc_all < 5.0: _hint(ci, r, one)
+
+func _hint(ci: CanvasItem, r: Rect2, one: float) -> void:
+	var a := 0.4 * minf(1.0, sc_all) * minf(1.0, 5.0 - sc_all)
+	ci.draw_string(font, r.position + Vector2(0, r.size.y - 40.0 * one), "RELEASE  next     ESC  skip", HORIZONTAL_ALIGNMENT_CENTER, r.size.x, int(18.0 * one), Color(1, 1, 1, a))

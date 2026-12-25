@@ -41,6 +41,7 @@ func spawn(stage, _a: Array) -> void:
 	g.bg.rush = 1.0
 	e = st.gunship(CX, {"hold": 90.0, "hp": 1900.0, "ty": TY, "mute": true, "tur_hp": 60.0})
 	rel = g.stats.releases
+	st.later(0.7, func(): g.radio.say("gunship", 3.4))
 	var base: Callable = e.upd
 	e.upd = func(_e, dt):
 		base.call(e, dt)

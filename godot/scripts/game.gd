@@ -239,6 +239,7 @@ var hunter                             # the Hunter's details (hunter.gd)
 # Muse's pieces (Dec 18, #14): each loads only when its file exists, so the game runs without them.
 var story = null                       # scripts/story.gd: play(id), active(), tick(delta), draw(); the game holds still while active
 var marks = null                       # scripts/marks.gd: add(get, delay), tick(dt), draw(), clear()
+var radio = null                       # scripts/radio.gd: the lines over the flight, and the two scenes on black
 var story_on := true                   # --nostory turns the scenes off
 var shot_t := 0.0
 var pan := 0.0
@@ -391,6 +392,63 @@ func start_victory(bx: float, by: float, boss_t: float) -> void:
 	victory = {"t": 0.0, "bx": bx, "by": by, "x0": pos.x, "y0": pos.y, "burst": false, "cork": false, "blast": false,
 		"roll": 0.0, "vy": 0.0, "ft": boss_t, "done": false}
 
+# THE QUIET ENDING (Pat, Dec 25). The flagship's flash takes every sound with it but one heartbeat. The smoke thins, and the sky behind it is
+# still full of them. He lets go of the last of the armour; one plate stays. Then he goes home. A press of release goes straight there
+var quiet_end := false                 # the Admiral's fall turns it on (startCrown.gd)
+const QUIET := 14.6
+func _quiet_end(v: Dictionary, dt: float) -> void:
+	var q: float = v.t - V_GLIDE
+	v["q"] = q
+	pos = Vector2(W / 2.0 + sin(q * 0.5) * 6.0, V_LOW + sin(q * 0.9) * 5.0)
+	bank = lerpf(bank, cos(q * 0.5) * 0.12, minf(1.0, dt * 3.0))
+	if q > QUIET - 1.6 and not v.has("shed"):
+		v["shed"] = true
+		_shed()
+	var press: bool = mode == "play" and not autoplay and Input.is_action_just_pressed("release") and q > 0.5
+	if q >= QUIET or press:
+		if not v.has("shed"): _shed()
+		v["home"] = q
+		radio.cut()
+
+func _shed() -> void:
+	var kept := false
+	for ri in 3:
+		for si in RING_N[ri]:
+			var p = rings[ri][si]
+			if p == null: continue
+			if not kept and ri == 0:
+				kept = true
+				continue
+			var at := plate_pos(p)
+			var out := (at - pos).normalized()
+			chips(at.x, at.y, 1, 60.0)
+			_vfx(at.x, at.y, out.x * 40.0, out.y * 40.0 + 30.0, 1.6, 3.0, "spark", C_BONE)
+			rings[ri][si] = null
+	if not kept:                         # he always has one left on him
+		var p := Plate.new()
+		p.ring = 0
+		p.slot = 2
+		p.fly = 0.0
+		rings[0][2] = p
+	sfx.play("bio_snap", 0.6, 0.0, 0.7)
+
+# the rest of the fleet, far off behind the smoke: dark hulls and their small lights, row behind row
+func _draw_fleet() -> void:
+	if victory.is_empty() or not victory.has("q"): return
+	var k := smoothstep(4.6, 8.6, float(victory.q)) * (1.0 if not victory.has("home") else 1.0 - smoothstep(1.5, 3.0, victory.t - V_GLIDE - victory.home))
+	if k <= 0.0: return
+	for i in 19:
+		var row := i / 4
+		var u := fposmod(sin(i * 12.9898) * 43758.5453, 1.0)      # each has its own place, the same every time
+		var w := fposmod(sin(i * 78.233) * 12543.123, 1.0)
+		var x := -30.0 + (i % 4) * 128.0 + (64.0 if row % 2 else 0.0) + (u - 0.5) * 44.0 + sin(t * 0.25 + i) * 3.0
+		var y := 34.0 + row * 72.0 + (w - 0.5) * 40.0 + sin(t * 0.4 + i * 2.1) * 2.0
+		var out := clampf(k * 2.4 - w * 1.4, 0.0, 1.0)      # one here, one there, then the whole sky
+		if out <= 0.0: continue
+		var near := 0.13 + 0.13 * u
+		_spr("bio_dv_k3", Vector2(x, y), 1.0, Color(near * 1.1, near * 0.85, near, 0.92 * out))
+		glow(Vector2(x, y + 8.0), 5.0, Color(C_AMBER, 0.6 * out * (0.8 + 0.2 * sin(t * 1.7 + i * 1.3))))
+
 func victory_hidden() -> bool:
 	return not victory.is_empty() and victory.done
 
@@ -424,8 +482,10 @@ func _tick_victory(dt: float) -> void:
 		var vx := (n.x - pos.x) / maxf(dt, 0.001)
 		pos = n
 		bank += (clampf(vx / 160.0, -1.0, 1.0) - bank) * minf(1.0, dt * 10.0)
+	elif quiet_end and not v.has("home"):
+		_quiet_end(v, dt)
 	else:
-		var u: float = v.t - V_GLIDE + V_OUT + V_SWOOP
+		var u: float = v.t - float(v.get("home", 0.0)) - V_GLIDE + V_OUT + V_SWOOP
 		if u < V_OUT + V_SWOOP + V_SETTLE:
 			var s := (u - V_OUT - V_SWOOP) / V_SETTLE
 			pos = Vector2(CX, V_LOW + sin(s * PI) * 4.0)
@@ -467,9 +527,13 @@ func _tick_victory(dt: float) -> void:
 				v.vy += 5200.0 * dt
 				pos.y -= v.vy * dt
 				for i in 3: _vfx(pos.x + r.randf_range(-10, 10), pos.y + r.randf_range(-10, 30), 0.0, r.randf_range(500, 900), r.randf_range(0.08, 0.16), 2.0, "spark", Color8(0xcf, 0xef, 0xff) if i else Color.WHITE)
-		if v.t >= V_GLIDE + V_SETTLE + V_CORK or pos.y < -40.0:
+		if v.t >= float(v.get("home", 0.0)) + V_GLIDE + V_SETTLE + V_CORK or pos.y < -40.0:
 			v.done = true
-			if not _next_leg(): stage_clear(v.ft)
+			radio.heart = false
+			hush_song = false
+			var after := func(): if not _next_leg(): stage_clear(v.ft)
+			if quiet_end and course_id == "" and craft_n == 0 and (mode == "play" and not autoplay): radio.scene("hangar", after)
+			else: after.call()
 	if dt > 0.0: hunter_vx = (pos.x - px) / dt
 var hunter_vx := 0.0
 
@@ -611,8 +675,8 @@ func _tick_title(delta: float) -> void:
 			menus.use_table()
 			menus.bounties.reset_run()   # a new run; a continue is the same run, so it keeps what it has seen
 			if course_id == "":
-				story_cue("bio_s2")
-				audio_cue("stage_start")
+				if craft_n == 0: radio.scene("open", func(): audio_cue("stage_start"))
+				else: audio_cue("stage_start")
 		elif menus.hangar_result == "back":
 			menus.hangar_result = ""
 			title_t = 0.6
@@ -683,7 +747,7 @@ func _notification(what: int) -> void:
 
 func _auto_pause() -> void:
 	if mode != "play" or autoplay or paused or over_t >= 0.0 or clear_t >= 0.0 or not victory.is_empty(): return
-	if menus == null or menus.view != "" or (notes != null and notes.active()) or (story != null and story.active()): return
+	if menus == null or menus.view != "" or (notes != null and notes.active()) or (story != null and story.active()) or radio.on(): return
 	paused = true
 	menus.row = 0
 	audio_cue("pause")
@@ -763,6 +827,7 @@ func _ready() -> void:
 	hunter_death = preload("res://scripts/hunter_death.gd").new(self)
 	if ResourceLoader.exists("res://scripts/story.gd"): story = load("res://scripts/story.gd").new(self)
 	if ResourceLoader.exists("res://scripts/marks.gd"): marks = load("res://scripts/marks.gd").new(self)
+	radio = preload("res://scripts/radio.gd").new(self)
 	weapons = preload("res://scripts/weapons.gd").new(self)
 	hud = preload("res://scripts/hud.gd").new(self)
 	front = preload("res://scripts/front.gd").new(self)
@@ -853,6 +918,10 @@ func _ready() -> void:
 	run_seed = seed
 	mrng.seed = seed * 7919 + 1789
 	if "--show" in args: start_show()
+	for a in args:
+		if a.begins_with("--scene="):
+			mode = "play"
+			radio.scene(a.substr(8), func(): get_tree().quit())
 	if "--test" in args:
 		mode = "test"
 		fever_on = false      # the base rules are checked first; FEVER's own checks switch it on
@@ -970,6 +1039,11 @@ func _process(delta: float) -> void:
 	_look_tick(delta)
 	# the stage song starts with the opening scene, not after it (Pat's notes, Dec 18)
 	sfx.music("gameover" if over_t >= 50.0 else ("" if hush_song and over_t < 0.0 and clear_t < 0.0 else "results" if clear_t >= 0.0 else ("boss" if song_boss else ("show" if show != null else "bio"))))
+	if radio.on():
+		radio.tick_scene(delta)
+		if not frame_at.is_empty() and radio.on() and not frame_busy: _scene_frame()
+		queue_redraw()
+		return
 	if story != null and story.active():
 		# a story scene: the game holds still; the scene reads its own presses (release = next line, pause = skip)
 		story.tick(delta)
@@ -1102,6 +1176,15 @@ func _draw_review() -> void:
 	var txt := "FAST-FORWARD TO %s" % jump if jump != "" else ("AUTOPILOT ON  (B: fly yourself)" if autoplay else "AUTOPILOT OFF  (B: autopilot)")
 	draw_string(font, Vector2(0, H - 8), txt, HORIZONTAL_ALIGNMENT_CENTER, W, 8, Color(C_HUD, 0.8))
 
+# test only: --scene=open|hangar with --frames and --framedir films a scene by itself, 30 pictures a second
+var scene_n := 0
+func _scene_frame() -> void:
+	frame_busy = true
+	await RenderingServer.frame_post_draw
+	_shot_view().get_texture().get_image().save_png("%s/s_%06d.png" % [frame_dir, scene_n])
+	scene_n += 1
+	frame_busy = false
+
 func _frame_save() -> void:
 	frame_busy = true
 	var at: float = frame_at.pop_front()
@@ -1143,6 +1226,7 @@ func sim(dt: float) -> void:
 	_tick_lasers(dt)
 	weapons.siphon(dt)
 	_tick_hang(dt)
+	radio.tick(dt)
 	_tick_shots(dt * shot_speed())
 	if route_f != null: _route_dump()
 	_tick_shards(dt)
@@ -1605,6 +1689,7 @@ func kill_player() -> void:
 	respawn_t = RESPAWN
 	hunter.rip()
 	audio_cue("death")
+	radio.cut()
 	if chain > 0 and not fever_on: audio_cue("chain_lost")          # announcer hooks (Pat's Dec 18 note: most voice lines missing)
 	if lives == 0: audio_cue("last_ship")
 	for i in 3: rings[i].fill(null)
@@ -3784,7 +3869,7 @@ func _next_leg() -> bool:
 	tide_k = 1.0                         # Ebb may have left the tide standing still
 	shots.clear(); foes.clear(); lasers.clear(); parts.clear(); popups.clear()
 	stage = preload("res://scripts/stage.gd").new(self)
-	boss = null; song_boss = false; hush_song = false; plate = {}; victory = {}; bg.ecl_on = false; bg.wreck = {}; bg.tr_t = -1.0
+	boss = null; song_boss = false; hush_song = false; quiet_end = false; radio.cut(); plate = {}; victory = {}; bg.ecl_on = false; bg.wreck = {}; bg.tr_t = -1.0
 	_boss_seen = null; _boss_paid = false
 	enter_t = ENTRY
 	pos = Vector2(W / 2.0, H + 30.0)
@@ -4241,6 +4326,7 @@ func _draw() -> void:
 		if f.drw.is_valid(): f.drw.call(f)   # caches sit under the enemies (the vault draws itself)
 		else: _spr(("st_pod1" if f.hp < f.hp0 * 0.5 else "st_pod0"), Vector2(f.x, f.y), f.scale)
 	if stage != null and stage.course != null: stage.course.draw_back()
+	_draw_fleet()
 	blasts.draw_smoke()        # behind every enemy
 	for f in foes:
 		if f.cache: continue
@@ -4302,6 +4388,9 @@ func _draw() -> void:
 		for s in shards: if s.home: _draw_shard(s)      # over the gold, the medals and the numbers; only enemy bullets are above them
 	_draw_threads(get_process_delta_time())
 	if not shv.is_empty(): _draw_shaves()
+	draw_set_transform(Vector2.ZERO)
+	radio.draw_flight()
+	draw_set_transform(Vector2(-round(pan), 0) + sk)
 	# enemy bullets last: always the brightest thing on screen
 	# each shot's bold dark rim is its own shape grown two art pixels (the HTML ink rim, Pat's note Dec 18), drawn
 	# for every shot before any shot body, so a rim never covers a neighbour
@@ -4344,6 +4433,7 @@ func _draw() -> void:
 		# Flashes SOFT in the options draws the white at half strength; what it clears is the same
 		draw_rect(Rect2(0, 0, W, H), Color(1, 1, 1, minf(1.0, flash) * menus.flash_k()))
 	if up == "": menus.draw()
+	if radio.on() and (hud == null or not hud.wide): radio.draw_scene(self, Rect2(0, 0, W, H))
 	if perf != null: perf.draw()
 	if review: _draw_review()
 

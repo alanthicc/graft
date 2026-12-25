@@ -26,7 +26,7 @@ const ROPE_T := 1.75                   # s to close
 const ROPE_DOOR := 0.36                # half the gap underneath, rad
 const BREAK_ALL := 18                  # plates in hand that break the whole sky; fewer reach less far
 const BREAK_T := 0.55
-const STILLNESS := 3.4                 # s from the throw to his warning
+const STILLNESS := 2.8                 # s from the throw to his warning
 
 func spawn(st, a: Array) -> void:
 	var g = st.g
@@ -122,9 +122,11 @@ func _lock(st, s: Dictionary) -> void:
 		for r in 3: g.fire(f.x, f.y, atan2(f.y - C.y, f.x - C.x), 176.0 - 46.0 * r, false, 0)
 	st.later(0.35, func():
 		s.hung = g.t
+		g.radio.say("breath")
 		g.hang(HANG_MAX, func(thrown: bool):
 			s.thrown = thrown
 			s.cut = true
+			g.radio.cut()
 			if thrown:
 				g.shock(g.pos.x, g.pos.y, 3.2, 1.3)
 				g.shake = maxf(g.shake, 0.8)

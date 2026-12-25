@@ -60,3 +60,4 @@ func _process(_dt: float) -> void:
 func _draw_panels() -> void:
 	if g.hud != null and g.hud.wide: g.hud.draw_sides(panels, get_viewport_rect().size, field())
 	if g.front != null and g.hud != null and g.hud.wide: g.front.draw(panels, get_viewport_rect().size, field())
+	if g.radio != null and g.radio.on() and g.hud != null and g.hud.wide: g.radio.draw_scene(panels, Rect2(Vector2.ZERO, get_viewport_rect().size))
