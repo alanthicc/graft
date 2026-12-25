@@ -94,6 +94,7 @@ func shot(x: float, y: float, a: float, v: float, look: int = 2):
 
 # from the bottom edge: it does not wait for a boss's recovery phrase
 func up(x: float, a: float, v: float, look: int = 2):
+	if g.pos.y > 604.0 and absf(x - g.pos.x) < 20.0: return null      # down on the edge itself nothing is born under your keel
 	g._rec_firing = true
 	var b = shot(x, EDGE, a, v, look)
 	g._rec_firing = false
@@ -179,6 +180,7 @@ func smo(u: float) -> float:
 # two files from behind that peel off outward; a sine stream from the left; a wedge up the middle
 func _opening() -> void:
 	answer = _rows2
+	st.later(9.6, _rows2)
 	st.supply_pod(180.0, {"core": true})
 	var back := func(q, _k): fan(q.x, q.y + 14.0, PI / 2.0, 3, 0.45, 66.0, 2)
 	for sd in [-1.0, 1.0]:
@@ -347,8 +349,7 @@ func _undercurrent() -> void:
 	line.call(14.4, 8.8, 92.0, 5)
 	em(8.0, 0.95, func(k): _swell(k, 18.0, 70.0, 0.0))
 	em(13.6, 0.72, func(k): _swell(k + 7, 17.0, 76.0, 0.17 if k % 2 == 0 else -0.17), 8.2)      # then they lean, one left, one right, and run through each other
-	em(10.5, 1.15, func(k): string(left() + [70.0, 290.0, 180.0, 110.0, 250.0][k % 5], -20.0, 1.0 if k % 2 == 0 else -1.0), 12.5)
-	st.later(6.0, func(): st.supply_pod(110.0, {"core": true}))
+	em(15.0, 0.8, func(k): string(left() + [70.0, 290.0, 180.0, 110.0, 250.0][k % 5], -20.0, 1.0 if k % 2 == 0 else -1.0), 8.0)
 
 # ---------------------------------------------------------------- 5 SNAKE PIT: snaking streams from below, a slithering chain above, then snakes from the walls
 
@@ -377,9 +378,8 @@ func _snakes() -> void:
 		var t: float = k * 0.23
 		shot(right() + 6.0, 385.0 + 30.0 * sin(t * 2.0 + 3.0), PI + 0.04, 74.0, 1)
 		shot(left() - 6.0, 555.0 + 30.0 * sin(t * 2.0 + 4.5), -0.03, 74.0, 1), 11.5)
-	em(15.0, 1.25, func(k): string(left() + [250.0, 90.0, 320.0, 180.0, 40.0, 130.0, 290.0][k % 7], -20.0, 1.0 if k % 2 == 0 else -1.0, 4), 8.0)
+	em(17.5, 0.8, func(k): string(left() + [250.0, 90.0, 320.0, 180.0, 40.0, 130.0, 290.0][k % 7], -20.0, 1.0 if k % 2 == 0 else -1.0), 5.5)
 	st.later(3.0, func(): st.supply_pod(300.0, {"core": true}))
-	st.later(14.0, func(): st.supply_pod(60.0, {"core": true}))
 
 # ---------------------------------------------------------------- ships
 
@@ -407,6 +407,7 @@ func no_drops(q) -> void:
 
 func _warden() -> void:
 	answer = _rows2
+	st.later(0.6, _rows2)
 	hold = true
 	comers.append({"x": 66.0, "t": 0.0, "dur": 1.6, "w": 62.0})
 	st.later(1.6, _warden_in)
@@ -485,7 +486,7 @@ func _boss() -> void:
 	e.drw = _draw_boss
 	e.hit_at = func(q, _x, _y, dmg):      # a phase is fought, not skipped
 		var fl: float = HP * (FLOOR[clampi(ph, 0, 3)] if ph < 3 else 0.08)
-		if (ph < 3 or pt < 18.0) and q.hp - dmg < fl: q.hp = fl + dmg + 0.01
+		if (ph < 3 or pt < 22.0) and q.hp - dmg < fl: q.hp = fl + dmg + 0.01
 	e.on_die = _fall
 	g.boss = e
 	_go(0)
@@ -552,6 +553,11 @@ func _beneath(q) -> void:
 		sink_x = 52.0 if g.pos.x > 180.0 else 308.0
 		comers.append({"x": sink_x, "t": 0.0, "dur": 1.4, "w": 92.0, "down": true})
 		_show(false)
+		for b in g.shots:                      # nothing drinks them now: they let go and bend straight up
+			if b.tag == "in":
+				b.tag = ""
+				b.av = wrapf(-PI / 2.0 - atan2(b.vy, b.vx), -PI, PI) / 1.4      # slowly, so you see where it is going
+				b.av_t = b.age + 1.4
 	if pt < 1.0:
 		under_k = smo(pt / 0.8) * 0.75
 		q.x = lerpf(q.x, sink_x, 0.03)
@@ -575,7 +581,7 @@ func _beneath(q) -> void:
 				g._rec_firing = false)
 		em(10.0, 0.4, func(k):                 # and from the walls
 			shot(left() - 6.0, 210.0 + 90.0 * (k % 4), 0.18, 58.0, 1)
-			if k % 3 == 0: red(left() - 6.0 if k % 2 == 0 else right() + 6.0, 180.0 + 80.0 * (k / 3 % 4), 0.1 if k % 2 == 0 else PI - 0.1, 74.0)
+			if k % 2 == 0: red(left() - 6.0 if k % 4 == 0 else right() + 6.0, 180.0 + 80.0 * (k / 2 % 5), 0.1 if k % 4 == 0 else PI - 0.1, 74.0)
 			shot(right() + 6.0, 255.0 + 90.0 * (k % 4), PI - 0.18, 58.0, 1), 4.4)
 	if pt > 3.4 and pt < 90.0:
 		under_k = move_toward(under_k, 0.0, 0.01)
@@ -603,15 +609,15 @@ func _undertow(q) -> void:
 	q.x = 180.0 + 16.0 * sin(pt * 0.5) * minf(1.0, pt / 3.0)
 	q.y = lerpf(q.y, HIGH + 5.0 * sin(pt * 0.9), 0.03)
 	if once(0.0, 0):
-		em(999.0, 0.06, func(k):
-			var c := fmod(k * 0.06, 4.2)
-			if c > 3.3: return
-			var a := lerpf(1.25, -0.12, c / 3.3)
+		em(999.0, 0.045, func(k):
+			var c := fmod(k * 0.045, 4.2)
+			if c > 3.6: return
+			var a := lerpf(1.25, -0.12, c / 3.6)
 			for s in [-1.0, 1.0]:
 				shot(e.x + s * 72.0, e.y + 8.0, PI / 2.0 - s * a, [72.0, 86.0, 100.0][k % 3], [0, 2, 0][k % 3]), 0.4)
-		em(999.0, 1.3, func(k): _row(1.0 if k % 2 == 0 else -1.0, [110.0, 260.0, 180.0, 60.0, 300.0][k % 5], 42.0, 34.0, 58.0))
-	if once(6.0, 1): em(999.0, 1.0, func(k): string(e.x + [-130.0, 60.0, 130.0, -50.0, 0.0][k % 5], e.y + 60.0, 1.0 if k % 2 == 0 else -1.0))
-	if fmod(pt, 9.0) < 0.01 and pt > 1.0: st.supply_pod(60.0 if g.pos.x > 180.0 else 300.0, {"core": true})
+		em(999.0, 1.05, func(k): _swell(k, 21.0, 74.0, 0.0 if pt < 9.0 else (0.14 if k % 2 == 0 else -0.14)))
+	if once(6.0, 1): em(999.0, 0.72, func(k): string(e.x + [-130.0, 60.0, 130.0, -50.0, 0.0][k % 5], e.y + 60.0, 1.0 if k % 2 == 0 else -1.0))
+	if fmod(pt, 13.0) < 0.009 and pt > 1.0: st.supply_pod(60.0 if g.pos.x > 180.0 else 300.0, {"core": true})
 	if pt > 4.0: _arcs(4.2 if pt < 12.0 else 3.2)
 
 # what it swallowed comes back: a slow arc of ink with one door
@@ -627,7 +633,7 @@ func _arcs(every: float) -> void:
 	var door := [5, 14, 9, 17, 3, 11][arc_n % 6] as int
 	var last = null
 	for i in c:
-		if i >= door and i < door + 4:
+		if i >= door and i < door + 3:
 			last = null
 			continue
 		var a := PI / 2.0 + (i - (c - 1) / 2.0) * 0.112
