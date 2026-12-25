@@ -81,10 +81,6 @@ func step(dt: float) -> void:
 	elif not going and k > 0.0: _turn(true)
 	if solo_end > 0.0 and solo_end <= dt * 1.5: k = 1.0
 	g.tide_k = k
-	if OS.has_environment("EBBN") and g.sim_n % 30 == 0:
-		var nv := 0
-		for b in g.shots: nv += 1 if absf(b.x - g.cam_x() - 180.0) < 180.0 and b.y > 0.0 and b.y < 640.0 else 0
-		print("N %.1f %d %d" % [g.t, nv, g.shots.size()])
 	if g.bg != null and tt >= 0.0: g.bg.scroll += (k - 1.0) * g.bg.scroll_v * dt
 	if k > 0.2: mt += dt * k
 	if k < 0.0:
@@ -259,7 +255,6 @@ func _open() -> void:
 			var k: float = absf(i - 3)
 			return Vector2(180.0 + (i - 3) * (34.0 + 12.0 * u), -60.0 - 26.0 * k + 230.0 * sin(minf(u * 0.75, 3.5))), 0.6, 0.6, func(e, n):
 				for j in 2: _b(e.x, e.y + 10.0, PI / 2.0 + (j - 0.5) * 0.3, 70.0 + 10.0 * (n % 2))))
-	st.later(11.4, func(): if g.shots.size() > 50: _tide(0.6))
 
 func _swarm1() -> void:
 	# steps: they dash, stop, fire, dash
@@ -326,6 +321,7 @@ func _stop_go() -> void:
 				var e = p[1]
 				for j in (5 if u < 2.0 else 10):
 					_lay(e.x, e.y + 14.0, Vector2(e.x + (j % 5 - 2) * 17.0 + (55.0 if n % 2 == 1 else 0.0), 255.0 + 70.0 * (n % 2) + 19.0 * (j / 5)), 2.2, PI / 2.0, 100.0)
+		if u > 12.0 and g.shots.size() > 110 and _due(a, "tide", u, 12.0, 99.0) >= 0: _tide(0.5)
 		if u > 9.0 and _due(a, "eye", u, 9.0, 1.0) >= 0:
 			for p in up:
 				if p[0] % 2 == int(a.tm.eye) % 2: _b(p[1].x, p[1].y + 14.0, PI / 2.0, 62.0, 40))
