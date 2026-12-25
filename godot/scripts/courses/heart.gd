@@ -321,7 +321,7 @@ func _carousel() -> void:
 		var c := Vector2(e.x - 180.0, e.y - 200.0).angle()
 		for j in 7: g.fire(e.x, e.y, c + (j - 3.0) * 0.28, 72.0, false, 0)
 	wing(12, 0.36, 9.0, turn.call(1.0, 132.0, 1.55), [1.2, 1.9, 2.6, 3.3, 4.0, 4.7, 5.4, 6.1], spit, 18.0)
-	cue(3.4, func(): wing(8, 0.38, 7.6, turn.call(-1.0, 70.0, 2.0), [2.0, 2.8, 3.6, 4.4, 5.2],
+	cue(2.6, func(): wing(9, 0.38, 7.6, turn.call(-1.0, 70.0, 2.0), [2.0, 2.8, 3.6, 4.4, 5.2],
 		func(e): ring(Vector2(e.x, e.y), 11, 70.0, e.t), 18.0))
 
 # a figure eight, and pods falling through it that go off as rings
@@ -382,10 +382,10 @@ func _flowers() -> void:
 				var y: float = 115.0 + (55.0 if (i + k) % 2 == 0 else 0.0)
 				var at := func(t: float) -> Vector2: return Vector2(S[i], y + 10.0 * sin(t * 2.0))
 				ship(st.DIVER_KEY, Vector2(180.0 + (S[i] - 180.0) * 1.7, -60.0), at, 2.9, 60.0, func(e):
-					st.every(e, "a", 1.15, 0.25 + 0.2 * i, func():
+					st.every(e, "a", 1.3, 0.25 + 0.2 * i, func():
 						var a0: float = PI / 2.0 + e.tt * 0.4
-						flower(Vector2(e.x, e.y), 40, 5, 90.0, a0)
-						if k >= 4: flower(Vector2(e.x, e.y), 20, 5, 64.0, a0, 0.55 if i % 2 == 0 else -0.55, 0.25)), SMALL))
+						flower(Vector2(e.x, e.y), 35, 5, 90.0, a0)
+						if k >= 5: flower(Vector2(e.x, e.y), 10, 5, 64.0, a0, 0.55 if i % 2 == 0 else -0.55, 0.25)), SMALL))
 
 # 3. five pods in an arc. They fire on one beat, so the rings run through each other
 func _five() -> void:
@@ -438,18 +438,18 @@ func _wheel() -> void:
 	var phi := func() -> float: return 1.15 * sin((ct - t0) * TAU / 11.0)
 	post(func(stay): return ship("bio_r4_k", Vector2(180, -110), func(_t): return c, stay, 1800.0, func(e):
 		var q: float = ct - t0
-		if q > 7.0:
+		if q > 5.0:
 			st.every(e, "a", 1.9 if q < 15.0 else 1.3, e.tt + 0.4, func():
 				var open: float = PI / 2.0 + 0.8 * sin(q * 0.9)
 				ring(c, 64, 72.0, open, 0, open, 0.16)), SPEAR, 3000), 4.0, till)
 	for i in 6:
-		cue(0.5 + i * 0.25, func():
+		cue(i * 0.12, func():
 			post(func(stay):
 				var at := func(_t: float) -> Vector2: return c + Vector2.from_angle(phi.call() + i * TAU / 6.0) * 98.0
 				return ship(st.DIVER_KEY, Vector2(180.0 + 260.0 * cos(i * TAU / 6.0), -70.0), at, stay, 130.0, func(e):
 					st.every(e, "m", 0.14, 0.2, func():
 						var a: float = phi.call() + i * TAU / 6.0
-						for j in ([0.0] if ct - t0 < 6.0 else [-0.26, 0.26]):
+						for j in ([0.0] if ct - t0 < 4.0 else [-0.26, 0.26]):
 							g.fire(e.x, e.y, a + j, 84.0, false, 0)), SMALL, 500)
 				, 3.0, till))
 
@@ -559,10 +559,10 @@ func _strafe(f, dt: float) -> void:
 	f.y = lerpf(f.y, BOSS_Y - 34.0 + 34.0 * sin(k * 2.0 + u * PI), minf(1.0, dt * 5.0))
 	f.d.tells = [[f.t + (k + (1 if u > 0.0 else 0)) * leg + 0.3 - pt, 0.0, 34.0, 13.0]]
 	if u > 0.0 and u < 1.0:
-		st.every(f, "drop", 0.15, 0.0, func(): ring(Vector2(f.x, f.y + 20.0), 20, 78.0, pt * 1.3))
+		st.every(f, "drop", 0.15, 0.0, func(): ring(Vector2(f.x, f.y + 20.0), 15, 78.0, pt * 1.3))
 	st.every(f, "stop", leg, 0.3, func():
 		var open: float = g.aim(f.x, f.y) + (0.5 if k % 2 == 0 else -0.5)
-		ring(Vector2(f.x, f.y + 20.0), 54, 66.0, open, 2, open, 0.3))
+		ring(Vector2(f.x, f.y + 20.0), 44, 66.0, open, 2, open, 0.3))
 
 # 2. it and its mirror circle each other, each trailing five curved streams
 func _dance(f, dt: float) -> void:
@@ -575,7 +575,7 @@ func _dance(f, dt: float) -> void:
 	st.every(f, "str", 0.15, 1.4, func():
 		for s in [-1.0, 1.0]:
 			var c := Vector2(f.x, f.y) + (off(f) if s > 0.0 else Vector2.ZERO)
-			for b in ring(c, 5, 82.0, s * pt * 0.55):
+			for b in ring(c, 6, 80.0, s * pt * 0.55):
 				b.av = s * 0.32
 				b.av_t = 2.6)
 	st.every(f, "both", 1.9, 5.0, func():
@@ -587,12 +587,12 @@ func _corona(f, dt: float) -> void:
 	f.x = p.x
 	f.y = p.y
 	if pt < 1.2: return
-	var gap := lerpf(1.0, 0.75, clampf(pt / 18.0, 0.0, 1.0))
+	var gap := lerpf(0.95, 0.68, clampf(pt / 18.0, 0.0, 1.0))
 	f.d.tells = [[f.t + float(f.d.get("em_cor", 1.2)) - pt, 0.0, 20.0, 15.0]]
 	st.every(f, "cor", gap, 1.2, func():
 		f.d.k += 1
 		var s: float = 1.0 if f.d.k % 2 == 0 else -1.0
-		for b in ring(p, 60, 82.0, PI / 2.0 + f.d.k * 0.06):
+		for b in ring(p, 72, 76.0, PI / 2.0 + f.d.k * 0.06):
 			b.av = (0.24 if b.vx > 0.0 else -0.24) * s
 			b.av_t = 3.0)
 	st.every(f, "arm", 0.5, 3.0, func(): ring(p, 3, 56.0, pt * 0.62, 40))
