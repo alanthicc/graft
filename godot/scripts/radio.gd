@@ -8,7 +8,6 @@ const BEAT := 1.15                     # s from one heartbeat to the next
 var g
 var book: Dictionary = {}
 var font: Font = load("res://art/ui/chakra_petch.ttf")
-var glare: Texture2D = load("res://art/ui/front/new_maro_glare.webp")
 var said := {}
 var lines: Array = []                  # what is still to be said, over the flight
 var cur: Array = []
@@ -23,7 +22,6 @@ var sc_all := 0.0
 var sc_done: Callable
 var heart := false                     # the heartbeat goes on in flight too (the quiet ending)
 var beat_t := 0.0
-var see := 0.0
 
 func _init(game) -> void:
 	g = game
@@ -136,18 +134,10 @@ func draw_scene(ci: CanvasItem, r: Rect2) -> void:
 	var c := r.position + r.size / 2.0
 	var k := 0.35 + 0.65 * beat_k()
 	var line: Array = sc[sc_i]
-	# her: in the beat after "Okay", while she lies to him, and when she cannot answer
-	see = move_toward(see, 1.0 if (sc_i in [3, 6, 7] if sc_id == "open" else sc_i == sc.size() - 1 and sc_t < 2.7) else 0.0, 0.045)
-	if see > 0.0:
-		var h := 260.0 * one
-		var w := minf(r.size.x, 940.0 * one)
-		var tw := 470.0
-		var th := tw * h / w
-		var src := Rect2(285.0, 376.0 - th / 2.0 + sc_all * 0.8, tw, th)
-		ci.draw_texture_rect_region(glare, Rect2(c.x - w / 2.0, c.y - h * 0.75, w, h), src, Color(1.0, 0.34, 0.29, 1.0) * Color(1, 1, 1, see * (0.55 + 0.30 * beat_k())))
-	else:
-		var gr := 420.0 * one
-		ci.draw_texture_rect(g._soft_t(96, false), Rect2(c - Vector2(gr, gr + 60.0 * one), Vector2(gr, gr) * 2.0), false, Color(0.62, 0.05, 0.07, 0.42 * k))
+	# only the light and the heartbeat; on the last silence, when she has no answer, the light goes out
+	var out := smoothstep(1.2, 3.0, sc_t) if sc_i == sc.size() - 1 and sc_id == "hangar" else 0.0
+	var gr := 420.0 * one
+	ci.draw_texture_rect(g._soft_t(96, false), Rect2(c - Vector2(gr, gr + 60.0 * one), Vector2(gr, gr) * 2.0), false, Color(0.62, 0.05, 0.07, 0.6 * k * (1.0 - out)))
 	_sub(ci, line, sc_t, Vector2(c.x, r.position.y + r.size.y * 0.80), 46.0 * one, 1.0)
 	if sc_all < 5.0: _hint(ci, r, one)
 
