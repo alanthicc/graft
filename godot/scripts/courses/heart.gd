@@ -180,20 +180,19 @@ func _dry() -> void:
 func on_throw(n: int, og: bool, _hv) -> void:
 	if n < 8: return
 	for e in [e1, e2]:
-		if e.on: ans.append({"x": 360.0 - g.pos.x if e.mir else g.pos.x, "y": g.pos.y, "n": n, "og": og, "t0": g.t, "e": e})
+		if e.on or (e == e1 and boss != null and not boss.dying): ans.append({"x": 360.0 - g.pos.x if e.mir else g.pos.x, "y": g.pos.y, "n": n, "og": og, "t0": g.t, "e": e})
 
 # it throws back: one ring, from where you let go
 func _answer(q: Dictionary) -> void:
 	var c := Vector2(q.x, q.y)
 	q.e.flare = 1.0
 	g.sfx.play("sx_release", 0.5, 0.0, 0.62)
-	g.shock(c.x, c.y, 0.7, 0.5)
 	var m: int = 12 + int(q.n) / 3
 	for i in m:
 		var a: float = (i + 0.5) * TAU / m + (g.pos - c).angle()      # you are always between two of them
 		var p := c + Vector2.from_angle(a) * 14.0
 		if p.distance_to(g.pos) < 40.0: continue
-		var b = g.fire(p.x, p.y, a, 80.0, false, 2)
+		var b = g.fire(p.x, p.y, a, 80.0, false, 0)
 		if b != null:
 			b.tag = "answer"
 			b.wait = maxf(b.wait, 0.3)
@@ -423,8 +422,8 @@ func _double() -> void:
 				if q < 11.0: return
 				e.d["k"] = int(e.d.get("k", 0)) + 1
 				var a: float = PI / 2.0 - s * e.tt * 0.55
-				if e.d.k % 4 == 0: ring(p, 5, 66.0, a, 40)
-				else: ring(p, 5, 66.0, a, 2, 0.0, 0.0, 1 if e.d.k % 4 == 2 else 0)), SPEAR, 1500), 3.0, till)
+				if e.d.k % 7 == 0: ring(p, 4, 66.0, a, 40)
+				else: ring(p, 4, 66.0, a, 2, 0.0, 0.0, 1 if e.d.k % 7 in [3, 4] else 0)), SPEAR, 1500), 3.0, till)
 		for i in 3:
 			cue(3.0 + i * 0.2, func():
 				post(func(stay):
@@ -432,7 +431,7 @@ func _double() -> void:
 						var c: Vector2 = at.call(t + 3.0)
 						return c + Vector2.from_angle(s * t * 1.2 + i * TAU / 3.0) * 62.0
 					return ship(st.DIVER_KEY, Vector2(180.0 + s * 230.0, 60.0), orb, stay, 110.0, func(e):
-						st.every(e, "a", 2.4, 0.6 + i * 0.8, func(): ring(Vector2(e.x, e.y), 12, 62.0, e.tt, 40 if ct - t0 > 12.0 else 0)), SMALL)
+						st.every(e, "a", 2.4, 0.6 + i * 0.8, func(): ring(Vector2(e.x, e.y), 12, 66.0, e.tt)), SMALL)
 					, 5.0, till))
 
 # 5. six ships on the rim of a wheel. Every ship is two of its arms; the wheel turns, stops, turns back, and rings run out between
@@ -502,7 +501,7 @@ func hoop(p: Vector2, a: float, n: int, spin: float) -> void:
 
 func _boss() -> void:
 	hold = true
-	e1.on = true
+	e1.on = false      # the one that followed you has become the one in front of you
 	e2.on = false
 	var f = g.new_foe("hb0_p0", e1.p.x, e1.p.y, 6500.0, 5000)
 	boss = f
@@ -611,7 +610,6 @@ func _phase(f, n: int) -> void:
 	f.d.k = 0
 	f.d.tells = []
 	for k in f.d.keys(): if str(k).begins_with("em_"): f.d.erase(k)
-	e2.on = n == 1
 	if n > 0:
 		g.shock(f.x, f.y, 1.2, 0.8)
 		g.sfx.play("sx_release", 0.7, 0.0, 0.5)
