@@ -337,9 +337,9 @@ func _title(n: String, u: float) -> void:
 	say.START = "Last flown: " + _nice(g.weapons.WPN[g.menus.weapon].name)
 	say["HIGH SCORES"] = "Best run " + h.commas(best[0].s) if not best.is_empty() else "No runs yet"
 	say["STAGE"] = "All five in one run" if g.tour else "High Orbit" if g.course_id == "" else _names_of(g.stage.COURSES[g.course_id]) + ", rough"
-	if g.course_id != "" and not g.tour:
+	if not g.tour:
 		var all: Array = g._crafts()
-		if g.craft_n > 0 and g.craft_n <= all.size(): say["STAGE"] = "%s   %d of %d, %s" % [_names_of(g.stage.COURSES[g.course_id]), g.craft_n, all.size(), _names_of(str(all[g.craft_n - 1].name))]
+		if g.craft_n > 0 and g.craft_n <= all.size(): say["STAGE"] = "%s   %d of %d, %s" % ["High Orbit" if g.course_id == "" else _names_of(g.stage.COURSES[g.course_id]), g.craft_n, all.size(), _names_of(str(all[g.craft_n - 1].name))]
 		elif not all.is_empty(): say["STAGE"] += "   left or right: one encounter"
 	_rows(g.menus.TITLE_ROWS, say, 540.0, 78.0, 40.0, INK, RED, u)
 	if g.look_t > 0.0: _tx(h.lab, g.LOOKS[g.look], 120, 1020, 20, Color(PAPER, minf(1.0, g.look_t * 2.0)))

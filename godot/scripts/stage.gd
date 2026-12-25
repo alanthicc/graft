@@ -94,7 +94,13 @@ var picked := false
 func _pick() -> void:                  # on the run's first step: High Orbit, or a new stage
 	picked = true
 	g.FV.big_look = 2.0      # Lantern Tide has its own
-	if not COURSES.has(g.course_id) or g.show != null: return
+	if g.show != null: return
+	if g.course_id == "" and g.craft_n > 0 and not g.tour:      # one of High Orbit's own set pieces by itself
+		course = load("res://scripts/courses/high.gd").new()
+		course.name = "HIGH ORBIT"
+		course.begin(self)
+		return
+	if not COURSES.has(g.course_id): return
 	course = load("res://scripts/courses/%s.gd" % g.course_id).new()
 	course.name = COURSES[g.course_id]
 	course.begin(self)

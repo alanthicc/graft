@@ -618,7 +618,7 @@ func _tick_title(delta: float) -> void:
 		return
 	if menus.tick(delta) or title_t < 0.6: return
 	# on STAGE, left and right pick one crafted encounter of it: 0 is the whole stage
-	if menus.TITLE_ROWS[clampi(menus.row, 0, menus.TITLE_ROWS.size() - 1)] == "STAGE" and stage.COURSES.has(course_id) and not tour:
+	if menus.TITLE_ROWS[clampi(menus.row, 0, menus.TITLE_ROWS.size() - 1)] == "STAGE" and not tour:
 		var way: int = int(menus._act("right")) - int(menus._act("left"))
 		if way != 0: craft_n = posmod(craft_n + way, _crafts().size() + 1)
 	var pick: String = menus.menu_tick(menus.TITLE_ROWS)
@@ -3757,7 +3757,7 @@ const TOUR := ["", "lantern", "swallow", "ebb", "heart"]
 var leg := 0
 var leg_t := 9.0                       # since this leg began: the picture comes up out of black
 func _crafts() -> Array:
-	return load("res://scripts/courses/%s.gd" % course_id).new().crafted() if stage.COURSES.has(course_id) else []
+	return load("res://scripts/courses/%s.gd" % ("high" if course_id == "" else course_id)).new().crafted()
 # one encounter flown by itself comes straight round again with three fresh ships, until you leave from the pause menu
 func _again() -> void:
 	shots.clear(); foes.clear(); lasers.clear()
