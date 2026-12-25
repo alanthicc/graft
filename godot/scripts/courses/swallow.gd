@@ -213,6 +213,7 @@ func _loops() -> void:
 # out of a bottom corner, up the wall, over the top and down the other side, both ways at once; they let go to both sides of their track
 func _arcs_swarm() -> void:
 	answer = _rows2
+	_rows2()
 	st.supply_pod(110.0, {"core": true})
 	for r in 4:
 		var sd := -1.0 if r % 2 == 0 else 1.0
