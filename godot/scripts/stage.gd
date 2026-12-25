@@ -71,6 +71,7 @@ var idle := 0.0
 # Pat, Dec 24 4:16 PM: "Long stretch still where nothing spawned or no bullets spawned". It goes by what is coming at you, not by whether
 # the screen is empty: one ship that has already fired used to keep the clock waiting. Thin for a moment: the next wave comes now
 const THIN := 34
+const THIN_LATE := 64                  # after the Ossuary the stage was at its emptiest just when it should be closing in (Dec 25)
 func _hurry(dt: float) -> float:
 	if not hold_timeline and stage_t > 89.85 and stage_t < 92.75: return dt * 9.0      # the swarm is done: straight to his warning
 	if hold_timeline or stage_t > 89.7 or g.mercy_t > 0.0:
@@ -84,7 +85,7 @@ func _hurry(dt: float) -> float:
 		elif not f.big and f.t < 2.6: ink += 4 if stage_t < 46.0 else 2      # a squad on its way in is something coming
 	for b in g.shots:
 		if b.y > -20.0 and b.y < 520.0: ink += 1
-	idle = idle + dt if ink < (14 if stage_t < 33.0 else THIN) else 0.0      # the opening is meant to breathe
+	idle = idle + dt if ink < (14 if stage_t < 33.0 else (THIN if stage_t < 46.0 else THIN_LATE)) else 0.0      # the opening is meant to breathe
 	if idle < 0.35: return 0.0
 	pop_quiet = 0.0
 	pop_t = minf(pop_t, 0.25)
@@ -366,7 +367,7 @@ func flier(path: Callable, dur: float, wait: float = 0.0, fire_at: float = -1.0,
 # flies in: a V falls as a chevron, a sweep drags a curtain, a loop throws a spiral, two that cross leave a net. Light at first, thicker
 # by the Gunship, thickest before the last boss. Beside a big ship they hold their fire: that is its page
 func chorus() -> bool: return flow() and g.boss == null and not hold_timeline
-func tier() -> int: return 0 if stage_t < 12.0 else (1 if stage_t < 46.0 else 2)
+func tier() -> int: return 0 if stage_t < 12.0 else (1 if stage_t < 46.0 else (2 if stage_t < 54.0 else (3 if stage_t < 80.0 else 4)))      # from the Ossuary on it only climbs
 
 func _write_as(f, from: float, till: float, gap: float, put: Callable) -> void:
 	var up: Callable = f.upd

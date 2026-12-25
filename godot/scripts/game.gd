@@ -313,6 +313,7 @@ var weapons                            # scripts/weapons.gd: the six guns (SPREA
 var run_best := 0
 var notes                              # scripts/notes.gd: F9 freezes the game for a drawn, typed note (Pat, Dec 18)
 var run_seed := 6                      # the best score of this run before a continue set it back to 0
+var hush_song := false   # no song at all: the near silence between the one desperate escape and the Admiral's first shot (heldBreath.gd)
 var song_boss := false   # the end boss's song plays from its entrance through its death, until the tally
 var stats := {"grafts": 0, "wipes": 0, "red_grazes": 0, "releases": 0, "plates_thrown": 0, "deaths": 0, "kills": 0,
 	"broken": 0, "shots_peak": 0, "overgrowths": 0,
@@ -872,6 +873,11 @@ func _ready() -> void:
 			sim(STEP)
 			sim_us += Time.get_ticks_usec() - t0
 			peak_parts = maxi(peak_parts, parts.size())
+			if pulse and i % 120 == 0:            # --pulse: the stage's rhythm, one line a second (tools/agent/pulse.py draws it)
+				var near := 0
+				for b in shots: if Vector2(b.x, b.y).distance_to(pos) < 110.0: near += 1
+				print("PULSE %.0f st=%.1f shots=%d near=%d foes=%d plates=%d heat=%.2f boss=%s deaths=%d" % [t, stage.stage_t, shots.size(), near,
+					foes.filter(func(f): return not f.dead and not f.gone and not f.cache and f.y > -30.0).size(), plate_count(), heat, "-" if boss == null else str(boss.d.get("name", "?")).replace(" ", "_"), stats.deaths])
 		var us := float(sim_us) / n
 		if fever_on: print("ONE RULE best_clear=%d best_clear_pay=%d share=%.0f%% ships_won=%d" % [int(stats.get("clear_best", 0)), int(stats.get("clear_pay", 0)), 100.0 * int(stats.get("clear_pay", 0)) / maxf(1.0, score), extra_i])
 		print("HIGH ORBIT BOT seed=%d secs=%.0f score=%d deaths=%d grafts=%d red_grazes=%d releases=%d thrown=%d kills=%d broken=%d peak_bullets=%d medals=%d/%d best=%d sim_step_us=%.1f peak_parts=%d cap_drops=%d/%d" % [
@@ -921,6 +927,7 @@ func _bind_input() -> void:
 
 var frame_at: Array = []                 # test only (--frames, HO-07): game times to save a frame at
 var frame_dir := "/tmp"
+var pulse := OS.get_cmdline_user_args().has("--pulse")
 var frame_ms := OS.get_cmdline_user_args().has("--framems")      # name them by the millisecond, for clips
 var frame_busy := false
 
@@ -962,7 +969,7 @@ func _process(delta: float) -> void:
 		return
 	_look_tick(delta)
 	# the stage song starts with the opening scene, not after it (Pat's notes, Dec 18)
-	sfx.music("gameover" if over_t >= 50.0 else ("results" if clear_t >= 0.0 else ("boss" if song_boss else ("show" if show != null else "bio"))))
+	sfx.music("gameover" if over_t >= 50.0 else ("" if hush_song and over_t < 0.0 and clear_t < 0.0 else "results" if clear_t >= 0.0 else ("boss" if song_boss else ("show" if show != null else "bio"))))
 	if story != null and story.active():
 		# a story scene: the game holds still; the scene reads its own presses (release = next line, pause = skip)
 		story.tick(delta)
@@ -3765,7 +3772,7 @@ func _again() -> void:
 	heat = 0.0; lives = LIVES; score = 0; leg_t = 0.0
 	tide_k = 1.0                         # Ebb may have left the tide standing still
 	stage = preload("res://scripts/stage.gd").new(self)
-	boss = null; song_boss = false
+	boss = null; song_boss = false; hush_song = false
 	enter_t = ENTRY
 	pos = Vector2(W / 2.0, H + 30.0)
 func _next_leg() -> bool:
@@ -3777,7 +3784,7 @@ func _next_leg() -> bool:
 	tide_k = 1.0                         # Ebb may have left the tide standing still
 	shots.clear(); foes.clear(); lasers.clear(); parts.clear(); popups.clear()
 	stage = preload("res://scripts/stage.gd").new(self)
-	boss = null; song_boss = false; plate = {}; victory = {}; bg.ecl_on = false; bg.wreck = {}; bg.tr_t = -1.0
+	boss = null; song_boss = false; hush_song = false; plate = {}; victory = {}; bg.ecl_on = false; bg.wreck = {}; bg.tr_t = -1.0
 	_boss_seen = null; _boss_paid = false
 	enter_t = ENTRY
 	pos = Vector2(W / 2.0, H + 30.0)

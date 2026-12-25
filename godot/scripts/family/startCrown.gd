@@ -209,6 +209,7 @@ func _update(_e, dt: float) -> void:
 		return
 	if cross_t > 0.0:
 		cross_t -= dt
+		if cross_t < 0.6: g.hush_song = false      # he crosses in silence; his song comes in with the fight
 		# Pat note25 (Dec 19): the flagship rises from behind the Hunter, overtakes it and slows to rest ahead of it,
 		# then slides to its first flank. Parts can't be hit until it settles (cross_t > 0 keeps them unavailable).
 		var u: float = clampf(1.0 - cross_t / CROSS, 0.0, 1.0)   # clamped: pow of a negative base is NaN on the last frame
