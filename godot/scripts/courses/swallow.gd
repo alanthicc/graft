@@ -116,6 +116,12 @@ func string(x: float, y: float, way: float, n: int = 5) -> void:
 		b.life = 14.0
 		b.seq = i
 
+func red(x: float, y: float, a: float, v: float):
+	if g.mercy_t > 1.5: return null
+	var b = g.fire(x, y, a, v, true)
+	if b != null: b.life = 14.0
+	return b
+
 # n small ships one after another down one path. path(u, i) -> where ship i is at u (0..1) of dur seconds
 # o: hp, every, from, till, fire(f, k), late, all (they come together, not in file)
 func squad(n: int, gap: float, dur: float, path: Callable, o: Dictionary = {}) -> void:
@@ -287,7 +293,7 @@ func _pincers() -> void:
 			{"late": late, "every": 1.15, "from": 2.1, "ripple": false, "till": dur - 1.3, "hp": 20.0, "fire": func(q, k):
 				var a0: float = 0.35 if sd < 0.0 else PI - 0.35
 				for j in 3:
-					var b = shot(q.x, q.y, a0 + (j - 1) * 0.42, 62.0, 0 if k % 2 == 0 else 1)
+					var b = shot(q.x, q.y, a0 + (j - 1) * 0.42, 62.0, 0 if k % 2 == 0 else 1) if j != 1 or k % 2 == 0 else red(q.x, q.y, a0, 78.0)
 					if b != null:
 						b.av = -sd * 0.22 * (1.0 if j > 0 else -0.6)
 						b.av_t = 3.0})
@@ -333,13 +339,15 @@ func _undercurrent() -> void:
 			var t: float = u * dur
 			var o: float = i - 3
 			return Vector2(180.0 + o * 47.0 + 44.0 * sin(t * 0.8) * smo((t - 2.0) / 2.0), lerpf(700.0 + absf(o) * 22.0, y0 + absf(o) * 7.0, smo(t / 2.6)) - 260.0 * smo((t - dur + 1.2) / 1.2)),
-			{"late": late, "every": 1.0, "from": 1.7, "ripple": false, "till": dur - 1.0, "hp": 18.0, "fire": func(q, k): fan(q.x, q.y + 13.0, lerpf(PI / 2.0, g.aim(q.x, q.y), 0.75 if k % 2 == 0 else 0.0), hand, 0.27, 92.0, 0)})
+			{"late": late, "every": 1.0, "from": 1.7, "ripple": false, "till": dur - 1.0, "hp": 18.0, "fire": func(q, k):
+				fan(q.x, q.y + 13.0, lerpf(PI / 2.0, g.aim(q.x, q.y), 0.75 if k % 2 == 0 else 0.0), hand, 0.27, 92.0, 0)
+				if (k + q.d.i) % 3 == 0: red(q.x, q.y + 16.0, g.aim(q.x, q.y) + 0.135 * (hand % 2 - 1), 104.0)})
 	line.call(0.0, 9.4, 92.0, 3)
 	line.call(7.6, 8.6, 118.0, 4)
 	line.call(14.4, 8.8, 92.0, 5)
 	em(8.0, 0.95, func(k): _swell(k, 18.0, 70.0, 0.0))
 	em(13.6, 0.72, func(k): _swell(k + 7, 17.0, 76.0, 0.17 if k % 2 == 0 else -0.17), 8.2)      # then they lean, one left, one right, and run through each other
-	em(9.0, 1.6, func(k): string(left() + [70.0, 290.0, 180.0, 110.0, 250.0][k % 5], -20.0, 1.0 if k % 2 == 0 else -1.0), 12.5)
+	em(10.5, 1.15, func(k): string(left() + [70.0, 290.0, 180.0, 110.0, 250.0][k % 5], -20.0, 1.0 if k % 2 == 0 else -1.0), 12.5)
 	st.later(6.0, func(): st.supply_pod(110.0, {"core": true}))
 
 # ---------------------------------------------------------------- 5 SNAKE PIT: snaking streams from below, a slithering chain above, then snakes from the walls
@@ -369,6 +377,7 @@ func _snakes() -> void:
 		var t: float = k * 0.23
 		shot(right() + 6.0, 385.0 + 30.0 * sin(t * 2.0 + 3.0), PI + 0.04, 74.0, 1)
 		shot(left() - 6.0, 555.0 + 30.0 * sin(t * 2.0 + 4.5), -0.03, 74.0, 1), 11.5)
+	em(15.0, 1.25, func(k): string(left() + [250.0, 90.0, 320.0, 180.0, 40.0, 130.0, 290.0][k % 7], -20.0, 1.0 if k % 2 == 0 else -1.0, 4), 8.0)
 	st.later(3.0, func(): st.supply_pod(300.0, {"core": true}))
 	st.later(14.0, func(): st.supply_pod(60.0, {"core": true}))
 
@@ -566,6 +575,7 @@ func _beneath(q) -> void:
 				g._rec_firing = false)
 		em(10.0, 0.4, func(k):                 # and from the walls
 			shot(left() - 6.0, 210.0 + 90.0 * (k % 4), 0.18, 58.0, 1)
+			if k % 3 == 0: red(left() - 6.0 if k % 2 == 0 else right() + 6.0, 180.0 + 80.0 * (k / 3 % 4), 0.1 if k % 2 == 0 else PI - 0.1, 74.0)
 			shot(right() + 6.0, 255.0 + 90.0 * (k % 4), PI - 0.18, 58.0, 1), 4.4)
 	if pt > 3.4 and pt < 90.0:
 		under_k = move_toward(under_k, 0.0, 0.01)
@@ -600,7 +610,7 @@ func _undertow(q) -> void:
 			for s in [-1.0, 1.0]:
 				shot(e.x + s * 72.0, e.y + 8.0, PI / 2.0 - s * a, [72.0, 86.0, 100.0][k % 3], [0, 2, 0][k % 3]), 0.4)
 		em(999.0, 1.3, func(k): _row(1.0 if k % 2 == 0 else -1.0, [110.0, 260.0, 180.0, 60.0, 300.0][k % 5], 42.0, 34.0, 58.0))
-	if once(6.0, 1): em(999.0, 2.1, func(k): string(e.x + [-120.0, 120.0, 0.0][k % 3], e.y + 60.0, 1.0 if k % 2 == 0 else -1.0))
+	if once(6.0, 1): em(999.0, 1.0, func(k): string(e.x + [-130.0, 60.0, 130.0, -50.0, 0.0][k % 5], e.y + 60.0, 1.0 if k % 2 == 0 else -1.0))
 	if fmod(pt, 9.0) < 0.01 and pt > 1.0: st.supply_pod(60.0 if g.pos.x > 180.0 else 300.0, {"core": true})
 	if pt > 4.0: _arcs(4.2 if pt < 12.0 else 3.2)
 
