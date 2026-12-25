@@ -413,7 +413,6 @@ func _five() -> void:
 					if n == e.d.get("n", int((q - 0.1) / 1.2)): return
 					e.d["n"] = n
 					e.d["em_a"] = e.tt + 1.2
-					if q < 4.0 and i % 2 == 1: return
 					ring(Vector2(e.x, e.y), 24 if q < 12.0 else 32, 74.0, PI / 2.0 + (PI / 26.0 if n % 2 == 0 else 0.0), 0, 0.0, 0.0, 4 if q > 8.0 and (n + i) % 2 == 0 else 0)
 					if q > 9.0 and (i == n % 5 or (q > 15.0 and i == (n + 2) % 5)): ring(Vector2(e.x, e.y), 20, 58.0, n * 0.3, 40), POD, 700)
 				, 2.0, till))
@@ -426,7 +425,7 @@ func _double() -> void:
 		var at := func(t: float) -> Vector2: return Vector2(180.0 + s * (84.0 + 14.0 * sin(t * 0.5)), 140.0 + 12.0 * sin(t * 0.8))
 		post(func(stay): return ship("bio_r4_k", Vector2(180.0 + s * 84.0, -110.0), at, stay, 900.0, func(e):
 			var q: float = ct - t0
-			st.every(e, "m", 0.125, 0.3, func():
+			st.every(e, "m", 0.125, 0.0, func():
 				var p := Vector2(e.x, e.y + 16.0)
 				ring(p, 4 if q < 5.0 else 6, 80.0, PI / 2.0 + s * e.tt * 0.85)
 				if q < 11.0: return
