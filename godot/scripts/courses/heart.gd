@@ -4,10 +4,9 @@ extends "res://scripts/courses/course.gd"
 # a line; double back through it to feed. When you throw, it throws back: LATE s later, from the spot where you let go.
 # The hand of this place: ink is only ever your own path. Everyone else fires round seeds, slow, in small plain shapes. Red is only the answer.
 const LATE := 2.5
-const LATE_END := 1.2
 const HZ := 60                         # samples of your flight a second
 const GAP := 14.0                      # px of travel from one touch of ink to the next
-const DRY := 4.0                       # s until the ink is gone
+const DRY := 3.0                       # s until the ink is gone
 const SLIDE := 35.0
 const WET := 0.5                       # s a touch of ink is only a ghost of itself, before it can feed or hurt
 const CLEAR := 34.0                    # it never writes this near to where you are now
@@ -15,7 +14,6 @@ const STROKE := 9                      # touches in a stroke, then a DOOR of as 
 const DOOR := 3
 const RIM := Color(1.0, 0.43, 0.75)
 const BODY := Color(0.13, 0.015, 0.07)
-const SEED_V := 80.0
 const BOSS_Y := 176.0                 # under the health bar
 const BOSS_SC := 1.25
 const FLOOR := [0.70, 0.40, 0.0]
@@ -41,7 +39,6 @@ var e1 := Ghost.new()
 var e2 := Ghost.new()
 var inks: Array = []                   # [bullet, its first weight]
 var ans: Array = []                    # throws still to be answered
-var waves: Array = []                  # the answer's own clearing wave
 var calm := 0.0                        # a planned breath: the clock does not run ahead
 var masks := {}
 var flips := {}
@@ -50,50 +47,58 @@ var boss = null
 var ph := -1
 var pt := 0.0
 var split := 0.0
-var both := false                      # the mirror answers too
 
 func ready() -> void:
 	e2.mir = true
 	for i in range(-6, 7): _bake(_key(i / 6.0))
 
+# Pat, Dec 24 6:46 PM: "I just need the bones of stages built. Swarms, bosses. Firing patterns". Everything here is made of circles; the
+# echo is in the background. Each formation and pattern is met once
+func crafted() -> Array: return [
+	{"level": 1, "name": "TURNING RING", "secs": 20.0, "go": _turning},
+	{"level": 2, "name": "FLOWER BURSTS", "secs": 22.0, "go": _flowers},
+	{"level": 3, "name": "FIVE RINGS", "secs": 23.0, "go": _five},
+	{"level": 4, "name": "DOUBLE SPIRAL", "secs": 25.0, "go": _double},
+	{"level": 5, "name": "THE WHEEL", "secs": 27.0, "go": _wheel}]
+
 func beats() -> Array:
 	return [
 		[0.0, "OPENING", _opening],
-		[11.0, "FOUR", func(): metronome(4, 1.9, -1.0)],
-		[19.0, "SIX", func(): serpent(6, 1.0)],
-		[24.0, "", func(): metronome(6, 1.6, 1.0)],
-		[33.5, "", func(): serpent(8, -1.0)],
-		[36.0, "", func(): st.supply_pod(300.0, {"drop": "core"})],
-		[39.0, "SPEARS", func(): spears(8.0)],
-		[42.0, "", func(): metronome(5, 1.6, -1.0, true)],
-		[49.0, "THICK", func(): metronome(8, 1.5, 1.0, true)],
-		[50.5, "", func(): serpent(9, 1.0)],
-		[54.0, "", func(): spears(7.0)],
-		[56.5, "", func(): serpent(9, -1.0)],
-		[63.0, "SILENCE", _silence],
-		[66.6, "TWO LINES", _two],
-		[92.0, "BOTH HANDS", func():
-			both = true
-			metronome(7, 1.4, -1.0, true)],
-		[94.0, "", func(): serpent(9, 1.0)],
-		[98.0, "", func(): serpent(9, -1.0)],
-		[104.0, "BOSS", _boss],
+		[14.0, "TURNING RING", _turning],
+		[34.0, "CURLS", _curls],
+		[46.0, "FLOWER BURSTS", _flowers],
+		[68.0, "CAROUSEL", _carousel],
+		[80.0, "GUNSHIP", _mid],
+		[110.0, "FIVE RINGS", _five],
+		[133.0, "FIGURE EIGHT", _eight],
+		[146.0, "DOUBLE SPIRAL", _double],
+		[171.5, "BREATH", _breath],
+		[174.5, "THE WHEEL", _wheel],
+		[202.0, "BOSS", _boss],
 	]
 
-# your own ink is always there, so it does not count as something to do
+# the ink of your own path does not count as something to do
 func busy() -> bool:
 	if calm > 0.0: return true
-	for f in g.foes:      # a big one that is still fighting, or a small one still on its way in
-		if not f.dead and not f.gone and not f.cache and not f.invuln and (f.big or f.t < 3.0): return true
+	for f in g.foes:
+		if not f.dead and not f.gone and not f.cache and not f.invuln: return true
 	var n := 0
 	for b in g.shots:
 		if b.tag != "echo" and b.y < 520.0 and b.y > 0.0: n += 1
 	return n >= 34
 
+# on the stage's own clock, so a formation shot down early never leaves half of itself behind for the next
+var cues: Array = []
+func cue(dt: float, fn: Callable) -> void: cues.append([ct + dt, fn])
+
 # ---------------------------------------------------------------- the echo
 
 func step(dt: float) -> void:
 	calm = maxf(0.0, calm - dt)
+	for q in cues.duplicate():
+		if q[0] <= ct:
+			cues.erase(q)
+			q[1].call()
 	tick_n += 1
 	if tick_n % (120 / HZ) == 0:
 		H.append([g.pos.x, g.pos.y, g.bank, g.alive, g.alive and g.enter_t <= 0.0])
@@ -103,10 +108,9 @@ func step(dt: float) -> void:
 	_fly(e1, dt)
 	_fly(e2, dt)
 	for q in ans.duplicate():
-		if g.t - q.t0 < q.get("w", late): continue
+		if g.t - q.t0 < late: continue
 		ans.erase(q)
 		_answer(q)
-	_sweep(dt)
 	if tick_n % 6 == 0: _dry()
 
 func _fly(e: Ghost, dt: float) -> void:
@@ -169,164 +173,319 @@ func _dry() -> void:
 # ---------------------------------------------------------------- the answer
 
 func on_throw(n: int, og: bool, _hv) -> void:
-	if n < 3: return
+	if n < 8: return
 	for e in [e1, e2]:
-		if not e.on: continue
-		if e == e2 and not both and not og: continue      # at first the mirror only throws back to an Overgrowth
-		ans.append({"x": 360.0 - g.pos.x if e.mir else g.pos.x, "y": g.pos.y, "n": n, "og": og, "t0": g.t, "e": e})
+		if e.on: ans.append({"x": 360.0 - g.pos.x if e.mir else g.pos.x, "y": g.pos.y, "n": n, "og": og, "t0": g.t, "e": e})
 
+# it throws back: one ring, from where you let go
 func _answer(q: Dictionary) -> void:
 	var c := Vector2(q.x, q.y)
-	var n: int = q.n
-	if q.has("w"):
-		_spokes(c, 16, 7 if q.og else 4, 1.0)
-		return
 	q.e.flare = 1.0
-	var rk := n / 36.0
-	g.sfx.play("sx_release", 0.55 + 0.35 * rk, 0.0, 0.62)
-	if n >= 12:
-		waves.append({"c": c, "a": 0.0, "R": 60.0 + 5.0 * n})
-		g.shock(c.x, c.y, 0.5 + rk, 0.6 + 0.4 * rk)
-	_spokes(c, 8 if n < 10 else (12 if n < 16 else 16), 2 + n / 6, 0.0)
-	# a big one comes in two breaths: where the first was pink the second is red
-	if n >= 24: ans.append({"x": q.x, "y": q.y, "n": n, "og": q.og, "t0": g.t, "e": q.e, "w": 1.6})
+	g.sfx.play("sx_release", 0.5, 0.0, 0.62)
+	g.shock(c.x, c.y, 0.7, 0.5)
+	var m: int = 12 + int(q.n) / 3
+	for i in m:
+		var a: float = (i + 0.5) * TAU / m + (g.pos - c).angle()      # you are always between two of them
+		var p := c + Vector2.from_angle(a) * 14.0
+		if p.distance_to(g.pos) < 40.0: continue
+		var b = g.fire(p.x, p.y, a, 80.0, false, 2)
+		if b != null:
+			b.tag = "answer"
+			b.wait = maxf(b.wait, 0.3)
 
-# pink and red by turns. A pink spoke is laid to pass just beside you: hold there and it feeds you, with a red on either side
-func _spokes(c: Vector2, m: int, rows: int, turn: float) -> void:
-	var to: Vector2 = g.pos - c
-	var a0 := to.angle() + asin(clampf(13.0 / maxf(13.0, to.length()), 0.0, 1.0)) + turn * TAU / m
-	var last := []
-	last.resize(m)
-	for j in rows:
-		st.later(j * 0.15, func():
-			for i in m:
-				var a: float = a0 + i * TAU / m
-				var p := c + Vector2.from_angle(a) * 12.0
-				if p.distance_to(g.pos) < 34.0: continue      # never out from under you
-				if i % 2 == 0:
-					var b = pink(p.x, p.y, a, 90.0, 0.85 if j == 0 else maxf(0.35, 0.7 - 0.08 * j), a)
-					if b == null: continue
-					b.tag = "answer"
-					b.seq = j
-					b.link = last[i]
-					last[i] = b
-				else:
-					var r = g.fire(p.x, p.y, a, 90.0, true, 30)
-					if r == null: continue
-					r.tag = "answer"
-					r.wait = 0.45      # you see the red before it can hurt
-					r.face = a)
+# ---------------------------------------------------------------- what the formations are made of
 
-# it clears the screen back: a wave of its own goes out over the seeds and the ink, and only its spokes are left standing
-func _sweep(dt: float) -> void:
-	for w in waves:
-		w.a += dt
-		var r: float = w.R * minf(1.0, w.a / 0.45)
-		for b in g.shots:
-			if b.tag == "answer" or b.life <= 0.0: continue
-			if (b.x - w.c.x) * (b.x - w.c.x) + (b.y - w.c.y) * (b.y - w.c.y) > r * r: continue
-			b.ext = 20
-			b.life = 0.0
-			g.spark(b.x, b.y, 1, RIM, 40.0)
-	waves = waves.filter(func(w): return w.a < 0.6)
-
-# ---------------------------------------------------------------- the small ones: round seeds, small shapes, and they keep you crossing
-
-func more() -> int: return g.fever_band()
-
-# a chevron, falling as it was written
-func vee(x: float, y: float, a: float, arms: int, v: float = SEED_V) -> void:
-	var f := Vector2.from_angle(a)
-	var s := f.orthogonal()
-	for i in range(-arms, arms + 1):
-		var p := Vector2(x, y) - f * absf(i) * 9.0 + s * i * 12.0
-		g.fire(p.x, p.y, a, v, false, 0)
-
-# left, right, left: to shoot them you swing across the field, and the echo swings after you
-func metronome(n: int, gap: float, sd: float, two: bool = false) -> void:
-	var fm: Dictionary = st.form(n * (2 if two else 1), "SQUADRON")
+# a ring of n bullets from p. open: the middle of an opening, half: how far it reaches either side
+func ring(p: Vector2, n: int, v: float, a0: float, look: int = 0, open: float = 0.0, half: float = 0.0, r0: float = 12.0) -> Array:
+	var out := []
 	for i in n:
-		var s: float = sd if i % 2 == 0 else -sd
-		for j in (2 if two else 1):
-			var path := func(t: float) -> Vector2:
-				var u := clampf(t / 3.6, 0.0, 1.0)
-				return Vector2(180.0 + s * (134.0 - 50.0 * u - j * 50.0), -50.0 + (262.0 - j * 48.0) * sin(PI * u))
-			var f = st.flier(path, 3.6, i * gap + j * 0.16, 1.2 + j * 0.2, func(e): vee(e.x, e.y + 14.0, PI / 2.0 - s * 0.12, 3), 9.0)
-			st._join(f, fm)
+		var a: float = a0 + i * TAU / n
+		if half > 0.0 and absf(angle_difference(a, open)) < half: continue
+		var b = g.fire(p.x + cos(a) * r0, p.y + sin(a) * r0, a, v, false, 0 if look >= 40 else look)
+		if b == null: continue
+		if look >= 40:
+			b.look = look
+			b.r = 11.0
+			b.life = 16.0
+		out.append(b)
+	return out
 
-# a file that swims from one side to the other and lets go together: the wave it flies in is the shape that falls
-func serpent(n: int, dir: float) -> void:
+# speed that swells n times round the circle: it opens as a flower
+func flower(p: Vector2, n: int, petals: int, v: float, a0: float, curl: float = 0.0, deep: float = 0.42) -> void:
+	for i in n:
+		var u: float = i * TAU / n
+		var b = g.fire(p.x + cos(a0 + u) * 10.0, p.y + sin(a0 + u) * 10.0, a0 + u, v * (1.0 - deep * absf(sin(u * petals / 2.0))), false, 0)
+		if b != null and curl != 0.0:
+			b.av = curl
+			b.av_t = 2.0
+
+# n small ships along one path, gap s apart. At each of `times` a ship that is on view does fn
+func wing(n: int, gap: float, dur: float, path: Callable, times: Array, fn: Callable, hp: float = 7.0) -> void:
 	var fm: Dictionary = st.form(n, "SQUADRON")
-	var gap := 0.21
-	var rows := 5 + more()
-	st.warn(-dir, 150.0, 0.8)
 	for i in n:
-		var path := func(t: float) -> Vector2:
-			var u := t / 5.0
-			return Vector2(180.0 + dir * (-250.0 + 500.0 * u), 145.0 + 46.0 * sin(u * TAU * 1.4))
-		var f = st.flier(path, 5.0, 0.7 + i * gap, 3.1 - i * gap, func(e):
-			for r in rows: g.fire(e.x, e.y + 14.0 - r * 13.0, PI / 2.0, SEED_V, false, 0), 8.0)
+		var w := i * gap
+		var f = st.flier(path, dur, w, -1.0, Callable(), hp)
 		st._join(f, fm)
-
-func spears(hold_s: float) -> void:
-	var fm: Dictionary = st.form(2, "WING", 300)
-	for s in [-1.0, 1.0]:
-		var hand := {"ships": [], "at": 0.0}
-		var f = st._join(st.spear(180.0 + s * 78.0, {"hp": 60.0, "ty": 118.0, "hold": hold_s, "hand": hand}), fm)
 		var base: Callable = f.upd
-		hand.at = g.t + (1.5 if s < 0.0 else 2.5)
+		f.d["k"] = 0
 		f.upd = func(e, dt):
 			base.call(e, dt)
-			if e.t >= e.hold or g.t < hand.at: return
-			hand.at = g.t + 2.0
-			if not st.in_view(e.x, e.y): return
-			var m: Vector2 = st.at(e, "bio_r4", 48 * st.SP_S, 166 * st.SP_S)
-			fan(m, g.aim(m.x, m.y), 9 + more(), 0.15, SEED_V)
+			if e.gone or e.d.k >= times.size() or e.t - w < times[e.d.k]: return
+			e.d.k += 1
+			if st.in_view(e.x, e.y): fn.call(e)
 
-func fan(m: Vector2, a: float, n: int, gap: float, v: float, edge: bool = false) -> void:
-	for i in n:
-		var r: bool = edge and i % 4 == 0
-		g.fire(m.x, m.y, a + (i - (n - 1) / 2.0) * gap, v, r, 3 if r else 0)
+# a ship with a post: it flies in from `from`, stands where at(tt) says, does fire(e) every step, and leaves upward after stay s
+func ship(key: String, from: Vector2, at: Callable, stay: float, hp: float, fire: Callable, boxes: Array, value: int = 400):
+	var f = g.new_foe(key, from.x, from.y, hp, value)
+	f.banked = true
+	f.big = hp > 60.0
+	f.boxes = boxes
+	f.upd = func(e, dt):
+		var was: float = e.x
+		if e.t < 1.2:
+			var u: float = 1.0 - e.t / 1.2
+			var p: Vector2 = from.lerp(at.call(0.0), 1.0 - u * u * u)
+			e.x = p.x
+			e.y = p.y
+		elif e.tt < stay:
+			e.tt += dt
+			var p: Vector2 = at.call(e.tt)
+			e.x = p.x
+			e.y = p.y
+			e.d["tells"] = [[e.t + e.d.em_a - e.tt, 0.0, 6.0, 13.0]] if e.d.has("em_a") else []
+			fire.call(e)
+		else:
+			e.d["tells"] = []
+			e.d["go"] = float(e.d.get("go", 0.0)) + 420.0 * dt
+			e.y -= e.d.go * dt
+			if e.y < -120.0: e.gone = true
+		e.bk = st.bank_idx(e, (e.x - was) / maxf(dt, 0.001) if e.t > dt else 0.0, 0.03, 2, dt)
+	return f
 
-# ---------------------------------------------------------------- the beats
+const SMALL := [Vector3(0, 12, 15), Vector3(-22, -8, 8), Vector3(22, -8, 8)]
+const SPEAR := [Vector3(0, -10, 24), Vector3(0, -45, 13), Vector3(0, 24, 14)]
+const POD := [Vector3(0, 0, 17)]
 
-# almost nothing up here, and two pods that send you from one side to the other. The first thing the echo writes is that crossing
+# its place is taken again `back` s after it is shot down, until the clock says till
+func post(make: Callable, back: float, till: float) -> void:
+	var f = make.call(till - ct - 1.2)
+	f.after_die = func(_e): cue(back, func(): if ct < till - 4.0: post(make, back, till))
+
+# ---------------------------------------------------------------- the swarms
+
 func _opening() -> void:
-	calm = 9.0
+	calm = 3.0
 	e1.on = true
 	st.supply_pod(78.0, {"drop": "core"})
-	st.later(2.6, func(): st.supply_pod(286.0, {"drop": "core"}))
-	st.later(1.6, func(): _lone(1.0))
-	st.later(6.0, func(): _lone(-1.0))
+	st.later(3.5, func(): st.supply_pod(286.0, {"drop": "core"}))
+	# along the rim of a big circle that hangs into the screen, then back along a smaller one
+	var arc := func(s: float, r: float, dur: float) -> Callable:
+		return func(t: float) -> Vector2: return Vector2(180.0 - s * r * cos(PI * t / dur), -40.0 + r * 1.05 * sin(PI * t / dur))
+	wing(7, 0.32, 4.2, arc.call(1.0, 205.0, 4.2), [1.3, 2.7], func(e): ring(Vector2(e.x, e.y), 8, 72.0, e.t))
+	cue(4.4, func(): wing(8, 0.30, 3.8, arc.call(-1.0, 150.0, 3.8), [1.0, 1.9, 2.8], func(e): ring(Vector2(e.x, e.y), 8, 72.0, e.t)))
+	# two files down the middle that part like a fountain
+	cue(8.2, func():
+		for s in [-1.0, 1.0]:
+			var path := func(t: float) -> Vector2: return Vector2(180.0 + s * (16.0 + 9.0 * t * t * t * 0.55), -40.0 + 300.0 * sin(PI * minf(1.0, t / 3.6)))
+			wing(6, 0.34, 3.6, path, [1.1, 2.0], func(e): ring(Vector2(e.x, e.y), 10, 74.0, e.t)))
 
-func _lone(dir: float) -> void:
-	var path := func(t: float) -> Vector2: return Vector2(180.0 + dir * (-240.0 + 96.0 * t), 130.0 + 22.0 * sin(t * 1.5))
-	st.flier(path, 5.0, 0.0, 3.0, func(e): vee(e.x, e.y + 14.0, PI / 2.0, 1), 8.0)
+# files that fly in loops
+func _curls() -> void:
+	var loops := func(d: float, y: float) -> Callable:
+		return func(t: float) -> Vector2: return Vector2(180.0 + d * (-236.0 + 88.0 * t + 48.0 * sin(2.6 * t)), y + 48.0 * cos(2.6 * t))
+	st.warn(-1.0, 120.0, 0.8)
+	wing(9, 0.34, 5.6, loops.call(1.0, 120.0), [1.2, 2.4, 3.6], func(e): ring(Vector2(e.x, e.y), 9, 74.0, e.t))
+	cue(3.2, func():
+		st.warn(1.0, 190.0, 0.8)
+		wing(9, 0.34, 5.6, loops.call(-1.0, 190.0), [1.2, 2.4, 3.6], func(e): ring(Vector2(e.x, e.y), 9, 74.0, e.t)))
+	cue(6.6, func():
+		for s in [-1.0, 1.0]:
+			var path := func(t: float) -> Vector2: return Vector2(180.0 + s * (118.0 + 34.0 * sin(3.1 * t)), -40.0 + 250.0 * sin(PI * t / 4.6))
+			wing(6, 0.36, 4.6, path, [1.0, 2.0, 3.0], func(e): ring(Vector2(e.x, e.y), 9, 76.0, e.t)))
 
-func _silence() -> void:
-	calm = 3.6
+# round and round the screen, a second circle inside the first the other way
+func _carousel() -> void:
+	var turn := func(s: float, r: float, w: float) -> Callable:
+		var t1 := 240.0 / (r * w)
+		return func(t: float) -> Vector2:
+			if t < t1: return Vector2(180.0 + s * r, 200.0 - (t1 - t) * r * w)
+			var a: float = (t - t1) * w
+			if a < TAU + PI: return Vector2(180.0 + s * r * cos(a), 200.0 + r * sin(a))
+			return Vector2(180.0 - s * r, 200.0 - (a - TAU - PI) * r)
+	var spit := func(e):
+		var c := Vector2(e.x - 180.0, e.y - 200.0).angle()
+		for j in 5: g.fire(e.x, e.y, c + (j - 2.0) * 0.30, 72.0, false, 0)
+	wing(12, 0.36, 9.0, turn.call(1.0, 132.0, 1.55), [1.6, 2.5, 3.4, 4.3, 5.2, 6.1], spit, 9.0)
+	cue(3.4, func(): wing(7, 0.42, 7.6, turn.call(-1.0, 70.0, 2.0), [2.0, 2.8, 3.6, 4.4, 5.2],
+		func(e): ring(Vector2(e.x, e.y), 7, 70.0, e.t), 9.0))
+
+# a figure eight, and pods falling through it that go off as rings
+func _eight() -> void:
+	st.supply_pod(60.0, {"drop": "core"})
+	var path := func(t: float) -> Vector2:
+		var k := clampf(1.0 - t / 1.2, 0.0, 1.0)
+		var o := clampf(t - 7.4, 0.0, 9.0)
+		return Vector2(180.0 + 138.0 * sin(1.25 * t), 165.0 + 72.0 * sin(2.5 * t) - 260.0 * k * k - 190.0 * o * o)
+	wing(13, 0.385, 8.8, path, [1.7, 2.9, 4.1, 5.3, 6.5], func(e): ring(Vector2(e.x, e.y), 8, 74.0, e.t), 9.0)
+	for i in 6:
+		cue(1.5 + i * 1.4, func(): _seed_pod(50.0 + 260.0 * fposmod(i * 0.382, 1.0), 130.0 + 40.0 * (i % 3)))
+
+func _seed_pod(x: float, y1: float) -> void:
+	var f = g.new_foe("bio_pod_k", x, -45.0, 14.0, 250)
+	f.banked = true
+	f.boxes = POD
+	var burst := func(e): for k in 2: ring(Vector2(e.x, e.y), 18, 86.0 - 22.0 * k, k * PI / 18.0)
+	f.after_die = burst
+	f.upd = func(e, dt):
+		e.y += 88.0 * dt
+		e.d["tells"] = [[(y1 + 45.0) / 88.0, 0.0, 0.0, 15.0]]
+		if e.y >= y1:
+			burst.call(e)
+			g.explode(e.x, e.y, 0.6)
+			e.gone = true
+
+func _breath() -> void:
+	calm = 2.6
 	e1.on = false
+	st.supply_pod(180.0, {"drop": "core"})
+	st.later(2.6, func(): e1.on = true)
 
-func _two() -> void:
-	e1.on = true
-	e2.on = true
-	var f = st.gunship(180.0, {"hold": 24.0, "hp": 850.0, "ty": 150.0, "mute": true})
+# ---------------------------------------------------------------- the five
+
+# 1. three spearheads. A ring at a time, each with a wide opening that has turned a step since the last
+func _turning() -> void:
+	var till := ct + 20.0
+	var P := [Vector2(180, 118), Vector2(78, 168), Vector2(282, 168)]
+	for i in 3:
+		cue([0.0, 5.0, 5.0][i], func():
+			post(func(stay):
+				var at := func(t: float) -> Vector2: return P[i] + Vector2(12.0 * sin(t * 0.9 + i), 5.0 * sin(t * 1.3))
+				return ship("bio_r4_k", Vector2(P[i].x, -110.0), at, stay, 80.0, func(e):
+					st.every(e, "a", 1.5 if i == 0 else 3.0, 0.5 if i < 2 else 2.0, func():
+						var open: float = PI / 2.0 + 0.75 * sin(ct * 0.7 + i * 2.1)
+						ring(Vector2(e.x, e.y + 20.0), 40 if i == 0 else 32, 76.0, open, 0, open, 0.42)
+						if ct > till - 9.0: ring(Vector2(e.x, e.y + 20.0), 14, 54.0, open, 2)), SPEAR, 900)
+				, 3.0, till))
+
+# 2. fighters that drop in together, open two flowers each and go; another set is there before the last petals are
+func _flowers() -> void:
+	var sets := [[90, 270], [180], [55, 180, 305], [110, 250], [50, 137, 223, 310], [90, 270], [60, 180, 300], [40, 110, 180, 250, 320]]
+	for k in sets.size():
+		cue([0.0, 2.6, 4.8, 7.4, 9.8, 12.4, 14.4, 16.6][k], func():
+			var S: Array = sets[k]
+			for i in S.size():
+				var y: float = 115.0 + (55.0 if (i + k) % 2 == 0 else 0.0)
+				var at := func(t: float) -> Vector2: return Vector2(S[i], y + 10.0 * sin(t * 2.0))
+				ship(st.DIVER_KEY, Vector2(180.0 + (S[i] - 180.0) * 1.7, -60.0), at, 2.6, 26.0, func(e):
+					st.every(e, "a", 1.6, 0.35 + 0.25 * i, func():
+						var a0: float = PI / 2.0 + e.tt * 0.4
+						flower(Vector2(e.x, e.y), 30, 5, 88.0, a0)
+						if k >= 4: flower(Vector2(e.x, e.y), 15, 5, 62.0, a0, 0.55 if i % 2 == 0 else -0.55, 0.25)), SMALL))
+
+# 3. five pods in an arc. They fire on one beat, so the rings run through each other
+func _five() -> void:
+	var till := ct + 23.0
+	var t0 := ct
+	for i in 5:
+		var u: float = (i - 2) / 2.0
+		var home := Vector2(180.0 + 140.0 * u, 175.0 - 70.0 * (1.0 - u * u))
+		cue(absi(i - 2) * 0.35, func():
+			post(func(stay):
+				var at := func(t: float) -> Vector2: return home + Vector2(0.0, 8.0 * sin(t * 1.1 + i))
+				return ship("bio_pod_k", Vector2(home.x, -60.0), at, stay, 55.0, func(e):
+					var q: float = ct - t0
+					var n := int(q / 1.35)
+					if n == e.d.get("n", int((q - 0.1) / 1.35)): return
+					e.d["n"] = n
+					e.d["em_a"] = e.tt + 1.35
+					if q < 6.0 and i % 2 == 1: return
+					ring(Vector2(e.x, e.y), 20 if q < 13.0 else 22, 74.0, PI / 2.0 + (PI / 20.0 if n % 2 == 0 else 0.0))
+					if q > 11.0 and i == n % 5: ring(Vector2(e.x, e.y), 14, 58.0, n * 0.3, 40), POD, 700)
+				, 3.5, till))
+
+# 4. two spearheads and an escort turning round each. One spiral runs clockwise and one against it
+func _double() -> void:
+	var till := ct + 25.0
+	var t0 := ct
+	for s in [-1.0, 1.0]:
+		var at := func(t: float) -> Vector2: return Vector2(180.0 + s * (84.0 + 14.0 * sin(t * 0.5)), 140.0 + 12.0 * sin(t * 0.8))
+		post(func(stay): return ship("bio_r4_k", Vector2(180.0 + s * 84.0, -110.0), at, stay, 260.0, func(e):
+			var q: float = ct - t0
+			st.every(e, "m", 0.15, 0.3, func():
+				var p := Vector2(e.x, e.y + 16.0)
+				ring(p, 3 if q < 7.0 else 5, 80.0, PI / 2.0 + s * e.tt * 0.85)
+				if q > 15.0: ring(p, 2, 62.0, PI / 2.0 - s * e.tt * 0.55, 2)), SPEAR, 1500), 3.0, till)
+		for i in 3:
+			cue(3.0 + i * 0.2, func():
+				post(func(stay):
+					var orb := func(t: float) -> Vector2:
+						var c: Vector2 = at.call(t + 3.0)
+						return c + Vector2.from_angle(s * t * 1.2 + i * TAU / 3.0) * 62.0
+					return ship(st.DIVER_KEY, Vector2(180.0 + s * 230.0, 60.0), orb, stay, 24.0, func(e):
+						st.every(e, "a", 2.4, 0.6 + i * 0.8, func(): ring(Vector2(e.x, e.y), 8, 70.0, e.tt)), SMALL)
+					, 5.0, till))
+
+# 5. six ships on the rim of a wheel. Every ship is two of its arms; the wheel turns, stops, turns back, and rings run out between
+func _wheel() -> void:
+	var till := ct + 26.5
+	var t0 := ct
+	var c := Vector2(180, 178)
+	var phi := func() -> float: return 1.15 * sin((ct - t0) * TAU / 11.0)
+	post(func(stay): return ship("bio_r4_k", Vector2(180, -110), func(_t): return c, stay, 600.0, func(e):
+		var q: float = ct - t0
+		if q > 7.0:
+			st.every(e, "a", 2.2 if q < 16.0 else 1.6, e.tt + 0.4, func():
+				var open: float = PI / 2.0 + 0.8 * sin(q * 0.9)
+				ring(c, 56, 72.0, open, 0, open, 0.16)), SPEAR, 3000), 4.0, till)
+	for i in 6:
+		cue(0.5 + i * 0.25, func():
+			post(func(stay):
+				var at := func(_t: float) -> Vector2: return c + Vector2.from_angle(phi.call() + i * TAU / 6.0) * 98.0
+				return ship(st.DIVER_KEY, Vector2(180.0 + 260.0 * cos(i * TAU / 6.0), -70.0), at, stay, 48.0, func(e):
+					st.every(e, "m", 0.17, 0.2, func():
+						var a: float = phi.call() + i * TAU / 6.0
+						for j in ([0.0] if ct - t0 < 6.0 else [-0.26, 0.26]):
+							g.fire(e.x, e.y, a + j, 84.0, false, 0)), SMALL, 500)
+				, 4.5, till))
+
+# ---------------------------------------------------------------- the big ship
+
+func _mid() -> void:
+	st.supply_pod(300.0, {"drop": "core"})
+	var f = st.gunship(180.0, {"hold": 29.0, "hp": 1500.0, "ty": 150.0, "mute": true})
 	var base: Callable = f.upd
-	f.d["nx"] = 1.2
-	f.d["k"] = 0
 	f.upd = func(e, dt):
 		base.call(e, dt)
 		if e.gone or not e.d.arrived or e.t > e.hold: return
-		e.x = 180.0 + 66.0 * minf(1.0, e.tt / 3.0) * sin(e.tt * 0.62)
-		e.bk = clampi(roundi(cos(e.tt * 0.62) * 2.3), -2, 2)
-		if e.tt < e.d.nx: return
-		e.d.nx = e.tt + 1.0
-		e.d.k += 1
-		var s: float = -1.0 if e.d.k % 2 == 0 else 1.0
-		if e.d.k % 4 == 0: vee(e.x, e.y + 62.0, PI / 2.0, 4)
-		else: fan(Vector2(e.x + s * 63.0, e.y + 34.0), PI / 2.0 + s * 0.16, 8 + more(), 0.16, SEED_V)
-	st.later(4.0, func(): metronome(9, 1.8, 1.0))
-	for k in 3: st.later(7.5 + k * 6.0, func(): serpent(8, 1.0 if k % 2 == 0 else -1.0))
+		e.x = 180.0 + 60.0 * minf(1.0, e.tt / 3.0) * sin(e.tt * 0.55)
+		e.bk = clampi(roundi(cos(e.tt * 0.55) * 2.3), -2, 2)
+		if e.hp > e.hp0 * 0.5 and e.tt < 13.0:
+			st.every(e, "hoop", 0.62, 0.4, func():
+				e.d["k"] = int(e.d.get("k", 0)) + 1
+				var s: float = -1.0 if e.d.k % 2 == 0 else 1.0
+				hoop(Vector2(e.x + s * 63.0, e.y + 34.0), PI / 2.0 - s * (0.62 - 0.31 * (int(e.d.k / 2) % 5)), 18, s))
+		else:
+			if not e.d.has("two"): e.d["two"] = e.tt + 0.8
+			var m := Vector2(e.x, e.y + 40.0)
+			st.every(e, "slow", 2.0, e.d.two, func(): ring(m, 18, 50.0, e.tt, 40))
+			st.every(e, "quick", 0.8, e.d.two + 0.9, func(): ring(m, 30, 92.0, PI / 2.0 + 0.105 * (int(e.tt / 0.8) % 2)))
+
+# a whole circle that travels, widening and turning
+func hoop(p: Vector2, a: float, n: int, spin: float) -> void:
+	var v := Vector2.from_angle(a) * 78.0 * quick()
+	var F := {"x": p.x, "y": p.y, "rot": 0.0, "k": 0.15, "at": -1, "step": Callable()}
+	F.step = func(q, dt):
+		q.x += v.x * dt
+		q.y += v.y * dt
+		q.rot += spin * 0.7 * dt
+		q.k = minf(1.0, q.k + 0.42 * dt)
+	for i in n:
+		var b = g.fire(p.x, p.y, a, 78.0, false, 0)
+		if b == null: continue
+		b.wait = 0.0
+		b.fig = F
+		b.fa = i * TAU / n
+		b.fr = 58.0
 
 # ---------------------------------------------------------------- the boss: your own ghost, made solid
 
@@ -334,8 +493,7 @@ func _boss() -> void:
 	hold = true
 	e1.on = true
 	e2.on = false
-	both = false
-	var f = g.new_foe("hb0_p0", e1.p.x, e1.p.y, 2400.0, 5000)
+	var f = g.new_foe("hb0_p0", e1.p.x, e1.p.y, 3000.0, 5000)
 	boss = f
 	f.big = true
 	f.touch = false
@@ -371,46 +529,78 @@ func _boss_upd(f, dt: float) -> void:
 		g.boss = f
 		_phase(f, 0)
 	pt += dt
-	if e1.live: f.x = move_toward(f.x, e1.p.x, 460.0 * dt)
 	split = move_toward(split, 1.0 if ph == 1 else 0.0, dt / 0.7)
-	var ox := off(f)
 	f.boxes = [Vector3(0, 0, 26), Vector3(-24, -6, 14), Vector3(24, -6, 14)]
-	if split > 0.0: f.boxes.append_array([Vector3(ox, 0, 26), Vector3(ox - 24, -6, 14), Vector3(ox + 24, -6, 14)])
+	if split > 0.6:
+		var o := off(f)
+		f.boxes.append_array([Vector3(o.x, o.y, 26), Vector3(o.x - 24, o.y - 6, 14), Vector3(o.x + 24, o.y - 6, 14)])
 	if ph < 2:
 		f.hp = maxf(f.hp, f.hp0 * FLOOR[ph] + 1.0)
 		if pt >= MIN[ph] and f.hp <= f.hp0 * FLOOR[ph] + 2.0: _phase(f, ph + 1)
-	if ph == 2: late = move_toward(late, LATE_END, dt * 0.22)
-	if not g.alive: f.d.nx = maxf(f.d.nx, pt + 1.0)
-	f.d.tells = [[f.t + f.d.nx - pt, 0.0, 44.0, 12.0]]
-	if ph == 1: f.d.tells.append([f.t + f.d.nx - pt, ox, 44.0, 12.0])
-	if pt < f.d.nx: return
-	var m := Vector2(f.x, f.y + 44.0)
+	f.tt = pt
 	match ph:
-		0:
-			vee(m.x, m.y, g.aim(m.x, m.y), 4)
-			vee(m.x, m.y - 26.0, g.aim(m.x, m.y), 2)
-			f.d.nx = pt + 1.1
-		1:
-			# both at once: the two fans cross and leave a net of doors
-			var lean := 0.09 if f.d.k % 2 == 0 else -0.09
-			fan(m, PI / 2.0 + lean, 9, 0.18, 85.0)
-			fan(m + Vector2(ox, 0), PI / 2.0 - lean, 9, 0.18, 85.0)
-			f.d.nx = pt + 1.15
-		2:
-			fan(m, g.aim(m.x, m.y) + (0.09 if f.d.k % 2 == 0 else -0.09), 9, 0.17, 85.0, true)
-			fan(m, g.aim(m.x, m.y) + (0.09 if f.d.k % 2 == 0 else -0.09), 4, 0.18, 68.0)
-			f.d.nx = pt + 0.9
-	f.d.k += 1
+		0: _strafe(f, dt)
+		1: _dance(f, dt)
+		2: _corona(f, dt)
 
-func off(f) -> float: return (360.0 - 2.0 * f.x) * split
+# 1. it dashes from side to side and drops a string of rings behind it; where it stops, a wide one with an opening
+func _strafe(f, dt: float) -> void:
+	const STOPS := [180.0, 62.0, 298.0, 120.0, 240.0, 40.0, 320.0]
+	var leg := 1.75
+	var k := int(pt / leg)
+	var u: float = clampf((pt - k * leg - 0.75) / 0.8, 0.0, 1.0)
+	var to := lerpf(STOPS[k % 7], STOPS[(k + 1) % 7], u * u * (3.0 - 2.0 * u))
+	f.x = move_toward(f.x, to, 600.0 * dt)
+	f.y = lerpf(f.y, BOSS_Y - 34.0 + 34.0 * sin(k * 2.0 + u * PI), minf(1.0, dt * 5.0))
+	f.d.tells = [[f.t + (k + (1 if u > 0.0 else 0)) * leg + 0.3 - pt, 0.0, 34.0, 13.0]]
+	if u > 0.0 and u < 1.0:
+		st.every(f, "drop", 0.15, 0.0, func(): ring(Vector2(f.x, f.y + 20.0), 14, 78.0, pt * 1.3))
+	st.every(f, "stop", leg, 0.3, func():
+		var open: float = g.aim(f.x, f.y) + (0.5 if k % 2 == 0 else -0.5)
+		ring(Vector2(f.x, f.y + 20.0), 44, 66.0, open, 2, open, 0.3))
+
+# 2. it and its mirror circle each other, each trailing five curved streams
+func _dance(f, dt: float) -> void:
+	var a := pt * 0.8
+	var home := Vector2(180.0 + 92.0 * sin(a), BOSS_Y - 14.0 - 46.0 * cos(a))
+	var p := Vector2(f.x, f.y).move_toward(home, 330.0 * dt)
+	f.x = p.x
+	f.y = p.y
+	if pt < 1.4: return
+	st.every(f, "str", 0.19, 1.4, func():
+		for s in [-1.0, 1.0]:
+			var c := Vector2(f.x, f.y) + (off(f) if s > 0.0 else Vector2.ZERO)
+			for b in ring(c, 5, 82.0, s * pt * 0.55):
+				b.av = s * 0.32
+				b.av_t = 2.6)
+	st.every(f, "both", 2.4, 5.0, func():
+		for o in [Vector2.ZERO, off(f)]: ring(Vector2(f.x, f.y) + o, 26, 64.0, pt, 2))
+
+# 3. from the middle: rings whose halves curl away from each other, and three arms of big bullets turning through them
+func _corona(f, dt: float) -> void:
+	var p := Vector2(f.x, f.y).move_toward(Vector2(180.0 + 26.0 * sin(pt * 0.7), BOSS_Y - 26.0), 200.0 * dt)
+	f.x = p.x
+	f.y = p.y
+	if pt < 1.2: return
+	var gap := lerpf(1.25, 0.95, clampf(pt / 18.0, 0.0, 1.0))
+	f.d.tells = [[f.t + float(f.d.get("em_cor", 1.2)) - pt, 0.0, 20.0, 15.0]]
+	st.every(f, "cor", gap, 1.2, func():
+		f.d.k += 1
+		var s: float = 1.0 if f.d.k % 2 == 0 else -1.0
+		for b in ring(p, 52, 82.0, PI / 2.0 + f.d.k * 0.06):
+			b.av = (0.24 if b.vx > 0.0 else -0.24) * s
+			b.av_t = 3.0)
+	st.every(f, "arm", 0.5, 3.0, func(): ring(p, 3, 56.0, pt * 0.62, 40))
+
+func off(f) -> Vector2: return Vector2(360.0 - 2.0 * f.x, 2.0 * (BOSS_Y - 14.0 - f.y)) * split
 
 func _phase(f, n: int) -> void:
 	ph = n
 	pt = 0.0
-	f.d.nx = 1.2
 	f.d.k = 0
+	f.d.tells = []
+	for k in f.d.keys(): if str(k).begins_with("em_"): f.d.erase(k)
 	e2.on = n == 1
-	both = n == 1
 	if n > 0:
 		g.shock(f.x, f.y, 1.2, 0.8)
 		g.sfx.play("sx_release", 0.7, 0.0, 0.5)
@@ -457,17 +647,12 @@ func _ship(p: Vector2, k: String, a: float, hot: float, solid: bool) -> void:
 
 func draw_front() -> void:
 	for q in ans:
-		var u := clampf((g.t - q.t0) / q.get("w", late), 0.0, 1.0)
+		var u := clampf((g.t - q.t0) / late, 0.0, 1.0)
 		var c := Vector2(q.x, q.y)
 		var big: float = 0.4 + 0.6 * q.n / 36.0
 		g.glow(c, (8.0 + 40.0 * u * u) * big, Color(1.0, 0.2, 0.42, 0.18 + 0.5 * u))
 		g.glow(c, (3.0 + 14.0 * u) * big, Color(1.0, 0.75, 0.88, 0.3 + 0.6 * u))
 		g.hunter._px_arc(round(c.x), round(c.y), 10.0 + 70.0 * big * (1.0 - u), 2, Color(RIM, 0.2 + 0.7 * u))
-	for w in waves:
-		var u: float = minf(1.0, w.a / 0.45)
-		var al: float = 1.0 - w.a / 0.6
-		g.hunter._px_arc(round(w.c.x), round(w.c.y), w.R * u, 3, Color(1.0, 0.25, 0.45, 0.8 * al))
-		g.hunter._px_arc(round(w.c.x), round(w.c.y), w.R * u * 0.93, 2, Color(RIM, 0.5 * al))
 	for e in [e2, e1]:
 		var near: float = clampf(e.p.distance_to(g.pos) / 70.0, 0.25, 1.0) if g.alive else 1.0
 		var a: float = e.a * near * (0.55 if ph >= 0 else 1.0)
@@ -480,6 +665,6 @@ func _draw_boss(f) -> void:
 	var hot: float = maxf(0.16 if g.t - f.hit_t < 0.035 else 0.0, still * still)
 	var k: String = e1.key if not f.dying else "hb0_p0"
 	var c := Vector2(f.x, f.y)
-	if split > 0.0: _ship(c + Vector2(off(f), 0), _key(0.0), split, hot, true)
+	if split > 0.0: _ship(c + off(f), _key(0.0), split, hot, true)
 	g.glow(c + Vector2(0, -8), 20.0 + 26.0 * still, Color(1.0, 0.25, 0.5, 0.3 + 0.5 * still))
 	_ship(c, k, 1.0, hot, true)
