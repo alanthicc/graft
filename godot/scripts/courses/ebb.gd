@@ -29,7 +29,7 @@ func beats() -> Array:
 		[65.1, "", _dash],
 		[65.3, c[2].name, c[2].go],
 		[86.0, "", _swarm3],
-		[94.5, c[3].name, c[3].go],
+		[93.4, c[3].name, c[3].go],
 		[120.5, c[4].name, c[4].go],
 		[148.0, "THE GUNSHIP", _boss],
 	]
@@ -253,7 +253,13 @@ func _open() -> void:
 		# down the right side in a slalom, back up the left
 		_squad(10, 0.2, 5.6, func(u, _i): return Vector2(180.0 + 210.0 * cos(u * 0.62) + 26.0 * sin(u * 4.0), -40.0 + 250.0 * sin(u * 0.58)), 0.7, 0.42, func(e, n):
 			for j in 3: _b(e.x, e.y + 10.0, PI / 2.0 + (j - 1) * 0.34, 78.0)))
-	st.later(10.6, func(): if g.shots.size() > 50: _tide(0.6))
+	st.later(9.8, func():
+		# an arrowhead straight down the middle, and back up over its own tail
+		_squad(7, 0.0, 4.4, func(u, i):
+			var k: float = absf(i - 3)
+			return Vector2(180.0 + (i - 3) * (34.0 + 12.0 * u), -60.0 - 26.0 * k + 230.0 * sin(minf(u * 0.75, 3.5))), 0.6, 0.6, func(e, n):
+				for j in 2: _b(e.x, e.y + 10.0, PI / 2.0 + (j - 0.5) * 0.3, 70.0 + 10.0 * (n % 2))))
+	st.later(11.4, func(): if g.shots.size() > 50: _tide(0.6))
 
 func _swarm1() -> void:
 	# steps: they dash, stop, fire, dash
@@ -261,13 +267,19 @@ func _swarm1() -> void:
 		var s := floorf(u / 0.95)
 		var q := smoothstep(0.0, 1.0, minf(1.0, fmod(u, 0.95) / 0.45))
 		return Vector2(-110.0 + 100.0 * (s + q) + (i % 3) * 22.0, 60.0 + 46.0 * (i % 3) + 34.0 * sin((s + q) * 1.6)), 0.55, 0.95, func(e, n):
-			for j in 7: _lay(e.x, e.y + 8.0, Vector2(e.x + (j - 3) * 17.0, e.y + 90.0 - 7.0 * absf(j - 3)), 1.1, PI / 2.0 + (j - 3) * 0.09, 92.0))
+			for j in 5: _lay(e.x, e.y + 8.0, Vector2(e.x + (j - 2) * 17.0, e.y + 90.0 - 7.0 * absf(j - 2)), 1.1, PI / 2.0 + (j - 2) * 0.09, 92.0))
 	st.later(2.8, func():
 		# a pendulum hung from the top
 		_squad(12, 0.17, 5.0, func(u, i): 
 			var h := 1.15 * sin(u * 1.5 + 1.6)
 			return Vector2(180.0 + 250.0 * sin(h), -150.0 + 330.0 * cos(h) - maxf(0.0, u - 3.6) * 160.0), 0.4, 0.34, func(e, n):
 				for j in 3: _b(e.x, e.y + 10.0, PI / 2.0 + (j - 1) * 0.5, 66.0 + 14.0 * (n % 2))))
+
+	st.later(5.8, func():
+		# two hooks: down from both corners, round under each other and away
+		for sd in [-1.0, 1.0]:
+			_squad(6, 0.18, 4.4, func(u, _i): return Vector2(180.0 + sd * (200.0 - 90.0 * u + 26.0 * u * u), -40.0 + 270.0 * sin(u * 0.8)), 0.4, 0.42, func(e, n):
+				for j in 2: _b(e.x, e.y + 8.0, PI / 2.0 + sd * (0.1 + 0.28 * j), 88.0 - 10.0 * j)))
 
 func _swarm2() -> void:
 	# an hourglass: two files cross in the middle and swing back out
@@ -308,11 +320,11 @@ func _swarm3() -> void:
 func _stop_go() -> void:
 	var a := _act(18.0, func(a: Dictionary, u: float):
 		var up := _up(a)
-		var n := _due(a, "line", u, 1.7, 1.0 if u < 5.0 else 1.08)
+		var n := _due(a, "line", u, 1.7, 1.2 if u < 7.0 else 1.0)
 		if n >= 0:
 			for p in up:
 				var e = p[1]
-				for j in (5 if u < 5.0 else 10):
+				for j in (5 if u < 2.0 else 10):
 					_lay(e.x, e.y + 14.0, Vector2(e.x + (j % 5 - 2) * 17.0 + (55.0 if n % 2 == 1 else 0.0), 255.0 + 70.0 * (n % 2) + 19.0 * (j / 5)), 2.2, PI / 2.0, 100.0)
 		if u > 9.0 and _due(a, "eye", u, 9.0, 1.0) >= 0:
 			for p in up:
@@ -325,7 +337,7 @@ func _rain() -> void:
 		var up := _up(a)
 		if _due(a, "drop", u, 1.3, 0.13) >= 0:
 			for p in up:
-				if u < 3.6 and p[0] >= 4: continue
+				if u < 2.4 and p[0] >= 4: continue
 				_drop(p[1].x, p[1].y + 14.0, PI / 2.0, 40.0, 130.0)
 		if u > 11.0:
 			var n := _due(a, "fan", u, 11.0, 1.7)
@@ -362,13 +374,13 @@ func _scissors() -> void:
 func _jam() -> void:
 	var a := _act(24.0, func(a: Dictionary, u: float):
 		var up := _up(a)
-		var n := _due(a, "line", u, 1.6, 0.44 if u < 6.0 else 0.36)
+		var n := _due(a, "line", u, 1.6, 0.40 if u < 6.0 else 0.36)
 		if n >= 0:
 			a.seam = float(a.get("seam", 0.0)) + (19.0 if n % 40 < 20 else -19.0)      # slanting slits, side by side; they lean the other way every twenty lines
 			for p in up:
 				for j in 4:
 					var x: float = 180.0 + (p[0] - 3) * 80.0 + (j - 1.5) * 20.0 + (10.0 if n % 2 == 1 else 0.0)
-					if absf(wrapf(x - float(a.seam), -115.0, 115.0)) < (32.0 if u < 6.0 else 26.0): continue
+					if absf(wrapf(x - float(a.seam), -115.0, 115.0)) < (30.0 if u < 6.0 else 24.0): continue
 					var b = _b(x, p[1].y + 14.0, PI / 2.0, 160.0)
 					if b == null: continue
 					b.acc = -49.0 * pow(b.vy / 160.0, 2.0)
@@ -378,22 +390,22 @@ func _jam() -> void:
 					b.go_acc = 45.0
 					b.go_max = 130.0
 		if u > 10.0:
-			var m := _due(a, "eye", u, 10.0, 1.9)
+			var m := _due(a, "eye", u, 10.0, 1.6)
 			if m >= 0:
 				for j in 3: _b(180.0 + (j - 1) * 150.0, -14.0, PI / 2.0 + (0.16 if m % 2 == 0 else -0.16), 74.0, 41)
 		if u > 13.0 and g.shots.size() > 200 and _due(a, "tide", u, 13.0, 99.0) >= 0: _tide(0.9))
-	_crew(a, "bio_dv_k", 7, 44.0, func(i, u): return Vector2(180.0 + (i - 3) * 80.0, 60.0 + absf(i - 3) * 9.0 + 5.0 * sin(u * 2.0 + i)), 0.9)
+	_crew(a, "bio_dv_k", 7, 75.0, func(i, u): return Vector2(180.0 + (i - 3) * 80.0, 60.0 + absf(i - 3) * 9.0 + 5.0 * sin(u * 2.0 + i)), 0.6)
 
 # 5. the whole screen is laid with hanging bullets, then all of them set off at once: rows apart, columns apart, then all inward on where you
 # stood, one side left open. The next field is already being laid
 func _mines() -> void:
 	var a := _act(28.0, func(a: Dictionary, u: float):
 		var up := _up(a)
-		var n := _due(a, "field", u, 1.6, 3.6 if u < 5.0 else 3.0)
+		var n := _due(a, "field", u, 1.6, 3.4 if u < 5.0 else (3.0 if u < 17.0 else 2.7))
 		if n >= 0:
 			a.mode = [0, 1, 2][n % 3] if n < 3 else [0, 2, 1, 2][n % 4]
 			a.fi = 0
-			a.set_at = u + 2.6
+			a.set_at = u + 2.45
 			a.c = Vector2(clampf(g.pos.x, 0.0, 360.0), clampf(g.pos.y, 260.0, 560.0))
 			a.open = n * 2.2 + 0.6
 		if a.has("fi") and not up.is_empty(): _field(a, u, up, 12, 10, 5)
@@ -411,7 +423,7 @@ func _field(a: Dictionary, u: float, up: Array, cols: int, rows: int, per: int) 
 		var row := rows - 1 - i / cols                 # the far rows first
 		var col := i % cols if row % 2 == 0 else cols - 1 - i % cols
 		var p := Vector2(180.0 + (col - (cols - 1) / 2.0 + (0.25 if row % 2 == 0 else -0.25)) * 500.0 / cols, 165.0 + row * 400.0 / rows)
-		if p.distance_to(g.pos) < 36.0: continue      # never on top of you
+		if p.distance_to(g.pos) < 32.0: continue      # never on top of you
 		var way := 0.0
 		var spd := 78.0
 		match int(a.mode):
@@ -420,7 +432,7 @@ func _field(a: Dictionary, u: float, up: Array, cols: int, rows: int, per: int) 
 			2:
 				way = (a.c - p).angle()
 				spd = 40.0 + 0.2 * p.distance_to(a.c)
-				if absf(wrapf(way + PI - a.open, -PI, PI)) < 0.45: way += PI
+				if absf(wrapf(way + PI - a.open, -PI, PI)) < 0.38: way += PI
 		var from: Vector2 = Vector2(up[0][1].x, up[0][1].y)
 		for q in up:
 			if absf(q[1].x - p.x) < absf(from.x - p.x): from = Vector2(q[1].x, q[1].y)
@@ -552,9 +564,9 @@ func _boss_write(a: Dictionary, u: float, mv: int, e) -> void:
 				for w in 4:
 					var o := Vector2(180.0 + (w - 1.5) * 128.0, 285.0 + 56.0 * ((w + n) % 2))
 					var lean := Vector2.from_angle(sd * 0.62)
-					for r in 2:
+					for r in (2 if u < 9.0 else 3):
 						for j in 7:
-							var q := o + lean * (j - 3) * 21.0 + Vector2(0, 24.0 * r)
+							var q := o + lean * (j - 3) * 21.0 + Vector2(0, 22.0 * r)
 							_lay(m.x, m.y, q, 2.5 + (w if sd > 0.0 else 3 - w) * 0.28, PI / 2.0 + sd * 0.62 * (1.0 if w % 2 == 0 else -0.5), 92.0, 0, 60.0, j == 3 and r == 1 and w % 2 == 1 and g.mercy_t <= 0.0)
 			pen.fan("eye", 1.7, c, 6, 0.40, 60.0, 40)
 			if u > 12.0 and g.shots.size() > 150 and _due(a, "tide", u, 14.0, 99.0) >= 0: _tide()
