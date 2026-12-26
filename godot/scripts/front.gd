@@ -38,8 +38,8 @@ const SET := {
 	"hangar": {"p": [L, 0, 1130, 0, 960, 1080, L, 1080], "r": [1560, 0, R, 0, R, 1080, 1420, 1080], "jp": ["格納庫", 1800, 60, 92, INK]},
 	"options": {"r": [L, 0, 860, 0, 580, 1080, L, 1080]},
 	"scores": {"r": [L, 0, 1010, 0, 953, 256, L, 256]},
-	"bounties": {"p": FULL, "r": [480, 0, 900, 0, 680, 1080, 260, 1080], "jp": ["賞金", 1800, 850, 96, RED]},
-	"names": {"r": FULL, "k": [1000, 0, R, 0, R, 1080, 800, 1080], "ink": ["ink_mask", 250, -20, 860], "jp": ["新記録", 1812, 750, 92, RED]}}
+	"bounties": {"p": [1040, 0, R, 0, R, 1080, 812, 1080], "jp": ["賞金", 1800, 850, 96, RED]},
+	"names": {"r": [L, 0, 1010, 0, 953, 256, L, 256]}}
 const PTS := [["Grafts", 35], ["Chain", 30], ["Survival", 35]]
 
 var g
@@ -59,9 +59,7 @@ var now := {}
 var from := {}
 var goal := {}
 var was := ""                           # the screen before this one
-var cast := {"hero": 0.0, "maro": 0.0, "wren": 0.0, "rest": 0.0, "tune": 0.0, "ace": 0.0}   # rest: the ship on bounties. tune: the ship on options. ace: the boss with three faces on the top ten
-var won := false
-var wren_x := 0.0                       # Wren's place slides between the screens he stands on
+var cast := {"hero": 0.0, "maro": 0.0, "toll": 0.0, "rest": 0.0, "tune": 0.0, "ace": 0.0}   # rest: the boss from below on bounties. toll: her profile and the bell on the names. tune: the ship on options. ace: the boss with three faces on the top ten
 var inks := []                          # the drawing going out: [name, x, y, w]
 var gun := -1
 var gun_t := 9.0
@@ -82,7 +80,7 @@ func _init(game) -> void:
 	g = game
 	h = g.hud
 	for n in ["ink_scream", "ink_mask", "new_maro_soft", "new_wren_full", "new_wren_win", "new_wren_hurt", "new_maro_glare", "new_maro_afraid", "new_maro_radio", "boss_faces", "mark_graft", "hero_ship", "hero_light", "hero_heart", "hero_charge",
-		"new_maro_full", "new_maro_hangar", "ink_spire", "ink_heart", "ship_climb", "ship_climb_glow", "ship_adrift", "ship_adrift_l", "ship_adrift_r", "ship_hang", "ship_close"]: art[n] = load("res://art/ui/front/%s.webp" % n)
+		"new_maro_full", "new_maro_hangar", "ink_spire", "ink_heart", "ship_climb", "ship_climb_glow", "boss_giant", "boss_profile", "boss_bell", "boss_broken", "ship_close"]: art[n] = load("res://art/ui/front/%s.webp" % n)
 	for c in LATE: now[c] = left[c].duplicate() if left.has(c) else OFF_L.duplicate()
 	now.g = FULL.duplicate()
 
@@ -112,10 +110,9 @@ func step(dt: float) -> void:
 	if w == "pause" or w == "title" or w == "continue": row_k = lerpf(row_k, float(g.menus.row), 1.0 - exp(-dt * 20.0))
 	_sheets()
 	for c in cast:
-		var on: bool = at in {"hero": ["boot", "title"], "maro": ["hangar"], "wren": ["names"], "rest": ["bounties"],
+		var on: bool = at in {"hero": ["boot", "title"], "maro": ["hangar"], "toll": ["names"], "rest": ["bounties"],
 			"tune": ["options"], "ace": ["scores"]}[c]
-		cast[c] = move_toward(cast[c], 1.0 if on else 0.0, dt / ((1.3 if c == "ace" else 0.6) if on else (0.2 if c in ["tune", "ace"] else 0.4)))   # those two stand where the title's rows come back
-	wren_x = lerpf(wren_x, 380.0 if at == "bounties" else (430.0 if at == "names" else wren_x), 1.0 - exp(-dt * 9.0))
+		cast[c] = move_toward(cast[c], 1.0 if on else 0.0, dt / ((1.3 if c in ["ace", "toll"] else 0.6) if on else (0.2 if c in ["tune", "ace"] else 0.4)))   # those two stand where the title's rows come back
 	if at == "": return
 	gun_t += dt
 	if g.menus.weapon != gun:
@@ -145,15 +142,12 @@ func _turn(w: String) -> void:
 	was = at
 	at = w
 	t = 0.0
-	if w == "names": won = true
-	elif w == "bounties": won = false
 	if g.menus != null:
 		row_k = g.menus.row
 		row0 = g.menus.row
 	if was == "results" or was == "continue":      # those two draw their own red sheet; carry on from it
 		now = {"g": FULL.duplicate(), "r": FULL.duplicate(), "p": OFF_L.duplicate(),
 			"k": [1130, 0, R, 0, R, 1080, 930, 1080] if was == "results" else OFF_R.duplicate()}
-	elif cast.wren <= 0.0: wren_x = 380.0 if w == "bounties" else 430.0
 	# a sheet comes in from the side it will lie on, and leaves by the side it lies nearest
 	goal = {}
 	for c in LATE:
@@ -210,6 +204,8 @@ func draw(node: CanvasItem, win: Vector2, field: Rect2) -> void:
 func _covers() -> void:
 	_lay("g", INK)
 	if cast.ace > 0.0: _boss(cast.ace)
+	if cast.rest > 0.0: _giant(cast.rest)
+	if cast.toll > 0.0: _toll(cast.toll)
 	if at == "hangar" or was == "hangar" and t < 0.5: _show()
 	for c in [["p", PAPER], ["r", RED], ["k", INK]]: _lay(c[0], c[1])
 	if cast.tune > 0.0: _close(1.0 - _out(cast.tune))
@@ -222,17 +218,6 @@ func _covers() -> void:
 		else: _ink([ink[0], ink[1] + 160.0 * (1.0 - _out((t - 0.11) / 0.5)), ink[2], ink[3]], 0.0, _io((t - 0.11) / 0.5))
 	if cast.hero > 0.0: _hero()
 	if cast.maro > 0.0: _pic("new_maro_hangar", 1330.0 + 900.0 * (1.0 - _out(cast.maro)), 104, 520)
-	if cast.rest > 0.0:                                      # it hangs from its cables, let down from above
-		var ry := 196.0 - 1300.0 * (1.0 - _out(cast.rest))
-		for q in [[238, -41], [313, 32], [379, 0], [445, -31], [524, 46]]:       # the cables run on past the top of the drawing
-			var bx := 316.0 + float(q[0]) / 756.0 * 520.0
-			h._poly([[bx - 1.8 + q[1], ry - 240.0], [bx + 1.8 + q[1], ry - 240.0], [bx + 1.8, ry + 2.0], [bx - 1.8, ry + 2.0]], INK)
-		_pic("ship_hang", 316.0, ry, 520)
-	if cast.wren > 0.0:
-		var wy := 250.0
-		var wx := (-1.0 if at in ["", "pause"] or was == "pause" else 1.0) * 1500.0 * (1.0 - _out(cast.wren))
-		if won: _pic("new_wren_win", wren_x - 14.0 + wx, wy, 560)       # after a win he stands in his winning pose
-		else: _pic("new_wren_full", wren_x - 122.0 + wx, wy, 670)
 	if was == "results" and t < 0.35: _climb(-_io(t / 0.35))
 	h._grain(Rect2(0, 0, 9000, 1080.0 * h.k), Color(1, 1, 1, 0.045))
 	# the words: the last screen's go at once, this one's come in as the sheets land
@@ -482,25 +467,47 @@ func _boss(k: float) -> void:
 	var w := 1466.0 * (1.03 + 0.012 * sin(g.title_t * 0.3))
 	_pic("boss_faces", 1485.0 - w * 0.488 + 70.0 * (1.0 - _out(k)), 540.0 - w * 0.3765 + cos(g.title_t * 0.23) * 4.0, w, Color(lit, lit, lit, minf(1.0, k * 5.0)))
 
+# the boss as a wanted thing, seen from the ground, on the bounties. It leans in from the left; the paper covers its far side
+func _giant(k: float) -> void:
+	var u := _out(k)
+	var w := 1553.0 * (1.02 + 0.010 * sin(g.title_t * 0.3))
+	h._poly([[-900 - 700.0 * (1.0 - u), 0], [200 - 700.0 * (1.0 - u), 0], [200 - 700.0 * (1.0 - u), 1080], [-900 - 700.0 * (1.0 - u), 1080]], RED)      # past the picture, on a very wide screen
+	_pic("boss_giant", -30.0 - 700.0 * (1.0 - u), 540.0 - w * 0.3553 + cos(g.title_t * 0.23) * 4.0, w)
+
+# her profile and the bell, while you leave your name. The bell stirs on its chain, and swings when a letter turns
+func _toll(k: float) -> void:
+	var lit := _io((k - 0.15) / 0.85)
+	var c := Color(lit, lit, lit, minf(1.0, k * 5.0))
+	var x := 822.0 + 70.0 * (1.0 - _out(k))
+	_pic("boss_profile", x, -12.0, 1261, c)
+	var kick := 0.0
+	for i in 3: kick += exp(-nm_t[i] * 1.6) * sin(nm_t[i] * 5.0) * nm_d[i]
+	var p: Vector2 = h._at(x + 69.0, -12.0)
+	h.ci.draw_set_transform_matrix(Transform2D(0.012 * sin(g.title_t * 1.7) + 0.05 * clampf(kick, -1.0, 1.0), p))
+	var tx: Texture2D = art.boss_bell
+	var s: float = 0.73 * h.k
+	h.ci.draw_texture_rect(tx, Rect2(Vector2(-74.0, 0) * s, tx.get_size() * s), false, c)
+	h.ci.draw_set_transform_matrix(Transform2D.IDENTITY)
+
 func _bounties(u: float) -> void:
 	var a := _ramp(u, 0.18)
-	_ln("BOUNTIES", 120 - (1.0 - _out(a)) * 80.0, 216, 172, Color(INK, a))
+	_ln("BOUNTIES", 100 - (1.0 - _out(a)) * 80.0, 196, 156, Color(PAPER, a), 0, 8.0)
 	var n: int = g.menus.bounties.stars()
-	_wrap("%s of five met on this contract." % ["None", "One", "Two", "Three", "Four", "All"][n] if n < 5 else "All five met on this contract.", 124, 340, 36, 250, Color(INK, a * 0.75))
+	_wrap("%s of five met on this contract." % ["None", "One", "Two", "Three", "Four", "All"][n] if n < 5 else "All five met on this contract.", 1082, 836, 34, 700, Color(INK, a * 0.75))
 	var y := 110.0
 	for i in g.menus.bounties.GOALS.size():
 		var q: Dictionary = g.menus.bounties.GOALS[i]
 		var ra := _ramp(u, 0.2 + i * 0.05)
 		var sx := (1.0 - _out(ra)) * 120.0
 		var on: bool = g.menus.bounties.has(q.id)
-		_star(926 + sx, y + 62, 24.0 * _out(ra), on, Color(RED, ra * al))
-		_tx(h.big, q.name, 976 + sx, y + 60, 46, Color(INK, ra))
-		_tx(body, q.desc, 976 + sx, y + 94, 26, Color(INK, ra * 0.75))
+		_star(1032 + sx, y + 62, 24.0 * _out(ra), on, Color(RED, ra * al))
+		_tx(h.big, q.name, 1082 + sx, y + 60, 46, Color(INK, ra))
+		_tx(body, q.desc, 1082 + sx, y + 94, 26, Color(INK, ra * 0.75))
 		var pr: String = g.menus.bounties.progress(g, q.id)
 		_tx(h.big, "Met" if on else (_nice(pr).replace("/", "of").replace(" wiped", "") if pr != "" and not pr.begins_with("inside") else "Not yet"), 1780 + sx, y + 58, 34, Color(RED, ra), 2)
-		h._box(900, y + 128, 880, 1.5, Color(INK, 0.22 * ra * al))
+		h._box(1008, y + 128, 772, 1.5, Color(INK, 0.22 * ra * al))
 		y += 130.0
-	_foot(120, [["Esc", "B", "Back"]], INK, _ramp(u, 0.4))
+	_foot(1082, [["Esc", "B", "Back"]], INK, _ramp(u, 0.4))
 
 func _star(x: float, y: float, s: float, on: bool, c: Color) -> void:
 	if s < 2.0: return
@@ -515,22 +522,21 @@ func _names(u: float) -> void:
 	if nm.is_empty(): return
 	var a := _ramp(u, 0.18)
 	var sx := (1.0 - _out(a)) * -80.0
-	_ln("NEW HIGH", 132 + sx, 216, 172, Color(PAPER, a), 0, 8.0)
-	_ln("SCORE", 116 + sx, 388, 172, Color(PAPER, a), 0, 8.0)
-	h._num(h.commas(nm.s), 1010, 246, 150, Color(PAPER, a * al))
+	_ln("NEW HIGH SCORE", 120 + sx, 178, 128, Color(PAPER, a))
+	h._num(h.commas(nm.s), 124, 420, 116, Color(PAPER, a * al))
 	for i in 3:
-		var x := 1010.0 + i * 240.0
+		var x := 124.0 + i * 228.0
 		var on: bool = i == int(nm.i)
 		var ra := _ramp(u, 0.26 + i * 0.05)
 		var c := Color(PAPER, ra * al * (1.0 if on else 0.42))
 		var slide: float = (1.0 - _out(nm_t[i] / 0.18)) * 70.0 * nm_d[i]
-		_tx(h.big, g.menus.NAME_CH[nm.ch[i]], x + 105.0, 660.0 + slide, 276, Color(c, c.a * _ramp(nm_t[i], 0.0, 0.1)), 1)
-		h._box(x, 700, 211, 12, Color(RED if on else PAPER, c.a if on else c.a * 0.6))
+		_tx(h.big, g.menus.NAME_CH[nm.ch[i]], x + 98.0, 778.0 + slide, 250, Color(c, c.a * _ramp(nm_t[i], 0.0, 0.1)), 1)
+		h._box(x, 812, 196, 12, Color(RED if on else PAPER, c.a if on else c.a * 0.6))
 		var bob := 5.0 * sin(t * 6.0) if on else 0.0
-		_tri(x + 105, 342 - bob, 18, 0, -1, c)
-		_tri(x + 105, 772 + bob, 18, 0, 1, c)
-	_foot(1010, [["ud", "ud", "Letter"], ["lr", "lr", "Move"], ["Enter", "A", "Keep" if int(nm.i) == 2 or Input.get_connected_joypads().is_empty() else "Next"]], PAPER, _ramp(u, 0.4))
-	if Input.get_connected_joypads().is_empty(): _tx(body, "Or just type your three letters", 1010, 958, 28, Color(PAPER, _ramp(u, 0.4) * 0.75))
+		_tri(x + 98, 494 - bob, 18, 0, -1, c)
+		_tri(x + 98, 876 + bob, 18, 0, 1, c)
+	_foot(124, [["ud", "ud", "Letter"], ["lr", "lr", "Move"], ["Enter", "A", "Keep" if int(nm.i) == 2 or Input.get_connected_joypads().is_empty() else "Next"]], PAPER, _ramp(u, 0.4))
+	if Input.get_connected_joypads().is_empty(): _tx(body, "Or just type your three letters", 124, 958, 28, Color(PAPER, _ramp(u, 0.4) * 0.75))
 
 func _wrap(s: String, x: float, y: float, size: float, w: float, c: Color) -> void:
 	var line := ""
@@ -659,13 +665,11 @@ func _continue() -> void:
 	var left := maxf(0.0, 9.8 - g.over_t)
 	var n := maxi(0, 9 - int(g.over_t))
 	var beat: float = 1.0 - fmod(maxf(0.0, g.over_t), 1.0)       # 1 as each number lands
-	# the count stands behind the dead ship, as large as the screen; the ship and its two torn feathers drift apart
-	_lean(str(n), 1120, 1010 + 30.0 * pow(beat, 6.0), 1130.0 * (1.0 + 0.05 * pow(beat, 6.0)), Color(INK, a), 1)
+	# the count, then the boss you nearly had: torn open, sinking slowly, and smiling
+	_lean(str(n), 690, 800 + 16.0 * pow(beat, 6.0), 640.0 * (1.0 + 0.06 * pow(beat, 6.0)), Color(INK, a), 1)
 	var wx := (1.0 - _out((t - 0.3) / 0.6)) * 900.0
 	var d: float = g.over_t
-	_spin("ship_adrift", 1352.0 + wx - d * 2.0, 420.0 + d * 1.5, 838.0, -0.03 + d * 0.006)
-	_spin("ship_adrift_l", 1352.0 + wx * 1.3 - d * 5.0, 902.0 + d * 4.0, 384.0, 0.04 - d * 0.018)
-	_spin("ship_adrift_r", 1700.0 + wx * 1.5 + d * 4.0, 862.0 + d * 3.0, 190.0, -0.04 + d * 0.022)
+	_spin("boss_broken", 1348.0 + maxf(0.0, h.o.x / h.k) + wx - d * 1.5, 536.0 + d * 1.6, 1424.0, -0.006 + d * 0.0022)
 	h._grain(Rect2(0, 0, 9000, 1080.0 * h.k), Color(1, 1, 1, 0.05))
 	_lean("CONTINUE?", 132 + (1.0 - a) * -80.0, 212, 172, Color(PAPER, a), 0, 8.0)
 	h._txt(body, "Your score starts again", 132, 338, 34, Color(PAPER, a))
