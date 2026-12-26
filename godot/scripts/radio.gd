@@ -3,6 +3,7 @@ extends RefCounted
 # film: say(id) runs over the flight and never stops it; scene(id) is a black screen with a heartbeat, before and after the flight.
 # The words live in data/radio.json. Each exchange is heard once a run. STORY OFF in the options silences all of it.
 const COLS := {"wren": Color8(240, 234, 222), "maro": Color8(214, 190, 255), "pay": Color8(255, 212, 120)}
+const FLIGHT_Y := {"wren": 480.0, "maro": 190.0, "pay": 300.0}      # with no side panels: she speaks from above, he from below
 const BEAT := 1.3                      # s from one heartbeat to the next: a man at rest, 46 a minute
 const DUB := 0.32                      # the second half of a beat comes this long after the first (as recorded)
 
@@ -55,7 +56,6 @@ func tick(dt: float) -> void:
 		return
 	cur = lines.pop_front()
 	cur_t = 0.0
-	high = 1.0 if g.pos.y > 505.0 else 0.0      # it takes its place as a line begins and stays there, so no line slides about
 	_click(cur)
 
 func _click(l: Array) -> void:
@@ -130,12 +130,12 @@ func _two(s: String) -> PackedStringArray:
 			if s[i] == " " and absi(i * 2 - s.length()) < absi(at * 2 - s.length()): at = i
 	return [s.left(at), s.substr(at + 1)] if at > 0 else [s]
 
-# over the flight, under every enemy bullet. Low on the screen, or high while the ship is down there
-var high := 0.0
+# over the flight, under every enemy bullet. Each voice always has the same place (Pat, Dec 26)
 func draw_flight() -> void:
 	if cur.is_empty() or on(): return
+	if cur[0] != "pay" and g.hud != null and g.hud.wide: return      # with the side panels up each voice has its own strip there (front.gd _voice)
 	g.draw_set_transform(Vector2.ZERO, 0.0, Vector2(0.5, 0.5))
-	_sub(g, cur, cur_t, Vector2(g.W, 2.0 * lerpf(590.0, 442.0, high)), 42.0, 1.0, g.W * 2.0 - 60.0)
+	_sub(g, cur, cur_t, Vector2(g.W, 2.0 * FLIGHT_Y.get(cur[0], 300.0)), 42.0, 1.0, g.W * 2.0 - 60.0)
 	g.draw_set_transform(Vector2.ZERO)
 
 # black, a low red light that comes and goes with the heart. r: the whole picture; one: a 1080th of its height
