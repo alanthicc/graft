@@ -33,8 +33,8 @@ const OFF_R := [3450, 0, 5600, 0, 5400, 1080, 3150, 1080]
 const FULL := [L, 0, R, 0, R, 1080, L, 1080]
 const LATE := {"g": 0.0, "r": 0.0, "p": 0.04, "k": 0.09}
 const SET := {
-	"boot": {"ink": ["ink_spire", -140, -60, 2160]},
-	"title": {"r": [L, 0, 1230, 0, 880, 1080, L, 1080], "ink": ["ink_spire", -140, -60, 2160]},
+	"boot": {"ink": ["ink_column", 294, -2, 1549]},
+	"title": {"r": [L, 0, 1230, 0, 880, 1080, L, 1080], "ink": ["ink_column", 294, -2, 1549]},
 	"hangar": {"p": [L, 0, 1130, 0, 960, 1080, L, 1080], "r": [1560, 0, R, 0, R, 1080, 1420, 1080], "jp": ["格納庫", 1800, 60, 92, INK]},
 	"options": {"r": [L, 0, 1010, 0, 965, 204, L, 204]},
 	"scores": {"r": [L, 0, 1010, 0, 953, 256, L, 256]},
@@ -87,7 +87,7 @@ func _init(game) -> void:
 	g = game
 	h = g.hud
 	for n in ["ink_scream", "ink_mask", "new_wren_full", "new_wren_win", "new_wren_hurt", "new_maro_glare", "new_maro_afraid", "new_maro_radio", "boss_faces", "mark_graft", "hero_ship", "hero_light", "hero_heart", "hero_charge",
-		"new_maro_full", "new_maro_hangar", "ink_spire", "ink_heart", "ship_climb", "ship_climb_glow", "boss_giant", "boss_profile", "boss_bell", "boss_broken", "lancer", "fallen", "fallen_band", "wren_standing", "wren_eye", "wren_alone", "maro_hand", "maro_lens", "maro_floor"]: art[n] = load("res://art/ui/front/%s.webp" % n)
+		"new_maro_full", "new_maro_hangar", "ink_column", "ink_heart", "ship_climb", "ship_climb_glow", "boss_giant", "boss_profile", "boss_bell", "boss_broken", "lancer", "fallen", "fallen_band", "wren_standing", "wren_eye", "wren_alone", "maro_hand", "maro_lens", "maro_floor"]: art[n] = load("res://art/ui/front/%s.webp" % n)
 	for c in LATE: now[c] = left[c].duplicate() if left.has(c) else OFF_L.duplicate()
 	now.g = FULL.duplicate()
 
