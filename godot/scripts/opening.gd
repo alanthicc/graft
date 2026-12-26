@@ -1,10 +1,11 @@
 extends RefCounted
 # High Orbit's opening (Pat, Dec 26: "very nice, lets batch it for the next build"): close-ups in the dark under the lines of
 # scene_open in data/radio.json. The red veins climb Wren's neck while Maro says it will fade. Every picture is a pair, lo and hi:
-# the light between beats and the light on the beat, and radio.beat_k() mixes them, so picture and heartbeat cannot drift apart.
+# the light between beats and the light on the beat, and radio.glow_k() mixes them, so picture and heartbeat cannot drift apart.
 # The pictures follow the LINE, not a clock, so pressing release to move on stays in step.
 const SHOT := ["neck", "neck", "face", "face", "maro", "far", "heart", "heart", "face", "close", "close"]      # one for each line of scene_open
 const EYE := {"neck": 0.56, "face": 0.42, "far": 0.42, "maro": 0.36, "close": 0.36, "heart": 0.5}      # what a narrow window keeps in view
+const GLOW := {"neck": 0.32, "face": 0.32, "far": 0.32, "heart": 0.75}      # how much of the bright picture a beat may show (Pat: "more subtle")
 const STAGES := 6                      # the veins, from the chest up to the jaw
 const CLIMB := 4.6                     # s for the whole climb
 
@@ -28,7 +29,7 @@ func draw(ci: CanvasItem, r: Rect2, line: int, all: float, lt: float, beat: floa
 	if was < 0 or line < was or SHOT[was] != s: t0 = all - lt
 	was = line
 	var t := all - t0
-	beat = clampf(beat, 0.0, 1.0)
+	beat = clampf(beat, 0.0, 1.0) * float(GLOW.get(s, 1.0))
 	# fill the window, cut the sides if it is narrow, and push in slowly
 	var full := Vector2(1920, 1080)
 	var sz := full
