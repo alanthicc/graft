@@ -47,7 +47,7 @@ var h                                   # hud.gd: its fonts and drawing helpers
 var jp: Font = load("res://art/ui/front/dela_menus.ttf")
 # A screen can own a small collection of pictures that take turns, never the same one twice in a row (Pat, Dec 26: "curated per menu
 # screen ... a collection that rotates per menu"). Only pictures that share the screen's mood belong in its list.
-const TURNS := {"results": ["fallen", "standing"], "pause": ["eye", "maro"]}
+const TURNS := {"results": ["fallen", "standing"], "pause": ["eye", "maro"], "continue": ["boss", "alone"]}
 var shown := {}                         # the picture each of those screens has up
 var body: Font = load("res://art/ui/chakra_petch.ttf")
 var art := {}
@@ -87,7 +87,7 @@ func _init(game) -> void:
 	g = game
 	h = g.hud
 	for n in ["ink_scream", "ink_mask", "new_maro_soft", "new_wren_full", "new_wren_win", "new_wren_hurt", "new_maro_glare", "new_maro_afraid", "new_maro_radio", "boss_faces", "mark_graft", "hero_ship", "hero_light", "hero_heart", "hero_charge",
-		"new_maro_full", "new_maro_hangar", "ink_spire", "ink_heart", "ship_climb", "ship_climb_glow", "boss_giant", "boss_profile", "boss_bell", "boss_broken", "lancer", "fallen", "fallen_band", "wren_standing", "wren_eye"]: art[n] = load("res://art/ui/front/%s.webp" % n)
+		"new_maro_full", "new_maro_hangar", "ink_spire", "ink_heart", "ship_climb", "ship_climb_glow", "boss_giant", "boss_profile", "boss_bell", "boss_broken", "lancer", "fallen", "fallen_band", "wren_standing", "wren_eye", "wren_alone"]: art[n] = load("res://art/ui/front/%s.webp" % n)
 	for c in LATE: now[c] = left[c].duplicate() if left.has(c) else OFF_L.duplicate()
 	now.g = FULL.duplicate()
 
@@ -159,6 +159,7 @@ func _turn(w: String) -> void:
 		row0 = g.menus.row
 	if was == "results" or was == "continue":      # those two draw their own red sheet; carry on from it
 		now = {"g": FULL.duplicate(), "r": FULL.duplicate(), "p": OFF_L.duplicate(), "k": OFF_R.duplicate()}
+		if was == "continue" and shown.get("continue", "") == "alone": now["r"] = OFF_R.duplicate()
 		if was == "results": now["r" if shown.results == "fallen" else "k"] = [L, 0, 900, 0, 700, 1080, L, 1080]
 	# a sheet comes in from the side it will lie on, and leaves by the side it lies nearest
 	goal = {}
@@ -686,17 +687,22 @@ func _rail(u: float) -> float: return 116.0 + 44.0 * pow(absf(u - 0.5) * 2.0, 2.
 # ---------------------------------------------------------------- continue: nine seconds, counted in the mouth
 func _continue() -> void:
 	var e := _io(t / 0.45)
-	_sheet([[-900, 0], [2900, 0], [2900, 1080], [-1100, 1080]], RED, (e - 1.0) * 3900.0)
+	var alone: bool = shown.get("continue", "boss") == "alone"
+	_sheet([[-900, 0], [2900, 0], [2900, 1080], [-1100, 1080]], INK if alone else RED, (e - 1.0) * 3900.0)
 	if e < 0.6: return
 	var a := clampf((t - 0.28) / 0.15, 0.0, 1.0)
 	var left := maxf(0.0, 9.8 - g.over_t)
 	var n := maxi(0, 9 - int(g.over_t))
 	var beat: float = 1.0 - fmod(maxf(0.0, g.over_t), 1.0)       # 1 as each number lands
 	# the count, then the boss you nearly had: torn open, sinking slowly, and smiling
-	_lean(str(n), 690, 800 + 16.0 * pow(beat, 6.0), 640.0 * (1.0 + 0.06 * pow(beat, 6.0)), Color(INK, a), 1)
+	_lean(str(n), 690, 800 + 16.0 * pow(beat, 6.0), 640.0 * (1.0 + 0.06 * pow(beat, 6.0)), Color(RED if alone else INK, a), 1)
 	var wx := (1.0 - _out((t - 0.3) / 0.6)) * 900.0
 	var d: float = g.over_t
-	_spin("boss_broken", 1348.0 + maxf(0.0, h.o.x / h.k) + wx - d * 1.5, 536.0 + d * 1.6, 1424.0, -0.006 + d * 0.0022)
+	if alone:      # or Wren by himself, holding it down. The light on him goes as the count does
+		var lit := _io((t - 0.35) / 0.9) * lerpf(1.0, 0.42, clampf(d / 9.8, 0.0, 1.0))
+		var pw := 1449.0 * (1.0 + 0.004 * d)
+		_pic("wren_alone", 2240.0 - pw + 0.55 * (pw - 1449.0), 540.0 - pw * 0.3728, pw, Color(lit, lit, lit))
+	else: _spin("boss_broken", 1348.0 + maxf(0.0, h.o.x / h.k) + wx - d * 1.5, 536.0 + d * 1.6, 1424.0, -0.006 + d * 0.0022)
 	h._grain(Rect2(0, 0, 9000, 1080.0 * h.k), Color(1, 1, 1, 0.05))
 	_lean("CONTINUE?", 132 + (1.0 - a) * -80.0, 212, 172, Color(PAPER, a), 0, 8.0)
 	h._txt(body, "Your score starts again", 132, 338, 34, Color(PAPER, a))
@@ -710,8 +716,8 @@ func _continue() -> void:
 		_lean(str(g.menus.OVER_ROWS[i]), 190, y, size, Color(PAPER, a * lerpf(0.8, 1.0, on)), 0, lerpf(5.0, 7.0, on))
 		if on > 0.5 and g.over_t > 0.8: _press("Press release", 192, y + 42, Color(PAPER, on * 2.0 - 1.0))
 		if i == 0: y += lerpf(108.0, 142.0, on)
-	_diamond(150, 626.0 - 30.0 + row_k * 108.0, 17.0 * a, INK)
-	h._box(190, 800, 330, 8, Color(INK, a))
+	_diamond(150, 626.0 - 30.0 + row_k * 108.0, 17.0 * a, RED if alone else INK)
+	h._box(190, 800, 330, 8, Color(PAPER, 0.2 * a) if alone else Color(INK, a))
 	h._box(190, 800, 330.0 * clampf(left / 9.8, 0.0, 1.0), 8, Color(PAPER, a))
 
 # ---------------------------------------------------------------- stage clear
