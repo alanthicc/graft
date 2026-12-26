@@ -691,12 +691,76 @@ const SWAY := {
 	"cloth_right": [144, 196, 169, 181, 7.0, 27.0, 3.2, 1.7, 1.02, 2.1],
 	"trinket_left": [98, 161, 71, 81, 6.0, 52.0, 2.0, 0.9, 1.7, 1.0],
 	"trinket_right": [98, 199, 166, 181, 7.0, 40.0, 1.8, 1.0, 1.45, 3.6],
-	"hair_left": [98, 184, 103, 126, 4.0, 22.0, 4.2, 1.2, 0.85, 0.6],
-	"hair_right": [98, 184, 126, 149, 4.0, 20.0, 4.0, 1.2, 0.78, 2.9],
 }
 var sway := {}                   # key -> [middle, its speed, tip, its speed], px at full length
 var sway_vx := 0.0               # the hull's sideways speed, smoothed so the damage shudder does not rattle them
 var sway_x := 1.0e9
+
+# Her hair (Pat, Dec 26: "move in a more natural way"). Each side is a hanging chain: every link follows the one above it a little late, so
+# a turn of the head runs down it and flicks out at the tip. The wind of her flight sends slow ripples down it that never repeat. The
+# painted lock is parted into strands, each with its own delay, over a dark copy of itself so no gap opens between them.
+const HAIR := {"hair_left": [98, 184, 103, 126, 0.0, 1.0], "hair_right": [98, 184, 126, 149, 2.3, -1.0]}      # root row, last row, left, right, phase, which way is outward from the face (-x: 1)
+const HAIR_N := 9                # links
+const STRANDS := [[0.0, 0.30, 0.55], [0.30, 0.55, 0.0], [0.55, 0.78, 0.32], [0.78, 1.0, 0.8]]      # from, to (of the lock's width), delay
+var hair_x := {}                 # key -> each link's offset, px
+var hair_v := {}
+
+func _hair_tick(dt: float) -> void:
+	for k in HAIR:
+		if not hair_x.has(k):
+			hair_x[k] = PackedFloat32Array(); hair_x[k].resize(HAIR_N)
+			hair_v[k] = PackedFloat32Array(); hair_v[k].resize(HAIR_N)
+		var x: PackedFloat32Array = hair_x[k]
+		var v: PackedFloat32Array = hair_v[k]
+		# It falls the way she leans (Pat, Dec 26: it "should move to the side with it"): her roll is its down, and it gets there a little
+		# after her. Her sideways speed no longer drags it back across her face
+		var fall := clampf(lean / LEAN_MAX, -1.0, 1.0)
+		for i in range(1, HAIR_N):
+			var u := float(i) / (HAIR_N - 1)
+			var up := x[i - 1] + fall * 2.6 * u + _wind(k, u, 0.0) * 0.5      # hangs from the link above, blown back by the flight
+			v[i] += ((up - x[i]) * lerpf(190.0, 90.0, u) - v[i] * lerpf(15.0, 8.5, u)) * dt
+			x[i] += v[i] * dt
+		hair_x[k] = x
+		hair_v[k] = v
+
+# ripples running down the lock: two of them, slow and slower, so it never loops
+func _wind(k: String, u: float, late: float) -> float:
+	var ph: float = HAIR[k][4]
+	var c := clock - late
+	var gust := 0.65 + 0.35 * sin(c * 0.43 + ph * 1.7)
+	return gust * u * (1.5 * sin(c * 2.1 - u * 3.6 + ph) + 0.8 * sin(c * 3.4 - u * 6.0 + ph * 2.0))
+
+func _hair_draw(tl: Vector2) -> void:
+	for k in HAIR:
+		var p: Array = HAIR[k]
+		var t2: Texture2D = g.lt("bio_sw_" + k)
+		if t2 == null or not hair_x.has(k): continue
+		var x: PackedFloat32Array = hair_x[k]
+		var w: float = p[3] - p[2] + 1
+		var ln: float = p[1] - p[0]
+		var head_at := _slide(126.1, 134.0)      # it goes with her head as one, all the way down
+		for s in range(-1, STRANDS.size()):
+			var a: int = p[0]
+			var off := 0.0
+			for y in range(int(p[0]), int(p[1]) + 2):
+				var u: float = minf(1.0, (y - p[0]) / ln)
+				var f := u * (HAIR_N - 1)
+				var i := mini(int(f), HAIR_N - 2)
+				var o := lerpf(x[i], x[i + 1], f - i)
+				if s >= 0:                      # below the ear the strands come apart: each is the lock a moment ago, and fans a little
+					var part := smoothstep(0.35, 1.0, u)
+					o += part * (_wind(k, u, STRANDS[s][2]) - _wind(k, u, 0.0)) * 0.9
+				var out: float = o * -p[5]      # outward is free, across the face it stops short
+				var lim := lerpf(0.0, 13.0, smoothstep(0.5, 0.95, u))      # never over the face; under the chin it may swing in
+				if out < -lim: o = lim * p[5]
+				o = round(o) + head_at
+				if y <= int(p[1]) and o == off: continue
+				if y > a:
+					var x0 := 0.0 if s < 0 else roundf(w * STRANDS[s][0])
+					var x1 := w if s < 0 else roundf(w * STRANDS[s][1])
+					g.draw_texture_rect_region(t2, Rect2(tl + Vector2(p[2] + x0 + off, a), Vector2(x1 - x0, y - a)), Rect2(p[2] + x0, a, x1 - x0, y - a), Color(0.55, 0.55, 0.6) if s < 0 else Color.WHITE)
+				a = y
+				off = o
 
 func _swaying() -> bool:
 	return true      # dying too: her hair and cloth do not go stiff, and the hair stays in front of the broken face
@@ -707,6 +771,7 @@ func _sway_tick(dt: float) -> void:
 	var v: float = clampf((e.x - sway_x) / dt, -160.0, 160.0)
 	sway_x = e.x
 	sway_vx += (v - sway_vx) * minf(1.0, dt * 9.0)
+	_hair_tick(dt)
 	for k in SWAY:
 		var p: Array = SWAY[k]
 		if not sway.has(k): sway[k] = [0.0, 0.0, 0.0, 0.0]
@@ -726,19 +791,17 @@ func _sway_draw(c: Vector2) -> void:
 		if t2 == null: continue
 		var w: float = p[3] - p[2] + 1
 		var tx: float = _slide((p[2] + p[3]) / 2.0, p[0])      # it hangs from its root, wherever the bank has taken that
-		var hair: bool = k.begins_with("hair")      # the hair lies against the center face and turns with her, all the way down
-		var root := tx
 		var ln: float = p[1] - p[0]
 		var a: int = p[0]
 		var off := 0.0
 		for y in range(int(p[0]), int(p[1]) + 2):
 			var u: float = (y - p[0]) / ln
 			var o: float = round(clampf(u * u * (q[0] * 1.35 * (1.0 - u) + q[2] * u) + u * (1.0 - u) * q[0] * 0.6, -p[4] - 3.0, p[4] + 3.0))
-			if hair and pose != 0: o += _slide(126.1, clampf(y, p[0], 160.0)) - root
 			if y <= int(p[1]) and o == off: continue
 			if y > a: g.draw_texture_rect_region(t2, Rect2(tl + Vector2(p[2] + off + tx, a), Vector2(w, y - a)), Rect2(p[2], a, w, y - a))
 			a = y
 			off = o
+	_hair_draw(tl)
 
 # Embers (Pat's note Dec 21 7:29 PM, approved 7:45 PM): a socket whose gun is gone is a churning molten pool that
 # drips. Looks only: own dice, under the
