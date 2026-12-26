@@ -5,8 +5,9 @@
 2. under(): the side painting turned back to each pose and laid UNDER the hull. Nothing of it shows when she is level. Bone, faces and arms are
    taken out of it, because the hull drawn over it brings its own; the colours are fitted to the game's.
 (the three pictures are kept in the project files, ossuary-banking/side-art/tool-input)
-usage: python3 tools/godot/ossuary_depth.py <folder with F.png (front), R.png, L.png, all 1254 square>; then ossuary_bank.py and its mesh step
-writes tools/godot/ossuary_depth.npz and godot/art/side/ossuary_{l,r}N.png"""
+usage: python3 tools/godot/ossuary_depth.py <folder with F.png (front), R.png, L.png, all 1254 square>; then ossuary_bank.py and its mesh step,
+then ossuary_flank.py <same folder>
+writes tools/godot/ossuary_depth.npz, and side_*.png into the folder"""
 import os, sys
 import cv2, numpy as np
 from scipy.interpolate import RBFInterpolator
@@ -103,7 +104,6 @@ def under(s,n,deg):
 if __name__=='__main__':
     for n in 'RL': build(n)
     np.savez_compressed(f'{HERE}/ossuary_depth.npz',**{n:np.round(depth(n)*8).astype('i2') for n in 'RL'})
-    os.makedirs(f'{ART}/side',exist_ok=True)
     for n in 'RL':
         s=side(n)
-        for p in range(1,POSES+1): cv2.imwrite(f'{ART}/side/ossuary_{"r" if n=="L" else "l"}{p}.png',under(s,n,p))
+        for p in range(1,POSES+1): cv2.imwrite(f'{T}/side_{"r" if n=="L" else "l"}{p}.png',under(s,n,p))

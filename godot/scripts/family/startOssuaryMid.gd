@@ -124,8 +124,9 @@ var arm_lean := 0.0                    # the cannon arms hang behind the roll
 
 func _bank_tick(dt: float) -> void:
 	if dt <= 0.0: return
-	var want: float = (glide * LEAN_MAX + 1.4 * sin(clock * 0.8)) if phase == "fight" and die_t < 0.0 else 0.0      # never quite still
-	const W0 := 4.0                    # critically damped: it eases in and out and never swings past
+	var want: float = (glide * LEAN_MAX + 1.4 * sin(clock * 0.8)) if phase == "fight" else 0.0      # never quite still
+	if die_t >= 0.0: want = signf(lean if absf(lean) > 0.5 else 1.0) * 16.0      # dying she rolls on the way she was leaning: a dead weight
+	var W0 := 4.0 if die_t < 0.0 else 1.3                    # critically damped: it eases in and out and never swings past
 	lean_v += ((want - lean) * W0 * W0 - lean_v * 2.0 * W0) * dt
 	lean += lean_v * dt
 	if absf(lean - pose) > 0.55: pose = clampi(int(round(lean)), -20, 20)
@@ -163,7 +164,8 @@ func arm_pose() -> int:
 static var side_tex := {}
 func _flank(c: Vector2) -> void:
 	if pose == 0: return
-	if not side_tex.has(pose): side_tex[pose] = load("res://art/side/ossuary_%s%d.png" % ["l" if pose < 0 else "r", absi(pose)])
+	var k := "%s%d" % ["l" if pose < 0 else "r", absi(pose)]
+	if not side_tex.has(pose): side_tex[pose] = g.lit_rig(load("res://art/side/ossuary_%s.png" % k), "res://art/side/ossuary_%s_n.png" % k)
 	g.draw_texture(side_tex[pose], Vector2(round(c.x - 121.0) - 48.0, round(c.y - 165.5)), g.foe_mod * g.white_k)
 
 func _lay(k: String, c: Vector2, mod: Color = Color.WHITE, p: int = pose) -> void:
@@ -864,7 +866,7 @@ func _draw(_e) -> void:
 	# the critical moment: it flashes white faster and faster before it goes
 	if die_t >= 2.2:
 		var rate := 6.0 + 30.0 * (die_t - 2.2)
-		if int(die_t * rate) % 2 == 0: g._spr("bio_b4", c, 1.0, Color(2.0, 2.0, 2.0, 0.5))
+		if int(die_t * rate) % 2 == 0: _lay("bio_osd_B", c, Color(2.0, 2.0, 2.0, 0.5))      # what is left of her, not the whole ship
 	_tells()
 	_draw_falls()
 
