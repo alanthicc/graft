@@ -369,7 +369,7 @@ const V_WRECK := 0.7     # the wreck's last blast, behind the ship
 const V_OUT := 0.45
 const V_SWOOP := 1.2
 const V_SETTLE := 0.6
-const V_CORK := 2.4
+const V_CORK := 3.2
 const V_KICK := 0.62
 const V_CLIMB := 150.0
 const V_LOW := 640.0 - 104.0
@@ -493,7 +493,6 @@ func _tick_victory(dt: float) -> void:
 		else:
 			# the corkscrew: nose up, rolling about its own length, slow then fast, then the afterburner kicks
 			var s := (u - V_OUT - V_SWOOP - V_SETTLE) / V_CORK
-			var spin_up := minf(1.0, s / 0.15)
 			bank = 0.0
 			if not v.cork:
 				v.cork = true
@@ -509,7 +508,9 @@ func _tick_victory(dt: float) -> void:
 					_vfx(pos.x + sd * r.randf_range(6, 12), pos.y + 26, sd * r.randf_range(90, 170), r.randf_range(10, 50), r.randf_range(0.9, 1.4), r.randf_range(9, 15), "smoke", SMOKE)
 			if r.randf() < 0.9: _vfx(pos.x + r.randf_range(-3, 3), pos.y + 34, r.randf_range(-25, 25), r.randf_range(140, 260), r.randf_range(0.2, 0.35), 2.0, "spark", Color8(0x9f, 0xe6, 0xff) if r.randf() < 0.5 else Color8(0x3a, 0xa8, 0xff))
 			if r.randf() < 0.3: _vfx(pos.x + r.randf_range(-4, 4), pos.y + 84, r.randf_range(-20, 20), r.randf_range(30, 90), r.randf_range(0.8, 1.2), r.randf_range(7, 12), "smoke", SMOKE)
-			v.roll += TAU * (6.0 if v.blast else 3.0) * spin_up * dt / V_CORK
+			# straight up its own line (Pat, Dec 26: no swing to the side): it leans into the first turn and gathers way evenly
+			var turn := 1.15 * smoothstep(0.0, 0.5, s) + 1.1 * smoothstep(V_KICK - 0.04, V_KICK + 0.2, s)
+			v.roll += TAU * turn * dt
 			pos.x = CX
 			if s < V_KICK: pos.y = V_LOW - V_CLIMB * pow(s / V_KICK, 1.6)
 			else:

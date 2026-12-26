@@ -122,6 +122,19 @@ func roll_k() -> int:
 	var k := int(jr(d / 15.0)) * 15
 	return 180 if k == -180 else k
 
+# The corkscrew itself is drawn from hunter_cork.png (tools/godot/hunter_corkscrew.py): the ship turned as one solid, a
+# picture every 3 degrees (Pat, Dec 26: "many more frames ... smooth and graceful"). The hr_ frames only stand in if it is missing
+const CORK_W := 119
+const CORK_H := 170
+const CORK_COLS := 15
+const CORK_N := 120
+var cork: Texture2D = load("res://art/hunter_cork.png") if ResourceLoader.exists("res://art/hunter_cork.png") else null
+func rolling() -> bool: return cork != null and not g.victory.is_empty() and float(g.victory.get("roll", 0.0)) != 0.0
+
+func _cork_draw(X: float, Y: float) -> void:
+	var n := posmod(int(round(float(g.victory.roll) / TAU * CORK_N)), CORK_N)
+	g.draw_texture_rect_region(cork, Rect2(round(X - 59.5), Y - 79.0, CORK_W, CORK_H), Rect2((n % CORK_COLS) * CORK_W, (n / CORK_COLS) * CORK_H, CORK_W, CORK_H))
+
 func key() -> String:
 	var rk := roll_k()
 	if rk != 0: return "hr_%s%d" % ["m" if rk < 0 else "p", absi(rk)]
@@ -141,6 +154,12 @@ func shoulder(sd: float) -> Vector2:
 	return Vector2(cx + sd * 17.0 * cos(b) - sin(b) * 4.0, -7.0)
 
 func rg() -> Dictionary:
+	if rolling():                       # the engines go round with the hull
+		var q: Dictionary = rig.frames["hb0_p0"].duplicate()
+		var c := cos(float(g.victory.roll))
+		q.nl = [q.nl[0] * c, q.nl[1]]
+		q.nr = [q.nr[0] * c, q.nr[1]]
+		return q
 	var rk := roll_k()
 	if rk != 0 and rig.roll.has(str(rk)): return rig.roll[str(rk)]
 	return rig.frames[key()]
@@ -396,7 +415,7 @@ func _sash_draw(k: String, X: float, Y: float) -> void:
 	var side_key := "l" if k == "hv_tl" else "r"
 	var texture_key := key() + "_s" + side_key
 	if not g.tex.has(texture_key): return
-	if roll_k() != 0:
+	if rolling() or roll_k() != 0:
 		_sash_twirl(k, X, Y, false)
 		return
 	if not sash.has(k):
@@ -426,12 +445,13 @@ func _sash_draw(k: String, X: float, Y: float) -> void:
 		var uv := PackedVector2Array([Vector2(0, ya/h), Vector2(1, ya/h), Vector2(1, yb/h), Vector2(0, yb/h)])
 		g.draw_polygon(points, PackedColorArray([Color.WHITE]), uv, tx)
 
-# Pat note29 (Dec 19): in the victory corkscrew the tails wrap around the body as it spins. Each tail is the level
-# frame's tail cut into thin strips; every strip sits on a helix around the ship's long axis, its phase lagging the
-# roll further down the tail, so the cloth winds round the hull and unwinds as the spin eases. Strips behind the hull
-# draw under the ship, strips in front draw over it (front pass after the ship sprite), darker when behind.
+# The tails in the victory corkscrew. They hang off the waist and go round WITH the ship: at the waist a tail is turned
+# exactly as far as the hull, further down it lags behind, so it winds a little and streams after the turn. Every strip
+# of the level tail is turned about the ship's long axis like the hull is (hunter_corkscrew.py). What is behind the hull
+# draws under it and darker, what is in front draws over it.
 const TW_SEG := 14
-const TW_LAG := 1.7 * PI
+const TW_LAG := 0.45 * PI
+const TW_BACK := 0.38                    # how far a tail sweeps back for every pixel it hangs out to the side
 func _sash_twirl(k: String, X: float, Y: float, front: bool) -> void:
 	var side_key := "l" if k == "hv_tl" else "r"
 	var tk := "hb0_p0_s" + side_key
@@ -441,32 +461,38 @@ func _sash_twirl(k: String, X: float, Y: float, front: bool) -> void:
 	var h := float(tx.get_height())
 	var px := 59.5
 	var py := 79.0
-	var x0 := roundf(X - px)
+	var x0 := roundf(X - px) + px
 	var y0 := Y - py
 	var roll: float = g.victory.get("roll", 0.0)
-	var ph0 := -PI / 2.0 if side_key == "l" else PI / 2.0
+	var sd := -1.0 if side_key == "l" else 1.0
 	var top := clampf(py + 8.0, 0.0, h - 1.0)
-	var spin_k := clampf(absf(roll) / PI, 0.0, 1.0)   # ease the wrap in over the first half turn
-	var offs: Array = []
-	for i in TW_SEG + 1:
-		var u := float(i) / TW_SEG
-		var R := 9.0 + 7.0 * u
-		var th := roll - TW_LAG * u * spin_k + ph0
-		offs.append([R * sin(th) - R * sin(ph0), cos(th)])
+	var spin_k := clampf(absf(roll) / PI, 0.0, 1.0)   # the lag eases in over the first half turn
+	var reach := px if sd < 0.0 else w - px
+	var u_in := px / w
+	var u_out := 0.0 if sd < 0.0 else 1.0
 	for i in TW_SEG:
-		var za: float = offs[i][1]
-		var zb: float = offs[i + 1][1]
-		var z := (za + zb) * 0.5
+		var ta := roll - TW_LAG * spin_k * pow(float(i) / TW_SEG, 1.3)
+		var tb := roll - TW_LAG * spin_k * pow(float(i + 1) / TW_SEG, 1.3)
+		var tm := (ta + tb) * 0.5
+		var z := sd * sin(tm) - TW_BACK * cos(tm)
 		if (z > 0.0) != front: continue
 		var ya := lerpf(top, h, float(i) / TW_SEG)
 		var yb := lerpf(top, h, float(i + 1) / TW_SEG)
-		var ax: float = clampf(offs[i][0], -40.0, 40.0)
-		var bx: float = clampf(offs[i + 1][0], -40.0, 40.0)
-		var sh := 1.0 if z > 0.0 else 0.62 + 0.25 * (1.0 + z)
-		var points := PackedVector2Array([Vector2(x0 + ax, y0 + ya), Vector2(x0 + w + ax, y0 + ya),
-			Vector2(x0 + w + bx, y0 + yb), Vector2(x0 + bx, y0 + yb)])
-		var uv := PackedVector2Array([Vector2(0, ya / h), Vector2(1, ya / h), Vector2(1, yb / h), Vector2(0, yb / h)])
-		g.draw_polygon(points, PackedColorArray([Color(sh, sh, sh)]), uv, tx)
+		var ax := reach * (sd * cos(ta) + TW_BACK * sin(ta))
+		var bx := reach * (sd * cos(tb) + TW_BACK * sin(tb))
+		if absf(ax) + absf(bx) < 1.0: continue          # edge on
+		var sh := 1.0 if z > 0.0 else 0.8 + 0.2 * (1.0 + maxf(z, -1.0))
+		var points := PackedVector2Array([Vector2(x0, y0 + ya), Vector2(x0 + ax, y0 + ya), Vector2(x0 + bx, y0 + yb), Vector2(x0, y0 + yb)])
+		var uv := PackedVector2Array([Vector2(u_in, ya / h), Vector2(u_out, ya / h), Vector2(u_out, yb / h), Vector2(u_in, yb / h)])
+		if ax * bx < 0.0:                               # it folds over inside this strip
+			var c := ax / (ax - bx)
+			var yc := lerpf(ya, yb, c)
+			var fold := Vector2(x0, y0 + yc)
+			var tri := PackedColorArray([Color(sh, sh, sh)])
+			g.draw_polygon(PackedVector2Array([points[0], points[1], fold]), tri, PackedVector2Array([uv[0], uv[1], Vector2(u_in, yc / h)]), tx)
+			g.draw_polygon(PackedVector2Array([fold, points[2], points[3]]), tri, PackedVector2Array([Vector2(u_in, yc / h), uv[2], uv[3]]), tx)
+		else:
+			g.draw_polygon(points, PackedColorArray([Color(sh, sh, sh)]), uv, tx)
 
 # ---------------------------------------------------------------- engines, muzzle, pulse, spear, lock
 func _engines(X: float, Y: float, r: Dictionary) -> void:
@@ -790,16 +816,17 @@ func draw(blink: bool) -> bool:
 		_engines(X, Y, r)
 	_pearls(X, Y, true)
 	if not blink:
-		g._spr(k, Vector2(X, Y))
-		if roll_k() != 0:
+		if rolling(): _cork_draw(X, Y)
+		else: g._spr(k, Vector2(X, Y))
+		if rolling() or roll_k() != 0:
 			_sash_twirl("hv_tl", X, Y, true)
 			_sash_twirl("hv_tr", X, Y, true)
-		if g.mode == "play" and roll_k() == 0:
+		if g.mode == "play" and roll_k() == 0 and not rolling():
 			_pulse(X, Y, k)
 			_spear(X, Y, k)
 			_muzzle(X, Y, k)
 	if not locks.is_empty(): _lock_draw(X, Y)
-	if not blink and absi(roll_k()) <= 45: _chain_draw(X, Y)
+	if not blink and absi(roll_k()) <= 45 and not rolling(): _chain_draw(X, Y)
 	_pearls(X, Y, false)
 	return true
 
