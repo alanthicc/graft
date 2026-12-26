@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://smfcxqvnaxxf"
-path="res://.godot/imported/cov_hero.webp-aff6cf53772bf0f3a9e061697ac7d112.ctex"
+uid="uid://dcx4nf5ci1bgk"
+path="res://.godot/imported/hero_ship.webp-07124ade5b106ed31b90d35c0b82f460.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://art/ui/front/cov_hero.webp"
-dest_files=["res://.godot/imported/cov_hero.webp-aff6cf53772bf0f3a9e061697ac7d112.ctex"]
+source_file="res://art/ui/front/hero_ship.webp"
+dest_files=["res://.godot/imported/hero_ship.webp-07124ade5b106ed31b90d35c0b82f460.ctex"]
 
 [params]
 
@@ -24,7 +24,7 @@ compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=true
+mipmaps/generate=false
 mipmaps/limit=-1
 mipmaps/preserve_alpha_test_coverage=false
 mipmaps/alpha_test_threshold=0.5

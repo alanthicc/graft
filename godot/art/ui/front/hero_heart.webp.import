@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cxcn0xc1pcm4q"
-path="res://.godot/imported/hero_glow.webp-207176c26c9d88517657047d54c8a49b.ctex"
+uid="uid://l0uno7v01hfp"
+path="res://.godot/imported/hero_heart.webp-c2bda1f6fe001a8fabe4657388fba4fc.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://art/ui/front/hero_glow.webp"
-dest_files=["res://.godot/imported/hero_glow.webp-207176c26c9d88517657047d54c8a49b.ctex"]
+source_file="res://art/ui/front/hero_heart.webp"
+dest_files=["res://.godot/imported/hero_heart.webp-c2bda1f6fe001a8fabe4657388fba4fc.ctex"]
 
 [params]
 
@@ -24,7 +24,7 @@ compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=true
+mipmaps/generate=false
 mipmaps/limit=-1
 mipmaps/preserve_alpha_test_coverage=false
 mipmaps/alpha_test_threshold=0.5

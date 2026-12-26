@@ -81,7 +81,7 @@ var al := 1.0                           # how solid the words are drawn
 func _init(game) -> void:
 	g = game
 	h = g.hud
-	for n in ["ink_scream", "ink_mask", "new_maro_soft", "new_wren_full", "new_wren_win", "new_wren_hurt", "new_maro_glare", "new_maro_afraid", "new_maro_radio", "new_pair", "mark_graft", "cov_hero", "hero_glow",
+	for n in ["ink_scream", "ink_mask", "new_maro_soft", "new_wren_full", "new_wren_win", "new_wren_hurt", "new_maro_glare", "new_maro_afraid", "new_maro_radio", "new_pair", "mark_graft", "hero_ship", "hero_light", "hero_heart", "hero_charge",
 		"new_maro_full", "new_maro_hangar", "ink_spire", "ink_heart", "ink_lens", "ship_climb", "ship_climb_glow", "ship_adrift", "ship_adrift_l", "ship_adrift_r", "ship_hang", "ship_close"]: art[n] = load("res://art/ui/front/%s.webp" % n)
 	for c in LATE: now[c] = left[c].duplicate() if left.has(c) else OFF_L.duplicate()
 	now.g = FULL.duplicate()
@@ -219,13 +219,7 @@ func _covers() -> void:
 		var u := _io(t / 0.52)
 		if same: _ink([ink[0], lerpf(inks[1], ink[1], u), lerpf(inks[2], ink[2], u), lerpf(inks[3], ink[3], u)], 0.0, 1.0)
 		else: _ink([ink[0], ink[1] + 160.0 * (1.0 - _out((t - 0.11) / 0.5)), ink[2], ink[3]], 0.0, _io((t - 0.11) / 0.5))
-	# the ship on the cover, its engines burning; the drawing is cut at its right side, so it always meets the window's edge
-	if cast.hero > 0.0:
-		var a := 1.0 - _out(cast.hero)
-		var hx: float = 930.0 + maxf(0.0, h.o.x / h.k) + 1100.0 * a + sin(g.title_t * 0.42) * 5.0
-		var hy: float = -84.0 - 420.0 * a + cos(g.title_t * 0.34) * 5.0
-		_pic("cov_hero", hx, hy, 1060)
-		_pic("hero_glow", hx - 98.0, hy - 98.0, 1256, Color(1, 1, 1, [0.92, 0.72, 0.85, 1.0, 0.78][int(g.title_t * 10.0) % 5]))
+	if cast.hero > 0.0: _hero()
 	if cast.maro > 0.0: _pic("new_maro_hangar", 1330.0 + 900.0 * (1.0 - _out(cast.maro)), 104, 520)
 	if cast.rest > 0.0:                                      # it hangs from its cables, let down from above
 		var ry := 196.0 - 1300.0 * (1.0 - _out(cast.rest))
@@ -559,6 +553,28 @@ func _lean(s: String, x: float, y: float, size: float, c: Color, al := 0, edge :
 func _pic(n: String, x: float, y: float, w: float, c := Color.WHITE) -> void:
 	var tx: Texture2D = art[n]
 	h.ci.draw_texture_rect(tx, Rect2(h._at(x, y), Vector2(w, w * tx.get_height() / tx.get_width()) * h.k), false, c)
+
+# the ship on the cover. Its engines burn, its heart slowly glows and dims, and each time it is brightest a charge
+# runs out along the flesh of its arms. The nose and the right wing run on past the window's edge
+const HERO_GLOW := 5.5                  # seconds for the heart to brighten and dim once
+
+func _hero() -> void:
+	var t: float = g.title_t
+	var a := 1.0 - _out(cast.hero)
+	var x: float = 930.0 + maxf(0.0, h.o.x / h.k) + 1100.0 * a + sin(t * 0.42) * 5.0
+	var y: float = -84.0 - 420.0 * a + cos(t * 0.34) * 5.0
+	var s := 1060.0 / 1209.0                                 # window units to one pixel of the drawing
+	_pic("hero_ship", x - 60.0 * s, y - 20.0 * s, 1500.0 * s)
+	_pic("hero_light", x - 98.0, y - 98.0, 1256, Color(1, 1, 1, [0.92, 0.72, 0.85, 1.0, 0.78][int(t * 10.0) % 5]))
+	var p := fmod(t, HERO_GLOW)
+	var b := 0.5 - 0.5 * cos(TAU * p / HERO_GLOW)            # a slow fade in and out
+	_pic("hero_heart", x - 98.0, y - 98.0, 1256, Color(1, 1, 1, 0.42 + 0.58 * b))
+	var w := 1256.0 * (1.15 + 0.75 * b)                      # the light it throws, swelling about the heart itself
+	_pic("hero_heart", x - 98.0 + (1256.0 - w) * 0.4824, y - 98.0 + (1256.0 - w) * 0.625, w, Color(1, 1, 1, 0.55 * b))
+	var c := int(floorf((p - HERO_GLOW * 0.5) * 15.0))
+	if c >= 0 and c < 16 and a < 0.05:
+		h.ci.draw_texture_rect_region(art.hero_charge, Rect2(h._at(x + (217.0 - 60.0) * s, y + (548.0 - 20.0) * s), Vector2(876.0, 507.0) * s * h.k),
+			Rect2(float(c % 4) * 876.0, float(c / 4) * 507.0, 876.0, 507.0))
 
 # the ship up close, on the options. It lies on the red sheet and is cut by that sheet's slanted edge
 func _close(off: float) -> void:
