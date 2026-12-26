@@ -23,6 +23,7 @@ var sc_all := 0.0
 var sc_done: Callable
 var heart := false                     # the heartbeat goes on in flight too (the quiet ending)
 var beat_t := 0.0
+var opening = null                     # scripts/opening.gd: the pictures of scene_open
 
 func _init(game) -> void:
 	g = game
@@ -148,8 +149,11 @@ func draw_scene(ci: CanvasItem, r: Rect2) -> void:
 	# only the light and the heartbeat; on the last silence, when she has no answer, the light goes out
 	var out := smoothstep(1.2, 3.0, sc_t) if sc_i == sc.size() - 1 and sc_id == "hangar" else 0.0
 	var gr := 420.0 * one
-	ci.draw_texture_rect(g._soft_t(96, false), Rect2(c - Vector2(gr, gr + 60.0 * one), Vector2(gr, gr) * 2.0), false, Color(0.62, 0.05, 0.07, 0.6 * k * (1.0 - out)))
-	_sub(ci, line, sc_t, Vector2(c.x, r.position.y + r.size.y * 0.80), 46.0 * one, 1.0)
+	if sc_id == "open":
+		if opening == null: opening = load("res://scripts/opening.gd").new()
+		opening.draw(ci, r, sc_i, sc_all, sc_t, beat_k())
+	else: ci.draw_texture_rect(g._soft_t(96, false), Rect2(c - Vector2(gr, gr + 60.0 * one), Vector2(gr, gr) * 2.0), false, Color(0.62, 0.05, 0.07, 0.6 * k * (1.0 - out)))
+	_sub(ci, line, sc_t, Vector2(c.x, r.position.y + r.size.y * (0.90 if sc_id == "open" else 0.80)), 46.0 * one, 1.0)
 	if sc_all < 5.0: _hint(ci, r, one)
 
 func _hint(ci: CanvasItem, r: Rect2, one: float) -> void:
