@@ -579,7 +579,7 @@ func _boss() -> void:
 	hold = true
 	e1.on = false      # the one that followed you has become the one in front of you
 	e2.on = false
-	var f = g.new_foe("hb0_p0", e1.p.x, e1.p.y, 5000.0, 5000)
+	var f = g.new_foe("hb0_p0", e1.p.x, e1.p.y, 2400.0, 5000)   # it dashes, so many shots miss: at 5000 the bots needed 135 s and more, at 2400 about 95 (Dec 26)
 	boss = f
 	f.big = true
 	f.touch = false

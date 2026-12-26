@@ -38,6 +38,10 @@ func crafted() -> Array: return []
 var solo_end := -1.0
 func _solo(n: int) -> void:
 	var all := crafted()
+	if n == all.size() + 1:              # one past the last encounter: the boss by itself, played to its end (tests)
+		for b in list: if b[1] == "BOSS":
+			list = [[0.0, "LEAD-IN", func(): g.drop_core(180.0, 330.0)], [3.0, "BOSS", b[2]]]
+			return
 	if n > all.size(): return
 	var c: Dictionary = all[n - 1]
 	solo_end = 3.0 + float(c.secs)

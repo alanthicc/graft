@@ -25,13 +25,17 @@ is frozen as the reference for settled rules and numbers.
   base shot plus a graft-tier array each), `menus.gd` title, hangar weapon select, pause (incl. BOUNTIES page), options, per-weapon
   top ten, `bounties.gd` bounty stars/progress, `vfx.gd` effects, `pickups.gd` pickups, `radio.gd` the radio lines, heartbeat
   and black scenes (words in `data/radio.json`; film one with `--scene=open|hangar`). `--pulse` + `tools/agent/pulse.py` print a run's rhythm. `data/timeline.json` is the stage (exported from TL2B), `art/manifest.json` the sizes.
+- The new stages: `scripts/courses/` (lantern, swallow, ebb, heart; shared tools in `course.gd`). `--tour` flies all five, `--course=ID` one,
+  `--craft=N` one encounter, `--craft=6` that stage's boss by itself (not ebb).
 - Run modes after `--`: `--test`, `--bot --seed=N --secs=S`, `--gun=0..5` picks a gun (bot/fixtures default
   SPREAD), `--shot=f.png --at=S` (xvfb; for
   several times use `gsheet.sh`). Windows export: `--export-release "Windows Desktop" ../dist/HighOrbit.exe`.
 
 ## Branches
 - `main`: the live GitHub Pages build. Push there only when Pat says so.
-- `godot/bio`: High Orbit in Godot, with Fever since Dec 23. All current work lands here. `trial/fever` is closed.
+- `stage/ova-rhythm`: the newest game (test version v34, Dec 26): `godot/bio` plus the High Orbit episode, the seeded new stages and the menus.
+  It fast-forwards from `godot/bio`; it moves there once Pat has flown it. Start new work from it, on your own branch.
+- `godot/bio`: the last version Pat has flown and settled (Dec 24). `trial/fever` and `trial/score` are closed.
 - `claude/s1-newlook`: the frozen HTML reference build (Pat's old test link).
 - `lab/reproducible-toolkit`: lab only (Kagura pipeline, Foundry harness, Godot checks). Nothing in it reaches
   production until Pat says so.
