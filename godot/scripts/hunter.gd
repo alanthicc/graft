@@ -122,6 +122,19 @@ func roll_k() -> int:
 	var k := int(jr(d / 15.0)) * 15
 	return 180 if k == -180 else k
 
+# The corkscrew itself is drawn from hunter_cork.png (tools/godot/hunter_corkscrew.py): the ship turned as one solid, a
+# picture every 3 degrees (Pat, Dec 26: "many more frames ... smooth and graceful"). The hr_ frames only stand in if it is missing
+const CORK_W := 119
+const CORK_H := 170
+const CORK_COLS := 15
+const CORK_N := 120
+var cork: Texture2D = load("res://art/hunter_cork.png") if ResourceLoader.exists("res://art/hunter_cork.png") else null
+func rolling() -> bool: return cork != null and not g.victory.is_empty() and float(g.victory.get("roll", 0.0)) != 0.0
+
+func _cork_draw(X: float, Y: float) -> void:
+	var n := posmod(int(round(float(g.victory.roll) / TAU * CORK_N)), CORK_N)
+	g.draw_texture_rect_region(cork, Rect2(round(X - 59.5), Y - 79.0, CORK_W, CORK_H), Rect2((n % CORK_COLS) * CORK_W, (n / CORK_COLS) * CORK_H, CORK_W, CORK_H))
+
 func key() -> String:
 	var rk := roll_k()
 	if rk != 0: return "hr_%s%d" % ["m" if rk < 0 else "p", absi(rk)]
@@ -141,6 +154,12 @@ func shoulder(sd: float) -> Vector2:
 	return Vector2(cx + sd * 17.0 * cos(b) - sin(b) * 4.0, -7.0)
 
 func rg() -> Dictionary:
+	if rolling():                       # the engines go round with the hull
+		var q: Dictionary = rig.frames["hb0_p0"].duplicate()
+		var c := cos(float(g.victory.roll))
+		q.nl = [q.nl[0] * c, q.nl[1]]
+		q.nr = [q.nr[0] * c, q.nr[1]]
+		return q
 	var rk := roll_k()
 	if rk != 0 and rig.roll.has(str(rk)): return rig.roll[str(rk)]
 	return rig.frames[key()]
@@ -396,7 +415,7 @@ func _sash_draw(k: String, X: float, Y: float) -> void:
 	var side_key := "l" if k == "hv_tl" else "r"
 	var texture_key := key() + "_s" + side_key
 	if not g.tex.has(texture_key): return
-	if roll_k() != 0:
+	if rolling() or roll_k() != 0:
 		_sash_twirl(k, X, Y, false)
 		return
 	if not sash.has(k):
@@ -790,16 +809,17 @@ func draw(blink: bool) -> bool:
 		_engines(X, Y, r)
 	_pearls(X, Y, true)
 	if not blink:
-		g._spr(k, Vector2(X, Y))
-		if roll_k() != 0:
+		if rolling(): _cork_draw(X, Y)
+		else: g._spr(k, Vector2(X, Y))
+		if rolling() or roll_k() != 0:
 			_sash_twirl("hv_tl", X, Y, true)
 			_sash_twirl("hv_tr", X, Y, true)
-		if g.mode == "play" and roll_k() == 0:
+		if g.mode == "play" and roll_k() == 0 and not rolling():
 			_pulse(X, Y, k)
 			_spear(X, Y, k)
 			_muzzle(X, Y, k)
 	if not locks.is_empty(): _lock_draw(X, Y)
-	if not blink and absi(roll_k()) <= 45: _chain_draw(X, Y)
+	if not blink and absi(roll_k()) <= 45 and not rolling(): _chain_draw(X, Y)
 	_pearls(X, Y, false)
 	return true
 
