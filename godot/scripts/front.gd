@@ -36,7 +36,7 @@ const SET := {
 	"boot": {"ink": ["ink_spire", -140, -60, 2160]},
 	"title": {"r": [L, 0, 1230, 0, 880, 1080, L, 1080], "ink": ["ink_spire", -140, -60, 2160]},
 	"hangar": {"p": [L, 0, 1130, 0, 960, 1080, L, 1080], "r": [1560, 0, R, 0, R, 1080, 1420, 1080], "jp": ["格納庫", 1800, 60, 92, INK]},
-	"options": {"r": [L, 0, 860, 0, 580, 1080, L, 1080]},
+	"options": {"r": [L, 0, 1010, 0, 965, 204, L, 204]},
 	"scores": {"r": [L, 0, 1010, 0, 953, 256, L, 256]},
 	"bounties": {"p": [1040, 0, R, 0, R, 1080, 812, 1080], "jp": ["賞金", 1800, 850, 96, RED]},
 	"names": {"r": [L, 0, 1010, 0, 953, 256, L, 256]}}
@@ -59,7 +59,7 @@ var now := {}
 var from := {}
 var goal := {}
 var was := ""                           # the screen before this one
-var cast := {"hero": 0.0, "maro": 0.0, "toll": 0.0, "rest": 0.0, "tune": 0.0, "ace": 0.0}   # rest: the boss from below on bounties. toll: her profile and the bell on the names. tune: the ship on options. ace: the boss with three faces on the top ten
+var cast := {"hero": 0.0, "maro": 0.0, "toll": 0.0, "rest": 0.0, "tune": 0.0, "ace": 0.0}   # rest: the boss from below on bounties. toll: her profile and the bell on the names. tune: the Lancer on options. ace: the boss with three faces on the top ten
 var inks := []                          # the drawing going out: [name, x, y, w]
 var gun := -1
 var gun_t := 9.0
@@ -80,7 +80,7 @@ func _init(game) -> void:
 	g = game
 	h = g.hud
 	for n in ["ink_scream", "ink_mask", "new_maro_soft", "new_wren_full", "new_wren_win", "new_wren_hurt", "new_maro_glare", "new_maro_afraid", "new_maro_radio", "boss_faces", "mark_graft", "hero_ship", "hero_light", "hero_heart", "hero_charge",
-		"new_maro_full", "new_maro_hangar", "ink_spire", "ink_heart", "ship_climb", "ship_climb_glow", "boss_giant", "boss_profile", "boss_bell", "boss_broken", "ship_close"]: art[n] = load("res://art/ui/front/%s.webp" % n)
+		"new_maro_full", "new_maro_hangar", "ink_spire", "ink_heart", "ship_climb", "ship_climb_glow", "boss_giant", "boss_profile", "boss_bell", "boss_broken", "lancer"]: art[n] = load("res://art/ui/front/%s.webp" % n)
 	for c in LATE: now[c] = left[c].duplicate() if left.has(c) else OFF_L.duplicate()
 	now.g = FULL.duplicate()
 
@@ -112,7 +112,7 @@ func step(dt: float) -> void:
 	for c in cast:
 		var on: bool = at in {"hero": ["boot", "title"], "maro": ["hangar"], "toll": ["names"], "rest": ["bounties"],
 			"tune": ["options"], "ace": ["scores"]}[c]
-		cast[c] = move_toward(cast[c], 1.0 if on else 0.0, dt / ((1.3 if c in ["ace", "toll"] else 0.6) if on else (0.2 if c in ["tune", "ace"] else 0.4)))   # those two stand where the title's rows come back
+		cast[c] = move_toward(cast[c], 1.0 if on else 0.0, dt / ((1.3 if c in ["ace", "toll", "tune"] else 0.6) if on else (0.2 if c in ["tune", "ace"] else 0.4)))   # those two stand where the title's rows come back
 	if at == "": return
 	gun_t += dt
 	if g.menus.weapon != gun:
@@ -204,11 +204,11 @@ func draw(node: CanvasItem, win: Vector2, field: Rect2) -> void:
 func _covers() -> void:
 	_lay("g", INK)
 	if cast.ace > 0.0: _boss(cast.ace)
+	if cast.tune > 0.0: _lancer(cast.tune)
 	if cast.rest > 0.0: _giant(cast.rest)
 	if cast.toll > 0.0: _toll(cast.toll)
 	if at == "hangar" or was == "hangar" and t < 0.5: _show()
 	for c in [["p", PAPER], ["r", RED], ["k", INK]]: _lay(c[0], c[1])
-	if cast.tune > 0.0: _close(1.0 - _out(cast.tune))
 	var ink: Array = SET.get(at, {}).get("ink", [])
 	if not inks.is_empty() and (ink.is_empty() or ink[0] != inks[0]) and t < 0.3: _ink(inks, _io(t / 0.26), 1.0)
 	if not ink.is_empty():
@@ -387,49 +387,48 @@ func _hangar(u: float) -> void:
 
 func _options(u: float) -> void:
 	var a := _ramp(u, 0.18)
-	_ln("OPTIONS", 120 - (1.0 - _out(a)) * 80.0, 216, 172, Color(PAPER, a))
+	_ln("OPTIONS", 120 - (1.0 - _out(a)) * 80.0, 152, 128, Color(PAPER, a))
 	var pick: String = g.menus.OPT_ROWS[g.menus.row]
-	_wrap(OPT_SAY[pick][1], 120 + (1.0 - _out(opt_t / 0.26)) * -40.0, 322, 34, 560, Color(PAPER, a * _ramp(opt_t, 0.0, 0.15)))
-	var y := 62.0
+	_wrap(OPT_SAY[pick][1], 556 + (1.0 - _out(opt_t / 0.26)) * -40.0, 78, 27, 385, Color(PAPER, a * _ramp(opt_t, 0.0, 0.15)))
+	var y := 212.0
 	for i in g.menus.OPT_ROWS.size():
 		var r: String = g.menus.OPT_ROWS[i]
 		var ra := _ramp(u, 0.2 + i * 0.03)
 		var sx := (1.0 - _out(ra)) * 90.0
 		if OPT_SAY[r][0] != "":
-			y += 34.0
-			_tx(h.lab, OPT_SAY[r][0], 900 + sx, y, 21, Color(RED, ra))
-			y += 2.0
-		y += 66.0
+			y += 31.0
+			_tx(h.lab, OPT_SAY[r][0], 124 + sx, y, 19, Color(RED, ra))
+		y += 60.0
 		var on: bool = i == g.menus.row
 		var k := _out(opt_t / 0.22) if on else 0.0
-		h._box(900, y, 880, 1.5, Color(PAPER, 0.16 * ra * al))
+		h._box(124, y, 830, 1.5, Color(PAPER, 0.16 * ra * al))
 		if on:
-			h._box(900, y - 3, 880.0 * k, 5, Color(RED, ra * al))
-			_diamond(862, y - 31, 13.0 * k * al, RED)
-		_tx(h.big, r, 900 + 22.0 * k + sx, y - 14, 42, Color(PAPER, ra * (1.0 if on else 0.82)))
+			h._box(124, y - 3, 830.0 * k, 5, Color(RED, ra * al))
+			_diamond(88, y - 31, 13.0 * k * al, RED)
+		_tx(h.big, r, 124 + 22.0 * k + sx, y - 12, 40, Color(PAPER, ra * (1.0 if on else 0.82)))
 		var ar := Color(RED, al * ra)
 		if r == "MUSIC" or r == "EFFECTS":
 			var n: int = g.menus.music_vol if r == "MUSIC" else g.menus.sfx_vol
 			for j in 10:
-				var cx := 1472.0 + j * 26.0 + sx
+				var cx := 646.0 + j * 26.0 + sx
 				h._poly([[cx + 5, y - 48], [cx + 24, y - 48], [cx + 19, y - 18], [cx, y - 18]], Color(PAPER, ra * al * (1.0 if j < n else 0.2)))
 			if on:
-				_tri(1446, y - 33, 10, -1, 0, ar)
-				_tri(1762, y - 33, 10, 1, 0, ar)
+				_tri(620, y - 33, 10, -1, 0, ar)
+				_tri(936, y - 33, 10, 1, 0, ar)
 		elif r != "BACK":
 			var v: String = g.menus._value(r)
-			_tx(h.big, v, 1730 + sx, y - 14, 42, Color(PAPER, ra * (1.0 if on else 0.82)), 2)
+			_tx(h.big, v, 904 + sx, y - 12, 40, Color(PAPER, ra * (1.0 if on else 0.82)), 2)
 			if on:
-				_tri(1712.0 - h._w(h.big, v, 42), y - 33, 10, -1, 0, ar)
-				_tri(1762, y - 33, 10, 1, 0, ar)
+				_tri(886.0 - h._w(h.big, v, 40), y - 33, 10, -1, 0, ar)
+				_tri(936, y - 33, 10, 1, 0, ar)
 	# the controls, small, under the rows
 	var ca := _ramp(u, 0.45, 0.3)
 	for i in CONTROLS.size():
-		var cx := 900.0 + (i % 3) * 300.0
-		var cy := 910.0 + (i / 3) * 66.0
+		var cx := 124.0 + (i % 3) * 292.0
+		var cy := 888.0 + (i / 3) * 56.0
 		_tx(h.lab, CONTROLS[i][0], cx, cy, 16, Color(RED, ca))
-		_tx(body, CONTROLS[i][1], cx, cy + 25, 19, Color(PAPER, ca * 0.8))
-	_foot(120, [["lr", "lr", "Change"], ["Esc", "B", "Back"]], PAPER, _ramp(u, 0.4))
+		_tx(body, CONTROLS[i][1], cx, cy + 24, 19, Color(PAPER, ca * 0.8))
+	_foot(124, [["lr", "lr", "Change"], ["Esc", "B", "Back"]], PAPER, _ramp(u, 0.4))
 
 func _scores(u: float) -> void:
 	var a := _ramp(u, 0.18)
@@ -466,6 +465,12 @@ func _boss(k: float) -> void:
 	var lit := _io((k - 0.15) / 0.85)
 	var w := 1466.0 * (1.03 + 0.012 * sin(g.title_t * 0.3))
 	_pic("boss_faces", 1485.0 - w * 0.488 + 70.0 * (1.0 - _out(k)), 540.0 - w * 0.3765 + cos(g.title_t * 0.23) * 4.0, w, Color(lit, lit, lit, minf(1.0, k * 5.0)))
+
+# the Lancer on the options: it seems to sleep, and one eye is not quite shut. The light comes up on it slowly
+func _lancer(k: float) -> void:
+	var lit := _io((k - 0.15) / 0.85)
+	var w := 1058.0 * (1.02 + 0.010 * sin(g.title_t * 0.3))
+	_pic("lancer", 975.0 + maxf(0.0, h.o.x / h.k) + 70.0 * (1.0 - _out(k)), 545.0 - w * 0.511 + cos(g.title_t * 0.23) * 4.0, w, Color(lit, lit, lit, minf(1.0, k * 5.0)))
 
 # the boss as a wanted thing, seen from the ground, on the bounties. It leans in from the left; the paper covers its far side
 func _giant(k: float) -> void:
@@ -586,19 +591,6 @@ func _hero() -> void:
 	if c >= 0 and c < 16 and a < 0.05:
 		h.ci.draw_texture_rect_region(art.hero_charge, Rect2(h._at(x + (217.0 - 60.0) * s, y + (548.0 - 20.0) * s), Vector2(876.0, 507.0) * s * h.k),
 			Rect2(float(c % 4) * 876.0, float(c / 4) * 507.0, 876.0, 507.0))
-
-# the ship up close, on the options. It lies on the red sheet and is cut by that sheet's slanted edge
-func _close(off: float) -> void:
-	var tx: Texture2D = art.ship_close
-	var wh := Vector2(1380.0, 1380.0 * tx.get_height() / tx.get_width())
-	var p := Vector2(-190.0 + sin(g.title_t * 0.3) * 5.0, 346.0 + cos(g.title_t * 0.24) * 5.0)
-	var pts := PackedVector2Array()
-	var uvs := PackedVector2Array()
-	for q in [[p.x, p.y], [860.0 - p.y * 280.0 / 1080.0, p.y], [580.0, 1080.0], [p.x, 1080.0]]:
-		pts.append(h._at(q[0] - 1100.0 * off, q[1]))
-		uvs.append(Vector2((q[0] - p.x) / wh.x, (q[1] - p.y) / wh.y))
-	h.ci.draw_colored_polygon(pts, Color.WHITE, uvs, tx)
-	h._poly([[-900, 976], [560 - 1100.0 * off, 976], [533 - 1100.0 * off, 1080], [-900, 1080]], INK)        # a dark strip, so the keys can be read
 
 # a picture by its middle, turned
 func _spin(n: String, cx: float, cy: float, w: float, turn: float) -> void:
