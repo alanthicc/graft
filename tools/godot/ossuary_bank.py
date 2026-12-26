@@ -42,16 +42,31 @@ def heights():
         q = 1 - ((xx - x) / rx) ** 2 - ((yy - y) / ry) ** 2; z = z + h * np.sqrt(np.clip(q, 0, 1))
     return smooth(z, 0.9), cx
 Z, CX = heights()      # for the light only
+# what is rigid on her (outlines at 4x her size). Each one turns as a flat, whole plate; only the cables and cloth between them give
+PARTS = [[(480, 690), (525, 690), (530, 1000), (545, 1100), (505, 1190), (465, 1100), (480, 1000)], [(285, 80), (350, 95), (420, 150), (410, 215), (350, 232), (290, 205), (270, 150)],
+    [(640, 90), (700, 70), (760, 90), (785, 200), (740, 240), (650, 230), (600, 190)], [(132, 860), (324, 860), (300, 1000), (120, 1280), (20, 1272), (32, 1160)], [(672, 860), (864, 860), (968, 1160), (984, 1272), (872, 1280), (696, 1000)],
+    [(340, 690), (380, 680), (480, 770), (495, 900), (465, 1060), (415, 990), (340, 810)], [(640, 678), (680, 730), (680, 830), (610, 930), (560, 1065), (520, 900), (535, 780)],
+    [(800, 195), (900, 250), (955, 360), (930, 475), (915, 470), (935, 400), (840, 290)], [(120, 535), (120, 600), (95, 640), (75, 750), (50, 650), (60, 590)], [(885, 535), (940, 600), (950, 660), (920, 750), (905, 740), (920, 650), (880, 590)],
+    [(600, 205), (710, 310), (710, 378), (650, 300)], [(722, 255), (815, 300), (735, 330)], [(300, 490), (300, 540), (255, 560), (270, 520)], [(708, 490), (750, 555), (720, 545)],
+    [(480, 45), (530, 45), (590, 205), (545, 340), (505, 350), (470, 330), (425, 205)],
+    [(370, 20), (330, 60), (285, 120), (290, 200), (350, 232), (425, 205), (395, 280), (310, 375), (300, 300), (230, 290), (100, 330), (45, 515), (15, 470), (15, 350), (60, 250), (170, 100)]]
+def plate(z, m, w, flat=False):
+    y, x = np.nonzero(m); c = np.c_[np.ones(len(x)), x, y]
+    if flat: q = np.array([z[m].mean(), 0, 0])
+    else: q = np.linalg.lstsq(c, z[m], rcond=None)[0]
+    f = q[0] + q[1] * xx_ + q[2] * yy_; return z * (1 - w) + f * w
+yy_, xx_ = np.mgrid[0:H, 0:W]
+def near(m, r): d = cv2.distanceTransform((~m).astype('u1'), cv2.DIST_L2, 5); w = np.clip(1 - d / r, 0, 1); return w * w * (3 - 2 * w)
 def deep(side):      # where she really is, from the paintings (ossuary_depth.py): one map for a turn to the right (L: her left flank shows), one for the left
-    z = np.load(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'ossuary_depth.npz'))[side].astype('f4') / 8
-    lum = base[..., :3].mean(2).astype('f4'); z = z + smooth(np.clip((lum - smooth(lum, 9)) / 60, -1, 1), 1.8) * 1.6
-    yy, xx = np.mgrid[0:H, 0:W]
-    for x, y in GUNS.values():
-        d = np.hypot(xx - x, yy - y); f = z[d < 16].mean(); w = np.clip((38 - d) / 12, 0, 1); w = w * w * (3 - 2 * w); z = z * (1 - w) + f * w
-    for x, y, rx, ry, h in FACES: z = z + .3 * h * np.sqrt(np.clip(1 - ((xx - x) / rx) ** 2 - ((yy - y) / ry) ** 2, 0, 1))
-    return smooth(z, 1.6)
-PALE = smooth(np.max([(np.hypot((np.mgrid[0:H, 0:W][1] - x) / rx, (np.mgrid[0:H, 0:W][0] - y) / ry) < 1.1) for x, y, rx, ry, _ in FACES], 0), 1.5)
+    z = smooth(np.load(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'ossuary_depth.npz'))[side].astype('f4') / 8, 2)
+    for q in PARTS:
+        m = np.zeros((H, W), 'u1'); cv2.fillPoly(m, [np.round(np.array(q) / 4).astype('i4')], 1); m = m > 0; z = plate(z, m, near(m, 5))
+    m = np.hypot(xx_ - 126, yy_ - 157) < 11; z = plate(z, m, near(m, 4), True)
+    for x, y in GUNS.values(): m = np.hypot(xx_ - x, yy_ - y) < 24; z = plate(z, m, near(m, 8), True)
+    for x, y, rx, ry, h in FACES: m = ((xx_ - x) / rx) ** 2 + ((yy_ - y) / ry) ** 2 < 1; z = plate(z, m, near(m, 3), True)      # the heads themselves: ossuary_heads.py
+    return smooth(z, .6)
 DEEP = {1: deep('L'), -1: deep('R')}
+PALE = smooth(np.max([(np.hypot((np.mgrid[0:H, 0:W][1] - x) / rx, (np.mgrid[0:H, 0:W][0] - y) / ry) < 1.1) for x, y, rx, ry, _ in FACES], 0), 1.5)
 gy, gx = np.gradient(smooth(Z, 1.4)); N = np.dstack([-gx, -gy, np.ones_like(Z)]); N /= np.linalg.norm(N, axis=2, keepdims=True)
 L = np.array([-.42, -.55, .72]); L /= np.linalg.norm(L); L0 = np.clip(N @ L, 0, 1)
 
@@ -84,12 +99,13 @@ def runs(src, sh):
             out.append([x0 - PAD, y, x - x0 + 1, int(src[y, x0]), round(float(sh[y, x0]), 3), round(float(sh[y, x]), 3)]); x += 1
     return out
 if __name__ == '__main__':
-    D = {"poses": POSES, "deg": STEP, "cell": 6, "cx": CX, "zr": [[round(float(v), 1) for v in r] for r in DEEP[1][::6, ::6]], "zl": [[round(float(v), 1) for v in r] for r in DEEP[-1][::6, ::6]], "g": {}}
+    D = {"poses": POSES, "deg": STEP, "cell": 6, "cx": CX, "zr": [[round(float(v), 1) for v in r] for r in DEEP[1][::6, ::6]], "zl": [[round(float(v), 1) for v in r] for r in DEEP[-1][::6, ::6]], "g": {}, "f": {"L": {}, "R": {}, "C": {}}}
     mesh = {}
     for p in [q for q in range(-POSES, POSES + 1) if q]:
         d = p * STEP; a = np.radians(d); src, sh = pose(d); mesh[str(p)] = runs(src, sh); g = {}
         for k, (x, y) in {**GUNS, **ARMS}.items():
             z = float(DEEP[1 if p > 0 else -1][int(y), int(x)]); g[k] = [round(float(where(x, z, a)[0] - x), 2), round(float(1 + LIGHT * (L @ [np.sin(a), 0, np.cos(a)] - L[2])), 3)]
+        for k, q in zip("LRC", FACES): D["f"][k][str(p)] = round(float(where(q[0], float(DEEP[1 if p > 0 else -1][int(q[1]), int(q[0])]), a)[0] - q[0]), 2)
         D["g"][str(p)] = g; print(p, len(mesh[str(p)]), {k: v[0] for k, v in g.items()})
         if '--look' in sys.argv: np.save(f'/tmp/osb_{p}.npy', src); np.save(f'/tmp/osl_{p}.npy', sh)
     json.dump(mesh, open('/tmp/ossuary_bank.json', 'w')); json.dump(D, open(os.path.join(A, '..', 'data', 'ossuary_bank.json'), 'w'), separators=(',', ':'))

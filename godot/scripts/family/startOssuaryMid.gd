@@ -616,14 +616,22 @@ func _face_break(k: String, lv: int) -> void:
 	face_fl[k] = 1.0
 	g.sfx.play("bio_snap", 0.7, 0.05, 1.5, 60)
 
+# the faces are solid heads (Pat, Dec 26: "the faces twist and smear"): each pose of each is one whole picture (tools/godot/ossuary_heads.py)
+const HEAD := Vector2(48.0, 56.0)
+static var head_tex := {}
 func _draw_faces(c: Vector2) -> void:
 	for k in ["L", "R", "C"]:
 		var fl: float = face_fl[k]
-		if face_lv[k] > 0: _lay("bio_os_face_%s%d" % [k, face_lv[k]], c, Color(1.0 + 5.0 * fl, 1.0 + 5.0 * fl, 1.0 + 5.0 * fl, 1.0))
+		if not head_tex.has(k): head_tex[k] = load("res://art/side/head_%s.png" % k)
+		var m: Color = Color(1.0 + 5.0 * fl, 1.0 + 5.0 * fl, 1.0 + 5.0 * fl, 1.0) * g.foe_mod * g.white_k
+		g.draw_texture_rect_region(head_tex[k], Rect2(Vector2(round(c.x - 121.0) + BANK.h[k][0], round(c.y - 165.5) + BANK.h[k][1]), HEAD),
+			Rect2(Vector2((pose + 20) * HEAD.x, face_lv[k] * HEAD.y), HEAD), m)
 		if fl > 0.0: g.lamp(at(FACE_AT[k][0], FACE_AT[k][1]), 30.0, Color(1, 1, 1, 0.9 * fl))
 		if face_lv[k] == 3:
 			var br := 0.45 + 0.12 * sin(clock * 2.6 + FACE_AT[k][0]) + 0.05 * sin(clock * 19.0)
-			g.lamp(at(FACE_EYE[k][0], FACE_EYE[k][1]), 13.0 if k == "C" else 10.0, Color(1.0, 0.55, 0.16, br))
+			var a := deg_to_rad(pose * BANK.deg)
+			var turn := Vector2(9.0 * sin(a) - (FACE_EYE[k][0] - FACE_AT[k][0]) * (1.0 - cos(a)), 0.0)
+			g.lamp(at(FACE_EYE[k][0], FACE_EYE[k][1]) + turn, 13.0 if k == "C" else 10.0, Color(1.0, 0.55, 0.16, br))
 
 func _hull(off: Vector2) -> void:
 	var c := Vector2(e.x, e.y) + off
