@@ -1496,7 +1496,9 @@ func _fever_tick(dt: float) -> void:
 		if fv_pulse >= 1.0:
 			fv_pulse = 0.0
 			# felt, not heard (Pat, Dec 26: the sound was too loud): a small pulse, and only while nothing else is shaking your hands
-			if Time.get_ticks_msec() / 1000.0 >= rum_end: rumble(0.0, lerpf(0.10, 0.26, (heat - 0.33) / 0.67), 0.09)
+			if Time.get_ticks_msec() / 1000.0 >= rum_end:
+				rumble(0.0, lerpf(0.10, 0.26, (heat - 0.33) / 0.67), 0.09)
+				rum_k = 0.0                 # and anything else, however light, takes over from it
 
 func _fever_graft(bx: float, by: float, close: bool, took: bool = true) -> void:
 	heat = minf(1.0, heat + FV.graft + (FV.shave if close else 0.0))
