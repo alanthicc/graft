@@ -29,9 +29,9 @@ const NEW := {
 	"PLATES": [["p0", 126.091, 224.05], ["p1", 126.091, 183.455]],
 	"ENG": [[83.799, 48.791], [173.472, 48.401]], "CORE": [5.091, -37.081],
 }
-const P1 := 5.0
-const P2 := 4.8
-const P3 := 5.4
+const P1 := 5.6                       # s from one glide to the next, by phase
+const P2 := 5.6
+const P3 := 6.0
 const ENTER := 2.6
 const DEATH_LEN := 2.9
 const HPK := 0.52   # no pauses between its phases any more, so each storm gets its time
@@ -58,7 +58,6 @@ var clock := 0.0
 var fight_t := 0.0                  # seconds of fight after the entrance (HTML ossT), for OSSUARY RUN
 var anch_from := Vector2(180.0, 150.0)   # note17 anchor transit state (see _anchor_pos)
 var anch_to := Vector2(180.0, 150.0)
-var hold_p := Vector2(180.0, 150.0)   # where the hull holds through a phase flash (the shudder rides on top of it)
 var anch_key := -1
 var anch_next := 1   # next anchor index in the phase sequence (centre loom is phase 1's anchor 0)
 var shud := 0.0
@@ -105,27 +104,34 @@ func spawn(stage, _a: Array) -> void:
 func at(u: float, v: float) -> Vector2:
 	return Vector2(e.x - 121.0 + u + _slide(u, v), e.y - 165.5 + v)
 
-# THE BANK (Pat, Dec 26: "I want the Ossuary banking done right"). She leans into the way she is going, late and slowly: a great weight. The
-# whole hull is drawn through one tilt map a pose (tools/godot/ossuary_bank.py), 8 steps each way to 17 degrees, so bone, muscle, damage and
+# THE BANK (Pat, Dec 26: "I want the Ossuary banking done right"). She is a great weight: she rolls first and then goes, and is
+# level again as she arrives ("maybe it needs to move slower? it transitions weird from side to side and centered again"). The
+# whole hull is drawn through one tilt map a pose (tools/godot/ossuary_bank.py), one a degree, 16 each way, so bone, muscle, damage and
 # faces turn as one body; guns, sockets and arms are solid and slide with their mounts.
 var BANK: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/ossuary_bank.json"))
-const LEAN_N := 8.0
-const LEAN_K := 0.1                    # poses for each px/s she moves sideways
+const LEAN_MAX := 14.0                 # degrees, and poses: one is one
 static var bank_mesh := {}
 var pose := 0                          # the step drawn now, below 0 to the left
 var lean := 0.0
 var lean_v := 0.0
-var lean_x := 1.0e9
+var base := Vector2(180.0, 150.0)      # where she is without the shudder and the knocks: the path alone
+var base_v := Vector2.ZERO
+var glide := 0.0                       # the roll the path asks for now, -1 to 1
+var path_t := 0.0                      # its own clock: Fever hurries her guns, never her mass
+var push := 0.0                        # her engines, -1 to 1: the far side burns to shove her off, then the near side to stop her
+var push_s := 0.0
+var arm_lean := 0.0                    # the cannon arms hang behind the roll
 
-func _bank_tick(dt: float, x: float) -> void:
+func _bank_tick(dt: float) -> void:
 	if dt <= 0.0: return
-	if lean_x > 1.0e8: lean_x = x
-	var v: float = clampf((x - lean_x) / dt, -120.0, 120.0)
-	lean_x = x
-	var want: float = clampf(v * LEAN_K, -LEAN_N, LEAN_N) if phase == "fight" and die_t < 0.0 else 0.0
-	lean_v += ((want - lean) * 26.0 - lean_v * 9.0) * dt      # a heavy spring: it follows, passes a little, and settles
+	var want: float = (glide * LEAN_MAX + 1.4 * sin(clock * 0.8)) if phase == "fight" and die_t < 0.0 else 0.0      # never quite still
+	const W0 := 4.0                    # critically damped: it eases in and out and never swings past
+	lean_v += ((want - lean) * W0 * W0 - lean_v * 2.0 * W0) * dt
 	lean += lean_v * dt
-	if absf(lean - pose) > 0.62: pose = clampi(int(round(lean)), -int(LEAN_N), int(LEAN_N))      # it does not flutter between two steps
+	if absf(lean - pose) > 0.55: pose = clampi(int(round(lean)), -16, 16)
+	arm_lean += (lean - arm_lean) * minf(1.0, dt * 3.5)
+	arm_lean = clampf(arm_lean, lean - 3.0, lean + 3.0)
+	push_s += (push - push_s) * minf(1.0, dt * 5.0)
 
 func _mount(u: float, v: float) -> String:
 	if v > 205.0: return "AL" if u < 82.0 else ("AR" if u > 170.0 else "")
@@ -134,8 +140,11 @@ func _mount(u: float, v: float) -> String:
 	return ""
 
 func _slide(u: float, v: float) -> float:
-	if pose == 0: return 0.0
 	var k := _mount(u, v)
+	if k.begins_with("A"):
+		var ap := clampi(int(round(arm_lean)), -16, 16)
+		return 0.0 if ap == 0 else round(BANK.g[str(ap)][k][0])
+	if pose == 0: return 0.0
 	if k != "": return round(BANK.g[str(pose)][k][0])
 	var c: float = BANK.cell
 	var gx := clampf(u / c, 0.0, BANK.z[0].size() - 1.001)
@@ -171,6 +180,7 @@ func _phase(p: int) -> void:
 	ph = p
 	storm.start(p)
 	if p > 1: anch_next = 0
+	path_t = 0.0
 	# note 23: the phase's named attack under the boss bar, with its no-hit bonus (web build names)
 	e.d.atk = ["BONE CURTAIN", "MARROW SHELLS", "REQUIEM SPIRAL"][clampi(p, 1, 3) - 1]
 	e.d.atk_full = 20000
@@ -244,7 +254,6 @@ func _part_gone(o) -> void:
 		if not q.dead and q != o: return
 	# the last part of the phase: no flash and no wait. The ship shudders, what is in the air stays in the air, then the next phase
 	pend = true
-	hold_p = Vector2(e.x, e.y)
 	shud = 0.5
 	if ph == 2: crack_t = 0.0
 	st.later(0.5 if ph != 2 else CRACK, func():
@@ -284,7 +293,7 @@ func _burst(p: Vector2, k: float, out: Vector2) -> void:
 		var a := out.angle() + erng.randf_range(-0.5, 0.5)
 		var v := erng.randf_range(90.0, 300.0) * z
 		g.part(p.x, p.y, cos(a) * v, sin(a) * v, erng.randf_range(0.3, 0.75), erng.randf_range(1.4, 2.8), "ember", Color8(255, 214, 130) if i % 2 else Color8(255, 140, 50))
-	jolt_v += Vector2(-out.x * 55.0, -absf(out.y) * 70.0 - 20.0) * z
+	jolt_v += Vector2(-out.x * 9.0, -absf(out.y) * 11.0 - 4.0) * z      # a mass like hers gives a pixel or two and comes back slowly
 	g.rumble(0.55, 0.35, 0.18)
 
 # the two great plates over her chest, as the last cannon goes: each breaks across and the four pieces are thrown wide
@@ -320,7 +329,7 @@ func _fx(dt: float) -> void:
 	for k in face_fl: face_fl[k] = maxf(0.0, face_fl[k] - dt * 5.0)
 	for q in bursts: q[1] += dt
 	bursts = bursts.filter(func(q): return q[1] < 0.45)
-	jolt_v += (-jolt * 260.0 - jolt_v * 17.0) * dt
+	jolt_v += (-jolt * 20.0 - jolt_v * 9.0) * dt
 	jolt += jolt_v * dt
 	if die_t >= 0.0: return
 	if crack_t >= 0.0:      # the plates still hold: light breaks out along them, quicker and quicker
@@ -363,28 +372,40 @@ func _bar() -> void:
 # white flash) never jumps the hull: the dwell simply continues from wherever it is. The cycle period is the
 # phase's nominal one; a shortened cycle (parts lost) drifts against it slowly, which only moves the transit
 # earlier into the next cycle, never mid-volley at full speed.
+const GLIDE := 3.6                     # s from one place to the next
 func _anchor_pos() -> Vector2:
 	var per: float = [1.0, P1, P2, P3][ph]
 	var seqs := {1: [Vector2(180, 150), Vector2(142, 158), Vector2(218, 158), Vector2(180, 138)],
 		2: [Vector2(142, 150), Vector2(218, 150), Vector2(180, 166), Vector2(150, 138)],
 		3: [Vector2(180, 172), Vector2(146, 164), Vector2(214, 164), Vector2(180, 180)]}
 	var seq: Array = seqs[ph]
-	var n := int(floor(e.tt / per))
-	var q := fmod(e.tt, per)
+	var n := int(floor(path_t / per))
+	var q := fmod(path_t, per)
 	var key := ph * 1000 + n
-	if q >= per - 1.5 and anch_key != key:
+	glide = 0.0
+	push = 0.0
+	# the shove comes first: her far engine flares while she still hangs there
+	if q >= per - GLIDE - 0.55 and q < per - GLIDE: push = 0.7 * signf(seq[anch_next % seq.size()].x - base.x)
+	if q >= per - GLIDE and anch_key != key:
 		anch_key = key
-		anch_from = Vector2(e.x, e.y)
+		anch_from = base
 		anch_to = seq[anch_next % seq.size()]
 		anch_next += 1
-	if q < per - 1.5: return anch_to
-	if q < per - 1.2: return anch_from.lerp(anch_to, 0.06 * smooth((q - (per - 1.5)) / 0.3))
-	return anch_from.lerp(anch_to, 0.06 + 0.94 * smooth((q - (per - 1.2)) / 1.2))
+		if g.sfx != null and absf(anch_to.x - anch_from.x) > 20.0: g.sfx.play("bio_groan", 0.22, 0.03, 0.62, 2500)      # the hull takes the load
+	if q < per - GLIDE: return anch_to
+	# one long glide, slow at both ends. The roll runs a little ahead of it, so she tips before she goes and is coming level as she stops
+	var u := (q - (per - GLIDE)) / GLIDE
+	var w := minf(1.0, u + 0.13)
+	glide = tanh((anch_to.x - anch_from.x) / GLIDE * 30.0 * w * w * (1.0 - w) * (1.0 - w) / 30.0)
+	var dir := signf(anch_to.x - anch_from.x)
+	push = dir * (1.0 if u < 0.42 else (-0.75 if u > 0.55 and u < 0.9 else 0.0))
+	var sink := 16.0 * u * u * (1.0 - u) * (1.0 - u) * 6.0 * minf(1.0, absf(anch_to.x - anch_from.x) / 70.0)      # tipped over, she loses lift
+	return Vector2(0.0, sink) + anch_from.lerp(anch_to, u * u * u * (u * (u * 6.0 - 15.0) + 10.0))
 
 func _update(_e, dt: float) -> void:
 	clock += dt
 	_fx(dt)
-	if die_t >= 0.0 or phase == "enter": _bank_tick(dt, e.x)
+	if die_t >= 0.0 or phase == "enter": _bank_tick(dt)
 	if die_t >= 0.0:
 		_dying(dt)
 		return
@@ -410,22 +431,26 @@ func _update(_e, dt: float) -> void:
 	if die_t < 0.0: fight_t += dt
 	g.dim += (0.0 - g.dim) * minf(1.0, dt * 0.8)
 	if pend:
-		# hold position through the phase flash; the next phase dwells from here. Pat's note (Dec 19 17:32): it flew
-		# off screen after every phase, because the shudder's upward kick was fed back in as the new hold each step
-		# (about 380 px over the 1.6 s hold); now it shakes about a fixed point
-		e.x = hold_p.x
-		e.y = hold_p.y
-		anch_to = hold_p
+		# between phases she coasts to a stop; the next phase starts from there. (The shudder rides on top and is never fed back in: Pat's note
+		# Dec 19 17:32, it flew off screen after every phase)
+		glide = 0.0
+		push = 0.0
+		base_v *= exp(-3.0 * dt)
+		base += base_v * dt
+		anch_to = base
 	else:
-		var apos := _anchor_pos()
-		e.x = apos.x
-		e.y = apos.y
-	_bank_tick(dt, e.x)
+		path_t += dt
+		var to := _anchor_pos()
+		base_v = (to - base) / maxf(dt, 0.001)
+		base = to
+	e.x = base.x
+	e.y = base.y
+	_bank_tick(dt)
 	if shud > 0.0:
 		shud -= dt
-		var k := minf(1.0, shud) * 2.2
+		var k := minf(1.0, shud) * 1.2
 		e.x += g.rng.randf_range(-k, k)
-		e.y += g.rng.randf_range(-k, k) * 0.5 - 4.0 * minf(1.0, shud)
+		e.y += g.rng.randf_range(-k, k) * 0.5 - 1.5 * minf(1.0, shud)
 	e.x += jolt.x
 	e.y += jolt.y
 	if pend: return
@@ -768,8 +793,9 @@ func _draw(_e) -> void:
 	for en in ENG:
 		var p := at(en[0], en[1])
 		for i in 6:
-			var r := (20.0 - i * 2.6) * (0.7 + 0.3 * thr) + 3.0 * sin(clock * 11.0 + en[0] + i)
-			if r > 1.0: g.glow(p - Vector2(0, i * 16.0 * thr), r * 0.6, Color(0.75, 0.67, 1.0, 0.45 * (1.0 - i / 6.0) * (0.5 + thr) * 0.6))
+			var th := thr + (0.95 * maxf(0.0, push_s * (-1.0 if en[0] > 126.0 else 1.0) ) if phase == "fight" and die_t < 0.0 else 0.0)
+			var r := (20.0 - i * 2.6) * (0.7 + 0.3 * th) + 3.0 * sin(clock * 11.0 + en[0] + i)
+			if r > 1.0: g.glow(p - Vector2(0, i * 16.0 * th), r * 0.6, Color(0.75, 0.67, 1.0, 0.45 * (1.0 - i / 6.0) * (0.5 + th) * 0.6))
 	# the hull
 	g.foe_mod = g.hit_mod(e, true)      # phase 3, when the hull itself is the target: softer, it fills the screen
 	_hull(Vector2.ZERO)

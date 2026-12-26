@@ -11,7 +11,8 @@ import numpy as np, cv2
 from PIL import Image
 A = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'godot', 'art')
 I = lambda k: np.asarray(Image.open(os.path.join(A, k + '.png')).convert('RGBA'))
-POSES, STEP = 8, 2.15         # 17 degrees at the most: she is heavy
+POSES, STEP = 16, 1.0         # one degree a step: nothing on her moves more than about a pixel between two
+LIGHT = 1.5                   # how hard the light moves across her: a solid thing turning, not a picture squeezed
 PAD = 16                      # room at the sides for a horn that swings out
 S = 8                         # sub-samples along a row
 GUNS = {"TL": (43.9, 98.4), "BL": (43.9, 165.9), "TR": (206.0, 98.4), "BR": (206.0, 165.9)}
@@ -50,7 +51,7 @@ def where(x, z, a):
 def pose(deg):
     a = np.radians(deg); P = W + 2 * PAD; src = np.full((H, P), -1, int); sh = np.ones((H, P), 'f4'); area = cv2.dilate(every.astype('u1'), np.ones((3, 3), 'u1')) > 0
     n2 = np.stack([N[..., 0] * np.cos(a) + N[..., 2] * np.sin(a), N[..., 1], -N[..., 0] * np.sin(a) + N[..., 2] * np.cos(a)], 2)
-    light = smooth(np.clip(1 + 0.85 * (np.clip(n2 @ L, 0, 1) - L0), .60, 1.25), 0.8)
+    light = smooth(np.clip(1 + LIGHT * (np.clip(n2 @ L, 0, 1) - L0), .45, 1.25), 0.8)
     for y in range(H):
         u = (np.arange(W * S) + .5) / S; zz = np.interp(u - .5, np.arange(W), Z[y]); ok = area[y][np.minimum(u.astype(int), W - 1)]
         X, D = where(u - .5, zz, a); who = np.full(P * S, -1.0)
@@ -79,7 +80,7 @@ if __name__ == '__main__':
     for p in [q for q in range(-POSES, POSES + 1) if q]:
         d = p * STEP; a = np.radians(d); src, sh = pose(d); mesh[str(p)] = runs(src, sh); g = {}
         for k, (x, y) in {**GUNS, **ARMS}.items():
-            z = float(Z[int(y), int(x)]); g[k] = [round(float(where(x, z, a)[0] - x), 2), round(float(1 + 0.85 * (L @ [np.sin(a), 0, np.cos(a)] - L[2])), 3)]
+            z = float(Z[int(y), int(x)]); g[k] = [round(float(where(x, z, a)[0] - x), 2), round(float(1 + LIGHT * (L @ [np.sin(a), 0, np.cos(a)] - L[2])), 3)]
         D["g"][str(p)] = g; print(p, len(mesh[str(p)]), {k: v[0] for k, v in g.items()})
         if '--look' in sys.argv: np.save(f'/tmp/osb_{p}.npy', src); np.save(f'/tmp/osl_{p}.npy', sh)
     json.dump(mesh, open('/tmp/ossuary_bank.json', 'w')); json.dump(D, open(os.path.join(A, '..', 'data', 'ossuary_bank.json'), 'w'), separators=(',', ':'))
