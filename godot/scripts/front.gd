@@ -613,7 +613,7 @@ func _spin(n: String, cx: float, cy: float, w: float, turn: float) -> void:
 	var tx: Texture2D = art[n]
 	var sz: Vector2 = Vector2(w, w * tx.get_height() / tx.get_width()) * h.k
 	h.ci.draw_set_transform(h._at(cx, cy), turn)
-	h.ci.draw_texture_rect(tx, Rect2(-sz * 0.5, sz), false)
+	h.ci.draw_texture_rect_region(tx, Rect2(-sz * 0.5, sz), Rect2(Vector2(0.5, 0.5), tx.get_size() - Vector2.ONE))      # inset, as in _pic
 	h.ci.draw_set_transform_matrix(Transform2D.IDENTITY)
 
 # Wren on what he brought down, on the stage clear. The loose ends of his headband fly out over the red
@@ -694,8 +694,7 @@ func _continue() -> void:
 	var left := maxf(0.0, 9.8 - g.over_t)
 	var n := maxi(0, 9 - int(g.over_t))
 	var beat: float = 1.0 - fmod(maxf(0.0, g.over_t), 1.0)       # 1 as each number lands
-	# the count, then the boss you nearly had: torn open, sinking slowly, and smiling
-	_lean(str(n), 690, 800 + 16.0 * pow(beat, 6.0), 640.0 * (1.0 + 0.06 * pow(beat, 6.0)), Color(RED if alone else INK, a), 1)
+	# the boss you nearly had: torn open, sinking slowly, and smiling
 	var wx := (1.0 - _out((t - 0.3) / 0.6)) * 900.0
 	var d: float = g.over_t
 	if alone:      # or Wren by himself, holding it down. The light on him goes as the count does
@@ -719,6 +718,8 @@ func _continue() -> void:
 	_diamond(150, 626.0 - 30.0 + row_k * 108.0, 17.0 * a, RED if alone else INK)
 	h._box(190, 800, 330, 8, Color(PAPER, 0.2 * a) if alone else Color(INK, a))
 	h._box(190, 800, 330.0 * clampf(left / 9.8, 0.0, 1.0), 8, Color(PAPER, a))
+	# the count stands under its bar, out of the picture's way (Pat, Dec 26: between the words and the picture it fought with both)
+	_lean(str(n), 184, 1034, 226.0 * (1.0 + 0.08 * pow(beat, 6.0)), Color(RED if alone else INK, a))
 
 # ---------------------------------------------------------------- stage clear
 func _results() -> void:
