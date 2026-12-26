@@ -47,7 +47,7 @@ var h                                   # hud.gd: its fonts and drawing helpers
 var jp: Font = load("res://art/ui/front/dela_menus.ttf")
 # A screen can own a small collection of pictures that take turns, never the same one twice in a row (Pat, Dec 26: "curated per menu
 # screen ... a collection that rotates per menu"). Only pictures that share the screen's mood belong in its list.
-const TURNS := {"results": ["fallen", "standing"], "pause": ["eye", "maro"], "continue": ["boss", "alone"]}
+const TURNS := {"results": ["fallen", "standing"], "pause": ["eye", "lens"], "continue": ["boss", "alone", "hand"]}
 var shown := {}                         # the picture each of those screens has up
 var body: Font = load("res://art/ui/chakra_petch.ttf")
 var art := {}
@@ -86,8 +86,8 @@ var al := 1.0                           # how solid the words are drawn
 func _init(game) -> void:
 	g = game
 	h = g.hud
-	for n in ["ink_scream", "ink_mask", "new_maro_soft", "new_wren_full", "new_wren_win", "new_wren_hurt", "new_maro_glare", "new_maro_afraid", "new_maro_radio", "boss_faces", "mark_graft", "hero_ship", "hero_light", "hero_heart", "hero_charge",
-		"new_maro_full", "new_maro_hangar", "ink_spire", "ink_heart", "ship_climb", "ship_climb_glow", "boss_giant", "boss_profile", "boss_bell", "boss_broken", "lancer", "fallen", "fallen_band", "wren_standing", "wren_eye", "wren_alone"]: art[n] = load("res://art/ui/front/%s.webp" % n)
+	for n in ["ink_scream", "ink_mask", "new_wren_full", "new_wren_win", "new_wren_hurt", "new_maro_glare", "new_maro_afraid", "new_maro_radio", "boss_faces", "mark_graft", "hero_ship", "hero_light", "hero_heart", "hero_charge",
+		"new_maro_full", "new_maro_hangar", "ink_spire", "ink_heart", "ship_climb", "ship_climb_glow", "boss_giant", "boss_profile", "boss_bell", "boss_broken", "lancer", "fallen", "fallen_band", "wren_standing", "wren_eye", "wren_alone", "maro_hand", "maro_lens", "maro_floor"]: art[n] = load("res://art/ui/front/%s.webp" % n)
 	for c in LATE: now[c] = left[c].duplicate() if left.has(c) else OFF_L.duplicate()
 	now.g = FULL.duplicate()
 
@@ -153,14 +153,15 @@ func _turn(w: String) -> void:
 	if TURNS.has(w):
 		var pick: Array = TURNS[w].filter(func(n): return n != shown.get(w, ""))
 		shown[w] = pick[randi() % pick.size()]
-		if w == "results" and (g.tour or g.clear_grade in ["S", "A"]): shown[w] = "standing"      # earned
+		if w == "results" and g.tour: shown[w] = "floor"      # all five are down, and Maro is still sitting there
+		elif w == "results" and g.clear_grade in ["S", "A"]: shown[w] = "standing"      # earned
 	if g.menus != null:
 		row_k = g.menus.row
 		row0 = g.menus.row
 	if was == "results" or was == "continue":      # those two draw their own red sheet; carry on from it
 		now = {"g": FULL.duplicate(), "r": FULL.duplicate(), "p": OFF_L.duplicate(), "k": OFF_R.duplicate()}
 		if was == "continue" and shown.get("continue", "") == "alone": now["r"] = OFF_R.duplicate()
-		if was == "results": now["r" if shown.results == "fallen" else "k"] = [L, 0, 900, 0, 700, 1080, L, 1080]
+		if was == "results": now["k" if shown.results == "standing" else "r"] = [L, 0, 900, 0, 700, 1080, L, 1080]
 	# a sheet comes in from the side it will lie on, and leaves by the side it lies nearest
 	goal = {}
 	for c in LATE:
@@ -218,6 +219,7 @@ func draw(node: CanvasItem, win: Vector2, field: Rect2) -> void:
 func _covers() -> void:
 	_lay("g", INK)
 	if was == "results" and t < 0.18 and shown.results == "fallen": _fallen(1.0 - _io(t / 0.18), false)
+	if was == "results" and t < 0.18 and shown.results == "floor": _floor(1.0 - _io(t / 0.18))
 	if cast.ace > 0.0: _boss(cast.ace)
 	if cast.tune > 0.0: _lancer(cast.tune)
 	if cast.rest > 0.0: _giant(cast.rest)
@@ -626,6 +628,12 @@ func _fallen(k: float, band: bool) -> void:
 		_pic("fallen_band", x + 47.0 * f, y + 422.0 * f, 203.0 * f, Color(k, k, k))
 	else: _pic("fallen", x, y, w, Color(k, k, k))
 
+# Maro by herself after all five stages, her glasses off. The light comes up on her and never quite gets there
+func _floor(k: float) -> void:
+	var w := 1349.0 * (1.01 + 0.006 * sin(g.title_t * 0.3))
+	k *= 0.94
+	_pic("maro_floor", maxf(800.0, 1920.0 + h.o.x / h.k - w + 6.0), 540.0 - w * 0.4004, w, Color(k, k, k))
+
 # Wren standing over us, on the other stage clear. off: 1 = still below the screen, 0 = in his place, -1 = gone, to the right
 func _standing(off: float) -> void:
 	var w := 1200.0 * (1.0 + 0.10 * maxf(off, 0.0) + 0.006 * sin(g.title_t * 0.3))
@@ -652,17 +660,18 @@ func _pause(field: Rect2) -> void:
 	h._box(l, 0, r - l, 1080, Color(INK, 0.66 * minf(1.0, t / 0.2)))
 	_sheet([[-900, 0], [l, 0], [l, 1080], [-900, 1080]], INK, (e - 1.0) * 700.0)
 	_sheet([[r, 0], [2900, 0], [2900, 1080], [r, 1080]], INK, (1.0 - e) * 700.0)
-	var eye: bool = shown.get("pause", "maro") == "eye"
+	# a face fills the panel, half in the dark: Wren's, or Maro's with one lens blind. Her hair needs the sheet a little further in
+	var lens: bool = shown.get("pause", "eye") == "lens"
 	var come := (1.0 - _io((t - 0.06) / 0.42)) * 900.0
-	if eye:        # his face fills the panel, half in the dark
-		_sheet([[r - 8.0, 0], [2900, 0], [2900, 1080], [r - 178.0, 1080]], INK, come)
-		var lit := _io((t - 0.3) / 0.9)
-		var fw := 791.0 * (1.02 + 0.008 * sin(g.title_t * 0.3))
-		_pic("wren_eye", 1920.0 + h.o.x / h.k - fw + 4.0 + come, 540.0 - fw * 0.6823, fw, Color(lit, lit, lit))
-	else: _sheet([[1440, 0], [2900, 0], [2900, 1080], [1270, 1080]], RED, come)
+	var cut := r - (196.0 if lens else 8.0)
+	_sheet([[cut, 0], [2900, 0], [2900, 1080], [cut - 170.0, 1080]], INK, come)
+	var lit := _io((t - 0.3) / 0.9)
+	var fw := (1066.0 if lens else 791.0) * (1.02 + 0.008 * sin(g.title_t * 0.3))
+	if lens: _pic("maro_lens", 1920.0 + h.o.x / h.k - fw + 172.0 + come, 540.0 - fw * 0.508, fw, Color(lit, lit, lit))
+	else: _pic("wren_eye", 1920.0 + h.o.x / h.k - fw + 4.0 + come, 540.0 - fw * 0.6823, fw, Color(lit, lit, lit))
 	h._grain(Rect2(0, 0, field.position.x, 1080.0 * h.k), Color(1, 1, 1, 0.05 * e))
 	h._grain(Rect2(field.end.x, 0, field.position.x + 2.0, 1080.0 * h.k), Color(1, 1, 1, 0.05 * e))
-	if eye: h._grain_poly([[r - 8.0 + come, 0], [r + come, 0], [r + come, 1080], [r - 178.0 + come, 1080]], field.end.x, Color(1, 1, 1, 0.05 * e))      # the slanted part, out over the field
+	h._grain_poly([[cut + come, 0], [r + come, 0], [r + come, 1080], [cut - 170.0 + come, 1080]], field.end.x, Color(1, 1, 1, 0.05 * e))      # the slanted part, out over the field
 	var a := clampf((t - 0.16) / 0.2, 0.0, 1.0)
 	var s := (1.0 - _out((t - 0.16) / 0.3)) * -70.0
 	_lean("PAUSED", 132 + s, 212, 160, Color(PAPER, a))
@@ -670,19 +679,11 @@ func _pause(field: Rect2) -> void:
 	var b := clampf((t - 0.3) / 0.25, 0.0, 1.0)
 	var facts := [[h.commas(g.score), "score"], [str(g.weapons.gun().name), "gun"], ["%d of 5" % g.menus.bounties.stars(), "bounties"]]
 	var at_x := 204.0
-	for i in facts.size():
-		var fx := 1482.0 - i * 14.0 + (1.0 - b) * 50.0
-		if eye:
-			h._txt(h.big, facts[i][0], at_x, 1010, 40, Color(PAPER, b))
-			h._txt(h.lab, facts[i][1], at_x, 1038, 17, Color(PAPER, b))
-			at_x += maxf(h._w(h.big, facts[i][0], 40), h._w(h.lab, facts[i][1], 17)) + 38.0
-			continue
-		h._txt(h.big, facts[i][0], fx, 118 + i * 116, 62, Color(PAPER, b))
-		h._txt(h.lab, facts[i][1], fx, 150 + i * 116, 21, Color(PAPER, b))
-	if eye: _down("一時停止", r - 118.0, 706, 78, RED, (t - 0.25) / 0.35)
-	else: _down("一時停止", 1800, 60, 78, INK, (t - 0.25) / 0.35)
-	# a breather: Maro, off duty, leans in with her hair down
-	if not eye: _pic("new_maro_soft", 1330.0 + (1.0 - _out((t - 0.12) / 0.4)) * 700.0, 440, 640)
+	for f in facts:
+		h._txt(h.big, f[0], at_x, 1010, 40, Color(PAPER, b))
+		h._txt(h.lab, f[1], at_x, 1038, 17, Color(PAPER, b))
+		at_x += maxf(h._w(h.big, f[0], 40), h._w(h.lab, f[1], 17)) + 38.0
+	_down("一時停止", cut - 110.0, 706, 78, RED, (t - 0.25) / 0.35)
 
 func _rail(u: float) -> float: return 116.0 + 44.0 * pow(absf(u - 0.5) * 2.0, 2.0)
 
@@ -690,6 +691,7 @@ func _rail(u: float) -> float: return 116.0 + 44.0 * pow(absf(u - 0.5) * 2.0, 2.
 func _continue() -> void:
 	var e := _io(t / 0.45)
 	var alone: bool = shown.get("continue", "boss") == "alone"
+	var hand: bool = shown.get("continue", "boss") == "hand"
 	_sheet([[-900, 0], [2900, 0], [2900, 1080], [-1100, 1080]], INK if alone else RED, (e - 1.0) * 3900.0)
 	if e < 0.6: return
 	var a := clampf((t - 0.28) / 0.15, 0.0, 1.0)
@@ -703,9 +705,12 @@ func _continue() -> void:
 		var lit := _io((t - 0.35) / 0.9) * lerpf(1.0, 0.42, clampf(d / 9.8, 0.0, 1.0))
 		var pw := 1449.0 * (1.0 + 0.004 * d)
 		_pic("wren_alone", 2240.0 - pw + 0.55 * (pw - 1449.0), 540.0 - pw * 0.3728, pw, Color(lit, lit, lit))
+	elif hand:      # or Maro, bending down to whoever is lying there. She comes nearer as the count runs out
+		var mw := 1320.0 * (1.0 + 0.006 * d)
+		_pic("maro_hand", 1920.0 + h.o.x / h.k - 1320.0 - (mw - 1320.0) * 0.7 + wx, -(mw - 1320.0) * 0.35, mw)
 	else: _spin("boss_broken", 1348.0 + maxf(0.0, h.o.x / h.k) + wx - d * 1.5, 536.0 + d * 1.6, 1424.0, -0.006 + d * 0.0022)
 	# the count, in front of the picture and overlapping its edge (Pat, Dec 26: "smaller and over the art instead of behind it")
-	_lean(str(n), 820, 690 + 10.0 * pow(beat, 6.0), 400.0 * (1.0 + 0.06 * pow(beat, 6.0)), Color(RED if alone else PAPER, a), 1, 10.0)
+	_lean(str(n), 690 if hand else 820, (1010 if hand else 690) + 10.0 * pow(beat, 6.0), 400.0 * (1.0 + 0.06 * pow(beat, 6.0)), Color(RED if alone else INK if hand else PAPER, a), 1, 0.0 if hand else 10.0)
 	h._grain(Rect2(0, 0, 9000, 1080.0 * h.k), Color(1, 1, 1, 0.05))
 	_lean("CONTINUE?", 132 + (1.0 - a) * -80.0, 212, 172, Color(PAPER, a), 0, 8.0)
 	h._txt(body, "Your score starts again", 132, 338, 34, Color(PAPER, a))
@@ -728,16 +733,18 @@ func _results() -> void:
 	var e := _io(t / 0.5)
 	# a red sheet wipes over the fight. Then it draws back to the left and the light comes up on the fallen mask,
 	# or it stays, and a black one comes in from the left as Wren steps up
-	var fell: bool = shown.get("results", "fallen") == "fallen"
+	var pic: String = shown.get("results", "fallen")
+	var fell := pic != "standing"
 	var back := _io((t - 0.35) / 0.5)
 	var lit := _io((t - 0.5) / 1.3)
 	if fell and back > 0.0:
 		h._box(-900, 0, 3900, 1080, INK)
-		_fallen(lit, false)
+		if pic == "floor": _floor(lit)
+		else: _fallen(lit, false)
 	var foot := lerpf(2900.0, 700.0, back) if fell else 2900.0
 	_sheet([[-1100, 0], [foot + 200.0, 0], [foot, 1080], [-1300, 1080]], RED, (e - 1.0) * 4100.0)
 	if e < 0.5: return
-	if fell and back > 0.95: _fallen(lit, true)
+	if pic == "fallen" and back > 0.95: _fallen(lit, true)
 	if not fell:
 		_sheet([[-1100, 0], [900, 0], [700, 1080], [-1100, 1080]], INK, (_io((t - 0.1) / 0.45) - 1.0) * 1900.0)
 		if t > 0.35: _standing(1.0 - _out((t - 0.35) / 0.6))
@@ -765,7 +772,7 @@ func _results() -> void:
 		h._txt(body, "Total", 404, 798, 27, Color(PAPER, tu))
 		h._num(h.commas(int(h.shown)), 400, 890, 84, Color(PAPER, tu), 0, 5.0)
 		if g.clear_best: h._txt(h.lab, "New best", 490, 798, 21, Color(GOLD, tu))
-	_down("尖塔陥落", 1812 if fell else 950, 690 if fell else 66, 84, RED if fell else INK, (ct - g.CLEAR_T0 - 0.4) / 0.5)
+	_down("尖塔陥落", 1812 if pic == "fallen" else 950, 690 if pic == "fallen" else 66, 84, RED if fell else INK, (ct - g.CLEAR_T0 - 0.4) / 0.5)
 	var gt: float = ct - g._stamp_t()
 	var cx := 240.0
 	var cy := 850.0
