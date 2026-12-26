@@ -11,9 +11,9 @@ import numpy as np, cv2
 from PIL import Image
 A = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'godot', 'art')
 I = lambda k: np.asarray(Image.open(os.path.join(A, k + '.png')).convert('RGBA'))
-POSES, STEP = 16, 1.0         # one degree a step: nothing on her moves more than about a pixel between two
-LIGHT = 1.5                   # how hard the light moves across her: a solid thing turning, not a picture squeezed
-PAD = 16                      # room at the sides for a horn that swings out
+POSES, STEP = 20, 1.0         # one degree a step: nothing on her moves more than about a pixel between two
+LIGHT = 1.2                   # how hard the light moves across her: a solid thing turning, not a picture squeezed
+PAD = 24                      # room at the sides for a horn that swings out
 S = 8                         # sub-samples along a row
 GUNS = {"TL": (43.9, 98.4), "BL": (43.9, 165.9), "TR": (206.0, 98.4), "BR": (206.0, 165.9)}
 ARMS = {"AL": (56.8, 215.9), "AR": (191.9, 215.9)}
@@ -22,7 +22,7 @@ base = I('bio_sw_b4'); H, W = base.shape[:2]
 solid = np.zeros((H, W), bool); solid |= base[..., 3] > 100
 for k in ('bio_b4', 'bio_os_F'): solid |= I(k)[..., 3] > 100
 every = solid.copy()
-for k in ('bio_sw_dmg', 'bio_sw_os_B', 'bio_sw_osd_B', 'bio_b4_glow', 'bio_os_seam_11'): every |= I(k)[..., 3] > 0
+for k in ('bio_sw_dmg', 'bio_sw_os_B', 'bio_sw_osd_B', 'bio_b4_glow', 'bio_os_seam_11', 'bio_b4_AL', 'bio_b4_AR'): every |= I(k)[..., 3] > 0
 
 def smooth(a, s): return cv2.GaussianBlur(a.astype('f4'), (0, 0), s)
 def heights():
@@ -41,19 +41,28 @@ def heights():
     for x, y, rx, ry, h in FACES:      # each mask is a head: it turns
         q = 1 - ((xx - x) / rx) ** 2 - ((yy - y) / ry) ** 2; z = z + h * np.sqrt(np.clip(q, 0, 1))
     return smooth(z, 0.9), cx
-Z, CX = heights(); PIVOT = float(Z[110:150, 100:152].mean())      # she rolls about her faces: they hold their place, the shoulders swing
+Z, CX = heights()      # for the light only
+def deep(side):      # where she really is, from the paintings (ossuary_depth.py): one map for a turn to the right (L: her left flank shows), one for the left
+    z = np.load(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'ossuary_depth.npz'))[side].astype('f4') / 8
+    lum = base[..., :3].mean(2).astype('f4'); z = z + smooth(np.clip((lum - smooth(lum, 9)) / 60, -1, 1), 1.8) * 1.6
+    yy, xx = np.mgrid[0:H, 0:W]
+    for x, y in GUNS.values():
+        d = np.hypot(xx - x, yy - y); f = z[d < 16].mean(); w = np.clip((38 - d) / 12, 0, 1); w = w * w * (3 - 2 * w); z = z * (1 - w) + f * w
+    for x, y, rx, ry, h in FACES: z = z + .3 * h * np.sqrt(np.clip(1 - ((xx - x) / rx) ** 2 - ((yy - y) / ry) ** 2, 0, 1))
+    return smooth(z, 1.6)
+PALE = smooth(np.max([(np.hypot((np.mgrid[0:H, 0:W][1] - x) / rx, (np.mgrid[0:H, 0:W][0] - y) / ry) < 1.1) for x, y, rx, ry, _ in FACES], 0), 1.5)
+DEEP = {1: deep('L'), -1: deep('R')}
 gy, gx = np.gradient(smooth(Z, 1.4)); N = np.dstack([-gx, -gy, np.ones_like(Z)]); N /= np.linalg.norm(N, axis=2, keepdims=True)
 L = np.array([-.42, -.55, .72]); L /= np.linalg.norm(L); L0 = np.clip(N @ L, 0, 1)
 
 def where(x, z, a):
-    X = (x - CX) * np.cos(a) + (z - PIVOT) * np.sin(a); D = -(x - CX) * np.sin(a) + (z - PIVOT) * np.cos(a)
-    return X * (1 + D / 620) + CX, D
+    return (x - CX) * np.cos(a) + z * np.sin(a) + CX, -(x - CX) * np.sin(a) + z * np.cos(a)
 def pose(deg):
-    a = np.radians(deg); P = W + 2 * PAD; src = np.full((H, P), -1, int); sh = np.ones((H, P), 'f4'); area = cv2.dilate(every.astype('u1'), np.ones((3, 3), 'u1')) > 0
+    a = np.radians(deg); Zd = DEEP[1 if deg > 0 else -1]; P = W + 2 * PAD; src = np.full((H, P), -1, int); sh = np.ones((H, P), 'f4'); area = cv2.dilate(every.astype('u1'), np.ones((3, 3), 'u1')) > 0
     n2 = np.stack([N[..., 0] * np.cos(a) + N[..., 2] * np.sin(a), N[..., 1], -N[..., 0] * np.sin(a) + N[..., 2] * np.cos(a)], 2)
-    light = smooth(np.clip(1 + LIGHT * (np.clip(n2 @ L, 0, 1) - L0), .45, 1.25), 0.8)
+    light = smooth(np.clip(1 + LIGHT * (np.clip(n2 @ L, 0, 1) - L0), .6, 1.25), 1.0); light = light * (1 - PALE) + np.clip(light, .9, 1.06) * PALE      # porcelain stays white
     for y in range(H):
-        u = (np.arange(W * S) + .5) / S; zz = np.interp(u - .5, np.arange(W), Z[y]); ok = area[y][np.minimum(u.astype(int), W - 1)]
+        u = (np.arange(W * S) + .5) / S; zz = np.interp(u - .5, np.arange(W), Zd[y]); ok = area[y][np.minimum(u.astype(int), W - 1)]
         X, D = where(u - .5, zz, a); who = np.full(P * S, -1.0)
         px = np.round((X + .5 + PAD) * S - .5).astype(int); o = np.argsort(D); o = o[ok[o] & (px[o] >= 0) & (px[o] < P * S)]
         who[px[o]] = u[o]
@@ -75,12 +84,12 @@ def runs(src, sh):
             out.append([x0 - PAD, y, x - x0 + 1, int(src[y, x0]), round(float(sh[y, x0]), 3), round(float(sh[y, x]), 3)]); x += 1
     return out
 if __name__ == '__main__':
-    D = {"poses": POSES, "deg": STEP, "cell": 6, "cx": CX, "pivot": round(PIVOT, 2), "z": [[round(float(v), 1) for v in r] for r in Z[::6, ::6]], "g": {}}
+    D = {"poses": POSES, "deg": STEP, "cell": 6, "cx": CX, "zr": [[round(float(v), 1) for v in r] for r in DEEP[1][::6, ::6]], "zl": [[round(float(v), 1) for v in r] for r in DEEP[-1][::6, ::6]], "g": {}}
     mesh = {}
     for p in [q for q in range(-POSES, POSES + 1) if q]:
         d = p * STEP; a = np.radians(d); src, sh = pose(d); mesh[str(p)] = runs(src, sh); g = {}
         for k, (x, y) in {**GUNS, **ARMS}.items():
-            z = float(Z[int(y), int(x)]); g[k] = [round(float(where(x, z, a)[0] - x), 2), round(float(1 + LIGHT * (L @ [np.sin(a), 0, np.cos(a)] - L[2])), 3)]
+            z = float(DEEP[1 if p > 0 else -1][int(y), int(x)]); g[k] = [round(float(where(x, z, a)[0] - x), 2), round(float(1 + LIGHT * (L @ [np.sin(a), 0, np.cos(a)] - L[2])), 3)]
         D["g"][str(p)] = g; print(p, len(mesh[str(p)]), {k: v[0] for k, v in g.items()})
         if '--look' in sys.argv: np.save(f'/tmp/osb_{p}.npy', src); np.save(f'/tmp/osl_{p}.npy', sh)
     json.dump(mesh, open('/tmp/ossuary_bank.json', 'w')); json.dump(D, open(os.path.join(A, '..', 'data', 'ossuary_bank.json'), 'w'), separators=(',', ':'))

@@ -106,10 +106,10 @@ func at(u: float, v: float) -> Vector2:
 
 # THE BANK (Pat, Dec 26: "I want the Ossuary banking done right"). She is a great weight: she rolls first and then goes, and is
 # level again as she arrives ("maybe it needs to move slower? it transitions weird from side to side and centered again"). The
-# whole hull is drawn through one tilt map a pose (tools/godot/ossuary_bank.py), one a degree, 16 each way, so bone, muscle, damage and
+# whole hull is drawn through one tilt map a pose (tools/godot/ossuary_bank.py), one a degree, 20 each way, so bone, muscle, damage and
 # faces turn as one body; guns, sockets and arms are solid and slide with their mounts.
 var BANK: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/ossuary_bank.json"))
-const LEAN_MAX := 14.0                 # degrees, and poses: one is one
+const LEAN_MAX := 22.0                 # degrees, and poses: one is one
 static var bank_mesh := {}
 var pose := 0                          # the step drawn now, below 0 to the left
 var lean := 0.0
@@ -128,7 +128,7 @@ func _bank_tick(dt: float) -> void:
 	const W0 := 4.0                    # critically damped: it eases in and out and never swings past
 	lean_v += ((want - lean) * W0 * W0 - lean_v * 2.0 * W0) * dt
 	lean += lean_v * dt
-	if absf(lean - pose) > 0.55: pose = clampi(int(round(lean)), -16, 16)
+	if absf(lean - pose) > 0.55: pose = clampi(int(round(lean)), -20, 20)
 	arm_lean += (lean - arm_lean) * minf(1.0, dt * 3.5)
 	arm_lean = clampf(arm_lean, lean - 3.0, lean + 3.0)
 	push_s += (push - push_s) * minf(1.0, dt * 5.0)
@@ -141,29 +141,38 @@ func _mount(u: float, v: float) -> String:
 
 func _slide(u: float, v: float) -> float:
 	var k := _mount(u, v)
-	if k.begins_with("A"):
-		var ap := clampi(int(round(arm_lean)), -16, 16)
-		return 0.0 if ap == 0 else round(BANK.g[str(ap)][k][0])
-	if pose == 0: return 0.0
-	if k != "": return round(BANK.g[str(pose)][k][0])
+	var arm: bool = k.begins_with("A")
+	var p := arm_pose() if arm else pose
+	if p == 0: return 0.0
+	if k != "" and not arm: return round(BANK.g[str(p)][k][0])
+	var zz: Array = BANK.zr if p > 0 else BANK.zl
 	var c: float = BANK.cell
-	var gx := clampf(u / c, 0.0, BANK.z[0].size() - 1.001)
-	var gy := clampf(v / c, 0.0, BANK.z.size() - 1.001)
+	var gx := clampf(u / c, 0.0, zz[0].size() - 1.001)
+	var gy := clampf(v / c, 0.0, zz.size() - 1.001)
 	var i := int(gx)
 	var j := int(gy)
-	var z: float = lerpf(lerpf(BANK.z[j][i], BANK.z[j][i + 1], gx - i), lerpf(BANK.z[j + 1][i], BANK.z[j + 1][i + 1], gx - i), gy - j) - BANK.pivot
-	var a := deg_to_rad(pose * BANK.deg)
+	var z: float = lerpf(lerpf(zz[j][i], zz[j][i + 1], gx - i), lerpf(zz[j + 1][i], zz[j + 1][i + 1], gx - i), gy - j)
+	var a := deg_to_rad(p * BANK.deg)
 	var x: float = u - BANK.cx
-	return round((x * cos(a) + z * sin(a)) * (1.0 + (z * cos(a) - x * sin(a)) / 620.0) - x)
+	return round(x * cos(a) + z * sin(a) - x)
 
-# one full-size layer of the hull, through the tilt map
-func _lay(k: String, c: Vector2, mod: Color = Color.WHITE) -> void:
-	if pose == 0 or not g.tex.has(k):
+func arm_pose() -> int:
+	return clampi(int(round(arm_lean)), -20, 20)
+
+# her flank, from Pat's side paintings (tools/godot/ossuary_depth.py): it lies under the hull and rolls into view past its edge
+static var side_tex := {}
+func _flank(c: Vector2) -> void:
+	if pose == 0: return
+	if not side_tex.has(pose): side_tex[pose] = load("res://art/side/ossuary_%s%d.png" % ["l" if pose < 0 else "r", absi(pose)])
+	g.draw_texture(side_tex[pose], Vector2(round(c.x - 121.0) - 48.0, round(c.y - 165.5)), g.foe_mod * g.white_k)
+
+func _lay(k: String, c: Vector2, mod: Color = Color.WHITE, p: int = pose) -> void:
+	if p == 0 or not g.tex.has(k):
 		g._spr(k, c, 1.0, mod)
 		return
-	if not bank_mesh.has(pose): bank_mesh[pose] = load("res://data/ossuary_bank_%s%d.res" % ["l" if pose < 0 else "r", absi(pose)])
+	if not bank_mesh.has(p): bank_mesh[p] = load("res://data/ossuary_bank_%s%d.res" % ["l" if p < 0 else "r", absi(p)])
 	var m: Color = mod * g.foe_mod * g.white_k
-	g.draw_mesh(bank_mesh[pose], g.lt(k), Transform2D(0.0, Vector2(round(c.x - 121.0), round(c.y - 165.5))), Color(m.r * 1.25, m.g * 1.25, m.b * 1.25, m.a))
+	g.draw_mesh(bank_mesh[p], g.lt(k), Transform2D(0.0, Vector2(round(c.x - 121.0), round(c.y - 165.5))), Color(m.r * 1.25, m.g * 1.25, m.b * 1.25, m.a))
 
 # a solid part on its mount: whole, moved, and lit for the tilt
 func _solid(k: String, on: String, c: Vector2, mod: Color = Color.WHITE) -> void:
@@ -619,6 +628,7 @@ func _draw_faces(c: Vector2) -> void:
 func _hull(off: Vector2) -> void:
 	var c := Vector2(e.x, e.y) + off
 	var layered: bool = pl_n > 0 or die_t >= 0.0
+	_flank(c)
 	if not layered:      # the hull without its hair, cloth and charms: _sway_draw puts them back, moving
 		_lay("bio_sw_dmg" if ph == 3 else "bio_sw_b4", c)
 		_draw_faces(c)
@@ -706,12 +716,15 @@ func _sway_draw(c: Vector2) -> void:
 		if t2 == null: continue
 		var w: float = p[3] - p[2] + 1
 		var tx: float = _slide((p[2] + p[3]) / 2.0, p[0])      # it hangs from its root, wherever the bank has taken that
+		var hair: bool = k.begins_with("hair")      # the hair lies against the center face and turns with her, all the way down
+		var root := tx
 		var ln: float = p[1] - p[0]
 		var a: int = p[0]
 		var off := 0.0
 		for y in range(int(p[0]), int(p[1]) + 2):
 			var u: float = (y - p[0]) / ln
 			var o: float = round(clampf(u * u * (q[0] * 1.35 * (1.0 - u) + q[2] * u) + u * (1.0 - u) * q[0] * 0.6, -p[4] - 3.0, p[4] + 3.0))
+			if hair and pose != 0: o += _slide(126.1, clampf(y, p[0], 160.0)) - root
 			if y <= int(p[1]) and o == off: continue
 			if y > a: g.draw_texture_rect_region(t2, Rect2(tl + Vector2(p[2] + off + tx, a), Vector2(w, y - a)), Rect2(p[2], a, w, y - a))
 			a = y
@@ -812,9 +825,10 @@ func _draw(_e) -> void:
 			# the arm kicks back along its barrel (pivot to muzzle), whole pixels, then settles
 			var ax := Vector2(ARM[k][2] - SOCK[k][0], ARM[k][3] - SOCK[k][1]).normalized()
 			var off: Vector2 = (-ax * 3.0 * float(kick[k])).round()
-			_solid("bio_b4_" + k, k, c + off, mod)
+			_lay("bio_b4_" + k, c + off, mod, arm_pose())
 		else:
-			_solid("bio_b4_" + k, k, c, mod)
+			if k.begins_with("A"): _lay("bio_b4_" + k, c, mod, arm_pose())      # the long arms swing: the muzzles stand far out in front
+			else: _solid("bio_b4_" + k, k, c, mod)
 	var gl := (1.3 + 0.5 * sin(clock * 4.0)) * 0.6
 	_lay("bio_b4_glow", c, Color(1, 1, 1, minf(1.0, gl)))
 	# a weakened part glows hot from inside; a lost part's socket is a churning molten pool
