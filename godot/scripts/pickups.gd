@@ -84,14 +84,12 @@ const BUD_FALL := 58.0
 const CORE_GOLD := Color8(255, 224, 96)
 
 func drop_core(x: float, y: float) -> void:
-	cores.append({"x": x, "y": y, "vx": 0.0, "vy": -95.0, "t": 0.0, "pull": 0.0, "spin": 0.0})
+	cores.append({"x": x, "y": y, "vx": 0.0, "vy": -95.0, "t": 0.0, "pull": 0.0})
 
 func _tick_cores(dt: float) -> void:
-	_tick_scraps(dt)
 	var keep := []
 	for c in cores:
 		c.t += dt
-		c.spin += dt * (15.0 + 26.0 * c.pull)
 		var dv: Vector2 = Vector2(g.pos.x - c.x, g.pos.y - c.y)
 		var d := maxf(1.0, dv.length())
 		if g.alive and d < BUD_MAG + 10.0 + (30.0 if c.pull > 0.0 else 0.0):
@@ -124,71 +122,23 @@ func _catch_core(c: Dictionary) -> void:
 	g.spark(c.x, c.y, 20, CORE_GOLD, 200.0)
 	g.spark(g.pos.x, g.pos.y, 12, Color8(255, 215, 154), 160.0)
 	g.flash = maxf(g.flash, 0.1)
-	waves.append({"t": 0.0})
-	g.sfx.play("bio_medal2", 0.9, 0.0, 1.0, 60)
 
-# The pickup is what it gives you: a gold crest in two halves round a hot core, spinning like a coin (Pat, Dec 26: "makes you attracted to it").
-# Soft light breathes round it, sparks circle it in depth and fall inward, and it burns brighter and spins faster as the ship comes near.
 func _draw_cores() -> void:
 	for c in cores:
+		var k := "st_core%d" % (int(c.t * 6.0) % 4)
 		var p := Vector2(c.x, c.y)
-		var d: float = p.distance_to(g.pos)
-		var near: float = clampf(1.0 - (d - 40.0) / 130.0, 0.0, 1.0)
-		var br := 0.5 + 0.5 * sin(c.t * 5.0)
-		g.lamp(p, 54.0 + 5.0 * br + 14.0 * near, Color(1.0, 0.66, 0.18, 0.40 + 0.10 * br + 0.16 * near))
-		for side in 2:      # sparks behind it, then the crest, then the sparks in front
-			for i in 7:
-				var u := fmod(c.t * 0.55 + i / 7.0, 1.0)
-				var a: float = i * 2.4 + c.t * 2.2
-				if (sin(a) > 0.0) != (side == 1): continue
-				var r := 38.0 * (1.0 - u * u) + 6.0
-				var q := (p + Vector2(cos(a) * r, sin(a) * r * 0.38 + (0.5 - u) * 16.0)).round()
-				var k := minf(1.0, minf(u * 5.0, (1.0 - u) * 4.0)) * (1.0 if side == 1 else 0.55)
-				g.draw_rect(Rect2(q, Vector2.ONE * (2.0 if side == 1 and u < 0.6 else 1.0)), Color(1.0, 0.92, 0.62, k))
-			if side == 0: g.strip("st_mail", int(c.spin), 24, p, Color(1.0, 1.0, 1.0) * (1.12 + 0.12 * near) + Color(0, 0, 0, 1))
-		# a glint as each face comes round to you
-		var f := fposmod(c.spin, 24.0)
-		var gl := maxf(0.0, 1.0 - absf(f - 2.0) / 2.0)
-		if gl > 0.0:
-			var o := (p + Vector2(-11, -15)).round()
-			var L := int(round(7.0 * gl))
-			g.draw_rect(Rect2(o.x - L, o.y, L * 2 + 1, 1), Color(1, 0.98, 0.88, gl))
-			g.draw_rect(Rect2(o.x, o.y - L, 1, L * 2 + 1), Color(1, 0.98, 0.88, gl))
-			g.lamp(o, 9.0 * gl, Color(1, 0.95, 0.75, 0.8 * gl))
-	for w in waves:
-		var u: float = w.t / 0.42
-		g.lamp(g.pos, 34.0 + 60.0 * u, Color(1.0, 0.78, 0.32, 0.8 * (1.0 - u) * (1.0 - u)))
-
-# ---------------------------------------------------------------- a supply crate bursting: lid and walls tumble off, light gets out
-var scraps: Array = []
-var waves: Array = []                  # the catch: gold light opening round the ship
-var srng := RandomNumberGenerator.new()      # looks only: never the stage's dice
-
-func break_crate(x: float, y: float, lit: bool) -> void:
-	for q in [["st_lid", 0.0, -14.0, 20.0, -165.0], ["st_side", -22.0, 2.0, -120.0, -48.0], ["st_side", 22.0, 2.0, 124.0, -66.0], ["st_side", -8.0, 12.0, -52.0, 34.0], ["st_side", 12.0, 12.0, 60.0, 22.0]]:
-		scraps.append({"k": q[0] + ("" if lit else "_b"), "x": x + q[1], "y": y + q[2], "vx": q[3] * srng.randf_range(0.85, 1.15), "vy": q[4], "f": srng.randf_range(0.0, 16.0), "vf": srng.randf_range(13.0, 21.0) * (1.0 if q[3] > 0.0 else -1.0), "t": 0.0, "lit": lit})
-	for i in 16:
-		var a := srng.randf_range(0.0, TAU)
-		var v := srng.randf_range(50.0, 190.0)
-		g.part(x, y, cos(a) * v, sin(a) * v, srng.randf_range(0.3, 0.7), srng.randf_range(1.0, 2.2), "ember", CORE_GOLD if lit else Color8(200, 196, 184))
-
-func _tick_scraps(dt: float) -> void:
-	for q in scraps:
-		q.t += dt
-		q.vx *= 1.0 - dt * 0.9
-		q.vy += 150.0 * dt
-		q.x += q.vx * dt
-		q.y += q.vy * dt
-		q.f += q.vf * dt
-	scraps = scraps.filter(func(q): return q.t < 1.6 and q.y < g.H + 40.0)
-	for w in waves: w.t += dt
-	waves = waves.filter(func(w): return w.t < 0.42)
-
-func draw_scraps() -> void:
-	for q in scraps:
-		var p := Vector2(q.x, q.y)
-		if q.lit and q.t < 0.35: g.lamp(p, 26.0, Color(1.0, 0.7, 0.25, 0.7 * (1.0 - q.t / 0.35)))
-		g.strip(q.k, int(q.f), 16, p, Color(1, 1, 1, minf(1.0, (1.6 - q.t) * 2.5)))
+		# white corner brackets breathe round it, like every pickup
+		var pulse := 0.75 + 0.25 * sin(c.t * 7.0)
+		var q := roundf(20.0 + 2.0 * pulse)   # brackets round the 2x core
+		var col := Color(1, 1, 1, 0.6 + 0.35 * pulse)
+		for sx in [-1.0, 1.0]:
+			for sy in [-1.0, 1.0]:
+				var o := (p + Vector2(sx * q, sy * q)).round()
+				g.draw_rect(Rect2(o.x - (3.0 if sx > 0 else 0.0), o.y, 4, 1), col)
+				g.draw_rect(Rect2(o.x, o.y - (3.0 if sy > 0 else 0.0), 1, 4), col)
+		# drawn 2x, a whole-pixel scale (Pat's play note, Dec 19: "too small compared to the medals")
+		g._spr(k, p, 2.0)
+		g._spr(k + "_glow", p, 2.0, Color(1, 1, 1, 0.45 + 0.3 * pulse))
 
 # ---------------------------------------------------------------- star medals
 # (HTML 08c-buds.js) Shot-down heavies, wiped formations, pods, the vault and the bosses shed star medals on ribbons

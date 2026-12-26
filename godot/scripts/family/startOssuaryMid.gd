@@ -66,7 +66,6 @@ var pend := false
 var by := {}
 var lost: Array = []
 var falls: Array = []
-var plate_falls: Array = []
 var pl_n := 0
 var child_max := 0.0
 var die_t := -1.0
@@ -102,8 +101,65 @@ func spawn(stage, _a: Array) -> void:
 	st.later(1.1, func(): g.radio.say("ossuary", 6.0))
 	_phase(1)
 
+# a point of the level ship, where it is now: on a banked hull it has moved, so shots, sockets and hit areas stay on what you see
 func at(u: float, v: float) -> Vector2:
-	return Vector2(e.x - 121.0 + u, e.y - 165.5 + v)
+	return Vector2(e.x - 121.0 + u + _slide(u, v), e.y - 165.5 + v)
+
+# THE BANK (Pat, Dec 26: "I want the Ossuary banking done right"). She leans into the way she is going, late and slowly: a great weight. The
+# whole hull is drawn through one tilt map a pose (tools/godot/ossuary_bank.py), 8 steps each way to 17 degrees, so bone, muscle, damage and
+# faces turn as one body; guns, sockets and arms are solid and slide with their mounts.
+var BANK: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/ossuary_bank.json"))
+const LEAN_N := 8.0
+const LEAN_K := 0.1                    # poses for each px/s she moves sideways
+static var bank_mesh := {}
+var pose := 0                          # the step drawn now, below 0 to the left
+var lean := 0.0
+var lean_v := 0.0
+var lean_x := 1.0e9
+
+func _bank_tick(dt: float, x: float) -> void:
+	if dt <= 0.0: return
+	if lean_x > 1.0e8: lean_x = x
+	var v: float = clampf((x - lean_x) / dt, -120.0, 120.0)
+	lean_x = x
+	var want: float = clampf(v * LEAN_K, -LEAN_N, LEAN_N) if phase == "fight" and die_t < 0.0 else 0.0
+	lean_v += ((want - lean) * 26.0 - lean_v * 9.0) * dt      # a heavy spring: it follows, passes a little, and settles
+	lean += lean_v * dt
+	if absf(lean - pose) > 0.62: pose = clampi(int(round(lean)), -int(LEAN_N), int(LEAN_N))      # it does not flutter between two steps
+
+func _mount(u: float, v: float) -> String:
+	if v > 205.0: return "AL" if u < 82.0 else ("AR" if u > 170.0 else "")
+	for k in CL:
+		if absf(u - SOCK[k][0]) < 26.0 and absf(v - SOCK[k][1]) < 26.0: return k
+	return ""
+
+func _slide(u: float, v: float) -> float:
+	if pose == 0: return 0.0
+	var k := _mount(u, v)
+	if k != "": return round(BANK.g[str(pose)][k][0])
+	var c: float = BANK.cell
+	var gx := clampf(u / c, 0.0, BANK.z[0].size() - 1.001)
+	var gy := clampf(v / c, 0.0, BANK.z.size() - 1.001)
+	var i := int(gx)
+	var j := int(gy)
+	var z: float = lerpf(lerpf(BANK.z[j][i], BANK.z[j][i + 1], gx - i), lerpf(BANK.z[j + 1][i], BANK.z[j + 1][i + 1], gx - i), gy - j) - BANK.pivot
+	var a := deg_to_rad(pose * BANK.deg)
+	var x: float = u - BANK.cx
+	return round((x * cos(a) + z * sin(a)) * (1.0 + (z * cos(a) - x * sin(a)) / 620.0) - x)
+
+# one full-size layer of the hull, through the tilt map
+func _lay(k: String, c: Vector2, mod: Color = Color.WHITE) -> void:
+	if pose == 0 or not g.tex.has(k):
+		g._spr(k, c, 1.0, mod)
+		return
+	if not bank_mesh.has(pose): bank_mesh[pose] = load("res://data/ossuary_bank_%s%d.res" % ["l" if pose < 0 else "r", absi(pose)])
+	var m: Color = mod * g.foe_mod * g.white_k
+	g.draw_mesh(bank_mesh[pose], g.lt(k), Transform2D(0.0, Vector2(round(c.x - 121.0), round(c.y - 165.5))), Color(m.r * 1.25, m.g * 1.25, m.b * 1.25, m.a))
+
+# a solid part on its mount: whole, moved, and lit for the tilt
+func _solid(k: String, on: String, c: Vector2, mod: Color = Color.WHITE) -> void:
+	var l: float = 1.0 if pose == 0 else float(BANK.g[str(pose)][on][1])
+	g._spr(k, c + Vector2(_slide(SOCK[on][0], SOCK[on][1]), 0.0), 1.0, Color(mod.r * l, mod.g * l, mod.b * l, mod.a))
 
 func live(k: String) -> bool:
 	return by.has(k) and not by[k].dead
@@ -181,7 +237,6 @@ func _part_gone(o) -> void:
 		"vx": side * g.rng.randf_range(30, 45) if arm else side * g.rng.randf_range(55, 80),
 		"vy": g.rng.randf_range(-20, 0) if arm else g.rng.randf_range(-70, -45),
 		"fr": 0.0, "vr": side * (5.0 if arm else 9.0), "life": 2.6, "max": 2.6, "sm": 0.0})
-	g.chips(o.x, o.y, 26 if arm else 16, 260.0 if arm else 210.0)
 	var sp := at(SOCK[k][0], SOCK[k][1])
 	g.spark(sp.x, sp.y, 14, Color8(255, 179, 71), 200.0)
 	shud = maxf(shud, 0.35)
@@ -198,14 +253,11 @@ func _part_gone(o) -> void:
 		_phase(ph + 1)
 		if ph == 3: _chest_off())
 
-# ARMOUR AND GUNS COMING OFF (Pat, Dec 26: the gun was a "tiny explosion or pop", the armour came off "in an unimpressive manner"). A thing this
-# size does not pop, it is blown open: a white-hot middle, the real blast with smaller ones thrown out of it the way the part went, a
-# shower of metal and bone, fire venting from the hole, and the whole ship knocked back. Then the torn part falls past you, turning, burning.
+# ARMOUR AND GUNS COMING OFF (Pat, Dec 26: the gun was a "tiny explosion or pop"). A thing this size is blown open: a white-hot middle, the real
+# blast with smaller ones thrown out of it the way the part went, sparks, fire venting from the hole, the whole ship knocked back.
+# NO loose bits: thrown plates, splinters and shards were turned down ("looks like debris from a different game"). Only the gun or arm itself falls.
 # Looks only: its own dice (erng), under every bullet.
 const CRACK := 0.75                    # s the chest plates hold, light breaking through, before they go
-const CH_N := 24
-const CH := {"La": [102.0, 195.5, 76], "Lb": [104.0, 237.0, 82], "Ra": [149.5, 196.5, 72], "Rb": [144.5, 240.5, 74],      # tools/godot/ossuary_plates.py
-	"p0L": [102.5, 223.0, 60], "p0R": [149.0, 223.0, 60], "p1L": [102.0, 182.0, 42], "p1R": [149.5, 182.0, 42]}
 const CRACKS := [[116, 178], [104, 214], [140, 206], [112, 246], [138, 244], [93, 184], [158, 186], [126, 262]]
 var crack_t := -1.0
 var crack_i := 0
@@ -226,29 +278,14 @@ func _burst(p: Vector2, k: float, out: Vector2) -> void:
 		var q := p + Vector2.from_angle(a) * erng.randf_range(14.0, 30.0) * z
 		var w := erng.randf_range(0.05, 0.32)
 		st.later(w, func(): g.explode(q.x, q.y, erng.randf_range(0.45, 0.78)))
-	g.chips(p.x, p.y, int(16 * z), 230.0 * z)
 	g.spark(p.x, p.y, int(16 * z), Color8(255, 236, 190), 330.0 * z)
 	g.spark(p.x, p.y, int(12 * z), Color8(255, 150, 60), 210.0 * z)
 	for i in int(9 * z):
 		var a := out.angle() + erng.randf_range(-0.5, 0.5)
 		var v := erng.randf_range(90.0, 300.0) * z
 		g.part(p.x, p.y, cos(a) * v, sin(a) * v, erng.randf_range(0.3, 0.75), erng.randf_range(1.4, 2.8), "ember", Color8(255, 214, 130) if i % 2 else Color8(255, 140, 50))
-	_splinters(p, 2 + int(k * 0.8), out, 105.0 * z)
 	jolt_v += Vector2(-out.x * 55.0, -absf(out.y) * 70.0 - 20.0) * z
 	g.rumble(0.55, 0.35, 0.18)
-
-# raw splinters of the hull behind a piece, turning (the drifting wreckage's own art, bg.gd)
-func _splinters(p: Vector2, n: int, out: Vector2, spd: float) -> void:
-	for i in n:
-		var a := out.angle() + erng.randf_range(-1.3, 1.3)
-		var v := erng.randf_range(0.45, 1.0) * spd
-		falls.append({"key": "bio_deb%02d" % [7, 8, 12, 17, 4, 2][erng.randi() % 6], "deb": true, "n": 8, "x": p.x, "y": p.y, "vx": cos(a) * v, "vy": sin(a) * v - 40.0, "fr": erng.randf_range(0.0, 24.0),
-			"vr": erng.randf_range(12.0, 26.0) * (1.0 if i % 2 else -1.0), "life": 2.4, "max": 2.4, "sm": erng.randf_range(0.0, 0.2), "hot": erng.randf_range(0.3, 0.9)})
-
-func _piece(k: String, v: Vector2, spin: float) -> void:
-	if "--pulse" in OS.get_cmdline_user_args(): print("OSSUARY plate %s off at %.2f" % [k, g.t])
-	var p := at(CH[k][0], CH[k][1])
-	falls.append({"key": "bio_os_ch_" + k, "strip": CH[k][2], "n": 8, "x": p.x, "y": p.y, "vx": v.x, "vy": v.y, "fr": 0.0, "vr": spin, "life": 3.2, "max": 3.2, "sm": 0.0, "hot": 1.1})
 
 # the two great plates over her chest, as the last cannon goes: each breaks across and the four pieces are thrown wide
 func _chest_off() -> void:
@@ -259,37 +296,23 @@ func _chest_off() -> void:
 	_burst(at(126, 212), 6.0, Vector2(0.0, 1.0))
 	st.later(0.07, func(): _burst(at(98, 198), 2.4, Vector2(-1.0, 0.3)))
 	st.later(0.12, func(): _burst(at(154, 198), 2.4, Vector2(1.0, 0.3)))
-	_piece("La", Vector2(-58.0, -92.0), 9.0)
-	_piece("Ra", Vector2(64.0, -78.0), -7.5)
-	_piece("Lb", Vector2(-24.0, -30.0), -6.0)
-	_piece("Rb", Vector2(30.0, -12.0), 7.0)
 	g.shock(e.x, e.y + 45.0, 0.9, 0.6)
 	shud = 0.55
 
-func _plate_off(i: int, kick: float) -> void:
-	var k: String = PLATES[i][0]
+func _plate_off(i: int) -> void:
 	var p := at(PLATES[i][1], PLATES[i][2])
-	var out := 52.0 * minf(kick, 1.3)
-	_piece(k + "L", Vector2(-out, -70.0 - 12.0 * i), 12.0)
-	_piece(k + "R", Vector2(out * 1.1, -55.0 - 20.0 * i), -10.0)
 	_burst(p, 3.0, Vector2(0.0, 1.0))
 	for x in [-24.0, 24.0]: st.later(0.05 if x < 0.0 else 0.11, func(): g.explode(p.x + x, p.y, 1.3))
 	g.sfx.play("bio_snap_big", 1.0, 0.05, 1.0, 60)
 	shud = maxf(shud, 0.4)
 
 func _fx(dt: float) -> void:
-	for q in plate_falls:
-		var f := pow(0.97, dt * 60.0)
-		q.vx *= f; q.vy = q.vy * f + 110.0 * dt
-		q.x += q.vx * dt; q.y += q.vy * dt; q.life -= dt
-	plate_falls = plate_falls.filter(func(q): return q.life > 0.0)
 	for q in falls:
-		q.vy += (105.0 if q.has("strip") else 150.0) * dt; q.vx *= pow(0.6, dt); q.x += q.vx * dt; q.y += q.vy * dt; q.fr += q.vr * dt; q.life -= dt
+		q.vy += 150.0 * dt; q.vx *= pow(0.6, dt); q.x += q.vx * dt; q.y += q.vy * dt; q.fr += q.vr * dt; q.life -= dt
 		q.sm -= dt
-		if q.has("hot"): q.hot = maxf(0.0, q.hot - dt)
 		if q.sm <= 0.0:
 			q.sm = 0.05
-			if q.get("hot", 1.0) > 0.0 or int(q.fr) % 3 == 0: g.smoke(q.x, q.y)
+			g.smoke(q.x, q.y)
 			if g.rng.randf() < 0.5: g.part(q.x + g.rng.randf_range(-3, 3), q.y, g.rng.randf_range(-20, 20), g.rng.randf_range(-40, -10), 0.35, 2.0, "ember", Color8(255, 204, 110))
 	falls = falls.filter(func(q): return q.life > 0.0 and q.y < 720.0)
 	_sway_tick(dt)
@@ -305,7 +328,6 @@ func _fx(dt: float) -> void:
 		while crack_i < CRACKS.size() and crack_t > CRACK * (1.0 - pow(1.0 - (crack_i + 1.0) / (CRACKS.size() + 1.0), 1.6)):
 			var c := at(CRACKS[crack_i][0], CRACKS[crack_i][1])
 			g.explode(c.x, c.y, 0.5)
-			g.chips(c.x, c.y, 5, 170.0)
 			g.spark(c.x, c.y, 8, Color8(255, 214, 140), 230.0)
 			if crack_i % 2 == 0: g.sfx.play("bio_snap", 0.8, 0.08, 1.2, 60)
 			crack_i += 1
@@ -362,6 +384,7 @@ func _anchor_pos() -> Vector2:
 func _update(_e, dt: float) -> void:
 	clock += dt
 	_fx(dt)
+	if die_t >= 0.0 or phase == "enter": _bank_tick(dt, e.x)
 	if die_t >= 0.0:
 		_dying(dt)
 		return
@@ -371,7 +394,7 @@ func _update(_e, dt: float) -> void:
 		var f: float = maxf(0.0, e.hp) / e.hp0
 		var want := 2 if f <= 0.2 else (1 if f <= 0.5 else 0)
 		while pl_n < want:
-			_plate_off(pl_n, 1.0)
+			_plate_off(pl_n)
 			pl_n += 1
 			_faces_to("half" if pl_n == 1 else "last")
 	if phase == "enter":
@@ -397,6 +420,7 @@ func _update(_e, dt: float) -> void:
 		var apos := _anchor_pos()
 		e.x = apos.x
 		e.y = apos.y
+	_bank_tick(dt, e.x)
 	if shud > 0.0:
 		shud -= dt
 		var k := minf(1.0, shud) * 2.2
@@ -430,7 +454,7 @@ func _die(_e) -> void:
 	g.sfx.play("bio_groan", 1.0, 0.0, 1.0, 2500)
 	g.sfx.duck(0.3, 2.0)
 	while pl_n < PLATES.size():
-		_plate_off(pl_n, 1.8)
+		_plate_off(pl_n)
 		pl_n += 1
 	_faces_to("last")
 	if g.blasts.on: g.blasts.fall(e, DEATH_LEN)      # the blasts close in on its core (scripts/blasts.gd, any boss)
@@ -499,14 +523,14 @@ func _dying(dt: float) -> void:
 			g.start_victory(e.x, e.y, fight_t)
 			return
 		# the falling pieces still tumble for a moment: hand them to a stand-in that only draws them
-		if not falls.is_empty() or not plate_falls.is_empty():
+		if not falls.is_empty():
 			var ghost = g.new_foe("bio_b4", e.x, e.y, 1.0, 0)
 			ghost.touch = false
 			ghost.invuln = true
 			ghost.boxes = []
 			ghost.upd = func(q, d2):
 				_fx(d2)
-				if falls.is_empty() and plate_falls.is_empty(): q.gone = true
+				if falls.is_empty(): q.gone = true
 			ghost.drw = func(_q): _draw_falls()
 
 # a gun's drawn turn: shot angle a (0 right, PI/2 down) as clockwise degrees from down, held for a moment
@@ -533,7 +557,7 @@ func _yaw_frame(k: String) -> int:
 # ---------------------------------------------------------------- drawing
 
 # THE THREE FACES break as she loses the fight (Pat, Dec 26: "progressively damaged and cracked. With the center face the last"; his paintings).
-# How far each one is gone, 0 to 3, after each loss. A face goes white for an instant, porcelain flies off it, and the new damage is there.
+# How far each one is gone, 0 to 3, after each loss. A face goes white for an instant and the new damage is there.
 const FACE_STEP := {"guns2": [1, 0, 0], "guns4": [2, 1, 0], "arm1": [3, 2, 0], "arm2": [3, 3, 1], "half": [3, 3, 2], "last": [3, 3, 3]}      # left, right, center
 const FACE_AT := {"L": [95.5, 129.0], "R": [157.4, 129.0], "C": [126.1, 128.4]}
 const FACE_EYE := {"L": [89.3, 128.3], "R": [162.7, 128.3], "C": [132.5, 125.0]}      # the machine eye under the mask, open at 3
@@ -556,34 +580,29 @@ func _face_break(k: String, lv: int) -> void:
 	if e.dead or lv <= face_lv[k]: return
 	face_lv[k] = lv
 	face_fl[k] = 1.0
-	var p := at(FACE_AT[k][0], FACE_AT[k][1])
-	for i in 7 + 5 * lv:
-		var a := erng.randf_range(-PI, 0.35)
-		var v := erng.randf_range(40.0, 150.0)
-		g.part(p.x + erng.randf_range(-9, 9), p.y + erng.randf_range(-14, 12), cos(a) * v, sin(a) * v, erng.randf_range(0.5, 1.0), erng.randf_range(1.0, 2.4), "debris", Color8(238, 240, 244) if i % 4 else Color8(150, 156, 170))
 	g.sfx.play("bio_snap", 0.7, 0.05, 1.5, 60)
 
 func _draw_faces(c: Vector2) -> void:
 	for k in ["L", "R", "C"]:
 		var fl: float = face_fl[k]
-		if face_lv[k] > 0: g._spr("bio_os_face_%s%d" % [k, face_lv[k]], c, 1.0, Color(1.0 + 5.0 * fl, 1.0 + 5.0 * fl, 1.0 + 5.0 * fl, 1.0))
-		if fl > 0.0: g.lamp(c + Vector2(FACE_AT[k][0] - 121.0, FACE_AT[k][1] - 165.5), 30.0, Color(1, 1, 1, 0.9 * fl))
+		if face_lv[k] > 0: _lay("bio_os_face_%s%d" % [k, face_lv[k]], c, Color(1.0 + 5.0 * fl, 1.0 + 5.0 * fl, 1.0 + 5.0 * fl, 1.0))
+		if fl > 0.0: g.lamp(at(FACE_AT[k][0], FACE_AT[k][1]), 30.0, Color(1, 1, 1, 0.9 * fl))
 		if face_lv[k] == 3:
 			var br := 0.45 + 0.12 * sin(clock * 2.6 + FACE_AT[k][0]) + 0.05 * sin(clock * 19.0)
-			g.lamp(c + Vector2(FACE_EYE[k][0] - 121.0, FACE_EYE[k][1] - 165.5), 13.0 if k == "C" else 10.0, Color(1.0, 0.55, 0.16, br))
+			g.lamp(at(FACE_EYE[k][0], FACE_EYE[k][1]), 13.0 if k == "C" else 10.0, Color(1.0, 0.55, 0.16, br))
 
 func _hull(off: Vector2) -> void:
 	var c := Vector2(e.x, e.y) + off
 	var layered: bool = pl_n > 0 or die_t >= 0.0
 	if not layered:      # the hull without its hair, cloth and charms: _sway_draw puts them back, moving
-		g._spr("bio_sw_dmg" if ph == 3 else "bio_sw_b4", c)
+		_lay("bio_sw_dmg" if ph == 3 else "bio_sw_b4", c)
 		_draw_faces(c)
 		return
-	g._spr("bio_os_F", c)
+	_lay("bio_os_F", c)
 	_tissue(c)
-	if _swaying(): g._spr("bio_sw_osd_B" if ph == 3 else "bio_sw_os_B", c)
-	else: g._spr("bio_osd_B" if ph == 3 else "bio_os_B", c)
-	for i in range(pl_n, PLATES.size()): g._spr(("bio_osd_" if ph == 3 else "bio_os_") + PLATES[i][0], c)
+	if _swaying(): _lay("bio_sw_osd_B" if ph == 3 else "bio_sw_os_B", c)
+	else: _lay("bio_osd_B" if ph == 3 else "bio_os_B", c)
+	for i in range(pl_n, PLATES.size()): _lay(("bio_osd_" if ph == 3 else "bio_os_") + PLATES[i][0], c)
 	_draw_faces(c)
 
 # Living Battlefield (#17): the bared wine muscle is alive. Slow pressure (bands climbing its columns, three
@@ -596,8 +615,8 @@ func _tissue(c: Vector2) -> void:
 	var u: float = fposmod(clock / TISSUE_LOOP, 1.0) * TISSUE_N
 	var k := int(floor(u))
 	var fr: float = u - k
-	g._spr("bio_os_tissue_%02d" % k, c, 1.0, Color(1, 1, 1, 1.0 - fr))
-	g._spr("bio_os_tissue_%02d" % ((k + 1) % TISSUE_N), c, 1.0, Color(1, 1, 1, fr))
+	_lay("bio_os_tissue_%02d" % k, c, Color(1, 1, 1, 1.0 - fr))
+	_lay("bio_os_tissue_%02d" % ((k + 1) % TISSUE_N), c, Color(1, 1, 1, fr))
 
 # Pat note 24 (Dec 19, "Just try the Ossuary only. We'll test effects on that for now"): damage you can see. Its
 # own plate seams turn to ember cracks that spread along the seam network as it takes damage through phases 1
@@ -613,8 +632,8 @@ func _seams(c: Vector2) -> void:
 	var k := int(floor(u)) - 1
 	var fr: float = u - floor(u)
 	var br: float = 0.88 + 0.12 * sin(clock * 3.3)
-	if k >= 0: g._spr("bio_os_seam_%02d" % mini(k, SEAM_N - 1), c, 1.0, Color(1, 1, 1, br))
-	if k + 1 < SEAM_N and fr > 0.0: g._spr("bio_os_seam_%02d" % (k + 1), c, 1.0, Color(1, 1, 1, br * fr))
+	if k >= 0: _lay("bio_os_seam_%02d" % mini(k, SEAM_N - 1), c, Color(1, 1, 1, br))
+	if k + 1 < SEAM_N and fr > 0.0: _lay("bio_os_seam_%02d" % (k + 1), c, Color(1, 1, 1, br * fr))
 
 # Sway (director item 2, #17): Codex's loose hair, cloth and charms hang from fixed roots and answer the hull's own
 # motion. Each is a two-link pendulum with its own weight: the middle lags the hull, the tip lags the middle, both
@@ -661,6 +680,7 @@ func _sway_draw(c: Vector2) -> void:
 		var t2: Texture2D = g.lt("bio_sw_" + k)
 		if t2 == null: continue
 		var w: float = p[3] - p[2] + 1
+		var tx: float = _slide((p[2] + p[3]) / 2.0, p[0])      # it hangs from its root, wherever the bank has taken that
 		var ln: float = p[1] - p[0]
 		var a: int = p[0]
 		var off := 0.0
@@ -668,7 +688,7 @@ func _sway_draw(c: Vector2) -> void:
 			var u: float = (y - p[0]) / ln
 			var o: float = round(clampf(u * u * (q[0] * 1.35 * (1.0 - u) + q[2] * u) + u * (1.0 - u) * q[0] * 0.6, -p[4] - 3.0, p[4] + 3.0))
 			if y <= int(p[1]) and o == off: continue
-			if y > a: g.draw_texture_rect_region(t2, Rect2(tl + Vector2(p[2] + off, a), Vector2(w, y - a)), Rect2(p[2], a, w, y - a))
+			if y > a: g.draw_texture_rect_region(t2, Rect2(tl + Vector2(p[2] + off + tx, a), Vector2(w, y - a)), Rect2(p[2], a, w, y - a))
 			a = y
 			off = o
 
@@ -761,16 +781,16 @@ func _draw(_e) -> void:
 		var o = by.get(k)
 		var mod: Color = Color.WHITE if o == null or o.dead else g.hit_mod(o)
 		if yaw.has(k) and g.tex.has("bio_os_%s_y3" % k):
-			g._spr("bio_os_%s_y%d" % [k, _yaw_frame(k)], at(SOCK[k][0], SOCK[k][1]), 1.0, mod)
+			_solid("bio_os_%s_y%d" % [k, _yaw_frame(k)], k, c + Vector2(SOCK[k][0] - 121.0, SOCK[k][1] - 165.5), mod)
 		elif kick.has(k) and kick[k] > 0.0:
 			# the arm kicks back along its barrel (pivot to muzzle), whole pixels, then settles
 			var ax := Vector2(ARM[k][2] - SOCK[k][0], ARM[k][3] - SOCK[k][1]).normalized()
 			var off: Vector2 = (-ax * 3.0 * float(kick[k])).round()
-			g._spr("bio_b4_" + k, c + off, 1.0, mod)
+			_solid("bio_b4_" + k, k, c + off, mod)
 		else:
-			g._spr("bio_b4_" + k, c, 1.0, mod)
+			_solid("bio_b4_" + k, k, c, mod)
 	var gl := (1.3 + 0.5 * sin(clock * 4.0)) * 0.6
-	g._spr("bio_b4_glow", c, 1.0, Color(1, 1, 1, minf(1.0, gl)))
+	_lay("bio_b4_glow", c, Color(1, 1, 1, minf(1.0, gl)))
 	# a weakened part glows hot from inside; a lost part's socket is a churning molten pool
 	for o in by.values():
 		if o.dead: continue
@@ -808,21 +828,6 @@ func _tells() -> void:
 	if live(k): g.tell(at(ARM[k][2], ARM[k][3]), smooth(1.0 - (1.0 - e.tt) / g.TELL_T), 17.0)
 
 func _draw_falls() -> void:
-	for q in plate_falls:
-		g._spr(q.key, Vector2(round(q.x), round(q.y)), 1.0, Color(1, 1, 1, minf(1.0, q.life / 1.1 * 2.5)))
 	for q in falls:
-		if q.has("strip"):
-			var S: float = q.strip
-			var th: float = q.fr * 0.36
-			th -= 0.4 * sin(2.0 * th)                     # it hangs with a face to you and whips round past its edge
-			var f: int = posmod(int(th / TAU * CH_N), CH_N)
-			var tl := Vector2(round(q.x - S / 2.0), round(q.y - S / 2.0))
-			g.draw_texture_rect_region(g.lt(q.key), Rect2(tl, Vector2(S, S)), Rect2(f * S, 0, S, S), Color(1, 1, 1, minf(1.0, q.life / q.max * 3.0)))
-			if q.hot > 0.0: g.glow(Vector2(q.x, q.y), 13.0, Color(1.0, 0.45, 0.12, 0.42 * minf(1.0, q.hot)))
-			continue
-		if q.has("deb"):
-			var i: int = posmod(int(q.fr), 24)
-			g._spr(q.key if i == 0 else "%sr%d" % [q.key, i], Vector2(round(q.x), round(q.y)), 1.0, Color(1.5, 1.4, 1.3, minf(1.0, q.life / q.max * 3.0)))
-			continue
 		var n: int = posmod(int(round(q.fr * q.n / 8.0)), q.n)      # the cannons turn in 32 steps (tools/godot/ossuary_spin.py), the little guns in 8
 		g._spr(q.key + str(n), Vector2(round(q.x), round(q.y)), 1.0, Color(1, 1, 1, minf(1.0, q.life / q.max * 3.0)))

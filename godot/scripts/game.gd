@@ -3931,12 +3931,6 @@ func _spr(k: String, c: Vector2, sc: float = 1.0, mod: Color = Color.WHITE) -> v
 	var tl := Vector2(round(c.x - w / 2.0 - d.get("px", 0.0)), round(c.y - h / 2.0 - d.get("py", 0.0)))
 	draw_texture_rect(lt(k), Rect2(tl, Vector2(w, h)), false, mod * foe_mod * white_k)
 
-# one frame of a strip of n square frames, on a whole art pixel
-func strip(k: String, f: int, n: int, c: Vector2, mod: Color = Color.WHITE) -> void:
-	if not tex.has(k): return
-	var s: float = dims[k].h
-	draw_texture_rect_region(lt(k), Rect2(Vector2(round(c.x - s / 2.0), round(c.y - s / 2.0)), Vector2(s, s)), Rect2(posmod(f, n) * s, 0, s, s), mod * foe_mod * white_k)
-
 # light that is hottest in the middle and fades smoothly to nothing, at any size (glow() bakes a picture per size)
 var _lamp: GradientTexture2D
 func lamp(p: Vector2, r: float, col: Color) -> void:
@@ -4390,7 +4384,6 @@ func _draw() -> void:
 	if show != null: show.draw_fx()
 	hunter.draw_rags()
 	_draw_rings()
-	pickups.draw_scraps()
 	_draw_cores()
 	_draw_medals()
 	_draw_coins()
