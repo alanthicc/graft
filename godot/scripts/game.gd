@@ -835,7 +835,9 @@ func _ready() -> void:
 		rings[i].fill(null)
 	_bind_input()
 	Input.joy_connection_changed.connect(func(_dev, on): if not on: _auto_pause())
-	if OS.has_feature("preview"): get_window().size_changed.connect(_window_shrank)
+	if OS.has_feature("preview"):
+		_win_h = get_window().size.y
+		get_window().size_changed.connect(_window_shrank)
 	_load_art()
 	if tour: course_id = TOUR[0]           # back on the title after a run of all five
 	stage = preload("res://scripts/stage.gd").new(self)
