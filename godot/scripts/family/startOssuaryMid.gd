@@ -542,9 +542,14 @@ var face_fl := {"L": 0.0, "R": 0.0, "C": 0.0}
 
 func _faces_to(step: String) -> void:
 	var i := 0
+	# in the last phase the fire pours out of the faces themselves and hides them, so she chokes on it for a breath as the center one goes
+	var wait := 0.28
+	if ph == 3 and die_t < 0.0:
+		storm.choke = 1.15
+		wait = 0.45
 	for k in ["L", "R", "C"]:
 		var lv: int = FACE_STEP[step][i]
-		if lv > face_lv[k]: st.later(0.28 + 0.14 * i, func(): _face_break(k, lv))      # just after the blast, so it is seen
+		if lv > face_lv[k]: st.later(wait + 0.14 * i, func(): _face_break(k, lv))      # just after the blast, so it is seen
 		i += 1
 
 func _face_break(k: String, lv: int) -> void:

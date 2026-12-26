@@ -32,7 +32,13 @@ func start(p: int) -> void:
 	pen.tm.clear()
 	pen.pens.clear()
 
+var choke := 0.0                       # s her faces hold their fire: as one of them breaks in the last phase (startOssuaryMid.gd _faces_to)
+
 func tick(dt: float, F: Array) -> void:
+	if choke > 0.0:
+		choke -= dt
+		_escort()
+		return
 	pen.mt += dt
 	_escort()
 	if pen.beat(dt): return

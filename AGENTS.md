@@ -33,7 +33,7 @@ is frozen as the reference for settled rules and numbers.
 
 ## Branches
 - `main`: the live GitHub Pages build. Push there only when Pat says so.
-- `stage/ova-rhythm`: the newest game (test version v34, Dec 26): `godot/bio` plus the High Orbit episode, the seeded new stages and the menus.
+- `stage/ova-rhythm`: the newest game (test version v35, Dec 26): `godot/bio` plus the High Orbit episode, the seeded new stages and the menus.
   It fast-forwards from `godot/bio`; it moves there once Pat has flown it. Start new work from it, on your own branch.
 - `godot/bio`: the last version Pat has flown and settled (Dec 24). `trial/fever` and `trial/score` are closed.
 - `claude/s1-newlook`: the frozen HTML reference build (Pat's old test link).
