@@ -38,7 +38,7 @@ var names := {}                # {ch: [3 ints], i, s, c}
 var initials := "AAA"
 var then_reload := false       # leave the scores view by reloading (after a run), not back to a menu
 
-const TITLE_ROWS := ["START", "STAGE", "SHOWPIECE", "HIGH SCORES", "OPTIONS", "QUIT"]
+const TITLE_ROWS := ["START", "STAGE", "HIGH SCORES", "OPTIONS", "QUIT"]
 const OVER_ROWS := ["FLY AGAIN", "LET IT END"]   # the CONTINUE screen
 const PAUSE_ROWS := ["GO ON", "RETRY", "TAKE A NOTE", "BOUNTIES", "OPTIONS", "MAIN MENU", "QUIT"]   # BOUNTIES: Pat Dec 21, back from the HTML   # MAIN MENU: Pat Dec 20 9:57 AM   # RETRY: Pat Dec 25
 # Dec 18 8:19 PM (Pat's picks): bullet glow, controller rumble and a CRT filter, each with its switch here

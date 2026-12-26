@@ -11,7 +11,7 @@ const INK := Color(0.039, 0.027, 0.035)
 const GOLD := Color(1.0, 0.839, 0.4)
 const SAY := {"GO ON": "Back to the fight", "RETRY": "Same gun, from the start", "TAKE A NOTE": "Write down what you saw", "BOUNTIES": "Your five goals", "OPTIONS": "Sound, rumble, flashes",
 	"MAIN MENU": "Ends this run", "QUIT": "Closes the game"}
-const TITLE_SAY := {"SHOWPIECE": "Watch the stage played for show", "OPTIONS": "Sound, picture and play", "QUIT": "Back to the desktop"}
+const TITLE_SAY := {"OPTIONS": "Sound, picture and play", "QUIT": "Back to the desktop"}
 const OPT_SAY := {
 	"MUSIC": ["Sound", "How loud the songs play. Changes as you move it."],
 	"EFFECTS": ["", "Shots, blasts and the announcer. You hear the new level as you set it."],
@@ -51,6 +51,9 @@ var at := ""
 var t := 0.0                            # since this screen came up
 var row_k := 0.0                        # the pause token's own place, sliding after the picked row
 var maro_in := 0.0
+var voice := {"wren": 0.0, "maro": 0.0}      # the radio lines during a flight: hers on the left panel, his on the right, always
+var heard := {"wren": "", "maro": ""}
+var maro_up := 0.0                      # her picture while the two of them talk
 var shout := 0.0                        # Maro on the radio while the end boss's WARNING shows
 var who := ""
 var who_t := 0.0
@@ -105,6 +108,7 @@ func step(dt: float) -> void:
 		who_t = 0.0
 	who_t += dt
 	var alarm: bool = w == "" and g.mode == "play" and g.warn_sign != null and g.warn_sign.wants(g.plate)
+	_hear(w, dt)
 	shout = move_toward(shout, 1.0 if alarm else 0.0, dt / 0.3)
 	maro_in = move_toward(maro_in, 1.0 if w == "talk" else 0.0, dt / 0.35)
 	if w == "pause" or w == "title" or w == "continue": row_k = lerpf(row_k, float(g.menus.row), 1.0 - exp(-dt * 20.0))
@@ -185,7 +189,7 @@ static func _out(u: float) -> float: return 1.0 - pow(1.0 - clampf(u, 0.0, 1.0),
 
 func draw(node: CanvasItem, win: Vector2, field: Rect2) -> void:
 	var covers: bool = SET.has(at) or SET.has(was) and t < 0.72
-	if at == "" and maro_in <= 0.0 and shout <= 0.0 and not covers: return
+	if at == "" and maro_in <= 0.0 and shout <= 0.0 and maro_up <= 0.0 and voice.wren <= 0.0 and voice.maro <= 0.0 and not covers: return
 	h.ci = node
 	h.k = win.y / 1080.0
 	h.o = Vector2((win.x - 1920.0 * h.k) / 2.0, 0)
@@ -198,6 +202,7 @@ func draw(node: CanvasItem, win: Vector2, field: Rect2) -> void:
 		# she shouts over the alarm: up from below, with the shake of the sirens
 		var l: float = (field.position.x - h.o.x) / h.k
 		_pic("new_maro_radio", l - 640.0 + sin(t * 47.0) * 1.6 * shout, 1084.0 - 520.0 * _out(shout), 460)
+	if at == "": _voice(field)
 	if covers: _covers()
 
 # ---------------------------------------------------------------- the menus on their sheets
@@ -323,7 +328,7 @@ func _title(n: String, u: float) -> void:
 		var all: Array = g._crafts()
 		if g.craft_n > 0 and g.craft_n <= all.size(): say["STAGE"] = "%s   %d of %d, %s" % ["High Orbit" if g.course_id == "" else _names_of(g.stage.COURSES[g.course_id]), g.craft_n, all.size(), _names_of(str(all[g.craft_n - 1].name))]
 		elif not all.is_empty(): say["STAGE"] += "   X: next stage   left, right: one encounter"
-	_rows(g.menus.TITLE_ROWS, say, 540.0, 78.0, 40.0, INK, RED, u)
+	_rows(g.menus.TITLE_ROWS, say, 540.0, 96.0, 40.0, INK, RED, u)
 	if g.look_t > 0.0: _tx(h.lab, g.LOOKS[g.look], 120, 1020, 20, Color(PAPER, minf(1.0, g.look_t * 2.0)))
 
 # rows on a rail, the token riding to the picked one; its name is cut through, like the title's own letters
@@ -442,7 +447,7 @@ func _scores(u: float) -> void:
 	var note := "New score rule" if g.menus._key(i0).ends_with("o") else ""
 	if me >= 0 and me < list.size():
 		note = "Nobody has gone higher" if me == 0 else "%s short of %s" % [h.commas(list[me - 1].s - list[me].s), "first" if me == 1 else "number %d" % me]
-	if note != "": _tx(body, note, 124, 228, 28, Color(PAPER, a), 0, 4.0)
+	if note != "": _tx(body, note, 749, 214, 28, Color(PAPER, a), 1, 4.0)
 	if list.is_empty(): _ln("NO RUNS YET", 124, 372, 74, Color(PAPER, a * 0.6))
 	var y := 280.0
 	for i in list.size():
@@ -568,7 +573,8 @@ func _lean(s: String, x: float, y: float, size: float, c: Color, al := 0, edge :
 
 func _pic(n: String, x: float, y: float, w: float, c := Color.WHITE) -> void:
 	var tx: Texture2D = art[n]
-	h.ci.draw_texture_rect(tx, Rect2(h._at(x, y), Vector2(w, w * tx.get_height() / tx.get_width()) * h.k), false, c)
+	# half a pixel in from its edges: the panels tile their grain, and a picture's foot would show again as a line over its head
+	h.ci.draw_texture_rect_region(tx, Rect2(h._at(x, y), Vector2(w, w * tx.get_height() / tx.get_width()) * h.k), Rect2(Vector2(0.5, 0.5), tx.get_size() - Vector2.ONE), c)
 
 # the ship on the cover. Its engines burn, its heart slowly glows and dims, and each time it is brightest a charge
 # runs out along the flesh of its arms. The nose and the right wing run on past the window's edge
@@ -738,6 +744,40 @@ func _results() -> void:
 	if ct > g._clear_ready(): _press("Press release", 120, 1000, PAPER)
 
 # ---------------------------------------------------------------- the story talk: Wren is already on the right, Maro comes up on the left
+func _hear(w: String, dt: float) -> void:
+	var on: bool = g.radio != null and w == "" and not g.radio.on() and not g.radio.cur.is_empty()
+	var now_on := str(g.radio.cur[0]) if on else ""
+	for v in voice:
+		voice[v] = move_toward(voice[v], 1.0 if now_on == v else 0.0, dt / 0.16)
+		if now_on == v: heard[v] = str(g.radio.cur[1])
+	var hers: bool = now_on == "maro" or on and (maro_up > 0.0 and now_on == "wren" or g.radio.lines.any(func(q): return q[0] == "maro"))
+	maro_up = move_toward(maro_up, 1.0 if hers else 0.0, dt / 0.3)
+
+# a strip along the foot of a side panel, its name tag against the field. No bullet ever crosses it
+func _voice(field: Rect2) -> void:
+	var l: float = (field.position.x - h.o.x) / h.k
+	var r: float = (field.end.x - h.o.x) / h.k
+	var w: float = l + h.o.x / h.k
+	if maro_up > 0.0 and shout <= 0.0:
+		var pw := 430.0
+		var lit := lerpf(0.5, 1.0, voice.maro)
+		_pic("new_maro_full", l - w * 0.5 - pw * 0.62, 1090.0 - 350.0 * _out(maro_up), pw, Color(lit, lit, lit))
+	for v in voice:
+		var e := _out(voice[v])
+		if e <= 0.0: continue
+		var her: bool = v == "maro"
+		var d := -1.0 if her else 1.0                  # away from the field
+		var x0: float = l if her else r
+		var off: float = (1.0 - e) * (w + 20.0) * d
+		var tag: float = h._w(h.big, v.to_upper(), 46) + 40.0
+		h._poly([[x0 + off, 978], [x0 + d * (w + 20.0) + off, 990], [x0 + d * (w + 20.0) + off, 1090], [x0 + off, 1090]], PAPER if her else INK)
+		h._poly([[x0 + off, 978], [x0 + d * tag + off, 978], [x0 + d * tag + off, 1090], [x0 + off, 1090]], RED)
+		h._txt(h.big, v.to_upper(), x0 + d * tag * 0.5 + off, 1048, 46, PAPER, 1)
+		var rows: PackedStringArray = [heard[v]]
+		if h._w(body, heard[v], 38) > w - tag - 60.0: rows = g.radio._two(heard[v])
+		for i in rows.size():
+			h._txt(body, rows[i], x0 + d * (tag + 26.0) + off, 1044.0 if rows.size() == 1 else 1024.0 + i * 40.0, 38 if rows.size() == 1 else 36, INK if her else PAPER, 2 if her else 0)
+
 func _talk(field: Rect2) -> void:
 	var l: float = (field.position.x - h.o.x) / h.k
 	var r: float = (field.end.x - h.o.x) / h.k
