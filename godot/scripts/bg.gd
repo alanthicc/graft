@@ -296,6 +296,16 @@ func _wreck_make() -> Array:
 	var im := Image.create(w, h, false, Image.FORMAT_RGBA8)
 	im.blend_rect(F, Rect2i(0, 0, w, h), Vector2i.ZERO)
 	im.blend_rect(B, Rect2i(0, 0, w, h), Vector2i.ZERO)
+	# her faces burn as they were at the end: broken (Pat, Dec 26)
+	var bank: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/ossuary_bank.json"))
+	for k in bank.h:
+		var hd: Image = load("res://art/side/head_%s.png" % k).get_image()
+		hd.convert(Image.FORMAT_RGBA8)
+		im.blend_rect(hd, Rect2i(20 * 48, 3 * 56, 48, 56), Vector2i(int(bank.h[k][0]), int(bank.h[k][1])))
+	for k in ["bio_sw_hair_left", "bio_sw_hair_right"]:
+		var hr: Image = g.tex[k].get_image()
+		hr.convert(Image.FORMAT_RGBA8)
+		im.blend_rect(hr, Rect2i(0, 0, w, h), Vector2i.ZERO)
 	# Pat's notes, Dec 18: the holes where the lost parts were cut out looked unfinished, so the wreck keeps its
 	# whole burnt shape (the shear polygons are no longer cut)
 	for k in WRECK_STEPS:

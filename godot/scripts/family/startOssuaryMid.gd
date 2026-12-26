@@ -699,7 +699,7 @@ var sway_vx := 0.0               # the hull's sideways speed, smoothed so the da
 var sway_x := 1.0e9
 
 func _swaying() -> bool:
-	return die_t < 0.0
+	return true      # dying too: her hair and cloth do not go stiff, and the hair stays in front of the broken face
 
 func _sway_tick(dt: float) -> void:
 	if not _swaying() or dt <= 0.0: return
@@ -866,7 +866,13 @@ func _draw(_e) -> void:
 	# the critical moment: it flashes white faster and faster before it goes
 	if die_t >= 2.2:
 		var rate := 6.0 + 30.0 * (die_t - 2.2)
-		if int(die_t * rate) % 2 == 0: _lay("bio_osd_B", c, Color(2.0, 2.0, 2.0, 0.5))      # what is left of her, not the whole ship
+		if int(die_t * rate) % 2 == 0:      # what is left of her goes white, broken faces and all (the hull pictures have whole ones painted in)
+			g.foe_mod = Color(2.0, 2.0, 2.0, 0.5)
+			_hull(Vector2.ZERO)
+			g.foe_mod = Color(1.4, 1.4, 1.4)      # the faces solid, or the whole ones painted on the hull show through
+			_draw_faces(c)
+			g.foe_mod = Color.WHITE
+			_sway_draw(c)
 	_tells()
 	_draw_falls()
 
