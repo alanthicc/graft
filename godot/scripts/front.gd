@@ -702,6 +702,8 @@ func _continue() -> void:
 		var pw := 1449.0 * (1.0 + 0.004 * d)
 		_pic("wren_alone", 2240.0 - pw + 0.55 * (pw - 1449.0), 540.0 - pw * 0.3728, pw, Color(lit, lit, lit))
 	else: _spin("boss_broken", 1348.0 + maxf(0.0, h.o.x / h.k) + wx - d * 1.5, 536.0 + d * 1.6, 1424.0, -0.006 + d * 0.0022)
+	# the count, in front of the picture and overlapping its edge (Pat, Dec 26: "smaller and over the art instead of behind it")
+	_lean(str(n), 820, 690 + 10.0 * pow(beat, 6.0), 400.0 * (1.0 + 0.06 * pow(beat, 6.0)), Color(RED if alone else PAPER, a), 1, 10.0)
 	h._grain(Rect2(0, 0, 9000, 1080.0 * h.k), Color(1, 1, 1, 0.05))
 	_lean("CONTINUE?", 132 + (1.0 - a) * -80.0, 212, 172, Color(PAPER, a), 0, 8.0)
 	h._txt(body, "Your score starts again", 132, 338, 34, Color(PAPER, a))
@@ -718,8 +720,6 @@ func _continue() -> void:
 	_diamond(150, 626.0 - 30.0 + row_k * 108.0, 17.0 * a, RED if alone else INK)
 	h._box(190, 800, 330, 8, Color(PAPER, 0.2 * a) if alone else Color(INK, a))
 	h._box(190, 800, 330.0 * clampf(left / 9.8, 0.0, 1.0), 8, Color(PAPER, a))
-	# the count stands under its bar, out of the picture's way (Pat, Dec 26: between the words and the picture it fought with both)
-	_lean(str(n), 184, 1034, 226.0 * (1.0 + 0.08 * pow(beat, 6.0)), Color(RED if alone else INK, a))
 
 # ---------------------------------------------------------------- stage clear
 func _results() -> void:
