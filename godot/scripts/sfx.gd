@@ -16,6 +16,7 @@ const FILES := ["sx_armor_deflect.mp3", "sx_big_enemy.mp3", "sx_enemy_hit.mp3", 
 	"bio_medal0.wav", "bio_medal1.wav", "bio_medal2.wav", "bio_coin.wav", "bio_cancel.wav",
 	"bio_blip_wren.wav", "bio_blip_maro.wav", "bio_fold_in.wav", "bio_fold_out.wav",
 	"bio_laser_charge.wav", "bio_laser_fire.wav", "bio_alarm.wav",
+	"hb_beat.wav", "hb_lub.wav",      # the heart, a real one (tools/godot/heartbeat.py, CC0)
 	"tl_thud.wav", "tl_crack.wav",   # TALON spear strikes (synthesized here, Dec 20; Pat note43)
 	"tl_surge.wav", "tl_hum.wav", "sh_shing.wav", "tier_up.wav", "tier_down.wav", "lh_open.wav", "lh_close.wav",   # TALON T3 aura coming up, and its throb (tools/godot/talon_sfx.py; stand-ins until ElevenLabs)
 	"vo_warning.mp3", "vo_overgrowth.mp3", "vo_overgrowth_ready.mp3", "vo_chain1.mp3", "vo_chain2.mp3",

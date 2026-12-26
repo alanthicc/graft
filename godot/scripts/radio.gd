@@ -3,7 +3,8 @@ extends RefCounted
 # film: say(id) runs over the flight and never stops it; scene(id) is a black screen with a heartbeat, before and after the flight.
 # The words live in data/radio.json. Each exchange is heard once a run. STORY OFF in the options silences all of it.
 const COLS := {"wren": Color8(240, 234, 222), "maro": Color8(214, 190, 255), "pay": Color8(255, 212, 120)}
-const BEAT := 1.15                     # s from one heartbeat to the next
+const BEAT := 1.3                      # s from one heartbeat to the next: a man at rest, 46 a minute
+const DUB := 0.32                      # the second half of a beat comes this long after the first (as recorded)
 
 var g
 var book: Dictionary = {}
@@ -64,11 +65,10 @@ func _click(l: Array) -> void:
 func _beat(dt: float) -> void:
 	var was := beat_t
 	beat_t += dt
-	for at in [0.0, 0.27]:
-		if fposmod(beat_t - at, BEAT) < fposmod(was - at, BEAT) and g.sfx != null: g.sfx.play("tl_thud", 0.85 if at == 0.0 else 0.5, 0.0, 0.42)
+	if fposmod(beat_t, BEAT) < fposmod(was, BEAT) and g.sfx != null: g.sfx.play("hb_beat", 1.0)      # one recording of the whole lub-dub
 func beat_k() -> float:
-	var u := fposmod(beat_t, BEAT)
-	return exp(-u * 7.0) + (0.6 * exp(-(u - 0.27) * 7.0) if u >= 0.27 else 0.0)
+	var u := fposmod(beat_t - 0.1, BEAT)      # its first blow lands 0.1 s into the recording
+	return exp(-u * 5.0) + (0.6 * exp(-(u - DUB) * 5.0) if u >= DUB else 0.0)
 
 # ---------------------------------------------------------------- a scene on black
 func scene(id: String, done: Callable) -> void:

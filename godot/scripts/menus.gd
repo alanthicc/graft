@@ -67,7 +67,9 @@ func _init(game) -> void:
 		rumble = bool(c.get_value("play", "rumble", rumble))
 		look = clampi(int(c.get_value("play", "look", look)), 0, g.LOOKS.size() - 1)
 		var named: int = g.LOOKS.find(str(c.get_value("play", "look_name", "")))      # by name first, so a new filter in the list never moves your pick
+		var was := str(c.get_value("play", "look_name", ""))
 		if named >= 0: look = named
+		elif g.LOOK_WAS.has(was): look = g.LOOK_WAS[was]
 		initials = str(c.get_value("play", "initials", initials)).to_upper().rpad(3, "A").substr(0, 3)
 		weapon = clampi(int(c.get_value("play", "weapon", weapon)), 0, 5)
 	if FileAccess.file_exists(TOP):

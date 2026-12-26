@@ -1269,7 +1269,7 @@ func sim(dt: float) -> void:
 			heat_beat_up = band > heat_band
 			heat_beat_t = 0.4
 			# low heartbeat thump climbing, softer and lower dropping back; wine, never a reserved colour
-			sfx.play("tl_thud", 0.55 if heat_beat_up else 0.32, 0.02, 0.62 if heat_beat_up else 0.5, 400)
+			if not radio.heart: sfx.play("tl_thud", 0.55 if heat_beat_up else 0.32, 0.02, 0.62 if heat_beat_up else 0.5, 400)
 		heat_band = band
 	for w in wisps: w.t += dt
 	wisps = wisps.filter(func(w): return w.t < WISP_T)
@@ -1478,12 +1478,12 @@ func _fever_tick(dt: float) -> void:
 		fv_t = 0.055
 	elif fv_q == 0 and fv_t < -0.6: fv_step = 0
 	# the pulse under it: from the first third up, quicker the sicker
-	if heat < 0.33 or not alive: fv_pulse = 0.0
+	if heat < 0.33 or not alive or radio.heart or not victory.is_empty(): fv_pulse = 0.0      # the ending has a heart of its own: never two (Pat, Dec 26)
 	else:
 		fv_pulse += dt / lerpf(1.15, 0.5, (heat - 0.33) / 0.67)
 		if fv_pulse >= 1.0:
 			fv_pulse = 0.0
-			sfx.play("tl_thud", lerpf(0.18, 0.42, heat), 0.0, 0.62)
+			sfx.play("hb_lub", lerpf(0.35, 0.75, heat), 0.0)
 			rumble(0.0, lerpf(0.12, 0.45, (heat - 0.33) / 0.67), 0.08)      # the pull in your hands: a heartbeat that gets harder
 
 func _fever_graft(bx: float, by: float, close: bool, took: bool = true) -> void:
@@ -3835,9 +3835,10 @@ func _lit_lights() -> void:
 # Neo Arcade (shared colour steps) come from tools/godot/make_looks.py. Every sprite changes but bullets, explosions
 # and the painted background; F2 (or the right stick click) cycles them, and the name shows in the corner briefly.
 # OVA and OVA TAPE (Pat, Dec 23) are the Modern art under a filter, shaders/ova.gdshader
-const LOOKS := ["MODERN", "CLASSIC", "NEO ARCADE", "OVA", "OVA TAPE", "WORN TAPE", "COLD TAPE", "COLD WORN TAPE"]      # WORN TAPE is OVA TAPE on the old television (CRT)
-const LOOK_CRT := [5, 7]              # the ones on the old television
-const LOOK_DIR := ["", "classic", "neo", "", "", "", "", ""]
+const LOOKS := ["MODERN", "CLASSIC", "NEO ARCADE", "WORN TAPE", "COLD WORN TAPE"]      # OVA, OVA TAPE and COLD TAPE are out (Pat, Dec 26)
+const LOOK_WAS := {"OVA": 0, "OVA TAPE": 3, "COLD TAPE": 4}      # whoever was left on one of those
+const LOOK_CRT := [3, 4]              # the ones on the old television
+const LOOK_DIR := ["", "classic", "neo", "", ""]
 var ova_layer: CanvasLayer
 var ova_mat: ShaderMaterial
 func set_ova(on: bool, tape: float) -> void:
@@ -3904,8 +3905,8 @@ func _look_name(a: float) -> void:
 func set_look(i: int) -> void:
 	look = posmod(i, LOOKS.size())
 	look_t = 2.5
-	set_ova(look >= 3, 1.0 if look >= 4 else 0.0)
-	if ova_mat != null: ova_mat.set_shader_parameter("cold", 1.0 if look >= 6 else 0.0)
+	set_ova(look >= 3, 1.0)
+	if ova_mat != null: ova_mat.set_shader_parameter("cold", 1.0 if look == 4 else 0.0)
 	set_crt(menus.crt or look in LOOK_CRT or OS.get_cmdline_user_args().has("--crt"))
 	var d: String = LOOK_DIR[look]
 	for k in dims:
@@ -3929,6 +3930,28 @@ func _spr(k: String, c: Vector2, sc: float = 1.0, mod: Color = Color.WHITE) -> v
 	var h: float = round(d.h * sc)
 	var tl := Vector2(round(c.x - w / 2.0 - d.get("px", 0.0)), round(c.y - h / 2.0 - d.get("py", 0.0)))
 	draw_texture_rect(lt(k), Rect2(tl, Vector2(w, h)), false, mod * foe_mod * white_k)
+
+# one frame of a strip of n square frames, on a whole art pixel
+func strip(k: String, f: int, n: int, c: Vector2, mod: Color = Color.WHITE) -> void:
+	if not tex.has(k): return
+	var s: float = dims[k].h
+	draw_texture_rect_region(lt(k), Rect2(Vector2(round(c.x - s / 2.0), round(c.y - s / 2.0)), Vector2(s, s)), Rect2(posmod(f, n) * s, 0, s, s), mod * foe_mod * white_k)
+
+# light that is hottest in the middle and fades smoothly to nothing, at any size (glow() bakes a picture per size)
+var _lamp: GradientTexture2D
+func lamp(p: Vector2, r: float, col: Color) -> void:
+	if _lamp == null:
+		var gr := Gradient.new()
+		gr.offsets = PackedFloat32Array([0.0, 0.12, 0.3, 0.55, 0.8, 1.0])
+		gr.colors = PackedColorArray([Color.WHITE, Color(1, 1, 1, 0.78), Color(1, 1, 1, 0.42), Color(1, 1, 1, 0.15), Color(1, 1, 1, 0.035), Color(1, 1, 1, 0.0)])
+		_lamp = GradientTexture2D.new()
+		_lamp.gradient = gr
+		_lamp.width = 256
+		_lamp.height = 256
+		_lamp.fill = GradientTexture2D.FILL_RADIAL
+		_lamp.fill_from = Vector2(0.5, 0.5)
+		_lamp.fill_to = Vector2(1.0, 0.5)
+	draw_texture_rect(_lamp, Rect2(p - Vector2(r, r), Vector2(r, r) * 2.0), false, col)
 
 func spr_flip(k: String, c: Vector2, sc: float = 1.0, mod: Color = Color.WHITE) -> void:
 	# the same sprite mirrored left to right (a mirror is not a rotation: the pixel grid holds)
@@ -4367,6 +4390,7 @@ func _draw() -> void:
 	if show != null: show.draw_fx()
 	hunter.draw_rags()
 	_draw_rings()
+	pickups.draw_scraps()
 	_draw_cores()
 	_draw_medals()
 	_draw_coins()

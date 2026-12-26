@@ -164,13 +164,14 @@ func _part(k: String, u: float, v: float, hp: float, r: float) -> void:
 func _part_gone(o) -> void:
 	var k: String = o.d.k
 	var arm := k[0] == "A"
-	g.explode(o.x, o.y, 1.6 if arm else 1.1)
-	if not arm and not g.blasts.sounds(): g.sfx.play("sx_big_enemy", 0.9, 0.06, 1.1, 70)   # explode() is quiet under 1.2 (Pat's notes, Dec 18)
+	if "--pulse" in OS.get_cmdline_user_args(): print("OSSUARY part %s off at %.2f" % [k, g.t])
+	var fp := at(FALL[k][0], FALL[k][1])
+	var side: float = FALL[k][2]
+	_burst(Vector2(o.x, o.y), 4.6 if arm else 2.8, Vector2(side * 0.7, 0.5))
+	if arm: st.later(0.16, func(): _burst(at(SOCK[k][0], SOCK[k][1]), 3.0, Vector2(side, 0.2)))      # then the shoulder it hung from
 	g.sfx.play("bio_snap_big" if arm else "bio_snap", 1.0, 0.06, 1.0, 60)
 	lost.append(k)
 	lost_t[k] = clock
-	var fp := at(FALL[k][0], FALL[k][1])
-	var side: float = FALL[k][2]
 	falls.append({"key": ("bio_os_%s_s" if arm else "bio_os_%s_r") % k, "n": 32 if arm else 8, "x": fp.x, "y": fp.y,
 		"vx": side * g.rng.randf_range(30, 45) if arm else side * g.rng.randf_range(55, 80),
 		"vy": g.rng.randf_range(-20, 0) if arm else g.rng.randf_range(-70, -45),
@@ -185,17 +186,91 @@ func _part_gone(o) -> void:
 	pend = true
 	hold_p = Vector2(e.x, e.y)
 	shud = 0.5
-	st.later(0.5, func():
+	if ph == 2: crack_t = 0.0
+	st.later(0.5 if ph != 2 else CRACK, func():
 		if e.dead or die_t >= 0.0: return
 		by = {}
-		_phase(ph + 1))
+		_phase(ph + 1)
+		if ph == 3: _chest_off())
+
+# ARMOUR AND GUNS COMING OFF (Pat, Dec 26: the gun was a "tiny explosion or pop", the armour came off "in an unimpressive manner"). A thing this
+# size does not pop, it is blown open: a white-hot middle, the real blast with smaller ones thrown out of it the way the part went, a
+# shower of metal and bone, fire venting from the hole, and the whole ship knocked back. Then the torn part falls past you, turning, burning.
+# Looks only: its own dice (erng), under every bullet.
+const CRACK := 0.75                    # s the chest plates hold, light breaking through, before they go
+const CH_N := 24
+const CH := {"La": [102.0, 195.5, 76], "Lb": [104.0, 237.0, 82], "Ra": [149.5, 196.5, 72], "Rb": [144.5, 240.5, 74],      # tools/godot/ossuary_plates.py
+	"p0L": [102.5, 223.0, 60], "p0R": [149.0, 223.0, 60], "p1L": [102.0, 182.0, 42], "p1R": [149.5, 182.0, 42]}
+const CRACKS := [[116, 178], [104, 214], [140, 206], [112, 246], [138, 244], [93, 184], [158, 186], [126, 262]]
+var crack_t := -1.0
+var crack_i := 0
+var bursts: Array = []                 # [place on the hull, age, size]
+var jolt := Vector2.ZERO               # the hull thrown by a blast, and its speed: a stiff spring brings it back
+var jolt_v := Vector2.ZERO
+
+# one round light, smooth from its middle to nothing, at any size (g.glow bakes a picture per size: too dear for one that grows)
+func _light(p: Vector2, r: float, col: Color) -> void: g.lamp(p, r, col)
+
+func _burst(p: Vector2, k: float, out: Vector2) -> void:
+	var z := sqrt(k)
+	out = out.normalized()
+	bursts.append([p - Vector2(e.x, e.y), 0.0, 34.0 * z])
+	g.explode(p.x, p.y, k)
+	for i in 3 + int(k):
+		var a := out.angle() + erng.randf_range(-1.1, 1.1)
+		var q := p + Vector2.from_angle(a) * erng.randf_range(14.0, 30.0) * z
+		var w := erng.randf_range(0.05, 0.32)
+		st.later(w, func(): g.explode(q.x, q.y, erng.randf_range(0.45, 0.78)))
+	g.chips(p.x, p.y, int(16 * z), 230.0 * z)
+	g.spark(p.x, p.y, int(16 * z), Color8(255, 236, 190), 330.0 * z)
+	g.spark(p.x, p.y, int(12 * z), Color8(255, 150, 60), 210.0 * z)
+	for i in int(9 * z):
+		var a := out.angle() + erng.randf_range(-0.5, 0.5)
+		var v := erng.randf_range(90.0, 300.0) * z
+		g.part(p.x, p.y, cos(a) * v, sin(a) * v, erng.randf_range(0.3, 0.75), erng.randf_range(1.4, 2.8), "ember", Color8(255, 214, 130) if i % 2 else Color8(255, 140, 50))
+	_splinters(p, 2 + int(k * 0.8), out, 105.0 * z)
+	jolt_v += Vector2(-out.x * 55.0, -absf(out.y) * 70.0 - 20.0) * z
+	g.rumble(0.55, 0.35, 0.18)
+
+# raw splinters of the hull behind a piece, turning (the drifting wreckage's own art, bg.gd)
+func _splinters(p: Vector2, n: int, out: Vector2, spd: float) -> void:
+	for i in n:
+		var a := out.angle() + erng.randf_range(-1.3, 1.3)
+		var v := erng.randf_range(0.45, 1.0) * spd
+		falls.append({"key": "bio_deb%02d" % [7, 8, 12, 17, 4, 2][erng.randi() % 6], "deb": true, "n": 8, "x": p.x, "y": p.y, "vx": cos(a) * v, "vy": sin(a) * v - 40.0, "fr": erng.randf_range(0.0, 24.0),
+			"vr": erng.randf_range(12.0, 26.0) * (1.0 if i % 2 else -1.0), "life": 2.4, "max": 2.4, "sm": erng.randf_range(0.0, 0.2), "hot": erng.randf_range(0.3, 0.9)})
+
+func _piece(k: String, v: Vector2, spin: float) -> void:
+	if "--pulse" in OS.get_cmdline_user_args(): print("OSSUARY plate %s off at %.2f" % [k, g.t])
+	var p := at(CH[k][0], CH[k][1])
+	falls.append({"key": "bio_os_ch_" + k, "strip": CH[k][2], "n": 8, "x": p.x, "y": p.y, "vx": v.x, "vy": v.y, "fr": 0.0, "vr": spin, "life": 3.2, "max": 3.2, "sm": 0.0, "hot": 1.1})
+
+# the two great plates over her chest, as the last cannon goes: each breaks across and the four pieces are thrown wide
+func _chest_off() -> void:
+	crack_t = -1.0
+	crack_i = 0
+	g.sfx.play("bio_snap_big", 1.0, 0.0, 0.8)
+	g.sfx.play("bio_tear", 1.0, 0.0, 0.9)
+	_burst(at(126, 212), 6.0, Vector2(0.0, 1.0))
+	st.later(0.07, func(): _burst(at(98, 198), 2.4, Vector2(-1.0, 0.3)))
+	st.later(0.12, func(): _burst(at(154, 198), 2.4, Vector2(1.0, 0.3)))
+	_piece("La", Vector2(-58.0, -92.0), 9.0)
+	_piece("Ra", Vector2(64.0, -78.0), -7.5)
+	_piece("Lb", Vector2(-24.0, -30.0), -6.0)
+	_piece("Rb", Vector2(30.0, -12.0), 7.0)
+	g.shock(e.x, e.y + 45.0, 0.9, 0.6)
+	shud = 0.55
 
 func _plate_off(i: int, kick: float) -> void:
-	var pd: Array = PLATES[i]
-	plate_falls.append({"key": ("bio_osd_" if ph == 3 else "bio_os_") + pd[0], "x": round(e.x), "y": round(e.y),
-		"vx": (-18.0 if i != 0 else 14.0) * kick * g.rng.randf_range(0.7, 1.3), "vy": g.rng.randf_range(25, 55) * kick, "life": 1.1})
-	var p := at(pd[1], pd[2])
-	g.chips(p.x, p.y, 8, 150.0)
+	var k: String = PLATES[i][0]
+	var p := at(PLATES[i][1], PLATES[i][2])
+	var out := 52.0 * minf(kick, 1.3)
+	_piece(k + "L", Vector2(-out, -70.0 - 12.0 * i), 12.0)
+	_piece(k + "R", Vector2(out * 1.1, -55.0 - 20.0 * i), -10.0)
+	_burst(p, 3.0, Vector2(0.0, 1.0))
+	for x in [-24.0, 24.0]: st.later(0.05 if x < 0.0 else 0.11, func(): g.explode(p.x + x, p.y, 1.3))
+	g.sfx.play("bio_snap_big", 1.0, 0.05, 1.0, 60)
+	shud = maxf(shud, 0.4)
 
 func _fx(dt: float) -> void:
 	for q in plate_falls:
@@ -204,16 +279,37 @@ func _fx(dt: float) -> void:
 		q.x += q.vx * dt; q.y += q.vy * dt; q.life -= dt
 	plate_falls = plate_falls.filter(func(q): return q.life > 0.0)
 	for q in falls:
-		q.vy += 150.0 * dt; q.vx *= pow(0.6, dt); q.x += q.vx * dt; q.y += q.vy * dt; q.fr += q.vr * dt; q.life -= dt
+		q.vy += (105.0 if q.has("strip") else 150.0) * dt; q.vx *= pow(0.6, dt); q.x += q.vx * dt; q.y += q.vy * dt; q.fr += q.vr * dt; q.life -= dt
 		q.sm -= dt
+		if q.has("hot"): q.hot = maxf(0.0, q.hot - dt)
 		if q.sm <= 0.0:
 			q.sm = 0.05
-			g.smoke(q.x, q.y)
-			if g.rng.randf() < 0.5: g.part(q.x + g.rng.randf_range(-3, 3), q.y, g.rng.randf_range(-20, 20), g.rng.randf_range(-40, -10), 0.35, 4.0, "fire", Color8(255, 204, 110))
+			if q.get("hot", 1.0) > 0.0 or int(q.fr) % 3 == 0: g.smoke(q.x, q.y)
+			if g.rng.randf() < 0.5: g.part(q.x + g.rng.randf_range(-3, 3), q.y, g.rng.randf_range(-20, 20), g.rng.randf_range(-40, -10), 0.35, 2.0, "ember", Color8(255, 204, 110))
 	falls = falls.filter(func(q): return q.life > 0.0 and q.y < 720.0)
 	_sway_tick(dt)
 	_tick_drips(dt)
+	for q in bursts: q[1] += dt
+	bursts = bursts.filter(func(q): return q[1] < 0.45)
+	jolt_v += (-jolt * 260.0 - jolt_v * 17.0) * dt
+	jolt += jolt_v * dt
 	if die_t >= 0.0: return
+	if crack_t >= 0.0:      # the plates still hold: light breaks out along them, quicker and quicker
+		crack_t += dt
+		while crack_i < CRACKS.size() and crack_t > CRACK * (1.0 - pow(1.0 - (crack_i + 1.0) / (CRACKS.size() + 1.0), 1.6)):
+			var c := at(CRACKS[crack_i][0], CRACKS[crack_i][1])
+			g.explode(c.x, c.y, 0.5)
+			g.chips(c.x, c.y, 5, 170.0)
+			g.spark(c.x, c.y, 8, Color8(255, 214, 140), 230.0)
+			if crack_i % 2 == 0: g.sfx.play("bio_snap", 0.8, 0.08, 1.2, 60)
+			crack_i += 1
+	for k in lost:      # fire vents out of a fresh hole for a second or so
+		var age: float = clock - float(lost_t.get(k, clock))
+		if age < 1.3 and erng.randf() < dt * 60.0 * (1.3 - age):
+			var h := at(SOCK[k][0], SOCK[k][1])
+			var dir := Vector2(FALL[k][2] * 0.8, 0.6).angle() + erng.randf_range(-0.35, 0.35)
+			var v := erng.randf_range(90.0, 190.0) * (1.3 - age)
+			g.part(h.x, h.y, cos(dir) * v, sin(dir) * v, erng.randf_range(0.25, 0.5), erng.randf_range(1.2, 2.6), "ember", Color8(255, 190, 90))
 	for k in lost:
 		var s := at(SOCK[k][0], SOCK[k][1])
 		if g.rng.randf() < dt * 5.0:
@@ -299,6 +395,8 @@ func _update(_e, dt: float) -> void:
 		var k := minf(1.0, shud) * 2.2
 		e.x += g.rng.randf_range(-k, k)
 		e.y += g.rng.randf_range(-k, k) * 0.5 - 4.0 * minf(1.0, shud)
+	e.x += jolt.x
+	e.y += jolt.y
 	if pend: return
 	e.tt += dt * float(g.FV.tempo)      # Fever: the same attacks with less waiting between them
 	if e.tt < 0.3: return
@@ -629,6 +727,17 @@ func _draw(_e) -> void:
 		var f: float = o.hp / o.hp0
 		if f < 0.6: g.glow(Vector2(o.x, o.y), (10.0 + 16.0 * (0.6 - f)) * 0.6, Color(1.0, 0.55, 0.2, 0.3 + 0.9 * (0.6 - f)))
 	_ember_socks()
+	if crack_t >= 0.0:
+		var u := clampf(crack_t / CRACK, 0.0, 1.0)
+		for i in crack_i:
+			var w: float = 0.75 + 0.25 * sin(clock * 31.0 + i * 2.1)
+			g.glow(at(CRACKS[i][0], CRACKS[i][1]), 9.0 + 13.0 * u, Color(1.0, 0.52, 0.16, 0.5 * w))
+			g.glow(at(CRACKS[i][0], CRACKS[i][1]), 4.0 + 3.0 * u, Color(1.0, 0.92, 0.7, 0.75 * w))
+	for q in bursts:      # the light a blast throws on her: white, then amber, gone in half a second
+		var u: float = q[1] / 0.45
+		var a := (1.0 - u) * (1.0 - u)
+		_light(c + q[0], q[2] * (2.3 + 0.9 * u), Color(1.0, 0.46, 0.14, 0.6 * a))
+		_light(c + q[0], q[2] * (1.35 - 0.5 * u), Color(1.0, 0.95, 0.82, 0.95 * a * a))
 	var mo := at(MOUTH[0], MOUTH[1])
 	# a pinpoint of light in the chin core, breathing with a quick shimmer; hotter in phase 3 (Pat's note Dec 21 8:15 PM)
 	var li: float = (0.85 if ph == 3 else 0.62) + 0.15 * sin(clock * 3.0) + 0.05 * sin(clock * 23.0)
@@ -652,5 +761,18 @@ func _draw_falls() -> void:
 	for q in plate_falls:
 		g._spr(q.key, Vector2(round(q.x), round(q.y)), 1.0, Color(1, 1, 1, minf(1.0, q.life / 1.1 * 2.5)))
 	for q in falls:
+		if q.has("strip"):
+			var S: float = q.strip
+			var th: float = q.fr * 0.36
+			th -= 0.4 * sin(2.0 * th)                     # it hangs with a face to you and whips round past its edge
+			var f: int = posmod(int(th / TAU * CH_N), CH_N)
+			var tl := Vector2(round(q.x - S / 2.0), round(q.y - S / 2.0))
+			g.draw_texture_rect_region(g.lt(q.key), Rect2(tl, Vector2(S, S)), Rect2(f * S, 0, S, S), Color(1, 1, 1, minf(1.0, q.life / q.max * 3.0)))
+			if q.hot > 0.0: g.glow(Vector2(q.x, q.y), 13.0, Color(1.0, 0.45, 0.12, 0.42 * minf(1.0, q.hot)))
+			continue
+		if q.has("deb"):
+			var i: int = posmod(int(q.fr), 24)
+			g._spr(q.key if i == 0 else "%sr%d" % [q.key, i], Vector2(round(q.x), round(q.y)), 1.0, Color(1.5, 1.4, 1.3, minf(1.0, q.life / q.max * 3.0)))
+			continue
 		var n: int = posmod(int(round(q.fr * q.n / 8.0)), q.n)      # the cannons turn in 32 steps (tools/godot/ossuary_spin.py), the little guns in 8
 		g._spr(q.key + str(n), Vector2(round(q.x), round(q.y)), 1.0, Color(1, 1, 1, minf(1.0, q.life / q.max * 3.0)))

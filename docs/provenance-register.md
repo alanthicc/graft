@@ -143,6 +143,7 @@ Muse (register upkeep). No track is rights-verified by being wired.
 | `lh_*.wav` | 2 | HOLLOW cues | placeholder, team-rendered |
 | `tier_*.wav` | 2 | Tier-up cues | placeholder, team-rendered |
 | `sh_*.wav` | 1 | SHEAR cue | placeholder, team-rendered |
+| `hb_*.wav` | 2 | Heartbeat (Dec 26) | **CC0**: "Heartbeat (single sound)", Independent.nu, submitted by qubodup, https://opengameart.org/content/heartbeat-single-sound |
 
 When the ElevenLabs refresh lands, record tool/account/terms per family
 before replacing placeholders; placeholder status is not a rights grant

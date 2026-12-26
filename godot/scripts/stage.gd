@@ -1190,37 +1190,33 @@ func _shell_light(e, c: Vector2, key: String) -> void:
 # empty pods stay a surprise. The seed pod above is an enemy and keeps its own small burst (note20) — not this.
 func supply_pod(x: float, o: Dictionary):
 	var drop: String = str(o.get("drop", "core" if o.get("core", false) else "medals"))
-	var f = g.new_foe("st_pod0", x, -34.0, 30.0, 800)
+	var f = g.new_foe("st_crate", x, -34.0, 30.0, 800)
 	f.cache = true
 	f.touch = false
 	f.buds = 14 if drop == "medals" else 0
 	f.bud_spd = 170.0
-	f.scale = 1.3
-	f.boxes = [Vector3(-15, 0, 12), Vector3(0, 0, 12), Vector3(15, 0, 12)]
+	f.boxes = [Vector3(-15, 0, 12), Vector3(0, 0, 14), Vector3(15, 0, 12)]
 	f.d = {"core": drop == "core", "drop": drop, "bounty": str(o.get("bounty", ""))}   # the 68 s edge pod carries SUPPLY RUN
-	if drop == "core":
-		f.after_die = func(e): g.drop_core(e.x, e.y)
-		f.drw = func(e): _core_pod_draw(e)
+	f.drw = func(e): _crate_draw(e)
+	f.after_die = func(e):
+		g.pickups.break_crate(e.x, e.y, drop == "core")
+		if drop == "core": g.drop_core(e.x, e.y)
 	f.upd = func(e, dt):
 		e.y += 40.0 * dt
 		e.x = x + sin(e.t * 0.9) * 3.0
 		if e.y > H + 40.0: e.gone = true
 	return f
 
-# the core pod's tell (note18 consensus, Claude): the pod's blue window runs gold, with a slow breathing glow,
-# so a player learns "gold window = graft core inside"; medal and empty pods keep the plain blue window.
-func _core_pod_draw(e) -> void:
-	g._spr(("st_pod1" if e.hp < e.hp0 * 0.5 else "st_pod0"), Vector2(e.x, e.y), e.scale)
-	var sc: float = e.scale
-	var cx: float = round(e.x)
-	var cy: float = round(e.y)
-	var br := 0.75 + 0.25 * sin(e.t * 3.2)
-	var hw: float = round(14.6 * sc)                       # the window spans 24%..76% of the 57-wide pod
-	var top: float = round(cy - 3.5 * sc)
-	g.draw_rect(Rect2(cx - hw, top, hw * 2.0, round(6.0 * sc)), Color(1.0, 0.72, 0.22, 0.78))
-	g.draw_rect(Rect2(cx - hw + 1.0, top + round(2.0 * sc), hw * 2.0 - 2.0, round(1.5 * sc)), Color(1.0, 0.95, 0.7, 0.9 * br))
-	g.glow(Vector2(cx, cy), 15.0 * sc, Color(1.0, 0.75, 0.3, 0.16 * br))
-	g.glow(Vector2(cx, cy), 6.0 * sc, Color(1.0, 0.88, 0.55, 0.28 * br))
+# the supply crate (Pat, Dec 26: "a proper loot box ... nothing themed from the enemies"): ours, worn gunmetal with corner irons, turning
+# as it falls. Lit gold = armour inside; an unlit one pays points. Shot half through, its lid springs and the light gets out.
+func _crate_draw(e) -> void:
+	var lit: bool = e.d.core
+	var sprung: bool = e.hp < e.hp0 * 0.5
+	var p := Vector2(e.x, e.y)
+	if lit: g.lamp(p + Vector2(0, -3), 58.0 if sprung else 46.0, Color(1.0, 0.62, 0.16, (0.42 if sprung else 0.24) + 0.07 * sin(e.t * 3.2)))
+	if sprung: p += Vector2(sin(e.t * 47.0) * 0.8, 0.0)       # the lid rattles
+	g.strip(("st_crate" if lit else "st_box") + ("_open" if sprung else ""), int(e.t * 9.0), 24, p)
+	if lit and sprung: g.lamp(p + Vector2(0, -6), 18.0, Color(1.0, 0.9, 0.6, 0.55 + 0.15 * sin(e.t * 9.0)))
 
 # the lancer: drops in, and every 4.4 s both orbs burn pink graftable beams straight down (every other cycle
 # they pinch in); a column of 4 seeds drops down the lane between them while they warn; a red dart stream
