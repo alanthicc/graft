@@ -1,7 +1,7 @@
 {
   "about": "High Orbit's words (story thread's script, draft 3, not approved yet). [who, line] or [who, line, seconds]; an empty who is silence. scripts/radio.gd plays them.",
   "gunship": [["wren", "They build them better than we do."], ["maro", "They don't build them."]],
-  "ossuary": [["wren", "That hull's bone."], ["maro", "Yes."], ["wren", "Whose?"], ["maro", "...Watch the guns on your left."]],
+  "ossuary": [["wren", "That hull's bone."], ["maro", "Yes."], ["wren", "Whose?"], ["maro", "...Keep your eyes on the guns."]],
   "ossuary_down": [["wren", "The engine's beating faster."], ["maro", "Since when?"], ["wren", "You tell me."]],
   "breath": [["wren", "They stopped.", 0.95], ["maro", "Wren. Throw it. Now.", 1.8]],
   "admiral": [["maro", "Guns first. The heart's behind the mask.", 2.0], ["", "", 0.5], ["wren", "Okay.", 1.0]],

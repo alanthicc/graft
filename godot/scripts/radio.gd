@@ -4,7 +4,7 @@ extends RefCounted
 # The words live in data/radio.json. Each exchange is heard once a run. STORY OFF in the options silences all of it.
 const COLS := {"wren": Color8(240, 234, 222), "maro": Color8(214, 190, 255), "pay": Color8(255, 212, 120)}
 const FLIGHT_Y := {"wren": 480.0, "maro": 190.0, "pay": 300.0}      # with no side panels: she speaks from above, he from below
-const BEAT := 1.3                      # s from one heartbeat to the next: a man at rest, 46 a minute
+const BEAT := 2.25                     # s from one heartbeat to the next: too slow for a man (Pat, Dec 26: "not beat so fast, a bit slower and softer")
 const DUB := 0.32                      # the second half of a beat comes this long after the first (as recorded)
 
 var g
@@ -70,6 +70,12 @@ func _beat(dt: float) -> void:
 func beat_k() -> float:
 	var u := fposmod(beat_t - 0.1, BEAT)      # its first blow lands 0.1 s into the recording
 	return exp(-u * 5.0) + (0.6 * exp(-(u - DUB) * 5.0) if u >= DUB else 0.0)
+
+# the same beat as light in the opening: it swells and sinks, nothing flashes
+func glow_k() -> float:
+	var u := fposmod(beat_t - 0.1, BEAT)
+	return minf(1.0, _swell(u) + 0.35 * _swell(u - DUB)) * (1.0 - smoothstep(BEAT - 0.4, BEAT, u))
+func _swell(x: float) -> float: return smoothstep(0.0, 0.4, x) * exp(-maxf(0.0, x - 0.4) * 1.7)
 
 # ---------------------------------------------------------------- a scene on black
 func scene(id: String, done: Callable) -> void:
@@ -151,7 +157,7 @@ func draw_scene(ci: CanvasItem, r: Rect2) -> void:
 	var gr := 420.0 * one
 	if sc_id == "open":
 		if opening == null: opening = load("res://scripts/opening.gd").new()
-		opening.draw(ci, r, sc_i, sc_all, sc_t, beat_k())
+		opening.draw(ci, r, sc_i, sc_all, sc_t, glow_k())
 	else: ci.draw_texture_rect(g._soft_t(96, false), Rect2(c - Vector2(gr, gr + 60.0 * one), Vector2(gr, gr) * 2.0), false, Color(0.62, 0.05, 0.07, 0.6 * k * (1.0 - out)))
 	_sub(ci, line, sc_t, Vector2(c.x, r.position.y + r.size.y * (0.90 if sc_id == "open" else 0.80)), 46.0 * one, 1.0)
 	if sc_all < 5.0: _hint(ci, r, one)
