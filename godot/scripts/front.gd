@@ -655,7 +655,6 @@ func _pause(field: Rect2) -> void:
 	var eye: bool = shown.get("pause", "maro") == "eye"
 	var come := (1.0 - _io((t - 0.06) / 0.42)) * 900.0
 	if eye:        # his face fills the panel, half in the dark
-		_sheet([[r - 40.0, 0], [r - 8.0, 0], [r - 178.0, 1080], [r - 210.0, 1080]], RED, come)
 		_sheet([[r - 8.0, 0], [2900, 0], [2900, 1080], [r - 178.0, 1080]], INK, come)
 		var lit := _io((t - 0.3) / 0.9)
 		var fw := 791.0 * (1.02 + 0.008 * sin(g.title_t * 0.3))
@@ -663,17 +662,20 @@ func _pause(field: Rect2) -> void:
 	else: _sheet([[1440, 0], [2900, 0], [2900, 1080], [1270, 1080]], RED, come)
 	h._grain(Rect2(0, 0, field.position.x, 1080.0 * h.k), Color(1, 1, 1, 0.05 * e))
 	h._grain(Rect2(field.end.x, 0, field.position.x + 2.0, 1080.0 * h.k), Color(1, 1, 1, 0.05 * e))
+	if eye: h._grain_poly([[r - 8.0 + come, 0], [r + come, 0], [r + come, 1080], [r - 178.0 + come, 1080]], field.end.x, Color(1, 1, 1, 0.05 * e))      # the slanted part, out over the field
 	var a := clampf((t - 0.16) / 0.2, 0.0, 1.0)
 	var s := (1.0 - _out((t - 0.16) / 0.3)) * -70.0
 	_lean("PAUSED", 132 + s, 212, 160, Color(PAPER, a))
 	_rows(g.menus.PAUSE_ROWS, SAY, 362.0, 88.0, 26.0, RED, INK, t)
 	var b := clampf((t - 0.3) / 0.25, 0.0, 1.0)
 	var facts := [[h.commas(g.score), "score"], [str(g.weapons.gun().name), "gun"], ["%d of 5" % g.menus.bounties.stars(), "bounties"]]
+	var at_x := 204.0
 	for i in facts.size():
 		var fx := 1482.0 - i * 14.0 + (1.0 - b) * 50.0
 		if eye:
-			h._txt(h.big, facts[i][0], 204 + i * 156, 1010, 40, Color(PAPER, b))
-			h._txt(h.lab, facts[i][1], 204 + i * 156, 1038, 17, Color(PAPER, b))
+			h._txt(h.big, facts[i][0], at_x, 1010, 40, Color(PAPER, b))
+			h._txt(h.lab, facts[i][1], at_x, 1038, 17, Color(PAPER, b))
+			at_x += maxf(h._w(h.big, facts[i][0], 40), h._w(h.lab, facts[i][1], 17)) + 38.0
 			continue
 		h._txt(h.big, facts[i][0], fx, 118 + i * 116, 62, Color(PAPER, b))
 		h._txt(h.lab, facts[i][1], fx, 150 + i * 116, 21, Color(PAPER, b))
