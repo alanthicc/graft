@@ -22,7 +22,7 @@ const OPT_SAY := {
 	"STORY": ["Play", "Wren and Maro talk before the stage and each boss."],
 	"RUMBLE": ["", "The controller shakes when you are hit and when a boss falls."],
 	"BACK": ["", ""]}
-const CONTROLS := [["Move", "Arrows, WASD, left stick"], ["Focus", "Shift, shoulders"], ["Release", "X or K, pad A. Hold to throw all"], ["Pause", "Esc, Start"], ["Full screen", "F11"], ["Look", "F2, right stick press"]]
+const CONTROLS := [["Move", "Arrows, WASD, left stick"], ["Focus", "Shift, shoulders"], ["Release", "X or K, pad A. Hold to throw all"], ["Pause", "Esc or P, Start"], ["Full screen", "F11"], ["Look", "F2, right stick press"]]
 
 # The three sheets, and the black ground they lie on: every menu is an arrangement of the same ones, and going from one
 # to another slides them. Corners clockwise from the top left. g ground, r red, p paper, k black

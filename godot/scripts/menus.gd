@@ -38,9 +38,11 @@ var names := {}                # {ch: [3 ints], i, s, c}
 var initials := "AAA"
 var then_reload := false       # leave the scores view by reloading (after a run), not back to a menu
 
-const TITLE_ROWS := ["START", "STAGE", "HIGH SCORES", "OPTIONS", "QUIT"]
+# The browser preview (export preset "Itch Preview", feature "preview") flies High Orbit only: no rough stages, no notes, nothing to quit to
+static var PREVIEW := OS.has_feature("preview")
+static var TITLE_ROWS: Array = _rows_for(["START", "STAGE", "HIGH SCORES", "OPTIONS", "QUIT"])
 const OVER_ROWS := ["FLY AGAIN", "LET IT END"]   # the CONTINUE screen
-const PAUSE_ROWS := ["GO ON", "RETRY", "TAKE A NOTE", "BOUNTIES", "OPTIONS", "MAIN MENU", "QUIT"]   # BOUNTIES: Pat Dec 21, back from the HTML   # MAIN MENU: Pat Dec 20 9:57 AM   # RETRY: Pat Dec 25
+static var PAUSE_ROWS: Array = _rows_for(["GO ON", "RETRY", "TAKE A NOTE", "BOUNTIES", "OPTIONS", "MAIN MENU", "QUIT"])   # BOUNTIES: Pat Dec 21, back from the HTML   # MAIN MENU: Pat Dec 20 9:57 AM   # RETRY: Pat Dec 25
 # Dec 18 8:19 PM (Pat's picks): bullet glow, controller rumble and a CRT filter, each with its switch here
 var glow := true
 var rumble := true
@@ -52,6 +54,9 @@ const OPT_ROWS := ["MUSIC", "EFFECTS", "FLASHES", "GLOW", "HIT LIGHT", "CRT", "S
 # quiet bone rows, no wine highlight bars. Gold stays pickups only, so scores/CLEAR read bronze.
 const C_BRONZE := Color8(176, 124, 74)
 const C_BRONZE_DK := Color8(92, 64, 40)
+
+static func _rows_for(rows: Array) -> Array:
+	return rows.filter(func(r): return not (PREVIEW and r in ["STAGE", "TAKE A NOTE", "QUIT"]))
 
 func _init(game) -> void:
 	g = game

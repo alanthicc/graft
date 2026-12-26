@@ -755,6 +755,13 @@ func _unhandled_input(ev: InputEvent) -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_WM_WINDOW_FOCUS_OUT: _auto_pause()
 
+# in a browser, Esc leaves full screen without reaching the game, so a picture that gets smaller pauses the run
+var _win_h := 0
+func _window_shrank() -> void:
+	var h := get_window().size.y
+	if h < _win_h: _auto_pause()
+	_win_h = h
+
 func _auto_pause() -> void:
 	if mode != "play" or autoplay or paused or over_t >= 0.0 or clear_t >= 0.0 or not victory.is_empty(): return
 	if menus == null or menus.view != "" or (notes != null and notes.active()) or (story != null and story.active()) or radio.on(): return
@@ -828,6 +835,7 @@ func _ready() -> void:
 		rings[i].fill(null)
 	_bind_input()
 	Input.joy_connection_changed.connect(func(_dev, on): if not on: _auto_pause())
+	if OS.has_feature("preview"): get_window().size_changed.connect(_window_shrank)
 	_load_art()
 	if tour: course_id = TOUR[0]           # back on the title after a run of all five
 	stage = preload("res://scripts/stage.gd").new(self)
@@ -1065,7 +1073,7 @@ func _process(delta: float) -> void:
 			return
 		var pick: String = menus.menu_tick(menus.PAUSE_ROWS)
 		if Input.is_action_just_pressed("pause") or Input.is_action_just_pressed("back"): pick = "GO ON"
-		elif Input.is_action_just_pressed("quit"): pick = "QUIT"
+		elif Input.is_action_just_pressed("quit") and not menus.PREVIEW: pick = "QUIT"
 		match pick:
 			"GO ON":
 				paused = false

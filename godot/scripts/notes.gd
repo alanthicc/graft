@@ -136,7 +136,7 @@ func tick(dt: float) -> void:
 
 func input(ev: InputEvent) -> bool:
 	if state == "":
-		if ev is InputEventKey and ev.pressed and not ev.echo and ev.physical_keycode == KEY_F9 and not g.autoplay and g.mode != "bot":
+		if ev is InputEventKey and ev.pressed and not ev.echo and ev.physical_keycode == KEY_F9 and not g.autoplay and g.mode != "bot" and not g.menus.PREVIEW:
 			open()
 			return true
 		return false

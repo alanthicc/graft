@@ -30,10 +30,11 @@ is frozen as the reference for settled rules and numbers.
 - Run modes after `--`: `--test`, `--bot --seed=N --secs=S`, `--gun=0..5` picks a gun (bot/fixtures default
   SPREAD), `--shot=f.png --at=S` (xvfb; for
   several times use `gsheet.sh`). Windows export: `--export-release "Windows Desktop" ../dist/HighOrbit.exe`.
+- itch.io preview: `tools/agent/itch.sh` (browser, High Orbit only: feature `preview` hides STAGE, notes and QUIT).
 
 ## Branches
 - `main`: the live GitHub Pages build. Push there only when Pat says so.
-- `stage/ova-rhythm`: the newest game (test version v35, Dec 26): `godot/bio` plus the High Orbit episode, the seeded new stages and the menus.
+- `stage/ova-rhythm`: the newest game (test version v36, Dec 26): `godot/bio` plus the High Orbit episode, the seeded new stages and the menus.
   It fast-forwards from `godot/bio`; it moves there once Pat has flown it. Start new work from it, on your own branch.
 - `godot/bio`: the last version Pat has flown and settled (Dec 24). `trial/fever` and `trial/score` are closed.
 - `claude/s1-newlook`: the frozen HTML reference build (Pat's old test link).
