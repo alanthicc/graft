@@ -172,6 +172,11 @@ func _part_gone(o) -> void:
 	g.sfx.play("bio_snap_big" if arm else "bio_snap", 1.0, 0.06, 1.0, 60)
 	lost.append(k)
 	lost_t[k] = clock
+	match lost.size():
+		2: _faces_to("guns2")
+		4: _faces_to("guns4")
+		5: _faces_to("arm1")
+		6: _faces_to("arm2")
 	falls.append({"key": ("bio_os_%s_s" if arm else "bio_os_%s_r") % k, "n": 32 if arm else 8, "x": fp.x, "y": fp.y,
 		"vx": side * g.rng.randf_range(30, 45) if arm else side * g.rng.randf_range(55, 80),
 		"vy": g.rng.randf_range(-20, 0) if arm else g.rng.randf_range(-70, -45),
@@ -289,6 +294,7 @@ func _fx(dt: float) -> void:
 	falls = falls.filter(func(q): return q.life > 0.0 and q.y < 720.0)
 	_sway_tick(dt)
 	_tick_drips(dt)
+	for k in face_fl: face_fl[k] = maxf(0.0, face_fl[k] - dt * 5.0)
 	for q in bursts: q[1] += dt
 	bursts = bursts.filter(func(q): return q[1] < 0.45)
 	jolt_v += (-jolt * 260.0 - jolt_v * 17.0) * dt
@@ -367,6 +373,7 @@ func _update(_e, dt: float) -> void:
 		while pl_n < want:
 			_plate_off(pl_n, 1.0)
 			pl_n += 1
+			_faces_to("half" if pl_n == 1 else "last")
 	if phase == "enter":
 		ent += dt
 		var u := smooth((ent - 0.1) / (ENTER - 0.2))
@@ -425,6 +432,7 @@ func _die(_e) -> void:
 	while pl_n < PLATES.size():
 		_plate_off(pl_n, 1.8)
 		pl_n += 1
+	_faces_to("last")
 	if g.blasts.on: g.blasts.fall(e, DEATH_LEN)      # the blasts close in on its core (scripts/blasts.gd, any boss)
 
 func _dying(dt: float) -> void:
@@ -524,17 +532,54 @@ func _yaw_frame(k: String) -> int:
 
 # ---------------------------------------------------------------- drawing
 
+# THE THREE FACES break as she loses the fight (Pat, Dec 26: "progressively damaged and cracked. With the center face the last"; his paintings).
+# How far each one is gone, 0 to 3, after each loss. A face goes white for an instant, porcelain flies off it, and the new damage is there.
+const FACE_STEP := {"guns2": [1, 0, 0], "guns4": [2, 1, 0], "arm1": [3, 2, 0], "arm2": [3, 3, 1], "half": [3, 3, 2], "last": [3, 3, 3]}      # left, right, center
+const FACE_AT := {"L": [95.5, 129.0], "R": [157.4, 129.0], "C": [126.1, 128.4]}
+const FACE_EYE := {"L": [89.3, 128.3], "R": [162.7, 128.3], "C": [132.5, 125.0]}      # the machine eye under the mask, open at 3
+var face_lv := {"L": 0, "R": 0, "C": 0}
+var face_fl := {"L": 0.0, "R": 0.0, "C": 0.0}
+
+func _faces_to(step: String) -> void:
+	var i := 0
+	for k in ["L", "R", "C"]:
+		var lv: int = FACE_STEP[step][i]
+		if lv > face_lv[k]: st.later(0.28 + 0.14 * i, func(): _face_break(k, lv))      # just after the blast, so it is seen
+		i += 1
+
+func _face_break(k: String, lv: int) -> void:
+	if e.dead or lv <= face_lv[k]: return
+	face_lv[k] = lv
+	face_fl[k] = 1.0
+	var p := at(FACE_AT[k][0], FACE_AT[k][1])
+	for i in 7 + 5 * lv:
+		var a := erng.randf_range(-PI, 0.35)
+		var v := erng.randf_range(40.0, 150.0)
+		g.part(p.x + erng.randf_range(-9, 9), p.y + erng.randf_range(-14, 12), cos(a) * v, sin(a) * v, erng.randf_range(0.5, 1.0), erng.randf_range(1.0, 2.4), "debris", Color8(238, 240, 244) if i % 4 else Color8(150, 156, 170))
+	g.sfx.play("bio_snap", 0.7, 0.05, 1.5, 60)
+
+func _draw_faces(c: Vector2) -> void:
+	for k in ["L", "R", "C"]:
+		var fl: float = face_fl[k]
+		if face_lv[k] > 0: g._spr("bio_os_face_%s%d" % [k, face_lv[k]], c, 1.0, Color(1.0 + 5.0 * fl, 1.0 + 5.0 * fl, 1.0 + 5.0 * fl, 1.0))
+		if fl > 0.0: g.lamp(c + Vector2(FACE_AT[k][0] - 121.0, FACE_AT[k][1] - 165.5), 30.0, Color(1, 1, 1, 0.9 * fl))
+		if face_lv[k] == 3:
+			var br := 0.45 + 0.12 * sin(clock * 2.6 + FACE_AT[k][0]) + 0.05 * sin(clock * 19.0)
+			g.lamp(c + Vector2(FACE_EYE[k][0] - 121.0, FACE_EYE[k][1] - 165.5), 13.0 if k == "C" else 10.0, Color(1.0, 0.55, 0.16, br))
+
 func _hull(off: Vector2) -> void:
 	var c := Vector2(e.x, e.y) + off
 	var layered: bool = pl_n > 0 or die_t >= 0.0
 	if not layered:      # the hull without its hair, cloth and charms: _sway_draw puts them back, moving
 		g._spr("bio_sw_dmg" if ph == 3 else "bio_sw_b4", c)
+		_draw_faces(c)
 		return
 	g._spr("bio_os_F", c)
 	_tissue(c)
 	if _swaying(): g._spr("bio_sw_osd_B" if ph == 3 else "bio_sw_os_B", c)
 	else: g._spr("bio_osd_B" if ph == 3 else "bio_os_B", c)
 	for i in range(pl_n, PLATES.size()): g._spr(("bio_osd_" if ph == 3 else "bio_os_") + PLATES[i][0], c)
+	_draw_faces(c)
 
 # Living Battlefield (#17): the bared wine muscle is alive. Slow pressure (bands climbing its columns, three
 # swells breathing out of step) as shading over the flesh layer only, under the hull and the plates still on it;
