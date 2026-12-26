@@ -1493,8 +1493,10 @@ func _fever_tick(dt: float) -> void:
 		fv_pulse += dt / lerpf(1.15, 0.5, (heat - 0.33) / 0.67)
 		if fv_pulse >= 1.0:
 			fv_pulse = 0.0
-			sfx.play("hb_lub", lerpf(0.35, 0.75, heat), 0.0)
-			rumble(0.0, lerpf(0.12, 0.45, (heat - 0.33) / 0.67), 0.08)      # the pull in your hands: a heartbeat that gets harder
+			# felt, not heard (Pat, Dec 26: the sound was too loud): a small pulse, and only while nothing else is shaking your hands
+			if Time.get_ticks_msec() / 1000.0 >= rum_end:
+				rumble(0.0, lerpf(0.10, 0.26, (heat - 0.33) / 0.67), 0.09)
+				rum_k = 0.0                 # and anything else, however light, takes over from it
 
 func _fever_graft(bx: float, by: float, close: bool, took: bool = true) -> void:
 	heat = minf(1.0, heat + FV.graft + (FV.shave if close else 0.0))
@@ -2435,7 +2437,6 @@ func damage(f: Foe, d: float) -> void:
 			vfx.dying = null
 			if not blasts.on or blasts.skips(f): chips(f.x, f.y, int(3 + 5 * k), 110.0 + 60.0 * k)
 			if k < 1.2 and (blasts.skips(f) or not blasts.sounds()): sfx.play("sx_small_kill", 0.85, 0.08, 1.0, 40)
-			if k >= 2.0: sfx.duck(0.3, 1.1)
 		stats.kills += 1
 		if f.big and not f.cache and f != boss and not blasts.skips(f) and not blasts.builds(f): hold("part" if f.parent != null else "big")
 		if show != null: show.killed(f)

@@ -7,13 +7,14 @@ const C := Vector2(180.0, 172.0)
 const RIVER := 8.4
 const HANG_MAX := 3.0
 # One breath (Pat, Dec 24: "What if they hang, then lift up slowly like someone inhaling, then rush forward like someone exhaling"):
-# STILL, then every bullet lifts and draws in while the rings swell like a chest, a moment at the top, then it all rushes out, the lowest
-# first, and slows as it spreads. The lift is the warning, and it makes the room you need. A throw at any point is still the drop
+# STILL, then every bullet lifts and draws in while the rings swell like a chest, a moment at the top, then it is all shot at you, the lowest
+# first. The lift is the warning, and it makes the room you need. A throw at any point is still the drop
 const STILL := 0.7
 const INHALE := 1.9                    # the rest of the hang is the moment at the top
-const MOUTH := Vector2(180.0, -90.0)   # it is breathed out from up here, so the gaps open on the way down
-const RUSH := 310.0
-const DRIFT := 120.0
+const RUSH := 640.0                    # twice what it was, and it no longer slows as it spreads
+const VOLLEYS := 5
+const VOLLEY_GAP := 0.17
+const WIDTH := 0.95                    # how wide the cloud still is when it reaches you
 const SLIP := 13.0
 # THE ONE DESPERATE ESCAPE (Pat, Dec 25, said yes to the stage's rhythm: a held breath, overwhelming fire, one desperate escape, then near
 # silence). It is this one. While the swarm locks, two ropes of seeds run down from its middle and close round wherever you are; then the
@@ -97,7 +98,14 @@ func _ring(st, s: Dictionary, n: int, r: float, way: float) -> void:
 			e.bk = clampi(int(round(-cos(a) * 2.0)), -3, 3)
 			if s.go:
 				# the shape breaks: the six in the middle come down at you if you never threw, the rest scatter outward
-				if n == 6 and not s.thrown: e.y += 300.0 * dt
+				if n == 6 and not s.thrown:
+					# the six come in behind it, straight for you, and gather speed all the way
+					if not e.d.has("run"):
+						e.d.run = (g.pos + Vector2(cos(a) * 46.0, 0.0) - Vector2(e.x, e.y)).normalized()
+						e.d.v = 160.0
+					e.d.v = minf(620.0, e.d.v + 900.0 * dt)
+					e.x += e.d.run.x * e.d.v * dt
+					e.y += maxf(0.35, e.d.run.y) * e.d.v * dt
 				else:
 					e.x += cos(a) * 380.0 * dt
 					e.y += (sin(a) - 0.35) * 380.0 * dt
@@ -245,27 +253,31 @@ func _inhale(at: float, _dt: float, st, s: Dictionary) -> void:
 func _exhale(st, s: Dictionary) -> void:
 	var g = st.g
 	g.shock(C.x, C.y, 1.5, 0.9)              # the air moves with it
-	var low := 1.0
-	for b in g.shots: low = maxf(low, b.y)
-	for b in g.shots:
-		if b.tag == "rope": continue
-		var k := clampf(b.y / low, 0.0, 1.0)
-		var a := (Vector2(b.x, b.y) - MOUTH).angle()
-		b.vx = cos(a) * 20.0
-		b.vy = sin(a) * 20.0
+	# It is SHOT at you (Pat, Dec 26: "much faster instead of just falling down at you"): the whole cloud goes off in five volleys, the
+	# lowest first, each aimed at where you are as it leaves. Its columns stay as wide apart as they hung, so the gaps come with it
+	var air: Array = g.shots.filter(func(b): return b.tag != "rope")
+	air.sort_custom(func(a, b): return a.y > b.y)
+	for i in air.size():
+		var b = air[i]
+		var volley := i * VOLLEYS / maxi(1, air.size())
+		b.vx = 0.0
+		b.vy = 0.0
 		b.av = 0.0
 		b.acc = 0.0
-		# the ones already on top of you go last and gather speed slower: a rush you can see coming, never one from inside your ring
-		var near: bool = Vector2(b.x, b.y).distance_to(g.pos) < 140.0
-		var w: float = 0.34 * (1.0 - k) + (0.30 if near else 0.0)
-		st.later(w, func():
-			b.life = maxf(b.life, 6.0)
-			b.mins = 20.0
-			b.maxs = RUSH * (0.80 + 0.30 * k)      # the front of the breath is the fastest, so it stretches as it comes
-			b.acc = 420.0 if near else 900.0)
-		st.later(w + 0.70, func():
-			b.mins = DRIFT
-			b.acc = -300.0)
+		b.wait = 0.0
+		st.later(0.10 + volley * VOLLEY_GAP, func():
+			var to := Vector2(g.pos.x + (b.x - 180.0) * WIDTH, maxf(g.pos.y, b.y + 90.0))
+			var a := (to - Vector2(b.x, b.y)).angle()
+			# one that hangs right on top of you gathers its speed slower: a shot you can see coming, never one from inside your ring
+			var near: bool = Vector2(b.x, b.y).distance_to(g.pos) < 140.0
+			b.look = 1                       # a seed no longer: a dart, pointing the way it flies
+			b.vx = cos(a) * 60.0
+			b.vy = sin(a) * 60.0
+			b.life = maxf(b.life, 5.0)
+			b.mins = 60.0
+			b.maxs = RUSH * (0.7 if near else 1.0)
+			b.acc = 700.0 if near else 2600.0)
+	for v in VOLLEYS: st.later(0.10 + v * VOLLEY_GAP, func(): g.sfx.play("bio_snap_big", 0.5, 0.03, 1.15 + 0.05 * v))
 	for i in 24:
 		var u := (i + 1) / 24.0
 		st.later(u * 0.7, func(): s.br = 1.0 - 1.35 * sin(u * PI * 0.5) + 0.35 * u)

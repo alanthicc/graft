@@ -213,7 +213,7 @@ func run(fn: String, a: Array) -> void:
 			if stage_t > 89.0:
 				load("res://scripts/family/heldBreath.gd").new().spawn(self, [])      # the river, the swarm that hangs, then him
 				pop_quiet = maxf(pop_quiet, a[0])
-		"showBanner": g.audio_cue("banner", str(a[0]) if a.size() > 0 else "")   # no text card (Pat): only the music dip
+		"showBanner": pass   # the LASERS card and its dip in the music are both gone (Pat, Dec 26: the song turned down "for no clear reason")
 		_:
 			# enemies another agent ports live in their own file (scripts/family/<fn>.gd with spawn(stage, args)),
 			# so two writers never edit this one
