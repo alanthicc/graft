@@ -69,6 +69,9 @@ class Shot:
 	var ext: int = 0
 	var dmin: float = 1e9              # closest distance to the heart so far (graze)
 	var inside: bool = false
+	var scr := -1.0                    # the scrape: last step of closeness it ground at, and the time to its next grain
+	var scr_t := 0.0
+	var burnt := false                 # a red has paid its close shave, or passed you while you could not be hurt
 	var paid := false                  # Fever: a red pays its graze once (Muse, Dec 23: weaving in and out of one paid every time)
 	var p0: float = 0.0
 	var age: float = 0.0
@@ -857,6 +860,7 @@ func _ready() -> void:
 	add_child(hollow)
 	vfx = preload("res://scripts/vfx.gd").new(self)
 	energy = preload("res://scripts/energy.gd").new(self)
+	scrape = preload("res://scripts/scrape.gd").new(self)
 	pickups = preload("res://scripts/pickups.gd").new(self)
 	sfx = preload("res://scripts/sfx.gd").new()
 	add_child(sfx)
@@ -1383,6 +1387,7 @@ const POP_LIFE := 0.8
 var FV := {"graft": 0.025,             # sickness per graft (a laser's edge too)
 	"shave": 0.025,                      # on top, for a close shave
 	"shave_n": 2,                        # plates a close shave gives
+	"red": 0.05,                          # a RED shaved close (Pat, Dec 26: "i want to implement the red bullet grazing"): the Fever of a pink close shave, and no plates
 	"cure": 0.025,                       # per plate thrown: a full shell cures just what filling it cost
 	"top": 6.0,                          # what a throw pays at full sickness
 	"pow": 2.0,                          # 1 = a straight line, 2 = most of it near the top
@@ -1407,6 +1412,7 @@ var FV := {"graft": 0.025,             # sickness per graft (a laser's edge too)
 	"reach": 7.0}                        # px the ring opens while riding
 var fv_band := [[0.0, 0], [0.0, 0], [0.0, 0]]      # seconds alive and deaths in each third of the bar, for the bot's report
 const SHAVE_R := 9.0
+const RED_SHAVE := 5.2                 # px from dying: a red this near pays (a small one 9 px from the heart, as SHAVE_R)
 const FEVER_RUN := [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24]
 var fever_on := true                  # the game. False only for the base fixtures and the showpiece
 var fv_q := 0                          # notes still to play in the payout's run
@@ -1509,6 +1515,15 @@ func _fever_graft(bx: float, by: float, close: bool, took: bool = true) -> void:
 		rumble(0.8, 0.45, 0.09)
 	if KILLLOG: print("SHAVE %.3f" % t)
 	shv.append([atan2(by - pos.y, bx - pos.x), t])
+
+# a red shaved close, once for each bullet, as it starts to leave: Fever and nothing else. No plate, no blade's ring: it burns
+func _red_shave(b) -> void:
+	b.burnt = true
+	heat = minf(1.0, heat + FV.red)
+	stats["red_shaves"] = int(stats.get("red_shaves", 0)) + 1
+	scrape.brand(b)
+	rumble(0.3, 0.4, 0.14)             # a soft, longer shove, where pink is a hard short knock
+	if KILLLOG: print("REDSHAVE %.3f" % t)
 
 var KILLLOG := OS.get_cmdline_user_args().has("--killlog")
 var shv: Array = []                    # close shaves being drawn: [angle, when]
@@ -2595,8 +2610,14 @@ func _tick_shots(dt: float) -> void:
 				if used: break
 			if used: continue
 			if d < graze_r():
-				if not b.inside: graze_flash = 1.0
+				if not b.inside and not fever_on: graze_flash = 1.0
 				b.inside = true
+				if fever_on:
+					scrape.red(b, d, dt)
+					var near: float = d - (b.r * 0.55 + 1.6)      # to the kill, so a big red is shaved at its rim
+					if near < RED_SHAVE and inv > 0.0: b.burnt = true      # no pay for what could not have hurt you
+					if d < b.dmin: b.dmin = d
+					elif not b.burnt and d >= b.dmin + 0.5 and b.dmin - (b.r * 0.55 + 1.6) < RED_SHAVE: _red_shave(b)
 			elif b.inside:
 				b.inside = false
 				if fever_on and b.paid:
@@ -2604,7 +2625,7 @@ func _tick_shots(dt: float) -> void:
 					continue
 				b.paid = true
 				stats.red_grazes += 1
-				sfx.play("sx_graze", 0.4, 0.03, pow(2.0, minf(streak, 7) / 12.0), 45)
+				if not fever_on: sfx.play("sx_graze", 0.4, 0.03, pow(2.0, minf(streak, 7) / 12.0), 45)      # in Fever red has its own sound, see scrape.gd
 				if not fever_on: add_score(15.0 * chain_mult() * streak_mult())
 				bump_streak()
 		else:
@@ -2615,6 +2636,7 @@ func _tick_shots(dt: float) -> void:
 				keep.append(b)
 				continue
 			if d < gr and b.dmin >= gr: graze_flash = 1.0
+			if fever_on and d < gr and plate_count() < 36: scrape.bullet(b, d, dt)
 			if d < b.dmin: b.dmin = d
 			elif b.dmin < gr and d >= b.dmin + 0.5 and (not fever_on or d < gr + 20.0):      # Fever: the ring opens after a throw, and must not reach back for what already went by
 				var close: bool = fever_on and b.dmin < SHAVE_R
@@ -2930,6 +2952,9 @@ func _tick_lasers(dt: float) -> void:
 				# riding the pink edge: one plate off the beam every 0.48 s
 				h.skim = true
 				h.skim_p = n
+				if fever_on and plate_count() < 36:
+					var burn_r: float = h.w * 0.65 + 1.6
+					scrape.beam(n, Vector2.from_angle(h.a), clampf(1.0 - (d - burn_r) / (h.w + SAP_BAND - burn_r), 0.0, 1.0), dt)
 				h.sap_t -= dt
 				if h.sap_t <= 0.0:
 					h.sap_t = LASER_EVERY
@@ -3312,6 +3337,16 @@ func _run_fixtures() -> void:
 	_check("riding a stroke really catches wider, 25 px, not just the drawn ring", got == [0, 1])
 	# FEVER, the trial: a graft makes you sick, a laser's edge too, a close shave more, a throw cures by its plates, death clears it
 	var fvw := [fever_on, harvest_on]
+	# RED GRAZING (Pat, Dec 26): a red shaved close pays Fever once and grafts nothing; a wide one, or one met while you cannot be hurt, pays none
+	for c in [[8.0, 0.0, true], [14.0, 0.0, false], [8.0, 9.0, false]]:
+		_reset()
+		fever_on = true; heat = 0.0; strain = 0.0; inv = c[1]
+		fire(pos.x + c[0], pos.y - 60.0, PI / 2, 100.0, true)
+		for i in 120: sim(STEP)
+		_check("a red %.0f px off%s %s" % [c[0], " while safe" if c[1] > 0.0 else "", "pays Fever once" if c[2] else "pays none"],
+			absf(heat - (float(FV.red) if c[2] else 0.0)) < 0.0001 and stats.grafts == 0 and alive)
+	fever_on = false
+	_reset()
 	fever_on = true; harvest_on = true
 	var heats := []
 	for off in [12.0, 7.0]:
@@ -3770,6 +3805,7 @@ func _load_art() -> void:
 # CanvasTexture that carries it; shaders/lit_hull.gdshader adds the light of nearby enemy bullets and blasts to those
 # sprites only. No key light from the top left (Pat: "not sold on the lit from top left look").
 const LIT_N := 24
+var scrape                    # scripts/scrape.gd: bullets grinding along the graze ring
 var energy                    # scripts/energy.gd: the energy overhaul (Pat Dec 19 18:23 "Make it normal")
 var hollow = null             # LEECH The Hollow (Pat's pick Dec 20 21:00 CST, ChatGPT c70566f): a pocket of black space with stars behind the Hunter in Focus, and the Hollow shots
 var hollow_pulse := 0.0
@@ -4434,6 +4470,7 @@ func _draw() -> void:
 		for s in shards: if s.home: _draw_shard(s)      # over the gold, the medals and the numbers; only enemy bullets are above them
 	_draw_threads(get_process_delta_time())
 	if not shv.is_empty(): _draw_shaves()
+	scrape.draw()
 	draw_set_transform(Vector2.ZERO)
 	radio.draw_flight()
 	draw_set_transform(Vector2(-round(pan), 0) + sk)

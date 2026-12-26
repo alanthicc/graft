@@ -19,6 +19,9 @@ const FILES := ["sx_armor_deflect.mp3", "sx_big_enemy.mp3", "sx_enemy_hit.mp3", 
 	"hb_beat.wav", "hb_lub.wav",      # the heart, a real one (tools/godot/heartbeat.py, CC0)
 	"tl_thud.wav", "tl_crack.wav",   # TALON spear strikes (synthesized here, Dec 20; Pat note43)
 	"tl_surge.wav", "tl_hum.wav", "sh_shing.wav", "tier_up.wav", "tier_down.wav", "lh_open.wav", "lh_close.wav",   # TALON T3 aura coming up, and its throb (tools/godot/talon_sfx.py; stand-ins until ElevenLabs)
+	"gz_grain0_0.wav", "gz_grain0_1.wav", "gz_grain0_2.wav", "gz_grain0_3.wav", "gz_grain1_0.wav", "gz_grain1_1.wav", "gz_grain1_2.wav", "gz_grain1_3.wav",
+	"gz_grain2_0.wav", "gz_grain2_1.wav", "gz_grain2_2.wav", "gz_grain2_3.wav", "gz_crack0.wav", "gz_crack1.wav", "gz_crack2.wav",
+	"gz_sear0_0.wav", "gz_sear0_1.wav", "gz_sear0_2.wav", "gz_sear0_3.wav", "gz_sear1_0.wav", "gz_sear1_1.wav", "gz_sear1_2.wav", "gz_sear1_3.wav", "gz_brand.wav",   # the scrape (tools/godot/graze_sfx.py)
 	"vo_warning.mp3", "vo_overgrowth.mp3", "vo_overgrowth_ready.mp3", "vo_chain1.mp3", "vo_chain2.mp3",
 	"vo_chain3.mp3", "vo_chain4.mp3", "vo_chain5.mp3", "vo_chain6.mp3", "vo_chain7.mp3", "vo_chain8.mp3",
 	"vo_chain9.mp3", "vo_chain_max.mp3", "vo_chain_lost.mp3", "vo_full_graft.mp3", "vo_last_ship.mp3",
@@ -117,6 +120,38 @@ func play(k: String, vol: float, vary: float = 0.06, rate: float = 1.0, gate_ms:
 	p.play(LEAD.get(k, 0.0) if get_parent().get("fever_on") == true else 0.0)
 	plays += 1
 	if log_on and plays % 50 == 1: print("SFX play #%d %s" % [plays, k])
+
+# ---- the scrape's grains (scripts/scrape.gd). Three players for each side of the ship, so a long grind never takes a voice from the guns
+# and blasts, and you hear which side is being rubbed. side: -1 left to 1 right
+const GRAIN_PAN := [-0.6, 0.0, 0.6]
+var grain_p: Array = []
+var grain_i := [0, 0, 0]
+func grain(lv: int, take: int, vol: float, rate: float, side: float, kind: String = "grain") -> void:
+	var k := "gz_%s%d_%d" % [kind, lv, take]
+	if muted or not lib.has(k): return
+	if grain_p.is_empty():
+		for s in 3:
+			var bus := "Graze%d" % s
+			if AudioServer.get_bus_index(bus) < 0:      # buses outlive a scene reload
+				AudioServer.add_bus()
+				var i := AudioServer.bus_count - 1
+				AudioServer.set_bus_name(i, bus)
+				if AudioServer.get_bus_index("Effects") >= 0: AudioServer.set_bus_send(i, "Effects")
+				var fx := AudioEffectPanner.new()
+				fx.pan = GRAIN_PAN[s]
+				AudioServer.add_bus_effect(i, fx)
+			for j in 3:
+				var np := AudioStreamPlayer.new()
+				np.bus = bus
+				add_child(np)
+				grain_p.append(np)
+	var at := 0 if side < -0.33 else (1 if side < 0.33 else 2)
+	grain_i[at] = (grain_i[at] + 1) % 3
+	var p: AudioStreamPlayer = grain_p[at * 3 + grain_i[at]]
+	p.stream = lib[k]
+	p.volume_db = linear_to_db(maxf(0.0001, vol * SFX_GAIN))
+	p.pitch_scale = rate
+	p.play()
 
 # ---- the random explosions' sounds (Pat, Dec 22 3:14 PM: the polished B, and "stop them from piling up"). One slot for each kind: a new
 # small kill takes over from the last small kill, a big one from the last big one, a pop from the oldest of three pops. The one it takes
