@@ -37,7 +37,7 @@ const SET := {
 	"title": {"r": [L, 0, 1230, 0, 880, 1080, L, 1080], "ink": ["ink_spire", -140, -60, 2160]},
 	"hangar": {"p": [L, 0, 1130, 0, 960, 1080, L, 1080], "r": [1560, 0, R, 0, R, 1080, 1420, 1080], "jp": ["格納庫", 1800, 60, 92, INK]},
 	"options": {"r": [L, 0, 860, 0, 580, 1080, L, 1080]},
-	"scores": {"r": [L, 0, 880, 0, 640, 1080, L, 1080], "ink": ["ink_lens", -70, 440, 760], "jp": ["十傑", 1812, 850, 96, RED]},
+	"scores": {"r": [L, 0, 1010, 0, 953, 256, L, 256]},
 	"bounties": {"p": FULL, "r": [480, 0, 900, 0, 680, 1080, 260, 1080], "jp": ["賞金", 1800, 850, 96, RED]},
 	"names": {"r": FULL, "k": [1000, 0, R, 0, R, 1080, 800, 1080], "ink": ["ink_mask", 250, -20, 860], "jp": ["新記録", 1812, 750, 92, RED]}}
 const PTS := [["Grafts", 35], ["Chain", 30], ["Survival", 35]]
@@ -59,7 +59,7 @@ var now := {}
 var from := {}
 var goal := {}
 var was := ""                           # the screen before this one
-var cast := {"hero": 0.0, "maro": 0.0, "wren": 0.0, "rest": 0.0, "tune": 0.0, "ace": 0.0}   # rest: the ship on bounties. tune: the ship on options. ace: the two of them on the top ten
+var cast := {"hero": 0.0, "maro": 0.0, "wren": 0.0, "rest": 0.0, "tune": 0.0, "ace": 0.0}   # rest: the ship on bounties. tune: the ship on options. ace: the boss with three faces on the top ten
 var won := false
 var wren_x := 0.0                       # Wren's place slides between the screens he stands on
 var inks := []                          # the drawing going out: [name, x, y, w]
@@ -81,8 +81,8 @@ var al := 1.0                           # how solid the words are drawn
 func _init(game) -> void:
 	g = game
 	h = g.hud
-	for n in ["ink_scream", "ink_mask", "new_maro_soft", "new_wren_full", "new_wren_win", "new_wren_hurt", "new_maro_glare", "new_maro_afraid", "new_maro_radio", "new_pair", "mark_graft", "hero_ship", "hero_light", "hero_heart", "hero_charge",
-		"new_maro_full", "new_maro_hangar", "ink_spire", "ink_heart", "ink_lens", "ship_climb", "ship_climb_glow", "ship_adrift", "ship_adrift_l", "ship_adrift_r", "ship_hang", "ship_close"]: art[n] = load("res://art/ui/front/%s.webp" % n)
+	for n in ["ink_scream", "ink_mask", "new_maro_soft", "new_wren_full", "new_wren_win", "new_wren_hurt", "new_maro_glare", "new_maro_afraid", "new_maro_radio", "boss_faces", "mark_graft", "hero_ship", "hero_light", "hero_heart", "hero_charge",
+		"new_maro_full", "new_maro_hangar", "ink_spire", "ink_heart", "ship_climb", "ship_climb_glow", "ship_adrift", "ship_adrift_l", "ship_adrift_r", "ship_hang", "ship_close"]: art[n] = load("res://art/ui/front/%s.webp" % n)
 	for c in LATE: now[c] = left[c].duplicate() if left.has(c) else OFF_L.duplicate()
 	now.g = FULL.duplicate()
 
@@ -114,7 +114,7 @@ func step(dt: float) -> void:
 	for c in cast:
 		var on: bool = at in {"hero": ["boot", "title"], "maro": ["hangar"], "wren": ["names"], "rest": ["bounties"],
 			"tune": ["options"], "ace": ["scores"]}[c]
-		cast[c] = move_toward(cast[c], 1.0 if on else 0.0, dt / (0.6 if on else (0.2 if c in ["tune", "ace"] else 0.4)))   # those two stand where the title's rows come back
+		cast[c] = move_toward(cast[c], 1.0 if on else 0.0, dt / ((1.3 if c == "ace" else 0.6) if on else (0.2 if c in ["tune", "ace"] else 0.4)))   # those two stand where the title's rows come back
 	wren_x = lerpf(wren_x, 380.0 if at == "bounties" else (430.0 if at == "names" else wren_x), 1.0 - exp(-dt * 9.0))
 	if at == "": return
 	gun_t += dt
@@ -209,6 +209,7 @@ func draw(node: CanvasItem, win: Vector2, field: Rect2) -> void:
 # ---------------------------------------------------------------- the menus on their sheets
 func _covers() -> void:
 	_lay("g", INK)
+	if cast.ace > 0.0: _boss(cast.ace)
 	if at == "hangar" or was == "hangar" and t < 0.5: _show()
 	for c in [["p", PAPER], ["r", RED], ["k", INK]]: _lay(c[0], c[1])
 	if cast.tune > 0.0: _close(1.0 - _out(cast.tune))
@@ -227,7 +228,6 @@ func _covers() -> void:
 			var bx := 316.0 + float(q[0]) / 756.0 * 520.0
 			h._poly([[bx - 1.8 + q[1], ry - 240.0], [bx + 1.8 + q[1], ry - 240.0], [bx + 1.8, ry + 2.0], [bx - 1.8, ry + 2.0]], INK)
 		_pic("ship_hang", 316.0, ry, 520)
-	if cast.ace > 0.0: _pic("new_pair", 20.0 - 1000.0 * (1.0 - _out(cast.ace)), 452, 760)
 	if cast.wren > 0.0:
 		var wy := 250.0
 		var wx := (-1.0 if at in ["", "pause"] or was == "pause" else 1.0) * 1500.0 * (1.0 - _out(cast.wren))
@@ -448,34 +448,39 @@ func _options(u: float) -> void:
 
 func _scores(u: float) -> void:
 	var a := _ramp(u, 0.18)
-	_ln("TOP TEN", 120 - (1.0 - _out(a)) * 80.0, 216, 172, Color(PAPER, a))
+	_ln("TOP TEN", 120 - (1.0 - _out(a)) * 80.0, 178, 128, Color(PAPER, a))
 	var i0: int = g.menus.view_weapon
-	var nw: float = h._w(h.big, g.weapons.WPN[i0].name, 96)
-	_tri(136, 332, 17, -1, 0, Color(PAPER, a * al))
-	_tx(h.big, g.weapons.WPN[i0].name, 350, 372, 88, Color(PAPER, a * _ramp(page_t, 0.0, 0.15)), 1)
-	_tri(564, 332, 17, 1, 0, Color(PAPER, a * al))
+	_tri(580, 129, 15, -1, 0, Color(PAPER, a * al))
+	_tx(h.big, g.weapons.WPN[i0].name, 749, 163, 70, Color(PAPER, a * _ramp(page_t, 0.0, 0.15)), 1)
+	_tri(918, 129, 15, 1, 0, Color(PAPER, a * al))
 	var list: Array = g.menus._top_for(i0)
 	var me: int = g.menus.mark if i0 == g.menus.weapon else -1
 	var note := "New score rule" if g.menus._key(i0).ends_with("o") else ""
 	if me >= 0 and me < list.size():
 		note = "Nobody has gone higher" if me == 0 else "%s short of %s" % [h.commas(list[me - 1].s - list[me].s), "first" if me == 1 else "number %d" % me]
-	if note != "": _tx(body, note, 124, 430, 34, Color(PAPER, a), 0, 4.0)
-	if list.is_empty(): _ln("NO RUNS YET", 930, 200, 74, Color(PAPER, a * 0.6))
-	var y := 96.0
+	if note != "": _tx(body, note, 124, 228, 28, Color(PAPER, a), 0, 4.0)
+	if list.is_empty(): _ln("NO RUNS YET", 124, 372, 74, Color(PAPER, a * 0.6))
+	var y := 280.0
 	for i in list.size():
 		var r: Dictionary = list[i]
-		var hh := 112.0 if i == 0 else 82.0
+		var hh := 92.0 if i == 0 else 64.0
 		var ra := minf(_ramp(u, 0.2 + i * 0.03), _ramp(page_t, i * 0.02, 0.16))
-		var sx := (1.0 - _out(ra)) * 120.0
-		if i == me: h._poly([[884, y + 2], [1846, y + 2], [1826, y + hh - 4], [864, y + hh - 4]], Color(RED, ra * al))
-		else: h._box(930, y + hh - 2, 870, 1.5, Color(PAPER, 0.16 * ra * al))
-		var base := y + hh * 0.5 + (28.0 if i == 0 else 17.0)
-		_tx(h.big, str(i + 1), 930 + sx, base, 34, Color(PAPER, ra * (1.0 if i == me else 0.62)))
-		_tx(h.big, r.n, 1000 + sx, base, 74 if i == 0 else 46, Color(PAPER, ra))
-		if r.c: _tx(body, "Clear", (1170 if i == 0 else 1130) + sx, base, 24, Color(PAPER, ra * (1.0 if i == me else 0.62)))
-		_tx(h.big, h.commas(r.s), 1800 + sx, base, 78 if i == 0 else 46, Color(PAPER, ra), 2)
+		var sx := (_out(ra) - 1.0) * 120.0
+		if i == me: h._poly([[90, y + 2], [856, y + 2], [856.0 - hh * 0.22, y + hh - 4], [90.0 - hh * 0.22, y + hh - 4]], Color(RED, ra * al))
+		else: h._box(124, y + hh - 2, 686, 1.5, Color(PAPER, 0.16 * ra * al))
+		var base := y + hh * 0.5 + (24.0 if i == 0 else 15.0)
+		_tx(h.big, str(i + 1), 124 + sx, base, 30, Color(PAPER, ra * (1.0 if i == me else 0.62)))
+		_tx(h.big, r.n, 188 + sx, base, 64 if i == 0 else 42, Color(PAPER, ra))
+		if r.c: _tx(body, "Clear", (340 if i == 0 else 304) + sx, base, 24, Color(PAPER, ra * (1.0 if i == me else 0.62)))
+		_tx(h.big, h.commas(r.s), 810 + sx, base, 66 if i == 0 else 42, Color(PAPER, ra), 2)
 		y += hh
-	_foot(930, [["lr", "lr", "Gun"], ["X", "A", "Go on"] if g.menus.then_reload else ["Esc", "B", "Back"]], PAPER, _ramp(u, 0.5))
+	_foot(124, [["lr", "lr", "Gun"], ["X", "A", "Go on"] if g.menus.then_reload else ["Esc", "B", "Back"]], PAPER, _ramp(u, 0.5))
+
+# the boss with three faces, watching the top ten out of the dark. The light comes up on her slowly, then she drifts a little nearer
+func _boss(k: float) -> void:
+	var lit := _io((k - 0.15) / 0.85)
+	var w := 1466.0 * (1.03 + 0.012 * sin(g.title_t * 0.3))
+	_pic("boss_faces", 1485.0 - w * 0.488 + 70.0 * (1.0 - _out(k)), 540.0 - w * 0.3765 + cos(g.title_t * 0.23) * 4.0, w, Color(lit, lit, lit, minf(1.0, k * 5.0)))
 
 func _bounties(u: float) -> void:
 	var a := _ramp(u, 0.18)
