@@ -42,6 +42,7 @@ var fv_flat := 0.0                      # after a big throw the line lies flat f
 var fv_was := 0.0
 var fv_line := PackedFloat32Array()     # the heartbeat line, oldest first, one sample every 60th
 var fv_due := 0.0
+var fv_up := 0.0                        # 1 as the fever crosses into the next whole number, then fading
 var bar_l := 1.0                        # the boss's health, the same way
 var boss_in := 0.0                      # the boss's name and bar arriving
 var score_k := 0.0
@@ -241,7 +242,9 @@ func _beat(p: float) -> float: return exp(-p * 7.0) + (0.55 * exp(-(p - 0.27) * 
 
 func _step_fever(dt: float) -> void:
 	var to: float = roundf(_fever_v() * 10.0)
+	var before := floorf(fv / 10.0)
 	fv = move_toward(fv, to, dt * maxf(9.0, absf(to - fv) * 7.0))
+	fv_up = 1.0 if floorf(fv / 10.0) > before else maxf(0.0, fv_up - dt * 1.8)
 	if fv_was - g.heat > 0.15: fv_flat = 0.8
 	fv_was = g.heat
 	fv_flat = maxf(0.0, fv_flat - dt)
@@ -310,6 +313,7 @@ func _fever_num(x: float, y: float, base: float, c: Color, edge := 0.0) -> float
 func _fever_line(x: float, y: float, w: float, h: float) -> void:
 	var sl := 10.0
 	_poly([[x + sl, y], [x + w + sl, y], [x + w - sl, y + h], [x - sl, y + h]], INK)
+	if g.fever_on: _fever_steps(x, y, w, h, sl)
 	if fv_line.size() < 2: return
 	var up := _fever_rise()
 	var hot := PAPER.lerp(Color(1.0, 0.16, 0.18), smoothstep(34.0, 42.0, fv))
@@ -322,6 +326,24 @@ func _fever_line(x: float, y: float, w: float, h: float) -> void:
 		cols.append(Color(hot, pow(1.0 - float(back) / FV_N, 0.7)))
 	ci.draw_polyline_colors(pts, cols, lerpf(3.0, 5.5, up) * k, true)
 	ci.draw_circle(pts[-1], lerpf(4.0, 7.0, up) * k, hot)
+
+# the strip is cut where each whole number begins, and stains red as far as the fever has come. The cut you have just crossed lights up
+func _fever_steps(x: float, y: float, w: float, h: float, sl: float) -> void:
+	var top: float = g.FV.top
+	var each := w / (top - 1.0)
+	var on := clampf((fv / 10.0 - 1.0) * each, 0.0, w)
+	var now := int(floorf(fv / 10.0 + 0.001))
+	var stain := Color(0.34, 0.035, 0.055)
+	_poly([[x + sl, y], [x + on + sl, y], [x + on - sl, y + h], [x - sl, y + h]], stain)
+	if fv_up > 0.0 and now > 1:      # the number just left behind fills with light and dies down
+		var a := x + (now - 2) * each
+		var lit: float = pow(fv_up, 1.6) * (0.35 if g.menus != null and g.menus.soft_flash else 0.8)
+		_poly([[a + sl, y], [a + each + sl, y], [a + each - sl, y + h], [a - sl, y + h]], Color(RED, lit))
+	for n in range(1, int(top) + 1):
+		var cx := x + (n - 1) * each
+		if n > 1 and n < top: _poly([[cx + sl - 3.0, y - 1], [cx + sl + 3.0, y - 1], [cx - sl + 3.0, y + h + 1], [cx - sl - 3.0, y + h + 1]], PAPER.darkened(0.2))
+		var pop := 1.0 + (0.7 * fv_up * fv_up if n == now else 0.0)
+		_txt(big, str(n), cx - sl - 4.0, y + h + 32.0 + (pop - 1.0) * 10.0, 28.0 * pop, RED if n == now and n > 1 else Color(INK, 1.0 if n <= now else 0.36), 1)
 
 func _swell() -> float:
 	return (1.0 if g.heat_beat_up else 0.5) * sin(PI * (1.0 - g.heat_beat_t / 0.4)) if g.heat_beat_t > 0.0 else 0.0
@@ -452,6 +474,16 @@ func draw_sides(node: CanvasItem, win: Vector2, field: Rect2) -> void:
 
 func _grain(r: Rect2, c: Color) -> void:
 	ci.draw_texture_rect(grain, r, true, c)
+
+# the same grain inside a slanted shape; from: the window x its tiles are counted from, so it runs on without a seam
+func _grain_poly(p: Array, from: float, c: Color) -> void:
+	var pts := PackedVector2Array()
+	var uv := PackedVector2Array()
+	for v in p:
+		var q := _at(v[0], v[1])
+		pts.append(q)
+		uv.append((q - Vector2(from, 0)) / grain.get_size())
+	ci.draw_colored_polygon(pts, c, uv, grain)
 
 func _left(edge: float, w: float, e: float) -> void:
 	var slide := (1.0 - e) * w
