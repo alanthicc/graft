@@ -45,6 +45,10 @@ const PTS := [["Grafts", 35], ["Chain", 30], ["Survival", 35]]
 var g
 var h                                   # hud.gd: its fonts and drawing helpers
 var jp: Font = load("res://art/ui/front/dela_menus.ttf")
+# A screen can own a small collection of pictures that take turns, never the same one twice in a row (Pat, Dec 26: "curated per menu
+# screen ... a collection that rotates per menu"). Only pictures that share the screen's mood belong in its list.
+const TURNS := {"results": ["fallen", "standing"], "pause": ["eye", "maro"]}
+var shown := {}                         # the picture each of those screens has up
 var body: Font = load("res://art/ui/chakra_petch.ttf")
 var art := {}
 var at := ""
@@ -83,7 +87,7 @@ func _init(game) -> void:
 	g = game
 	h = g.hud
 	for n in ["ink_scream", "ink_mask", "new_maro_soft", "new_wren_full", "new_wren_win", "new_wren_hurt", "new_maro_glare", "new_maro_afraid", "new_maro_radio", "boss_faces", "mark_graft", "hero_ship", "hero_light", "hero_heart", "hero_charge",
-		"new_maro_full", "new_maro_hangar", "ink_spire", "ink_heart", "ship_climb", "ship_climb_glow", "boss_giant", "boss_profile", "boss_bell", "boss_broken", "lancer"]: art[n] = load("res://art/ui/front/%s.webp" % n)
+		"new_maro_full", "new_maro_hangar", "ink_spire", "ink_heart", "ship_climb", "ship_climb_glow", "boss_giant", "boss_profile", "boss_bell", "boss_broken", "lancer", "fallen", "fallen_band", "wren_standing", "wren_eye"]: art[n] = load("res://art/ui/front/%s.webp" % n)
 	for c in LATE: now[c] = left[c].duplicate() if left.has(c) else OFF_L.duplicate()
 	now.g = FULL.duplicate()
 
@@ -146,12 +150,16 @@ func _turn(w: String) -> void:
 	was = at
 	at = w
 	t = 0.0
+	if TURNS.has(w):
+		var pick: Array = TURNS[w].filter(func(n): return n != shown.get(w, ""))
+		shown[w] = pick[randi() % pick.size()]
+		if w == "results" and (g.tour or g.clear_grade in ["S", "A"]): shown[w] = "standing"      # earned
 	if g.menus != null:
 		row_k = g.menus.row
 		row0 = g.menus.row
 	if was == "results" or was == "continue":      # those two draw their own red sheet; carry on from it
-		now = {"g": FULL.duplicate(), "r": FULL.duplicate(), "p": OFF_L.duplicate(),
-			"k": [1130, 0, R, 0, R, 1080, 930, 1080] if was == "results" else OFF_R.duplicate()}
+		now = {"g": FULL.duplicate(), "r": FULL.duplicate(), "p": OFF_L.duplicate(), "k": OFF_R.duplicate()}
+		if was == "results": now["r" if shown.results == "fallen" else "k"] = [L, 0, 900, 0, 700, 1080, L, 1080]
 	# a sheet comes in from the side it will lie on, and leaves by the side it lies nearest
 	goal = {}
 	for c in LATE:
@@ -208,6 +216,7 @@ func draw(node: CanvasItem, win: Vector2, field: Rect2) -> void:
 # ---------------------------------------------------------------- the menus on their sheets
 func _covers() -> void:
 	_lay("g", INK)
+	if was == "results" and t < 0.18 and shown.results == "fallen": _fallen(1.0 - _io(t / 0.18), false)
 	if cast.ace > 0.0: _boss(cast.ace)
 	if cast.tune > 0.0: _lancer(cast.tune)
 	if cast.rest > 0.0: _giant(cast.rest)
@@ -222,8 +231,8 @@ func _covers() -> void:
 		if same: _ink([ink[0], lerpf(inks[1], ink[1], u), lerpf(inks[2], ink[2], u), lerpf(inks[3], ink[3], u)], 0.0, 1.0)
 		else: _ink([ink[0], ink[1] + 160.0 * (1.0 - _out((t - 0.11) / 0.5)), ink[2], ink[3]], 0.0, _io((t - 0.11) / 0.5))
 	if cast.hero > 0.0: _hero()
+	if was == "results" and t < 0.3 and shown.results == "standing": _standing(-_io(t / 0.3))
 	if cast.maro > 0.0: _pic("new_maro_hangar", 1330.0 + 900.0 * (1.0 - _out(cast.maro)), 104, 520)
-	if was == "results" and t < 0.35: _climb(-_io(t / 0.35))
 	h._grain(Rect2(0, 0, 9000, 1080.0 * h.k), Color(1, 1, 1, 0.045))
 	# the words: the last screen's go at once, this one's come in as the sheets land
 	if t < 0.12 and SET.has(was) and SET.has(at) and was != "names":
@@ -606,13 +615,20 @@ func _spin(n: String, cx: float, cy: float, w: float, turn: float) -> void:
 	h.ci.draw_texture_rect(tx, Rect2(-sz * 0.5, sz), false)
 	h.ci.draw_set_transform_matrix(Transform2D.IDENTITY)
 
-# The Hunter climbing away, on the stage clear. off: 1 = still below the screen, 0 = in its place, -1 = gone, to the left
-func _climb(off: float) -> void:
-	var s := 860.0 * (1.0 + 0.55 * maxf(off, 0.0))                          # it comes from close by and grows smaller as it goes
-	var x := 375.0 + (520.0 if off > 0.0 else 1500.0) * off + sin(g.title_t * 0.5) * 4.0
-	var y := 452.0 + 900.0 * maxf(off, 0.0) + cos(g.title_t * 0.4) * 4.0        # its lower edge is cut, so it leaves to the side
-	_pic("ship_climb", x, y, s)
-	_pic("ship_climb_glow", x, y, s, Color(1, 1, 1, [0.95, 0.7, 0.85, 1.0, 0.75][int(g.title_t * 10.0) % 5]))
+# Wren on what he brought down, on the stage clear. The loose ends of his headband fly out over the red
+func _fallen(k: float, band: bool) -> void:
+	var w := 1206.0 * (1.03 + 0.010 * sin(g.title_t * 0.3))
+	var x := 1360.0 - w * 0.5
+	var y := 540.0 - w * 0.4476 + cos(g.title_t * 0.23) * 4.0
+	if band:
+		var f := w / 1604.0
+		_pic("fallen_band", x + 47.0 * f, y + 422.0 * f, 203.0 * f, Color(k, k, k))
+	else: _pic("fallen", x, y, w, Color(k, k, k))
+
+# Wren standing over us, on the other stage clear. off: 1 = still below the screen, 0 = in his place, -1 = gone, to the right
+func _standing(off: float) -> void:
+	var w := 1200.0 * (1.0 + 0.10 * maxf(off, 0.0) + 0.006 * sin(g.title_t * 0.3))
+	_pic("wren_standing", 772.0 + 1300.0 * maxf(-off, 0.0), 1086.0 - w * 0.8591 + 1100.0 * maxf(off, 0.0) + 3.0 * cos(g.title_t * 0.4), w)
 
 func _sheet(p: Array, c: Color, dx: float) -> void:
 	var q := []
@@ -635,7 +651,15 @@ func _pause(field: Rect2) -> void:
 	h._box(l, 0, r - l, 1080, Color(INK, 0.66 * minf(1.0, t / 0.2)))
 	_sheet([[-900, 0], [l, 0], [l, 1080], [-900, 1080]], INK, (e - 1.0) * 700.0)
 	_sheet([[r, 0], [2900, 0], [2900, 1080], [r, 1080]], INK, (1.0 - e) * 700.0)
-	_sheet([[1440, 0], [2900, 0], [2900, 1080], [1270, 1080]], RED, (1.0 - _io((t - 0.06) / 0.42)) * 900.0)
+	var eye: bool = shown.get("pause", "maro") == "eye"
+	var come := (1.0 - _io((t - 0.06) / 0.42)) * 900.0
+	if eye:        # his face fills the panel, half in the dark
+		_sheet([[r - 40.0, 0], [r - 8.0, 0], [r - 178.0, 1080], [r - 210.0, 1080]], RED, come)
+		_sheet([[r - 8.0, 0], [2900, 0], [2900, 1080], [r - 178.0, 1080]], INK, come)
+		var lit := _io((t - 0.3) / 0.9)
+		var fw := 791.0 * (1.02 + 0.008 * sin(g.title_t * 0.3))
+		_pic("wren_eye", 1920.0 + h.o.x / h.k - fw + 4.0 + come, 540.0 - fw * 0.6823, fw, Color(lit, lit, lit))
+	else: _sheet([[1440, 0], [2900, 0], [2900, 1080], [1270, 1080]], RED, come)
 	h._grain(Rect2(0, 0, field.position.x, 1080.0 * h.k), Color(1, 1, 1, 0.05 * e))
 	h._grain(Rect2(field.end.x, 0, field.position.x + 2.0, 1080.0 * h.k), Color(1, 1, 1, 0.05 * e))
 	var a := clampf((t - 0.16) / 0.2, 0.0, 1.0)
@@ -646,11 +670,16 @@ func _pause(field: Rect2) -> void:
 	var facts := [[h.commas(g.score), "score"], [str(g.weapons.gun().name), "gun"], ["%d of 5" % g.menus.bounties.stars(), "bounties"]]
 	for i in facts.size():
 		var fx := 1482.0 - i * 14.0 + (1.0 - b) * 50.0
+		if eye:
+			h._txt(h.big, facts[i][0], 204 + i * 156, 1010, 40, Color(PAPER, b))
+			h._txt(h.lab, facts[i][1], 204 + i * 156, 1038, 17, Color(PAPER, b))
+			continue
 		h._txt(h.big, facts[i][0], fx, 118 + i * 116, 62, Color(PAPER, b))
 		h._txt(h.lab, facts[i][1], fx, 150 + i * 116, 21, Color(PAPER, b))
-	_down("一時停止", 1800, 60, 78, INK, (t - 0.25) / 0.35)
+	if eye: _down("一時停止", r - 118.0, 706, 78, RED, (t - 0.25) / 0.35)
+	else: _down("一時停止", 1800, 60, 78, INK, (t - 0.25) / 0.35)
 	# a breather: Maro, off duty, leans in with her hair down
-	_pic("new_maro_soft", 1330.0 + (1.0 - _out((t - 0.12) / 0.4)) * 700.0, 440, 640)
+	if not eye: _pic("new_maro_soft", 1330.0 + (1.0 - _out((t - 0.12) / 0.4)) * 700.0, 440, 640)
 
 func _rail(u: float) -> float: return 116.0 + 44.0 * pow(absf(u - 0.5) * 2.0, 2.0)
 
@@ -688,15 +717,26 @@ func _continue() -> void:
 # ---------------------------------------------------------------- stage clear
 func _results() -> void:
 	var e := _io(t / 0.5)
-	_sheet([[-900, 0], [2900, 0], [2900, 1080], [-1100, 1080]], RED, (e - 1.0) * 3900.0)
+	# a red sheet wipes over the fight. Then it draws back to the left and the light comes up on the fallen mask,
+	# or it stays, and a black one comes in from the left as Wren steps up
+	var fell: bool = shown.get("results", "fallen") == "fallen"
+	var back := _io((t - 0.35) / 0.5)
+	var lit := _io((t - 0.5) / 1.3)
+	if fell and back > 0.0:
+		h._box(-900, 0, 3900, 1080, INK)
+		_fallen(lit, false)
+	var foot := lerpf(2900.0, 700.0, back) if fell else 2900.0
+	_sheet([[-1100, 0], [foot + 200.0, 0], [foot, 1080], [-1300, 1080]], RED, (e - 1.0) * 4100.0)
 	if e < 0.5: return
+	if fell and back > 0.95: _fallen(lit, true)
+	if not fell:
+		_sheet([[-1100, 0], [900, 0], [700, 1080], [-1100, 1080]], INK, (_io((t - 0.1) / 0.45) - 1.0) * 1900.0)
+		if t > 0.35: _standing(1.0 - _out((t - 0.35) / 0.6))
 	var a := clampf((t - 0.3) / 0.2, 0.0, 1.0)
-	_sheet([[1130, 0], [2900, 0], [2900, 1080], [930, 1080]], INK, (1.0 - _io((t - 0.2) / 0.45)) * 1100.0)
-	if t > 0.3: _climb(1.0 - _out((t - 0.3) / 0.7))
 	h._grain(Rect2(0, 0, 9000, 1080.0 * h.k), Color(1, 1, 1, 0.05))
-	_lean("ALL FIVE" if g.tour else "SPIRE FALLEN" if g.stage.course == null else str(g.stage.course.name), 132 + (1.0 - a) * -80.0, 212, 156, Color(PAPER, a), 0, 8.0)
+	_lean("ALL FIVE" if g.tour else "SPIRE FALLEN" if g.stage.course == null else str(g.stage.course.name), 132 + (1.0 - a) * -80.0, 200, 140, Color(PAPER, a), 0, 8.0)
 	var ct: float = g.clear_t
-	var y := 146.0
+	var y := 288.0
 	for i in g.clear_rows.size():
 		var r: Array = g.clear_rows[i]
 		var u := clampf((ct - g.CLEAR_T0 - i * g.CLEAR_ROW_DT) / 0.15, 0.0, 1.0)
@@ -707,19 +747,19 @@ func _results() -> void:
 			var pay: String = "+" + h.commas(int(parts[1])) if parts.size() > 1 and int(parts[1]) > 0 else ("+" + h.commas(r[2]) if r[2] > 0 else "")
 			if " x " in val: val = val.get_slice(" x ", 0)
 			elif val.is_valid_int(): val = h.commas(int(val))
-			h._txt(body, str(r[0]).left(1) + str(r[0]).to_lower().substr(1), 1210 + sx, y, 32, Color(PAPER, u * 0.9))
-			h._txt(h.big, val, 1650 + sx, y, 38, Color(PAPER, u), 2)
-			if pay != "": h._txt(h.big, pay, 1806 + sx, y, 30, Color(GOLD, u), 2)
-		y += 56.0
+			h._txt(body, str(r[0]).left(1) + str(r[0]).to_lower().substr(1), 120 + sx, y, 27, Color(PAPER, u * 0.9))
+			h._txt(h.big, val, 548 + sx, y, 33, Color(PAPER, u), 2)
+			if pay != "": h._txt(h.big, pay, 700 + sx, y, 27, Color(GOLD, u), 2)
+		y += 42.0
 	var tu := clampf((ct - g.CLEAR_T0 - (g.clear_rows.size() + 1) * g.CLEAR_ROW_DT) / 0.25, 0.0, 1.0)
 	if tu > 0.0:
-		h._txt(body, "Total", 1210, 826, 32, Color(PAPER, tu))
-		var tw: float = h._num(h.commas(int(h.shown)), 1776, 836, 104, Color(PAPER, tu), 2)
-		if g.clear_best: h._txt(h.lab, "New best", 1776, 880, 24, Color(GOLD, tu), 2)
-	_down("尖塔陥落", 1802, 700, 84, RED, (ct - g.CLEAR_T0 - 0.4) / 0.5)
+		h._txt(body, "Total", 404, 798, 27, Color(PAPER, tu))
+		h._num(h.commas(int(h.shown)), 400, 890, 84, Color(PAPER, tu), 0, 5.0)
+		if g.clear_best: h._txt(h.lab, "New best", 490, 798, 21, Color(GOLD, tu))
+	_down("尖塔陥落", 1812 if fell else 950, 690 if fell else 66, 84, RED if fell else INK, (ct - g.CLEAR_T0 - 0.4) / 0.5)
 	var gt: float = ct - g._stamp_t()
-	var cx := 340.0
-	var cy := 556.0
+	var cx := 240.0
+	var cy := 850.0
 	var tot: int = g.clear_pts[0] + g.clear_pts[1] + g.clear_pts[2]
 	# the ring fills in its three parts as the rows come in, then the grade lands in it
 	var fill := clampf((ct - g.CLEAR_T0) / maxf(0.1, g._stamp_t() - g.CLEAR_T0), 0.0, 1.0)
@@ -727,21 +767,21 @@ func _results() -> void:
 	for i in 3:
 		var full: float = PTS[i][1] / 100.0 * TAU - 0.09
 		var part: float = clampf(fill * 3.0 - i, 0.0, 1.0) * g.clear_pts[i] / float(PTS[i][1])
-		h.ci.draw_arc(h._at(cx, cy), 186.0 * h.k, ang + 0.045, ang + 0.045 + full, 48, Color(INK, 0.45 * a), 34.0 * h.k, true)
-		if part > 0.0: h.ci.draw_arc(h._at(cx, cy), 186.0 * h.k, ang + 0.045, ang + 0.045 + full * part, 48, Color(PAPER, a), 34.0 * h.k, true)
+		h.ci.draw_arc(h._at(cx, cy), 112.0 * h.k, ang + 0.045, ang + 0.045 + full, 48, Color(INK, 0.45 * a) if fell else Color(PAPER, 0.17 * a), 22.0 * h.k, true)
+		if part > 0.0: h.ci.draw_arc(h._at(cx, cy), 112.0 * h.k, ang + 0.045, ang + 0.045 + full * part, 48, Color(PAPER, a), 22.0 * h.k, true)
 		ang += PTS[i][1] / 100.0 * TAU
 		if fill * 3.0 > i:
-			var px := 120.0 + i * 124.0
-			var pw: float = h._num(str(g.clear_pts[i]), px, 878, 60, PAPER)
-			h._txt(h.big, "/%d" % PTS[i][1], px + pw + 2, 878, 32, PAPER)
-			h._txt(h.lab, PTS[i][0], px, 910, 18, PAPER)
+			var px := 404.0 + i * 100.0
+			var pw: float = h._num(str(g.clear_pts[i]), px, 960, 44, PAPER)
+			h._txt(h.big, "/%d" % PTS[i][1], px + pw + 2, 960, 23, PAPER)
+			h._txt(h.lab, PTS[i][0], px, 986, 15, PAPER)
 	if g.clear_grade != "" and gt >= 0.0:
 		var gu := clampf(gt / 0.2, 0.0, 1.0)
-		var fs := 290.0 * (1.0 + pow(1.0 - gu, 2.0) * 1.7)
+		var fs := 176.0 * (1.0 + pow(1.0 - gu, 2.0) * 1.7)
 		var ru := clampf(gt / 0.6, 0.0, 1.0)
-		if ru < 1.0: h.ci.draw_arc(h._at(cx, cy), (210.0 + 240.0 * _out(ru)) * h.k, 0, TAU, 64, Color(PAPER, 1.0 - ru), 16.0 * (1.0 - ru) * h.k, true)
-		_lean(g.clear_grade, cx - 14, cy + fs * 0.43, fs, Color(PAPER, gu), 1, 9.0)
-	if ct > g._clear_ready(): _press("Press release", 120, 1000, PAPER)
+		if ru < 1.0: h.ci.draw_arc(h._at(cx, cy), (126.0 + 200.0 * _out(ru)) * h.k, 0, TAU, 64, Color(PAPER, 1.0 - ru), 16.0 * (1.0 - ru) * h.k, true)
+		_lean(g.clear_grade, cx - 8, cy + fs * 0.43, fs, Color(PAPER, gu), 1, 9.0)
+	if ct > g._clear_ready(): _press("Press release", 120, 1040, PAPER)
 
 # ---------------------------------------------------------------- the story talk: Wren is already on the right, Maro comes up on the left
 func _hear(w: String, dt: float) -> void:
