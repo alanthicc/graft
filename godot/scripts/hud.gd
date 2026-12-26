@@ -36,6 +36,12 @@ var low_a := 1.0
 var atk_t := 9.0
 var tt := 0.0
 var heat_l := 0.0                       # the fever as it was a moment ago: a big throw leaves it hanging, then it falls away
+var fv := 10.0                          # the fever's number in tenths, as it rolls after the real one
+var fv_ph := 0.0                        # 0..1 through one heartbeat; the beat quickens with the fever
+var fv_flat := 0.0                      # after a big throw the line lies flat for a moment
+var fv_was := 0.0
+var fv_line := PackedFloat32Array()     # the heartbeat line, oldest first, one sample every 60th
+var fv_due := 0.0
 var bar_l := 1.0                        # the boss's health, the same way
 var boss_in := 0.0                      # the boss's name and bar arriving
 var score_k := 0.0
@@ -77,6 +83,7 @@ func step(dt: float) -> void:
 	heat_l = maxf(g.heat, heat_l - dt * (0.12 if heat_l - g.heat < 0.02 else 0.75))
 	_step_plates(dt)
 	_step_score(dt)
+	_step_fever(dt)
 	var fighting: bool = g.boss != null and not g.boss.gone and not g.boss.d.get("bare", false)
 	boss_in = move_toward(boss_in, 1.0, dt / 0.6) if fighting else 0.0
 	var bar: float = g.boss.d.get("bar", 0.0) if fighting else 1.0
@@ -224,8 +231,97 @@ func _cells(x: float, y: float, w: float, h: float, n: int, frac: float, on: Col
 		_poly([[at + sl, y], [at + cw + sl, y], [at + cw - sl * 0.2, y + h], [at - sl * 0.2, y + h]], (tip if i == lit - 1 else on) if i < lit else (ghost if i < old else dark))
 		at += cw + gap
 
-func _mult() -> String:
-	return "×%.1f" % (g.fever_mult() if g.fever_on else g.heat_score())
+# The fever's corner (Pat, Dec 26): the number rolls up in tenths and throbs with a heartbeat that quickens as it climbs; from ×4 on it
+# doubles, blurs and flickers, critical and hard to read. The bar is now the line of that heartbeat.
+const FV_N := 163
+func _fever_v() -> float: return g.fever_mult() if g.fever_on else g.heat_score()
+func _fever_rise() -> float: return clampf((fv - 10.0) / 50.0, 0.0, 1.0)
+func _critical() -> float: return smoothstep(37.5, 52.0, fv)
+func _beat(p: float) -> float: return exp(-p * 7.0) + (0.55 * exp(-(p - 0.27) * 7.0) if p > 0.27 else 0.0)
+
+func _step_fever(dt: float) -> void:
+	var to: float = roundf(_fever_v() * 10.0)
+	fv = move_toward(fv, to, dt * maxf(9.0, absf(to - fv) * 7.0))
+	if fv_was - g.heat > 0.15: fv_flat = 0.8
+	fv_was = g.heat
+	fv_flat = maxf(0.0, fv_flat - dt)
+	var rate := 1.05 + 1.95 * _fever_rise()
+	var tall := 0.28 + 0.72 * _fever_rise()
+	fv_due += dt
+	while fv_due >= 1.0 / 60.0:
+		fv_due -= 1.0 / 60.0
+		fv_ph = fposmod(fv_ph + rate / 60.0, 1.0)
+		var q := fv_ph / rate                      # seconds into this beat: the spike keeps its width however fast the heart goes
+		var up := -0.2 if q < 0.03 else (1.0 if q < 0.065 else (-0.42 if q < 0.1 else (0.2 * sin(PI * (q - 0.17) / 0.1) if q > 0.17 and q < 0.27 else 0.0)))
+		fv_line.append(0.0 if fv_flat > 0.0 or not playing() else up * tall)
+	if fv_line.size() > FV_N: fv_line = fv_line.slice(fv_line.size() - FV_N)
+
+# one setting of the number, its right edge at x
+func _reading(x: float, y: float, size: float, c: Color, edge := 0.0) -> float:
+	var d := _w(big, "0", size)
+	var dot := _w(big, ".", size)
+	var ones := fposmod(fv, 10.0)
+	var tens := floorf(fv / 10.0) + maxf(0.0, ones - 9.0)
+	_roll(tens, x - d * 1.5 - dot, y, size, c, edge)
+	_glyph(".", x - d - dot * 0.5, y, size, c, edge)
+	_roll(ones, x - d * 0.5, y, size, c, edge)
+	var cross := _w(big, "×", size)
+	_glyph("×", x - d * 2.0 - dot - cross * 0.5, y, size, c, edge)
+	return d * 2.0 + dot + cross
+
+func _roll(v: float, x: float, y: float, size: float, c: Color, edge: float) -> void:
+	var e := v - floorf(v)
+	var n := int(floorf(v))
+	if e < 0.01 or e > 0.99:
+		_glyph(str(posmod(roundi(v), 10)), x, y, size, c, edge)
+		return
+	_glyph(str(posmod(n, 10)), x, y - e * size * 0.3, size, Color(c, c.a * pow(1.0 - e, 1.5)), edge)
+	_glyph(str(posmod(n + 1, 10)), x, y + (1.0 - e) * size * 0.16, size, Color(c, c.a * pow(e, 1.5)), edge)
+
+func _glyph(ch: String, x: float, y: float, size: float, c: Color, edge: float) -> void:
+	var sz := maxi(1, roundi(size * k))
+	var p := _at(x - _w(big, ch, size) / 2.0, y)
+	if edge > 0.0: ci.draw_string_outline(big, p, ch, HORIZONTAL_ALIGNMENT_LEFT, -1, sz, maxi(1, roundi(edge * 2.0 * k)), Color(INK, c.a))
+	ci.draw_string(big, p, ch, HORIZONTAL_ALIGNMENT_LEFT, -1, sz, c)
+
+func _fever_num(x: float, y: float, base: float, c: Color, edge := 0.0) -> float:
+	var up := _fever_rise()
+	var crit := _critical()
+	var thump := _beat(fv_ph) if fv_flat <= 0.0 else 0.0
+	var size := base * (1.0 + 0.30 * up + (0.035 + 0.10 * up) * thump + 0.10 * _swell())
+	var one := base / 110.0
+	if crit > 0.0:
+		# what it was a moment ago runs on outward from every beat
+		for j in 3:
+			var u := fposmod(fv_ph + j / 3.0, 1.0)
+			var s2 := size * (1.0 + 0.42 * u)
+			_reading(x + (s2 - size) * 0.95, y + (s2 - size) * 0.36, s2, Color(RED, c.a * crit * 0.42 * pow(1.0 - u, 1.4)))
+		# it comes apart to both sides, never quite in step with itself
+		for j in 6:
+			var side := -1.0 if j % 2 == 0 else 1.0
+			var far := (6.0 + 11.0 * floorf(j / 2.0)) * one * crit * (0.65 + 0.55 * thump + 0.35 * sin(tt * (5.3 + j * 1.7)))
+			_reading(x + side * far, y + sin(tt * (4.1 + j)) * 3.0 * one * crit, size, Color(RED if j % 2 == 0 else INK if edge <= 0.0 else PAPER, c.a * crit * (0.36 - 0.05 * j)))
+	# the true number sinks into its own echoes and comes back, under three times a second; softer with FLASHES SOFT
+	var sink := crit * (0.35 if g.menus != null and g.menus.soft_flash else 0.8) * pow(0.5 + 0.5 * sin(tt * 15.0), 2.0)
+	var slip_x := 0.0
+	if crit > 0.4 and fposmod(tt * 1.7, 1.0) < 0.09: slip_x = (14.0 if int(tt * 1.7) % 2 == 0 else -14.0) * one * crit
+	return _reading(x + slip_x, y, size, Color(c, c.a * (1.0 - sink)), edge)
+
+func _fever_line(x: float, y: float, w: float, h: float) -> void:
+	var sl := 10.0
+	_poly([[x + sl, y], [x + w + sl, y], [x + w - sl, y + h], [x - sl, y + h]], INK)
+	if fv_line.size() < 2: return
+	var up := _fever_rise()
+	var hot := PAPER.lerp(Color(1.0, 0.16, 0.18), smoothstep(34.0, 42.0, fv))
+	var pts := PackedVector2Array()
+	var cols := PackedColorArray()
+	var dx := (w - 26.0) / (FV_N - 1)
+	for i in fv_line.size():
+		var back := fv_line.size() - 1 - i
+		pts.append(_at(x + w - 13.0 - back * dx, y + h * 0.60 - fv_line[i] * h * 0.50))
+		cols.append(Color(hot, pow(1.0 - float(back) / FV_N, 0.7)))
+	ci.draw_polyline_colors(pts, cols, lerpf(3.0, 5.5, up) * k, true)
+	ci.draw_circle(pts[-1], lerpf(4.0, 7.0, up) * k, hot)
 
 func _swell() -> float:
 	return (1.0 if g.heat_beat_up else 0.5) * sin(PI * (1.0 - g.heat_beat_t / 0.4)) if g.heat_beat_t > 0.0 else 0.0
@@ -268,7 +364,7 @@ func _tall() -> void:
 	var sc := P
 	if g.ship_t > 0.0: sc = P.lerp(Color(0.72, 1.0, 0.81, a), 0.5 + 0.5 * sin(g.ship_t * 14.0))
 	_ships(28, 116, 1.05, maxi(g.lives, 0), sc, Color(INK, a))
-	var mw := _num(_mult(), 694, 66, 54, P, 2, 4.0)
+	var mw := _fever_num(694, 66, 48, P, 4.0)
 	_txt(lab, "Fever", 694.0 - mw - 14.0, 64, 20, P, 2, 3.0)
 	var sw := _swell() * 6.0
 	_box(416, 80 - sw / 2.0, 282, 28 + sw, Color(INK, a))
@@ -406,9 +502,8 @@ func _right(edge: float, w: float, e: float) -> void:
 	var x := 56.0
 	var r := minf(x + 500.0, w - 48.0)
 	_txt(lab, "Fever", x, 184, 25, INK)
-	_num(_mult(), r, 184, 110.0 * (1.0 + 0.12 * _swell()), RED if g.heat > 0.66 else INK, 2)
-	var sw := _swell() * 10.0
-	_cells(x, 212 - sw / 2.0, r - x, 44 + sw, 30, g.heat, RED, Color(INK, 0.19), INK, heat_l, Color(INK, 0.5))
+	_fever_num(r, 184, 110.0, INK.lerp(RED, smoothstep(36.0, 41.0, fv)))
+	_fever_line(x, 208, r - x, 84)
 	_txt(lab, "Plates", x, 372, 25, INK)
 	var c := Vector2(x + 165.0, 555.0)
 	var q := 330.0 / 420.0
