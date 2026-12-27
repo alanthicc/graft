@@ -40,7 +40,7 @@ func _tick_coins(dt: float) -> void:
 			var dy: float = ty - c.y
 			var d := maxf(1.0, sqrt(dx * dx + dy * dy))
 			if d < 12.0:
-				g.add_score(c.v)
+				g._ec("s_coin", g.add_score(c.v))
 				coin_n += 1
 				g.stats.gold += 1
 				g.sfx.play("bio_coin", 0.45, 0.0, pow(2.0, minf(coin_n >> 3, 10) / 12.0), 35)
@@ -119,7 +119,8 @@ func _catch_core(c: Dictionary) -> void:
 		if not g.add_plate(c.x, c.y, false): break
 		n += 1
 	if g.fever_on: g._graft_heat(n, false, true)      # today a core's plates bring no sickness; the per_plate trial prices them (FV.core_heat)
-	g.add_score((CORE_PTS + (0.0 if n > 0 else CORE_PTS)) * g.chain_mult())   # a full shell takes the core as g.score
+	var _v: int = g.add_score((CORE_PTS + (0.0 if n > 0 else CORE_PTS)) * g.chain_mult())   # a full shell takes the core as g.score
+	g._ec("s_core", _v); g._ec("cores"); g._ec("core_plates", n)
 	g.spark(c.x, c.y, 20, CORE_GOLD, 200.0)
 	g.spark(g.pos.x, g.pos.y, 12, Color8(255, 215, 154), 160.0)
 	g.flash = maxf(g.flash, 0.1)
@@ -157,6 +158,7 @@ func medal_tier(lv: int) -> int: return 2 if lv >= 8 else (1 if lv >= 4 else 0)
 func bank_medals(n: int, k: float = 1.0) -> int:
 	if n <= 0: return 0
 	var v: int = g.add_score(g.FV.medal_pay * n * k)
+	g._ec("s_medal_throw" if g._hv != null else "s_medal_gun", v); g._ec("medal_units_throw" if g._hv != null else "medal_units_gun", n * k)
 	g.stats.medals += n
 	g.stats.medal_score += v
 	g.stats["medal_units"] = float(g.stats.get("medal_units", 0.0)) + n * k
