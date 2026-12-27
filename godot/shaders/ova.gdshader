@@ -11,6 +11,12 @@ uniform float tape = 0.0;
 uniform float tick = 0.0;
 uniform float cold = 0.0;                // Pat, Dec 24: the tape "without whatever is making things yellowish": no street light, no warm bleed
 
+// the scenery keeps its colour (Pat, Dec 27: the filter "leeches all the color out of the background ... return it but keep the look of
+// everything else"). areas.gd draws it by itself, so what matches that picture is background, and what does not is a ship, a shot or a light
+uniform sampler2D scenery : filter_nearest;
+uniform float paint = 0.0;               // how much of its colour comes back
+uniform vec4 veil = vec4(0.0);           // the dark that dim lays over it, and how much
+
 const vec3 LUM = vec3(0.299, 0.587, 0.114);
 
 float hash(vec2 p) {
@@ -58,6 +64,15 @@ void fragment() {
 	if (tape > 0.0) {
 		vec2 d = (SCREEN_UV - vec2(0.15, 1.02)) / vec2(0.75, 0.42);
 		g += tape * exp(-dot(d, d)) * mix(vec3(0.20, 0.085, 0.05), vec3(0.05, 0.07, 0.13), cold) * (1.0 - clamp(L * 3.0, 0.0, 0.7));
+	}
+	if (paint > 0.0) {
+		vec3 s = mix(texture(scenery, SCREEN_UV).rgb, veil.rgb, veil.a);
+		float back = paint * (1.0 - smoothstep(0.03, 0.14, distance(c, s)));
+		// the light, the ink and the cold dark stay as the tape made them; the hue is laid back over them, the greyest paint most of all,
+		// and what glows in a colour of its own (the air round the planet) keeps its soft edge
+		float own = smoothstep(0.30, 0.60, sat);
+		g = max(g + (c - vec3(L)) * mix(1.6, 0.3, own) * back, 0.0);
+		g = mix(g, c * 1.15, 0.85 * own * back * smoothstep(0.03, 0.12, L));
 	}
 	g = mix(g, c, smoothstep(0.93, 0.995, L));      // white is white: hearts of light, and every full flash
 	vec3 o = mix(g, c, k);

@@ -3958,6 +3958,7 @@ func set_look(i: int) -> void:
 	look_t = 2.5
 	set_ova(look >= 3, 1.0)
 	if ova_mat != null: ova_mat.set_shader_parameter("cold", 1.0 if look == 4 else 0.0)
+	if ova_mat != null and look != 4: ova_mat.set_shader_parameter("paint", 0.0)
 	set_crt(menus.crt or look in LOOK_CRT or OS.get_cmdline_user_args().has("--crt"))
 	var d: String = LOOK_DIR[look]
 	for k in dims:
@@ -4395,6 +4396,10 @@ func _draw() -> void:
 		bg.draw(pan)
 		if show != null: show.draw_bg()
 	areas.tick(get_process_delta_time())
+	if ova_mat != null and look == 4:
+		if areas.on: ova_mat.set_shader_parameter("scenery", areas.vp.get_texture())
+		ova_mat.set_shader_parameter("paint", 1.0 if areas.on and mode != "title" else 0.0)
+		ova_mat.set_shader_parameter("veil", Color(6 / 255.0, 4 / 255.0, 10 / 255.0, clampf(dim, 0.0, 1.0)))
 	_lit_lights()
 	# the view slides up to 90 toward the side the ship flies to
 	hunter_death.refresh()

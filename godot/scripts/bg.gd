@@ -40,6 +40,44 @@ const GEO_LEAD := 4.0           # the creep never runs more than this ahead of t
 # stage time -> planet frame, picked from the 20-step contact sheet: a slow turn through the approach, the defence
 # line, a visible swell through the run-in, the last frame held for the Admiral
 const PL_KEYS := [[0.0, 0.0], [32.0, 6.0], [75.8, 13.0], [92.8, 18.4], [140.0, 19.0]]
+# THE AIR (Pat, Dec 27: "Maybe the red tint to everything is the virus/alien propagation soaked into the atmosphere ... I like the idea of the
+# halo turning"). The thin ring of air round the planet starts pale and cold and is dark red by the Admiral; the land under it goes with it.
+# It follows the stage's clock, so it never jumps. PL_LIMB: middle x, y and radius of each planet picture's edge, in art pixels
+const PL_LIMB := [[224.0, 556.1, 316.7], [224.2, 557.1, 321.3], [223.7, 558.7, 326.4], [224.4, 561.6, 332.9], [224.2, 561.3, 336.2],
+	[224.3, 567.4, 345.5], [224.4, 567.7, 349.4], [225.1, 574.9, 360.1], [224.4, 569.8, 358.8], [223.9, 572.1, 364.6],
+	[224.1, 574.5, 370.6], [224.3, 575.2, 374.9], [224.4, 577.6, 380.9], [224.3, 579.3, 386.2], [224.6, 582.7, 393.0],
+	[224.6, 584.1, 398.0], [224.2, 583.9, 401.4], [224.5, 587.2, 408.3], [224.4, 590.5, 415.4], [224.0, 592.2, 422.3]]
+const AIR := [[0.0, Color(0.28, 0.46, 0.60)], [18.0, Color(0.54, 0.30, 0.30)], [44.0, Color(0.56, 0.25, 0.19)], [75.0, Color(0.62, 0.11, 0.09)], [92.8, Color(0.66, 0.05, 0.06)]]
+const AIR_OUT := [[-7.0, 0.0], [-2.5, 0.35], [-0.5, 1.0], [1.5, 0.92], [5.0, 0.62], [12.0, 0.36], [24.0, 0.16], [46.0, 0.0]]      # px from the edge, how strong
+const AIR_ARC := 72
+func sick() -> float: return smoothstep(8.0, 92.8, geo_t)
+func _air(ox: float, k: float) -> void:
+	var i := mini(PL_N - 2, int(k))
+	var a: Array = PL_LIMB[i]
+	var b: Array = PL_LIMB[i + 1]
+	var c := Vector2(lerpf(a[0], b[0], k - i) + ox - 45.0, lerpf(a[1], b[1], k - i))
+	var r := lerpf(a[2], b[2], k - i)
+	var col: Color = AIR[-1][1]
+	for j in range(AIR.size() - 1):
+		if geo_t < AIR[j + 1][0]:
+			col = AIR[j][1].lerp(AIR[j + 1][1], clampf((geo_t - AIR[j][0]) / (AIR[j + 1][0] - AIR[j][0]), 0.0, 1.0))
+			break
+	var pts := PackedVector2Array()
+	var cols := PackedColorArray()
+	var idx := PackedInt32Array()
+	var n := AIR_OUT.size()
+	for s in AIR_ARC + 1:
+		var an := lerpf(-PI * 1.02, PI * 0.02, float(s) / AIR_ARC)
+		var d := Vector2.from_angle(an)
+		var lit := smoothstep(0.62, -0.30, d.x - 0.25 * d.y)      # the sun is on the left: the ring dies away into the night
+		for q in n:
+			pts.append(c + d * (r + AIR_OUT[q][0]))
+			cols.append(Color(col, AIR_OUT[q][1] * lit))
+			if s < AIR_ARC and q < n - 1:
+				var v := s * n + q
+				idx.append_array(PackedInt32Array([v, v + 1, v + n, v + 1, v + n + 1, v + n]))
+	RenderingServer.canvas_item_add_triangle_array(cv.get_canvas_item(), idx, pts, cols)
+
 var geo_t := 0.0
 var geo_st := 0.0
 
@@ -136,12 +174,12 @@ static func _pl_frame(t: float) -> float:
 func _tex(k: String):
 	return g.tex.get(k)
 
-func _blit(k: String, x: float, y: float, a: float = 1.0, flip: bool = false) -> void:
+func _blit(k: String, x: float, y: float, a: float = 1.0, flip: bool = false, tone: Color = Color.WHITE) -> void:
 	var tx = _tex(k)
 	if tx == null: return
 	var w: float = g.dims[k].w
 	var h: float = g.dims[k].h
-	var col := Color(1, 1, 1, a)
+	var col := Color(tone, a)
 	if flip: cv.draw_texture_rect(g.flip_tex(k), Rect2(round(x), round(y), w, h), false, col)
 	else: cv.draw_texture_rect(tx, Rect2(round(x), round(y), w, h), false, col)
 
@@ -184,8 +222,11 @@ func draw(pan: float) -> void:
 	if not sc.is_empty():
 		var at := Vector2(W if sc.mx else 0.0, (H if sc.my else 0.0) + sc.dy)
 		cv.draw_set_transform(at, 0.0, Vector2(-1.0 if sc.mx else 1.0, -1.0 if sc.my else 1.0))
-	_blit("bio_pl_%02d" % pi, ox - 45, 0)
-	if pf > 0.01: _blit("bio_pl_%02d" % (pi + 1), ox - 45, 0, pf)
+	var air: bool = g.course_id == "" and g.mode != "title"
+	var tone := Color.WHITE.lerp(Color(1.12, 0.74, 0.68), sick()) if air else Color.WHITE
+	_blit("bio_pl_%02d" % pi, ox - 45, 0, 1.0, false, tone)
+	if pf > 0.01: _blit("bio_pl_%02d" % (pi + 1), ox - 45, 0, pf, false, tone)
+	if air: _air(ox, k)
 	if not sc.is_empty(): cv.draw_set_transform(Vector2.ZERO)
 	_eclipse(ox, bt)
 	_wreck(ox - pan * 0.25, bt)
