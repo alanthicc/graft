@@ -688,6 +688,7 @@ func _pause(field: Rect2) -> void:
 func _rail(u: float) -> float: return 116.0 + 44.0 * pow(absf(u - 0.5) * 2.0, 2.0)
 
 # ---------------------------------------------------------------- continue: nine seconds, counted in the mouth
+const COUNT_AT := Vector2(780, 862)       # the count's middle and its foot
 func _continue() -> void:
 	var e := _io(t / 0.45)
 	var alone: bool = shown.get("continue", "boss") == "alone"
@@ -709,8 +710,9 @@ func _continue() -> void:
 		var mw := 1320.0 * (1.0 + 0.006 * d)
 		_pic("maro_hand", 1920.0 + h.o.x / h.k - 1320.0 - (mw - 1320.0) * 0.7 + wx, -(mw - 1320.0) * 0.35, mw)
 	else: _spin("boss_broken", 1348.0 + maxf(0.0, h.o.x / h.k) + wx - d * 1.5, 536.0 + d * 1.6, 1424.0, -0.006 + d * 0.0022)
-	# the count, in front of the picture and overlapping its edge (Pat, Dec 26: "smaller and over the art instead of behind it")
-	_lean(str(n), 690 if hand else 820, (1010 if hand else 690) + 10.0 * pow(beat, 6.0), 400.0 * (1.0 + 0.06 * pow(beat, 6.0)), Color(RED if alone else INK if hand else PAPER, a), 1, 0.0 if hand else 10.0)
+	# the count, in front of the picture and overlapping its edge (Pat, Dec 26: "smaller and over the art instead of behind it"). One place on
+	# every Continue screen, just right of the two rows and centred on them, from FLY AGAIN down to the bar (Pat, Dec 27)
+	_lean(str(n), COUNT_AT.x, COUNT_AT.y + 10.0 * pow(beat, 6.0), 400.0 * (1.0 + 0.06 * pow(beat, 6.0)), Color(RED if alone else INK if hand else PAPER, a), 1, 0.0 if hand else 10.0)
 	h._grain(Rect2(0, 0, 9000, 1080.0 * h.k), Color(1, 1, 1, 0.05))
 	_lean("CONTINUE?", 132 + (1.0 - a) * -80.0, 212, 172, Color(PAPER, a), 0, 8.0)
 	h._txt(body, "Your score starts again", 132, 338, 34, Color(PAPER, a))
