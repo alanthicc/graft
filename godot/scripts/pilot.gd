@@ -28,6 +28,7 @@ const WHO := {"beginner": [0.35, 0.25, 6, 4, 150.0], "careful": [0.70, 0.35, 12,
 var who := ""
 var diary = null
 var reader := false                    # --reader: with Overgrowth ready, waits for a full screen (250 bullets) before letting go
+var dare_t := -1.0                     # --style=dare: when the shell was first full since the last throw
 var hold_at := 0                       # --hold=N: throws at N plates, no matter what (is the bet real? compare the Ns)
 var log_n := {"steps": 0, "plates": 0.0, "p6": 0, "p18": 0, "panic": 0, "throws": [], "deaths": []}
 const DIRS := [Vector2(0, 0), Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1), Vector2(0.7071, 0.7071), Vector2(-0.7071, 0.7071), Vector2(0.7071, -0.7071), Vector2(-0.7071, -0.7071)]
@@ -56,6 +57,7 @@ func drive(dt: float) -> void:
 	if n >= 6: log_n.p6 += 1
 	if n >= 18: log_n.p18 += 1
 	if was_alive and not g.alive:
+		dare_t = -1.0
 		var near := 1e9
 		var what := "?"
 		for b in g.shots:
@@ -298,8 +300,10 @@ func _throw(n: int, crowd: int, danger: float) -> void:
 			rel_wait = g.t + 1.0
 			log_n.throws.append("%d/%d" % [n, crowd])
 		return
-	if style == "dare":      # test (economy swarm): fills, holds a full shell at the top, and lets go only at the dare's top or after 12 s
-		if n < 36 or not ((g.FV.dare > 0.0 and g.dare >= g.FV.dare_max - 0.01) or g.full_t >= 12.0): return
+	if style == "dare":      # test (economy swarm): fills, holds at the top, and lets go at the dare's top or 14 s after it was first full
+		if n == 36 and dare_t < 0.0: dare_t = g.t
+		if n < 30 or dare_t < 0.0 or not ((g.FV.dare > 0.0 and g.dare >= g.FV.dare_max - 0.01) or g.t - dare_t >= 14.0): return
+		dare_t = -1.0
 		rel_t = g.HOLD_ALL + 0.08
 		rel_wait = g.t + 1.0
 		log_n.throws.append("%d/%d" % [n, crowd])

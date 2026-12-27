@@ -1468,10 +1468,11 @@ var FV := {"graft": 0.025,             # sickness per graft (a laser's edge too)
 	# THE DARE (economy swarm, designer A, Dec 27; off unless --fv=preset:dare or dare:1). Hold a FULL shell and the Fever's
 	# worth climbs past x6 while the storm is on; any throw cashes it, a red that cuts you or a death loses it
 	"dare": 0.0,                         # 1 = on
-	"dare_rate": 0.5,                    # x added per second held full in a thick storm
+	"dare_rate": 1.0,                    # x added per second held full in a thick storm (0.5 was tried: under what throwing at once pays)
 	"dare_storm": 60.0,                  # bullets on screen for the whole rate; thinner storms climb slower, an empty screen not at all
-	"dare_max": 6.0,                     # the most it adds: x6 becomes x12 after 12 s
-	"dare_red": 0.5}                     # a red shaved close while daring adds this at once
+	"dare_max": 6.0,                     # the most it adds: x6 becomes x12 after 6 s
+	"dare_red": 0.5,                     # a red shaved close on a full shell adds this at once
+	"dare_cut": 1.0}                     # a red that cuts your plates knocks this off it (a whole step); a death takes all of it
 var fv_band := [[0.0, 0], [0.0, 0], [0.0, 0]]      # seconds alive and deaths in each third of the bar, for the bot's report
 const SHAVE_R := 9.0
 const RED_SHAVE := 5.2                 # px from dying: a red this near pays (a small one 9 px from the heart, as SHAVE_R)
@@ -1499,16 +1500,19 @@ func fever_band() -> int: return 0 if not fever_on or heat < FV.echo_at else (1 
 func fever_mult() -> float: return 1.0 + (FV.top - 1.0) * pow(heat, FV.pow) + dare
 
 # THE DARE: what holding a full shell adds to the Fever's worth (0 unless FV.dare). It climbs only while the shell is full and the
-# storm is on, rings a step at each whole x, and is spent by the next throw. Lose a plate or the ship and it is gone
+# storm is on, rings a step at each whole x, and waits (not climbing) while the shell is short. The next throw spends it; a red that
+# cuts you knocks a step off; a death loses all of it
 var dare := 0.0
 func _dare_tick(dt: float) -> void:
 	if FV.dare <= 0.0: return
-	if not alive or plate_count() < 36:
+	if not alive:
 		if dare > 0.0: _ec("dare_lost", dare); _ec("dare_lost_n")
 		dare = 0.0
 		return
-	_dare_add(FV.dare_rate * minf(1.0, shots.size() / FV.dare_storm) * dt)
-	_ec("t_dare", dt)
+	if plate_count() < 36: return
+	var thick := minf(1.0, shots.size() / FV.dare_storm)
+	_dare_add(FV.dare_rate * thick * dt)
+	_ec("t_dare", dt); _ec("dare_thick", thick * dt)
 
 func _dare_add(q: float) -> void:
 	var was := floorf(dare)
@@ -2733,6 +2737,7 @@ func _tick_shots(dt: float) -> void:
 						var _pc := plate_count()
 						break_plate(ri, si)
 						if fever_on: _cut(b, cut_n - 1)
+						if dare > 0.0: _ec("dare_cut", minf(dare, FV.dare_cut)); _ec("dare_cut_n"); dare = maxf(0.0, dare - FV.dare_cut)
 						_ec("red_cuts"); _ec("red_cut_plates", _pc - plate_count())
 						used = true
 						break
@@ -3395,9 +3400,15 @@ func _econ_trial() -> void:
 	shell.call(36, 1.0)
 	for i in int(FV.dare_storm): fire(20.0 + i * 5.0, 120.0, -PI / 2.0, 1.0, false, 0)
 	_dare_tick(30.0); dr.append(dare)
-	break_plate(2, 0); _dare_tick(STEP); dr.append(dare)
-	_check("trial dare: none switched off or with no storm, 1 then 1.5, x7.5 thrown and spent, capped, cut loses it (%s %.2f %s)" % [dr, fm, spent],
-		dr == [0.0, 0.0, 2.0 * FV.dare_rate, 3.0 * FV.dare_rate, FV.dare_max, 0.0] and absf(fm - (FV.top + 1.5)) < 0.001 and spent == [snappedf(FV.top + 1.5, 0.001), 0.0])
+	shots.clear(); var g2: Plate = rings[2][0]; var sp2 := slot_pos(2, 0); inv = 9.0
+	fire(sp2.x, sp2.y - 20.0, PI / 2, 100.0, true)
+	for i in 90: sim(STEP)
+	dr.append(dare)
+	for i in int(FV.dare_storm): fire(20.0 + i * 5.0, 120.0, -PI / 2.0, 1.0, false, 0)
+	_dare_tick(2.0); dr.append(dare)      # short of full it waits
+	inv = 0.0; guard_t = 0.0; kill_player(); _dare_tick(STEP); dr.append(dare)
+	_check("trial dare: none off or with no storm, 2 s then 2 s half as thick, x thrown and spent, capped, a cut a step, waits short, a death all (%s %.2f %s)" % [dr, fm, spent],
+		dr == [0.0, 0.0, 2.0 * FV.dare_rate, 3.0 * FV.dare_rate, FV.dare_max, FV.dare_max - FV.dare_cut, FV.dare_max - FV.dare_cut, 0.0] and absf(fm - (FV.top + 3.0 * FV.dare_rate)) < 0.001 and spent == [snappedf(FV.top + 3.0 * FV.dare_rate, 0.001), 0.0])
 	FV = fv0.duplicate(); _fv_preset("dare")
 	_check("trial preset dare: Fever by the plate, a whole bar for a whole shell", FV.per_plate == 1.0 and absf(FV.plate_heat * 36.0 - 1.0) < 0.0001 and FV.dare == 1.0)
 	FV = fv0.duplicate(); _fv_preset("econ1")
