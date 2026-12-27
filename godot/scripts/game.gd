@@ -396,19 +396,23 @@ func start_victory(bx: float, by: float, boss_t: float) -> void:
 		"roll": 0.0, "vy": 0.0, "ft": boss_t, "done": false}
 
 # THE QUIET ENDING (Pat, Dec 25). The flagship's flash takes every sound with it but one heartbeat. The smoke thins, and the sky behind it is
-# still full of them. He lets go of the last of the armour; one plate stays. Then he goes home. A press of release goes straight there
+# still full of them. He lets go of the last of the armour; one plate stays. Then he goes home. A press of release goes straight there.
+# With the story on, the paintings after it (ending.gd) show what is still out there, so the sky stays empty here and he leaves sooner
 var quiet_end := false                 # the Admiral's fall turns it on (startCrown.gd)
 const QUIET := 14.6
+const QUIET_FILM := 5.4
+func ending_film() -> bool: return quiet_end and story_on and course_id == "" and craft_n == 0 and mode == "play" and not autoplay
 func _quiet_end(v: Dictionary, dt: float) -> void:
 	var q: float = v.t - V_GLIDE
 	v["q"] = q
 	pos = Vector2(W / 2.0 + sin(q * 0.5) * 6.0, V_LOW + sin(q * 0.9) * 5.0)
 	bank = lerpf(bank, cos(q * 0.5) * 0.12, minf(1.0, dt * 3.0))
-	if q > QUIET - 1.6 and not v.has("shed"):
+	var stay := QUIET_FILM if ending_film() else QUIET
+	if q > stay - 1.6 and not v.has("shed"):
 		v["shed"] = true
 		_shed()
 	var press: bool = mode == "play" and not autoplay and Input.is_action_just_pressed("release") and q > 0.5
-	if q >= QUIET or press:
+	if q >= stay or press:
 		if not v.has("shed"): _shed()
 		v["home"] = q
 		radio.cut()
@@ -437,7 +441,7 @@ func _shed() -> void:
 
 # the rest of the fleet, far off behind the smoke: dark hulls and their small lights, row behind row
 func _draw_fleet() -> void:
-	if victory.is_empty() or not victory.has("q"): return
+	if victory.is_empty() or not victory.has("q") or ending_film(): return
 	var k := smoothstep(4.6, 8.6, float(victory.q)) * (1.0 if not victory.has("home") else 1.0 - smoothstep(1.5, 3.0, victory.t - V_GLIDE - victory.home))
 	if k <= 0.0: return
 	for i in 19:
@@ -535,7 +539,7 @@ func _tick_victory(dt: float) -> void:
 			radio.heart = false
 			hush_song = false
 			var after := func(): if not _next_leg(): stage_clear(v.ft)
-			if quiet_end and course_id == "" and craft_n == 0 and (mode == "play" and not autoplay): radio.scene("hangar", after)
+			if ending_film(): radio.scene("ending", after)
 			else: after.call()
 	if dt > 0.0: hunter_vx = (pos.x - px) / dt
 var hunter_vx := 0.0

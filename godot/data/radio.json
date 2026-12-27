@@ -5,7 +5,6 @@
   "ossuary_down": [["wren", "The engine's beating faster."], ["maro", "Since when?"], ["wren", "You tell me."]],
   "breath": [["wren", "They stopped.", 0.95], ["maro", "Wren. Throw it. Now.", 1.8]],
   "admiral": [["maro", "Guns first. The heart's behind the mask.", 2.0], ["", "", 0.5], ["wren", "Okay.", 1.0]],
-  "kill": [["", "", 0.8], ["pay", "CONTRACT PAID", 1.8], ["", "", 0.5], ["wren", "It's done.", 1.6], ["", "", 2.6], ["wren", "No. It isn't.", 1.8], ["", "", 0.7], ["maro", "Come home, Wren.", 2.0]],
   "scene_open": [["", "", 2.0], ["maro", "It's just a reaction. It'll fade."], ["wren", "Okay."], ["", "", 1.4], ["maro", "Bring down the flagship and you're paid."], ["wren", "And then I'm done?"], ["maro", "Then you're done."], ["", "", 0.8], ["wren", "What's it like up close?"], ["maro", "Nobody's been that close."], ["", "", 0.7]],
-  "scene_hangar": [["", "", 1.6], ["maro", "You're paid. You don't have to come back."], ["wren", "I know."], ["", "", 1.6], ["wren", "Same time tomorrow?"], ["", "", 3.4]]
+  "scene_ending": [["", "", 0.55], ["pay", "CONTRACT PAID", 1.75], ["", "", 1.55], ["maro", "It's over.", 1.8], ["", "", 1.9], ["", "", 0.75], ["wren", "It's not.", 1.95], ["", "", 0.65], ["maro", "Come home, Wren.", 2.25], ["", "", 0.25], ["", "", 0.85], ["maro", "You're paid. You don't have to come back.", 2.9], ["", "", 1.3], ["", "", 0.45], ["wren", "I know.", 1.65], ["", "", 2.15], ["", "", 0.75], ["wren", "Same time tomorrow?", 1.95], ["", "", 3.15], ["", "", 0.15], ["", "", 4.95], ["", "", 1.35]]
 }

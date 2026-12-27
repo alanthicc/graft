@@ -1,6 +1,6 @@
 extends RefCounted
 # The voices (Pat, Dec 25: "a few short lines over the radio, with no speeches"). Two ways to speak, both set like the subtitles of an old
-# film: say(id) runs over the flight and never stops it; scene(id) is a black screen with a heartbeat, before and after the flight.
+# film: say(id) runs over the flight and never stops it; scene(id) is paintings on black with a heartbeat, before and after the flight.
 # The words live in data/radio.json. Each exchange is heard once a run. STORY OFF in the options silences all of it.
 const COLS := {"wren": Color8(240, 234, 222), "maro": Color8(214, 190, 255), "pay": Color8(255, 212, 120)}
 const FLIGHT_Y := {"wren": 480.0, "maro": 190.0, "pay": 300.0}      # with no side panels: she speaks from above, he from below
@@ -25,6 +25,8 @@ var sc_done: Callable
 var heart := false                     # the heartbeat goes on in flight too (the quiet ending)
 var beat_t := 0.0
 var opening = null                     # scripts/opening.gd: the pictures of scene_open
+var ending = null                      # scripts/ending.gd: the pictures of scene_ending
+var room: AudioStreamPlayer = null     # the low sound of the places in it
 
 func _init(game) -> void:
 	g = game
@@ -90,12 +92,21 @@ func scene(id: String, done: Callable) -> void:
 	beat_t = 0.0
 	sc_done = done
 	g.hush_song = true
+	if id == "ending": ready_ending()
+
+# the pictures of the ending start loading at the kill
+func ready_ending() -> void:
+	if ending == null: ending = load("res://scripts/ending.gd").new()
 
 func on() -> bool: return not sc.is_empty()
 
 func _end() -> void:
 	sc = []
 	g.hush_song = false
+	ending = null                       # its paintings are big, and it is seen once a run
+	if room != null:
+		room.queue_free()
+		room = null
 	var f := sc_done
 	sc_done = Callable()
 	if f.is_valid(): f.call()
@@ -106,12 +117,29 @@ func tick_scene(dt: float) -> void:
 		return
 	sc_all += dt
 	sc_t += dt
-	_beat(dt)
+	if sc_id != "ending" or sc_i >= ending.HEART: _beat(dt)
+	if sc_id == "ending": _room(ending.room(sc_i, sc_t))
 	if Input.is_action_just_pressed("release") and sc_all > 0.3 or sc_t >= secs(sc[sc_i]) + 0.25:
 		sc_i += 1
 		sc_t = 0.0
 		if sc_i >= sc.size(): _end()
-		else: _click(sc[sc_i])
+		else:
+			_click(sc[sc_i])
+			if sc_id == "ending" and sc_i == ending.HEART: beat_t = -0.4      # the first beat comes as the hangar comes up
+
+func _room(k: float) -> void:
+	if g.sfx == null or g.sfx.muted or not g.sfx.lib.has("end_room"): return
+	if room == null:
+		var w: AudioStreamWAV = g.sfx.lib.end_room.duplicate()
+		w.loop_mode = AudioStreamWAV.LOOP_FORWARD
+		w.loop_end = int(w.get_length() * w.mix_rate)
+		room = AudioStreamPlayer.new()
+		room.stream = w
+		if AudioServer.get_bus_index("Effects") >= 0: room.bus = "Effects"
+		room.volume_db = -80.0
+		g.add_child(room)
+		room.play()
+	room.volume_db = linear_to_db(maxf(0.0001, 0.15 * k))
 
 # ---------------------------------------------------------------- drawing: ci is the game, or the window round it
 func _sub(ci: CanvasItem, l: Array, t: float, mid: Vector2, px: float, k: float, room: float = 1e9) -> void:
@@ -144,22 +172,18 @@ func draw_flight() -> void:
 	_sub(g, cur, cur_t, Vector2(g.W, 2.0 * FLIGHT_Y.get(cur[0], 300.0)), 42.0, 1.0, g.W * 2.0 - 60.0)
 	g.draw_set_transform(Vector2.ZERO)
 
-# black, a low red light that comes and goes with the heart. r: the whole picture; one: a 1080th of its height
+# r: the whole picture; one: a 1080th of its height
 func draw_scene(ci: CanvasItem, r: Rect2) -> void:
 	if not on(): return
 	var one := r.size.y / 1080.0
 	ci.draw_rect(r, Color.BLACK)
-	var c := r.position + r.size / 2.0
-	var k := 0.35 + 0.65 * beat_k()
 	var line: Array = sc[sc_i]
-	# only the light and the heartbeat; on the last silence, when she has no answer, the light goes out
-	var out := smoothstep(1.2, 3.0, sc_t) if sc_i == sc.size() - 1 and sc_id == "hangar" else 0.0
-	var gr := 420.0 * one
 	if sc_id == "open":
 		if opening == null: opening = load("res://scripts/opening.gd").new()
 		opening.draw(ci, r, sc_i, sc_all, sc_t, glow_k())
-	else: ci.draw_texture_rect(g._soft_t(96, false), Rect2(c - Vector2(gr, gr + 60.0 * one), Vector2(gr, gr) * 2.0), false, Color(0.62, 0.05, 0.07, 0.6 * k * (1.0 - out)))
-	_sub(ci, line, sc_t, Vector2(c.x, r.position.y + r.size.y * (0.90 if sc_id == "open" else 0.80)), 46.0 * one, 1.0)
+	elif sc_id == "ending":
+		ending.draw(ci, r, sc_i, sc_all, sc_t, ending.length(sc_i, sc), glow_k() if sc_i >= ending.HEART else 0.0)
+	_sub(ci, line, sc_t, Vector2(r.position.x + r.size.x / 2.0, r.position.y + r.size.y * (0.51 if line[0] == "pay" else 0.90)), 46.0 * one, 1.0, r.size.x * 0.94)
 	if sc_all < 5.0: _hint(ci, r, one)
 
 func _hint(ci: CanvasItem, r: Rect2, one: float) -> void:

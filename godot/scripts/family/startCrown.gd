@@ -442,7 +442,7 @@ func _dying(dt: float) -> void:
 		g.hush_song = true
 		g.radio.heart = true
 		g.radio.beat_t = -1.6
-		st.later(2.6, func(): g.radio.say("kill"))
+		if g.ending_film(): g.radio.ready_ending()
 		g.start_victory(e.x, e.y, ft)   # the Hunter dives through the wreck and corkscrews away, then the results
 		# the halves still fall for a moment: a stand-in that only draws them
 		var ghost = g.new_foe("bio_adm2_hull", e.x, e.y, 1.0, 0)

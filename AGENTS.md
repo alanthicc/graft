@@ -24,7 +24,7 @@ is frozen as the reference for settled rules and numbers.
   background, `sfx.gd` sound, `weapons.gd` the six guns (SPREAD, TALON, SEEKER, SHEAR, PEARL, HOLLOW (display name; internal id `leech`); the twin
   base shot plus a graft-tier array each), `menus.gd` title, hangar weapon select, pause (incl. BOUNTIES page), options, per-weapon
   top ten, `bounties.gd` bounty stars/progress, `vfx.gd` effects, `pickups.gd` pickups, `radio.gd` the radio lines, heartbeat
-  and black scenes (words in `data/radio.json`; film one with `--scene=open|hangar`). `--pulse` + `tools/agent/pulse.py` print a run's rhythm. `data/timeline.json` is the stage (exported from TL2B), `art/manifest.json` the sizes.
+  and black scenes (words in `data/radio.json`; film one with `--scene=open|ending`). `--pulse` + `tools/agent/pulse.py` print a run's rhythm. `data/timeline.json` is the stage (exported from TL2B), `art/manifest.json` the sizes.
 - The new stages: `scripts/courses/` (lantern, swallow, ebb, heart; shared tools in `course.gd`). `--tour` flies all five, `--course=ID` one,
   `--craft=N` one encounter, `--craft=6` that stage's boss by itself (not ebb).
 - Run modes after `--`: `--test`, `--bot --seed=N --secs=S`, `--gun=0..5` picks a gun (bot/fixtures default
