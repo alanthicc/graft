@@ -1014,7 +1014,7 @@ func _econ_report() -> Dictionary:
 	var th := []
 	for h in e.throws:
 		th.append({"t": h.t, "n": h.plates, "h": snappedf(h.h, 0.001), "m": snappedf(h.sick, 0.01), "all": h.all, "og": h.og,
-			"cl": int(h.get("cl", 0)), "k": h.n, "b": h.wiped, "home": (-1 if int(h.get("home", 0)) >= 1 << 20 else int(h.get("home", 0))), "pay": int(h.paid)})
+			"cl": int(h.get("cl", 0)), "k": h.n, "b": h.wiped, "home": (-1 if int(h.get("home", 0)) >= 1 << 20 else int(h.get("home", 0))), "pay": int(h.paid), "d": snappedf(float(h.get("dare", 0.0)), 0.01)})
 	r["throws"] = th
 	r["n_throws"] = th.size()
 	return r
@@ -1385,6 +1385,7 @@ func _big_clear(n: int, hv: Dictionary) -> int:
 	stats["clear_best"] = maxi(int(stats.get("clear_best", 0)), a + n)
 	var got := add_score(ONE_STEP * units * hv.sick)
 	_ec("s_throw", got)
+	if float(hv.get("dare", 0.0)) > 0.0: _ec("dare_pay", got * hv.dare / hv.sick)
 	hv["one_paid"] = int(hv.get("one_paid", 0)) + got
 	stats["clear_pay"] = maxi(int(stats.get("clear_pay", 0)), int(hv.one_paid))
 	return got
@@ -1463,7 +1464,14 @@ var FV := {"graft": 0.025,             # sickness per graft (a laser's edge too)
 	"ext2": 3000000.0,
 	"ext3": 6000000.0,
 	"red_scale": 0.0,                    # 1 = a red cuts max(2, ceil(plates / 8)) in place of FV.cut, so it costs a share of what you carry
-	"boss_mult": 0.0}                    # 1 = a boss's time bonus and a clean attack's bonus are paid times the Fever of the moment
+	"boss_mult": 0.0,                    # 1 = a boss's time bonus and a clean attack's bonus are paid times the Fever of the moment
+	# THE DARE (economy swarm, designer A, Dec 27; off unless --fv=preset:dare or dare:1). Hold a FULL shell and the Fever's
+	# worth climbs past x6 while the storm is on; any throw cashes it, a red that cuts you or a death loses it
+	"dare": 0.0,                         # 1 = on
+	"dare_rate": 0.5,                    # x added per second held full in a thick storm
+	"dare_storm": 60.0,                  # bullets on screen for the whole rate; thinner storms climb slower, an empty screen not at all
+	"dare_max": 6.0,                     # the most it adds: x6 becomes x12 after 12 s
+	"dare_red": 0.5}                     # a red shaved close while daring adds this at once
 var fv_band := [[0.0, 0], [0.0, 0], [0.0, 0]]      # seconds alive and deaths in each third of the bar, for the bot's report
 const SHAVE_R := 9.0
 const RED_SHAVE := 5.2                 # px from dying: a red this near pays (a small one 9 px from the heart, as SHAVE_R)
@@ -1488,7 +1496,29 @@ func heat_floor() -> float: return floorf(strain) * STRAIN_K if fever_on else 0.
 
 func fever_band() -> int: return 0 if not fever_on or heat < FV.echo_at else (1 if heat < 0.66 else 2)
 
-func fever_mult() -> float: return 1.0 + (FV.top - 1.0) * pow(heat, FV.pow)
+func fever_mult() -> float: return 1.0 + (FV.top - 1.0) * pow(heat, FV.pow) + dare
+
+# THE DARE: what holding a full shell adds to the Fever's worth (0 unless FV.dare). It climbs only while the shell is full and the
+# storm is on, rings a step at each whole x, and is spent by the next throw. Lose a plate or the ship and it is gone
+var dare := 0.0
+func _dare_tick(dt: float) -> void:
+	if FV.dare <= 0.0: return
+	if not alive or plate_count() < 36:
+		if dare > 0.0: _ec("dare_lost", dare); _ec("dare_lost_n")
+		dare = 0.0
+		return
+	_dare_add(FV.dare_rate * minf(1.0, shots.size() / FV.dare_storm) * dt)
+	_ec("t_dare", dt)
+
+func _dare_add(q: float) -> void:
+	var was := floorf(dare)
+	dare = minf(FV.dare_max, dare + q)
+	if econ != null: econ["dare_peak"] = maxf(float(econ.get("dare_peak", 0.0)), dare)
+	if floorf(dare) > was:      # a step: the cue's two notes, a step higher each x (a placeholder sound until Dec 29)
+		var base: float = pow(2.0, floorf(dare) * 2.0 / 12.0)
+		sfx.play("bio_medal0", 0.5, 0.0, base)
+		stage.later(0.09, func(): sfx.play("bio_medal0", 0.65, 0.0, base * 1.5))
+		rumble(0.3, 0.15, 0.05)
 
 
 # the payout counts up over the ship from the moment you let go, while the plates are still landing. It used to appear when the last one
@@ -1538,6 +1568,7 @@ func _fever_cue() -> void:
 func _fever_tick(dt: float) -> void:
 	_fever_tally()
 	_fever_cue()
+	_dare_tick(dt)
 	if FV.has("hold"): heat = FV.hold      # pictures only
 	if alive: fv_band[mini(2, int(heat * 3.0))][0] += dt
 	if econ != null and alive: _ec("t_alive", dt); _ec("t_heat90", dt if heat >= 0.9 else 0.0); _ec("t_full", dt if plate_count() == 36 else 0.0); _ec("heat_dt", heat * dt)
@@ -1599,6 +1630,9 @@ func _fv_preset(nm: String) -> void:
 		for kv in [["per_plate", 1.0], ["plate_heat", 0.0278], ["core_heat", 1.0], ["passive_cap", 2.0], ["ext1", 2000000.0],
 				["ext2", 6000000.0], ["ext3", 12000000.0], ["red_scale", 1.0], ["boss_mult", 1.0]]:
 			FV[kv[0]] = kv[1]
+	elif nm == "dare":      # THE DARE (designer A): Fever by the plate (a full shell is the whole bar, a graze that adds none adds nothing), then the climb
+		for kv in [["per_plate", 1.0], ["plate_heat", 1.0 / 36.0], ["core_heat", 1.0], ["dare", 1.0]]:
+			FV[kv[0]] = kv[1]
 	else: push_warning("no --fv preset called " + nm)
 
 # a red shaved close, once for each bullet, as it starts to leave: Fever and nothing else. No plate, no blade's ring: it burns
@@ -1606,6 +1640,7 @@ func _red_shave(b) -> void:
 	b.burnt = true
 	_ec("heat_red", minf(1.0, heat + FV.red) - heat)
 	heat = minf(1.0, heat + FV.red)
+	if FV.dare > 0.0 and plate_count() == 36: _dare_add(FV.dare_red); _ec("dare_red")
 	stats["red_shaves"] = int(stats.get("red_shaves", 0)) + 1
 	scrape.brand(b)
 	rumble(0.3, 0.4, 0.14)             # a soft, longer shove, where pink is a hard short knock
@@ -1655,7 +1690,7 @@ var _hv = null                         # the throw whose plate is landing now
 var hv_log: Array = []                 # kills@time per throw, for the bot's report
 
 func _hv_new(full: int) -> Dictionary:
-	return {"n": 0, "paid": 0, "x": pos.x, "y": pos.y, "full": full, "left": 0, "sick": fever_mult() if fever_on else 1.0, "wiped": 0, "plates": 0, "h": heat, "base": 0.0, "wipe": 0.0, "k16": 0.0, "k8": 0.0, "k4": 0.0}
+	return {"n": 0, "paid": 0, "x": pos.x, "y": pos.y, "full": full, "left": 0, "sick": fever_mult() if fever_on else 1.0, "dare": dare, "wiped": 0, "plates": 0, "h": heat, "base": 0.0, "wipe": 0.0, "k16": 0.0, "k8": 0.0, "k4": 0.0}
 
 func _hv_kill(f: Foe, paid: int) -> void:
 	if fever_on: paid += _big_clear(ONE_KILL, _hv)
@@ -2042,6 +2077,7 @@ func release(all: bool) -> void:
 	if fever_on:
 		one_hv = hv
 		chain = 0
+		if dare > 0.0: _ec("dare_banked", dare); _ec("dare_banked_n"); dare = 0.0      # the throw took it: spent, not lost
 	chain_t = CHAIN_TIME
 	var value := 0.0
 	for g in list:
@@ -3344,6 +3380,26 @@ func _econ_trial() -> void:
 	FV.boss_mult = 1.0
 	_check("trial boss_mult: a boss bonus times the Fever of the moment (%d, %d)" % [b0, _boss_pay(20000)], b0 == 20000 and _boss_pay(20000) == 120000)
 	# the preset turns them all on
+	# THE DARE: a full shell in a thick storm climbs dare_rate a second, a storm half as thick half as fast, an empty screen not at all;
+	# the throw is paid with it and spends it; a cut loses it; switched off it never moves
+	var dr := []
+	shell.call(36, 1.0); _dare_tick(2.0); dr.append(dare)
+	FV = fv0.duplicate(); _fv_preset("dare")
+	shell.call(36, 1.0); _dare_tick(2.0); dr.append(dare)
+	for i in int(FV.dare_storm): fire(20.0 + i * 5.0, 120.0, -PI / 2.0, 1.0, false, 0)
+	_dare_tick(2.0); dr.append(dare)
+	shots.resize(int(FV.dare_storm) / 2); _dare_tick(2.0); dr.append(dare)
+	var fm := fever_mult()
+	release(true)
+	var spent := [snappedf(one_hv.sick, 0.001), dare]
+	shell.call(36, 1.0)
+	for i in int(FV.dare_storm): fire(20.0 + i * 5.0, 120.0, -PI / 2.0, 1.0, false, 0)
+	_dare_tick(30.0); dr.append(dare)
+	break_plate(2, 0); _dare_tick(STEP); dr.append(dare)
+	_check("trial dare: none switched off or with no storm, 1 then 1.5, x7.5 thrown and spent, capped, cut loses it (%s %.2f %s)" % [dr, fm, spent],
+		dr == [0.0, 0.0, 2.0 * FV.dare_rate, 3.0 * FV.dare_rate, FV.dare_max, 0.0] and absf(fm - (FV.top + 1.5)) < 0.001 and spent == [snappedf(FV.top + 1.5, 0.001), 0.0])
+	FV = fv0.duplicate(); _fv_preset("dare")
+	_check("trial preset dare: Fever by the plate, a whole bar for a whole shell", FV.per_plate == 1.0 and absf(FV.plate_heat * 36.0 - 1.0) < 0.0001 and FV.dare == 1.0)
 	FV = fv0.duplicate(); _fv_preset("econ1")
 	_check("trial preset econ1 turns on every switch", FV.per_plate == 1.0 and FV.passive_cap == 2.0 and FV.ext3 == 12000000.0 and FV.red_scale == 1.0 and FV.boss_mult == 1.0)
 	FV = fv0
@@ -3364,7 +3420,7 @@ func _reset() -> void:
 	dim = 0.0; shake = 0.0; boss = null; plate = {}
 	for i in 3: rings[i].fill(null)
 	pos = START; alive = true; inv = 0.0; enter_t = 0.0; lives = LIVES; score = 0; extra_i = 0; chain = 0; streak = 0
-	heat = 0.0; strain = 0.0; fv_live.clear(); cue_n = 0; homing.clear(); stage.sour_n = 0; shell_k = 1.0; stage.enabled = false
+	heat = 0.0; strain = 0.0; dare = 0.0; fv_live.clear(); cue_n = 0; homing.clear(); stage.sour_n = 0; shell_k = 1.0; stage.enabled = false
 	og_fx = {}; og_waves.clear(); og_ready = false; full_t = 0.0; victory = {}; rel_waves.clear(); guard_t = 0.0
 	rel_halos.clear(); shocks.clear(); stop_t = 0.0
 	buzz_n = 0; buzz_t = 0.0; buzz_bank = 0.0

@@ -18,7 +18,8 @@ var foc := false
 var rel_t := 0.0                       # the release key is down this much longer
 var was_alive := true
 var rel_wait := 0.0                    # no second throw before this time
-# how it spends plates, to test scoring rules: --style=tiny (any 6, at once), greedy (holds for a near-full shell), else as a person
+# how it spends plates, to test scoring rules: --style=tiny (any 6, at once), greedy (holds for a near-full shell), dare (holds full to the
+# dare's top or 12 s), else as a person
 var style := ""
 # --who: a kind of player. [skill, how much a graft tempts it, plates it wants before a throw, enemies it wants in front of it,
 # how much danger makes it throw to live (lower = sooner)]. pat plays by Pat's own words (Dec 22 6:53 PM): when he cannot dodge it,
@@ -296,6 +297,12 @@ func _throw(n: int, crowd: int, danger: float) -> void:
 			rel_t = g.HOLD_ALL + 0.08
 			rel_wait = g.t + 1.0
 			log_n.throws.append("%d/%d" % [n, crowd])
+		return
+	if style == "dare":      # test (economy swarm): fills, holds a full shell at the top, and lets go only at the dare's top or after 12 s
+		if n < 36 or not ((g.FV.dare > 0.0 and g.dare >= g.FV.dare_max - 0.01) or g.full_t >= 12.0): return
+		rel_t = g.HOLD_ALL + 0.08
+		rel_wait = g.t + 1.0
+		log_n.throws.append("%d/%d" % [n, crowd])
 		return
 	if style == "tiny" and n >= 6:
 		rel_t = 0.05
