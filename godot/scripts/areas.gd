@@ -8,6 +8,7 @@ var tint := OS.get_cmdline_user_args().has("--areacolor")      # the colours are
 var vp: SubViewport
 var rect: TextureRect
 var node: Node2D
+var skim                               # the race over the storm, between node and the streaks
 var a := 0.0                           # where we are now: 0 orbit, 1 inside, 2 dawn (between two while it turns)
 var force := -1.0                      # --area=N: test, hold one area
 const AREAS := [
@@ -43,6 +44,8 @@ func _init(game) -> void:
 	node.scale = Vector2(2, 2)
 	node.draw.connect(_paint)
 	vp.add_child(node)
+	skim = load("res://scripts/skim.gd").new(g, vp)
+	g.bg.skim = skim
 	g.add_child(vp)
 	rect = TextureRect.new()
 	rect.texture = vp.get_texture()
@@ -74,6 +77,7 @@ func tick(dt: float) -> void:
 	if force >= 0.0 or g.t < 0.2: a = w
 	a = move_toward(a, w, dt * rate)
 	node.queue_redraw()
+	skim.over.queue_redraw()
 	var i := mini(1, int(floor(a)))
 	var k := smoothstep(0.0, 1.0, a - i)
 	var A: Dictionary = AREAS[i]

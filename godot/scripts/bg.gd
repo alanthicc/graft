@@ -2,10 +2,10 @@ extends RefCounted
 # The High Orbit background (HTML drawOrbit in 16b-deep-bg.js, 16b2-bio-planet.js).
 # Far to near: deep space, a few twinkling stars, the infected planet (20 Blender
 # steps across 200 s that crossfade as it turns and grows), the tether spine
-# (28 s to 84 s, 7 cut sizes that step nearer), satellites drifting down, dust
-# streaks, and close debris rushing past. Everything stays well under the bullets'
+# (28 s to 84 s, 7 cut sizes that step nearer) and dust streaks. The satellites and
+# the close debris are gone (Pat, Dec 27: "remove the random debris that was floating around"). Everything stays well under the bullets'
 # brightness. The whole layer slides with the side pan at half speed; the tether
-# and satellites a quarter more, the near debris the full pan.
+# a quarter more.
 # When the Ossuary falls, its burnt wreck sinks toward the planet through 5 sizes made
 # at art size (16b5-bio-wreck.js), and two seconds on the moon's eclipse limb crosses
 # the planet while settlement lights flare and some go dark for good (16b2).
@@ -20,10 +20,6 @@ const PL_T := 200.0
 const TETH_IN := 28.0
 const TETH_OUT := 84.0
 const TETH_NEAR := 89.0
-const SAT_SLOT := 13.0
-const DEB_N := 24
-const DEB_SLOT := 1.1
-const DEB_F := 24
 # per tether step: size, copy step x, y, centre x, y (art px), from 16b4-teth-steps.js
 const TETH_Z := [[0.800, -57.341, 248.371, 79.00, 136.50], [0.850, -60.925, 263.894, 84.00, 145.00],
 	[0.900, -64.509, 279.418, 89.00, 153.50], [0.950, -68.092, 294.941, 94.00, 162.00],
@@ -107,17 +103,25 @@ func _cities(x: float, k: float) -> void:
 		var at := (Vector2(now.x, now.y) + Vector2(v.x, v.y) * now.z - size / 2.0).round()
 		_night_mesh(_tex(t[0]), x, at, size, Vector2i(6, 6), Color(CITY * 0.88, 0.0), Color(CITY * 0.88, 1.0), 12.0)
 
-func _air(ox: float, k: float) -> void:
+var limb := Vector3.ZERO                 # the planet's edge on screen: middle x, y, radius
+var skim = null                         # the race over the storm (skim.gd), when there is a screen to draw on
+
+func _limb(ox: float, k: float) -> Vector3:
 	var i := mini(PL_N - 2, int(k))
 	var a: Array = PL_LIMB[i]
 	var b: Array = PL_LIMB[i + 1]
-	var c := Vector2(lerpf(a[0], b[0], k - i) + ox - 45.0, lerpf(a[1], b[1], k - i))
-	var r := lerpf(a[2], b[2], k - i)
-	var col: Color = AIR[-1][1]
+	return Vector3(lerpf(a[0], b[0], k - i) + ox - 45.0, lerpf(a[1], b[1], k - i), lerpf(a[2], b[2], k - i))
+
+func air_now() -> Color:
 	for j in range(AIR.size() - 1):
 		if geo_t < AIR[j + 1][0]:
-			col = AIR[j][1].lerp(AIR[j + 1][1], clampf((geo_t - AIR[j][0]) / (AIR[j + 1][0] - AIR[j][0]), 0.0, 1.0))
-			break
+			return AIR[j][1].lerp(AIR[j + 1][1], clampf((geo_t - AIR[j][0]) / (AIR[j + 1][0] - AIR[j][0]), 0.0, 1.0))
+	return AIR[-1][1]
+
+func _air(edge: Vector3) -> void:
+	var c := Vector2(edge.x, edge.y)
+	var r := edge.z
+	var col := air_now()
 	var pts := PackedVector2Array()
 	var cols := PackedColorArray()
 	var idx := PackedInt32Array()
@@ -205,6 +209,9 @@ func tick(dt: float) -> void:
 		tr_teth += dt * 210.0 * tk
 		vt *= 1.0 + 0.5 * tk
 		if tr_t > TR_WAIT + TR_LEN: tr_t = -1.0
+	if skim != null:
+		skim.tick(dt)
+		vt *= 1.0 + 1.2 * skim.u
 	scroll_v += (vt - scroll_v) * minf(1.0, dt * (1.6 if g.boss != null or rush > 0.0 else 0.55))
 	scroll += scroll_v * dt
 	# the geography clock: never behind the stage, creeping on while the stage waits; a restart starts it over
@@ -283,16 +290,25 @@ func draw(pan: float) -> void:
 		_planet("bio_pl_%02d" % pi, ox - 45, 1.0)
 		if pf > 0.01: _planet("bio_pl_%02d" % (pi + 1), ox - 45, pf)
 		_cities(ox - 45, k)
-		_air(ox, k)
+		limb = _limb(ox, k)
+		if skim == null: _air(limb)
+		else: skim.show_it(limb, air_now())
 	else:
 		_blit("bio_pl_%02d" % pi, ox - 45, 0)
 		if pf > 0.01: _blit("bio_pl_%02d" % (pi + 1), ox - 45, 0, pf)
 	if not sc.is_empty(): cv.draw_set_transform(Vector2.ZERO)
 	_eclipse(ox, bt)
-	_wreck(ox - pan * 0.25, bt)
+	if skim == null: _wreck(ox - pan * 0.25, bt)
 	_mid_layers(ox, pan, bt, geo(), beat())
+	if skim == null: _streaks(ox)
+
+# what lies over the storm: the ring of air, the falling wreck, the streaks
+func draw_over(on: Node2D, pan: float) -> void:
+	cv = on
+	var ox: float = -roundf(pan * 0.5)
+	if skim.here(): _air(skim.disc(limb))
+	_wreck(ox - pan * 0.25, g.t)
 	_streaks(ox)
-	_near(ox, pan, bt)
 
 # ---------------------------------------------------------------- eclipse and settlement lights
 
@@ -430,7 +446,7 @@ func _wreck(nx: float, bt: float) -> void:
 	# it sinks down and toward the middle, slowing as it goes
 	var u := 1.0 - pow(1.0 - minf(1.0, a / WRECK_LEN), 2.0)
 	var cx: float = nx + wreck.x + (180.0 - wreck.x) * 0.4 * u
-	var cy: float = wreck.y + 34.0 + 230.0 * u
+	var cy: float = wreck.y + 34.0 + 230.0 * u + (0.0 if skim == null else 1500.0 * skim.u * skim.u)      # we race on, it stays behind
 	var fade := (a / 0.4 if a < 0.4 else 1.0) * ((WRECK_LEN - a) / 5.0 if a > WRECK_LEN - 5.0 else 1.0)
 	# burnt dark: the shape and a trace of its light, far under the bullets
 	for pass_i in 2:
@@ -450,10 +466,11 @@ func _wreck(nx: float, bt: float) -> void:
 
 func _mid_layers(ox: float, pan: float, bt: float, gt: float, sb: float) -> void:
 	var H: float = g.H
-	if spine and _tex("bio_tz00") != null and sb > TETH_IN and sb < TETH_OUT + 5.0:
+	if spine and _tex("bio_tz00") != null and sb > TETH_IN and sb < (TETH_OUT + 5.0 if skim == null or not skim.here() else skim.OUT - 10.0):
 		var slide := 0.0
 		if sb < TETH_IN + 5.0: slide = 1.0 - pl_ease((sb - TETH_IN) / 5.0)
 		elif sb > TETH_OUT: slide = pl_ease((sb - TETH_OUT) / 5.0)
+		if skim != null: slide = maxf(slide, pl_ease(skim.u * 1.4))      # it goes as the storm comes
 		var n := TETH_Z.size()
 		var kk := clampf((gt - TETH_IN) / (TETH_NEAR - TETH_IN), 0.0, 1.0) * (n - 1)
 		var zi := mini(n - 2, int(floor(kk)))
@@ -474,22 +491,6 @@ func _mid_layers(ox: float, pan: float, bt: float, gt: float, sb: float) -> void
 				var cy: float = H / 2.0 + (c + fr) * z[2]
 				if cy - z[4] > H or cy + th - z[4] < 0.0: continue
 				_blit(key, cx - z[3], cy - z[4], al)
-	# satellites now and then, not on a beat
-	var nx := ox - pan * 0.25
-	var s0 := int(floor(bt / SAT_SLOT))
-	for s in range(s0 - 1, s0 + 1):
-		if s < 1 or hash01(s * 3.7) < 0.25: continue
-		var key := "bio_sat%d" % int(floor(hash01(s * 1.9) * 4.0))
-		if _tex(key) == null: continue
-		var sw: float = g.dims[key].w
-		var sh: float = g.dims[key].h
-		var age := bt - s * SAT_SLOT
-		var teth_up := s * SAT_SLOT > TETH_IN - 4.0 and s * SAT_SLOT < TETH_OUT + 4.0
-		var x0 := (200.0 + hash01(s * 5.1) * 150.0) if teth_up else (-30.0 + hash01(s * 5.1) * 360.0)
-		var y := age * 52.0 - sh
-		var x := x0 + (hash01(s * 8.3) - 0.5) * 30.0 * age / SAT_SLOT
-		if y > H: continue
-		_blit(key, nx + x - sw / 2.0, y)
 
 func _streaks(ox: float) -> void:
 	# dust streaks between far space and the ships, so the speed reads; kept dim
@@ -502,46 +503,3 @@ func _streaks(ox: float) -> void:
 		c.a = (0.07 + 0.08 * sl) if d.near else (0.06 + 0.06 * sl)
 		c.a += 0.07 * clampf((scroll_v - 420.0) / 900.0, 0.0, 1.0)
 		cv.draw_rect(Rect2(round(ox + d.x), round(y - ln), 1, round(ln)), c)
-
-func _near(ox: float, pan: float, bt: float) -> void:
-	# close debris rushing past: one or two at a time, behind every ship and bullet
-	var nx := ox - pan * 0.5
-	var W: float = g.W
-	var H: float = g.H
-	var s0 := int(floor(bt / DEB_SLOT))
-	for s in range(s0 - 4, s0 + 1):
-		if s < 2 or hash01(s * 2.3 + 7.0) < 0.35: continue
-		var idn := "bio_deb%02d" % int(floor(hash01(s * 4.1) * DEB_N))
-		if _tex(idn) == null: continue
-		var age := bt - s * DEB_SLOT
-		var v := 230.0 + hash01(s * 6.7) * 170.0
-		var side := hash01(s * 1.7) < 0.22
-		var x: float
-		var y: float
-		var vx: float
-		var vy: float
-		if side:
-			var dir := 1.0 if hash01(s * 5.9) < 0.5 else -1.0
-			var a := 0.15 + hash01(s * 7.7) * 0.35
-			vx = dir * v * cos(a)
-			vy = v * sin(a)
-			x = (-100.0 if dir > 0.0 else W + 100.0) + vx * age
-			y = -40.0 + hash01(s * 9.3) * 360.0 + vy * age
-		else:
-			var a2 := (hash01(s * 5.9) - 0.5) * 1.4
-			vx = v * sin(a2)
-			vy = v * cos(a2)
-			x = -60.0 + hash01(s * 9.3) * 480.0 - vx * 0.6 + vx * age
-			y = -60.0 + vy * age
-		if y > H + 80.0 or x < -200.0 or x > W + 200.0: continue
-		var tumbles := _tex(idn + "r1") != null
-		var spin := 0.0
-		if tumbles and hash01(s * 8.1) >= 0.2:
-			spin = (-1.0 if hash01(s * 3.9) < 0.5 else 1.0) * (0.25 + hash01(s * 6.1) * 0.4)
-		var fi := 0
-		if tumbles: fi = posmod(int(floor((hash01(s * 2.9) + spin * age) * DEB_F)), DEB_F)
-		var key := idn + ("r%d" % fi if fi > 0 else "")
-		if _tex(key) == null: key = idn
-		var w: float = g.dims[key].w
-		var h: float = g.dims[key].h
-		_blit(key, nx + x - w / 2.0, y - h / 2.0, 1.0, hash01(s * 3.3) >= 0.5)
