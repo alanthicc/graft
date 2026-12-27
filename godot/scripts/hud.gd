@@ -23,6 +23,17 @@ var jp: Font = load("res://art/ui/dela.ttf")
 var ship: Texture2D = load("res://art/ui/hunter_mark.png")      # the Hunter from above, flat
 var pit: Texture2D = load("res://art/ui/front/wren_cockpit.webp")                 # Wren in his seat
 var pit_lit: Texture2D = load("res://art/ui/front/wren_cockpit_screens.webp")     # only the screens round him, lit up
+# his other faces: the same picture round the head only. The crack in the glass belongs to a lost ship
+var faces := {"grit": load("res://art/ui/front/wren_cockpit_grit.webp"), "hit": load("res://art/ui/front/wren_cockpit_hit.webp"), "after_hit": load("res://art/ui/front/wren_cockpit_after_hit.webp"),
+	"fever": load("res://art/ui/front/wren_cockpit_fever.webp"), "after": load("res://art/ui/front/wren_cockpit_after.webp")}
+const FACE_AT := Vector2(360, 160)      # where that part sits in the picture
+var face := ""                          # "" is the calm one
+var face_was := ""
+var face_t := 9.0
+var spent := 0.0                        # he lets go: after a boss, or a big fever thrown
+var lost_t := 9.0                       # since a ship was lost
+var _hot := false
+var _duel := false
 var lean := 0.0                         # how far the turn pushes him, -1..1
 var _px := 0.0
 var grain: Texture2D = load("res://art/ui/grain.png")
@@ -87,6 +98,7 @@ func step(dt: float) -> void:
 	_step_plates(dt)
 	_step_score(dt)
 	_step_fever(dt)
+	_step_face(dt, g.boss != null and not g.boss.gone and not g.boss.d.get("bare", false))
 	var fighting: bool = g.boss != null and not g.boss.gone and not g.boss.d.get("bare", false)
 	boss_in = move_toward(boss_in, 1.0, dt / 0.6) if fighting else 0.0
 	var bar: float = g.boss.d.get("bar", 0.0) if fighting else 1.0
@@ -108,6 +120,7 @@ func step(dt: float) -> void:
 	_chain = g.chain
 	if g.lives < _lives:
 		hit_t = 0.5
+		lost_t = 0.0
 		grit_t = 2.4
 		ship_t = 0.0
 	elif g.lives > _lives and playing(): ship_in = 0.0
@@ -136,6 +149,27 @@ func _step_plates(dt: float) -> void:
 			elif seat.has(key):
 				seat.erase(key)
 				if off.size() < 40: off.append([ri, si, 0.0])
+
+# which face he has, most urgent first
+func _step_face(dt: float, fighting: bool) -> void:
+	lost_t += dt
+	face_t += dt
+	spent = maxf(0.0, spent - dt)
+	var hot: bool = fv >= (36.0 if _hot else 40.0)
+	if _hot and not hot and fv < 20.0: spent = 2.2
+	elif _duel and not fighting and g.alive: spent = 4.0
+	_hot = hot
+	_duel = fighting
+	var want := ""
+	if not g.alive or lost_t < 0.9: want = "hit"
+	elif lost_t < 3.4: want = "after_hit"
+	elif hot: want = "fever"
+	elif spent > 0.0: want = "after"
+	elif g.plate_count() >= 30 or fv >= (26.0 if face == "grit" else 30.0): want = "grit"
+	if want != face and (face_t > 0.35 or want == "hit"):      # never a flutter
+		face_was = face
+		face = want
+		face_t = 0.0
 
 func _step_score(dt: float) -> void:
 	var up: float = g.score - _score
@@ -586,22 +620,33 @@ func _cockpit(w: float) -> void:
 	var ph := pit.get_height() * u
 	var px := w - pw + 14.0 - lean * 9.0 + sin(hit_t * 90.0) * 18.0 * hit_t
 	var py := 756.0 - 62.0 * pw / 640.0 + sin(tt * lerpf(1.7, 4.2, rough)) * 2.5 + cos(hit_t * 70.0) * 14.0 * hit_t
-	var top := [[0, 768], [w + 2.0, 738]]
-	_poly([top[0], top[1], [w + 2.0, 1080], [0, 1080]], Color("0a0709"))
+	_poly([[0, 768], [w + 2.0, 738], [w + 2.0, 1080], [0, 1080]], Color("0a0709"))
 	var lit := Color.WHITE
 	if g.front != null and g.front.who == "maro": lit = Color(0.42, 0.42, 0.42)
 	if hit_t > 0.0: lit = lit.lerp(Color(1.0, 0.34, 0.30), minf(1.0, hit_t * 2.0))
-	# the picture, cut along the block's slanted edge
-	var x1 := minf(px + pw - 1.0, w + 2.0)
-	var pts := PackedVector2Array()
-	var uvs := PackedVector2Array()
-	for q in [[px + 1.0, 768.0 - 30.0 * (px + 1.0) / w], [x1, 768.0 - 30.0 * x1 / w], [x1, minf(1080.0, py + ph - 1.0)], [px + 1.0, minf(1080.0, py + ph - 1.0)]]:
-		pts.append(_at(q[0], q[1]))
-		uvs.append(Vector2((q[0] - px) / pw, (q[1] - py) / ph))
-	ci.draw_colored_polygon(pts, lit, uvs, pit)
+	var at := Vector2(px, py)
+	_cut(pit, at, u, w, lit)
+	# from one face to the next in three frames
+	var fa := clampf(face_t / 0.1, 0.0, 1.0)
+	if face_was != "" and fa < 1.0: _cut(faces[face_was], at + FACE_AT * u, u, w, Color(lit, 1.0 if face != "" else 1.0 - fa))
+	if face != "": _cut(faces[face], at + FACE_AT * u, u, w, Color(lit, fa))
 	var fl := 0.10 + 0.08 * sin(tt * 2.3) + (0.35 if fmod(tt * 1.37, 1.0) < 0.05 else 0.0)
 	if rough > 0.0: fl += rough * 0.45 * (0.5 + 0.5 * sin(tt * 31.0) * sin(tt * 17.0))
-	ci.draw_colored_polygon(pts, Color(lit.lerp(RED, 0.6 * rough) if rough > 0.0 else lit, clampf(fl, 0.0, 0.8)), uvs, pit_lit)
+	_cut(pit_lit, at, u, w, Color(lit.lerp(RED, 0.6 * rough), clampf(fl, 0.0, 0.8)))
+
+# a picture at p, u units to its pixel, cut along the black block's slanted edge
+func _cut(tex: Texture2D, p: Vector2, u: float, w: float, c: Color) -> void:
+	var s := tex.get_size() * u
+	var a := p + Vector2(0.5, 0.5) * u
+	var b := p + s - Vector2(0.5, 0.5) * u
+	var block := PackedVector2Array([Vector2(0, 768), Vector2(w + 2.0, 738), Vector2(w + 2.0, 1080), Vector2(0, 1080)])
+	for poly in Geometry2D.intersect_polygons(PackedVector2Array([a, Vector2(b.x, a.y), b, Vector2(a.x, b.y)]), block):
+		var pts := PackedVector2Array()
+		var uvs := PackedVector2Array()
+		for q in poly:
+			pts.append(_at(q.x, q.y))
+			uvs.append((q - p) / s)
+		ci.draw_colored_polygon(pts, c, uvs, tex)
 
 func _plate(m: Vector2, dir: Vector2, sd: Vector2, q: float, c: Color) -> void:
 	var pts := []
