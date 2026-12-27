@@ -21,8 +21,10 @@ var big: Font = load("res://art/ui/anton.ttf")
 var lab: Font = load("res://art/ui/krona.ttf")
 var jp: Font = load("res://art/ui/dela.ttf")
 var ship: Texture2D = load("res://art/ui/hunter_mark.png")      # the Hunter from above, flat
-var wren: Texture2D = load("res://art/ui/front/new_wren.webp")
-var grit: Texture2D = load("res://art/ui/front/new_wren_grit.webp")
+var pit: Texture2D = load("res://art/ui/front/wren_cockpit.webp")                 # Wren in his seat
+var pit_lit: Texture2D = load("res://art/ui/front/wren_cockpit_screens.webp")     # only the screens round him, lit up
+var lean := 0.0                         # how far the turn pushes him, -1..1
+var _px := 0.0
 var grain: Texture2D = load("res://art/ui/grain.png")
 var wide := false                       # set by cabinet.gd: the side panels are up
 var show := 0.0                         # the panels' slide, 0 away to 1 in
@@ -94,6 +96,8 @@ func step(dt: float) -> void:
 	ship_in += dt
 	grit_a = move_toward(grit_a, 1.0 if grit_t > 0.0 or not g.alive else 0.0, dt / 0.09)
 	hit_t = maxf(0.0, hit_t - dt)
+	lean = lerpf(lean, clampf((g.pos.x - _px) / maxf(dt, 0.001) / 420.0, -1.0, 1.0), minf(1.0, dt * 5.0))
+	_px = g.pos.x
 	chain_k = maxf(0.0, chain_k - dt / 0.28)
 	mult_k = maxf(0.0, mult_k - dt / 0.28)
 	atk_t += dt
@@ -567,24 +571,37 @@ func _right(edge: float, w: float, e: float) -> void:
 	var gl := _gun_line("|").split("|")
 	_txt(lab, gl[0], tx, 556, 24, INK)
 	_txt(lab, gl[1], tx, 588, 19, INK)
-	_txt(lab, "Ships", x, 900, 25, INK)
+	_txt(lab, "Ships", tx, 652, 24, INK)
 	var sc := INK
 	if g.ship_t > 0.0 and int(g.ship_t * 7.0) % 2 == 0: sc = RED
-	_ships(x, 914, 1.12, maxi(g.lives, 0), sc, Color(0, 0, 0, 0))
-	# Wren feels it: he sets his jaw when the shell is nearly full, the fever is high or the ship is lost
-	var tex := wren
-	var pw := minf(372.0, w - 200.0)
-	var ph := pw * tex.get_height() / tex.get_width()
-	var jolt := Vector2(sin(hit_t * 90.0), cos(hit_t * 70.0)) * 16.0 * hit_t
-	# he breathes, quicker when it is bad; the two drawings cross in a couple of frames
-	var br := sin(tt * lerpf(1.7, 4.2, grit_a)) * 3.0
-	var at := _at(w - pw + 12.0 + jolt.x, 1080.0 - ph + 18.0 + br + jolt.y)
+	_ships(tx, 664, 1.0, maxi(g.lives, 0), sc, Color(0, 0, 0, 0))
+	_cockpit(w)
+	if hit_t > 0.0: _box(0, 0, w + 2.0, 1080, Color(RED, 0.45 * hit_t))
+
+# Wren at the controls, in a black block along the foot of the panel. The turn pushes him against it, the screens flicker, a lost ship shakes everything red
+func _cockpit(w: float) -> void:
+	var rough := maxf(grit_a, _critical())
+	var pw := clampf(w - 10.0, 560.0, 780.0)
+	var u := pw / pit.get_width()
+	var ph := pit.get_height() * u
+	var px := w - pw + 14.0 - lean * 9.0 + sin(hit_t * 90.0) * 18.0 * hit_t
+	var py := 756.0 - 62.0 * pw / 640.0 + sin(tt * lerpf(1.7, 4.2, rough)) * 2.5 + cos(hit_t * 70.0) * 14.0 * hit_t
+	var top := [[0, 768], [w + 2.0, 738]]
+	_poly([top[0], top[1], [w + 2.0, 1080], [0, 1080]], Color("0a0709"))
 	var lit := Color.WHITE
 	if g.front != null and g.front.who == "maro": lit = Color(0.42, 0.42, 0.42)
-	var inner := Rect2(Vector2(0.5, 0.5), tex.get_size() - Vector2.ONE)      # as in front.gd _pic: no line over his head
-	ci.draw_texture_rect_region(tex, Rect2(at, Vector2(pw, ph) * k), inner, lit)
-	if grit_a > 0.0: ci.draw_texture_rect_region(grit, Rect2(at, Vector2(pw, pw * grit.get_height() / grit.get_width()) * k), inner, Color(lit, grit_a))
-	if hit_t > 0.0: _box(0, 0, w + 2.0, 1080, Color(RED, 0.45 * hit_t))
+	if hit_t > 0.0: lit = lit.lerp(Color(1.0, 0.34, 0.30), minf(1.0, hit_t * 2.0))
+	# the picture, cut along the block's slanted edge
+	var x1 := minf(px + pw - 1.0, w + 2.0)
+	var pts := PackedVector2Array()
+	var uvs := PackedVector2Array()
+	for q in [[px + 1.0, 768.0 - 30.0 * (px + 1.0) / w], [x1, 768.0 - 30.0 * x1 / w], [x1, minf(1080.0, py + ph - 1.0)], [px + 1.0, minf(1080.0, py + ph - 1.0)]]:
+		pts.append(_at(q[0], q[1]))
+		uvs.append(Vector2((q[0] - px) / pw, (q[1] - py) / ph))
+	ci.draw_colored_polygon(pts, lit, uvs, pit)
+	var fl := 0.10 + 0.08 * sin(tt * 2.3) + (0.35 if fmod(tt * 1.37, 1.0) < 0.05 else 0.0)
+	if rough > 0.0: fl += rough * 0.45 * (0.5 + 0.5 * sin(tt * 31.0) * sin(tt * 17.0))
+	ci.draw_colored_polygon(pts, Color(lit.lerp(RED, 0.6 * rough) if rough > 0.0 else lit, clampf(fl, 0.0, 0.8)), uvs, pit_lit)
 
 func _plate(m: Vector2, dir: Vector2, sd: Vector2, q: float, c: Color) -> void:
 	var pts := []
