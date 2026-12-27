@@ -21,8 +21,21 @@ var big: Font = load("res://art/ui/anton.ttf")
 var lab: Font = load("res://art/ui/krona.ttf")
 var jp: Font = load("res://art/ui/dela.ttf")
 var ship: Texture2D = load("res://art/ui/hunter_mark.png")      # the Hunter from above, flat
-var wren: Texture2D = load("res://art/ui/front/new_wren.webp")
-var grit: Texture2D = load("res://art/ui/front/new_wren_grit.webp")
+var pit: Texture2D = load("res://art/ui/front/wren_cockpit.webp")                 # Wren in his seat
+var pit_lit: Texture2D = load("res://art/ui/front/wren_cockpit_screens.webp")     # only the screens round him, lit up
+# his other faces: the same picture round the head only. The crack in the glass belongs to a lost ship
+var faces := {"grit": load("res://art/ui/front/wren_cockpit_grit.webp"), "hit": load("res://art/ui/front/wren_cockpit_hit.webp"), "after_hit": load("res://art/ui/front/wren_cockpit_after_hit.webp"),
+	"fever": load("res://art/ui/front/wren_cockpit_fever.webp"), "after": load("res://art/ui/front/wren_cockpit_after.webp")}
+const FACE_AT := Vector2(360, 160)      # where that part sits in the picture
+var face := ""                          # "" is the calm one
+var face_was := ""
+var face_t := 9.0
+var spent := 0.0                        # he lets go: after a boss, or a big fever thrown
+var lost_t := 9.0                       # since a ship was lost
+var _hot := false
+var _duel := false
+var lean := 0.0                         # how far the turn pushes him, -1..1
+var _px := 0.0
 var grain: Texture2D = load("res://art/ui/grain.png")
 var wide := false                       # set by cabinet.gd: the side panels are up
 var show := 0.0                         # the panels' slide, 0 away to 1 in
@@ -85,6 +98,7 @@ func step(dt: float) -> void:
 	_step_plates(dt)
 	_step_score(dt)
 	_step_fever(dt)
+	_step_face(dt, g.boss != null and not g.boss.gone and not g.boss.d.get("bare", false))
 	var fighting: bool = g.boss != null and not g.boss.gone and not g.boss.d.get("bare", false)
 	boss_in = move_toward(boss_in, 1.0, dt / 0.6) if fighting else 0.0
 	var bar: float = g.boss.d.get("bar", 0.0) if fighting else 1.0
@@ -94,6 +108,8 @@ func step(dt: float) -> void:
 	ship_in += dt
 	grit_a = move_toward(grit_a, 1.0 if grit_t > 0.0 or not g.alive else 0.0, dt / 0.09)
 	hit_t = maxf(0.0, hit_t - dt)
+	lean = lerpf(lean, clampf((g.pos.x - _px) / maxf(dt, 0.001) / 420.0, -1.0, 1.0), minf(1.0, dt * 5.0))
+	_px = g.pos.x
 	chain_k = maxf(0.0, chain_k - dt / 0.28)
 	mult_k = maxf(0.0, mult_k - dt / 0.28)
 	atk_t += dt
@@ -104,6 +120,7 @@ func step(dt: float) -> void:
 	_chain = g.chain
 	if g.lives < _lives:
 		hit_t = 0.5
+		lost_t = 0.0
 		grit_t = 2.4
 		ship_t = 0.0
 	elif g.lives > _lives and playing(): ship_in = 0.0
@@ -132,6 +149,27 @@ func _step_plates(dt: float) -> void:
 			elif seat.has(key):
 				seat.erase(key)
 				if off.size() < 40: off.append([ri, si, 0.0])
+
+# which face he has, most urgent first
+func _step_face(dt: float, fighting: bool) -> void:
+	lost_t += dt
+	face_t += dt
+	spent = maxf(0.0, spent - dt)
+	var hot: bool = fv >= (36.0 if _hot else 40.0)
+	if _hot and not hot and fv < 20.0: spent = 2.2
+	elif _duel and not fighting and g.alive: spent = 4.0
+	_hot = hot
+	_duel = fighting
+	var want := ""
+	if not g.alive or lost_t < 0.9: want = "hit"
+	elif lost_t < 3.4: want = "after_hit"
+	elif hot: want = "fever"
+	elif spent > 0.0: want = "after"
+	elif g.plate_count() >= 30 or fv >= (26.0 if face == "grit" else 30.0): want = "grit"
+	if want != face and (face_t > 0.35 or want == "hit"):      # never a flutter
+		face_was = face
+		face = want
+		face_t = 0.0
 
 func _step_score(dt: float) -> void:
 	var up: float = g.score - _score
@@ -567,24 +605,48 @@ func _right(edge: float, w: float, e: float) -> void:
 	var gl := _gun_line("|").split("|")
 	_txt(lab, gl[0], tx, 556, 24, INK)
 	_txt(lab, gl[1], tx, 588, 19, INK)
-	_txt(lab, "Ships", x, 900, 25, INK)
+	_txt(lab, "Ships", tx, 652, 24, INK)
 	var sc := INK
 	if g.ship_t > 0.0 and int(g.ship_t * 7.0) % 2 == 0: sc = RED
-	_ships(x, 914, 1.12, maxi(g.lives, 0), sc, Color(0, 0, 0, 0))
-	# Wren feels it: he sets his jaw when the shell is nearly full, the fever is high or the ship is lost
-	var tex := wren
-	var pw := minf(372.0, w - 200.0)
-	var ph := pw * tex.get_height() / tex.get_width()
-	var jolt := Vector2(sin(hit_t * 90.0), cos(hit_t * 70.0)) * 16.0 * hit_t
-	# he breathes, quicker when it is bad; the two drawings cross in a couple of frames
-	var br := sin(tt * lerpf(1.7, 4.2, grit_a)) * 3.0
-	var at := _at(w - pw + 12.0 + jolt.x, 1080.0 - ph + 18.0 + br + jolt.y)
+	_ships(tx, 664, 1.0, maxi(g.lives, 0), sc, Color(0, 0, 0, 0))
+	_cockpit(w)
+	if hit_t > 0.0: _box(0, 0, w + 2.0, 1080, Color(RED, 0.45 * hit_t))
+
+# Wren at the controls, in a black block along the foot of the panel. The turn pushes him against it, the screens flicker, a lost ship shakes everything red
+func _cockpit(w: float) -> void:
+	var rough := maxf(grit_a, _critical())
+	var pw := clampf(w - 10.0, 560.0, 780.0)
+	var u := pw / pit.get_width()
+	var ph := pit.get_height() * u
+	var px := w - pw + 14.0 - lean * 9.0 + sin(hit_t * 90.0) * 18.0 * hit_t
+	var py := 756.0 - 62.0 * pw / 640.0 + sin(tt * lerpf(1.7, 4.2, rough)) * 2.5 + cos(hit_t * 70.0) * 14.0 * hit_t
+	_poly([[0, 768], [w + 2.0, 738], [w + 2.0, 1080], [0, 1080]], Color("0a0709"))
 	var lit := Color.WHITE
 	if g.front != null and g.front.who == "maro": lit = Color(0.42, 0.42, 0.42)
-	var inner := Rect2(Vector2(0.5, 0.5), tex.get_size() - Vector2.ONE)      # as in front.gd _pic: no line over his head
-	ci.draw_texture_rect_region(tex, Rect2(at, Vector2(pw, ph) * k), inner, lit)
-	if grit_a > 0.0: ci.draw_texture_rect_region(grit, Rect2(at, Vector2(pw, pw * grit.get_height() / grit.get_width()) * k), inner, Color(lit, grit_a))
-	if hit_t > 0.0: _box(0, 0, w + 2.0, 1080, Color(RED, 0.45 * hit_t))
+	if hit_t > 0.0: lit = lit.lerp(Color(1.0, 0.34, 0.30), minf(1.0, hit_t * 2.0))
+	var at := Vector2(px, py)
+	_cut(pit, at, u, w, lit)
+	# from one face to the next in three frames
+	var fa := clampf(face_t / 0.1, 0.0, 1.0)
+	if face_was != "" and fa < 1.0: _cut(faces[face_was], at + FACE_AT * u, u, w, Color(lit, 1.0 if face != "" else 1.0 - fa))
+	if face != "": _cut(faces[face], at + FACE_AT * u, u, w, Color(lit, fa))
+	var fl := 0.10 + 0.08 * sin(tt * 2.3) + (0.35 if fmod(tt * 1.37, 1.0) < 0.05 else 0.0)
+	if rough > 0.0: fl += rough * 0.45 * (0.5 + 0.5 * sin(tt * 31.0) * sin(tt * 17.0))
+	_cut(pit_lit, at, u, w, Color(lit.lerp(RED, 0.6 * rough), clampf(fl, 0.0, 0.8)))
+
+# a picture at p, u units to its pixel, cut along the black block's slanted edge
+func _cut(tex: Texture2D, p: Vector2, u: float, w: float, c: Color) -> void:
+	var s := tex.get_size() * u
+	var a := p + Vector2(0.5, 0.5) * u
+	var b := p + s - Vector2(0.5, 0.5) * u
+	var block := PackedVector2Array([Vector2(0, 768), Vector2(w + 2.0, 738), Vector2(w + 2.0, 1080), Vector2(0, 1080)])
+	for poly in Geometry2D.intersect_polygons(PackedVector2Array([a, Vector2(b.x, a.y), b, Vector2(a.x, b.y)]), block):
+		var pts := PackedVector2Array()
+		var uvs := PackedVector2Array()
+		for q in poly:
+			pts.append(_at(q.x, q.y))
+			uvs.append((q - p) / s)
+		ci.draw_colored_polygon(pts, c, uvs, tex)
 
 func _plate(m: Vector2, dir: Vector2, sd: Vector2, q: float, c: Color) -> void:
 	var pts := []
