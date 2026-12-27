@@ -51,6 +51,39 @@ const AIR := [[0.0, Color(0.28, 0.46, 0.60)], [18.0, Color(0.54, 0.30, 0.30)], [
 const AIR_OUT := [[-7.0, 0.0], [-2.5, 0.35], [-0.5, 1.0], [1.5, 0.92], [5.0, 0.62], [12.0, 0.36], [24.0, 0.16], [46.0, 0.0]]      # px from the edge, how strong
 const AIR_ARC := 72
 func sick() -> float: return smoothstep(8.0, 92.8, geo_t)
+
+# The land reddens with the air, but the cities on the night side stay cold (Pat, Dec 27: "i think the contrast would look better").
+# The line between day and night stands still while the planet turns under it, so the tint is a gradient over the picture, not over the land.
+const LAND_SICK := Color(1.12, 0.74, 0.68)
+const CITY := Color(1.10, 1.19, 1.28)     # takes the cream out of the painted lights, and lifts them a little
+const DUSK := [Vector2(395, 235), Vector2(150, 640)]     # that line, in the picture's own pixels
+const DUSK_W := 55.0
+const PL_GRID := Vector2i(15, 16)
+
+func _planet(key: String, x: float, a: float) -> void:
+	var tx = _tex(key)
+	if tx == null: return
+	var size := Vector2(g.dims[key].w, g.dims[key].h)
+	var night: Vector2 = (DUSK[0] - DUSK[1]).normalized().orthogonal()
+	if night.x < 0.0: night = -night
+	var day := Color.WHITE.lerp(LAND_SICK, sick())
+	var pts := PackedVector2Array()
+	var cols := PackedColorArray()
+	var uvs := PackedVector2Array()
+	var idx := PackedInt32Array()
+	var row := PL_GRID.x + 1
+	for j in PL_GRID.y + 1:
+		for i in row:
+			var uv := Vector2(i, j) / Vector2(PL_GRID)
+			var p := uv * size
+			pts.append(p + Vector2(round(x), 0))
+			uvs.append(uv)
+			cols.append(Color(day.lerp(CITY, smoothstep(0.0, DUSK_W, (p - DUSK[0]).dot(night))), a))
+			if i < PL_GRID.x and j < PL_GRID.y:
+				var v := j * row + i
+				idx.append_array(PackedInt32Array([v, v + 1, v + row, v + 1, v + row + 1, v + row]))
+	RenderingServer.canvas_item_add_triangle_array(cv.get_canvas_item(), idx, pts, cols, uvs, PackedInt32Array(), PackedFloat32Array(), tx.get_rid())
+
 func _air(ox: float, k: float) -> void:
 	var i := mini(PL_N - 2, int(k))
 	var a: Array = PL_LIMB[i]
@@ -174,12 +207,12 @@ static func _pl_frame(t: float) -> float:
 func _tex(k: String):
 	return g.tex.get(k)
 
-func _blit(k: String, x: float, y: float, a: float = 1.0, flip: bool = false, tone: Color = Color.WHITE) -> void:
+func _blit(k: String, x: float, y: float, a: float = 1.0, flip: bool = false) -> void:
 	var tx = _tex(k)
 	if tx == null: return
 	var w: float = g.dims[k].w
 	var h: float = g.dims[k].h
-	var col := Color(tone, a)
+	var col := Color(1, 1, 1, a)
 	if flip: cv.draw_texture_rect(g.flip_tex(k), Rect2(round(x), round(y), w, h), false, col)
 	else: cv.draw_texture_rect(tx, Rect2(round(x), round(y), w, h), false, col)
 
@@ -223,10 +256,13 @@ func draw(pan: float) -> void:
 		var at := Vector2(W if sc.mx else 0.0, (H if sc.my else 0.0) + sc.dy)
 		cv.draw_set_transform(at, 0.0, Vector2(-1.0 if sc.mx else 1.0, -1.0 if sc.my else 1.0))
 	var air: bool = g.course_id == "" and g.mode != "title"
-	var tone := Color.WHITE.lerp(Color(1.12, 0.74, 0.68), sick()) if air else Color.WHITE
-	_blit("bio_pl_%02d" % pi, ox - 45, 0, 1.0, false, tone)
-	if pf > 0.01: _blit("bio_pl_%02d" % (pi + 1), ox - 45, 0, pf, false, tone)
-	if air: _air(ox, k)
+	if air:
+		_planet("bio_pl_%02d" % pi, ox - 45, 1.0)
+		if pf > 0.01: _planet("bio_pl_%02d" % (pi + 1), ox - 45, pf)
+		_air(ox, k)
+	else:
+		_blit("bio_pl_%02d" % pi, ox - 45, 0)
+		if pf > 0.01: _blit("bio_pl_%02d" % (pi + 1), ox - 45, 0, pf)
 	if not sc.is_empty(): cv.draw_set_transform(Vector2.ZERO)
 	_eclipse(ox, bt)
 	_wreck(ox - pan * 0.25, bt)
