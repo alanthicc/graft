@@ -287,10 +287,13 @@ func draw(pan: float) -> void:
 		cv.draw_set_transform(at, 0.0, Vector2(-1.0 if sc.mx else 1.0, -1.0 if sc.my else 1.0))
 	var air: bool = g.course_id == "" and g.mode != "title"
 	if air:
+		var dy: float = 0.0 if skim == null else skim.pl_dy()      # after the storm we are high above it: the planet hangs low (skim.gd)
+		if dy != 0.0: cv.draw_set_transform(Vector2(0.0, dy))
 		_planet("bio_pl_%02d" % pi, ox - 45, 1.0)
 		if pf > 0.01: _planet("bio_pl_%02d" % (pi + 1), ox - 45, pf)
 		_cities(ox - 45, k)
-		limb = _limb(ox, k)
+		if dy != 0.0: cv.draw_set_transform(Vector2.ZERO)
+		limb = _limb(ox, k) + Vector3(0.0, dy, 0.0)
 		# the ring of air sits right on the planet, behind the tower and every other piece of scenery (Pat, Dec 27: "it should be in the very
 		# back"). Only while we are down in the storm does it go over the clouds, on the storm's own layer (draw_over)
 		if skim == null or skim.u <= 0.001: _air(limb)
@@ -308,7 +311,9 @@ func draw(pan: float) -> void:
 func draw_over(on: Node2D, pan: float) -> void:
 	cv = on
 	var ox: float = -roundf(pan * 0.5)
-	if skim.here() and skim.u > 0.001: _air(skim.disc(limb))
+	if skim.here() and skim.u > 0.001:
+		if not skim.under(): _air(skim.disc(limb))
+		_mid_layers(ox, pan, g.t, geo(), beat())      # the tower climbs through the clouds with us: over the storm, not under it
 	_wreck(ox - pan * 0.25, g.t)
 	_streaks(ox)
 
@@ -396,6 +401,7 @@ func _eclipse(ox: float, bt: float) -> void:
 # ---------------------------------------------------------------- the Ossuary wreck
 
 func wreck_start(x: float, y: float) -> void:
+	if skim != null: skim.ossuary_down()      # she falls, and we climb out of the air (skim.gd)
 	wreck = {"t0": g.t, "x": x, "y": y}
 	tr_t = 0.0
 	eclipse_start()
@@ -468,11 +474,10 @@ func _wreck(nx: float, bt: float) -> void:
 
 func _mid_layers(ox: float, pan: float, bt: float, gt: float, sb: float) -> void:
 	var H: float = g.H
-	if spine and _tex("bio_tz00") != null and sb > TETH_IN and sb < (TETH_OUT + 5.0 if skim == null or not skim.here() else skim.OUT - 10.0):
+	if spine and _tex("bio_tz00") != null and sb > TETH_IN and sb < TETH_OUT + 5.0:
 		var slide := 0.0
 		if sb < TETH_IN + 5.0: slide = 1.0 - pl_ease((sb - TETH_IN) / 5.0)
 		elif sb > TETH_OUT: slide = pl_ease((sb - TETH_OUT) / 5.0)
-		if skim != null: slide = maxf(slide, pl_ease(skim.u * 1.4))      # it goes as the storm comes
 		var n := TETH_Z.size()
 		var kk := clampf((gt - TETH_IN) / (TETH_NEAR - TETH_IN), 0.0, 1.0) * (n - 1)
 		var zi := mini(n - 2, int(floor(kk)))
