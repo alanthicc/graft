@@ -58,31 +58,54 @@ const LAND_SICK := Color(1.12, 0.74, 0.68)
 const CITY := Color(1.10, 1.19, 1.28)     # takes the cream out of the painted lights, and lifts them a little
 const DUSK := [Vector2(395, 235), Vector2(150, 640)]     # that line, in the picture's own pixels
 const DUSK_W := 55.0
-const PL_GRID := Vector2i(15, 16)
 
 func _planet(key: String, x: float, a: float) -> void:
-	var tx = _tex(key)
-	if tx == null: return
-	var size := Vector2(g.dims[key].w, g.dims[key].h)
-	var night: Vector2 = (DUSK[0] - DUSK[1]).normalized().orthogonal()
-	if night.x < 0.0: night = -night
+	if _tex(key) == null: return
 	var day := Color.WHITE.lerp(LAND_SICK, sick())
+	_night_mesh(_tex(key), x, Vector2.ZERO, Vector2(g.dims[key].w, g.dims[key].h), Vector2i(15, 16), Color(day, a), Color(CITY, a), 0.0)
+
+# a picture at `at` on the planet's, tinted `day` on the sunny side of that line and `night` beyond it (starting `from` pixels past it)
+func _night_mesh(tx: Texture2D, x: float, at: Vector2, size: Vector2, cells: Vector2i, day: Color, night: Color, from: float) -> void:
+	var into: Vector2 = (DUSK[0] - DUSK[1]).normalized().orthogonal()
+	if into.x < 0.0: into = -into
 	var pts := PackedVector2Array()
 	var cols := PackedColorArray()
 	var uvs := PackedVector2Array()
 	var idx := PackedInt32Array()
-	var row := PL_GRID.x + 1
-	for j in PL_GRID.y + 1:
+	var row := cells.x + 1
+	for j in cells.y + 1:
 		for i in row:
-			var uv := Vector2(i, j) / Vector2(PL_GRID)
-			var p := uv * size
+			var uv := Vector2(i, j) / Vector2(cells)
+			var p := at + uv * size
 			pts.append(p + Vector2(round(x), 0))
 			uvs.append(uv)
-			cols.append(Color(day.lerp(CITY, smoothstep(0.0, DUSK_W, (p - DUSK[0]).dot(night))), a))
-			if i < PL_GRID.x and j < PL_GRID.y:
+			cols.append(day.lerp(night, smoothstep(from, DUSK_W, (p - DUSK[0]).dot(into))))
+			if i < cells.x and j < cells.y:
 				var v := j * row + i
 				idx.append_array(PackedInt32Array([v, v + 1, v + row, v + 1, v + row + 1, v + row]))
 	RenderingServer.canvas_item_add_triangle_array(cv.get_canvas_item(), idx, pts, cols, uvs, PackedInt32Array(), PackedFloat32Array(), tx.get_rid())
+
+# Extra cities for the end of the stage (Pat, Dec 27: "few extra cities would probably be good"): the painted ones have turned out of
+# sight by the time the planet is reddest. Cut from that same paint (tools/godot/night_towns.py). They ride the turning globe (fitted to
+# its painted lights, within half a pixel) and come on as the night reaches them. Each: picture, middle x and y at the last planet picture
+const TOWNS := [["bio_pl_town0", Vector2(312, 474)], ["bio_pl_town1", Vector2(366, 408)], ["bio_pl_town2", Vector2(268, 566)]]
+const GLOBE_AXIS := Vector3(0.0, -0.30288, -0.95303)            # y down the screen, z away from us
+const GLOBE_TURN := 0.0276114                                   # per picture
+
+static func _globe(k: float) -> Vector3:                         # middle x, y and radius on picture k
+	var r := 316.551 + 6.2364 * k
+	return Vector3(225.0, 210.354 - 5.23005 * k + r, r)
+
+func _cities(x: float, k: float) -> void:
+	var last := _globe(PL_N - 1.0)
+	var now := _globe(k)
+	for t in TOWNS:
+		if _tex(t[0]) == null: continue
+		var u: Vector2 = (t[1] - Vector2(last.x, last.y)) / last.z
+		var v := Vector3(u.x, u.y, -sqrt(maxf(0.0, 1.0 - u.length_squared()))).rotated(GLOBE_AXIS, GLOBE_TURN * (k - PL_N + 1.0))
+		var size := Vector2(g.dims[t[0]].w, g.dims[t[0]].h)
+		var at := (Vector2(now.x, now.y) + Vector2(v.x, v.y) * now.z - size / 2.0).round()
+		_night_mesh(_tex(t[0]), x, at, size, Vector2i(6, 6), Color(CITY * 0.88, 0.0), Color(CITY * 0.88, 1.0), 12.0)
 
 func _air(ox: float, k: float) -> void:
 	var i := mini(PL_N - 2, int(k))
@@ -259,6 +282,7 @@ func draw(pan: float) -> void:
 	if air:
 		_planet("bio_pl_%02d" % pi, ox - 45, 1.0)
 		if pf > 0.01: _planet("bio_pl_%02d" % (pi + 1), ox - 45, pf)
+		_cities(ox - 45, k)
 		_air(ox, k)
 	else:
 		_blit("bio_pl_%02d" % pi, ox - 45, 0)
