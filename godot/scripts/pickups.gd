@@ -118,6 +118,7 @@ func _catch_core(c: Dictionary) -> void:
 	for i in CORE_GIFT:
 		if not g.add_plate(c.x, c.y, false): break
 		n += 1
+	if g.fever_on: g._graft_heat(n, false, true)      # today a core's plates bring no sickness; the per_plate trial prices them (FV.core_heat)
 	g.add_score((CORE_PTS + (0.0 if n > 0 else CORE_PTS)) * g.chain_mult())   # a full shell takes the core as g.score
 	g.spark(c.x, c.y, 20, CORE_GOLD, 200.0)
 	g.spark(g.pos.x, g.pos.y, 12, Color8(255, 215, 154), 160.0)

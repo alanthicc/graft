@@ -916,7 +916,9 @@ func _ready() -> void:
 		elif a == "--oldmenus": front = null
 		elif a.begins_with("--pilot"): pilot = preload("res://scripts/pilot.gd").new(self, float(a.substr(8)) if a.begins_with("--pilot=") else 0.75)
 		elif a.begins_with("--fv="):
-			for kv in a.substr(5).split(","): FV[kv.get_slice(":", 0)] = float(kv.get_slice(":", 1))
+			for kv in a.substr(5).split(","):
+				if kv.get_slice(":", 0) == "preset": _fv_preset(kv.get_slice(":", 1))      # first, so what follows it can still change one
+				else: FV[kv.get_slice(":", 0)] = float(kv.get_slice(":", 1))
 		elif a == "--fever":   # the default now; kept so older test commands still run
 			fever_on = true
 			harvest_on = true
@@ -1363,7 +1365,7 @@ func heat_score() -> float: return 1.0 if fever_on else 1.0 + 0.5 * heat
 func add_score(base: float) -> int:
 	var v := int(round(base * heat_score()))
 	score += v
-	while extra_i < EXTRA_AT.size() and score >= EXTRA_AT[extra_i] and show == null:
+	while extra_i < EXTRA_AT.size() and score >= _extra_at(extra_i) and show == null:
 		extra_i += 1
 		lives += 1
 		ship_t = 2.4
@@ -1372,7 +1374,8 @@ func add_score(base: float) -> int:
 
 # extra ships at 1, 3 and 6 million and no more after (Pat, Dec 4; lost in the Godot port, back Dec 22 11:09 AM). The
 # announcer says it and SHIPS lights up on the HUD; no card over the fight
-const EXTRA_AT := [1000000, 3000000, 6000000]
+const EXTRA_AT := [1000000, 3000000, 6000000]      # what FV ext1..ext3 hold unless a trial changes them
+func _extra_at(i: int) -> float: return float(FV.get("ext%d" % (i + 1), EXTRA_AT[i]))
 var extra_i := 0
 var ship_t := 0.0
 
@@ -1413,7 +1416,18 @@ var FV := {"graft": 0.025,             # sickness per graft (a laser's edge too)
 	"reach0": 26.0,                      # px: the graft ring of an empty shell (18 outside Fever) ...
 	"reach1": 14.0,                      # ... and of a full one: quick to refill after a throw, and the last plates are earned up close (Pat's adaptive ring, Dec 23)
 	"big_look": 2.0,                     # the big slow bullets' look, see _big_px
-	"reach": 7.0}                        # px the ring opens while riding
+	"reach": 7.0,                        # px the ring opens while riding
+	# THE ECONOMY TRIAL (Muse's audit, Dec 27): switches only, all off, so the game is today's until one is turned on from the
+	# command line. --fv=preset:econ1 turns on the set the audit ranks first (see _fv_preset)
+	"per_plate": 0.0,                    # 1 = Fever is gained per plate really added, not per bullet: no plate, no sickness, and the cure the same
+	"plate_heat": 0.0278,                # with per_plate: sickness per plate gained or lost (36 of them = the whole bar)
+	"core_heat": 1.0,                    # with per_plate: the share of that a graft core's plates bring (1 full, 0.5 half, 0 none). Pat's call
+	"passive_cap": 0.0,                  # > 0: a gun kill pays at most this times, and banked medals too (in place of 3). A throw keeps all of it
+	"ext1": 1000000.0,                   # the score that wins each extra ship (see EXTRA_AT)
+	"ext2": 3000000.0,
+	"ext3": 6000000.0,
+	"red_scale": 0.0,                    # 1 = a red cuts max(2, ceil(plates / 8)) in place of FV.cut, so it costs a share of what you carry
+	"boss_mult": 0.0}                    # 1 = a boss's time bonus and a clean attack's bonus are paid times the Fever of the moment
 var fv_band := [[0.0, 0], [0.0, 0], [0.0, 0]]      # seconds alive and deaths in each third of the bar, for the bot's report
 const SHAVE_R := 9.0
 const RED_SHAVE := 5.2                 # px from dying: a red this near pays (a small one 9 px from the heart, as SHAVE_R)
@@ -1508,8 +1522,9 @@ func _fever_tick(dt: float) -> void:
 				rumble(0.0, lerpf(0.10, 0.26, (heat - 0.33) / 0.67), 0.09)
 				rum_k = 0.0                 # and anything else, however light, takes over from it
 
-func _fever_graft(bx: float, by: float, close: bool, took: bool = true) -> void:
-	heat = minf(1.0, heat + FV.graft + (FV.shave if close else 0.0))
+# plates: how many this graft really added (0 on a full shell). Only the per_plate trial reads it
+func _fever_graft(bx: float, by: float, close: bool, took: bool = true, plates: int = 1) -> void:
+	_graft_heat(plates, close)
 	if not close: return
 	stats["shaves"] = int(stats.get("shaves", 0)) + 1
 	# it has to feel like another thing altogether (Pat, Dec 22 8:10 PM: "Couldnt tell the difference between a close shave or a
@@ -1519,6 +1534,35 @@ func _fever_graft(bx: float, by: float, close: bool, took: bool = true) -> void:
 		rumble(0.8, 0.45, 0.09)
 	if KILLLOG: print("SHAVE %.3f" % t)
 	shv.append([atan2(by - pos.y, bx - pos.x), t])
+
+# every bit of sickness a graft brings comes through here, so the trial below is one switch. Today a seed, a laser's edge and a plate
+# that comes home each bring FV.graft whatever they gave (a close shave FV.shave more), and a core brings none. per_plate prices it by
+# the plate instead, as the cure already is: a full shell is then the whole bar however it was filled, and a graze on a full shell or
+# an edge that adds nothing brings nothing (Muse's audit, Dec 27: those two were free sickness)
+func _graft_heat(plates: int, close: bool = false, core: bool = false) -> void:
+	if FV.per_plate > 0.0: heat = minf(1.0, heat + FV.plate_heat * plates * (FV.core_heat if core else 1.0))
+	elif not core: heat = minf(1.0, heat + FV.graft + (FV.shave if close else 0.0))
+
+# what each plate thrown or broken cures: the same rate it was bought at
+func _cure_rate() -> float: return FV.plate_heat if FV.per_plate > 0.0 else FV.cure
+
+# what a gun kill pays times, and the most a banked medal does: holding a sick shell pays, but the throw is where the money is
+func _passive(m: float) -> float: return minf(FV.passive_cap, m) if FV.passive_cap > 0.0 else m
+func _medal_cap() -> float: return FV.passive_cap if FV.passive_cap > 0.0 else 3.0
+
+# the plates a red takes: FV.cut, or with red_scale a share of the shell, so it is never half of a small one or a scratch on a full one
+func _red_cut() -> int: return maxi(2, ceili(plate_count() / 8.0)) if FV.red_scale > 0.0 else int(FV.cut)
+
+# a boss's own bonuses, times the Fever you are carrying when they are paid (boss_mult trial), so they are not lost beside a sick throw
+func _boss_pay(v: int) -> int: return int(round(v * fever_mult())) if FV.boss_mult > 0.0 and fever_on else v
+
+# --fv=preset:NAME, for trying a set of switches at once
+func _fv_preset(nm: String) -> void:
+	if nm == "econ1":      # Muse's ranked list (Dec 27): per plate, passive x2, ships at 2, 6 and 12 million, red by share, bosses by Fever
+		for kv in [["per_plate", 1.0], ["plate_heat", 0.0278], ["core_heat", 1.0], ["passive_cap", 2.0], ["ext1", 2000000.0],
+				["ext2", 6000000.0], ["ext3", 12000000.0], ["red_scale", 1.0], ["boss_mult", 1.0]]:
+			FV[kv[0]] = kv[1]
+	else: push_warning("no --fv preset called " + nm)
 
 # a red shaved close, once for each bullet, as it starts to leave: Fever and nothing else. No plate, no blade's ring: it burns
 func _red_shave(b) -> void:
@@ -1589,7 +1633,7 @@ func _hv_kill(f: Foe, paid: int) -> void:
 		chain_t = CHAIN_TIME
 
 func _hv_mult(f: Foe) -> float:
-	if fever_on: return fever_mult() if _hv == null else _hv.sick
+	if fever_on: return _passive(fever_mult()) if _hv == null else _hv.sick
 	if _hv == null: return 1.0
 	if f == boss: return minf(2.0, _hv.sick)      # saving a sick shell for the last hit was worth more than the whole fight
 	if boss != null and f.parent != null: return _hv.sick
@@ -1820,7 +1864,7 @@ func buzz(bx: float, by: float) -> void:
 	if not fever_on:
 		add_score(v * chain_mult() * streak_mult())
 		buzz_bank += v
-	if fever_on:
+	if fever_on:      # and it banks nothing: buzz_bank stays 0 in Fever
 		# a full shell takes nothing, so nothing here may sound or look like taking: one soft flat brush, no climb, no gold into the ship
 		# (Pat, Dec 24 12:03 PM: "the sound should stop registering as absorbing if im no longer absorbing")
 		sfx.play("sx_graze", 0.22, 0.0, 0.7, 70)
@@ -1882,7 +1926,7 @@ func break_plate(ri: int, si: int) -> void:
 	sfx.play("sx_plate_break", 0.85, 0.06)
 	stats.broken += 1
 	if fever_on:      # sickness is what you carry: a plate lost takes its share with it, or a broken shell would stay sick for nothing
-		heat = maxf(minf(heat, heat_floor()), heat - FV.cure)
+		heat = maxf(minf(heat, heat_floor()), heat - _cure_rate())
 		return
 	heat = maxf(0.0, heat - 0.01)
 	wisps.append({"p": slot_pos(ri, si), "t": 0.0, "s": (30.0 if si % 2 == 0 else -30.0)})
@@ -1981,15 +2025,15 @@ func release(all: bool) -> void:
 	for b in shots:
 		if fever_on: break                   # there the wipe pays for them
 		if Vector2(b.x, b.y).distance_squared_to(pos) < GRAZE_R * GRAZE_R: value += 100.0
-	value += buzz_bank   # buzzes banked at full graft (HTML v40)
+	value += buzz_bank   # buzzes banked at full graft (HTML v40). Always 0 in Fever: buzz() returns before it banks
 	buzz_bank = 0.0
 	buzz_n = 0
 	if fever_on:
 		hv.plates = n
-		hv.base = value * chain_mult()
+		hv.base = value * chain_mult()      # never paid in Fever (the one rule pays the throw); kept only for the bot's FV line
 		if og: strain_add(1.0)
 		elif n >= 18: strain_add(0.25)
-		heat = maxf(heat_floor(), heat - FV.cure * n)
+		heat = maxf(heat_floor(), heat - _cure_rate() * n)
 		fv_step = 0
 	else: add_score(value * chain_mult())
 	# the release wave (HTML 06-graft-shell.js, Pat's Dec 18 note: "a get off me move"): a halo bursts off the ship
@@ -2281,7 +2325,7 @@ func _tick_score(dt: float) -> void:
 		_boss_paid = false
 	if boss != null and not _boss_paid and (boss.dead or boss.dying):
 		_boss_paid = true
-		var tb := boss_bonus_now()
+		var tb := _boss_pay(boss_bonus_now())
 		last_boss_bonus = tb
 		if tb > 0:
 			add_score(tb)
@@ -2323,7 +2367,7 @@ func _atk_close() -> void:
 	var clean: bool = not a.hit and a.t > 2.0
 	var b := atk_bonus(a) if clean else 0
 	if clean:
-		b = add_score(b)
+		b = add_score(_boss_pay(b))
 		atk_done = {"name": a.name, "bonus": b, "t": 0.0}
 		sfx.play("bio_medal2", 0.8, 0.0, 1.0, 120)
 	atk_log.append([a.name, clean, b])
@@ -2462,7 +2506,7 @@ func damage(f: Foe, d: float) -> void:
 		var dist := Vector2(f.x, f.y).distance_to(pos)
 		var pb: float = weapons.pb(dist)   # SHEAR's close kills pay more and reach further
 		var paid := add_score(f.value * pb * chain_mult() * _hv_mult(f))
-		var bk: float = minf(3.0, _hv.sick) if fever_on and _hv != null else 1.0
+		var bk: float = minf(_medal_cap(), _hv.sick) if fever_on and _hv != null else 1.0      # a gun kill's medals bank at x1
 		if _hv != null:
 			var plain: float = paid / _hv_mult(f)
 			var part_of: bool = f == boss or (boss != null and f.parent != null)
@@ -2607,8 +2651,9 @@ func _tick_shots(dt: float) -> void:
 					var g = rings[ri][si]
 					if g == null or g.fly > 0.0: continue
 					if slot_pos(ri, si).distance_to(Vector2(b.x, b.y)) < PLATE_HIT_R + b.r * 0.5:
+						var cut_n := _red_cut()      # counted on the shell it hit, before the first plate goes
 						break_plate(ri, si)
-						if fever_on: _cut(b, int(FV.cut) - 1)
+						if fever_on: _cut(b, cut_n - 1)
 						used = true
 						break
 				if used: break
@@ -2648,14 +2693,16 @@ func _tick_shots(dt: float) -> void:
 				if add_plate(b.x, b.y):
 					if stage != null and stage.course != null: stage.course.on_graft(b)
 					if fever_on:
-						if close and FV.shave_n > 1: add_plate(b.x, b.y, false)
+						var got := 1
+						if close and FV.shave_n > 1 and add_plate(b.x, b.y, false): got += 1
 						if b.look in [40, 41]:      # Pat's idea, Dec 23: a big bullet grafts 2 plates, a giant 3
-							for z in b.look - 39: add_plate(b.x, b.y, false)
-						_fever_graft(b.x, b.y, close)
+							for z in b.look - 39:
+								if add_plate(b.x, b.y, false): got += 1
+						_fever_graft(b.x, b.y, close, true, got)
 					shaving = false
 					continue
 				shaving = false
-				if fever_on: _fever_graft(b.x, b.y, b.dmin < SHAVE_R, false)
+				if fever_on: _fever_graft(b.x, b.y, b.dmin < SHAVE_R, false, 0)
 				# a full shell still drinks the seed (HTML 06g-buzz.js, Pat Dec 2 / Dec 20 note55): it's gone, a gold
 				# glint streaks into the heart, and it pays a buzz that climbs 60 a time up to 600 while you keep at it
 				weapons.on_graft(b.x, b.y)
@@ -2736,7 +2783,7 @@ func _plate_home(s: Shard, dt: float) -> bool:
 	s.y += s.vy * dt
 	if d > 20.0: return s.life > 0.0
 	if add_plate(s.x, s.y, false):
-		heat = minf(1.0, heat + FV.graft)
+		_graft_heat(1)
 		stats["came_home"] = int(stats.get("came_home", 0)) + 1
 	else: buzz(s.x, s.y)      # no slot left: worth what any graft on a full shell is
 	return false
@@ -2962,8 +3009,10 @@ func _tick_lasers(dt: float) -> void:
 				h.sap_t -= dt
 				if h.sap_t <= 0.0:
 					h.sap_t = LASER_EVERY
-					if fever_on: _fever_graft(n.x, n.y, false)
-					if not add_plate(n.x, n.y):
+					if fever_on and FV.per_plate == 0.0: _fever_graft(n.x, n.y, false)      # today: the edge is paid before it is known to give a plate
+					var took := add_plate(n.x, n.y)
+					if took and fever_on and FV.per_plate > 0.0: _fever_graft(n.x, n.y, false, true, 1)
+					if not took:
 						if not fever_on: add_score(10.0 * chain_mult() * streak_mult())
 						bump_streak()
 		keep.append(h)
@@ -3169,6 +3218,83 @@ func _bot_input() -> void:
 # ---------------------------------------------------------------- rule fixtures
 
 var _fails := 0
+
+# THE ECONOMY TRIAL's switches (Muse's audit, Dec 27), each shown doing what it says, then all put back as they were
+func _econ_trial() -> void:
+	var fv0 := FV.duplicate()
+	var ph: float = FV.plate_heat
+	var shell := func(n: int, h: float) -> void:
+		_reset()
+		for i in n: add_plate(pos.x - 30.0, pos.y)
+		for i in 60: sim(STEP)
+		heat = h
+	# per_plate: a full shell's graze brings nothing (today it brings a graft's worth), an edge graft one plate's worth, a close shave two
+	var full := []
+	for on in [0.0, 1.0]:
+		FV.per_plate = on
+		shell.call(36, 0.3)
+		fire(pos.x + 12.0, pos.y - 60.0, PI / 2.0, 200.0, false, 0)
+		for i in 80: sim(STEP)
+		full.append(snappedf(heat - 0.3, 0.0001))
+	_check("trial per_plate: a graze on a full shell makes no one sicker (%s)" % [full], full[0] == snappedf(FV.graft, 0.0001) and full[1] == 0.0)
+	var heats := []
+	for off in [12.0, 7.0]:
+		_reset(); fire(pos.x + off, pos.y - 60.0, PI / 2.0, 200.0, false, 0)
+		for i in 80: sim(STEP)
+		heats.append([snappedf(heat, 0.0001), plate_count()])
+	_check("trial per_plate: sickness by the plate, an edge graft one, a close shave two (%s)" % [heats],
+		heats == [[snappedf(ph, 0.0001), 1], [snappedf(2.0 * ph, 0.0001), 2]])
+	shell.call(10, 0.5); release(true)
+	_check("trial per_plate: a throw cures at the same rate", absf(heat - (0.5 - 10.0 * ph)) < 0.0001)
+	var cores := []
+	for k in [1.0, 0.5, 0.0]:
+		FV.core_heat = k
+		_reset(); pickups._catch_core({"x": pos.x, "y": pos.y - 20.0})
+		cores.append([plate_count(), snappedf(heat, 0.0001)])
+	_check("trial core_heat: a core's 12 plates bring all, half or none of their sickness (%s)" % [cores],
+		cores == [[12, snappedf(12.0 * ph, 0.0001)], [12, snappedf(6.0 * ph, 0.0001)], [12, 0.0]])
+	FV = fv0.duplicate()
+	_reset(); pickups._catch_core({"x": pos.x, "y": pos.y - 20.0})
+	_check("trial off: a core brings no sickness, as today", plate_count() == 12 and heat == 0.0)
+	# passive_cap: at full Fever a gun kill pays x2 and a medal banks x2; a throw's kill keeps all six
+	_reset(); heat = 1.0; _hv = null
+	var m0 := [_hv_mult(null), _medal_cap()]
+	FV.passive_cap = 2.0
+	var m1 := [_hv_mult(null), _medal_cap()]
+	_hv = _hv_new(0); var m2 := _hv_mult(null); _hv = null
+	_check("trial passive_cap: gun kills and medals x2 at most, a throw x6 (%s %s %.1f)" % [m0, m1, m2], m0 == [FV.top, 3.0] and m1 == [2.0, 2.0] and m2 == FV.top)
+	# extends: the first ship at 2 million in place of 1
+	FV.ext1 = 2000000.0
+	_reset(); var l0 := lives
+	add_score(1500000.0); var l1 := lives
+	add_score(600000.0)
+	_check("trial ext1: no ship at 1.5 million, one at 2.1", l1 == l0 and lives == l0 + 1)
+	# red_scale: a red into a full shell takes 5, into 12 plates 2 (today 3 either way), and the sickness of each
+	var reds := []
+	for on in [0.0, 1.0]:
+		FV.red_scale = on
+		for n in [36, 12]:
+			shell.call(n, 0.6)
+			var g: Plate = null
+			for x in rings[2 if n == 36 else 0]:
+				if x != null: g = x
+			var sp := slot_pos(g.ring, g.slot)
+			inv = 9.0      # so a red that slips past the plate to the heart cannot pay a shave into the count
+			fire(sp.x, sp.y - 20.0, PI / 2, 100.0, true)
+			for i in 90: sim(STEP)
+			reds.append([n - plate_count(), snappedf(0.6 - heat, 0.0001), alive])
+	_check("trial red_scale: a red takes 5 from a full shell and 2 from twelve, today 3 (%s)" % [reds],
+		reds == [[3, snappedf(3.0 * FV.cure, 0.0001), true], [3, snappedf(3.0 * FV.cure, 0.0001), true], [5, snappedf(5.0 * FV.cure, 0.0001), true], [2, snappedf(2.0 * FV.cure, 0.0001), true]])
+	# boss_mult: a 20,000 bonus is 20,000 today, 120,000 at full Fever with the switch
+	_reset(); heat = 1.0
+	var b0 := _boss_pay(20000)
+	FV.boss_mult = 1.0
+	_check("trial boss_mult: a boss bonus times the Fever of the moment (%d, %d)" % [b0, _boss_pay(20000)], b0 == 20000 and _boss_pay(20000) == 120000)
+	# the preset turns them all on
+	FV = fv0.duplicate(); _fv_preset("econ1")
+	_check("trial preset econ1 turns on every switch", FV.per_plate == 1.0 and FV.passive_cap == 2.0 and FV.ext3 == 12000000.0 and FV.red_scale == 1.0 and FV.boss_mult == 1.0)
+	FV = fv0
+	_reset()
 
 func _check(name: String, ok: bool) -> void:
 	print(("PASS " if ok else "FAIL ") + name)
@@ -3505,6 +3631,7 @@ func _run_fixtures() -> void:
 	_check("Fever: one plate is not a whole shield", guard_t < 0.13)
 	_reset()
 	_check("Fever: a clean ship meets no soured fans, a very sick one never more than half of them doubled", clean == 0 and reds.count(2) == 2 and reds.count(1) == 2)
+	_econ_trial()
 	_reset(); fever_on = fvw[0]; harvest_on = fvw[1]
 	# a continue starts the score again but never pays the same ship twice, and what isn't a real run stays out of the tables
 	_reset()
