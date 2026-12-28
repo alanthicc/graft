@@ -1694,7 +1694,7 @@ func _dare_add(q: float) -> void:
 
 # a red that cuts you knocks FV.dare_cut off the Dare, with the step's own two notes falling (placeholder until Dec 29)
 func _dare_cut() -> void:
-	if dare <= 0.0: return
+	if dare <= 0.0 or FV.dare_cut <= 0.0: return      # "the number waits" (Dec 28): a cut breaks plates and nothing else, so no falling notes
 	_ec("dare_cut", minf(dare, FV.dare_cut)); _ec("dare_cut_n")
 	var dn: float = pow(2.0, minf(floorf(dare), 3.0) * 2.0 / 12.0)
 	sfx.play("bio_medal0", 0.6, 0.0, dn * 1.5)
@@ -1855,7 +1855,11 @@ func _fv_preset(nm: String) -> void:
 				# number on screen (dare_all above); only the Fever number makes it harder; no secret bonuses
 				["no_strain", 1.0], ["pb_shear_only", 1.0], ["no_warden_fast", 1.0], ["flash_coin_pay", 0.0],
 				# Pat, Dec 28 4:04-4:05 PM: the climb past x6 comes from grazing ("add the climb"); the storms by the Fever they start at
-				["dare_graze", 1.0], ["storm_fever", 1.0]]:
+				["dare_graze", 1.0], ["storm_fever", 1.0],
+				# after the High Orbit tests (Dec 28, econ/fix-test.md): "the number waits". A red cut breaks plates and nothing else; past x6 the
+				# number holds until you graze the shell full again, then climbs on (holder 1.39x the thrower, two rules fewer). Ships for High Orbit
+				["dare_cut", 0.0], ["dare_drain", 0.0], ["ext1", 5000000.0], ["ext2", 20000000.0], ["ext3", 30000000.0],
+				["ext4", 0.0], ["ext5", 0.0], ["ext6", 0.0]]:
 			FV[kv[0]] = kv[1]
 	else: push_warning("no --fv preset called " + nm)
 
@@ -3679,10 +3683,10 @@ func _econ_trial() -> void:
 	_fv_preset("dare"); FV.dare_release = 0.0; var fl1 := heat_floor(); var p1 := fv_pay(); var bp1 := _boss_pay(10000)
 	var s0 := score; pickups.drop_medals(100.0, 100.0, 2); var md := score - s0
 	_check("trial dare package: no strain floor (%.2f, %.2f), paid at the Fever of the moment (%.1f, %.1f, %d, %d, medals %d), ships at %d/%d/%d" % [fl0, fl1, p0, p1, bp0, bp1, md, FV.ext1, FV.ext2, FV.ext3],
-		absf(fl0 - 3.0 * STRAIN_K) < 0.001 and fl1 == 0.0 and p0 == 1.0 and absf(p1 - 8.0) < 0.001 and bp0 == 10000 and bp1 == 80000 and md == int(2 * FV.medal_pay * 8.0) and FV.ext1 == 2000000.0 and FV.ext3 == 25000000.0)
+		absf(fl0 - 3.0 * STRAIN_K) < 0.001 and fl1 == 0.0 and p0 == 1.0 and absf(p1 - 8.0) < 0.001 and bp0 == 10000 and bp1 == 80000 and md == int(2 * FV.medal_pay * 8.0) and FV.ext1 == 5000000.0 and FV.ext3 == 30000000.0)
 	# THE DARE finished (finisher, Dec 28): the climb counts only what is near, short of full it drains, each step speeds the fire,
 	# the chain's top is a switch, and two lines crossed at once give one ship, the next 3 s on
-	FV = fv0.duplicate(); _fv_preset("dare"); FV.dare_graze = 0.0; FV.dare_near = 80.0; FV.dare_storm = 16.0; FV.dare_drain = 1.0; FV.one_cap = 200.0
+	FV = fv0.duplicate(); _fv_preset("dare"); FV.dare_graze = 0.0; FV.ext1 = 2000000.0; FV.ext2 = 10000000.0; FV.dare_cut = 2.0; FV.dare_drain = 1.0; FV.dare_near = 80.0; FV.dare_storm = 16.0; FV.dare_drain = 1.0; FV.one_cap = 200.0
 	FV.dare_threat = 0.0; FV.ext_now = 0.0      # the near count and the gap as the finisher left them; step 2's own checks are in _dare3_fixtures
 	var fin := []
 	shell.call(36, 1.0); dare = 0.0
@@ -3756,7 +3760,7 @@ func _dare3_fixtures(fv0: Dictionary) -> void:
 	# with ext_now both are yours at once, through a stage change and on the tally, and only the second cue waits 3 s
 	var sh := []
 	for on in [0.0, 1.0]:
-		FV = fv0.duplicate(); _fv_preset("dare"); FV.ext_now = on
+		FV = fv0.duplicate(); _fv_preset("dare"); FV.ext_now = on; FV.ext1 = 2000000.0; FV.ext2 = 10000000.0      # the thresholds this check was written for
 		_reset(); t = 100.0; var l0 := lives
 		add_score(11000000.0); var a := lives - l0; var cue0 := ship_t > 0.0
 		ship_t = 0.0; t += 1.0; _tick_score(STEP); var cue1 := ship_t > 0.0
@@ -3857,7 +3861,7 @@ func _dare3_fixtures(fv0: Dictionary) -> void:
 		dr.append([g0, p0, a0, g1, p1, h.sick])
 	dare = 0.0
 	_check("dare4 ships %d -> %d (250M wins %d), clocks %s -> %s; dare_release off/on: gun, pay, alt, throw kill, throw medal, throw %s" % [n0, n1, won, c0, c1, dr],
-		n0 == 3 and n1 == 6 and won == 6 and c0[0] == 120.0 and c1 == [90.0, 165.0, 90.0, 75.0]
+		n0 == 3 and n1 == 3 and won == 3 and c0[0] == 120.0 and c1 == [90.0, 165.0, 90.0, 75.0]
 		and dr[0] == [FV.top + 4.0, FV.top + 4.0, FV.top, FV.top + 4.0, FV.top + 4.0, FV.top + 4.0]
 		and dr[1] == [FV.top, FV.top, FV.top + 4.0, FV.top + 4.0, FV.top, FV.top + 4.0])
 	FV = fv0.duplicate()
