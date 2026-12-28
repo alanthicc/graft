@@ -273,7 +273,8 @@ func _cells(x: float, y: float, w: float, h: float, n: int, frac: float, on: Col
 # The fever's corner (Pat, Dec 26): the number rolls up in tenths and throbs with a heartbeat that quickens as it climbs; from ×4 on it
 # doubles, blurs and flickers, critical and hard to read. The bar is now the line of that heartbeat.
 const FV_N := 163
-func _fever_v() -> float: return g.fever_mult() if g.fever_on else g.heat_score()
+func _fever_v() -> float:      # with dare_release the number is what a kill pays now (to x6); the Dare is the gold on the ring
+	return (g.fever_base() if g.FV.dare_release > 0.0 else g.fever_mult()) if g.fever_on else g.heat_score()
 func _fever_rise() -> float: return clampf((fv - 10.0) / 50.0, 0.0, 1.0)
 func _critical() -> float: return smoothstep(37.5, 52.0, fv)
 # THE DARE (finisher, Dec 28): how far it has climbed, 0 to 1 (0 unless --fv=preset:dare). Its one picture is gold on the outer ring:

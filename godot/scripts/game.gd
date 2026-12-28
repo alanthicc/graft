@@ -1837,8 +1837,10 @@ func _fv_preset(nm: String) -> void:
 				# and step 2 of the plan (fixer, Dec 28): each inconsistency the reviews found, one switch each
 				["red_noheat", 1.0], ["ext_now", 1.0], ["dare_threat", 1.0], ["boss_clock_all", 1.0], ["hollow_full", 1.0],
 				["dare_thr_storm", 7.0],      # 7 threats climb as fast as 12 of the old near count did in live High Orbit fire (fixer-logs)
-				# and step 3 (A/B tester, Dec 28): the tour baseline's clocks and six ships. dare_release stays 0 here (the control)
-				["tour_clocks", 1.0], ["ext4", 50000000.0], ["ext5", 100000000.0], ["ext6", 200000000.0]]:
+				# and step 3 (A/B tester, Dec 28): the tour baseline's clocks and six ships
+				["tour_clocks", 1.0], ["ext4", 50000000.0], ["ext5", 100000000.0], ["ext6", 200000000.0],
+				# and step 4 (Dec 28, the A/B: the same scores within 2%, and no x12 on gun kills): the Dare pays only when you let it go
+				["dare_release", 1.0]]:
 			FV[kv[0]] = kv[1]
 	else: push_warning("no --fv preset called " + nm)
 
@@ -3653,7 +3655,7 @@ func _econ_trial() -> void:
 	# the rest of the package: no strain floor, and every point at the Fever of the moment (a payment, a boss's bonus, medals)
 	FV = fv0.duplicate(); _reset(); strain = 3.0; heat = 1.0; dare = 2.0; _hv = null
 	var fl0 := heat_floor(); var p0 := fv_pay(); var bp0 := _boss_pay(10000)
-	_fv_preset("dare"); var fl1 := heat_floor(); var p1 := fv_pay(); var bp1 := _boss_pay(10000)
+	_fv_preset("dare"); FV.dare_release = 0.0; var fl1 := heat_floor(); var p1 := fv_pay(); var bp1 := _boss_pay(10000)
 	var s0 := score; pickups.drop_medals(100.0, 100.0, 2); var md := score - s0
 	_check("trial dare package: no strain floor (%.2f, %.2f), paid at the Fever of the moment (%.1f, %.1f, %d, %d, medals %d), ships at %d/%d/%d" % [fl0, fl1, p0, p1, bp0, bp1, md, FV.ext1, FV.ext2, FV.ext3],
 		absf(fl0 - 3.0 * STRAIN_K) < 0.001 and fl1 == 0.0 and p0 == 1.0 and absf(p1 - 8.0) < 0.001 and bp0 == 10000 and bp1 == 80000 and md == int(2 * FV.medal_pay * 8.0) and FV.ext1 == 2000000.0 and FV.ext3 == 25000000.0)
