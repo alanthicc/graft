@@ -119,7 +119,7 @@ func _catch_core(c: Dictionary) -> void:
 		if not g.add_plate(c.x, c.y, false): break
 		n += 1
 	if g.fever_on: g._graft_heat(n, false, true)      # today a core's plates bring no sickness; the per_plate trial prices them (FV.core_heat)
-	var _v: int = g.add_score((CORE_PTS + (0.0 if n > 0 else CORE_PTS)) * g.chain_mult())   # a full shell takes the core as g.score
+	var _v: int = g.add_score((CORE_PTS + (0.0 if n > 0 else CORE_PTS)) * g.chain_mult() * g.fv_pay())   # a full shell takes the core as g.score
 	g._ec("s_core", _v); g._ec("cores"); g._ec("core_plates", n)
 	g.spark(c.x, c.y, 20, CORE_GOLD, 200.0)
 	g.spark(g.pos.x, g.pos.y, 12, Color8(255, 215, 154), 160.0)
@@ -168,7 +168,7 @@ func bank_medals(n: int, k: float = 1.0) -> int:
 
 func drop_medals(x: float, y: float, n: int, spd: float = 110.0) -> void:
 	if g.fever_on:
-		var v := bank_medals(n)
+		var v := bank_medals(n, g.fv_pay())      # 1 unless dare_all: a boss's medals at the worth of the moment
 		if v > 0: g.popup(x - 40.0, y - 26.0, str(v), Color8(255, 204, 34))
 		return
 	g.stats["medals_out"] = int(g.stats.get("medals_out", 0)) + n

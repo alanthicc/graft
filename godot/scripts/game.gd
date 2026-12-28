@@ -560,8 +560,11 @@ func stage_clear(boss_t: float) -> void:
 		["BIGGEST RELEASE", str(stats.rel_best), 0],
 		["GOLD", str(stats.gold), 0],
 		["SQUADRONS WIPED", "%d / %d" % [stats.wipes, stats.forms], 0],
-		["SHIPS LEFT", "%d x 10000" % ships, ships * 10000],
+		["SHIPS LEFT", "%d x %d" % [ships, int(FV.ships_pay)], ships * int(FV.ships_pay)],
 		["NO HIT ATTACKS", _atk_tally(), 0],
+	]
+	if FV.dare > 0.0: clear_rows.append(["DARES CASHED", "%d   BEST x%.1f" % [int(stats.get("dares", 0)), float(stats.get("dare_best", 0.0))], 0])      # how far you let it climb
+	clear_rows += [
 		["BOSS TIME", "%d:%02d   +%d" % [int(boss_t) / 60, int(boss_t) % 60, last_boss_bonus], boss_bonus],
 	]
 	for r in clear_rows: r.append(false)
@@ -962,7 +965,7 @@ func _ready() -> void:
 		get_tree().quit(1 if _fails > 0 else 0)   # a failing fixture fails the run (HO-01, #17)
 	elif "--bot" in args:
 		mode = "bot"
-		if "--econ" in args: econ = {"added": 0, "ships_t": [], "throws": []}      # TEST ONLY, see _ec
+		if "--econ" in args: econ = {"added": 0, "ships_t": [], "throws": [], "score_t": [], "deaths_t": [], "marks": []}      # TEST ONLY, see _ec
 		var n := int(secs / STEP)
 		var sim_us := 0
 		var peak_parts := 0                  # effect particles at their busiest (HO-02: the Admiral's death)
@@ -999,7 +1002,7 @@ func _ready() -> void:
 func _econ_report() -> Dictionary:
 	var e: Dictionary = econ
 	var r := {"seed": run_seed, "gun": weapons.idx, "score": score, "cleared": clear_t >= 0.0, "t": snappedf(t, 0.1), "deaths": stats.deaths,
-		"ships_won": extra_i, "ships_t": e.ships_t, "strain": strain}
+		"ships_won": extra_i, "ships_t": e.ships_t, "strain": strain, "score_t": e.score_t, "deaths_t": e.deaths_t, "marks": e.marks}
 	var src := {}
 	var tagged := 0.0
 	for k in e.keys():
@@ -1010,7 +1013,7 @@ func _econ_report() -> Dictionary:
 	r["src"] = src
 	r["src_sum"] = int(e.added + e.get("s_clear_rows", 0.0))
 	for k in e.keys():
-		if not str(k).begins_with("s_") and not k in ["added", "ships_t", "throws"]: r[k] = snappedf(e[k], 0.001)
+		if not str(k).begins_with("s_") and not k in ["added", "ships_t", "throws", "score_t", "deaths_t", "marks"]: r[k] = snappedf(e[k], 0.001)
 	var th := []
 	for h in e.throws:
 		th.append({"t": h.t, "n": h.plates, "h": snappedf(h.h, 0.001), "m": snappedf(h.sick, 0.01), "all": h.all, "og": h.og,
@@ -1355,6 +1358,7 @@ func mark_foe(o, r: float, delay: float = 0.0, ready: Callable = Callable()) -> 
 # Announcer events: "stage_start", "chain" (arg: the new chain, 10 = max), "chain_lost", "full_graft", "last_ship",
 # "overgrowth_ready", "overgrowth", "warning" (arg: boss name), "stage_clear", "continue", "game_over"
 func audio_cue(what: String, arg: String = "") -> void:
+	if econ != null and what == "warning": econ.marks.append([snappedf(t, 0.1), arg])      # TEST ONLY: when each boss comes
 	if sfx != null and sfx.has_method("cue"): sfx.cue(what, arg)
 
 func plate_count() -> int:
@@ -1472,7 +1476,13 @@ var FV := {"graft": 0.025,             # sickness per graft (a laser's edge too)
 	"dare_storm": 60.0,                  # bullets on screen for the whole rate; thinner storms climb slower, an empty screen not at all
 	"dare_max": 6.0,                     # the most it adds: x6 becomes x12 after 6 s
 	"dare_red": 0.5,                     # a red shaved close on a full shell adds this at once
-	"dare_cut": 1.0}                     # a red that cuts your plates knocks this off it (a whole step); a death takes all of it
+	"dare_cut": 1.0,                     # a red that cuts your plates knocks this off it (a whole step); a death takes all of it
+	# THE DARE, the rest of the package (refiner, Dec 28; all off unless preset:dare): what has to agree with it
+	"dare_all": 0.0,                     # 1 = every point pays times the Fever of the moment, Dare and all: a kill's medals at its kill's worth
+	#                                      (no x1 for a gun kill, no x3 cap), a boss's time bonus at the worth of the blow that killed it,
+	#                                      a clean attack, a core and the Warden's clock at the worth of the moment
+	"no_floor": 0.0,                     # 1 = strain floors no Fever (it still writes the storms thicker): Fever is the shell and nothing else
+	"ships_pay": 10000.0}                # what each ship left pays on the tally
 var fv_band := [[0.0, 0], [0.0, 0], [0.0, 0]]      # seconds alive and deaths in each third of the bar, for the bot's report
 const SHAVE_R := 9.0
 const RED_SHAVE := 5.2                 # px from dying: a red this near pays (a small one 9 px from the heart, as SHAVE_R)
@@ -1493,7 +1503,7 @@ const STRAIN_K := 0.07
 var strain := 0.0
 func strain_add(q: float) -> void:
 	if fever_on: strain = clampf(strain + q, 0.0, STRAIN_MAX)
-func heat_floor() -> float: return floorf(strain) * STRAIN_K if fever_on else 0.0
+func heat_floor() -> float: return floorf(strain) * STRAIN_K if fever_on and FV.no_floor <= 0.0 else 0.0
 
 func fever_band() -> int: return 0 if not fever_on or heat < FV.echo_at else (1 if heat < 0.66 else 2)
 
@@ -1575,6 +1585,7 @@ func _fever_tick(dt: float) -> void:
 	_dare_tick(dt)
 	if FV.has("hold"): heat = FV.hold      # pictures only
 	if alive: fv_band[mini(2, int(heat * 3.0))][0] += dt
+	if econ != null and int(t / 10.0) >= econ.score_t.size(): econ.score_t.append(score)      # TEST ONLY: the score every 10 s
 	if econ != null and alive: _ec("t_alive", dt); _ec("t_heat90", dt if heat >= 0.9 else 0.0); _ec("t_full", dt if plate_count() == 36 else 0.0); _ec("heat_dt", heat * dt)
 	fv_t -= dt
 	if fv_q > 0 and fv_t <= 0.0:
@@ -1626,7 +1637,15 @@ func _medal_cap() -> float: return FV.passive_cap if FV.passive_cap > 0.0 else 3
 func _red_cut() -> int: return maxi(2, ceili(plate_count() / 8.0)) if FV.red_scale > 0.0 else int(FV.cut)
 
 # a boss's own bonuses, times the Fever you are carrying when they are paid (boss_mult trial), so they are not lost beside a sick throw
-func _boss_pay(v: int) -> int: return int(round(v * fever_mult())) if FV.boss_mult > 0.0 and fever_on else v
+func _boss_pay(v: int) -> int:
+	if FV.dare_all > 0.0 and fever_on: return int(round(v * fv_pay()))
+	return int(round(v * fever_mult())) if FV.boss_mult > 0.0 and fever_on else v
+# dare_all: what a payment made now is worth times. While a throw's plates are landing it is that throw's worth; otherwise the Fever
+# (and Dare) you carry. 1 when the switch is off, so every caller is today's game
+func fv_pay() -> float:
+	if FV.dare_all <= 0.0 or not fever_on: return 1.0
+	return _hv.sick if _hv != null else _passive(fever_mult())
+var boss_kill_m := -1.0                # dare_all: the worth of the blow that killed the boss, for its time bonus
 
 # --fv=preset:NAME, for trying a set of switches at once
 func _fv_preset(nm: String) -> void:
@@ -1635,7 +1654,9 @@ func _fv_preset(nm: String) -> void:
 				["ext2", 6000000.0], ["ext3", 12000000.0], ["red_scale", 1.0], ["boss_mult", 1.0]]:
 			FV[kv[0]] = kv[1]
 	elif nm == "dare":      # THE DARE (designer A): Fever by the plate (a full shell is the whole bar, a graze that adds none adds nothing), then the climb
-		for kv in [["per_plate", 1.0], ["plate_heat", 1.0 / 36.0], ["core_heat", 1.0], ["dare", 1.0]]:
+		# and the rest of the package (refiner, Dec 28): every point at the Fever of the moment, no strain floor, ships for the Dare's scores
+		for kv in [["per_plate", 1.0], ["plate_heat", 1.0 / 36.0], ["core_heat", 1.0], ["dare", 1.0], ["dare_all", 1.0], ["no_floor", 1.0],
+				["ext1", 3000000.0], ["ext2", 10000000.0], ["ext3", 25000000.0], ["ships_pay", 100000.0]]:
 			FV[kv[0]] = kv[1]
 	else: push_warning("no --fv preset called " + nm)
 
@@ -1850,6 +1871,7 @@ func kill_player() -> void:
 	rumble(0.9, 1.0, 0.45)
 	sfx.play("sx_ship_destroyed", 1.05, 0.0)   # the music dip on a death is Muse's audio_cue("death") below
 	stats.deaths += 1
+	if econ != null: econ.deaths_t.append(snappedf(t, 0.1))      # TEST ONLY
 	lives -= 1
 	if not atk.is_empty() and not atk.hit:
 		atk.hit = true
@@ -2081,7 +2103,11 @@ func release(all: bool) -> void:
 	if fever_on:
 		one_hv = hv
 		chain = 0
-		if dare > 0.0: _ec("dare_banked", dare); _ec("dare_banked_n"); dare = 0.0      # the throw took it: spent, not lost
+		if dare > 0.0:      # the throw took it: spent, not lost
+			_ec("dare_banked", dare); _ec("dare_banked_n")
+			if dare >= 1.0: stats["dares"] = int(stats.get("dares", 0)) + 1
+			stats["dare_best"] = maxf(float(stats.get("dare_best", 0.0)), hv.sick if hv != null else fever_mult())
+			dare = 0.0
 	chain_t = CHAIN_TIME
 	var value := 0.0
 	for g in list:
@@ -2401,11 +2427,13 @@ func _tick_score(dt: float) -> void:
 		if _boss_seen != null and (autoplay or mode == "bot" or god):
 			print("HIGH ORBIT BOSS %s %.1f s" % [str(_boss_seen.d.get("name", "?")), t - _boss_t0])
 		_boss_seen = boss
+		boss_kill_m = -1.0
+		if econ != null and boss != null: econ.marks.append([snappedf(t, 0.1), "boss " + str(boss.d.get("name", "?"))])      # TEST ONLY
 		_boss_t0 = t
 		_boss_paid = false
 	if boss != null and not _boss_paid and (boss.dead or boss.dying):
 		_boss_paid = true
-		var tb := _boss_pay(boss_bonus_now())
+		var tb := _boss_pay(boss_bonus_now()) if FV.dare_all <= 0.0 else int(round(boss_bonus_now() * (boss_kill_m if boss_kill_m > 0.0 else fv_pay())))
 		last_boss_bonus = tb
 		if tb > 0:
 			_ec("s_boss_time", add_score(tb))
@@ -2589,6 +2617,8 @@ func damage(f: Foe, d: float) -> void:
 		var paid := add_score(f.value * pb * chain_mult() * _hv_mult(f))
 		_ec("s_kill_throw" if _hv != null else "s_kill_gun", paid)
 		var bk: float = minf(_medal_cap(), _hv.sick) if fever_on and _hv != null else 1.0      # a gun kill's medals bank at x1
+		if FV.dare_all > 0.0 and fever_on: bk = fv_pay()      # dare_all: a kill's medals at the kill's own worth
+		if f == boss: boss_kill_m = fv_pay()
 		if _hv != null:
 			var plain: float = paid / _hv_mult(f)
 			var part_of: bool = f == boss or (boss != null and f.parent != null)
@@ -2737,7 +2767,12 @@ func _tick_shots(dt: float) -> void:
 						var _pc := plate_count()
 						break_plate(ri, si)
 						if fever_on: _cut(b, cut_n - 1)
-						if dare > 0.0: _ec("dare_cut", minf(dare, FV.dare_cut)); _ec("dare_cut_n"); dare = maxf(0.0, dare - FV.dare_cut)
+						if dare > 0.0:
+							_ec("dare_cut", minf(dare, FV.dare_cut)); _ec("dare_cut_n")
+							var dn: float = pow(2.0, floorf(dare) * 2.0 / 12.0)      # the step's own two notes, falling (placeholder until Dec 29)
+							sfx.play("bio_medal0", 0.6, 0.0, dn * 1.5)
+							stage.later(0.09, func(): sfx.play("bio_medal0", 0.5, 0.0, dn * 0.75))
+							dare = maxf(0.0, dare - FV.dare_cut)
 						_ec("red_cuts"); _ec("red_cut_plates", _pc - plate_count())
 						used = true
 						break
@@ -3411,6 +3446,14 @@ func _econ_trial() -> void:
 		dr == [0.0, 0.0, 2.0 * FV.dare_rate, 3.0 * FV.dare_rate, FV.dare_max, FV.dare_max - FV.dare_cut, FV.dare_max - FV.dare_cut, 0.0] and absf(fm - (FV.top + 3.0 * FV.dare_rate)) < 0.001 and spent == [snappedf(FV.top + 3.0 * FV.dare_rate, 0.001), 0.0])
 	FV = fv0.duplicate(); _fv_preset("dare")
 	_check("trial preset dare: Fever by the plate, a whole bar for a whole shell", FV.per_plate == 1.0 and absf(FV.plate_heat * 36.0 - 1.0) < 0.0001 and FV.dare == 1.0)
+	# the rest of the package: no strain floor, and every point at the Fever of the moment (a payment, a boss's bonus, medals)
+	FV = fv0.duplicate(); _reset(); strain = 3.0; heat = 1.0; dare = 2.0; _hv = null
+	var fl0 := heat_floor(); var p0 := fv_pay(); var bp0 := _boss_pay(10000)
+	_fv_preset("dare"); var fl1 := heat_floor(); var p1 := fv_pay(); var bp1 := _boss_pay(10000)
+	var s0 := score; pickups.drop_medals(100.0, 100.0, 2); var md := score - s0
+	_check("trial dare package: no strain floor (%.2f, %.2f), paid at the Fever of the moment (%.1f, %.1f, %d, %d, medals %d), ships at %d/%d/%d" % [fl0, fl1, p0, p1, bp0, bp1, md, FV.ext1, FV.ext2, FV.ext3],
+		absf(fl0 - 3.0 * STRAIN_K) < 0.001 and fl1 == 0.0 and p0 == 1.0 and absf(p1 - 8.0) < 0.001 and bp0 == 10000 and bp1 == 80000 and md == int(2 * FV.medal_pay * 8.0) and FV.ext1 == 3000000.0 and FV.ext3 == 25000000.0)
+	_reset()
 	FV = fv0.duplicate(); _fv_preset("econ1")
 	_check("trial preset econ1 turns on every switch", FV.per_plate == 1.0 and FV.passive_cap == 2.0 and FV.ext3 == 12000000.0 and FV.red_scale == 1.0 and FV.boss_mult == 1.0)
 	FV = fv0
