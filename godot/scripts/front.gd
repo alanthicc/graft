@@ -47,7 +47,7 @@ var h                                   # hud.gd: its fonts and drawing helpers
 var jp: Font = load("res://art/ui/front/dela_menus.ttf")
 # A screen can own a small collection of pictures that take turns, never the same one twice in a row (Pat, Dec 26: "curated per menu
 # screen ... a collection that rotates per menu"). Only pictures that share the screen's mood belong in its list.
-const TURNS := {"results": ["fallen", "standing"], "pause": ["eye", "lens"], "continue": ["boss", "alone", "hand"]}
+const TURNS := {"results": ["fallen", "standing"], "pause": ["eye", "lens"], "continue": ["boss", "alone", "hand", "heart"]}
 var shown := {}                         # the picture each of those screens has up
 var body: Font = load("res://art/ui/chakra_petch.ttf")
 var art := {}
@@ -87,7 +87,7 @@ func _init(game) -> void:
 	g = game
 	h = g.hud
 	for n in ["ink_scream", "ink_mask", "new_wren_full", "new_wren_win", "new_wren_hurt", "new_maro_glare", "new_maro_afraid", "new_maro_radio", "boss_faces", "mark_graft", "hero_ship", "hero_light", "hero_heart", "hero_charge",
-		"new_maro_full", "new_maro_hangar", "ink_column", "ink_heart", "ship_climb", "ship_climb_glow", "boss_giant", "boss_profile", "boss_bell", "boss_broken", "lancer", "fallen", "fallen_band", "wren_standing", "wren_eye", "wren_alone", "maro_hand", "maro_lens", "maro_floor"]: art[n] = load("res://art/ui/front/%s.webp" % n)
+		"new_maro_full", "new_maro_hangar", "ink_column", "ink_heart", "ship_climb", "ship_climb_glow", "boss_giant", "boss_profile", "boss_bell", "boss_broken", "lancer", "fallen", "fallen_band", "wren_standing", "wren_eye", "wren_alone", "ship_beat", "ship_dark", "maro_hand", "maro_lens", "maro_floor"]: art[n] = load("res://art/ui/front/%s.webp" % n)
 	for c in LATE: now[c] = left[c].duplicate() if left.has(c) else OFF_L.duplicate()
 	now.g = FULL.duplicate()
 
@@ -160,7 +160,7 @@ func _turn(w: String) -> void:
 		row0 = g.menus.row
 	if was == "results" or was == "continue":      # those two draw their own red sheet; carry on from it
 		now = {"g": FULL.duplicate(), "r": FULL.duplicate(), "p": OFF_L.duplicate(), "k": OFF_R.duplicate()}
-		if was == "continue" and shown.get("continue", "") == "alone": now["r"] = OFF_R.duplicate()
+		if was == "continue" and shown.get("continue", "") in ["alone", "heart"]: now["r"] = OFF_R.duplicate()
 		if was == "results": now["k" if shown.results == "standing" else "r"] = [L, 0, 900, 0, 700, 1080, L, 1080]
 	# a sheet comes in from the side it will lie on, and leaves by the side it lies nearest
 	goal = {}
@@ -687,10 +687,14 @@ func _pause(field: Rect2) -> void:
 
 func _rail(u: float) -> float: return 116.0 + 44.0 * pow(absf(u - 0.5) * 2.0, 2.0)
 
+# one beat of a heart, u seconds after it starts: quickly up, slowly out
+static func _thump(u: float) -> float: return smoothstep(0.0, 0.09, u) * exp(-maxf(0.0, u - 0.09) * 5.0) if u > 0.0 else 0.0
+
 # ---------------------------------------------------------------- continue: nine seconds, counted in the mouth
 func _continue() -> void:
 	var e := _io(t / 0.45)
-	var alone: bool = shown.get("continue", "boss") == "alone"
+	var heart: bool = shown.get("continue", "boss") == "heart"
+	var alone: bool = heart or shown.get("continue", "boss") == "alone"      # these two stand on black
 	var hand: bool = shown.get("continue", "boss") == "hand"
 	_sheet([[-900, 0], [2900, 0], [2900, 1080], [-1100, 1080]], INK if alone else RED, (e - 1.0) * 3900.0)
 	if e < 0.6: return
@@ -701,7 +705,16 @@ func _continue() -> void:
 	# the boss you nearly had: torn open, sinking slowly, and smiling
 	var wx := (1.0 - _out((t - 0.3) / 0.6)) * 900.0
 	var d: float = g.over_t
-	if alone:      # or Wren by himself, holding it down. The light on him goes as the count does
+	if heart:      # or the ship. Its heart beats once for every number, weaker each time, and at zero it is out
+		var here := _io((t - 0.28) / 0.6)
+		var lit := lerpf(1.0, 0.6, clampf(d / 9.8, 0.0, 1.0))
+		var pw := 1220.0 * (1.0 + 0.003 * d)
+		var px: float = 1920.0 + h.o.x / h.k - pw
+		var py: float = 540.0 - pw * 0.448 + 3.0 * cos(g.title_t * 0.4)
+		var b := minf(1.0, _thump(1.0 - beat) + 0.4 * _thump(0.7 - beat)) * lerpf(1.0, 0.3, clampf(d / 9.0, 0.0, 1.0)) if n > 0 else 0.0
+		_pic("ship_dark", px, py, pw, Color(lit, lit, lit, here))
+		_pic("ship_beat", px, py, pw, Color(lit, lit, lit, here * lerpf(0.16, 1.0, b) * clampf((9.8 - d) / 0.8, 0.0, 1.0)))
+	elif alone:      # or Wren by himself, holding it down. The light on him goes as the count does
 		var lit := _io((t - 0.35) / 0.9) * lerpf(1.0, 0.42, clampf(d / 9.8, 0.0, 1.0))
 		var pw := 1449.0 * (1.0 + 0.004 * d)
 		_pic("wren_alone", 2240.0 - pw + 0.55 * (pw - 1449.0), 540.0 - pw * 0.3728, pw, Color(lit, lit, lit))
@@ -710,7 +723,7 @@ func _continue() -> void:
 		_pic("maro_hand", 1920.0 + h.o.x / h.k - 1320.0 - (mw - 1320.0) * 0.7 + wx, -(mw - 1320.0) * 0.35, mw)
 	else: _spin("boss_broken", 1348.0 + maxf(0.0, h.o.x / h.k) + wx - d * 1.5, 536.0 + d * 1.6, 1424.0, -0.006 + d * 0.0022)
 	# the count, in front of the picture and overlapping its edge (Pat, Dec 26: "smaller and over the art instead of behind it")
-	_lean(str(n), 690 if hand else 820, (1010 if hand else 690) + 10.0 * pow(beat, 6.0), 400.0 * (1.0 + 0.06 * pow(beat, 6.0)), Color(RED if alone else INK if hand else PAPER, a), 1, 0.0 if hand else 10.0)
+	_lean(str(n), 690 if hand else 820, (1010 if hand else 690) + 10.0 * pow(beat, 6.0), 400.0 * (1.0 + 0.06 * pow(beat, 6.0)), Color(RED if alone and not heart else INK if hand else PAPER, a), 1, 0.0 if hand else 10.0)
 	h._grain(Rect2(0, 0, 9000, 1080.0 * h.k), Color(1, 1, 1, 0.05))
 	_lean("CONTINUE?", 132 + (1.0 - a) * -80.0, 212, 172, Color(PAPER, a), 0, 8.0)
 	h._txt(body, "Your score starts again", 132, 338, 34, Color(PAPER, a))
