@@ -1644,6 +1644,7 @@ func _dare_tick(dt: float) -> void:
 			dare -= dq
 			_ec("dare_drained", dq)
 		return
+	if FV.get("dare_graze", 0.0) > 0.0: return      # the climb comes from grazing (see the full-shell graze), not from what is near
 	var cnt := float(shots.size())
 	if FV.dare_near > 0.0:      # only what is close counts: dance in the storm, don't wait it out at the bottom
 		var r2: float = FV.dare_near * FV.dare_near
@@ -1852,7 +1853,9 @@ func _fv_preset(nm: String) -> void:
 				["medal_pay", 0.0],
 				# Pat's four rules for High Orbit (Dec 28): one plate one step (per_plate, core_heat, red_noheat above); everything pays the
 				# number on screen (dare_all above); only the Fever number makes it harder; no secret bonuses
-				["no_strain", 1.0], ["pb_shear_only", 1.0], ["no_warden_fast", 1.0], ["flash_coin_pay", 0.0]]:
+				["no_strain", 1.0], ["pb_shear_only", 1.0], ["no_warden_fast", 1.0], ["flash_coin_pay", 0.0],
+				# Pat, Dec 28 4:04-4:05 PM: the climb past x6 comes from grazing ("add the climb"); the storms by the Fever they start at
+				["dare_graze", 1.0], ["storm_fever", 1.0]]:
 			FV[kv[0]] = kv[1]
 	else: push_warning("no --fv preset called " + nm)
 
@@ -3047,6 +3050,10 @@ func _tick_shots(dt: float) -> void:
 				shaving = false
 				var _h1 := heat
 				if fever_on: _fever_graft(b.x, b.y, b.dmin < SHAVE_R, false, 0)
+				# Pat, Dec 28 2:58 PM "write that down for the next test": past x6 the number climbs by grazing. A graze on a full shell is a
+				# plate's worth of the Dare (a close shave two), so grazing a second shell's worth takes x6 to x12. The bullet flies on
+				if fever_on and FV.dare > 0.0 and FV.get("dare_graze", 0.0) > 0.0 and plate_count() >= 36:
+					_dare_add((2.0 if b.dmin < SHAVE_R else 1.0) * FV.dare_max / 36.0); _ec("dare_grazes")
 				if econ != null: _ec("full_grazes"); _ec("heat_leak", heat - _h1); _ec("heat_leak_graze", heat - _h1)
 				# a full shell still drinks the seed (HTML 06g-buzz.js, Pat Dec 2 / Dec 20 note55): it's gone, a gold
 				# glint streaks into the heart, and it pays a buzz that climbs 60 a time up to 600 while you keep at it
@@ -3644,7 +3651,7 @@ func _econ_trial() -> void:
 	# the throw is paid with it and spends it; a cut loses it; switched off it never moves
 	var dr := []
 	shell.call(36, 1.0); _dare_tick(2.0); dr.append(dare)
-	FV = fv0.duplicate(); _fv_preset("dare"); FV.dare_near = 0.0; FV.dare_drain = 0.0      # designer A's core; the finished rules have their own check below
+	FV = fv0.duplicate(); _fv_preset("dare"); FV.dare_graze = 0.0; FV.dare_near = 0.0; FV.dare_drain = 0.0      # designer A's core; the finished rules have their own check below
 	shell.call(36, 1.0); _dare_tick(2.0); dr.append(dare)
 	for i in int(FV.dare_storm): fire(20.0 + i * 5.0, 120.0, -PI / 2.0, 1.0, false, 0)
 	_dare_tick(2.0); dr.append(dare)
@@ -3675,7 +3682,7 @@ func _econ_trial() -> void:
 		absf(fl0 - 3.0 * STRAIN_K) < 0.001 and fl1 == 0.0 and p0 == 1.0 and absf(p1 - 8.0) < 0.001 and bp0 == 10000 and bp1 == 80000 and md == int(2 * FV.medal_pay * 8.0) and FV.ext1 == 2000000.0 and FV.ext3 == 25000000.0)
 	# THE DARE finished (finisher, Dec 28): the climb counts only what is near, short of full it drains, each step speeds the fire,
 	# the chain's top is a switch, and two lines crossed at once give one ship, the next 3 s on
-	FV = fv0.duplicate(); _fv_preset("dare"); FV.dare_near = 80.0; FV.dare_storm = 16.0; FV.dare_drain = 1.0; FV.one_cap = 200.0
+	FV = fv0.duplicate(); _fv_preset("dare"); FV.dare_graze = 0.0; FV.dare_near = 80.0; FV.dare_storm = 16.0; FV.dare_drain = 1.0; FV.one_cap = 200.0
 	FV.dare_threat = 0.0; FV.ext_now = 0.0      # the near count and the gap as the finisher left them; step 2's own checks are in _dare3_fixtures
 	var fin := []
 	shell.call(36, 1.0); dare = 0.0
@@ -3768,7 +3775,7 @@ func _dare3_fixtures(fv0: Dictionary) -> void:
 	# aimed in. Off every one climbs a whole step
 	var th := []
 	for on in [0.0, 1.0]:
-		FV = fv0.duplicate(); _fv_preset("dare"); FV.dare_threat = on
+		FV = fv0.duplicate(); _fv_preset("dare"); FV.dare_graze = 0.0; FV.dare_threat = on
 		var row2 := []
 		for kind in ["parked", "splits", "lanes", "live"]:
 			_reset(); full.call(); heat = 1.0; dare = 0.0; tide_k = 1.0
@@ -3831,6 +3838,17 @@ func _dare3_fixtures(fv0: Dictionary) -> void:
 	_fv_preset("dare"); var n1 := _extra_n(); var c1 := [_clock_of("OSSUARY")[0], _clock_of("THE PALE ADMIRAL")[0], _clock_of("KAGURA")[0], _clock_of("SECOND HEART")[0]]
 	_reset(); score = 0; extra_i = 0; extra_last = -99.0; var lv := lives; add_score(250000000.0); var won := lives - lv
 	var dr := []
+	# Pat, Dec 28 4:04 PM "add the climb": on a full shell a graze is a plate's worth of the Dare, a close shave two; nothing near climbs by itself
+	FV = fv0.duplicate(); _fv_preset("dare"); _reset(); _hv = null
+	while plate_count() < 36 and add_plate(pos.x, pos.y, false): pass
+	dare = 0.0
+	for i in 20: fire(pos.x - 20.0 + i * 2.0, pos.y - 40.0, -PI / 2.0, 1.0, false, 0)
+	_dare_tick(2.0); var gz := [snappedf(dare, 0.001)]
+	shots.clear(); var gb := fire(pos.x + 12.0, pos.y, PI / 2.0, 1.0, false, 0); gb.dmin = 12.0; gb.inside = false
+	var d0 := dare; _dare_add((2.0 if gb.dmin < SHAVE_R else 1.0) * FV.dare_max / 36.0); gz.append(snappedf(dare - d0, 0.001))
+	_dare_add(FV.dare_max * 2.0); gz.append(dare)
+	shots.clear(); dare = 0.0
+	_check("trial dare graze: nothing near climbs (%s), a graze a plate's worth, capped at the top" % [gz], gz == [0.0, snappedf(FV.dare_max / 36.0, 0.001), FV.dare_max])
 	for on in [0.0, 1.0]:
 		FV = fv0.duplicate(); _fv_preset("dare"); FV.dare_release = on
 		_reset(); full.call(); heat = 1.0; dare = 4.0; _hv = null
