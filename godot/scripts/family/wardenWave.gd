@@ -59,7 +59,7 @@ func _more(e) -> String:
 func _paid(st, f) -> void:
 	var g = st.g
 	var left: float = maxf(0.0, LIFE - f.t)
-	if left > 0.5:
+	if left > 0.5 and float(g.FV.get("no_warden_fast", 0.0)) <= 0.0:      # Pat, Dec 28: no hidden fast-kill bonus
 		var v: int = g.add_score(round(left) * 1000.0 * g.fv_pay())
 		if g.econ != null and g.FV.dare_all > 0.0: g._alt_ec(v, g.fv_pay(), g.fv_alt())      # TEST ONLY
 		g._ec("s_warden_fast", v)      # TEST ONLY (--econ)

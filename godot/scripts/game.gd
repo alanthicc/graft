@@ -1573,7 +1573,7 @@ const STRAIN_MAX := 6.0
 const STRAIN_K := 0.07
 var strain := 0.0
 func strain_add(q: float) -> void:
-	if fever_on: strain = clampf(strain + q, 0.0, STRAIN_MAX)
+	if fever_on and FV.get("no_strain", 0.0) <= 0.0: strain = clampf(strain + q, 0.0, STRAIN_MAX)      # Pat, Dec 28: "Only the Fever number" makes it harder
 func heat_floor() -> float: return floorf(strain) * STRAIN_K if fever_on and FV.no_floor <= 0.0 else 0.0
 
 func fever_band() -> int: return 0 if not fever_on or heat < FV.echo_at else (1 if heat < 0.66 else 2)
@@ -1847,7 +1847,12 @@ func _fv_preset(nm: String) -> void:
 				# and step 3 (A/B tester, Dec 28): the tour baseline's clocks and six ships
 				["tour_clocks", 1.0], ["ext4", 50000000.0], ["ext5", 100000000.0], ["ext6", 200000000.0],
 				# step 4 (Dec 28): dare_release stays off, so the number you see is what everything pays (Pat: the Fever just climbs, MAX at the top)
-				["dare_release", 0.0]]:
+				["dare_release", 0.0],
+				# Pat, Dec 28 3:40 PM: the hidden medal points go ("remove it... get this thing lean"): a kill pays its own worth and no more
+				["medal_pay", 0.0],
+				# Pat's four rules for High Orbit (Dec 28): one plate one step (per_plate, core_heat, red_noheat above); everything pays the
+				# number on screen (dare_all above); only the Fever number makes it harder; no secret bonuses
+				["no_strain", 1.0], ["pb_shear_only", 1.0], ["no_warden_fast", 1.0], ["flash_coin_pay", 0.0]]:
 			FV[kv[0]] = kv[1]
 	else: push_warning("no --fv preset called " + nm)
 
@@ -3243,7 +3248,7 @@ var pb_w := 0.0
 func clear_shots() -> void:
 	# bullets clear only under a full white flash; each wiped bullet turns into a gold coin that hangs a moment,
 	# then streams into the ship and pays by the chain (the HTML gold cancel). Player death uses shots.clear().
-	var v := int(round(50.0 * chain_mult()))
+	var v := int(round(50.0 * chain_mult())) if FV.get("flash_coin_pay", 1.0) > 0.0 else 0      # Pat, Dec 28: flash coins are for show, as a throw's are
 	var i := 0
 	for b in shots:
 		if coins.size() >= COIN_CAP: break
