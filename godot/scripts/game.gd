@@ -466,6 +466,7 @@ func _tick_victory(dt: float) -> void:
 	var v := victory
 	if v.done: return
 	v.t += dt
+	hvk = move_toward(hvk, 0.0, dt / 0.2)      # the wings open again for the way home
 	var r := fxr
 	var px := pos.x
 	# Pat note28 (Dec 19): the ship no longer dives into the fireball and vanishes. While the wreck burns it glides
@@ -856,6 +857,9 @@ func _ready() -> void:
 	areas = preload("res://scripts/areas.gd").new(self)
 	blasts = preload("res://scripts/blasts.gd").new(self)
 	hunter = preload("res://scripts/hunter.gd").new(self)
+	if hunter.ok() and not OS.get_cmdline_user_args().has("--oldship"):
+		hunter.graft = preload("res://scripts/hunter_graft.gd").new(self)
+		add_child(hunter.graft)
 	hunter_death = preload("res://scripts/hunter_death.gd").new(self)
 	if ResourceLoader.exists("res://scripts/story.gd"): story = load("res://scripts/story.gd").new(self)
 	if ResourceLoader.exists("res://scripts/marks.gd"): marks = load("res://scripts/marks.gd").new(self)
@@ -1293,6 +1297,7 @@ func sim(dt: float) -> void:
 	else: _tick_victory(dt)
 	_tick_shell(dt)
 	hunter.tick(dt)
+	if hunter.graft != null: hunter.graft.tick(dt)
 	hunter_death.tick(dt)
 	weapons.tick(dt)
 	_tick_bolts(dt)
@@ -2209,6 +2214,7 @@ func _cut(b: Shot, n: int) -> void:
 		break_plate(bi.x, bi.y)
 
 func break_plate(ri: int, si: int) -> void:
+	if hunter.graft != null: hunter.graft.struck(slot_pos(ri, si) - pos)
 	rings[ri][si] = null
 	sfx.play("sx_plate_break", 0.85, 0.06)
 	stats.broken += 1
@@ -2268,6 +2274,7 @@ func release(all: bool) -> void:
 			if list.size() > 0: break
 	if list.is_empty(): return
 	var n := list.size()
+	if hunter.graft != null: hunter.graft.cast_off(n)
 	cue_n = 0
 	var rk := n / 36.0
 	sfx.play("sx_release", 0.6 + 0.45 * rk, 0.02, 1.05 - 0.1 * rk)

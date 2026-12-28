@@ -81,6 +81,8 @@ func start(pos: Vector2, k: String, sash: Dictionary) -> void:
 	sheet = sheets[nm]
 	var m: ShaderMaterial = hull.material
 	for e in [["hot", c[0]], ["mid", c[2]], ["deep", c[4]]]: m.set_shader_parameter(e[0], Vector3(e[1].r, e[1].g, e[1].b))
+	var gr = g.hunter.graft
+	m.set_shader_parameter("heart", HEART if gr == null else gr.PIVOT + Vector2(0.5, 0.0))
 	var lean := r.randf() * TAU
 	_blast(Vector2.ZERO, 0.0, 96, 0.0)
 	for i in 4: _blast(Vector2.from_angle(lean + (i + r.randf_range(-0.2, 0.2)) * TAU / 4.0) * r.randf_range(20, 27), 0.02 + 0.012 * i, 54, 50.0)
@@ -112,6 +114,9 @@ func refresh() -> void:
 	light.queue_redraw()
 
 func _draw_hull() -> void:
+	if g.hunter.graft != null:      # its last picture, sashes, graft and all
+		hull.draw_texture(g.hunter.graft.get_texture(), at - g.hunter.graft.PIVOT)
+		return
 	# the sashes as they hung at the hit, then the hull over them
 	for s in [["hv_tl", "l"], ["hv_tr", "r"]]:
 		var tk: String = key + "_s" + s[1]

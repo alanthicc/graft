@@ -8,6 +8,7 @@ extends RefCounted
 # Effects use their own RNG, so bot runs are unchanged by anything here.
 
 var g                                  # the game
+var graft                              # Hunter R5: the hull, its sashes, the graft over them and the engine flames (hunter_graft.gd); null = the ship before it
 var rig: Dictionary = {}
 var rng := RandomNumberGenerator.new()
 var x0 := 0.0
@@ -87,6 +88,7 @@ func _radial(stops: Array) -> Texture2D:
 
 func reset() -> void:
 	locks.clear(); motes.clear(); wisps.clear(); rags.clear(); sash.clear(); born.clear()
+	if graft != null: graft.reset()
 	chain = []
 	ring_full = [false, false, false]
 	fire_t = -9.0
@@ -472,6 +474,10 @@ func _sash_twirl(k: String, X: float, Y: float, front: bool) -> void:
 # ---------------------------------------------------------------- engines, muzzle, pulse, spear, lock
 func _engines(X: float, Y: float, r: Dictionary) -> void:
 	var foc: float = fold()
+	if graft != null:
+		graft.jet(g, Vector2(X, Y), -1.0, side, fwd)
+		if not graft.merged(): graft.jet(g, Vector2(X, Y), 1.0, side, fwd)
+		return
 	var base := 12.0 - 3.5 * foc + (8.5 if fwd > 0.0 else 6.0) * fwd
 	var asym := 2.5
 	var flick := (int(floor(g.t * 24.0)) % 3) - 1
@@ -689,6 +695,10 @@ func draw_og_light(node) -> void:
 	var d: Dictionary = g.dims[k]
 	var tx: Texture2D = _mask(k)
 	var c := Vector2(X - d.get("px", 0.0), Y - d.get("py", 0.0))
+	if graft != null:
+		d = {"w": graft.SIZE.x, "h": graft.SIZE.y}
+		tx = graft.mask()
+		c = Vector2(X, Y) - graft.PIVOT + Vector2(graft.SIZE) / 2.0
 	var hb := heart_beat()
 	var br := 0.5 + 0.5 * sin(g.t * 3.0)
 	var sil = func(sc: float, col: Color) -> void:
@@ -785,24 +795,35 @@ func draw(blink: bool) -> bool:
 	if not g.tex.has(k): return false
 	var r: Dictionary = rg()
 	if og_ready(): _aura(X, Y)
+	if graft != null:
+		# the graft itself shows the plates now, so no lights circle the ship (Pat, Dec 27); the flames go over the hull, out of its engine mouths
+		if not blink: body(X, Y)
+	else:
+		if not blink:
+			_sash_draw("hv_tl", X, Y)
+			_sash_draw("hv_tr", X, Y)
+			_engines(X, Y, r)
+		_pearls(X, Y, true)
+		if not blink:
+			g._spr(k, Vector2(X, Y))
+			if roll_k() != 0:
+				_sash_twirl("hv_tl", X, Y, true)
+				_sash_twirl("hv_tr", X, Y, true)
 	if not blink:
-		_sash_draw("hv_tl", X, Y)
-		_sash_draw("hv_tr", X, Y)
-		_engines(X, Y, r)
-	_pearls(X, Y, true)
-	if not blink:
-		g._spr(k, Vector2(X, Y))
-		if roll_k() != 0:
-			_sash_twirl("hv_tl", X, Y, true)
-			_sash_twirl("hv_tr", X, Y, true)
 		if g.mode == "play" and roll_k() == 0:
 			_pulse(X, Y, k)
 			_spear(X, Y, k)
 			_muzzle(X, Y, k)
+	if graft != null and not blink: graft.debris(g, Vector2(X, Y))
 	if not locks.is_empty(): _lock_draw(X, Y)
 	if not blink and absi(roll_k()) <= 45: _chain_draw(X, Y)
-	_pearls(X, Y, false)
+	if graft == null: _pearls(X, Y, false)
 	return true
+
+# Hunter R5, whole: hull, sashes and graft in one picture, then its flames
+func body(X: float, Y: float) -> void:
+	g.draw_texture(graft.get_texture(), Vector2(X, Y) - graft.PIVOT)
+	_engines(X, Y, rg())
 
 # ---------------------------------------------------------------- the torn sash and cloth scraps
 func _tick_rags(dt: float) -> void:

@@ -692,6 +692,7 @@ func _ship_tick(dt: float) -> void:
 	for i in 2: u._chain_step(r.cl, r.cr, u.ax / 2.0, dt / 2.0)
 	u._sash_step("hv_tl", r.tl, u.rig.tail.l, 0.0, dt)
 	u._sash_step("hv_tr", r.tr, u.rig.tail.r, 1.9, dt)
+	if u.graft != null: u.graft.tick(dt)
 
 func _ship_draw(at: Vector2, sc: float) -> void:
 	var u = g.hunter
@@ -701,10 +702,12 @@ func _ship_draw(at: Vector2, sc: float) -> void:
 	g.t = hg_clock
 	g.heat = SHOW_HEAT
 	g.draw_set_transform(at, 0.0, Vector2(sc, sc))
-	u._sash_draw("hv_tl", 0.0, 0.0)
-	u._sash_draw("hv_tr", 0.0, 0.0)
-	u._engines(0.0, 0.0, u.rg())
-	g._spr(u.key(), Vector2.ZERO)
+	if u.graft != null: u.body(0.0, 0.0)
+	else:
+		u._sash_draw("hv_tl", 0.0, 0.0)
+		u._sash_draw("hv_tr", 0.0, 0.0)
+		u._engines(0.0, 0.0, u.rg())
+		g._spr(u.key(), Vector2.ZERO)
 	u._pulse(0.0, 0.0, u.key())
 	u._chain_draw(0.0, 0.0)
 	g.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
