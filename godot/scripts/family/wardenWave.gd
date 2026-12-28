@@ -61,6 +61,7 @@ func _paid(st, f) -> void:
 	var left: float = maxf(0.0, LIFE - f.t)
 	if left > 0.5:
 		var v: int = g.add_score(round(left) * 1000.0 * g.fv_pay())
+		if g.econ != null and g.FV.dare_all > 0.0: g._alt_ec(v, g.fv_pay(), g.fv_alt())      # TEST ONLY
 		g._ec("s_warden_fast", v)      # TEST ONLY (--econ)
 		if g.fever_on and g._hv != null: g._hv.paid += v      # Fever: the throw's number counts it
 	for ring in [[0.6, 20, 62.0, 0.0], [1.4, 24, 74.0, 0.5]]:

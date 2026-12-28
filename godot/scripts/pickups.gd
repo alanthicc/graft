@@ -120,6 +120,7 @@ func _catch_core(c: Dictionary) -> void:
 		n += 1
 	if g.fever_on: g._graft_heat(n, false, true)      # today a core's plates bring no sickness; the per_plate trial prices them (FV.core_heat)
 	var _v: int = g.add_score((CORE_PTS + (0.0 if n > 0 else CORE_PTS)) * g.chain_mult() * g.fv_pay())   # a full shell takes the core as g.score
+	if g.econ != null and g.FV.dare_all > 0.0: g._alt_ec(_v, g.fv_pay(), g.fv_alt())      # TEST ONLY: the release A/B's other arm
 	g._ec("s_core", _v); g._ec("cores"); g._ec("core_plates", n)
 	g.spark(c.x, c.y, 20, CORE_GOLD, 200.0)
 	g.spark(g.pos.x, g.pos.y, 12, Color8(255, 215, 154), 160.0)
@@ -155,9 +156,10 @@ const MEDAL_SPIN := 16
 func medal_tier(lv: int) -> int: return 2 if lv >= 8 else (1 if lv >= 4 else 0)
 
 # Fever without medals (Pat, Dec 23): the kill pays what its medals would have, at once. A boss's 22 come through drop_medals
-func bank_medals(n: int, k: float = 1.0) -> int:
+func bank_medals(n: int, k: float = 1.0, ka: float = -1.0) -> int:
 	if n <= 0: return 0
 	var v: int = g.add_score(g.FV.medal_pay * n * k)
+	if ka >= 0.0: g._alt_ec(v, k, ka)      # TEST ONLY (--econ): the release A/B's other arm
 	g._ec("s_medal_throw" if g._hv != null else "s_medal_gun", v); g._ec("medal_units_throw" if g._hv != null else "medal_units_gun", n * k)
 	g.stats.medals += n
 	g.stats.medal_score += v
@@ -168,7 +170,7 @@ func bank_medals(n: int, k: float = 1.0) -> int:
 
 func drop_medals(x: float, y: float, n: int, spd: float = 110.0) -> void:
 	if g.fever_on:
-		var v := bank_medals(n, g.fv_pay())      # 1 unless dare_all: a boss's medals at the worth of the moment
+		var v := bank_medals(n, g.fv_pay(), g.fv_alt() if g.econ != null and g.FV.dare_all > 0.0 else -1.0)      # 1 unless dare_all: a boss's medals at the worth of the moment
 		if v > 0: g.popup(x - 40.0, y - 26.0, str(v), Color8(255, 204, 34))
 		return
 	g.stats["medals_out"] = int(g.stats.get("medals_out", 0)) + n
