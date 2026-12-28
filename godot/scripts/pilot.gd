@@ -242,6 +242,24 @@ func _pick_goal(n: int, _crowd_n: int, S: PackedFloat32Array, lag: float) -> voi
 		if pick != Vector2.INF:
 			goal = pick
 			goal_w = 0.02
+	# --style=park (test, an exploit try): full, it holds like dare but goes where slow bullets sit thickest (Ebb's standing tide), aims at nothing
+	if style == "park" and n >= 36:
+		var sl := PackedVector2Array()
+		var j := 0
+		while j < S.size():
+			if S[j + 2] * S[j + 2] + S[j + 3] * S[j + 3] < 3600.0 and S[j + 1] > 150.0 and S[j + 1] < 630.0: sl.append(Vector2(S[j], S[j + 1]))
+			j += 6
+		var bp := Vector2.INF
+		var bsc := 2.0
+		for q in sl:
+			var sc := 0.0
+			for r in sl: if q.distance_squared_to(r) < 6400.0: sc += 1.0
+			sc -= q.distance_to(p) / 200.0
+			if sc > bsc: bsc = sc; bp = q
+		if bp != Vector2.INF:
+			goal = bp + Vector2(0.0, 30.0)
+			goal_w = 0.03
+			return
 	# medals and cores on the way
 	var md := 95.0
 	for m in g.medals + g.cores:
@@ -300,7 +318,7 @@ func _throw(n: int, crowd: int, danger: float) -> void:
 			rel_wait = g.t + 1.0
 			log_n.throws.append("%d/%d" % [n, crowd])
 		return
-	if style == "dare":      # test (economy swarm): fills, holds at the top, and lets go at the dare's top or 14 s after it was first full
+	if style == "dare" or style == "park":      # test (economy swarm): fills, holds at the top, and lets go at the dare's top or 14 s after it was first full
 		if n == 36 and dare_t < 0.0: dare_t = g.t
 		if n < 30 or dare_t < 0.0 or not ((g.FV.dare > 0.0 and g.dare >= g.FV.dare_max - 0.01) or g.t - dare_t >= 14.0): return
 		dare_t = -1.0

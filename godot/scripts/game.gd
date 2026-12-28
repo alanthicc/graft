@@ -977,13 +977,14 @@ func _ready() -> void:
 			var t0 := Time.get_ticks_usec()
 			sim(STEP)
 			sim_us += Time.get_ticks_usec() - t0
+			if econ != null and tour and clear_t > 2.0: break      # TEST ONLY: the tour is over, stop the clock
 			peak_parts = maxi(peak_parts, parts.size())
 			if pulse and i % 120 == 0:            # --pulse: the stage's rhythm, one line a second (tools/agent/pulse.py draws it)
 				var near := 0
 				for b in shots: if Vector2(b.x, b.y).distance_to(pos) < 110.0: near += 1
 				print("PULSE %.0f st=%.1f shots=%d near=%d foes=%d plates=%d heat=%.2f boss=%s deaths=%d" % [t, stage.stage_t, shots.size(), near,
 					foes.filter(func(f): return not f.dead and not f.gone and not f.cache and f.y > -30.0).size(), plate_count(), heat, "-" if boss == null else str(boss.d.get("name", "?")).replace(" ", "_"), stats.deaths])
-		var us := float(sim_us) / n
+		var us := float(sim_us) / maxf(1.0, float(n))
 		if econ != null: print("ECON " + JSON.stringify(_econ_report()))
 		if fever_on: print("ONE RULE best_clear=%d best_clear_pay=%d share=%.0f%% ships_won=%d" % [int(stats.get("clear_best", 0)), int(stats.get("clear_pay", 0)), 100.0 * int(stats.get("clear_pay", 0)) / maxf(1.0, score), extra_i])
 		print("HIGH ORBIT BOT seed=%d secs=%.0f score=%d deaths=%d grafts=%d red_grazes=%d releases=%d thrown=%d kills=%d broken=%d peak_bullets=%d medals=%d/%d best=%d sim_step_us=%.1f peak_parts=%d cap_drops=%d/%d" % [
@@ -1000,9 +1001,16 @@ func _ready() -> void:
 
 # TEST ONLY (--econ): the run's economy in one JSON object. s_* are score by source; other = whatever add_score paid outside them
 func _econ_report() -> Dictionary:
+	_econ_leg(leg)      # the leg it ended in (cleared or not)
+	if not _eb.is_empty():      # a fight still going when the run stopped
+		if not ("bosses" in econ): econ["bosses"] = []
+		econ.bosses.append({"name": _eb.name, "len": snappedf(t - _eb.t0, 0.1), "clock": _eb.clock, "ot": snappedf(maxf(0.0, t - _eb.t0 - _eb.clock) if _eb.clock > 0.0 else 0.0, 0.1),
+			"bar": snappedf(_eb.bar, 0.001), "dare": snappedf(_eb.dare, 0.01), "os": int(_eb.os), "cf": int(_eb.cf), "deaths": stats.deaths - _eb.dn, "won": false,
+			"leg": _eb.leg, "pts": int(score - _eb.s0), "full": snappedf(_eb.full, 0.1), "cut": true})
+		_eb = {}
 	var e: Dictionary = econ
 	var r := {"seed": run_seed, "gun": weapons.idx, "score": score, "cleared": clear_t >= 0.0, "t": snappedf(t, 0.1), "deaths": stats.deaths,
-		"ships_won": extra_i, "ships_t": e.ships_t, "strain": strain, "score_t": e.score_t, "deaths_t": e.deaths_t, "marks": e.marks}
+		"ships_won": extra_i, "ships_t": e.ships_t, "strain": strain, "score_t": e.score_t, "deaths_t": e.deaths_t, "marks": e.marks, "bosses": e.get("bosses", []), "legs": e.get("legs", []), "over": e.get("over", {}), "leg": leg}
 	var src := {}
 	var tagged := 0.0
 	for k in e.keys():
@@ -1013,7 +1021,7 @@ func _econ_report() -> Dictionary:
 	r["src"] = src
 	r["src_sum"] = int(e.added + e.get("s_clear_rows", 0.0))
 	for k in e.keys():
-		if not str(k).begins_with("s_") and not k in ["added", "ships_t", "throws", "score_t", "deaths_t", "marks"]: r[k] = snappedf(e[k], 0.001)
+		if not str(k).begins_with("s_") and not k in ["added", "ships_t", "throws", "score_t", "deaths_t", "marks", "bosses", "legs", "over"]: r[k] = snappedf(e[k], 0.001)
 	var th := []
 	for h in e.throws:
 		th.append({"t": h.t, "n": h.plates, "h": snappedf(h.h, 0.001), "m": snappedf(h.sick, 0.01), "all": h.all, "og": h.og,
@@ -1523,6 +1531,34 @@ func fever_band() -> int: return 0 if not fever_on or heat < FV.echo_at else (1 
 func fever_mult() -> float:
 	if FV.boss_clock > 0.0 and overtime(): return 1.0      # the boss's clock has run out: nothing pays more than x1 until it dies
 	return 1.0 + (FV.top - 1.0) * pow(heat, FV.pow) + dare
+# TEST ONLY (--econ): each timed boss's fight against its gold clock, one entry in ECON "bosses": length, seconds past the
+# clock, the bar left and the Dare held when it ran out, score made past it and what that would have paid at the Fever of
+# the moment (cf; the Dare it held is not counted), deaths in the fight. Changes nothing in play
+var _eb := {}
+func _econ_boss() -> void:
+	var nm := str(boss.d.get("name", "")) if boss != null else ""
+	var lim: Array = BOSS_TIME.get(nm, [])
+	if boss != null and not (boss.dead or boss.dying) and (_eb.is_empty() or _eb.b != boss):      # every boss; clock 0 = no gold clock
+		_eb = {"b": boss, "name": nm, "clock": lim[0] if not lim.is_empty() else 0.0, "t0": _boss_t0, "os": 0.0, "cf": 0.0, "bar": -1.0, "dare": 0.0, "dn": stats.deaths, "s": score, "s0": score, "hit": t,
+			"leg": leg, "full": 0.0}
+	if _eb.is_empty(): return
+	var b = _eb.b
+	var ds: float = score - _eb.s
+	_eb.s = score
+	if alive and plate_count() == 36: _eb.full += STEP
+	var past: bool = _eb.clock > 0.0 and t - _eb.t0 >= _eb.clock
+	if past:
+		if _eb.bar < 0.0:
+			_eb.bar = float(b.d.get("bar", 0.0)); _eb.dare = dare
+		_eb.os += ds
+		_eb.cf += ds * _passive(1.0 + (FV.top - 1.0) * pow(heat, FV.pow))
+	if b.dead or b.dying or boss != b:
+		if not ("bosses" in econ): econ["bosses"] = []
+		econ.bosses.append({"name": _eb.name, "len": snappedf(t - _eb.t0, 0.1), "clock": _eb.clock, "ot": snappedf(maxf(0.0, t - _eb.t0 - _eb.clock) if _eb.clock > 0.0 else 0.0, 0.1),
+			"bar": snappedf(_eb.bar, 0.001), "dare": snappedf(_eb.dare, 0.01), "os": int(_eb.os), "cf": int(_eb.cf), "deaths": stats.deaths - _eb.dn, "won": b.dead or b.dying,
+			"leg": _eb.leg, "pts": int(score - _eb.s0), "full": snappedf(_eb.full, 0.1)})
+		_eb = {}
+
 # boss_clock: a timed boss is up, alive, and the gold line under its bar has run out
 func overtime() -> bool:
 	if boss == null or boss.dead or boss.dying: return false
@@ -1557,7 +1593,9 @@ func _dare_tick(dt: float) -> void:
 		var r2: float = FV.dare_near * FV.dare_near
 		cnt = 0.0
 		for b in shots:
-			if (b.x - pos.x) * (b.x - pos.x) + (b.y - pos.y) * (b.y - pos.y) < r2: cnt += 1.0
+			if (b.x - pos.x) * (b.x - pos.x) + (b.y - pos.y) * (b.y - pos.y) < r2:
+				cnt += 1.0
+				if econ != null and (b.vx * b.vx + b.vy * b.vy) * shot_speed() * shot_speed() < 2500.0: _ec("dare_slow_n", dt)      # TEST ONLY: near bullets under 50 px/s
 		_ec("dare_near_n", cnt * dt)
 	var thick := minf(1.0, cnt / FV.dare_storm)
 	_dare_add(FV.dare_rate * thick * dt)
@@ -1631,8 +1669,12 @@ func _fever_cue() -> void:
 func _fever_tick(dt: float) -> void:
 	_fever_tally()
 	_fever_cue()
+	if econ != null: _econ_boss()      # TEST ONLY: each timed boss against its clock (before the Dare is spent at the clock)
 	_dare_tick(dt)
 	if FV.has("hold"): heat = FV.hold      # pictures only
+	if FV.has("shell_hold") and alive:      # pictures only (readability check): keep the shell full, and with dare_hold the Dare at that step
+		while plate_count() < 36 and add_plate(pos.x, pos.y, false): pass
+		if FV.has("dare_hold") and FV.dare > 0.0: dare = FV.dare_hold
 	if alive: fv_band[mini(2, int(heat * 3.0))][0] += dt
 	if econ != null and int(t / 10.0) >= econ.score_t.size(): econ.score_t.append(score)      # TEST ONLY: the score every 10 s
 	if econ != null and alive: _ec("t_alive", dt); _ec("t_heat90", dt if heat >= 0.9 else 0.0); _ec("t_full", dt if plate_count() == 36 else 0.0); _ec("heat_dt", heat * dt)
@@ -1925,6 +1967,7 @@ func kill_player() -> void:
 	stats.deaths += 1
 	if econ != null: econ.deaths_t.append(snappedf(t, 0.1))      # TEST ONLY
 	lives -= 1
+	if econ != null and lives < 0 and not ("over" in econ): econ["over"] = {"t": snappedf(t, 0.1), "leg": leg, "score": score}      # TEST ONLY: where an arcade game over would come
 	if not atk.is_empty() and not atk.hit:
 		atk.hit = true
 		atk.out = 0.0
@@ -2118,6 +2161,7 @@ func end_streak() -> void:
 
 func release(all: bool) -> void:
 	if not alive or enter_t > 0.0: return
+	if FV.has("shell_hold"): return      # pictures only: the held shell is never thrown
 	if hang_t > 0.0 and plate_count() > 0: hang_end(true)     # your throw is the drop
 	var list: Array[Plate] = []
 	if all:
@@ -4290,11 +4334,22 @@ func _again() -> void:
 	boss = null; song_boss = false; hush_song = false
 	enter_t = ENTRY
 	pos = Vector2(W / 2.0, H + 30.0)
+# TEST ONLY (--econ, the tour baseline): every counter as a leg ends, so each stage can be read on its own. Changes nothing in play
+func _econ_leg(i: int) -> void:
+	if econ == null: return
+	if not ("legs" in econ): econ["legs"] = []
+	if econ.legs.size() > i: return
+	var c := {}
+	for k in econ.keys():
+		if typeof(econ[k]) == TYPE_FLOAT or typeof(econ[k]) == TYPE_INT: c[k] = snappedf(float(econ[k]), 0.001)
+	econ.legs.append({"leg": i, "course": TOUR[i] if tour else course_id, "t": snappedf(t, 0.1), "score": score, "deaths": stats.deaths, "lives": lives, "ships_won": extra_i,
+		"cleared": i < leg or clear_t >= 0.0, "c": c})
 func _next_leg() -> bool:
 	if not tour or leg >= TOUR.size() - 1: return false
 	leg += 1
 	leg_t = 0.0
 	if mode == "bot": print("TOUR leg %d ends t=%.1f score=%d deaths=%d ships=%d" % [leg, t, score, stats.deaths, lives])
+	_econ_leg(leg - 1)      # TEST ONLY (--econ)
 	course_id = TOUR[leg]
 	tide_k = 1.0                         # Ebb may have left the tide standing still
 	shots.clear(); foes.clear(); lasers.clear(); parts.clear(); popups.clear()
