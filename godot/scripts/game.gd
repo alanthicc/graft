@@ -883,6 +883,8 @@ func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
 	var seed := 6
 	var secs := 60.0
+	# a test build made to fly THE DARE carries the export feature "dare_build" (Pat, Dec 28 "make the build"); every other run is unchanged
+	if OS.has_feature("dare_build"): _fv_preset("dare")
 	for a in args:
 		if a.begins_with("--seed="): seed = int(a.substr(7))
 		elif a.begins_with("--secs="): secs = float(a.substr(7))
