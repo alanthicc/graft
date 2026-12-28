@@ -1,0 +1,18 @@
+MANTLE open1 380
+MANTLE focus1 380
+MANTLE bank1 358
+MANTLE right1 345
+graft 36 f0_b0 (180.0, 429.0) (720, 1280)
+bare 0 f0_b0 (180.0, 429.0) (720, 1280)
+cleared 0 f0_b0 (180.0, 429.0) (720, 1280)
+MOMENT 4 0 false 0
+MOMENT 8 0 false 0
+MOMENT 9 1 true 0
+MOMENT 10 1 true 0
+MOMENT 13 1 true 0
+MOMENT 31 1 true 0
+MOMENT 33 0 false 2
+MOMENT 35 0 false 2
+MOMENT 43 0 false 0
+MOMENT 54 0 false 0
+GUARD results 108 checks, 0 failures

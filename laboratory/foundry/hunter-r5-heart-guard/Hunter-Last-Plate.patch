@@ -1,0 +1,80 @@
+diff --git a/godot/scripts/hunter_graft.gd b/godot/scripts/hunter_graft.gd
+index d94a61e3..810d1381 100644
+--- a/godot/scripts/hunter_graft.gd
++++ b/godot/scripts/hunter_graft.gd
+@@ -92,6 +92,7 @@ func _skin(tail: bool, shell: String) -> ShaderMaterial:
+ 
+ func reset() -> void:
+ 	progress = 0.0; seat = 0.0; drive = 0.0; impulse = 0.0; plates = 0
++	body.material.set_shader_parameter("heart_guard",false)
+ 	tension.fill(0.0)
+ 	seated.clear(); slivers.clear()
+ 	tip_v = 0.0; spring = 0.0; pulse = 0.0; hit = 0.0; shed = 0.0; thrust = 0.0; strike_level = 0.0
+@@ -260,7 +261,16 @@ func struck(v:Vector2):
+ 	strike_level=progress
+ 	contact=v.normalized()
+ 	fracture_age=0.
+-	if progress>.085:chip(contact,2 if progress<.7 else 3)
++	# The last hit throws the two lips sideways, clear of the heart. Use
++	# the seated count here: a newly caught plate can break before growth settles.
++	if plates==1:
++		var led:=1. if v.x>=0. else -1.
++		for wing in [-1.,1.]:
++			var speed:=61. if wing==led else 43.
++			var start:=Vector2(-3.9*sin(bank_light*.785)+wing*9.,.5)
++			slivers.append([start,Vector2(wing*speed,11.+contact.y*14.),0.,wing*.68,.171])
++		while slivers.size()>10:slivers.pop_front()
++	elif progress>.085:chip(contact,2 if progress<.7 else 3)
+ 	side=signf(v.x)
+ 
+ # n plates thrown
+@@ -324,6 +334,8 @@ func tick(dt: float) -> void:
+ 		n.material.set_shader_parameter("level",progress)
+ 		n.material.set_shader_parameter("activity",drive)
+ 		n.material.set_shader_parameter("lift", LIFT if g.look == 4 else 0.0)
++	# The last seated plate must read immediately, even while growth is catching up.
++	body.material.set_shader_parameter("heart_guard",plates>0 and g.alive)
+ 	body.material.set_shader_parameter("seat",seat)
+ 	body.material.set_shader_parameter("prior_hit",Vector4(old_scar.x,old_scar.y,old_age,strike_level))
+ 	body.material.set_shader_parameter("waves",Vector4(elapsed,closure_age,fracture_age,surge_age))
+diff --git a/godot/shaders/hunter_graft.gdshader b/godot/shaders/hunter_graft.gdshader
+index a88b3a5e..8f3d1146 100644
+--- a/godot/shaders/hunter_graft.gdshader
++++ b/godot/shaders/hunter_graft.gdshader
+@@ -2,6 +2,7 @@ shader_type canvas_item;
+ uniform sampler2D shell : source_color, filter_linear, repeat_disable;
+ uniform sampler2D bounds : filter_linear, repeat_disable;
+ uniform float level;
++uniform bool heart_guard=false;
+ uniform float lift=0.;
+ uniform float activity;
+ uniform bool tail;
+@@ -266,6 +267,28 @@ void fragment(){
+    rgb+=facing*quiet*red*(organ*(.48*beatTravel+.38*retract)+.56*seating+.84*scar+torn*(.26+.72*jag));
+    rgb+=facing*quiet*vec3(.79,.85,.99)*(.41*opening+.72*groove*seating+.44*groove*hot);
+    rgb+=vec3(.43,.59,.81)*band(offset-.023,.022)*lip*max(.0,activity);
++   // First on, last off. Keep the lacquered collar
++   // until the ordinary growth front has overtaken it. Do not armor the hit point.
++   if(heart_guard && level*36.<6. && d.x<14. && d.y<15. && roll_light.w>.05){
++     // Recessed red seam, two raised lips and a point just above the sash.
++     float rise=vpos.y+1.;
++     float flank=abs(vpos.x+3.9*sin(bank*.785));
++     float rim_top=-7.5-.41*min(flank,10.)+.63*max(0.,flank-10.);
++     float rim_base=13.6-.91*flank+.014*flank*flank;
++     float outline=max(max(rim_top-rise,rise-rim_base),flank-12.8+.23*abs(rise+6.));
++     float cut=max(outline,4.75-length(vpos*vec2(.95,.78)));
++     float mantle=1.-smoothstep(-.48,.48,cut);
++     // Both skins use the active pose's own UVs and the same bank highlight.
++     float weight_guard=mantle*min(a.a,b.a)*smoothstep(.05,.49,roll_light.w);
++     weight_guard*=(1.-growth)*(1.-smoothstep(1.,6.,level*36.));
++     float sheen=band(outline+1.14,1.16)*(.44+.56*band(flank-7.3-bank*5.*frame_side,4.));
++     float tendon=band(outline+2.55,1.05)*smoothstep(.5,5.,flank);
++     vec3 guard_rgb=b.rgb+vec3(.32,.43,.61)*sheen+vec3(.38,.010,.027)*tendon;
++     // Briefly catch the light as the two edges seat. No pulse on an empty chest.
++     float latch_edge=band(rise+12.-waves.y*198.,3.8)*(1.-smoothstep(.105,.144,waves.y));
++     guard_rgb+=vec3(.34,.42,.53)*latch_edge*band(outline+1.65,2.);
++     rgb=mix(rgb,guard_rgb,weight_guard);
++   }
+    if(length(d)<3.8)rgb=mix(a.rgb,b.rgb,growth);
+    rgb*=1.-.35*core*seize*facing;
+    rgb+=core*facing*vec3(.15,.23,.27)*(.48*heartBeat+.87*band(waves.y,.066)+band(waves.w-.125,.074));
