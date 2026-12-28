@@ -1,0 +1,8 @@
+Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
+ERROR: Failed to read the root certificate store.
+   at: get_system_ca_certificates (platform/windows/os_windows.cpp:2647)
+Growth 36 level 0.99600376658207
+Damage 33 hits 3
+After cast 0 count [36, 3, 1] focused true
+Regrown 14
+INPUT PROOF true

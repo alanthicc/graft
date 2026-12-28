@@ -1,0 +1,1039 @@
+extends RefCounted
+# High Orbit stage: runs the authored timeline (data/timeline.json, exported from TL2B on claude/s1-newlook by
+# tools/agent/export-timeline.mjs), its gates, the popcorn squads between waves, and the enemies the timeline calls.
+# Each spawn function is a port of the HTML function of the same name (11a2-bioarmour.js, 11a7-bio-waves.js,
+# 11a4-biofam.js, 09c-caches.js); coordinates, speeds and timings are the HTML's. A function not ported yet is
+# skipped and counted (see `skipped`), so the clock still runs on time.
+
+const W := 360.0
+const H := 640.0
+const PAN := 90.0
+const FIELD_L := -PAN
+const FIELD_R := W + PAN
+
+var g                                   # the game node (game.gd)
+var events: Array = []
+var ev_i := 0
+var stage_t := 0.0
+var wait_t := 0.0
+var hold_timeline := false
+var laters: Array = []                  # [game time, Callable]
+var pop_t := 0.0
+var pop_quiet := 0.0
+var pop_n := 0
+var section := ""
+var skipped := {}
+var warns: Array = []                   # side warnings: {side, y, t, dur}
+var enabled := true
+var over := false                     # the end boss has fallen: no more waves or popcorn, only queued calls
+
+var MG: Dictionary = {}
+
+func _init(game) -> void:
+	g = game
+	var fg := FileAccess.open("res://data/gunship.json", FileAccess.READ)
+	if fg != null: MG = JSON.parse_string(fg.get_as_text())
+	var f := FileAccess.open("res://data/timeline.json", FileAccess.READ)
+	if f != null:
+		var d = JSON.parse_string(f.get_as_text())
+		events = d.events
+
+func reset() -> void:
+	ev_i = 0; stage_t = 0.0; wait_t = 0.0; laters.clear(); pop_t = 0.0; pop_quiet = 0.0; pop_n = 0
+	warns.clear(); skipped.clear(); hold_timeline = false; section = ""
+	_warm()
+
+# HO-02 (#17, Codex Dec 19): the first Kagura froze a frame for ~60 ms building her rig and lit textures mid-stage;
+# build it (and load every family script the timeline calls) at the start of the run instead
+func _warm() -> void:
+	var seen := {}
+	for ev in events:
+		for sp in ev.get("spawns", []):
+			var fn: String = str(sp.get("fn", ""))
+			var path := "res://scripts/family/%s.gd" % fn
+			if seen.has(fn) or not ResourceLoader.exists(path): continue
+			seen[fn] = true
+			var s = load(path).new()
+			if s.has_method("_rig"): s._rig(g)
+
+func later(dt: float, fn: Callable) -> void:
+	laters.append([g.t + dt, fn])
+
+# ---------------------------------------------------------------- the clock
+
+func tick(dt: float) -> void:
+	if not enabled: return
+	var due := []
+	var keep := []
+	for l in laters:
+		if l[0] <= g.t: due.append(l)
+		else: keep.append(l)
+	laters = keep
+	for l in due: l[1].call()
+	if over: return
+	for w in warns: w.t += dt
+	warns = warns.filter(func(w): return w.t < w.dur)
+	_popcorn(dt)
+	if hold_timeline: return
+	if not _gate_wait(dt): stage_t += dt
+	while ev_i < events.size() and events[ev_i].t <= stage_t:
+		var ev = events[ev_i]
+		ev_i += 1
+		if ev.get("section") != null: section = ev.section
+		for s in ev.spawns:
+			var fn: String = s.fn
+			var args: Array = s.args
+			if s.dt > 0.0: later(s.dt, func(): run(fn, args))
+			else: run(fn, args)
+
+func heavy_load() -> float:
+	var n := 0.0
+	for f in g.foes:
+		if not f.dead and not f.gone and f.y > -40.0 and f.t < f.hold: n += f.heavy
+	return n
+
+func _gate_wait(dt: float) -> bool:
+	if ev_i >= events.size() or events[ev_i].t > stage_t + dt:
+		wait_t = 0.0
+		return false
+	var gate = events[ev_i].get("gate")
+	var thr := 1.05
+	var cap := 2.0
+	match gate:
+		"B": thr = 0.0; cap = 4.0
+		"D": cap = 4.0
+		"d": thr = 1.4; cap = 4.0
+		"H": pass
+		"K":
+			# Kagura fights alone (Pat, Dec 18: a unique first-half enemy): the next wave waits while it is up and not
+			# leaving, up to its whole life
+			var ku := false
+			for f in g.foes:
+				if f.tag == "kagura" and not f.dead and not f.gone and not f.d.get("leaving", false): ku = true
+			if ku and wait_t < 26.0:
+				wait_t += dt
+				return true
+			wait_t = 0.0
+			return false
+		"W":
+			# the hush waits while the wave Warden is up and not leaving, up to 4 s
+			var up := false
+			for f in g.foes:
+				if f.tag == "warden" and not f.dead and not f.gone and not f.d.get("leaving", false): up = true
+			if up and wait_t < 4.0:
+				wait_t += dt
+				return true
+			wait_t = 0.0
+			return false
+		_:
+			wait_t = 0.0
+			return false
+	if heavy_load() > thr and wait_t < cap:
+		wait_t += dt
+		return true
+	wait_t = 0.0
+	return false
+
+func run(fn: String, a: Array) -> void:
+	match fn:
+		"diverV": diver_v(a[0], int(a[1]), a[2])
+		"loopChain": loop_chain(a[0], int(a[1]), a[2])
+		"podForm": pod_form(a[0], int(a[1]) if a.size() > 1 else 0)
+		"sweepLine": sweep_line(a[0], int(a[1]), a[2])
+		"crossPair": cross_pair(int(a[0]))
+		"bioBraid": braid(int(a[0]))
+		"sutureZipper": zipper(int(a[0]), a.size() > 1 and bool(a[1]))
+		"fighterSnake": fighter_snake(a[0], int(a[1]))
+		"spearPair": spear_pair(a[0], a[1] if a.size() > 1 else {})
+		"spearRow": spear_row(int(a[0]))
+		"bioShell": shell(a[0], a[1] if a.size() > 1 else {})
+		"supplyPod": supply_pod(a[0], a[1] if a.size() > 1 else {})
+		"bioGunship": gunship(a[0], a[1] if a.size() > 1 else {})
+		"bioLancer": lancer(a[0], a[1] if a.size() > 1 else {})
+		"bioQuiet": pop_quiet = maxf(pop_quiet, a[0])
+		"showBanner": g.audio_cue("banner", str(a[0]) if a.size() > 0 else "")   # no text card (Pat): only the music dip
+		_:
+			# enemies another agent ports live in their own file (scripts/family/<fn>.gd with spawn(stage, args)),
+			# so two writers never edit this one
+			var path := "res://scripts/family/%s.gd" % fn
+			if ResourceLoader.exists(path): load(path).new().spawn(self, a)
+			else: skipped[fn] = skipped.get(fn, 0) + 1
+
+# ---------------------------------------------------------------- helpers
+
+func spread_x(x: float, m: float = 30.0) -> float:
+	return clampf(W / 2.0 + (x - W / 2.0) * (W + 2.0 * PAN) / W, FIELD_L + m, FIELD_R - m)
+
+func heat_extra(n: int) -> int:
+	return int(round(n * 0.5 * g.heat))
+
+func form(n: int, kind: String, per: int = 120) -> Dictionary:
+	return {"n": n, "k": 0, "kind": kind, "per": per}
+
+func at(f, key: String, u: float, v: float) -> Vector2:
+	var d: Dictionary = g.dims[key]
+	return Vector2(f.x - d.w / 2.0 + u, f.y - d.h / 2.0 + v)
+
+func every(f, id: String, period: float, offset: float, fn: Callable) -> void:
+	var t0: float = f.d.get("em_" + id, offset)
+	if f.tt >= t0:
+		fn.call()
+		f.d["em_" + id] = t0 + period
+	else:
+		f.d["em_" + id] = t0
+
+func bank_idx(f, vx: float, k: float, max_k: int, dt: float) -> int:
+	f.svx += (vx - f.svx) * minf(1.0, dt * 6.0)
+	var v: float = 0.0 if absf(f.svx) < 5.0 else f.svx
+	return clampi(int(round(v * k)), -max_k, max_k)
+
+func in_view(x: float, y: float, m: float = 10.0) -> bool:
+	var cam: float = g.cam_x()
+	return x > cam + m and x < cam + W - m and y > 8.0 and y < H - 60.0
+
+func warn(side: float, y: float, dur: float = 0.9) -> void:
+	warns.append({"side": side, "y": y, "t": 0.0, "dur": dur})
+
+func ff_muzzle(f) -> Vector2:
+	return at(f, "bio_ff_k3", 41, 77)
+
+func seed_down(spd: float) -> Callable:
+	return func(f): var m := ff_muzzle(f); g.fire(m.x, m.y, PI / 2.0, spd, false, 0)
+
+func seed_aim(spd: float) -> Callable:
+	return func(f): var m := ff_muzzle(f); g.fire(m.x, m.y, g.aim(m.x, m.y), spd, false, 0)
+
+static func bez(a: float, b: float, c: float, u: float) -> float:
+	return (1.0 - u) * (1.0 - u) * a + 2.0 * (1.0 - u) * u * b + u * u * c
+
+func _join(f, fm):
+	if fm != null: f.form = fm
+	return f
+
+# ---------------------------------------------------------------- popcorn between waves
+
+const POP_SEQ := [["v", -1], ["loop", 1], ["v", 1], ["sweep", -1], ["v", 0], ["loop", -1], ["cross", 0], ["sweep", 1]]
+
+func _popcorn(dt: float) -> void:
+	if hold_timeline:
+		pop_t = 0.0; pop_quiet = 0.0
+		return
+	if pop_quiet > 0.0:
+		pop_quiet -= dt
+		pop_t = maxf(pop_t, 0.5)
+		return
+	pop_t -= dt
+	if pop_t > 0.0: return
+	var small := 0
+	for f in g.foes:
+		if not f.big and not f.dead and not f.cache: small += 1
+	if small > 9:
+		pop_t = 0.4
+		return
+	pop_t = 1.6
+	var q = POP_SEQ[pop_n % POP_SEQ.size()]
+	pop_n += 1
+	var s: int = q[1]
+	match q[0]:
+		"v": diver_v(W / 2.0 + s * 120.0, 5, s if s != 0 else (1 if pop_n % 2 == 1 else -1))
+		"loop": loop_chain(W / 2.0 + s * 110.0, 5, s)
+		"sweep": sweep_line(s, 5, 150.0 + (pop_n % 3) * 30.0)
+		_: cross_pair(3)
+
+# ---------------------------------------------------------------- the small fliers
+
+# a flier on a path(s) -> Vector2, banking with its sideways speed; fire(f) once at fire_at when on view
+func flier(path: Callable, dur: float, wait: float = 0.0, fire_at: float = -1.0, fire: Callable = Callable(), hp: float = 2.0):
+	var p0: Vector2 = path.call(0.0)
+	var f = g.new_foe(DIVER_KEY, p0.x, -400.0, hp, 150)
+	f.banked = true
+	f.boxes = [Vector3(0, 12, 15), Vector3(-22, -8, 8), Vector3(22, -8, 8)]
+	f.d = {"shot": false}
+	f.upd = func(e, dt):
+		var s: float = e.t - wait
+		if s < 0.0:
+			e.y = -400.0
+			return
+		var p: Vector2 = path.call(s)
+		var vx: float = (p.x - e.x) / maxf(dt, 0.001) if s > dt else 0.0
+		e.x = p.x; e.y = p.y
+		e.bk = bank_idx(e, vx, 0.012, 2, dt)
+		if not e.d.shot and fire.is_valid() and fire_at >= 0.0 and s >= fire_at and in_view(e.x, e.y):
+			e.d.shot = true
+			fire.call(e)
+		if s > dur: e.gone = true
+	return f
+
+# the popcorn diver: rush in on an eased curve, brake and fire one aimed seed, peel off sideways.
+# Diver v1 (Codex's Foundry package, lab 87854cac, Modern atlas; Pat locked the mask and swept wings) draws the
+# diver, loop and sweep squadrons as bio_dv_k0..6, and (Pat's notes, Dec 18: "old enemy art") every other small
+# flier and fighter too, so bio_ff_k is no longer drawn. Same 82x86 frame, muzzle and hit circles: the swept tips are
+# decoration only.
+const DIVER_KEY := "bio_dv_k"
+
+func diver(x0: float, tx: float, ty: float, dir: float, delay: float):
+	var f = g.new_foe(DIVER_KEY, x0, -40.0, 2.0, 120)
+	f.banked = true
+	f.boxes = [Vector3(0, 12, 15), Vector3(-22, -8, 8), Vector3(22, -8, 8)]
+	f.d = {"shot": false, "vx": 0.0, "vy": 0.0}
+	f.upd = func(e, dt):
+		if e.t < delay:
+			e.y = -60.0
+			return
+		var u: float = e.t - delay
+		if u < 0.55:
+			var k := u / 0.55
+			var s := 1.0 - pow(1.0 - k, 3.0)
+			var px: float = e.x
+			var py: float = e.y
+			e.x = x0 + (tx - x0) * s
+			e.y = -40.0 + (ty + 40.0) * s
+			e.d.vx = (e.x - px) / maxf(dt, 0.001)
+			e.d.vy = (e.y - py) / maxf(dt, 0.001)
+		elif u < 0.95:
+			e.d.vx *= pow(0.02, dt); e.d.vy *= pow(0.02, dt)
+			e.x += e.d.vx * dt; e.y += e.d.vy * dt
+			if not e.d.shot and u > 0.7:
+				e.d.shot = true
+				var m := ff_muzzle(e)
+				g.fire(m.x, m.y, g.aim(m.x, m.y), 110.0, false, 0)
+		else:
+			var a := minf(1.0, (u - 0.95) * 2.0)
+			e.d.vx += dir * 900.0 * dt * a
+			e.d.vy += 380.0 * dt * a
+			e.x += e.d.vx * dt; e.y += e.d.vy * dt
+		e.bk = bank_idx(e, e.d.vx, 0.012, 3, dt)
+		if e.y > H + 60.0 or e.x < FIELD_L - 80.0 or e.x > FIELD_R + 80.0: e.gone = true
+	return f
+
+func diver_v(cx: float, n: int, side: float) -> void:
+	if n <= 0: n = 5
+	var fm := form(n, "SQUADRON")
+	var h := (n - 1) / 2.0
+	for i in n:
+		var k := i - h
+		var off := k * 42.0
+		_join(diver(cx + off * 1.5 + side * 70.0, cx + off, 205.0 - absf(k) * 24.0, (side if side != 0 else 1.0) if k == 0 else signf(k), absf(k) * 0.07), fm)
+
+func sweep_line(side: float, n: int, y0: float) -> void:
+	n += heat_extra(n)
+	var fm := form(n, "SQUADRON")
+	var xa := (FIELD_L - 40.0) if side < 0 else (FIELD_R + 40.0)
+	var xc := (FIELD_R + 40.0) if side < 0 else (FIELD_L - 40.0)
+	var D := 3.1
+	warn(side, y0, 0.95)
+	for i in n:
+		var path := func(s: float) -> Vector2:
+			var u := minf(1.0, s / D)
+			return Vector2(xa + (xc - xa) * (u * (1.15 - 0.15 * u)), y0 + 120.0 * sin(PI * u) - 30.0 * u)
+		var f = flier(path, D, 0.9 + i * 0.17, maxf(0.05, 1.45 - 0.17 * i), seed_down(90.0))
+		f.key = DIVER_KEY
+		_join(f, fm)
+
+func loop_chain(x: float, n: int, dir: float) -> void:
+	n += heat_extra(n)
+	var fm := form(n, "SQUADRON")
+	var cy := 215.0
+	var r := 58.0
+	var T1 := 0.55
+	var T2 := 1.35
+	var path := func(s: float) -> Vector2:
+		if s < T1:
+			var u := s / T1
+			var k := 1.0 - (1.0 - u) * (1.0 - u)
+			return Vector2(x, -50.0 + (cy + 50.0) * k)
+		if s < T1 + T2:
+			var a := (s - T1) / T2 * TAU
+			return Vector2(x - dir * r + dir * r * cos(a), cy + r * sin(a))
+		var w := s - T1 - T2
+		return Vector2(x + dir * w * 60.0, cy - w * 420.0)
+	for i in n:
+		var f = flier(path, T1 + T2 + 1.2, i * 0.2, T1 + T2 * 0.25, seed_aim(112.0))
+		f.key = DIVER_KEY
+		_join(f, fm)
+
+func cross_pair(n: int) -> void:
+	n += heat_extra(n)
+	var fm := form(2 * n, "SQUADRON")
+	for s in [-1.0, 1.0]:
+		var xa: float = W / 2.0 + s * 230.0
+		var xb: float = W / 2.0 - s * 330.0
+		var xm: float = W / 2.0 + s * 40.0
+		for i in n:
+			var path := func(q: float) -> Vector2:
+				var u := q / 2.2
+				return Vector2(bez(xa, xm, xb, u), bez(-40.0, 300.0, 400.0, u))
+			_join(flier(path, 2.2, i * 0.18 + (0.09 if s > 0 else 0.0), 0.95, seed_aim(110.0)), fm)
+
+func braid(n: int) -> void:
+	n += heat_extra(n)
+	var fm := form(2 * n, "SQUADRON")
+	var D := 2.9
+	var A := 92.0
+	for sg in [-1.0, 1.0]:
+		for i in n:
+			var path := func(q: float) -> Vector2:
+				var u := q / D
+				if u < 0.62:
+					var v := u / 0.62
+					return Vector2(W / 2.0 + sg * A * sin(v * TAU * 1.5), -40.0 + 280.0 * v)
+				var v2 := (u - 0.62) / 0.38
+				return Vector2(W / 2.0 + sg * (A * sin(TAU * 1.5) + 260.0 * v2 * v2), 240.0 - 300.0 * v2)
+			var wait: float = i * 0.22 + (0.11 if sg > 0 else 0.0)
+			var f = _join(flier(path, D, wait), fm)
+			f.d["cross"] = 0
+			f.d["last"] = 0.0
+			var up: Callable = f.upd
+			f.upd = func(e, dt):
+				up.call(e, dt)
+				var sd := signf(e.x - W / 2.0)
+				if e.t > wait and sd != 0.0 and e.d.last != 0.0 and sd != e.d.last and e.y > 0.0 and e.y < 240.0 and in_view(e.x, e.y):
+					e.d.cross += 1
+					if e.d.cross == 2:
+						var m := ff_muzzle(e)
+						g.fire(m.x, m.y, PI / 2.0, 96.0, false, 0)
+				if sd != 0.0: e.d.last = sd
+
+func zipper(rows: int, flip: bool) -> void:
+	if rows <= 0: rows = 6
+	var fm := form(2 * rows + 1, "SUTURE", 120)
+	var sgn := -1.0 if flip else 1.0
+	var lane := func(i: int) -> float:
+		return W / 2.0 + sgn * 60.0 * sin(float(i) / maxf(1.0, rows - 1) * PI * 1.5 - PI / 2.0)
+	var l0: float = lane.call(0)
+	var dart := func(f):
+		var m := ff_muzzle(f)
+		g.fire(m.x, m.y, PI / 2.0, 230.0, true, 3)
+	_join(flier(func(q: float) -> Vector2:
+		var u := minf(1.0, q / 0.7)
+		return Vector2(l0, -40.0 + 150.0 * u - maxf(0.0, q - 0.9) * 260.0), 1.7, 0.0, 0.68, dart), fm)
+	for i in rows:
+		for s in [-1.0, 1.0]:
+			var bite := 10.0 if i % 2 == 1 else 0.0
+			var tx: float = lane.call(i) + s * (58.0 - bite)
+			_join(flier(func(q: float) -> Vector2:
+				var u := minf(1.0, q / 0.8)
+				var peel := maxf(0.0, q - 1.05)
+				return Vector2(tx + s * peel * peel * 190.0, -40.0 + 185.0 * u - peel * 240.0), 1.8, 0.25 + i * 0.45, 0.78, seed_down(92.0)), fm)
+
+# the fast fighter: snakes down in lines, one aimed seed each, every third with a red dart too
+func fighter(x0: float, dir: float, red: bool):
+	var f = g.new_foe(DIVER_KEY, x0, -40.0, 3.0, 200)
+	f.banked = true
+	f.boxes = [Vector3(0, 12, 15), Vector3(-22, -8, 8), Vector3(22, -8, 8)]
+	f.d = {"shot": false}
+	f.upd = func(e, dt):
+		e.y = -40.0 + 240.0 * e.t
+		e.x = x0 + dir * 110.0 * sin(2.1 * e.t)
+		e.bk = bank_idx(e, dir * 231.0 * cos(2.1 * e.t), 0.018, 3, dt)
+		if not e.d.shot and e.t > 0.8 and e.y < H * 0.62:
+			e.d.shot = true
+			var m := ff_muzzle(e)
+			g.fire(m.x, m.y, g.aim(m.x, m.y), 110.0, false, 0)
+			if red: g.fire(m.x, m.y, g.aim(m.x, m.y), 235.0, true, 3)
+		if e.y > H + 60.0: e.gone = true
+	return f
+
+func fighter_snake(side: String, n: int) -> void:
+	if n <= 0: n = 6
+	n += heat_extra(n)
+	var go := func(x0: float, dir: float):
+		var fm := form(n, "FLIGHT", 120)
+		for i in n:
+			later(i * 0.22, func(): _join(fighter(x0, dir, i % 3 == 2), fm))
+	if side != "right": go.call(spread_x(95.0), 1.0)
+	if side != "left": go.call(spread_x(W - 95.0), -1.0)
+
+# ---------------------------------------------------------------- seed pods
+
+func pod(x0: float, vy: float, vx: float, amp: float, burst_y: float = 410.0):
+	var f = g.new_foe("bio_pod_k", x0, -45.0, 3.0, 150)
+	f.banked = true
+	f.boxes = [Vector3(0, -4, 22)]
+	f.pop_quiet = true
+	var ph: float = g.rng.randf() * TAU
+	f.d = {"x0": x0}
+	f.drw = func(e): _draw_pod(e, vy, burst_y)
+	f.upd = func(e, dt):
+		e.y += vy * dt
+		e.d.x0 += vx * dt
+		e.x = e.d.x0 + sin(e.t * 1.7 + ph) * amp
+		e.bk = bank_idx(e, vx + cos(e.t * 1.7 + ph) * 1.7 * amp, 0.08, 3, dt)
+		if e.y > burst_y:
+			# left alone it bursts low: a ring of 10 with one seed straight down, and a red dart aimed at you.
+			# The open husk hangs a moment and fades as the seeds burst out in an amber flash with shell chips
+			# (Pat's notes, Dec 18: "it simply disappears")
+			e.gone = true
+			g.husk("bio_pv_32", e.x, e.y, 0.0, vy * 0.25, 0.4)
+			g.part(e.x, e.y - 8.5, 0.0, 0.0, 0.2, 9.0, "bloom", Color(1.0, 0.62, 0.2, 0.55))
+			g.part(e.x, e.y - 8.5, 0.0, 0.0, 0.12, 4.0, "bloom", Color(1.0, 0.92, 0.75, 0.8))
+			g.chips(e.x, e.y, 8, 150.0)
+			g.sfx.play("bio_snap", 0.55, 0.08, 1.3, 50)
+			for i in 10: g.fire(e.x, e.y, PI / 2.0 + i * TAU / 10.0, 62.0, false, 0)
+			g.fire(e.x, e.y, g.aim(e.x, e.y), 215.0, true, 3)
+		if e.x < FIELD_L - 60.0 or e.x > FIELD_R + 60.0: e.gone = true
+	return f
+
+# Pod v04 (Codex's Foundry package, lab ea124796; Pat approved): the two shell halves slide apart as the pod nears
+# its burst line and the six-port disk shows, its core glowing amber brighter as the burst comes (Pat's notes,
+# Dec 18: no bead line or ring, a glow on the core). Drawing only: the burst height, the ten seeds and the red
+# dart are the pod's own (bio_pv_0..32, 90x78, frame 0 closed).
+func _draw_pod(e, vy: float, burst_y: float) -> void:
+	var left: float = (burst_y - e.y) / maxf(vy, 0.001)       # seconds to the burst
+	var fr := clampi(roundi(smoothstep(0.0, 1.0, (0.72 - left) / 0.56) * 32.0), 0, 32)
+	var c := Vector2(round(e.x), round(e.y))
+	g._spr("bio_pv_%d" % fr, c)
+	var ch := smoothstep(0.0, 1.0, (0.6 - left) / 0.55)
+	if ch > 0.0:
+		var core := c + Vector2(0, -8.5)
+		g.glow(core, 5.0 + 7.0 * ch, Color(1.0, 0.6, 0.2, 0.25 + 0.45 * ch))
+
+func pod_form(kind: String, n: int) -> void:
+	var fm := form(0, "POD SWARM", 100)
+	var go := func(x: float, d: float, vy: float, vx: float, amp: float):
+		later(d, func(): _join(pod(x, vy, vx, amp), fm))
+	if kind == "v":
+		if n <= 0: n = 7
+		n += heat_extra(n)
+		fm.n = n
+		var h := (n - 1) / 2.0
+		for i in n:
+			var k := i - h
+			go.call(W / 2.0 + k * 62.0, absf(k) * 0.16, 135.0, 0.0, 5.0)
+	elif kind == "cols":
+		if n <= 0: n = 4
+		n += heat_extra(n)
+		fm.n = 2 * n
+		for i in n:
+			for s in [-1.0, 1.0]:
+				go.call(W / 2.0 + s * (150.0 + (i % 2) * 34.0), i * 0.32 + (0.16 if s > 0 else 0.0), 145.0, 0.0, 4.0)
+	elif kind == "zip":
+		if n <= 0: n = 10
+		n += heat_extra(n)
+		fm.n = n
+		var span := FIELD_R - FIELD_L - 120.0
+		for i in n:
+			var u := float(i) / (n - 1)
+			var z := u * 2.0 if u < 0.5 else 2.0 - u * 2.0
+			go.call(FIELD_L + 60.0 + span * z, i * 0.19, 150.0, 0.0, 0.0)
+	else:
+		if n <= 0: n = 6
+		n += heat_extra(n)
+		fm.n = n
+		var s := 1.0 if kind == "left" else -1.0
+		for i in n:
+			go.call(((FIELD_L + 40.0) if s > 0 else (FIELD_R - 40.0)) + s * i * 18.0, i * 0.17, 150.0, s * 32.0, 6.0)
+
+# ---------------------------------------------------------------- heavies
+
+# the spearhead: rushes to a hold, a 5-rice wedge aimed at you every 1.35 s, one red dart pair, then peels away
+func spear(x: float, o: Dictionary):
+	x = spread_x(x, 50.0)
+	var f = g.new_foe("bio_r4_k", x, -100.0, o.get("hp", 16.0), 600)
+	f.banked = true
+	f.big = true
+	f.heavy = 1.0 / 3.0
+	f.hold = o.get("hold", 3.4)
+	f.boxes = [Vector3(0, -12, 30), Vector3(0, -56, 16), Vector3(0, 30, 18)]
+	var ty: float = o.get("ty", g.rng.randf_range(95.0, 140.0))
+	var ph: float = g.rng.randf() * TAU
+	f.d = {"darted": false}
+	f.upd = func(e, dt):
+		var ex := 0.0 if e.t < e.hold else (-1.0 if e.x < W / 2.0 else 1.0) * minf(300.0, (e.t - e.hold) * 340.0)
+		e.bk = bank_idx(e, cos(e.t * 1.1 + ph) * 11.0 if e.t < e.hold else ex * 0.06, 0.18, 3, dt)
+		if e.t >= e.hold:
+			e.y += minf(460.0, (e.t - e.hold) * 520.0) * dt
+			e.x += ex * dt
+			if e.y > H + 100.0 or e.x < FIELD_L - 90.0 or e.x > FIELD_R + 90.0: e.gone = true
+			return
+		e.y += minf(560.0 * dt, (ty - e.y) * minf(1.0, dt * 6.0))
+		e.x = x + sin(e.t * 1.1 + ph) * 10.0
+		if e.y < ty - 30.0: return
+		e.tt += dt
+		every(e, "fan", 1.35, 0.3, func():
+			var m := at(e, "bio_r4", 48, 166)
+			var a: float = g.aim(m.x, m.y)
+			for j in range(-2, 3): g.fire(m.x, m.y, a + j * 0.1, 100.0, false, 1))
+		if not e.d.darted and e.tt >= 2.3:
+			e.d.darted = true
+			for u in [10.0, 89.0]:
+				var m2 := at(e, "bio_r4", u, 122)
+				g.fire(m2.x, m2.y, g.aim(m2.x, m2.y), 230.0, true, 3)
+	return f
+
+func spear_row(n: int) -> void:
+	if n <= 0: n = 4
+	var fm := form(n, "WING", 300)
+	var h := (n - 1) / 2.0
+	for i in n:
+		var x := 50.0 + i * (260.0 / maxf(1.0, n - 1))
+		var ty := 85.0 + absf(i - h) * 28.0
+		later(absf(i - h) * 0.22, func(): _join(spear(x, {"ty": ty}), fm))
+
+func spear_pair(x: float, o: Dictionary) -> void:
+	var fm := form(2, "WING", 300)
+	for s in [-1.0, 1.0]: _join(spear(180.0 + s * x, o), fm)
+
+# the split shell (placeholder for the Kagura rig): halves slide open over the flesh before each spiral burst
+func shell_open(tt: float) -> float:
+	if tt < 0.3: return 0.0
+	var q := fmod(tt - 0.3, 2.6)
+	if q < 0.3: return q / 0.3
+	if q < 1.6: return 1.0
+	if q < 2.0: return 1.0 - (q - 1.6) / 0.4
+	return 0.0
+
+# Each half is a part of its own (Pat, Dec 12: "platelets that ablate off, broken along the seams of the shell. Like
+# little puzzle pieces"): as a half is hurt its 15 plates come off lowest first, baring the muscle; shot off, the rest
+# go at once and that side's two bared orbs fire aimed rice pairs. Halves: 20 hp, 500 points, 6 medals, r22 at
+# (+/-44, -2) riding the slide. Under the halves, four energy channels fill with amber light from the orbs to the
+# muzzle as it opens (Pat: "a glow that fills the line to the cannon"). Kagura builds on this with halves off.
+const SHELL_ORBS := {"L": [Vector2(46, 28), Vector2(47, 46)], "R": [Vector2(84, 28), Vector2(83, 46)]}
+const SHELL_PLATES := {"L": [["bio_r5_Lp0", 42, 86], ["bio_r5_Lp1", 43, 76], ["bio_r5_Lp2", 21, 77], ["bio_r5_Lp3", 46, 62],
+	["bio_r5_Lp4", 23, 68], ["bio_r5_Lp5", 33, 55], ["bio_r5_Lp6", 11, 59], ["bio_r5_Lp7", 50, 45], ["bio_r5_Lp8", 10, 38],
+	["bio_r5_Lp9", 25, 45], ["bio_r5_Lp10", 46, 31], ["bio_r5_Lp11", 28, 24], ["bio_r5_Lp12", 19, 15], ["bio_r5_Lp13", 48, 13],
+	["bio_r5_Lp14", 29, 7]], "R": [["bio_r5_Rp0", 89, 86], ["bio_r5_Rp1", 86, 76], ["bio_r5_Rp2", 107, 68], ["bio_r5_Rp3", 117, 57],
+	["bio_r5_Rp4", 84, 62], ["bio_r5_Rp5", 102, 45], ["bio_r5_Rp6", 95, 54], ["bio_r5_Rp7", 80, 45], ["bio_r5_Rp8", 119, 37],
+	["bio_r5_Rp9", 103, 31], ["bio_r5_Rp10", 91, 25], ["bio_r5_Rp11", 110, 15], ["bio_r5_Rp12", 78, 17], ["bio_r5_Rp13", 97, 22],
+	["bio_r5_Rp14", 101, 7]]}
+const SHELL_CRACK_L := [[58, 61], [60, 64], [62, 68], [61, 72], [63, 77], [62, 82], [64, 87], [64, 92]]
+const SHELL_CRACK_R := [[72, 61], [70, 64], [68, 68], [69, 73], [67, 78], [68, 83], [66, 88], [66, 92]]
+var shell_veins := []   # four channels as whole art pixels in bio_r5 (130 x 98), built once
+
+func _shell_veins() -> Array:
+	if not shell_veins.is_empty(): return shell_veins
+	var pts := [
+		[[46, 28], [49, 31], [51, 35], [49, 40], [50, 45], [53, 50], [54, 55], [56, 59]] + SHELL_CRACK_L,
+		[[47, 46], [50, 48], [51, 52], [54, 55], [56, 59]] + SHELL_CRACK_L.slice(0, 5),
+		[[84, 28], [81, 31], [79, 35], [81, 40], [80, 45], [77, 50], [76, 55], [74, 59]] + SHELL_CRACK_R,
+		[[83, 46], [80, 48], [79, 52], [76, 55], [74, 59]] + SHELL_CRACK_R.slice(0, 5)]
+	for ps in pts:
+		var P: Array = [ps[0]] + ps + [ps[ps.size() - 1]]
+		var out: Array[Vector2] = []
+		for i in range(1, P.size() - 2):
+			for st in 10:
+				var tt := st / 10.0
+				var a := Vector2(P[i - 1][0], P[i - 1][1])
+				var b := Vector2(P[i][0], P[i][1])
+				var c := Vector2(P[i + 1][0], P[i + 1][1])
+				var d := Vector2(P[i + 2][0], P[i + 2][1])
+				var q := 0.5 * (2.0 * b + (c - a) * tt + (2.0 * a - 5.0 * b + 4.0 * c - d) * tt * tt + (3.0 * b - a - 3.0 * c + d) * tt * tt * tt)
+				q = q.round()
+				if out.is_empty() or out[out.size() - 1] != q: out.append(q)
+		shell_veins.append(out)
+	return shell_veins
+
+func shell_fill(tt: float) -> float:
+	if tt < 0.3: return 0.0
+	var q := fmod(tt - 0.3, 2.6)
+	return clampf((q - 0.04) / 0.32, 0.0, 1.0) if q < 1.6 else 1.0
+
+func shell(x: float, o: Dictionary):
+	x = spread_x(x, 70.0)
+	var f = g.new_foe("bio_r5", x, -70.0, o.get("hp", 50.0), 2000)
+	f.big = true
+	f.heavy = 1.0
+	f.hold = o.get("hold", 7.0)
+	f.boxes = [Vector3(0, 0, 34)]
+	f.draw_kind = ""
+	f.drw = func(e): _draw_shell(e)
+	var halves: bool = o.get("halves", true)
+	var ty: float = o.get("ty", 125.0)
+	var ph: float = g.rng.randf() * TAU
+	f.d = {"spin": 0.0, "op": 0.0, "ring": -1, "brk": {"L": false, "R": false}, "pl": {"L": 0, "R": 0}, "falls": [],
+		"halves": halves}
+	f.upd = func(e, dt):
+		for q in e.d.falls:
+			var k := pow(0.965, dt * 60.0)
+			q.vx *= k
+			q.vy = q.vy * k + 90.0 * dt
+			q.x += q.vx * dt
+			q.y += q.vy * dt
+			q.life -= dt
+		e.d.falls = e.d.falls.filter(func(q): return q.life > 0.0)
+		if e.t >= e.hold:
+			e.y -= minf(320.0, (e.t - e.hold) * 420.0) * dt
+			e.d.op = maxf(0.0, e.d.op - dt * 2.5)
+			if e.y < -90.0: e.gone = true
+			return
+		e.y += minf(420.0 * dt, (ty - e.y) * minf(1.0, dt * 4.0))
+		e.x = x + sin(e.t * 0.6 + ph) * 26.0 * minf(1.0, e.t / 2.0)
+		if e.y < ty - 30.0: return
+		e.tt += dt
+		var w := shell_open(e.tt)
+		e.d.op = w * w * (3.0 - 2.0 * w)
+		var gap: float = round(e.d.op * 18.0)
+		if not e.d.halves: e.boxes = [Vector3(0, 0, 34), Vector3(-40 - gap, 0, 22), Vector3(40 + gap, 0, 22)]
+		var cyc := fmod(e.tt - 0.6, 2.6)
+		if e.tt > 0.6 and cyc < 1.3:
+			every(e, "sp", 0.15, 0.6, func():
+				e.d.spin += 0.4
+				var m := at(e, "bio_r5", 62, 94)
+				for s in [1.0, -1.0]: g.fire(m.x, m.y, PI / 2.0 + s * sin(e.d.spin) * 1.1, 92.0, false, 1))
+		var rq := fmod(e.tt - 0.3, 2.6)
+		var rn := int(floor((e.tt - 0.3) / 2.6))
+		if e.tt > 0.3 and rq >= 2.1 and e.d.ring != rn:
+			e.d.ring = rn
+			var m2 := at(e, "bio_r5", 62, 36)
+			for q in 10: g.fire(m2.x, m2.y, PI / 2.0 + (q + (rn % 2) * 0.5) * TAU / 10.0, 58.0, false, 0)
+		# a side whose half was shot off: its two bared orbs fire aimed rice pairs (the weapons were under the shell)
+		for sd in ["L", "R"]:
+			if e.d.brk[sd]:
+				every(e, "orb" + sd, 1.5, 0.3 if sd == "L" else 1.05, func():
+					for u in SHELL_ORBS[sd]:
+						var mo := at(e, "bio_r5", u.x, u.y)
+						var a0: float = g.aim(mo.x, mo.y)
+						for wv in [-0.09, 0.09]: g.fire(mo.x, mo.y, a0 + wv, 110.0, false, 1))
+		every(e, "dart", 2.8, 2.2, func():
+			for pr in [["L", 30.0 - gap], ["R", 101.0 + gap]]:
+				if e.d.brk[pr[0]]: continue
+				var m3 := at(e, "bio_r5", pr[1], 12)
+				g.fire(m3.x, m3.y, g.aim(m3.x, m3.y), 225.0, true, 3))
+	if halves:
+		for sd in ["L", "R"]:
+			var h = g.new_foe("bio_r5_" + sd, x, -70.0, o.get("half_hp", 20.0), 500)
+			h.parent = f
+			h.touch = false
+			h.draw_kind = "none"
+			h.buds = 6
+			h.boxes = [Vector3(0, 0, 22)]
+			h.d = {"side": sd}
+			h.upd = func(q, _dt):
+				var p = q.parent
+				if p.dead or p.gone:
+					q.gone = true
+					return
+				q.x = p.x + (-1.0 if sd == "L" else 1.0) * (44.0 + round(p.d.op * 18.0))
+				q.y = p.y - 2.0
+				# one plate off for each share of damage, never the last one (that goes when the half is shot off)
+				var n: int = SHELL_PLATES[sd].size()
+				var want := mini(n - 1, int(floor(n * (1.0 - maxf(0.0, q.hp) / q.hp0))))
+				while p.d.pl[sd] < want:
+					_shell_plate_off(p, sd, p.d.pl[sd], 1.0)
+					p.d.pl[sd] += 1
+			h.after_die = func(q): _shell_half_gone(q.parent, sd)
+	return f
+
+func _shell_half_gone(e, sd: String) -> void:
+	e.d.brk[sd] = true
+	e.d["em_orb" + sd] = e.tt + 0.6
+	var s := -1.0 if sd == "L" else 1.0
+	var d: float = round(e.d.op * 18.0)
+	var x: float = round(e.x) + s * d
+	var y: float = round(e.y)
+	for v in [-18.0, 6.0, 26.0]:
+		later(g.rng.randf() * 0.12, func(): g.explode(x + s * 26.0, y + v, 0.6))
+	while e.d.pl[sd] < SHELL_PLATES[sd].size():
+		_shell_plate_off(e, sd, e.d.pl[sd], 1.8)
+		e.d.pl[sd] += 1
+
+# one plate comes off where it was drawn and flies out from the spine and down, no spin (one pixel size)
+func _shell_plate_off(e, sd: String, i: int, kick: float) -> void:
+	var pl: Array = SHELL_PLATES[sd][i]
+	var s := -1.0 if sd == "L" else 1.0
+	var d: float = round(e.d.op * 18.0)
+	var ov := Vector2(pl[1] - 65.0, pl[2] - 49.0)
+	var r := maxf(1.0, ov.length())
+	e.d.falls.append({"key": pl[0], "x": round(e.x) + s * d, "y": round(e.y), "life": 1.1,
+		"vx": (ov.x / r * 45.0 + s * 25.0) * kick * g.rng.randf_range(0.7, 1.3),
+		"vy": (ov.y / r * 30.0 + g.rng.randf_range(-30.0, 15.0)) * kick})
+
+func _draw_shell(e) -> void:
+	var c := Vector2(e.x, e.y)
+	var gap: float = round(e.d.op * 18.0)
+	var brk: Dictionary = e.d.brk
+	var pl: Dictionary = e.d.pl
+	if gap < 1.0 and not brk.L and not brk.R and pl.L == 0 and pl.R == 0:
+		g._spr("bio_r5", c)
+	else:
+		g._spr("bio_r5_F", c)
+		g._spr("bio_r5_S", c)
+		_draw_shell_veins(e)
+		for sd in ["L", "R"]:
+			if brk[sd]: continue
+			var cc := c + Vector2(-gap if sd == "L" else gap, 0)
+			if pl[sd] == 0: g._spr("bio_r5_" + sd, cc)
+			else:
+				var P: Array = SHELL_PLATES[sd]
+				for i in range(pl[sd], P.size()): g._spr(P[i][0], cc)
+	for q in e.d.falls:
+		g._spr(q.key, Vector2(round(q.x), round(q.y)), 1.0, Color(1, 1, 1, minf(1.0, q.life / 1.1 * 2.5)))
+
+func _draw_shell_veins(e) -> void:
+	var brk: Dictionary = e.d.brk
+	var on := clampf((e.d.op - 0.2) * 1.25, 0.0, 1.0)
+	if on <= 0.0 and not brk.L and not brk.R: return
+	var o := Vector2(round(e.x) - 65.0, round(e.y) - 49.0)
+	var fl := shell_fill(e.tt)
+	var V := _shell_veins()
+	var groove := Color8(26, 4, 6)
+	for v in V.size():
+		var bare: bool = brk["L" if v < 2 else "R"]
+		var lit := maxf(on, 0.7) if bare else on
+		if lit <= 0.0: continue
+		var pth: Array = V[v]
+		for p in pth: g.draw_rect(Rect2(o.x + p.x - 1.0, o.y + p.y, 3, 1), Color(groove, 0.75 * minf(1.0, lit)))
+		var n: int = mini(pth.size() - 1, int(floor((1.0 if bare else fl) * pth.size())))
+		for i2 in n + 1: g.draw_rect(Rect2(o + pth[i2], Vector2(1, 1)), Color(1.0, 0.85, 0.54, 0.55 * lit))
+		var i3 := v & 1
+		while i3 <= n:
+			var sh := 0.8 + 0.2 * sin(i3 * 0.45 - e.tt * 7.0 + v)
+			g.glow(o + pth[i3] + Vector2(0.5, 0.5), 2.6, Color(1.0, 0.65, 0.24, 0.22 * lit * sh))
+			i3 += 3
+		if n < pth.size() - 1: g.glow(o + pth[n] + Vector2(0.5, 0.5), 4.5, Color(1.0, 0.8, 0.47, 0.35 * lit))
+	for sd in ["L", "R"]:
+		var l := maxf(on, 0.7) if brk[sd] else on
+		if l <= 0.0: continue
+		for u in SHELL_ORBS[sd]:
+			g.glow(o + u + Vector2(0.5, 0.5), 6.0, Color(1.0, 0.65, 0.24, 0.22 * l))
+			g.glow(o + u + Vector2(0.5, 0.5), 2.0, Color(1.0, 0.9, 0.67, 0.45 * l))
+
+# supply pod: falls slowly, never shoots, you fly over it; shoot it open for a burst of 14 medals (a core pod also
+# drops a graft core)
+func supply_pod(x: float, o: Dictionary):
+	var f = g.new_foe("st_pod0", x, -34.0, 30.0, 800)
+	f.cache = true
+	f.touch = false
+	f.buds = 14
+	f.bud_spd = 170.0
+	f.scale = 1.3
+	f.boxes = [Vector3(-15, 0, 12), Vector3(0, 0, 12), Vector3(15, 0, 12)]
+	f.d = {"core": o.get("core", false)}
+	if f.d.core: f.after_die = func(e): g.drop_core(e.x, e.y)
+	f.upd = func(e, dt):
+		e.y += 40.0 * dt
+		e.x = x + sin(e.t * 0.9) * 3.0
+		if e.y > H + 40.0: e.gone = true
+	return f
+
+# the lancer: drops in, sways 52 either side, and every 4.4 s both orbs burn pink graftable beams straight down
+# (every other cycle they pinch in); a column of 4 seeds drops down the lane between them while they warn; a red
+# dart stream follows the burn
+const LC_ORBS := [Vector2(28, 189), Vector2(65, 189)]
+
+func lancer(x: float, o: Dictionary):
+	x = spread_x(x, 125.0)
+	var f = g.new_foe("bio_lc_k", x, -120.0, o.get("hp", 42.0), 2500)
+	f.banked = true
+	f.big = true
+	f.heavy = 1.0
+	f.hold = o.get("hold", 13.0)
+	f.boxes = [Vector3(0, -38, 28), Vector3(-19, 18, 11), Vector3(19, 18, 11), Vector3(-19, 55, 11), Vector3(19, 55, 11), Vector3(-19, 80, 11), Vector3(19, 80, 11)]
+	var ty: float = o.get("ty", 118.0)
+	var ph: float = g.rng.randf() * TAU
+	f.d = {"burst": 0, "charge": -9.0}
+	f.drw = func(e): _draw_lancer(e)
+	f.upd = func(e, dt):
+		e.bk = bank_idx(e, 0.0 if e.t > e.hold else 26.0 * cos(0.5 * e.t + ph), 0.10, 3, dt)
+		if e.t > e.hold:
+			e.y -= minf(460.0, (e.t - e.hold) * 520.0) * dt
+			if e.y < -160.0: e.gone = true
+			return
+		e.y += minf(480.0 * dt, (ty - e.y) * minf(1.0, dt * 4.5))
+		e.x = x + 52.0 * sin(0.5 * e.t + ph) - 52.0 * sin(ph)
+		if e.y < ty - 20.0: return
+		e.tt += dt
+		every(e, "beam", 4.4, 0.6, func():
+			var pinch: bool = e.d.burst % 2 == 1
+			e.d.burst += 1
+			e.d.charge = e.tt
+			for k in 4:
+				later(k * 0.22, func():
+					if e.dead or e.gone: return
+					var by: float = at(e, "bio_lc_k3", 47, 189).y
+					var vx: float = 26.0 * cos(0.5 * e.t + ph)
+					g.fire(e.x, by, atan2(140.0, vx), Vector2(vx, 140.0).length(), false, 0))
+			for i in 2:
+				var s := 1.0 if i == 1 else -1.0
+				var orb: Vector2 = LC_ORBS[i]
+				g.laser(e, orb.x - 47.0, orb.y - 104.5, PI / 2.0 - (s * 0.24 if pinch else 0.0), (s * 0.24 / 1.9) if pinch else 0.0, 1.0, 1.9, 3.0, false))
+		every(e, "dart", 4.4, 4.3, func():
+			var m := at(e, "bio_lc_k3", 47, 66)
+			for k in 3:
+				later(k * 0.12, func():
+					if not e.dead: g.fire(m.x, m.y, g.aim(m.x, m.y), 225.0, true, 3)))
+	return f
+
+# Lancer v01 (Codex's Foundry package, lab 9058843a; Pat approved): the bank frame, then the two beam apertures glow
+# amber from a fixed mask while this lancer's own beams warn and burn (up to 0.82, held through the burn, fading
+# over its last 28%). The beams themselves, their timing and grafting stay in game.gd.
+func _draw_lancer(e) -> void:
+	var c := Vector2(e.x, e.y)
+	g._spr("bio_lc_k%d" % (e.bk + 3), c)
+	var k := 0.0
+	for b in g.lasers:
+		if b.src != e: continue
+		if b.t < b.warn: k = maxf(k, smoothstep(0.0, b.warn, b.t) * 0.82)
+		else: k = maxf(k, 0.82 * (1.0 - smoothstep(0.72, 1.0, clampf((b.t - b.warn) / b.burn, 0.0, 1.0))))
+	if k > 0.0: g._spr("bio_lc_charge", c, 1.0, Color(1.0, 0.58, 0.19, k))
+
+# the modular gunship (11a6-bio-gunship.js): two turret pods that track and fire 3 aimed rice, three iris ports
+# down the spine that open top to bottom and throw one wide slow pink fan (9 seeds, leaning left then right),
+# then a red dart pair from the face; one pattern at a time on a 4.2 s cycle. Hull plates peel off with damage.
+const MG_C := Vector2(57, 80)
+const MG_CYC := 4.2
+const AMBER := Color(1.0, 0.63, 0.24, 0.6)
+
+func mg_pt(e, u: float, v: float) -> Vector2:
+	return Vector2(round(e.x) - MG_C.x + u, round(e.y) - MG_C.y + v)
+
+func mg_phase(e) -> float:
+	return -1.0 if e.tt < 0.4 else fmod(e.tt - 0.4, MG_CYC)
+
+static func mg_port(q: float, i: int) -> float:
+	var a := 1.65 + i * 0.15
+	if q < a: return 0.0
+	if q < a + 0.15: return (q - a) / 0.15
+	if q < 2.75: return 1.0
+	if q < 2.95: return 1.0 - (q - 2.75) / 0.2
+	return 0.0
+
+static func mg_charge(q: float) -> float:
+	if q < 1.1: return 0.0
+	if q < 1.7: return (q - 1.1) / 0.6
+	if q < 2.75: return 1.0
+	if q < 3.1: return 1.0 - (q - 2.75) / 0.35
+	return 0.0
+
+const MG2_SIZE := Vector2(144, 200)
+const MG2_BANDS := [7, 13, 19, 25, 31, 37, 43, 49]
+
+func _mg2(k: String, o: Vector2, col: int, row: int = 0, mod: Color = Color.WHITE) -> void:
+	# one 144x200 cell of a Gunship v02 sheet, drawn at the cell's top left
+	if not g.tex.has(k): return
+	g.draw_texture_rect_region(g.lt(k), Rect2(o, MG2_SIZE), Rect2(Vector2(col, row) * MG2_SIZE, MG2_SIZE), mod)
+
+func gunship(x: float, o: Dictionary):
+	x = spread_x(x, 110.0)
+	var f = g.new_foe("bio_mg", x, -110.0, o.get("hp", 46.0), 3000)
+	f.big = true
+	f.heavy = 1.0
+	f.hold = o.get("hold", 9.0)
+	f.boxes = [Vector3(0, -18, 40), Vector3(0, 22, 30), Vector3(0, 54, 15)]
+	var ty: float = o.get("ty", 122.0)
+	var ph: float = g.rng.randf() * TAU
+	var plates: Array = MG.plates
+	f.d = {"thr": 1.0, "pl": 0, "falls": [], "fan": -1, "dart": -1, "tur": []}
+	f.upd = func(e, dt):
+		for q in e.d.falls:
+			var k := pow(0.97, dt * 60.0)
+			q.vx *= k; q.vy = q.vy * k + 110.0 * dt
+			q.x += q.vx * dt; q.y += q.vy * dt; q.life -= dt
+		e.d.falls = e.d.falls.filter(func(q): return q.life > 0.0)
+		# one plate off for each share of the hull's damage, never the last (that goes with the ship)
+		var n := plates.size()
+		var want := mini(n - 1, int(floor(n * (1.0 - maxf(0.0, e.hp) / e.hp0))))
+		while e.d.pl < want:
+			var pd: Array = plates[e.d.pl]
+			var ov := Vector2(pd[1] - MG_C.x, pd[2] - MG_C.y)
+			var r := maxf(1.0, ov.length())
+			e.d.falls.append({"key": pd[0], "x": round(e.x), "y": round(e.y),
+				"vx": (ov.x / r * 45.0 + signf(ov.x) * 20.0) * g.rng.randf_range(0.7, 1.3), "vy": ov.y / r * 30.0 + g.rng.randf_range(-30.0, 15.0), "life": 1.1})
+			e.d.pl += 1
+		if e.t > e.hold:
+			e.d.thr += (0.25 - e.d.thr) * minf(1.0, dt * 4.0)
+			e.y -= minf(340.0, (e.t - e.hold) * 360.0) * dt
+			if e.y < -140.0: e.gone = true
+			return
+		var dy := minf(400.0 * dt, (ty - e.y) * minf(1.0, dt * 3.5))
+		e.y += dy
+		e.d.thr += ((1.6 if dy / dt > 60.0 else 0.55) - e.d.thr) * minf(1.0, dt * 5.0)
+		e.x = x + sin(e.t * 0.55 + ph) * 20.0 * minf(1.0, e.t / 2.0)
+		if e.y < ty - 25.0: return
+		e.tt += dt
+		var q := mg_phase(e)
+		if q < 0.0: return
+		var cyc := int(floor((e.tt - 0.4) / MG_CYC))
+		if mg_port(q, 2) >= 1.0 and e.d.fan != cyc:
+			e.d.fan = cyc
+			var lean := 0.08 if cyc % 2 == 1 else -0.08
+			for j in range(-4, 5):
+				var pp: Array = MG.ports[0 if j <= -2 else (1 if j <= 1 else 2)]
+				var b := mg_pt(e, pp[0], pp[1])
+				g.fire(b.x, b.y + 3.0, PI / 2.0 + lean + j * 0.16, 84.0, false, 0)
+		if q >= 3.25 and e.d.dart != cyc:
+			e.d.dart = cyc
+			var bd := mg_pt(e, 57, 150)
+			for s in [-1.0, 1.0]: g.fire(bd.x + s * 6.0, bd.y, g.aim(bd.x, bd.y) + s * 0.05, 225.0, true, 3)
+	# Gunship v02 (Codex's Foundry package, enlarged 1.25x in a 144x200 cell; Pat asked for it bigger): layered sheets
+	# drawn round the same centre, every anchor (bearings, core, muzzles, ports, engines) on the legacy points, so
+	# no attack, hit circle or timing changes. Eight armour bands peel as the 49 legacy plates come off.
+	f.drw = func(e):
+		var q := mg_phase(e)
+		var ch := 0.0 if q < 0.0 else mg_charge(q)
+		var org := Vector2(round(e.x), round(e.y)) - MG2_SIZE / 2.0
+		for en in MG.engines:
+			var gp := mg_pt(e, en[0], en[1])
+			var L: float = 8.0 + e.d.thr * 14.0
+			for k in 5:
+				var fk := k / 4.0
+				g.glow(gp - Vector2(0, 1.0 + fk * L * (0.85 + 0.3 * sin(e.t * 31.0 + k * 1.7 + en[0]))), (6.5 - fk * 3.5) * 0.7, Color(1.0, 0.84, 0.63, 0.5 * (1.0 - fk * 0.6) * minf(1.0, e.d.thr)))
+		_mg2("bio_mg2_rear", org, 0)
+		# the cloth: seven bent poses on fixed roots, picked by thrust and age
+		var amp := minf(1.0, 0.35 + e.d.thr * 0.5)
+		var cph: float = e.t * (3.6 + e.d.thr * 1.5)
+		_mg2("bio_mg2_cloth_left", org, clampi(roundi(3.0 + 3.0 * amp * sin(cph)), 0, 6))
+		_mg2("bio_mg2_cloth_right", org, clampi(roundi(3.0 + 3.0 * amp * sin(cph + 0.9)), 0, 6))
+		var gone := 0
+		for th in MG2_BANDS:
+			if e.d.pl < th: break
+			gone += 1
+		_mg2("bio_mg2_armor", org, mini(gone, 7))
+		if g.tex.has("bio_mg2_core"):
+			g.draw_texture_rect(g.tex["bio_mg2_core"], Rect2(org, MG2_SIZE), false, Color(1.0, 0.62, 0.22, 0.30 + 0.10 * sin(e.t * 3.2) + 0.35 * ch))
+		# the seed ports: an amber glow as each opens. The drawn brown door boxes are gone (Pat's note Dec 18 8:03 PM:
+		# "what are these squares... removed here or redone better"); the v02 art carries the ports itself.
+		for i in 3:
+			var pp2: Array = MG.ports[i]
+			var pt := mg_pt(e, pp2[0], pp2[1]).round()
+			var op := 0.0 if q < 0.0 else mg_port(q, i)
+			if op > 0.0: g.glow(pt + Vector2(0, 3), 2.0 + op * 3.5, Color(1.0, 0.61, 0.24, op * 0.6))
+		# a short amber cue on the nose fittings before the red dart pair
+		if q >= 3.02 and q < 3.25:
+			for u in [51, 63]:
+				g.glow(mg_pt(e, u, 150), 2.5, Color(1.0, 0.63, 0.24, smoothstep(3.02, 3.25, q) * 0.72))
+		for i in e.d.tur.size():
+			var tu = e.d.tur[i]
+			if tu.dead or tu.gone: continue
+			_mg2("bio_mg2_turrets", org, tu.d.k, i * 2 + (1 if tu.d.st == "o" else 0))
+			if tu.d.ch > 0.0:
+				var mz: Array = MG.muz[tu.d.st][tu.d.k]
+				g.glow(Vector2(tu.x, tu.y - 10.0) + Vector2(mz[0], mz[1]), 2.0 + tu.d.ch * 3.0, Color(1.0, 0.62, 0.24, 0.25 + 0.4 * tu.d.ch))
+		# the coarse falling armour: only the legacy fall at each band's threshold draws its band
+		for fl in e.d.falls:
+			var band: int = MG2_BANDS.find(int(String(fl.key).trim_prefix("bio_mg_p")) + 1)
+			if band >= 0: _mg2("bio_mg2_falls", Vector2(round(fl.x), round(fl.y)) - MG2_SIZE / 2.0, band, 0, Color(1, 1, 1, minf(1.0, fl.life * 2.5)))
+	# the two turret pods: parts with their own hit points, drawn by the ship
+	for i in 2:
+		var so: Array = MG.sockets[i]
+		var tu = g.new_foe("bio_mg_t", x, -110.0, o.get("tur_hp", 12.0), 600)
+		tu.parent = f
+		tu.touch = false
+		tu.draw_kind = "none"
+		tu.boxes = [Vector3(0, 0, 11)]
+		tu.d = {"st": "s", "k": 3, "a": PI / 2.0, "ch": 0.0, "cyc": -1}
+		f.d.tur.append(tu)
+		tu.upd = func(e, dt):
+			var p = e.parent
+			if p.dead or p.gone:
+				e.gone = true
+				return
+			var sp := mg_pt(p, so[0], so[1])
+			e.x = sp.x; e.y = sp.y + 10.0
+			var want := clampf(g.aim(sp.x, sp.y + 20.0), PI / 2.0 - 0.52, PI / 2.0 + 0.52)
+			e.d.a += (want - e.d.a) * minf(1.0, dt * 3.0)
+			e.d.k = clampi(3 - int(round((e.d.a - PI / 2.0) / (PI / 18.0))), 0, 6)
+			var q := mg_phase(p)
+			var cyc := int(floor((p.tt - 0.4) / MG_CYC))
+			var a0 := 0.15 + i * 0.35
+			e.d.st = "o" if q >= a0 and q < a0 + 0.95 else "s"
+			e.d.ch = (q - a0 - 0.1) / 0.3 if q >= a0 + 0.1 and q < a0 + 0.4 else 0.0
+			if q >= a0 + 0.4 and e.d.cyc != cyc and p.t < p.hold:
+				e.d.cyc = cyc
+				for r in 3:
+					later(r * 0.17, func():
+						if e.dead or p.dead: return
+						var mz: Array = MG.muz.o[e.d.k]
+						var b := mg_pt(p, so[0], so[1]) + Vector2(mz[0], mz[1])
+						g.fire(b.x, b.y, g.aim(b.x, b.y), 120.0, false, 1))
+	return f

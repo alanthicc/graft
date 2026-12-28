@@ -1,0 +1,12 @@
+config_version=5
+[application]
+config/name="Hunter airframe QA"
+[display]
+window/size/viewport_width=588
+window/size/viewport_height=712
+window/size/window_width_override=294
+window/size/window_height_override=356
+window/vsync/vsync_mode=0
+[rendering]
+renderer/rendering_method="gl_compatibility"
+environment/defaults/default_clear_color=Color(0,0,0,0)

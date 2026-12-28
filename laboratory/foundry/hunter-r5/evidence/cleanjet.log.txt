@@ -1,0 +1,19 @@
+Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
+ERROR: Failed to read the root certificate store.
+   at: get_system_ca_certificates (platform/windows/os_windows.cpp:2647)
+State 0 f0_b1 plates 0 level 0.0
+State 60 f0_b-1 plates 16 level 0.32093859412223
+SEALED at 4.01666666666666
+State 120 f0_b-3 plates 36 level 1.0
+SEALED at 5.72500000000007
+State 180 f12_b1 plates 36 level 1.0
+State 240 f0_b2 plates 27 level 0.64008400167085
+SEALED at 9.48333333333344
+State 300 f12_b-1 plates 36 level 1.0
+State 360 f0_b-1 plates 10 level 0.15392714245533
+State 420 f12_b2 plates 32 level 0.76149401917752
+SEALED at 14.5833333333331
+THROAT registered 897 inspect 63 coverage { "bare/open/right": 54, "bare/open/straight": 6, "bare/open/left": 42, "growing/open/left": 232, "growing/folding/left": 35, "growing/folding/straight": 10, "growing/Focus/straight": 22, "growing/Focus/right": 121, "growing/folding/right": 34, "growing/open/straight": 46, "sealed/open/left": 30, "growing/open/right": 138, "sealed/Focus/right": 22, "sealed/Focus/straight": 30, "growing/Focus/left": 7, "sealed/Focus/left": 52, "bare/Focus/right": 6, "bare/folding/right": 10 }
+Landed counts: 37 / 37; max step 0.03541666666667
+FIN audit 6 / peak bank 0.70002940647083
+COMBAT [108, 19, 3] peak 36 deaths 0 poses 92 phase [0, 1, 2, 3] full true peak shots 33 progress 0.0 reversals 31

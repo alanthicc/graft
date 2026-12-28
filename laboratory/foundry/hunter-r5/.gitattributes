@@ -1,0 +1,5 @@
+# Preserve the exact handoff bytes, including text donor overrides.
+* -text
+*.png binary
+*.gif binary
+*.png.txt binary
