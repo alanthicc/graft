@@ -284,6 +284,7 @@ func _gilt(i: int) -> float:      # i: 0..17 round the outer ring. 1 = gold, bet
 	if g.FV.dare <= 0.0 or g.dare <= 0.0 or float(g.FV.get("dare_gold", 0.0)) <= 0.0: return 0.0      # Pat, Dec 28: no gold plates ("a new confusing layer")
 	var each: float = 18.0 / maxf(1.0, float(g.FV.dare_max))
 	return clampf(g.dare * each - i, 0.0, 1.0)
+func _dare_top() -> bool: return g.fever_on and g.FV.dare > 0.0 and g.dare >= float(g.FV.dare_max) - 0.001
 func _beat(p: float) -> float: return exp(-p * 7.0) + (0.55 * exp(-(p - 0.27) * 7.0) if p > 0.27 else 0.0)
 
 func _step_fever(dt: float) -> void:
@@ -357,17 +358,7 @@ func _fever_num(x: float, y: float, base: float, c: Color, edge := 0.0) -> float
 	var sink := crit * (0.35 if g.menus != null and g.menus.soft_flash else 0.8) * pow(0.5 + 0.5 * sin(tt * 15.0), 2.0)
 	var slip_x := 0.0
 	if crit > 0.4 and fposmod(tt * 1.7, 1.0) < 0.09: slip_x = (14.0 if int(tt * 1.7) % 2 == 0 else -14.0) * one * crit
-	var w := _reading(x + slip_x, y, size, Color(c, c.a * (1.0 - sink)), edge)
-	# THE DARE at its top (Pat, Dec 28: "when it hits max it could say max somewhere"): MAX under the number, still, no toast
-	if g.fever_on and g.FV.dare > 0.0 and g.dare >= float(g.FV.dare_max) - 0.001:
-		var ms := base * 0.34      # beside the number, at its left, where the panel is clear
-		var mw := _w(big, "M", ms) + _w(big, "A", ms) + _w(big, "X", ms)
-		var px := x - w - base * 0.14 - mw
-		for ch in ["M", "A", "X"]:
-			var cw := _w(big, ch, ms)
-			_glyph(ch, px + cw * 0.5, y - size * 0.06, ms, c, edge)
-			px += cw
-	return w
+	return _reading(x + slip_x, y, size, Color(c, c.a * (1.0 - sink)), edge)
 
 func _fever_line(x: float, y: float, w: float, h: float) -> void:
 	var sl := 10.0
@@ -447,6 +438,7 @@ func _tall() -> void:
 	_ships(28, 116, 1.05, maxi(g.lives, 0), sc, Color(INK, a))
 	var mw := _fever_num(694, 66, 48, P, 4.0)
 	_txt(lab, "Fever", 694.0 - mw - 14.0, 64, 20, P, 2, 3.0)
+	if _dare_top(): _txt(lab, "MAX", 694.0 - mw - 14.0, 40, 20, RED, 2, 3.0)
 	var sw := _swell() * 6.0
 	_box(416, 80 - sw / 2.0, 282, 28 + sw, Color(INK, a))
 	_cells(420, 84 - sw / 2.0, 270, 20 + sw, 24, g.heat, Color(RED, a), Color(0.23, 0.10, 0.12, a), P, heat_l, Color(0.62, 0.42, 0.40, a))
@@ -594,6 +586,7 @@ func _right(edge: float, w: float, e: float) -> void:
 	var x := 56.0
 	var r := minf(x + 500.0, w - 48.0)
 	_txt(lab, "Fever", x, 184, 25, INK)
+	if _dare_top(): _txt(lab, "MAX", x, 148, 30, RED)      # THE DARE at its top (Pat, Dec 28: above the word Fever)
 	_fever_num(r, 184, 110.0, INK.lerp(RED, smoothstep(36.0, 41.0, fv)))
 	_fever_line(x, 208, r - x, 84)
 	_txt(lab, "Plates", x, 372, 25, INK)
