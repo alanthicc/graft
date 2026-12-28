@@ -273,7 +273,7 @@ func _cells(x: float, y: float, w: float, h: float, n: int, frac: float, on: Col
 # The fever's corner (Pat, Dec 26): the number rolls up in tenths and throbs with a heartbeat that quickens as it climbs; from ×4 on it
 # doubles, blurs and flickers, critical and hard to read. The bar is now the line of that heartbeat.
 const FV_N := 163
-func _fever_v() -> float:      # with dare_release the number is what a kill pays now (to x6); the Dare is the gold on the ring
+func _fever_v() -> float:      # the Dare is in the number: it climbs past x6 while you hold, MAX at the top (Pat, Dec 28)
 	return (g.fever_base() if g.FV.dare_release > 0.0 else g.fever_mult()) if g.fever_on else g.heat_score()
 func _fever_rise() -> float: return clampf((fv - 10.0) / 50.0, 0.0, 1.0)
 func _critical() -> float: return smoothstep(37.5, 52.0, fv)
@@ -281,7 +281,7 @@ func _critical() -> float: return smoothstep(37.5, 52.0, fv)
 # 3 of its 18 plates for each step, so a red that takes 3 plates and a step takes the gold you see go
 func _dare_k() -> float: return clampf(g.dare / maxf(1.0, float(g.FV.dare_max)), 0.0, 1.0) if g.FV.dare > 0.0 else 0.0
 func _gilt(i: int) -> float:      # i: 0..17 round the outer ring. 1 = gold, between = the step still climbing
-	if g.FV.dare <= 0.0 or g.dare <= 0.0: return 0.0
+	if g.FV.dare <= 0.0 or g.dare <= 0.0 or float(g.FV.get("dare_gold", 0.0)) <= 0.0: return 0.0      # Pat, Dec 28: no gold plates ("a new confusing layer")
 	var each: float = 18.0 / maxf(1.0, float(g.FV.dare_max))
 	return clampf(g.dare * each - i, 0.0, 1.0)
 func _beat(p: float) -> float: return exp(-p * 7.0) + (0.55 * exp(-(p - 0.27) * 7.0) if p > 0.27 else 0.0)
@@ -357,7 +357,17 @@ func _fever_num(x: float, y: float, base: float, c: Color, edge := 0.0) -> float
 	var sink := crit * (0.35 if g.menus != null and g.menus.soft_flash else 0.8) * pow(0.5 + 0.5 * sin(tt * 15.0), 2.0)
 	var slip_x := 0.0
 	if crit > 0.4 and fposmod(tt * 1.7, 1.0) < 0.09: slip_x = (14.0 if int(tt * 1.7) % 2 == 0 else -14.0) * one * crit
-	return _reading(x + slip_x, y, size, Color(c, c.a * (1.0 - sink)), edge)
+	var w := _reading(x + slip_x, y, size, Color(c, c.a * (1.0 - sink)), edge)
+	# THE DARE at its top (Pat, Dec 28: "when it hits max it could say max somewhere"): MAX under the number, still, no toast
+	if g.fever_on and g.FV.dare > 0.0 and g.dare >= float(g.FV.dare_max) - 0.001:
+		var ms := base * 0.34      # beside the number, at its left, where the panel is clear
+		var mw := _w(big, "M", ms) + _w(big, "A", ms) + _w(big, "X", ms)
+		var px := x - w - base * 0.14 - mw
+		for ch in ["M", "A", "X"]:
+			var cw := _w(big, ch, ms)
+			_glyph(ch, px + cw * 0.5, y - size * 0.06, ms, c, edge)
+			px += cw
+	return w
 
 func _fever_line(x: float, y: float, w: float, h: float) -> void:
 	var sl := 10.0

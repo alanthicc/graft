@@ -1839,8 +1839,8 @@ func _fv_preset(nm: String) -> void:
 				["dare_thr_storm", 7.0],      # 7 threats climb as fast as 12 of the old near count did in live High Orbit fire (fixer-logs)
 				# and step 3 (A/B tester, Dec 28): the tour baseline's clocks and six ships
 				["tour_clocks", 1.0], ["ext4", 50000000.0], ["ext5", 100000000.0], ["ext6", 200000000.0],
-				# and step 4 (Dec 28, the A/B: the same scores within 2%, and no x12 on gun kills): the Dare pays only when you let it go
-				["dare_release", 1.0]]:
+				# step 4 (Dec 28): dare_release stays off, so the number you see is what everything pays (Pat: the Fever just climbs, MAX at the top)
+				["dare_release", 0.0]]:
 			FV[kv[0]] = kv[1]
 	else: push_warning("no --fv preset called " + nm)
 
@@ -3675,11 +3675,11 @@ func _econ_trial() -> void:
 	var hv := _hv_new(36); hv.sick = 1.0; var u := _big_clear(250, hv); fin.append(u)
 	score = 0; extra_i = 0; extra_last = -99.0; var lv0 := lives; add_score(11000000.0); fin.append(lives - lv0)
 	t += 3.5; add_score(1.0); fin.append(lives - lv0)
-	dare = 3.0; if hud != null: fin.append([hud._gilt(8), hud._gilt(9), hud._dare_k()])      # the HUD: 3 steps gild 9 of the outer ring's 18
+	dare = 3.0; if hud != null: fin.append([hud._gilt(8), hud._gilt(9), hud._dare_k()])      # the HUD: no gold plates since Pat's Dec 28 call (dare_gold off)
 	else: fin.append("no hud")
 	dare = 0.0
 	_check("trial dare finished: near counts, far not (%s), +2%% a step, drains short of full, chain top 200, one ship at a time" % [fin],
-		fin == [0.5, 0.5, snappedf(100.0 * (1.0 + FV.speed + 0.12), 0.01), 2.0, int(10.0 * (200 * 201 / 2 + 50 * 200)), 1, 2, [1.0, 0.0, 0.5]])
+		fin == [0.5, 0.5, snappedf(100.0 * (1.0 + FV.speed + 0.12), 0.01), 2.0, int(10.0 * (200 * 201 / 2 + 50 * 200)), 1, 2, [0.0, 0.0, 0.5]])
 	_reset()
 	_dare3_fixtures(fv0)
 	_reset()
