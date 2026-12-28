@@ -939,7 +939,7 @@ func _leech(p: Vector2) -> void:
 func siphon(dt: float) -> void:
 	if idx != 5 or not g.focus or not g.alive or demo:
 		return
-	if g.FV.dare > 0.0 and g.plate_count() == 36:      # a full shell eats no pink, so pulling it in would only aim it at the heart
+	if g.FV.hollow_full > 0.0 and g.plate_count() == 36:      # hollow_full: a full shell eats no pink, so pulling it in would only aim it at the heart
 		return
 	for b in g.shots:
 		if b.red:
