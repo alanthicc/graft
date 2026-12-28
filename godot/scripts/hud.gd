@@ -163,7 +163,7 @@ func _step_face(dt: float, fighting: bool) -> void:
 	var want := ""
 	if not g.alive or lost_t < 0.9: want = "hit"
 	elif lost_t < 3.4: want = "after_hit"
-	elif hot: want = "fever"
+	elif hot: want = "grit"      # at full Fever he keeps his teeth set; the Graft shows as a red pulse on him, not a shocked face (Pat, Dec 27)
 	elif spent > 0.0: want = "after"
 	elif g.plate_count() >= 30 or fv >= (26.0 if face == "grit" else 30.0): want = "grit"
 	if want != face and (face_t > 0.35 or want == "hit"):      # never a flutter
@@ -625,14 +625,25 @@ func _cockpit(w: float) -> void:
 	if g.front != null and g.front.who == "maro": lit = Color(0.42, 0.42, 0.42)
 	if hit_t > 0.0: lit = lit.lerp(Color(1.0, 0.34, 0.30), minf(1.0, hit_t * 2.0))
 	var at := Vector2(px, py)
+	# the Graft in him: from x3 up he and the screens round him pulse red on the Fever number's own heartbeat; near the top the picture
+	# doubles and smears like the number does (Pat, Dec 27: "a strobe effect, reddish in color, like the temperature number")
+	var hk := smoothstep(30.0, 44.0, fv) if playing() else 0.0
+	var pulse := _beat(fv_ph) * hk
+	lit = lit.lerp(Color(1.0, 0.30, 0.26), 0.6 * pulse)
 	_cut(pit, at, u, w, lit)
 	# from one face to the next in three frames
 	var fa := clampf(face_t / 0.1, 0.0, 1.0)
 	if face_was != "" and fa < 1.0: _cut(faces[face_was], at + FACE_AT * u, u, w, Color(lit, 1.0 if face != "" else 1.0 - fa))
 	if face != "": _cut(faces[face], at + FACE_AT * u, u, w, Color(lit, fa))
+	var cr := _critical() * hk
+	if cr > 0.0:      # the smear: a red ghost of him, jumping a little to the side on each beat
+		var off := Vector2(5.0 + 6.0 * pulse, -1.0) * (1.0 if fmod(tt * 7.0, 1.0) < 0.5 else -1.0)
+		_cut(pit, at + off, u, w, Color(1.0, 0.25, 0.22, (0.16 + 0.3 * pulse) * cr))
+		if face != "": _cut(faces[face], at + FACE_AT * u + off, u, w, Color(1.0, 0.25, 0.22, (0.16 + 0.3 * pulse) * cr * fa))
 	var fl := 0.10 + 0.08 * sin(tt * 2.3) + (0.35 if fmod(tt * 1.37, 1.0) < 0.05 else 0.0)
 	if rough > 0.0: fl += rough * 0.45 * (0.5 + 0.5 * sin(tt * 31.0) * sin(tt * 17.0))
-	_cut(pit_lit, at, u, w, Color(lit.lerp(RED, 0.6 * rough), clampf(fl, 0.0, 0.8)))
+	fl += 0.55 * pulse
+	_cut(pit_lit, at, u, w, Color(lit.lerp(RED, maxf(0.6 * rough, 0.85 * pulse)), clampf(fl, 0.0, 0.9)))
 
 # a picture at p, u units to its pixel, cut along the black block's slanted edge
 func _cut(tex: Texture2D, p: Vector2, u: float, w: float, c: Color) -> void:

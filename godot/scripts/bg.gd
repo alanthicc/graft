@@ -291,8 +291,10 @@ func draw(pan: float) -> void:
 		if pf > 0.01: _planet("bio_pl_%02d" % (pi + 1), ox - 45, pf)
 		_cities(ox - 45, k)
 		limb = _limb(ox, k)
-		if skim == null: _air(limb)
-		else: skim.show_it(limb, air_now())
+		# the ring of air sits right on the planet, behind the tower and every other piece of scenery (Pat, Dec 27: "it should be in the very
+		# back"). Only while we are down in the storm does it go over the clouds, on the storm's own layer (draw_over)
+		if skim == null or skim.u <= 0.001: _air(limb)
+		if skim != null: skim.show_it(limb, air_now())
 	else:
 		_blit("bio_pl_%02d" % pi, ox - 45, 0)
 		if pf > 0.01: _blit("bio_pl_%02d" % (pi + 1), ox - 45, 0, pf)
@@ -306,7 +308,7 @@ func draw(pan: float) -> void:
 func draw_over(on: Node2D, pan: float) -> void:
 	cv = on
 	var ox: float = -roundf(pan * 0.5)
-	if skim.here(): _air(skim.disc(limb))
+	if skim.here() and skim.u > 0.001: _air(skim.disc(limb))
 	_wreck(ox - pan * 0.25, g.t)
 	_streaks(ox)
 

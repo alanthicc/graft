@@ -56,14 +56,17 @@ func beam(p: Vector2, along: Vector2, c: float, dt: float) -> void:
 func _grind(at: Vector2, out: Vector2, fly: Vector2, c: float, n: int, pitch: float) -> void:
 	for i in n:
 		if sparks.size() >= SPARKS_MAX: break
-		var v := rng.randf_range(110.0, 210.0) * (1.0 + 0.7 * c)
-		var w := (fly + out * rng.randf_range(0.2, 1.0) + out.orthogonal() * rng.randf_range(-0.35, 0.35)).normalized() * v
-		sparks.append([at, w, g.t, rng.randf_range(0.2, 0.42), c])
+		# thrown well clear of the ship so they read at a glance (Pat, Dec 27: "shoot further out ... no need to be subtle as long as pink
+		# and red bullets are always the brightest thing on the screen"): about twice as far as before, still small and still under the bullets
+		var v := rng.randf_range(180.0, 320.0) * (1.0 + 0.6 * c)
+		var w := (fly + out * rng.randf_range(0.3, 1.1) + out.orthogonal() * rng.randf_range(-0.35, 0.35)).normalized() * v
+		sparks.append([at, w, g.t, rng.randf_range(0.28, 0.5), c])
 	rub = [out.angle(), g.t, c]
 	if absf(g.t - gate) < GAP: return
 	gate = g.t
 	if g.sfx != null:
-		g.sfx.grain(mini(2, int(c * 3.0)), rng.randi() % 4, lerpf(0.16, 0.6, c), lerpf(0.92, 1.18, c) * pitch * rng.randf_range(0.95, 1.05), out.x)
+		g.sfx.grain(mini(2, int(c * 3.0)), rng.randi() % 4, lerpf(0.2, 0.74, c),      # a little louder (Pat, Dec 27: "just a little bit")
+			lerpf(0.92, 1.18, c) * pitch * rng.randf_range(0.95, 1.05), out.x)
 
 # one red bullet inside the ring
 func red(b, d: float, dt: float) -> void:
@@ -133,7 +136,7 @@ func draw() -> void:
 		var s: float = g.t - q[2]
 		var head: Vector2 = q[0] + q[1] * s * (1.0 - 0.35 * u) + Vector2(0, 60.0 * s * s)
 		var dir: Vector2 = q[1].normalized()
-		var n := int(lerpf(7.0, 14.0, q[4]) * (1.0 - 0.6 * u))
+		var n := int(lerpf(9.0, 18.0, q[4]) * (1.0 - 0.6 * u))
 		for j in n:
 			var f := 1.0 - float(j) / n
 			g.draw_rect(Rect2((head - dir * j).round(), Vector2(2, 2) if j < 3 + int(4.0 * q[4]) else Vector2.ONE),
