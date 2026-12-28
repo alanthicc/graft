@@ -1380,9 +1380,10 @@ var one_hv = null                      # the newest throw
 func _big_clear(n: int, hv: Dictionary) -> int:
 	var a: int = int(hv.get("cl", 0))
 	hv["cl"] = a + n
-	var lo := mini(a, ONE_CAP)
-	var hi := mini(a + n, ONE_CAP)
-	var units: float = (hi * (hi + 1) - lo * (lo + 1)) * 0.5 + float(n - (hi - lo)) * ONE_CAP
+	var cap: int = int(FV.one_cap)      # ONE_CAP unless a trial lowers it
+	var lo := mini(a, cap)
+	var hi := mini(a + n, cap)
+	var units: float = (hi * (hi + 1) - lo * (lo + 1)) * 0.5 + float(n - (hi - lo)) * cap
 	if is_same(hv, one_hv):                  # the HUD's Chain belongs to the newest throw; a late plate from an older one keeps its own count
 		chain = a + n
 		chain_t = CHAIN_TIME
@@ -1400,6 +1401,9 @@ func add_score(base: float) -> int:
 	score += v
 	if econ != null: econ.added += v
 	while extra_i < EXTRA_AT.size() and score >= _extra_at(extra_i) and show == null:
+		if FV.ext_gap > 0.0:      # one ship at a time: a throw that crosses two lines gives the second a few seconds later
+			if t < extra_last + FV.ext_gap: break
+			extra_last = t
 		extra_i += 1
 		lives += 1
 		ship_t = 2.4
@@ -1418,6 +1422,7 @@ func _ec(k: String, v: float = 1.0) -> void:
 const EXTRA_AT := [1000000, 3000000, 6000000]      # what FV ext1..ext3 hold unless a trial changes them
 func _extra_at(i: int) -> float: return float(FV.get("ext%d" % (i + 1), EXTRA_AT[i]))
 var extra_i := 0
+var extra_last := -99.0                # ext_gap: when the last ship was won
 var ship_t := 0.0
 
 # a paid number that floats up off what paid it (heavies, wipes, medals), so the score reads as you earn it
@@ -1482,7 +1487,15 @@ var FV := {"graft": 0.025,             # sickness per graft (a laser's edge too)
 	#                                      (no x1 for a gun kill, no x3 cap), a boss's time bonus at the worth of the blow that killed it,
 	#                                      a clean attack, a core and the Warden's clock at the worth of the moment
 	"no_floor": 0.0,                     # 1 = strain floors no Fever (it still writes the storms thicker): Fever is the shell and nothing else
-	"ships_pay": 10000.0}                # what each ship left pays on the tally
+	"ships_pay": 10000.0,                # what each ship left pays on the tally
+	# THE DARE, finished (finisher, Dec 28; all off unless preset:dare): the review's findings
+	"dare_near": 0.0,                    # > 0: the climb counts only bullets within this many px of the heart (dare_storm of them = full rate)
+	"dare_drain": 0.0,                   # x a second the Dare loses while the shell is short of full (0 = it waits)
+	"dare_speed": 0.0,                   # enemy bullets this much faster per step of Dare (0.02 = +2% a step, +12% at the top)
+	"boss_clock": 0.0,                   # 1 = once a timed boss's clock (the gold line) has run out, nothing pays more than x1 until it dies
+	"one_cap": 300.0,                    # the chain's top: the Nth bullet of a throw pays 10 N, up to this N, then the same (ONE_CAP)
+	"ext_gap": 0.0,                      # > 0: one extra ship at a time, the next no sooner than this many s later
+	"stall": 0.0}                        # TEST ONLY (a boss staller): > 0 divides every hit on a boss and its parts by this
 var fv_band := [[0.0, 0], [0.0, 0], [0.0, 0]]      # seconds alive and deaths in each third of the bar, for the bot's report
 const SHAVE_R := 9.0
 const RED_SHAVE := 5.2                 # px from dying: a red this near pays (a small one 9 px from the heart, as SHAVE_R)
@@ -1507,7 +1520,17 @@ func heat_floor() -> float: return floorf(strain) * STRAIN_K if fever_on and FV.
 
 func fever_band() -> int: return 0 if not fever_on or heat < FV.echo_at else (1 if heat < 0.66 else 2)
 
-func fever_mult() -> float: return 1.0 + (FV.top - 1.0) * pow(heat, FV.pow) + dare
+func fever_mult() -> float:
+	if FV.boss_clock > 0.0 and overtime(): return 1.0      # the boss's clock has run out: nothing pays more than x1 until it dies
+	return 1.0 + (FV.top - 1.0) * pow(heat, FV.pow) + dare
+# boss_clock: a timed boss is up, alive, and the gold line under its bar has run out
+func overtime() -> bool:
+	if boss == null or boss.dead or boss.dying: return false
+	var lim: Array = BOSS_TIME.get(str(boss.d.get("name", "")), [])
+	return not lim.is_empty() and t - _boss_t0 >= lim[0]
+
+# dare_speed: what each step of the Dare adds to every enemy bullet's speed (0.0 unless the switch is on)
+func dare_spd() -> float: return FV.dare_speed * dare
 
 # THE DARE: what holding a full shell adds to the Fever's worth (0 unless FV.dare). It climbs only while the shell is full and the
 # storm is on, rings a step at each whole x, and waits (not climbing) while the shell is short. The next throw spends it; a red that
@@ -1519,20 +1542,46 @@ func _dare_tick(dt: float) -> void:
 		if dare > 0.0: _ec("dare_lost", dare); _ec("dare_lost_n")
 		dare = 0.0
 		return
-	if plate_count() < 36: return
-	var thick := minf(1.0, shots.size() / FV.dare_storm)
+	if FV.boss_clock > 0.0 and overtime():      # past the boss's clock the Dare is gone and climbs no more
+		if dare > 0.0: _ec("dare_clock", dare); _ec("dare_clock_n")
+		dare = 0.0
+		return
+	if plate_count() < 36:
+		if FV.dare_drain > 0.0 and dare > 0.0:      # short of full it bleeds: a quick refill keeps most of it, a messy one loses it
+			var dq := minf(dare, FV.dare_drain * dt)
+			dare -= dq
+			_ec("dare_drained", dq)
+		return
+	var cnt := float(shots.size())
+	if FV.dare_near > 0.0:      # only what is close counts: dance in the storm, don't wait it out at the bottom
+		var r2: float = FV.dare_near * FV.dare_near
+		cnt = 0.0
+		for b in shots:
+			if (b.x - pos.x) * (b.x - pos.x) + (b.y - pos.y) * (b.y - pos.y) < r2: cnt += 1.0
+		_ec("dare_near_n", cnt * dt)
+	var thick := minf(1.0, cnt / FV.dare_storm)
 	_dare_add(FV.dare_rate * thick * dt)
-	_ec("t_dare", dt); _ec("dare_thick", thick * dt)
+	_ec("t_dare", dt); _ec("dare_thick", thick * dt); _ec("dare_screen_n", shots.size() * dt)
 
 func _dare_add(q: float) -> void:
 	var was := floorf(dare)
 	dare = minf(FV.dare_max, dare + q)
 	if econ != null: econ["dare_peak"] = maxf(float(econ.get("dare_peak", 0.0)), dare)
 	if floorf(dare) > was:      # a step: the cue's two notes, a step higher each x (a placeholder sound until Dec 29)
-		var base: float = pow(2.0, floorf(dare) * 2.0 / 12.0)
+		var base: float = pow(2.0, minf(floorf(dare), 3.0) * 2.0 / 12.0) * (1.0 + 0.06 * maxf(0.0, floorf(dare) - 3.0))      # a whole tone a step to x9, then a semitone: under 2.0 at the top
 		sfx.play("bio_medal0", 0.5, 0.0, base)
 		stage.later(0.09, func(): sfx.play("bio_medal0", 0.65, 0.0, base * 1.5))
 		rumble(0.3, 0.15, 0.05)
+
+
+# a red that cuts you knocks FV.dare_cut off the Dare, with the step's own two notes falling (placeholder until Dec 29)
+func _dare_cut() -> void:
+	if dare <= 0.0: return
+	_ec("dare_cut", minf(dare, FV.dare_cut)); _ec("dare_cut_n")
+	var dn: float = pow(2.0, minf(floorf(dare), 3.0) * 2.0 / 12.0)
+	sfx.play("bio_medal0", 0.6, 0.0, dn * 1.5)
+	stage.later(0.09, func(): sfx.play("bio_medal0", 0.5, 0.0, dn * 0.75))
+	dare = maxf(0.0, dare - FV.dare_cut)
 
 
 # the payout counts up over the ship from the moment you let go, while the plates are still landing. It used to appear when the last one
@@ -1656,7 +1705,10 @@ func _fv_preset(nm: String) -> void:
 	elif nm == "dare":      # THE DARE (designer A): Fever by the plate (a full shell is the whole bar, a graze that adds none adds nothing), then the climb
 		# and the rest of the package (refiner, Dec 28): every point at the Fever of the moment, no strain floor, ships for the Dare's scores
 		for kv in [["per_plate", 1.0], ["plate_heat", 1.0 / 36.0], ["core_heat", 1.0], ["dare", 1.0], ["dare_all", 1.0], ["no_floor", 1.0],
-				["ext1", 3000000.0], ["ext2", 10000000.0], ["ext3", 25000000.0], ["ships_pay", 100000.0]]:
+				["ext1", 2000000.0], ["ext2", 10000000.0], ["ext3", 25000000.0], ["ships_pay", 100000.0],
+				# and finished (finisher, Dec 28): the review's findings
+				["dare_speed", 0.02], ["boss_clock", 1.0], ["ext_gap", 3.0], ["dare_near", 80.0], ["dare_storm", 12.0], ["dare_cut", 2.0],
+				["dare_drain", 1.0], ["one_cap", 200.0]]:
 			FV[kv[0]] = kv[1]
 	else: push_warning("no --fv preset called " + nm)
 
@@ -2595,6 +2647,7 @@ func _tick_bolts(dt: float) -> void:
 
 func damage(f: Foe, d: float) -> void:
 	if f.invuln or f.dying: return
+	if FV.stall > 0.0 and boss != null and (f == boss or f.parent != null): d /= FV.stall      # TEST ONLY: a player who drags a boss out
 	f.hp -= d
 	if t - f.hit_t >= HIT_GAP: f.hit_t = t      # steady fire blinks it; it never stays lit
 	if f.hp <= 0.0 and not f.dead:
@@ -2756,7 +2809,9 @@ func _tick_shots(dt: float) -> void:
 			continue
 		var used := false
 		if b.red:
-			if weapons.drone_hit(b): continue   # a flying PEARL drone takes the dart and loses a plate
+			if weapons.drone_hit(b):   # a flying PEARL drone takes the dart and loses a plate
+				if FV.dare > 0.0: _dare_cut()      # and with the Dare that red costs its step too, as any other cut does
+				continue
 			# a red dart breaks the first plate it touches
 			for ri in (3 if d < 90.0 else 0):
 				for si in RING_N[ri]:
@@ -2767,12 +2822,7 @@ func _tick_shots(dt: float) -> void:
 						var _pc := plate_count()
 						break_plate(ri, si)
 						if fever_on: _cut(b, cut_n - 1)
-						if dare > 0.0:
-							_ec("dare_cut", minf(dare, FV.dare_cut)); _ec("dare_cut_n")
-							var dn: float = pow(2.0, floorf(dare) * 2.0 / 12.0)      # the step's own two notes, falling (placeholder until Dec 29)
-							sfx.play("bio_medal0", 0.6, 0.0, dn * 1.5)
-							stage.later(0.09, func(): sfx.play("bio_medal0", 0.5, 0.0, dn * 0.75))
-							dare = maxf(0.0, dare - FV.dare_cut)
+						_dare_cut()
 						_ec("red_cuts"); _ec("red_cut_plates", _pc - plate_count())
 						used = true
 						break
@@ -2985,7 +3035,7 @@ func fire(x: float, y: float, a: float, spd: float, red: bool, look: int = -1) -
 	if tide_k < 0.2: return null           # nothing is fired into a turned tide
 	if fire_hold > 0.0 and not _rec_firing: return null   # the boss's next volley is the recovery phrase instead (B4)
 	var b := Shot.new()
-	var s := spd * (1.0 + (0.28 if not fever_on else float(FV.speed)) * heat)
+	var s := spd * (1.0 + (0.28 if not fever_on else float(FV.speed)) * heat + dare_spd())
 	b.x = x
 	b.y = y
 	b.vx = cos(a) * s
@@ -3424,7 +3474,7 @@ func _econ_trial() -> void:
 	# the throw is paid with it and spends it; a cut loses it; switched off it never moves
 	var dr := []
 	shell.call(36, 1.0); _dare_tick(2.0); dr.append(dare)
-	FV = fv0.duplicate(); _fv_preset("dare")
+	FV = fv0.duplicate(); _fv_preset("dare"); FV.dare_near = 0.0; FV.dare_drain = 0.0      # designer A's core; the finished rules have their own check below
 	shell.call(36, 1.0); _dare_tick(2.0); dr.append(dare)
 	for i in int(FV.dare_storm): fire(20.0 + i * 5.0, 120.0, -PI / 2.0, 1.0, false, 0)
 	_dare_tick(2.0); dr.append(dare)
@@ -3452,7 +3502,27 @@ func _econ_trial() -> void:
 	_fv_preset("dare"); var fl1 := heat_floor(); var p1 := fv_pay(); var bp1 := _boss_pay(10000)
 	var s0 := score; pickups.drop_medals(100.0, 100.0, 2); var md := score - s0
 	_check("trial dare package: no strain floor (%.2f, %.2f), paid at the Fever of the moment (%.1f, %.1f, %d, %d, medals %d), ships at %d/%d/%d" % [fl0, fl1, p0, p1, bp0, bp1, md, FV.ext1, FV.ext2, FV.ext3],
-		absf(fl0 - 3.0 * STRAIN_K) < 0.001 and fl1 == 0.0 and p0 == 1.0 and absf(p1 - 8.0) < 0.001 and bp0 == 10000 and bp1 == 80000 and md == int(2 * FV.medal_pay * 8.0) and FV.ext1 == 3000000.0 and FV.ext3 == 25000000.0)
+		absf(fl0 - 3.0 * STRAIN_K) < 0.001 and fl1 == 0.0 and p0 == 1.0 and absf(p1 - 8.0) < 0.001 and bp0 == 10000 and bp1 == 80000 and md == int(2 * FV.medal_pay * 8.0) and FV.ext1 == 2000000.0 and FV.ext3 == 25000000.0)
+	# THE DARE finished (finisher, Dec 28): the climb counts only what is near, short of full it drains, each step speeds the fire,
+	# the chain's top is a switch, and two lines crossed at once give one ship, the next 3 s on
+	FV = fv0.duplicate(); _fv_preset("dare"); FV.dare_near = 80.0; FV.dare_storm = 16.0; FV.dare_drain = 1.0; FV.one_cap = 200.0
+	var fin := []
+	shell.call(36, 1.0); dare = 0.0
+	for i in 8: fire(pos.x - 20.0 + i * 5.0, pos.y - 40.0, -PI / 2.0, 1.0, false, 0)      # 8 near: half the rate
+	for i in 40: fire(20.0 + i * 5.0, 60.0, -PI / 2.0, 1.0, false, 0)                     # 40 far: nothing
+	_dare_tick(1.0); fin.append(snappedf(dare, 0.001))
+	shots.clear(); for i in 40: fire(20.0 + i * 5.0, 60.0, -PI / 2.0, 1.0, false, 0)
+	_dare_tick(1.0); fin.append(snappedf(dare, 0.001))
+	dare = 6.0; var sp := fire(100.0, 100.0, PI / 2.0, 100.0, false, 0); fin.append(snappedf(Vector2(sp.vx, sp.vy).length(), 0.01))
+	dare = 3.0; break_plate(2, 0); _dare_tick(1.0); fin.append(snappedf(dare, 0.001))
+	var hv := _hv_new(36); hv.sick = 1.0; var u := _big_clear(250, hv); fin.append(u)
+	score = 0; extra_i = 0; extra_last = -99.0; var lv0 := lives; add_score(11000000.0); fin.append(lives - lv0)
+	t += 3.5; add_score(1.0); fin.append(lives - lv0)
+	dare = 3.0; if hud != null: fin.append([hud._gilt(8), hud._gilt(9), hud._dare_k()])      # the HUD: 3 steps gild 9 of the outer ring's 18
+	else: fin.append("no hud")
+	dare = 0.0
+	_check("trial dare finished: near counts, far not (%s), +2%% a step, drains short of full, chain top 200, one ship at a time" % [fin],
+		fin == [0.5, 0.5, snappedf(100.0 * (1.0 + FV.speed + 0.12), 0.01), 2.0, int(10.0 * (200 * 201 / 2 + 50 * 200)), 1, 2, [1.0, 0.0, 0.5]])
 	_reset()
 	FV = fv0.duplicate(); _fv_preset("econ1")
 	_check("trial preset econ1 turns on every switch", FV.per_plate == 1.0 and FV.passive_cap == 2.0 and FV.ext3 == 12000000.0 and FV.red_scale == 1.0 and FV.boss_mult == 1.0)
@@ -3473,7 +3543,7 @@ func _reset() -> void:
 	if marks != null: marks.clear()
 	dim = 0.0; shake = 0.0; boss = null; plate = {}
 	for i in 3: rings[i].fill(null)
-	pos = START; alive = true; inv = 0.0; enter_t = 0.0; lives = LIVES; score = 0; extra_i = 0; chain = 0; streak = 0
+	pos = START; alive = true; inv = 0.0; enter_t = 0.0; lives = LIVES; score = 0; extra_i = 0; extra_last = -99.0; chain = 0; streak = 0
 	heat = 0.0; strain = 0.0; dare = 0.0; fv_live.clear(); cue_n = 0; homing.clear(); stage.sour_n = 0; shell_k = 1.0; stage.enabled = false
 	og_fx = {}; og_waves.clear(); og_ready = false; full_t = 0.0; victory = {}; rel_waves.clear(); guard_t = 0.0
 	rel_halos.clear(); shocks.clear(); stop_t = 0.0

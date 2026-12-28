@@ -777,7 +777,7 @@ func gates() -> void:
 			if g.mercy_t > 0.0: return
 			var d := 180.0 + 96.0 * sin(k * 0.40) + 34.0 * sin(k * 0.17 + 1.0)
 			var half := lerpf(56.0, 42.0, float(k) / GATE_N)
-			var v: float = lerpf(230.0, 118.0, minf(1.0, k / 5.0)) / (1.0 + float(g.FV.speed) * g.heat)
+			var v: float = lerpf(230.0, 118.0, minf(1.0, k / 5.0)) / (1.0 + float(g.FV.speed) * g.heat + g.dare_spd())
 			for i in 5:
 				var f = ships[i]
 				if f.dead or f.gone: continue
@@ -841,7 +841,7 @@ func vice() -> void:
 			if not up.call(f) or g.mercy_t > 0.0: return
 			var m := at(f, "bio_r4", 48 * SP_S, 166 * SP_S)
 			var a: float = g.aim(m.x, m.y)
-			var spd: float = m.distance_to(g.pos) / 1.05 / (1.0 + float(g.FV.speed) * g.heat)
+			var spd: float = m.distance_to(g.pos) / 1.05 / (1.0 + float(g.FV.speed) * g.heat + g.dare_spd())
 			for j in 6:
 				var b = g.fire(m.x - cos(a) * 13.0 * j, m.y - sin(a) * 13.0 * j, a, spd, true, 30)
 				if b != null: b.face = a)
@@ -914,7 +914,7 @@ func _hand_write(hd: Dictionary) -> void:
 	var P: Vector2 = g.pos if g.alive else Vector2(180.0, 480.0)
 	P.y = maxf(P.y, 330.0)
 	var up := func(e) -> bool: return not e.dead and not e.gone and e.t < e.hold + 0.4 and in_view(e.x, e.y)
-	var k: float = 1.0 + float(g.FV.speed) * g.heat
+	var k: float = 1.0 + float(g.FV.speed) * g.heat + g.dare_spd()
 	var close: float = lerpf(HAND_T, 1.9, clampf((g.heat - 0.4) / 0.6, 0.0, 1.0))      # the sicker you are the faster it shuts
 	var n := 7 if g.heat < 0.2 else (9 if g.heat < 0.66 else 12)
 	for e in hd.ships:

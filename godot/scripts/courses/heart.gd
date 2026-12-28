@@ -224,7 +224,7 @@ func _fly(e: Ghost, dt: float) -> void:
 	e.last = b
 	inks.append([b, w, b.life])
 
-func quick() -> float: return 1.0 + float(g.FV.speed) * g.heat
+func quick() -> float: return 1.0 + float(g.FV.speed) * g.heat + g.dare_spd()
 
 func pink(x: float, y: float, a: float, v: float, w: float, dir: float):
 	var b = g.fire(x, y, a, v, false, 20 if w > 0.70 else (21 if w > 0.30 else 22))

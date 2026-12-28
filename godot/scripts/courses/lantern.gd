@@ -123,7 +123,7 @@ func _cross(k: int, n: int, o: Dictionary) -> void:
 
 # ---------------------------------------------------------------- bullets
 
-func _hot() -> float: return 1.0 + float(g.FV.speed) * g.heat      # what fire() does to a speed
+func _hot() -> float: return 1.0 + float(g.FV.speed) * g.heat + g.dare_spd()      # what fire() does to a speed
 
 func _s(x: float, y: float, a: float, spd: float): return _keep(g.fire(x, y, a, spd, false, 0))
 func _b(x: float, y: float, a: float, spd: float): return _lamp(g.fire(x, y, a, spd, false, 2), 40, 11.0)
