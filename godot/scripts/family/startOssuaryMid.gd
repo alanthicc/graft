@@ -229,11 +229,11 @@ func _part(k: String, u: float, v: float, hp: float, r: float) -> void:
 		var pp := at(q.d.u, q.d.v)
 		q.x = pp.x
 		q.y = pp.y
-		q.invuln = phase == "enter" or die_t >= 0.0
+		q.invuln = phase == "enter" or phase == "leave" or die_t >= 0.0
 		if q.hp < q.d.get("last", q.hp0): q.d.flash = 0.06
 		q.d.last = q.hp
 		q.d.flash = maxf(0.0, q.d.flash - _dt)
-		if die_t >= 0.0: q.gone = true
+		if die_t >= 0.0 or e.gone: q.gone = true
 	o.on_die = _part_gone
 	by[k] = o
 	g.mark_foe(o, r, 0.2 if ph == 1 else 0.6)   # target mark flies in when the part can be hurt
@@ -420,6 +420,14 @@ func _update(_e, dt: float) -> void:
 	if die_t >= 0.0:
 		_dying(dt)
 		return
+	if phase == "leave":
+		_leaving(dt)
+		return
+	# THE CLOCK (Pat, Dec 29: "the same fly away timer as the Gunship"): when its time is up she leaves, and the kill and its bonus go with her
+	var lim: Array = g._clock_of("OSSUARY")
+	if phase == "fight" and not lim.is_empty() and g.t - g._boss_t0 >= float(lim[0]) - 0.05:
+		_leave()
+		return
 	_bar()
 	_turn(dt)
 	if ph == 3 and e.hp0 > 0.0:
@@ -470,6 +478,31 @@ func _update(_e, dt: float) -> void:
 	var F := []
 	for fc in FACES: F.append(at(fc[0], fc[1]))
 	storm.tick(dt, F)
+
+# ---------------------------------------------------------------- she leaves (the Gunship's exit: no card, no line, the stage goes on)
+
+var leave_t := 0.0
+var leave_y0 := 150.0
+func _leave() -> void:
+	phase = "leave"
+	leave_t = 0.0
+	leave_y0 = e.y
+	e.invuln = true
+	glide = 0.0
+	push = 0.0
+	g.boss = null                       # no kill, no time bonus, and nothing pays x1: she is simply gone
+	g.bg.rush = 0.0
+	st.hold_timeline = false
+	st.pop_quiet = 0.0
+	g.stats["ossuary_left"] = 1
+	if g.mode == "bot": print("OSSUARY left at %.1f hp %.0f phase %d" % [g.t, e.hp, ph])
+
+func _leaving(dt: float) -> void:
+	leave_t += dt
+	var u := smooth(leave_t / ENTER)
+	e.y = leave_y0 + (-260.0 - leave_y0) * u      # back the way she came in
+	_bank_tick(dt)
+	if leave_t >= ENTER: e.gone = true
 
 # ---------------------------------------------------------------- the staged death
 

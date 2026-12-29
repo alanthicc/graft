@@ -230,6 +230,7 @@ var pos := START
 var alive := true
 var inv := 0.0
 var respawn_t := 0.0
+var stall_nm := ""                    # TEST ONLY (--stallboss): the one boss FV.stall drags out
 var back_t := -99.0                   # when the ship last came back from a death (the window test counts deaths soon after)
 var mercy_t := 0.0                     # Fever: seconds since a comeback in which patterns offer ink and hold their red (FV.mercy)
 var enter_t := 0.0
@@ -897,6 +898,7 @@ func _ready() -> void:
 		elif a.begins_with("--victory="): vic_test = float(a.substr(10))   # frame check: end the stage at this time
 		elif a.begins_with("--og="): og_test = float(a.substr(5))
 		elif a.begins_with("--fill="): fill_test = int(a.substr(7))
+		elif a.begins_with("--stallboss="): stall_nm = a.substr(12).replace("_", " ")      # TEST ONLY
 		elif a.begins_with("--mercy="): FV.mercy = float(a.substr(8))      # TEST: the respawn window's length (Pat, Dec 28: test 3, 4 and 6 s)
 		elif a.begins_with("--focusat="): focus_at = float(a.split("=")[1])
 		elif a == "--pin": pin_fill = true
@@ -2689,7 +2691,7 @@ func _tick_bolts(dt: float) -> void:
 
 func damage(f: Foe, d: float) -> void:
 	if f.invuln or f.dying: return
-	if FV.stall > 0.0 and boss != null and (f == boss or f.parent != null): d /= FV.stall      # TEST ONLY: a player who drags a boss out
+	if FV.stall > 0.0 and boss != null and (f == boss or f.parent != null) and (stall_nm == "" or str(boss.d.get("name", "")) == stall_nm): d /= FV.stall      # TEST ONLY: a player who drags a boss out (--stallboss=NAME: that one only)
 	f.hp -= d
 	if t - f.hit_t >= HIT_GAP: f.hit_t = t      # steady fire blinks it; it never stays lit
 	if f.hp <= 0.0 and not f.dead:
