@@ -1860,7 +1860,11 @@ func _fv_preset(nm: String) -> void:
 				# after the High Orbit tests (Dec 28, econ/fix-test.md): "the number waits". A red cut breaks plates and nothing else; past x6 the
 				# number holds until you graze the shell full again, then climbs on (holder 1.39x the thrower, two rules fewer). Ships for High Orbit
 				["dare_cut", 0.0], ["dare_drain", 0.0], ["ext1", 5000000.0], ["ext2", 20000000.0], ["ext3", 30000000.0],
-				["ext4", 0.0], ["ext5", 0.0], ["ext6", 0.0]]:
+				["ext4", 0.0], ["ext5", 0.0], ["ext6", 0.0],
+				# the cleanup pass (Dec 28, econ/cleanup-pass.md), each following Pat's four rules: cores are their plates (no hidden points),
+				# a beam edge on a full shell climbs like a graze, one close-shave value for either colour, one red price for every gun,
+				# a full-shell graze counts for the grade
+				["core_climb", 1.0], ["dare_red", 2.0 / 6.0], ["one_red_price", 1.0], ["graze_counts", 1.0]]:
 			FV[kv[0]] = kv[1]
 	else: push_warning("no --fv preset called " + nm)
 
@@ -2988,6 +2992,7 @@ func _tick_shots(dt: float) -> void:
 		var used := false
 		if b.red:
 			if weapons.drone_hit(b):   # a flying PEARL drone takes the dart and loses a plate
+				if FV.get("one_red_price", 0.0) > 0.0: _cut(b, 2)      # cleanup (Dec 28): a red costs every gun the same 3 plates
 				if FV.dare > 0.0: _dare_cut()      # and with the Dare that red costs its step too, as any other cut does
 				continue
 			# a red dart breaks the first plate it touches
@@ -3059,6 +3064,7 @@ func _tick_shots(dt: float) -> void:
 				# plate's worth of the Dare (a close shave two), so grazing a second shell's worth takes x6 to x12. The bullet flies on
 				if fever_on and FV.dare > 0.0 and FV.get("dare_graze", 0.0) > 0.0 and plate_count() >= 36:
 					_dare_add((2.0 if b.dmin < SHAVE_R else 1.0) * FV.dare_max / 36.0); _ec("dare_grazes")
+					if FV.get("graze_counts", 0.0) > 0.0: stats.grafts += 1      # cleanup (Dec 28): a graze is a graft for the grade, full or not
 				if econ != null: _ec("full_grazes"); _ec("heat_leak", heat - _h1); _ec("heat_leak_graze", heat - _h1)
 				# a full shell still drinks the seed (HTML 06g-buzz.js, Pat Dec 2 / Dec 20 note55): it's gone, a gold
 				# glint streaks into the heart, and it pays a buzz that climbs 60 a time up to 600 while you keep at it
@@ -3373,6 +3379,8 @@ func _tick_lasers(dt: float) -> void:
 					var took := add_plate(n.x, n.y)
 					if took and fever_on and FV.per_plate > 0.0: _fever_graft(n.x, n.y, false, true, 1)
 					if econ != null: _ec("laser_plates" if took else "laser_full"); _ec("heat_laser" if took else "heat_leak", heat - _h2); _ec("heat_leak_laser", 0.0 if took else heat - _h2)
+					if not took and fever_on and FV.dare > 0.0 and FV.get("dare_graze", 0.0) > 0.0 and FV.get("core_climb", 0.0) > 0.0 and plate_count() >= 36:
+						_dare_add(FV.dare_max / 36.0)      # cleanup (Dec 28): a pink beam's edge on a full shell climbs as a graze does
 					if not took:
 						if not fever_on: add_score(10.0 * chain_mult() * streak_mult())
 						bump_streak()
@@ -3735,7 +3743,7 @@ func _dare3_fixtures(fv0: Dictionary) -> void:
 		for i in 2: var rb2 := fire(pos.x + 60.0, pos.y, 0.0, 100.0, true); _red_shave(rb2); shots.erase(rb2)
 		rs.append([snappedf(heat, 0.001), snappedf(dare, 0.01)])
 	_check("dare3 red_noheat: ten red shaves on 18 plates give %s plates' Fever off, %s on; on a full shell (Fever, Dare) %s off, %s on" % [rs[0], rs[2], rs[1], rs[3]],
-		rs[0] == snappedf(minf(36.0, 18.0 + 10.0 * FV.red * 36.0), 0.01) and rs[2] == 18.0 and rs[1] == [1.0, 2.0 * FV.dare_red] and rs[3] == [1.0, 2.0 * FV.dare_red])
+		rs[0] == snappedf(minf(36.0, 18.0 + 10.0 * FV.red * 36.0), 0.01) and rs[2] == 18.0 and rs[1] == [1.0, snappedf(2.0 * FV.dare_red, 0.01)] and rs[3] == [1.0, snappedf(2.0 * FV.dare_red, 0.01)])
 	FV = fv0.duplicate(); _fv_preset("dare")
 	_reset(); inv = 9.0
 	var lg := []
