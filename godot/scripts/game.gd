@@ -1329,6 +1329,13 @@ func sim(dt: float) -> void:
 	else: _fever_tick(dt)
 	heat_beat_t = maxf(0.0, heat_beat_t - dt)
 	var band := mini(3, int(heat * 3.0))
+	var _whole: bool = fever_on and FV.get("whole_steps", 0.0) > 0.0
+	if _whole: band = whole_step()      # Pat, Dec 28: the thud follows the whole numbers, and only on the way down (the ring marks the way up)
+	if band != heat_band and _whole:
+		if band < heat_band and heat_band - band == 1 and not radio.heart:
+			heat_beat_up = false; heat_beat_t = 0.4
+			sfx.play("tl_thud", 0.32, 0.02, 0.5, 400)
+		heat_band = band
 	if band != heat_band:
 		# a multi-band drop is a run reset, not a cleanse: sync silently, no beat
 		if band > heat_band or heat_band - band == 1:
@@ -1577,7 +1584,11 @@ func strain_add(q: float) -> void:
 	if fever_on and FV.get("no_strain", 0.0) <= 0.0: strain = clampf(strain + q, 0.0, STRAIN_MAX)      # Pat, Dec 28: "Only the Fever number" makes it harder
 func heat_floor() -> float: return floorf(strain) * STRAIN_K if fever_on and FV.no_floor <= 0.0 else 0.0
 
-func fever_band() -> int: return 0 if not fever_on or heat < FV.echo_at else (1 if heat < 0.66 else 2)
+func fever_band() -> int:
+	if fever_on and FV.get("whole_steps", 0.0) > 0.0: return clampi(whole_step() - 1, 0, 2)      # Pat, Dec 28 "Tie them all": red edges from x2, both from x3
+	return 0 if not fever_on or heat < FV.echo_at else (1 if heat < 0.66 else 2)
+# the whole number on screen, x1 to x6 (the Dare's x7 to x12 has its own steps): the one ladder every Fever step follows (Pat, Dec 28)
+func whole_step() -> int: return clampi(int(floorf(fever_base() + 0.0001)), 1, 6)
 
 func fever_mult() -> float:
 	if FV.boss_clock > 0.0 and overtime(): return 1.0      # the boss's clock has run out: nothing pays more than x1 until it dies
@@ -1737,12 +1748,16 @@ var cue_n := 0
 func _fever_cue() -> void:
 	var n := plate_count()
 	var k := 0
-	for th in [0.2, 0.5, 0.85]: if heat >= th - 0.001: k += 1
-	k = mini(k, n / 6)
+	var whole: bool = FV.get("whole_steps", 0.0) > 0.0
+	if whole: k = whole_step() - 1      # Pat, Dec 28 "Tie them all": a ring at each whole number, x2 to x6
+	else:
+		for th in [0.2, 0.5, 0.85]: if heat >= th - 0.001: k += 1
+		k = mini(k, n / 6)
 	if n == 0 or not alive: cue_n = 0
 	if k <= cue_n: return
 	cue_n = k
-	var base: float = [1.0, 1.26, 1.5][k - 1]
+	# one ladder of pitch: x2 low up to x6 at 1.0, then the Dare's x7 to x12 carry on above it (_dare_add)
+	var base: float = pow(2.0, float(k - 5) * 2.0 / 12.0) if whole else [1.0, 1.26, 1.5][k - 1]
 	sfx.play("bio_medal0", 0.55, 0.0, base)
 	stage.later(0.09, func(): sfx.play("bio_medal0", 0.7, 0.0, base * 1.5))
 	rumble(0.5, 0.2, 0.05)
@@ -1864,7 +1879,8 @@ func _fv_preset(nm: String) -> void:
 				# the cleanup pass (Dec 28, econ/cleanup-pass.md), each following Pat's four rules: cores are their plates (no hidden points),
 				# a beam edge on a full shell climbs like a graze, one close-shave value for either colour, one red price for every gun,
 				# a full-shell graze counts for the grade
-				["core_climb", 1.0], ["dare_red", 2.0 / 6.0], ["one_red_price", 1.0], ["graze_counts", 1.0]]:
+				["core_climb", 1.0], ["dare_red", 2.0 / 6.0], ["one_red_price", 1.0], ["graze_counts", 1.0],
+				["whole_steps", 1.0]]:      # Pat, Dec 28 "Tie them all": the ring, the thud, the red edges and the Hand follow the whole numbers
 			FV[kv[0]] = kv[1]
 	else: push_warning("no --fv preset called " + nm)
 
