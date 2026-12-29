@@ -887,8 +887,9 @@ func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
 	var seed := 6
 	var secs := 60.0
-	# a test build made to fly THE DARE carries the export feature "dare_build" (Pat, Dec 28 "make the build"); every other run is unchanged
-	if OS.has_feature("dare_build"): _fv_preset("dare")
+	# THE ECONOMY (Pat, Dec 28 8:08 PM: "Fold in all the test fixes"): the Dare rules are the game now. The rule fixtures (--test) still
+	# start from the old numbers so they can check both arms; --oldecon plays the economy as it was before Dec 28
+	if not ("--test" in args or "--oldecon" in args): _fv_preset("dare")
 	for a in args:
 		if a.begins_with("--seed="): seed = int(a.substr(7))
 		elif a.begins_with("--secs="): secs = float(a.substr(7))
