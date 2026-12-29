@@ -320,7 +320,7 @@ func _throw(n: int, crowd: int, danger: float) -> void:
 		return
 	if style == "dare" or style == "park":      # test (economy swarm): fills, holds at the top, and lets go at the dare's top or 14 s after it was first full
 		if n == 36 and dare_t < 0.0: dare_t = g.t
-		if n < 30 or dare_t < 0.0 or not ((g.FV.dare > 0.0 and g.dare >= g.FV.dare_max - 0.01) or g.t - dare_t >= 14.0): return
+		if n < 30 or dare_t < 0.0 or not (g.dare >= g.FV.dare_max - 0.01 or g.t - dare_t >= 14.0): return
 		dare_t = -1.0
 		rel_t = g.HOLD_ALL + 0.08
 		rel_wait = g.t + 1.0

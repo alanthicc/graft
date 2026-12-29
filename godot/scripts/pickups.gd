@@ -118,10 +118,10 @@ func _catch_core(c: Dictionary) -> void:
 	for i in CORE_GIFT:
 		if not g.add_plate(c.x, c.y, false): break
 		n += 1
-	if g.fever_on: g._graft_heat(n, false, true)      # today a core's plates bring no sickness; the per_plate trial prices them (FV.core_heat)
+	if g.fever_on: g._graft_heat(n, false, true)      # a core's plates are a step each, like any other
 	var _v: int = 0
 	# a core is its plates (Dec 28): the ones a full shell can't take climb the number, as grazes do; no hidden points
-	if g.FV.dare > 0.0 and g.plate_count() >= 36 and n < CORE_GIFT: g._dare_add(float(CORE_GIFT - n) * g.FV.dare_max / 36.0)
+	if g.fever_on and g.plate_count() >= 36 and n < CORE_GIFT: g._dare_add(float(CORE_GIFT - n) * g.FV.dare_max / 36.0)
 	g._ec("s_core", _v); g._ec("cores"); g._ec("core_plates", n)
 	g.spark(c.x, c.y, 20, CORE_GOLD, 200.0)
 	g.spark(g.pos.x, g.pos.y, 12, Color8(255, 215, 154), 160.0)
@@ -156,23 +156,8 @@ const MEDAL_SPIN := 16
 
 func medal_tier(lv: int) -> int: return 2 if lv >= 8 else (1 if lv >= 4 else 0)
 
-# Fever without medals (Pat, Dec 23): the kill pays what its medals would have, at once. A boss's 22 come through drop_medals
-func bank_medals(n: int, k: float = 1.0) -> int:
-	if n <= 0 or g.FV.medal_pay <= 0.0: return 0      # no medal points (Pat, Dec 28): no chime either, it sounded like being paid
-	var v: int = g.add_score(g.FV.medal_pay * n * k)
-	g._ec("s_medal_throw" if g._hv != null else "s_medal_gun", v); g._ec("medal_units_throw" if g._hv != null else "medal_units_gun", n * k)
-	g.stats.medals += n
-	g.stats.medal_score += v
-	g.stats["medal_units"] = float(g.stats.get("medal_units", 0.0)) + n * k
-	if g._hv != null: g._hv.paid += v      # a throw's number over the ship counts it, and its kills already climb in sound
-	elif n >= 2: g.sfx.play("bio_medal%d" % (2 if n >= 14 else (1 if n >= 4 else 0)), 0.7, 0.0, pow(2.0, minf(10.0, g.chain) / 12.0), 60)      # the medal's chime, rising with the Chain
-	return v
-
 func drop_medals(x: float, y: float, n: int, spd: float = 110.0) -> void:
-	if g.fever_on:
-		var v := bank_medals(n, g.fv_pay())      # 1 unless dare_all: a boss's medals at the worth of the moment
-		if v > 0: g.popup(x - 40.0, y - 26.0, str(v), Color8(255, 204, 34))
-		return
+	if g.fever_on: return      # no medals in the Fever game (Pat, Dec 28: "remove it")
 	g.stats["medals_out"] = int(g.stats.get("medals_out", 0)) + n
 	for i in n:
 		var a = g.mrng.randf_range(-PI * 0.95, -PI * 0.05)

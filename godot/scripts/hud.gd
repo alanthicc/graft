@@ -278,8 +278,8 @@ func _fever_v() -> float:      # the Dare is in the number: it climbs past x6 wh
 func _fever_rise() -> float: return clampf((fv - 10.0) / 50.0, 0.0, 1.0)
 func _critical() -> float: return smoothstep(37.5, 52.0, fv)
 # the climb past x6: how far it has gone, 0 to 1
-func _dare_k() -> float: return clampf(g.dare / maxf(1.0, float(g.FV.dare_max)), 0.0, 1.0) if g.FV.dare > 0.0 else 0.0
-func _dare_top() -> bool: return g.fever_on and g.FV.dare > 0.0 and g.dare >= float(g.FV.dare_max) - 0.001
+func _dare_k() -> float: return clampf(g.dare / maxf(1.0, float(g.FV.dare_max)), 0.0, 1.0) 
+func _dare_top() -> bool: return g.fever_on and g.dare >= float(g.FV.dare_max) - 0.001
 func _beat(p: float) -> float: return exp(-p * 7.0) + (0.55 * exp(-(p - 0.27) * 7.0) if p > 0.27 else 0.0)
 
 func _step_fever(dt: float) -> void:
