@@ -120,9 +120,8 @@ func _catch_core(c: Dictionary) -> void:
 		n += 1
 	if g.fever_on: g._graft_heat(n, false, true)      # today a core's plates bring no sickness; the per_plate trial prices them (FV.core_heat)
 	var _v: int = 0
-	if float(g.FV.get("core_climb", 0.0)) > 0.0:      # cleanup (Dec 28): a core is its plates; the ones a full shell can't take climb the number, as grazes do
-		if g.FV.dare > 0.0 and g.plate_count() >= 36 and n < CORE_GIFT: g._dare_add(float(CORE_GIFT - n) * g.FV.dare_max / 36.0)
-	else: _v = g.add_score((CORE_PTS + (0.0 if n > 0 else CORE_PTS)) * g.chain_mult() * g.fv_pay())   # a full shell takes the core as g.score
+	# a core is its plates (Dec 28): the ones a full shell can't take climb the number, as grazes do; no hidden points
+	if g.FV.dare > 0.0 and g.plate_count() >= 36 and n < CORE_GIFT: g._dare_add(float(CORE_GIFT - n) * g.FV.dare_max / 36.0)
 	g._ec("s_core", _v); g._ec("cores"); g._ec("core_plates", n)
 	g.spark(c.x, c.y, 20, CORE_GOLD, 200.0)
 	g.spark(g.pos.x, g.pos.y, 12, Color8(255, 215, 154), 160.0)

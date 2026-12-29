@@ -916,7 +916,7 @@ func _hand_write(hd: Dictionary) -> void:
 	var up := func(e) -> bool: return not e.dead and not e.gone and e.t < e.hold + 0.4 and in_view(e.x, e.y)
 	var k: float = 1.0 + float(g.FV.speed) * g.heat + g.dare_spd()
 	var close: float = lerpf(HAND_T, 1.9, clampf((g.heat - 0.4) / 0.6, 0.0, 1.0))      # the sicker you are the faster it shuts
-	var _w: bool = g.fever_on and g.FV.get("whole_steps", 0.0) > 0.0      # with the Dare rules the Hand follows the whole numbers (Pat, Dec 28)
+	var _w: bool = g.fever_on      # with the Dare rules the Hand follows the whole numbers (Pat, Dec 28)
 	var n := (7 if g.fever_band() == 0 else (9 if g.fever_band() == 1 else 12)) if _w else (7 if g.heat < 0.2 else (9 if g.heat < 0.66 else 12))
 	for e in hd.ships:
 		if not up.call(e): continue
@@ -942,7 +942,7 @@ func _hand_write(hd: Dictionary) -> void:
 		if L.is_empty(): return
 		L.sort_custom(func(p, q): return absf(p.x - P.x) < absf(q.x - P.x))
 		var cut: Array = [L[0]]
-		if (g.fever_band() >= 2 if g.fever_on and g.FV.get("whole_steps", 0.0) > 0.0 else g.heat >= 0.66) and L.size() > 1: cut.append(L[-1])
+		if (g.fever_band() >= 2 if g.fever_on else g.heat >= 0.66) and L.size() > 1: cut.append(L[-1])
 		for e in cut:
 			var m := at(e, "bio_r4", 48 * SP_S, 166 * SP_S)
 			var a := (P - m).angle()

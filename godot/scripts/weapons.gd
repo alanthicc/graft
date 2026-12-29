@@ -614,11 +614,9 @@ func _shear_fall(s) -> float:
 	return 1.6 - 1.2 * clampf(Vector2(s.x - s.x0, s.y - s.y0).length() / SHEAR_RANGE, 0.0, 1.0)
 
 # SHEAR's close kills pay more (HTML pointBlank): the reach stretches to 100 and the pay is half again.
-# game.gd's damage() asks here; every other gun gets the plain numbers it already had.
+# game.gd's damage() asks here; every other gun pays the same near or far.
 func pb(dist: float) -> float:
-	if idx != 3:
-		if float(g.FV.get("pb_shear_only", 0.0)) > 0.0: return 1.0      # Pat, Dec 28 "Cut all three": close kills pay more only where the card says so (SHEAR)
-		return 2.0 if dist < 48.0 else (1.5 if dist < 80.0 else 1.0)
+	if idx != 3: return 1.0      # Pat, Dec 28 "Cut all three": close kills pay more only where the card says so (SHEAR)
 	if dist >= 100.0:
 		return 1.0
 	return (2.0 if dist < 48.0 else 1.5) * 1.5

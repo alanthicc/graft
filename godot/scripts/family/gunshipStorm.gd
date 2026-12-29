@@ -24,8 +24,8 @@ var e
 var mv := -1
 var mt := 0.0
 var T := 0.0
-var lv := 0                             # how thick it writes: a step for each step of strain (game.gd)
-var lv_set := false                     # storm_fever: the thickness is read once, when the storm begins
+var lv := 0                             # how thick it writes: by the Fever number when the storm starts
+var lv_set := false                     # the thickness is read once, when the storm begins
 var rel := 0
 var breath := 0.0
 var tm := {}
@@ -134,9 +134,8 @@ func beat(dt: float) -> bool:
 		rel = g.stats.releases
 		if g.stats.rel_last >= 12: breath = BREATH
 	breath = maxf(0.0, breath - dt)
-	if float(g.FV.get("storm_fever", 0.0)) > 0.0:      # Pat, Dec 28 "Tie them to Fever": set once, by the Fever number the storm starts at
-		if not lv_set: lv = clampi(int((g.fever_mult() - 1.0) / 2.0), 0, 6); lv_set = true      # a bullet more a ring for every 2 on the number
-	else: lv = int(g.strain)      # how thick a storm is written is the infection's doing
+	# Pat, Dec 28 "Tie them to Fever": set once, by the Fever number the storm starts at, a bullet more a ring for every 2 on the number
+	if not lv_set: lv = clampi(int((g.fever_mult() - 1.0) / 2.0), 0, 6) if g.fever_on else 0; lv_set = true
 	# every bead points along its stroke, wherever the wave has carried it
 	if g.sim_n % 4 == 0:
 		for b in g.shots:

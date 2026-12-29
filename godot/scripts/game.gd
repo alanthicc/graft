@@ -993,7 +993,7 @@ func _ready() -> void:
 					foes.filter(func(f): return not f.dead and not f.gone and not f.cache and f.y > -30.0).size(), plate_count(), heat, "-" if boss == null else str(boss.d.get("name", "?")).replace(" ", "_"), stats.deaths])
 		var us := float(sim_us) / maxf(1.0, float(n))
 		if econ != null: print("ECON " + JSON.stringify(_econ_report()))
-		if fever_on: print("MERCY window=%.1f one=%d quick_deaths=%d" % [float(FV.mercy), int(FV.get("one_mercy", 0.0)), int(stats.get("quick_deaths", 0))])
+		if fever_on: print("MERCY window=%.1f one=%d quick_deaths=%d" % [float(FV.mercy), 1, int(stats.get("quick_deaths", 0))])
 		if fever_on: print("ONE RULE best_clear=%d best_clear_pay=%d share=%.0f%% ships_won=%d" % [int(stats.get("clear_best", 0)), int(stats.get("clear_pay", 0)), 100.0 * int(stats.get("clear_pay", 0)) / maxf(1.0, score), extra_i])
 		print("HIGH ORBIT BOT seed=%d secs=%.0f score=%d deaths=%d grafts=%d red_grazes=%d releases=%d thrown=%d kills=%d broken=%d peak_bullets=%d medals=%d/%d best=%d sim_step_us=%.1f peak_parts=%d cap_drops=%d/%d" % [
 			seed, secs, score, stats.deaths, stats.grafts, stats.red_grazes, stats.releases, stats.plates_thrown,
@@ -1018,7 +1018,7 @@ func _econ_report() -> Dictionary:
 		_eb = {}
 	var e: Dictionary = econ
 	var r := {"seed": run_seed, "gun": weapons.idx, "score": score, "cleared": clear_t >= 0.0, "t": snappedf(t, 0.1), "deaths": stats.deaths,
-		"ships_won": extra_i, "ships_t": e.ships_t, "strain": strain, "score_t": e.score_t, "alt_t": e.alt_t, "deaths_t": e.deaths_t, "marks": e.marks, "bosses": e.get("bosses", []), "legs": e.get("legs", []), "over": e.get("over", {}), "leg": leg}
+		"ships_won": extra_i, "ships_t": e.ships_t, "score_t": e.score_t, "alt_t": e.alt_t, "deaths_t": e.deaths_t, "marks": e.marks, "bosses": e.get("bosses", []), "legs": e.get("legs", []), "over": e.get("over", {}), "leg": leg}
 	var src := {}
 	var tagged := 0.0
 	for k in e.keys():
@@ -1330,7 +1330,7 @@ func sim(dt: float) -> void:
 	else: _fever_tick(dt)
 	heat_beat_t = maxf(0.0, heat_beat_t - dt)
 	var band := mini(3, int(heat * 3.0))
-	var _whole: bool = fever_on and FV.get("whole_steps", 0.0) > 0.0
+	var _whole: bool = fever_on
 	if _whole: band = whole_step()      # Pat, Dec 28: the thud follows the whole numbers, and only on the way down (the ring marks the way up)
 	if band != heat_band and _whole:
 		if band < heat_band and heat_band - band == 1 and not radio.heart:
@@ -1475,11 +1475,11 @@ const POP_LIFE := 0.8
 
 # FEVER (Pat, Dec 23 8:42 PM: "change Infection to Fever going forward ... Your fever grows during the heat of battle"). It is the bar, the
 # risk and the reward, and it is the game: the trial of that name, Harvest and Infection are all this one thing now. In the code it is `heat`.
-#   up      every graft 2.5%, a close shave twice that. Not with time, not with kills
-#   down    every plate thrown cures 2.5%. Each Overgrowth leaves a step behind for the run (strain), a death takes a step and a half back
-#   pays    a throw is worth x1 clean to x6 at full, most of it near the top; it reaches up to 25% farther; its killers can come home as plates
-#   costs   bullets up to 28% faster, more red at the edges of some drawings, the storms a step thicker for every step of strain
-#   a crowd killed by one throw pays x1, 1.25, 1.5, 1.75, then x2 (this was Harvest); every bullet its wave wipes pays too
+#   up      every plate grafted is one step: 1/36 of the bar, x6 at a full shell (Pat, Dec 28 "One plate, one step")
+#   past x6 graze a full shell to climb on, to x12; a red breaks plates and the number waits; MAX shows at the top
+#   down    every plate thrown or broken takes its step away; a death takes it all
+#   pays    everything pays the number on screen (Pat, Dec 28 "Everything pays it"): a throw, a kill, a boss bonus
+#   costs   only the number makes it harder (bullets faster, red fan edges from x2, both from x3, storms by the number they start at)
 #   a full shell eats no more pink; a ring throw spares red; only Overgrowth clears everything
 # the numbers in one place, so a test run can change one: --fv=cure:0.025,top:4 (tests only)
 var FV := {"graft": 0.025,             # sickness per graft (a laser's edge too)
@@ -1532,7 +1532,6 @@ var FV := {"graft": 0.025,             # sickness per graft (a laser's edge too)
 	"dare_all": 1.0,                     # 1 = every point pays times the Fever of the moment, Dare and all: a kill's medals at its kill's worth
 	#                                      (no x1 for a gun kill, no x3 cap), a boss's time bonus at the worth of the blow that killed it,
 	#                                      a clean attack, a core and the Warden's clock at the worth of the moment
-	"no_floor": 1.0,                     # 1 = strain floors no Fever (it still writes the storms thicker): Fever is the shell and nothing else
 	"ships_pay": 100000.0,                # what each ship left pays on the tally
 	# THE DARE, finished (finisher, Dec 28; all off unless preset:dare): the review's findings
 	"dare_speed": 0.02,                   # enemy bullets this much faster per step of Dare (0.02 = +2% a step, +12% at the top)
@@ -1548,18 +1547,6 @@ var FV := {"graft": 0.025,             # sickness per graft (a laser's edge too)
 	#                                      (a bug in today's game too; on by default is Pat's call)
 	# THE DARE, step 3 (A/B tester, Dec 28): the tour baseline's numbers, and ChatGPT's P1 release-only Dare as one switch
 	"tour_clocks": 1.0,                  # 1 = every clocked boss takes the tour baseline's clock (BOSS_TIME_TOUR) in place of its own
-	# the economy Pat settled for High Orbit (Dec 28-29): once switches on the old one, each is the rule as it now stands
-	"no_strain": 1.0,
-	"pb_shear_only": 1.0,
-	"flash_coin_pay": 0.0,
-	"dare_graze": 1.0,
-	"storm_fever": 1.0,
-	"core_climb": 1.0,
-	"graze_counts": 1.0,
-	"whole_steps": 1.0,
-	"one_mercy": 1.0,
-	"pay_tiers": 1.0,
-	"ship_ui": 2.0,
 	"stall": 0.0}                        # TEST ONLY (a boss staller): > 0 divides every hit on a boss and its parts by this
 var fv_band := [[0.0, 0], [0.0, 0], [0.0, 0]]      # seconds alive and deaths in each third of the bar, for the bot's report
 const SHAVE_R := 9.0
@@ -1573,19 +1560,9 @@ var fv_pulse := 0.0
 var shaving := false
 
 # 0, 1 or 2: which third of the bar. An enemy asks at the start of a stroke, never in the middle of one
-# THE FEVER TAKES HOLD (Pat, Dec 23: "growing as something progresses and the stakes start escalating"). Each Overgrowth leaves a
-# step of it behind for the rest of the run, a big ring a quarter step. A step keeps the bar from emptying (STRAIN_K of it), so every
-# throw pays more, and every storm is written a step thicker. A death takes a step and a half away
-const STRAIN_MAX := 6.0
-const STRAIN_K := 0.07
-var strain := 0.0
-func strain_add(q: float) -> void:
-	if fever_on and FV.get("no_strain", 0.0) <= 0.0: strain = clampf(strain + q, 0.0, STRAIN_MAX)      # Pat, Dec 28: "Only the Fever number" makes it harder
-func heat_floor() -> float: return floorf(strain) * STRAIN_K if fever_on and FV.no_floor <= 0.0 else 0.0
 
 func fever_band() -> int:
-	if fever_on and FV.get("whole_steps", 0.0) > 0.0: return clampi(whole_step() - 1, 0, 2)      # Pat, Dec 28 "Tie them all": red edges from x2, both from x3
-	return 0 if not fever_on or heat < FV.echo_at else (1 if heat < 0.66 else 2)
+	return clampi(whole_step() - 1, 0, 2) if fever_on else 0      # Pat, Dec 28 "Tie them all": red edges from x2, both from x3
 # the whole number on screen, x1 to x6 (the Dare's x7 to x12 has its own steps): the one ladder every Fever step follows (Pat, Dec 28)
 func whole_step() -> int: return clampi(int(floorf(fever_base() + 0.0001)), 1, 6)
 
@@ -1696,16 +1673,12 @@ var cue_n := 0
 func _fever_cue() -> void:
 	var n := plate_count()
 	var k := 0
-	var whole: bool = FV.get("whole_steps", 0.0) > 0.0
-	if whole: k = whole_step() - 1      # Pat, Dec 28 "Tie them all": a ring at each whole number, x2 to x6
-	else:
-		for th in [0.2, 0.5, 0.85]: if heat >= th - 0.001: k += 1
-		k = mini(k, n / 6)
+	k = whole_step() - 1      # Pat, Dec 28 "Tie them all": a ring at each whole number, x2 to x6
 	if n == 0 or not alive: cue_n = 0
 	if k <= cue_n: return
 	cue_n = k
 	# one ladder of pitch: x2 low up to x6 at 1.0, then the Dare's x7 to x12 carry on above it (_dare_add)
-	var base: float = pow(2.0, float(k - 5) * 2.0 / 12.0) if whole else [1.0, 1.26, 1.5][k - 1]
+	var base: float = pow(2.0, float(k - 5) * 2.0 / 12.0)
 	sfx.play("bio_medal0", 0.55, 0.0, base)
 	stage.later(0.09, func(): sfx.play("bio_medal0", 0.7, 0.0, base * 1.5))
 	rumble(0.5, 0.2, 0.05)
@@ -1876,10 +1849,7 @@ func _hv_done(h: Dictionary) -> void:
 	hv_log.append(("%d@%.1f" % [h.n, t]) if not fever_on else "%dp x%.1f %dk %db +%d@%.1f" % [h.plates, h.sick, h.n, h.wiped, h.paid, t])
 	if fever_on:
 		if mode == "bot": print("FV %.2f %.3f %d %.0f %.1f %.0f %.0f %.0f %d %d" % [t, h.h, h.plates, h.base, h.wipe, h.k16, h.k8, h.k4, h.n, h.paid])
-		if FV.get("pay_tiers", 0.0) > 0.0: _payoff(h); return
-		if h.n >= 2 or h.wiped >= 6 or h.plates >= 6:
-			var got: int = h.wiped + h.n * 3
-			if got >= 20: sfx.play("bio_medal2", 0.6 if got < 45 else 0.85, 0.0, 1.0 if got < 45 else 0.75)      # it lands, at two sizes
+		_payoff(h)
 		return
 	if h.n >= 2:
 		popup(clampf(h.x - 40.0, 0.0, W - 80.0), clampf(h.y - 26.0, 60.0, H - 60.0), "HARVEST %d  +%d" % [h.n, h.paid], C_GOLD)
@@ -1978,7 +1948,7 @@ func _tick_player(dt: float) -> void:
 			alive = true
 			inv = INVULN
 			# one window (Dec 28): with the Dare rules the blink lasts as long as the reds hold off, so what you see is the whole rule
-			if fever_on and FV.get("one_mercy", 0.0) > 0.0: inv = maxf(INVULN, float(FV.mercy))
+			if fever_on: inv = maxf(INVULN, float(FV.mercy))
 			enter_t = ENTRY
 			pos = Vector2(START.x, 670)
 			back_t = t
@@ -2060,9 +2030,8 @@ func kill_player() -> void:
 	if fever_on:
 		fv_band[mini(2, int(heat * 3.0))][1] += 1
 		for sh in shards: if sh.hv != null: sh.hv["home"] = 1 << 20      # plates still out there belong to the ship that died
-		strain_add(-1.5)
 		lasers.clear()      # no beam waits for the next ship
-		heat = heat_floor()
+		heat = 0.0
 		buzz_bank = 0.0
 	shots.clear()
 	flash = 1.0
@@ -2193,7 +2162,7 @@ func break_plate(ri: int, si: int) -> void:
 	sfx.play("sx_plate_break", 0.85, 0.06)
 	stats.broken += 1
 	if fever_on:      # sickness is what you carry: a plate lost takes its share with it, or a broken shell would stay sick for nothing
-		heat = maxf(minf(heat, heat_floor()), heat - _cure_rate())
+		heat = maxf(0.0, heat - _cure_rate())
 		return
 	heat = maxf(0.0, heat - 0.01)
 	wisps.append({"p": slot_pos(ri, si), "t": 0.0, "s": (30.0 if si % 2 == 0 else -30.0)})
@@ -2305,10 +2274,8 @@ func release(all: bool) -> void:
 	if fever_on:
 		hv.plates = n
 		hv.base = value * chain_mult()      # never paid in Fever (the one rule pays the throw); kept only for the bot's FV line
-		if og: strain_add(1.0)
-		elif n >= 18: strain_add(0.25)
-		_ec("heat_cure", heat - maxf(heat_floor(), heat - _cure_rate() * n)); _ec("cure_lost", maxf(0.0, _cure_rate() * n - (heat - heat_floor())))
-		heat = maxf(heat_floor(), heat - _cure_rate() * n)
+		_ec("heat_cure", heat - maxf(0.0, heat - _cure_rate() * n)); _ec("cure_lost", maxf(0.0, _cure_rate() * n - heat))
+		heat = maxf(0.0, heat - _cure_rate() * n)
 		fv_step = 0
 	else: add_score(value * chain_mult())
 	# the release wave (HTML 06-graft-shell.js, Pat's Dec 18 note: "a get off me move"): a halo bursts off the ship
@@ -3012,9 +2979,9 @@ func _tick_shots(dt: float) -> void:
 				if fever_on: _fever_graft(b.x, b.y, b.dmin < SHAVE_R, false, 0)
 				# Pat, Dec 28 2:58 PM "write that down for the next test": past x6 the number climbs by grazing. A graze on a full shell is a
 				# plate's worth of the Dare (a close shave two), so grazing a second shell's worth takes x6 to x12. The bullet flies on
-				if fever_on and FV.dare > 0.0 and FV.get("dare_graze", 0.0) > 0.0 and plate_count() >= 36:
+				if fever_on and FV.dare > 0.0 and plate_count() >= 36:
 					_dare_add((2.0 if b.dmin < SHAVE_R else 1.0) * FV.dare_max / 36.0); _ec("dare_grazes")
-					if FV.get("graze_counts", 0.0) > 0.0: stats.grafts += 1      # cleanup (Dec 28): a graze is a graft for the grade, full or not
+					stats.grafts += 1      # cleanup (Dec 28): a graze is a graft for the grade, full or not
 				if econ != null: _ec("full_grazes"); _ec("heat_leak", heat - _h1); _ec("heat_leak_graze", heat - _h1)
 				# a full shell still drinks the seed (HTML 06g-buzz.js, Pat Dec 2 / Dec 20 note55): it's gone, a gold
 				# glint streaks into the heart, and it pays a buzz that climbs 60 a time up to 600 while you keep at it
@@ -3178,7 +3145,7 @@ func fire(x: float, y: float, a: float, spd: float, red: bool, look: int = -1) -
 	b.y = y
 	b.vx = cos(a) * s
 	b.vy = sin(a) * s
-	b.red = red and not (fever_on and FV.get("one_mercy", 0.0) > 0.0 and mercy_t > 0.0)      # one window: no red is fired while you blink
+	b.red = red and not (fever_on and mercy_t > 0.0)      # one window: no red is fired while you blink
 	if shot_f != null and boss != null:
 		var bo := Vector2(x - boss.x, y - boss.y)
 		var dbg: Callable = boss.d.get("dbg", Callable())
@@ -3216,7 +3183,7 @@ var pb_w := 0.0
 func clear_shots() -> void:
 	# bullets clear only under a full white flash; each wiped bullet turns into a gold coin that hangs a moment,
 	# then streams into the ship and pays by the chain (the HTML gold cancel). Player death uses shots.clear().
-	var v := int(round(50.0 * chain_mult())) if FV.get("flash_coin_pay", 1.0) > 0.0 else 0      # Pat, Dec 28: flash coins are for show, as a throw's are
+	var v := 0      # Pat, Dec 28: flash coins are for show, as a throw's are
 	var i := 0
 	for b in shots:
 		if coins.size() >= COIN_CAP: break
@@ -3329,7 +3296,7 @@ func _tick_lasers(dt: float) -> void:
 					var took := add_plate(n.x, n.y)
 					if took and fever_on and FV.per_plate > 0.0: _fever_graft(n.x, n.y, false, true, 1)
 					if econ != null: _ec("laser_plates" if took else "laser_full"); _ec("heat_laser" if took else "heat_leak", heat - _h2); _ec("heat_leak_laser", 0.0 if took else heat - _h2)
-					if not took and fever_on and FV.dare > 0.0 and FV.get("dare_graze", 0.0) > 0.0 and FV.get("core_climb", 0.0) > 0.0 and plate_count() >= 36:
+					if not took and fever_on and FV.dare > 0.0 and plate_count() >= 36:
 						_dare_add(FV.dare_max / 36.0)      # cleanup (Dec 28): a pink beam's edge on a full shell climbs as a graze does
 					if not took:
 						if not fever_on: add_score(10.0 * chain_mult() * streak_mult())
@@ -3598,7 +3565,7 @@ func _reset() -> void:
 	dim = 0.0; shake = 0.0; boss = null; plate = {}
 	for i in 3: rings[i].fill(null)
 	pos = START; alive = true; inv = 0.0; enter_t = 0.0; lives = LIVES; score = 0; extra_i = 0; extra_last = -99.0; ext_cues = 0; chain = 0; streak = 0
-	heat = 0.0; strain = 0.0; dare = 0.0; fv_live.clear(); cue_n = 0; homing.clear(); stage.sour_n = 0; shell_k = 1.0; stage.enabled = false
+	heat = 0.0; dare = 0.0; fv_live.clear(); cue_n = 0; homing.clear(); stage.sour_n = 0; shell_k = 1.0; stage.enabled = false
 	og_fx = {}; og_waves.clear(); og_ready = false; full_t = 0.0; victory = {}; rel_waves.clear(); guard_t = 0.0
 	rel_halos.clear(); shocks.clear(); stop_t = 0.0
 	buzz_n = 0; buzz_t = 0.0; buzz_bank = 0.0
@@ -3757,7 +3724,7 @@ func _run_fixtures() -> void:
 	# RED GRAZING: a red shaved close grafts nothing and, one plate one step (Pat, Dec 28), brings no Fever; nor does a wide one or one met safe
 	for c in [[8.0, 0.0, false], [14.0, 0.0, false], [8.0, 9.0, false]]:
 		_reset()
-		fever_on = true; heat = 0.0; strain = 0.0; inv = c[1]
+		fever_on = true; heat = 0.0; inv = c[1]
 		fire(pos.x + c[0], pos.y - 60.0, PI / 2, 100.0, true)
 		for i in 120: sim(STEP)
 		_check("a red %.0f px off%s %s" % [c[0], " while safe" if c[1] > 0.0 else "", "pays Fever once" if c[2] else "pays none"],
