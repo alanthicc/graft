@@ -1526,10 +1526,8 @@ var FV := {"graft": 0.025,             # sickness per graft (a laser's edge too)
 	# worth climbs past x6 while the storm is on; any throw cashes it, a red that cuts you or a death loses it
 	"dare": 1.0,                         # 1 = on
 	"dare_rate": 1.0,                    # x added per second held full in a thick storm (0.5 was tried: under what throwing at once pays)
-	"dare_storm": 12.0,                  # bullets on screen for the whole rate; thinner storms climb slower, an empty screen not at all
 	"dare_max": 6.0,                     # the most it adds: x6 becomes x12 after 6 s
 	"dare_red": 2.0 / 6.0,                     # a red shaved close on a full shell adds this at once
-	"dare_cut": 0.0,                     # a red that cuts your plates knocks this off it (a whole step); a death takes all of it
 	# THE DARE, the rest of the package (refiner, Dec 28; all off unless preset:dare): what has to agree with it
 	"dare_all": 1.0,                     # 1 = every point pays times the Fever of the moment, Dare and all: a kill's medals at its kill's worth
 	#                                      (no x1 for a gun kill, no x3 cap), a boss's time bonus at the worth of the blow that killed it,
@@ -1537,8 +1535,6 @@ var FV := {"graft": 0.025,             # sickness per graft (a laser's edge too)
 	"no_floor": 1.0,                     # 1 = strain floors no Fever (it still writes the storms thicker): Fever is the shell and nothing else
 	"ships_pay": 100000.0,                # what each ship left pays on the tally
 	# THE DARE, finished (finisher, Dec 28; all off unless preset:dare): the review's findings
-	"dare_near": 80.0,                    # > 0: the climb counts only bullets within this many px of the heart (dare_storm of them = full rate)
-	"dare_drain": 0.0,                   # x a second the Dare loses while the shell is short of full (0 = it waits)
 	"dare_speed": 0.02,                   # enemy bullets this much faster per step of Dare (0.02 = +2% a step, +12% at the top)
 	"boss_clock": 1.0,                   # 1 = once a timed boss's clock (the gold line) has run out, nothing pays more than x1 until it dies
 	"one_cap": 200.0,                    # the chain's top: the Nth bullet of a throw pays 10 N, up to this N, then the same (ONE_CAP)
@@ -1547,30 +1543,18 @@ var FV := {"graft": 0.025,             # sickness per graft (a laser's edge too)
 	"red_noheat": 1.0,                   # 1 = a red shaved close brings no Fever: Fever is the shell and nothing else. It keeps its look, its
 	#                                      sound and, on a full shell, its Dare step (dare_red)
 	"ext_now": 1.0,                      # 1 = every ship earned is yours the moment you cross its line; only its cue waits ext_gap behind the last
-	"dare_threat": 1.0,                  # 1 = the Dare counts only a real threat: a bullet that is moving and whose line, from dare_thr_back s
-	#                                      ago to dare_thr_t s on, passes within dare_thr_r px of the heart (parked, suspended and
-	#                                      outward-flying bullets, and lanes beside a safe pocket, count nothing)
-	"dare_thr_r": 44.0,                  # px: the outer ring (36) and a bullet's width
-	"dare_thr_t": 1.0,                   # s ahead
-	"dare_thr_back": 0.3,                # s behind: one that has just gone by still counts
-	"dare_thr_v": 30.0,                  # px/s on screen (the tide's clock included): slower is parked
-	"dare_thr_storm": 7.0,              # threats for the whole rate (in place of dare_storm while dare_threat is on)
 	"boss_clock_all": 1.0,               # 1 = every boss of the five stages has a clock and a gold line (BOSS_TIME_ALL), not only the two
 	"hollow_full": 1.0,                  # 1 = HOLLOW's siphon rests on a full shell, which eats no pink: pulling it in only aims it at the heart
 	#                                      (a bug in today's game too; on by default is Pat's call)
 	# THE DARE, step 3 (A/B tester, Dec 28): the tour baseline's numbers, and ChatGPT's P1 release-only Dare as one switch
 	"tour_clocks": 1.0,                  # 1 = every clocked boss takes the tour baseline's clock (BOSS_TIME_TOUR) in place of its own
-	"dare_release": 0.0,                 # 1 = the Dare's premium pays only on a throw (or Overgrowth) and its own kills, at the worth it was
-	#                                      let go with; gun kills, medals, cores, the Warden's clock and boss bonuses pay the base Fever (to x6)
 	# the economy Pat settled for High Orbit (Dec 28-29): once switches on the old one, each is the rule as it now stands
 	"no_strain": 1.0,
 	"pb_shear_only": 1.0,
-	"no_warden_fast": 1.0,
 	"flash_coin_pay": 0.0,
 	"dare_graze": 1.0,
 	"storm_fever": 1.0,
 	"core_climb": 1.0,
-	"one_red_price": 0.0,
 	"graze_counts": 1.0,
 	"whole_steps": 1.0,
 	"one_mercy": 1.0,
@@ -1608,12 +1592,12 @@ func whole_step() -> int: return clampi(int(floorf(fever_base() + 0.0001)), 1, 6
 func fever_mult() -> float:
 	if FV.boss_clock > 0.0 and overtime(): return 1.0      # the boss's clock has run out: nothing pays more than x1 until it dies
 	return 1.0 + (FV.top - 1.0) * pow(heat, FV.pow) + dare
-# the Fever without the Dare (to x6): with dare_release, what every ordinary payment is worth
+# the Fever without the climb past x6: the whole number the steps follow
 func fever_base() -> float:
 	if FV.boss_clock > 0.0 and overtime(): return 1.0
 	return 1.0 + (FV.top - 1.0) * pow(heat, FV.pow)
-# what an ordinary payment (no throw landing) is worth now, and what the other arm of the release A/B would pay (TEST ONLY: alt)
-func _ord_m(alt: bool = false) -> float: return _passive(fever_base() if (FV.dare_release > 0.0) != alt else fever_mult())
+# what an ordinary payment (no throw landing) is worth now: the number on screen
+func _ord_m() -> float: return _passive(fever_mult())
 # TEST ONLY (--econ): each timed boss's fight against its gold clock, one entry in ECON "bosses": length, seconds past the
 # clock, the bar left and the Dare held when it ran out, score made past it and what that would have paid at the Fever of
 # the moment (cf; the Dare it held is not counted), deaths in the fight. Changes nothing in play
@@ -1665,48 +1649,7 @@ func _dare_tick(dt: float) -> void:
 		if dare > 0.0: _ec("dare_clock", dare); _ec("dare_clock_n")
 		dare = 0.0
 		return
-	if plate_count() < 36:
-		if FV.dare_drain > 0.0 and dare > 0.0:      # short of full it bleeds: a quick refill keeps most of it, a messy one loses it
-			var dq := minf(dare, FV.dare_drain * dt)
-			dare -= dq
-			_ec("dare_drained", dq)
-		return
-	if FV.get("dare_graze", 0.0) > 0.0: return      # the climb comes from grazing (see the full-shell graze), not from what is near
-	var cnt := float(shots.size())
-	if FV.dare_near > 0.0:      # only what is close counts: dance in the storm, don't wait it out at the bottom
-		var r2: float = FV.dare_near * FV.dare_near
-		var thr: bool = FV.dare_threat > 0.0
-		var k := shot_speed()
-		var cn := 0.0
-		cnt = 0.0
-		for b in shots:
-			if (b.x - pos.x) * (b.x - pos.x) + (b.y - pos.y) * (b.y - pos.y) < r2:
-				cn += 1.0
-				if not thr or _threat(b, k): cnt += 1.0
-				if econ != null and (b.vx * b.vx + b.vy * b.vy) * k * k < 2500.0: _ec("dare_slow_n", dt)      # TEST ONLY: near bullets under 50 px/s
-		_ec("dare_near_n", cnt * dt)
-		if thr and econ != null:      # TEST ONLY: what the old count gave in the same frames, and the threat count against other storms
-			_ec("dare_near_all_n", cn * dt); _ec("dare_thick_all", minf(1.0, cn / FV.dare_storm) * dt)
-			for sv in [6, 7, 8, 9, 10, 12]: _ec("dare_thick_%d" % sv, minf(1.0, cnt / sv) * dt)
-	var thick := minf(1.0, cnt / (FV.dare_thr_storm if FV.dare_threat > 0.0 and FV.dare_near > 0.0 else FV.dare_storm))
-	_dare_add(FV.dare_rate * thick * dt)
-	_ec("t_dare", dt); _ec("dare_thick", thick * dt); _ec("dare_screen_n", shots.size() * dt)
-
-# dare_threat: a bullet near the heart is a threat only if it moves (on screen: the tide's clock and a muzzle's creep included) and its
-# line from dare_thr_back s ago to dare_thr_t s on passes within dare_thr_r px of the heart. A crowd parked by the tide, a lantern's
-# splits flying out, a lane beside a safe pocket: none of it counts
-func _threat(b, k: float) -> bool:
-	var m := k * (0.15 if b.wait > 0.0 and b.fig == null else 1.0)
-	var vx: float = b.vx * m
-	var vy: float = b.vy * m
-	var v2 := vx * vx + vy * vy
-	if v2 < FV.dare_thr_v * FV.dare_thr_v: return false
-	var rx: float = b.x - pos.x
-	var ry: float = b.y - pos.y
-	var tc := clampf(-(rx * vx + ry * vy) / v2, -minf(FV.dare_thr_back, b.age), FV.dare_thr_t)      # never back past where it was fired
-	var cx := rx + vx * tc
-	var cy := ry + vy * tc
-	return cx * cx + cy * cy < FV.dare_thr_r * FV.dare_thr_r
+	# short of full the number waits; past x6 it climbs only by grazing a full shell (the full-shell graze in the shot loop)
 
 func _dare_add(q: float) -> void:
 	var was := floorf(dare)
@@ -1717,16 +1660,6 @@ func _dare_add(q: float) -> void:
 		sfx.play("bio_medal0", 0.5, 0.0, base)
 		stage.later(0.09, func(): sfx.play("bio_medal0", 0.65, 0.0, base * 1.5))
 		rumble(0.3, 0.15, 0.05)
-
-
-# a red that cuts you knocks FV.dare_cut off the Dare, with the step's own two notes falling (placeholder until Dec 29)
-func _dare_cut() -> void:
-	if dare <= 0.0 or FV.dare_cut <= 0.0: return      # "the number waits" (Dec 28): a cut breaks plates and nothing else, so no falling notes
-	_ec("dare_cut", minf(dare, FV.dare_cut)); _ec("dare_cut_n")
-	var dn: float = pow(2.0, minf(floorf(dare), 3.0) * 2.0 / 12.0)
-	sfx.play("bio_medal0", 0.6, 0.0, dn * 1.5)
-	stage.later(0.09, func(): sfx.play("bio_medal0", 0.5, 0.0, dn * 0.75))
-	dare = maxf(0.0, dare - FV.dare_cut)
 
 
 # the payout counts up over the ship from the moment you let go, while the plates are still landing. It used to appear when the last one
@@ -1848,17 +1781,8 @@ func _boss_pay(v: int) -> int:
 # (and Dare) you carry. 1 when the switch is off, so every caller is today's game
 func fv_pay() -> float:
 	if FV.dare_all <= 0.0 or not fever_on: return 1.0
-	if FV.dare_release > 0.0: return _hv.bm if _hv != null else _ord_m()      # dare_release: a throw's medals at its base worth
 	return _hv.sick if _hv != null else _passive(fever_mult())
-# TEST ONLY (--econ): what fv_pay() would be in the other arm of the release A/B (dare_release flipped), for the shadow count alt_d
-func fv_alt() -> float:
-	if FV.dare_all <= 0.0 or not fever_on: return 1.0
-	if FV.dare_release > 0.0: return _hv.sick if _hv != null else _ord_m(true)
-	return _hv.bm if _hv != null else _ord_m(true)
-func _alt_ec(v: float, m: float, ma: float) -> void:      # TEST ONLY: a payment of v at worth m would have been v / m * ma in the other arm
-	if econ != null and m > 0.0: _ec("alt_d", v / m * ma - v)
 var boss_kill_m := -1.0                # dare_all: the worth of the blow that killed the boss, for its time bonus
-var boss_kill_alt := -1.0              # TEST ONLY: the same in the release A/B's other arm
 
 # --fv=preset:NAME, for trying a set of switches at once
 func _fv_preset(nm: String) -> void:
@@ -2689,7 +2613,7 @@ func _tick_score(dt: float) -> void:
 		if _boss_seen != null and (autoplay or mode == "bot" or god):
 			print("HIGH ORBIT BOSS %s %.1f s" % [str(_boss_seen.d.get("name", "?")), t - _boss_t0])
 		_boss_seen = boss
-		boss_kill_m = -1.0; boss_kill_alt = -1.0
+		boss_kill_m = -1.0
 		if econ != null and boss != null: econ.marks.append([snappedf(t, 0.1), "boss " + str(boss.d.get("name", "?"))])      # TEST ONLY
 		_boss_t0 = t
 		_boss_paid = false
@@ -2700,7 +2624,6 @@ func _tick_score(dt: float) -> void:
 		if tb > 0:
 			var tbv := add_score(tb)
 			_ec("s_boss_time", tbv)
-			if econ != null and FV.dare_all > 0.0 and fever_on: _alt_ec(tbv, boss_kill_m if boss_kill_m > 0.0 else fv_pay(), boss_kill_alt if boss_kill_alt > 0.0 else fv_alt())
 			popup(boss.x - 40.0, boss.y + 20.0, "TIME BONUS " + str(tb), C_GOLD)
 	_tick_atk(dt)
 	for q in popups: q[4] += dt
@@ -2740,7 +2663,6 @@ func _atk_close() -> void:
 	var b := atk_bonus(a) if clean else 0
 	if clean:
 		b = add_score(_boss_pay(b))
-		if econ != null and FV.dare_all > 0.0 and fever_on: _alt_ec(b, fv_pay(), fv_alt())      # TEST ONLY
 		_ec("s_boss_attack", b)
 		atk_done = {"name": a.name, "bonus": b, "t": 0.0}
 		sfx.play("bio_medal2", 0.8, 0.0, 1.0, 120)
@@ -2882,11 +2804,9 @@ func damage(f: Foe, d: float) -> void:
 		var pb: float = weapons.pb(dist)   # SHEAR's close kills pay more and reach further
 		var paid := add_score(f.value * pb * chain_mult() * _hv_mult(f))
 		_ec("s_kill_throw" if _hv != null else "s_kill_gun", paid)
-		if econ != null and fever_on and _hv == null: _alt_ec(paid, _ord_m(), _ord_m(true))      # TEST ONLY: the release A/B's other arm
 		var bk: float = minf(_medal_cap(), _hv.sick) if fever_on and _hv != null else 1.0      # a gun kill's medals bank at x1
-		var bka := -1.0                                        # TEST ONLY: the same medals' worth in the release A/B's other arm
-		if FV.dare_all > 0.0 and fever_on: bk = fv_pay(); bka = fv_alt()      # dare_all: a kill's medals at the kill's own worth
-		if f == boss: boss_kill_m = fv_pay(); boss_kill_alt = fv_alt()
+		if FV.dare_all > 0.0 and fever_on: bk = fv_pay()      # dare_all: a kill's medals at the kill's own worth
+		if f == boss: boss_kill_m = fv_pay()
 		if _hv != null:
 			var plain: float = paid / _hv_mult(f)
 			var part_of: bool = f == boss or (boss != null and f.parent != null)
@@ -2913,12 +2833,12 @@ func damage(f: Foe, d: float) -> void:
 				stats.wipes += 1
 				var wn := mini(6, 2 + (int(f.form.n) >> 1))
 				if fever_on and _hv != null: _hv.paid += wp      # the throw's number counts the wipe it made
-				if fever_on: wp += pickups.bank_medals(wn, bk, bka)
+				if fever_on: wp += pickups.bank_medals(wn, bk)
 				else: drop_medals(f.x, f.y, wn)   # and it pays its medals
 				if not fever_on: popup(f.x - 40.0, f.y - 16.0, "WIPE " + str(wp), C_GOLD)
 		if f != boss:   # a boss sheds its 22 when it finally comes apart (its family file)
 			var nb := _buds_of(f)
-			if fever_on: pickups.bank_medals(nb, bk, bka)
+			if fever_on: pickups.bank_medals(nb, bk)
 			else: drop_medals(f.x, f.y, nb, f.bud_spd if f.bud_spd > 0.0 else 110.0)
 		if not fever_on: heat = minf(1.0, heat + 0.002)
 		# point blank drops slow pink seeds to graft
@@ -3025,8 +2945,6 @@ func _tick_shots(dt: float) -> void:
 		var used := false
 		if b.red:
 			if weapons.drone_hit(b):   # a flying PEARL drone takes the dart and loses a plate
-				if FV.get("one_red_price", 0.0) > 0.0: _cut(b, 2)      # cleanup (Dec 28): a red costs every gun the same 3 plates
-				if FV.dare > 0.0: _dare_cut()      # and with the Dare that red costs its step too, as any other cut does
 				continue
 			# a red dart breaks the first plate it touches
 			for ri in (3 if d < 90.0 else 0):
@@ -3038,7 +2956,6 @@ func _tick_shots(dt: float) -> void:
 						var _pc := plate_count()
 						break_plate(ri, si)
 						if fever_on: _cut(b, cut_n - 1)
-						_dare_cut()
 						_ec("red_cuts"); _ec("red_cut_plates", _pc - plate_count())
 						used = true
 						break

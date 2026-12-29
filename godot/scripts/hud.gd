@@ -274,16 +274,11 @@ func _cells(x: float, y: float, w: float, h: float, n: int, frac: float, on: Col
 # doubles, blurs and flickers, critical and hard to read. The bar is now the line of that heartbeat.
 const FV_N := 163
 func _fever_v() -> float:      # the Dare is in the number: it climbs past x6 while you hold, MAX at the top (Pat, Dec 28)
-	return (g.fever_base() if g.FV.dare_release > 0.0 else g.fever_mult()) if g.fever_on else g.heat_score()
+	return g.fever_mult() if g.fever_on else g.heat_score()
 func _fever_rise() -> float: return clampf((fv - 10.0) / 50.0, 0.0, 1.0)
 func _critical() -> float: return smoothstep(37.5, 52.0, fv)
-# THE DARE (finisher, Dec 28): how far it has climbed, 0 to 1 (0 unless --fv=preset:dare). Its one picture is gold on the outer ring:
-# 3 of its 18 plates for each step, so a red that takes 3 plates and a step takes the gold you see go
+# the climb past x6: how far it has gone, 0 to 1
 func _dare_k() -> float: return clampf(g.dare / maxf(1.0, float(g.FV.dare_max)), 0.0, 1.0) if g.FV.dare > 0.0 else 0.0
-func _gilt(i: int) -> float:      # i: 0..17 round the outer ring. 1 = gold, between = the step still climbing
-	if g.FV.dare <= 0.0 or g.dare <= 0.0 or float(g.FV.get("dare_gold", 0.0)) <= 0.0: return 0.0      # Pat, Dec 28: no gold plates ("a new confusing layer")
-	var each: float = 18.0 / maxf(1.0, float(g.FV.dare_max))
-	return clampf(g.dare * each - i, 0.0, 1.0)
 func _dare_top() -> bool: return g.fever_on and g.FV.dare > 0.0 and g.dare >= float(g.FV.dare_max) - 0.001
 func _beat(p: float) -> float: return exp(-p * 7.0) + (0.55 * exp(-(p - 0.27) * 7.0) if p > 0.27 else 0.0)
 
@@ -453,8 +448,7 @@ func _tall() -> void:
 	for i in 36:
 		if i in NEXT: x += 10.0
 		_box(x - 2, 1236, 17.2, 18, Color(INK, b))
-		var gi := _gilt(i - 18) if i >= 18 and i < n else 0.0
-		_box(x, 1238, 13.2, 14, Color((PINK_L.lerp(GOLD, gi) if gi > 0.0 else PINK_L) if i < n else Color(0.24, 0.22, 0.26), b))
+		_box(x, 1238, 13.2, 14, Color(PINK_L if i < n else Color(0.24, 0.22, 0.26), b))
 		x += 17.5
 
 # MOCKUP (Dec 29, Pat: "that should be in the HUD... I'd need to see some mockups first"): where the next extra ship's score shows.
@@ -627,7 +621,6 @@ func _right(edge: float, w: float, e: float) -> void:
 				# it locks in from outside: large and dark, then down to size
 				var lk := clampf(seat.get(ri * 100 + si, 1.0) / 0.16, 0.0, 1.0)
 				var pc := INK.lerp(PINK, minf(1.0, 0.35 + lk))
-				if ri == 2 and _gilt(si) > 0.0: pc = pc.lerp(GOLD, _gilt(si))      # the Dare, 3 plates a step
 				_plate(m, dir, sd, q * (1.0 + 0.55 * pow(1.0 - lk, 2.0)), pc)
 	for t0 in off:
 		var od := Vector2.from_angle(-PI / 2.0 + TAU * t0[1] / g.RING_N[t0[0]])
