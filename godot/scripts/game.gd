@@ -2044,7 +2044,10 @@ func buzz(bx: float, by: float) -> void:
 	if fever_on:      # and it banks nothing: buzz_bank stays 0 in Fever
 		# a full shell takes nothing, so nothing here may sound or look like taking: one soft flat brush, no climb, no gold into the ship
 		# (Pat, Dec 24 12:03 PM: "the sound should stop registering as absorbing if im no longer absorbing")
-		sfx.play("sx_graze", 0.22, 0.0, 0.7, 70)
+		# Pat, Dec 29 (note 13:29): "some awful chirp noise... at Full Graft". It was the old HTML graze tick here (bright, about 6 kHz,
+		# clipping), up to 14 a second on a full shell. A full-shell graze climbs the number now, so it grinds like any other graze:
+		# the scrape's softest grain, panned to its side. No dice, so a seeded run is unchanged
+		if sfx != null: sfx.grain(0, buzz_n % 4, 0.3, 0.9, clampf((bx - pos.x) / 24.0, -1.0, 1.0))
 		return
 	sfx.play("sx_graze", 0.45, 0.02, pow(2.0, minf(buzz_n, 10) / 12.0), 40)
 	if parts.size() < 900:
