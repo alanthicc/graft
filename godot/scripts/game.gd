@@ -230,6 +230,7 @@ var pos := START
 var alive := true
 var inv := 0.0
 var respawn_t := 0.0
+var back_t := -99.0                   # when the ship last came back from a death (the window test counts deaths soon after)
 var mercy_t := 0.0                     # Fever: seconds since a comeback in which patterns offer ink and hold their red (FV.mercy)
 var enter_t := 0.0
 var lives := LIVES
@@ -898,6 +899,7 @@ func _ready() -> void:
 		elif a.begins_with("--victory="): vic_test = float(a.substr(10))   # frame check: end the stage at this time
 		elif a.begins_with("--og="): og_test = float(a.substr(5))
 		elif a.begins_with("--fill="): fill_test = int(a.substr(7))
+		elif a.begins_with("--mercy="): FV.mercy = float(a.substr(8))      # TEST: the respawn window's length (Pat, Dec 28: test 3, 4 and 6 s)
 		elif a.begins_with("--focusat="): focus_at = float(a.split("=")[1])
 		elif a == "--pin": pin_fill = true
 		elif a == "--holdfocus": hold_focus = true   # frame check: fill the shell at this time, let it go 4.3 s later
@@ -993,6 +995,7 @@ func _ready() -> void:
 					foes.filter(func(f): return not f.dead and not f.gone and not f.cache and f.y > -30.0).size(), plate_count(), heat, "-" if boss == null else str(boss.d.get("name", "?")).replace(" ", "_"), stats.deaths])
 		var us := float(sim_us) / maxf(1.0, float(n))
 		if econ != null: print("ECON " + JSON.stringify(_econ_report()))
+		if fever_on: print("MERCY window=%.1f one=%d quick_deaths=%d" % [float(FV.mercy), int(FV.get("one_mercy", 0.0)), int(stats.get("quick_deaths", 0))])
 		if fever_on: print("ONE RULE best_clear=%d best_clear_pay=%d share=%.0f%% ships_won=%d" % [int(stats.get("clear_best", 0)), int(stats.get("clear_pay", 0)), 100.0 * int(stats.get("clear_pay", 0)) / maxf(1.0, score), extra_i])
 		print("HIGH ORBIT BOT seed=%d secs=%.0f score=%d deaths=%d grafts=%d red_grazes=%d releases=%d thrown=%d kills=%d broken=%d peak_bullets=%d medals=%d/%d best=%d sim_step_us=%.1f peak_parts=%d cap_drops=%d/%d" % [
 			seed, secs, score, stats.deaths, stats.grafts, stats.red_grazes, stats.releases, stats.plates_thrown,
@@ -1880,7 +1883,7 @@ func _fv_preset(nm: String) -> void:
 				# a beam edge on a full shell climbs like a graze, one close-shave value for either colour, one red price for every gun,
 				# a full-shell graze counts for the grade
 				["core_climb", 1.0], ["dare_red", 2.0 / 6.0], ["one_red_price", 1.0], ["graze_counts", 1.0],
-				["whole_steps", 1.0]]:      # Pat, Dec 28 "Tie them all": the ring, the thud, the red edges and the Hand follow the whole numbers
+				["whole_steps", 1.0], ["one_mercy", 1.0]]:      # Pat, Dec 28 "Tie them all": the ring, the thud, the red edges and the Hand follow the whole numbers
 			FV[kv[0]] = kv[1]
 	else: push_warning("no --fv preset called " + nm)
 
@@ -2040,8 +2043,11 @@ func _tick_player(dt: float) -> void:
 				_rec_flared = false
 			alive = true
 			inv = INVULN
+			# one window (Dec 28): with the Dare rules the blink lasts as long as the reds hold off, so what you see is the whole rule
+			if fever_on and FV.get("one_mercy", 0.0) > 0.0: inv = maxf(INVULN, float(FV.mercy))
 			enter_t = ENTRY
 			pos = Vector2(START.x, 670)
+			back_t = t
 			if fever_on: mercy_t = FV.mercy
 		return
 	inv = maxf(0.0, inv - dt)
@@ -2096,6 +2102,7 @@ func kill_player() -> void:
 	rumble(0.9, 1.0, 0.45)
 	sfx.play("sx_ship_destroyed", 1.05, 0.0)   # the music dip on a death is Muse's audio_cue("death") below
 	stats.deaths += 1
+	if t - back_t < 10.0 + float(FV.mercy): stats["quick_deaths"] = int(stats.get("quick_deaths", 0)) + 1      # TEST: died again soon after coming back
 	if econ != null: econ.deaths_t.append(snappedf(t, 0.1))      # TEST ONLY
 	lives -= 1
 	if econ != null and lives < 0 and not ("over" in econ): econ["over"] = {"t": snappedf(t, 0.1), "leg": leg, "score": score}      # TEST ONLY: where an arcade game over would come
@@ -3244,7 +3251,7 @@ func fire(x: float, y: float, a: float, spd: float, red: bool, look: int = -1) -
 	b.y = y
 	b.vx = cos(a) * s
 	b.vy = sin(a) * s
-	b.red = red
+	b.red = red and not (fever_on and FV.get("one_mercy", 0.0) > 0.0 and mercy_t > 0.0)      # one window: no red is fired while you blink
 	if shot_f != null and boss != null:
 		var bo := Vector2(x - boss.x, y - boss.y)
 		var dbg: Callable = boss.d.get("dbg", Callable())
