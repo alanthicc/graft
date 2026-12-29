@@ -457,6 +457,25 @@ func _tall() -> void:
 		_box(x, 1238, 13.2, 14, Color((PINK_L.lerp(GOLD, gi) if gi > 0.0 else PINK_L) if i < n else Color(0.24, 0.22, 0.26), b))
 		x += 17.5
 
+# MOCKUP (Dec 29, Pat: "that should be in the HUD... I'd need to see some mockups first"): where the next extra ship's score shows.
+# FV.ship_ui 1: a line under the ships, like the gun's "next at 4"; 2: beside the word Ships; 3: no number, a faint ship that fills as you near it
+func _next_ship(tx: float, n: int) -> void:
+	var st: int = int(g.FV.get("ship_ui", 0.0))
+	if st <= 0 or g.extra_i >= g._extra_n(): return
+	var at: float = g._extra_at(g.extra_i)
+	var was: float = g._extra_at(g.extra_i - 1) if g.extra_i > 0 else 0.0
+	if st == 1: _txt(lab, "next at " + commas(int(at)), tx, 728, 19, INK)
+	elif st == 2: _txt(lab, "next at %dM" % int(round(at / 1e6)), tx + _w(lab, "Ships", 24) + 18.0, 652, 19, Color(INK, 0.7))
+	elif st == 3:
+		var gap := 45.0
+		var wh := Vector2(39.0, 39.0 * ship.get_height() / ship.get_width())
+		var x0 := tx + mini(n, 5) * gap
+		ci.draw_texture_rect(ship, Rect2(_at(x0, 664), wh * k), false, Color(INK, 0.16))
+		var f := clampf((float(g.score) - was) / maxf(1.0, at - was), 0.0, 1.0)
+		if f > 0.0:      # it fills from the tail up
+			var src := Rect2(0, ship.get_height() * (1.0 - f), ship.get_width(), ship.get_height() * f)
+			ci.draw_texture_rect_region(ship, Rect2(_at(x0, 664 + wh.y * (1.0 - f)), Vector2(wh.x, wh.y * f) * k), src, Color(INK, 0.75))
+
 func _gun_line(sep: String) -> String:
 	var ti: int = g.weapons.tier()
 	return "Gun %d%s%s" % [ti, sep, "next at %d" % NEXT[ti] if ti < 3 else "full"]
@@ -626,6 +645,7 @@ func _right(edge: float, w: float, e: float) -> void:
 	var sc := INK
 	if g.ship_t > 0.0 and int(g.ship_t * 7.0) % 2 == 0: sc = RED
 	_ships(tx, 664, 1.0, maxi(g.lives, 0), sc, Color(0, 0, 0, 0))
+	_next_ship(tx, maxi(g.lives, 0))
 	_cockpit(w)
 	if hit_t > 0.0: _box(0, 0, w + 2.0, 1080, Color(RED, 0.45 * hit_t))
 
