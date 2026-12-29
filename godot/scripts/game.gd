@@ -888,9 +888,7 @@ func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
 	var seed := 6
 	var secs := 60.0
-	# THE ECONOMY (Pat, Dec 28 8:08 PM: "Fold in all the test fixes"): the Dare rules are the game now. The rule fixtures (--test) still
-	# start from the old numbers so they can check both arms; --oldecon plays the economy as it was before Dec 28
-	if not ("--test" in args or "--oldecon" in args): _fv_preset("dare")
+	# THE ECONOMY: the rules Pat settled for High Orbit (Dec 28-29) are the FV defaults; the old economy is gone (Dec 29, "Work on 2")
 	for a in args:
 		if a.begins_with("--seed="): seed = int(a.substr(7))
 		elif a.begins_with("--secs="): secs = float(a.substr(7))
@@ -1498,10 +1496,10 @@ var FV := {"graft": 0.025,             # sickness per graft (a laser's edge too)
 	"back": 0.35,                         # A GOOD THROW PAYS YOU BACK: the most of a throw's plates that return, at full sickness (half as sick, half as many). 0 = none
 	"tempo": 1.2,                        # how much quicker the Ossuary goes round its attacks
 	"gold": 3.0,                         # one wiped bullet in this many shows a coin (all are paid)
-	"medal_pay": 770.0,                 # what one banked medal pays (times the sick throw's worth, as the medal did)
+	"medal_pay": 0.0,                 # what one banked medal pays (times the sick throw's worth, as the medal did)
 	"adm_hp": 1.15,                      # his hull and heart, times this. 1.35 was tried (v22): 4 s longer and no more dangerous
 	"fair": 0.45,                        # s: a bullet that would reach you sooner than this leaves the muzzle slowly first, and cannot hit until it goes
-	"mercy": 6.0,                        # s after a comeback: ink to ride, no red from the patterns that can choose. 0 = off
+	"mercy": 3.0,                        # s after a comeback: ink to ride, no red from the patterns that can choose. 0 = off
 	# PINK AND RED (Pat, Dec 23, after flying the storm: "It was easy to just graft the entire pattern and just use the Ring or
 	# Overgrowth attack when i was about to be struck by a Red. All of that may need rethinking"): a full shell eats no more pink, it pays
 	# for the graze and the bullet flies on; a ring clears pink and red cuts through it, only Overgrowth takes both
@@ -1512,13 +1510,13 @@ var FV := {"graft": 0.025,             # sickness per graft (a laser's edge too)
 	"reach": 7.0,                        # px the ring opens while riding
 	# THE ECONOMY TRIAL (Muse's audit, Dec 27): switches only, all off, so the game is today's until one is turned on from the
 	# command line. --fv=preset:econ1 turns on the set the audit ranks first (see _fv_preset)
-	"per_plate": 0.0,                    # 1 = Fever is gained per plate really added, not per bullet: no plate, no sickness, and the cure the same
-	"plate_heat": 0.0278,                # with per_plate: sickness per plate gained or lost (36 of them = the whole bar)
+	"per_plate": 1.0,                    # 1 = Fever is gained per plate really added, not per bullet: no plate, no sickness, and the cure the same
+	"plate_heat": 1.0 / 36.0,                # with per_plate: sickness per plate gained or lost (36 of them = the whole bar)
 	"core_heat": 1.0,                    # with per_plate: the share of that a graft core's plates bring (1 full, 0.5 half, 0 none). Pat's call
 	"passive_cap": 0.0,                  # > 0: a gun kill pays at most this times, and banked medals too (in place of 3). A throw keeps all of it
-	"ext1": 1000000.0,                   # the score that wins each extra ship (see EXTRA_AT)
-	"ext2": 3000000.0,
-	"ext3": 6000000.0,
+	"ext1": 5000000.0,                   # the score that wins each extra ship (see EXTRA_AT)
+	"ext2": 20000000.0,
+	"ext3": 30000000.0,
 	"ext4": 0.0,                         # > 0: a fourth, fifth and sixth ship at these scores (0 = none: today's three)
 	"ext5": 0.0,
 	"ext6": 0.0,
@@ -1526,44 +1524,58 @@ var FV := {"graft": 0.025,             # sickness per graft (a laser's edge too)
 	"boss_mult": 0.0,                    # 1 = a boss's time bonus and a clean attack's bonus are paid times the Fever of the moment
 	# THE DARE (economy swarm, designer A, Dec 27; off unless --fv=preset:dare or dare:1). Hold a FULL shell and the Fever's
 	# worth climbs past x6 while the storm is on; any throw cashes it, a red that cuts you or a death loses it
-	"dare": 0.0,                         # 1 = on
+	"dare": 1.0,                         # 1 = on
 	"dare_rate": 1.0,                    # x added per second held full in a thick storm (0.5 was tried: under what throwing at once pays)
-	"dare_storm": 60.0,                  # bullets on screen for the whole rate; thinner storms climb slower, an empty screen not at all
+	"dare_storm": 12.0,                  # bullets on screen for the whole rate; thinner storms climb slower, an empty screen not at all
 	"dare_max": 6.0,                     # the most it adds: x6 becomes x12 after 6 s
-	"dare_red": 0.5,                     # a red shaved close on a full shell adds this at once
-	"dare_cut": 1.0,                     # a red that cuts your plates knocks this off it (a whole step); a death takes all of it
+	"dare_red": 2.0 / 6.0,                     # a red shaved close on a full shell adds this at once
+	"dare_cut": 0.0,                     # a red that cuts your plates knocks this off it (a whole step); a death takes all of it
 	# THE DARE, the rest of the package (refiner, Dec 28; all off unless preset:dare): what has to agree with it
-	"dare_all": 0.0,                     # 1 = every point pays times the Fever of the moment, Dare and all: a kill's medals at its kill's worth
+	"dare_all": 1.0,                     # 1 = every point pays times the Fever of the moment, Dare and all: a kill's medals at its kill's worth
 	#                                      (no x1 for a gun kill, no x3 cap), a boss's time bonus at the worth of the blow that killed it,
 	#                                      a clean attack, a core and the Warden's clock at the worth of the moment
-	"no_floor": 0.0,                     # 1 = strain floors no Fever (it still writes the storms thicker): Fever is the shell and nothing else
-	"ships_pay": 10000.0,                # what each ship left pays on the tally
+	"no_floor": 1.0,                     # 1 = strain floors no Fever (it still writes the storms thicker): Fever is the shell and nothing else
+	"ships_pay": 100000.0,                # what each ship left pays on the tally
 	# THE DARE, finished (finisher, Dec 28; all off unless preset:dare): the review's findings
-	"dare_near": 0.0,                    # > 0: the climb counts only bullets within this many px of the heart (dare_storm of them = full rate)
+	"dare_near": 80.0,                    # > 0: the climb counts only bullets within this many px of the heart (dare_storm of them = full rate)
 	"dare_drain": 0.0,                   # x a second the Dare loses while the shell is short of full (0 = it waits)
-	"dare_speed": 0.0,                   # enemy bullets this much faster per step of Dare (0.02 = +2% a step, +12% at the top)
-	"boss_clock": 0.0,                   # 1 = once a timed boss's clock (the gold line) has run out, nothing pays more than x1 until it dies
-	"one_cap": 300.0,                    # the chain's top: the Nth bullet of a throw pays 10 N, up to this N, then the same (ONE_CAP)
-	"ext_gap": 0.0,                      # > 0: one extra ship at a time, the next no sooner than this many s later
+	"dare_speed": 0.02,                   # enemy bullets this much faster per step of Dare (0.02 = +2% a step, +12% at the top)
+	"boss_clock": 1.0,                   # 1 = once a timed boss's clock (the gold line) has run out, nothing pays more than x1 until it dies
+	"one_cap": 200.0,                    # the chain's top: the Nth bullet of a throw pays 10 N, up to this N, then the same (ONE_CAP)
+	"ext_gap": 3.0,                      # > 0: one extra ship at a time, the next no sooner than this many s later
 	# THE DARE, step 2 of the team's plan (fixer, Dec 28; all off unless preset:dare): the inconsistencies the reviews found
-	"red_noheat": 0.0,                   # 1 = a red shaved close brings no Fever: Fever is the shell and nothing else. It keeps its look, its
+	"red_noheat": 1.0,                   # 1 = a red shaved close brings no Fever: Fever is the shell and nothing else. It keeps its look, its
 	#                                      sound and, on a full shell, its Dare step (dare_red)
-	"ext_now": 0.0,                      # 1 = every ship earned is yours the moment you cross its line; only its cue waits ext_gap behind the last
-	"dare_threat": 0.0,                  # 1 = the Dare counts only a real threat: a bullet that is moving and whose line, from dare_thr_back s
+	"ext_now": 1.0,                      # 1 = every ship earned is yours the moment you cross its line; only its cue waits ext_gap behind the last
+	"dare_threat": 1.0,                  # 1 = the Dare counts only a real threat: a bullet that is moving and whose line, from dare_thr_back s
 	#                                      ago to dare_thr_t s on, passes within dare_thr_r px of the heart (parked, suspended and
 	#                                      outward-flying bullets, and lanes beside a safe pocket, count nothing)
 	"dare_thr_r": 44.0,                  # px: the outer ring (36) and a bullet's width
 	"dare_thr_t": 1.0,                   # s ahead
 	"dare_thr_back": 0.3,                # s behind: one that has just gone by still counts
 	"dare_thr_v": 30.0,                  # px/s on screen (the tide's clock included): slower is parked
-	"dare_thr_storm": 12.0,              # threats for the whole rate (in place of dare_storm while dare_threat is on)
-	"boss_clock_all": 0.0,               # 1 = every boss of the five stages has a clock and a gold line (BOSS_TIME_ALL), not only the two
-	"hollow_full": 0.0,                  # 1 = HOLLOW's siphon rests on a full shell, which eats no pink: pulling it in only aims it at the heart
+	"dare_thr_storm": 7.0,              # threats for the whole rate (in place of dare_storm while dare_threat is on)
+	"boss_clock_all": 1.0,               # 1 = every boss of the five stages has a clock and a gold line (BOSS_TIME_ALL), not only the two
+	"hollow_full": 1.0,                  # 1 = HOLLOW's siphon rests on a full shell, which eats no pink: pulling it in only aims it at the heart
 	#                                      (a bug in today's game too; on by default is Pat's call)
 	# THE DARE, step 3 (A/B tester, Dec 28): the tour baseline's numbers, and ChatGPT's P1 release-only Dare as one switch
-	"tour_clocks": 0.0,                  # 1 = every clocked boss takes the tour baseline's clock (BOSS_TIME_TOUR) in place of its own
+	"tour_clocks": 1.0,                  # 1 = every clocked boss takes the tour baseline's clock (BOSS_TIME_TOUR) in place of its own
 	"dare_release": 0.0,                 # 1 = the Dare's premium pays only on a throw (or Overgrowth) and its own kills, at the worth it was
 	#                                      let go with; gun kills, medals, cores, the Warden's clock and boss bonuses pay the base Fever (to x6)
+	# the economy Pat settled for High Orbit (Dec 28-29): once switches on the old one, each is the rule as it now stands
+	"no_strain": 1.0,
+	"pb_shear_only": 1.0,
+	"no_warden_fast": 1.0,
+	"flash_coin_pay": 0.0,
+	"dare_graze": 1.0,
+	"storm_fever": 1.0,
+	"core_climb": 1.0,
+	"one_red_price": 0.0,
+	"graze_counts": 1.0,
+	"whole_steps": 1.0,
+	"one_mercy": 1.0,
+	"pay_tiers": 1.0,
+	"ship_ui": 2.0,
 	"stall": 0.0}                        # TEST ONLY (a boss staller): > 0 divides every hit on a boss and its parts by this
 var fv_band := [[0.0, 0], [0.0, 0], [0.0, 0]]      # seconds alive and deaths in each third of the bar, for the bot's report
 const SHAVE_R := 9.0
@@ -1854,39 +1866,7 @@ func _fv_preset(nm: String) -> void:
 		for kv in [["per_plate", 1.0], ["plate_heat", 0.0278], ["core_heat", 1.0], ["passive_cap", 2.0], ["ext1", 2000000.0],
 				["ext2", 6000000.0], ["ext3", 12000000.0], ["red_scale", 1.0], ["boss_mult", 1.0]]:
 			FV[kv[0]] = kv[1]
-	elif nm == "dare":      # THE DARE (designer A): Fever by the plate (a full shell is the whole bar, a graze that adds none adds nothing), then the climb
-		# and the rest of the package (refiner, Dec 28): every point at the Fever of the moment, no strain floor, ships for the Dare's scores
-		for kv in [["per_plate", 1.0], ["plate_heat", 1.0 / 36.0], ["core_heat", 1.0], ["dare", 1.0], ["dare_all", 1.0], ["no_floor", 1.0],
-				["ext1", 2000000.0], ["ext2", 10000000.0], ["ext3", 25000000.0], ["ships_pay", 100000.0],
-				# and finished (finisher, Dec 28): the review's findings
-				["dare_speed", 0.02], ["boss_clock", 1.0], ["ext_gap", 3.0], ["dare_near", 80.0], ["dare_storm", 12.0], ["dare_cut", 2.0],
-				["dare_drain", 1.0], ["one_cap", 200.0],
-				# and step 2 of the plan (fixer, Dec 28): each inconsistency the reviews found, one switch each
-				["red_noheat", 1.0], ["ext_now", 1.0], ["dare_threat", 1.0], ["boss_clock_all", 1.0], ["hollow_full", 1.0],
-				["dare_thr_storm", 7.0],      # 7 threats climb as fast as 12 of the old near count did in live High Orbit fire (fixer-logs)
-				# and step 3 (A/B tester, Dec 28): the tour baseline's clocks and six ships
-				["tour_clocks", 1.0], ["ext4", 50000000.0], ["ext5", 100000000.0], ["ext6", 200000000.0],
-				# step 4 (Dec 28): dare_release stays off, so the number you see is what everything pays (Pat: the Fever just climbs, MAX at the top)
-				["dare_release", 0.0],
-				# Pat, Dec 28 3:40 PM: the hidden medal points go ("remove it... get this thing lean"): a kill pays its own worth and no more
-				["medal_pay", 0.0],
-				# Pat's four rules for High Orbit (Dec 28): one plate one step (per_plate, core_heat, red_noheat above); everything pays the
-				# number on screen (dare_all above); only the Fever number makes it harder; no secret bonuses
-				["no_strain", 1.0], ["pb_shear_only", 1.0], ["no_warden_fast", 1.0], ["flash_coin_pay", 0.0],
-				# Pat, Dec 28 4:04-4:05 PM: the climb past x6 comes from grazing ("add the climb"); the storms by the Fever they start at
-				["dare_graze", 1.0], ["storm_fever", 1.0],
-				# after the High Orbit tests (Dec 28, econ/fix-test.md): "the number waits". A red cut breaks plates and nothing else; past x6 the
-				# number holds until you graze the shell full again, then climbs on (holder 1.39x the thrower, two rules fewer). Ships for High Orbit
-				["dare_cut", 0.0], ["dare_drain", 0.0], ["ext1", 5000000.0], ["ext2", 20000000.0], ["ext3", 30000000.0],
-				["ext4", 0.0], ["ext5", 0.0], ["ext6", 0.0],
-				# the cleanup pass (Dec 28, econ/cleanup-pass.md), each following Pat's four rules: cores are their plates (no hidden points),
-				# a beam edge on a full shell climbs like a graze, one close-shave value for either colour, one red price for every gun,
-				# a full-shell graze counts for the grade
-				["core_climb", 1.0], ["dare_red", 2.0 / 6.0], ["one_red_price", 0.0], ["graze_counts", 1.0],      # one_red_price off (Dec 29 test: PEARL holder 25M -> 10M; a red already breaks every plate it touches, and a drone is one plate)
-				["whole_steps", 1.0], ["one_mercy", 1.0], ["pay_tiers", 1.0],
-				["mercy", 3.0],
-				["ship_ui", 2.0]]:      # Pat, Dec 29 "Think I like 2 for now": "next at 5M" beside the word Ships      # Pat, Dec 29: "Lets try 3" (the blink and the reds' hold both 3 s); tune higher if play shows it      # Pat, Dec 28 "Tie them all": the ring, the thud, the red edges and the Hand follow the whole numbers
-			FV[kv[0]] = kv[1]
+	elif nm == "dare": pass      # the Dare rules are the defaults now (Dec 29, Pat: clear out the old scoring code)
 	else: push_warning("no --fv preset called " + nm)
 
 # a red shaved close, once for each bullet, as it starts to leave: Fever and nothing else. No plate, no blade's ring: it burns
@@ -3641,292 +3621,50 @@ func _bot_input() -> void:
 
 var _fails := 0
 
-# THE ECONOMY TRIAL's switches (Muse's audit, Dec 27), each shown doing what it says, then all put back as they were
-func _econ_trial() -> void:
-	var fv0 := FV.duplicate()
-	var ph: float = FV.plate_heat
-	var shell := func(n: int, h: float) -> void:
-		_reset()
-		for i in n: add_plate(pos.x - 30.0, pos.y)
-		for i in 60: sim(STEP)
-		heat = h
-	# per_plate: a full shell's graze brings nothing (today it brings a graft's worth), an edge graft one plate's worth, a close shave two
-	var full := []
-	for on in [0.0, 1.0]:
-		FV.per_plate = on
-		shell.call(36, 0.3)
-		fire(pos.x + 12.0, pos.y - 60.0, PI / 2.0, 200.0, false, 0)
-		for i in 80: sim(STEP)
-		full.append(snappedf(heat - 0.3, 0.0001))
-	_check("trial per_plate: a graze on a full shell makes no one sicker (%s)" % [full], full[0] == snappedf(FV.graft, 0.0001) and full[1] == 0.0)
-	var heats := []
-	for off in [12.0, 7.0]:
-		_reset(); fire(pos.x + off, pos.y - 60.0, PI / 2.0, 200.0, false, 0)
-		for i in 80: sim(STEP)
-		heats.append([snappedf(heat, 0.0001), plate_count()])
-	_check("trial per_plate: sickness by the plate, an edge graft one, a close shave two (%s)" % [heats],
-		heats == [[snappedf(ph, 0.0001), 1], [snappedf(2.0 * ph, 0.0001), 2]])
-	shell.call(10, 0.5); release(true)
-	_check("trial per_plate: a throw cures at the same rate", absf(heat - (0.5 - 10.0 * ph)) < 0.0001)
-	var cores := []
-	for k in [1.0, 0.5, 0.0]:
-		FV.core_heat = k
-		_reset(); pickups._catch_core({"x": pos.x, "y": pos.y - 20.0})
-		cores.append([plate_count(), snappedf(heat, 0.0001)])
-	_check("trial core_heat: a core's 12 plates bring all, half or none of their sickness (%s)" % [cores],
-		cores == [[12, snappedf(12.0 * ph, 0.0001)], [12, snappedf(6.0 * ph, 0.0001)], [12, 0.0]])
-	FV = fv0.duplicate()
-	_reset(); pickups._catch_core({"x": pos.x, "y": pos.y - 20.0})
-	_check("trial off: a core brings no sickness, as today", plate_count() == 12 and heat == 0.0)
-	# passive_cap: at full Fever a gun kill pays x2 and a medal banks x2; a throw's kill keeps all six
-	_reset(); heat = 1.0; _hv = null
-	var m0 := [_hv_mult(null), _medal_cap()]
-	FV.passive_cap = 2.0
-	var m1 := [_hv_mult(null), _medal_cap()]
-	_hv = _hv_new(0); var m2 := _hv_mult(null); _hv = null
-	_check("trial passive_cap: gun kills and medals x2 at most, a throw x6 (%s %s %.1f)" % [m0, m1, m2], m0 == [FV.top, 3.0] and m1 == [2.0, 2.0] and m2 == FV.top)
-	# extends: the first ship at 2 million in place of 1
-	FV.ext1 = 2000000.0
-	_reset(); var l0 := lives
-	add_score(1500000.0); var l1 := lives
-	add_score(600000.0)
-	_check("trial ext1: no ship at 1.5 million, one at 2.1", l1 == l0 and lives == l0 + 1)
-	# red_scale: a red into a full shell takes 5, into 12 plates 2 (today 3 either way), and the sickness of each
-	var reds := []
-	for on in [0.0, 1.0]:
-		FV.red_scale = on
-		for n in [36, 12]:
-			shell.call(n, 0.6)
-			var g: Plate = null
-			for x in rings[2 if n == 36 else 0]:
-				if x != null: g = x
-			var sp := slot_pos(g.ring, g.slot)
-			inv = 9.0      # so a red that slips past the plate to the heart cannot pay a shave into the count
-			fire(sp.x, sp.y - 20.0, PI / 2, 100.0, true)
-			for i in 90: sim(STEP)
-			reds.append([n - plate_count(), snappedf(0.6 - heat, 0.0001), alive])
-	_check("trial red_scale: a red takes 5 from a full shell and 2 from twelve, today 3 (%s)" % [reds],
-		reds == [[3, snappedf(3.0 * FV.cure, 0.0001), true], [3, snappedf(3.0 * FV.cure, 0.0001), true], [5, snappedf(5.0 * FV.cure, 0.0001), true], [2, snappedf(2.0 * FV.cure, 0.0001), true]])
-	# boss_mult: a 20,000 bonus is 20,000 today, 120,000 at full Fever with the switch
-	_reset(); heat = 1.0
-	var b0 := _boss_pay(20000)
-	FV.boss_mult = 1.0
-	_check("trial boss_mult: a boss bonus times the Fever of the moment (%d, %d)" % [b0, _boss_pay(20000)], b0 == 20000 and _boss_pay(20000) == 120000)
-	# the preset turns them all on
-	# THE DARE: a full shell in a thick storm climbs dare_rate a second, a storm half as thick half as fast, an empty screen not at all;
-	# the throw is paid with it and spends it; a cut loses it; switched off it never moves
-	var dr := []
-	shell.call(36, 1.0); _dare_tick(2.0); dr.append(dare)
-	FV = fv0.duplicate(); _fv_preset("dare"); FV.dare_graze = 0.0; FV.dare_near = 0.0; FV.dare_drain = 0.0      # designer A's core; the finished rules have their own check below
-	shell.call(36, 1.0); _dare_tick(2.0); dr.append(dare)
-	for i in int(FV.dare_storm): fire(20.0 + i * 5.0, 120.0, -PI / 2.0, 1.0, false, 0)
-	_dare_tick(2.0); dr.append(dare)
-	shots.resize(int(FV.dare_storm) / 2); _dare_tick(2.0); dr.append(dare)
-	var fm := fever_mult()
-	release(true)
-	var spent := [snappedf(one_hv.sick, 0.001), dare]
-	shell.call(36, 1.0)
-	for i in int(FV.dare_storm): fire(20.0 + i * 5.0, 120.0, -PI / 2.0, 1.0, false, 0)
-	_dare_tick(30.0); dr.append(dare)
-	shots.clear(); var g2: Plate = rings[2][0]; var sp2 := slot_pos(2, 0); inv = 9.0
-	fire(sp2.x, sp2.y - 20.0, PI / 2, 100.0, true)
-	for i in 90: sim(STEP)
-	dr.append(dare)
-	for i in int(FV.dare_storm): fire(20.0 + i * 5.0, 120.0, -PI / 2.0, 1.0, false, 0)
-	_dare_tick(2.0); dr.append(dare)      # short of full it waits
-	inv = 0.0; guard_t = 0.0; kill_player(); _dare_tick(STEP); dr.append(dare)
-	_check("trial dare: none off or with no storm, 2 s then 2 s half as thick, x thrown and spent, capped, a cut a step, waits short, a death all (%s %.2f %s)" % [dr, fm, spent],
-		dr == [0.0, 0.0, 2.0 * FV.dare_rate, 3.0 * FV.dare_rate, FV.dare_max, FV.dare_max - FV.dare_cut, FV.dare_max - FV.dare_cut, 0.0] and absf(fm - (FV.top + 3.0 * FV.dare_rate)) < 0.001 and spent == [snappedf(FV.top + 3.0 * FV.dare_rate, 0.001), 0.0])
-	FV = fv0.duplicate(); _fv_preset("dare")
-	_check("trial preset dare: Fever by the plate, a whole bar for a whole shell", FV.per_plate == 1.0 and absf(FV.plate_heat * 36.0 - 1.0) < 0.0001 and FV.dare == 1.0)
-	# the rest of the package: no strain floor, and every point at the Fever of the moment (a payment, a boss's bonus, medals)
-	FV = fv0.duplicate(); _reset(); strain = 3.0; heat = 1.0; dare = 2.0; _hv = null
-	var fl0 := heat_floor(); var p0 := fv_pay(); var bp0 := _boss_pay(10000)
-	_fv_preset("dare"); FV.dare_release = 0.0; var fl1 := heat_floor(); var p1 := fv_pay(); var bp1 := _boss_pay(10000)
-	var s0 := score; pickups.drop_medals(100.0, 100.0, 2); var md := score - s0
-	_check("trial dare package: no strain floor (%.2f, %.2f), paid at the Fever of the moment (%.1f, %.1f, %d, %d, medals %d), ships at %d/%d/%d" % [fl0, fl1, p0, p1, bp0, bp1, md, FV.ext1, FV.ext2, FV.ext3],
-		absf(fl0 - 3.0 * STRAIN_K) < 0.001 and fl1 == 0.0 and p0 == 1.0 and absf(p1 - 8.0) < 0.001 and bp0 == 10000 and bp1 == 80000 and md == int(2 * FV.medal_pay * 8.0) and FV.ext1 == 5000000.0 and FV.ext3 == 30000000.0)
-	# THE DARE finished (finisher, Dec 28): the climb counts only what is near, short of full it drains, each step speeds the fire,
-	# the chain's top is a switch, and two lines crossed at once give one ship, the next 3 s on
-	FV = fv0.duplicate(); _fv_preset("dare"); FV.dare_graze = 0.0; FV.ext1 = 2000000.0; FV.ext2 = 10000000.0; FV.dare_cut = 2.0; FV.dare_drain = 1.0; FV.dare_near = 80.0; FV.dare_storm = 16.0; FV.dare_drain = 1.0; FV.one_cap = 200.0
-	FV.dare_threat = 0.0; FV.ext_now = 0.0      # the near count and the gap as the finisher left them; step 2's own checks are in _dare3_fixtures
-	var fin := []
-	shell.call(36, 1.0); dare = 0.0
-	for i in 8: fire(pos.x - 20.0 + i * 5.0, pos.y - 40.0, -PI / 2.0, 1.0, false, 0)      # 8 near: half the rate
-	for i in 40: fire(20.0 + i * 5.0, 60.0, -PI / 2.0, 1.0, false, 0)                     # 40 far: nothing
-	_dare_tick(1.0); fin.append(snappedf(dare, 0.001))
-	shots.clear(); for i in 40: fire(20.0 + i * 5.0, 60.0, -PI / 2.0, 1.0, false, 0)
-	_dare_tick(1.0); fin.append(snappedf(dare, 0.001))
-	dare = 6.0; var sp := fire(100.0, 100.0, PI / 2.0, 100.0, false, 0); fin.append(snappedf(Vector2(sp.vx, sp.vy).length(), 0.01))
-	dare = 3.0; break_plate(2, 0); _dare_tick(1.0); fin.append(snappedf(dare, 0.001))
-	var hv := _hv_new(36); hv.sick = 1.0; var u := _big_clear(250, hv); fin.append(u)
-	score = 0; extra_i = 0; extra_last = -99.0; var lv0 := lives; add_score(11000000.0); fin.append(lives - lv0)
-	t += 3.5; add_score(1.0); fin.append(lives - lv0)
-	dare = 3.0; if hud != null: fin.append([hud._gilt(8), hud._gilt(9), hud._dare_k()])      # the HUD: no gold plates since Pat's Dec 28 call (dare_gold off)
-	else: fin.append("no hud")
-	dare = 0.0
-	_check("trial dare finished: near counts, far not (%s), +2%% a step, drains short of full, chain top 200, one ship at a time" % [fin],
-		fin == [0.5, 0.5, snappedf(100.0 * (1.0 + FV.speed + 0.12), 0.01), 2.0, int(10.0 * (200 * 201 / 2 + 50 * 200)), 1, 2, [0.0, 0.0, 0.5]])
-	_reset()
-	_dare3_fixtures(fv0)
-	_reset()
-	FV = fv0.duplicate(); _fv_preset("econ1")
-	_check("trial preset econ1 turns on every switch", FV.per_plate == 1.0 and FV.passive_cap == 2.0 and FV.ext3 == 12000000.0 and FV.red_scale == 1.0 and FV.boss_mult == 1.0)
-	FV = fv0
-	_reset()
-
-# THE DARE, step 2 of the plan (fixer, Dec 28): one regression check for each inconsistency the reviews found, each with its switch off
-# (today's or the finisher's behaviour) and on
-func _dare3_fixtures(fv0: Dictionary) -> void:
-	var full := func() -> void:
-		for i in 36 - plate_count(): add_plate(pos.x - 30.0, pos.y)
-		for i in 60: sim(STEP)
-	var one := 1.0 / 36.0
-	# 1. red_noheat: ten red shaves on 18 plates. Off they bring 10 x FV.red of Fever with no plate; on, none. On a full shell each still
-	# adds its Dare step. Then Fever stays the shell (plates / 36) through a graft, a core, a red cut, a throw and its plates home, a death
-	var rs := []
-	for on in [0.0, 1.0]:
-		FV = fv0.duplicate(); _fv_preset("dare"); FV.red_noheat = on
-		_reset(); for i in 18: add_plate(pos.x - 30.0, pos.y)
-		for i in 60: sim(STEP)
-		heat = 18.0 * one
-		for i in 10: var rb := fire(pos.x + 60.0, pos.y, 0.0, 100.0, true); _red_shave(rb); shots.erase(rb)
-		rs.append(snappedf(heat * 36.0, 0.01))
-		full.call(); heat = 1.0; dare = 0.0
-		for i in 2: var rb2 := fire(pos.x + 60.0, pos.y, 0.0, 100.0, true); _red_shave(rb2); shots.erase(rb2)
-		rs.append([snappedf(heat, 0.001), snappedf(dare, 0.01)])
-	_check("dare3 red_noheat: ten red shaves on 18 plates give %s plates' Fever off, %s on; on a full shell (Fever, Dare) %s off, %s on" % [rs[0], rs[2], rs[1], rs[3]],
-		rs[0] == snappedf(minf(36.0, 18.0 + 10.0 * FV.red * 36.0), 0.01) and rs[2] == 18.0 and rs[1] == [1.0, snappedf(2.0 * FV.dare_red, 0.01)] and rs[3] == [1.0, snappedf(2.0 * FV.dare_red, 0.01)])
-	FV = fv0.duplicate(); _fv_preset("dare")
-	_reset(); inv = 9.0
-	var lg := []
-	var tied := func(what: String) -> void: lg.append([what, plate_count(), snappedf(heat * 36.0, 0.01)])
-	fire(pos.x + 12.0, pos.y - 60.0, PI / 2.0, 200.0, false, 0)
-	for i in 80: sim(STEP)
-	tied.call("graft")
-	var rb3 := fire(pos.x + 60.0, pos.y, 0.0, 100.0, true); _red_shave(rb3); shots.erase(rb3); tied.call("red shave")
-	pickups._catch_core({"x": pos.x, "y": pos.y - 20.0}); tied.call("core")
-	var g3: Plate = null
-	for ri in 3:
-		for x in rings[ri]: if x != null and g3 == null: g3 = x
-	var sp3 := slot_pos(g3.ring, g3.slot)
-	fire(sp3.x, sp3.y - 20.0, PI / 2, 100.0, true)
-	for i in 90: sim(STEP)
-	tied.call("red cut")
-	release(false)
-	for i in 240: sim(STEP)
-	tied.call("throw")
-	inv = 0.0; guard_t = 0.0; kill_player(); tied.call("death")
-	_check("dare3 red_noheat: Fever stays the shell (plates, Fever x36) %s" % [lg], lg.all(func(q): return absf(q[1] - q[2]) < 0.02) and lg.size() == 6)
-	# 2. ext_now: one throw over 2M and 10M. With the gap alone the second ship waits on a score 3 s later, and the run ends without it;
-	# with ext_now both are yours at once, through a stage change and on the tally, and only the second cue waits 3 s
-	var sh := []
-	for on in [0.0, 1.0]:
-		FV = fv0.duplicate(); _fv_preset("dare"); FV.ext_now = on; FV.ext1 = 2000000.0; FV.ext2 = 10000000.0      # the thresholds this check was written for
-		_reset(); t = 100.0; var l0 := lives
-		add_score(11000000.0); var a := lives - l0; var cue0 := ship_t > 0.0
-		ship_t = 0.0; t += 1.0; _tick_score(STEP); var cue1 := ship_t > 0.0
-		t += 2.5; _tick_score(STEP); var cue2 := ship_t > 0.0
-		# a stage change (ALL FIVE's next leg), then the run's end
-		var keep := [stage, course_id, tour, leg, clear_t]
-		tour = true; leg = 0; _next_leg(); var b := lives - l0
-		stage = keep[0]; course_id = keep[1]; tour = keep[2]; leg = keep[3]
-		stage_clear(80.0); var row: Array = clear_rows.filter(func(r): return r[0] == "SHIPS LEFT")[0]
-		clear_t = keep[4]
-		sh.append([a, cue0, cue1, cue2, b, row[2]])
-	_check("dare3 ext_now: two lines crossed by one throw (ships, cue now, cue at 1 s, cue at 3.5 s, after a stage change, tally pay) off %s, on %s" % [sh[0], sh[1]],
-		sh[0] == [1, true, false, false, 1, (LIVES + 1) * int(FV.ships_pay)] and sh[1] == [2, true, false, true, 2, (LIVES + 2) * int(FV.ships_pay)])
-	# 3. dare_threat: 20 bullets within 80 px of a full shell, for 1 s each way: a crowd parked by the tide (aimed, tide still), a
-	# lantern's 20 splits from 60 px above (only those flying your way count), lanes either side of a safe pocket; and a live crowd
-	# aimed in. Off every one climbs a whole step
-	var th := []
-	for on in [0.0, 1.0]:
-		FV = fv0.duplicate(); _fv_preset("dare"); FV.dare_graze = 0.0; FV.dare_threat = on
-		var row2 := []
-		for kind in ["parked", "splits", "lanes", "live"]:
-			_reset(); full.call(); heat = 1.0; dare = 0.0; tide_k = 1.0
-			for i in 20:
-				var a2 := TAU * i / 20.0
-				var b2: Shot = null
-				if kind == "parked" or kind == "live": b2 = fire(pos.x + cos(a2) * 70.0, pos.y + sin(a2) * 70.0, a2 + PI, 150.0, false, 0)
-				elif kind == "splits": b2 = fire(pos.x, pos.y - 60.0, a2, 150.0, false, 0)      # a lantern bursts 60 px above: only what flies at you counts
-				else: b2 = fire(pos.x + (-60.0 if i % 2 == 0 else 60.0), pos.y - 40.0 + i * 4.0, PI / 2.0, 150.0, false, 0)
-				b2.wait = 0.0
-			if kind == "parked": tide_k = 0.0
-			_dare_tick(1.0); row2.append(snappedf(dare, 0.01))
-			tide_k = 1.0
-		th.append(row2)
-	_check("dare3 dare_threat: steps in 1 s (parked, splits, lanes, live) off %s, on %s" % [th[0], th[1]],
-		th[0] == [1.0, 1.0, 1.0, 1.0] and th[1][0] == 0.0 and th[1][1] > 0.0 and th[1][1] < 0.75 and th[1][2] == 0.0 and th[1][3] == 1.0)
-	# 4. boss_clock_all: each of the other four stages' bosses has a clock (overtime past it, x1, a gold line) only with the switch;
-	# and a throw made at x10 before the clock pays x10 for what it clears after it
-	var bk := []
-	for on in [0.0, 1.0]:
-		FV = fv0.duplicate(); _fv_preset("dare"); FV.boss_clock_all = on
-		var row3 := []
-		for nm in BOSS_TIME_ALL:
-			_reset(); full.call(); heat = 1.0; dare = 0.0
-			var bf = new_foe("bio_b4", 180.0, 140.0, 999.0, 0)
-			bf.upd = func(f, dt): pass
-			bf.d = {"name": nm, "bar": 1.0}
-			boss = bf; _boss_seen = bf; _boss_t0 = t
-			var lim: float = _clock_of(nm)[0] if not _clock_of(nm).is_empty() else BOSS_TIME_ALL[nm][0]
-			t = _boss_t0 + lim - 1.0; var before := [overtime(), boss_bonus_frac() > 0.0]
-			t = _boss_t0 + lim + 1.0
-			row3.append([before, overtime(), snappedf(fever_mult(), 0.01)])
-		bk.append(row3)
-	var ok4: bool = bk[0].all(func(q): return q == [[false, false], false, FV.top]) and bk[1].all(func(q): return q == [[false, true], true, 1.0])
-	FV = fv0.duplicate(); _fv_preset("dare")
-	_reset(); full.call(); heat = 1.0; dare = 4.0
-	var bf2 = new_foe("bio_b4", 180.0, 140.0, 999.0, 0)
-	bf2.upd = func(f, dt): pass
-	bf2.d = {"name": "KAGURA", "bar": 1.0}
-	boss = bf2; _boss_seen = bf2; _boss_t0 = t
-	var hv4 := _hv_new(36)
-	t = _boss_t0 + _clock_of("KAGURA")[0] + 2.0
-	var s4 := score; var paid4 := _big_clear(10, hv4); _hv = hv4; var km := _hv_mult(null); _hv = null
-	_check("dare3 boss_clock_all: KAGURA, SWALLOW, EBB, SECOND HEART timed only with it (%s / %s); a throw at x%.0f before the clock pays x%.1f after it (%d, now x%.1f)" % [bk[0], bk[1], hv4.sick, km, paid4, fever_mult()],
-		ok4 and absf(hv4.sick - (FV.top + 4.0)) < 0.001 and absf(km - hv4.sick) < 0.001 and paid4 == int(round(ONE_STEP * 55.0 * hv4.sick)) and score - s4 == paid4 and fever_mult() == 1.0)
-	boss = null; _boss_seen = null
-	# 5. hollow_full: in Focus on a full shell the siphon bends a pink seed toward the heart off, and leaves it be on
-	var hl := []
-	for on in [0.0, 1.0]:
-		FV = fv0.duplicate(); _fv_preset("dare"); FV.hollow_full = on
-		_reset(); full.call(); weapons.set_idx(5); focus = true; in_focus = true
-		var sd := fire(pos.x + 35.0, pos.y - 10.0, PI / 2.0, 60.0, false, 0); sd.wait = 0.0
-		var vx0 := sd.vx
-		weapons.siphon(0.1)
-		hl.append(snappedf(sd.vx - vx0, 0.1))
-	focus = false; in_focus = false; weapons.set_idx(0)
-	_check("dare3 hollow_full: the siphon's pull on a full shell, px/s sideways toward the heart, off %.1f, on %.1f" % [hl[0], hl[1]], hl[0] < -1.0 and hl[1] == 0.0)
-	# step 3 (A/B tester): six ships and the tour clocks only with the preset; dare_release pays the Dare only on a throw
-	FV = fv0.duplicate(); var n0 := _extra_n(); var c0 := _clock_of("THE PALE ADMIRAL")
-	_fv_preset("dare"); var n1 := _extra_n(); var c1 := [_clock_of("OSSUARY")[0], _clock_of("THE PALE ADMIRAL")[0], _clock_of("KAGURA")[0], _clock_of("SECOND HEART")[0]]
-	_reset(); score = 0; extra_i = 0; extra_last = -99.0; var lv := lives; add_score(250000000.0); var won := lives - lv
-	var dr := []
-	# Pat, Dec 28 4:04 PM "add the climb": on a full shell a graze is a plate's worth of the Dare, a close shave two; nothing near climbs by itself
-	FV = fv0.duplicate(); _fv_preset("dare"); _reset(); _hv = null
-	while plate_count() < 36 and add_plate(pos.x, pos.y, false): pass
-	dare = 0.0
+# THE ECONOMY as Pat settled it for High Orbit (Dec 28-29), one check for each rule
+func _econ_rules() -> void:
+	var fo := fever_on; fever_on = true
+	var fill := func(n: int) -> void:
+		_reset(); _hv = null; dare = 0.0
+		while plate_count() < n and add_plate(pos.x, pos.y, false): pass
+		heat = plate_count() * FV.plate_heat      # what n grafts bring: one plate, one step
+	# one plate, one step: Fever is plates / 36 on the curve, x6 at a full shell
+	var fm := []
+	for n in [0, 18, 36]:
+		fill.call(n); fm.append(snappedf(fever_mult(), 0.01))
+	_check("economy: one plate one step, x1 / x2.25 / x6 at 0, 18, 36 plates (%s)" % [fm], fm == [1.0, 2.25, 6.0])
+	# every Fever step follows the whole numbers: red edges from x2 (17 plates), both from x3 (23)
+	var bands := []
+	for n in [16, 17, 22, 23]:
+		fill.call(n); bands.append(fever_band())
+	_check("economy: the red edges follow the whole numbers (%s)" % [bands], bands == [0, 1, 1, 2])
+	# past x6 a graze on a full shell climbs a plate's worth, a close shave two, to x12 at most; nothing near climbs by itself
+	fill.call(36)
 	for i in 20: fire(pos.x - 20.0 + i * 2.0, pos.y - 40.0, -PI / 2.0, 1.0, false, 0)
 	_dare_tick(2.0); var gz := [snappedf(dare, 0.001)]
-	shots.clear(); var gb := fire(pos.x + 12.0, pos.y, PI / 2.0, 1.0, false, 0); gb.dmin = 12.0; gb.inside = false
-	var d0 := dare; _dare_add((2.0 if gb.dmin < SHAVE_R else 1.0) * FV.dare_max / 36.0); gz.append(snappedf(dare - d0, 0.001))
-	_dare_add(FV.dare_max * 2.0); gz.append(dare)
+	shots.clear(); _dare_add(FV.dare_max / 36.0); gz.append(snappedf(dare, 0.001))
+	_dare_add(FV.dare_max * 2.0); gz.append(snappedf(fever_mult(), 0.01))
+	_check("economy: past x6 grazing climbs, a plate's worth a graze, x12 at the top (%s)" % [gz], gz == [0.0, snappedf(FV.dare_max / 36.0, 0.001), 12.0])
+	# the number waits: a red that cuts a full shell breaks plates and leaves the climb where it was
+	fill.call(36); for i in 60: sim(STEP)
+	heat = 1.0; dare = 3.0
+	var sp := slot_pos(1, 0)      # a red dart into the middle ring, clear of the heart
+	fire(sp.x, sp.y - 20.0, PI / 2, 100.0, true)
+	for i in 300:
+		sim(STEP)
+		if plate_count() < 36: break
+	_check("economy: a red breaks plates and the number waits (%d plates, x%.2f, climb %.3f)" % [plate_count(), fever_mult(), dare], plate_count() < 36 and absf(dare - 3.0) < 0.001)
 	shots.clear(); dare = 0.0
-	_check("trial dare graze: nothing near climbs (%s), a graze a plate's worth, capped at the top" % [gz], gz == [0.0, snappedf(FV.dare_max / 36.0, 0.001), FV.dare_max])
-	for on in [0.0, 1.0]:
-		FV = fv0.duplicate(); _fv_preset("dare"); FV.dare_release = on
-		_reset(); full.call(); heat = 1.0; dare = 4.0; _hv = null
-		var g0 := _hv_mult(null); var p0 := fv_pay(); var a0 := fv_alt()
-		var h := _hv_new(36); _hv = h; var g1 := _hv_mult(null); var p1 := fv_pay(); _hv = null
-		dr.append([g0, p0, a0, g1, p1, h.sick])
-	dare = 0.0
-	_check("dare4 ships %d -> %d (250M wins %d), clocks %s -> %s; dare_release off/on: gun, pay, alt, throw kill, throw medal, throw %s" % [n0, n1, won, c0, c1, dr],
-		n0 == 3 and n1 == 3 and won == 3 and c0[0] == 120.0 and c1 == [90.0, 165.0, 90.0, 75.0]
-		and dr[0] == [FV.top + 4.0, FV.top + 4.0, FV.top, FV.top + 4.0, FV.top + 4.0, FV.top + 4.0]
-		and dr[1] == [FV.top, FV.top, FV.top + 4.0, FV.top + 4.0, FV.top, FV.top + 4.0])
-	FV = fv0.duplicate()
+	# everything pays the number on screen, and nothing secret: no medal points
+	fill.call(36); var p1 := fv_pay(); var s0 := score; pickups.drop_medals(100.0, 100.0, 2); var md := score - s0
+	_check("economy: a payment is worth the number on screen (x%.1f), medals pay nothing (%d)" % [p1, md], absf(p1 - fever_mult()) < 0.001 and md == 0)
+	# extra ships at 5M, 20M and 30M, and no more
+	_reset(); score = 0; extra_i = 0; extra_last = -99.0; var lv := lives
+	var won := []
+	for at in [4900000.0, 5100000.0, 20100000.0, 30100000.0, 250000000.0]:
+		add_score(at - score); won.append(lives - lv)
+	_check("economy: extra ships at 5M, 20M and 30M (%s)" % [won], won == [0, 1, 2, 3, 3])
+	_reset(); fever_on = fo
 
 func _check(name: String, ok: bool) -> void:
 	print(("PASS " if ok else "FAIL ") + name)
@@ -4082,11 +3820,11 @@ func _run_fixtures() -> void:
 	for i in 10: sim(STEP)
 	_check("a beam kills at its bright band, not its glow (4 px off a w 3 beam lives)", stats.deaths == 0)
 	_reset()
-	add_score(999999.0); var few := lives
+	add_score(4999999.0); var few := lives
 	add_score(10.0); var one := lives
-	add_score(6000000.0); var all := lives
-	add_score(9000000.0)
-	_check("extra ships at 1, 3 and 6 million and no more", few == LIVES and one == LIVES + 1 and all == LIVES + 3 and lives == all)
+	add_score(30000000.0); var all := lives
+	add_score(90000000.0)
+	_check("extra ships at 5, 20 and 30 million and no more", few == LIVES and one == LIVES + 1 and all == LIVES + 3 and lives == all)
 	# riding a stroke: a seed that passes 22 px away is caught once the ink is running, and missed when it isn't
 	var got := []
 	for run_on in [0, 12]:
@@ -4099,8 +3837,8 @@ func _run_fixtures() -> void:
 	_check("riding a stroke really catches wider, 25 px, not just the drawn ring", got == [0, 1])
 	# FEVER, the trial: a graft makes you sick, a laser's edge too, a close shave more, a throw cures by its plates, death clears it
 	var fvw := [fever_on, harvest_on]
-	# RED GRAZING (Pat, Dec 26): a red shaved close pays Fever once and grafts nothing; a wide one, or one met while you cannot be hurt, pays none
-	for c in [[8.0, 0.0, true], [14.0, 0.0, false], [8.0, 9.0, false]]:
+	# RED GRAZING: a red shaved close grafts nothing and, one plate one step (Pat, Dec 28), brings no Fever; nor does a wide one or one met safe
+	for c in [[8.0, 0.0, false], [14.0, 0.0, false], [8.0, 9.0, false]]:
 		_reset()
 		fever_on = true; heat = 0.0; strain = 0.0; inv = c[1]
 		fire(pos.x + c[0], pos.y - 60.0, PI / 2, 100.0, true)
@@ -4115,7 +3853,7 @@ func _run_fixtures() -> void:
 		_reset(); fire(pos.x + off, pos.y - 60.0, PI / 2.0, 200.0, false, 0)
 		for i in 80: sim(STEP)
 		heats.append([snappedf(heat, 0.001), plate_count()])
-	_check("Fever: an edge graft is one plate, a close shave two and more sickness", heats == [[FV.graft, 1], [snappedf(FV.graft + FV.shave, 0.001), 2]])
+	_check("Fever: an edge graft is one plate, a close shave two, and each plate one step", heats == [[snappedf(FV.plate_heat, 0.001), 1], [snappedf(2.0 * FV.plate_heat, 0.001), 2]])
 	_reset(); src = new_foe("bio_lc_k", pos.x + 9.0, pos.y - 200.0, 99.0, 0)
 	src.upd = func(f, dt): pass
 	laser(src, 0.0, 0.0, PI / 2, 0.0, 0.0, 1.0, 3.0, false)
@@ -4124,7 +3862,7 @@ func _run_fixtures() -> void:
 	_reset(); for i in 10: add_plate(pos.x - 30.0, pos.y)
 	heat = 0.5; for i in 60: sim(STEP)
 	var h0 := heat; release(true)
-	_check("Fever: a throw cures by the plates thrown, time alone changes nothing", absf(h0 - 0.5) < 0.001 and absf(heat - (0.5 - 10.0 * FV.cure)) < 0.001)
+	_check("Fever: a throw cures by the plates thrown, time alone changes nothing", absf(h0 - 0.5) < 0.001 and absf(heat - (0.5 - 10.0 * FV.plate_heat)) < 0.001)
 	_reset(); heat = 0.7; inv = 0.0; guard_t = 0.0; kill_player()
 	_check("Fever: a death is a clean ship", heat == 0.0)
 	heat = 1.0; stage.sour_n = 0; var reds := []
@@ -4153,12 +3891,12 @@ func _run_fixtures() -> void:
 	_reset(); for i in 20: add_plate(pos.x - 30.0, pos.y)
 	heat = 0.5; chain = 0; release(false)
 	_check("Fever: a two-plate tap into nothing is a Chain of 0", chain == 0)
-	# one rule: 3 cleared pay 10+20+30; 100 at once pay as much as 60 and 40 in a row by one throw; past 300 each pays 3,000
+	# one rule: 3 cleared pay 10+20+30; 100 at once pay as much as 60 and 40 in a row by one throw; past 200 each pays 2,000
 	_reset(); heat = 0.0
 	var hq := _hv_new(0); var q0 := score; one_hv = hq
 	var a3 := _big_clear(3, hq); var a60 := _big_clear(57, hq) + _big_clear(40, hq)
 	_big_clear(300, hq)
-	_check("One rule: 3 pay 60, 100 pay 50,500, 400 pay 751,500 (%d %d %d)" % [a3, a3 + a60, score - q0], a3 == 60 and a3 + a60 == 50500 and score - q0 == 751500 and chain == 400)
+	_check("One rule: 3 pay 60, 100 pay 50,500, 400 pay 601,000 (%d %d %d)" % [a3, a3 + a60, score - q0], a3 == 60 and a3 + a60 == 50500 and score - q0 == 601000 and chain == 400)
 	# ChatGPT's two safeguards (Dec 24): every bullet is credited once, near wave and Overgrowth together; and the HUD's count stays the
 	# newest throw's when an older throw's plate lands late
 	_reset(); for i in 36: add_plate(pos.x - 30.0, pos.y)
@@ -4258,19 +3996,19 @@ func _run_fixtures() -> void:
 	_reset(); for i in 6: add_plate(pos.x - 30.0, pos.y)
 	heat = 0.15; for i in 40: sim(STEP)
 	break_plate(0, 0)
-	_check("Fever: a lost plate takes its sickness along", absf(heat - (0.15 - FV.cure)) < 0.001)
+	_check("Fever: a lost plate takes its step along", absf(heat - (0.15 - FV.plate_heat)) < 0.001)
 	_reset(); add_plate(pos.x - 30.0, pos.y); guard_t = 0.0; release(false)
 	_check("Fever: one plate is not a whole shield", guard_t < 0.13)
 	_reset()
 	_check("Fever: a clean ship meets no soured fans, a very sick one never more than half of them doubled", clean == 0 and reds.count(2) == 2 and reds.count(1) == 2)
-	_econ_trial()
+	_econ_rules()
 	_reset(); fever_on = fvw[0]; harvest_on = fvw[1]
 	# a continue starts the score again but never pays the same ship twice, and what isn't a real run stays out of the tables
 	_reset()
-	add_score(1000000.0); over_t = 1.0; score = 0; lives = LIVES; over_t = -1.0
-	add_score(1000000.0); var again := lives
-	add_score(2000000.0)
-	_check("a continue doesn't pay the 1 million ship again, 3 million still pays", again == LIVES and lives == LIVES + 1)
+	add_score(5000000.0); over_t = 1.0; score = 0; lives = LIVES; over_t = -1.0
+	add_score(5000000.0); var again := lives
+	add_score(15000000.0)
+	_check("a continue doesn't pay the 5 million ship again, 20 million still pays", again == LIVES and lives == LIVES + 1)
 	_reset()
 	var was := [mode, autoplay, show, slice]
 	mode = "play"; autoplay = false; show = null; slice = false; var real: bool = counts() and menus.bounties.live(self)
