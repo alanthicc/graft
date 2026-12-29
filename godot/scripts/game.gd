@@ -1882,7 +1882,7 @@ func _fv_preset(nm: String) -> void:
 				# the cleanup pass (Dec 28, econ/cleanup-pass.md), each following Pat's four rules: cores are their plates (no hidden points),
 				# a beam edge on a full shell climbs like a graze, one close-shave value for either colour, one red price for every gun,
 				# a full-shell graze counts for the grade
-				["core_climb", 1.0], ["dare_red", 2.0 / 6.0], ["one_red_price", 1.0], ["graze_counts", 1.0],
+				["core_climb", 1.0], ["dare_red", 2.0 / 6.0], ["one_red_price", 0.0], ["graze_counts", 1.0],      # one_red_price off (Dec 29 test: PEARL holder 25M -> 10M; a red already breaks every plate it touches, and a drone is one plate)
 				["whole_steps", 1.0], ["one_mercy", 1.0], ["pay_tiers", 1.0],
 				["mercy", 3.0],
 				["ship_ui", 2.0]]:      # Pat, Dec 29 "Think I like 2 for now": "next at 5M" beside the word Ships      # Pat, Dec 29: "Lets try 3" (the blink and the reds' hold both 3 s); tune higher if play shows it      # Pat, Dec 28 "Tie them all": the ring, the thud, the red edges and the Hand follow the whole numbers
