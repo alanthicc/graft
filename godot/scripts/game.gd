@@ -1883,7 +1883,7 @@ func _fv_preset(nm: String) -> void:
 				# a beam edge on a full shell climbs like a graze, one close-shave value for either colour, one red price for every gun,
 				# a full-shell graze counts for the grade
 				["core_climb", 1.0], ["dare_red", 2.0 / 6.0], ["one_red_price", 1.0], ["graze_counts", 1.0],
-				["whole_steps", 1.0], ["one_mercy", 1.0]]:      # Pat, Dec 28 "Tie them all": the ring, the thud, the red edges and the Hand follow the whole numbers
+				["whole_steps", 1.0], ["one_mercy", 1.0], ["pay_tiers", 1.0]]:      # Pat, Dec 28 "Tie them all": the ring, the thud, the red edges and the Hand follow the whole numbers
 			FV[kv[0]] = kv[1]
 	else: push_warning("no --fv preset called " + nm)
 
@@ -1970,6 +1970,7 @@ func _hv_done(h: Dictionary) -> void:
 	hv_log.append(("%d@%.1f" % [h.n, t]) if not fever_on else "%dp x%.1f %dk %db +%d@%.1f" % [h.plates, h.sick, h.n, h.wiped, h.paid, t])
 	if fever_on:
 		if mode == "bot": print("FV %.2f %.3f %d %.0f %.1f %.0f %.0f %.0f %d %d" % [t, h.h, h.plates, h.base, h.wipe, h.k16, h.k8, h.k4, h.n, h.paid])
+		if FV.get("pay_tiers", 0.0) > 0.0: _payoff(h); return
 		if h.n >= 2 or h.wiped >= 6 or h.plates >= 6:
 			var got: int = h.wiped + h.n * 3
 			if got >= 20: sfx.play("bio_medal2", 0.6 if got < 45 else 0.85, 0.0, 1.0 if got < 45 else 0.75)      # it lands, at two sizes
@@ -1977,6 +1978,33 @@ func _hv_done(h: Dictionary) -> void:
 	if h.n >= 2:
 		popup(clampf(h.x - 40.0, 0.0, W - 80.0), clampf(h.y - 26.0, 60.0, H - 60.0), "HARVEST %d  +%d" % [h.n, h.paid], C_GOLD)
 		popups[-1][4] = -0.5   # holds a moment longer than a kill's number
+
+# THE PAYOFF (Dec 28, the step after Pat's "fold in"): a throw ends with sound and light in step with what it paid, and no text. Four sizes by
+# the points it brought in (the holder's typical throw is about 1M, a typical player's about 200k). Gold, never pink or red; no full-screen
+# flash (that is the bullet-clear's), no shake (bosses only)
+const PAY_TIER := [250000, 1000000, 4000000]
+func _payoff(h: Dictionary) -> void:
+	var p: int = int(h.paid)
+	var tier := 0
+	for lim in PAY_TIER: if p >= lim: tier += 1
+	var x := clampf(float(h.x), 20.0, W - 20.0)
+	var y := clampf(float(h.y), 40.0, H - 40.0)
+	if tier == 0:
+		if h.n >= 2 or h.wiped >= 6: sfx.play("bio_medal2", 0.5, 0.0, 1.0)      # it landed
+		return
+	spark(x, y, [14, 26, 44][tier - 1], C_GOLD, [140.0, 200.0, 280.0][tier - 1])
+	vfx.pay_ring(x, y, [70.0, 130.0, 220.0][tier - 1], [3.0, 5.0, 8.0][tier - 1])
+	sfx.play("bio_medal2", [0.65, 0.8, 0.95][tier - 1], 0.0, [1.0, 0.85, 0.7][tier - 1])      # a bigger pay rings lower and fuller
+	if tier >= 2:
+		stage.later(0.08, func(): sfx.play("bio_coin", 0.6, 0.0, 1.0))
+		rumble(0.4, 0.3, 0.12)
+	if tier >= 3:      # the jackpot: a second ring, a falling run of coins and the low surge
+		vfx.pay_ring(x, y, 320.0, 5.0, 0.15)
+		sfx.play("tl_surge", 0.7, 0.0, 1.0)
+		for i in 5: stage.later(0.12 + 0.07 * i, func(): sfx.play("bio_coin", 0.5, 0.0, 1.0 + 0.08 * i))
+		rumble(0.8, 0.6, 0.25)
+		hud.score_k = 1.0      # the score itself punches, as it already does for a big jump
+	_ec("payoff_%d" % tier)
 
 func _chain_up(full: int, call_it: bool) -> void:
 	if fever_on: return

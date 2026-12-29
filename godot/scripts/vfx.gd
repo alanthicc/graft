@@ -34,6 +34,7 @@ class Part:
 
 var parts: Array[Part] = []
 var rings_fx: Array = []               # boss death shockwaves: {x, y, a}
+var pay_rings: Array = []              # a big throw's payoff: gold rings out from where it ended {x, y, a, r, w}
 
 # ---------------------------------------------------------------- particles: blasts, smoke, chips, sparks
 # Fire on the shared fire ramp (butter yellow, orange, ember red), kept clear of pickup gold and bullet pink, and
@@ -176,7 +177,15 @@ func crit_sparks(x: float, y: float, dt: float) -> void:
 		var r := fxr.randf_range(70, 140)
 		part(x + cos(a) * r, y + sin(a) * r, -cos(a) * r * 3.2, -sin(a) * r * 3.2, 0.3, 1.0, "spark", Color8(0xff, 0xe6, 0xf2))
 
+func pay_ring(x: float, y: float, r: float, w: float, wait: float = 0.0) -> void:
+	pay_rings.append({"x": x, "y": y, "a": -wait, "r": r, "w": w})
+
 func _draw_rings() -> void:
+	for R in pay_rings:      # gold, never pink or red: the payoff, not a shockwave
+		if R.a < 0.0: continue
+		var k: float = minf(1.0, R.a / 0.6)
+		var r: float = 12.0 + R.r * (1.0 - (1.0 - k) * (1.0 - k))
+		g.energy.ring(Vector2(R.x, R.y), r, Color8(0xff, 0xf0, 0xc0), Color8(0xc8, 0x8a, 0x2a), R.w * (1.0 - k) + 1.0, 1.0 - k, 0.9 * (1.0 - k))
 	for R in rings_fx:
 		if not R.flat: continue
 		var k: float = minf(1.0, R.a / 0.7)
@@ -186,6 +195,8 @@ func _draw_rings() -> void:
 
 func _tick_parts(dt: float) -> void:
 	for R in rings_fx: R.a += dt
+	for R in pay_rings: R.a += dt
+	pay_rings = pay_rings.filter(func(R): return R.a < 0.6)
 	rings_fx = rings_fx.filter(func(R): return R.a < (0.7 if R.flat else WAVE))
 	var keep: Array[Part] = []
 	var add: Array[Part] = []
