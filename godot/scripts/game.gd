@@ -1883,7 +1883,8 @@ func _fv_preset(nm: String) -> void:
 				# a beam edge on a full shell climbs like a graze, one close-shave value for either colour, one red price for every gun,
 				# a full-shell graze counts for the grade
 				["core_climb", 1.0], ["dare_red", 2.0 / 6.0], ["one_red_price", 1.0], ["graze_counts", 1.0],
-				["whole_steps", 1.0], ["one_mercy", 1.0], ["pay_tiers", 1.0]]:      # Pat, Dec 28 "Tie them all": the ring, the thud, the red edges and the Hand follow the whole numbers
+				["whole_steps", 1.0], ["one_mercy", 1.0], ["pay_tiers", 1.0],
+				["mercy", 3.0]]:      # Pat, Dec 29: "Lets try 3" (the blink and the reds' hold both 3 s); tune higher if play shows it      # Pat, Dec 28 "Tie them all": the ring, the thud, the red edges and the Hand follow the whole numbers
 			FV[kv[0]] = kv[1]
 	else: push_warning("no --fv preset called " + nm)
 
