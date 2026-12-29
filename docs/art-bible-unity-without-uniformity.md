@@ -31,11 +31,25 @@ Illustrative visual emphasis from Pat's endorsed graphic (relative weights, **no
 
 The weights describe an artist's intended emphasis, not a metric that can certify art quality. They are approximations of the screenshot's bars. Choose any balance for an individual design. An interceptor can be Pressure-led; a siege organism can be Shroud-led; no hierarchy is implied.
 
+## Integrated construction — grown and manufactured
+
+Pat identified a risk after the mixed-wave concept proof: a wholly organic enemy beside a wholly machined enemy could feel as if it belonged to a different game, even if both were individually compelling. This clarifies the design framework rather than creating another mandatory family.
+
+**Technology and biology are not opposing forces in GRAFT. They are interdependent expressions of the same civilization.**
+
+- Explore a flexible grown-to-manufactured construction spectrum alongside Pressure, Shroud and Votive. It is an independent design choice, not a fourth discipline, mandatory percentage, fixed palette, faction, or new lore taxonomy.
+- Default to integrated biomechanical construction: a predominantly grown form can depend on precisely fabricated joints, guides or emitter interfaces; a predominantly manufactured form can depend on living actuators, sensory tissue or energy organs. Neither needs to be a 50/50 mix, and the shared language does not require visible flesh or metal on every surface. Pure endpoints may be deliberate exceptions when justified by role or world context, not routine roster defaults.
+- Integration is a functional relationship, not decoration. Prefer tissue anchored through engineered sockets, living contraction driving hard articulated plates, mineral shell cultivated to a deliberate shape, and mechanically precise channels or guides embedded into living structure. Do not simply attach machinery to a creature or glue flesh onto a conventional machine.
+- Maintain diversity through body plan, construction material, footprint, movement, attack role and cultural expression. Do not solve cohesion by making all units share the same silhouette, ornament, surface treatment or mechanism.
+- Make the integration perceptible in motion and damage: rigid parts stay rigid while living parts flex, contraction causes clear mechanical response, and attack cues stay readable at native scale. Confirm actual propulsion/cloth direction, weapon origin and registration before intake.
+
+**First paired refinement test (exploratory):** Jade-A remains a narrow celadon mineralized assault organism with a small integrated manufactured control interface. Screen remains a broad blunt ivory ceramic area-suppression unit with a muscular diaphragm actuating manufactured panel guides. Preserve their distinct proportions and material emphases; demonstrate a functional joining mechanism in each, then independently articulate it in a controlled motion proof. No concept rendering is approved as a replacement asset.
+
 ## Workflow: from encounter to living form
 
 1. Define the combat role, player-facing moment, relative size and movement character; decide what the unit tells the player before firing.
 2. Invent an alien anatomy appropriate to that role. Show where it bends, hinges, generates thrust, senses, fires, and breaks. Avoid default aircraft/engine motifs. Build a strong silhouette at actual footprint, not an art-print silhouette.
-3. Choose the Pressure/Shroud/Votive emphasis. Integrate craft and ritual features into the organism's anatomy. Let other body plans and material combinations vary across the roster.
+3. Choose the Pressure/Shroud/Votive emphasis and construction approach. Integrate manufactured and living mechanisms through functional relationships, and craft and ritual features into the anatomy. Let other body plans and material combinations vary across the roster.
 4. Design the same body in neutral flight, engagement and wounded states as appropriate to lifespan. Use physical component relationships, not a redesign or liquefied shell. Short-lived popcorn need not have bespoke multi-stage damage.
 5. Test the mixed encounter. Readability, direction and danger matter more than concept art detail. Art should support each enemy's bullet handwriting and the stage's authored rhythm rather than independently dictate gameplay.
 6. Present evidence to Pat at native scale before any replacement; retain existing assets and use the Foundry/rig/runtime process for approved changes.
@@ -64,7 +78,7 @@ These are inherited from [AGENTS.md](../AGENTS.md) and the active [High Orbit Go
 
 - Does the anatomy support role, movement, attack and damage? Is the silhouette distinctive beside other enemies at the target footprint?
 - Does it look culturally crafted, intrinsically alien, and sophisticated without leaning on recognizable industrial machinery or familiar franchise designs?
-- Is the Pressure/Shroud/Votive mix an intentional fit for the role, without checklist decoration or excessive detail?
+- Is the Pressure/Shroud/Votive mix an intentional fit for the role, without checklist decoration or excessive detail? Does the construction approach integrate biology and technology purposefully, without forcing the same ratios or motifs?
 - Is it legible in the actual 360 × 640 field with the player, environment and dense pink/red hazards? Do harmless details stay visually subordinate?
 - Do bank/engagement frames maintain the same body and registration? Do armor and cloth move like their own materials, with cloth following acceleration? Do weapon and hitbox anchors match what the player sees?
 - Have representative native-scale stills, animated evidence, and relevant Foundry/in-game technical checks been reviewed? Has Pat approved the actual proposed visual replacement?
