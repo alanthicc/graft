@@ -2455,7 +2455,7 @@ func _tick_shell(dt: float) -> void:
 # Soft time bonus (consensus A2/B3, Dec 19): each boss carries a time bonus that drains to zero by its limit and
 # is paid the moment it is beaten; the ordinary kill reward never changes, and the fight goes on past the limit.
 # Shown as the thin gold line under the boss bar (Pat, Dec 1).
-const BOSS_TIME := {"OSSUARY": [70.0, 50000], "THE PALE ADMIRAL": [120.0, 120000]}
+const BOSS_TIME := {"THE PALE ADMIRAL": [120.0, 120000]}      # the Ossuary has no clock or time bonus: it leaves at 90 s (Pat, Dec 29: "Cut it")
 var _boss_seen = null
 var _boss_t0 := 0.0
 var _boss_paid := false
@@ -2466,7 +2466,7 @@ var last_boss_bonus := 0
 const BOSS_TIME_ALL := {"KAGURA": [95.0, 95000], "SWALLOW": [90.0, 90000], "EBB": [90.0, 90000], "SECOND HEART": [80.0, 80000]}
 # the tour baseline's clocks (tour measurer, Dec 28: every honest fight but one inside them, the stallers still bounded),
 # the bonus at 1,000 a clock-second as the Admiral's. Only a boss that already has a clock takes one
-const BOSS_TIME_TOUR := {"OSSUARY": [90.0, 90000], "THE PALE ADMIRAL": [165.0, 165000], "KAGURA": [90.0, 90000], "SWALLOW": [90.0, 90000],
+const BOSS_TIME_TOUR := {"THE PALE ADMIRAL": [165.0, 165000], "KAGURA": [90.0, 90000], "SWALLOW": [90.0, 90000],
 	"EBB": [90.0, 90000], "SECOND HEART": [75.0, 75000]}
 func _boss_lim() -> Array:
 	if boss == null: return []

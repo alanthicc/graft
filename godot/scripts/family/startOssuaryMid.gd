@@ -34,6 +34,7 @@ const P2 := 5.6
 const P3 := 6.0
 const ENTER := 2.6
 const DEATH_LEN := 2.9
+const LEAVE_AT := 90.0                  # s from her arrival: she leaves (Pat, Dec 29); no time bonus, no gold line, the kill or nothing
 const HPK := 0.52   # no pauses between its phases any more, so each storm gets its time
 
 var CL: Dictionary = NEW.CL
@@ -424,8 +425,7 @@ func _update(_e, dt: float) -> void:
 		_leaving(dt)
 		return
 	# THE CLOCK (Pat, Dec 29: "the same fly away timer as the Gunship"): when its time is up she leaves, and the kill and its bonus go with her
-	var lim: Array = g._clock_of("OSSUARY")
-	if phase == "fight" and not lim.is_empty() and g.t - g._boss_t0 >= float(lim[0]) - 0.05:
+	if phase == "fight" and g.t - g._boss_t0 >= LEAVE_AT:
 		_leave()
 		return
 	_bar()
