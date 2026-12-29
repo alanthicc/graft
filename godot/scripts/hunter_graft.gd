@@ -92,6 +92,7 @@ func _skin(tail: bool, shell: String) -> ShaderMaterial:
 
 func reset() -> void:
 	progress = 0.0; seat = 0.0; drive = 0.0; impulse = 0.0; plates = 0
+	body.material.set_shader_parameter("heart_guard",false)
 	tension.fill(0.0)
 	seated.clear(); slivers.clear()
 	tip_v = 0.0; spring = 0.0; pulse = 0.0; hit = 0.0; shed = 0.0; thrust = 0.0; strike_level = 0.0
@@ -260,7 +261,16 @@ func struck(v:Vector2):
 	strike_level=progress
 	contact=v.normalized()
 	fracture_age=0.
-	if progress>.085:chip(contact,2 if progress<.7 else 3)
+	# The last hit throws the two lips sideways, clear of the heart. Use
+	# the seated count here: a newly caught plate can break before growth settles.
+	if plates==1:
+		var led:=1. if v.x>=0. else -1.
+		for wing in [-1.,1.]:
+			var speed:=61. if wing==led else 43.
+			var start:=Vector2(-3.9*sin(bank_light*.785)+wing*9.,.5)
+			slivers.append([start,Vector2(wing*speed,11.+contact.y*14.),0.,wing*.68,.171])
+		while slivers.size()>10:slivers.pop_front()
+	elif progress>.085:chip(contact,2 if progress<.7 else 3)
 	side=signf(v.x)
 
 # n plates thrown
@@ -324,6 +334,8 @@ func tick(dt: float) -> void:
 		n.material.set_shader_parameter("level",progress)
 		n.material.set_shader_parameter("activity",drive)
 		n.material.set_shader_parameter("lift", LIFT if g.look == 4 else 0.0)
+	# The last seated plate must read immediately, even while growth is catching up.
+	body.material.set_shader_parameter("heart_guard",plates>0 and g.alive)
 	body.material.set_shader_parameter("seat",seat)
 	body.material.set_shader_parameter("prior_hit",Vector4(old_scar.x,old_scar.y,old_age,strike_level))
 	body.material.set_shader_parameter("waves",Vector4(elapsed,closure_age,fracture_age,surge_age))

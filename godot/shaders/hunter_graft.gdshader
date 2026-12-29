@@ -2,6 +2,7 @@ shader_type canvas_item;
 uniform sampler2D shell : source_color, filter_linear, repeat_disable;
 uniform sampler2D bounds : filter_linear, repeat_disable;
 uniform float level;
+uniform bool heart_guard=false;
 uniform float lift=0.;
 uniform float activity;
 uniform bool tail;
@@ -266,6 +267,28 @@ void fragment(){
    rgb+=facing*quiet*red*(organ*(.48*beatTravel+.38*retract)+.56*seating+.84*scar+torn*(.26+.72*jag));
    rgb+=facing*quiet*vec3(.79,.85,.99)*(.41*opening+.72*groove*seating+.44*groove*hot);
    rgb+=vec3(.43,.59,.81)*band(offset-.023,.022)*lip*max(.0,activity);
+   // First on, last off. Keep the lacquered collar
+   // until the ordinary growth front has overtaken it. Do not armor the hit point.
+   if(heart_guard && level*36.<6. && d.x<14. && d.y<15. && roll_light.w>.05){
+     // Recessed red seam, two raised lips and a point just above the sash.
+     float rise=vpos.y+1.;
+     float flank=abs(vpos.x+3.9*sin(bank*.785));
+     float rim_top=-7.5-.41*min(flank,10.)+.63*max(0.,flank-10.);
+     float rim_base=13.6-.91*flank+.014*flank*flank;
+     float outline=max(max(rim_top-rise,rise-rim_base),flank-12.8+.23*abs(rise+6.));
+     float cut=max(outline,4.75-length(vpos*vec2(.95,.78)));
+     float mantle=1.-smoothstep(-.48,.48,cut);
+     // Both skins use the active pose's own UVs and the same bank highlight.
+     float weight_guard=mantle*min(a.a,b.a)*smoothstep(.05,.49,roll_light.w);
+     weight_guard*=(1.-growth)*(1.-smoothstep(1.,6.,level*36.));
+     float sheen=band(outline+1.14,1.16)*(.44+.56*band(flank-7.3-bank*5.*frame_side,4.));
+     float tendon=band(outline+2.55,1.05)*smoothstep(.5,5.,flank);
+     vec3 guard_rgb=b.rgb+vec3(.32,.43,.61)*sheen+vec3(.38,.010,.027)*tendon;
+     // Briefly catch the light as the two edges seat. No pulse on an empty chest.
+     float latch_edge=band(rise+12.-waves.y*198.,3.8)*(1.-smoothstep(.105,.144,waves.y));
+     guard_rgb+=vec3(.34,.42,.53)*latch_edge*band(outline+1.65,2.);
+     rgb=mix(rgb,guard_rgb,weight_guard);
+   }
    if(length(d)<3.8)rgb=mix(a.rgb,b.rgb,growth);
    rgb*=1.-.35*core*seize*facing;
    rgb+=core*facing*vec3(.15,.23,.27)*(.48*heartBeat+.87*band(waves.y,.066)+band(waves.w-.125,.074));
