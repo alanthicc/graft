@@ -1,5 +1,0 @@
-node_modules/
-test/.tmp/
-.DS_Store
-dist/graft-test.html
-/.graft-local/
