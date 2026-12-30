@@ -633,7 +633,6 @@ func _cockpit(w: float) -> void:
 	var rough := maxf(grit_a, _critical())
 	var pw := clampf(w - 10.0, 560.0, 780.0)
 	var u := pw / pit.get_width()
-	var ph := pit.get_height() * u
 	var px := w - pw + 14.0 - lean * 9.0 + sin(hit_t * 90.0) * 18.0 * hit_t
 	var py := 756.0 - 62.0 * pw / 640.0 + sin(tt * lerpf(1.7, 4.2, rough)) * 2.5 + cos(hit_t * 70.0) * 14.0 * hit_t
 	_poly([[0, 768], [w + 2.0, 738], [w + 2.0, 1080], [0, 1080]], Color("0a0709"))

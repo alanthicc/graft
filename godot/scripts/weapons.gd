@@ -1776,7 +1776,6 @@ func _draw_spear_gem(s, r: Array, head: Vector2, f: Vector2, nst: int, trail: fl
 	var tex: Texture2D = gem_tex[nst - 1]
 	var tw := tex.get_width()
 	var lh := minf(float(tex.get_height()), trail + 4.0)
-	var rc := _ring_cols()
 	var front := not spear_ahead.has(s)
 	# one head per stream (Pat, Dec 19 21:10 CST: "Heads and halos"): a spear with another just ahead of it draws only
 	# its shaft, cropped below the rounded head, so a held stream is one unbroken column with one glowing front
@@ -1974,7 +1973,6 @@ func _draw_beams(r: Array) -> void:
 		var tw := float(tex.get_width())
 		var th := float(tex.get_height())
 		var solid := roundf(th * 0.66)
-		var cut := roundf(tw * 0.55)
 		var f0 := _fwd(s)
 		# the points, rear to front: the rearmost spear's own path behind it, then each spear's head
 		var back := minf(14.0 + s.age * 1000.0, 60.0)

@@ -17,7 +17,6 @@ const STEP := 1.0 / 120.0              # fixed simulation step; input is read ev
 # The Hunter
 const START := Vector2(180, 560)
 const SPEED := 225.0
-const RING_WEIGHT := 0.0               # plates no longer slow the ship (Pat note16 Dec 19: "Hunter feels sluggish")
 const SHOT_EVERY := 0.07
 const RESPAWN := 1.6
 const INVULN := 2.6
@@ -468,7 +467,6 @@ func _tick_victory(dt: float) -> void:
 	v.t += dt
 	hvk = move_toward(hvk, 0.0, dt / 0.2)      # the wings open again for the way home
 	var r := fxr
-	var px := pos.x
 	# Pat note28 (Dec 19): the ship no longer dives into the fireball and vanishes. While the wreck burns it glides
 	# back to the middle, low, banking into the move, and the wreck's last blast goes off behind it; then it holds
 	# and corkscrews away as before.
@@ -542,8 +540,6 @@ func _tick_victory(dt: float) -> void:
 			var after := func(): if not _next_leg(): stage_clear(v.ft)
 			if ending_film(): radio.scene("ending", after)
 			else: after.call()
-	if dt > 0.0: hunter_vx = (pos.x - px) / dt
-var hunter_vx := 0.0
 
 func stage_clear(boss_t: float) -> void:
 	if clear_t >= 0.0: return
@@ -1347,12 +1343,6 @@ func sim(dt: float) -> void:
 	flash = maxf(0.0, flash - dt * 2.5)
 	stats.shots_peak = maxi(stats.shots_peak, shots.size())
 
-func rings_started() -> int:
-	var n := 0
-	for i in 3:
-		if ring_count(i) > 0: n += 1
-	return n
-
 func ring_count(i: int) -> int:
 	var n := 0
 	for g in rings[i]:
@@ -1394,14 +1384,13 @@ func streak_mult() -> float: return 1.0 + minf(streak, 30) / 10.0
 # worth too; Fever multiplies all of it. Overgrowth has no jackpot: it clears the whole screen, so it is the big one. Nothing else in a
 # throw pays (no plates, bank, streak, crowd, formation), and Chain is simply how many things the throw has set off
 const ONE_STEP := 10.0
-const ONE_CAP := 300
 const ONE_KILL := 1
 var one_hv = null                      # the newest throw
 
 func _big_clear(n: int, hv: Dictionary) -> int:
 	var a: int = int(hv.get("cl", 0))
 	hv["cl"] = a + n
-	var cap: int = int(FV.one_cap)      # ONE_CAP unless a trial lowers it
+	var cap: int = int(FV.one_cap)
 	var lo := mini(a, cap)
 	var hi := mini(a + n, cap)
 	var units: float = (hi * (hi + 1) - lo * (lo + 1)) * 0.5 + float(n - (hi - lo)) * cap
@@ -1493,7 +1482,7 @@ var FV := {"shave_n": 2,                        # plates a close shave gives
 	"ships_pay": 100000.0,                # what each ship left pays on the tally
 	"dare_speed": 0.02,                   # enemy bullets this much faster per step of Dare (0.02 = +2% a step, +12% at the top)
 	"boss_clock": 1.0,                   # 1 = once a timed boss's clock (the gold line) has run out, nothing pays more than x1 until it dies
-	"one_cap": 200.0,                    # the chain's top: the Nth bullet of a throw pays 10 N, up to this N, then the same (ONE_CAP)
+	"one_cap": 200.0,                    # the chain's top: the Nth bullet of a throw pays 10 N, up to this N, then the same
 	"ext_gap": 3.0,                      # > 0: one extra ship at a time, the next no sooner than this many s later
 	"stall": 0.0}                        # TEST ONLY (a boss staller): > 0 divides every hit on a boss and its parts by this
 var fv_band := [[0.0, 0], [0.0, 0], [0.0, 0]]      # seconds alive and deaths in each third of the bar, for the bot's report
@@ -1874,7 +1863,7 @@ func _tick_player(dt: float) -> void:
 		return
 	var mv := in_move
 	if mv.length() > 1.0: mv = mv.normalized()   # diagonal x 0.7071
-	var sp: float = SPEED * (weapons.focus_k() if focus else 1.0) * (1.0 - RING_WEIGHT * rings_started())
+	var sp: float = SPEED * (weapons.focus_k() if focus else 1.0)
 	var vx := mv.x * sp
 	pos += mv * sp * dt
 	pos.x = clampf(pos.x, -PAN + 10.0, W + PAN - 10.0)
@@ -3192,7 +3181,6 @@ func _danger(p: Vector2) -> float:
 		elif not h.red and dl < h.w + SAP_BAND and h.t > h.warn: s -= 0.004
 	for f in foes:
 		if f.dead: continue
-		var d := p.distance_to(Vector2(f.x, f.y))
 		if f.touch and hits(f, p.x, p.y, 14.0): s += 500.0
 	return s
 
@@ -3604,7 +3592,7 @@ func _run_fixtures() -> void:
 			var hf = new_foe("bio_dv_k", 60.0 + i * 30.0, 180.0, 2.0, 100)
 			hf.upd = func(_e, _dt): pass
 			hf.boxes = [Vector3(0, 0, 16)]
-		release(true); var h1 := heat
+		release(true)
 		for i in 500: sim(STEP)
 		home_n.append([plate_count(), fv_live.size()])
 	# pink and red (Dec 23): a full shell eats no more, a ring leaves red flying, Overgrowth does not, a blade takes three plates
@@ -3641,7 +3629,6 @@ func _run_fixtures() -> void:
 	var ev := []
 	for kind in ["wipe", "part", "boss"]:
 		_reset(); heat = 1.0; _hv = _hv_new(0) if kind != "boss" else null
-		var k3: float = minf(3.0, _hv.sick) if _hv != null else 1.0
 		var s2: int = int(score)
 		var m2: int = stats.medal_score
 		var units := 22

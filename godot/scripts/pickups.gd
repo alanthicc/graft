@@ -77,7 +77,6 @@ func _draw_coins() -> void:
 # it comes within 64 (94 once pulling). Catching it grafts up to 12 plates and scores 5000, or 10000 into a full
 # shell. Uncaught, it falls off the bottom and is lost. Gold: pickup language.
 const CORE_GIFT := 12
-const CORE_PTS := 5000.0
 const BUD_MAG := 54.0
 const BUD_GET := 16.0
 const BUD_FALL := 58.0
