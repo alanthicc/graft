@@ -1611,6 +1611,7 @@ func _fever_cue() -> void:
 	var k := 0
 	k = whole_step() - 1      # Pat, Dec 28 "Tie them all": a ring at each whole number, x2 to x6
 	if n == 0 or not alive: cue_n = 0
+	if k < cue_n: cue_n = k      # a red or a throw took you down a number: reaching it again rings again (rule 3, "each time")
 	if k <= cue_n: return
 	cue_n = k
 	# one ladder of pitch: x2 low up to x6 at 1.0, then the Dare's x7 to x12 carry on above it (_dare_add)
@@ -2862,7 +2863,10 @@ func fire(x: float, y: float, a: float, spd: float, red: bool, look: int = -1) -
 	b.y = y
 	b.vx = cos(a) * s
 	b.vy = sin(a) * s
-	b.red = red and not (fever_on and mercy_t > 0.0)      # one window: no red is fired while you blink
+	# one window: no red is fired while you blink (rule 9). It used to turn the red into a graftable bullet that still wore red art
+	# (polish pass, Dec 30): now it is simply not fired
+	if red and fever_on and mercy_t > 0.0: return null
+	b.red = red
 	if shot_f != null and boss != null:
 		var bo := Vector2(x - boss.x, y - boss.y)
 		var dbg: Callable = boss.d.get("dbg", Callable())
