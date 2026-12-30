@@ -4136,6 +4136,18 @@ func _run_fixtures() -> void:
 	in_release = false
 	for i in 4: sim(STEP)
 	_check("the release press that picks GO ON throws nothing (10 plates kept: %d), the next tap throws (%d left)" % [kept, plate_count()], kept == 10 and plate_count() < 10)
+	# SHEAR's Focus blade reaches its whole length 0.14 s after it comes up, also where nothing is drawn (the bot)
+	_reset()
+	weapons.set_idx(3)
+	for i in 30: add_plate(pos.x - 30.0, pos.y)
+	in_focus = true
+	for i in 60: sim(STEP)
+	var reach: float = weapons._sword_reach(weapons.tier())
+	in_focus = false
+	for i in 2: sim(STEP)
+	_check("SHEAR's Focus blade is at its whole reach half a second in (%.0f of %.0f px)" % [reach, weapons._sword_len(3)], absf(reach - weapons._sword_len(3)) < 0.01)
+	weapons.set_idx(0)
+	_reset()
 	print("FIXTURES %s (%d failed)" % ["OK" if _fails == 0 else "FAILED", _fails])
 
 # ---------------------------------------------------------------- drawing
