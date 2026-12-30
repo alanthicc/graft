@@ -60,7 +60,7 @@ func _river(st, s: Dictionary) -> void:
 		var f = g.new_foe(st.DIVER_KEY, 180.0 + side * 22.0, -60.0, 1100.0, 1500)
 		f.banked = true
 		f.boxes = [Vector3(0, 6, 15)]
-		f.d = {"shot": true, "nodrop": true, "n": 0}
+		f.d = {"shot": true, "n": 0}
 		f.upd = func(e, dt):
 			var u: float = g.t - s.t0
 			var x: float = _river_x(u) + side * 22.0
@@ -86,7 +86,7 @@ func _ring(st, s: Dictionary, n: int, r: float, way: float) -> void:
 		var f = g.new_foe(st.DIVER_KEY, 180.0 + cos(a0) * 420.0, -120.0, 22.0, 200)
 		f.banked = true
 		f.boxes = [Vector3(0, 0, 15)]
-		f.d = {"shot": true, "nodrop": true}
+		f.d = {"shot": true}
 		s.ships.append(f)
 		f.upd = func(e, dt):
 			var k := 1.0 - pow(1.0 - minf(1.0, e.t / 0.75), 3.0)

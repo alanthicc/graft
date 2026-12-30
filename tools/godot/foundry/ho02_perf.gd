@@ -29,7 +29,7 @@ func bot_step() -> void:
 func snapshot() -> Dictionary:
 	return {"t":g.t,"stage_t":g.stage.stage_t,"section":g.stage.section,"boss":g.song_boss,
 		"shots":g.shots.size(),"parts":g.parts.size(),"lasers":g.lasers.size(),"foes":g.foes.size(),
-		"bolts":g.bolts.size(),"medals":g.medals.size(),"score":g.score,"ships":g.lives}
+		"bolts":g.bolts.size(),"score":g.score,"ships":g.lives}
 
 func finish() -> void:
 	g.queue_free()

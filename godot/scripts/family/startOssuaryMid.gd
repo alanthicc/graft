@@ -586,7 +586,6 @@ func _dying(dt: float) -> void:
 		g.shake = maxf(g.shake, 1.2)
 		g.dim = 0.0
 		st.later(1.0, func(): g.radio.say("ossuary_down", 6.0))
-		g.drop_medals(e.x, e.y, 22, 170.0)   # the bounty: 22 medals burst from the wreck
 		if g.slice:                       # the short test build ends here, with the real victory
 			st.over = true
 			g.start_victory(e.x, e.y, fight_t)

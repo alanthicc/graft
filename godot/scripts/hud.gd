@@ -437,7 +437,6 @@ func _tall() -> void:
 	var sw := _swell() * 6.0
 	_box(416, 80 - sw / 2.0, 282, 28 + sw, Color(INK, a))
 	_cells(420, 84 - sw / 2.0, 270, 20 + sw, 24, g.heat, Color(RED, a), Color(0.23, 0.10, 0.12, a), P, heat_l, Color(0.62, 0.42, 0.40, a))
-	if not g.fever_on: _txt(big, "Medal " + commas(g.pickups.BUD_V[g.medal_lv]), 694, 146, 32, Color(GOLD, a), 2, 3.5)
 	if g.continues > 0: _txt(lab, "Continues %d" % g.continues, 694, 146, 18, P, 2, 3.0)
 	# the plates along the bottom edge, broken where the gun grows a level
 	var b := low_a
@@ -567,11 +566,7 @@ func _left(edge: float, w: float, e: float) -> void:
 		_box(x - 300, 712, 300, 7, INK)
 		var low: bool = g.chain > 0 and g.chain_t < 2.0 and int(g.t * 8.0) % 2 == 0
 		_box(x - 300.0 * u, 709 if low else 712, 300.0 * u, 13 if low else 7, Color.WHITE if low else PAPER)
-	if not g.fever_on:
-		_txt(lab, "Next medal", x, 846, 25, PAPER, 2)
-		_num(commas(g.pickups.BUD_V[g.medal_lv]), x, 940, 86, GOLD, 2)
-	else:
-		for i in 3: _txt(jp, "高軌道"[i], x, 838 + i * 65, 66, RED, 2)      # "high orbit", the way the covers carry their titles
+	for i in 3: _txt(jp, "高軌道"[i], x, 838 + i * 65, 66, RED, 2)      # "high orbit", the way the covers carry their titles
 	if g.continues > 0: _txt(lab, "Continues %d" % g.continues, -w + 48.0, 1036, 22, Color(PAPER, 0.7))
 	_grain(Rect2(0, 0, edge, 1080.0 * k), Color(1, 1, 1, 0.05))
 

@@ -973,7 +973,7 @@ func shell_open(tt: float) -> float:
 
 # Each half is a part of its own (Pat, Dec 12: "platelets that ablate off, broken along the seams of the shell. Like
 # little puzzle pieces"): as a half is hurt its 15 plates come off lowest first, baring the muscle; shot off, the rest
-# go at once and that side's two bared orbs fire aimed rice pairs. Halves: 20 hp, 500 points, 6 medals, r22 at
+# go at once and that side's two bared orbs fire aimed rice pairs. Halves: 20 hp, 500 points, r22 at
 # (+/-44, -2) riding the slide. Under the halves, four energy channels fill with amber light from the orbs to the
 # muzzle as it opens (Pat: "a glow that fills the line to the cannon"). Kagura builds on this with halves off.
 const SHELL_ORBS := {"L": [Vector2(46, 28), Vector2(47, 46)], "R": [Vector2(84, 28), Vector2(83, 46)]}
@@ -1091,7 +1091,6 @@ func shell(x: float, o: Dictionary):
 			f.d["half_" + sd] = h
 			h.touch = false
 			h.draw_kind = "none"
-			h.buds = 6
 			h.boxes = [Vector3(0, 0, 22)]
 			h.d = {"side": sd}
 			h.upd = func(q, _dt):
@@ -1197,16 +1196,14 @@ func _shell_light(e, c: Vector2, key: String) -> void:
 
 # supply pod (Pat note18 Dec 19: the Vault is deleted, pods stay and some contain graft cores and some may not):
 # falls slowly, never shoots, you fly over it; shoot it open. What is inside is authored in the timeline, never
-# rolled: "drop" is "core" (a graft core), "medals" (a burst of 14), or "empty" (nothing but the burst of shell).
-# The old "core": true spelling still reads as a core pod. Claude owns the gold-seam tell on core pods; medal and
-# empty pods stay a surprise. The seed pod above is an enemy and keeps its own small burst (note20) — not this.
+# rolled: "drop" is "core" (a graft core); anything else ("medals", from before the medals went, or "empty") holds
+# nothing but the burst of shell. The old "core": true spelling still reads as a core pod. Claude owns the gold-seam
+# tell on core pods; the others stay a surprise. The seed pod above is an enemy and keeps its own small burst (note20) — not this.
 func supply_pod(x: float, o: Dictionary):
 	var drop: String = str(o.get("drop", "core" if o.get("core", false) else "medals"))
 	var f = g.new_foe("st_pod0", x, -34.0, 30.0, 800)
 	f.cache = true
 	f.touch = false
-	f.buds = 14 if drop == "medals" else 0
-	f.bud_spd = 170.0
 	f.scale = 1.3
 	f.boxes = [Vector3(-15, 0, 12), Vector3(0, 0, 12), Vector3(15, 0, 12)]
 	f.d = {"core": drop == "core", "drop": drop, "bounty": str(o.get("bounty", ""))}   # the 68 s edge pod carries SUPPLY RUN

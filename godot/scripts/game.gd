@@ -215,8 +215,6 @@ class Foe:
 	var tag: String = ""                # a name the timeline gates look for ("warden")
 	var svx: float = 0.0
 	var value: int = 100
-	var buds: int = -1                  # medals it sheds when shot down (-1: by kind, see damage())
-	var bud_spd: float = 0.0            # how hard they burst out (0: the usual 110)
 	var dead: bool = false
 	var gone: bool = false
 
@@ -279,13 +277,11 @@ var perf_at_start := false
 var wisps := []
 const WISP_T := 0.6
 var perf                               # scripts/perf.gd: the F10 frame-time readout (HO-02), watches only
-var pickups                            # scripts/pickups.gd: coins, graft cores, star medals (HO-09)
+var pickups                            # scripts/pickups.gd: coins and graft cores (HO-09)
 var coins: Array:
 	get: return pickups.coins
 var cores: Array:
 	get: return pickups.cores
-var medals: Array:
-	get: return pickups.medals
 # named boss attacks with a no-hit bonus (web build 10i-boss-attacks.js, Dec 1; restored by note 23, agreed Dec 19):
 # a boss script names the attack under way in boss.d.atk; its bonus starts at boss.d.atk_full and wears down to 40%
 # over ATK_PAR seconds; a lost ship during it loses the bonus; a clean attack pays when the boss moves on.
@@ -305,8 +301,6 @@ var shot_marks: Array = []              # [offset from the boss, angle, time]
 var route_f: FileAccess = null          # --routedump=PATH: test only, every hazard each step of a named attack (tools/agent/route_probe.py)
 var route_hits := {}                    # god mode: hits the bot would have taken, per named attack
 var popups: Array = []                 # floating score numbers: [x, y, text, colour, age] (Muse review Dec 19: scoring illegible)
-var medal_lv := 0                      # catches in a row, 0..10: the next medal pays BUD_V[medal_lv]
-var mrng := RandomNumberGenerator.new() # medals draw on their own dice so the stage's own stream stays as it was
 var stage
 var bg
 var sfx
@@ -319,7 +313,6 @@ var hush_song := false   # no song at all: the near silence between the one desp
 var song_boss := false   # the end boss's song plays from its entrance through its death, until the tally
 var stats := {"grafts": 0, "wipes": 0, "red_grazes": 0, "releases": 0, "plates_thrown": 0, "deaths": 0, "kills": 0,
 	"broken": 0, "shots_peak": 0, "overgrowths": 0,
-	"medals": 0, "medal_score": 0, "medal_best": 0,
 	"chain_best": 0, "gold": 0, "forms": 0, "rel_best": 0}   # for the stage grade and tally (Pat Dec 21, from the HTML)
 var cap_shots := 0                     # enemy bullets refused at BULLET_CAP (HO-02 telemetry, printed by the bot)
 var cap_parts := 0                     # effect pieces refused at PART_CAP
@@ -952,7 +945,6 @@ func _ready() -> void:
 		elif a == "--menu=bounties": menus.open_bounties("title")
 	rng.seed = seed
 	run_seed = seed
-	mrng.seed = seed * 7919 + 1789
 	if "--show" in args: start_show()
 	for a in args:
 		if a.begins_with("--scene="):
@@ -987,9 +979,9 @@ func _ready() -> void:
 		if econ != null: print("ECON " + JSON.stringify(_econ_report()))
 		if fever_on: print("MERCY window=%.1f one=%d quick_deaths=%d" % [float(FV.mercy), 1, int(stats.get("quick_deaths", 0))])
 		if fever_on: print("ONE RULE best_clear=%d best_clear_pay=%d share=%.0f%% ships_won=%d" % [int(stats.get("clear_best", 0)), int(stats.get("clear_pay", 0)), 100.0 * int(stats.get("clear_pay", 0)) / maxf(1.0, score), extra_i])
-		print("HIGH ORBIT BOT seed=%d secs=%.0f score=%d deaths=%d grafts=%d red_grazes=%d releases=%d thrown=%d kills=%d broken=%d peak_bullets=%d medals=%d/%d best=%d sim_step_us=%.1f peak_parts=%d cap_drops=%d/%d" % [
+		print("HIGH ORBIT BOT seed=%d secs=%.0f score=%d deaths=%d grafts=%d red_grazes=%d releases=%d thrown=%d kills=%d broken=%d peak_bullets=%d medals=0/0 best=0 sim_step_us=%.1f peak_parts=%d cap_drops=%d/%d" % [
 			seed, secs, score, stats.deaths, stats.grafts, stats.red_grazes, stats.releases, stats.plates_thrown,
-			stats.kills, stats.broken, stats.shots_peak, stats.medals, stats.medal_score, stats.medal_best, us, peak_parts, cap_shots, cap_parts])
+			stats.kills, stats.broken, stats.shots_peak, us, peak_parts, cap_shots, cap_parts])
 		print("HIGH ORBIT STAGE t=%.1f events=%d/%d section=%s skipped=%s" % [stage.stage_t, stage.ev_i, stage.events.size(), stage.section, stage.skipped])
 		if not blasts.missing.is_empty(): print("HIGH ORBIT BLASTS missing=%s" % ",".join(blasts.missing.keys()))      # docs/explosions.md
 		if pilot != null: print(pilot.report())
@@ -1301,7 +1293,6 @@ func sim(dt: float) -> void:
 	energy.tick(dt)
 	_tick_og(dt)
 	_tick_cores(dt)
-	_tick_medals(dt)
 	_tick_coins(dt)
 	if marks != null: marks.tick(dt)
 	_tick_score(dt)
@@ -1430,7 +1421,7 @@ var extra_i := 0
 var extra_last := -99.0                # when the last ship was announced
 var ship_t := 0.0
 
-# a paid number that floats up off what paid it (heavies, wipes, medals), so the score reads as you earn it
+# a paid number that floats up off what paid it (heavies, wipes, throws), so the score reads as you earn it
 const POP_LIFE := 0.8
 
 # FEVER (Pat, Dec 23 8:42 PM: "change Infection to Fever going forward ... Your fever grows during the heat of battle"). It is the bar, the
@@ -2568,13 +2559,8 @@ func damage(f: Foe, d: float) -> void:
 			if f.form.k >= f.form.n:
 				var wp := add_score(f.form.n * f.form.per * chain_mult()) if not fever_on else 0   # the whole formation fell: wipe bonus
 				stats.wipes += 1
-				var wn := mini(6, 2 + (int(f.form.n) >> 1))
 				if fever_on and _hv != null: _hv.paid += wp      # the throw's number counts the wipe it made
-				if not fever_on: drop_medals(f.x, f.y, wn)   # and it pays its medals (none in the Fever game)
 				if not fever_on: popup(f.x - 40.0, f.y - 16.0, "WIPE " + str(wp), C_GOLD)
-		if f != boss:   # a boss sheds its 22 when it finally comes apart (its family file)
-			var nb := _buds_of(f)
-			if not fever_on: drop_medals(f.x, f.y, nb, f.bud_spd if f.bud_spd > 0.0 else 110.0)
 		if not fever_on: heat = minf(1.0, heat + 0.002)
 		# point blank drops slow pink seeds to graft
 		var drops := 3 if dist < 48.0 else (2 if dist < 80.0 else 0)
@@ -2587,13 +2573,6 @@ var kill_pop = null
 var kill_sum := 0
 var kill_at := -9.0
 var kill_p := Vector2.ZERO
-
-# how many medals a kill is worth (a boss sheds its own when it comes apart)
-func _buds_of(f: Foe) -> int:
-	if (show != null and not f.big) or f.d.get("nodrop", false): return 0      # the showpiece keeps its screen clean
-	if f.buds >= 0: return f.buds
-	# formation popcorn drops none of its own (the wipe pays); a boss part 6, a heavy 4, a loner 1
-	return 0 if f.form != null and not f.big else (6 if f.big and f.parent != null else (4 if f.big else 1))
 
 var sim_n := 0
 func _tick_shots(dt: float) -> void:
@@ -2913,14 +2892,10 @@ func clear_shots() -> void:
 # ---------------------------------------------------------------- pickups (scripts/pickups.gd, HO-09)
 const COIN_CAP := 600
 func drop_core(x: float, y: float) -> void: pickups.drop_core(x, y)
-func drop_medals(x: float, y: float, n: int, spd: float = 110.0) -> void: pickups.drop_medals(x, y, n, spd)
-func medal_tier(lv: int) -> int: return pickups.medal_tier(lv)
 func _tick_coins(dt: float) -> void: pickups._tick_coins(dt)
 func _draw_coins() -> void: pickups._draw_coins()
 func _tick_cores(dt: float) -> void: pickups._tick_cores(dt)
 func _draw_cores() -> void: pickups._draw_cores()
-func _tick_medals(dt: float) -> void: pickups._tick_medals(dt)
-func _draw_medals() -> void: pickups._draw_medals()
 
 
 var fxr := RandomNumberGenerator.new()   # effects only, so a splash never moves the gameplay dice
@@ -3251,9 +3226,9 @@ func _econ_rules() -> void:
 		if plate_count() < 36: break
 	_check("economy: a red breaks plates and the number waits (%d plates, x%.2f, climb %.3f)" % [plate_count(), fever_mult(), dare], plate_count() < 36 and absf(dare - 3.0) < 0.001)
 	shots.clear(); dare = 0.0
-	# everything pays the number on screen, and nothing secret: no medal points
-	fill.call(36); var p1 := fv_pay(); var s0 := score; pickups.drop_medals(100.0, 100.0, 2); var md := score - s0
-	_check("economy: a payment is worth the number on screen (x%.1f), medals pay nothing (%d)" % [p1, md], absf(p1 - fever_mult()) < 0.001 and md == 0)
+	# everything pays the number on screen
+	fill.call(36); var p1 := fv_pay()
+	_check("economy: a payment is worth the number on screen (x%.1f)" % p1, absf(p1 - fever_mult()) < 0.001)
 	# extra ships at 5M, 20M and 30M, and no more
 	_reset(); score = 0; extra_i = 0; extra_last = -99.0; var lv := lives
 	var won := []
@@ -3270,7 +3245,7 @@ func _reset() -> void:
 	mercy_t = 0.0; kill_pop = null; kill_at = -9.0
 	shots.clear(); foes.clear(); bolts.clear(); shards.clear(); lasers.clear(); parts.clear(); cores.clear()
 	if blasts != null: blasts.clear()
-	medals.clear(); coins.clear(); pickups.coin_n = 0; medal_lv = 0; mrng.seed = 1789; popups.clear(); fire_hold = 0.0; atk = {}; atk_done = {}; atk_log = []; rec_t = -1.0; _boss_seen = null; _boss_paid = false; last_boss_bonus = 0
+	coins.clear(); pickups.coin_n = 0; popups.clear(); fire_hold = 0.0; atk = {}; atk_done = {}; atk_log = []; rec_t = -1.0; _boss_seen = null; _boss_paid = false; last_boss_bonus = 0
 	hunter.reset()
 	hunter_death.clear()
 	if marks != null: marks.clear()
@@ -3525,10 +3500,6 @@ func _run_fixtures() -> void:
 	for i in 160: sim(STEP)
 	pr.append(36 - plate_count())
 	_check("Fever: a full shell is sated, a ring spares red, Overgrowth takes all, a blade takes three (%s)" % [pr], pr == [1, 1, 0, 3])
-	# no medals: the same points at once, nothing on the screen
-	_reset(); var paid0: float = score
-	drop_medals(180.0, 200.0, 4)
-	_check("Fever: medals pay nothing and drop nothing (Pat, Dec 28)", medals.is_empty() and int(score - paid0) == 0)
 	# and each event credits once: a formation wiped by a sick throw, a boss part, a boss coming apart (its 22 never took the sick bonus)
 	var close_n := []
 	for far in [30.0, 200.0]:
@@ -3540,28 +3511,22 @@ func _run_fixtures() -> void:
 		close_n.append(snappedf(hit_at, 0.05))
 	_check("Fever: a dart fired in your face takes 0.4 s or more to hurt, one from afar is as it was (%s)" % [close_n], close_n[0] >= 0.4 and close_n[0] < 0.7 and close_n[1] > 0.6 and close_n[1] < 0.85)
 	var ev := []
-	for kind in ["wipe", "part", "boss"]:
-		_reset(); heat = 1.0; _hv = _hv_new(0) if kind != "boss" else null
+	for kind in ["wipe", "part"]:
+		_reset(); heat = 1.0; _hv = _hv_new(0)
 		var s2: int = int(score)
-		var m2: int = stats.medal_score
-		var units := 22
-		if kind == "boss": drop_medals(180.0, 200.0, 22, 170.0)
-		elif kind == "wipe":
+		if kind == "wipe":
 			var fm := {"k": 0, "n": 4, "per": 100}
 			for i in 4:
 				var pf := new_foe("bio_seed", 120.0 + i * 30.0, 150.0, 1.0, 100)
 				pf.form = fm; damage(pf, 5.0)
-			units = 4
 		else:
 			var hull := new_foe("bio_seed", 180.0, 120.0, 50.0, 100)
 			var part := new_foe("bio_seed", 180.0, 150.0, 1.0, 100)
 			part.big = true; part.parent = hull; damage(part, 5.0)
-			units = 6
-		var whole: bool = _hv == null or int(_hv.paid) == int(score) - s2      # the throw's number is all of the score, once
-		ev.append([kind, int(stats.medal_score) - m2 == 0, whole, medals.is_empty()])
+		ev.append([kind, int(_hv.paid) == int(score) - s2])      # the throw's number is all of the score, once
 		_hv = null
 	_reset()
-	_check("Fever: a sick wipe, a boss part and a boss each bank once, and the throw's number is the whole of it (%s)" % [ev], ev.all(func(e): return e[1] and e[2] and e[3]))
+	_check("Fever: a sick wipe and a boss part each bank once, and the throw's number is the whole of it (%s)" % [ev], ev.all(func(e): return e[1]))
 	# a tapped plate never pays for itself
 	_reset(); add_plate(pos.x - 30.0, pos.y); heat = 1.0
 	for i in 8: fire(pos.x - 16.0 + i * 4.0, pos.y - 45.0, -PI / 2.0, 1.0, false, 0)
@@ -4523,7 +4488,6 @@ func _draw() -> void:
 	hunter.draw_rags()
 	_draw_rings()
 	_draw_cores()
-	_draw_medals()
 	_draw_coins()
 	weapons.draw_bolts()
 	if marks != null: marks.draw()            # target marks sit with the player's shots, under enemy bullets

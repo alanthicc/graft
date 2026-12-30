@@ -50,7 +50,7 @@ static func run(g, check: Callable) -> void:
 	check.call("bounty: tagged supply pod shot open earns SUPPLY RUN", pod.dead and b.has("b2_pod"))
 	check.call("bounty: a star is met once, however often poll runs", b.fresh.count("b2_pod") == 1)
 
-	# the other pods must not pay: plain medals pod and core pod, both shot open
+	# the other pods must not pay: a plain pod and a core pod, both shot open
 	b = _fresh(g)
 	pod = _shoot_pod(g, {})
 	check.call("bounty: untagged supply pod shot open pays nothing", pod.dead and not b.has("b2_pod"))

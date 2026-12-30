@@ -24,8 +24,6 @@ func spawn(st, a: Array) -> void:
 	f.heavy = 1.0
 	f.hold = LIFE
 	f.tag = "kagura"
-	f.buds = 14
-	f.bud_spd = 170.0
 	f.boxes = [Vector3(0, 0, 54), Vector3(0, 52, 26), Vector3(-63, -8, 30), Vector3(63, -8, 30)]
 	f.draw_kind = ""
 	var ty: float = o.get("ty", 120.0)

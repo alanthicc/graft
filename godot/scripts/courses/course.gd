@@ -196,7 +196,6 @@ func finish(x: float, y: float, fight: float = 60.0) -> void:
 	g.clear_shots()
 	g.explode(x, y, 3.0)
 	st.later(0.02, func(): g.boss = null)      # a step later, or the kill is paid as an ordinary one
-	g.drop_medals(x, y, 22, 170.0)
 	st.over = true
 	if g.mode == "bot": print("COURSE %s CLEAR t=%.1f deaths=%d" % [name, g.t, g.stats.deaths])
 	g.start_victory(x, y, fight)

@@ -13,7 +13,7 @@ const LONG := ["bio_alarm", "bio_groan"]   # long one-off cues (3.4 s, 2.6 s): t
 const FILES := ["sx_armor_deflect.mp3", "sx_big_enemy.mp3", "sx_enemy_hit.mp3", "sx_graft.mp3", "sx_graze.mp3",
 	"sx_guardian_death.mp3", "sx_gun.mp3", "sx_plate_break.mp3", "sx_release.mp3", "sx_ship_destroyed.mp3",
 	"sx_small_kill.mp3", "bio_snap.wav", "bio_snap_big.wav", "bio_tear.wav", "bio_shear.wav", "bio_groan.wav",
-	"bio_medal0.wav", "bio_medal1.wav", "bio_medal2.wav", "bio_coin.wav", "bio_cancel.wav",
+	"bio_medal0.wav", "bio_medal2.wav", "bio_coin.wav", "bio_cancel.wav",
 	"bio_blip_wren.wav", "bio_blip_maro.wav", "bio_fold_in.wav", "bio_fold_out.wav",
 	"bio_laser_charge.wav", "bio_laser_fire.wav", "bio_alarm.wav",
 	"end_room.wav",                   # the ending: a low rumble round them (tools/godot/ending_art.py)

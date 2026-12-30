@@ -1,14 +1,12 @@
 extends RefCounted
 # HO-09 (#17): the pickups, moved out of game.gd unchanged (Dec 19, Pat "Move the pickups"): gold coins from wiped
-# bullets, graft cores, star medals. game.gd keeps one-line forwards with the old names (g.drop_core, g.drop_medals,
-# g.coins, g.cores, g.medals ...); medal_lv, the medal dice (mrng) and the stage dice (rng) stay on the game, so every
-# test run draws the same numbers in the same order.
+# bullets and graft cores. game.gd keeps one-line forwards with the old names (g.drop_core, g.coins, g.cores ...);
+# the stage dice (rng) stay on the game, so every test run draws the same numbers in the same order.
+# The star medals were removed with the old non-Fever rules (Pat, Dec 28: "remove it"; Dec 29 "Do all four").
 var g
 var coins: Array = []
 var coin_n := 0                        # coins paid in this pour: the tick climbs with it
 var cores: Array = []                  # graft cores dropped by vaults and core pods (pickup gold)
-var medals: Array = []                 # star medals (buds in the HTML): the risky half of the score
-var reset_cue_at := -10.0              # last MEDALS RESET cue (game time): one consolidated cue, never a stack
 
 func _init(game) -> void:
 	g = game
@@ -117,9 +115,9 @@ func _catch_core(c: Dictionary) -> void:
 	for i in CORE_GIFT:
 		if not g.add_plate(c.x, c.y, false): break
 		n += 1
-	if g.fever_on: g._graft_heat(n, false, true)      # a core's plates are a step each, like any other
+	g._graft_heat(n, false, true)      # a core's plates are a step each, like any other
 	# a core is its plates (Dec 28): the ones a full shell can't take climb the number, as grazes do; no hidden points
-	if g.fever_on and g.plate_count() >= 36 and n < CORE_GIFT: g._dare_add(float(CORE_GIFT - n) * g.FV.dare_max / 36.0)
+	if g.plate_count() >= 36 and n < CORE_GIFT: g._dare_add(float(CORE_GIFT - n) * g.FV.dare_max / 36.0)
 	g._ec("cores"); g._ec("core_plates", n)
 	g.spark(c.x, c.y, 20, CORE_GOLD, 200.0)
 	g.spark(g.pos.x, g.pos.y, 12, Color8(255, 215, 154), 160.0)
@@ -141,107 +139,3 @@ func _draw_cores() -> void:
 		# drawn 2x, a whole-pixel scale (Pat's play note, Dec 19: "too small compared to the medals")
 		g._spr(k, p, 2.0)
 		g._spr(k + "_glow", p, 2.0, Color(1, 1, 1, 0.45 + 0.3 * pulse))
-
-# ---------------------------------------------------------------- star medals
-# (HTML 08c-buds.js) Shot-down heavies, wiped formations, pods, the vault and the bosses shed star medals on ribbons
-# that burst out, then drift down swaying. Fly within 54 and they pull in; each catch pays more than the last
-# (BUD_V, 50 up to 2000, no chain multiplier); let one fall off the bottom and the climb starts over at 50. The metal
-# is set when a medal drops: bronze, silver from the 5th catch in a row, gold from the 9th. Gold rims and white
-# corner brackets: pickup language. No "MEDAL LOST" popup (no text during fights).
-const BUD_V := [50, 100, 150, 200, 300, 400, 600, 800, 1000, 1500, 2000]
-const MEDAL_FACE := [Color8(240, 138, 60), Color8(228, 237, 246), Color8(255, 204, 34)]
-const MEDAL_SPIN := 16
-
-func medal_tier(lv: int) -> int: return 2 if lv >= 8 else (1 if lv >= 4 else 0)
-
-func drop_medals(x: float, y: float, n: int, spd: float = 110.0) -> void:
-	if g.fever_on: return      # no medals in the Fever game (Pat, Dec 28: "remove it")
-	g.stats["medals_out"] = int(g.stats.get("medals_out", 0)) + n
-	for i in n:
-		var a = g.mrng.randf_range(-PI * 0.95, -PI * 0.05)
-		var s = g.mrng.randf_range(40.0, spd) if n > 1 else g.mrng.randf_range(10.0, 40.0)
-		medals.append({"x": x + g.mrng.randf_range(-6, 6), "y": y + g.mrng.randf_range(-6, 6), "vx": cos(a) * s,
-			"vy": sin(a) * s, "t": g.mrng.randf_range(0, 6), "r": g.mrng.randf_range(0, TAU), "pull": 0.0,
-			"tier": medal_tier(g.medal_lv)})
-
-func _tick_medals(dt: float) -> void:
-	if medals.is_empty(): return
-	var home: bool = g.clear_t >= 0.0          # the stage is won: every medal left flies home
-	g.stats["medals_live"] = maxi(int(g.stats.get("medals_live", 0)), medals.size())
-	var keep := []
-	for b in medals:
-		b.t += dt
-		b.r += dt * 1.6
-		var dv: Vector2 = Vector2(g.pos.x - b.x, g.pos.y - b.y)
-		var d := maxf(1.0, dv.length())
-		if home or (g.alive and d < BUD_MAG + (30.0 if b.pull > 0.0 else 0.0)):
-			b.pull = minf(1.0, b.pull + dt * 3.0)
-			var acc: float = (900.0 if home else 700.0) * (0.4 + b.pull)
-			b.vx += dv.x / d * acc * dt
-			b.vy += dv.y / d * acc * dt
-			b.vx *= 1.0 - dt * 3.0
-			b.vy *= 1.0 - dt * 3.0
-			if d < BUD_GET and (g.alive or home):
-				_catch_medal(b)
-				continue
-		else:
-			b.pull = 0.0
-			b.vx += (sin(b.t * 2.1) * 14.0 - b.vx) * minf(1.0, dt * 2.0)
-			b.vy += (BUD_FALL - b.vy) * minf(1.0, dt * 1.6)
-		b.x += b.vx * dt
-		b.y += b.vy * dt
-		if b.x < 6.0:
-			b.x = 6.0
-			b.vx = absf(b.vx)
-		elif b.x > g.W - 6.0:
-			b.x = g.W - 6.0
-			b.vx = -absf(b.vx)
-		if b.y > g.H + 10.0:
-			# One consolidated cue (Dec 19 director review): a fast refill-and-lose loop used to stack
-			# MEDALS RESET popups near the ship. Show it once under the MEDAL HUD line (top-right, away from
-		# the ship at centre-bottom), then stay quiet for 4 s;
-			# the reset itself still happens every time a medal is lost.
-			# (Claude review: t restarts on a new run, so a cue time from the last run must not mute this one; and the
-			# x is the view's, which pans with the ship; y 88 rises to 70, below the attack row)
-			if g.medal_lv >= 2 and (g.t - reset_cue_at > 4.0 or g.t < reset_cue_at):
-				reset_cue_at = g.t
-				g.popup(g.pan + g.W - 88.0, 88.0, "MEDALS RESET", Color8(0xff, 0x80, 0x80))
-			g.stats["medals_lost"] = int(g.stats.get("medals_lost", 0)) + 1
-			g.medal_lv = 0                    # one lost: the climb starts over
-			continue
-		keep.append(b)
-	medals = keep
-
-func _catch_medal(b: Dictionary) -> void:
-	var v := int(BUD_V[g.medal_lv] * float(b.get("k", 1.0)))
-	var s0 = g.score
-	g.popup(b.x - 40.0, b.y - 8.0, str(g.add_score(v)), MEDAL_FACE[b.tier])
-	g.stats.medals += 1
-	g.stats.medal_score += g.score - s0
-	g.sfx.play("bio_medal%d" % b.tier, 0.95, 0.02, pow(2.0, minf(10, g.medal_lv) / 36.0), 40)
-	for i in 5:
-		var a = g.mrng.randf() * TAU
-		g.part(b.x, b.y, cos(a) * 60.0, sin(a) * 60.0, 0.25, 1.0, "spark", MEDAL_FACE[b.tier])
-	g.medal_lv = mini(BUD_V.size() - 1, g.medal_lv + 1)
-	g.stats.medal_best = maxi(g.stats.medal_best, g.medal_lv)
-
-func _draw_medals() -> void:
-	var ink := Color8(12, 14, 18)
-	for b in medals:
-		var p := Vector2(b.x, b.y)
-		# white corner brackets breathe round it over a dark rim, like the core: pickup language, not a bullet
-		var pulse := 0.75 + 0.25 * sin(b.t * 7.0)
-		var q := roundf(12.0 + 1.2 * pulse)
-		var al := 0.55 + 0.35 * pulse
-		for sx in [-1.0, 1.0]:
-			for sy in [-1.0, 1.0]:
-				var o := (p + Vector2(sx * q, sy * q)).round()
-				g.draw_rect(Rect2(o.x - (3.0 if sx > 0 else 0.0) - 1.0, o.y - 1.0, 6, 3), Color(ink, al))
-				g.draw_rect(Rect2(o.x - 1.0, o.y - (3.0 if sy > 0 else 0.0) - 1.0, 3, 6), Color(ink, al))
-		for sx in [-1.0, 1.0]:
-			for sy in [-1.0, 1.0]:
-				var o := (p + Vector2(sx * q, sy * q)).round()
-				g.draw_rect(Rect2(o.x - (3.0 if sx > 0 else 0.0), o.y, 4, 1), Color(1, 1, 1, al))
-				g.draw_rect(Rect2(o.x, o.y - (3.0 if sy > 0 else 0.0), 1, 4), Color(1, 1, 1, al))
-		var k := posmod(int(floor(b.r * 1.8 / TAU * MEDAL_SPIN)), MEDAL_SPIN)
-		g._spr("bm_%d_%d" % [b.tier, k], p)
