@@ -59,13 +59,18 @@ func tick(dt: float, F: Array) -> void:
 			pen.spiral("s", F[1], 8 + lv / 2, 80.0, w, 0.115)
 			pen.ribbons("l", dt, F[0], 3, 0.33, 92.0, 0.18, 0.12, 4.3, 10, 7)
 			pen.ribbons("r", dt, F[2], 3, 0.33, 92.0, -0.18, 0.12, 4.3, 10, 7)
-			pen.seeds("sd", F[1], 9 + lv / 2, 66.0, -w * 0.8, 0.13 if f > 0.4 else 0.11)
+			pen.seeds("sd", F[1], 9 + lv / 2, 66.0, -w * 0.8, 0.13 if f > 0.4 else 0.11, 0 if calm else clampi(pen.ladder() - 3, 0, 3))
 			if not calm: _cross(F[1])
 
 # one link of the backbone with its two ribs: one rigid drawing. It hangs on a line that sways, so the whole spine snakes as it falls
 func _link(m: Vector2, calm: bool) -> void:
 	n += 1
+	# a whole red pair every 4th link, as before. Up the ladder the links between get one red rib, the side swapping each time: every
+	# other link from x3, every one from x8. Graze the pink rib, take the red one's door
+	var L: int = pen.ladder()
 	var red: bool = n % 4 == 0 and not calm
+	var half: float = 0.0                  # -1 / 1: this side's rib alone is red
+	if not red and not calm and L >= 3 and (L >= 7 or n % 2 == 1): half = -1.0 if (n if L >= 7 else n / 2) % 2 == 0 else 1.0
 	var t0: float = pen.mt
 	var F := {"x": m.x, "y": m.y, "rot": 0.0, "k": 0.1, "at": -1, "t": 0.0, "step": Callable()}
 	var v := 80.0 * (1.0 + 0.2 * float(g.heat))
@@ -84,15 +89,16 @@ func _link(m: Vector2, calm: bool) -> void:
 		if n % 2 == 0 and not (os.live("TL" if sd < 0.0 else "TR") or os.live("BL" if sd < 0.0 else "BR")): continue
 		# the door is near the spine on one side and far out on the other, and swaps with every link
 		var door: float = 62.0 if (n % 2 == 0) == (sd > 0.0) else 142.0
+		var rr: bool = red or half == sd
 		var last = null
 		for i in 15:
 			var x := 26.0 + 14.5 * i
-			if absf(x - door) < (34.0 if red else 29.0):
+			if absf(x - door) < (34.0 if rr else 29.0):
 				last = null
 				continue
 			var q := x / 215.0
 			var o := Vector2(sd * x, -26.0 * sin(PI * minf(1.0, q * 1.3)) + 46.0 * q * q)
-			var b = g.fire(m.x, m.y, PI / 2.0, v, red, 30 if red else (20 if q < 0.6 else 21))
+			var b = g.fire(m.x, m.y, PI / 2.0, v, rr, 30 if rr else (20 if q < 0.6 else 21))
 			if b == null: continue
 			var sl := Vector2(sd, (-26.0 * PI * 1.3 / 215.0 * cos(PI * minf(1.0, q * 1.3)) if q < 0.77 else 0.0) + 92.0 * q / 215.0)
 			b.fig = F
@@ -102,7 +108,7 @@ func _link(m: Vector2, calm: bool) -> void:
 			b.face = b.ff
 			b.life = 14.0
 			b.seq = i
-			if red: continue
+			if rr: continue
 			b.wt = 0.95 - 0.55 * q
 			b.r = 4.2 if b.wt > 0.7 else 3.6
 			b.link = last
@@ -142,17 +148,30 @@ func _marrow(calm: bool) -> void:
 	b.on_pop = func(q):
 		g.spark(q.x, q.y, 14, Color8(255, 156, 200), 160.0)
 		if kind == 1:                        # three rings of round seeds, each slower and a third of a step round
+			# up the ladder the first, fastest ring carries red: every third seed from x5. The slow rings stay pink
+			var every: int = 0 if calm or pen.ladder() < 5 else 3
 			for r in 3:
-				for i in 18 + lv: g.fire(q.x, q.y, (i + r / 3.0) * TAU / (18 + lv), 88.0 - 20.0 * r, false, 0)
+				for i in 18 + lv:
+					var a: float = (i + r / 3.0) * TAU / (18 + lv)
+					if r == 0 and every > 0 and i % every == 0:
+						pen.sharp(q.x, q.y, a, 88.0)
+					else: g.fire(q.x, q.y, a, 88.0 - 20.0 * r, false, 0)
 			return
 		# a ring of ink with two doors, facing each other, and seeds riding inside it
 		var c := 26 + 2 * lv
 		var a0: float = n * 0.7
 		var last = null
+		var posts: int = clampi((pen.ladder() - 1) / 2, 0, 3) if not calm else 0      # red posts either side of both doors: one from x3, two from x5, three from x8
 		for i in c:
 			var a := a0 + i * TAU / c
-			if i % (c / 2) < 3:
+			var j: int = i % (c / 2)
+			if j < 3:
 				last = null
+				continue
+			if posts > 0 and (j < 3 + posts or j >= c / 2 - posts):
+				last = null
+				var rb = pen.sharp(q.x, q.y, a, 74.0)
+				if rb != null: rb.life = 12.0
 				continue
 			var s = g.fire(q.x, q.y, a, 74.0, false, 20)
 			if s == null: continue
