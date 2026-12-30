@@ -132,23 +132,6 @@
    "section": "HOOK"
   },
   {
-   "t": 10.6,
-   "gate": null,
-   "spawns": [
-    {
-     "dt": 0,
-     "fn": "supplyPod",
-     "args": [
-      64,
-      {
-       "drop": "medals"
-      }
-     ]
-    }
-   ],
-   "section": "HOOK"
-  },
-  {
    "t": 11.2,
    "gate": null,
    "spawns": [
@@ -647,7 +630,7 @@
       296,
       {
        "bounty": "b2_pod",
-       "drop": "empty"
+       "drop": "core"
       }
      ]
     }

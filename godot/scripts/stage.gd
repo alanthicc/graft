@@ -1192,11 +1192,11 @@ func _shell_light(e, c: Vector2, key: String) -> void:
 
 # supply pod (Pat note18 Dec 19: the Vault is deleted, pods stay and some contain graft cores and some may not):
 # falls slowly, never shoots, you fly over it; shoot it open. What is inside is authored in the timeline, never
-# rolled: "drop" is "core" (a graft core); anything else ("medals", from before the medals went, or "empty") holds
+# rolled: "drop" is "core" (a graft core); "empty" holds
 # nothing but the burst of shell. The old "core": true spelling still reads as a core pod. Claude owns the gold-seam
 # tell on core pods; the others stay a surprise. The seed pod above is an enemy and keeps its own small burst (note20) — not this.
 func supply_pod(x: float, o: Dictionary):
-	var drop: String = str(o.get("drop", "core" if o.get("core", false) else "medals"))
+	var drop: String = str(o.get("drop", "core" if o.get("core", false) else "empty"))
 	var f = g.new_foe("st_pod0", x, -34.0, 30.0, 800)
 	f.cache = true
 	f.touch = false
