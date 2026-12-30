@@ -158,6 +158,7 @@ class Shard:
 	var life: float = 2.6
 	var dmg: float = 4.0
 	var hv = null                       # the throw it belongs to (Harvest)
+	var home := false                   # always false now that thrown plates never come home; courses/lantern.gd still reads it
 
 class Laser:
 	# a beam from a point on its source: it warns (thin flicker), then burns for burn seconds. Pink beams graft
