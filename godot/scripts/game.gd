@@ -269,10 +269,6 @@ var vfx                                # scripts/vfx.gd: blasts, smoke, sparks, 
 var parts: Array:
 	get: return vfx.parts
 var perf_at_start := false
-# Pat's infection readability (Dec 21, looks only): a broken plate sends a small wine wisp into the INFECTION bar,
-# so the one thing that lowers infection is seen doing it (Muse: only on a real break).
-var wisps := []
-const WISP_T := 0.6
 var perf                               # scripts/perf.gd: the F10 frame-time readout (HO-02), watches only
 var pickups                            # scripts/pickups.gd: coins and graft cores (HO-09)
 var coins: Array:
@@ -1317,8 +1313,6 @@ func sim(dt: float) -> void:
 			# low heartbeat thump climbing, softer and lower dropping back; wine, never a reserved colour
 			if not radio.heart: sfx.play("tl_thud", 0.55 if heat_beat_up else 0.32, 0.02, 0.62 if heat_beat_up else 0.5, 400)
 		heat_band = band
-	for w in wisps: w.t += dt
-	wisps = wisps.filter(func(w): return w.t < WISP_T)
 	flash = maxf(0.0, flash - dt * 2.5)
 	stats.shots_peak = maxi(stats.shots_peak, shots.size())
 
@@ -1918,7 +1912,6 @@ func add_plate(bx: float, by: float, frenzy: bool = true) -> bool:
 	var step := minf(streak, 7) if not fever_on else (float(streak) if streak < 7 else minf(19.0, 7.0 + (streak - 7) * 0.5))   # Fever climbs on
 	if not shaving: sfx.play("sx_graft", 0.9, 0.03, pow(2.0, step / 12.0), 30)   # climbs the graze ladder, +7 semitones at most
 	graft_feel(bx, by)
-	if not fever_on and threads.size() < 24: threads.append([Vector2(bx, by), p.x, p.y, 0.0])
 	stats.grafts += 1
 	if frenzy: weapons.on_graft(bx, by)   # a graft wakes LEECH (a core's gift of plates does not)
 	bump_streak()
@@ -1958,20 +1951,6 @@ func graft_feel(bx: float, by: float) -> void:
 func _plate_snap(p: Vector2, ri: int = -1) -> void:
 	energy.seat(p, ri)
 
-func _draw_wisps() -> void:
-	# each wisp curves from its plate up into the bar's end; a short trail of whole art pixels in deep wine
-	var to := Vector2(W + 6.0, 112.0) if hud.wide else Vector2(210.0 + 137.0 * heat, 47.0)   # off to the panel, or the meter's end
-	for w in wisps:
-		var p0: Vector2 = w.p
-		var c1 := Vector2(lerpf(p0.x, to.x, 0.25) + w.s, minf(p0.y, to.y) + (p0.y - to.y) * 0.25)
-		for j in 4:
-			var u: float = clampf(w.t / WISP_T - j * 0.06, 0.0, 1.0)
-			var e := 1.0 - pow(1.0 - u, 2.2)
-			var q := p0.lerp(c1, e).lerp(c1.lerp(to, e), e)
-			var sz := 3.0 if j == 0 else 2.0
-			var a := (1.0 - j * 0.22) * minf(1.0, w.t * 12.0) * (1.0 - smoothstep(0.85, 1.0, u))
-			draw_rect(Rect2(q.round() - Vector2(sz, sz) / 2.0, Vector2(sz, sz)), Color(C_WINE.lightened(0.12 if j == 0 else 0.0), a))
-
 # the blade goes on through: the plates nearest the first go with it
 func _cut(b: Shot, n: int) -> void:
 	for k in n:
@@ -1992,36 +1971,16 @@ func break_plate(ri: int, si: int) -> void:
 	rings[ri][si] = null
 	sfx.play("sx_plate_break", 0.85, 0.06)
 	stats.broken += 1
-	if fever_on:      # sickness is what you carry: a plate lost takes its share with it, or a broken shell would stay sick for nothing
-		heat = maxf(0.0, heat - _cure_rate())
-		return
-	heat = maxf(0.0, heat - 0.01)
-	wisps.append({"p": slot_pos(ri, si), "t": 0.0, "s": (30.0 if si % 2 == 0 else -30.0)})
+	heat = maxf(0.0, heat - _cure_rate())      # sickness is what you carry: a plate lost takes its share with it, or a broken shell would stay sick for nothing
 
 # riding a stroke (Pat, Dec 22: "Grafting is the point of the game but im not happy with how it feels"): once the ink is
-# running into you the reach opens from 18 to 25 px, so you can stay on a bend instead of picking at dots, and each graft
-# is drawn: the bullet runs down a thread into its slot.
-var threads: Array = []                # [from, slot ring, slot, age]
-const THREAD_T := 0.16
+# running into you the reach opens by FV.reach (7 px), so you can stay on a bend instead of picking at dots.
 
 func ride() -> float:
 	return clampf((streak - 2) / 8.0, 0.0, 1.0) if streak_t > 0.0 else 0.0
 
 func graze_r() -> float:
 	return (GRAZE_R if not fever_on else lerpf(FV.reach0, FV.reach1, plate_count() / 36.0)) + (7.0 if not fever_on else float(FV.reach)) * ride()
-
-func _draw_threads(dt: float) -> void:
-	for q in threads: q[3] += dt
-	threads = threads.filter(func(q): return q[3] < THREAD_T)
-	for q in threads:
-		var u: float = q[3] / THREAD_T
-		var to: Vector2 = slot_pos(q[1], q[2]) if q[1] >= 0 else pos
-		var mid: Vector2 = q[0].lerp(to, 0.5) + (to - q[0]).orthogonal() * 0.35
-		for j in 7:
-			var k := clampf(u * 1.35 - j * 0.055, 0.0, 1.0)
-			var p: Vector2 = q[0].lerp(mid, k).lerp(mid.lerp(to, k), k)
-			var z := 3.0 if j == 0 else (2.0 if j < 3 else 1.0)
-			draw_rect(Rect2((p - Vector2(z, z) / 2.0).round(), Vector2(z, z)), Color(GRAFT_PINK[0] if j < 2 else GRAFT_PINK[1], 1.0 - j * 0.12))
 
 func bump_streak() -> void:
 	streak += 1
@@ -2103,7 +2062,6 @@ func release(all: bool) -> void:
 	# a gold blast disc under the ring, a glow left at its full reach, a shake and a hit stop that grow with the plates
 	shock(pos.x, pos.y, 0.5 + n / 30.0, 0.5 + n / 60.0)
 	rumble(0.35 + n * 0.02, 0.1 + n * 0.025, 0.14 + n * 0.008)
-	if not fever_on: shake = maxf(shake, 0.05 + n * 0.006)      # house rule: the screen shakes for boss deaths and hits on you, nothing else
 	stop_t = maxf(stop_t, (0.03 + n * 0.003) if not fever_on else minf(0.12, (0.03 + n * 0.0015) * (1.0 + 0.5 * hv.h)))      # a sick throw lands heavier: the same freeze, up to half as long again
 	if n >= 6: flash = maxf(flash, minf(0.28, 0.06 + n * 0.006))
 	stats.releases += 1
@@ -2143,11 +2101,8 @@ func overgrowth(x: float, y: float) -> int:
 			"s": fxr.randf_range(2.4, 4.6), "hue": i % 4})
 	og_fx = {"x": x, "y": y, "t": 0.0, "petals": petals}
 	flash = maxf(flash, 0.45)
-	if not fever_on: shake = maxf(shake, 0.75)
-	og_wave(x, y, 2.2, 0.9)
-	stage.later(0.14, func():
-		og_wave(x, y, 1.6, 0.8)
-		if not fever_on: shake = maxf(shake, 0.5))
+	og_wave(x, y, 2.2, 0.9)      # house rule: the screen shakes for boss deaths and hits on you, nothing else
+	stage.later(0.14, func(): og_wave(x, y, 1.6, 0.8))
 	stage.later(0.32, func(): og_wave(x, y, 1.2, 0.7))
 	for i in 70:
 		var a := fxr.randf() * TAU
@@ -2600,7 +2555,6 @@ func _tick_shots(dt: float) -> void:
 				if used: break
 			if used: continue
 			if d < graze_r():
-				if not b.inside and not fever_on: graze_flash = 1.0
 				b.inside = true
 				if fever_on:
 					scrape.red(b, d, dt)
@@ -4340,11 +4294,8 @@ func _draw_warnings() -> void:
 func _dir16(vx: float, vy: float) -> int:
 	return ((int(round(atan2(vy, vx) / (TAU / 16.0))) % 16) + 16) % 16
 
-# a thrown plate. In Fever it is a slim bone dart along its flight, not a two-pixel dot
+# a thrown plate: a slim bone dart along its flight
 func _draw_shard(s: Shard) -> void:
-	if not fever_on:
-		draw_rect(Rect2(round(s.x) - 1, round(s.y) - 1, 2, 2), C_GOLD)
-		return
 	var q := Vector2(round(s.x), round(s.y))
 	var back := -Vector2(s.vx, s.vy).normalized()
 	var side := Vector2(-back.y, back.x)      # bone is armour, gold is score
@@ -4419,9 +4370,7 @@ func _draw() -> void:
 				var g = rings[ri][si]
 				if g == null or (g.fly <= 0.0 and hunter.ok()): continue
 				var p := plate_pos(g)
-				if g.fly > 0.0:
-					# no line back to where it was caught in Fever: it hung off the ship like a string (Pat, Dec 22 8:10 PM)
-					if not fever_on: energy.draw_strand(Vector2(g.fx, g.fy), p, 1.0 - g.fly / GRAFT_FLY)
+				# no line back to where it was caught: it hung off the ship like a string (Pat, Dec 22 8:10 PM)
 				var q := Vector2(round(p.x), round(p.y))
 				draw_colored_polygon(PackedVector2Array([q + Vector2(0, -3), q + Vector2(3, 0), q + Vector2(0, 3), q + Vector2(-3, 0)]), C_INK)
 				draw_colored_polygon(PackedVector2Array([q + Vector2(0, -2), q + Vector2(2, 0), q + Vector2(0, 2), q + Vector2(-2, 0)]), C_BONE)
@@ -4430,7 +4379,7 @@ func _draw() -> void:
 		energy.draw_seats()
 		# the graze ring (Pat, Dec 9; back by his ask Dec 18): a faint circle at the graft radius around the heart,
 		# flaring as a bullet enters it, so you can see where a seed gets caught
-		if victory.is_empty(): hunter._px_arc(round(pos.x), round(pos.y), graze_r(), 1 if ride() < 0.6 else 2, (C_GOLD if fever_on and plate_count() == 36 else Color8(0xb8, 0xff, 0xcf).lerp(Color(GRAFT_PINK[1]), ride())) * Color(1, 1, 1, 0.3 + graze_flash * 0.55 + (0.35 + 0.25 * sin(t * (7.0 if not og_ready else 14.0)) if fever_on and plate_count() == 36 else 0.0)))      # Fever: a full shell turns the ring gold and it beats: spend it
+		if victory.is_empty(): hunter._px_arc(round(pos.x), round(pos.y), graze_r(), 1 if ride() < 0.6 else 2, (C_GOLD if plate_count() == 36 else Color8(0xb8, 0xff, 0xcf).lerp(Color(GRAFT_PINK[1]), ride())) * Color(1, 1, 1, 0.3 + graze_flash * 0.55 + (0.35 + 0.25 * sin(t * (7.0 if not og_ready else 14.0)) if plate_count() == 36 else 0.0)))      # Fever: a full shell turns the ring gold and it beats: spend it
 		if not drawn and not blink:
 			var c := pos - SHIP_PIVOT
 			_spr("hv_fl%d" % (int(t * 20.0) % 2), c)
@@ -4441,7 +4390,6 @@ func _draw() -> void:
 	for s in shards: _draw_shard(s)
 	for h in lasers: _draw_laser(h)
 	_draw_popups()
-	_draw_threads(get_process_delta_time())
 	if not shv.is_empty(): _draw_shaves()
 	scrape.draw()
 	draw_set_transform(Vector2.ZERO)
@@ -4463,7 +4411,6 @@ func _draw() -> void:
 	if not og_fx.is_empty():
 		var kk: float = og_fx.t / OG_LIFE
 		draw_rect(Rect2(0, 0, W, H), Color(Color8(0xff, 0xb3, 0x47), maxf(0.0, 0.35 * (1.0 - kk) * (0.8 + 0.2 * sin(og_fx.t * 18.0)))))
-	_draw_wisps()
 	_look_name(1.0)
 	if ship_t > 0.0: ship_t -= get_process_delta_time()
 	var font := ThemeDB.fallback_font

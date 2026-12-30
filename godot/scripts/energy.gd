@@ -318,22 +318,6 @@ func draw_bolt_at(head: Vector2, fwd: Vector2, age: float, r: Array, w: int, l: 
 	g.draw_texture(tex, Vector2(-w * 0.5, 0.0))
 	g.draw_set_transform(Vector2(-round(g.pan), 0) + g.draw_sk)
 
-# a plate in flight: a strand from the catch point to where the plate is now, pink at the catch, bone at the plate
-func draw_strand(from: Vector2, to: Vector2, u: float) -> void:
-	var pink: Array = g.GRAFT_PINK
-	var d := to - from
-	if d.length() < 1.0: return
-	var n := Vector2(-d.y, d.x).normalized()
-	var steps := int(d.length() / 2.0) + 2
-	var a := 1.0 - u * 0.4
-	for i in steps:
-		var k := float(i) / float(steps - 1)
-		var p := from + d * k + n * sin(k * PI) * 3.0 * (1.0 - u)
-		var q := Vector2(round(p.x), round(p.y))
-		var sheath: Color = pink[2] if k < 0.5 else g.C_BONE
-		g.draw_rect(Rect2(q - Vector2(1, 1), Vector2(3, 3)), Color(sheath, 0.35 * a))
-		g.draw_rect(Rect2(q, Vector2(1, 1)), Color(pink[0], a))
-
 var seat_t := [-9.0, -9.0, -9.0]   # game time of the last seat ring per plate row: one ring per row at a time
 
 func seat(p: Vector2, ri: int) -> void:
