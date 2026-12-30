@@ -772,6 +772,9 @@ func _window_shrank() -> void:
 func _auto_pause() -> void:
 	if mode != "play" or autoplay or paused or over_t >= 0.0 or clear_t >= 0.0 or not victory.is_empty(): return
 	if menus == null or menus.view != "" or (notes != null and notes.active()) or (story != null and story.active()) or radio.on(): return
+	_pause()
+
+func _pause() -> void:
 	paused = true
 	menus.row = 0
 	audio_cue("pause")
@@ -1146,10 +1149,7 @@ func _process(delta: float) -> void:
 		queue_redraw()
 		return
 	if Input.is_action_just_pressed("pause") and over_t < 0.0 and clear_t < 0.0 and not autoplay:
-		paused = true
-		menus.row = 0
-		audio_cue("pause")
-		queue_redraw()
+		_pause()
 		return
 	if over_t >= 0.0:
 		_tick_over(delta)

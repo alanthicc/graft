@@ -598,11 +598,7 @@ func _right(edge: float, w: float, e: float) -> void:
 			var dir := Vector2.from_angle(-PI / 2.0 + TAU * si / n)
 			var sd := dir.orthogonal()
 			var m: Vector2 = c + dir * RING_AT[ri] * q
-			var pts := []
-			for z in [[-9, 12], [9, 12], [13, -12], [-13, -12]]:
-				var v: Vector2 = m + (sd * z[0] + dir * z[1]) * q
-				pts.append([v.x, v.y])
-			_poly(pts, Color(INK, 0.15))
+			_plate(m, dir, sd, q, Color(INK, 0.15))
 			if pl != null and pl.fly <= 0.0:
 				# it locks in from outside: large and dark, then down to size
 				var lk := clampf(seat.get(ri * 100 + si, 1.0) / 0.16, 0.0, 1.0)
