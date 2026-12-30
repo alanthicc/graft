@@ -5,7 +5,7 @@ extends RefCounted
 #          side panels drawn at the window's own resolution, and Wren rides on the right one. Only the boss stays in play.
 #   tall   everything sits in the playfield, edged in black.
 # What sits in the playfield is drawn over the hulls and UNDER the ship, the lasers and every bullet, so it never hides
-# a threat, and it fades when the ship flies up beside it. --oldhud brings the old display back.
+# a threat, and it fades when the ship flies up beside it.
 
 const RED := Color(0.784, 0.086, 0.114)
 const PAPER := Color(0.918, 0.886, 0.839)
