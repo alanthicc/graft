@@ -1,14 +1,14 @@
 # GRAFT Visual Bible — Working Draft
 
 **Owner / final creative authority:** Pat  
-**Revision:** 2 · 2026-12-29 · Creative direction remains under development  
+**Revision:** 3 · 2026-12-29 · Creative direction remains under development  
 **Scope:** Enduring principles for original visual identity, form, material, movement, damage and combat presentation. The Bible defines the aesthetic, not the work schedule, asset backlog, test plan or implementation procedure.
 
 ## 0. Start here (for every new chat or collaborator)
 
 This is the shared visual reference for every GRAFT collaborator. **LOCKED** identifies approved creative direction and established project rules. **DIRECTION** identifies design principles or options still subject to Pat's judgment. **LAB** identifies illustrative studies, not production approvals. Pat retains final creative authority. If a principle changes, revise this document; if a task, priority, asset status or implementation changes, record it in the relevant project issue or technical notes instead.
 
-**One-sentence brief:** GRAFT is an original, high-end vertical bullet hell about sophisticated alien war machines whose biology, engineering and ceremonial craftsmanship are one coherent design language.
+**One-sentence brief:** GRAFT is an original, high-end vertical bullet hell in which mercenary pilots wield an experimental weapon reverse-engineered from sophisticated alien war machines, absorbing their biological ammunition into transformative armor at a growing personal cost.
 
 This document must stand on its own without a particular conversation, build, stage or roster being current. Consult the project's engineering and gameplay documentation for their respective rules. Do not infer design approval from the existence of a concept study.
 
@@ -24,6 +24,14 @@ This document must stand on its own without a particular conversation, build, st
 **DIRECTION:** The Hunter (player) expresses an elegance we recognize; alien opposition expresses an elegance we do not yet understand. Old-world craft and advanced function coexist. The tone can move from austere to ceremonial and from predatory to architectural without changing the universe.
 
 The references emphasize strong silhouette, layered structural surfaces, restrained face-like features, dark flexible tissue or cloth against hard armor and culturally intentional detail. The shape and the materials tell the same story. Do not make the distinctive hat, helmet, mask, chest emblem or exact anatomy of a referenced character into a GRAFT template.
+
+**LOCKED visual direction: Beauty and horror coexist.** Alien war machines must be frightening in their own right; the human consequences of the Graft must not carry all the horror. Four complementary expressions of this principle:
+- **Uncanny anatomy:** Forms may suggest something familiar (an organ, armor, a face where permitted) while revealing a distinctly nonhuman purpose or behavior. Avoid literal human anatomy and forced face motifs; the tier-specific face rules still apply.
+- **Regal menace:** Imply intelligence, power and an unsettling indifference through poised silhouettes, deliberate construction and controlled gestures. Beauty does not imply benevolence; menace does not require ugliness or ornament.
+- **Concealed biology:** A composed outer shell may open, articulate or contract to reveal the living mechanism beneath. The reveal should communicate function, threat or vulnerability, not gratuitous gore.
+- **Unnatural movement:** Precision-made structures may behave as living systems through breathing, pulsing, pressure, flexing of soft tissue and deliberate articulation of hard plates. The uncanny effect comes from recognizable material behavior combined in unfamiliar ways, never from random jitter or rubber-like armor.
+
+**DIRECTION — narrative through visual form:** Alien biology and technology are integrated; the human Graft is a reverse-engineered attempt to harness that integration. Its transformative shell can become increasingly elegant and powerful even as it increasingly compromises the pilot's bodily autonomy. The horror comes from living function crossing a boundary humanity did not fully understand, not from making all alien organisms grotesque. Preserve the established Hunter and its Graft identity. A coherent material relationship need not mean identical organs, silhouettes or palettes. The precise origin, intent and mechanism of alien biology remain open narrative questions.
 
 ## 2. Permanent design disciplines: Pressure / Shroud / Votive
 
@@ -165,7 +173,9 @@ This is a reusable visual standard, not an asset acceptance checklist or sequenc
 | Vary the organic/mechanical emphasis while maintaining shared physical logic. | Treat wholly unrelated monster and generic robot aesthetics as interchangeable. |
 | Use Pressure, Shroud and Votive as complementary design lenses. | Convert them into mandatory visual recipes, fixed percentages, factions or repeated parts. |
 | Use material contrast with intentional zones and purposeful surface transitions. | Apply the same exposed muscle, eggshell armor, metallic paneling or noise everywhere. |
-| Let cultural detail convey intent, craft, history or rank when appropriate. | Require every enemy to wear a mask, crest, cape, charm belt or ornate trim. |
+| Let cultural detail convey intent, craft, history or rank when appropriate; use composure and restraint to convey menace. | Require every enemy to wear a mask, crest, cape, charm belt or ornate trim, or equate beauty with goodness. |
+| Make the alien unsettling through unfamiliar anatomy, purposeful biological reveals and controlled, living motion. | Depend on gore, random deformity, compulsory exposed organs or the pilot's suffering alone to make the aliens frightening. |
+| Let the Graft's visual elegance coexist with the loss of human bodily autonomy. | Treat infection as simply making every design uglier, or turn the entire alien roster into copies of the player. |
 | Give each enemy a distinct shape and recognizable behavior; reserve detail appropriate to its scale. | Treat level identity as palette swaps or make small craft miniature bosses. |
 | Let rigidity, elasticity, mass and acceleration determine how a part moves. | Bend armor like cloth, wobble without cause or rotate a flat sprite as a substitute for banking. |
 | Give transformation and damage a physical reason and a clear visual consequence. | Add deforming, breaking or moving pieces purely to demonstrate a technique. |
