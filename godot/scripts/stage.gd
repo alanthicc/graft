@@ -162,7 +162,7 @@ func _gate_wait(dt: float) -> bool:
 		"H": pass
 		"K":
 			# Kagura fights alone (Pat, Dec 18: a unique first-half enemy): the next wave waits while it is up and not
-			# leaving, up to its whole life
+			# leaving, up to 8 s (her whole life was the old rule, before the one take)
 			var ku := false
 			for f in g.foes:
 				if f.tag == "kagura" and not f.dead and not f.gone and not f.d.get("leaving", false): ku = true
