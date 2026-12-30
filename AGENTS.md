@@ -36,9 +36,9 @@ is frozen as the reference for settled rules and numbers.
 
 ## Branches
 - `main`: the live GitHub Pages build. Push there only when Pat says so.
-- `stage/ova-rhythm`: the newest game (test version v38, Dec 28): `godot/bio` plus the High Orbit episode, the seeded new stages and the menus.
-  It fast-forwards from `godot/bio`; it moves there once Pat has flown it. Start new work from it, on your own branch.
-- `godot/bio`: the last version Pat has flown and settled (Dec 24). `trial/fever` and `trial/score` are closed.
+- `stage/ova-rhythm`: the one main branch of the game, always the newest. Start new work from it, on your own branch, and bring it back here.
+  The Dare (the score climb past x6) is part of the game, not a side project: `duet/econ-dare4` was folded in here on Dec 30 (Pat). Don't use that name again.
+- `godot/bio`: the last version Pat has flown and settled (Dec 24). It moves up once Pat has flown the newest.
 - `claude/s1-newlook`: the frozen HTML reference build (Pat's old test link).
 - `lab/reproducible-toolkit`: lab only (Kagura pipeline, Foundry harness, Godot checks). Nothing in it reaches
   production until Pat says so.
