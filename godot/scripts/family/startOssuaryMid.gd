@@ -269,7 +269,7 @@ func _part_gone(o) -> void:
 	shud = 0.5
 	if ph == 2: crack_t = 0.0
 	st.later(0.5 if ph != 2 else CRACK, func():
-		if e.dead or die_t >= 0.0: return
+		if e.dead or die_t >= 0.0 or phase == "leave": return      # she left in the pause: no next phase on a ship flying away
 		by = {}
 		_phase(ph + 1)
 		if ph == 3: _chest_off())
