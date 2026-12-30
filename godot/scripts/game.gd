@@ -1132,6 +1132,7 @@ func _process(delta: float) -> void:
 			"GO ON":
 				paused = false
 				audio_cue("resume")
+				_eat_release()
 			"OPTIONS": menus.open_options("pause")
 			"TAKE A NOTE":
 				paused = false
@@ -1888,6 +1889,12 @@ func _tick_player(dt: float) -> void:
 	elif not in_release and rel_held:
 		if not rel_done: release(false)
 		rel_held = false
+
+# release picks GO ON on the pause menu, and that same press must not become a throw as play comes back: it counts again
+# only once it is let go (before, a tap of release on GO ON threw the outer ring, and a held one the whole shell)
+func _eat_release() -> void:
+	rel_held = true
+	rel_done = true
 
 func kill_player() -> void:
 	if god:
@@ -3875,6 +3882,32 @@ func _run_fixtures() -> void:
 	weapons.set_idx(0)
 	preload("res://scripts/bounty_fixtures.gd").run(self, Callable(self, "_check"))
 	preload("res://scripts/shell_fixtures.gd").run(self, Callable(self, "_check"))
+	# the press of release that leaves the pause menu throws nothing; a fresh tap after it still throws
+	_reset()
+	for i in 10: add_plate(pos.x - 30.0, pos.y)
+	_eat_release()
+	in_release = true
+	for i in 60: sim(STEP)
+	in_release = false
+	for i in 4: sim(STEP)
+	var kept := plate_count()
+	in_release = true
+	for i in 4: sim(STEP)
+	in_release = false
+	for i in 4: sim(STEP)
+	_check("the release press that picks GO ON throws nothing (10 plates kept: %d), the next tap throws (%d left)" % [kept, plate_count()], kept == 10 and plate_count() < 10)
+	# SHEAR's Focus blade reaches its whole length 0.14 s after it comes up, also where nothing is drawn (the bot)
+	_reset()
+	weapons.set_idx(3)
+	for i in 30: add_plate(pos.x - 30.0, pos.y)
+	in_focus = true
+	for i in 60: sim(STEP)
+	var reach: float = weapons._sword_reach(weapons.tier())
+	in_focus = false
+	for i in 2: sim(STEP)
+	_check("SHEAR's Focus blade is at its whole reach half a second in (%.0f of %.0f px)" % [reach, weapons._sword_len(3)], absf(reach - weapons._sword_len(3)) < 0.01)
+	weapons.set_idx(0)
+	_reset()
 	print("FIXTURES %s (%d failed)" % ["OK" if _fails == 0 else "FAILED", _fails])
 
 # ---------------------------------------------------------------- drawing

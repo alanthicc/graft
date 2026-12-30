@@ -955,6 +955,11 @@ func siphon(dt: float) -> void:
 
 func tick(dt: float) -> void:
 	muzzle_age += dt
+	# SHEAR's blade grows over 0.14 s from the moment it comes up. That moment was kept by the drawing, so where nothing
+	# draws (the bot, the fixtures) every volley started it again and the blade never reached past 35% of its length
+	var up: bool = idx == 3 and g.focus and g.alive and _dm(tier()) > 0.0
+	if up and not sword_up: sword_t0 = _now()
+	sword_up = up
 	if idx == 0: _spread_tick(dt)
 	_update_lock(dt)
 	_spire_tick(dt)
@@ -1311,7 +1316,8 @@ func _beam_tier_ripple(curve: PackedVector2Array, tw: float, r: Array) -> void:
 # ---------------------------------------------------------------- SHEAR redesign (Pat notes 37-38, Dec 20)
 var shear_fans: Array = []       # {t0, x, y, wob}: T3's cutting fan at the muzzle each volley
 var sword_t0 := -9.0             # when the sword last came up
-var sword_was := false
+var sword_was := false           # drawn up last frame (its sound and rumble)
+var sword_up := false            # up in play: when this turns on, the blade starts growing (tick and the hits keep it, not the drawing)
 var sword_surge_t := -9.0
 var sword_swing_t := -9.0        # the last volley's swing pulse
 var sword_budget := 0.0
@@ -1376,7 +1382,6 @@ func _draw_sword(r: Array) -> void:
 	var t := tier()
 	var up: bool = g.focus and g.alive and _dm(t) > 0.0 and not g.paused
 	if up and not sword_was:
-		sword_t0 = _now()
 		if _now() - sword_surge_t > 1.0 and not demo:
 			sword_surge_t = _now()
 			var sk: float = [0.0, 0.45, 0.7, 1.0][clampi(t, 0, 3)]
@@ -1529,7 +1534,9 @@ func _sword_hits(p: Vector2, t: int, dm: float) -> void:
 	sword_swing_t = _now()
 	var hit_dm: float = dm * SCYTHE_K * 2.0 * _sword_k(t)
 	sword_budget += hit_dm   # what one foe in reach takes this volley (fixtures read it)
-	if not sword_was: sword_t0 = _now()   # the first volley of a Focus press: the blade starts growing now
+	if not sword_up:   # the first volley of a Focus press: the blade starts growing now
+		sword_up = true
+		sword_t0 = _now()
 	var L := _sword_reach(t)
 	var w := _sword_w(t)
 	var base := p + Vector2(0, -SWORD_BASE)
