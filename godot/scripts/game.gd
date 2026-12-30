@@ -28,7 +28,7 @@ const SHIP_PIVOT := Vector2(0.5, -7.5) # manifest px/py: sprite centre = positio
 const RING_N := [6, 12, 18]
 const RING_R := [18.0, 27.0, 36.0]
 const RING_SPIN := [0.5, 0.36, 0.24]
-const GRAZE_R := 18.0
+const GRAZE_R := 18.0                  # the check bot's and the guns' near radius; the graft ring itself is graze_r()
 var graze_flash := 0.0                 # the graze ring flares as a bullet enters it (HTML grazeFlash)
 const GRAFT_FLY := 0.26
 const GRAFT_REACH := 0.4
@@ -36,8 +36,7 @@ const HOLD_ALL := 0.4                  # hold release this long to throw every p
 const OVERGROW_HOLD := 4.0
 const PLATE_HIT_R := 4.0               # how close a red dart must come to a plate to break it
 
-# Score helpers (bio values)
-const STREAK_TIME := 1.1
+const STREAK_TIME := 1.1               # grazes this close together ride a stroke (ride(), graze_r())
 
 # Enemy bullets
 const BULLET_CAP := 900
