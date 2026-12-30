@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Four kinds of player fly the whole stage and keep a diary (godot/scripts/playtest.gd). Run it, then read it; it cannot say "fun".
-  playtest.py run OUT [--seeds 6,9] [--flags "--fever --fv=cure:0.03"] [--project godot]   GODOT=/path/to/godot, two at a time
+  playtest.py run OUT [--seeds 6,9] [--flags "--fv=mercy:6"] [--project godot]   GODOT=/path/to/godot, two at a time
   playtest.py read OUT [OUT2 ...]                                                           one table per folder"""
 import sys, os, re, glob, subprocess, statistics as st
 from concurrent.futures import ThreadPoolExecutor
