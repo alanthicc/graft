@@ -1472,17 +1472,12 @@ const POP_LIFE := 0.8
 #   pays    everything pays the number on screen (Pat, Dec 28 "Everything pays it"): a throw, a kill, a boss bonus
 #   costs   only the number makes it harder (bullets faster, red fan edges from x2, both from x3, storms by the number they start at)
 #   a full shell eats no more pink; a ring throw spares red; only Overgrowth clears everything
-# the numbers in one place, so a test run can change one: --fv=cure:0.025,top:4 (tests only)
-var FV := {"graft": 0.025,             # sickness per graft (a laser's edge too)
-	"shave": 0.025,                      # on top, for a close shave
-	"shave_n": 2,                        # plates a close shave gives
-	"red": 0.05,                          # a RED shaved close (Pat, Dec 26: "i want to implement the red bullet grazing"): the Fever of a pink close shave, and no plates
-	"cure": 0.025,                       # per plate thrown: a full shell cures just what filling it cost
+# the numbers in one place, so a test run can change one: --fv=top:4,mercy:6 (tests only)
+var FV := {"shave_n": 2,                        # plates a close shave gives
 	"top": 6.0,                          # what a throw pays at full sickness
 	"pow": 2.0,                          # 1 = a straight line, 2 = most of it near the top
 	"speed": 0.28,                       # how much faster bullets get at full sickness
 	"big": 0.25,                         # how much farther a throw clears at full sickness (ChatGPT: +50% is 2.25 times the area)
-	"echo_at": 0.2,                      # how sick before the fleet answers: past it the edges of a fan come red, past two thirds more of it (stage.gd sour)
 	"skip": 0.35,                        # the most one throw may take from an Ossuary phase or part, so it is fought and not skipped
 	"back": 0.0,                          # A GOOD THROW PAYS YOU BACK: the most of a throw's plates that return, at full sickness (half as sick, half as many). 0 = none
 	"tempo": 1.2,                        # how much quicker the Ossuary goes round its attacks
@@ -1501,18 +1496,13 @@ var FV := {"graft": 0.025,             # sickness per graft (a laser's edge too)
 	# THE ECONOMY (Pat, Dec 28-29, High Orbit): one plate one step, everything pays the number on screen, only the number makes it harder
 	"plate_heat": 1.0 / 36.0,                # Fever per plate gained or lost (36 of them = the whole bar)
 	# THE CLIMB past x6: hold a full shell and graze to climb on to x12 (MAX); a throw spends it, a red breaks plates and the number waits, a death loses it
-	"dare_rate": 1.0,                    # x added per second held full in a thick storm (0.5 was tried: under what throwing at once pays)
 	"dare_max": 6.0,                     # the most it adds: x6 becomes x12 after 6 s
 	"dare_red": 2.0 / 6.0,                     # a red shaved close on a full shell adds this at once
-	# THE DARE, the rest of the package (refiner, Dec 28; all off unless preset:dare): what has to agree with it
 	"ships_pay": 100000.0,                # what each ship left pays on the tally
-	# THE DARE, finished (finisher, Dec 28; all off unless preset:dare): the review's findings
 	"dare_speed": 0.02,                   # enemy bullets this much faster per step of Dare (0.02 = +2% a step, +12% at the top)
 	"boss_clock": 1.0,                   # 1 = once a timed boss's clock (the gold line) has run out, nothing pays more than x1 until it dies
 	"one_cap": 200.0,                    # the chain's top: the Nth bullet of a throw pays 10 N, up to this N, then the same (ONE_CAP)
 	"ext_gap": 3.0,                      # > 0: one extra ship at a time, the next no sooner than this many s later
-	# THE DARE, step 2 of the team's plan (fixer, Dec 28; all off unless preset:dare): the inconsistencies the reviews found
-	# THE DARE, step 3 (A/B tester, Dec 28): the tour baseline's numbers, and ChatGPT's P1 release-only Dare as one switch
 	"stall": 0.0}                        # TEST ONLY (a boss staller): > 0 divides every hit on a boss and its parts by this
 var fv_band := [[0.0, 0], [0.0, 0], [0.0, 0]]      # seconds alive and deaths in each third of the bar, for the bot's report
 const SHAVE_R := 9.0
@@ -3665,13 +3655,13 @@ func _run_fixtures() -> void:
 	# FEVER, the trial: a graft makes you sick, a laser's edge too, a close shave more, a throw cures by its plates, death clears it
 	var fvw := [fever_on, harvest_on]
 	# RED GRAZING: a red shaved close grafts nothing and, one plate one step (Pat, Dec 28), brings no Fever; nor does a wide one or one met safe
-	for c in [[8.0, 0.0, false], [14.0, 0.0, false], [8.0, 9.0, false]]:
+	for c in [[8.0, 0.0], [14.0, 0.0], [8.0, 9.0]]:
 		_reset()
 		fever_on = true; heat = 0.0; inv = c[1]
 		fire(pos.x + c[0], pos.y - 60.0, PI / 2, 100.0, true)
 		for i in 120: sim(STEP)
-		_check("a red %.0f px off%s %s" % [c[0], " while safe" if c[1] > 0.0 else "", "pays Fever once" if c[2] else "pays none"],
-			absf(heat - (float(FV.red) if c[2] else 0.0)) < 0.0001 and stats.grafts == 0 and alive)
+		_check("a red %.0f px off%s pays none" % [c[0], " while safe" if c[1] > 0.0 else ""],
+			absf(heat) < 0.0001 and stats.grafts == 0 and alive)
 	fever_on = false
 	_reset()
 	fever_on = true; harvest_on = true
