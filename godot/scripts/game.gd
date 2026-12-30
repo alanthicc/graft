@@ -1590,6 +1590,7 @@ func _fever_tick(dt: float) -> void:
 		heat = 1.0
 		if FV.has("dare_hold"): dare = FV.dare_hold
 	if alive: fv_band[mini(2, int(heat * 3.0))][0] += dt
+	if alive and econ != null: _ec("fb_t%d" % _fb(), dt)
 	if econ != null and int(t / 10.0) >= econ.score_t.size():      # TEST ONLY: the score every 10 s, and the release A/B's other arm's
 		econ.score_t.append(score); econ.alt_t.append(score + int(econ.get("alt_d", 0.0)))
 	if econ != null and alive: _ec("t_alive", dt); _ec("t_heat90", dt if heat >= 0.9 else 0.0); _ec("t_full", dt if plate_count() == 36 else 0.0); _ec("heat_dt", heat * dt)
@@ -1863,6 +1864,7 @@ func kill_player() -> void:
 	weapons.reset_run()
 	# bullets clear only under a full white flash; the sickness dies with the ship
 	fv_band[mini(2, int(heat * 3.0))][1] += 1
+	if econ != null: _ec("fb_d%d" % _fb())
 	lasers.clear()      # no beam waits for the next ship
 	heat = 0.0
 	shots.clear()
@@ -2530,9 +2532,10 @@ func _tick_shots(dt: float) -> void:
 					if slot_pos(ri, si).distance_to(Vector2(b.x, b.y)) < PLATE_HIT_R + b.r * 0.5:
 						var cut_n := _red_cut()      # counted on the shell it hit, before the first plate goes
 						var _pc := plate_count()
+						var _b0 := _fb() if econ != null else 0
 						break_plate(ri, si)
 						_cut(b, cut_n - 1)
-						_ec("red_cuts"); _ec("red_cut_plates", _pc - plate_count())
+						_ec("red_cuts"); _ec("red_cut_plates", _pc - plate_count()); _ec("fb_c%d" % _b0, _pc - plate_count())
 						used = true
 						break
 				if used: break
@@ -2723,6 +2726,12 @@ func fire(x: float, y: float, a: float, spd: float, red: bool, look: int = -1) -
 		b.wait = pb_w
 	shots.append(b)
 	return b
+
+# TEST ONLY (--econ): which of three Fever bands (x1-2, x3-5, x6 and up, the whole number on screen, the climb's too) the ship is in:
+# time alive, deaths and plates broken by reds in each, for the bot's report
+func _fb() -> int:
+	var x := clampi(int(floorf(fever_mult() + 0.0001)), 1, 12)
+	return 0 if x < 3 else (1 if x < 6 else 2)
 
 var pb_n := -1
 var pb_p := Vector2.ZERO
