@@ -23,6 +23,8 @@ var pop_quiet := 0.0
 var pop_n := 0
 var section := ""
 var veins_in: Array = []               # sections whose squads write one red file (timeline.json "veins")
+var reds_floor: Dictionary = {}         # the least red a section's waves carry, at any Fever (timeline.json "reds_floor")
+var lane_n := 0                         # sweeps flown: the safe lanes swap sides each time
 var course = null                      # a new stage's bones running in place of the main one (scripts/courses/course.gd)
 const COURSES := {"lantern": "LANTERN TIDE", "swallow": "SWALLOW", "heart": "SECOND HEART", "ebb": "EBB"}
 var skipped := {}
@@ -41,10 +43,11 @@ func _init(game) -> void:
 		var d = JSON.parse_string(f.get_as_text())
 		events = d.events
 		veins_in = d.get("veins", [])
+		reds_floor = d.get("reds_floor", {})
 
 func reset() -> void:
 	ev_i = 0; stage_t = 0.0; wait_t = 0.0; laters.clear(); pop_t = 0.0; pop_quiet = 0.0; pop_n = 0
-	warns.clear(); skipped.clear(); hold_timeline = false; section = ""
+	warns.clear(); skipped.clear(); hold_timeline = false; section = ""; lane_n = 0
 	_warm()
 
 # HO-02 (#17, Codex Dec 19): the first Kagura froze a frame for ~60 ms building her rig and lit textures mid-stage;
@@ -244,6 +247,42 @@ func sour(j: int, n: int) -> bool:
 func vein(i: int, n: int) -> bool:
 	return chorus() and veins_in.has(section) and i == n / 2
 
+# REDS IN THE WAVES (Dec 30, red team): each wave's puzzle of pink and red carries more red at each whole Fever number on screen,
+# 0 at x1 up to 5 at x6, and one more for every 2 the climb has added past x6 (x8, x10, x12). timeline.json "reds_floor" lets a
+# teaching section show a little red even at x1. Asked as a wave is laid out; nothing already flying changes
+func rk() -> int:
+	var k: int = g.whole_step() - 1 + int(floor(g.dare / 2.0 + 0.0001))
+	return maxi(k, int(reds_floor.get(section, 0)))
+
+# THE TEETH (a V's chevron): from x2 a ship of the V also lays a red file halfway to its neighbour, between two pink ones: the middle
+# ship first, every other ship from x4, every gap from x6, and past x8 the outside of the end ships too. The pink files all stay, so the
+# chevron is pink lanes with red teeth between
+func _tooth(i: int, n: int) -> bool:
+	var k := rk()
+	if k >= 6: return true
+	if k >= 5: return i < n - 1
+	if k >= 3: return i % 2 == 1
+	return k >= 1 and i == n / 2
+
+# which ship of a squad writes its drawing in red. THE CHASE (a loop's spiral): the last ship from x3, the last two from x5,
+# a red arm going round after the pink. THE NET (two that cross): each side's middle file from x3, every other from x5.
+# The veins sections keep their middle file red at any Fever
+func file_red(i: int, n: int, kind: String) -> bool:
+	if not chorus(): return false
+	if vein(i, n): return true
+	var k := rk()
+	match kind:
+		"loop":
+			return (k >= 2 and i == n - 1) or (k >= 4 and i == n - 2)
+		"cross":
+			if k >= 4: return i % 2 == 1
+			return k >= 2 and i == n / 2
+	return false
+
+# a red is never written from a ship you can't see, whatever its look
+func red_ok(x: float, y: float) -> bool:
+	return in_view(x, y, 6.0)
+
 func blade(x: float, y: float, a: float, spd: float):
 	var b = g.fire(x, y, a, spd, true, 30)
 	if b != null: b.face = a
@@ -439,7 +478,12 @@ func diver(x0: float, tx: float, ty: float, dir: float, delay: float):
 				var m := ff_muzzle(e)
 				if chorus():      # one angle for the whole V, a file from each ship: it falls as one chevron
 					var ca: float = PI / 2.0 + clampf(g.aim(tx, 160.0) - PI / 2.0, -0.35, 0.35) if e.d.get("va") == null else e.d.va
-					for r in 3 + tier(): write_seed(m.x - cos(ca) * 13.0 * r, m.y - sin(ca) * 13.0 * r, ca, 108.0, e.d.get("vein", false))
+					var rv: bool = e.d.get("vein", false) and red_ok(m.x, m.y)
+					for r in 3 + tier(): write_seed(m.x - cos(ca) * 13.0 * r, m.y - sin(ca) * 13.0 * r, ca, 108.0, rv)
+					if e.d.get("tooth", false):      # its red tooth: a file of blades halfway to the next ship (the first ship's on its outside too, past x8)
+						for ox in ([21.0, -21.0] if e.d.get("tooth2", false) else [21.0]):
+							if not red_ok(m.x + ox, m.y): continue
+							for r in 2 + tier(): blade(m.x + ox - cos(ca) * 13.0 * r, m.y - sin(ca) * 13.0 * r - 6.0, ca, 108.0)
 				else: g.fire(m.x, m.y, g.aim(m.x, m.y), 110.0, false, 0)
 		else:
 			var a := minf(1.0, (u - 0.95) * 2.0)
@@ -460,7 +504,9 @@ func diver_v(cx: float, n: int, side: float) -> void:
 		var dv = _join(diver(cx + off * 1.5 + side * 70.0, cx + off, 205.0 - absf(k) * 24.0, (side if side != 0 else 1.0) if k == 0 else signf(k), absf(k) * 0.07), fm)
 		if chorus():
 			dv.d["va"] = PI / 2.0 + clampf(g.aim(cx, 205.0) - PI / 2.0, -0.4, 0.4)
-			dv.d["vein"] = vein(i, n)
+			dv.d["vein"] = file_red(i, n, "v")
+			dv.d["tooth"] = _tooth(i, n)
+			dv.d["tooth2"] = i == 0 and rk() >= 6
 
 func sweep_line(side: float, n: int, y0: float) -> void:
 	n += heat_extra(n)
@@ -469,6 +515,13 @@ func sweep_line(side: float, n: int, y0: float) -> void:
 	var xc := (FIELD_R + 40.0) if side < 0 else (FIELD_L - 40.0)
 	var D := 3.1
 	warn(side, y0, 0.95)
+	# THE LANES (red team, Dec 30): the curtain falls as upright files, one where each write was laid. From x2 a red file of blades
+	# falls between two pink ones, more at each whole number: in one gap in four, one in three, every other, then every gap. The pink
+	# files are the lanes to ride, the red between them the walls, and the next sweep moves them over by one. The pink stays all there
+	var k := rk()
+	var per: int = [0, 4, 3, 2, 1][mini(k, 4)]
+	var ph := lane_n
+	lane_n += 1
 	for i in n:
 		var path := func(s: float) -> Vector2:
 			var u := minf(1.0, s / D)
@@ -480,7 +533,14 @@ func sweep_line(side: float, n: int, y0: float) -> void:
 		if sing:                        # the curtain: it hangs off their path and falls straight
 			f.d["wait0"] = 0.9 + i * 0.17
 			var rd := vein(i, n)
-			_write_as(f, 0.35, 2.6, 0.42 - 0.07 * tier(), func(e, _s): write_seed(e.x, e.y + 12.0, PI / 2.0, 92.0, rd))
+			var gap := 0.42 - 0.07 * tier()
+			if per == 0: _write_as(f, 0.35, 2.6, gap, func(e, _s): write_seed(e.x, e.y + 12.0, PI / 2.0, 92.0, rd))
+			else: _write_as(f, 0.35, 2.6, gap / 2.0, func(e, s):
+				var j := int(round((s - 0.35) / (gap / 2.0)))
+				if j % 2 == 0: write_seed(e.x, e.y + 12.0, PI / 2.0, 92.0, rd and red_ok(e.x, e.y + 12.0))
+				elif posmod(j / 2 + ph, per) == 0 and red_ok(e.x, e.y + 12.0):
+					blade(e.x, e.y + 12.0, PI / 2.0, 92.0)
+					if k >= 6: blade(e.x, e.y + 4.0, PI / 2.0, 92.0))      # past x8 the walls are solid
 
 func loop_chain(x: float, n: int, dir: float) -> void:
 	n += heat_extra(n)
@@ -506,8 +566,10 @@ func loop_chain(x: float, n: int, dir: float) -> void:
 		_join(f, fm)
 		if sing:                        # the spiral: thrown off the outside of the loop as they go round it
 			f.d["wait0"] = i * 0.2
-			var rd := vein(i, n)
-			_write_as(f, T1 + 0.1, T1 + T2, 0.27 - 0.04 * tier(), func(e, _s): write_seed(e.x, e.y, atan2(e.y - cy, e.x - (x - dir * r)), 86.0, rd))
+			var rd := file_red(i, n, "loop")
+			_write_as(f, T1 + 0.1, T1 + T2, 0.27 - 0.04 * tier(), func(e, _s):
+				if rd and not red_ok(e.x, e.y): return
+				write_seed(e.x, e.y, atan2(e.y - cy, e.x - (x - dir * r)), 86.0, rd))
 
 func cross_pair(n: int) -> void:
 	n += heat_extra(n)
@@ -524,8 +586,9 @@ func cross_pair(n: int) -> void:
 			var f = _join(flier(path, 2.2, i * 0.18 + (0.09 if s > 0 else 0.0), -1.0 if sing else 0.95, seed_aim(110.0)), fm)
 			if sing:                    # the net: two seeds down and out, both ways, so the two files knit
 				f.d["wait0"] = i * 0.18 + (0.09 if s > 0 else 0.0)
-				var rd := vein(i, n)
+				var rd := file_red(i, n, "cross")
 				_write_as(f, 0.35, 1.5, 0.36 - 0.05 * tier(), func(e, _s):
+					if rd and not red_ok(e.x, e.y + 10.0): return
 					for k in [-1.0, 1.0]: write_seed(e.x, e.y + 10.0, PI / 2.0 + k * 0.38, 90.0, rd))
 
 # THE LONG RIDE, Fever only (ChatGPT's pick of encounter, Muse's timing).
@@ -625,14 +688,44 @@ func zipper(rows: int, flip: bool) -> void:
 	_join(flier(func(q: float) -> Vector2:
 		var u := minf(1.0, q / 0.7)
 		return Vector2(l0, -40.0 + 150.0 * u - maxf(0.0, q - 0.9) * 260.0), 1.7, 0.0, 0.68, dart), fm)
+	# THE SUTURE (red team, Dec 30): the two walls are the teeth, and from x2 they bite in red: the rows that lean in first, then every row
+	# from x4, two beads a tooth from x4 and three from x6, so a wall can only be crossed by paying plates. A needle flies the lane between them and lays a pink thread down its middle: follow the thread
+	# and graze it, the red teeth either side
+	var k := rk()
 	for i in rows:
 		for s in [-1.0, 1.0]:
 			var bite := 10.0 if i % 2 == 1 else 0.0
 			var tx: float = lane.call(i) + s * (58.0 - bite)
+			var red := (k >= 1 and i % 2 == 1) or k >= 3
+			var tooth := func(f):
+				var m := ff_muzzle(f)
+				for r in (1 if k < 3 else (2 if k < 5 else 3)):
+					if red and red_ok(m.x, m.y): blade(m.x, m.y - r * 14.0, PI / 2.0, 92.0)
+					elif not red: g.fire(m.x, m.y - r * 14.0, PI / 2.0, 92.0, false, 0)
 			_join(flier(func(q: float) -> Vector2:
 				var u := minf(1.0, q / 0.8)
 				var peel := maxf(0.0, q - 1.05)
-				return Vector2(tx + s * peel * peel * 190.0, -40.0 + 185.0 * u - peel * 240.0), 1.8, 0.25 + i * 0.45, 0.78, seed_down(92.0)), fm)
+				return Vector2(tx + s * peel * peel * 190.0, -40.0 + 185.0 * u - peel * 240.0), 1.8, 0.25 + i * 0.45, 0.78, tooth), fm)
+	if chorus(): _needle(lane, rows, fm)
+
+# the suture's needle: drops in over the lane as the first teeth bite, follows the lane's bends row by row and lays a thread of pink seeds
+# down the middle, then climbs out. Shoot it and the thread stops
+func _needle(lane: Callable, rows: int, fm) -> void:
+	var t0 := 1.03                     # the first row's teeth (0.25 + 0.78)
+	var span := 0.45 * (rows - 1)
+	var path := func(q: float) -> Vector2:
+		var u := clampf((q - t0) / 0.45, 0.0, rows - 1.0)
+		var i0 := int(floor(u))
+		var w := u - i0
+		var x: float = lerpf(lane.call(i0), lane.call(mini(i0 + 1, rows - 1)), w * w * (3.0 - 2.0 * w))
+		var y := -40.0 + 172.0 * minf(1.0, q / t0) - 300.0 * pow(maxf(0.0, q - t0 - span - 0.2), 2.0)
+		return Vector2(x, y)
+	var f = _join(flier(path, t0 + span + 1.4, 0.0, -1.0, Callable(), 6.0), fm)
+	fm.n += 1
+	f.key = DIVER_KEY
+	_write_as(f, t0, t0 + span + 0.1, 0.11, func(e, _s):
+		var m := ff_muzzle(e)
+		g.fire(m.x, m.y, PI / 2.0, 92.0, false, 0))
 
 # the fast fighter: snakes down in lines, one aimed seed each, every third with a red dart too
 func fighter(x0: float, dir: float, red: bool):
@@ -693,6 +786,12 @@ func pod(x0: float, vy: float, vx: float, amp: float, burst_y: float = 410.0):
 			for j in 3:
 				var rd := sour(j, 3)
 				g.fire(e.x, e.y, pa + (j - 1.0) * 0.16, 120.0, rd, 3 if rd else 0)
+			# THE BRACKETS (red team, Dec 30): from x3 a red blade either side of the pink, two deep from x5: graze the middle, not the edges
+			var pk := rk()
+			if pk >= 2 and red_ok(e.x, e.y):
+				for sd in [-1.0, 1.0]:
+					for q in (1 if pk < 4 else 2):
+						blade(e.x, e.y, pa + sd * 0.44, 120.0 - q * 16.0)
 			g.fire(e.x, e.y, pa, 215.0, true, 3)
 		if e.x < FIELD_L - 60.0 or e.x > FIELD_R + 60.0: e.gone = true
 	return f
@@ -1055,6 +1154,11 @@ func shell(x: float, o: Dictionary):
 	var ty: float = o.get("ty", 125.0)
 	var shift: int = 1 if o.get("phase", 0.0) > 0.0 else 0
 	var veins := veins_in.has(section)
+	# THE CHASER (red team, Dec 30): from x3 a red stream follows one pink sweep round, a beat behind it, and from x5 both; the higher the
+	# number the closer it follows. Ride the pink sweep ahead of the red, or step out of both
+	var ck := rk()
+	var chase: Array = [] if ck < 2 else ([1.0] if ck < 4 else [1.0, -1.0])
+	var lag: float = 1.0 if ck < 4 else (0.8 if ck < 6 else 0.65)
 	f.d = {"spin": 0.0, "op": 0.0, "ring": -1, "brk": {"L": false, "R": false}, "pl": {"L": 0, "R": 0}, "falls": [],
 		"halves": halves, "arrived": false, "blend": 0.0, "y0": 0.0}
 	# a pair of shells takes turns: phase holds this one's firing clock back so their sprays alternate (Pat note20)
@@ -1099,7 +1203,8 @@ func shell(x: float, o: Dictionary):
 				for s in [1.0, -1.0]:
 					var a: float = PI / 2.0 + s * sin(e.d.spin) * 1.1
 					if s == vs: blade(m.x, m.y, a, 125.0)
-					else: g.fire(m.x, m.y, a, 125.0, false, 1))
+					else: g.fire(m.x, m.y, a, 125.0, false, 1)
+					if chase.has(s) and red_ok(m.x, m.y): blade(m.x, m.y, PI / 2.0 + s * sin(e.d.spin - lag) * 1.1, 125.0))
 		var rq := fmod(e.tt - 0.3, 2.6)
 		var rn := int(floor((e.tt - 0.3) / 2.6))
 		if e.tt > 0.3 and rq >= 1.65 and e.d.ring != rn:   # from the dwell, before the anchor transit (note17)
@@ -1335,6 +1440,19 @@ func lancer(x: float, o: Dictionary):
 					# down the lane, alternating 9 px either side of centre (Pat's note Dec 19 17:27: hit "well within the
 					# middle", where these used to fall), still inside the 18 px graze ring and clear of both beams
 					g.fire(e.x + (9.0 if k % 2 == 0 else -9.0), by, PI / 2.0, 140.0, false, 0))
+			# THE CAGE (red team, Dec 30): from x3 each beam has a red bar falling just outside it, longer from x5: the pink is inside, between
+			# the beams, so dive in and ride their inner edges
+			var ck := rk()
+			if ck >= 2 and not pinch:
+				for i in 2:
+					var sx := -1.0 if i == 0 else 1.0
+					var orb2: Vector2 = LC_ORBS[i]
+					for j in (3 if ck < 4 else 5):
+						later(j * 0.16, func():
+							if e.dead or e.gone: return
+							var bx: float = e.x + orb2.x - 47.0 + sx * 30.0
+							var byy: float = e.y + orb2.y - 104.5
+							if red_ok(bx, byy): blade(bx, byy, PI / 2.0, 140.0))
 			for i in 2:
 				var s := 1.0 if i == 1 else -1.0
 				var orb: Vector2 = LC_ORBS[i]
