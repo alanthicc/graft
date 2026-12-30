@@ -798,6 +798,9 @@ func _tick_over(delta: float) -> void:
 			coins.clear()
 		run_best = maxi(run_best, score)
 		score = 0
+		# Pat, Dec 29 18:16 ("do other games reset your score or carry it over"): the score starts again from 0, as in Cave's
+		# arcade games, and the extra ships start again with it, so "next at 5M" is true again (it was left at the old run's 20M)
+		extra_i = 0
 		respawn_t = 0.0
 	elif pick == "LET IT END" or over_t > 9.8 and over_t < 50.0:
 		over_t = 99.0   # the real game over: the game over song from here
