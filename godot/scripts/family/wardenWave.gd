@@ -39,7 +39,7 @@ func spawn(st, a: Array) -> void:
 	for sd in ["L", "R"]:
 		var b: Vector3 = ARM_BOX[sd]
 		g.mark(func(): return {"x": f.x + b.x, "y": f.y + b.y, "r": minf(b.z, 26.0),
-			"live": f.d.arms[sd] and not f.dead and not f.dying, "broke": not f.d.arms[sd],
+			"live": f.d.arms[sd] and not f.dead and not f.dying and not f.gone, "broke": not f.d.arms[sd],
 			"hit": false, "ready": not f.invuln and (f.d.lock or f.t > 2.5)}, 0.3)
 
 func _hit_at(e, hx: float, hy: float, dmg: float) -> void:

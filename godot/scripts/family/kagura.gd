@@ -9,7 +9,7 @@ extends RefCounted
 
 const STEP := 1.0 / 60.0
 const HP := 180.0
-const LIFE := 24.0          # then it climbs away (stage.gd gate "K" holds the next wave until then)
+const LIFE := 24.0          # then it climbs away (stage.gd gate "K" holds the next wave up to 8 s of it)
 # points on the 1.5x whole hull at the source's proportions (198 x 210, pivot 99, 105)
 const MUZ := Vector2(-6, 92)        # hull art (93, 197)
 const CROWN := Vector2(-6, -29)     # (93, 76)

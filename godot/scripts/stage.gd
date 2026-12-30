@@ -162,7 +162,7 @@ func _gate_wait(dt: float) -> bool:
 		"H": pass
 		"K":
 			# Kagura fights alone (Pat, Dec 18: a unique first-half enemy): the next wave waits while it is up and not
-			# leaving, up to its whole life
+			# leaving, up to 8 s (her whole life was the old rule, before the one take)
 			var ku := false
 			for f in g.foes:
 				if f.tag == "kagura" and not f.dead and not f.gone and not f.d.get("leaving", false): ku = true
@@ -276,6 +276,12 @@ func bank_idx(f, vx: float, k: float, max_k: int, dt: float) -> int:
 func in_view(x: float, y: float, m: float = 10.0) -> bool:
 	var cam: float = g.cam_x()
 	return x > cam + m and x < cam + W - m and y > 8.0 and y < H - 60.0
+
+# a beam lives as long as the ship that fires it is neither dead nor gone, and a boss's staged death keeps it alive for seconds:
+# put its beams out when it is beaten (they go with the full white flash that clears its bullets)
+func end_beams(src) -> void:
+	for i in range(g.lasers.size() - 1, -1, -1):
+		if is_same(g.lasers[i].src, src): g.lasers.remove_at(i)
 
 func warn(side: float, y: float, dur: float = 0.9) -> void:
 	warns.append({"side": side, "y": y, "t": 0.0, "dur": dur})

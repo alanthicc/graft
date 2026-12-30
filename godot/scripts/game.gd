@@ -1362,7 +1362,7 @@ func mark(get: Callable, delay: float = 0.0) -> void:
 # mark_foe: the same for a part that is its own foe (Ossuary pods and arms, Admiral parts); ready() says when it can be hurt
 func mark_foe(o, r: float, delay: float = 0.0, ready: Callable = Callable()) -> void:
 	mark(func():
-		var hurt: bool = not o.dead and not o.dying
+		var hurt: bool = not o.dead and not o.dying and not o.gone      # a part that went without breaking (its act over, its ship gone) takes its mark with it
 		return {"x": o.x, "y": o.y, "r": r, "live": hurt, "hit": o.d.get("flash", 0.0) > 0.0,
 			"ready": hurt and not o.invuln and (not ready.is_valid() or ready.call()), "broke": o.dead}, delay)
 

@@ -193,9 +193,8 @@ func _phase(p: int) -> void:
 	storm.start(p)
 	if p > 1: anch_next = 0
 	path_t = 0.0
-	# note 23: the phase's named attack under the boss bar, with its no-hit bonus (web build names)
-	e.d.atk = ["BONE CURTAIN", "MARROW SHELLS", "REQUIEM SPIRAL"][clampi(p, 1, 3) - 1]
-	e.d.atk_full = 20000
+	# no named attack and no no-hit bonus: she has no bar to show them under (bare, Pat Dec 23), so the bonus paid unseen
+	# (BONE CURTAIN, MARROW SHELLS, REQUIEM SPIRAL, 20,000 each times the number on screen; Pat, Dec 28: no secret bonuses)
 	e.tt = 0.0
 	pend = false
 	if p == 1:
@@ -211,7 +210,7 @@ func _phase(p: int) -> void:
 		e.hp0 = e.hp
 		e.boxes = [Vector3(CORE[0], CORE[1], 26)]
 		g.mark(func():
-			var hurt: bool = not e.dead and not e.dying
+			var hurt: bool = not e.dead and not e.dying and not e.gone
 			return {"x": e.x + CORE[0], "y": e.y + CORE[1], "r": 26.0, "live": hurt, "hit": e.d.get("flash", 0.0) > 0.0,
 				"ready": hurt and not e.invuln, "broke": e.dead}, 0.4)
 
@@ -269,7 +268,7 @@ func _part_gone(o) -> void:
 	shud = 0.5
 	if ph == 2: crack_t = 0.0
 	st.later(0.5 if ph != 2 else CRACK, func():
-		if e.dead or die_t >= 0.0: return
+		if e.dead or die_t >= 0.0 or phase == "leave": return      # she left in the pause: no next phase on a ship flying away
 		by = {}
 		_phase(ph + 1)
 		if ph == 3: _chest_off())
@@ -519,6 +518,7 @@ func _die(_e) -> void:
 	st.pop_quiet = 0.0
 	if g.menus != null and g.menus.bounties != null: g.menus.bounties.note_ossuary_down(g, fight_t)
 	g.clear_shots()
+	st.end_beams(e)                     # her red cross went on burning through the 2.9 s she takes to die
 	g.shake = maxf(g.shake, 0.6)
 	g.sfx.play("bio_groan", 1.0, 0.0, 1.0, 2500)
 	g.sfx.duck(0.3, 2.0)
