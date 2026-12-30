@@ -5,6 +5,11 @@
  "veins": [
   "THE FAMILY TOGETHER"
  ],
+ "reds_floor": {
+  "HOOK": 1,
+  "LASER SCHOOL": 1,
+  "RUN-IN": 1
+ },
  "gates": {
   "heavyLoad": "heavies on screen still holding/firing; a spearhead counts 1/3, every other heavy 1 (bioHeavyLoad)",
   "H": "clock waits while heavyLoad > 1.05, up to 2 s; popcorn keeps coming",
@@ -342,6 +347,13 @@
      "args": [
       1.8
      ]
+    },
+    {
+     "dt": 0,
+     "fn": "sutureZipper",
+     "args": [
+      5
+     ]
     }
    ],
    "section": "LASER SCHOOL"
@@ -531,6 +543,14 @@
      "fn": "bioQuiet",
      "args": [
       3.2
+     ]
+    },
+    {
+     "dt": 0,
+     "fn": "sutureZipper",
+     "args": [
+      5,
+      true
      ]
     }
    ],
