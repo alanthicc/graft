@@ -1481,7 +1481,7 @@ var FV := {"graft": 0.025,             # sickness per graft (a laser's edge too)
 	"big": 0.25,                         # how much farther a throw clears at full sickness (ChatGPT: +50% is 2.25 times the area)
 	"echo_at": 0.2,                      # how sick before the fleet answers: past it the edges of a fan come red, past two thirds more of it (stage.gd sour)
 	"skip": 0.35,                        # the most one throw may take from an Ossuary phase or part, so it is fought and not skipped
-	"back": 0.35,                         # A GOOD THROW PAYS YOU BACK: the most of a throw's plates that return, at full sickness (half as sick, half as many). 0 = none
+	"back": 0.0,                          # A GOOD THROW PAYS YOU BACK: the most of a throw's plates that return, at full sickness (half as sick, half as many). 0 = none
 	"tempo": 1.2,                        # how much quicker the Ossuary goes round its attacks
 	"gold": 3.0,                         # one wiped bullet in this many shows a coin (all are paid)
 	"adm_hp": 1.15,                      # his hull and heart, times this. 1.35 was tried (v22): 4 s longer and no more dangerous
@@ -3816,7 +3816,9 @@ func _run_fixtures() -> void:
 	for i in 40: sim(STEP)
 	guard_t = 0.0; inv = 0.0; kill_player()
 	_check("Fever: one tapped plate pays nothing back, and a death takes the plates still flying (%d, %d)" % [tap, _back_room(dead_hv)], tap == 0 and not alive and _back_room(dead_hv) <= 0)
-	_check("Fever: plates that kill come home from a sick throw, never from a clean one (%s)" % [home_n], home_n[0][0] == 0 and home_n[1][0] >= 4 and home_n[1][0] <= 10 and home_n[1][1] == 0)
+	# Pat, Dec 29 ("Why are we getting 1 plate after the boss is defeated? Let's remove that if it's not crucial"): thrown plates no
+	# longer come home (FV.back 0). The code stays behind --fv=back:0.35 for a test only
+	_check("Fever: thrown plates that kill do not come home (%s)" % [home_n], home_n[0][0] == 0 and home_n[1][0] == 0 and home_n[1][1] == 0)
 	_reset(); for i in 6: add_plate(pos.x - 30.0, pos.y)
 	heat = 0.15; for i in 40: sim(STEP)
 	break_plate(0, 0)
