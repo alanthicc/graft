@@ -339,4 +339,4 @@ func _throw(n: int, crowd: int, danger: float) -> void:
 func report() -> String:
 	var s: float = maxf(1.0, log_n.steps)
 	if diary != null: print(diary.report())
-	return "HIGH ORBIT PILOT skill=%.2f plates mean=%.1f time>=6 %d%% >=18 %d%% panics=%d best_chain=%d throws(plates/crowd)=%s deaths=%s" % [skill, log_n.plates / s, 100.0 * log_n.p6 / s, 100.0 * log_n.p18 / s, log_n.panic, g.stats.chain_best, " ".join(log_n.throws), str(log_n.deaths)]
+	return "HIGH ORBIT PILOT skill=%.2f plates mean=%.1f time>=6 %d%% >=18 %d%% panics=%d best_chain=%d throws(plates/crowd)=%s deaths=%s" % [skill, log_n.plates / s, 100.0 * log_n.p6 / s, 100.0 * log_n.p18 / s, log_n.panic, int(g.stats.get("clear_best", 0)), " ".join(log_n.throws), str(log_n.deaths)]

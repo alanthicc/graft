@@ -63,8 +63,6 @@ var pay                                 # the throw being paid out (game.gd fv_l
 var slip := 0.0
 var slip_t := 9.0
 var _score := 0.0
-var drop_n := 0                         # a lost chain falls off its band
-var drop_t := 9.0
 var ship_t := 9.0                       # a lost ship breaks off the row
 var ship_in := 9.0                      # a new one flies in
 var grit_a := 0.0
@@ -103,7 +101,6 @@ func step(dt: float) -> void:
 	boss_in = move_toward(boss_in, 1.0, dt / 0.6) if fighting else 0.0
 	var bar: float = g.boss.d.get("bar", 0.0) if fighting else 1.0
 	bar_l = maxf(bar, bar_l - dt * 0.10) if fighting and bar_l - bar < 0.6 else bar
-	drop_t += dt
 	ship_t += dt
 	ship_in += dt
 	grit_a = move_toward(grit_a, 1.0 if grit_t > 0.0 or not g.alive else 0.0, dt / 0.09)
@@ -114,9 +111,6 @@ func step(dt: float) -> void:
 	mult_k = maxf(0.0, mult_k - dt / 0.28)
 	atk_t += dt
 	if g.chain > _chain: chain_k = 1.0
-	if g.chain < _chain and g.chain == 0 and playing() and not g.fever_on:      # under the one rule every throw starts it again, and nothing is lost
-		drop_n = _chain
-		drop_t = 0.0
 	_chain = g.chain
 	if g.lives < _lives:
 		hit_t = 0.5
@@ -274,7 +268,7 @@ func _cells(x: float, y: float, w: float, h: float, n: int, frac: float, on: Col
 # doubles, blurs and flickers, critical and hard to read. The bar is now the line of that heartbeat.
 const FV_N := 163
 func _fever_v() -> float:      # the Dare is in the number: it climbs past x6 while you hold, MAX at the top (Pat, Dec 28)
-	return g.fever_mult() if g.fever_on else g.heat_score()
+	return g.fever_mult()
 func _fever_rise() -> float: return clampf((fv - 10.0) / 50.0, 0.0, 1.0)
 func _critical() -> float: return smoothstep(37.5, 52.0, fv)
 # the climb past x6: how far it has gone, 0 to 1
@@ -421,7 +415,6 @@ func draw_field() -> void:
 	g.draw_set_transform(Vector2.ZERO, 0.0, Vector2(0.5, 0.5))
 	if not wide: _tall()
 	_boss(16.0 if wide else 172.0)
-	_chain_arc()
 	g.draw_set_transform(Vector2(-round(g.pan), 0) + g.draw_sk)
 
 func _tall() -> void:
@@ -496,20 +489,6 @@ func _attack(y: float, a: float) -> void:
 		_txt(big, "BONUS LOST", 694, y, 32, Color(0.95, 0.36, 0.36, a), 2, 3.5)
 	else: _num(commas(g.atk_bonus(g.atk)), 694, y, 32, Color(GOLD, a), 2, 3.5)
 
-# the chain, under the ship where you are looking: the arc is the time left to add to it. Under the one rule there is no time to keep
-# (Pat, Dec 24 12:06 PM: "its making me feel like i need to keep releasing to not lose the chain"): the throw's own count is over the ship,
-# and the panel keeps it until the next throw
-func _chain_arc() -> void:
-	if g.fever_on: return
-	if g.chain <= 0 or not g.alive or g.clear_t >= 0.0 or g.boss != null and g.boss.d.get("bare", false): return
-	var c: Vector2 = (g.pos + Vector2(-round(g.pan), 0) + g.draw_sk) * 2.0 + Vector2(0, 24)
-	if c.y > 1050.0 and not wide or c.y > 1110.0: return
-	var u := clampf(g.chain_t / g.CHAIN_TIME, 0.0, 1.0)
-	var low: bool = g.chain_t < 2.0 and int(g.t * 8.0) % 2 == 0
-	g.draw_arc(c, 118, 0.25 * PI, 0.75 * PI, 32, Color(INK, 0.6), 9.0)
-	g.draw_arc(c, 118, 0.75 * PI - 0.5 * PI * u, 0.75 * PI, 32, Color.WHITE if low else Color(PAPER, 0.85), 4.0)
-	_txt(big, "×%d" % g.chain, c.x, c.y + 160, 36.0 + 14.0 * chain_k, PAPER, 1, 3.5)
-
 # ---------------------------------------------------------------- the side panels (cabinet.gd draws these over the window)
 # field: the playfield on the window. Layout units are 1080 to the window's height, measured out from the field's edges
 func draw_sides(node: CanvasItem, win: Vector2, field: Rect2) -> void:
@@ -557,15 +536,7 @@ func _left(edge: float, w: float, e: float) -> void:
 		_txt(lab, ("New best with " if beat else "Best with ") + gun, x, 312, 25, PAPER, 2)
 		_num(commas(maxi(best, g.score)), x, 382, 62, PAPER if beat else Color(PAPER, 0.62), 2)
 	_txt(lab, "Chain", x, 492, 25, PAPER, 2)
-	if drop_t < 0.45:
-		var du := drop_t / 0.45
-		_num(str(drop_n), x, 690.0 + du * du * 60.0, 172.0, Color(INK, 1.0 - du), 2)
 	_num(str(g.chain), x, 690, 172.0 * (1.0 + 0.16 * chain_k), PAPER if g.chain > 0 else Color(PAPER, 0.45), 2)
-	if not g.fever_on:
-		var u := clampf(g.chain_t / g.CHAIN_TIME, 0.0, 1.0) if g.chain > 0 else 0.0
-		_box(x - 300, 712, 300, 7, INK)
-		var low: bool = g.chain > 0 and g.chain_t < 2.0 and int(g.t * 8.0) % 2 == 0
-		_box(x - 300.0 * u, 709 if low else 712, 300.0 * u, 13 if low else 7, Color.WHITE if low else PAPER)
 	for i in 3: _txt(jp, "高軌道"[i], x, 838 + i * 65, 66, RED, 2)      # "high orbit", the way the covers carry their titles
 	if g.continues > 0: _txt(lab, "Continues %d" % g.continues, -w + 48.0, 1036, 22, Color(PAPER, 0.7))
 	_grain(Rect2(0, 0, edge, 1080.0 * k), Color(1, 1, 1, 0.05))
