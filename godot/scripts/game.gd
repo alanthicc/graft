@@ -2125,10 +2125,6 @@ func release(all: bool) -> void:
 	var full := 0
 	for ri in 3:
 		if counts[ri] == RING_N[ri]: full += 1
-	if fever_on:      # the chain is climbed by nerve, not by rings: a throw at 20% sick adds one, at 50% two, at 85% three
-		full = 0
-		for th in [0.2, 0.5, 0.85]: if heat >= th - 0.001: full += 1
-		full = mini(full, n / 6)      # nerve and plates both: tapping one plate off a sick shell climbed it for free
 	if full > 0:
 		if not harvest_on or fever_on or boss != null: _chain_up(full, not (all and n == 36))
 	var hv = _hv_new(0 if boss != null or fever_on else full) if harvest_on else null
