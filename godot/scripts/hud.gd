@@ -283,7 +283,7 @@ func _dare_top() -> bool: return g.fever_on and g.dare >= float(g.FV.dare_max) -
 func _beat(p: float) -> float: return exp(-p * 7.0) + (0.55 * exp(-(p - 0.27) * 7.0) if p > 0.27 else 0.0)
 
 func _step_fever(dt: float) -> void:
-	var to: float = roundf(_fever_v() * 10.0)
+	var to: float = floorf(_fever_v() * 10.0 + 0.001)      # cut, not rounded: x2.0 shows only once the step at x2 has come (polish pass, Pat Dec 29)
 	var before := floorf(fv / 10.0)
 	fv = move_toward(fv, to, dt * maxf(9.0, absf(to - fv) * 7.0))
 	fv_up = 1.0 if floorf(fv / 10.0) > before else maxf(0.0, fv_up - dt * 1.8)

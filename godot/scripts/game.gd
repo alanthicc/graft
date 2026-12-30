@@ -1502,6 +1502,9 @@ func fever_band() -> int:
 	return clampi(whole_step() - 1, 0, 2) if fever_on else 0      # Pat, Dec 28 "Tie them all": red edges from x2, both from x3
 # the whole number on screen, x1 to x6 (the Dare's x7 to x12 has its own steps): the one ladder every Fever step follows (Pat, Dec 28)
 func whole_step() -> int: return clampi(int(floorf(fever_base() + 0.0001)), 1, 6)
+# how far up the ladder the whole number is, 0 at x1 to 1 at x6: what the waves' size and the Vice and the Hand follow, so they step up
+# with the number on screen like everything else (polish pass, Pat Dec 29 "Do all four"; they followed the bar smoothly before)
+func step_k() -> float: return float(whole_step() - 1) / 5.0 if fever_on else heat
 
 func fever_mult() -> float:
 	if FV.boss_clock > 0.0 and overtime(): return 1.0      # the boss's clock has run out: nothing pays more than x1 until it dies
@@ -2866,6 +2869,9 @@ func fire(x: float, y: float, a: float, spd: float, red: bool, look: int = -1) -
 	# one window: no red is fired while you blink (rule 9). It used to turn the red into a graftable bullet that still wore red art
 	# (polish pass, Dec 30): now it is simply not fired
 	if red and fever_on and mercy_t > 0.0: return null
+	# no aimed red dart from a ship out of view (the field is wider than the screen): it came with no warning (polish pass, Pat Dec 29
+	# "Do all four"). Bars, rain and spears that span the field on purpose are other looks and still fire
+	if red and look in [-1, 3] and stage != null and not stage.in_view_x(x): return null
 	b.red = red
 	if shot_f != null and boss != null:
 		var bo := Vector2(x - boss.x, y - boss.y)

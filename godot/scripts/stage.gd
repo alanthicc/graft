@@ -239,7 +239,7 @@ func sour(j: int, n: int) -> bool:
 	return (j == 0) if (sour_n >> (b - 1)) % 2 == 0 else (j == n - 1)
 
 func heat_extra(n: int) -> int:
-	return int(round(n * 0.5 * g.heat))
+	return int(round(n * 0.5 * g.step_k()))
 
 func form(n: int, kind: String, per: int = 120) -> Dictionary:
 	g.stats.forms += 1   # squadrons met, for the tally's SQUADRONS WIPED
@@ -276,6 +276,11 @@ func bank_idx(f, vx: float, k: float, max_k: int, dt: float) -> int:
 func in_view(x: float, y: float, m: float = 10.0) -> bool:
 	var cam: float = g.cam_x()
 	return x > cam + m and x < cam + W - m and y > 8.0 and y < H - 60.0
+
+# is x across the screen as it is panned now (any height): a red is never fired from a ship you can't see
+func in_view_x(x: float, m: float = 0.0) -> bool:
+	var cam: float = g.cam_x()
+	return x > cam + m and x < cam + W - m
 
 # a beam lives as long as the ship that fires it is neither dead nor gone, and a boss's staged death keeps it alive for seconds:
 # put its beams out when it is beaten (they go with the full white flash that clears its bullets)
@@ -833,7 +838,7 @@ func vice() -> void:
 	if hand_pen == null: hand_pen = load("res://scripts/family/helixGunship.gd").new()
 	var fm := form(3, "WING", 300)
 	var hd := {"at": g.t + 1.3}
-	var close: float = lerpf(VICE_T, 2.9, g.heat)
+	var close: float = lerpf(VICE_T, 2.9, g.step_k())
 	var up := func(e) -> bool: return not e.dead and not e.gone and in_view(e.x, e.y)
 	var S := {"cx": 180.0, "flip": pop_n % 2 == 1}
 	for q in [[84.0, 105.0, 24.0, 1.0], [276.0, 105.0, 24.0, -1.0], [180.0, 80.0, 50.0, 0.0]]:
@@ -921,7 +926,7 @@ func _hand_write(hd: Dictionary) -> void:
 	P.y = maxf(P.y, 330.0)
 	var up := func(e) -> bool: return not e.dead and not e.gone and e.t < e.hold + 0.4 and in_view(e.x, e.y)
 	var k: float = 1.0 + float(g.FV.speed) * g.heat + g.dare_spd()
-	var close: float = lerpf(HAND_T, 1.9, clampf((g.heat - 0.4) / 0.6, 0.0, 1.0))      # the sicker you are the faster it shuts
+	var close: float = lerpf(HAND_T, 1.9, clampf((g.step_k() - 0.4) / 0.6, 0.0, 1.0))      # the sicker you are the faster it shuts
 	var _w: bool = g.fever_on      # with the Dare rules the Hand follows the whole numbers (Pat, Dec 28)
 	var n := (7 if g.fever_band() == 0 else (9 if g.fever_band() == 1 else 12)) if _w else (7 if g.heat < 0.2 else (9 if g.heat < 0.66 else 12))
 	for e in hd.ships:
@@ -944,7 +949,7 @@ func _hand_write(hd: Dictionary) -> void:
 	if g.mercy_t > 0.0: return      # a ship that has just come back is offered ink and no blade
 	# the blade sets out so that it arrives 0.4 s after the last of the ink has gone by: laid over the ink it could not be seen
 	later(close - 1.65 + n * 10.0 * close / 350.0 + 0.4, func():
-		var L: Array = hd.ships.filter(func(e): return up.call(e))
+		var L: Array = hd.ships.filter(func(e): return up.call(e) and in_view_x(e.x))      # no blade from a spearhead out of view
 		if L.is_empty(): return
 		L.sort_custom(func(p, q): return absf(p.x - P.x) < absf(q.x - P.x))
 		var cut: Array = [L[0]]
