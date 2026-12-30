@@ -193,9 +193,8 @@ func _phase(p: int) -> void:
 	storm.start(p)
 	if p > 1: anch_next = 0
 	path_t = 0.0
-	# note 23: the phase's named attack under the boss bar, with its no-hit bonus (web build names)
-	e.d.atk = ["BONE CURTAIN", "MARROW SHELLS", "REQUIEM SPIRAL"][clampi(p, 1, 3) - 1]
-	e.d.atk_full = 20000
+	# no named attack and no no-hit bonus: she has no bar to show them under (bare, Pat Dec 23), so the bonus paid unseen
+	# (BONE CURTAIN, MARROW SHELLS, REQUIEM SPIRAL, 20,000 each times the number on screen; Pat, Dec 28: no secret bonuses)
 	e.tt = 0.0
 	pend = false
 	if p == 1:
