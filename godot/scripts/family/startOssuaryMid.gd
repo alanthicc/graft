@@ -211,7 +211,7 @@ func _phase(p: int) -> void:
 		e.hp0 = e.hp
 		e.boxes = [Vector3(CORE[0], CORE[1], 26)]
 		g.mark(func():
-			var hurt: bool = not e.dead and not e.dying
+			var hurt: bool = not e.dead and not e.dying and not e.gone
 			return {"x": e.x + CORE[0], "y": e.y + CORE[1], "r": 26.0, "live": hurt, "hit": e.d.get("flash", 0.0) > 0.0,
 				"ready": hurt and not e.invuln, "broke": e.dead}, 0.4)
 
