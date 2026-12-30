@@ -633,7 +633,6 @@ func _cockpit(w: float) -> void:
 	var py := 756.0 - 62.0 * pw / 640.0 + sin(tt * lerpf(1.7, 4.2, rough)) * 2.5 + cos(hit_t * 70.0) * 14.0 * hit_t
 	_poly([[0, 768], [w + 2.0, 738], [w + 2.0, 1080], [0, 1080]], Color("0a0709"))
 	var lit := Color.WHITE
-	if g.front != null and g.front.who == "maro": lit = Color(0.42, 0.42, 0.42)
 	if hit_t > 0.0: lit = lit.lerp(Color(1.0, 0.34, 0.30), minf(1.0, hit_t * 2.0))
 	var at := Vector2(px, py)
 	# the Graft in him: from x3 up he and the screens round him pulse red on the Fever number's own heartbeat; near the top the picture

@@ -1,6 +1,6 @@
 extends RefCounted
 # Every screen round the fight in the red, paper and black look (Pat, Dec 23 and 24): press start, title, hangar, options,
-# top ten, bounties and name entry, pause, continue, stage clear and the story talk. cabinet.gd draws them over the whole
+# top ten, bounties and name entry, pause, continue, stage clear and the radio voices. cabinet.gd draws them over the whole
 # window in place of the old ones inside the playfield. They only read the game's state: every key and every rule stays in
 # menus.gd and game.gd. In a tall window, and with --oldmenus, the old ones draw as before.
 # Layout units are the prototype's 1920 x 1080; the sheets run past the edges, so wider windows are filled too.
@@ -54,13 +54,10 @@ var art := {}
 var at := ""
 var t := 0.0                            # since this screen came up
 var row_k := 0.0                        # the pause token's own place, sliding after the picked row
-var maro_in := 0.0
 var voice := {"wren": 0.0, "maro": 0.0}      # the radio lines during a flight: hers on the left panel, his on the right, always
 var heard := {"wren": "", "maro": ""}
 var maro_up := 0.0                      # her picture while the two of them talk
 var shout := 0.0                        # Maro on the radio while the end boss's WARNING shows
-var who := ""
-var who_t := 0.0
 static var left := {}                   # the arrangement the last scene ended on: a run's end reloads the game, the sheets carry on
 var now := {}
 var from := {}
@@ -86,7 +83,7 @@ var al := 1.0                           # how solid the words are drawn
 func _init(game) -> void:
 	g = game
 	h = g.hud
-	for n in ["ink_scream", "ink_mask", "new_wren_full", "new_wren_win", "new_wren_hurt", "new_maro_glare", "new_maro_afraid", "new_maro_radio", "boss_faces", "mark_graft", "hero_ship", "hero_light", "hero_heart", "hero_charge",
+	for n in ["ink_scream", "ink_mask", "new_wren_full", "new_wren_win", "new_wren_hurt", "new_maro_glare", "new_maro_radio", "boss_faces", "mark_graft", "hero_ship", "hero_light", "hero_heart", "hero_charge",
 		"new_maro_full", "new_maro_hangar", "ink_column", "ink_heart", "ship_climb", "ship_climb_glow", "boss_giant", "boss_profile", "boss_bell", "boss_broken", "lancer", "fallen", "fallen_band", "wren_standing", "wren_eye", "wren_alone", "ship_beat", "ship_dark", "maro_hand", "maro_lens", "maro_floor"]: art[n] = load("res://art/ui/front/%s.webp" % n)
 	for c in LATE: now[c] = left[c].duplicate() if left.has(c) else OFF_L.duplicate()
 	now.g = FULL.duplicate()
@@ -98,7 +95,6 @@ func which() -> String:
 	if g.paused: return "pause"
 	if g.over_t >= 0.0: return "continue"
 	if g.clear_t >= 1.0: return "results"
-	if g.story != null and g.story.active(): return "talk"
 	return ""
 
 func step(dt: float) -> void:
@@ -106,15 +102,9 @@ func step(dt: float) -> void:
 	var w := which()
 	if w != at: _turn(w)
 	t += dt
-	var sp: String = g.story.lines[g.story.i][0] if w == "talk" else ""
-	if sp != who:
-		who = sp
-		who_t = 0.0
-	who_t += dt
 	var alarm: bool = w == "" and g.mode == "play" and g.warn_sign != null and g.warn_sign.wants(g.plate)
 	_hear(w, dt)
 	shout = move_toward(shout, 1.0 if alarm else 0.0, dt / 0.3)
-	maro_in = move_toward(maro_in, 1.0 if w == "talk" else 0.0, dt / 0.35)
 	if w == "pause" or w == "title" or w == "continue": row_k = lerpf(row_k, float(g.menus.row), 1.0 - exp(-dt * 20.0))
 	_sheets()
 	for c in cast:
@@ -199,7 +189,7 @@ static func _out(u: float) -> float: return 1.0 - pow(1.0 - clampf(u, 0.0, 1.0),
 
 func draw(node: CanvasItem, win: Vector2, field: Rect2) -> void:
 	var covers: bool = SET.has(at) or SET.has(was) and t < 0.72
-	if at == "" and maro_in <= 0.0 and shout <= 0.0 and maro_up <= 0.0 and voice.wren <= 0.0 and voice.maro <= 0.0 and not covers: return
+	if at == "" and shout <= 0.0 and maro_up <= 0.0 and voice.wren <= 0.0 and voice.maro <= 0.0 and not covers: return
 	h.ci = node
 	h.k = win.y / 1080.0
 	h.o = Vector2((win.x - 1920.0 * h.k) / 2.0, 0)
@@ -207,7 +197,6 @@ func draw(node: CanvasItem, win: Vector2, field: Rect2) -> void:
 		"pause": _pause(field)
 		"continue": _continue()
 		"results": _results()
-	if at == "talk" or at == "" and maro_in > 0.0: _talk(field)
 	if at == "" and shout > 0.0:
 		# she shouts over the alarm: up from below, with the shake of the sirens
 		var l: float = (field.position.x - h.o.x) / h.k
@@ -814,7 +803,7 @@ func _results() -> void:
 		_lean(g.clear_grade, cx - 8, cy + fs * 0.43, fs, Color(PAPER, gu), 1, 9.0)
 	if ct > g._clear_ready(): _press("Press release", 120, 1040, PAPER)
 
-# ---------------------------------------------------------------- the story talk: Wren is already on the right, Maro comes up on the left
+# ---------------------------------------------------------------- the radio voices: Wren on the right panel, Maro comes up on the left
 func _hear(w: String, dt: float) -> void:
 	var on: bool = g.radio != null and w == "" and not g.radio.on() and not g.radio.cur.is_empty()
 	var now_on := str(g.radio.cur[0]) if on else ""
@@ -848,47 +837,3 @@ func _voice(field: Rect2) -> void:
 		if h._w(body, heard[v], 38) > w - tag - 60.0: rows = g.radio._two(heard[v])
 		for i in rows.size():
 			h._txt(body, rows[i], x0 + d * (tag + 26.0) + off, 1044.0 if rows.size() == 1 else 1024.0 + i * 40.0, 38 if rows.size() == 1 else 36, INK if her else PAPER, 2 if her else 0)
-
-func _talk(field: Rect2) -> void:
-	var l: float = (field.position.x - h.o.x) / h.k
-	var r: float = (field.end.x - h.o.x) / h.k
-	var e := _out(maro_in)
-	var mood := false
-	if at == "talk" and g.story.active():
-		var ln: Array = g.story.lines[g.story.i]
-		mood = ln.size() > 2 and ln[2] == 1
-	var lit := 1.0 if who == "maro" else 0.42
-	var shake := sin(who_t * 53.0) * 2.2 if mood and who == "maro" else 0.0
-	# frightened for him, she comes in close; that drawing is cut at its left side, so it stands at the window's edge
-	if mood and who == "maro": _pic("new_maro_afraid", -h.o.x / h.k - 4.0 + shake, 1080.0 - 520.0 * e, 384)
-	else: _pic("new_maro_full", l - 834.0 + shake, 1090.0 - 478.0 * e, 612, Color(lit, lit, lit, 1.0))
-	if at != "talk" or not g.story.active(): return
-	var y := 846.0 + (1.0 - _out(t / 0.3)) * 240.0
-	h._poly([[l, y + 26], [r, y - 6], [r, 1090], [l, 1090]], INK)
-	h._poly([[l, y + 36], [r, y + 4], [r, 1090], [l, 1090]], PAPER.darkened(0.12))
-	var nm := "MARO" if who == "maro" else "WREN"
-	var nk := _out(who_t / 0.18)
-	var nw: float = h._w(h.big, nm, 46) + 44.0
-	var nx: float = l if who == "maro" else r - nw
-	var dir := -1.0 if who == "maro" else 1.0
-	h._poly([[nx + dir * (1.0 - nk) * nw, y - 10], [nx + nw + dir * (1.0 - nk) * nw, y - 10], [nx + nw + dir * (1.0 - nk) * nw, y + 54], [nx + dir * (1.0 - nk) * nw, y + 54]], RED)
-	h._txt(h.big, nm, nx + 22 + dir * (1.0 - nk) * nw, y + 41, 46, PAPER)
-	# the line, typed on, wrapped once for its whole length so words never jump
-	var s: String = g.story.lines[g.story.i][1]
-	var shown := int(g.story.n)
-	var line := ""
-	var ly := y + 98.0
-	var used := 0
-	var fits := []
-	for w in s.split(" "):
-		if line != "" and h._w(body, line + " " + w, 31) > r - l - 64.0:
-			fits.append(line)
-			line = w
-		else: line = w if line == "" else line + " " + w
-	fits.append(line)
-	for f in fits:
-		h._txt(body, f.left(clampi(shown - used, 0, f.length())), l + 32, ly, 31, INK)
-		used += f.length() + 1
-		ly += 37.0
-	h._txt(h.lab, "Release: next", l + 32, 1064, 15, Color(INK, 0.62))
-	h._txt(h.lab, "Esc: skip", r - 32, 1064, 15, Color(INK, 0.62), 2)

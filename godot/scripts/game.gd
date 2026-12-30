@@ -239,7 +239,6 @@ var shell_k := 1.0
 var hunter_death                       # how it goes, in the gun's colours (hunter_death.gd)
 var hunter                             # the Hunter's details (hunter.gd)
 # Muse's pieces (Dec 18, #14): each loads only when its file exists, so the game runs without them.
-var story = null                       # scripts/story.gd: play(id), active(), tick(delta), draw(); the game holds still while active
 var marks = null                       # scripts/marks.gd: add(get, delay), tick(dt), draw(), clear()
 var radio = null                       # scripts/radio.gd: the lines over the flight, and the two scenes on black
 var story_on := true                   # --nostory turns the scenes off
@@ -772,7 +771,7 @@ func _window_shrank() -> void:
 
 func _auto_pause() -> void:
 	if mode != "play" or autoplay or paused or over_t >= 0.0 or clear_t >= 0.0 or not victory.is_empty(): return
-	if menus == null or menus.view != "" or (notes != null and notes.active()) or (story != null and story.active()) or radio.on(): return
+	if menus == null or menus.view != "" or (notes != null and notes.active()) or radio.on(): return
 	_pause()
 
 func _pause() -> void:
@@ -863,7 +862,6 @@ func _ready() -> void:
 		hunter.graft = preload("res://scripts/hunter_graft.gd").new(self)
 		add_child(hunter.graft)
 	hunter_death = preload("res://scripts/hunter_death.gd").new(self)
-	if ResourceLoader.exists("res://scripts/story.gd"): story = load("res://scripts/story.gd").new(self)
 	if ResourceLoader.exists("res://scripts/marks.gd"): marks = load("res://scripts/marks.gd").new(self)
 	radio = preload("res://scripts/radio.gd").new(self)
 	weapons = preload("res://scripts/weapons.gd").new(self)
@@ -1116,11 +1114,6 @@ func _process(delta: float) -> void:
 		if not frame_at.is_empty() and radio.on() and not frame_busy: _scene_frame()
 		queue_redraw()
 		return
-	if story != null and story.active():
-		# a story scene: the game holds still; the scene reads its own presses (release = next line, pause = skip)
-		story.tick(delta)
-		queue_redraw()
-		return
 	if paused:
 		if menus.tick(delta):
 			queue_redraw()
@@ -1350,11 +1343,7 @@ func ring_count(i: int) -> int:
 		if g != null: n += 1
 	return n
 
-# ---- hooks for Muse's story scenes, boss target marks and music dip (#14, Dec 18)
-# story_cue: a scene by id ("bio_s2" at the start, "ossuary", "admiral" as each guardian arrives); bots and frames skip them
-func story_cue(id: String) -> void:
-	if story != null and story_on and not autoplay and shot_path == "": story.play(id)
-
+# ---- hooks for boss target marks and music dip (#14, Dec 18)
 # mark: a boss part for the target marks. get() returns {x, y, r, live, hit, ready, broke}, as bioMark in the HTML
 func mark(get: Callable, delay: float = 0.0) -> void:
 	if marks != null: marks.add(get, delay)
@@ -2527,7 +2516,7 @@ func _atk_close() -> void:
 	atk_log.append([a.name, clean, b])
 
 var hud                         # scripts/hud.gd: the display (Pat, Dec 23)
-var front = null                # scripts/front.gd: pause, continue, stage clear and story talk over the whole window
+var front = null                # scripts/front.gd: pause, continue, stage clear and radio voices over the whole window
 
 func _tick_bolts(dt: float) -> void:
 	weapons.tick_bolts(dt)
@@ -4650,7 +4639,6 @@ func _draw() -> void:
 	var up: String = front.which() if front != null else ""
 	if up == "" and clear_t >= 0.0 and menus.view == "": _draw_clear()
 	if up == "" and over_t >= 0.0 and menus.view == "": _draw_over()
-	if up == "" and story != null and story.active(): story.draw()
 	if up == "" and paused: _draw_pause()
 	if flash > 0.0:
 		# Flashes SOFT in the options draws the white at half strength; what it clears is the same

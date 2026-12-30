@@ -50,7 +50,6 @@ func _draw() -> void:
 	if g.weapons != null: g.weapons.draw_muzzle_light(self)
 	if g.hunter != null: g.hunter.draw_og_light(self)
 	g.draw_release_light(self)
-	if g.story != null and g.story.active(): return
 	if g.menus == null or not g.menus.glow: return
 	var pink := Color(1.0, 0.36, 0.72)
 	var red := Color(1.0, 0.27, 0.22)

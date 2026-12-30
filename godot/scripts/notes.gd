@@ -119,7 +119,6 @@ func _where() -> String:
 	if g.paused: return "PAUSED"
 	if g.clear_t >= 0.0: return "RESULTS"
 	if g.over_t >= 0.0: return "CONTINUE"
-	if g.story != null and g.story.active(): return "STORY"
 	return str(g.stage.section)
 
 func _facts() -> Dictionary:
