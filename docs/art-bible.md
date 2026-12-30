@@ -1,7 +1,7 @@
 # GRAFT Visual Bible — Working Draft
 
 **Owner / final creative authority:** Pat  
-**Revision:** 3 · 2026-12-29 · Creative direction remains under development  
+**Revision:** 4 · 2026-12-30 · Creative direction remains under development  
 **Scope:** Enduring principles for original visual identity, form, material, movement, damage and combat presentation. The Bible defines the aesthetic, not the work schedule, asset backlog, test plan or implementation procedure.
 
 ## 0. Start here (for every new chat or collaborator)
@@ -25,11 +25,13 @@ This document must stand on its own without a particular conversation, build, st
 
 The references emphasize strong silhouette, layered structural surfaces, restrained face-like features, dark flexible tissue or cloth against hard armor and culturally intentional detail. The shape and the materials tell the same story. Do not make the distinctive hat, helmet, mask, chest emblem or exact anatomy of a referenced character into a GRAFT template.
 
-**LOCKED visual direction: Beauty and horror coexist.** Alien war machines must be frightening in their own right; the human consequences of the Graft must not carry all the horror. Four complementary expressions of this principle:
+**LOCKED visual direction: Beauty and horror coexist.** Alien war machines must be frightening in their own right; the human consequences of the Graft must not carry all the horror. Their menace does not require every unit to be grotesque. Elegance is an instrument of character, not a substitute for it: refinement must never mean sanitization. Four complementary expressions of this principle:
 - **Uncanny anatomy:** Forms may suggest something familiar (an organ, armor, a face where permitted) while revealing a distinctly nonhuman purpose or behavior. Avoid literal human anatomy and forced face motifs; the tier-specific face rules still apply.
 - **Regal menace:** Imply intelligence, power and an unsettling indifference through poised silhouettes, deliberate construction and controlled gestures. Beauty does not imply benevolence; menace does not require ugliness or ornament.
 - **Concealed biology:** A composed outer shell may open, articulate or contract to reveal the living mechanism beneath. The reveal should communicate function, threat or vulnerability, not gratuitous gore.
 - **Unnatural movement:** Precision-made structures may behave as living systems through breathing, pulsing, pressure, flexing of soft tissue and deliberate articulation of hard plates. The uncanny effect comes from recognizable material behavior combined in unfamiliar ways, never from random jitter or rubber-like armor.
+
+**LOCKED — emotional intent before execution.** Decide what the player ought to feel from an enemy or encounter, then let silhouette, anatomy, material, movement, attack anticipation and destruction express that intent together. Oppression, predatory aggression, uncanny dread and awe/terror are examples, not classes or a mandatory emotional progression. Not every craft needs to frighten in the same way. A handsome isolated painting is not successful if the intended feeling disappears at play scale. When refinement dilutes an established enemy's character, preserve or recover the successful feature rather than treating novelty as an improvement. The desired emotional effect and combat readability are the standards; the vocabulary is deliberately flexible.
 
 **DIRECTION — narrative through visual form:** Alien biology and technology are integrated; the human Graft is a reverse-engineered attempt to harness that integration. Its transformative shell can become increasingly elegant and powerful even as it increasingly compromises the pilot's bodily autonomy. The horror comes from living function crossing a boundary humanity did not fully understand, not from making all alien organisms grotesque. Preserve the established Hunter and its Graft identity. A coherent material relationship need not mean identical organs, silhouettes or palettes. The precise origin, intent and mechanism of alien biology remain open narrative questions.
 
@@ -64,16 +66,20 @@ The spectrum concerns **construction**, not allegiance or difficulty. A largely 
 ### Silhouette and hierarchy (LOCKED)
 - Frame the unit for the in-game top-down vertical camera first. Read direction, threat and role at actual sprite size. Set one recognizable main body and a small number of clear secondary masses. Use negative space deliberately.
 - Art should read before text labels, effects or animation. No clutter filling every void. Know what holds each part and where its force goes. Mostly symmetric when the role requires balance; deliberate asymmetry is welcome when function explains it.
+- Silhouette carries personality as well as role. Check the resting, banking, attack and impaired silhouettes: a fin that unintentionally reads as a floppy ear, or a crest and face that read as an incidental animal skull, is a warning that the intended visual language is being lost. Familiar analogies are welcome only when they serve the specific character. Distinguish hard articulation from flexible follow-through.
 - Every face-like element must earn its place. Popcorn/small fliers stay faceless (established project rule); face-cores may be used on heavies and larger units, but not automatically. No generic skulls, exposed teeth, claws, hats, or ornamental human anatomy as a shortcut to alien identity. No rib or ribcage armor anywhere; this does not prohibit the Ossuary's spine-shaped bullet writing.
 - No floating parts without a gameplay- or world-justified physical relationship; no flat pasted-on embellishments.
 - Detail should subordinate to the big shape; prefer two or three clear material zones over a uniform layer of noisy texture.
 
-### Material families (DIRECTION, not a list every asset must use)
-- Pale eggshell, ceramic/chitin, bone-like mineral or cool lilac-gray shell: distinct fitted armor surfaces, broad sheen and edge shaping.
-- Charcoal lacquer, old blackened bronze or dark precision metal: controlled material reflections, quiet recesses, sharp transitions; do not turn bronze into bright pickup-gold.
-- Dark wine-toned elastic structures or fine lengthwise tissue at actual joints: compress or stretch only where anatomy permits; not mandatory on every ship.
-- Membranes, braided fibers, woven or torn cloth, tassels and charm assemblies: where function, ritual or the movement signature justify them. Selected player/hero/boss ornament is intentional. Small craft need restraint.
+### Material families (DIRECTION, an open vocabulary rather than a prescribed palette)
+The shared culture is recognizable through its construction, joinery, purposeful function and material behavior, not a mandatory bone-and-bronze combination. Choose a material for its role, emotional effect, silhouette/lighting read and physical consequence. Newness alone is not a reason to replace a successful material. Contrast may come from value, gloss, texture, translucency or movement; it need not be a saturated color difference.
+- Pale eggshell, porcelain/ceramic, bone-like minerals, cool lilac-gray shell or iridescent chitin: distinct fitted armor surfaces, broad sheen and edge shaping; masks may be porcelain where faces are permitted.
+- Charcoal or black lacquer, obsidian-like mineral, tarnished silver, old blackened bronze, oxidized steel or dark precision alloys: controlled reflections, quiet recesses, sharp transitions; do not turn bronze into bright pickup-gold.
+- Muted wine-toned elastic structures, hide or leather-like skins and fine lengthwise tissue at actual joints: compress or stretch only where anatomy permits; not mandatory on every ship.
+- Translucent membranes, mineral or resin surfaces, braided fibers, woven or torn cloth, tassels and charm assemblies: where function, ritual or the movement signature justify them. Selected player/hero/boss ornament is intentional. Small craft need restraint. Resin stays muted and must not imitate an amber charge signal.
 - Optics, shutters, pressure chambers, polymer-like seals and repeated precision segments: the manufactured end has its own vocabulary, not merely metal recolors.
+
+Materials can be invented, provided that their visual and physical behavior is consistent. Do not use every family in a single craft. Neither dark metal nor pale bone is universally more sophisticated, and a new material that weakens the intended menace or reduces gameplay contrast is the wrong choice for that design.
 
 One region, one dominant texture. Dense page-like plates, overlapping roof-tile scales, concentric growth rings, packed porous surfaces, smooth lacquer, taut membrane and fine striations may be selectively useful. These are optional physical expressions, not generic surface noise. Do not put fragile cloth or skin behavior onto rigid bone or armor.
 
@@ -87,7 +93,7 @@ One region, one dominant texture. Dense page-like plates, overlapping roof-tile 
 | Amber | Enemy glow/charge |
 | Neutral dark backgrounds and body materials | Stage and craft, subordinate to combat |
 
-Do not use reserved signal colors as ordinary enemy body pigment. Muted material bronze is not a luminous yellow/gold pickup. Amber glows should be localized and purposeful. Enemy bullets must be the screen's brightest things, even during a reveal or break. Backgrounds stay darker than bullets. Lighting has a hot center and falloff when appropriate, never an indiscriminate flat colored disk. Use authored shape/light rather than oversized bloom.
+Do not use reserved signal colors as ordinary enemy body pigment. Wine/russet biological tissue may read as organic material, but may not be as saturated or bright as lethal red projectiles; porcelain and reflective highlights must not compete with bullets. Muted material bronze is not a luminous yellow/gold pickup. Amber glows should be localized and purposeful. Enemy bullets must be the screen's brightest things, even during a reveal or break. Backgrounds stay darker than bullets. Lighting has a hot center and falloff when appropriate, never an indiscriminate flat colored disk. Use authored shape/light rather than oversized bloom.
 
 Blackened bronze is Pat's approved UI direction over the earlier blue direction; it is not a requirement that every world object be bronze.
 
@@ -135,6 +141,8 @@ A machine can shift its movement emphasis by state; a ceremonial guardian can be
 - Impact and death communicate material and weight; subordinate effects to readable threats.
 - Squadron movement may use synchronized, staggered or coordinated gestures. A collective lock belongs where there is a meaningful encounter beat.
 
+Give each major enemy a physical personality: behavior should communicate intention as well as obey its materials. A deliberate pause, a rigid lock before discharge, an independently contracting organ or a delayed trailing mass can be more disturbing than continuous motion. A motion that introduces an unintended emotional read (sadness, floppiness, comedy) must be reconsidered if it undermines the intended menace. Stillness itself can be expressive. Preserve attack telegraph timing and do not imply aggression or safety cues that the encounter cannot honor.
+
 Avoid idle wiggle, same-loop flapping on every class, constant screen shake, arbitrary jitter and exotic simulation that does not serve the design. Preserve crisp response, projectile placement and timing. Existing camera/gameplay rules: shake only at permitted boss death or player hit; slow motion only on final boss death; bullets clear only with the full white flash; no text cards during combat.
 
 ## 8. Functional damage
@@ -150,6 +158,8 @@ Avoid idle wiggle, same-loop flapping on every class, constant screen shake, arb
 
 Damage behavior should be authored and legible rather than arbitrary. Visual recoil must not imply a different hit area or attack behavior unless the gameplay actually changes. A damaged enemy should become legibly impaired, not unpredictable screen garbage. No sudden unavoidable paths, invisible projectiles, random threat upgrades or geometry that conceals pink/red. A destroyed decorative cloth piece is not a changed hitbox. A break should not require full real-time aerodynamic or cloth simulation.
 
+For heavy enemies and bosses where progressive exposure is meaningful, the damaged form should tell a new truth about what the intact shell concealed. Reveal unfamiliar functional anatomy, damaged machinery or contradictory behavior rather than just removing armor or making a creature generically uglier. Concealed biology can intensify the intended dread while the machine is genuinely becoming weaker. Retain its recognizable core identity and the established combat-state cues; visual menace must not falsely signal a new threat or override gameplay. A composed surviving face contrasted with exposed nonhuman apertures is one possible expression, not a universal recipe.
+
 Part damage is appropriate where the affected function, silhouette change and resulting behavior are meaningful at combat scale. It need not exist for small, short-lived craft. It should reward the player's understanding rather than clutter the screen or undermine predictable threats. A visually broken machine must still read as the same design.
 
 ## 9. Combat aesthetics in context
@@ -160,7 +170,7 @@ Part damage is appropriate where the affected function, silhouette change and re
 - The writing suits the enemy. A body built for sweeping flow may draw arcs; a framed weapon may write precise lines or repeated rings. No generic pattern palette applied to every enemy. Individual drops, figures and color roles follow the established game rules.
 - Continuous stage encounter flow; no premature boss-style alarm, name card, silence or bar before the final boss. Preserve clarity and continuity. Music follows the fight; player actions never need to be timed to music.
 
-The intended visual read is at gameplay scale, in motion, amongst neighboring enemies and dense patterns rather than an isolated high-resolution illustration. Art, motion and shot origin must agree with one another without reducing the player's ability to read a path.
+The intended visual read is at gameplay scale, in motion, amongst neighboring enemies and dense patterns rather than an isolated high-resolution illustration. Art, motion and shot origin must agree with one another without reducing the player's ability to read a path. Preserve the large value masses, recognizable armor edges, posture and focal contrast that make the intended character readable under projectile density. A close-up that is more sophisticated but less recognizable, menacing or expressive in combat is not automatically an improvement. Where an existing design establishes a strong read, preserve its strengths when exploring new material or anatomical expressions. Combat cues always take precedence.
 
 ## 10. GRAFT design dos and don'ts
 
@@ -172,8 +182,9 @@ This is a reusable visual standard, not an asset acceptance checklist or sequenc
 | Show how different surfaces fit, overlap, lock, flex or bear force. | Paste flesh, machinery, faces or ornament onto an otherwise unrelated design. |
 | Vary the organic/mechanical emphasis while maintaining shared physical logic. | Treat wholly unrelated monster and generic robot aesthetics as interchangeable. |
 | Use Pressure, Shroud and Votive as complementary design lenses. | Convert them into mandatory visual recipes, fixed percentages, factions or repeated parts. |
-| Use material contrast with intentional zones and purposeful surface transitions. | Apply the same exposed muscle, eggshell armor, metallic paneling or noise everywhere. |
+| Use material contrast with intentional zones and purposeful surface transitions; select from an open vocabulary. | Default to bone and bronze, apply the same exposed muscle or noise everywhere, or favor a new material over a better read. |
 | Let cultural detail convey intent, craft, history or rank when appropriate; use composure and restraint to convey menace. | Require every enemy to wear a mask, crest, cape, charm belt or ornate trim, or equate beauty with goodness. |
+| Choose the encounter's intended feeling and reinforce it through silhouette, motion, materials and damage. | Let polished beauty, ornamental complexity or unintended familiarity neutralize menace. |
 | Make the alien unsettling through unfamiliar anatomy, purposeful biological reveals and controlled, living motion. | Depend on gore, random deformity, compulsory exposed organs or the pilot's suffering alone to make the aliens frightening. |
 | Let the Graft's visual elegance coexist with the loss of human bodily autonomy. | Treat infection as simply making every design uglier, or turn the entire alien roster into copies of the player. |
 | Give each enemy a distinct shape and recognizable behavior; reserve detail appropriate to its scale. | Treat level identity as palette swaps or make small craft miniature bosses. |
@@ -183,7 +194,7 @@ This is a reusable visual standard, not an asset acceptance checklist or sequenc
 | Draw on the design reasoning in the references while developing original GRAFT silhouettes and symbols. | Recreate a reference character, ship, signature costume or recognizable arrangement. |
 | Favor the in-game reading of a shape over its attractiveness as isolated concept art. | Assume that more fidelity or complexity in a close-up automatically improves the game. |
 
-The central principle: **recognizable at a glance, unfamiliar on inspection, coherent in motion.** This is a proposed shorthand for the preceding design standards, not a new mandatory motif.
+The central principle: **recognizable at a glance, unfamiliar on inspection, coherent in motion, true to its intended emotional character.** This is a shorthand for the preceding design standards, not a new mandatory motif.
 
 ## 11. Reference index
 
