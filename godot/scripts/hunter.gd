@@ -171,8 +171,7 @@ func ring_lock(ri: int) -> void:
 	var R: float = (g.RING_R[ri] + 6.0) * g.shell_k
 	g.shock(g.pos.x, g.pos.y, 0.9, 0.6)
 	g.rumble(0.5, 0.3, 0.16)
-	if g.fever_on: g.scrape.crack(ri, R)      # its own electric crack; it used to share the medal's chime
-	elif g.sfx != null: g.sfx.play("bio_medal2", 0.55, 0.0, 1.5, 150)
+	g.scrape.crack(ri, R)      # its own electric crack; it used to share the medal's chime
 	for i in 14:
 		var a := TAU * i / 14.0
 		g.spark(g.pos.x + cos(a) * R, g.pos.y + sin(a) * R, 1, LK[1] if i % 2 else LK[0], 140.0)

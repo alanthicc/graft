@@ -273,7 +273,7 @@ func _fever_rise() -> float: return clampf((fv - 10.0) / 50.0, 0.0, 1.0)
 func _critical() -> float: return smoothstep(37.5, 52.0, fv)
 # the climb past x6: how far it has gone, 0 to 1
 func _dare_k() -> float: return clampf(g.dare / maxf(1.0, float(g.FV.dare_max)), 0.0, 1.0) 
-func _dare_top() -> bool: return g.fever_on and g.dare >= float(g.FV.dare_max) - 0.001
+func _dare_top() -> bool: return g.dare >= float(g.FV.dare_max) - 0.001
 func _beat(p: float) -> float: return exp(-p * 7.0) + (0.55 * exp(-(p - 0.27) * 7.0) if p > 0.27 else 0.0)
 
 func _step_fever(dt: float) -> void:
@@ -352,7 +352,7 @@ func _fever_num(x: float, y: float, base: float, c: Color, edge := 0.0) -> float
 func _fever_line(x: float, y: float, w: float, h: float) -> void:
 	var sl := 10.0
 	_poly([[x + sl, y], [x + w + sl, y], [x + w - sl, y + h], [x - sl, y + h]], INK)
-	if g.fever_on: _fever_steps(x, y, w, h, sl)
+	_fever_steps(x, y, w, h, sl)
 	if fv_line.size() < 2: return
 	var up := _fever_rise()
 	var hot := PAPER.lerp(Color(1.0, 0.16, 0.18), smoothstep(34.0, 42.0, fv))
@@ -445,7 +445,7 @@ func _tall() -> void:
 
 # the next extra ship's score beside the word Ships (Pat, Dec 29: "Think I like 2 for now")
 func _next_ship(tx: float, _n: int) -> void:
-	if not g.fever_on or g.extra_i >= g._extra_n(): return
+	if g.extra_i >= g._extra_n(): return
 	_txt(lab, "next at %dM" % int(round(g._extra_at(g.extra_i) / 1e6)), tx + _w(lab, "Ships", 24) + 18.0, 652, 19, Color(INK, 0.7))
 
 func _gun_line(sep: String) -> String:

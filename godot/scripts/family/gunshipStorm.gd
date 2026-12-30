@@ -135,7 +135,7 @@ func beat(dt: float) -> bool:
 		if g.stats.rel_last >= 12: breath = BREATH
 	breath = maxf(0.0, breath - dt)
 	# Pat, Dec 28 "Tie them to Fever": set once, by the Fever number the storm starts at, a bullet more a ring for every 2 on the number
-	if not lv_set: lv = clampi(int((g.fever_mult() - 1.0) / 2.0), 0, 6) if g.fever_on else 0; lv_set = true
+	if not lv_set: lv = clampi(int((g.fever_mult() - 1.0) / 2.0), 0, 6); lv_set = true
 	# every bead points along its stroke, wherever the wave has carried it
 	if g.sim_n % 4 == 0:
 		for b in g.shots:

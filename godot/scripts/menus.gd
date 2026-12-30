@@ -101,11 +101,11 @@ func _top_for(i: int) -> Array:
 	if not tops.has(_key(i)): tops[_key(i)] = []
 	return tops[_key(i)]
 
-# Fever runs pay more, so they keep their own top tens
+# Fever runs pay more, so they keep their own top tens (the "o" tables; the old rules' plain ones are no longer written)
 func _key(i: int) -> String:
 	if g.tour: return "tour_%d" % i
 	if g.course_id != "": return "c_%s_%d" % [g.course_id, i]      # a new stage keeps its own top tens
-	return str(i) + ("o" if g.fever_on or g.mode != "play" else "")
+	return str(i) + "o"
 
 func use_table() -> void:
 	top = _top_for(weapon)

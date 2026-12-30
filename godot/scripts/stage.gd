@@ -65,7 +65,6 @@ func later(dt: float, fn: Callable) -> void:
 
 # FLOW: one take. The hushes are gone, a big ship no longer makes the clock wait, and when there is nothing to shoot and nothing to dodge
 # the clock runs ahead to the next wave. Only the last boss still gets its silence
-func flow() -> bool: return g.fever_on
 
 var idle := 0.0
 # Pat, Dec 24 4:16 PM: "Long stretch still where nothing spawned or no bullets spawned". It goes by what is coming at you, not by whether
@@ -231,7 +230,6 @@ func spread_x(x: float, m: float = 30.0) -> float:
 # asked as the fan is fired; nothing already flying changes. Same shots, same shape, same count
 var sour_n := 0
 func sour(j: int, n: int) -> bool:
-	if not g.fever_on: return false
 	var b: int = g.fever_band()
 	if b == 0: return false
 	if j == 0: sour_n += 1
@@ -377,7 +375,7 @@ func flier(path: Callable, dur: float, wait: float = 0.0, fire_at: float = -1.0,
 # minute, and then the storm out of nowhere. Now each formation writes one small drawing in round seeds, and it is the shape the squad
 # flies in: a V falls as a chevron, a sweep drags a curtain, a loop throws a spiral, two that cross leave a net. Light at first, thicker
 # by the Gunship, thickest before the last boss. Beside a big ship they hold their fire: that is its page
-func chorus() -> bool: return flow() and g.boss == null and not hold_timeline
+func chorus() -> bool: return g.boss == null and not hold_timeline
 func tier() -> int: return 0 if stage_t < 12.0 else (1 if stage_t < 46.0 else (2 if stage_t < 54.0 else (3 if stage_t < 80.0 else 4)))      # from the Ossuary on it only climbs
 
 func _write_as(f, from: float, till: float, gap: float, put: Callable) -> void:
@@ -915,7 +913,6 @@ func spear_pair(x: float, o: Dictionary) -> void:
 const HAND_T := 2.8
 var hand_pen = null
 func _hand() -> Dictionary:
-	if not g.fever_on: return {}
 	var hd := {"ships": [], "at": g.t + 1.0}
 	later(1.0, func(): _hand_write(hd))
 	return hd
@@ -927,8 +924,7 @@ func _hand_write(hd: Dictionary) -> void:
 	var up := func(e) -> bool: return not e.dead and not e.gone and e.t < e.hold + 0.4 and in_view(e.x, e.y)
 	var k: float = 1.0 + float(g.FV.speed) * g.heat + g.dare_spd()
 	var close: float = lerpf(HAND_T, 1.9, clampf((g.step_k() - 0.4) / 0.6, 0.0, 1.0))      # the sicker you are the faster it shuts
-	var _w: bool = g.fever_on      # with the Dare rules the Hand follows the whole numbers (Pat, Dec 28)
-	var n := (7 if g.fever_band() == 0 else (9 if g.fever_band() == 1 else 12)) if _w else (7 if g.heat < 0.2 else (9 if g.heat < 0.66 else 12))
+	var n := 7 if g.fever_band() == 0 else (9 if g.fever_band() == 1 else 12)      # the Hand follows the whole numbers (Pat, Dec 28)
 	for e in hd.ships:
 		if not up.call(e): continue
 		var m := at(e, "bio_r4", 48 * SP_S, 166 * SP_S)
@@ -953,7 +949,7 @@ func _hand_write(hd: Dictionary) -> void:
 		if L.is_empty(): return
 		L.sort_custom(func(p, q): return absf(p.x - P.x) < absf(q.x - P.x))
 		var cut: Array = [L[0]]
-		if (g.fever_band() >= 2 if g.fever_on else g.heat >= 0.66) and L.size() > 1: cut.append(L[-1])
+		if g.fever_band() >= 2 and L.size() > 1: cut.append(L[-1])
 		for e in cut:
 			var m := at(e, "bio_r4", 48 * SP_S, 166 * SP_S)
 			var a := (P - m).angle()

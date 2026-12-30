@@ -116,7 +116,7 @@ func play(k: String, vol: float, vary: float = 0.06, rate: float = 1.0, gate_ms:
 	p.stream = lib[k]
 	p.volume_db = linear_to_db(maxf(0.0001, vol * SFX_GAIN))
 	p.pitch_scale = maxf(0.1, rate * (1.0 + randf_range(-vary, vary)))
-	p.play(LEAD.get(k, 0.0) if get_parent().get("fever_on") == true else 0.0)
+	p.play(LEAD.get(k, 0.0))
 	plays += 1
 	if log_on and plays % 50 == 1: print("SFX play #%d %s" % [plays, k])
 
