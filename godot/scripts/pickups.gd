@@ -74,10 +74,9 @@ func _draw_coins() -> void:
 
 # ---------------------------------------------------------------- the graft core
 # (HTML 09c-caches.js) in every vault and in a core pod: it pops up, drifts down, and pulls toward the ship once
-# it comes within 64 (94 once pulling). Catching it grafts up to 12 plates and scores 5000, or 10000 into a full
-# shell. Uncaught, it falls off the bottom and is lost. Gold: pickup language.
+# it comes within 64 (94 once pulling). Catching it grafts up to 12 plates, each a Fever step like any other; the ones a
+# full shell can't take climb the number. Uncaught, it falls off the bottom and is lost. Gold: pickup language.
 const CORE_GIFT := 12
-const CORE_PTS := 5000.0
 const BUD_MAG := 54.0
 const BUD_GET := 16.0
 const BUD_FALL := 58.0
@@ -119,10 +118,9 @@ func _catch_core(c: Dictionary) -> void:
 		if not g.add_plate(c.x, c.y, false): break
 		n += 1
 	if g.fever_on: g._graft_heat(n, false, true)      # a core's plates are a step each, like any other
-	var _v: int = 0
 	# a core is its plates (Dec 28): the ones a full shell can't take climb the number, as grazes do; no hidden points
 	if g.fever_on and g.plate_count() >= 36 and n < CORE_GIFT: g._dare_add(float(CORE_GIFT - n) * g.FV.dare_max / 36.0)
-	g._ec("s_core", _v); g._ec("cores"); g._ec("core_plates", n)
+	g._ec("cores"); g._ec("core_plates", n)
 	g.spark(c.x, c.y, 20, CORE_GOLD, 200.0)
 	g.spark(g.pos.x, g.pos.y, 12, Color8(255, 215, 154), 160.0)
 	g.flash = maxf(g.flash, 0.1)

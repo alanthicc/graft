@@ -5,7 +5,7 @@ extends RefCounted
 #          side panels drawn at the window's own resolution, and Wren rides on the right one. Only the boss stays in play.
 #   tall   everything sits in the playfield, edged in black.
 # What sits in the playfield is drawn over the hulls and UNDER the ship, the lasers and every bullet, so it never hides
-# a threat, and it fades when the ship flies up beside it. --oldhud brings the old display back.
+# a threat, and it fades when the ship flies up beside it.
 
 const RED := Color(0.784, 0.086, 0.114)
 const PAPER := Color(0.918, 0.886, 0.839)
@@ -598,11 +598,7 @@ func _right(edge: float, w: float, e: float) -> void:
 			var dir := Vector2.from_angle(-PI / 2.0 + TAU * si / n)
 			var sd := dir.orthogonal()
 			var m: Vector2 = c + dir * RING_AT[ri] * q
-			var pts := []
-			for z in [[-9, 12], [9, 12], [13, -12], [-13, -12]]:
-				var v: Vector2 = m + (sd * z[0] + dir * z[1]) * q
-				pts.append([v.x, v.y])
-			_poly(pts, Color(INK, 0.15))
+			_plate(m, dir, sd, q, Color(INK, 0.15))
 			if pl != null and pl.fly <= 0.0:
 				# it locks in from outside: large and dark, then down to size
 				var lk := clampf(seat.get(ri * 100 + si, 1.0) / 0.16, 0.0, 1.0)
@@ -633,7 +629,6 @@ func _cockpit(w: float) -> void:
 	var rough := maxf(grit_a, _critical())
 	var pw := clampf(w - 10.0, 560.0, 780.0)
 	var u := pw / pit.get_width()
-	var ph := pit.get_height() * u
 	var px := w - pw + 14.0 - lean * 9.0 + sin(hit_t * 90.0) * 18.0 * hit_t
 	var py := 756.0 - 62.0 * pw / 640.0 + sin(tt * lerpf(1.7, 4.2, rough)) * 2.5 + cos(hit_t * 70.0) * 14.0 * hit_t
 	_poly([[0, 768], [w + 2.0, 738], [w + 2.0, 1080], [0, 1080]], Color("0a0709"))

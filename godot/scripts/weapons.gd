@@ -303,7 +303,7 @@ func _seeker(p: Vector2, t: int) -> void:
 			_lock_shot(p.x + sd * 5.0, p.y - 22.0, sd * 0.15, d * 1.6 * k, m, 2)
 
 # SEEKER, the hunting pack (Pat note36 "Predatory sentient movement needs to be seen and felt"; chosen Dec 20). Each shot
-# is one of ChatGPT's Violet Carapace hunters (scout pair, T2 flank pair, T3 alpha pair, by shot role), its head leading the
+# is one of ChatGPT's grown needles (scout pair, T2 flank pair, T3 alpha pair, by shot role), its head leading the
 # body onto the prey, inside a thin violet membrane with a hot leading edge that draws out into a tail fading to
 # nothing (Pat note66); its slit pulses when it picks a prey, it stretches as it lunges, and its bite is a small inward
 # crack. Pink and red stay brightest.
@@ -382,14 +382,11 @@ func draw_hunter_light(node) -> void:
 			var al: float = [0.2, 0.28, 0.38][k] * br
 			node.draw_texture_rect(tex, Rect2(-wid * 0.5 * sc, -hgt * 0.5 * sc, wid * sc, hgt * sc), false, Color(r[2], al))
 		# the hunter itself in light: ridges, slit and channels glow from inside
-		if seek_needle:
-			# a needle keeps its bone readable: the nerve glows, the shell is only lit (lilac, never toward pink)
-			node.draw_texture_rect(tex, Rect2(-wid * 0.5, -hgt * 0.5, wid, hgt), false, Color(0.62, 0.6, 1.0, 0.42 * br))
-		else:
-			node.draw_texture_rect(tex, Rect2(-wid * 0.5, -hgt * 0.5, wid, hgt), false, Color(0.82, 0.7, 1.0, 0.8 * br))
+		# a needle keeps its bone readable: the nerve glows, the shell is only lit (lilac, never toward pink)
+		node.draw_texture_rect(tex, Rect2(-wid * 0.5, -hgt * 0.5, wid, hgt), false, Color(0.62, 0.6, 1.0, 0.42 * br))
 		node.draw_set_transform(Vector2.ZERO)
 		# a hot core at the slit (Pat note71: more intensity)
-		var hc: Vector2 = c + Vector2(cos(s.hd), sin(s.hd)) * hgt * (-0.05 if seek_needle else 0.12)
+		var hc: Vector2 = c + Vector2(cos(s.hd), sin(s.hd)) * hgt * -0.05
 		var cr: float = 3.5 + 1.5 * hot
 		node.draw_texture_rect(node.soft, Rect2(hc - Vector2(cr, cr), Vector2(cr * 2.0, cr * 2.0)), false, Color(r[0], 0.55 * br))
 		# a pulse of pale light running from the crown back through the shell into the wake
@@ -422,50 +419,45 @@ func _draw_hunter_bites(r: Array) -> void:
 		g.draw_circle(c, 1.6 * (1.0 - k) + 0.5, Color(1, 1, 1, 0.9 * (1.0 - k)))
 		# the hunter collapses inward into the wound
 		g.draw_arc(c, 6.0 * (1.0 - k) + 1.0, 0.0, TAU, 10, Color(r[2], 0.6 * (1.0 - k)), 1.0)
-		if seek_needle:
-			# a needle's strike: violet nerve-light crawls out over the struck armour in a few branching forks (ChatGPT's
-			# brief), short, capped with the bites, gone in the same 0.16 s
-			var nb: int = 3 if q.big else 2
-			for i in nb:
-				var a0: float = q.a + (float(i) - (nb - 1) * 0.5) * 1.3 + 0.4 * sin(q.t0 * 13.0 + i)
-				var p0 := c
-				var reach: float = (7.0 if q.big else 5.0) * minf(1.0, k * 3.0 + 0.3)
-				for seg in 3:
-					var aa: float = a0 + (0.7 if seg % 2 == 0 else -0.7) * (0.5 + 0.5 * sin(q.t0 * 31.0 + i * 3.0 + seg))
-					var p1 := p0 + Vector2(cos(aa), sin(aa)) * reach / 3.0
-					g.draw_line(p0, p1, Color(r[1] if seg == 0 else r[2], 0.85 * (1.0 - k)), 1.0)
-					p0 = p1
+		# a needle's strike: violet nerve-light crawls out over the struck armour in a few branching forks (ChatGPT's
+		# brief), short, capped with the bites, gone in the same 0.16 s
+		var nb: int = 3 if q.big else 2
+		for i in nb:
+			var a0: float = q.a + (float(i) - (nb - 1) * 0.5) * 1.3 + 0.4 * sin(q.t0 * 13.0 + i)
+			var p0 := c
+			var reach: float = (7.0 if q.big else 5.0) * minf(1.0, k * 3.0 + 0.3)
+			for seg in 3:
+				var aa: float = a0 + (0.7 if seg % 2 == 0 else -0.7) * (0.5 + 0.5 * sin(q.t0 * 31.0 + i * 3.0 + seg))
+				var p1 := p0 + Vector2(cos(aa), sin(aa)) * reach / 3.0
+				g.draw_line(p0, p1, Color(r[1] if seg == 0 else r[2], 0.85 * (1.0 - k)), 1.0)
+				p0 = p1
 	hunter_bites = keep
 
-# ChatGPT's hunter art (294507e, "Violet Carapace"): scout / flank / alpha masters by shot role, facing up, recoloured
-# once at load with a selective lift on the bevels and the slit (the shell stays a dark mass), drawn at 15/18/21 px tall
-# turned to where the head looks; T2/T3 horns tucked into plates per Pat note66 (4ecf144)
+# scout / flank / alpha by shot role, facing up, drawn at 15/18/21 px tall turned to where the head looks (the heights of
+# the Violet Carapace hunters they replaced, 294507e)
 const HUNTER_H := [15.0, 18.0, 21.0]
 # ChatGPT's grown needles (a3762d28; Pat 15:51 "im leaning toward this change... this doesnt read as an arrow"): pale bone
 # twisted round a nerve of light, scout / flank / alpha; drawn at the same heights with the same hunt. Pat picked them
 # over the Violet Carapace hunters (Dec 20 4:28 PM, "im good with this, add whatever polish... and lets move on").
-var seek_needle := true
 var needle_tex: Array = []
 func _hunter_tex(role: int) -> Texture2D:
-	if seek_needle:
-		if needle_tex.is_empty():
-			for i in 3:
-				var tx: Texture2D = load("res://art/fx_seeker_needle_t%d.png" % (i + 1))
-				var im: Image = tx.get_image()
-				if im.is_compressed(): im.decompress()
-				im.convert(Image.FORMAT_RGBA8)
-				for y in im.get_height():
-					for x in im.get_width():
-						var c := im.get_pixel(x, y)
-						if c.a <= 0.0: continue
-						# the nerve leans from magenta toward SEEKER's lilac so it never reads as a pink seed (ChatGPT's note)
-						if c.r > c.g + 0.15 and c.b > c.g + 0.1:
-							c.r = lerpf(c.r, c.b * 0.72, 0.8)
-							c.b = minf(1.0, c.b * 1.08)
-						im.set_pixel(x, y, c)
-				needle_tex.append(ImageTexture.create_from_image(im))
-		return needle_tex[clampi(role, 0, 2)]
-	return null
+	if needle_tex.is_empty():
+		for i in 3:
+			var tx: Texture2D = load("res://art/fx_seeker_needle_t%d.png" % (i + 1))
+			var im: Image = tx.get_image()
+			if im.is_compressed(): im.decompress()
+			im.convert(Image.FORMAT_RGBA8)
+			for y in im.get_height():
+				for x in im.get_width():
+					var c := im.get_pixel(x, y)
+					if c.a <= 0.0: continue
+					# the nerve leans from magenta toward SEEKER's lilac so it never reads as a pink seed (ChatGPT's note)
+					if c.r > c.g + 0.15 and c.b > c.g + 0.1:
+						c.r = lerpf(c.r, c.b * 0.72, 0.8)
+						c.b = minf(1.0, c.b * 1.08)
+					im.set_pixel(x, y, c)
+			needle_tex.append(ImageTexture.create_from_image(im))
+	return needle_tex[clampi(role, 0, 2)]
 
 # the hunt (Pat chose it Dec 20, 2:23 PM: "we are going to build off of this iteration"): a far prey gets one check just
 # clear of the ship (brake, head swings onto it), then a lunge; a near prey the bite at once. Open fire, each peels off
@@ -1776,7 +1768,6 @@ func _draw_spear_gem(s, r: Array, head: Vector2, f: Vector2, nst: int, trail: fl
 	var tex: Texture2D = gem_tex[nst - 1]
 	var tw := tex.get_width()
 	var lh := minf(float(tex.get_height()), trail + 4.0)
-	var rc := _ring_cols()
 	var front := not spear_ahead.has(s)
 	# one head per stream (Pat, Dec 19 21:10 CST: "Heads and halos"): a spear with another just ahead of it draws only
 	# its shaft, cropped below the rounded head, so a held stream is one unbroken column with one glowing front
@@ -1974,7 +1965,6 @@ func _draw_beams(r: Array) -> void:
 		var tw := float(tex.get_width())
 		var th := float(tex.get_height())
 		var solid := roundf(th * 0.66)
-		var cut := roundf(tw * 0.55)
 		var f0 := _fwd(s)
 		# the points, rear to front: the rearmost spear's own path behind it, then each spear's head
 		var back := minf(14.0 + s.age * 1000.0, 60.0)

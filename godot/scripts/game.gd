@@ -17,7 +17,6 @@ const STEP := 1.0 / 120.0              # fixed simulation step; input is read ev
 # The Hunter
 const START := Vector2(180, 560)
 const SPEED := 225.0
-const RING_WEIGHT := 0.0               # plates no longer slow the ship (Pat note16 Dec 19: "Hunter feels sluggish")
 const SHOT_EVERY := 0.07
 const RESPAWN := 1.6
 const INVULN := 2.6
@@ -53,8 +52,6 @@ const C_WINE := Color8(122, 44, 66)
 const C_CYAN := Color8(110, 236, 255)
 const C_GOLD := Color8(255, 214, 102)
 const C_HUD := Color8(220, 226, 236)
-const C_BRONZE := Color8(176, 124, 72)      # Blackened Bronze (menus.gd): HUD rails, never pickup gold
-const C_BRONZE_DK := Color8(96, 66, 40)
 const C_AMBER := Color8(255, 170, 60)
 
 class Shot:
@@ -161,7 +158,7 @@ class Shard:
 	var life: float = 2.6
 	var dmg: float = 4.0
 	var hv = null                       # the throw it belongs to (Harvest)
-	var home := false                   # Fever: it killed, and is on its way back to you
+	var home := false                   # always false now that thrown plates never come home; courses/lantern.gd still reads it
 
 class Laser:
 	# a beam from a point on its source: it warns (thin flicker), then burns for burn seconds. Pink beams graft
@@ -470,7 +467,6 @@ func _tick_victory(dt: float) -> void:
 	v.t += dt
 	hvk = move_toward(hvk, 0.0, dt / 0.2)      # the wings open again for the way home
 	var r := fxr
-	var px := pos.x
 	# Pat note28 (Dec 19): the ship no longer dives into the fireball and vanishes. While the wreck burns it glides
 	# back to the middle, low, banking into the move, and the wreck's last blast goes off behind it; then it holds
 	# and corkscrews away as before.
@@ -544,8 +540,6 @@ func _tick_victory(dt: float) -> void:
 			var after := func(): if not _next_leg(): stage_clear(v.ft)
 			if ending_film(): radio.scene("ending", after)
 			else: after.call()
-	if dt > 0.0: hunter_vx = (pos.x - px) / dt
-var hunter_vx := 0.0
 
 func stage_clear(boss_t: float) -> void:
 	if clear_t >= 0.0: return
@@ -779,6 +773,9 @@ func _window_shrank() -> void:
 func _auto_pause() -> void:
 	if mode != "play" or autoplay or paused or over_t >= 0.0 or clear_t >= 0.0 or not victory.is_empty(): return
 	if menus == null or menus.view != "" or (notes != null and notes.active()) or (story != null and story.active()) or radio.on(): return
+	_pause()
+
+func _pause() -> void:
 	paused = true
 	menus.row = 0
 	audio_cue("pause")
@@ -927,17 +924,11 @@ func _ready() -> void:
 		elif a == "--perf": perf_at_start = true   # frame check: the F10 readout on from the start
 		elif a.begins_with("--shottrace="): shot_f = FileAccess.open(a.substr(12), FileAccess.WRITE)
 		elif a.begins_with("--routedump="): route_f = FileAccess.open(a.substr(12), FileAccess.WRITE)
-		elif a == "--oldhud": old_hud = true
 		elif a == "--widehud": hud.wide = true
-		elif a == "--oldmenus": front = null
 		elif a.begins_with("--pilot"): pilot = preload("res://scripts/pilot.gd").new(self, float(a.substr(8)) if a.begins_with("--pilot=") else 0.75)
 		elif a.begins_with("--fv="):
 			for kv in a.substr(5).split(","):
-				if kv.get_slice(":", 0) == "preset": _fv_preset(kv.get_slice(":", 1))      # first, so what follows it can still change one
-				else: FV[kv.get_slice(":", 0)] = float(kv.get_slice(":", 1))
-		elif a == "--fever":   # the default now; kept so older test commands still run
-			fever_on = true
-			harvest_on = true
+				FV[kv.get_slice(":", 0)] = float(kv.get_slice(":", 1))
 		elif a == "--botclose": bot_close = true
 		elif a == "--botpark": bot_park = true
 		elif a == "--tour": tour = true
@@ -1038,7 +1029,7 @@ func _econ_report() -> Dictionary:
 	var th := []
 	for h in e.throws:
 		th.append({"t": h.t, "n": h.plates, "h": snappedf(h.h, 0.001), "m": snappedf(h.sick, 0.01), "all": h.all, "og": h.og,
-			"cl": int(h.get("cl", 0)), "k": h.n, "b": h.wiped, "home": (-1 if int(h.get("home", 0)) >= 1 << 20 else int(h.get("home", 0))), "pay": int(h.paid), "d": snappedf(float(h.get("dare", 0.0)), 0.01)})
+			"cl": int(h.get("cl", 0)), "k": h.n, "b": h.wiped, "pay": int(h.paid), "d": snappedf(float(h.get("dare", 0.0)), 0.01)})
 	r["throws"] = th
 	r["n_throws"] = th.size()
 	return r
@@ -1159,10 +1150,7 @@ func _process(delta: float) -> void:
 		queue_redraw()
 		return
 	if Input.is_action_just_pressed("pause") and over_t < 0.0 and clear_t < 0.0 and not autoplay:
-		paused = true
-		menus.row = 0
-		audio_cue("pause")
-		queue_redraw()
+		_pause()
 		return
 	if over_t >= 0.0:
 		_tick_over(delta)
@@ -1355,12 +1343,6 @@ func sim(dt: float) -> void:
 	flash = maxf(0.0, flash - dt * 2.5)
 	stats.shots_peak = maxi(stats.shots_peak, shots.size())
 
-func rings_started() -> int:
-	var n := 0
-	for i in 3:
-		if ring_count(i) > 0: n += 1
-	return n
-
 func ring_count(i: int) -> int:
 	var n := 0
 	for g in rings[i]:
@@ -1398,18 +1380,17 @@ func streak_mult() -> float: return 1.0 + minf(streak, 30) / 10.0
 
 # THE SCORE (Pat, Dec 23 10:41 PM: simplify it, and how to explain it; Dec 24 2:50 PM, after flying both: "we're going with what we
 # have now"). One rule: the more you clear in one
-# go, the more each one pays. The first bullet a throw wipes pays 10, the next 20, up to 3,000 each; an enemy counts as one too and pays its own
+# go, the more each one pays. The first bullet a throw wipes pays 10, the next 20, up to 2,000 each from the 200th on (FV.one_cap); an enemy counts as one too and pays its own
 # worth too; Fever multiplies all of it. Overgrowth has no jackpot: it clears the whole screen, so it is the big one. Nothing else in a
 # throw pays (no plates, bank, streak, crowd, formation), and Chain is simply how many things the throw has set off
 const ONE_STEP := 10.0
-const ONE_CAP := 300
 const ONE_KILL := 1
 var one_hv = null                      # the newest throw
 
 func _big_clear(n: int, hv: Dictionary) -> int:
 	var a: int = int(hv.get("cl", 0))
 	hv["cl"] = a + n
-	var cap: int = int(FV.one_cap)      # ONE_CAP unless a trial lowers it
+	var cap: int = int(FV.one_cap)
 	var lo := mini(a, cap)
 	var hi := mini(a + n, cap)
 	var units: float = (hi * (hi + 1) - lo * (lo + 1)) * 0.5 + float(n - (hi - lo)) * cap
@@ -1472,19 +1453,13 @@ const POP_LIFE := 0.8
 #   pays    everything pays the number on screen (Pat, Dec 28 "Everything pays it"): a throw, a kill, a boss bonus
 #   costs   only the number makes it harder (bullets faster, red fan edges from x2, both from x3, storms by the number they start at)
 #   a full shell eats no more pink; a ring throw spares red; only Overgrowth clears everything
-# the numbers in one place, so a test run can change one: --fv=cure:0.025,top:4 (tests only)
-var FV := {"graft": 0.025,             # sickness per graft (a laser's edge too)
-	"shave": 0.025,                      # on top, for a close shave
-	"shave_n": 2,                        # plates a close shave gives
-	"red": 0.05,                          # a RED shaved close (Pat, Dec 26: "i want to implement the red bullet grazing"): the Fever of a pink close shave, and no plates
-	"cure": 0.025,                       # per plate thrown: a full shell cures just what filling it cost
+# the numbers in one place, so a test run can change one: --fv=top:4,mercy:6 (tests only)
+var FV := {"shave_n": 2,                        # plates a close shave gives
 	"top": 6.0,                          # what a throw pays at full sickness
 	"pow": 2.0,                          # 1 = a straight line, 2 = most of it near the top
 	"speed": 0.28,                       # how much faster bullets get at full sickness
 	"big": 0.25,                         # how much farther a throw clears at full sickness (ChatGPT: +50% is 2.25 times the area)
-	"echo_at": 0.2,                      # how sick before the fleet answers: past it the edges of a fan come red, past two thirds more of it (stage.gd sour)
 	"skip": 0.35,                        # the most one throw may take from an Ossuary phase or part, so it is fought and not skipped
-	"back": 0.0,                          # A GOOD THROW PAYS YOU BACK: the most of a throw's plates that return, at full sickness (half as sick, half as many). 0 = none
 	"tempo": 1.2,                        # how much quicker the Ossuary goes round its attacks
 	"gold": 3.0,                         # one wiped bullet in this many shows a coin (all are paid)
 	"adm_hp": 1.15,                      # his hull and heart, times this. 1.35 was tried (v22): 4 s longer and no more dangerous
@@ -1501,18 +1476,13 @@ var FV := {"graft": 0.025,             # sickness per graft (a laser's edge too)
 	# THE ECONOMY (Pat, Dec 28-29, High Orbit): one plate one step, everything pays the number on screen, only the number makes it harder
 	"plate_heat": 1.0 / 36.0,                # Fever per plate gained or lost (36 of them = the whole bar)
 	# THE CLIMB past x6: hold a full shell and graze to climb on to x12 (MAX); a throw spends it, a red breaks plates and the number waits, a death loses it
-	"dare_rate": 1.0,                    # x added per second held full in a thick storm (0.5 was tried: under what throwing at once pays)
 	"dare_max": 6.0,                     # the most it adds: x6 becomes x12 after 6 s
 	"dare_red": 2.0 / 6.0,                     # a red shaved close on a full shell adds this at once
-	# THE DARE, the rest of the package (refiner, Dec 28; all off unless preset:dare): what has to agree with it
 	"ships_pay": 100000.0,                # what each ship left pays on the tally
-	# THE DARE, finished (finisher, Dec 28; all off unless preset:dare): the review's findings
 	"dare_speed": 0.02,                   # enemy bullets this much faster per step of Dare (0.02 = +2% a step, +12% at the top)
 	"boss_clock": 1.0,                   # 1 = once a timed boss's clock (the gold line) has run out, nothing pays more than x1 until it dies
-	"one_cap": 200.0,                    # the chain's top: the Nth bullet of a throw pays 10 N, up to this N, then the same (ONE_CAP)
+	"one_cap": 200.0,                    # the chain's top: the Nth bullet of a throw pays 10 N, up to this N, then the same
 	"ext_gap": 3.0,                      # > 0: one extra ship at a time, the next no sooner than this many s later
-	# THE DARE, step 2 of the team's plan (fixer, Dec 28; all off unless preset:dare): the inconsistencies the reviews found
-	# THE DARE, step 3 (A/B tester, Dec 28): the tour baseline's numbers, and ChatGPT's P1 release-only Dare as one switch
 	"stall": 0.0}                        # TEST ONLY (a boss staller): > 0 divides every hit on a boss and its parts by this
 var fv_band := [[0.0, 0], [0.0, 0], [0.0, 0]]      # seconds alive and deaths in each third of the bar, for the bot's report
 const SHAVE_R := 9.0
@@ -1709,11 +1679,6 @@ func fv_pay() -> float:
 	return _hv.sick if _hv != null else fever_mult()
 var boss_kill_m := -1.0                # the worth of the blow that killed the boss, for its time bonus
 
-# --fv=preset:NAME, for trying a set of switches at once
-func _fv_preset(nm: String) -> void:
-	if nm == "dare": pass      # the Dare rules are the defaults now (Dec 29, Pat: clear out the old scoring code)
-	else: push_warning("no --fv preset called " + nm)
-
 # a red shaved close, once for each bullet, as it starts to leave: Fever and nothing else. No plate, no blade's ring: it burns
 func _red_shave(b) -> void:
 	b.burnt = true
@@ -1841,7 +1806,6 @@ func popup(x: float, y: float, txt: String, col: Color) -> void:
 	popups.append([x, y, txt, col, 0.0])
 
 func _draw_popups() -> void:
-	var font := ThemeDB.fallback_font
 	for q in popups:
 		var u: float = maxf(0.0, q[4]) / POP_LIFE
 		var a := minf(1.0, (1.0 - u) * 3.0)
@@ -1850,25 +1814,10 @@ func _draw_popups() -> void:
 			var fs: int = q[5]
 			var w := 220
 			var o := Vector2(clampf(p.x + 40.0 - w / 2.0, pan + 4.0 - w / 2.0 + (40.0 if q.size() < 7 else 72.0), pan + W - w / 2.0 - (44.0 if q.size() < 7 else 76.0)), p.y).round()
-			if not old_hud:
-				hud.pop(o + Vector2(w / 2.0, 0.0), q[2], fs, Color(q[3], a))
-				if q.size() > 6 and int(q[6]) >= 10: hud.pop(o + Vector2(w / 2.0, -fs - 3.0), str(q[6]), 16 + mini(24, int(q[6]) / 14), Color(C_BONE, a))
-				continue
-			for d in [Vector2(-1, 0), Vector2(1, 0), Vector2(0, -1), Vector2(0, 1), Vector2(1, 2)]:
-				draw_string(font, o + d, q[2], HORIZONTAL_ALIGNMENT_CENTER, w, fs, Color(INK_C, a))
-			draw_string(font, o, q[2], HORIZONTAL_ALIGNMENT_CENTER, w, fs, Color(q[3], a))
-			if q.size() > 6 and int(q[6]) >= 10:
-				var ns := 16 + mini(24, int(q[6]) / 14)
-				var no := o + Vector2(0, -fs - 1)
-				for d in [Vector2(-1, 0), Vector2(1, 0), Vector2(0, -1), Vector2(0, 1), Vector2(1, 2)]:
-					draw_string(font, no + d, str(q[6]), HORIZONTAL_ALIGNMENT_CENTER, w, ns, Color(INK_C, a))
-				draw_string(font, no, str(q[6]), HORIZONTAL_ALIGNMENT_CENTER, w, ns, Color(C_BONE, a))
+			hud.pop(o + Vector2(w / 2.0, 0.0), q[2], fs, Color(q[3], a))
+			if q.size() > 6 and int(q[6]) >= 10: hud.pop(o + Vector2(w / 2.0, -fs - 3.0), str(q[6]), 16 + mini(24, int(q[6]) / 14), Color(C_BONE, a))
 			continue
-		if not old_hud:
-			hud.pop(p + Vector2(40, 0), q[2], 9, Color(q[3], a))
-			continue
-		draw_string(font, p + Vector2(1, 1), q[2], HORIZONTAL_ALIGNMENT_CENTER, 80, 8, Color(INK_C, a))
-		draw_string(font, p, q[2], HORIZONTAL_ALIGNMENT_CENTER, 80, 8, Color(q[3], a))
+		hud.pop(p + Vector2(40, 0), q[2], 9, Color(q[3], a))
 
 func _tick_player(dt: float) -> void:
 	if not alive:
@@ -1912,7 +1861,7 @@ func _tick_player(dt: float) -> void:
 		return
 	var mv := in_move
 	if mv.length() > 1.0: mv = mv.normalized()   # diagonal x 0.7071
-	var sp: float = SPEED * (weapons.focus_k() if focus else 1.0) * (1.0 - RING_WEIGHT * rings_started())
+	var sp: float = SPEED * (weapons.focus_k() if focus else 1.0)
 	var vx := mv.x * sp
 	pos += mv * sp * dt
 	pos.x = clampf(pos.x, -PAN + 10.0, W + PAN - 10.0)
@@ -1974,7 +1923,6 @@ func kill_player() -> void:
 	# bullets clear only under a full white flash; heat never falls on a death (in Fever the sickness dies with the ship)
 	if fever_on:
 		fv_band[mini(2, int(heat * 3.0))][1] += 1
-		for sh in shards: if sh.hv != null: sh.hv["home"] = 1 << 20      # plates still out there belong to the ship that died
 		lasers.clear()      # no beam waits for the next ship
 		heat = 0.0
 		buzz_bank = 0.0
@@ -2074,8 +2022,7 @@ func _plate_snap(p: Vector2, ri: int = -1) -> void:
 
 func _draw_wisps() -> void:
 	# each wisp curves from its plate up into the bar's end; a short trail of whole art pixels in deep wine
-	var to := Vector2(W - 66 + 60.0 * heat, 10)
-	if not old_hud: to = Vector2(W + 6.0, 112.0) if hud.wide else Vector2(210.0 + 137.0 * heat, 47.0)   # off to the panel, or the meter's end
+	var to := Vector2(W + 6.0, 112.0) if hud.wide else Vector2(210.0 + 137.0 * heat, 47.0)   # off to the panel, or the meter's end
 	for w in wisps:
 		var p0: Vector2 = w.p
 		var c1 := Vector2(lerpf(p0.x, to.x, 0.25) + w.s, minf(p0.y, to.y) + (p0.y - to.y) * 0.25)
@@ -2086,8 +2033,6 @@ func _draw_wisps() -> void:
 			var sz := 3.0 if j == 0 else 2.0
 			var a := (1.0 - j * 0.22) * minf(1.0, w.t * 12.0) * (1.0 - smoothstep(0.85, 1.0, u))
 			draw_rect(Rect2(q.round() - Vector2(sz, sz) / 2.0, Vector2(sz, sz)), Color(C_WINE.lightened(0.12 if j == 0 else 0.0), a))
-		if old_hud and w.t > WISP_T * 0.85:   # it lands: the bar end glints once in wine
-			draw_rect(Rect2(to.x - 2, 7, 3, 6), Color(C_WINE.lightened(0.25), 1.0 - (w.t - WISP_T * 0.85) / (WISP_T * 0.15)))
 
 # the blade goes on through: the plates nearest the first go with it
 func _cut(b: Shot, n: int) -> void:
@@ -2458,29 +2403,20 @@ func _tick_shell(dt: float) -> void:
 	if pc == 36 and full_t == 0.0 and alive: audio_cue("full_graft")
 	full_t = full_t + dt if pc == 36 else 0.0
 
-# Soft time bonus (consensus A2/B3, Dec 19): each boss carries a time bonus that drains to zero by its limit and
-# is paid the moment it is beaten; the ordinary kill reward never changes, and the fight goes on past the limit.
-# Shown as the thin gold line under the boss bar (Pat, Dec 1).
-const BOSS_TIME := {"THE PALE ADMIRAL": [120.0, 120000]}      # the Ossuary has no clock or time bonus: it leaves at 90 s (Pat, Dec 29: "Cut it")
+# Boss clocks (consensus A2/B3, Dec 19; the gold line under the boss bar, Pat Dec 1): a boss with a clock carries a time bonus
+# that drains to zero by its limit and is paid the moment it is beaten; past the limit nothing pays more than x1 until it dies
+# (FV.boss_clock). A boss not listed here has no clock (the Ossuary leaves at 90 s: Pat, Dec 29, "Cut it"). The lengths are the
+# Dec 28 tour baseline's (every honest fight but one inside them, the stallers still bounded), the bonus 1,000 a clock-second
+const BOSS_TIME := {"THE PALE ADMIRAL": [165.0, 165000], "KAGURA": [90.0, 90000], "SWALLOW": [90.0, 90000],
+	"EBB": [90.0, 90000], "SECOND HEART": [75.0, 75000]}
 var _boss_seen = null
 var _boss_t0 := 0.0
 var _boss_paid := false
 var last_boss_bonus := 0
-# the other four stages' bosses get a clock and a gold line too. PROVISIONAL lengths (fixer, Dec 28, before the tour
-# baseline): the longest fight in 9 holder tours (SPREAD, PEARL, HOLLOW; no SHEAR yet) and about a quarter more, as the Ossuary's 70 s
-# is to its fights (KAGURA 58-77 s, SWALLOW 66-73, EBB 67-71, SECOND HEART 39-63). The bonus at the Admiral's 1,000 a second
-const BOSS_TIME_ALL := {"KAGURA": [95.0, 95000], "SWALLOW": [90.0, 90000], "EBB": [90.0, 90000], "SECOND HEART": [80.0, 80000]}
-# the tour baseline's clocks (tour measurer, Dec 28: every honest fight but one inside them, the stallers still bounded),
-# the bonus at 1,000 a clock-second as the Admiral's. Only a boss that already has a clock takes one
-const BOSS_TIME_TOUR := {"THE PALE ADMIRAL": [165.0, 165000], "KAGURA": [90.0, 90000], "SWALLOW": [90.0, 90000],
-	"EBB": [90.0, 90000], "SECOND HEART": [75.0, 75000]}
 func _boss_lim() -> Array:
 	if boss == null: return []
 	return _clock_of(str(boss.d.get("name", "")))
-func _clock_of(nm: String) -> Array:
-	var lim: Array = BOSS_TIME[nm] if BOSS_TIME.has(nm) else (BOSS_TIME_ALL.get(nm, []))
-	if not lim.is_empty() and BOSS_TIME_TOUR.has(nm): return BOSS_TIME_TOUR[nm]
-	return lim
+func _clock_of(nm: String) -> Array: return BOSS_TIME.get(nm, [])
 func boss_bonus_now() -> int:
 	if boss == null: return 0
 	var lim := _boss_lim()
@@ -2583,114 +2519,8 @@ func _atk_close() -> void:
 		sfx.play("bio_medal2", 0.8, 0.0, 1.0, 120)
 	atk_log.append([a.name, clean, b])
 
-# a thin dark keyline all round the HUD letters: the one-sided shadow alone lost them on the pale Admiral (#17)
-const HUD_KEY_W := 3
 var hud                         # scripts/hud.gd: the display (Pat, Dec 23)
-var front = null                # scripts/front.gd: pause, continue, stage clear and story talk over the whole window; --oldmenus = before
-var old_hud := false            # --oldhud = the display before it
-
-# a soft dark smudge behind each HUD label, stepped like the glows: over the hulls, under every enemy bullet
-func _hud_backs() -> void:
-	var f := ThemeDB.fallback_font
-	draw_set_transform(Vector2.ZERO)
-	_hud_back(6, 14, f.get_string_size(str(score), HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x, 9)
-	_hud_back(6, 26, 110.0, 7)
-	for y in ([22, 32] if fever_on else [22, 32, 42]): _hud_back(W - 66, y, 58.0 if y == 22 else 42.0, 6)
-	if boss != null and not boss.gone and not (boss.dead and not boss.dying):
-		_hud_back(70, 40, f.get_string_size(str(boss.d.get("name", "")), HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x, 7)
-	var nm: String = str(atk_done.name) if not atk_done.is_empty() else (str(atk.name) if not atk.is_empty() and boss != null and not boss.dead else "")
-	if nm != "":
-		if not atk_done.is_empty(): nm = "NO HIT  " + nm
-		_hud_back(70, 58, f.get_string_size(nm, HORIZONTAL_ALIGNMENT_LEFT, -1, 7).x, 6)
-		var w := 44.0 if atk_done.is_empty() and atk.hit else 24.0
-		_hud_back(290 - w, 58, w, 6)
-	draw_set_transform(Vector2(-round(pan), 0) + draw_sk)
-
-func _hud_back(x: float, base: float, w: float, h: float) -> void:
-	for g in [4, 3, 2, 1]: draw_rect(Rect2(x - g, base - h - g + 1, w + g * 2, h + g * 2 - 1), Color(0.02, 0.02, 0.04, 0.24))
-
-func _atk_txt(font: Font, p: Vector2, txt: String, al: int, w: float, size: int, col: Color) -> void:
-	# a dark drop shadow so the quiet row still reads over a pale hull (web build's atkText)
-	draw_string(font, p + Vector2(1, 1), txt, al, w, size, Color(0.02, 0.03, 0.05, col.a * 0.9))
-	draw_string_outline(font, p, txt, al, w, size, HUD_KEY_W, Color(0.02, 0.03, 0.05, minf(1.0, col.a * 1.4)))
-	draw_string(font, p, txt, al, w, size, col)
-
-func _hud_txt(font: Font, p: Vector2, txt: String, size: int, col: Color) -> void:
-	# HUD text with the same dark drop shadow as the attack row, so bone/white reads over a pale hull
-	draw_string(font, p + Vector2(1, 1), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, size, Color(0.02, 0.03, 0.05, col.a * 0.9))
-	draw_string_outline(font, p, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, size, HUD_KEY_W, Color(0.02, 0.03, 0.05, minf(1.0, col.a * 1.4)))
-	draw_string(font, p, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, size, col)
-
-func _hud_rails() -> void:
-	# Blackened Bronze corner rails behind the two HUD clusters (Dec 19 director review): contrast
-	# inside the approved menu language, not a flat backing box. Hairlines only; the frame stays open.
-	var dk := Color(C_BRONZE_DK, 0.85)
-	var br := Color(C_BRONZE, 0.9)
-	# top-left: score / ships / plates / chain
-	draw_rect(Rect2(2, 2, 150, 1), dk)
-	draw_rect(Rect2(2, 2, 1, 28), dk)
-	draw_rect(Rect2(2, 2, 14, 2), br)
-	draw_rect(Rect2(2, 2, 2, 10), br)
-	# top-right: infection / gun / medal
-	draw_rect(Rect2(W - 70, 2, 68, 1), dk)
-	draw_rect(Rect2(W - 3, 2, 1, 44), dk)
-	draw_rect(Rect2(W - 16, 2, 14, 2), br)
-	draw_rect(Rect2(W - 4, 2, 2, 10), br)
-
-# the display before Dec 23 (--oldhud)
-func _draw_old_hud() -> void:
-	var font := ThemeDB.fallback_font
-	_hud_rails()
-	_hud_txt(font, Vector2(6, 14), "%d" % score, 10, C_HUD)
-	_hud_txt(font, Vector2(6, 26), ("SHIPS %d   PLATES %d   CHAIN %d" % [maxi(lives, 0), plate_count(), chain]) + ("   CONT %d" % continues if continues > 0 else ""), 8, C_HUD)
-	if ship_t > 0.0:                       # the new ship: SHIPS n glows and settles
-		_hud_txt(font, Vector2(6, 26), "SHIPS %d" % maxi(lives, 0), 8, C_HUD.lerp(Color8(0xb8, 0xff, 0xcf), clampf(ship_t, 0.0, 1.0) * (0.65 + 0.35 * sin(ship_t * 14.0))))
-	# the state that pays (Muse review Dec 19): gun level from the plates, and what the next medal is worth
-	# threshold beat (#17, Pat looks-only): crossing a third swells and brightens the wine bar for 0.4 s;
-	# dropping back under one is cooler and softer. No words, no white/gold, stays below pink brightness.
-	var beat := sin(PI * (1.0 - heat_beat_t / 0.4)) if heat_beat_t > 0.0 else 0.0
-	var swell := (3.0 if heat_beat_up else 1.5) * beat
-	var bar_col := C_WINE.lerp(Color8(196, 74, 100) if heat_beat_up else Color8(96, 84, 104), beat)
-	draw_rect(Rect2(W - 66, 8 - swell * 0.5, 60, 4 + swell), Color8(40, 36, 48))
-	draw_rect(Rect2(W - 66, 8 - swell * 0.5, 60.0 * heat, 4 + swell), bar_col)
-	for k in [1, 2]: draw_rect(Rect2(W - 66 + 20 * k, 7 - swell * 0.5, 1, 6 + swell), Color(C_HUD, 0.6 + 0.4 * beat))   # thirds, so the climb reads
-	_hud_txt(font, Vector2(W - 66, 22), "FEVER  x%.1f" % (fever_mult() if fever_on else heat_score()), 7, C_HUD)
-	_draw_wisps()
-	_hud_txt(font, Vector2(W - 66, 32), "GUN LV %d" % weapons.tier(), 7, Color(C_HUD, 0.8))
-	if not fever_on: _hud_txt(font, Vector2(W - 66, 42), "MEDAL %d" % pickups.BUD_V[medal_lv], 7, Color(C_GOLD, 0.8))
-	_look_name(1.0)
-	if boss != null and not boss.gone and not boss.d.get("bare", false) and not (boss.dead and not boss.dying):
-		# boss bar: health under the name
-		_hud_txt(font, Vector2(70, 40), str(boss.d.get("name", "")), 8, C_HUD)
-		draw_rect(Rect2(69, 43, 222, 7 if boss_bonus_frac() > 0.0 else 5), Color(0.02, 0.03, 0.05, 0.9))
-		draw_rect(Rect2(70, 44, 220, 3), Color8(40, 36, 48))
-		draw_rect(Rect2(70, 44, round(220.0 * clampf(boss.d.get("bar", 0.0), 0.0, 1.0)), 3), C_WINE)
-		var bf := boss_bonus_frac()
-		if bf > 0.0: draw_rect(Rect2(70, 48, round(220.0 * bf), 1), Color(C_GOLD, 0.85))
-	_draw_atk()
-
-func _draw_atk() -> void:
-	if boss != null and boss.d.get("bare", false): return
-	var font := ThemeDB.fallback_font
-	var y := 58.0
-	if not atk_done.is_empty():
-		var d := atk_done
-		var al := clampf(minf(d.t * 8.0, (1.8 - d.t) * 4.0), 0.0, 1.0)
-		var hot: bool = d.t < 0.3 and int(d.t * 20.0) % 2 == 0
-		var col := Color(Color(1.0, 0.96, 0.85) if hot else C_GOLD, al)
-		_atk_txt(font, Vector2(70, y), "NO HIT  " + str(d.name), HORIZONTAL_ALIGNMENT_LEFT, -1, 7, col)
-		_atk_txt(font, Vector2(70, y), "+" + str(d.bonus), HORIZONTAL_ALIGNMENT_RIGHT, 220, 8, col)
-		return
-	if atk.is_empty() or boss == null or boss.dead: return
-	var flick: bool = atk.t < 0.6 and int(atk.t * 20.0) % 2 == 1
-	var nc := Color(C_HUD, 0.75) if atk.hit else (Color(1.0, 0.96, 0.85) if flick else Color(C_GOLD, 0.9))
-	_atk_txt(font, Vector2(70, y), str(atk.name), HORIZONTAL_ALIGNMENT_LEFT, -1, 7, nc)
-	if atk.hit:
-		var w := font.get_string_size(str(atk.name), HORIZONTAL_ALIGNMENT_LEFT, -1, 7).x
-		if not (atk.out < 1.2 and int(atk.out * 8.0) % 2 == 1):
-			_atk_txt(font, Vector2(70, y), "BONUS LOST", HORIZONTAL_ALIGNMENT_RIGHT, 220, 7, Color(1.0, 0.56, 0.6, 0.9))
-	else:
-		_atk_txt(font, Vector2(70, y), str(atk_bonus(atk)), HORIZONTAL_ALIGNMENT_RIGHT, 220, 7, Color(1.0, 0.91, 0.66, 0.85))
+var front = null                # scripts/front.gd: pause, continue, stage clear and story talk over the whole window
 
 func _tick_bolts(dt: float) -> void:
 	weapons.tick_bolts(dt)
@@ -2962,66 +2792,11 @@ func _route_dump() -> void:
 			o.append("f %.1f %.1f %.1f" % [f.x + bx.x, f.y + bx.y, bx.z + 2.0])
 	route_f.store_line(" ;".join(o))
 
-# PLATES COME HOME (Dec 22: two of the overnight panel, working apart, asked for the same thing). A plate that kills turns round and
-# snaps back on, with its sickness and its note, so a throw into a crowd leaves you armed and riding on, and a throw into nothing leaves
-# you bare. Only from a sick throw, at most a share of it; a big thing broken sends more. The empty 11 s after a throw were the hangover
-# how many more of a throw's plates may still return: a share of what was thrown, the sicker the more
-func _back_room(hv) -> int:
-	return int(hv.plates * FV.back * hv.h + 0.0001) - int(hv.get("home", 0))      # rounded down: one tapped plate must never pay for itself
-
-func _send_home(s: Shard, f: Foe) -> void:
-	if s.hv == null: return
-	var room: int = _back_room(s.hv)
-	var n: int = mini(room, 1 if not f.big else 3)
-	if n <= 0: return
-	var a0 := atan2(s.vy, s.vx)
-	s.hv["home"] = int(s.hv.get("home", 0)) + n
-	for i in n:
-		var b := s if i == 0 else Shard.new()
-		b.x = s.x
-		b.y = s.y
-		b.home = true
-		b.t = -0.05 * i
-		b.life = 6.0
-		var a: float = a0 + (i - (n - 1) / 2.0) * 0.9
-		b.vx = cos(a) * 190.0
-		b.vy = sin(a) * 190.0
-		if i > 0: homing.append(b)
-	if s.hv != null:
-		s.hv.left -= 1
-		if s.hv.left == 0: _hv_done(s.hv)
-	s.hv = null
-
-var homing: Array[Shard] = []
-func _plate_home(s: Shard, dt: float) -> bool:
-	if not alive or not victory.is_empty(): return false
-	if s.t < 0.0: return true      # the second and third of a bunch set off a beat behind the first
-	var dx := pos.x - s.x
-	var dy := pos.y - s.y
-	var d := maxf(1.0, sqrt(dx * dx + dy * dy))
-	if s.t > 0.12:
-		var acc := 1100.0 + 2600.0 * minf(1.0, s.t * 1.4)
-		s.vx = (s.vx + dx / d * acc * dt) * (1.0 - dt * 4.0)
-		s.vy = (s.vy + dy / d * acc * dt) * (1.0 - dt * 4.0)
-	s.x += s.vx * dt
-	s.y += s.vy * dt
-	if d > 20.0: return s.life > 0.0
-	if add_plate(s.x, s.y, false):
-		var _hh := heat
-		_graft_heat(1)
-		_ec("home_plates"); _ec("heat_home", heat - _hh)
-		stats["came_home"] = int(stats.get("came_home", 0)) + 1
-	else: buzz(s.x, s.y)      # no slot left: worth what any graft on a full shell is
-	return false
-
 func _tick_shards(dt: float) -> void:
 	var keep: Array[Shard] = []
 	for s in shards:
 		s.t += dt
 		s.life -= dt
-		if s.home:
-			if _plate_home(s, dt): keep.append(s)
-			continue
 		if s.t < 0.12:
 			var k := pow(0.9, dt * 60.0)
 			s.vx *= k
@@ -3058,20 +2833,15 @@ func _tick_shards(dt: float) -> void:
 					if dm <= 0.0:      # the rest ring off its armour, seen and heard; they still clear the room
 						sfx.play("sx_armor_deflect", 0.5, 0.05, 0.9, 60)
 						spark(s.x, s.y, 5, C_BONE, 150.0)
-				var stood: bool = not f.dying      # a boss does not die, it starts to come apart: that plate comes home too
 				damage(f, dm)
 				_hv = null
 				splash(s.x, s.y, s.vx, s.vy, SPLASH_CYAN, true)
 				hit = true
-				if fever_on and (f.dead or (stood and f.dying)): _send_home(s, f)
 				break
-		if s.home: keep.append(s)
-		elif not hit and s.life > 0.0 and s.y > -40.0 and s.y < H + 40.0: keep.append(s)
+		if not hit and s.life > 0.0 and s.y > -40.0 and s.y < H + 40.0: keep.append(s)
 		elif s.hv != null:
 			s.hv.left -= 1
 			if s.hv.left == 0: _hv_done(s.hv)
-	keep.append_array(homing)
-	homing.clear()
 	shards = keep
 
 # ---------------------------------------------------------------- enemy bullets
@@ -3339,7 +3109,6 @@ func _danger(p: Vector2) -> float:
 		elif not h.red and dl < h.w + SAP_BAND and h.t > h.warn: s -= 0.004
 	for f in foes:
 		if f.dead: continue
-		var d := p.distance_to(Vector2(f.x, f.y))
 		if f.touch and hits(f, p.x, p.y, 14.0): s += 500.0
 	return s
 
@@ -3508,7 +3277,7 @@ func _reset() -> void:
 	dim = 0.0; shake = 0.0; boss = null; plate = {}
 	for i in 3: rings[i].fill(null)
 	pos = START; alive = true; inv = 0.0; enter_t = 0.0; lives = LIVES; score = 0; extra_i = 0; extra_last = -99.0; ext_cues = 0; chain = 0; streak = 0
-	heat = 0.0; dare = 0.0; fv_live.clear(); cue_n = 0; homing.clear(); stage.sour_n = 0; shell_k = 1.0; stage.enabled = false
+	heat = 0.0; dare = 0.0; fv_live.clear(); cue_n = 0; stage.sour_n = 0; shell_k = 1.0; stage.enabled = false
 	og_fx = {}; og_waves.clear(); og_ready = false; full_t = 0.0; victory = {}; rel_waves.clear(); guard_t = 0.0
 	rel_halos.clear(); shocks.clear(); stop_t = 0.0
 	buzz_n = 0; buzz_t = 0.0; buzz_bank = 0.0
@@ -3662,16 +3431,16 @@ func _run_fixtures() -> void:
 		for i in 80: sim(STEP)
 		got.append(int(stats.grafts) - was_n)
 	_check("riding a stroke really catches wider, 25 px, not just the drawn ring", got == [0, 1])
-	# FEVER, the trial: a graft makes you sick, a laser's edge too, a close shave more, a throw cures by its plates, death clears it
+	# FEVER: every plate grafted is a step up, every plate thrown or broken a step down, a death clears it
 	var fvw := [fever_on, harvest_on]
 	# RED GRAZING: a red shaved close grafts nothing and, one plate one step (Pat, Dec 28), brings no Fever; nor does a wide one or one met safe
-	for c in [[8.0, 0.0, false], [14.0, 0.0, false], [8.0, 9.0, false]]:
+	for c in [[8.0, 0.0], [14.0, 0.0], [8.0, 9.0]]:
 		_reset()
 		fever_on = true; heat = 0.0; inv = c[1]
 		fire(pos.x + c[0], pos.y - 60.0, PI / 2, 100.0, true)
 		for i in 120: sim(STEP)
-		_check("a red %.0f px off%s %s" % [c[0], " while safe" if c[1] > 0.0 else "", "pays Fever once" if c[2] else "pays none"],
-			absf(heat - (float(FV.red) if c[2] else 0.0)) < 0.0001 and stats.grafts == 0 and alive)
+		_check("a red %.0f px off%s pays none" % [c[0], " while safe" if c[1] > 0.0 else ""],
+			absf(heat) < 0.0001 and stats.grafts == 0 and alive)
 	fever_on = false
 	_reset()
 	fever_on = true; harvest_on = true
@@ -3742,7 +3511,7 @@ func _run_fixtures() -> void:
 	_check("One rule: a late plate adds to its own throw, not to the newest one's Chain (%d, %d, %d)" % [chain, int(h2.cl), int(oh.cl)], chain == 7 and int(h2.cl) == 7 and int(oh.cl) == 105)
 	shards.clear(); rel_waves.clear(); one_hv = null
 	chain = 0
-	# plates come home
+	# thrown plates that kill stay gone
 	var home_n := []
 	for sick in [0.0, 0.8]:
 		_reset(); for i in 24: add_plate(pos.x - 30.0, pos.y)
@@ -3751,7 +3520,7 @@ func _run_fixtures() -> void:
 			var hf = new_foe("bio_dv_k", 60.0 + i * 30.0, 180.0, 2.0, 100)
 			hf.upd = func(_e, _dt): pass
 			hf.boxes = [Vector3(0, 0, 16)]
-		release(true); var h1 := heat
+		release(true)
 		for i in 500: sim(STEP)
 		home_n.append([plate_count(), fv_live.size()])
 	# pink and red (Dec 23): a full shell eats no more, a ring leaves red flying, Overgrowth does not, a blade takes three plates
@@ -3788,7 +3557,6 @@ func _run_fixtures() -> void:
 	var ev := []
 	for kind in ["wipe", "part", "boss"]:
 		_reset(); heat = 1.0; _hv = _hv_new(0) if kind != "boss" else null
-		var k3: float = minf(3.0, _hv.sick) if _hv != null else 1.0
 		var s2: int = int(score)
 		var m2: int = stats.medal_score
 		var units := 22
@@ -3809,18 +3577,14 @@ func _run_fixtures() -> void:
 		_hv = null
 	_reset()
 	_check("Fever: a sick wipe, a boss part and a boss each bank once, and the throw's number is the whole of it (%s)" % [ev], ev.all(func(e): return e[1] and e[2] and e[3]))
-	# a tapped plate never pays for itself, and a dead ship's plates stay lost
+	# a tapped plate never pays for itself
 	_reset(); add_plate(pos.x - 30.0, pos.y); heat = 1.0
 	for i in 8: fire(pos.x - 16.0 + i * 4.0, pos.y - 45.0, -PI / 2.0, 1.0, false, 0)
 	release(true); for i in 200: sim(STEP)
 	var tap := plate_count()
-	_reset(); for i in 24: add_plate(pos.x - 30.0, pos.y)
-	heat = 1.0; release(true); var dead_hv = shards[0].hv
-	for i in 40: sim(STEP)
-	guard_t = 0.0; inv = 0.0; kill_player()
-	_check("Fever: one tapped plate pays nothing back, and a death takes the plates still flying (%d, %d)" % [tap, _back_room(dead_hv)], tap == 0 and not alive and _back_room(dead_hv) <= 0)
+	_check("Fever: one tapped plate pays nothing back (%d)" % tap, tap == 0)
 	# Pat, Dec 29 ("Why are we getting 1 plate after the boss is defeated? Let's remove that if it's not crucial"): thrown plates no
-	# longer come home (FV.back 0). The code stays behind --fv=back:0.35 for a test only
+	# longer come home
 	_check("Fever: thrown plates that kill do not come home (%s)" % [home_n], home_n[0][0] == 0 and home_n[1][0] == 0 and home_n[1][1] == 0)
 	_reset(); for i in 6: add_plate(pos.x - 30.0, pos.y)
 	heat = 0.15; for i in 40: sim(STEP)
@@ -4289,7 +4053,7 @@ func _next_leg() -> bool:
 func _look_name(a: float) -> void:
 	if look_t <= 0.0: return
 	var k := a * minf(1.0, look_t * 2.0)
-	var y := 30.0 if old_hud == false and hud != null and hud.wide or mode != "play" or menus.view != "" else 84.0      # under the score line when that is in the picture
+	var y := 30.0 if hud.wide or mode != "play" or menus.view != "" else 84.0      # under the score line when that is in the picture
 	for d in [Vector2(-1, 0), Vector2(1, 0), Vector2(0, -1), Vector2(0, 1), Vector2(1, 2)]:
 		draw_string(ThemeDB.fallback_font, Vector2(0, y) + d, LOOKS[look], HORIZONTAL_ALIGNMENT_RIGHT, W - 12, 16, Color(INK_C, k))
 	draw_string(ThemeDB.fallback_font, Vector2(0, y), LOOKS[look], HORIZONTAL_ALIGNMENT_RIGHT, W - 12, 16, Color(C_BONE, k))
@@ -4705,23 +4469,16 @@ func _draw_warnings() -> void:
 func _dir16(vx: float, vy: float) -> int:
 	return ((int(round(atan2(vy, vx) / (TAU / 16.0))) % 16) + 16) % 16
 
-# a thrown plate. In Fever they are plates and not two-pixel dots: slim darts going out, big ones with a long tail coming home
+# a thrown plate. In Fever it is a slim bone dart along its flight, not a two-pixel dot
 func _draw_shard(s: Shard) -> void:
 	if not fever_on:
 		draw_rect(Rect2(round(s.x) - 1, round(s.y) - 1, 2, 2), C_GOLD)
 		return
 	var q := Vector2(round(s.x), round(s.y))
 	var back := -Vector2(s.vx, s.vy).normalized()
-	if not s.home:      # bone is armour, gold is score: a thrown plate is a slim bone dart along its flight
-		var side := Vector2(-back.y, back.x)
-		draw_colored_polygon(PackedVector2Array([q - back * 7.0, q + side * 3.5, q + back * 8.0, q - side * 3.5]), C_INK)
-		draw_colored_polygon(PackedVector2Array([q - back * 5.5, q + side * 2.0, q + back * 6.5, q - side * 2.0]), C_BONE)
-		return
-	if s.vx != 0.0 or s.vy != 0.0:
-		for j in 12: draw_rect(Rect2((q + back * (6.0 + j * 2.5)).round() - Vector2(1, 1), Vector2(2, 2)), Color(C_BONE, 0.85 - j * 0.065))
-	draw_colored_polygon(PackedVector2Array([q + Vector2(0, -9), q + Vector2(7, 0), q + Vector2(0, 9), q + Vector2(-7, 0)]), C_INK)
-	draw_colored_polygon(PackedVector2Array([q + Vector2(0, -7), q + Vector2(5, 0), q + Vector2(0, 7), q + Vector2(-5, 0)]), C_BONE)
-	draw_colored_polygon(PackedVector2Array([q + Vector2(0, -7), q + Vector2(5, 0), q + Vector2(0, 0)]), Color.WHITE)
+	var side := Vector2(-back.y, back.x)      # bone is armour, gold is score
+	draw_colored_polygon(PackedVector2Array([q - back * 7.0, q + side * 3.5, q + back * 8.0, q - side * 3.5]), C_INK)
+	draw_colored_polygon(PackedVector2Array([q - back * 5.5, q + side * 2.0, q + back * 6.5, q - side * 2.0]), C_BONE)
 
 func _draw() -> void:
 	if mode == "title":
@@ -4773,8 +4530,7 @@ func _draw() -> void:
 		if f.d.has("tells"): _draw_tells(f)
 	if stage != null and stage.course != null: stage.course.draw_front()
 	_draw_warnings()
-	if hud != null and not old_hud: hud.draw_field()
-	else: _hud_backs()   # over the hulls, under the ship, lasers and every enemy bullet, so it never dims a threat
+	hud.draw_field()
 	_draw_parts()
 	blasts.draw_fire()
 	hunter_death.draw_under()
@@ -4812,12 +4568,9 @@ func _draw() -> void:
 		if focus:
 			draw_circle(Vector2(round(pos.x), round(pos.y)), 2.0, C_CYAN)
 		weapons.draw_muzzle(pos)
-	for s in shards:
-		if not s.home: _draw_shard(s)
+	for s in shards: _draw_shard(s)
 	for h in lasers: _draw_laser(h)
 	_draw_popups()
-	if fever_on:
-		for s in shards: if s.home: _draw_shard(s)      # over the gold, the medals and the numbers; only enemy bullets are above them
 	_draw_threads(get_process_delta_time())
 	if not shv.is_empty(): _draw_shaves()
 	scrape.draw()
@@ -4840,9 +4593,8 @@ func _draw() -> void:
 	if not og_fx.is_empty():
 		var kk: float = og_fx.t / OG_LIFE
 		draw_rect(Rect2(0, 0, W, H), Color(Color8(0xff, 0xb3, 0x47), maxf(0.0, 0.35 * (1.0 - kk) * (0.8 + 0.2 * sin(og_fx.t * 18.0)))))
-	if old_hud: _draw_old_hud()
-	else: _draw_wisps()
-	if not old_hud: _look_name(1.0)
+	_draw_wisps()
+	_look_name(1.0)
 	if ship_t > 0.0: ship_t -= get_process_delta_time()
 	var font := ThemeDB.fallback_font
 	if warn_sign != null and warn_sign.wants(plate): warn_sign.draw()
@@ -4857,8 +4609,7 @@ func _draw() -> void:
 		leg_t += get_process_delta_time()
 		draw_rect(Rect2(0, 0, W, H), Color(0, 0, 0, clampf(1.0 - (leg_t - 0.25) / 0.9, 0.0, 1.0)))
 	var up: String = front.which() if front != null else ""
-	if up != "": pass
-	elif clear_t >= 0.0 and menus.view == "": _draw_clear()
+	if up == "" and clear_t >= 0.0 and menus.view == "": _draw_clear()
 	if up == "" and over_t >= 0.0 and menus.view == "": _draw_over()
 	if up == "" and story != null and story.active(): story.draw()
 	if up == "" and paused: _draw_pause()
