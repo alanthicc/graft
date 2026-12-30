@@ -22,6 +22,7 @@ var pop_t := 0.0
 var pop_quiet := 0.0
 var pop_n := 0
 var section := ""
+var veins_in: Array = []               # sections whose squads write one red file (timeline.json "veins")
 var course = null                      # a new stage's bones running in place of the main one (scripts/courses/course.gd)
 const COURSES := {"lantern": "LANTERN TIDE", "swallow": "SWALLOW", "heart": "SECOND HEART", "ebb": "EBB"}
 var skipped := {}
@@ -39,6 +40,7 @@ func _init(game) -> void:
 	if f != null:
 		var d = JSON.parse_string(f.get_as_text())
 		events = d.events
+		veins_in = d.get("veins", [])
 
 func reset() -> void:
 	ev_i = 0; stage_t = 0.0; wait_t = 0.0; laters.clear(); pop_t = 0.0; pop_quiet = 0.0; pop_n = 0
@@ -236,6 +238,21 @@ func sour(j: int, n: int) -> bool:
 	if b == 2 and sour_n % 2 == 0: return j == 0 or j == n - 1      # both edges only every other fan, or there is too little left to graft (ChatGPT)
 	return (j == 0) if (sour_n >> (b - 1)) % 2 == 0 else (j == n - 1)
 
+# THE VEINS (red placement test, Dec 30): in the sections timeline.json names under "veins", reds are woven into the graze lines the
+# way the Gunship does it. Every squad drawing has one red file (ship n/2 writes red), the long braid and the split shells run red in
+# stretches. Same shots, same count, same shapes: a share of the pink is red instead. A vein is a red blade laid along its own line
+func vein(i: int, n: int) -> bool:
+	return chorus() and veins_in.has(section) and i == n / 2
+
+func blade(x: float, y: float, a: float, spd: float):
+	var b = g.fire(x, y, a, spd, true, 30)
+	if b != null: b.face = a
+	return b
+
+func write_seed(x: float, y: float, a: float, spd: float, red: bool) -> void:
+	if red: blade(x, y, a, spd)
+	else: g.fire(x, y, a, spd, false, 0)
+
 func heat_extra(n: int) -> int:
 	return int(round(n * 0.5 * g.step_k()))
 
@@ -422,7 +439,7 @@ func diver(x0: float, tx: float, ty: float, dir: float, delay: float):
 				var m := ff_muzzle(e)
 				if chorus():      # one angle for the whole V, a file from each ship: it falls as one chevron
 					var ca: float = PI / 2.0 + clampf(g.aim(tx, 160.0) - PI / 2.0, -0.35, 0.35) if e.d.get("va") == null else e.d.va
-					for r in 3 + tier(): g.fire(m.x - cos(ca) * 13.0 * r, m.y - sin(ca) * 13.0 * r, ca, 108.0, false, 0)
+					for r in 3 + tier(): write_seed(m.x - cos(ca) * 13.0 * r, m.y - sin(ca) * 13.0 * r, ca, 108.0, e.d.get("vein", false))
 				else: g.fire(m.x, m.y, g.aim(m.x, m.y), 110.0, false, 0)
 		else:
 			var a := minf(1.0, (u - 0.95) * 2.0)
@@ -441,7 +458,9 @@ func diver_v(cx: float, n: int, side: float) -> void:
 		var k := i - h
 		var off := k * 42.0
 		var dv = _join(diver(cx + off * 1.5 + side * 70.0, cx + off, 205.0 - absf(k) * 24.0, (side if side != 0 else 1.0) if k == 0 else signf(k), absf(k) * 0.07), fm)
-		if chorus(): dv.d["va"] = PI / 2.0 + clampf(g.aim(cx, 205.0) - PI / 2.0, -0.4, 0.4)
+		if chorus():
+			dv.d["va"] = PI / 2.0 + clampf(g.aim(cx, 205.0) - PI / 2.0, -0.4, 0.4)
+			dv.d["vein"] = vein(i, n)
 
 func sweep_line(side: float, n: int, y0: float) -> void:
 	n += heat_extra(n)
@@ -460,7 +479,8 @@ func sweep_line(side: float, n: int, y0: float) -> void:
 		_join(f, fm)
 		if sing:                        # the curtain: it hangs off their path and falls straight
 			f.d["wait0"] = 0.9 + i * 0.17
-			_write_as(f, 0.35, 2.6, 0.42 - 0.07 * tier(), func(e, _s): g.fire(e.x, e.y + 12.0, PI / 2.0, 92.0, false, 0))
+			var rd := vein(i, n)
+			_write_as(f, 0.35, 2.6, 0.42 - 0.07 * tier(), func(e, _s): write_seed(e.x, e.y + 12.0, PI / 2.0, 92.0, rd))
 
 func loop_chain(x: float, n: int, dir: float) -> void:
 	n += heat_extra(n)
@@ -486,7 +506,8 @@ func loop_chain(x: float, n: int, dir: float) -> void:
 		_join(f, fm)
 		if sing:                        # the spiral: thrown off the outside of the loop as they go round it
 			f.d["wait0"] = i * 0.2
-			_write_as(f, T1 + 0.1, T1 + T2, 0.27 - 0.04 * tier(), func(e, _s): g.fire(e.x, e.y, atan2(e.y - cy, e.x - (x - dir * r)), 86.0, false, 0))
+			var rd := vein(i, n)
+			_write_as(f, T1 + 0.1, T1 + T2, 0.27 - 0.04 * tier(), func(e, _s): write_seed(e.x, e.y, atan2(e.y - cy, e.x - (x - dir * r)), 86.0, rd))
 
 func cross_pair(n: int) -> void:
 	n += heat_extra(n)
@@ -503,8 +524,9 @@ func cross_pair(n: int) -> void:
 			var f = _join(flier(path, 2.2, i * 0.18 + (0.09 if s > 0 else 0.0), -1.0 if sing else 0.95, seed_aim(110.0)), fm)
 			if sing:                    # the net: two seeds down and out, both ways, so the two files knit
 				f.d["wait0"] = i * 0.18 + (0.09 if s > 0 else 0.0)
+				var rd := vein(i, n)
 				_write_as(f, 0.35, 1.5, 0.36 - 0.05 * tier(), func(e, _s):
-					for k in [-1.0, 1.0]: g.fire(e.x, e.y + 10.0, PI / 2.0 + k * 0.38, 90.0, false, 0))
+					for k in [-1.0, 1.0]: write_seed(e.x, e.y + 10.0, PI / 2.0 + k * 0.38, 90.0, rd))
 
 # THE LONG RIDE, Fever only (ChatGPT's pick of encounter, Muse's timing).
 # One question: throw now, or ride to the end? Two Divers a side lead and write as they fly: their two strokes fall as one braid you
@@ -541,6 +563,7 @@ func long_ride(n: int) -> void:
 	n += heat_extra(n)
 	var fm := form(2 * n, "SQUADRON")
 	var hand = load("res://scripts/family/helixGunship.gd").new()
+	var veined := veins_in.has(section)
 	for sg in [-1.0, 1.0]:
 		var link := [null]
 		var seq := [0]
@@ -558,7 +581,17 @@ func long_ride(n: int) -> void:
 			if e.d.ink > 0.0 or e.t > 3.0 or not in_view(e.x, e.y): return
 			e.d.ink += 0.062
 			var c: float = absf(cos(minf(1.0, e.t / 3.1) * TAU * 0.75))
-			var b = hand.ink(g, e.x, e.y + 14.0, PI / 2.0, 118.0, 0.25 + 0.75 * (1.0 - c), PI / 2.0 + sg * 0.6 * cos(minf(1.0, e.t / 3.1) * TAU * 0.75))
+			var face: float = PI / 2.0 + sg * 0.6 * cos(minf(1.0, e.t / 3.1) * TAU * 0.75)
+			# veins: one strand runs red for six beads in every twenty-seven, the Gunship's count. Ride the pink strand, or step off for the blade
+			if sg > 0.0 and veined and posmod(seq[0] + 1, 27) < 6:
+				seq[0] += 1
+				link[0] = null
+				var v = blade(e.x, e.y + 14.0, PI / 2.0, 118.0)
+				if v != null:
+					v.face = face
+					v.seq = seq[0]
+				return
+			var b = hand.ink(g, e.x, e.y + 14.0, PI / 2.0, 118.0, 0.25 + 0.75 * (1.0 - c), face)
 			if b == null: return
 			seq[0] += 1
 			b.seq = seq[0]
@@ -1021,6 +1054,7 @@ func shell(x: float, o: Dictionary):
 	var halves: bool = o.get("halves", true)
 	var ty: float = o.get("ty", 125.0)
 	var shift: int = 1 if o.get("phase", 0.0) > 0.0 else 0
+	var veins := veins_in.has(section)
 	f.d = {"spin": 0.0, "op": 0.0, "ring": -1, "brk": {"L": false, "R": false}, "pl": {"L": 0, "R": 0}, "falls": [],
 		"halves": halves, "arrived": false, "blend": 0.0, "y0": 0.0}
 	# a pair of shells takes turns: phase holds this one's firing clock back so their sprays alternate (Pat note20)
@@ -1057,10 +1091,15 @@ func shell(x: float, o: Dictionary):
 		if not e.d.halves: e.boxes = [Vector3(0, 0, 34), Vector3(-40 - gap, 0, 22), Vector3(40 + gap, 0, 22)]
 		var cyc := fmod(e.tt - 0.6, 2.6)
 		if e.tt > 0.6 and cyc < 1.3:
+			# veins: the last 0.4 s of each sweep, one stream runs red, the two sides taking turns
+			var vs: float = (1.0 if int(floor((e.tt - 0.6) / 2.6)) % 2 == 0 else -1.0) if veins and cyc > 0.9 else 0.0
 			every(e, "sp", 0.2, 0.6, func():
 				e.d.spin += 0.5
 				var m := at(e, "bio_r5", 62, 94)
-				for s in [1.0, -1.0]: g.fire(m.x, m.y, PI / 2.0 + s * sin(e.d.spin) * 1.1, 125.0, false, 1))
+				for s in [1.0, -1.0]:
+					var a: float = PI / 2.0 + s * sin(e.d.spin) * 1.1
+					if s == vs: blade(m.x, m.y, a, 125.0)
+					else: g.fire(m.x, m.y, a, 125.0, false, 1))
 		var rq := fmod(e.tt - 0.3, 2.6)
 		var rn := int(floor((e.tt - 0.3) / 2.6))
 		if e.tt > 0.3 and rq >= 1.65 and e.d.ring != rn:   # from the dwell, before the anchor transit (note17)
