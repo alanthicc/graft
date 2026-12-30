@@ -158,7 +158,6 @@ class Shard:
 	var life: float = 2.6
 	var dmg: float = 4.0
 	var hv = null                       # the throw it belongs to (Harvest)
-	var home := false                   # Fever: it killed, and is on its way back to you
 
 class Laser:
 	# a beam from a point on its source: it warns (thin flicker), then burns for burn seconds. Pink beams graft
@@ -1026,7 +1025,7 @@ func _econ_report() -> Dictionary:
 	var th := []
 	for h in e.throws:
 		th.append({"t": h.t, "n": h.plates, "h": snappedf(h.h, 0.001), "m": snappedf(h.sick, 0.01), "all": h.all, "og": h.og,
-			"cl": int(h.get("cl", 0)), "k": h.n, "b": h.wiped, "home": (-1 if int(h.get("home", 0)) >= 1 << 20 else int(h.get("home", 0))), "pay": int(h.paid), "d": snappedf(float(h.get("dare", 0.0)), 0.01)})
+			"cl": int(h.get("cl", 0)), "k": h.n, "b": h.wiped, "pay": int(h.paid), "d": snappedf(float(h.get("dare", 0.0)), 0.01)})
 	r["throws"] = th
 	r["n_throws"] = th.size()
 	return r
@@ -1460,7 +1459,6 @@ var FV := {"shave_n": 2,                        # plates a close shave gives
 	"speed": 0.28,                       # how much faster bullets get at full sickness
 	"big": 0.25,                         # how much farther a throw clears at full sickness (ChatGPT: +50% is 2.25 times the area)
 	"skip": 0.35,                        # the most one throw may take from an Ossuary phase or part, so it is fought and not skipped
-	"back": 0.0,                          # A GOOD THROW PAYS YOU BACK: the most of a throw's plates that return, at full sickness (half as sick, half as many). 0 = none
 	"tempo": 1.2,                        # how much quicker the Ossuary goes round its attacks
 	"gold": 3.0,                         # one wiped bullet in this many shows a coin (all are paid)
 	"adm_hp": 1.15,                      # his hull and heart, times this. 1.35 was tried (v22): 4 s longer and no more dangerous
@@ -1925,7 +1923,6 @@ func kill_player() -> void:
 	# bullets clear only under a full white flash; heat never falls on a death (in Fever the sickness dies with the ship)
 	if fever_on:
 		fv_band[mini(2, int(heat * 3.0))][1] += 1
-		for sh in shards: if sh.hv != null: sh.hv["home"] = 1 << 20      # plates still out there belong to the ship that died
 		lasers.clear()      # no beam waits for the next ship
 		heat = 0.0
 		buzz_bank = 0.0
@@ -2804,66 +2801,11 @@ func _route_dump() -> void:
 			o.append("f %.1f %.1f %.1f" % [f.x + bx.x, f.y + bx.y, bx.z + 2.0])
 	route_f.store_line(" ;".join(o))
 
-# PLATES COME HOME (Dec 22: two of the overnight panel, working apart, asked for the same thing). A plate that kills turns round and
-# snaps back on, with its sickness and its note, so a throw into a crowd leaves you armed and riding on, and a throw into nothing leaves
-# you bare. Only from a sick throw, at most a share of it; a big thing broken sends more. The empty 11 s after a throw were the hangover
-# how many more of a throw's plates may still return: a share of what was thrown, the sicker the more
-func _back_room(hv) -> int:
-	return int(hv.plates * FV.back * hv.h + 0.0001) - int(hv.get("home", 0))      # rounded down: one tapped plate must never pay for itself
-
-func _send_home(s: Shard, f: Foe) -> void:
-	if s.hv == null: return
-	var room: int = _back_room(s.hv)
-	var n: int = mini(room, 1 if not f.big else 3)
-	if n <= 0: return
-	var a0 := atan2(s.vy, s.vx)
-	s.hv["home"] = int(s.hv.get("home", 0)) + n
-	for i in n:
-		var b := s if i == 0 else Shard.new()
-		b.x = s.x
-		b.y = s.y
-		b.home = true
-		b.t = -0.05 * i
-		b.life = 6.0
-		var a: float = a0 + (i - (n - 1) / 2.0) * 0.9
-		b.vx = cos(a) * 190.0
-		b.vy = sin(a) * 190.0
-		if i > 0: homing.append(b)
-	if s.hv != null:
-		s.hv.left -= 1
-		if s.hv.left == 0: _hv_done(s.hv)
-	s.hv = null
-
-var homing: Array[Shard] = []
-func _plate_home(s: Shard, dt: float) -> bool:
-	if not alive or not victory.is_empty(): return false
-	if s.t < 0.0: return true      # the second and third of a bunch set off a beat behind the first
-	var dx := pos.x - s.x
-	var dy := pos.y - s.y
-	var d := maxf(1.0, sqrt(dx * dx + dy * dy))
-	if s.t > 0.12:
-		var acc := 1100.0 + 2600.0 * minf(1.0, s.t * 1.4)
-		s.vx = (s.vx + dx / d * acc * dt) * (1.0 - dt * 4.0)
-		s.vy = (s.vy + dy / d * acc * dt) * (1.0 - dt * 4.0)
-	s.x += s.vx * dt
-	s.y += s.vy * dt
-	if d > 20.0: return s.life > 0.0
-	if add_plate(s.x, s.y, false):
-		var _hh := heat
-		_graft_heat(1)
-		_ec("home_plates"); _ec("heat_home", heat - _hh)
-		stats["came_home"] = int(stats.get("came_home", 0)) + 1
-	else: buzz(s.x, s.y)      # no slot left: worth what any graft on a full shell is
-	return false
-
 func _tick_shards(dt: float) -> void:
 	var keep: Array[Shard] = []
 	for s in shards:
 		s.t += dt
 		s.life -= dt
-		if s.home:
-			if _plate_home(s, dt): keep.append(s)
-			continue
 		if s.t < 0.12:
 			var k := pow(0.9, dt * 60.0)
 			s.vx *= k
@@ -2900,20 +2842,15 @@ func _tick_shards(dt: float) -> void:
 					if dm <= 0.0:      # the rest ring off its armour, seen and heard; they still clear the room
 						sfx.play("sx_armor_deflect", 0.5, 0.05, 0.9, 60)
 						spark(s.x, s.y, 5, C_BONE, 150.0)
-				var stood: bool = not f.dying      # a boss does not die, it starts to come apart: that plate comes home too
 				damage(f, dm)
 				_hv = null
 				splash(s.x, s.y, s.vx, s.vy, SPLASH_CYAN, true)
 				hit = true
-				if fever_on and (f.dead or (stood and f.dying)): _send_home(s, f)
 				break
-		if s.home: keep.append(s)
-		elif not hit and s.life > 0.0 and s.y > -40.0 and s.y < H + 40.0: keep.append(s)
+		if not hit and s.life > 0.0 and s.y > -40.0 and s.y < H + 40.0: keep.append(s)
 		elif s.hv != null:
 			s.hv.left -= 1
 			if s.hv.left == 0: _hv_done(s.hv)
-	keep.append_array(homing)
-	homing.clear()
 	shards = keep
 
 # ---------------------------------------------------------------- enemy bullets
@@ -3349,7 +3286,7 @@ func _reset() -> void:
 	dim = 0.0; shake = 0.0; boss = null; plate = {}
 	for i in 3: rings[i].fill(null)
 	pos = START; alive = true; inv = 0.0; enter_t = 0.0; lives = LIVES; score = 0; extra_i = 0; extra_last = -99.0; ext_cues = 0; chain = 0; streak = 0
-	heat = 0.0; dare = 0.0; fv_live.clear(); cue_n = 0; homing.clear(); stage.sour_n = 0; shell_k = 1.0; stage.enabled = false
+	heat = 0.0; dare = 0.0; fv_live.clear(); cue_n = 0; stage.sour_n = 0; shell_k = 1.0; stage.enabled = false
 	og_fx = {}; og_waves.clear(); og_ready = false; full_t = 0.0; victory = {}; rel_waves.clear(); guard_t = 0.0
 	rel_halos.clear(); shocks.clear(); stop_t = 0.0
 	buzz_n = 0; buzz_t = 0.0; buzz_bank = 0.0
@@ -3583,7 +3520,7 @@ func _run_fixtures() -> void:
 	_check("One rule: a late plate adds to its own throw, not to the newest one's Chain (%d, %d, %d)" % [chain, int(h2.cl), int(oh.cl)], chain == 7 and int(h2.cl) == 7 and int(oh.cl) == 105)
 	shards.clear(); rel_waves.clear(); one_hv = null
 	chain = 0
-	# plates come home
+	# thrown plates that kill stay gone
 	var home_n := []
 	for sick in [0.0, 0.8]:
 		_reset(); for i in 24: add_plate(pos.x - 30.0, pos.y)
@@ -3649,18 +3586,14 @@ func _run_fixtures() -> void:
 		_hv = null
 	_reset()
 	_check("Fever: a sick wipe, a boss part and a boss each bank once, and the throw's number is the whole of it (%s)" % [ev], ev.all(func(e): return e[1] and e[2] and e[3]))
-	# a tapped plate never pays for itself, and a dead ship's plates stay lost
+	# a tapped plate never pays for itself
 	_reset(); add_plate(pos.x - 30.0, pos.y); heat = 1.0
 	for i in 8: fire(pos.x - 16.0 + i * 4.0, pos.y - 45.0, -PI / 2.0, 1.0, false, 0)
 	release(true); for i in 200: sim(STEP)
 	var tap := plate_count()
-	_reset(); for i in 24: add_plate(pos.x - 30.0, pos.y)
-	heat = 1.0; release(true); var dead_hv = shards[0].hv
-	for i in 40: sim(STEP)
-	guard_t = 0.0; inv = 0.0; kill_player()
-	_check("Fever: one tapped plate pays nothing back, and a death takes the plates still flying (%d, %d)" % [tap, _back_room(dead_hv)], tap == 0 and not alive and _back_room(dead_hv) <= 0)
+	_check("Fever: one tapped plate pays nothing back (%d)" % tap, tap == 0)
 	# Pat, Dec 29 ("Why are we getting 1 plate after the boss is defeated? Let's remove that if it's not crucial"): thrown plates no
-	# longer come home (FV.back 0). The code stays behind --fv=back:0.35 for a test only
+	# longer come home
 	_check("Fever: thrown plates that kill do not come home (%s)" % [home_n], home_n[0][0] == 0 and home_n[1][0] == 0 and home_n[1][1] == 0)
 	_reset(); for i in 6: add_plate(pos.x - 30.0, pos.y)
 	heat = 0.15; for i in 40: sim(STEP)
@@ -4545,23 +4478,16 @@ func _draw_warnings() -> void:
 func _dir16(vx: float, vy: float) -> int:
 	return ((int(round(atan2(vy, vx) / (TAU / 16.0))) % 16) + 16) % 16
 
-# a thrown plate. In Fever they are plates and not two-pixel dots: slim darts going out, big ones with a long tail coming home
+# a thrown plate. In Fever it is a slim bone dart along its flight, not a two-pixel dot
 func _draw_shard(s: Shard) -> void:
 	if not fever_on:
 		draw_rect(Rect2(round(s.x) - 1, round(s.y) - 1, 2, 2), C_GOLD)
 		return
 	var q := Vector2(round(s.x), round(s.y))
 	var back := -Vector2(s.vx, s.vy).normalized()
-	if not s.home:      # bone is armour, gold is score: a thrown plate is a slim bone dart along its flight
-		var side := Vector2(-back.y, back.x)
-		draw_colored_polygon(PackedVector2Array([q - back * 7.0, q + side * 3.5, q + back * 8.0, q - side * 3.5]), C_INK)
-		draw_colored_polygon(PackedVector2Array([q - back * 5.5, q + side * 2.0, q + back * 6.5, q - side * 2.0]), C_BONE)
-		return
-	if s.vx != 0.0 or s.vy != 0.0:
-		for j in 12: draw_rect(Rect2((q + back * (6.0 + j * 2.5)).round() - Vector2(1, 1), Vector2(2, 2)), Color(C_BONE, 0.85 - j * 0.065))
-	draw_colored_polygon(PackedVector2Array([q + Vector2(0, -9), q + Vector2(7, 0), q + Vector2(0, 9), q + Vector2(-7, 0)]), C_INK)
-	draw_colored_polygon(PackedVector2Array([q + Vector2(0, -7), q + Vector2(5, 0), q + Vector2(0, 7), q + Vector2(-5, 0)]), C_BONE)
-	draw_colored_polygon(PackedVector2Array([q + Vector2(0, -7), q + Vector2(5, 0), q + Vector2(0, 0)]), Color.WHITE)
+	var side := Vector2(-back.y, back.x)      # bone is armour, gold is score
+	draw_colored_polygon(PackedVector2Array([q - back * 7.0, q + side * 3.5, q + back * 8.0, q - side * 3.5]), C_INK)
+	draw_colored_polygon(PackedVector2Array([q - back * 5.5, q + side * 2.0, q + back * 6.5, q - side * 2.0]), C_BONE)
 
 func _draw() -> void:
 	if mode == "title":
@@ -4651,12 +4577,9 @@ func _draw() -> void:
 		if focus:
 			draw_circle(Vector2(round(pos.x), round(pos.y)), 2.0, C_CYAN)
 		weapons.draw_muzzle(pos)
-	for s in shards:
-		if not s.home: _draw_shard(s)
+	for s in shards: _draw_shard(s)
 	for h in lasers: _draw_laser(h)
 	_draw_popups()
-	if fever_on:
-		for s in shards: if s.home: _draw_shard(s)      # over the gold, the medals and the numbers; only enemy bullets are above them
 	_draw_threads(get_process_delta_time())
 	if not shv.is_empty(): _draw_shaves()
 	scrape.draw()
