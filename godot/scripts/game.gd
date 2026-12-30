@@ -1379,7 +1379,7 @@ func streak_mult() -> float: return 1.0 + minf(streak, 30) / 10.0
 
 # THE SCORE (Pat, Dec 23 10:41 PM: simplify it, and how to explain it; Dec 24 2:50 PM, after flying both: "we're going with what we
 # have now"). One rule: the more you clear in one
-# go, the more each one pays. The first bullet a throw wipes pays 10, the next 20, up to 3,000 each; an enemy counts as one too and pays its own
+# go, the more each one pays. The first bullet a throw wipes pays 10, the next 20, up to 2,000 each from the 200th on (FV.one_cap); an enemy counts as one too and pays its own
 # worth too; Fever multiplies all of it. Overgrowth has no jackpot: it clears the whole screen, so it is the big one. Nothing else in a
 # throw pays (no plates, bank, streak, crowd, formation), and Chain is simply how many things the throw has set off
 const ONE_STEP := 10.0
@@ -1678,7 +1678,6 @@ func fv_pay() -> float:
 	return _hv.sick if _hv != null else fever_mult()
 var boss_kill_m := -1.0                # the worth of the blow that killed the boss, for its time bonus
 
-# --fv=preset:NAME, for trying a set of switches at once
 # a red shaved close, once for each bullet, as it starts to leave: Fever and nothing else. No plate, no blade's ring: it burns
 func _red_shave(b) -> void:
 	b.burnt = true
@@ -3431,7 +3430,7 @@ func _run_fixtures() -> void:
 		for i in 80: sim(STEP)
 		got.append(int(stats.grafts) - was_n)
 	_check("riding a stroke really catches wider, 25 px, not just the drawn ring", got == [0, 1])
-	# FEVER, the trial: a graft makes you sick, a laser's edge too, a close shave more, a throw cures by its plates, death clears it
+	# FEVER: every plate grafted is a step up, every plate thrown or broken a step down, a death clears it
 	var fvw := [fever_on, harvest_on]
 	# RED GRAZING: a red shaved close grafts nothing and, one plate one step (Pat, Dec 28), brings no Fever; nor does a wide one or one met safe
 	for c in [[8.0, 0.0], [14.0, 0.0], [8.0, 9.0]]:
