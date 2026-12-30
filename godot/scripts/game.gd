@@ -929,15 +929,10 @@ func _ready() -> void:
 		elif a.begins_with("--routedump="): route_f = FileAccess.open(a.substr(12), FileAccess.WRITE)
 		elif a == "--oldhud": old_hud = true
 		elif a == "--widehud": hud.wide = true
-		elif a == "--oldmenus": front = null
 		elif a.begins_with("--pilot"): pilot = preload("res://scripts/pilot.gd").new(self, float(a.substr(8)) if a.begins_with("--pilot=") else 0.75)
 		elif a.begins_with("--fv="):
 			for kv in a.substr(5).split(","):
-				if kv.get_slice(":", 0) == "preset": _fv_preset(kv.get_slice(":", 1))      # first, so what follows it can still change one
-				else: FV[kv.get_slice(":", 0)] = float(kv.get_slice(":", 1))
-		elif a == "--fever":   # the default now; kept so older test commands still run
-			fever_on = true
-			harvest_on = true
+				FV[kv.get_slice(":", 0)] = float(kv.get_slice(":", 1))
 		elif a == "--botclose": bot_close = true
 		elif a == "--botpark": bot_park = true
 		elif a == "--tour": tour = true
@@ -1700,10 +1695,6 @@ func fv_pay() -> float:
 var boss_kill_m := -1.0                # the worth of the blow that killed the boss, for its time bonus
 
 # --fv=preset:NAME, for trying a set of switches at once
-func _fv_preset(nm: String) -> void:
-	if nm == "dare": pass      # the Dare rules are the defaults now (Dec 29, Pat: clear out the old scoring code)
-	else: push_warning("no --fv preset called " + nm)
-
 # a red shaved close, once for each bullet, as it starts to leave: Fever and nothing else. No plate, no blade's ring: it burns
 func _red_shave(b) -> void:
 	b.burnt = true
@@ -2576,7 +2567,7 @@ func _atk_close() -> void:
 # a thin dark keyline all round the HUD letters: the one-sided shadow alone lost them on the pale Admiral (#17)
 const HUD_KEY_W := 3
 var hud                         # scripts/hud.gd: the display (Pat, Dec 23)
-var front = null                # scripts/front.gd: pause, continue, stage clear and story talk over the whole window; --oldmenus = before
+var front = null                # scripts/front.gd: pause, continue, stage clear and story talk over the whole window
 var old_hud := false            # --oldhud = the display before it
 
 # a soft dark smudge behind each HUD label, stepped like the glows: over the hulls, under every enemy bullet
@@ -4847,8 +4838,7 @@ func _draw() -> void:
 		leg_t += get_process_delta_time()
 		draw_rect(Rect2(0, 0, W, H), Color(0, 0, 0, clampf(1.0 - (leg_t - 0.25) / 0.9, 0.0, 1.0)))
 	var up: String = front.which() if front != null else ""
-	if up != "": pass
-	elif clear_t >= 0.0 and menus.view == "": _draw_clear()
+	if up == "" and clear_t >= 0.0 and menus.view == "": _draw_clear()
 	if up == "" and over_t >= 0.0 and menus.view == "": _draw_over()
 	if up == "" and story != null and story.active(): story.draw()
 	if up == "" and paused: _draw_pause()
