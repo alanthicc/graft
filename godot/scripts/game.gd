@@ -2403,29 +2403,20 @@ func _tick_shell(dt: float) -> void:
 	if pc == 36 and full_t == 0.0 and alive: audio_cue("full_graft")
 	full_t = full_t + dt if pc == 36 else 0.0
 
-# Soft time bonus (consensus A2/B3, Dec 19): each boss carries a time bonus that drains to zero by its limit and
-# is paid the moment it is beaten; the ordinary kill reward never changes, and the fight goes on past the limit.
-# Shown as the thin gold line under the boss bar (Pat, Dec 1).
-const BOSS_TIME := {"THE PALE ADMIRAL": [120.0, 120000]}      # the Ossuary has no clock or time bonus: it leaves at 90 s (Pat, Dec 29: "Cut it")
+# Boss clocks (consensus A2/B3, Dec 19; the gold line under the boss bar, Pat Dec 1): a boss with a clock carries a time bonus
+# that drains to zero by its limit and is paid the moment it is beaten; past the limit nothing pays more than x1 until it dies
+# (FV.boss_clock). A boss not listed here has no clock (the Ossuary leaves at 90 s: Pat, Dec 29, "Cut it"). The lengths are the
+# Dec 28 tour baseline's (every honest fight but one inside them, the stallers still bounded), the bonus 1,000 a clock-second
+const BOSS_TIME := {"THE PALE ADMIRAL": [165.0, 165000], "KAGURA": [90.0, 90000], "SWALLOW": [90.0, 90000],
+	"EBB": [90.0, 90000], "SECOND HEART": [75.0, 75000]}
 var _boss_seen = null
 var _boss_t0 := 0.0
 var _boss_paid := false
 var last_boss_bonus := 0
-# the other four stages' bosses get a clock and a gold line too. PROVISIONAL lengths (fixer, Dec 28, before the tour
-# baseline): the longest fight in 9 holder tours (SPREAD, PEARL, HOLLOW; no SHEAR yet) and about a quarter more, as the Ossuary's 70 s
-# is to its fights (KAGURA 58-77 s, SWALLOW 66-73, EBB 67-71, SECOND HEART 39-63). The bonus at the Admiral's 1,000 a second
-const BOSS_TIME_ALL := {"KAGURA": [95.0, 95000], "SWALLOW": [90.0, 90000], "EBB": [90.0, 90000], "SECOND HEART": [80.0, 80000]}
-# the tour baseline's clocks (tour measurer, Dec 28: every honest fight but one inside them, the stallers still bounded),
-# the bonus at 1,000 a clock-second as the Admiral's. Only a boss that already has a clock takes one
-const BOSS_TIME_TOUR := {"THE PALE ADMIRAL": [165.0, 165000], "KAGURA": [90.0, 90000], "SWALLOW": [90.0, 90000],
-	"EBB": [90.0, 90000], "SECOND HEART": [75.0, 75000]}
 func _boss_lim() -> Array:
 	if boss == null: return []
 	return _clock_of(str(boss.d.get("name", "")))
-func _clock_of(nm: String) -> Array:
-	var lim: Array = BOSS_TIME[nm] if BOSS_TIME.has(nm) else (BOSS_TIME_ALL.get(nm, []))
-	if not lim.is_empty() and BOSS_TIME_TOUR.has(nm): return BOSS_TIME_TOUR[nm]
-	return lim
+func _clock_of(nm: String) -> Array: return BOSS_TIME.get(nm, [])
 func boss_bonus_now() -> int:
 	if boss == null: return 0
 	var lim := _boss_lim()
