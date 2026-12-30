@@ -46,6 +46,28 @@ func _bell(R: Dictionary, e, i: int) -> Vector2:
 	var p: Array = s.chains[i][s.chains[i].size() - 1]
 	return Vector2(roundf(e.x) + p[0], roundf(e.y) + p[1])
 
+# THE RED LADDER (reds pass, Dec 30): the whole number on screen, asked as each volley leaves (1 while you blink back in): x1 to x6
+# are steps 1 to 6, and the climb adds one for every two (x8, x10, x12: 7, 8, 9), as the storms do (gunshipStorm.gd ladder).
+# Each step up a little more of her hand is red; at x1 she fights as she did
+func _lad(g) -> int: return 1 if g.mercy_t > 0.0 else g.whole_step() + clampi(int(g.dare / 2.0 + 0.0001), 0, 3)
+
+func _red(g, x: float, y: float, a: float, spd: float) -> void:
+	if g.stage != null and not g.stage.in_view_x(x):      # never a red from off screen: then it stays pink
+		g.fire(x, y, a, spd, false, 1)
+		return
+	var b = g.fire(x, y, a, spd, true, 30)
+	if b != null: b.face = a
+
+# the gate's gap with red posts either side, one more a side each two steps from x2: go through the middle, graze the pink beyond
+func _gate(g, p: Vector2, gap: float, spd: float) -> void:
+	var posts: int = clampi(_lad(g) / 2, 0, 3)
+	for j in range(-6, 7):
+		var a := j * 0.15
+		var d := absf(a - gap)
+		if d < 0.2: continue
+		if d < 0.2 + 0.15 * posts: _red(g, p.x, p.y, PI / 2.0 + a, spd)
+		else: g.fire(p.x, p.y, PI / 2.0 + a, spd, false, 1)
+
 func _once(e, id: String, q: float, at: float, n: int, fn: Callable) -> void:
 	if q >= at and e.d.n.get(id, -1) != n:
 		e.d.n[id] = n
@@ -94,10 +116,7 @@ func _update(st, R: Dictionary, e, dt: float, cx: float, ty: float) -> void:
 			# Same read as act 2's (rows of rice, one gap sliding across), a touch slower and sparser for act 1.
 			st.every(e, "k1g", 0.34, 0.0, func():
 				var gap: float = lerpf(-0.7, 0.7, q / 1.4) * (1.0 if n % 4 == 1 else -1.0)
-				for j in range(-6, 7):
-					var a := j * 0.15
-					if absf(a - gap) < 0.2: continue
-					g.fire(m.x + MUZ.x, m.y + MUZ.y, PI / 2.0 + a, 106.0, false, 1))
+				_gate(g, m + MUZ, gap, 106.0))
 		else:
 			e.d["em_k1"] = e.tt
 			e.d["em_k1g"] = e.tt
@@ -109,7 +128,11 @@ func _update(st, R: Dictionary, e, dt: float, cx: float, ty: float) -> void:
 					var rd: bool = st.sour(j, 3)      # Fever
 					g.fire(b.x, b.y, a0 + (j - 1) * 0.16, 104.0, rd, 3 if rd else 0))
 		_once(e, "ring", q, 2.4, n, func():
-			for k in 14: g.fire(m.x + CROWN.x, m.y + CROWN.y, PI / 2.0 + (k + (n % 2) * 0.5) * TAU / 14.0, 62.0, false, 0))
+			var reds: int = clampi(_lad(g) - 2, 0, 7)      # from x3 red blades in the crown ring, one more each step, every other one at most
+			for k in 14:
+				var a: float = PI / 2.0 + (k + (n % 2) * 0.5) * TAU / 14.0
+				if reds > 0 and posmod(k * reds, 14) < reds: _red(g, m.x + CROWN.x, m.y + CROWN.y, a, 62.0)
+				else: g.fire(m.x + CROWN.x, m.y + CROWN.y, a, 62.0, false, 0))
 	elif act == 2:   # 3.2 s: a weaving rice curtain swept side to side, red darts, a seed ring from each bell
 		var q := fmod(e.tt, 3.2)
 		var n := int(e.tt / 3.2)
@@ -117,17 +140,19 @@ func _update(st, R: Dictionary, e, dt: float, cx: float, ty: float) -> void:
 			st.every(e, "k2", 0.07, 0.0, func():
 				e.d.sweep += 0.07
 				var w := sin(e.d.sweep * 3.2) * 0.95
-				for s in [1.0, -1.0]: g.fire(m.x + MUZ.x, m.y + MUZ.y, PI / 2.0 + s * w, 104.0, false, 1))
+				# from x3 the left-hand stream runs red in stretches that lengthen each step: ride the right one
+				var c: int = int(e.d.sweep / 0.07 + 0.5)
+				var run: int = mini(2 * (_lad(g) - 2), 9)
+				for s in [1.0, -1.0]:
+					if s < 0.0 and run > 0 and posmod(c, 14) < run: _red(g, m.x + MUZ.x, m.y + MUZ.y, PI / 2.0 + s * w, 104.0)
+					else: g.fire(m.x + MUZ.x, m.y + MUZ.y, PI / 2.0 + s * w, 104.0, false, 1))
 		elif q < 1.7:
 			# the middle register (consensus B6, Dec 19), every other cycle in place of the weaving curtain: a gate.
 			# Rows of rice fanned across the lane with one gap that slides from one side to the other, so the
 			# question is "where is the way through", read at a glance and answered by moving, not by density.
 			st.every(e, "k2g", 0.3, 0.0, func():
 				var gap: float = lerpf(-0.75, 0.75, q / 1.7) * (1.0 if n % 4 == 1 else -1.0)
-				for j in range(-6, 7):
-					var a := j * 0.15
-					if absf(a - gap) < 0.2: continue
-					g.fire(m.x + MUZ.x, m.y + MUZ.y, PI / 2.0 + a, 112.0, false, 1))
+				_gate(g, m + MUZ, gap, 112.0))
 		else:
 			e.d["em_k2"] = e.tt
 			e.d["em_k2g"] = e.tt
@@ -140,16 +165,28 @@ func _update(st, R: Dictionary, e, dt: float, cx: float, ty: float) -> void:
 		_once(e, "bells", q, 2.6, n, func():
 			for i in [2, 3]:
 				var b := _bell(R, e, i)
-				for k in 8: g.fire(b.x, b.y, PI / 2.0 + (k + 0.5 * (i - 2)) * TAU / 8.0, 70.0, false, 0))
+				var reds: int = 0 if _lad(g) < 4 else (2 if _lad(g) < 7 else 4)      # red in the bells' rings from x4, every other seed from x8
+				for k in 8:
+					var a: float = PI / 2.0 + (k + 0.5 * (i - 2)) * TAU / 8.0
+					if reds > 0 and posmod(k * reds, 8) < reds: _red(g, b.x, b.y, a, 70.0)
+					else: g.fire(b.x, b.y, a, 70.0, false, 0))
 	else:   # 2.6 s: a fast three-arm spiral with seed bursts, then both bells fire five-way fans
 		var q := fmod(e.tt, 2.6)
 		var n := int(e.tt / 2.6)
 		if q < 1.8:
 			st.every(e, "k3", 0.1, 0.0, func():
 				e.d.spin += 0.29
-				for k in 3: g.fire(m.x + MUZ.x, m.y + MUZ.y, k * TAU / 3.0 + e.d.spin, 96.0, false, 1))
+				var L: int = _lad(g)
+				var reds: int = 0 if L < 3 else (1 if L < 8 else 2)      # one arm red from x3, two from x10: slip the red arm, ride the pink
+				for k in 3:
+					if k < reds: _red(g, m.x + MUZ.x, m.y + MUZ.y, k * TAU / 3.0 + e.d.spin, 96.0)
+					else: g.fire(m.x + MUZ.x, m.y + MUZ.y, k * TAU / 3.0 + e.d.spin, 96.0, false, 1))
 			st.every(e, "k3b", 0.6, 0.3, func():
-				for k in 12: g.fire(m.x + CROWN.x, m.y + CROWN.y, (k + 0.5) * TAU / 12.0 - e.d.spin, 66.0, false, 0))
+				var every: int = 0 if _lad(g) < 5 else 3      # from x5 every third seed of the burst is red
+				for k in 12:
+					var a: float = (k + 0.5) * TAU / 12.0 - e.d.spin
+					if every > 0 and k % every == 0: _red(g, m.x + CROWN.x, m.y + CROWN.y, a, 66.0)
+					else: g.fire(m.x + CROWN.x, m.y + CROWN.y, a, 66.0, false, 0))
 		else:
 			e.d["em_k3"] = e.tt
 			e.d["em_k3b"] = e.tt + 0.3
