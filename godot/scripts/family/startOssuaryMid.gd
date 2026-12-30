@@ -519,6 +519,7 @@ func _die(_e) -> void:
 	st.pop_quiet = 0.0
 	if g.menus != null and g.menus.bounties != null: g.menus.bounties.note_ossuary_down(g, fight_t)
 	g.clear_shots()
+	st.end_beams(e)                     # her red cross went on burning through the 2.9 s she takes to die
 	g.shake = maxf(g.shake, 0.6)
 	g.sfx.play("bio_groan", 1.0, 0.0, 1.0, 2500)
 	g.sfx.duck(0.3, 2.0)

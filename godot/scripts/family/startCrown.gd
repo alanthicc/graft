@@ -341,6 +341,7 @@ func _flank(dt: float) -> void:
 func _act3_start() -> void:
 	act = 3
 	_end_sweeps()
+	st.end_beams(e)                     # the scissors hang on the hull, which jumps to the heart's place here
 	e.tt = 0.0
 	hull_y = e.y
 	e.x = 180.0
@@ -384,6 +385,7 @@ func _die(_e) -> void:
 	die_t = 0.0
 	_end_sweeps()
 	g.clear_shots()
+	st.end_beams(e)                     # the heart's red cross went on burning through the 3.8 s he takes to die
 	_log("down")
 
 func _dying(dt: float) -> void:

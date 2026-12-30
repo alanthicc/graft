@@ -277,6 +277,12 @@ func in_view(x: float, y: float, m: float = 10.0) -> bool:
 	var cam: float = g.cam_x()
 	return x > cam + m and x < cam + W - m and y > 8.0 and y < H - 60.0
 
+# a beam lives as long as the ship that fires it is neither dead nor gone, and a boss's staged death keeps it alive for seconds:
+# put its beams out when it is beaten (they go with the full white flash that clears its bullets)
+func end_beams(src) -> void:
+	for i in range(g.lasers.size() - 1, -1, -1):
+		if is_same(g.lasers[i].src, src): g.lasers.remove_at(i)
+
 func warn(side: float, y: float, dur: float = 0.9) -> void:
 	warns.append({"side": side, "y": y, "t": 0.0, "dur": dur})
 
