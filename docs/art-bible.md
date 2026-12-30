@@ -1,7 +1,7 @@
 # GRAFT Visual Bible — Working Draft
 
 **Owner / final creative authority:** Pat  
-**Revision:** 4 · 2026-12-30 · Creative direction remains under development  
+**Revision:** 5 · 2026-12-30 · Creative direction remains under development  
 **Scope:** Enduring principles for original visual identity, form, material, movement, damage and combat presentation. The Bible defines the aesthetic, not the work schedule, asset backlog, test plan or implementation procedure.
 
 ## 0. Start here (for every new chat or collaborator)
@@ -70,6 +70,13 @@ The spectrum concerns **construction**, not allegiance or difficulty. A largely 
 - Every face-like element must earn its place. Popcorn/small fliers stay faceless (established project rule); face-cores may be used on heavies and larger units, but not automatically. No generic skulls, exposed teeth, claws, hats, or ornamental human anatomy as a shortcut to alien identity. No rib or ribcage armor anywhere; this does not prohibit the Ossuary's spine-shaped bullet writing.
 - No floating parts without a gameplay- or world-justified physical relationship; no flat pasted-on embellishments.
 - Detail should subordinate to the big shape; prefer two or three clear material zones over a uniform layer of noisy texture.
+
+### Exploration without inherited geometry (LOCKED)
+- Preserve the enemy's intended emotional identity, distinctive character cues and gameplay function; do not confuse these with its existing construction. A successful silhouette is a benchmark, not a template every exploratory concept must trace. No component, material or arrangement is sacred merely because it was used before. Explicitly approved identity and gameplay rules remain constraints; changing mechanics or a locked character trait requires separate approval.
+- In a genuine redesign, ask what the organism or machine is, how it functions, and what an alien civilization would construct or grow for that purpose. Question inherited weapon housings, armor geometry, balance, negative space, proportions, material zones and internal structures. Retain strong character motifs without forcing conventional aircraft, gun barrels or mechanical modules as their default expression.
+- Explore alternative construction hypotheses rather than incremental decorations on one body. Distinct concepts should differ in their primary masses, silhouettes, spatial relationships and functional anatomy. As a diagnostic, reduce competing broad concepts to monochrome silhouettes or grayscale at gameplay scale; if they become nearly indistinguishable, the exploration has not gone far enough. This is not a rule against deliberate minor variants within an approved design.
+- Material choices must contribute to form, anatomy, behavior, emotional identity or cultural purpose, not merely the surface finish. Recoloring alone is not a redesign; adding textures, greebles or ornaments to inherited geometry is not adequate structural exploration. Do not equate imagination with piling on complexity.
+- A creature must express its intended feeling when motionless, especially at gameplay scale. Design the articulation, force paths and behavior with the static form, but do not use animation, effects or damage to excuse a visually timid or incoherent concept. A concept's existence does not authorize production integration. Preserve anatomical continuity through damage (for example, a broken face covering cannot duplicate the anatomy it exposes unless a deliberate, coherent nonhuman structure calls for it).
 
 ### Material families (DIRECTION, an open vocabulary rather than a prescribed palette)
 The shared culture is recognizable through its construction, joinery, purposeful function and material behavior, not a mandatory bone-and-bronze combination. Choose a material for its role, emotional effect, silhouette/lighting read and physical consequence. Newness alone is not a reason to replace a successful material. Contrast may come from value, gloss, texture, translucency or movement; it need not be a saturated color difference.
@@ -183,6 +190,7 @@ This is a reusable visual standard, not an asset acceptance checklist or sequenc
 | Vary the organic/mechanical emphasis while maintaining shared physical logic. | Treat wholly unrelated monster and generic robot aesthetics as interchangeable. |
 | Use Pressure, Shroud and Votive as complementary design lenses. | Convert them into mandatory visual recipes, fixed percentages, factions or repeated parts. |
 | Use material contrast with intentional zones and purposeful surface transitions; select from an open vocabulary. | Default to bone and bronze, apply the same exposed muscle or noise everywhere, or favor a new material over a better read. |
+| Preserve character and combat function while exploring radically different structural hypotheses. | Treat inherited geometry as sacred or mistake a color/material swap for an imaginative redesign. |
 | Let cultural detail convey intent, craft, history or rank when appropriate; use composure and restraint to convey menace. | Require every enemy to wear a mask, crest, cape, charm belt or ornate trim, or equate beauty with goodness. |
 | Choose the encounter's intended feeling and reinforce it through silhouette, motion, materials and damage. | Let polished beauty, ornamental complexity or unintended familiarity neutralize menace. |
 | Make the alien unsettling through unfamiliar anatomy, purposeful biological reveals and controlled, living motion. | Depend on gore, random deformity, compulsory exposed organs or the pilot's suffering alone to make the aliens frightening. |
