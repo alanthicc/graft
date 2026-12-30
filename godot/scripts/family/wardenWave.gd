@@ -80,26 +80,45 @@ func _arm_off(st, e, sd: String) -> void:
 	var s := -1.0 if sd == "L" else 1.0
 	e.d.falls.append({"sd": sd, "dx": 0.0, "dy": 0.0, "vx": s * 40.0, "vy": -30.0, "t": 0.0, "k": "bio_r1_k%d" % (3 + int(e.bk))})
 
+# THE RED LADDER (reds pass, Dec 30): the whole number on screen, asked as each volley leaves (1 while you blink back in): x1 to x6
+# are steps 1 to 6, and the climb adds one for every two (x8, x10, x12: 7, 8, 9), as the storms do (gunshipStorm.gd ladder).
+# Each step up a little more of its hand is red; at x1 it fights as it did
+func _lad(g) -> int: return 1 if g.mercy_t > 0.0 else g.whole_step() + clampi(int(g.dare / 2.0 + 0.0001), 0, 3)
+
+func _red(g, x: float, y: float, a: float, spd: float) -> void:
+	if g.stage != null and not g.stage.in_view_x(x):      # never a red from off screen: then it stays pink
+		g.fire(x, y, a, spd, false, 1)
+		return
+	var b = g.fire(x, y, a, spd, true, 30)
+	if b != null: b.face = a
+
 func _lane(st, e, src: Vector2, n: int, spd: float) -> void:
 	# bioLane: paired rice straddling the aim line, 7 volleys 0.09 s apart
 	var g = st.g
 	var dist: float = maxf(60.0, src.distance_to(g.pos))
 	var off := atan2(12.0, dist)
 	var a0: float = g.aim(src.x, src.y)
+	# from x4 the middle of the lane comes red, a volley more each step (four at most): step out of it, graze the pink head and tail
+	var reds: int = clampi(_lad(g) - 3, 0, 4)
 	for k in n:
+		var red: bool = absf(k - (n - 1) / 2.0) < reds / 2.0
 		st.later(k * 0.09, func():
 			if e.dead or e.gone:
 				return
 			var p := Vector2(e.x, e.y) + EYE
 			for s in [-1.0, 1.0]:
-				g.fire(p.x, p.y, a0 + s * off, spd, false, 1))
+				if red: _red(g, p.x, p.y, a0 + s * off, spd)
+				else: g.fire(p.x, p.y, a0 + s * off, spd, false, 1))
 
 func _held_breath(st, e, eye: Vector2, n: int, cycle: int) -> void:
 	# stopAim: a 14-seed bloom that brakes to a hang, then re-aims at Wren at once
 	var g = st.g
 	var before: int = g.shots.size()
+	var reds: int = clampi(_lad(g) - 3, 0, n / 2)      # from x4 red blades in the bloom, one more each step, every other one at most
 	for q in n:
-		g.fire(eye.x, eye.y, PI / 2.0 + (cycle % 2) * 0.22 + q * TAU / n, 104.0, false, 0)
+		var a: float = PI / 2.0 + (cycle % 2) * 0.22 + q * TAU / n
+		if reds > 0 and posmod(q * reds, n) < reds: _red(g, eye.x, eye.y, a, 104.0)
+		else: g.fire(eye.x, eye.y, a, 104.0, false, 0)
 	var mine: Array = g.shots.slice(before)
 	for step in 6:
 		st.later(0.12 * (step + 1), func():
@@ -192,16 +211,21 @@ func _update(st, e, dt: float, cx: float) -> void:
 		if q < 2.0:
 			_every(e, "em_sp", 0.14, func():
 				e.d.spin += 0.24 * dir
+				var reds: int = 0 if _lad(g) < 3 else (1 if _lad(g) < 8 else 2)      # one arm red from x3, two from x10
 				for k in 3:
-					g.fire(eye.x, eye.y, k * TAU / 3.0 + e.d.spin, 88.0, false, 1))
+					if k < reds: _red(g, eye.x, eye.y, k * TAU / 3.0 + e.d.spin, 88.0)
+					else: g.fire(eye.x, eye.y, k * TAU / 3.0 + e.d.spin, 88.0, false, 1))
 		else:
 			e.d.em_sp = e.tt
 		if q >= 2.3 and e.d.fan_n != n:
 			e.d.fan_n = n
 			var m: Vector2 = Vector2(e.x, e.y) + MUZ[keep]
 			var a0: float = g.aim(m.x, m.y)
+			var L: int = _lad(g)
+			var edge: int = 5 if L < 2 else (4 if L < 5 else (3 if L < 8 else 2))      # the fan's edges red from x2, closing in at x5 and x10
 			for j in range(-4, 5):
-				g.fire(m.x, m.y, a0 + j * 0.14, 96.0, false, 1)
+				if absi(j) >= edge: _red(g, m.x, m.y, a0 + j * 0.14, 96.0)
+				else: g.fire(m.x, m.y, a0 + j * 0.14, 96.0, false, 1)
 		if q >= 2.9 and e.d.bleed_n != n:
 			e.d.bleed_n = n
 			var m2: Vector2 = Vector2(e.x, e.y) + STUMP[gone]
@@ -213,8 +237,10 @@ func _update(st, e, dt: float, cx: float) -> void:
 		if q < 2.0:
 			_every(e, "em_sp", 0.18, func():
 				e.d.spin += 0.3
+				var reds: int = 0 if _lad(g) < 4 else (1 if _lad(g) < 9 else 2)      # one arm red from x4, two at x12
 				for k in 3:
-					g.fire(eye.x, eye.y, k * TAU / 3.0 + e.d.spin, 92.0, false, 1))
+					if k < reds: _red(g, eye.x, eye.y, k * TAU / 3.0 + e.d.spin, 92.0)
+					else: g.fire(eye.x, eye.y, k * TAU / 3.0 + e.d.spin, 92.0, false, 1))
 			_every(e, "em_sp2", 0.36, func():
 				e.d.spin2 -= 0.38
 				for k in 2:
