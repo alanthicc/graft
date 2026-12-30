@@ -627,7 +627,7 @@ func _boss_fall(e, dt: float) -> void:
 	e.d.burn = 1.4
 	e.y += 10.0 * dt
 	if was == 0.0:
-		var hv: Dictionary = g._hv if g._hv != null else g._hv_new(0)
+		var hv: Dictionary = g._hv if g._hv != null else g._hv_new()
 		hv["jumps"] = 99
 		hv["seeds"] = 0
 		_find()

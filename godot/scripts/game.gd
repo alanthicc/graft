@@ -1429,7 +1429,7 @@ var FV := {"shave_n": 2,                        # plates a close shave gives
 	# Overgrowth attack when i was about to be struck by a Red. All of that may need rethinking"): a full shell eats no more pink, it pays
 	# for the graze and the bullet flies on; a ring clears pink and red cuts through it, only Overgrowth takes both
 	"cut": 3.0,                          # plates one red bullet takes
-	"reach0": 26.0,                      # px: the graft ring of an empty shell (18 outside Fever) ...
+	"reach0": 26.0,                      # px: the graft ring of an empty shell ...
 	"reach1": 14.0,                      # ... and of a full one: quick to refill after a throw, and the last plates are earned up close (Pat's adaptive ring, Dec 23)
 	"big_look": 2.0,                     # the big slow bullets' look, see _big_px
 	"reach": 7.0,                        # px the ring opens while riding
@@ -2032,7 +2032,7 @@ func release(all: bool) -> void:
 		rings[g.ring][g.slot] = null
 	buzz_n = 0
 	hv.plates = n
-	hv.base = value      # never paid in Fever (the one rule pays the throw); kept only for the bot's FV line
+	hv.base = value      # never paid (the one rule pays the throw); kept only for the bot's FV line
 	_ec("heat_cure", heat - maxf(0.0, heat - _cure_rate() * n)); _ec("cure_lost", maxf(0.0, _cure_rate() * n - heat))
 	heat = maxf(0.0, heat - _cure_rate() * n)
 	fv_step = 0
