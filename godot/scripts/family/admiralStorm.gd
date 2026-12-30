@@ -84,10 +84,21 @@ func _rain(lv: int, slant: float) -> void:
 	var half := 50.0 - 2.5 * lv
 	var a := PI / 2.0 + slant * sin(mt * 0.45)
 	var x := -86.0 + 15.0 * (n % 2)
+	# up the ladder the lane's walls run red in stretches, one side and then the other, longer each step from x3 (half the time
+	# from x8): lean to the pink wall to graze, never into the red one
+	var S: int = pen.ladder()
+	var run: int = 0 if S < 3 else mini(S, 8)
 	while x < 446.0:
-		if absf(x - L) > half and posmod(int(x * 0.5) + n * 7, 5) != 0:
-			var b = g.fire(x, 196.0, a, 128.0, false, 1)
-			if b != null: b.life = 10.0
+		var dx: float = absf(x - L)
+		if dx > half and posmod(int(x * 0.5) + n * 7, 5) != 0:
+			var sd: int = 8 if x > L else 0
+			var r: int = run if dx <= half + 30.0 else 0
+			if r > 0 and posmod(n + sd, 16) < r:
+				var rb = pen.sharp(x, 196.0, a, 128.0)
+				if rb != null: rb.life = 10.0
+			else:
+				var b = g.fire(x, 196.0, a, 128.0, false, 1)
+				if b != null: b.life = 10.0
 		x += 30.0
 
 # a rank: three rows, dressed, the middle one stepped into the gaps
@@ -139,7 +150,11 @@ func _wheel(k: String, p: Vector2, n: int, spd: float, w: float, every: float) -
 	var a0: float = float(pen.tm.get(k + "a", 0.0)) + w * every
 	pen.tm[k + "a"] = a0
 	if posmod(i0, 17) > 12: return
-	for i in n: g.fire(p.x, p.y, a0 + i * TAU / n, spd, false, 1)
+	var reds: int = clampi(pen.ladder() - 3, 0, 2)      # from x4 a red arm in each wheel, two from x5
+	for i in n:
+		if reds > 0 and posmod(i * reds, n) < reds:
+			pen.sharp(p.x, p.y, a0 + i * TAU / n, spd)
+		else: g.fire(p.x, p.y, a0 + i * TAU / n, spd, false, 1)
 
 # the heart: rice that leaves straight and curls, odd arms one way and even the other
 func _bloom(p: Vector2, n: int, spd: float, every: float) -> void:
@@ -148,8 +163,12 @@ func _bloom(p: Vector2, n: int, spd: float, every: float) -> void:
 	pen.tm["bloom#"] = i0 + 1
 	if posmod(i0, 22) > 16: return
 	var a0: float = floorf(i0 / 22.0) * 0.37 + i0 * 0.021
+	# up the ladder the arms that curl one way turn red, one more each step from x4, until every one of them is red: ride the pink
+	# curl, slip the red one turning against it
+	var reds: int = clampi(pen.ladder() - 3, 0, n)
 	for i in n * 2:
-		var b = g.fire(p.x, p.y, a0 + i * PI / n, spd, false, 1)
+		var red: bool = i % 2 == 1 and reds > 0 and posmod((i / 2) * reds, n) < reds
+		var b = g.fire(p.x, p.y, a0 + i * PI / n, spd, red, 30 if red else 1)
 		if b != null:
 			b.av = 0.55 if i % 2 == 1 else -0.55
 			b.av_t = 2.2
@@ -159,12 +178,14 @@ func _halos(p: Vector2, n: int) -> void:
 	var w: int = int(pen.tm.get("halo#", 0))
 	pen.tm["halo#"] = w + 1
 	var gap: float = PI / 2.0 + [0.0, 0.5, -0.45, 0.65, -0.6][w % 5]
+	var sp: int = clampi(pen.ladder() - 4, 0, 4)      # from x5 red blades hang among the halos and fall with them
 	for i in n:
 		var a := i * TAU / n
 		if absf(angle_difference(a, gap)) < 0.36: continue
-		var b = g.fire(p.x, p.y, a, 176.0, false, 2)
+		var red: bool = sp > 0 and posmod(i * sp, n) < sp
+		var b = g.fire(p.x, p.y, a, 176.0, red, 30 if red else 2)
 		if b == null: continue
-		pen.big(b, 40)
+		if not red: pen.big(b, 40)
 		b.acc = -Vector2(b.vx, b.vy).length() / 1.05
 		b.mins = 0.0
 		b.go_t = 1.9

@@ -147,6 +147,18 @@ func beat(dt: float) -> bool:
 		return true
 	return false
 
+# THE RED LADDER (reds pass, Dec 30): the whole number on screen, asked at the start of every stroke (nothing already flying
+# changes). Each step up from x1 to x6 a little more of the storm is red, and one more step for every two of the climb (x8, x10,
+# x12: 7, 8, 9), so holding a full shell stays the better bet. At x1 it is the storm as it was. 1 while you blink back in
+func ladder() -> int: return 1 if g.mercy_t > 0.0 else g.whole_step() + clampi(int(g.dare / 2.0 + 0.0001), 0, 3)
+
+# a red blade the ladder added, never from off screen (then the bullet stays pink)
+func sharp(x: float, y: float, a: float, spd: float):
+	if st != null and not st.in_view_x(x): return g.fire(x, y, a, spd, false, 0)
+	var b = g.fire(x, y, a, spd, true, 30)
+	if b != null: b.face = a
+	return b
+
 func gun(sd: float) -> Vector2: return Vector2(e.x + sd * 63.0, e.y + (34.0 if sd != 0.0 else 58.0))
 
 func due(k: String, every: float) -> bool:
@@ -198,7 +210,8 @@ func vein(p: Vector2, a: float, spd: float, c: int) -> void:
 #   round seeds = a turning rosette, small and many             rice = rain: the quickest pink, always straight, always in a sheet
 #   red veins in the ink = blades, step off                     red darts = the one thing aimed at you: three, after a flash
 #   a pink beam = ride its edge for plates                      a red beam = a wall
-func seeds(k: String, p: Vector2, n: int, spd: float, w: float, every: float) -> void:
+# reds: that many of the n arms write red blades (spread evenly round): a red rosette turning through the pink one
+func seeds(k: String, p: Vector2, n: int, spd: float, w: float, every: float, reds: int = 0) -> void:
 	if not due(k, every): return
 	var c: int = int(tm.get(k + "#", 0))
 	tm[k + "#"] = c + 1
@@ -206,6 +219,10 @@ func seeds(k: String, p: Vector2, n: int, spd: float, w: float, every: float) ->
 	tm[k + "a"] = a0
 	if posmod(c, 13) > 8: return             # it turns in bursts, so there are ways through
 	for i in n:
+		if reds > 0 and posmod(i * reds, n) < reds:
+			var r = sharp(p.x, p.y, a0 + i * TAU / n, spd)
+			if r != null: r.life = 14.0
+			continue
 		var b = g.fire(p.x, p.y, a0 + i * TAU / n, spd, false, 0)
 		if b != null: b.life = 14.0
 
@@ -257,13 +274,32 @@ func ring(k: String, every: float, p: Vector2, n: int, spd: float, look: int) ->
 	if not due(k, every): return
 	var c: int = int(tm.get(k + "#", 0))
 	tm[k + "#"] = c + 1
-	for i in n: big(g.fire(p.x, p.y, PI / 2.0 + (i + 0.5 * (c % 2)) * TAU / n, spd, false, 2), look)
+	# from x3 the ring has red spokes, one more each step (five at most): dodge the spoke, go round the stones between
+	var sp: int = clampi(ladder() - 2, 0, 5) if veins else 0
+	for i in n:
+		var a := PI / 2.0 + (i + 0.5 * (c % 2)) * TAU / n
+		if sp > 0 and posmod(i * sp, n) < sp:
+			spoke(p, a, spd)
+			continue
+		big(g.fire(p.x, p.y, a, spd, false, 2), look)
+
+# a red spoke: three blades along one line, a short dash that reads as one stroke
+func spoke(p: Vector2, a: float, spd: float) -> void:
+	for j in 3:
+		var b = sharp(p.x, p.y, a, spd * (1.0 + 0.10 * j))
+		if b != null: b.life = 14.0
 
 func fan(k: String, every: float, p: Vector2, n: int, step: float, spd: float, look: int) -> void:
 	if not due(k, every): return
 	var c: int = int(tm.get(k + "#", 0))
 	tm[k + "#"] = c + 1
-	for i in n: big(g.fire(p.x, p.y, PI / 2.0 + (i - (n - 1) / 2.0 + (0.5 if c % 2 == 1 else 0.0) - 0.25) * step, spd, false, 2), look)
+	var o: float = (0.5 if c % 2 == 1 else 0.0) - 0.25
+	for i in n: big(g.fire(p.x, p.y, PI / 2.0 + (i - (n - 1) / 2.0 + o) * step, spd, false, 2), look)
+	# from x4 red spokes stand in the gaps between the stones, from the outside in, one more each step: the gaps left pink are the doors
+	var sp: int = clampi(ladder() - 3, 0, n - 2) if veins else 0
+	for j in sp:
+		var gi: int = j / 2 if j % 2 == 0 else n - 2 - j / 2
+		spoke(p, PI / 2.0 + (gi + 0.5 - (n - 1) / 2.0 + o) * step, spd)
 
 # curtains: four strokes a side, hung from the edge of the field inward, swaying together
 func walls(half: float) -> void:
