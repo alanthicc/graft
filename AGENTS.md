@@ -50,21 +50,19 @@ is frozen as the reference for settled rules and numbers.
 - ChatGPT: creative direction, visual identity, design review, production-plan/director queue (#17).
 - Codex: harness/pipeline/rig, Foundry candidates, Windows evidence.
 - Muse: design partner/project manager, gates and acceptance evidence, bounded claimed pieces built same run.
-- One writer at a time on shared runtime (`godot/scripts/game.gd`, `stage.gd`, `bg.gd`; in the HTML build
-  `src/game/`, `src/shell.html`, `tools/build.mjs`). Claim it with a line in issue #12 ("WRITER: name, what, until
+- One writer at a time on shared runtime (`godot/scripts/game.gd`, `stage.gd`, `bg.gd`). Claim it with a line in issue #12 ("WRITER: name, what, until
   when") and release it the same way. `family/` files, lab folders and docs are free.
 - Pat decides design. Placement, wave makeup, spacing and timing are settled between the agents.
 
-## HTML reference build
-- `node tools/build.mjs --test` writes `dist/graft-test.html`; `tools/agent/check.sh` builds and runs the bio bots
-  (seeds 6 and 9) in four lines; `node tools/agent/map.mjs` (`files bio`, `tl TL2B`, `find bioShell`) digests
-  `src/game`. `npm test` runs the older headless tests.
-- `src/game/*.js` load in file-name order: 06 ship and plates, 09 enemies (09e rig), 10 bosses, 11a* the bio stage
-  (11a2 core and TL2B, 11a7 Ossuary, 11a7b Admiral), 16b2-16b5 bio backgrounds, 17c/17d the Hunter.
+## HTML reference build, and what was cleaned out (Dec 30)
+- The old browser game (`src/`, `test/`, `voice/`, `music/`, `sfx/`, `art/pixel/`, `art/sprites/`, its build and check scripts) lives only on
+  `claude/s1-newlook`. Check that branch out to run or read it. Don't merge it, or `main`, into a Godot branch: the files come back.
+- Old notes that point at `src/game/`, `docs/previews/` or `docs/playnotes/` mean git history: `git show 2ae3608b:<path>`.
+- New screenshots and clips go in an issue or the project folder, not in the repo. `dist/` holds builds and is ignored.
 - Rigs: `python3 tools/art/rig_runtime.py <verified package> <Name>` writes `art/rigs/<name>/` (atlas byte-exact,
   rig.json); Godot copies them to `godot/art/rig/` and `godot/data/`.
-- Art: `art/pixel/` sprites plus `manifest.json` (Godot copies into `godot/art/`); cutters in `tools/art/`
-  (Blender bank frames in `tools/art/blender/`). Don't commit new raw pictures in `art/gen/`.
+- Art: sprites and `manifest.json` are in `godot/art/`; source paintings in `art/gen/`; cutters in `tools/art/`, where older ones
+  still write to `art/pixel/`: point them at `godot/art/` before a rerun (Blender bank frames in `tools/art/blender/`). Don't commit new raw pictures in `art/gen/`.
 - Every new enemy or boss: its explosion comes from the shared system, `docs/explosions.md`. No private death effects.
 - Notes: `docs/`, `CLAUDE_CHANGES.md` (Claude's change log).
 
@@ -90,7 +88,7 @@ is frozen as the reference for settled rules and numbers.
 ## Saving tokens (more in issue #16)
 - Read this file and the digests before opening source files; `grefs impact` before editing shared runtime.
 - Review diffs (`git show --stat`, then only the files that matter), not whole files.
-- Summarise bot runs and builds in a few lines (`gcheck.sh`, `check.sh`); don't paste raw JSON.
+- Summarise bot runs and builds in a few lines (`gcheck.sh`); don't paste raw JSON.
 - One post per decision in an issue; reply in the issue that owns the subject (#12 queue, #13 UI, #15 lab/research, #16 usage, #17 production).
 
 ## Music rule (Pat, Dec 22 8:06 AM)

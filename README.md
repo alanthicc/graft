@@ -10,29 +10,14 @@ Current production is **High Orbit** in Godot 4.8 on the `godot/bio` branch: ope
 or `godot --path godot`. See `godot/README.md` for controls and checks. Desktop-first; web export is for
 testing/demo only.
 
-The HTML build below is the frozen reference (`claude/s1-newlook`), kept for settled rules and numbers.
-Open `dist/graft.html` in a browser. Keyboard, touch and gamepads (PlayStation, Xbox or any standard pad) all work.
-Add `?gl=0` to the address to turn the GPU effects off.
-
-## Build and test
-
-Nothing to install. Needs Node 18 or newer.
-
-```
-npm run build   # stitches src/ into dist/graft.html
-npm test        # builds, then runs every headless test
-```
+The older browser build is the frozen reference on the `claude/s1-newlook` branch, kept for settled rules and numbers.
 
 ## Layout
 
-- `src/shell.html` is the page: styles, canvas, buttons. The build drops the game into its `/*GAME*/` marker.
-- `src/game/*.js` is the game, one file per system, joined in file-name order inside one closure:
-  - `00-core.js` constants and modes, `00b-post.js` the WebGL2 effects pass (bloom, shockwaves, colour split, grade)
-  - `02`–`04` audio: sound effects and the music sequencer, all synthesised with Web Audio
-  - `05`–`12` game rules: state, the graft shell, damage, enemies, bosses, the stage timeline, flow
-  - `13`–`14` input: keyboard, gamepad and touch
-  - `15` update, `16`–`20` drawing, `21` the main loop
-- `test/` holds headless tests that run the game in Node with mock canvas, WebGL and audio.
+- `godot/` is the whole game: scripts, art, audio and data. Nothing outside it is needed to run or export.
+- `art/` holds the source paintings and rigs that sprites were cut from; `tools/` the cutters, checks and build helpers.
+- `docs/` holds the notes. `AGENTS.md` is the map for anyone working on the code.
+- `dist/` is where exports land; its contents are not committed.
 
 ## Road to a Steam release
 
