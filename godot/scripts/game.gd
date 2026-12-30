@@ -867,6 +867,12 @@ func _ready() -> void:
 	set_crt(menus.crt)
 	warn_sign = preload("res://scripts/warn.gd").new(self)
 	var args := OS.get_cmdline_user_args()
+	# TEST ONLY (the red ramp's matched runs): --noramp is the game before it, --ramp=a,b,... another ladder, --rampboss/--rampnoboss
+	if "--noramp" in args: ramp_on = false
+	if "--rampboss" in args: ramp_boss = true
+	if "--rampnoboss" in args: ramp_boss = false
+	for a in args:
+		if str(a).begins_with("--ramp="): RAMP = Array(str(a).substr(7).split(",")).map(func(v): return int(v))
 	var seed := 6
 	var secs := 60.0
 	# THE ECONOMY: the rules Pat settled for High Orbit (Dec 28-29) are the FV defaults; the old economy is gone (Dec 29, "Work on 2")
@@ -1590,6 +1596,7 @@ func _fever_tick(dt: float) -> void:
 		heat = 1.0
 		if FV.has("dare_hold"): dare = FV.dare_hold
 	if alive: fv_band[mini(2, int(heat * 3.0))][0] += dt
+	if alive and econ != null: _ec("fb_t%d" % _fb(), dt)
 	if econ != null and int(t / 10.0) >= econ.score_t.size():      # TEST ONLY: the score every 10 s, and the release A/B's other arm's
 		econ.score_t.append(score); econ.alt_t.append(score + int(econ.get("alt_d", 0.0)))
 	if econ != null and alive: _ec("t_alive", dt); _ec("t_heat90", dt if heat >= 0.9 else 0.0); _ec("t_full", dt if plate_count() == 36 else 0.0); _ec("heat_dt", heat * dt)
@@ -1863,6 +1870,7 @@ func kill_player() -> void:
 	weapons.reset_run()
 	# bullets clear only under a full white flash; the sickness dies with the ship
 	fv_band[mini(2, int(heat * 3.0))][1] += 1
+	if econ != null: _ec("fb_d%d" % _fb())
 	lasers.clear()      # no beam waits for the next ship
 	heat = 0.0
 	shots.clear()
@@ -2426,9 +2434,11 @@ func damage(f: Foe, d: float) -> void:
 				stats.wipes += 1      # the whole formation fell (it pays no bonus of its own: Pat, Dec 28)
 		# point blank drops slow pink seeds to graft
 		var drops := 3 if dist < 48.0 else (2 if dist < 80.0 else 0)
+		_no_ramp = true
 		for i in drops:
 			var a := -PI / 2 + (i - (drops - 1) / 2.0) * 0.5
 			fire(f.x, f.y, a + PI, 60.0, false, 0)
+		_no_ramp = false
 		if f.dead and f.after_die.is_valid(): f.after_die.call(f)
 
 var kill_pop = null
@@ -2438,6 +2448,7 @@ var kill_p := Vector2.ZERO
 
 var sim_n := 0
 func _tick_shots(dt: float) -> void:
+	_ramp_flush()
 	sim_n += 1
 	var keep: Array[Shot] = []
 	var hit_player := false
@@ -2530,9 +2541,10 @@ func _tick_shots(dt: float) -> void:
 					if slot_pos(ri, si).distance_to(Vector2(b.x, b.y)) < PLATE_HIT_R + b.r * 0.5:
 						var cut_n := _red_cut()      # counted on the shell it hit, before the first plate goes
 						var _pc := plate_count()
+						var _b0 := _fb() if econ != null else 0
 						break_plate(ri, si)
 						_cut(b, cut_n - 1)
-						_ec("red_cuts"); _ec("red_cut_plates", _pc - plate_count())
+						_ec("red_cuts"); _ec("red_cut_plates", _pc - plate_count()); _ec("fb_c%d" % _b0, _pc - plate_count())
 						used = true
 						break
 				if used: break
@@ -2721,8 +2733,72 @@ func fire(x: float, y: float, a: float, spd: float, red: bool, look: int = -1) -
 			pb_p = q
 			pb_w = clampf(FV.fair - maxf(0.0, q.distance_to(pos) - 6.0) / s, 0.0, FV.fair)
 		b.wait = pb_w
+	if not _no_ramp: _ramp_add(b, x, y)
 	shots.append(b)
 	return b
+
+# THE RAMP (red team, Dec 30): the higher the number on screen, the more red, and the tighter the lanes. A volley (what one muzzle
+# fires in one go: a fan, a ring, a pair, one bead of each strand) is read once it is fired, and a red is laid in some of the gaps
+# between its pink bullets, at the middle of the two pinks' angles and speeds, so it flies down the lane between them. The gaps are
+# counted out from the middle both ways, so the same gaps go red in every volley: in a fan the pink in the middle gets a red on
+# each side, in a ring the reds are spokes, in strands a red line runs between pink ones. Nothing pink is taken away; nothing red
+# is fired from off the screen or in the respawn window, and a volley's own reds and its big pinks are left as its pattern wrote
+# them. RAMP[x] for the whole number x1..x12 (the climb's numbers past x6 count too): 0 none, 99 the middle gaps only (volleys of
+# RAMP_MID or more), N every Nth gap out from the middle. The other stages (courses) are left alone
+var RAMP := [0, 0, 0, 99, 6, 5, 4, 4, 4, 4, 4, 4, 4]
+const RAMP_MID := 5
+var ramp_boss := true                  # the bosses' own fire too, so the rule holds everywhere
+var ramp_on := true
+var _no_ramp := false                  # set around shots that are a gift (point-blank drops)
+var rv_n := -1
+var rv_p := Vector2.ZERO
+var rv_q: Array = []
+func ramp_x() -> int: return clampi(int(floorf(fever_mult() + 0.0001)), 1, 12)
+func _ramp_add(b: Shot, x: float, y: float) -> void:
+	var q := Vector2(x, y)
+	if rv_n != sim_n or q.distance_squared_to(rv_p) > 1600.0 or rv_q.is_empty():
+		rv_q.append([])
+		rv_n = sim_n
+		rv_p = q
+	rv_q[-1].append(b)
+func _ramp_flush() -> void:
+	if rv_q.is_empty(): return
+	var P: int = RAMP[ramp_x()]
+	if ramp_on and P > 0 and mercy_t <= 0.0 and stage != null and stage.course == null and (boss == null or ramp_boss):
+		for v in rv_q:
+			var n: int = v.size()
+			if n < 2 or (P == 99 and n < RAMP_MID) or not stage.in_view_x(v[0].x): continue
+			var c := (n - 2) / 2
+			var c2 := n - 2 - c
+			for k in n - 1:
+				if not ((k == c or k == c2) if P == 99 else (posmod(k - c, P) == 0 or posmod(c2 - k, P) == 0)): continue
+				var b0: Shot = v[k]
+				var b1: Shot = v[k + 1]
+				if b0.red or b1.red or b0.look in [40, 41] or b1.look in [40, 41]: continue
+				if b0.fig != null or b0.pop > 0.0 or b0.go_t > 0.0 or shots.size() >= BULLET_CAP: continue
+				var a0 := atan2(b0.vy, b0.vx)
+				var da := wrapf(atan2(b1.vy, b1.vx) - a0, -PI, PI)
+				# only a real lane: two bullets from one spot a little apart in angle (not a line of beads, not two ships)
+				if absf(da) > 0.8 or absf(da) < 0.02 or Vector2(b0.x, b0.y).distance_squared_to(Vector2(b1.x, b1.y)) > 400.0: continue
+				var sp := (Vector2(b0.vx, b0.vy).length() + Vector2(b1.vx, b1.vy).length()) * 0.5
+				var r := Shot.new()
+				r.x = (b0.x + b1.x) * 0.5
+				r.y = (b0.y + b1.y) * 0.5
+				r.vx = cos(a0 + da * 0.5) * sp
+				r.vy = sin(a0 + da * 0.5) * sp
+				r.red = true
+				r.r = 3.2
+				r.look = 3
+				r.acc = b0.acc; r.mins = b0.mins; r.maxs = b0.maxs; r.av = b0.av; r.av_t = b0.av_t
+				r.life = b0.life; r.wait = b0.wait; r.seen = b0.seen; r.p0 = b0.p0 + 3.0
+				shots.append(r)
+				_ec("ramp_red")
+	rv_q.clear()
+# TEST ONLY (--econ): which of three Fever bands (x1-2, x3-5, x6 and up, the whole number on screen, the climb's too) the ship is in:
+# time alive, deaths and plates broken by reds in each, for the bot's report
+func _fb() -> int:
+	var x := clampi(int(floorf(fever_mult() + 0.0001)), 1, 12)
+	return 0 if x < 3 else (1 if x < 6 else 2)
 
 var pb_n := -1
 var pb_p := Vector2.ZERO
