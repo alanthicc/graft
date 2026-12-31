@@ -85,3 +85,5 @@ Camping, HOLLOW siphon, SHEAR stack, readability, tankable red.
 
 ## Simulator / proof
 Link to simulator HTML or freeze frames. Static tool ≠ feel verdict.
+
+> File location: `waves/<slug>.md` for enemy waves, `bosses/<slug>.md` for boss/mid-boss/rival. Never mix; hybrids primary + crosslinks.

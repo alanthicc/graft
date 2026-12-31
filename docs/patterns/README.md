@@ -84,31 +84,43 @@ Placement rules of thumb:
 - Every spawn from a side edge is telegraphed; every exit leaves the
   authored breath actually empty.
 
+## Find patterns — waves and bosses are separate
+
+- **Enemy waves:** [waves/README.md](waves/README.md) — stage waves/heavy wave encounters (6)
+- **Boss encounters:** [bosses/README.md](bosses/README.md) — boss/mid-boss/rival (12)
+
+Pat, 2026-12-31: keep waves and bosses in separate files, not mixed. Hybrids: primary folder + crosslinks in `catalog.json`, never duplicated.
+
 ## Catalog
 
 | ID | Pattern | Role | Tier(s) | Stage home | Inspiration | Entry |
 |---|---|---|---|---|---|---|
-| PAT-001 | Suture Metronome | rival/heavy boss phase | **Teaching T2 · GRAFT T4 · Mk.II T5** | stage 1 boss / stage 2 intro | Battle Garegga Black Heart vulcan trap (abstracted, not measured timings) | [suture-metronome.md](suture-metronome.md) |
-| PAT-002 | Ribbon Lesson | stage wave / teach | **Teaching T1 · GRAFT T2** | stage 1 early → stage 1 late | Psyvariar buzz/graze-first stage design (abstracted) | [ribbon-lesson.md](ribbon-lesson.md) |
-| PAT-003 | Growing Armour | stage wave / power fantasy | **Teaching T2 · GRAFT T3** | stage 1 late → stage 2 | Batsugun transformation/level-up waves (abstracted) | [growing-armour.md](growing-armour.md) |
-| PAT-004 | Staggered Confession | stage 1 boss / teach parts | **Teaching T2 · GRAFT T3** | stage 1 boss → stage 2 boss | Battle Garegga Nose Laughin staggered destructible parts (abstracted) | [staggered-confession.md](staggered-confession.md) |
-| PAT-005 | Restream Meadow | stage wave / ride+release | **GRAFT T3 · Mk.II T4** | stage 2-3 wave | Mushihimesama Futari stage 4 streaming + bullet-cancel carriers (abstracted) | [restream-meadow.md](restream-meadow.md) |
-| PAT-006 | Breathing Reliquary | mid-boss / release | **Teaching T3 · GRAFT T4** | stage 2-3 mid-boss | Battle Garegga Mad Ball active/dormant rhythm (abstracted) | [breathing-reliquary.md](breathing-reliquary.md) |
-| PAT-007 | Two-Colour Gate | stage wave / fence | **Teaching T3 · GRAFT T5** | stage 3 wave → stage 4 | Ikaruga polarity waves (abstracted, no switch imported) | [two-colour-gate.md](two-colour-gate.md) |
-| PAT-008 | Slow Bloom Ledger | heavy / squeeze+release | **GRAFT T4 · Mk.II T5** | stage 3-4 heavy | ESPGaluda Kakusei bullet-cancel scoring (abstracted, no slow-mo imported) | [slow-bloom-ledger.md](slow-bloom-ledger.md) |
-| PAT-009 | Point-Blank Tithe | heavy / greed | **GRAFT T4 · Mk.II T5** | stage 4 heavy | Ketsui proximity chip scoring (abstracted) | [point-blank-tithe.md](point-blank-tithe.md) |
-| PAT-010 | Cathedral of Parts | end-boss phase / parts | **GRAFT T4 · Mk.II T5** | stage 4 boss | Radiant Silvergun multi-part boss + colour chain discipline (abstracted) | [cathedral-of-parts.md](cathedral-of-parts.md) |
-| PAT-011 | Spirit Ledger | boss phase / throw-escape | **GRAFT T4 · Mk.II T5** | stage 4-5 boss phase | Akai Katana Shin phantom katana tunnel (abstracted) | [spirit-ledger.md](spirit-ledger.md) |
-| PAT-012 | Queen’s Rosary | finale boss phase | **GRAFT T5 · Mk.II T6** | stage 5 boss / finale | Mushihimesama Futari Queen/Spiritual Larsa pod circle (abstracted) | [queens-rosary.md](queens-rosary.md) |
-| PAT-013 | Little Executioner | rival / true-final phase | **GRAFT T5 · Mk.II T6** | finale / rival return | DoDonPachi Hibachi + Ketsui Evaccaneer DOOM small rival TLBs (abstracted) | [little-executioner.md](little-executioner.md) |
+| PAT-001 | Suture Metronome | rival/heavy boss phase | **Teaching T2 · GRAFT T4 · Mk.II T5** | stage 1 boss / stage 2 intro | Battle Garegga Black Heart vulcan trap (abstracted, not measured timings) | [suture-metronome.md](bosses/suture-metronome.md) |
+| PAT-002 | Ribbon Lesson | stage wave / teach | **Teaching T1 · GRAFT T2** | stage 1 early → stage 1 late | Psyvariar buzz/graze-first stage design (abstracted) | [ribbon-lesson.md](waves/ribbon-lesson.md) |
+| PAT-003 | Growing Armour | stage wave / power fantasy | **Teaching T2 · GRAFT T3** | stage 1 late → stage 2 | Batsugun transformation/level-up waves (abstracted) | [growing-armour.md](waves/growing-armour.md) |
+| PAT-004 | Staggered Confession | stage 1 boss / teach parts | **Teaching T2 · GRAFT T3** | stage 1 boss → stage 2 boss | Battle Garegga Nose Laughin staggered destructible parts (abstracted) | [staggered-confession.md](bosses/staggered-confession.md) |
+| PAT-005 | Restream Meadow | stage wave / ride+release | **GRAFT T3 · Mk.II T4** | stage 2-3 wave | Mushihimesama Futari stage 4 streaming + bullet-cancel carriers (abstracted) | [restream-meadow.md](waves/restream-meadow.md) |
+| PAT-006 | Breathing Reliquary | mid-boss / release | **Teaching T3 · GRAFT T4** | stage 2-3 mid-boss | Battle Garegga Mad Ball active/dormant rhythm (abstracted) | [breathing-reliquary.md](bosses/breathing-reliquary.md) |
+| PAT-007 | Two-Colour Gate | stage wave / fence | **Teaching T3 · GRAFT T5** | stage 3 wave → stage 4 | Ikaruga polarity waves (abstracted, no switch imported) | [two-colour-gate.md](waves/two-colour-gate.md) |
+| PAT-008 | Slow Bloom Ledger | heavy / squeeze+release | **GRAFT T4 · Mk.II T5** | stage 3-4 heavy | ESPGaluda Kakusei bullet-cancel scoring (abstracted, no slow-mo imported) | [slow-bloom-ledger.md](waves/slow-bloom-ledger.md) |
+| PAT-009 | Point-Blank Tithe | heavy / greed | **GRAFT T4 · Mk.II T5** | stage 4 heavy | Ketsui proximity chip scoring (abstracted) | [point-blank-tithe.md](waves/point-blank-tithe.md) |
+| PAT-010 | Cathedral of Parts | end-boss phase / parts | **GRAFT T4 · Mk.II T5** | stage 4 boss | Radiant Silvergun multi-part boss + colour chain discipline (abstracted) | [cathedral-of-parts.md](bosses/cathedral-of-parts.md) |
+| PAT-011 | Spirit Ledger | boss phase / throw-escape | **GRAFT T4 · Mk.II T5** | stage 4-5 boss phase | Akai Katana Shin phantom katana tunnel (abstracted) | [spirit-ledger.md](bosses/spirit-ledger.md) |
+| PAT-012 | Queen’s Rosary | finale boss phase | **GRAFT T5 · Mk.II T6** | stage 5 boss / finale | Mushihimesama Futari Queen/Spiritual Larsa pod circle (abstracted) | [queens-rosary.md](bosses/queens-rosary.md) |
+| PAT-013 | Little Executioner | rival / true-final phase | **GRAFT T5 · Mk.II T6** | finale / rival return | DoDonPachi Hibachi + Ketsui Evaccaneer DOOM small rival TLBs (abstracted) | [little-executioner.md](bosses/little-executioner.md) |
+| PAT-014 | Harbour Bell | stage 1 boss / first lesson | **Teaching T1 · GRAFT T2** | stage 1 boss | Classic first-boss big core, Raiden/Gradius (abstracted) | [harbour-bell.md](bosses/harbour-bell.md) |
+| PAT-015 | Gate of Mouths | gate boss / route commitment | **Teaching T2 · GRAFT T3** | stage 2 boss | Gradius Moai gates (abstracted) | [gate-of-mouths.md](bosses/gate-of-mouths.md) |
+| PAT-016 | Twin Mirrors | twin boss / mirror duel | **Teaching T3 · GRAFT T4** | stage 3 boss | Radiant Silvergun Penta twin mirrors (abstracted) | [twin-mirrors.md](bosses/twin-mirrors.md) |
+| PAT-017 | Spiral Abbess | end boss / spiral rose | **Teaching T3 · GRAFT T4 · Mk.II T5** | stage 3 boss opening | Mushihimesama/ESPGaluda spiral bosses (abstracted) | [spiral-abbess.md](bosses/spiral-abbess.md) |
+| PAT-018 | Last Lighthouse | finale boss / survival beacon | **GRAFT T5 · Mk.II T6** | stage 5 finale | Touhou survival + Progear final (abstracted) | [last-lighthouse.md](bosses/last-lighthouse.md) |
 
-Shared simulator: [pattern-library-simulator.html](pattern-library-simulator.html) (all 13 selectable, enemies drawn moving on their placement paths in phase; PAT-001 also has its own abstract-vs-translation simulator). Machine-readable index: [catalog.json](catalog.json). Search by `tier`,
+Shared simulator: [pattern-library-simulator.html](pattern-library-simulator.html) (all 18 selectable, Waves/Bosses filter, enemies drawn moving on their placement paths in phase; PAT-001 also has its own abstract-vs-translation simulator). Machine-readable index: [catalog.json](catalog.json). Search by `tier`,
 `stage_home`, `role`, `tags` (e.g. `sweep`, `fan`, `pink-ride`,
 `red-fence`, `throw-escape`, `metronome`).
 
 ## Adding a pattern
 
-1. Copy [ENTRY-TEMPLATE.md](ENTRY-TEMPLATE.md) to `<slug>.md`.
+1. Copy [ENTRY-TEMPLATE.md](ENTRY-TEMPLATE.md) to `waves/<slug>.md` or `bosses/<slug>.md` — waves and bosses never mixed; hybrids primary folder + crosslink.
 2. Rate every variant separately against the tier table; record the
    sub-scores (density/speed/pocket/reaction/red/greed/teaching), not
    just the headline tier.
@@ -155,3 +167,5 @@ Pat's flight gates any build.
 - Radiant Silvergun Penta — twin mirror ships, player's own gun shapes pink vs red (T6 rival exam candidate).
 
 Placement pass 2026-12-31 (Pat's request): all 13 entries gained enemy placement & movement choreography; catalog schema v3 requires a `placement` block per pattern; shared simulator now shows enemies moving synchronised to phases.
+
+Boss expansion + separation 2026-12-31 (Pat: do bosses too, keep waves/bosses separate): library restructured into `waves/` (6) and `bosses/` (12); five new bosses PAT-014–018 (Harbour Bell T1/2, Gate of Mouths T2/3, Twin Mirrors T3/4, Spiral Abbess T3/4/5, Last Lighthouse T5/6). Catalog schema v4 carries `type` + path per pattern.

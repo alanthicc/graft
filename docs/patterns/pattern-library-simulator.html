@@ -2,22 +2,22 @@
 <style>body{background:#10131a;color:#e8e4d8;font-family:system-ui;text-align:center}canvas{background:#171c28;border:1px solid #8a6d3b}select,button{font-size:16px;margin:6px}</style>
 <h2>GRAFT Pattern Library — shared simulator (enemy placement)</h2>
 <p>Abstract GRAFT translations with <b>enemy placement &amp; movement</b>: grey hulls are enemies/parts moving on their choreography paths (faint trails = path), synchronised to pattern phases (label top-left). Move WASD/arrows/drag · Space throw (clears pink near you) · pink graze = plates/climb, red = price. Static tool, not a feel verdict.</p>
-<select id="sel"></select><button onclick="reset()">Reset</button><div id="info"></div>
+<select id="filt"><option value="all">All</option><option value="wave">Waves</option><option value="boss">Bosses</option></select><select id="sel"></select><button onclick="reset()">Reset</button><div id="info"></div>
 <canvas id="c" width="360" height="640"></canvas>
 <script>
 const P=[
-["PAT-001 Suture Metronome T2/4/5","suture",145,.115],["PAT-002 Ribbon Lesson T1/2","ribbon",95,.28],["PAT-003 Growing Armour T2/3","arcs",115,.22],
-["PAT-004 Staggered Confession T2/3","parts",120,.3],["PAT-005 Restream Meadow T3/4","restream",130,.3],
-["PAT-006 Breathing Reliquary T3/4","reliquary",140,.18],["PAT-007 Two-Colour Gate T3/5","curtain",135,.5],
-["PAT-008 Slow Bloom Ledger T4/5","spiral",115,.09],["PAT-009 Point-Blank Tithe T4/5","tithe",150,.16],
-["PAT-010 Cathedral of Parts T4/5","cathedral",140,.2],["PAT-011 Spirit Ledger T4/5","web",125,.45],
-["PAT-012 Queen's Rosary T5/6","rosary",165,.24],["PAT-013 Little Executioner T5/6","executioner",180,.1]];
-const sel=document.getElementById('sel');P.forEach((p,i)=>{let o=document.createElement('option');o.value=i;o.text=p[0];sel.add(o)});
+["PAT-001 Suture Metronome T2/4/5","suture",145,.115,"boss"],["PAT-002 Ribbon Lesson T1/2","ribbon",95,.28,"wave"],["PAT-003 Growing Armour T2/3","arcs",115,.22,"wave"],
+["PAT-004 Staggered Confession T2/3","parts",120,.3,"boss"],["PAT-005 Restream Meadow T3/4","restream",130,.3,"wave"],
+["PAT-006 Breathing Reliquary T3/4","reliquary",140,.18,"boss"],["PAT-007 Two-Colour Gate T3/5","curtain",135,.5,"wave"],
+["PAT-008 Slow Bloom Ledger T4/5","spiral",115,.09,"wave"],["PAT-009 Point-Blank Tithe T4/5","tithe",150,.16,"wave"],
+["PAT-010 Cathedral of Parts T4/5","cathedral",140,.2,"boss"],["PAT-011 Spirit Ledger T4/5","web",125,.45,"boss"],
+["PAT-012 Queen's Rosary T5/6","rosary",165,.24,"boss"],["PAT-013 Little Executioner T5/6","executioner",180,.1,"boss"],["PAT-014 Harbour Bell T1/2","parts",105,.34,"boss"],["PAT-015 Gate of Mouths T2/3","curtain",120,.42,"boss"],["PAT-016 Twin Mirrors T3/4","suture",135,.14,"boss"],["PAT-017 Spiral Abbess T3/4/5","spiral",140,.08,"boss"],["PAT-018 Last Lighthouse T5/6","web",160,.36,"boss"]];
+const sel=document.getElementById('sel'),filt=document.getElementById('filt');function fill(){sel.innerHTML='';P.forEach((p,i)=>{if(filt.value!='all'&&p[4]!=filt.value)return;let o=document.createElement('option');o.value=i;o.text=(p[4]=='wave'?'🌊 ':'👑 ')+p[0];sel.add(o)});reset()} filt.onchange=fill;
 const cv=document.getElementById('c'),x=cv.getContext('2d');let B=[],pl={x:180,y:545},keys={},t=0,last=0,plates=12,score=0,dead=0,trails={};
 addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=1;if(e.code=='Space'){B=B.filter(b=>b.red||Math.hypot(b.x-pl.x,b.y-pl.y)>95);score+=100}});
 addEventListener('keyup',e=>keys[e.key.toLowerCase()]=0);
 cv.addEventListener('pointermove',e=>{let r=cv.getBoundingClientRect();pl.x=(e.clientX-r.left)*360/r.width;pl.y=(e.clientY-r.top)*640/r.height});
-function reset(){B=[];t=0;plates=12;score=0;pl={x:180,y:545};trails={}} sel.onchange=reset;
+function reset(){B=[];t=0;plates=12;score=0;pl={x:180,y:545};trails={}} sel.onchange=reset; fill();
 function emit(ex,ey,ang,sp,red){B.push({x:ex,y:ey,vx:Math.sin(ang)*sp,vy:Math.cos(ang)*sp,red})}
 const S=Math.sin,C=Math.cos;
 // Enemy placement choreography: returns [{id,x,y,r,label,bank,active}] + phase name.
