@@ -1,0 +1,90 @@
+# GRAFT Pattern Library
+
+Reference library for crafting stages, waves, bullet patterns and boss
+encounters. Pat approved this packaging 2026-12-31 after the Suture
+Metronome pilot: *"package this in a way that Claude or you can later
+reference it when we go looking for patterns and encounters when crafting
+the stages"* with a difficulty tier 1–6, tier 1 good for stage 1.
+
+**How to use:** when crafting a stage, search this index by tier, stage
+and role first (table below / `catalog.json`), pick a pattern whose tier
+matches the slot, then open its entry for notation, pink/red jobs and the
+build checklist. Classics are a foundation, not a template: every entry
+records its inspiration and how GRAFT's pink/red system changes the
+pattern's job. Pat's flight is the feel verdict; a catalogued pattern is
+not approved for production until he flies it in game.
+
+## Difficulty tiers 1–6
+
+Tier = the skill a pattern *demands*, not how much it hurts. Rate by the
+hardest sustained demand, not the average. A pattern with one tier-5
+second inside a tier-3 cycle is tier 5 unless that second is an authored
+release/escape window.
+
+| Tier | Stage home | Density (bullets/s emitted, on-screen) | Speed (px/s, 360×640) | Lanes / streams | Safe pocket | Reaction window | Red share & price | Greed pressure | Teaching load |
+|---|---|---|---|---|---|---|---|---|---|
+| **1 — First lesson** | Stage 1 early | ≤25/s, ≤60 on screen | 80–110 | 1–3, one idea | ≥120px wide, obvious | ≥1.5s to read & move | 0–10%, red shown not priced | None; holding never punished | Teaches one rule (pink ride *or* red price) |
+| **2 — Stage 1 boss / stage 2 intro** | Stage 1 late, stage 2 early | 25–65/s, ≤140 | 105–130 | 3–6, one family | 80–120px, moves slowly | 1.0–1.5s | 10–25%, fence only | Optional graze climb, safe to ignore | Combines a taught rule with movement |
+| **3 — Standard** | Stage 2–3 | 65–90/s, ≤200 | 125–150 | 6–10, two families | 55–80px, moves on a beat | 0.8–1.0s | 20–35%, red prices the outside | Holding pays, throwing relieves | No new rule; first combinations |
+| **4 — Demanding** | Stage 3–4, mid-boss | 85–115/s, ≤260 | 140–165 | 8–12, overlapping | 40–55px, narrows | 0.6–0.8s | 30–45%, red prices greed (climb cut) | Rich seat is dangerous seat | Assumes pink/red/throw fluency |
+| **5 — Severe** | Stage 4–5, end boss phase | 110–150/s, ≤340 | 160–190 | 10–16, layered | 28–40px, must be tracked | 0.45–0.6s | 35–50%, red inside the ride | Holding is a dare; release windows authored | No teaching; execution + greed judgement |
+| **6 — Finale / rival / loop** | Final boss, rival return, loop | 140+/s or precision-equivalent | 180+ or strict-position | Layered + aimed | <28px or position-locked | <0.45s, memorised beat | Red can own the centre | Full-shell dare is the score line | None; mastery exam |
+
+Notes:
+- Density alone does not set tier. Continuous lanes with a moving pocket
+  (Suture Metronome) rate higher than the same bullet count in discrete
+  rings, because there is no gap to rest in.
+- Speed is judged at the player row, not the muzzle.
+- If red can be tanked for free at full shell, the greed column is lying:
+  re-price (climb cut) before raising density.
+- Every tier ≥3 pattern needs an authored breath/release beat or a
+  throw-escape window. Tier 1–2 patterns need a visible safe home.
+
+## Stage placement guidance
+
+- **Stage 1:** tier 1 waves, tier 2 mini-boss/boss. One new rule per
+  section; red taught as danger before it prices anything.
+- **Stage 2 (High Orbit's neighbourhood):** tier 2–3 waves, tier 3
+  mid-boss, tier 4 end-boss phases with tier 2 breaths between.
+- **Stage 3:** tier 3 baseline, tier 4 peaks. First layered patterns.
+- **Stage 4:** tier 4 baseline, tier 5 boss phases.
+- **Stage 5 / finale:** tier 5 baseline, tier 6 rival/final phases only,
+  always with a readable beat — tier 6 is precision, not noise.
+- A stage's *average* tier should sit one below its boss's peak tier.
+- Never introduce a pattern above the stage's tier to teach it; use its
+  Teaching variant (one tier down) first sighting, full tier on return.
+
+## Catalog
+
+| ID | Pattern | Role | Tier(s) | Stage home | Inspiration | Entry |
+|---|---|---|---|---|---|---|
+| PAT-001 | Suture Metronome | Rival / heavy boss phase | **Teaching T2 · GRAFT T4 · Mk.II T5** | Stage 2 intro (Teaching) → stage 3–4 boss (GRAFT) → stage 4–5 rival return (Mk.II) | Battle Garegga Black Heart vulcan trap (abstracted) | [suture-metronome.md](suture-metronome.md) |
+
+Machine-readable index: [catalog.json](catalog.json). Search by `tier`,
+`stage_home`, `role`, `tags` (e.g. `sweep`, `fan`, `pink-ride`,
+`red-fence`, `throw-escape`, `metronome`).
+
+## Adding a pattern
+
+1. Copy [ENTRY-TEMPLATE.md](ENTRY-TEMPLATE.md) to `<slug>.md`.
+2. Rate every variant separately against the tier table; record the
+   sub-scores (density/speed/pocket/reaction/red/greed/teaching), not
+   just the headline tier.
+3. Record inspiration + sources and the honest limit (abstraction vs
+   measured timings). Translate, don't copy: state what pink does, what
+   red does, where the throw-escape is.
+4. Include Claude-buildable notation in 360×640 terms and a simulator
+   or freeze-frame proof where possible.
+5. Add the catalog row + `catalog.json` entry in the same commit.
+6. Status starts `catalogued`; `in-game` only after Claude builds it,
+   `pat-approved` only after Pat flies it.
+
+## Build checklist (any pattern)
+
+- [ ] Tier matches the stage slot; Teaching variant used on first sighting
+- [ ] Pink brightest, red punctuation; freeze-frame readability check
+- [ ] No free camp spot; stillness punished; boss clock anti-stall where relevant
+- [ ] Red cannot be tanked for free at full shell (climb price bites)
+- [ ] HOLLOW cannot climb without grazing; SHEAR stack tested
+- [ ] Throw-escape / release beat exists at tier ≥3
+- [ ] Bot seeds clear; Pat flight gates feel, readability and camping
