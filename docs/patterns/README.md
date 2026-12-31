@@ -111,3 +111,11 @@ streams (covered by Restream), Gradius terrain gates (needs terrain system
 decision), Touhou spell-card naming (ceremony, not geometry), Deathsmiles
 horizontal lanes (GRAFT is vertical). All catalogued, none in production;
 Pat's flight gates any build.
+
+### Bench for next expansion (researched 2026-12-31, not yet catalogued)
+- Touhou PCB Phantasm opening — stream / sit / stream faster (teach aimed reading).
+- Gradius II Moai gates — fence-and-gate route commitment, pink laser version.
+- Progear stage 2 clump — squeeze→release rhythm (not bullet-to-jewel conversion; parked system).
+- Batsugun Jupiter — carrier-spine boss as travelling place, tank accumulation greed (pink, never red harvest).
+- Ikaruga Uzura — inside-the-wheel orbital boss, kill order speeds the wheel.
+- Radiant Silvergun Penta — twin mirror ships, player's own gun shapes pink vs red (T6 rival exam candidate).
