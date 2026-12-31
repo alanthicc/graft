@@ -27,6 +27,49 @@ PATTERN <slug>(cycle=…s)
   RULES    existing GRAFT rules only
 ```
 
+## Enemy placement & movement choreography (required)
+A pattern entry is incomplete without where the enemies are and how they
+move while it runs. Bullet notation alone does not earn a place.
+
+- **Roster / roles:** every enemy/part, family placeholder (popcorn
+  diver/loop/sweep, pod, lancer, gunship/heavy, carrier, boss part),
+  what job it does (feeder, fence, carrier-cancel, part-disable, rival).
+- **Spawn:** entry point + timing for each enemy (edge, coordinates,
+  stagger), telegraph/chevron if it enters fast or from the side.
+- **Formation geometry:** spacing, offsets, symmetry, who is the anchor.
+- **Movement:** paths/anchors/waypoints in 360×640 coordinates, speeds
+  (px/s), easing (linear / ease-out settle / sine sway / orbit), banking
+  (deliberate and readable: bank toward travel and follow fire sweeps,
+  never random wiggle).
+- **Phase repositioning:** where each enemy moves in each bullet phase,
+  tied to the phase names in the notation — the pocket must move because
+  the enemies move, not only because bullets do.
+- **Carriers / parts:** how cancel-carriers cross, how parts orbit,
+  detach, or change anchor when a sibling part dies.
+- **Exit / death:** despawn path, death effect on pattern (stream stops,
+  cancel radius, breath), what happens if the player ignores it.
+- **Pressure intent:** what space the placement denies, what space it
+  invites, where the rich seat and safe seat are, anti-camp consequence.
+
+Placement notation (Claude-buildable):
+```
+PLACE <slug>
+  SPAWN  t=… <role> at (x,y) [stagger …]
+  MOVE   <role> (x,y)->(x,y) @ …px/s ease=… bank=…
+  ANCHOR <role> (x,y) sway ±… period …
+  PHASE  <name>: <who repositions where>
+  EXIT   <role> … / DEATH <role> -> …
+```
+ASCII placement diagram (top = spawn edge, y down, mark anchors + paths):
+```
+y=0    . . . . . . . . .
+       . . [E] . . [E] . .
+y=320  . . . . . . . . .
+y=545  . . . . P . . . .   P = player row
+```
+Tier-variant placement changes: what moves faster / wider / extra enemy
+per tier — placement escalates before density does.
+
 ## Tier rating (sub-scores)
 | Variant | Density | Speed | Pocket | Reaction | Red | Greed | Teaching | **Tier** |
 |---|---|---|---|---|---|---|---|---|

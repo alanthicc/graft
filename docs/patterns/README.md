@@ -8,8 +8,8 @@ the stages"* with a difficulty tier 1–6, tier 1 good for stage 1.
 
 **How to use:** when crafting a stage, search this index by tier, stage
 and role first (table below / `catalog.json`), pick a pattern whose tier
-matches the slot, then open its entry for notation, pink/red jobs and the
-build checklist. Classics are a foundation, not a template: every entry
+matches the slot, then open its entry for notation, pink/red jobs, **enemy placement &
+movement choreography** and the build checklist. Classics are a foundation, not a template: every entry
 records its inspiration and how GRAFT's pink/red system changes the
 pattern's job. Pat's flight is the feel verdict; a catalogued pattern is
 not approved for production until he flies it in game.
@@ -54,6 +54,36 @@ Notes:
 - Never introduce a pattern above the stage's tier to teach it; use its
   Teaching variant (one tier down) first sighting, full tier on return.
 
+## Enemy placement & movement (required in every entry)
+
+Pat, 2026-12-31: *"I want enemy placement included in these. Where they
+move as the pattern progresses."* A bullet pattern without enemy
+choreography is half a design: the pocket moves because enemies move.
+
+Every entry must carry an **Enemy placement & movement choreography**
+section with: roster/roles, spawn entry points + timing, formation
+geometry, movement paths/anchors/waypoints in 360×640 coordinates with
+speeds and easing, banking (deliberate/readable — toward travel, following
+fire sweeps, no wiggle), phase-by-phase repositioning tied to the bullet
+phases, carrier/part movement, exit/despawn/death effects, player
+pressure intent (space denied vs invited), a `PLACE/SPAWN/MOVE/ANCHOR/
+PHASE/EXIT` notation block, an ASCII placement diagram, and how placement
+changes per tier variant. The shared simulator draws the enemies moving
+on their paths, synchronised to the pattern phases, so placement can be
+judged before anything is built in Godot.
+
+Placement rules of thumb:
+- Escalate placement before density: a faster anchor or a second carrier
+  crossing raises tier more honestly than +20% emit.
+- Enemies that fence (red) sit where their body also denies space;
+  feeders (pink) cross the player's row lanes so ignoring them costs.
+- Carriers cross *through* the pocket, never behind the boss: the cancel
+  breath must be earned by position.
+- Boss parts reposition when siblings die; a static boss with changing
+  bullets is a turret, not an encounter.
+- Every spawn from a side edge is telegraphed; every exit leaves the
+  authored breath actually empty.
+
 ## Catalog
 
 | ID | Pattern | Role | Tier(s) | Stage home | Inspiration | Entry |
@@ -72,7 +102,7 @@ Notes:
 | PAT-012 | Queen’s Rosary | finale boss phase | **GRAFT T5 · Mk.II T6** | stage 5 boss / finale | Mushihimesama Futari Queen/Spiritual Larsa pod circle (abstracted) | [queens-rosary.md](queens-rosary.md) |
 | PAT-013 | Little Executioner | rival / true-final phase | **GRAFT T5 · Mk.II T6** | finale / rival return | DoDonPachi Hibachi + Ketsui Evaccaneer DOOM small rival TLBs (abstracted) | [little-executioner.md](little-executioner.md) |
 
-Shared simulator: [pattern-library-simulator.html](pattern-library-simulator.html) (PAT-002–013 selectable; PAT-001 has its own). Machine-readable index: [catalog.json](catalog.json). Search by `tier`,
+Shared simulator: [pattern-library-simulator.html](pattern-library-simulator.html) (all 13 selectable, enemies drawn moving on their placement paths in phase; PAT-001 also has its own abstract-vs-translation simulator). Machine-readable index: [catalog.json](catalog.json). Search by `tier`,
 `stage_home`, `role`, `tags` (e.g. `sweep`, `fan`, `pink-ride`,
 `red-fence`, `throw-escape`, `metronome`).
 
@@ -82,13 +112,16 @@ Shared simulator: [pattern-library-simulator.html](pattern-library-simulator.htm
 2. Rate every variant separately against the tier table; record the
    sub-scores (density/speed/pocket/reaction/red/greed/teaching), not
    just the headline tier.
-3. Record inspiration + sources and the honest limit (abstraction vs
+3. Write the enemy placement & movement choreography section (roster,
+   spawns, paths/anchors/waypoints, phase repositioning, exit/death,
+   pressure intent, placement notation + ASCII diagram, tier changes).
+4. Record inspiration + sources and the honest limit (abstraction vs
    measured timings). Translate, don't copy: state what pink does, what
    red does, where the throw-escape is.
-4. Include Claude-buildable notation in 360×640 terms and a simulator
+5. Include Claude-buildable notation in 360×640 terms and a simulator
    or freeze-frame proof where possible.
-5. Add the catalog row + `catalog.json` entry in the same commit.
-6. Status starts `catalogued`; `in-game` only after Claude builds it,
+6. Add the catalog row + `catalog.json` entry in the same commit.
+7. Status starts `catalogued`; `in-game` only after Claude builds it,
    `pat-approved` only after Pat flies it.
 
 ## Build checklist (any pattern)
@@ -99,6 +132,7 @@ Shared simulator: [pattern-library-simulator.html](pattern-library-simulator.htm
 - [ ] Red cannot be tanked for free at full shell (climb price bites)
 - [ ] HOLLOW cannot climb without grazing; SHEAR stack tested
 - [ ] Throw-escape / release beat exists at tier ≥3
+- [ ] Enemy placement choreography present; pocket moves because enemies move; side spawns telegraphed; exits leave the breath empty
 - [ ] Bot seeds clear; Pat flight gates feel, readability and camping
 
 ## Expansion 2026-12-31 (Pat: dig deep)
@@ -119,3 +153,5 @@ Pat's flight gates any build.
 - Batsugun Jupiter — carrier-spine boss as travelling place, tank accumulation greed (pink, never red harvest).
 - Ikaruga Uzura — inside-the-wheel orbital boss, kill order speeds the wheel.
 - Radiant Silvergun Penta — twin mirror ships, player's own gun shapes pink vs red (T6 rival exam candidate).
+
+Placement pass 2026-12-31 (Pat's request): all 13 entries gained enemy placement & movement choreography; catalog schema v3 requires a `placement` block per pattern; shared simulator now shows enemies moving synchronised to phases.

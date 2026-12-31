@@ -17,7 +17,8 @@
     "red-fence",
     "throw-escape",
     "metronome",
-    "duel"
+    "duel",
+    "enemy-placement"
    ],
    "variants": [
     {
@@ -47,7 +48,14 @@
      "sweep_deg": 22,
      "tier": 5
     }
-   ]
+   ],
+   "placement": {
+    "roster_roles": "rival heavy + 2 cannons",
+    "movement_summary": "core anchor (180,104) slow sine sway; cannons ±55px track core, bank into sweep",
+    "phase_repositioning": "BREATH/SQUEEZE/PRICE/RELEASE reposition by sweep amplitude, core drifts toward player side in PRICE",
+    "entry_section": "Enemy placement & movement choreography",
+    "simulator_shows_enemies": true
+   }
   },
   {
    "entry": "ribbon-lesson.md",
@@ -62,20 +70,28 @@
     "teach",
     "pink-ride",
     "graze",
-    "wave"
+    "wave",
+    "enemy-placement"
    ],
    "variants": [
     {
      "name": "Teaching",
-     "stage_home": "stage 1 early \u2192 stage 1 late",
+     "stage_home": "stage 1 early → stage 1 late",
      "tier": 1
     },
     {
      "name": "GRAFT",
-     "stage_home": "stage 1 early \u2192 stage 1 late",
+     "stage_home": "stage 1 early → stage 1 late",
      "tier": 2
     }
-   ]
+   ],
+   "placement": {
+    "roster_roles": "2 loop feeders + 1 lancer",
+    "movement_summary": "feeders sine-cross top third mirroring; lancer crosses ribbon diagonally",
+    "phase_repositioning": "single ribbon -> mirrored pair; feeder anchors widen",
+    "entry_section": "Enemy placement & movement choreography",
+    "simulator_shows_enemies": true
+   }
   },
   {
    "entry": "growing-armour.md",
@@ -90,20 +106,28 @@
     "wave",
     "pink-ride",
     "crescendo",
-    "full-shell"
+    "full-shell",
+    "enemy-placement"
    ],
    "variants": [
     {
      "name": "Teaching",
-     "stage_home": "stage 1 late \u2192 stage 2",
+     "stage_home": "stage 1 late → stage 2",
      "tier": 2
     },
     {
      "name": "GRAFT",
-     "stage_home": "stage 1 late \u2192 stage 2",
+     "stage_home": "stage 1 late → stage 2",
      "tier": 3
     }
-   ]
+   ],
+   "placement": {
+    "roster_roles": "popcorn arcs + 1 gunship heavy",
+    "movement_summary": "arcs sweep left-centre-right descending; heavy settles (180,110) then strafes",
+    "phase_repositioning": "arc density crescendo; heavy fan peak then rises/exits",
+    "entry_section": "Enemy placement & movement choreography",
+    "simulator_shows_enemies": true
+   }
   },
   {
    "entry": "staggered-confession.md",
@@ -118,20 +142,28 @@
     "boss",
     "teach",
     "parts",
-    "red-fence"
+    "red-fence",
+    "enemy-placement"
    ],
    "variants": [
     {
      "name": "Teaching",
-     "stage_home": "stage 1 boss \u2192 stage 2 boss",
+     "stage_home": "stage 1 boss → stage 2 boss",
      "tier": 2
     },
     {
      "name": "GRAFT",
-     "stage_home": "stage 1 boss \u2192 stage 2 boss",
+     "stage_home": "stage 1 boss → stage 2 boss",
      "tier": 3
     }
-   ]
+   ],
+   "placement": {
+    "roster_roles": "boss core + 4 parts A-D",
+    "movement_summary": "parts orbit/anchor quadrants, active pair advances, dormant pair retracts",
+    "phase_repositioning": "activation rotation; part death removes anchor + stream",
+    "entry_section": "Enemy placement & movement choreography",
+    "simulator_shows_enemies": true
+   }
   },
   {
    "entry": "restream-meadow.md",
@@ -147,7 +179,8 @@
     "streaming",
     "pink-ride",
     "release",
-    "cancel"
+    "cancel",
+    "enemy-placement"
    ],
    "variants": [
     {
@@ -160,7 +193,14 @@
      "stage_home": "stage 2-3 wave",
      "tier": 4
     }
-   ]
+   ],
+   "placement": {
+    "roster_roles": "2 side turrets + popcorn streamers + 2 carriers",
+    "movement_summary": "turrets anchor x=40/320; carriers cross through pocket at 6s/14s",
+    "phase_repositioning": "stream side flips; carrier death = cancel breath",
+    "entry_section": "Enemy placement & movement choreography",
+    "simulator_shows_enemies": true
+   }
   },
   {
    "entry": "breathing-reliquary.md",
@@ -175,7 +215,8 @@
     "mid-boss",
     "breath",
     "release",
-    "parts"
+    "parts",
+    "enemy-placement"
    ],
    "variants": [
     {
@@ -188,7 +229,14 @@
      "stage_home": "stage 2-3 mid-boss",
      "tier": 4
     }
-   ]
+   ],
+   "placement": {
+    "roster_roles": "mid-boss core + ring turrets",
+    "movement_summary": "ring expands r=95 active, retracts r=55 dormant, whole boss drifts lanes",
+    "phase_repositioning": "active/dormant heartbeat repositioning",
+    "entry_section": "Enemy placement & movement choreography",
+    "simulator_shows_enemies": true
+   }
   },
   {
    "entry": "two-colour-gate.md",
@@ -204,20 +252,28 @@
     "fence",
     "pink-ride",
     "red-price",
-    "choice"
+    "choice",
+    "enemy-placement"
    ],
    "variants": [
     {
      "name": "Teaching",
-     "stage_home": "stage 3 wave \u2192 stage 4",
+     "stage_home": "stage 3 wave → stage 4",
      "tier": 3
     },
     {
      "name": "GRAFT",
-     "stage_home": "stage 3 wave \u2192 stage 4",
+     "stage_home": "stage 3 wave → stage 4",
      "tier": 5
     }
-   ]
+   ],
+   "placement": {
+    "roster_roles": "gate carriers row (pink/red)",
+    "movement_summary": "carrier row descends, gap carriers slide to alternating x=110/250",
+    "phase_repositioning": "curtain sequence; mixed gate splits row",
+    "entry_section": "Enemy placement & movement choreography",
+    "simulator_shows_enemies": true
+   }
   },
   {
    "entry": "slow-bloom-ledger.md",
@@ -233,7 +289,8 @@
     "squeeze",
     "release",
     "cancel",
-    "greed"
+    "greed",
+    "enemy-placement"
    ],
    "variants": [
     {
@@ -246,7 +303,14 @@
      "stage_home": "stage 3-4 heavy",
      "tier": 5
     }
-   ]
+   ],
+   "placement": {
+    "roster_roles": "heavy + 2 orbit pods",
+    "movement_summary": "heavy anchors (180,110) slow sway; pods orbit seeding spiral arms",
+    "phase_repositioning": "bloom peak -> red deadline -> release rise",
+    "entry_section": "Enemy placement & movement choreography",
+    "simulator_shows_enemies": true
+   }
   },
   {
    "entry": "point-blank-tithe.md",
@@ -262,7 +326,8 @@
     "greed",
     "pink-ride",
     "red-fence",
-    "point-blank"
+    "point-blank",
+    "enemy-placement"
    ],
    "variants": [
     {
@@ -275,7 +340,14 @@
      "stage_home": "stage 4 heavy",
      "tier": 5
     }
-   ]
+   ],
+   "placement": {
+    "roster_roles": "heavy + 2 side lancers",
+    "movement_summary": "heavy descends y150->230 sway ±60; lancers fence x=60/300",
+    "phase_repositioning": "pocket under core migrates with sway; release rise",
+    "entry_section": "Enemy placement & movement choreography",
+    "simulator_shows_enemies": true
+   }
   },
   {
    "entry": "cathedral-of-parts.md",
@@ -290,7 +362,8 @@
     "boss",
     "parts",
     "choice",
-    "red-price"
+    "red-price",
+    "enemy-placement"
    ],
    "variants": [
     {
@@ -303,7 +376,14 @@
      "stage_home": "stage 4 boss",
      "tier": 5
     }
-   ]
+   ],
+   "placement": {
+    "roster_roles": "boss core + wings + shoulders",
+    "movement_summary": "tiered architecture anchors; survivors spread/advance on tier death",
+    "phase_repositioning": "kill order repositions remaining tiers",
+    "entry_section": "Enemy placement & movement choreography",
+    "simulator_shows_enemies": true
+   }
   },
   {
    "entry": "spirit-ledger.md",
@@ -319,7 +399,8 @@
     "throw-escape",
     "squeeze",
     "web",
-    "release"
+    "release",
+    "enemy-placement"
    ],
    "variants": [
     {
@@ -332,13 +413,20 @@
      "stage_home": "stage 4-5 boss phase",
      "tier": 5
     }
-   ]
+   ],
+   "placement": {
+    "roster_roles": "boss core + 4 spoke pods",
+    "movement_summary": "pods orbit shrinking ring; boss anchors (180,150) then drifts",
+    "phase_repositioning": "squeeze ring contracts; release gap widens",
+    "entry_section": "Enemy placement & movement choreography",
+    "simulator_shows_enemies": true
+   }
   },
   {
    "entry": "queens-rosary.md",
    "id": "PAT-012",
    "inspiration": "Mushihimesama Futari Queen/Spiritual Larsa pod circle (abstracted)",
-   "name": "Queen\u2019s Rosary",
+   "name": "Queen’s Rosary",
    "role": "finale boss phase",
    "simulator": "pattern-library-simulator.html",
    "slug": "queens-rosary",
@@ -348,7 +436,8 @@
     "boss",
     "orbit",
     "squeeze",
-    "pink-ride"
+    "pink-ride",
+    "enemy-placement"
    ],
    "variants": [
     {
@@ -361,7 +450,14 @@
      "stage_home": "stage 5 boss / finale",
      "tier": 6
     }
-   ]
+   ],
+   "placement": {
+    "roster_roles": "queen core + 8 pods",
+    "movement_summary": "pods orbit r=105 period 9s; release opens r=140",
+    "phase_repositioning": "pocket between pods migrates; finale tighten",
+    "entry_section": "Enemy placement & movement choreography",
+    "simulator_shows_enemies": true
+   }
   },
   {
    "entry": "little-executioner.md",
@@ -377,7 +473,8 @@
     "finale",
     "duel",
     "throw-escape",
-    "metronome"
+    "metronome",
+    "enemy-placement"
    ],
    "variants": [
     {
@@ -390,17 +487,39 @@
      "stage_home": "finale / rival return",
      "tier": 6
     }
-   ]
+   ],
+   "placement": {
+    "roster_roles": "rival craft + 2 wing pods",
+    "movement_summary": "rival strafes anchors left-centre-right, banks hard; wings trail",
+    "phase_repositioning": "curtain/core/desperation phases reposition rival",
+    "entry_section": "Enemy placement & movement choreography",
+    "simulator_shows_enemies": true
+   }
   }
  ],
  "tiers": {
-  "1": "First lesson \u2014 stage 1 early",
+  "1": "First lesson — stage 1 early",
   "2": "Stage 1 boss / stage 2 intro",
-  "3": "Standard \u2014 stage 2-3",
-  "4": "Demanding \u2014 stage 3-4, mid-boss",
-  "5": "Severe \u2014 stage 4-5, end boss phase",
-  "6": "Finale / rival / loop \u2014 mastery exam"
+  "3": "Standard — stage 2-3",
+  "4": "Demanding — stage 3-4, mid-boss",
+  "5": "Severe — stage 4-5, end boss phase",
+  "6": "Finale / rival / loop — mastery exam"
  },
  "updated": "2026-12-31",
- "version": 2
+ "version": 2,
+ "schema_version": 3,
+ "placement_required": [
+  "roster_roles",
+  "spawn_entry_timing",
+  "formation_geometry",
+  "paths_anchors_waypoints_360x640",
+  "speeds_easing_banking",
+  "phase_repositioning",
+  "carriers_parts_movement",
+  "exit_despawn_death",
+  "pressure_intent",
+  "placement_notation",
+  "ascii_diagram",
+  "tier_variant_placement_changes"
+ ]
 }
