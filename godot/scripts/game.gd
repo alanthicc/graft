@@ -1449,7 +1449,8 @@ var FV := {"shave_n": 2,                        # plates a close shave gives
 	"one_cap": 200.0,                    # the chain's top: the Nth bullet of a throw pays 10 N, up to this N, then the same
 	"ext_gap": 3.0,                      # > 0: one extra ship at a time, the next no sooner than this many s later
 	# TEST ONLY switches (red package, Dec 30), all off: research tweaks for Pat to pick from, none of them the game
-	"climb_red": 0.0,                    # red package, Dec 30: the climb past x6 adds speed, not red (1: a red step for every 2, x8, x10, x12, to the waves' and bosses' ladders)
+	"climb_per": 3.0,                    # red package, Dec 30: the climb adds a red step at x9 and x12 to the waves' and bosses' ladders (climb_steps), and speed all the way
+	"boss_climb": 1.0,                   # 1: the climb's red steps reach the boss fights too; 0: the waves only
 	"waves_late": 0.0,                   # the waves' red ladder (stage.rk) starts this many whole steps later
 	"boss_late": 1.0,                    # the boss fights' red ladder starts this many whole steps later (boss_ladder): one later, so a holder's x6 is the fights' x5
 	"dare_cut": 0.0,                     # T1: past x6 a red that breaks plates also takes this many whole steps off the climb (no drain)
@@ -1475,12 +1476,14 @@ func whole_step() -> int: return clampi(int(floorf(fever_base() + 0.0001)), 1, 6
 # how far up the ladder the whole number is, 0 at x1 to 1 at x6: what the waves' size and the Vice and the Hand follow, so they step up
 # with the number on screen like everything else (polish pass, Pat Dec 29 "Do all four"; they followed the bar smoothly before)
 func step_k() -> float: return float(whole_step() - 1) / 5.0
-# the boss fights' red ladder (red package, Dec 30): the whole number on screen, and one more for every 2 the climb adds (x8, x10, x12),
+# the boss fights' red ladder (red package, Dec 30): the whole number on screen, and one more at x9 and at x12 (climb_steps),
 # shared by the Gunship, Ossuary, Admiral, Kagura and Warden. 1 while you blink back in. FV.boss_late starts every boss pattern that
 # many steps later
 func boss_ladder() -> int:
 	if mercy_t > 0.0: return 1
-	return maxi(1, whole_step() + clampi(int(dare / 2.0 * FV.climb_red + 0.0001), 0, 3) - int(FV.boss_late))
+	return maxi(1, whole_step() + (climb_steps() if FV.boss_climb > 0.0 else 0) - int(FV.boss_late))
+# the red steps the climb adds to the waves' and bosses' ladders: one at x9 and one at x12 (FV.climb_per 3; 2 = x8, x10, x12; 0 = none)
+func climb_steps() -> int: return 0 if FV.climb_per <= 0.0 else clampi(int(dare / FV.climb_per + 0.0001), 0, 3)
 
 func fever_mult() -> float:
 	if FV.boss_clock > 0.0 and overtime(): return 1.0      # the boss's clock has run out: nothing pays more than x1 until it dies

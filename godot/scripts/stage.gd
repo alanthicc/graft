@@ -248,10 +248,10 @@ func vein(i: int, n: int) -> bool:
 	return chorus() and veins_in.has(section) and i == n / 2
 
 # REDS IN THE WAVES (Dec 30, red team): each wave's puzzle of pink and red carries more red at each whole Fever number on screen,
-# 0 at x1 up to 5 at x6, and one more for every 2 the climb has added past x6 (x8, x10, x12). timeline.json "reds_floor" lets a
+# 0 at x1 up to 5 at x6, and one more at x9 and at x12 on the climb (game.gd climb_steps). timeline.json "reds_floor" lets a
 # teaching section show a little red even at x1. Asked as a wave is laid out; nothing already flying changes
 func rk() -> int:
-	var k: int = g.whole_step() - 1 + int(floor(g.dare / 2.0 * g.FV.climb_red + 0.0001)) - int(g.FV.waves_late)
+	var k: int = g.whole_step() - 1 + g.climb_steps() - int(g.FV.waves_late)
 	return maxi(k, int(reds_floor.get(section, 0)))
 
 # THE TEETH (a V's chevron): from x2 a ship of the V also lays a red file halfway to its neighbour, between two pink ones: the middle
@@ -1045,7 +1045,7 @@ func spear_pair(x: float, o: Dictionary) -> void:
 # THE TEETH for spearheads (Dec 30, in place of the Closing Hand: Pat, "wipe that Hand formation... I dont quite get it and it's
 # visually uninteresting"). On a shared beat every spearhead of a row or a pair drops a straight file of pink seeds, all at one angle
 # (a little toward you), so the row falls as parallel pink lanes. From x2 a red file falls halfway between two of them, in more of the
-# gaps up the number (one in three, every other from x4, every gap from x8, and from x10 outside the end ships too), longer from
+# gaps up the number (one in three, every other from x4, every gap from x9, and at x12 outside the end ships too), longer from
 # x5, and the red gaps move over by one each beat: pick a pink file and ride it. Shoot a spearhead and its file and its gap are gone.
 # The red is the Gunship's red blade, never written from a ship out of view
 const TEETH_DT := 0.8
@@ -1068,7 +1068,7 @@ func _teeth_beat(e, T: Dictionary) -> void:
 	if p < L.size() - 1 and posmod(p + bt, per) == 0:
 		var m2 := at(L[p + 1], "bio_r4", 48 * SP_S, 166 * SP_S)
 		xs.append((m + m2) * 0.5)
-	if k >= 7:      # from x10 the outside of each end ship too
+	if k >= 7:      # at x12 the outside of each end ship too
 		if p == 0: xs.append(m + Vector2(-40.0, 0.0))
 		if p == L.size() - 1: xs.append(m + Vector2(40.0, 0.0))
 	for q in xs:
