@@ -24,9 +24,10 @@ var ship: Texture2D = load("res://art/ui/hunter_mark.png")      # the Hunter fro
 var pit: Texture2D = load("res://art/ui/front/wren_cockpit.webp")                 # Wren in his seat
 var pit_lit: Texture2D = load("res://art/ui/front/wren_cockpit_screens.webp")     # only the screens round him, lit up
 # his other faces: the same picture round the head only. The crack in the glass belongs to a lost ship
+const GLASS := Color(0.66, 0.98, 0.95)      # the colour of the screens at rest
 var faces := {"grit": load("res://art/ui/front/wren_cockpit_grit.webp"), "hit": load("res://art/ui/front/wren_cockpit_hit.webp"), "after_hit": load("res://art/ui/front/wren_cockpit_after_hit.webp"),
 	"fever": load("res://art/ui/front/wren_cockpit_fever.webp"), "after": load("res://art/ui/front/wren_cockpit_after.webp")}
-const FACE_AT := Vector2(360, 160)      # where that part sits in the picture
+const FACE_AT := Vector2(1146, 30)      # where that part sits in the picture
 var face := ""                          # "" is the calm one
 var face_was := ""
 var face_t := 9.0
@@ -157,7 +158,7 @@ func _step_face(dt: float, fighting: bool) -> void:
 	var want := ""
 	if not g.alive or lost_t < 0.9: want = "hit"
 	elif lost_t < 3.4: want = "after_hit"
-	elif hot: want = "grit"      # at full Fever he keeps his teeth set; the Graft shows as a red pulse on him, not a shocked face (Pat, Dec 27)
+	elif hot: want = "fever"      # at full Fever he keeps his teeth set, and the roots come up his neck; never a shocked face (Pat, Dec 27)
 	elif spent > 0.0: want = "after"
 	elif g.plate_count() >= 30 or fv >= (26.0 if face == "grit" else 30.0): want = "grit"
 	if want != face and (face_t > 0.35 or want == "hit"):      # never a flutter
@@ -593,10 +594,10 @@ func _right(edge: float, w: float, e: float) -> void:
 # Wren at the controls, in a black block along the foot of the panel. The turn pushes him against it, the screens flicker, a lost ship shakes everything red
 func _cockpit(w: float) -> void:
 	var rough := maxf(grit_a, _critical())
-	var pw := clampf(w - 10.0, 560.0, 780.0)
+	var pw := maxf(w + 36.0, 690.0)      # his fist runs off the edge on one side, the second screen on the other
 	var u := pw / pit.get_width()
-	var px := w - pw + 14.0 - lean * 9.0 + sin(hit_t * 90.0) * 18.0 * hit_t
-	var py := 756.0 - 62.0 * pw / 640.0 + sin(tt * lerpf(1.7, 4.2, rough)) * 2.5 + cos(hit_t * 70.0) * 14.0 * hit_t
+	var px := w - pw + 18.0 - lean * 9.0 + sin(hit_t * 90.0) * 18.0 * hit_t
+	var py := 729.0 + sin(tt * lerpf(1.7, 4.2, rough)) * 2.5 + cos(hit_t * 70.0) * 14.0 * hit_t
 	_poly([[0, 768], [w + 2.0, 738], [w + 2.0, 1080], [0, 1080]], Color("0a0709"))
 	var lit := Color.WHITE
 	if hit_t > 0.0: lit = lit.lerp(Color(1.0, 0.34, 0.30), minf(1.0, hit_t * 2.0))
@@ -617,9 +618,9 @@ func _cockpit(w: float) -> void:
 		_cut(pit, at + off, u, w, Color(1.0, 0.25, 0.22, (0.16 + 0.3 * pulse) * cr))
 		if face != "": _cut(faces[face], at + FACE_AT * u + off, u, w, Color(1.0, 0.25, 0.22, (0.16 + 0.3 * pulse) * cr * fa))
 	var fl := 0.10 + 0.08 * sin(tt * 2.3) + (0.35 if fmod(tt * 1.37, 1.0) < 0.05 else 0.0)
-	if rough > 0.0: fl += rough * 0.45 * (0.5 + 0.5 * sin(tt * 31.0) * sin(tt * 17.0))
+	if rough > 0.0: fl += rough * (0.35 + 0.45 * (0.5 + 0.5 * sin(tt * 31.0) * sin(tt * 17.0)))
 	fl += 0.55 * pulse
-	_cut(pit_lit, at, u, w, Color(lit.lerp(RED, maxf(0.6 * rough, 0.85 * pulse)), clampf(fl, 0.0, 0.9)))
+	_cut(pit_lit, at, u, w, Color((lit * GLASS).lerp(RED, maxf(0.92 * rough, 0.85 * pulse)), clampf(fl, 0.0, 0.9)))
 
 # a picture at p, u units to its pixel, cut along the black block's slanted edge
 func _cut(tex: Texture2D, p: Vector2, u: float, w: float, c: Color) -> void:
