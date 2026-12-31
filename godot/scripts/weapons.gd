@@ -763,6 +763,7 @@ func _spire_tick(dt: float) -> void:
 		if sp_u[q] > 0.0:
 			out = true
 	sp_was_out = out
+	if out: g._ec("pod_t", dt)
 	_sp_assign(dt)
 	var keep := []
 	for e in sp_fx:
@@ -778,7 +779,7 @@ func _spire_tick(dt: float) -> void:
 # a red dart that touches a flying drone knocks it off: its outermost plate breaks, the drone tumbles away
 # and that plate stays home until it is whole again (HTML spHit). game.gd asks before a dart breaks a plate.
 func drone_hit(b) -> bool:
-	if idx != 4:
+	if idx != 4 or float(g.FV.get("pod_hit", 1.0)) <= 0.0:
 		return false
 	for q in 10:
 		if sp_u[q] < SP_SPLIT:
@@ -787,6 +788,7 @@ func drone_hit(b) -> bool:
 		var r = SP_R * SHIP_S + b.r
 		if Vector2(b.x - at.x, b.y - at.y).length_squared() < r * r:
 			_sp_knock(q, at)
+			g._ec("pod_hits")
 			return true
 	return false
 
