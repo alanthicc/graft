@@ -283,8 +283,10 @@ func file_red(i: int, n: int, kind: String) -> bool:
 func red_ok(x: float, y: float) -> bool:
 	return in_view(x, y, 6.0)
 
-func blade(x: float, y: float, a: float, spd: float):
-	var b = g.fire(x, y, a, spd, true, 30)
+# a red that stands by itself is a thorn (Pat, Dec 31: "They are mostly the line looking reds when we could be using more of the red
+# thorns"). The line look is kept for true strokes: the bars, the Vice's one blade, a rib, the red stretch of an ink stroke
+func blade(x: float, y: float, a: float, spd: float, line: bool = false):
+	var b = g.fire(x, y, a, spd, true, 30 if line else 3)
 	if b != null: b.face = a
 	return b
 
@@ -649,7 +651,7 @@ func long_ride(n: int) -> void:
 			if sg > 0.0 and veined and posmod(seq[0] + 1, 27) < 6:
 				seq[0] += 1
 				link[0] = null
-				var v = blade(e.x, e.y + 14.0, PI / 2.0, 118.0)
+				var v = blade(e.x, e.y + 14.0, PI / 2.0, 118.0, true)
 				if v != null:
 					v.face = face
 					v.seq = seq[0]

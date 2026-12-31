@@ -168,7 +168,7 @@ func _bloom(p: Vector2, n: int, spd: float, every: float) -> void:
 	var reds: int = clampi(pen.ladder() - 3, 0, n)
 	for i in n * 2:
 		var red: bool = i % 2 == 1 and reds > 0 and posmod((i / 2) * reds, n) < reds
-		var b = g.fire(p.x, p.y, a0 + i * PI / n, spd, red, 30 if red else 1)
+		var b = g.fire(p.x, p.y, a0 + i * PI / n, spd, red, 3 if red else 1)
 		if b != null:
 			b.av = 0.55 if i % 2 == 1 else -0.55
 			b.av_t = 2.2
@@ -183,7 +183,7 @@ func _halos(p: Vector2, n: int) -> void:
 		var a := i * TAU / n
 		if absf(angle_difference(a, gap)) < 0.36: continue
 		var red: bool = sp > 0 and posmod(i * sp, n) < sp
-		var b = g.fire(p.x, p.y, a, 176.0, red, 30 if red else 2)
+		var b = g.fire(p.x, p.y, a, 176.0, red, 3 if red else 2)
 		if b == null: continue
 		if not red: pen.big(b, 40)
 		b.acc = -Vector2(b.vx, b.vy).length() / 1.05

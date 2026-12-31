@@ -9,7 +9,8 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..', '..')
 OUT = os.path.join(ROOT, 'art', 'pixel')
 def hx(h): return (int(h[1:3], 16), int(h[3:5], 16), int(h[5:7], 16), 255)
 SEED = {'ol': hx('#3a0a22'), 'dk': hx('#a8407a'), 'md': hx('#e98ab4'), 'lt': hx('#ffc6dd'), 'gl': hx('#fff0f6'), 'nu': hx('#5e1238')}
-THORN = {'ol': hx('#1e0004'), 'dk': hx('#8e0f1c'), 'md': hx('#d4202f'), 'lt': hx('#ff6a72'), 'gl': hx('#ffd0d4')}
+# Dec 31: a third larger and hotter in the middle, so it reads beside the pinks under Cold Worn Tape (it was 17 px, '#d4202f')
+THORN = {'ol': hx('#1e0004'), 'dk': hx('#a81020'), 'md': hx('#f0283a'), 'lt': hx('#ff8a90'), 'gl': hx('#fff4f2')}
 SHOT = {'ol': hx('#0e3a2c'), 'dk': hx('#2fa77c'), 'md': hx('#5affbe'), 'lt': hx('#b8ffe2'), 'gl': hx('#ffffff')}
 # v35: each boss but the Warden and the Root fires its own colour of seed, so no two fights look alike.
 # Same shapes and outline, only the bands change. Keys: pb_<tint>_seed_f, pb_<tint>_orb_f, pb_<tint>_rice<d>_f.
@@ -185,12 +186,12 @@ def main():
         to_png(sphere(11, 4.4, f, 4, SEED), 'pb_seed_%d' % f, out)          # round seed cell
         to_png(sphere(15, 6.2, f, 4, SEED, ring=True), 'pb_orb_%d' % f, out)  # slow fat pod
     rice = [(6.4, 0), (3.5, -2.2), (-4.5, -2.0), (-6.2, 0), (-4.5, 2.0), (3.5, 2.2)]
-    thorn = [(7.4, 0), (0, -2.3), (-2.4, -4.6), (-1.6, -1.4), (-6.2, 0), (-1.6, 1.4), (-2.4, 4.6), (0, 2.3)]
+    thorn = [(10.0, 0), (0.4, -3.3), (-3.4, -6.4), (-2.2, -2.2), (-8.6, 0), (-2.2, 2.2), (-3.4, 6.4), (0.4, 3.3)]
     for d in range(16):
         a = d * 2 * math.pi / 16
         for f in range(2):
             if d < 8: to_png(rotated(15, rice, d * math.pi / 8, SEED, f, [3.5, 1.8]), 'pb_rice%d_%d' % (d, f), out)
-            to_png(rotated(17, thorn, a, THORN, f, [4.5, 2.5]), 'pb_thorn%d_%d' % (d, f), out)
+            to_png(rotated(23, thorn, a, THORN, f, [7.5, 5.5]), 'pb_thorn%d_%d' % (d, f), out)
     for tk, pal in TINTS.items():
         for f in range(4):
             to_png(sphere(11, 4.4, f, 4, pal), 'pb_%s_seed_%d' % (tk, f), out)

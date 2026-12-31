@@ -34,7 +34,6 @@ const GRAFT_FLY := 0.26
 const GRAFT_REACH := 0.4
 const HOLD_ALL := 0.4                  # hold release this long to throw every plate
 const OVERGROW_HOLD := 4.0
-const PLATE_HIT_R := 4.0               # how close a red dart must come to a plate to break it
 
 const STREAK_TIME := 1.1               # grazes this close together ride a stroke (ride(), graze_r())
 
@@ -1425,6 +1424,7 @@ var FV := {"shave_n": 2,                        # plates a close shave gives
 	"speed": 0.28,                       # how much faster bullets get at full sickness
 	"big": 0.25,                         # how much farther a throw clears at full sickness (ChatGPT: +50% is 2.25 times the area)
 	"skip": 0.35,                        # the most one throw may take from an Ossuary phase or part, so it is fought and not skipped
+	"red_in": 10.0,                      # px from the heart at which a red breaks armour (Dec 31): a thorn is 10 px from its middle to its point
 	"tempo": 1.2,                        # how much quicker the Ossuary goes round its attacks
 	"gold": 3.0,                         # one wiped bullet in this many shows a coin (all are paid)
 	"adm_hp": 1.15,                      # his hull and heart, times this. 1.35 was tried (v22): 4 s longer and no more dangerous
@@ -1972,20 +1972,27 @@ func graft_feel(bx: float, by: float) -> void:
 func _plate_snap(p: Vector2, ri: int = -1) -> void:
 	energy.seat(p, ri)
 
-# the blade goes on through: the plates nearest the first go with it
+# the plate a red breaks: on the outermost ring that has one, the slot nearest to it. (-1, -1) with no plate seated
+func _red_plate(b: Shot) -> Vector2i:
+	for ri in [2, 1, 0]:
+		var bi := Vector2i(-1, -1)
+		var bd := 1e9
+		for si in RING_N[ri]:
+			var p = rings[ri][si]
+			if p == null or p.fly > 0.0: continue
+			var d := slot_pos(ri, si).distance_squared_to(Vector2(b.x, b.y))
+			if d < bd:
+				bd = d
+				bi = Vector2i(ri, si)
+		if bi.x >= 0: return bi
+	return Vector2i(-1, -1)
+
+# the blade goes on through: the next plates go with it
 func _cut(b: Shot, n: int) -> void:
 	for k in n:
-		var bd := 1e9
-		var bi := Vector2i(-1, -1)
-		for ri in 3:
-			for si in RING_N[ri]:
-				if rings[ri][si] == null: continue
-				var d := slot_pos(ri, si).distance_squared_to(Vector2(b.x, b.y))
-				if d < bd:
-					bd = d
-					bi = Vector2i(ri, si)
-		if bi.x < 0: return
-		break_plate(bi.x, bi.y)
+		var q := _red_plate(b)
+		if q.x < 0: return
+		break_plate(q.x, q.y)
 
 func break_plate(ri: int, si: int) -> void:
 	if hunter.graft != null: hunter.graft.struck(slot_pos(ri, si) - pos)
@@ -2573,22 +2580,18 @@ func _tick_shots(dt: float) -> void:
 		if b.red:
 			if weapons.drone_hit(b):   # a flying PEARL drone takes the dart and loses a plate
 				continue
-			# a red dart breaks the first plate it touches
-			for ri in (3 if d < 90.0 else 0):
-				for si in RING_N[ri]:
-					var g = rings[ri][si]
-					if g == null or g.fly > 0.0: continue
-					if slot_pos(ri, si).distance_to(Vector2(b.x, b.y)) < PLATE_HIT_R + b.r * 0.5:
-						var cut_n := _red_cut()      # counted on the shell it hit, before the first plate goes
-						var _pc := plate_count()
-						var _b0 := _fb() if econ != null else 0
-						break_plate(ri, si)
-						_cut(b, cut_n - 1)
-						if FV.dare_cut > 0.0 and dare > 0.0: dare = maxf(0.0, dare - FV.dare_cut)      # T1 (test only)
-						_ec("red_cuts"); _ec("red_cut_plates", _pc - plate_count()); _ec("fb_c%d" % _b0, _pc - plate_count()); _ec("sc_" + _sec_key(), _pc - plate_count()); _ec("lk_%s_%d_%s" % [_sec_key(), b.look, "r" if b.get_meta("ramp", false) else ""], _pc - plate_count())
-						used = true
-						break
-				if used: break
+			# a red breaks armour when it reaches the ship itself, FV.red_in px from the heart, inside the ring you see (Pat, Dec 31: "I feel
+			# like i dont have to get very close to get hit"). It used to break on the plates' own rings, up to 42 px out and drawn nowhere
+			var hit: Vector2i = _red_plate(b) if d < float(FV.red_in) else Vector2i(-1, -1)
+			if hit.x >= 0:
+				var cut_n := _red_cut()      # counted on the shell it hit, before the first plate goes
+				var _pc := plate_count()
+				var _b0 := _fb() if econ != null else 0
+				break_plate(hit.x, hit.y)
+				_cut(b, cut_n - 1)
+				if FV.dare_cut > 0.0 and dare > 0.0: dare = maxf(0.0, dare - FV.dare_cut)      # T1 (test only)
+				_ec("red_cuts"); _ec("red_cut_plates", _pc - plate_count()); _ec("fb_c%d" % _b0, _pc - plate_count()); _ec("sc_" + _sec_key(), _pc - plate_count()); _ec("lk_%s_%d_%s" % [_sec_key(), b.look, "r" if b.get_meta("ramp", false) else ""], _pc - plate_count())
+				used = true
 			if used: continue
 			if d < graze_r():
 				b.inside = true
@@ -3200,8 +3203,12 @@ func _econ_rules() -> void:
 	# the number waits: a red that cuts a full shell breaks plates and leaves the climb where it was
 	fill.call(36); for i in 60: sim(STEP)
 	heat = 1.0; dare = 3.0
-	var sp := slot_pos(1, 0)      # a red dart into the middle ring, clear of the heart
-	fire(sp.x, sp.y - 20.0, PI / 2, 100.0, true)
+	# a red passing 12 px from the heart is a graze and costs nothing; one that reaches the ship (6 px) breaks armour
+	fire(pos.x + 12.0, pos.y - 30.0, PI / 2, 100.0, true)
+	for i in 120: sim(STEP)
+	_check("economy: a red 12 px off the heart is a graze (%d plates)" % plate_count(), plate_count() == 36 and alive)
+	shots.clear(); heat = 1.0; dare = 3.0
+	fire(pos.x + 6.0, pos.y - 30.0, PI / 2, 100.0, true)
 	for i in 300:
 		sim(STEP)
 		if plate_count() < 36: break
@@ -3310,16 +3317,11 @@ func _run_fixtures() -> void:
 	fire(pos.x + 12.0, pos.y - 30.0, PI / 2, 100.0, true)
 	for i in 120: sim(STEP)
 	_check("a red near miss with plates on never grafts and breaks nothing", held > 0 and stats.red_grazes == 1 and stats.grafts == 0 and stats.broken == 0 and plate_count() == held)
-	# 5. a red dart breaks a plate it touches
+	# 5. a red dart that reaches the ship breaks a plate
 	_reset()
 	add_plate(pos.x - 30.0, pos.y)
 	for i in 60: sim(STEP)
-	var g: Plate = null
-	for ri in 3:
-		for x in rings[ri]:
-			if x != null: g = x
-	var sp := slot_pos(g.ring, g.slot)
-	fire(sp.x, sp.y - 20.0, PI / 2, 100.0, true)
+	fire(pos.x + 6.0, pos.y - 30.0, PI / 2, 100.0, true)
 	for i in 90: sim(STEP)      # a dart this close leaves the muzzle slowly first (FV.fair)
 	_check("a red dart breaks a plate", stats.broken == 1 and plate_count() == 0)
 	# 6. a tap throws only the outer ring that has plates; holding throws them all
@@ -3476,7 +3478,7 @@ func _run_fixtures() -> void:
 		release(true); for i in 60: sim(STEP)
 		pr.append(shots.size())
 	_reset(); for i in 36: add_plate(pos.x - 30.0, pos.y)
-	fire(pos.x + 14.0, pos.y - 90.0, PI / 2.0, 160.0, true)
+	fire(pos.x + 6.0, pos.y - 90.0, PI / 2.0, 160.0, true)
 	for i in 160: sim(STEP)
 	pr.append(36 - plate_count())
 	_check("Fever: a full shell is sated, a ring spares red, Overgrowth takes all, a blade takes three (%s)" % [pr], pr == [1, 1, 0, 3])

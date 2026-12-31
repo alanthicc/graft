@@ -155,7 +155,7 @@ func ladder() -> int: return g.boss_ladder()
 # a red blade the ladder added, never from off screen (then the bullet stays pink)
 func sharp(x: float, y: float, a: float, spd: float):
 	if st != null and not st.in_view_x(x): return g.fire(x, y, a, spd, false, 0)
-	var b = g.fire(x, y, a, spd, true, 30)
+	var b = g.fire(x, y, a, spd, true, 3)
 	if b != null: b.face = a
 	return b
 
@@ -234,7 +234,7 @@ func pickets(half: float) -> void:
 	tm["pk#"] = c + 1
 	for sd in [-1.0, 1.0]:
 		if posmod(c + (7 if sd > 0.0 else 0), 14) >= 5: continue
-		var b = g.fire(CX + sd * half + 12.0 * sin(mt * 2.6), e.y + 40.0, PI / 2.0, 108.0, true, 30)
+		var b = g.fire(CX + sd * half + 12.0 * sin(mt * 2.6), e.y + 40.0, PI / 2.0, 108.0, true, 3)
 		if b == null: continue
 		b.face = PI / 2.0
 		b.life = 14.0

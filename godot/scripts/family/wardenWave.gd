@@ -89,7 +89,7 @@ func _red(g, x: float, y: float, a: float, spd: float) -> void:
 	if g.stage != null and not g.stage.in_view_x(x):      # never a red from off screen: then it stays pink
 		g.fire(x, y, a, spd, false, 1)
 		return
-	var b = g.fire(x, y, a, spd, true, 30)
+	var b = g.fire(x, y, a, spd, true, 3)
 	if b != null: b.face = a
 
 func _lane(st, e, src: Vector2, n: int, spd: float) -> void:
