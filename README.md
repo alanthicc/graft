@@ -34,6 +34,9 @@ This branch keeps their commits alive. To bring one back: `git branch NAME SHA`,
 - `muse/split-shell-contract` 9d7e08f51ad1174eb50d028b46257e8d50408644
 - `stage/flight-notes-v36` 255b8949f7b388849a640a637ec09f2077761f40
 - `stage/ossuary-hair` 476aef226299dda8e4375c89a69513e69dfc5c69
+- `duet/one-climb-wip` 18449dad5f260ea7234de850f061ac0cabb567d1 (added Dec 31)
+- `fx/corkscrew-2` e3983419285a421dbf1dd000488f0d73d69ffbdf (added Dec 31)
+- `muse/red-danger-dec29` b22770dcaa551b155c1bf5a79697e21d7b890981 (added Dec 31)
 
 ## Already contained in a kept branch
 
