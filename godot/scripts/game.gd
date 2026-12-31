@@ -1972,6 +1972,10 @@ func graft_feel(bx: float, by: float) -> void:
 func _plate_snap(p: Vector2, ri: int = -1) -> void:
 	energy.seat(p, ri)
 
+# where a red starts to hurt, px from the heart, and how close outside that a pass counts as a shave
+func _red_edge(b: Shot) -> float: return maxf(b.r * 0.55 + 1.6, float(FV.red_in) if plate_count() > 0 else 0.0)
+func _red_shave_w() -> float: return 3.0 if plate_count() > 0 else RED_SHAVE
+
 # the plate a red breaks: on the outermost ring that has one, the slot nearest to it. (-1, -1) with no plate seated
 func _red_plate(b: Shot) -> Vector2i:
 	for ri in [2, 1, 0]:
@@ -2596,10 +2600,12 @@ func _tick_shots(dt: float) -> void:
 			if d < graze_r():
 				b.inside = true
 				scrape.red(b, d, dt)
-				var near: float = d - (b.r * 0.55 + 1.6)      # to the kill, so a big red is shaved at its rim
-				if near < RED_SHAVE and inv > 0.0: b.burnt = true      # no pay for what could not have hurt you
+				# how near it came to hurting you: the armour's edge with plates on, the kill without, so a big red is shaved at its rim
+				var edge := _red_edge(b)
+				var near: float = d - edge
+				if near < _red_shave_w() and inv > 0.0: b.burnt = true      # no pay for what could not have hurt you
 				if d < b.dmin: b.dmin = d
-				elif not b.burnt and d >= b.dmin + 0.5 and b.dmin - (b.r * 0.55 + 1.6) < RED_SHAVE: _red_shave(b)
+				elif not b.burnt and d >= b.dmin + 0.5 and b.dmin - edge < _red_shave_w(): _red_shave(b)
 			elif b.inside:
 				b.inside = false
 				if b.paid:
@@ -3207,6 +3213,7 @@ func _econ_rules() -> void:
 	fire(pos.x + 12.0, pos.y - 30.0, PI / 2, 100.0, true)
 	for i in 120: sim(STEP)
 	_check("economy: a red 12 px off the heart is a graze (%d plates)" % plate_count(), plate_count() == 36 and alive)
+	_check("economy: that close a red is a shave and climbs (%.3f)" % dare, dare > 3.0)
 	shots.clear(); heat = 1.0; dare = 3.0
 	fire(pos.x + 6.0, pos.y - 30.0, PI / 2, 100.0, true)
 	for i in 300:
