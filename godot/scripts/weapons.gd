@@ -622,7 +622,6 @@ const SP_BACK := 0.34
 const SP_STAG := 0.05
 const SP_LIFT := 3.0
 const SP_SPLIT := 0.28
-const SP_R := 4.5
 const SP_PLATE := [0, 1, 0, 1, 0, 1, 2, 3, 2, 3, 2, 3, 8, 9, 8, 9, 8, 9, 4, 5, 4, 5, 4, 5, 4, 5, 6, 7, 6, 7, 6, 7, 6, 7, 6, 7]
 const SP_PC := [[3.5, -26.29], [-4.1, -26.7], [10.02, -11.41], [-10.62, -11.24], [12.6, -0.78],
 	[-13.17, -0.84], [22.59, 12.79], [-23.38, 12.74], [5.77, 11.81], [-6.23, 11.74]]
@@ -633,7 +632,6 @@ var sp_u := [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]      # 0 home, 1 
 var sp_wait := [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
 var sp_back := [false, false, false, false, false, false, false, false, false, false]
 var sp_was_out := false
-var sp_fx: Array = []           # drones knocked off, tumbling away {x, y, vx, vy, rot, vr, t, life}
 
 func _sp_slots(q: int) -> Array:
 	var out := []
@@ -675,9 +673,9 @@ func _sp_pose(q: int) -> Dictionary:
 # Pat note78 (Dec 20, #17 agreed by Muse and ChatGPT): PEARL's Focus widens. The groups that are out take the V's slots
 # by rank on their own side, outermost-useful first (pairs ±29, ±54, ±42, ±16, ±3), so two groups flank the centre
 # shot rather than bunching at the nose; with all ten out the V is exactly as before. Sticky: a group keeps its slot
-# until it goes home or is knocked off; when a slot frees, the groups behind it move up, easing over 0.25 s from where
-# they are (never a jump). Each group stays on its own side. Launch, return, stagger, firing, damage, SP_R and the
-# knock-off are unchanged.
+# until it goes home; when a slot frees, the groups behind it move up, easing over 0.25 s from where
+# they are (never a jump). Each group stays on its own side. Launch, return, stagger, firing and damage are
+# unchanged. Nothing can hit a drone: reds pass through them (Pat, Dec 31: "yup, please do").
 const SP_ORDER := [2, 4, 3, 1, 0]      # slot pairs, outermost-useful first
 var sp_slot := [-1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
 var sp_from := [Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO]
@@ -705,7 +703,7 @@ func _sp_assign(dt: float) -> void:
 	for q in 10:
 		if sp_rt[q] < 1.0: sp_rt[q] = minf(1.0, sp_rt[q] + dt / SP_RETARGET)
 		if sp_u[q] <= 0.0 and sp_slot[q] >= 0:
-			sp_slot[q] = -1   # home or knocked off: its slot frees
+			sp_slot[q] = -1   # home: its slot frees
 			sp_rt[q] = 1.0
 	for side in 2:   # 0: right (even groups, even slots), 1: left
 		var out: Array = []
@@ -738,7 +736,6 @@ func _spire_tick(dt: float) -> void:
 				sp_slot[q] = -1
 				sp_rt[q] = 1.0
 		sp_was_out = false
-		sp_fx.clear()
 		return
 	var want: bool = g.focus and g.alive
 	var out := false
@@ -763,51 +760,7 @@ func _spire_tick(dt: float) -> void:
 		if sp_u[q] > 0.0:
 			out = true
 	sp_was_out = out
-	if out: g._ec("pod_t", dt)
 	_sp_assign(dt)
-	var keep := []
-	for e in sp_fx:
-		e.t += dt
-		e.x += e.vx * dt
-		e.y += e.vy * dt
-		e.vy += 220.0 * dt
-		e.rot += e.vr * dt
-		if e.t < e.life:
-			keep.append(e)
-	sp_fx = keep
-
-# a red dart that touches a flying drone knocks it off: its outermost plate breaks, the drone tumbles away
-# and that plate stays home until it is whole again (HTML spHit). game.gd asks before a dart breaks a plate.
-func drone_hit(b) -> bool:
-	if idx != 4 or float(g.FV.get("pod_hit", 1.0)) <= 0.0:
-		return false
-	for q in 10:
-		if sp_u[q] < SP_SPLIT:
-			continue
-		var at := sp_drone_at(q)
-		var r = SP_R * SHIP_S + b.r
-		if Vector2(b.x - at.x, b.y - at.y).length_squared() < r * r:
-			_sp_knock(q, at)
-			g._ec("pod_hits")
-			return true
-	return false
-
-func _sp_knock(q: int, at: Vector2) -> void:
-	var sl := _sp_slots(q)
-	var pick = null
-	for k in range(sl.size() - 1, -1, -1):
-		if g.rings[sl[k][0]][sl[k][1]] != null:
-			pick = sl[k]
-			break
-	if pick == null:
-		return
-	g.break_plate(pick[0], pick[1])
-	sp_fx.append({"x": at.x, "y": at.y, "vx": (-1.0 if q % 2 == 1 else 1.0) * (60.0 + g.fxr.randf() * 40.0),
-		"vy": -60.0, "rot": 0.0, "vr": (-1.0 if q % 2 == 1 else 1.0) * 9.0, "t": 0.0, "life": 0.6})
-	sp_u[q] = 0.0
-	sp_wait[q] = 0.0
-	g.spark(at.x, at.y, 4, Color8(0xff, 0xd0, 0xd0), 140.0)
-	g.part(at.x, at.y, 0.0, 0.0, 0.14, 9.0, "bloom", Color.WHITE)
 
 func _pearl_shot(x: float, y: float, a: float, dmg: float, big: bool) -> void:
 	var b = _bolt(x, y, sin(a) * 800.0, -cos(a) * 800.0, dmg, "pearl")
@@ -2322,7 +2275,7 @@ func _spread_tick(dt: float) -> void:
 
 # ---------------------------------------------------------------- PEARL: Nacre Clasp (Pat's pick, Dec 20 19:42 CST; #17)
 # ChatGPT's masters (chatgpt/pearl-art 2e9d400): silver nacre clasps, dark cradle, a luminous pearl core. Looks only:
-# the ten groups, SP_SLOT V, SP_R, launch/return/stagger timings, tier cadence and damage are unchanged. A plate group
+# the ten groups, SP_SLOT V, launch/return/stagger timings, tier cadence and damage are unchanged. A plate group
 # that lifts off shows as a closed clasp easing off the hull, opens on its way into the V (closed, half, open), and
 # folds shut again on its way home; the shell plates stay as they are (Muse: the plate count is play information).
 # The centre pair draws at 0.72 (their slots sit 7.7 apart). Seeds are pearl-white with a dark bronze rim so they hold
@@ -2373,7 +2326,6 @@ func _clasp_engine(nz: Vector2, sc: float, al: float, q: int) -> void:
 		if w >= 5: g.draw_rect(Rect2(x + 2, y0 + rr, 1, 1), Color(Color.WHITE if rr <= 1 else FL[0], al))
 
 func _draw_clasps() -> void:
-	var pn: Vector2 = _pn()
 	for q in 10:
 		if sp_u[q] <= 0.0 or not sp_full(q):
 			continue
@@ -2383,13 +2335,6 @@ func _draw_clasps() -> void:
 		var at: Vector2 = c.at
 		_clasp_engine(at + Vector2(0, sz.y * 0.36), float(c.sc), float(c.al), q)
 		g.draw_texture_rect(tx, Rect2(at.x - sz.x * 0.5, at.y - sz.y * 0.5, sz.x, sz.y), false, Color(1, 1, 1, c.al))
-	# a clasp knocked off by a red dart tumbles away open, fading
-	for e in sp_fx:
-		var tx := _pl("nacre_open")
-		var sz := Vector2(tx.get_width(), tx.get_height()) * 0.5
-		g.draw_set_transform(Vector2(e.x, e.y) + pn, e.rot, Vector2.ONE)
-		g.draw_texture_rect(tx, Rect2(-sz.x * 0.5, -sz.y * 0.5, sz.x, sz.y), false, Color(1, 1, 1, 1.0 - pow(e.t / e.life, 2.0)))
-		g.draw_set_transform(pn)
 
 func _draw_pearl_seed(s) -> void:
 	var v := Vector2(s.vx, s.vy)

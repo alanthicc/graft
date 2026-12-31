@@ -2505,12 +2505,11 @@ func _tick_shots(dt: float) -> void:
 	var hit_player := false
 	var pops: Array[Shot] = []
 	# most of a storm is plain bullets flying straight, far from the ship: they only move (Pat, Dec 23: "getting some slowdown").
-	# FAR is past the reach of every ring, plate and hull; PEARL's drones meet red darts anywhere, so with them red goes the long way
+	# FAR is past the reach of every ring, plate and hull
 	var px: float = pos.x
 	var py: float = pos.y
-	var pearl: bool = weapons.idx == 4
 	for b in shots:
-		if b.fig == null and b.wait <= 0.0 and b.acc == 0.0 and b.life > dt and b.go_t <= 0.0 and b.av == 0.0 and b.pop <= 0.0 and not (b.red and pearl):
+		if b.fig == null and b.wait <= 0.0 and b.acc == 0.0 and b.life > dt and b.go_t <= 0.0 and b.av == 0.0 and b.pop <= 0.0:
 			var nx: float = b.x + b.vx * dt
 			var ny: float = b.y + b.vy * dt
 			var ddx: float = nx - px
@@ -2582,8 +2581,6 @@ func _tick_shots(dt: float) -> void:
 			continue
 		var used := false
 		if b.red:
-			if weapons.drone_hit(b):   # a flying PEARL drone takes the dart and loses a plate
-				continue
 			# a red breaks armour when it reaches the ship itself, FV.red_in px from the heart, inside the ring you see (Pat, Dec 31: "I feel
 			# like i dont have to get very close to get hit"). It used to break on the plates' own rings, up to 42 px out and drawn nowhere
 			var hit: Vector2i = _red_plate(b) if d < float(FV.red_in) else Vector2i(-1, -1)
@@ -3653,6 +3650,10 @@ func _run_fixtures() -> void:
 	for q in 10:
 		if weapons.sp_ready(q): drones += 1
 	_check("PEARL Focus lifts every full plate as a firing drone", drones == 10 and pearl_seen > 0)
+	var pod: Vector2 = weapons.sp_drone_at(9)
+	fire(pod.x, pod.y - 30.0, PI / 2.0, 100.0, true)
+	for i in 90: sim(STEP)
+	_check("PEARL: a red passes through a drone and breaks nothing (%d plates)" % plate_count(), plate_count() == 36 and weapons.sp_ready(9))
 	in_focus = false
 	_reset(); weapons.set_idx(5)
 	for i in 24: sim(STEP)
