@@ -1444,10 +1444,17 @@ var FV := {"shave_n": 2,                        # plates a close shave gives
 	"dare_max": 6.0,                     # the most it adds: x6 becomes x12 after 6 s
 	"dare_red": 2.0 / 6.0,                     # a red shaved close on a full shell adds this at once
 	"ships_pay": 100000.0,                # what each ship left pays on the tally
-	"dare_speed": 0.02,                   # enemy bullets this much faster per step of Dare (0.02 = +2% a step, +12% at the top)
+	"dare_speed": 0.03,                   # enemy bullets this much faster per step of the climb (red package, Dec 30: 0.03 = +3% a step, +18% at x12; it was 0.02)
 	"boss_clock": 1.0,                   # 1 = once a timed boss's clock (the gold line) has run out, nothing pays more than x1 until it dies
 	"one_cap": 200.0,                    # the chain's top: the Nth bullet of a throw pays 10 N, up to this N, then the same
 	"ext_gap": 3.0,                      # > 0: one extra ship at a time, the next no sooner than this many s later
+	# TEST ONLY switches (red package, Dec 30), all off: research tweaks for Pat to pick from, none of them the game
+	"climb_red": 0.0,                    # red package, Dec 30: the climb past x6 adds speed, not red (1: a red step for every 2, x8, x10, x12, to the waves' and bosses' ladders)
+	"waves_late": 0.0,                   # the waves' red ladder (stage.rk) starts this many whole steps later
+	"boss_late": 1.0,                    # the boss fights' red ladder starts this many whole steps later (boss_ladder): one later, so a holder's x6 is the fights' x5
+	"dare_cut": 0.0,                     # T1: past x6 a red that breaks plates also takes this many whole steps off the climb (no drain)
+	"comeback": 0.0,                     # T5: 1 = a death in the waves also sends the two slow pink streams a boss death does
+	"bleed": 0.0,                        # L1: 1 = a kill from x4 leaves slow pink seeds (1, 2 from x6, 3 from x9) in place of the point-blank ones
 	"stall": 0.0}                        # TEST ONLY (a boss staller): > 0 divides every hit on a boss and its parts by this
 var fv_band := [[0.0, 0], [0.0, 0], [0.0, 0]]      # seconds alive and deaths in each third of the bar, for the bot's report
 const SHAVE_R := 9.0
@@ -1468,6 +1475,12 @@ func whole_step() -> int: return clampi(int(floorf(fever_base() + 0.0001)), 1, 6
 # how far up the ladder the whole number is, 0 at x1 to 1 at x6: what the waves' size and the Vice and the Hand follow, so they step up
 # with the number on screen like everything else (polish pass, Pat Dec 29 "Do all four"; they followed the bar smoothly before)
 func step_k() -> float: return float(whole_step() - 1) / 5.0
+# the boss fights' red ladder (red package, Dec 30): the whole number on screen, and one more for every 2 the climb adds (x8, x10, x12),
+# shared by the Gunship, Ossuary, Admiral, Kagura and Warden. 1 while you blink back in. FV.boss_late starts every boss pattern that
+# many steps later
+func boss_ladder() -> int:
+	if mercy_t > 0.0: return 1
+	return maxi(1, whole_step() + clampi(int(dare / 2.0 * FV.climb_red + 0.0001), 0, 3) - int(FV.boss_late))
 
 func fever_mult() -> float:
 	if FV.boss_clock > 0.0 and overtime(): return 1.0      # the boss's clock has run out: nothing pays more than x1 until it dies
@@ -1532,8 +1545,10 @@ func _dare_tick(dt: float) -> void:
 
 func _dare_add(q: float) -> void:
 	var was := floorf(dare)
+	var _was_d := dare
 	dare = minf(FV.dare_max, dare + q)
 	if econ != null: econ["dare_peak"] = maxf(float(econ.get("dare_peak", 0.0)), dare)
+	if econ != null and dare >= FV.dare_max and _was_d < FV.dare_max: _ec("x12_n")      # TEST ONLY: times x12 is reached
 	if floorf(dare) > was:      # a step: the cue's two notes, a step higher each x (a placeholder sound until Dec 29)
 		var base: float = pow(2.0, minf(floorf(dare), 3.0) * 2.0 / 12.0) * (1.0 + 0.06 * maxf(0.0, floorf(dare) - 3.0))      # a whole tone a step to x9, then a semitone: under 2.0 at the top
 		sfx.play("bio_medal0", 0.5, 0.0, base)
@@ -1597,6 +1612,7 @@ func _fever_tick(dt: float) -> void:
 		if FV.has("dare_hold"): dare = FV.dare_hold
 	if alive: fv_band[mini(2, int(heat * 3.0))][0] += dt
 	if alive and econ != null: _ec("fb_t%d" % _fb(), dt)
+	if econ != null: _sec_tick(dt)
 	if econ != null and int(t / 10.0) >= econ.score_t.size():      # TEST ONLY: the score every 10 s, and the release A/B's other arm's
 		econ.score_t.append(score); econ.alt_t.append(score + int(econ.get("alt_d", 0.0)))
 	if econ != null and alive: _ec("t_alive", dt); _ec("t_heat90", dt if heat >= 0.9 else 0.0); _ec("t_full", dt if plate_count() == 36 else 0.0); _ec("heat_dt", heat * dt)
@@ -1783,6 +1799,9 @@ func _tick_player(dt: float) -> void:
 				rec_t = 0.0
 				rec_n = 0
 				_rec_flared = false
+			elif FV.comeback > 0.0 and boss == null and mode != "title":      # T5 (test only)
+				wrec_t = 0.0
+				wrec_n = 0
 			alive = true
 			inv = INVULN
 			# one window (Dec 28): with the Dare rules the blink lasts as long as the reds hold off, so what you see is the whole rule
@@ -1870,7 +1889,7 @@ func kill_player() -> void:
 	weapons.reset_run()
 	# bullets clear only under a full white flash; the sickness dies with the ship
 	fv_band[mini(2, int(heat * 3.0))][1] += 1
-	if econ != null: _ec("fb_d%d" % _fb())
+	if econ != null: _ec("fb_d%d" % _fb()); _ec("sd_" + _sec_key())
 	lasers.clear()      # no beam waits for the next ship
 	heat = 0.0
 	shots.clear()
@@ -2297,8 +2316,22 @@ func boss_bonus_frac() -> float:
 # the graze ring and clear of the heart. Stay in the lane and graft about a dozen plates back (gun level 1 or 2);
 # no auto-collect, no extra invulnerability, never more than the death cost.
 const REC_N := 6
+var wrec_t := -1.0
+var wrec_n := 0
 func _tick_recovery(dt: float) -> void:
 	fire_hold = maxf(0.0, fire_hold - dt)
+	if wrec_t >= 0.0:      # T5 (test only): the two slow pink streams from the top of the screen, either side of the respawn point
+		if boss != null or not alive: wrec_t = -1.0
+		else:
+			wrec_t += dt
+			if wrec_t >= 0.1 + wrec_n * 0.08 and wrec_n < REC_N:
+				_no_ramp = true
+				for sd in [-1.0, 1.0]:
+					var ox: float = START.x + sd * 40.0
+					fire(ox, 24.0, atan2(START.y - 24.0, START.x + sd * 12.0 - ox), 260.0, false, 0)
+				_no_ramp = false
+				wrec_n += 1
+				if wrec_n >= REC_N: wrec_t = -1.0
 	if rec_t < 0.0: return
 	if boss == null or boss.dead or boss.dying or not alive:
 		rec_t = -1.0
@@ -2434,6 +2467,10 @@ func damage(f: Foe, d: float) -> void:
 				stats.wipes += 1      # the whole formation fell (it pays no bonus of its own: Pat, Dec 28)
 		# point blank drops slow pink seeds to graft
 		var drops := 3 if dist < 48.0 else (2 if dist < 80.0 else 0)
+		if FV.bleed > 0.0:      # L1 (test only): the hotter you are, the more a kill bleeds; never from out of view, near you or into a full screen
+			var wx := int(floorf(fever_mult() + 0.0001))
+			drops = 0 if wx < 4 else (1 if wx < 6 else (2 if wx < 9 else 3))
+			if dist < 60.0 or not stage.in_view(f.x, f.y) or shots.size() > 450: drops = 0
 		_no_ramp = true
 		for i in drops:
 			var a := -PI / 2 + (i - (drops - 1) / 2.0) * 0.5
@@ -2544,7 +2581,8 @@ func _tick_shots(dt: float) -> void:
 						var _b0 := _fb() if econ != null else 0
 						break_plate(ri, si)
 						_cut(b, cut_n - 1)
-						_ec("red_cuts"); _ec("red_cut_plates", _pc - plate_count()); _ec("fb_c%d" % _b0, _pc - plate_count())
+						if FV.dare_cut > 0.0 and dare > 0.0: dare = maxf(0.0, dare - FV.dare_cut)      # T1 (test only)
+						_ec("red_cuts"); _ec("red_cut_plates", _pc - plate_count()); _ec("fb_c%d" % _b0, _pc - plate_count()); _ec("sc_" + _sec_key(), _pc - plate_count()); _ec("lk_%s_%d_%s" % [_sec_key(), b.look, "r" if b.get_meta("ramp", false) else ""], _pc - plate_count())
 						used = true
 						break
 				if used: break
@@ -2747,7 +2785,7 @@ func fire(x: float, y: float, a: float, spd: float, red: bool, look: int = -1) -
 # RAMP_MID or more), N every Nth gap out from the middle. The other stages (courses) are left alone
 var RAMP := [0, 0, 0, 99, 6, 5, 4, 4, 4, 4, 4, 4, 4]
 const RAMP_MID := 5
-var ramp_boss := true                  # the bosses' own fire too, so the rule holds everywhere
+var ramp_boss := false                 # the waves only (red package, Dec 30): the boss fights and storms have their own red ladder (boss_ladder), so the two never stack
 var ramp_on := true
 var _no_ramp := false                  # set around shots that are a gift (point-blank drops)
 var rv_n := -1
@@ -2764,7 +2802,7 @@ func _ramp_add(b: Shot, x: float, y: float) -> void:
 func _ramp_flush() -> void:
 	if rv_q.is_empty(): return
 	var P: int = RAMP[ramp_x()]
-	if ramp_on and P > 0 and mercy_t <= 0.0 and stage != null and stage.course == null and (boss == null or ramp_boss):
+	if ramp_on and P > 0 and mercy_t <= 0.0 and stage != null and stage.course == null and (ramp_boss or stage.chorus()):
 		for v in rv_q:
 			var n: int = v.size()
 			if n < 2 or (P == 99 and n < RAMP_MID) or not stage.in_view_x(v[0].x): continue
@@ -2793,9 +2831,20 @@ func _ramp_flush() -> void:
 				r.life = b0.life; r.wait = b0.wait; r.seen = b0.seen; r.p0 = b0.p0 + 3.0
 				shots.append(r)
 				_ec("ramp_red")
+				if econ != null: r.set_meta("ramp", true)      # TEST ONLY: the report tells the ramp's reds apart
 	rv_q.clear()
 # TEST ONLY (--econ): which of three Fever bands (x1-2, x3-5, x6 and up, the whole number on screen, the climb's too) the ship is in:
 # time alive, deaths and plates broken by reds in each, for the bot's report
+# TEST ONLY (--econ, red package): score, time, deaths (sd_) and plates broken by reds (sc_) by section, a boss fight counted as its own
+var _sec_s := 0
+func _sec_key() -> String:
+	if boss != null: return str(boss.d.get("name", "BOSS"))
+	if stage == null: return "-"
+	return str(stage.section) + ("*" if stage.hold_timeline else "")      # * = a storm or set piece that holds the timeline
+func _sec_tick(dt: float) -> void:
+	var k := _sec_key()
+	_ec("ss_" + k, float(score - _sec_s)); _sec_s = score
+	_ec("st_" + k, dt)
 func _fb() -> int:
 	var x := clampi(int(floorf(fever_mult() + 0.0001)), 1, 12)
 	return 0 if x < 3 else (1 if x < 6 else 2)
@@ -3174,7 +3223,7 @@ func _reset() -> void:
 	mercy_t = 0.0; kill_pop = null; kill_at = -9.0
 	shots.clear(); foes.clear(); bolts.clear(); shards.clear(); lasers.clear(); parts.clear(); cores.clear()
 	if blasts != null: blasts.clear()
-	coins.clear(); pickups.coin_n = 0; popups.clear(); fire_hold = 0.0; atk = {}; atk_done = {}; atk_log = []; rec_t = -1.0; _boss_seen = null; _boss_paid = false; last_boss_bonus = 0
+	coins.clear(); pickups.coin_n = 0; popups.clear(); fire_hold = 0.0; atk = {}; atk_done = {}; atk_log = []; rec_t = -1.0; wrec_t = -1.0; _boss_seen = null; _boss_paid = false; last_boss_bonus = 0
 	hunter.reset()
 	hunter_death.clear()
 	if marks != null: marks.clear()

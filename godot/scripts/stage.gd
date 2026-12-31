@@ -251,7 +251,7 @@ func vein(i: int, n: int) -> bool:
 # 0 at x1 up to 5 at x6, and one more for every 2 the climb has added past x6 (x8, x10, x12). timeline.json "reds_floor" lets a
 # teaching section show a little red even at x1. Asked as a wave is laid out; nothing already flying changes
 func rk() -> int:
-	var k: int = g.whole_step() - 1 + int(floor(g.dare / 2.0 + 0.0001))
+	var k: int = g.whole_step() - 1 + int(floor(g.dare / 2.0 * g.FV.climb_red + 0.0001)) - int(g.FV.waves_late)
 	return maxi(k, int(reds_floor.get(section, 0)))
 
 # THE TEETH (a V's chevron): from x2 a ship of the V also lays a red file halfway to its neighbour, between two pink ones: the middle
@@ -880,8 +880,13 @@ func spear(x: float, o: Dictionary):
 		if not e.d.darted:
 			for u in [-39.0, 40.0]: e.d.tells.append([e.t + 2.3 - e.tt, u * SP_S, 37.0 * SP_S, 8.0])
 		# one readable shape: an aimed three-seed fan, quicker and sparser than the old five (Pat note20 Dec 19)
-		if o.has("hand"):      # Fever: the row writes one shape together (_hand)
+		if o.has("hand"):      # the Vice and the Gates: the row writes one shape together, at the time they set
 			e.d.tells = [[e.t + o.hand.at - g.t, -1.0, 81.0 * SP_S, 13.0]] if o.hand.at > g.t and o.hand.at - g.t < e.hold - e.t else []
+			return
+		if o.has("teeth"):     # a row or a pair: THE TEETH (_teeth_beat)
+			var nx: float = e.t + (floor(g.t / TEETH_DT) + 1.0) * TEETH_DT - g.t
+			e.d.tells = [[nx, -1.0, 81.0 * SP_S, 13.0]] if nx < e.hold else []
+			every_sync(e, "teeth", TEETH_DT, func(): _teeth_beat(e, o.teeth))
 			return
 		every_sync(e, "fan", 1.6, func():
 			var m := at(e, "bio_r4", 48 * SP_S, 166 * SP_S)
@@ -949,14 +954,14 @@ func _gates_over(ships: Array, till: float) -> void:
 func spear_row(n: int) -> void:
 	if n <= 0: n = 4
 	var fm := form(n, "WING", 300)
-	var hand := _hand()
+	var T := {"ships": [], "a": {}}
 	var h := (n - 1) / 2.0
 	for i in n:
 		var x := 50.0 + i * (260.0 / maxf(1.0, n - 1))
 		var ty := 85.0 + absf(i - h) * 28.0
 		later(absf(i - h) * 0.22, func():
-			var f = _join(spear(x, {"ty": ty, "hand": hand} if not hand.is_empty() else {"ty": ty}), fm)
-			if not hand.is_empty(): hand.ships.append(f))
+			var f = _join(spear(x, {"ty": ty, "teeth": T}), fm)
+			T.ships.append(f))
 
 # THE VICE, Fever only (ChatGPT's setpiece for "the throw as the way out", Dec 23). Once, late in the stage. Two spearheads each draw one
 # rigid stroke down a side of the field; the strokes close on you, the middle ship sends one red blade down between them. Three ways out:
@@ -1030,65 +1035,47 @@ func _jaw(e, sd: float, close: float, S: Dictionary) -> void:
 
 func spear_pair(x: float, o: Dictionary) -> void:
 	var fm := form(2, "WING", 300)
-	var hand := _hand()
-	if not hand.is_empty():
-		o = o.duplicate()
-		o["hand"] = hand
+	var T := {"ships": [], "a": {}}
+	o = o.duplicate()
+	o["teeth"] = T
 	for s in [-1.0, 1.0]:
 		var f = _join(spear(180.0 + s * x, o), fm)
-		if not hand.is_empty(): hand.ships.append(f)
+		T.ships.append(f)
 
-# THE CLOSING HAND, Fever only (Dec 23, in place of the loose three-shot fans and dart pairs). Rigid needles draw straight lines. Each
-# spearhead writes one stroke at the place where you are, timed so every finger arrives together, 14 px to its own side: hold still and
-# they close round you, all of it to graft, the thickest a throw will ever find it. Then the nearest one puts a red blade through the
-# middle once the ink has passed: step aside. Kill that one first and no blade comes. Very sick, a second blade crosses from the far side.
-const HAND_T := 2.8
+# THE TEETH for spearheads (Dec 30, in place of the Closing Hand: Pat, "wipe that Hand formation... I dont quite get it and it's
+# visually uninteresting"). On a shared beat every spearhead of a row or a pair drops a straight file of pink seeds, all at one angle
+# (a little toward you), so the row falls as parallel pink lanes. From x2 a red file falls halfway between two of them, in more of the
+# gaps up the number (one in three, every other from x4, every gap from x8, and from x10 outside the end ships too), longer from
+# x5, and the red gaps move over by one each beat: pick a pink file and ride it. Shoot a spearhead and its file and its gap are gone.
+# The red is the Gunship's red blade, never written from a ship out of view
+const TEETH_DT := 0.8
 var hand_pen = null
-func _hand() -> Dictionary:
-	var hd := {"ships": [], "at": g.t + 1.0}
-	later(1.0, func(): _hand_write(hd))
-	return hd
-
-func _hand_write(hd: Dictionary) -> void:
-	if hand_pen == null: hand_pen = load("res://scripts/family/helixGunship.gd").new()
-	var P: Vector2 = g.pos if g.alive else Vector2(180.0, 480.0)
-	P.y = maxf(P.y, 330.0)
-	var up := func(e) -> bool: return not e.dead and not e.gone and e.t < e.hold + 0.4 and in_view(e.x, e.y)
-	var k: float = 1.0 + float(g.FV.speed) * g.heat + g.dare_spd()
-	var close: float = lerpf(HAND_T, 1.9, clampf((g.step_k() - 0.4) / 0.6, 0.0, 1.0))      # the sicker you are the faster it shuts
-	var n := 7 if g.fever_band() == 0 else (9 if g.fever_band() == 1 else 12)      # the Hand follows the whole numbers (Pat, Dec 28)
-	for e in hd.ships:
-		if not up.call(e): continue
-		var m := at(e, "bio_r4", 48 * SP_S, 166 * SP_S)
-		var to := Vector2(P.x + (14.0 if e.x >= P.x else -14.0), P.y)
-		var D := m.distance_to(to)
-		var spd := D / close
-		var a := (to - m).angle()
-		var last := [null]
-		for j in n:
-			later(j * 10.0 / spd, func():
-				if e.dead or e.gone: return
-				# the finger stays on its line however the ship sways
-				var b = hand_pen.ink(g, m.x, m.y, a, spd / k, clampf(1.05 - 0.8 * float(j) / n, 0.2, 1.0), a)
-				if b == null: return
-				b.seq = j
-				b.link = last[0]
-				last[0] = b)
-	if g.mercy_t > 0.0: return      # a ship that has just come back is offered ink and no blade
-	# the blade sets out so that it arrives 0.4 s after the last of the ink has gone by: laid over the ink it could not be seen
-	later(close - 1.65 + n * 10.0 * close / 350.0 + 0.4, func():
-		var L: Array = hd.ships.filter(func(e): return up.call(e) and in_view_x(e.x))      # no blade from a spearhead out of view
-		if L.is_empty(): return
-		L.sort_custom(func(p, q): return absf(p.x - P.x) < absf(q.x - P.x))
-		var cut: Array = [L[0]]
-		if g.fever_band() >= 2 and L.size() > 1: cut.append(L[-1])
-		for e in cut:
-			var m := at(e, "bio_r4", 48 * SP_S, 166 * SP_S)
-			var a := (P - m).angle()
-			var spd := m.distance_to(P) / 1.65
-			for j in 5:
-				var b = g.fire(m.x - cos(a) * 13.0 * j, m.y - sin(a) * 13.0 * j, a, spd / k, true, 30)
-				if b != null: b.face = a)
+func _teeth_beat(e, T: Dictionary) -> void:
+	var bt := int(floor(g.t / TEETH_DT))
+	var L: Array = T.ships.filter(func(f): return not f.dead and not f.gone and f.t < f.hold and f.y > 40.0)
+	if not L.has(e): return
+	L.sort_custom(func(p, q): return p.x < q.x)
+	if not T.a.has(bt): T.a[bt] = PI / 2.0 + clampf(g.aim(180.0, 130.0) - PI / 2.0, -0.3, 0.3)
+	var ca: float = T.a[bt]
+	var m := at(e, "bio_r4", 48 * SP_S, 166 * SP_S)
+	for r in 4 + tier() / 2: write_seed(m.x - cos(ca) * 13.0 * r, m.y - sin(ca) * 13.0 * r, ca, 108.0, false)
+	var k := rk()
+	if k <= 0: return
+	var per: int = 3 if k < 3 else (2 if k < 6 else 1)
+	var deep: int = 2 + (1 if k >= 4 else 0)
+	var p: int = L.find(e)
+	var xs: Array = []
+	if p < L.size() - 1 and posmod(p + bt, per) == 0:
+		var m2 := at(L[p + 1], "bio_r4", 48 * SP_S, 166 * SP_S)
+		xs.append((m + m2) * 0.5)
+	if k >= 7:      # from x10 the outside of each end ship too
+		if p == 0: xs.append(m + Vector2(-40.0, 0.0))
+		if p == L.size() - 1: xs.append(m + Vector2(40.0, 0.0))
+	for q in xs:
+		for r in deep:
+			var bx: float = q.x - cos(ca) * 13.0 * r
+			var by: float = q.y - sin(ca) * 13.0 * r - 6.0
+			if red_ok(bx, by): blade(bx, by, ca, 108.0)
 
 # the split shell (placeholder for the Kagura rig): halves slide open over the flesh before each spiral burst
 func shell_open(tt: float) -> float:

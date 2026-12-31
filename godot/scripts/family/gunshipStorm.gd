@@ -150,7 +150,7 @@ func beat(dt: float) -> bool:
 # THE RED LADDER (reds pass, Dec 30): the whole number on screen, asked at the start of every stroke (nothing already flying
 # changes). Each step up from x1 to x6 a little more of the storm is red, and one more step for every two of the climb (x8, x10,
 # x12: 7, 8, 9), so holding a full shell stays the better bet. At x1 it is the storm as it was. 1 while you blink back in
-func ladder() -> int: return 1 if g.mercy_t > 0.0 else g.whole_step() + clampi(int(g.dare / 2.0 + 0.0001), 0, 3)
+func ladder() -> int: return g.boss_ladder()
 
 # a red blade the ladder added, never from off screen (then the bullet stays pink)
 func sharp(x: float, y: float, a: float, spd: float):

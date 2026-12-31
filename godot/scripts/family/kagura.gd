@@ -49,7 +49,7 @@ func _bell(R: Dictionary, e, i: int) -> Vector2:
 # THE RED LADDER (reds pass, Dec 30): the whole number on screen, asked as each volley leaves (1 while you blink back in): x1 to x6
 # are steps 1 to 6, and the climb adds one for every two (x8, x10, x12: 7, 8, 9), as the storms do (gunshipStorm.gd ladder).
 # Each step up a little more of her hand is red; at x1 she fights as she did
-func _lad(g) -> int: return 1 if g.mercy_t > 0.0 else g.whole_step() + clampi(int(g.dare / 2.0 + 0.0001), 0, 3)
+func _lad(g) -> int: return g.boss_ladder()
 
 func _red(g, x: float, y: float, a: float, spd: float) -> void:
 	if g.stage != null and not g.stage.in_view_x(x):      # never a red from off screen: then it stays pink
