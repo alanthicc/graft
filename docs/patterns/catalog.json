@@ -1,1 +1,406 @@
-{"library":"GRAFT Pattern Library","patterns":[{"entry":"suture-metronome.md","id":"PAT-001","inspiration":"Battle Garegga Black Heart vulcan trap (abstracted, not measured timings)","name":"Suture Metronome","role":"rival/heavy boss phase","simulator":"suture-metronome-simulator.html","slug":"suture-metronome","status":"catalogued","tags":["sweep","fan","pink-ride","red-fence","throw-escape","metronome","duel"],"variants":[{"emit_s":0.16,"name":"Teaching","period_s":3.2,"speed_px_s":118,"stage_home":"stage 1 boss / stage 2 intro","sweep_deg":14,"tier":2},{"emit_s":0.115,"name":"GRAFT","period_s":2.4,"speed_px_s":145,"stage_home":"stage 3-4 boss phase","sweep_deg":18,"tier":4},{"emit_s":0.085,"name":"Mk.II","period_s":1.9,"speed_px_s":175,"stage_home":"stage 4-5 rival return / end boss phase","sweep_deg":22,"tier":5}]}],"tiers":{"1":"First lesson — stage 1 early","2":"Stage 1 boss / stage 2 intro","3":"Standard — stage 2-3","4":"Demanding — stage 3-4, mid-boss","5":"Severe — stage 4-5, end boss phase","6":"Finale / rival / loop — mastery exam"},"updated":"2026-12-31","version":1}
+{
+ "library": "GRAFT Pattern Library",
+ "patterns": [
+  {
+   "entry": "suture-metronome.md",
+   "id": "PAT-001",
+   "inspiration": "Battle Garegga Black Heart vulcan trap (abstracted, not measured timings)",
+   "name": "Suture Metronome",
+   "role": "rival/heavy boss phase",
+   "simulator": "suture-metronome-simulator.html",
+   "slug": "suture-metronome",
+   "status": "catalogued",
+   "tags": [
+    "sweep",
+    "fan",
+    "pink-ride",
+    "red-fence",
+    "throw-escape",
+    "metronome",
+    "duel"
+   ],
+   "variants": [
+    {
+     "emit_s": 0.16,
+     "name": "Teaching",
+     "period_s": 3.2,
+     "speed_px_s": 118,
+     "stage_home": "stage 1 boss / stage 2 intro",
+     "sweep_deg": 14,
+     "tier": 2
+    },
+    {
+     "emit_s": 0.115,
+     "name": "GRAFT",
+     "period_s": 2.4,
+     "speed_px_s": 145,
+     "stage_home": "stage 3-4 boss phase",
+     "sweep_deg": 18,
+     "tier": 4
+    },
+    {
+     "emit_s": 0.085,
+     "name": "Mk.II",
+     "period_s": 1.9,
+     "speed_px_s": 175,
+     "stage_home": "stage 4-5 rival return / end boss phase",
+     "sweep_deg": 22,
+     "tier": 5
+    }
+   ]
+  },
+  {
+   "entry": "ribbon-lesson.md",
+   "id": "PAT-002",
+   "inspiration": "Psyvariar buzz/graze-first stage design (abstracted)",
+   "name": "Ribbon Lesson",
+   "role": "stage wave / teach",
+   "simulator": "pattern-library-simulator.html",
+   "slug": "ribbon-lesson",
+   "status": "catalogued",
+   "tags": [
+    "teach",
+    "pink-ride",
+    "graze",
+    "wave"
+   ],
+   "variants": [
+    {
+     "name": "Teaching",
+     "stage_home": "stage 1 early \u2192 stage 1 late",
+     "tier": 1
+    },
+    {
+     "name": "GRAFT",
+     "stage_home": "stage 1 early \u2192 stage 1 late",
+     "tier": 2
+    }
+   ]
+  },
+  {
+   "entry": "growing-armour.md",
+   "id": "PAT-003",
+   "inspiration": "Batsugun transformation/level-up waves (abstracted)",
+   "name": "Growing Armour",
+   "role": "stage wave / power fantasy",
+   "simulator": "pattern-library-simulator.html",
+   "slug": "growing-armour",
+   "status": "catalogued",
+   "tags": [
+    "wave",
+    "pink-ride",
+    "crescendo",
+    "full-shell"
+   ],
+   "variants": [
+    {
+     "name": "Teaching",
+     "stage_home": "stage 1 late \u2192 stage 2",
+     "tier": 2
+    },
+    {
+     "name": "GRAFT",
+     "stage_home": "stage 1 late \u2192 stage 2",
+     "tier": 3
+    }
+   ]
+  },
+  {
+   "entry": "staggered-confession.md",
+   "id": "PAT-004",
+   "inspiration": "Battle Garegga Nose Laughin staggered destructible parts (abstracted)",
+   "name": "Staggered Confession",
+   "role": "stage 1 boss / teach parts",
+   "simulator": "pattern-library-simulator.html",
+   "slug": "staggered-confession",
+   "status": "catalogued",
+   "tags": [
+    "boss",
+    "teach",
+    "parts",
+    "red-fence"
+   ],
+   "variants": [
+    {
+     "name": "Teaching",
+     "stage_home": "stage 1 boss \u2192 stage 2 boss",
+     "tier": 2
+    },
+    {
+     "name": "GRAFT",
+     "stage_home": "stage 1 boss \u2192 stage 2 boss",
+     "tier": 3
+    }
+   ]
+  },
+  {
+   "entry": "restream-meadow.md",
+   "id": "PAT-005",
+   "inspiration": "Mushihimesama Futari stage 4 streaming + bullet-cancel carriers (abstracted)",
+   "name": "Restream Meadow",
+   "role": "stage wave / ride+release",
+   "simulator": "pattern-library-simulator.html",
+   "slug": "restream-meadow",
+   "status": "catalogued",
+   "tags": [
+    "wave",
+    "streaming",
+    "pink-ride",
+    "release",
+    "cancel"
+   ],
+   "variants": [
+    {
+     "name": "GRAFT",
+     "stage_home": "stage 2-3 wave",
+     "tier": 3
+    },
+    {
+     "name": "Mk.II",
+     "stage_home": "stage 2-3 wave",
+     "tier": 4
+    }
+   ]
+  },
+  {
+   "entry": "breathing-reliquary.md",
+   "id": "PAT-006",
+   "inspiration": "Battle Garegga Mad Ball active/dormant rhythm (abstracted)",
+   "name": "Breathing Reliquary",
+   "role": "mid-boss / release",
+   "simulator": "pattern-library-simulator.html",
+   "slug": "breathing-reliquary",
+   "status": "catalogued",
+   "tags": [
+    "mid-boss",
+    "breath",
+    "release",
+    "parts"
+   ],
+   "variants": [
+    {
+     "name": "Teaching",
+     "stage_home": "stage 2-3 mid-boss",
+     "tier": 3
+    },
+    {
+     "name": "GRAFT",
+     "stage_home": "stage 2-3 mid-boss",
+     "tier": 4
+    }
+   ]
+  },
+  {
+   "entry": "two-colour-gate.md",
+   "id": "PAT-007",
+   "inspiration": "Ikaruga polarity waves (abstracted, no switch imported)",
+   "name": "Two-Colour Gate",
+   "role": "stage wave / fence",
+   "simulator": "pattern-library-simulator.html",
+   "slug": "two-colour-gate",
+   "status": "catalogued",
+   "tags": [
+    "wave",
+    "fence",
+    "pink-ride",
+    "red-price",
+    "choice"
+   ],
+   "variants": [
+    {
+     "name": "Teaching",
+     "stage_home": "stage 3 wave \u2192 stage 4",
+     "tier": 3
+    },
+    {
+     "name": "GRAFT",
+     "stage_home": "stage 3 wave \u2192 stage 4",
+     "tier": 5
+    }
+   ]
+  },
+  {
+   "entry": "slow-bloom-ledger.md",
+   "id": "PAT-008",
+   "inspiration": "ESPGaluda Kakusei bullet-cancel scoring (abstracted, no slow-mo imported)",
+   "name": "Slow Bloom Ledger",
+   "role": "heavy / squeeze+release",
+   "simulator": "pattern-library-simulator.html",
+   "slug": "slow-bloom-ledger",
+   "status": "catalogued",
+   "tags": [
+    "heavy",
+    "squeeze",
+    "release",
+    "cancel",
+    "greed"
+   ],
+   "variants": [
+    {
+     "name": "GRAFT",
+     "stage_home": "stage 3-4 heavy",
+     "tier": 4
+    },
+    {
+     "name": "Mk.II",
+     "stage_home": "stage 3-4 heavy",
+     "tier": 5
+    }
+   ]
+  },
+  {
+   "entry": "point-blank-tithe.md",
+   "id": "PAT-009",
+   "inspiration": "Ketsui proximity chip scoring (abstracted)",
+   "name": "Point-Blank Tithe",
+   "role": "heavy / greed",
+   "simulator": "pattern-library-simulator.html",
+   "slug": "point-blank-tithe",
+   "status": "catalogued",
+   "tags": [
+    "heavy",
+    "greed",
+    "pink-ride",
+    "red-fence",
+    "point-blank"
+   ],
+   "variants": [
+    {
+     "name": "GRAFT",
+     "stage_home": "stage 4 heavy",
+     "tier": 4
+    },
+    {
+     "name": "Mk.II",
+     "stage_home": "stage 4 heavy",
+     "tier": 5
+    }
+   ]
+  },
+  {
+   "entry": "cathedral-of-parts.md",
+   "id": "PAT-010",
+   "inspiration": "Radiant Silvergun multi-part boss + colour chain discipline (abstracted)",
+   "name": "Cathedral of Parts",
+   "role": "end-boss phase / parts",
+   "simulator": "pattern-library-simulator.html",
+   "slug": "cathedral-of-parts",
+   "status": "catalogued",
+   "tags": [
+    "boss",
+    "parts",
+    "choice",
+    "red-price"
+   ],
+   "variants": [
+    {
+     "name": "GRAFT",
+     "stage_home": "stage 4 boss",
+     "tier": 4
+    },
+    {
+     "name": "Mk.II",
+     "stage_home": "stage 4 boss",
+     "tier": 5
+    }
+   ]
+  },
+  {
+   "entry": "spirit-ledger.md",
+   "id": "PAT-011",
+   "inspiration": "Akai Katana Shin phantom katana tunnel (abstracted)",
+   "name": "Spirit Ledger",
+   "role": "boss phase / throw-escape",
+   "simulator": "pattern-library-simulator.html",
+   "slug": "spirit-ledger",
+   "status": "catalogued",
+   "tags": [
+    "boss",
+    "throw-escape",
+    "squeeze",
+    "web",
+    "release"
+   ],
+   "variants": [
+    {
+     "name": "GRAFT",
+     "stage_home": "stage 4-5 boss phase",
+     "tier": 4
+    },
+    {
+     "name": "Mk.II",
+     "stage_home": "stage 4-5 boss phase",
+     "tier": 5
+    }
+   ]
+  },
+  {
+   "entry": "queens-rosary.md",
+   "id": "PAT-012",
+   "inspiration": "Mushihimesama Futari Queen/Spiritual Larsa pod circle (abstracted)",
+   "name": "Queen\u2019s Rosary",
+   "role": "finale boss phase",
+   "simulator": "pattern-library-simulator.html",
+   "slug": "queens-rosary",
+   "status": "catalogued",
+   "tags": [
+    "finale",
+    "boss",
+    "orbit",
+    "squeeze",
+    "pink-ride"
+   ],
+   "variants": [
+    {
+     "name": "GRAFT",
+     "stage_home": "stage 5 boss / finale",
+     "tier": 5
+    },
+    {
+     "name": "Mk.II",
+     "stage_home": "stage 5 boss / finale",
+     "tier": 6
+    }
+   ]
+  },
+  {
+   "entry": "little-executioner.md",
+   "id": "PAT-013",
+   "inspiration": "DoDonPachi Hibachi + Ketsui Evaccaneer DOOM small rival TLBs (abstracted)",
+   "name": "Little Executioner",
+   "role": "rival / true-final phase",
+   "simulator": "pattern-library-simulator.html",
+   "slug": "little-executioner",
+   "status": "catalogued",
+   "tags": [
+    "rival",
+    "finale",
+    "duel",
+    "throw-escape",
+    "metronome"
+   ],
+   "variants": [
+    {
+     "name": "GRAFT",
+     "stage_home": "finale / rival return",
+     "tier": 5
+    },
+    {
+     "name": "Mk.II",
+     "stage_home": "finale / rival return",
+     "tier": 6
+    }
+   ]
+  }
+ ],
+ "tiers": {
+  "1": "First lesson \u2014 stage 1 early",
+  "2": "Stage 1 boss / stage 2 intro",
+  "3": "Standard \u2014 stage 2-3",
+  "4": "Demanding \u2014 stage 3-4, mid-boss",
+  "5": "Severe \u2014 stage 4-5, end boss phase",
+  "6": "Finale / rival / loop \u2014 mastery exam"
+ },
+ "updated": "2026-12-31",
+ "version": 2
+}

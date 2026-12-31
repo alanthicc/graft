@@ -58,9 +58,21 @@ Notes:
 
 | ID | Pattern | Role | Tier(s) | Stage home | Inspiration | Entry |
 |---|---|---|---|---|---|---|
-| PAT-001 | Suture Metronome | Rival / heavy boss phase | **Teaching T2 · GRAFT T4 · Mk.II T5** | Stage 2 intro (Teaching) → stage 3–4 boss (GRAFT) → stage 4–5 rival return (Mk.II) | Battle Garegga Black Heart vulcan trap (abstracted) | [suture-metronome.md](suture-metronome.md) |
+| PAT-001 | Suture Metronome | rival/heavy boss phase | **Teaching T2 · GRAFT T4 · Mk.II T5** | stage 1 boss / stage 2 intro | Battle Garegga Black Heart vulcan trap (abstracted, not measured timings) | [suture-metronome.md](suture-metronome.md) |
+| PAT-002 | Ribbon Lesson | stage wave / teach | **Teaching T1 · GRAFT T2** | stage 1 early → stage 1 late | Psyvariar buzz/graze-first stage design (abstracted) | [ribbon-lesson.md](ribbon-lesson.md) |
+| PAT-003 | Growing Armour | stage wave / power fantasy | **Teaching T2 · GRAFT T3** | stage 1 late → stage 2 | Batsugun transformation/level-up waves (abstracted) | [growing-armour.md](growing-armour.md) |
+| PAT-004 | Staggered Confession | stage 1 boss / teach parts | **Teaching T2 · GRAFT T3** | stage 1 boss → stage 2 boss | Battle Garegga Nose Laughin staggered destructible parts (abstracted) | [staggered-confession.md](staggered-confession.md) |
+| PAT-005 | Restream Meadow | stage wave / ride+release | **GRAFT T3 · Mk.II T4** | stage 2-3 wave | Mushihimesama Futari stage 4 streaming + bullet-cancel carriers (abstracted) | [restream-meadow.md](restream-meadow.md) |
+| PAT-006 | Breathing Reliquary | mid-boss / release | **Teaching T3 · GRAFT T4** | stage 2-3 mid-boss | Battle Garegga Mad Ball active/dormant rhythm (abstracted) | [breathing-reliquary.md](breathing-reliquary.md) |
+| PAT-007 | Two-Colour Gate | stage wave / fence | **Teaching T3 · GRAFT T5** | stage 3 wave → stage 4 | Ikaruga polarity waves (abstracted, no switch imported) | [two-colour-gate.md](two-colour-gate.md) |
+| PAT-008 | Slow Bloom Ledger | heavy / squeeze+release | **GRAFT T4 · Mk.II T5** | stage 3-4 heavy | ESPGaluda Kakusei bullet-cancel scoring (abstracted, no slow-mo imported) | [slow-bloom-ledger.md](slow-bloom-ledger.md) |
+| PAT-009 | Point-Blank Tithe | heavy / greed | **GRAFT T4 · Mk.II T5** | stage 4 heavy | Ketsui proximity chip scoring (abstracted) | [point-blank-tithe.md](point-blank-tithe.md) |
+| PAT-010 | Cathedral of Parts | end-boss phase / parts | **GRAFT T4 · Mk.II T5** | stage 4 boss | Radiant Silvergun multi-part boss + colour chain discipline (abstracted) | [cathedral-of-parts.md](cathedral-of-parts.md) |
+| PAT-011 | Spirit Ledger | boss phase / throw-escape | **GRAFT T4 · Mk.II T5** | stage 4-5 boss phase | Akai Katana Shin phantom katana tunnel (abstracted) | [spirit-ledger.md](spirit-ledger.md) |
+| PAT-012 | Queen’s Rosary | finale boss phase | **GRAFT T5 · Mk.II T6** | stage 5 boss / finale | Mushihimesama Futari Queen/Spiritual Larsa pod circle (abstracted) | [queens-rosary.md](queens-rosary.md) |
+| PAT-013 | Little Executioner | rival / true-final phase | **GRAFT T5 · Mk.II T6** | finale / rival return | DoDonPachi Hibachi + Ketsui Evaccaneer DOOM small rival TLBs (abstracted) | [little-executioner.md](little-executioner.md) |
 
-Machine-readable index: [catalog.json](catalog.json). Search by `tier`,
+Shared simulator: [pattern-library-simulator.html](pattern-library-simulator.html) (PAT-002–013 selectable; PAT-001 has its own). Machine-readable index: [catalog.json](catalog.json). Search by `tier`,
 `stage_home`, `role`, `tags` (e.g. `sweep`, `fan`, `pink-ride`,
 `red-fence`, `throw-escape`, `metronome`).
 
@@ -88,3 +100,14 @@ Machine-readable index: [catalog.json](catalog.json). Search by `tier`,
 - [ ] HOLLOW cannot climb without grazing; SHEAR stack tested
 - [ ] Throw-escape / release beat exists at tier ≥3
 - [ ] Bot seeds clear; Pat flight gates feel, readability and camping
+
+## Expansion 2026-12-31 (Pat: dig deep)
+
+Twelve entries added (PAT-002–013) covering tiers 1–6, stage waves and
+boss phases, jobs teach/ride/fence/squeeze/release/rival/finale. Curation
+rule: every entry has a named pocket, a timed squeeze and a priced breath;
+density alone never earns a place. Bench (not catalogued): Raiden aimed
+streams (covered by Restream), Gradius terrain gates (needs terrain system
+decision), Touhou spell-card naming (ceremony, not geometry), Deathsmiles
+horizontal lanes (GRAFT is vertical). All catalogued, none in production;
+Pat's flight gates any build.
