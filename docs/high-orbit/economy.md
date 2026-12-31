@@ -1,6 +1,6 @@
 # High Orbit economy: the template
 
-This is the score economy as Pat settled it for High Orbit on December 28 and 29. It’s the template for the other stages. It’s built on the branch `duet/econ-dare4`, and the old economy has been taken out of the code.
+This is the score economy as Pat settled it for High Orbit on December 28 and 29. It’s the template for the other stages. It’s built on the branch `godot/bio`, and the old economy has been taken out of the code.
 
 Pat’s tests for every rule: no hidden mechanics or triggers, easy to understand, fun and satisfying enough to want to do it again. New rules reuse what the player already does and what the screen already shows.
 

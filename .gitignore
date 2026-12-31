@@ -1,6 +1,6 @@
 node_modules/
-test/.tmp/
 .DS_Store
-dist/graft-test.html
 godot/data/build.txt
-dist/v*/
+dist/*
+!dist/.gitkeep
+__pycache__/

@@ -18,9 +18,9 @@ for i, (box, turns) in enumerate(CUTS):
     out = np.dstack([np.clip(a / np.maximum(al, 0.01)[..., None], 0, 255) * (al > 0)[..., None], al * 255]).round().astype(np.uint8)
     im = Image.fromarray(out, 'RGBA')
     sizes[f'bio_pl_town{i}'] = im.size
-    for d in ('godot/art', 'art/pixel'): im.resize((im.width * 2, im.height * 2), Image.NEAREST).save(f'{d}/bio_pl_town{i}.png')
-for p, pivot, kw in (('godot/art/manifest.json', True, dict(separators=(',', ':'), sort_keys=True)), ('art/pixel/manifest.json', False, dict(indent=1, sort_keys=True))):
-    m = json.load(open(p))
-    for k, (w, h) in sizes.items(): m[k] = {'w': float(w), 'h': float(h), 'px': 0.0, 'py': 0.0} if pivot else {'w': w, 'h': h}
-    json.dump(m, open(p, 'w'), **kw)
+    im.resize((im.width * 2, im.height * 2), Image.NEAREST).save(f'godot/art/bio_pl_town{i}.png')
+p = 'godot/art/manifest.json'
+m = json.load(open(p))
+for k, (w, h) in sizes.items(): m[k] = {'w': float(w), 'h': float(h), 'px': 0.0, 'py': 0.0}
+json.dump(m, open(p, 'w'), separators=(',', ':'), sort_keys=True)
 print(sizes)
