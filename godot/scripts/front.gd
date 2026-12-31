@@ -47,7 +47,7 @@ var h                                   # hud.gd: its fonts and drawing helpers
 var jp: Font = load("res://art/ui/front/dela_menus.ttf")
 # A screen can own a small collection of pictures that take turns, never the same one twice in a row (Pat, Dec 26: "curated per menu
 # screen ... a collection that rotates per menu"). Only pictures that share the screen's mood belong in its list.
-const TURNS := {"results": ["fallen", "standing"], "pause": ["eye", "lens"], "continue": ["boss", "alone", "hand", "heart"]}
+const TURNS := {"results": ["fallen", "standing", "fist"], "pause": ["eye", "lens"], "continue": ["boss", "alone", "hand", "heart"]}
 var shown := {}                         # the picture each of those screens has up
 var body: Font = load("res://art/ui/chakra_petch.ttf")
 var art := {}
@@ -83,8 +83,8 @@ var al := 1.0                           # how solid the words are drawn
 func _init(game) -> void:
 	g = game
 	h = g.hud
-	for n in ["ink_scream", "ink_mask", "new_wren_full", "new_wren_win", "new_wren_hurt", "new_maro_glare", "new_maro_radio", "boss_faces", "mark_graft", "hero_ship", "hero_light", "hero_heart", "hero_charge",
-		"new_maro_full", "new_maro_hangar", "ink_column", "ink_heart", "ship_climb", "ship_climb_glow", "boss_giant", "boss_profile", "boss_bell", "boss_broken", "lancer", "fallen", "fallen_band", "wren_standing", "wren_eye", "wren_alone", "ship_beat", "ship_dark", "maro_hand", "maro_lens", "maro_floor"]: art[n] = load("res://art/ui/front/%s.webp" % n)
+	for n in ["ink_scream", "ink_mask", "new_maro_glare", "new_maro_radio", "boss_faces", "mark_graft", "hero_ship", "hero_light", "hero_heart", "hero_charge",
+		"new_maro_full", "new_maro_hangar", "ink_column", "ink_heart", "ship_climb", "ship_climb_glow", "boss_giant", "boss_profile", "boss_bell", "boss_broken", "lancer", "fallen", "fallen_band", "wren_standing", "wren_eye", "wren_alone", "wren_fist", "ship_beat", "ship_dark", "maro_hand", "maro_lens", "maro_floor"]: art[n] = load("res://art/ui/front/%s.webp" % n)
 	for c in LATE: now[c] = left[c].duplicate() if left.has(c) else OFF_L.duplicate()
 	now.g = FULL.duplicate()
 
@@ -144,7 +144,7 @@ func _turn(w: String) -> void:
 		var pick: Array = TURNS[w].filter(func(n): return n != shown.get(w, ""))
 		shown[w] = pick[randi() % pick.size()]
 		if w == "results" and g.tour: shown[w] = "floor"      # all five are down, and Maro is still sitting there
-		elif w == "results" and g.clear_grade in ["S", "A"]: shown[w] = "standing"      # earned
+		elif w == "results" and g.clear_grade in ["S", "A"]: shown[w] = ["standing", "fist"][randi() % 2] if shown[w] == "fallen" else shown[w]      # earned
 	if g.menus != null:
 		row_k = g.menus.row
 		row0 = g.menus.row
@@ -628,6 +628,11 @@ func _standing(off: float) -> void:
 	var w := 1200.0 * (1.0 + 0.10 * maxf(off, 0.0) + 0.006 * sin(g.title_t * 0.3))
 	_pic("wren_standing", 772.0 + 1300.0 * maxf(-off, 0.0), 1086.0 - w * 0.8591 + 1100.0 * maxf(off, 0.0) + 3.0 * cos(g.title_t * 0.4), w)
 
+# Wren with his fist up and a crooked grin, on the third stage clear
+func _fist(k: float) -> void:
+	var w := 1129.0 * (1.02 + 0.008 * sin(g.title_t * 0.3))
+	_pic("wren_fist", 1375.0 - w * 0.5, 540.0 - w * 0.4785, w, Color(k, k, k))
+
 func _sheet(p: Array, c: Color, dx: float) -> void:
 	var q := []
 	for v in p: q.append([v[0] + dx, v[1]])
@@ -744,6 +749,7 @@ func _results() -> void:
 	if fell and back > 0.0:
 		h._box(-900, 0, 3900, 1080, INK)
 		if pic == "floor": _floor(lit)
+		elif pic == "fist": _fist(lit)
 		else: _fallen(lit, false)
 	var foot := lerpf(2900.0, 700.0, back) if fell else 2900.0
 	_sheet([[-1100, 0], [foot + 200.0, 0], [foot, 1080], [-1300, 1080]], RED, (e - 1.0) * 4100.0)
@@ -776,7 +782,7 @@ func _results() -> void:
 		h._txt(body, "Total", 404, 798, 27, Color(PAPER, tu))
 		h._num(h.commas(int(h.shown)), 400, 890, 84, Color(PAPER, tu), 0, 5.0)
 		if g.clear_best: h._txt(h.lab, "New best", 490, 798, 21, Color(GOLD, tu))
-	_down("尖塔陥落", 1812 if pic == "fallen" else 950, 690 if pic == "fallen" else 66, 84, RED if fell else INK, (ct - g.CLEAR_T0 - 0.4) / 0.5)
+	_down("尖塔陥落", 1812 if pic in ["fallen", "fist"] else 950, 690 if pic in ["fallen", "fist"] else 66, 84, RED if fell else INK, (ct - g.CLEAR_T0 - 0.4) / 0.5)
 	var gt: float = ct - g._stamp_t()
 	var cx := 240.0
 	var cy := 850.0

@@ -6,12 +6,12 @@ const SHOT := ["", "", "wide", "wide", "wide", "fleet", "fleet", "near", "near",
 	"wren2", "wren2", "maro2", "", "floor", ""]      # one for each line of scene_ending
 const HEART := 10                      # the line the heart starts on
 # what each picture covers of its painting (x, y, w, h): the same numbers as RECT in ending_art.py
-const RECT := {"wide": Rect2(0, 0, 2688, 1512), "near": Rect2(950, 138.125, 1500, 843.75), "fleet": Rect2(290, 78, 2306, 1299),
-	"wide_out": Rect2(0, 0, 2748, 1536), "near_out": Rect2(950, 138.125, 1572, 868.75), "hangar": Rect2(0, 0, 2688, 1512),
+const RECT := {"wide": Rect2(0, 0, 2688, 1512), "near": Rect2(950, 98.125, 1500, 843.75), "fleet": Rect2(290, 78, 2306, 1299),
+	"wide_out": Rect2(0, 0, 2748, 1536), "near_out": Rect2(950, 98.125, 1572, 868.75), "hangar": Rect2(0, 0, 2688, 1512),
 	"wren": Rect2(785, 215.625, 1900, 1068.75), "wren2": Rect2(1245, 148.4375, 1250, 703.125),
 	"maro": Rect2(935, 227.8125, 1750, 984.375), "maro2": Rect2(1080, 274.375, 1300, 731.25), "floor": Rect2(170, 52.875, 2500, 1406.25)}
 # the camera, from and to: middle x, middle y, width. The cockpit and the floor never move (Pat: "I wouldnt do a slow close up")
-const CAM := {"wide": [Vector3(1344, 756, 2688)], "near": [Vector3(1700, 560, 1500)], "floor": [Vector3(1420, 756, 2500)],
+const CAM := {"wide": [Vector3(1344, 756, 2688)], "near": [Vector3(1700, 520, 1500)], "floor": [Vector3(1420, 756, 2500)],
 	"fleet": [Vector3(1440, 730, 2300), Vector3(1490, 700, 2210)], "hangar": [Vector3(1344, 740, 2480), Vector3(1344, 756, 2688)],
 	"wren": [Vector3(1735, 750, 1900), Vector3(1735, 750, 1850)], "wren2": [Vector3(1870, 500, 1250), Vector3(1870, 500, 1200)],
 	"maro": [Vector3(1810, 720, 1750), Vector3(1810, 720, 1690)], "maro2": [Vector3(1730, 640, 1300), Vector3(1730, 640, 1240)]}
