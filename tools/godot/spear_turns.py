@@ -3,7 +3,7 @@
 of four, 14 from a picture of its own because the card's second ship came out level).
 Nothing is made up here: each ship is cut off the card, brought to the level frame's length and laid on its long gun.
 The other way round is the same paint mirrored, with the shoulder marks put back on their own sides.
-  python3 tools/godot/spear_turns.py CARD.png GENTLE.png      (after spear_v2.py, which writes the level frame)"""
+  python3 tools/godot/spear_turns.py m CARD.png GENTLE.png | a CARD.png left|right | b CARD.png left|right      (after spear_v2.py, which writes the level frame)"""
 import os, sys
 import cv2, numpy as np
 from PIL import Image
@@ -50,13 +50,22 @@ def lay(c, m, gx, top, bot, flip):
     M = np.float32([[s, 0, S.CW * K / 2 - s * gx], [0, s, S.NOSE * K - s * bot]]); big = (S.CW * K, S.CH * K)
     al = cv2.warpAffine(np.ascontiguousarray(m), M, big, flags=cv2.INTER_LINEAR)
     return cv2.warpAffine(np.ascontiguousarray(c * m[..., None]), M, big, flags=cv2.INTER_LINEAR) / np.maximum(al, .02)[..., None], al > .5
-if __name__ == '__main__':
-    a = np.asarray(Image.open(sys.argv[1]).convert('RGB')).astype(np.float32); b = a.copy()
+def put(v, src, x0, x1, k, flip, n, tone):
+    f = S.finish(*lay(*ship(src, x0, x1, k), flip)).astype(np.float32); on = f[..., 3] > 0
+    f[..., :3] = np.clip(f[..., :3] * (tone / f[on][:, :3].mean(0)), 0, 255)       # one paint for every step: the level ship's
+    Image.fromarray(f.astype(np.uint8)).save(os.path.join(S.ART, f'bio_sp{v}_k{n}.png'))
+def level(v):
+    lv = np.asarray(Image.open(os.path.join(S.ART, f'bio_sp{v}_k3.png'))).astype(np.float32); return lv[lv[..., 3] > 0][:, :3].mean(0)
+load = lambda p: np.asarray(Image.open(p).convert('RGB')).astype(np.float32)
+def military(card, gentle):
+    a = load(card); b = a.copy(); e = load(gentle); t = level('m')
     for x0 in MARKS: b = marks(b, x0)
-    e = np.asarray(Image.open(sys.argv[2]).convert('RGB')).astype(np.float32)
-    lv = np.asarray(Image.open(os.path.join(S.ART, 'bio_spm_k3.png'))).astype(np.float32); tone = lv[lv[..., 3] > 0][:, :3].mean(0)
     for i, p, q, x0, x1, k in ((4, e, marks(e, None), 0, e.shape[1], 1.5), (5, a, b, 680, 1000, 1.), (6, a, b, 1030, 1330, 1.)):
-        for src, n, flip in ((p, i, False), (q, 6 - i, True)):
-            f = S.finish(*lay(*ship(src, x0, x1, k), flip)).astype(np.float32); on = f[..., 3] > 0
-            f[..., :3] = np.clip(f[..., :3] * (tone / f[on][:, :3].mean(0)), 0, 255)       # one paint for every step: the level ship's
-            Image.fromarray(f.astype(np.uint8)).save(os.path.join(S.ART, f'bio_spm_k{n}.png'))
+        put('m', p, x0, x1, k, False, i, t); put('m', q, x0, x1, k, True, 6 - i, t)
+def card(v, path, right):
+    """A (a) and B (b) twist, so each way has a card of its own: level, 14, 27, 40. right: the right flank shows (k2 to k0)"""
+    a = load(path); t = level(v)
+    for i, x0, x1 in ((1, 335, 672), (2, 676, 1016), (3, 1020, 1344)): put(v, a, x0, x1, 1., False, 3 - i if right else 3 + i, t)
+if __name__ == '__main__':
+    if sys.argv[1] == 'm': military(*sys.argv[2:4])
+    else: card(sys.argv[1], sys.argv[2], sys.argv[3] == 'right')
