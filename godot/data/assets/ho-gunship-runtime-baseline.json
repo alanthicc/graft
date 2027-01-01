@@ -1,0 +1,227 @@
+{
+  "schema": "graft.asset/1",
+  "id": "ho-gunship-runtime-baseline",
+  "issue": 19,
+  "owner": "Codex",
+  "next": "Muse",
+  "gate": "decomposition",
+  "source": {
+    "commit": "03798f13f522d54e9a519e3ef435a375959aaaf8",
+    "path": "docs/high-orbit-art-lock/gunship-approved.png",
+    "sha256": "d5e491b280517f8c02cb7e4ba0ff9f5165f47fd46e1c1757f7f8f639e48df89b",
+    "approval": {
+      "path": "docs/high-orbit-art-lock/gunship-handoff.md",
+      "quote": "approved by Pat (2026-12-31)"
+    }
+  },
+  "motion": "Existing stage.gd bank, sweep and tracked turret cells. Legacy reference only.",
+  "audio": "Existing game mix. No new audio.",
+  "damage": {
+    "mode": "functional",
+    "detachable": [
+      "left",
+      "right"
+    ],
+    "future_fire": "Claude pilot removes the lost turret's subsequent shots. Surviving gun changes pattern.",
+    "debris": "harmless"
+  },
+  "evidence": {
+    "issue": 19,
+    "reference": "docs/provenance-register.md#L90",
+    "base": "0ecdb9b727c145beadd96d1c84d6d43c552a85c6",
+    "limitation": "Runtime registration sample, NOT a derivation from the new master. Replacement art, motion and Pat's playable acceptance pending."
+  },
+  "layers": [
+    {
+      "id": "rear",
+      "sprite": "bio_mg2_rear",
+      "parent": "hull",
+      "pivot": [
+        108,
+        150
+      ],
+      "cell": [
+        216,
+        300
+      ],
+      "sockets": {},
+      "collision": [],
+      "emitters": [],
+      "grid": [
+        1,
+        1
+      ]
+    },
+    {
+      "id": "hull",
+      "sprite": "bio_mg2_core",
+      "parent": null,
+      "pivot": [
+        108,
+        150
+      ],
+      "cell": [
+        216,
+        300
+      ],
+      "sockets": {
+        "left": [
+          21.9,
+          63.7
+        ],
+        "right": [
+          91.4,
+          63.4
+        ],
+        "port1": [
+          56.4,
+          92.6
+        ],
+        "port2": [
+          56.5,
+          104.4
+        ],
+        "port3": [
+          56.8,
+          116.4
+        ]
+      },
+      "collision": [
+        [
+          0,
+          -27,
+          60
+        ],
+        [
+          0,
+          33,
+          45
+        ],
+        [
+          0,
+          81,
+          22.5
+        ]
+      ],
+      "emitters": [],
+      "grid": [
+        1,
+        1
+      ]
+    },
+    {
+      "id": "plates",
+      "sprite": "bio_mg2_armor",
+      "parent": "hull",
+      "pivot": [
+        108,
+        150
+      ],
+      "cell": [
+        216,
+        300
+      ],
+      "sockets": {},
+      "collision": [],
+      "emitters": [],
+      "grid": [
+        8,
+        1
+      ]
+    },
+    {
+      "id": "left",
+      "sprite": "bio_mg2_turrets",
+      "parent": "hull",
+      "pivot": [
+        108,
+        150
+      ],
+      "cell": [
+        216,
+        300
+      ],
+      "sockets": {
+        "muzzle": [
+          21.6,
+          90.7
+        ]
+      },
+      "collision": [
+        [
+          0,
+          0,
+          16.5
+        ]
+      ],
+      "emitters": [
+        {
+          "socket": "muzzle",
+          "compatibility": "pink"
+        }
+      ],
+      "grid": [
+        7,
+        4
+      ],
+      "mount": "left"
+    },
+    {
+      "id": "right",
+      "sprite": "bio_mg2_turrets",
+      "parent": "hull",
+      "pivot": [
+        108,
+        150
+      ],
+      "cell": [
+        216,
+        300
+      ],
+      "sockets": {
+        "muzzle": [
+          91.1,
+          90.4
+        ]
+      },
+      "collision": [
+        [
+          0,
+          0,
+          16.5
+        ]
+      ],
+      "emitters": [
+        {
+          "socket": "muzzle",
+          "compatibility": "pink"
+        }
+      ],
+      "grid": [
+        7,
+        4
+      ],
+      "mount": "right"
+    },
+    {
+      "id": "rim",
+      "sprite": "bio_mg2_rim",
+      "parent": "hull",
+      "pivot": [
+        108,
+        150
+      ],
+      "cell": [
+        216,
+        300
+      ],
+      "sockets": {},
+      "collision": [],
+      "emitters": [],
+      "grid": [
+        8,
+        1
+      ]
+    }
+  ]
+}
