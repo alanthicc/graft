@@ -65,7 +65,7 @@ def military(card, gentle):
 def card(v, path, right):
     """A (a) and B (b) twist, so each way has a card of its own: level, 14, 27, 40. right: the right flank shows (k2 to k0)"""
     a = load(path); t = level(v)
-    for i, x0, x1 in ((1, 335, 672), (2, 676, 1016), (3, 1020, 1344)): put(v, a, x0, x1, 1., False, 3 - i if right else 3 + i, t)
+    for i, x0, x1 in ((1, 340, 675), (2, 680, 1016), (3, 1030, 1344)): put(v, a, x0, x1, 1., False, 3 - i if right else 3 + i, t)
 if __name__ == '__main__':
     if sys.argv[1] == 'm': military(*sys.argv[2:4])
     else: card(sys.argv[1], sys.argv[2], sys.argv[3] == 'right')
