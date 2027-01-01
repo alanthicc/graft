@@ -64,7 +64,7 @@ def run(src, dst, cell=None, kagura=False):
     Image.fromarray(O, 'RGBA').save(dst)
 
 # enemy hulls: lit. Glows, cores, hearts, irises and charge masks give their own light, so they stay as painted.
-LIT = r'^(bio_(adm|dv|ff|lc|mg|os|pod|pv|r\d)|st_pod|st_vault)'
+LIT = r'^(bio_(adm|dv|ff|lc|mg|os|pod|pv|r\d|sp[mab])|st_pod|st_vault)'
 SKIP = r'glow|charge|core|iris|heart|knot'
 
 def run_all():

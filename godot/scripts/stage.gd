@@ -853,9 +853,20 @@ func pod_form(kind: String, n: int) -> void:
 # the spearhead: rushes to a hold, a 5-rice wedge aimed at you every 1.35 s, one red dart pair, then peels away.
 # 0.8x since Dec 19 (Pat's note on a row of them; tools/godot/spear_scale.py): anchors are in the old 98x168 art, times SP_S
 const SP_S := 0.8
+# the three Spears Pat approved on Dec 31 (military, stretched jaw, twisted spine; tools/godot/spear_v2.py): looks only. They take turns as
+# they arrive, so a run always shows the same ones, and no dice of the fight are touched. --oldspear shows the one before
+var spear_n := 0
+var old_spear := OS.get_cmdline_user_args().has("--oldspear")
+func spear_key() -> String:
+	if old_spear: return "bio_r4_k"
+	spear_n += 1
+	return ["bio_spm_k", "bio_spa_k", "bio_spb_k"][spear_n % 3]
+# its two side guns, from its middle
+func spear_guns() -> Array: return [Vector2(-31.0, 30.6), Vector2(32.2, 30.6)] if old_spear else [Vector2(-17.0, 0.0), Vector2(17.0, 0.0)]
+
 func spear(x: float, o: Dictionary):
 	x = spread_x(x, 50.0)
-	var f = g.new_foe("bio_r4_k", x, -100.0, o.get("hp", 16.0), 600)
+	var f = g.new_foe(spear_key(), x, -100.0, o.get("hp", 16.0), 600)
 	f.banked = true
 	f.big = true
 	f.heavy = 1.0 / 3.0
@@ -880,7 +891,7 @@ func spear(x: float, o: Dictionary):
 		var next: float = e.t + (floor(g.t / 1.6) + 1.0) * 1.6 - g.t
 		e.d["tells"] = [[next, -1.0, 81.0 * SP_S, 13.0]] if next < e.hold else []
 		if not e.d.darted:
-			for u in [-39.0, 40.0]: e.d.tells.append([e.t + 2.3 - e.tt, u * SP_S, 37.0 * SP_S, 8.0])
+			for u in spear_guns(): e.d.tells.append([e.t + 2.3 - e.tt, u.x, u.y, 8.0])
 		# one readable shape: an aimed three-seed fan, quicker and sparser than the old five (Pat note20 Dec 19)
 		if o.has("hand"):      # the Vice and the Gates: the row writes one shape together, at the time they set
 			e.d.tells = [[e.t + o.hand.at - g.t, -1.0, 81.0 * SP_S, 13.0]] if o.hand.at > g.t and o.hand.at - g.t < e.hold - e.t else []
@@ -898,8 +909,8 @@ func spear(x: float, o: Dictionary):
 				g.fire(m.x, m.y, a + (j - 1.0) * 0.13, 135.0, rd, 3 if rd else 1))
 		if not e.d.darted and e.tt >= 2.3:
 			e.d.darted = true
-			for u in [10.0, 89.0]:
-				var m2 := at(e, "bio_r4", u * SP_S, 122 * SP_S)
+			for u in spear_guns():
+				var m2: Vector2 = Vector2(e.x, e.y) + u
 				g.fire(m2.x, m2.y, g.aim(m2.x, m2.y), 230.0, true, 3)
 	return f
 
