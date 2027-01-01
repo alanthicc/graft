@@ -86,7 +86,7 @@ Placement rules of thumb:
 
 ## Find patterns — waves and bosses are separate
 
-- **Enemy waves:** [waves/README.md](waves/README.md) — stage waves/heavy wave encounters (6)
+- **Enemy waves:** [waves/README.md](waves/README.md) — stage waves/heavy wave encounters (16)
 - **Boss encounters:** [bosses/README.md](bosses/README.md) — boss/mid-boss/rival (12)
 
 Pat, 2026-12-31: keep waves and bosses in separate files, not mixed. Hybrids: primary folder + crosslinks in `catalog.json`, never duplicated.
@@ -104,6 +104,16 @@ Pat, 2026-12-31: keep waves and bosses in separate files, not mixed. Hybrids: pr
 | PAT-007 | Two-Colour Gate | stage wave / fence | **Teaching T3 · GRAFT T5** | stage 3 wave → stage 4 | Ikaruga polarity waves (abstracted, no switch imported) | [two-colour-gate.md](waves/two-colour-gate.md) |
 | PAT-008 | Slow Bloom Ledger | heavy / squeeze+release | **GRAFT T4 · Mk.II T5** | stage 3-4 heavy | ESPGaluda Kakusei bullet-cancel scoring (abstracted, no slow-mo imported) | [slow-bloom-ledger.md](waves/slow-bloom-ledger.md) |
 | PAT-009 | Point-Blank Tithe | heavy / greed | **GRAFT T4 · Mk.II T5** | stage 4 heavy | Ketsui proximity chip scoring (abstracted) | [point-blank-tithe.md](waves/point-blank-tithe.md) |
+| PAT-019 | Crosscurrent School | stage wave / teach movement | **Teaching T1 · GRAFT T2** | stage 1 early → stage 1 late/stage 2 intro | Gradius/TwinBee crossing formation waves (abstracted) | [crosscurrent-school.md](waves/crosscurrent-school.md) |
+| PAT-020 | Sniper's Confessional | stage wave / aimed reading | **Teaching T2 · GRAFT T3** | stage 1 late/stage 2 early → stage 2-3 | Raiden sniper tanks behind escorts (abstracted) | [snipers-confessional.md](waves/snipers-confessional.md) |
+| PAT-021 | Carrier Convoy | stage wave / carrier+escorts | **Teaching T2 · GRAFT T3** | stage 2 early → stage 2-3 | Batsugun Jupiter carrier-spine as wave (abstracted) | [carrier-convoy.md](waves/carrier-convoy.md) |
+| PAT-022 | Moai Gate Run | stage wave / fence+gate | **GRAFT T3 · Mk.II T4** | stage 2-3 → stage 3-4 | Gradius II Moai gates (abstracted, enemies form gates) | [moai-gate-run.md](waves/moai-gate-run.md) |
+| PAT-023 | Stream Sit Stream | stage wave / streaming | **GRAFT T2 · Mk.II T3** | stage 2 early → stage 2 late/stage 3 intro | Touhou PCB Phantasm streaming (abstracted) | [stream-sit-stream.md](waves/stream-sit-stream.md) |
+| PAT-024 | Squeeze and Release | stage wave / squeeze+release | **GRAFT T3 · Mk.II T4** | stage 3 wave → stage 3 peak/stage 4 intro | Progear stage 2 clump rhythm (abstracted, no jewel conversion) | [squeeze-and-release.md](waves/squeeze-and-release.md) |
+| PAT-025 | Sidewinder Ambush | heavy wave / flank | **GRAFT T3 · Mk.II T4** | stage 3 heavy wave → stage 4 intro | Ketsui/DoDonPachi side-entry heavies (abstracted) | [sidewinder-ambush.md](waves/sidewinder-ambush.md) |
+| PAT-026 | Spiral Shepherd | stage wave / spiral herd | **GRAFT T4 · Mk.II T5** | stage 4 wave → stage 5 pre-boss | Mushihimesama Futari spirals (abstracted) | [spiral-shepherd.md](waves/spiral-shepherd.md) |
+| PAT-027 | Crossfire Procession | heavy wave / kill order | **GRAFT T4 · Mk.II T5** | stage 3 late → stage 4-5 | Ketsui/Akai Katana late-stage crossfire (abstracted) | [crossfire-procession.md](waves/crossfire-procession.md) |
+| PAT-028 | Finale Procession | final wave / gauntlet | **GRAFT T5 · Mk.II T6** | final stage → finale/loop only | Futari/Ketsui final-stage waves (abstracted) | [finale-procession.md](waves/finale-procession.md) |
 | PAT-010 | Cathedral of Parts | end-boss phase / parts | **GRAFT T4 · Mk.II T5** | stage 4 boss | Radiant Silvergun multi-part boss + colour chain discipline (abstracted) | [cathedral-of-parts.md](bosses/cathedral-of-parts.md) |
 | PAT-011 | Spirit Ledger | boss phase / throw-escape | **GRAFT T4 · Mk.II T5** | stage 4-5 boss phase | Akai Katana Shin phantom katana tunnel (abstracted) | [spirit-ledger.md](bosses/spirit-ledger.md) |
 | PAT-012 | Queen’s Rosary | finale boss phase | **GRAFT T5 · Mk.II T6** | stage 5 boss / finale | Mushihimesama Futari Queen/Spiritual Larsa pod circle (abstracted) | [queens-rosary.md](bosses/queens-rosary.md) |
@@ -114,7 +124,7 @@ Pat, 2026-12-31: keep waves and bosses in separate files, not mixed. Hybrids: pr
 | PAT-017 | Spiral Abbess | end boss / spiral rose | **Teaching T3 · GRAFT T4 · Mk.II T5** | stage 3 boss opening | Mushihimesama/ESPGaluda spiral bosses (abstracted) | [spiral-abbess.md](bosses/spiral-abbess.md) |
 | PAT-018 | Last Lighthouse | finale boss / survival beacon | **GRAFT T5 · Mk.II T6** | stage 5 finale | Touhou survival + Progear final (abstracted) | [last-lighthouse.md](bosses/last-lighthouse.md) |
 
-Shared simulator: [pattern-library-simulator.html](pattern-library-simulator.html) (all 18 selectable, Waves/Bosses filter, enemies drawn moving on their placement paths in phase; PAT-001 also has its own abstract-vs-translation simulator). Machine-readable index: [catalog.json](catalog.json). Search by `tier`,
+Shared simulator: [pattern-library-simulator.html](pattern-library-simulator.html) (all 28 selectable, Waves/Bosses filter, enemies drawn moving on their placement paths in phase; PAT-001 also has its own abstract-vs-translation simulator). Machine-readable index: [catalog.json](catalog.json). Search by `tier`,
 `stage_home`, `role`, `tags` (e.g. `sweep`, `fan`, `pink-ride`,
 `red-fence`, `throw-escape`, `metronome`).
 
@@ -159,13 +169,11 @@ horizontal lanes (GRAFT is vertical). All catalogued, none in production;
 Pat's flight gates any build.
 
 ### Bench for next expansion (researched 2026-12-31, not yet catalogued)
-- Touhou PCB Phantasm opening — stream / sit / stream faster (teach aimed reading).
-- Gradius II Moai gates — fence-and-gate route commitment, pink laser version.
-- Progear stage 2 clump — squeeze→release rhythm (not bullet-to-jewel conversion; parked system).
-- Batsugun Jupiter — carrier-spine boss as travelling place, tank accumulation greed (pink, never red harvest).
 - Ikaruga Uzura — inside-the-wheel orbital boss, kill order speeds the wheel.
 - Radiant Silvergun Penta — twin mirror ships, player's own gun shapes pink vs red (T6 rival exam candidate).
 
 Placement pass 2026-12-31 (Pat's request): all 13 entries gained enemy placement & movement choreography; catalog schema v3 requires a `placement` block per pattern; shared simulator now shows enemies moving synchronised to phases.
 
 Boss expansion + separation 2026-12-31 (Pat: do bosses too, keep waves/bosses separate): library restructured into `waves/` (6) and `bosses/` (12); five new bosses PAT-014–018 (Harbour Bell T1/2, Gate of Mouths T2/3, Twin Mirrors T3/4, Spiral Abbess T3/4/5, Last Lighthouse T5/6). Catalog schema v4 carries `type` + path per pattern.
+
+Waves expansion 2026-12-31 (Pat: find more for the waves): ten new waves PAT-019–028 (Crosscurrent School T1/2, Sniper's Confessional T2/3, Carrier Convoy T2/3, Moai Gate Run T3/4, Stream Sit Stream T2/3, Squeeze and Release T3/4, Sidewinder Ambush T3/4, Spiral Shepherd T4/5, Crossfire Procession T4/5, Finale Procession T5/6) — waves now 16, bosses untouched at 12. Bench Touhou/Moai/Progear/Batsugun-Jupiter items catalogued as waves; Uzura/Penta remain bench bosses.

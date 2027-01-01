@@ -11,7 +11,12 @@ const P=[
 ["PAT-006 Breathing Reliquary T3/4","reliquary",140,.18,"boss"],["PAT-007 Two-Colour Gate T3/5","curtain",135,.5,"wave"],
 ["PAT-008 Slow Bloom Ledger T4/5","spiral",115,.09,"wave"],["PAT-009 Point-Blank Tithe T4/5","tithe",150,.16,"wave"],
 ["PAT-010 Cathedral of Parts T4/5","cathedral",140,.2,"boss"],["PAT-011 Spirit Ledger T4/5","web",125,.45,"boss"],
-["PAT-012 Queen's Rosary T5/6","rosary",165,.24,"boss"],["PAT-013 Little Executioner T5/6","executioner",180,.1,"boss"],["PAT-014 Harbour Bell T1/2","parts",105,.34,"boss"],["PAT-015 Gate of Mouths T2/3","curtain",120,.42,"boss"],["PAT-016 Twin Mirrors T3/4","suture",135,.14,"boss"],["PAT-017 Spiral Abbess T3/4/5","spiral",140,.08,"boss"],["PAT-018 Last Lighthouse T5/6","web",160,.36,"boss"]];
+["PAT-012 Queen's Rosary T5/6","rosary",165,.24,"boss"],["PAT-013 Little Executioner T5/6","executioner",180,.1,"boss"],["PAT-014 Harbour Bell T1/2","parts",105,.34,"boss"],["PAT-015 Gate of Mouths T2/3","curtain",120,.42,"boss"],["PAT-016 Twin Mirrors T3/4","suture",135,.14,"boss"],["PAT-017 Spiral Abbess T3/4/5","spiral",140,.08,"boss"],["PAT-018 Last Lighthouse T5/6","web",160,.36,"boss"],
+["PAT-019 Crosscurrent School T1/2","school",95,.3,"wave"],["PAT-020 Sniper's Confessional T2/3","sniper",120,.34,"wave"],
+["PAT-021 Carrier Convoy T2/3","convoy",125,.26,"wave"],["PAT-022 Moai Gate Run T3/4","curtain",130,.46,"wave"],
+["PAT-023 Stream Sit Stream T2/3","stream",125,.22,"wave"],["PAT-024 Squeeze and Release T3/4","spiral",120,.12,"wave"],
+["PAT-025 Sidewinder Ambush T3/4","flank",140,.2,"wave"],["PAT-026 Spiral Shepherd T4/5","spiral",145,.09,"wave"],
+["PAT-027 Crossfire Procession T4/5","crossfire",150,.18,"wave"],["PAT-028 Finale Procession T5/6","finale",165,.16,"wave"]];
 const sel=document.getElementById('sel'),filt=document.getElementById('filt');function fill(){sel.innerHTML='';P.forEach((p,i)=>{if(filt.value!='all'&&p[4]!=filt.value)return;let o=document.createElement('option');o.value=i;o.text=(p[4]=='wave'?'🌊 ':'👑 ')+p[0];sel.add(o)});reset()} filt.onchange=fill;
 const cv=document.getElementById('c'),x=cv.getContext('2d');let B=[],pl={x:180,y:545},keys={},t=0,last=0,plates=12,score=0,dead=0,trails={};
 addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=1;if(e.code=='Space'){B=B.filter(b=>b.red||Math.hypot(b.x-pl.x,b.y-pl.y)>95);score+=100}});
@@ -73,6 +78,30 @@ function enemies(kind){
  if(kind=='executioner'){let cyc=t%18;phase=cyc<7?'WING CURTAINS':cyc<13?'CORE CLUSTERS':'DESPERATION seam';
   let ex=180+70*S(t*.9);add('rival',ex,110+18*S(t*1.8),16,'RIVAL',.65*C(t*.9));
   add('wingL',ex-85,126+12*S(t*1.8+1),11,'WING',-.5);add('wingR',ex+85,126-12*S(t*1.8+1),11,'WING',.5);}
+
+ if(kind=='school'){let cyc=t%12;phase=cyc<4?'SINGLE SCHOOL':cyc<8?'ANSWER':'PAIRED X';
+  for(let g=0;g<(cyc<8?1:2);g++)for(let i=0;i<5;i++){let u=((t*.14+i*.07+g*.5)%1),dir=g?1:-1;
+   add('sch'+g+'_'+i,180+dir*(u*300-150),40+u*300+18*S(u*6.28),8,'POP',dir*.5)}}
+ if(kind=='sniper'){let cyc=t%12,ax=[90,180,270][Math.floor(cyc/4)];phase='SNIPER ANCHOR '+(Math.floor(cyc/4)+1)+' · ESCORT BOWL';
+  add('sniper',ax,92,13,'SNIPER',.2*S(t));for(let i=0;i<6;i++){let a=.35+i*.5;
+   add('esc'+i,ax+72*C(a+1.57),92+52*S(a+1.57)+10*S(t+i),9,'ESCORT',.3*S(a))}}
+ if(kind=='convoy'){let cyc=t%18,u=cyc/18;phase=cyc<6?'CONVOY ENTERS':cyc<13?'PINCER':'CARRIER BREATH / EXIT';
+  let cx=-60+480*u;add('carrier',cx,150,26,'CARRIER',.15);add('tur1',cx-42,132,10,'TURRET');add('tur2',cx+42,132,10,'TURRET');
+  add('escL',cx-110,230+30*S(t),10,'ESCORT',.4);add('escR',cx+110,230-30*S(t),10,'ESCORT',-.4);
+  if(cyc>8&&cyc<14)add('pod',400-440*((cyc-8)/6),330,10,'POD',-.3)}
+ if(kind=='stream'){let cyc=t%14;phase=cyc<5?'STREAM RIGHT':cyc<8?'SIT · PIVOT DESCENDS':'STREAM LEFT FASTER';
+  for(let i=0;i<5;i++){let u=((t*.18+i*.2)%1);add('file'+i,cyc<8?40+u*180:320-u*220,-20+u*300,8,'POP',cyc<8?.45:-.45)}
+  add('pivot',180,cyc<5?40:cyc<8?40+55*((cyc-5)/3):95-(cyc-8)*8,18,'GUNSHIP',.3*C(t))}
+ if(kind=='flank'){let cyc=t%14;phase=cyc<10?'FLANK PATROL · DIAGONAL LANE':'PEEL BREATH';
+  add('flankL',44,150+70*S(t*.9),19,'HEAVY',.45*C(t*.9));add('flankR',316,150-70*S(t*.9),19,'HEAVY',-.45*C(t*.9));
+  for(let i=0;i<4;i++){let u=((t*.15+i*.25)%1);add('esc'+i,i%2?330-u*300:30+u*300,90+u*260,8,'POP',i%2?-.5:.5)}}
+ if(kind=='crossfire'){let cyc=t%20,u=(cyc%10)/10;phase=cyc<10?'CROSSING 1':'RETURN CROSSING · LANES SWAP';
+  add('heavyA',-30+420*u,cyc<10?105:175,21,'PINK HEAVY',.35);add('heavyB',390-420*u,cyc<10?175:105,21,'RED HEAVY',-.35);
+  add('escA',-70+420*u,150,10,'ESCORT',.3);add('escB',430-420*u,130,10,'ESCORT',-.3)}
+
+ if(kind=='finale'){let cyc=t%24;phase=['CALL lancers','ANSWER gunships','CROSS heavies','BREATH'][Math.floor(cyc/6)];
+  for(let i=0;i<4;i++){let u=((t*.16+i*.25)%1);add('pop'+i,60+i*80+24*S(t+i),-20+u*320,8,'POP',.4*S(t+i))}
+  add('heavyA',90+60*S(t*.8),120,20,'HEAVY',.35*C(t*.8));add('heavyB',270-60*S(t*.8),150,20,'HEAVY',-.35*C(t*.8))}
  return{list:E,phase};
 }
 function spawn(dt){let[name,kind,sp,iv]=P[sel.value];last+=dt;if(last<iv)return;last=0;
@@ -111,6 +140,7 @@ function spawn(dt){let[name,kind,sp,iv]=P[sel.value];last+=dt;if(last<iv)return;
   if(t%2.2<iv)for(let i=-2;i<=2;i++)emit(r.x,r.y,Math.atan2(pl.x-r.x,pl.y-r.y)+i*.1,190,1);
   if(t%18>13)for(let i=0;i<3;i++)emit(r.x,r.y,t*2+i*2.09-1.57,185,0)}
 }
+
 function drawEnemy(e){
  trails[e.id]=trails[e.id]||[];trails[e.id].push([e.x,e.y]);if(trails[e.id].length>46)trails[e.id].shift();
  x.strokeStyle='rgba(190,170,120,.35)';x.beginPath();trails[e.id].forEach((p,i)=>i?x.lineTo(p[0],p[1]):x.moveTo(p[0],p[1]));x.stroke();
