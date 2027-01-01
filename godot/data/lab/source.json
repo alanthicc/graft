@@ -1,0 +1,107 @@
+{
+  "schema": "graft.encounter",
+  "version": 1,
+  "id": "lab-source",
+  "name": "Source check",
+  "tier": 2,
+  "duration_s": 8,
+  "seed": 6,
+  "field": {
+    "w": 360,
+    "h": 640,
+    "pan": 90
+  },
+  "phase_clock": {
+    "period_s": 4,
+    "phases": [
+      {
+        "id": "fire",
+        "start_s": 0,
+        "end_s": 3
+      },
+      {
+        "id": "rest",
+        "start_s": 3,
+        "end_s": 4
+      }
+    ]
+  },
+  "groups": [
+    {
+      "id": "study",
+      "spawn": {
+        "at_s": 0
+      },
+      "members": [
+        {
+          "id": "lead",
+          "kind": "diver",
+          "hp": 55,
+          "path": {
+            "waypoints": [
+              {
+                "t": 0,
+                "x": 40,
+                "y": 80
+              },
+              {
+                "t": 1,
+                "x": 70,
+                "y": 100,
+                "ease": "smooth"
+              },
+              {
+                "t": 5,
+                "x": 250,
+                "y": 110
+              },
+              {
+                "t": 8,
+                "x": 320,
+                "y": -60
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "emitters": [
+    {
+      "id": "fan",
+      "source": {
+        "group": "study",
+        "member": "lead"
+      },
+      "offset": {
+        "x": 0,
+        "y": 12
+      },
+      "start_s": 1,
+      "period_s": 1,
+      "phases": [
+        "fire"
+      ],
+      "stop_on_source_death": true,
+      "pattern": {
+        "type": "fan",
+        "count": 3,
+        "angle_deg": 90,
+        "spread_deg": 60,
+        "speed": 100,
+        "sequence": [
+          {
+            "ammo": "thorn",
+            "compatibility": "red",
+            "look": 3
+          },
+          {
+            "ammo": "seed",
+            "compatibility": "pink",
+            "look": 0
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,102 @@
+{
+  "schema": "graft.encounter/0",
+  "id": "lab-pair",
+  "title": "PAIR STUDY",
+  "tier": 2,
+  "patterns": [],
+  "secs": 13,
+  "phases": [
+    {
+      "name": "APPROACH",
+      "t": 0
+    },
+    {
+      "name": "CROSSFIRE",
+      "t": 1.2
+    },
+    {
+      "name": "RELEASE",
+      "t": 6.4
+    }
+  ],
+  "events": [
+    {
+      "t": 0,
+      "group": "pair",
+      "spawns": [
+        {
+          "fn": "flier",
+          "dt": 0,
+          "args": [
+            {
+              "id": "left",
+              "hp": 16,
+              "path": [
+                [0, 68, -28],
+                [1, 68, 84],
+                [4, 100, 145],
+                [7, 68, 100],
+                [9, 53, -58]
+              ],
+              "emitters": [
+                {
+                  "at": 1.2,
+                  "every": 0.65,
+                  "bursts": 8,
+                  "offset": [0, 12],
+                  "angle": 1.781,
+                  "spread": 0.86,
+                  "count": 5,
+                  "speed": 96,
+                  "sequence": [
+                    "pink",
+                    "pink",
+                    "pink",
+                    "red",
+                    "pink"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "fn": "flier",
+          "dt": 0,
+          "args": [
+            {
+              "id": "right",
+              "hp": 16,
+              "path": [
+                [0, 292, -28],
+                [1, 292, 84],
+                [4, 260, 145],
+                [7, 292, 100],
+                [9, 307, -58]
+              ],
+              "emitters": [
+                {
+                  "at": 1.2,
+                  "every": 0.65,
+                  "bursts": 8,
+                  "offset": [0, 12],
+                  "angle": 1.361,
+                  "spread": 0.86,
+                  "count": 5,
+                  "speed": 96,
+                  "sequence": [
+                    "pink",
+                    "red",
+                    "pink",
+                    "pink",
+                    "pink"
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
