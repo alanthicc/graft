@@ -38,3 +38,13 @@ pilot. Never label this sample a production replacement. See the lock at
   Preserve existing generated aliases, Kagura rig, Hunter bank files,
   docs/provenance-register.md, tools/agent/export_inventory.py and gcheck.sh.
   Rights, artistic fidelity, performance and playable approval require review.
+
+## Muse authoring adapter
+
+At Muse's production-19 commit fc9e7d5c, run Muse's own tests/validator for
+the JSON structure and pass the same manifest/gunship.asset.json to
+`python tools/agent/assets/check.py --decomposition PATH` from this checkout.
+Fetch the pinned master and runtime revision first. This second check compares
+all runtime blob IDs and the working files (including registered anchors), the
+master blob and byte count, and the live PNG sheet grid for every listed pose.
+It deliberately fails on runtime drift: review and re-pin with the author.

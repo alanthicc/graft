@@ -178,12 +178,61 @@ def audit(atlas):
                 provenance="docs/provenance-register.md")
 
 
+def crosscheck(record, atlas):
+    """Join Muse's decomposition to the pinned Godot file versions without copying artwork."""
+    fields(record, "schema_version runtime_reference silhouette_lock layers components")
+    require(record["schema_version"] == "graft.asset/1", "unsupported decomposition")
+    ref = record["runtime_reference"]
+    fields(ref, "commit files")
+    require(re.fullmatch("[0-9a-f]{40}", ref["commit"]), "invalid runtime commit")
+    fields(ref["files"], "stage storm anchors art_manifest lean timeline")
+    for entry in ref["files"].values():
+        name, oid = entry.rsplit("@", 1)
+        path = Path(name)
+        require(name.startswith("godot/") and not path.is_absolute() and ".." not in path.parts
+                and re.fullmatch(r"[a-zA-Z0-9._/-]+", name)
+                and (ROOT/path).resolve().is_relative_to((ROOT/"godot").resolve()), "unsafe runtime path")
+        expected = subprocess.check_output(["git","rev-parse",ref["commit"]+":"+name],cwd=ROOT,text=True)
+        require(expected.strip()==oid, "wrong dependency blob: "+name)
+        current = subprocess.check_output(["git","hash-object","--path="+name,name],cwd=ROOT,text=True)
+        require(current.strip()==oid, "runtime drift: "+name)
+    lock=record["silhouette_lock"]
+    sha=read(ROOT/"godot/data/assets/ho-gunship-runtime-baseline.json")["source"]
+    image=source_blob(sha["commit"],sha["path"])
+    require(len(image)==lock["source_bytes"] and not lock["redesign"], "source changed")
+    oid=subprocess.check_output(["git","rev-parse",sha["commit"]+":"+sha["path"]],cwd=ROOT,text=True)
+    require(oid.strip()==lock["source_blob_sha"], "master blob mismatch")
+    count=0
+    for layer in record["layers"]:
+        if layer["kind"]!="sheet":
+            continue
+        keys=layer.get("keys", [layer.get("key")])
+        if "key_pattern" in layer:
+            keys=[layer["key_pattern"].format(pose=pose) for pose in ("","bl1_","bl2_","br1_","br2_")]
+        for key in keys:
+            item=sprite(key, atlas)
+            dims=[item["w"],item["h"]]
+            require(dims==layer["sheet_size"] and all(b>0 and a%b==0 for a,b in zip(dims,layer["cell_size"])),
+                    "bad runtime grid: "+key)
+            count+=1
+    require(count>0, "missing runtime sheets")
+    return count
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("files", nargs="*", type=Path)
     parser.add_argument("--audit", action="store_true")
+    parser.add_argument("--decomposition", type=Path, help="cross-check Muse's Gunship handoff against this checkout")
     args = parser.parse_args()
     atlas = read(ROOT/"godot/art/manifest.json")
+    if args.decomposition:
+        try:
+            count=crosscheck(read(args.decomposition), atlas)
+            print(f"Gunship decomposition: {count} sheets, pinned runtime dependencies and master verified")
+        except (KeyError, OSError, ValueError, TypeError, subprocess.CalledProcessError) as exc:
+            print(str(exc),file=sys.stderr)
+            return 1
     if args.audit:
         print(json.dumps(audit(atlas), sort_keys=True))
         if not args.files:
