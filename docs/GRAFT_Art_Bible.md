@@ -1,5 +1,5 @@
 # GRAFT — Art Bible
-Revision: 2026-12-31, art direction workshop. Creative authority: Pat.
+Revision: 2027-01-01, art direction workshop. Creative authority: Pat.
 This revision supersedes conflicting earlier art guidance, not approved assets or story canon.
 
 ## 01 Horror — locked
@@ -18,6 +18,8 @@ Structural integration is the universal Graft signature; no mandatory palette. P
 ## 04 Animation — locked
 Design in motion: travel, attack, transformation, damage and death. Mechanical weight, propulsion, inertia and recoil; integrated biological articulation. Harmony predominates, with conflict, involuntary movement and independent anatomy as contrasting expressions. Distinct movement personalities, not universal twitching. Echo Hunter's movements selectively. Telegraphs and projectile readability take precedence.
 
+Every enemy has a recognizable movement personality; animation complexity scales with screen presence, gameplay importance and artistic potential. Precision, heavy industrial effort, fluid articulation, strain and impossible motion are contrasting possibilities. Use purposeful idle motion and stillness, mechanical anticipation, weapon alignment, recoil and anatomical contraction as readable attack cues. Small enemies may have elaborate signature movements when justified.
+
 ## 05 Environments — provisional
 Preserve beauty/horror contrast, dynamic backgrounds, scale and environmental storytelling. Untouched, aftermath, localized assimilation and incomprehensible structures are exploratory possibilities. Extent of environmental Grafting awaits story development; no mandatory progression or universal fleshy landscapes.
 
@@ -34,6 +36,8 @@ Mechanical, biological, hybrid Grafted and environmental sound layers; subtle am
 Technology is an equal artistic pillar with anatomy. History informs both. Machinery must possess independent identity, functionality, beauty, complexity and credible engineering. Design the underlying machine to be interesting without assimilation; the Graft must then create something more interesting than the original. Explore utilitarian, precision aerospace, heavy industrial, experimental and legacy engineering without imposing fixed factions or manufacturers. Draw on civilian transport, orbital construction, mining, exploration, scientific and medical equipment, agriculture and communications as well as military technology. Design a technological civilization, not merely an enemy roster.
 
 Expand mechanical vocabulary: propulsion, articulated weapons, bearings, gimbals, telescoping assemblies, sensors, layered armor, thermal management, circuitry, cast and machined structures, composites and novel materials. Explore mechanical relationships and movement: independent engines, overlapping armor, deployable weapons, shifting counterweights and reconfiguring assemblies. Assimilation may preserve, enhance, replace or reinvent these relationships; metal and circuitry themselves can transform. Preserve evidence of history where appropriate: manufacturing marks, serials, repairs, retrofits, differing generations, pristine and aged finishes, and repurposed civilian equipment. Amalgamation can unite disparate histories through coherent biological engineering. These are creative possibilities, not mandatory features of every asset.
+
+Mixed technological eras are locked: grounded legacy machinery coexists with advanced aerospace and exotic technology with convincing internal logic. Distribute detail deliberately: quiet armor surfaces contrast with concentrated mechanical and anatomical focal points. Reveal concealed mechanisms and anatomy through operation, transformation and damage rather than displaying every detail at once. Engineering philosophies are not fixed story factions.
 
 ## 10 Visual quality standard — locked
 Pat's eight reference sheets shared during the 2026-12-31 workshop establish the initial minimum craftsmanship benchmark, not a ceiling or a mandatory palette or silhouette. They are visual exemplars; production canon remains governed by explicit asset approvals. The original eight sheets are archived in the [visual quality reference collection](visual-references/README.md), with full-resolution files and integrity checksums. Use relevant exemplars alongside this Bible and the specific design brief for every new art assignment. Compare output directly against them before acceptance. Preserve consistency of craftsmanship while allowing substantial design diversity: the same exceptional animation studio, not necessarily the same manufacturer.
@@ -57,10 +61,16 @@ Conventional, biological, hybrid and incomprehensible ammunition are valid. Phys
 ## 12 Damage and destruction — locked
 Hybrid expressive and selected functional damage. Small enemies die crisply; larger machines may fragment, unravel, collapse or suffer cascading failures. Selected destructible assemblies alter behavior and future fire. Preserve anatomical and mechanical identity through destruction. Debris harmless by default; never obscure live ammunition. Hunter damage cosmetic by default; preserve precise controls. See Production Manual and issue #19.
 
+Scale aftermath to encounter importance: brief distinctive deaths for small enemies, detached assemblies and damaged motion for medium enemies, cascading failures and lingering wreckage for heavy enemies, individually authored boss deaths. Mechanical, biological, energetic, structural and inexplicable destruction are valid; exceptions are encouraged when meaningful. Use authored animation, lightweight physics and pooled effects; persistent remains are harmless by default and must not compromise readability or performance.
+
 ## 13 Cinematic direction — locked
 Cinematic freedom, combat precision. Stable combat camera; dynamic framing, banking, zoom and perspective during transitions; individually authored spectacle for major events. Preserve player agency wherever possible. Use environmental motion, lighting, distant activity, scale, quiet passages and Hunter's expressive movement to create awe alongside horror. Specific High Orbit events remain exploratory.
 
+Use relative scale, layered depth, operating infrastructure, dynamic lighting and spatial continuity to make stages feel like journeys through physical locations. Environments are predominantly cinematic, with selective authored participation in combat. Clearly telegraph active hazards and preserve projectile readability. Specific events and environmental assimilation remain provisional.
+
 Retain Godot as production engine. Favor illustrated combat assets and painterly environments; selective 3D or layered rendering where it improves scale and perspective without compromising approved art. Exact architecture requires profiling and playable proof. Extend existing encounter tooling toward cinematic event sequencing, camera paths, lighting, background choreography, scripted motion and audio cues after current production foundations. No engine migration or blanket 3D conversion.
+
+Implement these additions incrementally through actual asset and encounter needs; extend existing systems rather than commissioning speculative tooling. Validate feasibility and performance in playable builds.
 
 ## Production rules — locked
 When Pat locks art, preserve exact approved art and variants. Do not restart concept exploration. Keep Hunter, existing gameplay and approved assets unless Pat directs otherwise; retain requested Gunship silhouette. Modularize for game use without redesign; maintain pivots, emitters, damage layers and movement coherence. Ask before changing approved silhouette, gameplay or visual identity. No earlier alien/virus aesthetic foundation. Separate locked, provisional, exploratory and rejected ideas. See the Production Manual for ordered implementation and approval gates.
