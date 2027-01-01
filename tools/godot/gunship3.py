@@ -17,7 +17,7 @@ def small(c, m, M, w, h):
     M = np.float32(M) * 4; al = cv2.warpAffine(m, M, (w * 4, h * 4), flags=cv2.INTER_AREA if K * 4 < 1 else cv2.INTER_LINEAR)
     k = max(1, 1 / (K * 4)); blur = lambda a: cv2.GaussianBlur(a, (0, 0), .35 * k)
     al = cv2.warpAffine(blur(m), M, (w * 4, h * 4)); rgb = cv2.warpAffine(blur(c * m[..., None]), M, (w * 4, h * 4)) / np.maximum(al, .02)[..., None]
-    S.CW, S.CH = w, h; return S.finish(rgb, al > .5)
+    S.CW, S.CH = w, h; f = S.finish(rgb, al > .5); f[..., :3] = f[..., :3] * .88; return f      # a touch under the fleet's finish: so much pale skin burns out next to the bullets
 def body():
     a = cv2.imread(os.path.join(SRC, '6-body-no-guns.png'))[..., ::-1]; i = a.astype(int)
     n = (np.abs(i - np.array([22, 21, 23])).max(2) <= 10).astype(np.uint8); n = cv2.erode(n, np.ones((5, 5), np.uint8)); _, l = cv2.connectedComponents(n, connectivity=4)

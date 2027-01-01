@@ -1546,7 +1546,7 @@ func _mg2(k: String, o: Vector2, col: int, row: int = 0, mod: Color = Color.WHIT
 func _gs3(e, org: Vector2, q: float) -> void:
 	var A := gs_at(e)
 	var ln := gs_lean(e.bk)
-	g.draw_texture_rect(g.lt("bio_gs_body" + ("_" + ln if ln != "" else "")), Rect2(org, MG2_SIZE), false, g.foe_mod * g.white_k)
+	g.draw_texture_rect(g.lt("bio_gs_body" + ("_" + ln if ln != "" else "")), Rect2(org, MG2_SIZE), false, g.hit_mod(e, true) * g.white_k)      # the soft flash: the full one bleaches the face
 	for i in 3:
 		var op := 0.0 if q < 0.0 else mg_port(q, i)
 		if op > 0.0: g.tell(mg_pt(e, A.ports[i][0], A.ports[i][1]).round(), op, 5.5 * MG_S)
@@ -1557,7 +1557,7 @@ func _gs3(e, org: Vector2, q: float) -> void:
 		var tu = e.d.tur[i]
 		if tu.dead or (tu.gone and not e.dead): continue      # its wreck keeps the guns it still had
 		var so: Array = A.sockets[i]
-		g.foe_mod = g.hit_mod(tu)      # each gun flashes on its own
+		g.foe_mod = g.hit_mod(tu, true)      # each gun flashes on its own
 		g.draw_texture_rect_region(g.lt("bio_gs_guns"), Rect2((mg_pt(e, so[0], so[1]) - Vector2(MG.gun[2], MG.gun[3])).round(), c), Rect2(Vector2(tu.d.k * c.x, 0), c), g.foe_mod * g.white_k)
 		if tu.d.ch > 0.0: g.tell(gs_muz(e, i), tu.d.ch, 5.5 * MG_S)
 	g.foe_mod = Color.WHITE
