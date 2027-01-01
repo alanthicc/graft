@@ -509,10 +509,8 @@
    "spawns": [
     {
      "dt": 0,
-     "fn": "spearRow",
-     "args": [
-      5
-     ]
+     "fn": "spearRace",
+     "args": []
     }
    ],
    "section": "THE FAMILY TOGETHER"

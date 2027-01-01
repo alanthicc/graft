@@ -18,6 +18,7 @@ var leaving := false
 var fly := 0.0
 var speed := 0.0
 var side := 0.0
+var race := 0.0                         # 1 while the three Spears race us (family/spearRace.gd): the storm tears past faster still
 
 func _init(game, vp: SubViewport) -> void:
 	g = game
@@ -56,7 +57,8 @@ func tick(dt: float) -> void:
 		return
 	leaving = st >= OUT
 	u = move_toward(u, 0.0 if leaving else 1.0, dt / (LEN_OUT if leaving else LEN_IN))
-	speed = 1150.0 * smoothstep(0.0, 0.5, u)
+	race = move_toward(race, g.bg.rush, dt / 1.5)
+	speed = 1150.0 * smoothstep(0.0, 0.5, u) * (1.0 + 0.6 * smoothstep(0.0, 1.0, race))
 	fly += speed * dt
 	side = lerpf(side, g.pan * 0.6, minf(1.0, dt * 3.0))
 
