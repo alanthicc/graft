@@ -441,7 +441,7 @@ func _turning() -> void:
 		cue([0.0, 5.0, 5.0][i], func():
 			post(func(stay):
 				var at := func(t: float) -> Vector2: return P[i] + Vector2(12.0 * sin(t * 0.9 + i), 5.0 * sin(t * 1.3))
-				return ship("bio_r4_k", Vector2(P[i].x, -110.0), at, stay, 420.0 if i == 0 else 230.0, func(e):
+				return ship(st.spear_key(), Vector2(P[i].x, -110.0), at, stay, 420.0 if i == 0 else 230.0, func(e):
 					st.every(e, "a", 1.3 if i == 0 else 2.6, 0.3 if i < 2 else 1.6, func():
 						var open: float = PI / 2.0 + 0.75 * sin(ct * 0.7 + i * 2.1)
 						ring(Vector2(e.x, e.y + 20.0), 50 if i == 0 else 40, 76.0, open, 0, open, 0.42)
@@ -489,7 +489,7 @@ func _double() -> void:
 	var t0 := ct
 	for s in [-1.0, 1.0]:
 		var at := func(t: float) -> Vector2: return Vector2(180.0 + s * (84.0 + 14.0 * sin(t * 0.5)), 140.0 + 12.0 * sin(t * 0.8))
-		post(func(stay): return ship("bio_r4_k", Vector2(180.0 + s * 84.0, -110.0), at, stay, 900.0, func(e):
+		post(func(stay): return ship(st.spear_key(), Vector2(180.0 + s * 84.0, -110.0), at, stay, 900.0, func(e):
 			var q: float = ct - t0
 			st.every(e, "m", 0.125, 0.0, func():
 				var p := Vector2(e.x, e.y + 16.0)
@@ -515,7 +515,7 @@ func _wheel() -> void:
 	var t0 := ct
 	var c := Vector2(180, 178)
 	var phi := func() -> float: return 1.15 * sin((ct - t0) * TAU / 11.0)
-	post(func(stay): return ship("bio_r4_k", Vector2(180, -110), func(_t): return c, stay, 1800.0, func(e):
+	post(func(stay): return ship(st.spear_key(), Vector2(180, -110), func(_t): return c, stay, 1800.0, func(e):
 		var q: float = ct - t0
 		if q > 8.0: st.every(e, "noose", 4.2, 0.0, func(): noose(-PI / 2.0 + (1.1 if int(q / 4.2) % 2 == 0 else -1.1)))
 		if q > 2.0:

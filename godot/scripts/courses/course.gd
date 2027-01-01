@@ -100,7 +100,7 @@ func file(n: int, gap: float, dur: float, path: Callable, o: Dictionary = {}) ->
 # a bigger ship that calls: "spear", "shell" or "pod". It flies in from a to b, sways there for stay s, fires hand(e, k) every `every` s and
 # leaves along out. Light enough to be shot down in passing
 func guest(body: String, a: Vector2, b: Vector2, stay: float, hp: float, every: float, hand: Callable, out: Vector2 = Vector2.UP):
-	var e = g.new_foe({"spear": "bio_r4_k", "pod": "bio_pod_k", "shell": "bio_r5"}[body], a.x, a.y, hp, {"spear": 600, "pod": 300, "shell": 2000}[body])
+	var e = g.new_foe({"spear": st.spear_key() if body == "spear" else "", "pod": "bio_pod_k", "shell": "bio_r5"}[body], a.x, a.y, hp, {"spear": 600, "pod": 300, "shell": 2000}[body])
 	e.big = body != "pod"
 	e.heavy = {"spear": 0.34, "pod": 0.0, "shell": 0.8}[body]
 	e.hold = 1.0 + stay

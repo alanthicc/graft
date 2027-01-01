@@ -40,7 +40,7 @@ func spawn(stage, _a: Array) -> void:
 	st.hold_timeline = true
 	st.pop_quiet = maxf(st.pop_quiet, 80.0)
 	g.bg.rush = 1.0
-	e = st.gunship(CX, {"hold": 90.0, "hp": 1900.0, "ty": TY, "mute": true, "tur_hp": 60.0})
+	e = st.gunship(CX, {"hold": 90.0, "hp": 1900.0, "ty": TY, "mute": true, "tur_hp": 60.0, "swing": 0.27})
 	rel = g.stats.releases
 	st.later(0.7, func(): g.radio.say("gunship", 3.4))
 	var base: Callable = e.upd
@@ -159,7 +159,10 @@ func sharp(x: float, y: float, a: float, spd: float):
 	if b != null: b.face = a
 	return b
 
-func gun(sd: float) -> Vector2: return Vector2(e.x + sd * 63.0, e.y + (34.0 if sd != 0.0 else 58.0))
+func gun(sd: float) -> Vector2:
+	if st.gs3 and e.key == "bio_mg":      # out of the painted gun's own mouth, or the lowest of the three ports
+		return st.gs_port(e, 2) if sd == 0.0 else st.gs_muz(e, 0 if sd < 0.0 else 1)
+	return Vector2(e.x + sd * 63.0, e.y + (34.0 if sd != 0.0 else 58.0))
 
 func due(k: String, every: float) -> bool:
 	if mt < tm.get(k, 0.35): return false

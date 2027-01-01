@@ -449,7 +449,7 @@ func _scissors() -> void:
 			if m >= 0:
 				for j in 4: _b(180.0, -12.0, PI / 2.0 + (j - 1.5 + 0.5 * (m % 2)) * 0.34, 64.0, 40)
 		if u > 15.0 and g.shots.size() > 150 and _due(a, "tide", u, 15.0, 99.0) >= 0: _tide())
-	_crew(a, "bio_r4_k", 2, 260.0, func(i, u): return Vector2(180.0 + (i * 2 - 1) * (128.0 + 12.0 * sin(u * 0.9)), 100.0 + 10.0 * sin(u * 1.3)), 0.0)
+	_crew(a, st.spear_key(), 2, 260.0, func(i, u): return Vector2(180.0 + (i * 2 - 1) * (128.0 + 12.0 * sin(u * 0.9)), 100.0 + 10.0 * sin(u * 1.3)), 0.0)
 
 # 4. dense lines cut by slanting slits. They run in, brake and crowd into one thick bank, the slits squeezed flat, then pull apart again
 func _jam() -> void:
@@ -493,7 +493,7 @@ func _mines() -> void:
 		if u > 10.0 and _due(a, "rain", u, 10.0, 0.27) >= 0:
 			for p in up:
 				_drop(p[1].x + 34.0 * sin(u * 2.2), p[1].y + 40.0, PI / 2.0, 38.0, 112.0))
-	_crew(a, "bio_r4_k", 4, 300.0, func(i, u): return Vector2([-30.0, 105.0, 255.0, 390.0][i] + 14.0 * sin(u * 0.8 + i), [120.0, 78.0, 78.0, 120.0][i]), 0.0)
+	_crew(a, st.spear_key(), 4, 300.0, func(i, u): return Vector2([-30.0, 105.0, 255.0, 390.0][i] + 14.0 * sin(u * 0.8 + i), [120.0, 78.0, 78.0, 120.0][i]), 0.0)
 
 # lays `per` more of the field each step, and says where each will go
 func _field(a: Dictionary, u: float, up: Array, cols: int, rows: int, per: int) -> void:

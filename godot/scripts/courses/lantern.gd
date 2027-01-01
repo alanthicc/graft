@@ -177,7 +177,7 @@ func _post(body: String, hp: float, t0: float, till: float, place: Callable, han
 	st.later(wait, func():
 		if done or g.t - t0 > till - 2.0: return
 		var p0: Vector2 = place.call(g.t - t0)
-		var e = g.new_foe({"spear": "bio_r4_k", "pod": "bio_pod_k", "shell": "bio_r5"}[body], p0.x, -90.0, hp, 500)
+		var e = g.new_foe({"spear": st.spear_key() if body == "spear" else "", "pod": "bio_pod_k", "shell": "bio_r5"}[body], p0.x, -90.0, hp, 500)
 		e.big = true
 		e.heavy = 0.34
 		e.d = {}
