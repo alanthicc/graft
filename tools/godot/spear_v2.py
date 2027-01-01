@@ -148,4 +148,4 @@ def main():
     json.dump(man, open(mp, 'w'), indent=1, sort_keys=True) if open(mp).read(3) == '{\n ' else json.dump(man, open(mp, 'w'), separators=(',', ':'), sort_keys=True)
     if '--preview' in sys.argv:
         s = np.vstack([r[28:184] for r in rows]); p = Image.new('RGBA', (s.shape[1], s.shape[0]), (18, 24, 44, 255)); p.alpha_composite(Image.fromarray(s)); p.resize((p.width * 2, p.height * 2), 0).save(sys.argv[sys.argv.index('--preview') + 1])
-main()
+if __name__ == "__main__": main()
