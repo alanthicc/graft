@@ -68,4 +68,5 @@ def card(v, path, right):
     for i, x0, x1 in ((1, 340, 675), (2, 680, 1016), (3, 1030, 1344)): put(v, a, x0, x1, 1., False, 3 - i if right else 3 + i, t)
 if __name__ == '__main__':
     if sys.argv[1] == 'm': military(*sys.argv[2:4])
+    elif sys.argv[3] == 'gentle': e = load(sys.argv[2]); put(sys.argv[1], e, 0, e.shape[1], 1.5, False, int(sys.argv[4]), level(sys.argv[1]))      # one step from a picture of its own
     else: card(sys.argv[1], sys.argv[2], sys.argv[3] == 'right')
