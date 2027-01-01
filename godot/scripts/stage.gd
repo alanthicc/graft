@@ -33,10 +33,13 @@ var enabled := true
 var over := false                     # the end boss has fallen: no more waves or popcorn, only queued calls
 
 var MG: Dictionary = {}
+var gs3 := false
 
 func _init(game) -> void:
 	g = game
-	var fg := FileAccess.open("res://data/gunship.json", FileAccess.READ)
+	# the Gunship Pat approved on Jan 1 (tools/godot/gunship3.py); --oldgunship flies the one before
+	gs3 = ResourceLoader.exists("res://art/bio_gs_body.png") and not OS.get_cmdline_user_args().has("--oldgunship")
+	var fg := FileAccess.open("res://data/gunship3.json" if gs3 else "res://data/gunship.json", FileAccess.READ)
 	if fg != null: MG = JSON.parse_string(fg.get_as_text())
 	var f := FileAccess.open("res://data/timeline.json", FileAccess.READ)
 	if f != null:
@@ -1539,6 +1542,30 @@ func _mg2(k: String, o: Vector2, col: int, row: int = 0, mod: Color = Color.WHIT
 	if not g.tex.has(k): return
 	g.draw_texture_rect_region(g.lt(k), Rect2(o, MG2_SIZE), Rect2(Vector2(col, row) * MG2_SIZE, MG2_SIZE), mod * g.foe_mod * g.white_k)
 
+# the approved Gunship: one painted body and two guns that turn flat on their round mounts, 5 degrees a step
+func _gs3(e, org: Vector2, q: float) -> void:
+	g.draw_texture_rect(g.lt("bio_gs_body"), Rect2(org, MG2_SIZE), false, g.foe_mod * g.white_k)
+	for i in 3:
+		var op := 0.0 if q < 0.0 else mg_port(q, i)
+		if op > 0.0: g.tell(mg_pt(e, MG.ports[i][0], MG.ports[i][1]).round(), op, 5.5 * MG_S)
+	if q >= 3.02 and q < 3.25:
+		for u in [51, 63]: g.tell(mg_pt(e, u, 150), smoothstep(3.02, 3.25, q), 4.0 * MG_S)
+	var c := Vector2(MG.gun[0], MG.gun[1])
+	for i in e.d.tur.size():
+		var tu = e.d.tur[i]
+		if tu.dead or (tu.gone and not e.dead): continue      # its wreck keeps the guns it still had
+		var so: Array = MG.sockets[i]
+		g.foe_mod = g.hit_mod(tu)      # each gun flashes on its own
+		g.draw_texture_rect_region(g.lt("bio_gs_guns"), Rect2((mg_pt(e, so[0], so[1]) - Vector2(MG.gun[2], MG.gun[3])).round(), c), Rect2(Vector2(tu.d.k * c.x, 0), c), g.foe_mod * g.white_k)
+		if tu.d.ch > 0.0: g.tell(gs_muz(e, i), tu.d.ch, 5.5 * MG_S)
+	g.foe_mod = Color.WHITE
+
+# where gun i's mouth is now
+func gs_muz(e, i: int) -> Vector2:
+	var so: Array = MG.sockets[i]
+	var mz: Array = MG.muz.s[e.d.tur[i].d.k]
+	return mg_pt(e, so[0], so[1]) + Vector2(mz[0], mz[1]) * MG_S
+
 func gunship(x: float, o: Dictionary):
 	x = spread_x(x, 110.0 * MG_S)
 	var f = g.new_foe("bio_mg", x, -110.0 * MG_S, o.get("hp", 70.0), 3000)   # 70 hp (was 46): Pat, "a few more hit points"
@@ -1617,6 +1644,9 @@ func gunship(x: float, o: Dictionary):
 				var fk := k / 4.0
 				g.glow(gp - Vector2(0, 1.0 + fk * L * (0.85 + 0.3 * sin(e.t * 31.0 + k * 1.7 + en[0]))), (6.5 - fk * 3.5) * 0.7 * MG_S, Color(1.0, 0.84, 0.63, 0.5 * (1.0 - fk * 0.6) * minf(1.0, e.d.thr)))
 		# the cloth: seven bent poses on fixed roots, picked by thrust and age
+		if gs3:
+			_gs3(e, org, q)
+			return
 		var amp := minf(1.0, 0.35 + e.d.thr * 0.5)
 		var cph: float = e.t * (3.6 + e.d.thr * 1.5)
 		# the banners hang from behind the shoulder plates (Pat, Dec 22 5:31 PM), so they go under the frame; a row per lean
@@ -1660,6 +1690,7 @@ func gunship(x: float, o: Dictionary):
 		for fl in e.d.falls:
 			var band: int = MG2_BANDS.find(int(String(fl.key).trim_prefix("bio_mg_p")) + 1)
 			if band >= 0: _mg2("bio_mg2_falls", Vector2(round(fl.x), round(fl.y)) - MG2_SIZE / 2.0, band, 0, Color(1, 1, 1, minf(1.0, fl.life * 2.5)))
+	var swing: float = o.get("swing", 0.52) if gs3 else 0.52
 	# the two turret pods: parts with their own hit points, drawn by the ship
 	for i in 2:
 		var so: Array = MG.sockets[i]
@@ -1668,7 +1699,7 @@ func gunship(x: float, o: Dictionary):
 		tu.touch = false
 		tu.draw_kind = "none"
 		tu.boxes = [Vector3(0, 0, 11 * MG_S)]
-		tu.d = {"st": "s", "k": 3, "a": PI / 2.0, "ch": 0.0, "cyc": -1}
+		tu.d = {"st": "s", "k": 6 if gs3 else 3, "a": PI / 2.0, "ch": 0.0, "cyc": -1}
 		f.d.tur.append(tu)
 		tu.upd = func(e, dt):
 			var p = e.parent
@@ -1677,9 +1708,10 @@ func gunship(x: float, o: Dictionary):
 				return
 			var sp := mg_pt(p, so[0], so[1])
 			e.x = sp.x; e.y = sp.y + 10.0 * MG_S
-			var want := clampf(g.aim(sp.x, sp.y + 20.0), PI / 2.0 - 0.52, PI / 2.0 + 0.52)
+			var want := clampf(g.aim(sp.x, sp.y + 20.0), PI / 2.0 - swing, PI / 2.0 + swing)
 			e.d.a += (want - e.d.a) * minf(1.0, dt * 3.0)
 			e.d.k = clampi(3 - int(round((e.d.a - PI / 2.0) / (PI / 18.0))), 0, 6)
+			if gs3: e.d.k = clampi(6 - int(round((e.d.a - PI / 2.0) / (PI / 36.0))), 0, 12)
 			var q := mg_phase(p)
 			var cyc := int(floor((p.tt - 0.4) / MG_CYC))
 			var a0 := 0.15 + i * 0.35
