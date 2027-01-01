@@ -30,5 +30,26 @@ Hybrid cel/illustrated foreground machinery and painterly environments; delibera
 ## 08 Sound and music — provisional
 Mechanical, biological, hybrid Grafted and environmental sound layers; subtle ambiguity and clear gameplay cues. Pat favors bright melodic progressive djent (Sithu Aye). Audition the same High Orbit section muted against Set Course for Andromeda!!!, Casiopea Galactic Funk, Danger 6:24 and LTJ Bukem Horizons. Jazz fusion, cinematic electronic, atmospheric drum and bass and hybrid approaches remain open. No final genre lock.
 
+## 09 Mechanical integrity and technological history — locked
+Technology is an equal artistic pillar with anatomy. History informs both. Machinery must possess independent identity, functionality, beauty, complexity and credible engineering. Design the underlying machine to be interesting without assimilation; the Graft must then create something more interesting than the original. Explore utilitarian, precision aerospace, heavy industrial, experimental and legacy engineering without imposing fixed factions or manufacturers. Draw on civilian transport, orbital construction, mining, exploration, scientific and medical equipment, agriculture and communications as well as military technology. Design a technological civilization, not merely an enemy roster.
+
+Expand mechanical vocabulary: propulsion, articulated weapons, bearings, gimbals, telescoping assemblies, sensors, layered armor, thermal management, circuitry, cast and machined structures, composites and novel materials. Explore mechanical relationships and movement: independent engines, overlapping armor, deployable weapons, shifting counterweights and reconfiguring assemblies. Assimilation may preserve, enhance, replace or reinvent these relationships; metal and circuitry themselves can transform. Preserve evidence of history where appropriate: manufacturing marks, serials, repairs, retrofits, differing generations, pristine and aged finishes, and repurposed civilian equipment. Amalgamation can unite disparate histories through coherent biological engineering. These are creative possibilities, not mandatory features of every asset.
+
+## 10 Visual quality standard — locked
+Pat's eight reference sheets shared during the 2026-12-31 workshop establish the initial minimum craftsmanship benchmark, not a ceiling or a mandatory palette or silhouette. They are visual exemplars; production canon remains governed by explicit asset approvals. The image files have not yet been archived in the repository. Use relevant exemplars alongside this Bible and the specific design brief for every new art assignment. Compare output directly against them before acceptance. Preserve consistency of craftsmanship while allowing substantial design diversity: the same exceptional animation studio, not necessarily the same manufacturer.
+
+Required review criteria:
+- Precise, deliberate hand-illustrated linework.
+- Convincing mechanical construction and sophisticated engineering detail.
+- Intentional anatomy, volume and structural relationships.
+- Distinct, convincing material rendering.
+- Controlled lighting, dimensional shading and consistent finish.
+- Distinctive, purposeful silhouettes readable during combat.
+- Original concepts rather than recycled anatomical arrangements or recolors.
+- Animation-ready construction and convincing movement.
+- In-game fidelity: retain the approved artistic identity and quality through sprite conversion, modularization, animation and actual gameplay review.
+
+Reject or revise work below the reference standard even if it technically follows the Bible. Review concept art and playable implementation separately; concept approval is not implementation approval. Use direct visual comparisons and Pat's approval before production acceptance. Prefer fewer excellent assets over a larger mediocre roster. Image generation is variable; reference discipline, iteration and acceptance gates are the means of maintaining quality, not a guarantee of identical output.
+
 ## Production rules — locked
 When Pat locks art, preserve exact approved art and variants. Do not restart concept exploration. Keep Hunter, existing gameplay and approved assets unless Pat directs otherwise; retain requested Gunship silhouette. Modularize for game use without redesign; maintain pivots, emitters, damage layers and movement coherence. Ask before changing approved silhouette, gameplay or visual identity. No earlier alien/virus aesthetic foundation. Separate locked, provisional, exploratory and rejected ideas. Projectile aesthetics, damage/destruction and cinematic direction remain future workshop subjects.
