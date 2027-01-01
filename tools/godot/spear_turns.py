@@ -33,13 +33,13 @@ def marks(a, x0):
         base = base * (1 - k) + col * np.clip(worn, .7, 1.15) * k
     return base
 def ship(a, x0, x1, k=1.):
-    c = a[:, x0:x1]; card = np.median(c[:40].reshape(-1, 3), 0); near = np.abs(c - card).max(2) <= 9
+    c = a[:, x0:x1]; card = np.median(c[:40].reshape(-1, 3), 0); near = np.abs(c - card).max(2) <= (9 if card.mean() > 15 else 6)
     n, lab, st, _ = cv2.connectedComponentsWithStats(near.astype(np.uint8), connectivity=4); bg = np.zeros(near.shape, bool)
     for q in range(1, n):
         x, y, w, h, s = st[q]
         if x == 0 or y == 0 or (s > 350 * k * k and y > 240 * k): bg |= lab == q      # outside, and the two windows beside the breech; the rest is shade
-    n, lab, st, _ = cv2.connectedComponentsWithStats((~bg).astype(np.uint8), connectivity=8); m = lab == 1 + np.argmax(st[1:, 4])
-    shut = cv2.morphologyEx(m.astype(np.uint8), cv2.MORPH_CLOSE, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (int(17 * k) | 1,) * 2)) > 0
+    n, lab, st, _ = cv2.connectedComponentsWithStats((~bg).astype(np.uint8), connectivity=8); m = np.isin(lab, 1 + np.nonzero(st[1:, 4] > 300 * k * k)[0])      # a side gun can be cut off by its own shade
+    shut = cv2.morphologyEx(m.astype(np.uint8), cv2.MORPH_CLOSE, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (int((17 if k == 1 else 30) * k) | 1,) * 2)) > 0
     w = slice(int(130 * k), int(240 * k)); m[w] |= shut[w]          # the black shade behind the engines is ship, not sky
     ys = np.nonzero(m.any(1))[0]; top, bot = ys[0], ys[-1] + 1
     g = np.nonzero(m[bot - 14:bot - 6].any(0))[0]; gx = (g[0] + g[-1] + 1) / 2        # the mouth of the long gun: what it turns about
