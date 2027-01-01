@@ -1544,27 +1544,47 @@ func _mg2(k: String, o: Vector2, col: int, row: int = 0, mod: Color = Color.WHIT
 
 # the approved Gunship: one painted body and two guns that turn flat on their round mounts, 5 degrees a step
 func _gs3(e, org: Vector2, q: float) -> void:
-	g.draw_texture_rect(g.lt("bio_gs_body"), Rect2(org, MG2_SIZE), false, g.foe_mod * g.white_k)
+	var A := gs_at(e)
+	var ln := gs_lean(e.bk)
+	g.draw_texture_rect(g.lt("bio_gs_body" + ("_" + ln if ln != "" else "")), Rect2(org, MG2_SIZE), false, g.foe_mod * g.white_k)
 	for i in 3:
 		var op := 0.0 if q < 0.0 else mg_port(q, i)
-		if op > 0.0: g.tell(mg_pt(e, MG.ports[i][0], MG.ports[i][1]).round(), op, 5.5 * MG_S)
+		if op > 0.0: g.tell(mg_pt(e, A.ports[i][0], A.ports[i][1]).round(), op, 5.5 * MG_S)
 	if q >= 3.02 and q < 3.25:
 		for u in [51, 63]: g.tell(mg_pt(e, u, 150), smoothstep(3.02, 3.25, q), 4.0 * MG_S)
 	var c := Vector2(MG.gun[0], MG.gun[1])
 	for i in e.d.tur.size():
 		var tu = e.d.tur[i]
 		if tu.dead or (tu.gone and not e.dead): continue      # its wreck keeps the guns it still had
-		var so: Array = MG.sockets[i]
+		var so: Array = A.sockets[i]
 		g.foe_mod = g.hit_mod(tu)      # each gun flashes on its own
 		g.draw_texture_rect_region(g.lt("bio_gs_guns"), Rect2((mg_pt(e, so[0], so[1]) - Vector2(MG.gun[2], MG.gun[3])).round(), c), Rect2(Vector2(tu.d.k * c.x, 0), c), g.foe_mod * g.white_k)
 		if tu.d.ch > 0.0: g.tell(gs_muz(e, i), tu.d.ch, 5.5 * MG_S)
 	g.foe_mod = Color.WHITE
 
-# where gun i's mouth is now
+# the painted lean shown for bank step bk ("" = level), and where its mounts, ports and engines are
+func gs_lean(bk: int) -> String:
+	for n in range(absi(bk), 0, -1):
+		var k := ("l" if bk < 0 else "r") + str(n)
+		if MG.lean.has(k): return k
+	return ""
+func gs_at(e) -> Dictionary:
+	var k := gs_lean(e.bk)
+	return MG if k == "" else MG.lean[k]
+
+# where gun i's mouth is now, and port i. They slide over with the lean in a quarter of a second, so a stroke of ink has no step in it
 func gs_muz(e, i: int) -> Vector2:
 	var so: Array = MG.sockets[i]
 	var mz: Array = MG.muz.s[e.d.tur[i].d.k]
-	return mg_pt(e, so[0], so[1]) + Vector2(mz[0], mz[1]) * MG_S
+	return mg_pt(e, so[0] + e.d.slide[i], so[1]) + Vector2(mz[0], mz[1]) * MG_S
+func gs_port(e, i: int) -> Vector2: return mg_pt(e, MG.ports[i][0] + e.d.slide[2], MG.ports[i][1])
+func _gs_slide(f) -> void:
+	f.d.slide = [0.0, 0.0, 0.0]
+	var up: Callable = f.upd
+	f.upd = func(e, dt):
+		up.call(e, dt)
+		var A := gs_at(e)
+		for i in 3: e.d.slide[i] = move_toward(e.d.slide[i], (A.ports[2][0] - MG.ports[2][0]) if i == 2 else (A.sockets[i][0] - MG.sockets[i][0]), 60.0 * dt)
 
 func gunship(x: float, o: Dictionary):
 	x = spread_x(x, 110.0 * MG_S)
@@ -1635,10 +1655,11 @@ func gunship(x: float, o: Dictionary):
 		var ch := 0.0 if q < 0.0 else mg_charge(q)
 		var org := Vector2(round(e.x), round(e.y)) - MG2_SIZE / 2.0
 		var P := "bio_mg2_" + _pose(e.bk)
-		var ld: Dictionary = {} if e.bk == 0 else LEAN.gun[_pose(e.bk).substr(1, 2)]      # how far each mount slides as it leans
+		var ld: Dictionary = {} if e.bk == 0 or gs3 else LEAN.gun[_pose(e.bk).substr(1, 2)]      # how far each mount slides as it leans
 		var sl := func(k: String, i: int) -> Vector2: return Vector2.ZERO if ld.is_empty() else Vector2(round(float(ld[k][i])), 0)
-		for en in MG.engines:
-			var gp: Vector2 = mg_pt(e, en[0], en[1]) + sl.call("engines", MG.engines.find(en))
+		var engs: Array = gs_at(e).engines if gs3 else MG.engines
+		for en in engs:
+			var gp: Vector2 = mg_pt(e, en[0], en[1]) + sl.call("engines", engs.find(en))
 			var L: float = (8.0 + e.d.thr * 14.0) * MG_S
 			for k in 5:
 				var fk := k / 4.0
@@ -1726,4 +1747,5 @@ func gunship(x: float, o: Dictionary):
 						var b := mg_pt(p, so[0], so[1]) + Vector2(mz[0], mz[1]) * MG_S
 						g.fire(b.x, b.y, g.aim(b.x, b.y), 120.0, false, 1))
 	_leans(f, 0.022, 2)
+	if gs3: _gs_slide(f)
 	return f

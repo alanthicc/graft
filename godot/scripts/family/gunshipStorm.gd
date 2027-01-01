@@ -161,7 +161,7 @@ func sharp(x: float, y: float, a: float, spd: float):
 
 func gun(sd: float) -> Vector2:
 	if st.gs3 and e.key == "bio_mg":      # out of the painted gun's own mouth, or the lowest of the three ports
-		return st.mg_pt(e, st.MG.ports[2][0], st.MG.ports[2][1]) if sd == 0.0 else st.gs_muz(e, 0 if sd < 0.0 else 1)
+		return st.gs_port(e, 2) if sd == 0.0 else st.gs_muz(e, 0 if sd < 0.0 else 1)
 	return Vector2(e.x + sd * 63.0, e.y + (34.0 if sd != 0.0 else 58.0))
 
 func due(k: String, every: float) -> bool:

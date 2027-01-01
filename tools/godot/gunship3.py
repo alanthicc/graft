@@ -24,6 +24,25 @@ def body():
     m = 1 - cv2.dilate((l == l[95, 20]).astype(np.uint8), np.ones((5, 5), np.uint8)); m[137:250, 464:540] = 1; m[137:250, 600:682] = 1; m[190:250, 540:600] = 1      # the dark grilles between the engines are ship
     _, l, st, _ = cv2.connectedComponentsWithStats(m); m = (l == 1 + np.argmax(st[1:, 4])).astype(np.float32)
     return small(a.astype(np.float32), m, [[K, 0, OX - X0 * K], [0, K, OY - Y0 * K]], W, H)
+# the painted leans (Pat's Gemini pictures, 896x1120): polygons that are ship though as dark as the page, where the mounts and
+# ports came out, and how many game pixels the frame is set over so the whole ship does not hop as it leans
+Q = 1160 / 896
+LEANS = {'r2': dict(src='from-pat-lean-left-side.png', dx=-5, sock=[(265, 337), (745, 331)], port=[(501, 437), (501, 520), (501, 607)], eng=[(288, 62), (640, 62)],
+    ship=[[(207, 137), (210, 112), (221, 88), (232, 80), (240, 68), (262, 60), (290, 56), (315, 57), (338, 63), (350, 72), (356, 95), (361, 110), (362, 125), (345, 150), (210, 150)],
+          [(558, 130), (558, 105), (571, 90), (574, 73), (595, 62), (630, 56), (670, 56), (690, 62), (700, 73), (708, 90), (715, 110), (722, 125), (733, 150), (737, 190), (735, 205), (700, 205), (560, 140)],
+          [(762, 207), (810, 240), (826, 278), (822, 305), (815, 325), (799, 365), (780, 378), (750, 300)], [(112, 356), (114, 378), (128, 396), (140, 395), (137, 360)]])}
+def lean(n, tone):
+    d = LEANS[n]; a = cv2.imread(os.path.join(SRC, d['src']))[..., ::-1]; i = cv2.GaussianBlur(a, (0, 0), 1.2).astype(int)
+    b = (i.max(2) <= 44).astype(np.uint8); b = cv2.erode(b, np.ones((3, 3), np.uint8)); _, l = cv2.connectedComponents(b, connectivity=4)      # 44: the faint ghost of the guide goes too
+    m = 1 - cv2.dilate((l == l[20, 20]).astype(np.uint8), np.ones((3, 3), np.uint8)); cut = np.zeros_like(m)
+    for p in d['ship']: cv2.fillPoly(cut, [np.array(p, np.int32)], 1)
+    top = cut.copy(); top[:] = 0
+    for p in d['ship'][:2]: x0, x1 = min(q[0] for q in p), max(q[0] for q in p); top[:110, x0 - 15:x1 + 8] = 1
+    m = np.where(top > 0, cut, m | cut).astype(np.uint8)          # round the engine bells the hand outline rules
+    m = cv2.morphologyEx(m, cv2.MORPH_OPEN, np.ones((5, 5), np.uint8)); _, l, st, _ = cv2.connectedComponentsWithStats(m); m = (l == 1 + np.argmax(st[1:, 4])).astype(np.float32)
+    f = small(a.astype(np.float32), m, [[K * Q, 0, OX - X0 * K + d['dx']], [0, K * Q, OY - Y0 * K]], W, H).astype(np.float32); on = f[..., 3] > 0
+    f[..., :3] = np.clip(f[..., :3] * (tone / f[on][:, :3].mean(0)), 0, 255); return f.astype(np.uint8)
+def luv(p, d): u, v = uv((p[0] * Q, p[1] * Q)); return [round(u + d['dx'] / 1.5, 2), v]
 POLY = [(899, 446), (901, 428), (912, 412), (928, 404), (946, 402), (964, 408), (978, 422), (985, 442), (983, 468), (974, 492), (979, 520), (992, 580), (996, 610), (1000, 632),
         (1016, 720), (1026, 738), (1044, 800), (1047, 826), (1041, 845), (1023, 857), (1003, 857), (992, 845), (988, 815), (970, 755), (970, 738), (966, 700), (950, 625), (945, 600), (923, 505), (912, 486), (904, 470)]
 def guns():
@@ -35,11 +54,12 @@ def guns():
     return out
 def uv(p): x, y = cell(p); return [round((x - W / 2) / 1.5 + 57, 2), round((y - H / 2) / 1.5 + 80, 2)]
 if __name__ == '__main__':
-    art = os.path.join(ROOT, 'art'); Image.fromarray(body()).save(os.path.join(art, 'bio_gs_body.png')); Image.fromarray(guns()).save(os.path.join(art, 'bio_gs_guns.png'))
+    art = os.path.join(ROOT, 'art'); lv = body(); tone = lv[lv[..., 3] > 0][:, :3].astype(float).mean(0); Image.fromarray(lv).save(os.path.join(art, 'bio_gs_body.png')); Image.fromarray(guns()).save(os.path.join(art, 'bio_gs_guns.png'))
     old = json.load(open(os.path.join(ROOT, 'data', 'gunship.json')))
     mz = [[round(math.sin(math.radians((k - 6) * 5)) * MUZ * K / 1.5, 2), round(math.cos(math.radians((k - 6) * 5)) * MUZ * K / 1.5, 2)] for k in range(13)]
-    old.update(sockets=[uv(p) for p in SOCK], ports=[uv(p) for p in PORT], engines=[uv(p) for p in ENG], muz={'s': mz, 'o': mz}, gun=[GW, GH, GX, GY])
+    old.update(sockets=[uv(p) for p in SOCK], ports=[uv(p) for p in PORT], engines=[uv(p) for p in ENG], muz={'s': mz, 'o': mz}, gun=[GW, GH, GX, GY], lean={n: {k: [luv(p, d) for p in d[q]] for k, q in (('sockets', 'sock'), ('ports', 'port'), ('engines', 'eng'))} for n, d in LEANS.items()})
+    for n in LEANS: Image.fromarray(lean(n, tone)).save(os.path.join(art, f'bio_gs_body_{n}.png'))
     json.dump(old, open(os.path.join(ROOT, 'data', 'gunship3.json'), 'w'), separators=(',', ':'))
     mf = os.path.join(art, 'manifest.json'); t = open(mf).read(); d = json.loads(t); z = lambda w, h: {'h': float(h), 'px': 0.0, 'py': 0.0, 'w': float(w)}
-    d['bio_gs_body'] = z(W, H); d['bio_gs_guns'] = z(GW * 13, GH); json.dump(dict(sorted(d.items())), open(mf, 'w'), separators=(',', ':'))
+    d['bio_gs_body'] = z(W, H); d.update({f'bio_gs_body_{n}': z(W, H) for n in LEANS}); d['bio_gs_guns'] = z(GW * 13, GH); json.dump(dict(sorted(d.items())), open(mf, 'w'), separators=(',', ':'))
     print({k: old[k] for k in ('sockets', 'ports', 'engines')})
