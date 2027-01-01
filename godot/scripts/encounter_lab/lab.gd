@@ -4,6 +4,13 @@ const Runner=preload("res://scripts/encounter_lab/runner.gd")
 const DEFAULT_PATH="res://data/lab/pair.json"
 static var seed_offset := 0
 static var debug_view := true
+static var palette:=0
+static var lavender:=false
+static var lens:=0
+static var backdrop:=0
+static var rings_on:=false
+static var extra_cues:=false
+var cues:=Node2D.new()
 var lab
 var observe:=false
 var break_at:=[]
@@ -23,6 +30,15 @@ func _ready():
 		if arg.begins_with("--encounter="): file_path=arg.trim_prefix("--encounter=")
 		if arg.begins_with("--seed="): flight_seed=int(arg.trim_prefix("--seed="))
 		if arg=="--lab-check": testing=true
+		if arg=="--lab-blue": palette=1
+		if arg=="--foundry":
+			file_path="res://data/lab/foundry.json"
+			if selected_file=="" and seed_offset==0: debug_view=false
+		if arg=="--lab-lavender": lavender=true
+		if arg=="--lab-cues": extra_cues=true
+		if arg=="--lab-bounds": rings_on=true
+		if arg.begins_with("--lab-lens="): lens=clampi(int(arg.get_slice("=",1)),0,3)
+		if arg.begins_with("--lab-sky="): backdrop=clampi(int(arg.get_slice("=",1)),0,3)
 		if arg=="--lab-parity":
 			testing=true
 			observe=true
@@ -62,6 +78,15 @@ func _ready():
 	g.stage.reset()
 	lab=Runner.new()
 	lab.configure(g.stage,data)
+	view.add_child(cues)
+	cues.scale=Vector2(2,2)
+	cues.draw.connect(func(): lab.foundry.draw(cues,lab.elapsed_ticks))
+	lab.foundry.background=backdrop
+	lab.foundry.frame_cues=extra_cues
+	lab.foundry.bounds=rings_on
+	lab.foundry.lavender=lavender
+	if palette>0: lab.foundry.set_palette(palette)
+	if lens>0: lab.foundry.set_lens(view,lens)
 	view.add_child(marks)
 	marks.scale=Vector2(2,2)
 	marks.draw.connect(draw_marks)
@@ -69,6 +94,10 @@ func _ready():
 	status_line.add_theme_font_size_override("font_size",18)
 	status_line.add_theme_constant_override("outline_size",6)
 	view.add_child(status_line)
+	if proof_path!="" and (proof_at<0 or roundi(proof_at*Runner.HZ)>=lab.duration):
+		printerr("LAB screenshot outside run")
+		get_tree().quit(2)
+		return
 	if testing:
 		g.set_process(false)
 		call_deferred("checks")
@@ -76,7 +105,33 @@ func _ready():
 func _input(event):
 	if not event is InputEventKey or not event.pressed or event.echo: return
 	match event.keycode:
+		KEY_F1:
+			if lab==null: return
+			lavender=not lavender
+			lab.foundry.lavender=lavender
 		KEY_F3: debug_view=not debug_view
+		KEY_F8:
+			if lab==null: return
+			palette=1-palette
+			lab.foundry.set_palette(palette)
+			g.queue_redraw()
+		KEY_F9:
+			if lab==null: return
+			lens=(lens+1)%4
+			lab.foundry.set_lens(view,lens)
+		KEY_F10:
+			if lab==null: return
+			rings_on=not rings_on
+			lab.foundry.bounds=rings_on
+		KEY_F11:
+			if lab==null: return
+			extra_cues=not extra_cues
+			lab.foundry.frame_cues=extra_cues
+		KEY_F12:
+			if lab==null: return
+			backdrop=(backdrop+1)%4
+			lab.foundry.background=backdrop
+			g.queue_redraw()
 		KEY_F4:
 			var picker=FileDialog.new()
 			picker.access=FileDialog.ACCESS_FILESYSTEM
@@ -104,11 +159,16 @@ func _input(event):
 func _process(delta):
 	if g==null or lab==null: return
 	super._process(delta)
+	cues.queue_redraw()
 	if testing: return
 	if lab.finished or g.mode=="title": g.set_process(false)
 	status_line.visible=debug_view or lab.finished or not g.is_processing()
 	status_line.text="%s  %.2f  seed %d   %d/%d   F4 load  F5 retry  F6 seed"%[
 		"END" if lab.finished else lab.phase,lab.ct,flight_seed,g.shots.size(),g.BULLET_CAP]
+	status_line.text+="\n%s    %s    %s    F8 A/B    F9 lens    F10 circles"%[
+		lab.foundry.STYLES[palette],lab.foundry.LENSES[lens],lab.foundry.BACKS[backdrop]]
+	if not lab.foundry.profiles.is_empty():
+		status_line.text+="\nF1 %s    F11 cues    F12 sky    F7 freeze"%["lavender" if lavender else "violet"]
 	marks.visible=debug_view
 	if debug_view: marks.queue_redraw()
 
@@ -150,6 +210,8 @@ func checks():
 	g.god=true
 	lab.trace_enabled=true
 	var start=Time.get_ticks_usec()
+	var signature=HashingContext.new()
+	signature.start(HashingContext.HASH_SHA256)
 	var render_us:=0
 	var pressure_samples:=0
 	var corridor:=0
@@ -195,6 +257,7 @@ func checks():
 		if proof_path!="" and i==roundi(proof_at*120.):
 			var drawing=Time.get_ticks_usec()
 			marks.hide()
+			cues.queue_redraw()
 			status_line.hide()
 			g.queue_redraw()
 			await get_tree().process_frame
@@ -213,9 +276,15 @@ func checks():
 							openings[lane]=1
 				if b.red: red+=1
 				else: pink+=1
+			if parity:
+				var sample=[i,g.pos,g.plate_count(),g.cap_shots]
+				for b in g.shots: sample.append([b.x,b.y,b.vx,b.vy,b.red,b.r])
+				signature.update(var_to_bytes(sample))
 			field_samples+=1
 			if openings.has(0): corridor+=1
 			if openings.has(1): pressure_samples+=1
+	if parity: print("LAB flight signature ",signature.finish().hex_encode())
+	print("LAB Foundry palette=",palette," resolved=",lab.foundry.split_count," children=",lab.foundry.small_count)
 	print("LAB weapon states [samples,total live red]=",red_totals," forced losses=",dropped)
 	print("LAB open row samples=",corridor,"/",field_samples," occupied samples=",pressure_samples)
 	if parity:

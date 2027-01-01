@@ -1,0 +1,384 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="generator" content="GRAFT Encounter Lab, editor core by Muse at f8685ccb"><title>GRAFT · Projectile Foundry</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;background:#0c0e14;color:#f3f1ed;font:15px/1.4 system-ui,sans-serif;color-scheme:dark;width:min(1190px,96%)}
+header,nav,.row,.bar,.fields{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header{justify-content:space-between;margin:20px 0 14px}h1{font-size:25px;letter-spacing:-.7px;margin:0}small{color:#ff9cbc;font:600 14px monospace;letter-spacing:2.4px;margin-right:18px}
+main{display:grid;grid-template-columns:minmax(0,1fr) 305px;gap:17px}
+aside,article{background:#171d26;border:1px solid #303846;border-radius:9px;padding:15px}
+button,select,input{font:inherit;color:#fff;background:#232b38;padding:7px 10px;min-width:0;border-radius:5px;border:1px solid #505668}
+button{font-weight:550;cursor:pointer}button:hover,input:focus,select:focus{border-color:#ffa7d4}button.primary{background:#f4b6d5;color:#260a28}
+input,select{width:100%}input[type=range]{accent-color:#ff95c4;padding:0}button:disabled{opacity:.5}
+aside{display:grid;gap:12px;align-content:start}label{display:grid;gap:4px;color:#c8d3df;font-size:13px}
+.row>*{flex:1}h2{font-size:16px;margin:0}p,footer{font-size:13px;color:#b9c5d2;margin:8px 0}
+figure{margin:0;flex:1;min-width:0}figcaption{font:600 13px monospace;padding-bottom:9px;color:#e7e6f1}canvas{display:block;width:100%;image-rendering:pixelated;background:#0d121c}
+.bar{margin:12px 0 5px}#seek{flex:1}output{font:14px monospace}.fields{flex-wrap:nowrap}
+#load{display:none}#msg{overflow-wrap:anywhere;color:#b1f2d4}#slots{display:flex;gap:6px;flex-wrap:wrap}#slots button{padding:6px 8px;font-size:12px;flex:1}.chosen{color:#ffaacc;border-color:#ec92b7}
+#now{height:4px;background:linear-gradient(90deg,#f68abb 0 50%,#44baff 50%)}[hidden]{display:none!important}
+footer{padding:4px 0 18px}aside p{margin:0}#edit{display:grid;gap:10px}
+@media(max-width:840px){main{display:block}aside{margin-top:10px}h1{font-size:22px}article{padding:9px}small{display:block}.fields{gap:4px}figcaption{font-size:11px}header{gap:15px}}
+</style>
+<header><h1><small>GRAFT</small>Projectile Foundry</h1><nav><button id=open>Import JSON</button><input type=file accept=".json" id=load><button id=reset>Reset</button><button class=primary id=save>Export JSON</button></nav></header>
+<main><article>
+<div class=fields><figure><figcaption>A · Native red</figcaption><canvas id=a width=720 height=1280></canvas></figure>
+<figure><figcaption>B · Electric blue</figcaption><canvas id=b width=720 height=1280></canvas></figure></div>
+<div class=bar><button id=play>Pause</button><button id=restart>Restart</button><input aria-label="Time scrubber" id=seek type=range min=0 max=32 step=.008333 value=4><output id=time></output></div>
+<div class=row><select id=bg aria-label="Backdrop"><option>Deep space</option><option>Bright dawn</option><option>Industry</option></select><select id=vision aria-label="Vision"><option>Full color</option><option>Grayscale</option><option>Deutan</option><option>Protan</option></select><button id=shape>Shape cues on</button></div>
+<p>One clock drives both views. Click the field to move the aim point. Preview shows authored trajectories against a fixed target. Flight, grafts, releases and seed reactions use the Godot build.</p>
+<div id=slots></div>
+</article>
+<aside>
+<h2 id=name>Study</h2><label>Emitter<select id=em></select></label>
+<div class=row><label>Speed (px/s)<input id=speed type=number min=1 max=2000></label><label>Period (s)<input id=period type=number step=.01 min=.02 max=600></label></div>
+<div class=row><label>Count<input id=count type=number min=1 max=64></label><label>Spread (°)<input id=spread type=number min=0 max=360 step=any></label></div>
+<div id=now></div>
+<label>Volley in sequence<select id=volley></select></label><label>Profile<select id=ammo></select></label>
+<label>Graft compatibility<select id=red><option value=pink>Pink · graftable</option><option value=red>Red / blue · hostile</option></select></label>
+<label>Native body<select id=look></select></label>
+<label>Physical family<select id=family></select></label>
+<p id=origin></p>
+<div id=edit hidden><div class=row><label>Warning (s)<input id=delay min=.65 max=3 type=number step=.05></label><label>Resolves to<select id=end><option value=pink>Pink</option><option value=red>Hostile</option></select></label></div><p id=explain></p></div>
+<p id=msg role=status></p>
+<p>One profile can serve several emitters. Export the study, press F4 in Godot, and open the saved file. A violet carrier stays hostile until resolution.</p>
+</aside></main>
+<footer>Local workshop · No upload, telemetry or install. Sketches use simplified shapes. F8 in the playable lab compares the original game textures at native scale. All trial colors and profile designs await art direction.</footer>
+<svg width="0" height="0" aria-hidden=true><defs><filter id="d"><feColorMatrix type="matrix" values=".367 .861 -.228 0 0 .280 .673 .047 0 0 -.012 .043 .969 0 0 0 0 0 1 0"/></filter><filter id="p"><feColorMatrix type="matrix" values=".152 1.053 -.205 0 0 .115 .786 .099 0 0 -.004 -.048 1.052 0 0 0 0 0 1 0"/></filter></defs></svg>
+<script>
+// GRAFT encounter lab core — shared by authoring UI (browser) and tests (node).
+// One data format for simulator + Godot runner (issue #18). No DOM, no rendering.
+// Conventions (match godot/scripts/game.gd g.fire): field 360x640, y down,
+// angle_deg 0 = right, 90 = down, increasing clockwise on screen; speed px/s.
+// Pink = graftable, red = ungraftable. Compatibility is explicit data, never
+// inferred from ammunition identity/look.
+(function (root) {
+  "use strict";
+  const COMPAT = { pink: true, red: false }; // compatibility -> graftable
+  const PATTERNS = ["fan", "ring", "stream", "aimed", "spiral"];
+  const EASES = ["linear", "smooth", "hold"];
+
+  function isNum(v) { return typeof v === "number" && isFinite(v); }
+  function memberKey(g, m) { return g + "/" + m; }
+
+  function validate(enc) {
+    const e = [];
+    const err = (p, m) => e.push(p + ": " + m);
+    if (!enc || typeof enc !== "object") return ["root: not an object"];
+    if (enc.schema !== "graft.encounter") err("schema", 'must be "graft.encounter"');
+    if (enc.version !== 1) err("version", "must be 1");
+    if (!enc.id) err("id", "required");
+    if (!isNum(enc.duration_s) || enc.duration_s <= 0) err("duration_s", "must be > 0");
+    const pc = enc.phase_clock || {};
+    if (!isNum(pc.period_s) || pc.period_s <= 0) err("phase_clock.period_s", "must be > 0");
+    const phaseIds = new Set();
+    (pc.phases || []).forEach((p, i) => {
+      if (!p.id || phaseIds.has(p.id)) err("phase_clock.phases[" + i + "].id", "missing/duplicate");
+      phaseIds.add(p.id);
+      if (!isNum(p.start_s) || !isNum(p.end_s) || p.end_s <= p.start_s)
+        err("phase_clock.phases[" + i + "]", "need 0 <= start_s < end_s");
+      else if (isNum(pc.period_s) && p.end_s > pc.period_s)
+        err("phase_clock.phases[" + i + "].end_s", "exceeds period_s");
+    });
+    const members = new Map(); // "group/member" -> member
+    const groupIds = new Set();
+    if (!Array.isArray(enc.groups) || !enc.groups.length) err("groups", "need >= 1 group");
+    (enc.groups || []).forEach((g, gi) => {
+      const gp = "groups[" + gi + "]";
+      if (!g.id || groupIds.has(g.id)) err(gp + ".id", "missing/duplicate");
+      groupIds.add(g.id);
+      if (!g.spawn || !isNum(g.spawn.at_s) || g.spawn.at_s < 0) err(gp + ".spawn.at_s", "must be >= 0");
+      if (!Array.isArray(g.members) || !g.members.length) err(gp + ".members", "need >= 1 member");
+      (g.members || []).forEach((m, mi) => {
+        const mp = gp + ".members[" + mi + "]";
+        if (!m.id) err(mp + ".id", "required");
+        const k = memberKey(g.id, m.id);
+        if (members.has(k)) err(mp + ".id", "duplicate member " + k);
+        members.set(k, m);
+        if (!m.kind) err(mp + ".kind", "required (existing enemy kind, e.g. loop/gunship)");
+        if (m.hp !== undefined && (!isNum(m.hp) || m.hp <= 0)) err(mp + ".hp", "must be > 0");
+        const wps = (m.path && m.path.waypoints) || [];
+        if (!wps.length) err(mp + ".path.waypoints", "need >= 1 waypoint");
+        let prev = -Infinity;
+        wps.forEach((w, wi) => {
+          if (!isNum(w.t) || !isNum(w.x) || !isNum(w.y)) err(mp + ".path.waypoints[" + wi + "]", "need numeric t,x,y");
+          if (isNum(w.t) && w.t < prev) err(mp + ".path.waypoints[" + wi + "].t", "waypoints must be time-ordered");
+          prev = w.t;
+          if (w.ease && !EASES.includes(w.ease)) err(mp + ".path.waypoints[" + wi + "].ease", "one of " + EASES.join("/"));
+        });
+      });
+    });
+    const emitterIds = new Set();
+    (enc.emitters || []).forEach((em, i) => {
+      const p = "emitters[" + i + "]";
+      if (!em.id || emitterIds.has(em.id)) err(p + ".id", "missing/duplicate");
+      emitterIds.add(em.id);
+      const src = em.source || {};
+      if (!members.has(memberKey(src.group, src.member)))
+        err(p + ".source", "unknown member " + memberKey(src.group, src.member));
+      if (!isNum(em.start_s) || em.start_s < 0) err(p + ".start_s", "must be >= 0 (encounter time)");
+      if (em.end_s !== undefined && em.end_s !== null && (!isNum(em.end_s) || em.end_s <= em.start_s))
+        err(p + ".end_s", "must be > start_s or null");
+      if (!isNum(em.period_s) || em.period_s <= 0) err(p + ".period_s", "must be > 0");
+      if (em.phase_offset_s !== undefined && !isNum(em.phase_offset_s)) err(p + ".phase_offset_s", "must be numeric");
+      (em.phases || []).forEach(ph => { if (!phaseIds.has(ph)) err(p + ".phases", "unknown phase " + ph); });
+      const pat = em.pattern || {};
+      if (!PATTERNS.includes(pat.type)) err(p + ".pattern.type", "one of " + PATTERNS.join("/"));
+      if (!Number.isInteger(pat.count) || pat.count < 1 || pat.count > 64) err(p + ".pattern.count", "integer 1..64");
+      if (!isNum(pat.speed) || pat.speed <= 0) err(p + ".pattern.speed", "must be > 0 px/s");
+      if (!isNum(pat.angle_deg)) err(p + ".pattern.angle_deg", "required (90 = down)");
+      const seq = pat.sequence;
+      if (!Array.isArray(seq) || !seq.length) err(p + ".pattern.sequence", "need >= 1 entry");
+      (seq || []).forEach((s, si) => {
+        const sp = p + ".pattern.sequence[" + si + "]";
+        if (!(s.compatibility in COMPAT)) err(sp + ".compatibility", 'must be "pink" or "red"');
+        // The one hard semantic rule: pink graftable, red never.
+        if (s.graftable !== undefined && s.graftable !== COMPAT[s.compatibility])
+          err(sp + ".graftable", s.compatibility + " must be graftable=" + COMPAT[s.compatibility]);
+        if (!s.ammo) err(sp + ".ammo", "required identity (independent of compatibility)");
+      });
+    });
+    return e;
+  }
+
+  function ease(u, kind) {
+    if (kind === "smooth") return u * u * (3 - 2 * u);
+    if (kind === "hold") return u < 1 ? 0 : 1;
+    return u;
+  }
+  // Member position at encounter time t (seconds since encounter start).
+  // Waypoint t is seconds since group spawn. Before spawn / after last
+  // waypoint (unless path.loop) the member holds the end position.
+  function memberPos(enc, group, member, t) {
+    const local = t - group.spawn.at_s;
+    const wps = member.path.waypoints;
+    if (local <= wps[0].t) return { x: wps[0].x, y: wps[0].y, spawned: local >= 0 };
+    const span = wps[wps.length - 1].t - wps[0].t;
+    let lt = local;
+    if (member.path.loop && span > 0) lt = wps[0].t + ((local - wps[0].t) % span);
+    for (let i = 1; i < wps.length; i++) {
+      if (lt <= wps[i].t) {
+        const a = wps[i - 1], b = wps[i];
+        const u = ease((lt - a.t) / Math.max(1e-9, b.t - a.t), b.ease);
+        return { x: a.x + (b.x - a.x) * u, y: a.y + (b.y - a.y) * u, spawned: true };
+      }
+    }
+    const last = wps[wps.length - 1];
+    return { x: last.x, y: last.y, spawned: true };
+  }
+
+  function phaseAt(enc, t) {
+    const pc = enc.phase_clock, ct = ((t % pc.period_s) + pc.period_s) % pc.period_s;
+    const ph = (pc.phases || []).find(p => ct >= p.start_s && ct < p.end_s);
+    return ph ? ph.id : null;
+  }
+
+  // Deterministic, stateless: bullets alive at time t. Scrubbing to t always
+  // yields the same field. opts: {player:{x,y}, deadAt:{"group/member":t}}
+  // Aimed shots aim at opts.player at emission time (preview approximation;
+  // Godot runner aims at the live Hunter — same data, live input).
+  function bulletsAt(enc, t, opts) {
+    opts = opts || {};
+    const player = opts.player || { x: 180, y: 545 };
+    const deadAt = opts.deadAt || {};
+    const byKey = {};
+    enc.groups.forEach(g => g.members.forEach(m => { byKey[memberKey(g.id, m.id)] = { g, m }; }));
+    const out = [];
+    for (const em of enc.emitters || []) {
+      const src = byKey[memberKey(em.source.group, em.source.member)];
+      if (!src) continue;
+      const pat = em.pattern;
+      const end = em.end_s == null ? enc.duration_s : Math.min(em.end_s, enc.duration_s);
+      const first = em.start_s + (em.phase_offset_s || 0);
+      const death = deadAt[memberKey(em.source.group, em.source.member)];
+      for (let k = 0, et = first; et <= Math.min(t, end); k++, et = first + k * em.period_s) {
+        if (em.phases && em.phases.length && !em.phases.includes(phaseAt(enc, et))) continue;
+        if (em.stop_on_source_death !== false && death !== undefined && et >= death) continue;
+        const pos = memberPos(enc, src.g, src.m, et);
+        if (!pos.spawned) continue;
+        const ex = pos.x + (em.offset ? em.offset.x || 0 : 0);
+        const ey = pos.y + (em.offset ? em.offset.y || 0 : 0);
+        const entry = pat.sequence[k % pat.sequence.length];
+        let base = pat.angle_deg + k * (pat.angle_step_deg || 0);
+        if (pat.type === "aimed") base = Math.atan2(player.y - ey, player.x - ex) * 180 / Math.PI + (pat.angle_deg - 90);
+        for (let i = 0; i < pat.count; i++) {
+          let ang = base;
+          if (pat.type === "fan" && pat.count > 1) ang = base + (i / (pat.count - 1) - 0.5) * (pat.spread_deg || 0);
+          if (pat.type === "ring") ang = base + i * 360 / pat.count;
+          if (pat.type === "stream" || pat.type === "spiral") ang = base + i * (pat.spread_deg || 0);
+          const spd = pat.speed + i * (pat.speed_step || 0);
+          const rad = ang * Math.PI / 180, age = t - et;
+          const bx = ex + Math.cos(rad) * spd * age, by = ey + Math.sin(rad) * spd * age;
+          if (bx < -60 || bx > 420 || by < -60 || by > 700) continue;
+          out.push({ x: bx, y: by, vx: Math.cos(rad) * spd, vy: Math.sin(rad) * spd,
+            compatibility: entry.compatibility, graftable: COMPAT[entry.compatibility],
+            ammo: entry.ammo, look: entry.look, emitter: em.id, emitted_s: et });
+        }
+      }
+    }
+    return out.sort((a, b) => a.emitted_s - b.emitted_s || (a.emitter < b.emitter ? -1 : 1));
+  }
+
+  const api = { validate, memberPos, phaseAt, bulletsAt, COMPAT, PATTERNS };
+  if (typeof module !== "undefined" && module.exports) module.exports = api;
+  root.GraftEncounter = api;
+})(typeof window !== "undefined" ? window : globalThis);
+</script>
+<script>
+'use strict'
+const original={"schema":"graft.encounter","version":1,"id":"projectile-foundry","name":"Projectile Foundry","tier":2,"duration_s":32,"seed":6,"field":{"w":360,"h":640,"pan":90},"phase_clock":{"period_s":32,"phases":[{"id":"IDENTITY","start_s":0,"end_s":8},{"id":"SPREAD","start_s":8,"end_s":16},{"id":"RESOLVE","start_s":16,"end_s":24},{"id":"RELEASE","start_s":24,"end_s":32}]},"groups":[{"id":"lab","spawn":{"at_s":0},"members":[{"id":"rig","kind":"diver","hp":10000,"path":{"waypoints":[{"t":0,"x":180,"y":-30},{"t":1.5,"x":180,"y":104,"ease":"smooth"},{"t":8,"x":124,"y":120,"ease":"smooth"},{"t":16,"x":236,"y":110,"ease":"smooth"},{"t":24,"x":150,"y":108,"ease":"smooth"},{"t":30,"x":180,"y":88},{"t":32,"x":180,"y":-42}]}}]}],"emitters":[{"id":"control","source":{"group":"lab","member":"rig"},"offset":{"x":0,"y":10},"start_s":1.6,"end_s":7,"period_s":0.56,"stop_on_source_death":true,"pattern":{"type":"fan","count":5,"angle_deg":90,"spread_deg":64,"speed":109,"sequence":[{"ammo":"seed","look":0,"compatibility":"pink","graftable":true},{"ammo":"thorn","look":3,"compatibility":"red","graftable":false},{"ammo":"rice","look":1,"compatibility":"pink","graftable":true},{"ammo":"lance","look":11,"compatibility":"red","graftable":false},{"ammo":"orb","look":2,"compatibility":"pink","graftable":true}]}},{"id":"threads","source":{"group":"lab","member":"rig"},"offset":{"x":0,"y":10},"start_s":8,"end_s":14,"period_s":0.43,"stop_on_source_death":true,"pattern":{"type":"fan","count":6,"angle_deg":90,"spread_deg":80,"speed":97,"sequence":[{"ammo":"rice","look":1,"compatibility":"pink","graftable":true},{"ammo":"thorn","look":3,"compatibility":"red","graftable":false},{"ammo":"seed","look":0,"compatibility":"pink","graftable":true}]}},{"id":"seeds","source":{"group":"lab","member":"rig"},"offset":{"x":0,"y":10},"start_s":14,"end_s":27,"period_s":1.68,"stop_on_source_death":true,"pattern":{"type":"fan","count":2,"angle_deg":90,"spread_deg":22,"speed":82,"sequence":[{"ammo":"bloom","look":3,"compatibility":"red","graftable":false},{"ammo":"molt","look":3,"compatibility":"red","graftable":false},{"ammo":"incubator","look":3,"compatibility":"red","graftable":false}]}},{"id":"answer","source":{"group":"lab","member":"rig"},"offset":{"x":0,"y":10},"start_s":18,"end_s":29,"period_s":0.62,"stop_on_source_death":true,"pattern":{"type":"fan","count":5,"angle_deg":90,"spread_deg":57,"speed":100,"sequence":[{"ammo":"orb","look":2,"compatibility":"pink","graftable":true},{"ammo":"thorn","look":3,"compatibility":"red","graftable":false},{"ammo":"seed","look":0,"compatibility":"pink","graftable":true}]}}],"projectile_profiles":{"seed":{"origin":"runtime game.gd / native seed","mode":"native","collision":"native","family":"biological"},"rice":{"origin":"runtime game.gd / native rice","mode":"native","collision":"native","family":"conventional"},"orb":{"origin":"runtime game.gd / native orb","mode":"native","collision":"native","family":"conventional"},"thorn":{"origin":"runtime game.gd / native thorn","mode":"native","collision":"native","family":"biological"},"lance":{"origin":"runtime game.gd / native lance","mode":"native","collision":"native","family":"conventional"},"bloom":{"origin":"issue #18, ephemeral geometric telegraph experiment","mode":"articulated","collision":"native","reaction":{"kind":"bloom","after_s":1.3,"result":"pink"},"family":"hybrid"},"molt":{"origin":"issue #18, ephemeral geometric telegraph experiment","mode":"articulated","collision":"native","reaction":{"kind":"molt","after_s":1.25,"result":"red"},"family":"hybrid"},"incubator":{"origin":"issue #18, ephemeral geometric telegraph experiment","mode":"articulated","collision":"native","reaction":{"kind":"incubator","after_s":1.8,"result":"pink"},"family":"hybrid"}}}, core=window.GraftEncounter, get=id=>document.getElementById(id)
+const catalog=original.projectile_profiles, names=Object.keys(catalog), modes=names.slice(-3)
+const textureIds=[[0,1,2],[3,11,30]], labels=[['Seed','Rice','Orb'],['Thorn','Lance','Linked blade']]
+let run,sec=4,play=true,last=0,signs=true,aim={x:180,y:545}
+const emit=()=>run.emitters[+get('em').value], item=()=>emit().pattern.sequence[+get('volley').value]
+const profile=()=>run.projectile_profiles[item().ammo]
+function select(id,items,value){get(id).replaceChildren(...items.map(([x,y])=>new Option(y,x)));get(id).value=value}
+function message(s,bad=false){get('msg').textContent=s;get('msg').style.color=bad?'#ffb295':'#b1f2d4'}
+function check(){
+  let errors=core.validate(run)
+  if(run.emitters.reduce((n,e)=>n+e.pattern.count*(1+run.duration_s/e.period_s),0)>200000)errors.push('Lower the shot budget')
+  get('save').disabled=!!errors.length;message(errors[0]||'Ready · '+run.duration_s+' seconds',!!errors.length)
+}
+function populate(){
+ let s=item(),p=profile(),q=p.reaction,r=+(s.compatibility==='red')
+ select('ammo',Object.keys(run.projectile_profiles).map(k=>[k,k]),s.ammo)
+ get('red').value=s.compatibility;get('red').disabled=!!q
+ select('look',textureIds[r].map((x,i)=>[x,labels[r][i]]),s.look??textureIds[r][0])
+ get('look').disabled=!!q
+ select('family',Array.from(new Set(Object.values(catalog).map(m=>m.family).concat([p.family,'incomprehensible']))).map(x=>[x,x]),p.family)
+ get('origin').textContent=p.origin;get('edit').hidden=!q
+ if(q){
+    get('delay').min=q.kind===modes[2]?1.5:.65;get('delay').value=q.after_s;get('end').value=q.result
+    get('explain').textContent=['A three-way split.','One new round inherits the flight direction.','Two timed emissions before the carrier resolves.'][modes.indexOf(q.kind)]
+ }
+ for(const b of get('slots').children)b.classList.toggle('chosen',s.ammo===b.dataset.key)
+ check()
+}
+function emitter(slot=0){
+ let e=emit(),p=e.pattern
+ get('speed').value=p.speed;get('period').value=e.period_s;get('spread').value=p.spread_deg||0;get('count').value=p.count
+ select('volley',p.sequence.map((s,i)=>[i,(i+1)+' · '+s.ammo]),slot)
+ populate()
+}
+function intake(d){
+ if(!d||!Array.isArray(d.emitters)||!Array.isArray(d.groups))throw Error("Import a v1 encounter")
+ let errors=core.validate(d)
+ if(errors.length||!d.emitters?.length)throw Error(errors[0]||'Missing emitters')
+ if(!Number.isFinite(d.duration_s)||d.duration_s>600||d.emitters.reduce((n,e)=>n+e.pattern.count*(1+d.duration_s/e.period_s),0)>200000)throw Error('Preview limit exceeded')
+ d.projectile_profiles??={}
+ let lib=d.projectile_profiles
+ if(typeof lib!=='object'||Array.isArray(lib))throw Error('Bad catalogue')
+ for(const e of d.emitters)for(const s of e.pattern.sequence){
+   if(typeof s.ammo!=='string'||!s.ammo||['__proto__','constructor','prototype'].includes(s.ammo))throw Error('Invalid ammo')
+   if(!Object.hasOwn(lib,s.ammo))lib[s.ammo]={origin:'Encounter import',mode:'native',collision:'native',family:'conventional'}
+   if(lib[s.ammo]?.reaction&&s.compatibility!=='red')throw Error('Seed must start hostile')
+ }
+ if(Object.keys(lib).length>32)throw Error('Use at most 32 profiles')
+ for(const p of Object.values(lib)){
+   if(!p||!p.origin||p.collision&&p.collision!=='native')throw Error('Bad origin or collision')
+   if(p.reaction&&(!modes.includes(p.reaction.kind)||!['red','pink'].includes(p.reaction.result)||!(p.reaction.after_s>=.65&&p.reaction.after_s<=3)))throw Error('Bad reaction')
+ }
+ run=d;sec=Math.min(4,d.duration_s/2);get('seek').max=d.duration_s;get('name').textContent=d.name||d.id
+ select('em',d.emitters.map((x,i)=>[i,x.id]),0)
+ get('slots').replaceChildren()
+ for(const k of Object.keys(lib)){
+   let b=document.createElement('button');b.dataset.key=k;b.textContent=k
+   b.onclick=()=>{
+     let i=run.emitters.findIndex(e=>e.pattern.sequence.some(a=>a.ammo===k))
+     if(i<0){get('ammo').value=k;get('ammo').onchange();return}
+     get('em').value=i;let j=emit().pattern.sequence.findIndex(s=>s.ammo===k)
+     emitter(j);sec=Math.min(run.duration_s,emit().start_s+j*emit().period_s+.8)
+   }
+   get('slots').append(b)
+ }
+ emitter()
+}
+function role(c){Object.assign(item(),{compatibility:c,graftable:c==='pink',look:c==='pink'?0:3})}
+get('em').onchange=()=>{emitter();sec=Math.min(run.duration_s,emit().start_s+.75)}
+get('volley').onchange=populate
+get('ammo').onchange=()=>{
+ let key=get('ammo').value;item().ammo=key
+ let stock=original.emitters.flatMap(e=>e.pattern.sequence).find(s=>s.ammo===key)
+ if(profile().reaction)role('red')
+ else if(stock){role(stock.compatibility);item().look=stock.look}
+ emitter(get('volley').value)
+}
+get('family').onchange=()=>{profile().family=get('family').value;check()}
+get('red').onchange=()=>{role(get('red').value);populate()}
+get('look').onchange=()=>{item().look=+get('look').value;check()}
+get('end').onchange=()=>{profile().reaction.result=get('end').value;check()}
+get('delay').onchange=()=>{let x=get('delay');if(x.value&&x.checkValidity())profile().reaction.after_s=+x.value;populate()}
+for(const [id,k] of Object.entries({speed:'speed',spread:'spread_deg',period:'period_s',count:'count'})){
+ get(id).onchange=()=>{
+   let field=get(id),obj=id==='period'?emit():emit().pattern,old=obj[k]
+   if(!field.value||!field.checkValidity()){emitter();return}
+   obj[k]=+field.value;check()
+   if(get('save').disabled){obj[k]=old;emitter();message('Value outside the flight limits',true)}
+ }
+}
+get('save').onclick=()=>{
+ if(get('save').disabled)return
+ let a=document.createElement('a');a.download='Foundry-flight.json'
+ a.href=URL.createObjectURL(new Blob([JSON.stringify(run,null,2)],{type:'application/json'}))
+ a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)
+}
+get('open').onclick=()=>get('load').click()
+get('load').onchange=async()=>{
+ try{let f=get('load').files[0];if(!f||f.size>2097152)throw Error('Choose JSON below 2 MiB');intake(JSON.parse(await f.text()))}
+ catch(e){message(e.message,true)}
+ get('load').value=''
+}
+function toggle(){play=!play;get('play').textContent=play?'Pause':'Play'}
+get('play').onclick=toggle;get('restart').onclick=()=>{sec=0;if(!play)toggle()}
+get('reset').onclick=()=>intake(structuredClone(original))
+get('seek').oninput=()=>{if(play)toggle();sec=+get('seek').value}
+get('shape').onclick=()=>{signs=!signs;get('shape').textContent='Shape cues '+(signs?'on':'off')}
+const fields=['a','b'].map(id=>get(id).getContext('2d'))
+for(const ctx of fields)ctx.canvas.onpointerdown=e=>{let b=ctx.canvas.getBoundingClientRect();aim={x:(e.clientX-b.left)*360/b.width,y:(e.clientY-b.top)*640/b.height}}
+function body(c,x,y,red,b,dir,look){
+ c.save();c.translate(x,y);c.rotate(dir);c.beginPath()
+ if(red){let k=look===11?2:1;c.moveTo(7*k,0);c.lineTo(-4*k,-4);c.lineTo(-1,0);c.lineTo(-4*k,4);c.closePath()}
+ else c.ellipse(0,0,look?6:3.8,look===1?2.7:look===2?6:3.8,0,0,Math.PI*2)
+ c.strokeStyle='#1a1022';c.lineWidth=2.4;c.stroke();c.fillStyle=red?(b?'#32b3ff':'#ff3547'):'#ff73bc';c.fill()
+ if(signs){c.strokeStyle='white';c.lineWidth=.7;c.stroke()}
+ c.fillStyle='white';c.fillRect(-.6,-1,2,2);c.restore()
+}
+function projectile(c,q,b){
+ let age=sec-q.emitted_s,p=run.projectile_profiles[q.ammo]?.reaction,dir=Math.atan2(q.vy,q.vx)
+ if(!p){body(c,q.x,q.y,q.compatibility==='red',b,dir,q.look);return}
+ let mode=modes.indexOf(p.kind),extra=Math.floor((age-p.after_s)*2)
+ function child(t,a,red){
+  let d=Math.hypot(q.vx,q.vy)*(age-t)
+  body(c,q.x-q.vx*(age-t)+Math.cos(a)*d,q.y-q.vy*(age-t)+Math.sin(a)*d,red,b,a,red?3:0)
+ }
+ if(mode===2&&extra>=0){child(p.after_s,dir-.38,false);if(extra>=1)child(p.after_s+.5,dir+.38,true)}
+ if(age>=p.after_s&&(mode!==2||extra>=2)){
+  let n=mode===0?3:1
+  for(let j=0;j<n;j++)child(p.after_s+(mode===2?1:0),dir+.42*(j-(n-1)*.5),p.result==='red')
+  return
+ }
+ if(mode===2&&extra>=0)age-=.5*(extra+1)
+ c.save();c.translate(q.x,q.y);c.fillStyle='#251241';c.beginPath();c.arc(0,0,6,0,7);c.fill()
+ c.strokeStyle=b?'#c3afff':'#913fff';c.lineWidth=2
+ let n=[3,4,6][mode]
+ for(let i=0;i<n;i++){c.rotate(Math.PI*2/n);c.beginPath();c.moveTo(2,0);c.lineTo(7,0);c.stroke()}
+ c.strokeStyle='#f9eeff';c.lineWidth=.9;c.beginPath();c.arc(0,0,6,-1.57,6.283*age/p.after_s-1.57);c.stroke()
+ c.fillStyle='#ead2ff';c.fillRect(-2,-2,4,4);c.fillStyle='#250d48';c.fillRect(-.7,p.result==='red'?-2:-.6,1.4,p.result==='red'?4:1.2);c.restore()
+}
+function frame(t){
+ if(play)sec=(sec+Math.min((t-last)*.001,.06))%run.duration_s
+ last=t;get('time').value=sec.toFixed(2)+' s';get('seek').value=sec
+ const list=core.bulletsAt(run,sec,{player:aim}),sky=get('bg').selectedIndex
+ for(const [i,c] of fields.entries()){
+  c.setTransform(2,0,0,2,0,0);c.fillStyle=['#090b16','#b8ab9c','#3b4b53'][sky];c.fillRect(0,0,360,640)
+  c.fillStyle=sky===1?'#ffffe37a':'#c3dbef40'
+  for(let j=0;j<111;j++)c.fillRect(j*131%360,(j*87+sec*23)%640,sky===2?36:1,sky===2?3:1)
+  for(const q of list)projectile(c,q,i)
+  c.strokeStyle='#fff';c.lineWidth=1;c.beginPath();c.arc(aim.x,aim.y,6,0,7);c.stroke()
+  c.fillStyle=sky===1?'#10131d':'white';c.font='11px monospace';c.fillText(core.phaseAt(run,sec)||'REST',7,17)
+  c.canvas.style.filter=['none','grayscale(1)','url(#d)','url(#p)'][get('vision').selectedIndex]
+ }
+ requestAnimationFrame(frame)
+}
+intake(structuredClone(original));requestAnimationFrame(frame)
+</script></html>

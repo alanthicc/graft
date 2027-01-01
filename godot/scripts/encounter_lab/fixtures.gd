@@ -101,5 +101,48 @@ func run(game):
 	var invalid=d.duplicate(true)
 	invalid.events[0].spawns[0].args[0].emitters[0].sequence=["green"]
 	expect(Runner.validate(invalid)!="","unknown compatibility")
+	var study=JSON.parse_string(FileAccess.get_file_as_string("res://data/lab/foundry.json"))
+	expect(Runner.validate(study)=="","Foundry sample")
+	var entry=study.emitters[2].pattern.sequence[0]
+	entry.compatibility="pink"
+	entry.graftable=true
+	entry.look=0
+	expect(Runner.validate(study)!="","never steal a graftable shot")
+	var lab_gates=fresh(game,d).foundry
+	var red_tip=game.fire(130.,100.,.6,100.,true,3)
+	var pink_seed=game.fire(138.,100.,.6,100.,false,0)
+	var native_atlas=game.sheet
+	var before=[red_tip.vx,red_tip.vy,red_tip.red,red_tip.r,pink_seed.red]
+	lab_gates.set_palette(1)
+	expect(game.sheet!=native_atlas and before==[red_tip.vx,red_tip.vy,red_tip.red,red_tip.r,pink_seed.red],"live palette is visual only")
+	lab_gates.set_palette(0)
+	expect(game.sheet==native_atlas or native_atlas==null,"return to A")
+	for kind in ["molt","bloom","incubator"]:
+		var r=fresh(game,d)
+		r.foundry.profiles={"test":{"mode":"articulated","reaction":{"kind":kind,"result":"pink","after_s":1.5}}}
+		var b=game.fire(172.,100.,1.5,90.,true,3)
+		r.foundry.track(b,"test",0)
+		r.foundry.step(179)
+		expect(game.shots.size()==1 and game.shots.has(b) and b.red,"warning "+kind)
+		for tick in [180,240,300]: r.foundry.step(tick)
+		expect(not game.shots.has(b) and game.shots.size()==(1 if kind=="molt" else 3),"resolution "+kind)
+		expect(not game.shots.back().red and r.foundry.pending.is_empty(),"final compatibility "+kind)
+	var cancelled=fresh(game,d)
+	cancelled.foundry.profiles=study.projectile_profiles
+	var carrier=game.fire(174.,90.,1.5,90.,true,3)
+	cancelled.foundry.track(carrier,"bloom",0)
+	game.shots.clear()
+	cancelled.foundry.step(300)
+	expect(game.shots.is_empty() and cancelled.foundry.pending.is_empty(),"cleared source cannot transform")
+	for compatibility in ["red","pink"]:
+		var sample=fresh(game,d)
+		var device=sample.foundry
+		device.profiles=study.projectile_profiles.duplicate(true)
+		device.profiles.molt.reaction.result=compatibility
+		var raw=game.fire(162.,98.,1.5,95.,true,3)
+		device.track(raw,"molt",0)
+		for tick in 400: device.step(tick)
+		expect(game.shots.size()==1 and game.shots.front().red==(compatibility=="red"),"one fresh result "+compatibility)
+		expect(raw.red,"former carrier retained its identity")
 	print("LAB fixtures=",checks," failures=",failed)
 	return failed.is_empty()

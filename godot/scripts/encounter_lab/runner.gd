@@ -1,5 +1,7 @@
 extends "res://scripts/courses/course.gd"
 # Time is the game clock. Never schedule free-floating callbacks for named sources.
+const Foundry=preload("res://scripts/encounter_lab/foundry.gd")
+var foundry=Foundry.new()
 const Editor=preload("res://scripts/encounter_lab/editor_v1.gd")
 var clock:Dictionary={}
 const HZ := 120
@@ -55,7 +57,7 @@ static func validate(data) -> String:
 	if data is Dictionary and data.get("schema")=="graft.encounter":
 		return Editor.validate(data)
 	if not data is Dictionary or data.get("version",0)!=0 or data.get("schema")!="graft.encounter/0":
-		return "Expected graft.encounter/0"
+		return "Expected graft.encounter/0 or editor v1"
 	if not data.get("id") is String or data.id.is_empty() or not data.get("title") is String or not number(data.get("secs"),.1,600):
 		return "Expected id, title, secs"
 	if not data.get("events") is Array or data.events.is_empty() or not data.get("phases",[]) is Array:
@@ -107,6 +109,7 @@ func schedule(time:float, payload:Dictionary):
 func configure(stage, data:Dictionary):
 	st=stage
 	g=stage.g
+	foundry.bind(g,data.get("projectile_profiles",{}))
 	if data.get("schema")=="graft.encounter":
 		Editor.compile_events(self,data)
 	else:
@@ -170,6 +173,7 @@ func burst(event):
 
 func tick(_dt:float):
 	if finished: return
+	foundry.step(elapsed_ticks)
 	ct=elapsed_ticks/float(HZ)
 	st.stage_t=ct
 	if not clock.is_empty():
@@ -189,3 +193,6 @@ func tick(_dt:float):
 		else: burst(e)
 	elapsed_ticks+=1
 	finished=elapsed_ticks>=duration
+
+func draw_back() -> void:
+	foundry.draw_back()

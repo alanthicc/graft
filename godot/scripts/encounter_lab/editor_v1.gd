@@ -83,7 +83,7 @@ static func validate(d) -> String:
 				return "Look outside native palette"
 		budget+=p.count*(1.+d.duration_s/e.period_s)
 		if budget>200000: return "Emission budget exceeds preview limit"
-	return ""
+	return preload("res://scripts/encounter_lab/foundry.gd").validate(d)
 
 static func phase_at(clock, seconds:float):
 	var t=fposmod(seconds,clock.period_s)
@@ -169,6 +169,7 @@ static func emit(r,event):
 			"stream","spiral": a+=deg_to_rad(i*p.get("spread_deg",0.))
 		var speed=p.speed+i*p.get("speed_step",0.)
 		var shot=r.g.fire(xy.x,xy.y,a,speed,red,int(item.get("look",3 if red else 0)))
+		r.foundry.track(shot,item.ammo,r.elapsed_ticks)
 		if shot==null: r.rejected+=1
 		else: r.emitted+=1
 		if r.trace_enabled:
