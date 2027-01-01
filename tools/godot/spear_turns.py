@@ -63,9 +63,9 @@ def military(card, gentle):
     for i, p, q, x0, x1, k in ((4, e, marks(e, None), 0, e.shape[1], 1.5), (5, a, b, 680, 1000, 1.), (6, a, b, 1030, 1330, 1.)):
         put('m', p, x0, x1, k, False, i, t); put('m', q, x0, x1, k, True, 6 - i, t)
 def card(v, path, right):
-    """A (a) and B (b) twist, so each way has a card of its own: level, 14, 27, 40. right: the right flank shows (k2 to k0)"""
+    """A (a) and B (b) twist, so each way has a card of its own: level, 14, 27, 40 (B's without the level one). right: the right flank shows (k2 to k0)"""
     a = load(path); t = level(v)
-    for i, x0, x1 in ((1, 340, 675), (2, 680, 1016), (3, 1030, 1344)): put(v, a, x0, x1, 1., False, 3 - i if right else 3 + i, t)
+    for i, x0, x1 in ((1, 20, 440), (2, 460, 880), (3, 920, 1300)) if v == 'b' else ((1, 340, 675), (2, 680, 1016), (3, 1030, 1344)): put(v, a, x0, x1, 1., False, 3 - i if right else 3 + i, t)
 if __name__ == '__main__':
     if sys.argv[1] == 'm': military(*sys.argv[2:4])
     elif sys.argv[3] == 'gentle': e = load(sys.argv[2]); put(sys.argv[1], e, 0, e.shape[1], 1.5, False, int(sys.argv[4]), level(sys.argv[1]))      # one step from a picture of its own
