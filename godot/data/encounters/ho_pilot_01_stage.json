@@ -1,0 +1,237 @@
+{
+ "schema": "graft.encounter/0",
+ "id": "ho-pilot-01-stage",
+ "title": "THE FENCE, IN THE STREAM",
+ "tier": 3,
+ "patterns": [
+  "PAT-002",
+  "PAT-004"
+ ],
+ "units": "seconds; x and y in art px, field 360 x 640, origin top left; angles in radians, PI/2 points down",
+ "secs": 27.0,
+ "phases": [
+  {
+   "name": "OPENING",
+   "t": 0.0
+  },
+  {
+   "name": "GUNSHIP",
+   "t": 5.5
+  },
+  {
+   "name": "AFTER",
+   "t": 20.5
+  }
+ ],
+ "events": [
+  {
+   "t": 0,
+   "group": "waves",
+   "spawns": [
+    {
+     "dt": 0.0,
+     "fn": "diverV",
+     "args": [
+      180,
+      5,
+      1
+     ]
+    }
+   ]
+  },
+  {
+   "t": 1.6,
+   "group": "waves",
+   "spawns": [
+    {
+     "dt": 0.0,
+     "fn": "sweepLine",
+     "args": [
+      -1,
+      6,
+      140
+     ]
+    }
+   ]
+  },
+  {
+   "t": 2.8,
+   "group": "feeders",
+   "spawns": [
+    {
+     "dt": 0.0,
+     "fn": "feederPair",
+     "args": [
+      {
+       "n": 3,
+       "y": 96,
+       "x0": 40,
+       "x1": 150,
+       "period": 4.0,
+       "secs": 4.6,
+       "turn": 0.7,
+       "gap": 0.11,
+       "speed": 96,
+       "hp": 16
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "t": 5.5,
+   "group": "gunship",
+   "spawns": [
+    {
+     "dt": 0.0,
+     "fn": "fenceGunship",
+     "args": [
+      {
+       "x": 180,
+       "y": 118,
+       "hold": 15.0,
+       "hp": 600,
+       "gun_hp": 42,
+       "sway": 26,
+       "write": 3.6,
+       "rest": 1.5,
+       "gap": 0.15,
+       "file": 6,
+       "door": 6,
+       "red_speed": 104,
+       "loose_file": 11,
+       "loose_door": 6,
+       "sweep": 0.42,
+       "sweep_secs": 4.0,
+       "stun": 1.2,
+       "knock": 34,
+       "sag": 16,
+       "lean": 0.13,
+       "breathe": 0.11,
+       "breathe_secs": 3.4,
+       "arms_one": 3,
+       "arms_none": 5,
+       "wheel_speed": 76,
+       "wheel_turn": 0.75,
+       "wheel_every": 0.12,
+       "ring": 16,
+       "ring_speed": 72,
+       "bare_every": 1.5
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "t": 7.5,
+   "group": "waves",
+   "spawns": [
+    {
+     "dt": 0.0,
+     "fn": "podForm",
+     "args": [
+      "left",
+      5
+     ]
+    }
+   ]
+  },
+  {
+   "t": 10.0,
+   "group": "feeders",
+   "spawns": [
+    {
+     "dt": 0.0,
+     "fn": "feederPair",
+     "args": [
+      {
+       "n": 3,
+       "y": 176,
+       "x0": 24,
+       "x1": 76,
+       "period": 3.6,
+       "secs": 5.0,
+       "turn": 0.7,
+       "gap": 0.11,
+       "speed": 92,
+       "hp": 16
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "t": 12.5,
+   "group": "waves",
+   "spawns": [
+    {
+     "dt": 0.0,
+     "fn": "sweepLine",
+     "args": [
+      1,
+      6,
+      230
+     ]
+    }
+   ]
+  },
+  {
+   "t": 15.0,
+   "group": "waves",
+   "spawns": [
+    {
+     "dt": 0.0,
+     "fn": "podForm",
+     "args": [
+      "right",
+      5
+     ]
+    }
+   ]
+  },
+  {
+   "t": 17.5,
+   "group": "waves",
+   "spawns": [
+    {
+     "dt": 0.0,
+     "fn": "fighterSnake",
+     "args": [
+      "left",
+      6
+     ]
+    }
+   ]
+  },
+  {
+   "t": 20.0,
+   "group": "waves",
+   "spawns": [
+    {
+     "dt": 0.0,
+     "fn": "diverV",
+     "args": [
+      120,
+      4,
+      1
+     ]
+    }
+   ]
+  },
+  {
+   "t": 21.5,
+   "group": "waves",
+   "spawns": [
+    {
+     "dt": 0.0,
+     "fn": "sweepLine",
+     "args": [
+      -1,
+      6,
+      140
+     ]
+    }
+   ]
+  }
+ ]
+}
