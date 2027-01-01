@@ -72,5 +72,15 @@ Retain Godot as production engine. Favor illustrated combat assets and painterly
 
 Implement these additions incrementally through actual asset and encounter needs; extend existing systems rather than commissioning speculative tooling. Validate feasibility and performance in playable builds.
 
+## 14 Combat effects and lighting — locked
+Use handcrafted illustrated effects to establish visual identity, supported by shaders, particles and procedural animation for responsive motion, variation and illumination. Conventional, biological, Grafted and incomprehensible effects have distinct physical identities. Differentiate propulsion signatures, energy discharge, material-specific impacts, charging and release. Effects communicate gameplay and never obscure hostile ammunition. Avoid indiscriminate bloom, generic particles and interchangeable explosions.
+
+Use art-directed hybrid lighting: preserve approved illustrated shading, selectively enhance it with emissive layers, directional and reflected light, localized illumination, material responses and environmental shadows. Real-time lighting must enhance, never flatten or overpower, the illustration. Atmospheric phenomena must suit the location. Demonstrate the approach with Hunter in High Orbit before requiring sophisticated lighting across the roster; implementation remains subject to playable fidelity and performance validation.
+
+## 15 Visual storytelling and rhythm — locked
+Layer immediate atmosphere, recognizable visual relationships and deeper implications for attentive players. Manufacturing marks, damage, infrastructure, recurring anatomical relationships, Hunter echoes and environmental activity can suggest history and mystery. Do not independently establish narrative answers or contradict Pat's script.
+
+Compose visual rhythm through restraint, anticipation, intensity, revelation and release. Contrast ordinary machinery with impossible engineering, quiet space with monumental structures, precise movement with disturbing articulation, concentrated effects with extraordinary spectacle. Aim for memorable signature moments in each stage, not necessarily bosses or combat events. Concentrate production effort where it creates meaningful impact. These principles do not authorize new story events or changes to approved assets.
+
 ## Production rules — locked
 When Pat locks art, preserve exact approved art and variants. Do not restart concept exploration. Keep Hunter, existing gameplay and approved assets unless Pat directs otherwise; retain requested Gunship silhouette. Modularize for game use without redesign; maintain pivots, emitters, damage layers and movement coherence. Ask before changing approved silhouette, gameplay or visual identity. No earlier alien/virus aesthetic foundation. Separate locked, provisional, exploratory and rejected ideas. See the Production Manual for ordered implementation and approval gates.
