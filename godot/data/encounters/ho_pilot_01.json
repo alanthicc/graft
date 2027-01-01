@@ -1,0 +1,28 @@
+{
+  "schema": "graft.encounter/0",
+  "id": "ho-pilot-01",
+  "title": "THE FENCE",
+  "tier": 3,
+  "patterns": ["PAT-002", "PAT-004"],
+  "units": "seconds; x and y in art px, field 360 x 640, origin top left; angles in radians, PI/2 points down",
+  "secs": 41.0,
+  "phases": [
+    {"name": "OPENING", "t": 0.0},
+    {"name": "FEEDERS", "t": 4.6},
+    {"name": "THE FENCE", "t": 10.0}
+  ],
+  "events": [
+    {"t": 0.0, "group": "opening", "spawns": [{"dt": 0.0, "fn": "diverV", "args": [180, 5, 1]}]},
+    {"t": 2.2, "group": "opening", "spawns": [{"dt": 0.0, "fn": "sweepLine", "args": [-1, 6, 140]}]},
+    {"t": 4.6, "group": "feeders", "spawns": [{"dt": 0.0, "fn": "feederPair", "args": [
+      {"n": 3, "y": 96, "x0": 40, "x1": 150, "period": 4.0, "secs": 6.4, "turn": 0.7, "gap": 0.11, "speed": 96, "hp": 16}]}]},
+    {"t": 10.0, "group": "fence", "spawns": [{"dt": 0.0, "fn": "fenceGunship", "args": [
+      {"x": 180, "y": 118, "hold": 27.0, "hp": 780, "gun_hp": 70, "sway": 26,
+       "write": 5.0, "rest": 2.2, "gap": 0.15, "file": 6, "door": 6, "red_speed": 104,
+       "loose_file": 11, "loose_door": 6, "sweep": 0.42, "sweep_secs": 4.0, "fan": 5, "fan_every": 1.3, "ring": 16, "ring_speed": 72, "bare_every": 1.5}]}]},
+    {"t": 14.0, "group": "feeders", "spawns": [{"dt": 0.0, "fn": "feederPair", "args": [
+      {"n": 3, "y": 176, "x0": 24, "x1": 76, "period": 3.6, "secs": 7.0, "turn": 0.7, "gap": 0.11, "speed": 92, "hp": 16}]}]},
+    {"t": 24.5, "group": "feeders", "spawns": [{"dt": 0.0, "fn": "feederPair", "args": [
+      {"n": 3, "y": 176, "x0": 24, "x1": 76, "period": 3.6, "secs": 7.0, "turn": 0.7, "gap": 0.11, "speed": 92, "hp": 16}]}]}
+  ]
+}

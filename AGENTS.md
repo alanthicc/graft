@@ -9,6 +9,10 @@ as homing shards. Only the heart at the ship's centre can be hit. The work now i
 stage) in Godot 4.8, on `godot/bio` in `godot/` (Pat, Dec 17). The plain-JavaScript build on `claude/s1-newlook`
 is frozen as the reference for settled rules and numbers.
 
+## Production process
+- `docs/PRODUCTION.md` on `main` (`git show origin/main:docs/PRODUCTION.md`) is the production manual: one issue per task, its gates, and the
+  handoff template. Encounters in data: `godot/data/encounters/*.json`, schema `graft.encounter/0` (issue #18); play one with `--encounter=PATH --craft=6`.
+
 ## Godot (High Orbit), start here
 - `tools/agent/gcheck.sh`: parses every script, runs the rule fixtures, runs the bot on seeds 6 and 9 side by side,
   prints about five lines (~40 s). `SEEDS="6 9 12"`, `SECS=120`, `GODOT=/path/to/godot` change it.
