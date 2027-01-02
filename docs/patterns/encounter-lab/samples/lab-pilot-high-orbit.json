@@ -456,7 +456,9 @@
         "after_s": 1.2,
         "result": "pink"
       },
-      "note": "example carrier profile; thorn sequence entries are red until resolution"
+      "note": "example carrier profile; thorn sequence entries are red until resolution",
+      "origin": "emitter",
+      "mode": "articulated"
     }
   }
 }

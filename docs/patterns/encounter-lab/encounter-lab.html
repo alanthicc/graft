@@ -23,6 +23,15 @@ button{margin:3px;padding:5px 10px}#err{color:#ff9a9a;white-space:pre-wrap;font-
 <button id="applyafter">Apply start-after-entry</button>
 <div id="firstfire" style="font-size:13px;white-space:pre-wrap"></div>
 <div id="err"></div>
+<h3>Encounter Composer (isolated candidates only)</h3>
+<label>Archetype <select id="carch"><option>hybrid</option><option>assault</option><option>evasion</option><option>harvest</option><option>tactical</option><option>pattern</option><option>spectacle</option></select></label>
+<label>Tier <input id="ctier" type="number" min="1" max="6" value="3"></label>
+<label>Duration s <input id="cdur" type="number" value="36"></label>
+<label>Pressure <input id="cpress" type="range" min="0" max="1" step="0.05" value="0.5"></label>
+<label>Graft opportunity <input id="cgraft" type="range" min="0" max="1" step="0.05" value="0.6"></label>
+<label>Seed <input id="cseed" type="number" value="7"></label>
+<button id="compose">Compose 3 candidates</button>
+<div id="candidates" style="font-size:13px;white-space:pre-wrap"></div>
 <h3>JSON import / export</h3>
 <textarea id="json" rows="14"></textarea><br>
 <button id="import">Import JSON</button><button id="export">Export to box</button>
@@ -30,6 +39,8 @@ button{margin:3px;padding:5px 10px}#err{color:#ff9a9a;white-space:pre-wrap;font-
 <input type="file" id="file" accept=".json">
 </div></div>
 <script src="encounter-core.js"></script>
+<script src="recipes.js"></script>
+<script src="composer.js"></script>
 <script>
 let enc={
   "schema": "graft.encounter",
@@ -531,7 +542,27 @@ $('restart').onclick=()=>{t=0;deadAt={};$('kill').checked=false};
 $('scrub').oninput=e=>{t=parseFloat(e.target.value);playing=false;$('play').textContent='Play'};
 $('kill').onchange=e=>{const em=cur();deadAt=e.target.checked?{[em.source.group+'/'+em.source.member]:t}:{}};
 $('export').onclick=()=>{$('json').value=JSON.stringify(enc,null,2)};
-$('import').onclick=()=>{try{enc=JSON.parse($('json').value);t=0;$('scrub').max=enc.duration_s;refreshEmitters()}catch(err){$('err').textContent='⚠ JSON: '+err.message}};
+$('import').onclick=()=>{try{enc=JSON.parse($('json').value);t=0;
+let composerCands=[],composerBrief=null;
+function composerRender(){const el=$('candidates');el.innerHTML='';
+ composerCands.forEach((c,ci)=>{const d=document.createElement('div');
+  d.textContent=c.name+': '+c.segments.map(s=>s.pattern+(s.locked?' 🔒':'')).join(' > ');
+  const load=document.createElement('button');load.textContent='Load/edit';
+  load.onclick=()=>{enc=JSON.parse(JSON.stringify(c.encounter));t=0;$('scrub').max=enc.duration_s;$('json').value=JSON.stringify(enc,null,2);refreshEmitters();draw();};
+  d.appendChild(load);
+  c.segments.forEach(seg=>{const lk=document.createElement('button');
+   lk.textContent=(seg.locked?'Unlock ':'Lock ')+(seg.index+1);
+   lk.onclick=()=>{seg.locked=!seg.locked;composerRender();};d.appendChild(lk);});
+  el.appendChild(d);});
+ const rg=document.createElement('button');rg.textContent='Regenerate unlocked (new seed)';
+ rg.onclick=()=>{const locked=composerCands.flatMap(c=>c.segments.filter(s=>s.locked));
+  composerBrief.seed=(+composerBrief.seed||1)+1;$('cseed').value=composerBrief.seed;
+  composerCands=GraftComposer.regenerate(composerBrief,locked,composerBrief.seed);composerRender();};
+ el.appendChild(rg);}
+$('compose').onclick=()=>{composerBrief={archetype:$('carch').value,tier:+$('ctier').value,
+ duration_s:+$('cdur').value,pressure:+$('cpress').value,graft:+$('cgraft').value,seed:+$('cseed').value};
+ composerCands=GraftComposer.compose(composerBrief);composerRender();};
+$('scrub').max=enc.duration_s;refreshEmitters()}catch(err){$('err').textContent='⚠ JSON: '+err.message}};
 $('download').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(enc,null,2)],{type:'application/json'}));a.download=enc.id+'.json';a.click()};
 $('file').onchange=e=>e.target.files[0].text().then(s=>{$('json').value=s;$('import').click()});
 cv.addEventListener('pointermove',e=>{if(!e.buttons)return;const r=cv.getBoundingClientRect();
@@ -549,5 +580,25 @@ function draw(){x.clearRect(0,0,360,640);
  $('phase').textContent='phase: '+(GraftEncounter.phaseAt(enc,t)||'—')+' (period '+enc.phase_clock.period_s+'s)';
  if(document.activeElement!==$('scrub'))$('scrub').value=t}
 function frame(now){if(playing){t+=(now-last)/1000;if(t>enc.duration_s)t=0}last=now;draw();requestAnimationFrame(frame)}
+
+let composerCands=[],composerBrief=null;
+function composerRender(){const el=$('candidates');el.innerHTML='';
+ composerCands.forEach((c,ci)=>{const d=document.createElement('div');
+  d.textContent=c.name+': '+c.segments.map(s=>s.pattern+(s.locked?' 🔒':'')).join(' > ');
+  const load=document.createElement('button');load.textContent='Load/edit';
+  load.onclick=()=>{enc=JSON.parse(JSON.stringify(c.encounter));t=0;$('scrub').max=enc.duration_s;$('json').value=JSON.stringify(enc,null,2);refreshEmitters();draw();};
+  d.appendChild(load);
+  c.segments.forEach(seg=>{const lk=document.createElement('button');
+   lk.textContent=(seg.locked?'Unlock ':'Lock ')+(seg.index+1);
+   lk.onclick=()=>{seg.locked=!seg.locked;composerRender();};d.appendChild(lk);});
+  el.appendChild(d);});
+ const rg=document.createElement('button');rg.textContent='Regenerate unlocked (new seed)';
+ rg.onclick=()=>{const locked=composerCands.flatMap(c=>c.segments.filter(s=>s.locked));
+  composerBrief.seed=(+composerBrief.seed||1)+1;$('cseed').value=composerBrief.seed;
+  composerCands=GraftComposer.regenerate(composerBrief,locked,composerBrief.seed);composerRender();};
+ el.appendChild(rg);}
+$('compose').onclick=()=>{composerBrief={archetype:$('carch').value,tier:+$('ctier').value,
+ duration_s:+$('cdur').value,pressure:+$('cpress').value,graft:+$('cgraft').value,seed:+$('cseed').value};
+ composerCands=GraftComposer.compose(composerBrief);composerRender();};
 $('scrub').max=enc.duration_s;$('json').value=JSON.stringify(enc,null,2);refreshEmitters();requestAnimationFrame(frame);
 </script>

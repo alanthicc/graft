@@ -49,4 +49,9 @@ assert(Math.abs(ff['fence/gunship'].exposed_s-2.62)<0.02,JSON.stringify(ff));
 // start-after-entry helper writes absolute start_s
 let em2=structuredClone(pilot.emitters[0]); const abs=C.startAfterEntry(pilot,em2,0.5);
 assert(Math.abs(abs-(ff['opening/diver-l'].entry_s+0.5))<0.002 && em2.start_s===abs);
+// end epsilon: volley exactly on end_s fires (engine parity, 305 not 303)
+const endVolley=C.bulletsAt(pilot,3.4).filter(x=>x.emitter.startsWith('opening-aim'));
+assert(endVolley.some(x=>Math.abs(x.emitted_s-3.4)<1e-6),'end_s volley included');
+assert.strictEqual(pilot.projectile_profiles.thorn.origin,'emitter');
+assert.strictEqual(pilot.projectile_profiles.thorn.mode,'articulated');
 console.log('encounter-core: all tests pass; pilot bullets@18s =',a.length);

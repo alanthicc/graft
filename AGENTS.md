@@ -34,6 +34,7 @@ is frozen as the reference for settled rules and numbers.
   several times use `gsheet.sh`). Windows export: `--export-release "Windows Desktop" ../dist/HighOrbit.exe`.
 - Encounter lab (test scene, never in the campaign): `res://encounter_lab.tscn -- --foundry`; notes and checks in `docs/lab/encounter-lab.md`, asset gate in
   `tools/agent/assets/`, Muse's editor in `docs/patterns/encounter-lab/`.
+- Encounter Composer (test room): `compose.mjs` turns a brief into three fights, `screen.py` has test pilots fly them and lists problems: `docs/lab/composer-screening.md`.
 - itch.io preview: `tools/agent/itch.sh` (browser, High Orbit only: feature `preview` hides STAGE, notes and QUIT).
 
 ## Branches

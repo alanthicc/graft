@@ -29,7 +29,7 @@ func _ready():
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--encounter="): file_path=arg.trim_prefix("--encounter=")
 		if arg.begins_with("--seed="): flight_seed=int(arg.trim_prefix("--seed="))
-		if arg=="--lab-check": testing=true
+		if arg=="--lab-check" or arg=="--lab-screen": testing=true
 		if arg=="--lab-blue": palette=1
 		if arg=="--foundry":
 			file_path="res://data/lab/foundry.json"
@@ -203,6 +203,10 @@ func draw_marks():
 		marks.draw_line(pt-Vector2(0,3),pt+Vector2(0,3),Color.WHITE,.65)
 
 func checks():
+	if OS.get_cmdline_user_args().has("--lab-screen"):
+		print("SCREEN ",JSON.stringify(preload("res://scripts/encounter_lab/screen.gd").new(g,lab).run()))
+		get_tree().quit(0)
+		return
 	if fixtures:
 		var suite=preload("res://scripts/encounter_lab/fixtures.gd").new()
 		get_tree().quit(0 if suite.run(g) else 1)

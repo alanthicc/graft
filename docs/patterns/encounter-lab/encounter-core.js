@@ -163,7 +163,7 @@
       const end = em.end_s == null ? enc.duration_s : Math.min(em.end_s, enc.duration_s);
       const first = em.start_s + (em.phase_offset_s || 0);
       const death = deadAt[memberKey(em.source.group, em.source.member)];
-      for (let k = 0, et = first; et <= Math.min(t, end); k++, et = first + k * em.period_s) {
+      for (let k = 0, et = first; et <= Math.min(t, end) + 1e-7; k++, et = first + k * em.period_s) { // end epsilon matches Godot runner
         if (em.phases && em.phases.length && !em.phases.includes(phaseAt(enc, et))) continue;
         if (em.stop_on_source_death !== false && death !== undefined && et >= death) continue;
         const pos = memberPos(enc, src.g, src.m, et);

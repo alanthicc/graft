@@ -1,0 +1,634 @@
+{
+  "schema_version": "graft.asset/1",
+  "asset_id": "HO-GUNSHIP-02",
+  "name": "Gunship (new, gunship3)",
+  "kind": "heavy_enemy",
+  "gate": "runtime_record",
+  "supersedes_runtime_record": "HO-GUNSHIP-01 (old ship; manifest correctly stops at runtime drift)",
+  "approval": {
+    "concept": {
+      "status": "approved",
+      "by": "Pat",
+      "evidence": "new Gunship in godot/bio c00d2e97 per Claude #17 8294459619 / #12 8294487558; damage art waits until Pat raises it"
+    },
+    "playable": {
+      "status": "in_production_pending_pat_flight",
+      "by": null,
+      "evidence": "integrated godot/bio; Pat flight verdict pending"
+    }
+  },
+  "runtime_reference": {
+    "branch": "godot/bio",
+    "commit": "cd8224f7",
+    "anchors": "godot/data/gunship3.json",
+    "art_key_prefix": "bio_gs_",
+    "plate_keys": [
+      "bio_mg_p0",
+      "bio_mg_p1",
+      "bio_mg_p2",
+      "bio_mg_p3",
+      "bio_mg_p4",
+      "bio_mg_p5",
+      "bio_mg_p6",
+      "bio_mg_p7",
+      "bio_mg_p8",
+      "bio_mg_p9",
+      "bio_mg_p10",
+      "bio_mg_p11",
+      "bio_mg_p12",
+      "bio_mg_p13",
+      "bio_mg_p14",
+      "bio_mg_p15",
+      "bio_mg_p16",
+      "bio_mg_p17",
+      "bio_mg_p18",
+      "bio_mg_p19",
+      "bio_mg_p20",
+      "bio_mg_p21",
+      "bio_mg_p22",
+      "bio_mg_p23",
+      "bio_mg_p24",
+      "bio_mg_p25",
+      "bio_mg_p26",
+      "bio_mg_p27",
+      "bio_mg_p28",
+      "bio_mg_p29",
+      "bio_mg_p30",
+      "bio_mg_p31",
+      "bio_mg_p32",
+      "bio_mg_p33",
+      "bio_mg_p34",
+      "bio_mg_p35",
+      "bio_mg_p36",
+      "bio_mg_p37",
+      "bio_mg_p38",
+      "bio_mg_p39",
+      "bio_mg_p40",
+      "bio_mg_p41",
+      "bio_mg_p42",
+      "bio_mg_p43",
+      "bio_mg_p44",
+      "bio_mg_p45",
+      "bio_mg_p46",
+      "bio_mg_p47",
+      "bio_mg_p48"
+    ]
+  },
+  "coordinate_space": {
+    "design_size": [
+      114,
+      160
+    ],
+    "core": [
+      57.2,
+      76.3
+    ],
+    "playfield": [
+      360,
+      640
+    ]
+  },
+  "components": [
+    {
+      "id": "hull",
+      "role": "root",
+      "plates": 49,
+      "plate_positions": [
+        [
+          53,
+          145
+        ],
+        [
+          49,
+          123
+        ],
+        [
+          37,
+          122
+        ],
+        [
+          56,
+          132
+        ],
+        [
+          43,
+          115
+        ],
+        [
+          62,
+          121
+        ],
+        [
+          64,
+          110
+        ],
+        [
+          50,
+          110
+        ],
+        [
+          68,
+          78
+        ],
+        [
+          40,
+          105
+        ],
+        [
+          49,
+          98
+        ],
+        [
+          82,
+          96
+        ],
+        [
+          75,
+          121
+        ],
+        [
+          73,
+          86
+        ],
+        [
+          63,
+          87
+        ],
+        [
+          37,
+          89
+        ],
+        [
+          41,
+          93
+        ],
+        [
+          51,
+          87
+        ],
+        [
+          64,
+          68
+        ],
+        [
+          75,
+          67
+        ],
+        [
+          65,
+          99
+        ],
+        [
+          95,
+          71
+        ],
+        [
+          76,
+          78
+        ],
+        [
+          30,
+          97
+        ],
+        [
+          41,
+          85
+        ],
+        [
+          38,
+          67
+        ],
+        [
+          19,
+          79
+        ],
+        [
+          93,
+          79
+        ],
+        [
+          70,
+          62
+        ],
+        [
+          47,
+          78
+        ],
+        [
+          7,
+          64
+        ],
+        [
+          34,
+          78
+        ],
+        [
+          18,
+          71
+        ],
+        [
+          49,
+          68
+        ],
+        [
+          105,
+          64
+        ],
+        [
+          38,
+          53
+        ],
+        [
+          76,
+          53
+        ],
+        [
+          65,
+          56
+        ],
+        [
+          44,
+          62
+        ],
+        [
+          55,
+          57
+        ],
+        [
+          26,
+          38
+        ],
+        [
+          77,
+          37
+        ],
+        [
+          96,
+          52
+        ],
+        [
+          33,
+          41
+        ],
+        [
+          54,
+          43
+        ],
+        [
+          18,
+          52
+        ],
+        [
+          79,
+          28
+        ],
+        [
+          77,
+          26
+        ],
+        [
+          34,
+          27
+        ]
+      ]
+    },
+    {
+      "id": "turret_left",
+      "role": "detachable_weapon",
+      "socket_design": [
+        10.77,
+        44.64
+      ]
+    },
+    {
+      "id": "turret_right",
+      "role": "detachable_weapon",
+      "socket_design": [
+        105.24,
+        44.64
+      ]
+    },
+    {
+      "id": "ports",
+      "role": "emitter_array",
+      "count": 3,
+      "pivots": [
+        [
+          55.52,
+          62.92
+        ],
+        [
+          55.52,
+          77.3
+        ],
+        [
+          55.52,
+          92.08
+        ]
+      ]
+    },
+    {
+      "id": "core",
+      "role": "glow_layer",
+      "pivot": [
+        57.2,
+        76.3
+      ],
+      "glow_points": 33
+    },
+    {
+      "id": "engines",
+      "role": "propulsion_glow",
+      "pivots": [
+        [
+          24.88,
+          -2.92
+        ],
+        [
+          91.13,
+          -2.92
+        ]
+      ]
+    },
+    {
+      "id": "gun",
+      "role": "gun_rect",
+      "rect": [
+        120,
+        116,
+        60,
+        20
+      ]
+    }
+  ],
+  "muzzles": {
+    "closed": [
+      [
+        -28.49,
+        49.34
+      ],
+      [
+        -24.08,
+        51.64
+      ],
+      [
+        -19.49,
+        53.54
+      ],
+      [
+        -14.75,
+        55.03
+      ],
+      [
+        -9.89,
+        56.11
+      ],
+      [
+        -4.97,
+        56.76
+      ],
+      [
+        0.0,
+        56.98
+      ],
+      [
+        4.97,
+        56.76
+      ],
+      [
+        9.89,
+        56.11
+      ],
+      [
+        14.75,
+        55.03
+      ],
+      [
+        19.49,
+        53.54
+      ],
+      [
+        24.08,
+        51.64
+      ],
+      [
+        28.49,
+        49.34
+      ]
+    ],
+    "open": [
+      [
+        -28.49,
+        49.34
+      ],
+      [
+        -24.08,
+        51.64
+      ],
+      [
+        -19.49,
+        53.54
+      ],
+      [
+        -14.75,
+        55.03
+      ],
+      [
+        -9.89,
+        56.11
+      ],
+      [
+        -4.97,
+        56.76
+      ],
+      [
+        0.0,
+        56.98
+      ],
+      [
+        4.97,
+        56.76
+      ],
+      [
+        9.89,
+        56.11
+      ],
+      [
+        14.75,
+        55.03
+      ],
+      [
+        19.49,
+        53.54
+      ],
+      [
+        24.08,
+        51.64
+      ],
+      [
+        28.49,
+        49.34
+      ]
+    ]
+  },
+  "lean_poses": {
+    "r2": {
+      "sockets": [
+        [
+          21.7,
+          45.22
+        ],
+        [
+          105.2,
+          44.18
+        ]
+      ],
+      "ports": [
+        [
+          62.76,
+          62.62
+        ],
+        [
+          62.76,
+          77.06
+        ],
+        [
+          62.76,
+          92.19
+        ]
+      ],
+      "engines": [
+        [
+          25.7,
+          -2.62
+        ],
+        [
+          86.94,
+          -2.62
+        ]
+      ]
+    },
+    "r1": {
+      "sockets": [
+        [
+          15.7,
+          44.87
+        ],
+        [
+          105.81,
+          44.35
+        ]
+      ],
+      "ports": [
+        [
+          59.88,
+          62.79
+        ],
+        [
+          59.88,
+          77.06
+        ],
+        [
+          59.88,
+          92.19
+        ]
+      ],
+      "engines": [
+        [
+          23.7,
+          -2.97
+        ],
+        [
+          88.59,
+          -2.62
+        ]
+      ]
+    },
+    "l1": {
+      "sockets": [
+        [
+          8.09,
+          44.53
+        ],
+        [
+          98.56,
+          44.35
+        ]
+      ],
+      "ports": [
+        [
+          51.06,
+          62.79
+        ],
+        [
+          51.06,
+          77.06
+        ],
+        [
+          51.06,
+          92.19
+        ]
+      ],
+      "engines": [
+        [
+          25.14,
+          -2.97
+        ],
+        [
+          88.12,
+          -2.62
+        ]
+      ]
+    },
+    "l2": {
+      "sockets": [
+        [
+          8.35,
+          44.87
+        ],
+        [
+          93.08,
+          44.35
+        ]
+      ],
+      "ports": [
+        [
+          48.37,
+          62.79
+        ],
+        [
+          48.37,
+          77.06
+        ],
+        [
+          48.37,
+          92.19
+        ]
+      ],
+      "engines": [
+        [
+          27.49,
+          -2.97
+        ],
+        [
+          86.64,
+          -2.62
+        ]
+      ]
+    }
+  },
+  "notes": [
+    "Pivots/sockets taken from gunship3.json as integrated; ask Claude if runtime offsets differ.",
+    "Pink graftable / red (electric blue visual) ungraftable semantics unchanged.",
+    "Damage states: not recorded \u2014 waits until Pat raises damage art."
+  ],
+  "tests": {
+    "run": [
+      "record generated from integrated gunship3.json"
+    ],
+    "unrun": [
+      "Godot runtime",
+      "Pat flight"
+    ]
+  }
+}

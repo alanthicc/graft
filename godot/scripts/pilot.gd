@@ -24,7 +24,7 @@ var style := ""
 # --who: a kind of player. [skill, how much a graft tempts it, plates it wants before a throw, enemies it wants in front of it,
 # how much danger makes it throw to live (lower = sooner)]. pat plays by Pat's own words (Dec 22 6:53 PM): when he cannot dodge it,
 # when there is a crowd, and for the growing sound
-const WHO := {"beginner": [0.35, 0.25, 6, 4, 150.0], "careful": [0.70, 0.35, 12, 5, 200.0], "pat": [0.75, 0.60, 14, 6, 280.0], "expert": [0.95, 0.85, 26, 5, 420.0]}
+const WHO := {"novice": [0.0, 0.25, 6, 3, 130.0], "beginner": [0.35, 0.25, 6, 4, 150.0], "careful": [0.70, 0.35, 12, 5, 200.0], "pat": [0.75, 0.60, 14, 6, 280.0], "expert": [0.95, 0.85, 26, 5, 420.0]}
 var who := ""
 var diary = null
 var reader := false                    # --reader: with Overgrowth ready, waits for a full screen (250 bullets) before letting go
@@ -83,7 +83,7 @@ func _look() -> void:
 		if b.x < -40.0 or b.x > g.W + 40.0: continue
 		a.append_array([b.x, b.y, b.vx * sk, b.vy * sk, b.r * 0.55 + 1.6, 1.0 if b.red else 0.0])
 	seen.append([g.t, a])
-	var react := lerpf(0.28, 0.14, skill)
+	var react := lerpf(0.28, 0.14, skill) if who != "novice" else 0.5      # novice: first time at a bullet hell, sees late, presses late (encounter screening)
 	while seen.size() > 1 and g.t - seen[1][0] >= react: seen.pop_front()
 
 func _decide(n: int) -> void:
@@ -169,7 +169,7 @@ func _decide(n: int) -> void:
 					best = c
 					bd = d1
 					bf = f
-	if rng.randf() < lerpf(0.10, 0.02, skill): return    # a beat late now and then
+	if rng.randf() < (lerpf(0.10, 0.02, skill) if who != "novice" else 0.5): return    # a beat late now and then
 	mv = bd
 	foc = bf
 	_throw(n, crowd, best)
