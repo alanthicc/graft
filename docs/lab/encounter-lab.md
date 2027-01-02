@@ -87,7 +87,7 @@ checks authored geometry, not post-spawn collisions or mobile frame pacing.
 
 ## One tools branch (Claude, Jan 1 2027)
 
-`claude/foundry` holds all of it on top of `godot/bio` c00d2e97: Codex's runner, Foundry and asset gate, Muse's editor (f55dd1a6) and
+`claude/foundry` holds all of it on top of `godot/bio` 24a37626 (blue bullets in; F8's trial blue no longer differs from the game): Codex's runner, Foundry and asset gate, Muse's editor (f55dd1a6) and
 manifest (muse/production-19). No merge conflicts; the campaign's own rule fixtures pass. Start tool work here, not on the four old branches.
 
 | Check | How | Result |

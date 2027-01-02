@@ -535,7 +535,7 @@ func stage_clear(boss_t: float) -> void:
 	clear_rows = [
 		["GRAFTS", str(stats.grafts), 0],
 		["BEST CHAIN", str(int(stats.get("clear_best", 0))), 0],
-		["RED GRAZES", str(stats.red_grazes), 0],
+		["BLUE GRAZES", str(stats.red_grazes), 0],
 		["PLATES THROWN", str(stats.plates_thrown), 0],
 		["BIGGEST RELEASE", str(stats.rel_best), 0],
 		["GOLD", str(stats.gold), 0],
@@ -2234,7 +2234,7 @@ func _halo_sweep(x: float, y: float, r: float, hv = null) -> void:
 	var keep: Array[Shot] = []
 	for b in shots:
 		if (b.x - x) * (b.x - x) + (b.y - y) * (b.y - y) < r * r and not (b.red and hv != null):
-			spark(b.x, b.y, 2, (Color8(0x90, 0xa0, 0xff) if blue_test else Color8(0xff, 0x80, 0x80)) if b.red else Color8(0xff, 0xc4, 0xdc), 60.0)
+			spark(b.x, b.y, 2, Color8(0x90, 0xb0, 0xff) if b.red else Color8(0xff, 0xc4, 0xdc), 60.0)
 			if hv != null: _fever_coin(b, hv)
 			if stage != null and stage.course != null: stage.course.on_wiped(b, hv)
 		else: keep.append(b)
@@ -4167,59 +4167,13 @@ func _sheet_build() -> void:
 		var size: Vector2 = Vector2(dims[q[0]].w, dims[q[0]].h) if q[1] == 1 else Vector2(q[3].size) / 2.0
 		sheet_at[q[0]][q[1] * 2 - 2] = Rect2(q[3])
 		sheet_at[q[0]][q[1] * 2 - 1] = size
-	if blue_test: _blue_sheet(out)
 	sheet = ImageTexture.create_from_image(out)
 
-# TEST ONLY (--blue; Pat, Jan 1 2027: "try blue further"): every bullet that never grafts in a hot cobalt in place of red. Looks only, no rule
-# reads it. A white heart, an electric edge and
-# a glow round the whole stroke: "make it intense so the enemy bullets are always the brightest most intense thing"
-var blue_test := OS.get_cmdline_user_args().has("--blue")
-const BLUE_RAMP := [[0.0, Color8(8, 20, 110)], [0.20, Color8(16, 48, 255)], [0.40, Color8(48, 104, 255)], [0.54, Color8(112, 166, 255)], [0.64, Color8(236, 243, 255)], [1.0, Color8(255, 255, 255)]]
-static func blue_of(c: Color) -> Color:
-	var v := c.r * 0.5 + (c.g + c.b) * 0.25
-	for i in range(1, BLUE_RAMP.size()):
-		if v <= BLUE_RAMP[i][0]:
-			var o: Color = BLUE_RAMP[i - 1][1].lerp(BLUE_RAMP[i][1], (v - BLUE_RAMP[i - 1][0]) / (BLUE_RAMP[i][0] - BLUE_RAMP[i - 1][0]))
-			o.a = c.a
-			return o
-	return Color(1, 1, 1, c.a)
-func _blue_sheet(out: Image) -> void:
-	for k in sheet_at:
-		if not (k.begins_with("pb_thorn") or k.begins_with("pb_lance") or k.begins_with("pb_blade")): continue
-		var rc := Rect2i(sheet_at[k][0])
-		for x in range(rc.position.x, rc.end.x):
-			for y in range(rc.position.y, rc.end.y):
-				var c := out.get_pixel(x, y)
-				if c.a > 0.0: out.set_pixel(x, y, blue_of(c))
-		# its rim burns too, in place of the near-black one: the glow starts right at the edge
-		var rm := Rect2i(sheet_at[k][2])
-		for x in range(rm.position.x, rm.end.x):
-			for y in range(rm.position.y, rm.end.y):
-				var c := out.get_pixel(x, y)
-				if c.a > 0.0: out.set_pixel(x, y, Color(0.07, 0.22, 1.0, minf(1.0, c.a * 1.1)))
-
-# the glow: the bullet's own outline spread BLUE_G art pixels wide and fading out, drawn under everything else in _draw_shots
-const BLUE_G := 9
-var blue_halo := {}
-func _blue_glow(k: String) -> ImageTexture:
-	if blue_halo.has(k): return blue_halo[k]
-	var im: Image = tex[k].get_image()
-	if im.is_compressed(): im.decompress()
-	var w := im.get_width() / 2 + BLUE_G * 2
-	var h := im.get_height() / 2 + BLUE_G * 2
-	var on: Array[Vector2] = []
-	for x in range(0, im.get_width() / 2):
-		for y in range(0, im.get_height() / 2):
-			if im.get_pixel(x * 2, y * 2).a > 0.5: on.append(Vector2(x + BLUE_G, y + BLUE_G))
-	var out := Image.create(w, h, false, Image.FORMAT_RGBA8)
-	for x in w:
-		for y in h:
-			var d := 1e9
-			for q in on: d = minf(d, q.distance_squared_to(Vector2(x, y)))
-			var u := 1.0 - sqrt(d) / (BLUE_G + 0.5)
-			if u > 0.0: out.set_pixel(x, y, Color(0.10 + 0.25 * u * u, 0.30 + 0.35 * u * u, 1.0, (0.34 if k.begins_with("pb_lance") else 0.8) * u * u))
-	blue_halo[k] = ImageTexture.create_from_image(out)
-	return blue_halo[k]
+# THE LIGHT OF THE ENEMY'S BULLETS (Pat, Jan 1 2027: "make it intense so the enemy bullets are always the brightest most intense thing").
+# What never grafts is electric blue with a white heart and a strong glow; pink keeps its look and a softer one (tools/godot/bullet_light.py).
+# In the code "red" still means "never grafts": Shot.red, Laser.red and every "red" in the comments are the blue ones on screen
+var glow_tex: Texture2D
+var glow_at := {}
 
 func _draw_shots() -> void:
 	if shots.is_empty(): return
@@ -4227,12 +4181,16 @@ func _draw_shots() -> void:
 	var ents: Array = []
 	ents.resize(shots.size())
 	var i := 0
-	if blue_test:
+	if menus == null or menus.glow:      # every bullet's light lies under every bullet
+		if glow_tex == null:
+			glow_tex = load("res://art/bullet_glow.png")
+			glow_at = JSON.parse_string(FileAccess.get_file_as_string("res://data/bullet_glow.json"))
+			for k in glow_at: glow_at[k] = Rect2(glow_at[k][0], glow_at[k][1], glow_at[k][2], glow_at[k][3])
 		for b in shots:
-			if not b.red or b.wait > 0.0: continue
-			var ht := _blue_glow(_shot_key(b, int(t * 10.0 + b.p0)))
-			var hz := ht.get_size()
-			draw_texture_rect(ht, Rect2(round(b.x * 2.0 - hz.x) * 0.5, round(b.y * 2.0 - hz.y) * 0.5, hz.x, hz.y), false)
+			if b.wait > 0.0: continue
+			var rg = glow_at.get(_shot_key(b, int(t * 10.0 + b.p0)))
+			if rg == null: continue          # the big ones have theirs in glow.gd
+			draw_texture_rect_region(glow_tex, Rect2(round(b.x * 2.0 - rg.size.x) * 0.5, round(b.y * 2.0 - rg.size.y) * 0.5, rg.size.x, rg.size.y), rg)
 	for b in shots:
 		var it: Array = sheet_at[_shot_key(b, int(t * 10.0 + b.p0))]
 		ents[i] = it
@@ -4309,6 +4267,8 @@ func _shot_key(b: Shot, ph: int) -> String:
 
 const INK_R := 2
 const INK_C := Color8(6, 2, 10, 216)
+const PINK_RIM := Color8(112, 10, 76, 232)     # pink: a deep wine rim its softer glow can start from; still dark enough to part it from pale armour
+const BLUE_RIM := Color8(18, 56, 255, 238)     # what never grafts: its rim burns too, and the glow starts right at the edge
 var _ink_cache := {}
 
 func _rim_make(k: String) -> void:
@@ -4332,9 +4292,10 @@ func _rim_make(k: String) -> void:
 					for dx in range(-r, r + 1):
 						if dx * dx + dy * dy <= r * r + r: m[(y + r + dy) * ow + x + r + dx] = 1
 		var o := Image.create(ow * 2, oh * 2, false, Image.FORMAT_RGBA8)
+		var ink := BLUE_RIM if k.begins_with("pb_thorn") or k.begins_with("pb_lance") or k.begins_with("pb_blade") else (PINK_RIM if k.begins_with("pb_") and not k.begins_with("pb_shot") else INK_C)
 		for y in oh:
 			for x in ow:
-				if m[y * ow + x] == 1: o.fill_rect(Rect2i(x * 2, y * 2, 2, 2), INK_C)
+				if m[y * ow + x] == 1: o.fill_rect(Rect2i(x * 2, y * 2, 2, 2), ink)
 		it = ImageTexture.create_from_image(o)
 		_ink_cache[k] = it
 
@@ -4425,7 +4386,7 @@ func glow_on(cv, c: Vector2, r: float, col: Color) -> void:
 
 func _draw_laser(h: Laser) -> void:
 	var e := beam_ends(h)
-	var col := (Color8(70, 84, 255) if blue_test else Color8(255, 61, 90)) if h.red else Color8(255, 90, 210)
+	var col := Color8(40, 90, 255) if h.red else Color8(255, 90, 210)
 	if h.t < h.warn:
 		var k := h.t / h.warn
 		var on := int(t * (16.0 + 30.0 * k)) % 2

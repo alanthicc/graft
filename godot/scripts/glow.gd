@@ -1,7 +1,7 @@
 extends Node2D
 # Bullet glow (Pat picked it, Dec 18 8:19 PM): a soft bloom round every enemy bullet and laser, added on top of the
 # picture so the shots stand out more against the dark, like an arcade monitor. The halo is stepped in three bands
-# on the art grid (like the glows Pat liked) and takes each shot's own colour: pink for seeds that graft, red for the
+# on the art grid (like the glows Pat liked) and takes each shot's own colour: pink for seeds that graft, blue for the
 # ones that never do. Options > GLOW turns it off. Drawn by its own node so the add-blend touches nothing else.
 
 var g
@@ -52,7 +52,7 @@ func _draw() -> void:
 	g.draw_release_light(self)
 	if g.menus == null or not g.menus.glow: return
 	var pink := Color(1.0, 0.36, 0.72)
-	var red := Color(1.0, 0.27, 0.22)
+	var red := Color(0.62, 0.36, 1.0)      # never grafts: electric blue since Jan 1, 2027 (Pat)
 	for b in g.shots:
 		var s: float = round(b.r * 2.4 + 8.0)
 		if b.look >= 40 and b.look <= 41:      # the big ones: a soft light round them, or it burns their middle white
