@@ -19,17 +19,21 @@ var split_count:=0
 var small_count:=0
 var filter_rect:ColorRect
 
+static func mode_of(profile) -> String:
+	return str(profile.get("mode","articulated" if profile.has("reaction") else "native"))
+
 static func validate(data) -> String:
 	var catalog=data.get("projectile_profiles",{})
 	if not catalog is Dictionary or catalog.size()>32: return "Bad projectile catalogue"
 	for key in catalog:
 		var profile=catalog[key]
-		if not profile is Dictionary or not profile.get("origin") is String or profile.origin.is_empty():
-			return "Missing projectile provenance "+str(key)
-		if not profile.get("mode","native") in ["native","articulated"]: return "Unsupported projectile mode"
+		# The editor may leave origin out (it is then the encounter's own) and mode too (a reaction says articulated by itself)
+		if not profile is Dictionary or not profile.get("origin","encounter") is String or profile.get("origin","encounter").is_empty():
+			return "Bad projectile provenance "+str(key)
+		if not mode_of(profile) in ["native","articulated"]: return "Unsupported projectile mode"
 		if profile.get("collision","native")!="native": return "Only native collision is supported"
 		if not profile.get("family","conventional") in ["conventional","biological","hybrid","incomprehensible"]: return "Unknown physical family"
-		if profile.get("mode","native")=="native":
+		if mode_of(profile)=="native":
 			if profile.has("reaction"): return "Native projectile cannot transform"
 			continue
 		var q=profile.get("reaction")
@@ -41,7 +45,7 @@ static func validate(data) -> String:
 		if q.kind=="incubator" and delay<1.5: return "Incubator needs 1.5 s"
 	for emitter in data.get("emitters",[]):
 		for entry in emitter.pattern.sequence:
-			if catalog.get(entry.ammo,{}).get("mode","native")=="articulated" and entry.compatibility!="red":
+			if mode_of(catalog.get(entry.ammo,{}))=="articulated" and entry.compatibility!="red":
 				return "Only a non-graftable seed can transform"
 	return ""
 
@@ -73,7 +77,7 @@ func set_palette(index):
 func track(b,key,tick):
 	if b==null or not b.red: return
 	var p=profiles.get(key,{})
-	if p.get("mode","native")!="articulated": return
+	if mode_of(p)!="articulated": return
 	# Compatibility stays red throughout incubation. A graftable result is a
 	# freshly admitted shot. A cleared carrier never leaves a pending hazard.
 	pending[b]={"born":tick,"rule":p.reaction,"next":0,"ammo":key}

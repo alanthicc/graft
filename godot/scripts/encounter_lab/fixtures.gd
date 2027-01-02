@@ -144,5 +144,16 @@ func run(game):
 		for tick in 400: device.step(tick)
 		expect(game.shots.size()==1 and game.shots.front().red==(compatibility=="red"),"one fresh result "+compatibility)
 		expect(raw.red,"former carrier retained its identity")
+	# a profile as Muse's editor writes it: no origin, no mode, only the reaction
+	var plain=JSON.parse_string(FileAccess.get_file_as_string("res://data/lab/foundry.json"))
+	plain.projectile_profiles.bloom={"reaction":{"kind":"bloom","after_s":1.2,"result":"pink"},"note":"editor"}
+	expect(Runner.validate(plain)=="","editor profile loads")
+	var made=fresh(game,d)
+	made.foundry.profiles=plain.projectile_profiles
+	made.foundry.track(game.fire(170.,95.,1.5,90.,true,3),"bloom",0)
+	for tick in 200: made.foundry.step(tick)
+	expect(game.shots.size()==3 and not game.shots.back().red,"editor profile reacts")
+	plain.emitters[2].pattern.sequence[0].compatibility="pink"
+	expect(Runner.validate(plain)!="","an editor carrier must still be red")
 	print("LAB fixtures=",checks," failures=",failed)
 	return failed.is_empty()

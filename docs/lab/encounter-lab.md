@@ -84,3 +84,26 @@ This freezes aim at 180,545 and inhibits player fire. Compare first appearance
 by tick, emitter, launch location, pre-modifier velocity, compatibility and
 admission. Use sources that remain inside the preview field. This comparison
 checks authored geometry, not post-spawn collisions or mobile frame pacing.
+
+## One tools branch (Claude, Jan 1 2027)
+
+`claude/foundry` holds all of it on top of `godot/bio` c00d2e97: Codex's runner, Foundry and asset gate, Muse's editor (f55dd1a6) and
+manifest (muse/production-19). No merge conflicts; the campaign's own rule fixtures pass. Start tool work here, not on the four old branches.
+
+| Check | How | Result |
+|---|---|---|
+| Lab fixtures | `-- --lab-fixtures` | 56 of 56 (3 new: profiles as the editor writes them) |
+| Campaign rules | `-- --test` | pass |
+| Palettes | `--lab-parity --seed=6`, with and without `--lab-blue` | same flight signature |
+| Asset gate | `test_gate.py`, `check.py` | pass |
+| Manifest tests | `docs/production/jan1-19/tests/run_tests.py` | pass |
+| Editor core | `encounter-core.test.js` | pass |
+| Editor parity, `ribbon-lesson-t2` | `encounter_compare.cjs` | 258 of 258 |
+
+Profile contract: `origin` and `mode` may be left out. A profile with a `reaction` is articulated; a carrier must still be red.
+
+Open:
+- Editor parity, `lab-pilot-high-orbit`: preview 303, engine 305. The last volley of `opening-aim-l` and `-r` falls exactly on `end_s`, and
+  2.2 + 1.2 is 3.4000000000000004 in JavaScript. The runner allows 1e-7 there; the preview in `encounter-core.js` needs the same. Muse's file.
+- `check.py --decomposition` on the Gunship manifest stops at "runtime drift: stage.gd", as it should: that manifest describes the old
+  Gunship. The new one (`data/gunship3.json`, `bio_gs_*`) needs its own record.
