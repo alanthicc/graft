@@ -1,0 +1,86 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "graft.asset/1",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "asset_id",
+    "gate",
+    "approval",
+    "silhouette_lock",
+    "coordinate_space",
+    "components",
+    "layers",
+    "emitters",
+    "hitboxes",
+    "motion",
+    "damage_states",
+    "audio",
+    "export",
+    "irrelevant_fields"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "graft.asset/1"
+    },
+    "gate": {
+      "enum": [
+        "brief",
+        "concept",
+        "concept-approved",
+        "decomposition",
+        "implementation",
+        "validation",
+        "playable-review",
+        "accepted",
+        "blocked"
+      ]
+    },
+    "approval": {
+      "type": "object",
+      "required": [
+        "concept",
+        "playable"
+      ]
+    },
+    "emitters": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "component",
+          "compatibility"
+        ],
+        "properties": {
+          "compatibility": {
+            "enum": [
+              "pink_graftable",
+              "red_ungraftable"
+            ]
+          },
+          "family": {
+            "enum": [
+              "conventional",
+              "biological",
+              "hybrid",
+              "incomprehensible"
+            ]
+          }
+        }
+      }
+    },
+    "irrelevant_fields": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "field",
+          "status",
+          "reason"
+        ]
+      }
+    }
+  },
+  "note": "Intentionally small; tools/validate_manifest.py enforces cross-references JSON Schema cannot (component ids, detachable-weapon emission stop, sheet divisibility, approval evidence)."
+}

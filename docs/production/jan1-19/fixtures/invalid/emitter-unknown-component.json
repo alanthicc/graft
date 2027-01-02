@@ -1,0 +1,703 @@
+{
+  "schema_version": "graft.asset/1",
+  "asset_id": "HO-GUNSHIP-01",
+  "name": "Gunship",
+  "kind": "heavy_enemy",
+  "gate": "decomposition",
+  "approval": {
+    "concept": {
+      "status": "approved",
+      "by": "Pat",
+      "date": "2026-12-31",
+      "evidence": "chatgpt/high-orbit-art-lock@03798f13f522d54e9a519e3ef435a375959aaaf8 docs/high-orbit-art-lock/gunship-handoff.md blob 36113a9c7962a23308933a351b5a092af2849a32: concept design LOCKED"
+    },
+    "playable": {
+      "status": "not_approved",
+      "by": null,
+      "evidence": "handoff: production art isolation, modularization, integration and playtest pending; concept approval is not playable approval"
+    }
+  },
+  "silhouette_lock": {
+    "redesign": false,
+    "source": "chatgpt/high-orbit-art-lock:docs/high-orbit-art-lock/gunship-approved.png",
+    "source_blob_sha": "3cc2b7ddf1c9b46c8b8881cb134ccf3bb2c1c9b7",
+    "source_bytes": 2284923,
+    "use": "right-hand assimilated craft only; left clean hull reference only",
+    "rejected": [
+      "previous two bone-hull adaptations"
+    ],
+    "preserve": [
+      "industrial hull silhouette",
+      "broad-shouldered tapered stance",
+      "pale armor/blue-gray alloy",
+      "both independently tracking cannons",
+      "three central firing ports",
+      "twisted anatomy",
+      "asymmetric organic tension",
+      "exposed connective tissue",
+      "gripping/fused turret tissue"
+    ]
+  },
+  "runtime_reference": {
+    "branch": "godot/bio",
+    "commit": "0ecdb9b727c145beadd96d1c84d6d43c552a85c6",
+    "foe_key": "bio_mg",
+    "turret_foe_key": "bio_mg_t",
+    "files": {
+      "stage": "godot/scripts/stage.gd@987e0b45d54697f7d42ea11a35dd3dfb6ab1409f",
+      "storm": "godot/scripts/family/gunshipStorm.gd@f57d3e872b914674f502431d34918e88159ab18e",
+      "anchors": "godot/data/gunship.json@6f47b65f0946eb0298351cf686521a4d3b2ec4a0",
+      "art_manifest": "godot/art/manifest.json@78190649870201f6026b01847b7c99d09b3a0174",
+      "lean": "godot/data/hull_bank.json@beb71e7a4378ac50fec95fca4586ff503b881f8d",
+      "timeline": "godot/data/timeline.json@2ab8ca886bf4b7a7574f699371c38711ab4f64eb"
+    },
+    "timeline_spawn": {
+      "t": 33.4,
+      "section": "THE GUNSHIP",
+      "fn": "helixGunship",
+      "alias": "gunshipStorm"
+    }
+  },
+  "coordinate_space": {
+    "design_size": [
+      114,
+      160
+    ],
+    "design_centre": [
+      57,
+      80
+    ],
+    "scale": 1.5,
+    "cell_size": [
+      216,
+      300
+    ],
+    "origin": "foe centre minus [108,150], foe position rounded",
+    "bank_poses": [
+      -2,
+      -1,
+      0,
+      1,
+      2
+    ],
+    "playfield": [
+      360,
+      640
+    ]
+  },
+  "components": [
+    {
+      "id": "hull",
+      "role": "root",
+      "foe_key": "bio_mg",
+      "pivot": [
+        0,
+        0
+      ],
+      "hp": {
+        "base": 70,
+        "storm": 1900
+      },
+      "score": 3000,
+      "big": true,
+      "heavy": 1.0
+    },
+    {
+      "id": "turret_left",
+      "role": "detachable_weapon",
+      "foe_key": "bio_mg_t",
+      "parent": "hull",
+      "socket_design": [
+        21.9,
+        63.7
+      ],
+      "pivot": [
+        -52.65,
+        -9.45
+      ],
+      "hp": {
+        "base": 16,
+        "storm": 60
+      },
+      "score": 600,
+      "traverse": {
+        "steps": 7,
+        "clamp_rad": 0.52,
+        "states": [
+          "closed",
+          "open"
+        ]
+      },
+      "on_destroy": {
+        "stops_future_emissions": [
+          "turret_left_rice"
+        ],
+        "debris_harmless": true
+      }
+    },
+    {
+      "id": "turret_right",
+      "role": "detachable_weapon",
+      "foe_key": "bio_mg_t",
+      "parent": "hull",
+      "socket_design": [
+        91.4,
+        63.4
+      ],
+      "pivot": [
+        51.6,
+        -9.9
+      ],
+      "hp": {
+        "base": 16,
+        "storm": 60
+      },
+      "score": 600,
+      "traverse": {
+        "steps": 7,
+        "clamp_rad": 0.52,
+        "states": [
+          "closed",
+          "open"
+        ]
+      },
+      "on_destroy": {
+        "stops_future_emissions": [
+          "turret_right_rice"
+        ],
+        "debris_harmless": true
+      }
+    },
+    {
+      "id": "ports",
+      "role": "emitter_array",
+      "count": 3,
+      "pivots": [
+        [
+          -0.9,
+          18.9
+        ],
+        [
+          -0.75,
+          36.6
+        ],
+        [
+          -0.3,
+          54.6
+        ]
+      ]
+    },
+    {
+      "id": "core",
+      "role": "glow_layer",
+      "pivot": [
+        0.3,
+        -5.55
+      ]
+    },
+    {
+      "id": "engines",
+      "role": "propulsion_glow",
+      "pivots": [
+        [
+          -36.9,
+          -100.5
+        ],
+        [
+          35.7,
+          -102.0
+        ]
+      ]
+    },
+    {
+      "id": "banners",
+      "role": "cloth",
+      "cells": [
+        7,
+        5
+      ],
+      "cell_size": [
+        50,
+        82
+      ]
+    },
+    {
+      "id": "nose_dart_fittings",
+      "role": "emitter",
+      "pivots": [
+        [
+          -9,
+          105
+        ],
+        [
+          9,
+          105
+        ]
+      ]
+    }
+  ],
+  "layers": [
+    {
+      "order": 1,
+      "id": "engine_glow",
+      "kind": "procedural"
+    },
+    {
+      "order": 2,
+      "id": "banners",
+      "kind": "sheet",
+      "keys": [
+        "bio_mg2_banner_left",
+        "bio_mg2_banner_right"
+      ],
+      "sheet_size": [
+        350,
+        410
+      ],
+      "cell_size": [
+        50,
+        82
+      ]
+    },
+    {
+      "order": 3,
+      "id": "rear",
+      "kind": "sheet",
+      "key_pattern": "bio_mg2_{pose}rear",
+      "sheet_size": [
+        216,
+        300
+      ],
+      "cell_size": [
+        216,
+        300
+      ]
+    },
+    {
+      "order": 4,
+      "id": "armor",
+      "kind": "sheet",
+      "key_pattern": "bio_mg2_{pose}armor",
+      "sheet_size": [
+        1728,
+        300
+      ],
+      "cell_size": [
+        216,
+        300
+      ],
+      "columns": 8
+    },
+    {
+      "order": 5,
+      "id": "core_glow",
+      "kind": "sheet",
+      "key_pattern": "bio_mg2_{pose}core",
+      "sheet_size": [
+        216,
+        300
+      ],
+      "cell_size": [
+        216,
+        300
+      ]
+    },
+    {
+      "order": 6,
+      "id": "port_and_nose_tells",
+      "kind": "procedural"
+    },
+    {
+      "order": 7,
+      "id": "turrets",
+      "kind": "sheet",
+      "key": "bio_mg2_turrets",
+      "sheet_size": [
+        1512,
+        1200
+      ],
+      "cell_size": [
+        216,
+        300
+      ],
+      "columns": 7,
+      "rows": 4
+    },
+    {
+      "order": 8,
+      "id": "rim",
+      "kind": "sheet",
+      "key_pattern": "bio_mg2_{pose}rim",
+      "sheet_size": [
+        1728,
+        300
+      ],
+      "cell_size": [
+        216,
+        300
+      ],
+      "columns": 8
+    },
+    {
+      "order": 9,
+      "id": "falling_armor",
+      "kind": "sheet",
+      "key": "bio_mg2_falls",
+      "sheet_size": [
+        1728,
+        300
+      ],
+      "cell_size": [
+        216,
+        300
+      ],
+      "columns": 8
+    },
+    {
+      "order": 10,
+      "id": "bullets_foreground",
+      "kind": "shared_system",
+      "note": "effects must not obscure live bullets"
+    }
+  ],
+  "attachments": [
+    {
+      "component": "turret_left",
+      "to": "hull",
+      "at_socket_design": [
+        21.9,
+        63.7
+      ],
+      "underpaint_required": true
+    },
+    {
+      "component": "turret_right",
+      "to": "hull",
+      "at_socket_design": [
+        91.4,
+        63.4
+      ],
+      "underpaint_required": true
+    },
+    {
+      "component": "banners",
+      "to": "hull",
+      "note": "hang behind shoulder plates, under frame"
+    }
+  ],
+  "emitters": [
+    {
+      "id": "turret_left_rice",
+      "component": "turret_missing",
+      "compatibility": "pink_graftable",
+      "family": "conventional",
+      "count": 3,
+      "interval_s": 0.17,
+      "speed": 120,
+      "look": 1,
+      "aimed": true,
+      "active_in": [
+        "base"
+      ]
+    },
+    {
+      "id": "turret_right_rice",
+      "component": "turret_right",
+      "compatibility": "pink_graftable",
+      "family": "conventional",
+      "count": 3,
+      "interval_s": 0.17,
+      "speed": 120,
+      "look": 1,
+      "aimed": true,
+      "active_in": [
+        "base"
+      ]
+    },
+    {
+      "id": "spine_fan",
+      "component": "ports",
+      "compatibility": "pink_graftable",
+      "family": "conventional",
+      "count": 9,
+      "speed": 84,
+      "look": 0,
+      "active_in": [
+        "base"
+      ]
+    },
+    {
+      "id": "nose_dart_pair",
+      "component": "nose_dart_fittings",
+      "compatibility": "red_ungraftable",
+      "family": "conventional",
+      "count": 2,
+      "speed": 225,
+      "look": 3,
+      "aimed": true,
+      "active_in": [
+        "base"
+      ]
+    },
+    {
+      "id": "storm_ink_ribbons",
+      "component": "hull",
+      "compatibility": "pink_graftable",
+      "family": "hybrid",
+      "looks": [
+        20,
+        21
+      ],
+      "active_in": [
+        "storm"
+      ],
+      "pilot_binding": {
+        "left": "turret_left",
+        "right": "turret_right",
+        "status": "specified_not_implemented",
+        "note": "storm gun points (+/-63,+34)/(0,+58) are abstract today and turrets are muted; binding is implementation work"
+      }
+    },
+    {
+      "id": "storm_red_veins",
+      "component": "hull",
+      "compatibility": "red_ungraftable",
+      "family": "hybrid",
+      "look": 30,
+      "active_in": [
+        "storm"
+      ]
+    },
+    {
+      "id": "storm_halos",
+      "component": "hull",
+      "compatibility": "pink_graftable",
+      "family": "hybrid",
+      "looks": [
+        40,
+        41
+      ],
+      "active_in": [
+        "storm"
+      ]
+    },
+    {
+      "id": "storm_red_pickets_spokes",
+      "component": "hull",
+      "compatibility": "red_ungraftable",
+      "family": "hybrid",
+      "look": 3,
+      "active_in": [
+        "storm"
+      ]
+    }
+  ],
+  "hitboxes": [
+    {
+      "component": "hull",
+      "circles": [
+        [
+          0,
+          -27,
+          60
+        ],
+        [
+          0,
+          33,
+          45
+        ],
+        [
+          0,
+          81,
+          22.5
+        ]
+      ]
+    },
+    {
+      "component": "turret_left",
+      "circles": [
+        [
+          0,
+          0,
+          16.5
+        ]
+      ]
+    },
+    {
+      "component": "turret_right",
+      "circles": [
+        [
+          0,
+          0,
+          16.5
+        ]
+      ]
+    }
+  ],
+  "motion": {
+    "entry": {
+      "from_y": -165,
+      "ty_base": 160,
+      "ty_storm": 118
+    },
+    "base": {
+      "cycle_s": 4.2,
+      "anchors": [
+        [
+          0,
+          0
+        ],
+        [
+          -58,
+          18
+        ],
+        [
+          58,
+          -16
+        ],
+        [
+          0,
+          22
+        ],
+        [
+          -58,
+          -12
+        ]
+      ],
+      "x_clamp": [
+        105,
+        255
+      ]
+    },
+    "storm_override": {
+      "x": "180+46*u*sin(0.46*tt)",
+      "y": "118+10*u*sin(0.92*tt)",
+      "bank": "clamp(round(cos(0.46*tt)*2.3),-2,2)"
+    },
+    "exit": {
+      "climb_max_px_s": 340,
+      "gone_y": -210
+    },
+    "deterministic_reset": true
+  },
+  "damage_states": [
+    {
+      "id": "armor_bands",
+      "plates": 49,
+      "band_thresholds": [
+        7,
+        13,
+        19,
+        25,
+        31,
+        37,
+        43,
+        49
+      ],
+      "bands": 8,
+      "falling_debris": {
+        "life_s": 1.1,
+        "harmless": true,
+        "collision": false
+      }
+    },
+    {
+      "id": "turret_loss",
+      "functional_in": [
+        "base"
+      ],
+      "not_yet_functional_in": [
+        "storm"
+      ]
+    },
+    {
+      "id": "hull_death",
+      "system": "shared_blasts",
+      "body_key": "bio_mg",
+      "slomo": false
+    }
+  ],
+  "audio": [
+    {
+      "id": "radio_gunship",
+      "at": "storm spawn +0.7s",
+      "duration_s": 3.4
+    },
+    {
+      "id": "music_hush_drop",
+      "at": "storm movements 3 and 4"
+    },
+    {
+      "id": "blast",
+      "system": "shared, one sound per kind"
+    }
+  ],
+  "export": {
+    "format": "lossless palette PNG",
+    "native_resolution": true,
+    "clean_alpha": true,
+    "integer_placement": true,
+    "prebaked_bank_frames": true,
+    "provenance_row_required": true,
+    "game_size_review_required": true,
+    "playable_review_by": "Pat"
+  },
+  "pilot_readiness": {
+    "detachable_weapon_base": true,
+    "detachable_weapon_storm": false,
+    "harmless_debris": true,
+    "bullets_foreground": true,
+    "hunter_damage": "cosmetic_by_default",
+    "blocker": "storm emitters not bound to turret components; turrets muted in storm"
+  },
+  "irrelevant_fields": [
+    {
+      "field": "transformation_phases",
+      "status": "not_applicable",
+      "reason": "heavy encounter, not a phase-changing boss"
+    },
+    {
+      "field": "laser_emitters",
+      "status": "not_applicable",
+      "reason": "no laser in base or storm pattern"
+    },
+    {
+      "field": "carrier_spawn_bay",
+      "status": "not_applicable",
+      "reason": "swarm is stage-called, not hull-launched"
+    },
+    {
+      "field": "hunter_graft_sockets",
+      "status": "not_applicable",
+      "reason": "enemy asset; Hunter rig is separate"
+    },
+    {
+      "field": "dedicated_engine_loop_audio",
+      "status": "not_applicable",
+      "reason": "none found in sfx audit; new audio needs separate brief"
+    },
+    {
+      "field": "multiplayer_rollback",
+      "status": "not_applicable",
+      "reason": "single-player deterministic stage"
+    }
+  ],
+  "conflicts": [
+    "C1 branch authority",
+    "C5 exemplar vs master vs runtime",
+    "C6 storm emitter binding",
+    "C8 provenance unknown"
+  ],
+  "tests": {
+    "run": [
+      "static manifest validation",
+      "fixture tests"
+    ],
+    "unrun": [
+      "Godot runtime",
+      "playable build",
+      "game-size visual comparison",
+      "performance"
+    ]
+  }
+}

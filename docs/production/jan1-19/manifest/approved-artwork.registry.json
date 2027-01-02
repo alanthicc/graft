@@ -1,0 +1,125 @@
+{
+  "schema_version": "graft.registry/1",
+  "note": "Proposed seed; no machine-readable registry existed in repo at audit.",
+  "entries": [
+    {
+      "id": "VIS-01",
+      "name": "Assimilation studies I",
+      "status": "exemplar_only",
+      "path": "main:docs/visual-references/01-1000012329.webp",
+      "bytes": 180622,
+      "sha256": "c3501ca0dac8a744f0b8705165354c645df9f998466f051f0e18fe57edc73119",
+      "blob": "683c45c8fcb8dda36229f618fee2f9586fee370e"
+    },
+    {
+      "id": "VIS-02",
+      "name": "Assimilation studies II",
+      "status": "exemplar_only",
+      "path": "main:docs/visual-references/02-1000012330.webp",
+      "bytes": 165544,
+      "sha256": "0ee0467a76b88d90167b063b1a399b364af3df845fff185358340e130621fde5",
+      "blob": "8a4b5a251fad1c44d8526e2c0e2a9db9af210064"
+    },
+    {
+      "id": "VIS-03",
+      "name": "Ribbed chassis",
+      "status": "exemplar_only",
+      "path": "main:docs/visual-references/03-1000012331.webp",
+      "bytes": 81928,
+      "sha256": "8f82d8a0d807479ba9f8d6f61b48092921f7e8e5b4efe66136c7f25b97dac819",
+      "blob": "7638287235b5484432d4cc2167306d3c4bfc20fd"
+    },
+    {
+      "id": "VIS-04",
+      "name": "Closed-eye fighter",
+      "status": "exemplar_only",
+      "path": "main:docs/visual-references/04-1000012332.webp",
+      "bytes": 133626,
+      "sha256": "ad3131ea73d0a5529e530708c5cfe2f8c5eef58eb57b2ee2b5bc5e7cbb4a8ec6",
+      "blob": "c82317a0cb2c6a1ec5f2111a9a78923a7d585a32"
+    },
+    {
+      "id": "VIS-05",
+      "name": "Gunship exemplar",
+      "status": "exemplar_only_not_production_master",
+      "path": "main:docs/visual-references/05-1000012343.webp",
+      "bytes": 148850,
+      "sha256": "5648cc6c31cbfba1d507507408f797dfe4d1b43c105f26ff01e8f6fb10d93ce3",
+      "blob": "0322adb6e1a475466b3330eaed0ca7047fc21a01"
+    },
+    {
+      "id": "VIS-06",
+      "name": "Structural assimilation variants",
+      "status": "exemplar_only",
+      "path": "main:docs/visual-references/06-1000012342.webp",
+      "bytes": 126064,
+      "sha256": "c04b22e42139723ab17221382e120574411d6bec47f80e18dae72271ac55e8b4",
+      "blob": "dc5d2c7112c595326cd7764c3634c2ee2d20e198"
+    },
+    {
+      "id": "VIS-07",
+      "name": "Spear variants",
+      "status": "exemplar_only",
+      "path": "main:docs/visual-references/07-1000012341.png",
+      "bytes": 1934306,
+      "sha256": "d9145260759039b5c70a014ac09454495892ffcc15d99f54b927e0de726fdc90",
+      "blob": "e66748daa330c6edd9e6ad7a7ad750120c80e1f8"
+    },
+    {
+      "id": "VIS-08",
+      "name": "Enemy diversity sheet",
+      "status": "exemplar_only",
+      "path": "main:docs/visual-references/08-1000012340.webp",
+      "bytes": 145574,
+      "sha256": "db3c902ef7a468f5380866b6c3ebdcf20e31b60cfe1e1c0dd4686e308d9575de",
+      "blob": "b8c4ce184a55c75ab51aada10dfdb0a08b79a61d"
+    },
+    {
+      "id": "HO-GUNSHIP-01",
+      "name": "Gunship approved master",
+      "status": "concept_approved_decomposition",
+      "gate": "decomposition",
+      "path": "chatgpt/high-orbit-art-lock:docs/high-orbit-art-lock/gunship-approved.png",
+      "bytes": 2284923,
+      "blob": "3cc2b7ddf1c9b46c8b8881cb134ccf3bb2c1c9b7",
+      "commit": "03798f13f522d54e9a519e3ef435a375959aaaf8",
+      "approval": "Pat 2026-12-31 per gunship-handoff.md",
+      "playable_approved": false,
+      "provenance": "unknown_tool_terms"
+    },
+    {
+      "id": "HO-GUNSHIP-RUNTIME-V02",
+      "name": "Gunship v02 runtime art",
+      "status": "in_production_playable_today",
+      "path": "godot/bio:godot/art/bio_mg2_*",
+      "commit": "0ecdb9b727c145beadd96d1c84d6d43c552a85c6",
+      "manifest_blob": "78190649870201f6026b01847b7c99d09b3a0174",
+      "provenance": "registered master, native derivation; tool/terms missing"
+    },
+    {
+      "id": "HO-SPEAR-LOCK",
+      "name": "Spear approved designs",
+      "status": "concept_approved",
+      "path": "chatgpt/high-orbit-art-lock:docs/high-orbit-art-lock/spear-approved.png",
+      "bytes": 2098072,
+      "blob": "5b3c4b7087b264ccc23b11ec690e198bf193d6c6",
+      "commit": "1bd4e8d9d3faf7d5332e165b755528042040fb59"
+    },
+    {
+      "id": "HO-ROSTER-LOCK",
+      "name": "High Orbit roster foundation",
+      "status": "concept_approved_foundation_not_final_sprites",
+      "path": "chatgpt/high-orbit-art-lock:docs/high-orbit-art-lock/roster-approved.png",
+      "bytes": 2133002,
+      "blob": "e41ba0fe604a1faffdabc899b4bb7f4306917499"
+    },
+    {
+      "id": "HO-DIVER-CANDIDATE",
+      "name": "Diver variants candidate v01",
+      "status": "candidate_not_approved",
+      "path": "chatgpt/high-orbit-art-lock:docs/high-orbit-art-lock/diver-variants-candidate-v01.png",
+      "bytes": 1741919,
+      "blob": "59ea64e06b07e753958d2eb3bb6a280fa872afef"
+    }
+  ]
+}

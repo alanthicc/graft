@@ -1,0 +1,12 @@
+{
+  "no-approval-evidence": "E_APPROVAL_NO_EVIDENCE",
+  "playable-not-pat": "E_APPROVAL_NOT_PAT",
+  "accepted-without-playable": "E_ACCEPTED_WITHOUT_PLAYABLE_APPROVAL",
+  "emitter-unknown-component": "E_EMITTER_UNKNOWN_COMPONENT",
+  "red-graftable": "E_RED_GRAFTABLE",
+  "detachable-no-emission-stop": "E_DETACHABLE_NO_EMISSION_STOP",
+  "debris-not-harmless": "E_DEBRIS_NOT_HARMLESS",
+  "sheet-not-divisible": "E_SHEET_NOT_DIVISIBLE",
+  "irrelevant-unmarked": "E_IRRELEVANT_FIELD_UNMARKED",
+  "redesign": "E_REDESIGN_NOT_FALSE"
+}
