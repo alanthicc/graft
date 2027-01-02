@@ -1,0 +1,37 @@
+# Encounter Composer — composition grammar (P0)
+
+Pat-authorized Jan 1 brief (`docs/HIGH_ORBIT_VERTICAL_SLICE.md`). Isolated
+tool candidates only: the High Orbit encounter hold stands, no production
+merge, no implied encounter approval. Claude owns native contract/screening;
+this is Muse's authoring side, reusing `graft.encounter` v1 unchanged.
+
+## Brief
+`{archetype, duration_s, tier 1–6, pressure 0–1, graft 0–1, seed}`.
+Pressure/graft are intent controls, not literal bullet percentages:
+pressure shortens emitter period, graft sets the pink share of each
+sequence (red remainder prices greed; pink graftable, red never).
+
+## Grammar
+Archetype → four segment roles, always teach-first, release-last
+(guided freedom: approaches encouraged, none required):
+assault `teach>assault>assault>release`, evasion `teach>evasion>pattern>release`,
+harvest `teach>harvest>harvest>release`, tactical `teach>tactical>assault>release`,
+pattern `teach>pattern>pattern>release`, spectacle `teach>assault>pattern>release`,
+hybrid `teach>harvest>tactical>release`.
+
+Each segment draws from the curated pattern library (waves/bosses separate,
+`docs/patterns/`) filtered by role and tier ±1. Selection is seeded and
+reproducible; rationale is recorded per segment in `encounter.composer`.
+
+## Three candidates
+Rich line (graft +0.2), safe line (graft/pressure −0.2), pressure line
+(pressure +0.2) — materially different tradeoffs, same brief. Segments can
+be locked; regenerate re-rolls unlocked segments from a new seed. Any
+candidate loads into the Encounter Lab editor for manual edit/preview and
+exports as ordinary encounter JSON for the native lab. Authored results are
+saved; nothing generates at runtime.
+
+## Screening handoff (Claude, P1)
+Exported JSON + seed + brief. Metrics must distinguish measured bot results
+from heuristics; bot survival is not human fun. Pat plays and judges before
+any encounter approval.

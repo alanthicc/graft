@@ -1,0 +1,464 @@
+{
+  "schema": "graft.encounter",
+  "version": 1,
+  "id": "lab-pilot-high-orbit",
+  "name": "Lab pilot: feeders + red fence (data sample, not production)",
+  "tier": 3,
+  "duration_s": 36,
+  "seed": 18,
+  "field": {
+    "w": 360,
+    "h": 640,
+    "pan": 90
+  },
+  "phase_clock": {
+    "period_s": 12,
+    "phases": [
+      {
+        "id": "assault",
+        "start_s": 0,
+        "end_s": 5
+      },
+      {
+        "id": "pattern",
+        "start_s": 5,
+        "end_s": 9
+      },
+      {
+        "id": "release",
+        "start_s": 9,
+        "end_s": 12
+      }
+    ]
+  },
+  "groups": [
+    {
+      "id": "opening",
+      "label": "Conventional opening wave",
+      "role": "assault",
+      "spawn": {
+        "at_s": 0
+      },
+      "members": [
+        {
+          "id": "diver-l",
+          "kind": "diver",
+          "hp": 2,
+          "path": {
+            "waypoints": [
+              {
+                "t": 0,
+                "x": 70,
+                "y": -30
+              },
+              {
+                "t": 2.2,
+                "x": 110,
+                "y": 150,
+                "ease": "smooth"
+              },
+              {
+                "t": 4,
+                "x": 40,
+                "y": 300,
+                "ease": "smooth"
+              },
+              {
+                "t": 5.5,
+                "x": -40,
+                "y": 420
+              }
+            ]
+          }
+        },
+        {
+          "id": "diver-r",
+          "kind": "diver",
+          "hp": 2,
+          "path": {
+            "waypoints": [
+              {
+                "t": 0,
+                "x": 290,
+                "y": -30
+              },
+              {
+                "t": 2.2,
+                "x": 250,
+                "y": 150,
+                "ease": "smooth"
+              },
+              {
+                "t": 4,
+                "x": 320,
+                "y": 300,
+                "ease": "smooth"
+              },
+              {
+                "t": 5.5,
+                "x": 400,
+                "y": 420
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "feeder-l",
+      "label": "Pink feeder group L",
+      "role": "pink-feeder",
+      "spawn": {
+        "at_s": 6
+      },
+      "members": [
+        {
+          "id": "loop-l",
+          "kind": "loop",
+          "hp": 14,
+          "path": {
+            "waypoints": [
+              {
+                "t": 0,
+                "x": 60,
+                "y": -30
+              },
+              {
+                "t": 3,
+                "x": 95,
+                "y": 120,
+                "ease": "smooth"
+              },
+              {
+                "t": 9,
+                "x": 70,
+                "y": 110,
+                "ease": "smooth"
+              },
+              {
+                "t": 15,
+                "x": 95,
+                "y": 120,
+                "ease": "smooth"
+              },
+              {
+                "t": 21,
+                "x": 60,
+                "y": -40,
+                "ease": "smooth"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "feeder-r",
+      "label": "Pink feeder group R",
+      "role": "pink-feeder",
+      "spawn": {
+        "at_s": 6
+      },
+      "members": [
+        {
+          "id": "loop-r",
+          "kind": "loop",
+          "hp": 14,
+          "path": {
+            "waypoints": [
+              {
+                "t": 0,
+                "x": 300,
+                "y": -30
+              },
+              {
+                "t": 3,
+                "x": 265,
+                "y": 120,
+                "ease": "smooth"
+              },
+              {
+                "t": 9,
+                "x": 290,
+                "y": 110,
+                "ease": "smooth"
+              },
+              {
+                "t": 15,
+                "x": 265,
+                "y": 120,
+                "ease": "smooth"
+              },
+              {
+                "t": 21,
+                "x": 300,
+                "y": -40,
+                "ease": "smooth"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "fence",
+      "label": "Red fencing gunship",
+      "role": "red-fence",
+      "spawn": {
+        "at_s": 8
+      },
+      "members": [
+        {
+          "id": "gunship",
+          "kind": "gunship",
+          "hp": 60,
+          "path": {
+            "waypoints": [
+              {
+                "t": 0,
+                "x": 180,
+                "y": -50
+              },
+              {
+                "t": 4,
+                "x": 180,
+                "y": 95,
+                "ease": "smooth"
+              },
+              {
+                "t": 16,
+                "x": 150,
+                "y": 95,
+                "ease": "smooth"
+              },
+              {
+                "t": 24,
+                "x": 210,
+                "y": 95,
+                "ease": "smooth"
+              },
+              {
+                "t": 28,
+                "x": 180,
+                "y": -60,
+                "ease": "smooth"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "emitters": [
+    {
+      "id": "opening-aim-l",
+      "source": {
+        "group": "opening",
+        "member": "diver-l"
+      },
+      "offset": {
+        "x": 0,
+        "y": 10
+      },
+      "start_s": 2.2,
+      "end_s": 3.4,
+      "period_s": 1.2,
+      "stop_on_source_death": true,
+      "pattern": {
+        "type": "aimed",
+        "count": 1,
+        "angle_deg": 90,
+        "speed": 110,
+        "sequence": [
+          {
+            "ammo": "seed",
+            "compatibility": "pink",
+            "look": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "opening-aim-r",
+      "source": {
+        "group": "opening",
+        "member": "diver-r"
+      },
+      "offset": {
+        "x": 0,
+        "y": 10
+      },
+      "start_s": 2.2,
+      "end_s": 3.4,
+      "period_s": 1.2,
+      "stop_on_source_death": true,
+      "pattern": {
+        "type": "aimed",
+        "count": 1,
+        "angle_deg": 90,
+        "speed": 110,
+        "sequence": [
+          {
+            "ammo": "seed",
+            "compatibility": "pink",
+            "look": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "feeder-l-ribbon",
+      "source": {
+        "group": "feeder-l",
+        "member": "loop-l"
+      },
+      "offset": {
+        "x": 0,
+        "y": 12
+      },
+      "start_s": 9,
+      "end_s": 27,
+      "period_s": 0.28,
+      "phase_offset_s": 0,
+      "phases": [
+        "assault",
+        "pattern"
+      ],
+      "stop_on_source_death": true,
+      "pattern": {
+        "type": "fan",
+        "count": 3,
+        "angle_deg": 90,
+        "spread_deg": 36,
+        "speed": 95,
+        "sequence": [
+          {
+            "ammo": "seed",
+            "compatibility": "pink",
+            "look": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "feeder-r-ribbon",
+      "source": {
+        "group": "feeder-r",
+        "member": "loop-r"
+      },
+      "offset": {
+        "x": 0,
+        "y": 12
+      },
+      "start_s": 9,
+      "end_s": 27,
+      "period_s": 0.28,
+      "phase_offset_s": 0.14,
+      "phases": [
+        "assault",
+        "pattern"
+      ],
+      "stop_on_source_death": true,
+      "pattern": {
+        "type": "fan",
+        "count": 3,
+        "angle_deg": 90,
+        "spread_deg": 36,
+        "speed": 95,
+        "sequence": [
+          {
+            "ammo": "seed",
+            "compatibility": "pink",
+            "look": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "gunship-red-fence",
+      "source": {
+        "group": "fence",
+        "member": "gunship"
+      },
+      "offset": {
+        "x": 0,
+        "y": 16
+      },
+      "start_s": 12,
+      "end_s": 32,
+      "period_s": 0.9,
+      "phases": [
+        "pattern"
+      ],
+      "stop_on_source_death": true,
+      "pattern": {
+        "type": "fan",
+        "count": 5,
+        "angle_deg": 90,
+        "spread_deg": 70,
+        "speed": 150,
+        "sequence": [
+          {
+            "ammo": "thorn",
+            "compatibility": "red",
+            "look": 3
+          }
+        ]
+      }
+    },
+    {
+      "id": "gunship-pink-answer",
+      "source": {
+        "group": "fence",
+        "member": "gunship"
+      },
+      "offset": {
+        "x": 0,
+        "y": 16
+      },
+      "start_s": 12,
+      "end_s": 32,
+      "period_s": 1.8,
+      "phase_offset_s": 0.45,
+      "phases": [
+        "assault"
+      ],
+      "stop_on_source_death": true,
+      "pattern": {
+        "type": "aimed",
+        "count": 1,
+        "angle_deg": 90,
+        "speed": 120,
+        "sequence": [
+          {
+            "ammo": "rice",
+            "compatibility": "pink",
+            "look": 1
+          },
+          {
+            "ammo": "rice",
+            "compatibility": "pink",
+            "look": 1
+          },
+          {
+            "ammo": "thorn",
+            "compatibility": "red",
+            "look": 3
+          }
+        ]
+      }
+    }
+  ],
+  "projectile_profiles": {
+    "thorn": {
+      "reaction": {
+        "kind": "bloom",
+        "after_s": 1.2,
+        "result": "pink"
+      },
+      "note": "example carrier profile; thorn sequence entries are red until resolution",
+      "origin": "emitter",
+      "mode": "articulated"
+    }
+  }
+}
