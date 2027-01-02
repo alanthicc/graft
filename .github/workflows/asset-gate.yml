@@ -1,0 +1,24 @@
+name: Asset handoffs
+on:
+  pull_request:
+    branches: [godot/bio]
+    paths: ['godot/art/**', 'godot/data/**', 'tools/agent/assets/**', '.github/workflows/asset-gate.yml']
+  push:
+    branches: [codex/asset-gate]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch the immutable Gunship art lock
+        run: git fetch --depth=1 --no-tags origin 03798f13f522d54e9a519e3ef435a375959aaaf8
+      - run: python3 tools/agent/assets/test_gate.py
+      - run: python3 tools/agent/assets/check.py
+      - run: python3 tools/agent/assets/check.py --audit > "$RUNNER_TEMP/asset-audit.json"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: asset-audit
+          path: ${{ runner.temp }}/asset-audit.json
