@@ -844,7 +844,7 @@ func _ready() -> void:
 		if preload("res://scripts/orbit_light.gd").wanted():      # light on the ship and depth under it, over the storm
 			hunter.lit = preload("res://scripts/orbit_light.gd").new(self, hunter.graft)
 			add_child(hunter.lit)
-			if bg.skim != null: bg.skim.low = hunter.lit.LOWER
+			if bg.skim != null: bg.skim.low = hunter.lit.places.storm.fly
 		else: add_child(hunter.graft)
 	hunter_death = preload("res://scripts/hunter_death.gd").new(self)
 	if ResourceLoader.exists("res://scripts/marks.gd"): marks = load("res://scripts/marks.gd").new(self)
@@ -3797,6 +3797,13 @@ func _run_fixtures() -> void:
 	weapons.set_idx(0)
 	preload("res://scripts/bounty_fixtures.gd").run(self, Callable(self, "_check"))
 	preload("res://scripts/shell_fixtures.gd").run(self, Callable(self, "_check"))
+	# the light of each place (data/place_light.json): complete, and never pink on the white hull
+	var lit := preload("res://scripts/orbit_light.gd")
+	var spots := lit.read()
+	for k in spots: _check("place light %s is sound" % k, lit.faults(spots[k]).is_empty())
+	var mauve: Dictionary = spots.storm.duplicate(true)
+	mauve.sunny_lee = [0.50, 0.36, 0.44]
+	_check("place light: a hull turned pink is caught", not lit.faults(mauve).is_empty())
 	# the press of release that leaves the pause menu throws nothing; a fresh tap after it still throws
 	_reset()
 	for i in 10: add_plate(pos.x - 30.0, pos.y)

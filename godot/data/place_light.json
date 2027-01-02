@@ -1,0 +1,16 @@
+{
+	"storm": {
+		"note": "High Orbit, the race over the red storm. Approved by Pat, Jan 1 2027.",
+		"sun": [-1.0, 0.25], "across": [1.0, 0.12],
+		"sunny": [1.0, 0.36, 0.10], "sunny_hull": [0.96, 0.86, 0.74], "sunny_lee": [0.34, 0.31, 0.38],
+		"dark_from": [0.8, -0.6], "dark": [0.26, 0.40, 0.62], "dark_hull": [0.66, 0.73, 0.90],
+		"blast": [1.0, 0.62, 0.26], "line": [330.0, 130.0, 235.0, 0.26],
+		"fly": 322.0, "fight": 205.0
+	},
+	"sample_lamps": {
+		"note": "Only a sample for trying the settings: warm lamps from below, no dark side. Not a stage and not approved.",
+		"sun": [0.25, 1.0],
+		"sunny": [1.0, 0.62, 0.22], "sunny_hull": [0.84, 0.78, 0.68], "sunny_lee": [0.38, 0.40, 0.50],
+		"day": 1.0
+	}
+}
