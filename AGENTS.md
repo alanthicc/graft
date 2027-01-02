@@ -21,7 +21,7 @@ is frozen as the reference for settled rules and numbers.
   times (`SEED=`, `GUN=`, `OUT=`). Open the sheet, not single frames.
 - Layout: `scripts/game.gd` core loop (ship, plates, shots, foes, cores, draw), `stage.gd` timeline runner, gates,
   popcorn and most enemies, `family/<fn>.gd` one file per bigger enemy or boss (see its README), `bg.gd` the
-  background, `skim.gd` the fast stretch over the storm after the Ossuary, `sfx.gd` sound, `weapons.gd` the six guns (SPREAD, TALON, SEEKER, SHEAR, PEARL, HOLLOW (display name; internal id `leech`); the twin
+  background, `skim.gd` the fast stretch over the storm after the Ossuary (`orbit_light.gd` lights the Hunter there), `sfx.gd` sound, `weapons.gd` the six guns (SPREAD, TALON, SEEKER, SHEAR, PEARL, HOLLOW (display name; internal id `leech`); the twin
   base shot plus a graft-tier array each), `menus.gd` title, hangar weapon select, pause (incl. BOUNTIES page), options, per-weapon
   top ten, `bounties.gd` bounty stars/progress, `vfx.gd` effects, `pickups.gd` pickups, `radio.gd` the radio lines, heartbeat
   and black scenes (words in `data/radio.json`; film one with `--scene=open|ending`). `--pulse` + `tools/agent/pulse.py` print a run's rhythm. `data/timeline.json` is the stage (exported from TL2B), `art/manifest.json` the sizes.

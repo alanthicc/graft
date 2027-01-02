@@ -1,5 +1,5 @@
 shader_type canvas_item;
-// TEST (--orbitlight, scripts/orbit_light.gd): the place the Hunter flies through lights its hull. Works on the finished picture of the ship,
+// scripts/orbit_light.gd: the place the Hunter flies through lights its hull. Works on the finished picture of the ship,
 // so the painted shading, the graft and the glowing seams stay as they are: light is added along the edges and planes that face it, and the
 // side turned away sinks a little. Snapped to a few tones, like the paint.
 uniform sampler2D pic : filter_nearest, repeat_disable;

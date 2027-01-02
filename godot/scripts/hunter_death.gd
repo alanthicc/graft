@@ -115,7 +115,7 @@ func refresh() -> void:
 
 func _draw_hull() -> void:
 	if g.hunter.graft != null:      # its last picture, sashes, graft and all
-		hull.draw_texture(g.hunter.graft.get_texture(), at - g.hunter.graft.PIVOT)
+		hull.draw_texture((g.hunter.graft if g.hunter.lit == null else g.hunter.lit).get_texture(), at - g.hunter.graft.PIVOT)
 		return
 	# the sashes as they hung at the hit, then the hull over them
 	for s in [["hv_tl", "l"], ["hv_tr", "r"]]:

@@ -8,7 +8,7 @@ extends RefCounted
 # Effects use their own RNG, so bot runs are unchanged by anything here.
 
 var g                                  # the game
-var lit                                # test only (--orbitlight): the same picture under the light of the place (orbit_light.gd)
+var lit                                # the same picture under the light of the place (orbit_light.gd)
 var graft                              # Hunter R5: the hull, its sashes, the graft over them and the engine flames (hunter_graft.gd); null = the ship before it
 var rig: Dictionary = {}
 var rng := RandomNumberGenerator.new()

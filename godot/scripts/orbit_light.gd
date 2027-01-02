@@ -1,14 +1,14 @@
 extends SubViewport
-# TEST, off unless the game is started with --orbitlight (team queue: Hunter lighting and orbital depth). The race over the red storm only:
+# Light on the Hunter and depth under it, in the race over the red storm only (Pat, Jan 1 2027: "after looks better for sure", and yes to it):
 # the ship takes the light of the place it is in, blasts light the clouds under them, and
-# we fly lower so the near cloud tops pass faster than the far ones. (A shadow of the ship on the clouds was tried: it always fell where they are dark already.) Looks only. Nothing here runs without the flag.
+# we fly lower so the near cloud tops pass faster than the far ones. (A shadow of the ship on the clouds was tried: it always fell where they are dark already.) Looks only. --oldlight shows the race before it.
 const ALT := 205.0                       # the height the fight is flown at, over the storm's floor
 const LOWER := 322.0                     # the eye, when we are down (430 without the test)
 var g
 var pic: TextureRect
 var mat := ShaderMaterial.new()
 
-static func wanted() -> bool: return OS.get_cmdline_user_args().has("--orbitlight")
+static func wanted() -> bool: return not OS.get_cmdline_user_args().has("--oldlight")
 
 func _init(game, graft) -> void:
 	g = game

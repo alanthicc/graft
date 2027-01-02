@@ -841,7 +841,7 @@ func _ready() -> void:
 	hunter = preload("res://scripts/hunter.gd").new(self)
 	if hunter.ok() and not OS.get_cmdline_user_args().has("--oldship"):
 		hunter.graft = preload("res://scripts/hunter_graft.gd").new(self)
-		if preload("res://scripts/orbit_light.gd").wanted():      # test only: light on the ship and depth under it, over the storm
+		if preload("res://scripts/orbit_light.gd").wanted():      # light on the ship and depth under it, over the storm
 			hunter.lit = preload("res://scripts/orbit_light.gd").new(self, hunter.graft)
 			add_child(hunter.lit)
 			if bg.skim != null: bg.skim.low = hunter.lit.LOWER
