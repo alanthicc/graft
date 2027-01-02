@@ -33,4 +33,20 @@ assert.strictEqual(em[1].phase_offset_s-em[0].phase_offset_s,0.14);
 // angle convention: 90deg = straight down (+y, no x drift)
 const down=C.bulletsAt(ribbon,5).filter(x=>Math.abs(x.vx)<1e-9);
 assert(down.length&&down.every(x=>x.vy>0));
+// projectile_profiles: preserved round-trip, carrier must be red
+const rt=JSON.parse(JSON.stringify(pilot));
+assert(rt.projectile_profiles.thorn.reaction.kind==='bloom');
+assert.deepStrictEqual(C.validate(rt),[]);
+bad=structuredClone(pilot); bad.emitters[4].pattern.sequence[0].compatibility='pink';
+assert(C.validate(bad).some(e=>/carrier must be red/.test(e)),'pink carrier rejected');
+bad=structuredClone(pilot); bad.projectile_profiles.thorn.reaction.kind='explode';
+assert(C.validate(bad).some(e=>/reaction.kind/.test(e)));
+assert(C.bulletsAt(pilot,18).some(x=>x.profile&&x.profile.reaction));
+// first-fire exposed windows match audit (divers 1.83, gunship 2.62)
+const ff=C.firstFire(pilot);
+assert(Math.abs(ff['opening/diver-l'].exposed_s-1.83)<0.02,JSON.stringify(ff));
+assert(Math.abs(ff['fence/gunship'].exposed_s-2.62)<0.02,JSON.stringify(ff));
+// start-after-entry helper writes absolute start_s
+let em2=structuredClone(pilot.emitters[0]); const abs=C.startAfterEntry(pilot,em2,0.5);
+assert(Math.abs(abs-(ff['opening/diver-l'].entry_s+0.5))<0.002 && em2.start_s===abs);
 console.log('encounter-core: all tests pass; pilot bullets@18s =',a.length);

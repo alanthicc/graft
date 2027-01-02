@@ -95,3 +95,13 @@ death stops future emissions; feeder phase offset; 90° = straight down.
 Inline UI script syntax-checked with `node --check`; schema + samples
 parsed as JSON. Not verified: browser rendering by eye, Godot consumption
 (Codex runner), feel/readability (Pat's flight only).
+
+## Round-trip update (2027-01-01 evening)
+
+Optional `projectile_profiles` (keyed by `sequence[].ammo`, reaction
+`{kind: bloom|molt|incubator, after_s, result: pink|red}`) is preserved on
+import/export, validated in core + schema, and reacting carriers must be red
+until resolution. Editor shows exposed-before-first-fire per member (warns
+low-HP >1s) and a start-after-entry helper that writes absolute `start_s`
+(no runner fork). Tests cover profile round-trip, pink-carrier rejection,
+audit-matching exposed windows (1.83s/2.62s) and the helper.

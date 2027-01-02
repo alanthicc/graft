@@ -19,6 +19,9 @@ button{margin:3px;padding:5px 10px}#err{color:#ff9a9a;white-space:pre-wrap;font-
 <button id="applywp">Apply path</button>
 <label>Pink/red sequence (comma list, e.g. pink,pink,red)<input id="seq" style="width:100%"></label>
 <button id="applyseq">Apply sequence</button>
+<label>Start after entry (s) — writes absolute start_s<input id="afterentry" type="number" step="any"></label>
+<button id="applyafter">Apply start-after-entry</button>
+<div id="firstfire" style="font-size:13px;white-space:pre-wrap"></div>
 <div id="err"></div>
 <h3>JSON import / export</h3>
 <textarea id="json" rows="14"></textarea><br>
@@ -478,7 +481,17 @@ let enc={
         ]
       }
     }
-  ]
+  ],
+  "projectile_profiles": {
+    "thorn": {
+      "reaction": {
+        "kind": "bloom",
+        "after_s": 1.2,
+        "result": "pink"
+      },
+      "note": "example carrier profile; thorn sequence entries are red until resolution"
+    }
+  }
 }, t=0, playing=true, last=performance.now(), player={x:180,y:545}, deadAt={};
 const $=id=>document.getElementById(id), cv=$('c'), x=cv.getContext('2d');
 const NUM=[['offset.x','Emitter offset x'],['offset.y','Emitter offset y'],['start_s','Start (s)'],['end_s','End (s)'],
@@ -500,7 +513,13 @@ function refreshFields(){const em=cur();if(!em)return;
  const g=enc.groups.find(g=>g.id===em.source.group),m=g.members.find(m=>m.id===em.source.member);
  $('wps').value=m.path.waypoints.map(w=>[w.t,w.x,w.y,w.ease||''].join(',')).join('\n');
  $('seq').value=em.pattern.sequence.map(s=>s.compatibility).join(',');validate()}
-function validate(){const e=GraftEncounter.validate(enc);$('err').textContent=e.length?'⚠ '+e.join('\n'):'✓ valid graft.encounter v1';return !e.length}
+function validate(){const e=GraftEncounter.validate(enc);const prof=Object.keys(enc.projectile_profiles||{});
+ $('err').textContent=(e.length?'⚠ '+e.join('\n'):'✓ valid graft.encounter v1')+(prof.length?'\nprojectile_profiles preserved on export: '+prof.join(', '):'');
+ const ff=GraftEncounter.firstFire(enc);
+ $('firstfire').textContent='Exposed before first fire:\n'+Object.entries(ff).map(([k,v])=>k+': '+(v.exposed_s==null?'—':v.exposed_s.toFixed(2)+'s')+(v.exposed_s>1&&v.hp<=4?' ⚠ low-HP, >1s':'')).join('\n');
+ return !e.length}
+$('applyafter').onclick=()=>{const em=cur(),v=parseFloat($('afterentry').value);
+ if(!isNaN(v)&&GraftEncounter.startAfterEntry(enc,em,v)!==null)refreshFields()};
 $('emsel').onchange=refreshFields;
 $('applywp').onclick=()=>{const em=cur(),g=enc.groups.find(g=>g.id===em.source.group),m=g.members.find(m=>m.id===em.source.member);
  m.path.waypoints=$('wps').value.trim().split('\n').map(l=>{const[t,x,y,ease]=l.split(',');const w={t:+t,x:+x,y:+y};if(ease)w.ease=ease.trim();return w});validate()};

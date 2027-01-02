@@ -60,6 +60,24 @@
         });
       });
     });
+    // Optional Projectile Foundry profiles, keyed by sequence[].ammo.
+    // Compatibility stays explicit on the sequence entry; a reacting carrier
+    // must be red (ungraftable) until resolution (Codex #18 contract).
+    const profiles = enc.projectile_profiles || {};
+    if (enc.projectile_profiles !== undefined &&
+        (typeof profiles !== "object" || Array.isArray(profiles)))
+      err("projectile_profiles", "must be an object keyed by ammo");
+    Object.entries(profiles).forEach(([ammo, prof]) => {
+      const pp = "projectile_profiles." + ammo;
+      if (!prof || typeof prof !== "object") { err(pp, "must be an object"); return; }
+      const r = prof.reaction;
+      if (r !== undefined) {
+        if (!["bloom", "molt", "incubator"].includes(r.kind))
+          err(pp + ".reaction.kind", "one of bloom/molt/incubator");
+        if (!isNum(r.after_s) || r.after_s <= 0) err(pp + ".reaction.after_s", "must be > 0");
+        if (!(r.result in COMPAT)) err(pp + ".reaction.result", 'must be "pink" or "red"');
+      }
+    });
     const emitterIds = new Set();
     (enc.emitters || []).forEach((em, i) => {
       const p = "emitters[" + i + "]";
@@ -88,6 +106,8 @@
         if (s.graftable !== undefined && s.graftable !== COMPAT[s.compatibility])
           err(sp + ".graftable", s.compatibility + " must be graftable=" + COMPAT[s.compatibility]);
         if (!s.ammo) err(sp + ".ammo", "required identity (independent of compatibility)");
+        if (s.ammo && profiles[s.ammo] && profiles[s.ammo].reaction && s.compatibility !== "red")
+          err(sp + ".compatibility", "reacting carrier must be red until resolution");
       });
     });
     return e;
@@ -164,14 +184,53 @@
           if (bx < -60 || bx > 420 || by < -60 || by > 700) continue;
           out.push({ x: bx, y: by, vx: Math.cos(rad) * spd, vy: Math.sin(rad) * spd,
             compatibility: entry.compatibility, graftable: COMPAT[entry.compatibility],
-            ammo: entry.ammo, look: entry.look, emitter: em.id, emitted_s: et });
+            ammo: entry.ammo, look: entry.look, emitter: em.id, emitted_s: et,
+            profile: (enc.projectile_profiles || {})[entry.ammo] || null });
         }
       }
     }
     return out.sort((a, b) => a.emitted_s - b.emitted_s || (a.emitter < b.emitter ? -1 : 1));
   }
 
-  const api = { validate, memberPos, phaseAt, bulletsAt, COMPAT, PATTERNS };
+  // First on-screen time (path y>=0, linear between waypoints; matches
+  // audit_first_fire.py) and exposed-before-first-fire per member.
+  function entryTime(enc, group, member) {
+    const wps = member.path.waypoints;
+    for (let i = 0; i < wps.length; i++) {
+      if (wps[i].y >= 0) {
+        if (i === 0) return group.spawn.at_s + wps[0].t;
+        const a = wps[i - 1], b = wps[i];
+        const u = (0 - a.y) / Math.max(1e-9, b.y - a.y);
+        return group.spawn.at_s + a.t + u * (b.t - a.t);
+      }
+    }
+    return null;
+  }
+  function firstFire(enc) {
+    const out = {};
+    for (const g of enc.groups || []) for (const m of g.members || []) {
+      const entry = entryTime(enc, g, m);
+      const starts = (enc.emitters || [])
+        .filter(e => e.source.group === g.id && e.source.member === m.id)
+        .map(e => e.start_s + (e.phase_offset_s || 0));
+      const first = starts.length ? Math.min(...starts) : null;
+      out[memberKey(g.id, m.id)] = { entry_s: entry, first_fire_s: first,
+        exposed_s: (entry !== null && first !== null) ? first - entry : null, hp: m.hp };
+    }
+    return out;
+  }
+  // Editor helper: author start relative to entry, store absolute start_s.
+  function startAfterEntry(enc, emitter, afterEntryS) {
+    const g = enc.groups.find(g => g.id === emitter.source.group);
+    const m = g && g.members.find(m => m.id === emitter.source.member);
+    if (!m) return null;
+    const entry = entryTime(enc, g, m);
+    if (entry === null) return null;
+    emitter.start_s = Math.round((entry + afterEntryS) * 1000) / 1000;
+    return emitter.start_s;
+  }
+
+  const api = { validate, memberPos, phaseAt, bulletsAt, entryTime, firstFire, startAfterEntry, COMPAT, PATTERNS };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   root.GraftEncounter = api;
 })(typeof window !== "undefined" ? window : globalThis);
