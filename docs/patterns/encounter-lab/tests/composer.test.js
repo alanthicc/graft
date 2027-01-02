@@ -34,4 +34,10 @@ assert.strictEqual(new Set(arc.map(c=>(c.encounter.groups.find(g=>g.id==='lead')
 arc.forEach(c=>{const ph=c.encounter.phase_clock.phases.map(p=>p.end_s-p.start_s);assert(ph[3]>ph[0],'the last part is the longest');
   c.encounter.groups.filter(g=>g.id==='lead').forEach(g=>{const m=g.members[0];assert(m.lives_s>0&&m.lives_s<brief.duration_s,'the lead falls only in its last part');});});
 P.CATALOG.forEach(p=>assert(P.WEIGHT[p.id]>0,'weight for '+p.id));
+// hand edits survive: change, save, load, and every byte is there, unknown fields too; composing again never touches a saved file
+const saved=JSON.parse(JSON.stringify(arc[0].encounter));
+saved.emitters[0].pattern.count=7;saved.groups[1].members[0].path.waypoints[1].x+=13;saved.groups[1].members[0].note='moved by hand';saved.author_note='mine';
+const disk=JSON.stringify(saved), back=JSON.parse(disk);
+assert.deepStrictEqual(C.validate(back),[],'an edited fight still validates');
+P.compose({...brief,tier:5});assert.strictEqual(JSON.stringify(back),disk,'edits and unknown fields kept');
 console.log('composer: all tests pass;',a.map(c=>c.name+':'+c.segments.map(s=>s.pattern).join('>')).join(' | '));

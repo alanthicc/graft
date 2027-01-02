@@ -24,7 +24,10 @@ var style := ""
 # --who: a kind of player. [skill, how much a graft tempts it, plates it wants before a throw, enemies it wants in front of it,
 # how much danger makes it throw to live (lower = sooner)]. pat plays by Pat's own words (Dec 22 6:53 PM): when he cannot dodge it,
 # when there is a crowd, and for the growing sound
-const WHO := {"novice": [0.0, 0.25, 6, 3, 130.0], "beginner": [0.35, 0.25, 6, 4, 150.0], "careful": [0.70, 0.35, 12, 5, 200.0], "pat": [0.75, 0.60, 14, 6, 280.0], "expert": [0.95, 0.85, 26, 5, 420.0]}
+const WHO := {"novice": [0.0, 0.25, 6, 3, 130.0], "beginner": [0.35, 0.25, 6, 4, 150.0], "careful": [0.70, 0.35, 12, 5, 200.0], "pat": [0.75, 0.60, 14, 6, 280.0], "expert": [0.95, 0.85, 26, 5, 420.0],
+	# one pair of hands, four ways to play (encounter screening): shoots and takes no notice of pink; rides pink and throws only a near-full
+	# shell; stays out of everything and never throws by choice; goes for the small ships and side parts first
+	"shooter": [0.75, 0.05, 18, 3, 280.0], "greedy": [0.75, 0.95, 33, 1, 420.0], "dodger": [0.75, 0.0, 99, 99, 200.0], "hunter": [0.75, 0.35, 10, 2, 280.0]}
 var who := ""
 var diary = null
 var reader := false                    # --reader: with Overgrowth ready, waits for a full screen (250 bullets) before letting go
@@ -216,11 +219,16 @@ func _pick_goal(n: int, _crowd_n: int, S: PackedFloat32Array, lag: float) -> voi
 	for f in g.foes:
 		if f.dead or f.dying or f.invuln or f.y < 0.0 or f.y > 470.0 or f.x < 5.0 or f.x > g.W - 5.0: continue
 		if tgt == null or f.y - absf(f.x - p.x) * 0.5 > tgt.y - absf(tgt.x - p.x) * 0.5: tgt = f
+	if who == "hunter":      # the weakest thing in reach, not the nearest
+		for f in g.foes:
+			if f.dead or f.dying or f.invuln or f.y < 0.0 or f.y > 470.0 or f.x < 5.0 or f.x > g.W - 5.0: continue
+			if tgt == null or f.hp + absf(f.x - p.x) * 0.2 < tgt.hp + absf(tgt.x - p.x) * 0.2: tgt = f
+	elif who == "dodger": tgt = null
 	goal = Vector2(180.0, 520.0)
 	goal_w = 0.012
 	if tgt != null: goal = Vector2(clampf(tgt.x, 16.0, g.W - 16.0), clampf(tgt.y + 230.0, 380.0, 560.0))
 	# hungry: go where the most pink is about to be
-	if n < 36:
+	if n < 36 and who != "shooter" and who != "dodger":
 		var pts := PackedVector2Array()
 		var i := 0
 		while i < S.size() and pts.size() < 70:
@@ -312,6 +320,7 @@ func _throw(n: int, crowd: int, danger: float) -> void:
 		var w: Array = WHO[who]
 		# a person holds on while the pink keeps coming, and lets go when the ride dries up or the shell is full
 		var riding: bool = g.streak >= 4 and n < 36 and w[1] >= 0.5
+		if who == "dodger": return
 		if (n >= w[2] and crowd >= w[3] and not riding) or (n == 36 and (boss_up or crowd >= 2)) or (boss_up and n >= int(w[2]) + 6 and not riding):
 			rel_t = g.HOLD_ALL + 0.08
 			rel_wait = g.t + 1.0

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Screens encounters in the real game: four kinds of test pilot, two seeds each, then plain warnings and an order with reasons.
+"""Screens encounters in the real game: four levels of test pilot and four ways to play, two seeds each, then plain warnings and an order with reasons.
   python3 tools/agent/screen.py DIR [--picture] [--again]     DIR holds the encounter .json files (tools/agent/compose.mjs writes them)
 Writes DIR/screen.json and DIR/screen.md; --picture also DIR/screen.png. --again flies one run twice and checks it is the same. GODOT=/path/to/godot
 MEASURED is what happened in the game. HINT is a rule of thumb that can be wrong. No bot knows if a fight is fun: Pat decides."""
@@ -9,6 +9,7 @@ from concurrent.futures import ThreadPoolExecutor
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 GODOT = os.environ.get("GODOT", "godot")
 WHO = ["novice", "careful", "pat", "expert"]
+STYLES = ["shooter", "greedy", "dodger", "hunter"]      # the same hands, four ways to play
 SEEDS = [6, 9]
 COLS = ["t", "shots", "near", "foes", "plates", "hole", "alive"]
 WARN = {"empty_s": 1.5, "idle_s": 5.0, "wasted": 0.5, "peak": 800, "spot_runs": 3, "spot_s": 1.0, "graft_by": 6.0, "graft_10s": 5.0, "build": 1.3, "lull": 0.2}
@@ -77,8 +78,16 @@ def judge(enc, runs):
     for t, *_ in dead:
         crowd = {(w, s) for u, w, s in dead if t <= u <= t + WARN["spot_s"]}
         if t > done and len(crowd) >= WARN["spot_runs"]:
-            say("measured", 3, f"Likely unfair spot: {len(crowd)} of {len(runs)} runs die around {t:.0f} s")
+            xs = sorted(int(d.split("@")[1].split(",")[0]) for r in runs for d in r["died_to"] if t - 0.2 <= float(d.split(" ")[0]) <= t + WARN["spot_s"] + 0.2)
+            same = any(xs[i + WARN["spot_runs"] - 1] - xs[i] <= 50 for i in range(len(xs) - WARN["spot_runs"] + 1))
+            if same:
+                say("measured", 3, f"Likely unfair spot: {len(crowd)} of {len(runs)} runs die in the same place around {t:.0f} s")
+            else:
+                say("hint", 1, f"Hardest moment around {t:.0f} s: {len(crowd)} of {len(runs)} runs die there, in different places")
             done = t + 2
+    corner = {(r["who"], r["seed"]) for r in runs for d in r["died_to"] for x, y in [map(int, d.split("@")[1].split(" ")[0].split(","))] if y > 575 and not 75 < x < 285}
+    if len(corner) >= WARN["spot_runs"]:
+        say("measured", 2, f"Corner trap: {len(corner)} of {len(runs)} runs die pinned in a bottom corner")
     pb = mean(lambda r: r["point_blank"])
     if pb >= 2:
         say("measured", 2, f"About {pb:.0f} bullets a run start right on top of the ship")
@@ -108,6 +117,26 @@ def judge(enc, runs):
     if lone > 0.5:
         say("hint", 3, f"{lone:.0%} of the guns only fire small aimed volleys: no drawing")
     return m, out, near
+
+
+def styles(enc, runs):
+    """four ways to play with equal hands: does each of them work, does one make the others pointless, and does shooting a part change anything"""
+    total = sum(1 + int((e["end_s"] - e["start_s"]) / e["period_s"] + 1e-6) for e in enc["emitters"])
+    out = {}
+    for w in STYLES:
+        mine = [r for r in runs if r["who"] == w]
+        mean = lambda f: sum(map(f, mine)) / len(mine)
+        out[w] = {"score": round(mean(lambda r: r["score"])), "deaths": round(mean(lambda r: len(r["deaths"])), 1), "kills": round(mean(lambda r: r["kills"]), 1),
+                  "grafts": round(mean(lambda r: r["grafts"])), "stopped": round(mean(lambda r: r["lost_bursts"]) / max(1, total), 2)}
+    warn, rank = [], sorted(out, key=lambda w: -out[w]["score"])
+    for w in STYLES:
+        if out[w]["deaths"] >= 2 and out[w]["deaths"] >= min(v["deaths"] for v in out.values()) + 2:
+            warn.append({"kind": "measured", "weight": 1, "text": f"Punishes one way to play: the {w} dies {out[w]['deaths']} times"})
+    if out["greedy"]["score"] < out["dodger"]["score"] * 1.5:
+        warn.append({"kind": "hint", "weight": 1, "text": "Grafting hardly pays: riding the pink scores about what keeping away does"})
+    if max(v["stopped"] for v in out.values()) < 0.05:
+        warn.append({"kind": "hint", "weight": 1, "text": "Shooting ships down changes little: almost all the fire still comes"})
+    return out, warn
 
 
 def shape(enc):
@@ -165,12 +194,12 @@ def picture(folder, rows):
 def main():
     folder = sys.argv[1]
     files = sorted(f for f in glob.glob(os.path.join(folder, "*.json")) if os.path.basename(f) != "screen.json")
-    jobs = [(f, w, s) for f in files for w in WHO for s in SEEDS] + [(f, "parked", SEEDS[0]) for f in files]      # parked: a ship that never moves
+    jobs = [(f, w, s) for f in files for w in WHO + STYLES for s in SEEDS] + [(f, "parked", SEEDS[0]) for f in files]      # parked: a ship that never moves
     with ThreadPoolExecutor(4) as ex:
         res = list(ex.map(lambda j: fly(*j), jobs))
         if "--again" in sys.argv:
-            twice = fly(*jobs[-1])
-            same = all(twice.get(k) == res[-1].get(k) for k in ("line", "deaths", "score", "grafts", "peak"))
+            twice = fly(*jobs[0])
+            same = all(twice.get(k) == res[0].get(k) for k in ("line", "deaths", "score", "grafts", "peak"))
             print("same run twice:", "identical" if same else "DIFFERENT")
     rows, bad = [], 0
     for f in files:
@@ -182,7 +211,9 @@ def main():
             print(f"{name}: does not play: {broken[0]}"); bad += 1
             continue
         parked = [x for x in runs if x["who"] == "parked"][0]
-        m, warn, near = judge(enc, [x for x in runs if x["who"] != "parked"])
+        m, warn, near = judge(enc, [x for x in runs if x["who"] in WHO])
+        m["styles"], more = styles(enc, [x for x in runs if x["who"] in STYLES])
+        warn += more
         m["deaths"]["parked"] = len(parked["deaths"])
         if not parked["deaths"]:
             warn.append({"kind": "measured", "weight": 3, "text": "A ship that never moves survives: the fight asks nothing"})
@@ -195,12 +226,12 @@ def main():
     for r in rows:
         r["minus"] = sum(w["weight"] for w in r["warn"])
     rows.sort(key=lambda r: (r["minus"], -r["m"]["grafts_10s"]))
-    md = ["# Screening", "", "Flown in the real game by four test pilots, two seeds each. MEASURED happened in the game; HINT is a rule of thumb. Fewest warnings first. This says nothing about fun.", ""]
+    md = ["# Screening", "", "Flown in the real game by four levels of test pilot and four ways to play, two seeds each. MEASURED happened in the game; HINT is a rule of thumb. Fewest warnings first. This says nothing about fun.", ""]
     for k, r in enumerate(rows):
         m = r["m"]
         md += [f"## {k + 1}. {r['title']} (`{r['name']}.json`), {r['minus']} against it", "", " > ".join(r["parts"]), "",
                f"- Most bullets at once {m['peak']}, near the ship {m['near']} on average, blue {m['blue_share']:.0%}, plates in 10 s {m['grafts_10s']}, throws {m['throws']}", f"- Close calls in 10 s {m['close_10s']}, throws to stay alive {m['panic']}", f"- The end asks {m['build']} times what the start asks; lulls add up to {m['lull_s']} s",
-               "- Deaths: " + ", ".join(f"{w} {n}" for w, n in m["deaths"].items()), f"- Slowest step {m['us_step']} us (headless, this machine)"]
+               "- Deaths: " + ", ".join(f"{w} {n}" for w, n in m["deaths"].items()), "- Ways to play (score, deaths, ships shot down, share of the fire they stopped): " + "; ".join(f"{w} {v['score'] / 1000:.0f}k, {v['deaths']}, {v['kills']}, {v['stopped']:.0%}" for w, v in m["styles"].items()), f"- Slowest step {m['us_step']} us (headless, this machine)"]
         md += [f"- {w['kind'].upper()} ({w['weight']}): {w['text']}" for w in r["warn"]] or ["- No warnings"]
         md.append("")
         r["words"] = [(f"Most bullets at once: {m['peak']}", (240, 232, 214)), (f"Plates in 10 seconds: {m['grafts_10s']}", (240, 232, 214)),

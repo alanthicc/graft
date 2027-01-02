@@ -31,6 +31,8 @@
         return id; },
       // the fight's lead ship on a path of its own; composer.js joins its pieces, so it stays from its first segment to the end
       lead(id, hp, pts) { leads.add(id); p.ship(id, lead, hp, pts); members[members.length - 1].lead = true; return id; },
+      // it can be worn down but not killed before this share of the segment, when the picture needs it there
+      keep(id, k) { members.find(m => m.id === id).lives_s = r3(D * k); },
       // one big ship: comes in over 1.3 s, goes where it is told, leaves at the end
       heavy(id, pts) {
         const a = pts[0], z = pts[pts.length - 1];
@@ -57,12 +59,13 @@
         const L = leads.has(who) ? LEADS[lead] : { k: 1, y: 0 }, ox = Math.round((o.x || 0) * L.k), oy = (o.y || 0) + L.y;
         if (ox || oy) e.offset = { x: ox, y: oy };
         emitters.push(e); },
-      // a gun that swings side to side: `a` degrees each way, `t` seconds there and back
+      // a gun that swings side to side: `a` degrees each way, `t` seconds there and back; door: the share of each sweep it holds its fire,
+      // so a blue stream that reaches the corners always leaves a way out
       swing(who, o) {
         const half = o.t / 2, every = o.every * haste, steps = Math.max(1, Math.round(half / every));
         for (let k = 0, at = o.at || 0; at < Math.min(o.to == null ? last : o.to, last) - 0.05; k++, at += half) {
           const d = k % 2 ? -1 : 1;
-          p.gun(who, Object.assign({}, o, { at, to: Math.min(at + half - every * 0.5, o.to == null ? last : o.to), deg: (o.deg == null ? 90 : o.deg) - d * o.a, turn: d * 2 * o.a / steps, keep: 1 }));
+          p.gun(who, Object.assign({}, o, { at, to: Math.min(at + half * (1 - (o.door || 0)) - every * 0.5, o.to == null ? last : o.to), deg: (o.deg == null ? 90 : o.deg) - d * o.a, turn: d * 2 * o.a / steps, keep: 1 }));
         } },
       done: () => ({ members, emitters }) };
     return p;
@@ -177,7 +180,7 @@
     "suture-metronome"(p) {                                // two cannons stitch side to side together; the pocket swings between them
       const h = p.heavy("rival", [[0, 180, 100], [p.D * 0.4, 180, 120], [p.D * 0.75, 180, 96]]);
       [-1, 1].forEach(d => { [-1, 0, 1].forEach(i => p.swing(h, { at: 1.5, t: 2.6, a: 18, every: 0.15, x: d * 55, y: 14, deg: 90 - d * 4 + i * 14, v: p.v(112), ink: i ? "seed" : "rice" }));
-        p.swing(h, { at: 1.5, t: 2.6, a: 18, every: 0.3, x: d * 55, y: 14, deg: 90 - d * 32, v: p.v(128), ink: "thorn" }); });
+        p.swing(h, { at: 1.5, t: 2.6, a: 18, every: 0.3, x: d * 55, y: 14, deg: 90 - d * 32, v: p.v(128), ink: "thorn", door: 0.4 }); });
     },
     "breathing-reliquary"(p) {                             // rings breathe in and out: slow ones caught up by quick ones
       const h = p.heavy("reliquary", [[0, 180, 124], [p.D * 0.5, 180, 150]]);
@@ -193,7 +196,7 @@
         p.gun(m.id, { at: m.t(0.25), to: m.t(0.85), every: 0.5, type: "aimed", n: 2, wide: 14, v: p.v(96) })));
     },
     "twin-mirrors"(p) {                                    // two hands draw the same curve, mirrored; the strokes cross in the middle
-      [[1, 84], [-1, 276]].forEach(([d, x], i) => { const m = p.ship("mirror" + i, "shell", 130, [[0, 180 - d * 220, 90], [1.2, x, 110, "smooth"], [p.D * 0.35, x - d * 30, 150, "smooth"], [p.D * 0.65, x + d * 40, 120, "smooth"], [p.D - 1, x, 110, "smooth"], [p.D, 180 - d * 220, 90]]);
+      [[1, 84], [-1, 276]].forEach(([d, x], i) => { const m = p.ship("mirror" + i, "shell", 130, [[0, 180 - d * 220, 90], [1.2, x, 110, "smooth"], [p.D * 0.35, x - d * 30, 150, "smooth"], [p.D * 0.65, x + d * 40, 120, "smooth"], [p.D - 1, x, 110, "smooth"], [p.D, 180 - d * 220, 90]]); p.keep(m, 0.7);
         p.swing(m, { y: 34, at: 1.5, t: 3.6, a: 44 * d, every: 0.1, deg: 90 - d * 18, v: p.v(94), type: "stream", n: 2, wide: 9 });
         p.gun(m, { y: 34, at: 2.4 + i * 0.8, every: 1.6, type: "ring", n: p.n(12), ink: "orb", v: p.v(64), turn: d * 11 });
         p.gun(m, { y: 34, at: 3, every: 1.6, type: "stream", n: 4, trail: 8, ink: "thorn", deg: 90 - d * 6, v: p.v(108) }); });

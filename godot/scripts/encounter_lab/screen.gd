@@ -87,7 +87,7 @@ func run() -> Dictionary:
 		var h := hole()
 		if h < 26.0: out.tight += 1
 		out.line.append([snappedf(now, 0.1), g.shots.size(), near, foes, g.plate_count(), int(h), 1 if g.alive else 0])
-	out.merge({"peak": peak, "pink": pink, "blue": blue, "panic": g.pilot.log_n.panic if g.pilot != null else 0, "grafts": g.stats.grafts, "kills": g.stats.kills, "score": g.score,
+	out.merge({"peak": peak, "pink": pink, "blue": blue, "died_to": g.pilot.log_n.deaths if g.pilot != null else [], "panic": g.pilot.log_n.panic if g.pilot != null else 0, "grafts": g.stats.grafts, "kills": g.stats.kills, "score": g.score,
 		"actors": lab.actors.size(), "lost_bursts": lab.lost_bursts, "refused": g.cap_shots,
 		"us_step": (Time.get_ticks_usec() - t0) / lab.duration})
 	return out

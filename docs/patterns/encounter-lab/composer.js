@@ -82,6 +82,11 @@
     way.forEach(w=>{w.t=r3(w.t-t0);});
     const span=total-t0, mine=emitters.filter(e=>from[e.source.group+"/"+e.source.member]);
     mine.forEach(e=>{e.source={group:"lead",member:"ship"};});
+    // nobody sits out the finale: a lead with no drawing in the last part adds slow rings behind the others
+    const fin=groups[groups.length-1];
+    if(!Object.keys(from).some(k=>k.startsWith(fin.id+"/")))emitters.push({id:"lead-finale",source:{group:"lead",member:"ship"},start_s:r3(fin.spawn.at_s+1.6),
+      end_s:r3(total-1.5),period_s:1.5,stop_on_source_death:true,offset:{x:0,y:30},
+      pattern:{type:"ring",count:16,angle_deg:90,angle_step_deg:11,speed:66,sequence:[{ammo:"orb",compatibility:"pink",look:2}]}});
     groups.unshift({id:"lead",spawn:{at_s:t0},members:[{id:"ship",kind,hp:Math.round(Math.max(hp,26*span)),lives_s:r3(lives-t0),path:{waypoints:way}}]});
     for(let i=groups.length-1;i>=0;i--)if(!groups[i].members.length)groups.splice(i,1);
   }
@@ -92,7 +97,7 @@
     // One fight, not four ideas: each part is longer than the last, comes in while the one before it still leaves, and asks more.
     const OVER=1.5, full=brief.duration_s+OVER*(roles.length-1), durs=[0.2,0.23,0.25,0.32].map(k=>k*full);
     const starts=durs.map((d,i)=>Math.round((durs.slice(0,i).reduce((a,v)=>a+v,0)-OVER*i)*1000)/1000);
-    const AIM=[7,11,15,22];                        // how heavy each part should be, on the WEIGHT scale
+    const AIM=[6,11,15,26];                        // how heavy each part should be, on the WEIGHT scale
     const LEAD=["gunship","shell","lancer"];      // each of the three is led by another High Orbit ship
     const biases=[{name:"rich line",graft:Math.min(1,brief.graft+0.2),pressure:brief.pressure},
       {name:"safe line",graft:Math.max(0,brief.graft-0.2),pressure:Math.max(0,brief.pressure-0.2)},
