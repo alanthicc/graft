@@ -1,0 +1,553 @@
+<!doctype html><meta charset="utf-8"><title>GRAFT Encounter Lab — authoring (issue #18)</title>
+<style>body{background:#10131a;color:#e8e4d8;font-family:system-ui;margin:12px}canvas{background:#171c28;border:1px solid #8a6d3b}
+.row{display:flex;gap:14px;flex-wrap:wrap}.panel{max-width:430px}label{display:block;font-size:13px;margin:4px 0}
+input,select,textarea{background:#1d2333;color:#e8e4d8;border:1px solid #555;padding:3px}textarea{width:100%}
+button{margin:3px;padding:5px 10px}#err{color:#ff9a9a;white-space:pre-wrap;font-size:13px}.pink{color:#ff9ecf}.red{color:#ff6b6b}</style>
+<h2>GRAFT Encounter Lab — authoring interface</h2>
+<p>Edit emitters, preview/pause/scrub, import/export the <b>same JSON</b> the Godot runner will consume.
+<span class="pink">Pink = graftable</span>, <span class="red">red = never graftable</span>. Drag on canvas to move preview player (aimed shots). Static preview, not a feel verdict — Pat flying the lab build decides.</p>
+<div class="row"><div>
+<canvas id="c" width="360" height="640"></canvas><br>
+<button id="play">Pause</button><button id="restart">Restart</button>
+<input id="scrub" type="range" min="0" max="36" step="0.01" value="0" style="width:240px">
+<span id="clock"></span><div id="phase"></div>
+<label><input type="checkbox" id="kill"> Kill selected emitter's source at scrub time (test source-death)</label>
+</div><div class="panel">
+<label>Emitter <select id="emsel"></select></label>
+<div id="fields"></div>
+<label>Source path waypoints (t,x,y[,ease] per line)<textarea id="wps" rows="6"></textarea></label>
+<button id="applywp">Apply path</button>
+<label>Pink/red sequence (comma list, e.g. pink,pink,red)<input id="seq" style="width:100%"></label>
+<button id="applyseq">Apply sequence</button>
+<label>Start after entry (s) — writes absolute start_s<input id="afterentry" type="number" step="any"></label>
+<button id="applyafter">Apply start-after-entry</button>
+<div id="firstfire" style="font-size:13px;white-space:pre-wrap"></div>
+<div id="err"></div>
+<h3>JSON import / export</h3>
+<textarea id="json" rows="14"></textarea><br>
+<button id="import">Import JSON</button><button id="export">Export to box</button>
+<button id="download">Download .json</button>
+<input type="file" id="file" accept=".json">
+</div></div>
+<script src="encounter-core.js"></script>
+<script>
+let enc={
+  "schema": "graft.encounter",
+  "version": 1,
+  "id": "lab-pilot-high-orbit",
+  "name": "Lab pilot: feeders + red fence (data sample, not production)",
+  "tier": 3,
+  "duration_s": 36,
+  "seed": 18,
+  "field": {
+    "w": 360,
+    "h": 640,
+    "pan": 90
+  },
+  "phase_clock": {
+    "period_s": 12,
+    "phases": [
+      {
+        "id": "assault",
+        "start_s": 0,
+        "end_s": 5
+      },
+      {
+        "id": "pattern",
+        "start_s": 5,
+        "end_s": 9
+      },
+      {
+        "id": "release",
+        "start_s": 9,
+        "end_s": 12
+      }
+    ]
+  },
+  "groups": [
+    {
+      "id": "opening",
+      "label": "Conventional opening wave",
+      "role": "assault",
+      "spawn": {
+        "at_s": 0
+      },
+      "members": [
+        {
+          "id": "diver-l",
+          "kind": "diver",
+          "hp": 2,
+          "path": {
+            "waypoints": [
+              {
+                "t": 0,
+                "x": 70,
+                "y": -30
+              },
+              {
+                "t": 2.2,
+                "x": 110,
+                "y": 150,
+                "ease": "smooth"
+              },
+              {
+                "t": 4,
+                "x": 40,
+                "y": 300,
+                "ease": "smooth"
+              },
+              {
+                "t": 5.5,
+                "x": -40,
+                "y": 420
+              }
+            ]
+          }
+        },
+        {
+          "id": "diver-r",
+          "kind": "diver",
+          "hp": 2,
+          "path": {
+            "waypoints": [
+              {
+                "t": 0,
+                "x": 290,
+                "y": -30
+              },
+              {
+                "t": 2.2,
+                "x": 250,
+                "y": 150,
+                "ease": "smooth"
+              },
+              {
+                "t": 4,
+                "x": 320,
+                "y": 300,
+                "ease": "smooth"
+              },
+              {
+                "t": 5.5,
+                "x": 400,
+                "y": 420
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "feeder-l",
+      "label": "Pink feeder group L",
+      "role": "pink-feeder",
+      "spawn": {
+        "at_s": 6
+      },
+      "members": [
+        {
+          "id": "loop-l",
+          "kind": "loop",
+          "hp": 14,
+          "path": {
+            "waypoints": [
+              {
+                "t": 0,
+                "x": 60,
+                "y": -30
+              },
+              {
+                "t": 3,
+                "x": 95,
+                "y": 120,
+                "ease": "smooth"
+              },
+              {
+                "t": 9,
+                "x": 70,
+                "y": 110,
+                "ease": "smooth"
+              },
+              {
+                "t": 15,
+                "x": 95,
+                "y": 120,
+                "ease": "smooth"
+              },
+              {
+                "t": 21,
+                "x": 60,
+                "y": -40,
+                "ease": "smooth"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "feeder-r",
+      "label": "Pink feeder group R",
+      "role": "pink-feeder",
+      "spawn": {
+        "at_s": 6
+      },
+      "members": [
+        {
+          "id": "loop-r",
+          "kind": "loop",
+          "hp": 14,
+          "path": {
+            "waypoints": [
+              {
+                "t": 0,
+                "x": 300,
+                "y": -30
+              },
+              {
+                "t": 3,
+                "x": 265,
+                "y": 120,
+                "ease": "smooth"
+              },
+              {
+                "t": 9,
+                "x": 290,
+                "y": 110,
+                "ease": "smooth"
+              },
+              {
+                "t": 15,
+                "x": 265,
+                "y": 120,
+                "ease": "smooth"
+              },
+              {
+                "t": 21,
+                "x": 300,
+                "y": -40,
+                "ease": "smooth"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "fence",
+      "label": "Red fencing gunship",
+      "role": "red-fence",
+      "spawn": {
+        "at_s": 8
+      },
+      "members": [
+        {
+          "id": "gunship",
+          "kind": "gunship",
+          "hp": 60,
+          "path": {
+            "waypoints": [
+              {
+                "t": 0,
+                "x": 180,
+                "y": -50
+              },
+              {
+                "t": 4,
+                "x": 180,
+                "y": 95,
+                "ease": "smooth"
+              },
+              {
+                "t": 16,
+                "x": 150,
+                "y": 95,
+                "ease": "smooth"
+              },
+              {
+                "t": 24,
+                "x": 210,
+                "y": 95,
+                "ease": "smooth"
+              },
+              {
+                "t": 28,
+                "x": 180,
+                "y": -60,
+                "ease": "smooth"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "emitters": [
+    {
+      "id": "opening-aim-l",
+      "source": {
+        "group": "opening",
+        "member": "diver-l"
+      },
+      "offset": {
+        "x": 0,
+        "y": 10
+      },
+      "start_s": 2.2,
+      "end_s": 3.4,
+      "period_s": 1.2,
+      "stop_on_source_death": true,
+      "pattern": {
+        "type": "aimed",
+        "count": 1,
+        "angle_deg": 90,
+        "speed": 110,
+        "sequence": [
+          {
+            "ammo": "seed",
+            "compatibility": "pink",
+            "look": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "opening-aim-r",
+      "source": {
+        "group": "opening",
+        "member": "diver-r"
+      },
+      "offset": {
+        "x": 0,
+        "y": 10
+      },
+      "start_s": 2.2,
+      "end_s": 3.4,
+      "period_s": 1.2,
+      "stop_on_source_death": true,
+      "pattern": {
+        "type": "aimed",
+        "count": 1,
+        "angle_deg": 90,
+        "speed": 110,
+        "sequence": [
+          {
+            "ammo": "seed",
+            "compatibility": "pink",
+            "look": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "feeder-l-ribbon",
+      "source": {
+        "group": "feeder-l",
+        "member": "loop-l"
+      },
+      "offset": {
+        "x": 0,
+        "y": 12
+      },
+      "start_s": 9,
+      "end_s": 27,
+      "period_s": 0.28,
+      "phase_offset_s": 0,
+      "phases": [
+        "assault",
+        "pattern"
+      ],
+      "stop_on_source_death": true,
+      "pattern": {
+        "type": "fan",
+        "count": 3,
+        "angle_deg": 90,
+        "spread_deg": 36,
+        "speed": 95,
+        "sequence": [
+          {
+            "ammo": "seed",
+            "compatibility": "pink",
+            "look": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "feeder-r-ribbon",
+      "source": {
+        "group": "feeder-r",
+        "member": "loop-r"
+      },
+      "offset": {
+        "x": 0,
+        "y": 12
+      },
+      "start_s": 9,
+      "end_s": 27,
+      "period_s": 0.28,
+      "phase_offset_s": 0.14,
+      "phases": [
+        "assault",
+        "pattern"
+      ],
+      "stop_on_source_death": true,
+      "pattern": {
+        "type": "fan",
+        "count": 3,
+        "angle_deg": 90,
+        "spread_deg": 36,
+        "speed": 95,
+        "sequence": [
+          {
+            "ammo": "seed",
+            "compatibility": "pink",
+            "look": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "gunship-red-fence",
+      "source": {
+        "group": "fence",
+        "member": "gunship"
+      },
+      "offset": {
+        "x": 0,
+        "y": 16
+      },
+      "start_s": 12,
+      "end_s": 32,
+      "period_s": 0.9,
+      "phases": [
+        "pattern"
+      ],
+      "stop_on_source_death": true,
+      "pattern": {
+        "type": "fan",
+        "count": 5,
+        "angle_deg": 90,
+        "spread_deg": 70,
+        "speed": 150,
+        "sequence": [
+          {
+            "ammo": "thorn",
+            "compatibility": "red",
+            "look": 3
+          }
+        ]
+      }
+    },
+    {
+      "id": "gunship-pink-answer",
+      "source": {
+        "group": "fence",
+        "member": "gunship"
+      },
+      "offset": {
+        "x": 0,
+        "y": 16
+      },
+      "start_s": 12,
+      "end_s": 32,
+      "period_s": 1.8,
+      "phase_offset_s": 0.45,
+      "phases": [
+        "assault"
+      ],
+      "stop_on_source_death": true,
+      "pattern": {
+        "type": "aimed",
+        "count": 1,
+        "angle_deg": 90,
+        "speed": 120,
+        "sequence": [
+          {
+            "ammo": "rice",
+            "compatibility": "pink",
+            "look": 1
+          },
+          {
+            "ammo": "rice",
+            "compatibility": "pink",
+            "look": 1
+          },
+          {
+            "ammo": "thorn",
+            "compatibility": "red",
+            "look": 3
+          }
+        ]
+      }
+    }
+  ],
+  "projectile_profiles": {
+    "thorn": {
+      "reaction": {
+        "kind": "bloom",
+        "after_s": 1.2,
+        "result": "pink"
+      },
+      "note": "example carrier profile; thorn sequence entries are red until resolution"
+    }
+  }
+}, t=0, playing=true, last=performance.now(), player={x:180,y:545}, deadAt={};
+const $=id=>document.getElementById(id), cv=$('c'), x=cv.getContext('2d');
+const NUM=[['offset.x','Emitter offset x'],['offset.y','Emitter offset y'],['start_s','Start (s)'],['end_s','End (s)'],
+ ['period_s','Period (s)'],['phase_offset_s','Phase offset (s)'],['pattern.angle_deg','Angle deg (90=down)'],
+ ['pattern.spread_deg','Spread deg'],['pattern.angle_step_deg','Angle step / shot'],['pattern.count','Count'],
+ ['pattern.speed','Speed px/s'],['pattern.speed_step','Speed step']];
+const get=(o,p)=>p.split('.').reduce((a,k)=>a==null?a:a[k],o);
+const set=(o,p,v)=>{const ks=p.split('.');let a=o;ks.slice(0,-1).forEach(k=>a=a[k]=a[k]||{});a[ks.at(-1)]=v};
+const cur=()=>enc.emitters.find(e=>e.id===$('emsel').value);
+function refreshEmitters(){const v=$('emsel').value;$('emsel').innerHTML=enc.emitters.map(e=>`<option>${e.id}</option>`).join('');
+ if(enc.emitters.some(e=>e.id===v))$('emsel').value=v;refreshFields()}
+function refreshFields(){const em=cur();if(!em)return;
+ $('fields').innerHTML=`<label>Pattern <select id="ptype">${GraftEncounter.PATTERNS.map(p=>`<option ${p===em.pattern.type?'selected':''}>${p}</option>`).join('')}</select></label>
+ <label>Phases (comma ids, blank=all)<input id="phases" value="${(em.phases||[]).join(',')}"></label>`+
+ NUM.map(([p,l])=>`<label>${l} <input type="number" step="any" data-p="${p}" value="${get(em,p)??''}"></label>`).join('');
+ $('ptype').onchange=e=>{em.pattern.type=e.target.value;validate()};
+ $('phases').onchange=e=>{em.phases=e.target.value.split(',').map(s=>s.trim()).filter(Boolean);validate()};
+ document.querySelectorAll('[data-p]').forEach(i=>i.onchange=()=>{set(em,i.dataset.p,parseFloat(i.value));validate()});
+ const g=enc.groups.find(g=>g.id===em.source.group),m=g.members.find(m=>m.id===em.source.member);
+ $('wps').value=m.path.waypoints.map(w=>[w.t,w.x,w.y,w.ease||''].join(',')).join('\n');
+ $('seq').value=em.pattern.sequence.map(s=>s.compatibility).join(',');validate()}
+function validate(){const e=GraftEncounter.validate(enc);const prof=Object.keys(enc.projectile_profiles||{});
+ $('err').textContent=(e.length?'⚠ '+e.join('\n'):'✓ valid graft.encounter v1')+(prof.length?'\nprojectile_profiles preserved on export: '+prof.join(', '):'');
+ const ff=GraftEncounter.firstFire(enc);
+ $('firstfire').textContent='Exposed before first fire:\n'+Object.entries(ff).map(([k,v])=>k+': '+(v.exposed_s==null?'—':v.exposed_s.toFixed(2)+'s')+(v.exposed_s>1&&v.hp<=4?' ⚠ low-HP, >1s':'')).join('\n');
+ return !e.length}
+$('applyafter').onclick=()=>{const em=cur(),v=parseFloat($('afterentry').value);
+ if(!isNaN(v)&&GraftEncounter.startAfterEntry(enc,em,v)!==null)refreshFields()};
+$('emsel').onchange=refreshFields;
+$('applywp').onclick=()=>{const em=cur(),g=enc.groups.find(g=>g.id===em.source.group),m=g.members.find(m=>m.id===em.source.member);
+ m.path.waypoints=$('wps').value.trim().split('\n').map(l=>{const[t,x,y,ease]=l.split(',');const w={t:+t,x:+x,y:+y};if(ease)w.ease=ease.trim();return w});validate()};
+$('applyseq').onclick=()=>{const em=cur(),old=em.pattern.sequence;
+ em.pattern.sequence=$('seq').value.split(',').map((s,i)=>{const c=s.trim();const prev=old[i%old.length]||{};
+  return {ammo:c==='red'?'thorn':(prev.ammo==='thorn'?'seed':prev.ammo||'seed'),compatibility:c,look:c==='red'?3:(prev.look===3?0:prev.look??0)}});validate()};
+$('play').onclick=()=>{playing=!playing;$('play').textContent=playing?'Pause':'Play'};
+$('restart').onclick=()=>{t=0;deadAt={};$('kill').checked=false};
+$('scrub').oninput=e=>{t=parseFloat(e.target.value);playing=false;$('play').textContent='Play'};
+$('kill').onchange=e=>{const em=cur();deadAt=e.target.checked?{[em.source.group+'/'+em.source.member]:t}:{}};
+$('export').onclick=()=>{$('json').value=JSON.stringify(enc,null,2)};
+$('import').onclick=()=>{try{enc=JSON.parse($('json').value);t=0;$('scrub').max=enc.duration_s;refreshEmitters()}catch(err){$('err').textContent='⚠ JSON: '+err.message}};
+$('download').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(enc,null,2)],{type:'application/json'}));a.download=enc.id+'.json';a.click()};
+$('file').onchange=e=>e.target.files[0].text().then(s=>{$('json').value=s;$('import').click()});
+cv.addEventListener('pointermove',e=>{if(!e.buttons)return;const r=cv.getBoundingClientRect();
+ player.x=(e.clientX-r.left)*360/r.width;player.y=(e.clientY-r.top)*640/r.height});
+function draw(){x.clearRect(0,0,360,640);
+ for(const g of enc.groups)for(const m of g.members){const p=GraftEncounter.memberPos(enc,g,m,t);if(!p.spawned)continue;
+  const dead=deadAt[g.id+'/'+m.id]!==undefined&&t>=deadAt[g.id+'/'+m.id];
+  x.strokeStyle='#8a6d3b';x.beginPath();m.path.waypoints.forEach((w,i)=>i?x.lineTo(w.x,w.y):x.moveTo(w.x,w.y));x.stroke();
+  x.fillStyle=dead?'#444':'#9aa3b2';x.fillRect(p.x-14,p.y-10,28,20);x.fillStyle='#e8e4d8';x.font='9px system-ui';
+  x.fillText(m.kind+' '+g.id+'/'+m.id,p.x-14,p.y-14)}
+ const bs=GraftEncounter.bulletsAt(enc,t,{player,deadAt});
+ for(const b of bs){x.fillStyle=b.compatibility==='pink'?'#ff7fc0':'#ff4040';x.beginPath();x.arc(b.x,b.y,b.compatibility==='red'?3.2:4,0,7);x.fill()}
+ x.fillStyle='#fff';x.beginPath();x.moveTo(player.x,player.y-12);x.lineTo(player.x-9,player.y+10);x.lineTo(player.x+9,player.y+10);x.fill();
+ $('clock').textContent=t.toFixed(2)+'s / '+enc.duration_s+'s · '+bs.length+' bullets';
+ $('phase').textContent='phase: '+(GraftEncounter.phaseAt(enc,t)||'—')+' (period '+enc.phase_clock.period_s+'s)';
+ if(document.activeElement!==$('scrub'))$('scrub').value=t}
+function frame(now){if(playing){t+=(now-last)/1000;if(t>enc.duration_s)t=0}last=now;draw();requestAnimationFrame(frame)}
+$('scrub').max=enc.duration_s;$('json').value=JSON.stringify(enc,null,2);refreshEmitters();requestAnimationFrame(frame);
+</script>

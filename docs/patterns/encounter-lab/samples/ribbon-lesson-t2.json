@@ -1,0 +1,202 @@
+{
+  "schema": "graft.encounter",
+  "version": 1,
+  "id": "ribbon-lesson-t2",
+  "name": "Ribbon Lesson (PAT-002) translated to encounter data",
+  "tier": 2,
+  "duration_s": 20,
+  "seed": 18,
+  "field": {
+    "w": 360,
+    "h": 640,
+    "pan": 90
+  },
+  "phase_clock": {
+    "period_s": 12,
+    "phases": [
+      {
+        "id": "assault",
+        "start_s": 0,
+        "end_s": 5
+      },
+      {
+        "id": "pattern",
+        "start_s": 5,
+        "end_s": 9
+      },
+      {
+        "id": "release",
+        "start_s": 9,
+        "end_s": 12
+      }
+    ]
+  },
+  "groups": [
+    {
+      "id": "feeder-l",
+      "label": "Pink feeder group L",
+      "role": "pink-feeder",
+      "spawn": {
+        "at_s": 0
+      },
+      "members": [
+        {
+          "id": "loop-l",
+          "kind": "loop",
+          "hp": 14,
+          "path": {
+            "waypoints": [
+              {
+                "t": 0,
+                "x": 60,
+                "y": -30
+              },
+              {
+                "t": 3,
+                "x": 95,
+                "y": 120,
+                "ease": "smooth"
+              },
+              {
+                "t": 9,
+                "x": 70,
+                "y": 110,
+                "ease": "smooth"
+              },
+              {
+                "t": 15,
+                "x": 95,
+                "y": 120,
+                "ease": "smooth"
+              },
+              {
+                "t": 21,
+                "x": 60,
+                "y": -40,
+                "ease": "smooth"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "feeder-r",
+      "label": "Pink feeder group R",
+      "role": "pink-feeder",
+      "spawn": {
+        "at_s": 0
+      },
+      "members": [
+        {
+          "id": "loop-r",
+          "kind": "loop",
+          "hp": 14,
+          "path": {
+            "waypoints": [
+              {
+                "t": 0,
+                "x": 300,
+                "y": -30
+              },
+              {
+                "t": 3,
+                "x": 265,
+                "y": 120,
+                "ease": "smooth"
+              },
+              {
+                "t": 9,
+                "x": 290,
+                "y": 110,
+                "ease": "smooth"
+              },
+              {
+                "t": 15,
+                "x": 265,
+                "y": 120,
+                "ease": "smooth"
+              },
+              {
+                "t": 21,
+                "x": 300,
+                "y": -40,
+                "ease": "smooth"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "emitters": [
+    {
+      "id": "feeder-l-ribbon",
+      "source": {
+        "group": "feeder-l",
+        "member": "loop-l"
+      },
+      "offset": {
+        "x": 0,
+        "y": 12
+      },
+      "start_s": 3,
+      "end_s": 18,
+      "period_s": 0.28,
+      "phase_offset_s": 0,
+      "phases": [
+        "assault",
+        "pattern"
+      ],
+      "stop_on_source_death": true,
+      "pattern": {
+        "type": "fan",
+        "count": 3,
+        "angle_deg": 90,
+        "spread_deg": 36,
+        "speed": 95,
+        "sequence": [
+          {
+            "ammo": "seed",
+            "compatibility": "pink",
+            "look": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "feeder-r-ribbon",
+      "source": {
+        "group": "feeder-r",
+        "member": "loop-r"
+      },
+      "offset": {
+        "x": 0,
+        "y": 12
+      },
+      "start_s": 3,
+      "end_s": 18,
+      "period_s": 0.28,
+      "phase_offset_s": 0.14,
+      "phases": [
+        "assault",
+        "pattern"
+      ],
+      "stop_on_source_death": true,
+      "pattern": {
+        "type": "fan",
+        "count": 3,
+        "angle_deg": 90,
+        "spread_deg": 36,
+        "speed": 95,
+        "sequence": [
+          {
+            "ammo": "seed",
+            "compatibility": "pink",
+            "look": 0
+          }
+        ]
+      }
+    }
+  ]
+}

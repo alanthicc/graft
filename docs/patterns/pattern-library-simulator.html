@@ -1,0 +1,170 @@
+<!doctype html><meta charset="utf-8"><title>GRAFT Pattern Library Simulator — enemy placement</title>
+<style>body{background:#10131a;color:#e8e4d8;font-family:system-ui;text-align:center}canvas{background:#171c28;border:1px solid #8a6d3b}select,button{font-size:16px;margin:6px}</style>
+<h2>GRAFT Pattern Library — shared simulator (enemy placement)</h2>
+<p>Abstract GRAFT translations with <b>enemy placement &amp; movement</b>: grey hulls are enemies/parts moving on their choreography paths (faint trails = path), synchronised to pattern phases (label top-left). Move WASD/arrows/drag · Space throw (clears pink near you) · pink graze = plates/climb, red = price. Static tool, not a feel verdict.</p>
+<select id="filt"><option value="all">All</option><option value="wave">Waves</option><option value="boss">Bosses</option></select><select id="sel"></select><button onclick="reset()">Reset</button><div id="info"></div>
+<canvas id="c" width="360" height="640"></canvas>
+<script>
+const P=[
+["PAT-001 Suture Metronome T2/4/5","suture",145,.115,"boss"],["PAT-002 Ribbon Lesson T1/2","ribbon",95,.28,"wave"],["PAT-003 Growing Armour T2/3","arcs",115,.22,"wave"],
+["PAT-004 Staggered Confession T2/3","parts",120,.3,"boss"],["PAT-005 Restream Meadow T3/4","restream",130,.3,"wave"],
+["PAT-006 Breathing Reliquary T3/4","reliquary",140,.18,"boss"],["PAT-007 Two-Colour Gate T3/5","curtain",135,.5,"wave"],
+["PAT-008 Slow Bloom Ledger T4/5","spiral",115,.09,"wave"],["PAT-009 Point-Blank Tithe T4/5","tithe",150,.16,"wave"],
+["PAT-010 Cathedral of Parts T4/5","cathedral",140,.2,"boss"],["PAT-011 Spirit Ledger T4/5","web",125,.45,"boss"],
+["PAT-012 Queen's Rosary T5/6","rosary",165,.24,"boss"],["PAT-013 Little Executioner T5/6","executioner",180,.1,"boss"],["PAT-014 Harbour Bell T1/2","parts",105,.34,"boss"],["PAT-015 Gate of Mouths T2/3","curtain",120,.42,"boss"],["PAT-016 Twin Mirrors T3/4","suture",135,.14,"boss"],["PAT-017 Spiral Abbess T3/4/5","spiral",140,.08,"boss"],["PAT-018 Last Lighthouse T5/6","web",160,.36,"boss"],
+["PAT-019 Crosscurrent School T1/2","school",95,.3,"wave"],["PAT-020 Sniper's Confessional T2/3","sniper",120,.34,"wave"],
+["PAT-021 Carrier Convoy T2/3","convoy",125,.26,"wave"],["PAT-022 Moai Gate Run T3/4","curtain",130,.46,"wave"],
+["PAT-023 Stream Sit Stream T2/3","stream",125,.22,"wave"],["PAT-024 Squeeze and Release T3/4","spiral",120,.12,"wave"],
+["PAT-025 Sidewinder Ambush T3/4","flank",140,.2,"wave"],["PAT-026 Spiral Shepherd T4/5","spiral",145,.09,"wave"],
+["PAT-027 Crossfire Procession T4/5","crossfire",150,.18,"wave"],["PAT-028 Finale Procession T5/6","finale",165,.16,"wave"]];
+const sel=document.getElementById('sel'),filt=document.getElementById('filt');function fill(){sel.innerHTML='';P.forEach((p,i)=>{if(filt.value!='all'&&p[4]!=filt.value)return;let o=document.createElement('option');o.value=i;o.text=(p[4]=='wave'?'🌊 ':'👑 ')+p[0];sel.add(o)});reset()} filt.onchange=fill;
+const cv=document.getElementById('c'),x=cv.getContext('2d');let B=[],pl={x:180,y:545},keys={},t=0,last=0,plates=12,score=0,dead=0,trails={};
+addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=1;if(e.code=='Space'){B=B.filter(b=>b.red||Math.hypot(b.x-pl.x,b.y-pl.y)>95);score+=100}});
+addEventListener('keyup',e=>keys[e.key.toLowerCase()]=0);
+cv.addEventListener('pointermove',e=>{let r=cv.getBoundingClientRect();pl.x=(e.clientX-r.left)*360/r.width;pl.y=(e.clientY-r.top)*640/r.height});
+function reset(){B=[];t=0;plates=12;score=0;pl={x:180,y:545};trails={}} sel.onchange=reset; fill();
+function emit(ex,ey,ang,sp,red){B.push({x:ex,y:ey,vx:Math.sin(ang)*sp,vy:Math.cos(ang)*sp,red})}
+const S=Math.sin,C=Math.cos;
+// Enemy placement choreography: returns [{id,x,y,r,label,bank,active}] + phase name.
+// Coordinates 360x640, y down. Mirrors each entry's placement section.
+function enemies(kind){
+ const E=[];let phase='';
+ const add=(id,ex,ey,r,label,bank=0,active=1)=>E.push({id,x:ex,y:ey,r,label,bank,active});
+ if(kind=='suture'){let cyc=t%12;phase=cyc<4?'BREATH':cyc<8?'SQUEEZE':cyc<10?'PRICE':'RELEASE';
+  let cx=180+26*S(t*.52),cy=104+10*S(t*1.04);add('core',cx,cy,20,'RIVAL',.3*S(t*2.62));
+  add('cL',cx-55,cy+14,11,'CANNON',.5*S(t*2.62));add('cR',cx+55,cy+14,11,'CANNON',.5*S(t*2.62));}
+ if(kind=='ribbon'){let cyc=t%12;phase=cyc<6?'SINGLE RIBBON':'MIRRORED PAIR';
+  add('feedL',180+90*S(t),74,12,'LOOP',.6*C(t));if(cyc>=6)add('feedR',180-90*S(t),118,12,'LOOP',-.6*C(t));
+  let lt=(t%4)/4;add('lancer',-20+400*lt,150+90*lt,9,'LANCER',.7,lt<.9);}
+ if(kind=='arcs'){let cyc=t%18;phase=cyc<5?'ARC 1':cyc<10?'ARC 2':cyc<13?'ARC 3':'HEAVY FAN';
+  for(let a=0;a<3;a++){let st=a*5;if(cyc>st&&cyc<st+6)for(let i=0;i<6;i++){let u=(cyc-st)/6,side=a-1;
+   add('pop'+a+'_'+i,180+side*95+(i-2.5)*26+40*S(u*3.14)*(side||.4),-20+u*330,8,'POP',side*.5)}}
+  if(cyc>=12){let u=Math.min(1,(cyc-12)/1.6),hy=-30+140*(1-(1-u)*(1-u))-(cyc>16.5?(cyc-16.5)*90:0);
+   add('heavy',180+34*S((cyc-13)*1.2),hy,22,'GUNSHIP',.35*C((cyc-13)*1.2));}}
+ if(kind=='parts'){let ph=Math.floor(t/4)%4;phase='PART '+'ABCD'[ph]+' ACTIVE';
+  add('core',180,96,24,'BOSS',0,ph==3);
+  [[120,150],[240,150],[104,214],[256,214]].forEach((p,i)=>{let act=(i==ph||i==(ph+1)%4);
+   add('part'+i,p[0]+(act?(180-p[0])*.14:0),p[1]+(act?16:-8),15,'PART '+'ABCD'[i],(p[0]<180?-.3:.3),act)});}
+ if(kind=='restream'){let cyc=t%20;phase=(cyc%4<2?'STREAM LEFT':'PIVOT RIGHT')+(cyc>5&&cyc<8?' · CARRIER':cyc>13&&cyc<16?' · CARRIER 2':'');
+  add('turL',40,120+18*S(t*.8),15,'TURRET');add('turR',320,120-18*S(t*.8),15,'TURRET');
+  for(let i=0;i<4;i++){let u=((t*.16+i*.25)%1);add('str'+i,(i%2?330:30)+(i%2?-1:1)*u*120,-20+u*380,8,'POP',(i%2?-.5:.5))}
+  [[6,1],[14,-1]].forEach((c,i)=>{let u=(cyc-c[0])/3.2;if(u>0&&u<1)add('carrier'+i,c[1]>0?-40+440*u:400-440*u,250+46*S(u*3.14),24,'CARRIER',c[1]*.25)});}
+ if(kind=='reliquary'){let cyc=t%10,act=cyc<6;phase=act?'ACTIVE ring open':'DORMANT ring closed';
+  let cx=180+52*S(t*.63),cy=138+16*S(t*1.26),r=act?95:55;add('core',cx,cy,22,'RELIQUARY',.25*C(t*.63));
+  for(let i=0;i<6;i++){let a=t*.5+i*1.047;add('ring'+i,cx+r*C(a),cy+r*.62*S(a),10,'TURRET',.4*S(a),act)}}
+ if(kind=='curtain'){let cyc=t%16,step=Math.floor(cyc/2.6),gap=step%2?250:110;
+  phase=['PINK CURTAIN','RED CURTAIN','PINK CURTAIN','MIXED GATE','RELEASE'][Math.min(4,step)];
+  for(let i=0;i<7;i++){let gx=30+i*50,u=(cyc%2.6)/2.6;if(Math.abs(gx-gap)>36)
+   add('gate'+i,gx+(gx<gap?-14:14)*S(u*3.14),36+u*150,11,step==1?'RED GATE':step==3?(gx<180?'PINK GATE':'RED GATE'):'GATE',0,step<4)}
+  add('heraldL',gap-58,26,9,'HERALD');add('heraldR',gap+58,26,9,'HERALD');}
+ if(kind=='spiral'){let cyc=t%14;phase=cyc<9?'BLOOM BANKING':cyc<11?'RED DEADLINE':'RELEASE';
+  let cx=180+30*S(t*.7),cy=110-(cyc>11?(cyc-11)*36:0);add('heavy',cx,cy,23,'HEAVY',.3*C(t*.7));
+  for(let i=0;i<2;i++){let a=t*1.4+i*3.14;add('pod'+i,cx+64*C(a),cy+44*S(a),10,'POD',.5*S(a),cyc<11)}}
+ if(kind=='tithe'){let cyc=t%12;phase=cyc<3?'DESCEND':cyc<10?'TITHE pocket under guns':'RELEASE rise';
+  let hy=cyc<3?150+80*(cyc/3):cyc<10?230:230-(cyc-10)*55;
+  add('heavy',180+60*S(t*1.57),hy,24,'HEAVY',.45*C(t*1.57));
+  add('lanL',60,120+40*S(t*.9),10,'LANCER',.2);add('lanR',300,120-40*S(t*.9),10,'LANCER',-.2);}
+ if(kind=='cathedral'){let cyc=t%18;phase=cyc<6?'WINGS':cyc<12?'SHOULDERS':'CORE LANE';
+  let cx=180+20*S(t*.5);add('core',cx,78,22,'CORE',0,cyc>=12);
+  add('wingL',cx-112,118+14*S(t*.9),17,'WING',-.35,cyc<12);add('wingR',cx+112,118-14*S(t*.9),17,'WING',.35,cyc<12);
+  add('shL',cx-58,102,14,'SHOULDER',-.2,cyc>=4);add('shR',cx+58,102,14,'SHOULDER',.2,cyc>=4);}
+ if(kind=='web'){let cyc=t%15;phase=cyc<10?'SQUEEZE pocket shrinking':cyc<12?'CUT THE LANE':'RELEASE gap widens';
+  let cx=180+24*S(t*.6),cy=150,r=cyc<10?120-75*(cyc/10):45+(cyc-10)*22;add('core',cx,cy,21,'BOSS',.25*C(t*.6));
+  for(let i=0;i<4;i++){let a=t*.35+i*1.57;add('spoke'+i,cx+r*C(a),cy+r*.7*S(a),10,'SPOKE POD',.5*S(a))}}
+ if(kind=='rosary'){let cyc=t%18;phase=cyc<12?'ORBIT pocket migrates':cyc<15?'TIGHTEN':'RELEASE ring opens';
+  let r=cyc<12?105:cyc<15?105-24*((cyc-12)/3):81+59*((cyc-15)/3);
+  add('queen',180+16*S(t*.45),170,23,'QUEEN',.2*C(t*.45));
+  for(let i=0;i<8;i++){let a=t*.7+i*.785;add('pod'+i,180+r*C(a),170+r*S(a),11,'POD',.55*S(a))}}
+ if(kind=='executioner'){let cyc=t%18;phase=cyc<7?'WING CURTAINS':cyc<13?'CORE CLUSTERS':'DESPERATION seam';
+  let ex=180+70*S(t*.9);add('rival',ex,110+18*S(t*1.8),16,'RIVAL',.65*C(t*.9));
+  add('wingL',ex-85,126+12*S(t*1.8+1),11,'WING',-.5);add('wingR',ex+85,126-12*S(t*1.8+1),11,'WING',.5);}
+
+ if(kind=='school'){let cyc=t%12;phase=cyc<4?'SINGLE SCHOOL':cyc<8?'ANSWER':'PAIRED X';
+  for(let g=0;g<(cyc<8?1:2);g++)for(let i=0;i<5;i++){let u=((t*.14+i*.07+g*.5)%1),dir=g?1:-1;
+   add('sch'+g+'_'+i,180+dir*(u*300-150),40+u*300+18*S(u*6.28),8,'POP',dir*.5)}}
+ if(kind=='sniper'){let cyc=t%12,ax=[90,180,270][Math.floor(cyc/4)];phase='SNIPER ANCHOR '+(Math.floor(cyc/4)+1)+' · ESCORT BOWL';
+  add('sniper',ax,92,13,'SNIPER',.2*S(t));for(let i=0;i<6;i++){let a=.35+i*.5;
+   add('esc'+i,ax+72*C(a+1.57),92+52*S(a+1.57)+10*S(t+i),9,'ESCORT',.3*S(a))}}
+ if(kind=='convoy'){let cyc=t%18,u=cyc/18;phase=cyc<6?'CONVOY ENTERS':cyc<13?'PINCER':'CARRIER BREATH / EXIT';
+  let cx=-60+480*u;add('carrier',cx,150,26,'CARRIER',.15);add('tur1',cx-42,132,10,'TURRET');add('tur2',cx+42,132,10,'TURRET');
+  add('escL',cx-110,230+30*S(t),10,'ESCORT',.4);add('escR',cx+110,230-30*S(t),10,'ESCORT',-.4);
+  if(cyc>8&&cyc<14)add('pod',400-440*((cyc-8)/6),330,10,'POD',-.3)}
+ if(kind=='stream'){let cyc=t%14;phase=cyc<5?'STREAM RIGHT':cyc<8?'SIT · PIVOT DESCENDS':'STREAM LEFT FASTER';
+  for(let i=0;i<5;i++){let u=((t*.18+i*.2)%1);add('file'+i,cyc<8?40+u*180:320-u*220,-20+u*300,8,'POP',cyc<8?.45:-.45)}
+  add('pivot',180,cyc<5?40:cyc<8?40+55*((cyc-5)/3):95-(cyc-8)*8,18,'GUNSHIP',.3*C(t))}
+ if(kind=='flank'){let cyc=t%14;phase=cyc<10?'FLANK PATROL · DIAGONAL LANE':'PEEL BREATH';
+  add('flankL',44,150+70*S(t*.9),19,'HEAVY',.45*C(t*.9));add('flankR',316,150-70*S(t*.9),19,'HEAVY',-.45*C(t*.9));
+  for(let i=0;i<4;i++){let u=((t*.15+i*.25)%1);add('esc'+i,i%2?330-u*300:30+u*300,90+u*260,8,'POP',i%2?-.5:.5)}}
+ if(kind=='crossfire'){let cyc=t%20,u=(cyc%10)/10;phase=cyc<10?'CROSSING 1':'RETURN CROSSING · LANES SWAP';
+  add('heavyA',-30+420*u,cyc<10?105:175,21,'PINK HEAVY',.35);add('heavyB',390-420*u,cyc<10?175:105,21,'RED HEAVY',-.35);
+  add('escA',-70+420*u,150,10,'ESCORT',.3);add('escB',430-420*u,130,10,'ESCORT',-.3)}
+
+ if(kind=='finale'){let cyc=t%24;phase=['CALL lancers','ANSWER gunships','CROSS heavies','BREATH'][Math.floor(cyc/6)];
+  for(let i=0;i<4;i++){let u=((t*.16+i*.25)%1);add('pop'+i,60+i*80+24*S(t+i),-20+u*320,8,'POP',.4*S(t+i))}
+  add('heavyA',90+60*S(t*.8),120,20,'HEAVY',.35*C(t*.8));add('heavyB',270-60*S(t*.8),150,20,'HEAVY',-.35*C(t*.8))}
+ return{list:E,phase};
+}
+function spawn(dt){let[name,kind,sp,iv]=P[sel.value];last+=dt;if(last<iv)return;last=0;
+ const E=enemies(kind).list,by={};E.forEach(e=>by[e.id]=e);
+ const at=id=>by[id]||{x:180,y:100};
+ if(kind=='suture'){let cyc=t%12,sw=.31*S(t*2.62),mul=cyc<4?1:cyc<8?1.25:cyc<10?1.1:.75;
+  for(let s of['cL','cR']){let e=at(s);for(let i=-2;i<=2;i++)emit(e.x,e.y,sw+i*.244+(s=='cL'?-.07:.07),sp*mul*(Math.abs(i)==2?1.18:1),Math.abs(i)==2||(cyc>=8&&cyc<10&&i==0))}}
+ if(kind=='ribbon'){let e=at('feedL');emit(e.x,e.y+10,0,sp,0);let e2=by.feedR;if(e2)emit(e2.x,e2.y+10,0,sp,0);
+  if(Math.floor(t*2)%8==0){let l=at('lancer');emit(l.x,l.y,Math.atan2(pl.x-l.x,pl.y-l.y),110,1)}}
+ if(kind=='arcs'){E.filter(e=>e.label=='POP').forEach(e=>emit(e.x,e.y+8,Math.atan2(pl.x-e.x,pl.y-e.y)*.35,sp,0));
+  let h=by.heavy;if(h&&t%18>13&&t%18<17)for(let i=-4;i<=4;i++)emit(h.x,h.y+16,i*.14,sp,Math.abs(i)==4)}
+ if(kind=='parts'){let ph=Math.floor(t/4)%4,e=at('part'+ph);
+  if(ph==0)emit(e.x,e.y,Math.atan2(pl.x-e.x,pl.y-e.y),sp,0);
+  if(ph==1)for(let i=-3;i<=3;i++)emit(e.x,e.y,i*.18,sp,0);
+  if(ph==2)for(let i=0;i<18;i++){let a=i/18*6.28;if(Math.abs(a-1.57)>.3)emit(e.x,e.y,a-1.57,sp,0)}
+  if(ph==3){emit(e.x-16,e.y,0,sp+40,1);emit(e.x+16,e.y,0,sp+40,1)}}
+ if(kind=='restream'){let side=t%4<2?'turL':'turR',e=at(side);emit(e.x,e.y,Math.atan2(pl.x-e.x,pl.y-e.y),sp,0);
+  E.filter(e=>e.label=='POP').forEach(e=>emit(e.x,e.y+8,0,sp*.9,0));
+  if(t%3.2<iv)for(let i=0;i<12;i++)emit(e.x,e.y,i/12*6.28-1.57,sp,i==3)}
+ if(kind=='reliquary'){if(t%10<6){E.filter(e=>e.label=='TURRET'&&e.y>60).slice(0,2).forEach(e=>{for(let i=-2;i<=2;i++)emit(e.x,e.y,(e.x<180?.3:-.3)+i*.16,sp,0)});
+  if(t%0.9<iv){let e=at('core');emit(e.x,e.y,Math.atan2(pl.x-e.x,pl.y-e.y),sp+25,1)}}}
+ if(kind=='curtain'){let step=Math.floor((t%16)/2.6),gap=step%2?250:110,red=step==1;
+  if(step<4)for(let ex=15;ex<360;ex+=30)if(Math.abs(ex-gap)>35)emit(ex,44,0,sp,step==3?ex>=180:red)}
+ if(kind=='spiral'){let h=at('heavy');for(let s of[0,3.14])emit(h.x,h.y,t*1.4+s-1.57,sp,0);
+  if(t%14>9&&t%14<9.2)for(let i=-2;i<=2;i++)emit(h.x,h.y,i*.12,165,1)}
+ if(kind=='tithe'){let h=at('heavy');if(t%12<10)for(let i=-5;i<=5;i++)emit(h.x,h.y+18,i*.14,sp,0);
+  ['lanL','lanR'].forEach(id=>{let e=at(id);emit(e.x,e.y+10,0,170,1)})}
+ if(kind=='cathedral'){['wingL','wingR'].forEach(id=>{let e=at(id);for(let s of[-1,1])for(let i=-3;i<=3;i++)emit(e.x,e.y,(id=='wingL'?-.25:.25)+i*.15,sp,0)});
+  if(t%3<iv){let e=at('core');for(let i=0;i<16;i++)emit(e.x,e.y,i/16*6.28-1.57,sp,i%4==0)}
+  if(t%1.2<iv){let e=at('core');emit(e.x,e.y,0,180,1)}}
+ if(kind=='web'){let e=at('core');if(t%1.8<iv){let g=t*0.7;for(let i=0;i<28;i++){let a=i/28*6.28;if(Math.abs(((a-g)%6.28+6.28)%6.28)>.35)emit(e.x,e.y,a-1.57,sp,0)}}
+  for(let i=0;i<4;i++)if(t%0.9<iv)emit(e.x,e.y,i*1.57+t*.2-1.57,150,1)}
+ if(kind=='rosary'){E.filter(e=>e.label=='POD').forEach(e=>{let a=Math.atan2(e.y-170,e.x-180);emit(e.x,e.y,a-1.57+3.14,sp,0)});
+  if(t%1.6<iv){let e=at('queen');emit(e.x,e.y,Math.atan2(pl.x-e.x,pl.y-e.y),190,1)}}
+ if(kind=='executioner'){let r=at('rival');['wingL','wingR'].forEach(id=>{let e=at(id);emit(e.x,e.y,id=='wingL'?-.45:.45,sp,0)});
+  if(t%2.2<iv)for(let i=-2;i<=2;i++)emit(r.x,r.y,Math.atan2(pl.x-r.x,pl.y-r.y)+i*.1,190,1);
+  if(t%18>13)for(let i=0;i<3;i++)emit(r.x,r.y,t*2+i*2.09-1.57,185,0)}
+}
+
+function drawEnemy(e){
+ trails[e.id]=trails[e.id]||[];trails[e.id].push([e.x,e.y]);if(trails[e.id].length>46)trails[e.id].shift();
+ x.strokeStyle='rgba(190,170,120,.35)';x.beginPath();trails[e.id].forEach((p,i)=>i?x.lineTo(p[0],p[1]):x.moveTo(p[0],p[1]));x.stroke();
+ x.save();x.translate(e.x,e.y);x.rotate(e.bank||0);
+ x.fillStyle=e.active?'#9aa3ad':'#5b626b';x.strokeStyle='#2c3138';
+ x.beginPath();x.moveTo(0,e.r);x.lineTo(-e.r,-e.r*.7);x.lineTo(-e.r*.35,-e.r*.25);x.lineTo(e.r*.35,-e.r*.25);x.lineTo(e.r,-e.r*.7);x.closePath();x.fill();x.stroke();
+ x.fillStyle='#7a1626';x.beginPath();x.arc(0,0,Math.max(2.5,e.r*.22),0,7);x.fill();x.restore();
+ x.fillStyle='rgba(232,228,216,.85)';x.font='8px system-ui';x.textAlign='center';x.fillText(e.label,e.x,e.y-e.r-3);
+}
+let prev=performance.now();
+function frame(now){let dt=Math.min(.033,(now-prev)/1000);prev=now;t+=dt;
+ pl.x+=((keys.d||keys.arrowright?260:0)-(keys.a||keys.arrowleft?260:0))*dt;
+ pl.y+=((keys.s||keys.arrowdown?260:0)-(keys.w||keys.arrowup?260:0))*dt;
+ pl.x=Math.max(10,Math.min(350,pl.x));pl.y=Math.max(300,Math.min(620,pl.y));
+ spawn(dt);x.clearRect(0,0,360,640);
+ let kind=P[sel.value][1],ch=enemies(kind);
+ ch.list.forEach(drawEnemy);
+ x.fillStyle='#e8d9a0';x.font='bold 12px system-ui';x.textAlign='left';x.fillText(ch.phase,8,18);
+ B=B.filter(b=>b.x>-20&&b.x<380&&b.y>-20&&b.y<660);
+ for(let b of B){b.x+=b.vx*dt;b.y+=b.vy*dt;let d=Math.hypot(b.x-pl.x,b.y-pl.y);
+  if(d<5){dead++;reset()} else if(d<20&&!b.g){b.g=1;if(b.red){plates=Math.max(0,plates-1)}else{plates=Math.min(36,plates+1);score+=10}}}
+ for(let b of B){x.fillStyle=b.red?'#ff2a2a':'#ff7ad9';x.beginPath();x.arc(b.x,b.y,b.red?3.5:5,0,7);x.fill()}
+ x.fillStyle='#dfe8ff';x.beginPath();x.moveTo(pl.x,pl.y-14);x.lineTo(pl.x-11,pl.y+10);x.lineTo(pl.x+11,pl.y+10);x.fill();
+ x.fillStyle='#ff2a2a';x.beginPath();x.arc(pl.x,pl.y,3.8,0,7);x.fill();
+ document.getElementById('info').textContent=P[sel.value][0]+' · '+ch.phase+' · enemies '+ch.list.length+' · plates '+plates+' · score '+score+' · deaths '+dead;
+ requestAnimationFrame(frame)}requestAnimationFrame(frame);
+</script>

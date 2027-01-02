@@ -1,0 +1,1141 @@
+{
+ "counts": {
+  "bosses": 12,
+  "waves": 16
+ },
+ "library": "GRAFT Pattern Library",
+ "patterns": [
+  {
+   "crosslinks": [],
+   "entry": "bosses/suture-metronome.md",
+   "id": "PAT-001",
+   "inspiration": "Battle Garegga Black Heart vulcan trap (abstracted, not measured timings)",
+   "name": "Suture Metronome",
+   "placement": {
+    "entry_section": "Enemy placement & movement choreography",
+    "movement_summary": "core anchor (180,104) slow sine sway; cannons \u00b155px track core, bank into sweep",
+    "phase_repositioning": "BREATH/SQUEEZE/PRICE/RELEASE reposition by sweep amplitude, core drifts toward player side in PRICE",
+    "roster_roles": "rival heavy + 2 cannons",
+    "simulator_shows_enemies": true
+   },
+   "role": "rival/heavy boss phase",
+   "simulator": "bosses/suture-metronome-simulator.html",
+   "slug": "suture-metronome",
+   "status": "catalogued",
+   "tags": [
+    "sweep",
+    "fan",
+    "pink-ride",
+    "red-fence",
+    "throw-escape",
+    "metronome",
+    "duel",
+    "enemy-placement"
+   ],
+   "type": "boss",
+   "variants": [
+    {
+     "emit_s": 0.16,
+     "name": "Teaching",
+     "period_s": 3.2,
+     "speed_px_s": 118,
+     "stage_home": "stage 1 boss / stage 2 intro",
+     "sweep_deg": 14,
+     "tier": 2
+    },
+    {
+     "emit_s": 0.115,
+     "name": "GRAFT",
+     "period_s": 2.4,
+     "speed_px_s": 145,
+     "stage_home": "stage 3-4 boss phase",
+     "sweep_deg": 18,
+     "tier": 4
+    },
+    {
+     "emit_s": 0.085,
+     "name": "Mk.II",
+     "period_s": 1.9,
+     "speed_px_s": 175,
+     "stage_home": "stage 4-5 rival return / end boss phase",
+     "sweep_deg": 22,
+     "tier": 5
+    }
+   ]
+  },
+  {
+   "crosslinks": [],
+   "entry": "waves/ribbon-lesson.md",
+   "id": "PAT-002",
+   "inspiration": "Psyvariar buzz/graze-first stage design (abstracted)",
+   "name": "Ribbon Lesson",
+   "placement": {
+    "entry_section": "Enemy placement & movement choreography",
+    "movement_summary": "feeders sine-cross top third mirroring; lancer crosses ribbon diagonally",
+    "phase_repositioning": "single ribbon -> mirrored pair; feeder anchors widen",
+    "roster_roles": "2 loop feeders + 1 lancer",
+    "simulator_shows_enemies": true
+   },
+   "role": "stage wave / teach",
+   "simulator": "pattern-library-simulator.html",
+   "slug": "ribbon-lesson",
+   "status": "catalogued",
+   "tags": [
+    "teach",
+    "pink-ride",
+    "graze",
+    "wave",
+    "enemy-placement"
+   ],
+   "type": "wave",
+   "variants": [
+    {
+     "name": "Teaching",
+     "stage_home": "stage 1 early \u2192 stage 1 late",
+     "tier": 1
+    },
+    {
+     "name": "GRAFT",
+     "stage_home": "stage 1 early \u2192 stage 1 late",
+     "tier": 2
+    }
+   ]
+  },
+  {
+   "crosslinks": [],
+   "entry": "waves/growing-armour.md",
+   "id": "PAT-003",
+   "inspiration": "Batsugun transformation/level-up waves (abstracted)",
+   "name": "Growing Armour",
+   "placement": {
+    "entry_section": "Enemy placement & movement choreography",
+    "movement_summary": "arcs sweep left-centre-right descending; heavy settles (180,110) then strafes",
+    "phase_repositioning": "arc density crescendo; heavy fan peak then rises/exits",
+    "roster_roles": "popcorn arcs + 1 gunship heavy",
+    "simulator_shows_enemies": true
+   },
+   "role": "stage wave / power fantasy",
+   "simulator": "pattern-library-simulator.html",
+   "slug": "growing-armour",
+   "status": "catalogued",
+   "tags": [
+    "wave",
+    "pink-ride",
+    "crescendo",
+    "full-shell",
+    "enemy-placement"
+   ],
+   "type": "wave",
+   "variants": [
+    {
+     "name": "Teaching",
+     "stage_home": "stage 1 late \u2192 stage 2",
+     "tier": 2
+    },
+    {
+     "name": "GRAFT",
+     "stage_home": "stage 1 late \u2192 stage 2",
+     "tier": 3
+    }
+   ]
+  },
+  {
+   "crosslinks": [],
+   "entry": "bosses/staggered-confession.md",
+   "id": "PAT-004",
+   "inspiration": "Battle Garegga Nose Laughin staggered destructible parts (abstracted)",
+   "name": "Staggered Confession",
+   "placement": {
+    "entry_section": "Enemy placement & movement choreography",
+    "movement_summary": "parts orbit/anchor quadrants, active pair advances, dormant pair retracts",
+    "phase_repositioning": "activation rotation; part death removes anchor + stream",
+    "roster_roles": "boss core + 4 parts A-D",
+    "simulator_shows_enemies": true
+   },
+   "role": "stage 1 boss / teach parts",
+   "simulator": "pattern-library-simulator.html",
+   "slug": "staggered-confession",
+   "status": "catalogued",
+   "tags": [
+    "boss",
+    "teach",
+    "parts",
+    "red-fence",
+    "enemy-placement"
+   ],
+   "type": "boss",
+   "variants": [
+    {
+     "name": "Teaching",
+     "stage_home": "stage 1 boss \u2192 stage 2 boss",
+     "tier": 2
+    },
+    {
+     "name": "GRAFT",
+     "stage_home": "stage 1 boss \u2192 stage 2 boss",
+     "tier": 3
+    }
+   ]
+  },
+  {
+   "crosslinks": [],
+   "entry": "waves/restream-meadow.md",
+   "id": "PAT-005",
+   "inspiration": "Mushihimesama Futari stage 4 streaming + bullet-cancel carriers (abstracted)",
+   "name": "Restream Meadow",
+   "placement": {
+    "entry_section": "Enemy placement & movement choreography",
+    "movement_summary": "turrets anchor x=40/320; carriers cross through pocket at 6s/14s",
+    "phase_repositioning": "stream side flips; carrier death = cancel breath",
+    "roster_roles": "2 side turrets + popcorn streamers + 2 carriers",
+    "simulator_shows_enemies": true
+   },
+   "role": "stage wave / ride+release",
+   "simulator": "pattern-library-simulator.html",
+   "slug": "restream-meadow",
+   "status": "catalogued",
+   "tags": [
+    "wave",
+    "streaming",
+    "pink-ride",
+    "release",
+    "cancel",
+    "enemy-placement"
+   ],
+   "type": "wave",
+   "variants": [
+    {
+     "name": "GRAFT",
+     "stage_home": "stage 2-3 wave",
+     "tier": 3
+    },
+    {
+     "name": "Mk.II",
+     "stage_home": "stage 2-3 wave",
+     "tier": 4
+    }
+   ]
+  },
+  {
+   "crosslinks": [
+    "waves/restream-meadow.md"
+   ],
+   "entry": "bosses/breathing-reliquary.md",
+   "id": "PAT-006",
+   "inspiration": "Battle Garegga Mad Ball active/dormant rhythm (abstracted)",
+   "name": "Breathing Reliquary",
+   "placement": {
+    "entry_section": "Enemy placement & movement choreography",
+    "movement_summary": "ring expands r=95 active, retracts r=55 dormant, whole boss drifts lanes",
+    "phase_repositioning": "active/dormant heartbeat repositioning",
+    "roster_roles": "mid-boss core + ring turrets",
+    "simulator_shows_enemies": true
+   },
+   "role": "mid-boss / release",
+   "simulator": "pattern-library-simulator.html",
+   "slug": "breathing-reliquary",
+   "status": "catalogued",
+   "tags": [
+    "mid-boss",
+    "breath",
+    "release",
+    "parts",
+    "enemy-placement"
+   ],
+   "type": "boss",
+   "variants": [
+    {
+     "name": "Teaching",
+     "stage_home": "stage 2-3 mid-boss",
+     "tier": 3
+    },
+    {
+     "name": "GRAFT",
+     "stage_home": "stage 2-3 mid-boss",
+     "tier": 4
+    }
+   ]
+  },
+  {
+   "crosslinks": [],
+   "entry": "waves/two-colour-gate.md",
+   "id": "PAT-007",
+   "inspiration": "Ikaruga polarity waves (abstracted, no switch imported)",
+   "name": "Two-Colour Gate",
+   "placement": {
+    "entry_section": "Enemy placement & movement choreography",
+    "movement_summary": "carrier row descends, gap carriers slide to alternating x=110/250",
+    "phase_repositioning": "curtain sequence; mixed gate splits row",
+    "roster_roles": "gate carriers row (pink/red)",
+    "simulator_shows_enemies": true
+   },
+   "role": "stage wave / fence",
+   "simulator": "pattern-library-simulator.html",
+   "slug": "two-colour-gate",
+   "status": "catalogued",
+   "tags": [
+    "wave",
+    "fence",
+    "pink-ride",
+    "red-price",
+    "choice",
+    "enemy-placement"
+   ],
+   "type": "wave",
+   "variants": [
+    {
+     "name": "Teaching",
+     "stage_home": "stage 3 wave \u2192 stage 4",
+     "tier": 3
+    },
+    {
+     "name": "GRAFT",
+     "stage_home": "stage 3 wave \u2192 stage 4",
+     "tier": 5
+    }
+   ]
+  },
+  {
+   "crosslinks": [
+    "bosses/spirit-ledger.md"
+   ],
+   "entry": "waves/slow-bloom-ledger.md",
+   "id": "PAT-008",
+   "inspiration": "ESPGaluda Kakusei bullet-cancel scoring (abstracted, no slow-mo imported)",
+   "name": "Slow Bloom Ledger",
+   "placement": {
+    "entry_section": "Enemy placement & movement choreography",
+    "movement_summary": "heavy anchors (180,110) slow sway; pods orbit seeding spiral arms",
+    "phase_repositioning": "bloom peak -> red deadline -> release rise",
+    "roster_roles": "heavy + 2 orbit pods",
+    "simulator_shows_enemies": true
+   },
+   "role": "heavy / squeeze+release",
+   "simulator": "pattern-library-simulator.html",
+   "slug": "slow-bloom-ledger",
+   "status": "catalogued",
+   "tags": [
+    "heavy",
+    "squeeze",
+    "release",
+    "cancel",
+    "greed",
+    "enemy-placement"
+   ],
+   "type": "wave",
+   "variants": [
+    {
+     "name": "GRAFT",
+     "stage_home": "stage 3-4 heavy",
+     "tier": 4
+    },
+    {
+     "name": "Mk.II",
+     "stage_home": "stage 3-4 heavy",
+     "tier": 5
+    }
+   ]
+  },
+  {
+   "crosslinks": [
+    "bosses/little-executioner.md"
+   ],
+   "entry": "waves/point-blank-tithe.md",
+   "id": "PAT-009",
+   "inspiration": "Ketsui proximity chip scoring (abstracted)",
+   "name": "Point-Blank Tithe",
+   "placement": {
+    "entry_section": "Enemy placement & movement choreography",
+    "movement_summary": "heavy descends y150->230 sway \u00b160; lancers fence x=60/300",
+    "phase_repositioning": "pocket under core migrates with sway; release rise",
+    "roster_roles": "heavy + 2 side lancers",
+    "simulator_shows_enemies": true
+   },
+   "role": "heavy / greed",
+   "simulator": "pattern-library-simulator.html",
+   "slug": "point-blank-tithe",
+   "status": "catalogued",
+   "tags": [
+    "heavy",
+    "greed",
+    "pink-ride",
+    "red-fence",
+    "point-blank",
+    "enemy-placement"
+   ],
+   "type": "wave",
+   "variants": [
+    {
+     "name": "GRAFT",
+     "stage_home": "stage 4 heavy",
+     "tier": 4
+    },
+    {
+     "name": "Mk.II",
+     "stage_home": "stage 4 heavy",
+     "tier": 5
+    }
+   ]
+  },
+  {
+   "crosslinks": [
+    "waves/two-colour-gate.md"
+   ],
+   "entry": "bosses/cathedral-of-parts.md",
+   "id": "PAT-010",
+   "inspiration": "Radiant Silvergun multi-part boss + colour chain discipline (abstracted)",
+   "name": "Cathedral of Parts",
+   "placement": {
+    "entry_section": "Enemy placement & movement choreography",
+    "movement_summary": "tiered architecture anchors; survivors spread/advance on tier death",
+    "phase_repositioning": "kill order repositions remaining tiers",
+    "roster_roles": "boss core + wings + shoulders",
+    "simulator_shows_enemies": true
+   },
+   "role": "end-boss phase / parts",
+   "simulator": "pattern-library-simulator.html",
+   "slug": "cathedral-of-parts",
+   "status": "catalogued",
+   "tags": [
+    "boss",
+    "parts",
+    "choice",
+    "red-price",
+    "enemy-placement"
+   ],
+   "type": "boss",
+   "variants": [
+    {
+     "name": "GRAFT",
+     "stage_home": "stage 4 boss",
+     "tier": 4
+    },
+    {
+     "name": "Mk.II",
+     "stage_home": "stage 4 boss",
+     "tier": 5
+    }
+   ]
+  },
+  {
+   "crosslinks": [],
+   "entry": "bosses/spirit-ledger.md",
+   "id": "PAT-011",
+   "inspiration": "Akai Katana Shin phantom katana tunnel (abstracted)",
+   "name": "Spirit Ledger",
+   "placement": {
+    "entry_section": "Enemy placement & movement choreography",
+    "movement_summary": "pods orbit shrinking ring; boss anchors (180,150) then drifts",
+    "phase_repositioning": "squeeze ring contracts; release gap widens",
+    "roster_roles": "boss core + 4 spoke pods",
+    "simulator_shows_enemies": true
+   },
+   "role": "boss phase / throw-escape",
+   "simulator": "pattern-library-simulator.html",
+   "slug": "spirit-ledger",
+   "status": "catalogued",
+   "tags": [
+    "boss",
+    "throw-escape",
+    "squeeze",
+    "web",
+    "release",
+    "enemy-placement"
+   ],
+   "type": "boss",
+   "variants": [
+    {
+     "name": "GRAFT",
+     "stage_home": "stage 4-5 boss phase",
+     "tier": 4
+    },
+    {
+     "name": "Mk.II",
+     "stage_home": "stage 4-5 boss phase",
+     "tier": 5
+    }
+   ]
+  },
+  {
+   "crosslinks": [],
+   "entry": "bosses/queens-rosary.md",
+   "id": "PAT-012",
+   "inspiration": "Mushihimesama Futari Queen/Spiritual Larsa pod circle (abstracted)",
+   "name": "Queen\u2019s Rosary",
+   "placement": {
+    "entry_section": "Enemy placement & movement choreography",
+    "movement_summary": "pods orbit r=105 period 9s; release opens r=140",
+    "phase_repositioning": "pocket between pods migrates; finale tighten",
+    "roster_roles": "queen core + 8 pods",
+    "simulator_shows_enemies": true
+   },
+   "role": "finale boss phase",
+   "simulator": "pattern-library-simulator.html",
+   "slug": "queens-rosary",
+   "status": "catalogued",
+   "tags": [
+    "finale",
+    "boss",
+    "orbit",
+    "squeeze",
+    "pink-ride",
+    "enemy-placement"
+   ],
+   "type": "boss",
+   "variants": [
+    {
+     "name": "GRAFT",
+     "stage_home": "stage 5 boss / finale",
+     "tier": 5
+    },
+    {
+     "name": "Mk.II",
+     "stage_home": "stage 5 boss / finale",
+     "tier": 6
+    }
+   ]
+  },
+  {
+   "crosslinks": [],
+   "entry": "bosses/little-executioner.md",
+   "id": "PAT-013",
+   "inspiration": "DoDonPachi Hibachi + Ketsui Evaccaneer DOOM small rival TLBs (abstracted)",
+   "name": "Little Executioner",
+   "placement": {
+    "entry_section": "Enemy placement & movement choreography",
+    "movement_summary": "rival strafes anchors left-centre-right, banks hard; wings trail",
+    "phase_repositioning": "curtain/core/desperation phases reposition rival",
+    "roster_roles": "rival craft + 2 wing pods",
+    "simulator_shows_enemies": true
+   },
+   "role": "rival / true-final phase",
+   "simulator": "pattern-library-simulator.html",
+   "slug": "little-executioner",
+   "status": "catalogued",
+   "tags": [
+    "rival",
+    "finale",
+    "duel",
+    "throw-escape",
+    "metronome",
+    "enemy-placement"
+   ],
+   "type": "boss",
+   "variants": [
+    {
+     "name": "GRAFT",
+     "stage_home": "finale / rival return",
+     "tier": 5
+    },
+    {
+     "name": "Mk.II",
+     "stage_home": "finale / rival return",
+     "tier": 6
+    }
+   ]
+  },
+  {
+   "crosslinks": [],
+   "entry": "bosses/harbour-bell.md",
+   "id": "PAT-014",
+   "inspiration": "Classic first-boss big core, Raiden/Gradius (abstracted)",
+   "name": "Harbour Bell",
+   "placement": {
+    "entry_section": "Enemy placement & movement choreography",
+    "movement_summary": "core anchor top-centre, arms swing as bell",
+    "phase_repositioning": "see entry Enemy placement & movement choreography",
+    "roster_roles": "boss core + bell arms",
+    "simulator_shows_enemies": true
+   },
+   "role": "stage 1 boss / first lesson",
+   "simulator": "pattern-library-simulator.html",
+   "slug": "harbour-bell",
+   "status": "catalogued",
+   "tags": [
+    "boss",
+    "teach",
+    "core",
+    "pink-ride",
+    "enemy-placement"
+   ],
+   "type": "boss",
+   "variants": [
+    {
+     "name": "Teaching",
+     "stage_home": "stage 1 boss",
+     "tier": 1
+    },
+    {
+     "name": "GRAFT",
+     "stage_home": "stage 1 boss / stage 2 intro",
+     "tier": 2
+    }
+   ]
+  },
+  {
+   "crosslinks": [],
+   "entry": "bosses/gate-of-mouths.md",
+   "id": "PAT-015",
+   "inspiration": "Gradius Moai gates (abstracted)",
+   "name": "Gate of Mouths",
+   "placement": {
+    "entry_section": "Enemy placement & movement choreography",
+    "movement_summary": "wall anchors, mouths open in sequence",
+    "phase_repositioning": "see entry Enemy placement & movement choreography",
+    "roster_roles": "gate wall + mouth turrets",
+    "simulator_shows_enemies": true
+   },
+   "role": "gate boss / route commitment",
+   "simulator": "pattern-library-simulator.html",
+   "slug": "gate-of-mouths",
+   "status": "catalogued",
+   "tags": [
+    "boss",
+    "gate",
+    "fence",
+    "enemy-placement"
+   ],
+   "type": "boss",
+   "variants": [
+    {
+     "name": "Teaching",
+     "stage_home": "stage 2 boss",
+     "tier": 2
+    },
+    {
+     "name": "GRAFT",
+     "stage_home": "stage 2-3 boss",
+     "tier": 3
+    }
+   ]
+  },
+  {
+   "crosslinks": [],
+   "entry": "bosses/twin-mirrors.md",
+   "id": "PAT-016",
+   "inspiration": "Radiant Silvergun Penta twin mirrors (abstracted)",
+   "name": "Twin Mirrors",
+   "placement": {
+    "entry_section": "Enemy placement & movement choreography",
+    "movement_summary": "mirrored anchors swap sides on beat",
+    "phase_repositioning": "see entry Enemy placement & movement choreography",
+    "roster_roles": "twin mirror ships",
+    "simulator_shows_enemies": true
+   },
+   "role": "twin boss / mirror duel",
+   "simulator": "pattern-library-simulator.html",
+   "slug": "twin-mirrors",
+   "status": "catalogued",
+   "tags": [
+    "boss",
+    "twin",
+    "mirror",
+    "enemy-placement"
+   ],
+   "type": "boss",
+   "variants": [
+    {
+     "name": "Teaching",
+     "stage_home": "stage 3 boss",
+     "tier": 3
+    },
+    {
+     "name": "GRAFT",
+     "stage_home": "stage 3-4 boss",
+     "tier": 4
+    }
+   ]
+  },
+  {
+   "crosslinks": [],
+   "entry": "bosses/spiral-abbess.md",
+   "id": "PAT-017",
+   "inspiration": "Mushihimesama/ESPGaluda spiral bosses (abstracted)",
+   "name": "Spiral Abbess",
+   "placement": {
+    "entry_section": "Enemy placement & movement choreography",
+    "movement_summary": "hull travel drags spiral origin; petals orbit r=86",
+    "phase_repositioning": "see entry Enemy placement & movement choreography",
+    "roster_roles": "abbess hull + petal turrets + choir carriers",
+    "simulator_shows_enemies": true
+   },
+   "role": "end boss / spiral rose",
+   "simulator": "pattern-library-simulator.html",
+   "slug": "spiral-abbess",
+   "status": "catalogued",
+   "tags": [
+    "boss",
+    "spiral",
+    "pink-ride",
+    "red-price",
+    "enemy-placement"
+   ],
+   "type": "boss",
+   "variants": [
+    {
+     "name": "Teaching",
+     "stage_home": "stage 3 boss opening",
+     "tier": 3
+    },
+    {
+     "name": "GRAFT",
+     "stage_home": "stage 3 end boss",
+     "tier": 4
+    },
+    {
+     "name": "Mk.II",
+     "stage_home": "stage 4 boss",
+     "tier": 5
+    }
+   ]
+  },
+  {
+   "crosslinks": [],
+   "entry": "bosses/last-lighthouse.md",
+   "id": "PAT-018",
+   "inspiration": "Touhou survival + Progear final (abstracted)",
+   "name": "Last Lighthouse",
+   "placement": {
+    "entry_section": "Enemy placement & movement choreography",
+    "movement_summary": "tower near-fixed (180,132); keepers orbit r=104; buoys patrol player band",
+    "phase_repositioning": "see entry Enemy placement & movement choreography",
+    "roster_roles": "lighthouse tower + keeper turrets + buoy carriers",
+    "simulator_shows_enemies": true
+   },
+   "role": "finale boss / survival beacon",
+   "simulator": "pattern-library-simulator.html",
+   "slug": "last-lighthouse",
+   "status": "catalogued",
+   "tags": [
+    "boss",
+    "finale",
+    "beacon",
+    "survival",
+    "enemy-placement"
+   ],
+   "type": "boss",
+   "variants": [
+    {
+     "name": "GRAFT",
+     "stage_home": "stage 5 finale",
+     "tier": 5
+    },
+    {
+     "name": "Mk.II",
+     "stage_home": "true-final",
+     "tier": 6
+    }
+   ]
+  },
+  {
+   "crosslinks": [],
+   "entry": "waves/crosscurrent-school.md",
+   "id": "PAT-019",
+   "inspiration": "Gradius/TwinBee crossing formation waves (abstracted)",
+   "name": "Crosscurrent School",
+   "placement": {
+    "entry_section": "Enemy placement & movement choreography",
+    "movement_summary": "crossing arcs single/answer/paired X",
+    "phase_repositioning": "school density + red prices X centre",
+    "roster_roles": "popcorn schools of 5",
+    "simulator_shows_enemies": true
+   },
+   "role": "stage wave / teach movement",
+   "simulator": "pattern-library-simulator.html",
+   "slug": "crosscurrent-school",
+   "status": "catalogued",
+   "tags": [
+    "wave",
+    "popcorn",
+    "formation",
+    "teach",
+    "enemy-placement"
+   ],
+   "type": "wave",
+   "variants": [
+    {
+     "name": "Teaching",
+     "stage_home": "stage 1 early",
+     "tier": 1
+    },
+    {
+     "name": "GRAFT",
+     "stage_home": "stage 1 late/stage 2 intro",
+     "tier": 2
+    }
+   ]
+  },
+  {
+   "crosslinks": [],
+   "entry": "waves/snipers-confessional.md",
+   "id": "PAT-020",
+   "inspiration": "Raiden sniper tanks behind escorts (abstracted)",
+   "name": "Sniper's Confessional",
+   "placement": {
+    "entry_section": "Enemy placement & movement choreography",
+    "movement_summary": "relocates between 3 anchors behind shield bowl",
+    "phase_repositioning": "faster relocation + red lock",
+    "roster_roles": "sniper + 5-6 escorts",
+    "simulator_shows_enemies": true
+   },
+   "role": "stage wave / aimed reading",
+   "simulator": "pattern-library-simulator.html",
+   "slug": "snipers-confessional",
+   "status": "catalogued",
+   "tags": [
+    "wave",
+    "sniper",
+    "aimed",
+    "escorts",
+    "enemy-placement"
+   ],
+   "type": "wave",
+   "variants": [
+    {
+     "name": "Teaching",
+     "stage_home": "stage 1 late/stage 2 early",
+     "tier": 2
+    },
+    {
+     "name": "GRAFT",
+     "stage_home": "stage 2-3",
+     "tier": 3
+    }
+   ]
+  },
+  {
+   "crosslinks": [],
+   "entry": "waves/carrier-convoy.md",
+   "id": "PAT-021",
+   "inspiration": "Batsugun Jupiter carrier-spine as wave (abstracted)",
+   "name": "Carrier Convoy",
+   "placement": {
+    "entry_section": "Enemy placement & movement choreography",
+    "movement_summary": "one-pass convoy, fore/aft pincer",
+    "phase_repositioning": "denser escorts, stern red fence",
+    "roster_roles": "carrier + turrets + escorts + supply pod",
+    "simulator_shows_enemies": true
+   },
+   "role": "stage wave / carrier+escorts",
+   "simulator": "pattern-library-simulator.html",
+   "slug": "carrier-convoy",
+   "status": "catalogued",
+   "tags": [
+    "wave",
+    "carrier",
+    "escorts",
+    "cancel",
+    "enemy-placement"
+   ],
+   "type": "wave",
+   "variants": [
+    {
+     "name": "Teaching",
+     "stage_home": "stage 2 early",
+     "tier": 2
+    },
+    {
+     "name": "GRAFT",
+     "stage_home": "stage 2-3",
+     "tier": 3
+    }
+   ]
+  },
+  {
+   "crosslinks": [],
+   "entry": "waves/moai-gate-run.md",
+   "id": "PAT-022",
+   "inspiration": "Gradius II Moai gates (abstracted, enemies form gates)",
+   "name": "Moai Gate Run",
+   "placement": {
+    "entry_section": "Enemy placement & movement choreography",
+    "movement_summary": "three descending gates, authored gaps",
+    "phase_repositioning": "rich-vs-wide door, red segment",
+    "roster_roles": "heavy gate posts + heralds",
+    "simulator_shows_enemies": true
+   },
+   "role": "stage wave / fence+gate",
+   "simulator": "pattern-library-simulator.html",
+   "slug": "moai-gate-run",
+   "status": "catalogued",
+   "tags": [
+    "wave",
+    "gate",
+    "fence",
+    "route",
+    "enemy-placement"
+   ],
+   "type": "wave",
+   "variants": [
+    {
+     "name": "GRAFT",
+     "stage_home": "stage 2-3",
+     "tier": 3
+    },
+    {
+     "name": "Mk.II",
+     "stage_home": "stage 3-4",
+     "tier": 4
+    }
+   ]
+  },
+  {
+   "crosslinks": [],
+   "entry": "waves/stream-sit-stream.md",
+   "id": "PAT-023",
+   "inspiration": "Touhou PCB Phantasm streaming (abstracted)",
+   "name": "Stream Sit Stream",
+   "placement": {
+    "entry_section": "Enemy placement & movement choreography",
+    "movement_summary": "stream right, sit, stream left faster",
+    "phase_repositioning": "faster return + red reversal price",
+    "roster_roles": "sweep files + pivot gunship + pods",
+    "simulator_shows_enemies": true
+   },
+   "role": "stage wave / streaming",
+   "simulator": "pattern-library-simulator.html",
+   "slug": "stream-sit-stream",
+   "status": "catalogued",
+   "tags": [
+    "wave",
+    "streaming",
+    "aimed",
+    "pivot",
+    "enemy-placement"
+   ],
+   "type": "wave",
+   "variants": [
+    {
+     "name": "GRAFT",
+     "stage_home": "stage 2 early",
+     "tier": 2
+    },
+    {
+     "name": "Mk.II",
+     "stage_home": "stage 2 late/stage 3 intro",
+     "tier": 3
+    }
+   ]
+  },
+  {
+   "crosslinks": [],
+   "entry": "waves/squeeze-and-release.md",
+   "id": "PAT-024",
+   "inspiration": "Progear stage 2 clump rhythm (abstracted, no jewel conversion)",
+   "name": "Squeeze and Release",
+   "placement": {
+    "entry_section": "Enemy placement & movement choreography",
+    "movement_summary": "clump drift shrinks pocket, peel release",
+    "phase_repositioning": "tighter pocket, red fan spine",
+    "roster_roles": "gunship + orbiting loop popcorn",
+    "simulator_shows_enemies": true
+   },
+   "role": "stage wave / squeeze+release",
+   "simulator": "pattern-library-simulator.html",
+   "slug": "squeeze-and-release",
+   "status": "catalogued",
+   "tags": [
+    "wave",
+    "clump",
+    "squeeze",
+    "release",
+    "enemy-placement"
+   ],
+   "type": "wave",
+   "variants": [
+    {
+     "name": "GRAFT",
+     "stage_home": "stage 3 wave",
+     "tier": 3
+    },
+    {
+     "name": "Mk.II",
+     "stage_home": "stage 3 peak/stage 4 intro",
+     "tier": 4
+    }
+   ]
+  },
+  {
+   "crosslinks": [],
+   "entry": "waves/sidewinder-ambush.md",
+   "id": "PAT-025",
+   "inspiration": "Ketsui/DoDonPachi side-entry heavies (abstracted)",
+   "name": "Sidewinder Ambush",
+   "placement": {
+    "entry_section": "Enemy placement & movement choreography",
+    "movement_summary": "anti-phase side patrols, diagonal lane",
+    "phase_repositioning": "faster patrol, red lead edge",
+    "roster_roles": "2 flank heavies + escorts",
+    "simulator_shows_enemies": true
+   },
+   "role": "heavy wave / flank",
+   "simulator": "pattern-library-simulator.html",
+   "slug": "sidewinder-ambush",
+   "status": "catalogued",
+   "tags": [
+    "wave",
+    "flank",
+    "heavy",
+    "escorts",
+    "enemy-placement"
+   ],
+   "type": "wave",
+   "variants": [
+    {
+     "name": "GRAFT",
+     "stage_home": "stage 3 heavy wave",
+     "tier": 3
+    },
+    {
+     "name": "Mk.II",
+     "stage_home": "stage 4 intro",
+     "tier": 4
+    }
+   ]
+  },
+  {
+   "crosslinks": [],
+   "entry": "waves/spiral-shepherd.md",
+   "id": "PAT-026",
+   "inspiration": "Mushihimesama Futari spirals (abstracted)",
+   "name": "Spiral Shepherd",
+   "placement": {
+    "entry_section": "Enemy placement & movement choreography",
+    "movement_summary": "two-arm spiral, herded gate arcs",
+    "phase_repositioning": "red spoke prices crossing",
+    "roster_roles": "shepherd heavy + loop popcorn",
+    "simulator_shows_enemies": true
+   },
+   "role": "stage wave / spiral herd",
+   "simulator": "pattern-library-simulator.html",
+   "slug": "spiral-shepherd",
+   "status": "catalogued",
+   "tags": [
+    "wave",
+    "spiral",
+    "popcorn",
+    "heavy",
+    "enemy-placement"
+   ],
+   "type": "wave",
+   "variants": [
+    {
+     "name": "GRAFT",
+     "stage_home": "stage 4 wave",
+     "tier": 4
+    },
+    {
+     "name": "Mk.II",
+     "stage_home": "stage 5 pre-boss",
+     "tier": 5
+    }
+   ]
+  },
+  {
+   "crosslinks": [],
+   "entry": "waves/crossfire-procession.md",
+   "id": "PAT-027",
+   "inspiration": "Ketsui/Akai Katana late-stage crossfire (abstracted)",
+   "name": "Crossfire Procession",
+   "placement": {
+    "entry_section": "Enemy placement & movement choreography",
+    "movement_summary": "opposite crossings, survivor re-anchors centre",
+    "phase_repositioning": "return crossing swaps lanes",
+    "roster_roles": "2 heavies + 2+2 escorts",
+    "simulator_shows_enemies": true
+   },
+   "role": "heavy wave / kill order",
+   "simulator": "pattern-library-simulator.html",
+   "slug": "crossfire-procession",
+   "status": "catalogued",
+   "tags": [
+    "wave",
+    "crossfire",
+    "heavy",
+    "kill-order",
+    "enemy-placement"
+   ],
+   "type": "wave",
+   "variants": [
+    {
+     "name": "GRAFT",
+     "stage_home": "stage 3 late",
+     "tier": 4
+    },
+    {
+     "name": "Mk.II",
+     "stage_home": "stage 4-5",
+     "tier": 5
+    }
+   ]
+  },
+  {
+   "crosslinks": [],
+   "entry": "waves/finale-procession.md",
+   "id": "PAT-028",
+   "inspiration": "Futari/Ketsui final-stage waves (abstracted)",
+   "name": "Finale Procession",
+   "placement": {
+    "entry_section": "Enemy placement & movement choreography",
+    "movement_summary": "4 beats call/answer/cross/breath",
+    "phase_repositioning": "red centre, 24px pocket, breaths kept",
+    "roster_roles": "lancers, popcorn, gunships, heavies, pods",
+    "simulator_shows_enemies": true
+   },
+   "role": "final wave / gauntlet",
+   "simulator": "pattern-library-simulator.html",
+   "slug": "finale-procession",
+   "status": "catalogued",
+   "tags": [
+    "wave",
+    "finale",
+    "gauntlet",
+    "elite",
+    "enemy-placement"
+   ],
+   "type": "wave",
+   "variants": [
+    {
+     "name": "GRAFT",
+     "stage_home": "final stage",
+     "tier": 5
+    },
+    {
+     "name": "Mk.II",
+     "stage_home": "finale/loop only",
+     "tier": 6
+    }
+   ]
+  }
+ ],
+ "placement_required": [
+  "roster_roles",
+  "spawn_entry_timing",
+  "formation_geometry",
+  "paths_anchors_waypoints_360x640",
+  "speeds_easing_banking",
+  "phase_repositioning",
+  "carriers_parts_movement",
+  "exit_despawn_death",
+  "pressure_intent",
+  "placement_notation",
+  "ascii_diagram",
+  "tier_variant_placement_changes"
+ ],
+ "schema_version": 4,
+ "structure": {
+  "bosses": "bosses/ (boss/mid-boss/rival encounters)",
+  "rule": "Pat 2026-12-31: waves and bosses separate files, not mixed; hybrids primary type + crosslinks, never duplicated",
+  "waves": "waves/ (enemy waves, stage patterns)"
+ },
+ "tiers": {
+  "1": "First lesson \u2014 stage 1 early",
+  "2": "Stage 1 boss / stage 2 intro",
+  "3": "Standard \u2014 stage 2-3",
+  "4": "Demanding \u2014 stage 3-4, mid-boss",
+  "5": "Severe \u2014 stage 4-5, end boss phase",
+  "6": "Finale / rival / loop \u2014 mastery exam"
+ },
+ "updated": "2026-12-31",
+ "version": "5"
+}
