@@ -69,8 +69,9 @@ is frozen as the reference for settled rules and numbers.
 - Notes: `docs/`, `CLAUDE_CHANGES.md` (Claude's change log).
 
 ## Rules Pat set (hold in every mode and every engine)
-- Colours: pink means graftable, red means never grafts. Cyan is the player, gold is pickups, amber is enemy glow.
-  No body colour uses these. Lasers are pink (edge grafts) or red (no plates).
+- Colours: pink means graftable, ELECTRIC BLUE means never grafts (Pat, Jan 1 2027; it was red. In the code and in the notes below "red" still
+  means "never grafts"; on screen it is blue. Made by `tools/godot/bullet_light.py`). The player's cyan stays apart from it: blue has a white heart and a deep edge. Cyan is the player, gold is pickups, amber is enemy glow.
+  No body colour uses these. Lasers are pink (edge grafts) or blue (no plates).
 - Enemy bullets are always the brightest thing on screen; backgrounds stay darker than bullets.
 - One pixel size: 1 art pixel = 2 screen pixels, whole-number scales only, no free rotation of sprites (turns use
   pre-made frames). Rendered-look bio sprites may use more colours; the pixel size still holds.
@@ -121,7 +122,7 @@ This is not a rhythm game. The music follows the fight; the player never has to 
 2. The hotter you run, the harder they fight and the more you score.
 3. Throw your armor to clear the screen and cool down. The more you clear in one go, the more each one pays. (That count is your Chain.)
 4. Stay full long enough and unleash Overgrowth.
-5. Never touch red.
+5. Never touch blue.
 
 Four names, one meaning each: **Grafting**, **Fever** (the bar; it was called Infection), **Overgrowth**, **Chain**. "Infection" and "Harvest" are
 retired; the rules are at `# FEVER` in `game.gd` (`heat` in the code). The game before Fever is commit `b2fa4744`.

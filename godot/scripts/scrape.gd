@@ -5,6 +5,7 @@ extends RefCounted
 # electricity, bigger for each ring. Looks and sound only. Nothing on a full shell (it takes nothing, so nothing may sound like taking:
 # Pat, Dec 24). Its dice are its own, so it never moves a seeded run.
 
+# What never grafts has been blue since Jan 1, 2027 (Pat): same spit and sear, but it burns white, then electric blue. "Red" below is that.
 # RED IS HEAT (Pat, Dec 26: "i think there should be differnt feedback from red and pink bullets"). Pink is dry, bright and thrown along the
 # bullet's path; red spits low and hot, the ring glows like iron where it is touched, and its embers are blown AWAY from the ship, then
 # rise. Shaved close it pays Fever (game.gd _red_shave) and brands the ring: a short sear, a burn that cools from white to dark red.
@@ -93,10 +94,10 @@ func _ember(at: Vector2, out: Vector2, n: int, k: float) -> void:
 		if embers.size() >= SPARKS_MAX: return
 		embers.append([at, out.rotated(rng.randf_range(-0.75, 0.75)) * rng.randf_range(30.0, 85.0) * k, g.t, rng.randf_range(0.25, 0.55)])
 
-# white-hot, orange, dark red: iron cooling, u 0 to 1
+# white-hot, electric blue, deep blue: a cutting flame dying, u 0 to 1
 static func iron(u: float) -> Color:
-	if u < 0.3: return Color8(0xff, 0xf0, 0xc8).lerp(Color8(0xff, 0x9a, 0x3c), u / 0.3)
-	return Color8(0xff, 0x9a, 0x3c).lerp(Color8(0x9c, 0x16, 0x12), (u - 0.3) / 0.7)
+	if u < 0.3: return Color8(0xf2, 0xf6, 0xff).lerp(Color8(0x70, 0xa6, 0xff), u / 0.3)
+	return Color8(0x70, 0xa6, 0xff).lerp(Color8(0x14, 0x2c, 0xe0), (u - 0.3) / 0.7)
 
 func _draw_red() -> void:
 	var u: float = (g.t - hot[1]) / 0.2
@@ -112,7 +113,7 @@ func _draw_red() -> void:
 	if not g.alive: return
 	for q in brands:
 		var v: float = (g.t - q[1]) / 0.42
-		g.glow(g.pos + Vector2.from_angle(q[0]) * 16.0, 20.0, Color(1.0, 0.42, 0.14, 0.6 * (1.0 - v)))
+		g.glow(g.pos + Vector2.from_angle(q[0]) * 16.0, 20.0, Color(0.20, 0.38, 1.0, 0.6 * (1.0 - v)))
 		_arc(q[0], 0.85, 19.0 + 3.0 * v, 6.0 * (1.0 - 0.5 * v), v, 1.0 - v * v)
 
 # a stretch of ring as hot iron: thick in its middle, broken at its ends

@@ -101,6 +101,10 @@ func _hurry(dt: float) -> float:
 var picked := false
 func _pick() -> void:                  # on the run's first step: High Orbit, or a new stage
 	picked = true
+	for a in OS.get_cmdline_user_args():      # TEST: come in at that second of the stage, to film one part of it
+		if a.begins_with("--from="):
+			stage_t = float(a.substr(7))
+			while ev_i < events.size() and events[ev_i].t < stage_t: ev_i += 1
 	g.FV.big_look = 2.0      # Lantern Tide has its own
 	if g.show != null: return
 	if g.course_id == "" and g.craft_n > 0 and not g.tour:      # one of High Orbit's own set pieces by itself
