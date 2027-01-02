@@ -27,6 +27,15 @@ What a pattern fires and how its ships move is its own recipe in `recipes.js`
 (a drawing per pattern). Tier sets how many bullets, how often, and how much
 blue; pressure sets how often; graft sets how much of the blue stays.
 
+## One fight, not four ideas
+- Each part is longer and heavier than the last, and comes in 1.5 s before the one before it has left.
+- One lead ship stays from its first part to the end (group `lead`). Between its turns it waits high up, guns quiet. `lives_s` keeps it from
+  falling before its last part. The three candidates are led by the Gunship, the Split Shell and the Lancer.
+- `WEIGHT` in `composer.js` is measured in the game, each pattern alone. Light ones open, heavy ones close, and each is thinned or thickened
+  toward its place. Measure again when a recipe changes.
+- Ships: `gunship`, `spear`, `shell`, `lancer`, `pod`, `loop`, `diver`. They bring their own art, hit circles, parts and explosion; the JSON
+  moves them and fires for them.
+
 ## Three candidates
 No pattern is used twice across the three while an unused one fits the tier.
 When a role runs out (there is one "release"), a related role stands in and

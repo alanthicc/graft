@@ -11,7 +11,7 @@ GODOT = os.environ.get("GODOT", "godot")
 WHO = ["novice", "careful", "pat", "expert"]
 SEEDS = [6, 9]
 COLS = ["t", "shots", "near", "foes", "plates", "hole", "alive"]
-WARN = {"empty_s": 1.5, "idle_s": 5.0, "wasted": 0.5, "peak": 800, "spot_runs": 3, "spot_s": 1.0, "graft_by": 6.0, "graft_10s": 5.0}
+WARN = {"empty_s": 1.5, "idle_s": 5.0, "wasted": 0.5, "peak": 800, "spot_runs": 3, "spot_s": 1.0, "graft_by": 6.0, "graft_10s": 5.0, "build": 1.3, "lull": 0.2}
 
 
 def fly(path, who, seed):
@@ -50,6 +50,7 @@ def judge(enc, runs):
          "blue_share": round(mean(lambda r: r["blue"] / max(1, r["blue"] + r["pink"])), 2), "throws": round(mean(lambda r: len(r["throws"])), 1),
          "deaths": {w: round(sum(len(r["deaths"]) for r in runs if r["who"] == w) / len(SEEDS), 1) for w in WHO},
          "close_10s": round(mean(lambda r: r["close"]) / D * 10, 1), "panic": round(mean(lambda r: r["panic"]), 1),
+         "build": 0.0, "lull_s": 0.0,
          "us_step": max(r["us_step"] for r in runs), "first_graft": max((r["first_graft"] if r["first_graft"] >= 0 else D) for r in runs)}
     out = []
     say = lambda kind, w, text: out.append({"kind": kind, "weight": w, "text": text})
@@ -62,6 +63,15 @@ def judge(enc, runs):
     i, hit = sorted(idle)[len(idle) // 2], sum(x[0] >= WARN["idle_s"] for x in idle)
     if hit >= len(runs) / 2:
         say("measured", 1, f"Nothing comes near the ship for {i[0]} s, from about {i[1]:.0f} s, in {hit} of {len(runs)} runs")
+    # does it build? bullets near the ship in the last third (without the way out) against the first third
+    n = len(near)
+    first, late = sum(near[:n // 3]) / max(1, n // 3), sum(near[n * 2 // 3:int(n * 0.95)]) / max(1, int(n * 0.95) - n * 2 // 3)
+    m["build"] = round(late / max(0.5, first), 1)
+    if m["build"] < WARN["build"]:
+        say("hint", 2, f"It does not build: the end asks {m['build']} times what the start asks")
+    m["lull_s"] = round(sum(r[2] < 1 for l in lines for r in l if 3 < r[0] < D - 2 and r[6] == 1) / 10 / len(lines), 1)
+    if m["lull_s"] > WARN["lull"] * D:
+        say("measured", 1, f"Lulls: for {m['lull_s']} s of {D:.0f} no bullet is near the ship")
     dead = sorted((t, r["who"], r["seed"]) for r in runs for t in r["deaths"])
     done = -9.0
     for t, *_ in dead:
@@ -189,7 +199,7 @@ def main():
     for k, r in enumerate(rows):
         m = r["m"]
         md += [f"## {k + 1}. {r['title']} (`{r['name']}.json`), {r['minus']} against it", "", " > ".join(r["parts"]), "",
-               f"- Most bullets at once {m['peak']}, near the ship {m['near']} on average, blue {m['blue_share']:.0%}, plates in 10 s {m['grafts_10s']}, throws {m['throws']}", f"- Close calls in 10 s {m['close_10s']}, throws to stay alive {m['panic']}",
+               f"- Most bullets at once {m['peak']}, near the ship {m['near']} on average, blue {m['blue_share']:.0%}, plates in 10 s {m['grafts_10s']}, throws {m['throws']}", f"- Close calls in 10 s {m['close_10s']}, throws to stay alive {m['panic']}", f"- The end asks {m['build']} times what the start asks; lulls add up to {m['lull_s']} s",
                "- Deaths: " + ", ".join(f"{w} {n}" for w, n in m["deaths"].items()), f"- Slowest step {m['us_step']} us (headless, this machine)"]
         md += [f"- {w['kind'].upper()} ({w['weight']}): {w['text']}" for w in r["warn"]] or ["- No warnings"]
         md.append("")

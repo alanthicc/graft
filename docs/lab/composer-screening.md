@@ -17,12 +17,14 @@ a ship that never moves. It writes `screen.md`, `screen.json` and, with `--pictu
 - MEASURED is what happened: nothing on screen, nothing near the ship, ships on top of each other, bullets lost to the limit, the same death spot
   in several runs, plates, throws, close calls (lived through by under 4 px), slowest step.
 - HINT is a rule of thumb that can be wrong: nobody dies, the expert dies more than the novice, shooting lost because the ships die first.
+- It also measures the shape of the fight: what the last third asks against the first ("does not build" under 1.3 times), and how long in total no
+  bullet is near the ship ("lulls" over a fifth of the fight).
 - The order is the sum of the warning weights, smallest first. It means "fewest known problems", never "best". Limits are at the top of the file.
 
 ## What it cannot tell you
 - Fun, beauty, or whether a shape reads. Two seeds are few: a death more or less is noise, so read the order as a hint.
 - The pilots dodge better than people do. The novice was added because even the beginner never died; a real person will find these harder.
-- The lab format only has the Gunship and small curved ships, so they stand in for everything. Judge the bullets, not the ships.
+- The bosses (Ossuary, Warden, Kagura, Admiral) are not in the lab format: they have scripts of their own.
 - Step time is from a machine without a graphics card. It says nothing about drawing speed on Windows.
 
 Code: `godot/scripts/encounter_lab/screen.gd` (`--lab-screen`, `--lab-still`), the `novice` in `godot/scripts/pilot.gd`.

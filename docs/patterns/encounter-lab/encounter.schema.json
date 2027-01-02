@@ -188,12 +188,17 @@
          "exclusiveMinimum": 0,
          "type": "number"
         },
+        "lives_s": {
+         "description": "optional: seconds since spawn before which it can be worn down but not killed (a fight's lead ship)",
+         "minimum": 0,
+         "type": "number"
+        },
         "id": {
          "minLength": 1,
          "type": "string"
         },
         "kind": {
-         "description": "Existing enemy kind/asset key; runner maps to current spawn APIs.",
+         "description": "gunship, spear, shell (Split Shell), lancer, pod, loop, diver. Existing enemy kind/asset key; runner maps to current spawn APIs.",
          "type": "string"
         },
         "path": {

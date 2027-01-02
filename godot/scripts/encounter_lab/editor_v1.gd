@@ -2,7 +2,8 @@ extends RefCounted
 # Muse's graft.encounter v1. Compile its clock once, using absolute times rather
 # than adding fractional periods every tick. No simulation or file writes here.
 const TYPES=["fan","ring","aimed","stream","spiral"]
-const KINDS=["diver","loop","gunship"]
+const KINDS=["diver","loop","gunship","spear","shell","lancer","pod"]
+const MUTE={"hold":9999.,"hand":{"at":-1.}}   # stays until the JSON says so, and writes nothing of its own
 
 static func num(x, low=-10000., high=10000.) -> bool:
 	return (x is int or x is float) and is_finite(x) and low<=x and x<=high
@@ -35,7 +36,7 @@ static func validate(d) -> String:
 		if not group.get("spawn") is Dictionary or not num(group.spawn.get("at_s"),0,d.duration_s) or not group.get("members") is Array or group.members.is_empty():
 			return "Bad formation"
 		for m in group.members:
-			if not m is Dictionary or not named(m.get("id")) or not m.get("kind") in KINDS or not num(m.get("hp",2),.01,100000):
+			if not m is Dictionary or not named(m.get("id")) or not m.get("kind") in KINDS or not num(m.get("hp",2),.01,100000) or not num(m.get("lives_s",0),0,600):
 				return "Unknown actor or hp"
 			if actors.size()>=128: return "Too many actors"
 			var key=group.id+"/"+m.id
@@ -143,15 +144,51 @@ static func spawn(r,event):
 			var pt=follow.call(f.t)
 			f.x=pt.x
 			f.y=pt.y
+	elif m.kind in ["spear","shell","lancer","pod"]:
+		ship=other(r,m.kind,follow,m.get("hp",20))
 	else:
 		ship=r.st.flier(follow,r.duration/120.+1.,0.,-1.,Callable(),m.get("hp",2))
+	# "lives_s": it can be worn down but not killed before that age, so a fight never loses its lead half way
+	if m.get("lives_s",0.)>0.:
+		var moves=ship.upd
+		ship.upd=func(f,dt):
+			moves.call(f,dt)
+			if f.t<m.lives_s: f.hp=maxf(f.hp,f.hp0*lerpf(1.,.15,f.t/m.lives_s))
 	r.actors[event.key]={"foe":ship,"path":path}
+
+# The other High Orbit ships with their own paint, hit circles, parts and explosion. Only their movement and fire are the JSON's.
+static func other(r,kind,follow,hp):
+	var st=r.st
+	var p=follow.call(0.)
+	var opt=MUTE.merged({"hp":hp})
+	var ship
+	match kind:
+		"spear": ship=st.spear(p.x,opt)
+		"shell": ship=st.shell(p.x,opt)
+		"lancer": ship=st.lancer(p.x,opt)
+		"pod":
+			ship=st.pod(p.x,1.,0.,0.,9999.)
+			ship.hp=hp
+			ship.hp0=hp
+	ship.x=p.x
+	ship.y=p.y
+	ship.upd=func(f,dt):
+		var pt=follow.call(f.t)
+		var vx=(pt.x-f.x)/maxf(dt,.001)
+		f.x=pt.x
+		f.y=pt.y
+		f.bk=st.bank_idx(f,vx if absf(vx)<500. else 0.,{"spear":.05,"shell":.032,"lancer":.04,"pod":.05}[kind],3,dt)
+		if kind=="shell":      # its armour slides open while it fires
+			f.tt+=dt
+			f.d.op=move_toward(f.d.op,1. if f.t-f.d.get("lab_shot",-9.)<.5 else 0.,dt*3.)
+	return ship
 
 static func emit(r,event):
 	var actor=r.actors[event.source]
 	if actor.foe.dead or actor.foe.gone:
 		r.lost_bursts+=1
 		return
+	actor.foe.d["lab_shot"]=actor.foe.t
 	var e=event.emitter
 	var p=e.pattern
 	var off=e.get("offset",{})

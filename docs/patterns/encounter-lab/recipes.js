@@ -7,11 +7,16 @@
   const INK = { seed: { ammo: "seed", compatibility: "pink", look: 0 }, rice: { ammo: "rice", compatibility: "pink", look: 1 },
     orb: { ammo: "orb", compatibility: "pink", look: 2 }, thorn: { ammo: "thorn", compatibility: "red", look: 3 } };
 
+  // The ship that leads a fight (composer.js gives each of the three another one). Recipes place guns for the widest, the Gunship;
+  // k pulls them in to the lead's own width, y is where its mouth is.
+  const LEADS = { gunship: { k: 1, y: 0, out: 75 }, shell: { k: 0.72, y: 34, out: 80 }, lancer: { k: 0.35, y: 66, out: 50 } };
+  const OUT = { loop: 30, diver: 30, pod: 30, spear: 50, lancer: 50, shell: 80, gunship: 75 };      // how far past the sliding view each is gone
+
   // the pen a recipe draws with
   function pen(b, gid, s, D) {
-    const members = [], emitters = [], last = D - 0.7;
-    const T = Math.max(1, Math.min(6, b.tier)), haste = (1.28 - 0.56 * b.pressure) * [1.15, 1.05, 0.95, 0.86, 0.76, 0.68][T - 1];              // pressure 0..1: how close together the volleys come
-    const more = [0.8, 0.95, 1.1, 1.3, 1.5, 1.7][T - 1];                   // tier 1..6: how many bullets a shape has
+    const members = [], emitters = [], last = D - 0.7, lead = b.lead || "gunship", leads = new Set();
+    const T = Math.max(1, Math.min(6, b.tier)), haste = (1.28 - 0.56 * b.pressure) * [1.15, 1.05, 0.95, 0.86, 0.76, 0.68][T - 1] / (b.dense || 1);              // pressure 0..1: how close together the volleys come
+    const more = [0.8, 0.95, 1.1, 1.3, 1.5, 1.7][T - 1] * (b.dense || 1);   // dense: composer.js evens out light and heavy patterns                   // tier 1..6: how many bullets a shape has
     const price = [0.7, 0.85, 1.1, 1.5, 1.9, 2.3][T - 1];   // and how much blue there is to pay with
     const quick = 0.84 + 0.045 * T;                      // and how fast they fly; many and slow, so it climbs gently
     const p = { D, tier: b.tier,
@@ -20,16 +25,18 @@
         let was = -1;
         pts = pts.filter(q => q[0] > was + 0.05 && ((was = q[0]), true));      // in a short segment two stops can fall together: keep the first
         // the view slides up to 90 px to either side with the player, so "off screen" at the sides is further out than it looks
-        const out = 90 + (kind === "gunship" ? 75 : 30);
+        const out = 90 + (OUT[kind] || 30);
         pts = pts.map((q, i) => i && i < pts.length - 1 ? q : q[1] < 0 ? [q[0], Math.min(q[1], -out)].concat(q.slice(2)) : q[1] > 360 ? [q[0], Math.max(q[1], 360 + out)].concat(q.slice(2)) : q);
         members.push({ id, kind, hp: Math.round(hp), path: { waypoints: pts.map(q => Object.assign({ t: r3(q[0]), x: Math.round(q[1]), y: Math.round(q[2]) }, q[3] ? { ease: q[3] } : {})) } });
         return id; },
+      // the fight's lead ship on a path of its own; composer.js joins its pieces, so it stays from its first segment to the end
+      lead(id, hp, pts) { leads.add(id); p.ship(id, lead, hp, pts); members[members.length - 1].lead = true; return id; },
       // one big ship: comes in over 1.3 s, goes where it is told, leaves at the end
       heavy(id, pts) {
         const a = pts[0], z = pts[pts.length - 1];
         const from = a[1] < 100 ? [-90, a[2]] : a[1] > 260 ? [450, a[2]] : [a[1], -90];
         const to = z[1] < 100 ? [-90, z[2]] : z[1] > 260 ? [450, z[2]] : [z[1], -90];
-        return p.ship(id, "gunship", 30 * D, [[0, from[0], from[1]], [1.3, a[1], a[2], "smooth"]].concat(pts.slice(1).map(q => [q[0], q[1], q[2], "smooth"]))
+        return p.lead(id, 30 * D, [[0, from[0], from[1]], [1.3, a[1], a[2], "smooth"]].concat(pts.slice(1).map(q => [q[0], q[1], q[2], "smooth"]))
           .concat([[D - 0.9, z[1], z[2]], [D, to[0], to[1], "smooth"]])); },
       // small ships in single file along one path; returns their ids and when each is at a point of it
       file(id, n, at, gap, secs, pts, hp) {
@@ -47,7 +54,8 @@
         if (o.turn) q.angle_step_deg = r3(o.turn * (o.keep ? 1 : every / (o.every || 1)));
         if (o.trail) q.speed_step = r3(o.trail);
         const e = { id: gid + "-g" + emitters.length, source: { group: gid, member: who }, start_s: r3(s + from), end_s: r3(s + end), period_s: r3(every), stop_on_source_death: true, pattern: q };
-        if (o.x || o.y) e.offset = { x: o.x || 0, y: o.y || 0 };
+        const L = leads.has(who) ? LEADS[lead] : { k: 1, y: 0 }, ox = Math.round((o.x || 0) * L.k), oy = (o.y || 0) + L.y;
+        if (ox || oy) e.offset = { x: ox, y: oy };
         emitters.push(e); },
       // a gun that swings side to side: `a` degrees each way, `t` seconds there and back
       swing(who, o) {
@@ -68,8 +76,8 @@
       const path = d => [[180 - d * 200, 92], [180 + d * 88, 84], [180 - d * 88, 112], [180 + d * 88, 84], [180 - d * 200, 96]];
       [[1, 0], [-1, p.D * 0.34]].forEach(([d, at], i) => p.file("ribbon" + i, 2, at, 0.5, p.D * 0.62, path(d), 16).forEach((m, k) =>
         p.gun(m.id, { at: at + 0.8 + k * 0.5, every: 0.17, v: p.v(92) })));
-      const l = p.ship("lancer", "loop", 20, [[0, -30, 168], [1.6, 34, 168, "smooth"], [p.D - 1, 34, 168], [p.D, -30, 168]]);
-      p.gun(l, { at: 2.4, every: 3.2, type: "aimed", ink: "thorn", v: p.v(105) });
+      const l = p.ship("lancer", "lancer", 40, [[0, 50, -120], [1.6, 50, 104, "smooth"], [p.D - 1, 50, 104], [p.D, 50, -120, "smooth"]]);
+      p.gun(l, { y: 80, at: 2.4, every: 3.2, type: "aimed", ink: "thorn", v: p.v(105) });
     },
     "crosscurrent-school"(p) {                             // schools cross in an X, each fish leaves a short stroke at the crossing
       const arc = d => [[180 - d * 205, 76], [180 - d * 78, 150], [180 + d * 40, 214], [180 + d * 205, 320]];
@@ -88,7 +96,7 @@
       const t3 = p.D * 0.56;
       [[6, 0, 1], [8, p.D * 0.2, -1]].forEach(([n, at, d], k) => p.file("arc" + k, n, at, 0.2, 3.2, [[180 - d * 205, -20], [180 - d * 100, 130], [180 - d * 24, 214], [180 - d * 110, 320], [180 - d * 210, 390]]).forEach(m =>
         p.gun(m.id, { at: m.t(0.22), to: m.t(0.62), every: 0.34, v: p.v(88), deg: 90 - d * 10 })));
-      const h = p.ship("heavy", "gunship", 16 * p.D, [[t3 - 1.3, 180, -90], [t3, 180, 112, "smooth"], [p.D - 2, 204, 112, "smooth"], [p.D - 0.8, 180, 112], [p.D, 180, -90]]);
+      const h = p.lead("heavy", 16 * p.D, [[t3 - 1.3, 180, -90], [t3, 180, 112, "smooth"], [p.D - 2, 204, 112, "smooth"], [p.D - 0.8, 180, 112], [p.D, 180, -90]]);
       p.gun(h, { at: t3, every: 0.34, n: p.n(8), wide: 74, v: p.v(104), turn: 0 });
       [-1, 1].forEach(d => p.gun(h, { at: t3 + 0.5, every: 0.62, x: d * 46, y: 16, deg: 90 - d * 17, ink: "thorn", v: p.v(120) }));
     },
@@ -102,16 +110,16 @@
       const h = p.heavy("tithe", [[0, 180, 130], [p.D * 0.22, 180, 190], [p.D * 0.42, 130, 196], [p.D * 0.62, 230, 196], [p.D * 0.8, 180, 180]]);
       p.gun(h, { at: 1.6, every: 0.27, n: p.n(9), wide: 92, v: p.v(104) });
       p.gun(h, { at: 2.2, every: 1.5, type: "ring", n: p.n(18), ink: "orb", v: p.v(62), turn: 10 });
-      [[40, -1], [320, 1]].forEach(([x, d], i) => { const f = p.ship("fence" + i, "loop", 42, [[0, 180 + d * 220, 110], [1.1, x, 110, "smooth"], [p.D * 0.5, x, 138, "smooth"], [p.D - 1, x, 104, "smooth"], [p.D, 180 + d * 220, 104]]);
-        p.gun(f, { at: 1.6, every: 0.42, type: "stream", n: 2, trail: 10, ink: "thorn", v: p.v(126) }); });
+      [[40, -1], [320, 1]].forEach(([x, d], i) => { const f = p.ship("fence" + i, "lancer", 50, [[0, x, -120], [1.1, x, 92, "smooth"], [p.D * 0.5, x, 112, "smooth"], [p.D - 1, x, 88, "smooth"], [p.D, x, -120, "smooth"]]);
+        p.gun(f, { y: 84, at: 1.6, every: 0.42, type: "stream", n: 2, trail: 10, ink: "thorn", v: p.v(126) }); });
     },
     // --- evasion: keep moving, always a way through
     "restream-meadow"(p) {                                 // a wall streams after you one way, then the other; rings from the corners
       [[1, 0.1], [-1, p.D * 0.27], [1, p.D * 0.52], [-1, p.D * 0.75]].forEach(([d, at], k) => p.file("sweep" + k, 6, at, 0.28, 2.9, [[180 - d * 205, 66], [180 - d * 60, 138], [180 + d * 70, 190], [180 + d * 205, 290]]).forEach(m =>
         p.gun(m.id, { at: m.t(0.14), to: m.t(0.72), every: 0.3, type: "aimed", v: p.v(112), ink: "rice" })));
-      [[38, -1], [322, 1]].forEach(([x, d], i) => { const t = p.ship("corner" + i, "loop", 46, [[0, 180 + d * 220, 122], [0.9, x, 122, "smooth"], [p.D - 1, x, 130], [p.D, 180 + d * 220, 130]]);
-        p.gun(t, { at: 1.5 + i * 1.5, every: 3.0, n: p.n(16), wide: 300, deg: 270 + d * 40, ink: "orb", v: p.v(80) });
-        p.gun(t, { at: 2.3 + i * 1.5, every: 3.0, n: 3, wide: 16, deg: 90 + d * 26, ink: "thorn", v: p.v(112) }); });
+      [[38, -1], [322, 1]].forEach(([x, d], i) => { const t = p.ship("corner" + i, "spear", 46, [[0, x, -100], [0.9, x, 108, "smooth"], [p.D - 1, x, 116], [p.D, 180 + d * 220, 150, "smooth"]]);
+        p.gun(t, { y: 50, at: 1.5 + i * 1.5, every: 3.0, n: p.n(16), wide: 300, deg: 270 + d * 40, ink: "orb", v: p.v(80) });
+        p.gun(t, { y: 50, at: 2.3 + i * 1.5, every: 3.0, n: 3, wide: 16, deg: 90 + d * 26, ink: "thorn", v: p.v(112) }); });
     },
     "spirit-ledger"(p) {                                   // columns that lean and lean back, darts count the beats between
       const h = p.heavy("ledger", [[0, 180, 104], [p.D * 0.5, 180, 124]]);
@@ -137,12 +145,12 @@
     "cathedral-of-parts"(p) {                              // a rose window of two rings turning against each other, buttresses either side
       const h = p.heavy("nave", [[0, 180, 118], [p.D * 0.5, 180, 138]]);
       [1, -1].forEach(d => p.gun(h, { at: 1.5, every: 0.66, type: "ring", n: p.n(16), turn: d * 7.5, v: p.v(d > 0 ? 82 : 66), ink: d > 0 ? "seed" : "orb" }));
-      [[58, -1], [302, 1]].forEach(([x, d], i) => { const t = p.ship("buttress" + i, "loop", 60, [[0, 180 + d * 220, 150], [1.2, x, 150, "smooth"], [p.D - 1, x, 168], [p.D, 180 + d * 220, 168]]);
-        p.gun(t, { at: 2.4 + i * 0.9, every: 1.8, type: "stream", n: 5, trail: 7, deg: 90 + d * 15, ink: "thorn", v: p.v(104) });
-        p.swing(t, { at: 1.8, t: 3, a: 24, every: 0.2, deg: 90 + d * 10, v: p.v(92), ink: "rice" }); });
+      [[58, -1], [302, 1]].forEach(([x, d], i) => { const t = p.ship("buttress" + i, "spear", 60, [[0, x, -100], [1.2, x, 140, "smooth"], [p.D - 1, x, 158], [p.D, 180 + d * 220, 190, "smooth"]]);
+        p.gun(t, { y: 50, at: 2.4 + i * 0.9, every: 1.8, type: "stream", n: 5, trail: 7, deg: 90 + d * 15, ink: "thorn", v: p.v(104) });
+        p.swing(t, { y: 50, at: 1.8, t: 3, a: 24, every: 0.2, deg: 90 + d * 10, v: p.v(92), ink: "rice" }); });
     },
     "carrier-convoy"(p) {                                  // a long ship crosses and lays fans behind it; its escort closes like a pincer
-      const h = p.ship("carrier", "gunship", 26 * p.D, [[0, -100, 128], [p.D * 0.5, 180, 136], [p.D, 460, 128]]);
+      const h = p.lead("carrier", 26 * p.D, [[0, -100, 128], [1.4, 84, 130, "smooth"], [p.D * 0.5, 180, 136], [p.D - 1, 270, 130], [p.D, 460, 128]]);
       [-58, 46].forEach((x, i) => p.gun(h, { at: 1.6 + i * 0.5, every: 0.95, n: p.n(8), wide: 104, x, y: 14, v: p.v(88), ink: i ? "rice" : "seed" }));
       p.gun(h, { at: 2.0, every: 0.5, x: -84, y: 8, ink: "thorn", v: p.v(112), deg: 96 });
       [[1, 1.0], [-1, 1.4], [1, 3.0], [-1, 3.4]].forEach(([d, at], i) => { const x = 180 - d * 128;
@@ -185,10 +193,10 @@
         p.gun(m.id, { at: m.t(0.25), to: m.t(0.85), every: 0.5, type: "aimed", n: 2, wide: 14, v: p.v(96) })));
     },
     "twin-mirrors"(p) {                                    // two hands draw the same curve, mirrored; the strokes cross in the middle
-      [[1, 84], [-1, 276]].forEach(([d, x], i) => { const m = p.ship("mirror" + i, "loop", 150, [[0, 180 - d * 220, 90], [1.2, x, 110, "smooth"], [p.D * 0.35, x - d * 30, 150, "smooth"], [p.D * 0.65, x + d * 40, 120, "smooth"], [p.D - 1, x, 110, "smooth"], [p.D, 180 - d * 220, 90]]);
-        p.swing(m, { at: 1.5, t: 3.6, a: 44 * d, every: 0.1, deg: 90 - d * 18, v: p.v(94), type: "stream", n: 2, wide: 9 });
-        p.gun(m, { at: 2.4 + i * 0.8, every: 1.6, type: "ring", n: p.n(12), ink: "orb", v: p.v(64), turn: d * 11 });
-        p.gun(m, { at: 3, every: 1.6, type: "stream", n: 4, trail: 8, ink: "thorn", deg: 90 - d * 6, v: p.v(108) }); });
+      [[1, 84], [-1, 276]].forEach(([d, x], i) => { const m = p.ship("mirror" + i, "shell", 130, [[0, 180 - d * 220, 90], [1.2, x, 110, "smooth"], [p.D * 0.35, x - d * 30, 150, "smooth"], [p.D * 0.65, x + d * 40, 120, "smooth"], [p.D - 1, x, 110, "smooth"], [p.D, 180 - d * 220, 90]]);
+        p.swing(m, { y: 34, at: 1.5, t: 3.6, a: 44 * d, every: 0.1, deg: 90 - d * 18, v: p.v(94), type: "stream", n: 2, wide: 9 });
+        p.gun(m, { y: 34, at: 2.4 + i * 0.8, every: 1.6, type: "ring", n: p.n(12), ink: "orb", v: p.v(64), turn: d * 11 });
+        p.gun(m, { y: 34, at: 3, every: 1.6, type: "stream", n: 4, trail: 8, ink: "thorn", deg: 90 - d * 6, v: p.v(108) }); });
     },
     "spiral-abbess"(p) {                                   // a five-armed rose that changes its mind half way
       const h = p.heavy("abbess", [[0, 180, 130], [p.D * 0.5, 180, 158]]), mid = p.D * 0.5;
@@ -200,7 +208,7 @@
     },
     // --- release: it closes in, then lets go
     "squeeze-and-release"(p) {                             // two walls lean in until only a slit is left, then they stop and the field drifts open
-      const shut = p.D * 0.6;
+      const shut = p.D * 0.76;
       [[1, 58, 130], [-1, 302, 150]].forEach(([d, x, y], i) => { const m = [0, 1, 2].map(k => p.ship("clump" + i + "n" + k, "loop", 40, [[i * 0.4, 180 - d * 230, y - 20 + k * 34], [1.2 + i * 0.4, x + d * (k === 1 ? 22 : 0), y - 30 + k * 30, "smooth"], [shut, x + d * 24 + d * (k === 1 ? 22 : 0), y + k * 30, "smooth"], [shut + 1.6, 180 - d * 230, 60 + k * 20, "smooth"]]));
         m.forEach((who, k) => p.gun(who, { at: 1.5 + i * 0.4 + k * 0.1, to: shut, every: 0.3, n: p.n(3), wide: 28, deg: 90 - d * (4 + k * 5), turn: -d * 0.5, v: p.v(92), ink: k === 1 ? "rice" : "seed" }));
         p.gun(m[1], { at: 2.4 + i * 0.9, to: shut, every: 1.5, type: "stream", n: 4, trail: 8, deg: 90 - d * 12, ink: "thorn", v: p.v(104) }); });

@@ -542,27 +542,7 @@ $('restart').onclick=()=>{t=0;deadAt={};$('kill').checked=false};
 $('scrub').oninput=e=>{t=parseFloat(e.target.value);playing=false;$('play').textContent='Play'};
 $('kill').onchange=e=>{const em=cur();deadAt=e.target.checked?{[em.source.group+'/'+em.source.member]:t}:{}};
 $('export').onclick=()=>{$('json').value=JSON.stringify(enc,null,2)};
-$('import').onclick=()=>{try{enc=JSON.parse($('json').value);t=0;
-let composerCands=[],composerBrief=null;
-function composerRender(){const el=$('candidates');el.innerHTML='';
- composerCands.forEach((c,ci)=>{const d=document.createElement('div');
-  d.textContent=c.name+': '+c.segments.map(s=>s.pattern+(s.locked?' 🔒':'')).join(' > ');
-  const load=document.createElement('button');load.textContent='Load/edit';
-  load.onclick=()=>{enc=JSON.parse(JSON.stringify(c.encounter));t=0;$('scrub').max=enc.duration_s;$('json').value=JSON.stringify(enc,null,2);refreshEmitters();draw();};
-  d.appendChild(load);
-  c.segments.forEach(seg=>{const lk=document.createElement('button');
-   lk.textContent=(seg.locked?'Unlock ':'Lock ')+(seg.index+1);
-   lk.onclick=()=>{seg.locked=!seg.locked;composerRender();};d.appendChild(lk);});
-  el.appendChild(d);});
- const rg=document.createElement('button');rg.textContent='Regenerate unlocked (new seed)';
- rg.onclick=()=>{const locked=composerCands.flatMap(c=>c.segments.filter(s=>s.locked));
-  composerBrief.seed=(+composerBrief.seed||1)+1;$('cseed').value=composerBrief.seed;
-  composerCands=GraftComposer.regenerate(composerBrief,locked,composerBrief.seed);composerRender();};
- el.appendChild(rg);}
-$('compose').onclick=()=>{composerBrief={archetype:$('carch').value,tier:+$('ctier').value,
- duration_s:+$('cdur').value,pressure:+$('cpress').value,graft:+$('cgraft').value,seed:+$('cseed').value};
- composerCands=GraftComposer.compose(composerBrief);composerRender();};
-$('scrub').max=enc.duration_s;refreshEmitters()}catch(err){$('err').textContent='⚠ JSON: '+err.message}};
+$('import').onclick=()=>{try{enc=JSON.parse($('json').value);t=0;$('scrub').max=enc.duration_s;refreshEmitters()}catch(err){$('err').textContent='⚠ JSON: '+err.message}};
 $('download').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(enc,null,2)],{type:'application/json'}));a.download=enc.id+'.json';a.click()};
 $('file').onchange=e=>e.target.files[0].text().then(s=>{$('json').value=s;$('import').click()});
 cv.addEventListener('pointermove',e=>{if(!e.buttons)return;const r=cv.getBoundingClientRect();

@@ -28,4 +28,10 @@ const Rec=require('../recipes.js');
 P.CATALOG.forEach(p=>assert(Rec.RECIPES[p.id],'recipe for '+p.id));
 P.compose({...brief,tier:5}).forEach(c=>c.encounter.groups.forEach(g=>g.members.forEach(m=>[m.path.waypoints[0],m.path.waypoints.at(-1)].forEach(w=>
   assert(w.y<=-30||w.x<=-120||w.x>=480,'parks where the sliding view can see it: '+m.id)))));
+// one fight: one lead ship from its first part to the end, parts that overlap and grow, another lead in each of the three
+const arc=P.compose({...brief,tier:5});
+assert.strictEqual(new Set(arc.map(c=>(c.encounter.groups.find(g=>g.id==='lead')||{members:[{kind:c.name}]}).members[0].kind)).size,3,'three lead ships');
+arc.forEach(c=>{const ph=c.encounter.phase_clock.phases.map(p=>p.end_s-p.start_s);assert(ph[3]>ph[0],'the last part is the longest');
+  c.encounter.groups.filter(g=>g.id==='lead').forEach(g=>{const m=g.members[0];assert(m.lives_s>0&&m.lives_s<brief.duration_s,'the lead falls only in its last part');});});
+P.CATALOG.forEach(p=>assert(P.WEIGHT[p.id]>0,'weight for '+p.id));
 console.log('composer: all tests pass;',a.map(c=>c.name+':'+c.segments.map(s=>s.pattern).join('>')).join(' | '));
