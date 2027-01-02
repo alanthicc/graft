@@ -8,6 +8,7 @@ extends RefCounted
 # Effects use their own RNG, so bot runs are unchanged by anything here.
 
 var g                                  # the game
+var lit                                # test only (--orbitlight): the same picture under the light of the place (orbit_light.gd)
 var graft                              # Hunter R5: the hull, its sashes, the graft over them and the engine flames (hunter_graft.gd); null = the ship before it
 var rig: Dictionary = {}
 var rng := RandomNumberGenerator.new()
@@ -821,7 +822,7 @@ func draw(blink: bool) -> bool:
 
 # Hunter R5, whole: hull, sashes and graft in one picture, then its flames
 func body(X: float, Y: float) -> void:
-	g.draw_texture(graft.get_texture(), Vector2(X, Y) - graft.PIVOT)
+	g.draw_texture(graft.get_texture() if lit == null else lit.get_texture(), Vector2(X, Y) - graft.PIVOT)
 	_engines(X, Y, rg())
 
 # ---------------------------------------------------------------- the torn sash and cloth scraps

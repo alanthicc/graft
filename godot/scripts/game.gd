@@ -841,7 +841,11 @@ func _ready() -> void:
 	hunter = preload("res://scripts/hunter.gd").new(self)
 	if hunter.ok() and not OS.get_cmdline_user_args().has("--oldship"):
 		hunter.graft = preload("res://scripts/hunter_graft.gd").new(self)
-		add_child(hunter.graft)
+		if preload("res://scripts/orbit_light.gd").wanted():      # test only: light on the ship and depth under it, over the storm
+			hunter.lit = preload("res://scripts/orbit_light.gd").new(self, hunter.graft)
+			add_child(hunter.lit)
+			if bg.skim != null: bg.skim.low = hunter.lit.LOWER
+		else: add_child(hunter.graft)
 	hunter_death = preload("res://scripts/hunter_death.gd").new(self)
 	if ResourceLoader.exists("res://scripts/marks.gd"): marks = load("res://scripts/marks.gd").new(self)
 	radio = preload("res://scripts/radio.gd").new(self)

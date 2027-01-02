@@ -18,6 +18,7 @@ var leaving := false
 var fly := 0.0
 var speed := 0.0
 var side := 0.0
+var low := 430.0                        # how high we fly when down
 
 func _init(game, vp: SubViewport) -> void:
 	g = game
@@ -75,7 +76,7 @@ func show_it(from: Vector3, air: Color) -> void:
 	mat.set_shader_parameter("paint", from)
 	mat.set_shader_parameter("cam", Vector2(fposmod(side + 12.0 * sin(g.t * 0.5), 1024.0), fposmod(-fly, 1024.0 * 512.0)))
 	mat.set_shader_parameter("roll", 0.05 * sin(g.t * 0.37) + g.pan * 0.0012)
-	mat.set_shader_parameter("high", lerpf(760.0, 430.0, smoothstep(0.1, 1.0, u)))
+	mat.set_shader_parameter("high", lerpf(760.0, low, smoothstep(0.1, 1.0, u)))
 	mat.set_shader_parameter("front", 1.4 if leaving else 1.5 * smoothstep(0.02, 0.85, u))
 	mat.set_shader_parameter("back", 1.3 * smoothstep(0.98, 0.15, u) if leaving else -1.0)
 	mat.set_shader_parameter("air", air)
