@@ -32,6 +32,8 @@ is frozen as the reference for settled rules and numbers.
 - Run modes after `--`: `--test`, `--bot --seed=N --secs=S`, `--gun=0..5` picks a gun (bot/fixtures default
   SPREAD), `--shot=f.png --at=S` (xvfb; for
   several times use `gsheet.sh`). Windows export: `--export-release "Windows Desktop" ../dist/HighOrbit.exe`.
+- Encounter lab (test scene, never in the campaign): `res://encounter_lab.tscn -- --foundry`; notes and checks in `docs/lab/encounter-lab.md`, asset gate in
+  `tools/agent/assets/`, Muse's editor in `docs/patterns/encounter-lab/`.
 - itch.io preview: `tools/agent/itch.sh` (browser, High Orbit only: feature `preview` hides STAGE, notes and QUIT).
 
 ## Branches
@@ -44,6 +46,8 @@ is frozen as the reference for settled rules and numbers.
 - `claude/s1-newlook`: the frozen HTML reference build (Pat's old test link).
 - `lab/reproducible-toolkit`: lab only (Kagura pipeline, Foundry harness, Godot checks). Nothing in it reaches
   production until Pat says so.
+- One open branch per agent, folded back as soon as it is approved (Pat, Jan 1 2027: "i dont want to create dozens of side branches"). Saved, not merged:
+  `claude/spear-race`. No new High Orbit encounters until Pat says so.
 - Never force-push. Pull with `--ff-only` before you commit.
 
 ## Who does what (Dec 21, issues #12/#17)
